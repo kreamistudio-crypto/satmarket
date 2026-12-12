@@ -235235,7 +235235,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
     prog = prog.replace("@@PREMIO_MAX@@", str(amb["SBARATTO_SCONTO_PREMIO_MAX"]))
     # lo sconto PIENO di prima (6 dic 2026: il blocco «SOLO IL MINIMO» tolto)
     blocco_minimo = ("      if (scontoSats > 0) {\n"
-                     "        const euroDi = c => Math.ceil(lordoDi(c) * perSat * (1 + VIA_EURO_MARGINE) / quota);")
+                     "        const euroDi = c => Math.ceil(lordoDi(c) * perSat * ricarico / quota);")
     prog_pieno = (prog.replace(blocco_minimo, "      if (false) {\n        const euroDi = c => 0;")
                   if blocco_minimo in prog else None)
     tutto = _node_banco(prog)
@@ -257825,6 +257825,132 @@ console.log(JSON.stringify(out));
           False, (rotto.get("A") or [True])[0])
 
 
+def prove_sbaratto_prezzo_mostro():
+    """IL PREZZO DI MOSTRO NEI CONTI DI $₿ARATTO (12 dic 2026; Andrea: «non
+    possiamo prendere il prezzo che usa mostro?», poi «si»; sul nodo
+    `update_interval_seconds = 300`, `publish_to_nostr = true`). Si fanno
+    GIRARE in node: il lettore dell'evento 30078 «mostro-rates» (solo
+    quello del NOSTRO Mostro, contenuto alla Yadio), il libro che lo porta
+    fuori, il ricarico (0,2% col prezzo di Mostro fresco, 0,5% di sempre
+    senza, vecchio, lontano, su salvadanai, on-chain, monete e USDT) e la
+    scelta vera della cassa coi due margini. Controprove: senza il
+    controllo della chiave, senza quello dell'eta', senza l'esclusione dei
+    salvadanai."""
+    print("\n[$₿aratto: il prezzo di Mostro e il cuscinetto dello 0,2%]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prezzo = pezzo_js(mini, "/* IL PREZZO DI MOSTRO (12 dic 2026;",
+                      "/* ANCHE A CHI HA UN WALLET (27 nov 2026")
+    lettore = pezzo_js(mini, "const P2P_PREZZO_MOSTRO_D = ",
+                       "\n/* Carica (o ricarica) il libro.")
+    libro = _fn_js(mini, "function libroDaEventi(eventi, adesso){")
+    tag = _fn_js(mini, "function tagValore(ev, nome){")
+    scelta = (_riga_js(mini, "const VIA_EURO_METODI = ")
+              + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
+              + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
+              + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+              + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
+              + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){"))
+    banco = r"""
+const MOSTRO = 'ab'.repeat(32);
+function p2pCoord(){ return {mostro: MOSTRO}; }
+function infoDaEvento(){ return null; }
+function ordineDaEvento(){ return null; }
+const P2P_VALUTA = 'EUR';
+let PER_EUR = 0.001;   // il nostro cambio: 100.000 € per bitcoin
+function viaEuroPerSat(f){ return f === 'EUR' || f === 'CHF' ? PER_EUR : 0; }
+const VIA_EURO_MARGINE = 0.005;
+__TAG__
+__PREZZO__
+__LETTORE__
+__LIBRO__
+__SCELTA__
+const ADESSO = 1765000000;
+const ev = (extra) => Object.assign({kind: 30078, pubkey: MOSTRO, created_at: ADESSO - 60,
+  tags: [['d', 'mostro-rates']], content: JSON.stringify({BTC: {EUR: 101000, CHF: 94000, USD: 108000}})}, extra || {});
+const out = {};
+out.lettore = [prezzoMostroDaEvento(ev()),
+  prezzoMostroDaEvento(ev({pubkey: 'cd'.repeat(32)})),
+  prezzoMostroDaEvento(ev({tags: [['d', 'rates']]})),
+  prezzoMostroDaEvento(ev({content: 'non json'})),
+  prezzoMostroDaEvento(ev({content: JSON.stringify({EUR: 99000})})),
+  prezzoMostroDaEvento(ev({tags: [['d', 'mostro-rates'], ['published_at', String(ADESSO - 30)]]})).quando];
+// il libro porta fuori il piu' recente
+const l = libroDaEventi([ev({created_at: ADESSO - 400, content: JSON.stringify({BTC: {EUR: 99000}})}), ev()], ADESSO);
+out.libro = l.prezzo;
+// IL RICARICO: Mostro all'1% sopra il nostro cambio, fresco
+p2pPrezzoMostro = {valori: {EUR: 101000, CHF: 94000}, quando: ADESSO - 60};
+const R = o => Math.round(viaEuroRicarico(Object.assign({id: 'x', fiat: 'EUR'}, o), ADESSO) * 1e6) / 1e6;
+out.ricarico = [R({}), R({salvadanaio: true}), R({id: 'oc12'}), R({coinMercato: true}), R({euroNodo: 50}),
+                R({fiat: 'USDT'}), R({fiat: 'CHF'})];
+p2pPrezzoMostro = {valori: {EUR: 101000}, quando: ADESSO - 700};
+out.vecchio = R({});
+p2pPrezzoMostro = {valori: {EUR: 101000}, quando: ADESSO + 600};
+out.futuro = R({});
+p2pPrezzoMostro = {valori: {EUR: 120000}, quando: ADESSO - 60};
+out.lontano = R({});
+p2pPrezzoMostro = null;
+out.senza = R({});
+// LA SCELTA VERA: il divano, 400.000 sats, ordine al 4%, fee 3%; Mostro
+// allo stesso prezzo nostro (100.000 €), quindi conta solo il margine
+const O = (id, extra) => Object.assign({id, lato: 'sell', fiat: 'EUR', stato: 'pending',
+  euro: 10, euroMax: 1000, sats: 0, premium: 4, metodi: ['SEPA Instant'], creato: 1}, extra || {});
+const ora = Math.floor(Date.now() / 1000);
+p2pPrezzoMostro = null;
+const s0 = viaEuroScelta([O('a')], 400000, PER_EUR, 0.03, {});
+p2pPrezzoMostro = {valori: {EUR: 100000}, quando: ora - 30};
+const s1 = viaEuroScelta([O('a')], 400000, PER_EUR, 0.03, {});
+const s2 = viaEuroScelta([O('s', {salvadanaio: true})], 400000, PER_EUR, 0.03, {});
+p2pPrezzoMostro = {valori: {EUR: 100800}, quando: ora - 30};
+const s3 = viaEuroScelta([O('a')], 400000, PER_EUR, 0.03, {});
+out.scelta = [s0 && s0.euro, s1 && s1.euro, s2 && s2.euro, s3 && s3.euro];
+console.log(JSON.stringify(out));
+"""
+    def gira(prezzo_js=prezzo, lettore_js=lettore):
+        return _node_banco(banco.replace("__TAG__", tag).replace("__PREZZO__", prezzo_js)
+                           .replace("__LETTORE__", lettore_js).replace("__LIBRO__", libro)
+                           .replace("__SCELTA__", scelta))
+    r = gira()
+    if r is None:
+        salta("il banco del prezzo di Mostro", "node non c'e'")
+        return
+    ok = {"valori": {"EUR": 101000, "CHF": 94000, "USD": 108000}, "quando": 1765000000 - 60}
+    prova("il lettore: l'evento del nostro Mostro si', un'altra chiave, un "
+          "altro `d`, un contenuto storto no; il contenuto senza «BTC» va; "
+          "`published_at` vince su created_at",
+          [ok, None, None, None, {"valori": {"EUR": 99000}, "quando": 1765000000 - 60},
+           1765000000 - 30], r.get("lettore"))
+    prova("il libro porta fuori il prezzo piu' recente", ok, r.get("libro"))
+    prova("il ricarico col prezzo di Mostro fresco: 1,01 × 1,002 sulle righe "
+          "Lightning in euro e franchi; 1,005 su salvadanaio, on-chain, monete "
+          "e USDT",
+          [1.01202, 1.005, 1.005, 1.005, 1.005, 1.005, round(94000 / 100000 * 1.002, 6)],
+          r.get("ricarico"))
+    prova("prezzo vecchio di piu' di 10 minuti, dal futuro, lontano piu' del "
+          "10% o mancante: lo 0,5% di sempre",
+          [1.005, 1.005, 1.005, 1.005],
+          [r.get("vecchio"), r.get("futuro"), r.get("lontano"), r.get("senza")])
+    prova("la cassa vera, 400.000 sats al 4%: 426 € con lo 0,5%, 424 € col "
+          "prezzo di Mostro uguale e lo 0,2%, 426 € dal salvadanaio (lo "
+          "conta il server), 428 € se Mostro e' allo 0,8% sopra",
+          [426, 424, 426, 428], r.get("scelta"))
+    # LE CONTROPROVE
+    v = "  if (!c || !c.mostro || ev.pubkey !== c.mostro) return null;"
+    assert v in lettore
+    rotto = gira(lettore_js=lettore.replace(v, ""))
+    prova("controprova: senza il controllo della chiave passa il prezzo di "
+          "un altro", True, (rotto.get("lettore") or [0, 0])[1] is not None)
+    v = " || ora - p.quando > VIA_EURO_MOSTRO_FRESCO_S"
+    assert v in prezzo
+    rotto = gira(prezzo_js=prezzo.replace(v, ""))
+    prova("controprova: senza il controllo dell'eta' vale anche un prezzo "
+          "vecchio", True, rotto.get("vecchio") != 1.005)
+    v = "  if (!o || o.salvadanaio || o.coin"
+    assert v in prezzo
+    rotto = gira(prezzo_js=prezzo.replace(v, "  if (!o || o.coin"))
+    prova("controprova: senza l'esclusione il salvadanaio scende allo 0,2%",
+          True, (rotto.get("ricarico") or [0, 0])[1] != 1.005)
+
+
 def prove_sbaratto_consiglio():
     """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
     cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
@@ -259147,7 +259273,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -262473,6 +262599,7 @@ def main():
               prove_nav_salvadanaio,
               prove_sbaratto_consiglio,
               prove_sbaratto_sotto_minimo,
+              prove_sbaratto_prezzo_mostro,
               prove_sbaratto_crypto,
               prove_salvadanaio_tendina_rete,
               prove_carrello_piu_negozi,
