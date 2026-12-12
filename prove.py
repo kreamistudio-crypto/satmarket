@@ -257489,6 +257489,201 @@ console.log(JSON.stringify(out));
           True, "USDT (Marte)" in (o4.get("marte") or []))
 
 
+def prove_sbaratto_sotto_minimo():
+    """$₿ARATTO SOTTO LA CIFRA MINIMA (12 dic 2026; Andrea, sulla ricarica
+    SIM di Lollo da 5,75 €: «uno potrebbe aggiungere qualcos'altro al
+    carrello per arrivare alla cifra che serve»; bozze A e B approvate,
+    «Ottimo va bene»). Si fa GIRARE in node la cassa vera senza offerta
+    per la cifra: la cifra minima cercata nel libro (solo intervalli, con
+    la ricetta del consiglio), il tasto spento «$₿aratto da 18 €», la
+    strada A (carrello: «Aggiungi altri 12 €…», la barra, «Riempi il
+    carrello») e la B (codice online: «Con 4 pezzi (23 €)…», «Metti 4
+    pezzi»), e i casi senza strada, che restano la cassa di ieri. Con le
+    controprove: senza la ricerca fine della cifra minima, senza il
+    controllo delle scorte e senza il ramo nuovo nella cassa."""
+    print("\n[$₿aratto sotto la cifra minima]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    consiglio = pezzo_js(mini, "const SBARATTO_CONSIGLIO_PUNTI = ",
+                         "/* LO SCONTO PER ARTICOLO (7 dic 2026")
+    sotto = pezzo_js(mini, "/* $₿ARATTO SOTTO LA CIFRA MINIMA (12 dic 2026",
+                     "/* una moneta della linguetta: si paga in quella valuta")
+    accanto = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
+    logo = _fn_js(mini, "function viaEuroLogo(){")
+    banco = r"""
+function haptic(){}
+function esc(s){ return String(s); }
+let gesti = [];
+function apriPacco(){ gesti.push('pacco'); }
+function navIndietro(){ gesti.push('indietro'); }
+function acqPasso(d){ gesti.push('passo:' + d); }
+function viaEuroLibro(){ gesti.push('libro'); }
+function viaEuroDopoLibro(){}
+function viaEuroTasto(){ return ''; }
+function viaEuroSoloNegozi(){ return 'SOLO-NEGOZI'; }
+let soloSb = false;
+function viaEuroSoloSbaratto(){ return soloSb; }
+let mySbarattoConsiglio = true, viaEuroCarrello = false, viaEuroSoloIntervallo = false;
+let myViaEuroMax = 0, viaEuroScelgoEuro = null;
+const VIA_EURO_MARGINE = 0.005;
+const VIA_EURO_ICO_EUR = '<i>€</i>';
+const PER = 0.001;   // 1.000 sats = 1 €
+function viaEuroPerSat(){ return PER; }
+function viaEuroPerMe(){ return true; }
+function viaEuroFiat(o){ return o.fiat; }
+function viaEuroValuta(){ return 'EUR'; }
+function viaEuroMonete(){ return ['USDT']; }
+function viaEuroECrypto(c){ return c === 'USDT'; }
+function viaEuroIcoCrypto(c){ return '<i>' + c + '</i>'; }
+function viaEuroNomeCrypto(c){ return c; }
+function viaEuroInEuro(){ return viaEuroScelgoEuro === false ? false : true; }
+function commissioneVivaP2P(){ return 0.03; }
+// IL LIBRO FINTO: euro a intervallo dal 5%, da 20 a 300 €. Sotto i 20 €
+// nessuno vende: la cassa vera non disegna niente
+let libroI = [{id: 'e', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['Bonifico'],
+               premium: 5, euro: 20, euroMax: 300}];
+function viaEuroOrdiniPrendibili(){ return libroI; }
+function viaEuroOffertaIn(sats, valuta){
+  if (valuta !== 'EUR' || !libroI.length) return null;
+  const e = Math.ceil(sats * PER * 1.005 / (0.95 * 0.985) - 1e-9);
+  return e >= 20 && e <= 300 ? {euro: e, fiat: 'EUR'} : null;
+}
+// la cassa: un articolo da 5,75 €, il negozio con altri pezzi
+let currentListing = {id: 7, consegna: 'spedizione'}, carrelloAltriDi = 7;
+let listings = [currentListing], stock = 10;
+let acqDati = {tipo: 'mono', annuncioId: 7, qta: 1, preventivo: {}};
+function motivoEsclusione(x){ return x.consegna === 'digitale' ? 'solo codice online' : x.consegna === 'ritiro' ? 'incompatibile' : ''; }
+function qtaMassimaAnnuncio(){ return stock; }
+__CONSIGLIO__
+__SOTTO__
+__ACCANTO__
+__LOGO__
+const PAGA = '<button id="acqCompra">Paga</button>';
+const out = {};
+const m = sbarattoMinimo(5750);
+out.min = m && [m.cifra, m.manca, m.segno, m.valuta, sbarattoPctTesto(m.pct),
+                Math.abs(m.sats - 17691) <= 2, viaEuroCarrello, viaEuroSoloIntervallo];
+// A) un articolo che entra nel carrello
+const a = viaEuroAccanto(PAGA, 5750);
+out.A = [a.indexOf('class="btn-sbaratto spento" disabled') > 0,
+         a.indexOf('<span class="cifra-sb">da 18 €</span>') > 0,
+         a.indexOf('Aggiungi altri <b>12 €</b> di articoli al carrello e paghi con <span class="nw">$₿aratto</span>.') > 0,
+         a.indexOf('<span class="sb-filo-ora">5,75 €</span>') > 0,
+         a.indexOf('>13% <em>· 18 €</em></button>') > 0,
+         a.indexOf('🛒 Riempi il carrello') > 0,
+         a.indexOf('acqCompra') < 0,
+         a.indexOf('>Non hai sats?</button>') > 0,
+         a.indexOf('class="sb-ling spenta"') > 0];
+// ...e in sats: il «Paga» di sempre, col tab per tornare
+viaEuroScelgoEuro = false;
+const as = viaEuroAccanto(PAGA, 5750);
+out.Asats = [as.indexOf('acqCompra') > 0, as.indexOf('btn-sbaratto') < 0, as.indexOf('Paghi in sats') > 0];
+viaEuroScelgoEuro = null;
+gesti = [];
+viaEuroSottoRiempi();
+// la cassa del carrello: si torna al carrello
+acqDati = {tipo: 'set', qta: 1};
+out.Aset = viaEuroAccanto(PAGA, 5750).indexOf('Aggiungi altri <b>12 €</b>') > 0;
+viaEuroSottoRiempi();
+acqDati = {tipo: 'set', qta: 1, accordoId: 3};
+out.Aaccordo = viaEuroAccanto(PAGA, 5750) === PAGA;
+// il carrello con piu' negozi: la cassa di prima
+acqDati = {tipo: 'set', qta: 1}; soloSb = true;
+out.AsoloSb = viaEuroAccanto(PAGA, 5750);
+soloSb = false;
+out.Agesti = gesti.slice();
+// B) un codice online: non entra nel carrello, si alzano i pezzi
+currentListing = {id: 8, consegna: 'digitale'}; listings = [currentListing]; carrelloAltriDi = 0;
+acqDati = {tipo: 'mono', annuncioId: 8, qta: 1, preventivo: {}};
+const b = viaEuroAccanto(PAGA, 5750);
+out.B = [b.indexOf('I codici online si comprano da soli.<br>Con <b>4 pezzi</b> (23 €) puoi pagare con <span class="nw">$₿aratto</span>.') > 0,
+         b.indexOf('onclick="viaEuroSottoPezzi(4)">＋ Metti 4 pezzi</button>') > 0,
+         b.indexOf('<span class="cifra-sb">da 18 €</span>') > 0,
+         b.indexOf('Riempi il carrello') < 0];
+gesti = [];
+viaEuroSottoPezzi(4);
+acqDati = {tipo: 'mono', annuncioId: 8, qta: 2, preventivo: {}};
+out.B2 = viaEuroAccanto(PAGA, 11500).indexOf('Con <b>4 pezzi</b> (23 €)') > 0;
+out.Bgesti = gesti.slice();
+// ...ma non oltre le scorte
+acqDati = {tipo: 'mono', annuncioId: 8, qta: 1, preventivo: {}};
+stock = 3;
+out.Bstock = viaEuroAccanto(PAGA, 5750) === PAGA;
+stock = 10;
+// ...e non su un'offerta gia' fatta (la quantita' e' pattuita)
+acqDati = {tipo: 'mono', annuncioId: 8, qta: 1, preventivo: {}, offertaId: 5};
+out.Bofferta = viaEuroAccanto(PAGA, 5750) === PAGA;
+// C) un articolo che non entra nel carrello e non e' un codice: niente strada
+currentListing = {id: 9, consegna: 'ritiro'}; listings = [currentListing]; carrelloAltriDi = 9;
+acqDati = {tipo: 'mono', annuncioId: 9, qta: 1, preventivo: {}};
+out.C = viaEuroAccanto(PAGA, 5750) === PAGA;
+// D) nessuna offerta a nessuna cifra; E) la leva spenta; F) oltre il tetto
+currentListing = {id: 7, consegna: 'spedizione'}; listings = [currentListing]; carrelloAltriDi = 7;
+acqDati = {tipo: 'mono', annuncioId: 7, qta: 1, preventivo: {}};
+const libro0 = libroI; libroI = [];
+out.D = viaEuroAccanto(PAGA, 5750) === PAGA;
+libroI = libro0;
+mySbarattoConsiglio = false;
+out.E = viaEuroAccanto(PAGA, 5750) === PAGA;
+mySbarattoConsiglio = true;
+myViaEuroMax = 15;
+out.F = viaEuroAccanto(PAGA, 5750) === PAGA;
+myViaEuroMax = 0;
+console.log(JSON.stringify(out));
+"""
+    def gira(sotto_js, accanto_js=accanto):
+        return _node_banco(banco.replace("__CONSIGLIO__", consiglio)
+                           .replace("__SOTTO__", sotto_js)
+                           .replace("__ACCANTO__", accanto_js)
+                           .replace("__LOGO__", logo))
+    r = gira(sotto)
+    if r is None:
+        salta("il banco di $₿aratto sotto la cifra minima", "node non c'e'")
+        return
+    prova("la cifra minima: 18 € di articoli (l'offerta da 20 € coi suoi "
+          "costi), ne mancano 12, al 13%, cercata con le regole del carrello "
+          "e poi rimesse com'erano",
+          [18, 12, "€", "EUR", "13%", True, False, False], r.get("min"))
+    prova("A: tasto spento «$₿aratto da 18 €», il testo approvato, la barra "
+          "da 5,75 € al 13% · 18 €, «Riempi il carrello», niente «Paga»",
+          [True] * 9, r.get("A"))
+    prova("A in sats: il «Paga» di sempre, niente tasto", [True] * 3, r.get("Asats"))
+    prova("A nella cassa del carrello: lo stesso invito", True, r.get("Aset"))
+    prova("A su un accordo: la cassa di prima (le righe sono pattuite)", True,
+          r.get("Aaccordo"))
+    prova("A nel carrello con piu' negozi: la cassa di prima", "SOLO-NEGOZI",
+          r.get("AsoloSb"))
+    prova("«Riempi il carrello»: dall'articolo apre il carrello, dal carrello "
+          "ci torna", ["pacco", "indietro"],
+          [g for g in (r.get("Agesti") or []) if g != "libro"])
+    prova("B: codice online, «Con 4 pezzi (23 €)» e «Metti 4 pezzi», niente "
+          "carrello", [True] * 4, r.get("B"))
+    prova("B: «Metti 4 pezzi» fa il ± della pagina Paga in un colpo; con 2 "
+          "pezzi ne dice ancora 4", [True, ["passo:3"]],
+          [r.get("B2"), [g for g in (r.get("Bgesti") or []) if g != "libro"]])
+    prova("B oltre le scorte, o su un'offerta gia' fatta: la cassa di prima",
+          [True, True], [r.get("Bstock"), r.get("Bofferta")])
+    prova("niente strada (solo ritiro, fuori dal carrello), niente offerta, "
+          "la leva spenta, oltre il tetto: la cassa di prima",
+          [True, True, True, True], [r.get("C"), r.get("D"), r.get("E"), r.get("F")])
+    # LE CONTROPROVE
+    vecchio = "    while (su - giu > Math.max(1, Math.floor(sats / 2000))) {\n      const mezzo"
+    assert vecchio in sotto
+    rotto = gira(sotto.replace(vecchio, "    while (false) {\n      const mezzo"))
+    prova("controprova: senza la ricerca fine la cifra minima e' quella "
+          "grossa della prova (la prova se ne accorge)", True,
+          (rotto.get("min") or [0])[0] != 18)
+    vecchio = "  if (!(pezzi > qta) || pezzi > stock) return null;"
+    assert vecchio in sotto
+    rotto = gira(sotto.replace(vecchio, "  if (!(pezzi > qta)) return null;"))
+    prova("controprova: senza il controllo delle scorte «Metti 4 pezzi» "
+          "compare con 3 in magazzino", False, rotto.get("Bstock"))
+    vecchio = "    if (sotto) return sotto;\n"
+    assert vecchio in accanto
+    rotto = gira(sotto, accanto.replace(vecchio, ""))
+    prova("controprova: senza il ramo nuovo la cassa resta col solo «Paga»",
+          False, (rotto.get("A") or [True])[0])
+
+
 def prove_sbaratto_consiglio():
     """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
     cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
@@ -258811,7 +259006,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo carrello_piu_negozi id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -262136,6 +262331,7 @@ def main():
               prove_natale,
               prove_nav_salvadanaio,
               prove_sbaratto_consiglio,
+              prove_sbaratto_sotto_minimo,
               prove_sbaratto_crypto,
               prove_salvadanaio_tendina_rete,
               prove_carrello_piu_negozi,
