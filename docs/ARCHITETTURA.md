@@ -36727,6 +36727,29 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   giro vero, server e telefono in node contro il cartone,
   `collaudo_cambio_libero`.
 
+  IL RITIRO CHE SI FERMA DICE PERCHÉ (12 dic 2026, cantiere
+  swap-ritiro-perche; il caso e il perché in CANTIERI, «Il ritiro dello
+  swap che si ferma»). Nel telefono `swapRitira` passa ogni errore da
+  `swapIntoppoDi`: `attesa` (la prima conferma o l'altezza che la rete
+  non dice) NON è un errore — `rec.attesa`, niente `rec.errore` — e la
+  carta (`swapRigaRitiro`) scrive `attesaConferma`; `parole` (il record
+  senza le 12 parole), `rete` (`swapErroreRete` del motore quando il
+  lockup non si legge, o una `fetch` che non parte), `scadenza` (il
+  margine di `SWAP_MARGINE_RITIRO`) e `altro` vanno in `rec.intoppo` e la
+  carta dice la frase di `intoppi` (la scadenza solo nel cambio libero),
+  sennò il `ritiroErrore` di sempre. Del cambio libero (`rec.cambio`, il
+  biglietto) il telefono manda il SOLO tipo, quando cambia
+  (`swapDiciIntoppo` → `intoppoCambioAlServer` della pagina → `POST
+  /api/swap/cambio/{id}/intoppo` {motivo}, lista chiusa
+  `CAMBIO_INTOPPI`, solo il proprietario, solo a `nato`; '' = risolto),
+  in `cambi_liberi.intoppo`. La ronda degli esiti (`ronda_esiti_cambi`)
+  timbra `pronto_dal` la prima volta che vede `transaction.confirmed` su
+  un Lightning → bitcoin e, se dopo `CAMBIO_FERMO_AVVISO_S` (3600) è
+  ancora lì, manda UNA volta `notifica_admin` (argomento «errori»,
+  `cambio_testo_fermo`: numero, cifra, motivo detto, id dello swap; mai
+  la persona) e timbra `fermo_avvisato` (`cambio_fermo_passo`, puro).
+  Le sentinelle: `prove_swap_ritiro_perche`.
+
   IL CAMBIO LIBERO, TAPPA 3: IL TUO INDIRIZZO → LIGHTNING, DIETRO UNA
   LEVA SPENTA (27 ott 2026, cantiere cambio-libero; perché in CANTIERI,
   «Il cambio libero, tappa 3»). La strada rovesciata è il «submarine»

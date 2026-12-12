@@ -243,8 +243,11 @@ const S = vm.runInNewContext(BUNDLE + ';BarattoloSwap', {crypto: globalThis.cryp
   await A.run('swapGiro()');
   const r0 = lista(memA)[0];
   const v1b = await visto();
+  /* (12 dic 2026, swap-ritiro-perche) l'attesa non e' piu' un errore:
+     `rec.attesa`, e la carta dice la sua frase */
   out.mempoolAspetta = {ritirato: !!(r0.ritiro && r0.ritiro.txid), errore: r0.errore || '',
-                        firme: (v1b.firme || []).length, trasmesse: v1b.trasmesse.length};
+                        attesa: !!r0.attesa, firme: (v1b.firme || []).length,
+                        trasmesse: v1b.trasmesse.length};
   await stato(l1[0].id, 'transaction.confirmed');
   await A.run('swapGiro()');
   const r1 = lista(memA)[0];
@@ -683,8 +686,9 @@ def il_telefono(base):
 
     print("\n[il ritiro]")
     prova("col lockup solo in mempool il segreto non esce: si aspetta la prima "
-          "conferma (14 nov 2026, secondo audit)",
-          {"ritirato": False, "errore": "aspetto la prima conferma del blocco del fornitore",
+          "conferma (14 nov 2026, secondo audit), e l'attesa non e' un errore "
+          "(12 dic 2026, swap-ritiro-perche)",
+          {"ritirato": False, "errore": "", "attesa": True,
            "firme": 0, "trasmesse": 0}, r.get("mempoolAspetta"))
     co = r["coop"]
     prova("a bitcoin bloccati e confermati il telefono ritira da solo, cooperativo",

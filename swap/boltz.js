@@ -412,6 +412,15 @@ async function swapSpesaDelLockup(base, rec, destinazione){
   }
   return null;
 }
+/* (12 dic 2026, cantiere swap-ritiro-perche) il ritiro che non trova il
+   lockup sulla rete: quasi sempre il telefono che non raggiunge
+   mempool.space (una VPN, un blocca-pubblicita'). Il `tipo` lo legge la
+   carta, che lo dice con parole sue invece del «riprovo» di sempre */
+function swapErroreRete(messaggio){
+  const e = new Error(messaggio);
+  e.tipo = 'rete';
+  return e;
+}
 function swapErrore(tipo, perche){
   const e = new Error(perche || tipo);
   e.tipo = tipo;
@@ -652,7 +661,7 @@ window.SWAP_TIPI.boltz = function(cfg){
         try { txid = String(((await api(`/v2/swap/reverse/${id(rec.id)}/transaction`)) || {}).id || ''); }
         catch(e){ txid = ''; }
       }
-      if (!/^[0-9a-f]{64}$/.test(txid)) throw new Error('il lockup non si trova');
+      if (!/^[0-9a-f]{64}$/.test(txid)) throw swapErroreRete('il lockup non si trova');
       let ricevi = Number(rec.ricevi);
       if (!(ricevi > 0)) {
         /* uno swap recuperato non ha il preventivo: la fee del ritiro
@@ -670,7 +679,7 @@ window.SWAP_TIPI.boltz = function(cfg){
       }
       let lockHex = '';
       try { lockHex = await swapMempool(base, `/tx/${txid}/hex`); } catch(e){ lockHex = ''; }
-      if (!lockHex) throw new Error('il lockup non si vede sulla rete');
+      if (!lockHex) throw swapErroreRete('il lockup non si vede sulla rete');
       if (S.Transaction.fromRaw(S.hex.decode(lockHex),
             {allowUnknownOutputs: true, allowUnknownInputs: true}).id !== txid)
         throw new Error('la rete risponde con un altro lockup');

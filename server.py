@@ -117254,7 +117254,14 @@ def _cambi_prepara(con):
     # L'ESITO (11 nov 2026, cantiere volume-cambio): '' = non si sa
     # ancora, «fatto» o «non_andato» come lo dice il fornitore; `visto` =
     # l'ultima volta che glielo si e' chiesto. Li scrive `ronda_esiti_cambi`.
-    for colonna in ("esito TEXT DEFAULT ''", "esito_visto INTEGER DEFAULT 0"):
+    # IL RITIRO FERMO (12 dic 2026, cantiere swap-ritiro-perche):
+    # `intoppo` = il tipo che dice il telefono quando il ritiro si ferma
+    # ('' = niente o risolto), `pronto_dal` = la prima volta che la ronda
+    # ha visto i bitcoin bloccati e confermati, `fermo_avvisato` = quando
+    # i moderatori hanno avuto l'avviso (una volta sola).
+    for colonna in ("esito TEXT DEFAULT ''", "esito_visto INTEGER DEFAULT 0",
+                    "intoppo TEXT DEFAULT ''", "pronto_dal INTEGER DEFAULT 0",
+                    "fermo_avvisato INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE cambi_liberi ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -117512,6 +117519,71 @@ async def cambio_annulla(cid: int, x_tg_init_data: str = Header(""),
     return {"ok": True, "stato": "annullato"}
 
 
+# IL MOTIVO DEL RITIRO FERMO (12 dic 2026, cantiere swap-ritiro-perche,
+# ok di Andrea). Il caso: uno swap Lightning → bitcoin coi bitcoin bloccati
+# e confermati, mai ritirati, finche' il fornitore se li e' ripresi; da qui
+# non si sapeva perche'. Il ritiro lo fa il telefono (le chiavi sono sue),
+# quindi il motivo lo sa lui: ce ne manda il SOLO tipo, da una lista
+# chiusa. Niente parole, indirizzi o messaggi d'errore.
+CAMBIO_INTOPPI = ("", "parole", "rete", "scadenza", "altro")
+CAMBIO_INTOPPI_DETTI = {
+    "parole": "il telefono non trova le 12 parole del wallet",
+    "rete": "il telefono non raggiunge la rete bitcoin (VPN o blocca-pubblicità?)",
+    "scadenza": "troppo vicino alla scadenza: il ritiro non parte più",
+    "altro": "un errore del ritiro che non ha un nome",
+    "": "il telefono non ha detto niente: l'app è chiusa, o è un'app di prima",
+}
+# l'avviso ai moderatori: coi bitcoin pronti da un'ora e ancora fermi
+CAMBIO_FERMO_AVVISO_S = 3600
+
+
+@app.post("/api/swap/cambio/{cid}/intoppo")
+async def cambio_intoppo(cid: int, req: Request, x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """Il telefono dice che tipo di intoppo ferma il ritiro del suo cambio
+    (o '' quando e' risolto). Solo un cambio «nato», solo del suo conto,
+    solo un tipo della lista. Nel journal una riga quando cambia."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    motivo = str(d.get("motivo") or "").strip()
+    if motivo not in CAMBIO_INTOPPI:
+        return {"ok": False, "motivo": "forma"}
+    async with _lucchetto_cambi:
+        con = _cambi_db()
+        try:
+            r = _cambio_mio(con, cid, user["id"])
+            if not r:
+                raise HTTPException(404, "Biglietto non trovato")
+            if r["stato"] != "nato":
+                return {"ok": False, "motivo": r["stato"]}
+            if str(r["intoppo"] or "") == motivo:
+                return {"ok": True, "intoppo": motivo}
+            con.execute("UPDATE cambi_liberi SET intoppo=?, aggiornato=? "
+                        "WHERE id=?", (motivo, int(time.time()), int(cid)))
+            con.commit()
+        finally:
+            con.close()
+    if motivo:
+        print(f"🔁 Swap #{int(cid)}: il ritiro si ferma sul telefono "
+              f"({motivo})", flush=True)
+    return {"ok": True, "intoppo": motivo}
+
+
+def cambio_testo_fermo(r) -> str:
+    """PURA: l'avviso ai moderatori di un cambio fermo coi bitcoin pronti
+    (il numero, la cifra, il motivo che dice il telefono, l'id dello swap
+    per guardarlo dal fornitore)."""
+    motivo = CAMBIO_INTOPPI_DETTI.get(str(r["intoppo"] or ""),
+                                       CAMBIO_INTOPPI_DETTI["altro"])
+    return (f"🔁 <b>Swap #{int(r['id'])} fermo</b> ({_fmt_sats(r['sats'])} sats, Lightning → "
+            f"bitcoin): i bitcoin sono bloccati e confermati da più di un'ora, "
+            f"ma il telefono non li ritira.\n"
+            f"Motivo: {html.escape(motivo, quote=False)}.\n"
+            f"Swap <code>{html.escape(str(r['swap_id'] or ''))}</code>. Se nessuno "
+            f"li ritira, alla scadenza il fornitore se li riprende e i sats "
+            f"tornano a chi ha pagato.")
+
+
 @app.post("/api/swap/cambio/fattura")
 async def cambio_fattura_da_address(req: Request, x_tg_init_data: str = Header(""),
                                     barattolo_sessione: str = Cookie("")):
@@ -117602,7 +117674,10 @@ async def ronda_esiti_cambi(adesso: int | None = None) -> int:
     con = _cambi_db()
     try:
         righe = [dict(r) for r in con.execute(
-            "SELECT id, direzione, fornitore, swap_id FROM cambi_liberi "
+            "SELECT id, direzione, fornitore, swap_id, sats, "
+            "COALESCE(intoppo,'') AS intoppo, COALESCE(pronto_dal,0) AS "
+            "pronto_dal, COALESCE(fermo_avvisato,0) AS fermo_avvisato "
+            "FROM cambi_liberi "
             "WHERE stato='nato' AND swap_id<>'' AND COALESCE(esito,'')='' "
             "AND creato>? AND COALESCE(esito_visto,0)<? "
             "ORDER BY COALESCE(esito_visto,0), id LIMIT ?",
@@ -117615,15 +117690,42 @@ async def ronda_esiti_cambi(adesso: int | None = None) -> int:
         f = swap_fornitore(str(r["fornitore"] or "satsrouting"))
         stato = await swap_stato_di(f, r["swap_id"]) if f else None
         esito = cambio_esito_di(r["direzione"], stato) if stato else ""
+        # (12 dic 2026, swap-ritiro-perche) i bitcoin pronti e non ritirati
+        pronto_dal, avvisa = cambio_fermo_passo(r, stato, adesso)
         con = _cambi_db()
         try:
-            con.execute("UPDATE cambi_liberi SET esito=?, esito_visto=? "
-                        "WHERE id=?", (esito, adesso, int(r["id"])))
+            con.execute("UPDATE cambi_liberi SET esito=?, esito_visto=?, "
+                        "pronto_dal=?, fermo_avvisato=? WHERE id=?",
+                        (esito, adesso, pronto_dal,
+                         adesso if avvisa else int(r["fermo_avvisato"] or 0),
+                         int(r["id"])))
             con.commit()
         finally:
             con.close()
+        if avvisa:
+            try:
+                await notifica_admin(cambio_testo_fermo(r), argomento="errori")
+            except Exception as e:
+                print(f"⚠️ Swap #{r['id']} fermo: avviso non partito: {e}",
+                      flush=True)
         scritti += 1 if esito else 0
     return scritti
+
+
+def cambio_fermo_passo(r, stato, adesso: int) -> tuple:
+    """PURA: (pronto_dal, avvisa) per un cambio Lightning → bitcoin dopo
+    uno sguardo al fornitore. `pronto_dal` si timbra la prima volta che i
+    bitcoin sono bloccati E confermati (da li' il telefono li ritira in un
+    minuto); l'avviso parte UNA volta, se un'ora dopo sono ancora li'.
+    Fornitore muto: niente di nuovo."""
+    pronto = int(r.get("pronto_dal") or 0)
+    if r.get("direzione") != "ln-btc" or stato != "transaction.confirmed":
+        return pronto, False
+    if not pronto:
+        return adesso, False
+    avvisa = (not int(r.get("fermo_avvisato") or 0)
+              and adesso - pronto >= CAMBIO_FERMO_AVVISO_S)
+    return pronto, avvisa
 
 
 CAMBIO_PERIODI = (("7 giorni", 7 * 86400), ("30 giorni", 30 * 86400),
