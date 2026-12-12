@@ -99993,7 +99993,11 @@ function viaEuroAccanto(paga, sats){
     viaEuroLibro(viaEuroDopoLibro);
     /* SOTTO LA CIFRA MINIMA (12 dic 2026): il tasto spento «da 20 €» e la
        strada per arrivarci, al posto del niente */
-    const sotto = !soloSb && typeof viaEuroSottoMinimo === 'function' ? viaEuroSottoMinimo(paga, sats) : '';
+    /* ...anche nella cassa del carrello con piu' negozi (12 dic 2026 sera,
+       la foto di Andrea: M.and + Lollo, ~104 €, e in fondo la riga sola
+       senza tasto). Li' i sats non ci sono: al posto delle due schede la
+       riga «Con più negozi si paga solo con $₿aratto» */
+    const sotto = typeof viaEuroSottoMinimo === 'function' ? viaEuroSottoMinimo(paga, sats, soloSb) : '';
     if (sotto) return sotto;
     return soloSb ? viaEuroSoloNegozi() : paga;
   }
@@ -100199,13 +100203,15 @@ function viaEuroCifraCorta(x, segno){
   const n = Math.round(Number(x) * 100) / 100;
   return (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' ' + segno;
 }
-function viaEuroSottoMinimo(paga, sats){
+function viaEuroSottoMinimo(paga, sats, soloSb){
   if (!(sats > 0)) return '';
   const m = sbarattoMinimo(sats);
   const strada = viaEuroStradaMinimo(m, sats);
   if (!strada) return '';
-  const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
-  const tab = '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
+  /* con piu' negozi (soloSb) niente «Paghi in sats»: si e' gia' in $₿aratto */
+  const euro = soloSb ? true
+    : typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
+  const tab = soloSb ? viaEuroSoloNegozi() : '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
