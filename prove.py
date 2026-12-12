@@ -5499,6 +5499,9 @@ NOMI_IN_PAGAMENTO = (
     "_gia_detto", "_quando_ritentare_nostro", "_tocca_riprovare", "_campo",
     "_in_pagamento", "_rifiuto_in_pagamento", "stadio_pagamento",
     "_stadi_ordini", "_avvisa_in_pagamento",
+    # (12 dic 2026, consegna a mano) il netto di chi vende e' uno solo,
+    # e toglie la spedizione tornata a chi compra
+    "netto_ordine",
     # (26 ott 2026, swap tappa 4) il volo degli swap nello stadio, e le
     # parole a chi vende quando la fattura era quella di uno swap: sui
     # banchi la tabella degli swap non c'e', e i tre dicono «niente»
@@ -9587,8 +9590,10 @@ def prove_pagamento_incerto():
     # (13 ott 2026: sono CINQUE — chi vende incassa le spese di
     # spedizione rese dal moderatore, `incassaSpese`, e a nodo muto
     # merita la stessa risposta degli altri)
-    prova("client: i cinque gesti sanno leggere il quarto esito",
-          5, cl.count("d.non_chiesto"))
+    # (12 dic 2026: sono SEI — chi compra riceve la spedizione della
+    # consegna a mano, `incassaSpedizioneAMano`, stessa risposta)
+    prova("client: i sei gesti sanno leggere il quarto esito",
+          6, cl.count("d.non_chiesto"))
     # IL PEGGIORE ERA IL PRIMO: `confirmReceived` scriveva 'confirmed'
     # in locale su tutto cio' che non era 'released', quindi chi compra
     # vedeva «confermato» su un ordine rimasto dov'era, non riprovava, e
@@ -14752,7 +14757,8 @@ def prove_lista_ordini():
     prova("...e la formula del netto non ha copie: la dicono la testa "
           "dell'ordine e il pannello d'incasso (la riga della lista "
           "non porta piu' cifre; dal 6 dic la dicono anche la testa e il "
-          "riquadro della pagina a passi)", (1, 4),
+          "riquadro della pagina a passi; dal 12 dic il riquadro della "
+          "consegna a mano)", (1, 5),
           (mini.count("o.listing.price - (o.protSats||0)"),
            mini.count("nettoVenditore(o)") - 1))
 
@@ -21008,6 +21014,9 @@ def prove_spedisci_entro():
           "const annulloVenditore = () => false, annullataPagata = () => false;\n"
           "const TEMPI = {confermaDig: 72};\n"
           + _riga_js(mini, "const CORRIERE_SENZA_TRACCIA = ")
+          # (12 dic 2026) il giudice della consegna a mano, che lo
+          # stepper nomina
+          + _fn_js(mini, "function consegnatoAMano(o){")
           + "function stepper(o){ const s = o.state;\n" + blocco
           + "\n  return steps[1].d; }\n"
           + "console.log(JSON.stringify(JSON.parse(process.argv[1]).map(stepper)));\n")
@@ -21025,6 +21034,20 @@ def prove_spedisci_entro():
            "Il venditore consegnerà il pacco al corriere",
            "Hai consegnato al corriere",
            "Il venditore ha consegnato al corriere"], detti)
+    # LA CONSEGNA A MANO SU UN ORDINE A SPEDIZIONE (12 dic 2026, dal caso
+    # di Luca): non e' «consegnato al corriere»
+    casi = [{"state": "shipped", "role": r, "corriere": "Consegna a mano",
+             "consegnaScelta": "spedizione", "tracking": ""}
+            for r in ("seller", "buyer")]
+    r = _sp.run([node, "-e", js, _json.dumps(casi)], capture_output=True,
+                encoding="utf-8", timeout=60)
+    try:
+        detti = _json.loads(r.stdout)
+    except Exception:
+        detti = r.stderr[-400:]
+    prova("...e la consegna a mano su un ordine a spedizione dice che vi "
+          "siete incontrati", ["Vi siete incontrati e l'oggetto è passato "
+                               "di mano"] * 2, detti)
 
 
 def prove_notifica_fail_open():
@@ -29851,6 +29874,246 @@ console.log(JSON.stringify(fuori));
           True, "meno le spese di spedizione" in nudo)
 
 
+def prove_consegna_a_mano():
+    """LA SPEDIZIONE CHE TORNA CON LA CONSEGNA A MANO (12 dic 2026, dal
+    caso di Luca, «Un tempo per te»: quattro articoli e 13.300 sats di
+    spedizione, consegnati di persona). Chi vende segna «Consegna a
+    mano» su un ordine a spedizione, e quando i sats escono il deposito
+    si divide: gli articoli a chi vende, la spedizione a chi compra.
+    Lo specchio del «meno le spese», e ne difende le stesse cose:
+    · il giudice (`spedizione_a_mano`): solo spedizione pagata, corriere
+      «Consegna a mano», Lightning, mai insieme al «meno le spese»;
+    · la divisione si scrive UNA volta (CAS), con la riga di chi
+      compra nella stessa transazione, e mai su un ordine gia' deciso
+      prima della regola (la sua linea del tempo);
+    · chi paga chi vende toglie la spedizione resa, prima del netto;
+    · il rimborso integrale dopo non la paga due volte;
+    · il libro mastro grida se le due cifre non combaciano;
+    · la pagina dice «Consegnato a mano», non «consegnato al corriere».
+    Ogni sentinella ha la sua controprova: il pezzo rotto apposta la fa
+    diventare rossa."""
+    print("\n[la spedizione che torna con la consegna a mano]")
+    import sqlite3 as _sq
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    # --- 1) IL GIUDICE, fatto girare ----------------------------------
+    amb = {"COMMISSIONE_PERCENTO": 0}
+    for nome in ("_campo", "netto_venditore", "spedizione_a_mano",
+                 "netto_ordine", "importo_rimborso", "spese_trattenibili",
+                 "_fmt_sats"):
+        exec(pezzo(nome), amb)
+    exec(re.search(r'^CORRIERE_A_MANO = "[^"]*"$', src, re.M).group(0), amb)
+    base = {"id": 350, "consegna_scelta": "spedizione",
+            "corriere": "Consegna a mano", "cassaforte": "nodo",
+            "prezzo_sats": 66800, "spedizione_sats": 13300,
+            "protezione_sats": 0, "spese_rese_sats": 0,
+            "compratore_id": 111, "venditore_id": 222}
+    giud = amb["spedizione_a_mano"]
+    CASI = (
+        ("il caso di Luca", {}, 13300),
+        ("un corriere vero", {"corriere": "BRT"}, 0),
+        ("la posta senza tracciamento", {"corriere": "Posta senza tracciamento"}, 0),
+        ("on-chain", {"cassaforte": "onchain"}, 0),
+        ("gia' deciso «meno le spese»", {"spese_rese_sats": 13300}, 0),
+        ("spedizione gratis", {"spedizione_sats": 0}, 0),
+        ("spedizione uguale al totale", {"spedizione_sats": 66800}, 0),
+        ("ritiro", {"consegna_scelta": "ritiro"}, 0),
+        ("digitale", {"consegna_scelta": "digitale"}, 0),
+    )
+    for nome, cambia, atteso in CASI:
+        prova(f"giudice, {nome}: tornano {atteso}", atteso,
+              giud({**base, **cambia}))
+    prova("una riga di ieri senza le colonne non divide niente", 0,
+          giud({"prezzo_sats": 66800}))
+    no = amb["netto_ordine"]
+    prova("a chi vende: il netto intero finche' non e' diviso", 66800,
+          no(base))
+    prova("...e gli articoli soli, 53.500, a divisione scritta", 53500,
+          no({**base, "spedizione_resa_sats": 13300}))
+    prova("il rimborso integrale dopo la divisione non ripaga la "
+          "spedizione (torna dalla sua riga)", 53500,
+          amb["importo_rimborso"]({**base, "spedizione_resa_sats": 13300}))
+    prova("il «meno le spese» non trattiene una spedizione gia' resa", 0,
+          amb["spese_trattenibili"]({**base, "spedizione_resa_sats": 13300}))
+
+    # --- 2) LA SCRITTURA: una volta, con la sua riga ------------------
+    def banco():
+        con = _sq.connect(":memory:")
+        con.row_factory = _sq.Row
+        con.executescript(
+            "CREATE TABLE ordini(id INTEGER PRIMARY KEY, compratore_id INT,"
+            " venditore_id INT, consegna_scelta TEXT, corriere TEXT,"
+            " cassaforte TEXT DEFAULT '', prezzo_sats INT,"
+            " spedizione_sats INT, protezione_sats INT DEFAULT 0,"
+            " spese_rese_sats INT DEFAULT 0, payout_stato TEXT DEFAULT '',"
+            " spedizione_resa_sats INT DEFAULT 0, disputata INT DEFAULT 0,"
+            " stato TEXT DEFAULT 'shipped');"
+            "CREATE TABLE rimborsi_asta(id INTEGER PRIMARY KEY, annuncio_id INT,"
+            " tg_id INT, puntata_id INT, importo_sats INT, motivo TEXT,"
+            " stato TEXT, ordine_id INT, cassaforte TEXT, payout_stato TEXT,"
+            " payout_verso TEXT, creato INT, aggiornato INT);"
+            "CREATE UNIQUE INDEX idx_rimborso_sped_mano ON rimborsi_asta"
+            "(ordine_id) WHERE motivo='spedizione_mano';"
+            "CREATE TABLE payout_passi(id INTEGER PRIMARY KEY, tabella TEXT,"
+            " riga_id INT);")
+        con.execute("INSERT INTO ordini(id, compratore_id, venditore_id, "
+                    "consegna_scelta, corriere, cassaforte, prezzo_sats, "
+                    "spedizione_sats) VALUES(350,111,222,'spedizione',"
+                    "'Consegna a mano','nodo',66800,13300)")
+        con.commit()
+        return con
+
+    scrivi_src = pezzo("_scrivi_spedizione_mano")
+    amb2 = dict(amb, MOTIVO_SPEDIZIONE_MANO="spedizione_mano",
+                sqlite3=_sq, time=__import__("time"),
+                _cassaforte_uscita=lambda o: "nodo")
+    amb2["print"] = lambda *a, **k: None
+    exec(scrivi_src, amb2)
+    con = banco()
+    o = con.execute("SELECT * FROM ordini WHERE id=350").fetchone()
+    rid = amb2["_scrivi_spedizione_mano"](con, o)
+    riga = con.execute("SELECT tg_id, importo_sats, motivo, stato, "
+                       "payout_stato FROM rimborsi_asta").fetchall()
+    prova("la divisione scrive la cifra sull'ordine...", 13300,
+          con.execute("SELECT spedizione_resa_sats FROM ordini").fetchone()[0])
+    prova("...e la riga di chi COMPRA, gia' timbrata per il giro", 
+          [(111, 13300, "spedizione_mano", "da_riscuotere", "da_riprovare")],
+          [tuple(r) for r in riga])
+    prova("...e ne dice l'id", True, rid > 0)
+    o2 = con.execute("SELECT * FROM ordini WHERE id=350").fetchone()
+    prova("un secondo giro non divide due volte", (0, 1),
+          (amb2["_scrivi_spedizione_mano"](con, o2),
+           con.execute("SELECT COUNT(*) FROM rimborsi_asta").fetchone()[0]))
+    prova("...nemmeno con la riga letta PRIMA (il CAS sull'ordine)", (0, 1),
+          (amb2["_scrivi_spedizione_mano"](con, o),
+           con.execute("SELECT COUNT(*) FROM rimborsi_asta").fetchone()[0]))
+    con = banco()
+    con.execute("INSERT INTO payout_passi(tabella, riga_id) "
+                "VALUES('ordini', 350)")
+    con.commit()
+    o = con.execute("SELECT * FROM ordini WHERE id=350").fetchone()
+    prova("un ordine gia' deciso prima della regola resta intero", (0, 0),
+          (amb2["_scrivi_spedizione_mano"](con, o),
+           con.execute("SELECT COUNT(*) FROM rimborsi_asta").fetchone()[0]))
+    # controprova: senza il CAS sull'ordine il secondo giro divide ancora
+    rotto = scrivi_src.replace(
+        '"AND COALESCE(spedizione_resa_sats,0)=0 "', '')
+    rotto = rotto.replace(
+        'if not sped or int(_campo(o, "spedizione_resa_sats", 0) or 0):',
+        'if not sped:')
+    amb3 = dict(amb2)
+    exec(rotto, amb3)
+    con = banco()
+    o = con.execute("SELECT * FROM ordini WHERE id=350").fetchone()
+    amb3["_scrivi_spedizione_mano"](con, o)
+    try:
+        amb3["_scrivi_spedizione_mano"](con, o)
+        doppia = con.execute("SELECT COUNT(*) FROM rimborsi_asta").fetchone()[0]
+    except _sq.IntegrityError:
+        doppia = "fermata dall'indice"
+    prova("CONTROPROVA: senza le due guardie la seconda divisione la "
+          "ferma almeno l'indice UNIQUE", "fermata dall'indice", doppia)
+
+    # --- 3) CHI PAGA CHI VENDE ----------------------------------------
+    sb = codice(pezzo("_sblocca_sats"))
+    i_div = sb.find('_mano = globals().get("_scrivi_spedizione_mano")')
+    i_net = sb.find('netto = netto_venditore(o["prezzo_sats"] - '
+                    'o["protezione_sats"]')
+    def ok_sblocco(t):
+        return (0 < t.find('_mano = globals().get("_scrivi_spedizione_mano")')
+                < t.find('netto = netto_venditore(o["prezzo_sats"] - '
+                         'o["protezione_sats"]')
+                and '- int(_campo(o, "spedizione_resa_sats", 0)' in t
+                and "rid_mano = _mano(con, o) if (_mano and not oc) else 0"
+                in t)
+    prova("lo sblocco divide PRIMA del netto, e il netto toglie la "
+          "spedizione resa (solo fuori dall'on-chain)", True, ok_sblocco(sb))
+    prova("CONTROPROVA: un netto che non toglie la spedizione e' rosso",
+          False, ok_sblocco(sb.replace(
+              '- int(_campo(o, "spedizione_resa_sats", 0)', '- int(0')))
+    prova("la divisione sta dopo la porta on-chain e prima delle 72 ore "
+          "del link", True,
+          0 < sb.find("if oc is False:") < i_div
+          < sb.find("paga_dopo, nuova = _attesa_link("))
+    for nome in ("deposita_invoice", "incassa_da_indirizzo"):
+        if f"def {nome}(" not in src:
+            continue
+    prova("nessun posto che paga chi vende usa piu' il netto intero", 0,
+          len(re.findall(r'netto_venditore\(o\["prezzo_sats"\] - '
+                         r'o\["protezione_sats"\]\)', src)))
+
+    # --- 4) IL LIBRO MASTRO --------------------------------------------
+    ctrl = {c[0]: c[2] for c in eval(
+        src[src.index("CONTROLLI_LIBRO_MASTRO = (")
+            + len("CONTROLLI_LIBRO_MASTRO = "):
+            src.index("\n)\n", src.index("CONTROLLI_LIBRO_MASTRO = (")) + 2])}
+    nomi = ("spedizione a mano senza la sua riga",
+            "riga di spedizione a mano senza il suo ordine",
+            "spedizione a mano fuori scala")
+    prova("il libro mastro conosce i tre controlli", [True] * 3,
+          [n in ctrl for n in nomi])
+    con = banco()
+    o = con.execute("SELECT * FROM ordini WHERE id=350").fetchone()
+    amb2["_scrivi_spedizione_mano"](con, o)
+    prova("a divisione sana il libro mastro tace", [[], [], []],
+          [[r[0] for r in con.execute(ctrl[n]).fetchall()] for n in nomi])
+    con.execute("UPDATE rimborsi_asta SET importo_sats=11300")
+    prova("CONTROPROVA: una riga con la cifra sbagliata lo fa gridare",
+          [[350], [1]],
+          [[r[0] for r in con.execute(ctrl[n]).fetchall()]
+           for n in nomi[:2]])
+    con.execute("UPDATE rimborsi_asta SET importo_sats=13300")
+    con.execute("UPDATE ordini SET corriere='BRT'")
+    prova("CONTROPROVA: la spedizione resa su un corriere vero grida", [350],
+          [r[0] for r in con.execute(ctrl[nomi[2]]).fetchall()])
+    prova("l'indice UNIQUE e' fra le cinture controllate", True,
+          "UNION ALL SELECT 'idx_rimborso_sped_mano' " in src)
+
+    # --- 5) LA CORREZIONE DEL CORRIERE ---------------------------------
+    prova("dopo la divisione «Consegna a mano» non si raddrizza piu' in "
+          "un corriere vero", True,
+          'and not int(_campo(o, "spedizione_resa_sats", 0) or 0))'
+          in pezzo("correggi_tracking_venditore"))
+
+    # --- 6) LA PAGINA ---------------------------------------------------
+    js = (_fn_js(mini, "function consegnatoAMano(o){")
+          + _fn_js(mini, "function spedAManoOrdine(o){")
+          + "function nettoVenditore(o){ return o.listing.price - "
+            "(o.protSats||0) - spedAManoOrdine(o); }\n")
+    prova("la pagina usa lo stesso netto (articoli a chi vende)", True,
+          "function nettoVenditore(o){ return o.listing.price - "
+          "(o.protSats||0) - spedAManoOrdine(o); }" in mini)
+    banco_js = js + r"""
+const o = {consegnaScelta:'spedizione', corriere:'Consegna a mano',
+  state:'shipped', spedSats:13300, protSats:0, listing:{price:66800}};
+console.log(JSON.stringify([
+  spedAManoOrdine(o), nettoVenditore(o),
+  spedAManoOrdine({...o, corriere:'BRT'}),
+  spedAManoOrdine({...o, incassoOnchain:true}),
+  spedAManoOrdine({...o, state:'released'}),
+  spedAManoOrdine({...o, state:'released', spedResaSats:13300}),
+  spedAManoOrdine({...o, spedSats:0})]));
+"""
+    out = _node_banco(banco_js)
+    if out is None:
+        salta("il giudice della pagina", "node non c'e'")
+    else:
+        prova("il giudice della pagina risponde come quello del server",
+              [13300, 53500, 0, 0, 0, 13300, 0], out)
+    prova("il passo dice «Consegnato a mano», non «consegnato al "
+          "corriere»", True,
+          "{t:'Consegnato a mano',   d:'Vi siete incontrati e l\\'oggetto è "
+          "passato di mano', ora: rigaSpedito(o)}" in mini
+          and "(fatto2 && consegnatoAMano(o))" in mini)
+    prova("il riquadro di chi compra non dice «Il pacco è in viaggio»",
+          True, "if (s === 'shipped' && consegnatoAMano(o)) {" in mini
+          and mini.index("if (s === 'shipped' && consegnatoAMano(o)) {")
+          < mini.index("if (compro && s === 'shipped' && c !== 'digitale')"))
+    prova("chi compra ha il suo pannello per ricevere la spedizione", True,
+          "${pannelloSpedizioneAMano(o)}" in mini)
+
+
 def prove_rimborso_meno_spese():
     """IL RIMBORSO MENO LE SPESE DI SPEDIZIONE (13 ott 2026, cantiere
     «indirizzo-giusto», secondo push).
@@ -33811,7 +34074,9 @@ def prove_libro_mastro():
           venditore_id INT DEFAULT 0,
           cassaforte TEXT DEFAULT 'saas',
           cassaforte_payout TEXT DEFAULT '', payout_nota TEXT DEFAULT '',
-          disputata INT DEFAULT 0, spese_rese_sats INT DEFAULT 0);
+          disputata INT DEFAULT 0, spese_rese_sats INT DEFAULT 0,
+          compratore_id INT DEFAULT 0, corriere TEXT DEFAULT '',
+          spedizione_resa_sats INT DEFAULT 0);
         CREATE TABLE crediti_cassaforte(id INTEGER PRIMARY KEY,
           riga_id INT, cassaforte TEXT, stato TEXT DEFAULT 'aperto');
         CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, ordine_id INT,
@@ -33873,6 +34138,18 @@ def prove_libro_mastro():
           WHERE motivo = 'eccedenza';
         CREATE UNIQUE INDEX idx_rimborso_spese ON rimborsi_asta(ordine_id)
           WHERE motivo = 'spese_spedizione';
+        CREATE UNIQUE INDEX idx_rimborso_sped_mano ON rimborsi_asta(ordine_id)
+          WHERE motivo = 'spedizione_mano';
+        -- LA CONSEGNA A MANO SANA (12 dic 2026): 500 di spedizione resi
+        -- a chi compra su 50.500, con la sua riga della stessa cifra
+        INSERT INTO ordini(id,annuncio_id,prezzo_sats,spedizione_sats,
+          quantita,stato,venditore_id,compratore_id,corriere,
+          spedizione_resa_sats)
+          VALUES(78, 9, 50500, 500, 1, 'released', 222, 111,
+          'Consegna a mano', 500);
+        INSERT INTO rimborsi_asta(id,annuncio_id,puntata_id,importo_sats,
+          motivo,ordine_id,tg_id)
+          VALUES(78, 0, 0, 500, 'spedizione_mano', 78, 111);
         -- UN RIMBORSO MENO LE SPESE SANO (13 ott 2026): 500 trattenuti
         -- su 50.500, e la riga di chi vende con la stessa cifra. Vive
         -- nel registro delle aste con annuncio 0 e puntata 0, e NESSUN
@@ -34197,6 +34474,23 @@ def prove_libro_mastro():
          "spese rese fuori scala", "77"),
         ("UPDATE ordini SET stato='released' WHERE id=77",
          "spese rese fuori scala", "77"),
+        # la spedizione della consegna a mano (12 dic 2026): lo specchio
+        ("DROP INDEX idx_rimborso_sped_mano",
+         "cinture d'idempotenza cadute", "idx_rimborso_sped_mano"),
+        ("DELETE FROM rimborsi_asta WHERE ordine_id=78",
+         "spedizione a mano senza la sua riga", "78"),
+        ("UPDATE rimborsi_asta SET importo_sats=499 WHERE ordine_id=78",
+         "spedizione a mano senza la sua riga", "78"),
+        ("UPDATE ordini SET spedizione_resa_sats=0 WHERE id=78",
+         "riga di spedizione a mano senza il suo ordine", "78"),
+        ("UPDATE rimborsi_asta SET tg_id=222 WHERE ordine_id=78",
+         "riga di spedizione a mano senza il suo ordine", "78"),
+        ("UPDATE ordini SET corriere='BRT' WHERE id=78",
+         "spedizione a mano fuori scala", "78"),
+        ("UPDATE ordini SET spese_rese_sats=500 WHERE id=78",
+         "spedizione a mano fuori scala", "78"),
+        ("UPDATE ordini SET spedizione_sats=600 WHERE id=78",
+         "spedizione a mano fuori scala", "78"),
         ("UPDATE annunci SET nostr_event_id='ev999' WHERE id=7",
          "annuncio a due teste", "7"),
         ("UPDATE ordini SET payout_stato='boh' WHERE id=1",
@@ -58702,7 +58996,9 @@ def prove_numeri_negozio():
     con.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, "
                 "venditore_id INTEGER, stato TEXT, prezzo_sats INTEGER, "
                 "protezione_sats INTEGER DEFAULT 0, aggiornato INTEGER, "
-                "compratore_id INTEGER DEFAULT 0)")
+                "compratore_id INTEGER DEFAULT 0, "
+                # (12 dic 2026) la spedizione della consegna a mano
+                "spedizione_resa_sats INTEGER DEFAULT 0)")
     con.execute("CREATE TABLE payout_passi(id INTEGER PRIMARY KEY, "
                 "tabella TEXT, riga_id INTEGER, passo TEXT, quando INTEGER)")
 
@@ -154243,6 +154539,8 @@ console.log(JSON.stringify(esiti));
 """.replace("__OPEN__", fetta("function openOrder(id){")).replace("__PASSI__", "".join(
         "  globalThis." + f[9:f.index("(")] + " = (function(){ return " + fetta(f) + "; })();\n"
         for f in ("function primoNomeParte(o, lato){", "function passiOrdineSemplici(o, s, vecchi){",
+                  # (12 dic 2026) i giudici della consegna a mano
+                  "function consegnatoAMano(o){", "function spedAManoOrdine(o){",
                   "function giornoCorto(ts){", "function ilGiorno(ts){",
                   "function riquadroOrdineSemplice(o, s, testa){", "function testaPassiOrdineHTML(o){",
                   "function passiOrdineHTML(vista){", "function riquadroPassiOrdineHTML(rq){",
@@ -199926,7 +200224,9 @@ def prove_canale_admin():
           # bloccato chi nel P2P, e da quante persone e' bloccato
           # (11 dic 2026, segna-disputa) tre nella moderazione: il segno
           # dei moderatori proposto, confermato e tolto
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
+          # (12 dic 2026, consegna-a-mano) uno negli errori: la spedizione
+          # da rendere a chi compra ferma dopo i solleciti
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 52,
            "liquidita": 10, "moderazione": 42, "riepiloghi": 37}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -200023,7 +200323,8 @@ def prove_canale_admin():
           "del riacquisto che non basta; e chi vuole il salvadanaio "
           "dall'invito; dall'11 dic /digitale che sblocca o richiude un "
           "venditore del digitale; e il blocco di una persona nel P2P; e il "
-          "segno dei moderatori proposto, confermato e tolto)", 164,
+          "segno dei moderatori proposto, confermato e tolto; dal 12 dic "
+          "la spedizione della consegna a mano ferma)", 165,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -218882,7 +219183,9 @@ def prove_swap_preventivo():
           ('o["venditore_id"] != user["id"]' in rotta,
            'o["stato"] != "confirmed"' in rotta))
     prova("...la cifra e' quella della fattura del venditore", True,
-          'netto_venditore(o["prezzo_sats"] - o["protezione_sats"])' in rotta)
+          # (12 dic 2026) il giudice unico del netto, che toglie la
+          # spedizione tornata con la consegna a mano
+          'dovuto = netto_ordine(o)' in rotta)
     lettura = pezzo("leggi_tariffa_swap")
     prova("il codice partner va in ogni lettura delle tariffe", True,
           'intestazioni["Referral"] = codice' in lettura
@@ -258537,7 +258840,7 @@ CATEGORIE = {
     valuta_soglia suggerimenti libro_mastro canale_bot podio_riepilogo
     vetrina_negozio vetrina_canale cambio consegna_payload_punto
     reti_corriere punti_corrieri richiesta_punti indirizzo_giusto rimborso_meno_spese
-    reso_spese_venditore
+    reso_spese_venditore consegna_a_mano
     annulla_chiude punti_barattolo presa_in_carico punti_pubblici
     punti_salvati punto_ritiro_ui pagina_acquisto posizione_vetrina liste_ritorno
     impersonazione avviso_spedizione tracciamento_nei_messaggi
@@ -260725,6 +261028,8 @@ def prove_pagina_a_passi_ovunque():
              + "".join(_fn_js(mini, f) for f in (
                  "function primoNomeParte(o, lato){",
                  "function passiOrdineSemplici(o, s, vecchi){", "function giornoCorto(ts){",
+                 # (12 dic 2026) i giudici della consegna a mano
+                 "function consegnatoAMano(o){", "function spedAManoOrdine(o){",
                  "function ilGiorno(ts){", "function riquadroOrdineSemplice(o, s, testa){",
                  "function traslocaNelRiquadro(html, qui, ordine){",
                  "function passiCardOrdine(o){",
@@ -261328,6 +261633,7 @@ def main():
               prove_richiesta_punti,
               prove_indirizzo_giusto,
               prove_rimborso_meno_spese,
+              prove_consegna_a_mano,
               prove_reso_spese_venditore,
               prove_annulla_chiude,
               prove_punti_barattolo, prove_presa_in_carico,
