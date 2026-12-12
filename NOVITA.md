@@ -1810,3 +1810,9 @@ frase: Pagare in euro con $₿aratto ora funziona anche per gli oggetti più car
 dove: Cassa → tasto $₿aratto («✌️ Paghi in 2 parti»); poi Ordini → l'ordine → «✌️ Perché 2 pagamenti?» e i due riquadri «Parte 1 di 2», «Parte 2 di 2».
 leva: SALVADANAIO_DIVISO (accesa di serie)
 pubblico: no
+
+## 2026-12-12 · causale-sbaratto
+frase: Paghi in euro con $₿aratto e non sai cosa scrivere nella causale? Adesso te lo diciamo noi: fra i dati del bonifico c'è la riga «Causale: Pagamento», col suo «Copia». Una parola semplice, così la tua banca non ha motivo di fermare il bonifico.
+dove: Ordini → l'ordine pagato con $₿aratto → «Manda N € a questi dati», ultima riga; e nel messaggio del bot «💶 Manda N €».
+leva: nessuna
+pubblico: no

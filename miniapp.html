@@ -100882,7 +100882,7 @@ function viaEuroPassoOrdine(p){
       + viaEuroUsdtPaga(p) + '</div>'};
   if (passo === 'paga')
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroDi(p, 'Manda ' + cifraEuroDetta(p.euro) + ' € a questi dati')) + '</h3>'
-      + viaEuroDatiOrdine(p)
+      + viaEuroDatiOrdine(p, true)
       + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
       /* (4 dic 2026) on-chain il gesto e' quello dello scambio on-chain */
       + '<button type="button" class="btn primary" onclick="' + (p.so
@@ -100932,7 +100932,7 @@ function viaEuroPassoDiviso(p){
       : 'viaEuroHoPagatoSd(\'' + esc(q.id) + '\')';
     return '<div class="pe-card vivo"><small class="pe-parte">' + tag + '</small><h3>'
       + esc(viaEuroDi(q, 'Manda ' + cifraEuroDetta(q.euro) + ' € a questi dati')) + '</h3>'
-      + viaEuroDatiOrdine(q)
+      + viaEuroDatiOrdine(q, true)
       + '<button type="button" class="btn primary" onclick="' + gesto + '">Ho inviato la parte ' + (i + 1) + '</button></div>';
   }).join('');
   return '<div class="pe-card pe-spieg"><b>✌️ Perché ' + n + ' pagamenti?</b>'
@@ -101096,7 +101096,17 @@ function quandoDettoEuro(ts, adesso){
    metodo (la prima riga, se lo e') lo dice gia' il passo 2. I PayCode e
    ogni recapito che non e' testo restano il riquadro di sempre. */
 const METODO_IN_TESTA_EURO = /^(bonifico|sepa|iban|satispay|revolut|twint|paypal|instant)/i;
-function viaEuroDatiOrdine(p){
+/* LA CAUSALE DI $₿ARATTO (12 dic 2026, idea di un utente, Andrea: «decidi
+   tu qualcosa che non sia invasivo, qualcosa di semplice»). Chi paga in
+   euro non sa cosa scrivere, e una parola sbagliata («bitcoin», «crypto»)
+   fa fermare il bonifico alla sua banca. Allora una riga in piu' nei dati,
+   come le altre col suo «Copia»: una parola neutra e vera, uguale per
+   tutti. NON il codice dello scambio (Andrea l'ha gia' bocciato) e NON un
+   nome. Se chi riceve ha scritto la sua causale, vale la sua. La stessa
+   parola la dice il bot (`_testo_via_euro`, server.py): una prova le tiene
+   uguali. Solo $₿aratto: lo scambio P2P di sempre non la mostra. */
+const VIA_EURO_CAUSALE = 'Pagamento';
+function viaEuroDatiOrdine(p, conCausale){
   const loro = (p && p.campiLoro) || {};
   const testo = loro.euro && loro.euro.testo;
   if (!testo || (typeof tabacchinoP2P === 'function' && tabacchinoP2P(p.metodi))
@@ -101114,8 +101124,10 @@ function viaEuroDatiOrdine(p){
     return rigaDato(r.et || (conIban ? 'Intestatario' : ''), r.v, {copia: true});
   }).join('');
   const cifra = cifraEuroDetta(p.euro);
+  const suaCausale = righe.some(r => /causale/i.test(String(r.et || '')));
   return '<div class="pe-dati p2p-recapito">' + dentro
     + rigaDato('Importo', cifra, {vista: cifra + (String(p.fiat || '').toUpperCase() === 'CHF' ? ' CHF' : ' €'), copia: true})
+    + (conCausale && !suaCausale ? rigaDato('Causale', VIA_EURO_CAUSALE, {copia: true}) : '')
     + '</div>';
 }
 /* I PASSI PAGATI (secondo giro, bozza A, terzo telefono): «Pagamento

@@ -233553,7 +233553,7 @@ def prove_non_hai_sats():
           # (4 dic 2026, la pagina semplice) l'attesa dice cosa succede;
           # (secondo giro) il riquadro della bozza A, coi dati e il tasto
           and "'<div class=\"pe-card vivo\"><h3>Stiamo preparando il pagamento</h3>'" in pvo
-          and "viaEuroDatiOrdine(p)" in pvo and "viaEuroSeguo=\\'' + esc(p.id) + '\\';viaEuroHoPagato()" in pvo
+          and "viaEuroDatiOrdine(p, true)" in pvo and "viaEuroSeguo=\\'' + esc(p.id) + '\\';viaEuroHoPagato()" in pvo
           and "'Ho inviato gli euro'" in pvo
           and "'<div class=\"pe-card vivo\"><h3>Stiamo controllando il pagamento</h3>'" in pvo and "verificaDaOrdine(this)" in pvo
           and "(viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''" in mini
@@ -234033,8 +234033,8 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     # «chi paga con sbaratto non sa che cosa sono i sats»)
     prova("le quattro frasi, con la cifra e senza sats ne' nomi", [
         "💶 <b>Il pagamento è pronto.</b> Tra poco ti diciamo dove mandare 5 €.",
-        "💶 <b>Manda 5 €:</b> i dati sono nell'ordine. Poi tocca «Ho "
-        "inviato gli euro».\n\n⏱ Hai 30 minuti: se non lo tocchi in tempo, "
+        "💶 <b>Manda 5 €:</b> i dati sono nell'ordine. Come causale scrivi "
+        "«Pagamento». Poi tocca «Ho inviato gli euro».\n\n⏱ Hai 30 minuti: se non lo tocchi in tempo, "
         "l'acquisto salta e rischi di perdere gli euro che hai mandato.",
         "✅ <b>Gli euro sono arrivati:</b> il tuo acquisto è pagato.",
         "❌ <b>Il pagamento in euro è stato annullato:</b> l'acquisto non è "
@@ -234045,9 +234045,24 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
            tv("annullato", "payment-window", "Alan", "5 €")])
     prova("...il recapito gia' arrivato con la garanzia: subito «Manda»; "
           "senza tempo la riga del tempo non c'e'",
-          "💶 <b>Manda 5 €:</b> i dati sono nell'ordine. Poi tocca «Ho "
-          "inviato gli euro».",
+          "💶 <b>Manda 5 €:</b> i dati sono nell'ordine. Come causale scrivi "
+          "«Pagamento». Poi tocca «Ho inviato gli euro».",
           tv("garanzia_pagata", "active", "Luca", "5 €", detto=True))
+    # (12 dic 2026) LA CAUSALE: la parola del bot e' quella della riga
+    # «Causale» nell'ordine, e in USDT e nelle monete i traduttori la tolgono
+    _m_ca = re.search(r"^const VIA_EURO_CAUSALE = '([^']+)';$", mini, re.M)
+    _amb_tr = {"re": re}
+    for _nome_c in ("P2P_USDT_FRASI", "P2P_COIN_FRASI"):
+        _i_c = _SORGENTE.index("\n" + _nome_c + " = (") + 1
+        exec(_SORGENTE[_i_c:_SORGENTE.index("\n)\n", _i_c) + 3], _amb_tr)
+    for _f_c in ("p2p_usdt_frase", "p2p_coin_frase"):
+        exec(_senza_prosa(pezzo(_f_c)), _amb_tr)
+    _manda = tv("recapito", "", "Alan", "5 €")
+    prova("la causale del bot e' la stessa parola della pagina dell'ordine; in "
+          "USDT e in una moneta la frase non c'e'", [True, True, False, False],
+          [bool(_m_ca), bool(_m_ca) and f"Come causale scrivi «{_m_ca.group(1)}»." in _manda,
+           "causale" in _amb_tr["p2p_usdt_frase"](_manda),
+           "causale" in _amb_tr["p2p_coin_frase"](_manda, "ETH")])
     prova("...e le due approvate dopo: l'annullo chiesto da chi vende, il "
           "pagamento fermo", [
         "↩️ <b>Chi riceve gli euro chiede di annullare il pagamento.</b> Se non hai mandato "
@@ -235204,6 +235219,7 @@ console.log(JSON.stringify({
               + _riga_pe("const P2P_MESI_BREVI = [")
               + _riga_pe("const NOME_DOPO_IBAN_P2P = ")
               + _riga_pe("const METODO_IN_TESTA_EURO = ")
+              + _riga_pe("const VIA_EURO_CAUSALE = ")
               + _fn_js(mini, "function viaEuroLogo(){") + "\n"
               + "function numeroOrdine(o){ return 'Ordine #' + o.id; }\n"
               + "function fotoOrdine(o){ return '[foto]'; }\n"
@@ -235214,7 +235230,7 @@ console.log(JSON.stringify({
               + "".join(_fn_js(mini, f) + "\n" for f in (
                   "function ibanVeroP2P(t){", "function righeRecapitoP2P(testo){",
                   "function righeRecapitoLiberoP2P(testo){", "function cifraEuroDetta(x){",
-                  "function quandoDettoEuro(ts, adesso){", "function viaEuroDatiOrdine(p){",
+                  "function quandoDettoEuro(ts, adesso){", "function viaEuroDatiOrdine(p, conCausale){",
                   "function viaEuroPaginaPagata(o, p, base){", "function consegnaEuroDetta(o){",
                   "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){",
                   "function viaEuroFiat(o){", "function viaEuroSegno(o){"))
@@ -235235,6 +235251,9 @@ console.log(JSON.stringify({
   d3: dati('+39 333 1234567'),
   d5: dati('Samuele Rossi IT60 X054 2811 1010 0000 0123 456'),
   d4: viaEuroDatiOrdine({euro: 12, metodi: ['PayCode'], campiLoro: {euro: {testo: 'X'}}}),
+  c1: righe(viaEuroDatiOrdine({euro: 12, metodi: ['SEPA Instant'], campiLoro: {euro: {testo: 'Samuele Rossi\nIT60 X054 2811 1010 0000 0123 456'}}}, true)),
+  c2: righe(viaEuroDatiOrdine({euro: 12, metodi: ['SEPA Instant'], campiLoro: {euro: {testo: 'Bonifico SEPA\nIntestatario: Mario Bianchi\nIBAN: IT60X0542811101000000123456\nCausale: regalo Mario'}}}, true)),
+  c3: righe(viaEuroDatiOrdine({euro: 12, metodi: ['Satispay'], campiLoro: {euro: {testo: '+39 333 1234567'}}}, true)),
   quando: [quandoDettoEuro(T, T - 3600), quandoDettoEuro(T, T - G), quandoDettoEuro(T, T + G), quandoDettoEuro(T, T - 3 * G)],
   pag: ['locked', 'shipped', 'delivered', 'released'].map(st => { const v = pp(st); return [v.progress, v.steps[2].d]; }),
   ric: pp('locked').steps[1].d,
@@ -235264,6 +235283,19 @@ console.log(JSON.stringify({
         prova("...senza IBAN nessuna etichetta inventata; il PayCode resta il "
               "riquadro di sempre", [["=+39 333 1234567+copia", "Importo=12,00 €+copia"], "[riquadro]"],
               [r2["d3"], r2["d4"]])
+        # LA CAUSALE DI $₿ARATTO (12 dic 2026): una riga in piu' coi dati,
+        # col suo «Copia», solo dove la chiede la pagina di $₿aratto
+        prova("$₿aratto: la riga «Causale» in fondo coi dati, col suo «Copia», "
+              "anche senza IBAN (Satispay)", [
+              ["Intestatario=Samuele Rossi+copia", "IBAN=IT60 X054 2811 1010 0000 0123 456+copia",
+               "Importo=12,00 €+copia", "Causale=Pagamento+copia"],
+              ["=+39 333 1234567+copia", "Importo=12,00 €+copia", "Causale=Pagamento+copia"]],
+              [r2["c1"], r2["c3"]])
+        prova("...la causale scritta da chi riceve vince (una riga sola); "
+              "senza la richiesta (lo scambio P2P) la riga non c'e'", [
+              ["Intestatario=Mario Bianchi+copia", "IBAN=IT60 X054 2811 1010 0000 0123 456+copia",
+               "Causale=regalo Mario+copia", "Importo=12,00 €+copia"], False],
+              [r2["c2"], any(x.startswith("Causale=") for x in r2["d1"])])
         prova("l'ora detta a voce: oggi, domani, ieri, il giorno", ["oggi alle 10:05",
               "domani alle 10:05", "ieri alle 10:05", "4 dic alle 10:05"], r2["quando"])
         prova("i passi pagati: il terzo adesso finche' non e' consegnato, con la "
