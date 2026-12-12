@@ -1822,3 +1822,9 @@ frase: Se hai venduto un oggetto con la spedizione e poi lo consegni di persona,
 dove: Ordini → l'ordine → «📦 Spedisci» → corriere «Consegna a mano».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-12 · carrello-chiaro
+frase: Nel carrello puoi mettere articoli di negozi diversi, fino a 3, e pagare una volta sola con $₿aratto. Adesso si vede: tocca «＋ Altro negozio» in cima al carrello, scegli un articolo di un altro negozio e tocca «🛒 Aggiungi al carrello». Il tasto c'è anche nei negozi che hanno un articolo solo.
+dove: Carrello → «＋ Altro negozio»; scheda dell'articolo → «🛒 Aggiungi al carrello» sotto Acquista.
+leva: CARRELLO_PIU_NEGOZI (accesa di serie)
+pubblico: no
