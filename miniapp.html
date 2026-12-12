@@ -13427,6 +13427,17 @@
   .sb-cry-riga.on{background:var(--sats-soft);border-radius:12px}
   .sb-cry-riga.vuota{opacity:.55;cursor:default}
   .sb-ling-moneta.spenta{opacity:.45}
+  /* $₿aratto sotto la cifra minima (12 dic 2026, bozze A e B approvate) */
+  .btn-sbaratto.spento{cursor:default;color:var(--muted);border-color:var(--line);box-shadow:none;opacity:.75}
+  .btn-sbaratto.spento .logo-sb,.btn-sbaratto.spento .logo-sb .b{color:var(--muted)}
+  .btn-sbaratto.spento:active{transform:none}
+  .sb-ling.spenta{border-color:var(--line);background:none}
+  .sb-ling.spenta .sb-ling-moneta{cursor:default;opacity:.45}
+  .sb-sotto-min{font-size:13px;font-weight:600;line-height:1.4;color:var(--ink-soft);text-align:center;margin-top:9px}
+  .sb-sotto-min b{color:var(--ink)}.sb-sotto-min .nw{white-space:nowrap}
+  .sb-filo-min .sb-filo-ora{color:var(--muted)}
+  .sb-filo-min .sb-filo-pista{cursor:default}
+  .btn.ghost.sb-sotto-btn{display:block;margin:10px auto 0;width:auto;padding:10px 18px}
   .sb-cry-riga .sb-ico{width:28px;height:28px}
   .sb-cry-nome{flex:1;min-width:0;display:flex;flex-direction:column}
   .sb-cry-nome b{font-size:15px}
@@ -99940,6 +99951,10 @@ function viaEuroAccanto(paga, sats){
   const t = sats > 0 ? viaEuroTasto(sats, 'cassa') : '';
   if (!t) {
     viaEuroLibro(viaEuroDopoLibro);
+    /* SOTTO LA CIFRA MINIMA (12 dic 2026): il tasto spento «da 20 €» e la
+       strada per arrivarci, al posto del niente */
+    const sotto = !soloSb && typeof viaEuroSottoMinimo === 'function' ? viaEuroSottoMinimo(paga, sats) : '';
+    if (sotto) return sotto;
     return soloSb ? viaEuroSoloNegozi() : paga;
   }
   const o = viaEuroOfferta(sats);
@@ -100066,6 +100081,136 @@ function viaEuroFiloCassa(sats, o){
   const l = currentListing;
   if (!l || carrelloAltriDi !== l.id || motivoEsclusione(l)) return '';
   return sbarattoFilo(sats, o, 'cassa');
+}
+/* $₿ARATTO SOTTO LA CIFRA MINIMA (12 dic 2026; Andrea, sulla ricarica SIM
+   di Lollo da 5,75 €: «perché qua non c'è sbaratto? È vero che la cifra è
+   piccola, però uno potrebbe aggiungere qualcos'altro al carrello per
+   arrivare alla cifra che serve»; bozze A e B approvate: «Ottimo va
+   bene»). Fino a ieri senza un'offerta per QUESTA cifra il tasto non si
+   disegnava. Adesso, se il libro ha un'offerta a una cifra piu' grande,
+   «Non hai sats?» c'e' e sotto il tasto SPENTO «$₿aratto da 20 €», con la
+   strada per arrivarci:
+   A) l'articolo puo' entrare nel carrello (le stesse condizioni del filo
+      di luce) o si e' gia' nella cassa del carrello: «Aggiungi altri 15 €
+      di articoli al carrello e paghi con $₿aratto.», la barra e
+      «🛒 Riempi il carrello»;
+   B) un codice online (non entra nel carrello: si compra da solo) con
+      abbastanza pezzi: «I codici online si comprano da soli. Con 4 pezzi
+      (23 €) puoi pagare con $₿aratto.» e «＋ Metti 4 pezzi».
+   Senza una delle due strade niente: un tasto spento senza strada non
+   servirebbe a nessuno. La cifra minima la cerca la stessa ricetta del
+   consiglio (`sbarattoConsiglioCifre`: solo ordini a intervallo, tutte le
+   monete, fino al tetto), come la paga il carrello. PURA sul libro letto:
+   {sats, valuta, pct, cifra, manca, segno} o null; la cifra e quanto manca
+   in euro (franchi in Svizzera), all'insu' all'euro intero. */
+function sbarattoMinimo(sats){
+  if (!(typeof mySbarattoConsiglio !== 'undefined' && mySbarattoConsiglio) || !(sats > 0)) return null;
+  if (typeof viaEuroPerMe === 'function' && !viaEuroPerMe()) return null;
+  const valuta = typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR';
+  const vu = valuta === 'CHF' ? 'CHF' : 'EUR';
+  const perU = viaEuroPerSat(vu);
+  if (!(perU > 0)) return null;
+  const prima = viaEuroCarrello, primaI = viaEuroSoloIntervallo;
+  viaEuroCarrello = true;
+  viaEuroSoloIntervallo = true;
+  try {
+    const prove = sbarattoConsiglioCifre(sats, valuta);
+    let giu = sats, trovata = null;
+    for (const p of prove) {
+      const c = sbarattoCostoPct(p.s, p.v);
+      if (c) { trovata = {s: p.s, v: p.v, c: c}; break; }
+      giu = Math.max(giu, p.s);
+    }
+    if (!trovata) return null;
+    /* la spesa piu' piccola che ci arriva, fra l'ultima prova vuota e questa */
+    let su = trovata.s, c = trovata.c;
+    while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
+      const mezzo = Math.floor((giu + su) / 2);
+      const m = sbarattoCostoPct(mezzo, trovata.v);
+      if (m) { su = mezzo; c = m; } else giu = mezzo;
+    }
+    return {sats: su, valuta: trovata.v, pct: c.pct,
+            cifra: Math.ceil(su * perU - 1e-9),
+            manca: Math.max(1, Math.ceil((su - sats) * perU - 1e-9)),
+            segno: vu === 'CHF' ? 'CHF' : '€', perU: perU};
+  } finally { viaEuroCarrello = prima; viaEuroSoloIntervallo = primaI; }
+}
+/* la strada per arrivare alla cifra minima: 'carrello', {pezzi, cifra} o
+   null. PURA sullo stato della cassa */
+function viaEuroStradaMinimo(m, sats){
+  if (!m || !acqDati) return null;
+  if (acqDati.tipo === 'set') return acqDati.accordoId ? null : 'carrello';
+  if (acqDati.tipo !== 'mono') return null;
+  const l = currentListing;
+  if (l && carrelloAltriDi === l.id && !motivoEsclusione(l)) return 'carrello';
+  /* B: un codice online, la quantita' che si puo' ancora alzare */
+  const a = (typeof listings !== 'undefined' && listings.find(t => t.id === acqDati.annuncioId)) || l;
+  if (!a || a.consegna !== 'digitale' || acqDati.offertaId) return null;
+  const qta = Math.max(1, Number(acqDati.qta) || 1);
+  const unita = sats / qta;
+  if (!(unita > 0)) return null;
+  const pezzi = Math.ceil(m.sats / unita - 1e-9);
+  const stock = typeof qtaMassimaAnnuncio === 'function' ? qtaMassimaAnnuncio(a) : 1;
+  if (!(pezzi > qta) || pezzi > stock) return null;
+  return {pezzi: pezzi, cifra: Math.round(pezzi * unita * m.perU * 100) / 100};
+}
+/* «23 €», «23,50 €» */
+function viaEuroCifraCorta(x, segno){
+  const n = Math.round(Number(x) * 100) / 100;
+  return (Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ',')) + ' ' + segno;
+}
+function viaEuroSottoMinimo(paga, sats){
+  if (!(sats > 0)) return '';
+  const m = sbarattoMinimo(sats);
+  const strada = viaEuroStradaMinimo(m, sats);
+  if (!strada) return '';
+  const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
+  const tab = '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
+    + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
+    + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
+    + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
+    + '" onclick="viaEuroScegli(true)">Non hai sats?</button></div>';
+  if (!euro) return tab + paga;
+  const chf = m.segno === 'CHF';
+  const cripto = viaEuroECrypto(m.valuta) ? m.valuta : '';
+  const ling = '<div class="sb-ling spenta" aria-hidden="true">'
+    + '<span class="sb-ling-moneta">' + (chf ? '' : VIA_EURO_ICO_EUR) + '<b>' + (chf ? 'Franchi' : 'Euro') + '</b></span>'
+    + (cripto ? '<span class="sb-ling-moneta">' + viaEuroIcoCrypto(cripto) + '<b>' + esc(viaEuroNomeCrypto(cripto))
+      + '</b><span class="sb-ling-fr">▾</span></span>' : '')
+    + '</div>';
+  const tasto = '<div class="sb-tasto"><button type="button" class="btn-sbaratto spento" disabled aria-label="Sbaratto da '
+    + m.cifra + ' ' + m.segno + '">' + viaEuroLogo()
+    + '<span class="cifra-sb">da ' + m.cifra + ' ' + m.segno + '</span></button></div>';
+  let sotto;
+  if (strada === 'carrello') {
+    const fatto = Math.max(6, Math.min(90, Math.round(100 * sats / m.sats)));
+    sotto = '<div class="sb-sotto-min">Aggiungi altri <b>' + m.manca + ' ' + m.segno
+      + '</b> di articoli al carrello e paghi con <span class="nw">$₿aratto</span>.</div>'
+      + '<div class="sb-filo sb-filo-min" style="--sb-filo-p:' + fatto + '%">'
+      + '<span class="sb-filo-ora">' + viaEuroCifraCorta(sats * m.perU, m.segno) + '</span>'
+      + '<div class="sb-filo-pista" aria-hidden="true"><div class="sb-filo-linea"><i class="sb-filo-riemp"></i>'
+      + '<span class="sb-filo-punta"><span class="sb-filo-scia"></span></span></div></div>'
+      + '<button type="button" class="sb-filo-poi" onclick="viaEuroSottoRiempi()">'
+      + sbarattoPctTesto(m.pct) + ' <em>· ' + m.cifra + ' ' + m.segno + '</em></button></div>'
+      + '<button type="button" class="btn ghost sb-sotto-btn" onclick="viaEuroSottoRiempi()">🛒 Riempi il carrello</button>';
+  } else {
+    sotto = '<div class="sb-sotto-min">I codici online si comprano da soli.<br>Con <b>' + strada.pezzi
+      + ' pezzi</b> (' + viaEuroCifraCorta(strada.cifra, m.segno) + ') puoi pagare con <span class="nw">$₿aratto</span>.</div>'
+      + '<button type="button" class="btn ghost sb-sotto-btn" onclick="viaEuroSottoPezzi(' + strada.pezzi + ')">＋ Metti '
+      + strada.pezzi + ' pezzi</button>';
+  }
+  return tab + '<div class="sb-con-ling">' + ling + tasto + '</div>' + sotto;
+}
+/* «🛒 Riempi il carrello» sotto la cifra minima: come quello del foglio */
+function viaEuroSottoRiempi(){
+  haptic();
+  if (acqDati && acqDati.tipo === 'set') { navIndietro(); return; }
+  apriPacco();
+}
+/* «＋ Metti 4 pezzi»: lo stesso ± della pagina Paga, in un colpo */
+function viaEuroSottoPezzi(n){
+  if (!acqDati || !(n > (acqDati.qta || 1))) return;
+  acqPasso(n - (acqDati.qta || 1));
 }
 /* una moneta della linguetta: si paga in quella valuta, e la scelta
    resta sul telefono */
