@@ -51945,7 +51945,7 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
     if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
-    const c = ((1 + VIA_EURO_MARGINE) / (quota * (1 - fee / 2)) - 1) * 100;
+    const c = ((typeof viaEuroRicarico === 'function' ? viaEuroRicarico(o) : 1 + VIA_EURO_MARGINE) / (quota * (1 - fee / 2)) - 1) * 100;
     if (min === null || c < min) min = c;
   }
   return min;
@@ -98833,6 +98833,48 @@ let viaEuroNonHo = [];
    nostro, e con un sat in meno il deposito non si salda (il server ne
    ammette in piu' fino al 3% o a un euro e mezzo, l'euro intero compreso) */
 const VIA_EURO_MARGINE = 0.005;
+/* IL PREZZO DI MOSTRO (12 dic 2026; Andrea: «non possiamo prendere il
+   prezzo che usa mostro?», poi «si»). Lo 0,5% qui sopra copre due cose: la
+   differenza fra il nostro cambio (CoinGecko) e quello di Mostro (la
+   mediana delle sue fonti, sul nodo `update_interval_seconds = 300`), e i
+   minuti fra il preventivo e la presa. Mostro PUBBLICA il suo prezzo su
+   Nostr (`publish_to_nostr = true`, l'evento 30078 col `d`
+   «mostro-rates», firmato da lui): letto insieme al libro, la prima parte
+   sparisce e resta solo la seconda, a cui basta lo 0,2%. SOLO sugli
+   ordini che fa i conti Mostro: Lightning, in euro o franchi, non in
+   moneta; i salvadanai e l'on-chain li conta il server col suo cambio e
+   il suo margine, e restano allo 0,5%. Prezzo mancante, vecchio di piu'
+   di 10 minuti (due giri di Mostro) o lontano piu' del 10% dal nostro:
+   lo 0,5% di sempre, niente si rompe. */
+const VIA_EURO_MARGINE_MOSTRO = 0.002;
+const VIA_EURO_MOSTRO_FRESCO_S = 600;
+const VIA_EURO_MOSTRO_SCARTO = 0.10;
+let p2pPrezzoMostro = null;   // {valori: {EUR: 92000, ...}, quando}, dal libro
+/* PURA: il prezzo di un bitcoin in `fiat` secondo Mostro, se fresco; 0 */
+function viaEuroPrezzoMostro(fiat, adesso){
+  const p = typeof p2pPrezzoMostro !== 'undefined' ? p2pPrezzoMostro : null;
+  if (!p || !p.valori) return 0;
+  const ora = adesso || Math.floor(Date.now() / 1000);
+  if (!(p.quando > 0) || ora - p.quando > VIA_EURO_MOSTRO_FRESCO_S || p.quando - ora > 120) return 0;
+  const v = Number(p.valori[fiat]);
+  return v > 0 ? v : 0;
+}
+/* PURA: per quanto si moltiplica il valore dei sats al NOSTRO cambio per
+   avere gli euro che Mostro chiedera' su questa riga: (1 + 0,5%) di
+   sempre, o il rapporto fra il prezzo di Mostro e il nostro per (1 + 0,2%) */
+function viaEuroRicarico(o, adesso){
+  const base = 1 + VIA_EURO_MARGINE;
+  if (!o || o.salvadanaio || o.coin || o.coinMercato || o.euroNodo !== undefined) return base;
+  if (String(o.id || '').indexOf('oc') === 0) return base;
+  const fiat = String(o.fiat || '');
+  if (fiat !== 'EUR' && fiat !== 'CHF') return base;
+  const pm = viaEuroPrezzoMostro(fiat, adesso);
+  const nostro = typeof viaEuroPerSat === 'function' ? viaEuroPerSat(fiat) * 1e8 : 0;
+  if (!(pm > 0) || !(nostro > 0)) return base;
+  const r = pm / nostro;
+  if (Math.abs(r - 1) > VIA_EURO_MOSTRO_SCARTO) return base;
+  return r * (1 + VIA_EURO_MARGINE_MOSTRO);
+}
 /* ANCHE A CHI HA UN WALLET (27 nov 2026, Andrea: «metti il tasto visibile
    anche se hai gia' un wallet registrato»): fino a ieri solo a chi nel
    profilo non aveva ne' Lightning address ne' wallet on-chain */
@@ -98901,9 +98943,11 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     if (!metodi.length) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
+    /* (12 dic 2026) col prezzo di Mostro, dove i conti li fa lui */
+    const ricarico = typeof viaEuroRicarico === 'function' ? viaEuroRicarico(o) : 1 + VIA_EURO_MARGINE;
     let chiesti = sats, scontoSats = 0, alTetto = false;
     if (pct > 0) {
-      const pieno = Math.ceil(lordoDi(sats) * perSat * (1 + VIA_EURO_MARGINE) / quota);
+      const pieno = Math.ceil(lordoDi(sats) * perSat * ricarico / quota);
       const cambio = Math.max(0, 1 - sats * perSat / pieno);
       const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) / 100 + fee / 2 + agio / 100;
       const fraz = Math.min(pct / 100, cambio, tetto);
@@ -98917,7 +98961,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
          stessa cifra e si toglie a chi vende solo quanto serve: il
          `chiesti` piu' grande che resta su quell'euro intero */
       if (scontoSats > 0) {
-        const euroDi = c => Math.ceil(lordoDi(c) * perSat * (1 + VIA_EURO_MARGINE) / quota);
+        const euroDi = c => Math.ceil(lordoDi(c) * perSat * ricarico / quota);
         const fine = euroDi(chiesti);
         let giu = chiesti, su = sats;
         if (euroDi(su) <= fine) giu = su;
@@ -98929,7 +98973,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
         scontoSats = sats - giu;
       }
     }
-    const euro = Math.ceil(lordoDi(chiesti) * perSat * (1 + VIA_EURO_MARGINE) / quota);
+    const euro = Math.ceil(lordoDi(chiesti) * perSat * ricarico / quota);
     /* «il cambio te lo offre» si dice solo se chi compra manda il prezzo,
        al piu' arrotondato all'euro intero: si giudica dalla cifra vera */
     const coperto = scontoSats > 0 && euro <= Math.ceil(sats * perSat - 1e-9);
@@ -99083,7 +99127,9 @@ function sbarattoConsiglioCifre(sats, valuta){
     const cifra = coin ? Number(o.euroNodo) : Number(o.euro);
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(per > 0) || !(cifra > 0) || !(quota > 0)) continue;
-    const s0 = cifra / per * quota * (1 - fee / 2) / (1 + margine);
+    /* (12 dic 2026) col prezzo di Mostro dove i conti li fa lui */
+    const k = coin || typeof viaEuroRicarico !== 'function' ? 1 + margine : viaEuroRicarico(o);
+    const s0 = cifra / per * quota * (1 - fee / 2) / k;
     for (const f of [1.002, 1.02]) {
       const s = Math.ceil(s0 * f) + 1;
       if (s <= sats || (tetto > 0 && s > tetto)) continue;
@@ -103919,7 +103965,7 @@ function viaEuroFissi(ordini, sats, perSat, fee, miei, nonHo){
     if (!(o.metodi || []).some(m => VIA_EURO_METODI.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
-    const euro = Math.ceil(lordo * perSat * (1 + VIA_EURO_MARGINE) / quota);
+    const euro = Math.ceil(lordo * perSat * (typeof viaEuroRicarico === 'function' ? viaEuroRicarico(o) : 1 + VIA_EURO_MARGINE) / quota);
     if (!(o.euro > euro + 1)) continue;
     fuori.push({id: o.id, euro: euro, tot: o.euro, creato: o.creato || 0});
   }
@@ -105313,7 +105359,10 @@ async function leggiLibroMostro(){
   const filtri = [
     {kinds: [38383], authors: [c.mostro],
      since: Math.floor(Date.now() / 1000) - P2P_LIBRO_FINESTRA_S},
-    {kinds: [38385], authors: [c.mostro]}
+    {kinds: [38385], authors: [c.mostro]},
+    /* il prezzo di Mostro (12 dic 2026): per i conti di $₿aratto (il `d` e'
+       P2P_PREZZO_MOSTRO_D, scritto qui per esteso) */
+    {kinds: [30078], authors: [c.mostro], '#d': ['mostro-rates']}
   ];
   /* I DUE INSIEMI RESTANO DISTINTI QUI DENTRO: `vivi` sono i relay dove
      il coordinator ASCOLTA, `specchi` quelli che ne tengono solo una
@@ -105423,12 +105472,18 @@ function libroDaEventi(eventi, adesso){
   adesso = adesso || Math.floor(Date.now() / 1000);
   const perId = new Map();
   const morti = new Map();
-  let info = null;
+  let info = null, prezzo = null;
   for (const ev of (eventi || [])) {
     if (!ev) continue;
     if (ev.kind === 38385) {
       const i = infoDaEvento(ev);
       if (i && (!info || i.quando >= info.quando)) info = i;
+      continue;
+    }
+    /* il prezzo di Mostro (12 dic 2026): il piu' recente */
+    if (ev.kind === 30078) {
+      const pz = prezzoMostroDaEvento(ev);
+      if (pz && (!prezzo || pz.quando >= prezzo.quando)) prezzo = pz;
       continue;
     }
     if (ev.kind !== 38383) continue;
@@ -105452,8 +105507,31 @@ function libroDaEventi(eventi, adesso){
                 && (typeof valutaVistaP2P === 'function' ? valutaVistaP2P(o.fiat, o.metodi || []) : o.fiat === P2P_VALUTA)
                 && !((morti.get(o.id) || 0) >= o.creato))
       .sort((a, b) => b.creato - a.creato),
-    info
+    info,
+    prezzo
   };
+}
+/* IL PREZZO DI MOSTRO DA NOSTR (12 dic 2026): l'evento 30078 col `d`
+   «mostro-rates» che il coordinatore pubblica a ogni giro del prezzo
+   (`publish_to_nostr`), il contenuto alla Yadio, {"BTC": {"EUR": 92000,
+   ...}} (il prezzo di UN bitcoin). Solo se lo firma il NOSTRO Mostro
+   (la chiave del coordinatore): un altro che pubblicasse lo stesso `d`
+   non sposta i conti. PURA: {valori, quando} o null */
+const P2P_PREZZO_MOSTRO_D = 'mostro-rates';
+function prezzoMostroDaEvento(ev){
+  if (!ev || ev.kind !== 30078 || String(tagValore(ev, 'd') || '') !== P2P_PREZZO_MOSTRO_D) return null;
+  const c = typeof p2pCoord === 'function' ? p2pCoord() : null;
+  if (!c || !c.mostro || ev.pubkey !== c.mostro) return null;
+  let x = null;
+  try { x = JSON.parse(ev.content || ''); } catch(e) { return null; }
+  if (x && typeof x === 'object' && x.BTC && typeof x.BTC === 'object') x = x.BTC;
+  if (!x || typeof x !== 'object') return null;
+  const valori = {};
+  for (const k of ['EUR', 'CHF', 'USD']) { const v = Number(x[k]); if (v > 0 && isFinite(v)) valori[k] = v; }
+  if (!Object.keys(valori).length) return null;
+  const pub = Number(tagValore(ev, 'published_at'));
+  const quando = pub > 0 ? pub : Number(ev.created_at) || 0;
+  return quando > 0 ? {valori: valori, quando: quando} : null;
 }
 
 /* Carica (o ricarica) il libro. Un tocco mentre una lettura e' in
@@ -105471,6 +105549,9 @@ function caricaLibroP2P(forza){
       const libro = libroDaEventi(eventi);
       if (libro.info && (!p2pInfo || libro.info.quando >= p2pInfo.quando))
         p2pInfo = libro.info;
+      /* il prezzo di Mostro (12 dic 2026), solo dalla lettura vera */
+      if (libro.prezzo && (!p2pPrezzoMostro || libro.prezzo.quando >= p2pPrezzoMostro.quando))
+        p2pPrezzoMostro = libro.prezzo;
       const prima = p2pLibro;
       p2pLibro = {
         ordini: libro.ordini.filter(o => !lapidataP2P(o.id)),
