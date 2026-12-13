@@ -100696,3 +100696,112 @@ Controprova: senza la pulizia del ritorno a vendita → rosse.
 
 DA GUARDARE. Il post già uscito nel canale Telegram per un libro in vendita
 resta (dice un prezzo); mai provato dal vivo.
+
+## Le prenotazioni del B&Barattolo: una casa si prenota a notti, dall'inizio alla fine (13 dic 2026, cantiere prenotazioni-bnb; Andrea: «un sistema di prenotazione proprio, dall'inizio fino alla fine»; card 20:14 Roma: «Deposito di garanzia»; «tutto deve andare anche su Nostr, le stanze»)
+
+COSA. Una casa del B&B e' un annuncio di «Buoni ed esperienze» ›
+«soggiorni-esperienze» con consegna 'servizio' e `bnb_notti_min > 0`
+(`e_casa`). Il prezzo e' A NOTTE. Chi viene sceglie arrivo, partenza e
+ospiti nel calendario e CHIEDE (`POST /api/bnb/{id}/richiesta`): le notti
+restano tenute, chi affitta ha 24 ore per accettare o rifiutare. Accettata,
+chi viene ha 24 ore per pagare dalla cassa di sempre (`compra` con
+`prenotazione_id`): sats o $₿aratto, nel deposito di garanzia. Il
+promemoria del giorno prima, il «Tutto ok?» dopo la partenza, la conferma
+di chi e' stato ospite libera i sats; disputa come oggi. Annullo gratis
+prima di pagare; pagata, rimborso intero fino a 7 giorni prima
+dell'arrivo, poi no (una regola per tutti). Fino a un anno avanti, 90
+notti al massimo. Tabella `bnb_prenotazioni`, colonne nuove
+`annunci.bnb_notti_min/bnb_ospiti_max/bnb_chiusi` e
+`ordini.annullato_compratore_il`. Leva `PRENOTAZIONI_BNB`, accesa di serie
+e INDIPENDENTE da `SERVIZI_ATTIVI` (spenti in produzione).
+
+PERCHE' COSI'.
+- NESSUNO STATO NUOVO (regola 4). La prenotazione ha la sua tabella e il
+  suo stato (richiesta, accettata, rifiutata, annullata), ma lo stato
+  VERO lo dice `_bnb_stato` dalla riga, dai tempi e dall'ordine: i soldi
+  vincono su tutto (ordine 'locked' = pagata anche se la riga e' rimasta
+  'accettata', 'refund' = rimborsata, 'released' = conclusa). L'ordine e'
+  un ordine servizio come gli altri, con quantita' = notti.
+- L'APPUNTAMENTO E' LA PARTENZA, gia' confermato (`bnb_lega_ordine`):
+  cosi' il bottone di conferma (che sui servizi compare a appuntamento
+  passato), i solleciti di `sollecita_servizi_fermi` e il moderatore
+  funzionano senza un ramo nuovo. Spostarlo da `proponi_appuntamento`
+  e' un 400 (le date sono un accordo di due).
+- LE NOTTI LE COMANDA IL SERVER: in `compra` la quantita' e la strada
+  sono quelle della prenotazione, mai del client; la ripresa della
+  fattura vale solo per l'ordine di QUESTA prenotazione; il limite per
+  ordine dei servizi non si applica. Prezzo alzato dopo la richiesta =
+  409 (abbassato si paga meno). Niente on-chain, niente offerte, niente
+  carrello (tre guardie: `_compra_set`, `_preventivo_set`,
+  `fai_offerta_carrello`), niente asta, varianti o estrazione su una casa.
+- LA DIFESA DEL CALENDARIO: una richiesta aperta per casa e tre in tutto
+  per persona; le notti si rileggono e si scrivono senza await in mezzo
+  (il patto anti-doppione). Un ordine 'creato' tiene le notti 3 ore oltre
+  la scadenza del pagamento: meglio tenere un'ora in piu' che vendere
+  due volte la stessa notte. Le scadenze (24 h) non vanno mai oltre l'ora
+  d'arrivo (`_bnb_entro`), e per oggi si prenota solo con 3 ore di
+  preavviso.
+- L'ANNULLO DI CHI HA PRENOTATO (pagata): CAS nel lucchetto dell'ordine,
+  `stato='refund'` col timbro `annullato_compratore_il`, poi
+  `_rimborsa_compratore`, che con quel timbro parla di prenotazione
+  annullata (mai «disputa», mai «dal venditore»). Prima del pagamento,
+  la fattura gia' coniata muore con `annulla_ordine` (salvadanaio ed euro
+  per strada compresi), e se nel frattempo e' arrivato il pagamento la
+  prenotazione non si annulla da quella porta.
+- NOSTR (Andrea). La casa va in piazza come ogni annuncio (kind 30402),
+  col prezzo a notte (frequenza «day», il vocabolario di NIP-99), `t
+  bnb`, `min_nights`, `max_guests` e la riga in chiaro; il content non
+  dice piu' il sentinel «disponibili: 999». Ogni soggiorno PAGATO e'
+  un evento di calendario a date (NIP-52, kind 31922, `d
+  barattolo-bnb-<id>`) firmato da Barattolo, legato alla casa (`a`
+  30402 col firmatario vero: `nostr_autore` o la piattaforma), con le
+  sole date: MAI chi prenota, la nota o gli ospiti. Annullata o
+  rimborsata, la lapide NIP-09. Lo fa `giro_prenotazioni_bnb` nel
+  battito, solo se la casa ha il suo evento e non e' importata.
+SCARTATE. Il pagamento diretto a chi affitta (Andrea ha scelto il
+deposito: il nodo legale del sostituto d'imposta e' da vedere col
+commercialista prima di crescere); le prenotazioni dentro le `offerte`
+(confuso: un'offerta tratta il prezzo, qui si trattano le date); un
+calendario pubblicato su Nostr con le richieste dentro (dati personali
+sui relay); l'auto-sblocco a fine soggiorno (spento per tutti).
+
+PROVATO. `collaudo_prenotazioni_bnb` (79 prove, server vero su database
+usa-e-getta, notifiche/relay/firma/rimborso di cartone): casa coi servizi
+spenti, porte chiuse (compra, offerta, carrello, la propria), date
+(minimo, ospiti, storte, oltre l'anno, accavallate 409, partenza = arrivo
+di un altro, giorni chiusi), una richiesta per casa, accetta/rifiuta solo
+host, il rifiuto libera, prezzo alzato 409, on-chain 400, quantita' =
+notti, appuntamento alla partenza, pagata tiene le notti, appuntamento
+fermo, soggiorno negli Ordini, Nostr senza persone (31922 e kind 5),
+annullo a 20 giorni (refund col timbro) e a 3 (400), annullo prima di
+pagare con la fattura viva, la scadenza avvisata una volta, il giudice
+delle date puro, la leva spenta. Controprove: tolte le notti dalla
+quantita', tolto il limite dei 7 giorni, messo l'ospite in un tag Nostr
+→ rosso ogni volta.
+L'AUDIT DI SICUREZZA (chiesto da Andrea, a mente fresca sul codice):
+nove punti, tutti curati e provati nel collaudo (ora 79 prove). (1) Due
+«Paga» insieme coniavano due fatture per una prenotazione: `bnb_lega_ordine`
+confronta l'ordine letto con quello scritto (409). (2) La fattura lunga
+del giroconto ($₿aratto, 4 ore) teneva le notti solo 3 ore: `_bnb_tiene`
+legge `fattura_scade`. (3) Il calendario leggeva `d.ore` (non esiste):
+`ora_arrivo`/`ora_partenza`. (4) Il tasto del rimborso spariva per le
+prenotazioni chieste da piu' di 14 giorni: la lista tiene anche i
+soggiorni non finiti, e il tasto dell'ordine va da se'. (5) Una Modifica
+senza i campi del B&B (client vecchio) rifaceva la casa un servizio
+qualunque: `bnb_conserva`. (6) Le richieste a raffica: freni
+`bnb_richiesta` 10/ora e `bnb_chiusi` 30/ora, e dopo un «no» la stessa
+casa aspetta 24 ore (dopo un proprio annullo un'ora). (7) Sopra la
+soglia dell'on-chain una casa non si pagava (409 «solo on-chain», ma
+l'on-chain e' chiuso alle case): la soglia salta per le prenotazioni.
+(8) Un id enorme nel percorso era un 500 (OverflowError): 404. (9)
+Accettare dopo aver alzato il prezzo lasciava morire la richiesta alla
+cassa: 409 subito, piu' le ferie di chi affitta; e in disputa niente
+promemoria, niente «Tutto ok» e niente tasto del rimborso (solo con
+l'ordine `locked`). Privacy: sui relay e nel calendario pubblico solo
+date. Notato e NON cambiato: con un soggiorno pagato la casa non si
+modifica fino alla fine (la regola di sempre degli affari in corso):
+il calendario dei giorni chiusi resta libero, il prezzo no.
+DA GUARDARE. Mai provato dal vivo: la pagina (calendario, Ordini, cassa)
+sul telefono; il giro vero del pagamento con $₿aratto su una casa; i
+testi dei solleciti generici dei servizi («la prestazione») su un
+soggiorno. Tappa 2: import iCal di Booking/Airbnb, prezzi per stagione.

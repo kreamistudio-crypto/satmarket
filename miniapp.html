@@ -3503,6 +3503,11 @@
   #view-vendi.palio-mode #sellConsServRiga,#view-vendi.palio-mode #sellAbboRiga,
   #view-vendi.palio-mode #sellServOpzioni,#view-vendi.palio-mode #sellAbboHint,
   #view-vendi.palio-mode #sellDomandeBox{display:none !important}
+  /* la casa del B&B (13 dic 2026): consegna, quantita', varianti e asta
+     le comanda il calendario; e nel premio la casa non c'e' */
+  #view-vendi.bnb-mode #sellConsegnaField,#view-vendi.bnb-mode #sellQtaField,
+  #view-vendi.bnb-mode #sellVariantiField,#view-vendi.bnb-mode #sellAstaField,
+  #view-vendi.palio-mode #sellBnbField{display:none !important}
   .estr-barra{height:8px;border-radius:99px;background:var(--line, #ddd);
     overflow:hidden;margin:2px 0 8px}
   .estr-barra span{display:block;height:100%;border-radius:99px;
@@ -11266,15 +11271,39 @@
      e dal 12 ago 2026 la card articoli della pagina Paga: fuori
      dall'arancio il traslucido bianco sparirebbe sulla carta. */
   .pacco-btn .qta-mini,
+  /* IL CALENDARIO DEL B&B (13 dic 2026): sette colonne, la notte che
+     comincia quel giorno; arrivo e partenza pieni, in mezzo velato */
+  .bnb-mese{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px;text-transform:capitalize}
+  .bnb-freccia{border:0;background:var(--card);border-radius:12px;width:40px;height:36px;font:inherit;font-size:20px;font-weight:800;color:inherit}
+  .bnb-freccia:disabled{opacity:.3}
+  .bnb-griglia{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+  .bnb-gs{font-size:11px;font-weight:800;color:var(--muted);text-align:center}
+  .bnb-g{display:flex;align-items:center;justify-content:center;height:38px;border-radius:10px;border:0;
+    font:inherit;font-size:14px;font-weight:700;background:var(--card);color:inherit;padding:0}
+  .bnb-g.vuoto{background:transparent}
+  .bnb-g.fuori{opacity:.3}
+  .bnb-g.presa{background:transparent;color:var(--muted);text-decoration:line-through}
+  .bnb-g.chiusa{background:transparent;color:var(--muted);outline:1.5px dashed var(--line, #ccc)}
+  .bnb-g.dentro{background:var(--sats-soft);color:var(--sats-text)}
+  .bnb-g.arrivo,.bnb-g.partenza{background:var(--sats);color:#fff}
+  .bnb-legenda{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0}
+  .bnb-legenda .bnb-g{width:22px;height:22px;font-size:10px}
+  .bnb-riep{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
+  .bnb-riep .sub{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+  .bnb-tot{margin-top:6px;font-weight:700}
+  #bnbSheet textarea{border:1.5px solid var(--field-line);background:var(--card);border-radius:14px;padding:10px 12px;font:inherit;outline:none;box-sizing:border-box}
   #rifornisciSheet .qta-mini,
+  #bnbSheet .qta-mini,
   #offertaSheet .qta-mini,
   .acq-art .qta-mini{margin-left:0;background:var(--chip-bg)}
   .pacco-btn .qta-mini .qm-btn,
   #rifornisciSheet .qta-mini .qm-btn,
+  #bnbSheet .qta-mini .qm-btn,
   #offertaSheet .qta-mini .qm-btn,
   .acq-art .qta-mini .qm-btn{color:var(--sats-text)}
   .pacco-btn .qta-mini .qm-btn:active,
   #rifornisciSheet .qta-mini .qm-btn:active,
+  #bnbSheet .qta-mini .qm-btn:active,
   #offertaSheet .qta-mini .qm-btn:active,
   .acq-art .qta-mini .qm-btn:active{background:var(--sats-soft)}
   /* sulla riga sua sotto il titolo: il margine sinistro resta 0
@@ -21313,6 +21342,18 @@ document.getElementById('cartello')?.remove();</script>
         <label class="cons-riga" id="sellVarPrezziRiga" style="display:none;margin-top:8px"><input type="checkbox" id="sellVarPrezzi" onchange="renderVariantiForm()"> <span>Prezzo o pezzi diversi per ogni variante</span></label>
         <div id="sellVarTabella"></div>
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Chi compra sceglie prima di pagare e tu trovi la scelta nell'ordine.</div></div>
+      <!-- LA CASA DEL B&B (13 dic 2026, cantiere prenotazioni-bnb): solo
+           in «Buoni ed esperienze» › soggiorni, a leva accesa. Spuntata,
+           l'annuncio e' una casa che si prenota a notti: la consegna, la
+           quantita' e le varianti spariscono (le comanda il calendario),
+           e il prezzo qui sopra diventa a notte. La disegna aggiornaBnbForm. -->
+      <div class="field" id="sellBnbField" style="display:none"><label>🛏️ Prenotazioni</label>
+        <label class="cons-riga"><input type="checkbox" id="sellBnb" onchange="aggiornaConsegnaForm()"> <span><span class="cons-ico" aria-hidden="true">📅</span>Si prenota a notti<span class="cons-sub">chi viene sceglie le date dal calendario</span></span></label>
+        <div id="sellBnbOpzioni" style="display:none;margin-top:8px">
+          <div class="sats-input"><input id="sellBnbNotti" type="number" inputmode="numeric" min="1" max="90" placeholder="1"><span class="suffix" style="pointer-events:none">notti minimo</span></div>
+          <div class="sats-input" style="margin-top:8px"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2"><span class="suffix" style="pointer-events:none">ospiti al massimo</span></div>
+          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b>a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza. I giorni in cui la casa è chiusa li segni dal calendario, nella scheda dell'annuncio.</div>
+        </div></div>
       <div class="field" id="sellConsegnaField"><label>Consegna — spunta le opzioni che offri</label>
         <label class="cons-riga"><input type="checkbox" id="sellConsSped" onchange="aggiornaConsegnaForm()"> <span><span class="cons-ico" aria-hidden="true">🚚</span>Spedizione</span></label>
         <label class="cons-riga"><input type="checkbox" id="sellConsRitiro" onchange="aggiornaConsegnaForm()"> <span><span class="cons-ico" aria-hidden="true">🤝</span>Ritiro in zona</span></label>
@@ -21557,6 +21598,12 @@ document.getElementById('cartello')?.remove();</script>
     <div id="puntateBlocco" style="display:none">
       <div class="section-label" style="padding-top:22px">🔨 Le tue puntate</div>
       <div id="puntateList" style="margin-top:12px"></div>
+    </div>
+    <!-- LE PRENOTAZIONI DEL B&B (13 dic 2026): quelle chieste e quelle
+         ricevute, vive e appena chiuse (renderPrenotazioniBnb) -->
+    <div id="bnbBlocco" style="display:none">
+      <div class="section-label" style="padding-top:22px">🛏️ Prenotazioni</div>
+      <div id="bnbList" style="margin-top:12px"></div>
     </div>
     <!-- Le trattative in corso, sopra gli ordini: compaiono solo se
          ce n'e' almeno una viva (renderOfferte) -->
@@ -23991,6 +24038,15 @@ document.getElementById('cartello')?.remove();</script>
     <a class="btn ghost" id="estrPagaWallet" href="#" style="display:block;text-align:center;text-decoration:none">⚡ Apri nel wallet</a>
     <div class="hint" id="estrPagaNota" style="margin-top:8px">Appena il pagamento arriva ricevi il tuo numero, qui e in chat. I sats vanno dritti a chi regala: Barattolo non li tocca.</div>
   </div>
+  <!-- ============ SHEET: IL CALENDARIO DEL B&B (13 dic 2026) ============
+       Due mestieri nello stesso foglio: a chi viene, scegliere arrivo,
+       partenza e ospiti e chiedere; a chi affitta, chiudere i giorni in
+       cui la casa non c'e'. Il corpo lo scrive renderCalendarioBnb. -->
+  <div class="sheet" id="bnbSheet">
+    <div class="grab"></div>
+    <h3 id="bnbTitolo">📅 Scegli le date</h3>
+    <div id="bnbCorpo"></div>
+  </div>
   <div class="sheet" id="rifornisciSheet">
     <div class="grab"></div>
     <!-- Titolo e verbo del bottone cambiano col numero: da un annuncio
@@ -24650,6 +24706,9 @@ function percorsoDaStartapp(p){
      salvadanai sono vuoti». Si rilegge in `/?sbaratto=1`, che
      `apriSbarattoDaUrl` sa aprire */
   if (p === 'sbaratto') return '/?sbaratto=1';
+  /* le prenotazioni del B&B (13 dic 2026): il tasto «🛏️ Apri le
+     prenotazioni» dei loro avvisi, che `apriPrenotazioniDaUrl` apre */
+  if (p === 'prenotazioni') return '/?prenotazioni=1';
   /* LE SEZIONI SOPRA IL MARKET (13 dic 2026): `sez_<nome>`, il link
      condiviso dalla pagina della sezione. Si rilegge in `/sezione/<nome>`,
      che `apriSezioneDaUrl` sa aprire */
@@ -25064,6 +25123,8 @@ function startappDaLink(link, base){
   if (u === base + '/?corrieri=1') return 'corrieri';
   /* il salvadanaio $₿aratto (9 dic 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?sbaratto=1') return 'sbaratto';
+  /* le prenotazioni del B&B (13 dic 2026): il gemello di `_startapp_da_link` */
+  if (u === base + '/?prenotazioni=1') return 'prenotazioni';
   /* le sezioni sopra il Market (13 dic 2026): il gemello di `_startapp_da_link` */
   const sz = /^\/sezione\/(bnb|libri|motori|lavoro|gift)$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
   if (sz) return 'sez_' + sz[1];
@@ -26342,6 +26403,9 @@ function mapListing(a){
        NON e' lo stock — vedi qtaMassimaAnnuncio, che lo usa al posto
        di `quantita` per i servizi */
     servizioLimiteOrdine:a.servizio_limite_ordine||0,
+    /* LA CASA DEL B&B (13 dic 2026): >0 = si prenota a notti, dal
+       calendario; il prezzo e' a notte */
+    bnbNottiMin:a.bnb_notti_min||0, bnbOspitiMax:a.bnb_ospiti_max||0,
     /* L'ABBONAMENTO A UN CANALE (20 nov 2026): la riga della scheda col
        nome del canale, e un mese per acquisto (qtaMassimaAnnuncio) */
     abbonamento:!!a.abbonamento, abbonamentoNome:a.abbonamento_nome||'',
@@ -26687,6 +26751,9 @@ function mapOrder(o){
        testi di sempre direbbero il falso su chi ha fatto cosa. */
     puntoBarattolo:o.punto_barattolo||'', puntoPresoIl:o.punto_preso_il||0,
     appuntamentoIl:o.appuntamento_il||0,
+    /* LA PRENOTAZIONE DEL B&B (13 dic 2026): le date del soggiorno e se
+       si puo' ancora annullare (vista del server), o null */
+    prenotazione: (typeof o.prenotazione === 'object' && o.prenotazione) || null,
     appuntamentoConfermatoIl:o.appuntamento_confermato_il||0,
     appuntamentoProposte:o.appuntamento_proposte||0,
     accessoIl:o.accesso_il||0,
@@ -28547,7 +28614,7 @@ const SZ_CARD = {
       <div class="grande">${sezImg(sezFoto(l), l)}${sezDove(l) ? `<div class="tag">${esc(sezDove(l))}</div>` : ''}</div>
       ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
       <div class="corpo"><h3>${esc(l.title)}</h3>
-        <div class="prezzo"><b>${p.big}</b><span>${sezStelle(l)}</span></div>
+        <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> / notte</small>' : ''}</b><span>${sezStelle(l)}</span></div>
         <div class="piccolo">${p.small}</div>
         <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p></div></div>`;
   },
@@ -30722,6 +30789,7 @@ function go(view){
       loadOfferte().then(() => { renderOfferte(); rinfrescaAccordi(); })
     .catch(()=>{});
       loadPuntate().then(renderPuntate).catch(()=>{});
+      loadPrenotazioniBnb().then(renderPrenotazioniBnb).catch(()=>{});
     } else { loadMyListings().catch(() => {}).then(renderOrders).then(ripristinaOrdiniPos); renderOfferte(); renderPuntate(); }
   }
   /* Il ritorno lo dice `navApplicando`, come per la vetrina — ma qui
@@ -41606,6 +41674,7 @@ function compraDaBarra(){
   const l = currentListing; if (!l) return;
   if (astaE(l)) { apriPunta(); return; }   /* l'asta si vince puntando */
   if (l.inPalio) { partecipaEstrazione(el('bcCompra'), l.id); return; }   /* il palio si vince entrando */
+  if (l.bnbNottiMin > 0) { apriCalendarioBnb(l.id); return; }   /* la casa si prenota dalle date */
   apriAcquisto(l);
 }
 /* La regia, chiamata da go() a ogni cambio vista: la barra esiste solo
@@ -41635,6 +41704,15 @@ function aggiornaBarraCompra(view){
      trattativa). Chiusa o deserta, la barra non serve: resta la tab. */
   if (l.inPalio){
     el('bcCompra').innerHTML = etichettaPartecipo();
+    el('bcCompra').classList.add('orange');
+    el('bcCompra').classList.remove('asta');
+    el('barraCompra').classList.remove('con-qta');
+    el('bcOfferta').style.display = 'none';
+    return;
+  }
+  if (l.bnbNottiMin > 0){
+    /* la casa del B&B: «Scegli le date», niente quantita' ne' offerta */
+    el('bcCompra').innerHTML = '📅 Scegli le date';
     el('bcCompra').classList.add('orange');
     el('bcCompra').classList.remove('asta');
     el('barraCompra').classList.remove('con-qta');
@@ -42489,7 +42567,7 @@ function costiVieUguali(strade){
   return false;
 }
 
-function apriAcquisto(l, dopoComunita){
+function apriAcquisto(l, dopoComunita, pren){
   haptic();
   if (VETRINA) {
     invitoTelegram('Per comprare in sicurezza serve l\'app vera dentro '
@@ -42508,6 +42586,10 @@ function apriAcquisto(l, dopoComunita){
      negozio col bottone «Entra», prima della pagina d'acquisto, il
      foglio che invita a entrare nel suo gruppo col nostro link (vedi
      apriComunitaPrimaDiComprare) */
+  /* LA CASA DEL B&B (13 dic 2026) si paga SOLO dalla sua prenotazione
+     accettata (`pren` = {id, notti}): le notti sono la quantita',
+     ferma, e senza prenotazione si torna al calendario */
+  if (l && l.bnbNottiMin > 0 && !pren) { apriCalendarioBnb(l.id); return; }
   if (!dopoComunita && apriComunitaPrimaDiComprare(l)) return;
   currentListing = l;
   /* `tipo` e' QUALE ACQUISTO E' ('mono' | 'set') e nient'altro; il
@@ -42521,8 +42603,10 @@ function apriAcquisto(l, dopoComunita){
   /* ...e la crypto toccata nella linguetta vale solo per quella (10 dic 2026) */
   if (typeof viaEuroMonetaQui !== 'undefined') viaEuroMonetaQui = '';
   premiUsati = {};   /* i premi ripartono dalla scelta di serie (12 dic 2026) */
-  acqDati = {tipo:'mono', annuncioId:l.id, qta:qtaScelta,
-             offertaId: offertaAccettataPer(l.id, true)?.id || 0,
+  acqDati = {tipo:'mono', annuncioId:l.id,
+             qta: pren ? Math.max(1, pren.notti|0) : qtaScelta,
+             offertaId: pren ? 0 : (offertaAccettataPer(l.id, true)?.id || 0),
+             prenotazioneId: pren ? pren.id : 0,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
              puntoAperto:false, rete:'',
              tipoPunto:'', puntoToccato:false, precompilato:false,
@@ -43578,7 +43662,10 @@ function renderAcquisto(){
        lungo spingeva stepper E «× N» dell'accordo sulla terza riga,
        tagliata — nel DOM ma invisibili, a 360px e non a 375. */
     const stock = (x && x.quantita) || 1;
-    const qtaUi = d.offertaId
+    /* ...e con la PRENOTAZIONE del B&B (13 dic 2026): le notti, pinnate */
+    const qtaUi = d.prenotazioneId
+      ? `<span class="mono">${fmt(d.qta)} ${d.qta === 1 ? 'notte' : 'notti'}</span>`
+      : d.offertaId
       ? ((p.quantita||1)>1 ? `<span class="mono">× ${fmt(p.quantita)}</span>` : '')
       : (stock > 1
          ? stepperMini(d.qta, 'acqPasso(-1)', 'acqPasso(1)',
@@ -45105,6 +45192,9 @@ function corpoConsegna(){
      nota, e viaggiano con lei su tutte le uscite e i tre varchi */
   const extra = {...(nota ? {nota_compratore: nota} : {}),
                  ...corpoScelte(acqDati),
+                 /* la prenotazione del B&B (13 dic 2026): su tutte le
+                    uscite, come la nota — senza, il server non vende */
+                 ...(acqDati?.prenotazioneId ? {prenotazione_id: acqDati.prenotazioneId} : {}),
                  /* i premi tenuti per dopo (12 dic 2026): dell'ORDINE */
                  ...premiRinviatiCassa()};
   if (!v) return extra;
@@ -46948,6 +47038,7 @@ function openDetail(id){
         : esa ? bloccoMioEsaurito(l)
         : `<div class="trust-note">🔒 <span>I sats dei tuoi acquirenti restano <b>bloccati nel deposito di garanzia</b> e ti vengono sbloccati solo quando confermano di aver ricevuto l'oggetto.</span></div>
            ${inFerie(l) ? `<div class="trust-note">🌴 <span><b>Il tuo negozio è in ferie fino ${conArticolo('al', ferieData(l.ferie))}:</b> questo annuncio si vede ma non si compra. Rientri quando vuoi dal Profilo.</span></div>` : ''}
+           ${l.bnbNottiMin > 0 ? `<button class="btn ghost" onclick="apriCalendarioBnb(${l.id})">📅 Calendario: chiudi i giorni</button>` : ''}
            ${!(lampoLeve && lampoLeve.attive) || inFerie(l) ? '' : (lampoAttiva(l)
              ? `<button class="btn ghost" onclick="annullaLampo()">⚡ Offerta lampo attiva (−${l.lampoPct}%) — annullala</button>`
              : `<button class="btn ghost" onclick="apriLampo()">⚡ Lancia un'offerta lampo</button>`)}
@@ -46957,7 +47048,7 @@ function openDetail(id){
            ${/* L'ESTRAZIONE (26 nov 2026; su tutti gli articoli dal 5 dic
                 2026): la porta la sceglie `palioPorta`, il server resta
                 il giudice */''}${(() => {
-              const porta = (!asta && !esa && !DEMO) ? palioPorta(l, mieiDi(l)) : '';
+              const porta = (!asta && !esa && !DEMO && !(l.bnbNottiMin > 0)) ? palioPorta(l, mieiDi(l)) : '';
               return porta === 'qui'
                 ? `<button class="btn ghost" onclick="apriEstrazione(${l.id})">🎁 Apri un'estrazione</button>`
                 : porta === 'copia'
@@ -46997,6 +47088,13 @@ function openDetail(id){
            stesso bottone grande; nasce nascosto e lo accende
            caricaEstrazione solo se si puo' davvero entrare (aperta, a
            link, non mia, non gia' dentro) — vedi palioPartecipabile */
+        /* LA CASA DEL B&B (13 dic 2026): al posto di «Acquista» le date */
+        : l.bnbNottiMin > 0
+            ? `<div class="escrow-zone">
+                 <span class="escrow-flag">🔒 pagamento protetto</span>
+                 <div class="trust-note">🛏️ <span><b>Si prenota a notti</b> — minimo ${fmt(l.bnbNottiMin)} ${l.bnbNottiMin === 1 ? 'notte' : 'notti'}, fino a ${fmt(l.bnbOspitiMax || 1)} ${(l.bnbOspitiMax || 1) === 1 ? 'persona' : 'persone'}. Scegli le date e chiedi: chi affitta ha 24 ore per accettare. Poi paghi, e i soldi restano nel <b>deposito di garanzia</b> fino a dopo la partenza.</span></div>
+                 <button class="btn orange acquista-cta" onclick="apriCalendarioBnb(${l.id})">📅 Scegli le date</button>
+               </div>`
         : l.inPalio
             ? `<div class="escrow-zone">
                  <div class="trust-note">🎁 <span><b>Questo oggetto è in palio.</b> Non si compra: si vince con l'estrazione qui sotto.</span></div>
@@ -49422,6 +49520,7 @@ function closeSheet(){
   el('bzMiniSheet').classList.remove('open');
   el('sbarattoInfoSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
+  el('bnbSheet')?.classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
   el('estrPagaSheet').classList.remove('open');
   fermaBattitoBiglietto();
@@ -49473,7 +49572,7 @@ const PICKER = {
         ({val:id, resa:`<span><b>${esc(nome)}</b></span>`}))),
     campo: v => v ? `<span>${esc(etichettaSotto(el('sellCat').value, v))}</span>`
                   : '<span class="cs-vuoto">La sceglie Barattolo</span>',
-    poi: () => { el('sellSotto').dataset.manuale = '1'; }},
+    poi: () => { el('sellSotto').dataset.manuale = '1'; aggiornaBnbForm(); }},
   /* nel form la condizione porta la descrizione: aiuta a scegliere */
   sellCond: {titolo:'Condizioni dell\'oggetto',
     voci: () => Object.entries(CONDIZIONI).map(([id,c]) => ({val:id,
@@ -50913,6 +51012,395 @@ function campoRilancio(o){
     giu = o.valuta==='eur' ? Math.round(giu*q*100)/100 : giu*q;
   }
   return `Tra ${cifraOff(o.valuta, su, su)} e ${cifraOff(o.valuta, giu, giu)}`;
+}
+/* ================= LE PRENOTAZIONI DEL B&B (13 dic 2026) =================
+   Cantiere prenotazioni-bnb. Una casa si prenota a notti: chi viene
+   sceglie arrivo, partenza e ospiti nel calendario e CHIEDE; chi affitta
+   ha 24 ore per accettare; poi chi viene paga dalla cassa di sempre
+   (`apriAcquisto` con la prenotazione: le notti sono la quantita',
+   ferma) e i soldi restano nel deposito di garanzia fino a dopo la
+   partenza. Il giudice di date, notti libere e tempi e' SOLO il server
+   (/api/bnb/...): qui si disegna e si guida, mai si decide.
+   Le date sono stringhe «AAAA-MM-GG» del giorno di ROMA, e i conti
+   sui giorni si fanno in UTC puro (`bnbG`), cosi' il fuso del telefono
+   non sposta mai una notte. */
+let bnbCal = null;          /* il foglio aperto: {id, l, host, dati, mese, arrivo, partenza, ospiti, nota, chiusi} */
+let prenotazioniBnb = {mie: [], ricevute: [], attivo: false};
+const BNB_GIORNI_SETT = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+const BNB_MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno',
+  'luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const BNB_GIORNI_LUNGHI = ['domenica','lunedì','martedì','mercoledì','giovedì','venerdì','sabato'];
+/* PURE: «AAAA-MM-GG» <-> giorno contato da epoca (UTC, niente fusi) */
+function bnbG(s){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+  return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : NaN;
+}
+function bnbS(g){ return new Date(g * 864e5).toISOString().slice(0, 10); }
+function bnbQuando(s){
+  const d = new Date(bnbG(s) * 864e5);
+  return `${BNB_GIORNI_LUNGHI[d.getUTCDay()]} ${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}`;
+}
+function bnbNotteN(n){ return `${fmt(n)} ${n === 1 ? 'notte' : 'notti'}`; }
+function bnbPersoneN(n){ return `${fmt(n)} ${n === 1 ? 'persona' : 'persone'}`; }
+/* PURA: il totale di N notti al prezzo di una notte, nella valuta del
+   listino (euro e franchi coi centesimi interi, contro la polvere) */
+function bnbCifra(valuta, sats, cifra, n){
+  if (valuta === 'eur') return fmtEur(Math.round((cifra || 0) * 100 * n) / 100) + ' €';
+  if (valuta === 'chf') return cifraChf(Math.round((cifra || 0) * 100 * n) / 100);
+  return fmt((sats || 0) * n) + ' sats';
+}
+function bnbCifraListino(l, n){
+  return bnbCifra(l.valuta, l.price, l.valuta === 'chf' ? l.priceChf : l.priceEur, n);
+}
+/* PURA: le notti fra arrivo (compreso) e partenza (esclusa) */
+function bnbNotti(arrivo, partenza){
+  const a = bnbG(arrivo), p = bnbG(partenza), out = [];
+  for (let g = a; g < p; g++) out.push(bnbS(g));
+  return out;
+}
+async function bnbChiedi(percorso, corpo){
+  const r = await fetch(`${API_BASE}/bnb/${percorso}`, corpo === undefined
+    ? {headers: {'X-Tg-Init-Data': authHdr()}}
+    : {method: 'POST', headers: {'Content-Type': 'application/json',
+       'X-Tg-Init-Data': authHdr()}, body: JSON.stringify(corpo)});
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.detail || 'Non è andata: riprova fra poco');
+  return d;
+}
+async function apriCalendarioBnb(id){
+  haptic();
+  if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
+  const l = (currentListing && currentListing.id === id) ? currentListing
+    : (listings.find(x => x.id === id) || myListings.find(x => x.id === id));
+  if (!l) { toast('Annuncio non trovato'); return; }
+  const host = !!myTgId && l.sellerId === myTgId;
+  if (!host && VETRINA) {
+    invitoTelegram('Per prenotare in sicurezza serve l\'app vera dentro '
+      + 'Telegram: è lì che i tuoi soldi restano al sicuro fino alla partenza.',
+      'compra', id);
+    return;
+  }
+  if (!host && inFerie(l)) {
+    toast(`🌴 Chi affitta è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
+    return;
+  }
+  bnbCal = {id, l, host, dati: null, mese: 0, arrivo: '', partenza: '',
+            ospiti: 1, nota: '', chiusi: new Set(), errore: ''};
+  el('bnbTitolo').textContent = host ? '📅 Il calendario della casa' : '📅 Scegli le date';
+  el('bnbCorpo').innerHTML = '<div class="hint">Carico il calendario…</div>';
+  el('sheetBg').classList.add('open');
+  el('bnbSheet').classList.add('open');
+  try {
+    const d = await bnbChiedi(`${id}/calendario`);
+    if (!bnbCal || bnbCal.id !== id) return;
+    bnbCal.dati = d;
+    bnbCal.chiusi = new Set(d.chiusi || []);
+    bnbCal.ospiti = Math.min(2, d.ospiti_max || 1);
+    bnbCal.mese = 0;
+  } catch (e) {
+    if (bnbCal && bnbCal.id === id) bnbCal.errore = e.message;
+  }
+  renderCalendarioBnb();
+}
+/* Il mese mostrato: `mese` e' lo scarto da quello di oggi (0..12) */
+function bnbMeseVai(passo){
+  haptic();
+  if (!bnbCal || !bnbCal.dati) return;
+  bnbCal.mese = Math.max(0, Math.min(12, bnbCal.mese + passo));
+  renderCalendarioBnb();
+}
+/* Lo stato di un giorno nel calendario, PURO: la notte che comincia
+   quel giorno e' libera, presa, chiusa, fuori finestra? */
+function bnbStatoGiorno(c, s){
+  const d = c.dati, g = bnbG(s);
+  if (g < bnbG(d.oggi) || g > bnbG(d.ultimo)) return 'fuori';
+  if ((d.occupate || []).includes(s)) return 'presa';
+  if (c.chiusi.has(s)) return 'chiusa';
+  return 'libera';
+}
+function bnbTocco(s){
+  const c = bnbCal; if (!c || !c.dati) return;
+  haptic();
+  const st = bnbStatoGiorno(c, s);
+  if (c.host) {
+    /* chi affitta apre e chiude le notti libere; quelle prese no */
+    if (st === 'fuori' || st === 'presa') return;
+    if (c.chiusi.has(s)) c.chiusi.delete(s); else c.chiusi.add(s);
+    renderCalendarioBnb();
+    return;
+  }
+  const g = bnbG(s);
+  if (!c.arrivo || c.partenza || g <= bnbG(c.arrivo)) {
+    /* un arrivo nuovo: la sua prima notte dev'essere libera */
+    if (st !== 'libera') { toast('Quella notte non è libera'); return; }
+    c.arrivo = s; c.partenza = '';
+  } else {
+    /* la partenza: tutte le notti in mezzo libere (il giorno di
+       partenza puo' essere l'arrivo di qualcun altro) */
+    const prese = bnbNotti(c.arrivo, s).filter(n => bnbStatoGiorno(c, n) !== 'libera');
+    if (prese.length) { toast('In mezzo ci sono notti già prese: scegli date più vicine'); return; }
+    c.partenza = s;
+  }
+  renderCalendarioBnb();
+}
+function bnbOspitiPasso(p){
+  haptic();
+  const c = bnbCal; if (!c || !c.dati) return;
+  c.ospiti = Math.max(1, Math.min(c.dati.ospiti_max || 1, c.ospiti + p));
+  renderCalendarioBnb();
+}
+function renderCalendarioBnb(){
+  const c = bnbCal, box = el('bnbCorpo'); if (!c || !box) return;
+  if (c.errore) { box.innerHTML = `<div class="hint">⚠️ ${esc(c.errore)}</div>`; return; }
+  const d = c.dati; if (!d) return;
+  if (!d.attivo && !c.host) {
+    box.innerHTML = '<div class="hint">Le prenotazioni sono ferme per qualche ora: riprova più tardi.</div>';
+    return;
+  }
+  /* il mese: dal primo del mese di oggi + scarto */
+  const o = new Date(bnbG(d.oggi) * 864e5);
+  const primo = new Date(Date.UTC(o.getUTCFullYear(), o.getUTCMonth() + c.mese, 1));
+  const g0 = Math.round(primo.getTime() / 864e5);
+  const giorniMese = new Date(Date.UTC(primo.getUTCFullYear(), primo.getUTCMonth() + 1, 0)).getUTCDate();
+  const vuoti = (primo.getUTCDay() + 6) % 7;   /* lunedi' in testa */
+  const aG = bnbG(c.arrivo), pG = bnbG(c.partenza);
+  let celle = '';
+  for (let i = 0; i < vuoti; i++) celle += '<span class="bnb-g vuoto"></span>';
+  for (let i = 0; i < giorniMese; i++) {
+    const g = g0 + i, s = bnbS(g), st = bnbStatoGiorno(c, s);
+    const cls = ['bnb-g', st];
+    if (!c.host && c.arrivo) {
+      if (g === aG) cls.push('arrivo');
+      else if (c.partenza && g === pG) cls.push('partenza');
+      else if (c.partenza && g > aG && g < pG) cls.push('dentro');
+    }
+    const tocca = c.host ? (st === 'libera' || st === 'chiusa')
+      : (st === 'libera' || (c.arrivo && !c.partenza && g > aG));
+    celle += tocca
+      ? `<button type="button" class="${cls.join(' ')}" onclick="bnbTocco('${s}')">${i + 1}</button>`
+      : `<span class="${cls.join(' ')}">${i + 1}</span>`;
+  }
+  const testa = `
+    <div class="bnb-mese">
+      <button type="button" class="bnb-freccia" onclick="bnbMeseVai(-1)" ${c.mese <= 0 ? 'disabled' : ''} aria-label="Mese prima">‹</button>
+      <b>${BNB_MESI[primo.getUTCMonth()]} ${primo.getUTCFullYear()}</b>
+      <button type="button" class="bnb-freccia" onclick="bnbMeseVai(1)" ${c.mese >= 12 ? 'disabled' : ''} aria-label="Mese dopo">›</button>
+    </div>
+    <div class="bnb-griglia">${BNB_GIORNI_SETT.map(x => `<span class="bnb-gs">${x}</span>`).join('')}${celle}</div>`;
+  if (c.host) {
+    box.innerHTML = testa + `
+      <div class="bnb-legenda"><span class="bnb-g libera">·</span> libera <span class="bnb-g chiusa">·</span> chiusa <span class="bnb-g presa">·</span> prenotata</div>
+      <div class="hint">Tocca le notti in cui la casa <b>non c'è</b>: nessuno potrà chiederle. Le notti già prenotate restano come sono.</div>
+      <button class="btn orange" onclick="salvaChiusiBnb(this)">💾 Salva i giorni chiusi</button>
+      <button class="btn ghost" onclick="navIndietro()">Chiudi</button>`;
+    return;
+  }
+  let riepilogo = '<div class="hint">Tocca il giorno di <b>arrivo</b>, poi quello di <b>partenza</b>.</div>';
+  let pronto = false;
+  if (c.arrivo && !c.partenza)
+    riepilogo = `<div class="hint">Arrivo ${esc(bnbQuando(c.arrivo))}: ora tocca il giorno di <b>partenza</b>.</div>`;
+  if (c.arrivo && c.partenza) {
+    const n = pG - aG;
+    const poche = n < (d.notti_min || 1);
+    pronto = !poche;
+    riepilogo = `
+      <div class="bnb-riep">
+        <div><b>${esc(bnbQuando(c.arrivo))}</b> → <b>${esc(bnbQuando(c.partenza))}</b></div>
+        <div class="sub">${bnbNotteN(n)} · arrivo dalle ${esc(d.ora_arrivo)}, partenza entro le ${esc(d.ora_partenza)}</div>
+        ${poche ? `<div class="sub" style="color:var(--danger, #c0392b)">Questa casa si prenota per almeno ${bnbNotteN(d.notti_min)}.</div>`
+                : `<div class="bnb-tot">${bnbNotteN(n)} × ${bnbCifraListino(c.l, 1)} = <b>${bnbCifraListino(c.l, n)}</b></div>`}
+      </div>`;
+  }
+  box.innerHTML = testa + `
+    <div class="bnb-legenda"><span class="bnb-g libera">·</span> libera <span class="bnb-g presa">·</span> non disponibile</div>
+    ${riepilogo}
+    <div class="qta-riga" style="margin-top:10px">
+      <span class="qta-lab">Ospiti</span>
+      ${stepperMini(c.ospiti, 'bnbOspitiPasso(-1)', 'bnbOspitiPasso(1)', c.ospiti <= 1, c.ospiti >= (d.ospiti_max || 1))}
+    </div>
+    <textarea id="bnbNota" rows="2" maxlength="300" placeholder="Due righe per chi affitta (facoltative)" oninput="bnbCal && (bnbCal.nota = this.value)" style="margin-top:10px;width:100%">${esc(c.nota)}</textarea>
+    <div class="hint">Non paghi niente adesso. Chi affitta ha ${fmt(d.risposta_ore)} ore per accettare; poi hai ${fmt(d.paga_ore)} ore per pagare, in sats o in euro con $₿aratto. Puoi annullare con rimborso intero fino a ${fmt(d.annullo_giorni)} giorni prima dell'arrivo.</div>
+    <button class="btn orange" ${pronto ? '' : 'disabled'} onclick="richiediBnb(this)">🛏️ Richiedi di prenotare</button>
+    <button class="btn ghost" onclick="navIndietro()">Annulla</button>`;
+}
+async function richiediBnb(btn){
+  haptic();
+  const c = bnbCal; if (!c || !c.arrivo || !c.partenza) return;
+  const ripristina = bottoneInAttesa(btn, '🛏️ Invio la richiesta…');
+  try {
+    await bnbChiedi(`${c.id}/richiesta`, {arrivo: c.arrivo, partenza: c.partenza,
+      ospiti: c.ospiti, nota: (el('bnbNota')?.value || c.nota || '').trim().slice(0, 300)});
+    ripristina();
+    closeSheet();
+    bnbCal = null;
+    toast('✅ Richiesta inviata: ti avvisiamo appena risponde', 5000);
+    apriPrenotazioniBnb();
+  } catch (e) {
+    ripristina();
+    toast(e.message, 6000);
+    /* le notti possono essere cambiate: il calendario si rilegge */
+    if (/libere|prenotat/i.test(e.message)) {
+      try { c.dati = await bnbChiedi(`${c.id}/calendario`); c.partenza = ''; renderCalendarioBnb(); } catch (_) {}
+    }
+  }
+}
+async function salvaChiusiBnb(btn){
+  haptic();
+  const c = bnbCal; if (!c || !c.host) return;
+  const ripristina = bottoneInAttesa(btn, '💾 Salvo…');
+  try {
+    const d = await bnbChiedi(`${c.id}/chiusi`, {giorni: [...c.chiusi].sort()});
+    c.chiusi = new Set(d.chiusi || []);
+    ripristina();
+    toast('✅ Calendario salvato');
+    renderCalendarioBnb();
+  } catch (e) { ripristina(); toast(e.message, 6000); }
+}
+/* ---- In «Ordini»: le prenotazioni chieste e quelle ricevute ---- */
+async function loadPrenotazioniBnb(){
+  if (DEMO || VETRINA) { prenotazioniBnb = {mie: [], ricevute: [], attivo: false}; return; }
+  try { prenotazioniBnb = await bnbChiedi('prenotazioni'); }
+  catch (e) { prenotazioniBnb = {mie: [], ricevute: [], attivo: false}; }
+}
+const BNB_ETICHETTE = {richiesta: 'In attesa di risposta', accettata: 'Da pagare',
+  pagata: 'Pagata', conclusa: 'Conclusa', rifiutata: 'Rifiutata',
+  annullata: 'Annullata', scaduta: 'Scaduta', rimborsata: 'Rimborsata'};
+/* PURA: la riga di una prenotazione, dal lato di chi guarda */
+function rigaPrenotazioneBnb(p, sonoHost){
+  const fra = ts => { const h = Math.max(1, Math.ceil((ts - Date.now() / 1000) / 3600)); return `~${h}h`; };
+  let thumb = '';
+  try { const nomi = p.foto ? JSON.parse(p.foto) : []; if (nomi[0]) thumb = fotoUrl(fotoMini(nomi[0])); } catch (e) {}
+  const tot = bnbCifra(p.valuta, p.prezzo_notte_sats, p.prezzo_notte_valuta, p.notti);
+  let stato = esc(BNB_ETICHETTE[p.stato] || p.stato), azioni = '';
+  if (p.stato === 'richiesta') {
+    if (sonoHost) {
+      stato = `Ti chiede di venire · rispondi entro ${fra(p.risposta_entro)}`;
+      azioni = `<div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn primary" style="flex:1 1 50%;margin:0" onclick="decidiBnb(${p.id},'accetta',this)">✓ Accetta</button>
+          <button class="btn allarme" style="flex:1 1 50%;margin:0" onclick="decidiBnb(${p.id},'rifiuta',this)">Rifiuta</button>
+        </div>`;
+    } else {
+      stato = `Aspetti la risposta · entro ${fra(p.risposta_entro)}`;
+      azioni = `<div style="display:flex;justify-content:flex-end;margin-top:10px">
+          <button class="btn allarme" style="margin:0;width:auto;padding:12px 18px" onclick="annullaBnb(${p.id},this)">Annulla</button></div>`;
+    }
+  } else if (p.stato === 'accettata') {
+    if (sonoHost) stato = `Accettata · aspetti il pagamento (${fra(p.paga_entro)})`;
+    else {
+      stato = `✅ Accettata · paga entro ${fra(p.paga_entro)}`;
+      azioni = `<div style="display:flex;gap:8px;margin-top:10px">
+          <button class="btn orange" style="flex:1;margin:0" onclick="pagaPrenotazioneBnb(${p.id})">⚡ Paga ${tot}</button>
+          <button class="btn allarme" style="margin:0;width:auto;flex:none;padding:12px 18px" onclick="annullaBnb(${p.id},this)">Annulla</button>
+        </div>`;
+    }
+  } else if (p.stato === 'pagata' && p.ordine_id) {
+    azioni = `<button class="btn ghost" style="margin:10px 0 0" onclick="openOrder(${p.ordine_id})">📦 Apri l'ordine</button>`;
+  }
+  return `<div class="order" id="bnb_${p.id}" style="cursor:default">
+    <div class="row"><div class="order-left">
+      <span class="order-ic">${riquadroMini(thumb, '🛏️', 40)}</span>
+      <div class="order-main">
+        <b>${esc(p.titolo || '')}</b>
+        <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbPersoneN(p.ospiti)}</div>
+        <div class="sub">${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))} · ${bnbNotteN(p.notti)} · ${tot}</div>
+        ${sonoHost && p.nota ? `<div class="sub">💬 «${esc(p.nota)}»</div>` : ''}
+        <div class="sub">${stato}</div>
+      </div></div></div>${azioni}</div>`;
+}
+function renderPrenotazioniBnb(){
+  const blocco = el('bnbBlocco'); if (!blocco) return;
+  const vive = ['richiesta', 'accettata', 'pagata'];
+  const ric = (prenotazioniBnb.ricevute || []).filter(p => vive.includes(p.stato));
+  const mie = (prenotazioniBnb.mie || []).filter(p => vive.includes(p.stato)
+    || (['rifiutata', 'scaduta'].includes(p.stato)));
+  if (!ric.length && !mie.length) { blocco.style.display = 'none'; return; }
+  blocco.style.display = '';
+  el('bnbList').innerHTML = ric.map(p => rigaPrenotazioneBnb(p, true)).join('')
+    + mie.map(p => rigaPrenotazioneBnb(p, false)).join('');
+}
+async function decidiBnb(pid, azione, btn){
+  haptic();
+  const p = (prenotazioniBnb.ricevute || []).find(x => x.id === pid); if (!p) return;
+  const fai = async () => {
+    const ripristina = bottoneInAttesa(btn, azione === 'accetta' ? '✓ Accetto…' : 'Rifiuto…');
+    try {
+      await bnbChiedi(`prenotazioni/${pid}/${azione}`, {});
+      toast(azione === 'accetta' ? '✅ Accettata: ora chi viene ha 24 ore per pagare' : 'Richiesta rifiutata');
+    } catch (e) { toast(e.message, 6000); }
+    ripristina();
+    await loadPrenotazioniBnb(); renderPrenotazioniBnb();
+  };
+  if (azione === 'rifiuta') { fai(); return; }
+  chiediConferma({titolo: 'Accetti la prenotazione?',
+    corpo: `${bnbQuando(p.arrivo)} → ${bnbQuando(p.partenza)}, ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}. `
+      + 'Quelle notti restano tenute per chi viene finché paga; se non paga in tempo tornano libere.',
+    etichetta: '✓ Accetto', poi: fai});
+}
+async function annullaBnb(pid, btn, dallOrdine){
+  haptic();
+  // dall'ordine pagato basta la sua vista: la lista di «Ordini» tiene
+  // solo le prenotazioni recenti, il tasto del rimborso deve andare sempre
+  const p = (prenotazioniBnb.mie || []).find(x => x.id === pid) || dallOrdine; if (!p) return;
+  chiediConferma({titolo: 'Annulli la prenotazione?',
+    corpo: p.stato === 'pagata' ? 'Ti torna tutto, per intero.' : 'Non hai pagato niente: non ti costa nulla.',
+    etichetta: 'Annulla la prenotazione', vestito: 'allarme', poi: async () => {
+      const ripristina = bottoneInAttesa(btn, 'Annullo…');
+      try { await bnbChiedi(`prenotazioni/${pid}/annulla`, {}); toast('Prenotazione annullata'); }
+      catch (e) { toast(e.message, 6000); }
+      ripristina();
+      await loadPrenotazioniBnb(); renderPrenotazioniBnb();
+      if (p.ordine_id && typeof loadOrders === 'function') loadOrders().then(renderOrders).catch(() => {});
+    }});
+}
+async function pagaPrenotazioneBnb(pid){
+  haptic();
+  const p = (prenotazioniBnb.mie || []).find(x => x.id === pid); if (!p) return;
+  let l = listings.find(x => x.id === p.annuncio_id);
+  if (!l) {
+    try {
+      const r = await fetch(`${API_BASE}/listings/${p.annuncio_id}`, {headers: {'X-Tg-Init-Data': authHdr()}});
+      if (r.ok) { inCatalogo([mapListing(await r.json())]); l = listings.find(x => x.id === p.annuncio_id); }
+    } catch (e) {}
+  }
+  if (!l) { toast('Questa casa non è più disponibile'); return; }
+  apriAcquisto(l, true, {id: p.id, notti: p.notti});
+}
+/* Dall'ordine pagato: le date del soggiorno, e l'annullo col rimborso
+   finche' mancano almeno N giorni (lo rigiudica il server) */
+function pannelloSoggiorno(o){
+  const p = o.prenotazione; if (!p) return '';
+  const ospite = o.role === 'buyer';
+  return `
+    <div class="payout">
+      <h4>🛏️ Il soggiorno</h4>
+      <div class="hint"><b>${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))}</b> · ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}. Arrivo dalle ${esc(p.ora_arrivo)}, partenza entro le ${esc(p.ora_partenza)}.</div>
+      ${!ospite && p.nota ? `<div class="hint">💬 «${esc(p.nota)}»</div>` : ''}
+      <div class="hint">${ospite
+        ? 'Orari e indicazioni li concordate nella chat dell\'ordine. Dopo la partenza conferma qui che è andato tutto bene: i soldi vanno a chi ti ha ospitato.'
+        : 'Scrivi a chi viene orari e indicazioni nella chat dell\'ordine. I soldi arrivano a te quando conferma, dopo la partenza.'}</div>
+      ${ospite && p.rimborsabile ? `<button class="btn piano" onclick="annullaSoggiornoBnb(${p.id}, ${o.id})">✖️ Annulla la prenotazione (rimborso intero)</button>` : ''}
+    </div>`;
+}
+function annullaSoggiornoBnb(pid, oid){
+  annullaBnb(pid, null, {id: pid, stato: 'pagata', ordine_id: oid});
+}
+/* IL TASTO DEGLI AVVISI (13 dic 2026): `/?prenotazioni=1` apre «Ordini»
+   sulle prenotazioni. Una volta sola, come gli altri. */
+const PRENOTAZIONI_URL = /^\/(miniapp\.html)?$/.test(location.pathname)
+  && /[?&]prenotazioni=1(?:&|$)/.test(location.search);
+let prenotazioniUrlAperto = false;
+function apriPrenotazioniDaUrl(){
+  if (!PRENOTAZIONI_URL || prenotazioniUrlAperto) return;
+  prenotazioniUrlAperto = true;
+  if (DEMO || VETRINA) return;
+  apriPrenotazioniBnb();
+}
+async function apriPrenotazioniBnb(){
+  go('affari');
+  await loadPrenotazioniBnb();
+  renderPrenotazioniBnb();
+  setTimeout(() => el('bnbBlocco')?.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'}), 200);
 }
 function renderOfferte(){
   const blocco = el('offerteBlocco'); if (!blocco) return;
@@ -52542,9 +53030,9 @@ function openOrder(id){
   /* il gesto della conferma su una riga (6 dic 2026, Andrea: «deve stare
      su una riga, non su 2») */
   const confermaDetta = (vistaPassi && !pagEuro)
-    ? (o.consegnaScelta==='digitale' ? 'Funziona' : o.consegnaScelta==='servizio' ? 'C\'è stata'
+    ? (o.prenotazione ? 'Tutto ok' : o.consegnaScelta==='digitale' ? 'Funziona' : o.consegnaScelta==='servizio' ? 'C\'è stata'
        : o.consegnaScelta==='ritiro' ? 'Ritirato' : 'Ricevuto') + ', libera i sats'
-    : (o.consegnaScelta==='digitale'?'Il contenuto funziona':o.consegnaScelta==='servizio'?'C\'è stata':o.consegnaScelta==='ritiro'?'L\'ho ritirato':'Ho ricevuto l\'oggetto') + ' — ' + (pagEuro ? 'sblocca il pagamento' : 'libera i sats');
+    : (o.prenotazione ? 'Tutto ok, il soggiorno è andato bene' : o.consegnaScelta==='digitale'?'Il contenuto funziona':o.consegnaScelta==='servizio'?'C\'è stata':o.consegnaScelta==='ritiro'?'L\'ho ritirato':'Ho ricevuto l\'oggetto') + ' — ' + (pagEuro ? 'sblocca il pagamento' : 'libera i sats');
   const htmlOrdine0 = `
     <div class="detail-body">
       ${/* LA CHAT DELL'ORDINE (16 ott 2026): il richiamo «💬 Chat» in
@@ -52757,7 +53245,7 @@ function openOrder(id){
           <h4>🤝 Consegna in zona</h4>
           <div class="hint">L'acquirente ha scelto il <b>ritiro in zona</b>: i sats sono al sicuro in cassaforte. Accordatevi per l'incontro e, quando l'oggetto è passato di mano, segnalo qui — da lì l'acquirente conferma la ricezione, e se tace lo sollecitiamo noi.</div>
           <button class="btn orange" onclick="markConsegnaMano()">🤝 Ho consegnato l'oggetto a mano</button>
-        </div>` : o.consegnaScelta==='servizio' ? pannelloServizioVenditore(o) : `
+        </div>` : o.prenotazione ? pannelloSoggiorno(o) : o.consegnaScelta==='servizio' ? pannelloServizioVenditore(o) : `
         <div class="payout">
           <h4>📦 Spedisci ${o.righe.length ? 'il set (un pacco solo)' : 'l\'oggetto'}</h4>
           ${/* «SPEDISCI ENTRO IL…» E «COME SI SPEDISCE?» (17 nov 2026,
@@ -69525,6 +70013,9 @@ function pannelloServizioVenditore(o){
    prima lettura E' la rivelazione. */
 function pannelloServizioCompratore(o){
   if (o.consegnaScelta !== 'servizio' || o.role !== 'buyer') return '';
+  /* il soggiorno del B&B ha il suo pannello: date fisse, niente
+     appuntamento da confermare ne' collegamento */
+  if (o.prenotazione) return ['locked','dispute'].includes(o.state) ? pannelloSoggiorno(o) : '';
   if (!['locked','dispute'].includes(o.state)) return '';
   const quando = o.appuntamentoIl, conf = o.appuntamentoConfermatoIl;
   const testoData = !quando
@@ -78492,7 +78983,53 @@ const prezzoEurForm = () => eurCampo('sellPrice');
    select + checkbox) si mappano sulle strutture di sempre — consegna
    ('spedizione'/'ritiro'/'entrambe'/'digitale') + anche_digitale —
    che reggono tutte le combinazioni: nessuna colonna nuova. */
+/* LA CASA DEL B&B NEL FORM (13 dic 2026). Visibile solo a leva accesa,
+   fuori dalla modifica firmata, in «Buoni ed esperienze» › soggiorni;
+   accesa quando in piu' e' spuntata. `typeof`: i banchi di prova
+   ritagliano queste funzioni senza la dichiarazione della leva. */
+const BNB_CAT = 'Buoni ed esperienze', BNB_SOTTO = 'soggiorni-esperienze';
+let bnbLeve = null;
+function bnbFormVisibile(){
+  let acceso = false;
+  try { acceso = !!(bnbLeve && bnbLeve.attivo) && !editandoNostr; } catch (e) {}
+  return acceso && !el('view-vendi')?.classList.contains('palio-mode')
+    && el('sellCat')?.value === BNB_CAT
+    && el('sellSotto')?.value === BNB_SOTTO;
+}
+function bnbAcceso(){ return bnbFormVisibile() && !!el('sellBnb')?.checked; }
+function bnbCampi(){
+  const n = parseInt(el('sellBnbNotti')?.value, 10) || 1;
+  const o = parseInt(el('sellBnbOspiti')?.value, 10) || 2;
+  return {bnb_notti_min: Math.max(1, Math.min(90, n)),
+          bnb_ospiti_max: Math.max(1, Math.min(30, o))};
+}
+/* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
+function impostaBnbForm(notti, ospiti){
+  if (el('sellBnb')) el('sellBnb').checked = (notti || 0) > 0;
+  if (el('sellBnbNotti')) el('sellBnbNotti').value = notti || '';
+  if (el('sellBnbOspiti')) el('sellBnbOspiti').value = ospiti || '';
+}
+/* Chiamata dalla sottocategoria e dalla categoria: se la casella
+   appare o sparisce, la consegna si ridisegna (una volta sola: al
+   secondo giro la visibilita' e' gia' quella giusta). */
+function aggiornaBnbForm(){
+  const f = el('sellBnbField'); if (!f) return;
+  const vis = bnbFormVisibile();
+  const prima = f.style.display !== 'none';
+  f.style.display = vis ? '' : 'none';
+  if (el('sellBnbOpzioni')) el('sellBnbOpzioni').style.display =
+    (vis && el('sellBnb')?.checked) ? '' : 'none';
+  const lab = el('sellPrezzoLab');
+  if (lab && !lab.dataset.prima) lab.dataset.prima = lab.textContent;
+  if (lab) lab.textContent = bnbAcceso() ? 'Prezzo a notte' : lab.dataset.prima;
+  if (vis !== prima) aggiornaConsegnaForm();
+}
 function consegnaForm(){
+  /* LA CASA DEL B&B vince su tutto: e' un servizio per costruzione,
+     senza durata e senza limite (le notti li fanno da se'), di persona */
+  if (bnbAcceso())
+    return {consegna: 'servizio', anche_digitale: 0, servizio_dove: 'presenza',
+            durata_min: 0, servizio_limite_ordine: 0, ...bnbCampi()};
   /* Il SERVIZIO vince su tutto e non porta combo: una prestazione
      non viaggia, quindi «servizio + spedizione» non e' una cosa che
      esiste. La casella spegne le altre tre in aggiornaConsegnaForm;
@@ -79287,14 +79824,29 @@ function aggiornaConsegnaForm(){
      quindi da qui in giu' tutto il resto della funzione vede un form
      senza spedizione, senza ritiro e senza codice — nessun ramo nuovo
      da aggiungere ai sette gate visivi. */
-  const serv = el('sellConsServ')?.checked;
+  /* LA CASA DEL B&B: niente consegna da scegliere, niente quantita',
+     niente varianti ne' asta — le spegne come il servizio spegne le tre */
+  const bnb = bnbAcceso();
+  if (el('sellBnbOpzioni')) el('sellBnbOpzioni').style.display = bnb ? '' : 'none';
+  if (bnb){
+    if (el('sellConsServ')) el('sellConsServ').checked = false;
+    if (el('sellAsta')?.checked){ el('sellAsta').checked = false;
+      if (typeof aggiornaAstaForm === 'function') aggiornaAstaForm(); }
+  }
+  /* i campi che una casa non ha li spegne la classe (il patto del
+     premio: il !important batte lo stile in riga dei toggle) */
+  el('view-vendi')?.classList.toggle('bnb-mode', bnb);
+  const lab = el('sellPrezzoLab');
+  if (lab && !lab.dataset.prima) lab.dataset.prima = lab.textContent;
+  if (lab) lab.textContent = bnb ? 'Prezzo a notte' : lab.dataset.prima;
+  const serv = el('sellConsServ')?.checked || bnb;
   if (serv){
     el('sellConsSped').checked = false;
     el('sellConsRitiro').checked = false;
     el('sellConsDig').checked = false;
   }
   if (el('sellServOpzioni'))
-    el('sellServOpzioni').style.display = serv ? '' : 'none';
+    el('sellServOpzioni').style.display = (serv && !bnb) ? '' : 'none';
   /* e le tre caselle di sopra spariscono quando c'e' lui: lasciarle
      spente e toccabili inviterebbe a spuntarle per poi vederle
      spegnersi da sole */
@@ -79423,6 +79975,7 @@ function aggiornaSottoForm(){
     if (sel.value !== prima) sel.dataset.manuale = '';
   }
   aggiornaPicker('sellSotto');
+  if (typeof aggiornaBnbForm === 'function') aggiornaBnbForm();
 }
 /* Il valore che il form ritrova (modifica, duplicato) o '' per un form
    nuovo. `noto` dice se il valore e' VERO: una riga che non porta la
@@ -79496,7 +80049,16 @@ function aggiornaCondizioneForm(){
    flag anche_digitale accanto alla parte fisica. */
 function consegnaPayload(){
   const {consegna, anche_digitale, servizio_dove,
-         durata_min, servizio_limite_ordine} = consegnaForm();
+         durata_min, servizio_limite_ordine,
+         bnb_notti_min, bnb_ospiti_max} = consegnaForm();
+  /* la casa porta le sue due regole; la casella visibile e spenta dice
+     0, cosi' in modifica una casa torna un servizio qualunque */
+  if (consegna==='servizio' && bnb_notti_min)
+    return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
+            bnb_notti_min, bnb_ospiti_max};
+  if (consegna==='servizio' && bnbFormVisibile())
+    return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
+            bnb_notti_min: 0};
   /* Il servizio viaggia coi suoi TRE campi e con NIENT'ALTRO: niente
      taglia, niente tariffe, niente combo. Il giudice del server le
      azzererebbe comunque — qui non si mandano proprio, che e' la
@@ -79619,6 +80181,7 @@ function riempiFormDa(l){
   el('sellZone').value = (typeof l.zone === 'string' && l.zone !== '—')
     ? l.zone : '';
   el('sellDesc').value = l.desc==='—' ? '' : l.desc;
+  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax);
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);
@@ -79819,6 +80382,7 @@ function annullaModifica(){
   impostaSottoForm('');
   if (el('sellAsta')) { el('sellAsta').checked = false; aggiornaAstaForm(); }
   aggiornaPickerVendi();
+  impostaBnbForm(0, 0);
   impostaConsegnaForm('', 0);
   impostaAdultiForm(false);
   impostaPrestitoForm(null);
@@ -80803,6 +81367,7 @@ function vociVarianti(){
 function variantiVisibili(){
   if (varFamiglia || editandoNostr) return false;
   if (typeof astaAccesa === 'function' && astaAccesa()) return false;
+  if (typeof bnbAcceso === 'function' && bnbAcceso()) return false;
   if (el('sellAbbo')?.checked && el('sellAbboRiga')?.style.display !== 'none') return false;
   return true;
 }
@@ -81101,6 +81666,7 @@ async function publish(){
   impostaSottoForm('');
   if (el('sellAsta')) { el('sellAsta').checked = false; aggiornaAstaForm(); }
   aggiornaPickerVendi();
+  impostaBnbForm(0, 0);
   impostaConsegnaForm('', 0);
   impostaAdultiForm(false);
   impostaPrestitoForm(null);
@@ -150699,6 +151265,7 @@ function spegniLinkDaUrl(){
   contattaUrlAperto = true;   /* «💬 Contatta» (3 dic 2026): il tasto dell'avviso */
   sbarattoUrlAperto = true;   /* il salvadanaio (9 dic 2026): «🐷 Versa ora» del bot */
   sezioneApertaDaUrl = true;   /* le sezioni (13 dic 2026): /sezione/<nome> */
+  prenotazioniUrlAperto = true;   /* il B&B (13 dic 2026): «🛏️ Apri le prenotazioni» */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();
@@ -150779,6 +151346,7 @@ async function avviaVetrina(){
     apriAssistenzaDaUrl();
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
+    apriPrenotazioniDaUrl();
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
@@ -151331,6 +151899,7 @@ async function avvia(){
        revocato): serve al foglio e al bottone nel cassetto */
     myBarattoloCond = me.barattolo_condiviso || null;
     servizioLeve = me.servizio_leve || null;
+    bnbLeve = me.bnb_leve || null;
     aggiornaServizioVisibilita();
     lnAddrModifica = false;
     renderIdentita();
@@ -151461,6 +152030,7 @@ async function avvia(){
     apriAssistenzaDaUrl();
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
+    apriPrenotazioniDaUrl();
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();

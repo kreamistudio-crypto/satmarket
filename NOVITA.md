@@ -1858,3 +1858,9 @@ frase: I libri adesso si prestano. Chi prende blocca il valore del libro nel dep
 dove: Libri → «Prendi in prestito»; per prestare: Vendi → «Libri e media» → «📚 Prestalo invece di venderlo».
 leva: PRESTOLO_ATTIVO (accesa di serie)
 pubblico: no
+
+## 2026-12-13 · prenotazioni-bnb
+frase: Nel B&Barattolo adesso si prenota davvero. Scegli le date nel calendario della casa, chiedi, e chi affitta ti risponde entro 24 ore. Poi paghi in sats o in euro con $₿aratto, e i soldi restano nel deposito di garanzia fino a dopo la partenza. Annulli gratis fino a 7 giorni prima. Chi ha una casa o una stanza: pubblicala in «Soggiorni ed esperienze» e spunta «Si prenota a notti».
+dove: Esplora → B&B → una casa → «📅 Scegli le date»; Ordini → «🛏️ Prenotazioni».
+leva: PRENOTAZIONI_BNB (accesa di serie)
+pubblico: no

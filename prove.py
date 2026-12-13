@@ -15544,7 +15544,8 @@ def prove_card_ordini():
           True, ".p2p-ord{background:var(--card);border:1px solid "
           "var(--line-soft);border-radius:16px;" in css)
     prova("...e la misura la porta solo chi la fabbrica: il "
-          "quadratino delle offerte resta 56", (True, True, 1),
+          "quadratino delle offerte resta 56 (dal 13 dic 2026 anche quello "
+          "delle prenotazioni del B&B, che sta accanto)", (True, True, 2),
           (".order-ic{width:56px;height:56px;border-radius:12px;" in css,
            "const c = 'order-ic ord-foto' + (grande ? ' grande' : '');"
            in mini,
@@ -23010,7 +23011,8 @@ def prove_ferie_programmate():
     prova("...controprova: la frase vecchia rimessa la fa vedere", 3,
           a_mano("riapre il ${ferieData(l.ferie)}",
                  'f"fino al "\n f"{data_ferie(x)}" e il {data_ferie(y)}'))
-    prova("...e le frasi vecchie passano dall'articolo giusto", [6, 2, 2, 1],
+    # (13 dic 2026: la settima e' il calendario del B&B, chi affitta in ferie)
+    prova("...e le frasi vecchie passano dall'articolo giusto", [7, 2, 2, 1],
           [_mini_ap.count("riapre ${conArticolo('il', ferieData("),
            _mini_ap.count("fino ${conArticolo('al', ferieData(l.ferie))}"),
            _SORGENTE.count("si chiude \"\n                    f\"{con_articolo('il', "
@@ -45851,7 +45853,9 @@ def prove_onion():
     # «💬 Contatta» sugli annunci e in Cerco, con la sua chiave)
     # (7 dic 2026, cantiere abbonamento-satispay: il quindicesimo,
     # «Paga con Satispay» sull'abbonamento al canale, chiave 'compra')
-    prova("...e i chiamanti sono i quindici di sempre", 15, len(_ch))
+    # (13 dic 2026, prenotazioni-bnb: il sedicesimo, «📅 Scegli le date»
+    # di una casa nella vetrina senza account, chiave 'compra')
+    prova("...e i chiamanti sono i sedici di sempre", 16, len(_ch))
     # ⚠️ E LA CHIAVE DEV'ESSERE UNA DI QUELLE DICHIARATE, o un refuso
     # («carrelli» per «carrello») passa il censimento e su onion quel
     # gesto cade sul generico — perdendo IN SILENZIO il testo scritto
@@ -51762,8 +51766,9 @@ def prove_fogli_di_casa():
           "personale P2P, e le tre del segno dei moderatori: «Segnali …?», "
           "«Confermi il segno …?», «Togli il segno …?»; dal 13 dic del "
           "prestito dei libri «Restituisci il libro?» e «Il libro è tornato "
-          "rovinato?»)",
-          165, solo_codice(mini).count("chiediConferma({"))
+          "rovinato?», e le due delle prenotazioni del B&B: «Accetti la "
+          "prenotazione?» di chi affitta e «Annulli la prenotazione?» di chi viene)",
+          167, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -60282,7 +60287,7 @@ console.log(JSON.stringify({
           "html.fx-ridotti .sc-fx-telefono .sc-tel-eur{display:none}" in mini)
     # PRIMA DI COMPRARE, LA COMUNITA' (27 nov 2026, AndreAI): il foglio
     # prima della pagina d'acquisto, sugli annunci col bottone «Entra»
-    _ap = pezzo_js(mini, "function apriAcquisto(l, dopoComunita){", "\n}\n")
+    _ap = pezzo_js(mini, "function apriAcquisto(l, dopoComunita, pren){", "\n}\n")
     _pc = pezzo_js(mini, "function apriComunitaPrimaDiComprare(l){", "\n}\n")
     prova("«Acquista» passa dal foglio della comunita' DOPO le guardie di "
           "vetrina e ferie e PRIMA di toccare l'acquisto, e lo salta "
@@ -64113,6 +64118,7 @@ LEVE_NEL_LIBRO = {
     "NASCONDI_ANNUNCIO": "«Nascondi dalla vetrina»",
     "MODIFICA_MASSIVA_ATTIVA": "«✏️ Modifica più annunci»",
     "SERVIZI_ATTIVI": "Come si vende una prestazione",
+    "PRENOTAZIONI_BNB": "Le prenotazioni del B&Barattolo",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
     "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
@@ -106282,7 +106288,9 @@ def prove_ricarica_resta():
     # salvadanai sono vuoti» (`/?sbaratto=1`)
     # (13 dic 2026, barattoletto) la ventesima: `apriSezioneDaUrl`, il link
     # di una sezione (`/sezione/<nome>`, `startapp=sez_<nome>`)
-    prova("le porte dei link d'arrivo sono venti, ognuna con la sua bandierina", [20, []],
+    # (13 dic 2026, prenotazioni-bnb) la ventunesima: `apriPrenotazioniDaUrl`,
+    # il tasto «🛏️ Apri le prenotazioni» (`/?prenotazioni=1`)
+    prova("le porte dei link d'arrivo sono ventuno, ognuna con la sua bandierina", [21, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -118273,8 +118281,11 @@ def prove_quantita_servizi():
           True, "usa «Modifica»" in ric)
 
     # ---- 17-22: il tetto per-ordine, in compra/preventivo -----------
+    # (13 dic 2026) una casa del B&B no: le sue «quantita'» sono notti, e
+    # il loro tetto e' BNB_MAX_NOTTI (vedi LE PRENOTAZIONI DEL B&B)
     guardia = (
         'if (a["consegna"] == "servizio" and a["servizio_limite_ordine"]\n'
+        '            and not e_casa(a)\n'
         '            and richiesti > a["servizio_limite_ordine"]):')
     compra = corpo("compra")
     prev = corpo("preventivo_ordine")
@@ -166315,6 +166326,9 @@ def prove_freni():
            # (3 dic 2026, fai-offerta-p2p) le offerte nel P2P e i loro gesti
            "p2p_offerta": (20, 3600), "p2p_offerta_gesto": (120, 3600),
            "p2p_blocca": (30, 3600),
+           # (13 dic 2026, prenotazioni-bnb) le richieste di prenotare una
+           # casa (ognuna e' un avviso a chi affitta) e i giorni chiusi
+           "bnb_richiesta": (10, 3600), "bnb_chiusi": (30, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),
@@ -174473,11 +174487,12 @@ def prove_onchain_solo_sopra_soglia():
     prova("la cassa del Lightning: niente fattura sopra la soglia se l'on-chain "
           "c'e' (giudice, porta, tetto), dopo il ramo on-chain e prima della "
           "fattura; dal 9 dic 2026 anche con l'offerta accettata e il codice "
-          "sconto (cantiere offerta-onchain)",
+          "sconto (cantiere offerta-onchain); dal 13 dic 2026 non per una "
+          "prenotazione del B&B, che on-chain non si paga",
           (True, True, True, True),
           ('raise HTTPException(409, f"Sopra {onchain_solo_soglia()} € si "' in compra,
            compra.index("return await _onchain_compra(user, a, richiesti, totale")
-           < compra.index("    if onchain_ammesso(user[\"id\"]):\n        cambio_ora = cambio_noto_ora()")
+           < compra.index("    if onchain_ammesso(user[\"id\"]) and not pren:\n        cambio_ora = cambio_noto_ora()")
            < compra.index("cf = cassaforte_nuova()"),
            "and not _onchain_porta_chiusa(user[\"id\"], a[\"venditore_id\"])[0]" in compra,
            "and not onchain_sopra_il_tetto(totale, cambio_ora)" in compra))
@@ -219343,7 +219358,7 @@ def prove_miniature_leggere():
 
     # --- 3) il riquadro delle liste piccole ---------------------------
     prova("nessun 💰 al posto della foto, nessuna foto piena nelle "
-          "liste piccole", (0, 9),   # l'ottava: la testata dei codici pronti (24 nov 2026); la nona: la scelta dell'annuncio da promuovere dal Profilo (26 nov 2026); «I tuoi annunci» e' uscita (4 dic 2026): e' la card della vetrina, vedi sotto; di nuovo nove (7 dic 2026): la testata del foglio «$₿aratto: offri la commissione»
+          "liste piccole", (0, 10),   # la decima (13 dic 2026): la riga delle prenotazioni del B&B in «Ordini»   # l'ottava: la testata dei codici pronti (24 nov 2026); la nona: la scelta dell'annuncio da promuovere dal Profilo (26 nov 2026); «I tuoi annunci» e' uscita (4 dic 2026): e' la card della vetrina, vedi sotto; di nuovo nove (7 dic 2026): la testata del foglio «$₿aratto: offri la commissione»
           (mini.count("replaceWith('💰')"), mini.count("riquadroMini(")
            - 1))
     # fino alla funzione dopo: dentro ci sono funzioni annidate
@@ -223131,7 +223146,8 @@ def prove_in_palio():
                                   "pezzi", "nostr", "abbo", "palio")])
     prova("...e la scheda la legge: due tasti uguali, due strade",
           [True, True, True, False],
-          ["const porta = (!asta && !esa && !DEMO) ? palioPorta(l, mieiDi(l)) : '';" in mini,
+          # (13 dic 2026) una casa del B&B non va in palio: si prenota a notti
+          ["const porta = (!asta && !esa && !DEMO && !(l.bnbNottiMin > 0)) ? palioPorta(l, mieiDi(l)) : '';" in mini,
            'onclick="palioDaAnnuncio(${l.id})">🎁 Apri un\'estrazione</button>' in mini,
            'onclick="apriEstrazione(${l.id})">🎁 Apri un\'estrazione</button>' in mini,
            "(!l.nostr && !asta && !esa && !l.inPalio && !l.abbonamento && (l.quantita||1) <= 1 && !DEMO)" in mini])
@@ -259974,7 +259990,7 @@ console.log(JSON.stringify(fuori));
           (bot, bot), (senza_link, link_storto))
     # chi chiama passa l'annuncio aperto: il caso vero era «Acquista»
     for firma, passa in (
-            ("function apriAcquisto(l, dopoComunita){", "'compra', l && l.id);"),
+            ("function apriAcquisto(l, dopoComunita, pren){", "'compra', l && l.id);"),
             ("async function startBuy(rete, pronto){",
              "'compra', currentListing && currentListing.id);"),
             ("function compraSubito(){",

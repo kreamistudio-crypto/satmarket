@@ -41488,3 +41488,44 @@ selettore di Li₿rattolo (`sezLibriModo`, `?prestito=1|0` a
 `prestolo` e `prestito_giorni`. Leva `PRESTOLO_ATTIVO`, accesa di serie;
 spenta, niente prestiti nuovi (quelli in corso finiscono da soli) e
 «Prendi in prestito» torna «In arrivo».
+
+## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
+Una CASA e' un annuncio servizio in «Buoni ed esperienze» ›
+«soggiorni-esperienze» con `bnb_notti_min > 0` (`e_casa`, vale anche a
+leva spenta: spenta, la casa non si paga, mai come servizio qualunque).
+`bnb_da_payload` scrive notti minime e ospiti in `pubblica` e
+`modifica_annuncio`; `consegna_da_payload` lascia passare il servizio
+di una casa anche a `SERVIZI_ATTIVI` spento (`bnb_nel_payload`).
+La tabella `bnb_prenotazioni` (annuncio, ospite, host, arrivo e partenza
+«AAAA-MM-GG» di Roma, notti, ospiti, nota, la fotografia del prezzo a
+notte, stato, scadenze `risposta_entro`/`paga_entro`, `ordine_id`, i
+timbri del giro e `nostr_id`). Il GIUDICE dello stato e' `_bnb_stato`
+(puro: ordine prima dei tempi), quello delle notti tenute `_bnb_tiene`,
+quello delle date `bnb_controlla_date`. Le rotte: GET
+`/api/bnb/{id}/calendario` (pubblica: notti occupate e chiuse, mai
+persone), POST `/api/bnb/{id}/chiusi` (host), POST
+`/api/bnb/{id}/richiesta`, GET `/api/bnb/prenotazioni` (mie e ricevute,
+col nome dell'altra parte), POST `/api/bnb/prenotazioni/{pid}/accetta|
+rifiuta|annulla`. Chi non c'entra prende 404 (`_bnb_mia`).
+LA CASSA: `compra` chiama `bnb_per_compra` (la porta: senza prenotazione
+accettata e mia niente casa; prezzo alzato 409) e, nella stessa
+transazione dell'ordine, `bnb_lega_ordine` (appuntamento confermato alla
+PARTENZA, `ordine_id` sulla prenotazione). Da li' l'ordine e' un servizio
+qualunque: conferma di chi e' stato ospite, solleciti, disputa. I testi
+di «Hai venduto» e della ricevuta li danno `bnb_hai_venduto` e
+`bnb_coda_ricevuta`; `bnb_di_ordini` attacca `prenotazione` alle righe di
+`/api/orders`. L'annullo pagato scrive `ordini.annullato_compratore_il`,
+che `_rimborsa_compratore` legge per le parole.
+IL GIRO: `giro_prenotazioni_bnb` nel battito dei solleciti (scadenze
+avvisate una volta, promemoria del giorno prima, «Tutto ok?» dopo la
+partenza, e `_bnb_nostr_in_pari`: kind 31922 per le notti pagate, NIP-09
+quando non lo sono piu'). La casa in piazza: `evento_annuncio` aggiunge
+la frequenza «day» al prezzo, `t bnb`, `min_nights`, `max_guests`.
+LA PAGINA: i campi nel Vendi (`bnbFormVisibile`, classe `bnb-mode`), la
+zona «📅 Scegli le date» nella scheda e nella barra, il foglio `bnbSheet`
+(`apriCalendarioBnb`, `renderCalendarioBnb`: giorni contati in UTC puro
+da stringhe di Roma), il riquadro «🛏️ Prenotazioni» in Ordini
+(`renderPrenotazioniBnb`), la cassa con `apriAcquisto(l, true, {id,
+notti})` (quantita' ferma, `prenotazione_id` in `corpoConsegna`), il
+pannello `pannelloSoggiorno` nell'ordine. Il link degli avvisi
+`/?prenotazioni=1` ↔ `startapp=prenotazioni` (`apriPrenotazioniDaUrl`).
