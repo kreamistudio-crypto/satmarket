@@ -2622,22 +2622,29 @@
     align-items:center;justify-content:center;border-radius:50%;background:rgba(20,14,8,.66);color:#fff;
     border:1px solid rgba(255,255,255,.25);cursor:pointer}
   .sz-pagina{position:relative;padding-bottom:40px;overflow:hidden;overflow:clip}
-  /* IL PAESAGGIO DIETRO (13 dic, Andrea: «più scenografico», ma la prima prova «confondeva»):
-     sotto la testa la foto della sezione resta FERMA dietro le card mentre si scorre
-     (sticky, non fixed: la pagina sale con una trasformazione e il fixed si romperebbe;
-     per questo la pagina taglia con overflow:clip, che non fa da contenitore di scorrimento).
-     La via di mezzo: un velo del colore della pagina che lascia passare un quarto della foto,
-     un filo sfocata, così le card restano leggibili. */
-  .sz-dietro{position:sticky;top:0;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh;z-index:0;
-    overflow:hidden;pointer-events:none;--szv:var(--bg)}
-  .sz-dietro .ft{position:absolute;inset:-14px;background-size:cover;background-position:center;filter:blur(2.5px) saturate(1.15);
-    opacity:0;transition:opacity 1.2s ease}
-  .sz-dietro .ft.on{opacity:1}
-  .sz-dietro::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,var(--szv) 0,
-    color-mix(in srgb,var(--szv) 70%,transparent) 160px,color-mix(in srgb,var(--szv) 76%,transparent) 100%)}
-  .sz-motori .sz-dietro{--szv:#16181b}
-  .sz-libri .sz-dietro{--szv:var(--carta)}
-  .sz-gift .sz-dietro{--szv:#1b1220}
+  /* LA SCENA DIETRO (13 dic, Andrea: «o si vede o non si vede»): sotto la testa la foto della
+     sezione resta FERMA dietro le card mentre si scorre, ben visibile, senza velo ne' sfocatura.
+     Sticky e non fixed (la pagina sale con una trasformazione), per questo la pagina taglia con
+     overflow:clip, che non fa da contenitore di scorrimento. Classe sua: «sz-dietro» e' gia' del Market. */
+  .sz-scena{position:sticky;top:0;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh;z-index:0;
+    overflow:hidden;pointer-events:none}
+  .sz-scena .ft{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.2s ease}
+  .sz-scena .ft.on{opacity:1}
+  .sz-scena::after{content:'';position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(180deg,var(--szv,var(--bg)),transparent)}
+  .sz-motori .sz-scena{--szv:#16181b}
+  .sz-libri .sz-scena{--szv:var(--carta)}
+  .sz-gift .sz-scena{--szv:#1b1220}
+  /* sopra lo sfondo le scritte sciolte hanno un alone: bianche sugli sfondi scuri (asfalto, banco,
+     carta regalo), scure su quelli chiari (spiaggia, quaderno) */
+  .con-scena .sz-h2,.con-scena .sz-esp-tit,.con-scena .sz-esp-c .e,.con-scena .sz-vicino b,.con-scena .sz-vicino .v > span{
+    color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
+  .con-scena.sz-bnb .sz-h2,.con-scena.sz-bnb .sz-esp-tit,.con-scena.sz-bnb .sz-esp-c .e,
+  .con-scena.sz-libri .sz-h2,.con-scena.sz-libri .sz-esp-tit,.con-scena.sz-libri .sz-esp-c .e,
+  .con-scena.sz-libri .sz-vicino b,.con-scena.sz-libri .sz-vicino .v > span{
+    color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
+  .con-scena .sz-sats{background:rgba(20,14,8,.82);color:#fff}
+  .con-scena .sz-h2-riga button{color:#FFB15C;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6)}
+  .con-scena.sz-bnb .sz-h2-riga button,.con-scena.sz-libri .sz-h2-riga button{color:#c25700;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
   .sz-pagina *{box-sizing:border-box}
   .sz-pagina .lockup .bmark{color:#FF9F2E}
   .sz-h2{margin:24px 18px 12px;font:800 20px/1.1 'Baloo 2',sans-serif;color:var(--ink)}
@@ -2675,7 +2682,7 @@
   .sz-fondo{position:absolute;left:0;right:0;top:0;height:440px;z-index:0}
   .sz-fondo .ft{position:absolute;inset:0;background-size:cover;background-position:center 55%}
   .sz-fondo .vl{position:absolute;inset:0}
-  .sz-pagina > :not(.sz-fondo):not(.sz-bb-fondo):not(.sz-dietro){position:relative;z-index:1}
+  .sz-pagina > :not(.sz-fondo):not(.sz-bb-fondo):not(.sz-scena){position:relative;z-index:1}
   /* il campo di ricerca, uguale in tutte: cambia il vestito intorno */
   .sz-cerca-q{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:15px;
     background:rgba(255,255,255,.92);color:#2b1d0e;font:700 15px/1 'Nunito',sans-serif;box-shadow:inset 0 0 0 1.5px rgba(247,147,26,.7)}
@@ -2730,6 +2737,19 @@
   .sz-casa .prezzo span{font:700 12.5px/1 'Nunito',sans-serif;opacity:.7}
   .sz-casa .piccolo{margin-top:3px;font:800 12.5px/1 'Nunito',sans-serif;color:#e06c00}
   .sz-casa p{margin:12px 0 0;font:500 13.5px/1.45 'Nunito',sans-serif;opacity:.88}
+  .sz-casa .prezzo b small{font:700 14px/1 'Nunito',sans-serif;opacity:.75}
+  .sz-casa .libera{position:absolute;top:12px;right:12px;padding:7px 11px;border-radius:999px;background:#2BB673;color:#fff;
+    font:800 12px/1 'Nunito',sans-serif;box-shadow:0 4px 10px rgba(0,0,0,.25)}
+  .sz-casa .chip{display:flex;gap:6px;margin-top:10px}
+  .sz-casa .chip span{padding:7px 12px;border-radius:999px;border:1.5px solid #FF8A00;background:rgba(255,138,0,.1);font:800 12.5px/1 'Nunito',sans-serif}
+  .sz-casa .dove{margin-top:10px;font:700 12.5px/1 'Nunito',sans-serif;opacity:.65}
+  .sz-bb-chips{display:flex;gap:8px;margin-top:10px}
+  .sz-bb-chips button{flex:1;padding:10px 6px;border:0;border-radius:12px;background:rgba(43,29,14,.06);color:inherit;
+    font:800 13px/1 'Nunito',sans-serif;cursor:pointer;white-space:nowrap}
+  html[data-tema=scuro] .sz-bb-chips button{background:rgba(255,255,255,.08);color:#f4ead8}
+  .sz-bb-date{display:flex;gap:8px;margin-top:8px}
+  .sz-bb-date label{flex:1;display:flex;flex-direction:column;gap:4px;font:800 11px/1 'Nunito',sans-serif;opacity:.8}
+  .sz-bb-date input{padding:8px;border-radius:10px;border:1.5px solid rgba(255,138,0,.6);background:transparent;color:inherit;font:700 13px/1 'Nunito',sans-serif}
   /* ===== LAVORO: pulito, la bacheca di sughero e' il tema ===== */
   .sz-sughero,.sz-lv-testa{background:radial-gradient(circle at 20% 30%,#c9924f 0 1px,transparent 2px) 0 0/9px 9px,
       radial-gradient(circle at 70% 60%,#a8743a 0 1px,transparent 2px) 0 0/11px 11px,linear-gradient(135deg,#b98244,#9c6730)}
@@ -2929,9 +2949,9 @@
      a sinistra la carta intera con la foto dell'annuncio a tutto campo e il riflesso olografico,
      a destra la matrice staccata da una riga tratteggiata con due tacche, come un voucher vero.
      Il colore del tipo resta solo nell'alone sotto la carta e nel bollino. */
-  .sz-gcx{position:relative;margin:0 16px 14px;display:flex;gap:0;align-items:stretch;padding:12px;border-radius:18px;
+  .sz-gcx{position:relative;margin:0 16px 14px;display:flex;gap:0;align-items:stretch;padding:24px 12px 12px;border-radius:18px;
     background:linear-gradient(180deg,rgba(46,32,54,.94),rgba(33,22,42,.94));border:1px solid rgba(255,255,255,.07);cursor:pointer;
-    /* le due tacche sono BUCHI veri (maschera), così dietro si vede il paesaggio e non un pallino scuro */
+    /* le due tacche sono BUCHI veri (maschera): dietro si vede la pagina */
     -webkit-mask:radial-gradient(circle 9px at 162px 0,#0000 97%,#000) top/100% 51% no-repeat,
       radial-gradient(circle 9px at 162px 100%,#0000 97%,#000) bottom/100% 51% no-repeat;
     mask:radial-gradient(circle 9px at 162px 0,#0000 97%,#000) top/100% 51% no-repeat,
@@ -2941,9 +2961,10 @@
   .sz-gcx .gcf{position:absolute;inset:0}
   .sz-gcx .gcf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .sz-gcx .gcc::after{content:'';position:absolute;inset:0;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);pointer-events:none}
-  .sz-gcx .gct{position:absolute;left:7px;top:7px;z-index:2;padding:4px 7px;border-radius:20px;font:800 8.5px/1 'Nunito',sans-serif;letter-spacing:.9px;
-    text-transform:uppercase;color:#fff;background:rgba(15,8,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-    border:1px solid color-mix(in srgb,var(--c1) 70%,#fff)}
+  /* il tipo e' solo una scritta, fuori dalla foto: nel bordo del biglietto, sopra la carta (Andrea, 13 dic: «la pillola
+     dentro al disegno no, la scritta solo») */
+  .sz-gcx .gct{position:absolute;left:13px;top:9px;font:800 9px/1 'Nunito',sans-serif;letter-spacing:1.3px;
+    text-transform:uppercase;color:color-mix(in srgb,var(--c1) 45%,#fff)}
   .sz-gcx .gcchip{position:absolute;left:9px;bottom:9px;z-index:2;width:20px;height:15px;border-radius:3px;
     background:linear-gradient(135deg,#f6d38a,#b8892f);box-shadow:0 1px 3px rgba(0,0,0,.5)}
   .sz-gcx .olo{z-index:1;animation:szOlo 4.5s ease-in-out infinite}
@@ -28510,8 +28531,6 @@ function giraPaesaggio(){
     i = (i + 1) % pp.length;
     sezPaesaggio = i;
     pp[i].classList.add('on'); pt[i]?.classList.add('on');
-    const dd = v.querySelectorAll('.sz-dietro .ft');
-    dd.forEach((d, j) => d.classList.toggle('on', j === i));
   }
 }
 
@@ -28531,7 +28550,12 @@ function renderSezione(){
       `<div class="pae${i === 0 ? ' on' : ''}" style="background-image:url(${SZ_IC('bnb-' + p)})"></div>`).join('')}
       <div class="sz-velo"></div><div class="sz-punti">${SZ_PAESAGGI.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>0% a chi affitta</i></div>
-    <div class="sz-vetro">${cerca}</div>`;
+    <div class="sz-vetro">${cerca}<div class="sz-bb-chips">
+      <button type="button" onclick="sezBnbQuando()">📅 <span id="sezBnbQuandoT">${st.date ? szGiorni(st.date) : 'Quando?'}</span></button>
+      <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button></div>
+      <div class="sz-bb-date" id="sezBnbDate" style="display:${st.dateAperte ? '' : 'none'}">
+        <label>Arrivo<input type="date" id="sezBnbArr" value="${st.date ? st.date.a : ''}" onchange="sezBnbDate()"></label>
+        <label>Partenza<input type="date" id="sezBnbPar" value="${st.date ? st.date.p : ''}" onchange="sezBnbDate()"></label></div></div>`;
   if (k === 'lavoro') {
     testa = `<div class="sz-lv-testa"><div class="sz-lv-foglio">${P.titolo}<span>${P.sotto}</span></div></div>
     <div class="sz-vetro sz-lv-cerca">${cerca}</div>`;
@@ -28555,17 +28579,19 @@ function renderSezione(){
     coda = `<div class="sz-gratta"><div class="gr-strip"><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
   }
-  const dietro = `<div class="sz-dietro" aria-hidden="true">${(k === 'bnb' ? SZ_PAESAGGI.map(p => 'bnb-' + p) : [k]).map((n, i) =>
-    `<div class="ft${i === 0 ? ' on' : ''}" style="background-image:url(${SZ_IC(n)})"></div>`).join('')}</div>`;
-  el('sezPagina').className = 'sz-pagina sz-' + k;
+  /* lo sfondo di ogni sezione, fatto con Flow apposta (13 dic): spiaggia, quaderno a quadretti,
+     asfalto con la mezzeria, banco da lavoro, carta regalo */
+  const scena = `<div class="sz-scena" aria-hidden="true"><div class="ft on" style="background-image:url(${SZ_IC('scena-' + k)})"></div></div>`;
+  el('sezPagina').className = 'sz-pagina con-scena sz-' + k;
   el('view-sezione').dataset.sz = k;
-  el('sezPagina').innerHTML = testa + dietro + esplora
+  el('sezPagina').innerHTML = testa + scena + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
-    + `<h2 class="sz-h2 sz-h2-riga"><span>${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
+    + `<h2 class="sz-h2 sz-h2-riga"><span id="sezListaNome">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
     + `<div id="sezAltri"></div>` + coda;
   if (k === 'motori') disegnaCruscotto();
   disegnaListaSezione();
+  if (k === 'bnb') sezBnbLibere();
   if (k === 'lavoro') riempiBacheca();
 }
 /* LE PAGINE COME LE BOZZE (13 dic, Andrea: «la struttura è diversa»):
@@ -28573,6 +28599,62 @@ function renderSezione(){
    così sotto si vedono subito la bacheca, le chiavi, il prestito e
    «Vicino a te». Nella ₿ottega i primi sono una FILA che scorre di lato. */
 const SZ_ANTEPRIMA = {bnb: 3, libri: 4, motori: 4, lavoro: 10};
+/* LE CASE LIBERE (13 dic, prenotazioni vere): GET /api/bnb/libere dice
+   quali case sono libere in due date, per quante persone. Di serie il
+   weekend che viene (venerdi'→domenica; venerdi' dopo mezzogiorno si
+   parte sabato): le libere salgono in cima col bollino. Con «Quando?»
+   le date le scegli tu e restano solo le libere. */
+const szData = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const SZ_MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const szGiorni = dt => { const a = new Date(dt.a + 'T12:00'), b = new Date(dt.p + 'T12:00');
+  return `${a.getDate()}${a.getMonth() === b.getMonth() ? '' : ' ' + SZ_MESI[a.getMonth()]}–${b.getDate()} ${SZ_MESI[b.getMonth()]}`; };
+const szOspiti = st => { const n = st.ospiti || 2; return n === 1 ? '1 ospite' : n + ' ospiti'; };
+function szWeekend(){
+  const d = new Date(), g = d.getDay();
+  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+  if (g === 5 && d.getHours() >= 12) a.setDate(a.getDate() + 1);
+  else if (g === 6 && d.getHours() >= 12) a.setDate(a.getDate() + 6);
+  else if (g !== 5 && g !== 6) a.setDate(a.getDate() + ((5 - g + 7) % 7 || 7));
+  const p = new Date(a); p.setDate(p.getDate() + ((7 - a.getDay()) % 7 || 7));
+  return {a: szData(a), p: szData(p)};
+}
+async function sezBnbLibere(){
+  const st = sezSt('bnb'), dt = st.date || szWeekend(), chiave = dt.a + dt.p + (st.ospiti || 2);
+  if (st.liberiDi === chiave) return;
+  st.liberiDi = chiave;
+  let j = null;
+  try {
+    const r = await fetch(`${API_BASE}/bnb/libere?${new URLSearchParams({arrivo: dt.a, partenza: dt.p, ospiti: st.ospiti || 2})}`);
+    j = await r.json().catch(() => null);
+    if (!r.ok) { if (st.date && j && j.detail) toast(j.detail); j = null; }
+  } catch(e) { j = null; }
+  if (st.liberiDi !== chiave) return;
+  st.liberi = j && j.attivo ? new Set((j.liberi || []).map(Number)) : null;
+  if (sezAperta === 'bnb') disegnaListaSezione();
+}
+function sezBnbQuando(){
+  const st = sezSt('bnb');
+  st.dateAperte = !st.dateAperte;
+  haptic();
+  const w = el('sezBnbDate');
+  if (w) w.style.display = st.dateAperte ? '' : 'none';
+  if (st.dateAperte && !st.date) { const wk = szWeekend(); el('sezBnbArr').value = wk.a; el('sezBnbPar').value = wk.p; }
+}
+function sezBnbDate(){
+  const st = sezSt('bnb'), a = el('sezBnbArr')?.value, p = el('sezBnbPar')?.value;
+  if (!a || !p || p <= a) return;
+  st.date = {a, p};
+  el('sezBnbQuandoT').textContent = szGiorni(st.date);
+  sezBnbLibere();
+}
+function sezBnbOspiti(){
+  const st = sezSt('bnb');
+  st.ospiti = (st.ospiti || 2) % 6 + 1;
+  haptic();
+  el('sezBnbOspitiT').textContent = szOspiti(st);
+  sezBnbLibere();
+}
+const szPaesaggioDi = l => SEZ_PAGINE.bnb.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
 function sezVediTutti(){
   const st = sezSt(sezAperta);
   st.tutti = true;
@@ -28763,7 +28845,7 @@ function disegnaListaSezione(){
   if (!L) return;
   const k = sezAperta, st = sezSt(k);
   if (!st.pronto) return;
-  const items = sezVisibili();
+  const items0 = sezVisibili();
   const card = SZ_CARD[k];
   /* LA STRISCIA DEI SATS (13 dic 2026, Andrea: il guadagno sta nel P2P e
      in $₿aratto): dopo il terzo annuncio, a chi sta per comprare; la
@@ -28771,6 +28853,14 @@ function disegnaListaSezione(){
   const conSb = el('sbHome') && el('sbHome').style.display !== 'none';
   const striscia = `<div class="sz-sats"><span class="ic">⚡</span><div><b>Non hai sats?</b>
     ${conSb ? `<button type="button" onclick="vaiSbarattoCompri()">Paga in euro con $${SZ_BM}aratto</button> · ` : ''}<button type="button" onclick="go('p2p')">Comprali nel P2P</button></div></div>`;
+  let items = items0;
+  if (k === 'bnb' && st.liberi) {
+    items = st.date ? items0.filter(l => st.liberi.has(+l.id))
+      : items0.filter(l => st.liberi.has(+l.id)).concat(items0.filter(l => !st.liberi.has(+l.id)));
+    const nome = el('sezListaNome');
+    if (nome) nome.textContent = st.date ? `Libere ${szGiorni(st.date)}`
+      : items0.some(l => st.liberi.has(+l.id)) ? 'Libere questo weekend' : SEZ_PAGINE.bnb.lista;
+  }
   const max = st.tutti ? 0 : (SZ_ANTEPRIMA[k] || 0);
   const mostrati = max ? items.slice(0, max) : items;
   const fila = k === 'lavoro' && !st.tutti;
@@ -28828,13 +28918,17 @@ const SZ_CARD = {
   bnb: l => {
     const p = szPrezzo(l);
     const mini = (l.thumbs || []).slice(0, 3);
+    const st = sezSt('bnb'), pae = szPaesaggioDi(l), dove = sezDove(l);
+    const libera = !st.date && st.liberi && st.liberi.has(+l.id);
     return `<div class="sz-casa" role="button" tabindex="0" onclick="openDetail(${+l.id})">
-      <div class="grande">${sezImg(sezFoto(l), l)}${sezDove(l) ? `<div class="tag">${esc(sezDove(l))}</div>` : ''}</div>
+      <div class="grande">${sezImg(sezFoto(l), l)}${pae || dove ? `<div class="tag">${esc(pae ? pae.n : dove)}</div>` : ''}${libera ? '<div class="libera">Libera nel weekend</div>' : ''}</div>
       ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
       <div class="corpo"><h3>${esc(l.title)}</h3>
-        <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> / notte</small>' : ''}</b><span>${sezStelle(l)}</span></div>
-        <div class="piccolo">${p.small}</div>
-        <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p></div></div>`;
+        <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> a notte</small>' : ''}</b><span>${l.bnbOspitiMax > 0 ? `${l.bnbOspitiMax} ${l.bnbOspitiMax === 1 ? 'posto' : 'posti'}` : ''}</span></div>
+        <div class="piccolo">${p.small}${sezStelle(l) ? ' · ' + sezStelle(l) : ''}</div>
+        ${l.bnbNottiMin > 1 ? `<div class="chip"><span>${l.bnbNottiMin} notti minimo</span></div>` : ''}
+        <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p>
+        ${dove ? `<div class="dove">📍 ${esc(dove)}</div>` : ''}</div></div>`;
   },
   lavoro: l => {
     const p = szPrezzo(l);
@@ -28878,9 +28972,9 @@ const SZ_CARD = {
     const p = szPrezzo(l);
     const c = sezColoreBuono(l);
     const coperto = (l.consegna === 'digitale' || l.ancheDigitale);
-    return `<div class="sz-gcx" role="button" tabindex="0" onclick="openDetail(${+l.id})">
-      <div class="gcc" style="--c1:${c[0]};--c2:${c[1]}"><div class="olo"></div>
-        <div class="gct">${esc(sezTipoBuono(l))}</div><div class="gcchip"></div>
+    return `<div class="sz-gcx" role="button" tabindex="0" onclick="openDetail(${+l.id})" style="--c1:${c[0]};--c2:${c[1]}">
+      <div class="gct">${esc(sezTipoBuono(l))}</div>
+      <div class="gcc"><div class="olo"></div><div class="gcchip"></div>
         ${l.photos && l.photos[0] ? `<div class="gcf">${sezImg(sezFoto(l, 1), l)}</div>` : ''}</div>
       <div class="gci"><b>${esc(l.title)}</b><div class="gcp">${p.big} <small>${p.small}</small></div>
         <div class="gcr"><span>${coperto ? '🔒 Codice coperto' : ''}</span><span>${sezStelle(l)}</span></div></div></div>`;
