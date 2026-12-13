@@ -100392,3 +100392,14 @@ PROVATO. `prove_payjoin` (embit 0.8.0): 50 passate; nuove «prezzo 1.545 niente 
 2) IL RIMBORSO. Col rimborso i 1.000 non arrivano e la rete del PayJoin (fino a 900) resta a Barattolo. SCARTATI: prenderla dal rimborso (la pagherebbe chi compra, che non l'ha scelta: regola ferrea 10) e un «debito» di chi vende da riscuotere dopo (il tetto del telefono salirebbe oltre 1.000). SCELTO, invisibile: chi vende con un PayJoin finito al rimborso (o col rimborso proposto) negli ultimi 30 giorni non riceve PayJoin nuovi (`payjoin_rimborso_recente`, `PAYJOIN_PAUSA_DOPO_RIMBORSO_S`): il primo rimborso costa ancora fino a 900 sats, il giro non si ripete. La casella resta com'è, chi compra paga normale.
 
 PROVATO. `collaudo_payjoin` 43 passate (erano 39): il PayJoin solo in mempool non chiude il tentativo e non toglie niente, confermato sì; con una moneta pronta il link porta `pj=`, con l'ordine PayJoin rimborsato no, dopo 30 giorni di nuovo sì. CONTROPROVE sul codice vero: mempool contato come conferma → rosso; la pausa tolta dal link → rosso (rimessi). `prove_payjoin` con la forma di ronda, link e porta; `prove_importo_uscita`, `prove_notifica_fail_open` (i conti degli `AsyncClient`), `collaudo_onchain_verso_lightning`, `collaudo_onchain_ordine` verdi. Suite intera alla promozione.
+
+LA VPN DETTA GIÀ NELL'ATTESA (13 dic 2026, seguito de «IL RITIRO DELLO
+SWAP CHE SI FERMA»). Il caso del 12 dic si è chiuso così: l'utente ha
+tolto la VPN e il ritiro è partito subito (swap #29 «invoice.settled»).
+La frase «togli VPN o blocca-pubblicità» c'era già, ma solo a ritiro
+fermo per la rete; ora l'attesa della prima conferma la dice prima:
+«… i bitcoin partono da questo telefono. Se usi una VPN, toglila un
+momento.» (scelta di Andrea sulla card, 13 dic). Ritoccati il libro di
+Tappo e `SWAP_TELEFONO_VER`. Provato: categoria swap, lingua inglese,
+conoscenza di Tappo, collaudi swap_telefono e cambio_libero; controprova
+(frase tolta → rossa). Mai vista dal vivo.
