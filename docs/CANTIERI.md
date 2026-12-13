@@ -100995,3 +100995,20 @@ vetrina vera; prove mirate (leve, libro, sezione_link, categorie,
 profilo_sezioni). Testi nuovi ancora da approvare: etichette del
 cruscotto, riquadro del prestito, «Vedi tutti/tutte →», «Vedi tutta la
 sezione →», i timbri. Mai visto sul telefono.
+
+PRENOTAZIONI DEL B&B SOLO PER I MODERATORI (13 dic notte, Andrea, dopo
+le sezioni e Prestolo: «anche le prenotazioni B&B»). Leva
+PRENOTAZIONI_BNB_SOLO_ADMIN, ACCESA di serie (pannello, «📅 Servizi»),
+giudice unico `bnb_aperte_per(tg_id)`: a chi non e' moderatore il form
+non mostra i campi della casa (`bnb_leve.attivo` del profilo) e il
+server li toglie dal payload (`bnb_togli_se_chiuse`, in pubblica e in
+modifica PRIMA di `bnb_conserva`: una casa gia' fatta resta casa);
+richiesta e cassa danno «ferme»; calendario, case libere e «Ordini»
+dicono `attivo` per CHI guarda (autenticazione facoltativa). L'AVVISO
+DEL BOT ASPETTA: `_avviso_bnb_puo_partire` vuole la leva spenta; parte
+all'avvio o, se la leva si spegne dal pannello senza riavvio, al giro
+delle prenotazioni dopo (`manda_avviso_bnb`, timbro con INSERT OR
+IGNORE: chi lo scrive per primo manda, una volta sola). Una casa di
+prova di un moderatore si vede nel Market anche agli altri, che trovano
+«Le prenotazioni sono ferme». 12 prove nel collaudo (111), controprove:
+giudice senza la leva → 6 rosse; avviso senza la leva → 1 rossa.

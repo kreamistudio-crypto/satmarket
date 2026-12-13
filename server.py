@@ -42629,6 +42629,7 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _frena("annunci", user["id"])
     d = await leggi_json(req)
+    bnb_togli_se_chiuse(d, user["id"])
     valuta, prezzo_sats, prezzo_eur = await prezzo_da_payload(d)
     # Qui e non piu' in basso: consegna_da_payload puo' attendere il
     # cambio, e tra lo scudo anti-doppione e l'INSERT non deve esserci
@@ -45788,6 +45789,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # parla: un client vecchio, o un form che non mostra la casella,
     # col servizio spento la trasformava in un annuncio da 999999 pezzi
     # comprabile senza prenotazione
+    bnb_togli_se_chiuse(d, user["id"])
     bnb_conserva(d, annuncio_id, user["id"])
     valuta, prezzo_sats, prezzo_eur = await prezzo_da_payload(d)
     (consegna, sped_sats, sped_eur, punto_sats, punto_eur, punto_dich,
@@ -50776,6 +50778,14 @@ def _leve_stato():
                          "restano in vetrina, senza calendario. Le "
                          "prenotazioni già pagate vanno avanti — conferma "
                          "dopo la partenza, annullo e dispute come sempre"),
+            _leva("Prenotazioni del B&B: solo moderatori",
+                  "PRENOTAZIONI_BNB_SOLO_ADMIN", PRENOTAZIONI_BNB_SOLO_ADMIN,
+                  acceso="le case a notti le mettono, le prenotano e le "
+                         "pagano solo i moderatori, per provarle prima del "
+                         "lancio; gli altri vedono i soggiorni di sempre e "
+                         "l'avviso del bot aspetta",
+                  spento="le prenotazioni per tutti: al giro dopo parte "
+                         "anche l'avviso a chi ha già una stanza"),
             _leva("Avviso «il tuo annuncio è nel B&B»",
                   "AVVISO_BNB_PRENOTAZIONI", AVVISO_BNB_PRENOTAZIONI,
                   acceso="un messaggio, una volta sola, a chi ha annunci in "
@@ -63156,6 +63166,36 @@ try:
     PRENOTAZIONI_BNB = PRENOTAZIONI_BNB is not False
 except ImportError:
     PRENOTAZIONI_BNB = True          # accesa di serie (regola 14 nov 2026)
+# ...ma all'inizio SOLO PER I MODERATORI (13 dic 2026, Andrea, come le
+# sezioni e Prestolo: «anche le prenotazioni B&B»). Accesa di serie: chi
+# non e' moderatore non vede i campi della casa nel form, non richiede e
+# non paga una casa; l'avviso del bot aspetta. False nel config (o dal
+# pannello) = le prenotazioni per tutti, e l'avviso parte al giro dopo.
+try:
+    from config import PRENOTAZIONI_BNB_SOLO_ADMIN
+    PRENOTAZIONI_BNB_SOLO_ADMIN = PRENOTAZIONI_BNB_SOLO_ADMIN is not False
+except ImportError:
+    PRENOTAZIONI_BNB_SOLO_ADMIN = True
+
+
+def bnb_aperte_per(tg_id) -> bool:
+    """Il giudice unico: questa persona puo' mettere, richiedere e pagare
+    una casa? (0 = anonimo)"""
+    if not PRENOTAZIONI_BNB:
+        return False
+    if PRENOTAZIONI_BNB_SOLO_ADMIN is not False:
+        return bool(tg_id) and e_admin(tg_id)
+    return True
+
+
+def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
+    """In `pubblica` e `modifica_annuncio`, PRIMA di ogni giudice: a chi
+    non puo' ancora mettere una casa i campi della casa non arrivano
+    (il form non li mostra; un client che li manda lo stesso pubblica un
+    servizio di sempre). Una casa gia' fatta la tiene `bnb_conserva`."""
+    if isinstance(d, dict) and not bnb_aperte_per(tg_id):
+        d.pop("bnb_notti_min", None)
+        d.pop("bnb_ospiti_max", None)
 # L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
 # messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
 # una volta sola, a chi ha annunci attivi in «Soggiorni ed esperienze»
@@ -63548,7 +63588,8 @@ def _bnb_id_ok(n: int):
 
 
 @app.get("/api/bnb/{annuncio_id}/calendario")
-def bnb_calendario(annuncio_id: int):
+def bnb_calendario(annuncio_id: int, x_tg_init_data: str = Header(""),
+                   barattolo_sessione: str = Cookie("")):
     """Il calendario di una casa, per chiunque la guardi: le notti gia'
     tenute e i giorni chiusi (nessun dato di chi ha prenotato), i
     minimi e i massimi, la finestra prenotabile."""
@@ -63564,7 +63605,10 @@ def bnb_calendario(annuncio_id: int):
         con.close()
     oggi = _bnb_oggi(adesso)
     from datetime import timedelta
-    return {"attivo": bool(PRENOTAZIONI_BNB),
+    # «attivo» per CHI guarda (la leva dei moderatori): l'anonimo e chi
+    # non puo' ancora prenotare vedono il calendario, non il tasto
+    chi = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    return {"attivo": bnb_aperte_per(chi["id"] if chi else 0),
             "notti_min": int(a["bnb_notti_min"]),
             "ospiti_max": int(a["bnb_ospiti_max"] or 1),
             "max_notti": BNB_MAX_NOTTI,
@@ -63578,7 +63622,9 @@ def bnb_calendario(annuncio_id: int):
 
 
 @app.get("/api/bnb/libere")
-def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1"):
+def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1",
+               x_tg_init_data: str = Header(""),
+               barattolo_sessione: str = Cookie("")):
     """LE CASE LIBERE in quelle date, per chiunque (come il calendario):
     solo gli id, che la pagina del B&B incrocia con le sue card («Libere
     questo weekend», i tasti Quando?/ospiti). Una casa e' libera se
@@ -63589,7 +63635,8 @@ def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1"):
     adesso = int(time.time())
     notti = bnb_controlla_date(arrivo, partenza, ospiti, 1, BNB_MAX_OSPITI,
                                adesso)
-    if not PRENOTAZIONI_BNB:
+    chi = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    if not bnb_aperte_per(chi["id"] if chi else 0):
         return {"attivo": False, "liberi": [], "notti": len(notti)}
     persone = int(ospiti)
     chieste = set(notti)
@@ -63652,7 +63699,7 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
     """«Richiedi di prenotare»: le date, gli ospiti e due righe per chi
     affitta. Le notti restano tenute finche' chi affitta risponde."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    if not PRENOTAZIONI_BNB:
+    if not bnb_aperte_per(user["id"]):
         raise HTTPException(400, "Le prenotazioni sono ferme per qualche "
                                  "ora: riprova più tardi")
     _bnb_id_ok(annuncio_id)
@@ -63770,7 +63817,8 @@ def bnb_mie(x_tg_init_data: str = Header(""),
             mie.append(v)
         else:
             ricevute.append(v)
-    return {"mie": mie, "ricevute": ricevute, "attivo": bool(PRENOTAZIONI_BNB)}
+    return {"mie": mie, "ricevute": ricevute,
+            "attivo": bnb_aperte_per(user["id"])}
 
 
 def _bnb_mia(con, pid: int, user_id: int, ruolo: str):
@@ -64002,7 +64050,7 @@ def bnb_per_compra(con, d: dict, user: dict, a) -> dict | None:
             con.close()
             raise HTTPException(400, "Questo annuncio non si prenota")
         return None
-    if not PRENOTAZIONI_BNB:
+    if not bnb_aperte_per(user["id"]):
         con.close()
         raise HTTPException(400, "Le prenotazioni sono ferme per qualche "
                                  "ora: riprova più tardi")
@@ -64140,6 +64188,10 @@ async def giro_prenotazioni_bnb():
     giorno prima e il «Tutto ok» il giorno della partenza, e tiene in
     pari le notti occupate su Nostr. Solo parole e pubblicazioni: qui i
     sats non si muovono mai. Ogni avviso ha il suo timbro (una volta)."""
+    # l'avviso a chi ha gia' una stanza, il giorno che le prenotazioni si
+    # aprono a tutti dal pannello (senza riavvio): una volta sola
+    if _avviso_bnb_puo_partire():
+        asyncio.create_task(manda_avviso_bnb())
     adesso = int(time.time())
     oggi = _bnb_oggi(adesso)
     from datetime import timedelta
@@ -64256,44 +64308,68 @@ def testo_avviso_bnb(titoli: list) -> str:
             "cui la casa non c'è.")
 
 
+def _avviso_bnb_puo_partire() -> bool:
+    """L'avviso parte solo a prenotazioni aperte A TUTTI: finche' sono
+    dei moderatori (`PRENOTAZIONI_BNB_SOLO_ADMIN`) chi lo riceverebbe non
+    troverebbe i campi della casa. Mai in collaudo ne' in prova."""
+    return bool(AVVISO_BNB_PRENOTAZIONI and PRENOTAZIONI_BNB
+                and PRENOTAZIONI_BNB_SOLO_ADMIN is False
+                and not MODALITA_COLLAUDO and not PROVA_SOLO_IDS)
+
+
+async def manda_avviso_bnb() -> int:
+    """UNA VOLTA SOLA: il timbro si scrive PRIMA di mandare (un riavvio a
+    meta' perde qualche avviso e non ne raddoppia nessuno), e chi lo
+    scrive per primo e' l'unico che manda (INSERT OR IGNORE: l'avvio e
+    il giro non si pestano). Torna quanti messaggi sono partiti, -1 se
+    non toccava. Mai un errore a chi lo chiama."""
+    if not _avviso_bnb_puo_partire():
+        return -1
+    try:
+        con = db()
+        try:
+            if con.execute("SELECT 1 FROM impostazioni WHERE chiave=?",
+                           (TIMBRO_AVVISO_BNB,)).fetchone():
+                return -1
+            chi = destinatari_avviso_bnb(con)
+            cur = con.execute("INSERT OR IGNORE INTO impostazioni(chiave, "
+                              "valore) VALUES(?,?)",
+                              (TIMBRO_AVVISO_BNB, str(int(time.time()))))
+            con.commit()
+            if cur.rowcount != 1:
+                return -1
+        finally:
+            con.close()
+    except Exception as e:
+        print(f"⚠️ Avviso delle prenotazioni del B&B saltato: {e}", flush=True)
+        return -1
+    mandati = 0
+    for tg_id, righe in chi.items():
+        try:
+            await notifica(tg_id, testo_avviso_bnb([r[1] for r in righe]),
+                           bottone=("Apri l'annuncio",
+                                    link_telegram("annuncio", righe[0][0])))
+            mandati += 1
+        except Exception:
+            pass
+        await asyncio.sleep(0.5)
+    print(f"🛏️ Avviso delle prenotazioni del B&B: {mandati} persone, "
+          f"{sum(len(r) for r in chi.values())} annunci", flush=True)
+    return mandati
+
+
 @app.on_event("startup")
 async def avviso_bnb_prenotazioni():
-    """UNA VOLTA SOLA, un minuto dopo l'avvio, come l'avviso dell'estero
-    (`avviso_estero_migrato`): il timbro si scrive PRIMA di mandare, un
-    riavvio a meta' perde qualche avviso e non ne raddoppia nessuno.
-    Mai un errore all'avvio."""
-    if (not AVVISO_BNB_PRENOTAZIONI or not PRENOTAZIONI_BNB
-            or MODALITA_COLLAUDO or PROVA_SOLO_IDS):
+    """Un minuto dopo l'avvio, come l'avviso dell'estero
+    (`avviso_estero_migrato`). Se le prenotazioni sono ancora dei soli
+    moderatori non parte: lo manda il giro delle prenotazioni il giorno
+    che la leva si spegne dal pannello (`giro_prenotazioni_bnb`)."""
+    if not _avviso_bnb_puo_partire():
         return
 
     async def _giro():
         await asyncio.sleep(60)
-        try:
-            con = db()
-            if con.execute("SELECT 1 FROM impostazioni WHERE chiave=?",
-                           (TIMBRO_AVVISO_BNB,)).fetchone():
-                con.close()
-                return
-            chi = destinatari_avviso_bnb(con)
-            con.execute("INSERT OR IGNORE INTO impostazioni(chiave, valore) "
-                        "VALUES(?,?)", (TIMBRO_AVVISO_BNB, str(int(time.time()))))
-            con.commit()
-            con.close()
-        except Exception as e:
-            print(f"⚠️ Avviso delle prenotazioni del B&B saltato: {e}", flush=True)
-            return
-        mandati = 0
-        for tg_id, righe in chi.items():
-            try:
-                await notifica(tg_id, testo_avviso_bnb([r[1] for r in righe]),
-                               bottone=("Apri l'annuncio",
-                                        link_telegram("annuncio", righe[0][0])))
-                mandati += 1
-            except Exception:
-                pass
-            await asyncio.sleep(0.5)
-        print(f"🛏️ Avviso delle prenotazioni del B&B: {mandati} persone, "
-              f"{sum(len(r) for r in chi.values())} annunci", flush=True)
+        await manda_avviso_bnb()
 
     asyncio.create_task(_giro())
 
@@ -74506,7 +74582,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e quella delle PRENOTAZIONI DEL B&B (13 dic 2026), per i campi
     # della casa nel form e i limiti del calendario
     profilo["bnb_leve"] = {
-        "attivo": bool(PRENOTAZIONI_BNB),
+        "attivo": bnb_aperte_per(user["id"]),
         "max_notti": BNB_MAX_NOTTI, "max_ospiti": BNB_MAX_OSPITI,
         "giorni_avanti": BNB_GIORNI_AVANTI}
     # ...e quella dello SWAP (16 ott 2026): decide il vestito della

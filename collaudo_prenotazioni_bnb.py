@@ -197,6 +197,9 @@ def main():
     print("  LE PRENOTAZIONI DEL B&B — il giro vero")
     print("=" * 58)
     db = avvio()
+    # il giro intero a prenotazioni aperte a tutti; la leva dei moderatori
+    # ha la sua scena in fondo (12)
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
     con = sqlite3.connect(db)
     for tg in (111, 222, 333, 444, 555, 666, 777):
         con.execute("INSERT OR REPLACE INTO utenti(tg_id,nome,username) "
@@ -611,6 +614,45 @@ def main():
     prova("leva spenta: nessuna casa libera", (False, []),
           (SRV.bnb_libere(g(40), g(42), "2")["attivo"], SRV.bnb_libere(g(40), g(42), "2")["liberi"]))
     SRV.PRENOTAZIONI_BNB = True
+
+    # --- 12. all'inizio solo i moderatori (Andrea, 13 dic sera) ---------
+    chi(222)
+    fresca = pubblica({**casa, "titolo": "Casa fresca"})["id"]
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = True
+    prova("solo moderatori: il giudice", (False, False, True),
+          (SRV.bnb_aperte_per(0), SRV.bnb_aperte_per(333), SRV.bnb_aperte_per(999)))
+    chi(333)
+    alza("chi non e' moderatore non richiede una casa",
+         lambda: richiedi(aid, {"arrivo": g(100), "partenza": g(102), "ospiti": 1}),
+         dentro="ferme")
+    prova("...il suo calendario dice «ferme», le case libere niente", (False, False, []),
+          (SRV.bnb_calendario(aid)["attivo"], SRV.bnb_libere(g(100), g(102), "1")["attivo"],
+           SRV.bnb_libere(g(100), g(102), "1")["liberi"]))
+    prova("...e le sue prenotazioni pure", False, SRV.bnb_mie()["attivo"])
+    sua = pubblica({**casa, "titolo": "Stanza di un utente"})["id"]
+    prova("...e se manda i campi della casa pubblica un servizio di sempre", 0,
+          vero.execute("SELECT bnb_notti_min FROM annunci WHERE id=?", (sua,)).fetchone()[0])
+    chi(222)
+    modifica(fresca, {**casa, "titolo": "Casa fresca, ritoccata"})
+    prova("...una casa gia' fatta resta una casa se la ritocca", 2,
+          vero.execute("SELECT bnb_notti_min FROM annunci WHERE id=?", (fresca,)).fetchone()[0])
+    chi(999)
+    prova("il moderatore invece vede il calendario aperto", True,
+          SRV.bnb_calendario(aid)["attivo"])
+    mod = pubblica({**casa, "titolo": "Casa di prova del moderatore"})["id"]
+    prova("...e mette una casa a notti", 2,
+          vero.execute("SELECT bnb_notti_min FROM annunci WHERE id=?", (mod,)).fetchone()[0])
+    prova("...e la richiede", "richiesta",
+          richiedi(aid, {"arrivo": g(100), "partenza": g(102), "ospiti": 1})["prenotazione"]["stato"])
+    prima = (SRV.MODALITA_COLLAUDO, SRV.PROVA_SOLO_IDS)
+    SRV.MODALITA_COLLAUDO, SRV.PROVA_SOLO_IDS = False, set()
+    prova("l'avviso del bot aspetta finche' sono dei moderatori", False,
+          SRV._avviso_bnb_puo_partire())
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    prova("...e parte quando si aprono a tutti", True, SRV._avviso_bnb_puo_partire())
+    SRV.MODALITA_COLLAUDO, SRV.PROVA_SOLO_IDS = prima
+    prova("...mai in collaudo", (False, -1),
+          (SRV._avviso_bnb_puo_partire(), asyncio.run(SRV.manda_avviso_bnb())))
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

@@ -1084,6 +1084,9 @@ SERVIZI_ATTIVI = False       # interruttore generale (False = spento)
 # ACCESA e indipendente da SERVIZI_ATTIVI: spenta, le case restano in
 # vetrina senza calendario e non si pagano.
 PRENOTAZIONI_BNB = True
+# ...ma all'inizio solo per i moderatori (13 dic 2026, Andrea): False =
+# per tutti, e l'avviso qui sotto parte al giro dopo
+PRENOTAZIONI_BNB_SOLO_ADMIN = True
 # ...e UN messaggio del bot, una volta sola, a chi ha gia' annunci nel B&B
 # non ancora prenotabili a notti (testo di Andrea, 13 dic 2026). Parte un
 # minuto dopo il primo avvio; mai sul collaudo. False = non parte.

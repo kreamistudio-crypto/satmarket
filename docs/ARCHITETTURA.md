@@ -41521,6 +41521,10 @@ se e' ancora quella di una prenotazione accettata con le notti libere
 (`bnb_lapide_vendibile`, dentro `_perche_niente_vendita`): lo stock di
 una casa non dice niente, e senza questo giudice sarebbe un soggiorno
 senza date o una notte venduta due volte.
+CHI PUO' PRENOTARE lo dice `bnb_aperte_per(tg_id)`: PRENOTAZIONI_BNB e,
+con PRENOTAZIONI_BNB_SOLO_ADMIN accesa (di serie), solo i moderatori;
+l'avviso del bot parte solo a leva spenta (`manda_avviso_bnb`, dall'avvio
+o dal giro).
 LA CASSA: `compra` chiama `bnb_per_compra` (la porta: senza prenotazione
 accettata e mia niente casa; prezzo alzato 409) e, nella stessa
 transazione dell'ordine, `bnb_lega_ordine` (appuntamento confermato alla
