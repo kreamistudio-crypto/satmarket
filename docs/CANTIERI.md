@@ -100559,3 +100559,11 @@ tolta la porta di `macroSezioni` e cambiato un testo, rosse);
 `prove_tutorial_sbaratto` ritoccata ai due fili nuovi. Dal vivo sul server
 locale (Chromium, chiaro e scuro, annunci veri in sola lettura): apertura,
 cinque card, riflettore. MAI su telefono vero né dentro Telegram.
+
+MOTORI DIVENTA ₿ENZINA (13 dic 2026, 20:55, cantiere barattoletto). Andrea
+ha dato «₿rum ₿rum» ai driver delle spedizioni su Nostr (thread delle
+etichette): la sezione Motori si chiama ₿enzina, uno dei nomi della lista
+(scartati Tur₿attolo, Rom₿attolo, Motorattolo, ₿olide, Garage₿,
+₿arattauto). Cambiano lo slot della pagina, SEZ_NOMI (condivisione e
+tutorial), TITOLI_SEZIONE (titolo del link) e il libro di Tappo; la
+linguetta resta «Motori». Provato dal vivo: pagina e card del tutorial.

@@ -137685,7 +137685,7 @@ TESTA_CONSIGLIATI = _testa_seo(TITOLO_CONSIGLIATI, META_TESTO_CONSIGLIATI,
 # di SEZIONI_MACRO (tranne il Market, che e' la home) e del client
 # (SEZ_PAGINE): /sezione/bnb, /sezione/libri, ...
 TITOLI_SEZIONE = {"bnb": "B&Barattolo", "libri": "Li₿rattolo",
-                  "motori": "₿rum ₿rum", "lavoro": "₿ottega",
+                  "motori": "₿enzina", "lavoro": "₿ottega",
                   "gift": "Gift₿ox"}
 META_TESTO_SEZIONE = {
     "bnb": "Case e stanze da chi le abita. Paghi in sats o in euro.",
