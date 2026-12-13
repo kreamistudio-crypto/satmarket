@@ -2631,10 +2631,13 @@
   .sz-scena .ft{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.2s ease}
   .sz-scena .ft.on{opacity:1}
   .sz-scena::after{content:'';position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(180deg,var(--szv,var(--bg)),transparent)}
-  .sz-motori .sz-scena{--szv:#16181b}
   .sz-libri .sz-scena{--szv:var(--carta)}
   .sz-gift .sz-scena{--szv:#1b1220}
-  /* sopra lo sfondo le scritte sciolte hanno un alone: bianche sugli sfondi scuri (asfalto, banco,
+  /* la lavagna della ₿ottega attacca subito sotto la parete, senza sfumatura chiara (Andrea 13 dic) */
+  .sz-lavoro .sz-scena::after{display:none}
+  /* la lavagna arriva fin sotto la barra in basso: niente striscia chiara in fondo */
+  .sz-pagina.sz-lavoro{background:#0d1513;padding-bottom:124px;margin-bottom:-84px}
+  /* sopra lo sfondo le scritte sciolte hanno un alone: bianche sugli sfondi scuri (asfalto, bottega,
      carta regalo), scure su quelli chiari (spiaggia, quaderno) */
   .con-scena .sz-h2,.con-scena .sz-esp-tit,.con-scena .sz-esp-c .e,.con-scena .sz-vicino b,.con-scena .sz-vicino .v > span{
     color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
@@ -2834,7 +2837,12 @@
     background:radial-gradient(circle at 35% 35%,#ff9d9d,#d22d2d);box-shadow:0 3px 4px rgba(0,0,0,.4)}
   /* ===== MOTORI: asfalto, mezzeria e targa ===== */
   .sz-motori{background:#16181b;color:#eef0f2}
-  .sz-motori .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.45) 0,rgba(0,0,0,.05) 35%,rgba(22,24,27,.35) 65%,#16181b 100%)}
+  /* ₿enzina senza sfondo dietro (Andrea 13 dic): la foto della macchina è VERTICALE (Flow, 2K) e scende
+     lunga fin dove l'asfalto si fa scuro, poi resta il grigio neutro della pagina */
+  .sz-motori .sz-fondo{height:auto;aspect-ratio:1536/3150}
+  .sz-motori .sz-fondo .ft{background-position:center bottom}
+  .sz-motori .sz-mezzeria{margin-top:118px}
+  .sz-motori .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.4) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 60%,#16181b 100%)}
   .sz-motori .sz-tit > b{font-size:44px;letter-spacing:.5px}
   /* la cerca SOTTO la mezzeria (Andrea, 13 dic 20:57: «non si vede bene la
      macchina dietro»): fra la frase e la riga gialla resta la strada con
@@ -28563,7 +28571,7 @@ function renderSezione(){
     <div class="sz-sughero" id="sezBacheca" role="button" tabindex="0" onclick="apriCerco()">${SZ_BIGLIETTO_VUOTO}</div>`;
   }
   if (k === 'libri') coda = (prestolo ? SZ_COME_PRESTITO() : '') + `<div id="sezVicino"></div>`;
-  if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori')})"></div><div class="vl"></div></div>
+  if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori-alta')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
     <div class="sz-mezzeria"></div><div class="sz-mt-cerca">${cerca}</div>`;
   if (k === 'libri') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('libri')})"></div><div class="vl"></div></div>
@@ -28580,11 +28588,22 @@ function renderSezione(){
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
   }
   /* lo sfondo di ogni sezione, fatto con Flow apposta (13 dic): spiaggia, quaderno a quadretti,
-     asfalto con la mezzeria, banco da lavoro, carta regalo */
-  const scena = `<div class="sz-scena" aria-hidden="true"><div class="ft on" style="background-image:url(${SZ_IC('scena-' + k)})"></div></div>`;
-  el('sezPagina').className = 'sz-pagina con-scena sz-' + k;
+     lavagna scura per la ₿ottega, carta regalo (₿enzina niente: grigio neutro).
+     In 2K pieno (Andrea: «tutte in alta definizione»), mai rimpicciolite */
+  /* nel B&B lo sfondo SEGUE LA CASA che hai davanti (Andrea, 13 dic: «c'è sempre il mare dietro?»):
+     un paesaggio per voce di «Esplora per paesaggio», in dissolvenza mentre scorri (szScenaSegui) */
+  const scene = k === 'bnb' ? SZ_SCENE_BNB : [''];
+  const prima = k === 'bnb' ? (SEZ_PAGINE.bnb.voci[st.voce] ? szChiavePae(SEZ_PAGINE.bnb.voci[st.voce]) : 'mare') : '';
+  /* ₿enzina SENZA sfondo (Andrea 13 dic: «leva lo sfondo»): la foto della macchina scende lunga
+     e sfuma nel grigio neutro della pagina */
+  const conScena = k !== 'motori';
+  const scena = !conScena ? '' : `<div class="sz-scena" aria-hidden="true">${scene.map(n =>
+    `<div class="ft${n === prima ? ' on' : ''}" data-pae="${n}" style="background-image:url(${SZ_IC('scena-' + k + (n ? '-' + n : ''))})"></div>`).join('')}</div>`;
+  el('sezPagina').className = 'sz-pagina' + (conScena ? ' con-scena' : '') + ' sz-' + k;
   el('view-sezione').dataset.sz = k;
-  el('sezPagina').innerHTML = testa + scena + esplora
+  /* nella ₿ottega la lavagna parte SUBITO sotto la parete, con la sua parte alta illuminata (Andrea
+     13 dic): la scena va fra la parete e la barra di ricerca, niente fascia chiara dietro la barra */
+  el('sezPagina').innerHTML = (k === 'lavoro' ? testa.replace('<div class="sz-vetro sz-lv-cerca">', scena + '<div class="sz-vetro sz-lv-cerca">') : testa + scena) + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
     + `<h2 class="sz-h2 sz-h2-riga"><span id="sezListaNome">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
@@ -28654,6 +28673,28 @@ function sezBnbOspiti(){
   el('sezBnbOspitiT').textContent = szOspiti(st);
   sezBnbLibere();
 }
+const SZ_SCENE_BNB = ['mare', 'montagna', 'lago', 'citta', 'campagna'];
+const szChiavePae = v => sezNorm(v.n).replace('à', 'a');
+/* quale casa e' davanti: quella che copre la meta' dello schermo; il suo paesaggio
+   (data-pae) accende lo sfondo giusto. Uno solo per tutta l'app, passivo. */
+let szScenaRaf = 0;
+function szScenaSegui(){
+  if (szScenaRaf || sezAperta !== 'bnb') return;
+  szScenaRaf = requestAnimationFrame(() => {
+    szScenaRaf = 0;
+    const pg = el('sezPagina');
+    if (!pg || sezAperta !== 'bnb') return;
+    const mezzo = innerHeight / 2;
+    let pae = '';
+    for (const c of pg.querySelectorAll('.sz-casa[data-pae]')) {
+      const r = c.getBoundingClientRect();
+      if (r.top <= mezzo && r.bottom >= mezzo) { pae = c.dataset.pae; break; }
+    }
+    if (!pae) return;
+    pg.querySelectorAll('.sz-scena .ft').forEach(f => f.classList.toggle('on', f.dataset.pae === pae));
+  });
+}
+document.addEventListener('scroll', szScenaSegui, {passive: true, capture: true});
 const szPaesaggioDi = l => SEZ_PAGINE.bnb.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
 function sezVediTutti(){
   const st = sezSt(sezAperta);
@@ -28775,6 +28816,8 @@ function sezScegliVoce(i){
   st.voce = st.voce === i ? -1 : i;    // il ritocco spegne, come nel Market
   haptic();
   el('sezPagina').querySelectorAll('.sz-esp-c').forEach((c, j) => c.classList.toggle('on', j === st.voce));
+  const vp = sezAperta === 'bnb' && SEZ_PAGINE.bnb.voci[st.voce];
+  if (vp) el('sezPagina').querySelectorAll('.sz-scena .ft').forEach(f => f.classList.toggle('on', f.dataset.pae === szChiavePae(vp)));
   caricaSezione(false);
 }
 let sezCercaTimer = null;
@@ -28920,7 +28963,7 @@ const SZ_CARD = {
     const mini = (l.thumbs || []).slice(0, 3);
     const st = sezSt('bnb'), pae = szPaesaggioDi(l), dove = sezDove(l);
     const libera = !st.date && st.liberi && st.liberi.has(+l.id);
-    return `<div class="sz-casa" role="button" tabindex="0" onclick="openDetail(${+l.id})">
+    return `<div class="sz-casa" role="button" tabindex="0" onclick="openDetail(${+l.id})"${pae ? ` data-pae="${szChiavePae(pae)}"` : ''}>
       <div class="grande">${sezImg(sezFoto(l), l)}${pae || dove ? `<div class="tag">${esc(pae ? pae.n : dove)}</div>` : ''}${libera ? '<div class="libera">Libera nel weekend</div>' : ''}</div>
       ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
       <div class="corpo"><h3>${esc(l.title)}</h3>
