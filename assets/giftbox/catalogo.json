@@ -1,0 +1,1372 @@
+[
+ {
+  "sku": "ACTION",
+  "nome": "Action Gift Card",
+  "marchio": "Action",
+  "descrizione_breve": "Action è uno dei discount non alimentari in più rapida crescita in Europa, con migliaia di negozi e un assortimento ampio e sempre aggiornato. Offre prodotti per la casa, il fai-da-te, il tempo libero e molto altro, combinando qualità e prezzi estremamente competitivi. Con nuovi articoli ogni settim…",
+  "descrizione": "Action è uno dei discount non alimentari in più rapida crescita in Europa, con migliaia di negozi e un assortimento ampio e sempre aggiornato. Offre prodotti per la casa, il fai-da-te, il tempo libero e molto altro, combinando qualità e prezzi estremamente competitivi. Con nuovi articoli ogni settimana e un’attenzione crescente alla sostenibilità, Action è diventato un punto di riferimento per chi cerca convenienza senza rinunciare alla varietà.",
+  "termini": "La Gift Card Action è un voucher utilizzabile presso tutti i negozi Action situati nei Paesi che adottano l’euro. È possibile individuare il punto vendita più vicino tramite il sito ufficiale action.com/it-it/negozi . Per utilizzare il buono è sufficiente presentarlo in cassa al momento del pagamento. Il credito può essere utilizzato anche in più acquisti fino a esaurimento del saldo ed è cumulabile con altri voucher Action nella stessa transazione. Il saldo residuo resta disponibile per utilizzi successivi e può essere verificato tramite il servizio di controllo disponibile sul sito ufficiale action.com/it-it/controllare-saldo-carta-regalo . La Carta Regalo Action non ha una data di scadenza e può essere utilizzata senza limiti di tempo. Il buono non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Per maggiori informazioni è possibile consultare il sito ufficiale action.com .",
+  "tagli": [
+   500,
+   1000,
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "ACTION-500",
+   "1000": "ACTION-1000",
+   "2500": "ACTION-2500",
+   "5000": "ACTION-5000"
+  },
+  "pts_pct": 0,
+  "pts_base_pct": 0.0,
+  "livello_minimo": 0,
+  "immagine": "action.webp"
+ },
+ {
+  "sku": "ADIDAS",
+  "nome": "Adidas Gift Card",
+  "marchio": "Adidas",
+  "descrizione_breve": "Adidas è uno dei brand più iconici al mondo nel settore sportivo e lifestyle, riconosciuto per le sue tre strisce e per l’innovazione continua nel design e nelle performance. Dallo sport professionistico allo streetwear, Adidas combina tecnologia, stile e comfort, offrendo un’ampia gamma di prodotti…",
+  "descrizione": "Adidas è uno dei brand più iconici al mondo nel settore sportivo e lifestyle, riconosciuto per le sue tre strisce e per l’innovazione continua nel design e nelle performance. Dallo sport professionistico allo streetwear, Adidas combina tecnologia, stile e comfort, offrendo un’ampia gamma di prodotti tra abbigliamento, calzature e accessori per ogni esigenza.",
+  "termini": "La Adidas Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile esclusivamente presso gli store Adidas in Italia e online sul sito ufficiale adidas.it . Per utilizzare il voucher online è necessario inserire il codice e il PIN di 4 cifre nell’apposito campo durante la fase di pagamento; nei negozi fisici è sufficiente presentare il codice in formato stampato o digitale alla cassa. Il buono regalo può essere utilizzato in combinazione con altri metodi di pagamento accettati dal brand. La carta regalo è valida fino alla data di scadenza indicata nel voucher; alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Non è possibile utilizzare il buono acquisto per acquistare altre gift card. Per verificare il saldo residuo, consultare i termini completi o trovare i negozi aderenti è possibile visitare il sito ufficiale adidas.it/giftcards .",
+  "tagli": [
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "ADIDAS-2500",
+   "5000": "ADIDAS-5000"
+  },
+  "pts_pct": 7.0,
+  "pts_base_pct": 5.6,
+  "livello_minimo": 0,
+  "immagine": "adidas.webp"
+ },
+ {
+  "sku": "ALIALIPER",
+  "nome": "Alì&Alìper Carta Spesa",
+  "marchio": "Alì&Alìper",
+  "descrizione_breve": "La Carta Spesa Alì&Aliper è un credito prepagato spendibile nei punti vendita Alì&Alìper Supermercati aderenti all'iniziativa e sull'e-Commerce nella modalità Click&Collect (con pagamento in Punto Vendita).",
+  "descrizione": "La Carta Spesa Alì&Aliper è un credito prepagato spendibile nei punti vendita Alì&Alìper Supermercati aderenti all'iniziativa e sull'e-Commerce nella modalità Click&Collect (con pagamento in Punto Vendita).",
+  "termini": "È utilizzabile fino alla sua data di scadenza, circa 12 mesi (la data esatta è indicata nel voucher stesso), e fino ad esaurimento dell'importo caricato. Se l'importo della spesa è maggiore dell'importo della Carta Spesa, sarà possibile integrare con altre modalità di pagamento, Carte Spesa comprese (massimo 10). Se la spesa è invece minore dell'importo della card, l'importo residuo resterà a disposizione e potrà essere utilizzato per la spesa successiva. Sullo scontrino emesso dopo ogni pagamento con Carta Spesa, sarà sempre possibile controllare il residuo della propria Carta Spesa. La Carta Spesa può essere utilizzata stampando il voucher su carta o facendolo leggere direttamente dallo smartphone presso le casse del punto vendita. La Carta Spesa non è convertibile in denaro e non dà diritto a resto nel caso in cui vi fosse un valore residuo non utilizzato. In caso di mancato utilizzo, di smarrimento o di furto, la Carta Spesa non può essere rimborsata. Maggiori informazioni su alisupermercati.it .",
+  "tagli": [
+   1000,
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "ALIALIPER-1000",
+   "2500": "ALIALIPER-2500",
+   "5000": "ALIALIPER-5000",
+   "10000": "ALIALIPER-10000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "alialiper.webp"
+ },
+ {
+  "sku": "AMAZON",
+  "nome": "Amazon.it Buono Regalo",
+  "marchio": "Amazon.it",
+  "descrizione_breve": "I Buoni Regalo Amazon.it possono essere utilizzati per milioni di articoli su www.amazon.it . La vasta selezione di prodotti Amazon.it include Libri, Elettronica, Musica, Film e TV, Abbigliamento, Video Giochi, Software, Sport e Tempo libero, Giocattoli, Computer e Ufficio, Casa e Giardino, Orologi,…",
+  "descrizione": "I Buoni Regalo Amazon.it possono essere utilizzati per milioni di articoli su www.amazon.it . La vasta selezione di prodotti Amazon.it include Libri, Elettronica, Musica, Film e TV, Abbigliamento, Video Giochi, Software, Sport e Tempo libero, Giocattoli, Computer e Ufficio, Casa e Giardino, Orologi, Foto e Videocamere e altro. Amazon.it è il luogo dove trovare e scoprire tutto ciò che vuoi comprare online ad un prezzo conveniente.",
+  "termini": "Amazon non è uno sponsor della presente promozione. I Buoni Regalo Amazon.it possono essere utilizzati sul sito Amazon.it per l'acquisto di prodotti elencati nel nostro catalogo on-line e venduti da Amazon.it o da qualsiasi altro venditore attraverso Amazon.it . I Buoni Regalo Amazon non possono essere ricaricati, rivenduti, convertiti in contanti, trasferiti o utilizzati in un altro account. Amazon.it non è responsabile per lo smarrimento, il furto, la distruzione o l’uso non autorizzato dei Buoni Regalo. I termini e condizioni d’uso sono disponibili su www.amazon.it/buoni-regalo-termini-condizioni . I Buoni Regalo sono emessi da Amazon EU Sarl. Tutti i ®, TM e © Amazon sono proprietà intellettuale di Amazon.com o delle sue filiali.",
+  "tagli": [],
+  "variabile": {
+   "min": 500,
+   "max": 100000
+  },
+  "codici_prodotto": {
+   "variabile": "AMAZON-VAR"
+  },
+  "pts_pct": 1.0,
+  "pts_base_pct": 0.8,
+  "livello_minimo": 0,
+  "immagine": "amazon.webp"
+ },
+ {
+  "sku": "APPLE",
+  "nome": "Apple Gift Card",
+  "marchio": "Apple",
+  "descrizione_breve": "Apple è uno dei principali marchi tecnologici al mondo e offre un ecosistema completo di dispositivi, servizi digitali e contenuti. Con Apple puoi acquistare iPhone, iPad, Apple Watch, Mac, Apple TV e numerosi accessori, oltre ad app, giochi, musica, film, programmi televisivi, libri, abbonamenti e …",
+  "descrizione": "Apple è uno dei principali marchi tecnologici al mondo e offre un ecosistema completo di dispositivi, servizi digitali e contenuti. Con Apple puoi acquistare iPhone, iPad, Apple Watch, Mac, Apple TV e numerosi accessori, oltre ad app, giochi, musica, film, programmi televisivi, libri, abbonamenti e spazio di archiviazione su iCloud. Grazie all’integrazione tra hardware, software e servizi, Apple consente di accedere a prodotti e contenuti pensati per il lavoro, la creatività, la comunicazione e l’intrattenimento.",
+  "termini": "La Apple Gift Card, nota anche come Carta Regalo Apple, buono regalo, voucher o buono acquisto, è valida esclusivamente per il mercato italiano e può essere utilizzata per acquistare prodotti, accessori, servizi e contenuti Apple presso gli Apple Store presenti in Italia, tramite l’App Apple Store, sul sito apple.com , sull’App Store e sulle piattaforme Apple compatibili, tra cui iTunes, Apple Music, Apple TV, Apple Books e iCloud. Per gli acquisti online è possibile riscattare il codice sul sito apple.com/redeem e aggiungerne il valore al saldo del proprio Apple Account; in alternativa, il codice ricevuto può essere utilizzato direttamente presso un Apple Store in Italia. La Gift Card non ha scadenza. Il codice deve essere conservato con cura e non deve essere condiviso con terzi, poiché Apple non risponde di utilizzi non autorizzati. La Carta Regalo non è utilizzabile presso rivenditori Apple diversi dagli Apple Store ufficiali, non è convertibile in denaro, non è rivendibile, rimborsabile o scambiabile, salvo nei casi espressamente previsti dalla legge. Per assistenza sull’utilizzo della Gift Card è possibile consultare support.apple.com/it-it/HT201195 , mentre i termini e le condizioni completi sono disponibili su apple.com/it/go/legal/gc .",
+  "tagli": [
+   1500,
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1500": "APPLE-1500",
+   "2500": "APPLE-2500",
+   "5000": "APPLE-5000",
+   "10000": "APPLE-10000"
+  },
+  "pts_pct": 2.0,
+  "pts_base_pct": 1.6,
+  "livello_minimo": 0,
+  "immagine": "apple.webp"
+ },
+ {
+  "sku": "ASOS",
+  "nome": "Asos Buono Regalo",
+  "marchio": "Asos",
+  "descrizione_breve": "ASOS è una delle principali piattaforme globali di moda online, punto di riferimento per milioni di utenti alla ricerca di abbigliamento, accessori e prodotti beauty sempre aggiornati alle ultime tendenze. Con un catalogo di oltre 85.000 articoli tra brand propri e marchi internazionali, ASOS offre …",
+  "descrizione": "ASOS è una delle principali piattaforme globali di moda online, punto di riferimento per milioni di utenti alla ricerca di abbigliamento, accessori e prodotti beauty sempre aggiornati alle ultime tendenze. Con un catalogo di oltre 85.000 articoli tra brand propri e marchi internazionali, ASOS offre un’esperienza di shopping digitale completa, pensata per esprimere al meglio il proprio stile personale.",
+  "termini": "Il Buono Regalo ASOS è un voucher digitale utilizzabile esclusivamente sul sito ufficiale asos.com per l’acquisto di prodotti disponibili sulla piattaforma. Per utilizzare il codice ASOS è possibile aggiungerlo al proprio account oppure inserirlo direttamente nella sezione dedicata ai buoni durante il checkout. Il voucher può essere utilizzato per pagare l’intero importo o parte dell’ordine; l’eventuale credito residuo resta disponibile per acquisti futuri. Il buono è cumulabile con altri codici secondo le modalità previste dalla piattaforma. La validità del Buono ASOS è di circa 10 anni; la data di scadenza esatta è associata al codice. Alla scadenza il credito non è più utilizzabile. Il buono non è convertibile in denaro e non è rimborsabile. In caso di smarrimento, uso improprio o mancato utilizzo entro i termini previsti, il voucher non è sostituibile. Per ulteriori informazioni è possibile consultare la sezione dedicata sul sito ufficiale asos.com .",
+  "tagli": [
+   500,
+   1000,
+   2500,
+   5000,
+   10000,
+   25000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "ASOS-500",
+   "1000": "ASOS-1000",
+   "2500": "ASOS-2500",
+   "5000": "ASOS-5000",
+   "10000": "ASOS-10000",
+   "25000": "ASOS-25000"
+  },
+  "pts_pct": 4.0,
+  "pts_base_pct": 3.2,
+  "livello_minimo": 0,
+  "immagine": "asos.webp"
+ },
+ {
+  "sku": "BATTLENET",
+  "nome": "Battle.net Gift Card",
+  "marchio": "Battle.net",
+  "descrizione_breve": "Battle.net è la piattaforma digitale di Blizzard Entertainment dedicata al mondo dei videogiochi e del gaming online. Attraverso Battle.net, i giocatori possono acquistare, scaricare e gestire videogiochi per PC, accedere ai servizi online e scoprire contenuti digitali, espansioni, valuta virtuale e…",
+  "descrizione": "Battle.net è la piattaforma digitale di Blizzard Entertainment dedicata al mondo dei videogiochi e del gaming online. Attraverso Battle.net, i giocatori possono acquistare, scaricare e gestire videogiochi per PC, accedere ai servizi online e scoprire contenuti digitali, espansioni, valuta virtuale e oggetti di gioco. La piattaforma riunisce alcuni dei franchise più conosciuti del settore, tra cui World of Warcraft, Diablo, Overwatch, Hearthstone, StarCraft e Warcraft, oltre a una selezione di titoli della serie Call of Duty. Grazie al negozio digitale Battle.net e all'applicazione ufficiale per PC, gli utenti possono gestire la propria libreria di giochi, comunicare con gli amici e accedere a nuove uscite, aggiornamenti, offerte e promozioni. Il Saldo Battle.net permette inoltre di effettuare acquisti digitali compatibili direttamente attraverso il proprio account, offrendo una soluzione pratica per gli appassionati dei giochi Blizzard.",
+  "termini": "La Battle.net Gift Card, nota anche come Blizzard Gift Card, Carta Regalo Battle.net, buono regalo Blizzard, voucher o codice di ricarica Battle.net, consente di aggiungere credito al Saldo Battle.net del proprio account Blizzard, utilizzabile per acquistare giochi digitali, contenuti aggiuntivi, espansioni, valuta virtuale, oggetti di gioco e altri prodotti e servizi compatibili disponibili nel negozio ufficiale Battle.net, comprese le offerte e le promozioni applicabili. Per riscattare il codice è necessario disporre di un account Battle.net e di una connessione a Internet. È possibile creare gratuitamente un account sul sito ufficiale battle.net e successivamente accedere alla pagina blizzard.com/code , inserire il codice ricevuto e seguire le istruzioni visualizzate per accreditare il relativo importo sul proprio Saldo Battle.net. Il riscatto può essere effettuato direttamente dal browser, senza necessità di installare l'applicazione Battle.net. Il codice deve essere compatibile con il Paese, la regione e la valuta dell'account destinatario; le Gift Card destinate al mercato europeo in euro devono essere utilizzate con account idonei a ricevere credito in euro. Più codici Battle.net possono essere riscattati sullo stesso account, nel rispetto dei limiti di saldo previsti da Blizzard, e il credito accumulato può essere utilizzato per acquisti successivi fino al suo esaurimento. Il Saldo Battle.net non può essere trasferito ad altri account, convertito in denaro contante o utilizzato per acquistare prodotti fisici presso il Blizzard Gear Store . Non può inoltre essere utilizzato per effettuare acquisti su PlayStation Store, Xbox Marketplace, Nintendo e altri negozi digitali esterni, anche quando i prodotti riguardano videogiochi Blizzard. Il credito non può essere combinato con un altro metodo di pagamento per completare un singolo acquisto e non può essere utilizzato per pagare gli abbonamenti ricorrenti di World of Warcraft, mentre può essere impiegato per acquistare tempo di gioco compatibile. L'utilizzo del saldo è soggetto alle limitazioni previste da Blizzard per specifici prodotti, servizi, account e regioni. Per utilizzare il Saldo Battle.net è necessario essere maggiorenni, secondo le condizioni previste dall'emittente. La Gift Card deve essere riscattata entro l'eventuale data di scadenza indicata sul voucher ricevuto, se presente. Una volta riscattato, il credito viene associato all'account Battle.net selezionato. Il codice deve essere custodito con cura e non condiviso con terzi, poiché un utilizzo non autorizzato potrebbe impedirne il successivo riscatto. La Gift Card non è rimborsabile né sostituibile, salvo quanto previsto dalla normativa applicabile. Per maggiori informazioni sulle condizioni di utilizzo, sui prodotti acquistabili e sulle eventuali limitazioni è possibile consultare il negozio ufficiale Battle.net , il Centro Assistenza Blizzard e le Condizioni Legali Blizzard .",
+  "tagli": [
+   2000,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2000": "BATTLENET-2000",
+   "5000": "BATTLENET-5000",
+   "10000": "BATTLENET-10000"
+  },
+  "pts_pct": 4.25,
+  "pts_base_pct": 3.4,
+  "livello_minimo": 0,
+  "immagine": "battlenet.webp"
+ },
+ {
+  "sku": "BENNET",
+  "nome": "Bennet Carta Regalo",
+  "marchio": "Bennet",
+  "descrizione_breve": "Bennet è una delle principali realtà italiane nel settore degli ipermercati, presente sul territorio da oltre 40 anni con un’ampia offerta di prodotti per ogni esigenza. Nei punti vendita Bennet è possibile trovare generi alimentari, elettronica, abbigliamento, prodotti per la casa e molto altro, re…",
+  "descrizione": "Bennet è una delle principali realtà italiane nel settore degli ipermercati, presente sul territorio da oltre 40 anni con un’ampia offerta di prodotti per ogni esigenza. Nei punti vendita Bennet è possibile trovare generi alimentari, elettronica, abbigliamento, prodotti per la casa e molto altro, rendendo la spesa un’esperienza completa e conveniente per tutta la famiglia.",
+  "termini": "La Carta Regalo Bennet è un buono acquisto digitale utilizzabile presso gli ipermercati Bennet aderenti. Per utilizzare il voucher Bennet è sufficiente presentarlo direttamente in cassa, anche dal proprio smartphone, al momento del pagamento. In alternativa, è possibile utilizzarlo per la spesa online con ritiro tramite il servizio Bennet Drive ( bennet.com/Servizio_Bennet_Drive ), mostrando il buono all’addetto al momento del ritiro. La Gift Card Bennet non è utilizzabile per acquisti sullo store online con pagamento diretto. Il buono è cumulabile con altri voucher Bennet e può essere utilizzato anche in più soluzioni fino a esaurimento del credito. La validità è di circa 12 mesi; la data di scadenza esatta è indicata nel voucher accanto al codice. Alla scadenza il credito non è più utilizzabile. Il Buono Bennet non è convertibile in denaro, non dà diritto a resto e non è rimborsabile. In caso di smarrimento, furto o utilizzo improprio, il voucher non è sostituibile. Per consultare l’elenco dei punti vendita aderenti è possibile visitare bennet.com/storefinder . Per ulteriori informazioni è possibile rivolgersi al servizio clienti o al punto accoglienza del negozio.",
+  "tagli": [
+   2500,
+   5000,
+   10000,
+   25000,
+   50000,
+   100000,
+   200000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "BENNET-2500",
+   "5000": "BENNET-5000",
+   "10000": "BENNET-10000",
+   "25000": "BENNET-25000",
+   "50000": "BENNET-50000",
+   "100000": "BENNET-100000",
+   "200000": "BENNET-200000"
+  },
+  "pts_pct": 2.5,
+  "pts_base_pct": 2.0,
+  "livello_minimo": 0,
+  "immagine": "bennet.webp"
+ },
+ {
+  "sku": "BITSA",
+  "nome": "Bitsa Top-Up Voucher",
+  "marchio": "Bitsa",
+  "descrizione_breve": "BITSA è una piattaforma fintech che consente di gestire denaro digitale in modo semplice e veloce, collegando il mondo delle valute tradizionali a quello delle criptovalute. Tramite l’app BITSA è possibile effettuare pagamenti, inviare e ricevere denaro, acquistare criptovalute e utilizzare carte VI…",
+  "descrizione": "BITSA è una piattaforma fintech che consente di gestire denaro digitale in modo semplice e veloce, collegando il mondo delle valute tradizionali a quello delle criptovalute. Tramite l’app BITSA è possibile effettuare pagamenti, inviare e ricevere denaro, acquistare criptovalute e utilizzare carte VISA prepagate fisiche o virtuali, tutto in un’unica soluzione accessibile da smartphone.",
+  "termini": "Il Bitsa Top-Up Voucher, anche definito voucher ricarica, codice ricarica o buono digitale, è un credito prepagato utilizzabile esclusivamente per ricaricare il saldo del conto BITSA e delle carte VISA associate. Per utilizzare il voucher è necessario disporre di un account BITSA attivo, apribile tramite l’app ufficiale disponibile su iOS e Android; il codice deve essere inserito all’interno dell’app per completare la ricarica. Il voucher è utilizzabile una sola volta e non è scalabile. Il buono ha una validità limitata, generalmente pari a circa 3 mesi dalla data di emissione; alla scadenza non sarà più utilizzabile. Il valore del voucher include un costo di gestione pari al 5%, pertanto l’importo effettivamente accreditato sul conto BITSA sarà inferiore al valore nominale del codice. Il voucher non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. L’utilizzo del codice implica l’accettazione delle condizioni del servizio BITSA disponibili sul sito ufficiale bitsacard.com .",
+  "tagli": [],
+  "variabile": {
+   "min": 500,
+   "max": 100000
+  },
+  "codici_prodotto": {
+   "variabile": "BITSA-VAR"
+  },
+  "pts_pct": 1.9,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 1,
+  "immagine": "bitsa.webp"
+ },
+ {
+  "sku": "CARREFOUR",
+  "nome": "Carrefour Gift Card",
+  "marchio": "Carrefour",
+  "descrizione_breve": "Carrefour è uno dei principali gruppi della grande distribuzione a livello internazionale, presente in Italia con una rete capillare di punti vendita e un’offerta orientata a innovazione, convenienza e qualità. Il brand valorizza le eccellenze enogastronomiche del territorio italiano e propone un’am…",
+  "descrizione": "Carrefour è uno dei principali gruppi della grande distribuzione a livello internazionale, presente in Italia con una rete capillare di punti vendita e un’offerta orientata a innovazione, convenienza e qualità. Il brand valorizza le eccellenze enogastronomiche del territorio italiano e propone un’ampia gamma di prodotti a marchio, con oltre 3.000 referenze che coprono tutte le principali categorie merceologiche, offrendo ogni giorno una spesa completa e accessibile per tutta la famiglia.",
+  "termini": "La Gift Card Carrefour, anche indicata come Carta Regalo, Voucher, Buono Acquisto, Buono Spesa, Shopping Card, Codice Sconto o Codice Prepagato, è un buono di acquisto prepagato che consente di effettuare pagamenti presso i punti vendita Carrefour aderenti all’iniziativa oppure online su carrefour.it . Il Buono Regalo Carrefour è spendibile in una o più soluzioni, anche a completamento di altri mezzi di pagamento, fino all’esaurimento del credito o alla data di scadenza. L’elenco completo dei punti vendita Carrefour aderenti è consultabile sul sito ufficiale carrefour.it/giftcard . La Carta Regalo Carrefour è utilizzabile per l’acquisto di tutti i prodotti disponibili presso il punto vendita scelto, ad eccezione dei farmaci da banco, dei carburanti e di tutte le altre gift card e/o prepagate in vendita nei punti vendita Carrefour. Il Voucher Carrefour è cumulabile con altre Gift Card Carrefour entro i limiti previsti dalla normativa vigente. La Gift Card Carrefour non è nominativa e, in caso di smarrimento o furto, non è previsto alcun rimborso o sostituzione. Il Buono Acquisto Carrefour non è ricaricabile, non è convertibile in denaro e non dà diritto a resto.",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "CARREFOUR-2500",
+   "5000": "CARREFOUR-5000",
+   "10000": "CARREFOUR-10000"
+  },
+  "pts_pct": 3.25,
+  "pts_base_pct": 2.6,
+  "livello_minimo": 0,
+  "immagine": "carrefour.webp"
+ },
+ {
+  "sku": "COOP",
+  "nome": "Coop Buono Spesa Digitale",
+  "marchio": "Coop",
+  "descrizione_breve": "Coop è uno dei principali gruppi della grande distribuzione in Italia, con una rete capillare di supermercati e ipermercati. Offre un’ampia gamma di prodotti alimentari e non, con attenzione alla qualità, alla convenienza e alla sostenibilità, rappresentando un punto di riferimento per la spesa quot…",
+  "descrizione": "Coop è uno dei principali gruppi della grande distribuzione in Italia, con una rete capillare di supermercati e ipermercati. Offre un’ampia gamma di prodotti alimentari e non, con attenzione alla qualità, alla convenienza e alla sostenibilità, rappresentando un punto di riferimento per la spesa quotidiana.",
+  "termini": "Il Coop Buono Spesa Digitale, anche definito carta regalo, buono acquisto, voucher o gift card, è un credito prepagato utilizzabile presso i punti vendita Coop aderenti, tra cui Coop, Ipercoop, ExtraCoop, InCoop, Coop&Coop, Coop Salute, Amici di Casa Coop e Superconti. Il voucher non è utilizzabile presso alcuni punti vendita affiliati, tra cui Unicoop Etruria, Master Franchising Coop Alleanza 3.0, Sardegna Più, Master CCNO e affiliati Coop Lombardia. Il buono regalo può essere utilizzato per l’acquisto di prodotti alimentari e non alimentari disponibili nei negozi, ad eccezione del pagamento di servizi (utenze, bollettini, PagoPA), ricariche telefoniche e altre carte prepagate. Il codice del voucher deve essere presentato in cassa in formato cartaceo oppure digitale tramite smartphone per la lettura del codice a barre. Il buono acquisto è cumulabile con altri voucher Coop ed è scalabile, quindi può essere utilizzato in più soluzioni fino a esaurimento del credito disponibile. La carta regalo è valida fino alla data di scadenza indicata nel voucher, generalmente pari a circa 12 mesi; alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è convertibile in denaro, non è rimborsabile e non dà diritto a resto. La validità del buono è verificata in cassa tramite collegamento online. Per verificare i punti vendita aderenti e ottenere maggiori informazioni è possibile consultare il sito ufficiale coop.it/spesa-e-servizi/buoni-spesa .",
+  "tagli": [
+   2000,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2000": "COOP-2000",
+   "5000": "COOP-5000"
+  },
+  "pts_pct": 1.3,
+  "pts_base_pct": 1.04,
+  "livello_minimo": 0,
+  "immagine": "coop.webp"
+ },
+ {
+  "sku": "DECATHLON",
+  "nome": "Decathlon Carta Regalo",
+  "marchio": "Decathlon",
+  "descrizione_breve": "Decathlon è uno dei principali brand a livello globale nel mondo dello sport, con la missione di rendere accessibile a tutti la pratica sportiva. Offre un’ampia gamma di prodotti per oltre 70 discipline, dal fitness agli sport outdoor, dalla bici al running, combinando qualità, innovazione e prezzi …",
+  "descrizione": "Decathlon è uno dei principali brand a livello globale nel mondo dello sport, con la missione di rendere accessibile a tutti la pratica sportiva. Offre un’ampia gamma di prodotti per oltre 70 discipline, dal fitness agli sport outdoor, dalla bici al running, combinando qualità, innovazione e prezzi competitivi. Grazie ai suoi marchi proprietari e a una filiera integrata che va dalla progettazione alla vendita, Decathlon rappresenta un punto di riferimento per sportivi di ogni livello.",
+  "termini": "La Decathlon Carta Regalo, anche definita gift card, buono regalo, voucher, shopping card o buono acquisto, è un codice al portatore utilizzabile in Italia per acquistare prodotti e servizi venduti da Decathlon sia online sul sito ufficiale decathlon.it e sull’app Decathlon sia presso tutti i negozi fisici aderenti. Il codice del voucher può essere inserito in fase di pagamento online selezionando l’opzione dedicata alle carte regalo oppure presentato in cassa in formato digitale o cartaceo; l’importo viene automaticamente scalato dal totale dell’acquisto. Il buono regalo è cumulabile con altri voucher ed è utilizzabile in una o più soluzioni fino a esaurimento del credito disponibile, anche in combinazione con altri metodi di pagamento e senza limitazioni su prodotti in promozione o scontati. Per motivi di sicurezza antifrode, è possibile utilizzare fino a un massimo di 9 voucher per carrello online e fino a 30 carte regalo per acquisto nei negozi fisici. La gift card è valida per circa 12 mesi dalla data di emissione, salvo diversa indicazione riportata nel voucher; alla scadenza il credito residuo non sarà più utilizzabile. Il buono acquisto non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Il saldo residuo è verificabile in qualsiasi momento sul sito ufficiale decathlon.it/services/giftcard/balance . L’utilizzo del voucher implica l’accettazione delle condizioni generali disponibili su decathlon.it .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "DECATHLON-2500",
+   "5000": "DECATHLON-5000",
+   "10000": "DECATHLON-10000"
+  },
+  "pts_pct": 3.0,
+  "pts_base_pct": 2.4,
+  "livello_minimo": 0,
+  "immagine": "decathlon.webp"
+ },
+ {
+  "sku": "DELIVEROO",
+  "nome": "Deliveroo Gift Card",
+  "marchio": "Deliveroo",
+  "descrizione_breve": "Deliveroo è una delle principali piattaforme di food delivery, che consente di ordinare facilmente dai propri ristoranti preferiti e ricevere piatti pronti direttamente a casa. Grazie a un’ampia selezione di cucine e locali, permette di soddisfare ogni esigenza, dal pranzo veloce alla cena completa,…",
+  "descrizione": "Deliveroo è una delle principali piattaforme di food delivery, che consente di ordinare facilmente dai propri ristoranti preferiti e ricevere piatti pronti direttamente a casa. Grazie a un’ampia selezione di cucine e locali, permette di soddisfare ogni esigenza, dal pranzo veloce alla cena completa, il tutto comodamente tramite app o sito web.",
+  "termini": "La Deliveroo Gift Card, anche definita carta regalo, buono regalo o voucher digitale, è un credito prepagato utilizzabile esclusivamente all’interno dell’account Deliveroo tramite app mobile o sito web deliveroo.it nelle città italiane in cui il servizio è disponibile. Per utilizzare il buono è necessario accedere al proprio account Deliveroo e inserire il codice nella sezione “Credito account” oppure direttamente in fase di pagamento come codice promozionale; il credito verrà automaticamente applicato agli ordini effettuati. Il voucher è utilizzabile in più soluzioni fino a esaurimento del saldo disponibile ed è valido per circa 12 mesi dalla data di acquisto, salvo diversa indicazione associata al codice; alla scadenza il credito residuo non sarà più utilizzabile. Il buono regalo non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo non autorizzato. L’utilizzo della gift card implica l’accettazione dei termini e condizioni ufficiali disponibili su deliveroo.it/legal .",
+  "tagli": [],
+  "variabile": {
+   "min": 1500,
+   "max": 15000
+  },
+  "codici_prodotto": {
+   "variabile": "DELIVEROO-VAR"
+  },
+  "pts_pct": 2.12,
+  "pts_base_pct": 1.7,
+  "livello_minimo": 0,
+  "immagine": "deliveroo.webp"
+ },
+ {
+  "sku": "EVDRIVE",
+  "nome": "EVDrive Gift Card",
+  "marchio": "EVDrive",
+  "descrizione_breve": "EVDrive è una realtà italiana specializzata nel noleggio di auto elettriche Tesla, nata dall'incontro tra esperienza nel settore automobilistico e passione per la mobilità elettrica. Rivolto a privati, professionisti e aziende, EVDrive permette di vivere l'esperienza di guida Tesla attraverso soluzi…",
+  "descrizione": "EVDrive è una realtà italiana specializzata nel noleggio di auto elettriche Tesla, nata dall'incontro tra esperienza nel settore automobilistico e passione per la mobilità elettrica. Rivolto a privati, professionisti e aziende, EVDrive permette di vivere l'esperienza di guida Tesla attraverso soluzioni flessibili di noleggio a breve termine, weekend e formule mensili, ideali per viaggi, vacanze, esigenze lavorative, eventi o semplicemente per provare un'auto elettrica prima di un eventuale acquisto. La flotta comprende diversi modelli Tesla, tra cui Model 3, Model Y e Model X, con servizi pensati per rendere l'esperienza semplice anche per chi si avvicina per la prima volta alla mobilità elettrica. Il servizio può essere prenotato da tutta Italia, con la possibilità di richiedere anche la consegna del veicolo nella località desiderata, secondo disponibilità e condizioni previste da EVDrive. Briefing iniziale, assistenza durante il noleggio e supporto alla ricarica completano un servizio che unisce tecnologia, prestazioni, flessibilità e mobilità sostenibile.",
+  "termini": "La EVDrive Gift Card, nota anche come Carta Regalo EVDrive, buono regalo, voucher o buono acquisto, è utilizzabile per acquistare i servizi offerti da EVDrive, comprese le offerte e le promozioni disponibili, ad eccezione dei costi relativi alle ricariche energetiche e degli eventuali importi addebitati per danni al veicolo. Il voucher può essere utilizzato per i servizi di noleggio Tesla disponibili, secondo disponibilità, condizioni e tariffe applicate da EVDrive al momento della richiesta. Il servizio può essere prenotato da qualsiasi località in Italia ed è possibile richiedere anche la consegna dell'auto presso la località desiderata, secondo disponibilità e condizioni previste da EVDrive. Anche l'eventuale costo del servizio di consegna del veicolo può essere pagato utilizzando il credito della Gift Card. Per utilizzare la Gift Card è sufficiente presentare o comunicare il codice direttamente in fase di pagamento presso EVDrive, affinché il relativo valore venga scalato dall'importo dovuto. Le Gift Card EVDrive sono cumulabili tra loro e possono quindi essere utilizzate congiuntamente per lo stesso acquisto. Il buono è inoltre scalabile e può essere utilizzato in più soluzioni: qualora il valore utilizzato sia inferiore al credito disponibile, il saldo residuo rimarrà disponibile e potrà essere utilizzato per acquisti successivi entro il relativo periodo di validità. Qualora invece il credito disponibile non fosse sufficiente a coprire l'intero importo del servizio scelto, la differenza potrà essere corrisposta utilizzando uno degli altri metodi di pagamento accettati da EVDrive. La Gift Card ha una validità di circa 12 mesi; la data di scadenza esatta è riportata insieme al codice all'interno del voucher ricevuto e deve essere verificata prima dell'utilizzo. Decorso il periodo di validità, l'eventuale credito residuo non potrà più essere utilizzato né rimborsato. La Carta Regalo non è convertibile in denaro, non è ricaricabile e non dà diritto alla restituzione in contanti dell'eventuale credito residuo. Il codice deve essere custodito con cura e non comunicato a terzi; in caso di smarrimento, furto, divulgazione o utilizzo improprio, il voucher non potrà essere sostituito o rimborsato. L'utilizzo della Gift Card non sostituisce le normali condizioni previste da EVDrive per il servizio scelto, compresi gli eventuali requisiti necessari per il noleggio del veicolo. Per conoscere i modelli disponibili, i servizi offerti e le modalità di prenotazione è possibile consultare il sito ufficiale evdrive.it .",
+  "tagli": [
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "5000": "EVDRIVE-5000",
+   "10000": "EVDRIVE-10000",
+   "25000": "EVDRIVE-25000",
+   "50000": "EVDRIVE-50000",
+   "100000": "EVDRIVE-100000"
+  },
+  "pts_pct": 5.0,
+  "pts_base_pct": 4.0,
+  "livello_minimo": 0,
+  "immagine": "evdrive.webp"
+ },
+ {
+  "sku": "EDENRED",
+  "nome": "Edenred Shopping Spesa",
+  "marchio": "Edenred Shopping Spesa",
+  "descrizione_breve": "Edenred Shopping Spesa è il buono digitale pensato per la spesa quotidiana, utilizzabile in tutta Italia presso una vasta rete di supermercati e punti vendita convenzionati. Con oltre 12.000 esercizi aderenti, tra cui insegne della grande distribuzione come Carrefour, Coop, Ipercoop, Conad, Iper e S…",
+  "descrizione": "Edenred Shopping Spesa è il buono digitale pensato per la spesa quotidiana, utilizzabile in tutta Italia presso una vasta rete di supermercati e punti vendita convenzionati. Con oltre 12.000 esercizi aderenti, tra cui insegne della grande distribuzione come Carrefour, Coop, Ipercoop, Conad, Iper e Simply, oltre a numerose catene locali, offre una soluzione pratica e flessibile per acquistare prodotti alimentari e beni di uso quotidiano.",
+  "termini": "Edenred Shopping Spesa è un buono acquisto utilizzabile presso i punti vendita convenzionati riguardanti l'ambito spesa e aderenti al circuito Edenred. È possibile consultare l’elenco aggiornato degli esercenti tramite il sito ufficiale cercalocali.edenred.it/#/edenredshopping . Il voucher può essere utilizzato presentandolo in cassa direttamente da smartphone oppure in formato cartaceo; in alcuni punti vendita potrebbe essere richiesta la stampa del buono. Il buono è cumulabile con altri voucher Edenred Shopping Spesa, ma deve essere utilizzato in un’unica soluzione e non è frazionabile; l’eventuale importo residuo non può essere recuperato. La validità è indicata sul buono e termina l’ultimo giorno del mese di scadenza riportato. Il buono non è convertibile in denaro, non dà diritto a resto e non è rimborsabile. In caso di smarrimento, furto o utilizzo improprio, il voucher non è sostituibile. Per ulteriori informazioni è possibile consultare il sito ufficiale Edenred o contattare il servizio clienti dedicato ( beneficiari-it@edenred.com ).",
+  "tagli": [
+   500,
+   1000,
+   2500,
+   5000,
+   10000,
+   20000,
+   30000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "EDENRED-500",
+   "1000": "EDENRED-1000",
+   "2500": "EDENRED-2500",
+   "5000": "EDENRED-5000",
+   "10000": "EDENRED-10000",
+   "20000": "EDENRED-20000",
+   "30000": "EDENRED-30000"
+  },
+  "pts_pct": 1.5,
+  "pts_base_pct": 1.2,
+  "livello_minimo": 0,
+  "immagine": "edenred.webp"
+ },
+ {
+  "sku": "ENERWU",
+  "nome": "Enerwu Gift Card",
+  "marchio": "Enerwu",
+  "descrizione_breve": "Enerwu è una piattaforma digitale all-in-one che semplifica e centralizza la gestione delle utenze per privati e aziende, trasformando un processo complesso in un’esperienza semplice e intelligente. In un unico ecosistema permette di monitorare consumi, gestire pagamenti, confrontare le migliori off…",
+  "descrizione": "Enerwu è una piattaforma digitale all-in-one che semplifica e centralizza la gestione delle utenze per privati e aziende, trasformando un processo complesso in un’esperienza semplice e intelligente. In un unico ecosistema permette di monitorare consumi, gestire pagamenti, confrontare le migliori offerte e ottimizzare le proprie utenze. Grazie all’integrazione con il welfare aziendale consente di pagare direttamente le bollette senza anticipi, rendendo il beneficio immediato e concreto. Enerwu si configura inoltre come un marketplace dell’energia dove accedere a fornitori, servizi e soluzioni per il risparmio energetico, oltre a strumenti come gift card, voucher welfare e buoni energia che trasformano incentivi in valore reale utilizzabile.",
+  "termini": "La Enerwu Gift Card, anche definita carta regalo, buono regalo, coupon o voucher digitale, è un credito prepagato utilizzabile esclusivamente sulla piattaforma enerwu.it per ricaricare il proprio wallet e pagare utenze come luce, gas, acqua, rifiuti, internet o per acquisti disponibili nello shop Enerwu. Il codice deve essere inserito nell’area riservata del proprio account, nella sezione “Wallet” e selezionando “Riscatta Buono”; una volta inserito, il credito viene aggiunto automaticamente nel wallet Enerwu. Al momento del riscatto viene applicato un costo di servizio pari al 5,00% oltre IVA, già incluso nel valore del buono (l’importo effettivamente accreditato nel wallet sarà quindi inferiore al valore nominale del voucher). Il credito della gift card è valido per circa 12 mesi dalla data di emissione, salvo diversa indicazione nel voucher; alla scadenza il credito residuo non è rimborsabile. Il buono regalo non è ricaricabile, non è convertibile in denaro e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Dopo l’attivazione il voucher è associato al profilo utente e diventa personale. Non è previsto resto e il credito può essere utilizzato fino a esaurimento. Enerwu non risponde di eventuali utilizzi fraudolenti derivanti da negligenza dell’utente nella custodia del codice. Eventuali bonus, cashback o promozioni associati al buono sono utilizzabili secondo le condizioni previste dalla piattaforma, generalmente una sola volta all’anno e non cumulabili con altre iniziative, salvo diversa indicazione. Enerwu si riserva il diritto di sospendere o annullare il voucher in caso di utilizzo illecito o violazione delle condizioni. I termini sono regolati dalla legge italiana. Per maggiori informazioni è possibile consultare il sito ufficiale enerwu.it/terms-and-conditions .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "ENERWU-2500",
+   "5000": "ENERWU-5000",
+   "10000": "ENERWU-10000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "enerwu.webp"
+ },
+ {
+  "sku": "ENILIVE",
+  "nome": "Enilive Buono Digitale",
+  "marchio": "Enilive",
+  "descrizione_breve": "Enilive è il brand del gruppo Eni dedicato alla mobilità e ai servizi energetici, con una rete di migliaia di stazioni di servizio distribuite su tutto il territorio nazionale. Le Enilive Station offrono soluzioni di rifornimento moderne e servizi innovativi per la mobilità quotidiana, permettendo d…",
+  "descrizione": "Enilive è il brand del gruppo Eni dedicato alla mobilità e ai servizi energetici, con una rete di migliaia di stazioni di servizio distribuite su tutto il territorio nazionale. Le Enilive Station offrono soluzioni di rifornimento moderne e servizi innovativi per la mobilità quotidiana, permettendo di acquistare carburante in modo semplice e digitale. Il Buono Digitale Enilive è un voucher carburante utilizzabile presso le stazioni Enilive aderenti in tutte le modalità disponibili, sia self service sia servito, con o senza utilizzo dell’App Enilive.",
+  "termini": "Il Buono Enilive Digitale è un voucher carburante composto da un codice di 14 caratteri e da un QR Code utilizzabile per il caricamento sull’App Enilive. Il buono consente l’acquisto di carburanti Enilive (benzina, gasolio, HVOlution, GPL e metano) presso le stazioni Enilive aderenti. È possibile individuare le stazioni di servizio abilitate tramite l’App Enilive oppure sul sito stationfinder.enistation.com . Il voucher può essere utilizzato tramite App Enilive caricando il codice nella sezione dedicata ai voucher oppure presentando direttamente il codice alla cassa della stazione di servizio. Quando utilizzato tramite App Enilive il credito può essere gestito digitalmente e applicato al rifornimento. Se invece utilizzato direttamente in stazione senza app, il buono deve essere utilizzato per un rifornimento pari al valore nominale del voucher. Il valore del voucher viene convertito in carburante al prezzo applicato alla pompa al momento del rifornimento. Il buono è valido fino alla data di scadenza indicata insieme al codice e, una volta scaduto, non potrà essere prorogato né sostituito. L’eventuale credito residuo non è rimborsabile. Il buono non è convertibile in denaro, non è ricaricabile e non è sostituibile in caso di smarrimento o utilizzo improprio. Per maggiori informazioni è possibile consultare il sito ufficiale enilive.it , utilizzare l’App Enilive ( enilive.it/app-enilive ) oppure contattare il servizio clienti al numero verde 800979697.",
+  "tagli": [
+   500,
+   1000,
+   2000,
+   3000,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "ENILIVE-500",
+   "1000": "ENILIVE-1000",
+   "2000": "ENILIVE-2000",
+   "3000": "ENILIVE-3000",
+   "5000": "ENILIVE-5000"
+  },
+  "pts_pct": 0.55,
+  "pts_base_pct": 0.44,
+  "livello_minimo": 0,
+  "immagine": "enilive.webp"
+ },
+ {
+  "sku": "ENILIVEPIUSERVITO",
+  "nome": "Enilive Buono Digitale Più Servito",
+  "marchio": "Enilive",
+  "descrizione_breve": "Enilive è il brand del gruppo Eni dedicato alla mobilità e ai servizi energetici, con una rete di migliaia di stazioni di servizio distribuite su tutto il territorio nazionale. Le Enilive Station offrono soluzioni di rifornimento moderne e servizi innovativi per la mobilità quotidiana, permettendo d…",
+  "descrizione": "Enilive è il brand del gruppo Eni dedicato alla mobilità e ai servizi energetici, con una rete di migliaia di stazioni di servizio distribuite su tutto il territorio nazionale. Le Enilive Station offrono soluzioni di rifornimento moderne e servizi innovativi per la mobilità quotidiana, permettendo di acquistare carburante in modo semplice e digitale. Il Buono Digitale Più Servito è un voucher carburante utilizzabile presso le stazioni Enilive aderenti esclusivamente nella modalità “Più Servito”, quindi con il supporto del gestore della stazione, con o senza utilizzo dell’App Enilive.",
+  "termini": "Il Buono Enilive Digitale Più Servito è un voucher carburante composto da un codice di 14 caratteri e da un QR Code utilizzabile per il caricamento sull’App Enilive. Il buono consente l’acquisto di carburanti Enilive (benzina, gasolio, HVOlution, GPL e metano) presso le stazioni Enilive aderenti. È possibile individuare le stazioni di servizio abilitate tramite l’App Enilive oppure sul sito stationfinder.enistation.com . Il voucher è utilizzabile esclusivamente nella modalità “Più Servito”, quindi ad impianto aperto e in presenza del gestore della stazione. Il pagamento può avvenire tramite App Enilive selezionando la transazione associata all’erogatore utilizzato, comunicando al gestore il codice OTP generato dall’app oppure presentando direttamente il codice del buono che verrà inserito nel sistema di pagamento. Il valore del voucher viene convertito in carburante al prezzo applicato alla pompa al momento del rifornimento. Il buono è valido fino alla data di scadenza indicata insieme al codice e, una volta scaduto, non potrà essere prorogato né sostituito. L’eventuale credito residuo non è rimborsabile. Il buono non è convertibile in denaro, non è ricaricabile e non è sostituibile in caso di smarrimento o utilizzo improprio. Per maggiori informazioni è possibile consultare il sito ufficiale enilive.it , utilizzare l’App Enilive ( enilive.it/app-enilive ) oppure contattare il servizio clienti al numero verde 800979697.",
+  "tagli": [
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "5000": "ENILIVEPIUSERVITO-5000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "enilivepiuservito.webp"
+ },
+ {
+  "sku": "ESSELUNGA",
+  "nome": "Esselunga Carta Prepagata",
+  "marchio": "Esselunga",
+  "descrizione_breve": "Esselunga è una delle principali catene italiane della grande distribuzione, con oltre 160 negozi e una forte presenza anche nella spesa online. Da sempre sinonimo di qualità, innovazione e attenzione al cliente, offre un’ampia gamma di prodotti alimentari e non, oltre a servizi integrati come bar, …",
+  "descrizione": "Esselunga è una delle principali catene italiane della grande distribuzione, con oltre 160 negozi e una forte presenza anche nella spesa online. Da sempre sinonimo di qualità, innovazione e attenzione al cliente, offre un’ampia gamma di prodotti alimentari e non, oltre a servizi integrati come bar, profumerie e consegna a domicilio.",
+  "termini": "La Carta Prepagata Esselunga è un voucher utilizzabile per effettuare acquisti presso tutti i negozi Esselunga e laESSE, i Bar Atlantic e le Profumerie EsserBella, oltre che online sui siti esselunga.it e esserbellaprofumerie.it . È possibile consultare l’elenco dei punti vendita aderenti tramite il sito ufficiale esselunga.it/it-it/negozi.html . Per utilizzare il buono in negozio è possibile salvarlo nell’app Esselunga nella sezione “Pagamenti digitali\" e \"Carte Prepagate virtuali” oppure generare il barcode da stampare tramite il servizio online carteprepagate.esselunga.it/carteprepagate/stampaBarcode.html . Per gli acquisti online è sufficiente inserire il codice a 16 cifre in fase di pagamento seguendo le istruzioni a video. Il credito può essere utilizzato anche in più soluzioni fino a esaurimento del saldo ed è cumulabile con altri voucher Esselunga. Per la spesa online è possibile utilizzare fino a un massimo di 2 codici per ordine e l’importo dei buoni deve coprire interamente il totale, non essendo possibile integrare con altri metodi di pagamento. La Carta Regalo Esselunga è valida fino alla data di scadenza indicata accanto al codice o visibile nell’app. Alla scadenza il credito non è più utilizzabile. Il buono non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento o furto. Non è utilizzabile per l’acquisto di ricariche telefoniche, altre gift card, bollette o ricariche per carte prepagate. L’utilizzo del voucher consente, se associato a una Carta Fìdaty, di beneficiare delle promozioni e degli sconti disponibili, come per i pagamenti effettuati con altri metodi.",
+  "tagli": [
+   1000,
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "ESSELUNGA-1000",
+   "2500": "ESSELUNGA-2500",
+   "5000": "ESSELUNGA-5000",
+   "10000": "ESSELUNGA-10000"
+  },
+  "pts_pct": 2.0,
+  "pts_base_pct": 1.6,
+  "livello_minimo": 0,
+  "immagine": "esselunga.webp"
+ },
+ {
+  "sku": "ESSO",
+  "nome": "Esso Fuel Voucher Digitale",
+  "marchio": "Esso",
+  "descrizione_breve": "Esso è uno dei principali marchi internazionali nel settore dei carburanti e della mobilità, con una rete capillare di stazioni di servizio presenti su tutto il territorio italiano. Grazie agli Esso Fuel Voucher Digitali è possibile effettuare rifornimento in modo semplice e pratico presso i distrib…",
+  "descrizione": "Esso è uno dei principali marchi internazionali nel settore dei carburanti e della mobilità, con una rete capillare di stazioni di servizio presenti su tutto il territorio italiano. Grazie agli Esso Fuel Voucher Digitali è possibile effettuare rifornimento in modo semplice e pratico presso i distributori aderenti, utilizzando un buono carburante digitale sicuro e immediato, ideale per privati e aziende.",
+  "termini": "L’Esso Fuel Voucher Digitale è un buono carburante emesso da Pellegrini S.p.A. e utilizzabile esclusivamente presso i distributori a marchio Esso aderenti all’iniziativa. Prima dell’utilizzo è possibile verificare i punti vendita abilitati tramite lo store locator ufficiale disponibile su storelocator.welfarepellegrini.it/?type=B . Al momento del pagamento, il Voucher Carburante Esso deve essere presentato direttamente alla cassa; in base alle procedure del singolo distributore, potrebbe essere richiesta la stampa del buono. Il Fuel Voucher Digitale ha una validità di circa 6 mesi dalla data di emissione e la scadenza esatta è indicata sul voucher stesso. Il buono deve essere utilizzato per intero e non dà diritto a resto. I voucher sono cumulabili tra loro secondo le modalità accettate dal punto vendita. Il Fuel Voucher viene verificato e dematerializzato al momento dell’incasso per garantire sicurezza e corretto utilizzo. Il voucher digitale, di proprietà di Pellegrini S.p.A., non è cedibile, né commerciabile, né convertibile in denaro e non è rimborsabile o sostituibile in caso di smarrimento o uso improprio.",
+  "tagli": [
+   500,
+   1000,
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "ESSO-500",
+   "1000": "ESSO-1000",
+   "2500": "ESSO-2500",
+   "5000": "ESSO-5000"
+  },
+  "pts_pct": 0.5,
+  "pts_base_pct": 0.4,
+  "livello_minimo": 0,
+  "immagine": "esso.webp"
+ },
+ {
+  "sku": "EUROSPIN",
+  "nome": "Eurospin Gift Card",
+  "marchio": "Eurospin",
+  "descrizione_breve": "Eurospin è una delle principali catene italiane della grande distribuzione discount, conosciuta per offrire prodotti di qualità a prezzi competitivi. Con un assortimento selezionato e numerosi marchi propri, Eurospin rappresenta una soluzione pratica per la spesa quotidiana, unendo convenienza e att…",
+  "descrizione": "Eurospin è una delle principali catene italiane della grande distribuzione discount, conosciuta per offrire prodotti di qualità a prezzi competitivi. Con un assortimento selezionato e numerosi marchi propri, Eurospin rappresenta una soluzione pratica per la spesa quotidiana, unendo convenienza e attenzione alla qualità.",
+  "termini": "La Gift Card Eurospin è un voucher utilizzabile per effettuare acquisti presso i punti vendita Eurospin abilitati. È possibile verificare i negozi aderenti tramite il sito ufficiale eurospin.it/punti-vendita . Per utilizzare il buono è necessario presentare in cassa il codice a barre ricevuto, preferibilmente stampato in formato cartaceo oppure mostrato da dispositivo digitale, assicurandosi che il codice sia perfettamente leggibile. Il credito può essere utilizzato in più soluzioni fino a esaurimento del saldo ed è cumulabile con altri voucher Eurospin nella stessa transazione. La Carta Regalo non dà diritto a resto e l’eventuale importo residuo rimane disponibile per acquisti successivi. La validità del voucher è di circa 12 mesi e la data di scadenza esatta è indicata insieme al codice. Alla scadenza il credito non è più utilizzabile. Il buono non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio.",
+  "tagli": [
+   500
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "EUROSPIN-500"
+  },
+  "pts_pct": 0.5,
+  "pts_base_pct": 0.4,
+  "livello_minimo": 0,
+  "immagine": "eurospin.webp"
+ },
+ {
+  "sku": "FELTRINELLI",
+  "nome": "Feltrinelli Gift Card",
+  "marchio": "Feltrinelli",
+  "descrizione_breve": "Feltrinelli è uno dei principali punti di riferimento in Italia per libri, cultura e intrattenimento, con una vasta rete di librerie e uno shop online dedicato a lettori e appassionati di ogni età. Il catalogo Feltrinelli comprende libri italiani e internazionali, fumetti e manga, eBook e audiolibri…",
+  "descrizione": "Feltrinelli è uno dei principali punti di riferimento in Italia per libri, cultura e intrattenimento, con una vasta rete di librerie e uno shop online dedicato a lettori e appassionati di ogni età. Il catalogo Feltrinelli comprende libri italiani e internazionali, fumetti e manga, eBook e audiolibri, musica, CD e vinili, film, DVD e Blu-ray, giochi e giocattoli, cartoleria, eReader Kobo, gadget e tante idee regalo. Tra novità, bestseller, offerte e prodotti dedicati a bambini e ragazzi, Feltrinelli offre un universo di storie, cultura e intrattenimento da scoprire sia online che nelle proprie librerie.",
+  "termini": "La Feltrinelli Gift Card, nota anche come Carta Regalo Feltrinelli, buono regalo, voucher o buono acquisto, è utilizzabile online sul sito ufficiale lafeltrinelli.it e presso le librerie Feltrinelli e RED per acquistare i prodotti disponibili, comprese le merceologie in promozione. Online, per utilizzare la Gift Card è necessario accedere o registrarsi su lafeltrinelli.it , aggiungere i prodotti desiderati al carrello, procedere alla cassa, selezionare Gift Card come metodo di pagamento e inserire nell'apposito campo il codice a 16 cifre ricevuto. Nei punti vendita è invece sufficiente mostrare alla cassa il barcode della Gift Card direttamente dal proprio smartphone oppure in formato cartaceo. La Carta Regalo è scalabile e può essere utilizzata in più soluzioni fino al completo esaurimento del credito disponibile o alla data di scadenza. Le Gift Card Feltrinelli sono inoltre cumulabili tra loro e, qualora il credito disponibile non fosse sufficiente a coprire l'intero importo dell'acquisto, è possibile integrare la differenza con gli altri metodi di pagamento compatibili. La Gift Card non può essere utilizzata per acquistare altre Gift Card Feltrinelli, Gift Card di altri brand, carte prepagate o cofanetti regalo; online sono inoltre esclusi il servizio Stampa Foto e i prodotti Marketplace venduti e spediti da venditori terzi diversi da Feltrinelli, mentre nelle librerie sono esclusi le ricariche telefoniche, i prodotti da attivare in cassa tramite PIN, i prodotti da edicola e altri prodotti venduti per conto terzi, come biglietti del trasporto pubblico, ticket parcheggi e biglietti della lotteria. La Gift Card ha una validità di circa 12 mesi; la data di scadenza esatta è riportata insieme al codice all'interno del voucher ricevuto. Trascorso il periodo di validità, l'eventuale credito residuo non sarà più utilizzabile né rimborsabile. Il saldo residuo e la validità possono essere verificati tramite il servizio di Assistenza Clienti Feltrinelli oppure presso le librerie Feltrinelli. La Carta Regalo non è convertibile in denaro, non dà diritto a resto e non è ricaricabile. La Gift Card non è nominativa e deve essere custodita con la stessa attenzione riservata al denaro contante; in caso di furto, smarrimento, danneggiamento o utilizzo non autorizzato non potrà essere sostituita. Per maggiori informazioni, modalità di utilizzo e condizioni complete è possibile consultare la pagina ufficiale lafeltrinelli.it/gift-card .",
+  "tagli": [
+   2500
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "FELTRINELLI-2500"
+  },
+  "pts_pct": 3.73,
+  "pts_base_pct": 2.99,
+  "livello_minimo": 0,
+  "immagine": "feltrinelli.webp"
+ },
+ {
+  "sku": "FOOTLOCKER",
+  "nome": "Foot Locker Carta Regalo",
+  "marchio": "Foot Locker",
+  "descrizione_breve": "Foot Locker è uno dei principali retailer globali specializzati in sneaker e abbigliamento sportivo, con oltre 2.500 punti vendita nel mondo. Punto di riferimento per gli appassionati di streetwear e cultura sneaker, offre un’ampia selezione di modelli esclusivi e delle migliori marche internazional…",
+  "descrizione": "Foot Locker è uno dei principali retailer globali specializzati in sneaker e abbigliamento sportivo, con oltre 2.500 punti vendita nel mondo. Punto di riferimento per gli appassionati di streetwear e cultura sneaker, offre un’ampia selezione di modelli esclusivi e delle migliori marche internazionali, sempre aggiornati alle ultime tendenze.",
+  "termini": "La Carta Regalo Foot Locker è un voucher utilizzabile presso i negozi fisici Foot Locker e Kids Foot Locker nei Paesi europei aderenti o su footlocker.it . Per utilizzare il buono è sufficiente presentarlo in cassa al momento del pagamento, dove verrà scansionato dal personale del punto vendita o applicato al pagamento online. Il credito può essere utilizzato anche in più acquisti fino a esaurimento del saldo. È possibile utilizzare più voucher nella stessa transazione, fino a un massimo di cinque per acquisto. L’importo speso viene scalato automaticamente dal saldo disponibile. La Gift Card Foot Locker non ha una data di scadenza. Il saldo può essere verificato in qualsiasi momento presso i negozi Foot Locker oppure online tramite il sito ufficiale footlocker.it/it/giftcards/checkbalance.html . Il buono non è convertibile in denaro, non è rimborsabile e non può essere utilizzato per acquistare altre gift card. In caso di smarrimento, furto o utilizzo improprio, il voucher non è sostituibile.",
+  "tagli": [
+   5000,
+   10000
+  ],
+  "variabile": {
+   "min": 2500,
+   "max": 15000
+  },
+  "codici_prodotto": {
+   "5000": "FOOTLOCKER-5000",
+   "10000": "FOOTLOCKER-10000",
+   "variabile": "FOOTLOCKER-2500"
+  },
+  "pts_pct": 4.5,
+  "pts_base_pct": 3.6,
+  "livello_minimo": 0,
+  "immagine": "footlocker.webp"
+ },
+ {
+  "sku": "GAMELIFE",
+  "nome": "Gamelife Gift Card",
+  "marchio": "Gamelife",
+  "descrizione_breve": "Gamelife è un punto di riferimento in Italia per il mondo dei videogiochi, del gaming, del collezionismo e dell'intrattenimento. Nei negozi Gamelife puoi trovare un vasto assortimento sempre aggiornato di videogiochi nuovi e usati, console, accessori gaming e prodotti dedicati ai migliori brand e al…",
+  "descrizione": "Gamelife è un punto di riferimento in Italia per il mondo dei videogiochi, del gaming, del collezionismo e dell'intrattenimento. Nei negozi Gamelife puoi trovare un vasto assortimento sempre aggiornato di videogiochi nuovi e usati, console, accessori gaming e prodotti dedicati ai migliori brand e alle saghe più amate, oltre ad articoli da collezione ispirati a videogiochi, serie TV, cinema e fumetti. Che tu stia cercando l'ultimo gioco per la tua console, nuovi accessori, un pezzo da collezione o un regalo per un appassionato, Gamelife offre tante soluzioni per gamer, collezionisti e fan dell'intrattenimento.",
+  "termini": "La Gamelife Gift Card, nota anche come Carta Regalo Gamelife, buono regalo, voucher o buono acquisto, è utilizzabile presso i punti vendita Gamelife aderenti in Italia per acquistare i prodotti disponibili in negozio, compresi prodotti nuovi e usati. La Gift Card non è attualmente utilizzabile per effettuare acquisti online sul sito Gamelife. Per individuare il negozio Gamelife più vicino consulta gamelife.it/store/locator . Le Gift Card sono cumulabili tra loro e possono quindi essere utilizzate insieme per effettuare un unico acquisto. Il buono è inoltre scalabile e può essere utilizzato in più soluzioni: in caso di utilizzo parziale, il credito residuo rimarrà disponibile sulla carta e potrà essere speso per acquisti successivi. Il saldo residuo della Gift Card può essere verificato esclusivamente presso un punto vendita Gamelife. La Gift Card ha una validità di circa 12 mesi, alla scadenza viene automaticamente disattivata e l'eventuale credito residuo non sarà più utilizzabile. La Carta Regalo non è rimborsabile, non è convertibile in denaro e non può essere scambiata con altri buoni o carte regalo. La Gift Card deve essere custodita con cura, poiché il possessore è responsabile della sua conservazione e del suo utilizzo; in caso di furto o smarrimento, la carta non potrà essere bloccata, sostituita o rimborsata. Per maggiori informazioni è possibile consultare il sito ufficiale gamelife.it .",
+  "tagli": [
+   2500,
+   5000,
+   7500
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "GAMELIFE-2500",
+   "5000": "GAMELIFE-5000",
+   "7500": "GAMELIFE-7500"
+  },
+  "pts_pct": 2.0,
+  "pts_base_pct": 1.6,
+  "livello_minimo": 0,
+  "immagine": "gamelife.webp"
+ },
+ {
+  "sku": "GOOGLEPLAY",
+  "nome": "Google Play Gift Card",
+  "marchio": "Google Play",
+  "descrizione_breve": "Google Play è la piattaforma digitale di Google che offre milioni di app, giochi, contenuti digitali e servizi per smartphone, tablet e altri dispositivi. Con la Google Play Gift Card puoi accedere a un mondo di intrattenimento, acquistando app, giochi, contenuti in-app e molto altro in modo semplic…",
+  "descrizione": "Google Play è la piattaforma digitale di Google che offre milioni di app, giochi, contenuti digitali e servizi per smartphone, tablet e altri dispositivi. Con la Google Play Gift Card puoi accedere a un mondo di intrattenimento, acquistando app, giochi, contenuti in-app e molto altro in modo semplice e immediato, senza bisogno di carta di credito.",
+  "termini": "La Google Play Gift Card è un codice digitale utilizzabile esclusivamente su Google Play per l’acquisto di contenuti idonei come app, giochi e servizi digitali. Per utilizzare il codice è sufficiente inserirlo nell’app Google Play Store oppure sul sito ufficiale play.google.com . Il credito viene accreditato sull’account Google dell’utente e può essere utilizzato su più dispositivi compatibili, inclusi smartphone Android, tablet e browser web. La carta non ha scadenza e non prevede commissioni. Il buono è utilizzabile solo da utenti residenti in Italia di età pari o superiore a 14 anni, con un account Google Payments attivo e accesso a Internet. Non è utilizzabile per l’acquisto di dispositivi hardware né per alcuni abbonamenti specifici. La Gift Card non è convertibile in denaro, non è ricaricabile, non è rimborsabile e non può essere trasferita, rivenduta o scambiata salvo quanto previsto dalla legge. Non è inoltre possibile combinarla con saldi non appartenenti a Google Play. In caso di smarrimento, utilizzo improprio o accesso non autorizzato, il codice non è sostituibile. Per maggiori informazioni è possibile consultare i termini completi su play.google/intl/it_it/card-terms/ , la guida alla sicurezza su play.google.com/giftcardscam e il supporto ufficiale su support.google.com/googleplay/go/cardhelp .",
+  "tagli": [],
+  "variabile": {
+   "min": 100,
+   "max": 50000
+  },
+  "codici_prodotto": {
+   "variabile": "GOOGLEPLAY-VAR"
+  },
+  "pts_pct": 2.12,
+  "pts_base_pct": 1.7,
+  "livello_minimo": 0,
+  "immagine": "googleplay.webp"
+ },
+ {
+  "sku": "FINIPER",
+  "nome": "Gruppo Finiper Gift Card",
+  "marchio": "Gruppo Finiper",
+  "descrizione_breve": "Il Gruppo Finiper Canova è una storica realtà italiana della Grande Distribuzione Organizzata, nata nel 1974 dall'intuizione imprenditoriale di Marco Brunelli con l'apertura del primo ipermercato Iper La grande i a Montebello della Battaglia. Oggi il Gruppo opera attraverso un ampio ecosistema di in…",
+  "descrizione": "Il Gruppo Finiper Canova è una storica realtà italiana della Grande Distribuzione Organizzata, nata nel 1974 dall'intuizione imprenditoriale di Marco Brunelli con l'apertura del primo ipermercato Iper La grande i a Montebello della Battaglia. Oggi il Gruppo opera attraverso un ampio ecosistema di insegne dedicate alla spesa, alla qualità alimentare e alla ristorazione, che comprende gli ipermercati Iper La grande i, i supermercati Unes, gli store il Viaggiator Goloso e numerose realtà della ristorazione, tra cui Rom'antica, CremAmore, Portello Caffè e Ristò. Un'offerta che spazia dalla spesa quotidiana ai prodotti freschi e alle eccellenze gastronomiche, dai prodotti per la casa e la persona fino a ristoranti, pizzerie, bar e gelaterie. Il Gruppo Finiper unisce così qualità, convenienza e varietà attraverso una rete di insegne e servizi pensati per accompagnare i clienti in diversi momenti della giornata e nelle esigenze di acquisto quotidiane.",
+  "termini": "La Gruppo Finiper Gift Card, nota anche come Carta Regalo Finiper, buono regalo, voucher o buono acquisto, è una carta prepagata al portatore utilizzabile presso le insegne e le attività aderenti al Gruppo Finiper, tra cui Iper La grande i, Unes e il Viaggiator Goloso (consultabili qui unes.it/content/dam/unes/pdf/unes-elenco-pdv-diretti.pdf ), Rom'antica, Unieuro by Iper La grande i, Portello Cafè, Ristò, CremAmore, Casa Milan Bistrot e Ristorante, Casa Portello, Casa Grandate, La Veranda, Ventisette, La Corte, Le Terre, Macelér, Musi Lunghi e Birrificio BellaFresca. La Gift Card può essere utilizzata anche per pagare la spesa effettuata tramite IperDrive, sia scegliendo il ritiro in negozio sia la consegna a domicilio. Il servizio IperDrive a Casa è disponibile esclusivamente nelle aree coperte dal servizio; per verificare la disponibilità della consegna al proprio indirizzo è sufficiente inserire CAP e località su IperDrive a Casa: iper.it/servizi/iperdrive/iperdrive-a-casa . La Gift Card può essere utilizzata per acquistare i prodotti e servizi disponibili presso le insegne aderenti, fatte salve le esclusioni previste dal regolamento: non è utilizzabile presso i corner IperSaluteFarma e Upim-Blue Kids, presso le stazioni di servizio IperStation, né per acquistare determinate carte prepagate, ricariche, Gift Card carburante e gli altri prodotti espressamente esclusi dal regolamento. La Gruppo Finiper Gift Card è cumulabile con altre Card Finiper ed è scalabile, pertanto può essere utilizzata in più acquisti fino al progressivo esaurimento del credito disponibile. Se il valore dell'acquisto è inferiore al saldo della carta, il credito residuo rimane disponibile per acquisti successivi; qualora invece il credito disponibile non fosse sufficiente a coprire l'intero importo della spesa, la differenza può essere corrisposta utilizzando un altro metodo di pagamento accettato per l'acquisto. Dopo ogni utilizzo, il saldo residuo viene indicato sul documento commerciale ed è inoltre possibile verificare online il credito disponibile attraverso la pagina ufficiale finiper.it/gift-card . La Gift Card ha una validità di circa 12 mesi; la data di scadenza esatta è riportata direttamente sul voucher ricevuto e deve essere verificata prima dell'utilizzo. Decorso il periodo di validità, l'eventuale credito residuo non potrà più essere utilizzato né rimborsato. La Carta Regalo non è ricaricabile, non dà diritto a resto, non è convertibile in denaro e non è rimborsabile in caso di mancato utilizzo. Essendo una carta al portatore, deve essere custodita con cura: in caso di furto, smarrimento, danneggiamento, uso fraudolento o utilizzo digitale improprio, la Card non potrà essere sostituita o rimborsata. Per maggiori informazioni, per verificare il saldo, consultare le condizioni aggiornate e conoscere le insegne aderenti è possibile fare riferimento al sito ufficiale Gruppo Finiper Canova: finiper.it .",
+  "tagli": [
+   1000,
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "FINIPER-1000",
+   "2500": "FINIPER-2500",
+   "5000": "FINIPER-5000",
+   "10000": "FINIPER-10000"
+  },
+  "pts_pct": 1.62,
+  "pts_base_pct": 1.3,
+  "livello_minimo": 0,
+  "immagine": "finiper.webp"
+ },
+ {
+  "sku": "H&M",
+  "nome": "H&M Gift Card",
+  "marchio": "H&M",
+  "descrizione_breve": "H&M è uno dei principali brand internazionali di moda, punto di riferimento per chi cerca abbigliamento, accessori e articoli per la casa sempre aggiornati alle ultime tendenze. Con un’offerta ampia e accessibile, H&M permette di creare il proprio stile personale combinando design contemporaneo, qua…",
+  "descrizione": "H&M è uno dei principali brand internazionali di moda, punto di riferimento per chi cerca abbigliamento, accessori e articoli per la casa sempre aggiornati alle ultime tendenze. Con un’offerta ampia e accessibile, H&M permette di creare il proprio stile personale combinando design contemporaneo, qualità e attenzione alla sostenibilità.",
+  "termini": "La H&M Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile presso tutti i negozi H&M in Italia e online sul sito ufficiale hm.com . Il codice del voucher può essere inserito in fase di pagamento online oppure presentato in cassa nei negozi fisici; l’importo viene scalato automaticamente dal totale dell’acquisto. Il buono regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile e può essere utilizzato sia per pagare l’intero importo sia parzialmente, con possibilità di integrare con altri metodi di pagamento. Il credito residuo resta disponibile per utilizzi successivi. La carta regalo è valida per circa 3 anni dalla data di attivazione o dall’ultimo utilizzo; alla scadenza il credito residuo non sarà più utilizzabile né riattivabile. Il saldo residuo e la data di scadenza sono verificabili in qualsiasi momento sul sito ufficiale hm.com/it_it/service-clients/gift-card.html . Il voucher non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. H&M non è responsabile per eventuali utilizzi non autorizzati. L’utilizzo del buono acquisto implica l’accettazione delle condizioni aggiornate disponibili sul sito ufficiale.",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "H&M-2500",
+   "5000": "H&M-5000",
+   "10000": "H&M-10000"
+  },
+  "pts_pct": 4.25,
+  "pts_base_pct": 3.4,
+  "livello_minimo": 0,
+  "immagine": "h&m.webp"
+ },
+ {
+  "sku": "HYGGE",
+  "nome": "Hygge Gift Card",
+  "marchio": "Hygge",
+  "descrizione_breve": "Hygge è un brand italiano di pet food dedicato all'alimentazione naturale e di qualità per cani e gatti, nato con l'obiettivo di contribuire al loro benessere quotidiano attraverso ricette semplici, trasparenti e formulate con il supporto di veterinari nutrizionisti. La gamma Hygge comprende crocche…",
+  "descrizione": "Hygge è un brand italiano di pet food dedicato all'alimentazione naturale e di qualità per cani e gatti, nato con l'obiettivo di contribuire al loro benessere quotidiano attraverso ricette semplici, trasparenti e formulate con il supporto di veterinari nutrizionisti. La gamma Hygge comprende crocchette e cibo secco, alimenti umidi, snack funzionali e biscotti per cani e gatti, realizzati con ingredienti naturali selezionati e soluzioni pensate per differenti età, taglie ed esigenze nutrizionali. Particolare attenzione è dedicata anche agli animali più sensibili, attraverso ricette monoproteiche, grain free e ipoallergeniche. Hygge unisce nutrizione, ricerca e sostenibilità a un approccio moderno al mondo del pet food, accompagnando ogni pet parent nella scelta dell'alimentazione più adatta al proprio cane o gatto.",
+  "termini": "La Hygge Gift Card, nota anche come Carta Regalo Hygge, buono regalo, voucher, buono acquisto o shopping card, è utilizzabile online sullo shop ufficiale hyggepetfood.com per acquistare tutti i prodotti disponibili a catalogo senza limitazioni, compresi articoli in offerta o promozione. La Gift Card può essere utilizzata per acquistare crocchette e cibo secco, alimenti umidi, snack e biscotti, integratori e gli altri prodotti disponibili sullo shop Hygge per cani e gatti. Per utilizzare la Carta Regalo è sufficiente scegliere i prodotti desiderati, aggiungerli al carrello e, in fase di checkout, inserire il codice della Gift Card nell'apposito campo dedicato ai buoni regalo o codici disponibili per il pagamento. Le Gift Card Hygge sono cumulabili tra loro e possono quindi essere utilizzate insieme per effettuare un unico acquisto. Il buono è inoltre scalabile e può essere utilizzato in più ordini: in caso di utilizzo parziale, il credito residuo rimarrà disponibile sulla Gift Card e potrà essere utilizzato per acquisti successivi fino al suo completo esaurimento o alla data di scadenza. Il valore della Gift Card può essere utilizzato anche per coprire le eventuali spese di spedizione applicate all'ordine qualora non venga raggiunta la soglia prevista da Hygge per la consegna gratuita; costi e condizioni di spedizione applicabili vengono mostrati durante il checkout. Attualmente Hygge prevede la spedizione gratuita per gli ordini pari o superiori ad €40,00, mentre le condizioni e le soglie possono essere successivamente modificate dal merchant. Qualora il credito disponibile sulla Gift Card non fosse sufficiente a coprire l'intero valore dell'ordine, l'eventuale importo residuo potrà essere corrisposto utilizzando uno degli altri metodi di pagamento accettati sullo shop, ove consentito dal sistema di checkout. La Gift Card ha una validità di circa 12 mesi dalla data di emissione; la data di scadenza esatta è riportata insieme al codice all'interno del voucher ricevuto. Decorso il periodo di validità, l'eventuale credito residuo non potrà più essere utilizzato né rimborsato. La Carta Regalo non è convertibile in denaro, non è ricaricabile e non dà diritto a interessi o restituzione in contanti dell'eventuale credito residuo. Il codice della Gift Card deve essere custodito con cura e utilizzato esclusivamente dal legittimo possessore; in caso di smarrimento, furto, comunicazione del codice a terzi o utilizzo improprio, il voucher non potrà essere sostituito o rimborsato. Per maggiori informazioni sui prodotti, sugli ordini, sulle spedizioni e sulle condizioni di acquisto è possibile consultare lo shop ufficiale hyggepetfood.com .",
+  "tagli": [],
+  "variabile": {
+   "min": 1,
+   "max": 200000
+  },
+  "codici_prodotto": {
+   "variabile": "HYGGE-VAR"
+  },
+  "pts_pct": 17.5,
+  "pts_base_pct": 14.0,
+  "livello_minimo": 0,
+  "immagine": "hygge.webp"
+ },
+ {
+  "sku": "IP",
+  "nome": "IP Buono Carburante Virtuale",
+  "marchio": "IP",
+  "descrizione_breve": "IP è uno dei principali operatori energetici italiani nel settore della distribuzione di carburanti, con una rete di oltre 4.500 stazioni di servizio diffuse su tutto il territorio nazionale. Il brand è sinonimo di affidabilità, innovazione e qualità, grazie a un’offerta completa che include benzina…",
+  "descrizione": "IP è uno dei principali operatori energetici italiani nel settore della distribuzione di carburanti, con una rete di oltre 4.500 stazioni di servizio diffuse su tutto il territorio nazionale. Il brand è sinonimo di affidabilità, innovazione e qualità, grazie a un’offerta completa che include benzina, gasolio, GPL e metano, oltre ai carburanti premium Optimo, progettati per garantire prestazioni elevate al prezzo del carburante tradizionale. IP rappresenta una scelta solida e conveniente per la mobilità quotidiana di privati e aziende.",
+  "termini": "Il Buono Carburante Virtuale IP, anche indicato come Gift Card, Carta Regalo, Voucher, Buono Carburante, Carta Prepagata, Codice Acquisto o Buono Sconto, è uno strumento di pagamento utilizzabile per l’acquisto di benzina, gasolio, GPL e metano presso le stazioni di servizio IP abilitate all’accettazione, sia in modalità Servito sia in modalità Self Service. Il Buono Carburante Virtuale IP è spendibile in un unico rifornimento oppure in più rifornimenti frazionati, fino all’esaurimento del credito. Il Voucher IP consente inoltre l’acquisto del carburante premium Optimo al prezzo del carburante standard. La validità del Buono Carburante Virtuale IP è di circa 12 mesi dalla data di acquisto; la data di scadenza esatta viene indicata insieme al codice. I distributori IP aderenti sono consultabili tramite l’app gratuita “Stazioni IP” oppure sul sito ufficiale ip.gruppoapi.com/ricerca-stazioni-servizio , cercando Buoni Virtuali SELF o SERVITO tra i metodi di pagamento. È possibile verificare in qualsiasi momento il credito residuo del Buono Carburante Virtuale IP tramite l’apposita sezione del sito ufficiale IP accessibile al link ip.gruppoapi.com/prodotti-e-servizi/buoni-carburante-elettronici . Il Buono Carburante IP non è rimborsabile, non è sostituibile, non è convertibile in denaro e non dà diritto a resto, neppure in caso di furto o smarrimento. Per i rifornimenti in modalità Servito e Self Post Pay, prima del rifornimento è necessario comunicare al gestore IP l’intenzione di pagare con il Buono Carburante Virtuale, inserendo sul POS il codice del buono e successivamente il PIN a 4 cifre. Per i rifornimenti in modalità Self Pre Pay, occorre seguire le istruzioni visualizzate sul display dell’accettatore presente nell’area di rifornimento. Il servizio clienti IP è disponibile tramite numero verde o tramite la sezione di contatto sul sito ufficiale del brand.",
+  "tagli": [
+   500,
+   1000,
+   2500,
+   5000,
+   10000,
+   25000,
+   50000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "IP-500",
+   "1000": "IP-1000",
+   "2500": "IP-2500",
+   "5000": "IP-5000",
+   "10000": "IP-10000",
+   "25000": "IP-25000",
+   "50000": "IP-50000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "ip.webp"
+ },
+ {
+  "sku": "IKEA",
+  "nome": "Ikea Carta Regalo",
+  "marchio": "Ikea",
+  "descrizione_breve": "IKEA è uno dei principali brand a livello globale nel settore dell’arredamento e dei complementi per la casa. Nei negozi IKEA e sul sito ufficiale è possibile trovare un’ampia gamma di prodotti per ogni ambiente, tra cui divani, letti, cucine, mobili, illuminazione e accessori, con soluzioni funzion…",
+  "descrizione": "IKEA è uno dei principali brand a livello globale nel settore dell’arredamento e dei complementi per la casa. Nei negozi IKEA e sul sito ufficiale è possibile trovare un’ampia gamma di prodotti per ogni ambiente, tra cui divani, letti, cucine, mobili, illuminazione e accessori, con soluzioni funzionali, di design e accessibili a tutti.",
+  "termini": "La IKEA Carta Regalo, anche definita gift card, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile presso tutti i negozi IKEA in Italia e online sul sito ufficiale ikea.it . Per utilizzare il voucher online è necessario inserire il codice di 19 cifre e il PIN di 4 cifre nell’apposito campo in fase di pagamento; nei negozi fisici è sufficiente presentare il codice in cassa. La carta regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile ed è cumulabile con altri voucher IKEA, oltre a poter essere utilizzata anche in combinazione con altri metodi di pagamento. La gift card è valida fino alla data di scadenza indicata nel voucher, generalmente pari a circa 12 mesi; alla scadenza il credito residuo non sarà più utilizzabile. Il buono acquisto non è nominativo, non è ricaricabile, non è convertibile in denaro e non è rimborsabile. In caso di smarrimento, furto o utilizzo improprio, il voucher non è sostituibile. Il saldo residuo può essere verificato presso i negozi IKEA oppure online. Per assistenza è possibile contattare il servizio clienti al numero verde 800 970909 oppure consultare il sito ufficiale ikea.it .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "IKEA-2500",
+   "5000": "IKEA-5000",
+   "10000": "IKEA-10000"
+  },
+  "pts_pct": 3.0,
+  "pts_base_pct": 2.4,
+  "livello_minimo": 0,
+  "immagine": "ikea.webp"
+ },
+ {
+  "sku": "JACK&JONES",
+  "nome": "Jack & Jones Gift Card",
+  "marchio": "Jack & Jones",
+  "descrizione_breve": "Jack & Jones è uno dei principali marchi nel mondo del denim e dell’abbigliamento casual, con oltre 30 anni di esperienza nella moda uomo. Il brand offre una vasta gamma di prodotti, tra cui jeans, capi casual, abbigliamento sportivo e accessori, combinando qualità, stile e comfort. Con l’introduzio…",
+  "descrizione": "Jack & Jones è uno dei principali marchi nel mondo del denim e dell’abbigliamento casual, con oltre 30 anni di esperienza nella moda uomo. Il brand offre una vasta gamma di prodotti, tra cui jeans, capi casual, abbigliamento sportivo e accessori, combinando qualità, stile e comfort. Con l’introduzione di JJXX, la linea dedicata al pubblico femminile, Jack & Jones amplia ulteriormente la propria offerta, proponendo collezioni moderne e versatili per uno stile urbano e contemporaneo.",
+  "termini": "La Jack & Jones Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile presso gli store fisici aderenti e online sul sito ufficiale jackjones.com . Per utilizzare il voucher in negozio è sufficiente presentare il codice alla cassa, dove verrà scansionato o inserito manualmente; online è necessario inserire il numero di 19 cifre e il PIN di 6 cifre nell’apposito campo in fase di pagamento selezionando l’opzione “Carta Regalo”. La gift card è utilizzabile in più soluzioni nei negozi fisici fino a esaurimento del credito disponibile, mentre per gli acquisti online è possibile utilizzare fino a un massimo di 4 voucher per singola transazione. Il buono regalo non è utilizzabile tramite l’app Jack & Jones. La carta regalo è valida fino alla data di scadenza indicata nel voucher, generalmente pari a circa 4 anni; alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. L’utilizzo del buono acquisto implica l’accettazione delle condizioni previste dal brand.",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "JACK&JONES-2500",
+   "5000": "JACK&JONES-5000",
+   "10000": "JACK&JONES-10000"
+  },
+  "pts_pct": 6.0,
+  "pts_base_pct": 4.8,
+  "livello_minimo": 0,
+  "immagine": "jack&jones.webp"
+ },
+ {
+  "sku": "LEGEA",
+  "nome": "Legea Gift Card",
+  "marchio": "Legea",
+  "descrizione_breve": "Legea è uno storico brand italiano specializzato in abbigliamento sportivo, sportswear e accessori per lo sport, con una lunga esperienza nel mondo del calcio e delle discipline di squadra. Il catalogo Legea comprende abbigliamento tecnico e casual, tute sportive, completi da calcio, maglie, pantalo…",
+  "descrizione": "Legea è uno storico brand italiano specializzato in abbigliamento sportivo, sportswear e accessori per lo sport, con una lunga esperienza nel mondo del calcio e delle discipline di squadra. Il catalogo Legea comprende abbigliamento tecnico e casual, tute sportive, completi da calcio, maglie, pantaloni, felpe, giacche, scarpe, borse, zaini e accessori dedicati a calcio, basket, pallavolo, fitness, nuoto e altre attività sportive. Le collezioni combinano qualità, comfort, funzionalità e design, con proposte pensate sia per atleti e squadre sia per chi cerca un look sportivo da indossare nel tempo libero. Presente da decenni nel panorama sportivo italiano e internazionale, Legea ha vestito club, federazioni e atleti professionisti, mantenendo al centro della propria offerta un ottimo rapporto tra qualità e prezzo. Sullo shop ufficiale legea.com è possibile trovare nuovi arrivi, best seller, abbigliamento sportivo uomo, donna e bambino, teamwear, accessori, offerte, promozioni e prodotti outlet.",
+  "termini": "La Legea Gift Card, nota anche come Carta Regalo Legea, buono regalo, voucher, buono acquisto o shopping card, è utilizzabile sullo shop ufficiale legea.com per acquistare tutti i prodotti disponibili a catalogo senza limitazioni, compresi articoli in offerta, promozione, saldo o outlet. Il buono può essere utilizzato per acquistare abbigliamento sportivo, tute, completi da calcio, scarpe, accessori e qualsiasi altro prodotto disponibile sul sito Legea. La Gift Card è scalabile e può quindi essere utilizzata in più ordini fino al completo esaurimento del credito disponibile. Più Gift Card Legea sono inoltre cumulabili tra loro all'interno dello stesso acquisto. Il valore del voucher può essere utilizzato anche per il pagamento delle spese di spedizione qualora l'ordine non raggiunga l'importo minimo previsto per la spedizione gratuita. Qualora il credito disponibile non fosse sufficiente a coprire l'intero valore dell'ordine, la differenza può essere integrata utilizzando uno degli altri metodi di pagamento accettati da Legea. La Gift Card ha una validità di circa 12 mesi dalla data di emissione; la data di scadenza esatta è riportata insieme al codice all'interno del voucher ricevuto. Decorso il periodo di validità, l'eventuale credito residuo non potrà più essere utilizzato né rimborsato. La Carta Regalo non è convertibile in denaro, non è ricaricabile e non dà diritto a interessi. In caso di smarrimento, furto, comunicazione del codice a terzi o utilizzo improprio, il voucher non potrà essere sostituito o rimborsato. Per maggiori informazioni sui prodotti, sulle promozioni e sulle condizioni di acquisto è possibile consultare il sito ufficiale legea.com .",
+  "tagli": [],
+  "variabile": {
+   "min": 1,
+   "max": 200000
+  },
+  "codici_prodotto": {
+   "variabile": "LEGEA-VAR"
+  },
+  "pts_pct": 12.5,
+  "pts_base_pct": 10.0,
+  "livello_minimo": 0,
+  "immagine": "legea.webp"
+ },
+ {
+  "sku": "MD",
+  "nome": "MD Gift Card",
+  "marchio": "MD",
+  "descrizione_breve": "MD è uno dei principali operatori della grande distribuzione italiana, con una rete capillare di punti vendita su tutto il territorio nazionale. L’insegna offre ogni giorno prodotti di qualità a prezzi competitivi, con un assortimento ampio che spazia dai beni alimentari ai prodotti per la casa, ren…",
+  "descrizione": "MD è uno dei principali operatori della grande distribuzione italiana, con una rete capillare di punti vendita su tutto il territorio nazionale. L’insegna offre ogni giorno prodotti di qualità a prezzi competitivi, con un assortimento ampio che spazia dai beni alimentari ai prodotti per la casa, rendendo la spesa quotidiana conveniente e accessibile.",
+  "termini": "La MD Gift Card, anche definita carta regalo, buono regalo o voucher digitale, è un credito prepagato utilizzabile presso i punti vendita MD aderenti e online sul sito ufficiale webstore.mdspa.it . È possibile consultare l’elenco dei negozi partecipanti sul sito mdspa.it/negozi . Il codice della gift card può essere utilizzato caricandolo sull’App MD e mostrandolo in cassa al momento del pagamento oppure inserendolo direttamente in fase di checkout per gli acquisti online nella sezione dedicata ai codici promo o gift card. Il buono regalo è cumulabile con altri voucher MD ed è scalabile, quindi può essere utilizzato in più soluzioni fino a esaurimento del credito disponibile. La carta regalo è utilizzabile fino alla data di scadenza indicata nel voucher, generalmente pari a circa 12 mesi; alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Non può essere utilizzato per acquistare altre gift card. Il saldo della carta può essere verificato presso i punti vendita aderenti mostrando il codice in cassa oppure tramite l’app MD. Per maggiori informazioni è possibile consultare il sito ufficiale mdspa.it .",
+  "tagli": [
+   1000,
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "MD-1000",
+   "2500": "MD-2500",
+   "5000": "MD-5000",
+   "10000": "MD-10000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "md.webp"
+ },
+ {
+  "sku": "MANGROVIA",
+  "nome": "Mangrovia Gift Card",
+  "marchio": "Mangrovia",
+  "descrizione_breve": "Mangrovia è uno shop online specializzato in prodotti sostenibili ed eco-friendly per la cura della persona e della casa. Offre un’ampia selezione di alternative senza plastica, naturali e vegan, tra cui detergenti ecologici, prodotti per l’igiene personale, accessori riutilizzabili e soluzioni per …",
+  "descrizione": "Mangrovia è uno shop online specializzato in prodotti sostenibili ed eco-friendly per la cura della persona e della casa. Offre un’ampia selezione di alternative senza plastica, naturali e vegan, tra cui detergenti ecologici, prodotti per l’igiene personale, accessori riutilizzabili e soluzioni per ridurre l’impatto ambientale nella vita quotidiana. Mangrovia rappresenta una scelta consapevole per chi desidera acquistare prodotti di qualità rispettando il pianeta.",
+  "termini": "La Mangrovia Gift Card, anche definita carta regalo, buono regalo o voucher digitale, è utilizzabile esclusivamente sul sito ufficiale mangroviashop.com per acquistare prodotti presenti nello shop online. Il codice del voucher deve essere inserito in fase di checkout per completare il pagamento. Il buono regalo è utilizzabile sull’intero catalogo prodotti, inclusi articoli in promozione o scontati, ed è valido anche per il pagamento delle spese di spedizione. La gift card è cumulabile con altri voucher senza limitazioni per singola transazione ed è scalabile, quindi può essere utilizzata in più soluzioni fino a esaurimento del credito disponibile. Le eventuali spese di spedizione sono calcolate sul totale del carrello prima dell’applicazione del buono e possono essere gratuite al superamento della soglia prevista dal sito. La carta regalo è utilizzabile fino alla data di scadenza indicata nel voucher, generalmente pari a circa 12 mesi dalla data di acquisto; alla scadenza il credito residuo non sarà più utilizzabile. Il buono regalo non è ricaricabile, non è convertibile in denaro e non è rimborsabile. Non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Il voucher può essere utilizzato da chiunque sia in possesso del codice. Per maggiori informazioni è possibile consultare il sito ufficiale mangroviashop.com .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "MANGROVIA-2500",
+   "5000": "MANGROVIA-5000",
+   "10000": "MANGROVIA-10000"
+  },
+  "pts_pct": 3.5,
+  "pts_base_pct": 2.8,
+  "livello_minimo": 0,
+  "immagine": "mangrovia.webp"
+ },
+ {
+  "sku": "MEGAMARK",
+  "nome": "Megamark Gift Card",
+  "marchio": "Megamark",
+  "descrizione_breve": "Il Gruppo Megamark è una delle principali realtà della Grande Distribuzione Organizzata (GDO) del Sud Italia, con oltre 500 supermercati diretti e affiliati distribuiti tra Puglia, Campania, Molise, Basilicata e Calabria. Del Gruppo fanno parte diverse insegne dedicate alla spesa quotidiana, tra cui…",
+  "descrizione": "Il Gruppo Megamark è una delle principali realtà della Grande Distribuzione Organizzata (GDO) del Sud Italia, con oltre 500 supermercati diretti e affiliati distribuiti tra Puglia, Campania, Molise, Basilicata e Calabria. Del Gruppo fanno parte diverse insegne dedicate alla spesa quotidiana, tra cui i Superstore Famila, gli ipermercati Iperfamila, i supermercati DOK, Sole 365, Ottimo e i punti vendita di prossimità A&O. L'offerta comprende un vasto assortimento di prodotti alimentari e non alimentari, tra cui frutta e verdura, carne, pesce, salumi e formaggi, gastronomia, prodotti da forno, alimenti confezionati, prodotti per la casa, l'igiene e la cura della persona. Associato al Gruppo Selex dal 1996, Megamark dedica particolare attenzione alla freschezza dei prodotti, alle eccellenze agroalimentari del territorio, alla convenienza e alla qualità del servizio, offrendo soluzioni di spesa adatte alle esigenze quotidiane di persone e famiglie, attraverso differenti format distributivi, dai negozi di quartiere ai grandi supermercati e ipermercati.",
+  "termini": "La Megamark Gift Card, nota anche come Carta Regalo Megamark, buono regalo, voucher, buono spesa o buono acquisto, è un titolo di legittimazione e non costituisce una carta di credito. La Gift Card è utilizzabile esclusivamente presso i supermercati e ipermercati aderenti delle insegne DOK, A&O, Famila, Iperfamila e Sole 365 del Sud Italia, ad esclusione della Sicilia, che accettano la Gift Card ed espongono il relativo materiale informativo. Per individuare il supermercato più vicino in cui utilizzare il buono è possibile consultare l' elenco ufficiale dei punti vendita Megamark aderenti . La Gift Card può essere utilizzata per acquistare prodotti alimentari e non alimentari disponibili presso i punti vendita aderenti, ad eccezione delle ricariche telefoniche. Per utilizzare il buono è sufficiente presentare il voucher in cassa al momento del pagamento. Le Gift Card Megamark sono cumulabili tra loro e possono quindi essere utilizzate congiuntamente per effettuare un unico acquisto. La Carta Regalo è inoltre scalabile e può essere utilizzata in più transazioni fino al completo esaurimento del credito disponibile o alla data di scadenza. In caso di utilizzo parziale, il credito residuo rimarrà disponibile sulla Gift Card e potrà essere utilizzato per acquisti successivi. Non è consentito utilizzare la Gift Card congiuntamente ai buoni pasto per il pagamento della stessa spesa. Il saldo residuo della Carta Regalo può essere verificato rivolgendosi al personale di uno qualsiasi dei punti vendita aderenti all'iniziativa. La Gift Card ha una validità di circa 12 mesi; la data di scadenza esatta è riportata insieme al codice all'interno del voucher ricevuto e deve essere verificata prima dell'utilizzo. Decorso il periodo di validità, l'eventuale credito residuo non potrà più essere utilizzato. Il credito disponibile non è convertibile in denaro contante. La Carta Regalo deve essere custodita con cura e non potrà essere sostituita in caso di furto, smarrimento o danneggiamento. Per maggiori informazioni sulle modalità di utilizzo e sui supermercati aderenti è possibile consultare il sito ufficiale megamark.it .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "MEGAMARK-2500",
+   "5000": "MEGAMARK-5000",
+   "10000": "MEGAMARK-10000"
+  },
+  "pts_pct": 2.5,
+  "pts_base_pct": 2.0,
+  "livello_minimo": 0,
+  "immagine": "megamark.webp"
+ },
+ {
+  "sku": "NETFLIX",
+  "nome": "Netflix Gift Card",
+  "marchio": "Netflix",
+  "descrizione_breve": "Netflix è una delle principali piattaforme di streaming al mondo, che offre film, serie TV, documentari e contenuti originali per tutte le età e per tutti i gusti. Grazie a Netflix puoi guardare i tuoi contenuti preferiti quando vuoi, senza pubblicità e su qualsiasi dispositivo, dalla TV allo smartp…",
+  "descrizione": "Netflix è una delle principali piattaforme di streaming al mondo, che offre film, serie TV, documentari e contenuti originali per tutte le età e per tutti i gusti. Grazie a Netflix puoi guardare i tuoi contenuti preferiti quando vuoi, senza pubblicità e su qualsiasi dispositivo, dalla TV allo smartphone, dal tablet al computer.",
+  "termini": "La Netflix Gift Card, anche definita carta regalo, buono regalo o voucher digitale, consente di pagare un abbonamento Netflix oppure di attivare un nuovo account Netflix. Il codice della gift card può essere riscattato collegandosi al sito netflix.com/codice e inserendo il codice ricevuto; l’intero valore del voucher verrà accreditato sull’account Netflix al momento del riscatto e utilizzato per coprire il costo del piano di abbonamento disponibile. Il buono regalo può essere utilizzato esclusivamente nei paesi in cui il servizio Netflix è offerto in Euro e richiede un account Netflix; per sottoscrivere un abbonamento è necessario avere almeno 18 anni o la maggiore età prevista dalle normative locali. Il credito della carta regalo è utilizzabile solo per servizi Netflix e non per altri prodotti o servizi. La gift card non è rimborsabile, non è convertibile in denaro e non è ricaricabile, salvo quanto previsto dalle normative vigenti. Il voucher non è rivendibile e non è sostituibile in caso di smarrimento, furto o utilizzo non autorizzato. La Netflix Gift Card non ha scadenza. Le carte sono emesse da Netflix Services Italy S.r.l. e si applicano le condizioni ufficiali disponibili su netflix.com/condizionicarta .",
+  "tagli": [
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "NETFLIX-2500",
+   "5000": "NETFLIX-5000"
+  },
+  "pts_pct": 1.75,
+  "pts_base_pct": 1.4,
+  "livello_minimo": 0,
+  "immagine": "netflix.webp"
+ },
+ {
+  "sku": "NUTRIBEES",
+  "nome": "Nutribees Gift Card",
+  "marchio": "Nutribees",
+  "descrizione_breve": "Nutribees è il primo servizio italiano specializzato nella consegna di piatti pronti di qualità tramite box settimanali. Dal 2017 aiuta chi ha poco tempo o non ama cucinare a seguire un’alimentazione equilibrata senza rinunciare al gusto. L’esperienza inizia con un test nutrizionale gratuito che, gr…",
+  "descrizione": "Nutribees è il primo servizio italiano specializzato nella consegna di piatti pronti di qualità tramite box settimanali. Dal 2017 aiuta chi ha poco tempo o non ama cucinare a seguire un’alimentazione equilibrata senza rinunciare al gusto. L’esperienza inizia con un test nutrizionale gratuito che, grazie a un algoritmo dedicato, suggerisce i piatti più adatti in base ad abitudini alimentari e obiettivi personali. Ogni settimana sono disponibili oltre 50 ricette preparate da Executive Chef utilizzando ingredienti selezionati e nel rispetto della stagionalità. Il catalogo comprende piatti bilanciati, proposte fitness, ricette vegetariane, opzioni gourmet e menù pensati per differenti esigenze alimentari.",
+  "termini": "La Nutribees Gift Card, conosciuta anche come carta regalo, buono regalo, voucher, buono acquisto o codice sconto, consente di acquistare i prodotti disponibili su nutribees.com , ad esclusione degli articoli in offerta o promozione. Le Gift Card non sono cumulabili tra loro e non sono scalabili, pertanto devono essere utilizzate in un’unica soluzione. Il buono è utilizzabile sia per ordini singoli sia per piani settimanali. Per utilizzarlo è sufficiente accedere a Nutribees, selezionare il numero di piatti desiderati, scegliere il Piano Settimanale oppure l’Ordine Singolo e inserire il codice nella sezione dedicata ai codici sconto durante il checkout. Se il valore del voucher copre interamente l’importo dell’ordine non verrà addebitato alcun costo aggiuntivo; diversamente è possibile integrare con gli altri metodi di pagamento accettati. Il buono ha una validità di circa 12 mesi e la data di scadenza esatta è riportata insieme al codice ricevuto dopo l’acquisto. Alla scadenza il credito residuo non utilizzato non sarà rimborsabile né sostituibile. La Gift Card non è ricaricabile, non è convertibile in denaro, non dà diritto a resto e non matura interessi. In caso di smarrimento, furto, mancato utilizzo, utilizzo improprio o danneggiamento non è prevista sostituzione né rimborso.",
+  "tagli": [
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "NUTRIBEES-2500",
+   "5000": "NUTRIBEES-5000"
+  },
+  "pts_pct": 12.5,
+  "pts_base_pct": 10.0,
+  "livello_minimo": 0,
+  "immagine": "nutribees.webp"
+ },
+ {
+  "sku": "OCTOPUSENERGY",
+  "nome": "Octopus Energy Buono Regalo",
+  "marchio": "Octopus Energy",
+  "descrizione_breve": "Octopus Energy è una compagnia energetica nata nel 2016 con la missione di rendere l’energia rinnovabile accessibile a tutti grazie all’uso della tecnologia. Oggi fornisce energia pulita a oltre 10 milioni di clienti nel mondo. Attiva in Italia dal 2022, Octopus propone tariffe luce e gas a prezzi c…",
+  "descrizione": "Octopus Energy è una compagnia energetica nata nel 2016 con la missione di rendere l’energia rinnovabile accessibile a tutti grazie all’uso della tecnologia. Oggi fornisce energia pulita a oltre 10 milioni di clienti nel mondo. Attiva in Italia dal 2022, Octopus propone tariffe luce e gas a prezzi competitivi anche nel lungo periodo. Uno degli elementi distintivi di Octopus Energy è il servizio clienti altamente qualificato, valutato 4,9 su 5 su Trustpilot. L’obiettivo dell’azienda è rendere l’energia pulita accessibile a tutti, promuovendo una transizione energetica equa e accelerando la decarbonizzazione attraverso soluzioni innovative come comunità energetiche, pompe di calore e sistemi di flessibilità.",
+  "termini": "Il Buono Regalo Octopus Energy, ovvero una Carta Regalo, Voucher, Buono Sconto, Carta Prepagata o Codice Acquisto, è un credito utilizzabile per il pagamento della bolletta luce o gas di Octopus Energy. Per utilizzare la Gift Card Octopus Energy, il codice ricevuto deve essere inserito nella propria area personale sul sito ufficiale octopusenergy.it . L’importo del Voucher Octopus Energy viene scalato automaticamente dalla prima bolletta utile. Il Buono Spesa Octopus Energy è utilizzabile esclusivamente per ridurre l’importo delle bollette luce o gas e non è convertibile in denaro, né dà diritto a resto. La Carta Regalo Octopus Energy ha una validità di circa 12 mesi (la data di scadenza esatta viene mostrata insieme al codice). Il Buono Regalo Octopus Energy è cumulabile con altri buoni e non è utilizzabile per servizi diversi dalla fornitura energetica.",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "OCTOPUSENERGY-2500",
+   "5000": "OCTOPUSENERGY-5000",
+   "10000": "OCTOPUSENERGY-10000"
+  },
+  "pts_pct": 2.5,
+  "pts_base_pct": 2.0,
+  "livello_minimo": 0,
+  "immagine": "octopusenergy.webp"
+ },
+ {
+  "sku": "PAYPAL",
+  "nome": "PayPal Instant Top-Up",
+  "marchio": "PayPal",
+  "descrizione_breve": "PayPal è una delle principali piattaforme di pagamento digitali al mondo, utilizzata per inviare e ricevere denaro in modo rapido e sicuro. PayPal Instant Top-Up consente di ricaricare il proprio account PayPal in pochi minuti, offrendo un’esperienza semplice e immediata direttamente online.",
+  "descrizione": "PayPal è una delle principali piattaforme di pagamento digitali al mondo, utilizzata per inviare e ricevere denaro in modo rapido e sicuro. PayPal Instant Top-Up consente di ricaricare il proprio account PayPal in pochi minuti, offrendo un’esperienza semplice e immediata direttamente online.",
+  "termini": "PayPal Instant Top-Up, anche definito voucher ricarica, top-up digitale o credito prepagato, è un servizio che consente di aggiungere fondi direttamente al proprio account PayPal tramite un link di riscatto. Per utilizzare il servizio è necessario inserire correttamente l’indirizzo email associato al proprio account PayPal all’interno della pagina di redemption; una volta completata la procedura, il credito viene accreditato generalmente entro pochi minuti. In caso di account PayPal attivo, l’utente riceverà una conferma via email dell’avvenuto accredito; se l’account non è attivo, verranno fornite istruzioni per la registrazione e il successivo utilizzo del credito. Il servizio ha una validità limitata, generalmente pari a circa 3 mesi dalla data di emissione; la data di scadenza esatta è indicata nel voucher ricevuto dopo l’acquisto. Decorso tale termine non sarà più possibile riscattare il credito. Il valore del PayPal Instant Top-Up include un costo di gestione pari al 10% già incluso nel prezzo del prodotto; pertanto l’importo effettivamente accreditato sul conto PayPal sarà inferiore al valore nominale acquistato. Una volta inseriti i dati, non è possibile modificarli: l’inserimento di informazioni errate può comportare ritardi o la perdita definitiva dei fondi. In caso di rifiuto della transazione da parte del sistema PayPal, non sarà possibile trasferire il credito su un altro account. Il servizio non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di errore, smarrimento o utilizzo improprio. Utilizzando il servizio, l’utente autorizza la condivisione dei dati necessari (come email e/o numero di telefono) con PayPal esclusivamente per l’esecuzione della transazione. L’utilizzo implica l’accettazione delle condizioni del servizio disponibili su paypal.com .",
+  "tagli": [
+   2500,
+   5000,
+   10000,
+   25000,
+   50000,
+   100000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "PAYPAL-2500",
+   "5000": "PAYPAL-5000",
+   "10000": "PAYPAL-10000",
+   "25000": "PAYPAL-25000",
+   "50000": "PAYPAL-50000",
+   "100000": "PAYPAL-100000"
+  },
+  "pts_pct": 0.5,
+  "pts_base_pct": 0.25,
+  "livello_minimo": 0,
+  "immagine": "paypal.webp"
+ },
+ {
+  "sku": "PELLEGRINIFOOD",
+  "nome": "Pellegrini Buono Regalo Digitale Food",
+  "marchio": "Pellegrini",
+  "descrizione_breve": "Il Pellegrini Buono Regalo Digitale Food è un voucher pensato per l’acquisto di prodotti alimentari presso supermercati e negozi convenzionati. Grazie alla rete di partner aderenti al circuito Pellegrini, consente di fare la spesa in modo semplice e flessibile presso numerosi punti vendita fisici e,…",
+  "descrizione": "Il Pellegrini Buono Regalo Digitale Food è un voucher pensato per l’acquisto di prodotti alimentari presso supermercati e negozi convenzionati. Grazie alla rete di partner aderenti al circuito Pellegrini, consente di fare la spesa in modo semplice e flessibile presso numerosi punti vendita fisici e, in alcuni casi, anche tramite partner online.",
+  "termini": "Il Pellegrini Buono Regalo Digitale Food è un voucher utilizzabile per acquistare prodotti alimentari presso i punti vendita convenzionati aderenti al circuito Pellegrini. È possibile consultare l’elenco aggiornato dei negozi tramite il sito ufficiale trovalocali.welfarepellegrini.it selezionando la categoria “Supermercati” e \"Pubblici Esercizi\". Per utilizzare il buono è sufficiente presentarlo in cassa al momento del pagamento. Alcuni punti vendita potrebbero richiedere la stampa del voucher prima dell’utilizzo. Il buono viene letto tramite il barcode presente sul voucher e viene automaticamente validato al momento dell’incasso. Il voucher è cumulabile con altri buoni Pellegrini nella stessa transazione ma deve essere utilizzato per l’intero valore, non essendo previsto il resto. La validità è di circa 12 mesi e la data di scadenza esatta è indicata sul buono. Alla scadenza il voucher non sarà più utilizzabile. In alcuni casi il buono deve essere convertito nelle Gift Card dei partner aderenti (per esempio Esselunga e Carrefour) tramite la pagina dedicata del circuito Pellegrini: public.welfarepellegrini.it/Pages/Public/buonofood.aspx . Una volta effettuata la conversione, il buono originale risulterà utilizzato e verrà emesso un nuovo voucher del brand selezionato, soggetto alle condizioni e alla scadenza previste dal relativo partner. L'emissione del nuovo voucher può richiedere 24 ore e comunque non oltre i 15 giorni lavorativi. Il buono non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento o utilizzo improprio.",
+  "tagli": [
+   1000,
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "PELLEGRINIFOOD-1000",
+   "2500": "PELLEGRINIFOOD-2500",
+   "5000": "PELLEGRINIFOOD-5000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "pellegrinifood.webp"
+ },
+ {
+  "sku": "PLAYSTATION",
+  "nome": "PlayStation Gift Card",
+  "marchio": "PlayStation",
+  "descrizione_breve": "PlayStation è uno dei brand più conosciuti al mondo nel settore dei videogiochi e dell'intrattenimento digitale. Attraverso PlayStation Store, lo store digitale ufficiale accessibile da console PlayStation, web e PlayStation App, offre migliaia di giochi digitali per PS5, PS5 Pro e PS4, dai grandi t…",
+  "descrizione": "PlayStation è uno dei brand più conosciuti al mondo nel settore dei videogiochi e dell'intrattenimento digitale. Attraverso PlayStation Store, lo store digitale ufficiale accessibile da console PlayStation, web e PlayStation App, offre migliaia di giochi digitali per PS5, PS5 Pro e PS4, dai grandi titoli AAA ai giochi indie, oltre a contenuti aggiuntivi, DLC, valuta virtuale, pass stagionali, preordini e abbonamenti PlayStation Plus. Il catalogo viene costantemente aggiornato con nuovi giochi, espansioni, contenuti digitali, offerte e promozioni, permettendo a ogni gamer di scegliere come ampliare la propria esperienza PlayStation.",
+  "termini": "La PlayStation Gift Card, nota anche come Carta Regalo PlayStation, buono regalo, voucher, codice prepagato o ricarica PlayStation Store, consente di aggiungere credito al portafoglio del proprio account PlayStation e utilizzarlo per acquistare i contenuti digitali disponibili su PlayStation Store. Il credito può essere utilizzato per acquistare giochi digitali per PS5, PS5 Pro e PS4, contenuti aggiuntivi e DLC, valuta virtuale e crediti di gioco come V-Bucks, punti EA SPORTS FC e punti Call of Duty, pass stagionali, preordini digitali e abbonamenti come PlayStation Plus, compresi i prodotti disponibili in offerta o promozione. La Gift Card è destinata esclusivamente ai contenuti digitali acquistabili su PlayStation Store e non può essere utilizzata per acquistare console, accessori, prodotti fisici o merchandising PlayStation Gear. Per utilizzare la Carta Regalo è necessario disporre di un account PlayStation registrato nello stesso Paese o nella stessa regione di validità del codice e di una connessione a Internet; i codici destinati al mercato italiano devono pertanto essere riscattati su un account PlayStation compatibile con la relativa regione. Il codice può essere riscattato tramite PlayStation Store da browser accedendo al proprio profilo e selezionando “Riscatta codice”, direttamente da una console PS5 o PS4 oppure tramite PlayStation App; è quindi sufficiente inserire il codice di 12 cifre e seguire le istruzioni visualizzate per aggiungere il relativo credito al portafoglio dell'account. È inoltre possibile selezionare “Riscatta codici e carte regalo” durante il pagamento di un acquisto compatibile su PlayStation Store. Una volta riscattato, il credito viene associato all'account PlayStation utilizzato e non è possibile trasferire fondi o contenuti tra account; è quindi importante verificare di aver effettuato l'accesso all'account corretto prima di confermare il riscatto. Il saldo disponibile nel portafoglio può essere verificato accedendo al proprio account e alla sezione dedicata alla gestione dei pagamenti su PlayStation Store. Per alcuni servizi in abbonamento possono essere applicate condizioni aggiuntive e, ove previsto, potrebbe essere richiesto un metodo di pagamento valido associato all'account; è consigliabile verificare le condizioni dell'abbonamento, compreso l'eventuale rinnovo automatico. Il codice della Gift Card deve essere custodito con cura e non condiviso con terzi; prima del riscatto è inoltre necessario verificare l'eventuale data di scadenza riportata sul voucher. Per maggiori informazioni e per consultare le istruzioni aggiornate è possibile fare riferimento alla pagina ufficiale delle Gift Card PlayStation ( playstation.com/it-it/playstation-gift-cards/) e alla guida ufficiale per riscattare i codici PlayStation Store ( playstation.com/it-it/support/store/redeem-ps-store-voucher-code/ ).",
+  "tagli": [
+   1000,
+   2000,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "PLAYSTATION-1000",
+   "2000": "PLAYSTATION-2000",
+   "5000": "PLAYSTATION-5000",
+   "10000": "PLAYSTATION-10000"
+  },
+  "pts_pct": 3.15,
+  "pts_base_pct": 2.52,
+  "livello_minimo": 0,
+  "immagine": "playstation.webp"
+ },
+ {
+  "sku": "PRIMARK",
+  "nome": "Primark Gift Card",
+  "marchio": "Primark",
+  "descrizione_breve": "Primark è uno dei principali retailer internazionali di moda e lifestyle, conosciuto per offrire abbigliamento, calzature, accessori, prodotti beauty e articoli per la casa a prezzi accessibili. Con collezioni sempre aggiornate e un eccellente rapporto qualità-prezzo, Primark è il punto di riferimen…",
+  "descrizione": "Primark è uno dei principali retailer internazionali di moda e lifestyle, conosciuto per offrire abbigliamento, calzature, accessori, prodotti beauty e articoli per la casa a prezzi accessibili. Con collezioni sempre aggiornate e un eccellente rapporto qualità-prezzo, Primark è il punto di riferimento per chi desidera seguire le ultime tendenze senza rinunciare alla convenienza.",
+  "termini": "La Primark Gift Card, nota anche come carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile esclusivamente presso i punti vendita Primark aderenti presenti in Italia. Il voucher è utilizzabile in una o più soluzioni fino a completo esaurimento del credito disponibile e il saldo residuo può essere impiegato per acquisti successivi. La Gift Card può essere utilizzata per acquistare tutti i prodotti disponibili nei negozi Primark, ad esclusione degli acquisti effettuati tramite distributori automatici. La carta regalo non è cumulabile con altre Gift Card Primark all'interno della stessa transazione, non è ricaricabile, non è convertibile in denaro e non può essere scambiata con altri buoni acquisto, salvo quanto previsto dalla normativa vigente. La Gift Card ha una validità di circa 24 mesi dall'ultimo utilizzo o dall'ultima richiesta di verifica del saldo; la data esatta di scadenza è consultabile verificando il saldo della carta. Trascorso tale periodo, l'eventuale credito residuo non sarà più utilizzabile né rimborsabile. In caso di smarrimento, furto, danneggiamento o utilizzo improprio, Primark non potrà bloccare, sostituire o rimborsare la carta regalo. È possibile verificare il saldo residuo e consultare l'elenco dei punti vendita aderenti sul sito primark.com/it-it/saldo-carta-regalo . L'utilizzo del voucher implica l'accettazione delle condizioni generali disponibili su primark.com/it-it/termini-di-utilizzo .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "PRIMARK-2500",
+   "5000": "PRIMARK-5000",
+   "10000": "PRIMARK-10000"
+  },
+  "pts_pct": 4.5,
+  "pts_base_pct": 3.6,
+  "livello_minimo": 0,
+  "immagine": "primark.webp"
+ },
+ {
+  "sku": "Q8",
+  "nome": "Q8 Ticketfuel",
+  "marchio": "Q8",
+  "descrizione_breve": "Q8 è uno dei principali operatori nel settore dei carburanti in Italia, con una rete capillare di stazioni di servizio distribuite su tutto il territorio nazionale, incluse le stazioni Q8 e Q8easy. Grazie al Q8 Ticketfuel è possibile effettuare rifornimento in modo semplice e digitale, utilizzando u…",
+  "descrizione": "Q8 è uno dei principali operatori nel settore dei carburanti in Italia, con una rete capillare di stazioni di servizio distribuite su tutto il territorio nazionale, incluse le stazioni Q8 e Q8easy. Grazie al Q8 Ticketfuel è possibile effettuare rifornimento in modo semplice e digitale, utilizzando un buono carburante pratico e flessibile, ideale per privati e aziende.",
+  "termini": "Il Q8 Ticketfuel è un buono carburante digitale utilizzabile presso le stazioni di servizio Q8 abilitate, incluse le stazioni Q8easy. È possibile consultare l’elenco aggiornato dei punti vendita aderenti tramite il sito ufficiale www.q8.it/geolocalizzatore/cartissima . Il Voucher Q8 consente l’acquisto di carburante tramite codice digitale e può essere utilizzato sia in modalità servito, comunicando il codice al gestore per l’inserimento sul POS, sia in modalità self service selezionando l’opzione “utilizza codice” e inserendolo nell’accettatore. La Carta Carburante Q8 ha una validità di circa 12 mesi dalla data di emissione; la scadenza esatta è indicata insieme al codice. Il credito è utilizzabile anche in più rifornimenti fino a esaurimento del saldo e può essere speso presso stazioni di servizio diverse. Il credito residuo viene indicato sullo scontrino al termine di ogni erogazione. Il Buono Carburante Q8 è cumulabile secondo le modalità accettate dal punto vendita. Il buono non è convertibile in denaro, non dà diritto a resto e non è rimborsabile in nessun caso, neppure per eventuale credito residuo. In caso di smarrimento, uso improprio o mancato utilizzo entro la scadenza, il codice non è sostituibile.",
+  "tagli": [
+   1000,
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "Q8-1000",
+   "2500": "Q8-2500",
+   "5000": "Q8-5000",
+   "10000": "Q8-10000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "q8.webp"
+ },
+ {
+  "sku": "REDCARE",
+  "nome": "Redcare Gift Card",
+  "marchio": "Redcare",
+  "descrizione_breve": "Redcare è una piattaforma online specializzata nella vendita di prodotti per la salute, il benessere e la bellezza, pensata per offrire un’ampia scelta e prezzi competitivi. L’assortimento comprende farmaci da banco, cosmesi farmaceutica di alta qualità, marchi beauty selezionati e profumi esclusivi…",
+  "descrizione": "Redcare è una piattaforma online specializzata nella vendita di prodotti per la salute, il benessere e la bellezza, pensata per offrire un’ampia scelta e prezzi competitivi. L’assortimento comprende farmaci da banco, cosmesi farmaceutica di alta qualità, marchi beauty selezionati e profumi esclusivi, acquistabili in qualsiasi momento con consegna sicura e veloce direttamente a domicilio. Redcare pone grande attenzione anche al servizio clienti, offrendo supporto e consulenza farmaceutica dedicata per accompagnare gli utenti nelle loro scelte di acquisto.",
+  "termini": "La Redcare Gift Card, anche indicata come Carta Regalo, Voucher, Buono Regalo, Buono Acquisto, Shopping Card o Codice Sconto, consente di acquistare prodotti disponibili sul sito ufficiale redcare.it , ad esclusione degli alimenti per neonati e bambini. La Gift Card Redcare è utilizzabile in combinazione con offerte e promozioni attive sul sito. I Buoni Regalo Redcare sono cumulabili tra loro fino a un massimo di 2 per ordine e devono essere utilizzati in un’unica soluzione, non essendo scalabili. Le spese di spedizione non possono essere pagate con la Gift Card Redcare; la spedizione è gratuita per ordini superiori a €23,99, calcolati al netto dell’utilizzo delle Gift Card. La Carta Regalo Redcare ha una validità di circa 12 mesi dalla data di acquisto; la data di scadenza esatta viene mostrata insieme al codice. Al termine della validità, il Voucher Redcare diventa automaticamente inutilizzabile e non è rimborsabile né sostituibile. Qualora l’importo del Buono Acquisto Redcare non sia sufficiente a coprire il totale dell’ordine, è possibile integrare il pagamento con altri metodi accettati dal venditore. La Gift Card Redcare non è convertibile in denaro, non dà diritto a resto, non è ricaricabile e non matura interessi. Il Buono Regalo Redcare non dà diritto ad alcun rimborso, totale o parziale, né a sostituzione in caso di mancato utilizzo, scadenza, furto, smarrimento, uso improprio o danneggiamento, e non può essere bloccato.",
+  "tagli": [
+   2500,
+   5000,
+   7500,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "REDCARE-2500",
+   "5000": "REDCARE-5000",
+   "7500": "REDCARE-7500",
+   "10000": "REDCARE-10000"
+  },
+  "pts_pct": 5.0,
+  "pts_base_pct": 4.0,
+  "livello_minimo": 0,
+  "immagine": "redcare.webp"
+ },
+ {
+  "sku": "RISTOBOX",
+  "nome": "Ristobox Gift Card",
+  "marchio": "Ristobox",
+  "descrizione_breve": "Ristobox è una piattaforma che permette di ricevere direttamente a casa piatti creati da alcuni dei migliori chef e ristoranti italiani. Attraverso un’ampia selezione di box gastronomiche, è possibile vivere esperienze culinarie uniche, dalle ricette della tradizione italiana alle proposte più creat…",
+  "descrizione": "Ristobox è una piattaforma che permette di ricevere direttamente a casa piatti creati da alcuni dei migliori chef e ristoranti italiani. Attraverso un’ampia selezione di box gastronomiche, è possibile vivere esperienze culinarie uniche, dalle ricette della tradizione italiana alle proposte più creative e internazionali. Ogni box contiene piatti pronti da assemblare in pochi minuti, accompagnati da istruzioni e video-ricette, per ricreare a casa un’esperienza da ristorante. Tra i partner figurano chef e realtà di eccellenza come Trapizzino, Joe Bastianich, Diego Vitagliano, Roscioli e molti altri.",
+  "termini": "La Ristobox Gift Card è un voucher digitale utilizzabile sul sito ufficiale ristoboxitalia.com per l’acquisto delle box gastronomiche disponibili sulla piattaforma. Per utilizzare il codice è sufficiente inserirlo nella sezione dedicata ai buoni regalo durante il checkout. Il buono è utilizzabile anche in più soluzioni fino a esaurimento del credito ed è valido anche in combinazione con eventuali offerte o promozioni attive sul sito. Le spese di spedizione possono essere pagate utilizzando il credito della Gift Card. La Carta Regalo Ristobox non è cumulabile con altri voucher e ha una validità di circa 12 mesi; la data di scadenza esatta viene indicata insieme al codice. Il buono non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, uso improprio o mancato utilizzo entro i termini previsti.",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "RISTOBOX-2500",
+   "5000": "RISTOBOX-5000",
+   "10000": "RISTOBOX-10000"
+  },
+  "pts_pct": 15.0,
+  "pts_base_pct": 12.0,
+  "livello_minimo": 0,
+  "immagine": "ristobox.webp"
+ },
+ {
+  "sku": "RITUALS",
+  "nome": "Rituals Gift Card",
+  "marchio": "Rituals",
+  "descrizione_breve": "Rituals è un brand internazionale specializzato in prodotti per il benessere della persona e della casa, ispirati alle antiche tradizioni orientali. Offre un’ampia gamma di articoli per la cura del corpo, skincare, profumi per ambiente e accessori, trasformando i gesti quotidiani in momenti di relax…",
+  "descrizione": "Rituals è un brand internazionale specializzato in prodotti per il benessere della persona e della casa, ispirati alle antiche tradizioni orientali. Offre un’ampia gamma di articoli per la cura del corpo, skincare, profumi per ambiente e accessori, trasformando i gesti quotidiani in momenti di relax e benessere.",
+  "termini": "La Rituals Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile esclusivamente in Italia presso i negozi ufficiali Rituals, online sul sito rituals.com/it-it/ e tramite l’app Rituals; non è valida presso rivenditori terzi o profumerie. Il codice del voucher può essere utilizzato in negozio presentandolo alla cassa oppure online inserendo il numero di 19 cifre e il PIN di 6 cifre nell’apposito campo dedicato alle carte regalo durante la fase di pagamento. Il buono regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile ed è cumulabile con altri voucher o con altri metodi di pagamento qualora l’importo non sia sufficiente a coprire il totale dell’ordine. La carta regalo non ha scadenza. Il voucher non è convertibile in denaro e non è rimborsabile; eventuali rimborsi relativi a prodotti acquistati con la gift card verranno riaccreditati sulla stessa carta, che deve essere conservata fino a 30 giorni dopo l’esaurimento del credito. In caso di smarrimento, furto o utilizzo improprio, la carta non è sostituibile. L’elenco dei negozi è disponibile su rituals.com/it-it/stores .",
+  "tagli": [
+   2500
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "RITUALS-2500"
+  },
+  "pts_pct": 6.0,
+  "pts_base_pct": 4.8,
+  "livello_minimo": 0,
+  "immagine": "rituals.webp"
+ },
+ {
+  "sku": "SCALOMILANO",
+  "nome": "Scalo Milano Gift Card",
+  "marchio": "Scalo Milano",
+  "descrizione_breve": "Scalo Milano Outlet & More è uno dei principali outlet dedicati a fashion e design, situato a pochi minuti da Milano. Con oltre 180 negozi e sconti fino al 70% tutto l’anno, offre un’ampia selezione di abbigliamento, calzature, accessori e arredamento, oltre a numerosi servizi e punti ristoro. Brand…",
+  "descrizione": "Scalo Milano Outlet & More è uno dei principali outlet dedicati a fashion e design, situato a pochi minuti da Milano. Con oltre 180 negozi e sconti fino al 70% tutto l’anno, offre un’ampia selezione di abbigliamento, calzature, accessori e arredamento, oltre a numerosi servizi e punti ristoro. Brand italiani e internazionali rendono l’esperienza di shopping completa e accessibile.",
+  "termini": "La Scalo Milano Gift Card, anche definita carta regalo, buono regalo o voucher, è un credito prepagato utilizzabile esclusivamente presso i negozi aderenti all’interno di Scalo Milano Outlet & More. A seguito dell’acquisto viene fornito un codice di attivazione (PIN) che deve essere utilizzato per ritirare la gift card fisica presso l’Infopoint del centro commerciale, situato in Via Milano 5, Locate di Triulzi, Milano (MI); per l’emissione della carta è richiesto un costo di attivazione pari a €1,50. Il voucher non è utilizzabile direttamente online e deve essere necessariamente convertito in carta fisica presso l’Infopoint. La carta regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile ed è valida per circa 12 mesi dalla data di attivazione; alla scadenza il credito residuo non sarà più utilizzabile. Il buono acquisto non è convertibile in denaro e non è rimborsabile. In caso di smarrimento o furto, la carta non è rimborsabile; qualora si sia in possesso dello scontrino di attivazione, è possibile richiedere il blocco e il trasferimento del credito residuo su una nuova carta. L’elenco dei negozi aderenti è disponibile su scalomilano.it/negozi , il saldo della gift card fisica può essere verificato su getmybalance.com e per assistenza è possibile consultare scalomilano.mygiftcard.it . L’utilizzo del voucher implica l’accettazione delle condizioni generali disponibili su mygiftcard.it/media/ITA-Epipoli-PVL-SEV-2014-07-31_IT.pdf .",
+  "tagli": [
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "5000": "SCALOMILANO-5000",
+   "10000": "SCALOMILANO-10000"
+  },
+  "pts_pct": 3.0,
+  "pts_base_pct": 2.4,
+  "livello_minimo": 0,
+  "immagine": "scalomilano.webp"
+ },
+ {
+  "sku": "SEPHORA",
+  "nome": "Sephora Gift Card",
+  "marchio": "Sephora",
+  "descrizione_breve": "Sephora è uno dei principali punti di riferimento a livello globale nel mondo della bellezza, con una selezione esclusiva di marchi prestigiosi, emergenti ed esclusivi, oltre alla linea proprietaria Sephora Collection. Offre un’ampia gamma di prodotti per skincare, make-up, profumi e trattamenti, co…",
+  "descrizione": "Sephora è uno dei principali punti di riferimento a livello globale nel mondo della bellezza, con una selezione esclusiva di marchi prestigiosi, emergenti ed esclusivi, oltre alla linea proprietaria Sephora Collection. Offre un’ampia gamma di prodotti per skincare, make-up, profumi e trattamenti, con soluzioni adatte a ogni tipo di pelle, età e stile, rendendo la bellezza accessibile e personalizzabile per tutti.",
+  "termini": "La Sephora Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile presso tutti i Beauty Store Sephora in Italia, online sul sito ufficiale sephora.it e tramite l’app Sephora. Il codice del voucher può essere utilizzato in fase di pagamento inserendolo nell’apposito campo online oppure presentandolo in negozio al momento dell’acquisto; l’importo viene automaticamente scalato dal totale. Il buono regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile ed è cumulabile con altri voucher fino a un massimo di 5 carte regalo per singola transazione, per un importo massimo complessivo di €1000 per ordine. La carta regalo è valida fino alla data di scadenza indicata nel voucher, generalmente pari a circa 12 mesi; alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Non è possibile utilizzare il buono acquisto per comprare altre gift card né per ordini con modalità Click & Collect. Il saldo residuo e la data di scadenza sono verificabili presso i negozi Sephora oppure online all’indirizzo carteregalo.sephora.it/ecard/balance/consult3 . L’utilizzo del voucher implica l’accettazione delle condizioni complete disponibili su carteregalo.sephora.it .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "SEPHORA-2500",
+   "5000": "SEPHORA-5000",
+   "10000": "SEPHORA-10000"
+  },
+  "pts_pct": 4.5,
+  "pts_base_pct": 3.6,
+  "livello_minimo": 0,
+  "immagine": "sephora.webp"
+ },
+ {
+  "sku": "SPAESCAPE",
+  "nome": "SpaEscape Gift Card",
+  "marchio": "SpaEscape",
+  "descrizione_breve": "SpaEscape è il portale dedicato a chi desidera concedersi una pausa di relax e benessere, con una selezione delle migliori SPA, centri termali e wellness resort d'Italia. Dalle terme immerse nella natura alle strutture più esclusive, SpaEscape propone centinaia di esperienze pensate per rigenerarsi,…",
+  "descrizione": "SpaEscape è il portale dedicato a chi desidera concedersi una pausa di relax e benessere, con una selezione delle migliori SPA, centri termali e wellness resort d'Italia. Dalle terme immerse nella natura alle strutture più esclusive, SpaEscape propone centinaia di esperienze pensate per rigenerarsi, ridurre lo stress e ritrovare il proprio equilibrio. Che si tratti di un percorso benessere, di un massaggio rilassante o di un weekend romantico, SpaEscape accompagna ogni persona nella scoperta della propria fuga perfetta dal quotidiano.",
+  "termini": "La SpaEscape Gift Card, nota anche come carta regalo, voucher benessere, buono regalo o buono acquisto, consente di accedere a centinaia di esperienze SPA e Wellness disponibili sul portale ufficiale thespaescape.com . La Gift Card ha una validità di circa 12 mesi dalla data di acquisto; la data esatta di scadenza è indicata insieme al codice ricevuto. Per utilizzare il voucher è sufficiente collegarsi al sito thespaescape.com , selezionare l'esperienza desiderata e inserire il codice della Gift Card o del voucher nell'apposita sezione \"Buono/Voucher\" prima di confermare la prenotazione. La carta regalo è utilizzabile su tutte le esperienze presenti sul portale, comprese quelle eventualmente in promozione, salvo diversa indicazione da parte di SpaEscape. I voucher sono cumulabili tra loro all'interno dello stesso ordine e sono scalabili, pertanto possono essere utilizzati in una o più prenotazioni fino a completo esaurimento del credito disponibile. Qualora il valore del buono acquisto non fosse sufficiente a coprire l'intero importo della prenotazione, è possibile integrare la differenza con gli altri metodi di pagamento accettati dal portale. Decorso il periodo di validità, il voucher non sarà più utilizzabile e l'eventuale credito residuo non sarà rimborsabile. La carta regalo non è convertibile in denaro, non è ricaricabile e non dà diritto a interessi. In caso di smarrimento, furto, mancato utilizzo o utilizzo improprio, il voucher non è sostituibile né rimborsabile. Per ulteriori informazioni è possibile contattare SpaEscape all'indirizzo info@thespaescape.com oppure consultare il sito ufficiale thespaescape.com .",
+  "tagli": [
+   5000,
+   10000,
+   25000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "5000": "SPAESCAPE-5000",
+   "10000": "SPAESCAPE-10000",
+   "25000": "SPAESCAPE-25000"
+  },
+  "pts_pct": 4.5,
+  "pts_base_pct": 3.6,
+  "livello_minimo": 0,
+  "immagine": "spaescape.webp"
+ },
+ {
+  "sku": "SWAROVSKI",
+  "nome": "Swarovski Buono Digitale",
+  "marchio": "Swarovski",
+  "descrizione_breve": "Swarovski è un brand iconico a livello globale nel mondo dei gioielli e delle creazioni in cristallo, sinonimo di eleganza, design e qualità. L’offerta comprende gioielli, orologi, accessori moda e oggetti decorativi per la casa, ideali per esprimere il proprio stile o arricchire ogni ambiente con u…",
+  "descrizione": "Swarovski è un brand iconico a livello globale nel mondo dei gioielli e delle creazioni in cristallo, sinonimo di eleganza, design e qualità. L’offerta comprende gioielli, orologi, accessori moda e oggetti decorativi per la casa, ideali per esprimere il proprio stile o arricchire ogni ambiente con un tocco raffinato.",
+  "termini": "Il Swarovski Buono Digitale, anche definito gift card, carta regalo, voucher o buono acquisto, è un credito prepagato utilizzabile esclusivamente online sul sito ufficiale swarovski.com nei Paesi abilitati, tra cui Italia, Francia, Germania, Spagna, Portogallo, Austria, Belgio, Finlandia, Irlanda, Paesi Bassi, Slovenia, Grecia e Lussemburgo. Per utilizzare il voucher è sufficiente inserire il codice in fase di pagamento nell’apposito campo dedicato; l’importo verrà automaticamente scalato dal totale dell’ordine. Il buono regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile e, su richiesta, è possibile combinare più voucher in un unico codice contattando il servizio clienti all’indirizzo clientservice.corporategifts@swarovski.com . Il codice sconto non ha una data di scadenza. Il voucher non è trasferibile, non è ricaricabile, non è convertibile in denaro e non è rimborsabile. Swarovski non è responsabile in caso di smarrimento, furto o utilizzo improprio del codice. Il saldo residuo può essere verificato online all’indirizzo swarovski.com/it-IT/giftcard/check/ . L’utilizzo del buono acquisto implica l’accettazione delle condizioni generali disponibili sul sito ufficiale swarovski.com .",
+  "tagli": [
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "5000": "SWAROVSKI-5000"
+  },
+  "pts_pct": 9.5,
+  "pts_base_pct": 7.6,
+  "livello_minimo": 0,
+  "immagine": "swarovski.webp"
+ },
+ {
+  "sku": "TAMOIL",
+  "nome": "Tamoil Buono Carburante Elettronico",
+  "marchio": "Tamoil",
+  "descrizione_breve": "Tamoil è uno dei principali operatori nel settore energetico in Italia, attivo lungo tutta la filiera petrolifera, dalla distribuzione alla commercializzazione. Con una rete capillare di stazioni di servizio su tutto il territorio nazionale, offre soluzioni pratiche e affidabili per il rifornimento …",
+  "descrizione": "Tamoil è uno dei principali operatori nel settore energetico in Italia, attivo lungo tutta la filiera petrolifera, dalla distribuzione alla commercializzazione. Con una rete capillare di stazioni di servizio su tutto il territorio nazionale, offre soluzioni pratiche e affidabili per il rifornimento di carburante. Il Buono Carburante Elettronico Tamoil rappresenta una modalità semplice e digitale per effettuare rifornimento in modo flessibile e immediato.",
+  "termini": "Il Buono Carburante Elettronico Tamoil è un voucher digitale emesso da Tamoil Italia S.p.A., utilizzabile per l’acquisto di carburante (benzina, gasolio, GPL, HVO e metano) presso le stazioni di servizio aderenti che espongono il logo “Buono Carburante Elettronico Tamoil”. È possibile consultare l’elenco aggiornato dei punti vendita abilitati tramite il sito ufficiale storelocator.tamoil.it . Il buono consente di effettuare rifornimento sia in modalità servito, comunicando al gestore l’intenzione di pagamento prima dell’erogazione, sia in modalità self-service seguendo le istruzioni presenti sull’accettatore automatico. Il voucher è cumulabile con altri buoni Tamoil ma deve essere utilizzato in un’unica soluzione e non è frazionabile. Il valore del buono corrisponde a un importo in euro convertito in carburante al prezzo applicato alla pompa al momento dell’utilizzo. La validità di circa due anni è indicata con la scadenza esatta sul buono stesso e, una volta scaduto, non è più utilizzabile. In modalità self-service, qualora il rifornimento non utilizzi l’intero importo, può essere emesso uno scontrino con credito residuo; tale importo potrà essere recuperato esclusivamente presso lo stesso punto vendita entro i termini previsti, seguendo le istruzioni indicate sullo scontrino o rivolgendosi al gestore. Il buono non è ricaricabile, non è convertibile in denaro e non è rimborsabile. In caso di smarrimento, uso improprio o mancato utilizzo entro la scadenza, il voucher non è sostituibile. Il personale della stazione di servizio può verificare la validità del buono al momento dell’utilizzo. Per ulteriori informazioni è possibile consultare il sito ufficiale tamoil.it .",
+  "tagli": [
+   500,
+   1000,
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "500": "TAMOIL-500",
+   "1000": "TAMOIL-1000",
+   "2500": "TAMOIL-2500",
+   "5000": "TAMOIL-5000"
+  },
+  "pts_pct": 1.25,
+  "pts_base_pct": 1.0,
+  "livello_minimo": 0,
+  "immagine": "tamoil.webp"
+ },
+ {
+  "sku": "TERRANOVA",
+  "nome": "Terranova Gift Card",
+  "marchio": "Terranova",
+  "descrizione_breve": "Terranova è un brand POP, nato nel 1988 nella terra del sorriso e dell'accoglienza: la Romagna! La solarità è il nostro marchio di fabbrica e amiamo condividere creatività, idee, passione, entusiasmo. I nostri prodotti nelle linee donna, uomo, bambino e intimo sono colorati, ironici, innovativi ma s…",
+  "descrizione": "Terranova è un brand POP, nato nel 1988 nella terra del sorriso e dell'accoglienza: la Romagna! La solarità è il nostro marchio di fabbrica e amiamo condividere creatività, idee, passione, entusiasmo. I nostri prodotti nelle linee donna, uomo, bambino e intimo sono colorati, ironici, innovativi ma soprattutto accessibili. Terranova è presente in tutta Italia e nel mondo con 537 negozi in 40 nazioni.",
+  "termini": "La Gift Card Terranova è di proprietà di Teddy S.p.A. e ha una validità di 365 giorni dalla data del primo utilizzo e, una volta scaduta, non potrà più essere utilizzata né rimborsata. La Carta Regalo non è ricaricabile, non è nominativa e può essere utilizzata da chiunque la presenti. Può essere utilizzata più volte fino all’esaurimento del credito disponibile. Se il credito residuo non è sufficiente, il cliente può integrare l’importo mancante con una delle modalità di pagamento accettate dal punto vendita o dal sito. Tutti gli acquisti effettuati utilizzando il Buono Regalo permettono di accumulare punti sulla Fidelity WE Card Terranova. Il Voucher può essere utilizzato sia nei punti vendita Terranova in Italia, ad esclusione degli outlet, sia online sul sito terranovastyle.com . In negozio è possibile scegliere liberamente l’importo da utilizzare e la Gift Card è cumulabile con altre Card. Online, invece, per ragioni amministrative non è possibile finalizzare ordini di importo pari a zero; per questo motivo ogni ordine deve avere un valore superiore al credito che si intende utilizzare. Se il totale dell’ordine è inferiore rispetto al credito della Carta Regalo, verrà richiesto un pagamento simbolico di €0,01. Inoltre, per gli acquisti online può essere utilizzata una sola Gift Card per ogni ordine e non è consentita la cumulabilità. Per verificare il credito residuo è possibile rivolgersi a qualsiasi negozio Terranova in Italia oppure contattare il servizio clienti, ad esempio all’indirizzo helpme@terranovastyle.com . In caso di furto o smarrimento, il Buono Sconto non può essere sostituito né rimborsato, e Teddy S.p.A. non risponde dell’utilizzo improprio o di eventuali danneggiamenti. Si consiglia pertanto di fotografare o conservare con cura il Codice del Voucher. Le presenti condizioni sono regolate dalla legge italiana. Per ogni controversia relativa all’interpretazione, alla validità o all’esecuzione dei termini di utilizzo, la competenza esclusiva è attribuita al Foro di Rimini.",
+  "tagli": [
+   2500
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "TERRANOVA-2500"
+  },
+  "pts_pct": 3.5,
+  "pts_base_pct": 2.8,
+  "livello_minimo": 0,
+  "immagine": "terranova.webp"
+ },
+ {
+  "sku": "THEFORK",
+  "nome": "TheFork Gift Card",
+  "marchio": "TheFork",
+  "descrizione_breve": "TheFork è una delle principali piattaforme online per la prenotazione di ristoranti, che permette di scoprire, prenotare e vivere esperienze gastronomiche in migliaia di locali in tutta Italia e nel mondo. Grazie a TheFork puoi scegliere tra ristoranti gourmet, trattorie, pizzerie e locali casual, c…",
+  "descrizione": "TheFork è una delle principali piattaforme online per la prenotazione di ristoranti, che permette di scoprire, prenotare e vivere esperienze gastronomiche in migliaia di locali in tutta Italia e nel mondo. Grazie a TheFork puoi scegliere tra ristoranti gourmet, trattorie, pizzerie e locali casual, consultare recensioni, menù e offerte esclusive, e gestire facilmente le tue prenotazioni tramite sito o app.",
+  "termini": "La Gift Card TheFork, anche definita buono regalo, voucher o carta regalo digitale, è utilizzabile presso i ristoranti aderenti al circuito TheFork in Italia, selezionabili tramite il sito ufficiale thefork.it o tramite l’app TheFork utilizzando il filtro “Gift Card”. Il codice della gift card consente di pagare pasti e consumazioni (cibo e bevande) tramite il servizio TheFork PAY: per utilizzare il buono regalo è necessario inserire il codice nella sezione dedicata di TheFork PAY, prenotare un ristorante aderente e pagare il conto tramite l’app; qualora l’importo del voucher non copra l’intero conto è possibile integrare la differenza con altri metodi di pagamento disponibili. Le gift card sono cumulabili fino a un massimo di cinque voucher per singola transazione. Il valore del buono è predeterminato e non modificabile. La carta regalo è utilizzabile fino alla data di scadenza indicata nel voucher, generalmente pari a circa 12 mesi (la data di scadenza corretta è indicata nel voucher), salvo eventuale esaurimento anticipato del credito. Il buono regalo non è ricaricabile, non è rimborsabile (nemmeno parzialmente) e non è convertibile in denaro. Il voucher non è sostituibile in caso di smarrimento, furto o utilizzo non autorizzato. La gift card può essere ceduta a terzi purché il codice non sia già stato utilizzato. Le gift card sono emesse da La Fourchette (Italy) S.r.l. (operante come TheFork) e possono essere utilizzate esclusivamente secondo le modalità previste dalle presenti condizioni. L’acquisto del buono regalo non comporta l’accumulo di punti Yums. Per maggiori informazioni è possibile consultare il sito ufficiale thefork.it .",
+  "tagli": [
+   2500,
+   5000,
+   10000,
+   25000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "THEFORK-2500",
+   "5000": "THEFORK-5000",
+   "10000": "THEFORK-10000",
+   "25000": "THEFORK-25000"
+  },
+  "pts_pct": 3.5,
+  "pts_base_pct": 2.8,
+  "livello_minimo": 0,
+  "immagine": "thefork.webp"
+ },
+ {
+  "sku": "TICKETOO",
+  "nome": "Ticketoo Gift Card",
+  "marchio": "Ticketoo",
+  "descrizione_breve": "Ticketoo è una piattaforma fan-to-fan che permette di acquistare e rivendere biglietti per eventi dal vivo in modo semplice, sicuro e trasparente. Pensata per chi ama concerti, festival, sport e spettacoli, Ticketoo mette in contatto diretto i fan, contrastando il bagarinaggio e impedendo la rivendi…",
+  "descrizione": "Ticketoo è una piattaforma fan-to-fan che permette di acquistare e rivendere biglietti per eventi dal vivo in modo semplice, sicuro e trasparente. Pensata per chi ama concerti, festival, sport e spettacoli, Ticketoo mette in contatto diretto i fan, contrastando il bagarinaggio e impedendo la rivendita a prezzi maggiorati. Chi non può più partecipare a un evento può rivendere il proprio biglietto, mentre chi è alla ricerca di un ingresso può acquistarlo direttamente da un altro fan, in totale sicurezza. Ad oggi Ticketoo ha aiutato oltre 500.000 persone a partecipare ai loro eventi preferiti ed è apprezzata per l’attenzione alla fiducia, alla qualità del servizio e all’esperienza utente, con una valutazione media di 4,5 su 5 su Trustpilot. L’obiettivo di Ticketoo è rendere l’accesso agli eventi dal vivo più equo, semplice e centrato sui fan.",
+  "termini": "Il Buono Regalo Ticketoo è un credito utilizzabile per l’acquisto di biglietti disponibili sulla piattaforma Ticketoo. La Carta Regalo consente di acquistare l’accesso a concerti, festival, eventi sportivi e altri eventi live presenti su ticketoo.it e sull’app ufficiale Ticketoo, lasciando piena libertà di scelta a chi la riceve. Per utilizzare il Voucher Ticketoo è necessario scaricare esclusivamente l’app Ticketoo e inserire il codice ricevuto nella propria area personale, nella sezione “Crediti” > “Riscatta Gift Card”. Una volta riscattato, l’importo viene aggiunto come credito disponibile sull’account dell’utente; più codici possono essere cumulati tra loro e il credito risultante può essere utilizzato anche in più acquisti, fino a esaurimento del saldo. Il credito può essere selezionato in fase di pagamento per ridurre l’importo dell’acquisto di uno o più biglietti. Il codice del Buono Regalo Ticketoo ha una validità di circa 12 mesi; la data di scadenza esatta è indicata insieme al codice. Una volta riscattato, il credito generato ha una validità di 12 mesi secondo le condizioni previste dalla piattaforma Ticketoo. Il credito è utilizzabile esclusivamente per l’acquisto di biglietti disponibili sulla piattaforma Ticketoo e non è convertibile in denaro, né dà diritto a rimborsi in contanti.",
+  "tagli": [
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "TICKETOO-2500",
+   "5000": "TICKETOO-5000"
+  },
+  "pts_pct": 7.5,
+  "pts_base_pct": 6.0,
+  "livello_minimo": 0,
+  "immagine": "ticketoo.webp"
+ },
+ {
+  "sku": "TIGOTA",
+  "nome": "Tigotà Gift Card",
+  "marchio": "Tigotà",
+  "descrizione_breve": "Tigotà è una catena italiana specializzata nella vendita di prodotti per la cura della persona, della casa e della bellezza. Con un’ampia offerta che spazia da cosmetici e igiene personale a detergenti e articoli per la casa, Tigotà rappresenta un punto di riferimento quotidiano per chi cerca qualit…",
+  "descrizione": "Tigotà è una catena italiana specializzata nella vendita di prodotti per la cura della persona, della casa e della bellezza. Con un’ampia offerta che spazia da cosmetici e igiene personale a detergenti e articoli per la casa, Tigotà rappresenta un punto di riferimento quotidiano per chi cerca qualità e convenienza.",
+  "termini": "La Tigotà Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito prepagato utilizzabile presso i negozi Tigotà aderenti e online sul sito ufficiale tigota.it . Il codice del voucher può essere utilizzato in negozio presentandolo in cassa oppure online inserendo il codice e il PIN di 5 cifre durante la fase di pagamento. Il buono regalo è utilizzabile in più soluzioni fino a esaurimento del credito disponibile. In negozio è possibile utilizzare più carte regalo nella stessa transazione fino a un massimo di 10 voucher, mentre online le gift card non sono cumulabili. La carta regalo ha una validità di circa 12 mesi dalla data di attivazione; alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è ricaricabile, non è convertibile in denaro e non è rimborsabile. Non è possibile utilizzare il buono acquisto per l’acquisto di altre gift card. In caso di smarrimento, furto o utilizzo improprio, la carta non è sostituibile e Tigotà non si assume responsabilità. Il saldo residuo e la data di scadenza possono essere verificati nei punti vendita oppure, per le gift card acquistate online, tramite l’area personale sul sito ufficiale.",
+  "tagli": [
+   1000,
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "1000": "TIGOTA-1000",
+   "2500": "TIGOTA-2500",
+   "5000": "TIGOTA-5000"
+  },
+  "pts_pct": 1.91,
+  "pts_base_pct": 1.53,
+  "livello_minimo": 0,
+  "immagine": "tigota.webp"
+ },
+ {
+  "sku": "TRENITALIA",
+  "nome": "Trenitalia Carta Regalo",
+  "marchio": "Trenitalia",
+  "descrizione_breve": "Trenitalia è la compagnia ferroviaria nazionale italiana e offre una rete capillare di collegamenti su tutto il territorio, dai treni ad alta velocità Frecciarossa, Frecciargento e Frecciabianca, ai treni Intercity, Intercity Notte e Regionali. Grazie ai suoi servizi, Trenitalia consente di viaggiar…",
+  "descrizione": "Trenitalia è la compagnia ferroviaria nazionale italiana e offre una rete capillare di collegamenti su tutto il territorio, dai treni ad alta velocità Frecciarossa, Frecciargento e Frecciabianca, ai treni Intercity, Intercity Notte e Regionali. Grazie ai suoi servizi, Trenitalia consente di viaggiare comodamente in Italia e verso destinazioni internazionali, offrendo soluzioni adatte sia a chi viaggia per lavoro sia per piacere.",
+  "termini": "La Trenitalia Carta Regalo, anche definita gift card, buono regalo o voucher digitale, è utilizzabile per acquistare titoli di viaggio Trenitalia (biglietti di corsa semplice, abbonamenti, carnet e altri servizi ferroviari) relativi ai treni del servizio nazionale, regionale e internazionale limitatamente alle tratte interne al territorio italiano, con esclusione delle tratte operate da aziende terze come Trenord e TTPER. Il buono regalo può essere utilizzato sui principali canali di vendita Trenitalia, ad esclusione dell’app Trenitalia. Per utilizzare la carta regalo è necessario inserire in fase di pagamento il codice completo composto da 19 cifre alfanumeriche, prestando attenzione a maiuscole e minuscole. Il credito del voucher è scalabile e può essere utilizzato in più soluzioni fino a esaurimento del saldo disponibile, anche in combinazione con altri metodi di pagamento. La gift card non è nominativa e può essere utilizzata da chiunque sia in possesso del codice. La carta regalo è valida generalmente per circa 3 anni dalla data di emissione o acquisto, salvo diversa indicazione riportata nel voucher; alla scadenza il credito residuo non sarà più utilizzabile. Il buono regalo non è convertibile in denaro, non è rimborsabile e non è sostituibile in caso di smarrimento, furto o utilizzo improprio. Non può essere utilizzato per acquistare altre gift card né per acquisti a bordo treno. I biglietti acquistati tramite voucher seguono le condizioni previste per la tipologia di titolo di viaggio selezionato; in caso di modifica, cambio o rimborso, l’importo spettante (al netto di eventuali trattenute) verrà riaccreditato automaticamente sulla stessa carta regalo o credito elettronico utilizzato in fase di acquisto. Per maggiori informazioni è possibile consultare il sito ufficiale trenitalia.com .",
+  "tagli": [
+   2500,
+   5000,
+   10000,
+   15000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "TRENITALIA-2500",
+   "5000": "TRENITALIA-5000",
+   "10000": "TRENITALIA-10000",
+   "15000": "TRENITALIA-15000"
+  },
+  "pts_pct": 1.3,
+  "pts_base_pct": 1.04,
+  "livello_minimo": 0,
+  "immagine": "trenitalia.webp"
+ },
+ {
+  "sku": "VALLEDELCRATI",
+  "nome": "Valle Del Crati Gift Card",
+  "marchio": "Valle Del Crati",
+  "descrizione_breve": "Valle del Crati è un’azienda italiana specializzata nella selezione, trasformazione e commercializzazione di eccellenze agroalimentari calabresi e Made in Italy. Fondata nel 1998 nel territorio della Valle del Crati, in Calabria, propone un’ampia gamma di prodotti ispirati alla tradizione mediterran…",
+  "descrizione": "Valle del Crati è un’azienda italiana specializzata nella selezione, trasformazione e commercializzazione di eccellenze agroalimentari calabresi e Made in Italy. Fondata nel 1998 nel territorio della Valle del Crati, in Calabria, propone un’ampia gamma di prodotti ispirati alla tradizione mediterranea, tra cui conserve sottolio, marmellate, creme spalmabili, fichi, prodotti da forno, spremute e specialità gastronomiche artigianali. L’obiettivo del brand è valorizzare il gusto autentico del territorio e portare l’eccellenza italiana sulle tavole di tutto il mondo.",
+  "termini": "La Valle del Crati Gift Card, anche definita carta regalo, buono regalo, voucher o buono acquisto, è un credito digitale utilizzabile esclusivamente per acquistare prodotti disponibili sul sito ufficiale valledelcrati.com . Il codice del voucher deve essere inserito durante la fase di checkout per scalare automaticamente il credito disponibile dal totale dell’ordine. La gift card è cumulabile con altri voucher Valle del Crati ed è scalabile, quindi può essere utilizzata in più soluzioni fino a esaurimento del credito disponibile. Se l’importo del buono acquisto non copre interamente il valore dell’ordine, è possibile integrare il pagamento con gli altri metodi accettati dal venditore. La carta regalo ha una validità di circa 12 mesi; la data di scadenza esatta è indicata insieme al codice al momento dell’acquisto. Alla scadenza il credito residuo non sarà più utilizzabile. Il voucher non è convertibile in denaro, non dà diritto a resto, non è ricaricabile e non matura interessi. In caso di mancato utilizzo, scadenza, smarrimento, furto, utilizzo improprio o danneggiamento, la gift card non è rimborsabile, sostituibile o bloccabile. L’utilizzo del voucher implica l’accettazione delle condizioni di utilizzo del servizio disponibili sul sito ufficiale.",
+  "tagli": [],
+  "variabile": {
+   "min": 1,
+   "max": 200000
+  },
+  "codici_prodotto": {
+   "variabile": "VALLEDELCRATI-VAR"
+  },
+  "pts_pct": 20.0,
+  "pts_base_pct": 16.0,
+  "livello_minimo": 0,
+  "immagine": "valledelcrati.webp"
+ },
+ {
+  "sku": "WASHOUT",
+  "nome": "Wash Out Gift Card",
+  "marchio": "Wash Out",
+  "descrizione_breve": "Wash Out è il servizio italiano leader nel lavaggio auto e moto a domicilio. Grazie all'App e al sito ufficiale puoi prenotare in pochi minuti lavaggi, sanificazioni e trattamenti professionali direttamente dove il tuo veicolo è parcheggiato: a casa, in ufficio o in qualsiasi altro luogo. I servizi …",
+  "descrizione": "Wash Out è il servizio italiano leader nel lavaggio auto e moto a domicilio. Grazie all'App e al sito ufficiale puoi prenotare in pochi minuti lavaggi, sanificazioni e trattamenti professionali direttamente dove il tuo veicolo è parcheggiato: a casa, in ufficio o in qualsiasi altro luogo. I servizi vengono eseguiti da operatori specializzati utilizzando prodotti ecologici e tecnologie waterless che consentono di ridurre drasticamente il consumo di acqua senza rinunciare alla qualità del risultato. Wash Out unisce praticità, sostenibilità e innovazione, permettendoti di prenderti cura della tua auto o della tua moto senza perdere tempo negli autolavaggi tradizionali. Wash Out è attualmente disponibile a Milano, Roma, Torino e Catania, con una copertura in continua espansione. Prima dell'acquisto è comunque consigliabile verificare che la propria zona sia servita consultando il sito ufficiale di Wash Out.",
+  "termini": "La Wash Out Gift Card, nota anche come carta regalo, voucher, buono regalo o buono acquisto, è utilizzabile per l'acquisto di tutti i servizi disponibili sulla piattaforma Wash Out, senza limitazioni e alle stesse condizioni di un normale metodo di pagamento. Per utilizzare la Gift Card è necessario scaricare l'App ufficiale Wash Out, creare un account personale e riscattare il codice accedendo alla sezione \"Coupon e credito\" e selezionando la voce \"Riscatta codice\". Una volta riscattato, il valore della Gift Card viene accreditato sul proprio account sotto forma di credito utilizzabile come metodo di pagamento per la prenotazione dei servizi. I codici Gift Card sono cumulabili tra loro: ogni codice riscattato incrementa il credito disponibile nel proprio account, utilizzabile a scalare fino al completo esaurimento del saldo. Qualora il saldo disponibile non fosse sufficiente a coprire l'importo del servizio acquistato, è possibile integrare la differenza utilizzando uno degli altri metodi di pagamento accettati da Wash Out. La Gift Card è valida su tutti i servizi e i trattamenti disponibili, comprese eventuali offerte o promozioni presenti sulla piattaforma. I servizi Wash Out sono disponibili esclusivamente nelle aree geografiche coperte dal servizio, la cui rete è in costante espansione; prima dell'acquisto e della prenotazione è consigliabile verificare che la propria posizione rientri tra quelle servite. La Gift Card ha una validità di circa 12 mesi dalla data di acquisto; la data di scadenza esatta è riportata insieme al codice all'interno del voucher ricevuto. Una volta riscattata nell'account Wash Out entro il periodo di validità, il credito non scade e può essere utilizzato senza limiti di tempo esclusivamente per l'acquisto dei prodotti e dei servizi offerti da Wash Out. Il credito non è rimborsabile, non è convertibile in denaro e non può essere trasferito. In caso di smarrimento, furto, utilizzo improprio o mancato riscatto della Gift Card entro la data di scadenza, il voucher non potrà essere sostituito né rimborsato. Per maggiori informazioni sui servizi disponibili, sulle città coperte e sulle condizioni di utilizzo è possibile consultare washout-app.com .",
+  "tagli": [
+   2500,
+   5000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "WASHOUT-2500",
+   "5000": "WASHOUT-5000"
+  },
+  "pts_pct": 6.25,
+  "pts_base_pct": 5.0,
+  "livello_minimo": 0,
+  "immagine": "washout.webp"
+ },
+ {
+  "sku": "ZALANDO",
+  "nome": "Zalando Buono Regalo",
+  "marchio": "Zalando",
+  "descrizione_breve": "Zalando è una delle principali piattaforme europee di moda online, punto di riferimento per l’acquisto di abbigliamento, scarpe, accessori e articoli sportivi. Con un catalogo che include oltre 2.500 marchi tra brand internazionali, designer premium ed etichette indipendenti, Zalando permette di esp…",
+  "descrizione": "Zalando è una delle principali piattaforme europee di moda online, punto di riferimento per l’acquisto di abbigliamento, scarpe, accessori e articoli sportivi. Con un catalogo che include oltre 2.500 marchi tra brand internazionali, designer premium ed etichette indipendenti, Zalando permette di esprimere il proprio stile personale attraverso una proposta ampia, aggiornata e accessibile, disponibile comodamente online e tramite app.",
+  "termini": "Il Buono Regalo Zalando, anche indicato come Gift Card, Carta Regalo, Voucher, Buono Acquisto, Shopping Card o Codice Sconto, è utilizzabile su zalando.it e tramite l’app ufficiale Zalando per l’acquisto di prodotti idonei. Per utilizzare la Gift Card Zalando è necessario accedere o registrarsi al proprio account Zalando e inserire il codice nella sezione “I miei buoni regalo” oppure direttamente durante il processo di acquisto nel campo dedicato. In caso di utilizzo parziale del valore del Buono Regalo Zalando, l’importo residuo viene accreditato sul conto cliente e resta disponibile per acquisti futuri. Ogni singolo Voucher Zalando ha un valore massimo di €200,00; per ciascun ordine possono essere utilizzati uno o più buoni regalo fino a un valore complessivo massimo di €200,00. I Buoni Regalo Zalando sono utilizzabili per l’acquisto di “fashion wearables”, ovvero articoli che riguardano l’aspetto della persona, tra cui a titolo esemplificativo abbigliamento, scarpe, capi sportivi, gonne, abiti, camicie, top, giacche, borse, cappelli, sciarpe, occhiali, guanti, cinture e intimo. Non rientrano tra i prodotti acquistabili con la Gift Card Zalando alcune categorie come gioielli e orologi, articoli per la casa, lifestyle ed elettronica, attrezzature sportive, borse da viaggio e portafogli, prodotti beauty e make up. I Buoni Regalo Zalando possono essere utilizzati per prodotti venduti da Zalando SE o da altri venditori presenti sulla piattaforma, purché rientrino nelle categorie idonee. La validità della Carta Regalo Zalando è di circa 5 anni dalla data di acquisto; la data di scadenza esatta viene indicata insieme al codice. I Buoni Regalo Zalando non sono convertibili in denaro e non danno diritto a rimborsi in contanti; in caso di smarrimento o danneggiamento non è previsto alcun rimborso o sostituzione. Il buono non può essere applicato retroattivamente a ordini già effettuati e l’acquisto del Buono Regalo Zalando non può essere annullato né rimborsato. Per informazioni complete e aggiornate sui termini di utilizzo è possibile consultare la sezione dedicata su zalando.it/cgv-buoniregalo .",
+  "tagli": [
+   2500,
+   5000,
+   10000
+  ],
+  "variabile": null,
+  "codici_prodotto": {
+   "2500": "ZALANDO-2500",
+   "5000": "ZALANDO-5000",
+   "10000": "ZALANDO-10000"
+  },
+  "pts_pct": 5.5,
+  "pts_base_pct": 4.4,
+  "livello_minimo": 0,
+  "immagine": "zalando.webp"
+ }
+]
