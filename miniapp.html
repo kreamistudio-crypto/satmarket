@@ -2631,10 +2631,9 @@
   .sz-scena .ft{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.2s ease}
   .sz-scena .ft.on{opacity:1}
   .sz-scena::after{content:'';position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(180deg,var(--szv,var(--bg)),transparent)}
-  .sz-libri .sz-scena{--szv:var(--carta)}
   .sz-gift .sz-scena{--szv:#1b1220}
   /* la lavagna della ₿ottega attacca subito sotto la parete, senza sfumatura chiara (Andrea 13 dic) */
-  .sz-lavoro .sz-scena::after{display:none}
+  .sz-lavoro .sz-scena::after,.sz-libri .sz-scena::after{display:none}
   /* la lavagna arriva fin sotto la barra in basso: niente striscia chiara in fondo */
   .sz-pagina.sz-lavoro{background:#0d1513;padding-bottom:124px;margin-bottom:-84px}
   /* sopra lo sfondo le scritte sciolte hanno un alone: bianche sugli sfondi scuri (asfalto, bottega,
