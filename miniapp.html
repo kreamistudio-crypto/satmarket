@@ -28125,8 +28125,9 @@ const SEZ_PAGINE = {
       {n: 'Fumetti e manga', img: SZ_IC('ic-fumetti'), cat: 'Libri e media', sotto: 'fumetti-manga'},
     ]},
   motori: {
-    /* ₿arattolo → ₿rum ₿rum (Andrea, 13 dic 18:45): le lettere girano a slot machine */
-    titolo: szSlot('₿rum ₿rum'),
+    /* ₿arattolo → ₿enzina (Andrea, 13 dic 20:55; era ₿rum ₿rum, passato ai driver
+       delle spedizioni): le lettere girano a slot machine */
+    titolo: szSlot('₿enzina'),
     sotto: 'Auto, moto e ricambi<br>da chi li ha guidati davvero.',
     cerca: 'Marca, modello…', esplora: 'Esplora per tipo', lista: 'Appena arrivati',
     voci: [
@@ -59768,7 +59769,7 @@ function condividiCategoria(c){
 /* IL LINK DI UNA SEZIONE (13 dic 2026): /sezione/<nome>, servito coi
    suoi meta come /consigliati; dentro Telegram diventa `startapp=sez_<nome>`
    e apre la Mini App gia' sulla sezione */
-const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿rum ₿rum', lavoro: '₿ottega', gift: 'Gift₿ox'};
+const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿enzina', lavoro: '₿ottega', gift: 'Gift₿ox'};
 function condividiSezione(){
   if (DEMO || !SEZ_NOMI[sezAperta]) return;
   const nome = SEZ_NOMI[sezAperta];
