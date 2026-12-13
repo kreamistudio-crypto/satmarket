@@ -173890,6 +173890,117 @@ def prove_payjoin():
            'await onchain_mempool_invia(t["originale_hex"])'
            in pezzo("_payjoin_ronda")))
 
+    # --- 6) lo paga chi vende, se lo vuole (13 dic 2026) -------------------
+    print("  [il PayJoin pagato da chi vende]")
+    _prove_payjoin_venditore(src, mini)
+
+
+def _prove_payjoin_venditore(src, mini):
+    """IL PAYJOIN PAGATO DA CHI VENDE (13 dic 2026, cantiere
+    payjoin-venditore, Andrea: «il venditore può chiedere di default il
+    payjoin… gli si chiedono quei mille satoshi»). La trattenuta VERA
+    (`_payjoin_trattieni`) su un database di cartone, con la sua
+    controprova; poi la forma: il link e la porta solo per chi ha acceso
+    la casella, la trattenuta solo a PayJoin andato in rete, la casella
+    spenta di serie."""
+    import sqlite3 as _sq
+    import time as _t
+    amb = {"time": _t, "PAYJOIN_QUOTA_VENDITORE_SATS": 1000,
+           "_fmt_sats": lambda n: f"{int(n):,}".replace(",", "."),
+           "_campo_riga": lambda r, n, d: r[n] if n in r.keys() else d,
+           "onchain_incasso": lambda xpub, n: f"q-{xpub}-{n}"}
+
+    def banco(sostituzioni=()):
+        a = dict(amb)
+        for nome in ("_payjoin_trattieni", "payjoin_venditore_acceso"):
+            p = pezzo(nome)
+            for vecchio, nuovo in sostituzioni:
+                p = p.replace(vecchio, nuovo)
+            exec(p, a)
+        con = _sq.connect(":memory:")
+        con.row_factory = _sq.Row
+        con.executescript("""
+            CREATE TABLE onchain_indirizzi(id INTEGER PRIMARY KEY,
+                xpub_barattolo TEXT, numero_barattolo INTEGER);
+            CREATE TABLE onchain_ordini(id INTEGER PRIMARY KEY,
+                indirizzo_id INTEGER, quota_sats INTEGER DEFAULT 0,
+                quota_indirizzo TEXT DEFAULT '', quota_ricevente_sats
+                INTEGER DEFAULT 0, proposta_psbt TEXT DEFAULT '',
+                txid_uscita TEXT DEFAULT '', aggiornato INTEGER DEFAULT 0);
+            CREATE TABLE payjoin_venditori(tg_id INTEGER PRIMARY KEY,
+                creato INTEGER NOT NULL);
+            INSERT INTO onchain_indirizzi VALUES (1, 'xb', 7), (2, 'xb', 8),
+                (3, 'xb', 9);
+            INSERT INTO onchain_ordini(id, indirizzo_id) VALUES (1, 1);
+            INSERT INTO onchain_ordini(id, indirizzo_id, quota_sats,
+                quota_indirizzo) VALUES (2, 2, 700, 'qB');
+            INSERT INTO onchain_ordini(id, indirizzo_id, proposta_psbt)
+                VALUES (3, 3, 'cHNidP8');
+            INSERT INTO payjoin_venditori VALUES (222, 1);""")
+        return a, con
+
+    def riga(con, oid):
+        r = con.execute("SELECT quota_sats, quota_ricevente_sats, "
+                        "quota_indirizzo FROM onchain_ordini WHERE id=?",
+                        (oid,)).fetchone()
+        return (r[0], r[1], r[2])
+
+    def t(oid, q=1000):
+        return {"onchain_id": oid, "quota_venditore_sats": q}
+
+    a, con = banco()
+    tr = a["_payjoin_trattieni"]
+    primo = tr(con, t(1))
+    prova("PayJoin in rete su un ordine senza quota: 1.000 dalla parte di chi "
+          "vende, la quota di Barattolo nasce sul suo /1/n",
+          (1000, (1000, 1000, "q-xb-7")), (primo, riga(con, 1)))
+    prova("...una volta sola: la ronda che ripassa non toglie di nuovo",
+          (0, (1000, 1000, "q-xb-7")), (tr(con, t(1)), riga(con, 1)))
+    prova("con la quota fissa gia' sull'ordine: si somma, stesso indirizzo",
+          (1700, 1000, "qB"), (tr(con, t(2)) and riga(con, 2)))
+    prova("un'uscita gia' proposta ha le sue cifre: non si tocca",
+          (0, (0, 0, "")), (tr(con, t(3)), riga(con, 3)))
+    a2, con2 = banco()
+    prova("un tentativo di prima (senza la casella, quota 0): niente",
+          (0, (0, 0, "")), (a2["_payjoin_trattieni"](con2, t(1, 0)), riga(con2, 1)))
+    prova("la casella: accesa per chi l'ha scelta, spenta per gli altri",
+          (True, False), (a["payjoin_venditore_acceso"](con, 222),
+                          a["payjoin_venditore_acceso"](con, 333)))
+    ar, conr = banco([("AND COALESCE(quota_ricevente_sats,0)=0", "")])
+    ar["_payjoin_trattieni"](conr, t(1))
+    ar["_payjoin_trattieni"](conr, t(1))
+    prova("CONTROPROVA: senza il «una volta sola» la ronda che ripassa "
+          "toglierebbe due volte (la prova ha i denti)",
+          (2000, 1000), riga(conr, 1)[:2])
+
+    link = codice(pezzo("_payjoin_link"))
+    ric = codice(pezzo("payjoin_ricevi"))
+    ronda = codice(pezzo("_payjoin_ronda"))
+    prova("il link e la porta solo per chi vende con la casella accesa; il "
+          "tentativo si porta la cifra; la trattenuta solo col PayJoin in rete",
+          [True] * 4,
+          ['payjoin_venditore_acceso(con, o["venditore_id"])' in link,
+           'payjoin_venditore_acceso(con, o["venditore_id"])' in ric
+           and "if not gia and not acceso:" in ric,
+           "PAYJOIN_QUOTA_VENDITORE_SATS))" in ric,
+           ronda.index('if esito == "payjoin":') < ronda.index("_payjoin_trattieni(con, t)")
+           < ronda.index("else:", ronda.index('if esito == "payjoin":'))])
+    prova("la casella e' spenta di serie (una riga = accesa, nessuna nasce da "
+          "sola) e ha la sua porta", (1, True),
+          (src.count("INSERT OR IGNORE INTO payjoin_venditori"),
+           '@app.post("/api/onchain/payjoin")' in src))
+    prova("l'incasso di chi vende e lo swap in Lightning partono dal netto, "
+          "non dal prezzo", [True] * 3,
+          ["_onchain_preventivo_cambio(_onchain_incasso_sats(o))" in src,
+           "if not 0 < sats < _onchain_incasso_sats(o):" in src,
+           "if not 0 < ricevi < mandi <= _onchain_incasso_sats(o):" in src])
+    prova("il telefono: la casella, il tetto di 1.000 uguale al server, e la "
+          "riga nell'ordine di chi vende", [True] * 3,
+          ["Accendi il PayJoin (${sats} sats a vendita)" in mini,
+           "const PAYJOIN_QUOTA_VENDITORE_SATS = 1000;" in mini
+           and "PAYJOIN_QUOTA_VENDITORE_SATS = 1000 " in src,
+           "🔀 PayJoin fatto: −${fmt(Number(oc.payjoin_sats))} sats." in mini])
+
 
 def prove_onchain_tetto():
     """IL TETTO DELLA BETA ON-CHAIN (27 ott 2026, cantiere onchain-tetto,
@@ -174415,7 +174526,8 @@ def _pezzi_verso_lightning_js(mini):
              # (27 nov 2026, via-euro-onchain) il prezzo che la co-firma rilegge
              "function onchainPrezzoGiusto(o, valori){",
              "function onchainPsbtFirmata(B, o, io, w, uscite){")
-    return "const P2P_OC_META_MAX = 0.025;\n" + "\n".join(
+    return ("const P2P_OC_META_MAX = 0.025;\n"
+            "const PAYJOIN_QUOTA_VENDITORE_SATS = 1000;\n") + "\n".join(
         pezzo_js(mini, f, "\n}\n") + "\n}" for f in firme)
 
 
@@ -178944,6 +179056,7 @@ def prove_p2p_onchain_commissione():
     riga = lambda inizio: next(l for l in mini.split("\n") if l.startswith(inizio))
     banco = "\n".join([
         riga("const ONCHAIN_QUOTA_TETTO = "), riga("const P2P_OC_META_MAX = "),
+        riga("const PAYJOIN_QUOTA_VENDITORE_SATS = "),
         _fn_js(mini, "function onchainIncassoSats(o){"),
         _fn_js(mini, "function onchainQuotaStorta(o){"),
         _fn_js(mini, "function onchainUsciteVersoVenditore(o, incasso, piuVb){"),
@@ -178973,7 +179086,15 @@ out.storta = [onchainQuotaStorta(P()),
   onchainQuotaStorta(P({quota_ricevente_sats: -1})),
   onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 5000}),
   onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 5001}),
-  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 1000, quota_ricevente_sats: 10})];
+  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 1000, quota_ricevente_sats: 10}),
+  /* (13 dic 2026, payjoin-venditore) il PayJoin pagato da chi vende: fino a
+     1.000 dalla sua parte, mai piu' della quota, e il fisso resta nel suo tetto */
+  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 1000, quota_ricevente_sats: 1000}),
+  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 2000, quota_ricevente_sats: 1001}),
+  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 500, quota_ricevente_sats: 1000}),
+  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 6000, quota_ricevente_sats: 1000}),
+  onchainQuotaStorta({prezzo_sats: 7000, quota_sats: 6001, quota_ricevente_sats: 1000})];
+out.incassoPj = onchainIncassoSats({prezzo_sats: 7000, quota_sats: 1000, quota_ricevente_sats: 1000});
 /* (20 nov 2026, fee-minima-oc) sugli scambi piccoli la commissione sale a 546:
    il tetto non scende sotto la polvere, ma le due insieme non la superano */
 out.stortaPiccolo = [onchainQuotaStorta(P({prezzo_sats: 12000, quota_sats: 546, quota_ricevente_sats: 328})),
@@ -179021,9 +179142,14 @@ process.stdout.write(JSON.stringify(out));
               [98500, 7000], o["incasso"])
         prova("il tetto riletto prima di firmare: le due meta' giuste si'; una meta' "
               "oltre il 2,5%, una ricevente piu' grande della quota o negativa no; "
-              "nel mercatino il fisso a 5.000 e mai una meta' di chi riceve",
-              [True, False, False, False, False, True, False, False],
+              "nel mercatino il fisso a 5.000, e dalla parte di chi vende solo il "
+              "PayJoin (13 dic 2026): fino a 1.000, mai oltre la quota, il fisso "
+              "sempre nel suo tetto",
+              [True, False, False, False, False, True, False, True,
+               True, False, False, True, False],
               [x == "" for x in o["storta"]])
+        prova("...e il PayJoin pagato da chi vende esce dal suo incasso",
+              6000, o["incassoPj"])
         prova("le uscite del rilascio: 98.500 all'incasso, 2.500 a Barattolo, il resto "
               "meno la rete a chi ha depositato",
               [["qI", 98500], ["qB", 2500], ["qR", 102080 - 98500 - 2500 - 418]], o["uscite"])
@@ -185520,7 +185646,9 @@ def prove_cancello_onchain():
            "/api/onchain/ordini/{oid}/rilascio-chiesto",
            "/api/onchain/ordini/{oid}/proposta",
            "/api/onchain/ordini/{oid}/firma",
-           "/api/onchain/incasso/modo", "/api/onchain/cambio/esempio",
+           "/api/onchain/incasso/modo",
+           # (13 dic 2026, payjoin-venditore) la casella di chi vende
+           "/api/onchain/payjoin", "/api/onchain/cambio/esempio",
            "/api/onchain/ordini/{oid}/cambio/preventivo",
            "/api/onchain/ordini/{oid}/cambio/fattura",
            "/api/onchain/ordini/{oid}/cambio",
@@ -245153,6 +245281,7 @@ console.log(JSON.stringify({
     prog2 = (_riga_js(mini, "const ONCHAIN_POLVERE = ")
              + _riga_js(mini, "const ONCHAIN_QUOTA_TETTO = ")
              + _riga_js(mini, "const P2P_OC_META_MAX = ")
+             + _riga_js(mini, "const PAYJOIN_QUOTA_VENDITORE_SATS = ")
              + _fn_js(mini, "function onchainIncassoSats(o){")
              + _fn_js(mini, "function onchainQuotaStorta(o){")
              + _fn_js(mini, "function onchainUsciteVersoVenditore(o, incasso, piuVb){")

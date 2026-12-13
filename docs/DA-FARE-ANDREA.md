@@ -1667,3 +1667,37 @@ Ci sono `cassa-comune-1.json`, `-2.json`, `-3.json`, tutti `-rw-------`.
 sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT stato, COUNT(*) FROM cassa_uscite GROUP BY stato;"
 ```
 Nessuna riga `ferma`. Fatta, questa voce si cancella.
+
+## 44. Il PayJoin pagato da chi vende: riaccendere la leva e la prova coi due utenti (13 dic 2026, cantiere payjoin-venditore; Andrea: «creiamo questa casella e poi facciamo la prova con i 2 utenti che hanno chiesto il payjoin»)
+
+Dopo la promozione che porta il cantiere. Oggi in produzione il PayJoin è
+SPENTO da una riga del config (17 nov). Finché c'è, la casella non si vede.
+
+**1) Guardare la riga, sul VPS (root), sola lettura:**
+```
+grep -n "^PAYJOIN_ATTIVO" /srv/barattolo/config.py
+```
+Se dice `False`: copia di riserva, poi una riga nuova in fondo (vince l'ultima), poi riavvio.
+```
+cp /srv/barattolo/config.py /srv/barattolo/config.py.prima-payjoin-venditore
+```
+```
+printf '\nPAYJOIN_ATTIVO = True\n' | sudo tee -a /srv/barattolo/config.py
+```
+```
+systemctl restart barattolo && sleep 5 && curl -s -o /dev/null -w 'salute %{http_code}\n' http://127.0.0.1:8080/api/salute
+```
+
+**2) Le monete di Barattolo, nel pannello «⚙️ Stato delle leve», riga
+«PayJoin negli acquisti on-chain»:** deve dire «monete pronte: N» con N ≥ 1.
+Se dice 0, il link non porta il PayJoin: serve prima una commissione P2P
+on-chain arrivata (o una quota) su un indirizzo di Barattolo.
+
+**3) La prova coi due utenti che l'hanno chiesto:**
+1. Chi vende: Profilo → 📥 Come ricevi → spunta «Accendi il PayJoin (1.000 sats a vendita)».
+2. Chi compra, con BlueWallet o Sparrow (indirizzi bc1q), compra on-chain un suo articolo:
+   nel foglio di pagamento c'è la riga «🔀 PayJoin»; paga dal wallet col QR.
+3. Dopo qualche minuto chi vende, nell'ordine, legge «🔀 PayJoin fatto: −1.000 sats».
+4. Al rilascio a chi vende arrivano prezzo − 1.000, a Barattolo 1.000.
+
+Fatta, questa voce si cancella.

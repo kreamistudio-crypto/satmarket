@@ -37616,6 +37616,32 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   sats e PayJoin andati in rete (`_payjoin_a_parole`). Prove:
   `prove_payjoin` (wallet di cartone, controlli del wallet sul calco
   del BIP, controprove); collaudo `collaudo_payjoin`.
+  LO PAGA CHI VENDE, SE LO VUOLE (13 dic 2026, cantiere
+  payjoin-venditore; il perché in CANTIERI, «Il PayJoin lo paga chi
+  vende»; eccezione alla regola ferrea 10). La casella «🔀 PayJoin per
+  chi ti compra» (cassetto «📥 Come ricevi», `onchainPayjoinBlocco`)
+  è una riga di `payjoin_venditori` (tg_id), spenta di serie; la
+  scrive `POST /api/onchain/payjoin` {acceso: bool} (cancello
+  `onchain_ammesso` + leva, freno `onchain_incasso`), la legge
+  `/api/me` in `onchain_payjoin` {attivo, acceso, sats}. Il giudice è
+  `payjoin_venditore_acceso`: lo chiedono `_payjoin_link` (niente `pj=`
+  a casella spenta) e `payjoin_ricevi` (unavailable prima di leggere
+  l'originale, salvo un tentativo già scritto). Il tentativo porta
+  `quota_venditore_sats` (`PAYJOIN_QUOTA_VENDITORE_SATS`, 1.000). Con
+  l'esito 'payjoin' la ronda chiama `_payjoin_trattieni`: sull'ordine
+  `quota_ricevente_sats` = quella cifra, `quota_sats` += la stessa,
+  `quota_indirizzo` = `/1/numero_barattolo` se era vuoto; una volta
+  sola, solo senza `proposta_psbt` né `txid_uscita`. Da lì vale la
+  strada della metà di chi riceve del P2P on-chain:
+  `_onchain_incasso_sats` / `onchainIncassoSats` = prezzo meno
+  `quota_ricevente_sats` (anche per lo swap in Lightning di chi
+  vende: preventivo, fattura, cifre); il telefono, nel mercatino,
+  accetta `quota_ricevente_sats` fino a
+  `PAYJOIN_QUOTA_VENDITORE_SATS` (costante uguale nei due), mai oltre
+  `quota_sats`, e il fisso nel suo `ONCHAIN_QUOTA_TETTO`. L'ordine dà
+  a chi vende `payjoin_sats` (lista Ordini) e `quota_ricevente_sats`
+  (`/api/onchain/ordini`); la riga «🔀 PayJoin fatto: −N sats» la
+  disegna `pannelloOnchainOrdine`. `PAYJOIN_SPESA_MAX_SATS` = 900.
 - IL TETTO DELLA BETA ON-CHAIN (27 ott 2026, cantiere onchain-tetto):
   `ONCHAIN_MAX_EURO` (0 = spento, il valore del codice dal 22 nov 2026;
   una riga storta vale 250) sul prezzo dell'ordine,
