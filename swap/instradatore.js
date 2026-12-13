@@ -306,7 +306,7 @@ const SWAP_TESTI_T3 = {
     /* (12 dic 2026, cantiere swap-ritiro-perche, frasi approvate da
        Andrea) l'attesa della prima conferma non e' un errore, e quando il
        ritiro si ferma davvero la carta dice perche' */
-    attesaConferma: 'Aspetto la prima conferma della rete, di solito 10-20 minuti. Tieni Barattolo aperto: i bitcoin partono da questo telefono.',
+    attesaConferma: 'Aspetto la prima conferma della rete, di solito 10-20 minuti. Tieni Barattolo aperto: i bitcoin partono da questo telefono. Se usi una VPN, toglila un momento.',
     intoppi: {
       parole: 'Su questo telefono non trovo le 12 parole del tuo wallet: apri Barattolo con lo stesso account con cui hai fatto lo swap.',
       rete: 'Il telefono non riesce a leggere la rete bitcoin: togli VPN o blocca-pubblicità e riapri.',
@@ -444,7 +444,7 @@ const SWAP_TESTI_T3 = {
     ritirato: id => `On their way to your address: transaction ${id}.`,
     concluso: (sats, id) => `Done: ${sats} sats arrived (transaction ${id}).`,
     ritiroErrore: 'Sending to your address did not go through yet: retrying by itself.',
-    attesaConferma: 'Waiting for the first network confirmation, usually 10-20 minutes. Keep Barattolo open: the bitcoin leave from this phone.',
+    attesaConferma: 'Waiting for the first network confirmation, usually 10-20 minutes. Keep Barattolo open: the bitcoin leave from this phone. If you use a VPN, turn it off for a moment.',
     intoppi: {
       parole: 'I cannot find the 12 words of your wallet on this phone: open Barattolo with the same account you made the swap with.',
       rete: 'The phone cannot read the bitcoin network: turn off VPN or ad blockers and reopen.',

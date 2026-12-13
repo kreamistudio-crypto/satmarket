@@ -227868,6 +227868,9 @@ console.log(JSON.stringify({tipi, righe}));
                r[1].startswith("Su questo telefono non trovo le 12 parole"),
                r[2].startswith("Il telefono non riesce a leggere la rete bitcoin"),
                r[3].startswith("Manca troppo poco alla scadenza")))
+        prova("...e l'attesa dice gia' di togliere la VPN (13 dic 2026: la VPN "
+              "fermava il ritiro di un utente)",
+              True, r[0].endswith("Se usi una VPN, toglila un momento."))
         prova("...la scadenza ha la sua frase solo nel cambio libero; il resto, "
               "il «riprovo» di sempre",
               (True, True), (r[4].startswith("L'invio al tuo indirizzo non è ancora riuscito"),
