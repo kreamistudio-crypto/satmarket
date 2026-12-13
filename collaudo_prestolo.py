@@ -42,6 +42,7 @@ USO:  python collaudo_prestolo.py
 """
 
 import json
+import os
 import asyncio
 import time
 
@@ -634,18 +635,70 @@ def scena_modifica():
           "Locker InPost Bologna Centrale BOL02M",
           SRV._ritorno_prestito(con, a))
     con.close()
-    alza("un prestito non torna vendita da una modifica",
-         lambda: modifica(a), 400, "resta in prestito")
-    alza("una vendita non diventa prestito da una modifica",
-         lambda: modifica(v, prestito=True, prestito_ritorno=RITORNO),
-         400, "resta in prestito")
+    modifica(a, prestito=True, prestito_costo_sats=900)
+    con = SRV.db()
+    prova("«dove» non rimandato dal form: resta quello di prima",
+          ("Locker InPost Bologna Centrale BOL02M", 900),
+          (SRV._ritorno_prestito(con, a), db_uno(
+              "SELECT prestito_costo_sats FROM annunci WHERE id=?", a)[0]))
+    con.close()
+    alza("la vendita che diventa prestito vuole «dove rimandarlo»",
+         lambda: modifica(v, prestito=True), 400, "rimandano")
+    db_esegui("UPDATE annunci SET quantita=4, quantita_max=4 WHERE id=?", v)
+    modifica(v, prestito=True, prestito_ritorno=RITORNO)
+    prova("UNA VENDITA DIVENTA PRESTITO DA MODIFICA (scelta di Andrea), "
+          "un pezzo solo", (1, 1, 1),
+          tuple(db_uno("SELECT prestito, quantita, quantita_max FROM annunci "
+                 "WHERE id=?", v)))
+    modifica(a)
+    con = SRV.db()
+    prova("...e un prestito torna vendita: via segno, costo e «dove»",
+          (0, 0, ""),
+          (*db_uno("SELECT prestito, prestito_costo_sats FROM annunci "
+                   "WHERE id=?", a), SRV._ritorno_prestito(con, a)))
+    con.close()
     alza("la modifica passa dallo stesso giudice (niente varianti)",
-         lambda: modifica(a, prestito=True, scelte=[["Copertina",
+         lambda: modifica(v, prestito=True, scelte=[["Copertina",
                                                      ["rigida", "morbida"]]]),
          400, "varianti")
-    modifica(v, prezzo_sats=PREZZO + 1000)
+    modifica(a, prezzo_sats=PREZZO + 1000)
     prova("la vendita si ritocca come sempre", PREZZO + 1000,
-          db_uno("SELECT prezzo_sats FROM annunci WHERE id=?", v)[0])
+          db_uno("SELECT prezzo_sats FROM annunci WHERE id=?", a)[0])
+    w = libro("Marcovaldo · Italo Calvino")
+    db_esegui("UPDATE annunci SET foto=? WHERE id=?",
+              json.dumps(["prestolo-prova.jpg"]), w)
+    prendi(w)
+    alza("il libro preso in prestito non si modifica",
+         lambda: modifica(w), 400, "")
+    # anche se tornasse in vetrina (una scorta rimessa a mano), con
+    # l'ordine aperto la guardia «affare in corso» ferma il cambio
+    db_esegui("UPDATE annunci SET stato='attivo', quantita=1 WHERE id=?", w)
+    alza("con un prestito in corso il libro non torna vendita",
+         lambda: modifica(w), 400, "affare in corso")
+    prova("...e resta un prestito", 1,
+          db_uno("SELECT prestito FROM annunci WHERE id=?", w)[0])
+
+    print("\n   L'avviso del lancio")
+    con = SRV.db()
+    chi = SRV.destinatari_avviso_prestolo(con)
+    con.close()
+    ids = [r[0] for r in chi.get(222, [])]
+    prova("va a chi ha libri IN VENDITA, non a chi li presta gia'",
+          (True, False, False), (a in ids, v in ids, w in ids))
+    t = SRV.testo_avviso_prestolo(["Il <b>barone</b>", "T2", "T3", "T4"])
+    prova("il testo: la novita', Modifica e la spunta, i titoli puliti",
+          (True, True, True, True, False),
+          ("PRESTARLO" in t, "Modifica → spunta «📚 Prestalo invece di "
+           "venderlo»" in t, "Il &lt;b&gt;barone" in t, "… e altri 1" in t,
+           "• T4" in t))
+    srv = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "server.py"), encoding="utf-8").read()
+    prova("...mai sul collaudo ne' a leva spenta, e il timbro prima di "
+          "mandare", (True, True),
+          ("if (not AVVISO_PRESTOLO or not PRESTOLO_ATTIVO or "
+           "MODALITA_COLLAUDO\n            or PROVA_SOLO_IDS):" in srv,
+           srv.index("(TIMBRO_AVVISO_PRESTOLO, str(int(time.time()))))")
+           < srv.index("tg_id, testo_avviso_prestolo(")))
 
 
 def scena_regole():

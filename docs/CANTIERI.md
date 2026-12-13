@@ -100665,3 +100665,34 @@ un confronto a miniature contro le foto in uso (scarto ~1 su 255), poi
 in webp a 1400 px (Li₿rattolo 1100) qualità 76: 90-240 KB l'una, il B&B
 coi suoi 4 paesaggi ~730 KB alla prima apertura. Andrea: «scaricale pure
 in 2K... fallo e basta».
+
+## Prestolo da Modifica e l'avviso del lancio (13 dic 2026 sera, cantiere prestolo-modifica)
+
+COSA. Andrea: «quelli che hanno già pubblicato i libri devono rimodificare
+l'annuncio», e sulla card ha scelto «Da Modifica, con la spunta» invece di
+«Ritira e ripubblica». La spunta «📚 Prestalo invece di venderlo» adesso si
+accende e si spegne anche in Modifica. Poi: «mandalo tu in automatico quando
+lanceremo la produzione» → `avviso_prestolo`, un messaggio del bot una volta
+sola a chi ha libri in vendita (testo passato in chat, con la riga di
+Modifica), leva `AVVISO_PRESTOLO` accesa di serie, stampo dell'avviso
+dell'estero migrato.
+
+PERCHÉ È SICURO. Il cambio tocca solo un libro fermo: la guardia «affare in
+corso» della modifica ferma tutto con un ordine aperto, e il libro preso in
+prestito è esaurito (la modifica non lo trova attivo). Diventando prestito:
+pezzi a 1, trattative aperte decadute (il valore è una garanzia), Nostr
+ritirato («sold», più la firma «pubblica» ancora in coda cancellata).
+Tornando vendita: via segno, costo e la riga di `prestito_ritorni`.
+Con la leva spenta l'avviso non parte e il timbro non si scrive.
+
+SCARTATI. Tasto a parte «Trasformalo in prestito» (la spunta c'è già nel
+form); messaggio a mano da Tappo (Andrea lo vuole automatico).
+
+PROVATO. `collaudo_prestolo` scena 11 riscritta (87 prove): vendita →
+prestito con pezzi a 1, «dove» obbligatorio, «dove» non rimandato tiene il
+vecchio, prestito → vendita pulito, libro preso non modificabile, affare in
+corso ferma il cambio, destinatari e testo dell'avviso, collaudo e timbro.
+Controprova: senza la pulizia del ritorno a vendita → rosse.
+
+DA GUARDARE. Il post già uscito nel canale Telegram per un libro in vendita
+resta (dice un prezzo); mai provato dal vivo.

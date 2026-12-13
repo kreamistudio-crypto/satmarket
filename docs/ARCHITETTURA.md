@@ -41437,8 +41437,18 @@ scrittura, come gli altri di `pubblica`): solo «Libri e media», solo
 spedizione/ritiro (niente digitale), niente asta/palio/varianti/
 abbonamento, valore entro `PRESTITO_MAX_EURO` (50), costo entro
 `PRESTITO_COSTO_MAX_SATS` e meta' del valore, dove rimandarlo
-obbligatorio con la spedizione. Un prestito resta un prestito in
-modifica (400). Fuori da Nostr, dai canali, dagli avvisi di ricerca.
+obbligatorio con la spedizione. In MODIFICA lo stesso giudice, e la
+spunta accende o spegne il prestito (13 dic 2026, scelta di Andrea):
+`diventa_prestito` mette i pezzi a 1, fa decadere le trattative aperte,
+toglie la pubblicazione Nostr ancora da firmare e manda «sold» al suo
+evento (`annuncio_su_nostr` lascia passare solo quello su un prestito);
+`torna_vendita` toglie segno, costo e «dove». La storia la protegge la
+guardia «affare in corso» della modifica: col libro in un ordine aperto
+non si cambia niente. «Dove» non rimandato dal form = quello di prima.
+Fuori da Nostr, dai canali, dagli avvisi di ricerca. L'AVVISO DEL
+LANCIO (`avviso_prestolo`, leva `AVVISO_PRESTOLO`): un messaggio una
+volta sola a chi ha libri in vendita, un minuto dopo il primo avvio con
+`PRESTOLO_ATTIVO`, timbro `avviso:prestolo_lancio` prima di mandare.
 L'ACQUISTO passa da `compra` con `guardia_prestito_compra` (solo
 Lightning: niente on-chain, $₿aratto, offerte, codici sconto; al massimo
 `PRESTITO_MAX_IN_CORSO` prestiti vivi per chi prende) e

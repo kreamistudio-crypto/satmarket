@@ -71816,8 +71816,11 @@ function aggiornaPrestolo(acceso, giorni){
 }
 
 /* --- il form Vendi --- */
-/* in modifica un prestito resta un prestito e una vendita una vendita
-   (il server dice lo stesso): 'si' | 'no' | '' (si sceglie) */
+/* in modifica: l'annuncio era gia' un prestito? 'si' | 'no' | '' (nuovo).
+   Dal 13 dic 2026 (scelta di Andrea) la spunta si accende e si spegne
+   anche in modifica: un libro gia' in vetrina diventa prestito, o torna
+   vendita; il server lo ferma se c'e' un affare in corso. Con 'si' la
+   spunta si vede anche a leva spenta, per poterla togliere. */
 let prestitoBloccato = '';
 function prestitoInVendi(){
   const box = el('sellPrestito'), f = el('sellPrestitoField');
@@ -71829,10 +71832,10 @@ function aggiornaPrestitoForm(){
   const palio = !!el('view-vendi')?.classList.contains('palio-mode');
   const ok = el('sellCat').value === 'Libri e media' && !palio
     && !el('sellAsta')?.checked && !editandoNostr
-    && prestitoBloccato !== 'no' && (prestolo || prestitoBloccato === 'si');
+    && (prestolo || prestitoBloccato === 'si');
   f.style.display = ok ? '' : 'none';
-  if (!ok && prestitoBloccato !== 'si') box.checked = false;
-  box.disabled = !!prestitoBloccato;
+  if (!ok) box.checked = false;
+  box.disabled = false;
   const on = ok && box.checked;
   el('view-vendi')?.classList.toggle('prestito-mode', on);
   el('sellPrestitoOpz').style.display = on ? '' : 'none';

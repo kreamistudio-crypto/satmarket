@@ -45710,8 +45710,12 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                                  "puoi ritirarla e ripubblicarla, con le "
                                  "puntate è vincolante fino alla chiusura")
     # il prestito: lo stesso giudice di pubblica, coi suoi no (il 400
-    # arriva prima di ogni scrittura)
+    # arriva prima di ogni scrittura). Il form in modifica non rimanda
+    # «dove rimandarlo» se non lo tocca: vale quello che c'e'.
     try:
+        if (d.get("prestito") is True and e_prestito(a)
+                and not str(d.get("prestito_ritorno") or "").strip()):
+            d = {**d, "prestito_ritorno": _ritorno_prestito(con, annuncio_id)}
         prestito_mod = await prestito_da_payload(
             d, categoria_valida(d.get("categoria")), consegna, anche_dig,
             False, None, 0, scelte_del_venditore(d.get("scelte")), valuta,
@@ -45719,13 +45723,15 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     except HTTPException:
         con.close()
         raise
-    # il prestito non si accende ne' si spegne da qui: un annuncio con
-    # la sua storia di vendite non diventa un prestito, e viceversa
-    if e_prestito(a) != bool(prestito_mod):
-        con.close()
-        raise HTTPException(400, "Un libro in prestito resta in prestito, e "
-                                 "uno in vendita resta in vendita: per "
-                                 "cambiare, ritiralo e ripubblicalo")
+    # IL PRESTITO SI ACCENDE (E SI SPEGNE) ANCHE DA QUI (13 dic 2026,
+    # scelta di Andrea sulla card: «Da Modifica, con la spunta»): chi ha
+    # gia' i libri in vetrina non deve ritirarli e rifarli. La storia
+    # resta al sicuro perche' la guardia «affare in corso» qui sotto
+    # ferma OGNI modifica con un ordine aperto sull'annuncio: il cambio
+    # tocca solo un libro fermo. Il resto lo fanno le scritture in fondo
+    # (pezzi a 1, trattative aperte decadute, Nostr ritirato).
+    diventa_prestito = bool(prestito_mod) and not e_prestito(a)
+    torna_vendita = e_prestito(a) and not prestito_mod
     # LA GUARDIA DEL DIGITALE GUARDA CHI LO DIVENTA (10 dic 2026,
     # cantiere codici-tetti, con DIGITALE_MIN_VENDITE accesa di serie):
     # un annuncio che era gia' digitale prima della leva si ritocca
@@ -46069,13 +46075,30 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         con.execute("UPDATE annunci SET quantita=1, quantita_max=1 "
                     "WHERE id=?", (annuncio_id,))
         _salva_prestito_annuncio(con, annuncio_id, user["id"], prestito_mod)
+        if diventa_prestito:
+            # la pubblicazione su Nostr ancora da firmare non nasce piu':
+            # rileggerebbe un prestito e lo metterebbe in piazza
+            try:
+                con.execute("DELETE FROM firme_nostr WHERE annuncio_id=? "
+                            "AND azione='pubblica'", (annuncio_id,))
+            except sqlite3.OperationalError:
+                pass
+    elif torna_vendita:
+        # torna una vendita: via il segno, il costo e dove rimandarlo
+        con.execute("UPDATE annunci SET prestito=0, prestito_costo_sats=0 "
+                    "WHERE id=?", (annuncio_id,))
+        _tabella_prestito(con)
+        con.execute("DELETE FROM prestito_ritorni WHERE annuncio_id=?",
+                    (annuncio_id,))
     ricalcola_adulti(con, [annuncio_id])
     # Il prezzo cambiato fa decadere le trattative APERTE: erano una
     # percentuale di un prezzo che non esiste piu'. Le offerte gia'
     # ACCETTATE sopravvivono — l'accordo e' stretto.
     decadute_prezzo = []
     if (valuta != a["valuta"] or prezzo_sats != a["prezzo_sats"]
-            or prezzo_eur != a["prezzo_eur"]):
+            or prezzo_eur != a["prezzo_eur"] or diventa_prestito):
+        # (13 dic 2026) anche il libro che diventa prestito: il suo
+        # valore e' una garanzia, e una garanzia non si tratta
         decadute_prezzo = con.execute(
             "SELECT compratore_id FROM offerte WHERE annuncio_id=? AND "
             "stato IN ('proposta','controproposta')",
@@ -46195,9 +46218,12 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                 f"Venditore: {html.escape(user['first_name'] or '')} "
                 f"(id {user['id']})", argomento="moderazione")
     # Se era in piazza su Nostr, l'evento riparte aggiornato: il tag d
-    # stabile fa si' che sostituisca il precedente da solo
-    asyncio.create_task(annuncio_su_nostr(annuncio_id, "active",
-                                          solo_aggiornamento=True))
+    # stabile fa si' che sostituisca il precedente da solo. Il libro che
+    # diventa prestito esce di piazza («sold»: il NIP-99 non ha un terzo
+    # stato), quello che torna vendita ci entra come uno nuovo.
+    asyncio.create_task(annuncio_su_nostr(
+        annuncio_id, "sold" if diventa_prestito else "active",
+        solo_aggiornamento=not torna_vendita))
     return {"ok": True, "id": annuncio_id, **conto_foto}
 
 
@@ -52728,6 +52754,14 @@ def _leve_stato():
                          "volta non riparte",
                   spento="nessun messaggio: lo scopre chi guarda la "
                          "tendina «Info di spedizione»"),
+            # IL LANCIO DI PRESTOLO (13 dic 2026)
+            _leva("Avviso del lancio di Prestolo a chi vende libri",
+                  "AVVISO_PRESTOLO", globals().get("AVVISO_PRESTOLO", True),
+                  acceso="un messaggio, una volta sola, a chi ha libri in "
+                         "vendita: adesso puo' anche prestarli (Modifica → "
+                         "la spunta); partito una volta non riparte",
+                  spento="nessun messaggio: lo scopre chi apre Modifica o "
+                         "Li₿rattolo"),
             _leva("«Chiedi al venditore» InPost o Poste",
                   "RICHIESTA_PUNTI", bool(RICHIESTA_PUNTI),
                   acceso="alla cassa di chi ai punti non consegna la riga "
@@ -110518,7 +110552,10 @@ async def annuncio_su_nostr(annuncio_id: int, status: str,
         # PRESTOLO (13 dic 2026): un libro in prestito non va in piazza —
         # il NIP-99 direbbe un prezzo a cui si compra, e quel prezzo e'
         # una garanzia. Il segno lo legge qui, per TUTTI i ganci.
-        if int(_campo(a, "prestito", 0) or 0) == 1:
+        if int(_campo(a, "prestito", 0) or 0) == 1 and status != "sold":
+            # ...tranne il «sold» che toglie di piazza il libro in
+            # vendita diventato prestito (con solo_aggiornamento: un
+            # prestito mai uscito non ha un evento, e resta cosi')
             con.close()
             return False
         # I NEGOZI COLLEGATI (18 nov 2026, cantiere negozi-su-nostr): la
@@ -121251,6 +121288,112 @@ async def giro_prestiti():
             f"{PRESTITO_RITORNO_GIORNI} giorni, chi l'ha prestato non ha "
             f"confermato. Guarda il tracciamento del reso nell'ordine.",
             argomento="dispute")
+
+
+# L'AVVISO DEL LANCIO DI PRESTOLO (13 dic 2026, Andrea: «mandalo tu in
+# automatico quando lanceremo la produzione»): UN messaggio, una volta
+# sola, a chi ha libri in vendita, per dirgli che adesso puo' anche
+# prestarli e come (Modifica → la spunta). Stesso stampo dell'avviso
+# dell'estero migrato: un minuto dopo l'avvio, timbro in `impostazioni`
+# scritto PRIMA di mandare, mai sul collaudo. Con PRESTOLO_ATTIVO
+# spenta non parte (direbbe una cosa che non si puo' fare) e il timbro
+# non si scrive: partira' al primo avvio con la leva accesa.
+try:
+    from config import AVVISO_PRESTOLO
+    AVVISO_PRESTOLO = AVVISO_PRESTOLO is not False
+except ImportError:
+    AVVISO_PRESTOLO = True
+TIMBRO_AVVISO_PRESTOLO = "avviso:prestolo_lancio"
+
+
+def testo_avviso_prestolo(titoli: list) -> str:
+    """Il messaggio a UN venditore di libri (testo passato da Andrea il
+    13 dic 2026), coi titoli dei suoi libri: al piu' tre, poi «e altri
+    N». HTML di Telegram: i titoli passano da html.escape."""
+    n = len(titoli)
+    righe = ["📚 <b>Novità: i tuoi libri adesso puoi anche prestarli</b>",
+             "",
+             "Da oggi su Barattolo un libro puoi anche PRESTARLO, non solo "
+             "venderlo. Chi lo prende blocca il valore del libro nel "
+             "deposito di garanzia e ha "
+             f"{int(globals().get('PRESTITO_GIORNI', 40))} giorni per "
+             "leggerlo e rimandartelo. Se lo tiene o non lo restituisce, "
+             "i sats sono tuoi."]
+    tetto = int(globals().get("PRESTITO_MAX_EURO", 0) or 0)
+    if tetto:
+        righe[-1] += f" Per ora si prestano libri fino a {tetto} € di valore."
+    righe += ["", "I tuoi libri in vendita:" if n > 1 else "Il tuo libro in vendita:"]
+    righe += [f"• {html.escape(str(t or '')[:60])}" for t in titoli[:3]]
+    if n > 3:
+        righe.append(f"… e altri {n - 3}")
+    righe += ["",
+              "Per prestare un libro che hai già pubblicato: aprilo → "
+              "Modifica → spunta «📚 Prestalo invece di venderlo». Per uno "
+              "nuovo: ＋ Vendi → «Libri e media» → la stessa spunta.",
+              "",
+              "I libri in prestito li trovi in Li₿rattolo, sotto «Prendi "
+              "in prestito»."]
+    return "\n".join(righe)
+
+
+def destinatari_avviso_prestolo(con) -> dict:
+    """{venditore: [(id, titolo), ...]} dei libri in vendita che si
+    possono girare in prestito da Modifica: attivi, in «Libri e media»,
+    non gia' prestiti, non aste, nati qui (gli importati li comanda la
+    fonte e la Modifica li rifiuta). I piu' nuovi prima."""
+    fuori = {}
+    for a in con.execute(
+            "SELECT * FROM annunci WHERE stato='attivo' AND categoria=? "
+            "AND COALESCE(prestito,0)=0 AND COALESCE(asta_base_sats,0)=0 "
+            "ORDER BY creato DESC, id DESC",
+            (PRESTITO_CATEGORIA,)).fetchall():
+        if origine_annuncio(a):
+            continue
+        fuori.setdefault(a["venditore_id"], []).append((a["id"], a["titolo"]))
+    return fuori
+
+
+@app.on_event("startup")
+async def avviso_prestolo():
+    """UNA VOLTA SOLA, in sottofondo e un minuto dopo l'avvio, come
+    `avviso_estero_migrato`: un messaggio per venditore, mezzo secondo
+    l'uno dall'altro, da `notifica`. Mai un errore all'avvio."""
+    if (not AVVISO_PRESTOLO or not PRESTOLO_ATTIVO or MODALITA_COLLAUDO
+            or PROVA_SOLO_IDS):
+        return
+
+    async def _giro():
+        await asyncio.sleep(60)
+        try:
+            con = db()
+            if con.execute("SELECT 1 FROM impostazioni WHERE chiave=?",
+                           (TIMBRO_AVVISO_PRESTOLO,)).fetchone():
+                con.close()
+                return
+            chi = destinatari_avviso_prestolo(con)
+            con.execute("INSERT OR IGNORE INTO impostazioni(chiave, valore) "
+                        "VALUES(?,?)",
+                        (TIMBRO_AVVISO_PRESTOLO, str(int(time.time()))))
+            con.commit()
+            con.close()
+        except Exception as e:
+            print(f"⚠️ Avviso del lancio di Prestolo saltato: {e}", flush=True)
+            return
+        mandati = 0
+        for tg_id, righe in chi.items():
+            try:
+                await notifica(
+                    tg_id, testo_avviso_prestolo([r[1] for r in righe]),
+                    bottone=("Apri il tuo libro",
+                             link_telegram("annuncio", righe[0][0])))
+                mandati += 1
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
+        print(f"📚 Avviso del lancio di Prestolo: {mandati} venditori, "
+              f"{sum(len(r) for r in chi.values())} libri", flush=True)
+
+    asyncio.create_task(_giro())
 
 
 @app.post("/api/orders/{ordine_id}/conferma")

@@ -529,6 +529,12 @@ PRESTOLO_ATTIVO = True
 PRESTITO_GIORNI = 40
 PRESTITO_MAX_EURO = 50
 PRESTITO_MAX_IN_CORSO = 3
+# L'avviso del lancio (13 dic 2026, chiesto da Andrea): UN messaggio, una
+# volta sola, a chi ha libri in vendita, per dirgli che adesso puo' anche
+# prestarli (Modifica → la spunta). Parte un minuto dopo il primo avvio
+# con PRESTOLO_ATTIVO accesa; mai sul collaudo. Timbro nel database.
+# False = non parte.
+AVVISO_PRESTOLO = True
 
 # LA MAPPA DEL RITIRO A MANO (14 nov 2026, decisione di Andrea): in fondo
 # alla barra di ricerca un tondo 🗺️ apre la mappa dell'Italia coi comuni
