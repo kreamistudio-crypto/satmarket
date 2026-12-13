@@ -100811,6 +100811,20 @@ sul telefono; il giro vero del pagamento con $₿aratto su una casa; i
 testi dei solleciti generici dei servizi («la prestazione») su un
 soggiorno. Tappa 2: import iCal di Booking/Airbnb, prezzi per stagione.
 
+LE CASE LIBERE (13 dic sera, chiesto dal cantiere delle sezioni per
+«Libere questo weekend» e i tasti Quando?/ospiti): GET
+`/api/bnb/libere?arrivo=&partenza=&ospiti=`, pubblica come il
+calendario, risponde `{"attivo", "liberi": [id], "notti"}` e basta:
+niente nomi, la pagina incrocia gli id con le card che ha gia'. Le date
+passano da `bnb_controlla_date` (minimo 1 notte, ospiti fino a
+BNB_MAX_OSPITI), poi casa per casa il minimo di notti, gli ospiti, le
+notti tenute (`_bnb_tiene`, una query sola per tutte le case) e i giorni
+chiusi. Il giorno della partenza altrui e' libero (la notte e' quella
+che comincia). Tetto `BNB_MAX_CASE_LIBERE` = 500 case guardate, le piu'
+nuove. Leva spenta: `attivo` falso e lista vuota. 13 prove nel collaudo
+(96 in tutto), controprove: senza il controllo delle notti tenute, dei
+giorni chiusi o del minimo le prove diventano rosse.
+
 ## Prestolo: il libro prestato resta sullo scaffale (13 dic 2026 sera, cantiere prestolo-timbro)
 
 Andrea vuole sulle card di Li₿rattolo i timbri «LIBERO OGGI» e «TORNA ENTRO

@@ -303,6 +303,24 @@ def main():
           sorted(cal["occupate"]))
     prova("...senza nomi ne' note", True,
           "111" not in json.dumps(cal) and "treno" not in json.dumps(cal))
+    # le case libere in quelle date (la pagina del B&B, «Libere questo weekend»)
+    lib = lambda a, p, o="2": SRV.bnb_libere(g(a), g(p), o)
+    prova("libere: una casa senza prenotazioni in quelle date c'e'", (True, True, 2),
+          (lib(40, 42)["attivo"], aid in lib(40, 42)["liberi"], lib(40, 42)["notti"]))
+    prova("...ma non se una notte e' gia' tenuta", False, aid in lib(21, 23)["liberi"])
+    prova("...ne' se tocca l'ultima notte tenuta", False, aid in lib(24, 26)["liberi"])
+    prova("...e il giorno della partenza altrui e' libero", True, aid in lib(25, 27)["liberi"])
+    prova("...ne' sui giorni chiusi a mano", False, aid in lib(29, 31)["liberi"])
+    prova("...ne' sotto il minimo di notti", False, aid in lib(40, 41)["liberi"])
+    prova("...ne' oltre gli ospiti che accoglie", False, aid in lib(40, 42, "5")["liberi"])
+    prova("...e solo le case: niente servizi qualunque", False,
+          any(x in lib(40, 42)["liberi"] for x in (altro, fuori)))
+    prova("...solo gli id, niente nomi", True,
+          set(lib(40, 42)) == {"attivo", "liberi", "notti"})
+    alza("libere con le date al contrario: 400", lambda: lib(42, 40), dentro="dopo l'arrivo")
+    alza("libere con una data storta: 400",
+         lambda: SRV.bnb_libere("domani", g(3), "2"), dentro="Scegli")
+    alza("libere con zero persone: 400", lambda: lib(40, 42, "0"), dentro="persone")
 
     # --- 4. risposte di chi affitta -----------------------------------
     chi(111)
@@ -562,6 +580,8 @@ def main():
          dentro="ferme")
     alza("leva spenta: la casa non si paga",
          lambda: compra({"annuncio_id": aid, "prenotazione_id": p5["id"]}), dentro="ferme")
+    prova("leva spenta: nessuna casa libera", (False, []),
+          (SRV.bnb_libere(g(40), g(42), "2")["attivo"], SRV.bnb_libere(g(40), g(42), "2")["liberi"]))
     SRV.PRENOTAZIONI_BNB = True
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")

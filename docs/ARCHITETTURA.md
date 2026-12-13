@@ -41508,7 +41508,11 @@ timbri del giro e `nostr_id`). Il GIUDICE dello stato e' `_bnb_stato`
 (puro: ordine prima dei tempi), quello delle notti tenute `_bnb_tiene`,
 quello delle date `bnb_controlla_date`. Le rotte: GET
 `/api/bnb/{id}/calendario` (pubblica: notti occupate e chiuse, mai
-persone), POST `/api/bnb/{id}/chiusi` (host), POST
+persone), GET `/api/bnb/libere?arrivo=&partenza=&ospiti=` (pubblica:
+solo gli id delle case libere in quelle date, per la pagina del B&B;
+stesso giudice delle date, minimo 1 notte, poi minimo della casa,
+ospiti, notti tenute e chiuse; una query per le prenotazioni, al piu'
+`BNB_MAX_CASE_LIBERE` case), POST `/api/bnb/{id}/chiusi` (host), POST
 `/api/bnb/{id}/richiesta`, GET `/api/bnb/prenotazioni` (mie e ricevute,
 col nome dell'altra parte), POST `/api/bnb/prenotazioni/{pid}/accetta|
 rifiuta|annulla`. Chi non c'entra prende 404 (`_bnb_mia`).

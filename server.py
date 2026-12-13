@@ -63136,6 +63136,7 @@ BNB_GIORNI_AVANTI = 365     # si prenota fino a un anno avanti
 BNB_MAX_NOTTI = 90          # un soggiorno sta in tre mesi
 BNB_MAX_OSPITI = 30
 BNB_MAX_CHIUSI = 400        # i giorni chiusi a mano, tutti insieme
+BNB_MAX_CASE_LIBERE = 500   # le case guardate da «libere», le piu' nuove
 BNB_MAX_NOTA = 300
 # LE RICHIESTE APERTE DI UNA PERSONA (la difesa del calendario): ogni
 # richiesta tiene delle notti per un giorno, quindi senza un tetto uno
@@ -63531,6 +63532,49 @@ def bnb_calendario(annuncio_id: int):
             "ora_arrivo": BNB_ORA_ARRIVO, "ora_partenza": BNB_ORA_PARTENZA,
             "risposta_ore": BNB_RISPOSTA_ORE, "paga_ore": BNB_PAGA_ORE,
             "annullo_giorni": BNB_ANNULLO_GIORNI}
+
+
+@app.get("/api/bnb/libere")
+def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1"):
+    """LE CASE LIBERE in quelle date, per chiunque (come il calendario):
+    solo gli id, che la pagina del B&B incrocia con le sue card («Libere
+    questo weekend», i tasti Quando?/ospiti). Una casa e' libera se
+    ospita quelle persone, se le notti arrivano al suo minimo e se
+    nessuna notte e' tenuta da una prenotazione o chiusa a mano. Le date
+    passano dallo stesso giudice della richiesta (minimo 1 notte), cosi'
+    una data storta e' lo stesso 400 con la stessa frase."""
+    adesso = int(time.time())
+    notti = bnb_controlla_date(arrivo, partenza, ospiti, 1, BNB_MAX_OSPITI,
+                               adesso)
+    if not PRENOTAZIONI_BNB:
+        return {"attivo": False, "liberi": [], "notti": len(notti)}
+    persone = int(ospiti)
+    chieste = set(notti)
+    con = db()
+    try:
+        case = con.execute(
+            "SELECT * FROM annunci WHERE stato='attivo' "
+            "AND COALESCE(bnb_notti_min,0)>0 ORDER BY id DESC LIMIT ?",
+            (BNB_MAX_CASE_LIBERE,)).fetchall()
+        # una query sola per le prenotazioni che toccano quelle date
+        tenute: dict = {}
+        for p in _bnb_righe(con, "p.partenza>? AND p.arrivo<?",
+                            (notti[0], _bnb_data(partenza).isoformat())):
+            if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"], adesso):
+                tenute.setdefault(p["annuncio_id"], set()).update(
+                    _bnb_notti(p["arrivo"], p["partenza"]))
+    finally:
+        con.close()
+    liberi = []
+    for a in case:
+        if not e_casa(a) or len(notti) < int(a["bnb_notti_min"]) \
+                or persone > int(a["bnb_ospiti_max"] or 1):
+            continue
+        if chieste & tenute.get(a["id"], set()) \
+                or chieste & set(_bnb_chiusi_letti(a)):
+            continue
+        liberi.append(a["id"])
+    return {"attivo": True, "liberi": liberi, "notti": len(notti)}
 
 
 @app.post("/api/bnb/{annuncio_id}/chiusi")
