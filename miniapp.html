@@ -16319,6 +16319,31 @@
   .tsb-riq div{border:1px solid var(--sats);border-radius:12px;padding:8px 4px;text-align:center;
     font-size:11.5px;font-weight:800;line-height:1.25;color:var(--ink)}
   .tsb-riq b{display:block;font-size:17px;color:var(--sats);margin-bottom:2px}
+  /* il tutorial delle sezioni (13 dic 2026): lo stesso velo, le icone delle
+     pagine che galleggiano al posto delle monetine, la foto della pagina
+     sotto il nome di brand */
+  .tsz-vola{position:absolute;width:64px;height:64px;border-radius:18px;object-fit:cover;opacity:.85;
+    box-shadow:0 6px 16px rgba(0,0,0,.4);animation:tszVola 5s ease-in-out infinite}
+  .tsz-vola:nth-of-type(2){animation-delay:-1.2s;animation-duration:5.6s}
+  .tsz-vola:nth-of-type(3){animation-delay:-2.4s;animation-duration:4.6s}
+  .tsz-vola:nth-of-type(4){animation-delay:-3.1s;animation-duration:6s}
+  .tsz-vola:nth-of-type(5){animation-delay:-.6s;animation-duration:5.2s}
+  @keyframes tszVola{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-12px) rotate(4deg)}}
+  .tsb-apre h1.tsz-h1{position:relative;font-size:24px}
+  .tsb-apre h1.tsz-h1 b{display:block;margin-top:4px;font-size:40px;color:#FF9F2E}
+  #tourSb .giro-fig.tsz-fig{background-size:cover;background-position:center}
+  .tsz-fig::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,rgba(0,0,0,.6))}
+  .tsz-nome{position:absolute;left:14px;bottom:10px;z-index:1;font:800 30px/1 'Baloo 2',sans-serif;color:#fff;
+    text-shadow:0 2px 8px rgba(0,0,0,.5)}
+  .tsz-nome .bmark{color:#FF9F2E}
+  #tourSb .tsz-sughero{background:radial-gradient(circle at 20% 30%,#c9924f 0 1px,transparent 2px) 0 0/9px 9px,
+    radial-gradient(circle at 70% 60%,#8a5a2b 0 1px,transparent 2px) 0 0/11px 11px,#b07a40;
+    display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px 34px}
+  .tsz-sughero img{width:21%;max-width:72px;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#fffdf5;padding:4px;
+    box-shadow:0 6px 12px rgba(0,0,0,.35)}
+  .tsz-sughero img:nth-child(odd){transform:rotate(-4deg)}
+  .tsz-sughero img:nth-child(even){transform:rotate(3deg)}
+  #tourSb.tsz .giro-testo{padding-bottom:10px}
   html.p2p-sfocata #app > .view.active,
   html.p2p-sfocata #app > nav{filter:blur(4px);will-change:filter}
   html.p2p-a-fuoco #app > .view.active,
@@ -40450,11 +40475,96 @@ function anteprimaTourSbaratto(){
   go('esplora');
   montaTourSb();
 }
-function montaTourSb(){
+/* IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto, Andrea:
+   «la prima volta che qualcuno entra nell'app, dopo la promozione delle
+   categorie, gli vengono mostrate tutte le card, tutte le varie
+   sezioni»; testi approvati il 13 dic alle 20:39). NON e' un motore
+   nuovo: e' lo STESSO velo di $₿aratto (#tourSb, le sue card a nastro,
+   «Salta», il riflettore alla fine) con un altro tipo, `tourSbTipo`, e
+   la bandierina `tourSbInCorso` in comune — cosi' ogni porta che oggi
+   tace durante il tutorial di $₿aratto tace anche durante questo, e i
+   due non partono mai insieme. Tre tempi: l'apertura «Da oggi Barattolo
+   ha 5 porte nuove» con le icone delle sezioni che galleggiano; una card
+   per sezione con la foto della sua pagina e il suo nome; il riflettore
+   sulle linguette. Una volta sola, timbro `tour_sezioni` alla comparsa;
+   a leva spenta (SEZIONI_TUTORIAL_ATTIVO, spenta di serie) solo
+   l'anteprima di Amministrazione, che non timbra. */
+let mySezioniTutorial = false;      // la leva, da /api/me
+let tourSbTipo = 'sbaratto';        // 'sbaratto' | 'sezioni': chi sta sul velo
+/* il nome di brand con la ₿ arancio del logo, come nelle pagine */
+function nomeTourSz(k){
+  return k === 'bnb' ? 'B&amp;' + SZ_BM + 'arattolo'
+    : String(SEZ_NOMI[k] || '').replace(/₿/g, SZ_BM);
+}
+/* la figura: la foto della pagina (il Lavoro, che una foto non l'ha, il
+   suo sughero con quattro mestieri appuntati) e sopra il nome */
+function figTourSz(k){
+  const nome = '<b class="tsz-nome lockup">' + nomeTourSz(k) + '</b>';
+  if (k === 'lavoro') return '<div class="giro-fig tsz-fig tsz-sughero">'
+    + ['ic-riparazioni', 'ic-lezioni', 'ic-grafica', 'ic-consulenze'].map(n =>
+        '<img src="' + SZ_IC(n) + '" alt="" onerror="this.remove()">').join('') + nome + '</div>';
+  const foto = k === 'bnb' ? 'bnb-mare' : k;
+  return '<div class="giro-fig tsz-fig" style="background-image:url(' + SZ_IC(foto) + ')">' + nome + '</div>';
+}
+/* PURA: le cinque card, nell'ordine delle linguette. L'etichetta e' il
+   nome della linguetta, il titolo la frase approvata */
+const CARTE_TOUR_SZ = [
+  {k: 'bnb',    eti: 'B&amp;B',     tit: 'Case e soggiorni da chi accetta bitcoin.'},
+  {k: 'libri',  eti: 'LIBRI',       tit: 'Libri usati e rari, anche vicino a te. Presto anche in prestito.'},
+  {k: 'motori', eti: 'MOTORI',      tit: 'Auto, moto e ricambi. Le chiavi in mano, poi paghi.'},
+  {k: 'lavoro', eti: 'LAVORO',      tit: 'Chi lavora in sats: lezioni, riparazioni, consulenze. E la bacheca di chi cerca.'},
+  {k: 'gift',   eti: 'GIFT CARD',   tit: 'Gift card dei tuoi negozi preferiti, pagate in sats.'}];
+function carteTourSz(){
+  return CARTE_TOUR_SZ.map(c => ({chi: c.k, fig: figTourSz(c.k), eti: c.eti, tit: c.tit, corpo: ''}));
+}
+function apreTourSzHTML(){
+  const icone = ['bnb-ic-mare', 'ic-libri', 'ic-auto', 'ic-riparazioni', 'gift-ic-shopping'];
+  const posti = [[10, 14], [76, 10], [6, 70], [80, 64], [44, 84]];
+  const volo = icone.map((n, i) => '<img class="tsz-vola" src="' + SZ_IC(n) + '" alt="" aria-hidden="true"'
+    + ' style="left:' + posti[i][0] + '%;top:' + posti[i][1] + '%" onerror="this.remove()">').join('');
+  return volo + '<button class="giro-salta" onclick="chiudiTourSb()">Salta</button>'
+    + '<div class="tsb-kick">NOVITÀ</div>'
+    + '<h1 class="tsz-h1">Da oggi Barattolo ha<br><b>5 porte nuove</b></h1>'
+    + '<p>Il Market resta dov\'era.<br>In tutte c\'è il deposito di garanzia.</p>'
+    + '<div class="tsb-chi">' + ['B&amp;B', 'Libri', 'Motori', 'Lavoro', 'Gift card'].map(n => '<span>' + n + '</span>').join('') + '</div>'
+    + '<button class="btn orange" onclick="carteTourSbVia()">Scopri ›</button>';
+}
+/* LA TAPPA COL RIFLETTORE, dopo le card: le linguette, solo se ci sono */
+const TAPPE_TOUR_SZ = [
+  { trova: () => (macroSezioni && el('sezLing') && el('sezLing').offsetParent) ? el('sezLing') : null,
+    testo: '👆 Le trovi qui, sopra il Market.' }];
+/* ALL'APERTURA, gemello di tourSbarattoSePrimaVolta: dopo il benvenuto
+   (chi e' appena arrivato ha gia' la tappa delle linguette nel suo
+   giro, e le card le trova alla volta dopo), dalla home senza fogli e
+   con le linguette in vista; sennò niente e nessun timbro */
+function tourSezioniSePrimaVolta(){
+  if (mySezioniTutorial !== true || !hintAttivi() || hintDismesso('tour_sezioni')) return;
+  if (tourInCorso || tourP2PInCorso || testModaleInCorso || tourSbInCorso) return;
+  if (!hintDismesso('tour')) return;
+  if (!macroSezioni) return;
+  if (document.querySelector('.view.active')?.id !== 'view-esplora') return;
+  if (document.querySelector('.sheet.open')) return;
+  const l = el('sezLing');
+  if (!l || l.offsetParent === null) return;
+  montaTourSb('sezioni');
+  timbraVisto('tour_sezioni');
+}
+/* L'ANTEPRIMA DEI MODERATORI (Amministrazione): a leva spenta, senza timbro */
+function anteprimaTourSezioni(){
+  haptic();
+  if (tourInCorso || tourP2PInCorso || tourSbInCorso) return;
+  go('esplora');
+  montaTourSb('sezioni');
+}
+function montaTourSb(tipo){
   const o = chiTourSb();
+  tourSbTipo = tipo === 'sezioni' ? 'sezioni' : 'sbaratto';
+  const sz = tourSbTipo === 'sezioni';
   tourSbInCorso = true;
-  tourSbCarte = carteTourSb(o);
-  el('tourSbApre').innerHTML = apreTourSbHTML(o);
+  tourSbCarte = sz ? carteTourSz() : carteTourSb(o);
+  el('tourSb').classList.toggle('tsz', sz);
+  el('tourSb').setAttribute('aria-label', sz ? 'Da oggi Barattolo ha 5 porte nuove' : 'Da oggi c\'è $₿aratto');
+  el('tourSbApre').innerHTML = sz ? apreTourSzHTML() : apreTourSbHTML(o);
   el('tourSbNastro').innerHTML = tourSbCarte.map(c =>
     '<div class="giro-card">' + c.fig + '<div class="giro-testo"><div class="tsb-eti">' + c.eti + '</div>'
     + '<h3 class="tsb-tit">' + c.tit + '</h3>' + c.corpo + '</div></div>').join('');
@@ -40502,7 +40612,7 @@ function avantiTourSb(){
   haptic();
   chiudiTourSb(() => {
     if (document.querySelector('.view.active')?.id !== 'view-esplora') go('esplora');
-    avviaTour(tappeTourSb());
+    avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());
   });
 }
 function tastoTourSb(e){
@@ -74674,6 +74784,8 @@ async function loadAdminStats(){
       ${boxPersonalizzazioniPreview()}
       <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSbaratto()"
         title="Il tutorial «Da oggi c'è $₿aratto» com'è, anche a leva spenta: non lo segna come visto.">🐷 Anteprima del tutorial $₿aratto</button>
+      <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSezioni()"
+        title="Il tutorial «5 porte nuove» delle sezioni com'è, anche a leva spenta: non lo segna come visto.">🚪 Anteprima del tutorial delle sezioni</button>
       <button class="btn ghost" style="margin-top:10px" onclick="trattamiDaNuovo()"
         title="Azzera le dismissioni degli hint su questo dispositivo: il cartello del rodaggio, il tour di benvenuto e la checklist tornano come alla prima visita. Annunci, ordini e profilo non si toccano.">🧽 Trattami da nuovo — riarma gli hint</button>`;
     if (el('grpAdmin')) el('grpAdmin').style.display = '';
@@ -150410,6 +150522,7 @@ async function avvia(){
     myP2PIntervalloMonete = me.p2p_intervallo_monete === true;
     myBzAmazon = me.bz_amazon === true;
     mySbarattoTutorial = me.sbaratto_tutorial === true;
+    mySezioniTutorial = me.sezioni_tutorial === true;
     /* ...e le pillole «No altcoin» e «No stablecoin» (18 nov 2026): la leva
        le offre, e quelle ricordate su questo telefono rientrano nel filtro */
     myP2PBitcoinOnly = !!me.p2p_bitcoin_only;
@@ -150904,7 +151017,7 @@ async function avvia(){
     apriAppNegozioDaUrl();
     /* Il cartello del rodaggio ha la precedenza su tutti: il tour
        one-shot (e poi il banner installa) partono alla sua chiusura */
-    modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); bannerInstallaPwa(); });
+    modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });
   } catch (e) {
     /* UN ERRORE NON E' UN'USCITA (19 ott 2026, cantiere logout-apk): fino
        a ieri QUALUNQUE eccezione di questo blocco — anche un intoppo del

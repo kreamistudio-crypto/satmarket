@@ -100526,3 +100526,36 @@ PROVATO. `prove_bitpost_gift_card` 6-quinquies; `collaudo_bitpost_gift_card`
 «la GiftBox» (59 carte nello stato, logo servito e nomi fuori catalogo 404,
 Apple 15 € × 4 pagata con 12 carte da 5 del finto, valore assente e id
 storto 400); schermate dal vivo della sezione e della scheda Amazon.
+
+IL TUTORIAL DELLE SEZIONI (13 dic 2026 sera, cantiere barattoletto). Andrea,
+dopo aver scartato il video: «la prima volta che qualcuno entra nell'app,
+dopo la promozione delle categorie, gli vengono mostrate tutte le card,
+tutte le varie sezioni». Testi approvati alle 20:39 («Sì, va bene»).
+
+COM'È. Il velo del tutorial di $₿aratto (#tourSb), non un motore nuovo:
+`montaTourSb(tipo)` con `tourSbTipo` sceglie card, apertura e tappe.
+Apertura «NOVITÀ · Da oggi Barattolo ha 5 porte nuove · Il Market resta
+dov'era. In tutte c'è il deposito di garanzia.» con le icone delle pagine
+che galleggiano al posto delle monetine; cinque card nell'ordine delle
+linguette, la foto della pagina (il Lavoro, che non ne ha, il sughero con
+quattro mestieri) sotto il nome di brand con la ₿ arancio; alla fine il
+riflettore sulle linguette, «👆 Le trovi qui, sopra il Market.».
+
+PERCHÉ COSÌ. La bandierina `tourSbInCorso` in comune fa tacere durante
+questo tutorial tutto quel che già tace durante quello di $₿aratto, e i due
+non partono mai nella stessa apertura (prima $₿aratto, le sezioni alla
+volta dopo). Leva SEZIONI_TUTORIAL_ATTIVO SPENTA di serie, come quella di
+$₿aratto e per la stessa ragione («quando lo decidiamo»): si accende dal
+pannello delle leve; i moderatori lo vedono prima con «🚪 Anteprima del
+tutorial delle sezioni» in Amministrazione, che non timbra. Timbro
+`tour_sezioni` alla comparsa (in VISTI_NOTI accanto a `tour_sbaratto`: la
+regola della prova legge la tupla fino alla prima parentesi chiusa, e il
+commento delle linguette ne ha una). Chi è appena arrivato vede il
+benvenuto, che ha già la tappa delle linguette, e le card alla volta dopo.
+
+PROVATO. `prove_tutorial_sezioni` (leva, timbro, testi approvati, immagini,
+il giudice dell'apertura eseguito in node con dodici casi; controprove:
+tolta la porta di `macroSezioni` e cambiato un testo, rosse);
+`prove_tutorial_sbaratto` ritoccata ai due fili nuovi. Dal vivo sul server
+locale (Chromium, chiaro e scuro, annunci veri in sola lettura): apertura,
+cinque card, riflettore. MAI su telefono vero né dentro Telegram.

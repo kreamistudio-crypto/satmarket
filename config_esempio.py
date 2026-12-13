@@ -2092,6 +2092,11 @@ BZ_AMAZON_ATTIVO = True
 # il tutorial e' pronto, il lancio lo decide lui); True lo fa partire. I
 # moderatori lo provano prima da Amministrazione, «Anteprima».
 SBARATTO_TUTORIAL_ATTIVO = False
+# IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto): a chi apre
+# l'app, una volta sola, «Da oggi Barattolo ha 5 porte nuove», una card per
+# sezione e il riflettore sulle linguette. SPENTA DI SERIE come quello di
+# $₿aratto: il lancio lo decide Andrea. Senza MACRO_SEZIONI non parte.
+SEZIONI_TUTORIAL_ATTIVO = False
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la
