@@ -1,0 +1,870 @@
+# -*- coding: utf-8 -*-
+"""
+IL COLLAUDO DI ₿RUM ₿RUM: le spedizioni a tappe su Nostr (13 dic 2026).
+
+Il giro intero sul database vero e con firme Schnorr vere (BIP-340,
+`schnorr_puro` dove coincurve non c'e', come nella CI): Verona → Bologna
+→ Firenze → Roma con tre driver, e un secondo pacco che finisce a un
+Punto di Barattolo. Le domande:
+
+  · LE PARTI SI DIVIDONO PER KM e la somma e' il premio, al sat;
+  · LA STRADA si trova fra le tratte, senza chi vende ne' chi compra ne'
+    chi ha detto di no, e non c'e' quando manca un pezzo;
+  · IL CANCELLO: leva spenta = 404 per tutti; solo admin = 404 agli altri;
+  · LE FIRME: una chiave che non e' la tua, un tag sbagliato, un evento
+    vecchio non passano; una pubkey non si registra su due account;
+  · LA CAUZIONE: senza indirizzo Lightning non si accetta; pagata, il
+    salto e' garantito; tutte pagate, il pacco puo' partire;
+  · IL «NO» di un driver rende la cauzione e ridisegna la strada;
+  · IL PASSAGGIO DI MANO: codice sbagliato, persona sbagliata, firma
+    sbagliata = no; giusto = il primo e' la spedizione dell'ordine, gli
+    altri pagano chi ha consegnato (parte + cauzione, UNA volta sola);
+  · IL RITIRO lo firma solo chi ha comprato, e solo all'ultima tappa: da
+    li' l'ordine e' consegnato (regola 5) e i conti tornano —
+    `netto_ordine` e `importo_rimborso` senza la spedizione pagata;
+  · LA RONDA: una proposta scaduta, un pacco perso (cauzione a chi
+    vende, ordine in disputa);
+  · I PUNTI con lo stesso protocollo: l'arrivo al punto rende il pacco
+    ritirabile, e il ritiro lo firma chi compra davanti al titolare.
+
+NON TOCCA NIENTE DI VERO: il `config` e' di cartone, LNbits non si
+chiama mai (fatture finte, pagamenti finti), i relay sono simulati.
+
+USO:  python collaudo_brum_brum.py
+"""
+
+import asyncio
+import hashlib
+import json
+import os
+import sys
+import tempfile
+import time
+import types
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+PASSATE = FALLITE = 0
+SRV = None
+DETTI = []          # (destinatario, testo)
+ADMIN = []
+PAGATI = []         # i rimborsi messi in coda dai gesti
+FATTURE_PAGATE = set()
+
+FINTI = (
+    {"id": "da-gino", "nome": "Da Gino", "indirizzo": "Via Appia 5",
+     "comune": "Roma (RM)", "orari": "lun-sab 9-19",
+     "negozio": "neg40000"},
+)
+
+
+def prova(nome, atteso, avuto):
+    global PASSATE, FALLITE
+    if atteso == avuto:
+        PASSATE += 1
+        print(f"  ✓ {nome}")
+    else:
+        FALLITE += 1
+        print(f"  ✗ {nome}\n      atteso: {atteso!r}\n      avuto:  {avuto!r}")
+
+
+def sezione(fn):
+    global FALLITE
+    print(f"\n— {fn.__doc__.strip().splitlines()[0]}")
+    try:
+        fn()
+    except Exception as e:
+        import traceback
+        FALLITE += 1
+        print(f"  ✗ la sezione «{fn.__name__}» e' ESPLOSA: "
+              f"{type(e).__name__}: {e}")
+        traceback.print_exc()
+
+
+def come(tg_id):
+    SRV.verifica_utente = lambda *a, **k: {
+        "id": tg_id, "nome": f"U{tg_id}", "username": f"u{tg_id}",
+        "admin": tg_id == 999}
+
+
+def esegui(fn, *args, corpo=None):
+    async def leggi(_req):
+        return corpo or {}
+    SRV.leggi_json = leggi
+    return asyncio.run(fn(*args))
+
+
+def rifiuto(fn, *args, corpo=None):
+    try:
+        esegui(fn, *args, corpo=corpo)
+    except Exception as e:
+        return (getattr(e, "status_code", None),
+                str(getattr(e, "detail", e)))
+    return (None, "")
+
+
+# --- le chiavi e le firme --------------------------------------------
+def sk_di(tg_id) -> bytes:
+    return hashlib.sha256(f"brum-collaudo-{tg_id}".encode()).digest()
+
+
+def pub_di(tg_id) -> str:
+    import schnorr_puro
+    return schnorr_puro.pubblica(sk_di(tg_id)).hex()
+
+
+def firma(tg_id, kind, tags, content="", quando=None, chi=None):
+    import schnorr_puro
+    pub = pub_di(chi or tg_id)
+    ev = SRV.evento_non_firmato(pub, kind, tags, content,
+                                int(time.time()) if quando is None else quando)
+    ev["sig"] = schnorr_puro.firma(sk_di(tg_id),
+                                   bytes.fromhex(ev["id"])).hex()
+    return ev
+
+
+def avvio():
+    global SRV
+    db = os.path.join(tempfile.mkdtemp(prefix="barattolo-brum-"), "brum.db")
+    cfg = types.ModuleType("config")
+    cfg.BOT_TOKEN = "0:collaudo"
+    cfg.ANTHROPIC_API_KEY = "INCOLLA_QUI"
+    cfg.LNBITS_URL = "http://127.0.0.1:1"
+    cfg.LNBITS_INVOICE_KEY = "INCOLLA_QUI"
+    cfg.LNBITS_ADMIN_KEY = "INCOLLA_QUI"
+    cfg.ADMIN_IDS = [999]
+    cfg.MODALITA_COLLAUDO = True
+    cfg.COMMISSIONE_PERCENTO = 0
+    cfg.PROTEZIONE_PERCENTO = 0
+    cfg.ORE_CONFERMA = 72
+    cfg.GIORNI_AUTO_SBLOCCO = 10
+    cfg.MODELLO_RICERCA = "claude-haiku-4-5-20251001"
+    cfg.DB = db
+    sys.modules["config"] = cfg
+    sys.path.insert(0, QUI)
+    os.chdir(QUI)
+    import server
+    SRV = server
+
+    async def invoice_finta(sats, memo, expiry=None, cassaforte="",
+                            hold=False):
+        n = len(FATTURE_PAGATE) + 1000 + int(time.time() * 1000) % 100000
+        return {"payment_hash": f"cauz{sats}x{n}",
+                "payment_request": f"lnbc{sats}brum{n}",
+                "cassaforte": "nodo", "hold": False}
+
+    async def pagata(h, _cf=""):
+        return h in FATTURE_PAGATE
+
+    async def detta(chi, testo, *a, **k):
+        DETTI.append((chi, testo))
+
+    async def detta_ordine(chi, _oid, testo, *a, **k):
+        DETTI.append((chi, testo))
+
+    async def admin(testo, *a, **k):
+        ADMIN.append(testo)
+
+    async def ln_finta(_addr, sats):
+        return f"lnbc{sats}uscita"
+
+    async def paga_finta(_bolt11, _atteso, _diario=None, *, cassaforte="",
+                         riga=()):
+        return server.PAGATO
+
+    vero = server._paga_rimborso
+
+    def in_coda(rid):
+        PAGATI.append(rid)
+        return vero(rid)
+
+    server.crea_invoice_escrow = invoice_finta
+    server.invoice_pagata = pagata
+    server.notifica = detta
+    server.notifica_ordine = detta_ordine
+    server.notifica_admin = admin
+    server.invoice_da_ln_address = ln_finta
+    server.paga_venditore = paga_finta
+    server._paga_rimborso = in_coda
+    server._PAGA_VERO = vero
+    server.PUNTI_BARATTOLO = FINTI
+    server.ID_PUNTI_BARATTOLO = tuple(p["id"] for p in FINTI)
+    server._PUNTI = None
+    server.BRUM_BRUM_SOLO_ADMIN = False
+    con = server.db()
+    for tg, nome, neg in ((222, "Vende", "neg22222"), (111, "Compra", ""),
+                          (301, "Ada", ""), (302, "Bea", ""), (303, "Cico", ""),
+                          (304, "Dino", ""), (400, "Gino", "neg40000"),
+                          (999, "Admin", "")):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                    "negozio, registrato, ln_address) VALUES(?,?,?,?,1,?)",
+                    (tg, nome, nome.lower(), neg,
+                     "" if tg == 303 else f"{nome.lower()}@wallet.test"))
+    con.commit()
+    con.close()
+    return db
+
+
+def nuovo_ordine(punto=""):
+    con = SRV.db()
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+        "spedizione_sats) VALUES(222,'Lampada','desc',100000,'Altro',"
+        "'Verona (VR)','attivo',1,'spedizione',1,'sats','buono',5000)")
+    aid = cur.lastrowid
+    ind = SRV._cifra_contenuto(json.dumps({
+        "nome": "Mario Rossi", "via": "Via del Corso 1", "cap": "00186",
+        "citta": "Roma", "provincia": "RM", "telefono": "333", "note": ""}))
+    adesso = int(time.time())
+    cur = con.execute(
+        "INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, "
+        "prezzo_sats, stato, payment_hash, consegna_scelta, spedizione_sats, "
+        "protezione_sats, cassaforte, indirizzo, via_punto, punto_barattolo, "
+        "creato, aggiornato) VALUES(?,111,222,105000,'locked',?,"
+        "'spedizione',5000,0,'nodo',?,?,?,?,?)",
+        (aid, f"h{aid}", "" if punto else ind, 1 if punto else 0, punto,
+         adesso, adesso))
+    oid = cur.lastrowid
+    con.commit()
+    con.close()
+    return oid
+
+
+def riga(sql, *p):
+    con = SRV.db()
+    r = con.execute(sql, p).fetchone()
+    con.close()
+    return r
+
+
+def tutte(sql, *p):
+    con = SRV.db()
+    r = con.execute(sql, p).fetchall()
+    con.close()
+    return r
+
+
+# ------------------------------ LE SEZIONI ------------------------------
+
+def puri():
+    """I giudici puri: la divisione per km e la strada"""
+    prova("5000 su 100/50/50 km: 2500/1250/1250",
+          [2500, 1250, 1250], SRV.brum_dividi_premio(5000, [100, 50, 50]))
+    prova("il resto va all'ultimo, la somma e' il premio",
+          (1000, [333, 333, 334]),
+          (sum(SRV.brum_dividi_premio(1000, [1, 1, 1])),
+           SRV.brum_dividi_premio(1000, [1, 1, 1])))
+    prova("senza km: parti uguali", [50, 50],
+          SRV.brum_dividi_premio(100, [0, 0]))
+    c = SRV.coordinate_da_zona
+    t = [{"id": 1, "tg_id": 1, "km": 110, **_capi(c("Verona"), c("Bologna"))},
+         {"id": 2, "tg_id": 2, "km": 80, **_capi(c("Bologna"), c("Firenze"))},
+         {"id": 3, "tg_id": 3, "km": 230, **_capi(c("Firenze"), c("Roma"))}]
+    s = SRV.brum_trova_strada(c("Verona"), c("Roma"), t, 15, 5)
+    prova("Verona → Roma in tre salti", [1, 2, 3], [x["id"] for x in s or []])
+    prova("senza Bologna → Firenze la strada non c'e'", None,
+          SRV.brum_trova_strada(c("Verona"), c("Roma"), [t[0], t[2]], 15, 5))
+    prova("con max 2 salti nemmeno", None,
+          SRV.brum_trova_strada(c("Verona"), c("Roma"), t, 15, 2))
+    t2 = [dict(x, tg_id=1) for x in t]
+    prova("lo stesso driver non fa due salti della stessa strada", None,
+          SRV.brum_trova_strada(c("Verona"), c("Roma"), t2, 15, 5))
+    # IL MINIMO AL KM, come le fee di Lightning (13 dic 2026)
+    prova("3 cent/km su 100 km col bitcoin a 100.000 €: 3000 sats", 3000,
+          SRV.brum_minimo_sats(100, 3, 100_000))
+    prova("senza cambio il minimo non si legge: 0", 0,
+          SRV.brum_minimo_sats(100, 3, 0))
+    prova("ognuno prende prima il suo minimo, il resto si divide per km",
+          [1000 + 500, 3000 + 500], SRV.brum_dividi_premio(5000, [50, 50],
+                                                          [1000, 3000]))
+    prova("minimi che non ci stanno: si torna ai km", [2500, 2500],
+          SRV.brum_dividi_premio(5000, [50, 50], [4000, 4000]))
+    cari = [dict(x, minimo_sats=m) for x, m in zip(t, (1000, 1000, 9000))]
+    prova("la strada che sfora la spedizione non c'e'", None,
+          SRV.brum_trova_strada(c("Verona"), c("Roma"), cari, 15, 5,
+                                budget=5000))
+    prova("...e ci sta se la spedizione basta", [1, 2, 3],
+          [x["id"] for x in SRV.brum_trova_strada(
+              c("Verona"), c("Roma"), cari, 15, 5, budget=11000) or []])
+    # un'altra strada Firenze → Roma, piu' lunga (passa da Perugia) ma
+    # economica: la corta sfora e la lunga si trova lo stesso
+    lunga = [{"id": 4, "tg_id": 4, "km": 150, "minimo_sats": 500,
+              **_capi(c("Firenze"), c("Perugia"))},
+             {"id": 5, "tg_id": 5, "km": 150, "minimo_sats": 500,
+              **_capi(c("Perugia"), c("Roma"))}]
+    prova("la corta che costa troppo lascia passare la lunga che ci sta",
+          [1, 2, 4, 5], [x["id"] for x in SRV.brum_trova_strada(
+              c("Verona"), c("Roma"), cari + lunga, 15, 5, budget=5000) or []])
+    # LE ETICHETTE: a Firenze si arriva in due salti da due parti —
+    # da Bologna (piu' corta, cara) e da Mantova (piu' lunga, economica).
+    # Fino a Roma la cara ci sta, fino a Napoli no: la economica, che
+    # arriva a Firenze dopo, non deve essere scartata dalla prima.
+    k = lambda a, b: SRV.distanza_km(*c(a), *c(b))
+    giro = [{"id": 11, "tg_id": 11, "km": k("Verona", "Bologna"),
+             "minimo_sats": 3000, **_capi(c("Verona"), c("Bologna"))},
+            {"id": 12, "tg_id": 12, "km": k("Bologna", "Firenze"),
+             "minimo_sats": 500, **_capi(c("Bologna"), c("Firenze"))},
+            {"id": 17, "tg_id": 17, "km": k("Verona", "Mantova"),
+             "minimo_sats": 100, **_capi(c("Verona"), c("Mantova"))},
+            {"id": 18, "tg_id": 18, "km": k("Mantova", "Firenze"),
+             "minimo_sats": 100, **_capi(c("Mantova"), c("Firenze"))},
+            {"id": 13, "tg_id": 13, "km": k("Firenze", "Roma"),
+             "minimo_sats": 1000, **_capi(c("Firenze"), c("Roma"))},
+            {"id": 19, "tg_id": 19, "km": k("Roma", "Napoli"),
+             "minimo_sats": 1000, **_capi(c("Roma"), c("Napoli"))}]
+    prova("la strada piu' economica arrivata dopo allo stesso salto vive",
+          [17, 18, 13, 19], [x["id"] for x in SRV.brum_trova_strada(
+              c("Verona"), c("Napoli"), giro, 15, 5, budget=5000) or []])
+    prova("...e col budget largo vince la corta", [1, 2, 3],
+          [x["id"] for x in SRV.brum_trova_strada(
+              c("Verona"), c("Roma"), cari + lunga, 15, 5,
+              budget=50000) or []])
+
+
+def _capi(a, b):
+    return {"da_lat": a[0], "da_lon": a[1], "a_lat": b[0], "a_lon": b[1]}
+
+
+def cancello():
+    """Il cancello: leva spenta, solo admin"""
+    come(301)
+    SRV.BRUM_BRUM_ATTIVO = False
+    prova("leva spenta: 404 anche alla pagina del driver", 404,
+          rifiuto(SRV.brum_stato)[0])
+    prova("leva spenta: 404 anche alla chiave", 404,
+          rifiuto(SRV.brum_chiave, None, corpo={})[0])
+    SRV.BRUM_BRUM_ATTIVO = True
+    SRV.BRUM_BRUM_SOLO_ADMIN = True
+    prova("solo admin: 404 a chi non lo e'", 404, rifiuto(SRV.brum_stato)[0])
+    come(999)
+    prova("solo admin: il moderatore entra", True,
+          esegui(SRV.brum_stato)["ok"])
+    SRV.BRUM_BRUM_SOLO_ADMIN = False
+
+
+def chiavi():
+    """Le chiavi: firma vera, una pubkey per account"""
+    come(301)
+    ev = firma(301, SRV.KIND_BRUM_CHIAVE, [["brum", "chiave"], ["tg", "301"]])
+    ev_falso = dict(ev, sig="00" * 64)
+    prova("firma rotta: no", 400,
+          rifiuto(SRV.brum_chiave, None, corpo={"evento": ev_falso})[0])
+    altro_tg = firma(301, SRV.KIND_BRUM_CHIAVE,
+                     [["brum", "chiave"], ["tg", "302"]])
+    prova("evento per un altro account: no", 400,
+          rifiuto(SRV.brum_chiave, None, corpo={"evento": altro_tg})[0])
+    vecchio = firma(301, SRV.KIND_BRUM_CHIAVE,
+                    [["brum", "chiave"], ["tg", "301"]],
+                    quando=int(time.time()) - 3600)
+    prova("evento di un'ora fa: no", 400,
+          rifiuto(SRV.brum_chiave, None, corpo={"evento": vecchio})[0])
+    prova("la chiave buona si registra", pub_di(301),
+          esegui(SRV.brum_chiave, None, corpo={"evento": ev})["chiave"])
+    come(302)
+    rubata = firma(301, SRV.KIND_BRUM_CHIAVE,
+                   [["brum", "chiave"], ["tg", "302"]])
+    prova("la stessa pubkey su un altro account: no", 400,
+          rifiuto(SRV.brum_chiave, None, corpo={"evento": rubata})[0])
+    for tg in (302, 303, 304, 222, 400):
+        come(tg)
+        esegui(SRV.brum_chiave, None, corpo={"evento": firma(
+            tg, SRV.KIND_BRUM_CHIAVE, [["brum", "chiave"], ["tg", str(tg)]])})
+    prova("sei chiavi registrate, nessuna privata in tabella", 6,
+          riga("SELECT COUNT(*) AS n FROM brum_chiavi")["n"])
+
+
+def _tratta(tg, da, a, cent=3, **k):
+    come(tg)
+    da_c, a_c = SRV.comune_da_zona(da), SRV.comune_da_zona(a)
+    ev = firma(tg, SRV.KIND_BRUM_TRATTA,
+               [["d", f"{da_c}>{a_c}"], ["da", da_c], ["a", a_c],
+                ["cent_km", str(cent)]])
+    return esegui(SRV.brum_nuova_tratta, None,
+                  corpo={"da": da, "a": a, "evento": ev, "misura": "medio",
+                         "giorni": ["lun", "gio", "xxx"], "centesimi_km": cent,
+                         **k})
+
+
+def tratte():
+    """Le tratte dei driver"""
+    come(301)
+    prova("un comune che non esiste: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None,
+                  corpo={"da": "Paperopoli", "a": "Bologna"})[0])
+    ev = firma(301, SRV.KIND_BRUM_TRATTA,
+               [["d", "x>y"], ["da", "x"], ["a", "y"]])
+    prova("firma per un'altra tratta: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None,
+                  corpo={"da": "Verona", "a": "Bologna", "evento": ev})[0])
+    ev = firma(301, SRV.KIND_BRUM_TRATTA,
+               [["d", "Verona (VR)>Bologna (BO)"], ["da", "Verona (VR)"],
+                ["a", "Bologna (BO)"], ["cent_km", "3"]])
+    prova("il minimo al km firmato diverso da quello chiesto: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None,
+                  corpo={"da": "Verona", "a": "Bologna", "evento": ev,
+                         "centesimi_km": 1})[0])
+    prova("un minimo fuori misura: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None,
+                  corpo={"da": "Verona", "a": "Bologna", "evento": ev,
+                         "centesimi_km": 500})[0])
+    t = _tratta(301, "Verona", "Bologna")["tratta"]
+    prova("la tratta Verona → Bologna c'e', coi giorni buoni e il minimo",
+          (t["da"], t["a"], t["giorni"], t["centesimi_km"]),
+          ("Verona (VR)", "Bologna (BO)", ["lun", "gio"], 3))
+    _tratta(302, "Bologna", "Firenze")
+    _tratta(303, "Firenze", "Roma")
+    _tratta(304, "Verona", "Bologna")
+    come(301)
+    prova("la pagina del driver la mostra", 1,
+          len(esegui(SRV.brum_stato)["tratte"]))
+
+
+def strada_e_cauzioni():
+    """La strada, le proposte, le cauzioni"""
+    global OID, CODICE
+    OID = nuovo_ordine()
+    come(111)
+    prova("chi compra non cerca la strada", 400,
+          rifiuto(SRV.brum_strada, OID, None, corpo={})[0])
+    come(222)
+    r = esegui(SRV.brum_strada, OID, None, corpo={"parto_da": "Verona"})
+    prova("anteprima: tre salti fino a Roma",
+          ["Verona (VR)", "Bologna (BO)", "Firenze (FI)"],
+          [s["da"] for s in r["strada"] or []])
+    prova("anteprima: le parti fanno 5000", 5000,
+          sum(s["quota_sats"] for s in r["strada"]))
+    prova("anteprima: la cauzione e' il valore degli articoli", 100000,
+          r["cauzione_sats"])
+    prova("l'anteprima non crea niente", None,
+          riga("SELECT id FROM brum_pacchi WHERE ordine_id=?", OID))
+    # col bitcoin a 100.000 € i tre minimi (3 cent/km su ~360 km) fanno
+    # ~10.800 sats: la spedizione da 5000 non basta, e lo si dice
+    SRV._cambio_cache["valori"]["eur"] = 100_000.0
+    SRV._cambio_cache["quando"] = time.time()
+    r = esegui(SRV.brum_strada, OID, None, corpo={"parto_da": "Verona"})
+    prova("spedizione sotto i minimi dei driver: niente strada, e il perche'",
+          (None, True), (r["strada"], r.get("troppo_bassa")))
+    SRV._cambio_cache["valori"]["eur"] = 0.0
+    DETTI.clear()
+    r = esegui(SRV.brum_strada, OID, None,
+               corpo={"parto_da": "Verona", "crea": True})
+    CODICE = r["codice"]
+    prova("il pacco nasce col suo codice", True,
+          bool(SRV.RE_BRUM_CODICE.fullmatch(CODICE)))
+    salti = tutte("SELECT * FROM brum_salti ORDER BY n")
+    prova("tre salti proposti", ["proposto"] * 3, [s["stato"] for s in salti])
+    prova("ai tre driver e' arrivata la proposta", 3,
+          sum(1 for chi, t in DETTI if "c'è un pacco sulla tua tratta" in t))
+    prova("un secondo pacco sullo stesso ordine: no", 400,
+          rifiuto(SRV.brum_strada, OID, None,
+                  corpo={"parto_da": "Verona", "crea": True})[0])
+    prova("segnare spedito a mano: no, viaggia con ₿rum", 400,
+          rifiuto(SRV.segna_spedito, OID, None,
+                  corpo={"corriere": "BRT", "tracking": "1"})[0])
+    sid = {s["driver_id"]: s["id"] for s in salti}
+    come(303)
+    prova("senza indirizzo Lightning non si accetta", 400,
+          rifiuto(SRV.brum_accetta, sid[303])[0])
+    con = SRV.db()
+    con.execute("UPDATE utenti SET ln_address='cico@wallet.test' "
+                "WHERE tg_id=303")
+    con.commit()
+    con.close()
+    come(302)
+    prova("un salto non tuo: no", 400, rifiuto(SRV.brum_accetta, sid[303])[0])
+    for tg in (301, 302, 303):
+        come(tg)
+        f = esegui(SRV.brum_accetta, sid[tg])
+        prova(f"il driver {tg} riceve la fattura della cauzione", True,
+              f["fattura"].startswith("lnbc100000"))
+    come(301)
+    prova("cauzione non ancora pagata: il salto resta accettato", "accettato",
+          esegui(SRV.brum_cauzione, sid[301])["stato"])
+    DETTI.clear()
+    for tg in (301, 302, 303):
+        FATTURE_PAGATE.add(riga("SELECT cauz_hash FROM brum_salti WHERE id=?",
+                                sid[tg])["cauz_hash"])
+        come(tg)
+        esegui(SRV.brum_cauzione, sid[tg])
+    prova("tutte pagate: il pacco puo' partire", "partenza",
+          riga("SELECT stato FROM brum_pacchi WHERE codice=?", CODICE)["stato"])
+    prova("chi vende e' avvisato", True,
+          any(chi == 222 and "la strada è pronta" in t for chi, t in DETTI))
+
+
+def il_no():
+    """Il «no» di un driver dopo la cauzione"""
+    s = riga("SELECT * FROM brum_salti WHERE driver_id=301")
+    come(301)
+    PAGATI.clear()
+    esegui(SRV.brum_rifiuta, s["id"])
+    prova("la cauzione di chi dice no torna (una riga, una volta)", 1,
+          riga("SELECT COUNT(*) AS n FROM rimborsi_asta WHERE tg_id=301 AND "
+               "motivo='brum_cauzione'")["n"])
+    prova("...e parte da sola", 1, len(PAGATI))
+    nuovo = riga("SELECT * FROM brum_salti WHERE driver_id=304")
+    prova("la strada si ridisegna con l'altro driver Verona → Bologna",
+          "proposto", nuovo and nuovo["stato"])
+    prova("il pacco torna a cercare", "cerca",
+          riga("SELECT stato FROM brum_pacchi WHERE codice=?", CODICE)["stato"])
+    prova("chi ha detto no non torna sulla strada", 0,
+          riga("SELECT COUNT(*) AS n FROM brum_salti WHERE driver_id=301 AND "
+               "stato IN ('proposto','accettato','garantito')")["n"])
+    prova("i salti dopo restano garantiti", ["garantito", "garantito"],
+          [r["stato"] for r in tutte(
+              "SELECT stato FROM brum_salti WHERE driver_id IN (302,303) "
+              "ORDER BY n")])
+    come(304)
+    esegui(SRV.brum_accetta, nuovo["id"])
+    FATTURE_PAGATE.add(riga("SELECT cauz_hash FROM brum_salti WHERE id=?",
+                            nuovo["id"])["cauz_hash"])
+    esegui(SRV.brum_cauzione, nuovo["id"])
+    prova("di nuovo pronto a partire", "partenza",
+          riga("SELECT stato FROM brum_pacchi WHERE codice=?", CODICE)["stato"])
+
+
+def _consegno(tg, n, codice=None):
+    come(tg)
+    c = codice or CODICE
+    ev = firma(tg, SRV.KIND_BRUM_PASSAGGIO,
+               [["brum", SRV.brum_hash(c)], ["t", "consegna"], ["n", str(n)]])
+    return esegui(SRV.brum_consegno, c, None, corpo={"evento": ev})
+
+
+def _ricevo(tg, n, breve, codice=None, firma_di=None):
+    come(tg)
+    c = codice or CODICE
+    ev = firma(firma_di or tg, SRV.KIND_BRUM_PASSAGGIO,
+               [["brum", SRV.brum_hash(c)], ["t", "presa"], ["n", str(n)]],
+               chi=firma_di or tg)
+    return esegui(SRV.brum_ricevo, None,
+                  corpo={"codice_passaggio": breve, "evento": ev})
+
+
+def passaggi():
+    """I passaggi di mano a due firme"""
+    catena = tutte("SELECT * FROM brum_salti WHERE stato='garantito' "
+                   "ORDER BY n")
+    n1, n2, n3 = (s["n"] for s in catena)
+    come(302)
+    prova("chi non ha il pacco non lo consegna", 400,
+          rifiuto(SRV.brum_consegno, CODICE, None, corpo={})[0])
+    come(222)
+    ev_male = firma(222, SRV.KIND_BRUM_PASSAGGIO,
+                    [["brum", SRV.brum_hash(CODICE)], ["t", "consegna"],
+                     ["n", str(n2)]])
+    prova("firma col numero del salto sbagliato: no", 400,
+          rifiuto(SRV.brum_consegno, CODICE, None,
+                  corpo={"evento": ev_male})[0])
+    r = _consegno(222, n1)
+    breve = r["codice_passaggio"]
+    prova("chi vende riceve il codice di sei segni per il primo driver",
+          (True, "Dino"), (bool(SRV.RE_BRUM_BREVE.fullmatch(breve)),
+                           r["a"]["nome"]))
+    prova("codice giusto, persona sbagliata: no", 400,
+          _rif_ricevo(302, n1, breve))
+    prova("codice sbagliato: no", 400, _rif_ricevo(304, n1, "ZZZZZZ"))
+    prova("firma di un altro: no", 400, _rif_ricevo(304, n1, breve, 303))
+    DETTI.clear()
+    _ricevo(304, n1, breve)
+    o = riga("SELECT * FROM ordini WHERE id=?", OID)
+    prova("il primo passaggio e' la spedizione dell'ordine",
+          ("shipped", "₿rum ₿rum", CODICE), (o["stato"], o["corriere"],
+                                             o["tracking"]))
+    prova("il pacco e' in viaggio", "in_viaggio",
+          riga("SELECT stato FROM brum_pacchi WHERE codice=?", CODICE)["stato"])
+    prova("chi compra lo sa", True,
+          any(chi == 111 and "partito con ₿rum ₿rum" in t for chi, t in DETTI))
+    prova("lo stesso codice non vale due volte", 400,
+          _rif_ricevo(304, n1, breve))
+    # la cipolla: Bea vede chi glielo da' e a chi lo lascia, non chi vende
+    come(302)
+    inc = esegui(SRV.brum_stato)["incarichi"][0]
+    prova("il driver di mezzo vede solo il salto prima e quello dopo",
+          ("Dino", "Cico"), (inc["prima"]["nome"], inc["dopo"]["nome"]))
+    prova("...e nessun indirizzo", None, inc["indirizzo"])
+    PAGATI.clear()
+    r = _consegno(304, n2)
+    _ricevo(302, n2, r["codice_passaggio"])
+    quota_dino = riga("SELECT quota_sats FROM brum_salti WHERE driver_id=304 "
+                      "AND n=?", n1)["quota_sats"]
+    prova("chi ha consegnato incassa la sua parte e la cauzione", 2,
+          riga("SELECT COUNT(*) AS n FROM rimborsi_asta WHERE tg_id=304")["n"])
+    prova("...partite da sole", 2, len(PAGATI))
+    prova("sull'ordine resta scritto quanto e' uscito ai driver", quota_dino,
+          riga("SELECT brum_pagato_sats FROM ordini WHERE id=?",
+               OID)["brum_pagato_sats"])
+    come(302)
+    prova("a meta' strada il ritiro non si chiede (la sfida e' dell'ultimo)",
+          400, rifiuto(SRV.brum_sfida, CODICE)[0])
+    s_dino = riga("SELECT * FROM brum_salti WHERE driver_id=304 AND n=?", n1)
+    con = SRV.db()
+    doppia = SRV._brum_rendi_cauzione(con, s_dino, int(time.time()))
+    con.commit()
+    con.close()
+    prova("la cauzione non esce due volte", (0, 1), (doppia, riga(
+        "SELECT COUNT(*) AS n FROM rimborsi_asta WHERE tg_id=304 AND "
+        "motivo='brum_cauzione'")["n"]))
+    r = _consegno(302, n3)
+    _ricevo(303, n3, r["codice_passaggio"])
+    come(303)
+    inc = [i for i in esegui(SRV.brum_stato)["incarichi"]
+           if i["stato"] == "in_mano"][0]
+    prova("l'ultimo driver, col pacco in mano, vede l'indirizzo",
+          "Via del Corso 1", (inc["indirizzo"] or {}).get("via"))
+    prova("...e sa di essere l'ultimo", True, inc["ultimo"])
+    prova("l'ultimo non 'consegna' a un altro driver", 400,
+          rifiuto(SRV.brum_consegno, CODICE, None, corpo={})[0])
+
+
+def _rif_ricevo(tg, n, breve, firma_di=None):
+    try:
+        _ricevo(tg, n, breve, firma_di=firma_di)
+    except Exception as e:
+        return getattr(e, "status_code", None)
+    return None
+
+
+def ritiro():
+    """Il ritiro firmato da chi compra"""
+    come(302)
+    prova("la sfida la chiede solo l'ultimo", 400,
+          rifiuto(SRV.brum_sfida, CODICE)[0])
+    come(303)
+    sfida = esegui(SRV.brum_sfida, CODICE)["sfida"]
+    come(111)
+    ev = firma(111, SRV.KIND_BRUM_RITIRO,
+               [["brum", SRV.brum_hash(CODICE)], ["sfida", sfida]])
+    prova("chi compra senza chiave ₿rum non ritira", 400,
+          rifiuto(SRV.brum_ritiro, None,
+                  corpo={"sfida": sfida, "evento": ev})[0])
+    esegui(SRV.brum_chiave, None, corpo={"evento": firma(
+        111, SRV.KIND_BRUM_CHIAVE, [["brum", "chiave"], ["tg", "111"]])})
+    come(303)
+    prova("un altro non ritira al posto di chi compra", 400,
+          rifiuto(SRV.brum_ritiro, None, corpo={"sfida": sfida, "evento": firma(
+              303, SRV.KIND_BRUM_RITIRO,
+              [["brum", SRV.brum_hash(CODICE)], ["sfida", sfida]])})[0])
+    come(111)
+    prova("una sfida sbagliata: no", 400,
+          rifiuto(SRV.brum_ritiro, None, corpo={"sfida": "ZZZZZZ",
+                                                "evento": ev})[0])
+    PAGATI.clear()
+    DETTI.clear()
+    esegui(SRV.brum_ritiro, None, corpo={"sfida": sfida, "evento": ev})
+    o = riga("SELECT * FROM ordini WHERE id=?", OID)
+    prova("ritirato: l'ordine e' consegnato, col suo timbro",
+          ("delivered", True), (o["stato"], o["consegnato"] > 0))
+    prova("il pacco e' ritirato", "ritirato",
+          riga("SELECT stato FROM brum_pacchi WHERE codice=?", CODICE)["stato"])
+    prova("l'ultimo driver incassa parte e cauzione", 2, len(PAGATI))
+    prova("ai driver sono usciti esattamente i 5000 della spedizione", 5000,
+          o["brum_pagato_sats"])
+    prova("le parti in tabella fanno 5000", 5000, riga(
+        "SELECT SUM(importo_sats) AS s FROM rimborsi_asta WHERE "
+        "motivo='brum_quota'")["s"])
+    prova("chi vende incassera' gli articoli e basta", 100000,
+          SRV.netto_ordine(o))
+    prova("un rimborso dopo direbbe gli articoli e basta", 100000,
+          SRV.importo_rimborso(o))
+    prova("la cauzione di Dino, Bea, Cico (e quella di Ada) tornano",
+          4, riga("SELECT COUNT(*) AS n FROM rimborsi_asta WHERE "
+                  "motivo='brum_cauzione'")["n"])
+    # una riga nuova di zecca (quelle del giro possono essere gia'
+    # partite mentre il gesto finiva)
+    con = SRV.db()
+    rid = SRV._brum_riga_soldi(con, 303, 77, SRV.MOTIVO_BRUM_QUOTA, OID,
+                               "nodo", int(time.time()))
+    con.commit()
+    con.close()
+    DETTI.clear()
+    asyncio.run(SRV._PAGA_VERO(rid))
+    prova("la parte esce sul binario di sempre, con le sue parole",
+          ("riscosso", True),
+          (riga("SELECT stato FROM rimborsi_asta WHERE id=?", rid)["stato"],
+           any("tratta ₿rum ₿rum" in t for _c, t in DETTI)))
+
+
+def ronda():
+    """La ronda: proposte scadute e pacco perso"""
+    oid = nuovo_ordine()
+    come(222)
+    r = esegui(SRV.brum_strada, oid, None,
+               corpo={"parto_da": "Verona", "crea": True})
+    pid = riga("SELECT id FROM brum_pacchi WHERE codice=?", r["codice"])["id"]
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE pacco_id=? AND "
+                "stato='proposto' AND driver_id=302", (int(time.time()) - 1,
+                                                        pid))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._brum_ronda())
+    prova("la proposta senza risposta scade", "scaduto",
+          riga("SELECT stato FROM brum_salti WHERE pacco_id=? AND "
+               "driver_id=302", pid)["stato"])
+    prova("senza un altro Bologna → Firenze il pacco e' fermo", "fermo",
+          riga("SELECT stato FROM brum_pacchi WHERE id=?", pid)["stato"])
+    come(222)
+    esegui(SRV.brum_annulla, oid)
+    prova("chi vende annulla: il pacco e' annullato, i salti pure",
+          ("annullato", 0),
+          (riga("SELECT stato FROM brum_pacchi WHERE id=?", pid)["stato"],
+           riga("SELECT COUNT(*) AS n FROM brum_salti WHERE pacco_id=? AND "
+                "stato IN ('proposto','accettato','garantito')", pid)["n"]))
+    # il pacco perso: un salto in mano da troppo
+    oid = nuovo_ordine()
+    con = SRV.db()
+    adesso = int(time.time())
+    con.execute("UPDATE ordini SET stato='shipped' WHERE id=?", (oid,))
+    con.execute("INSERT INTO brum_pacchi(ordine_id, codice, venditore_id, "
+                "compratore_id, da_comune, a_comune, premio_sats, valore_sats, "
+                "stato, partito_il) VALUES(?, 'BRUM-PERS-0222', 222, 111, "
+                "'Verona (VR)', 'Roma (RM)', 5000, 100000, 'in_viaggio', ?)",
+                (oid, adesso))
+    p = con.execute("SELECT id FROM brum_pacchi WHERE ordine_id=?",
+                    (oid,)).fetchone()["id"]
+    con.execute("INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, "
+                "da_comune, a_comune, quota_sats, cauzione_sats, "
+                "cauz_pagata_il, cauz_cassaforte, stato, scade_il, preso_il) "
+                "VALUES(?, 1, 'driver', 304, 'Verona (VR)', 'Roma (RM)', 5000, "
+                "100000, ?, 'nodo', 'in_mano', ?, ?)",
+                (p, adesso, adesso - 3600, adesso - 99 * 3600))
+    con.commit()
+    con.close()
+    DETTI.clear()
+    ADMIN.clear()
+    asyncio.run(SRV._brum_ronda())
+    prova("prima il ritardo: un avviso, il pacco no", ("in_mano", True),
+          (riga("SELECT stato FROM brum_salti WHERE pacco_id=?", p)["stato"],
+           any(chi == 304 and "in ritardo" in t for chi, t in DETTI)))
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE pacco_id=?",
+                (adesso - (SRV.BRUM_ORE_GRAZIA + 1) * 3600, p))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._brum_ronda())
+    prova("passata la grazia il pacco e' perso", "perso",
+          riga("SELECT stato FROM brum_pacchi WHERE id=?", p)["stato"])
+    prova("la cauzione va a chi vende", (222, 100000), tuple(riga(
+        "SELECT tg_id, importo_sats FROM rimborsi_asta WHERE "
+        "motivo='brum_cauzione_persa'")))
+    prova("l'ordine passa ai moderatori", ("dispute", True),
+          (riga("SELECT stato FROM ordini WHERE id=?", oid)["stato"],
+           any("pacco perso" in t for t in ADMIN)))
+
+
+def punto():
+    """Il Punto di Barattolo con lo stesso protocollo"""
+    SRV._PUNTI = None
+    SRV.imposta_punti(["da-gino"])
+    SRV._PUNTI = None
+    oid = nuovo_ordine(punto="da-gino")
+    con = SRV.db()
+    con.execute("UPDATE ordini SET punto_ritiro='Da Gino' WHERE id=?", (oid,))
+    con.commit()
+    con.close()
+    come(222)
+    r = esegui(SRV.brum_strada, oid, None,
+               corpo={"parto_da": "Verona", "crea": True})
+    codice = r["codice"]
+    pid = riga("SELECT id FROM brum_pacchi WHERE codice=?", codice)["id"]
+    catena = tutte("SELECT * FROM brum_salti WHERE pacco_id=? AND stato IN "
+                   "('proposto','garantito') ORDER BY n", pid)
+    prova("in fondo alla strada c'e' il punto, gia' garantito",
+          ("punto", "garantito", 400),
+          (catena[-1]["tipo"], catena[-1]["stato"], catena[-1]["driver_id"]))
+    for s in catena[:-1]:
+        come(s["driver_id"])
+        esegui(SRV.brum_accetta, s["id"])
+        FATTURE_PAGATE.add(riga("SELECT cauz_hash FROM brum_salti WHERE id=?",
+                                s["id"])["cauz_hash"])
+        esegui(SRV.brum_cauzione, s["id"])
+    prova("pronto a partire", "partenza",
+          riga("SELECT stato FROM brum_pacchi WHERE id=?", pid)["stato"])
+    chi = 222
+    for s in catena:
+        r = _consegno(chi, s["n"], codice)
+        _ricevo(s["driver_id"], s["n"], r["codice_passaggio"], codice)
+        chi = s["driver_id"]
+    prova("arrivato al punto: pronto per il ritiro", "pronto",
+          riga("SELECT stato FROM brum_pacchi WHERE id=?", pid)["stato"])
+    come(111)
+    v = esegui(SRV.brum_ordine, oid)
+    prova("chi compra vede dove ritirarlo", "Da Gino",
+          ((v["pacco"] or {}).get("ritira") or {}).get("punto", {}).get("nome"))
+    come(400)
+    sfida = esegui(SRV.brum_sfida, codice)["sfida"]
+    come(111)
+    esegui(SRV.brum_ritiro, None, corpo={"sfida": sfida, "evento": firma(
+        111, SRV.KIND_BRUM_RITIRO,
+        [["brum", SRV.brum_hash(codice)], ["sfida", sfida]])})
+    prova("ritirato al punto con la firma di chi compra",
+          ("ritirato", "delivered"),
+          (riga("SELECT stato FROM brum_pacchi WHERE id=?", pid)["stato"],
+           riga("SELECT stato FROM ordini WHERE id=?", oid)["stato"]))
+
+
+def libro_mastro():
+    """Il libro mastro legge le colonne nuove"""
+    import sqlite3
+    # le righe che cominciano col punto sono comandi del sqlite3 a riga
+    # di comando (`.mode column`), non SQL
+    sql = "\n".join(r for r in open(os.path.join(QUI, "query_libro_mastro.sql"),
+                                     encoding="utf-8").read().splitlines()
+                     if not r.startswith("."))
+    con = sqlite3.connect(SRV.DB)
+    try:
+        con.executescript(sql)
+        esito = "ok"
+    except sqlite3.Error as e:
+        esito = str(e)
+    con.close()
+    prova("la query del libro mastro gira col database di ₿rum", "ok", esito)
+
+
+def fusione():
+    """L'unione Telegram + Nostr porta con se' la chiave e le tratte"""
+    con = SRV.db()
+    for nostr, tg, chiave_tg in ((-55, 306, False), (-56, 307, True)):
+        con.execute("INSERT INTO utenti(tg_id, nome, npub, npub_accesso) "
+                    "VALUES (?, 'Nostr', ?, ?)",
+                    (nostr, f"npub1prova{-nostr}", f"npub1prova{-nostr}"))
+        con.execute("INSERT INTO utenti(tg_id, nome) VALUES (?, 'Tg')", (tg,))
+        con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
+                    "VALUES (?, ?, 1)", (nostr, f"{-nostr:02d}" * 32))
+        if chiave_tg:
+            con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
+                        "VALUES (?, ?, 1)", (tg, f"{tg:03d}" + "0" * 61))
+        con.execute("INSERT INTO brum_tratte(tg_id, da_comune, a_comune, "
+                    "attiva) VALUES (?, 'Verona (VR)', 'Bologna (BO)', 1)",
+                    (nostr,))
+    con.commit()
+    con.close()
+    esiti = [SRV.esegui_fusione(306, -55), SRV.esegui_fusione(307, -56)]
+    prova("le due unioni passano", [False, False],
+          [isinstance(e, str) for e in esiti])
+    prova("sola chiave Nostr: la chiave passa all'account Telegram",
+          ("55" * 32, None),
+          (riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=306")["pubkey"],
+           riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=-55")))
+    prova("...e la tratta resta accesa, sua", 1,
+          riga("SELECT attiva FROM brum_tratte WHERE tg_id=306")["attiva"])
+    prova("due chiavi: vince quella Telegram, la tratta firmata dall'altra "
+          "si spegne", ("307" + "0" * 61, 0, None),
+          (riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=307")["pubkey"],
+           riga("SELECT attiva FROM brum_tratte WHERE tg_id=307")["attiva"],
+           riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=-56")))
+
+
+def main():
+    avvio()
+    print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
+    for f in (puri, cancello, chiavi, tratte, strada_e_cauzioni, il_no,
+              passaggi, ritiro, ronda, punto, fusione, libro_mastro):
+        sezione(f)
+    print(f"\n{PASSATE} passate, {FALLITE} fallite")
+    sys.exit(1 if FALLITE else 0)
+
+
+if __name__ == "__main__":
+    main()

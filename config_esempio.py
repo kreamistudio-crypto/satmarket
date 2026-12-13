@@ -2141,6 +2141,19 @@ SBARATTO_TUTORIAL_ATTIVO = False
 # sezione e il riflettore sulle linguette. SPENTA DI SERIE come quello di
 # $₿aratto: il lancio lo decide Andrea. Senza MACRO_SEZIONI non parte.
 SEZIONI_TUTORIAL_ATTIVO = False
+# ₿RUM ₿RUM, LE SPEDIZIONI A TAPPE SU NOSTR (13 dic 2026, cantiere
+# brum-brum): driver con le loro tratte, etichetta col codice di Barattolo,
+# passaggi di mano a due firme, ritiro firmato da chi compra. Accesa di
+# serie; per ora solo i moderatori (la prova di Andrea e Alan): False su
+# BRUM_BRUM_SOLO_ADMIN la apre a tutti, False su BRUM_BRUM_ATTIVO la spegne.
+BRUM_BRUM_ATTIVO = True
+BRUM_BRUM_SOLO_ADMIN = True
+BRUM_ORE_RISPOSTA = 12      # ore per accettare un salto proposto
+BRUM_ORE_TRATTA = 72        # ore di una tratta dal momento in cui si prende
+BRUM_ORE_GRAZIA = 48        # ...e la grazia dopo, prima di «perso»
+BRUM_MAX_SALTI = 5          # driver al massimo su una strada
+BRUM_RAGGIO_KM = 15         # distanza massima fra due capi di tratta
+BRUM_MAX_TRATTE = 20        # tratte accese per driver
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

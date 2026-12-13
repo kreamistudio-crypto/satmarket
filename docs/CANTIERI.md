@@ -101012,3 +101012,122 @@ IGNORE: chi lo scrive per primo manda, una volta sola). Una casa di
 prova di un moderatore si vede nel Market anche agli altri, che trovano
 «Le prenotazioni sono ferme». 12 prove nel collaudo (111), controprove:
 giudice senza la leva → 6 rosse; avviso senza la leva → 1 rossa.
+
+₿RUM ₿RUM, LE SPEDIZIONI A TAPPE SU NOSTR (13 dic 2026, cantiere
+brum-brum). L'idea di Andrea, nel thread «Studiare le etichette di
+spedizione Barattolo su Nostr»: un'etichetta di Barattolo che non sia di
+nessun corriere, un pacco che viaggia a salti «come il Lightning
+Network», ogni passaggio provato con una firma, e alla fine chi compra
+che ritira firmando con la sua chiave. Le sue scelte, 19:52-19:54 Roma:
+bozza del NIP «perfetto»; prima versione COMPLETA, niente versione
+ridotta; la parte legale «lasciala perdere»; «₿rum ₿rum» e' il nome dei
+DRIVER (la sezione Motori prende un altro nome); CHIUNQUE su Nostr puo'
+fare il driver; il prezzo della spedizione si divide fra i driver «in
+base alla lunghezza della tratta»; i PUNTI DI RITIRO con «questo
+identico protocollo» (nodi fissi dove i flussi si concentrano).
+
+COM'E'. Il blocco sta in fondo a server.py (`_brum_*`, le rotte
+/api/brum/* e /api/orders/{id}/brum*); `_brum_prepara` sta sopra
+`init_db` perche' init_db gira all'import e le tabelle servono al libro
+mastro. Tabelle: brum_chiavi (solo pubkey), brum_tratte, brum_pacchi (uno
+vivo per ordine, indice parziale), brum_salti (la strada, un salto per
+riga, stati proposto → accettato → garantito → in_mano → consegnato;
+fuori strada rifiutato, scaduto, annullato, perso). La strada:
+`brum_trova_strada`, Dijkstra pura sulle tratte (capi entro
+BRUM_RAGGIO_KM, 25 km di «peso» per ogni passaggio, lo stesso driver una
+volta sola). Le parti: `brum_dividi_premio`, pura, per km, resto
+all'ultimo.
+IL MINIMO AL KM (stessa sera, Andrea: «quanto viene pagato al
+chilometro?», poi «ok, va bene» alla proposta «come Lightning»): ogni
+tratta porta `centesimi_km` (di serie BRUM_CENTESIMI_KM = 3, tetto 100),
+firmato nell'evento (tag `cent_km`): la fee del driver, pubblica come
+quella di un canale. `brum_minimo_sats` lo porta in sats col cambio
+gia' noto (`cambio_noto_ora`, mai la rete: senza cambio vale 0 e il
+driver decide sulla proposta in sats); `brum_trova_strada(budget=)`
+prende solo strade i cui minimi stanno nella spedizione, con le
+ETICHETTE (costo, spesa) per tratta e numero di salti — una chiave sola
+per (tratta, salti) scartava la strada economica arrivata dopo a uno
+stesso salto (controprova rossa nel collaudo, «la strada piu'
+economica arrivata dopo allo stesso salto vive»); `brum_dividi_premio`
+coi `minimi`: ognuno prima il suo minimo, il resto per km. Scartata la
+tariffa fissa di Barattolo al km (il prezzo lo farebbe Barattolo e non
+il mercato) e la divisione per km nuda (con 5 € su 415 km un driver
+prendeva 1,2 centesimi al km). Se la strada c'e' ma non ci sta, la
+anteprima dice `troppo_bassa` e chi vende lo legge. Chi vende sceglie ₿rum DOPO il pagamento (ordine 'locked'),
+non alla cassa: la cassa e i suoi preventivi non si toccano, e il premio
+e' la `spedizione_sats` che chi compra ha gia' pagato. Ogni driver
+accetta e paga la cauzione (= valore degli articoli) con una fattura
+della cassaforte del denaro nuovo; quando tutte sono pagate il pacco e'
+'partenza'. Il passaggio: chi ha il pacco firma «consegna» (kind 7770 col
+numero del salto dopo), il server conia un codice di 6 segni valido 30
+minuti, chi prende lo scrive e firma «presa»; in UNA transazione il suo
+salto passa in mano sua e quello prima e' consegnato, con la parte
+(`_brum_paga_quota`: CAS sull'ordine, `brum_pagato_sats` ≤ spedizione,
+mai a pagamento in volo) e la cauzione (`_brum_rendi_cauzione`: CAS su
+`cauz_rid`) come righe di rimborsi_asta (motivi brum_quota,
+brum_cauzione, brum_cauzione_persa) sul binario di `_paga_rimborso`. Il
+PRIMO passaggio e' la spedizione dell'ordine (shipped, corriere «₿rum
+₿rum», tracking = codice). Il ritiro: l'ultimo che ha il pacco chiede la
+sfida, chi compra la firma (kind 7771) e l'ordine diventa 'delivered'
+col timbro `consegnato` — il gesto e' suo, regola 5. `netto_ordine`,
+`importo_rimborso` e `spese_trattenibili` tolgono `brum_pagato_sats`;
+il libro mastro conta le cauzioni in entrata (`in_cauzioni_brum`) e
+toglie le parti dai netti usciti. La chiave ₿rum nasce nel browser
+dalle 12 parole (ramo m/44'/1237'/1000'/0/0): al server arriva un evento
+kind 27770 firmato col tag `tg` dell'account, e basta. Le firme si
+verificano con `_x_firma_valida` (coincurve o schnorr_puro).
+
+LA STRADA CHE SI RIPARA. Un «No grazie» (anche dopo la cauzione, che
+torna) o una proposta senza risposta per BRUM_ORE_RISPOSTA: prima si
+cerca un PONTE (`_brum_ponte`) dal salto tenuto prima al primo salto
+davanti — chi ha gia' pagato la cauzione resta dov'e', i salti davanti
+scalano di numero e il ponte prende le parti dei salti caduti; senza
+ponte si ridisegna tutto da li' (le cauzioni di chi esce tornano), e
+senza strada il pacco e' 'fermo' e chi vende lo sa (puo' annullare e
+spedire con un corriere). Scartato il «ridisegna sempre tutto»: il primo
+giro del collaudo l'ha mostrato, un no del primo driver rimandava
+indietro le cauzioni dei due dopo.
+
+I PUNTI. Un Punto di Barattolo e' un salto 'punto' senza km, quota e
+cauzione, gia' garantito, il cui driver e' il titolare (`titolare_punto`):
+firma presa e consegna come un driver. In fondo alla strada se chi
+compra ha scelto un punto (il pacco diventa 'pronto' quando il titolare
+lo prende), e in mezzo come HUB quando un punto acceso sta entro il
+raggio di un passaggio fra due driver. I locker delle reti dei corrieri
+no: sono di un corriere.
+
+LA RONDA (5 min): cauzioni pagate (anche tardi, su un salto gia' uscito:
+tornano), proposte scadute, ritardi (un avviso dopo BRUM_ORE_TRATTA, poi
+dopo BRUM_ORE_GRAZIA il pacco e' perso: cauzione a chi vende, ordine in
+'dispute' SENZA `disputata=1`, che e' la memoria del distintivo di chi
+vende e qui la colpa non e' sua), pacchi di ordini usciti da 'locked'
+prima di partire (annullati, cauzioni rese).
+
+LEVE. BRUM_BRUM_ATTIVO accesa di serie, BRUM_BRUM_SOLO_ADMIN accesa
+(prova di Andrea e Alan prima di aprire), tarature BRUM_ORE_RISPOSTA 12,
+BRUM_ORE_TRATTA 72, BRUM_ORE_GRAZIA 48, BRUM_MAX_SALTI 5, BRUM_RAGGIO_KM
+15, BRUM_MAX_TRATTE 20; gruppo «🚗 ₿rum ₿rum» nel pannello. Gli eventi
+vanno SOLO al nostro relay (`_brum_relay`), e nel collaudo si stampano.
+Il NIP: proposte/nip-brum-brum.md.
+
+LIMITI DICHIARATI. Barattolo vede la strada intera (calcola lui il
+percorso, tiene cauzioni e parti): la cipolla vale fra i partecipanti.
+Distanze in linea d'aria fra comuni. Niente ordini on-chain, niente
+spedizione gratis (non c'e' niente da dividere), niente locker dei
+corrieri. Chi perde un pacco perde la cauzione, e chi compra perde la
+parte di spedizione gia' pagata ai driver di prima (i moderatori
+decidono il rimborso). Il lettore di QR e' quello di Telegram
+(`showScanQrPopup`), fuori da Telegram il codice si scrive.
+
+PROVATO. `collaudo_brum_brum` (92 prove, firme Schnorr vere con
+schnorr_puro, nel venv senza coincurve): giudici puri, cancello, chiavi
+(firma rotta, tag di un altro account, evento vecchio, pubkey su due
+account), tratte, strada e cauzioni, il no col ponte, passaggi (codice
+sbagliato, persona sbagliata, firma di un altro, codice usato due volte,
+la cipolla vista dal driver di mezzo, l'indirizzo solo all'ultimo), il
+ritiro (solo chi compra, solo all'ultima tappa; i conti: 5000 sats
+esatti ai driver, netto e rimborso = articoli), la ronda (scaduta,
+fermo, annullo, ritardo, perso), il Punto con lo stesso protocollo, il
+libro mastro. Controprove: tolta la verifica della firma, tolto il CAS
+della cauzione, tolto `brum_pagato_sats` dal netto, sfida a meta' strada
+— rosse. MAI provato dal vivo, ne' su telefono ne' dentro Telegram.

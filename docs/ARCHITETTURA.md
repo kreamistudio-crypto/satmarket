@@ -41603,3 +41603,41 @@ renderNegozio), i fogli `gruppoSheet` (`apriGruppo`, `renderGruppo`,
 «⚡ Paga ora» → `apriAcquisto` dell'annuncio privato) e
 `gruppoNuovoSheet` (`apriNuovoGruppo`); il link degli avvisi
 `startapp=gruppo_<id>` ↔ `/?gruppo=<id>` (`apriGruppoDaUrl`).
+₿RUM ₿RUM, LE SPEDIZIONI A TAPPE (13 dic 2026). Un ordine a spedizione
+pagato in Lightning puo' viaggiare coi driver della community invece che
+con un corriere. Il blocco in fondo a server.py; il NIP in
+proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
+· TRATTE (`brum_tratte`): da/a come comuni canonici («Bologna (BO)»),
+  coordinate, km in linea d'aria, giorni, misura, cauzione massima; ogni
+  tratta e' anche un evento kind 30770 firmato dal driver.
+· CHIAVI (`brum_chiavi`): una pubkey per account, registrata con un
+  evento kind 27770 col tag `tg`; la privata nasce nel browser (ramo
+  m/44'/1237'/1000'/0/0 delle 12 parole) e non arriva mai al server.
+· PACCO (`brum_pacchi`): uno vivo per ordine; codice BRUM-XXXX-XXXX
+  (alfabeto senza 0/O/1/I), impronta pubblica sha256("brum:"+codice),
+  premio = spedizione_sats, valore = articoli (la cauzione di ogni driver).
+  Stati: cerca → partenza → in_viaggio → pronto (al punto) → ritirato;
+  fermo, annullato, perso.
+· SALTI (`brum_salti`): tipo driver o punto, numero `n` (la strada viva e'
+  `_brum_catena`, i salti fuori strada restano come storia), quota,
+  cauzione con la sua fattura e cassaforte, firme di presa e consegna.
+· SOLDI: le parti escono dal deposito dell'ordine (`brum_pagato_sats`,
+  tolto da `netto_ordine`, `importo_rimborso`, `spese_trattenibili` e dal
+  libro mastro), le cauzioni entrano con una fattura loro ed escono come
+  righe di rimborsi_asta (motivi brum_*), sul binario di `_paga_rimborso`
+  e dei suoi solleciti (`_msg_brum`).
+· IL MINIMO AL KM: ogni tratta ha `centesimi_km` (firmato, tag `cent_km`);
+  `_brum_tratte_vive` ci aggiunge `minimo_sats` col cambio noto, la
+  strada si cerca con `budget` = i sats della spedizione rimasti, e le
+  parti sono minimo + resto per km (`brum_dividi_premio(..., minimi)`).
+· GESTI: /api/brum/stato, /chiave, /comuni, /tratte (+ /togli),
+  /salti/{id}/accetta|cauzione|rifiuta, /pacchi/{codice}/consegno|sfida,
+  /ricevo, /ritiro; per l'ordine GET /api/orders/{id}/brum, POST
+  .../brum/strada (anteprima o `crea`) e .../brum/annulla. Cancello
+  `brum_ammesso` (leve BRUM_BRUM_ATTIVO, BRUM_BRUM_SOLO_ADMIN); chi ha
+  gia' un salto (il titolare di un punto) passa da `_brum_porta`;
+  `segna_spedito` rifiuta un ordine con un pacco vivo.
+· CLIENT: Profilo → «🚗 ₿rum ₿rum» (view-brum, `renderBrum`), il riquadro
+  `#brumOrdine` nell'ordine (`brumPostoOrdine` + `brumCaricaOrdine`),
+  l'etichetta 10×15 disegnata in un canvas (`brumEtichetta`), il deep
+  link `brum_<salto>` → `/?brum=` → `apriBrumDaUrl`.

@@ -1870,3 +1870,9 @@ frase: Gli ordini di gruppo. Un negozio raccoglie le prenotazioni dei suoi clien
 dove: Il negozio → la card «🧺 Ordine di gruppo»; chi vende (abilitato dallo staff): il suo negozio → «🧺 Apri un ordine di gruppo».
 leva: ORDINI_GRUPPO_ATTIVO (accesa di serie)
 pubblico: no
+
+## 2026-12-13 · brum-brum
+frase: Nasce ₿rum ₿rum: le spedizioni a tappe fatte dalla community. Chi fa già una strada in auto o in scooter dichiara la sua tratta e porta i pacchi di Barattolo che passano di lì, incassando in sats la sua parte della spedizione (divisa per km). Ogni passaggio di mano si firma col telefono, e chi compra ritira firmando con la sua chiave.
+dove: Profilo → «🚗 ₿rum ₿rum» per fare il driver; nell'ordine a spedizione «🚗 Spedisci con ₿rum ₿rum» per chi vende e «✍️ Ritira con la firma» per chi compra.
+leva: BRUM_BRUM_ATTIVO (accesa di serie, per ora solo moderatori: BRUM_BRUM_SOLO_ADMIN)
+pubblico: no

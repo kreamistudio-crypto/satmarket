@@ -3297,7 +3297,12 @@ def prove_niente_passo_intermedio():
           - corpo("abbonamento_richiesta_ingresso").count("consegnato=?")
           # (13 dic 2026, prestolo) «📚 L'ho ricevuto»: il gesto di chi
           # prende il libro, la sua ricevuta
-          - corpo("prestito_ricevuto").count("consegnato=?"))
+          - corpo("prestito_ricevuto").count("consegnato=?")
+          # (13 dic 2026, cantiere brum-brum: il ritiro di un pacco
+          # ₿rum ₿rum lo scrive la FIRMA Nostr di chi compra sulla sfida
+          # del punto — `brum_ritiro` — gesto suo, mai di chi vende o del
+          # driver: la regola 5 resta.)
+          - corpo("brum_ritiro").count("consegnato=?"))
     prova("...e il ramo dei codici lo chiama solo la rotta", 1,
           _SORGENTE.count("await _leggi_codici("))
     prova("...dentro la rotta", True,
@@ -3854,6 +3859,11 @@ def prove_capitale_cassa():
           INSERT INTO rilanci VALUES (1, 11, 200, 'saldato', 'saas');
           INSERT INTO rimborsi_asta VALUES (1, 11, 50, 'riscosso', '');
           INSERT INTO pagamenti VALUES (1, 30, 'pagato', 'nodo');
+          -- ₿rum ₿rum (13 dic 2026): la colonna della spedizione gia'
+          -- uscita verso i driver, e le cauzioni dei salti (vuote qui)
+          ALTER TABLE ordini ADD COLUMN brum_pagato_sats INT DEFAULT 0;
+          CREATE TABLE brum_salti(id INTEGER PRIMARY KEY,
+            cauzione_sats INT, cauz_cassaforte TEXT, cauz_pagata_il INT);
         """)
         return con
 
@@ -3887,6 +3897,18 @@ def prove_capitale_cassa():
           s["saldo_atteso_sats"])
     prova("un valore sporco non fa zero: fa VUOTO", None,
           n["saldo_atteso_sats"])
+    # ₿RUM ₿RUM (13 dic 2026): la cauzione pagata da un driver ENTRA
+    # nella sua cassaforte (quella non pagata no), e la parte di
+    # spedizione gia' uscita ai driver non esce una seconda volta col
+    # netto a chi vende
+    con.execute("INSERT INTO brum_salti VALUES (1, 40, 'nodo', 1765000000)")
+    con.execute("INSERT INTO brum_salti VALUES (2, 99, 'nodo', 0)")
+    con.execute("UPDATE ordini SET brum_pagato_sats=100 WHERE id=1")
+    s, n = [dict(r) for r in con.execute(q)]
+    prova("₿rum ₿rum: la cauzione pagata entra, quella da pagare no", (40, 570),
+          (n["in_cauzioni_brum"], n["movimento_mercatino"]))
+    prova("...e chi vende riceve il netto MENO le quote gia' ai driver", (800, 350),
+          (s["out_ai_venditori"], s["movimento_mercatino"]))
     con.close()
 
 
@@ -4598,7 +4620,10 @@ def prove_doppio_wallet():
     # UNDICI dal 10 dic 2026 (cantiere carrello-piu-negozi): la fattura
     # UNA del carrello con piu' negozi (`_compra_negozi`), sulla cassaforte
     # del denaro nuovo; i set dei negozi la ricevono nel `gruppo`.
-    prova("...e le strade che coniano sono undici", 11, len(chiamate))
+    # DODICI dal 13 dic 2026 (cantiere brum-brum): la cauzione di un driver
+    # ₿rum ₿rum (`brum_accetta`), sulla cassaforte del denaro nuovo; la
+    # cassaforte si scrive nella riga del salto (`cauz_cassaforte`).
+    prova("...e le strade che coniano sono dodici", 12, len(chiamate))
 
     # 3) chi legge passa la colonna della riga, mai un letterale
     prova("nessun invoice_pagata a un argomento solo", [],
@@ -32532,7 +32557,11 @@ def prove_pagina_acquisto():
     # la fattura UNA del carrello con piu' negozi. La riga la scrivono i set
     # dei negozi (un ordine per negozio, la stessa payment_hash); finche'
     # non c'e' il capofila il giroconto non trova niente da pagare.
-    prova("chi conia una fattura in entrata e' undici", 11,
+    # DODICI dal 13 dic 2026 (cantiere brum-brum): `brum_accetta`, la
+    # cauzione del driver che prende un salto. Scrive la sua riga in
+    # `brum_salti` (cauz_hash, cauz_cassaforte) subito dopo il conio, col
+    # CAS sullo stato 'proposto'; la incassa la ronda del ₿rum ₿rum.
+    prova("chi conia una fattura in entrata e' dodici", 12,
           codice(src).count("await crea_invoice_escrow("))
     i = src.index("crea_invoice_escrow(",
                  src.index("def fattura_premio_estrazione("))
@@ -51773,8 +51802,9 @@ def prove_fogli_di_casa():
           "rovinato?», e le due delle prenotazioni del B&B: «Accetti la "
           "prenotazione?» di chi affitta e «Annulli la prenotazione?» di chi viene; "
           "e le tre degli ordini di gruppo di chi vende: «Chiudi la raccolta "
-          "adesso?», «🚀 Si parte?» e «✕ Non parte?»)",
-          170, solo_codice(mini).count("chiediConferma({"))
+          "adesso?», «🚀 Si parte?» e «✕ Non parte?»; e del ₿rum ₿rum "
+          "«Lasci questo pacco?» del driver e «Annulli ₿rum ₿rum?» di chi vende)",
+          172, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -64051,6 +64081,8 @@ LEVE_NEL_LIBRO = {
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
     # le prenotazioni per un ordine grosso (13 dic 2026, ordini-gruppo)
     "ORDINI_GRUPPO_ATTIVO": "Gli ordini di gruppo",
+    # ₿rum ₿rum, le spedizioni a tappe (13 dic 2026, cantiere brum-brum)
+    "BRUM_BRUM_ATTIVO": "₿rum ₿rum, le spedizioni a tappe",
     # entrare, profilo, avvisi
     "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
@@ -64217,6 +64249,8 @@ LEVE_DAL_PANNELLO = frozenset("""
     AVVISI_BARATTOLO_ORE AVVISO_CORRIERI_PUNTI BANNER_PREZZO_PIENO_SATS
     BANNER_PREZZO_SATS BANNER_SCONTI_LIVELLO BANNER_TEST
     BARATTOZON_MIN_EURO BITPOST_ATTIVO BITPOST_MAX_EURO
+    BRUM_BRUM_SOLO_ADMIN BRUM_ORE_RISPOSTA BRUM_ORE_TRATTA BRUM_ORE_GRAZIA
+    BRUM_MAX_SALTI BRUM_RAGGIO_KM BRUM_MAX_TRATTE
     BITPOST_QUOTA_TOTALE BITPOST_SOLO_ADMIN CAMBIO_LIBERO_MAX_AL_GIORNO
     CAMBIO_LIBERO_MAX_SATS CAMBIO_LIBERO_SOLO_MODERATORI
     CAMBIO_RINFRESCO_S CASSAFORTE_NUOVA CASSA_MAX_SATS CLASSIFICA_K
@@ -106302,7 +106336,9 @@ def prove_ricarica_resta():
     # il tasto «🛏️ Apri le prenotazioni» (`/?prenotazioni=1`)
     # (13 dic 2026, ordini-gruppo) la ventiduesima: `apriGruppoDaUrl`, i
     # tasti «Apri» e «Paga ora» degli avvisi degli ordini di gruppo
-    prova("le porte dei link d'arrivo sono ventidue, ognuna con la sua bandierina", [22, []],
+    # (13 dic 2026, brum-brum) la ventitreesima: `apriBrumDaUrl`, il tasto
+    # «🚗 Apri ₿rum ₿rum» della proposta a un driver (`/?brum=<salto>`)
+    prova("le porte dei link d'arrivo sono ventitre, ognuna con la sua bandierina", [23, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -134270,7 +134306,9 @@ def prove_profilo_elegante():
         # (14 nov 2026) le recensioni ricevute, prima del livello
         # (17 nov 2026) ...e la porta della stradina degli obiettivi, poi quella
         # della Caccia a Tappo
-        "grpLivello": ["accRecensioni", "accLivello", "accInviti", "accDistintivi", "vocStradina", "vocCaccia"],
+        "grpLivello": ["accRecensioni", "accLivello", "accInviti", "accDistintivi", "vocStradina", "vocCaccia",
+                       # (13 dic 2026, brum-brum) la pagina del driver
+                       "vocBrum"],
         # (17 nov 2026) «Avvisi e aspetto» e «Privacy» sono una sola
         # «Impostazioni», con dentro anche l'export dei dati
         # (20 nov 2026, audit giro 4) le sessioni attive, dopo «I tuoi dati»
@@ -157291,7 +157329,9 @@ def prove_card_annullati():
            "indietro: 'Indietro'," in pezzo_js(mini, "function accettaAnnulloP2P(){", "\n}\n")])
     # ...e dal 1 ott 2026 anche l'annullo del VENDITORE sul mercatino
     # (confermaAnnullaVendita): chiede di annullare, quindi «Indietro»
-    prova("...solo loro: gli altri fogli restano come sono", 3, nudo.count("indietro: 'Indietro'"))
+    # ...e dal 13 dic 2026 chi vende che annulla la spedizione ₿rum ₿rum
+    # (brumAnnullaOrdine): «Sì, annulla» accanto a «Annulla» non si legge
+    prova("...solo loro: gli altri fogli restano come sono", 4, nudo.count("indietro: 'Indietro'"))
 
 
 def prove_annullo_in_disputa():
@@ -158551,9 +158591,23 @@ def prove_contanti_a_mano():
     _ia = mini.find("/* ============ «📷 SCATTA FOTO»: CHI APRE LA FOTOCAMERA")
     _ib = mini.find("document.addEventListener('visibilitychange', () => {", max(_ia, 0))
     _fuori_cam = mini[:_ia] + mini[_ib:] if 0 <= _ia < _ib else mini
+    # (13 dic 2026, cantiere brum-brum) lo scanner di Telegram e' tornato,
+    # ma per le ETICHETTE dei pacchi ₿rum ₿rum (`brumCampoCodice`): vive
+    # nel blocco del ₿rum ₿rum e solo li'. Nel P2P resta fuori.
+    _ib1 = mini.find("/* ══ 🚗 ₿RUM ₿RUM: LE SPEDIZIONI A TAPPE SU NOSTR")
+    _ib2 = mini.find("/* ══ fine del ₿RUM ₿RUM ══ */", max(_ib1, 0))
+    _fuori_brum = mini[:_ib1] + mini[_ib2:] if 0 <= _ib1 < _ib2 else mini
+    # ...e il blocco sta PRIMA della chiamata di `navMotore()` al
+    # caricamento, che alza `brumUrlAperto` via `spegniLinkDaUrl`: dopo,
+    # la let non e' ancora nata e lo script muore (cantiere brum-brum)
+    prova("il blocco del ₿rum ₿rum nasce prima di navMotore() e di spegniLinkDaUrl",
+          True, 0 <= _ib1 < _ib2 < mini.find("function spegniLinkDaUrl(){")
+          < mini.find("\nnavMotore();"))
+    prova("...lo scanner di Telegram vive solo nel blocco del ₿rum ₿rum", True,
+          "showScanQrPopup" in mini[_ib1:_ib2] if 0 <= _ib1 < _ib2 else False)
     prova("IL QR NON C'E' PIU': ne' il foglio, ne' lo scanner di Telegram, ne' la fotocamera, ne' la riga del codice",
           [False, False, False, False, False],
-          ['id="p2pPresenzaSheet"' in mini, "showScanQrPopup" in mini, "BarcodeDetector" in mini,
+          ['id="p2pPresenzaSheet"' in mini, "showScanQrPopup" in _fuori_brum, "BarcodeDetector" in mini,
            "getUserMedia" in _fuori_cam, "BRTL-INCONTRO" in mini])
     prova("...e il foglio non e' piu' fra quelli dei gesti", "const P2P_FOGLI_GESTO = ['p2pHoldSheet', 'p2pIncassoSheet', 'p2pCampiSheet'];",
           riga_js("const P2P_FOGLI_GESTO = "))
@@ -166348,6 +166402,9 @@ def prove_freni():
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),
+           # ₿rum ₿rum (13 dic 2026): 60 gesti all'ora per persona fra
+           # chiave, tratte, strada, passaggi e ritiri
+           "brum": (60, 3600),
            # 2 nov 2026: il «Conferma» del cambio automatico, 10 all'ora
            "swap_auto": (10, 3600),
            # l'assistenza in app (3 nov 2026): 20 messaggi all'ora per
@@ -200521,7 +200578,10 @@ def prove_canale_admin():
           # e il libro rimandato che chi presta non conferma
           # (13 dic 2026, ordini-gruppo) uno nei riepiloghi: /gruppo che
           # abilita o richiude un negozio degli ordini di gruppo
-          {"assistenza": 1, "dispute": 14, "dm": 1, "errori": 53,
+          # (13 dic 2026, brum-brum) uno nelle dispute: il pacco ₿rum
+          # ₿rum perso; due negli errori: la parte di un driver che non
+          # esce e la riga ₿rum ferma dopo i solleciti
+          {"assistenza": 1, "dispute": 15, "dm": 1, "errori": 55,
            "liquidita": 10, "moderazione": 42, "riepiloghi": 38}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -200623,7 +200683,9 @@ def prove_canale_admin():
           "→ bitcoin fermo un'ora coi bitcoin pronti; dal 13 dic del "
           "prestito dei libri il libro tornato rovinato, quello mai "
           "segnato ricevuto e quello rimandato e mai confermato; e /gruppo "
-          "che abilita o richiude un negozio degli ordini di gruppo)", 170,
+          "che abilita o richiude un negozio degli ordini di gruppo; e del "
+          "₿rum ₿rum il pacco perso, la parte di un driver che non esce e "
+          "la riga ferma dopo i solleciti)", 173,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})

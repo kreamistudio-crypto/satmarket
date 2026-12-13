@@ -635,13 +635,22 @@ WITH
     SELECT cassaforte AS cf, SUM(importo_sats) AS sats
       FROM pagamenti WHERE stato IN ('pagato', 'rimborsato')
      GROUP BY cassaforte),
-  -- USCITE: il netto ai venditori sugli ordini chiusi
+  -- ENTRATE: le cauzioni dei driver ₿rum ₿rum (13 dic 2026), pagate con
+  -- una fattura loro; escono come righe di rimborsi_asta (motivi brum_*)
+  dentro_brum AS (
+    SELECT cauz_cassaforte AS cf, SUM(cauzione_sats) AS sats
+      FROM brum_salti WHERE cauz_pagata_il > 0 GROUP BY cauz_cassaforte),
+  -- USCITE: il netto ai venditori sugli ordini chiusi (meno le parti gia''
+  -- uscite verso i driver ₿rum ₿rum, che sono righe di rimborsi_asta)
   fuori_venditori AS (
-    SELECT cassaforte AS cf, SUM(prezzo_sats - protezione_sats) AS sats
+    SELECT cassaforte AS cf,
+           SUM(prezzo_sats - protezione_sats
+               - COALESCE(brum_pagato_sats, 0)) AS sats
       FROM ordini WHERE stato = 'released' GROUP BY cassaforte),
-  -- USCITE: i rimborsi integrali ai compratori
+  -- USCITE: i rimborsi integrali ai compratori (idem per ₿rum ₿rum)
   fuori_compratori AS (
-    SELECT cassaforte AS cf, SUM(prezzo_sats) AS sats
+    SELECT cassaforte AS cf,
+           SUM(prezzo_sats - COALESCE(brum_pagato_sats, 0)) AS sats
       FROM ordini WHERE stato = 'refunded' GROUP BY cassaforte),
   -- USCITE: i rimborsi d'asta riscossi (la cassaforte vuota si
   -- eredita dalla puntata, e nel dubbio e'' il SaaS: la colonna e''
@@ -668,6 +677,8 @@ WITH
                                                             AS in_versamenti_asta,
       COALESCE((SELECT sats FROM dentro_nostri    WHERE cf = c.nome), 0)
                                                             AS in_incassi_nostri,
+      COALESCE((SELECT sats FROM dentro_brum      WHERE cf = c.nome), 0)
+                                                            AS in_cauzioni_brum,
       COALESCE((SELECT sats FROM fuori_venditori  WHERE cf = c.nome), 0)
                                                             AS out_ai_venditori,
       COALESCE((SELECT sats FROM fuori_compratori WHERE cf = c.nome), 0)
@@ -683,17 +694,20 @@ SELECT
        THEN 'NO — dichiaralo, o il confronto non si puo'' fare'
        ELSE 'si' END                  AS capitale_dichiarato,
   capitale_nostro, in_escrow_ordini, in_versamenti_asta, in_incassi_nostri,
+  in_cauzioni_brum,
   out_ai_venditori, out_ai_compratori, out_rimborsi_asta, out_sblocchi_resi,
   -- il movimento del solo mercatino, che vale anche senza il capitale:
   -- se questo numero e'' negativo sono usciti piu'' sats di quanti ne
   -- siano entrati dagli utenti, e li'' non serve nessun confronto
   in_escrow_ordini + in_versamenti_asta + in_incassi_nostri
+    + in_cauzioni_brum
     - out_ai_venditori - out_ai_compratori - out_rimborsi_asta
     - out_sblocchi_resi                 AS movimento_mercatino,
   -- e l''atteso vero, che senza il capitale resta VUOTO invece che
   -- sbagliato (NULL si propaga da solo in tutta la somma)
   capitale_nostro
     + in_escrow_ordini + in_versamenti_asta + in_incassi_nostri
+    + in_cauzioni_brum
     - out_ai_venditori - out_ai_compratori - out_rimborsi_asta
     - out_sblocchi_resi                 AS saldo_atteso_sats
   FROM conto;
