@@ -148989,6 +148989,9 @@ def prove_effetti_ridotti():
     #     ATTESA prima di ridare la corsa ai fogli quando la tastiera
     #     scende (senza, il foglio volava in su) — come navArrivoSecco,
     #     non anima niente, le SPEGNE
+    #   szTaglioFoto (13 dic 2026, sezioni): UNA MISURA a pagina visibile —
+    #     dove finisce la ricerca del B&B e dei Libri, per il taglio netto
+    #     della foto in alto —, non anima niente
     #   (ondeEvidenza, le due onde di «In evidenza», c'e' stata dal 24
     #     nov 2026 a mezzogiorno alla sera: Andrea ha voluto la luce ferma)
     chi = collections.Counter()
@@ -149000,7 +149003,8 @@ def prove_effetti_ridotti():
            "avviaTour": 2, "mostraTappa": 2, "barreCorri": 2, "lbApplica": 1,
            "passo": 2, "mondoAccendi": 1, "mondoGiro": 1, "apriMissione": 1,
            "arenaAccendi": 1, "arenaGiro": 1, "latoApri": 1, "latoGiro": 2,
-           "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1, "tastieraSegue": 2},
+           "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1, "tastieraSegue": 2,
+           "szTaglioFoto": 1},
           dict(chi))
 
     # --- 5) PRIMA DEL PRIMO PAINT, E DOPO /me -----------------------
@@ -260087,7 +260091,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto

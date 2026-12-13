@@ -2751,9 +2751,8 @@
   .sz-bb-chips button{flex:1;padding:10px 6px;border:0;border-radius:12px;background:rgba(43,29,14,.06);color:inherit;
     font:800 13px/1 'Nunito',sans-serif;cursor:pointer;white-space:nowrap}
   html[data-tema=scuro] .sz-bb-chips button{background:rgba(255,255,255,.08);color:#f4ead8}
-  .sz-bb-date{display:flex;gap:8px;margin-top:8px}
-  .sz-bb-date label{flex:1;display:flex;flex-direction:column;gap:4px;font:800 11px/1 'Nunito',sans-serif;opacity:.8}
-  .sz-bb-date input{padding:8px;border-radius:10px;border:1.5px solid rgba(255,138,0,.6);background:transparent;color:inherit;font:700 13px/1 'Nunito',sans-serif}
+  .sz-bb-date{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+  .sz-bb-campo{display:flex;flex-direction:column;gap:4px;font:800 11px/1 'Nunito',sans-serif}
   /* ===== LAVORO: pulito, la bacheca di sughero e' il tema ===== */
   .sz-sughero,.sz-lv-testa{background:radial-gradient(circle at 20% 30%,#c9924f 0 1px,transparent 2px) 0 0/9px 9px,
       radial-gradient(circle at 70% 60%,#a8743a 0 1px,transparent 2px) 0 0/11px 11px,linear-gradient(135deg,#b98244,#9c6730)}
@@ -28640,8 +28639,10 @@ function renderSezione(){
       <button type="button" onclick="sezBnbQuando()">📅 <span id="sezBnbQuandoT">${st.date ? szGiorni(st.date) : 'Quando?'}</span></button>
       <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button></div>
       <div class="sz-bb-date" id="sezBnbDate" style="display:${st.dateAperte ? '' : 'none'}">
-        <label>Arrivo<input type="date" id="sezBnbArr" value="${st.date ? st.date.a : ''}" onchange="sezBnbDate()"></label>
-        <label>Partenza<input type="date" id="sezBnbPar" value="${st.date ? st.date.p : ''}" onchange="sezBnbDate()"></label></div></div>`;
+        <div class="sz-bb-campo">Arrivo${selettoreCasaCampo('sezBnbArr', {valore: st.date ? st.date.a : '', soloData: true,
+          vuoto: 'Scegli il giorno', min: a => selGiorno(a), max: a => a + 366 * 86400, dopo: sezBnbDate})}</div>
+        <div class="sz-bb-campo">Partenza${selettoreCasaCampo('sezBnbPar', {valore: st.date ? st.date.p : '', soloData: true,
+          vuoto: 'Scegli il giorno', min: a => selGiorno(a) + 86400, max: a => a + 367 * 86400, dopo: sezBnbDate})}</div></div></div>`;
   if (k === 'lavoro') {
     testa = `<div class="sz-lv-testa"><div class="sz-lv-foglio">${P.titolo}<span>${P.sotto}</span></div></div>
     <div class="sz-vetro sz-lv-cerca">${cerca}</div>`;
@@ -28724,7 +28725,9 @@ async function sezBnbLibere(){
   st.liberiDi = chiave;
   let j = null;
   try {
-    const r = await fetch(`${API_BASE}/bnb/libere?${new URLSearchParams({arrivo: dt.a, partenza: dt.p, ospiti: st.ospiti || 2})}`);
+    /* con chi guarda: le prenotazioni all'inizio sono dei soli moderatori (PRENOTAZIONI_BNB_SOLO_ADMIN) */
+    const r = await fetch(`${API_BASE}/bnb/libere?${new URLSearchParams({arrivo: dt.a, partenza: dt.p, ospiti: st.ospiti || 2})}`,
+      VETRINA ? {} : {headers: {'X-Tg-Init-Data': authHdr()}});
     j = await r.json().catch(() => null);
     if (!r.ok) { if (st.date && j && j.detail) toast(j.detail); j = null; }
   } catch(e) { j = null; }
@@ -28738,7 +28741,11 @@ function sezBnbQuando(){
   haptic();
   const w = el('sezBnbDate');
   if (w) w.style.display = st.dateAperte ? '' : 'none';
-  if (st.dateAperte && !st.date) { const wk = szWeekend(); el('sezBnbArr').value = wk.a; el('sezBnbPar').value = wk.p; }
+  if (st.dateAperte && !st.date) {
+    /* il selettore di casa dell'app, non quello di sistema: si scrive il deposito e si riallinea la riga */
+    const wk = szWeekend(); el('sezBnbArr').value = wk.a; el('sezBnbPar').value = wk.p;
+    selettoreCasaAllinea('sezBnbArr'); selettoreCasaAllinea('sezBnbPar');
+  }
 }
 function sezBnbDate(){
   const st = sezSt('bnb'), a = el('sezBnbArr')?.value, p = el('sezBnbPar')?.value;
