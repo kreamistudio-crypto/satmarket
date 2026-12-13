@@ -41421,3 +41421,60 @@ arriva con la vetrina) e la apre dal basso con la scritta che si
 trasforma. Dentro Telegram il link diventa `startapp=sez_<nome>`. Il
 tasto tondo in alto a destra della pagina la condivide
 (`condividiSezione`). Le icone delle «Esplora» sono `assets/sezioni/ic-*`.
+
+## PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, cantiere prestolo)
+Un libro si PRESTA come si vende, e nessuno stato nuovo nasce (regola 4).
+L'annuncio porta `annunci.prestito=1` e `prestito_costo_sats`; il prezzo
+e' il VALORE del libro (quel che paga chi non lo restituisce). DOVE
+RIMANDARLO sta in una tabella sua, `prestito_ritorni(annuncio_id,
+venditore_id, testo)`, e non fra le colonne di `annunci`: tante strade
+leggono la riga intera e un indirizzo di casa prima o poi uscirebbe in
+piazza. Lo legge solo `GET /api/orders/{id}/prestito` (chi presta sempre,
+chi prende solo in return_pending/return_shipped) e la scheda
+dell'annuncio, solo al proprietario (per la modifica).
+IL GIUDICE della pubblicazione e' `prestito_da_payload` (prima di ogni
+scrittura, come gli altri di `pubblica`): solo «Libri e media», solo
+spedizione/ritiro (niente digitale), niente asta/palio/varianti/
+abbonamento, valore entro `PRESTITO_MAX_EURO` (50), costo entro
+`PRESTITO_COSTO_MAX_SATS` e meta' del valore, dove rimandarlo
+obbligatorio con la spedizione. Un prestito resta un prestito in
+modifica (400). Fuori da Nostr, dai canali, dagli avvisi di ricerca.
+L'ACQUISTO passa da `compra` con `guardia_prestito_compra` (solo
+Lightning: niente on-chain, $₿aratto, offerte, codici sconto; al massimo
+`PRESTITO_MAX_IN_CORSO` prestiti vivi per chi prende) e
+`_timbra_prestito`, che fotografa costo e giorni sull'ordine. Carrello,
+offerte, lampo, estrazioni: `guardia_non_prestito`.
+IL CICLO sugli stati di sempre: locked → shipped → delivered al «📚 L'ho
+ricevuto» di CHI PRENDE (`/prestito/ricevuto`, scrive `consegnato` e
+`prestito_scade_il = ora + giorni`: i giorni non partono MAI dalla
+parola di chi presta) → return_pending a «↩️ Restituisco»
+(`/prestito/restituisco`) → return_shipped col `/reso-spedito` di sempre
+→ al «✅ Tornato com'era» (`/reso-ricevuto`) `prestito_tornato`: con una
+quota usa `_rimborsa_meno_spese` (due uscite dallo stesso deposito, la
+quota in `rimborsi_asta` col motivo delle spese), senza
+`_rimborsa_compratore`. LA QUOTA e' `quota_prestito`: spedizione
+dell'andata (solo se un corriere e' partito davvero) + costo, sempre
+meno del totale; `spese_trattenibili` la chiede li'.
+«🛒 Lo tengo» e' la `/conferma` di sempre. `/prestito/proroga` (una
+volta) e `/prestito/proroga/risposta` (chi presta, +20 giorni);
+`/prestito/rovinato` (chi presta, da return_shipped) apre la disputa.
+L'OROLOGIO e' `giro_prestiti` (nel battito dei dieci minuti): promemoria
+10/3/1 giorni prima; la SCADENZA chiama `_sblocca_sats(automatico=True)`
+— il secondo chiamante del file dopo `controlla_scadenze`, voluto e
+ancorato al «ricevuto» — da delivered, o da return_pending se
+«Restituisco» e' rimasto senza pacco oltre `PRESTITO_GRAZIA_GIORNI`;
+il libro mai segnato ricevuto (3 solleciti, poi i moderatori); il
+ritorno mai confermato (chi presta + moderatori, una volta). I prestiti
+stanno fuori dai solleciti e dall'auto-sblocco di sempre
+(`COALESCE(prestito,0)=0`), e nella coda dei fermi un delivered in
+prestito si ancora alla scadenza.
+NEL CLIENT: la casella «📚 Prestalo invece di venderlo» del Vendi
+(`aggiornaPrestitoForm`, `prestitoPayload`, `prestitoMancante`), la
+scheda e la cassa (`notaPrestitoScheda`, `notaPrestitoCassa`, «📚
+Prendi in prestito», niente offerta/$₿aratto/on-chain/codici), il
+selettore di Li₿rattolo (`sezLibriModo`, `?prestito=1|0` a
+/api/listings), e l'ordine (`passiPrestito`, `riquadroPrestito`,
+`pannelloPrestito`, segnaposto `riq:prestito`). La busta dice
+`prestolo` e `prestito_giorni`. Leva `PRESTOLO_ATTIVO`, accesa di serie;
+spenta, niente prestiti nuovi (quelli in corso finiscono da soli) e
+«Prendi in prestito» torna «In arrivo».

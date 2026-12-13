@@ -1852,3 +1852,9 @@ frase: Il mercatino si divide in sezioni. Sopra il Market ci sono le linguette B
 dove: Esplora → le linguette sopra «Esplora per categorie».
 leva: MACRO_SEZIONI (accesa di serie)
 pubblico: no
+
+## 2026-12-13 · prestolo
+frase: I libri adesso si prestano. Chi prende blocca il valore del libro nel deposito di garanzia, ha 40 giorni per leggerlo e lo rimanda: quando torna, i sats tornano a lui. Se se lo tiene, vanno a chi l'ha prestato.
+dove: Libri → «Prendi in prestito»; per prestare: Vendi → «Libri e media» → «📚 Prestalo invece di venderlo».
+leva: PRESTOLO_ATTIVO (accesa di serie)
+pubblico: no

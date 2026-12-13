@@ -100583,3 +100583,61 @@ solo nella bacheca e nella card del tutorial. Il file entra in
 FILE_SEZIONI (rotta con la whitelist). Nella stessa sera: la ricerca di
 B&Barattolo e Li₿rattolo scesa due volte (96→150 e 92→146 px) per
 mostrare la foto, su richiesta di Andrea.
+
+## Prestolo, il prestito dei libri in sats (13 dic 2026, cantiere prestolo; idea del «Bit Book Crossing» di Silvia, Bologna; Andrea: «facciamo proprio un sistema completo, non solo il ritiro a mano, ma anche la spedizione… un sistema che funzioni dall'inizio fino alla fine»; cinque scelte approvate: «Sì, ok, va bene»)
+
+COSA. Un libro si presta invece di venderlo. Chi prende blocca il VALORE
+nel deposito di garanzia, tocca «📚 L'ho ricevuto» e da quel giorno ha 40
+giorni; «↩️ Restituisco» mostra dove rimandarlo, lo spedisce lui
+(tracciato, a sue spese) o lo riporta a mano; chi presta tocca «✅ Tornato
+com'era» e i sats tornano, meno la spedizione dell'andata e il costo del
+prestito (facoltativo, di serie 0). Se non torna, o «🛒 Lo tengo», i sats
+vanno a chi presta. Una proroga di 20 giorni, se chi presta dice sì.
+«⚠️ Tornato rovinato» apre la disputa. Tetti: 50 € di valore, 3 prestiti
+in corso a persona. Li₿rattolo: il selettore «Compra | Prendi in
+prestito» ora e' vero. Come e' fatto: ARCHITETTURA, «PRESTOLO».
+
+LE CINQUE SCELTE (Andrea, 13 dic 19:23): 40 giorni uguali per tutti;
+ritorno a spese di chi prende, sempre tracciato; dove rimandarlo
+preferibilmente un locker (lo vede solo chi restituisce); costo del
+prestito facoltativo di chi presta; 50 € e 3 prestiti.
+
+PERCHÉ COSÌ. NESSUNO STATO NUOVO: il prestito e' un acquisto che puo'
+tornare indietro, e il reso c'era gia' (return_pending → /reso-spedito →
+return_shipped → /reso-ricevuto), come c'erano le due uscite del «meno
+spese». I 40 GIORNI PARTONO DAL «RICEVUTO» DI CHI PRENDE (regola 5): dal
+«spedito» di chi presta, uno che dichiara il falso farebbe scadere un
+prestito mai arrivato. Senza il «ricevuto» non scade niente: solleciti,
+poi i moderatori. LA SCADENZA MUOVE SATS DA SOLA (`_sblocca_sats`
+automatico, il secondo chiamante del file): e' il patto del prestito, ed
+e' ancorato a un gesto di chi ci rimette. LA CASSAFORTE custodial non ha
+limiti di tempo; la hold invoice del mercatino (20 h) no, e l'on-chain
+2-di-3 nemmeno per la v1. DOVE RIMANDARLO in una tabella sua, non in
+`annunci`. Solo Lightning: i sats bloccati sono quelli che tornano, e
+$₿aratto/on-chain avrebbero cambi e reti in mezzo.
+
+SCARTATI. La versione col solo ritiro a mano (la v1 dello studio:
+Andrea, «sistema completo»). Uno stato «in prestito» (frontend, stepper,
+notifiche: regola 4). Il conto dei giorni dallo «spedito». La biblioteca
+di un negozio (si fa da annunci normali di chi presta).
+
+PROVATO. `collaudo_prestolo` (79 prove, server vero, nodo di cartone):
+il giudice, lo scaffale, i no dell'acquisto, il giro intero con le due
+uscite che fanno il deposito, scadenza e promemoria, la grazia, il ritiro
+a mano, il libro mai ricevuto, il rovinato, «Lo tengo», la modifica
+dell'annuncio (stesso giudice di pubblica, il prestito non si accende ne'
+si spegne), nessuno stato nuovo. Controprove: «ricevuto» anche da chi
+presta, grazia ignorata, dove rimandarlo visibile a tutti, guardia della
+modifica spenta → rosse. Suite severa a pezzi, collaudi della CI interi
+nel venv senza coincurve (il primo giro ne ha presi 11 rossi per una
+variabile mai assegnata in `modifica_annuncio`: la scena 11 e' nata li').
+Schermate in locale a 390 px: Li₿rattolo, scheda, cassa, ordine di chi
+prende e di chi presta, Vendi (senza varianti ne' codice online).
+In `prove.py`: le sentinelle dello sblocco automatico (due chiamanti),
+di `consegnato` (la rotta del ricevuto), dei cinque rami di
+`_sblocca_sats`, del censimento degli avvisi (+3 nelle dispute).
+
+DA GUARDARE. Mai provato dal vivo, mai visto sul telefono ne' in
+Telegram. La card generica del Market (ricerca) non ha il bollino «📚 In
+prestito»: ce l'ha la scheda di Li₿rattolo e il dettaglio. La modifica
+col campo «dove» svuotato tiene il valore di prima.

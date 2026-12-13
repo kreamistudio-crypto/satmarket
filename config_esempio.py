@@ -517,6 +517,19 @@ SOTTOCATEGORIE_VETRINA = True
 # spegne (torna il Market di sempre, con tutte le categorie).
 MACRO_SEZIONI = True
 
+# PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, decisione di Andrea): in
+# «Libri e media» un libro si puo' prestare invece di venderlo. Chi lo
+# prende blocca il valore in garanzia e ha PRESTITO_GIORNI (da quando dice
+# di averlo ricevuto) per restituirlo; se non torna, i sats vanno a chi
+# l'ha prestato. ACCESA DI SERIE: solo False la spegne (niente prestiti
+# nuovi; quelli in corso finiscono da soli).
+PRESTOLO_ATTIVO = True
+# i giorni del prestito (minimo 7), il valore massimo di un libro in euro
+# (0 = nessun tetto) e i prestiti in corso per chi prende
+PRESTITO_GIORNI = 40
+PRESTITO_MAX_EURO = 50
+PRESTITO_MAX_IN_CORSO = 3
+
 # LA MAPPA DEL RITIRO A MANO (14 nov 2026, decisione di Andrea): in fondo
 # alla barra di ricerca un tondo 🗺️ apre la mappa dell'Italia coi comuni
 # degli annunci col ritiro a mano (il centro del comune della «Zona», mai

@@ -3493,6 +3493,9 @@
   .palio-passi li.on{color:var(--sats-text)}
   .palio-passi li.on b{background:var(--sats);border-color:var(--sats);color:#fff}
   .palio-come{font-size:13px;font-weight:600;line-height:1.45;color:var(--ink-soft)}
+  /* Prestolo: un libro solo, spedito o a mano (il server rifiuta il resto) */
+  #view-vendi.prestito-mode #sellVariantiField,#view-vendi.prestito-mode #sellConsDigRiga,
+  #view-vendi.prestito-mode #sellDigitaleHint{display:none !important}
   /* nel premio non servono: un pezzo solo, niente varianti, niente asta,
      e chi vince non paga (il !important batte lo stile in riga dei toggle) */
   #view-vendi.palio-mode #sellAstaField,#view-vendi.palio-mode #sellQtaField,
@@ -15997,6 +16000,9 @@
     font-size:14px;font-weight:600;line-height:1.55;color:var(--ink);
     white-space:pre-wrap;overflow-wrap:anywhere;
     user-select:text;-webkit-user-select:text}
+  /* PRESTOLO (13 dic 2026): il bollino del libro in prestito nella
+     scheda di Li₿rattolo; sopra il valore, che e' una garanzia */
+  .sz-prest{display:block;font-size:11px;font-weight:800;color:var(--trust);margin-bottom:2px}
   /* il link d'invito dell'abbonamento (21 nov 2026): l'arancio dei link
      di casa, sottolineato, leggibile nei due temi */
   .codice-blocco a{color:var(--sats);font-weight:700;text-decoration:underline}
@@ -21253,6 +21259,20 @@ document.getElementById('cartello')?.remove();</script>
           <option value="da_sistemare">Da sistemare — non funzionante o da riparare</option>
         </select>
         <button type="button" class="campo-scelta" id="sellCondBtn" onclick="apriPicker('sellCond')" aria-haspopup="dialog"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
+      <!-- PRESTOLO (13 dic 2026): un libro si puo' PRESTARE invece di
+           venderlo. Solo in «Libri e media», a leva accesa; il prezzo
+           diventa il valore del libro (quel che paga chi non lo
+           restituisce). Lo disegna aggiornaPrestitoForm. -->
+      <div class="field" id="sellPrestitoField" style="display:none">
+        <label class="cons-riga"><input type="checkbox" id="sellPrestito" onchange="prestitoCambiato()"> <span><span class="cons-ico" aria-hidden="true">📚</span>Prestalo invece di venderlo<span class="cons-sub" id="sellPrestitoSub">chi lo prende blocca il valore in garanzia e te lo restituisce</span></span></label>
+        <div id="sellPrestitoOpz" style="display:none;margin-top:8px">
+          <label for="sellPrestitoRitorno" style="font-size:13px">Dove te lo rimandano</label>
+          <textarea id="sellPrestitoRitorno" maxlength="300" style="min-height:38px" placeholder="Es. Locker InPost Bologna Stazione, oppure via Roma 1, 40121 Bologna"></textarea>
+          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Lo vede solo chi ha il libro, quando tocca «Restituisco». Meglio un locker che casa tua. Col solo ritiro a mano puoi lasciarlo vuoto.</div>
+          <label for="sellPrestitoCosto" style="font-size:13px;margin-top:10px;display:block">Costo del prestito <span style="font-weight:600;color:var(--muted)">(facoltativo)</span></label>
+          <div class="sats-input"><input id="sellPrestitoCosto" type="number" inputmode="numeric" min="0" placeholder="0"><span class="suffix" style="pointer-events:none">sats</span></div>
+          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Resta a te anche quando il libro torna. Vuoto = gratis.</div>
+        </div></div>
       <div class="field"><label id="sellPrezzoLab">Prezzo</label>
         <div class="sats-input"><input id="sellPrice" type="number" inputmode="numeric" placeholder="80 000" oninput="scontoHintFraPoco()"><button type="button" class="suffix" id="sellCur" onclick="toggleSellCur()" title="Scegli la valuta del listino">sats ⇄</button></div>
         <div id="sellCurHint" style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div>
@@ -26329,6 +26349,12 @@ function mapListing(a){
        dice il server (link_satispay_di), vero booleano */
     abbonamentoSatispay:a.abbonamento_satispay === true,
     abbonamentoGiorni:a.abbonamento_giorni||30,
+    /* PRESTOLO (13 dic 2026): un libro in prestito. Il prezzo e' il
+       VALORE del libro (quel che paga chi non lo restituisce); il costo
+       del prestito resta a chi presta. Dove rimandarlo arriva solo a chi
+       presta, dalla scheda (per la modifica). */
+    prestito:a.prestito == 1, prestitoCosto:+a.prestito_costo_sats||0,
+    prestitoRitorno:a.prestito_ritorno||'',
     /* la condizione dell'oggetto: '' = mai dichiarata (storici) */
     condizione:a.condizione||'',
     /* lo stato viaggia dove serve — i preferiti, il singolo e lo
@@ -26733,6 +26759,15 @@ function mapOrder(o){
     /* l'ordine di un ABBONAMENTO a un canale (21 nov 2026): il suo link
        d'invito lo scrive il server, e qui diventa toccabile */
     abbonamento:o.abbonamento === true,
+    /* PRESTOLO (13 dic 2026): l'ordine di un libro in prestito. Le date
+       sono secondi (0 = non ancora); la proroga: 0 nessuna, 1 si', -1 no */
+    prestito:o.prestito == 1, prestitoCosto:+o.prestito_costo_sats||0,
+    prestitoGiorni:+o.prestito_giorni||0,
+    prestitoRicevutoIl:+o.prestito_ricevuto_il||0,
+    prestitoScadeIl:+o.prestito_scade_il||0,
+    prestitoRestituiscoIl:+o.prestito_restituisco_il||0,
+    prestitoProrogaIl:+o.prestito_proroga_il||0,
+    prestitoProrogaEsito:+o.prestito_proroga_esito||0,
     /* consegnato da solo dai CODICI PRONTI (24 nov 2026): qui un link
        a un bot di Telegram diventa toccabile (`linkBotToccabile`) */
     dallaScorta:o.dalla_scorta === true,
@@ -27451,6 +27486,9 @@ async function loadListings(anonimo){
   /* ...e quella di Mercato e Lavoro: chiave assente = spenta */
   if (j.mercato_lavoro !== undefined) aggiornaMercatoLavoro(j.mercato_lavoro === true);
   if (j.macro_sezioni !== undefined) aggiornaMacroSezioni(j.macro_sezioni === true);
+  /* ...e il prestito dei libri (13 dic 2026, Prestolo): chiave assente =
+     server di ieri = «Prendi in prestito» resta «In arrivo» */
+  if (j.prestolo !== undefined) aggiornaPrestolo(j.prestolo === true, j.prestito_giorni);
   /* ...e la mappa del ritiro a mano (14 nov 2026): chiave assente = leva
      spenta = niente tondo; se la mappa era aperta si richiude */
   if (typeof prendiMappaRitiro === 'function') {
@@ -28324,7 +28362,9 @@ function renderSezione(){
     <div class="sz-mezzeria"></div><div class="sz-mt-cerca">${cerca}</div>`;
   if (k === 'libri') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('libri')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
-    <div class="sz-lb-modo" role="group"><button type="button" class="on">Compra</button><button type="button" onclick="sezPrestitoPresto()">Prendi in prestito<i>In arrivo</i></button></div>
+    <div class="sz-lb-modo" role="group">${prestolo
+      ? `<button type="button"${st.modo !== 'prestito' ? ' class="on"' : ''} onclick="sezLibriModo('compra')">Compra</button><button type="button"${st.modo === 'prestito' ? ' class="on"' : ''} onclick="sezLibriModo('prestito')">Prendi in prestito</button>`
+      : `<button type="button" class="on">Compra</button><button type="button" onclick="sezPrestitoPresto()">Prendi in prestito<i>In arrivo</i></button>`}</div>
     <div class="sz-lb-cerca">${cerca}</div>`;
   if (k === 'gift') {
     testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
@@ -28337,7 +28377,7 @@ function renderSezione(){
   el('view-sezione').dataset.sz = k;
   el('sezPagina').innerHTML = testa + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
-    + `<h2 class="sz-h2">${P.lista}</h2><div id="sezLista" class="sz-lista"></div>`
+    + `<h2 class="sz-h2">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</h2><div id="sezLista" class="sz-lista"></div>`
     + `<div id="sezAltri"></div>` + coda;
   disegnaListaSezione();
   if (k === 'lavoro') riempiBacheca();
@@ -28410,8 +28450,12 @@ async function caricaSezione(altri){
   if (!altri && !st.pronto) { el('sezLista') && (el('sezLista').innerHTML = '<div class="sz-vuoto">Un attimo…</div>'); }
   let nuovi = [], cursore = null;
   try {
+    /* PRESTOLO (13 dic 2026): nei Libri «Compra» e «Prendi in prestito»
+       sono due scaffali diversi, a leva accesa */
+    const modoLibri = k === 'libri' && prestolo ? (st.modo === 'prestito' ? '1' : '0') : '';
     if (DEMO) {
-      nuovi = listings.filter(l => sezioneMacroDi(l) === k);
+      nuovi = listings.filter(l => sezioneMacroDi(l) === k
+        && (!modoLibri || !!l.prestito === (modoLibri === '1')));
     } else {
       /* le voci a PAROLE si filtrano qui, quindi chiedono una pagina piu'
          lunga; quelle con la sottocategoria le filtra il server */
@@ -28420,6 +28464,7 @@ async function caricaSezione(altri){
       if (v && v.sotto) p.set('sottocategoria', v.sotto);
       if (st.q) p.set('q', st.q);
       if (altri && st.cursore) p.set('cursore', st.cursore);
+      if (modoLibri) p.set('prestito', modoLibri);
       const opz = VETRINA ? {} : {headers: {'X-Tg-Init-Data': authHdr()}};
       const r = await fetch(`${API_BASE}/listings?${p}`, opz);
       if (!r.ok) throw new Error('sezione non disponibile');
@@ -28538,7 +28583,7 @@ const SZ_CARD = {
       <div class="tx"><div class="t">${esc(l.title)}</div>
         <div class="a">${esc(String(l.seller || '').replace(/^@/, ''))}</div>
         <div class="st">${cond ? esc(cond) : ''}${cond && dove ? '<br>' : ''}${dove ? '📍 ' + esc(dove) : ''}</div>
-        <div class="pz">${p.big} <small>${p.small}</small></div></div></div>`;
+        <div class="pz">${l.prestito ? '<span class="sz-prest">📚 In prestito</span>' : ''}${p.big} <small>${p.small}</small></div></div></div>`;
   },
   gift: l => {
     const p = szPrezzo(l);
@@ -41607,10 +41652,11 @@ function aggiornaBarraCompra(view){
   }
   el('bcCompra').classList.add('orange');
   el('bcCompra').classList.remove('asta');
-  el('bcCompra').innerHTML = `Acquista${stepperAcquista(l)}`;
-  el('barraCompra').classList.toggle('con-qta', qtaMassimaAnnuncio(l) > 1);
-  /* con un accordo stretto l'offerta non si rifa': come in pagina */
-  el('bcOfferta').style.display = offertaAccettataPer(l.id) ? 'none' : '';
+  el('bcCompra').innerHTML = l.prestito ? '📚 Prendi in prestito' : `Acquista${stepperAcquista(l)}`;
+  el('barraCompra').classList.toggle('con-qta', !l.prestito && qtaMassimaAnnuncio(l) > 1);
+  /* con un accordo stretto l'offerta non si rifa': come in pagina; e un
+     libro in prestito non si tratta (Prestolo, 13 dic 2026) */
+  el('bcOfferta').style.display = (offertaAccettataPer(l.id) || l.prestito) ? 'none' : '';
   el('bcOfferta').innerHTML = etichettaOfferta(l);
 }
 
@@ -41809,7 +41855,8 @@ async function sezioneAltriOggetti(l){
   const posto = el('escrowCarrello');
   /* il filo di luce della cassa consiglia il carrello solo qui (9 dic 2026) */
   carrelloAltriDi = promoOk && altri.length && !VETRINA && !DEMO ? l.id : 0;
-  if (posto && promoOk)
+  /* (13 dic 2026, prestolo) un libro in prestito si prende da solo */
+  if (posto && promoOk && !l.prestito)
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
   armaViste();
 }
@@ -41823,7 +41870,7 @@ async function sezioneAltriOggetti(l){
    niente ferie, e la spedizione (con piu' negozi si spedisce e basta). */
 function tastoCarrelloArticoloSolo(l){
   if (VETRINA || DEMO || !myCarrelloPiuNegozi) return;
-  if (astaE(l) || inFerie(l) || !stradeFisiche(l).includes('spedizione')) return;
+  if (astaE(l) || inFerie(l) || l.prestito || !stradeFisiche(l).includes('spedizione')) return;
   const posto = el('escrowCarrello');
   if (posto && !posto.innerHTML)
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
@@ -41978,6 +42025,9 @@ function stradeSet(){
 function motivoEsclusione(x){
   if (astaE(x))
     return '🔨 è all\'asta: si aggiudica da solo, fuori dal set';
+  /* (13 dic 2026, prestolo) */
+  if (x.prestito)
+    return '📚 è in prestito: si prende da solo';
   if (!stradeFisiche(x).length)
     return x.consegna==='digitale'
       ? '💾 solo codice online: si compra da solo'
@@ -43452,6 +43502,7 @@ function renderAcquisto(){
      resta «Controlla il carrello», che e' quel che il bottone della
      barra promette — e la pagina fa davvero tutte e due le cose. */
   el('acqTit').textContent = d.tipo==='set' ? 'Controlla il carrello'
+                            : (primo && primo.prestito) ? 'Prendi in prestito'
                                             : 'Acquista';
   if (d.errore) {
     /* IL «RIPROVA» ACCANTO AL «TORNA» (ago 2026, col cantiere della
@@ -44316,14 +44367,19 @@ function renderAcquisto(){
      in sats il conto si legge in sats (5 dic 2026, vedi toggleValuta) */
   /* $₿aratto anche nel carrello di un negozio (9 dic 2026, cantiere
      carrello-commissione): con la leva del consiglio */
-  const sbOk = d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio);
+  /* PRESTOLO (13 dic 2026): il prestito si paga solo in sats su
+     Lightning — niente $₿aratto, niente on-chain, niente codici sconto:
+     i sats bloccati sono quelli che tornano indietro, e devono essere
+     gli stessi */
+  const prest = d.tipo==='mono' && !!primo && !!primo.prestito;
+  const sbOk = !prest && (d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio));
   const sbLegato = (!st.chiuso && viaOk && sbOk && tot > 0
                     && typeof viaEuroTasto==='function' && viaEuroTasto(tot, 'cassa'))
                    ? viaEuroOfferta(tot) : null;
   /* la rete on-chain (9 dic 2026): solo sul singolo, dove la porta ⛓️ si
      apre, e solo se chi vende PREFERISCE RICEVERE ON-CHAIN (Andrea, 08:59:
      «poi uno può sempre switchare in Lightning») — la pillola della scheda */
-  const reteOc = (!st.chiuso && viaOk && d.tipo==='mono' && tot > 0 && primo
+  const reteOc = (!prest && !st.chiuso && viaOk && d.tipo==='mono' && tot > 0 && primo
                   && primo.incasso === 'onchain'
                   && portaOnchainPossibile(primo, offertaAccettataPer(primo.id, true)))
                  ? contoReteOcDi(primo, tot) : null;
@@ -44403,7 +44459,7 @@ function renderAcquisto(){
      interpolato, le partenze riunite) vive nei ferri condivisi
      barreCattura/barreCorri, qui sopra */
   const barraDa = barreCattura(box);
-  box.innerHTML = `${articoli}${negoziDellaCassa().map(n => rigaPremioOmaggio(n, true)).join('')}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
+  box.innerHTML = `${articoli}${negoziDellaCassa().map(n => rigaPremioOmaggio(n, true)).join('')}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${prest ? notaPrestitoCassa(primo) : cassettoCodice}
     <div class="section-label conto-tit">Il conto${toggleValuta(sbLegato)}</div>
     <div class="ctrl-conto">${(viaOk && sbOk && !st.chiuso
       && typeof viaEuroContoEuro==='function'
@@ -46990,7 +47046,8 @@ function openDetail(id){
              <!-- Il ⚡ «Compra subito» NWC non vive piu' qui (ago
                   2026): l'ordine nasce SOLO dalla pagina d'acquisto,
                   e il wallet paga da la' -->
-             <button class="btn orange acquista-cta" onclick="compraDaBarra()">Acquista${stepperAcquista(l)}</button>
+             ${l.prestito ? notaPrestitoScheda(l) : ''}
+             <button class="btn orange acquista-cta" onclick="compraDaBarra()">${l.prestito ? '📚 Prendi in prestito' : `Acquista${stepperAcquista(l)}`}</button>
              <!-- «🛒 AGGIUNGI AL CARRELLO» SOTTO ACQUISTA (6 dic 2026,
                   Andrea): nasce vuoto e lo riempie sezioneAltriOggetti,
                   solo se il negozio ha altri articoli e il carrello per
@@ -47012,7 +47069,7 @@ function openDetail(id){
                 vanno dritti a chi vende, che conferma dal bot */
              (l.abbonamento && l.abbonamentoSatispay)
              ? `<button class="btn ghost" id="tastoSatispay" onclick="apriSatispay(${l.id})">${etichettaSatispay(l)}</button>` : ''}
-           ${offAcc ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
+           ${(offAcc || l.prestito) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
       <!-- Il gemello del moderatore: fa la stessa cosa di «Elimina
            l'annuncio» su un annuncio altrui, quindi porta lo stesso
            vestito. I due non si vedono MAI insieme (uno e' del
@@ -51930,6 +51987,8 @@ function primoNomeParte(o, lato){
    sanno gia' tutto (il tracciamento col suo Copia, il codice rivelato,
    l'appuntamento). */
 function passiOrdineSemplici(o, s, vecchi){
+  /* PRESTOLO (13 dic 2026): il prestito ha i suoi passi, reso compreso */
+  if (o.prestito) { const pp = passiPrestito(o, s); if (pp) return pp; }
   if (!['creato','locked','shipped','delivered','confirmed','released'].includes(s)) return null;
   const compro = o.role === 'buyer';
   /* il nome arriva da fuori: i passi si scrivono come HTML */
@@ -52011,6 +52070,7 @@ function riquadroOrdineSemplice(o, s, testa){
   if (inPagamento(o)) return pagina;
   /* da pagare il riquadro e' quello della fattura (`pannelloDaPagare`) */
   if (compro && s === 'creato') return null;
+  if (o.prestito) { const rp = riquadroPrestito(o, s, testa); if (rp) return rp; }
   if (s === 'released') return compro
     /* la domanda «com'e' andata?» la fa il voto, che entra qui sotto */
     ? {cls:'ok', h3:'Affare concluso ✓', p:'I sats sono arrivati ' + aLui + '.'}
@@ -52077,7 +52137,7 @@ const RIQ_QUI = '<!--riq-qui-->';
    `<!--riq:nome-->`. Con la pagina a passi i pezzi segnati traslocano,
    nell'ordine di `RIQ_ORDINE`, al segnaposto del riquadro. PURA sulle
    stringhe: senza segnaposto la pagina resta com'e'. */
-const RIQ_ORDINE = ['vendita', 'conferma', 'disputa', 'voto'];
+const RIQ_ORDINE = ['vendita', 'prestito', 'conferma', 'disputa', 'voto'];
 function dentroRiquadroOrdine(html){ return traslocaNelRiquadro(html, RIQ_QUI, RIQ_ORDINE); }
 
 function openOrder(id){
@@ -52649,9 +52709,9 @@ function openOrder(id){
       ${pannelloSpedizioneAMano(o)}
       ${o.role==='buyer' && s==='refund' && !o.onchain ? refundPanel(o) : ''}
       ${s==='confirmed' && o.attesaLink ? rigaAttesaLink(o) : ''}
-      ${o.role==='buyer' && s==='refunded' && o.speseReseSats ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
-      ${o.role==='buyer' && s==='refunded' && !o.speseReseSats ? `<div class="trust-note">↩️ <span>${annullataPagata(o) ? 'Hai pagato una fattura annullata' : annulloVenditore(o) ? 'Il venditore ha annullato l\'ordine' : 'Disputa risolta a tuo favore'}: il <b>rimborso integrale</b> è stato inviato al tuo wallet.</span></div>`:''}
-      ${o.role==='buyer' && s==='return_pending' ? `
+      ${o.role==='buyer' && s==='refunded' && o.speseReseSats && !o.prestito ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
+      ${o.role==='buyer' && s==='refunded' && !o.speseReseSats && !o.prestito ? `<div class="trust-note">↩️ <span>${annullataPagata(o) ? 'Hai pagato una fattura annullata' : annulloVenditore(o) ? 'Il venditore ha annullato l\'ordine' : 'Disputa risolta a tuo favore'}: il <b>rimborso integrale</b> è stato inviato al tuo wallet.</span></div>`:''}
+      ${o.role==='buyer' && s==='return_pending' && !o.prestito ? `
         <div class="payout">
           <h4>↩️ Rispedisci l'oggetto per il rimborso</h4>
           <div class="hint">La disputa prevede il <b>rimborso previa restituzione</b>: accordati col venditore per l'indirizzo (chat), rispedisci l'oggetto e inserisci qui il tracciamento. Il rimborso di <b class="net">${fmt(o.listing.price)}<span class="unit">sats</span></b> parte quando il venditore riceve il reso.</div>
@@ -52663,13 +52723,13 @@ function openOrder(id){
           <button class="btn orange" onclick="resoSpedito()">↩️ Ho rispedito l'oggetto</button>
         </div>`:''}
       ${s==='return_pending' ? pannelloEtichettaResoVenditore(o) : ''}
-      ${o.role==='seller' && s==='return_shipped' && !(o.onchain && o.onchain.proposta && o.onchain.proposta.barattolo) ? `
+      ${o.role==='seller' && s==='return_shipped' && !o.prestito && !(o.onchain && o.onchain.proposta && o.onchain.proposta.barattolo) ? `
         <div class="payout">
           <h4>↩️ Reso in arrivo</h4>
           <div class="hint">${o.trackingReso?`Il reso viaggia con <b>${esc(o.corriereReso)}</b> — tracciamento <b class="mono" style="font-size:12px">${esc(o.trackingReso)}</b> · <a href="https://t.17track.net/it#nums=${encodeURIComponent(o.trackingReso)}" target="_blank" style="color:var(--trust)">segui →</a>.${rigaCorretto(o.trackingResoCorretto)}${filaTracking(o, true)}`:'Il reso è in consegna a mano.'} Quando ricevi l'oggetto e verifichi che è tutto ok, conferma: l'acquirente verrà rimborsato.</div>
           <button class="btn primary" style="margin-top:12px" onclick="resoRicevuto(this)">✓ Ho ricevuto il reso — rimborsa l'acquirente</button>
         </div>`:''}
-      ${o.role==='buyer' && s==='return_shipped' ? `<div class="trust-note">↩️ <span>Reso in viaggio. Quando il venditore lo riceve e conferma, il rimborso parte automaticamente.</span></div>`:''}
+      ${o.role==='buyer' && s==='return_shipped' && !o.prestito ? `<div class="trust-note">↩️ <span>Reso in viaggio. Quando il venditore lo riceve e conferma, il rimborso parte automaticamente.</span></div>`:''}
       ${/* il pannello dell'incasso (Lightning address, fattura, swap) e il
             riquadro ₿ dell'on-chain stanno DENTRO il cassetto «Pagamento al
             venditore» qui sopra (7 dic 2026): `cassettoPagamento` */''}
@@ -52836,7 +52896,8 @@ function openOrder(id){
             davanti a chi aveva gia' confermato. Il server li rifiuta
             comunque (409): qui semplicemente non si offrono. */''}
       ${notaPremioFedelta(o)}
-      <!--riq:conferma-->${o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
+      <!--riq:prestito-->${o.prestito ? pannelloPrestito(o, s) : ''}<!--/riq:prestito-->
+      <!--riq:conferma-->${!o.prestito && o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
       ${/* A 'confirmed' ci si arriva in TRE modi, e la riga ne
             raccontava uno solo: «Hai confermato… per te e' tutto
             fatto!», che a chi l'affare l'ha chiuso un TIMER dice
@@ -66784,12 +66845,16 @@ async function confirmReceived(btn){
   const o = currentOrder;
   /* Il confirm del gesto piu' consequenziale dell'app dice il FATTO
      irreversibile, ed e' la regola: il corpo non si ammorbidisce. */
+  /* PRESTOLO (13 dic 2026): sul prestito lo stesso gesto e' «🛒 Lo tengo» */
+  const tengo = !!o.prestito;
   chiediConferma({
-    titolo: 'Confermi di aver ricevuto l\'oggetto?',
+    titolo: tengo ? 'Tieni il libro?' : 'Confermi di aver ricevuto l\'oggetto?',
     soldi: true,
-    corpo: 'E che è tutto ok: i sats verranno sbloccati '
+    corpo: tengo ? 'Lo compri: i sats del deposito di garanzia vanno '
+         + 'DEFINITIVAMENTE a chi te l\'ha prestato, e non devi più restituirlo.'
+         : 'E che è tutto ok: i sats verranno sbloccati '
          + 'DEFINITIVAMENTE al venditore.',
-    etichetta: 'Libera i sats',
+    etichetta: tengo ? '🛒 Sì, lo tengo' : 'Libera i sats',
     poi: async () => {
       if (DEMO) {
         currentOrder.state='released'; toast('🔓 Sats sbloccati al venditore!'); openOrder(currentOrder.id); return;
@@ -71679,17 +71744,22 @@ async function resoSpedito(){
     body: JSON.stringify({corriere, tracking})});
   if (!r.ok) { const d = await r.json().catch(()=>({})); toast(d.detail||'Operazione non riuscita'); return; }
   segnaOrdine(o, {state:'return_shipped', corriereReso: corriere, trackingReso: tracking});
-  toast('↩️ Reso registrato: rimborso alla consegna'); ridisegnaOrdine(o);
+  toast(o.prestito ? '📚 Fatto: quando arriva, i sats tornano a te'
+                   : '↩️ Reso registrato: rimborso alla consegna'); ridisegnaOrdine(o);
 }
 
 async function resoRicevuto(btn){
   haptic();
   const o = currentOrder;
+  /* PRESTOLO (13 dic 2026): sul prestito e' «✅ Tornato com'era» */
+  const libro = !!o.prestito;
   chiediConferma({
-    titolo: 'Hai ricevuto il reso?',
+    titolo: libro ? 'Il libro è tornato com\'era?' : 'Hai ricevuto il reso?',
     soldi: true,
-    corpo: 'L\'acquirente verrà rimborsato integralmente.',
-    etichetta: 'Sì, rimborsa',
+    corpo: libro ? 'I sats del deposito tornano a chi l\'ha preso, meno la tua parte '
+                 + '(la spedizione dell\'andata e il costo del prestito, se c\'erano).'
+                 : 'L\'acquirente verrà rimborsato integralmente.',
+    etichetta: libro ? '✅ Sì, è tornato' : 'Sì, rimborsa',
     poi: async () => {
       if (DEMO) { currentOrder.state='refunded'; toast('↩️ Acquirente rimborsato'); openOrder(currentOrder.id); return; }
       const ripristina = bottoneInAttesa(btn);
@@ -71701,6 +71771,7 @@ async function resoRicevuto(btn){
       segnaOrdine(o, Object.assign({state: d.stato || 'refund'},
         d.onchain && d.attesa_firma ? {onchain: onchainFirmatoDaBarattolo(o, d.attesa_firma, 'reso')} : {}));
       toast(d.onchain ? '₿ Barattolo ha firmato il rimborso: parte quando l\'acquirente apre l\'app'
+            : libro ? '📚 Libro tornato: i sats tornano a chi l\'aveva preso'
             : d.stato==='refunded' ? '↩️ Acquirente rimborsato' : '↩️ Registrato: rimborso in attesa del metodo dell\'acquirente');
       ridisegnaOrdine(o);
     }});
@@ -71717,6 +71788,361 @@ async function openDispute(){
         {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
       if (!r.ok) { const d = await r.json().catch(()=>({})); toast(d.detail||'Operazione non riuscita'); return; }
       segnaOrdine(o, {state:'dispute'}); toast('⚠️ Disputa aperta, ti contatterà un moderatore'); ridisegnaOrdine(o);
+    }});
+}
+
+/* ══ PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, idea del «Bit Book
+   Crossing» di Silvia; disegno e cinque scelte approvati da Andrea) ══
+   Un libro si presta come si vende: chi lo prende blocca il VALORE del
+   libro nel deposito di garanzia (in sats su Lightning: niente $₿aratto,
+   niente on-chain, niente codici sconto), tocca «📚 L'ho ricevuto» e da
+   quel giorno ha i giorni del prestito. «↩️ Restituisco» apre il reso di
+   sempre e mostra dove rimandarlo; chi presta tocca «✅ Tornato com'era»
+   e i sats tornano a chi l'ha preso, meno il costo del prestito e la
+   spedizione dell'andata. Se non torna (o «🛒 Lo tengo») i sats vanno a
+   chi presta. NESSUNO STATO NUOVO: locked → shipped → delivered →
+   return_pending → return_shipped → refunded, oppure released. I giorni
+   partono dal gesto di chi prende, mai dalla parola di chi presta
+   (regola ferrea 5). */
+let prestolo = false, prestitoGiorniLeva = 40;
+const PRESTITO_PROROGA_GG = 20, PRESTITO_GRAZIA_GG = 3;
+function aggiornaPrestolo(acceso, giorni){
+  const prima = prestolo;
+  prestolo = acceso === true;
+  if (+giorni > 0) prestitoGiorniLeva = Math.floor(+giorni);
+  if (el('sellPrestitoField')) aggiornaPrestitoForm();
+  if (prima !== prestolo && sezAperta === 'libri'
+      && el('view-sezione')?.classList.contains('active')) renderSezione();
+}
+
+/* --- il form Vendi --- */
+/* in modifica un prestito resta un prestito e una vendita una vendita
+   (il server dice lo stesso): 'si' | 'no' | '' (si sceglie) */
+let prestitoBloccato = '';
+function prestitoInVendi(){
+  const box = el('sellPrestito'), f = el('sellPrestitoField');
+  return !!(box && box.checked && f && f.style.display !== 'none');
+}
+function aggiornaPrestitoForm(){
+  const f = el('sellPrestitoField'), box = el('sellPrestito');
+  if (!f || !box) return;
+  const palio = !!el('view-vendi')?.classList.contains('palio-mode');
+  const ok = el('sellCat').value === 'Libri e media' && !palio
+    && !el('sellAsta')?.checked && !editandoNostr
+    && prestitoBloccato !== 'no' && (prestolo || prestitoBloccato === 'si');
+  f.style.display = ok ? '' : 'none';
+  if (!ok && prestitoBloccato !== 'si') box.checked = false;
+  box.disabled = !!prestitoBloccato;
+  const on = ok && box.checked;
+  el('view-vendi')?.classList.toggle('prestito-mode', on);
+  el('sellPrestitoOpz').style.display = on ? '' : 'none';
+  el('sellPrestitoSub').textContent = 'chi lo prende blocca il valore in garanzia e '
+    + 'te lo restituisce entro ' + prestitoGiorniLeva + ' giorni';
+  if (!palio && el('sellPrezzoLab'))
+    el('sellPrezzoLab').textContent = on ? 'Quanto vale il libro' : 'Prezzo';
+  /* un libro in prestito e' un libro solo: la quantita' sparisce (la
+     rimette aggiornaConsegnaForm, che passa di qui, quando si spegne) */
+  if (on && el('sellQtaField')) el('sellQtaField').style.display = 'none';
+  /* niente varianti e niente codice online: il server li rifiuta
+     (prestito_da_payload), quindi il modulo non li offre nemmeno */
+  if (on && el('sellVarNome') && (el('sellVarNome').value || el('sellVarVoci').value)) {
+    el('sellVarNome').value = ''; el('sellVarVoci').value = ''; renderVariantiForm();
+  }
+  const dig = el('sellConsDig');
+  if (on && dig && dig.checked) { dig.checked = false; aggiornaConsegnaForm(); }
+}
+/* la spunta: si ridisegna la consegna, che ripassa di qui */
+function prestitoCambiato(){
+  haptic();
+  aggiornaConsegnaForm();
+  aggiornaPrestitoForm();
+}
+function impostaPrestitoForm(l){
+  if (!el('sellPrestito')) return;
+  prestitoBloccato = (l && editandoId) ? (l.prestito ? 'si' : 'no') : '';
+  el('sellPrestito').checked = !!(l && l.prestito);
+  el('sellPrestitoCosto').value = l && l.prestitoCosto > 0 ? l.prestitoCosto : '';
+  el('sellPrestitoRitorno').value = (l && l.prestitoRitorno) || '';
+  aggiornaPrestitoForm();
+  /* dove rimandarlo lo sa solo la scheda, e solo a chi presta: in
+     modifica e nel duplicato si chiede, e si scrive se il campo e'
+     ancora vuoto */
+  if (l && l.prestito && !l.prestitoRitorno && !DEMO && myTgId && l.sellerId === myTgId) {
+    const id = l.id;
+    fetch(`${API_BASE}/listings/${id}`, {headers:{'X-Tg-Init-Data':authHdr()}})
+      .then(r => r.ok ? r.json() : null).then(j => {
+        const t = el('sellPrestitoRitorno');
+        if (j && j.prestito_ritorno && t && !t.value) t.value = j.prestito_ritorno;
+      }).catch(() => {});
+  }
+}
+function prestitoPayload(){
+  if (!prestitoInVendi()) return {};
+  const out = {prestito: true,
+    prestito_costo_sats: Math.max(0, Math.floor(+el('sellPrestitoCosto').value || 0))};
+  /* in modifica il campo vuoto non si manda: il server tiene quel che c'era */
+  const r = el('sellPrestitoRitorno').value.trim();
+  if (r || !editandoId) out.prestito_ritorno = r;
+  return out;
+}
+/* PURA sul form: il primo no del prestito, o '' */
+function prestitoMancante(){
+  const p = prestitoPayload();
+  if (!p.prestito) return '';
+  const {consegna, anche_digitale} = consegnaForm();
+  if (!['spedizione', 'ritiro', 'entrambe'].includes(consegna) || anche_digitale)
+    return 'Un libro in prestito si spedisce o si consegna a mano';
+  if (qtaForm() > 1) return 'Un libro in prestito è un libro solo';
+  if (consegna !== 'ritiro' && 'prestito_ritorno' in p && p.prestito_ritorno.length < 8)
+    return 'Scrivi dove ti rimandano il libro: un locker o un indirizzo';
+  return '';
+}
+
+/* --- la scheda e la cassa --- */
+function notaPrestitoScheda(l){
+  const g = prestitoGiorniLeva;
+  const costo = l.prestitoCosto > 0 ? ` e i ${fmt(l.prestitoCosto)} sats del prestito` : '';
+  return `<div class="trust-note" id="notaPrestito">📚 <span><b>In prestito per ${g} giorni.</b> `
+    + `Blocchi il valore del libro nel deposito di garanzia. Se lo restituisci entro ${g} giorni `
+    + `da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata${costo}). `
+    + `Se lo tieni, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.</span></div>`;
+}
+function notaPrestitoCassa(l){
+  return `<div class="acq-nota">📚 Paghi il valore del libro: resta nel deposito di garanzia e ti `
+    + `torna quando lo restituisci, entro ${prestitoGiorniLeva} giorni da quando ti arriva. `
+    + `Il prestito si paga solo in sats.</div>`;
+}
+
+/* --- Li₿rattolo: «Compra | Prendi in prestito» --- */
+function sezLibriModo(m){
+  const st = sezSt('libri');
+  const nuovo = m === 'prestito' ? 'prestito' : 'compra';
+  if (st.modo === nuovo) return;
+  haptic();
+  st.modo = nuovo; st.items = []; st.cursore = null; st.pronto = false;
+  renderSezione();
+  caricaSezione(false);
+}
+
+/* --- l'ordine --- */
+/* dove rimandarlo, da GET /prestito (solo a chi puo' vederlo) */
+const prestitoRitorni = {};
+function primoNomePrestito(o){
+  const compro = o.role === 'buyer';
+  return primoNomeParte(o, compro ? 'venditore' : 'compratore')
+    || (compro ? 'chi te l\'ha prestato' : 'chi l\'ha preso');
+}
+/* PURA: i giorni che restano (0 = scaduto, null = non ancora partiti) */
+function prestitoGiorniRestano(o, ora){
+  if (!o.prestitoScadeIl) return null;
+  return Math.max(0, Math.ceil((o.prestitoScadeIl - (ora || Date.now() / 1000)) / 86400));
+}
+/* PURA: i quattro passi del prestito, girati a chi legge */
+function passiPrestito(o, s){
+  const stati = ['creato', 'locked', 'shipped', 'delivered', 'return_pending',
+                 'return_shipped', 'refund', 'refunded', 'confirmed', 'released'];
+  if (!stati.includes(s)) return null;
+  const compro = o.role === 'buyer';
+  const altro = esc(primoNomePrestito(o));
+  const Altro = altro.charAt(0).toUpperCase() + altro.slice(1);
+  const ritiro = o.consegnaScelta === 'ritiro';
+  const g = o.prestitoGiorni || prestitoGiorniLeva;
+  const scade = o.prestitoScadeIl ? ilGiorno(o.prestitoScadeIl) : '';
+  const tenuto = ['confirmed', 'released'].includes(s);
+  const tornato = ['refund', 'refunded'].includes(s);
+  const pagato = s !== 'creato';
+  const p1 = compro
+    ? {t: pagato ? 'Hai bloccato il valore del libro' : 'Blocchi il valore del libro', d: 'Nel deposito di garanzia'}
+    : {t: Altro + (pagato ? ' ha bloccato il valore del libro' : ' blocca il valore del libro'), d: 'Nel deposito di garanzia'};
+  const p2 = o.prestitoRicevutoIl
+    ? {t: compro ? 'Hai ricevuto il libro' : Altro + ' ha ricevuto il libro', d: giornoCorto(o.prestitoRicevutoIl)}
+    : ritiro ? {t: 'Vi incontrate', d: 'Il libro passa di mano'}
+    : compro ? {t: Altro + ' ti spedisce il libro', d: 'Quando arriva, tocchi «📚 L\'ho ricevuto»'}
+    : {t: 'Spedisci il libro', d: 'E lo segni qui col tracciamento'};
+  const p3 = {t: compro ? 'Lo leggi' : Altro + ' lo legge', d: scade ? 'Entro ' + scade : g + ' giorni da quando arriva'};
+  const p4 = tenuto ? {t: compro ? 'L\'hai tenuto' : Altro + ' l\'ha tenuto', d: compro ? 'I sats sono andati a ' + altro : 'I sats sono tuoi'}
+    : tornato ? {t: 'Il libro è tornato', d: compro ? 'I sats tornano a te' : 'Il valore torna a ' + altro}
+    : {t: compro ? 'Lo restituisci' : Altro + ' te lo restituisce',
+       d: s === 'return_shipped' ? 'È in viaggio' : s === 'return_pending' ? 'Sta per ripartire' : compro ? 'E i sats tornano a te' : 'E i sats tornano a ' + altro};
+  const progress = s === 'creato' ? 0
+    : (s === 'locked' || s === 'shipped') ? 1
+    : s === 'delivered' ? 2
+    : (s === 'return_pending' || s === 'return_shipped') ? 3 : 4;
+  return {steps: [p1, p2, p3, p4], progress};
+}
+/* PURA: il riquadro del passo di adesso, o null (decide la pagina di sempre) */
+function riquadroPrestito(o, s, testa){
+  const compro = o.role === 'buyer';
+  const altro = esc(primoNomePrestito(o));
+  const Altro = altro.charAt(0).toUpperCase() + altro.slice(1);
+  const ritiro = o.consegnaScelta === 'ritiro';
+  const g = o.prestitoGiorni || prestitoGiorniLeva;
+  const scade = o.prestitoScadeIl ? ilGiorno(o.prestitoScadeIl) : '';
+  const n = prestitoGiorniRestano(o);
+  const proroga = o.prestitoProrogaIl && !o.prestitoProrogaEsito;
+  if (compro) {
+    if (s === 'locked' && !ritiro) return {cls: 'ok', h3: 'Bloccato ✓',
+      p: Altro + ' ti spedisce il libro. Quando arriva, tocca «📚 L\'ho ricevuto»: da quel giorno hai ' + g + ' giorni.'};
+    if (s === 'locked' || s === 'shipped') return {cls: 'vivo',
+      h3: (s === 'shipped' && !consegnatoAMano(o)) ? 'Il libro è in viaggio' : 'Vi incontrate',
+      p: 'Quando hai il libro in mano, tocca «📚 L\'ho ricevuto»: da quel giorno hai ' + g + ' giorni per leggerlo.'};
+    if (s === 'delivered') return n > 0
+      ? {cls: 'vivo', h3: 'Restituiscilo entro ' + scade,
+         p: (n === 1 ? 'Ti resta 1 giorno.' : 'Ti restano ' + n + ' giorni.')
+           + (proroga ? ' Hai chiesto altri ' + PRESTITO_PROROGA_GG + ' giorni: aspetti la risposta.' : '')}
+      : {cls: '', h3: 'Il tempo è finito', p: 'Il libro è tuo: i sats vanno a ' + altro + '.'};
+    if (s === 'return_pending') return {cls: 'vivo', h3: ritiro ? 'Riportalo a mano' : 'Rimandalo',
+      p: ritiro ? 'Accordatevi nella chat. Quando ' + altro + ' l\'ha in mano, i sats tornano a te.'
+        : 'Spediscilo con un corriere tracciato e scrivi qui il tracciamento.'};
+    if (s === 'return_shipped') return {cls: '', h3: 'Il libro sta tornando',
+      p: 'Quando arriva, ' + altro + ' lo controlla e i sats tornano a te.'};
+    if (s === 'refund' || s === 'refunded') return {cls: 'ok', h3: 'Il libro è tornato ✓',
+      p: o.speseReseSats ? 'Ti tornano i sats del deposito, meno ' + fmt(o.speseReseSats) + ' sats che restano a ' + altro + ' (spedizione dell\'andata e costo del prestito).'
+        : 'Ti tornano tutti i sats del deposito.'};
+    if (s === 'released' || s === 'confirmed') return {cls: 'ok', h3: 'Il libro è tuo ✓',
+      p: 'I sats sono andati a ' + altro + '.'};
+    return null;
+  }
+  if (s === 'shipped') return {cls: '', h3: consegnatoAMano(o) ? 'Consegnato a mano' : 'Il libro è in viaggio',
+    p: 'Quando ' + altro + ' tocca «📚 L\'ho ricevuto», partono i suoi ' + g + ' giorni.'};
+  if (s === 'locked' && ritiro) return {cls: 'vivo', h3: 'Consegnalo a mano',
+    p: 'Quando ' + altro + ' ha il libro, tocca «📚 L\'ho ricevuto» e partono i suoi ' + g + ' giorni.'};
+  if (s === 'delivered') return {cls: proroga ? 'vivo' : '', h3: (scade ? 'In prestito: torna entro ' + scade : 'In prestito'),
+    p: proroga ? Altro + ' ti chiede altri ' + PRESTITO_PROROGA_GG + ' giorni: rispondi qui sotto.'
+      : 'Se non torna entro quel giorno, i sats del deposito vanno a te.'};
+  if (s === 'return_pending') return {cls: '', h3: 'Sta tornando da te',
+    p: ritiro ? 'Ve lo ridate a mano: accordatevi nella chat.' : Altro + ' ti scrive il tracciamento appena lo spedisce.'};
+  if (s === 'return_shipped') return {cls: 'vivo', h3: 'Il libro sta tornando',
+    p: 'Quando ce l\'hai, controllalo e dillo qui sotto.'};
+  if (s === 'refund' || s === 'refunded') return {cls: 'ok', h3: 'Il libro è tornato ✓',
+    p: o.speseReseSats ? 'A te restano ' + fmt(o.speseReseSats) + ' sats (spedizione dell\'andata e costo del prestito), il resto è tornato a ' + altro + '.'
+      : 'I sats sono tornati a ' + altro + '.'};
+  return null;
+}
+/* i gesti del prestito, dentro il riquadro */
+function pannelloPrestito(o, s){
+  if (inPagamento(o)) return '';
+  const compro = o.role === 'buyer';
+  const ritiro = o.consegnaScelta === 'ritiro';
+  if (compro) {
+    if (s === 'shipped' || (s === 'locked' && ritiro))
+      return `<button class="btn orange" onclick="prestitoRicevuto(this)">📚 L'ho ricevuto</button>`;
+    if (s === 'delivered' && prestitoGiorniRestano(o) > 0) return `
+      <button class="btn orange" onclick="prestitoRestituisco(this)">↩️ Restituisco</button>
+      <button class="btn ghost" onclick="confirmReceived(this)">🛒 Lo tengo</button>
+      ${o.prestitoProrogaIl ? '' : `<button class="btn ghost" onclick="prestitoProroga(this)">⏳ Chiedi altri ${PRESTITO_PROROGA_GG} giorni</button>`}`;
+    if (s === 'return_pending') {
+      const entro = Math.max(o.prestitoScadeIl || 0, (o.prestitoRestituiscoIl || 0) + PRESTITO_GRAZIA_GG * 86400);
+      setTimeout(() => caricaRitornoPrestito(o), 0);
+      return `<div class="payout">
+          <h4>↩️ Dove rimandarlo</h4>
+          <div class="hint" id="prestitoRitorno">${prestitoRitorni[o.id] ? esc(prestitoRitorni[o.id]) : (ritiro ? 'Ve lo ridate a mano: accordatevi nella chat.' : 'Un attimo…')}</div>
+          ${ritiro ? '' : `<div class="hint" style="margin-top:6px">Spediscilo entro <b>${ilGiorno(entro)}</b> con un corriere tracciato: la spedizione la paghi tu.</div>`}
+          ${selettoreCorriere('resoCorriere')}
+          <textarea id="resoTracking" style="min-height:38px" placeholder="Numero di tracciamento"></textarea>
+          <div class="hint avviso-tracking" id="resoAvviso" style="display:none"></div>
+          <button class="btn orange" onclick="resoSpedito()">↩️ L'ho rimandato</button>
+        </div>`;
+    }
+    return '';
+  }
+  if (s === 'delivered' && o.prestitoProrogaIl && !o.prestitoProrogaEsito) return `
+    <button class="btn orange" onclick="prestitoRispondiProroga(this, true)">⏳ Sì, altri ${PRESTITO_PROROGA_GG} giorni</button>
+    <button class="btn ghost" onclick="prestitoRispondiProroga(this, false)">No, deve tornare</button>`;
+  if (s === 'return_shipped') return `
+    ${o.trackingReso ? `<div class="hint">Viaggia con <b>${esc(o.corriereReso)}</b> — tracciamento <b class="mono" style="font-size:12px">${esc(o.trackingReso)}</b>${filaTracking(o, true)}</div>` : ''}
+    <button class="btn primary" style="margin-top:12px" onclick="resoRicevuto(this)">✅ Tornato com'era</button>
+    <button class="btn allarme" onclick="prestitoRovinato(this)">⚠️ Tornato rovinato</button>`;
+  return '';
+}
+async function caricaRitornoPrestito(o){
+  if (DEMO || prestitoRitorni[o.id] !== undefined) return;
+  try {
+    const r = await fetch(`${API_BASE}/orders/${o.id}/prestito`, {headers:{'X-Tg-Init-Data':authHdr()}});
+    const j = r.ok ? await r.json() : null;
+    if (!j) return;
+    prestitoRitorni[o.id] = j.ritorno || '';
+    const box = el('prestitoRitorno');
+    if (box && currentOrder && currentOrder.id === o.id && j.ritorno) box.textContent = j.ritorno;
+    else if (box && !j.ritorno) box.textContent = 'Chiedi nella chat dove rimandarlo.';
+  } catch(e) {}
+}
+/* le quattro chiamate, coi loro toast */
+async function prestitoChiama(btn, via, corpo){
+  const o = currentOrder;
+  const ripristina = btn ? bottoneInAttesa(btn) : () => {};
+  try {
+    const r = await fetch(`${API_BASE}/orders/${o.id}/prestito/${via}`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(corpo || {})});
+    const d = await r.json().catch(() => ({}));
+    ripristina();
+    if (!r.ok) { toast(d.detail || 'Operazione non riuscita, riprova'); return null; }
+    return d;
+  } catch(e) { ripristina(); toast('Connessione assente, riprova'); return null; }
+}
+async function prestitoRicevuto(btn){
+  haptic();
+  const o = currentOrder;
+  if (DEMO) { segnaOrdine(o, {state: 'delivered', prestitoRicevutoIl: Date.now() / 1000, prestitoScadeIl: Date.now() / 1000 + prestitoGiorniLeva * 86400}); ridisegnaOrdine(o); return; }
+  const d = await prestitoChiama(btn, 'ricevuto');
+  if (!d) return;
+  segnaOrdine(o, {state: 'delivered', prestitoRicevutoIl: d.prestito_ricevuto_il, prestitoScadeIl: d.prestito_scade_il});
+  toast('📚 Buona lettura! Restituiscilo entro ' + ilGiorno(d.prestito_scade_il));
+  ridisegnaOrdine(o);
+}
+async function prestitoRestituisco(btn){
+  haptic();
+  const o = currentOrder;
+  chiediConferma({
+    titolo: 'Restituisci il libro?',
+    corpo: o.consegnaScelta === 'ritiro'
+      ? 'Ti diciamo come ridarlo a chi te l\'ha prestato. Quando l\'ha in mano, i sats tornano a te.'
+      : 'Ti mostriamo dove rimandarlo. Lo spedisci tu, tracciato, e scrivi qui il tracciamento.',
+    etichetta: '↩️ Sì, lo restituisco',
+    poi: async () => {
+      if (DEMO) { segnaOrdine(o, {state: 'return_pending', prestitoRestituiscoIl: Date.now() / 1000}); ridisegnaOrdine(o); return; }
+      const d = await prestitoChiama(btn, 'restituisco');
+      if (!d) return;
+      prestitoRitorni[o.id] = d.ritorno || '';
+      segnaOrdine(o, {state: 'return_pending', prestitoRestituiscoIl: d.prestito_restituisco_il});
+      ridisegnaOrdine(o);
+    }});
+}
+async function prestitoProroga(btn){
+  haptic();
+  const o = currentOrder;
+  if (DEMO) { segnaOrdine(o, {prestitoProrogaIl: Date.now() / 1000}); ridisegnaOrdine(o); return; }
+  const d = await prestitoChiama(btn, 'proroga');
+  if (!d) return;
+  segnaOrdine(o, {prestitoProrogaIl: d.prestito_proroga_il || Date.now() / 1000});
+  toast('⏳ Richiesta mandata: ti avvisiamo quando risponde');
+  ridisegnaOrdine(o);
+}
+async function prestitoRispondiProroga(btn, si){
+  haptic();
+  const o = currentOrder;
+  const d = DEMO ? {} : await prestitoChiama(btn, 'proroga/risposta', {si: si === true});
+  if (!d) return;
+  segnaOrdine(o, si ? {prestitoProrogaEsito: 1, prestitoScadeIl: d.prestito_scade_il || (o.prestitoScadeIl + PRESTITO_PROROGA_GG * 86400)}
+                    : {prestitoProrogaEsito: -1});
+  toast(si ? '⏳ Fatto: ' + PRESTITO_PROROGA_GG + ' giorni in più' : 'Va bene: la scadenza resta quella');
+  ridisegnaOrdine(o);
+}
+async function prestitoRovinato(btn){
+  haptic();
+  const o = currentOrder;
+  chiediConferma({
+    titolo: 'Il libro è tornato rovinato?',
+    corpo: 'Si apre una disputa: i sats restano fermi finché un moderatore non decide. Fai delle foto al libro.',
+    etichetta: '⚠️ Apri la disputa',
+    poi: async () => {
+      if (DEMO) { segnaOrdine(o, {state: 'dispute'}); ridisegnaOrdine(o); return; }
+      const d = await prestitoChiama(btn, 'rovinato');
+      if (!d) return;
+      segnaOrdine(o, {state: 'dispute'});
+      toast('⚠️ Disputa aperta, ti contatterà un moderatore');
+      ridisegnaOrdine(o);
     }});
 }
 
@@ -72423,7 +72849,7 @@ function estrScegliModo(m){
    `mio` e' la riga di `myListings` (a.*, l'unica che porta `fonte` e
    `connettore_id`: la scheda pubblica no). */
 function palioPorta(l, mio){
-  if (!l || l.nostr || l.abbonamento || l.inPalio) return '';
+  if (!l || l.nostr || l.abbonamento || l.inPalio || l.prestito) return '';
   const fuori = !!(l.connettore_id || (mio && (mio.connettore_id || mio.fonte)));
   if (fuori || l.consegna === 'servizio' || (l.quantita || 1) > 1) return 'copia';
   return 'qui';
@@ -79058,6 +79484,7 @@ function aggiornaCondizioneForm(){
   /* (17 nov 2026) la categoria decide anche l'etichetta degli alimenti,
      e passa dagli stessi ingressi */
   renderEtichettaForm();
+  aggiornaPrestitoForm();   /* (13 dic 2026) il prestito vive solo nei Libri */
 }
 /* I campi di consegna del payload: la valuta del listino comanda,
    ma sul listino sats il costo scritto in euro parte come
@@ -79193,6 +79620,7 @@ function riempiFormDa(l){
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);
   impostaAdultiForm(l.adultiVend);
+  impostaPrestitoForm(l);
   caricaDomandeForm(l);
   el('sellTaglia').value = l.taglia||'';
   /* uno storico senza condizione arriva vuoto: publish() la esige,
@@ -79390,6 +79818,7 @@ function annullaModifica(){
   aggiornaPickerVendi();
   impostaConsegnaForm('', 0);
   impostaAdultiForm(false);
+  impostaPrestitoForm(null);
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
@@ -80508,6 +80937,13 @@ async function publish(){
       behavior: tourRidotto() ? 'auto' : 'smooth'});
     toast(manca); return;
   }
+  /* PRESTOLO (13 dic 2026): con la spedizione serve dove rimandarlo */
+  const mancaPrestito = prestitoMancante();
+  if (mancaPrestito) {
+    el('sellPrestitoField').scrollIntoView({block:'center',
+      behavior: tourRidotto() ? 'auto' : 'smooth'});
+    toast(mancaPrestito); return;
+  }
   /* IL CONTROLLO «e' un comune vero?» RESTA FUORI dalla strada
      firmata, ed e' l'unica delle quattro che non si apre (ago 2026):
      la zona di un importato la scrivono i relay e puo' essere un posto
@@ -80557,6 +80993,7 @@ async function publish(){
   let esitoPalio = '';
   const cns = {...consegnaPayload(), ...domandePayload(), ...incassoPayload()};
   Object.assign(cns, etichettaPayload());   // (17 nov 2026) l'etichetta degli alimenti
+  Object.assign(cns, prestitoPayload());    // (13 dic 2026) Prestolo
   const asta = astaForm();   /* null = vendita normale */
   if (DEMO) {
     nuovoId = Date.now();
@@ -80663,6 +81100,7 @@ async function publish(){
   aggiornaPickerVendi();
   impostaConsegnaForm('', 0);
   impostaAdultiForm(false);
+  impostaPrestitoForm(null);
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
@@ -80724,6 +81162,7 @@ async function salvaModifica(t, p){
   try {
   const cns = {...consegnaPayload(), ...domandePayload(), ...incassoPayload()};
   Object.assign(cns, etichettaPayload());   // (17 nov 2026) l'etichetta degli alimenti
+  Object.assign(cns, prestitoPayload());    // (13 dic 2026) Prestolo
   let avvisoFotoTesto = '';
   if (DEMO) {
     const l = listings.find(x=>x.id===id) || myListings.find(x=>x.id===id);

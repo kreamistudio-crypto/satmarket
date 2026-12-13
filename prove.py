@@ -3146,8 +3146,19 @@ def prove_disarmo():
     prova("...e il ritiro invece SI'", False,
           "'ritiro'" in prom)
     # 13-14: l'unico ponte timer->fondi, e i gemelli che restano muti
-    prova("sblocco automatico: un solo chiamante in tutto il file", True,
-          _SORGENTE.count("automatico=True") == 1)
+    # (13 dic 2026, cantiere prestolo) I CHIAMANTI SONO DUE: il secondo
+    # e' la scadenza del PRESTITO di un libro (`giro_prestiti`), decisa
+    # da Andrea — se il libro non torna nei giorni del prestito, i sats
+    # vanno a chi l'ha prestato. Non nasce MAI sulla parola di chi
+    # presta: il conto parte da «📚 L'ho ricevuto», gesto di chi prende
+    # (regola 5), e senza quel gesto c'e' solo il sollecito.
+    prova("sblocco automatico: due chiamanti, la scadenza e il prestito", True,
+          _SORGENTE.count("automatico=True") == 2
+          and corpo("giro_prestiti").count("automatico=True") == 1)
+    prova("...e il prestito scade solo dal «ricevuto» di chi prende", True,
+          "prestito_scade_il=?" in corpo("prestito_ricevuto")
+          and _SORGENTE.count("prestito_scade_il=?") == 2
+          and "prestito_scade_il=?" in corpo("prestito_risposta_proroga"))
     for g in ("sollecita_incassi", "sollecita_ritiri_fermi",
               "sollecita_rimborsi_puntate"):
         prova(f"{g}: resta senza sblocchi", True,
@@ -3283,7 +3294,10 @@ def prove_niente_passo_intermedio():
           - corpo("leggi_contenuto_digitale").count("consegnato=?")
           - corpo("_leggi_codici").count("consegnato=?")
           - corpo("_abbonamento_dopo_incasso").count("consegnato=?")
-          - corpo("abbonamento_richiesta_ingresso").count("consegnato=?"))
+          - corpo("abbonamento_richiesta_ingresso").count("consegnato=?")
+          # (13 dic 2026, prestolo) «📚 L'ho ricevuto»: il gesto di chi
+          # prende il libro, la sua ricevuta
+          - corpo("prestito_ricevuto").count("consegnato=?"))
     prova("...e il ramo dei codici lo chiama solo la rotta", 1,
           _SORGENTE.count("await _leggi_codici("))
     prova("...dentro la rotta", True,
@@ -30476,15 +30490,16 @@ def prove_rimborso_meno_spese():
                       "pannelloSpeseReseAdmin(o, s) + "
                       "pannelloFotografiaAdmin(o, s) : ''}\n"),
            mini.count("      ${pannelloSpeseVenditore(o)}\n")])
+    # (13 dic 2026, prestolo) ...fuori dal prestito, che ha le sue
     prova("la nota di chi compra, a rimborso uscito, ha le due storie",
           [1, 1],
           [mini.count("${o.role==='buyer' && s==='refunded' && "
-                      "o.speseReseSats ? `<div class=\"trust-note\">↩️ "
+                      "o.speseReseSats && !o.prestito ? `<div class=\"trust-note\">↩️ "
                       "<span>Disputa decisa: il <b>rimborso meno "
                       "${nomeQuotaVenditore(o)}</b> è stato inviato al tuo "
                       "wallet."),
            mini.count("${o.role==='buyer' && s==='refunded' && "
-                      "!o.speseReseSats ? `<div class=\"trust-note\">")])
+                      "!o.speseReseSats && !o.prestito ? `<div class=\"trust-note\">")])
     prova("la testa dell'ordine non dice «integrale» ne' «vinta» su un "
           "rimborso meno le spese", [True] * 2,
           ["? (o.role==='buyer' ? `Ti abbiamo rimborsato "
@@ -51744,8 +51759,10 @@ def prove_fogli_di_casa():
           "domanda); e «Annullare le ferie programmate?» del Profilo; dal 10 dic la «i» "
           "del 🪂 Paracadute del salvadanaio; dall'11 dic «🚫 Blocca» del blocco "
           "personale P2P, e le tre del segno dei moderatori: «Segnali …?», "
-          "«Confermi il segno …?», «Togli il segno …?»)",
-          163, solo_codice(mini).count("chiediConferma({"))
+          "«Confermi il segno …?», «Togli il segno …?»; dal 13 dic del "
+          "prestito dei libri «Restituisci il libro?» e «Il libro è tornato "
+          "rovinato?»)",
+          165, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -53031,6 +53048,7 @@ def prove_ordini_fermi():
           spedito_il INT DEFAULT 0, consegnato INT DEFAULT 0,
           consegna_scelta TEXT DEFAULT '', via_punto INT DEFAULT 0,
           disputata INT DEFAULT 0,
+          prestito INT DEFAULT 0, prestito_scade_il INT DEFAULT 0,
           punto_obiettato_il INT DEFAULT 0,
           solleciti_obiezione INT DEFAULT 0,
           sollecito_obiezione_il INT DEFAULT 0,
@@ -53598,8 +53616,8 @@ def prove_promesse_badge():
           and _tpl.index('class="ac-foto"') < _tpl.index('<div class="pills altri-promo fila-promesse">'))
     prova("«🛒 Aggiungi al carrello» non sta piu' nel cassetto", 0,
           _tpl.count("Aggiungi al carrello"))
-    prova("...ma sotto Acquista, nel posto #escrowCarrello, solo se il carrello esiste", True,
-          "if (posto && promoOk)" in _ao
+    prova("...ma sotto Acquista, nel posto #escrowCarrello, solo se il carrello esiste (e mai su un prestito)", True,
+          "if (posto && promoOk && !l.prestito)" in _ao
           and "onclick=\"apriPacco()\">🛒 Aggiungi al carrello</button>" in _ao
           and mini.index('<div id="escrowCarrello"></div>')
               > mini.index('<button class="btn orange acquista-cta" onclick="compraDaBarra()">'))
@@ -64017,6 +64035,8 @@ LEVE_NEL_LIBRO = {
     "MERCATINO_CHF_ATTIVO": "I prezzi in franchi svizzeri",
     # le sezioni sopra il Market (13 dic 2026, cantiere sezioni)
     "MACRO_SEZIONI": "Le sezioni sopra il Market",
+    # il prestito dei libri (13 dic 2026, cantiere prestolo)
+    "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
     # entrare, profilo, avvisi
     "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
@@ -64174,6 +64194,7 @@ LEVE_NEL_LIBRO = {
 # Tappo dal pannello (devono stare nel censimento, fuori dai gruppi dello staff)
 LEVE_DAL_PANNELLO = frozenset("""
     CARRELLO_MAX_NEGOZI
+    PRESTITO_GIORNI PRESTITO_MAX_EURO PRESTITO_MAX_IN_CORSO
     NATALE_DAL NATALE_AL
     ASTA_ABILITATA ASTA_DURATE_GIORNI ASTA_INCREMENTO_PERCENTO
     ASTA_MAX_ATTIVE_VENDITORE ASTA_PROROGA_MINUTI ASTA_PROXY_ATTIVO
@@ -200460,7 +200481,10 @@ def prove_canale_admin():
           # da rendere a chi compra ferma dopo i solleciti
           # (12 dic 2026, swap-ritiro-perche) uno negli errori: lo swap
           # Lightning → bitcoin fermo un'ora coi bitcoin pronti
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 53,
+          # (13 dic 2026, prestolo) tre nelle dispute: il libro tornato
+          # rovinato, il libro mai segnato «ricevuto» dopo tre solleciti,
+          # e il libro rimandato che chi presta non conferma
+          {"assistenza": 1, "dispute": 14, "dm": 1, "errori": 53,
            "liquidita": 10, "moderazione": 42, "riepiloghi": 37}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -200559,7 +200583,9 @@ def prove_canale_admin():
           "venditore del digitale; e il blocco di una persona nel P2P; e il "
           "segno dei moderatori proposto, confermato e tolto; dal 12 dic "
           "la spedizione della consegna a mano ferma; e lo swap Lightning "
-          "→ bitcoin fermo un'ora coi bitcoin pronti)", 166,
+          "→ bitcoin fermo un'ora coi bitcoin pronti; dal 13 dic del "
+          "prestito dei libri il libro tornato rovinato, quello mai "
+          "segnato ricevuto e quello rimandato e mai confermato)", 169,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -217110,8 +217136,9 @@ def prove_chat_mercatino():
           # (3 dic 2026) coi conti divisi: ordini e conversazioni di «💬 Contatta»
           "_chat_p2p_spazza(mercatino=True, conti=conti)" in pezzo("orologio_avvisi_mercatino")
           and "MERCATINO_CHAT_ORDINI" not in codice(pezzo("orologio_avvisi_mercatino")))
-    prova("I GESTI CHE CONCLUDONO chiamano la scopa SUBITO: la conferma, le tre decisioni, il reso ricevuto",
-          (5, True),
+    # (13 dic 2026, prestolo) ...e il libro prestato tornato com'era
+    prova("I GESTI CHE CONCLUDONO chiamano la scopa SUBITO: la conferma, le tre decisioni, il reso ricevuto, il prestito tornato",
+          (6, True),
           (src.count("return await _poi_chat_mercatino(ordine_id, "),
            "finally:\n        _chat_mercatino_dopo_stato(ordine_id)" in pezzo("_poi_chat_mercatino")))
     invia = codice(pezzo("chat_invia_p2p"))
@@ -226139,7 +226166,9 @@ def prove_swap_pagamento():
     prova("...e una fattura che non e' di uno swap non cambia niente", "",
           msg("lnbc-altra"))
     sb = codice(pezzo("_sblocca_sats"))
-    prova("...in tutti e quattro i rami riusciti, a chi vende", 4,
+    # (13 dic 2026, prestolo) i rami sono cinque: il quinto e' il
+    # prestito di un libro finito senza ritorno (scadenza o «Lo tengo»)
+    prova("...in tutti e cinque i rami riusciti, a chi vende", 5,
           sb.count('await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or'))
     prova("il collaudo dello swap intero sta negli elenchi della CI", (True, True),
           ("\ncollaudo_swap_pagamento\n" in open("ci/collaudi.txt", encoding="utf-8").read(),
@@ -234546,7 +234575,8 @@ def prove_non_hai_sats():
           "identico, sull'oggetto singolo e sul carrello con la leva", True,
           "viaEuroAccanto(`<button class=\"btn orange\" id=\"acqCompra\" onclick=\"ctaAcquisto()\">Paga</button>`,\n"
           "                               sbOk ? tot : 0)" in mini
-          and "const sbOk = d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio);" in mini)
+          # (13 dic 2026, prestolo) ...tranne sul libro in prestito
+          and "const sbOk = !prest && (d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio));" in mini)
     prova("il foglio si chiude con gli altri, e il tasto del QR si spegne a "
           "foglio chiuso e sull'on-chain", True,
           "el('viaEuroSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){")
