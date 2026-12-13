@@ -146735,6 +146735,57 @@ async def p2p_onchain_togli(oid: int, x_tg_init_data: str = Header(""),
     return {"ok": True}
 
 
+# «NON RIPUBBLICARLO PIU'» ANCHE ON-CHAIN (13 dic 2026, caso di Luca «Un
+# tempo per te»): la pagina on-chain ora mostra la ripubblica del proprio
+# ordine nel libro, e col riquadro il tasto per dire basta, come su
+# Lightning (`_gesto_ripubblica_p2p`, `togli`). Qui niente tabella a parte:
+# la ripubblica on-chain vive nella riga (`rip_minimo`/`rip_massimo`) e la
+# rifa' la ronda (`_p2p_onchain_passata_ripubblica`), che con `rip_massimo`
+# a zero lascia scadere l'ordine come gli altri.
+def _p2p_onchain_non_ripubblicare(con, io, oid: int, adesso: int) -> dict:
+    """PURA sulla connessione: `{esito}` 'tolta' (mio, nel libro, con la
+    ripubblica: spenta), 'gia' (mio e nel libro, ma non c'era), 'chiuso'
+    (mio e non piu' nel libro: niente), 'ignoto' (non esiste o non e' mio,
+    la stessa risposta per i due casi). COMMITTA solo 'tolta'."""
+    o = con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?",
+                    (int(oid),)).fetchone()
+    io = int(io or 0)
+    if not o or not io or int(o["maker_id"] or 0) != io:
+        return {"esito": "ignoto"}
+    if o["stato"] != "pending":
+        return {"esito": "chiuso"}
+    if int(_p2p_onchain_campo(o, "rip_massimo", 0) or 0) <= 0:
+        return {"esito": "gia"}
+    con.execute("UPDATE p2p_onchain_ordini SET rip_minimo=0, rip_massimo=0,"
+                " aggiornato=? WHERE id=? AND stato='pending'", (int(adesso), int(oid)))
+    con.commit()
+    return {"esito": "tolta"}
+
+
+@app.post("/api/p2p/onchain/{oid}/non-ripubblicare")
+async def p2p_onchain_non_ripubblicare(oid: int, x_tg_init_data: str = Header(""),
+                                       barattolo_sessione: str = Cookie("")):
+    """«Non ripubblicarlo più» sulla pagina del proprio ordine on-chain.
+    Il giudice e' `_p2p_onchain_non_ripubblicare`: 200 fatto (anche se non
+    c'era: il risultato e' lo stesso), 404 non c'e' (o non e' tuo), 409
+    non e' piu' nel libro."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not p2p_onchain_ammesso(user["id"]):
+        raise HTTPException(404, "Non esiste")
+    con = _p2p_onchain_db()
+    try:
+        esito = _p2p_onchain_non_ripubblicare(con, user["id"], oid, int(time.time()))
+    finally:
+        con.close()
+    if esito["esito"] == "ignoto":
+        raise HTTPException(404, "Ordine non trovato")
+    if esito["esito"] == "chiuso":
+        raise HTTPException(409, "L'ordine non è più nel libro")
+    if esito["esito"] == "tolta":
+        print(f"🔁 Ripubblica P2P on-chain: #{int(oid)} di {user['id']} tolta", flush=True)
+    return {"ok": True}
+
+
 def _p2p_onchain_carica(con, oid: int):
     o = con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?",
                     (int(oid),)).fetchone()

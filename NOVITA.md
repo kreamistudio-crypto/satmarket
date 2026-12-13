@@ -1834,3 +1834,9 @@ frase: I premi fedeltà li scegli tu: alla cassa c'è la casella «🎀 Usa il p
 dove: Cassa → «🎀 Usa il premio»; per chi vende: Profilo → Quando vendi → 🎀 Premi fedeltà → «🏆 I tuoi clienti».
 leva: PREMI_FEDELTA_ATTIVI (già accesa)
 pubblico: sì
+
+## 2026-12-13 · ripubblica-onchain-vista
+frase: Gli ordini P2P on-chain dicono se si ripubblicano: sulla card «🔁 Si ripubblica alla scadenza», nella pagina dell'ordine il tasto «Non ripubblicarlo più» e «🔗 Condividi», come su Lightning. E un ordine Barattozon on-chain in «Compra BTC» col «Sì» adesso si ripubblica davvero.
+dove: P2P → I miei scambi → il tuo ordine on-chain nel libro.
+leva: P2P_RIPUBBLICA (già accesa)
+pubblico: no

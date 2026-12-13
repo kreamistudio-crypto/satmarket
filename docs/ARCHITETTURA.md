@@ -34828,6 +34828,20 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   scade come gli altri; l'avviso lo scrive
   `_p2p_onchain_testo_ripubblica`. Senza prezzo fresco scade come
   sempre, in silenzio.
+  SI VEDE ANCHE ON-CHAIN (13 dic 2026, caso di Luca): `_p2p_onchain_foglio`
+  porta `ripubblica` a chi l'ha pubblicato; nel client
+  `ripubblicaOcP2P` (pura: mio, `pending`, leva accesa) la legge, e
+  `segnoRipubblicaOcP2P` (card di «I miei scambi») e
+  `riquadroRipubblicaOcP2P` (pagina, coi gesti) usano le frasi di
+  Lightning. «Non ripubblicarlo più» è `POST
+  /api/p2p/onchain/{oid}/non-ripubblicare` (giudice
+  `_p2p_onchain_non_ripubblicare`: solo chi l'ha pubblicato, solo
+  `pending`; azzera `rip_minimo`/`rip_massimo`, così la ronda lo lascia
+  scadere). Accanto, «🔗 Condividi» (`condividiCardOcP2P`,
+  `condividiOrdineOcP2P`): il link `/p2p?ordine=bar-onchain-…` che
+  `apriOrdineCondivisoP2P` già porta al libro on-chain. Barattozon in
+  «Compra BTC» on-chain MANDA la ripubblica (fino al 13 dic il ramo
+  `bzOcCompro` di `pubblicaOnchainDalFoglioP2P` la toglieva).
   NEL CLIENT: il blocco «LA RIPUBBLICA NEL MOTORE» (i giudici puri:
   `intervalloRipubblicaP2P`, `ripubblicaPossibileP2P`,
   `fraseRipubblicaNuovoP2P`, `sezioneRipubblicaNuovoP2P`,
