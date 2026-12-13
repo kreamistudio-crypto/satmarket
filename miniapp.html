@@ -2839,9 +2839,11 @@
   .sz-motori{background:#16181b;color:#eef0f2}
   /* ₿enzina senza sfondo dietro (Andrea 13 dic): la foto della macchina è VERTICALE (Flow, 2K) e scende
      lunga fin dove l'asfalto si fa scuro, poi resta il grigio neutro della pagina */
-  .sz-motori .sz-fondo{height:auto;aspect-ratio:1536/3150}
-  .sz-motori .sz-fondo .ft{background-position:center bottom}
-  .sz-motori .sz-mezzeria{margin-top:118px}
+  /* la macchina guarda a DESTRA e sta più in basso (Andrea 13 dic): la foto si specchia qui, senza
+     toccare il file, e il riquadro più alto la fa scendere */
+  .sz-motori .sz-fondo{height:auto;aspect-ratio:1536/3600}
+  .sz-motori .sz-fondo .ft{background-position:center bottom;transform:scaleX(-1)}
+  .sz-motori .sz-mezzeria{margin-top:156px}
   .sz-motori .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.4) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 60%,#16181b 100%)}
   .sz-motori .sz-tit > b{font-size:44px;letter-spacing:.5px}
   /* la cerca SOTTO la mezzeria (Andrea, 13 dic 20:57: «non si vede bene la
@@ -2927,6 +2929,36 @@
   .sz-prestbox i{display:block;font:800 10.5px/1 'Nunito',sans-serif;font-style:normal;letter-spacing:1.4px;text-transform:uppercase;opacity:.8}
   .sz-prestbox b{display:block;margin-top:8px;font:700 19px/1.2 Georgia,serif;color:#fff}
   .sz-prestbox p{margin:7px 0 0;font:600 13px/1.45 'Nunito',sans-serif}
+  /* ===== IL DETTAGLIO NELLO STILE DELLA SEZIONE (13 dic) ===== */
+  .szd-fascia{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin:0;padding:0 16px;border:0;
+    background:#16181b center/cover no-repeat;color:#fff;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 10px rgba(0,0,0,.5)}
+  .szd-fascia .n{font:800 22px/1 'Baloo 2',sans-serif}
+  .szd-fascia .n i{font-style:normal;color:#FF9F2E}
+  .szd-fascia .v{font:800 12.5px/1 'Nunito',sans-serif;color:#FFB15C}
+  .szd-fascia.szd-motori{background-image:repeating-linear-gradient(90deg,#F4C430 0 26px,transparent 26px 44px);background-size:100% 4px;
+    background-position:0 100%;background-repeat:no-repeat;background-color:#16181b}
+  .szd-fascia.szd-libri,.szd-fascia.szd-bnb{color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
+  .szd-fascia.szd-libri .v,.szd-fascia.szd-bnb .v{color:#c25700}
+  .szd-auto{display:grid;grid-template-columns:repeat(var(--n,4),1fr);margin:12px 0 4px;padding:12px 4px;border-radius:14px;background:#1f2226}
+  .szd-auto div{text-align:center;border-right:1px solid rgba(255,255,255,.1)}
+  .szd-auto div:last-child{border:0}
+  .szd-auto b{display:block;font:800 15px/1 'Baloo 2',sans-serif;color:#fff}
+  .szd-auto span{display:block;margin-top:4px;font:700 10px/1 'Nunito',sans-serif;color:#9aa1a9;text-transform:uppercase;letter-spacing:.5px}
+  .szd-libro{display:flex;justify-content:flex-end;margin:-6px 0 4px}
+  .szd-libro .sz-timbro{position:static;transform:rotate(-6deg)}
+  #view-dettaglio .sz-prestbox{margin:10px 0 6px}
+  .szd-chip{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 4px}
+  .szd-chip span{padding:6px 12px;border-radius:999px;border:1.5px solid #e5d6bd;background:#fffaf0;font:800 12.5px/1 'Nunito',sans-serif;color:#5b3d1a}
+  .szd-chip span:first-child{border-color:#FF9F2E;background:#fff1dc;color:#b45309}
+  .szd-gratta{margin:12px 0 4px;background:linear-gradient(135deg,#3b1f47,#1b1220)}
+  .szd-chi{display:flex;gap:10px;align-items:center;margin:12px 0 4px;padding:12px;border-radius:14px;background:#FFF8EC;border-left:6px solid #FF8A00}
+  .szd-chi .av{flex:none;width:42px;height:42px;border-radius:12px;background:#3a240f;color:#FFB761;display:flex;align-items:center;justify-content:center;
+    font:800 20px/1 'Baloo 2',sans-serif}
+  .szd-chi b{display:block;font:800 16px/1.1 'Baloo 2',sans-serif;color:#2b1d0e}
+  .szd-chi span{display:block;margin-top:3px;font:700 12.5px/1.3 'Nunito',sans-serif;color:#8a5a1e}
+  html[data-tema=scuro] .szd-chip span{background:#2a2118;border-color:#4a3a28;color:#f1e3cf}
+  html[data-tema=scuro] .szd-chi{background:#2a2118}
+  html[data-tema=scuro] .szd-chi b{color:#f4ead8}
   /* ===== GIFT CARD (₿uonattolo): velluto e carte che luccicano ===== */
   .sz-gift{background:#1b1220;color:#f3e9f5}
   .sz-gift .sz-fondo{height:430px}
@@ -28957,6 +28989,58 @@ function szTimbro(l){
   const d = new Date(l.prestitoTorna * 1000);
   return `<div class="sz-timbro">Torna entro<br><b>${d.getDate()} ${['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'][d.getMonth()]}</b></div>`;
 }
+/* i 4 dati di un mezzo (anno, km, motore, cambio) letti dal testo: li usano la card di ₿enzina
+   e il dettaglio dell'annuncio. Quel che il testo non dice lo riempiono stato e consegna */
+function szSpecMotori(l){
+  const sa = szSpecAuto(l);
+  const cond = CONDIZIONI[l.condizione]?.nome || '';
+  const strade = stradeConsegna(l);
+  const quattro = [[sa.anno ? String(sa.anno) : '', 'Anno'], [sa.km ? (sa.km >= 1000 ? fmt(Math.round(sa.km / 1000)) + ' mila' : String(sa.km)) : '', 'Km'],
+    sa.motore ? [sa.motore, 'Motore'] : [sa.cc || '', 'Cc'], sa.cambio ? [sa.cambio, 'Cambio'] : [sa.patente || '', 'Patente']].filter(s => s[0]);
+  return quattro.length >= 2 ? quattro
+    : quattro.concat([[cond, 'Stato'], [strade.includes('ritiro') ? 'A mano' : strade.includes('spedizione') ? 'Spedito' : '', 'Consegna'],
+      [sezStelle(l), 'Venditore']].filter(s => s[0])).slice(0, 3);
+}
+/* IL DETTAGLIO NELLO STILE DELLA SEZIONE (Andrea 13 dic: «ogni dettaglio è in linea con lo stile
+   di quella pagina?»). La scheda resta quella di sempre, con gli stessi tasti per comprare; in più:
+   la fascia della sezione sotto la foto (il suo sfondo e il suo nome, il tocco riapre la sezione)
+   e il blocco tipico, sotto il luogo: i 4 dati del mezzo, il riquadro del prestito, notti e posti
+   della casa, il codice coperto del buono, chi fa il lavoro. Il calendario delle prenotazioni del
+   B&B NON si tocca qui (è del cantiere prenotazioni: bnbCal*, .bnb-riep). */
+const SZ_NOME = {bnb: 'B&amp;<i>₿</i>arattolo', libri: 'Li<i>₿</i>rattolo', motori: '<i>₿</i>enzina',
+  lavoro: '<i>₿</i>ottega', gift: 'Gift<i>₿</i>ox'};
+function szDettaglioSezione(l){
+  /* la vetrina pubblica non manda la sottocategoria: una casa e un buono stanno nella stessa
+     categoria. Vince la sezione da cui si arriva (la card era nella sua lista), poi le notti */
+  let k = macroSezioni ? sezioneMacroDi(l) : 'market';
+  if (macroSezioni && sezAperta && SZ_NOME[sezAperta] && (sezSt(sezAperta).items || []).some(x => +x.id === +l.id)) k = sezAperta;
+  else if (k === 'gift' && l.sotto === undefined && l.bnbNottiMin > 0) k = 'bnb';
+  if (!SZ_NOME[k]) return {k: '', fascia: '', blocco: ''};
+  const pae = k === 'bnb' ? szPaesaggioDi(l) : null;
+  const fondo = k === 'motori' ? '' : SZ_IC('scena-' + k + (k === 'bnb' ? '-' + (pae ? szChiavePae(pae) : 'mare') : ''));
+  const fascia = `<button type="button" class="szd-fascia szd-${k}" onclick="apriSezione('${k}')"${fondo ? ` style="background-image:url(${fondo})"` : ''}>
+    <span class="n">${SZ_NOME[k]}</span><span class="v">Vedi tutta la sezione →</span></button>`;
+  let blocco = '';
+  if (k === 'motori') {
+    const spec = szSpecMotori(l);
+    if (spec.length) blocco = `<div class="szd-auto" style="--n:${spec.length}">${spec.map(x => `<div><b>${esc(x[0])}</b><span>${x[1]}</span></div>`).join('')}</div>`;
+  } else if (k === 'libri') {
+    if (l.prestito) blocco = `<div class="szd-libro">${szTimbro(l)}</div>` + (prestolo ? SZ_COME_PRESTITO() : '');
+  } else if (k === 'bnb') {
+    const chip = [pae ? pae.n : '', l.bnbOspitiMax > 0 ? `${l.bnbOspitiMax} ${l.bnbOspitiMax === 1 ? 'posto' : 'posti'}` : '',
+      l.bnbNottiMin > 1 ? `${l.bnbNottiMin} notti minimo` : ''].filter(Boolean);
+    if (chip.length) blocco = `<div class="szd-chip">${chip.map(c => `<span>${esc(c)}</span>`).join('')}</div>`;
+  } else if (k === 'gift') {
+    if (l.consegna === 'digitale' || l.ancheDigitale) blocco = `<div class="sz-gratta szd-gratta"><div class="gr-strip"><span>Gratta qui</span></div>
+      <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
+  } else if (k === 'lavoro') {
+    const chi = String(l.seller || '').replace(/^@/, '');
+    const st = [sezStelle(l), l.sales ? `${l.sales} lavori` : ''].filter(Boolean).join(' · ');
+    if (chi) blocco = `<div class="szd-chi"><div class="av">${esc((chi[0] || '?').toUpperCase())}</div>
+      <div><b>${esc(chi)}</b><span>${st || 'Pronto a lavorare'}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div></div>`;
+  }
+  return {k, fascia, blocco};
+}
 const SZ_CARD = {
   bnb: l => {
     const p = szPrezzo(l);
@@ -28985,15 +29069,7 @@ const SZ_CARD = {
   motori: l => {
     const p = szPrezzo(l);
     const dove = sezDove(l);
-    const cond = CONDIZIONI[l.condizione]?.nome || '';
-    const strade = stradeConsegna(l);
-    const sa = szSpecAuto(l);
-    const quattro = [[sa.anno ? String(sa.anno) : '', 'Anno'], [sa.km ? (sa.km >= 1000 ? fmt(Math.round(sa.km / 1000)) + ' mila' : String(sa.km)) : '', 'Km'],
-      sa.motore ? [sa.motore, 'Motore'] : [sa.cc || '', 'Cc'], sa.cambio ? [sa.cambio, 'Cambio'] : [sa.patente || '', 'Patente']].filter(s => s[0]);
-    /* quel che il testo non dice lo riempiono stato e consegna, come prima */
-    const spec = quattro.length >= 2 ? quattro
-      : quattro.concat([[cond, 'Stato'], [strade.includes('ritiro') ? 'A mano' : strade.includes('spedizione') ? 'Spedito' : '', 'Consegna'],
-        [sezStelle(l), 'Venditore']].filter(s => s[0])).slice(0, 3);
+    const spec = szSpecMotori(l);
     return `<div class="sz-auto" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="foto">${sezImg(sezFoto(l), l)}<div class="vl"></div>
         ${dove ? `<div class="targa"><i>I</i><b>${esc(dove.toUpperCase().slice(0, 14))}</b></div>` : ''}
@@ -47281,8 +47357,10 @@ function openDetail(id){
      vista (accordo, lampo o listino) e CHI ha vinto. Sugli stati che
      non si comprano non si giudica, come in card. */
   const gp = (esa || ferie || asta) ? {v: l, motivo: ''} : giudizioPrezzo(l);
+  const szd = szDettaglioSezione(l);
+  el('view-dettaglio').dataset.sz = szd.k;
   el('detailContent').innerHTML = `
-    ${foto}
+    ${foto}${szd.fascia}
     <div class="detail-body">
       ${/* «Promuovi» IN CIMA A TUTTO (23 nov 2026, Andrea: «appena apro un
            mio annuncio, fra la foto e il nome dell'oggetto»): prima stava
@@ -47296,7 +47374,7 @@ function openDetail(id){
       ${entraScheda(l)}
       ${dataRiga(l)}
       <h2>${titoloConCondizione(l)}</h2>
-      ${luogoRiga(l)}
+      ${luogoRiga(l)}${szd.blocco}
       <div class="prezzo-riga">
         <div class="prezzo-col">
           <div class="detail-price${esa?' esaurito':ferie?' ferie':asta?' asta':gp.motivo==='accordo'?'':lampoAttiva(l)?' lampo':scontoQui(l,1)?' sconto':''}">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).big}</div>
