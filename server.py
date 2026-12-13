@@ -158983,7 +158983,7 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "lb-ic-bambini.webp", "lb-ic-fumetti.webp",
                 "lb-ic-cucina.webp", "lb-ic-scuola.webp",
                 "scena-libri.webp",
-                "scena-lavoro.webp", "scena-gift.webp", "motori-alta.webp")
+                "scena-lavoro.webp", "motori-alta.webp")
 
 
 @app.get("/assets/sezioni/{nome}")

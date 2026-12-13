@@ -2631,7 +2631,6 @@
   .sz-scena .ft{position:absolute;inset:0;background-size:cover;background-position:center;opacity:0;transition:opacity 1.2s ease}
   .sz-scena .ft.on{opacity:1}
   .sz-scena::after{content:'';position:absolute;left:0;right:0;top:0;height:120px;background:linear-gradient(180deg,var(--szv,var(--bg)),transparent)}
-  .sz-gift .sz-scena{--szv:#1b1220}
   /* la lavagna della ₿ottega attacca subito sotto la parete, senza sfumatura chiara (Andrea 13 dic) */
   .sz-lavoro .sz-scena::after,.sz-libri .sz-scena::after{display:none}
   .sz-libri .sz-scena .ft{background-size:auto 122%;background-position:center bottom}
@@ -2941,6 +2940,7 @@
     background-position:0 100%;background-repeat:no-repeat;background-color:#16181b}
   .szd-fascia.szd-libri{color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
   .szd-fascia.szd-libri .v{color:#c25700}
+  .szd-fascia.szd-gift{background:linear-gradient(90deg,#3a1d45,#1b1220)}
   .szd-auto{display:grid;grid-template-columns:repeat(var(--n,4),1fr);margin:12px 0 4px;padding:12px 4px;border-radius:14px;background:#1f2226}
   .szd-auto div{text-align:center;border-right:1px solid rgba(255,255,255,.1)}
   .szd-auto div:last-child{border:0}
@@ -28670,7 +28670,7 @@ function renderSezione(){
      In 2K pieno (Andrea: «tutte in alta definizione»), mai rimpicciolite */
   /* ₿enzina e B&B SENZA sfondo dietro (Andrea 13 dic: «leva lo sfondo», «gli sfondi sotto
      confondono»): la foto in alto scende lunga e sfuma nel colore della pagina */
-  const conScena = k !== 'motori' && k !== 'bnb';
+  const conScena = k === 'libri' || k === 'lavoro';   /* B&B, ₿enzina e Gift₿ox senza sfondo dietro (Andrea 13 dic) */
   const scena = !conScena ? '' : `<div class="sz-scena" aria-hidden="true"><div class="ft on" style="background-image:url(${SZ_IC('scena-' + k)})"></div></div>`;
   el('sezPagina').className = 'sz-pagina' + (conScena ? ' con-scena' : '') + ' sz-' + k;
   el('view-sezione').dataset.sz = k;
@@ -29058,7 +29058,7 @@ function szDettaglioSezione(l){
   else if (k === 'gift' && l.sotto === undefined && l.bnbNottiMin > 0) k = 'bnb';
   if (!SZ_NOME[k]) return {k: '', fascia: '', blocco: ''};
   const pae = k === 'bnb' ? szPaesaggioDi(l) : null;
-  const fondo = k === 'motori' ? '' : k === 'bnb' ? SZ_IC('bnb-' + (pae && SZ_PAESAGGI.includes(szChiavePae(pae)) ? szChiavePae(pae) : SZ_PAESAGGI[0]))
+  const fondo = k === 'motori' || k === 'gift' ? '' : k === 'bnb' ? SZ_IC('bnb-' + (pae && SZ_PAESAGGI.includes(szChiavePae(pae)) ? szChiavePae(pae) : SZ_PAESAGGI[0]))
     : SZ_IC('scena-' + k);
   const fascia = `<button type="button" class="szd-fascia szd-${k}" onclick="apriSezione('${k}')"${fondo ? ` style="background-image:url(${fondo})"` : ''}>
     <span class="n">${SZ_NOME[k]}</span><span class="v">Vedi tutta la sezione →</span></button>`;
