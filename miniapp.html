@@ -2641,13 +2641,12 @@
      carta regalo), scure su quelli chiari (spiaggia, quaderno) */
   .con-scena .sz-h2,.con-scena .sz-esp-tit,.con-scena .sz-esp-c .e,.con-scena .sz-vicino b,.con-scena .sz-vicino .v > span{
     color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 12px rgba(0,0,0,.5)}
-  .con-scena.sz-bnb .sz-h2,.con-scena.sz-bnb .sz-esp-tit,.con-scena.sz-bnb .sz-esp-c .e,
   .con-scena.sz-libri .sz-h2,.con-scena.sz-libri .sz-esp-tit,.con-scena.sz-libri .sz-esp-c .e,
   .con-scena.sz-libri .sz-vicino b,.con-scena.sz-libri .sz-vicino .v > span{
     color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
   .con-scena .sz-sats{background:rgba(20,14,8,.82);color:#fff}
   .con-scena .sz-h2-riga button{color:#FFB15C;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 10px rgba(0,0,0,.6)}
-  .con-scena.sz-bnb .sz-h2-riga button,.con-scena.sz-libri .sz-h2-riga button{color:#c25700;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
+  .con-scena.sz-libri .sz-h2-riga button{color:#c25700;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
   .sz-pagina *{box-sizing:border-box}
   .sz-pagina .lockup .bmark{color:#FF9F2E}
   .sz-h2{margin:24px 18px 12px;font:800 20px/1.1 'Baloo 2',sans-serif;color:var(--ink)}
@@ -2709,12 +2708,14 @@
   .sz-lista{display:block}
   /* ===== B&B: il paesaggio che scorre di lato, come le copertine di Netflix ===== */
   .sz-bnb{background:var(--bg)}
-  .sz-bb-fondo{position:absolute;left:0;right:0;top:0;height:560px;z-index:0;overflow:hidden}
+  /* la foto finisce con un TAGLIO NETTO sotto il riquadro della ricerca (Andrea 13 dic): l'altezza
+     vera la mette szTaglioFoto, questa vale solo prima della misura */
+  .sz-bb-fondo{position:absolute;left:0;right:0;top:0;height:500px;z-index:0;overflow:hidden}
   .sz-bb-fondo .pae{position:absolute;inset:0;background-size:cover;background-position:center 45%;
     transform:translate3d(100%,0,0);transition:transform .85s cubic-bezier(.65,0,.35,1)}
   .sz-bb-fondo .pae.on{transform:translate3d(0,0,0)}
   .sz-bb-fondo .pae.via{transform:translate3d(-100%,0,0)}
-  .sz-velo{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.25) 30%,rgba(0,0,0,.1) 55%,var(--bg) 100%)}
+  .sz-velo{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.22) 24%,rgba(0,0,0,.08) 50%,rgba(0,0,0,.05) 100%)}
   .sz-punti{position:absolute;right:16px;top:calc(22px + var(--tg-safe-top,0px));z-index:2;display:flex;gap:5px}
   .sz-punti i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.55);transition:width .5s,background .5s}
   .sz-punti i.on{width:18px;background:#fff}
@@ -2722,7 +2723,8 @@
      l'immagine che c'è dietro»): il paesaggio respira fra titolo e vetro */
   .sz-bnb .sz-vetro{margin-top:150px}
   .sz-libri .sz-lb-modo{margin-top:146px}
-  .sz-bnb .sz-esp-tit{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  /* sotto il taglio della foto la pagina è chiara: titolo scuro, senza ombra */
+  .sz-bnb .sz-esp-tit{color:var(--ink);text-shadow:none}
   .sz-casa{margin:0 14px 16px;border-radius:24px;overflow:hidden;background:#FFFBF4;box-shadow:0 10px 26px rgba(0,0,0,.18);cursor:pointer}
   html[data-tema=scuro] .sz-casa{background:#241d14}
   .sz-casa .grande{position:relative;aspect-ratio:1/1;background:#2B2118;overflow:hidden}
@@ -2882,7 +2884,7 @@
   .sz-libri{--carta:#F3EAD7;--inch:#2b2118;background:var(--carta);color:var(--inch)}
   html[data-tema=scuro] .sz-libri{--carta:#1d1813;--inch:#efe3cc}
   .sz-libri .sz-fondo{height:450px}
-  .sz-libri .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.6) 0,rgba(0,0,0,.4) 40%,rgba(0,0,0,.25) 62%,var(--carta) 100%)}
+  .sz-libri .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.6) 0,rgba(0,0,0,.4) 40%,rgba(0,0,0,.25) 62%,rgba(0,0,0,.2) 100%)}
   .sz-libri .sz-tit > b{font-size:48px}
   .sz-lb-cerca{margin:0 14px}
   /* COMPRA | PRENDI IN PRESTITO (13 dic 2026, scelta di Andrea: il selettore
@@ -2937,8 +2939,8 @@
   .szd-fascia .v{font:800 12.5px/1 'Nunito',sans-serif;color:#FFB15C}
   .szd-fascia.szd-motori{background-image:repeating-linear-gradient(90deg,#F4C430 0 26px,transparent 26px 44px);background-size:100% 4px;
     background-position:0 100%;background-repeat:no-repeat;background-color:#16181b}
-  .szd-fascia.szd-libri,.szd-fascia.szd-bnb{color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
-  .szd-fascia.szd-libri .v,.szd-fascia.szd-bnb .v{color:#c25700}
+  .szd-fascia.szd-libri{color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
+  .szd-fascia.szd-libri .v{color:#c25700}
   .szd-auto{display:grid;grid-template-columns:repeat(var(--n,4),1fr);margin:12px 0 4px;padding:12px 4px;border-radius:14px;background:#1f2226}
   .szd-auto div{text-align:center;border-right:1px solid rgba(255,255,255,.1)}
   .szd-auto div:last-child{border:0}
@@ -28622,15 +28624,10 @@ function renderSezione(){
   /* lo sfondo di ogni sezione, fatto con Flow apposta (13 dic): spiaggia, quaderno a quadretti,
      lavagna scura per la ₿ottega, carta regalo (₿enzina niente: grigio neutro).
      In 2K pieno (Andrea: «tutte in alta definizione»), mai rimpicciolite */
-  /* nel B&B lo sfondo SEGUE LA CASA che hai davanti (Andrea, 13 dic: «c'è sempre il mare dietro?»):
-     un paesaggio per voce di «Esplora per paesaggio», in dissolvenza mentre scorri (szScenaSegui) */
-  const scene = k === 'bnb' ? SZ_SCENE_BNB : [''];
-  const prima = k === 'bnb' ? (SEZ_PAGINE.bnb.voci[st.voce] ? szChiavePae(SEZ_PAGINE.bnb.voci[st.voce]) : 'mare') : '';
-  /* ₿enzina SENZA sfondo (Andrea 13 dic: «leva lo sfondo»): la foto della macchina scende lunga
-     e sfuma nel grigio neutro della pagina */
-  const conScena = k !== 'motori';
-  const scena = !conScena ? '' : `<div class="sz-scena" aria-hidden="true">${scene.map(n =>
-    `<div class="ft${n === prima ? ' on' : ''}" data-pae="${n}" style="background-image:url(${SZ_IC('scena-' + k + (n ? '-' + n : ''))})"></div>`).join('')}</div>`;
+  /* ₿enzina e B&B SENZA sfondo dietro (Andrea 13 dic: «leva lo sfondo», «gli sfondi sotto
+     confondono»): la foto in alto scende lunga e sfuma nel colore della pagina */
+  const conScena = k !== 'motori' && k !== 'bnb';
+  const scena = !conScena ? '' : `<div class="sz-scena" aria-hidden="true"><div class="ft on" style="background-image:url(${SZ_IC('scena-' + k)})"></div></div>`;
   el('sezPagina').className = 'sz-pagina' + (conScena ? ' con-scena' : '') + ' sz-' + k;
   el('view-sezione').dataset.sz = k;
   /* nella ₿ottega la lavagna parte SUBITO sotto la parete, con la sua parte alta illuminata (Andrea
@@ -28641,6 +28638,7 @@ function renderSezione(){
     + `<h2 class="sz-h2 sz-h2-riga"><span id="sezListaNome">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
     + `<div id="sezAltri"></div>` + coda;
   if (k === 'motori') disegnaCruscotto();
+  szTaglioFoto(k);
   disegnaListaSezione();
   if (k === 'bnb') sezBnbLibere();
   if (k === 'lavoro') riempiBacheca();
@@ -28705,28 +28703,22 @@ function sezBnbOspiti(){
   el('sezBnbOspitiT').textContent = szOspiti(st);
   sezBnbLibere();
 }
-const SZ_SCENE_BNB = ['mare', 'montagna', 'lago', 'citta', 'campagna'];
-const szChiavePae = v => sezNorm(v.n).replace('à', 'a');
-/* quale casa e' davanti: quella che copre la meta' dello schermo; il suo paesaggio
-   (data-pae) accende lo sfondo giusto. Uno solo per tutta l'app, passivo. */
-let szScenaRaf = 0;
-function szScenaSegui(){
-  if (szScenaRaf || sezAperta !== 'bnb') return;
-  szScenaRaf = requestAnimationFrame(() => {
-    szScenaRaf = 0;
-    const pg = el('sezPagina');
-    if (!pg || sezAperta !== 'bnb') return;
-    const mezzo = innerHeight / 2;
-    let pae = '';
-    for (const c of pg.querySelectorAll('.sz-casa[data-pae]')) {
-      const r = c.getBoundingClientRect();
-      if (r.top <= mezzo && r.bottom >= mezzo) { pae = c.dataset.pae; break; }
-    }
-    if (!pae) return;
-    pg.querySelectorAll('.sz-scena .ft').forEach(f => f.classList.toggle('on', f.dataset.pae === pae));
-  });
+/* TAGLIO NETTO della foto in alto (Andrea 13 dic: «leva lo sfumato, metti un taglio netto»):
+   nel B&B la foto finisce col riquadro «Dove vuoi dormire?», nei Libri con la barra di ricerca.
+   Si misura a pagina visibile (e di nuovo coi caratteri caricati), perché il riquadro cambia
+   altezza col margine di Telegram in alto */
+function szTaglioFoto(k){
+  const sel = {bnb: ['.sz-bb-fondo', '.sz-vetro'], libri: ['.sz-fondo', '.sz-lb-cerca']}[k];
+  if (!sel) return;
+  const misura = () => {
+    const pg = el('sezPagina'), f = pg && pg.querySelector(sel[0]), r = pg && pg.querySelector(sel[1]);
+    if (!f || !r || !r.offsetHeight) return;
+    f.style.height = (r.offsetTop + r.offsetHeight) + 'px';
+  };
+  requestAnimationFrame(misura);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(misura);
 }
-document.addEventListener('scroll', szScenaSegui, {passive: true, capture: true});
+const szChiavePae = v => sezNorm(v.n).replace('à', 'a');
 const szPaesaggioDi = l => SEZ_PAGINE.bnb.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
 function sezVediTutti(){
   const st = sezSt(sezAperta);
@@ -28848,8 +28840,6 @@ function sezScegliVoce(i){
   st.voce = st.voce === i ? -1 : i;    // il ritocco spegne, come nel Market
   haptic();
   el('sezPagina').querySelectorAll('.sz-esp-c').forEach((c, j) => c.classList.toggle('on', j === st.voce));
-  const vp = sezAperta === 'bnb' && SEZ_PAGINE.bnb.voci[st.voce];
-  if (vp) el('sezPagina').querySelectorAll('.sz-scena .ft').forEach(f => f.classList.toggle('on', f.dataset.pae === szChiavePae(vp)));
   caricaSezione(false);
 }
 let sezCercaTimer = null;
@@ -29017,7 +29007,8 @@ function szDettaglioSezione(l){
   else if (k === 'gift' && l.sotto === undefined && l.bnbNottiMin > 0) k = 'bnb';
   if (!SZ_NOME[k]) return {k: '', fascia: '', blocco: ''};
   const pae = k === 'bnb' ? szPaesaggioDi(l) : null;
-  const fondo = k === 'motori' ? '' : SZ_IC('scena-' + k + (k === 'bnb' ? '-' + (pae ? szChiavePae(pae) : 'mare') : ''));
+  const fondo = k === 'motori' ? '' : k === 'bnb' ? SZ_IC('bnb-' + (pae && SZ_PAESAGGI.includes(szChiavePae(pae)) ? szChiavePae(pae) : SZ_PAESAGGI[0]))
+    : SZ_IC('scena-' + k);
   const fascia = `<button type="button" class="szd-fascia szd-${k}" onclick="apriSezione('${k}')"${fondo ? ` style="background-image:url(${fondo})"` : ''}>
     <span class="n">${SZ_NOME[k]}</span><span class="v">Vedi tutta la sezione →</span></button>`;
   let blocco = '';
