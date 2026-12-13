@@ -2773,9 +2773,12 @@
   .sz-motori{background:#16181b;color:#eef0f2}
   .sz-motori .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.45) 0,rgba(0,0,0,.05) 35%,rgba(22,24,27,.35) 65%,#16181b 100%)}
   .sz-motori .sz-tit > b{font-size:44px;letter-spacing:.5px}
-  .sz-mt-cerca{margin:0 14px}
+  /* la cerca SOTTO la mezzeria (Andrea, 13 dic 20:57: «non si vede bene la
+     macchina dietro»): fra la frase e la riga gialla resta la strada con
+     l'auto, e la cerca sta sull'asfalto */
+  .sz-mt-cerca{margin:16px 14px 0}
   .sz-mt-cerca .sz-cerca-q{height:50px;border-radius:14px;background:#fff;color:#16181b;box-shadow:0 10px 24px rgba(0,0,0,.4)}
-  .sz-mezzeria{height:6px;margin:14px 16px 0;border-radius:3px;opacity:.9;
+  .sz-mezzeria{height:6px;margin:118px 16px 0;border-radius:3px;opacity:.9;
     background:repeating-linear-gradient(90deg,#F4C430 0 26px,transparent 26px 44px)}
   .sz-motori .sz-esp-tit{color:#9aa1a9}
   .sz-motori .sz-esp-c .e{color:#eef0f2}
@@ -28309,7 +28312,7 @@ function renderSezione(){
   if (k === 'libri') coda = `<div id="sezVicino"></div>`;
   if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
-    <div class="sz-mt-cerca">${cerca}</div><div class="sz-mezzeria"></div>`;
+    <div class="sz-mezzeria"></div><div class="sz-mt-cerca">${cerca}</div>`;
   if (k === 'libri') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('libri')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
     <div class="sz-lb-modo" role="group"><button type="button" class="on">Compra</button><button type="button" onclick="sezPrestitoPresto()">Prendi in prestito<i>In arrivo</i></button></div>
