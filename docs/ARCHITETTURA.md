@@ -37648,6 +37648,16 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   tentativo nuovo e `_payjoin_trattieni` non toglie niente: l'incasso di
   chi vende non scende mai sotto la polvere, che il giudice delle uscite
   rifiuterebbe (il rilascio resterebbe fermo).
+  SOLO CONFERMATO (13 dic 2026, stessa revisione): la ronda chiede
+  `onchain_mempool_tx_dove` ('blocco' | 'mempool' | ''); il PayJoin solo
+  in mempool lascia il tentativo in 'proposta' (moneta impegnata, niente
+  trattenuta, niente originale trasmesso) e si ripassa; 'payjoin' e
+  `_payjoin_trattieni` solo a PayJoin in un blocco. LA PAUSA DOPO UN
+  RIMBORSO: `payjoin_rimborso_recente` (un tentativo 'payjoin' degli
+  ultimi `PAYJOIN_PAUSA_DOPO_RIMBORSO_S`, 30 giorni, su un ordine di chi
+  vende 'rimborsato' o col rimborso proposto) toglie `pj=` in
+  `_payjoin_link` e fa dire unavailable a `payjoin_ricevi` per un
+  tentativo nuovo.
 - IL TETTO DELLA BETA ON-CHAIN (27 ott 2026, cantiere onchain-tetto):
   `ONCHAIN_MAX_EURO` (0 = spento, il valore del codice dal 22 nov 2026;
   una riga storta vale 250) sul prezzo dell'ordine,

@@ -142440,6 +142440,11 @@ PAYJOIN_QUOTA_VENDITORE_SATS = 1000  # tolti a chi vende, solo a PayJoin in rete
 # giudice delle uscite (`_onchain_psbt_giudica`) rifiuterebbe il rilascio:
 # niente PayJoin, il link di ieri
 PAYJOIN_PREZZO_MIN_SATS = PAYJOIN_QUOTA_VENDITORE_SATS + ONCHAIN_POLVERE
+# (13 dic 2026, revisione; Andrea: «cura anche queste») col RIMBORSO i
+# 1.000 di chi vende non arrivano, e la rete del PayJoin (fino a 900)
+# resta a Barattolo: chi vende con un PayJoin finito al rimborso non ne
+# riceve altri per 30 giorni, cosi' il giro non si ripete
+PAYJOIN_PAUSA_DOPO_RIMBORSO_S = 30 * 86400
 PAYJOIN_ATTESA_ORIGINALE_S = 180   # poi l'originale va in rete da qui
 PAYJOIN_CATENA_QUOTE = 1
 PAYJOIN_CATENA_RESTI = 3
@@ -142524,6 +142529,19 @@ def payjoin_venditore_acceso(con, tg_id) -> bool:
     tabelle del PayJoin gia' pronte."""
     return bool(con.execute("SELECT 1 FROM payjoin_venditori WHERE tg_id=?",
                             (int(tg_id),)).fetchone())
+
+
+def payjoin_rimborso_recente(con, tg_id) -> bool:
+    """Chi vende ha, negli ultimi `PAYJOIN_PAUSA_DOPO_RIMBORSO_S`, un
+    PayJoin andato in rete su un ordine rimborsato (o col rimborso gia'
+    proposto)? Allora niente PayJoin nuovi: Barattolo ci ha gia' rimesso
+    la rete. `con` con le tabelle del PayJoin gia' pronte."""
+    return bool(con.execute(
+        "SELECT 1 FROM payjoin_tentativi t JOIN onchain_ordini o"
+        " ON o.id=t.onchain_id WHERE o.venditore_id=? AND t.esito='payjoin'"
+        " AND t.creato>=? AND (o.stato='rimborsato'"
+        " OR COALESCE(o.proposta_verso,'')='compratore') LIMIT 1",
+        (int(tg_id), int(time.time()) - PAYJOIN_PAUSA_DOPO_RIMBORSO_S)).fetchone())
 
 
 def _payjoin_vsize(tx) -> int:
@@ -142782,6 +142800,9 @@ def _payjoin_link(con, o) -> str:
         # ...e solo se, tolti i suoi 1.000, gli resta un'uscita vera
         if int(o["prezzo_sats"] or 0) < PAYJOIN_PREZZO_MIN_SATS:
             return ""
+        # ...e senza un PayJoin finito al rimborso da poco (13 dic 2026)
+        if payjoin_rimborso_recente(con, o["venditore_id"]):
+            return ""
         if not _payjoin_monete_libere(con, onchain_xpub_barattolo()[0]):
             return ""
     except Exception:
@@ -142840,6 +142861,19 @@ async def onchain_mempool_tx_c_e(txid: str) -> bool:
         return True
 
 
+async def onchain_mempool_tx_dove(txid: str) -> str:
+    """Dove sta la transazione `txid`: 'blocco' (confermata), 'mempool'
+    (in rete, non ancora confermata) o '' (non c'e'). Solleva se la rete
+    non risponde. (13 dic 2026: il PayJoin conta solo confermato.)"""
+    async with httpx.AsyncClient(timeout=10) as cl:
+        r = await cl.get(f"{onchain_mempool_api()}/tx/{txid}")
+        if r.status_code in (400, 404):
+            return ""
+        r.raise_for_status()
+        return ("blocco" if (r.json().get("status") or {}).get("confirmed")
+                else "mempool")
+
+
 async def payjoin_ricevi(gettone: str, corpo: str, parametri: dict) -> str:
     """Il PayJoin di un ordine: dall'originale del wallet alla proposta
     firmata (base64). Ogni no e' un PayjoinNo; dopo un no il wallet
@@ -142863,6 +142897,7 @@ async def payjoin_ricevi(gettone: str, corpo: str, parametri: dict) -> str:
         gia = con.execute("SELECT * FROM payjoin_tentativi WHERE onchain_id=?",
                           (int(o["id"]),)).fetchone()
         acceso = payjoin_venditore_acceso(con, o["venditore_id"])
+        pausa = payjoin_rimborso_recente(con, o["venditore_id"])
     finally:
         con.close()
     if not gia and not acceso:
@@ -142874,6 +142909,9 @@ async def payjoin_ricevi(gettone: str, corpo: str, parametri: dict) -> str:
         # rilascio non uscirebbe piu'
         raise PayjoinNo("unavailable", f"ordine {o['id']}: prezzo sotto "
                                        f"{_fmt_sats(PAYJOIN_PREZZO_MIN_SATS)} sats")
+    if not gia and pausa:
+        raise PayjoinNo("unavailable", f"ordine {o['id']}: chi vende ha un "
+                                       "PayJoin finito al rimborso da poco")
     orig = payjoin_leggi_originale(
         corpo, _sc.address_to_scriptpubkey(o["dove"]).data,
         int(o["importo_sats"]))
@@ -143085,7 +143123,15 @@ async def _payjoin_ronda() -> None:
         con.close()
     for t in aperti:
         try:
-            if await onchain_mempool_tx_c_e(t["proposta_txid"]):
+            # (13 dic 2026, revisione) il PayJoin conta solo CONFERMATO: in
+            # mempool chi compra puo' ancora sostituirlo (RBF), e chi vende
+            # pagherebbe 1.000 sats per un PayJoin mai avvenuto. Finche' e'
+            # in mempool il tentativo resta aperto (la moneta impegnata) e
+            # l'originale non si trasmette: si ripassa al prossimo giro
+            dove_pj = await onchain_mempool_tx_dove(t["proposta_txid"])
+            if dove_pj == "mempool":
+                continue
+            if dove_pj == "blocco":
                 esito = "payjoin"
             elif await onchain_mempool_tx_c_e(t["originale_txid"]):
                 esito = "originale"

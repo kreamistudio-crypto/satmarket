@@ -174000,6 +174000,13 @@ def _prove_payjoin_venditore(src, mini):
            "PAYJOIN_QUOTA_VENDITORE_SATS))" in ric,
            ronda.index('if esito == "payjoin":') < ronda.index("_payjoin_trattieni(con, t)")
            < ronda.index("else:", ronda.index('if esito == "payjoin":'))])
+    prova("il PayJoin conta solo CONFERMATO (in mempool si aspetta, niente "
+          "trattenuta ne' originale), e dopo un PayJoin finito al rimborso chi "
+          "vende resta senza per 30 giorni (13 dic 2026, revisione)", [True] * 4,
+          ['if dove_pj == "mempool":\n                continue' in ronda,
+           'if dove_pj == "blocco":\n                esito = "payjoin"' in ronda,
+           'if payjoin_rimborso_recente(con, o["venditore_id"]):' in link,
+           "if not gia and pausa:" in ric])
     prova("il prezzo minimo del PayJoin e' 1.000 + la polvere, e lo guardano "
           "il link e la porta (13 dic 2026, revisione)", [True] * 3,
           ["PAYJOIN_PREZZO_MIN_SATS = PAYJOIN_QUOTA_VENDITORE_SATS + ONCHAIN_POLVERE" in src,

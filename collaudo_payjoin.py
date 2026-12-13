@@ -77,6 +77,7 @@ def main():
 
     # --- mempool di cartone ------------------------------------------
     MONETE, TX, SPESE, INVIATE = {}, {}, set(), []
+    CONFERMATE = set()   # (13 dic 2026) le transazioni gia' in un blocco
 
     async def utxo_finte(indirizzo):
         return list(MONETE.get(indirizzo, []))
@@ -107,12 +108,16 @@ def main():
     async def tx_finta(txid):
         return txid in TX
 
+    async def dove_finta(txid):
+        return "blocco" if txid in CONFERMATE else "mempool" if txid in TX else ""
+
     SRV.onchain_mempool_utxo = utxo_finte
     SRV.onchain_mempool_tariffa = tariffa_finta
     SRV.onchain_mempool_indirizzo = scheda_vuota
     SRV.onchain_mempool_invia = invia_finta
     SRV.onchain_mempool_moneta = moneta_finta
     SRV.onchain_mempool_tx_c_e = tx_finta
+    SRV.onchain_mempool_tx_dove = dove_finta
 
     con = SRV.db()
     for tg, nome in ((999, "Andrea"), (888, "Alan")):
@@ -375,7 +380,18 @@ def main():
     SPESE.add(f"{'ab' * 32}:1")
     sql("UPDATE payjoin_tentativi SET creato=creato-200 WHERE id=?", t3["id"])
     ronda()
-    prova("la ronda vede il PayJoin in rete: tentativo 'payjoin', la moneta "
+    # (13 dic 2026, revisione) in mempool non basta: chi compra potrebbe
+    # ancora sostituirlo, e chi vende pagherebbe per niente
+    prova("il PayJoin solo in mempool: il tentativo resta aperto, chi vende "
+          "non paga niente, e l'originale non parte",
+          ("proposta", 0, 0),
+          (sql("SELECT esito FROM payjoin_tentativi WHERE id=?", t3["id"])[0]["esito"],
+           ordine(888, d["id"])["quota_ricevente_sats"],
+           sum(1 for x in INVIATE if Transaction.from_string(x).txid().hex()
+               == t3["originale_txid"])))
+    CONFERMATE.add(t3["proposta_txid"])
+    ronda()
+    prova("la ronda vede il PayJoin confermato: tentativo 'payjoin', la moneta "
           "di Barattolo spesa", ("payjoin", "spesa"),
           (sql("SELECT esito FROM payjoin_tentativi WHERE id=?", t3["id"])[0]["esito"],
            sql("SELECT stato FROM payjoin_monete WHERE catena=1")[0]["stato"]))
@@ -448,6 +464,23 @@ def main():
                      e["indirizzo"]["indirizzo"]),
                      importo=e["importo_sats"])).status_code))
     SRV.PAYJOIN_ATTIVO = True
+
+    # ---- 8) il PayJoin finito al rimborso (13 dic 2026, revisione) ----------
+    print("\n[un PayJoin finito al rimborso: 30 giorni senza]")
+    sql("INSERT INTO payjoin_monete(indirizzo, xpub, catena, indice, stato,"
+        " txid, vout, sats, creato) VALUES ('moneta-finta', ?, 1, 999,"
+        " 'viva', ?, 0, 5000, 1)", SRV.onchain_xpub_barattolo()[0], "ee" * 32)
+    f = compra(annunci[6])
+    prova("una moneta pronta e nessun rimborso: il link porta pj=", True,
+          f["payjoin"].startswith("https://"))
+    sql("UPDATE onchain_ordini SET stato='rimborsato' WHERE id=?", d["id"])
+    prova("l'ordine col PayJoin in rete finisce al rimborso (Barattolo ci ha "
+          "rimesso la rete): chi vende non ne riceve altri", "",
+          ordine(999, f["id"])["payjoin"])
+    sql("UPDATE payjoin_tentativi SET creato=creato-?"
+        " WHERE onchain_id=?", 31 * 86400, d["id"])
+    prova("...e dopo 30 giorni si', di nuovo (la pausa ha una fine)", True,
+          ordine(999, f["id"])["payjoin"].startswith("https://"))
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
