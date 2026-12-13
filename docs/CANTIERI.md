@@ -100765,7 +100765,7 @@ commercialista prima di crescere); le prenotazioni dentro le `offerte`
 calendario pubblicato su Nostr con le richieste dentro (dati personali
 sui relay); l'auto-sblocco a fine soggiorno (spento per tutti).
 
-PROVATO. `collaudo_prenotazioni_bnb` (79 prove, server vero su database
+PROVATO. `collaudo_prenotazioni_bnb` (83 prove, server vero su database
 usa-e-getta, notifiche/relay/firma/rimborso di cartone): casa coi servizi
 spenti, porte chiuse (compra, offerta, carrello, la propria), date
 (minimo, ospiti, storte, oltre l'anno, accavallate 409, partenza = arrivo
@@ -100779,7 +100779,7 @@ delle date puro, la leva spenta. Controprove: tolte le notti dalla
 quantita', tolto il limite dei 7 giorni, messo l'ospite in un tag Nostr
 → rosso ogni volta.
 L'AUDIT DI SICUREZZA (chiesto da Andrea, a mente fresca sul codice):
-nove punti, tutti curati e provati nel collaudo (ora 79 prove). (1) Due
+nove punti, tutti curati e provati nel collaudo. (1) Due
 «Paga» insieme coniavano due fatture per una prenotazione: `bnb_lega_ordine`
 confronta l'ordine letto con quello scritto (409). (2) La fattura lunga
 del giroconto ($₿aratto, 4 ore) teneva le notti solo 3 ore: `_bnb_tiene`
@@ -100801,6 +100801,11 @@ l'ordine `locked`). Privacy: sui relay e nel calendario pubblico solo
 date. Notato e NON cambiato: con un soggiorno pagato la casa non si
 modifica fino alla fine (la regola di sempre degli affari in corso):
 il calendario dei giorni chiusi resta libero, il prezzo no.
+L'AVVISO A CHI HA GIA' UNA CASA (Andrea, 13 dic 21:38, testo approvato):
+leva AVVISO_BNB_PRENOTAZIONI, un messaggio del bot una volta sola a chi
+ha annunci attivi in «Soggiorni ed esperienze» nati qui e non ancora a
+notti, un minuto dopo l'avvio, col timbro in `impostazioni` scritto
+prima di mandare (lo stampo dell'avviso dell'estero dell'8 dic).
 DA GUARDARE. Mai provato dal vivo: la pagina (calendario, Ordini, cassa)
 sul telefono; il giro vero del pagamento con $₿aratto su una casa; i
 testi dei solleciti generici dei servizi («la prestazione») su un

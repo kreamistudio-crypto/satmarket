@@ -46939,7 +46939,7 @@ function openDetail(id){
       <div class="prezzo-riga">
         <div class="prezzo-col">
           <div class="detail-price${esa?' esaurito':ferie?' ferie':asta?' asta':gp.motivo==='accordo'?'':lampoAttiva(l)?' lampo':scontoQui(l,1)?' sconto':''}">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).big}</div>
-          <div class="eur-hint">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).small}</div>
+          <div class="eur-hint">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).small}${l.bnbNottiMin > 0 ? ' · <b>a notte</b>' : ''}</div>
           ${esa?`<div class="esaurito-riga"><b>Esaurito</b> — al momento non c'è nessun pezzo disponibile</div>`:''}
           ${ferie?`<div class="ferie-riga">🌴 <b>Il negozio è in ferie</b> — torna ${conArticolo('il', ferieData(l.ferie))}</div>`:''}
           ${!mio && !esa && !ferie ? ferieAvvisoHTML(l.ferieAvviso, l.ferie) : ''}
@@ -51116,7 +51116,9 @@ function bnbStatoGiorno(c, s){
   const d = c.dati, g = bnbG(s);
   if (g < bnbG(d.oggi) || g > bnbG(d.ultimo)) return 'fuori';
   if ((d.occupate || []).includes(s)) return 'presa';
-  if (c.chiusi.has(s)) return 'chiusa';
+  /* a chi viene un giorno chiuso e' una notte non disponibile come le
+     altre: perche' sia chiusa e' affare di chi affitta */
+  if (c.chiusi.has(s)) return c.host ? 'chiusa' : 'presa';
   return 'libera';
 }
 function bnbTocco(s){
@@ -51190,7 +51192,7 @@ function renderCalendarioBnb(){
     <div class="bnb-griglia">${BNB_GIORNI_SETT.map(x => `<span class="bnb-gs">${x}</span>`).join('')}${celle}</div>`;
   if (c.host) {
     box.innerHTML = testa + `
-      <div class="bnb-legenda"><span class="bnb-g libera">·</span> libera <span class="bnb-g chiusa">·</span> chiusa <span class="bnb-g presa">·</span> prenotata</div>
+      <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g chiusa">1</span> chiusa <span class="bnb-g presa">1</span> prenotata</div>
       <div class="hint">Tocca le notti in cui la casa <b>non c'è</b>: nessuno potrà chiederle. Le notti già prenotate restano come sono.</div>
       <button class="btn orange" onclick="salvaChiusiBnb(this)">💾 Salva i giorni chiusi</button>
       <button class="btn ghost" onclick="navIndietro()">Chiudi</button>`;
@@ -51213,7 +51215,7 @@ function renderCalendarioBnb(){
       </div>`;
   }
   box.innerHTML = testa + `
-    <div class="bnb-legenda"><span class="bnb-g libera">·</span> libera <span class="bnb-g presa">·</span> non disponibile</div>
+    <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g presa">1</span> non disponibile</div>
     ${riepilogo}
     <div class="qta-riga" style="margin-top:10px">
       <span class="qta-lab">Ospiti</span>

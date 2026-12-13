@@ -41529,3 +41529,6 @@ da stringhe di Roma), il riquadro «🛏️ Prenotazioni» in Ordini
 notti})` (quantita' ferma, `prenotazione_id` in `corpoConsegna`), il
 pannello `pannelloSoggiorno` nell'ordine. Il link degli avvisi
 `/?prenotazioni=1` ↔ `startapp=prenotazioni` (`apriPrenotazioniDaUrl`).
+L'AVVISO UNA TANTUM `avviso_bnb_prenotazioni` (leva AVVISO_BNB_PRENOTAZIONI,
+timbro `avviso:bnb_prenotazioni`): `destinatari_avviso_bnb` + `testo_avviso_bnb`,
+lo stampo di `avviso_estero_migrato`.

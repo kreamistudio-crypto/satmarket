@@ -50742,6 +50742,12 @@ def _leve_stato():
                          "restano in vetrina, senza calendario. Le "
                          "prenotazioni già pagate vanno avanti — conferma "
                          "dopo la partenza, annullo e dispute come sempre"),
+            _leva("Avviso «il tuo annuncio è nel B&B»",
+                  "AVVISO_BNB_PRENOTAZIONI", AVVISO_BNB_PRENOTAZIONI,
+                  acceso="un messaggio, una volta sola, a chi ha annunci in "
+                         "«Soggiorni ed esperienze» non ancora prenotabili "
+                         "a notti; partito una volta non riparte",
+                  spento="nessun messaggio: lo scopre chi apre Modifica"),
             _leva("Servizi", "SERVIZI_ATTIVI", bool(SERVIZI_ATTIVI),
                   spento="non si pubblicano prestazioni: chi la dichiara "
                          "vede l'annuncio nascere senza modalità, come uno "
@@ -63098,6 +63104,19 @@ try:
     PRENOTAZIONI_BNB = PRENOTAZIONI_BNB is not False
 except ImportError:
     PRENOTAZIONI_BNB = True          # accesa di serie (regola 14 nov 2026)
+# L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
+# messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
+# una volta sola, a chi ha annunci attivi in «Soggiorni ed esperienze»
+# che non si prenotano ancora a notti — la sezione nuova e come accendere
+# il calendario. Testo approvato da Andrea il 13 dic. Parte un minuto
+# dopo l'avvio, mai in collaudo; il timbro in `impostazioni` lo ferma
+# per sempre. Solo un False nel config lo spegne.
+try:
+    from config import AVVISO_BNB_PRENOTAZIONI
+    AVVISO_BNB_PRENOTAZIONI = AVVISO_BNB_PRENOTAZIONI is not False
+except ImportError:
+    AVVISO_BNB_PRENOTAZIONI = True
+TIMBRO_AVVISO_BNB = "avviso:bnb_prenotazioni"
 
 BNB_CATEGORIA = "Buoni ed esperienze"
 BNB_SOTTOCATEGORIA = "soggiorni-esperienze"
@@ -64084,6 +64103,89 @@ async def giro_prenotazioni_bnb():
             await _bnb_nostr_in_pari(p, a, vero)
         except Exception as e:
             print(f"⚠️ Notti su Nostr della prenotazione #{p['id']}: {e}")
+
+
+def destinatari_avviso_bnb(con) -> dict:
+    """{venditore: [(id, titolo), ...]} degli annunci attivi nella
+    sottocategoria delle case, nati qui (Nostr e negozi collegati no: li'
+    comanda la fonte) e non ancora prenotabili a notti. Una SELECT, niente
+    scrive."""
+    fuori = {}
+    for a in con.execute(
+            "SELECT * FROM annunci WHERE stato='attivo' AND categoria=? "
+            "AND sottocategoria=? AND COALESCE(bnb_notti_min,0)=0 "
+            "ORDER BY creato, id", (BNB_CATEGORIA, BNB_SOTTOCATEGORIA)).fetchall():
+        try:
+            if origine_annuncio(a):
+                continue
+        except (KeyError, IndexError):
+            pass
+        fuori.setdefault(a["venditore_id"], []).append((a["id"], a["titolo"]))
+    return fuori
+
+
+def testo_avviso_bnb(titoli: list) -> str:
+    """Il messaggio a UNA persona, coi titoli dei suoi annunci (al piu'
+    tre). Le parole sono di Andrea (13 dic 2026); con piu' annunci cambia
+    solo l'attacco."""
+    nomi = [f"«{html.escape(str(t or '')[:60])}»" for t in titoli[:3]]
+    if len(titoli) > 3:
+        nomi.append(f"altri {len(titoli) - 3}")
+    if len(titoli) == 1:
+        testa = (f"🛏️ <b>Novità per {nomi[0]}</b>: il tuo annuncio adesso "
+                 f"sta in B&Barattolo, la nuova sezione per case e stanze.")
+    else:
+        testa = (f"🛏️ <b>Novità per {', '.join(nomi)}</b>: i tuoi annunci "
+                 f"adesso stanno in B&Barattolo, la nuova sezione per case e "
+                 f"stanze.")
+    return (testa + " Da oggi si può prenotare a notti: chi viene sceglie le "
+            "date dal calendario, tu hai 24 ore per accettare, e i soldi "
+            "restano nel deposito di garanzia fino a dopo la partenza. Per "
+            "accenderlo apri l'annuncio, tocca «Modifica» e spunta «Si "
+            "prenota a notti». Dalla scheda puoi anche chiudere i giorni in "
+            "cui la casa non c'è.")
+
+
+@app.on_event("startup")
+async def avviso_bnb_prenotazioni():
+    """UNA VOLTA SOLA, un minuto dopo l'avvio, come l'avviso dell'estero
+    (`avviso_estero_migrato`): il timbro si scrive PRIMA di mandare, un
+    riavvio a meta' perde qualche avviso e non ne raddoppia nessuno.
+    Mai un errore all'avvio."""
+    if (not AVVISO_BNB_PRENOTAZIONI or not PRENOTAZIONI_BNB
+            or MODALITA_COLLAUDO or PROVA_SOLO_IDS):
+        return
+
+    async def _giro():
+        await asyncio.sleep(60)
+        try:
+            con = db()
+            if con.execute("SELECT 1 FROM impostazioni WHERE chiave=?",
+                           (TIMBRO_AVVISO_BNB,)).fetchone():
+                con.close()
+                return
+            chi = destinatari_avviso_bnb(con)
+            con.execute("INSERT OR IGNORE INTO impostazioni(chiave, valore) "
+                        "VALUES(?,?)", (TIMBRO_AVVISO_BNB, str(int(time.time()))))
+            con.commit()
+            con.close()
+        except Exception as e:
+            print(f"⚠️ Avviso delle prenotazioni del B&B saltato: {e}", flush=True)
+            return
+        mandati = 0
+        for tg_id, righe in chi.items():
+            try:
+                await notifica(tg_id, testo_avviso_bnb([r[1] for r in righe]),
+                               bottone=("Apri l'annuncio",
+                                        link_telegram("annuncio", righe[0][0])))
+                mandati += 1
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
+        print(f"🛏️ Avviso delle prenotazioni del B&B: {mandati} persone, "
+              f"{sum(len(r) for r in chi.values())} annunci", flush=True)
+
+    asyncio.create_task(_giro())
 
 
 # LE NOTTI OCCUPATE SU NOSTR (13 dic 2026, Andrea: «tutto deve andare

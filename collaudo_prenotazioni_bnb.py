@@ -529,6 +529,21 @@ def main():
     alza("...anche sulle prenotazioni", lambda: esegui(SRV.bnb_annulla(2 ** 70)),
          codici=(404,))
 
+    # --- 11. l'avviso a chi ha gia' un annuncio nel B&B --------------------
+    chi(444)
+    vecchio = pubblica({**casa, "titolo": "Stanza a Bologna", "bnb_notti_min": 0})["id"]
+    c3 = SRV.db()
+    dest = SRV.destinatari_avviso_bnb(c3)
+    c3.close()
+    prova("l'avviso va a chi ha una stanza nel B&B senza calendario", [(vecchio, "Stanza a Bologna")],
+          dest.get(444))
+    prova("...e non a chi le notti le ha gia' accese", False, 222 in dest)
+    t = SRV.testo_avviso_bnb(["Stanza <a> Bologna"])
+    prova("...col testo di Andrea, e il titolo passa da html.escape", (True, True, True),
+          ("Si prenota a notti" in t, "&lt;a&gt;" in t, "24 ore per accettare" in t))
+    prova("...in collaudo non parte mai", True,
+          asyncio.run(SRV.avviso_bnb_prenotazioni()) is None)
+
     # --- 3b. il giudice delle date, puro ---------------------------------
     alle = lambda ora: SRV._bnb_ts(oggi.isoformat(), ora)
     alza("arrivo oggi a un'ora dall'arrivo: troppo tardi",
