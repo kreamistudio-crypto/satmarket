@@ -1047,6 +1047,12 @@ GIORNI_COLPO = 7             # cooldown dell'avviso «ha fatto colpo»
 # COSA si vende qui dentro e allunga la permanenza dei sats in
 # cassaforte: si accende con un gesto, guardando il primo giro.
 SERVIZI_ATTIVI = False       # interruttore generale (False = spento)
+# Le prenotazioni del B&Barattolo (13 dic 2026): una casa si prenota a
+# notti dal calendario, chi affitta accetta entro 24 ore, chi prenota
+# paga nel deposito di garanzia e conferma dopo la partenza. Di serie
+# ACCESA e indipendente da SERVIZI_ATTIVI: spenta, le case restano in
+# vetrina senza calendario e non si pagano.
+PRENOTAZIONI_BNB = True
 SERVIZIO_MAX_GIORNI = 60     # quanto lontano puo' stare l'appuntamento
 SERVIZIO_MAX_APERTI = 0      # ordini servizio aperti INSIEME per chi
                              # non ha vendite concluse (0 = spento).

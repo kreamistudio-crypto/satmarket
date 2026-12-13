@@ -3454,6 +3454,10 @@ FRENI = {
     # tocco nuovo e' un messaggio a chi vende. L'indice unico ne tiene
     # gia' uno solo in attesa; questo frena chi rifa' il giro dopo un «no»
     "satispay_pagato": (10, 3600),  # dire «Ho pagato» con Satispay, per persona
+    # (13 dic 2026, audit prenotazioni-bnb) ogni richiesta e' un avviso a
+    # chi affitta e tiene notti per 24 ore: dieci all'ora per persona; i
+    # giorni chiusi trenta all'ora
+    "bnb_richiesta": (10, 3600), "bnb_chiusi": (30, 3600),
     "anteprima": (60, 3600),    # l'anteprima della foto sul server, per persona
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
@@ -15145,6 +15149,56 @@ def init_db():
                     "reazione_utente TEXT NOT NULL DEFAULT ''"):
         try:
             con.execute(f"ALTER TABLE assistenza ADD COLUMN {colonna}")
+        except sqlite3.OperationalError:
+            pass
+    # LE PRENOTAZIONI DEL B&B (13 dic 2026, vedi «LE PRENOTAZIONI DEL
+    # B&B»): una riga per richiesta. La riga dice cosa hanno fatto le
+    # PERSONE (richiesta, accettata, rifiutata, annullata); i tempi e
+    # l'ordine dicono il resto (`_bnb_stato`). Le date sono «AAAA-MM-GG»
+    # di Roma, la partenza esclusa. Il prezzo a notte e' FOTOGRAFATO alla
+    # richiesta: la cassa non applica un rialzo deciso dopo. I timbri
+    # degli avvisi (scaduta, giorno prima, congedo) valgono una volta;
+    # `nostr_id` e' l'evento NIP-52 delle notti occupate.
+    con.execute("""CREATE TABLE IF NOT EXISTS bnb_prenotazioni(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        annuncio_id INTEGER NOT NULL,
+        ospite_id INTEGER NOT NULL,
+        host_id INTEGER NOT NULL,
+        arrivo TEXT NOT NULL,
+        partenza TEXT NOT NULL,
+        notti INTEGER NOT NULL,
+        ospiti INTEGER NOT NULL DEFAULT 1,
+        nota TEXT NOT NULL DEFAULT '',
+        valuta TEXT NOT NULL DEFAULT 'sats',
+        prezzo_notte_sats INTEGER NOT NULL DEFAULT 0,
+        prezzo_notte_valuta REAL NOT NULL DEFAULT 0,
+        stato TEXT NOT NULL DEFAULT 'richiesta',
+        creato INTEGER NOT NULL DEFAULT 0,
+        risposta_entro INTEGER NOT NULL DEFAULT 0,
+        deciso_il INTEGER NOT NULL DEFAULT 0,
+        paga_entro INTEGER NOT NULL DEFAULT 0,
+        annullata_il INTEGER NOT NULL DEFAULT 0,
+        ordine_id INTEGER NOT NULL DEFAULT 0,
+        avvisata_il INTEGER NOT NULL DEFAULT 0,
+        promemoria_il INTEGER NOT NULL DEFAULT 0,
+        congedo_il INTEGER NOT NULL DEFAULT 0,
+        nostr_id TEXT NOT NULL DEFAULT '')""")
+    for indice in ("idx_bnb_annuncio ON bnb_prenotazioni(annuncio_id, partenza)",
+                   "idx_bnb_ospite ON bnb_prenotazioni(ospite_id)",
+                   "idx_bnb_host ON bnb_prenotazioni(host_id)",
+                   "idx_bnb_ordine ON bnb_prenotazioni(ordine_id)"):
+        con.execute(f"CREATE INDEX IF NOT EXISTS {indice}")
+    # ...sulla casa le notti minime, gli ospiti e i giorni chiusi a mano;
+    # sull'ordine l'annullo di chi ha prenotato (il gemello di
+    # `annullato_venditore_il`: il rimborso parla di annullo, non di
+    # disputa, e non conta negli annulli di chi vende)
+    for tabella, colonna in (
+            ("annunci", "bnb_notti_min INTEGER DEFAULT 0"),
+            ("annunci", "bnb_ospiti_max INTEGER DEFAULT 0"),
+            ("annunci", "bnb_chiusi TEXT DEFAULT ''"),
+            ("ordini", "annullato_compratore_il INTEGER DEFAULT 0")):
+        try:
+            con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
             pass
     for tabella in ("ordini", "rimborsi_asta", "pagamenti"):
@@ -28113,7 +28167,10 @@ async def consegna_da_payload(d: dict, valuta: str):
     consegna = d.get("consegna", "")
     if consegna not in MODALITA_CONSEGNA:
         consegna = ""
-    if consegna == "servizio" and not SERVIZI_ATTIVI:
+    # (13 dic 2026) una CASA del B&B e' un servizio per costruzione, con
+    # la sua leva: le prenotazioni non aspettano SERVIZI_ATTIVI
+    if consegna == "servizio" and not SERVIZI_ATTIVI \
+            and not bnb_nel_payload(d):
         # La leva sta QUI e non nei chiamanti: e' il giudice unico dei
         # payload, quindi la spegnitura la ereditano pubblica(), la
         # modifica e l'import CSV senza doversene ricordare. E ricade
@@ -29338,6 +29395,10 @@ def _startapp_da_link(url) -> str:
     # salvadanai sono vuoti», dritti al salvadanaio
     if u == URL_PUBBLICO + "/?sbaratto=1":
         return "sbaratto"
+    # LE PRENOTAZIONI DEL B&B (13 dic 2026): `/?prenotazioni=1` →
+    # `prenotazioni`, il tasto «🛏️ Apri le prenotazioni» dei loro avvisi
+    if u == URL_PUBBLICO + "/?prenotazioni=1":
+        return "prenotazioni"
     # «💬 CONTATTA» (3 dic 2026): `/?contatta=<numero>` → `contatta_<numero>`,
     # il tasto dell'avviso di un messaggio nuovo, dritti alla conversazione
     testa = URL_PUBBLICO + "/?contatta="
@@ -40727,6 +40788,10 @@ CAMPI_VETRINA = (
     # sentinel tecnico, vedi qtaMassimaAnnuncio lato client). 0 = nessun
     # limite, e vale solo se `a.consegna='servizio'`.
     "a.servizio_limite_ordine, "
+    # LA CASA DEL B&B (13 dic 2026): notti minime e ospiti, pubblici come
+    # il prezzo — la scheda li dice prima del calendario, la card dice
+    # «a notte». I giorni chiusi e le notti prese li da' il calendario.
+    "a.bnb_notti_min, a.bnb_ospiti_max, "
     # LA FAMIGLIA (set 2026): chiave, titolo della card e opzioni della
     # variante — pubbliche per natura, sono quel che la scheda mostra
     # nei bottoncini. I numeri della famiglia (quante, da quanto) li
@@ -42715,6 +42780,15 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
                                   d.get("sottocategoria")) \
         or sottocategoria_indovina(categoria_valida(d.get("categoria")),
                                    d["titolo"], d.get("descrizione", ""))
+    # (13 dic 2026) UNA CASA DEL B&B E' UNA SOLA: niente asta, niente
+    # varianti (le sorelle nascerebbero servizi senza calendario) e
+    # niente estrazione. Qui, prima della prima scrittura.
+    if (asta_secondi or varianti or palio) and bnb_da_payload(
+            d, consegna, categoria_valida(d.get("categoria")), sotto)[0]:
+        con.close()
+        raise HTTPException(400, "Una casa del B&B si prenota a notti: "
+                                 "niente asta, varianti o estrazione. Per "
+                                 "più stanze, un annuncio per stanza")
     con.execute(
         "INSERT INTO annunci(venditore_id,titolo,descrizione,categoria,"
         "sottocategoria,"
@@ -42756,6 +42830,13 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
          durata_da_payload(d, consegna),
          servizio_limite_ordine_da_payload(d, consegna)))
     annuncio_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # LA CASA DEL B&B (13 dic 2026): notti minime e ospiti, stesso UPDATE
+    # a parte e stessa transazione — solo per una casa che si prenota
+    notti_bnb, ospiti_bnb = bnb_da_payload(
+        d, consegna, categoria_valida(d.get("categoria")), sotto)
+    if notti_bnb:
+        con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=? "
+                    "WHERE id=?", (notti_bnb, ospiti_bnb, annuncio_id))
     # le domande con un UPDATE a parte e non dentro l'INSERT da 36
     # colonne: stessa transazione (il commit e' sotto), diff piccolo
     if domande:
@@ -45599,6 +45680,11 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _frena("annunci", user["id"])
     d = await leggi_json(req)
+    # (13 dic 2026, audit) UNA CASA RESTA UNA CASA se il payload non ne
+    # parla: un client vecchio, o un form che non mostra la casella,
+    # col servizio spento la trasformava in un annuncio da 999999 pezzi
+    # comprabile senza prenotazione
+    bnb_conserva(d, annuncio_id, user["id"])
     valuta, prezzo_sats, prezzo_eur = await prezzo_da_payload(d)
     (consegna, sped_sats, sped_eur, punto_sats, punto_eur, punto_dich,
      extra_sats, extra_eur, taglia, anche_dig,
@@ -45946,6 +46032,21 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # (8 dic 2026) «solo al locker»: deciso qui sopra, si scrive sempre
     con.execute("UPDATE annunci SET solo_punto=? WHERE id=?",
                 (solo_punto, annuncio_id))
+    # (13 dic 2026) LA CASA DEL B&B: si tocca se il form ne parla, o se
+    # l'annuncio non e' piu' una casa (altra sezione, niente servizio) —
+    # allora torna a zero. Un client di ieri che non manda la chiave non
+    # spegne la casa di nessuno. I giorni chiusi restano: li tocca solo
+    # il calendario.
+    bnb_ora = bnb_da_payload(d, consegna, categoria_valida(d.get("categoria")),
+                             sotto)
+    # (a leva spenta non si tocca niente: l'interruttore d'emergenza non
+    # deve cancellare le case di chi ritocca un annuncio)
+    if PRENOTAZIONI_BNB and ("bnb_notti_min" in d or not (
+            consegna == "servizio"
+            and categoria_valida(d.get("categoria")) == BNB_CATEGORIA
+            and sotto == BNB_SOTTOCATEGORIA)):
+        con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=? "
+                    "WHERE id=?", (bnb_ora[0], bnb_ora[1], annuncio_id))
     # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
     # parla (un client di ieri non lo cancella), e una consegna senza
     # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
@@ -50510,6 +50611,12 @@ def _leve_stato():
                          "commissione non si conterebbe a nostro nome"),
         ]},
         {"gruppo": "📅 Servizi", "voci": [
+            _leva("Prenotazioni del B&B", "PRENOTAZIONI_BNB",
+                  bool(PRENOTAZIONI_BNB),
+                  spento="niente richieste nuove e le case non si pagano: "
+                         "restano in vetrina, senza calendario. Le "
+                         "prenotazioni già pagate vanno avanti — conferma "
+                         "dopo la partenza, annullo e dispute come sempre"),
             _leva("Servizi", "SERVIZI_ATTIVI", bool(SERVIZI_ATTIVI),
                   spento="non si pubblicano prestazioni: chi la dichiara "
                          "vede l'annuncio nascere senza modalità, come uno "
@@ -58540,6 +58647,12 @@ async def fai_offerta(annuncio_id: int, req: Request,
         raise HTTPException(400, "Questo oggetto è all'asta: l'offerta "
                                  "giusta è una puntata 🔨")
     guardia_estrazione(con, a["id"])
+    if e_casa(a):
+        # (13 dic 2026) le notti non si trattano: il prezzo a notte e'
+        # quello del calendario, e la prenotazione lo tiene fermo
+        con.close()
+        raise HTTPException(400, "Una casa del B&B non si tratta: "
+                                 "scegli le date e richiedi di prenotare")
     # Gli importati da Nostr sono trattabili come tutti: il venditore
     # solo-Nostr riceve l'offerta via DM NIP-17 col link all'annuncio,
     # entra col login Nostr e risponde da qui.
@@ -58763,6 +58876,10 @@ async def fai_offerta_carrello(req: Request,
             con.close()
             raise HTTPException(400, f"«{a['titolo'][:40]}» è all'asta: "
                                      f"l'offerta giusta è una puntata 🔨")
+        if e_casa(a):
+            con.close()
+            raise HTTPException(400, "Una casa del B&B non si tratta: "
+                                     "scegli le date e richiedi di prenotare")
     venditori = {a["venditore_id"] for a in tutti.values()}
     if len(venditori) > 1:
         con.close()
@@ -60294,6 +60411,13 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             # link guarda un ordine per volta
             con.close()
             raise HTTPException(400, MSG_ABBONAMENTO_NEL_CARRELLO)
+        if e_casa(a):
+            # (13 dic 2026) una casa del B&B si paga solo dalla sua
+            # prenotazione accettata: notti, date e prezzo fermi la'
+            con.close()
+            raise HTTPException(400, f"«{a['titolo'][:40]}» è una casa: "
+                                     f"si prenota dal calendario, fuori "
+                                     f"dal carrello")
     venditori = {a["venditore_id"] for a in tutti.values()}
     if len(venditori) > 1:
         con.close()
@@ -61753,6 +61877,7 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
     # Lo stesso tetto per-ordine di compra, stesso testo (il patto
     # «preventivo == compra al sat» vale anche sull'errore).
     if (a["consegna"] == "servizio" and a["servizio_limite_ordine"]
+            and not e_casa(a)
             and richiesti > a["servizio_limite_ordine"]):
         con.close()
         raise HTTPException(400, f"Per questo servizio il massimo per "
@@ -62287,6 +62412,13 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
             # link guarda un ordine per volta
             con.close()
             raise HTTPException(400, MSG_ABBONAMENTO_NEL_CARRELLO)
+        if e_casa(a):
+            # (13 dic 2026) una casa del B&B si paga solo dalla sua
+            # prenotazione accettata: notti, date e prezzo fermi la'
+            con.close()
+            raise HTTPException(400, f"«{a['titolo'][:40]}» è una casa: "
+                                     f"si prenota dal calendario, fuori "
+                                     f"dal carrello")
     venditori = {a["venditore_id"] for a in tutti.values()}
     if len(venditori) > 1:
         con.close()
@@ -62746,6 +62878,1095 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
             "righe": righe}
 
 
+# ---------- LE PRENOTAZIONI DEL B&B (13 dic 2026) -------------------
+# Cantiere «prenotazioni B&Barattolo», Andrea: «un sistema di
+# prenotazione proprio, dall'inizio fino alla fine». Una CASA e' un
+# annuncio della sezione B&B (Buoni ed esperienze › Soggiorni ed
+# esperienze) con `bnb_notti_min` > 0: il prezzo dell'annuncio e' per
+# UNA notte, `bnb_ospiti_max` dice quante persone dormono, `bnb_chiusi`
+# i giorni che chi affitta ha chiuso a mano.
+# LA STRADA, dall'inizio alla fine (piano approvato da Andrea il 13 dic):
+#   1. chi cerca sceglie arrivo, partenza e ospiti → «Richiedi di
+#      prenotare» (`bnb_prenotazioni`, stato 'richiesta'): le notti
+#      restano tenute per BNB_RISPOSTA_ORE;
+#   2. chi affitta accetta o rifiuta; accettata, chi prenota ha
+#      BNB_PAGA_ORE per pagare, e le notti restano tenute;
+#   3. si paga con la cassa di SEMPRE (sats o euro con $₿aratto): un
+#      ordine 'servizio' con quantita' = notti e l'appuntamento GIA'
+#      concordato alla PARTENZA — cosi' timer, solleciti, «Tutto ok» e
+#      disputa dei servizi valgono da soli, e partono dalla fine del
+#      soggiorno (decisione 1 dei servizi: a sbloccare e' solo chi ha
+#      comprato). NESSUNO STATO NUOVO dell'ordine (regola ferrea 4);
+#   4. annullo: gratis prima del pagamento; pagata, rimborso intero fino
+#      a BNB_ANNULLO_GIORNI prima dell'arrivo, poi no (una regola uguale
+#      per tutti). Chi affitta annulla dall'ordine, come oggi, e il
+#      rimborso e' sempre intero.
+# I SOLDI STANNO NEL DEPOSITO DI GARANZIA (scelta di Andrea sulla card,
+# 13 dic 2026, contro il pagamento diretto): il nodo legale del
+# sostituto d'imposta si guarda col commercialista prima di crescere.
+# LO STATO VERO SI DERIVA, NON SI SCRIVE DUE VOLTE: la riga dice cosa
+# hanno fatto le persone (richiesta, accettata, rifiutata, annullata), i
+# tempi la fanno scadere da soli (`_bnb_stato`), e quel che i soldi
+# hanno fatto lo dice l'ORDINE. Una notte e' occupata se una richiesta
+# viva, un'accettata nei tempi o un ordine pagato la tengono
+# (`_bnb_notti_occupate`): un pagamento arrivato tardi occupa lo stesso.
+try:
+    from config import PRENOTAZIONI_BNB
+    if not isinstance(PRENOTAZIONI_BNB, bool):
+        print("[bnb] PRENOTAZIONI_BNB non e' True/False: le prenotazioni "
+              "restano accese")
+    PRENOTAZIONI_BNB = PRENOTAZIONI_BNB is not False
+except ImportError:
+    PRENOTAZIONI_BNB = True          # accesa di serie (regola 14 nov 2026)
+
+BNB_CATEGORIA = "Buoni ed esperienze"
+BNB_SOTTOCATEGORIA = "soggiorni-esperienze"
+BNB_RISPOSTA_ORE = 24       # chi affitta risponde entro un giorno
+BNB_PAGA_ORE = 24           # chi prenota paga entro un giorno dall'ok
+BNB_ANNULLO_GIORNI = 7      # rimborso intero fino a 7 giorni prima
+BNB_GIORNI_AVANTI = 365     # si prenota fino a un anno avanti
+BNB_MAX_NOTTI = 90          # un soggiorno sta in tre mesi
+BNB_MAX_OSPITI = 30
+BNB_MAX_CHIUSI = 400        # i giorni chiusi a mano, tutti insieme
+BNB_MAX_NOTA = 300
+# LE RICHIESTE APERTE DI UNA PERSONA (la difesa del calendario): ogni
+# richiesta tiene delle notti per un giorno, quindi senza un tetto uno
+# solo potrebbe chiudere tutte le case di Barattolo con cento tocchi.
+# Una per casa, tre in tutto.
+BNB_MAX_APERTE = 3
+BNB_ORA_ARRIVO = "15:00"
+BNB_ORA_PARTENZA = "10:00"
+# il preavviso minimo di un arrivo in giornata: chi affitta deve fare in
+# tempo a rispondere e chi prenota a pagare, entrambi prima dell'arrivo
+BNB_PREAVVISO_ORE = 3
+# (audit) la pausa prima di richiedere di nuovo la stessa casa: un giorno
+# dopo un «no» di chi affitta, un'ora dopo il proprio annullo
+BNB_PAUSA_RIFIUTO_S = 24 * 3600
+BNB_PAUSA_ANNULLO_S = 3600
+# Gli stati dell'ORDINE che tengono le notti: soldi entrati e non resi.
+BNB_ORDINE_TIENE = ("locked", "dispute", "shipped", "delivered",
+                    "confirmed", "released", "return_pending",
+                    "return_shipped")
+# Un ordine 'creato' tiene le notti finche' la sua fattura puo' ancora
+# essere pagata: la vita della fattura di sempre (15 minuti) con largo
+# margine, e il giroconto di $₿aratto che dura di piu'.
+BNB_CREATO_TIENE_S = 3 * 3600
+
+
+def e_casa(a) -> bool:
+    """L'annuncio e' una casa del B&B che si prenota a notti? E' un FATTO
+    dell'annuncio, e vale anche a leva spenta: e' la leva a decidere se
+    si prenota, non se la casa e' una casa (spenta, non la si compra
+    proprio — mai come un servizio qualunque, senza date)."""
+    try:
+        return int(_campo_annuncio(a, "bnb_notti_min", 0) or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def bnb_conserva(d: dict, annuncio_id: int, user_id: int) -> None:
+    """In `modifica_annuncio`, PRIMA del giudice della consegna: se
+    l'annuncio e' una casa e il payload non dice niente delle notti, le
+    regole di prima entrano nel payload (l'assenza CONSERVA, il patto
+    dello stock). Solo se il payload resta un servizio: una strada nuova
+    scelta apposta (ritiro, spedizione) e' un cambio voluto."""
+    if not isinstance(d, dict) or "bnb_notti_min" in d \
+            or d.get("consegna") != "servizio":
+        return
+    con = db()
+    try:
+        a = con.execute("SELECT bnb_notti_min, bnb_ospiti_max FROM annunci "
+                        "WHERE id=? AND venditore_id=?",
+                        (int(annuncio_id), int(user_id))).fetchone()
+    except (OverflowError, sqlite3.Error):
+        a = None
+    finally:
+        con.close()
+    if a and int(a["bnb_notti_min"] or 0) > 0:
+        d["bnb_notti_min"] = int(a["bnb_notti_min"])
+        d["bnb_ospiti_max"] = int(a["bnb_ospiti_max"] or 1)
+
+
+def bnb_nel_payload(d: dict) -> bool:
+    """Il form chiede una casa che si prenota? Serve a `consegna_da_
+    payload`, che a SERVIZI_ATTIVI spento normalizza il servizio a '':
+    una casa e' un servizio per costruzione, e la sua leva e' questa."""
+    try:
+        notti = int(d.get("bnb_notti_min") or 0)
+    except (TypeError, ValueError):
+        notti = 0
+    return bool(PRENOTAZIONI_BNB and notti > 0
+                and d.get("categoria") == BNB_CATEGORIA
+                and d.get("sottocategoria") == BNB_SOTTOCATEGORIA)
+
+
+def bnb_da_payload(d: dict, consegna: str, categoria: str,
+                   sotto: str) -> tuple:
+    """(notti minime, ospiti massimi) da scrivere sull'annuncio. (0, 0)
+    fuori dalla sezione, fuori dal servizio o a leva spenta: e' la forma
+    di `servizio_limite_ordine_da_payload` — un valore storto si lima,
+    mai un 400 (il client guida chi pubblica, il server tollera)."""
+    if not (PRENOTAZIONI_BNB and consegna == "servizio"
+            and categoria == BNB_CATEGORIA and sotto == BNB_SOTTOCATEGORIA):
+        return 0, 0
+    try:
+        notti = int(d.get("bnb_notti_min") or 0)
+    except (TypeError, ValueError):
+        notti = 0
+    if notti <= 0:
+        return 0, 0
+    try:
+        ospiti = int(d.get("bnb_ospiti_max") or 0)
+    except (TypeError, ValueError):
+        ospiti = 0
+    return (min(notti, BNB_MAX_NOTTI),
+            max(1, min(ospiti or 2, BNB_MAX_OSPITI)))
+
+
+def _bnb_data(testo):
+    """«AAAA-MM-GG» → date, o None. Rigida: niente orari, niente altro."""
+    from datetime import date
+    s = str(testo or "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return None
+    try:
+        return date.fromisoformat(s)
+    except ValueError:
+        return None
+
+
+def _bnb_oggi(adesso: int):
+    """Il giorno di oggi A ROMA (il server vive in UTC): l'ora di Roma la
+    dice `_epoch_roma`, che non ha bisogno di tzdata."""
+    from datetime import datetime, timedelta, timezone
+    utc = datetime.fromtimestamp(int(adesso), timezone.utc)
+    giorno = utc.date()
+    mezzodi = int(datetime(giorno.year, giorno.month, giorno.day, 12,
+                           tzinfo=timezone.utc).timestamp())
+    scarto = mezzodi - (_epoch_roma(f"{giorno.isoformat()} 12:00") or mezzodi)
+    return (utc + timedelta(seconds=scarto)).date()
+
+
+def _bnb_alle(ts: int) -> str:
+    """«giovedì 4 settembre alle 18:30», IN ORA DI ROMA anche su un
+    server in UTC (lo scarto lo dice `_epoch_roma`, come in `_bnb_oggi`)."""
+    from datetime import datetime, timedelta, timezone
+    utc = datetime.fromtimestamp(int(ts), timezone.utc)
+    g = utc.date()
+    mezzodi = int(datetime(g.year, g.month, g.day, 12,
+                           tzinfo=timezone.utc).timestamp())
+    roma = utc + timedelta(seconds=mezzodi - (
+        _epoch_roma(f"{g.isoformat()} 12:00") or mezzodi))
+    return (f"{GIORNI_IT[roma.weekday()]} {roma.day} "
+            f"{MESI_IT[roma.month - 1]} alle {roma.strftime('%H:%M')}")
+
+
+def _bnb_notti(arrivo, partenza) -> list:
+    """Le notti di un soggiorno, come date «AAAA-MM-GG»: dall'arrivo
+    (compreso) alla partenza (esclusa) — la notte e' quella che comincia
+    quel giorno. PURA."""
+    from datetime import timedelta
+    a, p = _bnb_data(arrivo), _bnb_data(partenza)
+    if not a or not p or p <= a:
+        return []
+    return [(a + timedelta(days=i)).isoformat()
+            for i in range((p - a).days)]
+
+
+def bnb_controlla_date(arrivo, partenza, ospiti, notti_min: int,
+                       ospiti_max: int, adesso: int) -> list:
+    """IL GIUDICE DELLE DATE DI UNA RICHIESTA, puro: le notti, o un 400
+    con la frase per chi prenota. Il calendario del client fa gia' tutto
+    questo; qui sta la cintura per il body scritto a mano."""
+    a, p = _bnb_data(arrivo), _bnb_data(partenza)
+    if not a or not p:
+        raise HTTPException(400, "Scegli il giorno di arrivo e quello di "
+                                 "partenza")
+    if p <= a:
+        raise HTTPException(400, "La partenza viene dopo l'arrivo")
+    oggi = _bnb_oggi(adesso)
+    if a < oggi:
+        raise HTTPException(400, "L'arrivo è nel passato: scegli un altro "
+                                 "giorno")
+    # per OGGI serve il tempo di rispondere e di pagare prima dell'ora
+    # d'arrivo: sotto le BNB_PREAVVISO_ORE si sceglie da domani
+    if a == oggi and _bnb_ts(a.isoformat(), BNB_ORA_ARRIVO) - adesso \
+            < BNB_PREAVVISO_ORE * 3600:
+        raise HTTPException(400, "Per oggi è troppo tardi: scegli un "
+                                 "arrivo da domani")
+    if (a - oggi).days > BNB_GIORNI_AVANTI:
+        raise HTTPException(400, f"Si prenota fino a {BNB_GIORNI_AVANTI} "
+                                 f"giorni avanti")
+    notti = (p - a).days
+    if notti < max(1, notti_min):
+        raise HTTPException(400, f"Questa casa si prenota per almeno "
+                                 f"{notti_min} nott{'e' if notti_min == 1 else 'i'}")
+    if notti > BNB_MAX_NOTTI:
+        raise HTTPException(400, f"Un soggiorno dura al massimo "
+                                 f"{BNB_MAX_NOTTI} notti")
+    try:
+        n = int(ospiti)
+    except (TypeError, ValueError):
+        n = 0
+    if isinstance(ospiti, bool) or n < 1:
+        raise HTTPException(400, "Quante persone siete?")
+    if n > max(1, ospiti_max or 1):
+        raise HTTPException(400, f"Questa casa ospita al massimo "
+                                 f"{ospiti_max} person{'a' if ospiti_max == 1 else 'e'}")
+    return _bnb_notti(arrivo, partenza)
+
+
+def bnb_chiusi_da_payload(giorni, adesso: int) -> str:
+    """I giorni chiusi a mano: una lista di «AAAA-MM-GG», tenuti solo da
+    ieri a un anno avanti, senza doppioni e in ordine. 400 sopra il tetto
+    (e' un'azione dell'host, che deve sapere che non e' passata)."""
+    if not isinstance(giorni, list):
+        raise HTTPException(400, "Giorni non leggibili")
+    from datetime import timedelta
+    oggi = _bnb_oggi(adesso)
+    tenuti = set()
+    for g in giorni:
+        d = _bnb_data(g)
+        if d and oggi - timedelta(days=1) <= d <= oggi + timedelta(
+                days=BNB_GIORNI_AVANTI + 1):
+            tenuti.add(d.isoformat())
+    if len(tenuti) > BNB_MAX_CHIUSI:
+        raise HTTPException(400, f"Al massimo {BNB_MAX_CHIUSI} giorni chiusi")
+    return ",".join(sorted(tenuti))
+
+
+def _bnb_chiusi_letti(a) -> list:
+    testo = str(_campo_annuncio(a, "bnb_chiusi", "") or "")
+    return [g for g in testo.split(",") if _bnb_data(g)]
+
+
+def _bnb_stato(p, ordine_stato: str, adesso: int) -> str:
+    """LO STATO VERO di una prenotazione, dalla riga e dal suo ordine.
+    PURA. I soldi vincono su tutto: un ordine pagato e' 'pagata' anche
+    se la riga dice 'annullata' (un pagamento arrivato tardi), e un
+    ordine reso e' 'rimborsata'. Poi i tempi."""
+    os_ = ordine_stato or ""
+    if os_ == "released":
+        return "conclusa"
+    if os_ in ("refund", "refunded"):
+        return "rimborsata"
+    if os_ in BNB_ORDINE_TIENE:
+        return "pagata"
+    stato = p["stato"]
+    if stato == "richiesta" and int(p["risposta_entro"] or 0) <= adesso:
+        return "scaduta"
+    if stato == "accettata" and int(p["paga_entro"] or 0) <= adesso:
+        return "scaduta"
+    return stato
+
+
+def _bnb_tiene(p, ordine_stato: str, ordine_creato: int, adesso: int) -> bool:
+    """Questa prenotazione tiene le sue notti adesso? PURA."""
+    vero = _bnb_stato(p, ordine_stato, adesso)
+    if vero in ("pagata", "conclusa"):
+        return True
+    if vero in ("richiesta", "accettata"):
+        return True
+    # scaduta per i tempi, ma con una fattura che puo' ancora arrivare:
+    # meglio tenere un'ora in piu' che vendere due volte la stessa notte
+    # ...e la fattura LUNGA del giroconto ($₿aratto, 4 ore: `fattura_scade`)
+    # finche' vive, piu' un margine: la stessa vita che conta `_riservati`
+    scade = int((p.get("ordine_scade") if isinstance(p, dict) else 0) or 0)
+    return bool(ordine_stato == "creato" and p["stato"] == "accettata"
+                and (int(ordine_creato or 0) > adesso - BNB_CREATO_TIENE_S
+                     or scade > adesso - 900))
+
+
+def _bnb_righe(con, where: str, par: tuple) -> list:
+    """Le prenotazioni con lo stato e il momento del loro ordine."""
+    return [dict(r) for r in con.execute(
+        "SELECT p.*, COALESCE(o.stato,'') AS ordine_stato, "
+        "COALESCE(o.creato,0) AS ordine_creato, "
+        "COALESCE(o.fattura_scade,0) AS ordine_scade "
+        "FROM bnb_prenotazioni p LEFT JOIN ordini o ON o.id=p.ordine_id "
+        f"WHERE {where}", par)]
+
+
+def _bnb_notti_occupate(con, annuncio_id: int, adesso: int,
+                        salvo: int = 0) -> set:
+    """Le notti gia' tenute su questa casa (le prenotazioni, NON i giorni
+    chiusi), tranne quelle della prenotazione `salvo`."""
+    occupate = set()
+    oggi = _bnb_oggi(adesso).isoformat()
+    for p in _bnb_righe(con, "p.annuncio_id=? AND p.partenza>?",
+                        (annuncio_id, oggi)):
+        if p["id"] == salvo:
+            continue
+        if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"], adesso):
+            occupate.update(_bnb_notti(p["arrivo"], p["partenza"]))
+    return occupate
+
+
+def _bnb_annuncio(con, annuncio_id: int):
+    return con.execute("SELECT * FROM annunci WHERE id=?",
+                       (annuncio_id,)).fetchone()
+
+
+def _bnb_prezzo(a) -> tuple:
+    """La fotografia del prezzo a notte: (valuta, sats, cifra in valuta)."""
+    return (a["valuta"] or "sats", int(a["prezzo_sats"] or 0),
+            float(a["prezzo_eur"] or 0))
+
+
+def _bnb_ts(giorno: str, ora: str) -> int:
+    """L'ora di arrivo o di partenza di un giorno, in ora di Roma."""
+    return int(_epoch_roma(f"{giorno} {ora}") or 0)
+
+
+def _bnb_vista(p: dict, adesso: int, a=None) -> dict:
+    """Una prenotazione come la legge la pagina: niente id di chi non e'
+    la controparte, niente nota a chi non e' l'host o l'ospite stesso
+    (la chiamano solo per loro)."""
+    vero = _bnb_stato(p, p.get("ordine_stato", ""), adesso)
+    oggi = _bnb_oggi(adesso)
+    arrivo = _bnb_data(p["arrivo"])
+    giorni_all_arrivo = (arrivo - oggi).days if arrivo else 0
+    out = {
+        "id": p["id"], "annuncio_id": p["annuncio_id"],
+        "arrivo": p["arrivo"], "partenza": p["partenza"],
+        "notti": p["notti"], "ospiti": p["ospiti"],
+        "nota": p["nota"] or "", "stato": vero,
+        "risposta_entro": int(p["risposta_entro"] or 0),
+        "paga_entro": int(p["paga_entro"] or 0),
+        "ordine_id": int(p["ordine_id"] or 0),
+        "valuta": p["valuta"], "prezzo_notte_sats": p["prezzo_notte_sats"],
+        "prezzo_notte_valuta": p["prezzo_notte_valuta"],
+        "ora_arrivo": BNB_ORA_ARRIVO, "ora_partenza": BNB_ORA_PARTENZA,
+        # il rimborso intero vale fino a BNB_ANNULLO_GIORNI prima: la
+        # pagina lo dice prima del tocco, il server lo rigiudica
+        "rimborsabile": (vero == "pagata" and p.get("ordine_stato") == "locked"
+                         and giorni_all_arrivo >= BNB_ANNULLO_GIORNI),
+        "giorni_all_arrivo": giorni_all_arrivo,
+    }
+    if a is not None:
+        out["titolo"] = a["titolo"]
+        out["foto"] = a["foto"] or ""
+        out["zona"] = a["zona"] or ""
+    return out
+
+
+async def _bnb_avvisa(tg_id: int, testo: str):
+    """Gli avvisi delle prenotazioni portano dritti a «Ordini», dove
+    stanno le richieste. Fail-open come ogni avviso."""
+    try:
+        await notifica(tg_id, testo, ("🛏️ Apri le prenotazioni",
+                                      f"{URL_PUBBLICO}/?prenotazioni=1"))
+    except Exception as e:
+        print(f"⚠️ Avviso di prenotazione non partito: {e}")
+
+
+def _bnb_entro(adesso: int, ore: int, arrivo: str) -> int:
+    """La scadenza di una risposta o di un pagamento: `ore` da adesso, ma
+    mai oltre l'ora d'arrivo — una richiesta per domani non puo' restare
+    aperta fino a dopodomani tenendo notti gia' passate."""
+    return min(adesso + ore * 3600,
+               _bnb_ts(arrivo, BNB_ORA_ARRIVO) or adesso + ore * 3600)
+
+
+def _bnb_quando(giorno: str) -> str:
+    """«sabato 3 gennaio» da «2027-01-03», per gli avvisi."""
+    d = _bnb_data(giorno)
+    if not d:
+        return giorno
+    giorni = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì",
+              "sabato", "domenica")
+    mesi = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+            "luglio", "agosto", "settembre", "ottobre", "novembre",
+            "dicembre")
+    return f"{giorni[d.weekday()]} {d.day} {mesi[d.month - 1]}"
+
+
+def _bnb_soggiorno_testo(p) -> str:
+    n, o = int(p["notti"]), int(p["ospiti"])
+    return (f"dal {_bnb_quando(p['arrivo'])} al {_bnb_quando(p['partenza'])}"
+            f" ({n} nott{'e' if n == 1 else 'i'}, {o} "
+            f"person{'a' if o == 1 else 'e'})")
+
+
+def _bnb_id_ok(n: int):
+    """(audit) Un id dal percorso fuori dagli interi di SQLite fa
+    OverflowError dentro la query, cioe' un 500: qui e' un 404 pulito."""
+    if not 0 < int(n) < 2 ** 62:
+        raise HTTPException(404, "Non trovato")
+
+
+@app.get("/api/bnb/{annuncio_id}/calendario")
+def bnb_calendario(annuncio_id: int):
+    """Il calendario di una casa, per chiunque la guardi: le notti gia'
+    tenute e i giorni chiusi (nessun dato di chi ha prenotato), i
+    minimi e i massimi, la finestra prenotabile."""
+    _bnb_id_ok(annuncio_id)
+    adesso = int(time.time())
+    con = db()
+    try:
+        a = _bnb_annuncio(con, annuncio_id)
+        if not a or not e_casa(a) or a["stato"] not in ("attivo", "venduto"):
+            raise HTTPException(404, "Casa non trovata")
+        occupate = _bnb_notti_occupate(con, annuncio_id, adesso)
+    finally:
+        con.close()
+    oggi = _bnb_oggi(adesso)
+    from datetime import timedelta
+    return {"attivo": bool(PRENOTAZIONI_BNB),
+            "notti_min": int(a["bnb_notti_min"]),
+            "ospiti_max": int(a["bnb_ospiti_max"] or 1),
+            "max_notti": BNB_MAX_NOTTI,
+            "occupate": sorted(occupate),
+            "chiusi": _bnb_chiusi_letti(a),
+            "oggi": oggi.isoformat(),
+            "ultimo": (oggi + timedelta(days=BNB_GIORNI_AVANTI)).isoformat(),
+            "ora_arrivo": BNB_ORA_ARRIVO, "ora_partenza": BNB_ORA_PARTENZA,
+            "risposta_ore": BNB_RISPOSTA_ORE, "paga_ore": BNB_PAGA_ORE,
+            "annullo_giorni": BNB_ANNULLO_GIORNI}
+
+
+@app.post("/api/bnb/{annuncio_id}/chiusi")
+async def bnb_chiudi_giorni(annuncio_id: int, req: Request,
+                            x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """Chi affitta chiude (o riapre) dei giorni a mano: la lista intera,
+    che sostituisce quella di prima. Le notti gia' prenotate non si
+    toccano: chiudere un giorno ferma solo le richieste nuove."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _bnb_id_ok(annuncio_id)
+    _frena("bnb_chiusi", user["id"])
+    d = await leggi_json(req)
+    giorni = bnb_chiusi_da_payload(d.get("giorni"), int(time.time()))
+    con = db()
+    try:
+        a = _bnb_annuncio(con, annuncio_id)
+        if not a or a["venditore_id"] != user["id"] or not e_casa(a):
+            raise HTTPException(404, "Casa non trovata")
+        con.execute("UPDATE annunci SET bnb_chiusi=? WHERE id=?",
+                    (giorni, annuncio_id))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "chiusi": [g for g in giorni.split(",") if g]}
+
+
+@app.post("/api/bnb/{annuncio_id}/richiesta")
+async def bnb_richiedi(annuncio_id: int, req: Request,
+                       x_tg_init_data: str = Header(""),
+                       barattolo_sessione: str = Cookie("")):
+    """«Richiedi di prenotare»: le date, gli ospiti e due righe per chi
+    affitta. Le notti restano tenute finche' chi affitta risponde."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not PRENOTAZIONI_BNB:
+        raise HTTPException(400, "Le prenotazioni sono ferme per qualche "
+                                 "ora: riprova più tardi")
+    _bnb_id_ok(annuncio_id)
+    _frena("bnb_richiesta", user["id"])
+    d = await leggi_json(req)
+    nota = " ".join(str(d.get("nota") or "").split())[:BNB_MAX_NOTA]
+    adesso = int(time.time())
+    con = db()
+    try:
+        a = _bnb_annuncio(con, annuncio_id)
+        if not a or not e_casa(a) or a["stato"] != "attivo":
+            raise HTTPException(404, "Questa casa non si prenota più")
+        if a["venditore_id"] == user["id"]:
+            raise HTTPException(400, "Non puoi prenotare la tua stessa casa")
+        guardia_ferie(con, a["venditore_id"])
+        notti = bnb_controlla_date(d.get("arrivo"), d.get("partenza"),
+                                   d.get("ospiti"), int(a["bnb_notti_min"]),
+                                   int(a["bnb_ospiti_max"] or 1), adesso)
+        # le richieste aperte di questa persona (la difesa del calendario)
+        mie = [p for p in _bnb_righe(con, "p.ospite_id=? AND p.stato IN "
+                                          "('richiesta','accettata')",
+                                     (user["id"],))
+               if _bnb_stato(p, p["ordine_stato"], adesso)
+               in ("richiesta", "accettata")]
+        if any(p["annuncio_id"] == annuncio_id for p in mie):
+            raise HTTPException(409, "Hai già una richiesta aperta per "
+                                     "questa casa: la trovi in Ordini")
+        # (audit) dopo un «no» di chi affitta, o un proprio annullo, la
+        # stessa casa non si richiede subito: niente giostra di avvisi
+        # ne' notti tenute di nuovo per altre 24 ore
+        if con.execute(
+                "SELECT 1 FROM bnb_prenotazioni WHERE annuncio_id=? AND "
+                "ospite_id=? AND ((stato='rifiutata' AND deciso_il>?) OR "
+                "(stato='annullata' AND annullata_il>?)) LIMIT 1",
+                (annuncio_id, user["id"], adesso - BNB_PAUSA_RIFIUTO_S,
+                 adesso - BNB_PAUSA_ANNULLO_S)).fetchone():
+            raise HTTPException(409, "Hai appena chiesto questa casa: "
+                                     "riprova più tardi, o scegline un'altra")
+        if len(mie) >= BNB_MAX_APERTE:
+            raise HTTPException(409, f"Hai già {BNB_MAX_APERTE} richieste "
+                                     f"aperte: aspetta una risposta o "
+                                     f"annullane una in Ordini")
+        # LE NOTTI LIBERE, rilette QUI e scritte senza await in mezzo: nel
+        # server mono-processo il blocco e' atomico (il patto anti-doppione
+        # di pubblica e delle offerte)
+        presi = set(notti) & (_bnb_notti_occupate(con, annuncio_id, adesso)
+                              | set(_bnb_chiusi_letti(a)))
+        if presi:
+            raise HTTPException(409, "Alcune di queste notti non sono "
+                                     "libere: scegli altre date")
+        valuta, sats, cifra = _bnb_prezzo(a)
+        cur = con.execute(
+            "INSERT INTO bnb_prenotazioni(annuncio_id,ospite_id,host_id,"
+            "arrivo,partenza,notti,ospiti,nota,valuta,prezzo_notte_sats,"
+            "prezzo_notte_valuta,stato,creato,risposta_entro) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,'richiesta',?,?)",
+            (annuncio_id, user["id"], a["venditore_id"], d["arrivo"],
+             d["partenza"], len(notti), int(d["ospiti"]), nota, valuta,
+             sats, cifra, adesso, _bnb_entro(adesso, BNB_RISPOSTA_ORE,
+                                             d["arrivo"])))
+        pid = cur.lastrowid
+        con.commit()
+        p = _bnb_righe(con, "p.id=?", (pid,))[0]
+    finally:
+        con.close()
+    titolo = html.escape((a["titolo"] or "")[:60])
+    await _bnb_avvisa(a["venditore_id"],
+        f"🛏️ <b>Nuova richiesta per «{titolo}»</b>\n"
+        f"{_bnb_soggiorno_testo(p)}."
+        + ("\nC'è un messaggio per te: lo leggi nella richiesta."
+           if nota else "")
+        + f"\nAccetta o rifiuta entro {_bnb_alle(p['risposta_entro'])}: "
+          f"intanto quelle notti restano tenute.")
+    return {"ok": True, "prenotazione": _bnb_vista(p, adesso, a)}
+
+
+@app.get("/api/bnb/prenotazioni")
+def bnb_mie(x_tg_init_data: str = Header(""),
+            barattolo_sessione: str = Cookie("")):
+    """Le prenotazioni di chi guarda, dalle due parti: quelle che ha
+    chiesto (`mie`) e quelle sulle sue case (`ricevute`). Solo le vive e
+    le ultime chiuse: lo storico vero sono gli ordini."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    from datetime import timedelta
+    adesso = int(time.time())
+    limite = adesso - 14 * 86400
+    con = db()
+    try:
+        # (audit) anche quelle chieste da piu' di 14 giorni ma col
+        # soggiorno non ancora finito: una casa prenotata a marzo in
+        # dicembre deve restare in vista fino a marzo
+        righe = _bnb_righe(con, "(p.ospite_id=? OR p.host_id=?) AND "
+                                "(p.creato>? OR p.partenza>=?) "
+                                "ORDER BY p.id DESC LIMIT 100",
+                           (user["id"], user["id"], limite,
+                            (_bnb_oggi(adesso) - timedelta(days=14)).isoformat()))
+        annunci = {}
+        for p in righe:
+            if p["annuncio_id"] not in annunci:
+                annunci[p["annuncio_id"]] = _bnb_annuncio(con, p["annuncio_id"])
+        # il NOME dell'altra parte (solo il nome: la card intera sta
+        # nell'ordine, quando c'e')
+        volti = _volti_persone(con, sorted(
+            {p[k] for p in righe for k in ("ospite_id", "host_id")}
+            - {user["id"]}), adesso)
+    finally:
+        con.close()
+    mie, ricevute = [], []
+    for p in righe:
+        a = annunci.get(p["annuncio_id"])
+        v = _bnb_vista(p, adesso, a)
+        altro = p["host_id"] if p["ospite_id"] == user["id"] else p["ospite_id"]
+        v["chi"] = (volti.get(int(altro)) or {}).get("nome") or ""
+        if p["ospite_id"] == user["id"]:
+            mie.append(v)
+        else:
+            ricevute.append(v)
+    return {"mie": mie, "ricevute": ricevute, "attivo": bool(PRENOTAZIONI_BNB)}
+
+
+def _bnb_mia(con, pid: int, user_id: int, ruolo: str):
+    """La prenotazione `pid`, se chi chiede e' l'host ('host') o l'ospite
+    ('ospite'); altrimenti 404 — chi non c'entra non impara nemmeno che
+    esiste."""
+    try:
+        _bnb_id_ok(pid)
+    except HTTPException:
+        con.close()
+        raise
+    righe = _bnb_righe(con, "p.id=?", (pid,))
+    if not righe:
+        raise HTTPException(404, "Prenotazione non trovata")
+    p = righe[0]
+    chi = p["host_id"] if ruolo == "host" else p["ospite_id"]
+    if chi != user_id:
+        raise HTTPException(404, "Prenotazione non trovata")
+    return p
+
+
+@app.post("/api/bnb/prenotazioni/{pid}/accetta")
+async def bnb_accetta(pid: int, x_tg_init_data: str = Header(""),
+                      barattolo_sessione: str = Cookie("")):
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        p = _bnb_mia(con, pid, user["id"], "host")
+        if _bnb_stato(p, p["ordine_stato"], adesso) != "richiesta":
+            raise HTTPException(409, "Questa richiesta non aspetta più una "
+                                     "risposta: ricarica")
+        a = _bnb_annuncio(con, p["annuncio_id"])
+        if not a or not e_casa(a) or a["stato"] != "attivo":
+            raise HTTPException(400, "La casa non è più in vetrina: "
+                                     "rimettila prima di accettare")
+        guardia_ferie(con, user["id"])
+        # (audit) chi ha ALZATO il prezzo dopo la richiesta non la accetta
+        # per poi lasciarla morire alla cassa (che lo rifiuta): lo sa subito
+        valuta, sats, cifra = _bnb_prezzo(a)
+        if valuta != p["valuta"] or (
+                sats > int(p["prezzo_notte_sats"] or 0) if valuta == "sats"
+                else cifra > float(p["prezzo_notte_valuta"] or 0) + 1e-9):
+            raise HTTPException(409, "Hai cambiato il prezzo a notte dopo "
+                                     "questa richiesta: rimettilo com'era "
+                                     "per accettarla, o rifiutala")
+        # le notti si rileggono: in teoria nessun altro le puo' tenere
+        # (la richiesta le teneva), ma un ordine pagato tardi su una
+        # prenotazione scaduta si'. Senza await fino al commit.
+        if set(_bnb_notti(p["arrivo"], p["partenza"])) & \
+                _bnb_notti_occupate(con, p["annuncio_id"], adesso, salvo=pid):
+            raise HTTPException(409, "Nel frattempo alcune di queste notti "
+                                     "sono state prenotate: rifiuta la "
+                                     "richiesta")
+        cur = con.execute(
+            "UPDATE bnb_prenotazioni SET stato='accettata', deciso_il=?, "
+            "paga_entro=? WHERE id=? AND stato='richiesta'",
+            (adesso, _bnb_entro(adesso, BNB_PAGA_ORE, p["arrivo"]), pid))
+        if cur.rowcount != 1:
+            raise HTTPException(409, "La richiesta è cambiata proprio "
+                                     "adesso: ricarica")
+        con.commit()
+        p = _bnb_righe(con, "p.id=?", (pid,))[0]
+    finally:
+        con.close()
+    titolo = html.escape((a["titolo"] or "")[:60])
+    await _bnb_avvisa(p["ospite_id"],
+        f"✅ <b>Prenotazione accettata: «{titolo}»</b>\n"
+        f"{_bnb_soggiorno_testo(p)}.\nPaga entro {_bnb_alle(p['paga_entro'])}, "
+        f"in sats o in euro con $₿aratto: i soldi restano nel deposito di "
+        f"garanzia fino alla fine del soggiorno.")
+    return {"ok": True, "prenotazione": _bnb_vista(p, adesso, a)}
+
+
+@app.post("/api/bnb/prenotazioni/{pid}/rifiuta")
+async def bnb_rifiuta(pid: int, x_tg_init_data: str = Header(""),
+                      barattolo_sessione: str = Cookie("")):
+    """Chi affitta dice di no: a una richiesta, o a un'accettata non
+    ancora pagata. Pagata, si annulla dall'ordine (rimborso intero)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        p = _bnb_mia(con, pid, user["id"], "host")
+        vero = _bnb_stato(p, p["ordine_stato"], adesso)
+        if vero not in ("richiesta", "accettata") or p["ordine_stato"] == "creato":
+            raise HTTPException(409, "Questa prenotazione non si può più "
+                                     "rifiutare da qui: se è pagata, "
+                                     "annullala dall'ordine")
+        cur = con.execute(
+            "UPDATE bnb_prenotazioni SET stato='rifiutata', deciso_il=?, "
+            "avvisata_il=? WHERE id=? AND stato IN ('richiesta','accettata')",
+            (adesso, adesso, pid))
+        if cur.rowcount != 1:
+            raise HTTPException(409, "La prenotazione è cambiata proprio "
+                                     "adesso: ricarica")
+        con.commit()
+        a = _bnb_annuncio(con, p["annuncio_id"])
+    finally:
+        con.close()
+    titolo = html.escape(((a["titolo"] if a else "") or "")[:60])
+    await _bnb_avvisa(p["ospite_id"],
+        f"✖️ <b>«{titolo}»: chi affitta non può ospitarti</b> "
+        f"{_bnb_soggiorno_testo(p)}. Non hai pagato niente. Puoi provare "
+        f"altre date o un'altra casa nel B&B.")
+    return {"ok": True}
+
+
+@app.post("/api/bnb/prenotazioni/{pid}/annulla")
+async def bnb_annulla(pid: int, x_tg_init_data: str = Header(""),
+                      barattolo_sessione: str = Cookie("")):
+    """Chi prenota annulla. Prima del pagamento: gratis, sempre. Pagata:
+    rimborso intero fino a BNB_ANNULLO_GIORNI prima dell'arrivo, poi
+    no — e il no lo dice il server, che rigiudica i giorni a Roma."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        p = _bnb_mia(con, pid, user["id"], "ospite")
+        vero = _bnb_stato(p, p["ordine_stato"], adesso)
+        a = _bnb_annuncio(con, p["annuncio_id"])
+        o = (con.execute("SELECT * FROM ordini WHERE id=?",
+                         (p["ordine_id"],)).fetchone()
+             if p["ordine_id"] else None)
+    finally:
+        con.close()
+    titolo = html.escape(((a["titolo"] if a else "") or "")[:60])
+    if vero in ("richiesta", "accettata"):
+        # UNA FATTURA GIA' CONIATA MUORE CON LA LITURGIA DI SEMPRE: e'
+        # `annulla_ordine` a guardare se e' stata pagata, a fermarsi se
+        # gli euro di $₿aratto sono gia' per strada e a liberare il
+        # salvadanaio. Se dice di no, la prenotazione resta com'e'.
+        if o and o["stato"] == "creato":
+            await annulla_ordine(o["id"], x_tg_init_data, barattolo_sessione)
+        con = db()
+        try:
+            # la liturgia ha detto si': l'ordine non e' piu' 'creato'. Se
+            # in mezzo fosse atterrato un pagamento, la prenotazione e'
+            # PAGATA e non si annulla da questa porta
+            if o:
+                ora = con.execute("SELECT stato FROM ordini WHERE id=?",
+                                  (o["id"],)).fetchone()
+                if ora and ora["stato"] in BNB_ORDINE_TIENE:
+                    raise HTTPException(409, "Il pagamento è arrivato "
+                                             "proprio adesso: ricarica")
+        except HTTPException:
+            con.close()
+            raise
+        try:
+            cur = con.execute(
+                "UPDATE bnb_prenotazioni SET stato='annullata', "
+                "annullata_il=?, avvisata_il=? WHERE id=? AND stato IN "
+                "('richiesta','accettata')", (adesso, adesso, pid))
+            con.commit()
+        finally:
+            con.close()
+        if cur.rowcount != 1:
+            raise HTTPException(409, "La prenotazione è cambiata proprio "
+                                     "adesso: ricarica")
+        if vero == "accettata":
+            await _bnb_avvisa(p["host_id"],
+                f"✖️ <b>«{titolo}»: chi aveva prenotato ha annullato</b> "
+                f"{_bnb_soggiorno_testo(p)} prima di pagare. Le notti "
+                f"sono di nuovo libere.")
+        return {"ok": True, "stato": "annullata"}
+    if vero != "pagata" or not o:
+        raise HTTPException(409, "Questa prenotazione non si può più "
+                                 "annullare")
+    if o["stato"] != "locked":
+        raise HTTPException(409, "Su questa prenotazione c'è una disputa o "
+                                 "un pagamento in corso: scrivi ai "
+                                 "moderatori")
+    arrivo = _bnb_data(p["arrivo"])
+    if not arrivo or (arrivo - _bnb_oggi(adesso)).days < BNB_ANNULLO_GIORNI:
+        raise HTTPException(400, f"Mancano meno di {BNB_ANNULLO_GIORNI} "
+                                 f"giorni all'arrivo: il rimborso non c'è "
+                                 f"più. Scrivi a chi affitta nella chat "
+                                 f"dell'ordine")
+    if _in_pagamento(o) or o["payout_stato"]:
+        raise HTTPException(409, "Su questo ordine c'è già un pagamento in "
+                                 "corso: scrivi ai moderatori")
+    # IL CAS NEL LUCCHETTO DELL'ORDINE, come l'annullo di chi vende: una
+    # conferma o un annullo di chi affitta nello stesso istante si
+    # mettono in fila e trovano gia' 'refund'
+    async with _lucchetti_ordine[o["id"]]:
+        con = db()
+        try:
+            cur = con.execute(
+                "UPDATE ordini SET stato='refund', annullato_compratore_il=?, "
+                "aggiornato=? WHERE id=? AND stato='locked' "
+                "AND COALESCE(payout_stato,'')=''", (adesso, adesso, o["id"]))
+            if cur.rowcount == 1:
+                con.execute("UPDATE bnb_prenotazioni SET stato='annullata', "
+                            "annullata_il=? WHERE id=?", (adesso, pid))
+            con.commit()
+        finally:
+            con.close()
+    if cur.rowcount != 1:
+        raise HTTPException(409, "L'ordine è cambiato proprio adesso: "
+                                 "ricarica e riprova")
+    # L'AVVISO A CHI HA ANNULLATO PARTE SUBITO E SEMPRE, prima di provare
+    # a pagare (la regola di annulla_vendita): se il rimborso aspetta un
+    # metodo, lui deve sapere dove sceglierlo
+    await notifica_ordine(
+        o["compratore_id"], o["id"],
+        f"✖️ <b>Hai annullato la prenotazione «{titolo}»</b>. I tuoi "
+        f"<b>{_fmt_sats(o['prezzo_sats'])} sats</b> tornano per intero: se "
+        f"hai un Lightning address arrivano da soli, altrimenti apri "
+        f"l'ordine nella Mini App e scegli come riceverli.")
+    await _bnb_avvisa(p["host_id"],
+        f"✖️ <b>«{titolo}»: chi aveva prenotato ha annullato</b> "
+        f"{_bnb_soggiorno_testo(p)}, più di {BNB_ANNULLO_GIORNI} giorni "
+        f"prima dell'arrivo: i sats tornano a lui per intero e le notti "
+        f"sono di nuovo libere.")
+    esito = await _rimborsa_compratore(o["id"])
+    return {"ok": True, "stato": esito.get("stato", "refund"),
+            "rimborso": esito}
+
+
+def bnb_per_compra(con, d: dict, user: dict, a) -> dict | None:
+    """LA PORTA DELLA CASSA PER UNA CASA, in `compra`. Una casa si paga
+    SOLO da una prenotazione accettata, mia, su questa casa e nei tempi;
+    torna la riga (notti e date le comanda lei, mai il client). Tutto il
+    resto passa: None. Chiude la connessione sul rifiuto, il patto delle
+    guardie di `compra`."""
+    pid = d.get("prenotazione_id")
+    if not e_casa(a):
+        if pid:
+            con.close()
+            raise HTTPException(400, "Questo annuncio non si prenota")
+        return None
+    if not PRENOTAZIONI_BNB:
+        con.close()
+        raise HTTPException(400, "Le prenotazioni sono ferme per qualche "
+                                 "ora: riprova più tardi")
+    if not pid or isinstance(pid, bool):
+        con.close()
+        raise HTTPException(400, "Una casa si prenota dal calendario: "
+                                 "scegli le date nella scheda")
+    if d.get("metodo") == "onchain" or d.get("offerta_id"):
+        con.close()
+        raise HTTPException(400, "Una prenotazione si paga in Lightning o "
+                                 "in euro con $₿aratto")
+    try:
+        righe = _bnb_righe(con, "p.id=? AND p.ospite_id=? AND p.annuncio_id=?",
+                           (int(pid), user["id"], a["id"]))
+    except (TypeError, ValueError, OverflowError):
+        righe = []
+    adesso = int(time.time())
+    if not righe or _bnb_stato(righe[0], righe[0]["ordine_stato"],
+                                 adesso) != "accettata":
+        con.close()
+        raise HTTPException(400, "Questa prenotazione non si può pagare: "
+                                 "è scaduta o non è stata accettata")
+    p = righe[0]
+    # IL PREZZO E' QUELLO DELLA RICHIESTA: se chi affitta lo ha ALZATO
+    # dopo, la cassa non lo applica di nascosto. Abbassato, si paga meno.
+    valuta, sats, cifra = _bnb_prezzo(a)
+    if valuta != p["valuta"] or (sats > int(p["prezzo_notte_sats"] or 0)
+                                 if valuta == "sats"
+                                 else cifra > float(p["prezzo_notte_valuta"] or 0) + 1e-9):
+        con.close()
+        raise HTTPException(409, "Il prezzo a notte è cambiato dopo la tua "
+                                 "richiesta: scrivi a chi affitta, o "
+                                 "richiedi di nuovo")
+    return p
+
+
+def bnb_lega_ordine(con, p: dict, ordine_id: int):
+    """L'ordine appena nato porta l'appuntamento GIA' CONCORDATO alla
+    PARTENZA (la fine del soggiorno: da li' partono il «Tutto ok» e i
+    solleciti dei servizi) e la prenotazione porta l'ordine. Stessa
+    transazione di `compra`, niente await."""
+    ora = _bnb_righe(con, "p.id=?", (p["id"],))
+    if not ora or ora[0]["stato"] != "accettata":
+        raise HTTPException(409, "La prenotazione è stata annullata "
+                                 "proprio adesso")
+    # (13 dic 2026, audit) DUE «PAGA» INSIEME: tutti e due leggono la
+    # prenotazione senza ordine, coniano la fattura e arrivano qui. Il
+    # primo lega il suo; il secondo trova un ordine che non e' quello
+    # che aveva letto e si ferma — una prenotazione, una fattura viva
+    if int(ora[0]["ordine_id"] or 0) != int(p["ordine_id"] or 0):
+        raise HTTPException(409, "C'è già un pagamento in corso per questa "
+                                 "prenotazione: ricarica gli Ordini")
+    if ora[0]["ordine_stato"] in BNB_ORDINE_TIENE:
+        raise HTTPException(409, "Questa prenotazione risulta già pagata: "
+                                 "la trovi nei tuoi Ordini")
+    adesso = int(time.time())
+    partenza = _bnb_ts(p["partenza"], BNB_ORA_PARTENZA)
+    con.execute("UPDATE ordini SET appuntamento_il=?, "
+                "appuntamento_proposto_il=?, appuntamento_confermato_il=?, "
+                "appuntamento_proposte=1, appuntamento_mosso_il=? WHERE id=?",
+                (partenza, adesso, adesso, adesso, ordine_id))
+    con.execute("UPDATE bnb_prenotazioni SET ordine_id=? WHERE id=?",
+                (ordine_id, p["id"]))
+
+
+def bnb_di_ordine(con, ordine_id: int):
+    """La prenotazione dietro un ordine, o None."""
+    righe = _bnb_righe(con, "p.ordine_id=?", (int(ordine_id or 0),))
+    return righe[0] if righe else None
+
+
+def bnb_di_ordini(con, righe: list) -> None:
+    """Attacca `prenotazione` (la vista) agli ordini che sono un
+    soggiorno: una query per tutta la lista. Le righe sono gia' solo
+    quelle di cui chi chiede e' parte (o un moderatore)."""
+    ids = [int(r["id"]) for r in righe if r.get("consegna_scelta") == "servizio"]
+    if not ids:
+        return
+    seg = ",".join("?" * len(ids))
+    adesso = int(time.time())
+    for p in _bnb_righe(con, f"p.ordine_id IN ({seg})", tuple(ids)):
+        for r in righe:
+            if r["id"] == p["ordine_id"]:
+                r["prenotazione"] = _bnb_vista(p, adesso)
+
+
+def bnb_hai_venduto(ordine_id: int) -> str:
+    """«Hai venduto» di una prenotazione pagata: le date al posto di
+    «spedisci». '' se l'ordine non e' una prenotazione."""
+    con = db()
+    try:
+        p = bnb_di_ordine(con, ordine_id)
+    finally:
+        con.close()
+    if not p:
+        return ""
+    return (f"🔒 <b>Prenotazione pagata!</b> {_bnb_soggiorno_testo(p)}. "
+            f"I sats sono nel deposito di garanzia e arrivano a te quando "
+            f"l'ospite conferma, dopo la partenza. Orari e indicazioni: "
+            f"scriviglieli nella chat dell'ordine.")
+
+
+def bnb_coda_ricevuta(ordine_id: int) -> str:
+    """La coda della ricevuta di chi ha prenotato, o ''."""
+    con = db()
+    try:
+        p = bnb_di_ordine(con, ordine_id)
+    finally:
+        con.close()
+    if not p:
+        return ""
+    return (f"il soggiorno è {_bnb_soggiorno_testo(p)}. Dopo la partenza "
+            f"conferma che è andato tutto bene e i sats vanno a chi "
+            f"affitta. Puoi annullare con rimborso intero fino a "
+            f"{BNB_ANNULLO_GIORNI} giorni prima dell'arrivo.")
+
+
+async def giro_prenotazioni_bnb():
+    """Il battito delle prenotazioni (ogni 10 minuti, nel giro dei
+    solleciti): avvisa chi resta senza risposta, ricorda l'arrivo il
+    giorno prima e il «Tutto ok» il giorno della partenza, e tiene in
+    pari le notti occupate su Nostr. Solo parole e pubblicazioni: qui i
+    sats non si muovono mai. Ogni avviso ha il suo timbro (una volta)."""
+    adesso = int(time.time())
+    oggi = _bnb_oggi(adesso)
+    from datetime import timedelta
+    domani = (oggi + timedelta(days=1)).isoformat()
+    con = db()
+    try:
+        righe = _bnb_righe(
+            con, "p.partenza>=? AND (p.avvisata_il=0 OR p.nostr_id!='' "
+                 "OR p.ordine_id>0)", ((oggi - timedelta(days=3)).isoformat(),))
+        annunci = {}
+        for p in righe:
+            if p["annuncio_id"] not in annunci:
+                annunci[p["annuncio_id"]] = _bnb_annuncio(con, p["annuncio_id"])
+    finally:
+        con.close()
+    for p in righe:
+        a = annunci.get(p["annuncio_id"])
+        titolo = html.escape(((a["titolo"] if a else "") or "")[:60])
+        vero = _bnb_stato(p, p["ordine_stato"], adesso)
+        timbro = None
+        try:
+            if (vero == "scaduta" and not p["avvisata_il"]
+                    and not _bnb_tiene(p, p["ordine_stato"],
+                                       p["ordine_creato"], adesso)):
+                # (con una fattura ancora viva si aspetta: se arriva il
+                # pagamento, la prenotazione e' pagata e non scaduta)
+                timbro = "avvisata_il"
+                if p["stato"] == "richiesta":
+                    await _bnb_avvisa(p["ospite_id"],
+                        f"⌛ <b>«{titolo}»: nessuna risposta</b> alla tua "
+                        f"richiesta {_bnb_soggiorno_testo(p)}. Non hai pagato "
+                        f"niente: prova altre date o un'altra casa.")
+                else:
+                    await _bnb_avvisa(p["host_id"],
+                        f"⌛ <b>«{titolo}»: la prenotazione non è stata "
+                        f"pagata</b> in tempo. Le notti "
+                        f"{_bnb_soggiorno_testo(p)} sono di nuovo libere.")
+            elif (vero == "pagata" and p["ordine_stato"] == "locked"
+                  and p["arrivo"] == domani and not p["promemoria_il"]):
+                timbro = "promemoria_il"
+                for chi in (p["ospite_id"], p["host_id"]):
+                    await notifica_ordine(chi, p["ordine_id"],
+                        f"🧳 <b>Domani si arriva: «{titolo}»</b>\n"
+                        f"{_bnb_soggiorno_testo(p)}, arrivo dalle "
+                        f"{BNB_ORA_ARRIVO}. Orari e indicazioni nella chat "
+                        f"dell'ordine.")
+            elif (vero == "pagata" and p["ordine_stato"] == "locked"
+                  and p["partenza"] <= oggi.isoformat()
+                  and _bnb_ts(p["partenza"], BNB_ORA_PARTENZA) <= adesso
+                  and not p["congedo_il"]):
+                timbro = "congedo_il"
+                await notifica_ordine(p["ospite_id"], p["ordine_id"],
+                    f"🏡 <b>Com'è andato il soggiorno a «{titolo}»?</b>\n"
+                    f"Se è andato tutto bene, apri l'ordine e tocca «Tutto "
+                    f"ok»: i sats vanno a chi ti ha ospitato. Se qualcosa "
+                    f"non andava, dall'ordine puoi aprire una disputa.")
+        except Exception as e:
+            print(f"⚠️ Avviso di prenotazione #{p['id']} saltato: {e}")
+        if timbro:
+            con = db()
+            try:
+                con.execute(f"UPDATE bnb_prenotazioni SET {timbro}=? "
+                            f"WHERE id=?", (adesso, p["id"]))
+                con.commit()
+            finally:
+                con.close()
+        # LE NOTTI OCCUPATE SU NOSTR: pagata → nasce l'evento, rimborsata
+        # o annullata → la cancellazione. L'errore di un relay non ferma
+        # il giro: si riprova al battito dopo, il timbro e' l'id.
+        try:
+            await _bnb_nostr_in_pari(p, a, vero)
+        except Exception as e:
+            print(f"⚠️ Notti su Nostr della prenotazione #{p['id']}: {e}")
+
+
+# LE NOTTI OCCUPATE SU NOSTR (13 dic 2026, Andrea: «tutto deve andare
+# anche su Nostr, le stanze»). La casa va in piazza come ogni annuncio
+# (NIP-99, kind 30402, col prezzo «a notte» e i tag del B&B: vedi
+# `tag_commercio`), e ogni soggiorno PAGATO come un evento di calendario
+# a date (NIP-52, kind 31922) firmato da Barattolo: «Occupato», le date,
+# e il legame `a` alla casa. MAI chi ha prenotato, la nota o gli ospiti:
+# sui relay vanno solo le notti, che il calendario mostra gia' a tutti.
+# Una prenotazione rimborsata o annullata ritira il suo evento (NIP-09).
+def evento_notti_occupate(p, a) -> dict:
+    tags = [["d", f"barattolo-bnb-{int(p['id'])}"],
+            ["title", f"Occupato — {str(a['titolo'] or '')[:80]}"],
+            ["start", str(p["arrivo"])],
+            # NIP-52: la fine di un evento a date e' ESCLUSA, come la
+            # partenza (la notte del giorno di partenza e' libera)
+            ["end", str(p["partenza"])],
+            # la casa e' l'evento di chi l'ha FIRMATO: la piattaforma,
+            # o chi vende se l'ha firmato lui (`nostr_autore`)
+            ["a", f"30402:{_campo_annuncio(a, 'nostr_autore', '') or _NOSTR[1]}"
+                  f":barattolo-{int(a['id'])}"],
+            ["t", "bnb"], ["t", "barattolo"], tag_client()]
+    if a["zona"]:
+        tags.append(["location", a["zona"]])
+    return firma_evento(31922, tags,
+                        "Notti già prenotate su Barattolo 🫙 "
+                        f"{URL_PUBBLICO}/annuncio/{int(a['id'])}")
+
+
+async def _bnb_nostr_in_pari(p, a, vero: str):
+    if not _NOSTR or a is None:
+        return
+    # solo se la casa e' davvero in piazza (ha il suo evento), e non e'
+    # un annuncio importato dai relay: quello e' di chi l'ha scritto
+    deve = vero in ("pagata", "conclusa") and e_casa(a) \
+        and not a["contatto_nostr"] and bool(a["nostr_event_id"])
+    if deve and not p["nostr_id"]:
+        ev = evento_notti_occupate(p, a)
+        if await _spedisci_ai_relay(ev):
+            con = db()
+            try:
+                con.execute("UPDATE bnb_prenotazioni SET nostr_id=? WHERE id=?",
+                            (ev["id"], p["id"]))
+                con.commit()
+            finally:
+                con.close()
+    elif not deve and p["nostr_id"] and vero in ("rimborsata", "annullata",
+                                                  "scaduta", "rifiutata"):
+        lapide = firma_evento(5, [
+            ["e", p["nostr_id"]],
+            ["a", f"31922:{_NOSTR[1]}:barattolo-bnb-{int(p['id'])}"],
+            ["k", "31922"]], "Prenotazione annullata su Barattolo")
+        if await _spedisci_ai_relay(lapide):
+            con = db()
+            try:
+                con.execute("UPDATE bnb_prenotazioni SET nostr_id='' "
+                            "WHERE id=?", (p["id"],))
+                con.commit()
+            finally:
+                con.close()
+
+
+
 @app.post("/api/orders")
 async def compra(req: Request, x_tg_init_data: str = Header(""),
                                barattolo_sessione: str = Cookie("")):
@@ -62865,6 +64086,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # abbassato dopo (la stessa asimmetria delle ferie, decisione di
     # Andrea gia' in vigore altrove in questa rotta).
     if (a["consegna"] == "servizio" and a["servizio_limite_ordine"]
+            and not e_casa(a)
             and richiesti > a["servizio_limite_ordine"]):
         con.close()
         raise HTTPException(400, f"Per questo servizio il massimo per "
@@ -62909,6 +64131,14 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                   else "ritiro" if "ritiro" in disponibili
                   else "servizio" if "servizio" in disponibili
                   else "digitale")
+
+    # LA CASA DEL B&B (13 dic 2026): si paga SOLO da una prenotazione
+    # accettata, e le notti e la strada le comanda lei, mai il client.
+    # Sta PRIMA della ripresa, che confronta quantita' e strada.
+    pren = bnb_per_compra(con, d, user, a)
+    if pren:
+        richiesti = int(pren["notti"])
+        scelta = "servizio"
 
     # LA PORTA DELLA ZONA (set 2026): una zona lasciata vuota dal
     # venditore vuol dire «li' non spedisco», e chi ha la destinazione
@@ -63207,6 +64437,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             viva = scade - int(time.time()) >= GIROCONTO_RIPRESA_MIN_S
         else:
             viva = mio["creato"] >= int(time.time()) - RIPRESA_INVOICE_S
+        # LA CASA (13 dic 2026): si ripresenta solo la fattura di QUESTA
+        # prenotazione — una di prima, per altre date con le stesse
+        # notti, direbbe un soggiorno che non e' piu' questo
+        if pren:
+            stessa = stessa and int(pren["ordine_id"] or 0) == mio["id"]
         if stessa and viva and mio["invoice"]:
             # L'INDIRIZZO NON ENTRA NEL CONFRONTO QUI SOPRA, e non e'
             # una svista: Fernet non e' deterministico (IV casuale a
@@ -63733,7 +64968,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # tetto lo lascia): sennò il Lightning resta, con l'avviso. Dal 9 dic
     # 2026 anche con l'offerta accettata e il codice sconto, che on-chain
     # ora si pagano (cantiere offerta-onchain): la cifra e' quella pattuita.
-    if onchain_ammesso(user["id"]):
+    # (13 dic 2026) Una PRENOTAZIONE no: si paga in Lightning o con
+    # $₿aratto (il 2-di-3 non sa tenere un soggiorno), anche sopra soglia
+    if onchain_ammesso(user["id"]) and not pren:
         cambio_ora = cambio_noto_ora()
         if (onchain_solo(totale, cambio_ora)
                 and not _onchain_porta_chiusa(user["id"], a["venditore_id"])[0]
@@ -63930,6 +65167,17 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # i giorni di spedizione promessi (10 dic 2026): quelli che chi
     # compra ha letto nella scheda. Stessa transazione, niente await.
     _timbra_giorni_spedizione(con, ordine_id)
+    # LA PRENOTAZIONE DEL B&B (13 dic 2026): riletta qui, dopo gli await
+    # della fattura — chi prenota puo' averla annullata nel frattempo, o
+    # un'altra scheda puo' averla gia' pagata — poi l'appuntamento alla
+    # partenza e il legame. Stessa transazione, niente await.
+    if pren:
+        try:
+            bnb_lega_ordine(con, pren, ordine_id)
+        except HTTPException:
+            con.rollback()
+            con.close()
+            raise
     # il pagamento in sospeso (3 dic 2026): stessa transazione, niente await
     globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     # LA CONFERMA DELL'INDIRIZZO (13 ott 2026): un UPDATE sulla riga
@@ -65020,6 +66268,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # «segna l'ordine come spedito», e l'ordine dev'essere a un tocco.
     # L'ABBONAMENTO (20 nov 2026) ha i suoi avvisi, nel giro del link:
     # «spedisci» e «il deposito aspetta il pacco» qui direbbero il falso
+    # LA CASA DEL B&B (13 dic 2026): niente «spedisci», le date del
+    # soggiorno. Da `globals()` come i fratelli: un banco che ritaglia
+    # questa funzione da' il messaggio di sempre
+    msg_bnb = globals().get("bnb_hai_venduto", lambda _i: "")(ordine_id)
+    if msg_bnb:
+        msg = msg_bnb + riga_premio_pagato(premio_pagato, "venditore")
     if not canale_abbo:
         await notifica_ordine(o["venditore_id"], ordine_id, msg,
                        (BOTTONE_ORDINE_VENDUTO,
@@ -65049,10 +66303,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
                           bool(o["indirizzo_il"]),
                           o["zona_sped"], o["paese_sped"],
                           o["domestico_sped"])
+    coda = globals().get("bnb_coda_ricevuta", lambda _i: "")(ordine_id) or coda
     if pagato_euro:
         # la coda e' quella di sempre, a frase intera e senza sats
         coda = (coda[:1].upper() + coda[1:]).replace(
-            "e i sats vanno a lui", "e il pagamento va a lui")
+            "e i sats vanno a lui", "e il pagamento va a lui").replace(
+            "i sats vanno a chi affitta", "il pagamento va a chi affitta")
     if not canale_abbo:
         await notifica_ordine(o["compratore_id"], ordine_id,
                        (f"✅ <b>Gli euro sono arrivati:</b> «{titolo}» è "
@@ -65361,6 +66617,13 @@ async def proponi_appuntamento(ordine_id: int, req: Request,
     if o["consegna_scelta"] != "servizio":
         con.close()
         raise HTTPException(400, "Questo ordine non è un servizio")
+    if bnb_di_ordine(con, ordine_id):
+        # (13 dic 2026) le date di un soggiorno le ha fissate la
+        # prenotazione: spostare la partenza sposterebbe il conto alla
+        # rovescia del «Tutto ok», e quello e' un accordo di due
+        con.close()
+        raise HTTPException(400, "Le date di un soggiorno non si spostano "
+                                 "da qui: accordatevi in chat")
     if o["appuntamento_il"] == quando:
         # niente da fare: non si conta una proposta che non cambia
         # niente, e non si azzera una conferma gia' data
@@ -72827,6 +74090,12 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["servizio_leve"] = {
         "attivi": bool(SERVIZI_ATTIVI),
         "max_giorni": SERVIZIO_MAX_GIORNI}
+    # ...e quella delle PRENOTAZIONI DEL B&B (13 dic 2026), per i campi
+    # della casa nel form e i limiti del calendario
+    profilo["bnb_leve"] = {
+        "attivo": bool(PRENOTAZIONI_BNB),
+        "max_notti": BNB_MAX_NOTTI, "max_ospiti": BNB_MAX_OSPITI,
+        "giorni_avanti": BNB_GIORNI_AVANTI}
     # ...e quella dello SWAP (16 ott 2026): decide il vestito della
     # quarta cella della nav (Aste o Swap) e se la pagina «Swap» si
     # raggiunge. Solo qui e non nella busta di vetrina: lo swap e' degli
@@ -108327,6 +109596,14 @@ def evento_annuncio(a: dict, status: str) -> dict:
     # numero, com'e' giusto; il «da» lo legge la persona nel content.
     if (a.get("varianti_n") or 0) > 1:
         prezzo_txt = f"da {prezzo_txt}"
+    # LA CASA DEL B&B (13 dic 2026): il prezzo e' a notte. NIP-99 ha la
+    # frequenza come quarto pezzo del tag price, e il suo vocabolario
+    # e' hour/day/week/month/year: «day» e' la notte dei client che la
+    # leggono. Le notti occupate escono a parte (kind 31922, NIP-52).
+    casa = globals().get("e_casa", lambda _a: False)(a)   # (ritagli delle prove)
+    if casa:
+        prezzo_tag = prezzo_tag + ["day"]
+        prezzo_txt = f"{prezzo_txt} a notte"
     tags = [["d", f"barattolo-{a['id']}"],
             ["title", a["titolo"]],
             ["summary", (a["descrizione"] or a["titolo"])[:200]],
@@ -108355,6 +109632,12 @@ def evento_annuncio(a: dict, status: str) -> dict:
     # testo finche' non si tocca. Lo stesso giudice delle card.
     if annuncio_per_adulti(a):
         tags.append(["content-warning", ADULTI_MOTIVO_NOSTR])
+    if casa:
+        # l'hashtag della piazza delle case, e le due regole del
+        # calendario come tag (inventati da noi: scritti anche in chiaro)
+        tags.append(["t", "bnb"])
+        tags.append(["min_nights", str(int(a.get("bnb_notti_min") or 1))])
+        tags.append(["max_guests", str(int(a.get("bnb_ospiti_max") or 1))])
     for url in _foto_url_nostr(a.get("foto", "")):
         tags.append(["image", url])
     # La consegna ANCHE nel content, non solo nei tag qui sopra: i tag
@@ -108392,6 +109675,16 @@ def evento_annuncio(a: dict, status: str) -> dict:
     # Solo se >1: il pezzo singolo resta pulito.
     quantita_txt = (f" — disponibili: {a['quantita']}"
                     if (a.get("quantita") or 1) > 1 else "")
+    if casa:
+        # la quantita' di una casa e' il sentinel dei servizi, mai un
+        # numero vero; al suo posto le regole del soggiorno e dove si
+        # scelgono le date
+        n_min = int(a.get("bnb_notti_min") or 1)
+        n_osp = int(a.get("bnb_ospiti_max") or 1)
+        quantita_txt = (f" — minimo {n_min} nott{'e' if n_min == 1 else 'i'}"
+                        f", fino a {n_osp} person{'a' if n_osp == 1 else 'e'}"
+                        f" — date libere e prenotazione: "
+                        f"{URL_PUBBLICO}/annuncio/{a['id']}")
     content = ((a["descrizione"] or a["titolo"]).strip() +
                f"\n\nPrezzo: {prezzo_txt} — zona: "
                f"{a.get('zona') or 'Italia'}{condizione_txt}{quantita_txt}"
@@ -119312,6 +120605,13 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
         # con `_campo`, per la ragione dell'annullo qui sopra: i banchi
         # montano tabelle piu' strette, e li' la colonna non c'e'.
         tardiva = bool(_campo(o, "pagata_da_annullata_il", 0))
+        # L'ANNULLO DI CHI HA PRENOTATO (13 dic 2026, B&B): una casa
+        # pagata, annullata dall'ospite in tempo per il rimborso intero.
+        # Niente disputa e niente «dal venditore» nelle parole; chi
+        # affitta l'ha gia' saputo da `bnb_annulla`. Con `_campo` per la
+        # ragione di `tardiva`: i banchi montano tabelle piu' strette.
+        ospite = (not annullo
+                  and bool(_campo(o, "annullato_compratore_il", 0)))
         # Rimborso integrale: articolo, spedizione e protezione tornano
         # tutti al compratore (l'affare e' saltato, la protezione non
         # si e' consumata) — e' il totale, zero commissioni.
@@ -119471,7 +120771,12 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                 # e' di nuovo in vetrina, il post non deve mentire
                 asyncio.create_task(promo_venduto(r["annuncio_id"],
                                                   venduto=False))
-            if annullo:
+            if ospite:
+                await notifica_ordine(o["compratore_id"], ordine_id,
+                               f"↩️ <b>Prenotazione annullata:</b> "
+                               f"<b>{_fmt_sats(importo)} sats</b> in arrivo nel "
+                               f"tuo wallet, per intero.")
+            elif annullo:
                 # le parole dell'annullo: il motivo gliel'ha gia' detto
                 # l'avviso di annulla_vendita, qui si dice che i sats
                 # sono partiti
@@ -119519,7 +120824,7 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                                   if magazzino else ""))
             # Il polso dei moderatori: anche gli esiti storti contano
             await polso_ordini_admin(
-                f"↩️ <b>Ordine {'annullato dal venditore e ' if annullo else ''}"
+                f"↩️ <b>Ordine {'annullato dal venditore e ' if annullo else 'annullato da chi ha prenotato e ' if ospite else ''}"
                 f"rimborsato al compratore:</b> «{titolo}» — "
                 f"{_fmt_sats(importo)} sats. Restano {{aperti}} ordini aperti.")
             return {"ok": True, "stato": "refunded"}
@@ -119540,8 +120845,9 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                      int(time.time()), ordine_id))
         con.commit()
         con.close()
-        if (annullo or tardiva) and not ritenta:
-            # L'ANNULLO DEL VENDITORE: l'avviso di annulla_vendita ha
+        if (annullo or tardiva or ospite) and not ritenta:
+            # L'ANNULLO DEL VENDITORE (e quello di chi ha prenotato una
+            # casa, da `bnb_annulla`): l'avviso di annulla_vendita ha
             # gia' detto al compratore come ricevere i sats; qui si
             # parla solo se la strada automatica C'ERA e non ha pagato.
             # LA FATTURA ANNULLATA E PAGATA fa lo stesso: il suo avviso
@@ -122941,6 +124247,10 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     link_di_ordini(con, righe, user["id"])
     # ...e il pagamento in euro dal salvadanaio di vendita (4 dic 2026)
     salvadanaio_di_ordini(con, righe, user["id"])
+    # LE PRENOTAZIONI DEL B&B (13 dic 2026): le date del soggiorno e se
+    # si puo' ancora annullare, sull'ordine che le ha pagate
+    # (le prove che ritagliano miei_ordini non hanno il B&B: fail-open)
+    globals().get("bnb_di_ordini", lambda _c, _r: None)(con, righe)
     con.close()
     for r in righe:
         if r["id"] in stadi:
@@ -134813,6 +136123,12 @@ async def orologio():
             await sollecita_servizi_fermi()
         except Exception as e:
             print(f"⚠️ Solleciti servizi fermi saltati: {e}")
+        try:
+            # (13 dic 2026) le prenotazioni del B&B: scadenze, promemoria
+            # del giorno prima, «Tutto ok?» dopo la partenza, notti su Nostr
+            await giro_prenotazioni_bnb()
+        except Exception as e:
+            print(f"⚠️ Giro prenotazioni B&B saltato: {e}")
         try:
             # PRIMA il trasloco e poi il sollecito, e l'ordine conta:
             # cosi' chi entra in coda adesso puo' gia' essere richiamato

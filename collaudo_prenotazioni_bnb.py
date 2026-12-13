@@ -1,0 +1,557 @@
+"""LE PRENOTAZIONI DEL B&B — il giro vero (cantiere prenotazioni-bnb,
+13 dic 2026).
+
+Qui gira il SERVER VERO (`pubblica`, `modifica_annuncio`, le rotte
+/api/bnb/..., `compra`, `fai_offerta`, `proponi_appuntamento`,
+`miei_ordini`, `giro_prenotazioni_bnb`) su un database usa-e-getta, e si
+cammina dall'annuncio della casa fino all'annullo col rimborso:
+
+  1. una casa nasce anche coi servizi SPENTI (la sua leva e' un'altra),
+     e un servizio qualunque coi servizi spenti resta senza modalita';
+  2. la casa non si compra senza prenotazione, non si tratta, non va
+     nel carrello; chi affitta non prenota la propria;
+  3. le date: minimo di notti, ospiti massimi, notti prese (409), il
+     giorno di partenza libero per l'arrivo di un altro, i giorni chiusi;
+  4. una richiesta aperta per casa, solo l'host accetta o rifiuta, il
+     rifiuto libera le notti;
+  5. la cassa: prezzo alzato dopo la richiesta = 409; con la
+     prenotazione l'ordine porta le NOTTI come quantita' (qualunque cosa
+     dica il client) e l'appuntamento confermato alla partenza;
+  6. pagata: le notti restano prese, l'appuntamento non si sposta, il
+     soggiorno si legge negli Ordini;
+  7. l'annullo: a 7+ giorni rimborso intero (ordine in 'refund', timbro
+     dell'ospite), sotto i 7 giorni no;
+  8. il giro: un avviso per scadenza, una volta; le notti pagate vanno
+     su Nostr senza chi ha prenotato, e la cancellazione al rimborso;
+  9. la leva spenta ferma richieste e cassa.
+
+NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
+dell'import di server; notifiche, invoice, rimborso, firma e relay sono
+stub. Zero rete, zero chiavi, zero sats veri, nessun evento pubblicato.
+
+USO:  python collaudo_prenotazioni_bnb.py
+"""
+import asyncio
+import json
+import os
+import sqlite3
+import sys
+import tempfile
+import time
+import types
+from datetime import timedelta
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+PASSATE = FALLITE = 0
+SRV = None
+AVVISI = []        # (tg_id, testo) di ogni notifica
+RIMBORSI = []      # ordini passati da _rimborsa_compratore
+EVENTI = []        # eventi «spediti» ai relay finti
+
+
+def prova(nome, atteso, avuto):
+    global PASSATE, FALLITE
+    if atteso == avuto:
+        PASSATE += 1
+        print(f"  ✓ {nome}")
+    else:
+        FALLITE += 1
+        print(f"  ✗ {nome}\n      atteso: {atteso!r}\n      avuto:  {avuto!r}")
+
+
+def alza(nome, fn, codici=(400,), dentro=""):
+    global PASSATE, FALLITE
+    try:
+        fn()
+    except Exception as e:
+        codice = getattr(e, "status_code", None)
+        testo = str(getattr(e, "detail", e))
+        if codice in codici and (not dentro or dentro.lower() in testo.lower()):
+            PASSATE += 1
+            print(f"  ✓ {nome}")
+            return
+        FALLITE += 1
+        print(f"  ✗ {nome}\n      atteso {codici} con {dentro!r}"
+              f"\n      avuto:  {codice} {testo!r}")
+        return
+    FALLITE += 1
+    print(f"  ✗ {nome}\n      atteso un rifiuto, non e' arrivato")
+
+
+def avvio():
+    global SRV
+    if "server" in sys.modules:
+        raise SystemExit("⚠️  server e' gia' importato: questo "
+                         "script deve installare il suo config PRIMA.")
+    db = os.path.join(tempfile.mkdtemp(prefix="barattolo-bnb-"),
+                      "usa-e-getta.db")
+    cfg = types.ModuleType("config")
+    cfg.BOT_TOKEN = "0:collaudo"
+    cfg.ANTHROPIC_API_KEY = "INCOLLA_QUI"
+    cfg.LNBITS_URL = "http://127.0.0.1:1"
+    cfg.LNBITS_INVOICE_KEY = "INCOLLA_QUI"
+    cfg.LNBITS_ADMIN_KEY = "INCOLLA_QUI"
+    cfg.ADMIN_IDS = [999]
+    cfg.MODALITA_COLLAUDO = True
+    cfg.COMMISSIONE_PERCENTO = 0
+    cfg.ORE_CONFERMA = 72
+    cfg.GIORNI_AUTO_SBLOCCO = 10
+    cfg.MODELLO_RICERCA = "claude-haiku-4-5-20251001"
+    cfg.DB = db
+    cfg.PROTEZIONE_PERCENTO = 0
+    cfg.SERVIZI_ATTIVI = False       # la casa NON aspetta i servizi
+    sys.modules["config"] = cfg
+    sys.path.insert(0, QUI)
+    os.chdir(QUI)
+    import server
+    SRV = server
+    server.salva_foto = lambda aid, foto, versione="", indici=None: (
+        indici.append(0) if indici is not None else None,
+        ([f"a{aid}_0.jpg"], []))[1]
+
+    async def zitta(*a, **k):
+        return None
+
+    async def avviso(tg_id, testo, *a, **k):
+        AVVISI.append((tg_id, testo))
+
+    async def avviso_ordine(tg_id, ordine_id, testo, *a, **k):
+        AVVISI.append((tg_id, testo))
+
+    async def invoice_finta(sats, memo, expiry=None, cassaforte=""):
+        return {"payment_hash": f"hash{len(memo)}{sats}",
+                "payment_request": f"lnbc{sats}collaudo"}
+
+    async def cambio_finto():
+        return 100_000.0
+
+    async def rimborso_finto(ordine_id):
+        RIMBORSI.append(ordine_id)
+        return {"ok": False, "stato": "refund"}
+
+    async def relay_finto(evento, relays=None):
+        EVENTI.append(evento)
+        return 1
+
+    def firma_finta(kind, tags, content):
+        return {"id": f"ev{len(EVENTI)}k{kind}", "kind": kind,
+                "tags": tags, "content": content}
+
+    server.moderazione_ai = zitta
+    server.notifica = avviso
+    server.notifica_ordine = avviso_ordine
+    server.crea_invoice_escrow = invoice_finta
+    async def mai_pagata(*a, **k):
+        return False
+
+    server.invoice_pagata = mai_pagata
+    server.cambio_btc_eur = cambio_finto
+    server.polso_ordini_admin = zitta
+    server._rimborsa_compratore = rimborso_finto
+    server._spedisci_ai_relay = relay_finto
+    server.firma_evento = firma_finta
+    server._NOSTR = ("sk-finta", "a" * 64)
+    if hasattr(server, "avvisa_admin_annuncio"):
+        server.avvisa_admin_annuncio = zitta
+    return db
+
+
+def chi(tg):
+    SRV.verifica_utente = lambda *a, **k: {
+        "id": tg, "nome": f"U{tg}", "first_name": f"U{tg}",
+        "username": f"u{tg}"}
+
+
+def corpo(c):
+    async def leggi(_req):
+        return c
+    SRV.leggi_json = leggi
+
+
+def esegui(coro_o_val):
+    return asyncio.run(coro_o_val) if asyncio.iscoroutine(coro_o_val) else coro_o_val
+
+
+def pubblica(c):
+    corpo(c)
+    return esegui(SRV.pubblica(None))
+
+
+def modifica(aid, c):
+    corpo(c)
+    return esegui(SRV.modifica_annuncio(aid, None))
+
+
+def compra(c):
+    corpo(c)
+    return esegui(SRV.compra(None))
+
+
+def richiedi(aid, c):
+    corpo(c)
+    return esegui(SRV.bnb_richiedi(aid, None))
+
+
+def main():
+    print("=" * 58)
+    print("  LE PRENOTAZIONI DEL B&B — il giro vero")
+    print("=" * 58)
+    db = avvio()
+    con = sqlite3.connect(db)
+    for tg in (111, 222, 333, 444, 555, 666, 777):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id,nome,username) "
+                    "VALUES(?,?,?)", (tg, f"U{tg}", f"u{tg}"))
+    con.commit()
+    con.close()
+    vero = sqlite3.connect(db)
+    vero.row_factory = sqlite3.Row
+    adesso = int(time.time())
+    oggi = SRV._bnb_oggi(adesso)
+    g = lambda n: (oggi + timedelta(days=n)).isoformat()
+
+    casa = {"titolo": "Casa sul lago", "descrizione": "due camere, vista lago",
+            "prezzo_sats": 50000, "categoria": SRV.BNB_CATEGORIA,
+            "sottocategoria": SRV.BNB_SOTTOCATEGORIA, "zona": "Dro (TN)",
+            "consegna": "servizio", "servizio_dove": "presenza",
+            "bnb_notti_min": 2, "bnb_ospiti_max": 4,
+            "foto": ["foto-di-cartone"]}
+
+    # --- 1. la casa nasce coi servizi spenti --------------------------
+    chi(222)
+    aid = pubblica(casa)["id"]
+    a = vero.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()
+    prova("la casa nasce servizio anche coi servizi spenti", "servizio", a["consegna"])
+    prova("...con le sue due regole", (2, 4), (a["bnb_notti_min"], a["bnb_ospiti_max"]))
+    prova("...e la quantita' al sentinel dei servizi", SRV.MAX_QUANTITA_ANNUNCIO, a["quantita"])
+    altro = pubblica({**casa, "titolo": "Lezione di sci", "bnb_notti_min": 0,
+                      "categoria": "Lezioni e corsi", "sottocategoria": "",
+                      "condizione": "nuovo"})["id"]
+    prova("un servizio qualunque coi servizi spenti resta senza modalita'", "",
+          vero.execute("SELECT consegna FROM annunci WHERE id=?", (altro,)).fetchone()[0])
+    fuori = pubblica({**casa, "titolo": "Notti fuori sezione", "categoria": "Lezioni e corsi",
+                      "sottocategoria": "", "condizione": "nuovo"})["id"]
+    prova("le notti fuori dalla sezione non fanno una casa", 0,
+          vero.execute("SELECT bnb_notti_min FROM annunci WHERE id=?", (fuori,)).fetchone()[0])
+    modifica(aid, {**casa, "titolo": "Casa sul lago di Cavedine"})
+    a = vero.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()
+    prova("modifica col form intero: resta una casa", (2, "servizio"),
+          (a["bnb_notti_min"], a["consegna"]))
+
+    # --- 2. le porte chiuse --------------------------------------------
+    chi(111)
+    alza("compra senza prenotazione: 400, si prenota dal calendario",
+         lambda: compra({"annuncio_id": aid, "quantita": 2}), dentro="calendario")
+    alza("un'offerta su una casa: 400",
+         lambda: (corpo({"importo": 1000, "quantita": 1}), esegui(SRV.fai_offerta(aid, None))),
+         dentro="non si tratta")
+    alza("la casa nel carrello: 400",
+         lambda: compra({"righe": [{"annuncio_id": aid, "quantita": 2},
+                                   {"annuncio_id": fuori, "quantita": 1}]}),
+         codici=(400,), dentro="casa")
+    chi(222)
+    alza("chi affitta non prenota la propria casa",
+         lambda: richiedi(aid, {"arrivo": g(20), "partenza": g(23), "ospiti": 2}),
+         dentro="tua stessa casa")
+
+    # --- 3. le date ------------------------------------------------------
+    chi(111)
+    alza("una notte sola sotto il minimo di 2: 400",
+         lambda: richiedi(aid, {"arrivo": g(20), "partenza": g(21), "ospiti": 2}),
+         dentro="almeno 2")
+    alza("cinque ospiti dove ne stanno quattro: 400",
+         lambda: richiedi(aid, {"arrivo": g(20), "partenza": g(23), "ospiti": 5}),
+         dentro="al massimo 4")
+    alza("la partenza prima dell'arrivo: 400",
+         lambda: richiedi(aid, {"arrivo": g(23), "partenza": g(20), "ospiti": 2}))
+    alza("una data scritta storta: 400",
+         lambda: richiedi(aid, {"arrivo": "20-12-2026", "partenza": g(23), "ospiti": 2}))
+    alza("oltre un anno avanti: 400",
+         lambda: richiedi(aid, {"arrivo": g(400), "partenza": g(403), "ospiti": 2}))
+    r1 = richiedi(aid, {"arrivo": g(20), "partenza": g(23), "ospiti": 2,
+                        "nota": "arriviamo in treno"})
+    p1 = r1["prenotazione"]
+    prova("la richiesta valida nasce 'richiesta' con 3 notti", ("richiesta", 3),
+          (p1["stato"], p1["notti"]))
+    prova("...chi affitta e' avvisato", True,
+          any(t == 222 and "Nuova richiesta" in x for t, x in AVVISI))
+    prova("...la risposta entro 24 ore al piu'", True,
+          p1["risposta_entro"] <= adesso + 24 * 3600 + 5)
+    alza("una seconda richiesta per la stessa casa: 409",
+         lambda: richiedi(aid, {"arrivo": g(40), "partenza": g(42), "ospiti": 2}),
+         codici=(409,), dentro="già una richiesta")
+    chi(333)
+    alza("notti che si accavallano: 409",
+         lambda: richiedi(aid, {"arrivo": g(22), "partenza": g(25), "ospiti": 2}),
+         codici=(409,), dentro="non sono libere")
+    p2 = richiedi(aid, {"arrivo": g(23), "partenza": g(25), "ospiti": 3})["prenotazione"]
+    prova("il giorno di partenza di uno e' l'arrivo di un altro", "richiesta", p2["stato"])
+    chi(222)
+    corpo({"giorni": [g(30), g(31), "storto", g(30)]})
+    ch = esegui(SRV.bnb_chiudi_giorni(aid, None))
+    prova("i giorni chiusi: tenuti, senza doppioni e senza storti", [g(30), g(31)],
+          ch.get("chiusi"))
+    chi(333)
+    corpo({"giorni": [g(50)]})
+    alza("i giorni chiusi li tocca solo chi affitta",
+         lambda: esegui(SRV.bnb_chiudi_giorni(aid, None)), codici=(403, 404, 400))
+    chi(444)
+    alza("una richiesta sui giorni chiusi: 409",
+         lambda: richiedi(aid, {"arrivo": g(29), "partenza": g(31), "ospiti": 1}),
+         codici=(409,))
+    cal = SRV.bnb_calendario(aid)
+    prova("il calendario pubblico: le notti prese", sorted([g(20), g(21), g(22), g(23), g(24)]),
+          sorted(cal["occupate"]))
+    prova("...senza nomi ne' note", True,
+          "111" not in json.dumps(cal) and "treno" not in json.dumps(cal))
+
+    # --- 4. risposte di chi affitta -----------------------------------
+    chi(111)
+    alza("solo chi affitta accetta: all'ospite 404",
+         lambda: esegui(SRV.bnb_accetta(p1["id"])), codici=(404,))
+    chi(222)
+    acc = esegui(SRV.bnb_accetta(p1["id"]))
+    prova("accettata, col tempo per pagare", ("accettata", True),
+          (acc["prenotazione"]["stato"], acc["prenotazione"]["paga_entro"] > adesso))
+    prova("...e l'ospite e' avvisato", True,
+          any(t == 111 and "accettata" in x for t, x in AVVISI))
+    esegui(SRV.bnb_rifiuta(p2["id"]))
+    cal = SRV.bnb_calendario(aid)
+    prova("il rifiuto libera le notti", False, g(23) in cal["occupate"])
+    chi(222)
+    mie = SRV.bnb_mie()
+    prova("chi affitta vede le ricevute col nome dell'ospite e la nota",
+          ("U111", "arriviamo in treno"),
+          next(((p["chi"], p["nota"]) for p in mie["ricevute"] if p["id"] == p1["id"]), None))
+
+    # --- 5. la cassa -----------------------------------------------------
+    chi(333)
+    alza("la prenotazione di un altro non si paga",
+         lambda: compra({"annuncio_id": aid, "prenotazione_id": p1["id"]}))
+    chi(222)
+    modifica(aid, {**casa, "titolo": "Casa sul lago di Cavedine", "prezzo_sats": 60000})
+    chi(111)
+    alza("prezzo alzato dopo la richiesta: 409",
+         lambda: compra({"annuncio_id": aid, "prenotazione_id": p1["id"]}),
+         codici=(409,), dentro="prezzo a notte")
+    chi(222)
+    modifica(aid, {**casa, "titolo": "Casa sul lago di Cavedine", "prezzo_sats": 50000})
+    chi(111)
+    alza("on-chain su una casa: 400",
+         lambda: compra({"annuncio_id": aid, "prenotazione_id": p1["id"], "metodo": "onchain"}))
+    alza("una strada che la casa non ha: 400",
+         lambda: compra({"annuncio_id": aid, "prenotazione_id": p1["id"],
+                         "consegna": "spedizione"}))
+    ordine = compra({"annuncio_id": aid, "prenotazione_id": p1["id"], "quantita": 1})
+    oid = ordine["ordine_id"]
+    o = vero.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    prova("l'ordine porta le NOTTI, non la quantita' del client", 3, o["quantita"])
+    prova("...il totale e' tre notti", 150000, o["prezzo_sats"])
+    prova("...la strada e' il servizio", "servizio",
+          o["consegna_scelta"])
+    prova("...l'appuntamento confermato alla partenza delle 10",
+          (SRV._bnb_ts(g(23), "10:00"), True),
+          (o["appuntamento_il"], bool(o["appuntamento_confermato_il"])))
+    prova("...e la prenotazione porta l'ordine", oid,
+          vero.execute("SELECT ordine_id FROM bnb_prenotazioni WHERE id=?",
+                       (p1["id"],)).fetchone()[0])
+
+    # --- 6. pagata -------------------------------------------------------
+    vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (oid,))
+    vero.commit()
+    prova("pagata: lo stato vero", "pagata",
+          next(p["stato"] for p in SRV.bnb_mie()["mie"] if p["id"] == p1["id"]))
+    chi(555)
+    alza("pagata: le notti restano prese per gli altri",
+         lambda: richiedi(aid, {"arrivo": g(21), "partenza": g(23), "ospiti": 1}),
+         codici=(409,))
+    chi(222)
+    corpo({"quando": adesso + 5 * 86400})
+    alza("le date del soggiorno non si spostano dall'appuntamento",
+         lambda: esegui(SRV.proponi_appuntamento(oid, None)), dentro="soggiorno")
+    chi(111)
+    righe = SRV.miei_ordini(0)
+    riga_o = next((r for r in righe if r["id"] == oid), {})
+    prova("negli Ordini l'ordine porta il soggiorno", (g(20), g(23), True),
+          ((riga_o.get("prenotazione") or {}).get("arrivo"),
+           (riga_o.get("prenotazione") or {}).get("partenza"),
+           (riga_o.get("prenotazione") or {}).get("rimborsabile")))
+    prova("l'avviso dell'incasso parla di soggiorno", True,
+          "Prenotazione pagata" in SRV.bnb_hai_venduto(oid))
+    prova("...e la ricevuta di chi ha prenotato pure", True,
+          "soggiorno" in SRV.bnb_coda_ricevuta(oid))
+
+    # --- 8. il giro: Nostr senza persone --------------------------------
+    vero.execute("UPDATE annunci SET nostr_event_id='evcasa' WHERE id=?", (aid,))
+    vero.commit()
+    EVENTI.clear()
+    esegui(SRV.giro_prenotazioni_bnb())
+    ev = [e for e in EVENTI if e["kind"] == 31922]
+    prova("le notti pagate vanno su Nostr (kind 31922, un evento)", 1, len(ev))
+    if ev:
+        testo = json.dumps(ev[0])
+        prova("...con le date giuste", (g(20), g(23)),
+              (next(t[1] for t in ev[0]["tags"] if t[0] == "start"),
+               next(t[1] for t in ev[0]["tags"] if t[0] == "end")))
+        prova("...legate alla casa", f"30402:{'a' * 64}:barattolo-{aid}",
+              next(t[1] for t in ev[0]["tags"] if t[0] == "a"))
+        prova("...e SENZA chi ha prenotato, la nota o gli ospiti", True,
+              "111" not in testo and "treno" not in testo and "U111" not in testo
+              and "ospiti" not in testo)
+    EVENTI.clear()
+    esegui(SRV.giro_prenotazioni_bnb())
+    prova("al giro dopo non si ripubblica", 0, len(EVENTI))
+    a_dict = dict(vero.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone())
+    ev_casa = SRV.evento_annuncio(a_dict, "active")
+    prezzo = next(t for t in ev_casa["tags"] if t[0] == "price")
+    prova("la casa su Nostr: prezzo a notte (frequenza «day»)", "day", prezzo[-1])
+    prova("...con l'hashtag bnb e le regole del calendario", (True, "2", "4"),
+          (["t", "bnb"] in ev_casa["tags"],
+           next(t[1] for t in ev_casa["tags"] if t[0] == "min_nights"),
+           next(t[1] for t in ev_casa["tags"] if t[0] == "max_guests")))
+    prova("...e il content senza il sentinel della quantita'", False,
+          f"disponibili: {SRV.MAX_QUANTITA_ANNUNCIO}" in ev_casa["content"])
+
+    # --- 7. l'annullo ------------------------------------------------------
+    AVVISI.clear()
+    chi(111)
+    r = esegui(SRV.bnb_annulla(p1["id"]))
+    o = vero.execute("SELECT stato, annullato_compratore_il, annullato_venditore_il "
+                     "FROM ordini WHERE id=?", (oid,)).fetchone()
+    prova("annullo a 20 giorni: l'ordine va a rimborso, timbro dell'ospite",
+          ("refund", True, 0), (o["stato"], bool(o["annullato_compratore_il"]),
+                                o["annullato_venditore_il"] or 0))
+    prova("...il rimborso parte", [oid], RIMBORSI)
+    prova("...chi affitta e' avvisato", True,
+          any(t == 222 and "ha annullato" in x for t, x in AVVISI))
+    prova("...e le notti tornano libere", False, g(20) in SRV.bnb_calendario(aid)["occupate"])
+    vero.execute("UPDATE ordini SET stato='refunded' WHERE id=?", (oid,))
+    vero.commit()
+    EVENTI.clear()
+    esegui(SRV.giro_prenotazioni_bnb())
+    prova("il giro ritira le notti da Nostr (kind 5)", [5], [e["kind"] for e in EVENTI])
+
+    # sotto i 7 giorni niente rimborso
+    chi(555)
+    p5 = richiedi(aid, {"arrivo": g(3), "partenza": g(5), "ospiti": 1})["prenotazione"]
+    chi(222)
+    esegui(SRV.bnb_accetta(p5["id"]))
+    chi(555)
+    o5 = compra({"annuncio_id": aid, "prenotazione_id": p5["id"]})["ordine_id"]
+    vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (o5,))
+    vero.commit()
+    alza("annullo a 3 giorni dall'arrivo: 400, niente rimborso",
+         lambda: esegui(SRV.bnb_annulla(p5["id"])), dentro="meno di 7")
+    prova("...e l'ordine resta pagato", "locked",
+          vero.execute("SELECT stato FROM ordini WHERE id=?", (o5,)).fetchone()[0])
+
+    # --- 8b. il giro: la richiesta scaduta, avvisata una volta -----------
+    chi(444)
+    p4 = richiedi(aid, {"arrivo": g(60), "partenza": g(62), "ospiti": 1})["prenotazione"]
+    vero.execute("UPDATE bnb_prenotazioni SET risposta_entro=? WHERE id=?",
+                 (adesso - 60, p4["id"]))
+    vero.commit()
+    AVVISI.clear()
+    esegui(SRV.giro_prenotazioni_bnb())
+    esegui(SRV.giro_prenotazioni_bnb())
+    prova("la richiesta senza risposta: l'ospite avvisato UNA volta", 1,
+          sum(1 for t, x in AVVISI if t == 444 and "nessuna risposta" in x))
+    prova("...e le sue notti tornano libere", False,
+          g(60) in SRV.bnb_calendario(aid)["occupate"])
+
+    # --- 6b. (audit) dopo un «no» la stessa casa aspetta 24 ore ---------
+    chi(333)
+    alza("rifiutato poco fa: la stessa casa non si richiede subito",
+         lambda: richiedi(aid, {"arrivo": g(80), "partenza": g(82), "ospiti": 1}),
+         codici=(409,), dentro="appena chiesto")
+
+    # --- 7b. annullo PRIMA di pagare, con la fattura gia' coniata --------
+    chi(666)
+    p6 = richiedi(aid, {"arrivo": g(80), "partenza": g(82), "ospiti": 1})["prenotazione"]
+    chi(222)
+    esegui(SRV.bnb_accetta(p6["id"]))
+    chi(666)
+    o6 = compra({"annuncio_id": aid, "prenotazione_id": p6["id"]})["ordine_id"]
+    esegui(SRV.bnb_annulla(p6["id"]))
+    prova("annullo prima di pagare: la fattura muore con la liturgia di sempre",
+          True, (vero.execute("SELECT stato FROM ordini WHERE id=?", (o6,)).fetchone()
+                 or {"stato": "annullato"})["stato"] in ("annullato",))
+    prova("...la prenotazione e' annullata e le notti libere", ("annullata", False),
+          (vero.execute("SELECT stato FROM bnb_prenotazioni WHERE id=?",
+                        (p6["id"],)).fetchone()[0],
+           g(80) in SRV.bnb_calendario(aid)["occupate"]))
+    alza("...e una prenotazione annullata non si paga piu'",
+         lambda: compra({"annuncio_id": aid, "prenotazione_id": p6["id"]}))
+
+    # --- 10. le cure dell'audit ------------------------------------------
+    # (una casa nuova: quella di prima ha un soggiorno pagato, e con un
+    # affare in corso un annuncio non si modifica — la regola di sempre)
+    chi(222)
+    aid = pubblica({**casa, "titolo": "Baita in quota"})["id"]
+    modifica(aid, {k: v for k, v in casa.items()
+                   if k not in ("bnb_notti_min", "bnb_ospiti_max")})
+    a = vero.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()
+    prova("modifica senza i campi del B&B: la casa resta una casa", (2, 4),
+          (a["bnb_notti_min"], a["bnb_ospiti_max"]))
+    chi(777)
+    p7 = richiedi(aid, {"arrivo": g(90), "partenza": g(92), "ospiti": 1})["prenotazione"]
+    chi(222)
+    modifica(aid, {**casa, "prezzo_sats": 70000})
+    alza("accettare dopo aver alzato il prezzo: 409",
+         lambda: esegui(SRV.bnb_accetta(p7["id"])), codici=(409,), dentro="prezzo")
+    modifica(aid, {**casa, "prezzo_sats": 50000})
+    esegui(SRV.bnb_accetta(p7["id"]))
+    # due «Paga» insieme: il secondo trova un ordine che non aveva letto
+    vero.execute("UPDATE bnb_prenotazioni SET ordine_id=987654 WHERE id=?", (p7["id"],))
+    vero.commit()
+    c2 = SRV.db()
+    alza("due pagamenti insieme: il secondo si ferma",
+         lambda: SRV.bnb_lega_ordine(c2, {**SRV._bnb_righe(c2, "p.id=?", (p7["id"],))[0],
+                                          "ordine_id": 0}, 1), codici=(409,),
+         dentro="già un pagamento")
+    c2.close()
+    vero.execute("UPDATE bnb_prenotazioni SET ordine_id=0 WHERE id=?", (p7["id"],))
+    vero.commit()
+    chi(777)
+    o7 = compra({"annuncio_id": aid, "prenotazione_id": p7["id"]})["ordine_id"]
+    vero.execute("UPDATE ordini SET stato='dispute' WHERE id=?", (o7,))
+    vero.execute("UPDATE bnb_prenotazioni SET arrivo=?, partenza=? WHERE id=?",
+                 (g(-3), g(-1), p7["id"]))
+    vero.commit()
+    v7 = next(p for p in SRV.bnb_mie()["mie"] if p["id"] == p7["id"])
+    prova("in disputa: niente tasto del rimborso", False, v7["rimborsabile"])
+    AVVISI.clear()
+    esegui(SRV.giro_prenotazioni_bnb())
+    prova("...e il giro non chiede il «Tutto ok» a un soggiorno in disputa", 0,
+          sum(1 for t, x in AVVISI if t == 777 and "Com'è andato" in x))
+    alza("un id fuori misura: 404, non 500",
+         lambda: SRV.bnb_calendario(2 ** 70), codici=(404,))
+    chi(777)
+    alza("...anche sulle prenotazioni", lambda: esegui(SRV.bnb_annulla(2 ** 70)),
+         codici=(404,))
+
+    # --- 3b. il giudice delle date, puro ---------------------------------
+    alle = lambda ora: SRV._bnb_ts(oggi.isoformat(), ora)
+    alza("arrivo oggi a un'ora dall'arrivo: troppo tardi",
+         lambda: SRV.bnb_controlla_date(oggi.isoformat(), g(2), 1, 1, 2, alle("14:30")),
+         dentro="troppo tardi")
+    prova("arrivo oggi la mattina presto: si puo'", 2,
+          len(SRV.bnb_controlla_date(oggi.isoformat(), g(2), 1, 1, 2, alle("07:00"))))
+    prova("le scadenze non vanno oltre l'ora d'arrivo", alle("15:00"),
+          SRV._bnb_entro(alle("07:00"), 24, oggi.isoformat()))
+
+    # --- 9. la leva ------------------------------------------------------
+    SRV.PRENOTAZIONI_BNB = False
+    chi(333)
+    alza("leva spenta: niente richieste",
+         lambda: richiedi(aid, {"arrivo": g(70), "partenza": g(72), "ospiti": 1}),
+         dentro="ferme")
+    alza("leva spenta: la casa non si paga",
+         lambda: compra({"annuncio_id": aid, "prenotazione_id": p5["id"]}), dentro="ferme")
+    SRV.PRENOTAZIONI_BNB = True
+
+    print(f"\n{PASSATE} passate, {FALLITE} fallite")
+    sys.exit(1 if FALLITE else 0)
+
+
+if __name__ == "__main__":
+    main()
