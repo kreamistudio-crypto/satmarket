@@ -2621,7 +2621,23 @@
   .sz-condividi{position:absolute;top:calc(10px + var(--tg-safe-top,0px));right:12px;width:34px;height:34px;padding:0;display:flex;
     align-items:center;justify-content:center;border-radius:50%;background:rgba(20,14,8,.66);color:#fff;
     border:1px solid rgba(255,255,255,.25);cursor:pointer}
-  .sz-pagina{position:relative;padding-bottom:40px;overflow:hidden}
+  .sz-pagina{position:relative;padding-bottom:40px;overflow:hidden;overflow:clip}
+  /* IL PAESAGGIO DIETRO (13 dic, Andrea: «più scenografico», ma la prima prova «confondeva»):
+     sotto la testa la foto della sezione resta FERMA dietro le card mentre si scorre
+     (sticky, non fixed: la pagina sale con una trasformazione e il fixed si romperebbe;
+     per questo la pagina taglia con overflow:clip, che non fa da contenitore di scorrimento).
+     La via di mezzo: un velo del colore della pagina che lascia passare un quarto della foto,
+     un filo sfocata, così le card restano leggibili. */
+  .sz-dietro{position:sticky;top:0;height:100vh;height:100lvh;margin-bottom:-100vh;margin-bottom:-100lvh;z-index:0;
+    overflow:hidden;pointer-events:none;--szv:var(--bg)}
+  .sz-dietro .ft{position:absolute;inset:-14px;background-size:cover;background-position:center;filter:blur(2.5px) saturate(1.15);
+    opacity:0;transition:opacity 1.2s ease}
+  .sz-dietro .ft.on{opacity:1}
+  .sz-dietro::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,var(--szv) 0,
+    color-mix(in srgb,var(--szv) 70%,transparent) 160px,color-mix(in srgb,var(--szv) 76%,transparent) 100%)}
+  .sz-motori .sz-dietro{--szv:#16181b}
+  .sz-libri .sz-dietro{--szv:var(--carta)}
+  .sz-gift .sz-dietro{--szv:#1b1220}
   .sz-pagina *{box-sizing:border-box}
   .sz-pagina .lockup .bmark{color:#FF9F2E}
   .sz-h2{margin:24px 18px 12px;font:800 20px/1.1 'Baloo 2',sans-serif;color:var(--ink)}
@@ -2659,7 +2675,7 @@
   .sz-fondo{position:absolute;left:0;right:0;top:0;height:440px;z-index:0}
   .sz-fondo .ft{position:absolute;inset:0;background-size:cover;background-position:center 55%}
   .sz-fondo .vl{position:absolute;inset:0}
-  .sz-pagina > :not(.sz-fondo):not(.sz-bb-fondo){position:relative;z-index:1}
+  .sz-pagina > :not(.sz-fondo):not(.sz-bb-fondo):not(.sz-dietro){position:relative;z-index:1}
   /* il campo di ricerca, uguale in tutte: cambia il vestito intorno */
   .sz-cerca-q{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:15px;
     background:rgba(255,255,255,.92);color:#2b1d0e;font:700 15px/1 'Nunito',sans-serif;box-shadow:inset 0 0 0 1.5px rgba(247,147,26,.7)}
@@ -2878,19 +2894,34 @@
   .sz-gift .sz-esp-c.on .e{color:#FF9F2E}
   .sz-gift .sz-h2{color:#f3e9f5}
   .sz-gift .sz-vuoto{background:rgba(255,255,255,.06);color:#c9b3d1}
-  .sz-gcx{margin:0 16px 14px;display:flex;gap:12px;align-items:center;padding:12px;border-radius:20px;background:rgba(255,255,255,.06);
-    border:1px solid rgba(255,255,255,.08);cursor:pointer}
-  .sz-gcx .gcc{position:relative;flex:0 0 128px;height:81px;border-radius:10px;overflow:hidden;padding:9px 10px;color:#fff;
-    background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 8px 16px rgba(0,0,0,.45)}
-  .sz-gcx .gcf{position:absolute;right:0;top:0;bottom:0;width:52%;opacity:.9;
-    -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+  /* La card del buono è un BIGLIETTO (13 dic, Andrea: «metà colorato e metà no non mi dice nulla»):
+     a sinistra la carta intera con la foto dell'annuncio a tutto campo e il riflesso olografico,
+     a destra la matrice staccata da una riga tratteggiata con due tacche, come un voucher vero.
+     Il colore del tipo resta solo nell'alone sotto la carta e nel bollino. */
+  .sz-gcx{position:relative;margin:0 16px 14px;display:flex;gap:0;align-items:stretch;padding:12px;border-radius:18px;
+    background:linear-gradient(180deg,rgba(46,32,54,.94),rgba(33,22,42,.94));border:1px solid rgba(255,255,255,.07);cursor:pointer;
+    /* le due tacche sono BUCHI veri (maschera), così dietro si vede il paesaggio e non un pallino scuro */
+    -webkit-mask:radial-gradient(circle 9px at 162px 0,#0000 97%,#000) top/100% 51% no-repeat,
+      radial-gradient(circle 9px at 162px 100%,#0000 97%,#000) bottom/100% 51% no-repeat;
+    mask:radial-gradient(circle 9px at 162px 0,#0000 97%,#000) top/100% 51% no-repeat,
+      radial-gradient(circle 9px at 162px 100%,#0000 97%,#000) bottom/100% 51% no-repeat}
+  .sz-gcx .gcc{position:relative;flex:0 0 132px;height:84px;align-self:center;border-radius:11px;overflow:hidden;color:#fff;
+    background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 10px 22px -6px var(--c1),0 4px 10px rgba(0,0,0,.45)}
+  .sz-gcx .gcf{position:absolute;inset:0}
   .sz-gcx .gcf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .sz-gcx .gct{position:relative;z-index:1;font:800 9.5px/1 'Nunito',sans-serif;letter-spacing:1px;text-transform:uppercase;opacity:.9}
-  .sz-gcx .gcchip{position:absolute;left:10px;bottom:10px;z-index:1;width:20px;height:15px;border-radius:3px;background:linear-gradient(135deg,#f6d38a,#b8892f)}
-  .sz-gcx .gci{flex:1;min-width:0}
-  .sz-gcx .gci > b{display:block;font:800 15.5px/1.15 'Baloo 2',sans-serif;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sz-gcx .gcc::after{content:'';position:absolute;inset:0;border-radius:11px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.22);pointer-events:none}
+  .sz-gcx .gct{position:absolute;left:7px;top:7px;z-index:2;padding:4px 7px;border-radius:20px;font:800 8.5px/1 'Nunito',sans-serif;letter-spacing:.9px;
+    text-transform:uppercase;color:#fff;background:rgba(15,8,20,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    border:1px solid color-mix(in srgb,var(--c1) 70%,#fff)}
+  .sz-gcx .gcchip{position:absolute;left:9px;bottom:9px;z-index:2;width:20px;height:15px;border-radius:3px;
+    background:linear-gradient(135deg,#f6d38a,#b8892f);box-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .sz-gcx .olo{z-index:1;animation:szOlo 4.5s ease-in-out infinite}
+  @keyframes szOlo{0%,55%{transform:translateX(-70%)}100%{transform:translateX(70%)}}
+  @media (prefers-reduced-motion:reduce){.sz-gcx .olo{animation:none}}
+  .sz-gcx .gci{flex:1;min-width:0;margin-left:22px;padding-left:12px;border-left:2px dashed rgba(255,255,255,.16);display:flex;flex-direction:column;justify-content:center}
+  .sz-gcx .gci > b{display:block;font:800 15px/1.15 'Baloo 2',sans-serif;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .sz-gcx .gcp{margin-top:5px;font:800 20px/1 'Baloo 2',sans-serif;color:#FF9F2E}
-  .sz-gcx .gcp small{font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
+  .sz-gcx .gcp small{display:block;margin-top:3px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
   .sz-gcx .gcr{display:flex;justify-content:space-between;margin-top:8px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
   .sz-gratta{margin:14px 16px 0;padding:16px;border-radius:20px;display:flex;gap:14px;align-items:center;
     background:linear-gradient(135deg,#3b2342,#24142b);box-shadow:0 10px 24px rgba(0,0,0,.4)}
@@ -28437,6 +28468,8 @@ function giraPaesaggio(){
     i = (i + 1) % pp.length;
     sezPaesaggio = i;
     pp[i].classList.add('on'); pt[i]?.classList.add('on');
+    const dd = v.querySelectorAll('.sz-dietro .ft');
+    dd.forEach((d, j) => d.classList.toggle('on', j === i));
   }
 }
 
@@ -28482,9 +28515,11 @@ function renderSezione(){
     coda = `<div class="sz-gratta"><div class="gr-strip"><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
   }
+  const dietro = `<div class="sz-dietro" aria-hidden="true">${(k === 'bnb' ? SZ_PAESAGGI.map(p => 'bnb-' + p) : [k]).map((n, i) =>
+    `<div class="ft${i === 0 ? ' on' : ''}" style="background-image:url(${SZ_IC(n)})"></div>`).join('')}</div>`;
   el('sezPagina').className = 'sz-pagina sz-' + k;
   el('view-sezione').dataset.sz = k;
-  el('sezPagina').innerHTML = testa + esplora
+  el('sezPagina').innerHTML = testa + dietro + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + `<h2 class="sz-h2">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</h2><div id="sezLista" class="sz-lista"></div>`
     + `<div id="sezAltri"></div>` + coda;
