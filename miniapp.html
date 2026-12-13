@@ -28508,10 +28508,13 @@ let sezGiroPaesaggi = null;
 const sezSt = k => (sezStato[k] = sezStato[k] || {voce: -1, q: '', items: [], cursore: null, pronto: false});
 const sezNorm = t => String(t || '').toLowerCase();
 
+/* la scritta della pagina si e' gia' trasformata: un ridisegno la rimette subito com'e' */
+let szScrittaFatta = false;
 function apriSezione(k, opz = {}){
   if (!SEZ_PAGINE[k] || !macroSezioni) return go('esplora');
   const ritorno = !!opz.ritorno && sezAperta === k;
   sezAperta = k;
+  szScrittaFatta = false;
   renderSezione();
   const vEsp = el('view-esplora');
   const y = Math.round(window.scrollY);
@@ -28519,10 +28522,13 @@ function apriSezione(k, opz = {}){
   const v = el('view-sezione');
   const ridotto = effettiRidotti();
   szMisuraSlot(v);
-  const scritta = subito => v.querySelectorAll('.sz-mf').forEach(e => {
-    if (subito) e.classList.add('senza-corsa');
-    e.classList.add('fatto');
-  });
+  const scritta = subito => {
+    szScrittaFatta = true;
+    v.querySelectorAll('.sz-mf').forEach(e => {
+      if (subito) e.classList.add('senza-corsa');
+      e.classList.add('fatto');
+    });
+  };
   if (opz.da != null && !ridotto) {
     /* LA PAGINA ESCE DALLA LINGUETTA: la home resta dietro, ferma e
        scurita, finche' la pagina non copre lo schermo */
@@ -28590,7 +28596,7 @@ function armaPaesaggi(){
   /* una funzione col suo nome, non una freccia: il battito della casa e'
      l'unico intervallo a freccia in cima al file, e le prove lo trovano
      cosi' */
-  sezGiroPaesaggi = setInterval(giraPaesaggio, 2800);
+  sezGiroPaesaggi = setInterval(giraPaesaggio, 10000);   /* ogni 10 s (Andrea 13 dic) */
 }
 function giraPaesaggio(){
   let i = sezPaesaggio;
@@ -28680,6 +28686,13 @@ function renderSezione(){
   disegnaListaSezione();
   if (k === 'bnb') sezBnbLibere();
   if (k === 'lavoro') riempiBacheca();
+  /* ridisegnata a pagina aperta (Compra | Prendi in prestito, la leva che arriva):
+     la scritta resta quella della sezione, niente «₿arattolo» che torna (Andrea 13 dic) */
+  if (szScrittaFatta) {
+    const v = el('view-sezione');
+    szMisuraSlot(v);
+    v.querySelectorAll('.sz-mf').forEach(e => e.classList.add('senza-corsa', 'fatto'));
+  }
 }
 /* LE PAGINE COME LE BOZZE (13 dic, Andrea: «la struttura è diversa»):
    la lista mostra solo i primi annunci e «Vedi tutti →» la apre intera,

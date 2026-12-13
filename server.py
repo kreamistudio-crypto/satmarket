@@ -41882,6 +41882,26 @@ try:
     MACRO_SEZIONI = MACRO_SEZIONI is not False
 except ImportError:
     MACRO_SEZIONI = True
+# ...ma all'inizio SOLO PER I MODERATORI (13 dic 2026, Andrea: «me le
+# mandi in produzione solo per i moderatori, poi le accendiamo dopo che
+# controllo se mi piacciono»). Accesa di serie: chi non e' moderatore
+# riceve dalla busta `macro_sezioni` falso e vede il Market di sempre, e
+# la vetrina gli ignora `sezione` come a un client di ieri. False nel
+# config (o dal pannello) = le sezioni per tutti.
+try:
+    from config import MACRO_SEZIONI_SOLO_ADMIN
+    MACRO_SEZIONI_SOLO_ADMIN = MACRO_SEZIONI_SOLO_ADMIN is not False
+except ImportError:
+    MACRO_SEZIONI_SOLO_ADMIN = True
+
+
+def macro_sezioni_per(tg_id) -> bool:
+    """Il giudice unico: questa persona vede le sezioni? (0 = anonimo)"""
+    if not MACRO_SEZIONI:
+        return False
+    if MACRO_SEZIONI_SOLO_ADMIN is not False:
+        return bool(tg_id) and e_admin(tg_id)
+    return True
 
 # Le sezioni, nell'ordine delle linguette. 'market' e' tutto quello che
 # non ha una pagina sua.
@@ -42048,7 +42068,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         _lavoro = ("(COALESCE(a.consegna,'')='servizio'"
                    " OR COALESCE(a.categoria,'')='Lavoro e servizi')")
         dove += " AND " + ("" if sezione == "lavoro" else "NOT ") + _lavoro
-    elif MACRO_SEZIONI and sezione in SEZIONI_MACRO:
+    elif sezione in SEZIONI_MACRO and macro_sezioni_per(user["id"] if user else 0):
         # LE SEZIONI (13 dic 2026): la pagina di una sezione chiede la
         # sua, il Market chiede 'market' e cioe' il resto. Valore
         # sconosciuto o assente = nessun filtro, mai un 400.
@@ -42473,7 +42493,8 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         risposta["mercato_lavoro"] = bool(MERCATO_LAVORO)
         # ...e quella delle SEZIONI (13 dic 2026): le linguette sopra il
         # Market, per tutti, anche per chi non e' entrato
-        risposta["macro_sezioni"] = bool(MACRO_SEZIONI)
+        # (a solo-moderatori acceso, solo a loro: `macro_sezioni_per`)
+        risposta["macro_sezioni"] = macro_sezioni_per(user["id"] if user else 0)
         # ...e quella del PRESTITO DEI LIBRI (13 dic 2026, Prestolo): il
         # selettore «Compra | Prendi in prestito» di Li₿rattolo e la casella
         # del form Vendi. `globals()`: la leva nasce piu' giu' nel file
@@ -51328,6 +51349,12 @@ def _leve_stato():
                          "la sua pagina, e i suoi annunci stanno solo lì",
                   spento="il Market di sempre, con tutte le categorie e "
                          "senza linguette"),
+            _leva("Le sezioni: solo moderatori", "MACRO_SEZIONI_SOLO_ADMIN",
+                  MACRO_SEZIONI_SOLO_ADMIN,
+                  acceso="le sezioni le vedono solo i moderatori, per "
+                         "guardarle prima del lancio; gli altri vedono il "
+                         "Market di sempre",
+                  spento="le sezioni le vedono tutti"),
             # GLI ORDINI DI GRUPPO (13 dic 2026): le prenotazioni
             # raccolte da un negozio abilitato con /gruppo
             _leva("Gli ordini di gruppo", "ORDINI_GRUPPO_ATTIVO",

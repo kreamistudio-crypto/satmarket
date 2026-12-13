@@ -516,6 +516,9 @@ SOTTOCATEGORIE_VETRINA = True
 # li'. ACCESA DI SERIE: e' l'interruttore d'emergenza, solo False la
 # spegne (torna il Market di sempre, con tutte le categorie).
 MACRO_SEZIONI = True
+# ...ma all'inizio solo per i moderatori (13 dic 2026, Andrea): False = le
+# sezioni per tutti, quando Andrea le ha guardate e gli piacciono.
+MACRO_SEZIONI_SOLO_ADMIN = True
 
 # PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, decisione di Andrea): in
 # «Libri e media» un libro si puo' prestare invece di venderlo. Chi lo
