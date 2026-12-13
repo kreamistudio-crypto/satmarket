@@ -100491,3 +100491,38 @@ seo, effetti, timbri; in un browser locale /sezione/gift apre la pagina,
 /sezione/pippo resta sul Market. Mai visto sul telefono ne' dentro
 Telegram.
 (4) «COMPRA | PRENDI IN PRESTITO» nei Libri (scelta di Andrea sulla card, 13 dic 19:36: «Subito, con In arrivo», contro il consiglio di aspettare il prestito vero): il selettore sopra la ricerca, «Prendi in prestito» col bollino «In arrivo» e un toast (`sezPrestitoPresto`). Quando il prestito («Prestolo», thread suo) esiste, il secondo tasto diventa vero.
+
+## La GiftBox: le carte dei marchi di Shoppy Code come articoli (13 dic 2026, cantiere giftbox; Andrea: «scaricassi tutte le card, le loro immagini, cosa sono e i tagli e le inserissi come se fossero articoli da acquistare in Barattolo nella sezione GiftBox»; «non servono api, voglio usare playwright»)
+
+COSA. shoppycode.com ha riaperto come app React su Supabase, senza catalogo
+pubblico. Col browser automatico (Playwright, profilo dell'account di
+Barattolo sul PC Zorin, accesso fatto a mano da Andrea) si è letto il
+catalogo: 59 carte di marchi, 179 tagli, loghi. Sta FERMO nel repo:
+`assets/giftbox/catalogo.json` e `assets/giftbox/img/*.webp` (400 px,
+640 KB), serviti da `GET /assets/giftbox/img/{nome}` con la whitelist del
+catalogo stesso (regola 3). Nella pagina «Gift₿ox» delle sezioni, sopra
+«Appena arrivati», c'è «Compra subito, in sats»: le carte col vestito dei
+buoni della sezione, filtrate dal tipo e dalla ricerca, solo a chi ha le
+gift card. Il tocco apre la richiesta gift card con la carta già scelta,
+come la scheda di un articolo (logo, cos'è, «Cos'è e come si usa», valori
+come varianti, quante). 
+
+PERCHÉ COSÌ. Chi vende compra sempre THE GIFT CARD di Bitpost; la carta del
+marchio la ottiene Barattolo ricaricando il suo saldo Shoppy Code con quella
+TGC e comprando il marchio (il riscatto, prossimo passo). Un valore che non
+è un taglio di Bitpost si paga con carte tutte uguali
+(`giftbox_scomponi`: 15 € = 3 da 5): `giftbox_traduci` riscrive
+taglio e quantità prima del giudice di Bitpost, e l'ordine tiene la carta
+col valore e le quante del marchio. Un importo libero offre i tagli di
+Bitpost dentro la sua fascia. Niente API B2B (scelta di Andrea).
+
+DA SAPERE. Su Shoppy Code le carte costano il valore pieno (il guadagno sono
+i PTS); la ricarica con TGC vuole il codice di 16 cifre, accredita in 2-3
+minuti ed è per account «livello 2». Il riscatto automatico non c'è ancora:
+fino ad allora una carta di marchio pagata va riscattata a mano. Il catalogo
+si rinfresca rifacendo la lettura sullo Zorin (`~/shoppy-riscatto/costruisci.py`).
+
+PROVATO. `prove_bitpost_gift_card` 6-quinquies; `collaudo_bitpost_gift_card`
+«la GiftBox» (59 carte nello stato, logo servito e nomi fuori catalogo 404,
+Apple 15 € × 4 pagata con 12 carte da 5 del finto, valore assente e id
+storto 400); schermate dal vivo della sezione e della scheda Amazon.

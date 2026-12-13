@@ -5726,6 +5726,22 @@
   .p2p-voce-gift small{color:var(--muted);font-weight:600}
   /* il negozio delle carte (23 nov 2026): la griglia del mercatino, la
      carta scelta col bordo arancio, i marchi non ancora ordinabili spenti */
+  /* la GiftBox (13 dic 2026): la scheda della carta scelta e il logo sul buono */
+  .gb-scheda{display:flex;gap:12px;align-items:flex-start}
+  .gb-logo{flex:0 0 112px;aspect-ratio:1.55/1;border-radius:12px;background:#fff;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:var(--shadow-card)}
+  .gb-logo img{width:100%;height:100%;object-fit:contain;padding:6px}
+  .gb-scheda b{font-size:16px}
+  .gb-scheda p{margin:4px 0 6px;font-size:13.5px;color:var(--ink-soft);display:-webkit-box;
+    -webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+  .gb-cambia,.gb-vai{background:none;border:0;padding:0;font:inherit;font-size:13.5px;
+    font-weight:700;color:var(--sats-deep);cursor:pointer;text-decoration:underline}
+  .gb-vai{display:block;margin:2px 0 10px}
+  .gb-piu{margin:10px 0 4px;font-size:13.5px}
+  .gb-piu summary{cursor:pointer;font-weight:700}
+  .gb-piu p{margin:6px 0;white-space:pre-line}
+  .gb-art .gcf.gb-f{background:#fff}
+  .gb-art .gcf.gb-f img{object-fit:contain;padding:6px}
   .gc-negozio{padding:4px 0 8px}
   .gc-negozio .card{display:block;width:100%;padding:0;border:2px solid transparent;
     font:inherit;color:inherit;text-align:left}
@@ -28282,6 +28298,7 @@ function renderSezione(){
   el('sezPagina').className = 'sz-pagina sz-' + k;
   el('view-sezione').dataset.sz = k;
   el('sezPagina').innerHTML = testa + esplora
+    + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + `<h2 class="sz-h2">${P.lista}</h2><div id="sezLista" class="sz-lista"></div>`
     + `<div id="sezAltri"></div>` + coda;
   disegnaListaSezione();
@@ -28409,6 +28426,7 @@ function disegnaListaSezione(){
   el('sezAltri').innerHTML = st.cursore
     ? `<button type="button" class="sz-altri" onclick="caricaSezione(true)">Mostra altri</button>` : '';
   if (k === 'libri') disegnaVicino(items);
+  if (k === 'gift') disegnaGiftBoxSezione();
   if (k === 'gift' && el('sezVentaglio')) {
     const tre = st.items.slice(0, 3);
     el('sezVentaglio').innerHTML = tre.map((l, i) => {
@@ -151559,7 +151577,53 @@ function gcDaNuovoP2P(){
   gcModoId = 0;
   gcAperto = null;
   gcQuotaScelta = -1;
+  gcCartaId = '';
   go('giftcard');
+}
+
+/* IL TOCCO SU UNA CARTA DELLA GIFTBOX (13 dic 2026): apre la richiesta
+   con quella carta gia' scelta, come «Compra» su un articolo */
+function apriGiftBox(id){
+  haptic();
+  gcModo = 'chiedi';
+  gcModoId = 0;
+  gcAperto = null;
+  gcQuotaScelta = -1;
+  gcCartaId = String(id || '');
+  gcTaglioScelto = 0;
+  go('giftcard');
+}
+
+/* LE CARTE DELLA GIFTBOX NELLA PAGINA «Gift₿ox» (13 dic 2026, Andrea:
+   «inserissi come se fossero articoli da acquistare in Barattolo nella
+   sezione GiftBox»): solo a chi ha le gift card (`giftVistoP2P`), col
+   vestito dei buoni della sezione, filtrate dal «tipo» e dalla ricerca
+   della pagina. I dati sono quelli della pagina delle gift card. */
+async function disegnaGiftBoxSezione(){
+  const box = el('sezShoppy');
+  if (!box) return;
+  if (!giftVistoP2P()) { box.innerHTML = ''; return; }
+  if (!gcStato) {
+    try { gcStato = await gcApi('/stato'); gcStatoAt = Date.now(); } catch(e) { return; }
+  }
+  const k = sezAperta, st = sezSt(k), P = SEZ_PAGINE.gift;
+  if (k !== 'gift' || !el('sezShoppy')) return;
+  const voce = st.voce >= 0 ? P.voci[st.voce] : null, q = sezNorm(st.q).trim();
+  const carte = (gcStato.carte || []).filter(c => c.giftbox && !c.presto && (c.tagli || []).length)
+    .filter(c => (!voce || voce.parole.test(sezNorm(c.titolo + ' ' + c.tipo)))
+      && (!q || sezNorm(c.titolo + ' ' + c.tipo + ' ' + c.breve).includes(q)));
+  const tipo = c => (P.voci.find(v => v.parole.test(sezNorm(c.titolo + ' ' + c.tipo))) || {}).n || 'Buono';
+  const col = c => (P.voci.find(v => v.parole.test(sezNorm(c.titolo + ' ' + c.tipo))) || {}).col || ['#7c3a8f', '#3b1f47'];
+  el('sezShoppyTit').style.display = carte.length ? '' : 'none';
+  box.innerHTML = carte.map(c => {
+    const [c1, c2] = col(c);
+    return `<div class="sz-gcx gb-art" role="button" tabindex="0" data-id="${esc(c.id)}" onclick="apriGiftBox(this.dataset.id)">
+      <div class="gcc" style="--c1:${c1};--c2:${c2}"><div class="olo"></div>
+        <div class="gct">${esc(tipo(c))}</div><div class="gcchip"></div>
+        <div class="gcf gb-f"><img src="${esc(c.immagine)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div>
+      <div class="gci"><b>${esc(c.titolo)}</b><div class="gcp">da ${esc(gcEuro(c.tagli[0]))} <small>in sats</small></div>
+        <div class="gcr"><span>🔒 Codice coperto</span><span>${c.tagli.length > 1 ? c.tagli.length + ' tagli' : ''}</span></div></div></div>`;
+  }).join('');
 }
 
 function gcApriDettaglio(id){
@@ -151757,7 +151821,16 @@ function gcCartaAttuale(){
 function gcCarteHTML(massimo){
   const tetto = Math.min(gcTetto(), massimo || Infinity), minimo = gcMinimo();
   const carta = gcCartaAttuale();
-  const vetrina = gcCarteNegozio().map(k => {
+  /* una carta della GiftBox (13 dic 2026) si apre da sola, come la scheda
+     di un articolo: foto, cosa e', i tagli e le condizioni; la griglia
+     qui resta quella delle carte Shoppy Code, i marchi stanno in GiftBox */
+  const scheda = carta && carta.giftbox ? `<div class="gb-scheda">
+      <div class="gb-logo"><img src="${esc(carta.immagine)}" alt=""></div>
+      <div><b>${esc(carta.titolo)}</b><p>${esc(carta.breve || '')}</p>
+        <button type="button" class="gb-cambia" onclick="apriSezione('gift')">Cambia carta</button></div></div>
+    ${carta.descrizione || carta.termini ? `<details class="gb-piu"><summary>Cos'è e come si usa</summary>
+      ${carta.descrizione ? `<p>${esc(carta.descrizione)}</p>` : ''}${carta.termini ? `<p class="hint">${esc(carta.termini)}</p>` : ''}</details>` : ''}` : '';
+  const vetrina = scheda ? '' : gcCarteNegozio().filter(k => !k.giftbox).map(k => {
     const tagli = (k.tagli || []).filter(d => d <= tetto);
     const scelta = !k.presto && carta && k.id === carta.id;
     const foto = k.immagine ? `<img src="${esc(k.immagine)}" alt="" loading="lazy">` : '🎁';
@@ -151774,9 +151847,10 @@ function gcCarteHTML(massimo){
   if (!tagli.includes(gcTaglioScelto)) gcTaglioScelto = tagli.length ? gcTaglioDiSerie(tagli, minimo) : 0;
   const chips = tagli.map(d => `<button type="button" class="var-chip${d === gcTaglioScelto ? ' on' : ''}" aria-pressed="${d === gcTaglioScelto}"
       onclick="gcScegliTaglio(${Number(d)})">${esc(gcEuro(d))}</button>`).join('');
-  return `<div class="grid gc-negozio">${vetrina}</div>
+  return `${scheda || `<div class="grid gc-negozio">${vetrina}</div>
+    <button type="button" class="gb-vai" onclick="apriSezione('gift')">🎁 Vuoi Amazon, Esselunga, Zalando…? Scegli nella GiftBox</button>`}
     <div class="varianti gc-varianti">
-      <div><div class="var-nome">Taglio${carta ? ' · ' + esc(carta.titolo) : ''}</div>
+      <div><div class="var-nome">${carta && carta.giftbox ? 'Valore' : 'Taglio'}${carta ? ' · ' + esc(carta.titolo) : ''}</div>
         <div class="var-chips" role="group" aria-label="Taglio">${chips || '<span class="hint">Nessun taglio sotto il tetto.</span>'}</div></div>
       <div><div class="var-nome">Quante</div>
         <div class="gc-quanti"><button type="button" class="var-chip" onclick="gcPiuMeno(-1)" aria-label="Una in meno">−</button>
@@ -151836,8 +151910,10 @@ function gcModuloHTML(){
   let h = '';
   if (gcModo === 'chiedi') {
     h = '<h4 class="gc-modo-tit">Vendi BTC, ricevi una gift card</h4>'
-      + '<p class="hint">Chiedi carte <b>Shoppy Code</b> pagando in sats on-chain: chi prende la tua richiesta le compra per te coi suoi euro.</p>'
-      + sez('Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML() + '</div>')
+      + (gcCartaAttuale()?.giftbox
+        ? `<p class="hint">Paghi in sats on-chain la carta <b>${esc(gcCartaAttuale().titolo)}</b>: il codice arriva coperto, lo scopri dentro l'ordine.</p>`
+        : '<p class="hint">Chiedi carte <b>Shoppy Code</b> pagando in sats on-chain: chi prende la tua richiesta le compra per te coi suoi euro.</p>')
+      + sez(gcCartaAttuale()?.giftbox ? 'La carta' : 'Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML() + '</div>')
       + sez('La tua parte della commissione (%)', gcSliderHTML('chi vende'))
       + sez('Resta aperta', gcDurateHTML() + '<div class="hint">Se nessuno la prende entro questo tempo si annulla da sola.</div>')
       + '<div id="gcConto"></div>'
