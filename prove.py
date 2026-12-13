@@ -261789,6 +261789,31 @@ console.log(JSON.stringify({
 
 
 
+def prove_sezioni_solo_moderatori():
+    # LE SEZIONI SOLO AI MODERATORI ALL'INIZIO (13 dic 2026, Andrea: «me le
+    # mandi in produzione solo per i moderatori, poi le accendiamo»)
+    print("\n[le sezioni: solo i moderatori, finche' Andrea non le apre]")
+    src = open("server.py", encoding="utf-8").read()
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("...MACRO_SEZIONI_SOLO_ADMIN accesa di serie, nel codice e nell'esempio", (True, True),
+          ("    MACRO_SEZIONI_SOLO_ADMIN = True" in src.split("def macro_sezioni_per(")[0],
+           "\nMACRO_SEZIONI_SOLO_ADMIN = True" in esempio))
+    amb = {"MACRO_SEZIONI": True, "MACRO_SEZIONI_SOLO_ADMIN": True, "e_admin": lambda t: t == 999}
+    exec(pezzo("macro_sezioni_per"), amb)
+    f = amb["macro_sezioni_per"]
+    prova("...accesa: solo il moderatore (non chi compra, non l'anonimo)",
+          [True, False, False], [f(999), f(111), f(0)])
+    amb["MACRO_SEZIONI_SOLO_ADMIN"] = False
+    prova("...spenta: tutti", [True, True, True], [f(999), f(111), f(0)])
+    amb["MACRO_SEZIONI"] = False
+    prova("...sezioni spente: nessuno, moderatori compresi", [False, False], [f(999), f(111)])
+    prova("...la busta e il filtro della vetrina passano dal giudice", (True, True),
+          ('risposta["macro_sezioni"] = macro_sezioni_per(' in src,
+           "elif sezione in SEZIONI_MACRO and macro_sezioni_per(" in src))
+    prova("...e la leva e' nel pannello", True,
+          '_leva("Le sezioni: solo moderatori", "MACRO_SEZIONI_SOLO_ADMIN",' in src)
+
+
 def prove_tutorial_sezioni():
     """IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto, Andrea:
     «la prima volta che qualcuno entra nell'app, dopo la promozione delle
@@ -263214,7 +263239,7 @@ def main():
     prove_bz_passi_garanzia,
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
-    prove_tutorial_sezioni,
+    prove_tutorial_sezioni, prove_sezioni_solo_moderatori,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,

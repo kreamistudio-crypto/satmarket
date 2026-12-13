@@ -41903,6 +41903,7 @@ def macro_sezioni_per(tg_id) -> bool:
         return bool(tg_id) and e_admin(tg_id)
     return True
 
+
 # Le sezioni, nell'ordine delle linguette. 'market' e' tutto quello che
 # non ha una pagina sua.
 SEZIONI_MACRO = ("market", "bnb", "libri", "motori", "lavoro", "gift")
