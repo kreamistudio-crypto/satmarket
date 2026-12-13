@@ -2985,6 +2985,49 @@
   .sz-gift .sz-esp-tit{color:#c9b3d1}
   .sz-gift .sz-esp-c .e{color:#f3e9f5}
   .sz-gift .sz-esp-c.on .e{color:#FF9F2E}
+  /* RIQUADRI DI «ESPLORA PER…», UNO STILE PER SEZIONE (Andrea 13 dic): disegni più piccoli dentro */
+  .sz-esp-c .q.tile img{inset:14%;width:72%;height:72%;object-fit:contain}
+  /* B&B: francobollo coi dentini */
+  .sz-bnb .sz-esp-c .q{background:#fffdf7;border-radius:0;box-shadow:none;filter:drop-shadow(0 4px 6px rgba(90,60,20,.22));
+    -webkit-mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle at center,#0000 3.4px,#000 3.9px) 0 0/9.5px 9.5px round;
+    mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle at center,#0000 3.4px,#000 3.9px) 0 0/9.5px 9.5px round}
+  .sz-bnb .sz-esp-c .q::after{content:'';position:absolute;inset:8px;border:1px solid #e8d6b6;pointer-events:none}
+  .sz-bnb .sz-esp-c.on .q{box-shadow:none}
+  .sz-bnb .sz-esp-c.on .q::after{border:2px solid #FF8A00}
+  /* Li₿rattolo: copertina rilegata, dorso a sinistra e filetto d'oro */
+  .sz-libri .sz-esp-c .q{border-radius:3px 10px 10px 3px;box-shadow:0 6px 12px rgba(40,20,10,.35)}
+  .sz-libri .sz-esp-c .q img{inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-libri .sz-esp-c .q::before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+    background:linear-gradient(90deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.18) 8%,rgba(255,230,180,.28) 9.5%,rgba(0,0,0,0) 13%)}
+  .sz-libri .sz-esp-c .q::after{content:'';position:absolute;inset:6px 6px 6px 13px;z-index:1;pointer-events:none;
+    border:1px solid rgba(226,184,104,.75);border-radius:2px 6px 6px 2px}
+  .sz-libri .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #7a2e2a,0 6px 12px rgba(40,20,10,.35)}
+  /* ₿enzina: quadrante tondo con la ghiera cromata e le tacche */
+  .sz-motori .sz-esp-c .q{border-radius:50%;border:3px solid transparent;
+    background:radial-gradient(circle at 50% 42%,#2c3238,#111316 72%) padding-box,linear-gradient(145deg,#f4f6f8,#6b7178 42%,#dfe3e7 68%,#474c52) border-box;
+    box-shadow:0 6px 12px rgba(0,0,0,.45)}
+  .sz-motori .sz-esp-c .q img{inset:20%;width:60%;height:60%}
+  .sz-motori .sz-esp-c .q::after{content:'';position:absolute;inset:2px;border-radius:50%;pointer-events:none;
+    background:repeating-conic-gradient(from -1.5deg,rgba(255,255,255,.6) 0 3deg,transparent 3deg 30deg);
+    -webkit-mask:radial-gradient(circle,transparent 62%,#000 63.5%,#000 71%,transparent 72%);mask:radial-gradient(circle,transparent 62%,#000 63.5%,#000 71%,transparent 72%)}
+  .sz-motori .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #F4C430,0 6px 12px rgba(0,0,0,.45)}
+  /* ₿ottega: foglietto attaccato alla lavagna con lo scotch */
+  .sz-lavoro .sz-esp-riga{padding-top:12px}
+  .sz-lavoro .sz-esp-c .q{overflow:visible;border-radius:2px;background:#f3ead4;transform:rotate(-2.5deg);box-shadow:0 7px 10px rgba(0,0,0,.45)}
+  .sz-lavoro .sz-esp-c:nth-child(even) .q{transform:rotate(2deg)}
+  .sz-lavoro .sz-esp-c .q img{inset:14%;width:72%;height:72%}
+  .sz-lavoro .sz-esp-c .q::after{content:'';position:absolute;top:-8px;left:50%;width:36px;height:15px;margin-left:-18px;
+    background:rgba(255,250,228,.7);transform:rotate(-4deg);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sz-lavoro .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #FF8A00,0 7px 10px rgba(0,0,0,.45)}
+  /* Gift₿ox: biglietto con le tacche ai lati, come le card */
+  .sz-gift .sz-esp-c .q{border-radius:10px;box-shadow:none;background:linear-gradient(160deg,#6a2f78,#2b1533);
+    -webkit-mask:radial-gradient(circle at left center,#0000 7.5px,#000 8px) left/51% 100% no-repeat,radial-gradient(circle at right center,#0000 7.5px,#000 8px) right/51% 100% no-repeat;
+    mask:radial-gradient(circle at left center,#0000 7.5px,#000 8px) left/51% 100% no-repeat,radial-gradient(circle at right center,#0000 7.5px,#000 8px) right/51% 100% no-repeat}
+  .sz-gift .sz-esp-c{filter:drop-shadow(0 5px 7px rgba(0,0,0,.4))}
+  .sz-gift .sz-esp-c .q img{inset:20%;width:60%;height:60%}
+  .sz-gift .sz-esp-c .q::after{content:'';position:absolute;inset:6px 13px;border:1.5px dashed rgba(255,190,110,.55);border-radius:6px;pointer-events:none}
+  .sz-gift .sz-esp-c.on .q{box-shadow:none}
+  .sz-gift .sz-esp-c.on .q::after{border:2px solid #FF9F2E}
   .sz-gift .sz-h2{color:#f3e9f5}
   .sz-gift .sz-vuoto{background:rgba(255,255,255,.06);color:#c9b3d1}
   /* La card del buono è un BIGLIETTO (13 dic, Andrea: «metà colorato e metà no non mi dice nulla»):
