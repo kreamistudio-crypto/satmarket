@@ -101131,3 +101131,26 @@ fermo, annullo, ritardo, perso), il Punto con lo stesso protocollo, il
 libro mastro. Controprove: tolta la verifica della firma, tolto il CAS
 della cauzione, tolto `brum_pagato_sats` dal netto, sfida a meta' strada
 — rosse. MAI provato dal vivo, ne' su telefono ne' dentro Telegram.
+
+## Ordini di gruppo: i pagamenti lenti vicino alla fine delle 48 ore (13 dic 2026, cantiere gruppo-scadenza; dalla revisione della promozione)
+La revisione della promozione ha trovato il buco: alla fine delle ore
+`_giro_pagamenti_gruppo` aspettava solo una riga 'creato' di `ordini`
+per un'ora. L'on-chain pero' nasce in `ordini` solo alla prima conferma
+(fino ad allora vive in `onchain_ordini`, 'attesa'), e il $₿aratto paga
+la fattura quando finisce uno scambio P2P che dura ore: la parte finiva
+«non pagata», il segno della penalita' scattava, l'annuncio andava
+'rimosso' — e poi i sats arrivavano lo stesso (il riacciuffo o
+l'on-chain confermato fanno l'ordine), con l'annuncio privato fra gli
+esauriti del negozio, da dove «Ricarica» l'avrebbe messo in vetrina.
+Curato in tre pezzi: `_quota_in_volo` aspetta anche l'on-chain in
+attesa e lo scambio $₿aratto vivo (fino a 3 giorni,
+`GRUPPO_CODA_LENTI_S`); l'annuncio privato di chi non paga resta
+'gruppo' (la cassa e' gia' chiusa dalla sua porta); `_ripesca_quote_pagate`
+rimette «pagata» una parte chiusa e poi pagata davvero, e la penalita'
+sparisce. Scartato: allungare per tutti la coda di un'ora (avrebbe
+tenuto ferma per giorni la chiusura anche senza nessun pagamento in
+corsa). Nessun testo nuovo: chi vende sa del pagamento tardivo
+dall'avviso di sempre del nuovo ordine. Provato: collaudo_ordini_gruppo,
+scena 11b (8 prove), con 4 controprove rosse (via il ramo on-chain, via
+il ramo $₿aratto, via la rete sotto, annuncio di nuovo 'rimosso').
+Mai provato dal vivo.

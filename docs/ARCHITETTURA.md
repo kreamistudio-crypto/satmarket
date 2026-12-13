@@ -41582,8 +41582,16 @@ mercatino come gli altri: nessuno stato d'ordine nuovo.
 IL GIRO `giro_gruppi` (nell'orologio, dopo `giro_prestiti`): raccolte
 chiuse alla data; parti pagate (un ordine dell'annuncio in
 `GRUPPO_ORDINE_PAGATO`); il promemoria delle ultime 12 ore; alla fine
-delle ore non_pagata + annuncio 'rimosso' (una fattura nata prima della
-fine si aspetta un'ora, `GRUPPO_CODA_FATTURE_S`); poi
+delle ore non_pagata, e l'annuncio privato RESTA 'gruppo' (la cassa
+lo chiude gia': `annuncio_in_cassa` vuole la parte da pagare). Il
+giudice dell'attesa e' `_quota_in_volo`: una fattura nata prima della
+fine si aspetta un'ora (`GRUPPO_CODA_FATTURE_S`); l'on-chain in
+'attesa' in `onchain_ordini` e la fattura saldata da uno scambio
+$₿aratto vivo (`via_euro_ferma_annullo`) finche' sono vivi, fino a
+`GRUPPO_CODA_LENTI_S` (3 giorni). La rete sotto, `_ripesca_quote_pagate`
+(ogni giro, 30 giorni indietro): una parte non_pagata il cui ordine e'
+poi passato dal deposito (riacciuffo, on-chain arrivato tardi) torna
+pagata, e il segno della penalita' sparisce con lei. Poi
 pagamenti_chiusi e l'avviso a chi vende. Il blocco: `gruppo_mancati` ≥ 2
 nello stesso negozio. `sollecita_ritiri_fermi` salta gli ordini col
 bancale in viaggio (`SQL_GRUPPO_IN_VIAGGIO`, fino a «📦 La merce è

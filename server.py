@@ -123290,6 +123290,14 @@ GRUPPO_PROMEMORIA_ORE = 12          # «⏳ Ultime 12 ore per pagare»
 # poco dopo: la prenotazione si chiude «non pagata» solo passata questa
 # coda (le fatture del mercatino vivono 15 minuti; un'ora e' larga)
 GRUPPO_CODA_FATTURE_S = 3600
+# ...ma un pagamento LENTO gia' partito prima della fine (on-chain in
+# attesa delle conferme, $₿aratto con lo scambio P2P ancora in corsa) si
+# aspetta finche' e' vivo, fino a questo tetto (revisione promozione 13
+# dic 2026: prima si chiudeva «non pagata» e i soldi entravano lo stesso)
+GRUPPO_CODA_LENTI_S = 3 * 86400
+# una parte segnata «non pagata» e poi pagata davvero (oltre il tetto) si
+# rimette «pagata» e la penalita' sparisce, per questi giorni
+GRUPPO_RIPESCA_GIORNI = 30
 GRUPPO_MANCATI_BLOCCO = 2           # dalla seconda volta, niente prenotazioni
 GRUPPO_PRODOTTI_MAX = 300
 GRUPPO_RIGHE_MAX = 100              # prodotti diversi in una prenotazione
@@ -124626,6 +124634,55 @@ async def giro_gruppi():
         await _chiudi_gruppo(gid, "data")
     for g in in_pagamento:
         await _giro_pagamenti_gruppo(g, adesso)
+    _ripesca_quote_pagate(adesso)
+
+
+def _quota_in_volo(con, q, paga_entro: int, adesso: int) -> bool:
+    """Un pagamento di questa parte partito PRIMA della fine delle ore e
+    non ancora arrivato: si aspetta. La fattura Lightning per l'ora di
+    coda; l'on-chain in attesa e la fattura saldata da uno scambio
+    $₿aratto ancora vivo finche' sono vivi, fino al tetto dei lenti."""
+    if adesso >= paga_entro + GRUPPO_CODA_LENTI_S:
+        return False
+    for o in con.execute("SELECT id FROM ordini WHERE annuncio_id=? AND "
+                         "stato='creato' AND creato<?",
+                         (q["annuncio_id"], paga_entro)).fetchall():
+        if adesso < paga_entro + GRUPPO_CODA_FATTURE_S:
+            return True
+        if via_euro_ferma_annullo(con, o["id"], q["compratore_id"]):
+            return True
+    try:
+        oc = con.execute(
+            "SELECT 1 FROM onchain_ordini WHERE annuncio_id=? AND "
+            "compratore_id=? AND stato='attesa' AND creato<?",
+            (q["annuncio_id"], q["compratore_id"], paga_entro)).fetchone()
+    except sqlite3.OperationalError:     # niente on-chain in questo db
+        oc = None
+    return bool(oc)
+
+
+def _ripesca_quote_pagate(adesso: int) -> list:
+    """La rete sotto: una parte chiusa «non pagata» il cui ordine poi e'
+    passato dal deposito torna «pagata» (via il segno della penalita'),
+    e l'annuncio privato torna del gruppo (non resta fra gli esauriti del
+    negozio, da dove «Ricarica» lo rimetterebbe in vetrina)."""
+    con = db()
+    ripescate = []
+    for q in con.execute(
+            "SELECT q.id, q.annuncio_id, q.gruppo_id FROM gruppo_quote q "
+            "JOIN gruppi g ON g.id=q.gruppo_id WHERE q.stato='non_pagata' "
+            "AND q.annuncio_id>0 AND g.paga_entro>?",
+            (adesso - GRUPPO_RIPESCA_GIORNI * 86400,)).fetchall():
+        if not _quota_pagata(con, q["annuncio_id"]):
+            continue
+        con.execute("UPDATE gruppo_quote SET stato='pagata', aggiornato=? "
+                    "WHERE id=? AND stato='non_pagata'", (adesso, q["id"]))
+        con.execute("UPDATE annunci SET stato='gruppo' WHERE id=? AND "
+                    "stato IN ('rimosso','venduto')", (q["annuncio_id"],))
+        ripescate.append(q["id"])
+    con.commit()
+    con.close()
+    return ripescate
 
 
 async def _giro_pagamenti_gruppo(g, adesso: int) -> None:
@@ -124659,16 +124716,14 @@ async def _giro_pagamenti_gruppo(g, adesso: int) -> None:
         for q in con.execute("SELECT id, compratore_id, annuncio_id FROM "
                              "gruppo_quote WHERE gruppo_id=? AND "
                              "stato='da_pagare'", (g["id"],)).fetchall():
-            in_volo = con.execute(
-                "SELECT 1 FROM ordini WHERE annuncio_id=? AND stato='creato'"
-                " AND creato<?", (q["annuncio_id"], g["paga_entro"])).fetchone()
-            if in_volo and adesso < g["paga_entro"] + GRUPPO_CODA_FATTURE_S:
+            if _quota_in_volo(con, q, g["paga_entro"], adesso):
                 continue
             con.execute("UPDATE gruppo_quote SET stato='non_pagata', "
                         "aggiornato=? WHERE id=?", (adesso, q["id"]))
-            # l'annuncio privato se ne va: nessuno lo compra piu'
-            con.execute("UPDATE annunci SET stato='rimosso' WHERE id=? AND "
-                        "stato='gruppo'", (q["annuncio_id"],))
+            # l'annuncio privato resta 'gruppo': la porta della cassa
+            # (`annuncio_in_cassa`) lo chiude gia' a una parte non piu'
+            # da pagare. Passarlo a 'rimosso' faceva di un pagamento in
+            # ritardo un «venduto» fra gli esauriti del negozio.
             mancati.append(q["compratore_id"])
         aperte = con.execute("SELECT COUNT(*) FROM gruppo_quote WHERE "
                              "gruppo_id=? AND stato='da_pagare'",

@@ -563,7 +563,8 @@ def scena_48_ore(gid):
     prova("...con l'avviso", True,
           "è stata annullata perché non è stata pagata in tempo"
           in detti_a(ALTRO))
-    prova("...e il suo annuncio privato se ne va", "rimosso",
+    prova("...e il suo annuncio privato resta privato (la cassa e' chiusa)",
+          "gruppo",
           db_uno("SELECT a.stato FROM annunci a JOIN gruppo_quote q ON "
                  "q.annuncio_id=a.id WHERE q.compratore_id=? AND "
                  "q.gruppo_id=?", ALTRO, gid)[0])
@@ -686,6 +687,78 @@ def scena_rimborso(oid):
           db_uno("SELECT stato FROM annunci WHERE id=?", aid)[0])
 
 
+def scena_pagamenti_lenti():
+    print("\n── 11b. ON-CHAIN E $₿ARATTO VICINO ALLA FINE DELLE ORE ──")
+    gid = apri({"titolo": "Giro dei lenti"})
+    p = prodotti_di(gid)[0]
+    prenota(gid, COMPRA, [{"p": p, "q": 1}])
+    prenota(gid, TERZO, [{"p": p, "q": 1}])
+    banco.come(VENDE)
+    banco.chiama(SRV.chiudi_gruppo, gid, "", "")
+    banco.chiama(SRV.gruppo_parte, gid, "", "")
+    def quota(chi):
+        return db_uno("SELECT annuncio_id, stato FROM gruppo_quote WHERE "
+                      "compratore_id=? AND gruppo_id=?", chi, gid)
+    q_oc, q_eu = quota(COMPRA)[0], quota(TERZO)[0]
+    adesso = int(time.time())
+    # COMPRA paga on-chain: l'indirizzo e' nato prima della fine, i sats
+    # aspettano le conferme (la riga di `onchain_ordini` in 'attesa')
+    con = SRV._onchain_db_ordini()
+    con.execute(
+        "INSERT INTO onchain_ordini(indirizzo_id, annuncio_id, compratore_id,"
+        " venditore_id, prezzo_sats, margine_sats, importo_sats, incasso,"
+        " rimborso, stato, scade, creato, aggiornato) VALUES(?,?,?,?,?,?,?,"
+        "?,?,'attesa',?,?,?)", (987654, q_oc, COMPRA, VENDE, 82_000, 0,
+                                82_000, "x", "y", adesso + 86400,
+                                adesso - 3 * ORA, adesso))
+    con.commit()
+    con.close()
+    # TERZO paga con $₿aratto: la fattura nasce prima della fine e la
+    # salda uno scambio P2P che e' ancora in corsa
+    banco.come(TERZO)
+    c = banco.chiama(SRV.compra, None, corpo={"annuncio_id": q_eu,
+                                              "consegna": "ritiro"})
+    db_esegui("UPDATE ordini SET creato=? WHERE id=?", adesso - 3 * ORA,
+              c["ordine_id"])
+    vero = SRV.via_euro_ferma_annullo
+    SRV.via_euro_ferma_annullo = lambda con, oid, tg: (
+        oid == c["ordine_id"] and tg == TERZO)
+    try:
+        db_esegui("UPDATE gruppi SET paga_entro=? WHERE id=?",
+                  adesso - 2 * ORA, gid)
+        giro()
+        prova("passata l'ora di coda, l'on-chain in attesa si aspetta",
+              "da_pagare", quota(COMPRA)[1])
+        prova("...e la fattura dello scambio $₿aratto in corsa pure",
+              "da_pagare", quota(TERZO)[1])
+        prova("...i pagamenti restano aperti, nessun «non pagata» detto",
+              ("parte", ""), (db_uno("SELECT stato FROM gruppi WHERE id=?",
+                                     gid)[0], detti_a(COMPRA) + detti_a(TERZO)))
+        # oltre il tetto dei lenti la parte si chiude comunque
+        db_esegui("UPDATE gruppi SET paga_entro=? WHERE id=?",
+                  adesso - SRV.GRUPPO_CODA_LENTI_S - ORA, gid)
+        giro()
+        prova("oltre il tetto dei lenti: «non pagata»",
+              ("non_pagata", "non_pagata"), (quota(COMPRA)[1],
+                                             quota(TERZO)[1]))
+    finally:
+        SRV.via_euro_ferma_annullo = vero
+    # ...e lo scambio arriva lo stesso: i soldi sono entrati
+    banco.chiama(SRV._incassa_ordine, c["ordine_id"])
+    prova("pagata in ritardo: l'annuncio privato resta 'gruppo' (mai "
+          "fra gli esauriti)", "gruppo",
+          db_uno("SELECT stato FROM annunci WHERE id=?", q_eu)[0])
+    giro()
+    prova("il giro la ripesca: la parte torna «pagata»", "pagata",
+          quota(TERZO)[1])
+    con = SRV.db()
+    prova("...e il segno della penalita' sparisce",
+          0, SRV.gruppo_mancati(con, VENDE, TERZO))
+    con.close()
+    prova("...mentre chi non ha pagato davvero resta fuori", "non_pagata",
+          quota(COMPRA)[1])
+
+
 def scena_leva_e_regole(gid):
     print("\n── 12. LA LEVA SPENTA E LE REGOLE FERREE ──")
     leva = SRV.ORDINI_GRUPPO_ATTIVO
@@ -728,6 +801,7 @@ def main():
     gid3 = scena_blocco()
     scena_non_parte(gid3)
     scena_rimborso(oid)
+    scena_pagamenti_lenti()
     scena_leva_e_regole(gid3)
     print("\n" + "=" * 66)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
