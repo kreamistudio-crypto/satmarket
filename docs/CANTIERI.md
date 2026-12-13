@@ -100571,10 +100571,14 @@ linguetta resta «Motori». Provato dal vivo: pagina e card del tutorial.
 LA PARETE DELLA ₿OTTEGA (13 dic 2026, 21:10, cantiere barattoletto). Andrea
 voleva la testa della ₿ottega «più personalizzata, tipo chiavi inglesi
 appese alla parete, con Flow». Fatta con Nano Banana 3 in Flow (parete di
-assi verdi, chiavi inglesi, martello, sega, pinze, metro, corda; luce da
-finestra): assets/sezioni/lavoro.webp a 1344×756, NON rimpicciolita (le
-altre foto a 900 sembravano sgranate). Il foglietto resta, più stretto
-(66%) e a sinistra, così gli attrezzi si vedono a destra; il sughero resta
+assi verdi, attrezzi appesi in una fila sola senza buchi: chiave
+regolabile, livella, pennello, chiavi inglesi, martello, sega, pinze, metro,
+corda; luce da finestra). Prima versione 16:9 col foglietto stretto a
+sinistra: Andrea voleva il foglietto PIÙ GRANDE e IN ALTO con gli attrezzi
+sotto, e niente ganci vuoti. Rifatta da zero in verticale 3:4 (metà alta
+vuota, attrezzi in basso sopra il banco): assets/sezioni/lavoro.webp a
+864×1152, NON rimpicciolita (le altre a 900 sembravano sgranate); testa
+alta 470, foglietto largo con titolo 40 e frase 16. Il sughero resta
 solo nella bacheca e nella card del tutorial. Il file entra in
 FILE_SEZIONI (rotta con la whitelist). Nella stessa sera: la ricerca di
 B&Barattolo e Li₿rattolo scesa due volte (96→150 e 92→146 px) per
