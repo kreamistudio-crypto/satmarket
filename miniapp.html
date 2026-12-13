@@ -2767,6 +2767,24 @@
   .sz-biglietto em{display:block;margin-top:8px;font:800 13px/1 'Nunito',sans-serif;font-style:normal;color:#e06c00}
   .sz-h2-riga{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
   .sz-h2-riga button{border:0;background:none;padding:0;font:800 13px/1 'Nunito',sans-serif;color:#e06c00;cursor:pointer}
+  .sz-motori .sz-h2-riga button,.sz-gift .sz-h2-riga button{color:#FF9F2E}
+  /* la fila di «Pronti a lavorare»: card che scorrono di lato, una e un pezzo alla volta */
+  .sz-lista.sz-fila{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 16px 14px;scrollbar-width:none}
+  .sz-lista.sz-fila::-webkit-scrollbar{display:none}
+  .sz-fila .sz-bv{flex:0 0 78%;margin:0;scroll-snap-align:start;scroll-margin-left:16px}
+  .sz-fila .sz-bv .mm{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  /* il cruscotto di ₿enzina: tre lancette su un pannello scuro */
+  .sz-cruscotto{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 16px;padding:14px 8px 12px;border-radius:18px;
+    background:linear-gradient(180deg,#24282d,#1b1e22);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 22px rgba(0,0,0,.35)}
+  .sz-cruscotto .lc{border:0;background:none;padding:0;color:#eef0f2;cursor:pointer;text-align:center}
+  .sz-cruscotto svg{display:block;width:84%;margin:0 auto}
+  .sz-cruscotto .fd{fill:none;stroke:#3a3f46;stroke-width:7;stroke-linecap:round}
+  .sz-cruscotto .pn{fill:none;stroke:#FFB800;stroke-width:7;stroke-linecap:round;transition:stroke-dasharray .35s}
+  .sz-cruscotto g{transition:transform .45s cubic-bezier(.3,1.4,.5,1)}
+  .sz-cruscotto .ag{stroke:#ff4d3d;stroke-width:3;stroke-linecap:round}
+  .sz-cruscotto .mz{fill:#eef0f2}
+  .sz-cruscotto b{display:block;margin-top:4px;font:800 15px/1 'Baloo 2',sans-serif}
+  .sz-cruscotto span{display:block;margin-top:3px;font:700 9.5px/1 'Nunito',sans-serif;color:#9aa1a9;text-transform:uppercase;letter-spacing:.6px}
   .sz-sughero.piena{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;padding:22px 14px}
   .sz-postit{position:relative;padding:16px 11px 11px;background:var(--pc);color:#2b1d0e;font:800 13px/1.3 'Nunito',sans-serif;
     transform:rotate(var(--rt));box-shadow:0 6px 12px rgba(0,0,0,.35);overflow-wrap:anywhere}
@@ -2791,7 +2809,7 @@
   .sz-vicino img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .sz-vicino b{display:block;margin-top:6px;font:700 13px/1.25 Georgia,serif;color:var(--inch,#2b1d0e);
     overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .sz-vicino span{display:block;margin-top:2px;font:700 12px/1 'Nunito',sans-serif;color:#8a6a3c}
+  .sz-vicino .v > span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font:700 12px/1 'Nunito',sans-serif;color:#8a6a3c}
   .sz-biglietto::before{content:"";position:absolute;top:-7px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;
     background:radial-gradient(circle at 35% 35%,#ff9d9d,#d22d2d);box-shadow:0 3px 4px rgba(0,0,0,.4)}
   /* ===== MOTORI: asfalto, mezzeria e targa ===== */
@@ -2825,7 +2843,7 @@
   .sz-auto .prezzo b{display:block;font:800 26px/1 'Baloo 2',sans-serif}
   .sz-auto .corpo{padding:12px 14px 14px}
   .sz-auto .corpo > b{display:block;font:800 19px/1.1 'Baloo 2',sans-serif;color:#fff}
-  .sz-auto .spec{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+  .sz-auto .spec{display:grid;grid-template-columns:repeat(var(--n,3),1fr);margin-top:10px;border-top:1px solid rgba(255,255,255,.08)}
   .sz-auto .spec div{padding:9px 2px 0;text-align:center;border-right:1px solid rgba(255,255,255,.08)}
   .sz-auto .spec div:last-child{border:0}
   .sz-auto .spec b{font:800 14px/1 'Baloo 2',sans-serif;color:#fff;display:block}
@@ -2868,6 +2886,19 @@
   .sz-scheda .st{margin-top:9px;font:700 12px/1.6 'Nunito',sans-serif;opacity:.85}
   .sz-scheda .pz{margin-top:6px;font:800 21px/1 'Baloo 2',sans-serif;color:#7a2e2a}
   .sz-scheda .pz small{font:700 11px/1 'Nunito',sans-serif;color:#6b5a48}
+  /* i timbri del prestito, come nelle bozze: inchiostro storto in basso a destra */
+  .sz-timbro{position:absolute;right:12px;bottom:12px;padding:5px 8px 4px;border:2px solid #5a4fb0;border-radius:6px;color:#5a4fb0;
+    font:800 10px/1.05 'Nunito',sans-serif;letter-spacing:.8px;text-transform:uppercase;text-align:center;transform:rotate(-8deg);
+    opacity:.85;background:rgba(255,255,255,.35)}
+  .sz-timbro b{font-size:15px;letter-spacing:.5px}
+  .sz-timbro.libero{border-color:#2f8f4e;color:#2f8f4e;transform:rotate(-6deg)}
+  html[data-tema=scuro] .sz-timbro{background:rgba(0,0,0,.15)}
+  .sz-prestbox{position:relative;overflow:hidden;margin:6px 16px 8px;padding:18px 18px 16px;border-radius:16px;background:#7a2a24;color:#fbe9df;
+    box-shadow:0 10px 22px rgba(0,0,0,.22)}
+  .sz-prestbox::after{content:'';position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;border:14px solid rgba(255,255,255,.07)}
+  .sz-prestbox i{display:block;font:800 10.5px/1 'Nunito',sans-serif;font-style:normal;letter-spacing:1.4px;text-transform:uppercase;opacity:.8}
+  .sz-prestbox b{display:block;margin-top:8px;font:700 19px/1.2 Georgia,serif;color:#fff}
+  .sz-prestbox p{margin:7px 0 0;font:600 13px/1.45 'Nunito',sans-serif}
   /* ===== GIFT CARD (₿uonattolo): velluto e carte che luccicano ===== */
   .sz-gift{background:#1b1220;color:#f3e9f5}
   .sz-gift .sz-fondo{height:430px}
@@ -26492,6 +26523,9 @@ function mapListing(a){
        presta, dalla scheda (per la modifica). */
     prestito:a.prestito == 1, prestitoCosto:+a.prestito_costo_sats||0,
     prestitoRitorno:a.prestito_ritorno||'',
+    /* il libro e' da qualcuno adesso, e quando torna (0 = non ancora
+       ricevuto: i giorni partono da «L'ho ricevuto»); per i timbri di Li₿rattolo */
+    prestitoFuori:!!a.prestito_fuori, prestitoTorna:+a.prestito_torna||0,
     /* la condizione dell'oggetto: '' = mai dichiarata (storici) */
     condizione:a.condizione||'',
     /* lo stato viaggia dove serve — i preferiti, il singolo e lo
@@ -28310,9 +28344,17 @@ const SEZ_PAGINE = {
     titolo: `<b class="lockup sz-mf"><span class="pre">Li</span>${SZ_BM}<span class="via">a</span>rattolo</b>`,
     sotto: 'Gli scaffali di chi abita vicino a te.',
     cerca: 'Un titolo, un autore…', esplora: 'Esplora per genere', lista: 'Appena arrivati',
+    /* i GENERI delle bozze approvate (13 dic): a parole sul titolo e la
+       descrizione, come i paesaggi del B&B; i fumetti hanno la loro
+       sottocategoria e li filtra il server */
     voci: [
-      {n: 'Libri e saggi', img: SZ_IC('ic-libri'), cat: 'Libri e media', sotto: 'libri'},
-      {n: 'Fumetti e manga', img: SZ_IC('ic-fumetti'), cat: 'Libri e media', sotto: 'fumetti-manga'},
+      {n: 'Romanzi', img: SZ_IC('lb-ic-romanzi'), tile: 1, parole: /romanz|narrativ|raccont|novel/},
+      {n: 'Gialli', img: SZ_IC('lb-ic-gialli'), tile: 1, parole: /giall|thriller|noir|poliziesc|mister|crime|camilleri|simenon|christie/},
+      {n: 'Bambini', img: SZ_IC('lb-ic-bambini'), tile: 1, parole: /bambin|ragazz|fiab|favol|illustrat|infanzia|topolino|paperon|geronimo|disney/},
+      {n: 'Fumetti', img: SZ_IC('lb-ic-fumetti'), tile: 1, cat: 'Libri e media', sotto: 'fumetti-manga'},
+      {n: 'Saggi', img: SZ_IC('ic-libri'), parole: /saggi|storia|storic|bitcoin|economi|filosof|politic|scienz|biografi|fascis|guerra/},
+      {n: 'Cucina', img: SZ_IC('lb-ic-cucina'), tile: 1, parole: /cucin|ricett|chef|dolci|pasticc/},
+      {n: 'Scuola', img: SZ_IC('lb-ic-scuola'), tile: 1, parole: /scuol|univers|esam|liceo|dizionar|grammatic|manuale/},
     ]},
   motori: {
     /* ₿arattolo → ₿enzina (Andrea, 13 dic 20:55; era ₿rum ₿rum, passato ai driver
@@ -28496,9 +28538,7 @@ function renderSezione(){
     coda = `<h2 class="sz-h2 sz-h2-riga">La bacheca<button type="button" onclick="apriCerco()">＋ Chiedi aiuto</button></h2>
     <div class="sz-sughero" id="sezBacheca" role="button" tabindex="0" onclick="apriCerco()">${SZ_BIGLIETTO_VUOTO}</div>`;
   }
-  if (k === 'motori') coda = `<div class="sz-chiavi"><span>🔑</span><div><b>Le chiavi in mano, poi paghi</b>
-    Vedi il mezzo di persona. Paghi in sats, o in euro con $${SZ_BM}aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
-  if (k === 'libri') coda = `<div id="sezVicino"></div>`;
+  if (k === 'libri') coda = (prestolo ? SZ_COME_PRESTITO() : '') + `<div id="sezVicino"></div>`;
   if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
     <div class="sz-mezzeria"></div><div class="sz-mt-cerca">${cerca}</div>`;
@@ -28521,11 +28561,86 @@ function renderSezione(){
   el('view-sezione').dataset.sz = k;
   el('sezPagina').innerHTML = testa + dietro + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
-    + `<h2 class="sz-h2">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</h2><div id="sezLista" class="sz-lista"></div>`
+    + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
+    + `<h2 class="sz-h2 sz-h2-riga"><span>${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
     + `<div id="sezAltri"></div>` + coda;
+  if (k === 'motori') disegnaCruscotto();
   disegnaListaSezione();
   if (k === 'lavoro') riempiBacheca();
 }
+/* LE PAGINE COME LE BOZZE (13 dic, Andrea: «la struttura è diversa»):
+   la lista mostra solo i primi annunci e «Vedi tutti →» la apre intera,
+   così sotto si vedono subito la bacheca, le chiavi, il prestito e
+   «Vicino a te». Nella ₿ottega i primi sono una FILA che scorre di lato. */
+const SZ_ANTEPRIMA = {bnb: 3, libri: 4, motori: 4, lavoro: 10};
+function sezVediTutti(){
+  const st = sezSt(sezAperta);
+  st.tutti = true;
+  haptic();
+  disegnaListaSezione();
+}
+const SZ_CHIAVI = () => `<div class="sz-chiavi"><span>🔑</span><div><b>Le chiavi in mano, poi paghi</b>
+    Vedi il mezzo di persona. Paghi in sats, o in euro con $${SZ_BM}aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
+const SZ_COME_PRESTITO = () => `<div class="sz-prestbox"><i>Come funziona il prestito</i>
+    <b>Blocchi il valore, leggi, lo restituisci.</b>
+    <p>Blocchi il valore del libro nel deposito di garanzia, lo leggi, lo restituisci entro ${prestitoGiorniLeva} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, lo tieni: il valore diventa il prezzo.</p></div>`;
+/* IL CRUSCOTTO DI ₿ENZINA: tre lancette che si toccano e girano sul
+   valore dopo. Filtrano gli annunci gia' caricati: prezzo dal giudice
+   dei prezzi, km e anno letti dal testo (szSpecAuto); un mezzo che non
+   li dice esce quando la lancetta non e' su «Tutti». */
+const SZ_CRUSCOTTO = [
+  {id: 'p', n: 'Prezzo max', v: [2000, 5000, 8000, 15000, 30000, 0], t: v => v ? fmt(v) + ' €' : 'Tutti'},
+  {id: 'k', n: 'Km max', v: [50000, 100000, 150000, 200000, 0], t: v => v ? fmt(v) : 'Tutti'},
+  {id: 'a', n: 'Anno', v: [0, 2000, 2005, 2010, 2015, 2020], t: v => v ? 'dal ' + v : 'Tutti'},
+];
+const szCruscottoDi = st => (st.cr = st.cr || {p: 5, k: 4, a: 0});
+function disegnaCruscotto(){
+  const w = el('sezCruscotto');
+  if (!w) return;
+  const cr = szCruscottoDi(sezSt('motori'));
+  w.innerHTML = `<h2 class="sz-h2 sz-h2-riga"><span>Il tuo cruscotto</span><button type="button" onclick="sezAzzeraCruscotto()">Azzera</button></h2>
+    <div class="sz-cruscotto">${SZ_CRUSCOTTO.map(g => {
+      const i = cr[g.id], fr = g.id === 'a' ? i / (g.v.length - 1) : (g.v[i] ? i / (g.v.length - 1) : 1);
+      return `<button type="button" class="lc" onclick="sezGiraLancetta('${g.id}')" aria-label="${g.n}">
+        <svg viewBox="0 0 100 58" aria-hidden="true"><path d="M10 52A40 40 0 0 1 90 52" class="fd"/>
+          <path d="M10 52A40 40 0 0 1 90 52" class="pn" style="stroke-dasharray:${(fr * 125.7).toFixed(1)} 200"/>
+          <g style="transform:rotate(${(-90 + fr * 180).toFixed(1)}deg);transform-origin:50px 52px"><line x1="50" y1="52" x2="50" y2="18" class="ag"/></g>
+          <circle cx="50" cy="52" r="4.5" class="mz"/></svg>
+        <b>${g.t(g.v[i])}</b><span>${g.n}</span></button>`;
+    }).join('')}</div>`;
+}
+function sezGiraLancetta(id){
+  const st = sezSt('motori'), cr = szCruscottoDi(st), g = SZ_CRUSCOTTO.find(x => x.id === id);
+  cr[id] = (cr[id] + 1) % g.v.length;
+  haptic();
+  disegnaCruscotto();
+  disegnaListaSezione();
+}
+function sezAzzeraCruscotto(){
+  sezSt('motori').cr = null;
+  disegnaCruscotto();
+  disegnaListaSezione();
+}
+/* anno, km, motore e cambio dal titolo e dalla descrizione: nessun
+   campo nuovo, quel che chi vende ha gia' scritto */
+function szSpecAuto(l){
+  const t = sezNorm(l.title + ' \n ' + l.desc);
+  const out = {};
+  const a = t.match(/(?:anno|immatricolat\w*|del|dal|\()\s*:?\s*((?:19[6-9]|20[0-2])\d)\b/) || String(l.title || '').match(/\b((?:19[6-9]|20[0-2])\d)\b/);
+  if (a) out.anno = +a[1];
+  const k = t.match(/(\d{1,3}(?:[.\s]\d{3})+|\d{1,6})\s*(mila|k)?\s*km\b/);
+  if (k) { const n = +k[1].replace(/[.\s]/g, ''); out.km = k[2] ? n * 1000 : n; }
+  const m = t.match(/\b(benzina|diesel|gasolio|gpl|metano|ibrid[ao]|elettric[ao])\b/);
+  if (m) out.motore = m[1] === 'gasolio' ? 'Diesel' : m[1][0].toUpperCase() + m[1].slice(1);
+  const cc = t.match(/\b(\d{2,4})\s*cc\b/);
+  if (cc) out.cc = cc[1];
+  const c = t.match(/\b(manuale|automatic[oa])\b/);
+  if (c) out.cambio = c[1][0].toUpperCase() + c[1].slice(1);
+  const pt = t.match(/\bpatente\s*(a1|a2|am|a|b)\b/);
+  if (pt) out.patente = pt[1].toUpperCase();
+  return out;
+}
+const szEuro = l => (l.valuta === 'eur' && l.priceEur > 0) ? +l.priceEur : (+l.price || 0) * eurPerSat;
 const SZ_BIGLIETTO_VUOTO = `<div class="sz-biglietto"><b>Non trovi chi ti serve?</b>Chiedilo in «Cerco»: lo leggono tutti quelli che sanno farlo.<em>＋ Chiedi aiuto</em></div>`;
 /* LA BACHECA DEL LAVORO: le richieste VERE di «Cerco» delle categorie
    della sezione (Lavoro e servizi, Lezioni e corsi), come post-it sul
@@ -28564,11 +28679,14 @@ function disegnaVicino(items){
   const w = el('sezVicino');
   if (!w) return;
   const citta = sezNorm(String(myZonaVendi || '').split(/[,(·-]/)[0]).trim();
-  const vicini = citta.length < 3 ? [] : items.filter(l =>
+  let vicini = citta.length < 3 ? [] : items.filter(l =>
     sezNorm((l.comune || '') + ' ' + (l.zone || '')).includes(citta)).slice(0, 10);
+  /* senza citta' (o senza libri nella tua), la fila resta (Andrea, 13 dic:
+     «Vicino a te non c'è»): i libri con la foto che dicono dove stanno */
+  if (!vicini.length) vicini = items.filter(l => sezDove(l) && l.photos && l.photos[0]).slice(0, 10);
   w.innerHTML = vicini.length ? `<h2 class="sz-h2">Vicino a te</h2><div class="sz-vicino">${vicini.map(l => `
     <div class="v" onclick="openDetail(${+l.id})"><div class="f">${sezImg(sezFoto(l, true), l)}</div>
-      <b>${esc(l.title)}</b><span>${szPrezzo(l).big}</span></div>`).join('')}</div>` : '';
+      <b>${esc(l.title)}</b><span>📍 ${esc(sezDove(l))} · ${szPrezzo(l).big}</span></div>`).join('')}</div>` : '';
 }
 function sezScegliVoce(i){
   const st = sezSt(sezAperta);
@@ -28630,8 +28748,15 @@ async function caricaSezione(altri){
 }
 function sezVisibili(){
   const k = sezAperta, st = sezSt(k), v = SEZ_PAGINE[k]?.voci[st.voce];
-  if (!v || !v.parole) return st.items;
-  return st.items.filter(l => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  let items = (!v || !v.parole) ? st.items : st.items.filter(l => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  if (k === 'motori' && st.cr) {
+    const [pm, km, an] = SZ_CRUSCOTTO.map(g => g.v[st.cr[g.id]]);
+    items = items.filter(l => {
+      const s = szSpecAuto(l);
+      return (!pm || szEuro(l) <= pm) && (!km || (s.km && s.km <= km)) && (!an || (s.anno && s.anno >= an));
+    });
+  }
+  return items;
 }
 function disegnaListaSezione(){
   const L = el('sezLista');
@@ -28646,11 +28771,19 @@ function disegnaListaSezione(){
   const conSb = el('sbHome') && el('sbHome').style.display !== 'none';
   const striscia = `<div class="sz-sats"><span class="ic">⚡</span><div><b>Non hai sats?</b>
     ${conSb ? `<button type="button" onclick="vaiSbarattoCompri()">Paga in euro con $${SZ_BM}aratto</button> · ` : ''}<button type="button" onclick="go('p2p')">Comprali nel P2P</button></div></div>`;
-  const carte = items.map(card);
-  if (carte.length) carte.splice(Math.min(3, carte.length), 0, striscia);
+  const max = st.tutti ? 0 : (SZ_ANTEPRIMA[k] || 0);
+  const mostrati = max ? items.slice(0, max) : items;
+  const fila = k === 'lavoro' && !st.tutti;
+  const carte = mostrati.map(card);
+  if (k === 'motori' && carte.length) carte.splice(Math.min(2, carte.length), 0, SZ_CHIAVI());
+  if (carte.length && !fila) carte.splice(Math.min(k === 'motori' && carte.length > 3 ? 4 : 3, carte.length), 0, striscia);
+  L.classList.toggle('sz-fila', fila && items.length > 0);
   L.innerHTML = items.length ? carte.join('')
     : `<div class="sz-vuoto">${st.q || st.voce >= 0 ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`;
-  el('sezAltri').innerHTML = st.cursore
+  const altri = max ? (items.length > max || !!st.cursore) : false;
+  const bt = el('sezTutti');
+  if (bt) bt.style.display = altri ? '' : 'none';
+  el('sezAltri').innerHTML = (!max && st.cursore)
     ? `<button type="button" class="sz-altri" onclick="caricaSezione(true)">Mostra altri</button>` : '';
   if (k === 'libri') disegnaVicino(items);
   if (k === 'gift') disegnaGiftBoxSezione();
@@ -28683,6 +28816,14 @@ function sezColoreBuono(l){
 /* il prezzo delle card passa dal giudice di sempre (lampo, sconto,
    accordo), una volta sola per tutte le sezioni */
 const szPrezzo = l => prezzoParte(prezzoMostrato(l));
+/* il timbro dei libri in prestito: libero, fuori senza data (chi l'ha
+   preso non l'ha ancora ricevuto), o il giorno in cui torna */
+function szTimbro(l){
+  if (!l.prestitoFuori) return `<div class="sz-timbro libero">Libero<br>oggi</div>`;
+  if (!l.prestitoTorna) return `<div class="sz-timbro">In<br>prestito</div>`;
+  const d = new Date(l.prestitoTorna * 1000);
+  return `<div class="sz-timbro">Torna entro<br><b>${d.getDate()} ${['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'][d.getMonth()]}</b></div>`;
+}
 const SZ_CARD = {
   bnb: l => {
     const p = szPrezzo(l);
@@ -28700,7 +28841,7 @@ const SZ_CARD = {
     const chi = String(l.seller || '').replace(/^@/, '');
     return `<div class="sz-bv" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="tt"><div class="av">${esc((chi[0] || '?').toUpperCase())}</div>
-        <div class="tx"><b>${esc(l.title)}</b><span class="mm">${esc(chi)}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div></div>
+        <div class="tx"><b>${esc(chi || l.title)}</b><span class="mm">${esc(l.title)}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div></div>
       <div class="pz2">${p.big} <small>${p.small}</small></div>
       <div class="rr"><span>${sezStelle(l)}${l.sales ? ` · ${l.sales} lavori` : ''}</span></div></div>`;
   },
@@ -28709,13 +28850,18 @@ const SZ_CARD = {
     const dove = sezDove(l);
     const cond = CONDIZIONI[l.condizione]?.nome || '';
     const strade = stradeConsegna(l);
-    const spec = [[cond, 'Stato'], [strade.includes('ritiro') ? 'A mano' : strade.includes('spedizione') ? 'Spedito' : '', 'Consegna'],
-      [sezStelle(l), 'Venditore']].filter(s => s[0]);
+    const sa = szSpecAuto(l);
+    const quattro = [[sa.anno ? String(sa.anno) : '', 'Anno'], [sa.km ? (sa.km >= 1000 ? fmt(Math.round(sa.km / 1000)) + ' mila' : String(sa.km)) : '', 'Km'],
+      sa.motore ? [sa.motore, 'Motore'] : [sa.cc || '', 'Cc'], sa.cambio ? [sa.cambio, 'Cambio'] : [sa.patente || '', 'Patente']].filter(s => s[0]);
+    /* quel che il testo non dice lo riempiono stato e consegna, come prima */
+    const spec = quattro.length >= 2 ? quattro
+      : quattro.concat([[cond, 'Stato'], [strade.includes('ritiro') ? 'A mano' : strade.includes('spedizione') ? 'Spedito' : '', 'Consegna'],
+        [sezStelle(l), 'Venditore']].filter(s => s[0])).slice(0, 3);
     return `<div class="sz-auto" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="foto">${sezImg(sezFoto(l), l)}<div class="vl"></div>
         ${dove ? `<div class="targa"><i>I</i><b>${esc(dove.toUpperCase().slice(0, 14))}</b></div>` : ''}
         <div class="prezzo"><b>${p.big}</b></div></div>
-      <div class="corpo"><b>${esc(l.title)}</b>${spec.length ? `<div class="spec">${spec.map(s =>
+      <div class="corpo"><b>${esc(l.title)}</b>${spec.length ? `<div class="spec" style="--n:${spec.length}">${spec.map(s =>
         `<div><b>${esc(s[0])}</b><span>${s[1]}</span></div>`).join('')}</div>` : ''}</div></div>`;
   },
   libri: l => {
@@ -28725,9 +28871,8 @@ const SZ_CARD = {
     return `<div class="sz-scheda" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="cop">${sezImg(sezFoto(l, 1), l)}</div>
       <div class="tx"><div class="t">${esc(l.title)}</div>
-        <div class="a">${esc(String(l.seller || '').replace(/^@/, ''))}</div>
         <div class="st">${cond ? esc(cond) : ''}${cond && dove ? '<br>' : ''}${dove ? '📍 ' + esc(dove) : ''}</div>
-        <div class="pz">${l.prestito ? '<span class="sz-prest">📚 In prestito</span>' : ''}${p.big} <small>${p.small}</small></div></div></div>`;
+        <div class="pz">${p.big} <small>${p.small}</small></div></div>${l.prestito ? szTimbro(l) : ''}</div>`;
   },
   gift: l => {
     const p = szPrezzo(l);
