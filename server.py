@@ -41753,6 +41753,45 @@ try:
 except ImportError:
     SOTTOCATEGORIE_VETRINA = True
 
+# LE SEZIONI DEL MERCATINO (13 dic 2026, cantiere sezioni, Andrea: «nel
+# market la categoria motori non esisterà più, esisterà nella pagina
+# motori»): sopra il foglio del Market le LINGUETTE Market · B&B · Libri
+# · Motori · Lavoro · Gift card, e ogni sezione ha la sua pagina. Gli
+# annunci di una sezione stanno SOLO li': il Market tiene il resto. Il
+# giudice e' UNO, `SQL_SEZIONE_MACRO` qui sotto, gemello di
+# `sezioneMacroDi` nel client. ACCESA DI SERIE (la regola delle leve
+# nuove, 14 nov 2026): solo un False scritto nel config la spegne, e
+# spenta il server ignora le sezioni nuove come un server di ieri e la
+# busta lo dice al client — niente linguette, il Market di sempre.
+try:
+    from config import MACRO_SEZIONI
+    if not isinstance(MACRO_SEZIONI, bool):
+        print("[vetrina] MACRO_SEZIONI non e' True/False: le sezioni "
+              "restano accese")
+    MACRO_SEZIONI = MACRO_SEZIONI is not False
+except ImportError:
+    MACRO_SEZIONI = True
+
+# Le sezioni, nell'ordine delle linguette. 'market' e' tutto quello che
+# non ha una pagina sua.
+SEZIONI_MACRO = ("market", "bnb", "libri", "motori", "lavoro", "gift")
+# IL GIUDICE DELLA SEZIONE: una riga sola, in un CASE solo, cosi' ogni
+# annuncio cade in UNA sezione e mai in due. L'ordine conta: il soggiorno
+# e' un «Buoni ed esperienze» ma va nel B&B, e un servizio di qualunque
+# categoria va in Lavoro (la stessa strada di Mercato|Lavoro: la consegna
+# 'servizio'), tranne quando e' gia' un soggiorno, un libro, un mezzo o
+# un buono. Il COALESCE perche' un NULL non cada nel Market per sbaglio.
+SQL_SEZIONE_MACRO = (
+    "(CASE"
+    " WHEN COALESCE(a.categoria,'')='Buoni ed esperienze'"
+    " AND COALESCE(a.sottocategoria,'')='soggiorni-esperienze' THEN 'bnb'"
+    " WHEN COALESCE(a.categoria,'')='Buoni ed esperienze' THEN 'gift'"
+    " WHEN COALESCE(a.categoria,'')='Libri e media' THEN 'libri'"
+    " WHEN COALESCE(a.categoria,'')='Motori' THEN 'motori'"
+    " WHEN COALESCE(a.categoria,'') IN ('Lavoro e servizi','Lezioni e corsi')"
+    " OR COALESCE(a.consegna,'')='servizio' THEN 'lavoro'"
+    " ELSE 'market' END)")
+
 # LA MAPPA DEL RITIRO A MANO, CON UNA LEVA PER SPEGNERLA (14 nov 2026,
 # cantiere mappa-mercatino, richiesta di Andrea): il tondo 🗺️ della
 # vetrina e la mappa dei comuni col ritiro a mano. ACCESA DI SERIE, ed e'
@@ -41898,6 +41937,12 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         _lavoro = ("(COALESCE(a.consegna,'')='servizio'"
                    " OR COALESCE(a.categoria,'')='Lavoro e servizi')")
         dove += " AND " + ("" if sezione == "lavoro" else "NOT ") + _lavoro
+    elif MACRO_SEZIONI and sezione in SEZIONI_MACRO:
+        # LE SEZIONI (13 dic 2026): la pagina di una sezione chiede la
+        # sua, il Market chiede 'market' e cioe' il resto. Valore
+        # sconosciuto o assente = nessun filtro, mai un 400.
+        dove += " AND " + SQL_SEZIONE_MACRO + "=?"
+        par.append(sezione)
     if ((MERCATO_LAVORO or SOTTOCATEGORIE_VETRINA) and sottocategoria
             and cat and cat != "Tutto"):
         # le card del Lavoro (23 ott 2026): lo scaffale dentro la
@@ -42299,6 +42344,9 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # ...e la leva di Mercato e Lavoro (24 ott 2026), per la stessa
         # ragione: la vetrina la vede anche chi /api/me non ce l'ha
         risposta["mercato_lavoro"] = bool(MERCATO_LAVORO)
+        # ...e quella delle SEZIONI (13 dic 2026): le linguette sopra il
+        # Market, per tutti, anche per chi non e' entrato
+        risposta["macro_sezioni"] = bool(MACRO_SEZIONI)
         # ...e le SOTTOCATEGORIE (18 nov 2026): la leva, che decide anche
         # il campo del form Vendi, e i conteggi della tendina — GLOBALI
         # come quelli per categoria (una famiglia conta UNO, le righe
@@ -51016,6 +51064,13 @@ def _leve_stato():
                   "MAX_TARIFFA_CONNETTORE_SATS", MAX_TARIFFA_CONNETTORE_SATS),
         ]},
         {"gruppo": "🏷️ Vetrina e limiti", "voci": [
+            _leva("Le sezioni sopra il Market", "MACRO_SEZIONI",
+                  MACRO_SEZIONI,
+                  acceso="sopra il foglio del Market le linguette B&B, "
+                         "Libri, Motori, Lavoro e Gift card: ognuna apre "
+                         "la sua pagina, e i suoi annunci stanno solo lì",
+                  spento="il Market di sempre, con tutte le categorie e "
+                         "senza linguette"),
             _leva("Mercato e Lavoro in vetrina", "MERCATO_LAVORO",
                   MERCATO_LAVORO,
                   acceso="in cima alla vetrina due schede, «🛍️ Mercato» e "
@@ -75656,7 +75711,11 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               # di «Vendi BTC», 7 dic 2026 sera: «Non ora» e' della persona
               "salvadanaio_p2p",
               # il tutorial di $₿aratto all'apertura, 10 dic 2026: una volta
-              "tour_sbaratto")
+              "tour_sbaratto",
+              # le sezioni sopra il Market, 13 dic 2026: il pallino «Nuovo»
+              # di ogni linguetta (via al primo tocco) e il saltello, una volta
+              "sez_bnb", "sez_libri", "sez_motori", "sez_lavoro", "sez_gift",
+              "sez_saltello")
 
 
 def _visti_leggi(grezzo) -> dict:
@@ -154517,6 +154576,34 @@ def asset_sottocategoria(nome: str, if_none_match: str = Header("")):
     if sid not in ID_SOTTOCATEGORIE:
         raise HTTPException(404, "immagine non trovata")
     percorso = os.path.join("assets", "sottocategorie", sid + ".webp")
+    if not os.path.exists(percorso):
+        raise HTTPException(404, "immagine non trovata")
+    return _file_con_etag(percorso, "image/webp", "public, no-cache",
+                          if_none_match)
+
+
+# LE IMMAGINI DELLE SEZIONI (13 dic 2026, cantiere sezioni): le foto in
+# testa alle pagine (i paesaggi del B&B che scorrono, la strada di Motori,
+# la libreria dei Libri, il velluto delle Gift card) e le icone disegnate
+# di «Esplora per paesaggio» e «Esplora per tipo», fatte con Flow nello
+# stile delle categorie. Le altre «Esplora» usano le icone delle
+# sottocategorie, che ci sono gia'. Cartella SUA, whitelist a tupla (il
+# patto di FILE_SCOPRIRE): il nome arriva dal client.
+FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
+                "bnb-citta.webp", "motori.webp", "libri.webp", "gift.webp",
+                "bnb-ic-montagna.webp", "bnb-ic-mare.webp",
+                "bnb-ic-lago.webp", "bnb-ic-citta.webp",
+                "bnb-ic-campagna.webp",
+                "gift-ic-shopping.webp", "gift-ic-giochi.webp",
+                "gift-ic-film.webp", "gift-ic-viaggi.webp",
+                "gift-ic-carburante.webp", "gift-ic-ristoranti.webp")
+
+
+@app.get("/assets/sezioni/{nome}")
+def asset_sezione(nome: str, if_none_match: str = Header("")):
+    if nome not in FILE_SEZIONI:
+        raise HTTPException(404, "immagine non trovata")
+    percorso = os.path.join("assets", "sezioni", nome)
     if not os.path.exists(percorso):
         raise HTTPException(404, "immagine non trovata")
     return _file_con_etag(percorso, "image/webp", "public, no-cache",

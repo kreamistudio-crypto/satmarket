@@ -100403,3 +100403,62 @@ momento.» (scelta di Andrea sulla card, 13 dic). Ritoccati il libro di
 Tappo e `SWAP_TELEFONO_VER`. Provato: categoria swap, lingua inglese,
 conoscenza di Tappo, collaudi swap_telefono e cambio_libero; controprova
 (frase tolta → rossa). Mai vista dal vivo.
+
+LE SEZIONI DEL MERCATINO (13 dic 2026, cantiere sezioni). Idea partita
+dagli affitti brevi (Alessia, il B&B di Luca) e cresciuta con Andrea in
+un pomeriggio di bozze sulla home vera: il mercatino si divide in
+sezioni, ognuna con una pagina sua. DECISO da Andrea: linguette sopra il
+foglio del Market, «la prima versione» (carta chiara, la scheda accesa
+attaccata al foglio), coi NOMI NORMALI (Market, B&B, Libri, Motori,
+Lavoro, Gift card); il nome di brand compare solo dentro, con la scritta
+«Barattolo» che si trasforma (B&Barattolo, Li₿rattolo; poi, la sera,
+₿rum ₿rum per Motori, ₿ottega per Lavoro e Gift₿ox per le gift card —
+₿uonattolo scartato — queste tre a SLOT MACHINE, idea di Andrea). Ogni
+pagina con un vestito suo: paesaggi del B&B che scorrono di lato «stile
+Netflix» ogni ~3 s, bacheca di sughero del Lavoro («fighissima»), asfalto
+e targa di Motori, biblioteca e schedine dei Libri, velluto e carte che
+luccicano di Gift₿ox. La pagina si apre A TUTTO SCHERMO salendo dalla
+linguetta: provato anche il cerchio del cambio di tema di Telegram
+(chiesto da Andrea col suo video, 18:42) e SCARTATO da lui («non mi
+piace»), poi 5 stili affiancati (sale, linguetta che si allarga, zoom,
+di lato, carta): Andrea ha scelto «la prima», sale dal basso. Nel
+Market: niente «Tutto», niente Scambio P2P nell'Esplora, e le categorie
+spostate escono (Andrea: «la categoria motori non esisterà più lì dentro,
+esisterà nella pagina motori»); gli annunci di quelle categorie stanno
+SOLO nella loro pagina. La ricerca del Market invece trova tutto (scelta
+di Claude, detta ad Andrea), tranne quando la frase intera e' il nome
+di una sezione («casa vacanza» apre il B&B: Andrea). Per farle notare
+(scelta di Claude, «perfetto» di Andrea): l'app si apre SEMPRE sul
+Market, pallino «Nuovo» sulle linguette fino al primo tocco, saltello
+delle linguette una volta, una tappa nel giro di benvenuto, un post di
+Tappo. In fondo alle pagine (Andrea sulle bozze: «bellissimo»): la
+bacheca con le richieste vere di Cerco, «🔑 Le chiavi in mano, poi
+paghi» (il sotto dice il vero: i soldi restano nel deposito finche' non
+hai le chiavi), «Vicino a te» dei Libri dalla citta' dell'ultimo annuncio.
+Il riquadro «Come funziona il prestito» NO finche' il prestito non c'e'.
+COSA C'E' E COSA NO. Gli annunci sono quelli veri, dalle categorie che
+esistono: niente campi nuovi. Tolto dalle bozze quel che l'app non sa
+ancora fare: date, ospiti e notti del B&B (niente calendario: lo studio
+degli affitti è a parte), il cruscotto km/anno di Motori, il prestito
+dei Libri (studio del Bit Book Crossing a parte). Le «Esplora» usano le
+sottocategorie e le loro icone dove ci sono; paesaggi e tipi di buono,
+che l'albero non ha, sono parole cercate nel titolo e nella descrizione
+(un annuncio senza la parola giusta resta in «tutti», non sparisce). La
+bacheca del Lavoro porta a «Cerco». STRADE SCARTATE: strisce a schedario
+(«confusionario»), foto nelle strisce, loghi-barattolo per ogni sezione
+(«il barattolo deve essere uno solo»), un foglio sopra la home invece di
+una vista (avrebbe rotto l'indietro e il dettaglio).
+PROVATO in locale con gli annunci veri di produzione (pagina del server
+locale, /api/listings di produzione filtrato come il giudice nuovo):
+linguette coi due temi, le cinque pagine aperte e chiuse, il ritorno
+alla home nello stesso punto, la salita e la discesa a fotogrammi.
+Server: le sei sezioni filtrate dal giudice sul database locale. Mai
+visto sul telefono. DA GUARDARE: i testi nuovi delle pagine (aspettano
+l'ok di Andrea), l'app vista dentro Telegram, le icone delle «Esplora»
+(Andrea le trova troppo cartoon: da rifare nello stile di «Esplora per
+categorie»). PROVE adattate (13 dic sera): le liste sorelle sono cinque,
+la striscia senza «Tutto» con la leva accesa (le prove guardano il
+template), szPrezzo quinto chiamante del prezzo mostrato, niente
+backdrop-filter/blur/`:has()`/`!important` nelle pagine nuove (le
+sentinelle degli effetti ridotti), il battito della casa resta l'unico
+intervallo a freccia.

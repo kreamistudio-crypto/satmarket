@@ -2552,6 +2552,327 @@
     gap:4px;color:#FAF4E4;font-size:13px;font-weight:800}
   .sc-riserva .sc-emoji{font-size:30px;line-height:1}
   .scoprire-card img + .sc-riserva{display:none}
+  /* ================= LE SEZIONI DEL MERCATINO (13 dic 2026) =================
+     Le LINGUETTE sopra il foglio del Market (Andrea: «mi piace la prima
+     versione delle linguette»): carta chiara, la scheda accesa ha il
+     colore del foglio e ci si attacca. Le PAGINE delle sezioni hanno
+     ognuna il suo vestito (vedi LE SEZIONI DEL MERCATINO nello script). */
+  .sez-ling{position:relative;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
+    margin-top:6px;padding:0 10px;-webkit-tap-highlight-color:transparent}
+  .sez-ling::-webkit-scrollbar{display:none}
+  #sbHome:not([style*="none"]) + .sez-ling{margin-top:-30px}
+  .sez-ling + #foglioMerc{margin-top:0 !important;position:relative;z-index:2;border-top-left-radius:0}
+  .sez-nuovo{position:absolute;top:6px;right:5px;width:8px;height:8px;border-radius:50%;background:#F7931A;
+    box-shadow:0 0 0 2px #EADCC0}
+  html[data-tema=scuro] .sez-nuovo{box-shadow:0 0 0 2px #3a2f20}
+  .sez-ling.salta .sez-l{animation:sez-saltello .5s cubic-bezier(.3,1.6,.5,1) both}
+  .sez-ling.salta .sez-l:nth-child(2){animation-delay:.12s}
+  .sez-ling.salta .sez-l:nth-child(3){animation-delay:.24s}
+  .sez-ling.salta .sez-l:nth-child(4){animation-delay:.36s}
+  .sez-ling.salta .sez-l:nth-child(5){animation-delay:.48s}
+  .sez-ling.salta .sez-l:nth-child(6){animation-delay:.6s}
+  @keyframes sez-saltello{0%,100%{transform:none}40%{transform:translateY(-9px)}}
+  .sez-l{position:relative;flex:none;height:40px;padding:0 15px;border:0;border-radius:14px 14px 0 0;background:#EADCC0;color:#3a2a18;
+    font:800 15.5px/1 'Baloo 2',sans-serif;white-space:nowrap;cursor:pointer;
+    box-shadow:inset 0 -7px 8px -7px rgba(0,0,0,.2)}
+  html[data-tema=scuro] .sez-l{background:#3a2f20;color:#F1E8D5}
+  .sez-l.on{height:42px;margin-bottom:-1px;cursor:default;box-shadow:0 -4px 10px rgba(0,0,0,.08);
+    background:color-mix(in srgb,var(--card) 45%,var(--bg))}
+  /* la home resta dietro mentre la pagina sale (e mentre scende) */
+  #view-esplora.sz-dietro{display:block;position:fixed;left:0;right:0;margin:0 auto;max-width:520px;
+    z-index:0;pointer-events:none;filter:brightness(.7)}
+  #view-sezione{position:relative;z-index:2;max-width:560px;margin:0 auto;min-height:100vh;background:var(--bg)}
+  /* COME SI APRE LA PAGINA. Di serie SALE DAL BASSO, dalla linguetta
+     (Andrea, 13 dic 2026, 18:46: il cerchio alla Telegram provato e
+     scartato). Gli altri stili esistono per fargli vedere le prove:
+     `szAnim` sceglie la coppia di classi sz-in-<stile> / sz-out-<stile>. */
+  #view-sezione[class*="sz-in-"],#view-sezione[class*="sz-out-"]{overflow:hidden;box-shadow:0 -12px 30px rgba(0,0,0,.35)}
+  /* sale: dal bordo della linguetta fino in cima */
+  #view-sezione.sz-in-sale{animation:sz-in-sale .6s cubic-bezier(.22,.8,.26,1) both}
+  @keyframes sz-in-sale{from{transform:translate3d(0,var(--sz-da,60vh),0);border-radius:24px 24px 0 0}to{transform:none;border-radius:0}}
+  #view-sezione.sz-out-sale{animation:sz-out-sale .33s cubic-bezier(.4,0,1,1) both}
+  @keyframes sz-out-sale{to{transform:translate3d(0,100vh,0);border-radius:24px 24px 0 0}}
+  /* linguetta: e' la linguetta stessa che si allarga fino a diventare la pagina */
+  #view-sezione.sz-in-linguetta{animation:sz-in-linguetta .55s cubic-bezier(.3,.75,.2,1) both}
+  @keyframes sz-in-linguetta{from{clip-path:inset(var(--sz-t) var(--sz-d) var(--sz-b) var(--sz-s) round 12px 12px 0 0)}to{clip-path:inset(0 0 0 0 round 0)}}
+  #view-sezione.sz-out-linguetta{animation:sz-out-linguetta .4s cubic-bezier(.5,0,.75,.3) both}
+  @keyframes sz-out-linguetta{from{clip-path:inset(0 0 0 0 round 0)}to{clip-path:inset(var(--sz-t) var(--sz-d) var(--sz-b) var(--sz-s) round 12px 12px 0 0)}}
+  /* zoom: nasce piccola dalla linguetta, come un'app che si apre sul telefono */
+  #view-sezione.sz-in-zoom,#view-sezione.sz-out-zoom{transform-origin:var(--sz-x,50%) var(--sz-y,50%)}
+  #view-sezione.sz-in-zoom{animation:sz-in-zoom .5s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes sz-in-zoom{from{transform:scale(.1);opacity:0;border-radius:40px}60%{opacity:1}to{transform:none;opacity:1;border-radius:0}}
+  #view-sezione.sz-out-zoom{animation:sz-out-zoom .36s cubic-bezier(.5,0,.8,.4) both}
+  @keyframes sz-out-zoom{to{transform:scale(.1);opacity:0;border-radius:40px}}
+  /* lato: entra da destra come una pagina sfogliata, ed esce a destra */
+  #view-sezione.sz-in-lato{animation:sz-in-lato .45s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes sz-in-lato{from{transform:translate3d(100%,0,0)}to{transform:none}}
+  #view-sezione.sz-out-lato{animation:sz-out-lato .35s cubic-bezier(.4,0,.8,.5) both}
+  @keyframes sz-out-lato{to{transform:translate3d(100%,0,0)}}
+  /* carta: si alza in piedi dalla linguetta, come una carta girata sul tavolo */
+  #view-sezione.sz-in-carta,#view-sezione.sz-out-carta{transform-origin:50% var(--sz-y,80%)}
+  #view-sezione.sz-in-carta{animation:sz-in-carta .65s cubic-bezier(.2,.85,.25,1) both}
+  @keyframes sz-in-carta{from{transform:perspective(1100px) rotateX(-80deg) scale(.85);opacity:0;border-radius:24px}35%{opacity:1}to{transform:none;opacity:1;border-radius:0}}
+  #view-sezione.sz-out-carta{animation:sz-out-carta .4s cubic-bezier(.5,0,.8,.4) both}
+  @keyframes sz-out-carta{to{transform:perspective(1100px) rotateX(-80deg) scale(.85);opacity:0;border-radius:24px}}
+  .sz-su{position:absolute;top:0;left:0;right:0;z-index:5;height:0}
+  .sz-torna{position:absolute;top:calc(10px + var(--tg-safe-top,0px));left:12px;height:34px;padding:0 13px;display:flex;align-items:center;
+    border-radius:999px;background:rgba(20,14,8,.66);
+    color:#fff;font:800 14px/1 'Nunito',sans-serif;border:1px solid rgba(255,255,255,.25);cursor:pointer}
+  .sz-pagina{position:relative;padding-bottom:40px;overflow:hidden}
+  .sz-pagina *{box-sizing:border-box}
+  .sz-pagina .lockup .bmark{color:#FF9F2E}
+  .sz-h2{margin:24px 18px 12px;font:800 20px/1.1 'Baloo 2',sans-serif;color:var(--ink)}
+  .sz-vuoto{margin:6px 18px 10px;padding:18px;border-radius:16px;text-align:center;font:700 14px/1.4 'Nunito',sans-serif;
+    color:var(--muted);background:color-mix(in srgb,var(--card) 60%,transparent)}
+  .sz-altri{display:block;margin:4px auto 0;padding:12px 22px;border:0;border-radius:999px;background:#F7931A;color:#211A10;
+    font:800 14px/1 'Nunito',sans-serif;cursor:pointer}
+  .sz-emoji{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:44px}
+  /* la scritta Barattolo che diventa il nome della sezione */
+  .sz-mf .pre{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;vertical-align:bottom;
+    transition:max-width 1.2s cubic-bezier(.5,0,.25,1),opacity 1s ease-in .15s}
+  .sz-mf.fatto .pre{max-width:2.2em;opacity:1}
+  .sz-mf .via{display:inline-block;max-width:.6em;overflow:hidden;vertical-align:bottom;
+    transition:max-width 1.1s cubic-bezier(.5,0,.25,1),opacity .8s}
+  .sz-mf.fatto .via{max-width:0;opacity:0}
+  .sz-mf.senza-corsa .pre,.sz-mf.senza-corsa .via{transition:none}
+  .sz-slot .rl{display:inline-block;vertical-align:top;overflow:hidden;height:1.12em;width:var(--w0,auto);
+    transition:width .45s cubic-bezier(.3,.7,.2,1) calc(var(--i) * 70ms + 250ms)}
+  .sz-slot .st{display:block;transition:transform calc(var(--i) * 60ms + 650ms) cubic-bezier(.3,1.25,.5,1) calc(var(--i) * 70ms)}
+  .sz-slot .st > i{display:block;height:1.12em;line-height:1.12em;font-style:normal;white-space:nowrap}
+  .sz-slot.fatto .rl{width:var(--w1,auto)}
+  .sz-slot.fatto .st{transform:translateY(-4.48em)}
+  .sz-slot.senza-corsa .rl,.sz-slot.senza-corsa .st{transition:none}
+  .sz-tit b span,.sz-lv-foglio b span{display:inline-block;margin:0;font:inherit;text-shadow:inherit;color:inherit}
+  .sz-tit b .bmark,.sz-lv-foglio b .bmark{color:#FF9F2E}
+  .sz-lv-foglio b .bmark{color:#F7931A}
+  /* il titolo grande sopra la foto */
+  .sz-tit{position:relative;z-index:1;padding:78px 20px 24px;color:#fff}
+  /* l'ombra e' un filtro sul titolo intero, non sulle lettere: i pezzi
+     che si stringono (overflow nascosto) la taglierebbero a riquadro */
+  .sz-tit > b{display:block;font:800 46px/.95 'Baloo 2',sans-serif;color:#fff;text-shadow:none;filter:drop-shadow(0 4px 12px rgba(0,0,0,.5))}
+  .sz-tit > span{display:block;margin-top:9px;font:700 15px/1.3 'Nunito',sans-serif;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+  .sz-tit > i{display:inline-block;margin-top:12px;font:800 11.5px/1 'Nunito',sans-serif;font-style:normal;padding:7px 11px;
+    border-radius:999px;background:rgba(43,182,115,.92);color:#fff}
+  .sz-fondo{position:absolute;left:0;right:0;top:0;height:440px;z-index:0}
+  .sz-fondo .ft{position:absolute;inset:0;background-size:cover;background-position:center 55%}
+  .sz-fondo .vl{position:absolute;inset:0}
+  .sz-pagina > :not(.sz-fondo):not(.sz-bb-fondo){position:relative;z-index:1}
+  /* il campo di ricerca, uguale in tutte: cambia il vestito intorno */
+  .sz-cerca-q{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:15px;
+    background:rgba(255,255,255,.92);color:#2b1d0e;font:700 15px/1 'Nunito',sans-serif;box-shadow:inset 0 0 0 1.5px rgba(247,147,26,.7)}
+  .sz-cerca-q input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;padding:0}
+  .sz-vetro{margin:0 14px;padding:12px;border-radius:22px;background:rgba(255,250,242,.95);box-shadow:0 14px 34px rgba(0,0,0,.3)}
+  html[data-tema=scuro] .sz-vetro{background:rgba(26,19,11,.94)}
+  html[data-tema=scuro] .sz-vetro .sz-cerca-q{background:rgba(0,0,0,.35);color:#f4ead8}
+  /* Esplora, come nel Market */
+  .sz-esp{margin:22px 0 0}
+  .sz-esp-tit{text-align:center;font:800 12px/1 'Nunito',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+  .sz-esp-riga{display:flex;gap:9px;overflow-x:auto;padding:3px 16px 4px;scrollbar-width:none}
+  .sz-esp-riga::-webkit-scrollbar{display:none}
+  .sz-esp-c{flex:0 0 76px;padding:0;border:0;background:none;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .sz-esp-c .q{position:relative;display:block;width:76px;height:76px;border-radius:18px;overflow:hidden;background:#2B2118;
+    box-shadow:0 4px 10px rgba(0,0,0,.2)}
+  .sz-esp-c .q img{position:absolute;inset:8%;width:84%;height:84%;object-fit:contain}
+  .sz-esp-c .q.tile img{inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #FF8A00,0 4px 10px rgba(0,0,0,.25)}
+  .sz-esp-c .e{display:block;margin-top:6px;font:800 12px/1.1 'Nunito',sans-serif;color:var(--ink)}
+  .sz-esp-c.on .e{color:#e06c00}
+  .sz-lista{display:block}
+  /* ===== B&B: il paesaggio che scorre di lato, come le copertine di Netflix ===== */
+  .sz-bnb{background:var(--bg)}
+  .sz-bb-fondo{position:absolute;left:0;right:0;top:0;height:560px;z-index:0;overflow:hidden}
+  .sz-bb-fondo .pae{position:absolute;inset:0;background-size:cover;background-position:center 45%;
+    transform:translate3d(100%,0,0);transition:transform .85s cubic-bezier(.65,0,.35,1)}
+  .sz-bb-fondo .pae.on{transform:translate3d(0,0,0)}
+  .sz-bb-fondo .pae.via{transform:translate3d(-100%,0,0)}
+  .sz-velo{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.25) 30%,rgba(0,0,0,.1) 55%,var(--bg) 100%)}
+  .sz-punti{position:absolute;right:16px;top:calc(22px + var(--tg-safe-top,0px));z-index:2;display:flex;gap:5px}
+  .sz-punti i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.55);transition:width .5s,background .5s}
+  .sz-punti i.on{width:18px;background:#fff}
+  .sz-bnb .sz-esp-tit{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .sz-casa{margin:0 14px 16px;border-radius:24px;overflow:hidden;background:#FFFBF4;box-shadow:0 10px 26px rgba(0,0,0,.18);cursor:pointer}
+  html[data-tema=scuro] .sz-casa{background:#241d14}
+  .sz-casa .grande{position:relative;aspect-ratio:1/1;background:#2B2118;overflow:hidden}
+  .sz-casa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-casa .tag{position:absolute;top:12px;left:12px;display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:999px;
+    background:rgba(20,14,8,.8);color:#fff;font:800 12px/1 'Nunito',sans-serif;font-style:italic}
+  .sz-casa .tag::before{content:"";width:8px;height:8px;border-radius:50%;background:#FF8A00}
+  .sz-casa .mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:10px 12px 0}
+  .sz-casa .mini div{position:relative;aspect-ratio:1/1;border-radius:12px;overflow:hidden;background:#2B2118}
+  .sz-casa .mini div.on{box-shadow:0 0 0 2.5px #FF8A00}
+  .sz-casa .corpo{padding:12px 16px 16px;color:var(--ink)}
+  .sz-casa h3{margin:0;font:800 20px/1.1 'Baloo 2',sans-serif}
+  .sz-casa .prezzo{display:flex;align-items:baseline;justify-content:space-between;margin-top:8px}
+  .sz-casa .prezzo b{font:800 27px/1 'Baloo 2',sans-serif}
+  .sz-casa .prezzo span{font:700 12.5px/1 'Nunito',sans-serif;opacity:.7}
+  .sz-casa .piccolo{margin-top:3px;font:800 12.5px/1 'Nunito',sans-serif;color:#e06c00}
+  .sz-casa p{margin:12px 0 0;font:500 13.5px/1.45 'Nunito',sans-serif;opacity:.88}
+  /* ===== LAVORO: pulito, la bacheca di sughero e' il tema ===== */
+  .sz-sughero,.sz-lv-testa{background:radial-gradient(circle at 20% 30%,#c9924f 0 1px,transparent 2px) 0 0/9px 9px,
+      radial-gradient(circle at 70% 60%,#a8743a 0 1px,transparent 2px) 0 0/11px 11px,linear-gradient(135deg,#b98244,#9c6730)}
+  .sz-lv-testa{position:relative;padding:64px 16px 34px;box-shadow:inset 0 -10px 18px rgba(0,0,0,.18)}
+  .sz-lv-foglio{position:relative;margin:0 6px;padding:22px 18px 18px;background:#fffdf5;color:#2b1d0e;transform:rotate(-1.5deg);
+    box-shadow:0 10px 20px rgba(0,0,0,.35)}
+  .sz-lv-foglio::before{content:"";position:absolute;top:-8px;left:50%;margin-left:-10px;width:20px;height:20px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#ffb27a,#e06c00);box-shadow:0 3px 4px rgba(0,0,0,.4)}
+  .sz-lv-foglio > b{display:block;font:800 34px/1 'Baloo 2',sans-serif}
+  .sz-lv-foglio > span{display:block;margin-top:8px;font:700 14.5px/1.35 'Nunito',sans-serif;color:#6b4a24}
+  .sz-lv-cerca{margin-top:-18px}
+  .sz-bv{position:relative;margin:0 16px 12px;padding:14px 14px 12px;border-radius:14px;background:#FFF8EC;color:#2b1d0e;
+    box-shadow:0 8px 18px rgba(0,0,0,.18);border-left:6px solid #FF8A00;cursor:pointer}
+  .sz-bv .tt{display:flex;gap:10px;align-items:center}
+  .sz-bv .av{flex:none;width:44px;height:44px;border-radius:12px;background:#3a240f;color:#FFB761;display:flex;align-items:center;
+    justify-content:center;font:800 20px/1 'Baloo 2',sans-serif}
+  .sz-bv .tx{min-width:0}
+  .sz-bv b{display:block;font:800 17px/1.1 'Baloo 2',sans-serif}
+  .sz-bv .mm{display:block;margin-top:3px;font:700 12px/1.2 'Nunito',sans-serif;color:#9a5a10;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sz-bv .pz2{margin-top:10px;font:800 19px/1 'Baloo 2',sans-serif;color:#e06c00}
+  .sz-bv .pz2 small{font:700 11px/1 'Nunito',sans-serif;color:#6b4a24}
+  .sz-bv .rr{display:flex;justify-content:space-between;margin-top:10px;padding-top:9px;border-top:1px dashed rgba(58,36,15,.3);
+    font:800 12px/1 'Nunito',sans-serif}
+  .sz-bv .rr:empty{display:none}
+  .sz-sughero{position:relative;margin:4px 16px 0;padding:22px 12px;border-radius:20px;border:8px solid #5a3a1c;cursor:pointer;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.35),0 10px 22px rgba(0,0,0,.28)}
+  .sz-biglietto{position:relative;width:min(240px,80%);margin:0 auto;padding:18px 14px 13px;background:#fff3b8;color:#2b1d0e;
+    font:700 13px/1.35 'Nunito',sans-serif;transform:rotate(-2deg);box-shadow:0 6px 12px rgba(0,0,0,.35)}
+  .sz-biglietto b{display:block;font:800 16px/1.1 'Baloo 2',sans-serif;margin-bottom:5px}
+  .sz-biglietto em{display:block;margin-top:8px;font:800 13px/1 'Nunito',sans-serif;font-style:normal;color:#e06c00}
+  .sz-h2-riga{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+  .sz-h2-riga button{border:0;background:none;padding:0;font:800 13px/1 'Nunito',sans-serif;color:#e06c00;cursor:pointer}
+  .sz-sughero.piena{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;padding:22px 14px}
+  .sz-postit{position:relative;padding:16px 11px 11px;background:var(--pc);color:#2b1d0e;font:800 13px/1.3 'Nunito',sans-serif;
+    transform:rotate(var(--rt));box-shadow:0 6px 12px rgba(0,0,0,.35);overflow-wrap:anywhere}
+  .sz-postit em{display:block;margin-top:7px;font:800 12px/1 'Nunito',sans-serif;font-style:normal;color:#e06c00}
+  .sz-postit::before{content:"";position:absolute;top:-6px;left:50%;margin-left:-7px;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#ff9d9d,#d22d2d);box-shadow:0 3px 4px rgba(0,0,0,.4)}
+  .sz-chiavi{display:flex;gap:14px;align-items:center;margin:22px 14px 8px;padding:16px;border-radius:18px;
+    border:1.5px dashed #6b5a2e;background:#1c1d1f;color:#c9ccd1;font:700 13px/1.4 'Nunito',sans-serif}
+  .sz-chiavi > span{font-size:30px}
+  .sz-chiavi b{display:block;margin-bottom:3px;font:800 16px/1.2 'Nunito',sans-serif;color:#fff}
+  .sz-vicino{display:flex;gap:10px;overflow-x:auto;padding:0 16px 6px;scrollbar-width:none}
+  .sz-vicino::-webkit-scrollbar{display:none}
+  .sz-vicino .v{flex:0 0 132px;cursor:pointer}
+  .sz-vicino .f{position:relative;height:100px;border-radius:12px;overflow:hidden;background:#e9dcc3}
+  .sz-vicino img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-vicino b{display:block;margin-top:6px;font:700 13px/1.25 Georgia,serif;color:var(--inch,#2b1d0e);
+    overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .sz-vicino span{display:block;margin-top:2px;font:700 12px/1 'Nunito',sans-serif;color:#8a6a3c}
+  .sz-biglietto::before{content:"";position:absolute;top:-7px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,#ff9d9d,#d22d2d);box-shadow:0 3px 4px rgba(0,0,0,.4)}
+  /* ===== MOTORI: asfalto, mezzeria e targa ===== */
+  .sz-motori{background:#16181b;color:#eef0f2}
+  .sz-motori .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.45) 0,rgba(0,0,0,.05) 35%,rgba(22,24,27,.35) 65%,#16181b 100%)}
+  .sz-motori .sz-tit > b{font-size:44px;letter-spacing:.5px}
+  .sz-mt-cerca{margin:0 14px}
+  .sz-mt-cerca .sz-cerca-q{height:50px;border-radius:14px;background:#fff;color:#16181b;box-shadow:0 10px 24px rgba(0,0,0,.4)}
+  .sz-mezzeria{height:6px;margin:14px 16px 0;border-radius:3px;opacity:.9;
+    background:repeating-linear-gradient(90deg,#F4C430 0 26px,transparent 26px 44px)}
+  .sz-motori .sz-esp-tit{color:#9aa1a9}
+  .sz-motori .sz-esp-c .e{color:#eef0f2}
+  .sz-motori .sz-esp-c.on .e{color:#F4C430}
+  .sz-motori .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #F4C430}
+  .sz-motori .sz-h2{font:800 13px/1 'Nunito',sans-serif;letter-spacing:2.2px;text-transform:uppercase;color:#9aa1a9;margin-top:26px}
+  .sz-motori .sz-vuoto{background:#202327;color:#9aa1a9}
+  .sz-auto{margin:0 16px 18px;border-radius:20px;overflow:hidden;background:#202327;box-shadow:0 14px 28px rgba(0,0,0,.45);
+    border:1px solid rgba(255,255,255,.06);cursor:pointer}
+  .sz-auto .foto{position:relative;height:210px;background:#111}
+  .sz-auto .foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-auto .foto .vl{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.55))}
+  .sz-auto .targa{position:absolute;left:12px;bottom:12px;display:flex;height:26px;border-radius:5px;overflow:hidden;background:#fff;
+    box-shadow:0 3px 8px rgba(0,0,0,.4);border:1.5px solid #111}
+  .sz-auto .targa i{width:16px;background:#1d3fa8;color:#fff;font:800 8px/1 'Nunito',sans-serif;font-style:normal;display:flex;
+    align-items:flex-end;justify-content:center;padding-bottom:3px}
+  .sz-auto .targa b{padding:0 9px;display:flex;align-items:center;font:800 13px/1 'Nunito',sans-serif;letter-spacing:1.5px;color:#111}
+  .sz-auto .prezzo{position:absolute;right:12px;bottom:10px;text-align:right;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+  .sz-auto .prezzo b{display:block;font:800 26px/1 'Baloo 2',sans-serif}
+  .sz-auto .corpo{padding:12px 14px 14px}
+  .sz-auto .corpo > b{display:block;font:800 19px/1.1 'Baloo 2',sans-serif;color:#fff}
+  .sz-auto .spec{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+  .sz-auto .spec div{padding:9px 2px 0;text-align:center;border-right:1px solid rgba(255,255,255,.08)}
+  .sz-auto .spec div:last-child{border:0}
+  .sz-auto .spec b{font:800 14px/1 'Baloo 2',sans-serif;color:#fff;display:block}
+  .sz-auto .spec span{display:block;margin-top:3px;font:700 10px/1 'Nunito',sans-serif;color:#9aa1a9;text-transform:uppercase;letter-spacing:.5px}
+  /* ===== LIBRI: la biblioteca, carta e schedine ===== */
+  .sz-libri{--carta:#F3EAD7;--inch:#2b2118;background:var(--carta);color:var(--inch)}
+  html[data-tema=scuro] .sz-libri{--carta:#1d1813;--inch:#efe3cc}
+  .sz-libri .sz-fondo{height:450px}
+  .sz-libri .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.6) 0,rgba(0,0,0,.4) 40%,rgba(0,0,0,.25) 62%,var(--carta) 100%)}
+  .sz-libri .sz-tit > b{font-size:48px}
+  .sz-lb-cerca{margin:0 14px}
+  .sz-lb-cerca .sz-cerca-q{height:46px;border-radius:14px;background:var(--carta);color:var(--inch);box-shadow:none;
+    border:1.5px solid rgba(122,46,42,.35);font:italic 700 15px/1 Georgia,serif}
+  .sz-libri .sz-esp-tit{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+  .sz-libri .sz-esp-c .e{font-family:Georgia,serif;font-style:italic;color:var(--inch)}
+  .sz-libri .sz-esp-c.on .e{color:#a0413a}
+  .sz-libri .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #7a2e2a}
+  .sz-libri .sz-h2{font:700 22px/1.1 Georgia,serif;font-style:italic;color:var(--inch)}
+  .sz-scheda{position:relative;margin:0 16px 16px;display:flex;gap:12px;padding:14px;border-radius:6px;background:#fffdf6;color:#2b2118;
+    box-shadow:0 8px 18px rgba(60,40,20,.22);cursor:pointer;
+    background-image:repeating-linear-gradient(180deg,transparent 0 23px,rgba(70,110,170,.18) 23px 24px);background-position:0 44px}
+  .sz-scheda::before{content:"";position:absolute;left:0;right:0;top:40px;height:1.5px;background:rgba(200,60,60,.5)}
+  .sz-scheda .cop{position:relative;flex:0 0 86px;height:124px;border-radius:2px 6px 6px 2px;overflow:hidden;background:#5b3a22;
+    box-shadow:3px 4px 10px rgba(0,0,0,.3)}
+  .sz-scheda .cop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-scheda .cop::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:rgba(0,0,0,.18)}
+  .sz-scheda .tx{position:relative;flex:1;min-width:0}
+  .sz-scheda .t{font:700 17px/1.15 Georgia,serif;margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sz-scheda .a{font:italic 13px/1 Georgia,serif;opacity:.75;margin-top:12px}
+  .sz-scheda .st{margin-top:9px;font:700 12px/1.6 'Nunito',sans-serif;opacity:.85}
+  .sz-scheda .pz{margin-top:6px;font:800 21px/1 'Baloo 2',sans-serif;color:#7a2e2a}
+  .sz-scheda .pz small{font:700 11px/1 'Nunito',sans-serif;color:#6b5a48}
+  /* ===== GIFT CARD (₿uonattolo): velluto e carte che luccicano ===== */
+  .sz-gift{background:#1b1220;color:#f3e9f5}
+  .sz-gift .sz-fondo{height:430px}
+  .sz-gift .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.15) 35%,rgba(27,18,32,.5) 65%,#1b1220 100%)}
+  .sz-gc-cerca{margin:0 14px}
+  .sz-gc-cerca .sz-cerca-q{border-radius:24px;background:rgba(255,255,255,.16);
+    border:1px solid rgba(255,255,255,.25);color:#fff;box-shadow:none}
+  .sz-gc-cerca input::placeholder{color:rgba(255,255,255,.75)}
+  .sz-ventaglio{position:relative;height:180px;margin:26px 0 0}
+  .sz-ventaglio .vc{position:absolute;left:50%;top:10px;width:200px;height:126px;margin-left:-100px;border-radius:14px;overflow:hidden;
+    padding:14px 16px;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 14px 30px rgba(0,0,0,.5);
+    transform-origin:50% 160%;cursor:pointer}
+  .sz-ventaglio .vc i{display:block;font:800 12px/1 'Nunito',sans-serif;font-style:normal;letter-spacing:1.4px;text-transform:uppercase;opacity:.85}
+  .sz-ventaglio .vc b{position:absolute;left:16px;bottom:12px;font:800 26px/1 'Baloo 2',sans-serif}
+  .sz-ventaglio .vc b .unit{font-size:15px;margin-left:3px}
+  .sz-ventaglio .vc b .circa{display:none}
+  .sz-ventaglio .v1{transform:rotate(-14deg)}
+  .sz-ventaglio .v2{transform:rotate(-3deg) translateY(-4px)}
+  .sz-ventaglio .v3{transform:rotate(10deg) translateY(4px)}
+  .sz-pagina .olo{position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.35) 45%,
+    rgba(180,255,240,.25) 50%,rgba(255,200,255,.25) 55%,transparent 70%);mix-blend-mode:screen;pointer-events:none}
+  .sz-gift .sz-esp-tit{color:#c9b3d1}
+  .sz-gift .sz-esp-c .e{color:#f3e9f5}
+  .sz-gift .sz-esp-c.on .e{color:#FF9F2E}
+  .sz-gift .sz-h2{color:#f3e9f5}
+  .sz-gift .sz-vuoto{background:rgba(255,255,255,.06);color:#c9b3d1}
+  .sz-gcx{margin:0 16px 14px;display:flex;gap:12px;align-items:center;padding:12px;border-radius:20px;background:rgba(255,255,255,.06);
+    border:1px solid rgba(255,255,255,.08);cursor:pointer}
+  .sz-gcx .gcc{position:relative;flex:0 0 128px;height:81px;border-radius:10px;overflow:hidden;padding:9px 10px;color:#fff;
+    background:linear-gradient(135deg,var(--c1),var(--c2));box-shadow:0 8px 16px rgba(0,0,0,.45)}
+  .sz-gcx .gcf{position:absolute;right:0;top:0;bottom:0;width:52%;opacity:.9;
+    -webkit-mask-image:linear-gradient(90deg,transparent,#000 45%);mask-image:linear-gradient(90deg,transparent,#000 45%)}
+  .sz-gcx .gcf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .sz-gcx .gct{position:relative;z-index:1;font:800 9.5px/1 'Nunito',sans-serif;letter-spacing:1px;text-transform:uppercase;opacity:.9}
+  .sz-gcx .gcchip{position:absolute;left:10px;bottom:10px;z-index:1;width:20px;height:15px;border-radius:3px;background:linear-gradient(135deg,#f6d38a,#b8892f)}
+  .sz-gcx .gci{flex:1;min-width:0}
+  .sz-gcx .gci > b{display:block;font:800 15.5px/1.15 'Baloo 2',sans-serif;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sz-gcx .gcp{margin-top:5px;font:800 20px/1 'Baloo 2',sans-serif;color:#FF9F2E}
+  .sz-gcx .gcp small{font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
+  .sz-gcx .gcr{display:flex;justify-content:space-between;margin-top:8px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
+  .sz-gratta{margin:14px 16px 0;padding:16px;border-radius:20px;display:flex;gap:14px;align-items:center;
+    background:linear-gradient(135deg,#3b2342,#24142b);box-shadow:0 10px 24px rgba(0,0,0,.4)}
+  .sz-gratta .gr-strip{flex:0 0 96px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+    background:repeating-linear-gradient(135deg,#c9c9cf 0 6px,#b4b4bc 6px 12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+  .sz-gratta .gr-strip span{font:800 11px/1 'Nunito',sans-serif;color:#55555e;letter-spacing:.5px;text-transform:uppercase}
+  .sz-gratta b{display:block;font:800 16px/1.1 'Baloo 2',sans-serif;color:#fff}
+  .sz-gratta div > span{display:block;margin-top:4px;font:700 12px/1.35 'Nunito',sans-serif;color:#d9c8de}
+  /* lo sfondo della pagina intera prende il colore della sezione */
+  /* (data-sz, non `:has()`: i webview vecchi di Telegram non lo hanno) */
+  #view-sezione[data-sz=motori]{background:#16181b}
+  #view-sezione[data-sz=gift]{background:#1b1220}
+  #view-sezione[data-sz=libri]{background:#F3EAD7}
+  html[data-tema=scuro] #view-sezione[data-sz=libri]{background:#1d1813}
   /* AMAZON COL PREZZO BARATTOZON, il foglio: il prezzo e il conto */
   .bz-amz-eti{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;
     letter-spacing:.04em;margin:12px 0 6px}
@@ -18757,6 +19078,10 @@ document.getElementById('cartello')?.remove();</script>
          sta su un foglio un po' piu' chiaro con gli angoli tondi e il
          bordo acceso d'arancio, come un pannello che sale: le categorie
          ne sono la testa. Vedi IL FOGLIO DEL MERCATINO nel CSS. -->
+    <!-- LE LINGUETTE DELLE SEZIONI (13 dic 2026, cantiere sezioni): Market ·
+         B&B · Libri · Motori · Lavoro · Gift card, sopra il foglio del
+         Market. Nascono spente: le accende la busta (`macro_sezioni`). -->
+    <div class="sez-ling" id="sezLing" role="tablist" aria-label="Sezioni" style="display:none"></div>
     <div id="foglioMerc">
     <!-- LE CATEGORIE SOTTO «In evidenza» (23 nov 2026, Andrea: «le card
          da scoprire proprio prima delle icone di esplora per categorie,
@@ -20689,6 +21014,14 @@ document.getElementById('cartello')?.remove();</script>
        renderConsigliati() da go(), con esc() su ogni testo. La testa
        veste quella delle pagine sorelle (sicu-hero), senza immagine:
        qui le immagini sono le card. -->
+  <!-- ============ VISTA: UNA SEZIONE (13 dic 2026) ============
+       B&B, Libri, Motori, Lavoro e Gift card: la pagina la disegna
+       renderSezione(), il «‹ Market» la fa scendere -->
+  <div class="view" id="view-sezione">
+    <div class="sz-su"><button type="button" class="sz-torna" onclick="tornaDaSezione()">‹ Market</button></div>
+    <div id="sezPagina" class="sz-pagina"></div>
+  </div>
+
   <div class="view" id="view-consigliati">
     <button class="back" onclick="navIndietro()">← Torna</button>
     <div class="sicu">
@@ -21898,7 +22231,7 @@ document.getElementById('cartello')?.remove();</script>
            i «Non ora» degli altri suggerimenti restano spenti. -->
       <div class="profilo-piede">
         <button class="btn ghost" id="profiloTutorial" style="display:none" onclick="riavviaTour()"
-          title="Rivedi il giro di benvenuto: le quattro tappe che raccontano il mercatino. I suggerimenti che hai già spento restano spenti.">Tutorial</button>
+          title="Rivedi il giro di benvenuto: le tappe che raccontano il mercatino. I suggerimenti che hai già spento restano spenti.">Tutorial</button>
         <button class="btn ghost" id="profiloEsci" style="display:none" onclick="esciWeb()">Esci</button>
       </div>
     </div>
@@ -26587,6 +26920,7 @@ const LISTE_RITORNO = {
     ? `${el('paccoGrid').children.length}|${paccoDati.origineId}` : '',
   classifica: () => `${el('classificaCorpo').children.length}|${classificaFiltro}`,
   consigliati: () => `${el('consigliatiLista').children.length}`,
+  sezione: () => sezAperta ? `${el('sezLista')?.children.length || 0}|${sezAperta}|${sezSt(sezAperta).voce}|${sezSt(sezAperta).q}` : '',
 };
 let listePos = {};          // {vista: {y, firma}}
 let negozioBozzaMod = false; // il negozio a schermo e' l'anteprima del moderatore
@@ -26616,7 +26950,7 @@ let filtroReg = '';          // regione ('' = tutta l'Italia)
 function paramsVetrina(){
   const p = new URLSearchParams({limit: LIMITE_PAGINA});
   if (activeCat !== 'Tutto') p.set('cat', activeCat);
-  p.set('sezione', sezioneVetrina);
+  p.set('sezione', sezioneDaChiedere());   /* 'market' con le sezioni (13 dic 2026) */
   const sc = sezioneVetrina === 'lavoro' && SCAFFALI_LAVORO[scaffaleLavoro];
   if (sc && sc.cat) {
     p.set('cat', sc.cat);
@@ -27035,6 +27369,7 @@ async function loadListings(anonimo){
   }
   /* ...e quella di Mercato e Lavoro: chiave assente = spenta */
   if (j.mercato_lavoro !== undefined) aggiornaMercatoLavoro(j.mercato_lavoro === true);
+  if (j.macro_sezioni !== undefined) aggiornaMacroSezioni(j.macro_sezioni === true);
   /* ...e la mappa del ritiro a mano (14 nov 2026): chiave assente = leva
      spenta = niente tondo; se la mappa era aperta si richiude */
   if (typeof prendiMappaRitiro === 'function') {
@@ -27551,6 +27886,576 @@ function setSezione(s){
   if (DEMO) { renderGrid(); return; }
   loadListings().then(()=>renderGrid()).catch(()=>renderGrid());
 }
+/* ================= LE SEZIONI DEL MERCATINO =================
+   (13 dic 2026, cantiere sezioni, Andrea: «nel market la categoria
+   motori non esisterà più lì dentro, esisterà nella pagina motori»).
+   Sopra il foglio del Market le LINGUETTE Market · B&B · Libri · Motori
+   · Lavoro · Gift card, coi nomi normali; il tocco apre la pagina della
+   sezione, che SALE dalla linguetta a tutto schermo, e la scritta
+   «Barattolo» diventa il nome della sezione (B&Barattolo, Li₿rattolo,
+   ₿uonattolo…). Ogni pagina ha un vestito tutto suo — il paesaggio che
+   scorre del B&B, la bacheca di sughero del Lavoro, l'asfalto di
+   Motori, la biblioteca dei Libri, il velluto delle Gift card — e i
+   suoi annunci VERI, che nel Market non ci sono piu'.
+   IL GIUDICE E' UNO, nel server (`SQL_SEZIONE_MACRO`); qui ci sono solo
+   la leva che arriva dalla busta e il gemello `sezioneMacroDi`, che
+   serve alla DEMO. Leva spenta (o server di ieri): niente linguette e
+   il Market di sempre. */
+let macroSezioni = false;
+const SEZIONI_MACRO = ['market', 'bnb', 'libri', 'motori', 'lavoro', 'gift'];
+const NOMI_LINGUETTE = {market: 'Market', bnb: 'B&B', libri: 'Libri',
+  motori: 'Motori', lavoro: 'Lavoro', gift: 'Gift card'};
+/* le categorie che escono dal Market: i Buoni vanno tutti nella loro
+   sezione (i soggiorni nel B&B, il resto nelle Gift card) */
+const CAT_IN_SEZIONE = {'Buoni ed esperienze': 'gift', 'Libri e media': 'libri',
+  'Motori': 'motori', 'Lavoro e servizi': 'lavoro', 'Lezioni e corsi': 'lavoro'};
+const catNelMarket = c => !macroSezioni || !CAT_IN_SEZIONE[c];
+/* il gemello del CASE del server, nello stesso ordine */
+function sezioneMacroDi(l){
+  if (l.cat === 'Buoni ed esperienze')
+    return l.sotto === 'soggiorni-esperienze' ? 'bnb' : 'gift';
+  if (l.cat === 'Libri e media') return 'libri';
+  if (l.cat === 'Motori') return 'motori';
+  if (l.cat === 'Lavoro e servizi' || l.cat === 'Lezioni e corsi'
+      || l.consegna === 'servizio') return 'lavoro';
+  return 'market';
+}
+/* la sezione che la vetrina chiede al server: il Market e' 'market'
+   (il resto), tranne quando si cerca per parole (la ricerca trova tutto)
+   o si guarda una categoria che ha la sua pagina (un link vecchio a
+   /categoria/motori deve mostrare i mezzi, non il vuoto). A leva spenta
+   il server ignora 'market', come un server di ieri. */
+function sezioneDaChiedere(){
+  if (mercatoLavoro || sezioneVetrina !== 'mercato') return sezioneVetrina;
+  if (CAT_IN_SEZIONE[activeCat]) return sezioneVetrina;
+  if (!DEMO && el('q') && el('q').value.trim()) return sezioneVetrina;
+  return 'market';
+}
+/* le frasi che SONO il nome di una sezione (frase intera, minuscola) */
+const SEZ_PAROLE = {
+  bnb: /^(b ?& ?b|b and b|bnb|bed (and|&) breakfast|(una |la )?(casa|case|appartament[oi]|stanz[ae]|camer[ae]) (vacanz[ae]|per (le )?vacanze|al mare|in montagna|al lago)|vacanz[ae]|affitt[io]( brev[ei]| casa)?|dormire|pernott\w*|soggiorn[oi]|allogg[io]|baita|chalet|agriturismo|hotel|albergo)$/,
+  libri: /^(libr[oi]|romanz[oi]|fumett[oi]|manga|libreria|ebook)$/,
+  motori: /^(auto|automobil[ei]|macchin[ae]|moto|motocicl\w*|scooter|motorin[oi]|furgon[ei]|camper|ricambi( auto| moto)?|veicol[oi]|motori)$/,
+  lavoro: /^(lavor[oi]|servizi[oi]?|idraulic[oi]|elettricist[ai]|imbianchin[oi]|murator[ei]|falegnam[ei]|ripetizion[ei]|lezion[ei]|cors[oi]|baby ?sitter|giardinier[ei]|traslochi|trasloco|pulizie)$/,
+  gift: /^(gift ?card|gift ?box|giftcard|buon[oi] regalo|cart[ae] regalo|voucher)$/,
+};
+function sezioneDaParole(q){
+  if (!macroSezioni) return '';
+  const t = String(q || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  return Object.keys(SEZ_PAROLE).find(k => SEZ_PAROLE[k].test(t)) || '';
+}
+function aggiornaMacroSezioni(acceso){
+  const prima = macroSezioni;
+  macroSezioni = acceso === true;
+  renderLinguette();
+  if (prima !== macroSezioni) {
+    el('app').classList.toggle('con-sezioni', macroSezioni);
+    if (typeof renderChips === 'function') renderChips();   // rifa' anche la striscia
+  }
+}
+/* i timbri del pallino, uno per linguetta, scritti per esteso: il
+   catalogo del server (VISTI_NOTI) e le prove li leggono per nome */
+const SEZ_NUOVA = {
+  bnb: {vista: () => hintDismesso('sez_bnb'), timbra: () => timbraVisto('sez_bnb')},
+  libri: {vista: () => hintDismesso('sez_libri'), timbra: () => timbraVisto('sez_libri')},
+  motori: {vista: () => hintDismesso('sez_motori'), timbra: () => timbraVisto('sez_motori')},
+  lavoro: {vista: () => hintDismesso('sez_lavoro'), timbra: () => timbraVisto('sez_lavoro')},
+  gift: {vista: () => hintDismesso('sez_gift'), timbra: () => timbraVisto('sez_gift')},
+};
+function renderLinguette(){
+  const w = el('sezLing');
+  if (!w) return;
+  w.style.display = macroSezioni ? '' : 'none';
+  if (!macroSezioni || w.childElementCount) return;
+  /* il pallino arancio «Nuovo» finche' la linguetta non si tocca la
+     prima volta (Andrea, 13 dic 2026: «va bene così»); il timbro e'
+     quello degli avvisi, e segue la persona su ogni dispositivo */
+  w.innerHTML = SEZIONI_MACRO.map(k => `
+    <button type="button" class="sez-l${k === 'market' ? ' on' : ''}" role="tab"
+      aria-selected="${k === 'market'}" data-sez="${k}"
+      onclick="apriSezioneDaLinguetta(this)">${esc(NOMI_LINGUETTE[k])}${SEZ_NUOVA[k] && !SEZ_NUOVA[k].vista()
+        ? '<i class="sez-nuovo" aria-label="nuovo"></i>' : ''}</button>`).join('');
+  armaSaltello(w);
+}
+/* IL SALTELLO: la prima volta che le linguette entrano nello schermo
+   saltano una dopo l'altra, una volta sola (timbro alla comparsa, come
+   il tour); a effetti ridotti niente. */
+function armaSaltello(w){
+  if (hintDismesso('sez_saltello') || effettiRidotti() || typeof IntersectionObserver !== 'function') return;
+  const oss = new IntersectionObserver(voci => {
+    if (!voci.some(v => v.isIntersecting)) return;
+    oss.disconnect();
+    if (hintDismesso('sez_saltello')) return;
+    timbraVisto('sez_saltello');
+    w.classList.add('salta');
+    setTimeout(() => w.classList.remove('salta'), 2200);
+  }, {threshold: 0.9});
+  oss.observe(w);
+}
+function apriSezioneDaLinguetta(b){
+  const k = b && b.dataset.sez;
+  if (!k || k === 'market') return;
+  haptic();
+  if (SEZ_NUOVA[k] && !SEZ_NUOVA[k].vista()) { SEZ_NUOVA[k].timbra(); b.querySelector('.sez-nuovo')?.remove(); }
+  const r = b.getBoundingClientRect();
+  apriSezione(k, {da: {left: r.left, right: r.right, top: r.top, bottom: r.bottom}});
+}
+
+/* LE PAGINE. Le voci di «Esplora per…»: le sottocategorie vere (con le
+   loro icone, quelle del Market) dove l'albero le ha; dove non le ha (i
+   paesaggi del B&B, i tipi di buono) PAROLE cercate nel titolo e nella
+   descrizione degli annunci della sezione. */
+const SZ_IC_SOTTO = id => `/assets/sottocategorie/${id}.webp`;
+const SZ_IC = n => `/assets/sezioni/${n}.webp`;
+const SZ_BM = '<span class="bmark">B</span>';
+/* LA SLOT MACHINE (Andrea, 13 dic 2026: «le lettere di Barattolo
+   scorrono tipo slot machine e saltano fuori le lettere giuste»): ogni
+   lettera di «₿arattolo» e' un rullo che gira fino alla lettera nuova,
+   uno dopo l'altro; i rulli in piu' o in meno si stringono o si aprono.
+   Le larghezze le misura szMisuraSlot sulla pagina vera. */
+function szSlot(nuovo){
+  const da = Array.from('₿arattolo'), a = Array.from(nuovo);
+  const giri = 'abcdefgilmnoprstuvz';
+  /* gira quando lo script si carica, prima di esc(): i nomi sono nostri,
+     lettere e spazi, e il resto si scarta */
+  const pulito = c => /^[\p{L}\p{N}]$/u.test(c) ? c : '';
+  const cella = c => `<i><span>${c === '₿' ? SZ_BM : c === ' ' ? '&nbsp;' : pulito(c)}</span></i>`;
+  let h = '';
+  for (let i = 0; i < Math.max(da.length, a.length); i++) {
+    const nastro = [da[i] || '', giri[(i * 7 + 3) % giri.length], giri[(i * 5 + 11) % giri.length],
+      giri[(i * 3 + 1) % giri.length], a[i] || ''];
+    h += `<span class="rl" style="--i:${i}"><span class="st">${nastro.map(cella).join('')}</span></span>`;
+  }
+  return `<b class="lockup sz-mf sz-slot" aria-label="${Array.from(nuovo).map(c => c === ' ' || c === '₿' ? c : pulito(c)).join('')}">${h}</b>`;
+}
+function szMisuraSlot(v){
+  v.querySelectorAll('.sz-slot .rl').forEach(r => {
+    const c = r.querySelectorAll('.st > i > span');
+    if (c.length < 2) return;
+    r.style.setProperty('--w0', c[0].getBoundingClientRect().width + 'px');
+    r.style.setProperty('--w1', c[c.length - 1].getBoundingClientRect().width + 'px');
+  });
+}
+const SEZ_PAGINE = {
+  bnb: {
+    titolo: `<b class="lockup sz-mf"><span class="pre">B&amp;</span>${SZ_BM}arattolo</b>`,
+    sotto: 'Case e stanze da chi le abita.<br>Paghi in sats o in euro.',
+    cerca: 'Dove vuoi dormire?', esplora: 'Esplora per paesaggio', lista: 'Da prenotare',
+    voci: [
+      {n: 'Montagna', img: SZ_IC('bnb-ic-montagna'), tile: 1, parole: /montagn|monti\b|dolomit|baita|neve|sci\b|alpi|alpin/},
+      {n: 'Mare', img: SZ_IC('bnb-ic-mare'), tile: 1, parole: /\bmare\b|spiagg|costa|barca|isola|lido/},
+      {n: 'Lago', img: SZ_IC('bnb-ic-lago'), tile: 1, parole: /\blag[oh]i?\b/},
+      {n: 'Città', img: SZ_IC('bnb-ic-citta'), tile: 1, parole: /citt[aà]|centro|appartament|roma|milano|torino|bologna|firenze|napoli|venezia/},
+      {n: 'Campagna', img: SZ_IC('bnb-ic-campagna'), tile: 1, parole: /campagn|agriturism|collin|vign|casale|natura/},
+    ]},
+  libri: {
+    titolo: `<b class="lockup sz-mf"><span class="pre">Li</span>${SZ_BM}<span class="via">a</span>rattolo</b>`,
+    sotto: 'Gli scaffali di chi abita vicino a te.',
+    cerca: 'Un titolo, un autore…', esplora: 'Esplora per genere', lista: 'Appena arrivati',
+    voci: [
+      {n: 'Libri e saggi', img: SZ_IC_SOTTO('libri'), cat: 'Libri e media', sotto: 'libri'},
+      {n: 'Fumetti e manga', img: SZ_IC_SOTTO('fumetti-manga'), cat: 'Libri e media', sotto: 'fumetti-manga'},
+    ]},
+  motori: {
+    /* ₿arattolo → ₿rum ₿rum (Andrea, 13 dic 18:45): le lettere girano a slot machine */
+    titolo: szSlot('₿rum ₿rum'),
+    sotto: 'Auto, moto e ricambi<br>da chi li ha guidati davvero.',
+    cerca: 'Marca, modello…', esplora: 'Esplora per tipo', lista: 'Appena arrivati',
+    voci: [
+      {n: 'Auto e moto', img: SZ_IC_SOTTO('veicoli'), cat: 'Motori', sotto: 'veicoli'},
+      {n: 'Ricambi', img: SZ_IC_SOTTO('ricambi-motori'), cat: 'Motori', sotto: 'ricambi-motori'},
+      {n: 'Caschi', img: SZ_IC_SOTTO('caschi-abbigliamento'), cat: 'Motori', sotto: 'caschi-abbigliamento'},
+    ]},
+  lavoro: {
+    /* ₿arattolo → ₿ottega (Andrea, 13 dic 18:47) */
+    titolo: szSlot('₿ottega'),
+    sotto: 'Chi sa fare le cose, vicino a te.<br>Paghi in sats, col deposito di garanzia.',
+    cerca: 'Cosa ti serve?', esplora: 'Esplora per mestiere', lista: 'Pronti a lavorare',
+    voci: [
+      {n: 'Riparazioni', img: SZ_IC_SOTTO('riparazioni'), cat: 'Lavoro e servizi', sotto: 'riparazioni'},
+      {n: 'Casa', img: SZ_IC_SOTTO('casa-manutenzione'), cat: 'Lavoro e servizi', sotto: 'casa-manutenzione'},
+      {n: 'Lezioni', img: '/assets/categorie/lezioni-e-corsi.webp?b=2', cat: 'Lezioni e corsi'},
+      {n: 'Grafica', img: SZ_IC_SOTTO('grafica-design'), cat: 'Lavoro e servizi', sotto: 'grafica-design'},
+      {n: 'Foto e video', img: SZ_IC_SOTTO('foto-video-servizi'), cat: 'Lavoro e servizi', sotto: 'foto-video-servizi'},
+      {n: 'Siti e app', img: SZ_IC_SOTTO('siti-e-app'), cat: 'Lavoro e servizi', sotto: 'siti-e-app'},
+      {n: 'Traduzioni', img: SZ_IC_SOTTO('traduzioni'), cat: 'Lavoro e servizi', sotto: 'traduzioni'},
+      {n: 'Testi', img: SZ_IC_SOTTO('scrittura-testi'), cat: 'Lavoro e servizi', sotto: 'scrittura-testi'},
+      {n: 'Consulenze', img: SZ_IC_SOTTO('consulenze'), cat: 'Lavoro e servizi', sotto: 'consulenze'},
+    ]},
+  gift: {
+    /* ₿arattolo → Gift₿ox (Andrea, 13 dic 18:48; ₿uonattolo scartato) */
+    titolo: szSlot('Gift₿ox'),
+    sotto: 'Buoni regalo pagati in sats.',
+    cerca: 'Che buono cerchi?', esplora: 'Esplora per tipo', lista: 'Appena arrivati',
+    voci: [
+      {n: 'Shopping', img: SZ_IC('gift-ic-shopping'), tile: 1, col: ['#c2410c', '#7c2d12'], parole: /amazon|shopping|zalando|abbigliam|negozi|acquist|nespresso|credit/},
+      {n: 'Giochi', img: SZ_IC('gift-ic-giochi'), tile: 1, col: ['#0f766e', '#134e4a'], parole: /gioc|game|steam|playstation|psn|xbox|nintendo|warcraft/},
+      {n: 'Film e musica', img: SZ_IC('gift-ic-film'), tile: 1, col: ['#6d28d9', '#3b0764'], parole: /netflix|spotify|film|music|cinema|disney|prime video/},
+      {n: 'Viaggi', img: SZ_IC('gift-ic-viaggi'), tile: 1, col: ['#2b6cb0', '#173a66'], parole: /viagg|\bvol[oi]\b|hotel|treno|trenitalia|italo|booking|airbnb/},
+      {n: 'Carburante', img: SZ_IC('gift-ic-carburante'), tile: 1, col: ['#b45309', '#78350f'], parole: /carburant|benzin|diesel|\beni\b|\bq8\b|esso|tamoil|\bip\b/},
+      {n: 'Ristoranti', img: SZ_IC('gift-ic-ristoranti'), tile: 1, col: ['#be123c', '#7f1d1d'], parole: /ristorant|cena|pranzo|pizz|deliveroo|just ?eat|glovo|\bvin[oi]\b|massagg|benessere/},
+    ]},
+};
+const SZ_PAESAGGI = ['montagna', 'mare', 'lago', 'citta'];
+/* lo stato di ogni pagina resta finche' l'app e' aperta: tornando da un
+   annuncio si ritrova la pagina com'era, senza un giro dal server */
+let sezAperta = '';
+const sezStato = {};
+let sezGiro = 0;
+let sezGiroPaesaggi = null;
+const sezSt = k => (sezStato[k] = sezStato[k] || {voce: -1, q: '', items: [], cursore: null, pronto: false});
+const sezNorm = t => String(t || '').toLowerCase();
+
+function apriSezione(k, opz = {}){
+  if (!SEZ_PAGINE[k] || !macroSezioni) return go('esplora');
+  const ritorno = !!opz.ritorno && sezAperta === k;
+  sezAperta = k;
+  renderSezione();
+  const vEsp = el('view-esplora');
+  const y = Math.round(window.scrollY);
+  go('sezione');
+  const v = el('view-sezione');
+  const ridotto = effettiRidotti();
+  szMisuraSlot(v);
+  const scritta = subito => v.querySelectorAll('.sz-mf').forEach(e => {
+    if (subito) e.classList.add('senza-corsa');
+    e.classList.add('fatto');
+  });
+  if (opz.da != null && !ridotto) {
+    /* LA PAGINA ESCE DALLA LINGUETTA: la home resta dietro, ferma e
+       scurita, finche' la pagina non copre lo schermo */
+    vEsp.style.top = (-y) + 'px';
+    vEsp.classList.add('sz-dietro');
+    sezLinguetta(v, opz.da);
+    const c = 'sz-in-' + szAnim;
+    v.classList.remove(c); void v.offsetWidth; v.classList.add(c);
+    setTimeout(() => {
+      v.classList.remove(c);
+      vEsp.classList.remove('sz-dietro'); vEsp.style.top = '';
+    }, 680);
+    setTimeout(() => scritta(false), 700);
+  } else scritta(true);
+  if (k === 'bnb') armaPaesaggi();
+  if (!ritorno || !sezSt(k).pronto) caricaSezione(false);
+}
+function tornaDaSezione(){
+  haptic();
+  const v = el('view-sezione');
+  const ridotto = effettiRidotti();
+  if (ridotto || !v.classList.contains('active')) return navIndietro();
+  /* e torna da dove era uscita: la home ricompare dietro, dove la si
+     era lasciata */
+  const vEsp = el('view-esplora');
+  vEsp.style.top = (-(vetrinaPos ? vetrinaPos.y : 0)) + 'px';
+  vEsp.classList.add('sz-dietro');
+  sezLinguetta(v, sezPunto);
+  const c = 'sz-out-' + szAnim;
+  v.classList.add(c);
+  setTimeout(() => {
+    v.classList.remove(c);
+    vEsp.classList.remove('sz-dietro'); vEsp.style.top = '';
+    navIndietro();
+  }, 420);
+}
+/* lo stile dell'apertura (vedi il CSS «COME SI APRE LA PAGINA») */
+let szAnim = 'sale';
+/* il rettangolo della linguetta toccata (coordinate dello schermo),
+   riportato sulla pagina: da li' parte e li' torna */
+let sezPunto = null;
+function sezLinguetta(v, p){
+  if (p) sezPunto = p;
+  const w = window.innerWidth, h = window.innerHeight;
+  const vr = v.getBoundingClientRect();
+  const r = p || {left: w / 2 - 40, right: w / 2 + 40, top: h * .6, bottom: h * .6 + 40};
+  const px = n => Math.max(0, Math.round(n)) + 'px';
+  v.style.setProperty('--sz-da', px(r.top));
+  v.style.setProperty('--sz-x', px((r.left + r.right) / 2 - vr.left));
+  v.style.setProperty('--sz-y', px((r.top + r.bottom) / 2 - vr.top));
+  v.style.setProperty('--sz-t', px(r.top - vr.top));
+  v.style.setProperty('--sz-s', px(r.left - vr.left));
+  v.style.setProperty('--sz-d', px(vr.right - r.right));
+  v.style.setProperty('--sz-b', px(vr.bottom - r.bottom));
+}
+let sezPaesaggio = 0;
+function armaPaesaggi(){
+  clearInterval(sezGiroPaesaggi);
+  sezPaesaggio = 0;
+  /* una funzione col suo nome, non una freccia: il battito della casa e'
+     l'unico intervallo a freccia in cima al file, e le prove lo trovano
+     cosi' */
+  sezGiroPaesaggi = setInterval(giraPaesaggio, 2800);
+}
+function giraPaesaggio(){
+  let i = sezPaesaggio;
+  {
+    const v = el('view-sezione');
+    const pp = v ? v.querySelectorAll('.sz-bb-fondo .pae') : [];
+    if (!v || !v.classList.contains('active') || sezAperta !== 'bnb' || pp.length < 2) {
+      clearInterval(sezGiroPaesaggi); sezGiroPaesaggi = null; return;
+    }
+    const pt = v.querySelectorAll('.sz-punti i');
+    const via = pp[i];
+    via.classList.remove('on'); via.classList.add('via');
+    setTimeout(() => {
+      via.style.transition = 'none'; via.classList.remove('via');
+      void via.offsetWidth; via.style.transition = '';
+    }, 900);
+    pt[i]?.classList.remove('on');
+    i = (i + 1) % pp.length;
+    sezPaesaggio = i;
+    pp[i].classList.add('on'); pt[i]?.classList.add('on');
+  }
+}
+
+function renderSezione(){
+  const k = sezAperta, P = SEZ_PAGINE[k], st = sezSt(k);
+  if (!P) return;
+  const esplora = `<div class="sz-esp"><div class="sz-esp-tit">${P.esplora}</div>
+    <div class="sz-esp-riga">${P.voci.map((v, i) => `
+      <button type="button" class="sz-esp-c${i === st.voce ? ' on' : ''}" onclick="sezScegliVoce(${i})">
+        <span class="q${v.tile ? ' tile' : ''}"><img src="${v.img}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>
+        <span class="e">${esc(v.n)}</span></button>`).join('')}</div></div>`;
+  const cerca = `<label class="sz-cerca-q">🔎<input id="sezQ" type="search" enterkeyhint="search"
+      placeholder="${esc(P.cerca)}" value="${esc(st.q)}" oninput="sezCercaDopo()"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();sezCercaOra()}"></label>`;
+  let testa = '', coda = '';
+  if (k === 'bnb') testa = `<div class="sz-bb-fondo">${SZ_PAESAGGI.map((p, i) =>
+      `<div class="pae${i === 0 ? ' on' : ''}" style="background-image:url(${SZ_IC('bnb-' + p)})"></div>`).join('')}
+      <div class="sz-velo"></div><div class="sz-punti">${SZ_PAESAGGI.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
+    <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>0% a chi affitta</i></div>
+    <div class="sz-vetro">${cerca}</div>`;
+  if (k === 'lavoro') {
+    testa = `<div class="sz-lv-testa"><div class="sz-lv-foglio">${P.titolo}<span>${P.sotto}</span></div></div>
+    <div class="sz-vetro sz-lv-cerca">${cerca}</div>`;
+    coda = `<h2 class="sz-h2 sz-h2-riga">La bacheca<button type="button" onclick="apriCerco()">＋ Chiedi aiuto</button></h2>
+    <div class="sz-sughero" id="sezBacheca" role="button" tabindex="0" onclick="apriCerco()">${SZ_BIGLIETTO_VUOTO}</div>`;
+  }
+  if (k === 'motori') coda = `<div class="sz-chiavi"><span>🔑</span><div><b>Le chiavi in mano, poi paghi</b>
+    Vedi il mezzo di persona. Paghi in sats, o in euro con $₿aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
+  if (k === 'libri') coda = `<div id="sezVicino"></div>`;
+  if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori')})"></div><div class="vl"></div></div>
+    <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
+    <div class="sz-mt-cerca">${cerca}</div><div class="sz-mezzeria"></div>`;
+  if (k === 'libri') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('libri')})"></div><div class="vl"></div></div>
+    <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
+    <div class="sz-lb-cerca">${cerca}</div>`;
+  if (k === 'gift') {
+    testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
+    <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
+    <div class="sz-gc-cerca">${cerca}</div><div class="sz-ventaglio" id="sezVentaglio"></div>`;
+    coda = `<div class="sz-gratta"><div class="gr-strip"><span>Gratta qui</span></div>
+      <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
+  }
+  el('sezPagina').className = 'sz-pagina sz-' + k;
+  el('view-sezione').dataset.sz = k;
+  el('sezPagina').innerHTML = testa + esplora
+    + `<h2 class="sz-h2">${P.lista}</h2><div id="sezLista" class="sz-lista"></div>`
+    + `<div id="sezAltri"></div>` + coda;
+  disegnaListaSezione();
+  if (k === 'lavoro') riempiBacheca();
+}
+const SZ_BIGLIETTO_VUOTO = `<div class="sz-biglietto"><b>Non trovi chi ti serve?</b>Chiedilo in «Cerco»: lo leggono tutti quelli che sanno farlo.<em>＋ Chiedi aiuto</em></div>`;
+/* LA BACHECA DEL LAVORO: le richieste VERE di «Cerco» delle categorie
+   della sezione (Lavoro e servizi, Lezioni e corsi), come post-it sul
+   sughero; il tocco apre «Cerco», dove si offre. La stessa lettura
+   della pagina Cerco (anche senza login), niente di nuovo dal server.
+   Nessuna richiesta: resta il biglietto che invita a chiedere. */
+const SZ_POSTIT = ['#fff3b8', '#fffdf5', '#d9f2dc', '#ffe0e6'];
+async function riempiBacheca(){
+  let voci = [];
+  try {
+    const opz = VETRINA ? {} : {headers: {'X-Tg-Init-Data': authHdr()}};
+    const r = await fetch(`${API_BASE}/richieste`, opz);
+    const j = r.ok ? await r.json() : null;
+    voci = ((j && j.richieste) || []).filter(x => !x.mia && CAT_IN_SEZIONE[x.categoria] === 'lavoro').slice(0, 4);
+  } catch(e) { voci = []; }
+  const b = el('sezBacheca');
+  if (!b || sezAperta !== 'lavoro' || !voci.length) return;
+  const quando = t => {
+    const g = Math.floor((Date.now() / 1000 - (+t || 0)) / 86400);
+    return g <= 0 ? 'oggi' : g === 1 ? 'ieri' : `${g} giorni fa`;
+  };
+  const budget = x => x.budget_eur > 0 ? `${String(x.budget_eur).replace('.', ',')} €`
+    : x.budget_sats > 0 ? `${Number(x.budget_sats).toLocaleString('it-IT')} sats` : '';
+  b.classList.add('piena');
+  b.innerHTML = voci.map((x, i) => {
+    const t = String(x.testo || '');
+    return `<div class="sz-postit" style="--pc:${SZ_POSTIT[i % 4]};--rt:${[-2.5, 2, 1.5, -1.5][i % 4]}deg">
+      ${esc(t.length > 90 ? t.slice(0, 88) + '…' : t)}<em>${[budget(x), quando(x.creato)].filter(Boolean).join(' · ')}</em></div>`;
+  }).join('');
+}
+/* VICINO A TE (Libri): dove sei lo sappiamo solo dalla citta' che hai
+   scritto nel tuo ultimo annuncio (`myZonaVendi`, dal server); senza,
+   la fila non c'e'. Si confronta la prima parola, «Bologna» in
+   «Bologna, Bolognina», col comune e la zona dei libri gia' caricati. */
+function disegnaVicino(items){
+  const w = el('sezVicino');
+  if (!w) return;
+  const citta = sezNorm(String(myZonaVendi || '').split(/[,(·-]/)[0]).trim();
+  const vicini = citta.length < 3 ? [] : items.filter(l =>
+    sezNorm((l.comune || '') + ' ' + (l.zone || '')).includes(citta)).slice(0, 10);
+  w.innerHTML = vicini.length ? `<h2 class="sz-h2">Vicino a te</h2><div class="sz-vicino">${vicini.map(l => `
+    <div class="v" onclick="openDetail(${+l.id})"><div class="f">${sezImg(sezFoto(l, true), l)}</div>
+      <b>${esc(l.title)}</b><span>${szPrezzo(l).big}</span></div>`).join('')}</div>` : '';
+}
+function sezScegliVoce(i){
+  const st = sezSt(sezAperta);
+  st.voce = st.voce === i ? -1 : i;    // il ritocco spegne, come nel Market
+  haptic();
+  el('sezPagina').querySelectorAll('.sz-esp-c').forEach((c, j) => c.classList.toggle('on', j === st.voce));
+  caricaSezione(false);
+}
+let sezCercaTimer = null;
+function sezCercaDopo(){ clearTimeout(sezCercaTimer); sezCercaTimer = setTimeout(sezCercaOra, 450); }
+function sezCercaOra(){
+  clearTimeout(sezCercaTimer);
+  const st = sezSt(sezAperta), q = (el('sezQ')?.value || '').trim();
+  if (q === st.q) return;
+  st.q = q;
+  caricaSezione(false);
+}
+async function caricaSezione(altri){
+  const k = sezAperta, st = sezSt(k), P = SEZ_PAGINE[k];
+  if (!P) return;
+  const v = P.voci[st.voce];
+  const giro = ++sezGiro;
+  if (!altri && !st.pronto) { el('sezLista') && (el('sezLista').innerHTML = '<div class="sz-vuoto">Un attimo…</div>'); }
+  let nuovi = [], cursore = null;
+  try {
+    if (DEMO) {
+      nuovi = listings.filter(l => sezioneMacroDi(l) === k);
+    } else {
+      /* le voci a PAROLE si filtrano qui, quindi chiedono una pagina piu'
+         lunga; quelle con la sottocategoria le filtra il server */
+      const p = new URLSearchParams({limit: v && v.parole ? 60 : 30, sezione: k});
+      if (v && v.cat) p.set('cat', v.cat);
+      if (v && v.sotto) p.set('sottocategoria', v.sotto);
+      if (st.q) p.set('q', st.q);
+      if (altri && st.cursore) p.set('cursore', st.cursore);
+      const opz = VETRINA ? {} : {headers: {'X-Tg-Init-Data': authHdr()}};
+      const r = await fetch(`${API_BASE}/listings?${p}`, opz);
+      if (!r.ok) throw new Error('sezione non disponibile');
+      const j = leggiPagina(await r.json());
+      nuovi = (j.annunci || []).map(mapListing);
+      cursore = j.cursore || null;
+    }
+  } catch(e) {
+    if (giro !== sezGiro) return;
+    if (!altri && el('sezLista')) el('sezLista').innerHTML = '<div class="sz-vuoto">Non riesco a caricare gli annunci: riprova fra poco.</div>';
+    return;
+  }
+  if (giro !== sezGiro || k !== sezAperta) return;
+  inCatalogo(nuovi);
+  st.items = altri ? st.items.concat(nuovi) : nuovi;
+  st.cursore = cursore;
+  st.pronto = true;
+  disegnaListaSezione();
+}
+function sezVisibili(){
+  const k = sezAperta, st = sezSt(k), v = SEZ_PAGINE[k]?.voci[st.voce];
+  if (!v || !v.parole) return st.items;
+  return st.items.filter(l => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+}
+function disegnaListaSezione(){
+  const L = el('sezLista');
+  if (!L) return;
+  const k = sezAperta, st = sezSt(k);
+  if (!st.pronto) return;
+  const items = sezVisibili();
+  const card = SZ_CARD[k];
+  L.innerHTML = items.length ? items.map(card).join('')
+    : `<div class="sz-vuoto">${st.q || st.voce >= 0 ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`;
+  el('sezAltri').innerHTML = st.cursore
+    ? `<button type="button" class="sz-altri" onclick="caricaSezione(true)">Mostra altri</button>` : '';
+  if (k === 'libri') disegnaVicino(items);
+  if (k === 'gift' && el('sezVentaglio')) {
+    const tre = st.items.slice(0, 3);
+    el('sezVentaglio').innerHTML = tre.map((l, i) => {
+      const c = sezColoreBuono(l);
+      return `<div class="vc v${i + 1}" style="--c1:${c[0]};--c2:${c[1]}" onclick="openDetail(${+l.id})"><div class="olo"></div>
+        <i>${esc(sezTipoBuono(l))}</i><b>${szPrezzo(l).big}</b></div>`;
+    }).join('');
+    el('sezVentaglio').style.display = tre.length ? '' : 'none';
+  }
+}
+const sezFoto = (l, mini) => (mini ? (l.thumbs && l.thumbs[0]) : null) || (l.photos && l.photos[0]) || '';
+/* un annuncio 18+ nelle sezioni non mostra la foto: il velo sfocato e'
+   solo della card del Market (`velata18`), qui basta il cartello */
+const sezImg = (src, l) => (src && !l.adulti)
+  ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
+  : `<span class="sz-emoji">${l.adulti ? '🔞' : (l.emoji || '📦')}</span>`;
+const sezStelle = l => l.rating ? `★ ${String(Math.round(l.rating * 10) / 10).replace('.', ',')}` : '';
+const sezDove = l => l.comune || (l.zone && l.zone !== '—' ? l.zone : '');
+function sezTipoBuono(l){
+  const v = SEZ_PAGINE.gift.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  return v ? v.n : 'Buono';
+}
+function sezColoreBuono(l){
+  const v = SEZ_PAGINE.gift.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  return v ? v.col : ['#7c3a8f', '#3b1f47'];
+}
+/* il prezzo delle card passa dal giudice di sempre (lampo, sconto,
+   accordo), una volta sola per tutte le sezioni */
+const szPrezzo = l => prezzoParte(prezzoMostrato(l));
+const SZ_CARD = {
+  bnb: l => {
+    const p = szPrezzo(l);
+    const mini = (l.thumbs || []).slice(0, 3);
+    return `<div class="sz-casa" role="button" tabindex="0" onclick="openDetail(${+l.id})">
+      <div class="grande">${sezImg(sezFoto(l), l)}${sezDove(l) ? `<div class="tag">${esc(sezDove(l))}</div>` : ''}</div>
+      ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
+      <div class="corpo"><h3>${esc(l.title)}</h3>
+        <div class="prezzo"><b>${p.big}</b><span>${sezStelle(l)}</span></div>
+        <div class="piccolo">${p.small}</div>
+        <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p></div></div>`;
+  },
+  lavoro: l => {
+    const p = szPrezzo(l);
+    const chi = String(l.seller || '').replace(/^@/, '');
+    return `<div class="sz-bv" role="button" tabindex="0" onclick="openDetail(${+l.id})">
+      <div class="tt"><div class="av">${esc((chi[0] || '?').toUpperCase())}</div>
+        <div class="tx"><b>${esc(l.title)}</b><span class="mm">${esc(chi)}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div></div>
+      <div class="pz2">${p.big} <small>${p.small}</small></div>
+      <div class="rr"><span>${sezStelle(l)}${l.sales ? ` · ${l.sales} lavori` : ''}</span></div></div>`;
+  },
+  motori: l => {
+    const p = szPrezzo(l);
+    const dove = sezDove(l);
+    const cond = CONDIZIONI[l.condizione]?.nome || '';
+    const strade = stradeConsegna(l);
+    const spec = [[cond, 'Stato'], [strade.includes('ritiro') ? 'A mano' : strade.includes('spedizione') ? 'Spedito' : '', 'Consegna'],
+      [sezStelle(l), 'Venditore']].filter(s => s[0]);
+    return `<div class="sz-auto" role="button" tabindex="0" onclick="openDetail(${+l.id})">
+      <div class="foto">${sezImg(sezFoto(l), l)}<div class="vl"></div>
+        ${dove ? `<div class="targa"><i>I</i><b>${esc(dove.toUpperCase().slice(0, 14))}</b></div>` : ''}
+        <div class="prezzo"><b>${p.big}</b></div></div>
+      <div class="corpo"><b>${esc(l.title)}</b>${spec.length ? `<div class="spec">${spec.map(s =>
+        `<div><b>${esc(s[0])}</b><span>${s[1]}</span></div>`).join('')}</div>` : ''}</div></div>`;
+  },
+  libri: l => {
+    const p = szPrezzo(l);
+    const cond = CONDIZIONI[l.condizione]?.nome || '';
+    const dove = sezDove(l);
+    return `<div class="sz-scheda" role="button" tabindex="0" onclick="openDetail(${+l.id})">
+      <div class="cop">${sezImg(sezFoto(l, 1), l)}</div>
+      <div class="tx"><div class="t">${esc(l.title)}</div>
+        <div class="a">${esc(String(l.seller || '').replace(/^@/, ''))}</div>
+        <div class="st">${cond ? esc(cond) : ''}${cond && dove ? '<br>' : ''}${dove ? '📍 ' + esc(dove) : ''}</div>
+        <div class="pz">${p.big} <small>${p.small}</small></div></div></div>`;
+  },
+  gift: l => {
+    const p = szPrezzo(l);
+    const c = sezColoreBuono(l);
+    const coperto = (l.consegna === 'digitale' || l.ancheDigitale);
+    return `<div class="sz-gcx" role="button" tabindex="0" onclick="openDetail(${+l.id})">
+      <div class="gcc" style="--c1:${c[0]};--c2:${c[1]}"><div class="olo"></div>
+        <div class="gct">${esc(sezTipoBuono(l))}</div><div class="gcchip"></div>
+        ${l.photos && l.photos[0] ? `<div class="gcf">${sezImg(sezFoto(l, 1), l)}</div>` : ''}</div>
+      <div class="gci"><b>${esc(l.title)}</b><div class="gcp">${p.big} <small>${p.small}</small></div>
+        <div class="gcr"><span>${coperto ? '🔒 Codice coperto' : ''}</span><span>${sezStelle(l)}</span></div></div></div>`;
+  },
+};
+
 /* In DEMO griglia e catalogo sono lo stesso array (vedi loadListings) */
 let vetrina = listings;
 
@@ -28115,7 +29020,7 @@ function voceNav(view){
      entry vecchie della cronologia non arrivano qui — le degrada
      navRendiVista prima di rendere qualunque cosa. */
   if (['dettaglio','negozio','sicurezza','privacy','pacco',
-       'acquisto','classifica','consigliati'].includes(view)) view = 'esplora';
+       'acquisto','classifica','sezione','consigliati'].includes(view)) view = 'esplora';
   else if (view === 'ordine') view = 'affari';
   // la stradina e' una pagina del Profilo: la nav lo dice (17 nov 2026)
   else if (view === 'stradina') view = 'profilo';
@@ -30074,6 +30979,7 @@ function navVista(){
                     /* lo scambio: l'ordine aperto, che altrimenti
                        tornando dalla cronologia si perde */
                     : v==='p2pordine' ? (p2pOrdineAperto || '')
+                    : v==='sezione'   ? (sezAperta || '')
                     : v==='esplora'   ? chiaveVetrina()
                     : 0};
   /* il filtro di «I miei scambi», per la ricarica del sito (LA RICARICA
@@ -30500,6 +31406,9 @@ function navRendiVista(b){
     ramoVetrina = ramo === 'aste' ? ramo : 'esplora';
     return go('esplora');
   }
+  /* una sezione (13 dic 2026): si riapre com'era, se la leva c'e' ancora */
+  if (b.v === 'sezione')
+    return (macroSezioni && SEZ_PAGINE[b.k]) ? apriSezione(b.k, {ritorno: true}) : go('esplora');
   if (b.v === 'dettaglio')
     return (listings.find(x=>x.id===b.k) || myListings.find(x=>x.id===b.k))
       ? openDetail(b.k) : go('esplora');
@@ -31687,7 +32596,7 @@ function renderChips(){
      a «Tutto», e non si ripete piu' in mezzo alle altre (il `typeof`
      e' per i banchi che estraggono questa funzione da sola) */
   const cima = typeof catInCima === 'function' ? catInCima() : '';
-  const cats = CATS.slice(1).filter(c=>conta[c] && c!==cima)
+  const cats = CATS.slice(1).filter(c=>conta[c] && c!==cima && catNelMarket(c))
     .sort((a,b)=>conta[b]-conta[a]);   // sort stabile: pari merito in ordine di catalogo
   /* La categoria SCELTA resta in elenco anche a zero annunci, ed e' la
      regola della regione nel pannello Filtri: il filtro non deve
@@ -31881,11 +32790,18 @@ const caldaOk = c => (sfogliaCalde[c]?.complete && sfogliaCalde[c].naturalWidth 
 function catInCima(){
   const c = categoriaInCimaServer;
   if (DEMO || !c || !CATS.includes(c.nome) || c.nome === 'Tutto') return '';
+  /* una categoria che ha la sua sezione (13 dic 2026) non sta nel
+     Market, quindi non ci sta nemmeno «In vetrina» */
+  if (!catNelMarket(c.nome)) return '';
   return (+c.fino || 0) * 1000 > Date.now() ? c.nome : '';
 }
 function ordineSfoglia(){
   const conta = contaCategorie();
-  return CATS.slice(1).sort((a,b)=>(conta[b]||0)-(conta[a]||0));
+  /* LE SEZIONI (13 dic 2026): le categorie che hanno la loro pagina
+     escono dal Market — Andrea: «la categoria motori non esisterà più
+     lì dentro, esisterà nella pagina motori» */
+  return CATS.slice(1).filter(catNelMarket)
+    .sort((a,b)=>(conta[b]||0)-(conta[a]||0));
 }
 /* renderSfoglia, sfogliaFirma e sfogliaDaRifare sono morti con la
    pagina (ago 2026): l'unico render delle categorie e' la striscia
@@ -31968,7 +32884,8 @@ function renderStriscia(){
     + '#^' + cima          /* la categoria in vetrina (30 nov 2026) */
     + '#' + (jarCard ? 'J' : '') + (vistaBarattolo ? 'B' : '')
     + '#' + cons.map(v => v.slug + ':' + giuLogoConsigliato(v.giu)).join(',')
-    + '#' + (carr ? `C${carr.pezzi}${carr.cambiato ? '!' : ''}:${carr.nome}` : '');
+    + '#' + (carr ? `C${carr.pezzi}${carr.cambiato ? '!' : ''}:${carr.nome}` : '')
+    + (macroSezioni ? '#M' : '');   /* le sezioni (13 dic 2026) */
   renderSottoRiga();   /* la seconda riga ha la sua firma (18 nov 2026) */
   if (firma === strisciaFirma) return;
   strisciaFirma = firma;
@@ -32050,7 +32967,13 @@ function renderStriscia(){
      home). C'e' solo con un carrello — la fabbrica e' cardCarrello,
      il giudice statoIconaCarrello — e non si accende mai: porta alla
      pagina del carrello, come il vecchio «Riprendi». */
-  el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + `
+  /* CON LE SEZIONI (13 dic 2026, Andrea: «la sezione tutto non ci deve
+     più essere… anche lo scambio peer-to-peer lì nell'Esplora per
+     categorie non ci sarà più»): niente «Tutto» e niente Scambio P2P, la
+     fila parte dai Consigliati. Per uscire da un reparto resta il ritocco
+     della card accesa (la sua ✕) e la pillola «Tutto». */
+  const senzaTutto = macroSezioni;
+  el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + (senzaTutto ? '' : `
     <a class="cat-cella${activeCat === 'Tutto' && !vistaBarattolo ? ' attiva' : ''}" href="/"
        onclick="tornaATuttoDaTocco(event)">
       <span class="cat-quad"><span class="cat-fig"><img src="${urlIllustrazione('Tutto')}"
@@ -32058,14 +32981,14 @@ function renderStriscia(){
            onload="this.dataset.ok=1" onerror="this.remove()"
         ><span class="cat-emoji" aria-hidden="true">🛍️</span></span></span>
       <span class="cat-eti">Tutto</span>
-    </a>` + (jarCard ? `
+    </a>`) + (jarCard ? `
     <a class="cat-cella cella-barattolo${vistaBarattolo ? ' attiva' : ''}" role="button"
        tabindex="0" title="Nel tuo barattolo" aria-label="Nel tuo barattolo"
        aria-pressed="${vistaBarattolo}" onclick="alternaBarattolo()"
        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();alternaBarattolo()}">
       <span class="cat-quad">${jarSVG(livelloBarattolo(contaBarattolo()), 56, 1.15)}</span>
       <span class="cat-eti">Nel tuo barattolo</span>
-    </a>` : '') + (cons.length ? cardConsigliati(cons) : '') + `
+    </a>` : '') + (cons.length ? cardConsigliati(cons) : '') + (senzaTutto ? '' : `
     <a class="cat-cella cella-p2p" data-cat="${CAT_P2P}" href="/p2p"
        title="Scambio P2P" aria-label="Scambio P2P"
        onclick="vaiP2PDaTocco(event)">
@@ -32074,7 +32997,7 @@ function renderStriscia(){
            decoding="async" onerror="this.remove()"><span class="cat-emoji"
            aria-hidden="true">₿</span></span></span>
       <span class="cat-eti">Scambio P2P</span>
-    </a>` +
+    </a>`) +
     /* LA TESSERA «ASTE» NON C'E' PIU' (30 nov 2026, cantiere
        card-estrazioni, Andrea: «a sinistra del pacco fai che mettere già
        la card aste e levale dalla sezione esplora per categorie»): era
@@ -34925,6 +35848,16 @@ async function doSearch(){
      cercata resta scritta. Ogni invio, anche a campo vuoto: e' il gesto
      di «ho finito di scrivere». */
   el('q').blur();
+  /* LA RICERCA CHE NOMINA UNA SEZIONE LA APRE (13 dic 2026, Andrea: «se
+     uno cerca casa vacanza si deve aprire la sezione B&B»): solo quando
+     la frase intera e' il nome di quel mondo («casa vacanza», «libri»,
+     «auto», «idraulico», «gift card»); una ricerca vera («fiat panda
+     2015») resta una ricerca, e trova anche gli annunci delle sezioni. */
+  const sezQ = q ? sezioneDaParole(q) : '';
+  if (sezQ) {
+    el('q').value = '';
+    return apriSezione(sezQ, {da: {left: 0, right: innerWidth, top: innerHeight, bottom: innerHeight}});
+  }
   /* LA RICERCA GUARDA TUTTI GLI ARTICOLI (ago 2026, decisione di
      Andrea): premere invio da dentro un reparto lo spegne — l'AI non
      ha mai filtrato per categoria, ma DEMO e vetrina anonima si', e
@@ -39243,6 +40176,10 @@ let tourDopo = null;
 const TAPPE_TOUR = [
   { trova: () => document.querySelector('#grid .card'),
     testo: `🫙 <b>Benvenuto su Barattolo!</b> Questo è il mercatino: sfoglia le offerte, cerca e filtra con calma.` },
+  /* le sezioni sopra il Market (13 dic 2026, Andrea: «mettilo nel
+     tutorial di chi apre per la prima volta l'app»): solo se ci sono */
+  { trova: () => (macroSezioni && el('sezLing') && el('sezLing').offsetParent) ? el('sezLing') : null,
+    testo: `Sopra il Market ci sono le <b>sezioni</b>: B&amp;B, Libri, Motori, Lavoro e Gift card. Toccane una per entrare nel suo mondo.` },
   { trova: () => document.querySelector('#grid .card-jar'), tondo: true,
     testo: `Ti piace qualcosa? Tocca il <b>barattolino</b> per metterla via tra i preferiti.` },
   /* la tappa del deposito indicava la riga di fiducia sotto la barra

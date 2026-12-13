@@ -1846,3 +1846,9 @@ frase: Vendi on-chain? Accendi «🔀 PayJoin per chi ti compra»: se chi compra
 dove: Profilo → 📥 Come ricevi → «🔀 PayJoin per chi ti compra»; nell'ordine la riga «🔀 PayJoin fatto: −1.000 sats».
 leva: PAYJOIN_ATTIVO (spenta oggi in produzione: si riaccende sul VPS)
 pubblico: no
+
+## 2026-12-13 · sezioni
+frase: Il mercatino si divide in sezioni. Sopra il Market ci sono le linguette B&B, Libri, Motori, Lavoro e Gift card: ognuna apre una pagina tutta sua, con i suoi annunci e il suo «Esplora per…». Case e stanze, libri, mezzi, chi sa fare le cose e i buoni regalo adesso hanno un posto loro.
+dove: Esplora → le linguette sopra «Esplora per categorie».
+leva: MACRO_SEZIONI (accesa di serie)
+pubblico: no
