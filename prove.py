@@ -47158,6 +47158,7 @@ def prove_anteprime():
                     '@app.get("/privacy")',
                     '@app.get("/p2p")',
                     '@app.get("/consigliati")',
+                    '@app.get("/sezione/{nome}")',
                     '@app.get("/offerta/{oid}")',
                     '@app.get("/barattolo/{token}")',
                     '@app.get("/e/{bech32}")')
@@ -47208,6 +47209,70 @@ def prove_anteprime():
     prova("/barattolo non legge il database (la garanzia della revoca)",
           True, "META_NOINDEX" in corpo and "_seo_" not in corpo
           and "db()" not in corpo and "con.execute" not in corpo)
+
+
+def prove_sezione_link():
+    """IL LINK DI OGNI SEZIONE (13 dic 2026, Andrea: «ogni macro
+    categoria deve avere un suo link, cosi' chi lo apre si apre
+    direttamente quella»). /sezione/<nome> e' una rotta-pagina coi suoi
+    meta; dentro Telegram il link diventa `startapp=sez_<nome>`, e i tre
+    gemelli (server, client che scrive, client che rilegge) dicono la
+    stessa cosa. Un nome inventato non apre niente."""
+    print("\n[il link delle sezioni]")
+    import json as _j
+    BASE = "https://barattolo.store"
+    NOMI = ["bnb", "libri", "motori", "lavoro", "gift"]
+    STORTI = ["market", "pippo", "BNB", "bnb/", "bnb?x=1", "", "gift/../p2p"]
+    # --- il server: la parola, e la testa di ogni sezione -----------
+    amb = {"re": re, "TELEGRAM_MINIAPP_LINK": "", "URL_PUBBLICO": BASE}
+    exec(pezzo("_startapp_da_link"), amb)
+    sp = amb["_startapp_da_link"]
+    prova("il server scrive sez_<nome> per ogni sezione",
+          ["sez_" + n for n in NOMI], [sp(BASE + "/sezione/" + n) for n in NOMI])
+    prova("...e niente per un nome che non e' una sezione",
+          [""] * len(STORTI), [sp(BASE + "/sezione/" + n) for n in STORTI])
+    i = _SORGENTE.index('@app.get("/sezione/{nome}")')
+    corpo = _SORGENTE[i:_SORGENTE.index("\n\n\n", i)]
+    prova("la rotta non legge il database e ricade sui generici col noindex",
+          True, "META_GENERICI + META_NOINDEX" in corpo and "db()" not in corpo
+          and "con.execute" not in corpo)
+    prova("...e c'e' una testa per ogni sezione, coi nomi di brand",
+          True, all(f'"{n}":' in _SORGENTE[_SORGENTE.index("TITOLI_SEZIONE = {"):
+                                           _SORGENTE.index("META_TESTO_SEZIONE = {")]
+                    for n in NOMI))
+    # --- il client: scrive, rilegge, e il giro torna ----------------
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prog = (
+        "function baseCondivisione(){ return " + _j.dumps(BASE) + "; }\n"
+        + "".join(_fn_js(mini, f) for f in (
+            "function percorsoDaStartapp(", "function startappDaLink("))
+        + "const NOMI = " + _j.dumps(NOMI) + ", STORTI = " + _j.dumps(STORTI) + ";\n"
+        + r"""
+const R = {};
+R.scrive = NOMI.map(n => startappDaLink(baseCondivisione() + '/sezione/' + n, baseCondivisione()));
+R.storti = STORTI.map(n => startappDaLink(baseCondivisione() + '/sezione/' + n, baseCondivisione()));
+R.rilegge = NOMI.map(n => percorsoDaStartapp('sez_' + n));
+R.rileggeNo = ['sez_market', 'sez_', 'sez_BNB', 'sez_bnb_x', 'sezione_bnb'].map(percorsoDaStartapp);
+console.log(JSON.stringify(R));
+""")
+    r = _node_banco(prog)
+    if r is None:
+        salta("il giro delle sezioni nel client", "node non installato")
+    else:
+        prova("il client scrive la stessa parola del server",
+              ["sez_" + n for n in NOMI], r["scrive"])
+        prova("...e niente per i nomi storti", [""] * len(STORTI), r["storti"])
+        prova("...e la rilegge nell'indirizzo della sezione",
+              ["/sezione/" + n for n in NOMI], r["rilegge"])
+        prova("...una parola storta resta sulla home", [""] * 5, r["rileggeNo"])
+    prova("l'arrivo apre la sezione da tutti e due gli avvii", 2,
+          mini.count("    apriConsigliatiDaUrl();\n    apriSezioneDaUrl();\n"))
+    prova("...solo coi nomi delle sezioni, e solo a leva accesa", True,
+          "/^\\/sezione\\/(bnb|libri|motori|lavoro|gift)\\/?$/" in mini
+          and "if (!macroSezioni || !SEZ_PAGINE[SEZIONE_URL[1]]) return;" in mini)
+    prova("la pagina ha il tasto per condividerla", True,
+          'onclick="condividiSezione()"' in mini
+          and "`${baseCondivisione()}/sezione/${sezAperta}`" in mini)
 
 
 def prove_seo():
@@ -262759,7 +262824,7 @@ def main():
               prove_punto_ritiro_ui,
               prove_pagina_acquisto,
               prove_posizione_vetrina, prove_liste_ritorno,
-              prove_sbirciata, prove_anteprime, prove_seo,
+              prove_sbirciata, prove_anteprime, prove_sezione_link, prove_seo,
               prove_onion, prove_cookie_onion, prove_invito_sull_annuncio,
               prove_impersonazione, prove_avviso_spedizione,
               prove_tracciamento_nei_messaggi,

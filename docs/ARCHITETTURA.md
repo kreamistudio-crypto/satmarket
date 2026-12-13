@@ -33030,7 +33030,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    P2P»), `/consigliati` (la quarta sorella, set 2026: la pagina
    dei negozi consigliati, l'indirizzo che esce dal tocco lungo sulla
    sua card — NOINDEX perché può restare vuota, fuori dalla sitemap,
-   e la testa non legge il database), `/barattolo/{token}` (la
+   e la testa non legge il database), `/sezione/{nome}` (le sezioni
+   sopra il Market, 13 dic 2026: noindex, vocabolario chiuso,
+   niente database), `/barattolo/{token}` (la
    fotografia del barattolo condiviso, ago 2026: noindex, e la rotta
    NON legge mai il database — la garanzia della revoca),
    `/admin` (il cruscotto degli admin, ott 2026: il file
@@ -41411,3 +41413,11 @@ degli avvisi (`sez_bnb`…`sez_gift`, `sez_saltello` in VISTI_NOTI), e il
 giro di benvenuto ha una tappa sulle linguette (solo se ci sono).
 Leva `MACRO_SEZIONI`, accesa di serie; spenta, il server ignora le
 sezioni e la busta (`macro_sezioni`) spegne le linguette.
+OGNI SEZIONE HA IL SUO LINK (13 dic 2026 sera): `/sezione/{nome}` (bnb,
+libri, motori, lavoro, gift) e' una rotta-pagina coi meta della sezione
+(`TESTE_SEZIONE`, noindex, niente database); il client la legge
+(`SEZIONE_URL`, `apriSezioneDaUrl`, in coda ai due avvii perche' la leva
+arriva con la vetrina) e la apre dal basso con la scritta che si
+trasforma. Dentro Telegram il link diventa `startapp=sez_<nome>`. Il
+tasto tondo in alto a destra della pagina la condivide
+(`condividiSezione`). Le icone delle «Esplora» sono `assets/sezioni/ic-*`.

@@ -2618,6 +2618,9 @@
   .sz-torna{position:absolute;top:calc(10px + var(--tg-safe-top,0px));left:12px;height:34px;padding:0 13px;display:flex;align-items:center;
     border-radius:999px;background:rgba(20,14,8,.66);
     color:#fff;font:800 14px/1 'Nunito',sans-serif;border:1px solid rgba(255,255,255,.25);cursor:pointer}
+  .sz-condividi{position:absolute;top:calc(10px + var(--tg-safe-top,0px));right:12px;width:34px;height:34px;padding:0;display:flex;
+    align-items:center;justify-content:center;border-radius:50%;background:rgba(20,14,8,.66);color:#fff;
+    border:1px solid rgba(255,255,255,.25);cursor:pointer}
   .sz-pagina{position:relative;padding-bottom:40px;overflow:hidden}
   .sz-pagina *{box-sizing:border-box}
   .sz-pagina .lockup .bmark{color:#FF9F2E}
@@ -2745,6 +2748,13 @@
   .sz-postit em{display:block;margin-top:7px;font:800 12px/1 'Nunito',sans-serif;font-style:normal;color:#e06c00}
   .sz-postit::before{content:"";position:absolute;top:-6px;left:50%;margin-left:-7px;width:14px;height:14px;border-radius:50%;
     background:radial-gradient(circle at 35% 35%,#ff9d9d,#d22d2d);box-shadow:0 3px 4px rgba(0,0,0,.4)}
+  .sz-sats{display:flex;gap:12px;align-items:center;margin:4px 14px 18px;padding:13px 15px;border-radius:16px;
+    border:1.5px dashed rgba(247,147,26,.6);background:rgba(247,147,26,.1);font:700 13.5px/1.45 'Nunito',sans-serif;color:inherit}
+  .sz-sats .ic{font-size:24px}
+  .sz-sats b{font-weight:800;margin-right:4px}
+  .sz-sats button{border:0;background:none;padding:0;font:inherit;font-weight:800;color:#e06c00;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .sz-motori .sz-sats,.sz-gift .sz-sats{color:#eef0f2}
+  .sz-motori .sz-sats button,.sz-gift .sz-sats button{color:#FFB15C}
   .sz-chiavi{display:flex;gap:14px;align-items:center;margin:22px 14px 8px;padding:16px;border-radius:18px;
     border:1.5px dashed #6b5a2e;background:#1c1d1f;color:#c9ccd1;font:700 13px/1.4 'Nunito',sans-serif}
   .sz-chiavi > span{font-size:30px}
@@ -21018,7 +21028,7 @@ document.getElementById('cartello')?.remove();</script>
        B&B, Libri, Motori, Lavoro e Gift card: la pagina la disegna
        renderSezione(), il «‹ Market» la fa scendere -->
   <div class="view" id="view-sezione">
-    <div class="sz-su"><button type="button" class="sz-torna" onclick="tornaDaSezione()">‹ Market</button></div>
+    <div class="sz-su"><button type="button" class="sz-torna" onclick="tornaDaSezione()">‹ Market</button><button type="button" class="sz-condividi" onclick="condividiSezione()" aria-label="Condividi la sezione"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button></div>
     <div id="sezPagina" class="sz-pagina"></div>
   </div>
 
@@ -24557,6 +24567,11 @@ function percorsoDaStartapp(p){
      salvadanai sono vuoti». Si rilegge in `/?sbaratto=1`, che
      `apriSbarattoDaUrl` sa aprire */
   if (p === 'sbaratto') return '/?sbaratto=1';
+  /* LE SEZIONI SOPRA IL MARKET (13 dic 2026): `sez_<nome>`, il link
+     condiviso dalla pagina della sezione. Si rilegge in `/sezione/<nome>`,
+     che `apriSezioneDaUrl` sa aprire */
+  const sz = /^sez_(bnb|libri|motori|lavoro|gift)$/.exec(p);
+  if (sz) return '/sezione/' + sz[1];
   /* «💬 CONTATTA» (3 dic 2026): il tasto dell'avviso di un messaggio
      nuovo, `contatta_<numero>`. Si rilegge in `/?contatta=<numero>`, che
      `apriContattaDaUrl` sa aprire */
@@ -24966,6 +24981,9 @@ function startappDaLink(link, base){
   if (u === base + '/?corrieri=1') return 'corrieri';
   /* il salvadanaio $₿aratto (9 dic 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?sbaratto=1') return 'sbaratto';
+  /* le sezioni sopra il Market (13 dic 2026): il gemello di `_startapp_da_link` */
+  const sz = /^\/sezione\/(bnb|libri|motori|lavoro|gift)$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
+  if (sz) return 'sez_' + sz[1];
   /* «💬 Contatta» (3 dic 2026): il gemello di `_startapp_da_link` */
   const ct = /^\/\?contatta=([1-9][0-9]{0,11})$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
   if (ct) return 'contatta_' + ct[1];
@@ -28005,7 +28023,6 @@ function apriSezioneDaLinguetta(b){
    loro icone, quelle del Market) dove l'albero le ha; dove non le ha (i
    paesaggi del B&B, i tipi di buono) PAROLE cercate nel titolo e nella
    descrizione degli annunci della sezione. */
-const SZ_IC_SOTTO = id => `/assets/sottocategorie/${id}.webp`;
 const SZ_IC = n => `/assets/sezioni/${n}.webp`;
 const SZ_BM = '<span class="bmark">B</span>';
 /* LA SLOT MACHINE (Andrea, 13 dic 2026: «le lettere di Barattolo
@@ -28053,8 +28070,8 @@ const SEZ_PAGINE = {
     sotto: 'Gli scaffali di chi abita vicino a te.',
     cerca: 'Un titolo, un autore…', esplora: 'Esplora per genere', lista: 'Appena arrivati',
     voci: [
-      {n: 'Libri e saggi', img: SZ_IC_SOTTO('libri'), cat: 'Libri e media', sotto: 'libri'},
-      {n: 'Fumetti e manga', img: SZ_IC_SOTTO('fumetti-manga'), cat: 'Libri e media', sotto: 'fumetti-manga'},
+      {n: 'Libri e saggi', img: SZ_IC('ic-libri'), cat: 'Libri e media', sotto: 'libri'},
+      {n: 'Fumetti e manga', img: SZ_IC('ic-fumetti'), cat: 'Libri e media', sotto: 'fumetti-manga'},
     ]},
   motori: {
     /* ₿arattolo → ₿rum ₿rum (Andrea, 13 dic 18:45): le lettere girano a slot machine */
@@ -28062,9 +28079,9 @@ const SEZ_PAGINE = {
     sotto: 'Auto, moto e ricambi<br>da chi li ha guidati davvero.',
     cerca: 'Marca, modello…', esplora: 'Esplora per tipo', lista: 'Appena arrivati',
     voci: [
-      {n: 'Auto e moto', img: SZ_IC_SOTTO('veicoli'), cat: 'Motori', sotto: 'veicoli'},
-      {n: 'Ricambi', img: SZ_IC_SOTTO('ricambi-motori'), cat: 'Motori', sotto: 'ricambi-motori'},
-      {n: 'Caschi', img: SZ_IC_SOTTO('caschi-abbigliamento'), cat: 'Motori', sotto: 'caschi-abbigliamento'},
+      {n: 'Auto e moto', img: SZ_IC('ic-auto'), cat: 'Motori', sotto: 'veicoli'},
+      {n: 'Ricambi', img: SZ_IC('ic-ricambi'), cat: 'Motori', sotto: 'ricambi-motori'},
+      {n: 'Caschi', img: SZ_IC('ic-caschi'), cat: 'Motori', sotto: 'caschi-abbigliamento'},
     ]},
   lavoro: {
     /* ₿arattolo → ₿ottega (Andrea, 13 dic 18:47) */
@@ -28072,15 +28089,15 @@ const SEZ_PAGINE = {
     sotto: 'Chi sa fare le cose, vicino a te.<br>Paghi in sats, col deposito di garanzia.',
     cerca: 'Cosa ti serve?', esplora: 'Esplora per mestiere', lista: 'Pronti a lavorare',
     voci: [
-      {n: 'Riparazioni', img: SZ_IC_SOTTO('riparazioni'), cat: 'Lavoro e servizi', sotto: 'riparazioni'},
-      {n: 'Casa', img: SZ_IC_SOTTO('casa-manutenzione'), cat: 'Lavoro e servizi', sotto: 'casa-manutenzione'},
-      {n: 'Lezioni', img: '/assets/categorie/lezioni-e-corsi.webp?b=2', cat: 'Lezioni e corsi'},
-      {n: 'Grafica', img: SZ_IC_SOTTO('grafica-design'), cat: 'Lavoro e servizi', sotto: 'grafica-design'},
-      {n: 'Foto e video', img: SZ_IC_SOTTO('foto-video-servizi'), cat: 'Lavoro e servizi', sotto: 'foto-video-servizi'},
-      {n: 'Siti e app', img: SZ_IC_SOTTO('siti-e-app'), cat: 'Lavoro e servizi', sotto: 'siti-e-app'},
-      {n: 'Traduzioni', img: SZ_IC_SOTTO('traduzioni'), cat: 'Lavoro e servizi', sotto: 'traduzioni'},
-      {n: 'Testi', img: SZ_IC_SOTTO('scrittura-testi'), cat: 'Lavoro e servizi', sotto: 'scrittura-testi'},
-      {n: 'Consulenze', img: SZ_IC_SOTTO('consulenze'), cat: 'Lavoro e servizi', sotto: 'consulenze'},
+      {n: 'Riparazioni', img: SZ_IC('ic-riparazioni'), cat: 'Lavoro e servizi', sotto: 'riparazioni'},
+      {n: 'Casa', img: SZ_IC('ic-casa'), cat: 'Lavoro e servizi', sotto: 'casa-manutenzione'},
+      {n: 'Lezioni', img: SZ_IC('ic-lezioni'), cat: 'Lezioni e corsi'},
+      {n: 'Grafica', img: SZ_IC('ic-grafica'), cat: 'Lavoro e servizi', sotto: 'grafica-design'},
+      {n: 'Foto e video', img: SZ_IC('ic-foto'), cat: 'Lavoro e servizi', sotto: 'foto-video-servizi'},
+      {n: 'Siti e app', img: SZ_IC('ic-siti'), cat: 'Lavoro e servizi', sotto: 'siti-e-app'},
+      {n: 'Traduzioni', img: SZ_IC('ic-traduzioni'), cat: 'Lavoro e servizi', sotto: 'traduzioni'},
+      {n: 'Testi', img: SZ_IC('ic-testi'), cat: 'Lavoro e servizi', sotto: 'scrittura-testi'},
+      {n: 'Consulenze', img: SZ_IC('ic-consulenze'), cat: 'Lavoro e servizi', sotto: 'consulenze'},
     ]},
   gift: {
     /* ₿arattolo → Gift₿ox (Andrea, 13 dic 18:48; ₿uonattolo scartato) */
@@ -28231,7 +28248,7 @@ function renderSezione(){
     <div class="sz-sughero" id="sezBacheca" role="button" tabindex="0" onclick="apriCerco()">${SZ_BIGLIETTO_VUOTO}</div>`;
   }
   if (k === 'motori') coda = `<div class="sz-chiavi"><span>🔑</span><div><b>Le chiavi in mano, poi paghi</b>
-    Vedi il mezzo di persona. Paghi in sats, o in euro con $₿aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
+    Vedi il mezzo di persona. Paghi in sats, o in euro con $${SZ_BM}aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
   if (k === 'libri') coda = `<div id="sezVicino"></div>`;
   if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
@@ -28363,7 +28380,15 @@ function disegnaListaSezione(){
   if (!st.pronto) return;
   const items = sezVisibili();
   const card = SZ_CARD[k];
-  L.innerHTML = items.length ? items.map(card).join('')
+  /* LA STRISCIA DEI SATS (13 dic 2026, Andrea: il guadagno sta nel P2P e
+     in $₿aratto): dopo il terzo annuncio, a chi sta per comprare; la
+     parte $₿aratto solo dove c'e' il suo tasto in home */
+  const conSb = el('sbHome') && el('sbHome').style.display !== 'none';
+  const striscia = `<div class="sz-sats"><span class="ic">⚡</span><div><b>Non hai sats?</b>
+    ${conSb ? `<button type="button" onclick="vaiSbarattoCompri()">Paga in euro con $${SZ_BM}aratto</button> · ` : ''}<button type="button" onclick="go('p2p')">Comprali nel P2P</button></div></div>`;
+  const carte = items.map(card);
+  if (carte.length) carte.splice(Math.min(3, carte.length), 0, striscia);
+  L.innerHTML = items.length ? carte.join('')
     : `<div class="sz-vuoto">${st.q || st.voce >= 0 ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`;
   el('sezAltri').innerHTML = st.cursore
     ? `<button type="button" class="sz-altri" onclick="caricaSezione(true)">Mostra altri</button>` : '';
@@ -59595,6 +59620,16 @@ function condividiCategoria(c){
   if (c === 'Tutto' || !CATS.includes(c)) return;
   return condividiLink(`${baseCondivisione()}/categoria/${slugCat(c)}`,
     `${c} in vendita su Barattolo 🫙`, c);
+}
+/* IL LINK DI UNA SEZIONE (13 dic 2026): /sezione/<nome>, servito coi
+   suoi meta come /consigliati; dentro Telegram diventa `startapp=sez_<nome>`
+   e apre la Mini App gia' sulla sezione */
+const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿rum ₿rum', lavoro: '₿ottega', gift: 'Gift₿ox'};
+function condividiSezione(){
+  if (DEMO || !SEZ_NOMI[sezAperta]) return;
+  const nome = SEZ_NOMI[sezAperta];
+  return condividiLink(`${baseCondivisione()}/sezione/${sezAperta}`,
+    `${nome} su Barattolo 🫙`, nome);
 }
 
 /* «Come mi vedono gli altri»: NON una vista nuova — si apre la
@@ -149702,6 +149737,21 @@ function apriConsigliatiDaUrl(){
   consigliatiApertiDaUrl = true;
   apriConsigliati();
 }
+/* /sezione/<nome> — una sezione sopra il Market (13 dic 2026, Andrea:
+   «chi apre quel link si apre direttamente quella»). In coda ai due
+   avvii come /consigliati: la leva `macro_sezioni` arriva con la busta
+   della vetrina, e prima non si sa se le sezioni ci sono. A leva spenta
+   o con un nome che non e' una sezione si resta sul Market. Esce dal
+   basso come dalla ricerca, e la scritta «Barattolo» si trasforma. */
+const SEZIONE_URL = location.pathname.match(/^\/sezione\/(bnb|libri|motori|lavoro|gift)\/?$/);
+let sezioneApertaDaUrl = false;
+function apriSezioneDaUrl(){
+  if (!SEZIONE_URL || sezioneApertaDaUrl) return;
+  sezioneApertaDaUrl = true;
+  if (!macroSezioni || !SEZ_PAGINE[SEZIONE_URL[1]]) return;
+  const w = window.innerWidth, h = window.innerHeight;
+  apriSezione(SEZIONE_URL[1], {da: {left: w / 2 - 40, right: w / 2 + 40, top: h - 60, bottom: h}});
+}
 
 const CATEGORIA_URL = location.pathname.match(/^\/categoria\/([a-z0-9-]+)\/?$/);
 const CATEGORIA_DA_URL = CATEGORIA_URL
@@ -150121,6 +150171,7 @@ async function avviaVetrina(){
     apriCategoriaDaUrl();
     apriP2PDaUrl();
     apriConsigliatiDaUrl();
+    apriSezioneDaUrl();
     apriOffertaDaUrl();
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
@@ -150801,6 +150852,7 @@ async function avvia(){
     apriCategoriaDaUrl();
     apriP2PDaUrl();
     apriConsigliatiDaUrl();
+    apriSezioneDaUrl();
     apriOffertaDaUrl();
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
