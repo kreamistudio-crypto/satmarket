@@ -326,6 +326,17 @@ def scena_scaffale():
     banco.come(111)
     banco.chiama(SRV.conferma_ricezione, oid, "", "")
     prova("tenuto («Lo tengo»), esce dallo scaffale", [], card(p))
+    # una fattura viva e' un posto preso: il «creato» conta fra i
+    # prestiti in corso di chi prende (13 dic 2026: una seconda tupla
+    # con lo stesso nome l'aveva tolto in silenzio)
+    db_esegui("INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, "
+              "stato, prestito, creato) VALUES(?,?,?,?,1,?)",
+              p, 444, 222, "creato", int(time.time()))
+    con = SRV.db()
+    prova("il prestito ancora da pagare conta fra quelli in corso", 1,
+          SRV.prestiti_in_corso(con, 444))
+    con.close()
+    db_esegui("DELETE FROM ordini WHERE compratore_id=444")
 
 
 def scena_prendere():

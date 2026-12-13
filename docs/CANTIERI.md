@@ -100864,3 +100864,15 @@ soggiorno vinto non tiene notti nel calendario, chi affitta le chiude a
 mano. Chi vende che annulla un soggiorno pagato col motivo «esaurito»
 mette in pausa tutta la casa. Una persona rifiutata puo' richiedere la
 stessa casa ogni 24 ore.
+
+SEGUITO (13 dic 2026 notte, cantiere prestolo-sentinella). Il lotto
+2044561 aveva due difetti, curati qui. (1) La sentinella «chi accetta
+'delivered' e' dichiarato» (prove_niente_passo_intermedio) leggeva la
+lista scritta a mano in `SQL_PRESTITO_IN_VISTA` come una porta nuova:
+ora la lista si costruisce dalla tupla. (2) PIU' GRAVE, trovato
+guardando la tupla: si chiamava `PRESTITO_STATI_VIVI` come quella di
+`prestiti_in_corso` e, scritta dopo, la sostituiva togliendo 'creato'
+(il prestito chiesto e non ancora pagato non contava piu' nel tetto dei
+3). Rinominata `PRESTITO_STATI_FUORI`; prova nuova in
+`collaudo_prestolo` (il «creato» conta), con controprova (stesso nome
+→ rossa). Lezione: un nome di modulo nuovo si cerca prima di usarlo.

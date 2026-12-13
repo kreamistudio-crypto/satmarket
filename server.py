@@ -122204,15 +122204,21 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
             "ritorno": prestito_ritorno_da_payload(d, consegna)}
 
 
-# Gli stati di un prestito VIVO: il libro e' fuori (o sta per partire,
-# o sta tornando, o se ne discute). Il «sto pagando» ('creato') no.
-PRESTITO_STATI_VIVI = ("locked", "shipped", "delivered", "return_pending",
-                       "return_shipped", "dispute")
+# Gli stati in cui il libro e' FUORI dallo scaffale (o sta per partire,
+# o sta tornando, o se ne discute). Il «sto pagando» ('creato') no: e'
+# per questo che non e' PRESTITO_STATI_VIVI, che invece lo conta fra i
+# prestiti in corso di chi prende (un nome solo per due tuple diverse
+# faceva vincere la seconda, in silenzio).
+PRESTITO_STATI_FUORI = ("locked", "shipped", "delivered", "return_pending",
+                        "return_shipped", "dispute")
+# (la lista si costruisce dalla tupla, una verita' sola: e scritta a
+# mano sembrerebbe alla sentinella «chi accetta 'delivered'» una porta
+# nuova, mentre qui si legge e basta)
 SQL_PRESTITO_IN_VISTA = (
     "(a.stato='attivo' OR (a.stato='venduto' AND COALESCE(a.prestito,0)=1 "
     "AND EXISTS (SELECT 1 FROM ordini o WHERE o.annuncio_id=a.id "
-    "AND o.stato IN ('locked','shipped','delivered','return_pending',"
-    "'return_shipped','dispute'))))")
+    "AND o.stato IN (" + ",".join(f"'{s}'" for s in PRESTITO_STATI_FUORI)
+    + "))))")
 
 
 def timbra_prestito_torna(con, righe) -> None:
@@ -122230,8 +122236,8 @@ def timbra_prestito_torna(con, righe) -> None:
         for o in con.execute(
                 f"SELECT annuncio_id, MAX(COALESCE(prestito_scade_il,0)) AS t "
                 f"FROM ordini WHERE annuncio_id IN ({segni}) AND stato IN "
-                f"({','.join('?' * len(PRESTITO_STATI_VIVI))}) "
-                f"GROUP BY annuncio_id", (*ids, *PRESTITO_STATI_VIVI)):
+                f"({','.join('?' * len(PRESTITO_STATI_FUORI))}) "
+                f"GROUP BY annuncio_id", (*ids, *PRESTITO_STATI_FUORI)):
             fuori[o["annuncio_id"]] = int(o["t"] or 0)
     except sqlite3.OperationalError:
         return
