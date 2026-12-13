@@ -100655,3 +100655,13 @@ categoria mercatino. Suite intera con PROVE_SEVERE prima della cura: 6
 rosse, 5 nostre + quella della chiave Anthropic finta del config locale
 (non c'entra). Dopo: 301/0 sulle sezioni toccate; controprova sulla
 bandierina tolta = rossa.
+
+LE FOTO DELLE SEZIONI IN 2K (13 dic 2026, 21:45, cantiere barattoletto).
+Andrea le vedeva sgranate: erano a 900 px (Li₿rattolo a 512, presa dalla
+miniatura), cioè la 1K di Flow rimpicciolita, mentre il telefono ne
+mostra ~1.100. Riscaricate dal progetto Flow «dic 13 - 14:00» (account
+/u/1/) con «Scarica → 2K» (2752×1536, Li₿rattolo 2048), riconosciute con
+un confronto a miniature contro le foto in uso (scarto ~1 su 255), poi
+in webp a 1400 px (Li₿rattolo 1100) qualità 76: 90-240 KB l'una, il B&B
+coi suoi 4 paesaggi ~730 KB alla prima apertura. Andrea: «scaricale pure
+in 2K... fallo e basta».
