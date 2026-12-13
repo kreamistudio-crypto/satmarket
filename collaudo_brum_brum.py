@@ -48,6 +48,7 @@ SRV = None
 DETTI = []          # (destinatario, testo)
 ADMIN = []
 PAGATI = []         # i rimborsi messi in coda dai gesti
+USCITE = []         # (13 dic 2026) l'importo passato davvero a paga_venditore
 FATTURE_PAGATE = set()
 
 FINTI = (
@@ -169,6 +170,7 @@ def avvio():
 
     async def paga_finta(_bolt11, _atteso, _diario=None, *, cassaforte="",
                          riga=()):
+        USCITE.append((tuple(riga), int(_atteso)))
         return server.PAGATO
 
     vero = server._paga_rimborso
@@ -745,12 +747,181 @@ def ronda():
     asyncio.run(SRV._brum_ronda())
     prova("passata la grazia il pacco e' perso", "perso",
           riga("SELECT stato FROM brum_pacchi WHERE id=?", p)["stato"])
-    prova("la cauzione va a chi vende", (222, 100000), tuple(riga(
-        "SELECT tg_id, importo_sats FROM rimborsi_asta WHERE "
-        "motivo='brum_cauzione_persa'")))
     prova("l'ordine passa ai moderatori", ("dispute", True),
           (riga("SELECT stato FROM ordini WHERE id=?", oid)["stato"],
            any("pacco perso" in t for t in ADMIN)))
+    # (13 dic 2026, dalla revisione) la cauzione resta ferma: la muove
+    # la decisione dei moderatori, non l'orologio
+    prova("al «perso» la cauzione non si muove da sola", 0, riga(
+        "SELECT COUNT(*) AS n FROM rimborsi_asta WHERE motivo IN "
+        "('brum_cauzione_persa','brum_cauzione') AND importo_sats=100000 "
+        "AND tg_id IN (222, 304) AND creato>=?", adesso)["n"])
+    asyncio.run(SRV._rimborsa_compratore(oid))
+    prova("i moderatori rimborsano chi compra: la cauzione va a chi vende",
+          (222, 100000), tuple(riga(
+              "SELECT tg_id, importo_sats FROM rimborsi_asta WHERE "
+              "motivo='brum_cauzione_persa'")))
+
+
+def _in_viaggio(codice, driver=304, ordine="shipped", quota=5000,
+                partito=True, tenuto=True):
+    """Un ordine con un pacco partito e il suo unico salto in mano a
+    `driver` (cauzione pagata): il banco delle cure della revisione."""
+    oid = nuovo_ordine()
+    con = SRV.db()
+    adesso = int(time.time())
+    con.execute("UPDATE ordini SET stato=? WHERE id=?", (ordine, oid))
+    con.execute("INSERT INTO brum_pacchi(ordine_id, codice, venditore_id, "
+                "compratore_id, da_comune, a_comune, premio_sats, valore_sats, "
+                "stato, partito_il) VALUES(?, ?, 222, 111, 'Verona (VR)', "
+                "'Roma (RM)', 5000, 100000, 'in_viaggio', ?)",
+                (oid, codice, adesso if partito else 0))
+    p = con.execute("SELECT id FROM brum_pacchi WHERE ordine_id=?",
+                    (oid,)).fetchone()["id"]
+    cur = con.execute(
+        "INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, da_comune, "
+        "a_comune, quota_sats, cauzione_sats, cauz_pagata_il, cauz_cassaforte, "
+        "stato, scade_il, preso_il) VALUES(?, 1, 'driver', ?, 'Verona (VR)', "
+        "'Roma (RM)', ?, 100000, ?, 'nodo', ?, ?, ?)",
+        (p, driver, quota, adesso, "in_mano" if tenuto else "garantito",
+         adesso + 3600, adesso))
+    sid = cur.lastrowid
+    con.commit()
+    con.close()
+    return oid, p, sid
+
+
+def _soldi(motivo, tg, ordine_id=None):
+    sql = ("SELECT COALESCE(SUM(importo_sats),0) AS s FROM rimborsi_asta "
+           "WHERE motivo=? AND tg_id=?")
+    par = [motivo, tg]
+    if ordine_id is not None:
+        sql += " AND ordine_id=?"
+        par.append(ordine_id)
+    return riga(sql, *par)["s"]
+
+
+def rilascio():
+    """Il rilascio a chi vende toglie le parti dei driver"""
+    # l'ordine del giro intero: ritirato con la firma, 5000 ai driver
+    USCITE.clear()
+    asyncio.run(SRV._sblocca_sats(OID))
+    prova("a chi vende escono gli articoli, non anche la spedizione dei "
+          "driver", [(("ordini", OID, "venditore"), 100000)], USCITE)
+    o = riga("SELECT * FROM ordini WHERE id=?", OID)
+    prova("l'ordine e' chiuso: chi vende ha i suoi sats",
+          ("released", 100000 + 5000), (o["stato"], 100000
+                                         + o["brum_pagato_sats"]))
+
+
+def revisione():
+    """Le cure della revisione: partito, conferma, perso, doppioni"""
+    # 2) un pacco partito non e' mai «fermo» e non si annulla
+    oid, p, sid = _in_viaggio("BRUM-PART-0222")
+    con = SRV.db()
+    # il salto finisce a Bolzano, dove nessun driver riparte per Roma
+    con.execute("UPDATE brum_salti SET a_comune='Bolzano (BZ)' WHERE id=?",
+                (sid,))
+    ADMIN.clear()
+    pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?", (p,)).fetchone()
+    avvisi = SRV._brum_pianifica(con, pacco, 2)
+    con.commit()
+    con.close()
+    prova("partito e senza strada per il resto: resta in viaggio, lo dice ai "
+          "moderatori", ("in_viaggio", True),
+          (riga("SELECT stato FROM brum_pacchi WHERE id=?", p)["stato"],
+           any(a[0] == "admin" and "non trova la strada" in a[1]
+               for a in avvisi)))
+    con = SRV.db()
+    con.execute("UPDATE brum_pacchi SET stato='fermo' WHERE id=?", (p,))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._brum_ronda())
+    prova("la ronda non annulla un pacco partito (anche se segnato fermo)",
+          ("fermo", "in_mano", 0),
+          (riga("SELECT stato FROM brum_pacchi WHERE id=?", p)["stato"],
+           riga("SELECT stato FROM brum_salti WHERE id=?", sid)["stato"],
+           _soldi("brum_cauzione", 304, 0) - _soldi("brum_cauzione", 304, 0)
+           + riga("SELECT cauz_rid FROM brum_salti WHERE id=?", sid)["cauz_rid"]))
+    come(222)
+    prova("chi vende non annulla un pacco partito", 400,
+          rifiuto(SRV.brum_annulla, oid)[0])
+    con = SRV.db()
+    s = con.execute("SELECT * FROM brum_salti WHERE id=?", (sid,)).fetchone()
+    prova("un salto in mano non si annulla mai (la cauzione resta)",
+          ([], "in_mano", 0),
+          (SRV._brum_annulla_salto(con, s, int(time.time())),
+           con.execute("SELECT stato FROM brum_salti WHERE id=?",
+                       (sid,)).fetchone()["stato"],
+           con.execute("SELECT cauz_rid FROM brum_salti WHERE id=?",
+                       (sid,)).fetchone()["cauz_rid"]))
+    con.close()
+
+    # 3) la «Conferma» normale chiude il salto in mano
+    oid, p, sid = _in_viaggio("BRUM-CONF-0222", driver=302,
+                              ordine="confirmed")
+    USCITE.clear()
+    asyncio.run(SRV._sblocca_sats(oid))
+    prova("la conferma normale: il salto in mano e' consegnato, il pacco "
+          "ritirato", ("consegnato", "ritirato"),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", sid)["stato"],
+           riga("SELECT stato FROM brum_pacchi WHERE id=?", p)["stato"]))
+    prova("...il driver ha la sua parte e la cauzione",
+          (5000, 100000), (_soldi("brum_quota", 302, oid),
+                           riga("SELECT importo_sats FROM rimborsi_asta "
+                                "WHERE id=(SELECT cauz_rid FROM brum_salti "
+                                "WHERE id=?)", sid)["importo_sats"]))
+    prova("...e a chi vende escono gli articoli e basta",
+          [(("ordini", oid, "venditore"), 100000)], USCITE)
+
+    # 3) il «perso» e poi i sats a chi vende: la cauzione torna al driver
+    oid, p, sid = _in_viaggio("BRUM-PERD-0222", driver=301)
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE id=?",
+                (int(time.time()) - (SRV.BRUM_ORE_GRAZIA + 2) * 3600, sid))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._brum_ronda())
+    prova("perso: l'ordine e' in disputa, la cauzione ferma",
+          ("perso", "dispute", 0),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", sid)["stato"],
+           riga("SELECT stato FROM ordini WHERE id=?", oid)["stato"],
+           riga("SELECT cauz_rid FROM brum_salti WHERE id=?", sid)["cauz_rid"]))
+    asyncio.run(SRV._sblocca_sats(oid))
+    prova("i moderatori danno i sats a chi vende: la cauzione torna al "
+          "driver", (301, "brum_cauzione", 100000), tuple(riga(
+              "SELECT tg_id, motivo, importo_sats FROM rimborsi_asta WHERE "
+              "id=(SELECT cauz_rid FROM brum_salti WHERE id=?)", sid)))
+
+    # 4) il salto si chiude una volta sola, anche con una riga vecchia
+    oid, p, sid = _in_viaggio("BRUM-DOPP-0222", driver=303)
+    con = SRV.db()
+    s = con.execute("SELECT * FROM brum_salti WHERE id=?", (sid,)).fetchone()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    adesso = int(time.time())
+    a1 = SRV._brum_chiudi_salto(con, s, o, adesso)
+    a2 = SRV._brum_chiudi_salto(con, s, o, adesso)
+    con.commit()
+    con.close()
+    prova("due chiusure con la stessa riga: la parte esce una volta",
+          (2, 0, 5000, 5000), (len(a1), len(a2), _soldi("brum_quota", 303, oid),
+                               riga("SELECT brum_pagato_sats FROM ordini "
+                                    "WHERE id=?", oid)["brum_pagato_sats"]))
+    oid, p, sid = _in_viaggio("BRUM-QUOT-0222", driver=303)
+    con = SRV.db()
+    s = con.execute("SELECT * FROM brum_salti WHERE id=?", (sid,)).fetchone()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    q1 = SRV._brum_paga_quota(con, s, o, adesso)
+    q2 = SRV._brum_paga_quota(con, s, o, adesso)
+    con.commit()
+    con.close()
+    prova("la quota con una riga vecchia: una mano sola", (True, 0, 5000),
+          (q1 > 0, q2, riga("SELECT brum_pagato_sats FROM ordini WHERE id=?",
+                            oid)["brum_pagato_sats"]))
+    ok = SRV._lucchetti_ordine is not None and all(
+        "async with _lucchetti_ordine[" in __import__("inspect").getsource(f)
+        for f in (SRV.brum_ricevo, SRV.brum_ritiro))
+    prova("ricevo e ritiro passano dal lucchetto dell'ordine", True, ok)
 
 
 def punto():
@@ -860,7 +1031,8 @@ def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, tratte, strada_e_cauzioni, il_no,
-              passaggi, ritiro, ronda, punto, fusione, libro_mastro):
+              passaggi, ritiro, rilascio, ronda, revisione, punto, fusione,
+              libro_mastro):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

@@ -101077,6 +101077,58 @@ dalle 12 parole (ramo m/44'/1237'/1000'/0/0): al server arriva un evento
 kind 27770 firmato col tag `tg` dell'account, e basta. Le firme si
 verificano con `_x_firma_valida` (coincurve o schnorr_puro).
 
+LE QUATTRO FALLE DELLA REVISIONE (stessa notte, la revisione autonoma
+della promozione su bbea9113, prima di ogni prova coi sats veri). 1) IL
+NETTO DOPPIO: `_sblocca_sats` rifaceva il netto a mano e non toglieva
+`brum_pagato_sats` (lo toglieva solo `netto_ordine`): la spedizione usciva
+ai driver a ogni passaggio e di nuovo a chi vende. Ora la riga la toglie
+(scritta li', non via `netto_ordine`, per i banchi che montano la
+funzione da sola), e cosi' la «sats» dello stadio del pagamento; la
+prova guarda l'importo passato
+davvero a `paga_venditore`, non `netto_ordine`. 2) IL PARTITO «FERMO»:
+`_brum_pianifica` segnava 'fermo' anche un pacco gia' in mano a un
+driver, e la ronda e `brum_annulla` annullano i fermi a ordine non piu'
+'locked' rendendo la cauzione a chi ha il pacco. Ora un pacco partito
+non e' mai fermo (resta in viaggio e lo dice ai moderatori, stanza
+errori), la ronda annulla solo `partito_il=0`, `brum_annulla` e
+`_brum_annulla_pacco` rifiutano un partito, e `_brum_annulla_salto` non
+tocca mai un salto in mano, consegnato o perso. 3) LA CONFERMA NORMALE:
+chi compra che preme «Ricevuto» invece del ritiro firmato lasciava il
+salto in mano, e dopo 72+48 ore il driver onesto perdeva la cauzione.
+Ora `_brum_alla_conferma`, dentro `_sblocca_sats` (lucchetto, prima del
+netto, dai globali come la consegna a mano), chiude il salto in mano
+come consegnato (parte + cauzione), annulla quelli non partiti e segna
+il pacco ritirato; `_brum_paga_quota` accetta anche 'confirmed' per
+questo. Il «perso» non muove piu' la cauzione da solo: la tiene ferma
+e la sposta la DECISIONE dei moderatori — rimborso a chi compra
+(`_brum_al_rimborso` dentro `_rimborsa_compratore`) → a chi vende; sats
+a chi vende → torna al driver; ordine gia' rimborsato → subito a chi
+vende. La ronda, prima del perso, chiude il salto di un ordine gia'
+'confirmed'/'released'. Scartato un comando /brum per i moderatori: la
+decisione sull'ordine c'e' gia' e porta con se' la cauzione. Testi del
+bot cambiati (da far vedere ad Andrea): moderatori «resta ferma finché
+decidete…», chi vende senza la riga della cauzione in arrivo, il driver
+«resta ferma finché decidono i moderatori». 4) LA QUOTA DOPPIA:
+`brum_ricevo` e `brum_ritiro` ora tengono `_lucchetti_ordine` (si legge
+l'ordine prima, poi tutto il gesto si rilegge sotto il lucchetto), la
+quota ha il suo CAS (`quota_rid` -1, rimesso a 0 se l'ordine dice no) e
+`_brum_chiudi_salto` guarda il rowcount del suo «consegnato». Collaudo
+123 verdi; controprove rosse: netto senza la riga, «fermo» sul partito, gancio del
+rimborso tolto,
+ronda/annullo senza `partito_il`, gancio della conferma tolto, perso che
+muove la cauzione, quota senza CAS, annullo del partito, lucchetto tolto
+dal ritiro. Il rowcount di `_brum_chiudi_salto` tolto da solo resta verde
+(lo coprono i CAS di quota e cauzione): e' una cintura in piu'. NOTATI,
+NON CURATI (da decidere): il titolare di un Punto entra nella strada
+senza avviso ne' chiave; il pannello, a leva spenta, dice che i pacchi
+continuano; un salto 'garantito' che non si presenta fa perdere la
+cauzione; le tabelle brum_* mancano nella cancellazione dell'account; le
+statistiche del negozio («quanto hai incassato») contano ancora la
+spedizione pagata ai driver (il banco di `prove_numeri_negozio` non ha
+la colonna: lasciato per non allargare la cura); un
+rimborso deciso mentre il pacco e' ancora in mano a un driver lascia che
+al «perso» la cauzione vada a chi vende anche se il driver e' onesto.
+
 LA STRADA CHE SI RIPARA. Un «No grazie» (anche dopo la cauzione, che
 torna) o una proposta senza risposta per BRUM_ORE_RISPOSTA: prima si
 cerca un PONTE (`_brum_ponte`) dal salto tenuto prima al primo salto

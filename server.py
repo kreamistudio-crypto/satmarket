@@ -21135,6 +21135,9 @@ def stadio_pagamento(o, passi=(), tentati=(), adesso: int = 0,
                                 # la spedizione tornata a chi compra con
                                 # la consegna a mano (12 dic 2026)
                                 - int(_campo(o, "spedizione_resa_sats", 0)
+                                      or 0)
+                                # e le parti dei driver ₿rum ₿rum (13 dic)
+                                - int(_campo(o, "brum_pagato_sats", 0)
                                       or 0)),
         "linea": linea,
     }
@@ -120387,6 +120390,20 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         if oc is False:
             con.close()
             return {"ok": False, "stato": o["stato"], "onchain": True}
+        # IL PACCO ₿RUM ₿RUM ANCORA APERTO (13 dic 2026, dalla revisione
+        # della promozione): con la «Conferma» normale, un moderatore o un
+        # timer, il salto in mano si chiude QUI, sotto il lucchetto e
+        # prima del netto — la parte del driver esce dal deposito e il
+        # netto di chi vende la toglie. Dai globali, come la consegna a
+        # mano: i banchi di prove.py montano questa funzione da sola.
+        _brum_c = globals().get("_brum_alla_conferma")
+        if _brum_c and not oc:
+            avvisi_brum = _brum_c(con, o, int(time.time()))
+            con.commit()
+            o = con.execute("SELECT * FROM ordini WHERE id=?",
+                            (ordine_id,)).fetchone()
+            if avvisi_brum:
+                asyncio.create_task(_brum_manda(avvisi_brum))
         # LA CONSEGNA A MANO (12 dic 2026, dal caso di Luca): su un
         # ordine a spedizione consegnato di persona, il deposito si
         # divide QUI, al primo giro e sotto il lucchetto — prima del
@@ -120437,8 +120454,15 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         # CONSEGNA A MANO (12 dic 2026) la spedizione e' tornata a chi
         # compra dalla sua riga, e qui si toglie: e' la colonna scritta
         # qui sopra (`_campo`: i banchi hanno tabelle piu' strette).
+        # ...E MENO LE PARTI GIA' PAGATE AI DRIVER ₿RUM ₿RUM (13 dic
+        # 2026, dalla revisione della promozione): senza, la spedizione
+        # usciva due volte, ai driver a ogni passaggio e qui a chi vende.
+        # Lo stesso conto di `netto_ordine`, scritto qui per i banchi che
+        # montano questa funzione da sola.
         netto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"]
                                 - int(_campo(o, "spedizione_resa_sats", 0)
+                                      or 0)
+                                - int(_campo(o, "brum_pagato_sats", 0)
                                       or 0))
         if oc:
             # on-chain al venditore e' andato il prezzo dell'ordine, quello
@@ -121318,6 +121342,15 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
         if oc is False:
             con.close()
             return {"ok": False, "stato": o["stato"], "onchain": True}
+        # IL PACCO ₿RUM ₿RUM (13 dic 2026, dalla revisione): non partito
+        # si annulla, «perso» da' la cauzione a chi vende. Dai globali,
+        # gemello di `_sblocca_sats`.
+        _brum_r = globals().get("_brum_al_rimborso")
+        if _brum_r and not oc:
+            avvisi_brum = _brum_r(con, o, int(time.time()))
+            con.commit()
+            if avvisi_brum:
+                asyncio.create_task(_brum_manda(avvisi_brum))
         c_utente = con.execute("SELECT * FROM utenti WHERE tg_id=?",
                                (o["compratore_id"],)).fetchone()
         # L'ANNULLO DEL VENDITORE (1 ott 2026): se a chiudere l'ordine
@@ -175266,6 +175299,23 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=()) -> list:
             punto_barattolo(pacco["a_punto"]).get("negozio", ""))
     if strada is None or (pacco["a_punto"] and not al_punto
                           and not titolare_arrivo):
+        # UN PACCO GIA' PARTITO NON E' MAI «FERMO» (13 dic 2026, dalla
+        # revisione della promozione): 'fermo' vuol dire «non e' ancora
+        # uscito di casa», e la ronda e l'annullo di chi vende annullano
+        # i pacchi fermi rendendo le cauzioni. Partito, qualcuno ce l'ha
+        # in mano: resta in viaggio e lo guarda un moderatore.
+        if pacco["partito_il"]:
+            tiene = next((t for t in reversed(tenuti)
+                          if t["stato"] == "in_mano"), None)
+            avvisi.append((
+                "admin",
+                f"🚗 <b>₿rum ₿rum: un pacco partito non trova la strada per "
+                f"il resto</b> (ordine #{pacco['ordine_id']}, "
+                f"{pacco['codice']}, da {html.escape(da_comune)} a "
+                f"{html.escape(pacco['a_comune'])}"
+                + (f", ce l'ha il driver {tiene['driver_id']}" if tiene else "")
+                + "). Serve un occhio umano.", "errori"))
+            return avvisi
         con.execute("UPDATE brum_pacchi SET stato='fermo', aggiornato=? "
                     "WHERE id=?", (adesso, pacco["id"]))
         avvisi.append((pacco["venditore_id"],
@@ -175351,14 +175401,25 @@ def _brum_paga_quota(con, s, o, adesso) -> int:
     quota = int(s["quota_sats"] or 0)
     if s["tipo"] != "driver" or quota <= 0 or s["quota_rid"]:
         return 0
+    # IL CAS DELLA QUOTA (13 dic 2026, dalla revisione): `s` puo' essere
+    # una riga letta prima; il timbro -1 lo prende una mano sola, come
+    # `cauz_rid` della cauzione
+    if con.execute("UPDATE brum_salti SET quota_rid=-1 WHERE id=? AND "
+                   "quota_rid=0", (s["id"],)).rowcount != 1:
+        return 0
+    # 'confirmed' (13 dic 2026): la «Conferma» normale di chi compra
+    # chiude il salto in mano dentro `_sblocca_sats`, sotto il lucchetto
+    # dell'ordine e PRIMA che il netto di chi vende sia contato
     cur = con.execute(
         "UPDATE ordini SET brum_pagato_sats=COALESCE(brum_pagato_sats,0)+? "
-        "WHERE id=? AND stato IN ('shipped','delivered','dispute') "
+        "WHERE id=? AND stato IN ('shipped','delivered','dispute','confirmed') "
         "AND COALESCE(payout_stato,'') NOT IN ('incerto','in_volo','uscito') "
         "AND COALESCE(cassaforte,'')<>'onchain' "
         "AND COALESCE(brum_pagato_sats,0)+? <= COALESCE(spedizione_sats,0)",
         (quota, o["id"], quota))
     if cur.rowcount != 1:
+        con.execute("UPDATE brum_salti SET quota_rid=0 WHERE id=? AND "
+                    "quota_rid=-1", (s["id"],))
         return -1
     rid = _brum_riga_soldi(con, s["driver_id"], quota, MOTIVO_BRUM_QUOTA,
                            o["id"], _cassaforte_uscita(o), adesso)
@@ -175368,9 +175429,17 @@ def _brum_paga_quota(con, s, o, adesso) -> int:
 
 def _brum_annulla_salto(con, s, adesso, stato="annullato") -> list:
     """Un salto che non serve piu': annullato, la cauzione (se pagata)
-    torna, e il driver lo sa."""
-    con.execute("UPDATE brum_salti SET stato=?, codice_passaggio='', "
-                "aggiornato=? WHERE id=?", (stato, adesso, s["id"]))
+    torna, e il driver lo sa. MAI un salto che ha o ha avuto il pacco
+    (13 dic 2026, dalla revisione): la cauzione di chi ce l'ha in mano e'
+    la garanzia del pacco, e torna solo al passaggio."""
+    if s["stato"] in ("in_mano", "consegnato", "perso"):
+        return []
+    cur = con.execute("UPDATE brum_salti SET stato=?, codice_passaggio='', "
+                      "aggiornato=? WHERE id=? AND stato NOT IN "
+                      "('in_mano','consegnato','perso')",
+                      (stato, adesso, s["id"]))
+    if cur.rowcount != 1:
+        return []
     rid = _brum_rendi_cauzione(con, s, adesso)
     if s["tipo"] != "driver" or s["stato"] == "proposto":
         return [("paga", rid)] if rid else []
@@ -175995,98 +176064,112 @@ async def brum_ricevo(req: Request, x_tg_init_data: str = Header(""),
     breve = str(d.get("codice_passaggio") or "").strip().upper()
     if not RE_BRUM_BREVE.fullmatch(breve):
         raise HTTPException(400, "Il codice è di sei segni: controllalo")
-    avvisi, eventi = [], []
+    # IL LUCCHETTO DELL'ORDINE (13 dic 2026, dalla revisione della
+    # promozione): la parte del driver esce dal deposito dell'ordine, come
+    # il rimborso e il rilascio; senza, una corsa con uno dei due poteva
+    # farla uscire accanto al netto intero. Prima si legge di che ordine
+    # e', poi tutto il gesto si rilegge sotto il lucchetto.
     con = _brum_db()
     try:
-        adesso = int(time.time())
-        s = con.execute(
-            "SELECT * FROM brum_salti WHERE driver_id=? AND stato='garantito' "
-            "AND codice_passaggio=? AND consegna_chiesta_il>?",
-            (user["id"], breve, adesso - BRUM_MINUTI_CODICE * 60)).fetchone()
-        if not s:
-            raise HTTPException(400, "Codice sbagliato o scaduto: chiedi a "
-                                     "chi ti lascia il pacco di rifarlo")
-        pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
-                            (s["pacco_id"],)).fetchone()
-        pub = _brum_chiave_di(con, user["id"])
-        ev = d.get("evento") or {}
-        if not brum_evento_buono(ev, pub, KIND_BRUM_PASSAGGIO, {
-                "brum": brum_hash(pacco["codice"]), "t": "presa",
-                "n": str(s["n"])}):
-            raise HTTPException(400, "La firma non torna: riprova")
-        catena = _brum_catena(con, pacco["id"])
-        prima = [x for x in catena if x["n"] < s["n"]]
-        tenuto = prima[-1] if prima else None
-        if tenuto is not None and tenuto["stato"] != "in_mano":
-            raise HTTPException(400, "Operazione non permessa")
-        o = con.execute("SELECT * FROM ordini WHERE id=?",
-                        (pacco["ordine_id"],)).fetchone()
-        if tenuto is None:
-            # il primo passaggio: la spedizione dell'ordine
-            cur = con.execute(
-                "UPDATE ordini SET stato='shipped', corriere=?, tracking=?, "
-                "spedito_il=?, aggiornato=? WHERE id=? AND stato='locked'",
-                (CORRIERE_BRUM, pacco["codice"], adesso, adesso, o["id"]))
-            if cur.rowcount != 1:
-                raise HTTPException(400, "Quest'ordine non è più da spedire")
-            con.execute("UPDATE brum_pacchi SET stato='in_viaggio', "
-                        "partito_il=?, aggiornato=? WHERE id=?",
-                        (adesso, adesso, pacco["id"]))
-            avvisi.append((o["compratore_id"],
-                           f"🚗 <b>Il tuo pacco è partito con ₿rum ₿rum</b> "
-                           f"da {html.escape(pacco['da_comune'])}. Lo segui "
-                           f"dall'ordine; all'arrivo lo ritiri con la tua "
-                           f"firma.", o["id"]))
-            o = con.execute("SELECT * FROM ordini WHERE id=?",
-                            (o["id"],)).fetchone()
-        cur = con.execute(
-            "UPDATE brum_salti SET stato='in_mano', preso_il=?, scade_il=?, "
-            "firma_presa=?, codice_passaggio='', aggiornato=? WHERE id=? AND "
-            "stato='garantito' AND codice_passaggio=?",
-            (adesso, adesso + int(BRUM_ORE_TRATTA) * 3600
-             if s["tipo"] == "driver" else 0,
-             _brum_compatto(ev), adesso, s["id"], breve))
-        if cur.rowcount != 1:
-            raise HTTPException(400, "Operazione non permessa")
-        if tenuto is not None:
-            avvisi += _brum_chiudi_salto(con, tenuto, o, adesso)
-        ultimo = catena[-1]["id"] == s["id"]
-        if ultimo and s["tipo"] == "punto":
-            con.execute("UPDATE brum_pacchi SET stato='pronto', pronto_il=?, "
-                        "aggiornato=? WHERE id=?",
-                        (adesso, adesso, pacco["id"]))
-            p = punto_barattolo(s["punto"])
-            avvisi.append((pacco["compratore_id"],
-                           f"📦 <b>Il tuo pacco è pronto per il ritiro</b> "
-                           f"da {html.escape(p.get('nome', 'il punto'))}"
-                           f"{', ' + html.escape(p.get('indirizzo', '')) if p.get('indirizzo') else ''}. "
-                           f"Vai con il telefono: lo ritiri firmando con la "
-                           f"tua chiave.", pacco["ordine_id"]))
-        elif ultimo:
-            avvisi.append((pacco["compratore_id"],
-                           "🚗 <b>Il tuo pacco è nell'ultima tratta</b>: chi "
-                           "lo porta ti scrive quando arriva. Al momento lo "
-                           "ritiri con la tua firma.", pacco["ordine_id"]))
-        con.commit()
-        eventi = [json.loads(x) for x in (s["firma_passaggio"] or "",
-                                          _brum_compatto(ev)) if x]
-        if tenuto is None:
-            et = _brum_etichetta(con, con.execute(
-                "SELECT * FROM brum_pacchi WHERE id=?",
-                (pacco["id"],)).fetchone())
-            if et:
-                con.execute("UPDATE brum_pacchi SET evento_etichetta=? "
-                            "WHERE id=?", (et, pacco["id"]))
-                con.commit()
-                eventi.insert(0, json.loads(et))
-        fog = _brum_foglietto(con, pacco, s)
-        if fog:
-            con.execute("UPDATE brum_salti SET foglietto=? WHERE id=?",
-                        (fog, s["id"]))
-            con.commit()
-            eventi.append(json.loads(fog))
+        r = con.execute(
+            "SELECT p.ordine_id FROM brum_salti s JOIN brum_pacchi p ON "
+            "p.id=s.pacco_id WHERE s.driver_id=? AND s.stato='garantito' "
+            "AND s.codice_passaggio=?", (user["id"], breve)).fetchone()
     finally:
         con.close()
+    async with _lucchetti_ordine[int(r["ordine_id"]) if r else 0]:
+        avvisi, eventi = [], []
+        con = _brum_db()
+        try:
+            adesso = int(time.time())
+            s = con.execute(
+                "SELECT * FROM brum_salti WHERE driver_id=? AND stato='garantito' "
+                "AND codice_passaggio=? AND consegna_chiesta_il>?",
+                (user["id"], breve, adesso - BRUM_MINUTI_CODICE * 60)).fetchone()
+            if not s:
+                raise HTTPException(400, "Codice sbagliato o scaduto: chiedi a "
+                                         "chi ti lascia il pacco di rifarlo")
+            pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
+                                (s["pacco_id"],)).fetchone()
+            pub = _brum_chiave_di(con, user["id"])
+            ev = d.get("evento") or {}
+            if not brum_evento_buono(ev, pub, KIND_BRUM_PASSAGGIO, {
+                    "brum": brum_hash(pacco["codice"]), "t": "presa",
+                    "n": str(s["n"])}):
+                raise HTTPException(400, "La firma non torna: riprova")
+            catena = _brum_catena(con, pacco["id"])
+            prima = [x for x in catena if x["n"] < s["n"]]
+            tenuto = prima[-1] if prima else None
+            if tenuto is not None and tenuto["stato"] != "in_mano":
+                raise HTTPException(400, "Operazione non permessa")
+            o = con.execute("SELECT * FROM ordini WHERE id=?",
+                            (pacco["ordine_id"],)).fetchone()
+            if tenuto is None:
+                # il primo passaggio: la spedizione dell'ordine
+                cur = con.execute(
+                    "UPDATE ordini SET stato='shipped', corriere=?, tracking=?, "
+                    "spedito_il=?, aggiornato=? WHERE id=? AND stato='locked'",
+                    (CORRIERE_BRUM, pacco["codice"], adesso, adesso, o["id"]))
+                if cur.rowcount != 1:
+                    raise HTTPException(400, "Quest'ordine non è più da spedire")
+                con.execute("UPDATE brum_pacchi SET stato='in_viaggio', "
+                            "partito_il=?, aggiornato=? WHERE id=?",
+                            (adesso, adesso, pacco["id"]))
+                avvisi.append((o["compratore_id"],
+                               f"🚗 <b>Il tuo pacco è partito con ₿rum ₿rum</b> "
+                               f"da {html.escape(pacco['da_comune'])}. Lo segui "
+                               f"dall'ordine; all'arrivo lo ritiri con la tua "
+                               f"firma.", o["id"]))
+                o = con.execute("SELECT * FROM ordini WHERE id=?",
+                                (o["id"],)).fetchone()
+            cur = con.execute(
+                "UPDATE brum_salti SET stato='in_mano', preso_il=?, scade_il=?, "
+                "firma_presa=?, codice_passaggio='', aggiornato=? WHERE id=? AND "
+                "stato='garantito' AND codice_passaggio=?",
+                (adesso, adesso + int(BRUM_ORE_TRATTA) * 3600
+                 if s["tipo"] == "driver" else 0,
+                 _brum_compatto(ev), adesso, s["id"], breve))
+            if cur.rowcount != 1:
+                raise HTTPException(400, "Operazione non permessa")
+            if tenuto is not None:
+                avvisi += _brum_chiudi_salto(con, tenuto, o, adesso)
+            ultimo = catena[-1]["id"] == s["id"]
+            if ultimo and s["tipo"] == "punto":
+                con.execute("UPDATE brum_pacchi SET stato='pronto', pronto_il=?, "
+                            "aggiornato=? WHERE id=?",
+                            (adesso, adesso, pacco["id"]))
+                p = punto_barattolo(s["punto"])
+                avvisi.append((pacco["compratore_id"],
+                               f"📦 <b>Il tuo pacco è pronto per il ritiro</b> "
+                               f"da {html.escape(p.get('nome', 'il punto'))}"
+                               f"{', ' + html.escape(p.get('indirizzo', '')) if p.get('indirizzo') else ''}. "
+                               f"Vai con il telefono: lo ritiri firmando con la "
+                               f"tua chiave.", pacco["ordine_id"]))
+            elif ultimo:
+                avvisi.append((pacco["compratore_id"],
+                               "🚗 <b>Il tuo pacco è nell'ultima tratta</b>: chi "
+                               "lo porta ti scrive quando arriva. Al momento lo "
+                               "ritiri con la tua firma.", pacco["ordine_id"]))
+            con.commit()
+            eventi = [json.loads(x) for x in (s["firma_passaggio"] or "",
+                                              _brum_compatto(ev)) if x]
+            if tenuto is None:
+                et = _brum_etichetta(con, con.execute(
+                    "SELECT * FROM brum_pacchi WHERE id=?",
+                    (pacco["id"],)).fetchone())
+                if et:
+                    con.execute("UPDATE brum_pacchi SET evento_etichetta=? "
+                                "WHERE id=?", (et, pacco["id"]))
+                    con.commit()
+                    eventi.insert(0, json.loads(et))
+            fog = _brum_foglietto(con, pacco, s)
+            if fog:
+                con.execute("UPDATE brum_salti SET foglietto=? WHERE id=?",
+                            (fog, s["id"]))
+                con.commit()
+                eventi.append(json.loads(fog))
+        finally:
+            con.close()
     for e in eventi:
         _brum_pubblica(e)
     await _brum_manda(avvisi)
@@ -176097,9 +176180,13 @@ def _brum_chiudi_salto(con, s, o, adesso) -> list:
     """Il salto `s` e' finito (il prossimo ha firmato, o chi ha comprato
     ha ritirato): consegnato, e a chi l'ha portato la sua parte e la
     cauzione. Dentro la transazione di chi chiama."""
-    con.execute("UPDATE brum_salti SET stato='consegnato', consegnato_il=?, "
-                "aggiornato=? WHERE id=? AND stato='in_mano'",
-                (adesso, adesso, s["id"]))
+    cur = con.execute("UPDATE brum_salti SET stato='consegnato', "
+                      "consegnato_il=?, aggiornato=? WHERE id=? AND "
+                      "stato='in_mano'", (adesso, adesso, s["id"]))
+    # (13 dic 2026, dalla revisione) chiuso da un'altra mano nel
+    # frattempo: la parte e la cauzione le ha gia' mosse quella
+    if cur.rowcount != 1:
+        return []
     avvisi = []
     if s["tipo"] != "driver":
         return avvisi
@@ -176163,41 +176250,50 @@ async def brum_ritiro(req: Request, x_tg_init_data: str = Header(""),
     breve = str(d.get("sfida") or "").strip().upper()
     if not RE_BRUM_BREVE.fullmatch(breve):
         raise HTTPException(400, "Il codice è di sei segni: controllalo")
-    avvisi = []
+    # il lucchetto dell'ordine, come in `brum_ricevo` (13 dic 2026)
     con = _brum_db()
     try:
-        adesso = int(time.time())
-        pacco = con.execute(
-            "SELECT * FROM brum_pacchi WHERE compratore_id=? AND sfida=? AND "
-            "sfida_il>? AND stato IN ('in_viaggio','pronto')",
-            (user["id"], breve, adesso - BRUM_MINUTI_SFIDA * 60)).fetchone()
-        if not pacco:
-            raise HTTPException(400, "Codice sbagliato o scaduto: chiedi di "
-                                     "rifarlo")
-        pub = _brum_chiave_di(con, user["id"])
-        ev = d.get("evento") or {}
-        if not brum_evento_buono(ev, pub, KIND_BRUM_RITIRO, {
-                "brum": brum_hash(pacco["codice"]), "sfida": breve}):
-            raise HTTPException(400, "La firma non torna: riprova")
-        catena = _brum_catena(con, pacco["id"])
-        ultimo = catena[-1] if catena else None
-        if not ultimo or ultimo["stato"] != "in_mano":
-            raise HTTPException(400, "Operazione non permessa")
-        cur = con.execute(
-            "UPDATE brum_pacchi SET stato='ritirato', ritirato_il=?, sfida='', "
-            "firma_ritiro=?, aggiornato=? WHERE id=? AND sfida=?",
-            (adesso, _brum_compatto(ev), adesso, pacco["id"], breve))
-        if cur.rowcount != 1:
-            raise HTTPException(400, "Operazione non permessa")
-        o = con.execute("SELECT * FROM ordini WHERE id=?",
-                        (pacco["ordine_id"],)).fetchone()
-        avvisi += _brum_chiudi_salto(con, ultimo, o, adesso)
-        con.execute("UPDATE ordini SET stato='delivered', consegnato=?, "
-                    "aggiornato=? WHERE id=? AND stato='shipped'",
-                    (adesso, adesso, o["id"]))
-        con.commit()
+        r = con.execute("SELECT ordine_id FROM brum_pacchi WHERE "
+                        "compratore_id=? AND sfida=?",
+                        (user["id"], breve)).fetchone()
     finally:
         con.close()
+    async with _lucchetti_ordine[int(r["ordine_id"]) if r else 0]:
+        avvisi = []
+        con = _brum_db()
+        try:
+            adesso = int(time.time())
+            pacco = con.execute(
+                "SELECT * FROM brum_pacchi WHERE compratore_id=? AND sfida=? AND "
+                "sfida_il>? AND stato IN ('in_viaggio','pronto')",
+                (user["id"], breve, adesso - BRUM_MINUTI_SFIDA * 60)).fetchone()
+            if not pacco:
+                raise HTTPException(400, "Codice sbagliato o scaduto: chiedi di "
+                                         "rifarlo")
+            pub = _brum_chiave_di(con, user["id"])
+            ev = d.get("evento") or {}
+            if not brum_evento_buono(ev, pub, KIND_BRUM_RITIRO, {
+                    "brum": brum_hash(pacco["codice"]), "sfida": breve}):
+                raise HTTPException(400, "La firma non torna: riprova")
+            catena = _brum_catena(con, pacco["id"])
+            ultimo = catena[-1] if catena else None
+            if not ultimo or ultimo["stato"] != "in_mano":
+                raise HTTPException(400, "Operazione non permessa")
+            cur = con.execute(
+                "UPDATE brum_pacchi SET stato='ritirato', ritirato_il=?, sfida='', "
+                "firma_ritiro=?, aggiornato=? WHERE id=? AND sfida=?",
+                (adesso, _brum_compatto(ev), adesso, pacco["id"], breve))
+            if cur.rowcount != 1:
+                raise HTTPException(400, "Operazione non permessa")
+            o = con.execute("SELECT * FROM ordini WHERE id=?",
+                            (pacco["ordine_id"],)).fetchone()
+            avvisi += _brum_chiudi_salto(con, ultimo, o, adesso)
+            con.execute("UPDATE ordini SET stato='delivered', consegnato=?, "
+                        "aggiornato=? WHERE id=? AND stato='shipped'",
+                        (adesso, adesso, o["id"]))
+            con.commit()
+        finally:
+            con.close()
     _brum_pubblica(ev)
     avvisi.append((o["venditore_id"],
                    "🚗 <b>₿rum ₿rum: chi ha comprato ha ritirato il pacco</b> "
@@ -176381,7 +176477,8 @@ async def brum_annulla(ordine_id: int, x_tg_init_data: str = Header(""),
         o = con.execute("SELECT * FROM ordini WHERE id=? AND venditore_id=?",
                         (ordine_id, user["id"])).fetchone()
         pacco = _brum_pacco_vivo(con, ordine_id) if o else None
-        if not pacco or pacco["stato"] not in ("cerca", "partenza", "fermo"):
+        if (not pacco or pacco["stato"] not in ("cerca", "partenza", "fermo")
+                or pacco["partito_il"]):
             raise HTTPException(400, "Operazione non permessa: il pacco è "
                                      "già partito")
         avvisi = _brum_annulla_pacco(con, pacco, int(time.time()))
@@ -176393,6 +176490,9 @@ async def brum_annulla(ordine_id: int, x_tg_init_data: str = Header(""),
 
 
 def _brum_annulla_pacco(con, pacco, adesso) -> list:
+    # un pacco partito non si annulla mai (13 dic 2026, dalla revisione)
+    if pacco["partito_il"]:
+        return []
     avvisi = []
     for s in _brum_catena(con, pacco["id"]):
         avvisi += _brum_annulla_salto(con, s, adesso)
@@ -176459,6 +176559,14 @@ async def _brum_ronda():
                 (adesso,)).fetchall():
             pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                                 (s["pacco_id"],)).fetchone()
+            o_p = con.execute("SELECT * FROM ordini WHERE id=?",
+                              (pacco["ordine_id"],)).fetchone()
+            if o_p and o_p["stato"] in ("confirmed", "released"):
+                # (13 dic 2026, dalla revisione) chi compra ha confermato,
+                # o i sats sono gia' di chi vende: il pacco e' arrivato.
+                # Di solito lo chiude `_sblocca_sats`; qui il ritardatario.
+                avvisi += _brum_chiudi_salto(con, s, o_p, adesso)
+                continue
             if adesso > s["scade_il"] + int(BRUM_ORE_GRAZIA) * 3600:
                 avvisi += _brum_perso(con, pacco, s, adesso)
             elif not s["ritardo_avvisato"]:
@@ -176480,6 +176588,7 @@ async def _brum_ronda():
         for pacco in con.execute(
                 "SELECT p.* FROM brum_pacchi p JOIN ordini o ON "
                 "o.id=p.ordine_id WHERE p.stato IN ('cerca','partenza','fermo') "
+                "AND COALESCE(p.partito_il,0)=0 "
                 "AND o.stato NOT IN ('locked')").fetchall():
             avvisi += _brum_annulla_pacco(con, pacco, adesso)
         con.commit()
@@ -176490,40 +176599,117 @@ async def _brum_ronda():
 
 def _brum_perso(con, pacco, s, adesso) -> list:
     """Il pacco e' sparito nelle mani di un driver: salto e pacco persi,
-    la cauzione (il valore degli articoli) a chi vende, l'ordine in
-    disputa per i moderatori, che decidono il rimborso a chi compra."""
+    l'ordine in disputa per i moderatori. LA CAUZIONE RESTA FERMA (13 dic
+    2026, dalla revisione della promozione: un pacco consegnato a mano e
+    confermato col tasto normale sembrava «perso» al driver onesto): la
+    muove la decisione dei moderatori. Se rimborsano chi compra va a chi
+    vende (`_brum_al_rimborso`); se i sats vanno a chi vende, il pacco
+    e' arrivato e torna al driver (`_brum_alla_conferma`). Su un ordine
+    gia' rimborsato la decisione c'e' gia': va subito a chi vende."""
     cur = con.execute("UPDATE brum_salti SET stato='perso', aggiornato=? "
                       "WHERE id=? AND stato='in_mano'", (adesso, s["id"]))
     if cur.rowcount != 1:
         return []
     con.execute("UPDATE brum_pacchi SET stato='perso', aggiornato=? WHERE id=?",
                 (adesso, pacco["id"]))
-    rid = _brum_rendi_cauzione(con, s, adesso, MOTIVO_BRUM_CAUZIONE_PERSA,
-                               a_chi=pacco["venditore_id"])
     con.execute("UPDATE ordini SET stato='dispute', aggiornato=? WHERE id=? "
-                "AND stato='shipped'", (adesso, pacco["ordine_id"]))
+                "AND stato IN ('shipped','delivered')",
+                (adesso, pacco["ordine_id"]))
+    o = con.execute("SELECT stato FROM ordini WHERE id=?",
+                    (pacco["ordine_id"],)).fetchone()
+    rid = 0
+    if o and o["stato"] in ("refund", "refunded"):
+        rid = _brum_rendi_cauzione(con, s, adesso, MOTIVO_BRUM_CAUZIONE_PERSA,
+                                   a_chi=pacco["venditore_id"])
     avvisi = [("admin",
                f"🚗 <b>₿rum ₿rum: pacco perso</b> (ordine "
                f"#{pacco['ordine_id']}, {pacco['codice']}, salto "
                f"{html.escape(s['da_comune'])} → {html.escape(s['a_comune'])}, "
                f"driver {s['driver_id']}). La cauzione, "
-               f"{_fmt_sats(s['cauzione_sats'])} sats, va a chi vende; "
-               f"l'ordine è in disputa: decidete il rimborso a chi compra.",
+               f"{_fmt_sats(s['cauzione_sats'])} sats, "
+               + ("va a chi vende: l'ordine era già rimborsato."
+                  if rid else
+                  "resta ferma finché decidete: se rimborsate chi compra va "
+                  "a chi vende, se date i sats a chi vende torna al driver."),
                "dispute"),
               (pacco["venditore_id"],
-               f"🚗 <b>₿rum ₿rum: il tuo pacco non è arrivato a destinazione.</b> "
-               f"La cauzione di chi lo portava, "
-               f"{_fmt_sats(s['cauzione_sats'])} sats, è in arrivo sul tuo "
-               f"wallet; i moderatori seguono l'ordine.", pacco["ordine_id"]),
+               "🚗 <b>₿rum ₿rum: il tuo pacco non è arrivato a destinazione.</b> "
+               "I moderatori seguono l'ordine.", pacco["ordine_id"]),
               (pacco["compratore_id"],
                "🚗 <b>₿rum ₿rum: il tuo pacco si è perso per strada.</b> I "
                "moderatori seguono l'ordine e ti scrivono per il rimborso.",
                pacco["ordine_id"]),
               (s["driver_id"],
                "🚗 <b>₿rum ₿rum: il pacco che avevi non è stato consegnato "
-               "in tempo.</b> La cauzione è andata a chi vende.", None)]
+               "in tempo.</b> La cauzione resta ferma finché decidono i "
+               "moderatori.", None)]
     if rid:
         avvisi.append(("paga", rid))
+    return avvisi
+
+
+def _brum_alla_conferma(con, o, adesso) -> list:
+    """L'ORDINE VA A CHI VENDE CON UN PACCO ₿RUM ANCORA APERTO (13 dic
+    2026, dalla revisione della promozione): la «Conferma» normale di chi
+    compra invece del ritiro firmato, un moderatore, un timer. Il pacco
+    e' arrivato: il salto in mano si chiude come consegnato (la parte e
+    la cauzione a chi l'ha portato), quelli non partiti si annullano con
+    la cauzione che torna, un salto «perso» riprende la sua cauzione, e
+    il pacco e' ritirato. Dentro la transazione e il lucchetto di
+    `_sblocca_sats`, PRIMA che il netto di chi vende sia contato."""
+    try:
+        pacco = con.execute("SELECT * FROM brum_pacchi WHERE ordine_id=? AND "
+                            "stato NOT IN ('annullato','ritirato')",
+                            (o["id"],)).fetchone()
+    except sqlite3.Error:
+        return []           # un database senza ₿rum (i banchi di prove.py)
+    if not pacco:
+        return []
+    if not pacco["partito_il"]:
+        return _brum_annulla_pacco(con, pacco, adesso)
+    avvisi = []
+    for s in _brum_catena(con, pacco["id"]) + [
+            x for x in con.execute("SELECT * FROM brum_salti WHERE "
+                                   "pacco_id=? AND stato='perso'",
+                                   (pacco["id"],)).fetchall()]:
+        if s["stato"] == "in_mano":
+            avvisi += _brum_chiudi_salto(con, s, o, adesso)
+        elif s["stato"] == "perso":
+            rid = _brum_rendi_cauzione(con, s, adesso)
+            if rid:
+                avvisi.append(("paga", rid))
+        else:
+            avvisi += _brum_annulla_salto(con, s, adesso)
+    con.execute("UPDATE brum_pacchi SET stato='ritirato', ritirato_il=?, "
+                "sfida='', aggiornato=? WHERE id=?",
+                (adesso, adesso, pacco["id"]))
+    return avvisi
+
+
+def _brum_al_rimborso(con, o, adesso) -> list:
+    """L'ORDINE TORNA A CHI COMPRA (13 dic 2026, dalla revisione): un
+    pacco non ancora partito si annulla (le cauzioni tornano); un salto
+    «perso» da' la sua cauzione, il valore degli articoli, a chi vende.
+    Un pacco ancora in mano a qualcuno resta com'e': la ronda lo segue,
+    e al «perso» la cauzione va a chi vende perche' l'ordine e' gia'
+    rimborsato. Dentro il lucchetto di `_rimborsa_compratore`."""
+    try:
+        pacco = con.execute("SELECT * FROM brum_pacchi WHERE ordine_id=? AND "
+                            "stato NOT IN ('annullato','ritirato')",
+                            (o["id"],)).fetchone()
+    except sqlite3.Error:
+        return []           # un database senza ₿rum (i banchi di prove.py)
+    if not pacco:
+        return []
+    if not pacco["partito_il"]:
+        return _brum_annulla_pacco(con, pacco, adesso)
+    avvisi = []
+    for s in con.execute("SELECT * FROM brum_salti WHERE pacco_id=? AND "
+                         "stato='perso'", (pacco["id"],)).fetchall():
+        rid = _brum_rendi_cauzione(con, s, adesso, MOTIVO_BRUM_CAUZIONE_PERSA,
+                                   a_chi=pacco["venditore_id"])
+        if rid:
+            avvisi.append(("paga", rid))
     return avvisi
 
 
