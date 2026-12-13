@@ -100641,3 +100641,17 @@ DA GUARDARE. Mai provato dal vivo, mai visto sul telefono ne' in
 Telegram. La card generica del Market (ricerca) non ha il bollino «📚 In
 prestito»: ce l'ha la scheda di Li₿rattolo e il dettaglio. La modifica
 col campo «dove» svuotato tiene il valore di prima.
+
+LA ₿OTTEGA, ULTIMO RITOCCO, E LE PROVE ROSSE DELLE SEZIONI (13 dic 2026,
+21:30, cantiere barattoletto). La parete della ₿ottega alzata (posizione
+62%, testa 400) perché gli attrezzi
+stessero vicini al foglietto e la ricerca salisse. Nella stessa sera, su
+segnalazione del thread Prestolo, curate le prove rosse lasciate dalle
+sezioni: la ventesima porta dei link d'arrivo (apriSezioneDaUrl) ora ha la
+sua bandierina in spegniLinkDaUrl; la riga d'avvio col tutorial delle
+sezioni; il ramo sez_ che spingeva «cerco_» oltre i 4000 segni di
+percorsoDaStartapp (finestra a 5000); sezione_link e tutorial_sezioni nella
+categoria mercatino. Suite intera con PROVE_SEVERE prima della cura: 6
+rosse, 5 nostre + quella della chiave Anthropic finta del config locale
+(non c'entra). Dopo: 301/0 sulle sezioni toccate; controprova sulla
+bandierina tolta = rossa.

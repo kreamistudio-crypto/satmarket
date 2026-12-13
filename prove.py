@@ -22172,7 +22172,8 @@ def prove_barattolo_in_striscia():
     # e il banner installa c'e' il tutorial di $₿aratto, che col benvenuto
     # in corsa non parte
     prova("...e il tour parte alla sua chiusura", True,
-          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+    # (13 dic 2026, barattoletto) dopo $₿aratto c'e' il tutorial delle sezioni
     prova("...mai piu' a chi e' entrato, e una volta sola se non si sa", True,
           _mn.index("if (iscritto === true) return finiscoModaleTest();")
           < _mn.index("if (iscritto !== false && visto) return finiscoModaleTest();")
@@ -106278,7 +106279,9 @@ def prove_ricarica_resta():
     # (9 dic 2026, incentivi-salvadanaio) la diciannovesima:
     # `apriSbarattoDaUrl`, il tasto «🐷 Versa ora» dell'avviso «i
     # salvadanai sono vuoti» (`/?sbaratto=1`)
-    prova("le porte dei link d'arrivo sono diciannove, ognuna con la sua bandierina", [19, []],
+    # (13 dic 2026, barattoletto) la ventesima: `apriSezioneDaUrl`, il link
+    # di una sezione (`/sezione/<nome>`, `startapp=sez_<nome>`)
+    prova("le porte dei link d'arrivo sono venti, ognuna con la sua bandierina", [20, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -222420,7 +222423,7 @@ def prove_richieste():
     prova("la porta del client la dice /api/me", True,
           'profilo["richieste"] = richieste_per(user["id"])' in srv)
     prova("il tasto del bot arriva come /?cerco=<id>", True,
-          "cerco_" in mini[mini.index("function percorsoDaStartapp("):][:4000])
+          "cerco_" in mini[mini.index("function percorsoDaStartapp("):][:5000])   # +sez_ (13 dic)
     prova("Vendi porta richiesta_id solo quando si offre, e uscendo si scorda",
           [True, True],
           ["...(offertaRichiesta ? {richiesta_id: offertaRichiesta.id} : {})" in mini,
@@ -260050,7 +260053,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
