@@ -154676,6 +154676,7 @@ def asset_sottocategoria(nome: str, if_none_match: str = Header("")):
 # patto di FILE_SCOPRIRE): il nome arriva dal client.
 FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "bnb-citta.webp", "motori.webp", "libri.webp", "gift.webp",
+                "lavoro.webp",
                 "bnb-ic-montagna.webp", "bnb-ic-mare.webp",
                 "bnb-ic-lago.webp", "bnb-ic-citta.webp",
                 "bnb-ic-campagna.webp",

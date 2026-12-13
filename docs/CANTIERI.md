@@ -100567,3 +100567,15 @@ etichette): la sezione Motori si chiama ₿enzina, uno dei nomi della lista
 ₿arattauto). Cambiano lo slot della pagina, SEZ_NOMI (condivisione e
 tutorial), TITOLI_SEZIONE (titolo del link) e il libro di Tappo; la
 linguetta resta «Motori». Provato dal vivo: pagina e card del tutorial.
+
+LA PARETE DELLA ₿OTTEGA (13 dic 2026, 21:10, cantiere barattoletto). Andrea
+voleva la testa della ₿ottega «più personalizzata, tipo chiavi inglesi
+appese alla parete, con Flow». Fatta con Nano Banana 3 in Flow (parete di
+assi verdi, chiavi inglesi, martello, sega, pinze, metro, corda; luce da
+finestra): assets/sezioni/lavoro.webp a 1344×756, NON rimpicciolita (le
+altre foto a 900 sembravano sgranate). Il foglietto resta, più stretto
+(66%) e a sinistra, così gli attrezzi si vedono a destra; il sughero resta
+solo nella bacheca e nella card del tutorial. Il file entra in
+FILE_SEZIONI (rotta con la whitelist). Nella stessa sera: la ricerca di
+B&Barattolo e Li₿rattolo scesa due volte (96→150 e 92→146 px) per
+mostrare la foto, su richiesta di Andrea.
