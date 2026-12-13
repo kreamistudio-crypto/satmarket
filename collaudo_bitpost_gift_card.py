@@ -522,7 +522,7 @@ def main():
     prova("lo stato porta le carte: Bitpost coi tagli di Bitpost, i marchi «presto»",
           [("9011748897091", [100, 2500, 5000], False, "/api/bitpost/carta/9011748897091"),
            ("77", [5000], True, ""), ("78", [5000], True, "")],
-          [(k["id"], k["tagli"], k["presto"], k["immagine"]) for k in st["carte"]])
+          [(k["id"], k["tagli"], k["presto"], k["immagine"]) for k in st["carte"] if not k.get("giftbox")])
     r = c.get("/api/bitpost/carta/9011748897091")
     prova("la foto si serve da qui, col suo tipo", (200, "image/png", PNG),
           (r.status_code, r.headers["content-type"], r.content))
@@ -548,6 +548,34 @@ def main():
           [o["carta"] for o in mio])
     prova("...anche il dettaglio", "THE GIFT CARD",
           c.get(f"/api/bitpost/ordini/{oc}").json()["carta"].get("titolo"))
+
+    print("\n[la GiftBox: le carte dei marchi (13 dic 2026)]")
+    banco.come(111, admin=True)
+    st = c.get("/api/bitpost/stato").json()
+    gb = {k["id"]: k for k in st["carte"] if k.get("giftbox")}
+    prova("lo stato porta le 59 carte della GiftBox, col logo di casa",
+          (59, "/assets/giftbox/img/hm.webp"), (len(gb), gb.get("gb-hm", {}).get("immagine")))
+    r = c.get("/assets/giftbox/img/hm.webp")
+    prova("il logo si serve; un nome fuori dal catalogo no", (200, "image/webp", 404, 404),
+          (r.status_code, r.headers.get("content-type"),
+           c.get("/assets/giftbox/img/..%2Fcatalogo.json").status_code,
+           c.get("/assets/giftbox/img/nonce.webp").status_code))
+    ind = st["prossimo_indice"]
+    r = c.post("/api/bitpost/ordini", json={"taglio": 1500, "quanti": 4, "xpub": XPUB_A,
+                                            "indice": ind, "carta": "gb-apple"})
+    prova("Apple da 15 € x 4: l'ordine nasce", (200, ""), (r.status_code, "" if r.status_code == 200 else r.text))
+    inviato = [x for x in finto.chiamate if x[1] == "/shoppycode/orders"][-1][2]
+    prova("...e a Bitpost va pagato con carte sue (il finto vende da 5 €): 12 da 5 €", (500, 12),
+          (inviato["denomination"], inviato["quantity"]))
+    o = [x for x in c.get("/api/bitpost/stato").json()["miei"] if x["id"] == r.json()["ordine"]["id"]][0]
+    prova("...la lista dice la carta, il valore e le quante del marchio",
+          ("Apple", 1500, 4), (o["carta"]["titolo"].split()[0], o["carta"]["valore"], o["carta"]["quante"]))
+    prova("un valore che la carta non ha: no", 400,
+          c.post("/api/bitpost/ordini", json={"taglio": 2000, "quanti": 1, "xpub": XPUB_A,
+                                              "indice": ind + 1, "carta": "gb-apple"}).status_code)
+    prova("...un id storto: no", 400,
+          c.post("/api/bitpost/ordini", json={"taglio": 2500, "quanti": 1, "xpub": XPUB_A,
+                                              "indice": ind + 1, "carta": "gb-nonce"}).status_code)
 
     print("\n[il ponte vero: l'indirizzo e gli errori di Bitpost]")
     prova("in collaudo una base fuori casa non e' ammessa", False,

@@ -254961,9 +254961,9 @@ console.log(JSON.stringify(fuori));
            'if cid in (None, ""):\n        return {}' in cs])
     prova("...la carta si giudica e si salva in tutte e due le porte d'ordine",
           [True, True, True, True],
-          ['carta = bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)' in pezzo("bitpost_crea"),
+          ['carta = carta_gb or bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)' in pezzo("bitpost_crea"),
            "scade, carta) " in pezzo("bitpost_crea"),
-           'carta = bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)' in pezzo("bitpost_offerta_compra"),
+           'carta = carta_gb or bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)' in pezzo("bitpost_offerta_compra"),
            "scade, carta) " in pezzo("bitpost_offerta_compra")])
     ft = pezzo("bitpost_carta_foto")
     prova("...la foto: id dalla forma di sole cifre, dal database, solo nei "
@@ -255001,6 +255001,31 @@ console.log(JSON.stringify(fuori));
     prova("...tutte e due le porte d'ordine dicono la rete Bitcoin", [True, True],
           ['"network": "Bitcoin"}' in pezzo("bitpost_crea"),
            '"network": "Bitcoin"}' in pezzo("bitpost_offerta_compra")])
+    # --- 6-quinquies) LA GIFTBOX (13 dic 2026): i marchi di Shoppy Code
+    # come articoli. QUEL CHE SI ROMPE IN SILENZIO: un valore che Bitpost
+    # non sa pagare, un logo servito da un nome qualsiasi. -------------
+    _amb_g = {"re": re, "json": _js}
+    for riga in re.findall(r"^GIFTBOX_(?:ID_CARTA|IMMAGINE) = .*$", src, re.M):
+        exec(riga, _amb_g)
+    for n in ("_giftbox_leggi", "giftbox_scomponi", "giftbox_tagli", "giftbox_per_chi"):
+        exec(pezzo(n), _amb_g)
+    _den = [100, 500, 1000, 2500, 5000, 10000, 25000, 50000, 75000, 90000]
+    _sc = _amb_g["giftbox_scomponi"]
+    prova("6-quinquies) un valore si paga con carte di Bitpost tutte uguali, "
+          "il taglio piu' grande in al piu' 50", [(1000, 2), (500, 3), (2500, 3), (0, 0), (0, 0)],
+          [_sc(2000, _den), _sc(1500, _den), _sc(7500, _den), _sc(1, _den), _sc(5100 * 100, _den)])
+    _gb = _amb_g["_giftbox_leggi"]()
+    _pc = _amb_g["giftbox_per_chi"](_gb, {"denominations": _den})
+    prova("...il catalogo nel repo: 59 carte, tutte con almeno un taglio, id e "
+          "logo nella forma", (59, 59, [], []),
+          (len(_gb), len(_pc), [k["id"] for k in _gb if not _amb_g["GIFTBOX_ID_CARTA"].match(k["id"])],
+           [k["immagine"] for k in _gb if not os.path.exists("assets/giftbox/img/" + k["immagine"])]))
+    prova("...un importo libero offre i tagli di Bitpost dentro la sua fascia",
+          [500, 1000, 2500, 5000, 10000, 25000, 50000, 75000, 90000],
+          next(k["tagli"] for k in _pc if k["id"] == "gb-amazon"))
+    prova("...il logo passa solo se e' nel catalogo, e la GiftBox traduce l'ordine",
+          [True, True], ['if nome not in {k["immagine"] for k in GIFTBOX}:' in pezzo("asset_giftbox"),
+                         'd["taglio"], d["quanti"] = t, n' in pezzo("giftbox_traduci")])
     prova("i gruppi del pannello in ordine alfabetico, senza l'emoji davanti",
           True, 'key=lambda g: g["gruppo"].split(" ", 1)[-1].casefold())'
           in pezzo("_leve_stato"))

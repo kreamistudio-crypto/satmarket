@@ -153504,6 +153504,17 @@ def asset_gift_card_shoppy():
                         headers={"Cache-Control": "public, max-age=86400"})
 
 
+@app.get("/assets/giftbox/img/{nome}")
+def asset_giftbox(nome: str):
+    """I LOGHI DELLA GIFTBOX (13 dic 2026): una rotta esplicita (regola 3,
+    mai un mount), e il nome passa solo se e' l'immagine di una carta del
+    catalogo: la whitelist e' il catalogo stesso."""
+    if nome not in {k["immagine"] for k in GIFTBOX}:
+        raise HTTPException(404)
+    return FileResponse("assets/giftbox/img/" + nome, media_type="image/webp",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 @app.get("/assets/barattozon-scuro.webp")
 def asset_barattozon_scuro():
     """IL MARCHIO SCURO (17 set 2026, col marchio nel testo del tour):
@@ -168802,7 +168813,8 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
             "quota_totale": BITPOST_QUOTA_TOTALE,
             "durate_ore": list(BITPOST_DURATE_ORE),
             # il negozio delle carte (23 nov 2026)
-            "carte": shoppy_carte_per_chi(shoppy_carte_lette(), catalogo),
+            "carte": shoppy_carte_per_chi(shoppy_carte_lette(), catalogo)
+            + giftbox_per_chi(GIFTBOX, catalogo),
             "miei": [_bitpost_in_lista(r, user["id"]) for r in miei],
             "bacheca": [_bitpost_in_lista(r, user["id"]) for r in bacheca]}
 
@@ -168819,6 +168831,7 @@ async def bitpost_crea(req: Request, x_tg_init_data: str = Header(""),
     if motivo:
         raise HTTPException(400, motivo)
     catalogo = await _bitpost_catalogo()
+    carta_gb = giftbox_traduci(d, catalogo)
     motivo = bitpost_ordine_ammesso(catalogo, d.get("taglio"),
                                     d.get("quanti"), BITPOST_MAX_EURO)
     if motivo:
@@ -168832,7 +168845,7 @@ async def bitpost_crea(req: Request, x_tg_init_data: str = Header(""),
     ore = d.get("durata_ore", 24)
     if ore not in BITPOST_DURATE_ORE:
         raise HTTPException(400, "Durata non valida")
-    carta = bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)
+    carta = carta_gb or bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)
     con = _bitpost_db()
     try:
         if not _bitpost_indice_libero(con, user["id"], d.get("indice")):
@@ -169427,11 +169440,12 @@ async def bitpost_offerta_compra(fid: int, req: Request,
     if motivo:
         raise HTTPException(400, motivo)
     catalogo = await _bitpost_catalogo()
+    carta_gb = giftbox_traduci(d, catalogo)
     motivo = bitpost_ordine_ammesso(catalogo, d.get("taglio"), d.get("quanti"),
                                     BITPOST_MAX_EURO)
     if motivo:
         raise HTTPException(400, motivo)
-    carta = bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)
+    carta = carta_gb or bitpost_carta_scelta(d.get("carta"), int(d["taglio"]), catalogo)
     valore = int(d["taglio"]) * int(d["quanti"])
     adesso = int(time.time())
     con = _bitpost_db()
@@ -169571,6 +169585,8 @@ SHOPPY_NEGOZI = ("https://thegiftcard.shoppycode.com", "https://shoppycode.com")
 SHOPPY_OGNI_S = 3600
 _SHOPPY_LETTO = {"t": 0}
 SHOPPY_ID_CARTA = re.compile(r"^[0-9]{1,20}$")
+# le carte della GiftBox (13 dic 2026): «gb-» e lo sku in minuscolo, solo lettere e cifre
+GIFTBOX_ID_CARTA = re.compile(r"^gb-[a-z0-9]{1,30}$")
 # la foto si scarica SOLO dalla CDN di Shopify e SOLO in questi formati
 # (un SVG porterebbe script dentro la nostra origine)
 SHOPPY_CDN = "https://cdn.shopify.com/"
@@ -169662,6 +169678,106 @@ async def _shoppy_rileggi(adesso: float = 0):
                 con.close()
 
 
+# ── LA GIFTBOX (13 dic 2026, Andrea: «scaricassi tutte le card, le loro
+# immagini, cosa sono e i tagli e le inserissi come se fossero articoli da
+# acquistare in Barattolo nella sezione GiftBox»). Il catalogo delle carte
+# dei marchi di shoppycode.com (59, letto dall'account di Barattolo col
+# browser automatico) sta FERMO nel repo, `assets/giftbox/catalogo.json`,
+# coi loghi in `assets/giftbox/img/`: il sito non ha un catalogo pubblico.
+# Chi vende compra sempre THE GIFT CARD di Bitpost, per il VALORE della
+# carta scelta; la carta del marchio la ottiene Barattolo ricaricando il
+# suo saldo Shoppy Code con quella TGC (il riscatto). Un valore che non e'
+# un taglio di Bitpost si compone: n carte dello stesso taglio (20 € = 2 da
+# 10), il taglio piu' grande che ci sta in al piu' 50 carte.
+def _giftbox_leggi() -> list:
+    try:
+        with open("assets/giftbox/catalogo.json", encoding="utf-8") as f:
+            dati = json.load(f)
+    except (OSError, ValueError):
+        return []
+    fuori = []
+    for k in dati if isinstance(dati, list) else []:
+        if not isinstance(k, dict):
+            continue
+        cid = "gb-" + re.sub(r"[^a-z0-9]", "", str(k.get("sku") or "").lower())[:30]
+        imm = str(k.get("immagine") or "")
+        if not GIFTBOX_ID_CARTA.match(cid) or not GIFTBOX_IMMAGINE.match(imm):
+            continue
+        var = k.get("variabile") if isinstance(k.get("variabile"), dict) else None
+        fuori.append({"id": cid, "titolo": str(k.get("nome") or "")[:120],
+                      "marchio": str(k.get("marchio") or "")[:60],
+                      "breve": str(k.get("descrizione_breve") or "")[:400],
+                      "descrizione": str(k.get("descrizione") or "")[:2000],
+                      "termini": str(k.get("termini") or "")[:4000],
+                      "tagli": sorted({int(x) for x in k.get("tagli") or [] if isinstance(x, int) and x > 0}),
+                      "variabile": {"min": int(var.get("min") or 0), "max": int(var.get("max") or 0)} if var else None,
+                      "immagine": imm})
+    return fuori
+
+
+GIFTBOX_IMMAGINE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,40}\.webp$")
+GIFTBOX = _giftbox_leggi()
+
+
+def giftbox_scomponi(valore: int, denominazioni) -> tuple:
+    """PURA: (taglio, quante) di Bitpost per pagare `valore` centesimi con
+    carte tutte uguali: il taglio piu' grande che divide il valore in al
+    piu' 50 carte. (0, 0) se non si puo'."""
+    for t in sorted({int(x) for x in denominazioni or []}, reverse=True):
+        if t > 0 and valore > 0 and valore % t == 0 and valore // t <= 50:
+            return t, valore // t
+    return 0, 0
+
+
+def giftbox_tagli(k: dict, denominazioni) -> list:
+    """PURA: i tagli in vendita di una carta della GiftBox: quelli fissi, e
+    per un importo libero i tagli di Bitpost dentro il suo minimo e massimo;
+    solo quelli che si possono pagare con carte di Bitpost."""
+    tagli = set(k.get("tagli") or [])
+    v = k.get("variabile")
+    if v:
+        tagli |= {int(d) for d in denominazioni or [] if v["min"] <= int(d) <= v["max"]}
+    return sorted(t for t in tagli if giftbox_scomponi(t, denominazioni)[0])
+
+
+def giftbox_per_chi(carte, catalogo) -> list:
+    """PURA: le carte della GiftBox come le vede l'app."""
+    den = (catalogo or {}).get("denominations") or []
+    fuori = []
+    for k in carte:
+        tagli = giftbox_tagli(k, den)
+        if tagli:
+            fuori.append({"id": k["id"], "titolo": k["titolo"], "tipo": k["marchio"],
+                          "breve": k["breve"], "descrizione": k["descrizione"],
+                          "termini": k["termini"], "giftbox": True,
+                          "immagine": "/assets/giftbox/img/" + k["immagine"],
+                          "tagli": tagli, "presto": False})
+    return fuori
+
+
+def giftbox_traduci(d: dict, catalogo) -> dict:
+    """Una carta della GiftBox: giudica valore e quante come le ha scelte
+    chi compra, e RISCRIVE `taglio` e `quanti` di `d` nelle carte di Bitpost
+    che le pagano (2 x 20 € = 4 da 10). Torna la carta da salvare
+    sull'ordine, col valore e le quante del marchio; {} se non e' della
+    GiftBox (allora decide `bitpost_carta_scelta`)."""
+    cid = str(d.get("carta") or "")
+    if not GIFTBOX_ID_CARTA.match(cid):
+        return {}
+    try:
+        valore, quante = int(d.get("taglio")), int(d.get("quanti"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "taglio o quantità non validi")
+    if not 1 <= quante <= 50:
+        raise HTTPException(400, "da 1 a 50 carte")
+    carta = bitpost_carta_scelta(cid, valore, catalogo)
+    t, n = giftbox_scomponi(valore * quante, (catalogo or {}).get("denominations"))
+    if not t:
+        raise HTTPException(400, "Questo importo non si può pagare con le carte di Bitpost")
+    d["taglio"], d["quanti"] = t, n
+    return dict(carta, valore=valore, quante=quante)
+
+
 def shoppy_carte_per_chi(righe, catalogo) -> list:
     """Le carte come le vede l'app. I tagli ordinabili sono quelli che
     Bitpost vende (`denominations`): oggi la carta di Bitpost ha gli stessi
@@ -169693,6 +169809,13 @@ def bitpost_carta_scelta(cid, taglio: int, catalogo) -> dict:
     if cid in (None, ""):
         return {}
     cid = str(cid)
+    if GIFTBOX_ID_CARTA.match(cid):
+        for k in giftbox_per_chi(GIFTBOX, catalogo):
+            if k["id"] == cid:
+                if taglio not in k["tagli"]:
+                    raise HTTPException(400, "Questa carta non ha quel taglio")
+                return {"id": k["id"], "titolo": k["titolo"], "giftbox": True}
+        raise HTTPException(400, "Carta non trovata nel catalogo")
     for k in shoppy_carte_per_chi(shoppy_carte_lette(), catalogo):
         if k["id"] == cid:
             if k["presto"]:
