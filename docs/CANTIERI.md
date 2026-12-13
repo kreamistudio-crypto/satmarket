@@ -100946,3 +100946,52 @@ Testi NON nel piano approvato, da far vedere ad Andrea: «📦 La merce è
 arrivata» e il suo avviso, «Togli la prenotazione», le conferme di «Si
 parte»/«Non parte», «⚡ Paga ora» nel foglio, i titoli «la raccolta è
 chiusa»/«si paga», il riepilogo «Copia/Scarica», i messaggi d'errore.
+## Le sezioni come le bozze, rifinite con Andrea (13 dic 2026 notte, cantiere barattoletto)
+
+Andrea: «non sono come le bozze approvate». Rifatte le pagine sulle bozze
+(4-pagine-inizio/sotto): ₿ottega con la fila dei mestieri e la bacheca
+subito sotto; ₿enzina col cruscotto a tre lancette (prezzo, km, anno,
+filtro sul testo) e i 4 dati ANNO/KM/MOTORE/CAMBIO letti dal testo
+(`szSpecMotori`, anche nel dettaglio); Li₿rattolo coi generi e i timbri
+LIBERO OGGI / IN PRESTITO / TORNA ENTRO (campi di Prestolo); B&B con
+«Libere questo weekend» (`/api/bnb/libere`). Poi un giro lungo di scelte
+grafiche, tutte sue, fatte vedere sulla pagina vera prima di tenerle:
+- SFONDI (Flow, 2K): Li₿rattolo un quaderno a quadretti fermo dietro
+  (sticky, `.sz-scena`), che parte netto sotto la ricerca, senza sfumato
+  e senza la tazza; ₿ottega una lavagna scura attaccata sotto la parete;
+  B&B, ₿enzina e Gift₿ox SENZA sfondo dietro («confondono»). Bocciati in
+  ordine: velati, asfalti (caldo, freddo, con la linea, neutro), legno
+  chiaro, B&B che segue la casa, carta regalo con la fascia obliqua («fa
+  male agli occhi» scorrendo), carta a puntini, velluto: Gift₿ox torna
+  al viola pieno di prima. `.sz-dietro` era gia' del Market: la scena usa
+  `.sz-scena`.
+- TESTATE: B&B foto che gira ogni 10 s, taglio NETTO alla fine del
+  riquadro «Dove vuoi dormire?» (`szTaglioFoto` misura la ricerca), poi
+  fondo neutro; ₿enzina una foto verticale in pista (Flow), macchina
+  verso destra, mezzeria e ricerca a un dito dalle ruote.
+- RIQUADRI di «Esplora per…», uno stile per sezione: francobollo (B&B),
+  pila di pagine (Libri), foglietto con lo scotch (₿ottega), biglietto
+  con le tacche (Gift₿ox), grafite come la pista (₿enzina, sei idee
+  bocciate). Le icone di ₿ottega e Gift₿ox rifatte con Flow su fondo
+  BIANCO: quelle scontornate dal nero avevano perso i pezzi scuri, e su
+  un riquadro chiaro si vedeva.
+- DETTAGLIO ANNUNCIO nello stile della sezione (`szDettaglioSezione`):
+  fascia col nome sotto la foto («Vedi tutta la sezione →») e il blocco
+  tipico. La vetrina pubblica NON manda la sottocategoria, quindi casa e
+  buono sono indistinguibili dal client: vince la sezione da cui si
+  arriva, poi le notti minime.
+- La scritta «₿arattolo → Li₿rattolo» tornava «₿arattolo» passando fra
+  Compra e Prendi in prestito (renderSezione rifaceva l'HTML): ora un
+  ridisegno a pagina aperta la rimette subito trasformata
+  (`szScrittaFatta`).
+- SOLO MODERATORI ALL'INIZIO (Andrea: «me le mandi in produzione solo per
+  i moderatori, poi le accendiamo dopo che controllo»): leva
+  `MACRO_SEZIONI_SOLO_ADMIN`, accesa di serie, giudice unico
+  `macro_sezioni_per(tg_id)` per la busta `macro_sezioni` e per il filtro
+  `sezione` della vetrina (chi non e' moderatore e' un client di ieri).
+  Il lancio = Andrea la spegne dal pannello.
+Provato: schermate e video di ogni scelta sul server locale con la
+vetrina vera; prove mirate (leve, libro, sezione_link, categorie,
+profilo_sezioni). Testi nuovi ancora da approvare: etichette del
+cruscotto, riquadro del prestito, «Vedi tutti/tutte →», «Vedi tutta la
+sezione →», i timbri. Mai visto sul telefono.
