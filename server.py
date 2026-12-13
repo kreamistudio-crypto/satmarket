@@ -42058,6 +42058,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if prestito in ("0", "1"):
         dove += (" AND COALESCE(a.prestito,0)="
                  + ("1" if prestito == "1" else "0"))
+    # IL LIBRO FUORI RESTA SULLO SCAFFALE (13 dic 2026, richiesta di
+    # Andrea dal thread delle sezioni: il timbro «TORNA ENTRO 12 GEN»).
+    # Preso in prestito, il libro e' esaurito ('venduto'); in «Prendi in
+    # prestito» resta in vista finche' un prestito e' VIVO, col giorno in
+    # cui torna (`timbra_prestito_torna`). Tenuto o finito, esce.
+    if prestito == "1":
+        dove = dove.replace("a.stato='attivo'", SQL_PRESTITO_IN_VISTA, 1)
     if ((MERCATO_LAVORO or SOTTOCATEGORIE_VETRINA) and sottocategoria
             and cat and cat != "Tutto"):
         # le card del Lavoro (23 ott 2026): lo scaffale dentro la
@@ -42236,6 +42243,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                      con, campi, dove, par, TETTO_LEGACY, "",
                      per_venditore=VETRINA_PER_VENDITORE,
                      finestra=VETRINA_FINESTRA)[0]))
+        timbra_prestito_torna(con, righe)
         con.close()
         return righe
     limit = min(limit, LIMITE_PAGINA_MAX)
@@ -42286,6 +42294,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                                          per_venditore=VETRINA_PER_VENDITORE,
                                          finestra=VETRINA_FINESTRA)
         righe = arricchisci_righe_vetrina(in_vetrina + righe)
+    timbra_prestito_torna(con, righe)
     risposta = {"annunci": righe, "cursore": prossimo}
     if not cursore:
         # Solo in prima pagina: il totale della vista corrente (per
@@ -122135,6 +122144,43 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
                                      f"{PRESTITO_MAX_EURO} €")
     return {"costo": prestito_costo_da_payload(d, prezzo_sats),
             "ritorno": prestito_ritorno_da_payload(d, consegna)}
+
+
+# Gli stati di un prestito VIVO: il libro e' fuori (o sta per partire,
+# o sta tornando, o se ne discute). Il «sto pagando» ('creato') no.
+PRESTITO_STATI_VIVI = ("locked", "shipped", "delivered", "return_pending",
+                       "return_shipped", "dispute")
+SQL_PRESTITO_IN_VISTA = (
+    "(a.stato='attivo' OR (a.stato='venduto' AND COALESCE(a.prestito,0)=1 "
+    "AND EXISTS (SELECT 1 FROM ordini o WHERE o.annuncio_id=a.id "
+    "AND o.stato IN ('locked','shipped','delivered','return_pending',"
+    "'return_shipped','dispute'))))")
+
+
+def timbra_prestito_torna(con, righe) -> None:
+    """Sulle card dei libri in prestito: `prestito_fuori` (il libro e'
+    da qualcuno adesso) e `prestito_torna`, il giorno in cui deve
+    tornare (0 finche' chi l'ha preso non tocca «L'ho ricevuto»: i 40
+    giorni partono da li'). Solo la data: MAI chi l'ha preso. Sulle
+    righe-dizionario, sul posto; le altre righe non si toccano."""
+    ids = [r["id"] for r in righe if isinstance(r, dict) and r.get("prestito")]
+    if not ids:
+        return
+    segni = ",".join("?" * len(ids))
+    fuori = {}
+    try:
+        for o in con.execute(
+                f"SELECT annuncio_id, MAX(COALESCE(prestito_scade_il,0)) AS t "
+                f"FROM ordini WHERE annuncio_id IN ({segni}) AND stato IN "
+                f"({','.join('?' * len(PRESTITO_STATI_VIVI))}) "
+                f"GROUP BY annuncio_id", (*ids, *PRESTITO_STATI_VIVI)):
+            fuori[o["annuncio_id"]] = int(o["t"] or 0)
+    except sqlite3.OperationalError:
+        return
+    for r in righe:
+        if isinstance(r, dict) and r.get("prestito"):
+            r["prestito_fuori"] = r["id"] in fuori
+            r["prestito_torna"] = fuori.get(r["id"], 0)
 
 
 def _tabella_prestito(con) -> None:

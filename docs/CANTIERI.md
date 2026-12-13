@@ -100810,3 +100810,18 @@ DA GUARDARE. Mai provato dal vivo: la pagina (calendario, Ordini, cassa)
 sul telefono; il giro vero del pagamento con $₿aratto su una casa; i
 testi dei solleciti generici dei servizi («la prestazione») su un
 soggiorno. Tappa 2: import iCal di Booking/Airbnb, prezzi per stagione.
+
+## Prestolo: il libro prestato resta sullo scaffale (13 dic 2026 sera, cantiere prestolo-timbro)
+
+Andrea vuole sulle card di Li₿rattolo i timbri «LIBERO OGGI» e «TORNA ENTRO
+12 GEN» (li disegna il thread delle sezioni). Lato server: con
+`prestito=1` la vetrina tiene anche il libro preso, che e' esaurito
+('venduto'), finche' ha un prestito VIVO (locked…return_shipped e dispute);
+tenuto o tornato, esce o torna libero da se'. `timbra_prestito_torna` mette
+`prestito_fuori` e `prestito_torna` (la scadenza; 0 finche' chi l'ha preso
+non tocca «ricevuto», perche' i 40 giorni partono da li'); mai chi l'ha
+preso. Le altre viste («Compra», il Market) non cambiano. PROVATO in
+`collaudo_prestolo` scena 2 (preso senza giorno, col giorno, mai il nome,
+assente altrove, esce dopo «Lo tengo») con controprova (filtro tolto → 2
+rosse); sezioni della suite che leggono la vetrina verdi.
+

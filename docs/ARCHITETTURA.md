@@ -41445,7 +41445,12 @@ evento (`annuncio_su_nostr` lascia passare solo quello su un prestito);
 `torna_vendita` toglie segno, costo e «dove». La storia la protegge la
 guardia «affare in corso» della modifica: col libro in un ordine aperto
 non si cambia niente. «Dove» non rimandato dal form = quello di prima.
-Fuori da Nostr, dai canali, dagli avvisi di ricerca. L'AVVISO DEL
+Fuori da Nostr, dai canali, dagli avvisi di ricerca. LO SCAFFALE: con
+`prestito=1` la vetrina tiene anche il libro preso (esaurito, 'venduto')
+finche' ha un prestito vivo (`SQL_PRESTITO_IN_VISTA`), e
+`timbra_prestito_torna` mette sulle card `prestito_fuori` e
+`prestito_torna` (la scadenza, 0 prima del «ricevuto»; mai chi l'ha
+preso): il timbro «TORNA ENTRO» del thread delle sezioni. L'AVVISO DEL
 LANCIO (`avviso_prestolo`, leva `AVVISO_PRESTOLO`): un messaggio una
 volta sola a chi ha libri in vendita, un minuto dopo il primo avvio con
 `PRESTOLO_ATTIVO`, timbro `avviso:prestolo_lancio` prima di mandare.

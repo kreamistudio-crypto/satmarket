@@ -300,6 +300,32 @@ def scena_scaffale():
           (1, COSTO, False),
           (riga.get("prestito"), riga.get("prestito_costo_sats"),
            any(RITORNO in str(x) for x in riga.values())))
+    prova("...e il libro libero non e' fuori", (False, 0),
+          (riga.get("prestito_fuori"), riga.get("prestito_torna")))
+
+    def card(aid, prestito="1"):
+        r = asyncio.run(SRV.lista_annunci(
+            cat="Libri e media", limit=30, prestito=prestito,
+            x_tg_init_data="", barattolo_sessione=""))
+        return [a for a in r.get("annunci") or [] if a["id"] == aid]
+    oid = prendi(p)
+    prova("PRESO, il libro resta su «Prendi in prestito» (timbro «torna "
+          "entro»), ancora senza giorno", [(True, 0)],
+          [(a["prestito_fuori"], a["prestito_torna"]) for a in card(p)])
+    spedito(oid)
+    ricevuto(oid)
+    scade = banco.riga(oid)["prestito_scade_il"]
+    c = card(p)
+    prova("...dal «ricevuto» porta il giorno in cui torna", [(True, scade)],
+          [(a["prestito_fuori"], a["prestito_torna"]) for a in c])
+    prova("...e MAI chi l'ha preso", False,
+          any(x in (111, "111", "U111", "u111") for a in c
+              for k, x in a.items() if k != "id"))
+    prova("fuori da «Prendi in prestito» non compare altrove", [],
+          card(p, "0") + card(p, ""))
+    banco.come(111)
+    banco.chiama(SRV.conferma_ricezione, oid, "", "")
+    prova("tenuto («Lo tengo»), esce dallo scaffale", [], card(p))
 
 
 def scena_prendere():
