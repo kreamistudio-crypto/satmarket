@@ -205744,6 +205744,23 @@ def prove_ripubblica_p2p():
            "non l'ho ripubblicato: BTC è a 95.000 €, fuori dal tuo intervallo "
            "(96.000–99.000 €)" in testi[1],
            "BTC è a 101.000 USDT" in testi[2]])
+    # «NON RIPUBBLICARLO PIU'» ON-CHAIN (13 dic 2026, caso di Luca): solo chi
+    # l'ha pubblicato, solo nel libro; dopo, la ronda lo lascia scadere
+    exec(_senza_prosa(pezzo("_p2p_onchain_non_ripubblicare")), amb)
+    nr = amb["_p2p_onchain_non_ripubblicare"]
+    esiti = [nr(oc, 222, 5, ORA)["esito"], nr(oc, 111, 5, ORA)["esito"],
+             nr(oc, 111, 5, ORA)["esito"], nr(oc, 111, 999, ORA)["esito"]]
+    riga5 = tuple(oc.execute("SELECT rip_minimo, rip_massimo, stato FROM p2p_onchain_ordini"
+                             " WHERE id=5").fetchone())
+    oc.execute("UPDATE p2p_onchain_ordini SET stato='preso' WHERE id=7")
+    chiuso_oc = nr(oc, 111, 7, ORA)["esito"]
+    rip7 = oc.execute("SELECT rip_massimo FROM p2p_onchain_ordini WHERE id=7").fetchone()[0]
+    sc5 = [5]
+    dopo = amb["_p2p_onchain_passata_ripubblica"](oc, sc5, PREZZI, ORA - 60, ORA)
+    prova("«NON RIPUBBLICARLO PIÙ» ON-CHAIN: d'altri no, il mio si spegne (una seconda volta "
+          "non cambia niente), fuori dal libro no; e la ronda poi lo lascia scadere",
+          [["ignoto", "tolta", "gia", "ignoto"], (0, 0, "pending"), "chiuso", 100_000_000, [], [5]],
+          [esiti, riga5, chiuso_oc, rip7, dopo, sc5])
 
     # --- 4) L'APP, in node -----------------------------------------------
     m = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
@@ -205883,6 +205900,24 @@ c.sempreCard = [segnoRipubblicaP2P(MIE[ID4]), riquadroRipubblicaP2P(MIE[ID4]).in
 p2pMieRipubbliche[ID4] = {minimo: 1, massimo: 100000000, stato: 'pronto'};
 c.sempreCard.push(riquadroRipubblicaP2P(MIE[ID4]).indexOf('>🔁 È scaduto: lo sto ripubblicando uguale.</div>') > 0);
 delete MIE[ID4]; delete p2pMieRipubbliche[ID4];
+/* L'ON-CHAIN SI VEDE (13 dic 2026, caso di Luca): la riga del server, mia e nel libro */
+const OC = {id: 233, mio: true, stato: 'pending', lato: 'buy', fiat: '',
+            ripubblica: {minimo: 1, massimo: 100000000, valuta: 'eur'}};
+const OCI = {id: 234, mio: true, stato: 'pending', lato: 'sell', fiat: 'CHF',
+             ripubblica: {minimo: 90000, massimo: 100000, valuta: 'chf'}};
+const rOc = riquadroRipubblicaOcP2P(OC);
+c.oc = [segnoRipubblicaOcP2P(OC), segnoRipubblicaOcP2P(OCI),
+  rOc.indexOf('>🔁 Quando scade, se nessuno l\'ha preso, si ripubblica uguale.</div>') > 0,
+  rOc.indexOf('data-id="233"') > 0 && rOc.indexOf("'non-ripubblicare'") > 0
+    && rOc.indexOf('>Non ripubblicarlo più</button>') > 0,
+  riquadroRipubblicaOcP2P(OCI).indexOf('🔁 Ripubblica: quando scade, se BTC è fra 90.000 e 100.000 CHF') > 0,
+  segnoRipubblicaOcP2P(Object.assign({}, OC, {mio: false})),
+  segnoRipubblicaOcP2P(Object.assign({}, OC, {stato: 'preso'})),
+  segnoRipubblicaOcP2P(Object.assign({}, OC, {ripubblica: null})),
+  riquadroRipubblicaOcP2P(Object.assign({}, OC, {stato: 'scaduto'}))];
+LEVE.ripubblica = false;
+c.oc.push(segnoRipubblicaOcP2P(OC), riquadroRipubblicaOcP2P(OC));
+LEVE.ripubblica = true;
 c.segno = [segnoRipubblicaP2P(MIE[ID]), segnoRipubblicaP2P(MIE[ID3])];
 const uguale = campiRipubblicaUgualeP2P(MIE[ID], 1790000000);
 const range = campiRipubblicaUgualeP2P(MIE[ID3], 1790000000);
@@ -205982,6 +206017,44 @@ console.log(JSON.stringify(c));
           [["POST prendo " + ID, "POST fallito " + ID],
            "🔁 Non sono riuscito a ripubblicare il tuo ordine: puoi rifarlo dal +"], c.get("fallito"))
     prova("...e prima delle 10 il P2P e' chiuso: non si chiede niente", 0, c.get("chiuso"))
+    prova("L'ON-CHAIN SI VEDE (13 dic 2026, caso di Luca): il segno sulla card e il riquadro col "
+          "tasto, con le frasi di Lightning; mai su un ordine altrui, fuori dal libro, senza "
+          "ripubblica o a leva spenta",
+          ['<div class="p2p-box p2p-paracadute">🔁 Si ripubblica alla scadenza</div>',
+           '<div class="p2p-box p2p-paracadute">🔁 Ripubblica fra 90.000 e 100.000 CHF</div>',
+           True, True, True, "", "", "", "", "", ""], c.get("oc"))
+    blocco_bz = fn("async function pubblicaOnchainDalFoglioP2P(confermato){")
+    blocco_bz = blocco_bz[blocco_bz.index("if (bzOcCompro) {"):]
+    blocco_bz = blocco_bz[:blocco_bz.index("\n  }")]
+    prova("...Barattozon in «Compra BTC» on-chain MANDA la ripubblica (il «Sì» del foglio "
+          "si buttava via); il PayCode in vendita no",
+          [False, True],
+          ["corpo.ripubblica" in blocco_bz,
+           "delete corpo.ripubblica;" in fn("async function pubblicaOnchainDalFoglioP2P(confermato){")
+           .split("if (tabOc) {")[1].split("\n  }")[0]])
+    prova("...la card, la pagina e il gesto on-chain la usano",
+          [True, True, True, True],
+          ["segnoRipubblicaOcP2P(o) : ''" in fn("function rigaScambioOnchainP2P(o){"),
+           "riquadroRipubblicaOcP2P(o) : ''" in fn("function schedaOnchainP2P(o){"),
+           "condividiOrdineOcP2P(${Number(o.id)})" in fn("function schedaOnchainP2P(o){"),
+           "condividiCardOcP2P(o) + '</div>'" in fn("function rigaScambioOnchainP2P(o){")])
+    banco_c = (_fn_js(m, "function cifraCondivisaP2P(n){") + _fn_js(m, "function testoOrdineCondivisoP2P(q){")
+               + _fn_js(m, "function ordineOcDaCondividereP2P(o){") + r"""
+function metodiCondivisiP2P(m){ return (m || []).join(', '); }
+const L = {id: 233, ordine: 'bar-onchain-ab', mio: true, stato: 'pending', lato: 'buy',
+           euro: 999, euro_min: 25, metodi: ['Contanti al tabacchino']};
+console.log(JSON.stringify([
+  testoOrdineCondivisoP2P(ordineOcDaCondividereP2P(L)),
+  testoOrdineCondivisoP2P(ordineOcDaCondividereP2P(Object.assign({}, L, {lato: 'sell', euro_min: 0, euro: 50,
+    metodi: ['SEPA']}))),
+  ordineOcDaCondividereP2P(Object.assign({}, L, {mio: false})),
+  ordineOcDaCondividereP2P(Object.assign({}, L, {stato: 'preso'}))]));
+""")
+    cc = _node_banco(banco_c)
+    prova("«🔗 CONDIVIDI» ON-CHAIN: la frase di Lightning col lato del libro e la fascia; solo il "
+          "mio ordine nel libro",
+          ["🔄 Compro BTC da 25 a 999 € · Contanti al tabacchino · su Barattolo P2P",
+           "🔄 Vendo BTC per 50 € · SEPA · su Barattolo P2P", None, None], cc)
 
 
 def prove_paracadute_app():
@@ -254193,8 +254266,10 @@ console.log(JSON.stringify({L, C}));
           # IL BIGLIETTO (3 dic 2026): la casella dello stato e il tempo
           # sono due voci vicine del biglietto, `stato` e poi `dopo`
           ["rigaAttesaP2P(o) + '</div>',\n    dopo: (typeof rigaTempoCardP2P === 'function' ? rigaTempoCardP2P(o) : '')" in card,
+           # EMENDATA (13 dic 2026, bz-oc-ripubblica): dopo il tempo, il
+           # segno della ripubblica on-chain; il tempo resta il primo
            "'</span>' : '') + '</div>',\n    /* il tempo del mio passo, sotto la casella (20 nov 2026) */\n"
-           "    dopo: typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : ''" in card_oc,
+           "    dopo: (typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : '')" in card_oc,
            "if (typeof battitoTempoCardP2P === 'function') battitoTempoCardP2P();" in mini,
            "'.view.active .p2p-tempo-card[data-entro]'" in mini and "r.remove(); return;" in mini])
     pag = _fn_js(mini, "function rigaTempoPagareScambioP2P(o, adesso){")

@@ -93364,7 +93364,9 @@ function rigaScambioOnchainP2P(o){
       + esc(st.t) + '</span>' + agire
       + (st.d ? '<span class="p2p-aspetta-riga">' + esc(st.d) + '</span>' : '') + '</div>',
     /* il tempo del mio passo, sotto la casella (20 nov 2026) */
-    dopo: typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : '',
+    dopo: (typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : '')
+      /* ...e la ripubblica, come sulla card di Lightning (13 dic 2026) */
+      + (typeof segnoRipubblicaOcP2P === 'function' ? segnoRipubblicaOcP2P(o) : ''),
     paga: metodi.length && !(tab && insegna) ? '<div class="p2p-box p2p-paga'
       + (insegna ? ' p2p-paga-marchio' : '') + (insegna && (chiuso || annullato) ? ' p2p-paga-spenta' : '')
       + '" title="' + esc(metodi.join(', ')) + '">'
@@ -93373,7 +93375,11 @@ function rigaScambioOnchainP2P(o){
        (4 dic 2026): `togliScambioOnchainP2P` */
     destra: chiuso || annullato
       ? '<div class="p2p-meta"><button class="order-x p2p-x" title="Togli" aria-label="Togli questo scambio" '
-        + 'data-id="' + Number(o.id) + '" onclick="togliScambioOnchainP2P(this.dataset.id, event)">✕</button></div>' : '',
+        + 'data-id="' + Number(o.id) + '" onclick="togliScambioOnchainP2P(this.dataset.id, event)">✕</button></div>'
+      /* ...e «🔗 Condividi» sul mio ordine nel libro, come la card di
+         Lightning (13 dic 2026): vedi `condividiCardOcP2P` */
+      : (typeof condividiCardOcP2P === 'function' && condividiCardOcP2P(o))
+      ? '<div class="p2p-meta">' + condividiCardOcP2P(o) + '</div>' : '',
     barra: barra});
 }
 /* LA CONVENIENZA SULLA CARD ON-CHAIN DI «I MIEI SCAMBI» (17 nov 2026,
@@ -94298,7 +94304,8 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
     corpo.metodi = [P2P_TABACCHINO];
     corpo.recapito = '';
     corpo.paracadute = {su: 0, giu: 0};
-    delete corpo.ripubblica;
+    /* la ripubblica RESTA (13 dic 2026, caso di Luca): la fascia in compra non ha PayCode, e il foglio offre il «Sì» come
+       su Lightning (`tabVenditaRipubblicaP2P`); qui la si buttava via */
     delete corpo.sats;
     corpo.premio = Number(campi.premio) || 0;
   }
@@ -94369,7 +94376,12 @@ function schedaOnchainP2P(o){
         + ': i sats si contano quando qualcuno lo prende.';
       if (Number(o.filtro) > 0) testo += ' 🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '.';
       if (haParacaduteP2P(versiParacaduteOcP2P(o))) testo += ' 🪂 Paracadute ' + etichettaParacaduteP2P(versiParacaduteOcP2P(o)) + '.';
-      gesti = g('annulla', '🗑 Ritira dal libro');
+      /* la ripubblica e «🔗 Condividi» del mio ordine, come la pagina di
+         Lightning (13 dic 2026, caso di Luca) */
+      gesti = (typeof riquadroRipubblicaOcP2P === 'function' ? riquadroRipubblicaOcP2P(o) : '')
+        + (o.mio && typeof condividiCardOcP2P === 'function' && condividiCardOcP2P(o)
+           ? bott('ghost', `condividiOrdineOcP2P(${Number(o.id)})`, '🔗 Condividi') : '')
+        + g('annulla', '🗑 Ritira dal libro');
       break;
     case 'preso': {
       /* (19 nov 2026, Andrea alla prova: «dopo che la prima conferma viene
@@ -96120,6 +96132,7 @@ async function eseguiGestoOnchainP2P(id, cosa, corpo, btn){
       : '🙏 L\'hai già chiesto da poco: si può di nuovo fra un\'ora', 6000);
     else if (cosa === 'riprendi') toast('↩️ Annullato: Barattolo ha firmato il rimborso. Tocca «✍️ Metti la seconda firma»', 7000);
     else if (cosa === 'riprendi-scaduto') toast('↩️ Barattolo ha firmato il rimborso. Tocca «✍️ Metti la seconda firma»', 7000);
+    else if (cosa === 'non-ripubblicare') toast('🔁 Fatto: quest\'ordine non si ripubblicherà più', 5000);
     else toast('₿ Fatto', 3000);
   } catch(e) { toast('₿ ' + (e.message || 'errore'), 6000); }
   finally { rip(); }
@@ -126069,6 +126082,40 @@ function riquadroRipubblicaP2P(o){
     + esc(testo) + '</div>'
     + '<button type="button" class="btn ghost" onclick="togliRipubblicaP2P()">Non ripubblicarlo più</button></div>';
 }
+/* LA RIPUBBLICA ON-CHAIN SI VEDE (13 dic 2026, caso di Luca: due ordini Barattozon uguali col «Sì», il Lightning diceva «Si
+   ripubblica», l'on-chain niente). La riga del server
+   (`_p2p_onchain_foglio`) porta `ripubblica` a chi l'ha pubblicato; la
+   rifa' la ronda del server, quindi niente lucchetto ne' stati del
+   telefono: e' armata finche' l'ordine e' nel libro. Le frasi sono quelle
+   di Lightning (approvate il 20 nov 2026). PURA: {minimo, massimo} o null */
+function ripubblicaOcP2P(o){
+  if (!o || !o.mio || o.stato !== 'pending' || !ripubblicaAttivaP2P()) return null;
+  const r = o.ripubblica;
+  if (!r || !(Number(r.minimo) > 0) || !(Number(r.massimo) > Number(r.minimo))) return null;
+  return {minimo: Number(r.minimo), massimo: Number(r.massimo)};
+}
+/* PURA: il segno sulla card on-chain di «I miei scambi», come `segnoRipubblicaP2P` */
+function segnoRipubblicaOcP2P(o){
+  const r = ripubblicaOcP2P(o);
+  if (!r) return '';
+  if (sempreRipubblicaP2P(r)) return '<div class="p2p-box p2p-paracadute">🔁 Si ripubblica alla scadenza</div>';
+  return '<div class="p2p-box p2p-paracadute">🔁 Ripubblica '
+    + esc(traRipubblicaP2P(r, segnoValutaP2P(valutaRipubblicaP2P(valutaOrdineP2P(o))))) + '</div>';
+}
+/* PURA: il riquadro nella pagina on-chain, come `riquadroRipubblicaP2P`,
+   col tasto che dice basta (la rotta `non-ripubblicare`) */
+function riquadroRipubblicaOcP2P(o){
+  const r = ripubblicaOcP2P(o);
+  if (!r) return '';
+  const testo = sempreRipubblicaP2P(r) ? '🔁 Quando scade, se nessuno l\'ha preso, si ripubblica uguale.'
+    : '🔁 Ripubblica: quando scade, se BTC è '
+      + traRipubblicaP2P(r, segnoValutaP2P(valutaRipubblicaP2P(valutaOrdineP2P(o))))
+      + ', l\'ordine si ripubblica uguale.';
+  return '<div class="p2p-paracadute-riq" id="p2pRipubblicaRiqOc"><div class="p2p-box p2p-paracadute">'
+    + esc(testo) + '</div>'
+    + '<button type="button" class="btn ghost" data-id="' + Number(o.id) + '" '
+    + 'onclick="gestoOnchainP2P(this, Number(this.dataset.id), \'non-ripubblicare\')">Non ripubblicarlo più</button></div>';
+}
 /* PURA: i campi per RIFARE l'ordine uguale: quelli del foglio del
    paracadute senza il prezzo nuovo (a prezzo fisso gli stessi sats per
    gli stessi euro), piu' quel che serve al giudice del foglio */
@@ -139886,6 +139933,31 @@ function condividiOrdineP2P(id, ev){
   const testo = testoOrdineCondivisoP2P(q);
   if (!testo) { haptic(); toast('Quest\'ordine non è più nel libro'); return; }
   return condividiLink(linkOrdineP2P(id), testo, 'Scambio P2P');
+}
+/* «🔗 CONDIVIDI» ANCHE ON-CHAIN (13 dic 2026, caso di Luca): il link e'
+   quello di sempre col nome pubblico «bar-onchain-…», che
+   `apriOrdineCondivisoP2P` porta al libro on-chain; la frase e' quella di
+   Lightning (`testoOrdineCondivisoP2P`), col lato del libro (`sell` =
+   chi pubblica vende BTC) e la fascia «da… a…» se c'e'. Solo sul MIO
+   ordine ancora nel libro. PURA */
+function ordineOcDaCondividereP2P(o){
+  if (!o || !o.mio || o.stato !== 'pending' || !o.ordine) return null;
+  const min = Number(o.euro_min) || 0, max = Number(o.euro) || 0;
+  return {vende: o.lato === 'sell', mio: true, euro: min > 0 ? min : max,
+          euroMax: min > 0 ? max : 0, metodi: Array.isArray(o.metodi) ? o.metodi : []};
+}
+function condividiCardOcP2P(o){
+  if (DEMO || !testoOrdineCondivisoP2P(ordineOcDaCondividereP2P(o))) return '';
+  return '<button type="button" class="p2p-condividi-mini" data-id="' + Number(o.id) + '" '
+    + 'aria-label="Condividi questo ordine" '
+    + 'onclick="condividiOrdineOcP2P(Number(this.dataset.id), event)">🔗 Condividi</button>';
+}
+function condividiOrdineOcP2P(id, ev){
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const o = (p2pOnchainMiei || []).find(x => Number(x.id) === Number(id));
+  const testo = testoOrdineCondivisoP2P(ordineOcDaCondividereP2P(o));
+  if (!testo) { haptic(); toast('Quest\'ordine non è più nel libro'); return; }
+  return condividiLink(linkOrdineP2P(o.ordine), testo, 'Scambio P2P');
 }
 /* CHI VEDE «PUBBLICA SU NOSTR»: chi e' entrato con Nostr (la chiave
    d'accesso, la stessa che firma i suoi annunci) e ha dei relay a cui
