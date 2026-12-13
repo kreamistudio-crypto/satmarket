@@ -2987,6 +2987,8 @@
   .sz-gift .sz-esp-c.on .e{color:#FF9F2E}
   /* RIQUADRI DI «ESPLORA PER…», UNO STILE PER SEZIONE (Andrea 13 dic): disegni più piccoli dentro */
   .sz-esp-c .q.tile img{inset:14%;width:72%;height:72%;object-fit:contain}
+  /* nome su due righe («Film e musica»): il riquadro resta in fila con gli altri */
+  .sz-esp-c{display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
   /* B&B: francobollo coi dentini */
   .sz-bnb .sz-esp-c .q{background:#fffdf7;border-radius:0;box-shadow:none;filter:drop-shadow(0 4px 6px rgba(90,60,20,.22));
     -webkit-mask:linear-gradient(#000 0 0) center/calc(100% - 10px) calc(100% - 10px) no-repeat,radial-gradient(circle at center,#0000 3.4px,#000 3.9px) 0 0/9.5px 9.5px round;
@@ -2994,23 +2996,14 @@
   .sz-bnb .sz-esp-c .q::after{content:'';position:absolute;inset:8px;border:1px solid #e8d6b6;pointer-events:none}
   .sz-bnb .sz-esp-c.on .q{box-shadow:none}
   .sz-bnb .sz-esp-c.on .q::after{border:2px solid #FF8A00}
-  /* Li₿rattolo: copertina rilegata, dorso a sinistra e filetto d'oro */
-  .sz-libri .sz-esp-c .q{border-radius:3px 10px 10px 3px;box-shadow:0 6px 12px rgba(40,20,10,.35)}
-  .sz-libri .sz-esp-c .q img{inset:0;width:100%;height:100%;object-fit:cover}
-  .sz-libri .sz-esp-c .q::before{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
-    background:linear-gradient(90deg,rgba(0,0,0,.5) 0,rgba(0,0,0,.18) 8%,rgba(255,230,180,.28) 9.5%,rgba(0,0,0,0) 13%)}
-  .sz-libri .sz-esp-c .q::after{content:'';position:absolute;inset:6px 6px 6px 13px;z-index:1;pointer-events:none;
-    border:1px solid rgba(226,184,104,.75);border-radius:2px 6px 6px 2px}
-  .sz-libri .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #7a2e2a,0 6px 12px rgba(40,20,10,.35)}
-  /* ₿enzina: quadrante tondo con la ghiera cromata e le tacche */
-  .sz-motori .sz-esp-c .q{border-radius:50%;border:3px solid transparent;
-    background:radial-gradient(circle at 50% 42%,#2c3238,#111316 72%) padding-box,linear-gradient(145deg,#f4f6f8,#6b7178 42%,#dfe3e7 68%,#474c52) border-box;
-    box-shadow:0 6px 12px rgba(0,0,0,.45)}
-  .sz-motori .sz-esp-c .q img{inset:20%;width:60%;height:60%}
-  .sz-motori .sz-esp-c .q::after{content:'';position:absolute;inset:2px;border-radius:50%;pointer-events:none;
-    background:repeating-conic-gradient(from -1.5deg,rgba(255,255,255,.6) 0 3deg,transparent 3deg 30deg);
-    -webkit-mask:radial-gradient(circle,transparent 62%,#000 63.5%,#000 71%,transparent 72%);mask:radial-gradient(circle,transparent 62%,#000 63.5%,#000 71%,transparent 72%)}
-  .sz-motori .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #F4C430,0 6px 12px rgba(0,0,0,.45)}
+  /* Li₿rattolo: libro con la pila di pagine sotto (Andrea 13 dic, «Libri 3») */
+  .sz-libri .sz-esp-riga{padding-bottom:10px}
+  .sz-libri .sz-esp-c .q{overflow:visible;border-radius:4px 10px 10px 4px;background:none;
+    box-shadow:2px 2px 0 #fbf4e2,4px 4px 0 #d9c9a6,6px 6px 0 #f6ecd4,8px 8px 0 #cdbb95,0 10px 14px rgba(40,20,10,.3)}
+  .sz-libri .sz-esp-c .q img{inset:0;width:100%;height:100%;border-radius:4px 10px 10px 4px;object-fit:cover}
+  .sz-libri .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #7a2e2a,2px 2px 0 #fbf4e2,4px 4px 0 #d9c9a6,6px 6px 0 #f6ecd4,8px 8px 0 #cdbb95,0 10px 14px rgba(40,20,10,.3)}
+  /* ₿enzina: il riquadro scuro di prima, solo il disegno più piccolo (Andrea 13 dic) */
+  .sz-motori .sz-esp-c .q.tile img,.sz-motori .sz-esp-c .q img{inset:14%;width:72%;height:72%}
   /* ₿ottega: foglietto attaccato alla lavagna con lo scotch */
   .sz-lavoro .sz-esp-riga{padding-top:12px}
   .sz-lavoro .sz-esp-c .q{overflow:visible;border-radius:2px;background:#f3ead4;transform:rotate(-2.5deg);box-shadow:0 7px 10px rgba(0,0,0,.45)}
