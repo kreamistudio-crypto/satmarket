@@ -11453,10 +11453,6 @@
   .pacco-cella .btn.pacco-btn.dentro{padding:3px 8px 4px;cursor:default}
   .pacco-cella .btn.pacco-btn.dentro:active{transform:none;
     background:var(--b-bg);box-shadow:var(--b-sh)}
-  /* Lo stesso vestito serve i fogli del rifornimento e dell'offerta —
-     e dal 12 ago 2026 la card articoli della pagina Paga: fuori
-     dall'arancio il traslucido bianco sparirebbe sulla carta. */
-  .pacco-btn .qta-mini,
   /* IL CALENDARIO DEL B&B (13 dic 2026): sette colonne, la notte che
      comincia quel giorno; arrivo e partenza pieni, in mezzo velato */
   .bnb-mese{display:flex;align-items:center;justify-content:space-between;margin:4px 0 8px;text-transform:capitalize}
@@ -11499,6 +11495,10 @@
   #gruppoSheet .qta-mini .qm-btn{color:var(--sats-text)}
   #gruppoSheet .qta-mini .qm-btn:active{background:var(--sats-soft)}
   #bnbSheet textarea{border:1.5px solid var(--field-line);background:var(--card);border-radius:14px;padding:10px 12px;font:inherit;outline:none;box-sizing:border-box}
+  /* Lo stesso vestito serve i fogli del rifornimento e dell'offerta —
+     e dal 12 ago 2026 la card articoli della pagina Paga: fuori
+     dall'arancio il traslucido bianco sparirebbe sulla carta. */
+  .pacco-btn .qta-mini,
   #rifornisciSheet .qta-mini,
   #bnbSheet .qta-mini,
   #offertaSheet .qta-mini,
@@ -73424,7 +73424,9 @@ function aggiornaPrestitoForm(){
   el('sellPrestitoSub').textContent = 'chi lo prende blocca il valore in garanzia e '
     + 'te lo restituisce entro ' + prestitoGiorniLeva + ' giorni';
   if (!palio && el('sellPrezzoLab'))
-    el('sellPrezzoLab').textContent = on ? 'Quanto vale il libro' : 'Prezzo';
+    el('sellPrezzoLab').textContent = on ? 'Quanto vale il libro'
+      /* una casa del B&B tiene il suo «a notte» (revisione 13 dic) */
+      : (bnbAcceso() ? 'Prezzo a notte' : 'Prezzo');
   /* un libro in prestito e' un libro solo: la quantita' sparisce (la
      rimette aggiornaConsegnaForm, che passa di qui, quando si spegne) */
   if (on && el('sellQtaField')) el('sellQtaField').style.display = 'none';
@@ -91977,6 +91979,10 @@ function payMetodoSpegni(){
    per chi la chiama. */
 function portaOnchainPossibile(l, offAcc){
   if (!(myOnchain && !DEMO && !VETRINA && acqDati && l)) return false;
+  /* una casa del B&B e un libro in prestito si pagano solo in Lightning
+     (o in euro con $₿aratto per la casa): il server l'on-chain lo
+     rifiuta, la porta non si offre (revisione 13 dic) */
+  if (l.bnbNottiMin > 0 || l.prestito) return false;
   if (acqDati.tipo === 'mono') return true;
   /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-onchain, piano
      approvato da Andrea): con la leva, e mai con un accordo, sul carrello
