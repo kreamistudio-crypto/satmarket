@@ -64153,6 +64153,8 @@ LEVE_NEL_LIBRO = {
     "BZ_AMAZON_ATTIVO": "Amazon col prezzo Barattozon (dal 7 dicembre 2026",
     # (10 dic 2026, cantiere tutorial-sbaratto) il tutorial, spento di serie
     "SBARATTO_TUTORIAL_ATTIVO": "Il tutorial di $₿aratto (preparato il 10 dicembre 2026",
+    # (13 dic 2026, cantiere barattoletto) il tutorial delle sezioni, spento di serie
+    "SEZIONI_TUTORIAL_ATTIVO": "Il tutorial delle sezioni (preparato il 13 dicembre 2026",
     "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
     "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
@@ -261685,8 +261687,10 @@ console.log(JSON.stringify({
            "🐷 Se hai sats" in a, "🐷 Se hai sats" in asd])
 
     # --- 5) I FILI: apertura dell'app, navigazione, gli altri tour --------
+    # (13 dic 2026) fra i due, il tutorial delle sezioni: parte solo se
+    # questo non e' partito (la bandierina in comune, prove_tutorial_sezioni)
     prova("all'apertura dell'app parte DOPO il benvenuto e prima del banner installa", True,
-          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     prova("e' uno strato del motore: la pila, la chiusura mirata e l'occhio sulla classe",
           [True, True, True],
           ["if (typeof tourSbInCorso !== 'undefined' && tourSbInCorso) p.push({t:'toursb', k:''});" in mini,
@@ -261709,12 +261713,122 @@ console.log(JSON.stringify({
            "montaTourSb();" in _ap])
     _av = _fn_js(mini, "function avantiTourSb(){")
     prova("dall'ultima card si chiude e, a pagina a fuoco, parte il riflettore",
-          True, "chiudiTourSb(() => {" in _av and "avviaTour(tappeTourSb());" in _av)
+          True, "chiudiTourSb(() => {" in _av
+          and "avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in _av)
     prova("le due tappe: il tasto nero della home e la cella solo vestita da $₿aratto",
           [True, True],
           ["trova: () => el('sbHome')" in mini,
            "b.dataset.vestito === 'sbaratto' ? b : null" in mini])
 
+
+
+def prove_tutorial_sezioni():
+    """IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto, Andrea:
+    «la prima volta che qualcuno entra nell'app, dopo la promozione delle
+    categorie, gli vengono mostrate tutte le card, tutte le varie
+    sezioni»). Stesso velo di $₿aratto con `tourSbTipo`: il banco ESEGUE
+    il giudice dell'apertura con tutte le sue porte; le sentinelle guardano
+    la leva spenta, il timbro, i testi approvati, le immagini con la loro
+    rotta e i fili col velo di $₿aratto. Le controprove rompono una porta
+    alla volta."""
+    print("\n[il tutorial delle sezioni: una volta, a leva accesa]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = open("server.py", encoding="utf-8").read()
+    cfg = open("config_esempio.py", encoding="utf-8").read()
+
+    # --- 1) LA LEVA: SPENTA DI SERIE, come quella di $₿aratto -----------
+    prova("la leva SEZIONI_TUTORIAL_ATTIVO e' SPENTA nel codice e nell'esempio, "
+          "una storta resta spenta, arriva a /api/me e sta nel pannello",
+          [True, True, True, True, True],
+          ["except ImportError:\n    SEZIONI_TUTORIAL_ATTIVO = False\n" in src,
+           "\nSEZIONI_TUTORIAL_ATTIVO = False\n" in cfg,
+           "if not isinstance(SEZIONI_TUTORIAL_ATTIVO, bool):" in src
+           and "    SEZIONI_TUTORIAL_ATTIVO = False\n" in src,
+           'profilo["sezioni_tutorial"] = SEZIONI_TUTORIAL_ATTIVO is True' in src,
+           '"SEZIONI_TUTORIAL_ATTIVO", SEZIONI_TUTORIAL_ATTIVO,' in src])
+    prova("...e il telefono la legge solo se e' proprio true", True,
+          "mySezioniTutorial = me.sezioni_tutorial === true;" in mini)
+    _cat = re.search(r"VISTI_NOTI = \(([^)]*)\)", src, re.S)
+    prova("il timbro «tour_sezioni» e' nel catalogo del server", True,
+          bool(_cat) and '"tour_sezioni"' in _cat.group(1))
+    prova("...parte all'apertura DOPO quello di $₿aratto, e l'anteprima sta in "
+          "Amministrazione", [True, True],
+          ["tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta();" in mini,
+           'onclick="anteprimaTourSezioni()"' in mini])
+
+    # --- 2) I TESTI APPROVATI (13 dic 2026, 20:39) -----------------------
+    pezzo = pezzo_js(mini, "let mySezioniTutorial = false;", "function montaTourSb(tipo){")
+    for frase in ["Da oggi Barattolo ha<br><b>5 porte nuove</b>",
+                  "Il Market resta dov\\'era.<br>In tutte c\\'è il deposito di garanzia.",
+                  "Scopri ›",
+                  "Case e soggiorni da chi accetta bitcoin.",
+                  "Libri usati e rari, anche vicino a te. Presto anche in prestito.",
+                  "Auto, moto e ricambi. Le chiavi in mano, poi paghi.",
+                  "Chi lavora in sats: lezioni, riparazioni, consulenze. E la bacheca di chi cerca.",
+                  "Gift card dei tuoi negozi preferiti, pagate in sats.",
+                  "👆 Le trovi qui, sopra il Market."]:
+        prova("il testo approvato c'e': %s" % frase[:40], True, frase in pezzo)
+    prova("cinque card, nell'ordine delle linguette", ["bnb", "libri", "motori", "lavoro", "gift"],
+          re.findall(r"\{k: '([a-z]+)',", pezzo))
+
+    # --- 3) LE IMMAGINI: quelle delle pagine, ognuna con la sua rotta ----
+    usati = set(re.findall(r"SZ_IC\('([a-z-]+)'\)", pezzo)) | set(re.findall(r"'((?:bnb-ic|ic|gift-ic)-[a-z]+)'", pezzo))
+    usati |= {"bnb-mare", "libri", "motori", "gift"}
+    mancano = sorted(n for n in usati if not os.path.exists(os.path.join("assets", "sezioni", n + ".webp")))
+    prova("ogni immagine del tutorial esiste in assets/sezioni", [], mancano)
+    prova("...e il server le serve (FILE_SEZIONI)", [],
+          sorted(n for n in usati if ("%s.webp" % n) not in src))
+
+    # --- 4) IL VELO E' QUELLO DI $₿ARATTO, col suo tipo -------------------
+    prova("montaTourSb sceglie card, apertura e tappe dal tipo, e il riflettore "
+          "finale e' quello delle linguette", [True, True, True, True],
+          ["tourSbCarte = sz ? carteTourSz() : carteTourSb(o);" in mini,
+           "el('tourSbApre').innerHTML = sz ? apreTourSzHTML() : apreTourSbHTML(o);" in mini,
+           "avviaTour(tourSbTipo === 'sezioni' ? TAPPE_TOUR_SZ : tappeTourSb());" in mini,
+           "el('sezLing').offsetParent) ? el('sezLing') : null," in pezzo])
+
+    # --- 5) IL GIUDICE DELL'APERTURA, eseguito ---------------------------
+    giudice = _fn_js(mini, "function tourSezioniSePrimaVolta(){")
+    banco_g = r"""
+let mySezioniTutorial, tourInCorso, tourP2PInCorso, testModaleInCorso, tourSbInCorso, macroSezioni;
+let VISTI, VISTA, FOGLIO, LINGVISTE, MONTATI, TIMBRI;
+const hintAttivi = () => true;
+const hintDismesso = id => !!VISTI[id];
+const document = {querySelector: s => s === '.view.active' ? {id: VISTA} : s === '.sheet.open' ? FOGLIO : null};
+const el = id => id === 'sezLing' ? {offsetParent: LINGVISTE ? {} : null} : null;
+const montaTourSb = t => { if (t === 'sezioni') MONTATI++; };
+const timbraVisto = id => { TIMBRI.push(id); };
+""" + giudice + r"""
+function caso(cambia){
+  mySezioniTutorial = true; tourInCorso = tourP2PInCorso = testModaleInCorso = tourSbInCorso = false;
+  macroSezioni = true; VISTI = {tour: 1}; VISTA = 'view-esplora'; FOGLIO = null; LINGVISTE = true; MONTATI = 0; TIMBRI = [];
+  if (cambia) cambia();
+  tourSezioniSePrimaVolta();
+  return [MONTATI, TIMBRI.join(',')];
+}
+console.log(JSON.stringify([
+  caso(),
+  caso(() => { mySezioniTutorial = false; }),
+  caso(() => { VISTI.tour_sezioni = 1; }),
+  caso(() => { VISTI = {}; }),
+  caso(() => { tourInCorso = true; }),
+  caso(() => { tourP2PInCorso = true; }),
+  caso(() => { testModaleInCorso = true; }),
+  caso(() => { tourSbInCorso = true; }),
+  caso(() => { macroSezioni = false; }),
+  caso(() => { VISTA = 'view-p2p'; }),
+  caso(() => { FOGLIO = {}; }),
+  caso(() => { LINGVISTE = false; })]));
+"""
+    r = _node_banco(banco_g)
+    if r is None:
+        salta("il giudice del tutorial delle sezioni", "node non c'e'")
+    else:
+        prova("IL GIUDICE: parte e timbra ALLA COMPARSA solo a leva accesa, non ancora visto, "
+              "benvenuto gia' visto, nessun altro tour (nemmeno $₿aratto) o cartello, con le "
+              "sezioni accese, dalla home senza fogli e con le linguette in vista; sennò "
+              "niente e NESSUN timbro (si riprova alla volta dopo)",
+              [[1, "tour_sezioni"]] + [[0, ""]] * 11, r)
 
 def prove_amazon_barattozon():
     """AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; dall'8
@@ -263033,6 +263147,7 @@ def main():
     prove_bz_passi_garanzia,
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
+    prove_tutorial_sezioni,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,

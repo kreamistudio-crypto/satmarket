@@ -51580,6 +51580,14 @@ def _leve_stato():
                          "sats",
                   spento="il tutorial non parte; i moderatori lo vedono "
                          "con «Anteprima» in Amministrazione"),
+            # IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto)
+            _leva("Tutorial «5 porte nuove» delle sezioni all'apertura",
+                  "SEZIONI_TUTORIAL_ATTIVO", SEZIONI_TUTORIAL_ATTIVO,
+                  acceso="chi apre l'app trova una volta sola le card di "
+                         "B&B, Libri, Motori, Lavoro e Gift card, poi il "
+                         "riflettore sulle linguette",
+                  spento="il tutorial non parte; i moderatori lo vedono "
+                         "con «Anteprima» in Amministrazione"),
             # L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete)
             _leva("Intervallo «da… a…» negli ordini in moneta",
                   "P2P_INTERVALLO_MONETE", P2P_INTERVALLO_MONETE,
@@ -72350,6 +72358,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e il tutorial di $₿aratto all'apertura (10 dic 2026, cantiere
     # tutorial-sbaratto): la sua leva, spenta di serie
     profilo["sbaratto_tutorial"] = SBARATTO_TUTORIAL_ATTIVO is True
+    # ...e quello delle sezioni sopra il Market (13 dic 2026, cantiere
+    # barattoletto): la sua leva, spenta di serie
+    profilo["sezioni_tutorial"] = SEZIONI_TUTORIAL_ATTIVO is True
     # ...e l'interruttore «₿ Bitcoin only» del Filtro (18 nov 2026,
     # cantiere bitcoin-only): la leva lo OFFRE, la scelta sta nel telefono
     profilo["p2p_bitcoin_only"] = bool(P2P_BITCOIN_ONLY_ATTIVO)
@@ -75719,6 +75730,8 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               "salvadanaio_p2p",
               # il tutorial di $₿aratto all'apertura, 10 dic 2026: una volta
               "tour_sbaratto",
+              # il tutorial delle sezioni all'apertura, 13 dic 2026: una volta
+              "tour_sezioni",
               # le sezioni sopra il Market, 13 dic 2026: il pallino «Nuovo»
               # di ogni linguetta (via al primo tocco) e il saltello, una volta
               "sez_bnb", "sez_libri", "sez_motori", "sez_lavoro", "sez_gift",
@@ -144193,6 +144206,23 @@ if not isinstance(SBARATTO_TUTORIAL_ATTIVO, bool):
     print("[sbaratto] SBARATTO_TUTORIAL_ATTIVO non e' True/False: il "
           "tutorial resta spento", flush=True)
     SBARATTO_TUTORIAL_ATTIVO = False
+
+# IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto, Andrea:
+# «la prima volta che qualcuno entra nell'app, dopo la promozione delle
+# categorie, gli vengono mostrate tutte le card, tutte le varie sezioni»):
+# UNA volta sola, a tutti (anche a chi usa gia' l'app), l'apertura «Da oggi
+# Barattolo ha 5 porte nuove», una card per sezione e il riflettore sulle
+# linguette. SPENTA DI SERIE come quella di $₿aratto (Andrea: «quando lo
+# decidiamo»): si accende dal pannello «⚙️ Le leve». Senza le sezioni
+# (MACRO_SEZIONI spenta) non parte comunque: non avrebbe niente da mostrare.
+try:
+    from config import SEZIONI_TUTORIAL_ATTIVO
+except ImportError:
+    SEZIONI_TUTORIAL_ATTIVO = False
+if not isinstance(SEZIONI_TUTORIAL_ATTIVO, bool):
+    print("[sezioni] SEZIONI_TUTORIAL_ATTIVO non e' True/False: il "
+          "tutorial resta spento", flush=True)
+    SEZIONI_TUTORIAL_ATTIVO = False
 
 try:
     from config import P2P_INTERVALLO_MONETE
