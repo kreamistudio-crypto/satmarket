@@ -37642,6 +37642,12 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   a chi vende `payjoin_sats` (lista Ordini) e `quota_ricevente_sats`
   (`/api/onchain/ordini`); la riga «🔀 PayJoin fatto: −N sats» la
   disegna `pannelloOnchainOrdine`. `PAYJOIN_SPESA_MAX_SATS` = 900.
+  IL PREZZO MINIMO (13 dic 2026, revisione prima della promozione):
+  `PAYJOIN_PREZZO_MIN_SATS` = 1.000 + `ONCHAIN_POLVERE` (1.546). Sotto,
+  `_payjoin_link` non dà `pj=`, `payjoin_ricevi` dice unavailable a un
+  tentativo nuovo e `_payjoin_trattieni` non toglie niente: l'incasso di
+  chi vende non scende mai sotto la polvere, che il giudice delle uscite
+  rifiuterebbe (il rilascio resterebbe fermo).
 - IL TETTO DELLA BETA ON-CHAIN (27 ott 2026, cantiere onchain-tetto):
   `ONCHAIN_MAX_EURO` (0 = spento, il valore del codice dal 22 nov 2026;
   una riga storta vale 250) sul prezzo dell'ordine,

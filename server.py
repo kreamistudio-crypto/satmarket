@@ -142435,6 +142435,11 @@ PAYJOIN_VB_USCITA = 31             # p2wpkh
 PAYJOIN_POLVERE = 330              # sotto, la nostra uscita p2wpkh non vale la rete
 PAYJOIN_SPESA_MAX_SATS = 900       # anticipati da Barattolo, per PayJoin (13 dic: era 500)
 PAYJOIN_QUOTA_VENDITORE_SATS = 1000  # tolti a chi vende, solo a PayJoin in rete
+# (13 dic 2026, revisione prima della promozione) sotto questo prezzo,
+# tolti i 1.000, l'incasso di chi vende scenderebbe sotto la polvere e il
+# giudice delle uscite (`_onchain_psbt_giudica`) rifiuterebbe il rilascio:
+# niente PayJoin, il link di ieri
+PAYJOIN_PREZZO_MIN_SATS = PAYJOIN_QUOTA_VENDITORE_SATS + ONCHAIN_POLVERE
 PAYJOIN_ATTESA_ORIGINALE_S = 180   # poi l'originale va in rete da qui
 PAYJOIN_CATENA_QUOTE = 1
 PAYJOIN_CATENA_RESTI = 3
@@ -142774,6 +142779,9 @@ def _payjoin_link(con, o) -> str:
         # lui (la tabella che non c'e' ancora e' un no, qui sotto)
         if not payjoin_venditore_acceso(con, o["venditore_id"]):
             return ""
+        # ...e solo se, tolti i suoi 1.000, gli resta un'uscita vera
+        if int(o["prezzo_sats"] or 0) < PAYJOIN_PREZZO_MIN_SATS:
+            return ""
         if not _payjoin_monete_libere(con, onchain_xpub_barattolo()[0]):
             return ""
     except Exception:
@@ -142861,6 +142869,11 @@ async def payjoin_ricevi(gettone: str, corpo: str, parametri: dict) -> str:
         # (13 dic 2026) lo paga chi vende: senza la sua casella niente
         raise PayjoinNo("unavailable", f"ordine {o['id']}: chi vende non "
                                        "ha acceso il PayJoin")
+    if not gia and int(o["prezzo_sats"] or 0) < PAYJOIN_PREZZO_MIN_SATS:
+        # (13 dic 2026) tolti i 1.000 l'incasso sarebbe polvere: il
+        # rilascio non uscirebbe piu'
+        raise PayjoinNo("unavailable", f"ordine {o['id']}: prezzo sotto "
+                                       f"{_fmt_sats(PAYJOIN_PREZZO_MIN_SATS)} sats")
     orig = payjoin_leggi_originale(
         corpo, _sc.address_to_scriptpubkey(o["dove"]).data,
         int(o["importo_sats"]))
@@ -143022,10 +143035,15 @@ def _payjoin_trattieni(con, t) -> int:
     if q <= 0:
         return 0
     r = con.execute(
-        "SELECT o.id, o.quota_indirizzo, i.xpub_barattolo, i.numero_barattolo"
-        " FROM onchain_ordini o JOIN onchain_indirizzi i ON i.id=o.indirizzo_id"
-        " WHERE o.id=?", (int(t["onchain_id"]),)).fetchone()
+        "SELECT o.id, o.quota_indirizzo, o.prezzo_sats, i.xpub_barattolo,"
+        " i.numero_barattolo FROM onchain_ordini o JOIN onchain_indirizzi i"
+        " ON i.id=o.indirizzo_id WHERE o.id=?",
+        (int(t["onchain_id"]),)).fetchone()
     if not r:
+        return 0
+    # (13 dic 2026, revisione) mai un incasso sotto la polvere: il giudice
+    # delle uscite fermerebbe il rilascio, e i sats di chi vende con lui
+    if int(r["prezzo_sats"] or 0) - q < ONCHAIN_POLVERE:
         return 0
     dove = r["quota_indirizzo"] or onchain_incasso(r["xpub_barattolo"],
                                                    int(r["numero_barattolo"]))

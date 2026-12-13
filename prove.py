@@ -173906,6 +173906,7 @@ def _prove_payjoin_venditore(src, mini):
     import sqlite3 as _sq
     import time as _t
     amb = {"time": _t, "PAYJOIN_QUOTA_VENDITORE_SATS": 1000,
+           "ONCHAIN_POLVERE": 546,
            "_fmt_sats": lambda n: f"{int(n):,}".replace(",", "."),
            "_campo_riga": lambda r, n, d: r[n] if n in r.keys() else d,
            "onchain_incasso": lambda xpub, n: f"q-{xpub}-{n}"}
@@ -173926,11 +173927,14 @@ def _prove_payjoin_venditore(src, mini):
                 indirizzo_id INTEGER, quota_sats INTEGER DEFAULT 0,
                 quota_indirizzo TEXT DEFAULT '', quota_ricevente_sats
                 INTEGER DEFAULT 0, proposta_psbt TEXT DEFAULT '',
-                txid_uscita TEXT DEFAULT '', aggiornato INTEGER DEFAULT 0);
+                txid_uscita TEXT DEFAULT '', aggiornato INTEGER DEFAULT 0,
+                prezzo_sats INTEGER DEFAULT 50000);
             CREATE TABLE payjoin_venditori(tg_id INTEGER PRIMARY KEY,
                 creato INTEGER NOT NULL);
             INSERT INTO onchain_indirizzi VALUES (1, 'xb', 7), (2, 'xb', 8),
-                (3, 'xb', 9);
+                (3, 'xb', 9), (4, 'xb', 10), (5, 'xb', 11);
+            INSERT INTO onchain_ordini(id, indirizzo_id, prezzo_sats)
+                VALUES (4, 4, 1545), (5, 5, 1546);
             INSERT INTO onchain_ordini(id, indirizzo_id) VALUES (1, 1);
             INSERT INTO onchain_ordini(id, indirizzo_id, quota_sats,
                 quota_indirizzo) VALUES (2, 2, 700, 'qB');
@@ -173972,6 +173976,17 @@ def _prove_payjoin_venditore(src, mini):
     prova("CONTROPROVA: senza il «una volta sola» la ronda che ripassa "
           "toglierebbe due volte (la prova ha i denti)",
           (2000, 1000), riga(conr, 1)[:2])
+    # (13 dic 2026, revisione prima della promozione) il prezzo minimo:
+    # tolti i 1.000 l'incasso non scende mai sotto la polvere, che il
+    # giudice delle uscite rifiuta (il rilascio resterebbe fermo)
+    prova("prezzo 1.545: niente trattenuta (l'incasso sarebbe 545, polvere); "
+          "1.546: si' (546)", ((0, (0, 0, "")), (1000, (1000, 1000, "q-xb-11"))),
+          ((tr(con, t(4)), riga(con, 4)), (tr(con, t(5)), riga(con, 5))))
+    ap, conp = banco([("if int(r[\"prezzo_sats\"] or 0) - q < ONCHAIN_POLVERE:",
+                       "if False:")])
+    prova("CONTROPROVA: senza la guardia del prezzo l'ordine da 1.545 "
+          "lascerebbe a chi vende 545 sats, polvere (la prova ha i denti)",
+          1000, ap["_payjoin_trattieni"](conp, t(4)))
 
     link = codice(pezzo("_payjoin_link"))
     ric = codice(pezzo("payjoin_ricevi"))
@@ -173985,6 +174000,11 @@ def _prove_payjoin_venditore(src, mini):
            "PAYJOIN_QUOTA_VENDITORE_SATS))" in ric,
            ronda.index('if esito == "payjoin":') < ronda.index("_payjoin_trattieni(con, t)")
            < ronda.index("else:", ronda.index('if esito == "payjoin":'))])
+    prova("il prezzo minimo del PayJoin e' 1.000 + la polvere, e lo guardano "
+          "il link e la porta (13 dic 2026, revisione)", [True] * 3,
+          ["PAYJOIN_PREZZO_MIN_SATS = PAYJOIN_QUOTA_VENDITORE_SATS + ONCHAIN_POLVERE" in src,
+           'if int(o["prezzo_sats"] or 0) < PAYJOIN_PREZZO_MIN_SATS:' in link,
+           'if not gia and int(o["prezzo_sats"] or 0) < PAYJOIN_PREZZO_MIN_SATS:' in ric])
     prova("la casella e' spenta di serie (una riga = accesa, nessuna nasce da "
           "sola) e ha la sua porta", (1, True),
           (src.count("INSERT OR IGNORE INTO payjoin_venditori"),
