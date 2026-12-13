@@ -100462,3 +100462,32 @@ template), szPrezzo quinto chiamante del prezzo mostrato, niente
 backdrop-filter/blur/`:has()`/`!important` nelle pagine nuove (le
 sentinelle degli effetti ridotti), il battito della casa resta l'unico
 intervallo a freccia.
+SEZIONI, IL SEGUITO (13 dic 2026 sera, stesso cantiere). Tre cose chieste
+da Andrea dopo le prime foto. (1) LE ICONE delle «Esplora» rifatte in
+Google Flow nello stile di «Esplora per categorie» (china, colori veri,
+niente cartoon né arancio dappertutto): 4 di prova approvate («fammele
+tutte così»), poi tutte. Sfondo nero tolto (riempimento dal bordo, soglia
+45), webp 256 col trasparente in `assets/sezioni/ic-*.webp`; i buoni
+(`gift-ic-*`) e la Montagna del B&B sovrascritti con lo stesso nome (la
+rotta manda ETag e no-cache, quindi il telefono li riprende). La riga
+nuova in FILE_SEZIONI per ogni file. (2) LA STRISCIA DEI SATS dopo il
+terzo annuncio di ogni sezione: «Non hai sats? Paga in euro con
+$₿aratto · Comprali nel P2P» (ok di Andrea: il guadagno sta nel P2P e
+in $₿aratto, ma niente tasto grande nelle pagine); la parte $₿aratto
+solo se il tasto della home c'e'. (3) IL LINK DI OGNI SEZIONE («chi apre
+quel link si apre direttamente quella»): rotta-pagina `/sezione/{nome}`
+coi meta suoi (nome di brand + la frase della pagina, NOINDEX come
+/consigliati, la testa non legge il database, un nome inventato esce
+generico), `startapp=sez_<nome>` dentro Telegram coi tre gemelli
+(`_startapp_da_link`, `startappDaLink`, `percorsoDaStartapp`),
+`apriSezioneDaUrl` in coda ai due avvii (serve la leva della busta), e il
+tasto Condividi tondo in alto a destra della pagina (`condividiSezione`).
+SCARTATO: un indirizzo per ogni sezione alla radice (/bnb, /libri…), che
+avrebbe preso parole del sito per sempre. PROVATO: `prove_sezione_link`
+nuova (i tre gemelli, i nomi storti, la rotta senza database, i due
+avvii), `prove_anteprime` con la rotta in elenco, i gemelli Telegram,
+seo, effetti, timbri; in un browser locale /sezione/gift apre la pagina,
+«‹ Market» torna alla home, `?startapp=sez_lavoro` apre la Bottega,
+/sezione/pippo resta sul Market. Mai visto sul telefono ne' dentro
+Telegram.
+

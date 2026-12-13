@@ -29356,6 +29356,13 @@ def _startapp_da_link(url) -> str:
                 break
         if re.fullmatch(r"[1-9][0-9]{0,11}", resto):
             return "mercatino_" + resto + coda
+    # LE SEZIONI SOPRA IL MARKET (13 dic 2026): `/sezione/<nome>` →
+    # `sez_<nome>`, il link che si condivide dalla pagina della sezione
+    testa = URL_PUBBLICO + "/sezione/"
+    if u.startswith(testa):
+        nome = u[len(testa):]
+        return "sez_" + nome if nome in (
+            "bnb", "libri", "motori", "lavoro", "gift") else ""
     base = URL_PUBBLICO + "/p2p"
     if u == base:
         return "p2p"
@@ -137660,6 +137667,25 @@ TESTA_CONSIGLIATI = _testa_seo(TITOLO_CONSIGLIATI, META_TESTO_CONSIGLIATI,
                                f"{URL_PUBBLICO}/consigliati",
                                indicizza=False)
 
+# LE SEZIONI SOPRA IL MARKET (13 dic 2026): il nome di brand e la frase
+# della pagina, una testa costante per ciascuna. Le chiavi sono quelle
+# di SEZIONI_MACRO (tranne il Market, che e' la home) e del client
+# (SEZ_PAGINE): /sezione/bnb, /sezione/libri, ...
+TITOLI_SEZIONE = {"bnb": "B&Barattolo", "libri": "Li₿rattolo",
+                  "motori": "₿rum ₿rum", "lavoro": "₿ottega",
+                  "gift": "Gift₿ox"}
+META_TESTO_SEZIONE = {
+    "bnb": "Case e stanze da chi le abita. Paghi in sats o in euro.",
+    "libri": "Gli scaffali di chi abita vicino a te.",
+    "motori": "Auto, moto e ricambi da chi li ha guidati davvero.",
+    "lavoro": "Chi sa fare le cose, vicino a te. Paghi in sats, col "
+              "deposito di garanzia.",
+    "gift": "Buoni regalo pagati in sats."}
+TESTE_SEZIONE = {k: _testa_seo(f"{t} — Barattolo", META_TESTO_SEZIONE[k],
+                               f"{URL_PUBBLICO}/sezione/{k}",
+                               indicizza=False)
+                 for k, t in TITOLI_SEZIONE.items()}
+
 
 # Quante schede entrano nel cartello di una pagina-elenco. Non e' una
 # vetrina: e' la strada da cui un crawler scopre le schede, e la
@@ -138804,6 +138830,24 @@ def pagina_consigliati():
     Nessun `{parametro}`: la pagina e' UNA, e la sua testa e' una
     costante. Che sia NOINDEX lo dice la voce di TESTA_CONSIGLIATI."""
     return _pagina_con_meta(TESTA_CONSIGLIATI, TITOLO_CONSIGLIATI)
+
+
+@app.get("/sezione/{nome}")
+def pagina_sezione(nome: str):
+    """LE SEZIONI SOPRA IL MARKET HANNO UN LINK LORO (13 dic 2026,
+    Andrea: «ogni macro categoria deve avere un suo link, cosi' la gente
+    quando apre quel link si apre direttamente quella»). La quinta
+    sorella di /consigliati, stessa liturgia: stessa Mini App, il JS
+    legge /sezione/<nome> dall'indirizzo e apre la pagina della sezione.
+    Vocabolario CHIUSO su TITOLI_SEZIONE: un nome inventato esce coi
+    meta generici e il noindex. La testa e' una costante per sezione e
+    NON legge il database (l'elenco arriva dalla vetrina, come sempre).
+    NOINDEX finche' le sezioni sono giovani: una pagina quasi vuota in
+    un risultato di ricerca e' il danno che il noindex evita (la leva,
+    il giorno che si vuole: `indicizza=True` e la riga in sitemap)."""
+    testa = TESTE_SEZIONE.get(nome)
+    titolo = TITOLI_SEZIONE[nome] + " — Barattolo" if testa else ""
+    return _pagina_con_meta(testa or META_GENERICI + META_NOINDEX, titolo)
 
 
 @app.get("/vendor/nostr.js")
@@ -154596,7 +154640,12 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "bnb-ic-campagna.webp",
                 "gift-ic-shopping.webp", "gift-ic-giochi.webp",
                 "gift-ic-film.webp", "gift-ic-viaggi.webp",
-                "gift-ic-carburante.webp", "gift-ic-ristoranti.webp")
+                "gift-ic-carburante.webp", "gift-ic-ristoranti.webp",
+                "ic-libri.webp", "ic-fumetti.webp", "ic-auto.webp",
+                "ic-ricambi.webp", "ic-caschi.webp", "ic-riparazioni.webp",
+                "ic-casa.webp", "ic-lezioni.webp", "ic-grafica.webp",
+                "ic-foto.webp", "ic-siti.webp", "ic-traduzioni.webp",
+                "ic-testi.webp", "ic-consulenze.webp")
 
 
 @app.get("/assets/sezioni/{nome}")
