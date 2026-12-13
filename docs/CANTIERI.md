@@ -100490,4 +100490,4 @@ seo, effetti, timbri; in un browser locale /sezione/gift apre la pagina,
 «‹ Market» torna alla home, `?startapp=sez_lavoro` apre la Bottega,
 /sezione/pippo resta sul Market. Mai visto sul telefono ne' dentro
 Telegram.
-
+(4) «COMPRA | PRENDI IN PRESTITO» nei Libri (scelta di Andrea sulla card, 13 dic 19:36: «Subito, con In arrivo», contro il consiglio di aspettare il prestito vero): il selettore sopra la ricerca, «Prendi in prestito» col bollino «In arrivo» e un toast (`sezPrestitoPresto`). Quando il prestito («Prestolo», thread suo) esiste, il secondo tasto diventa vero.

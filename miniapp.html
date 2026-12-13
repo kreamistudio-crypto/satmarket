@@ -2809,6 +2809,16 @@
   .sz-libri .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.6) 0,rgba(0,0,0,.4) 40%,rgba(0,0,0,.25) 62%,var(--carta) 100%)}
   .sz-libri .sz-tit > b{font-size:48px}
   .sz-lb-cerca{margin:0 14px}
+  /* COMPRA | PRENDI IN PRESTITO (13 dic 2026, scelta di Andrea: il selettore
+     c'e' gia', il prestito arriva dopo — studio «Prestolo») */
+  .sz-lb-modo{display:flex;gap:4px;margin:4px 14px 10px;padding:4px;border-radius:16px;background:var(--carta);
+    border:1.5px solid rgba(122,46,42,.25)}
+  .sz-lb-modo button{flex:1;height:40px;border:0;border-radius:12px;background:transparent;color:var(--inch);
+    font:800 14px/1 'Nunito',sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    position:relative;white-space:nowrap}
+  .sz-lb-modo button.on{background:#7a2e2a;color:#fff}
+  .sz-lb-modo i{position:absolute;top:-9px;right:4px;font-style:normal;font-size:10px;font-weight:800;padding:3px 7px;
+    border-radius:999px;background:#e06c00;color:#fff;letter-spacing:.2px;white-space:nowrap}
   .sz-lb-cerca .sz-cerca-q{height:46px;border-radius:14px;background:var(--carta);color:var(--inch);box-shadow:none;
     border:1.5px solid rgba(122,46,42,.35);font:italic 700 15px/1 Georgia,serif}
   .sz-libri .sz-esp-tit{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8)}
@@ -28174,6 +28184,11 @@ function tornaDaSezione(){
     navIndietro();
   }, 420);
 }
+/* «Prendi in prestito» dei Libri: il prestito non c'e' ancora (13 dic 2026) */
+function sezPrestitoPresto(){
+  haptic();
+  toast('📚 Il prestito dei libri arriva presto');
+}
 /* lo stile dell'apertura (vedi il CSS «COME SI APRE LA PAGINA») */
 let szAnim = 'sale';
 /* il rettangolo della linguetta toccata (coordinate dello schermo),
@@ -28255,6 +28270,7 @@ function renderSezione(){
     <div class="sz-mt-cerca">${cerca}</div><div class="sz-mezzeria"></div>`;
   if (k === 'libri') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('libri')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
+    <div class="sz-lb-modo" role="group"><button type="button" class="on">Compra</button><button type="button" onclick="sezPrestitoPresto()">Prendi in prestito<i>In arrivo</i></button></div>
     <div class="sz-lb-cerca">${cerca}</div>`;
   if (k === 'gift') {
     testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
