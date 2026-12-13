@@ -913,7 +913,7 @@ Ricevere o pagare su un'altra rete (se nei NUMERI DI OGGI «P2P su un'altra rete
 - Lo swap ha i suoi limiti di cifra (quelli di SATS Routing): fuori dai limiti l'app lo dice e lo scambio si fa sulla rete dell'ordine.
 
 <!-- pezzo libro-134 | libro -->
-## Libro · Bitcoin on-chain (1/4)
+## Libro · Bitcoin on-chain (1/5)
 
 (Chi chiede di «Bitcoin ON» o «bitcoin on» senza il trattino di solito intende il canale Telegram privato di AndreAI, non l'on-chain: vedi «Bitcoin ON» negli abbonamenti ai canali, annuncio https://t.me/ilbarattolobot?startapp=annuncio_3356.)
 
@@ -923,34 +923,39 @@ Oltre a Lightning, alcune funzioni usano i bitcoin «on-chain», cioè sulla ret
 - Gli acquisti grossi (dal 17 novembre 2026): sopra 500 € la cassa del mercatino propone da sola l'on-chain. E chi vende riceve on-chain anche se per quell'oggetto aveva scelto Lightning: l'ordine glielo scrive («Cifra grossa: ricevi on-chain»), e i sats partono quando ha scelto dove riceverli in Profilo → «₿ On-chain». Nel foglio «Come vuoi pagare?» On-chain porta «✅ Consigliato per questa cifra», e se si sceglie Lightning la fattura avvisa «Sopra 500 € il Lightning spesso non passa». Il motivo: con cifre così i wallet Lightning e i canali spesso non reggono, e il pagamento fallisce. Dal 22 novembre 2026, sopra 500 € un oggetto si paga SOLO on-chain: il Lightning nel foglio è spento e dice «Sopra 500 € si paga solo on-chain.»; chi pubblica sopra 500 € trova in «Come vuoi ricevere per questo oggetto?» solo On-chain, con «Sopra 500 € si riceve solo on-chain.», e sull'annuncio la scritta «Preferisce ricevere on-chain». Non serve mettere un indirizzo prima: i sats restano nel deposito di garanzia finché chi vende non sceglie dove riceverli. L'on-chain vale per un oggetto solo: nel carrello (o se chi vende l'on-chain non ce l'ha ancora) resta il Lightning, con l'avviso. Dal 9 dicembre 2026 l'on-chain vale anche con un'offerta accettata o un codice sconto, alla cifra pattuita o scontata, e sopra 500 € anche un'offerta accettata si paga solo on-chain; fino ad allora un'offerta accettata o un codice sconto si pagavano solo in Lightning.
 
 <!-- pezzo libro-135 | libro -->
-## Libro · Bitcoin on-chain (2/4)
+## Libro · Bitcoin on-chain (2/5)
 
 - La rete nel conto della cassa (dal 9 dicembre 2026): se chi vende preferisce ricevere on-chain (la pillola «Preferisce ricevere on-chain» sulla scheda) e l'oggetto si può pagare on-chain, il conto ha anche la riga «Rete · se paghi on-chain ≈ … sats». È il margine per la commissione dei miner che chi compra aggiunge se paga on-chain: tre volte la tariffa della rete di quel momento, mai meno di 500 sats. Il «Totale da pagare» resta quello in Lightning, che quel margine non ce l'ha: chi sceglie Lightning non lo paga. Pagando on-chain, all'uscita la rete prende solo quel che serve e se avanzano più di 546 sats tornano a chi ha comprato; sotto i 546 vanno ai miner, perché la rete non trasmette cifre più piccole. A Barattolo non va niente.
 - La quota fissa a Barattolo: negli acquisti on-chain del mercatino il conto può avere la riga «Quota fissa a Barattolo (spese di rete)». La paga chi compra, si vede prima di pagare, va a Barattolo quando i sats vengono liberati e col rimborso torna indietro. Quanto vale oggi (o se non c'è) lo dicono i NUMERI DI OGGI.
-- PayJoin negli acquisti on-chain del mercatino (dal 16 novembre 2026, se nei NUMERI DI OGGI è disponibile): il QR e «₿ Apri nel wallet» portano anche un link PayJoin («pj=»), e nel foglio di pagamento compare la riga «🔀 PayJoin». Se il tuo wallet lo sa fare (per esempio Sparrow, BlueWallet, Wasabi, Bull Bitcoin, Cake Wallet), mentre paghi Barattolo aggiunge alla transazione una sua piccola moneta: così chi guarda la blockchain non può più dire che tutti gli ingressi sono tuoi, né leggere a colpo d'occhio quale uscita è il tuo resto. Paghi la stessa cifra, e il deposito a tre chiavi riceve esattamente gli stessi sats. Il tuo wallet può mettere qualche sats in più di commissione di rete per l'ingresso aggiunto (lo decide lui, entro il limite che si dà). Se il wallet non lo sa fare, o se in quel momento Barattolo non ha una moneta pronta, si paga come sempre, senza differenze. La riga non c'è sempre: compare solo quando il PayJoin si può fare. Negli scambi P2P e nello Swap il PayJoin non c'è.
+- PayJoin negli acquisti on-chain del mercatino (dal 16 novembre 2026, se nei NUMERI DI OGGI è disponibile): il QR e «₿ Apri nel wallet» portano anche un link PayJoin («pj=»), e nel foglio di pagamento compare la riga «🔀 PayJoin». Se il tuo wallet lo sa fare (per esempio Sparrow, BlueWallet, Wasabi, Bull Bitcoin, Cake Wallet), mentre paghi Barattolo aggiunge alla transazione una sua piccola moneta: così chi guarda la blockchain non può più dire che tutti gli ingressi sono tuoi, né leggere a colpo d'occhio quale uscita è il tuo resto. Paghi la stessa cifra, e il deposito a tre chiavi riceve esattamente gli stessi sats. Il tuo wallet può mettere qualche sats in più di commissione di rete per l'ingresso aggiunto (lo decide lui, entro il limite che si dà). Se il wallet non lo sa fare, o se in quel momento Barattolo non ha una moneta pronta, si paga come sempre, senza differenze. La riga non c'è sempre: compare solo quando il PayJoin si può fare, e dal 13 dicembre 2026 solo se chi vende l'ha acceso nel suo Profilo (lo paga lui, non tu). Negli scambi P2P e nello Swap il PayJoin non c'è.
+
+<!-- pezzo libro-136 | libro -->
+## Libro · Bitcoin on-chain (3/5)
+
+- «🔀 PayJoin per chi ti compra» (per chi vende, dal 13 dicembre 2026): Profilo → «📥 Come ricevi» → casella «Accendi il PayJoin (1.000 sats a vendita)», spenta finché non la accendi tu. Accesa, chi ti compra on-chain trova il PayJoin nel link di pagamento: nella sua transazione entra anche una moneta di Barattolo, così da fuori non si capisce chi ha pagato né quanto. Costa 1.000 sats, tolti da quello che ricevi quando i sats vengono liberati, e solo se il PayJoin è andato davvero in rete. Se il wallet di chi compra non lo sa fare (lo sanno fare per esempio BlueWallet, Sparrow, Bull Bitcoin, Cake Wallet, Wasabi; non Phoenix, Wallet of Satoshi, Muun), si paga normale e non ti togliamo niente; col rimborso a chi compra nemmeno. Chi compra paga sempre lo stesso prezzo. Nell'ordine trovi la riga «🔀 PayJoin fatto: −1.000 sats». Vale solo negli acquisti on-chain del mercatino, e solo con indirizzi bc1q.
 - Quando paghi on-chain (un ordine, il deposito di uno scambio P2P, lo Swap) l'app scrive i sats da mandare e, sotto, la riga «In BTC» con la stessa cifra in bitcoin (per esempio 0,00008128 BTC): molti wallet on-chain la chiedono così. Un tocco la copia, col punto (0.00008128), pronta da incollare nel wallet. Se invece inquadri il QR, la cifra il wallet la compila da solo; anche «₿ Apri nel wallet» apre il wallet con indirizzo e cifra già scritti.
 - Profilo → «📥 Come ricevi»: due righe, «Quando ti pagano in Lightning, ricevi in» e «Quando ti pagano on-chain, ricevi in». Lì scegli se i sats ti arrivano in Lightning, on-chain, oppure «Ogni volta» (decidi tu ordine per ordine).
 - Chi ha queste scelte trova anche, nel modulo dell'annuncio sotto il prezzo, «Come vuoi ricevere per questo oggetto?»: la scelta dell'annuncio vale più di quella del Profilo.
-
-<!-- pezzo libro-136 | libro -->
-## Libro · Bitcoin on-chain (3/4)
-
 - Nel mercatino, quando chi vende riceve su una rete diversa da quella con cui paga chi compra, lo swap di SATS Routing lo paga chi vende: esce dai suoi sats quando li riceve, e chi lo fa vede il costo prima di confermare. Chi compra paga solo il prezzo del conto, senza righe in più.
 - Profilo → «₿ On-chain»: «Dove ricevi i bitcoin» (l'unica cosa da compilare: il tuo indirizzo o il tuo wallet), poi la chiave e le 12 parole. Salvato l'indirizzo, la voce dice «✅ Ricevi nel tuo wallet» con l'inizio e la fine dell'indirizzo (per esempio bc1qw508…v8f3t4): intero non si mostra, ma è salvato. Per cambiarlo si incolla lì quello nuovo; «Togli» lo toglie. Le 12 parole servono solo a FIRMARE i tuoi scambi on-chain: i sats non arrivano lì. Non darle mai a nessuno.
+
+<!-- pezzo libro-137 | libro -->
+## Libro · Bitcoin on-chain (4/5)
+
 - Le 12 parole hanno bisogno di una copia fuori dal telefono: Barattolo la salva cifrata nel cloud di Telegram e/o sui relay Nostr. Se manca la copia sui relay, nel Profilo c'è «Salva sui relay Nostr». Dal 16 novembre 2026, chi non ha nessuna copia (succede a chi entra dal sito o da Tor senza Nostr: lì il cloud di Telegram non c'è, e Tor Browser cancella tutto quando lo chiudi) prima di pubblicare o prendere un ordine on-chain vede le 12 parole, le scrive su carta e ne riscrive tre a caso per controllo; lo stesso controllo c'è dietro «Le ho scritte su carta» nel Profilo. Le parole restano sul telefono: Barattolo non le chiede mai. Se qualcuno su Tor rivede il foglio a ogni apertura, è normale: Tor cancella anche il segno che il controllo è fatto (e le parole stesse: le ritrova incollandole dal Profilo).
 - Vendere on-chain senza una copia delle 12 parole (dal 10 dicembre 2026, anche nel mercatino): chi vende entrato con Nostr o dal sito senza la copia sui relay o nel cloud non riceveva pagamenti on-chain, e chi comprava vedeva solo Lightning. Adesso basta anche la carta CONTROLLATA (le tre parole riscritte): quando chi vende salva «Dove ricevi i bitcoin» senza nessuna copia, prima compare il foglio delle 12 parole; finito quello l'on-chain si accende e resta acceso. Lo stesso foglio compare a chi paga on-chain alla cassa senza copia. Se chi compra legge «il venditore non ha ancora acceso l'on-chain», chi vende deve aprire Profilo → «₿ On-chain» e salvare «Dove ricevi i bitcoin» (o fare la copia delle 12 parole): dopo, l'on-chain c'è anche per lui.
 - Se il salvataggio sui relay dice che il firmatario Nostr non risponde (dal 2 dicembre 2026): il collegamento col bunker (Amber o altro) è caduto. Barattolo apre da solo il foglio per ricollegarlo, e nel Profilo c'è «🔗 Ricollega il firmatario». In Amber si crea un link bunker NUOVO: quello usato una volta non vale una seconda (Amber lo ignora in silenzio). Deve essere la chiave Nostr dell'account; le 12 parole del telefono non si toccano. Se sui relay c'è già la copia di ALTRE 12 parole (un altro wallet), Barattolo non la sostituisce da solo: chiede, e chi non è sicuro lascia com'è.
-
-<!-- pezzo libro-137 | libro -->
-## Libro · Bitcoin on-chain (4/4)
-
 - Due bunker con la stessa chiave Nostr aprono lo STESSO account: l'account dipende dalla chiave, non dal bunker. Chi si ritrova due account (uno Telegram e uno Nostr) li unisce da «Entra anche con Nostr» nel Profilo dell'account Telegram, o da «✈️ Collega Telegram» nell'account Nostr.
 - Il wallet è uno solo, fra la Mini App in Telegram e il sito: se apri Barattolo da un altro posto, ti chiede di incollare le stesse 12 parole invece di crearne di nuove.
+
+<!-- pezzo libro-138 | libro -->
+## Libro · Bitcoin on-chain (5/5)
+
 - Dove nasce il wallet on-chain (dal 19 novembre 2026): ovunque, dal sito come dalla Mini App; il wallet resta UNO solo per account (se c'è già, Barattolo non ne fa nascere un secondo). Le 12 parole raggiungono da sole la loro copia: se il wallet nasce sul sito col login Telegram, basta aprire una volta Barattolo dentro Telegram (@ilbarattolobot) e poi di nuovo il sito: le parole arrivano chiuse nella Mini App (Barattolo non le può leggere) e finiscono nel cloud di Telegram. Se l'account ha anche la chiave Nostr collegata, le parole arrivano allo stesso modo al sito quando si entra con quella chiave, e da lì vanno sui relay Nostr: poi ogni login Nostr le ritrova. Barattolo sa solo DOVE sta la copia, mai le parole, e quando le chiede dice da dove riprenderle. Se arrivano parole diverse da quelle già sul dispositivo, non si sovrascrive niente: decide l'utente dal Profilo («₿ On-chain»).
 - Se non hai ancora scelto dove ricevere, la consegna dei bitcoin a te aspetta: l'app ti manda a Profilo → «₿ On-chain» per sceglierlo.
 - La seconda firma: i sats on-chain escono con due firme su tre. Di solito il tuo telefono mette la sua da solo quando apri Barattolo; nell'ordine c'è anche il tasto «✍️ Metti la seconda firma», che mostra l'anello mentre firma e poi dice com'è andata, o perché non ha firmato (per esempio: la tua chiave sta solo sul telefono con cui hai pagato o venduto). Quando i sats sono partiti l'ordine lo dice, con il link «Vedi la transazione», e il tasto sparisce.
 
-<!-- pezzo libro-138 | libro -->
+<!-- pezzo libro-139 | libro -->
 ## Libro · Lo Swap: spostare i tuoi sats fra Lightning e bitcoin on-chain (1/3)
 
 La pagina «Swap» (la scheda in basso; fino al 12 novembre 2026 si chiamava «Cambio»; dal 9 dicembre 2026, per chi vede la pagina $₿aratto, lo Swap sta nella barra in basso del P2P, al posto di «Info P2P», e la quarta voce della barra del mercatino è il maialino «$₿aratto»; per chi la pagina $₿aratto non la vede la barra resta quella di prima, con lo Swap nel mercatino e «Info P2P» nel P2P) sposta i TUOI sats fra Lightning e un tuo indirizzo bitcoin on-chain, nelle due direzioni, senza un ordine di mezzo. Se è accesa lo dicono i NUMERI DI OGGI. Dall'8 dicembre 2026 in cima alla pagina c'è una card calda come in «Ordini», col titolo «Swap», la riga «Sposta i tuoi sats fra Lightning e bitcoin on-chain.» e due monete disegnate (una bitcoin e una col fulmine): è solo l'aspetto, lo swap funziona come prima.
@@ -961,7 +966,7 @@ La pagina «Swap» (la scheda in basso; fino al 12 novembre 2026 si chiamava «C
 - Lo swap si fa col proprio account: la scheda «Swap» in basso la vede anche chi non è ancora entrato (dal 16 novembre 2026, prima al suo posto c'era «Aste»), e toccandola si apre il foglio per entrare con Telegram o con Nostr; appena entrato, l'app porta alla pagina «Swap». Chi vede ancora «Aste» nella barra ha l'app aperta da prima dell'aggiornamento: basta chiuderla e riaprirla.
 - Le aste non sono ancora partite. Ci si arriva dal riquadro «Aste» col martelletto, nella home del mercatino sotto «Cerco», a sinistra di «🎁 In palio» (fino al 30 novembre 2026 era la tessera «Aste» in «Esplora per categorie», che non c'è più): porta alla pagina «Le aste stanno arrivando», dove col bottone «🔔 Avvisami» chiedi di essere avvisato quando partono. Il vecchio tasto «🔨 Aste ›» in cima alla home non c'è più, e dal 24 novembre 2026 nemmeno la card quadrata «Aste» in «Da scoprire».
 
-<!-- pezzo libro-139 | libro -->
+<!-- pezzo libro-140 | libro -->
 ## Libro · Lo Swap: spostare i tuoi sats fra Lightning e bitcoin on-chain (2/3)
 
 - Limiti: da 25.000 sats a 0,01 BTC (1.000.000 sats) a swap, al massimo 5 swap al giorno. Da bitcoin verso Lightning il minimo è 50.000 sats RICEVUTI in Lightning (è il minimo del servizio): chi scrive la cifra in «Mandi» deve mandarne un po' di più, perché dai bitcoin mandati si tolgono la commissione del servizio e la rete. Se la cifra è sotto, l'app dice il minimo dal lato dove l'hai scritta (per esempio «Lo swap parte da 50.568 sats da mandare»). Se il servizio cambia i suoi limiti, vale il più stretto.
@@ -978,7 +983,7 @@ La chiave di recupero dello Swap (quella che sul sito di SATS Routing si chiama 
 - C'è, ma non è un file da scaricare: sono le 12 parole del tuo wallet on-chain di Barattolo. Ogni swap prende da quelle parole una chiave sua, sempre nuova, con lo stesso schema del sito di SATS Routing. Le parole nascono nel tuo telefono e non escono mai: a SATS Routing va solo la parte pubblica, a Barattolo niente. La loro copia è quella del wallet: cifrata nel cloud di Telegram e/o sui relay Nostr.
 - Dove si guardano: Profilo → «₿ On-chain» → «Mostra le 12 parole». Nello Swap non si mostrano più (dal 2 novembre 2026): stanno solo lì.
 
-<!-- pezzo libro-140 | libro -->
+<!-- pezzo libro-141 | libro -->
 ## Libro · Lo Swap: spostare i tuoi sats fra Lightning e bitcoin on-chain (3/3)
 
 - Se uno swap da bitcoin a Lightning non riesce o scade dopo che hai mandato i bitcoin, i bitcoin tornano a te: l'app ti chiede dove rimandarli («Rimanda a questo indirizzo») e li riprende da sola, prima d'accordo col servizio e, se il servizio non collabora, alla scadenza scritta nello swap (fino ad allora dice «I bitcoin tornano a te alla scadenza: ci penso io, apri l'app ogni tanto»). Le firme le fa il tuo telefono con le tue parole: nessuno deve fidarsi di Barattolo.
@@ -989,7 +994,7 @@ La chiave di recupero dello Swap (quella che sul sito di SATS Routing si chiama 
 - Gli swap nati prima del 29 ottobre 2026 avevano 12 parole loro: stanno nello stesso posto del Profilo, sotto «Le parole degli swap di prima».
 - Non dare mai le 12 parole a nessuno, nemmeno allo staff: servono solo a te.
 
-<!-- pezzo libro-141 | libro -->
+<!-- pezzo libro-142 | libro -->
 ## Libro · La Caccia a Tappo (il gioco) (1/2)
 
 La Caccia a Tappo è il gioco di Barattolo (se nelle REGOLAZIONI del pannello «Caccia a Tappo (il gioco)» è accesa). Si apre dal Profilo → «Livello e recensioni» → «🔩 Caccia a Tappo», e funziona uguale nella Mini App di Telegram, nell'app e sul sito.
@@ -1004,14 +1009,14 @@ Coi bulloni, nella scheda «Bottega», si prendono: attrezzi che si consumano (�
 
 Per chi vende: se Tappo si nasconde in un tuo annuncio e qualcuno lo trova, il bot te lo dice (senza dire chi è stato). Non devi fare niente: sono visite in più. Nei tuoi annunci, per te, Tappo non si nasconde mai.
 
-<!-- pezzo libro-142 | libro -->
+<!-- pezzo libro-143 | libro -->
 ## Libro · La Caccia a Tappo (il gioco) (2/2)
 
 Il Mondo di Tappo (scheda «Mondo», la prima): Tappo cammina dentro la dispensa, sei zone una sopra l'altra, una per scaffale. Si guida toccando dove andare o trascinando il dito (dal computer anche frecce o WASD). Nel mondo si raccolgono i bulloni sparsi (ognuno si prende una volta), si aprono i barattoli (portano agli annunci di quella categoria), si legge il cartello con la caccia del giorno, si entra in bottega e, nella prima zona, il Banco del cambio porta agli scambi P2P. Le zone più in alto si aprono trovando Tappo più volte. Sul palco di ogni zona ci sono gli annunci in evidenza: chi vende può metterci un suo annuncio in vetrina per un giorno spendendo 40 bulloni (uno al giorno a testa, al massimo 3 annunci per zona). L'evidenza vale solo dentro il gioco, non in Esplora.
 
 Le missioni di Tappo: otto scene brevi a carte, una per zona della «🚀 Rotta per la Luna», il tabellone dei livelli (e tutte in cima alla scheda «Sfide» della Caccia a Tappo), ognuna subito prima della casella che insegna: Tappo ha un problema, Barattolo lo risolve, e alla fine un bottone porta a fare la cosa vera nell'app. Sono «Dal baratto ai sats» (la storia del denaro, prima di «Attiva l'incasso automatico in Lightning»), «Il barattolo col lucchetto» (il deposito di garanzia), «Le dodici parole» (le chiavi sono tue: dove tenere la frase di recupero, e nessuno, nemmeno Barattolo, la chiede mai), «La staffetta del fulmine» (Lightning), «L'oblò scuro» (la privacy: cosa sa Barattolo di te), «Il quaderno di tutti» (Bitcoin è un registro che tengono in tanti, e nessuno lo trucca), «L'antenna di Tappo» (Nostr: gli annunci su tanti relay e un nome che è una chiave tua) e «L'ultimo bullone» (il dimezzamento e i 21 milioni). Ogni missione monta un pezzo del razzo con cui Tappo vuole arrivare sulla Luna, all'halving del 2028. Danno da una a tre stelle: la prima volta pagano bulloni, rigiocarle per le tre stelle si può ma non paga di nuovo. Non danno XP. Le parole e i conti dentro le missioni sono finti.
 
-<!-- pezzo libro-143 | libro -->
+<!-- pezzo libro-144 | libro -->
 ## Libro · Nostr
 
 Gli annunci di Barattolo vengono pubblicati anche su Nostr, una rete aperta: esistono sui relay anche indipendentemente da Barattolo. Se colleghi una tua chiave Nostr dal Profilo, i tuoi annunci escono firmati da te (la firma la fa il tuo browser) e restano tuoi. Gli avvisi possono arrivarti anche su Nostr, oltre che su Telegram. La chiave privata (nsec) non va mai data a nessuno, nemmeno a Barattolo.
@@ -1020,7 +1025,7 @@ Il nome verificato su Nostr (se nelle REGOLAZIONI del pannello «Nome verificato
 
 Su Nostr risponde anche Tappo: si può scrivere un DM al profilo «Barattolo» (npub19ea0u0u6lrpaeyxkazk27ht64yn22ncvytcu24tswvyuqk07svds63txqy) oppure rispondere sotto le sue note, e Tappo risponde come su Telegram. Ai bot e allo spam non risponde, e se qualcuno dello staff sta già seguendo quella conversazione lascia parlare lui. Per un problema con un ordine, in pubblico Tappo invita a scrivergli in privato.
 
-<!-- pezzo libro-144 | libro -->
+<!-- pezzo libro-145 | libro -->
 ## Libro · I tuoi dati, in breve (1/2)
 
 Barattolo sa di te pochissimo: niente email, password o telefono. Da Telegram riceve il numero identificativo, il nome e lo username; da Nostr solo la chiave pubblica. L'indirizzo di spedizione è cifrato e si cancella quando confermi di aver ricevuto. Negli scambi P2P on-chain il recapito per farsi pagare (l'IBAN, l'indirizzo USDT o della moneta, l'appuntamento dei contanti) passa dal server di Barattolo: dal 30 novembre 2026 si cancella da solo quando lo scambio si chiude, insieme ai recapiti cambiati prima, oppure 30 giorni dopo la chiusura se c'è stata una disputa (così il moderatore può ancora controllare). Si cancella anche quando cancelli l'account. Chi usa il Salvadanaio $₿aratto lascia sul server i dati per ricevere gli euro (o gli USDT) che salva nel cassetto, perché il salvadanaio li deve mostrare a chi paga; i dati di «💶 Dove ricevi gli euro» nel Profilo invece restano solo sul telefono. Niente tracciamento, niente pubblicità, niente cookie di terzi. Tutto è spiegato nella pagina «I tuoi dati» (barattolo.store/privacy).
@@ -1033,7 +1038,7 @@ Sessioni attive: nel Profilo, nel gruppo «Impostazioni» accanto a «🔐 I tuo
 
 Cancellare l'account: nel Profilo, nel gruppo «Impostazioni» accanto a «🔐 I tuoi dati», c'è «🗑 Cancella il mio account» (se la voce non c'è, oggi non è disponibile). Si può fare solo quando non hai niente in corso: se c'è un ordine non concluso, un pagamento in arrivo, sats ancora da ricevere, un'asta con puntate o uno scambio P2P aperto, il foglio te lo elenca e il bottone non compare finché non è tutto chiuso. Poi il foglio dice cosa sparisce e cosa resta; per confermare scrivi CANCELLA e tocchi «🗑 Cancella per sempre». Non si può annullare.
 
-<!-- pezzo libro-145 | libro -->
+<!-- pezzo libro-146 | libro -->
 ## Libro · I tuoi dati, in breve (2/2)
 
 - Spariscono il profilo (nome, foto, Lightning address, chiave Nostr collegata), i preferiti, gli avvisi, gli indirizzi salvati e le chat; gli annunci in vetrina vengono ritirati, anche da Nostr e dai canali; le recensioni ricevute, i punti e l'eventuale posto da pioniere si perdono.
@@ -1042,12 +1047,12 @@ Cancellare l'account: nel Profilo, nel gruppo «Impostazioni» accanto a «🔐 
 
 Questo assistente: la tua domanda e le ultime battute arrivano ad Anthropic, l'azienda dell'intelligenza artificiale che risponde, ma mai il tuo nome, il tuo account o i tuoi ordini. Le conversazioni non vengono conservate: in chat privata l'assistente ricorda le domande e le risposte della giornata, per seguire il filo del discorso, e a mezzanotte spariscono.
 
-<!-- pezzo libro-146 | libro -->
+<!-- pezzo libro-147 | libro -->
 ## Libro · Se Barattolo sparisse
 
 Il mercatino gira su un server solo: se si fermasse, Barattolo si fermerebbe. Ma i sats del deposito stanno su un nodo Lightning separato, con la seed custodita offline (lì stanno anche i sats del Salvadanaio $₿aratto Lightning); i bitcoin dei depositi on-chain stanno su indirizzi 2 di 3 (chi compra, chi vende e Barattolo), e quelli del Salvadanaio $₿aratto on-chain su indirizzi 2 di 3 con una chiave sul telefono di chi li ha versati e una di riserva dei moderatori su carta, fuori dal server; gli annunci restano su Nostr; lo storico è salvato ogni giorno con copie cifrate anche fuori dal server.
 
-<!-- pezzo libro-147 | libro | sempre -->
+<!-- pezzo libro-148 | libro | sempre -->
 ## Libro · Sicurezza e truffe
 
 - Nessuno di Barattolo ti chiederà mai la seed, le parole di recupero, la nsec, una chiave privata o una password. Chi le chiede è un truffatore. Se le hai date a qualcuno, considerale esposte e sposta subito i fondi su un wallet nuovo.
@@ -1058,7 +1063,7 @@ Il mercatino gira su un server solo: se si fermasse, Barattolo si fermerebbe. Ma
 - Con $₿aratto gli euro (o gli USDT) si mandano solo ai dati che l'app mostra nella pagina dell'ordine, e solo dopo si tocca «Ho inviato gli euro»: se qualcuno in chat o in privato ti dà altri dati, non pagare e avvisa lo staff. Chi vende dal Salvadanaio $₿aratto tocca «Ho ricevuto gli euro» solo dopo averli visti davvero sul conto: indietro non si torna.
 - Nel P2P, libera i sats solo quando gli euro sono arrivati davvero sul tuo conto, non prima e non sulla fiducia di una ricevuta.
 
-<!-- pezzo libro-148 | libro | sempre -->
+<!-- pezzo libro-149 | libro | sempre -->
 ## Libro · Parlare con una persona (1/5)
 
 Se nei NUMERI DI OGGI l'assistenza in app risulta disponibile, c'è anche una chat con lo staff dentro Barattolo: Profilo → Aiuto → «💬 Assistenza». Ognuno ha la sua conversazione; lo staff risponde col bollino 🛡️ e ti arriva un avviso quando c'è una risposta. Al messaggio si possono allegare fino a tre screenshot (il bottone «📎 Allega screenshot» sotto la casella, oppure sul computer Ctrl+V di uno screenshot copiato, senza salvarlo prima): li vedono solo lo staff e chi li ha mandati. Anche lo staff può rispondere con uno screenshot, che trovi nella stessa conversazione. Dal 9 dicembre 2026 (se nelle REGOLAZIONI «Risposte ed emoji nella chat» è accesa) anche qui si risponde a un messaggio e si lascia una reazione, come nelle chat degli scambi: tocca il messaggio e scegli 👍 ❤️ 😂 🙏 🔥 ⚡ oppure «↩️ Rispondi»; sopra il campo compare la striscia «↩️ Rispondi a Staff» (la ✕ annulla), e nel messaggio mandato la citazione sta in cima, toccandola si torna al messaggio citato. Una reazione per parte (la tua è arancione, ritoccando la stessa la togli) e non manda avvisi a nessuno. Qui non c'è il tasto 😊 delle emoji: si usano quelle della tastiera.
@@ -1067,22 +1072,22 @@ Se l'assistente non basta, sotto ogni sua risposta c'è il bottone «🙋 Parla 
 
 I livelli: ogni persona ha un livello che sale con gli XP (li danno solo gli acquisti e le vendite concluse, più una quota per chi inviti) e con il numero di affari conclusi: Nuovo arrivato, Bottega avviata, Mercante pratico, Mercante esperto, Maestro del banco. Lo trovi nel Profilo, nel cassetto «🎖 Livello e titolo». Dal 17 novembre 2026 i livelli si sfogliano come tessere, scorrendo col dito: sulla tua c'è l'anello con i tuoi XP sulla soglia del prossimo e quanto manca, i livelli già passati hanno la spunta, quelli davanti il lucchetto; sotto ci sono i vantaggi del livello che stai guardando, ✅ se già tuoi, 🔒 se ancora da sbloccare (sconto sul banner del negozio, link del negozio a scelta, il titolo da mettere sotto il nome, lo sconto sulle commissioni P2P dal livello 5). Il livello si vede anche sul tuo negozio e in classifica, accanto al titolo.
 
-<!-- pezzo libro-149 | libro | sempre -->
+<!-- pezzo libro-150 | libro | sempre -->
 ## Libro · Parlare con una persona (2/5)
 
 Gli inviti e la lista di chi hai invitato: nel Profilo, cassetto «💌 I tuoi inviti», ci sono il tuo codice, «🔗 Condividi il tuo invito» e «📋 Copia il link», e quante persone hai invitato (il numero sta anche accanto al titolo del cassetto). Dall'11 dicembre 2026 sotto il conto c'è anche «Chi hai invitato»: la lista delle persone che si sono iscritte col tuo link o col tuo codice, dalla più recente, ognuna col nome che mostra su Barattolo (lo stesso che si vede sui suoi annunci; per un account Nostr senza nome è la sua chiave accorciata) e da quando è tua invitata; toccando un nome si apre il suo negozio. Si vedono al massimo le 100 più recenti, e sotto una riga dice quante sono le altre. Chi ha cancellato l'account resta nel conto e nella lista compare come «Account cancellato». La lista NON dice quanto compra o vende ciascuno, né se ha già commerciato: quello resta privato. Chi è stato invitato lo sa da «I tuoi dati»: chi lo ha invitato vede il suo nome in questa lista.
 
-<!-- pezzo libro-150 | libro | sempre -->
+<!-- pezzo libro-151 | libro | sempre -->
 ## Libro · Parlare con una persona (3/5)
 
 La card del Profilo e la card degli altri (dall'8 dicembre 2026): in cima al Profilo la card col tuo nome è scura, color caffè, con un fascio di luce calda che scende dall'alto a sinistra, uguale di giorno e di sera. Dentro ci sono la foto, il nome, il titolo (o il nome del livello, se non porti un titolo) e una riga corta, per esempio «★ 4,9 (28) · 34 scambi conclusi»: le stelle sono la media delle recensioni, fra parentesi quante sono (toccandole si apre il cassetto delle recensioni, e lì in cima c'è anche da quante persone diverse vengono), e gli «scambi conclusi» sono le vendite del mercatino più gli scambi P2P completati, sommati (gli acquisti solo se hai scelto di mostrarli). Sotto c'è la barra degli XP, per esempio «Lv. 3 ━━ 420 / 800 XP ▾»: la barra si riempie dentro il livello dove sei. Toccandola si apre una tendina con «Cosa hai adesso» (i vantaggi del tuo livello) e «Al Lv. 4 …» (i vantaggi nuovi del prossimo livello, con quanto manca: per esempio «ancora 380 XP»); al livello più alto la tendina dice «Sei al livello più alto». La barra e i numeri degli XP li vedi SOLO TU: gli XP non escono mai dal tuo Profilo. Chi guarda da fuori (il tuo negozio, la scheda di un tuo annuncio, il P2P) vede la stessa card scura con la pillola «Lv. 3» accanto al nome, senza barra e senza numeri di XP. Dall'8 dicembre sera tutte le card delle persone hanno lo stesso ordine: in alto il nome e «Lv.», sotto il titolo (senza icona davanti) e le stelle, poi una riga di icone piccole (il pallino viola di Nostr, se la persona è verificata, e i distintivi in tondini dallo sfondo leggero); in fondo, sotto un filo sottile (nel tuo Profilo sotto la barra degli XP), tutti i tasti in una riga loro: la campanella per seguire il negozio, Telegram, Nostr e il link al negozio. Nella propria card del Profilo il pallino di Nostr non c'è (la verifica si vede in «🆔 Nostr e identità»). Nelle card piccole (il venditore dentro la scheda di un annuncio, «Chi ha pubblicato quest'ordine» nel P2P, l'altra persona dentro un ordine o uno scambio) c'è la versione compatta: stesso fondo scuro, nome grande, pillola «Lv. N»; le scritte sotto sono quelle di sempre, ma senza la spunta verde accanto agli scambi e senza «N giorni qui»; i tasti per scriverle stanno in fondo come nelle card grandi.
 
-<!-- pezzo libro-151 | libro | sempre -->
+<!-- pezzo libro-152 | libro | sempre -->
 ## Libro · Parlare con una persona (4/5)
 
 Rotta per la Luna (pronta dal 17 novembre 2026, ma PER ORA SPENTA: nel Profilo non c'è ancora, e se qualcuno la chiede si risponde che arriverà presto; nei primi giorni si chiamava «la stradina»). Quando sarà accesa: nel Profilo, nel cassetto «Livello e recensioni», c'è «🚀 Rotta per la Luna», un tabellone lunghissimo che vede solo chi lo apre, dalla Terra (in basso) alla Luna (in cima), su una mappa disegnata in otto zone: «Primi passi», «Il mercatino», «Il porto», «Il bosco dei sats», «La scala d'oro», «La vetta», «In orbita», «Verso la Luna». All'ingresso di ogni zona Tappo racconta in una frase cosa si impara lì (per esempio al porto: mettere al sicuro i sats con un wallet on-chain e la firma Nostr). La storia è quella del razzo di bulloni, la stessa del gioco di Tappo: Tappo costruisce un razzo per la Luna, un pezzo per zona (piedini, serbatoio, motore, ali, oblò, punta, antenna), il Tarlo e la Gazza dispettosi provano a rubargli i bulloni, e all'halving del 2028 il razzo parte. Ogni casella è una competenza di Barattolo e di bitcoin, dalla più facile alla più difficile: mettere un articolo nel barattolo, la foto, seguire un venditore, attivare l'incasso automatico in Lightning (l'indirizzo Lightning nel Profilo); poi il primo annuncio, il primo acquisto, la prima recensione, collegare la chiave Nostr, invitare una persona col proprio link; poi la prima vendita, creare il wallet on-chain, verificare la chiave Nostr con una nota pubblica, la doppia configurazione Telegram + Nostr, il primo scambio P2P; poi le soglie che crescono (fino a 100 vendite e 10 milioni di sats incassati) e le caselle a tempo («Un mese con Barattolo», sei mesi, un anno, un anno e mezzo, due anni). L'ultima casella prima della Luna è «Arriva all'halving del 2028» (circa aprile 2028): nessuno arriva in cima prima di allora. Le caselle si spuntano da sole quando la cosa è fatta e diventano monete d'oro; Tappo è la tua pedina e cammina in fila: sta sulla prima casella che manca, quella da fare adesso (quelle fatte più su restano accese), e quando la fai cammina fino alla successiva. La prima volta Tappo si presenta e racconta il razzo (si rivede col tasto «❓ Come funziona» in cima). Toccando la casella da fare, la scheda in basso dice a cosa serve, con «Come funziona?» e i passi (per esempio il primo acquisto spiega il deposito di garanzia); sulle caselle già fatte la scheda non esce. Il bottone «Vai» porta dritto al posto giusto (il cassetto del Profilo, la vetrina, un negozio da seguire, «Vendi») e un riflettore, come nei tutorial dell'app, indica cosa toccare; appena la cosa è fatta l'app torna da sola alla Rotta per la Luna. Quando finisci una zona compare il razzo che prende il pezzo nuovo; toccando il razzo in cima lo si rivede. I gradini della scala dei livelli sono barattoli che si accendono quando si sale di livello. Gli amici (i venditori che segui e chi ha concluso uno scambio con te) stanno come pedine sul loro livello, e in fondo c'è «La gara fra amici». La strada si scopre camminando: si vede la zona dove sei e quella dopo, grigia e spenta, con le caselle ancora misteriose (un cerchio col punto di domanda); quando fai una casella, la prossima si accende e il suo nome compare, con un suono; più su c'è un lucchetto, e il pezzo successivo si apre finendo la zona dove sei. In cima, in fondo alla barra, c'è il razzo di Tappo, che cresce di un pezzo a ogni zona (otto pezzi, dalla pedana ai motori accesi). Il tasto «🗺 Vedi tutta», in alto a destra, mostra il viaggio intero in una schermata (le zone ancora chiuse hanno il lucchetto); toccando una zona si torna lì. Ci sono anche dei suoni, che si spengono col tasto 🔊 in cima. Le caselle NON danno XP e non danno sats: sono la mappa, non un premio. Chi ha scelto «Non mostrarmi in classifica» non compare fra gli amici di nessuno.
 
-<!-- pezzo libro-152 | libro | sempre -->
+<!-- pezzo libro-153 | libro | sempre -->
 ## Libro · Parlare con una persona (5/5)
 
 La home di Natale (dall'8 dicembre 2026): dall'8 dicembre al 7 gennaio compreso la ₿ del marchio «₿arattolo», in alto nella home, ha il berretto di Babbo Natale, e nella testata (dietro il marchio e la barra «Cerca su Barattolo...») scende la neve a fiocchi. Dall'8 gennaio la home torna quella di sempre da sola, e l'anno dopo il Natale torna da solo nelle stesse date. Se nel telefono hai chiesto meno animazioni, o in «🌗 Aspetto» hai ridotto gli effetti, la neve non c'è e resta il berretto. È solo un addobbo: non cambia niente negli annunci, negli ordini o nel P2P. Se nelle REGOLAZIONI del pannello «Berretto e neve in home» è spenta, la home è quella di sempre anche a Natale.
@@ -4607,4 +4612,12 @@ pubblico: sì
 frase: Gli ordini P2P on-chain dicono se si ripubblicano: sulla card «🔁 Si ripubblica alla scadenza», nella pagina dell'ordine il tasto «Non ripubblicarlo più» e «🔗 Condividi», come su Lightning. E un ordine Barattozon on-chain in «Compra BTC» col «Sì» adesso si ripubblica davvero.
 dove: P2P → I miei scambi → il tuo ordine on-chain nel libro.
 leva: P2P_RIPUBBLICA (già accesa)
+pubblico: no
+
+<!-- pezzo novita-301 | novita -->
+## Novità · 2026-12-13 · payjoin-venditore
+
+frase: Vendi on-chain? Accendi «🔀 PayJoin per chi ti compra»: se chi compra paga con un wallet che lo sa fare (BlueWallet, Sparrow), nella sua transazione entra anche una moneta di Barattolo, e da fuori non si capisce chi ha pagato né quanto. Costa 1.000 sats a vendita, tolti da quello che ricevi, solo se il PayJoin va davvero in rete. Sennò paga normale e non ti togliamo niente.
+dove: Profilo → 📥 Come ricevi → «🔀 PayJoin per chi ti compra»; nell'ordine la riga «🔀 PayJoin fatto: −1.000 sats».
+leva: PAYJOIN_ATTIVO (spenta oggi in produzione: si riaccende sul VPS)
 pubblico: no

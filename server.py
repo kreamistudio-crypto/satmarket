@@ -72365,6 +72365,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # in Lightning (il cancello per me, il modo scelto, il minimo)
     profilo["onchain_ln"] = (onchain_ln_busta(user["id"])
                              if profilo["onchain"] else {"attivo": False})
+    # (13 dic 2026) la casella «🔀 PayJoin per chi ti compra»
+    profilo["onchain_payjoin"] = (onchain_payjoin_busta(user["id"])
+                                  if profilo["onchain"] else {"attivo": False})
     profilo["in_revisione"] = da_moderare
     profilo["doppioni_nostr"] = doppioni
     profilo["offerte_da_agire"] = da_agire
@@ -123040,6 +123043,10 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
                     and _onchain_modo_scelto(con, oc) != "onchain",
                     "cambio": _onchain_cambio_letto(oc),
                     "prezzo_sats": int(oc["prezzo_sats"]),
+                    # (13 dic 2026, payjoin-venditore) il PayJoin andato in
+                    # rete per chi vende con la casella: i sats tolti
+                    "payjoin_sats": int(_p2p_onchain_campo(
+                        oc, "quota_ricevente_sats", 0) or 0),
                 } if oc else None)
         finally:
             con.close()
@@ -140348,7 +140355,12 @@ def _onchain_prepara_ordini(con):
                       # carrello `annuncio_id` e' la prima riga (la foto, il
                       # modo d'incasso) e `quantita` e' 0: i pezzi li
                       # prenota `_riservati` riga per riga
-                      ("set_righe", "TEXT DEFAULT ''")):
+                      ("set_righe", "TEXT DEFAULT ''"),
+                      # 13 dic 2026, cantiere payjoin-venditore: i sats che
+                      # escono dalla parte di chi vende verso la quota di
+                      # Barattolo (`_onchain_incasso_sats`): il PayJoin
+                      # andato in rete per chi l'ha acceso. 0 = niente
+                      ("quota_ricevente_sats", "INTEGER DEFAULT 0")):
         if col not in gia:
             con.execute(f"ALTER TABLE onchain_ordini ADD COLUMN {col} {tipo}")
 
@@ -140749,6 +140761,9 @@ def _onchain_ordine_per(con, o, tg_id: int) -> dict:
                          if o["incasso_tipo"] else None),
         "quota_sats": o["quota_sats"] or 0,
         "quota_indirizzo": o["quota_indirizzo"] or "",
+        # (13 dic 2026, payjoin-venditore) i sats del PayJoin che escono
+        # dalla parte di chi vende: il telefono li toglie dall'incasso
+        "quota_ricevente_sats": int(_p2p_onchain_campo(o, "quota_ricevente_sats", 0) or 0),
         # le risposte alle domande del venditore NON escono da qui (6
         # nov 2026): si leggono solo da /api/orders/{id}/risposte
         "dettagli": {k: v for k, v in
@@ -140919,8 +140934,9 @@ async def onchain_controlla(oid: int) -> str:
 def _onchain_incasso_sats(o) -> int:
     """QUANTO ARRIVA ALL'INCASSO di un rilascio: il prezzo, meno la meta'
     della commissione di chi riceve sugli scambi P2P on-chain (16 nov 2026,
-    cantiere p2p-onchain-commissione). Una riga del mercatino quella
-    colonna non ce l'ha: il prezzo intero, come ieri. PURA."""
+    cantiere p2p-onchain-commissione). Nel mercatino la colonna c'e' dal
+    13 dic 2026 (payjoin-venditore): i sats del PayJoin pagato da chi
+    vende; 0, o una riga di prima senza colonna, = il prezzo intero. PURA."""
     return int(o["prezzo_sats"]) - int(
         _p2p_onchain_campo(o, "quota_ricevente_sats", 0) or 0)
 
@@ -141997,6 +142013,52 @@ async def onchain_incasso_modo(req: Request, x_tg_init_data: str = Header(""),
     return {"ok": True, "modo": modo, "ordini_aggiornati": len(riempiti)}
 
 
+@app.post("/api/onchain/payjoin")
+async def onchain_payjoin_casella(req: Request, x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """«🔀 PAYJOIN PER CHI TI COMPRA» (13 dic 2026, cantiere
+    payjoin-venditore): {acceso: bool}. Accesa, gli ordini on-chain nuovi
+    di chi vende offrono il PayJoin, e quando va in rete gli costa
+    `PAYJOIN_QUOTA_VENDITORE_SATS`. Vale per i link dati da qui in poi."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not onchain_ammesso(user["id"]) or not PAYJOIN_ATTIVO:
+        raise HTTPException(404, "Non esiste")
+    _frena("onchain_incasso", user["id"])
+    d = await leggi_json(req)
+    acceso = d.get("acceso")
+    if not isinstance(acceso, bool):
+        raise HTTPException(400, "Scelta sconosciuta")
+    con = _onchain_db_ordini()
+    try:
+        if acceso:
+            con.execute("INSERT OR IGNORE INTO payjoin_venditori(tg_id, creato)"
+                        " VALUES (?,?)", (user["id"], int(time.time())))
+        else:
+            con.execute("DELETE FROM payjoin_venditori WHERE tg_id=?",
+                        (user["id"],))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "acceso": acceso}
+
+
+def onchain_payjoin_busta(tg_id: int) -> dict:
+    """La busta di `/api/me` per la casella del PayJoin: c'e' (leva ed
+    embit), e' accesa, quanto costa."""
+    attivo = bool(PAYJOIN_ATTIVO and EMBIT)
+    acceso = False
+    if attivo:
+        con = _onchain_db_ordini()
+        try:
+            acceso = payjoin_venditore_acceso(con, tg_id)
+        except sqlite3.Error:
+            acceso = False
+        finally:
+            con.close()
+    return {"attivo": attivo, "acceso": acceso,
+            "sats": PAYJOIN_QUOTA_VENDITORE_SATS}
+
+
 async def _onchain_preventivo_cambio(sats: int) -> dict:
     """Il preventivo del cambio per `sats` nel 2-di-3, col primo fornitore."""
     f = swap_fornitori()[0]
@@ -142042,7 +142104,9 @@ async def onchain_cambio_preventivo(oid: int, x_tg_init_data: str = Header(""),
                         (user["id"],)).fetchone()
     finally:
         con.close()
-    p = await _onchain_preventivo_cambio(o["prezzo_sats"])
+    # (13 dic 2026) l'incasso, non il prezzo: il PayJoin pagato da chi
+    # vende ne toglie una parte
+    p = await _onchain_preventivo_cambio(_onchain_incasso_sats(o))
     return dict(p, modo=modo, ln_address=bool(u and (u["ln_address"] or "").strip()),
                 vita_incollata_s=ONCHAIN_CAMBIO_VITA_INCOLLATA_S,
                 vita_address_s=ONCHAIN_CAMBIO_VITA_ADDRESS_S)
@@ -142074,7 +142138,7 @@ async def onchain_cambio_fattura(oid: int, req: Request,
                         (user["id"],)).fetchone()
     finally:
         con.close()
-    if not 0 < sats < int(o["prezzo_sats"]):
+    if not 0 < sats < _onchain_incasso_sats(o):
         raise HTTPException(400, "Cifra della fattura fuori misura")
     ln = (u["ln_address"] if u else "") or ""
     if not ln.strip():
@@ -142145,7 +142209,7 @@ async def onchain_cambio_nasce(oid: int, req: Request,
     con = _onchain_db_ordini()
     try:
         o, ind = _onchain_da_sbloccare(con, oid, user["id"])
-        if not 0 < ricevi < mandi <= int(o["prezzo_sats"]):
+        if not 0 < ricevi < mandi <= _onchain_incasso_sats(o):
             raise HTTPException(400, "Le cifre dello swap non tornano col "
                                      "prezzo dell'ordine")
         valore = f"{o['id']}:{lockup}"
@@ -142326,8 +142390,10 @@ async def _onchain_riprendi_incassi():
 # mercatino e P2P), che arrivano su `/1/n` della sua chiave a una firma
 # (`onchain_incasso`), e i resti dei PayJoin di prima, su `/3/n` della
 # stessa chiave (`PAYJOIN_CATENA_RESTI`: `/0` sono le chiavi dei 2-di-3,
-# `/1` le quote, `/2/0` per le persone firma le destinazioni). Finche' la
-# quota e' 0 non ne nasce nessuna, e il link non porta `pj=`.
+# `/1` le quote, `/2/0` per le persone firma le destinazioni). Senza
+# nessuna moneta pronta il link non porta `pj=`. (13 dic 2026: le
+# commissioni del P2P on-chain sono quote anche loro, quindi le monete
+# nascono anche con la quota fissa del mercatino a 0, com'e' dal 9 dic.)
 # LA FIRMA. La chiave di Barattolo sta sul VPS dal 27 ott (vedi sopra):
 # fino a oggi firmava solo dopo una decisione scritta di un moderatore.
 # Qui firma DA SOLA, a richiesta di un wallet, e allora firma il meno
@@ -142350,13 +142416,25 @@ async def _onchain_riprendi_incassi():
 # come vuole il BIP78; quella della nostra uscita la paga Barattolo dalla
 # sua moneta, e mai piu' di `PAYJOIN_SPESA_MAX_SATS`: oltre, niente
 # PayJoin e il wallet trasmette l'originale da se'.
+# LO PAGA CHI VENDE, SE LO VUOLE (13 dic 2026, cantiere payjoin-venditore,
+# Andrea: «il venditore può chiedere di default il payjoin, in automatico
+# però gli si chiedono quei mille satoshi almeno per ripagarci»; eccezione
+# scritta alla regola ferrea 10). Il PayJoin si offre SOLO per chi vende
+# con la casella accesa (`payjoin_venditori`, spenta di serie); quando il
+# PayJoin va davvero in rete l'ordine prende `PAYJOIN_QUOTA_VENDITORE_SATS`
+# dalla parte di chi vende (`quota_ricevente_sats`, la stessa strada della
+# meta' di commissione del P2P on-chain) e li aggiunge alla quota di
+# Barattolo. Se il wallet di chi compra non lo sa fare, o va in rete
+# l'originale, non si toglie niente; col rimborso nemmeno. Con 1.000
+# sats che rientrano, la rete che Barattolo anticipa sale a 900.
 PAYJOIN_CORPO_MAX = 100_000        # byte di un originale in base64
 PAYJOIN_INGRESSI_MAX = 10          # piu' di cosi' non e' un acquisto da telefono
 PAYJOIN_USCITE_MAX = 20
 PAYJOIN_VB_INGRESSO = 68           # p2wpkh: 41 byte fuori dal witness, 108 dentro
 PAYJOIN_VB_USCITA = 31             # p2wpkh
 PAYJOIN_POLVERE = 330              # sotto, la nostra uscita p2wpkh non vale la rete
-PAYJOIN_SPESA_MAX_SATS = 500       # di tasca di Barattolo, per PayJoin
+PAYJOIN_SPESA_MAX_SATS = 900       # anticipati da Barattolo, per PayJoin (13 dic: era 500)
+PAYJOIN_QUOTA_VENDITORE_SATS = 1000  # tolti a chi vende, solo a PayJoin in rete
 PAYJOIN_ATTESA_ORIGINALE_S = 180   # poi l'originale va in rete da qui
 PAYJOIN_CATENA_QUOTE = 1
 PAYJOIN_CATENA_RESTI = 3
@@ -142423,6 +142501,24 @@ def _payjoin_prepara(con):
         controllata_il INTEGER DEFAULT 0,
         creato INTEGER NOT NULL,
         UNIQUE(xpub, catena, indice))""")
+    # (13 dic 2026, payjoin-venditore) chi vende che ha acceso la casella:
+    # una riga = acceso. E quanto il tentativo togliera' a chi vende se il
+    # PayJoin va in rete (fissato alla proposta: la casella spenta dopo
+    # non cambia un PayJoin gia' offerto e firmato)
+    con.execute("""CREATE TABLE IF NOT EXISTS payjoin_venditori(
+        tg_id INTEGER PRIMARY KEY,
+        creato INTEGER NOT NULL)""")
+    gia = {r[1] for r in con.execute("PRAGMA table_info(payjoin_tentativi)")}
+    if "quota_venditore_sats" not in gia:
+        con.execute("ALTER TABLE payjoin_tentativi ADD COLUMN "
+                    "quota_venditore_sats INTEGER DEFAULT 0")
+
+
+def payjoin_venditore_acceso(con, tg_id) -> bool:
+    """Chi vende ha acceso «🔀 PayJoin per chi ti compra»? `con` con le
+    tabelle del PayJoin gia' pronte."""
+    return bool(con.execute("SELECT 1 FROM payjoin_venditori WHERE tg_id=?",
+                            (int(tg_id),)).fetchone())
 
 
 def _payjoin_vsize(tx) -> int:
@@ -142660,8 +142756,9 @@ def _payjoin_monete_libere(con, xpub: str) -> list:
 def _payjoin_link(con, o) -> str:
     """La porta del PayJoin di un ordine per il link di chi paga, o ''
     (il link di ieri): leva accesa, embit, ordine ancora da pagare e mai
-    visto in rete, nessun tentativo fatto, la chiave che firma qui, e
-    almeno una moneta di Barattolo pronta."""
+    visto in rete, nessun tentativo fatto, la chiave che firma qui, chi
+    vende con la casella accesa (13 dic 2026), e almeno una moneta di
+    Barattolo pronta."""
     gettone = _p2p_onchain_campo(o, "payjoin_gettone", "")
     if (not PAYJOIN_ATTIVO or not EMBIT or not gettone
             or o["stato"] != "attesa" or int(o["visti_sats"] or 0)
@@ -142672,6 +142769,10 @@ def _payjoin_link(con, o) -> str:
     try:
         if con.execute("SELECT 1 FROM payjoin_tentativi WHERE onchain_id=?",
                        (int(o["id"]),)).fetchone():
+            return ""
+        # (13 dic 2026) solo per chi vende con la casella accesa: lo paga
+        # lui (la tabella che non c'e' ancora e' un no, qui sotto)
+        if not payjoin_venditore_acceso(con, o["venditore_id"]):
             return ""
         if not _payjoin_monete_libere(con, onchain_xpub_barattolo()[0]):
             return ""
@@ -142753,8 +142854,13 @@ async def payjoin_ricevi(gettone: str, corpo: str, parametri: dict) -> str:
             raise PayjoinNo("unavailable", f"ordine {o['id']} non piu' da pagare")
         gia = con.execute("SELECT * FROM payjoin_tentativi WHERE onchain_id=?",
                           (int(o["id"]),)).fetchone()
+        acceso = payjoin_venditore_acceso(con, o["venditore_id"])
     finally:
         con.close()
+    if not gia and not acceso:
+        # (13 dic 2026) lo paga chi vende: senza la sua casella niente
+        raise PayjoinNo("unavailable", f"ordine {o['id']}: chi vende non "
+                                       "ha acceso il PayJoin")
     orig = payjoin_leggi_originale(
         corpo, _sc.address_to_scriptpubkey(o["dove"]).data,
         int(o["importo_sats"]))
@@ -142863,10 +142969,11 @@ async def payjoin_ricevi(gettone: str, corpo: str, parametri: dict) -> str:
             con.execute(
                 "INSERT INTO payjoin_tentativi(onchain_id, originale_txid,"
                 " originale_hex, proposta, proposta_txid, moneta, resto,"
-                " spesa_sats, creato) VALUES (?,?,?,?,?,?,?,?,?)",
+                " spesa_sats, creato, quota_venditore_sats)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (int(o["id"]), orig["txid"], orig["hex"], fatta["psbt"],
                  fatta["txid"], moneta, resto_sc.address(_onchain_rete()),
-                 fatta["spesa"], adesso))
+                 fatta["spesa"], adesso, PAYJOIN_QUOTA_VENDITORE_SATS))
             con.executemany("INSERT OR IGNORE INTO payjoin_visti(punto, creato)"
                             " VALUES (?,?)", [(p, adesso) for p in orig["punti"]])
             con.execute(
@@ -142901,6 +143008,37 @@ def _payjoin_registra_quote(con, xb: str, adesso: int) -> None:
                 (PAYJOIN_CATENA_QUOTE, adesso, xb))
         except sqlite3.OperationalError:
             pass   # la tabella nasce col primo gesto: dove non c'e', niente
+
+
+def _payjoin_trattieni(con, t) -> int:
+    """IL PAYJOIN PAGATO DA CHI VENDE (13 dic 2026): il tentativo `t` e'
+    andato in rete, e l'ordine prende la sua `quota_venditore_sats` dalla
+    parte di chi vende — `quota_ricevente_sats`, e la stessa cifra sopra la
+    quota di Barattolo, sull'indirizzo `/1/n` delle quote (lo stesso della
+    quota fissa, se c'era). Una volta sola, e solo finche' nessuno ha
+    ancora proposto l'uscita: una proposta gia' firmata ha le sue cifre.
+    Dentro la transazione di chi chiama; torna i sats trattenuti."""
+    q = int(_campo_riga(t, "quota_venditore_sats", 0) or 0)
+    if q <= 0:
+        return 0
+    r = con.execute(
+        "SELECT o.id, o.quota_indirizzo, i.xpub_barattolo, i.numero_barattolo"
+        " FROM onchain_ordini o JOIN onchain_indirizzi i ON i.id=o.indirizzo_id"
+        " WHERE o.id=?", (int(t["onchain_id"]),)).fetchone()
+    if not r:
+        return 0
+    dove = r["quota_indirizzo"] or onchain_incasso(r["xpub_barattolo"],
+                                                   int(r["numero_barattolo"]))
+    cur = con.execute(
+        "UPDATE onchain_ordini SET quota_ricevente_sats=?,"
+        " quota_sats=COALESCE(quota_sats,0)+?, quota_indirizzo=?,"
+        " aggiornato=? WHERE id=? AND COALESCE(quota_ricevente_sats,0)=0"
+        " AND COALESCE(proposta_psbt,'')='' AND COALESCE(txid_uscita,'')=''",
+        (q, q, dove, int(time.time()), int(r["id"])))
+    if cur.rowcount:
+        print(f"🔀 PayJoin: ordine on-chain #{r['id']}, {_fmt_sats(q)} sats "
+              "dalla parte di chi vende (l'ha acceso lui)", flush=True)
+    return q if cur.rowcount else 0
 
 
 async def _payjoin_ronda() -> None:
@@ -142957,6 +143095,7 @@ async def _payjoin_ronda() -> None:
                 txid, vout = t["moneta"].split(":")
                 con.execute("UPDATE payjoin_monete SET stato='spesa' WHERE "
                             "txid=? AND vout=?", (txid, int(vout)))
+                _payjoin_trattieni(con, t)
             else:
                 # il resto di un PayJoin mai andato in rete non nascera'
                 con.execute("UPDATE payjoin_monete SET stato='mai' WHERE "

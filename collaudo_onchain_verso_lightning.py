@@ -138,6 +138,7 @@ def pezzi_pagina():
                       blocco("const ONCHAIN_RETI = {", "\n};\n"),
                       riga("const ONCHAIN_QUOTA_TETTO = "),
                       riga("const P2P_OC_META_MAX = "),
+                      riga("const PAYJOIN_QUOTA_VENDITORE_SATS = "),
                       riga("const ONCHAIN_POLVERE = "),
                       riga("const onchainCambi = {};")]
                      + [f(x) for x in firme])

@@ -199,7 +199,23 @@ def main():
     prova("...e il pannello delle leve lo dice", True,
           "monete pronte: 1" in SRV._payjoin_a_parole())
 
-    # ---- 2) il PayJoin ------------------------------------------------------
+    # ---- 2) la casella di chi vende (13 dic 2026, payjoin-venditore) -------
+    print("\n[la casella di chi vende: «🔀 PayJoin per chi ti compra»]")
+    come(888)
+    prova("nel Profilo di chi vende la casella c'e', spenta di serie, coi "
+          "1.000 sats", {"attivo": True, "acceso": False, "sats": 1000},
+          c.get("/api/me").json()["onchain_payjoin"])
+    nessuna = compra(annunci[5])
+    prova("casella spenta: niente pj=, anche con una moneta pronta", "",
+          nessuna["payjoin"])
+    come(888)
+    prova("chi vende la accende (e una scelta storta e' un 400)",
+          (200, True, 400),
+          (c.post("/api/onchain/payjoin", json={"acceso": True}).status_code,
+           c.get("/api/me").json()["onchain_payjoin"]["acceso"],
+           c.post("/api/onchain/payjoin", json={"acceso": "si"}).status_code))
+
+    # ---- 3) il PayJoin ------------------------------------------------------
     print("\n[il PayJoin: il link, l'originale, la proposta, la firma]")
     b = compra(annunci[1])
     gettone = b["payjoin"].rsplit("/", 1)[-1]
@@ -241,6 +257,21 @@ def main():
         return c.post(f"/api/payjoin/{g}{query}", content=q.to_string(),
                       headers={"Content-Type": "text/plain"})
 
+    # la porta guarda la casella ADESSO: spenta, nessuna proposta (e niente
+    # scritto: riaccesa, lo stesso ordine si puo' ancora fare)
+    come(888)
+    c.post("/api/onchain/payjoin", json={"acceso": False})
+    g0 = sql("SELECT payjoin_gettone FROM onchain_ordini WHERE id=?",
+             nessuna["id"])[0][0]
+    escrow0 = script.address_to_scriptpubkey(nessuna["indirizzo"]["indirizzo"])
+    prova("casella spenta: la porta dice unavailable, anche per l'ordine che "
+          "aveva il link, e non scrive nessun tentativo", (503, 503, 0),
+          (bussa(g0, originale(6, verso=escrow0,
+                               importo=nessuna["importo_sats"])).status_code,
+           bussa(gettone, originale(1)).status_code,
+           len(sql("SELECT * FROM payjoin_tentativi"))))
+    come(888)
+    c.post("/api/onchain/payjoin", json={"acceso": True})
     q = originale(1)
     r = bussa(gettone, q)
     prova("la porta risponde 200, testo, col CORS aperto", (200, True, "*"),
@@ -284,7 +315,7 @@ def main():
     prova("...e il link di questo ordine non porta piu' pj=", "",
           ordine(999, b["id"])["payjoin"])
 
-    # ---- 3) i no -------------------------------------------------------------
+    # ---- 4) i no -------------------------------------------------------------
     print("\n[i no della porta]")
     d = compra(annunci[2])
     prova("la moneta e' impegnata nel tentativo aperto: il prossimo ordine "
@@ -303,7 +334,7 @@ def main():
            bussa(gettone, q, "?v=2").json()["errorCode"],
            bussa(gettone, q, "?v=2").json()["supported"]))
 
-    # ---- 4) l'originale trasmessa da Barattolo -----------------------------
+    # ---- 5) l'originale trasmessa da Barattolo -----------------------------
     print("\n[il PayJoin non arriva: l'originale la trasmette Barattolo]")
     ronda()
     prova("prima dei tre minuti la ronda non trasmette niente", ([], "proposta"),
@@ -322,7 +353,7 @@ def main():
     prova("...e la moneta di Barattolo e' di nuovo libera: l'ordine aperto "
           "riporta pj=", True, d["payjoin"].startswith("https://"))
 
-    # ---- 5) il PayJoin che va in rete --------------------------------------
+    # ---- 6) il PayJoin che va in rete --------------------------------------
     print("\n[il PayJoin che va in rete, e il suo resto]")
     g2 = d["payjoin"].rsplit("/", 1)[-1]
     escrow_d = script.address_to_scriptpubkey(d["indirizzo"]["indirizzo"])
@@ -348,6 +379,17 @@ def main():
           "di Barattolo spesa", ("payjoin", "spesa"),
           (sql("SELECT esito FROM payjoin_tentativi WHERE id=?", t3["id"])[0]["esito"],
            sql("SELECT stato FROM payjoin_monete WHERE catena=1")[0]["stato"]))
+    dv = ordine(888, d["id"])
+    prova("...e lo paga chi vende: 1.000 sats dalla sua parte, sopra la quota "
+          "fissa di Barattolo, sullo stesso indirizzo (13 dic 2026)",
+          (1000, 2000, d["quota_indirizzo"]),
+          (dv["quota_ricevente_sats"], dv["quota_sats"], dv["quota_indirizzo"]))
+    ronda()
+    prova("...una volta sola (la ronda ripassa)", (1000, 2000),
+          (lambda x: (x["quota_ricevente_sats"], x["quota_sats"]))(ordine(888, d["id"])))
+    prova("l'ordine col PayJoin mai andato in rete (l'originale) non toglie "
+          "niente a chi vende", (0, 1000),
+          (lambda x: (x["quota_ricevente_sats"], x["quota_sats"]))(ordine(888, b["id"])))
     resto = sql("SELECT * FROM payjoin_monete WHERE catena=3 AND stato='attesa'")[0]
     prova("...nessuna moneta pronta: il prossimo ordine non porta pj=", "",
           compra(annunci[3])["payjoin"])
@@ -376,7 +418,7 @@ def main():
     prova("l'ordine pagato col PayJoin e' pagato come sempre", "pagato",
           c.post(f"/api/onchain/ordini/{d['id']}/controlla").json()["stato"])
 
-    # ---- 6) la leva ------------------------------------------------------------
+    # ---- 7) la leva ------------------------------------------------------------
     print("\n[la leva d'emergenza]")
     e = compra(annunci[4])
     prova("con la moneta di nuovo pronta, il link porta pj=", True,

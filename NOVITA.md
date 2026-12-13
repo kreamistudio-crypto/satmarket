@@ -1840,3 +1840,9 @@ frase: Gli ordini P2P on-chain dicono se si ripubblicano: sulla card «🔁 Si r
 dove: P2P → I miei scambi → il tuo ordine on-chain nel libro.
 leva: P2P_RIPUBBLICA (già accesa)
 pubblico: no
+
+## 2026-12-13 · payjoin-venditore
+frase: Vendi on-chain? Accendi «🔀 PayJoin per chi ti compra»: se chi compra paga con un wallet che lo sa fare (BlueWallet, Sparrow), nella sua transazione entra anche una moneta di Barattolo, e da fuori non si capisce chi ha pagato né quanto. Costa 1.000 sats a vendita, tolti da quello che ricevi, solo se il PayJoin va davvero in rete. Sennò paga normale e non ti togliamo niente.
+dove: Profilo → 📥 Come ricevi → «🔀 PayJoin per chi ti compra»; nell'ordine la riga «🔀 PayJoin fatto: −1.000 sats».
+leva: PAYJOIN_ATTIVO (spenta oggi in produzione: si riaccende sul VPS)
+pubblico: no

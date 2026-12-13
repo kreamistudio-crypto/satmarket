@@ -25071,6 +25071,7 @@ let myOnchainIncasso = '';   // dove ricevo on-chain: '' | 'indirizzo' | 'xpub' 
 let myOnchainIncassoVista = '';  // ...e il suo inizio e la sua fine (23 nov 2026)
 /* come ricevo quando vendo on-chain (28 ott 2026): {attivo, modo, minimo} */
 let myOnchainLn = {attivo: false};
+let myOnchainPayjoin = {attivo: false};   // (13 dic 2026, payjoin-venditore)
 /* Ha premuto Avvia per entrare dal bot (19 ott 2026, ENTRA DAL BOT):
    gli avvisi in chat gli arrivano, e su onion il banner glielo dice
    invece di «non si possono attivare». Da /api/me, `bot_avviato`. */
@@ -66124,6 +66125,10 @@ function pannelloOnchainOrdine(o, s){
      server, `grosso_ln_tolto`; il resto della pagina segue `modo_venditore`) */
   const grossoNota = o.role === 'seller' && oc.grosso_ln_tolto
     ? ' <b>Cifra grossa: ricevi on-chain</b>, anche se avevi scelto Lightning: con cifre così il Lightning spesso non passa.' : '';
+  /* (13 dic 2026, payjoin-venditore) il PayJoin andato in rete per chi
+     vende con la casella accesa: lo vede chi lo paga */
+  const pjNota = o.role === 'seller' && Number(oc.payjoin_sats) > 0
+    ? ` 🔀 PayJoin fatto: −${fmt(Number(oc.payjoin_sats))} sats.` : '';
   let cambio = '';
   if (senzaDove && allaFine && !p && !oc.txid_uscita) {
     dove = oc.rilascio_chiesto
@@ -66145,7 +66150,7 @@ function pannelloOnchainOrdine(o, s){
   const fatto = (oc.indirizzo && oc.indirizzo.indirizzo)
     ? onchainComeEFatto(Object.assign({}, oc, {ruolo: o.role === 'buyer' ? 'compratore' : o.role === 'seller' ? 'venditore' : ''}), {})
     : '';
-  return `<div class="trust-note">${P2P_OC_MONETA}<span>${riga ? riga + '<br>' : ''}Pagato <b>on-chain</b>, in un 2-di-3: tu, l'altra parte e Barattolo.${grossoNota}${dove}${tx}</span></div>${cambio}${fatto}${gesto}`;
+  return `<div class="trust-note">${P2P_OC_MONETA}<span>${riga ? riga + '<br>' : ''}Pagato <b>on-chain</b>, in un 2-di-3: tu, l'altra parte e Barattolo.${grossoNota}${pjNota}${dove}${tx}</span></div>${cambio}${fatto}${gesto}`;
 }
 
 async function annullaOrdine(){
@@ -87871,10 +87876,46 @@ function renderIncassoOnchainProfilo(){
    disegna `renderSwapAutoProfilo`, quella on-chain si disegna qui; il
    cassetto c'e' se almeno una delle due c'e', mai in DEMO */
 function renderComeRicevi(){
-  if (el('onchainModoProfilo')) el('onchainModoProfilo').innerHTML = DEMO ? '' : onchainModoBlocco();
+  if (el('onchainModoProfilo')) el('onchainModoProfilo').innerHTML = DEMO ? '' : onchainModoBlocco() + onchainPayjoinBlocco();
   const acc = el('accComeRicevi');
   if (acc) acc.style.display = (!DEMO && (swapAutoAcceso()
-    || !!(typeof myOnchainLn !== 'undefined' && myOnchainLn && myOnchainLn.attivo))) ? '' : 'none';
+    || !!(typeof myOnchainLn !== 'undefined' && myOnchainLn && myOnchainLn.attivo)
+    || !!(typeof myOnchainPayjoin !== 'undefined' && myOnchainPayjoin && myOnchainPayjoin.attivo))) ? '' : 'none';
+}
+
+/* 🔀 PAYJOIN PER CHI TI COMPRA (13 dic 2026, cantiere payjoin-venditore,
+   Andrea: «il venditore può chiedere di default il payjoin… gli si
+   chiedono quei mille satoshi»; testi approvati da Andrea). Spenta di
+   serie: costa sats a chi vende. Accesa, chi compra on-chain trova il
+   PayJoin nel link, e se il suo wallet lo fa davvero chi vende lascia
+   `sats` a Barattolo al rilascio. Si vede solo a leva accesa. */
+function onchainPayjoinBlocco(){
+  const pj = (typeof myOnchainPayjoin !== 'undefined' && myOnchainPayjoin) || {};
+  if (!pj.attivo) return '';
+  const sats = fmt(Number(pj.sats) || PAYJOIN_QUOTA_VENDITORE_SATS);
+  return `<div class="payout"><h4>🔀 PayJoin per chi ti compra</h4>
+    <label class="filtro-check"><input type="checkbox" id="onchainPayjoinInp"${pj.acceso ? ' checked' : ''}
+      onchange="onchainPayjoinScegli(this)"> Accendi il PayJoin (${sats} sats a vendita)</label>
+    <div class="hint">Più privacy per te e per chi ti paga: nella sua transazione entra anche una moneta di Barattolo, così da fuori non si capisce chi ha pagato né quanto.
+      Costa ${sats} sats, tolti da quello che ricevi, e solo quando il wallet di chi compra lo sa fare (per esempio BlueWallet o Sparrow).
+      Se non lo sa fare, paga normale e non ti togliamo niente.</div></div>`;
+}
+async function onchainPayjoinScegli(inp){
+  haptic();
+  const acceso = !!inp.checked;
+  inp.disabled = true;
+  try {
+    const r = await fetch(`${API_BASE}/onchain/payjoin`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({acceso})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'non salvato');
+    myOnchainPayjoin.acceso = acceso;
+    toast(acceso ? '🔀 PayJoin acceso' : '🔀 PayJoin spento', 4000);
+  } catch(e) {
+    inp.checked = !acceso;
+    toast('⚠️ ' + (e.message || 'errore'), 6000);
+  } finally { inp.disabled = false; }
 }
 
 /* ============ IL WALLET DI BARATTOLO NEL PROFILO (29 ott 2026,
@@ -89210,8 +89251,14 @@ const ONCHAIN_QUOTA_TETTO = 5000;   // come ONCHAIN_QUOTA_TETTO del server
    puo' superare il 2,5% — ma mai 546, e le due insieme mai oltre il
    doppio del 2,5% o 546. */
 const P2P_OC_META_MAX = 0.025;
+/* IL PAYJOIN PAGATO DA CHI VENDE (13 dic 2026, cantiere payjoin-venditore):
+   nel mercatino chi vende con «🔀 PayJoin per chi ti compra» acceso lascia
+   questi sats a Barattolo quando il PayJoin va in rete
+   (`quota_ricevente_sats`). Il tetto che il telefono rilegge prima di
+   firmare: mai di piu', come PAYJOIN_QUOTA_VENDITORE_SATS del server. */
+const PAYJOIN_QUOTA_VENDITORE_SATS = 1000;
 /* quanto arriva all'incasso di un rilascio: il prezzo, meno la meta' di
-   chi riceve (zero nel mercatino). PURA */
+   chi riceve (nel mercatino: il PayJoin pagato da chi vende, o zero). PURA */
 function onchainIncassoSats(o){
   return Number(o.prezzo_sats) - (Number(o.quota_ricevente_sats) || 0);
 }
@@ -89220,7 +89267,10 @@ function onchainIncassoSats(o){
 function onchainQuotaStorta(o){
   const quota = Number(o.quota_sats) || 0;
   const ric = Number(o.quota_ricevente_sats) || 0;
-  if (!o.rotta) return (quota > ONCHAIN_QUOTA_TETTO || ric) ? 'la quota di Barattolo supera il tetto' : '';
+  /* mercatino: la quota fissa nel suo tetto, e la parte di chi vende solo
+     quella del PayJoin (13 dic 2026), mai oltre */
+  if (!o.rotta) return (ric < 0 || ric > PAYJOIN_QUOTA_VENDITORE_SATS || ric > quota
+                        || quota - ric > ONCHAIN_QUOTA_TETTO) ? 'la quota di Barattolo supera il tetto' : '';
   const meta = Math.ceil(Number(o.prezzo_sats) * P2P_OC_META_MAX);
   const tetto = Math.max(meta, 546);
   if (ric < 0 || ric > quota || ric > tetto || quota - ric > tetto || quota > Math.max(2 * meta, 546))
@@ -149389,6 +149439,8 @@ async function avvia(){
     myOnchainIncasso = me.onchain_incasso || '';
     myOnchainIncassoVista = me.onchain_incasso_vista || '';
     myOnchainLn = me.onchain_ln || {attivo: false};
+    /* (13 dic 2026) la casella «🔀 PayJoin per chi ti compra» */
+    myOnchainPayjoin = me.onchain_payjoin || {attivo: false};
     /* le co-firme on-chain che aspettano me partono da sole (tappa 3) */
     if (myOnchain) setTimeout(onchainCofirmeInSottofondo, 3000);
     /* ...e l'on-chain si accende da solo (27 ott 2026) */
