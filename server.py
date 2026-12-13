@@ -35132,6 +35132,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/influencer": comando_influencer,
           "/subito": comando_subito,
           "/digitale": comando_digitale,
+          "/gruppo": comando_gruppo,
           "/salvadanaio": comando_salvadanaio,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
@@ -35746,6 +35747,8 @@ async def gestisci_update(update: dict):
         return await comando_subito(mittente, testo)
     if testo.split()[0] == "/digitale":
         return await comando_digitale(mittente, testo)
+    if testo.split()[0] == "/gruppo":
+        return await comando_gruppo(mittente, testo)
     if testo.split()[0] == "/salvadanaio":
         return await comando_salvadanaio(mittente, testo)
     if testo.split()[0] == "/avvisi":
@@ -51325,6 +51328,17 @@ def _leve_stato():
                          "la sua pagina, e i suoi annunci stanno solo lì",
                   spento="il Market di sempre, con tutte le categorie e "
                          "senza linguette"),
+            # GLI ORDINI DI GRUPPO (13 dic 2026): le prenotazioni
+            # raccolte da un negozio abilitato con /gruppo
+            _leva("Gli ordini di gruppo", "ORDINI_GRUPPO_ATTIVO",
+                  ORDINI_GRUPPO_ATTIVO,
+                  acceso="i negozi abilitati con /gruppo aprono ordini di "
+                         "gruppo: si prenota senza pagare e, se si parte, "
+                         "si paga entro 48 ore",
+                  spento="nessun ordine di gruppo nuovo né prenotazioni; "
+                         "quelli già partiti finiscono la loro strada"),
+            _leva("Ore per pagare un ordine di gruppo", "GRUPPO_ORE_PAGARE",
+                  GRUPPO_ORE_PAGARE),
             # PRESTOLO (13 dic 2026): il prestito dei libri in sats
             _leva("Prestolo, il prestito dei libri", "PRESTOLO_ATTIVO",
                   PRESTOLO_ATTIVO,
@@ -62042,8 +62056,9 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
     # dipende anche dal paese di casa del venditore.
     paese = _paese_da_payload(d)
     con = db()
-    a = con.execute("SELECT * FROM annunci WHERE id=? AND stato='attivo'",
-                    (d.get("annuncio_id"),)).fetchone()
+    # la porta della cassa: l'annuncio attivo, o quello privato di un
+    # ordine di gruppo per chi l'ha prenotato (13 dic 2026)
+    a = annuncio_in_cassa(con, d.get("annuncio_id"), user["id"])
     if not a:
         con.close()
         raise HTTPException(404, "Annuncio non disponibile")
@@ -64395,8 +64410,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # dipende anche dal paese di casa del venditore.
     paese = _paese_da_payload(d)
     con = db()
-    a = con.execute("SELECT * FROM annunci WHERE id=? AND stato='attivo'",
-                    (d["annuncio_id"],)).fetchone()
+    # la porta della cassa (13 dic 2026, ordini di gruppo): vedi
+    # `annuncio_in_cassa`, la stessa del preventivo
+    a = annuncio_in_cassa(con, d["annuncio_id"], user["id"])
     if not a:
         raise HTTPException(404, "Annuncio non disponibile")
     if a["venditore_id"] == user["id"]:
@@ -65419,7 +65435,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # scaduta — committa e solleva subito).
     fresco = con.execute("SELECT stato, quantita FROM annunci WHERE id=?",
                          (a["id"],)).fetchone()
-    if (not fresco or fresco["stato"] != "attivo"
+    # (l'annuncio di un ordine di gruppo resta 'gruppo': la porta l'ha
+    # gia' aperto solo a chi l'ha prenotato)
+    if (not fresco or fresco["stato"] != a["stato"]
             or richiesti > fresco["quantita"] - _riservati(con, a["id"])):
         con.close()
         raise HTTPException(409, "Qualcun altro ti ha preceduto su questo "
@@ -65950,9 +65968,14 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     con = db()
     righe = _righe_ordine(con, o)
     for r in righe:
-        a = con.execute("SELECT stato FROM annunci WHERE id=?",
+        a = con.execute("SELECT * FROM annunci WHERE id=?",
                         (r["annuncio_id"],)).fetchone()
-        if not a or a["stato"] != "attivo":
+        # l'ordine di gruppo (13 dic 2026): la stessa porta della cassa,
+        # solo a chi l'ha prenotato e nelle sue 48 ore
+        gruppo_ok = bool(a and a["stato"] == "gruppo" and globals().get(
+            "annuncio_in_cassa", lambda *_: None)(
+                con, r["annuncio_id"], user["id"]))
+        if not a or (a["stato"] != "attivo" and not gruppo_ok):
             con.close()
             raise HTTPException(409, f"«{r['titolo']}» non è più in "
                                      f"vendita: la fattura non si può "
@@ -66398,7 +66421,7 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         con.execute("UPDATE annunci SET quantita=MAX(quantita-?,0) "
                     "WHERE id=?", (r["quantita"], r["annuncio_id"]))
         a = con.execute("SELECT contatto_nostr, titolo, quantita, "
-                        "taglia_pacco FROM annunci WHERE id=?",
+                        "taglia_pacco, stato FROM annunci WHERE id=?",
                         (r["annuncio_id"],)).fetchone()
         taglie.append((a["taglia_pacco"] if a else "", r["quantita"]))
         # L'esaurimento: solo quando l'ULTIMO pezzo se ne va
@@ -66407,7 +66430,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         # niente ✅ sul canale e le trattative altrui restano VIVE:
         # c'e' ancora da comprare. Nel set si giudica riga per
         # riga: la vendita di un pezzo non spegne gli altri.
-        if not a or a["quantita"] <= 0:
+        # (l'annuncio privato di un ordine di gruppo resta 'gruppo':
+        # pagato, scende a 0 pezzi e non si ricompra, ma non finisce fra
+        # gli esauriti del negozio, da dove «Ricarica» lo rimetterebbe
+        # in vetrina — 13 dic 2026)
+        if (not a or a["quantita"] <= 0) and not (
+                a and a["stato"] == "gruppo"):
             con.execute("UPDATE annunci SET stato='venduto' WHERE id=?",
                         (r["annuncio_id"],))
             esauriti.append({"annuncio_id": r["annuncio_id"],
@@ -121138,9 +121166,11 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
             # fattura incollata, la conterebbe due volte.
             if not annullo:
                 for r in righe:
+                    # (l'ordine di gruppo resta 'gruppo': mai in vetrina)
                     con.execute("UPDATE annunci SET quantita=quantita+?, "
                                 "quantita_max=MAX(quantita_max,quantita+?), "
-                                "stato='attivo' WHERE id=?",
+                                "stato=CASE WHEN stato='gruppo' THEN "
+                                "'gruppo' ELSE 'attivo' END WHERE id=?",
                                 (r["quantita"], r["quantita"], r["annuncio_id"]))
                 # IL REGISTRO VA RIMESSO IN PARI, o la vendita rimborsata
                 # continuerebbe a sottrarre un pezzo fantasma A OGNI GIRO,
@@ -122914,6 +122944,1558 @@ async def avviso_prestolo():
     asyncio.create_task(_giro())
 
 
+# ======================================================================
+# GLI ORDINI DI GRUPPO (13 dic 2026, cantiere ordini-gruppo; la richiesta
+# di Luca, negozio «Un tempo per te», girata da Andrea)
+# ======================================================================
+# Due volte l'anno Luca ordina frutta secca, semi e cacao da un fornitore
+# che vuole un minimo di 3.000 €: raccoglie le prenotazioni per un mese,
+# il fornitore manda un bancale solo, e lui divide e consegna (a mano in
+# cinque paesi, o con Poste). Andrea: farlo su Barattolo, e per OGNI
+# negozio e ogni merce — soglia, durata, tetto e consegna li sceglie chi
+# vende. Piano e testi approvati il 13 dic (file piano-e-testi.md nella
+# cartella del progetto); il perche' di ogni pezzo: CANTIERI, «Gli ordini
+# di gruppo».
+#
+# LA FORMA, in quattro tempi:
+#   aperto     si PRENOTA e non si paga niente. La barra somma le
+#              prenotazioni e la quota «già prenotata fuori da
+#              Barattolo» (il B&B di Luca, i GAS), che chi vende puo'
+#              ritoccare quando vuole. Un TETTO (kg e/o €) chiude da
+#              solo: chi arriva tardi resta fuori, il bancale non sfora.
+#   chiuso     alla data, al tetto o con «⏹ Chiudi adesso»: decide chi
+#              vende, «🚀 Si parte» (anche sotto la soglia: i GAS fuori
+#              possono bastare) o «✕ Non parte» (nessuno ha pagato
+#              niente, non c'e' niente da rimborsare).
+#   parte      48 ore per pagare. Ogni prenotazione diventa UN ANNUNCIO
+#              PRIVATO (stato 'gruppo') col suo prezzo in euro, la sua
+#              consegna e il suo costo di spedizione, che SOLO chi ha
+#              prenotato puo' comprare: si paga dalla cassa di sempre,
+#              con ogni metodo (Lightning, on-chain, $₿aratto), e da li'
+#              e' un ordine del mercatino come gli altri, col deposito di
+#              garanzia fino al ritiro o alla consegna. Nessun aggancio
+#              nei conti di `compra`: il prezzo e' quello dell'annuncio.
+#              Chi non paga in tempo resta fuori, e chi vende vede il
+#              segno «non ha pagato»; dalla SECONDA volta quella persona
+#              non prenota piu' gli ordini di gruppo di quel negozio.
+#   arrivato   «📦 La merce è arrivata»: fino a quel gesto gli ordini
+#              pagati non ricevono i solleciti del ritiro (il bancale
+#              viaggia per settimane, e un «conferma il ritiro» al terzo
+#              giorno sarebbe una bugia).
+#
+# PERCHE' NON SI PAGA SUBITO, IN SOSPESO (la prima proposta): una fattura
+# in sospeso del mercatino regge al massimo 20 ore (HOLD_ORE_MAX), un
+# pagamento in euro di $₿aratto non torna indietro da solo, e migliaia di
+# euro fermi due giorni nei canali del nodo sono un peso. Prima si decide
+# se si parte, poi si paga: nessun rimborso da fare, mai.
+#
+# PERCHE' I PRODOTTI NON SONO ANNUNCI: un listino del fornitore ha cento
+# righe senza foto (e un annuncio la vuole), e quelle righe non si
+# vendono da sole: vivono solo dentro l'ordine di gruppo. Stanno nella
+# loro tabella, coi pesi e l'origine.
+
+# LA LEVA: accesa di serie (regola delle leve nuove, 14 nov 2026). Spenta,
+# nessuno apre un ordine di gruppo ne' prenota; quelli gia' partiti
+# finiscono la loro strada (le 48 ore, i pagamenti, la consegna).
+try:
+    from config import ORDINI_GRUPPO_ATTIVO
+    if not isinstance(ORDINI_GRUPPO_ATTIVO, bool):
+        print("[gruppo] ORDINI_GRUPPO_ATTIVO non e' True/False: resta acceso")
+    ORDINI_GRUPPO_ATTIVO = ORDINI_GRUPPO_ATTIVO is not False
+except ImportError:
+    ORDINI_GRUPPO_ATTIVO = True
+# le ore per pagare dopo «Si parte» (piano approvato: 48)
+try:
+    from config import GRUPPO_ORE_PAGARE
+    GRUPPO_ORE_PAGARE = min(168, max(12, int(GRUPPO_ORE_PAGARE)))
+except (ImportError, TypeError, ValueError):
+    GRUPPO_ORE_PAGARE = 48
+GRUPPO_GIORNI_MIN, GRUPPO_GIORNI_MAX = 3, 90
+GRUPPO_PROMEMORIA_ORE = 12          # «⏳ Ultime 12 ore per pagare»
+# una fattura nata prima della fine delle 48 ore puo' arrivare pagata
+# poco dopo: la prenotazione si chiude «non pagata» solo passata questa
+# coda (le fatture del mercatino vivono 15 minuti; un'ora e' larga)
+GRUPPO_CODA_FATTURE_S = 3600
+GRUPPO_MANCATI_BLOCCO = 2           # dalla seconda volta, niente prenotazioni
+GRUPPO_PRODOTTI_MAX = 300
+GRUPPO_RIGHE_MAX = 100              # prodotti diversi in una prenotazione
+GRUPPO_PEZZI_MAX = 999
+GRUPPO_PUNTI_MAX = 10
+GRUPPO_FASCE_MAX = 10
+GRUPPO_TITOLO_MAX = 80
+GRUPPO_DESCRIZIONE_MAX = 1000
+GRUPPO_LISTINO_MAX_BYTE = 2_000_000
+GRUPPO_EURO_MAX = 100_000.0         # un tetto di buon senso sulle cifre
+GRUPPO_GIORNI_SPEDIZIONE = 30       # «Spedisce entro 30 giorni» (piano)
+GRUPPO_CATEGORIA = "Altro"          # generico: ogni merce, non solo cibo
+GRUPPO_STATI = ("aperto", "chiuso", "parte", "pagamenti_chiusi",
+                "arrivato", "non_parte")
+GRUPPO_QUOTE_VIVE = ("prenotata", "da_pagare", "pagata")
+# gli ordini di un annuncio del gruppo che dicono «la parte e' pagata»
+GRUPPO_ORDINE_PAGATO = ("locked", "shipped", "delivered", "confirmed",
+                        "released", "dispute", "return_pending",
+                        "return_shipped", "refund", "refunded")
+
+MSG_GRUPPO_SPENTO = ("Gli ordini di gruppo sono in pausa: riprova più "
+                     "tardi")
+MSG_GRUPPO_NON_ABILITATO = ("Gli ordini di gruppo si aprono solo nei negozi "
+                            "abilitati: chiedi allo staff di Barattolo")
+MSG_GRUPPO_BLOCCATO = ("Non puoi più prenotare gli ordini di gruppo di "
+                       "questo negozio: due prenotazioni non pagate")
+
+
+def _tabelle_gruppo(con) -> None:
+    """Le tabelle, idempotenti (le chiama init_db)."""
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS gruppi("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, venditore_id INTEGER, "
+        "titolo TEXT DEFAULT '', descrizione TEXT DEFAULT '', "
+        "creato INTEGER DEFAULT 0, chiude_il INTEGER DEFAULT 0, "
+        "soglia_eur REAL DEFAULT 0, tetto_kg REAL DEFAULT 0, "
+        "tetto_eur REAL DEFAULT 0, fuori_eur REAL DEFAULT 0, "
+        "punti TEXT DEFAULT '[]', sped TEXT DEFAULT '{}', "
+        "foto TEXT DEFAULT '', stato TEXT DEFAULT 'aperto', "
+        "chiuso_il INTEGER DEFAULT 0, chiuso_perche TEXT DEFAULT '', "
+        "parte_il INTEGER DEFAULT 0, paga_entro INTEGER DEFAULT 0, "
+        "promemoria_il INTEGER DEFAULT 0, pagamenti_chiusi_il INTEGER "
+        "DEFAULT 0, arrivato_il INTEGER DEFAULT 0, "
+        "aggiornato INTEGER DEFAULT 0)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_gruppi_venditore "
+                "ON gruppi(venditore_id, stato)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS gruppo_prodotti("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, gruppo_id INTEGER, "
+        "nome TEXT DEFAULT '', formato TEXT DEFAULT '', "
+        "prezzo_eur REAL DEFAULT 0, peso_g INTEGER DEFAULT 0, "
+        "note TEXT DEFAULT '', origine TEXT DEFAULT '', "
+        "posto INTEGER DEFAULT 0)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_gruppo_prodotti "
+                "ON gruppo_prodotti(gruppo_id)")
+    # UNA prenotazione per persona e per ordine di gruppo: si ritocca,
+    # non se ne fa una seconda. `annuncio_id` e' l'annuncio privato che
+    # nasce a «Si parte», e lega la quota all'ordine che la paga.
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS gruppo_quote("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, gruppo_id INTEGER, "
+        "compratore_id INTEGER, righe TEXT DEFAULT '[]', "
+        "totale_eur REAL DEFAULT 0, peso_g INTEGER DEFAULT 0, "
+        "consegna TEXT DEFAULT '', punto TEXT DEFAULT '', "
+        "sped_eur REAL DEFAULT 0, stato TEXT DEFAULT 'prenotata', "
+        "annuncio_id INTEGER DEFAULT 0, avvisata INTEGER DEFAULT 0, "
+        "creato INTEGER DEFAULT 0, aggiornato INTEGER DEFAULT 0, "
+        "UNIQUE(gruppo_id, compratore_id))")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_gruppo_quote_annuncio "
+                "ON gruppo_quote(annuncio_id)")
+    con.execute("CREATE TABLE IF NOT EXISTS gruppo_attese("
+                "venditore_id INTEGER, tg_id INTEGER, creato INTEGER, "
+                "PRIMARY KEY(venditore_id, tg_id))")
+    for colonna in ("gruppo_sbloccato_il", "gruppo_sbloccato_da"):
+        try:
+            con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna} "
+                        "INTEGER DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+
+
+# LE TABELLE NASCONO QUI, all'avvio, e non in init_db: init_db gira
+# molte migliaia di righe piu' su, prima che questa funzione esista.
+# Idempotente come le sue sorelle (IF NOT EXISTS, ALTER che tace).
+def _prepara_tabelle_gruppo() -> None:
+    con = db()
+    try:
+        _tabelle_gruppo(con)
+        con.commit()
+    finally:
+        con.close()
+
+
+_prepara_tabelle_gruppo()
+
+
+# ── I GIUDICI PURI ─────────────────────────────────────────────────────
+_PESO_NEL_NOME = re.compile(
+    r"(?<![\w.,])(\d{1,4}(?:[.,]\d{1,3})?)\s*(kg|g|gr|grammi|chili|l|ml|cl)"
+    r"(?![\w])", re.I)
+
+
+def peso_dal_nome(testo) -> tuple:
+    """PURA: (nome senza il peso, formato, grammi) da una riga di
+    listino: «Albicocche secche crude 3kg» → («Albicocche secche crude»,
+    «3kg», 3000). Il PRIMO peso scritto vince; un litro vale un chilo
+    (l'acqua: per una spedizione basta). Senza peso: (nome, '', 0)."""
+    s = " ".join(str(testo or "").split())
+    m = _PESO_NEL_NOME.search(s)
+    if not m:
+        return s, "", 0
+    num = float(m.group(1).replace(",", "."))
+    unita = m.group(2).lower()
+    grammi = {"kg": 1000, "chili": 1000, "l": 1000, "g": 1, "gr": 1,
+              "grammi": 1, "ml": 1, "cl": 10}[unita] * num
+    nome = (s[:m.start()] + s[m.end():]).strip(" -–·,;")
+    formato = m.group(0).replace(" ", "")
+    return " ".join(nome.split()) or s, formato, int(round(grammi))
+
+
+def euro_da_testo(v) -> float:
+    """PURA: un prezzo di listino in euro: 60, 60.5, «60,00 €»,
+    «1.234,50», «€ 11,5». Illeggibile, vuoto o negativo: 0."""
+    if isinstance(v, bool):
+        return 0.0
+    if isinstance(v, (int, float)):
+        return round(float(v), 2) if 0 < v < GRUPPO_EURO_MAX else 0.0
+    s = re.sub(r"[^\d.,]", "", str(v or ""))
+    if not s:
+        return 0.0
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif s.count(".") > 1:
+        s = s.replace(".", "")
+    try:
+        x = float(s)
+    except ValueError:
+        return 0.0
+    return round(x, 2) if 0 < x < GRUPPO_EURO_MAX else 0.0
+
+
+def _cifra_eur(v, nome: str, obbligatoria: bool = False) -> float:
+    """Una cifra in euro dal payload: vuota = 0 (se non obbligatoria),
+    storta o fuori misura = 400 col nome del campo."""
+    if v in (None, "", 0, "0"):
+        if obbligatoria:
+            raise HTTPException(400, f"Scrivi {nome}")
+        return 0.0
+    x = euro_da_testo(v)
+    if x <= 0:
+        raise HTTPException(400, f"{nome[:1].upper()}{nome[1:]}: scrivi una "
+                                 "cifra in euro")
+    return x
+
+
+def costo_spedizione_gruppo(sped: dict, peso_g: int, totale_eur: float):
+    """PURA: il costo in euro della spedizione di una prenotazione, o
+    None se non si puo' spedire (nessuna spedizione prevista, o piu'
+    pesante dell'ultima fascia). `sped` = {"peso": [[kg, €], ...],
+    "fisso": €, "gratis_sopra": €}: le fasce a peso se ci sono, se no il
+    prezzo fisso; sopra la cifra «gratis» non si paga."""
+    sped = sped if isinstance(sped, dict) else {}
+    fasce = sorted((float(k), float(e)) for k, e in sped.get("peso") or [])
+    fisso = float(sped.get("fisso") or 0)
+    gratis = float(sped.get("gratis_sopra") or 0)
+    if not fasce and fisso <= 0 and gratis <= 0:
+        return None
+    if gratis > 0 and totale_eur + 1e-9 >= gratis:
+        return 0.0
+    if fasce:
+        kg = max(0, int(peso_g or 0)) / 1000
+        for limite, euro in fasce:
+            if kg <= limite + 1e-9:
+                return round(euro, 2)
+        return None
+    return round(fisso, 2) if fisso > 0 else None
+
+
+def sped_da_payload(d) -> dict:
+    """Il giudice della spedizione di chi vende: {} = solo ritiro."""
+    if not d:
+        return {}
+    if not isinstance(d, dict):
+        raise HTTPException(400, "La spedizione non è scritta bene: riprova")
+    fasce = []
+    for f in (d.get("peso") or [])[:GRUPPO_FASCE_MAX + 1]:
+        try:
+            kg = float(str((f or [0])[0]).replace(",", "."))
+            euro = euro_da_testo(f[1])
+        except (TypeError, ValueError, IndexError):
+            raise HTTPException(400, "Una fascia della spedizione non è "
+                                     "scritta bene")
+        if not 0 < kg <= 1000 or euro <= 0:
+            raise HTTPException(400, "Ogni fascia vuole i chili (più di 0) "
+                                     "e il prezzo in euro")
+        fasce.append([round(kg, 3), euro])
+    if len(fasce) > GRUPPO_FASCE_MAX:
+        raise HTTPException(400, f"Al massimo {GRUPPO_FASCE_MAX} fasce")
+    if len({k for k, _ in fasce}) != len(fasce):
+        raise HTTPException(400, "Due fasce con gli stessi chili")
+    fisso = _cifra_eur(d.get("fisso"), "il prezzo fisso della spedizione")
+    gratis = _cifra_eur(d.get("gratis_sopra"), "la cifra della spedizione "
+                                               "gratis")
+    if fasce and fisso:
+        raise HTTPException(400, "Scegli la spedizione a peso oppure a "
+                                 "prezzo fisso, non tutte e due")
+    fuori = {}
+    if fasce:
+        fuori["peso"] = sorted(fasce)
+    if fisso:
+        fuori["fisso"] = fisso
+    if gratis:
+        fuori["gratis_sopra"] = gratis
+    return fuori
+
+
+def punti_da_payload(lista) -> list:
+    """I punti di ritiro a mano: frasi brevi, distinte, al piu' dieci."""
+    if not lista:
+        return []
+    if not isinstance(lista, list):
+        raise HTTPException(400, "I punti di ritiro non sono scritti bene")
+    punti, visti = [], set()
+    for p in lista:
+        s = " ".join(str(p or "").split())[:80]
+        if s and s.lower() not in visti:
+            visti.add(s.lower())
+            punti.append(s)
+    if len(punti) > GRUPPO_PUNTI_MAX:
+        raise HTTPException(400, f"Al massimo {GRUPPO_PUNTI_MAX} punti di "
+                                 "ritiro")
+    return punti
+
+
+def prodotti_da_payload(lista) -> list:
+    """I prodotti dell'ordine di gruppo: nome e prezzo obbligatori."""
+    if not isinstance(lista, list) or not lista:
+        raise HTTPException(400, "Aggiungi almeno un prodotto")
+    if len(lista) > GRUPPO_PRODOTTI_MAX:
+        raise HTTPException(400, f"Al massimo {GRUPPO_PRODOTTI_MAX} prodotti")
+    fuori = []
+    for p in lista:
+        if not isinstance(p, dict):
+            raise HTTPException(400, "Un prodotto non è scritto bene")
+        nome = " ".join(str(p.get("nome") or "").split())[:120]
+        prezzo = euro_da_testo(p.get("prezzo_eur"))
+        if not nome or prezzo <= 0:
+            raise HTTPException(400, f"«{nome[:40] or 'Un prodotto'}» vuole "
+                                     "nome e prezzo in euro")
+        try:
+            peso = max(0, min(1_000_000, int(p.get("peso_g") or 0)))
+        except (TypeError, ValueError):
+            peso = 0
+        fuori.append({
+            "nome": nome,
+            "formato": " ".join(str(p.get("formato") or "").split())[:30],
+            "prezzo_eur": prezzo, "peso_g": peso,
+            "note": " ".join(str(p.get("note") or "").split())[:300],
+            "origine": " ".join(str(p.get("origine") or "").split())[:80],
+            "annuncio_id": (int(p["annuncio_id"])
+                            if str(p.get("annuncio_id") or "").isdigit()
+                            else 0)})
+    return fuori
+
+
+# ── IL LISTINO .xlsx, SENZA LIBRERIE NUOVE ─────────────────────────────
+# Un .xlsx e' uno ZIP di XML (Office Open XML): il primo foglio, le
+# stringhe condivise, e basta. Niente openpyxl: sul VPS non si installa
+# niente (le dipendenze sono a mano, PRODUZIONE), e qui serve leggere
+# tre colonne. LE GUARDIE: il file intero al piu' 2 MB, ogni parte
+# letta al piu' 20 MB scompattata (lo ZIP che esplode si ferma li'), e
+# nessun DOCTYPE (le entita' XML che si moltiplicano non entrano).
+_XLSX_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+
+def _xlsx_parte(z, nome: str) -> bytes:
+    try:
+        info = z.getinfo(nome)
+    except KeyError:
+        return b""
+    if info.file_size > 20_000_000:
+        raise HTTPException(400, "Il listino è troppo grande")
+    dati = z.read(nome)
+    if b"<!DOCTYPE" in dati[:4096].upper() or b"<!ENTITY" in dati.upper():
+        raise HTTPException(400, "Il listino non è un file Excel normale")
+    return dati
+
+
+def _xlsx_colonna(rif: str) -> int:
+    n = 0
+    for c in re.match(r"[A-Z]*", rif or "").group(0):
+        n = n * 26 + (ord(c) - 64)
+    return n - 1
+
+
+def righe_xlsx(raw: bytes) -> list:
+    """PURA (a parte lo ZIP in memoria): le righe del PRIMO foglio, come
+    liste di testi/numeri, nell'ordine delle colonne."""
+    import io
+    import zipfile
+    import xml.etree.ElementTree as ET
+    try:
+        z = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        raise HTTPException(400, "Questo non è un file Excel (.xlsx)")
+    with z:
+        condivise = []
+        dati = _xlsx_parte(z, "xl/sharedStrings.xml")
+        if dati:
+            for si in ET.fromstring(dati).iter(_XLSX_NS + "si"):
+                condivise.append("".join(t.text or "" for t in
+                                         si.iter(_XLSX_NS + "t")))
+        # il primo foglio: quello del workbook in ordine, o sheet1
+        foglio = "xl/worksheets/sheet1.xml"
+        if foglio not in z.namelist():
+            fogli = sorted(n for n in z.namelist()
+                           if n.startswith("xl/worksheets/sheet")
+                           and n.endswith(".xml"))
+            if not fogli:
+                raise HTTPException(400, "Nel file non c'è nessun foglio")
+            foglio = fogli[0]
+        radice = ET.fromstring(_xlsx_parte(z, foglio))
+    righe = []
+    for r in radice.iter(_XLSX_NS + "row"):
+        celle = {}
+        for c in r.iter(_XLSX_NS + "c"):
+            tipo = c.get("t") or ""
+            v = c.find(_XLSX_NS + "v")
+            if tipo == "s" and v is not None:
+                try:
+                    val = condivise[int(v.text)]
+                except (ValueError, IndexError, TypeError):
+                    val = ""
+            elif tipo == "inlineStr":
+                val = "".join(t.text or "" for t in c.iter(_XLSX_NS + "t"))
+            elif v is not None and v.text is not None:
+                try:
+                    f = float(v.text)
+                    val = int(f) if f.is_integer() and tipo != "str" else f
+                    if tipo == "str":
+                        val = v.text
+                except ValueError:
+                    val = v.text
+            else:
+                val = ""
+            celle[_xlsx_colonna(c.get("r") or "")] = val
+        if celle:
+            larga = max(celle) + 1
+            righe.append([celle.get(i, "") for i in range(min(larga, 30))])
+        if len(righe) > 5000:
+            break
+    return righe
+
+
+def prodotti_da_righe(righe: list) -> tuple:
+    """PURA: (prodotti, saltate) dalle righe di un listino. L'intestazione
+    e' la prima riga che ha «Descrizione» (o «Prodotto», «Nome») e
+    «Prezzo»; «Note» e' facoltativa. Senza intestazione: prima colonna il
+    nome, seconda il prezzo, terza le note. «Origine: X» nelle note va
+    nel campo Origine; il peso si legge dal nome. Le righe senza prezzo
+    si saltano e si dicono (per nome)."""
+    c_nome, c_prezzo, c_note, inizio = 0, 1, 2, 0
+    for i, r in enumerate(righe[:20]):
+        testi = [str(x or "").strip().lower() for x in r]
+        nomi = [j for j, t in enumerate(testi)
+                if t in ("descrizione", "prodotto", "nome", "articolo")]
+        prezzi = [j for j, t in enumerate(testi) if t.startswith("prezzo")]
+        if nomi and prezzi:
+            c_nome, c_prezzo = nomi[0], prezzi[0]
+            note = [j for j, t in enumerate(testi) if t.startswith("note")]
+            c_note = note[0] if note else -1
+            inizio = i + 1
+            break
+    prodotti, saltate = [], []
+    for r in righe[inizio:]:
+        def cella(j):
+            return r[j] if 0 <= j < len(r) else ""
+        testo = " ".join(str(cella(c_nome) or "").split())
+        if not testo:
+            continue
+        prezzo = euro_da_testo(cella(c_prezzo))
+        if prezzo <= 0:
+            saltate.append(testo[:80])
+            continue
+        nome, formato, peso = peso_dal_nome(testo)
+        note = " ".join(str(cella(c_note) or "").split())
+        origine = ""
+        m = re.match(r"origine\s*:\s*(.+)", note, re.I)
+        if m:
+            origine, note = m.group(1).strip()[:80], ""
+        prodotti.append({"nome": nome[:120], "formato": formato,
+                         "prezzo_eur": prezzo, "peso_g": peso,
+                         "note": note[:300], "origine": origine})
+    return prodotti, saltate
+
+
+def schede_prodotti(prodotti: list) -> int:
+    """PURA: quante SCHEDE fanno i prodotti (le righe che differiscono
+    solo per il formato sono una scheda con la scelta del formato)."""
+    return len({p["nome"].lower() for p in prodotti})
+
+
+# ── LE LETTURE ─────────────────────────────────────────────────────────
+def _gruppo_json(v, di_serie):
+    try:
+        x = json.loads(v or "")
+    except (TypeError, ValueError):
+        return di_serie
+    return x if isinstance(x, type(di_serie)) else di_serie
+
+
+def gruppo_abilitato(con, tg_id: int) -> bool:
+    """Chi puo' aprire un ordine di gruppo: i negozi abilitati con
+    `/gruppo` e gli admin (per provarlo)."""
+    if e_admin(tg_id):
+        return True
+    r = con.execute("SELECT gruppo_sbloccato_il FROM utenti WHERE tg_id=?",
+                    (tg_id,)).fetchone()
+    return bool(r and r["gruppo_sbloccato_il"])
+
+
+def gruppo_mancati(con, venditore_id: int, tg_id: int) -> int:
+    """Quante prenotazioni NON PAGATE ha questa persona negli ordini di
+    gruppo di questo negozio: il segno, e dalla seconda il blocco."""
+    return con.execute(
+        "SELECT COUNT(*) FROM gruppo_quote q JOIN gruppi g ON g.id=q.gruppo_id "
+        "WHERE g.venditore_id=? AND q.compratore_id=? AND q.stato='non_pagata'",
+        (venditore_id, tg_id)).fetchone()[0]
+
+
+def _somme_gruppo(con, gid: int, tranne: int = 0) -> tuple:
+    """(euro, grammi) delle prenotazioni vive, senza la quota fuori."""
+    r = con.execute("SELECT COALESCE(SUM(totale_eur),0), "
+                    "COALESCE(SUM(peso_g),0) FROM gruppo_quote "
+                    "WHERE gruppo_id=? AND stato IN ('prenotata','da_pagare',"
+                    "'pagata') AND compratore_id!=?", (gid, tranne)).fetchone()
+    return round(float(r[0]), 2), int(r[1])
+
+
+def tetto_pieno(g, euro: float, grammi: int) -> bool:
+    """PURA: il tetto e' raggiunto (la quota fuori conta negli euro)."""
+    euro = euro + float(g["fuori_eur"] or 0)
+    return bool((g["tetto_eur"] and euro + 1e-9 >= g["tetto_eur"])
+                or (g["tetto_kg"] and grammi >= g["tetto_kg"] * 1000 - 1e-6))
+
+
+def _barra_gruppo(con, g) -> dict:
+    euro, grammi = _somme_gruppo(con, g["id"])
+    fuori = round(float(g["fuori_eur"] or 0), 2)
+    persone = con.execute("SELECT COUNT(*) FROM gruppo_quote WHERE gruppo_id=? "
+                          "AND stato IN ('prenotata','da_pagare','pagata')",
+                          (g["id"],)).fetchone()[0]
+    b = {"prenotato_eur": round(euro + fuori, 2), "barattolo_eur": euro,
+         "fuori_eur": fuori, "kg": round(grammi / 1000, 2),
+         "persone": persone, "soglia_eur": g["soglia_eur"] or 0,
+         "tetto_eur": g["tetto_eur"] or 0, "tetto_kg": g["tetto_kg"] or 0}
+    if g["tetto_eur"]:
+        b["restano_eur"] = max(0.0, round(g["tetto_eur"] - euro - fuori, 2))
+    if g["tetto_kg"]:
+        b["restano_kg"] = max(0.0, round(g["tetto_kg"] - grammi / 1000, 2))
+    if g["soglia_eur"]:
+        b["mancano_eur"] = max(0.0, round(g["soglia_eur"] - euro - fuori, 2))
+    return b
+
+
+def _nome_negozio_gruppo(con, venditore_id: int) -> str:
+    u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                    (venditore_id,)).fetchone()
+    return (u["nome"] if u and u["nome"] else "il negozio")
+
+
+def _giorno_gruppo(ts: int) -> str:
+    """«6 marzo»: il giorno di chiusura, nell'ora di Roma (UTC+1, come
+    gli altri giorni detti agli utenti)."""
+    from datetime import datetime, timezone, timedelta
+    mesi = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+            "luglio", "agosto", "settembre", "ottobre", "novembre",
+            "dicembre")
+    t = datetime.fromtimestamp(int(ts), timezone.utc) + timedelta(hours=1)
+    return f"{t.day} {mesi[t.month - 1]}"
+
+
+def _gruppo_vista(con, g, user_id: int = 0) -> dict:
+    """Quel che la pagina di un ordine di gruppo mostra: a tutti il
+    gruppo, la barra e i prodotti; a chi ha prenotato la SUA quota; a chi
+    vende anche le prenotazioni (coi nomi, il segno «non ha pagato» e le
+    attese)."""
+    mio = bool(user_id and user_id == g["venditore_id"])
+    cod = con.execute("SELECT negozio FROM utenti WHERE tg_id=?",
+                      (g["venditore_id"],)).fetchone()
+    v = {"id": g["id"], "negozio_codice": (cod["negozio"] if cod else "")
+         or "",
+         "negozio": _nome_negozio_gruppo(con, g["venditore_id"]),
+         "titolo": g["titolo"], "descrizione": g["descrizione"],
+         "creato": g["creato"], "chiude_il": g["chiude_il"],
+         "chiude_giorno": _giorno_gruppo(g["chiude_il"]),
+         "stato": g["stato"], "chiuso_perche": g["chiuso_perche"],
+         "paga_entro": g["paga_entro"], "arrivato_il": g["arrivato_il"],
+         "punti": _gruppo_json(g["punti"], []),
+         "sped": _gruppo_json(g["sped"], {}),
+         "foto": _gruppo_json(g["foto"], []),
+         "barra": _barra_gruppo(con, g), "mio": mio,
+         "attivo": ORDINI_GRUPPO_ATTIVO}
+    v["prodotti"] = [dict(p) for p in con.execute(
+        "SELECT id, nome, formato, prezzo_eur, peso_g, note, origine "
+        "FROM gruppo_prodotti WHERE gruppo_id=? ORDER BY posto, id",
+        (g["id"],))]
+    if user_id and not mio:
+        q = con.execute("SELECT * FROM gruppo_quote WHERE gruppo_id=? AND "
+                        "compratore_id=?", (g["id"], user_id)).fetchone()
+        if q:
+            v["mia"] = _quota_vista(q)
+            # pagata adesso, prima che il giro la segni: la pagina dice
+            # subito la verita' (e niente «Paga ora» due volte)
+            if q["stato"] == "da_pagare" and _quota_pagata(
+                    con, q["annuncio_id"]):
+                v["mia"]["stato"] = "pagata"
+        v["bloccato"] = (gruppo_mancati(con, g["venditore_id"], user_id)
+                         >= GRUPPO_MANCATI_BLOCCO)
+        v["in_attesa"] = bool(con.execute(
+            "SELECT 1 FROM gruppo_attese WHERE venditore_id=? AND tg_id=?",
+            (g["venditore_id"], user_id)).fetchone())
+    if mio:
+        quote = []
+        for q in con.execute(
+                "SELECT q.*, u.nome, u.username FROM gruppo_quote q "
+                "LEFT JOIN utenti u ON u.tg_id=q.compratore_id "
+                "WHERE q.gruppo_id=? AND q.stato!='annullata' "
+                "ORDER BY q.creato", (g["id"],)):
+            x = _quota_vista(q)
+            x.update(nome=q["nome"] or "", username=q["username"] or "",
+                     mancati=gruppo_mancati(con, g["venditore_id"],
+                                            q["compratore_id"]))
+            quote.append(x)
+        v["quote"] = quote
+        v["attese"] = con.execute("SELECT COUNT(*) FROM gruppo_attese "
+                                  "WHERE venditore_id=?",
+                                  (g["venditore_id"],)).fetchone()[0]
+    return v
+
+
+def _quota_pagata(con, annuncio_id: int) -> bool:
+    seg = ",".join("?" * len(GRUPPO_ORDINE_PAGATO))
+    return bool(annuncio_id and con.execute(
+        f"SELECT 1 FROM ordini WHERE annuncio_id=? AND stato IN ({seg})",
+        (annuncio_id, *GRUPPO_ORDINE_PAGATO)).fetchone())
+
+
+def _quota_vista(q) -> dict:
+    return {"id": q["id"], "compratore_id": q["compratore_id"],
+            "righe": _gruppo_json(q["righe"], []),
+            "totale_eur": q["totale_eur"], "peso_g": q["peso_g"],
+            "consegna": q["consegna"], "punto": q["punto"],
+            "sped_eur": q["sped_eur"], "stato": q["stato"],
+            "annuncio_id": q["annuncio_id"]}
+
+
+def _gruppo_o_404(con, gid: int):
+    g = con.execute("SELECT * FROM gruppi WHERE id=?", (gid,)).fetchone()
+    if not g:
+        con.close()
+        raise HTTPException(404, "Ordine di gruppo non trovato")
+    return g
+
+
+# ── LE ROTTE ───────────────────────────────────────────────────────────
+def _venditore_dal_codice(con, codice: str) -> int:
+    """Il negozio si nomina col suo CODICE PUBBLICO, come /api/negozio:
+    il tg_id agli anonimi resta invisibile in tutta la vetrina."""
+    r = con.execute("SELECT tg_id FROM utenti WHERE negozio=?",
+                    (str(codice or "")[:40],)).fetchone()
+    if not r:
+        con.close()
+        raise HTTPException(404, "Negozio non trovato")
+    return int(r["tg_id"])
+
+
+@app.get("/api/gruppi/negozio/{codice}")
+def gruppi_del_negozio(codice: str, x_tg_init_data: str = Header(""),
+                       barattolo_sessione: str = Cookie("")):
+    """Gli ordini di gruppo di un negozio che la vetrina mostra: quelli
+    aperti, chiusi in attesa di decisione o in pagamento. A chi vende
+    anche se puo' aprirne uno, e quanti aspettano il prossimo."""
+    user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    uid = user["id"] if user else 0
+    con = db()
+    venditore_id = _venditore_dal_codice(con, codice)
+    gruppi = [_gruppo_vista(con, g, uid) for g in con.execute(
+        "SELECT * FROM gruppi WHERE venditore_id=? AND stato IN "
+        "('aperto','chiuso','parte') ORDER BY creato DESC LIMIT 5",
+        (venditore_id,))]
+    fuori = {"gruppi": gruppi, "attivo": ORDINI_GRUPPO_ATTIVO,
+             # «🔔 Avvisami al prossimo ordine» ha senso solo in un
+             # negozio che gli ordini di gruppo li fa
+             "ne_ha_fatti": bool(con.execute(
+                 "SELECT 1 FROM gruppi WHERE venditore_id=? LIMIT 1",
+                 (venditore_id,)).fetchone())}
+    if uid == venditore_id:
+        fuori["puo_aprire"] = (ORDINI_GRUPPO_ATTIVO
+                               and gruppo_abilitato(con, uid))
+        fuori["attese"] = con.execute(
+            "SELECT COUNT(*) FROM gruppo_attese WHERE venditore_id=?",
+            (uid,)).fetchone()[0]
+    elif uid:
+        fuori["in_attesa"] = bool(con.execute(
+            "SELECT 1 FROM gruppo_attese WHERE venditore_id=? AND tg_id=?",
+            (venditore_id, uid)).fetchone())
+    con.close()
+    return fuori
+
+
+@app.post("/api/gruppi/listino")
+async def leggi_listino(req: Request, x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """L'ANTEPRIMA del listino: legge il .xlsx (in base64) e torna i
+    prodotti e le righe saltate. Non salva niente: si salva con la
+    creazione, dopo che chi vende ha guardato."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    con = db()
+    abilitato = gruppo_abilitato(con, user["id"])
+    con.close()
+    if not ORDINI_GRUPPO_ATTIVO:
+        raise HTTPException(400, MSG_GRUPPO_SPENTO)
+    if not abilitato:
+        raise HTTPException(403, MSG_GRUPPO_NON_ABILITATO)
+    testo = str(d.get("file") or "")
+    if "," in testo[:100]:
+        testo = testo.split(",", 1)[1]
+    if len(testo) > GRUPPO_LISTINO_MAX_BYTE * 4 // 3 + 8:
+        raise HTTPException(400, "Il listino è troppo grande (al massimo "
+                                 "2 MB)")
+    try:
+        raw = base64.b64decode(testo, validate=False)
+    except Exception:
+        raise HTTPException(400, "Il file non si legge: riprova")
+    if not raw:
+        raise HTTPException(400, "Il file è vuoto")
+    prodotti, saltate = prodotti_da_righe(righe_xlsx(raw))
+    if not prodotti:
+        raise HTTPException(400, "Nel listino non ho trovato prodotti con "
+                                 "nome e prezzo: servono le colonne "
+                                 "Descrizione e Prezzo")
+    if len(prodotti) > GRUPPO_PRODOTTI_MAX:
+        raise HTTPException(400, f"Il listino ha più di "
+                                 f"{GRUPPO_PRODOTTI_MAX} prodotti")
+    return {"prodotti": prodotti, "saltate": saltate,
+            "schede": schede_prodotti(prodotti)}
+
+
+@app.get("/api/gruppi/miei-annunci")
+async def gruppo_dai_miei_annunci(x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """«🗂 Scegli dai tuoi annunci»: gli annunci attivi di chi vende,
+    gia' nella forma dei prodotti del gruppo (prezzo in euro: quelli in
+    sats al cambio di adesso, arrotondati al centesimo)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    righe = con.execute(
+        "SELECT id, titolo, prezzo_sats, prezzo_eur, valuta FROM annunci "
+        "WHERE venditore_id=? AND stato='attivo' ORDER BY creato DESC "
+        "LIMIT ?", (user["id"], GRUPPO_PRODOTTI_MAX)).fetchall()
+    con.close()
+    cambio = 0.0
+    fuori = []
+    for a in righe:
+        prezzo = float(a["prezzo_eur"] or 0) if a["valuta"] == "eur" else 0.0
+        if prezzo <= 0 and a["prezzo_sats"]:
+            if not cambio:
+                cambio = await cambio_btc_eur()
+            if cambio > 0:
+                prezzo = round(a["prezzo_sats"] * cambio / 100_000_000, 2)
+        if prezzo <= 0:
+            continue
+        nome, formato, peso = peso_dal_nome(a["titolo"])
+        fuori.append({"annuncio_id": a["id"], "nome": nome,
+                      "formato": formato, "prezzo_eur": prezzo,
+                      "peso_g": peso, "note": "", "origine": ""})
+    return {"prodotti": fuori}
+
+
+@app.get("/api/gruppi/{gid}")
+def un_gruppo(gid: int, x_tg_init_data: str = Header(""),
+              barattolo_sessione: str = Cookie("")):
+    user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    v = _gruppo_vista(con, g, user["id"] if user else 0)
+    con.close()
+    return v
+
+
+@app.post("/api/gruppi")
+async def apri_gruppo(req: Request, x_tg_init_data: str = Header(""),
+                      barattolo_sessione: str = Cookie("")):
+    """«🧺 Apri un ordine di gruppo». Il payload: titolo, descrizione,
+    giorni (3-90), soglia_eur, tetto_kg, tetto_eur, fuori_eur, punti,
+    sped, prodotti (la copertina la sceglie il server)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    if not ORDINI_GRUPPO_ATTIVO:
+        raise HTTPException(400, MSG_GRUPPO_SPENTO)
+    titolo = " ".join(str(d.get("titolo") or "").split())[:GRUPPO_TITOLO_MAX]
+    if len(titolo) < 3:
+        raise HTTPException(400, "Scrivi il titolo dell'ordine di gruppo")
+    descrizione = str(d.get("descrizione") or "").strip()[
+        :GRUPPO_DESCRIZIONE_MAX]
+    try:
+        giorni = int(d.get("giorni") or 0)
+    except (TypeError, ValueError):
+        giorni = 0
+    if not GRUPPO_GIORNI_MIN <= giorni <= GRUPPO_GIORNI_MAX:
+        raise HTTPException(400, f"La raccolta dura da {GRUPPO_GIORNI_MIN} a "
+                                 f"{GRUPPO_GIORNI_MAX} giorni")
+    soglia = _cifra_eur(d.get("soglia_eur"), "la soglia")
+    tetto_eur = _cifra_eur(d.get("tetto_eur"), "il tetto in euro")
+    fuori = _cifra_eur(d.get("fuori_eur"), "la quota prenotata fuori")
+    try:
+        tetto_kg = float(str(d.get("tetto_kg") or 0).replace(",", "."))
+    except ValueError:
+        raise HTTPException(400, "Il tetto in kg: scrivi un numero")
+    if not 0 <= tetto_kg <= 100_000:
+        raise HTTPException(400, "Il tetto in kg: scrivi un numero")
+    if tetto_eur and soglia and tetto_eur < soglia:
+        raise HTTPException(400, "Il tetto in euro è sotto la soglia")
+    punti = punti_da_payload(d.get("punti"))
+    sped = sped_da_payload(d.get("sped"))
+    if not punti and not sped:
+        raise HTTPException(400, "Scegli almeno un modo di consegna: un "
+                                 "punto di ritiro o la spedizione")
+    prodotti = prodotti_da_payload(d.get("prodotti"))
+    if (tetto_kg or sped.get("peso")) and not any(
+            p["peso_g"] for p in prodotti):
+        raise HTTPException(400, "Per il tetto in kg e la spedizione a peso "
+                                 "serve il peso dei prodotti (es. 500g "
+                                 "nel nome)")
+    adesso = int(time.time())
+    con = db()
+    if not gruppo_abilitato(con, user["id"]):
+        con.close()
+        raise HTTPException(403, MSG_GRUPPO_NON_ABILITATO)
+    aperti = con.execute("SELECT COUNT(*) FROM gruppi WHERE venditore_id=? "
+                         "AND stato IN ('aperto','chiuso','parte')",
+                         (user["id"],)).fetchone()[0]
+    if aperti >= 3:
+        con.close()
+        raise HTTPException(400, "Hai già 3 ordini di gruppo in corso")
+    cur = con.execute(
+        "INSERT INTO gruppi(venditore_id, titolo, descrizione, creato, "
+        "chiude_il, soglia_eur, tetto_kg, tetto_eur, fuori_eur, punti, sped, "
+        "stato, aggiornato) VALUES(?,?,?,?,?,?,?,?,?,?,?,'aperto',?)",
+        (user["id"], titolo, descrizione, adesso, adesso + giorni * 86400,
+         soglia, round(tetto_kg, 2), tetto_eur, fuori,
+         json.dumps(punti, ensure_ascii=False),
+         json.dumps(sped, ensure_ascii=False), adesso))
+    gid = cur.lastrowid
+    for i, p in enumerate(prodotti):
+        con.execute("INSERT INTO gruppo_prodotti(gruppo_id, nome, formato, "
+                    "prezzo_eur, peso_g, note, origine, posto) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (gid, p["nome"], p["formato"], p["prezzo_eur"],
+                     p["peso_g"], p["note"], p["origine"], i))
+    con.commit()
+    con.close()
+    # LA COPERTINA NON SI CARICA (13 dic 2026): e' la prima foto di un
+    # annuncio di chi vende (quello scelto nel listino, se c'e', sennò
+    # il piu' recente). Un file gia' esistente, gia' col nome che la
+    # whitelist di /foto conosce: niente caricamento in piu', niente
+    # forma nuova da aprire. Le prenotazioni se la copiano col proprio
+    # nome alla partenza; se nel frattempo e' sparita, niente foto.
+    scelti = [p["annuncio_id"] for p in prodotti if p["annuncio_id"]]
+    con = db()
+    riga = None
+    if scelti:
+        riga = con.execute("SELECT foto FROM annunci WHERE id=? AND "
+                           "venditore_id=?", (scelti[0], user["id"])).fetchone()
+    if not riga or not _gruppo_json(riga["foto"], []):
+        riga = con.execute(
+            "SELECT foto FROM annunci WHERE venditore_id=? AND stato="
+            "'attivo' AND foto NOT IN ('', '[]') ORDER BY creato DESC "
+            "LIMIT 1", (user["id"],)).fetchone()
+    copertina = [n for n in (_gruppo_json(riga["foto"], []) if riga else [])
+                 if isinstance(n, str) and NOME_FOTO.match(n)][:1]
+    if copertina:
+        con.execute("UPDATE gruppi SET foto=? WHERE id=?",
+                    (json.dumps(copertina), gid))
+        con.commit()
+    con.close()
+    asyncio.create_task(_avvisa_attese_gruppo(gid))
+    return {"ok": True, "id": gid}
+
+
+async def _avvisa_attese_gruppo(gid: int) -> None:
+    """«🔔 Avvisami al prossimo ordine»: chi l'ha chiesto riceve
+    l'avviso del nuovo, e la sua richiesta si consuma (vale per UN
+    ordine: per il prossimo si richiede)."""
+    try:
+        con = db()
+        g = con.execute("SELECT * FROM gruppi WHERE id=?", (gid,)).fetchone()
+        chi = [r["tg_id"] for r in con.execute(
+            "SELECT tg_id FROM gruppo_attese WHERE venditore_id=?",
+            (g["venditore_id"],))]
+        con.execute("DELETE FROM gruppo_attese WHERE venditore_id=?",
+                    (g["venditore_id"],))
+        con.commit()
+        negozio = _nome_negozio_gruppo(con, g["venditore_id"])
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Avviso del nuovo ordine di gruppo saltato: {e}")
+        return
+    testo = (f"🧺 {html.escape(negozio)} ha aperto un nuovo ordine di "
+             f"gruppo: «{html.escape(g['titolo'])}», si chiude il "
+             f"{_giorno_gruppo(g['chiude_il'])}.")
+    for tg_id in chi:
+        await notifica(tg_id, testo,
+                       bottone=("Apri", link_telegram("gruppo", gid)))
+        await asyncio.sleep(0.3)
+
+
+@app.post("/api/gruppi/{gid}/fuori")
+async def gruppo_quota_fuori(gid: int, req: Request,
+                             x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """Chi vende ritocca «Già prenotato fuori da Barattolo» quando vuole,
+    finche' si raccoglie (il B&B, i GAS esterni)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    fuori = _cifra_eur(d.get("fuori_eur"), "la quota prenotata fuori")
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    if g["venditore_id"] != user["id"] or g["stato"] not in ("aperto",
+                                                              "chiuso"):
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    con.execute("UPDATE gruppi SET fuori_eur=?, aggiornato=? WHERE id=?",
+                (fuori, int(time.time()), gid))
+    con.commit()
+    g = con.execute("SELECT * FROM gruppi WHERE id=?", (gid,)).fetchone()
+    chiudi = g["stato"] == "aperto" and tetto_pieno(g, *_somme_gruppo(con, gid))
+    con.close()
+    if chiudi:
+        await _chiudi_gruppo(gid, "tetto")
+    return {"ok": True}
+
+
+def _righe_prenotazione(con, gid: int, grezze) -> tuple:
+    """(righe, totale_eur, grammi) dal carrello di chi prenota: i
+    prodotti DI QUESTO gruppo, quantita' sane, prezzi dal server."""
+    if not isinstance(grezze, list) or not grezze:
+        raise HTTPException(400, "Scegli almeno un prodotto")
+    if len(grezze) > GRUPPO_RIGHE_MAX:
+        raise HTTPException(400, f"Al massimo {GRUPPO_RIGHE_MAX} prodotti "
+                                 "diversi")
+    chiesti = {}
+    for r in grezze:
+        try:
+            pid, q = int(r.get("p") or 0), int(r.get("q") or 0)
+        except (TypeError, ValueError, AttributeError):
+            raise HTTPException(400, "La prenotazione non è scritta bene")
+        if pid <= 0 or not 1 <= q <= GRUPPO_PEZZI_MAX:
+            raise HTTPException(400, "La prenotazione non è scritta bene")
+        chiesti[pid] = chiesti.get(pid, 0) + q
+    seg = ",".join("?" * len(chiesti))
+    prodotti = {p["id"]: p for p in con.execute(
+        f"SELECT * FROM gruppo_prodotti WHERE gruppo_id=? AND id IN ({seg})",
+        (gid, *chiesti))}
+    if len(prodotti) != len(chiesti):
+        raise HTTPException(400, "Un prodotto non c'è più: ricarica la "
+                                 "pagina")
+    righe, totale, grammi = [], 0.0, 0
+    for pid, q in chiesti.items():
+        p = prodotti[pid]
+        righe.append({"p": pid, "q": q, "nome": p["nome"],
+                      "formato": p["formato"], "prezzo_eur": p["prezzo_eur"]})
+        totale += p["prezzo_eur"] * q
+        grammi += (p["peso_g"] or 0) * q
+    return righe, round(totale, 2), grammi
+
+
+@app.post("/api/gruppi/{gid}/prenota")
+async def prenota_gruppo(gid: int, req: Request,
+                         x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """«Prenota»: adesso non si paga niente. Una prenotazione per
+    persona, che si ritocca finche' la raccolta e' aperta. Il tetto
+    rifiuta quel che sforerebbe e dice quanto resta; raggiunto, chiude."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    if not ORDINI_GRUPPO_ATTIVO:
+        raise HTTPException(400, MSG_GRUPPO_SPENTO)
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    adesso = int(time.time())
+    if g["stato"] != "aperto" or g["chiude_il"] <= adesso:
+        con.close()
+        raise HTTPException(400, "La raccolta di questo ordine di gruppo è "
+                                 "chiusa")
+    if g["venditore_id"] == user["id"]:
+        con.close()
+        raise HTTPException(400, "Non puoi prenotare nel tuo ordine di "
+                                 "gruppo: usa la quota prenotata fuori")
+    if gruppo_mancati(con, g["venditore_id"], user["id"]) >= \
+            GRUPPO_MANCATI_BLOCCO:
+        con.close()
+        raise HTTPException(403, MSG_GRUPPO_BLOCCATO)
+    try:
+        righe, totale, grammi = _righe_prenotazione(con, gid, d.get("righe"))
+    except HTTPException:
+        con.close()
+        raise
+    consegna = str(d.get("consegna") or "")
+    punti = _gruppo_json(g["punti"], [])
+    sped = _gruppo_json(g["sped"], {})
+    punto, sped_eur = "", 0.0
+    if consegna == "ritiro":
+        punto = " ".join(str(d.get("punto") or "").split())
+        if punto not in punti:
+            con.close()
+            raise HTTPException(400, "Scegli uno dei punti di ritiro")
+    elif consegna == "spedizione":
+        costo = costo_spedizione_gruppo(sped, grammi, totale)
+        if costo is None:
+            con.close()
+            raise HTTPException(400, "Questo negozio non spedisce un pacco "
+                                     "così: scegli il ritiro")
+        sped_eur = costo
+    else:
+        con.close()
+        raise HTTPException(400, "Scegli il ritiro o la spedizione")
+    # IL TETTO: le altre prenotazioni piu' la mia nuova
+    euro_altri, grammi_altri = _somme_gruppo(con, gid, tranne=user["id"])
+    fuori = float(g["fuori_eur"] or 0)
+    if g["tetto_kg"]:
+        resta_g = int(g["tetto_kg"] * 1000) - grammi_altri
+        if grammi > resta_g:
+            con.close()
+            kg = max(0, resta_g) / 1000
+            raise HTTPException(409, f"Restano solo {_kg_testo(kg)}: togli "
+                                     "qualcosa dal carrello.")
+    if g["tetto_eur"]:
+        resta = round(g["tetto_eur"] - euro_altri - fuori, 2)
+        if totale > resta + 1e-9:
+            con.close()
+            raise HTTPException(409, f"Restano solo {_fmt_eur(max(0, resta))}"
+                                     " €: togli qualcosa dal carrello.")
+    con.execute(
+        "INSERT INTO gruppo_quote(gruppo_id, compratore_id, righe, totale_eur,"
+        " peso_g, consegna, punto, sped_eur, stato, creato, aggiornato) "
+        "VALUES(?,?,?,?,?,?,?,?,'prenotata',?,?) "
+        "ON CONFLICT(gruppo_id, compratore_id) DO UPDATE SET "
+        "righe=excluded.righe, totale_eur=excluded.totale_eur, "
+        "peso_g=excluded.peso_g, consegna=excluded.consegna, "
+        "punto=excluded.punto, sped_eur=excluded.sped_eur, "
+        "stato='prenotata', aggiornato=excluded.aggiornato",
+        (gid, user["id"], json.dumps(righe, ensure_ascii=False), totale,
+         grammi, consegna, punto, sped_eur, adesso, adesso))
+    con.commit()
+    chiudi = tetto_pieno(g, euro_altri + totale, grammi_altri + grammi)
+    con.close()
+    if chiudi:
+        await _chiudi_gruppo(gid, "tetto")
+    con = db()
+    g = con.execute("SELECT * FROM gruppi WHERE id=?", (gid,)).fetchone()
+    v = _gruppo_vista(con, g, user["id"])
+    con.close()
+    return v
+
+
+def _kg_testo(kg: float) -> str:
+    """3 → «3 kg», 2.5 → «2,5 kg»."""
+    s = format(round(kg, 2), "f").rstrip("0").rstrip(".").replace(".", ",")
+    return f"{s} kg"
+
+
+@app.post("/api/gruppi/{gid}/togli")
+async def togli_prenotazione_gruppo(gid: int,
+                                    x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """Chi ha prenotato la toglie, finche' la raccolta e' aperta (dopo,
+    non pagare e' gia' «toglierla», col suo segno)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    if g["stato"] != "aperto":
+        con.close()
+        raise HTTPException(400, "La raccolta è chiusa: la prenotazione non "
+                                 "si toglie più")
+    con.execute("UPDATE gruppo_quote SET stato='annullata', aggiornato=? "
+                "WHERE gruppo_id=? AND compratore_id=? AND stato='prenotata'",
+                (int(time.time()), gid, user["id"]))
+    con.commit()
+    v = _gruppo_vista(con, g, user["id"])
+    con.close()
+    return v
+
+
+@app.post("/api/gruppi/attesa/{codice}")
+async def attesa_gruppo(codice: str, req: Request,
+                        x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """«🔔 Avvisami al prossimo ordine» (acceso: {"si": 1}, il default) o
+    il ripensamento ({"si": 0})."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await _corpo_facoltativo(req)
+    si = bool(d.get("si", 1))
+    con = db()
+    venditore_id = _venditore_dal_codice(con, codice)
+    if user["id"] == venditore_id:
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    if not con.execute("SELECT 1 FROM gruppi WHERE venditore_id=? LIMIT 1",
+                       (venditore_id,)).fetchone():
+        con.close()
+        raise HTTPException(404, "Questo negozio non ha ordini di gruppo")
+    if si:
+        con.execute("INSERT OR IGNORE INTO gruppo_attese(venditore_id, tg_id,"
+                    " creato) VALUES(?,?,?)",
+                    (venditore_id, user["id"], int(time.time())))
+    else:
+        con.execute("DELETE FROM gruppo_attese WHERE venditore_id=? AND "
+                    "tg_id=?", (venditore_id, user["id"]))
+    con.commit()
+    con.close()
+    return {"ok": True, "in_attesa": si}
+
+
+async def _chiudi_gruppo(gid: int, perche: str) -> bool:
+    """aperto → chiuso (alla data, al tetto, o a mano) e l'avviso a chi
+    vende. Torna False se era gia' chiuso (due chiusure insieme: parla
+    solo la prima)."""
+    adesso = int(time.time())
+    con = db()
+    cur = con.execute("UPDATE gruppi SET stato='chiuso', chiuso_il=?, "
+                      "chiuso_perche=?, aggiornato=? WHERE id=? AND "
+                      "stato='aperto'", (adesso, perche, adesso, gid))
+    con.commit()
+    if not cur.rowcount:
+        con.close()
+        return False
+    g = con.execute("SELECT * FROM gruppi WHERE id=?", (gid,)).fetchone()
+    b = _barra_gruppo(con, g)
+    con.close()
+    titolo = html.escape(g["titolo"])
+    if perche == "tetto":
+        misure = []
+        if g["tetto_kg"]:
+            misure.append(_kg_testo(b["kg"]))
+        if g["tetto_eur"]:
+            misure.append(f"{_fmt_eur(b['prenotato_eur'])} €")
+        testo = (f"🧺 «{titolo}» ha raggiunto il tetto ("
+                 f"{' / '.join(misure)}): la raccolta è chiusa. Decidi se "
+                 "partire.")
+    else:
+        soglia = (f" su {_fmt_eur(g['soglia_eur'])} €"
+                  if g["soglia_eur"] else "")
+        testo = (f"🧺 L'ordine di gruppo «{titolo}» si è chiuso: "
+                 f"{_fmt_eur(b['prenotato_eur'])} € prenotati{soglia}. "
+                 "Decidi se partire.")
+    await notifica(g["venditore_id"], testo,
+                   bottone=("Apri", link_telegram("gruppo", gid)))
+    return True
+
+
+@app.post("/api/gruppi/{gid}/chiudi")
+async def chiudi_gruppo(gid: int, x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """«⏹ Chiudi adesso»: nessuno potra' piu' prenotare."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    con.close()
+    if g["venditore_id"] != user["id"] or g["stato"] != "aperto":
+        raise HTTPException(400, "Operazione non permessa")
+    await _chiudi_gruppo(gid, "a_mano")
+    return {"ok": True}
+
+
+def _descrizione_quota(righe: list) -> str:
+    return "\n".join(f"• {r['q']} × {r['nome']}"
+                     + (f" {r['formato']}" if r.get("formato") else "")
+                     + f" — {_fmt_eur(r['prezzo_eur'] * r['q'])} €"
+                     for r in righe)[:3500]
+
+
+def _annuncio_della_quota(con, g, q, adesso: int) -> int:
+    """L'annuncio PRIVATO di una prenotazione (stato 'gruppo'): un pezzo
+    solo, il prezzo in euro della prenotazione, la sua consegna e il suo
+    costo di spedizione. Fuori da ogni vetrina (ogni filtro di sempre
+    guarda stato='attivo'); lo compra solo chi ha prenotato
+    (`annuncio_in_cassa`)."""
+    righe = _gruppo_json(q["righe"], [])
+    spedisce = q["consegna"] == "spedizione"
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id, titolo, descrizione, categoria, "
+        "prezzo_sats, zona, stato, creato, consegna, quantita, quantita_max, "
+        "valuta, prezzo_eur, condizione, spedizione_sats, spedizione_eur, "
+        "giorni_spedizione) VALUES(?,?,?,?,0,?,'gruppo',?,?,1,1,'eur',?,"
+        "'nuovo',0,?,?)",
+        (g["venditore_id"], f"🧺 {g['titolo']}"[:120],
+         _descrizione_quota(righe), GRUPPO_CATEGORIA,
+         q["punto"] if not spedisce else "", adesso,
+         "spedizione" if spedisce else "ritiro", q["totale_eur"],
+         q["sped_eur"] if spedisce else 0,
+         GRUPPO_GIORNI_SPEDIZIONE if spedisce else 0))
+    aid = cur.lastrowid
+    # la copertina, copiata col nome dell'annuncio (il file e' suo: chi
+    # pulisce le foto di un annuncio non tocca quella del gruppo)
+    nomi = []
+    for i, nome in enumerate(_gruppo_json(g["foto"], [])[:1]):
+        try:
+            import shutil
+            nuovo = f"a{aid}_{i}.jpg"
+            shutil.copyfile(os.path.join(FOTO_DIR, nome),
+                            os.path.join(FOTO_DIR, nuovo))
+            mini = nome[:-4] + "_min.jpg"
+            if os.path.exists(os.path.join(FOTO_DIR, mini)):
+                shutil.copyfile(os.path.join(FOTO_DIR, mini),
+                                os.path.join(FOTO_DIR, f"a{aid}_{i}_min.jpg"))
+            nomi.append(nuovo)
+        except OSError:
+            pass
+    if nomi:
+        con.execute("UPDATE annunci SET foto=? WHERE id=?",
+                    (json.dumps(nomi), aid))
+    return aid
+
+
+@app.post("/api/gruppi/{gid}/parte")
+async def gruppo_parte(gid: int, x_tg_init_data: str = Header(""),
+                       barattolo_sessione: str = Cookie("")):
+    """«🚀 Si parte» (anche sotto la soglia): ogni prenotazione diventa
+    il suo annuncio privato, e da adesso ci sono 48 ore per pagare."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    if g["venditore_id"] != user["id"] or g["stato"] != "chiuso":
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    entro = adesso + GRUPPO_ORE_PAGARE * 3600
+    cur = con.execute("UPDATE gruppi SET stato='parte', parte_il=?, "
+                      "paga_entro=?, aggiornato=? WHERE id=? AND "
+                      "stato='chiuso'", (adesso, entro, adesso, gid))
+    if not cur.rowcount:
+        con.close()
+        raise HTTPException(409, "L'ordine di gruppo è già partito")
+    quote = con.execute("SELECT * FROM gruppo_quote WHERE gruppo_id=? AND "
+                        "stato='prenotata'", (gid,)).fetchall()
+    chi = []
+    for q in quote:
+        aid = _annuncio_della_quota(con, g, q, adesso)
+        con.execute("UPDATE gruppo_quote SET stato='da_pagare', "
+                    "annuncio_id=?, aggiornato=? WHERE id=?",
+                    (aid, adesso, q["id"]))
+        chi.append((q["compratore_id"], q["totale_eur"] + q["sped_eur"]))
+    con.commit()
+    negozio = _nome_negozio_gruppo(con, g["venditore_id"])
+    con.close()
+    titolo, neg = html.escape(g["titolo"]), html.escape(negozio)
+    for tg_id, cifra in chi:
+        await notifica(tg_id,
+                       f"🚀 L'ordine di gruppo «{titolo}» di {neg} parte! "
+                       f"Hai {GRUPPO_ORE_PAGARE} ore per pagare la tua parte "
+                       f"({_fmt_eur(cifra)} €).",
+                       bottone=("Paga ora", link_telegram("gruppo", gid)))
+        await asyncio.sleep(0.2)
+    return {"ok": True, "paga_entro": entro, "quote": len(chi)}
+
+
+@app.post("/api/gruppi/{gid}/non-parte")
+async def gruppo_non_parte(gid: int, x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """«✕ Non parte»: nessuno ha pagato niente, quindi niente da
+    rimborsare; l'avviso a chi aveva prenotato."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    if g["venditore_id"] != user["id"] or g["stato"] != "chiuso":
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    con.execute("UPDATE gruppi SET stato='non_parte', aggiornato=? WHERE id=?",
+                (adesso, gid))
+    chi = [r["compratore_id"] for r in con.execute(
+        "SELECT compratore_id FROM gruppo_quote WHERE gruppo_id=? AND "
+        "stato='prenotata'", (gid,))]
+    con.execute("UPDATE gruppo_quote SET stato='non_parte', aggiornato=? "
+                "WHERE gruppo_id=? AND stato='prenotata'", (adesso, gid))
+    con.commit()
+    con.close()
+    for tg_id in chi:
+        await notifica(tg_id, f"L'ordine di gruppo «{html.escape(g['titolo'])}»"
+                              " non è partito. Non hai pagato niente, quindi "
+                              "non c'è niente da rimborsare.")
+        await asyncio.sleep(0.2)
+    return {"ok": True}
+
+
+@app.post("/api/gruppi/{gid}/arrivato")
+async def gruppo_arrivato(gid: int, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """«📦 La merce è arrivata»: da qui gli ordini pagati seguono la
+    strada di sempre (i solleciti del ritiro ripartono), e chi ha pagato
+    riceve l'avviso."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    # (dopo le 48 ore: il giro dei pagamenti guarda solo 'parte', e il
+    # bancale si ordina quando i conti sono chiusi)
+    if g["venditore_id"] != user["id"] or g["stato"] != "pagamenti_chiusi":
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    con.execute("UPDATE gruppi SET stato='arrivato', arrivato_il=?, "
+                "aggiornato=? WHERE id=?", (adesso, adesso, gid))
+    # il passo del sollecito riparte da OGGI: l'ordine e' stato pagato
+    # settimane fa, e senza questa riga il primo «risulta ancora da
+    # concludere» partirebbe al giro dopo l'arrivo
+    con.execute("UPDATE ordini SET sollecito_ritiro_il=? WHERE stato="
+                "'locked' AND annuncio_id IN (SELECT annuncio_id FROM "
+                "gruppo_quote WHERE gruppo_id=? AND annuncio_id>0)",
+                (adesso, gid))
+    chi = [(r["compratore_id"], r["consegna"]) for r in con.execute(
+        "SELECT compratore_id, consegna FROM gruppo_quote WHERE gruppo_id=? "
+        "AND stato='pagata'", (gid,))]
+    con.commit()
+    negozio = _nome_negozio_gruppo(con, g["venditore_id"])
+    con.close()
+    titolo, neg = html.escape(g["titolo"]), html.escape(negozio)
+    for tg_id, consegna in chi:
+        coda = ("mettiti d'accordo per il ritiro dai tuoi Ordini."
+                if consegna == "ritiro" else "a breve parte la tua spedizione.")
+        await notifica(tg_id, f"📦 La merce dell'ordine di gruppo «{titolo}» "
+                              f"è arrivata da {neg}: {coda}")
+        await asyncio.sleep(0.2)
+    return {"ok": True}
+
+
+@app.get("/api/gruppi/{gid}/riepilogo")
+def gruppo_riepilogo(gid: int, x_tg_init_data: str = Header(""),
+                     barattolo_sessione: str = Cookie("")):
+    """Il riepilogo da mandare al fornitore: le quantita' totali per
+    prodotto e formato delle prenotazioni PAGATE (o, prima delle 48 ore,
+    di quelle vive), piu' il testo pronto da copiare."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    g = _gruppo_o_404(con, gid)
+    if g["venditore_id"] != user["id"]:
+        con.close()
+        raise HTTPException(403, "Operazione non permessa")
+    stati = (("pagata",) if g["stato"] in ("pagamenti_chiusi", "arrivato")
+             else GRUPPO_QUOTE_VIVE)
+    seg = ",".join("?" * len(stati))
+    somma = {}
+    for q in con.execute(f"SELECT righe FROM gruppo_quote WHERE gruppo_id=? "
+                         f"AND stato IN ({seg})", (gid, *stati)):
+        for r in _gruppo_json(q["righe"], []):
+            chiave = (r.get("nome", ""), r.get("formato", ""))
+            somma[chiave] = somma.get(chiave, 0) + int(r.get("q") or 0)
+    con.close()
+    righe = [{"nome": n, "formato": f, "q": q}
+             for (n, f), q in sorted(somma.items())]
+    testo = "\n".join(f"{r['q']} × {r['nome']}"
+                      + (f" {r['formato']}" if r["formato"] else "")
+                      for r in righe)
+    return {"righe": righe, "testo": testo, "solo_pagate": stati == ("pagata",)}
+
+
+@app.get("/api/gruppi/{gid}/paga")
+def gruppo_da_pagare(gid: int, x_tg_init_data: str = Header(""),
+                     barattolo_sessione: str = Cookie("")):
+    """L'annuncio privato della MIA parte, nella forma della vetrina, per
+    aprirci la cassa di sempre."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    q = con.execute("SELECT q.annuncio_id, g.paga_entro FROM gruppo_quote q "
+                    "JOIN gruppi g ON g.id=q.gruppo_id WHERE q.gruppo_id=? "
+                    "AND q.compratore_id=? AND q.stato='da_pagare'",
+                    (gid, user["id"])).fetchone()
+    if not q or q["paga_entro"] <= int(time.time()):
+        con.close()
+        raise HTTPException(400, "Non c'è niente da pagare: il tempo è "
+                                 "finito, o la tua parte è già pagata")
+    r = con.execute(f"SELECT {CAMPI_VETRINA}, a.stato "
+                    "FROM annunci a JOIN utenti u ON u.tg_id = a.venditore_id "
+                    "WHERE a.id=? AND a.stato='gruppo'",
+                    (q["annuncio_id"],)).fetchone()
+    con.close()
+    if not r:
+        raise HTTPException(404, "Annuncio non trovato")
+    riga = arricchisci_righe_vetrina([dict(r)])[0]
+    riga["gruppo_id"] = gid
+    return riga
+
+
+def annuncio_in_cassa(con, annuncio_id: int, user_id: int):
+    """LA PORTA DELLA CASSA (compra e preventivo): l'annuncio attivo di
+    sempre, oppure l'annuncio PRIVATO di un ordine di gruppo — ma solo a
+    chi l'ha prenotato, e solo nelle 48 ore. Ogni altro stato resta fuori
+    come prima."""
+    a = con.execute("SELECT * FROM annunci WHERE id=? AND stato IN "
+                    "('attivo','gruppo')", (annuncio_id,)).fetchone()
+    if not a or a["stato"] == "attivo":
+        return a
+    q = con.execute("SELECT 1 FROM gruppo_quote q JOIN gruppi g ON "
+                    "g.id=q.gruppo_id WHERE q.annuncio_id=? AND "
+                    "q.compratore_id=? AND q.stato='da_pagare' AND "
+                    "g.paga_entro>?", (annuncio_id, user_id,
+                                       int(time.time()))).fetchone()
+    return a if q else None
+
+
+# gli ordini che aspettano il bancale: nessun sollecito del ritiro finche'
+# chi vende non tocca «📦 La merce è arrivata»
+SQL_GRUPPO_IN_VIAGGIO = (
+    "o.annuncio_id NOT IN (SELECT q.annuncio_id FROM gruppo_quote q JOIN "
+    "gruppi g ON g.id=q.gruppo_id WHERE q.annuncio_id>0 AND "
+    "g.arrivato_il=0)")
+
+
+async def giro_gruppi():
+    """Il giro dell'orologio: le raccolte alla data, il promemoria delle
+    ultime 12 ore, e la fine delle 48 (pagata / non pagata). Gira anche a
+    leva spenta: chi ha gia' prenotato o pagato finisce la sua strada."""
+    adesso = int(time.time())
+    con = db()
+    scaduti = [r["id"] for r in con.execute(
+        "SELECT id FROM gruppi WHERE stato='aperto' AND chiude_il<=?",
+        (adesso,))]
+    in_pagamento = con.execute(
+        "SELECT * FROM gruppi WHERE stato='parte'").fetchall()
+    con.close()
+    for gid in scaduti:
+        await _chiudi_gruppo(gid, "data")
+    for g in in_pagamento:
+        await _giro_pagamenti_gruppo(g, adesso)
+
+
+async def _giro_pagamenti_gruppo(g, adesso: int) -> None:
+    con = db()
+    # 1. le parti gia' pagate (l'ordine dell'annuncio privato e' passato
+    # dal deposito)
+    for q in con.execute("SELECT id, annuncio_id FROM gruppo_quote WHERE "
+                         "gruppo_id=? AND stato='da_pagare'",
+                         (g["id"],)).fetchall():
+        if _quota_pagata(con, q["annuncio_id"]):
+            con.execute("UPDATE gruppo_quote SET stato='pagata', aggiornato=?"
+                        " WHERE id=?", (adesso, q["id"]))
+    con.commit()
+    # 2. il promemoria delle ultime ore, una volta
+    promemoria = []
+    if (not g["promemoria_il"]
+            and adesso >= g["paga_entro"] - GRUPPO_PROMEMORIA_ORE * 3600
+            and adesso < g["paga_entro"]):
+        con.execute("UPDATE gruppi SET promemoria_il=? WHERE id=?",
+                    (adesso, g["id"]))
+        promemoria = [r["compratore_id"] for r in con.execute(
+            "SELECT compratore_id FROM gruppo_quote WHERE gruppo_id=? AND "
+            "stato='da_pagare'", (g["id"],))]
+        con.commit()
+    # 3. la fine delle ore: chi non ha pagato resta fuori. Una fattura
+    # nata prima della fine e ancora viva si aspetta (la coda): pagata
+    # tardi, e' pagata.
+    mancati = []
+    finito = False
+    if adesso >= g["paga_entro"]:
+        for q in con.execute("SELECT id, compratore_id, annuncio_id FROM "
+                             "gruppo_quote WHERE gruppo_id=? AND "
+                             "stato='da_pagare'", (g["id"],)).fetchall():
+            in_volo = con.execute(
+                "SELECT 1 FROM ordini WHERE annuncio_id=? AND stato='creato'"
+                " AND creato<?", (q["annuncio_id"], g["paga_entro"])).fetchone()
+            if in_volo and adesso < g["paga_entro"] + GRUPPO_CODA_FATTURE_S:
+                continue
+            con.execute("UPDATE gruppo_quote SET stato='non_pagata', "
+                        "aggiornato=? WHERE id=?", (adesso, q["id"]))
+            # l'annuncio privato se ne va: nessuno lo compra piu'
+            con.execute("UPDATE annunci SET stato='rimosso' WHERE id=? AND "
+                        "stato='gruppo'", (q["annuncio_id"],))
+            mancati.append(q["compratore_id"])
+        aperte = con.execute("SELECT COUNT(*) FROM gruppo_quote WHERE "
+                             "gruppo_id=? AND stato='da_pagare'",
+                             (g["id"],)).fetchone()[0]
+        if not aperte:
+            cur = con.execute("UPDATE gruppi SET stato='pagamenti_chiusi', "
+                              "pagamenti_chiusi_il=?, aggiornato=? WHERE "
+                              "id=? AND stato='parte'",
+                              (adesso, adesso, g["id"]))
+            finito = bool(cur.rowcount)
+        con.commit()
+    pagate = con.execute("SELECT COUNT(*), COALESCE(SUM(totale_eur),0) FROM "
+                         "gruppo_quote WHERE gruppo_id=? AND stato='pagata'",
+                         (g["id"],)).fetchone()
+    non = con.execute("SELECT COUNT(*) FROM gruppo_quote WHERE gruppo_id=? "
+                      "AND stato='non_pagata'", (g["id"],)).fetchone()[0]
+    con.close()
+    titolo = html.escape(g["titolo"])
+    for tg_id in promemoria:
+        await notifica(tg_id, f"⏳ Ultime {GRUPPO_PROMEMORIA_ORE} ore per "
+                              f"pagare la tua parte dell'ordine di gruppo "
+                              f"«{titolo}».",
+                       bottone=("Paga ora", link_telegram("gruppo", g["id"])))
+    for tg_id in mancati:
+        await notifica(tg_id, f"La tua prenotazione all'ordine di gruppo "
+                              f"«{titolo}» è stata annullata perché non è "
+                              "stata pagata in tempo.")
+    if finito:
+        await notifica(g["venditore_id"],
+                       f"✅ Pagamenti chiusi: {_fmt_eur(pagate[1])} € pagati "
+                       f"da {pagate[0]} persone. {non} non hanno pagato.",
+                       bottone=("Apri", link_telegram("gruppo", g["id"])))
+
+
+# ── /gruppo: I NEGOZI ABILITATI (il calco di /digitale) ────────────────
+async def comando_gruppo(mittente: dict, testo: str):
+    """`/gruppo` — i negozi che possono aprire ordini di gruppo (13 dic
+    2026). Solo admin. `/gruppo` elenca, `/gruppo @utente` abilita,
+    `/gruppo @utente spento` richiude (gli ordini gia' aperti finiscono
+    la loro strada)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("Per abilitare: <code>/gruppo @username</code> · per "
+             "richiudere: <code>/gruppo @username spento</code> (vanno bene "
+             "anche la npub, il numero dell'account o il codice del negozio)")
+
+    def chi(r) -> str:
+        nome = f"@{r['username']}" if r["username"] else (r["nome"] or "?")
+        return f"{html.escape(nome)} (tg {int(r['tg_id'])})"
+
+    con = db()
+    try:
+        if not pezzi:
+            righe = [f"• {chi(r)} — dal "
+                     f"{_data_sponsor(r['gruppo_sbloccato_il'])}"
+                     for r in con.execute(
+                         "SELECT tg_id, nome, username, gruppo_sbloccato_il "
+                         "FROM utenti WHERE gruppo_sbloccato_il>0 "
+                         "ORDER BY gruppo_sbloccato_il").fetchall()]
+            testo_r = ("🧺 <b>Negozi abilitati agli ordini di gruppo</b>\n"
+                       + "\n".join(righe) if righe else
+                       "🧺 Nessun negozio abilitato agli ordini di gruppo.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\n" + aiuto,
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        spegni = len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-")
+        if len(pezzi) > 2 or (len(pezzi) == 2 and not spegni):
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": aiuto, "parse_mode": "HTML"})
+        r, perche = _trova_per_digitale(con, pezzi[0])
+        if r:
+            r = con.execute("SELECT tg_id, nome, username, gruppo_sbloccato_il"
+                            " FROM utenti WHERE tg_id=?",
+                            (r["tg_id"],)).fetchone()
+        if not r:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "❌ " + html.escape(perche or "Account non trovato.")
+                        + "\n\n" + aiuto, "parse_mode": "HTML"})
+        nome = chi(r)
+        if spegni:
+            con.execute("UPDATE utenti SET gruppo_sbloccato_il=0, "
+                        "gruppo_sbloccato_da=0 WHERE tg_id=?", (r["tg_id"],))
+        elif not r["gruppo_sbloccato_il"]:
+            con.execute("UPDATE utenti SET gruppo_sbloccato_il=?, "
+                        "gruppo_sbloccato_da=? WHERE tg_id=?",
+                        (int(time.time()), chat, r["tg_id"]))
+        con.commit()
+    finally:
+        con.close()
+    await notifica_admin(f"🧺 Ordini di gruppo: {nome} "
+                         f"{'richiuso' if spegni else 'abilitato'} "
+                         f"(da tg {chat})", argomento="riepiloghi")
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": (f"✅ {nome} non apre più ordini di gruppo. Quelli in corso "
+                 "finiscono la loro strada." if spegni else
+                 f"✅ {nome} può aprire ordini di gruppo dal suo negozio."),
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
 @app.post("/api/orders/{ordine_id}/conferma")
 async def conferma_ricezione(ordine_id: int, x_tg_init_data: str = Header(""),
                                              barattolo_sessione: str = Cookie("")):
@@ -124406,7 +125988,12 @@ def _perche_niente_vendita(con, o) -> str:
     for r in _righe_ordine(con, o):
         a = con.execute("SELECT * FROM annunci WHERE id=?",
                         (r["annuncio_id"],)).fetchone()
-        if not a or a["stato"] != "attivo":
+        # l'ordine di gruppo: vendibile solo dentro le sue 48 ore, a chi
+        # l'ha prenotato (la porta della cassa, 13 dic 2026)
+        gruppo_ok = bool(a and a["stato"] == "gruppo" and globals().get(
+            "annuncio_in_cassa", lambda *_: None)(
+                con, r["annuncio_id"], o["compratore_id"]))
+        if not a or (a["stato"] != "attivo" and not gruppo_ok):
             return "esaurito"
         # (13 dic 2026, audit 2 delle prenotazioni) UNA CASA NON HA STOCK:
         # i suoi mille «pezzi» farebbero di ogni fattura annullata e
@@ -127910,6 +129497,9 @@ async def sollecita_ritiri_fermi():
         # «l'hai ricevuto?» e non «conferma»: confermare qui vorrebbe
         # dire tenersi il libro (`giro_prestiti`)
         "AND COALESCE(o.prestito,0)=0 "
+        # l'ORDINE DI GRUPPO (13 dic 2026) aspetta il bancale: niente
+        # sollecito finche' chi vende non tocca «📦 La merce è arrivata»
+        "AND " + globals().get("SQL_GRUPPO_IN_VIAGGIO", "1=1") + " "
         "AND o.solleciti_ritiro <= ? "
         "AND MAX(o.aggiornato, o.sollecito_ritiro_il) < ?",
         (SOLLECITO_INCASSO_MAX, adesso - passo))]
@@ -137398,6 +138988,13 @@ async def orologio():
         except Exception as e:
             print(f"⚠️ Giro dei prestiti saltato: {e}")
         try:
+            # GLI ORDINI DI GRUPPO (13 dic 2026): le raccolte alla data,
+            # il promemoria delle ultime 12 ore e la fine delle 48 (chi
+            # ha pagato e chi resta fuori). Gira anche a leva spenta
+            await giro_gruppi()
+        except Exception as e:
+            print(f"⚠️ Giro degli ordini di gruppo saltato: {e}")
+        try:
             # lo storico degli annunci oltre l'anno (18 nov 2026):
             # quasi sempre una query vuota
             pulisci_fotografie_vecchie()
@@ -143381,7 +144978,8 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
     try:
         r = con.execute("SELECT stato, quantita, titolo FROM annunci "
                         "WHERE id=?", (a["id"],)).fetchone()
-        if (not r or r["stato"] != "attivo"
+        # (un ordine di gruppo resta 'gruppo': vedi `annuncio_in_cassa`)
+        if (not r or r["stato"] != a["stato"]
                 or richiesti > r["quantita"] - _riservati(con, a["id"])):
             raise HTTPException(409, "Qualcun altro ti ha preceduto su "
                                      "questo annuncio: riprova tra poco")

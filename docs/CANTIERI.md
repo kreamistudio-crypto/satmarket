@@ -100876,3 +100876,73 @@ guardando la tupla: si chiamava `PRESTITO_STATI_VIVI` come quella di
 3). Rinominata `PRESTITO_STATI_FUORI`; prova nuova in
 `collaudo_prestolo` (il «creato» conta), con controprova (stesso nome
 → rossa). Lezione: un nome di modulo nuovo si cerca prima di usarlo.
+
+## Gli ordini di gruppo: si prenota, poi si decide, poi si paga (13 dic 2026, cantiere ordini-gruppo; la richiesta di Luca, negozio «Un tempo per te», girata da Andrea; piano e testi approvati 23:11 Roma, «ok»)
+
+IL CASO: due volte l'anno Luca ordina frutta secca da un fornitore che
+vuole almeno 3.000 €; raccoglie prenotazioni per un mese, arriva un
+bancale solo (250-350 kg) e lui divide: ritiro a mano in cinque paesi
+(Dro, Nave San Rocco, Trento Zuffo, Rovereto, Loppio) o Poste a peso.
+Andrea: generico, per ogni negozio e ogni merce (soglia facoltativa,
+durata 3-90 giorni, tetto, consegna configurabile); poi tre aggiunte in
+chat: chiudere prima al tetto del bancale («chi tardi arriva male
+alloggia»), ordini illimitati e «🔔 Avvisami al prossimo ordine», e
+partire anche SOTTO la soglia (il B&B di Luca e i GAS esterni ordinano
+fuori: la quota «Già prenotato fuori da Barattolo» si ritocca sempre).
+LA DECISIONE CHE CONTA: PRIMA SI DECIDE, POI SI PAGA. La prima proposta
+teneva i soldi in sospeso 48 ore; scartata leggendo il codice: una
+fattura in sospeso del mercatino regge 20 ore (HOLD_ORE_MAX), un euro di
+$₿aratto non torna indietro da solo, e migliaia di euro fermi nei canali
+del nodo sono un peso. Luca non ha bisogno dei soldi subito (il
+fornitore non vuole anticipo). Quindi: prenotazione senza soldi, «🚀 Si
+parte», 48 ore per pagare un ordine NORMALE del mercatino. Nessun
+rimborso da fare, mai. Il prezzo in sats e' quello del momento del
+pagamento.
+COME SI PAGA SENZA TOCCARE I CONTI DELLA CASSA: ogni prenotazione,
+alla partenza, diventa un annuncio PRIVATO in stato 'gruppo' (un
+pezzo, euro, la sua consegna e il suo costo di spedizione,
+«spedisce entro 30 giorni»). Si compra dalla cassa di sempre — ogni
+metodo, deposito di garanzia fino al ritiro — e la porta
+(`annuncio_in_cassa`) lo apre solo a chi ha prenotato e solo nelle 48
+ore. Strada scartata: un ordine fatto a mano con prezzo dentro `compra`
+(ganci nei conti di commissioni, sconti, $₿aratto, on-chain: troppi
+posti dove sbagliare). Lo stato nuovo e' dell'ANNUNCIO, non dell'ordine
+(regola 4 intatta): ogni filtro di vetrina guarda 'attivo', quindi
+l'invisibilita' e' gratis. I posti dove 'attivo' tornava da solo sono
+stati chiusi uno per uno: l'esaurito (resta 'gruppo' a 0 pezzi, mai fra
+gli esauriti da dove «Ricarica» lo rimetterebbe in vetrina), il rimborso
+della disputa (CASE), i ricontrolli dopo la fattura (compra,
+`_onchain_compra`, `nuova_fattura_ordine`, `_perche_niente_vendita`).
+I PRODOTTI NON SONO ANNUNCI: un listino ha cento righe senza foto e
+quelle righe non si vendono da sole; stanno in `gruppo_prodotti`. Il
+listino .xlsx si legge con zipfile + ElementTree (sul VPS non si
+installa niente; il PDF di Luca era la stampa di un .xlsx di Numbers):
+2 MB, niente DOCTYPE/ENTITY, intestazione cercata, peso dal nome, righe
+senza prezzo elencate. La copertina non si carica: e' la foto di un
+annuncio del negozio (nessuna forma nuova nella whitelist di /foto).
+LA PENALITA' (approvata 23:09): chi non paga resta fuori, chi vende vede
+«non ha pagato», dalla SECONDA volta niente prenotazioni in quel
+negozio. Chi apre: solo i negozi abilitati con `/gruppo` (calco di
+`/digitale`) e gli admin.
+IL BANCALE IN VIAGGIO: fino a «📦 La merce è arrivata» niente
+«il ritiro risulta ancora da concludere» (`SQL_GRUPPO_IN_VIAGGIO`); al
+tocco il passo del sollecito riparte da oggi.
+PROVATO: `collaudo_ordini_gruppo` (110 prove sul server vero, nella
+gabbia senza rete): giudici puri, listino (stringhe condivise e in
+linea, file non xlsx, entita' XML), /gruppo, apertura e attese, barra,
+quota fuori, tetto che rifiuta e chiude, «Si parte» con gli annunci
+privati invisibili e chiusi agli altri, pagamento vero dalla cassa,
+promemoria, non pagata, la fattura nata prima della fine, pagamenti
+chiusi, «arrivata» e solleciti, blocco dalla seconda, «Non parte»,
+leva spenta, il codice del negozio al posto del tg_id. CONTROPROVE:
+porta della cassa aperta a tutti → 3 rosse; filtro dei solleciti tolto
+→ rossa; esaurito senza l'eccezione → 2 rosse.
+NON PROVATO DAL VIVO: la pagina (negozio, fogli, xlsx vero di Numbers),
+$₿aratto e on-chain sull'annuncio privato (la strada e' quella di
+compra, provata solo su Lightning nel collaudo).
+DA GUARDARE: la coda admin «⏸ Ordini fermi» vede gli ordini col bancale
+in viaggio dopo 10 giorni (non filtrata, voluto: e' un occhio umano).
+Testi NON nel piano approvato, da far vedere ad Andrea: «📦 La merce è
+arrivata» e il suo avviso, «Togli la prenotazione», le conferme di «Si
+parte»/«Non parte», «⚡ Paga ora» nel foglio, i titoli «la raccolta è
+chiusa»/«si paga», il riepilogo «Copia/Scarica», i messaggi d'errore.

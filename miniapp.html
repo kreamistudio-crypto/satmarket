@@ -11291,6 +11291,27 @@
   .bnb-riep{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
   .bnb-riep .sub{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
   .bnb-tot{margin-top:6px;font-weight:700}
+  /* GLI ORDINI DI GRUPPO (13 dic 2026): la barra delle prenotazioni, i
+     prodotti coi formati, i campi del foglio per aprirne uno */
+  .gr-card{cursor:pointer;margin-top:12px}
+  .gr-barra-testo{margin-top:6px}
+  .gr-barra{height:8px;border-radius:6px;background:var(--chip-bg);overflow:hidden;margin:6px 0 2px}
+  .gr-barra span{display:block;height:100%;background:var(--sats, #f7931a);border-radius:6px}
+  .gr-testa{margin-bottom:10px}
+  .gr-prod{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:8px;border:1px solid var(--line-soft)}
+  .gr-prod .sub,.gr-testa .sub{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
+  .gr-formato{margin-top:6px}
+  .gr-scelta{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:600}
+  .gr-lab{display:block;margin-top:10px;font-weight:600}
+  .gr-campo{display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1.5px solid var(--field-line);
+    background:var(--card);border-radius:14px;padding:10px 12px;font:inherit;outline:none;color:var(--ink)}
+  .gr-fascia{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .gr-fascia .gr-campo{width:5.5em;margin-top:0}
+  .gr-anteprima{max-height:220px;overflow-y:auto;margin-top:6px}
+  .gr-riep{white-space:pre-wrap;background:var(--chip-bg);border-radius:12px;padding:10px;font-size:13px}
+  #gruppoSheet .qta-mini{margin-left:auto;background:var(--chip-bg)}
+  #gruppoSheet .qta-mini .qm-btn{color:var(--sats-text)}
+  #gruppoSheet .qta-mini .qm-btn:active{background:var(--sats-soft)}
   #bnbSheet textarea{border:1.5px solid var(--field-line);background:var(--card);border-radius:14px;padding:10px 12px;font:inherit;outline:none;box-sizing:border-box}
   #rifornisciSheet .qta-mini,
   #bnbSheet .qta-mini,
@@ -19491,6 +19512,10 @@ document.getElementById('cartello')?.remove();</script>
     </div>
     <div id="negozioHeader"></div>
     <div id="negozioFeedback"></div>
+    <!-- GLI ORDINI DI GRUPPO del negozio (13 dic 2026): le card, «🧺 Apri
+         un ordine di gruppo» per chi vende, «🔔 Avvisami» per chi compra.
+         Vuoto per i negozi che non ne fanno: lo riempie negozioGruppi -->
+    <div id="negozioGruppi"></div>
     <!-- La trust-line del deposito e' USCITA di qui (ago 2026,
          decisione di Andrea): lo dice gia' la scheda dell'annuncio
          prima di comprare, e qui era la terza volta nella stessa
@@ -24047,6 +24072,18 @@ document.getElementById('cartello')?.remove();</script>
     <h3 id="bnbTitolo">📅 Scegli le date</h3>
     <div id="bnbCorpo"></div>
   </div>
+  <!-- GLI ORDINI DI GRUPPO (13 dic 2026): il foglio di un ordine e quello
+       per aprirne uno. Li riempiono renderGruppo e renderNuovoGruppo. -->
+  <div class="sheet" id="gruppoSheet">
+    <div class="grab"></div>
+    <h3 id="gruppoTitolo">🧺 Ordine di gruppo</h3>
+    <div id="gruppoCorpo"></div>
+  </div>
+  <div class="sheet" id="gruppoNuovoSheet">
+    <div class="grab"></div>
+    <h3>🧺 Apri un ordine di gruppo</h3>
+    <div id="gruppoNuovoCorpo"></div>
+  </div>
   <div class="sheet" id="rifornisciSheet">
     <div class="grab"></div>
     <!-- Titolo e verbo del bottone cambiano col numero: da un annuncio
@@ -24709,6 +24746,11 @@ function percorsoDaStartapp(p){
   /* le prenotazioni del B&B (13 dic 2026): il tasto «🛏️ Apri le
      prenotazioni» dei loro avvisi, che `apriPrenotazioniDaUrl` apre */
   if (p === 'prenotazioni') return '/?prenotazioni=1';
+  /* GLI ORDINI DI GRUPPO (13 dic 2026): `gruppo_<id>`, il tasto «Apri» /
+     «Paga ora» dei loro avvisi. Si rilegge in `/?gruppo=<id>`, che
+     `apriGruppoDaUrl` sa aprire */
+  const gr = /^gruppo_([1-9][0-9]{0,11})$/.exec(p);
+  if (gr) return '/?gruppo=' + gr[1];
   /* LE SEZIONI SOPRA IL MARKET (13 dic 2026): `sez_<nome>`, il link
      condiviso dalla pagina della sezione. Si rilegge in `/sezione/<nome>`,
      che `apriSezioneDaUrl` sa aprire */
@@ -37903,6 +37945,8 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
   /* gli ordini P2P di chi vende qui (26 nov 2026, cantiere jj-p2p):
      arrivano dopo, dalla fotografia del libro */
   negozioOrdiniP2P(v);
+  /* ...e gli ordini di gruppo (13 dic 2026), anche loro dopo */
+  negozioGruppi(v);
   armaViste();
   go('negozio');
 }
@@ -49521,6 +49565,8 @@ function closeSheet(){
   el('sbarattoInfoSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
   el('bnbSheet')?.classList.remove('open');
+  el('gruppoSheet')?.classList.remove('open');       /* gli ordini di gruppo (13 dic 2026) */
+  el('gruppoNuovoSheet')?.classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
   el('estrPagaSheet').classList.remove('open');
   fermaBattitoBiglietto();
@@ -51403,6 +51449,551 @@ async function apriPrenotazioniBnb(){
   await loadPrenotazioniBnb();
   renderPrenotazioniBnb();
   setTimeout(() => el('bnbBlocco')?.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'}), 200);
+}
+/* ══ GLI ORDINI DI GRUPPO (13 dic 2026, cantiere ordini-gruppo; la
+   richiesta di un negozio di frutta secca, piano e testi approvati da
+   Andrea) ═══════════════════════════════════════════════════════════
+   Un negozio abilitato raccoglie le PRENOTAZIONI per un ordine grosso al
+   fornitore: nessuno paga finche' chi vende non preme «🚀 Si parte», poi
+   48 ore per pagare la propria parte dalla cassa di sempre (l'annuncio
+   privato della prenotazione, `apriAcquisto`). Le regole le tiene il
+   server (`/api/gruppi/…`); qui si disegna e si chiede. Tre pezzi:
+   - nel negozio: le card degli ordini in corso, «🧺 Apri un ordine di
+     gruppo» per chi vende, «🔔 Avvisami al prossimo ordine» per chi
+     compra (`negozioGruppi`);
+   - il foglio di un ordine (`apriGruppo`): la barra, i prodotti, la
+     prenotazione; per chi vende la quota fuori, la chiusura, «Si parte»,
+     le prenotazioni col segno «non ha pagato» e il riepilogo;
+   - il foglio per aprirne uno (`apriNuovoGruppo`): durata, soglia, tetti,
+     consegna, prodotti dagli annunci o da un listino .xlsx. */
+let gruppoVista = null;        /* la risposta di /api/gruppi/{id} aperta */
+let gruppoCarrello = {};       /* id prodotto → pezzi scelti */
+let gruppoConsegna = {tipo: '', punto: ''};
+let gNuovo = null;             /* il foglio «Apri un ordine di gruppo» */
+
+async function gruppoChiedi(percorso, corpo){
+  const r = await fetch(`${API_BASE}/gruppi${percorso ? '/' + percorso : ''}`, corpo === undefined
+    ? {headers: {'X-Tg-Init-Data': authHdr()}}
+    : {method: 'POST', headers: {'Content-Type': 'application/json',
+       'X-Tg-Init-Data': authHdr()}, body: JSON.stringify(corpo)});
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error((typeof d.detail === 'string' && d.detail)
+    || 'Non è andata: riprova fra poco');
+  return d;
+}
+/* PURA: gli euro come li scrive il piano — «1.840 €» se tondi, «82,50 €»
+   coi centesimi */
+function gEur(n){
+  n = Math.round((Number(n) || 0) * 100) / 100;
+  /* il punto delle migliaia scritto a mano: in italiano toLocaleString
+     non lo mette sotto le cinque cifre («1840»), e il piano dice «1.840» */
+  const [intero, cent] = Math.abs(n).toFixed(2).split('.');
+  const conPunti = intero.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (n < 0 ? '-' : '') + conPunti + (cent === '00' ? '' : ',' + cent);
+}
+/* PURA: «3 kg», «2,5 kg» */
+function gKg(n){
+  n = Math.round((Number(n) || 0) * 100) / 100;
+  return n.toLocaleString('it-IT') + ' kg';
+}
+/* PURA, gemella di `costo_spedizione_gruppo` del server (che decide):
+   la stima mostrata prima di prenotare. null = non si spedisce. */
+function gruppoCostoSped(sped, grammi, totale){
+  sped = sped || {};
+  const fasce = (sped.peso || []).map(f => [Number(f[0]), Number(f[1])])
+    .sort((a, b) => a[0] - b[0]);
+  const fisso = Number(sped.fisso) || 0, gratis = Number(sped.gratis_sopra) || 0;
+  if (!fasce.length && fisso <= 0 && gratis <= 0) return null;
+  if (gratis > 0 && totale + 1e-9 >= gratis) return 0;
+  if (fasce.length) {
+    const kg = Math.max(0, grammi) / 1000;
+    for (const [lim, euro] of fasce) if (kg <= lim + 1e-9) return euro;
+    return null;
+  }
+  return fisso > 0 ? fisso : null;
+}
+/* PURA: la riga della barra e la sua percentuale */
+function gruppoBarra(b){
+  const pre = Number(b.prenotato_eur) || 0;
+  const soglia = Number(b.soglia_eur) || 0;
+  const testo = soglia > 0
+    ? `${gEur(pre)} € di ${gEur(soglia)} €`
+      + (b.mancano_eur > 0 ? ` · mancano ${gEur(b.mancano_eur)} €` : '')
+    : `${gEur(pre)} € prenotati finora`;
+  const base = soglia > 0 ? soglia : (Number(b.tetto_eur) || 0);
+  const perc = base > 0 ? Math.min(100, pre / base * 100) : 0;
+  const resta = [];
+  if (b.tetto_kg > 0) resta.push(`Restano ${gKg(b.restano_kg)}`);
+  if (b.tetto_eur > 0) resta.push(`Restano ${gEur(b.restano_eur)} €`);
+  return {testo, perc, resta: resta.join(' · ')};
+}
+function gruppoBarraHTML(b){
+  const x = gruppoBarra(b);
+  return `<div class="gr-barra-testo"><b>${esc(x.testo)}</b></div>`
+    + (x.perc > 0 || b.soglia_eur > 0
+      ? `<div class="gr-barra" aria-hidden="true"><span style="width:${x.perc.toFixed(1)}%"></span></div>` : '')
+    + (x.resta ? `<div class="sub">${esc(x.resta)}</div>` : '');
+}
+/* PURA: il tetto e' pieno? (la quota fuori conta negli euro) */
+function gruppoPieno(b){
+  return (b.tetto_kg > 0 && b.restano_kg <= 0) || (b.tetto_eur > 0 && b.restano_eur <= 0);
+}
+function gruppoTesta(g){
+  if (g.stato === 'aperto') {
+    return gruppoPieno(g.barra) ? '🧺 Ordine al completo'
+      : `🧺 Ordine di gruppo · si chiude il ${esc(g.chiude_giorno)}`;
+  }
+  if (g.stato === 'chiuso') return '🧺 Ordine di gruppo · la raccolta è chiusa';
+  if (g.stato === 'parte') return '🚀 Ordine di gruppo · si paga';
+  return '🧺 Ordine di gruppo';
+}
+function gruppoCardHTML(g){
+  return `<div class="trust-note gr-card" role="button" tabindex="0" onclick="apriGruppo(${Number(g.id)})">
+      <span>🧺</span><span><b>${esc(gruppoTesta(g).replace(/^🧺 |^🚀 /, ''))}</b><br>${esc(g.titolo)}
+      ${gruppoBarraHTML(g.barra)}</span></div>`;
+}
+
+/* NEL NEGOZIO: lo chiama renderNegozio, e arriva dopo (come la fila P2P) */
+async function negozioGruppi(v){
+  const box = el('negozioGruppi'); if (!box) return;
+  box.innerHTML = '';
+  if (DEMO || VETRINA || !v || !v.negozio) return;
+  let d;
+  try { d = await gruppoChiedi('negozio/' + encodeURIComponent(v.negozio)); }
+  catch (e) { return; }
+  if (negozioCorrente !== v) return;
+  const gruppi = d.gruppi || [];
+  const mio = 'attese' in d;
+  let h = gruppi.map(gruppoCardHTML).join('');
+  if (mio) {
+    if (d.puo_aprire) h += `
+      <button class="btn primary" style="margin-top:12px" onclick="apriNuovoGruppo()">🧺 Apri un ordine di gruppo</button>
+      <div class="hint">Raccogli le prenotazioni dei tuoi clienti per un ordine grosso al fornitore. Nessuno paga finché non decidi che si parte.</div>`;
+    if (d.attese > 0) h += `<div class="hint">🔔 ${fmt(d.attese)} ${d.attese === 1 ? 'persona aspetta' : 'persone aspettano'} il prossimo ordine</div>`;
+  } else if (d.attivo && d.ne_ha_fatti && !gruppi.some(g => g.stato === 'aperto' && !gruppoPieno(g.barra))) {
+    h += gruppoAvvisamiHTML(v.negozio, v.nome, d.in_attesa);
+  }
+  box.innerHTML = h;
+}
+function gruppoAvvisamiHTML(codice, negozio, giaInAttesa){
+  if (!/^[0-9a-zA-Z_-]{1,40}$/.test(codice || '')) return '';
+  return giaInAttesa
+    ? `<div class="hint">🔔 Ti avviseremo quando ${esc(negozio || 'il negozio')} apre un nuovo ordine di gruppo.</div>`
+    : `<button class="btn ghost" style="margin-top:10px" onclick="avvisamiGruppo('${codice}', this)">🔔 Avvisami al prossimo ordine</button>`;
+}
+async function avvisamiGruppo(codice, btn){
+  haptic();
+  try {
+    await gruppoChiedi('attesa/' + encodeURIComponent(codice), {si: 1});
+    const nome = (gruppoVista && gruppoVista.negozio_codice === codice)
+      ? gruppoVista.negozio : (negozioCorrente && negozioCorrente.nome) || 'il negozio';
+    toast(`🔔 Ti avviseremo quando ${nome} apre un nuovo ordine di gruppo.`, 5000);
+    if (btn) btn.outerHTML = gruppoAvvisamiHTML(codice, nome, true);
+  } catch (e) { toast(e.message, 6000); }
+}
+
+/* IL FOGLIO DI UN ORDINE DI GRUPPO */
+async function apriGruppo(gid){
+  haptic();
+  if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
+  if (VETRINA) return;
+  gruppoVista = null;
+  gruppoCarrello = {};
+  gruppoConsegna = {tipo: '', punto: ''};
+  el('gruppoTitolo').textContent = '🧺 Ordine di gruppo';
+  el('gruppoCorpo').innerHTML = '<div class="hint">Carico l\'ordine di gruppo…</div>';
+  el('sheetBg').classList.add('open');
+  el('gruppoSheet').classList.add('open');
+  await ricaricaGruppo(gid, true);
+}
+async function ricaricaGruppo(gid, prima){
+  try {
+    const g = await gruppoChiedi(String(Number(gid)));
+    gruppoVista = g;
+    if (prima && g.mia) {
+      (g.mia.righe || []).forEach(r => { gruppoCarrello[r.p] = r.q; });
+      gruppoConsegna = {tipo: g.mia.consegna || '', punto: g.mia.punto || ''};
+    }
+    if (!gruppoConsegna.tipo) {
+      gruppoConsegna.tipo = (g.punti || []).length ? 'ritiro' : 'spedizione';
+      gruppoConsegna.punto = (g.punti || [])[0] || '';
+    }
+  } catch (e) {
+    el('gruppoCorpo').innerHTML = `<div class="hint">${esc(e.message)}</div>`;
+    return;
+  }
+  renderGruppo();
+}
+/* PURA: i conti della prenotazione che si sta componendo */
+function gruppoConti(g, carrello){
+  let totale = 0, grammi = 0;
+  const righe = [];
+  for (const p of g.prodotti || []) {
+    const q = Number(carrello[p.id]) || 0;
+    if (q <= 0) continue;
+    righe.push({p: p.id, q});
+    totale += p.prezzo_eur * q;
+    grammi += (p.peso_g || 0) * q;
+  }
+  return {righe, totale: Math.round(totale * 100) / 100, grammi};
+}
+function gruppoPasso(pid, d){
+  haptic();
+  const q = Math.max(0, Math.min(999, (Number(gruppoCarrello[pid]) || 0) + d));
+  if (q) gruppoCarrello[pid] = q; else delete gruppoCarrello[pid];
+  renderGruppo();
+}
+function gruppoScegliConsegna(tipo, punto){
+  gruppoConsegna = {tipo, punto: punto ?? gruppoConsegna.punto};
+  renderGruppo();
+}
+function renderGruppo(){
+  const g = gruppoVista; const box = el('gruppoCorpo');
+  if (!g || !box) return;
+  el('gruppoTitolo').textContent = '🧺 ' + g.titolo;
+  const fra = ts => { const h = Math.max(1, Math.ceil((ts - Date.now() / 1000) / 3600)); return `~${h}h`; };
+  let h = `<div class="gr-testa">
+      <div><b>${gruppoTesta(g)}</b></div>
+      <div class="sub">${esc(g.negozio)}</div>
+      ${g.descrizione ? `<div class="hint" style="white-space:pre-line">${esc(g.descrizione)}</div>` : ''}
+      ${gruppoBarraHTML(g.barra)}
+    </div>`;
+  /* i prodotti, una scheda per nome coi suoi formati */
+  const schede = [];
+  const perNome = {};
+  for (const p of g.prodotti || []) {
+    const k = p.nome.toLowerCase();
+    if (!perNome[k]) { perNome[k] = {nome: p.nome, origine: p.origine, note: p.note, formati: []}; schede.push(perNome[k]); }
+    perNome[k].formati.push(p);
+  }
+  const prenota = !g.mio && g.stato === 'aperto' && g.attivo && !g.bloccato
+    && (!gruppoPieno(g.barra) || (g.mia && g.mia.stato === 'prenotata'));
+  h += '<div class="gr-prodotti">' + schede.map(s => `
+      <div class="gr-prod">
+        <div><b>${esc(s.nome)}</b></div>
+        ${s.origine ? `<div class="sub">Origine: ${esc(s.origine)}</div>` : ''}
+        ${s.note ? `<div class="sub">${esc(s.note)}</div>` : ''}
+        ${s.formati.map(p => `<div class="qta-riga gr-formato">
+            <span class="qta-lab">${p.formato ? esc(p.formato) + ' · ' : ''}${gEur(p.prezzo_eur)} €</span>
+            ${prenota ? stepperMini(Number(gruppoCarrello[p.id]) || 0, `gruppoPasso(${Number(p.id)},-1)`,
+                `gruppoPasso(${Number(p.id)},1)`, !(gruppoCarrello[p.id] > 0), false) : ''}
+          </div>`).join('')}
+      </div>`).join('') + '</div>';
+  if (!g.mio) h += gruppoParteMia(g, prenota, fra);
+  else h += gruppoParteDiChiVende(g, fra);
+  box.innerHTML = h;
+}
+function gruppoParteMia(g, prenota, fra){
+  const m = g.mia;
+  let h = '';
+  if (g.bloccato) {
+    return h + '<div class="hint">Non puoi più prenotare gli ordini di gruppo di questo negozio: due prenotazioni non pagate</div>';
+  }
+  if (m && m.stato === 'da_pagare' && g.stato === 'parte') {
+    const cifra = (Number(m.totale_eur) || 0) + (Number(m.sped_eur) || 0);
+    return h + `<div class="bnb-riep"><b>La tua parte: ${gEur(cifra)} €</b>
+        <div class="sub">Paga entro ${fra(g.paga_entro)}</div></div>
+      <button class="btn orange" onclick="pagaGruppo(${Number(g.id)})">⚡ Paga ora</button>`;
+  }
+  if (m && m.stato === 'pagata') return h + '<div class="hint">✅ La tua parte è pagata: la trovi in «Ordini».</div>';
+  if (m && m.stato === 'non_pagata') return h + `<div class="hint">La tua prenotazione all'ordine di gruppo «${esc(g.titolo)}» è stata annullata perché non è stata pagata in tempo.</div>`;
+  if (m && m.stato === 'non_parte') return h + `<div class="hint">L'ordine di gruppo «${esc(g.titolo)}» non è partito. Non hai pagato niente, quindi non c'è niente da rimborsare.</div>`;
+  if (!prenota) {
+    if (g.stato === 'aperto' && gruppoPieno(g.barra))
+      h += '<button class="btn primary" disabled>🧺 Ordine al completo</button>';
+    if (g.attivo && !(m && m.stato === 'prenotata'))
+      h += gruppoAvvisamiHTML(g.negozio_codice, g.negozio, g.in_attesa);
+    return h;
+  }
+  const c = gruppoConti(g, gruppoCarrello);
+  const punti = g.punti || [];
+  const sped = g.sped || {};
+  const costo = gruppoCostoSped(sped, c.grammi, c.totale);
+  const haSped = Object.keys(sped).length > 0;
+  let cons = '';
+  if (punti.length) cons += `<label class="gr-scelta"><input type="radio" name="grCons" ${gruppoConsegna.tipo === 'ritiro' ? 'checked' : ''}
+      onchange="gruppoScegliConsegna('ritiro')"> 📍 Ritiro a mano</label>
+    ${gruppoConsegna.tipo === 'ritiro' ? `<select class="gr-campo" onchange="gruppoScegliConsegna('ritiro', this.value)">${punti.map(p =>
+      `<option ${p === gruppoConsegna.punto ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}`;
+  if (haSped) cons += `<label class="gr-scelta"><input type="radio" name="grCons" ${gruppoConsegna.tipo === 'spedizione' ? 'checked' : ''}
+      onchange="gruppoScegliConsegna('spedizione')"> 📦 Spedizione${c.righe.length
+      ? (costo == null ? ' · non disponibile per questo peso' : ' · ' + (costo ? gEur(costo) + ' €' : 'gratis')) : ''}</label>`;
+  const conSped = gruppoConsegna.tipo === 'spedizione' && costo != null ? costo : 0;
+  h += `<div class="gr-consegna">${cons}</div>`;
+  if (c.righe.length) h += `<div class="bnb-riep"><b>${gEur(c.totale + conSped)} €</b>
+      ${c.grammi ? `<div class="sub">${gKg(c.grammi / 1000)}</div>` : ''}</div>`;
+  const pronta = c.righe.length && (gruppoConsegna.tipo === 'ritiro'
+    ? !!gruppoConsegna.punto : costo != null);
+  h += `<button class="btn orange" ${pronta ? '' : 'disabled'} onclick="prenotaGruppo(this)">Prenota</button>
+    <div class="hint">Adesso non paghi niente. Se l'ordine parte, avrai 48 ore per pagare.</div>
+    <div class="hint">Prenotare è un impegno: chi non paga resta fuori e non potrà più prenotare gli ordini di gruppo di questo negozio.</div>`;
+  if (m && m.stato === 'prenotata')
+    h += `<button class="btn ghost" onclick="togliPrenotazioneGruppo(this)">Togli la prenotazione</button>`;
+  return h;
+}
+async function prenotaGruppo(btn){
+  haptic();
+  const g = gruppoVista; if (!g) return;
+  const c = gruppoConti(g, gruppoCarrello);
+  const ripristina = bottoneInAttesa(btn, 'Prenoto…');
+  try {
+    gruppoVista = await gruppoChiedi(`${g.id}/prenota`, {righe: c.righe,
+      consegna: gruppoConsegna.tipo, punto: gruppoConsegna.punto});
+    toast('🧺 Prenotato', 3000);
+  } catch (e) { toast(e.message, 6000); }
+  ripristina();
+  renderGruppo();
+}
+async function togliPrenotazioneGruppo(btn){
+  haptic();
+  const g = gruppoVista; if (!g) return;
+  const ripristina = bottoneInAttesa(btn, 'Tolgo…');
+  try {
+    gruppoVista = await gruppoChiedi(`${g.id}/togli`, {});
+    gruppoCarrello = {};
+  } catch (e) { toast(e.message, 6000); }
+  ripristina();
+  renderGruppo();
+}
+/* «⚡ Paga ora»: l'annuncio privato della MIA parte, nella cassa di
+   sempre (ogni metodo, deposito di garanzia fino alla consegna) */
+async function pagaGruppo(gid){
+  haptic();
+  let l;
+  try { l = mapListing(await gruppoChiedi(`${Number(gid)}/paga`)); }
+  catch (e) { toast(e.message, 6000); return; }
+  inCatalogo([l]);
+  el('gruppoSheet').classList.remove('open');
+  if (!document.querySelector('.sheet.open')) el('sheetBg').classList.remove('open');
+  qtaScelta = 1;
+  apriAcquisto(l);
+}
+/* LA PARTE DI CHI VENDE */
+function gruppoParteDiChiVende(g, fra){
+  const id = Number(g.id);
+  let h = '';
+  if (['aperto', 'chiuso'].includes(g.stato)) h += `
+    <div class="gr-campo-riga"><label>Già prenotato fuori da Barattolo (€)
+      <input class="gr-campo" id="grFuori" type="number" min="0" step="1" inputmode="decimal" value="${Number(g.barra.fuori_eur) || ''}"></label>
+      <button class="btn ghost" style="margin:6px 0 0" onclick="salvaFuoriGruppo(${id}, this)">Salva</button></div>`;
+  if (g.stato === 'aperto') h += `<button class="btn ghost" onclick="chiudiGruppoAdesso(${id})">⏹ Chiudi adesso</button>`;
+  if (g.stato === 'chiuso') h += `
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn orange" style="flex:1 1 50%;margin:0" onclick="gruppoParte(${id}, this)">🚀 Si parte</button>
+      <button class="btn allarme" style="flex:1 1 50%;margin:0" onclick="gruppoNonParte(${id}, this)">✕ Non parte</button>
+    </div>`;
+  if (g.stato === 'parte') h += `<div class="hint">⏳ Pagamenti aperti ancora ${fra(g.paga_entro)}</div>`;
+  if (g.stato === 'pagamenti_chiusi') h += `<button class="btn primary" onclick="gruppoArrivato(${id}, this)">📦 La merce è arrivata</button>`;
+  if (g.attese > 0) h += `<div class="hint">🔔 ${fmt(g.attese)} ${g.attese === 1 ? 'persona aspetta' : 'persone aspettano'} il prossimo ordine</div>`;
+  const STATI = {prenotata: 'Prenotata', da_pagare: 'Da pagare', pagata: '✅ Pagata',
+    non_pagata: '⚠️ Non ha pagato', non_parte: 'Non partito'};
+  const quote = g.quote || [];
+  if (quote.length) h += '<div class="section-label" style="margin-top:14px">Le prenotazioni</div>'
+    + quote.map(q => `<div class="order" style="cursor:default"><div class="order-main">
+        <b>${esc(q.nome || (q.username ? '@' + q.username : 'Cliente'))}</b>
+        ${q.mancati > 0 ? '<span class="p2p-mancati">non ha pagato</span>' : ''}
+        <div class="sub">${(q.righe || []).map(r => `${fmt(r.q)} × ${esc(r.nome)}${r.formato ? ' ' + esc(r.formato) : ''}`).join(', ')}</div>
+        <div class="sub">${gEur(q.totale_eur)} € · ${q.consegna === 'ritiro' ? '📍 ' + esc(q.punto) : '📦 Spedizione ' + gEur(q.sped_eur) + ' €'} · ${esc(STATI[q.stato] || q.stato)}</div>
+      </div></div>`).join('');
+  if (quote.length) h += `<button class="btn ghost" onclick="riepilogoGruppo(${id}, this)">📋 Riepilogo per il fornitore</button>
+    <div id="grRiepilogo"></div>`;
+  return h;
+}
+async function salvaFuoriGruppo(gid, btn){
+  haptic();
+  const v = String(el('grFuori')?.value || '0').replace(',', '.');
+  const ripristina = bottoneInAttesa(btn, 'Salvo…');
+  try { await gruppoChiedi(`${gid}/fuori`, {fuori_eur: v}); } catch (e) { toast(e.message, 6000); }
+  ripristina();
+  await ricaricaGruppo(gid);
+}
+function chiudiGruppoAdesso(gid){
+  chiediConferma({titolo: 'Chiudi la raccolta adesso? Nessuno potrà più prenotare.',
+    etichetta: '⏹ Chiudi adesso', poi: async () => {
+      try { await gruppoChiedi(`${gid}/chiudi`, {}); } catch (e) { toast(e.message, 6000); }
+      await ricaricaGruppo(gid);
+    }});
+}
+async function gruppoParte(gid, btn){
+  chiediConferma({titolo: '🚀 Si parte?',
+    corpo: 'Chi ha prenotato riceve l\'avviso e ha 48 ore per pagare la sua parte.',
+    etichetta: '🚀 Si parte', poi: async () => {
+      try { await gruppoChiedi(`${gid}/parte`, {}); toast('🚀 Partito: chi ha prenotato ha 48 ore per pagare', 5000); }
+      catch (e) { toast(e.message, 6000); }
+      await ricaricaGruppo(gid);
+    }});
+}
+async function gruppoNonParte(gid, btn){
+  chiediConferma({titolo: '✕ Non parte?',
+    corpo: 'Chi ha prenotato riceve l\'avviso. Nessuno ha pagato niente.',
+    etichetta: '✕ Non parte', vestito: 'allarme', poi: async () => {
+      try { await gruppoChiedi(`${gid}/non-parte`, {}); } catch (e) { toast(e.message, 6000); }
+      await ricaricaGruppo(gid);
+    }});
+}
+async function gruppoArrivato(gid, btn){
+  haptic();
+  const ripristina = bottoneInAttesa(btn, 'Avviso chi ha pagato…');
+  try { await gruppoChiedi(`${gid}/arrivato`, {}); } catch (e) { toast(e.message, 6000); }
+  ripristina();
+  await ricaricaGruppo(gid);
+}
+let gruppoRiepilogoTesto = '';
+async function riepilogoGruppo(gid, btn){
+  haptic();
+  try {
+    const r = await gruppoChiedi(`${gid}/riepilogo`);
+    gruppoRiepilogoTesto = r.testo || '';
+    el('grRiepilogo').innerHTML = `<pre class="gr-riep">${esc(gruppoRiepilogoTesto)}</pre>
+      <div style="display:flex;gap:8px">
+        <button class="btn ghost" style="flex:1;margin:0" onclick="copiaRiepilogoGruppo()">📋 Copia</button>
+        <button class="btn ghost" style="flex:1;margin:0" onclick="scaricaRiepilogoGruppo()">⬇️ Scarica</button>
+      </div>`;
+  } catch (e) { toast(e.message, 6000); }
+}
+async function copiaRiepilogoGruppo(){
+  try { await navigator.clipboard.writeText(gruppoRiepilogoTesto); toast('Copiato'); }
+  catch (e) { toast('Non riesco a copiare: tieni premuto sul testo'); }
+}
+function scaricaRiepilogoGruppo(){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([gruppoRiepilogoTesto], {type: 'text/plain;charset=utf-8'}));
+  a.download = 'riepilogo-ordine-di-gruppo.txt';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* IL FOGLIO «🧺 APRI UN ORDINE DI GRUPPO» */
+function apriNuovoGruppo(){
+  haptic();
+  if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
+  gNuovo = {titolo: '', giorni: 30, soglia: '', fuori: '', tettoKg: '', tettoEur: '',
+            ritiro: true, punti: [''], peso: false, fasce: [['', '']],
+            fisso: '', gratis: '', prodotti: [], saltate: [], schede: 0, annunci: null};
+  el('sheetBg').classList.add('open');
+  el('gruppoNuovoSheet').classList.add('open');
+  renderNuovoGruppo();
+}
+/* PURA: «Si chiude il 12 gennaio» */
+function gruppoChiusura(giorni){
+  const n = Math.max(0, Number(giorni) || 0);
+  return new Date(Date.now() + n * 864e5)
+    .toLocaleDateString('it-IT', {day: 'numeric', month: 'long'});
+}
+function gNuovoCampo(chiave, etichetta, tipo, extra){
+  return `<label class="gr-lab">${etichetta}
+    <input class="gr-campo" type="${tipo || 'text'}" ${extra || ''} value="${esc(gNuovo[chiave])}"
+      oninput="gNuovo.${chiave} = this.value${chiave === 'giorni' ? '; el(\'grChiude\').textContent = \'Si chiude il \' + gruppoChiusura(this.value)' : ''}"></label>`;
+}
+function renderNuovoGruppo(){
+  const n = gNuovo, box = el('gruppoNuovoCorpo');
+  if (!n || !box) return;
+  const num = 'inputmode="decimal" min="0"';
+  let h = gNuovoCampo('titolo', 'Titolo', 'text', 'maxlength="80"')
+    + gNuovoCampo('giorni', 'Durata della raccolta (giorni)', 'number', 'min="3" max="90" inputmode="numeric"')
+    + `<div class="sub" id="grChiude">Si chiude il ${esc(gruppoChiusura(n.giorni))}</div>`
+    + gNuovoCampo('soglia', 'Soglia per partire (€, facoltativa)', 'number', num)
+    + gNuovoCampo('fuori', 'Già prenotato fuori da Barattolo (€)', 'number', num)
+    + gNuovoCampo('tettoKg', 'Tetto massimo (kg, facoltativo)', 'number', num)
+    + gNuovoCampo('tettoEur', 'Tetto massimo (€, facoltativo)', 'number', num);
+  h += `<div class="section-label" style="margin-top:14px">Consegna</div>
+    <label class="gr-scelta"><input type="checkbox" ${n.ritiro ? 'checked' : ''} onchange="gNuovo.ritiro = this.checked; renderNuovoGruppo()"> 📍 Ritiro a mano</label>`;
+  if (n.ritiro) h += n.punti.map((p, i) => `<input class="gr-campo" value="${esc(p)}" maxlength="80"
+      oninput="gNuovo.punti[${i}] = this.value">`).join('')
+    + `<button class="btn ghost piccolo" onclick="gNuovo.punti.push(''); renderNuovoGruppo()">＋ Aggiungi un punto</button>`;
+  h += `<label class="gr-scelta"><input type="checkbox" ${n.peso ? 'checked' : ''} onchange="gNuovo.peso = this.checked; renderNuovoGruppo()"> ⚖️ Spedizione a peso</label>`;
+  if (n.peso) h += n.fasce.map((f, i) => `<div class="gr-fascia">fino a
+      <input class="gr-campo" type="number" ${num} value="${esc(f[0])}" oninput="gNuovo.fasce[${i}][0] = this.value"> kg →
+      <input class="gr-campo" type="number" ${num} value="${esc(f[1])}" oninput="gNuovo.fasce[${i}][1] = this.value"> €</div>`).join('')
+    + `<button class="btn ghost piccolo" onclick="gNuovo.fasce.push(['', '']); renderNuovoGruppo()">＋ Aggiungi una fascia</button>`;
+  else h += gNuovoCampo('fisso', '📦 Spedizione a prezzo fisso', 'number', num);
+  h += gNuovoCampo('gratis', '🎁 Gratis sopra (€)', 'number', num);
+  h += `<div class="section-label" style="margin-top:14px">Prodotti</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn ghost" style="flex:1;margin:0" onclick="gruppoDaiMieiAnnunci(this)">🗂 Scegli dai tuoi annunci</button>
+      <button class="btn ghost" style="flex:1;margin:0" onclick="el('grListino').click()">📥 Carica un listino (.xlsx)</button>
+    </div>
+    <input type="file" id="grListino" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onchange="caricaListinoGruppo(this)">
+    <div class="hint">Colonne: Descrizione, Prezzo, Note. Il peso lo leggiamo dal nome (es. 3kg, 500g).</div>`;
+  if (n.annunci) h += '<div class="gr-annunci">' + (n.annunci.length ? n.annunci.map((p, i) => `
+      <label class="gr-scelta"><input type="checkbox" ${n.prodotti.some(x => x.annuncio_id === p.annuncio_id) ? 'checked' : ''}
+        onchange="gruppoScegliAnnuncio(${i}, this.checked)"> ${esc(p.nome)}${p.formato ? ' ' + esc(p.formato) : ''} · ${gEur(p.prezzo_eur)} €</label>`).join('')
+    : '<div class="hint">Non hai annunci attivi.</div>') + '</div>';
+  if (n.prodotti.length) {
+    h += `<div class="bnb-riep">Ho trovato ${fmt(n.prodotti.length)} prodotti in ${fmt(n.schede || n.prodotti.length)} schede.`
+      + (n.saltate.length ? `<div class="sub">Righe saltate (senza prezzo): ${n.saltate.map(esc).join(', ')}</div>` : '')
+      + '</div><div class="gr-anteprima">' + n.prodotti.slice(0, 300).map(p => `<div class="sub">${esc(p.nome)}${p.formato ? ' ' + esc(p.formato) : ''} · ${gEur(p.prezzo_eur)} €${p.origine ? ' · ' + esc(p.origine) : ''}</div>`).join('') + '</div>';
+  }
+  h += `<button class="btn orange" style="margin-top:14px" onclick="creaGruppo(this)">🧺 Apri un ordine di gruppo</button>`;
+  box.innerHTML = h;
+}
+async function gruppoDaiMieiAnnunci(btn){
+  haptic();
+  try {
+    const r = await gruppoChiedi('miei-annunci');
+    gNuovo.annunci = r.prodotti || [];
+    gNuovo.saltate = [];
+  } catch (e) { toast(e.message, 6000); return; }
+  renderNuovoGruppo();
+}
+function gruppoScegliAnnuncio(i, si){
+  const p = gNuovo.annunci[i]; if (!p) return;
+  gNuovo.prodotti = gNuovo.prodotti.filter(x => x.annuncio_id !== p.annuncio_id);
+  if (si) gNuovo.prodotti.push(p);
+  gNuovo.schede = new Set(gNuovo.prodotti.map(x => x.nome.toLowerCase())).size;
+  renderNuovoGruppo();
+}
+function caricaListinoGruppo(inp){
+  const f = inp.files && inp.files[0];
+  inp.value = '';
+  if (!f) return;
+  if (f.size > 2e6) { toast('Il listino è troppo grande (al massimo 2 MB)', 5000); return; }
+  const lettore = new FileReader();
+  lettore.onload = async () => {
+    try {
+      const r = await gruppoChiedi('listino', {file: lettore.result});
+      gNuovo.prodotti = r.prodotti || [];
+      gNuovo.saltate = r.saltate || [];
+      gNuovo.schede = r.schede || 0;
+      gNuovo.annunci = null;
+    } catch (e) { toast(e.message, 6000); return; }
+    renderNuovoGruppo();
+  };
+  lettore.readAsDataURL(f);
+}
+async function creaGruppo(btn){
+  haptic();
+  const n = gNuovo; if (!n) return;
+  const sped = {};
+  if (n.peso) sped.peso = n.fasce.filter(f => String(f[0]).trim() || String(f[1]).trim());
+  else if (String(n.fisso).trim()) sped.fisso = n.fisso;
+  if (String(n.gratis).trim()) sped.gratis_sopra = n.gratis;
+  const corpo = {titolo: n.titolo, giorni: Number(n.giorni) || 0,
+    soglia_eur: n.soglia || 0, fuori_eur: n.fuori || 0,
+    tetto_kg: n.tettoKg || 0, tetto_eur: n.tettoEur || 0,
+    punti: n.ritiro ? n.punti.filter(p => p.trim()) : [], sped,
+    prodotti: n.prodotti};
+  const ripristina = bottoneInAttesa(btn, 'Apro l\'ordine…');
+  let d;
+  try { d = await gruppoChiedi('', corpo); }
+  catch (e) { ripristina(); toast(e.message, 6000); return; }
+  ripristina();
+  el('gruppoNuovoSheet').classList.remove('open');
+  gNuovo = null;
+  if (negozioCorrente) negozioGruppi(negozioCorrente);
+  apriGruppo(d.id);
+}
+
+/* IL TASTO DEGLI AVVISI: `gruppo_<id>` (lo scrive `link_telegram`) si
+   rilegge in `/?gruppo=<id>`; si apre il foglio, una volta sola */
+const GRUPPO_URL = /^\/(miniapp\.html)?$/.test(location.pathname)
+  && (/[?&]gruppo=([1-9][0-9]{0,11})(?:&|$)/.exec(location.search) || [])[1];
+let gruppoUrlAperto = false;
+function apriGruppoDaUrl(){
+  if (!GRUPPO_URL || gruppoUrlAperto) return;
+  gruppoUrlAperto = true;
+  if (DEMO || VETRINA) return;
+  apriGruppo(Number(GRUPPO_URL));
 }
 function renderOfferte(){
   const blocco = el('offerteBlocco'); if (!blocco) return;
@@ -151268,6 +151859,7 @@ function spegniLinkDaUrl(){
   sbarattoUrlAperto = true;   /* il salvadanaio (9 dic 2026): «🐷 Versa ora» del bot */
   sezioneApertaDaUrl = true;   /* le sezioni (13 dic 2026): /sezione/<nome> */
   prenotazioniUrlAperto = true;   /* il B&B (13 dic 2026): «🛏️ Apri le prenotazioni» */
+  gruppoUrlAperto = true;   /* gli ordini di gruppo (13 dic 2026): «Apri» / «Paga ora» */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();
@@ -151349,6 +151941,7 @@ async function avviaVetrina(){
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
     apriPrenotazioniDaUrl();
+    apriGruppoDaUrl();
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
@@ -152033,6 +152626,7 @@ async function avvia(){
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
     apriPrenotazioniDaUrl();
+    apriGruppoDaUrl();
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();

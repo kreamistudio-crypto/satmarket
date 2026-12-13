@@ -1864,3 +1864,9 @@ frase: Nel B&Barattolo adesso si prenota davvero. Scegli le date nel calendario 
 dove: Esplora → B&B → una casa → «📅 Scegli le date»; Ordini → «🛏️ Prenotazioni».
 leva: PRENOTAZIONI_BNB (accesa di serie)
 pubblico: no
+
+## 2026-12-13 · ordini-gruppo
+frase: Gli ordini di gruppo. Un negozio raccoglie le prenotazioni dei suoi clienti per un ordine grosso al fornitore: prenoti senza pagare, e se l'ordine parte hai 48 ore per pagare la tua parte, coi soldi nel deposito di garanzia fino al ritiro o alla consegna. Se non c'è un ordine aperto, «🔔 Avvisami al prossimo ordine».
+dove: Il negozio → la card «🧺 Ordine di gruppo»; chi vende (abilitato dallo staff): il suo negozio → «🧺 Apri un ordine di gruppo».
+leva: ORDINI_GRUPPO_ATTIVO (accesa di serie)
+pubblico: no

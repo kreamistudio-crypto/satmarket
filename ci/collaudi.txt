@@ -242,3 +242,4 @@ collaudo_solo_locker
 collaudo_carrello_piu_negozi
 collaudo_prestolo
 collaudo_prenotazioni_bnb
+collaudo_ordini_gruppo

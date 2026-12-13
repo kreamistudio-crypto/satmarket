@@ -41546,3 +41546,56 @@ pannello `pannelloSoggiorno` nell'ordine. Il link degli avvisi
 L'AVVISO UNA TANTUM `avviso_bnb_prenotazioni` (leva AVVISO_BNB_PRENOTAZIONI,
 timbro `avviso:bnb_prenotazioni`): `destinatari_avviso_bnb` + `testo_avviso_bnb`,
 lo stampo di `avviso_estero_migrato`.
+
+GLI ORDINI DI GRUPPO (13 dic 2026, cantiere ordini-gruppo; il perche':
+CANTIERI, «Gli ordini di gruppo»). Un negozio abilitato (`/gruppo`,
+colonna `utenti.gruppo_sbloccato_il`; gli admin sempre) raccoglie
+PRENOTAZIONI per un ordine grosso al fornitore. Leva
+`ORDINI_GRUPPO_ATTIVO` (accesa di serie), `GRUPPO_ORE_PAGARE` (48).
+LE TABELLE (nascono in `_prepara_tabelle_gruppo`, all'import del modulo e
+non in init_db, che gira prima che la funzione esista): `gruppi` (stato
+aperto → chiuso → parte → pagamenti_chiusi → arrivato, oppure
+non_parte; soglia, tetto kg/€, quota fuori, `punti` e `sped` in JSON),
+`gruppo_prodotti` (nome, formato, prezzo in euro, peso in grammi,
+origine: NON sono annunci, un listino del fornitore non ha foto),
+`gruppo_quote` (una per persona, UNIQUE; prenotata → da_pagare → pagata
+/ non_pagata, oppure annullata / non_parte; `annuncio_id`),
+`gruppo_attese` («🔔 Avvisami al prossimo ordine», consumata all'avviso).
+LO STATO D'ANNUNCIO 'gruppo': a «🚀 Si parte» ogni prenotazione diventa
+un annuncio PRIVATO (`_annuncio_della_quota`: un pezzo, valuta eur,
+prezzo = la prenotazione, consegna ritiro al punto o spedizione col suo
+costo e 30 giorni, categoria Altro, copertina copiata). Nessun filtro di
+vetrina, Nostr, ricerca o «I tuoi annunci» lo vede (guardano tutti
+stato='attivo'). LA PORTA DELLA CASSA `annuncio_in_cassa` (compra,
+preventivo_ordine) lo apre SOLO a chi l'ha prenotato e solo prima di
+`paga_entro`; `nuova_fattura_ordine` e `_perche_niente_vendita` usano la
+stessa porta; il ricontrollo post-fattura di compra e `_onchain_compra`
+confrontano lo stato con quello letto all'ingresso. All'incasso il pezzo
+scende a 0 ma lo stato resta 'gruppo' (mai fra gli esauriti, da dove
+«Ricarica» lo rimetterebbe in vetrina); il rimborso di una disputa
+rimette il pezzo e tiene 'gruppo' (CASE). Da li' e' un ordine del
+mercatino come gli altri: nessuno stato d'ordine nuovo.
+IL GIRO `giro_gruppi` (nell'orologio, dopo `giro_prestiti`): raccolte
+chiuse alla data; parti pagate (un ordine dell'annuncio in
+`GRUPPO_ORDINE_PAGATO`); il promemoria delle ultime 12 ore; alla fine
+delle ore non_pagata + annuncio 'rimosso' (una fattura nata prima della
+fine si aspetta un'ora, `GRUPPO_CODA_FATTURE_S`); poi
+pagamenti_chiusi e l'avviso a chi vende. Il blocco: `gruppo_mancati` ≥ 2
+nello stesso negozio. `sollecita_ritiri_fermi` salta gli ordini col
+bancale in viaggio (`SQL_GRUPPO_IN_VIAGGIO`, fino a «📦 La merce è
+arrivata», che rimette a oggi il passo del sollecito).
+IL LISTINO .xlsx: `righe_xlsx` con zipfile + ElementTree (niente
+openpyxl), primo foglio e stringhe condivise, 2 MB, ogni parte al piu'
+20 MB scompattata, niente DOCTYPE/ENTITY; `prodotti_da_righe` trova
+l'intestazione (Descrizione/Prodotto/Nome + Prezzo, Note facoltativa),
+il peso dal nome (`peso_dal_nome`), «Origine: X» nell'origine, e dice le
+righe senza prezzo.
+LE ROTTE (`/api/gruppi/…`): negozio/{codice} (le card; il negozio si
+nomina col CODICE, mai col tg_id), listino, miei-annunci, {id}, POST
+/api/gruppi, {id}/fuori, prenota, togli, chiudi, parte, non-parte,
+arrivato, riepilogo, paga (l'annuncio privato in forma di vetrina),
+attesa/{codice}. LA PAGINA: `negozioGruppi` nel negozio (dopo
+renderNegozio), i fogli `gruppoSheet` (`apriGruppo`, `renderGruppo`,
+«⚡ Paga ora» → `apriAcquisto` dell'annuncio privato) e
+`gruppoNuovoSheet` (`apriNuovoGruppo`); il link degli avvisi
+`startapp=gruppo_<id>` ↔ `/?gruppo=<id>` (`apriGruppoDaUrl`).

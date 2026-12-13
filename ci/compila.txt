@@ -256,3 +256,4 @@ collaudo_solo_locker.py
 collaudo_carrello_piu_negozi.py
 collaudo_prestolo.py
 collaudo_prenotazioni_bnb.py
+collaudo_ordini_gruppo.py

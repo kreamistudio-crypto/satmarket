@@ -536,6 +536,15 @@ PRESTITO_MAX_IN_CORSO = 3
 # False = non parte.
 AVVISO_PRESTOLO = True
 
+# GLI ORDINI DI GRUPPO (13 dic 2026, decisione di Andrea; la richiesta di
+# Luca): un negozio abilitato con /gruppo raccoglie le prenotazioni per un
+# ordine grosso al fornitore (soglia, durata, tetto e consegna li sceglie
+# lui). Si prenota senza pagare; se si parte, GRUPPO_ORE_PAGARE ore per
+# pagare la propria parte. ACCESA DI SERIE: solo False la spegne (niente
+# ordini nuovi ne' prenotazioni; quelli partiti finiscono la loro strada).
+ORDINI_GRUPPO_ATTIVO = True
+GRUPPO_ORE_PAGARE = 48
+
 # LA MAPPA DEL RITIRO A MANO (14 nov 2026, decisione di Andrea): in fondo
 # alla barra di ricerca un tondo 🗺️ apre la mappa dell'Italia coi comuni
 # degli annunci col ritiro a mano (il centro del comune della «Zona», mai

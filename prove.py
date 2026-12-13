@@ -51718,6 +51718,10 @@ def prove_fogli_di_casa():
     # «Annullare le ferie programmate?» nel cassetto 🌴 del Profilo.
     # CENTOSESSANTA (10 dic 2026, cantiere salvadanaio-paracadute): la «i»
     # del 🪂 Paracadute nel cassetto del salvadanaio (`sdParaInfo`), un avviso.
+    # CENTOSETTANTA (13 dic 2026, cantiere ordini-gruppo): «Chiudi la
+    # raccolta adesso?» (`chiudiGruppoAdesso`), «🚀 Si parte?» (`gruppoParte`)
+    # e «✕ Non parte?» (`gruppoNonParte`), i tre gesti di chi vende che
+    # avvisano tutti quelli che hanno prenotato.
     prova("i gesti che passano dalla domanda unica sono centoquarantotto (dal 30 ott "
           "2026 i sette degli scambi P2P on-chain: prendi, info, annulla, "
           "disputa, libera, rinuncia, decidi; «Togli» dove si riceve on-chain; "
@@ -51767,8 +51771,10 @@ def prove_fogli_di_casa():
           "«Confermi il segno …?», «Togli il segno …?»; dal 13 dic del "
           "prestito dei libri «Restituisci il libro?» e «Il libro è tornato "
           "rovinato?», e le due delle prenotazioni del B&B: «Accetti la "
-          "prenotazione?» di chi affitta e «Annulli la prenotazione?» di chi viene)",
-          167, solo_codice(mini).count("chiediConferma({"))
+          "prenotazione?» di chi affitta e «Annulli la prenotazione?» di chi viene; "
+          "e le tre degli ordini di gruppo di chi vende: «Chiudi la raccolta "
+          "adesso?», «🚀 Si parte?» e «✕ Non parte?»)",
+          170, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -64043,6 +64049,8 @@ LEVE_NEL_LIBRO = {
     "MACRO_SEZIONI": "Le sezioni sopra il Market",
     # il prestito dei libri (13 dic 2026, cantiere prestolo)
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
+    # le prenotazioni per un ordine grosso (13 dic 2026, ordini-gruppo)
+    "ORDINI_GRUPPO_ATTIVO": "Gli ordini di gruppo",
     # entrare, profilo, avvisi
     "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
@@ -64202,6 +64210,7 @@ LEVE_NEL_LIBRO = {
 LEVE_DAL_PANNELLO = frozenset("""
     CARRELLO_MAX_NEGOZI
     PRESTITO_GIORNI PRESTITO_MAX_EURO PRESTITO_MAX_IN_CORSO
+    GRUPPO_ORE_PAGARE
     NATALE_DAL NATALE_AL
     ASTA_ABILITATA ASTA_DURATE_GIORNI ASTA_INCREMENTO_PERCENTO
     ASTA_MAX_ATTIVE_VENDITORE ASTA_PROROGA_MINUTI ASTA_PROXY_ATTIVO
@@ -106290,7 +106299,9 @@ def prove_ricarica_resta():
     # di una sezione (`/sezione/<nome>`, `startapp=sez_<nome>`)
     # (13 dic 2026, prenotazioni-bnb) la ventunesima: `apriPrenotazioniDaUrl`,
     # il tasto «🛏️ Apri le prenotazioni» (`/?prenotazioni=1`)
-    prova("le porte dei link d'arrivo sono ventuno, ognuna con la sua bandierina", [21, []],
+    # (13 dic 2026, ordini-gruppo) la ventiduesima: `apriGruppoDaUrl`, i
+    # tasti «Apri» e «Paga ora» degli avvisi degli ordini di gruppo
+    prova("le porte dei link d'arrivo sono ventidue, ognuna con la sua bandierina", [22, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -200503,8 +200514,10 @@ def prove_canale_admin():
           # (13 dic 2026, prestolo) tre nelle dispute: il libro tornato
           # rovinato, il libro mai segnato «ricevuto» dopo tre solleciti,
           # e il libro rimandato che chi presta non conferma
+          # (13 dic 2026, ordini-gruppo) uno nei riepiloghi: /gruppo che
+          # abilita o richiude un negozio degli ordini di gruppo
           {"assistenza": 1, "dispute": 14, "dm": 1, "errori": 53,
-           "liquidita": 10, "moderazione": 42, "riepiloghi": 37}, per_stanza)
+           "liquidita": 10, "moderazione": 42, "riepiloghi": 38}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -200546,7 +200559,7 @@ def prove_canale_admin():
                                               "avvisa_profilo_mio", "avvisa_foto_doppia",
                                               "_avvisa_ponte", "_avvisa_liquidita")))
     prova("IL NUMERO: 79 punti da cui nasceva un avviso da admin prima, "
-          "133 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
+          "134 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
           "spese di spedizione ferme, la fattura annullata pagata, la "
           "ronda dei relay Nostr, il cassetto dei file della chat, la "
           "quota arrivata su swap@, l'unione degli account dal web, il "
@@ -200604,7 +200617,8 @@ def prove_canale_admin():
           "la spedizione della consegna a mano ferma; e lo swap Lightning "
           "→ bitcoin fermo un'ora coi bitcoin pronti; dal 13 dic del "
           "prestito dei libri il libro tornato rovinato, quello mai "
-          "segnato ricevuto e quello rimandato e mai confermato)", 169,
+          "segnato ricevuto e quello rimandato e mai confermato; e /gruppo "
+          "che abilita o richiude un negozio degli ordini di gruppo)", 170,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -200769,7 +200783,9 @@ def prove_canale_admin():
                  "comando_sbaratto_proposta", "comando_subito",
                  "comando_salvadanaio",
                  # (11 dic 2026) e /digitale, i venditori fidati del digitale
-                 "comando_digitale"):
+                 "comando_digitale",
+                 # (13 dic 2026) e /gruppo, i negozi degli ordini di gruppo
+                 "comando_gruppo"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):
