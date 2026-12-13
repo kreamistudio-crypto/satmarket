@@ -41516,6 +41516,11 @@ ospiti, notti tenute e chiuse; una query per le prenotazioni, al piu'
 `/api/bnb/{id}/richiesta`, GET `/api/bnb/prenotazioni` (mie e ricevute,
 col nome dell'altra parte), POST `/api/bnb/prenotazioni/{pid}/accetta|
 rifiuta|annulla`. Chi non c'entra prende 404 (`_bnb_mia`).
+LA FATTURA ANNULLATA PAGATA TARDI su una casa torna una vendita solo
+se e' ancora quella di una prenotazione accettata con le notti libere
+(`bnb_lapide_vendibile`, dentro `_perche_niente_vendita`): lo stock di
+una casa non dice niente, e senza questo giudice sarebbe un soggiorno
+senza date o una notte venduta due volte.
 LA CASSA: `compra` chiama `bnb_per_compra` (la porta: senza prenotazione
 accettata e mia niente casa; prezzo alzato 409) e, nella stessa
 transazione dell'ordine, `bnb_lega_ordine` (appuntamento confermato alla

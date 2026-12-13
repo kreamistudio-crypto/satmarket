@@ -64025,6 +64025,20 @@ def bnb_lega_ordine(con, p: dict, ordine_id: int):
                 (ordine_id, p["id"]))
 
 
+def bnb_lapide_vendibile(con, o, a) -> bool:
+    """(audit 2) Una fattura annullata e pagata tardi su una casa torna
+    una vendita SOLO se la sua prenotazione e' ancora accettata, legata
+    a quest'ordine, e nessuna delle sue notti e' tenuta da altri o chiusa
+    a mano. Tutto il resto si rimborsa (`_perche_niente_vendita`)."""
+    p = bnb_di_ordine(con, o["id"])
+    if not p or p["stato"] != "accettata":
+        return False
+    notti = set(_bnb_notti(p["arrivo"], p["partenza"]))
+    prese = _bnb_notti_occupate(con, int(a["id"]), int(time.time()),
+                                salvo=int(p["id"])) | set(_bnb_chiusi_letti(a))
+    return bool(notti) and not (notti & prese)
+
+
 def bnb_di_ordine(con, ordine_id: int):
     """La prenotazione dietro un ordine, o None."""
     righe = _bnb_righe(con, "p.ordine_id=?", (int(ordine_id or 0),))
@@ -124384,9 +124398,17 @@ def _perche_niente_vendita(con, o) -> str:
     if _accordo_gia_speso(con, o):
         return "esaurito"
     for r in _righe_ordine(con, o):
-        a = con.execute("SELECT stato, quantita FROM annunci WHERE id=?",
+        a = con.execute("SELECT * FROM annunci WHERE id=?",
                         (r["annuncio_id"],)).fetchone()
         if not a or a["stato"] != "attivo":
+            return "esaurito"
+        # (13 dic 2026, audit 2 delle prenotazioni) UNA CASA NON HA STOCK:
+        # i suoi mille «pezzi» farebbero di ogni fattura annullata e
+        # pagata tardi una vendita — un soggiorno senza date, o notti gia'
+        # date a un altro ospite. Diventa una vendita solo se e' ancora la
+        # fattura di una prenotazione ACCETTATA e le sue notti sono libere.
+        if globals().get("e_casa", lambda _a: False)(a) \
+                and not bnb_lapide_vendibile(con, o, a):
             return "esaurito"
         liberi = int(a["quantita"] or 0) - _riservati(con, r["annuncio_id"])
         if liberi < int(r["quantita"] or 1):

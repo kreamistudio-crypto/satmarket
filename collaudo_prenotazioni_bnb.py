@@ -499,6 +499,34 @@ def main():
            g(80) in SRV.bnb_calendario(aid)["occupate"]))
     alza("...e una prenotazione annullata non si paga piu'",
          lambda: compra({"annuncio_id": aid, "prenotazione_id": p6["id"]}))
+    # (audit 2) LA FATTURA ANNULLATA PAGATA TARDI: su un annuncio a mille
+    # pezzi lo stock la farebbe tornare una vendita — un soggiorno senza
+    # date, o notti gia' date a un altro. Su una casa si rimborsa, salvo
+    # che sia ancora LA fattura di una prenotazione accettata e libera.
+    c4 = SRV.db()
+    perche = lambda oid_: SRV._perche_niente_vendita(
+        c4, c4.execute("SELECT * FROM ordini WHERE id=?", (oid_,)).fetchone())
+    prova("pagata tardi dopo l'annullo: niente vendita, si rimborsa", "esaurito",
+          perche(o6))
+    chi(777)
+    p6b = richiedi(aid, {"arrivo": g(84), "partenza": g(86), "ospiti": 1})["prenotazione"]
+    chi(222)
+    esegui(SRV.bnb_accetta(p6b["id"]))
+    chi(777)
+    o6b = compra({"annuncio_id": aid, "prenotazione_id": p6b["id"]})["ordine_id"]
+    c4.execute("UPDATE ordini SET stato='annullato' WHERE id=?", (o6b,))
+    c4.commit()
+    prova("...ma la fattura di una prenotazione ancora accettata e libera e' una vendita", "",
+          perche(o6b))
+    vecchi_chiusi = c4.execute("SELECT bnb_chiusi FROM annunci WHERE id=?", (aid,)).fetchone()[0]
+    c4.execute("UPDATE annunci SET bnb_chiusi=? WHERE id=?", (g(85), aid))
+    c4.commit()
+    prova("...e non lo e' piu' se nel frattempo una sua notte non e' libera", "esaurito",
+          perche(o6b))
+    c4.execute("UPDATE annunci SET bnb_chiusi=? WHERE id=?", (vecchi_chiusi, aid))
+    c4.execute("UPDATE bnb_prenotazioni SET stato='annullata' WHERE id=?", (p6b["id"],))
+    c4.commit()
+    c4.close()
 
     # --- 10. le cure dell'audit ------------------------------------------
     # (una casa nuova: quella di prima ha un soggiorno pagato, e con un

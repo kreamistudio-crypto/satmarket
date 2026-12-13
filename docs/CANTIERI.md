@@ -100839,3 +100839,28 @@ preso. Le altre viste («Compra», il Market) non cambiano. PROVATO in
 assente altrove, esce dopo «Lo tengo») con controprova (filtro tolto → 2
 rosse); sezioni della suite che leggono la vetrina verdi.
 
+
+AUDIT 2 DELLE PRENOTAZIONI (13 dic sera, chiesto da Andrea: «un audit di
+sicurezza per capire se è tutto a posto»). Riletto da capo il codice delle
+case su develop (richiesta, risposte, annullo, cassa, giro, Nostr, libere,
+la pagina). UN DIFETTO VERO: la fattura annullata e pagata tardi.
+`_perche_niente_vendita` giudica lo stock, e una casa ne ha mille: una
+fattura di una prenotazione annullata (o sostituita da una nuova, o di
+una casa con le notti nel frattempo chiuse o date ad altri) pagata un
+attimo dopo tornava una VENDITA — un soggiorno senza date, o la stessa
+notte pagata da due ospiti. Ora su una casa la lapide pagata diventa una
+vendita solo se e' ancora la fattura di una prenotazione ACCETTATA e le
+sue notti sono libere (`bnb_lapide_vendibile`); tutto il resto si
+rimborsa per la strada di sempre. 3 prove nel collaudo (99), con
+controprova (senza il controllo delle notti la prova diventa rossa);
+`collaudo_annullata_pagata` 88/0. Il resto e' risultato a posto: id e
+ruoli (404 a chi non c'entra), cassa solo da prenotazione accettata e
+propria, prezzo fermo, niente on-chain/offerte/carrello, CAS nel
+lucchetto dell'ordine sul rimborso, html.escape negli avvisi, esc() nella
+pagina, niente persone su Nostr ne' in calendario/libere.
+NOTATO, NON CAMBIATO: una casa si puo' ancora mettere in palio (le
+estrazioni sui servizi le ha volute Andrea per il B&B di Luca): il
+soggiorno vinto non tiene notti nel calendario, chi affitta le chiude a
+mano. Chi vende che annulla un soggiorno pagato col motivo «esaurito»
+mette in pausa tutta la casa. Una persona rifiutata puo' richiedere la
+stessa casa ogni 24 ore.
