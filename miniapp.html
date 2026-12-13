@@ -2839,11 +2839,11 @@
   .sz-motori{background:#16181b;color:#eef0f2}
   /* ₿enzina senza sfondo dietro (Andrea 13 dic): la foto della macchina è VERTICALE (Flow, 2K) e scende
      lunga fin dove l'asfalto si fa scuro, poi resta il grigio neutro della pagina */
-  /* la macchina guarda a DESTRA e sta più in basso (Andrea 13 dic): la foto si specchia qui, senza
-     toccare il file, e il riquadro più alto la fa scendere */
-  .sz-motori .sz-fondo{height:auto;aspect-ratio:1536/3600}
-  .sz-motori .sz-fondo .ft{background-position:center bottom;transform:scaleX(-1)}
-  .sz-motori .sz-mezzeria{margin-top:156px}
+  /* in PISTA, la macchina guarda a DESTRA e sta a metà altezza (Andrea 13 dic): la foto è già
+     fatta così, il riquadro ha le sue stesse proporzioni */
+  .sz-motori .sz-fondo{height:auto;aspect-ratio:1536/2752}
+  .sz-motori .sz-fondo .ft{background-position:center top}
+  .sz-motori .sz-mezzeria{margin-top:236px}
   .sz-motori .sz-fondo .vl{background:linear-gradient(180deg,rgba(0,0,0,.4) 0,rgba(0,0,0,0) 22%,rgba(0,0,0,0) 60%,#16181b 100%)}
   .sz-motori .sz-tit > b{font-size:44px;letter-spacing:.5px}
   /* la cerca SOTTO la mezzeria (Andrea, 13 dic 20:57: «non si vede bene la
