@@ -64322,6 +64322,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     SPED_GRATIS_SOGLIE_EUR SPED_GRATIS_SOGLIE_SATS
     SUGGERIMENTI_OGNI_GIORNI SWAP_ATTIVO SWAP_AUTO_FEE_PERCENTO
     MACRO_SEZIONI_SOLO_ADMIN PRENOTAZIONI_BNB_SOLO_ADMIN
+    PRESTOLO_SOLO_ADMIN
     SWAP_AUTO_SOLO_ADMIN SWAP_FEE_PERCENTO SWAP_MAX_SATS
     SWAP_MAX_SATS_GIORNO SWAP_MAX_SATS_UTENTE_GIORNO SWAP_MIN_SATS
     SWAP_SOLO_MODERATORI TETTO_DIGITALE_NUOVI TETTO_SATS_ANNUNCIO
@@ -200581,7 +200582,9 @@ def prove_canale_admin():
           # (13 dic 2026, brum-brum) uno nelle dispute: il pacco ₿rum
           # ₿rum perso; due negli errori: la parte di un driver che non
           # esce e la riga ₿rum ferma dopo i solleciti
-          {"assistenza": 1, "dispute": 15, "dm": 1, "errori": 55,
+          # (13 dic 2026 notte, prestolo-moderatori) uno nelle dispute: il
+          # prestito a mano fermo dopo «Restituisco» e la grazia
+          {"assistenza": 1, "dispute": 16, "dm": 1, "errori": 55,
            "liquidita": 10, "moderazione": 42, "riepiloghi": 38}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -200682,10 +200685,11 @@ def prove_canale_admin():
           "la spedizione della consegna a mano ferma; e lo swap Lightning "
           "→ bitcoin fermo un'ora coi bitcoin pronti; dal 13 dic del "
           "prestito dei libri il libro tornato rovinato, quello mai "
-          "segnato ricevuto e quello rimandato e mai confermato; e /gruppo "
+          "segnato ricevuto e quello rimandato e mai confermato, e quello "
+          "a mano fermo dopo «Restituisco»; e /gruppo "
           "che abilita o richiude un negozio degli ordini di gruppo; e del "
           "₿rum ₿rum il pacco perso, la parte di un driver che non esce e "
-          "la riga ferma dopo i solleciti)", 173,
+          "la riga ferma dopo i solleciti)", 174,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})

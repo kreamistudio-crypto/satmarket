@@ -101154,3 +101154,51 @@ dall'avviso di sempre del nuovo ordine. Provato: collaudo_ordini_gruppo,
 scena 11b (8 prove), con 4 controprove rosse (via il ramo on-chain, via
 il ramo $₿aratto, via la rete sotto, annuncio di nuovo 'rimosso').
 Mai provato dal vivo.
+
+## Prestolo solo per i moderatori (13 dic 2026 notte, cantiere prestolo-moderatori)
+
+Andrea, alla domanda «Vuoi che lo metta anche lui solo per i moderatori,
+col messaggio fermo finché non lo accendi?»: «si». Leva
+`PRESTOLO_SOLO_ADMIN` accesa di serie (stampo di
+`MACRO_SEZIONI_SOLO_ADMIN`), giudice unico `prestolo_per(tg_id)`: busta,
+giudice di pubblica e modifica (nuovo argomento `tg_id`), acquisto
+(`guardia_prestito_compra`) e vetrina (per gli altri, anonimi compresi, i
+prestiti spariscono da ogni vista). L'avviso del lancio non parte piu'
+all'avvio ma dal battito dei dieci minuti, perche' la leva si spegne dal
+pannello senza riavvio: parte quando Prestolo E le sezioni sono di tutti
+(`avviso_prestolo_pronto`), mai prima — la pagina dei libri dove porta il
+messaggio sarebbe invisibile. PROVATO: `collaudo_prestolo` (107 verdi;
+scena 12 nuova e le condizioni dell'avviso), controprova (giudice senza
+il ramo moderatori → 6 rosse); le altre scene girano con la leva spenta.
+
+
+LE CURE DELLA REVISIONE (stessa notte, nello stesso push; revisione
+autonoma della promozione di develop 8b136aac, girata dal coordinatore).
+1) Un «reso» deciso da un moderatore su un prestito lo mette in
+return_pending SENZA `prestito_restituisco_il`: il giro delle scadenze
+lo vedeva «Restituisco senza pacco oltre la grazia», lo rimetteva
+delivered e pagava chi presta mentre l'altro rimandava il libro. 2) Il
+ritiro a mano: in return_pending chi presta non aveva «Tornato com'era»
+(solo da return_shipped), e se chi ha ridato il libro non toccava «L'ho
+rimandato», dopo scadenza + grazia i sats andavano a chi il libro l'aveva
+gia' in mano. 3) `reso_ricevuto` su un prestito disputato passava da
+`prestito_tornato` (rimborso meno quota) invece del rimborso intero
+deciso. 4) Fra la lettura del giro e `_sblocca_sats` una disputa poteva
+arrivare e non fermare niente. 5) `fai_offerta_carrello` non escludeva i
+prestiti, `ricarica_quantita` rimetteva il pezzo a un libro fuori.
+CURE: il giudice puro `prestito_scaduto` (niente disputate, niente
+ritiro a mano in return_pending) rifatto nella SELECT, nell'UPDATE
+condizionato e sotto il lucchetto con l'argomento nuovo `solo_se` di
+`_sblocca_sats` (default None: nessun chiamante di ieri cambia); il
+ritiro a mano fermo dopo la grazia e' un avviso ai moderatori, una
+volta; `reso_ricevuto` e `prestito_rovinato` anche da return_pending col
+ritiro a mano (client: i due tasti di chi presta anche li'); rimborso
+intero con `disputata=1`; offerta sul carrello rifiutata; ricarica di un
+prestito al piu' 1, e 1 solo se il libro non e' fuori. PROVATO:
+`collaudo_prestolo` scena 13 (122 verdi), controprove una per una
+(disputata e ritiro rotti in tutti gli strati, rimborso intero, conferma
+a mano, `solo_se`, carrello, ricarica, rovinato: ognuna rossa da sola).
+Collaudi vicini verdi: offerta_carrello, quantita_servizi,
+chat_mercatino, annullo_venditore, solo_locker. RESTA: la conferma
+«Tornato com'era» del client dice «meno la tua parte» anche sul prestito
+disputato (il server rende intero); testi nuovi solo per i moderatori.

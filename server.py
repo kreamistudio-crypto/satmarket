@@ -42187,6 +42187,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if prestito in ("0", "1"):
         dove += (" AND COALESCE(a.prestito,0)="
                  + ("1" if prestito == "1" else "0"))
+    # (13 dic 2026) Prestolo solo ai moderatori: per gli altri i libri in
+    # prestito non ci sono, in nessuna vista
+    if not prestolo_per(user["id"] if user else 0):
+        dove += " AND COALESCE(a.prestito,0)=0"
     # IL LIBRO FUORI RESTA SULLO SCAFFALE (13 dic 2026, richiesta di
     # Andrea dal thread delle sezioni: il timbro «TORNA ENTRO 12 GEN»).
     # Preso in prestito, il libro e' esaurito ('venduto'); in «Prendi in
@@ -42604,7 +42608,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # ...e quella del PRESTITO DEI LIBRI (13 dic 2026, Prestolo): il
         # selettore «Compra | Prendi in prestito» di Li₿rattolo e la casella
         # del form Vendi. `globals()`: la leva nasce piu' giu' nel file
-        risposta["prestolo"] = bool(globals().get("PRESTOLO_ATTIVO"))
+        risposta["prestolo"] = prestolo_per(user["id"] if user else 0)
         risposta["prestito_giorni"] = int(globals().get("PRESTITO_GIORNI", 40))
         # ...e le SOTTOCATEGORIE (18 nov 2026): la leva, che decide anche
         # il campo del form Vendi, e i conteggi della tendina — GLOBALI
@@ -42878,7 +42882,7 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     prestito = await prestito_da_payload(
         d, categoria_valida(d.get("categoria")), consegna, anche_dig,
         bool(asta_secondi), palio, abbonamento, varianti, valuta,
-        prezzo_sats, prezzo_eur)
+        prezzo_sats, prezzo_eur, tg_id=user["id"])
     if prestito:
         quantita = 1
     testo_mod = testo_da_moderare(
@@ -45657,6 +45661,21 @@ async def ricarica_quantita(annuncio_id: int, req: Request,
                                  "ricaricare: usa «Modifica» per cambiare "
                                  "il limite di unità per ordine (o "
                                  "lascialo senza limite)")
+    if e_prestito(a):
+        # PRESTOLO (13 dic 2026, revisione): un libro in prestito e' UN
+        # libro. Si puo' mettere in pausa (0) e rimettere (1) quando e'
+        # sullo scaffale; ma finche' e' fuori, rimettere il pezzo lo
+        # presterebbe due volte — torna da solo quando rientra
+        if quantita > 1:
+            con.close()
+            raise HTTPException(400, "Un libro in prestito è uno solo")
+        if quantita > 0 and con.execute(
+                f"SELECT 1 FROM ordini WHERE annuncio_id=? AND stato IN "
+                f"({','.join('?' * len(PRESTITO_STATI_FUORI))}) LIMIT 1",
+                (annuncio_id, *PRESTITO_STATI_FUORI)).fetchone():
+            con.close()
+            raise HTTPException(400, "Il libro è in prestito: torna "
+                                     "disponibile da solo quando rientra")
     if a["asta_base_sats"] > 0:
         # L'asta e' a pezzo unico, anche da venduta: il «rimetti in
         # vendita» qui gonfierebbe lo stock di una gara gia' chiusa.
@@ -45946,7 +45965,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         prestito_mod = await prestito_da_payload(
             d, categoria_valida(d.get("categoria")), consegna, anche_dig,
             False, None, 0, scelte_del_venditore(d.get("scelte")), valuta,
-            prezzo_sats, prezzo_eur)
+            prezzo_sats, prezzo_eur, tg_id=user["id"])
     except HTTPException:
         con.close()
         raise
@@ -51494,6 +51513,13 @@ def _leve_stato():
                   spento="niente prestiti nuovi (quelli in corso finiscono "
                          "da soli); in Li₿rattolo «Prendi in prestito» "
                          "torna «In arrivo»"),
+            _leva("Prestolo: solo moderatori", "PRESTOLO_SOLO_ADMIN",
+                  PRESTOLO_SOLO_ADMIN,
+                  acceso="il prestito dei libri lo vedono e lo usano solo i "
+                         "moderatori, per provarlo prima del lancio; "
+                         "l'avviso a chi vende libri aspetta",
+                  spento="il prestito dei libri è di tutti (l'avviso parte "
+                         "quando sono di tutti anche le sezioni)"),
             _leva("Giorni del prestito", "PRESTITO_GIORNI", PRESTITO_GIORNI),
             _leva("Valore massimo di un libro in prestito (€)",
                   "PRESTITO_MAX_EURO", PRESTITO_MAX_EURO),
@@ -53063,7 +53089,8 @@ def _leve_stato():
                   "AVVISO_PRESTOLO", globals().get("AVVISO_PRESTOLO", True),
                   acceso="un messaggio, una volta sola, a chi ha libri in "
                          "vendita: adesso puo' anche prestarli (Modifica → "
-                         "la spunta); partito una volta non riparte",
+                         "la spunta). Parte da solo quando Prestolo e le "
+                         "sezioni sono di tutti; partito non riparte",
                   spento="nessun messaggio: lo scopre chi apre Modifica o "
                          "Li₿rattolo"),
             _leva("«Chiedi al venditore» InPost o Poste",
@@ -59258,6 +59285,9 @@ async def fai_offerta_carrello(req: Request,
             con.close()
             raise HTTPException(400, f"«{a['titolo'][:40]}» è all'asta: "
                                      f"l'offerta giusta è una puntata 🔨")
+        if e_prestito(a):          # (13 dic 2026) come in fai_offerta
+            con.close()
+            guardia_non_prestito(a, "tratta con un'offerta")
         if e_casa(a):
             con.close()
             raise HTTPException(400, "Una casa del B&B non si tratta: "
@@ -120303,7 +120333,8 @@ async def deposita_invoice(ordine_id: int, req: Request,
 _lucchetti_ordine = defaultdict(asyncio.Lock)
 
 
-async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
+async def _sblocca_sats(ordine_id: int, automatico: bool = False,
+                       solo_se=None) -> dict:
     """Consegna i sats al venditore, provando in ordine:
     1. la invoice che il venditore ha eventualmente depositato
     2. INCASSO AUTOMATICO: il suo Lightning address (se impostato)
@@ -120320,6 +120351,13 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
         if o["stato"] in ("released", "refunded", "refund", "creato", "annullato"):
             con.close()          # gia' risolto (o mai pagato): niente doppioni
             return {"ok": o["stato"] == "released", "stato": o["stato"]}
+        # LA DOMANDA DI CHI CHIAMA, SULLA RIGA FRESCA (13 dic 2026,
+        # revisione di Prestolo): un timer che ha letto l'ordine qualche
+        # istante fa rifa' qui la sua domanda, sotto il lucchetto — una
+        # disputa aperta nel frattempo ferma il pagamento.
+        if solo_se is not None and not solo_se(o):
+            con.close()
+            return {"ok": False, "stato": o["stato"], "fermo": True}
         # LA CINTURA DEL QUARTO ESITO (13 ott 2026): un ordine deciso
         # «rimborso meno le spese» ha gia' le sue DUE uscite — il
         # rimborso ridotto a chi compra e la riga di spese a chi vende —
@@ -122249,8 +122287,14 @@ async def reso_ricevuto(ordine_id: int, x_tg_init_data: str = Header(""),
     rimborso integrale all'acquirente."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
+    # (13 dic 2026, revisione di Prestolo) il libro prestato A MANO torna
+    # di mano in mano: chi presta lo conferma gia' da 'return_pending',
+    # senza aspettare un «L'ho rimandato» che chi l'ha ridato puo' non
+    # toccare mai
     o = con.execute("SELECT * FROM ordini WHERE id=? AND venditore_id=? "
-                    "AND stato='return_shipped'",
+                    "AND (stato='return_shipped' OR (stato='return_pending' "
+                    "AND COALESCE(prestito,0)=1 "
+                    "AND consegna_scelta='ritiro'))",
                     (ordine_id, user["id"])).fetchone()
     con.close()
     if not o:
@@ -122262,7 +122306,9 @@ async def reso_ricevuto(ordine_id: int, x_tg_init_data: str = Header(""),
         return await _onchain_decide(ordine_id, "compratore", user["id"], "reso")
     # PRESTOLO (13 dic 2026): il libro tornato com'era. A chi l'ha preso
     # torna tutto meno la quota di chi l'ha prestato (`prestito_tornato`)
-    if e_prestito(o):
+    # — ma non se il reso l'ha deciso un moderatore in una disputa: li'
+    # vale il «Rimborso» deciso, intero, come su ogni altro ordine
+    if e_prestito(o) and not int(_campo(o, "disputata", 0) or 0):
         return await _poi_chat_mercatino(ordine_id, prestito_tornato(ordine_id))
     return await _poi_chat_mercatino(ordine_id, _rimborsa_compratore(ordine_id))
 
@@ -122409,6 +122455,27 @@ PRESTITO_CATEGORIA = "Libri e media"
 # gli stati in cui un prestito conta fra quelli «in corso»
 PRESTITO_STATI_VIVI = ("creato", "locked", "shipped", "delivered",
                        "return_pending", "return_shipped", "dispute")
+# ...ma all'inizio SOLO PER I MODERATORI (13 dic 2026, Andrea: «sì» al
+# «lo metto solo per i moderatori, col messaggio fermo finché non lo
+# accendi»), come le sezioni. Accesa di serie: chi non e' moderatore non
+# vede la spunta in Vendi, non vede i libri in prestito, non ne prende;
+# e l'avviso del lancio aspetta. False nel config o dal pannello = per
+# tutti.
+try:
+    from config import PRESTOLO_SOLO_ADMIN
+    PRESTOLO_SOLO_ADMIN = PRESTOLO_SOLO_ADMIN is not False
+except ImportError:
+    PRESTOLO_SOLO_ADMIN = True
+
+
+def prestolo_per(tg_id) -> bool:
+    """Il giudice unico: questa persona puo' prestare e prendere in
+    prestito? (0 = anonimo)"""
+    if not PRESTOLO_ATTIVO:
+        return False
+    if PRESTOLO_SOLO_ADMIN is not False:
+        return bool(tg_id) and e_admin(tg_id)
+    return True
 
 MSG_PRESTITO_SPENTO = ("Il prestito dei libri è in pausa: riprova più "
                        "tardi")
@@ -122471,14 +122538,14 @@ def prestito_ritorno_da_payload(d: dict, consegna: str,
 async def prestito_da_payload(d: dict, categoria: str, consegna: str,
                               anche_dig, asta: bool, palio, abbonamento,
                               varianti, valuta: str, prezzo_sats: int,
-                              prezzo_eur: float):
+                              prezzo_eur: float, tg_id: int = 0):
     """Il prestito chiesto da «Vendi», giudicato PRIMA di ogni scrittura
     (il patto dei giudici di `pubblica`): None se il form non lo chiede,
     altrimenti {costo, ritorno}. Ogni no e' un 400 che non lascia niente
     a meta'."""
     if d.get("prestito") is not True:
         return None
-    if not PRESTOLO_ATTIVO:
+    if not prestolo_per(tg_id):
         raise HTTPException(400, MSG_PRESTITO_SPENTO)
     if categoria != PRESTITO_CATEGORIA:
         raise HTTPException(400, "Si presta un libro: scegli la "
@@ -122601,7 +122668,7 @@ def guardia_prestito_compra(con, a, user_id: int, d: dict) -> None:
     fattura: la leva, le strade che non c'entrano, il tetto dei prestiti
     in corso. Chiude la connessione quando dice di no."""
     no = None
-    if not PRESTOLO_ATTIVO:
+    if not prestolo_per(user_id):
         no = MSG_PRESTITO_SPENTO
     elif d.get("metodo") in ("onchain", "giroconto"):
         no = MSG_PRESTITO_COSA.format(
@@ -122908,14 +122975,20 @@ async def prestito_rovinato(ordine_id: int, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     o = _ordine_prestito(con, ordine_id, user["id"], "venditore",
-                         ("return_shipped",))
+                         ("return_shipped", "return_pending"))
+    # da 'return_pending' solo col ritiro a mano (il libro e' gia' in
+    # mano a chi presta); spedito, si aspetta che sia in viaggio
+    if (o["stato"] == "return_pending"
+            and (_campo(o, "consegna_scelta") or "") != "ritiro"):
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
     if _in_pagamento(o):
         con.close()
         raise HTTPException(409, _rifiuto_in_pagamento(o, "disputa"))
     adesso = int(time.time())
     cur = con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
-                      "aggiornato=? WHERE id=? AND stato='return_shipped'",
-                      (adesso, ordine_id))
+                      "aggiornato=? WHERE id=? AND stato=?",
+                      (adesso, ordine_id, o["stato"]))
     con.commit()
     if cur.rowcount != 1:
         con.close()
@@ -122978,6 +123051,36 @@ def _msg_prestito_tornato(ruolo: str, importo: int, quota: int,
               "un feedback dall'ordine.")
 
 
+def prestito_scaduto(o, adesso: int) -> bool:
+    """PURA: questo prestito e' scaduto, e il libro diventa di chi l'ha
+    preso? Vero solo se i giorni sono finiti e il libro e' ancora da lui:
+    'delivered', o 'return_pending' con «↩️ Restituisco» rimasto un
+    gesto senza pacco anche dopo i giorni di grazia. MAI (revisione del
+    13 dic 2026) su un ordine passato da una disputa — un «reso» deciso
+    da un moderatore e' return_pending senza «Restituisco», e il timer
+    avrebbe pagato chi presta mentre l'altro rimanda il libro — e MAI
+    col ritiro a mano in return_pending: li' il libro torna di mano in
+    mano e lo conferma chi presta («✅ Tornato com'era»), non il
+    calendario."""
+    if o is None or not e_prestito(o):
+        return False
+    if int(_campo(o, "disputata", 0) or 0):
+        return False
+    scade = int(_campo(o, "prestito_scade_il", 0) or 0)
+    if not (0 < scade < adesso):
+        return False
+    if (_campo(o, "payout_stato") or "") in ("incerto", "in_volo", "uscito"):
+        return False
+    if o["stato"] == "delivered":
+        return True
+    if o["stato"] != "return_pending":
+        return False
+    if (_campo(o, "consegna_scelta") or "") == "ritiro":
+        return False
+    return (int(_campo(o, "prestito_restituisco_il", 0) or 0)
+            < adesso - PRESTITO_GRAZIA_GIORNI * 86400)
+
+
 async def giro_prestiti():
     """L'OROLOGIO DEL PRESTITO, nel battito dei dieci minuti. Quattro
     giri, ognuno col suo timbro perche' un avviso non parta due volte:
@@ -123011,15 +123114,14 @@ async def giro_prestiti():
                 if cur.rowcount == 1:
                     promemoria.append(dict(r))
         con.commit()
-        # 2. le scadenze
+        # 2. le scadenze (le condizioni in `prestito_scaduto`, che le
+        # rifa' sulla riga fresca un attimo prima di pagare)
         scaduti = [r["id"] for r in con.execute(
             "SELECT id FROM ordini WHERE COALESCE(prestito,0)=1 "
-            "AND prestito_scade_il>0 AND prestito_scade_il<? AND ("
-            "  stato='delivered' OR (stato='return_pending' "
-            "  AND COALESCE(prestito_restituisco_il,0)<?)) "
+            "AND prestito_scade_il>0 AND prestito_scade_il<? "
+            "AND stato IN ('delivered','return_pending') "
             "AND COALESCE(payout_stato,'') NOT IN ('incerto','in_volo',"
-            "'uscito')",
-            (adesso, adesso - PRESTITO_GRAZIA_GIORNI * 86400)).fetchall()]
+            "'uscito')", (adesso,)).fetchall()]
         # 3. il libro mai segnato «ricevuto»
         arrivi = [dict(r) for r in con.execute(
             "SELECT id, compratore_id, venditore_id, stato, "
@@ -123046,10 +123148,24 @@ async def giro_prestiti():
         for r in ritorni:
             con.execute("UPDATE ordini SET prestito_ritorno_avvisato=? "
                         "WHERE id=?", (adesso, r["id"]))
+        # ...e il ritiro a mano fermo: «Restituisco» toccato, scadenza e
+        # grazia passate, chi presta non ha confermato. Niente timer che
+        # paga (`prestito_scaduto`): lo sanno i moderatori, una volta
+        a_mano = [dict(r) for r in con.execute(
+            "SELECT id FROM ordini WHERE COALESCE(prestito,0)=1 "
+            "AND stato='return_pending' AND consegna_scelta='ritiro' "
+            "AND prestito_scade_il>0 AND prestito_scade_il<? "
+            "AND COALESCE(prestito_restituisco_il,0)<? "
+            "AND COALESCE(prestito_ritorno_avvisato,0)=0",
+            (adesso, adesso - PRESTITO_GRAZIA_GIORNI * 86400)).fetchall()]
+        for r in a_mano:
+            con.execute("UPDATE ordini SET prestito_ritorno_avvisato=? "
+                        "WHERE id=?", (adesso, r["id"]))
         con.commit()
         titoli = {}
         for oid in ([r["id"] for r in promemoria] + scaduti
-                    + [r["id"] for r in arrivi] + [r["id"] for r in ritorni]):
+                    + [r["id"] for r in arrivi] + [r["id"] for r in ritorni]
+                    + [r["id"] for r in a_mano]):
             o = con.execute("SELECT * FROM ordini WHERE id=?",
                             (oid,)).fetchone()
             titoli[oid] = html.escape(_titolo_prestito(con, o)) if o else ""
@@ -123068,16 +123184,36 @@ async def giro_prestiti():
     for oid in scaduti:
         con = db()
         try:
+            o = con.execute("SELECT * FROM ordini WHERE id=?",
+                            (oid,)).fetchone()
+            if not prestito_scaduto(o, adesso):
+                continue
             # da «Restituisco» rimasto senza pacco si torna al libro in
-            # mano: e' la forma da cui `_sblocca_sats` paga chi presta
-            con.execute("UPDATE ordini SET stato='delivered', aggiornato=? "
-                        "WHERE id=? AND stato='return_pending'",
-                        (adesso, oid))
-            con.commit()
+            # mano: e' la forma da cui `_sblocca_sats` paga chi presta.
+            # Lo stesso UPDATE ripete la domanda: se nel frattempo e'
+            # cambiato qualcosa, niente
+            if o["stato"] == "return_pending":
+                if con.execute(
+                        "UPDATE ordini SET stato='delivered', aggiornato=? "
+                        "WHERE id=? AND stato='return_pending' "
+                        "AND COALESCE(disputata,0)=0 "
+                        "AND COALESCE(consegna_scelta,'')<>'ritiro' "
+                        "AND COALESCE(prestito_restituisco_il,0)<? "
+                        "AND prestito_scade_il>0 AND prestito_scade_il<?",
+                        (adesso, oid,
+                         adesso - PRESTITO_GRAZIA_GIORNI * 86400,
+                         adesso)).rowcount != 1:
+                    continue
+                con.commit()
         finally:
             con.close()
         try:
-            await _sblocca_sats(oid, automatico=True)
+            # e la domanda torna una terza volta sotto il lucchetto
+            # dell'ordine, sulla riga che sta per pagare
+            await _sblocca_sats(oid, automatico=True,
+                                solo_se=lambda r: (
+                                    r["stato"] == "delivered"
+                                    and prestito_scaduto(r, int(time.time()))))
         except Exception as e:
             print(f"⚠️ Prestito #{oid}: scadenza non chiusa ({e}) — "
                   f"riprovo al prossimo giro", flush=True)
@@ -123110,6 +123246,14 @@ async def giro_prestiti():
             f"{PRESTITO_RITORNO_GIORNI} giorni, chi l'ha prestato non ha "
             f"confermato. Guarda il tracciamento del reso nell'ordine.",
             argomento="dispute")
+    for r in a_mano:
+        await notifica_admin(
+            f"📚 <b>Prestito a mano fermo</b> — ordine #{r['id']}, "
+            f"«{titoli[r['id']]}»: chi l'ha preso ha toccato «Restituisco» "
+            f"più di {PRESTITO_GRAZIA_GIORNI} giorni fa, il prestito è "
+            f"scaduto e chi l'ha prestato non ha confermato il ritorno. "
+            f"I sats restano fermi: senti tutti e due nella chat "
+            f"dell'ordine.", argomento="dispute")
 
 
 # L'AVVISO DEL LANCIO DI PRESTOLO (13 dic 2026, Andrea: «mandalo tu in
@@ -123175,17 +123319,30 @@ def destinatari_avviso_prestolo(con) -> dict:
     return fuori
 
 
-@app.on_event("startup")
+def avviso_prestolo_pronto() -> bool:
+    """L'avviso del lancio puo' partire? Solo quando Prestolo e' di TUTTI
+    e lo e' anche la pagina dei libri dove porta (le sezioni): con l'uno
+    o l'altro ancora «solo moderatori» chi lo riceve non troverebbe
+    niente (13 dic 2026, Andrea: il messaggio fermo finche' non lo
+    accende). Mai sul collaudo."""
+    if (not AVVISO_PRESTOLO or MODALITA_COLLAUDO or PROVA_SOLO_IDS
+            or not PRESTOLO_ATTIVO or PRESTOLO_SOLO_ADMIN is not False):
+        return False
+    if not globals().get("MACRO_SEZIONI", True):
+        return False
+    return globals().get("MACRO_SEZIONI_SOLO_ADMIN", True) is False
+
+
 async def avviso_prestolo():
-    """UNA VOLTA SOLA, in sottofondo e un minuto dopo l'avvio, come
-    `avviso_estero_migrato`: un messaggio per venditore, mezzo secondo
-    l'uno dall'altro, da `notifica`. Mai un errore all'avvio."""
-    if (not AVVISO_PRESTOLO or not PRESTOLO_ATTIVO or MODALITA_COLLAUDO
-            or PROVA_SOLO_IDS):
+    """UNA VOLTA SOLA, dal battito dei dieci minuti (non all'avvio: la
+    leva «solo moderatori» si spegne dal pannello senza riavvio, e
+    l'avviso deve accorgersene da solo): un messaggio per venditore,
+    mezzo secondo l'uno dall'altro, da `notifica`, in sottofondo.
+    Il timbro si scrive PRIMA di mandare."""
+    if not avviso_prestolo_pronto():
         return
 
     async def _giro():
-        await asyncio.sleep(60)
         try:
             con = db()
             if con.execute("SELECT 1 FROM impostazioni WHERE chiave=?",
@@ -139332,6 +139489,11 @@ async def orologio():
             await giro_prestiti()
         except Exception as e:
             print(f"⚠️ Giro dei prestiti saltato: {e}")
+        try:
+            # ...e l'avviso del lancio, quando Prestolo diventa di tutti
+            await avviso_prestolo()
+        except Exception as e:
+            print(f"⚠️ Avviso del lancio di Prestolo saltato: {e}")
         try:
             # GLI ORDINI DI GRUPPO (13 dic 2026): le raccolte alla data,
             # il promemoria delle ultime 12 ore e la fine delle 48 (chi

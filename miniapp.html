@@ -73636,6 +73636,11 @@ function pannelloPrestito(o, s){
   if (s === 'delivered' && o.prestitoProrogaIl && !o.prestitoProrogaEsito) return `
     <button class="btn orange" onclick="prestitoRispondiProroga(this, true)">⏳ Sì, altri ${PRESTITO_PROROGA_GG} giorni</button>
     <button class="btn ghost" onclick="prestitoRispondiProroga(this, false)">No, deve tornare</button>`;
+  /* (13 dic 2026, revisione) a mano il libro torna di mano in mano:
+     chi presta lo conferma gia' qui, senza aspettare «L'ho rimandato» */
+  if (s === 'return_pending' && ritiro) return `
+    <button class="btn primary" style="margin-top:12px" onclick="resoRicevuto(this)">✅ Tornato com'era</button>
+    <button class="btn allarme" onclick="prestitoRovinato(this)">⚠️ Tornato rovinato</button>`;
   if (s === 'return_shipped') return `
     ${o.trackingReso ? `<div class="hint">Viaggia con <b>${esc(o.corriereReso)}</b> — tracciamento <b class="mono" style="font-size:12px">${esc(o.trackingReso)}</b>${filaTracking(o, true)}</div>` : ''}
     <button class="btn primary" style="margin-top:12px" onclick="resoRicevuto(this)">✅ Tornato com'era</button>

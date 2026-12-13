@@ -32,7 +32,12 @@ Le domande a cui risponde:
      sats fermi;
   9. «⚠️ Tornato rovinato»: la disputa, e nessun sat che si muove;
  10. «🛒 Lo tengo»: i sats a chi presta, con le parole giuste;
- 11. dove rimandarlo lo vede solo chi deve.
+ 11. dove rimandarlo lo vede solo chi deve;
+ 12. solo i moderatori, finche' la leva e' accesa;
+ 13. le cure della revisione: il reso deciso in disputa non scade e si
+     rimborsa intero, la restituzione a mano la conferma chi presta, una
+     disputa arrivata all'ultimo ferma il pagamento, niente offerte sul
+     carrello ne' pezzi rimessi a un libro fuori.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server (lo fa `avvio()` del banco). Nessuna rete,
@@ -102,6 +107,9 @@ def avvio():
     async def zitto(*a, **k):
         return None
 
+    # le scene giocano Prestolo aperto a tutti; il «solo moderatori»
+    # (acceso di serie) ha la sua scena
+    SRV.PRESTOLO_SOLO_ADMIN = False
     SRV.invoice_da_ln_address = fattura_da_address
     SRV.annuncio_su_nostr = zitto
     SRV.promo_venduto = zitto
@@ -730,16 +738,236 @@ def scena_modifica():
            "• T4" in t))
     srv = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "server.py"), encoding="utf-8").read()
-    prova("...mai sul collaudo ne' a leva spenta, e il timbro prima di "
-          "mandare", (True, True),
-          ("if (not AVVISO_PRESTOLO or not PRESTOLO_ATTIVO or "
-           "MODALITA_COLLAUDO\n            or PROVA_SOLO_IDS):" in srv,
-           srv.index("(TIMBRO_AVVISO_PRESTOLO, str(int(time.time()))))")
-           < srv.index("tg_id, testo_avviso_prestolo(")))
+    prova("...il timbro prima di mandare", True,
+          srv.index("(TIMBRO_AVVISO_PRESTOLO, str(int(time.time()))))")
+          < srv.index("tg_id, testo_avviso_prestolo("))
+    prova("...e parte dal battito dei dieci minuti, non all'avvio", (True, False),
+          ("await avviso_prestolo()" in srv,
+           '@app.on_event("startup")\nasync def avviso_prestolo' in srv))
+
+    print("\n   Quando parte l'avviso")
+    leve = ("AVVISO_PRESTOLO", "MODALITA_COLLAUDO", "PROVA_SOLO_IDS",
+            "PRESTOLO_ATTIVO", "PRESTOLO_SOLO_ADMIN", "MACRO_SEZIONI",
+            "MACRO_SEZIONI_SOLO_ADMIN")
+    prima = {k: getattr(SRV, k) for k in leve}
+
+    def pronto(**k):
+        for n, v in {"AVVISO_PRESTOLO": True, "MODALITA_COLLAUDO": False,
+                     "PROVA_SOLO_IDS": set(), "PRESTOLO_ATTIVO": True,
+                     "PRESTOLO_SOLO_ADMIN": False, "MACRO_SEZIONI": True,
+                     "MACRO_SEZIONI_SOLO_ADMIN": False, **k}.items():
+            setattr(SRV, n, v)
+        return SRV.avviso_prestolo_pronto()
+    try:
+        prova("tutto di tutti: parte", True, pronto())
+        prova("PRESTOLO ancora solo ai moderatori: FERMO (Andrea)", False,
+              pronto(PRESTOLO_SOLO_ADMIN=True))
+        prova("le sezioni ancora solo ai moderatori: fermo (la pagina dei "
+              "libri non la troverebbero)", False,
+              pronto(MACRO_SEZIONI_SOLO_ADMIN=True))
+        prova("sul collaudo mai", False, pronto(MODALITA_COLLAUDO=True))
+        prova("leva dell'avviso spenta: mai", False,
+              pronto(AVVISO_PRESTOLO=False))
+    finally:
+        for k, v in prima.items():
+            setattr(SRV, k, v)
+
+
+def scena_solo_moderatori():
+    print("\n── 12. PRESTOLO SOLO AI MODERATORI (acceso di serie) ──")
+    SRV.PRESTOLO_SOLO_ADMIN = True
+    try:
+        semina()
+        p = libro("Lezioni americane · Italo Calvino")
+        v = libro("Palomar · Italo Calvino", prestito=False)
+
+        def lista(chi, prestito=""):
+            banco.come(chi, admin=(chi == 999))
+            r = asyncio.run(SRV.lista_annunci(
+                cat="Libri e media", limit=30, prestito=prestito,
+                x_tg_init_data="collaudo", barattolo_sessione=""))
+            return r.get("prestolo"), sorted(a["id"] for a in r["annunci"])
+        prova("chi non e' moderatore: busta spenta, niente libri in "
+              "prestito", (False, [v]), lista(111))
+        prova("...nemmeno chiedendo «Prendi in prestito»", (False, []),
+              lista(111, "1"))
+        prova("il moderatore li vede", (True, sorted([p, v])), lista(999))
+        r = asyncio.run(SRV.lista_annunci(
+            cat="Libri e media", limit=30, x_tg_init_data="",
+            barattolo_sessione=""))
+        prova("...e chi guarda senza accesso no", (False, [v]),
+              (r.get("prestolo"), sorted(a["id"] for a in r["annunci"])))
+        banco.come(111)
+        alza("chi non e' moderatore non prende in prestito",
+             lambda: prendi(p), 400, "pausa")
+        alza("...ne' pubblica un prestito", lambda: asyncio.run(
+            SRV.prestito_da_payload(
+                {"prestito": True, "prestito_ritorno": RITORNO},
+                "Libri e media", "spedizione", False, False, None, 0, None,
+                "sats", PREZZO, 0, tg_id=111)), 400, "pausa")
+        prova("...il moderatore si'", True, bool(asyncio.run(
+            SRV.prestito_da_payload(
+                {"prestito": True, "prestito_ritorno": RITORNO},
+                "Libri e media", "spedizione", False, False, None, 0, None,
+                "sats", PREZZO, 0, tg_id=999))))
+    finally:
+        SRV.PRESTOLO_SOLO_ADMIN = False
+
+
+
+
+def scena_revisione():
+    print("\n── 13. LE CURE DELLA REVISIONE (soldi) ──")
+    # a) un reso DECISO in disputa non scade: chi rimanda il libro non
+    #    perde i sats perche' il calendario e' andato avanti
+    semina()
+    aid = libro("Il nome della rosa")
+    oid = prendi(aid)
+    spedito(oid)
+    ricevuto(oid)
+    banco.come(111)
+    banco.chiama(SRV.apri_disputa, oid, "", "")
+    banco.come(999, admin=True)
+    banco.chiama(SRV.risolvi_disputa, oid, None, "", "",
+                 corpo={"esito": "reso"})
+    o = banco.riga(oid)
+    prova("reso deciso: return_pending, senza «Restituisco»",
+          ("return_pending", 1, 0),
+          (o["stato"], o["disputata"], o["prestito_restituisco_il"] or 0))
+    db_esegui("UPDATE ordini SET prestito_scade_il=? WHERE id=?",
+              int(time.time()) - 30 * GIORNO, oid)
+    CHIESTE.clear()
+    giro()
+    prova("...scaduto da un mese: il timer NON paga chi presta",
+          ("return_pending", []), (stato(oid), uscite()))
+    banco.come(111)
+    banco.chiama(SRV.reso_spedito, oid, None, "", "",
+                 corpo={"corriere": "InPost", "tracking": "IP777777777IT"})
+    CHIESTE.clear()
+    banco.come(222)
+    banco.chiama(SRV.reso_ricevuto, oid, "", "")
+    prova("...e tornato: il rimborso deciso e' INTERO, niente quota",
+          ("refunded", [("compratore", TOTALE)]), (stato(oid), uscite()))
+
+    # b) la restituzione A MANO: chi presta conferma da return_pending,
+    #    e il calendario non paga mai
+    semina()
+    aid = libro("Il Gattopardo", consegna="ritiro", ritorno="")
+    oid = prendi(aid, {"consegna": "ritiro"})
+    ricevuto(oid)
+    restituisco(oid)
+    db_esegui("UPDATE ordini SET prestito_scade_il=?, "
+              "prestito_restituisco_il=? WHERE id=?",
+              int(time.time()) - 30 * GIORNO,
+              int(time.time()) - 30 * GIORNO, oid)
+    CHIESTE.clear()
+    giro()
+    prova("a mano, scaduto e grazia passata: i sats restano fermi",
+          ("return_pending", []), (stato(oid), uscite()))
+    prova("...e lo sanno i moderatori", True,
+          any("a mano fermo" in a for a in banco.AVVISI))
+    giro()
+    prova("...una volta sola", [], list(banco.AVVISI))
+    CHIESTE.clear()
+    banco.come(222)
+    banco.chiama(SRV.reso_ricevuto, oid, "", "")
+    prova("«✅ Tornato com'era» senza «L'ho rimandato»: il libro e' "
+          "tornato, a chi presta solo il costo",
+          ("refunded", [("compratore", PREZZO - COSTO), ("venditore", COSTO)]),
+          (stato(oid), sorted(uscite())))
+    aid = libro("Il fu Mattia Pascal", consegna="ritiro", ritorno="")
+    oid = prendi(aid, {"consegna": "ritiro"})
+    ricevuto(oid)
+    restituisco(oid)
+    CHIESTE.clear()
+    banco.come(222)
+    banco.chiama(SRV.prestito_rovinato, oid, "", "")
+    prova("...e «⚠️ Tornato rovinato» anche lui da return_pending",
+          ("dispute", []), (stato(oid), uscite()))
+    aid = libro("Uno, nessuno e centomila")
+    oid = prendi(aid)
+    spedito(oid)
+    ricevuto(oid)
+    restituisco(oid)
+    banco.come(222)
+    alza("spedito, «Tornato com'era» prima del viaggio resta un no",
+         lambda: banco.chiama(SRV.reso_ricevuto, oid, "", ""), 400,
+         "non permessa")
+
+    # il giudice da solo, sulle righe: ogni strato si prova per conto suo
+    t = int(time.time())
+    base = {"prestito": 1, "stato": "delivered", "disputata": 0,
+            "prestito_scade_il": t - 60, "consegna_scelta": "spedizione",
+            "prestito_restituisco_il": 0, "payout_stato": ""}
+    g = SRV.PRESTITO_GRAZIA_GIORNI * GIORNO
+    prova("il giudice della scadenza: i sei casi",
+          [True, False, True, False, False, False],
+          [SRV.prestito_scaduto(dict(base), t),
+           SRV.prestito_scaduto(dict(base, disputata=1), t),
+           SRV.prestito_scaduto(dict(base, stato="return_pending",
+                                     prestito_restituisco_il=t - g - 60), t),
+           SRV.prestito_scaduto(dict(base, stato="return_pending",
+                                     prestito_restituisco_il=t - 60), t),
+           SRV.prestito_scaduto(dict(base, stato="return_pending",
+                                     consegna_scelta="ritiro",
+                                     prestito_restituisco_il=t - g - 60), t),
+           SRV.prestito_scaduto(dict(base, stato="return_pending",
+                                     disputata=1), t)])
+
+    # c) la disputa aperta fra la lettura del giro e il pagamento
+    semina()
+    aid = libro("Il sentiero dei nidi di ragno")
+    oid = prendi(aid)
+    spedito(oid)
+    ricevuto(oid)
+    db_esegui("UPDATE ordini SET prestito_scade_il=? WHERE id=?",
+              int(time.time()) - 60, oid)
+    vero = SRV.prestito_scaduto
+    giri = [0]
+
+    def in_mezzo(o, adesso):
+        esito = vero(o, adesso)
+        giri[0] += 1
+        if giri[0] == 1:       # proprio adesso arriva la disputa
+            db_esegui("UPDATE ordini SET stato='dispute', disputata=1 "
+                      "WHERE id=?", oid)
+        return esito
+    SRV.prestito_scaduto = in_mezzo
+    CHIESTE.clear()
+    try:
+        giro()
+    finally:
+        SRV.prestito_scaduto = vero
+    prova("la disputa arrivata un attimo prima del pagamento lo ferma",
+          ("dispute", []), (stato(oid), uscite()))
+
+    # d) le strade che non c'entrano: l'offerta sul carrello e i pezzi
+    semina()
+    aid = libro("Marcovaldo")
+    altro = libro("Un quaderno", prestito=False, categoria="Altro")
+    banco.come(111)
+    alza("l'offerta sul carrello non tratta un libro in prestito",
+         lambda: banco.chiama(SRV.fai_offerta_carrello, None, "", "",
+                              corpo={"righe": [{"annuncio_id": aid},
+                                               {"annuncio_id": altro}],
+                                     "importo": 1000}),
+         400, "non si tratta")
+    banco.come(222)
+    alza("un libro in prestito e' uno solo", lambda: banco.chiama(
+        SRV.ricarica_quantita, aid, None, "", "", corpo={"quantita": 3}),
+        400, "uno solo")
+    oid = prendi(aid)
+    banco.come(222)
+    alza("fuori in prestito: rimettere il pezzo lo presterebbe due volte",
+         lambda: banco.chiama(SRV.ricarica_quantita, aid, None, "", "",
+                              corpo={"quantita": 1}), 400, "in prestito")
+    prova("...e il libro resta uno, fuori", (0, "venduto"),
+          tuple(db_uno("SELECT quantita, stato FROM annunci WHERE id=?",
+                       aid)))
 
 
 def scena_regole():
-    print("\n── 12. LE REGOLE FERREE ──")
+    print("\n── 14. LE REGOLE FERREE ──")
     validi = {"creato", "locked", "shipped", "delivered", "confirmed",
               "released", "dispute", "return_pending", "return_shipped",
               "refund", "refunded", "annullato"}
@@ -767,6 +995,8 @@ def main():
     scena_rovinato()
     scena_lo_tengo()
     scena_modifica()
+    scena_solo_moderatori()
+    scena_revisione()
     scena_regole()
     print("\n" + "=" * 66)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")

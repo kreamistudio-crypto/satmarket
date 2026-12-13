@@ -41450,10 +41450,15 @@ Fuori da Nostr, dai canali, dagli avvisi di ricerca. LO SCAFFALE: con
 finche' ha un prestito vivo (`SQL_PRESTITO_IN_VISTA`), e
 `timbra_prestito_torna` mette sulle card `prestito_fuori` e
 `prestito_torna` (la scadenza, 0 prima del «ricevuto»; mai chi l'ha
-preso): il timbro «TORNA ENTRO» del thread delle sezioni. L'AVVISO DEL
-LANCIO (`avviso_prestolo`, leva `AVVISO_PRESTOLO`): un messaggio una
-volta sola a chi ha libri in vendita, un minuto dopo il primo avvio con
-`PRESTOLO_ATTIVO`, timbro `avviso:prestolo_lancio` prima di mandare.
+preso): il timbro «TORNA ENTRO» del thread delle sezioni. SOLO MODERATORI (`PRESTOLO_SOLO_ADMIN`, accesa di serie): il giudice
+unico `prestolo_per(tg_id)` decide la busta (`prestolo`), la spunta del
+giudice di pubblica/modifica, l'acquisto e la vetrina (per gli altri i
+prestiti non ci sono). L'AVVISO DEL LANCIO (`avviso_prestolo`, leva
+`AVVISO_PRESTOLO`): dal battito dei dieci minuti, non all'avvio (le leve
+del pannello cambiano senza riavvio), solo quando
+`avviso_prestolo_pronto()`: Prestolo E le sezioni di tutti; un messaggio
+una volta sola a chi ha libri in vendita, timbro
+`avviso:prestolo_lancio` prima di mandare.
 L'ACQUISTO passa da `compra` con `guardia_prestito_compra` (solo
 Lightning: niente on-chain, $₿aratto, offerte, codici sconto; al massimo
 `PRESTITO_MAX_IN_CORSO` prestiti vivi per chi prende) e
@@ -41472,12 +41477,27 @@ dell'andata (solo se un corriere e' partito davvero) + costo, sempre
 meno del totale; `spese_trattenibili` la chiede li'.
 «🛒 Lo tengo» e' la `/conferma` di sempre. `/prestito/proroga` (una
 volta) e `/prestito/proroga/risposta` (chi presta, +20 giorni);
-`/prestito/rovinato` (chi presta, da return_shipped) apre la disputa.
+`/prestito/rovinato` (chi presta, da return_shipped; col ritiro a mano
+anche da return_pending) apre la disputa. Col ritiro a mano anche
+`/reso-ricevuto` («✅ Tornato com'era») parte da return_pending: il libro
+torna di mano in mano, e «L'ho rimandato» non e' obbligatorio. Su un
+prestito con `disputata=1` (reso deciso da un moderatore)
+`/reso-ricevuto` rimborsa INTERO (`_rimborsa_compratore`), non
+`prestito_tornato`.
 L'OROLOGIO e' `giro_prestiti` (nel battito dei dieci minuti): promemoria
 10/3/1 giorni prima; la SCADENZA chiama `_sblocca_sats(automatico=True)`
 — il secondo chiamante del file dopo `controlla_scadenze`, voluto e
 ancorato al «ricevuto» — da delivered, o da return_pending se
-«Restituisco» e' rimasto senza pacco oltre `PRESTITO_GRAZIA_GIORNI`;
+«Restituisco» e' rimasto senza pacco oltre `PRESTITO_GRAZIA_GIORNI`.
+Il giudice e' `prestito_scaduto(o, adesso)`: MAI con `disputata=1` (il
+reso deciso in disputa e' return_pending senza «Restituisco»), MAI col
+ritiro a mano in return_pending (li' conferma chi presta; dopo la grazia
+solo un avviso ai moderatori, una volta, timbro
+`prestito_ritorno_avvisato`). La domanda si rifa' tre volte: nella
+SELECT, nell'UPDATE return_pending→delivered condizionato, e sotto il
+lucchetto dell'ordine con `_sblocca_sats(..., solo_se=)` — l'argomento
+che fa ripetere a chi chiama la sua domanda sulla riga fresca, cosi' una
+disputa aperta un attimo prima ferma il pagamento;
 il libro mai segnato ricevuto (3 solleciti, poi i moderatori); il
 ritorno mai confermato (chi presta + moderatori, una volta). I prestiti
 stanno fuori dai solleciti e dall'auto-sblocco di sempre

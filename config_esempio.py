@@ -527,6 +527,10 @@ MACRO_SEZIONI_SOLO_ADMIN = True
 # l'ha prestato. ACCESA DI SERIE: solo False la spegne (niente prestiti
 # nuovi; quelli in corso finiscono da soli).
 PRESTOLO_ATTIVO = True
+# ...ma all'inizio SOLO PER I MODERATORI (13 dic 2026, Andrea), come le
+# sezioni: chi non e' moderatore non vede la spunta ne' i libri in
+# prestito. False = per tutti.
+PRESTOLO_SOLO_ADMIN = True
 # i giorni del prestito (minimo 7), il valore massimo di un libro in euro
 # (0 = nessun tetto) e i prestiti in corso per chi prende
 PRESTITO_GIORNI = 40
@@ -534,8 +538,9 @@ PRESTITO_MAX_EURO = 50
 PRESTITO_MAX_IN_CORSO = 3
 # L'avviso del lancio (13 dic 2026, chiesto da Andrea): UN messaggio, una
 # volta sola, a chi ha libri in vendita, per dirgli che adesso puo' anche
-# prestarli (Modifica → la spunta). Parte un minuto dopo il primo avvio
-# con PRESTOLO_ATTIVO accesa; mai sul collaudo. Timbro nel database.
+# prestarli (Modifica → la spunta). Parte da solo (battito dei dieci
+# minuti) quando Prestolo e le sezioni sono di tutti (le due leve «solo
+# moderatori» spente); mai sul collaudo. Timbro nel database.
 # False = non parte.
 AVVISO_PRESTOLO = True
 
