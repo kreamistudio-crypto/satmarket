@@ -510,6 +510,13 @@ MERCATO_LAVORO = False
 # solo False la spegne (la categoria torna a filtrare subito).
 SOTTOCATEGORIE_VETRINA = True
 
+# LE SEZIONI DEL MERCATINO (13 dic 2026, decisione di Andrea): sopra il
+# foglio del Market le linguette Market · B&B · Libri · Motori · Lavoro ·
+# Gift card; ogni sezione ha la sua pagina e i suoi annunci stanno solo
+# li'. ACCESA DI SERIE: e' l'interruttore d'emergenza, solo False la
+# spegne (torna il Market di sempre, con tutte le categorie).
+MACRO_SEZIONI = True
+
 # LA MAPPA DEL RITIRO A MANO (14 nov 2026, decisione di Andrea): in fondo
 # alla barra di ricerca un tondo 🗺️ apre la mappa dell'Italia coi comuni
 # degli annunci col ritiro a mano (il centro del comune della «Zona», mai

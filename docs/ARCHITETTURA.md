@@ -33124,7 +33124,10 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    calcolata dal catalogo), `/assets/sottocategorie/{id}.webp` (le
    icone della seconda riga, 18 nov 2026: whitelist `ID_SOTTOCATEGORIE`
    derivata dall'albero, il file che manca è un 404 e il client chiede
-   solo quelle di `ICONE_SOTTO`), `/assets/scoprire/{nome}` (i due banner
+   solo quelle di `ICONE_SOTTO`), `/assets/sezioni/{nome}` (13 dic
+   2026, le foto in testa alle pagine delle sezioni e le icone di
+   «Esplora per paesaggio» e «Esplora per tipo»: whitelist a tupla
+   `FILE_SEZIONI` — vedi «LE SEZIONI DEL MERCATINO»), `/assets/scoprire/{nome}` (i due banner
    della sezione «Da scoprire», whitelist a tupla `FILE_SCOPRIRE`,
    ago 2026; da set 2026 anche il banner della card dei Consigliati di
    una pagina del server, solo pubblicata col `banner` vero — vedi «I
@@ -41366,3 +41369,45 @@ nel percorso senza il giudice fa rossa `prove_id_nostr_arrotondato`.
 
 ## LE PERSONE BLOCCATE NEL P2P (11 dic 2026, cantiere blocco-p2p)
 Tabella `p2p_bloccati(id, chi, bloccato, creato, UNIQUE(chi, bloccato))` nel database principale, nata pigra (`_tabella_bloccati_p2p`). Il giudice unico e' `bloccato_da_p2p(chi_pubblica, io)`, dalla memoria `_P2P_BLOCCHI` (`chi_mi_blocca_p2p`, `bloccati_da_p2p`). Le porte: `_posso_prendere_p2p` (motivo `bloccato`), `_offribile_p2p`, `p2p_onchain_cancelli_presa` (presa, cauzione e offerte on-chain), il libro (`bloccati` nella busta di `/api/p2p/libro`, il libro on-chain li toglie), gli avvisi dei nuovi ordini. Rotte: `POST /api/p2p/blocca` `{ordine, peer}` (mai una persona; freno `p2p_blocca`), `POST /api/p2p/bloccabili` (`{ordini: {ordine: [chiavi di chi aveva preso]}}`, le card annullate dove il telefono mostra il tasto) e `POST /api/p2p/bloccati` (l'elenco; `{sblocca: id della riga}`). LA SOGLIA (11 dic sera): si blocca solo da uno scambio SALTATO e solo chi ne ha fatti saltare almeno `P2P_BLOCCO_SOGLIA` (2) sui miei ordini (`_cadute_con_p2p`: tabella `p2p_prese_cadute(ordine, giro, chi_pubblica, chi_prende, chiave, quando)`, scritta da `_segna_caduta_p2p` dentro `_registra_evento_p2p` sugli eventi `tornato`/`annullato` di mostrod, piu' gli on-chain `annullato` con `taker_id`); niente piu' blocco dalle offerte (ne' rotta ne' bot). Ogni blocco nuovo avvisa i moderatori (`avvisa_blocco_p2p`, topic «moderazione»). Leva `P2P_BLOCCO_ATTIVO`. Il limite: un'app Mostro esterna non passa di qui.
+
+LE SEZIONI DEL MERCATINO (13 dic 2026, cantiere sezioni). Sopra il
+foglio del Market, sotto il tasto $₿aratto, le LINGUETTE Market · B&B ·
+Libri · Motori · Lavoro · Gift card (`#sezLing`, nomi normali per
+decisione di Andrea). Il tocco apre la vista `sezione` (`apriSezione`),
+che SALE dalla linguetta toccata (`szAnim` = 'sale'; gli altri stili
+del CSS, linguetta/zoom/lato/carta, restano per le prove; la geometria
+della linguetta la scrive `sezLinguetta`), con la home ferma e scurita
+dietro (`#view-esplora.sz-dietro`); arrivato il foglio, la scritta
+«Barattolo» del titolo diventa il nome di brand della sezione:
+B&Barattolo e Li₿rattolo per lettere che entrano ed escono (`.sz-mf`,
+`.pre`/`.via`), ₿rum ₿rum, ₿ottega e Gift₿ox a SLOT MACHINE (`szSlot`:
+un rullo per lettera, larghezze misurate da `szMisuraSlot`). «‹ Market» la fa
+scendere e passa da `navIndietro`: la vista e' una vista vera, con la
+sua entry nella cronologia (`navVista` ne scrive la chiave, `navRendiVista`
+la riapre dallo stato in memoria) e il posto nella lista (`LISTE_RITORNO`).
+IL GIUDICE E' UNO, nel server: `SQL_SEZIONE_MACRO`, un CASE che mette
+ogni annuncio in UNA sezione (soggiorni → bnb, altri Buoni → gift, Libri
+e media → libri, Motori → motori, Lavoro e servizi, Lezioni e corsi e
+ogni consegna 'servizio' → lavoro, il resto → market). /api/listings
+accetta `sezione` = uno di `SEZIONI_MACRO`; il client chiede 'market' per
+la vetrina di casa (`sezioneDaChiedere`), tranne con una ricerca per
+parole (trova tutto) o con una categoria spostata accesa da un link
+vecchio. Il gemello nel client (`sezioneMacroDi`) serve solo alla DEMO.
+Nel Market la striscia perde «Tutto», lo Scambio P2P e le categorie
+spostate (`catNelMarket`), e le pillole le categorie spostate. Le
+«Esplora per…» delle pagine usano le sottocategorie vere (il server
+filtra) dove l'albero le ha, e PAROLE nel titolo e nella descrizione
+dove non le ha (paesaggi del B&B, tipi di buono: filtro nel client).
+La RICERCA della home che e' il NOME di una sezione («casa vacanza»,
+«libri», «auto», «idraulico», «gift card»: frase intera, `SEZ_PAROLE`,
+`sezioneDaParole`) apre la sezione invece di cercare. In fondo alle
+pagine: la bacheca del Lavoro con le richieste vere di «Cerco» delle
+categorie della sezione (`riempiBacheca`, la stessa GET /api/richieste
+della pagina Cerco), il riquadro «🔑 Le chiavi in mano» di Motori, e
+«Vicino a te» dei Libri (`disegnaVicino`: la citta' dell'ultimo annuncio,
+`myZonaVendi`, contro comune e zona dei libri caricati). Il pallino
+«Nuovo» su ogni linguetta e il saltello delle linguette sono timbri
+degli avvisi (`sez_bnb`…`sez_gift`, `sez_saltello` in VISTI_NOTI), e il
+giro di benvenuto ha una tappa sulle linguette (solo se ci sono).
+Leva `MACRO_SEZIONI`, accesa di serie; spenta, il server ignora le
+sezioni e la busta (`macro_sezioni`) spegne le linguette.

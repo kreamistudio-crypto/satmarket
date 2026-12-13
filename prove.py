@@ -43265,8 +43265,9 @@ def prove_liste_ritorno():
     chiavi = re.findall(r"^  (\w+): \(\) =>",
                         pezzo_js(mini, "const LISTE_RITORNO = {", "\n};\n"),
                         re.M)
-    prova("le liste sorelle sono quattro, e Ordini e Profilo no",
-          ["negozio", "pacco", "classifica", "consigliati"], chiavi)
+    # (dal 13 dic 2026 cinque: la pagina di una sezione sopra il Market)
+    prova("le liste sorelle sono cinque, e Ordini e Profilo no",
+          ["negozio", "pacco", "classifica", "consigliati", "sezione"], chiavi)
     rendi = pezzo_js(mini, "function navRendiVista(b){", "\n}\n")
     ramo = rendi[rendi.index("if (b.v === 'negozio')"):]
     prova("il negozio ancora lui si riaccende SENZA ridisegno", True,
@@ -54503,7 +54504,9 @@ def prove_verde_e_filtri():
     # prezzo nella scheda, il riscrittore del toggle valuta)
     # (dal 3 dic 2026 al pomeriggio c'era un sesto, la card della
     # mensola, che poi il prezzo l'ha tolto: «lo scopre quando ci clicca»)
-    prova("...e lo chiamano card, scheda e toggle valuta", 5,
+    # (dal 13 dic 2026 un quinto chiamante: szPrezzo, l'aiuto UNICO di
+    # tutte le card delle sezioni sopra il Market)
+    prova("...e lo chiamano card, scheda e toggle valuta", 6,
           mini.count("prezzoMostrato(l)"))
     # LA LAMPO VINCE SULLO SCONTO, ed e' la regola del conto: artStima
     # applica la lampo e lo sconto misura QUEL prezzo.
@@ -63947,6 +63950,8 @@ def prove_conoscenza_tappo():
 LEVE_NEL_LIBRO = {
     # i prezzi in franchi nel mercatino (9 dic 2026, cantiere prezzi-chf)
     "MERCATINO_CHF_ATTIVO": "I prezzi in franchi svizzeri",
+    # le sezioni sopra il Market (13 dic 2026, cantiere sezioni)
+    "MACRO_SEZIONI": "Le sezioni sopra il Market",
     # entrare, profilo, avvisi
     "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
@@ -152424,7 +152429,9 @@ def _consigliati_porte(src, mini, _pz):
     # dice il banco, che legge la fila disegnata; questa guarda il template
     # (dal 6 ott 2026, sera, la fila apre con la card del carrello, se
     # c'e': l'ancora e' la riga che la mette in testa)
-    st_tpl = st[st.find("el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + `"):]
+    # (dal 13 dic 2026, con le sezioni sopra il Market, «Tutto» e lo
+    # scambio stanno dentro `(senzaTutto ? '' : …)`: l'ordine resta quello)
+    st_tpl = st[st.find("el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + "):]
     prova("la card sta dopo il barattolo e prima dello scambio", True,
           0 <= st_tpl.find("urlIllustrazione('Tutto')")
           < st_tpl.find("cella-barattolo") < st_tpl.find("cardConsigliati(cons)")
@@ -152441,7 +152448,7 @@ def _consigliati_porte(src, mini, _pz):
           "+ '#' + cons.map(v => v.slug + ':' + giuLogoConsigliato(v.giu))"
           ".join(',')" in st)
     prova("...e il giro si riarma DOPO il disegno", True,
-          0 <= st.find("el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + `")
+          0 <= st.find("el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + ")
           < st.find("armaGiroConsigliati(cons.length);"))
     # ...E LO SPAZIO IN VETRINA NON C'ENTRA (set 2026, decisione di
     # Andrea): il giudice della lista e quello della storia non lo leggono
@@ -152956,6 +152963,9 @@ function clearInterval(id){ timer.delete(id); }
 function setTimeout(){ return 0; }
 let DEMO = false, VETRINA = false, datiVivi = true, conteggiServer = {};
 let myTgId = 111, activeCat = 'Tutto', vistaBarattolo = false;
+// le sezioni sopra il Market (13 dic 2026): spente, la fila di sempre
+let macroSezioni = false;
+const catNelMarket = () => true;
 // lo scaffale della tendina (18 nov 2026): la striscia lo scrive sotto la card accesa
 let activeSotto = '';
 const etichettaSotto = () => '';
@@ -168443,13 +168453,13 @@ def prove_carrello_salvato():
            if p in mini])
     st = pezzo_js(mini, "function renderStriscia(){", "\n}\n")
     prova("la fila apre con la card del carrello, PRIMA di «Tutto»", True,
-          "el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + `\n"
+          "el('catStrip').innerHTML = (carr ? cardCarrello(carr) : '') + (senzaTutto ? '' : `\n"
           "    <a class=\"cat-cella${activeCat === 'Tutto'" in st)
     prova("...il giudice e' uno, statoIconaCarrello, e la firma lo sente "
           "(pezzi, «!», nome)", True,
           "const carr = statoIconaCarrello();" in st
           and "+ '#' + (carr ? `C${carr.pezzi}${carr.cambiato ? '!' : ''}"
-              ":${carr.nome}` : '');" in st)
+              ":${carr.nome}` : '')" in st)
     sic = pezzo_js(mini, "function statoIconaCarrello(){", "\n}\n")
     prova("...mai in DEMO ne' in vetrina, e solo con un carrello vero", True,
           "if (DEMO || VETRINA || !c.dati || !c.scelte.size) return null;"
