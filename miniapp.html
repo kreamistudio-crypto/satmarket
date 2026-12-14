@@ -52671,7 +52671,11 @@ async function bnbChiedi(percorso, corpo){
        'X-Tg-Init-Data': authHdr()}, body: JSON.stringify(corpo)});
   let d = {};
   try { d = await r.json(); } catch (e) {}
-  if (!r.ok) throw new Error(d.detail || 'Non è andata: riprova fra poco');
+  if (!r.ok) {
+    const e = new Error(d.detail || 'Non è andata: riprova fra poco');
+    e.status = r.status;   /* (14 dic 2026) il 404 di una casa che non c'e' ancora */
+    throw e;
+  }
   return d;
 }
 async function apriCalendarioBnb(id){
@@ -81616,7 +81620,13 @@ async function apriChiusiVendi(){
     try {
       const v = await bnbChiedi(`${editandoId}/calendario`);
       if (v && v.oggi) { d = v; if (!bnbChiusiVendi) c.chiusi = new Set(v.chiusi || []); }
-    } catch (e) {}
+    } catch (e) {
+      /* (revisione 14 dic 2026) libero SOLO se la casa non c'e' ancora
+         (404: l'annuncio diventa casa adesso). Una rete caduta su una
+         casa vera non deve aprire un calendario vuoto: col «Fatto»
+         cancellerebbe le notti chiuse salvate. Si dice e non si salva. */
+      if (e.status !== 404) c.errore = e.message || 'Non è andata: riprova fra poco';
+    }
   }
   if (bnbCal !== c) return;
   c.dati = d;

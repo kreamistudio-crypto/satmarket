@@ -908,6 +908,9 @@ def main():
           det_q(fatta))
     prova("...un tetto superato si lascia fuori, non e' un no",
           "", SRV.bnb_dettagli_da_payload({"mq": 99999, "vista": "luna", "servizi": []}))
+    # (revisione 14 dic 2026) un numero infinito dal JSON non fa 500
+    prova("...un numero infinito si lascia fuori, non fa cadere la pubblicazione",
+          "", SRV.bnb_dettagli_da_payload({"mq": float("inf"), "letti": float("-inf")}))
     modifica(fatta, {**casa, "titolo": "Casa coi servizi, ritoccata"})
     prova("una modifica che non ne parla li lascia com'erano", ["wifi", "tv"],
           det_q(fatta).get("servizi"))

@@ -223138,6 +223138,18 @@ def prove_premio_da_vendi():
            'onclick="fattoChiusiVendi()">✓ Fatto</button>' in mini,
            "bnb_subito: !!bnb_subito," in _cp and "...(bnb_chiusi ? {bnb_chiusi} : {})" in _cp,
            "...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {})" in mini))
+    # (revisione 14 dic 2026) in Modifica il calendario dei giorni chiusi
+    # parte libero SOLO col 404 (l'annuncio diventa casa adesso): una
+    # lettura caduta su una casa vera mostra l'errore e niente «Fatto»,
+    # sennò il «Fatto» manderebbe [] e cancellerebbe i chiusi salvati
+    _acv = pezzo_js(mini, "async function apriChiusiVendi(){", "\n}\n")
+    _bch = pezzo_js(mini, "async function bnbChiedi(percorso, corpo){", "\n}\n")
+    prova("i giorni chiusi in Modifica: libero solo col 404, una lettura caduta "
+          "si dice e non si salva", (True, True, True, False),
+          ("e.status = r.status;" in _bch,
+           "if (e.status !== 404) c.errore = e.message" in _acv,
+           "if (c.errore) { box.innerHTML = `<div class=\"hint\">⚠️ ${esc(c.errore)}</div>`; return; }" in mini,
+           "} catch (e) {}" in _acv))
     # (14 dic 2026, Andrea: «cosa c'entra quel messaggio prestazione se
     # l'annuncio è una casa?») la casa senza calendario: niente durata,
     # quantita', carrello ne' offerta, e il testo del soggiorno

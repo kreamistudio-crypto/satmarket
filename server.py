@@ -63866,7 +63866,7 @@ def bnb_dettagli_da_payload(v) -> str:
             continue
         try:
             n = int(n)
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
         if 0 < n <= tetto:
             out[k] = n

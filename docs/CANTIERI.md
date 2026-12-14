@@ -102406,3 +102406,19 @@ Per gli utenti non cambia niente. PROVATO: prove_barattolo_in_striscia verde, co
 (tasto che non arma, bandierina che non si consuma); in Chromium con «iscritto: true» finto:
 senza tasto niente riquadro, col tasto il riquadro coi tre tasti, alla volta dopo di nuovo niente.
 Revisione della promozione (14 dic, sera): le radici automobil, motocicl, motorin, ciclomotor, furgon, immatricolat, targat, tagliandat (e utilitari) non avevano `\w*` prima del `\b`, quindi «Motocicletta Guzzi», «Furgone Iveco» e «Motorino» restavano fuori da Auto e moto: ora hanno la coda. E l'ordine di `sezVoceParole` diventa titolo → sottocategoria scelta da chi vende → categoria → descrizione: una moto con «gomme nuove» nella descrizione resta un veicolo (prima la descrizione vinceva e la mandava in Ricambi). Stesso ordine in ₿ottega. Sui 794 annunci veri le caselle non cambiano (16/16, 24/27). Prova coi titoli della revisione; controprove: radici senza coda → rossa, descrizione prima della sottocategoria → rossa.
+
+## Case e soggiorni: due cure della revisione della promozione (14 dic 2026)
+Dalla revisione del lotto, due difetti nel lavoro della sera sulle case. (1) In Modifica il
+calendario dei «giorni in cui la casa non c'è» leggeva i chiusi salvati con un `catch` vuoto:
+una rete caduta apriva il foglio tutto libero, e il «✓ Fatto» mandava `bnb_chiusi: []`,
+cancellando in silenzio i giorni chiusi della casa. Ora `bnbChiedi` porta lo `status` nel suo
+errore e il foglio parte libero SOLO col 404 (l'annuncio diventa casa adesso, o non c'è);
+ogni altro errore si mostra con l'avviso già esistente del calendario, che non disegna il
+«Fatto», quindi non si salva niente. Nessun testo nuovo. (2) `bnb_dettagli_da_payload`
+lasciava passare l'`OverflowError` di `int(float('inf'))` (il JSON di Python accetta
+`Infinity`): un 500 invece di un numero lasciato fuori; ora è nella stessa `except`.
+Domanda della revisione: con le prenotazioni solo ai moderatori le case degli altri sono
+«senza calendario», quindi un pezzo e niente offerta, tre notti = tre ordini? È voluto: senza
+calendario il prezzo è del soggiorno intero (l'etichetta dice «Prezzo», non «a notte»), le
+notti si accordano in chat, e l'offerta tolta l'ha approvata Andrea. PROVATO: prove_barattolo
+con la prova nuova, collaudo_prenotazioni_bnb 162/0 col numero infinito.
