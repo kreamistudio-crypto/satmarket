@@ -480,6 +480,8 @@ Le ferie programmate (dal 7 dicembre 2026, se nelle REGOLAZIONI del pannello «F
 
 Le foto dell'annuncio (dal 24 novembre 2026): sotto ogni foto ci sono le frecce ◀ ▶ per spostarla, e la prima foto è la copertina. Sotto ogni foto c'è anche «Descrizione della foto (facoltativa)», fino a 80 caratteri: chi compra la legge sulla foto nella scheda dell'annuncio e aprendola a schermo intero. Sul computer le foto stanno in fila accanto al riquadro «Aggiungi foto». In «Modifica» le foto attuali restano: se ne aggiungono altre fino a 5, si spostano con le frecce e si toglie quella che non si vuole con la ✕. Le descrizioni passano dalla moderazione come il resto.
 
+I video di YouTube nella descrizione (dal 14 dicembre 2026): se nella descrizione di un annuncio c'è il link di un video di YouTube (youtu.be/… oppure youtube.com/watch?v=…, anche uno Short o una diretta), sotto la descrizione compare un riquadro nero col tasto play rosso e la scritta «▶️ Guarda il video qui». Toccandolo il video parte dentro Barattolo, senza uscire dall'app; prima del tocco YouTube non riceve niente. Il link scritto nel testo resta e si può ancora aprire fuori. I link a un canale o a una playlist restano solo link. Chi vende non deve fare niente: basta incollare il link del video nella descrizione.
+
 Le varianti (dal 24 novembre 2026): nel modulo «Vendi», sotto la quantità, c'è «🎨 Varianti (facoltative)». Si scrive il nome (per esempio «Colore») e le voci separate da virgole («rosso, blu, verde»). Così chi compra sceglie la voce prima di pagare, e chi vende la trova nella nota dell'ordine; prezzo e pezzi sono quelli dell'annuncio. Se ogni voce ha un prezzo o dei pezzi diversi, si spunta «Prezzo o pezzi diversi per ogni variante» e si scrivono accanto a ogni voce (vuoto = quelli dell'annuncio): nascono tanti annunci quante le voci, che in vetrina sono una card sola, e nella scheda chi compra sceglie la variante coi bottoncini. Ogni variante poi si modifica dalla sua «Modifica», come un annuncio qualunque, e si esaurisce da sola. Le varianti non valgono per le aste e gli abbonamenti.
 
 Cambiare tanti annunci insieme (se nelle REGOLAZIONI del pannello «Modifica di più annunci insieme» è accesa): nel Profilo, in «I tuoi annunci», c'è «✏️ Modifica più annunci». Scegli gli annunci (con i filtri per categoria e stato, o «Seleziona tutti»; al massimo 100 per volta), tocchi «Avanti» e scegli cosa cambiare: il prezzo nuovo, una percentuale in su o in giù (da −90 a +200, ogni annuncio nella sua valuta), quanti pezzi per ognuno (il numero che hai adesso, non quanti ne aggiungi: gli esauriti tornano in vetrina), il costo di spedizione standard scritto in «📦 Come spedisci», «🌍 Togli l'estero» (dall'8 dicembre 2026: gli annunci scelti smettono di spedire all'estero e spediscono solo nel paese del venditore, allo stesso prezzo di prima; restano fuori chi non spedisce, chi spedisce solo all'estero, chi ha un ordine in corso e gli esauriti), o la categoria. Per 24 ore la modifica si può annullare con «Annullala».
@@ -4736,5 +4738,13 @@ pubblico: no
 
 frase: Hai una casa o una stanza da affittare? In «Vendi» c'è «🏡 Affittare»: il modulo diventa quello di una casa, con il prezzo a notte, le notti minime e gli ospiti, e l'annuncio va dritto nel B&Barattolo. Le case hanno anche la loro categoria, «Case e soggiorni», separata dai buoni.
 dove: Vendi → «Cosa vuoi fare?» → «🏡 Affittare»; Esplora per categorie → «Case e soggiorni».
+leva: nessuna
+pubblico: no
+
+<!-- pezzo novita-309 | novita -->
+## Novità · 2026-12-14 · video-youtube-descrizione
+
+frase: I video di YouTube adesso si guardano dentro Barattolo! Se nella descrizione di un annuncio c'è il link di un video, sotto compare il riquadro col play: lo tocchi e il video parte lì, senza uscire dall'app.
+dove: la scheda di un annuncio con un link YouTube nella descrizione → «▶️ Guarda il video qui».
 leva: nessuna
 pubblico: no

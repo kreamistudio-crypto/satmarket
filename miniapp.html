@@ -13684,6 +13684,24 @@
     text-underline-offset:2px;word-break:break-all}
   .desc-link:focus-visible{outline:2px solid var(--trust);
     outline-offset:2px;border-radius:4px}
+  /* IL VIDEO DELLA DESCRIZIONE (14 dic 2026): un riquadro 16:9 NOSTRO
+     col play, e l'iframe di YouTube nasce solo al tocco */
+  .desc-video{position:relative;width:100%;aspect-ratio:16/9;
+    margin:10px 0 4px;border-radius:14px;overflow:hidden;
+    background:#111;border:0;padding:0;display:block;cursor:pointer;
+    color:#fff;font:inherit}
+  .desc-video:focus-visible{outline:2px solid var(--trust);outline-offset:2px}
+  .desc-video-play{position:absolute;left:50%;top:50%;
+    transform:translate(-50%,-50%);width:68px;height:48px;
+    border-radius:14px;background:#e62117;display:flex;
+    align-items:center;justify-content:center}
+  .desc-video-play::after{content:'';border-style:solid;
+    border-width:10px 0 10px 17px;
+    border-color:transparent transparent transparent #fff;margin-left:4px}
+  .desc-video-eti{position:absolute;left:12px;right:12px;bottom:10px;
+    font-size:13px;opacity:.85;text-align:left}
+  .desc-video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .desc-video-acceso{cursor:default}
 
   /* L'INSEGNA DEL NEGOZIO (ago 2026): la foto che il venditore appende
      sopra il suo catalogo, dentro il rientro di #negozioHeader come
@@ -38326,6 +38344,52 @@ function apriLinkDescrizione(i){
     }});
 }
 
+/* I VIDEO DELLA DESCRIZIONE SI GUARDANO DENTRO (14 dic 2026, AndreAI:
+   «i link di youtube inseriti nella descrizione devono essere embedded
+   e quindi essere visti direttamente dentro barattolo»).
+   L'ID LO DA' IL SERVER (`id_video_youtube`), qui non si parsa niente:
+   il campo `video` di una voce gia' ammessa, e anche cosi' si riguarda
+   la forma prima di metterlo in un indirizzo.
+   PRIMA DEL TOCCO GOOGLE NON VEDE NESSUNO: il riquadro e' nostro (niente
+   copertina da i.ytimg.com), e l'iframe di youtube-nocookie.com nasce
+   solo quando si preme play. E' la ragione per cui il 20 nov l'iframe
+   fisso era stato scartato (CANTIERI, «La foto che apre un video»).
+   Nell'onclick va l'INDICE, mai l'id: il patto della descrizione. Il
+   link scritto nel testo resta com'era, per chi vuole aprirlo fuori. */
+const ID_VIDEO_YT = /^[A-Za-z0-9_-]{11}$/;
+function videoDescrizioneHTML(l){
+  const tutti = l?.linkOk || [];
+  let fuori = '';
+  tutti.forEach((v, i) => {
+    if (!v || !ID_VIDEO_YT.test(String(v.video || ''))) return;
+    fuori += `<button type="button" class="desc-video"`
+      + ` onclick="accendiVideoDescrizione(this,${i})"`
+      + ` aria-label="Guarda il video">`
+      + `<span class="desc-video-play"></span>`
+      + `<span class="desc-video-eti">▶️ Guarda il video qui</span></button>`;
+  });
+  return fuori;
+}
+
+function accendiVideoDescrizione(el, i){
+  const v = (currentListing?.linkOk || [])[i];
+  const id = String(v?.video || '');
+  if (!el || !ID_VIDEO_YT.test(id)) return;
+  const f = document.createElement('iframe');
+  f.src = 'https://www.youtube-nocookie.com/embed/' + id
+        + '?autoplay=1&playsinline=1&rel=0';
+  f.title = 'Video YouTube';
+  f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+  f.allowFullscreen = true;
+  f.referrerPolicy = 'strict-origin-when-cross-origin';
+  /* un iframe non sta dentro un bottone: il bottone lascia il posto a
+     un riquadro uguale, col video dentro */
+  const r = document.createElement('div');
+  r.className = 'desc-video desc-video-acceso';
+  r.appendChild(f);
+  el.replaceWith(r);
+}
+
 /* IL RACCONTO IN CIMA AL NEGOZIO (ago 2026): il progetto che ha
    comprato lo spazio si presenta sopra la sua merce. Sotto, il
    negozio e' quello di sempre — catalogo, feedback, promesse, ponti,
@@ -48311,6 +48375,7 @@ function openDetail(id){
       ${scelteScheda(l)}
       <div class="desc-tit">Descrizione</div>
       <div class="desc">${descrizioneHTML(l)}</div>
+      ${videoDescrizioneHTML(l)}
       ${etichettaScheda(l)}
       ${infoSpedizioneScheda(l)}
       <div class="seller cine mini" onclick="apriNegozioDaAnnuncio()" style="cursor:pointer" title="Apri il negozio di questo venditore">

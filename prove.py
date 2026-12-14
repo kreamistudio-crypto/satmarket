@@ -128285,8 +128285,13 @@ def prove_link_descrizione():
            "LINK_DESCRIZIONE_QUANTI": 5}
     i = src.index("_LINK_NEL_TESTO = ")
     exec(src[i:src.index("\n\n\n", i)], amb)
+    # il giudice dell'id del video (14 dic 2026), col suo alfabeto
+    from urllib.parse import parse_qsl as _pq
+    amb["parse_qsl"] = _pq
+    j = src.index("_ID_VIDEO_YOUTUBE = ")
+    exec(src[j:src.index("\n", j)], amb)
     for f in ("dominio_link", "link_banner_ammesso", "_coda_sbucciata",
-              "link_descrizione"):
+              "id_video_youtube", "link_descrizione"):
         exec(pezzo(f), amb)
     AMMESSI = (
         ("youtube.com", ("/watch", "/shorts/", "/playlist", "/live/",
@@ -128355,10 +128360,39 @@ def prove_link_descrizione():
         ("https://m.youtube.com/watch?v=x", "m.youtube.com"),
         ("https://www.youtube.com/@nomecanale", "youtube.com"),
     )
+    # i due con l'id vero di 11 caratteri portano anche il video
+    # (14 dic 2026, `id_video_youtube`)
+    video_di = {"https://www.youtube.com/watch?v=dQw4w9WgXcQ": "dQw4w9WgXcQ",
+                "https://youtu.be/dQw4w9WgXcQ": "dQw4w9WgXcQ"}
     for u, dom in buoni:
-        prova(f"si accende: {u}",
-              [{"testo": u, "link": u, "dominio": dom}],
-              G(f"Ecco: {u} e basta."))
+        att = {"testo": u, "link": u, "dominio": dom}
+        if u in video_di:
+            att["video"] = video_di[u]
+        prova(f"si accende: {u}", [att], G(f"Ecco: {u} e basta."))
+
+    # ---- 1b. IL VIDEO CHE SI GUARDA DENTRO (14 dic 2026) -----------
+    # il giudice dell'id e' del server: solo 11 caratteri dell'alfabeto
+    # di YouTube, solo https, solo youtube.com / youtu.be per host
+    IDV = amb["id_video_youtube"]
+    for u, atteso in (
+            ("https://www.youtube.com/watch?v=dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+            ("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=30", "dQw4w9WgXcQ"),
+            ("https://youtu.be/dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+            ("https://youtube.com/shorts/dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+            ("https://www.youtube.com/live/dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+            ("https://youtu.be/abc123", ""),
+            ("https://www.youtube.com/@nomecanale", ""),
+            ("https://www.youtube.com/playlist?list=PLdQw4w9WgXcQ", ""),
+            ("http://youtu.be/dQw4w9WgXcQ", ""),
+            ("https://youtube.com.tizio.ru/watch?v=dQw4w9WgXcQ", ""),
+            ("https://evilyoutube.com/watch?v=dQw4w9WgXcQ", ""),
+            ("https://vimeo.com/123456789", ""),
+            ("https://youtube.com/watch?v=dQw4w9WgXc'", ""),
+            ("https://youtu.be/dQw4w9WgXcQ/altro", ""),
+    ):
+        prova(f"id del video: {u}", atteso, IDV(u))
+    prova("il giudice scrive il video nella voce", True,
+          "id_video_youtube(u)" in codice(pezzo("link_descrizione")))
 
     # ---- 2. LA CODA DELLA FRASE non entra nell'indirizzo -----------
     def primo(t):
@@ -128456,6 +128490,21 @@ def prove_link_descrizione():
           "chiediConferma" in _al and "v.dominio" in _al)
     prova("sentinella: ...e col pattern di casa per aprire", True,
           "tg.openLink" in _al and "noopener" in _al)
+
+    # IL VIDEO DENTRO (14 dic 2026): il riquadro e' NOSTRO, l'iframe
+    # nasce solo al tocco e solo da youtube-nocookie.com, con l'id
+    # riguardato; nell'onclick va l'indice, mai l'id
+    prova("il dettaglio rende i video della descrizione", True,
+          "${videoDescrizioneHTML(l)}" in mini)
+    _vd = _senza_commenti_js(pezzo_js(mini, "function videoDescrizioneHTML"))
+    prova("sentinella: il riquadro non ha iframe ne' immagini di Google", False,
+          "iframe" in _vd or "ytimg" in _vd or "src=" in _vd)
+    prova("sentinella: nell'onclick l'indice, mai l'id", True,
+          "accendiVideoDescrizione(this,${i})" in _vd and "${v.video" not in _vd)
+    _av = _senza_commenti_js(pezzo_js(mini, "function accendiVideoDescrizione"))
+    prova("sentinella: l'iframe solo da youtube-nocookie, con l'id riguardato",
+          True, "'https://www.youtube-nocookie.com/embed/' + id" in _av
+          and "ID_VIDEO_YT.test(id)" in _av)
 
     # LA CHIAVE DEL PAYLOAD SI SCRIVE IN DUE POSTI: il server la mette
     # nel collo di bottiglia, il client la legge in `mapListing`. Una
@@ -165270,8 +165319,10 @@ def prove_csp_prova():
     prova("object-src e base-uri chiusi", ["'none'", "'none'"],
           [direttive["object-src"], direttive["base-uri"]])
     prova("le form restano in casa", "'self'", direttive["form-action"])
-    prova("l'unico iframe ammesso e' il bottone del Login Widget",
-          "https://oauth.telegram.org", direttive["frame-src"])
+    prova("gli iframe ammessi: il bottone del Login Widget e i video "
+          "della descrizione (youtube-nocookie, al tocco)",
+          "https://oauth.telegram.org https://www.youtube-nocookie.com",
+          direttive["frame-src"])
     # i relay li scelgono il config e i wallet degli utenti: wss: tutto
     prova("connect-src: casa e qualunque relay cifrato",
           "'self' wss:", direttive["connect-src"])

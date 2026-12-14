@@ -3237,7 +3237,9 @@ DIRETTIVE_CSP_PROVA = (
     "img-src 'self' data: blob: https:",
     "font-src 'self' https://telegram.org",
     "connect-src 'self' wss:",
-    "frame-src https://oauth.telegram.org",
+    # youtube-nocookie.com (14 dic 2026): il video di una descrizione,
+    # che nasce SOLO al tocco sul play (`id_video_youtube`)
+    "frame-src https://oauth.telegram.org https://www.youtube-nocookie.com",
     "worker-src 'self'",
     "manifest-src 'self'",
     "media-src 'self' blob:",
@@ -9107,10 +9109,57 @@ def link_descrizione(testo: str, ammessi, vietati, casa: str) -> list[dict]:
             continue
         # `testo` e `link` SONO la stessa variabile: vedi il patto in
         # cima, e la prova che lo tiene in piedi in prove.py
-        fuori.append({"testo": u, "link": u, "dominio": dominio_link(u)})
+        voce = {"testo": u, "link": u, "dominio": dominio_link(u)}
+        # IL VIDEO CHE SI GUARDA DENTRO (14 dic 2026, AndreAI): se e' un
+        # video di YouTube, l'id di 11 caratteri — e il client ne fa il
+        # riquadro col play (vedi `id_video_youtube`)
+        vid = id_video_youtube(u)
+        if vid:
+            voce["video"] = vid
+        fuori.append(voce)
         if len(fuori) >= LINK_DESCRIZIONE_QUANTI:
             break
     return fuori
+
+
+_ID_VIDEO_YOUTUBE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def id_video_youtube(u: str) -> str:
+    """L'id del video di YouTube di un link GIA' AMMESSO, o "".
+
+    I VIDEO NELLA DESCRIZIONE SI GUARDANO DENTRO BARATTOLO (14 dic 2026,
+    AndreAI: «i link di youtube inseriti nella descrizione devono essere
+    embedded»). Il 20 nov era stato scartato l'iframe nella pagina
+    (CANTIERI, «La foto che apre un video») perche' collega a Google
+    anche chi non preme play: per questo il client mostra un riquadro
+    NOSTRO col play, e l'iframe di youtube-nocookie.com nasce SOLO al
+    tocco. Prima del tocco Google non vede nessuno.
+
+    IL GIUDICE E' QUI e non nel client (il patto di `link_descrizione`:
+    il client non parsa). Le forme: youtu.be/ID, youtube.com/watch?v=ID,
+    /shorts/ID, /live/ID, /embed/ID, su youtube.com o un suo
+    sottodominio. L'id deve essere di 11 caratteri dell'alfabeto di
+    YouTube, ed e' l'UNICA cosa che il client mettera' nell'indirizzo
+    del riquadro: niente di quel che segue (tempo, playlist) passa."""
+    try:
+        p = urlparse(u or "")
+    except ValueError:
+        return ""
+    if p.scheme != "https":
+        return ""
+    host = (p.hostname or "").lower()
+    pezzi = [x for x in (p.path or "").split("/") if x]
+    vid = ""
+    if host == "youtu.be":
+        vid = pezzi[0] if len(pezzi) == 1 else ""
+    elif host == "youtube.com" or host.endswith(".youtube.com"):
+        if pezzi == ["watch"]:
+            vv = [v for k, v in parse_qsl(p.query) if k == "v"] or [""]
+            vid = vv[0]
+        elif len(pezzi) == 2 and pezzi[0] in ("shorts", "live", "embed"):
+            vid = pezzi[1]
+    return vid if _ID_VIDEO_YOUTUBE.match(vid) else ""
 
 
 def link_vivi(testo: str) -> list[dict]:

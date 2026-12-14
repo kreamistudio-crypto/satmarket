@@ -1888,3 +1888,9 @@ frase: Hai una casa o una stanza da affittare? In «Vendi» c'è «🏡 Affittar
 dove: Vendi → «Cosa vuoi fare?» → «🏡 Affittare»; Esplora per categorie → «Case e soggiorni».
 leva: nessuna
 pubblico: no
+
+## 2026-12-14 · video-youtube-descrizione
+frase: I video di YouTube adesso si guardano dentro Barattolo! Se nella descrizione di un annuncio c'è il link di un video, sotto compare il riquadro col play: lo tocchi e il video parte lì, senza uscire dall'app.
+dove: la scheda di un annuncio con un link YouTube nella descrizione → «▶️ Guarda il video qui».
+leva: nessuna
+pubblico: no
