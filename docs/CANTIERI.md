@@ -102483,3 +102483,7 @@ un'altra tappa» (testo approvato da Andrea, «Ok», 14 dic 21:48 Roma). PROVATO
 284/0 con la sezione «viaggi_cure» (calendario finto: il giorno del viaggio spostato a ieri e il
 tempo di chi ha il pacco oltre la grazia), collaudo_cancella_account 41/0 con un viaggio nei
 dati; controprove rosse una per cura. NON PROVATO dal vivo.
+
+### ₿rum ₿rum, «Il mio viaggio»: il calendario di casa (14 dic 2026)
+
+Suite rossa sulla promozione (`prove_selettore_di_casa`): i giorni delle tappe erano un `<input type="date">`, cioè il calendario grigio del telefono. Ora usano `selettoreCasaCampo` (`brumTappaGiornoHTML`): da oggi, non prima della tappa di sopra, fino a `viaggio_giorni` che il server adesso manda in `/api/brum`. Il giorno sta su una riga sua, larga, perché il calendario si apre intero. PROVATO in Chromium senza testa a 390 px col codice vero estratto dalla pagina: scelta, aggiungi e togli tappa tengono i giorni, ultimo giorno a 60, niente sbordo.

@@ -6223,7 +6223,9 @@
     border-radius:14px;background:var(--bg);border:1px solid var(--line)}
   .sicu .brum-passo input{width:56px;border:0;background:none;box-shadow:none;color:inherit;text-align:right;
     font-family:'Baloo 2',system-ui,sans-serif;font-weight:800;font-size:24px;padding:0}
-  .brum-viaggio-tappa{display:grid;grid-template-columns:1fr 140px 34px;gap:6px;align-items:end}
+  .brum-viaggio-tappa{display:grid;grid-template-columns:1fr 34px;gap:6px;align-items:end}
+  /* il giorno sta sotto, largo: il calendario di casa ci si apre intero */
+  .brum-viaggio-tappa .brum-tappa-giorno{grid-row:2;grid-column:1/-1}
   .brum-viaggio-tappa .gc-campo{margin:0}
   .brum-viaggio-tappa input{width:100%;box-sizing:border-box;font:inherit;padding:12px 10px;border-radius:14px;
     border:1px solid var(--line);background:var(--bg);color:inherit}
@@ -154256,8 +154258,17 @@ function brumModuloViaggioHTML(){
 
 /* le tappe scritte finora, per ridisegnarle senza perderle */
 function brumTappeScritte(){
-  return [...document.querySelectorAll('#brumTappe .brum-viaggio-tappa')].map(r => ({
-    comune: r.querySelector('[data-c]').value, giorno: r.querySelector('[data-g]').value}));
+  return [...document.querySelectorAll('#brumTappe .brum-viaggio-tappa')].map((r, k) => ({
+    comune: r.querySelector('[data-c]').value, giorno: el('brumTappaG' + k)?.value || ''}));
+}
+
+/* il giorno di una tappa col calendario di casa, mai quello di sistema
+   (12 ott 2026): da oggi, e non prima della tappa di sopra, fino ai
+   giorni che il server accetta (BRUM_VIAGGIO_GIORNI) */
+function brumTappaGiornoHTML(k, giorno){
+  return selettoreCasaCampo('brumTappaG' + k, {valore: giorno, soloData: true,
+    min: a => Math.max(a, k ? selLeggi(el('brumTappaG' + (k - 1))?.value, true) : 0),
+    max: a => selGiornoPiu(selGiorno(a), +(brumStato?.viaggio_giorni || 60))});
 }
 
 function brumDisegnaTappe(tappe){
@@ -154266,7 +154277,7 @@ function brumDisegnaTappe(tappe){
   const max = +(brumStato?.viaggio_tappe || 6);
   box.innerHTML = tappe.map((t, k) => `<div class="brum-viaggio-tappa">
     <label class="gc-campo">${k === 0 ? 'Tappa 1 · partenza' : 'Tappa ' + (k + 1)}<input data-c placeholder="Comune" aria-label="Comune" autocomplete="off" value="${esc(t.comune)}"></label>
-    <label class="gc-campo">Giorno<input data-g type="date" aria-label="Giorno" value="${esc(t.giorno)}"></label>
+    <div class="gc-campo brum-tappa-giorno">Giorno${brumTappaGiornoHTML(k, t.giorno)}</div>
     ${tappe.length > 2 ? `<button type="button" class="brum-x" onclick="brumTappaVia(${k})" aria-label="Togli la tappa">✕</button>` : '<span></span>'}</div>`).join('');
   const piu = el('brumTappaPiu');
   if (piu) piu.style.display = tappe.length >= max ? 'none' : '';

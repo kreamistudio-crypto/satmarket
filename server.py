@@ -177912,6 +177912,7 @@ async def brum_stato(x_tg_init_data: str = Header(""),
                 "ln_address": bool(u and u["ln_address"]),
                 "tratte": tratte, "viaggi": viaggi, "incarichi": incarichi,
                 "viaggio_tappe": BRUM_VIAGGIO_TAPPE,
+                "viaggio_giorni": BRUM_VIAGGIO_GIORNI,
                 "misure": list(BRUM_MISURE), "giorni": list(BRUM_GIORNI),
                 "max_tratte": int(BRUM_MAX_TRATTE),
                 "ore_tratta": int(BRUM_ORE_TRATTA)}
