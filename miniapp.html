@@ -28510,6 +28510,26 @@ function aggiornaMacroSezioni(acceso){
     el('app').classList.toggle('con-sezioni', macroSezioni);
     if (typeof renderChips === 'function') renderChips();   // rifa' anche la striscia
   }
+  if (macroSezioni) try { precaricaSezioni(); } catch (e) {}
+}
+/* LE FOTO DELLE SEZIONI PRONTE PRIMA DEL TOCCO (Andrea 14 dic: «si apre a scatti la pagina,
+   la foto compare dopo un po'»): con le linguette in vista, un attimo dopo la home, si
+   scaricano e si decodificano le foto in cima a ogni pagina e le icone dei loro «Esplora»,
+   una volta sola. Le Image restano tenute qui, cosi' il browser non le butta */
+const szFotoPronte = [];
+function precaricaSezioni(){
+  if (szFotoPronte.length) return;
+  const nomi = ['bnb-mare', 'bnb-montagna', 'libri', 'scena-libri', 'motori-alta', 'lavoro', 'scena-lavoro', 'gift'];
+  const urls = nomi.map(SZ_IC);
+  Object.values(SEZ_PAGINE).forEach(P => (P.voci || []).forEach(v => { if (v.img) urls.push(v.img); }));
+  szFotoPronte.push(...urls.map(() => null));
+  setTimeout(() => urls.forEach((u, i) => {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = u;
+    if (im.decode) im.decode().catch(() => {});
+    szFotoPronte[i] = im;
+  }), 1200);
 }
 /* i timbri del pallino, uno per linguetta, scritti per esteso: il
    catalogo del server (VISTI_NOTI) e le prove li leggono per nome */
