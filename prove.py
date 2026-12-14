@@ -47348,6 +47348,24 @@ def prove_sezione_link():
           True, all(f'"{n}":' in _SORGENTE[_SORGENTE.index("TITOLI_SEZIONE = {"):
                                            _SORGENTE.index("META_TESTO_SEZIONE = {")]
                     for n in NOMI))
+    # --- CONDIVIDI CON LA FOTO (14 dic 2026) -------------------------
+    i = _SORGENTE.index('@app.post("/api/sezione/{nome}/condividi")')
+    cs = _SORGENTE[i:_SORGENTE.index("\n\n\n", i)]
+    prova("Condividi con la foto: nome solo dalle sezioni, chi riceve dall'initData firmato",
+          [True, True, True, True],
+          ["if nome not in TITOLI_SEZIONE or not x_tg_init_data:" in cs,
+           'tg_id = int(_utente_da_initdata(x_tg_init_data)["id"])' in cs
+           and "Cookie" not in cs and "leggi_json" not in cs,
+           "_freno_luoghi(_SEZ_CONDIVISE.setdefault(tg_id, []), 6, adesso)" in cs,
+           'raise HTTPException(503' in cs and 'if not pid or not isinstance(pid, str):' in cs])
+    _cmini = open("miniapp.html", encoding="utf-8").read()
+    _fc = _cmini[_cmini.index("async function condividiSezione(){"):]
+    _fc = _fc[:_fc.index("\n}\n") + 2]
+    prova("...il client: shareMessage solo da 8.0, la foto sul sito, e ripiega sempre sul link",
+          [True, True, True],
+          ["typeof tg.shareMessage === 'function' && tg.isVersionAtLeast?.('8.0')" in _fc,
+           "SEZ_FOTO[k] instanceof File" in _fc and "preparaFotoSezione(k);" in _cmini,
+           _fc.rstrip().endswith("return condividiLink(link, testo, nome);\n}")])
     # --- l'anteprima del link: una foto per sezione (14 dic 2026) ----
     prova("ogni sezione ha la sua anteprima in assets/og", [],
           [n for n in NOMI if not os.path.exists("assets/og/sezione-%s.jpg" % n)])
@@ -47401,7 +47419,7 @@ console.log(JSON.stringify(R));
           and "if (!macroSezioni || !SEZ_PAGINE[SEZIONE_URL[1]]) return;" in mini)
     prova("la pagina ha il tasto per condividerla", True,
           'onclick="condividiSezione()"' in mini
-          and "`${baseCondivisione()}/sezione/${sezAperta}`" in mini)
+          and "const link = `${baseCondivisione()}/sezione/${k}`" in mini)
 
 
 def prove_seo():

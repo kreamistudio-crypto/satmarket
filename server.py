@@ -144793,6 +144793,51 @@ def pagina_sezione(nome: str):
     return _pagina_con_meta(testa or META_GENERICI + META_NOINDEX, titolo)
 
 
+# CONDIVIDI UNA SEZIONE COME FOTO (14 dic 2026, Andrea: «la foto nella
+# sezione del tasto condividi … deve entrare in questa promozione»).
+# Dentro la Mini App il link t.me non ha anteprima: il messaggio si
+# prepara qui, foto della sezione (la stessa dell'og:image) + didascalia
+# + bottone che apre la Mini App sulla sezione, e il client lo manda con
+# Telegram.WebApp.shareMessage (Bot API 8.0). Il destinatario e' SOLO
+# chi guarda la Mini App: l'id viene dall'initData firmato, mai dal
+# corpo, e mai da un cookie (il sito usa la sua strada). Nome della
+# sezione solo da TITOLI_SEZIONE; freno di 6 al minuto a persona. Ogni
+# fallimento (anche il collaudo, che risponde senza «id») torna 503 e il
+# client ripiega sul link di sempre.
+_SEZ_CONDIVISE: dict = {}
+
+
+@app.post("/api/sezione/{nome}/condividi")
+async def condividi_sezione_foto(nome: str, x_tg_init_data: str = Header("")):
+    if nome not in TITOLI_SEZIONE or not x_tg_init_data:
+        raise HTTPException(404, "Sezione non trovata")
+    tg_id = int(_utente_da_initdata(x_tg_init_data)["id"])
+    adesso = time.time()
+    if len(_SEZ_CONDIVISE) > 5000:
+        for k in [k for k, v in _SEZ_CONDIVISE.items() if not v or v[-1] <= adesso - 60]:
+            _SEZ_CONDIVISE.pop(k, None)
+    if not _freno_luoghi(_SEZ_CONDIVISE.setdefault(tg_id, []), 6, adesso):
+        raise HTTPException(429, "Troppe condivisioni: aspetta qualche secondo")
+    foto = _immagine_sezione(nome)[0]
+    titolo = TITOLI_SEZIONE[nome]
+    link = _link_dentro_telegram(f"{URL_PUBBLICO}/sezione/{nome}")
+    r = await bot_api("savePreparedInlineMessage", {
+        "user_id": tg_id,
+        "result": {"type": "photo", "id": f"sez_{nome}",
+                   "photo_url": foto, "thumbnail_url": foto,
+                   "caption": f"{titolo} su Barattolo 🫙",
+                   "reply_markup": {"inline_keyboard": [[
+                       {"text": f"Apri {titolo}", "url": link}]]}},
+        "allow_user_chats": True, "allow_bot_chats": True,
+        "allow_group_chats": True, "allow_channel_chats": True})
+    pid = ((r or {}).get("result") or {}).get("id") if (r or {}).get("ok") else None
+    if not pid or not isinstance(pid, str):
+        print(f"🔗 Condividi sezione {nome}: messaggio non preparato "
+              f"({(r or {}).get('description', 'nessuna risposta')})", flush=True)
+        raise HTTPException(503, "Condivisione con foto non disponibile")
+    return JSONResponse({"id": pid}, headers={"Cache-Control": "no-store"})
+
+
 @app.get("/vendor/nostr.js")
 def vendor_nostr():
     """La libreria nostr-tools, servita da casa nostra e mai da una CDN:

@@ -28948,6 +28948,7 @@ function apriSezione(k, opz = {}){
   const ritorno = !!opz.ritorno && sezAperta === k;
   sezAperta = k;
   szScrittaFatta = false;
+  preparaFotoSezione(k);
   renderSezione();
   const vEsp = el('view-esplora');
   const y = Math.round(window.scrollY);
@@ -62411,11 +62412,45 @@ function condividiCategoria(c){
    suoi meta come /consigliati; dentro Telegram diventa `startapp=sez_<nome>`
    e apre la Mini App gia' sulla sezione */
 const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿enzina', lavoro: '₿ottega', gift: 'Gift₿ox'};
-function condividiSezione(){
+/* CONDIVIDI CON LA FOTO (14 dic 2026, Andrea: «la foto nella sezione
+   del tasto condividi … deve entrare in questa promozione»). Due strade,
+   e se una non va si ripiega SEMPRE sul link di prima (condividiLink):
+   • nella Mini App (Bot API 8.0) il server prepara il messaggio — foto
+     della sezione, «<nome> su Barattolo 🫙» e il bottone «Apri <nome>»
+     che apre la Mini App sulla sezione — e Telegram fa scegliere la chat
+     (shareMessage). Il link t.me da solo non ha anteprima;
+   • sul sito il foglio del telefono riceve la FOTO col testo e il link
+     (navigator.share coi file). La foto si scarica all'apertura della
+     sezione: il foglio vuole il tocco ancora «caldo», e un fetch in mezzo
+     su iPhone lo raffredda — se non e' pronta, si manda il link. */
+const SEZ_FOTO = {};
+function preparaFotoSezione(k){
+  if (tg?.initData || SEZ_FOTO[k] || !SEZ_NOMI[k] || !navigator.canShare) return;
+  SEZ_FOTO[k] = 'carica';
+  fetch(`/assets/og/sezione-${k}.jpg`).then(r => r.ok ? r.blob() : null).then(b => {
+    if (!b) { delete SEZ_FOTO[k]; return; }
+    const f = new File([b], `barattolo-${k}.jpg`, {type: 'image/jpeg'});
+    SEZ_FOTO[k] = navigator.canShare({files: [f]}) ? f : 'no';
+  }).catch(() => { delete SEZ_FOTO[k]; });
+}
+async function condividiSezione(){
   if (DEMO || !SEZ_NOMI[sezAperta]) return;
-  const nome = SEZ_NOMI[sezAperta];
-  return condividiLink(`${baseCondivisione()}/sezione/${sezAperta}`,
-    `${nome} su Barattolo 🫙`, nome);
+  const k = sezAperta, nome = SEZ_NOMI[k];
+  const link = `${baseCondivisione()}/sezione/${k}`, testo = `${nome} su Barattolo 🫙`;
+  if (tg?.initData && typeof tg.shareMessage === 'function' && tg.isVersionAtLeast?.('8.0')) {
+    haptic();
+    try {
+      const r = await fetch(`${API_BASE}/sezione/${k}/condividi`,
+        {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
+      const id = r.ok ? (await r.json()).id : '';
+      if (id) { tg.shareMessage(id); return; }
+    } catch (e) {}
+  } else if (!tg?.initData && SEZ_FOTO[k] instanceof File) {
+    haptic();
+    try { await navigator.share({files: [SEZ_FOTO[k]], text: testoColLink(testo, link)}); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  return condividiLink(link, testo, nome);
 }
 
 /* «Come mi vedono gli altri»: NON una vista nuova — si apre la
