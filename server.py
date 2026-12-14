@@ -159984,7 +159984,9 @@ def asset_sottocategoria(nome: str, if_none_match: str = Header("")):
 # sottocategorie, che ci sono gia'. Cartella SUA, whitelist a tupla (il
 # patto di FILE_SCOPRIRE): il nome arriva dal client.
 FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
-                "bnb-citta.webp", "motori.webp", "libri.webp", "gift.webp",
+                "bnb-citta.webp", "bnb-campagna.webp", "bnb-mare-2.webp",
+                "bnb-montagna-2.webp", "bnb-lago-2.webp", "bnb-citta-2.webp",
+                "bnb-campagna-2.webp", "motori.webp", "libri.webp", "gift.webp",
                 "lavoro.webp",
                 "bnb-ic-montagna.webp", "bnb-ic-mare.webp",
                 "bnb-ic-lago.webp", "bnb-ic-citta.webp",
@@ -159998,7 +160000,7 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "ic-foto.webp", "ic-siti.webp", "ic-traduzioni.webp",
                 "ic-testi.webp", "ic-consulenze.webp",
                 "lb-ic-romanzi.webp", "lb-ic-gialli.webp",
-                "lb-ic-bambini.webp", "lb-ic-fumetti.webp",
+                "lb-ic-bambini.webp",
                 "lb-ic-cucina.webp", "lb-ic-scuola.webp",
                 "scena-libri.webp",
                 "scena-lavoro.webp", "motori-alta.webp")

@@ -2560,8 +2560,7 @@
   .sez-ling{position:relative;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
     margin-top:6px;padding:0 10px;-webkit-tap-highlight-color:transparent}
   .sez-ling::-webkit-scrollbar{display:none}
-  #sbHome:not([style*="none"]) + .sez-ling{margin-top:-30px}
-  .sez-ling + #foglioMerc{margin-top:0 !important;position:relative;z-index:2;border-top-left-radius:0}
+  .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2;border-top-left-radius:0}
   .sez-nuovo{position:absolute;top:6px;right:5px;width:8px;height:8px;border-radius:50%;background:#F7931A;
     box-shadow:0 0 0 2px #EADCC0}
   html[data-tema=scuro] .sez-nuovo{box-shadow:0 0 0 2px #3a2f20}
@@ -2576,8 +2575,26 @@
     font:800 15.5px/1 'Baloo 2',sans-serif;white-space:nowrap;cursor:pointer;
     box-shadow:inset 0 -7px 8px -7px rgba(0,0,0,.2)}
   html[data-tema=scuro] .sez-l{background:#3a2f20;color:#F1E8D5}
-  .sez-l.on{height:42px;margin-bottom:-1px;cursor:default;box-shadow:0 -4px 10px rgba(0,0,0,.08);
-    background:color-mix(in srgb,var(--card) 45%,var(--bg))}
+  /* LA LINGUETTA ACCESA E' UN PEZZO DEL FOGLIO (Andrea 14 dic: «il bordino deve andare nella
+     sezione market, perché così sembra che market sia cliccabile»): stesso colore del foglio
+     (anche nel tema scuro, dove la regola del tema la sovrascriveva), il filo arancio le gira
+     attorno e sotto di lei il filo del foglio sparisce: il foglio sale di 2 px sotto la fila
+     (la fila scorre di lato, quindi taglia cio' che esce: un margine negativo della linguetta
+     non uscirebbe) e la linguetta accesa, piu' alta, lo copre */
+  .sez-l.on,html[data-tema=scuro] .sez-l.on{height:43px;cursor:default;
+    background:linear-gradient(rgba(247,147,26,.12),rgba(247,147,26,.12)),color-mix(in srgb,var(--card) 45%,var(--bg));
+    box-shadow:inset 1px 1px 0 rgba(247,147,26,.35),inset -1px 0 0 rgba(247,147,26,.35),0 -6px 12px rgba(0,0,0,.18)}
+  /* LA FASCIA DI $₿ARATTO SCENDE FINO AL FOGLIO (Andrea 14 dic: «si interrompe a metà, il
+     colore deve scendere giù fino in fondo»): sotto la fascia ci sono le linguette, e la
+     fascia si allunga quanto loro, cosi' il suo colore arriva fino al bordo del foglio */
+  #sbHome:has(+ .sez-ling:not([style*="none"])){padding-bottom:52px}
+  #sbHome:not([style*="none"]) + .sez-ling{margin-top:-30px}
+  #sbHome:not([style*="none"]):has(+ .sez-ling:not([style*="none"])) + .sez-ling{margin-top:-45px}
+  /* DA PC LE LINGUETTE RESPIRANO (Andrea 14 dic: «troppo ravvicinate») */
+  @media (min-width:768px){
+    .sez-ling{gap:12px;padding:0 22px}
+    .sez-l{padding:0 26px;font-size:16.5px}
+  }
   /* la home resta dietro mentre la pagina sale (e mentre scende) */
   #view-esplora.sz-dietro{display:block;position:fixed;left:0;right:0;margin:0 auto;max-width:520px;
     z-index:0;pointer-events:none;filter:brightness(.7)}
@@ -2709,7 +2726,9 @@
   .sz-bnb{background:var(--bg)}
   /* la foto finisce con un TAGLIO NETTO sotto il riquadro della ricerca (Andrea 13 dic): l'altezza
      vera la mette szTaglioFoto, questa vale solo prima della misura */
-  .sz-bb-fondo{position:absolute;left:0;right:0;top:0;height:500px;z-index:0;overflow:hidden}
+  .sz-bb-fondo{position:absolute;left:0;right:0;top:0;height:500px;z-index:0;overflow:hidden;
+    -webkit-mask-image:linear-gradient(180deg,#000 0,#000 var(--sz-pieno,100%),rgba(0,0,0,.55) calc(var(--sz-pieno,100%) + (100% - var(--sz-pieno,100%)) * .45),transparent 100%);
+    mask-image:linear-gradient(180deg,#000 0,#000 var(--sz-pieno,100%),rgba(0,0,0,.55) calc(var(--sz-pieno,100%) + (100% - var(--sz-pieno,100%)) * .45),transparent 100%)}
   .sz-bb-fondo .pae{position:absolute;inset:0;background-size:cover;background-position:center 45%;
     transform:translate3d(100%,0,0);transition:transform .85s cubic-bezier(.65,0,.35,1)}
   .sz-bb-fondo .pae.on{transform:translate3d(0,0,0)}
@@ -2723,7 +2742,8 @@
   .sz-bnb .sz-vetro{margin-top:150px}
   .sz-libri .sz-lb-modo{margin-top:146px}
   /* sotto il taglio della foto la pagina è chiara: titolo scuro, senza ombra */
-  .sz-bnb .sz-esp-tit{color:var(--ink);text-shadow:none}
+  /* la foto scende sotto le card: titolo e nomi chiari, con l'ombra */
+  .sz-bnb .sz-esp-tit,.sz-bnb .sz-esp-c .e{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.75)}
   .sz-casa{margin:0 14px 16px;border-radius:24px;overflow:hidden;background:#FFFBF4;box-shadow:0 10px 26px rgba(0,0,0,.18);cursor:pointer}
   html[data-tema=scuro] .sz-casa{background:#241d14}
   .sz-casa .grande{position:relative;aspect-ratio:1/1;background:#2B2118;overflow:hidden}
@@ -16688,13 +16708,8 @@
   .tsz-nome{position:absolute;left:14px;bottom:10px;z-index:1;font:800 30px/1 'Baloo 2',sans-serif;color:#fff;
     text-shadow:0 2px 8px rgba(0,0,0,.5)}
   .tsz-nome .bmark{color:#FF9F2E}
-  #tourSb .tsz-sughero{background:radial-gradient(circle at 20% 30%,#c9924f 0 1px,transparent 2px) 0 0/9px 9px,
-    radial-gradient(circle at 70% 60%,#8a5a2b 0 1px,transparent 2px) 0 0/11px 11px,#b07a40;
-    display:flex;align-items:center;justify-content:center;gap:10px;padding:0 12px 34px}
-  .tsz-sughero img{width:21%;max-width:72px;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#fffdf5;padding:4px;
-    box-shadow:0 6px 12px rgba(0,0,0,.35)}
-  .tsz-sughero img:nth-child(odd){transform:rotate(-4deg)}
-  .tsz-sughero img:nth-child(even){transform:rotate(3deg)}
+  /* ₿ottega: la parete degli attrezzi, che sta in basso nella foto */
+  #tourSb .giro-fig.tsz-fig.tsz-lavoro{background-position:50% 64%}
   #tourSb.tsz .giro-testo{padding-bottom:10px}
   html.p2p-sfocata #app > .view.active,
   html.p2p-sfocata #app > nav{filter:blur(4px);will-change:filter}
@@ -28592,15 +28607,16 @@ const SEZ_PAGINE = {
     titolo: `<b class="lockup sz-mf"><span class="pre">Li</span>${SZ_BM}<span class="via">a</span>rattolo</b>`,
     sotto: 'Gli scaffali di chi abita vicino a te.',
     cerca: 'Un titolo, un autore…', esplora: 'Esplora per genere', lista: 'Appena arrivati',
-    /* i GENERI delle bozze approvate (13 dic): a parole sul titolo e la
+    /* i GENERI delle bozze approvate (13 dic), con le icone realistiche di Flow come Saggi e
+       Fumetti (Andrea 14 dic: «le avevamo rifatte, quelle più realistiche»): a parole sul titolo e la
        descrizione, come i paesaggi del B&B; i fumetti hanno la loro
        sottocategoria e li filtra il server */
     voci: [
       {n: 'Romanzi', img: SZ_IC('lb-ic-romanzi'), tile: 1, parole: /romanz|narrativ|raccont|novel/},
       {n: 'Gialli', img: SZ_IC('lb-ic-gialli'), tile: 1, parole: /giall|thriller|noir|poliziesc|mister|crime|camilleri|simenon|christie/},
       {n: 'Bambini', img: SZ_IC('lb-ic-bambini'), tile: 1, parole: /bambin|ragazz|fiab|favol|illustrat|infanzia|topolino|paperon|geronimo|disney/},
-      {n: 'Fumetti', img: SZ_IC('lb-ic-fumetti'), tile: 1, cat: 'Libri e media', sotto: 'fumetti-manga'},
-      {n: 'Saggi', img: SZ_IC('ic-libri'), parole: /saggi|storia|storic|bitcoin|economi|filosof|politic|scienz|biografi|fascis|guerra/},
+      {n: 'Fumetti', img: SZ_IC('ic-fumetti'), tile: 1, cat: 'Libri e media', sotto: 'fumetti-manga'},
+      {n: 'Saggi', img: SZ_IC('ic-libri'), tile: 1, parole: /saggi|storia|storic|bitcoin|economi|filosof|politic|scienz|biografi|fascis|guerra/},
       {n: 'Cucina', img: SZ_IC('lb-ic-cucina'), tile: 1, parole: /cucin|ricett|chef|dolci|pasticc/},
       {n: 'Scuola', img: SZ_IC('lb-ic-scuola'), tile: 1, parole: /scuol|univers|esam|liceo|dizionar|grammatic|manuale/},
     ]},
@@ -28645,7 +28661,10 @@ const SEZ_PAGINE = {
       {n: 'Ristoranti', img: SZ_IC('gift-ic-ristoranti'), tile: 1, col: ['#be123c', '#7f1d1d'], parole: /ristorant|cena|pranzo|pizz|deliveroo|just ?eat|glovo|\bvin[oi]\b|massagg|benessere/},
     ]},
 };
-const SZ_PAESAGGI = ['montagna', 'mare', 'lago', 'citta'];
+const SZ_PAESAGGI = ['montagna', 'mare', 'lago', 'citta', 'campagna'];
+/* LE FOTO CHE GIRANO in cima al B&B (Andrea 14 dic: «fammi molte foto… non siano tutte uguali»):
+   dieci, verticali, due per paesaggio, alternate. Carica solo quella accesa e la prossima */
+const SZ_BB_FOTO = ['mare', 'montagna', 'lago', 'citta', 'campagna', 'mare-2', 'montagna-2', 'lago-2', 'citta-2', 'campagna-2'];
 /* lo stato di ogni pagina resta finche' l'app e' aperta: tornando da un
    annuncio si ritrova la pagina com'era, senza un giro dal server */
 let sezAperta = '';
@@ -28763,6 +28782,8 @@ function giraPaesaggio(){
     pt[i]?.classList.remove('on');
     i = (i + 1) % pp.length;
     sezPaesaggio = i;
+    /* la prossima si carica adesso, cosi' fra 10 s e' gia' pronta */
+    [pp[i], pp[(i + 1) % pp.length]].forEach(p => { if (!p.style.backgroundImage) p.style.backgroundImage = `url(${p.dataset.f})`; });
     pp[i].classList.add('on'); pt[i]?.classList.add('on');
   }
 }
@@ -28779,9 +28800,9 @@ function renderSezione(){
       placeholder="${esc(P.cerca)}" value="${esc(st.q)}" oninput="sezCercaDopo()"
       onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();sezCercaOra()}"></label>`;
   let testa = '', coda = '';
-  if (k === 'bnb') testa = `<div class="sz-bb-fondo">${SZ_PAESAGGI.map((p, i) =>
-      `<div class="pae${i === 0 ? ' on' : ''}" style="background-image:url(${SZ_IC('bnb-' + p)})"></div>`).join('')}
-      <div class="sz-velo"></div><div class="sz-punti">${SZ_PAESAGGI.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
+  if (k === 'bnb') testa = `<div class="sz-bb-fondo">${SZ_BB_FOTO.map((p, i) =>
+      `<div class="pae${i === 0 ? ' on' : ''}" data-f="${SZ_IC('bnb-' + p)}"${i < 2 ? ` style="background-image:url(${SZ_IC('bnb-' + p)})"` : ''}></div>`).join('')}
+      <div class="sz-velo"></div><div class="sz-punti">${SZ_BB_FOTO.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>0% a chi affitta</i></div>
     <div class="sz-vetro">${cerca}<div class="sz-bb-chips">
       <button type="button" onclick="sezBnbQuando()">📅 <span id="sezBnbQuandoT">${st.date ? szGiorni(st.date) : 'Quando?'}</span></button>
@@ -28847,7 +28868,8 @@ function renderSezione(){
    la lista mostra solo i primi annunci e «Vedi tutti →» la apre intera,
    così sotto si vedono subito la bacheca, le chiavi, il prestito e
    «Vicino a te». Nella ₿ottega i primi sono una FILA che scorre di lato. */
-const SZ_ANTEPRIMA = {bnb: 3, libri: 4, motori: 4, lavoro: 10};
+/* il B&B mostra tutte le case subito (Andrea 14 dic: «ne vengono mostrati solo 3») */
+const SZ_ANTEPRIMA = {libri: 4, motori: 4, lavoro: 10};
 /* LE CASE LIBERE (13 dic, prenotazioni vere): GET /api/bnb/libere dice
    quali case sono libere in due date, per quante persone. Di serie il
    weekend che viene (venerdi'→domenica; venerdi' dopo mezzogiorno si
@@ -28913,13 +28935,22 @@ function sezBnbOspiti(){
    nel B&B la foto finisce col riquadro «Dove vuoi dormire?», nei Libri con la barra di ricerca.
    Si misura a pagina visibile (e di nuovo coi caratteri caricati), perché il riquadro cambia
    altezza col margine di Telegram in alto */
+/* NEL B&B LA FOTO SCENDE E SFUMA (Andrea 14 dic: «lascia un po' di sfondo sfumato… deve
+   proseguire un po' sotto le card»): piena fino al riquadro, poi sfuma e finisce poco sotto
+   le card dei paesaggi. Il punto pieno lo dice --sz-pieno, la maschera fa il resto */
 function szTaglioFoto(k){
-  const sel = {bnb: ['.sz-bb-fondo', '.sz-vetro'], libri: ['.sz-fondo', '.sz-lb-cerca']}[k];
+  const sel = {bnb: ['.sz-bb-fondo', '.sz-vetro', '.sz-esp-riga'], libri: ['.sz-fondo', '.sz-lb-cerca']}[k];
   if (!sel) return;
   const misura = () => {
     const pg = el('sezPagina'), f = pg && pg.querySelector(sel[0]), r = pg && pg.querySelector(sel[1]);
     if (!f || !r || !r.offsetHeight) return;
-    f.style.height = (r.offsetTop + r.offsetHeight) + 'px';
+    const pieno = r.offsetTop + r.offsetHeight;
+    const giu = sel[2] && pg.querySelector(sel[2]);
+    if (giu && giu.offsetHeight) {
+      const fine = giu.getBoundingClientRect().bottom - pg.getBoundingClientRect().top + 30;
+      f.style.height = Math.max(pieno + 60, Math.round(fine)) + 'px';
+      f.style.setProperty('--sz-pieno', pieno + 'px');
+    } else f.style.height = pieno + 'px';
   };
   requestAnimationFrame(misura);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(misura);
@@ -28940,20 +28971,22 @@ const SZ_COME_PRESTITO = () => `<div class="sz-prestbox"><i>Come funziona il pre
 /* IL CRUSCOTTO DI ₿ENZINA: tre lancette che si toccano e girano sul
    valore dopo. Filtrano gli annunci gia' caricati: prezzo dal giudice
    dei prezzi, km e anno letti dal testo (szSpecAuto); un mezzo che non
-   li dice esce quando la lancetta non e' su «Tutti». */
+   li dice esce quando la lancetta non e' su «Tutti». «Tutti» e' sempre la lancetta a
+   riposo, a sinistra con l'arco spento, in tutte e tre (Andrea 14 dic: «perché le lancette
+   sono diverse nella parte tutti?») */
 const SZ_CRUSCOTTO = [
-  {id: 'p', n: 'Prezzo max', v: [2000, 5000, 8000, 15000, 30000, 0], t: v => v ? fmt(v) + ' €' : 'Tutti'},
-  {id: 'k', n: 'Km max', v: [50000, 100000, 150000, 200000, 0], t: v => v ? fmt(v) : 'Tutti'},
+  {id: 'p', n: 'Prezzo max', v: [0, 2000, 5000, 8000, 15000, 30000], t: v => v ? fmt(v) + ' €' : 'Tutti'},
+  {id: 'k', n: 'Km max', v: [0, 50000, 100000, 150000, 200000], t: v => v ? fmt(v) : 'Tutti'},
   {id: 'a', n: 'Anno', v: [0, 2000, 2005, 2010, 2015, 2020], t: v => v ? 'dal ' + v : 'Tutti'},
 ];
-const szCruscottoDi = st => (st.cr = st.cr || {p: 5, k: 4, a: 0});
+const szCruscottoDi = st => (st.cr = st.cr || {p: 0, k: 0, a: 0});
 function disegnaCruscotto(){
   const w = el('sezCruscotto');
   if (!w) return;
   const cr = szCruscottoDi(sezSt('motori'));
   w.innerHTML = `<h2 class="sz-h2 sz-h2-riga"><span>Il tuo cruscotto</span><button type="button" onclick="sezAzzeraCruscotto()">Azzera</button></h2>
     <div class="sz-cruscotto">${SZ_CRUSCOTTO.map(g => {
-      const i = cr[g.id], fr = g.id === 'a' ? i / (g.v.length - 1) : (g.v[i] ? i / (g.v.length - 1) : 1);
+      const i = cr[g.id], fr = i / (g.v.length - 1);
       return `<button type="button" class="lc" onclick="sezGiraLancetta('${g.id}')" aria-label="${g.n}">
         <svg viewBox="0 0 100 58" aria-hidden="true"><path d="M10 52A40 40 0 0 1 90 52" class="fd"/>
           <path d="M10 52A40 40 0 0 1 90 52" class="pn" style="stroke-dasharray:${(fr * 125.7).toFixed(1)} 200"/>
@@ -29209,13 +29242,17 @@ function szDettaglioSezione(l){
   /* la vetrina pubblica non manda la sottocategoria: una casa e un buono stanno nella stessa
      categoria. Vince la sezione da cui si arriva (la card era nella sua lista), poi le notti */
   let k = macroSezioni ? sezioneMacroDi(l) : 'market';
-  if (macroSezioni && sezAperta && SZ_NOME[sezAperta] && (sezSt(sezAperta).items || []).some(x => +x.id === +l.id)) k = sezAperta;
+  /* DALLA SEZIONE NIENTE FASCIA (Andrea 14 dic: «guarda la categoria, perché sono già lì
+     dentro»): chi arriva da una card della sezione ci sta già, la fascia «Vedi tutta la
+     sezione →» serve solo a chi arriva dal Market. Il blocco tipico resta */
+  let dentro = false;
+  if (macroSezioni && sezAperta && SZ_NOME[sezAperta] && (sezSt(sezAperta).items || []).some(x => +x.id === +l.id)) { k = sezAperta; dentro = true; }
   else if (k === 'gift' && l.sotto === undefined && l.bnbNottiMin > 0) k = 'bnb';
   if (!SZ_NOME[k]) return {k: '', fascia: '', blocco: ''};
   const pae = k === 'bnb' ? szPaesaggioDi(l) : null;
   const fondo = k === 'motori' || k === 'gift' ? '' : k === 'bnb' ? SZ_IC('bnb-' + (pae && SZ_PAESAGGI.includes(szChiavePae(pae)) ? szChiavePae(pae) : SZ_PAESAGGI[0]))
     : SZ_IC('scena-' + k);
-  const fascia = `<button type="button" class="szd-fascia szd-${k}" onclick="apriSezione('${k}')"${fondo ? ` style="background-image:url(${fondo})"` : ''}>
+  const fascia = dentro ? '' : `<button type="button" class="szd-fascia szd-${k}" onclick="apriSezione('${k}')"${fondo ? ` style="background-image:url(${fondo})"` : ''}>
     <span class="n">${SZ_NOME[k]}</span><span class="v">Vedi tutta la sezione →</span></button>`;
   let blocco = '';
   if (k === 'motori') {
@@ -29238,6 +29275,20 @@ function szDettaglioSezione(l){
   }
   return {k, fascia, blocco};
 }
+/* LE MINIATURE DELLA CASA (Andrea 14 dic: «quando clicco sulla foto in basso dovrebbe
+   cambiare la foto in alto»): il tocco cambia la foto grande e non apre l'annuncio;
+   l'annuncio lo apre la foto grande o il resto della card */
+function szCasaFoto(ev, cella, id, i){
+  ev.stopPropagation();
+  const l = (sezSt('bnb').items || []).find(x => +x.id === +id);
+  const card = cella.closest('.sz-casa'), img = card && card.querySelector('.grande img');
+  if (!l || !img) return;
+  const src = (l.photos && l.photos[i]) || (l.thumbs && l.thumbs[i]);
+  if (!src) return;
+  haptic();
+  img.src = src;
+  card.querySelectorAll('.mini > div').forEach((d, j) => d.classList.toggle('on', j === i));
+}
 const SZ_CARD = {
   bnb: l => {
     const p = szPrezzo(l);
@@ -29246,7 +29297,7 @@ const SZ_CARD = {
     const libera = !st.date && st.liberi && st.liberi.has(+l.id);
     return `<div class="sz-casa" role="button" tabindex="0" onclick="openDetail(${+l.id})"${pae ? ` data-pae="${szChiavePae(pae)}"` : ''}>
       <div class="grande">${sezImg(sezFoto(l), l)}${pae || dove ? `<div class="tag">${esc(pae ? pae.n : dove)}</div>` : ''}${libera ? '<div class="libera">Libera nel weekend</div>' : ''}</div>
-      ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
+      ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}" onclick="szCasaFoto(event, this, ${+l.id}, ${i})">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
       <div class="corpo"><h3>${esc(l.title)}</h3>
         <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> a notte</small>' : ''}</b><span>${l.bnbOspitiMax > 0 ? `${l.bnbOspitiMax} ${l.bnbOspitiMax === 1 ? 'posto' : 'posti'}` : ''}</span></div>
         <div class="piccolo">${p.small}${sezStelle(l) ? ' · ' + sezStelle(l) : ''}</div>
@@ -41257,15 +41308,14 @@ function nomeTourSz(k){
   return k === 'bnb' ? 'B&amp;' + SZ_BM + 'arattolo'
     : String(SEZ_NOMI[k] || '').replace(/₿/g, SZ_BM);
 }
-/* la figura: la foto della pagina (il Lavoro, che una foto non l'ha, il
+/* la figura: la foto della pagina (il Lavoro con la sua parete di attrezzi)
    suo sughero con quattro mestieri appuntati) e sopra il nome */
 function figTourSz(k){
   const nome = '<b class="tsz-nome lockup">' + nomeTourSz(k) + '</b>';
-  if (k === 'lavoro') return '<div class="giro-fig tsz-fig tsz-sughero">'
-    + ['ic-riparazioni', 'ic-lezioni', 'ic-grafica', 'ic-consulenze'].map(n =>
-        '<img src="' + SZ_IC(n) + '" alt="" onerror="this.remove()">').join('') + nome + '</div>';
+  /* ₿ottega con la sua parete di attrezzi, la foto in cima alla pagina (Andrea 14 dic: «la
+     foto di bottega… non è quella dello sfondo») */
   const foto = k === 'bnb' ? 'bnb-mare' : k;
-  return '<div class="giro-fig tsz-fig" style="background-image:url(' + SZ_IC(foto) + ')">' + nome + '</div>';
+  return '<div class="giro-fig tsz-fig tsz-' + k + '" style="background-image:url(' + SZ_IC(foto) + ')">' + nome + '</div>';
 }
 /* PURA: le cinque card, nell'ordine delle linguette. L'etichetta e' il
    nome della linguetta, il titolo la frase approvata */
@@ -41517,7 +41567,11 @@ function zonaLiberaTour(b){
   const nav = document.querySelector('nav');
   if (nav && getComputedStyle(nav).position === 'fixed') {
     const nr = nav.getBoundingClientRect();
-    if (nr.height && nr.top > innerHeight / 2) giu = Math.min(giu, nr.top);
+    /* ...e il «+ Vendi» che sporge sopra la nav (14 dic 2026, foto di Andrea: le
+       linguette illuminate mezze sotto il tasto): conta la cima piu' alta dei suoi pezzi */
+    const cima = [...(nav.querySelectorAll ? nav.querySelectorAll('*') : [])].reduce((m, x) => {
+      const t = x.getBoundingClientRect(); return t.height ? Math.min(m, t.top) : m; }, nr.top);
+    if (nr.height && nr.top > innerHeight / 2) giu = Math.min(giu, Math.max(cima, innerHeight / 2));
   }
   return {su, giu};
 }

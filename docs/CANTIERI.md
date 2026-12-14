@@ -101348,3 +101348,30 @@ riapertura e' il `nome` del venditore (come negli ordini di gruppo), non
 `negozio`. Il carrello ignora le prenotazioni di chi compra (scelta,
 sopra). Chi vende non riceve un messaggio a ogni prenotazione (e' in
 ferie: lo legge nel «domani riapri»).
+## Le sezioni dal telefono di Andrea (14 dic 2026 mattina, cantiere barattoletto)
+Primo giro da moderatore in produzione, dieci ritocchi dalle sue foto. B&B: le foto
+in cima erano quattro orizzontali 1400 tirate su uno schermo verticale (sgranate, e
+nel taglio sembravano uguali): ora DIECI verticali di Flow in 2K (due per paesaggio,
+`SZ_BB_FOTO`, 960 px), caricate solo l'accesa e la prossima (`data-f`); la foto non
+finisce piu' col taglio netto ma scende sotto le card dei paesaggi e sfuma (maschera
+con `--sz-pieno` misurata da `szTaglioFoto`), titolo e nomi bianchi con l'ombra; tutte
+le case subito (via l'anteprima da 3); le miniature della card cambiano la foto grande
+e non aprono l'annuncio (`szCasaFoto`). Dettaglio: chi arriva da una card della
+sezione non vede la fascia «Vedi tutta la sezione →» («sono già lì dentro»), chi
+arriva dal Market si'. Li₿rattolo: i generi con le icone realistiche di Flow come
+Saggi e Fumetti (acquerello su bianco, sfondo tolto a riempimento dai bordi), tutte
+nel riquadro, `lb-ic-fumetti` via. ₿enzina: «Tutti» e' la lancetta a riposo in tutte e
+tre (prima prezzo e km la mettevano tutta a destra). Tutorial: ₿ottega con la sua
+parete al posto del sughero, Gift₿ox con una foto nuova (card in primo piano che
+escono da un pacco viola; la stessa testata della pagina); il riflettore sulle
+linguette finiva sotto il «+ Vendi», che sporge sopra la nav: `zonaLiberaTour` ora
+conta la cima piu' alta dei pezzi della nav. Home: la linguetta Market ha il colore
+del foglio anche nel tema scuro (la regola del tema la scavalcava) e il filo arancio
+le gira attorno; il foglio sale di 2 px sotto la fila (la fila scorre di lato e taglia
+un margine negativo della linguetta); la fascia di $₿aratto si allunga fino al foglio
+(`:has`, senza `:has` resta com'era); da PC le linguette piu' larghe e distanziate.
+Il PC «stretto» di Andrea: nessun cambio di codice, e' la colonna da 1160 di chi apre
+dentro Telegram o senza mouse. Provato: giro mirato (tutorial, sezione_link,
+tutorial_sezioni, solo_moderatori, categorie, effetti_ridotti, profilo_sezioni) 238/0,
+schermate a 390 e 1160 nei due temi. Aperto: «Esplora per categorie al centro» (chiesto
+ad Andrea come).

@@ -261937,7 +261937,7 @@ def prove_tutorial_sezioni():
 
     # --- 3) LE IMMAGINI: quelle delle pagine, ognuna con la sua rotta ----
     usati = set(re.findall(r"SZ_IC\('([a-z-]+)'\)", pezzo)) | set(re.findall(r"'((?:bnb-ic|ic|gift-ic)-[a-z]+)'", pezzo))
-    usati |= {"bnb-mare", "libri", "motori", "gift"}
+    usati |= {"bnb-mare", "libri", "motori", "gift", "lavoro"}
     mancano = sorted(n for n in usati if not os.path.exists(os.path.join("assets", "sezioni", n + ".webp")))
     prova("ogni immagine del tutorial esiste in assets/sezioni", [], mancano)
     prova("...e il server le serve (FILE_SEZIONI)", [],
