@@ -42252,10 +42252,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         _lavoro = ("(COALESCE(a.consegna,'')='servizio'"
                    " OR COALESCE(a.categoria,'')='Lavoro e servizi')")
         dove += " AND " + ("" if sezione == "lavoro" else "NOT ") + _lavoro
-    elif sezione in SEZIONI_MACRO and macro_sezioni_per(user["id"] if user else 0):
+    elif sezione in SEZIONI_MACRO and sezione != "market" \
+            and macro_sezioni_per(user["id"] if user else 0):
         # LE SEZIONI (13 dic 2026): la pagina di una sezione chiede la
-        # sua, il Market chiede 'market' e cioe' il resto. Valore
-        # sconosciuto o assente = nessun filtro, mai un 400.
+        # sua. Valore sconosciuto o assente = nessun filtro, mai un 400.
+        # IL MARKET MOSTRA TUTTO (14 dic 2026, Andrea: «nel market si deve
+        # vedere tutto»): 'market' (un client di ieri) non filtra piu'
+        # niente, come la vetrina senza sezione.
         dove += " AND " + SQL_SEZIONE_MACRO + "=?"
         par.append(sezione)
     # PRESTOLO (13 dic 2026): «Compra | Prendi in prestito» nella pagina

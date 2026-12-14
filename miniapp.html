@@ -27639,7 +27639,7 @@ let filtroReg = '';          // regione ('' = tutta l'Italia)
 function paramsVetrina(){
   const p = new URLSearchParams({limit: LIMITE_PAGINA});
   if (activeCat !== 'Tutto') p.set('cat', activeCat);
-  p.set('sezione', sezioneDaChiedere());   /* 'market' con le sezioni (13 dic 2026) */
+  p.set('sezione', sezioneDaChiedere());   /* il Market chiede tutto (14 dic 2026) */
   const sc = sezioneVetrina === 'lavoro' && SCAFFALI_LAVORO[scaffaleLavoro];
   if (sc && sc.cat) {
     p.set('cat', sc.cat);
@@ -28617,11 +28617,12 @@ function sezioneMacroDi(l){
    o si guarda una categoria che ha la sua pagina (un link vecchio a
    /categoria/motori deve mostrare i mezzi, non il vuoto). A leva spenta
    il server ignora 'market', come un server di ieri. */
+/* IL MARKET MOSTRA TUTTO (14 dic 2026, Andrea: «nel market si deve vedere tutto… anche
+   motori, bed and barattolo, libri, lavoro e gift»): il Market non chiede piu' 'market' (il
+   resto) ma la vetrina intera; al tocco il dettaglio porta il banner della sua sezione con
+   «Vedi tutta la sezione →». Le pagine delle sezioni chiedono ancora la loro (caricaSezione). */
 function sezioneDaChiedere(){
-  if (mercatoLavoro || sezioneVetrina !== 'mercato') return sezioneVetrina;
-  if (CAT_IN_SEZIONE[activeCat]) return sezioneVetrina;
-  if (!DEMO && el('q') && el('q').value.trim()) return sezioneVetrina;
-  return 'market';
+  return sezioneVetrina;
 }
 /* le frasi che SONO il nome di una sezione (frase intera, minuscola) */
 const SEZ_PAROLE = {

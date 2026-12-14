@@ -101667,3 +101667,19 @@ vista, palio nel giro, servizi, righe del carrello, `per` nel saldo
 tardivo, tetto, unione). Sintassi dei tre blocchi JS. NOTATO non curato:
 `_no_in_palio` vede i pezzi messi da parte come `_riservati` e dice
 «Qualcuno lo sta pagando proprio ora» (giusto il no, impreciso il perche').
+
+## Il Market mostra tutto (14 dic 2026, cantiere barattoletto)
+
+Andrea 10:51 Roma: «nel market si deve vedere tutto… anche motori, bed
+and barattolo, libri, lavoro e gift». Il Market chiedeva 'market' (il
+resto), e chi aveva le sezioni non vedeva più lì il quad 3550 e gli
+altri. Ora `sezioneDaChiedere` dà la vetrina intera (`sezioneVetrina`).
+Il server, se un client di ieri chiede 'market', non filtra più niente.
+Le pagine delle sezioni chiedono ancora la loro sezione. Al tocco il
+dettaglio porta il banner della sezione con «Vedi tutta la sezione →»
+(szDettaglioSezione, invariato). Le tessere delle categorie delle
+sezioni restano fuori da «Esplora per categorie» (`catNelMarket`):
+quelle le aprono le linguette. Prove: prove_sezioni_solo_moderatori
+con la riga nuova, controprova rossa col filtro di prima; in locale
+il Market a sezioni accese chiede «mercato» e ha motori, libri, lavoro
+e gift.

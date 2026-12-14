@@ -261902,7 +261902,14 @@ def prove_sezioni_solo_moderatori():
     prova("...sezioni spente: nessuno, moderatori compresi", [False, False], [f(999), f(111)])
     prova("...la busta e il filtro della vetrina passano dal giudice", (True, True),
           ('risposta["macro_sezioni"] = macro_sezioni_per(' in src,
-           "elif sezione in SEZIONI_MACRO and macro_sezioni_per(" in src))
+           'elif sezione in SEZIONI_MACRO and sezione != "market" \\\n'
+           '            and macro_sezioni_per(' in src))
+    # IL MARKET MOSTRA TUTTO (14 dic 2026, Andrea: «nel market si deve vedere
+    # tutto»): il client non chiede piu' 'market' e il server, se un client di
+    # ieri lo chiede, non filtra
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prova("...il Market chiede la vetrina intera, non 'market' (anche le sezioni)",
+          True, "function sezioneDaChiedere(){\n  return sezioneVetrina;\n}" in mini)
     prova("...e la leva e' nel pannello", True,
           '_leva("Le sezioni: solo moderatori", "MACRO_SEZIONI_SOLO_ADMIN",' in src)
 
