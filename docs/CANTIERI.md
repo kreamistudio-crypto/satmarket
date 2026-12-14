@@ -101437,3 +101437,18 @@ spento, codice ancora buono contato, «pronto» senza CAS, punti senza
 alla volta restano verdi, insieme rosse. Restano NOTATI dalla voce di
 prima: statistiche del negozio con la spedizione dei driver; rimborso
 deciso col pacco in mano a un driver onesto.
+
+## La ₿ottega: barra nella mensola, tutti con le foto (14 dic 2026, cantiere barattoletto)
+
+Andrea dal telefono, 09:44-09:46 Roma. (1) La barra di ricerca sale
+dentro la mensola marrone della parete e la foto sale di un filo (50%
+62% → 67%). Il `margin-top` negativo di `.sz-lv-cerca` NON faceva
+niente nella ₿ottega: la scena sticky davanti ha `margin-bottom:-100vh`
+e i due margini negativi collassano tenendo il più negativo. Si sale
+con `position:relative;top:-34px` + `margin-bottom:-34px`. (2) Sotto la
+fila «Pronti a lavorare» la griglia del Market (`cardHTML`) con TUTTI
+gli annunci della sezione, titolo «Tutti gli annunci» (da approvare);
+«Vedi tutti →» sparisce lì, «Mostra altri» va sotto la griglia. (3) Nel
+dettaglio di un annuncio della ₿ottega tolta la riga «nome · Pronto a
+lavorare» sotto il titolo: il nome sta già nella card del venditore.
+Prove: le 8 sezioni delle sezioni 238/0; schermate dei due temi.
