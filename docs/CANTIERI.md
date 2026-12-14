@@ -101815,3 +101815,15 @@ Andrea (14 dic 13:16): il tasto condividi stava sopra i pallini delle foto, in a
 `.sz-punti` passa da `right:16px; top:22px` a `right:58px; top:24px`: a sinistra del tasto (34 px
 a 12 dal bordo), centrati alla sua altezza. Dieci pallini sono ~117 px: col «‹ Market» a sinistra
 c'è spazio anche a 360 px. Guardato a 390 px.
+
+## Lo swipe del B&B, tre cure della revisione (14 dic 2026)
+
+Dalla revisione della promozione: (1) il primo swipe a destra va alla foto 10, che all'apertura
+non era caricata (su rete lenta un vuoto): ora all'apertura si caricano la 1ª, la 2ª e l'ultima.
+(2) Il riordino a 900 ms della foto uscita non si annullava con gli swipe veloci: ora sta sulla
+foto (`_riordino`) e si cancella quando quella foto torna nuova; in avanti la nuova parte sempre
+da destra anche se era rimasta a sinistra. (3) Con un foglio aperto sopra («Quando?») lo swipe
+cambiava la foto sotto: ora conta solo un tocco dentro `#sezPagina` e con `sheetBg` chiuso.
+Provato in Chromium touch: raffica di 6 swipe a 120 ms → una foto sola accesa, ferma a 0; foglio
+aperto → la foto non cambia; la 10ª caricata all'apertura. Prove di sorgente in
+prove_sezioni_solo_moderatori.

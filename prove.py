@@ -261946,6 +261946,11 @@ def prove_sezioni_solo_moderatori():
            "preventDefault" in _ini + _fin,
            "e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')" in _ini,
            "Math.abs(dx) < 2 * Math.abs(dy)" in _fin and "giraPaesaggio(dx > 0 ? -1 : 1);" in _fin])
+    prova("...fermo con un foglio aperto sopra, e la foto di prima gia' caricata",
+          [True, True, True],
+          ["el('sheetBg')?.classList.contains('open')" in _ini and "!el('sezPagina').contains(e.target)" in _ini,
+           "i < 2 || i === SZ_BB_FOTO.length - 1 ?" in mini_sw,
+           "clearTimeout(nuova._riordino);" in _fn_js(mini_sw, "function giraPaesaggio(verso){")])
 
 
 def prove_tutorial_sezioni():

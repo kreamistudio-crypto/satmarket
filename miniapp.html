@@ -28979,6 +28979,8 @@ function giraPaesaggio(verso){
     /* la prossima si carica adesso, cosi' fra 10 s e' gia' pronta (e quella di prima, per lo swipe) */
     [pp[i], pp[(i + 1) % pp.length], pp[(i + pp.length - 1) % pp.length]].forEach(p => { if (!p.style.backgroundImage) p.style.backgroundImage = `url(${p.dataset.f})`; });
     const nuova = pp[i];
+    /* se la nuova stava ancora uscendo (swipe veloci), il suo riordino a 900 ms non deve piu' partire */
+    clearTimeout(nuova._riordino);
     if (indietro) {
       /* all'indietro la nuova parte da SINISTRA, e quella di adesso esce a destra (dove stanno
          di serie le foto che non si vedono) */
@@ -28987,8 +28989,14 @@ function giraPaesaggio(verso){
       nuova.classList.remove('via');
       via.classList.remove('on', 'via');
     } else {
+      /* in avanti la nuova parte SEMPRE da destra, anche se era rimasta a sinistra */
+      if (nuova.classList.contains('via')) {
+        nuova.style.transition = 'none'; nuova.classList.remove('via');
+        void nuova.offsetWidth; nuova.style.transition = '';
+      }
       via.classList.remove('on'); via.classList.add('via');
-      setTimeout(() => {
+      clearTimeout(via._riordino);
+      via._riordino = setTimeout(() => {
         if (via.classList.contains('on')) return;
         via.style.transition = 'none'; via.classList.remove('via');
         void via.offsetWidth; via.style.transition = '';
@@ -29008,7 +29016,9 @@ function szBbSwipeInizio(e){
   if (sezAperta !== 'bnb' || !el('view-sezione')?.classList.contains('active')
       || !e.touches || e.touches.length !== 1) { szBbSwipe = null; return; }
   const f = el('sezPagina')?.querySelector('.sz-bb-fondo'), t = e.touches[0];
-  if (!f || t.clientY > f.getBoundingClientRect().bottom
+  /* solo sulla pagina: con un foglio aperto sopra («Quando?») il tocco e' del foglio */
+  if (!f || t.clientY > f.getBoundingClientRect().bottom || !el('sezPagina').contains(e.target)
+      || el('sheetBg')?.classList.contains('open')
       || e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')) { szBbSwipe = null; return; }
   szBbSwipe = {x: t.clientX, y: t.clientY};
 }
@@ -29037,7 +29047,7 @@ function renderSezione(){
       onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();sezCercaOra()}"></label>`;
   let testa = '', coda = '';
   if (k === 'bnb') testa = `<div class="sz-bb-fondo">${SZ_BB_FOTO.map((p, i) =>
-      `<div class="pae${i === 0 ? ' on' : ''}" data-f="${SZ_IC('bnb-' + p)}"${i < 2 ? ` style="background-image:url(${SZ_IC('bnb-' + p)})"` : ''}></div>`).join('')}
+      `<div class="pae${i === 0 ? ' on' : ''}" data-f="${SZ_IC('bnb-' + p)}"${i < 2 || i === SZ_BB_FOTO.length - 1 ? ` style="background-image:url(${SZ_IC('bnb-' + p)})"` : ''}></div>`).join('')}
       <div class="sz-velo"></div><div class="sz-punti">${SZ_BB_FOTO.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>Gratis per chi affitta</i></div>
     <div class="sz-vetro">${cerca}<div class="sz-bb-chips">
