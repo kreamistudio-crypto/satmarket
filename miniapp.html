@@ -108088,7 +108088,11 @@ async function sdRicevuto(id, btn, oc, cassa){
   haptic();
   chiediConferma({
     titolo: 'Hai ricevuto i soldi?',
-    corpo: 'Dillo solo dopo averli visti davvero sul tuo conto: i tuoi sats passano subito a chi ha comprato, e non si torna indietro.',
+    /* (seconda revisione, 14 dic 2026) nella cassa WooCommerce i sats non
+       vanno a chi compra: vanno nel deposito di garanzia del negozio */
+    corpo: cassa
+      ? 'Dillo solo dopo averli visti davvero sul tuo conto: i tuoi sats vanno nel deposito di garanzia del negozio, e non si torna indietro.'
+      : 'Dillo solo dopo averli visti davvero sul tuo conto: i tuoi sats passano subito a chi ha comprato, e non si torna indietro.',
     etichetta: 'Sì, li ho ricevuti',
     poi: async () => {
       try {

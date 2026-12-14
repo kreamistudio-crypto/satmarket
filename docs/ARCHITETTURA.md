@@ -41979,6 +41979,15 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   un negozio senza chiave; `/woo` ridato timbra l'impronta solo della
   chiave salvata davvero; i recapiti si vedono solo in 'attesa' e un
   ordine annullato e riaperto e' un 409.
+· SECONDA REVISIONE (14 dic sera): tetto per pagamento WOO_CASSA_MAX_EURO
+  (100 di serie, la cifra di Andrea) e WOO_CASSA_SCADUTI_ORA (3 scaduti da
+  soli in un'ora per negozio = cassa ferma un'ora), in preventivo e crea;
+  `woo_cassa_in_corso` (pagamenti non chiusi, garanzia compresa, + eventi
+  in coda) ferma `/woo spento` E `scollega_connettore`, che mettono
+  `woo_plugin.chiusura` = 1 (`woo_cassa_per` dice no ai pagamenti nuovi;
+  `/woo` ridato la rimette a 0); `woo_accoda` che scarta un evento per
+  chiave mancante avvisa i moderatori. Plugin 1.1.2: l'ora di scadenza
+  nell'email, nel riquadro annullato chi sentire, l'errore che si spegne.
 · AL SITO: «pagato» e «annullato» passano dalla coda della tappa 1
   (`woo_invii`, tipo = evento, `ordine_id` = numero del pagamento;
   `WOO_CASSA_EVENTI` sta nel blocco del plugin). Il plugin 1.1.0 li

@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche qui (e FooEvents, se c'è, manda il biglietto).
- * Version: 1.1.1
+ * Version: 1.1.2
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.1');
+define('BARATTOLO_WOO_VERSIONE', '1.1.2');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -485,7 +485,8 @@ function barattolo_cassa_riquadro($ordine) {
       </div>
       <div data-vista="problema" hidden><p>🛟 Ci pensano i moderatori di Barattolo insieme al negozio.</p></div>
       <div data-vista="fatto" hidden><p>✅ Pagato con $₿aratto. Grazie!</p></div>
-      <div data-vista="annullato" hidden><p>Il pagamento con $₿aratto è scaduto e l'ordine è annullato.</p></div>
+      <div data-vista="annullato" hidden><p>Il pagamento con $₿aratto è scaduto e l'ordine è annullato.</p>
+        <p>Se avevi già mandato gli euro, scrivi a @ilbarattolobot su Telegram col numero dell'ordine (<?php echo esc_html($ordine->get_order_number()); ?>): ci pensano i moderatori.</p></div>
       <div data-vista="disputa" hidden><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
       <p data-errore hidden>Non riesco a parlare con Barattolo: riprova fra poco.</p>
     </section>
@@ -505,7 +506,8 @@ function barattolo_cassa_riquadro($ordine) {
           ordine: box.dataset.ordine, chiave: box.dataset.chiave});
         return fetch(box.dataset.ajax, {method: 'POST', body: corpo, credentials: 'same-origin'})
           .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.stato) { mostra(d.stato); } return d; })
+          // (1.1.2) una risposta buona spegne anche l'errore di prima
+          .then(function (d) { if (d && d.stato) { mostra(d.stato); errore.hidden = true; } return d; })
           .catch(function () {});
       }
       box.querySelectorAll('[data-azione]').forEach(function (b) {
@@ -564,7 +566,14 @@ add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin)
         foreach ((array) $d['metodi'] as $m) {
             echo '<li>' . esc_html($m['metodo']) . ': ' . esc_html($m['dove']) . '</li>';
         }
-        echo '</ul><p>Poi tocca «Ho inviato gli euro» qui: <a href="'
+        echo '</ul>';
+        // (1.1.2) l'ora di scadenza, nell'ora del sito
+        if (!empty($d['scade'])) {
+            echo '<p>Hai tempo fino alle <strong>'
+                . esc_html(function_exists('wp_date') ? wp_date('H:i', intval($d['scade'])) : date('H:i', intval($d['scade'])))
+                . '</strong>: dopo, l\'ordine si annulla da solo.</p>';
+        }
+        echo '<p>Poi tocca «Ho inviato gli euro» qui: <a href="'
             . esc_url($ordine->get_checkout_order_received_url()) . '">il tuo ordine</a>.</p>';
     } elseif ($ordine->is_paid()) {
         echo '<p>Se qualcosa non va, dillo qui: <a href="'

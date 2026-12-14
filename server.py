@@ -136291,6 +136291,17 @@ async def scollega_connettore(conn_id: int, x_tg_init_data: str = Header(""),
     if not c:
         con.close()
         raise HTTPException(400, "Collegamento non trovato")
+    # LA CASSA WOOCOMMERCE IN CORSO (seconda revisione, 14 dic 2026): la
+    # chiave serve ancora a quei pagamenti. Si fermano i nuovi, e si
+    # scollega quando i vecchi sono chiusi
+    _in_corso = globals().get("woo_cassa_in_corso")
+    if _in_corso and _in_corso(con, conn_id):
+        globals()["woo_cassa_ferma_nuovi"](con, conn_id)
+        con.commit()
+        con.close()
+        raise HTTPException(409, "Il negozio ha dei pagamenti con $₿aratto "
+                                 "ancora in corso: ho fermato quelli nuovi. "
+                                 "Scollegalo quando sono chiusi (al più 10 giorni).")
     spenti = 0
     for riga in con.execute("SELECT id FROM annunci WHERE connettore_id=? "
                             "AND stato<>'rimosso'", (conn_id,)).fetchall():
@@ -172411,12 +172422,15 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
     #    i suoi sats bloccati (vende i sats) o i sats in garanzia per il
     #    suo negozio (vende la merce)
     #    (revisione del 14 dic: in ogni stato non chiuso, da tutte e due le
-    #    parti: anche i sats in arrivo al negozio prima della conferma)
+    #    parti: anche i sats in arrivo al negozio prima della conferma; la
+    #    seconda revisione: una frase per parte)
     _woo = globals().get("woo_cassa_impegni_di")
-    cassa = _woo(con, tg) if _woo else 0
-    if cassa:
+    if _woo and _woo(con, tg, "negozio"):
         voci.append("hai un pagamento della cassa del tuo negozio online "
                     "ancora in corso: aspetta che si chiuda")
+    if _woo and _woo(con, tg, "venditore"):
+        voci.append("hai dei sats del salvadanaio fermi in un pagamento "
+                    "con $₿aratto di un negozio online: aspetta che si chiuda")
     return voci
 
 
@@ -179818,9 +179832,27 @@ def woo_accoda(con, ordine_id: int, tipo: str, adesso: int = None) -> int:
                         (int(ordine_id),)).fetchone()
         # senza chiave la coda non partirebbe mai (il giro legge il segreto
         # da woo_plugin): niente riga eterna in coda
-        if not p or not con.execute("SELECT 1 FROM woo_plugin WHERE "
-                                    "connettore_id=?",
-                                    (int(p["connettore_id"]),)).fetchone():
+        if not p:
+            return 0
+        if not con.execute("SELECT 1 FROM woo_plugin WHERE connettore_id=?",
+                           (int(p["connettore_id"]),)).fetchone():
+            # (seconda revisione) non dovrebbe succedere (la chiave non si
+            # toglie sotto un pagamento): se succede, l'ordine sul sito va
+            # chiuso a mano, e i moderatori lo sanno. Dopo il commit di chi
+            # chiama: un compito, che parte al primo await
+            print(f"⚠️ Cassa WooCommerce: «{tipo}» del pagamento "
+                  f"#{int(ordine_id)} scartato, il negozio non ha più la "
+                  f"chiave", flush=True)
+            _adm = globals().get("notifica_admin")
+            try:
+                if _adm:
+                    asyncio.get_running_loop().create_task(_adm(
+                        f"🧩 Cassa WooCommerce: «{tipo}» del pagamento "
+                        f"#{int(ordine_id)} non può arrivare al sito (il "
+                        f"negozio non ha più la chiave): l'ordine sul sito "
+                        f"va chiuso a mano.", argomento="errori"))
+            except RuntimeError:
+                pass
             return 0
         return con.execute(
             "INSERT OR IGNORE INTO woo_invii(ordine_id, connettore_id, tipo, "
@@ -180384,15 +180416,18 @@ async def comando_woo(mittente: dict, testo: str):
             # (revisione del 14 dic) LA CHIAVE NON SI TOGLIE SOTTO UN
             # PAGAMENTO APERTO della cassa: senza, il sito non dice piu'
             # «Ho inviato» e l'ordine di la' non diventa mai pagato
-            aperti = sum(con.execute(
-                "SELECT COUNT(*) FROM woo_pagamenti WHERE connettore_id=? "
-                "AND stato IN ('attesa','inviato','disputa')",
-                (n["id"],)).fetchone()[0] for n in negozi)
+            # (seconda revisione) anche la garanzia e gli eventi in coda; e
+            # i pagamenti NUOVI si fermano subito
+            _in_corso = globals()["woo_cassa_in_corso"]
+            aperti = sum(_in_corso(con, n["id"]) for n in negozi)
             if aperti:
+                for n in negozi:
+                    globals()["woo_cassa_ferma_nuovi"](con, n["id"])
+                con.commit()
                 return await bot_api("sendMessage", {"chat_id": chat,
                     "text": f"❌ Il negozio ha {aperti} pagamenti della cassa "
-                            f"ancora aperti: aspetta che si chiudano (chi non "
-                            f"ha pagato scade in un'ora), poi riprova.",
+                            f"ancora in corso: ho fermato quelli nuovi. Aspetta "
+                            f"che si chiudano (al più 10 giorni), poi riprova.",
                     "parse_mode": "HTML", "reply_markup": tastiera_bot()})
         if spegni:
             for n in negozi:
@@ -180421,6 +180456,9 @@ async def comando_woo(mittente: dict, testo: str):
                 # SOLO se la chiave nuova e' quella salvata (revisione del 14
                 # dic): a un negozio che l'aveva gia' resta la sua, e
                 # l'impronta di una chiave mai salvata darebbe 403 per sempre
+                if _cassa:
+                    con.execute("UPDATE woo_plugin SET chiusura=0 WHERE "
+                                "connettore_id=?", (n["id"],))
                 if _cassa and salvata:
                     con.execute("UPDATE woo_plugin SET impronta=? WHERE "
                                 "connettore_id=? AND COALESCE(impronta,'')=''",
@@ -180503,6 +180541,12 @@ try:
     from config import WOO_CASSA_GARANZIA_GIORNI
 except ImportError:
     WOO_CASSA_GARANZIA_GIORNI = 10
+# IL TETTO PER PAGAMENTO (seconda revisione, 14 dic 2026; la cifra la sceglie
+# Andrea): un ordine finto grande ferma tanti sats a chi li vende per un'ora
+try:
+    from config import WOO_CASSA_MAX_EURO
+except ImportError:
+    WOO_CASSA_MAX_EURO = 100
 
 # i metodi in euro del salvadanaio (TWINT e' in franchi, le monete no)
 WOO_CASSA_METODI = ("SEPA Instant", "Satispay", "Revolut")
@@ -180514,6 +180558,8 @@ WOO_CASSA_ATTESA_MAX = 5       # pagamenti APERTI per negozio (attesa, inviato,
                                # vende non si pescano a raffica
 WOO_CASSA_PER_VENDITORE = 2    # pagamenti aperti per chi vende i sats: oltre,
                                # la cassa passa al conto dopo
+WOO_CASSA_SCADUTI_ORA = 3      # pagamenti scaduti in un'ora per negozio: al
+                               # terzo la cassa di quel sito si ferma un'ora
 WOO_CASSA_EURO_MIN_CENT = 100
 WOO_CASSA_CAUSALE = "Pagamento"   # la stessa di $₿aratto (12 dic 2026)
 WOO_CASSA_FINESTRA_S = 300
@@ -180546,7 +180592,10 @@ def _tabelle_woo_cassa(con) -> None:
     _tabelle_woo(con)
     gia = {r[1] for r in con.execute("PRAGMA table_info(woo_plugin)")}
     for col, tipo in (("impronta", "TEXT DEFAULT ''"),
-                      ("fidato", "INTEGER DEFAULT 0")):
+                      ("fidato", "INTEGER DEFAULT 0"),
+                      # (seconda revisione) la chiave sta per andarsene:
+                      # niente pagamenti nuovi, quelli aperti finiscono
+                      ("chiusura", "INTEGER DEFAULT 0")):
         if col not in gia:
             con.execute(f"ALTER TABLE woo_plugin ADD COLUMN {col} {tipo}")
     con.execute(
@@ -180608,7 +180657,48 @@ def woo_cassa_per(con, c) -> bool:
     solo i negozi dei moderatori."""
     if not (WOO_CASSA and c and salvadanaio_attivo()):
         return False
+    if "chiusura" in c.keys() and int(c["chiusura"] or 0):
+        return False
     return (not WOO_CASSA_SOLO_ADMIN) or e_admin(int(c["tg_id"]))
+
+
+def woo_cassa_scaduti_ora(con, connettore_id, adesso: int) -> int:
+    """I pagamenti del negozio scaduti da soli nell'ultima ora (il giro li
+    chiude con `deciso_da` 0): tanti di fila sono ordini finti."""
+    try:
+        return int(con.execute(
+            "SELECT COUNT(*) FROM woo_pagamenti WHERE connettore_id=? AND "
+            "stato='annullato' AND deciso_da=0 AND chiuso_il>?",
+            (int(connettore_id), int(adesso) - 3600)).fetchone()[0])
+    except sqlite3.OperationalError:
+        return 0
+
+
+def woo_cassa_in_corso(con, connettore_id) -> int:
+    """Quel che la chiave deve ancora servire (seconda revisione): i
+    pagamenti non chiusi del negozio e gli eventi della cassa ancora in
+    coda. Finche' ce n'e', la chiave non si toglie (/woo spento, scollega)."""
+    stati = WOO_CASSA_VIVI + WOO_CASSA_IN_GARANZIA
+    segni = ",".join("?" * len(stati))
+    try:
+        n = con.execute(f"SELECT COUNT(*) FROM woo_pagamenti WHERE "
+                        f"connettore_id=? AND stato IN ({segni})",
+                        (int(connettore_id),) + stati).fetchone()[0]
+        n += con.execute("SELECT COUNT(*) FROM woo_invii WHERE connettore_id=? "
+                         "AND stato='coda' AND tipo IN (?,?)",
+                         (int(connettore_id),) + WOO_CASSA_EVENTI).fetchone()[0]
+    except sqlite3.OperationalError:
+        return 0
+    return int(n)
+
+
+def woo_cassa_ferma_nuovi(con, connettore_id) -> None:
+    """Niente pagamenti nuovi su questo negozio (la chiave sta per andarsene)."""
+    try:
+        con.execute("UPDATE woo_plugin SET chiusura=1 WHERE connettore_id=?",
+                    (int(connettore_id),))
+    except sqlite3.OperationalError:
+        pass
 
 
 def woo_cassa_negozio(con, impronta: str):
@@ -180618,7 +180708,8 @@ def woo_cassa_negozio(con, impronta: str):
     _tabelle_woo_cassa(con)
     if not re.fullmatch(r"[0-9a-f]{24}", str(impronta or "")):
         return None
-    q = ("SELECT c.*, w.segreto, w.fidato FROM woo_plugin w JOIN connettori c "
+    q = ("SELECT c.*, w.segreto, w.fidato, w.chiusura FROM woo_plugin w "
+         "JOIN connettori c "
          "ON c.id = w.connettore_id WHERE c.fonte='woo' AND ")
     r = con.execute(q + "w.impronta=?", (impronta,)).fetchone()
     if r:
@@ -180683,18 +180774,19 @@ def woo_cassa_bloccati_di(con, tg_id) -> int:
         return 0
 
 
-def woo_cassa_impegni_di(con, tg_id) -> int:
+def woo_cassa_impegni_di(con, tg_id, lato: str = "") -> int:
     """I pagamenti della cassa che legano `tg_id`, da qualunque parte:
     i suoi sats bloccati o i sats in arrivo al suo negozio, in ogni stato
     non chiuso. Li guardano l'unione e la cancellazione (revisione del 14
     dic): sull'id che sparisce lo sblocco o l'accredito non arriverebbero."""
     stati = WOO_CASSA_VIVI + WOO_CASSA_IN_GARANZIA
     segni = ",".join("?" * len(stati))
+    chi = {"venditore": "venditore_tg=?", "negozio": "negozio_tg=?"}.get(
+        lato, "(venditore_tg=? OR negozio_tg=?)")
     try:
         return int(con.execute(
-            f"SELECT COUNT(*) FROM woo_pagamenti WHERE (venditore_tg=? OR "
-            f"negozio_tg=?) AND stato IN ({segni})",
-            (int(tg_id), int(tg_id)) + stati).fetchone()[0])
+            f"SELECT COUNT(*) FROM woo_pagamenti WHERE {chi} AND stato IN ({segni})",
+            (int(tg_id),) * chi.count("?") + stati).fetchone()[0])
     except sqlite3.OperationalError:
         return 0
 
@@ -180815,6 +180907,10 @@ def woo_cassa_crea(con, c, woo_ordine: str, cent: int, fee: float,
     sats = salvadanaio_euro_in_sats(cent / 100, cambio)
     if cent < WOO_CASSA_EURO_MIN_CENT or sats <= 0:
         raise HTTPException(409, "Importo non valido per $₿aratto")
+    if cent > int(WOO_CASSA_MAX_EURO) * 100:
+        raise HTTPException(409, f"il massimo è {int(WOO_CASSA_MAX_EURO)} € per ordine")
+    if woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA:
+        raise HTTPException(429, "troppi pagamenti scaduti nell'ultima ora")
     scelta = woo_cassa_migliore(woo_cassa_proposte(con, sats, fee, cambio,
                                                    int(c["tg_id"])))
     if not scelta:
@@ -180918,7 +181014,9 @@ async def woo_cassa(req: Request):
         if azione == "preventivo":
             cent = woo_cassa_cent(d.get("totale"))
             sats = salvadanaio_euro_in_sats(cent / 100, cambio) if cent else 0
-            if fee <= 0 or cambio <= 0 or sats <= 0 or cent < WOO_CASSA_EURO_MIN_CENT:
+            if fee <= 0 or cambio <= 0 or sats <= 0 or cent < WOO_CASSA_EURO_MIN_CENT \
+                    or cent > int(WOO_CASSA_MAX_EURO) * 100 \
+                    or woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA:
                 return {"ok": True, "attiva": True, "disponibile": False}
             m = woo_cassa_migliore(woo_cassa_proposte(con, sats, fee, cambio, int(c["tg_id"])))
             return {"ok": True, "attiva": True, "disponibile": bool(m),

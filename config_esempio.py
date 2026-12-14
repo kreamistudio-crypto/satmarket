@@ -664,12 +664,13 @@ WOO_PLUGIN = True
 # LA CASSA WOOCOMMERCE (14 dic 2026, tappa 2 del plugin): chi compra sul sito
 # del negozio paga in euro con $₿aratto senza uscire dal sito; i sats escono
 # dal salvadanaio di chi vende sats e restano nel deposito di garanzia per
-# WOO_CASSA_GARANZIA_GIORNI giorni (o finche' il cliente conferma), poi
+# WOO_CASSA_GARANZIA_GIORNI giorni (o finche' un moderatore decide), poi
 # entrano nel salvadanaio del negozio. Serve il salvadanaio vero (la sua
 # chiave). WOO_CASSA_SOLO_ADMIN: all'inizio solo i negozi dei moderatori.
 WOO_CASSA = True
 WOO_CASSA_SOLO_ADMIN = True
 WOO_CASSA_GARANZIA_GIORNI = 10
+WOO_CASSA_MAX_EURO = 100     # il massimo per un pagamento (scelta di Andrea)
 # L'ABBONAMENTO A UN CANALE TELEGRAM (20 nov 2026): un annuncio digitale
 # a prezzo fisso diventa un mese d'ingresso a un canale privato. Chi paga
 # riceve un link valido solo per lui; i sats arrivano a chi vende quando
