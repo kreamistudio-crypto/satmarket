@@ -101791,3 +101791,11 @@ in Chromium touch: avanti, indietro, giro da 0 a 9, verticale fermo, swipe sui f
 una foto sola accesa. Prova di sorgente in prove_sezioni_solo_moderatori, con controprova
 (preventDefault aggiunto → rossa). Stesso push: la scritta sotto il B&Barattolo diventa
 «Gratis per chi affitta» (Andrea: «Nessuna commissione…» troppo lunga; scelta dalla card).
+
+## ₿enzina: tutti gli annunci subito (14 dic 2026)
+
+Andrea (14 dic 13:12): in ₿enzina «Appena arrivati» mostrava 4 mezzi e «Vedi tutti →», «lo stesso
+problema che c'era nei libri». Tolta `motori` da `SZ_ANTEPRIMA` (resta solo la fila della
+₿ottega): tutti i mezzi subito, le chiavi dopo il secondo e la striscia dei sats dopo il quarto
+come prima, «Vedi tutti» nascosto, «Mostra altri» se la pagina ne ha ancora. Provato: 16 mezzi su
+16, figli della lista nell'ordine giusto.
