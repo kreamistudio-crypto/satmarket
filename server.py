@@ -9809,6 +9809,14 @@ def _brum_prepara(con):
                         f"INTEGER DEFAULT 0")
         except sqlite3.OperationalError:
             pass
+    # (14 dic 2026, «la chiave ₿rum e' l'account») la riga di brum_chiavi
+    # e' solo il ricordo della pubkey di un account Telegram: `impronta`
+    # dice da quale seme e' nata, e un seme cambiato la fa rifare
+    try:
+        con.execute("ALTER TABLE brum_chiavi ADD COLUMN impronta TEXT "
+                    "DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
     con.commit()
 
 
@@ -32411,17 +32419,15 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         con.execute("UPDATE OR IGNORE punti_ritiro SET tg_id=? "
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM punti_ritiro WHERE tg_id=?", (id_nostr,))
-        # ₿RUM ₿RUM (13 dic 2026): la chiave del driver, le sue tratte,
-        # i suoi salti e i pacchi seguono l'utente. Se tutte e due le
-        # meta' avevano una chiave vince quella Telegram, e le tratte
-        # della meta' che muore si spengono: sono firmate da una chiave
-        # che non e' piu' la sua, e il driver le ridichiara in un tocco.
-        if con.execute("SELECT 1 FROM brum_chiavi WHERE tg_id=?",
-                       (id_telegram,)).fetchone():
-            con.execute("UPDATE brum_tratte SET attiva=0 WHERE tg_id=?",
-                        (id_nostr,))
-        con.execute("UPDATE OR IGNORE brum_chiavi SET tg_id=? WHERE tg_id=?",
-                    (id_telegram, id_nostr))
+        # ₿RUM ₿RUM (13 dic 2026): le tratte, i salti e i pacchi
+        # seguono l'utente. Dal 14 dic la chiave e' l'account: chi resta
+        # e' la meta' Telegram, che firma con la chiave del suo account,
+        # quindi le tratte della meta' Nostr (firmate dalla sua npub) si
+        # spengono, e il driver le ridichiara in un tocco. Una riga di
+        # brum_chiavi della meta' Nostr (dei giorni delle dodici parole)
+        # se ne va.
+        con.execute("UPDATE brum_tratte SET attiva=0 WHERE tg_id=?",
+                    (id_nostr,))
         con.execute("DELETE FROM brum_chiavi WHERE tg_id=?", (id_nostr,))
         con.execute("UPDATE brum_tratte SET tg_id=? WHERE tg_id=?",
                     (id_telegram, id_nostr))
@@ -87779,7 +87785,8 @@ ETICHETTA_SEME_P2P = "barattolo/p2p/profilo/v%d"
 
 
 def _seme_profilo_p2p(segreto: str, sale: str, tg_id: int, versione: int,
-                      ordine: int = ORDINE_SECP256K1) -> str:
+                      ordine: int = ORDINE_SECP256K1,
+                      etichetta: str = ETICHETTA_SEME_P2P) -> str:
     """La chiave d'identita' Mostro di UNA persona, in esadecimale.
 
     HMAC-SHA256 col SEGRETO come chiave e, come messaggio, l'etichetta
@@ -87806,12 +87813,16 @@ def _seme_profilo_p2p(segreto: str, sale: str, tg_id: int, versione: int,
     E L'USCITA E' `%064x` E MAI `.hex()` DI UN to_bytes: torna sempre
     64 caratteri, zeri di testa compresi. Un seme di 63 farebbe fallire
     `FORMA_HEX64` nel client e nascere un profilo casuale in silenzio,
-    che e' esattamente il guasto che questo cantiere toglie."""
+    che e' esattamente il guasto che questo cantiere toglie.
+
+    `etichetta` (14 dic 2026): lo STESSO segreto e lo stesso sale fanno
+    anche la chiave ₿rum ₿rum dell'account (`ETICHETTA_SEME_BRUM`), con
+    un'etichetta sua: due chiavi che nessuno puo' legare fra loro."""
     if not segreto or not sale:
         return ""
     chiave = segreto.encode()
     for giro in range(256):
-        msg = "%s|%s|%d|%d" % (ETICHETTA_SEME_P2P % versione, sale, tg_id, giro)
+        msg = "%s|%s|%d|%d" % (etichetta % versione, sale, tg_id, giro)
         n = int.from_bytes(hmac.new(chiave, msg.encode(),
                                     hashlib.sha256).digest(), "big")
         if 1 <= n < ordine:
@@ -160574,7 +160585,8 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "lb-ic-bambini.webp",
                 "lb-ic-cucina.webp", "lb-ic-scuola.webp",
                 "scena-libri.webp",
-                "scena-lavoro.webp", "motori-alta.webp")
+                "scena-lavoro.webp", "motori-alta.webp",
+                "brum-eroe.webp")
 
 
 @app.get("/assets/sezioni/{nome}")
@@ -175880,9 +175892,9 @@ async def avvia_ronda_bitpost():
 #   pagata con una fattura Lightning quando accetta e resa insieme alla
 #   sua parte quando il prossimo prende il pacco; se il pacco sparisce
 #   nelle sue mani la cauzione va a chi vende;
-# · chiunque abbia una chiave ₿rum ₿rum puo' fare il driver; la chiave
-#   nasce NEL BROWSER dalle dodici parole del wallet (regola ferrea 2:
-#   al server arriva solo la pubkey);
+# · chiunque puo' fare il driver, e firma con l'ACCOUNT (14 dic 2026):
+#   il suo profilo Nostr se entra con Nostr, la chiave dell'account se
+#   entra da Telegram (`_brum_chiave_di`); la nsec di nessuno sul server;
 # · i PUNTI DI BARATTOLO sono nodi dello STESSO protocollo: un punto e'
 #   un salto senza km (chi lo tiene firma «preso» e «lasciato» come un
 #   driver), sia all'arrivo sia in mezzo alla strada, dove fa da hub;
@@ -175938,7 +175950,6 @@ except ImportError:
     BRUM_MAX_TRATTE = 20
 
 # I KIND (provvisori, finche' il NIP non ha un numero suo)
-KIND_BRUM_CHIAVE = 27770      # la prova che la chiave e' di chi la registra
 KIND_BRUM_TRATTA = 30770      # «La mia tratta» (sostituibile, tag d)
 KIND_BRUM_ETICHETTA = 30771   # l'etichetta, firmata da Barattolo
 KIND_BRUM_PASSAGGIO = 7770    # un passaggio di mano (due, uno per parte)
@@ -176131,10 +176142,85 @@ def _brum_breve() -> str:
     return "".join(secrets.choice(_BRUM_ALFABETO) for _ in range(6))
 
 
-def _brum_chiave_di(con, tg_id) -> str:
-    r = con.execute("SELECT pubkey FROM brum_chiavi WHERE tg_id=?",
+# LA CHIAVE ₿RUM E' L'ACCOUNT (14 dic 2026, Andrea: «la chiave brum brum
+# non deve esistere, è l'account barattolo, cioè è il profilo Nostr
+# dell'utente, o nel caso in cui entri con telegram è l'account di
+# barattolo che identifica l'utente telegram»). Niente piu' «🔑 Crea la
+# chiave» e niente dodici parole:
+# · chi entra con Nostr (id negativo) firma col SUO profilo, la stessa
+#   chiave del login (`chiave_nostr_provata`), col firmatario del login;
+# · chi entra da Telegram firma con la chiave dell'ACCOUNT, che nasce
+#   come il profilo di scambio P2P (19 nov 2026, `/api/p2p/seme`): lo
+#   stesso segreto e lo stesso sale, MA un'etichetta sua, cosi' chi
+#   guarda Nostr non lega le consegne di una persona ai suoi scambi.
+#   Il prezzo e' quello gia' accettato per il P2P: Barattolo sa rifare
+#   la chiave. La nsec di nessuno sta sul server (regola ferrea 2).
+ETICHETTA_SEME_BRUM = "barattolo/brum/conto/v%d"
+
+
+def _brum_seme_conto(con, tg_id) -> str:
+    """Il seme della chiave ₿rum di un account TELEGRAM, o '' se la
+    strada non si offre (id Nostr, segreto assente). IL SALE E' QUELLO
+    DEL PROFILO P2P (`p2p_semi`), uno per persona: se manca nasce qui,
+    SULLA CONNESSIONE DI CHI CHIAMA, cosi' sta nella stessa transazione
+    di quel che la chiave firma o cifra (un'impronta, un foglietto) e
+    nessuno dei due sopravvive senza l'altro."""
+    if not tg_id or tg_id <= 0 or not _segreto_p2p_vivo():
+        return ""
+    r = con.execute("SELECT sale, versione FROM p2p_semi WHERE tg_id=?",
                     (tg_id,)).fetchone()
-    return r["pubkey"] if r else ""
+    riga = ({"sale": r[0], "versione": int(r[1] or 0)} if r
+            else _sale_profilo_p2p(con, tg_id, int(time.time())))
+    segreto = SEGRETI_PROFILO_P2P.get(riga.get("versione", 0), "")
+    if not riga.get("sale") or not segreto:
+        return ""
+    try:
+        return _seme_profilo_p2p(segreto, riga["sale"], tg_id,
+                                 riga["versione"],
+                                 etichetta=ETICHETTA_SEME_BRUM)
+    except ValueError:
+        return ""
+
+
+def _brum_pub_da_seme(seme: str) -> str:
+    """La pubkey x-only di un seme: coincurve dov'e' (il VPS),
+    `schnorr_puro` dove non c'e' (la CI)."""
+    sk = bytes.fromhex(seme)
+    try:
+        import coincurve
+        return coincurve.PrivateKey(sk).public_key.format(True)[1:].hex()
+    except ImportError:
+        import schnorr_puro
+        return schnorr_puro.pubblica(sk).hex()
+
+
+def _brum_chiave_di(con, tg_id) -> str:
+    """La chiave con cui quella persona firma in ₿rum ₿rum, '' se non
+    puo' firmare. Per Telegram la pubkey si ricorda in `brum_chiavi`
+    con l'impronta del seme: la moltiplicazione sulla curva si fa una
+    volta, e si rifa' solo se il seme cambia (una rotazione del
+    segreto, una riga vecchia delle dodici parole)."""
+    if not tg_id:
+        return ""
+    if tg_id < 0:
+        u = con.execute("SELECT * FROM utenti WHERE tg_id=?",
+                        (tg_id,)).fetchone()
+        return chiave_nostr_provata(u)
+    seme = _brum_seme_conto(con, tg_id)
+    if not seme:
+        return ""
+    impronta = hashlib.sha256(f"brum-impronta:{seme}".encode()).hexdigest()[:24]
+    r = con.execute("SELECT pubkey, impronta FROM brum_chiavi WHERE tg_id=?",
+                    (tg_id,)).fetchone()
+    if r and r["impronta"] == impronta:
+        return r["pubkey"]
+    pub = _brum_pub_da_seme(seme)
+    con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato, impronta) "
+                "VALUES(?,?,?,?) ON CONFLICT(tg_id) DO UPDATE SET "
+                "pubkey=excluded.pubkey, creato=excluded.creato, "
+                "impronta=excluded.impronta",
+                (tg_id, pub, int(time.time()), impronta))
+    return pub
 
 
 def brum_evento_buono(ev, pubkey: str, kind: int, tag_attesi: dict,
@@ -176254,18 +176340,21 @@ def _brum_valore(o) -> int:
 
 
 def _brum_tratte_vive(con, misura: str, valore: int, esclusi: set) -> list:
-    """Le tratte su cui il pacco puo' viaggiare: accese, di chi ha una
-    chiave, della misura giusta, con una cauzione che copre il valore,
+    """Le tratte su cui il pacco puo' viaggiare: accese, di chi puo'
+    firmare (`_brum_chiave_di`), della misura giusta, con una cauzione che copre il valore,
     e di nessuno degli esclusi (chi vende, chi compra, chi ha gia' detto
     di no a questo pacco, chi e' gia' sulla strada)."""
     soglia = BRUM_MISURE.index(misura) if misura in BRUM_MISURE else 1
     cambio = cambio_noto_ora("eur")
     righe = con.execute(
-        "SELECT t.* FROM brum_tratte t JOIN brum_chiavi k ON k.tg_id=t.tg_id "
-        "WHERE t.attiva=1").fetchall()
-    vive = []
+        "SELECT t.* FROM brum_tratte t WHERE t.attiva=1").fetchall()
+    vive, firma = [], {}
     for t in righe:
         if t["tg_id"] in esclusi:
+            continue
+        if t["tg_id"] not in firma:
+            firma[t["tg_id"]] = bool(_brum_chiave_di(con, t["tg_id"]))
+        if not firma[t["tg_id"]]:
             continue
         m = BRUM_MISURE.index(t["misura"]) if t["misura"] in BRUM_MISURE else 1
         if m < soglia:
@@ -176296,8 +176385,10 @@ def brum_minimo_sats(km, centesimi, cambio_eur: float) -> int:
 
 def _brum_titolare(con, punto) -> int:
     """Chi firma per un Punto sulla strada di ₿rum ₿rum: il titolare, MA
-    SOLO SE HA LA SUA CHIAVE ₿RUM (14 dic 2026, dalla revisione della
-    promozione). Senza chiave non puo' firmare il passaggio: il pacco gli
+    SOLO SE PUO' FIRMARE (14 dic 2026, dalla revisione della promozione;
+    dallo stesso giorno la chiave e' quella dell'account, quindi manca
+    solo senza il segreto del VPS). Senza firma non puo' lasciare il
+    passaggio: il pacco gli
     arriverebbe e resterebbe li', col driver che non riesce a lasciarlo.
     `punto` e' il codice o la riga del punto; 0 = nessuno che firmi."""
     p = punto if isinstance(punto, dict) else punto_barattolo(punto or "")
@@ -176308,7 +176399,7 @@ def _brum_titolare(con, punto) -> int:
 def _brum_hub(con, lat, lon, escludi: str = "") -> dict:
     """Un Punto di Barattolo acceso vicino a un passaggio di mano: li'
     il pacco si posa e il prossimo driver lo prende quando passa. Il
-    punto deve avere un titolare con la chiave ₿rum (chi firma per lui)."""
+    punto deve avere un titolare che firma (`_brum_titolare`)."""
     for p in punti_barattolo_vivi():
         if p.get("id") == escludi:
             continue
@@ -176785,8 +176876,8 @@ def _brum_ordine_adatto(o) -> str:
 @app.get("/api/brum/stato")
 async def brum_stato(x_tg_init_data: str = Header(""),
                      barattolo_sessione: str = Cookie("")):
-    """La pagina del driver: la sua chiave, le sue tratte, i suoi
-    incarichi. Di ogni incarico vede SOLO il salto prima e quello dopo."""
+    """La pagina del driver: la chiave con cui firma (quella
+    dell'account), le sue tratte, i suoi incarichi. Di ogni incarico vede SOLO il salto prima e quello dopo."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not _brum_porta(user["id"]):
         raise HTTPException(404)
@@ -176804,7 +176895,11 @@ async def brum_stato(x_tg_init_data: str = Header(""),
                 "'consegnato' AND consegnato_il > ?)) ORDER BY id DESC "
                 "LIMIT 40", (user["id"], int(time.time()) - 7 * 86400)):
             incarichi.append(_brum_incarico(con, s))
-        return {"ok": True, "chiave": _brum_chiave_di(con, user["id"]),
+        # la chiave dell'account (14 dic 2026): se nasce adesso il sale
+        # resta, o domani sarebbe un'altra
+        chiave = _brum_chiave_di(con, user["id"])
+        con.commit()
+        return {"ok": True, "chiave": chiave, "nostr": user["id"] < 0,
                 "ln_address": bool(u and u["ln_address"]),
                 "tratte": tratte, "incarichi": incarichi,
                 "misure": list(BRUM_MISURE), "giorni": list(BRUM_GIORNI),
@@ -176877,46 +176972,37 @@ def _brum_incarico(con, s) -> dict:
     return vista
 
 
-@app.post("/api/brum/chiave")
-async def brum_chiave(req: Request, x_tg_init_data: str = Header(""),
-                      barattolo_sessione: str = Cookie("")):
-    """La chiave ₿rum ₿rum di chi chiama: arriva SOLO la pubkey, con un
-    evento firmato che prova che chi la registra ha la privata (nata nel
-    suo browser dalle dodici parole)."""
+@app.post("/api/brum/seme")
+async def brum_seme(x_tg_init_data: str = Header(""),
+                    barattolo_sessione: str = Cookie("")):
+    """Il seme della chiave ₿rum dell'ACCOUNT di chi entra da Telegram,
+    per firmare nel browser (14 dic 2026, «la chiave e' l'account»).
+    NESSUN CORPO, il patto di `/api/p2p/seme`: non si chiede il seme di
+    un altro. Chi entra con Nostr prende 409: firma col suo profilo, e
+    di lui non si ricava niente. Torna anche la pubkey, che il client
+    ricontrolla prima di firmare."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    # a leva spenta la chiave la fa ancora chi ha un pacco in corso (chi
-    # compra la vuole per firmare il ritiro): `_brum_porta` (14 dic 2026)
+    # a leva spenta firma ancora chi ha un pacco in corso (chi compra
+    # firma il ritiro): `_brum_porta`
     if not (BRUM_BRUM_ATTIVO or _brum_porta(user["id"])):
         raise HTTPException(404)
+    if user["id"] <= 0:
+        raise HTTPException(409, "Firmi col tuo profilo Nostr")
     _frena("brum", user["id"])
-    d = await leggi_json(req)
-    ev = d.get("evento") or {}
-    pub = str(ev.get("pubkey") or "").lower() if isinstance(ev, dict) else ""
-    if not (RE_HEX_64.fullmatch(pub or "") and brum_evento_buono(
-            ev, pub, KIND_BRUM_CHIAVE, {"brum": "chiave",
-                                        "tg": str(user["id"])})):
-        raise HTTPException(400, "La firma della chiave non torna: riprova")
     con = _brum_db()
     try:
-        vecchia = _brum_chiave_di(con, user["id"])
-        if vecchia == pub:
-            return {"ok": True, "chiave": pub}
-        if vecchia and con.execute(
-                "SELECT 1 FROM brum_salti WHERE driver_id=? AND stato IN "
-                "('accettato','garantito','in_mano')", (user["id"],)).fetchone():
-            raise HTTPException(400, "Hai un pacco in viaggio: la chiave si "
-                                     "cambia quando l'hai consegnato")
-        try:
-            con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
-                        "VALUES(?,?,?) ON CONFLICT(tg_id) DO UPDATE SET "
-                        "pubkey=excluded.pubkey, creato=excluded.creato",
-                        (user["id"], pub, int(time.time())))
-            con.commit()
-        except sqlite3.IntegrityError:
-            raise HTTPException(400, "Questa chiave è già di un altro account")
-        return {"ok": True, "chiave": pub}
+        seme = _brum_seme_conto(con, user["id"])
+        pub = _brum_chiave_di(con, user["id"]) if seme else ""
+        # il sale e la pubkey ricordata: senza commit il seme di adesso
+        # non sarebbe quello di domani
+        con.commit()
     finally:
         con.close()
+    if not seme or not pub:
+        raise HTTPException(409, "Il tuo account non può firmare adesso: "
+                                 "riprova più tardi")
+    return JSONResponse({"ok": True, "seme": seme, "chiave": pub},
+                        headers={"Cache-Control": "no-store, private"})
 
 
 @app.post("/api/brum/comuni")
@@ -176969,7 +177055,8 @@ async def brum_nuova_tratta(req: Request, x_tg_init_data: str = Header(""),
     try:
         pub = _brum_chiave_di(con, user["id"])
         if not pub:
-            raise HTTPException(400, "Prima crea la tua chiave ₿rum ₿rum")
+            raise HTTPException(400, "Il tuo account non può firmare "
+                                     "adesso: riprova più tardi")
         n = con.execute("SELECT COUNT(*) AS n FROM brum_tratte WHERE tg_id=? "
                         "AND attiva=1", (user["id"],)).fetchone()["n"]
         if n >= int(BRUM_MAX_TRATTE):
@@ -177055,7 +177142,8 @@ async def brum_accetta(salto_id: int, x_tg_init_data: str = Header(""),
                                      "nel Profilo: lì arrivano la tua parte "
                                      "e la cauzione")
         if not _brum_chiave_di(con, user["id"]):
-            raise HTTPException(400, "Prima crea la tua chiave ₿rum ₿rum")
+            raise HTTPException(400, "Il tuo account non può firmare "
+                                     "adesso: riprova più tardi")
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (s["pacco_id"],)).fetchone()
         if not pacco or pacco["stato"] in BRUM_PACCHI_CHIUSI:
@@ -177683,8 +177771,7 @@ async def brum_strada(ordine_id: int, req: Request,
         await notifica_ordine(o["compratore_id"], ordine_id,
                               "🚗 <b>Il tuo ordine viaggerà con ₿rum ₿rum</b>: "
                               "driver di Barattolo, a tappe. All'arrivo lo "
-                              "ritiri firmando con la tua chiave: creala "
-                              "dall'ordine, ci vuole un tocco.")
+                              "ritiri con una firma, dall'ordine.")
     return {"ok": True, "codice": pacco["codice"], "stato": pacco["stato"],
             "strada": anteprima}
 

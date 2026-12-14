@@ -105,7 +105,23 @@ def rifiuto(fn, *args, corpo=None):
 
 # --- le chiavi e le firme --------------------------------------------
 def sk_di(tg_id) -> bytes:
-    return hashlib.sha256(f"brum-collaudo-{tg_id}".encode()).digest()
+    """La privata con cui firma quell'account (14 dic 2026, «la chiave
+    e' l'account»): per Telegram quella dell'account, dal seme che il
+    server da' a `/api/brum/seme`; per chi entra con Nostr una chiave
+    sua (il collaudo la scrive come npub d'accesso in `utenti`)."""
+    if tg_id > 0:
+        con = SRV.db()
+        seme = SRV._brum_seme_conto(con, tg_id)
+        con.commit()
+        con.close()
+        return bytes.fromhex(seme)
+    return sk_fuori(tg_id)
+
+
+def sk_fuori(n) -> bytes:
+    """Una chiave che non e' di nessun account (le dodici parole di ieri,
+    un estraneo, un nativo Nostr)."""
+    return hashlib.sha256(f"brum-collaudo-{n}".encode()).digest()
 
 
 def pub_di(tg_id) -> str:
@@ -114,12 +130,16 @@ def pub_di(tg_id) -> str:
 
 
 def firma(tg_id, kind, tags, content="", quando=None, chi=None):
+    return firma_sk(sk_di(tg_id), kind, tags, content, quando,
+                    pub=pub_di(chi) if chi else None)
+
+
+def firma_sk(sk, kind, tags, content="", quando=None, pub=None):
     import schnorr_puro
-    pub = pub_di(chi or tg_id)
+    pub = pub or schnorr_puro.pubblica(sk).hex()
     ev = SRV.evento_non_firmato(pub, kind, tags, content,
                                 int(time.time()) if quando is None else quando)
-    ev["sig"] = schnorr_puro.firma(sk_di(tg_id),
-                                   bytes.fromhex(ev["id"])).hex()
+    ev["sig"] = schnorr_puro.firma(sk, bytes.fromhex(ev["id"])).hex()
     return ev
 
 
@@ -140,6 +160,10 @@ def avvio():
     cfg.GIORNI_AUTO_SBLOCCO = 10
     cfg.MODELLO_RICERCA = "claude-haiku-4-5-20251001"
     cfg.DB = db
+    # il segreto dell'account (lo stesso del profilo P2P): senza, chi
+    # entra da Telegram non puo' firmare in ₿rum ₿rum
+    cfg.SEGRETI_PROFILO_P2P = {1: "collaudo-brum-" + "5e" * 16}
+    cfg.SEGRETO_PROFILO_P2P_VIVA = 1
     sys.modules["config"] = cfg
     sys.path.insert(0, QUI)
     os.chdir(QUI)
@@ -339,8 +363,8 @@ def cancello():
     SRV.BRUM_BRUM_ATTIVO = False
     prova("leva spenta: 404 anche alla pagina del driver", 404,
           rifiuto(SRV.brum_stato)[0])
-    prova("leva spenta: 404 anche alla chiave", 404,
-          rifiuto(SRV.brum_chiave, None, corpo={})[0])
+    prova("leva spenta: 404 anche al seme dell'account", 404,
+          rifiuto(SRV.brum_seme)[0])
     SRV.BRUM_BRUM_ATTIVO = True
     SRV.BRUM_BRUM_SOLO_ADMIN = True
     prova("solo admin: 404 a chi non lo e'", 404, rifiuto(SRV.brum_stato)[0])
@@ -351,34 +375,77 @@ def cancello():
 
 
 def chiavi():
-    """Le chiavi: firma vera, una pubkey per account"""
+    """La chiave e' l'account: Telegram dal seme, Nostr dal suo profilo"""
+    import json
+    import schnorr_puro
     come(301)
-    ev = firma(301, SRV.KIND_BRUM_CHIAVE, [["brum", "chiave"], ["tg", "301"]])
-    ev_falso = dict(ev, sig="00" * 64)
-    prova("firma rotta: no", 400,
-          rifiuto(SRV.brum_chiave, None, corpo={"evento": ev_falso})[0])
-    altro_tg = firma(301, SRV.KIND_BRUM_CHIAVE,
-                     [["brum", "chiave"], ["tg", "302"]])
-    prova("evento per un altro account: no", 400,
-          rifiuto(SRV.brum_chiave, None, corpo={"evento": altro_tg})[0])
-    vecchio = firma(301, SRV.KIND_BRUM_CHIAVE,
-                    [["brum", "chiave"], ["tg", "301"]],
-                    quando=int(time.time()) - 3600)
-    prova("evento di un'ora fa: no", 400,
-          rifiuto(SRV.brum_chiave, None, corpo={"evento": vecchio})[0])
-    prova("la chiave buona si registra", pub_di(301),
-          esegui(SRV.brum_chiave, None, corpo={"evento": ev})["chiave"])
+    r = json.loads(esegui(SRV.brum_seme).body)
+    prova("il seme dell'account fa la chiave che il server si aspetta",
+          (r["chiave"], r["chiave"]),
+          (schnorr_puro.pubblica(bytes.fromhex(r["seme"])).hex(),
+           esegui(SRV.brum_stato)["chiave"]))
+    prova("...e due volte e' lo stesso seme", r["seme"],
+          json.loads(esegui(SRV.brum_seme).body)["seme"])
+    prova("la pagina dice che non e' un profilo Nostr", False,
+          esegui(SRV.brum_stato)["nostr"])
+    con = SRV.db()
+    sale = con.execute("SELECT sale, versione FROM p2p_semi WHERE tg_id=301"
+                       ).fetchone()
+    p2p = SRV._seme_profilo_p2p(SRV.SEGRETI_PROFILO_P2P[1], sale[0], 301,
+                                sale[1])
+    con.close()
+    prova("la chiave ₿rum non e' quella del profilo P2P", True,
+          bool(p2p) and p2p != r["seme"])
+    come(308)
+    prima = esegui(SRV.brum_stato)["chiave"]
+    prova("la chiave che la pagina mostra e' quella con cui poi si firma",
+          prima, json.loads(esegui(SRV.brum_seme).body)["chiave"])
     come(302)
-    rubata = firma(301, SRV.KIND_BRUM_CHIAVE,
-                   [["brum", "chiave"], ["tg", "302"]])
-    prova("la stessa pubkey su un altro account: no", 400,
-          rifiuto(SRV.brum_chiave, None, corpo={"evento": rubata})[0])
-    for tg in (302, 303, 304, 222, 400):
-        come(tg)
-        esegui(SRV.brum_chiave, None, corpo={"evento": firma(
-            tg, SRV.KIND_BRUM_CHIAVE, [["brum", "chiave"], ["tg", str(tg)]])})
-    prova("sei chiavi registrate, nessuna privata in tabella", 6,
-          riga("SELECT COUNT(*) AS n FROM brum_chiavi")["n"])
+    prova("un altro account, un'altra chiave", True,
+          json.loads(esegui(SRV.brum_seme).body)["chiave"] != r["chiave"])
+    # chi entra con Nostr: firma col suo profilo, niente seme
+    pub_n = schnorr_puro.pubblica(sk_fuori(-60)).hex()
+    con = SRV.db()
+    con.execute("INSERT INTO utenti(tg_id, nome, npub_accesso) "
+                "VALUES (-60, 'Nostr', ?)", (SRV.hex_to_npub(pub_n),))
+    con.commit()
+    con.close()
+    come(-60)
+    prova("chi entra con Nostr non ha un seme", 409,
+          rifiuto(SRV.brum_seme)[0])
+    con = SRV.db()
+    prova("...e il giudice del seme non ne ricava uno per lui", "",
+          SRV._brum_seme_conto(con, -60))
+    con.close()
+    st = esegui(SRV.brum_stato)
+    prova("...firma col suo profilo Nostr", (pub_n, True),
+          (st["chiave"], st["nostr"]))
+    # senza il segreto del VPS chi entra da Telegram non firma
+    segreti = SRV.SEGRETI_PROFILO_P2P
+    SRV.SEGRETI_PROFILO_P2P = {}
+    try:
+        come(303)
+        prova("senza segreto: niente seme", 409, rifiuto(SRV.brum_seme)[0])
+        prova("...e la pagina non offre la firma", "",
+              esegui(SRV.brum_stato)["chiave"])
+    finally:
+        SRV.SEGRETI_PROFILO_P2P = segreti
+    # una riga delle dodici parole di ieri: la rifa' l'account
+    vecchia = schnorr_puro.pubblica(sk_fuori(303)).hex()
+    con = SRV.db()
+    con.execute("INSERT OR REPLACE INTO brum_chiavi(tg_id, pubkey, creato) "
+                "VALUES (303, ?, 1)", (vecchia,))
+    con.commit()
+    prova("la chiave di ieri lascia il posto a quella dell'account",
+          pub_di(303), SRV._brum_chiave_di(con, 303))
+    con.commit()
+    con.close()
+    for tg in (304, 222, 400):
+        pub_di(tg)
+    semi = [sk_di(tg).hex() for tg in (301, 302, 303)]
+    righe = [tuple(x) for x in SRV.db().execute("SELECT * FROM brum_chiavi")]
+    prova("nessun seme in tabella, solo pubkey", False,
+          any(sm in str(righe) for sm in semi))
 
 
 def _tratta(tg, da, a, cent=3, **k):
@@ -643,11 +710,11 @@ def ritiro():
     come(111)
     ev = firma(111, SRV.KIND_BRUM_RITIRO,
                [["brum", SRV.brum_hash(CODICE)], ["sfida", sfida]])
-    prova("chi compra senza chiave ₿rum non ritira", 400,
+    ieri = firma_sk(sk_fuori(111), SRV.KIND_BRUM_RITIRO,
+                    [["brum", SRV.brum_hash(CODICE)], ["sfida", sfida]])
+    prova("chi compra firma con l'account, non con un'altra chiave", 400,
           rifiuto(SRV.brum_ritiro, None,
-                  corpo={"sfida": sfida, "evento": ev})[0])
-    esegui(SRV.brum_chiave, None, corpo={"evento": firma(
-        111, SRV.KIND_BRUM_CHIAVE, [["brum", "chiave"], ["tg", "111"]])})
+                  corpo={"sfida": sfida, "evento": ieri})[0])
     come(303)
     prova("un altro non ritira al posto di chi compra", 400,
           rifiuto(SRV.brum_ritiro, None, corpo={"sfida": sfida, "evento": firma(
@@ -970,25 +1037,23 @@ def quattro():
     """Le quattro falle: punto senza chiave, leva spenta, chi non viene, cancellazione"""
     # 1) IL TITOLARE DEL PUNTO SENZA CHIAVE NON ENTRA IN STRADA
     con = SRV.db()
-    pub_gino = con.execute("SELECT pubkey FROM brum_chiavi WHERE tg_id=400"
-                           ).fetchone()["pubkey"]
-    prova("il titolare con la chiave firma per il punto", 400,
+    prova("il titolare che firma firma per il punto", 400,
           SRV._brum_titolare(con, "da-gino"))
-    con.execute("DELETE FROM brum_chiavi WHERE tg_id=400")
-    con.commit()
-    prova("...senza chiave nessuno firma per lui", 0,
-          SRV._brum_titolare(con, "da-gino"))
-    con.close()
-    oid = nuovo_ordine(punto="da-gino")
-    come(222)
-    r = esegui(SRV.brum_strada, oid, None, corpo={"parto_da": "Verona"})
-    prova("un punto d'arrivo il cui titolare non ha la chiave: niente strada",
-          None, r["strada"])
-    con = SRV.db()
-    con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
-                "VALUES(400, ?, 1)", (pub_gino,))
-    con.commit()
-    con.close()
+    # dal 14 dic la chiave e' l'account: a un titolare manca solo se il
+    # suo account non puo' firmare (qui: finto, per lui solo)
+    giudice = SRV._brum_chiave_di
+    SRV._brum_chiave_di = lambda c, tg: "" if tg == 400 else giudice(c, tg)
+    try:
+        prova("...se non puo' firmare nessuno firma per lui", 0,
+              SRV._brum_titolare(con, "da-gino"))
+        con.close()
+        oid = nuovo_ordine(punto="da-gino")
+        come(222)
+        r = esegui(SRV.brum_strada, oid, None, corpo={"parto_da": "Verona"})
+        prova("un punto d'arrivo il cui titolare non firma: niente strada",
+              None, r["strada"])
+    finally:
+        SRV._brum_chiave_di = giudice
 
     # 2) A LEVA SPENTA I PACCHI GIA' NATI ARRIVANO
     oid, p, sid = _in_viaggio("BRUM-LEVA-0222", driver=301)
@@ -998,11 +1063,9 @@ def quattro():
         prova("leva spenta: chi ha il pacco in mano entra ancora", True,
               esegui(SRV.brum_stato)["ok"])
         come(111)
-        ev = firma(111, SRV.KIND_BRUM_CHIAVE,
-                   [["brum", "chiave"], ["tg", "111"]])
-        prova("leva spenta: chi compra fa ancora la chiave per il ritiro",
-              pub_di(111),
-              esegui(SRV.brum_chiave, None, corpo={"evento": ev})["chiave"])
+        import json
+        prova("leva spenta: chi compra ha ancora il seme per il ritiro",
+              pub_di(111), json.loads(esegui(SRV.brum_seme).body)["chiave"])
         come(999)
         prova("leva spenta: chi non c'entra resta fuori (anche un moderatore)", 404,
               rifiuto(SRV.brum_stato)[0])
@@ -1322,18 +1385,16 @@ def libro_mastro():
 
 
 def fusione():
-    """L'unione Telegram + Nostr porta con se' la chiave e le tratte"""
+    """L'unione Telegram + Nostr: tratte e pacchi seguono, la chiave e' l'account Telegram"""
     con = SRV.db()
-    for nostr, tg, chiave_tg in ((-55, 306, False), (-56, 307, True)):
+    for nostr, tg in ((-55, 306), (-56, 307)):
         con.execute("INSERT INTO utenti(tg_id, nome, npub, npub_accesso) "
                     "VALUES (?, 'Nostr', ?, ?)",
                     (nostr, f"npub1prova{-nostr}", f"npub1prova{-nostr}"))
         con.execute("INSERT INTO utenti(tg_id, nome) VALUES (?, 'Tg')", (tg,))
+        # una riga di ieri della meta' Nostr (le dodici parole)
         con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
                     "VALUES (?, ?, 1)", (nostr, f"{-nostr:02d}" * 32))
-        if chiave_tg:
-            con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
-                        "VALUES (?, ?, 1)", (tg, f"{tg:03d}" + "0" * 61))
         con.execute("INSERT INTO brum_tratte(tg_id, da_comune, a_comune, "
                     "attiva) VALUES (?, 'Verona (VR)', 'Bologna (BO)', 1)",
                     (nostr,))
@@ -1342,17 +1403,16 @@ def fusione():
     esiti = [SRV.esegui_fusione(306, -55), SRV.esegui_fusione(307, -56)]
     prova("le due unioni passano", [False, False],
           [isinstance(e, str) for e in esiti])
-    prova("sola chiave Nostr: la chiave passa all'account Telegram",
-          ("55" * 32, None),
-          (riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=306")["pubkey"],
-           riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=-55")))
-    prova("...e la tratta resta accesa, sua", 1,
-          riga("SELECT attiva FROM brum_tratte WHERE tg_id=306")["attiva"])
-    prova("due chiavi: vince quella Telegram, la tratta firmata dall'altra "
-          "si spegne", ("307" + "0" * 61, 0, None),
-          (riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=307")["pubkey"],
-           riga("SELECT attiva FROM brum_tratte WHERE tg_id=307")["attiva"],
-           riga("SELECT pubkey FROM brum_chiavi WHERE tg_id=-56")))
+    prova("la tratta passa all'account Telegram, spenta: la firmava la npub",
+          (0, 0), (riga("SELECT attiva FROM brum_tratte WHERE tg_id=306")["attiva"],
+                   riga("SELECT attiva FROM brum_tratte WHERE tg_id=307")["attiva"]))
+    prova("la riga di ieri della meta' Nostr se ne va", (None, None),
+          (riga("SELECT 1 FROM brum_chiavi WHERE tg_id=-55"),
+           riga("SELECT 1 FROM brum_chiavi WHERE tg_id=-56")))
+    con = SRV.db()
+    prova("dopo l'unione firma con la chiave dell'account", pub_di(306),
+          SRV._brum_chiave_di(con, 306))
+    con.close()
 
 
 def main():

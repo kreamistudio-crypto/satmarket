@@ -41704,9 +41704,21 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
 · TRATTE (`brum_tratte`): da/a come comuni canonici («Bologna (BO)»),
   coordinate, km in linea d'aria, giorni, misura, cauzione massima; ogni
   tratta e' anche un evento kind 30770 firmato dal driver.
-· CHIAVI (`brum_chiavi`): una pubkey per account, registrata con un
-  evento kind 27770 col tag `tg`; la privata nasce nel browser (ramo
-  m/44'/1237'/1000'/0/0 delle 12 parole) e non arriva mai al server.
+· CHIAVI: dal 14 dic 2026 LA CHIAVE E' L'ACCOUNT (`_brum_chiave_di`).
+  Chi entra con Nostr (id negativo) firma col suo profilo
+  (`chiave_nostr_provata`) e col firmatario del login (`brumFirmaNostr`:
+  nsec salvata, bunker coi permessi 30770/7770/7771, estensione, o il
+  foglio della chiave). Chi entra da Telegram firma con la chiave
+  dell'account: seme = `_seme_profilo_p2p` col segreto e il sale del
+  profilo P2P (`p2p_semi`) ma l'etichetta `ETICHETTA_SEME_BRUM`, dato al
+  browser da `POST /api/brum/seme` (nessun corpo, 409 a Nostr e senza
+  segreto). `brum_chiavi` e' solo il ricordo della pubkey di un account
+  Telegram con l'impronta del seme (`impronta`): un seme cambiato la
+  rifa'. Il sale, se nasce, nasce sulla connessione di chi chiama, nella
+  stessa transazione di quel che la chiave firma. Senza
+  SEGRETI_PROFILO_P2P sul VPS chi entra da Telegram non firma (e i suoi
+  punti non entrano in strada). Prima del 14 dic: kind 27770 e ramo
+  m/44'/1237'/1000'/0/0 delle 12 parole, spariti.
 · PACCO (`brum_pacchi`): uno vivo per ordine; codice BRUM-XXXX-XXXX
   (alfabeto senza 0/O/1/I), impronta pubblica sha256("brum:"+codice),
   premio = spedizione_sats, valore = articoli (la cauzione di ogni driver).

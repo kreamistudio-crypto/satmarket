@@ -108,6 +108,10 @@ dell'etichetta. E' il GESTO DI CHI COMPRA a dire «consegnato».
 
 ## Limiti dichiarati (implementazione di Barattolo, 13 dic 2026)
 
+- Le chiavi sono quelle degli account (14 dic 2026): chi entra con Nostr
+  firma col suo profilo; chi entra da Telegram con una chiave che
+  Barattolo ricava dal suo account (come il profilo P2P), quindi
+  Barattolo saprebbe rifarla.
 - Chi coordina (Barattolo) calcola la strada e tiene cauzioni e parti in
   un deposito custodial: VEDE la strada intera. La cipolla vale fra i
   partecipanti, non verso il coordinatore.

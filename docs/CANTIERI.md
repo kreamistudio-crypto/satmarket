@@ -102002,3 +102002,79 @@ DA GUARDARE. MAI provato su un WordPress vero (dal cloud wordpress.org è chiuso
 ### Vendi da una sezione parte dalla sua categoria (14 dic 2026)
 
 Andrea: «Quando si entra in una macro categoria, per esempio Li₿rattolo, il tasto vendi deve vendere di default libri o mettere in prestito libri. Idem per Motori, lavoro eccetera». `toccaPiu` guarda se la vista attiva è `view-sezione` PRIMA di entrare in Vendi (dopo, la vista è già cambiata) e, a Vendi aperto (con o senza morfosi), chiama `vendiDaSezione(sezAperta)`: B&B → `impostaCosaVendi('affitta')` (che mette da sé «Case e soggiorni», 9d43bf2d); Lavoro → «Lavoro e servizi» + «Offrire un servizio» se i servizi sono accesi; Libri, Motori, Gift₿ox → la loro categoria (`CAT_DA_SEZIONE`) col `poi` del picker, così nei Libri compare da sola «Prestalo invece di venderlo» quando Prestolo c'è. Una strada «affitta» o «servizio» lasciata da prima torna «vendi» per le altre sezioni. Modifica, duplicato e offerta a una richiesta non si toccano. Nessun testo nuovo. Scartato: un + diverso per sezione (stesso tasto, stessa morfosi). Provato a vista (Playwright 360×785, annunci veri): libri/bnb/motori/lavoro/gift aprono Vendi giusto, «Prestalo» visibile coi Libri a Prestolo acceso. Prova in `prove_sezioni_solo_moderatori` (controprova: tolta la guardia della modifica → rossa); il banco di `prove_nav_p2p` ha `el`, `sezAperta` e `vendiDaSezione` finti.
+
+## ₿rum ₿rum: la chiave è l'account, e la foto in testa (14 dic 2026, cantiere brum-scena; AndreAI: «la chiave brum brum non deve esistere, è l'account barattolo, cioè è il profilo Nostr dell'utente, o nel caso in cui entri con telegram è l'account di barattolo che identifica l'utente telegram»)
+
+DECISO (piano approvato 14 dic 14:38 Roma, «Sì, ok, così va bene»): via
+il riquadro «🔑 La tua chiave ₿rum ₿rum» e i due «🔑 Crea la chiave»
+(pagina driver e ordine di chi compra). Si firma con l'account:
+- CHI ENTRA CON NOSTR (id negativo) firma col SUO profilo: la pubkey e'
+  `chiave_nostr_provata`, che il server ha gia'; il browser usa il
+  firmatario del login (`firmatarioAutomatico`: nsec salvata, bunker,
+  estensione) o, se non c'e', il foglio della chiave (`apriNostrSheet`
+  con uno scopo). La firma si ricontrolla: deve essere del profilo
+  dell'account. I permessi del bunker (`NIP46_PERMESSI`) prendono 30770,
+  7770 e 7771; una sessione di prima li chiede al momento.
+- CHI ENTRA DA TELEGRAM firma con la chiave dell'ACCOUNT, sulla strada
+  gia' scelta per il P2P il 19 nov («Torniamo al punto 2»): lo stesso
+  segreto (SEGRETI_PROFILO_P2P) e lo stesso sale per persona
+  (`p2p_semi`), MA un'etichetta sua (`ETICHETTA_SEME_BRUM`, nuovo
+  parametro `etichetta` di `_seme_profilo_p2p`): due chiavi che chi
+  guarda Nostr non lega, cosi' le consegne di una persona non dicono i
+  suoi scambi. Il seme arriva al browser da `POST /api/brum/seme`
+  (nessun corpo, il patto di `/api/p2p/seme`; 409 a chi entra con Nostr
+  e senza segreto), che torna anche la pubkey: il client la ricontrolla
+  prima di firmare. Il prezzo, lo stesso gia' accettato per il P2P:
+  Barattolo sa rifare quella chiave. La nsec di nessuno sta sul server.
+- `brum_chiavi` resta come RICORDO della pubkey di un account Telegram
+  (colonna nuova `impronta` = impronta del seme): la moltiplicazione
+  sulla curva si fa una volta (coincurve sul VPS, `schnorr_puro` in CI),
+  e un seme cambiato (rotazione, riga vecchia delle dodici parole) la
+  rifa'. Le tratte vive non fanno piu' JOIN su brum_chiavi (chi entra
+  con Nostr non ha una riga): chiedono al giudice.
+- IL SALE NASCE SULLA CONNESSIONE DI CHI CHIAMA, e non su una sua: cosi'
+  sta nella stessa transazione di quel che la chiave firma o cifra
+  (l'impronta di chi compra, un foglietto) e nessuno dei due sopravvive
+  senza l'altro. Una seconda connessione che scrive mentre la prima
+  tiene la transazione aperta si sarebbe bloccata. `brum_stato` e
+  `brum_seme` fanno commit apposta: la chiave che la pagina mostra e'
+  quella con cui poi si firma (prova con controprova).
+- UNIONE Telegram + Nostr: resta la meta' Telegram, che firma con la
+  chiave del suo account; le tratte della meta' Nostr (firmate dalla sua
+  npub) si spengono SEMPRE, e una riga vecchia di brum_chiavi della
+  meta' Nostr se ne va.
+- Via `KIND_BRUM_CHIAVE` (27770), `/api/brum/chiave`, `brumChiaveLocale`,
+  `brumAssicuraChiave`, `brumCreaChiave`, `brumChiaveOrdine`.
+- Dati vecchi: ₿rum in produzione e' solo dei moderatori e mai provato
+  dal vivo, quindi una chiave delle dodici parole viene sostituita in
+  silenzio alla prima lettura; le firme gia' fatte erano state
+  verificate al loro momento.
+TESTI: «✍️ Firmi col tuo profilo Nostr · npub1…» e «✍️ Firmi col tuo
+account Barattolo» (approvati col piano) stanno SOTTO la foto e non
+sopra: sopra coprivano i pacchi sul tetto. Testi da far vedere ad
+Andrea: «Il tuo account non può firmare adesso: riprova più tardi.»
+(senza segreto; anche come errore delle rotte al posto di «Prima crea la
+tua chiave ₿rum ₿rum»), il sottotitolo del foglio della chiave «Serve la
+firma del tuo profilo Nostr per ₿rum ₿rum…», e l'avviso a chi compra
+accorciato in «All'arrivo lo ritiri con una firma, dall'ordine.».
+LA FOTO IN TESTA (Andrea 14 dic: «prova a farmela», poi «fammela piena di
+pacchi... col portapacchi», «l'auto andava bene così, non troppo
+grossa»): Flow, progetto «dic 14 - 14:21», utilitaria arancione col
+portapacchi carico su una provinciale al tramonto,
+`assets/sezioni/brum-eroe.webp` (1200x900, nella whitelist
+FILE_SEZIONI). La foto sta in un `::before` che finisce 53 px sopra il
+fondo, dove comincia la strada disegnata: con la foto sotto la striscia
+la macchina restava tagliata.
+PROVE: collaudo_brum_brum 162 verdi (sezione «chiavi» riscritta: seme ↔
+pubkey, stesso seme due volte, diversa da quella P2P, Nostr senza seme
+e col suo profilo, niente segreto niente firma, riga di ieri rifatta,
+nessun seme in tabella, pagina = firma; ritiro con una chiave che non e'
+l'account rifiutato; titolare che non firma = punto fuori; unione).
+Controprove rosse: etichetta uguale al P2P, impronta ignorata, seme a un
+id Nostr (prima verde: tripla cintura, ora con prova diretta del
+giudice), commit tolto da stato e da seme, unione che non spegne. Nel
+browser (server di prova): chi entra da Telegram aggiunge una tratta
+firmando col seme; chi entra con Nostr (nsec salvata) la firma col suo
+profilo. La pubkey di coincurve (il VPS) e quella di `schnorr_puro` (la
+CI) provate uguali su 20 chiavi in un venv a parte. NON PROVATO: bunker
+e estensione dal vivo.

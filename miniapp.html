@@ -6126,11 +6126,25 @@
      richiesta (aperto solo a chi non ne ha ancora una). */
   .brum-eroe{position:relative;overflow:hidden;border-radius:22px;margin:4px 0 12px;
     padding:18px 18px 0;color:#fff;background:linear-gradient(160deg,#3B4247 0%,#23282C 70%)}
+  /* LA FOTO IN TESTA (14 dic 2026, Andrea: «prova a farmela»): la strada
+     al tramonto fatta con Flow dietro al titolo, velata in alto perche' il
+     titolo si legga, e la strada disegnata che corre sotto */
+  .brum-eroe.foto{min-height:320px;display:flex;flex-direction:column;background:#2B3034}
+  /* la foto finisce dove comincia la strada disegnata (53 px): cosi'
+     l'auto coi pacchi sul tetto resta intera e non le passa sopra */
+  .brum-eroe.foto::before{content:'';position:absolute;left:0;right:0;top:0;bottom:53px;pointer-events:none;
+    background:linear-gradient(180deg,rgba(20,16,12,.62) 0%,rgba(20,16,12,.18) 40%,rgba(20,16,12,0) 60%),
+      url('/assets/sezioni/brum-eroe.webp') 70% 100%/cover no-repeat}
+  .brum-eroe.foto>*{position:relative}
+  .brum-eroe.foto h4{font-size:32px;text-shadow:0 2px 14px rgba(0,0,0,.45)}
+  .brum-eroe.foto p{text-shadow:0 1px 8px rgba(0,0,0,.5)}
+  .brum-eroe.foto .brum-strada{margin-top:auto}
   .brum-eroe h4{margin:0;font-family:'Baloo 2',system-ui,sans-serif;font-weight:800;font-size:28px;line-height:1.05}
   .sicu .brum-eroe p{margin:6px 0 0;font-size:14px;line-height:1.4;color:rgba(255,255,255,.85);max-width:32ch}
-  .brum-pill{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px;border-radius:999px;
-    font-size:12px;font-weight:700;background:rgba(255,255,255,.14);color:#fff}
-  .brum-pill code{font:inherit;font-family:ui-monospace,monospace;font-weight:600;opacity:.8}
+  /* con chi si firma (14 dic 2026, «la chiave e' l'account»): sotto la
+     foto e non sopra, dove copriva i pacchi sul tetto */
+  .brum-firma{margin:-4px 0 12px;text-align:center;font-size:12.5px;font-weight:700;color:#8A7560}
+  .brum-firma code{font-family:ui-monospace,monospace;font-weight:600}
   .brum-strada{position:relative;height:50px;margin:16px -18px 0;background:#2B3034;border-top:3px solid #4B5359}
   .brum-strada::before{content:'';position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;
     background:repeating-linear-gradient(90deg,#FFC44D 0 26px,transparent 26px 50px);animation:brumCorre 1.2s linear infinite}
@@ -101438,7 +101452,10 @@ const NIP46_GRAZIA_MS = 2500;
 /* ...PIU' IL 10050 (5 dic 2026, avvisi-nostr-semplici): «🟣 Imposta per
    me» firma la lista dei relay dei messaggi. Una sessione di prima lo
    chiede al momento, o rifiuta: il rifiuto e' «Non ci sono riuscito». */
-const NIP46_PERMESSI = 'sign_event:22242,sign_event:30402,sign_event:30078,sign_event:5,sign_event:10050,nip44_encrypt,nip44_decrypt';
+/* ...PIU' ₿RUM ₿RUM (14 dic 2026, «la chiave e' l'account»): chi entra
+   con Nostr firma col suo profilo la tratta (30770), i passaggi di mano
+   (7770) e il ritiro (7771). Una sessione di prima li chiede al momento. */
+const NIP46_PERMESSI = 'sign_event:22242,sign_event:30402,sign_event:30078,sign_event:5,sign_event:10050,sign_event:30770,sign_event:7770,sign_event:7771,nip44_encrypt,nip44_decrypt';
 
 /* I TEMPI DELL'UMANO (10 ott 2026, dal campo: due utenti in due giorni
    fuori dalla porta, uno col bunker e uno con Clave su iPhone). Dall'altra
@@ -153596,17 +153613,21 @@ function aspettaChiusuraInvitoP2P(){
    le tratte, i pacchi), il riquadro nell'ordine di chi vende («Spedisci
    con ₿rum ₿rum», l'etichetta, il primo passaggio) e quello di chi
    compra (dove sta il pacco, «✍️ Ritira con la firma»).
-   LA CHIAVE ₿RUM NASCE QUI DENTRO dalle dodici parole del wallet (un
-   ramo suo, m/44'/1237'/1000'/0/0): al server va solo la pubkey, e ogni
-   passaggio di mano e' un evento Nostr firmato qui (regola ferrea 2).
+   SI FIRMA CON L'ACCOUNT (14 dic 2026, Andrea: «la chiave brum brum non
+   deve esistere, è l'account barattolo»): chi entra con Nostr firma col
+   SUO profilo, col firmatario del login (nsec salvata, bunker,
+   estensione); chi entra da Telegram con la chiave dell'account, il cui
+   seme arriva da `/api/brum/seme` (la strada del profilo P2P, con
+   un'etichetta sua). Ogni passaggio di mano e' un evento Nostr firmato
+   QUI, e la nsec di nessuno va al server (regola ferrea 2).
    IL POSTO NEL FILE E' VOLUTO: sta PRIMA di `spegniLinkDaUrl` e della
    chiamata di `navMotore()` al caricamento, che alza anche
    `brumUrlAperto`. Messo dopo, una pagina ricordata ricaricata moriva
    su «Cannot access 'brumUrlAperto' before initialization» e il resto
    dello script non partiva piu' (visto nelle schermate del cantiere). */
 let brumStato = null, brumOrdineVista = null;
-let brumChiaveCache = null;           // {conto, sk, pub}
-const BRUM_KIND = {chiave: 27770, tratta: 30770, passaggio: 7770, ritiro: 7771};
+let brumSemeCache = null;             // {conto, sk}: solo in memoria
+const BRUM_KIND = {tratta: 30770, passaggio: 7770, ritiro: 7771};
 const BRUM_MISURE_TESTO = {piccolo: 'Piccolo (busta, scatola da scarpe)',
                            medio: 'Medio (sta in uno zaino)',
                            grande: 'Grande (serve il bagagliaio)'};
@@ -153627,34 +153648,57 @@ async function brumApi(percorso, corpo){
   return d;
 }
 
-/* La chiave ₿rum di QUESTO conto: dalle dodici parole, un ramo solo suo.
-   Si tiene in memoria per il conto aperto e basta (mai nel localStorage:
-   le parole ci sono gia', e la chiave si rifa' in un attimo). */
-async function brumChiaveLocale(){
-  if (brumChiaveCache && brumChiaveCache.conto === myTgId) return brumChiaveCache;
-  const B = await caricaBitcoin();
+/* La chiave dell'ACCOUNT di chi entra da Telegram: il seme lo da' il
+   server (solo il proprio, la rotta non ha corpo) e si tiene in memoria
+   per il conto aperto e basta, mai nel localStorage. Prima di usarlo si
+   ricontrolla che faccia la pubkey che il server si aspetta. */
+async function brumSkConto(){
+  if (brumSemeCache && brumSemeCache.conto === myTgId) return brumSemeCache.sk;
+  const d = await brumApi('/brum/seme', {});
   await caricaNostrTools();
-  const parole = await onchainSemeAssicurato();
-  const nodo = B.HDKey.fromMasterSeed(B.mnemonicToSeedSync(parole, ''))
-    .derive("m/44'/1237'/1000'/0/0");
-  const sk = nodo.privateKey;
-  brumChiaveCache = {conto: myTgId, sk, pub: NostrTools.getPublicKey(sk)};
-  return brumChiaveCache;
+  const NT = window.NostrTools;
+  if (!FORMA_HEX64.test(d.seme || '')) throw new Error('Non riesco a firmare adesso: riprova');
+  const sk = NT.utils.hexToBytes(d.seme);
+  if (NT.getPublicKey(sk) !== d.chiave) throw new Error('Non riesco a firmare adesso: riprova');
+  brumSemeCache = {conto: myTgId, sk};
+  return sk;
+}
+
+/* Chi entra con Nostr firma col SUO profilo: il firmatario automatico
+   (nsec salvata, bunker, estensione), o il foglio della chiave se in
+   questo browser non ce n'e' uno. La firma deve essere del profilo
+   dell'account, e si ricontrolla qui. */
+async function brumFirmaNostr(bozza){
+  await caricaNostrTools();
+  const NT = window.NostrTools, mia = await pubAccount();
+  const conFirmatario = async (f, chiudi) => {
+    try {
+      const ev = await f.firma(bozza);
+      if (!ev || String(ev.pubkey || '').toLowerCase() !== mia || !NT.verifyEvent(ev))
+        throw new Error('La firma non è del tuo profilo Nostr');
+      return ev;
+    } finally { if (chiudi) { try { f.chiudi(); } catch(e){} } }
+  };
+  let auto = null;
+  try { auto = await firmatarioAutomatico(); } catch(e){ auto = null; }
+  if (auto) return conFirmatario(auto.f, auto.chiudi);
+  return new Promise((ok, ko) => {
+    apriNostrSheet(async f => {
+      closeSheet();
+      try { await ricordaNsecSeMia(f); ok(await conFirmatario(f, false)); }
+      catch(e){ ko(e); }
+    });
+    el('nostrSheetSub').innerHTML = 'Serve la firma del tuo profilo Nostr per ₿rum ₿rum. '
+      + 'La chiave privata <b>non viene mai inviata</b> a nessuno.';
+  });
 }
 
 async function brumFirma(kind, tags, content){
-  const {sk} = await brumChiaveLocale();
-  return NostrTools.finalizeEvent({kind, created_at: Math.floor(Date.now() / 1000),
-                                   tags, content: content || ''}, sk);
-}
-
-/* La registra se il server non ce l'ha (o ne ha un'altra): una volta */
-async function brumAssicuraChiave(chiaveServer){
-  const {pub} = await brumChiaveLocale();
-  if (chiaveServer === pub) return pub;
-  const ev = await brumFirma(BRUM_KIND.chiave,
-    [['brum', 'chiave'], ['tg', String(myTgId)]], 'Barattolo ₿rum ₿rum');
-  return (await brumApi('/brum/chiave', {evento: ev})).chiave;
+  const bozza = {kind, created_at: Math.floor(Date.now() / 1000),
+                 tags, content: content || ''};
+  if (soloNostr()) return brumFirmaNostr(bozza);
+  const sk = await brumSkConto();
+  return window.NostrTools.finalizeEvent(bozza, sk);
 }
 
 function vestiBrum(){
@@ -153740,18 +153784,15 @@ function brumApriModulo(b){
 function brumDisegna(){
   const box = el('brumCorpo'), st = brumStato;
   if (!box || !st) return;
-  let h = `<div class="brum-eroe"><h4>Guida. Consegna. Incassa.</h4>
+  let h = `<div class="brum-eroe foto"><h4>Guida. Consegna. Incassa.</h4>
     <p>Porta i pacchi di Barattolo sulle strade che fai già, e guadagna sats.</p>
-    ${st.chiave ? `<span class="brum-pill">🔑 Chiave attiva · <code>${esc(st.chiave.slice(0, 8))}…</code></span>` : ''}
     <div class="brum-strada" aria-hidden="true"><span class="brum-auto">🚗</span></div></div>
+    ${st.chiave ? `<div class="brum-firma">${st.nostr ? `✍️ Firmi col tuo profilo Nostr · <code>${esc(brumNpubCorta(st.chiave))}</code>` : '✍️ Firmi col tuo account Barattolo'}</div>` : ''}
     <div class="brum-passi"><div><b>🛣</b>Dichiari le strade che fai</div>
       <div><b>🤝</b>Prendi e lasci i pacchi firmando</div>
       <div><b>⚡</b>Ti arriva la tua parte in sats</div></div>`;
-  if (!st.chiave) {
-    h += `<div class="brum-card"><div class="brum-testa"><b>🔑 La tua chiave ₿rum ₿rum</b></div>
-      <p class="hint">Nasce sul tuo telefono dalle tue 12 parole e firma ogni passaggio di mano. A Barattolo arriva solo la parte pubblica.</p>
-      <button type="button" class="btn orange" onclick="brumCreaChiave(this)">🔑 Crea la chiave</button></div>`;
-  }
+  if (!st.chiave)
+    h += `<div class="brum-avviso">Il tuo account non può firmare adesso: riprova più tardi.</div>`;
   if (!st.ln_address)
     h += `<div class="brum-avviso">⚡ Scrivi il tuo <b>indirizzo Lightning</b> nel Profilo: lì arrivano la tua parte e le cauzioni, da sole.</div>`;
   if (st.incarichi.length)
@@ -153873,9 +153914,11 @@ async function brumGesto(btn, fn, poi){
   finally { if (btn && btn.isConnected) btn.disabled = false; }
 }
 
-function brumCreaChiave(btn){
-  brumGesto(btn, () => brumAssicuraChiave(brumStato?.chiave || ''),
-    async () => { toast('🔑 Chiave creata'); await renderBrum(); });
+/* PURA: la npub accorciata della fascia, «npub1abcd…wxyz» */
+function brumNpubCorta(hex){
+  let n = String(hex || '');
+  try { n = window.NostrTools.nip19.npubEncode(hex); } catch(e){}
+  return n.length > 20 ? n.slice(0, 10) + '…' + n.slice(-4) : n;
 }
 
 function brumAggiungiTratta(btn){
@@ -153888,7 +153931,6 @@ function brumAggiungiTratta(btn){
     const cent = el('brumCent').value.trim() === '' ? BRUM_CENTESIMI_KM
       : parseInt(el('brumCent').value.replace(/\D/g, ''), 10);
     if (!(cent >= 0 && cent <= 100)) throw new Error('Il minimo al km va da 0 a 100 centesimi');
-    await brumAssicuraChiave(brumStato?.chiave || '');
     const ev = await brumFirma(BRUM_KIND.tratta,
       [['d', `${nomi.da}>${nomi.a}`], ['da', nomi.da], ['a', nomi.a], ['cent_km', String(cent)]]);
     return brumApi('/brum/tratte', {
@@ -153903,10 +153945,7 @@ function brumTogli(id, btn){
 }
 
 function brumAccetta(id, btn){
-  brumGesto(btn, async () => {
-    await brumAssicuraChiave(brumStato?.chiave || '');
-    return brumApi(`/brum/salti/${id}/accetta`, {});
-  }, renderBrum);
+  brumGesto(btn, () => brumApi(`/brum/salti/${id}/accetta`, {}), renderBrum);
 }
 
 function brumCauzione(id, btn){
@@ -154037,9 +154076,6 @@ function brumOrdineHTML(o, v){
       h += `<button type="button" class="btn piano" onclick="brumAnnullaOrdine(${o.id}, this)">Annulla ₿rum ₿rum</button>`;
   }
   if (o.role === 'buyer') {
-    if (['cerca', 'partenza', 'in_viaggio', 'pronto'].includes(p.stato) && !p.chiave)
-      h += `<p class="hint">Il pacco si ritira firmando con la tua chiave ₿rum ₿rum: creala adesso, ci vuole un tocco.</p>
-        <button type="button" class="btn ghost" onclick="brumChiaveOrdine(this)">🔑 Crea la chiave</button>`;
     if (p.ritira)
       h += `<p class="hint">${p.ritira.punto ? `Il pacco ti aspetta da <b>${esc(p.ritira.punto.nome)}</b>, ${esc(p.ritira.punto.indirizzo)}${p.ritira.punto.orari ? ' (' + esc(p.ritira.punto.orari) + ')' : ''}.` : `Te lo porta <b>${esc(p.ritira.nome || 'il driver')}</b>${p.ritira.username ? ' (@' + esc(p.ritira.username) + ')' : ''}.`} Quando ce l'hai davanti, scrivi il codice che ti mostra e firma:</p>
         ${brumCampoCodice('brumSfidaIn')}
@@ -154091,20 +154127,8 @@ function brumAnnullaOrdine(oid, btn){
 function brumConsegnoOrdine(btn){
   const p = brumOrdineVista?.pacco;
   if (!p) return;
-  brumGesto(btn, async () => {
-    const st = await brumApi('/brum/stato').catch(() => ({chiave: ''}));
-    await brumAssicuraChiave(st.chiave || '');
-    return brumConsegnoFirma(p.codice, p.n_primo);
-  }, r => brumMostraCodice(el('brumCodOrdine'), r.codice_passaggio,
+  brumGesto(btn, () => brumConsegnoFirma(p.codice, p.n_primo), r => brumMostraCodice(el('brumCodOrdine'), r.codice_passaggio,
     `Fallo scrivere (o inquadrare) a ${esc(r.a.nome || 'chi lo porta')}: lo firma e il pacco parte.`, r.minuti));
-}
-
-function brumChiaveOrdine(btn){
-  const o = currentOrder;
-  brumGesto(btn, () => brumAssicuraChiave(''), async () => {
-    toast('🔑 Chiave creata');
-    if (o) await brumCaricaOrdine(o);
-  });
 }
 
 function brumRitira(btn){
