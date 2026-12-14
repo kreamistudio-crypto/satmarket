@@ -101541,3 +101541,29 @@ tiene gia' la guardia di `modifica_annuncio`). Schermate vere sull'app
 locale, chiaro e scuro. Da guardare: «Fino a 100 €» e' fisso in euro
 anche per chi guarda in sats; la pagina conta le case caricate (con
 «Mostra altri» non ancora toccato, il numero puo' crescere).
+## La GiftBox come un mercatino: chi te la vende, o la chiedi (14 dic 2026, cantiere giftbox-chi-vende; Andrea: «la grafica deve essere quella di giftbox che c'è già ora… se qualcuno la vende clicco chi me la può fornire, se invece nessuno la vende ancora chiederò un compenso per poter creare un ordine bitpost»)
+
+COSA. Solo client. Le carte della GiftBox restano col vestito dei buoni della
+sezione; in basso a destra dicono «N venditori» o «su richiesta». Il tocco apre
+la scheda della carta (testa «🎁 GiftBox», non più «Gift card Shoppy Code»):
+se ci sono annunci di gift card aperti che arrivano almeno al taglio più
+piccolo, la sezione «Chi te la vende» li elenca dal più conveniente per chi
+compra (commissione per te più bassa); il tocco su uno porta al modulo
+«compra» di quell'annuncio con la carta ancora scelta e «🔒 Compra in
+sicurezza» (`gbCompraDa`, «Cambia venditore» torna indietro). La richiesta
+col proprio compenso resta sotto, chiusa in «Nessuno ti va bene?». Se nessuno
+la vende, la richiesta («🎁 Chiedila») è l'unica strada, come prima.
+
+PERCHÉ COSÌ. Il server sapeva già fare tutto: `bitpost_offerta_compra`
+traduce la carta della GiftBox (`giftbox_traduci`) come `bitpost_crea`. Un
+annuncio vende carte Shoppy Code fino a un massimo, e il marchio lo ottiene
+Barattolo: quindi serve ogni carta il cui taglio minimo sta sotto quel
+massimo. Chi vende resta ANONIMO («Il più conveniente», «Venditore»): lo
+stato non dice chi ha pubblicato (`bitpost_offerta_per_chi`), e mostrarlo è
+una scelta da chiedere ad Andrea. Dal libro del P2P un annuncio riparte dalla
+vetrina (`gcCartaId` azzerato in `apriGiftCardP2P`), non dall'ultima carta.
+
+PROVATO. `prove_bitpost_gift_card` e `collaudo_bitpost_gift_card` verdi;
+sintassi del JS; schermate dal vivo col finto Bitpost: sezione con «2
+venditori», Amazon con due annunci, compra dal primo, e la richiesta quando
+gli annunci sono scaduti. Nessun errore JS.

@@ -6050,6 +6050,19 @@
   .gb-piu summary{cursor:pointer;font-weight:700}
   .gb-piu p{margin:6px 0;white-space:pre-line}
   .gb-art .gcf.gb-f{background:#fff}
+  /* chi te la vende (14 dic 2026): le righe degli annunci aperti, come le
+     varianti di un articolo; la prima e' la piu' conveniente */
+  .gb-vend{display:grid;gap:8px}
+  .gb-ven{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;
+    width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:14px;
+    padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
+  .gb-ven .gb-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
+    background:var(--sats-soft);font-size:18px}
+  .gb-ven small{display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+  .gb-ven .gb-pct{font-weight:800;white-space:nowrap}
+  .gb-ven:first-child{border-color:var(--sats)}
+  .gb-chiedi{margin-top:12px}
+  .gb-chiedi>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--sats-deep)}
   .gb-art .gcf.gb-f img{object-fit:contain;padding:6px}
   .gc-negozio{padding:4px 0 8px}
   .gc-negozio .card{display:block;width:100%;padding:0;border:2px solid transparent;
@@ -20749,7 +20762,7 @@ document.getElementById('cartello')?.remove();</script>
       <div class="foglio-testa">
         <button type="button" class="foglio-back" onclick="navIndietro()"
                 title="Torna indietro" aria-label="Torna indietro">&#10005;</button>
-        <h3 class="p2p-oc-tit">🎁 Gift card Shoppy Code</h3>
+        <h3 class="p2p-oc-tit" id="gcTitolo">🎁 Gift card Shoppy Code</h3>
         <span class="foglio-back vuoto" aria-hidden="true">&#10005;</span>
       </div>
       <div id="gcCorpo"></div>
@@ -154909,6 +154922,10 @@ function gcDisegna(){
     <button type="button" class="btn orange" onclick="go('p2p')">Vai al P2P</button>
     <div class="gc-titolo">I tuoi ordini</div>${gcListaHTML(gcStato.miei, false)}`;
   box.innerHTML = h;
+  /* una carta della GiftBox e' di Barattolo (14 dic 2026, Andrea: «risultano
+     di Barattolo»): la testa dice GiftBox, non Shoppy Code */
+  const tit = el('gcTitolo');
+  if (tit) tit.textContent = !gcAperto && gcModo && gcCartaAttuale()?.giftbox ? '🎁 GiftBox' : '🎁 Gift card Shoppy Code';
   if (gcAperto?.pagamento) disegnaQr(el('gcQr'), gcAperto.pagamento.destination);
   if (!gcAperto && gcModo) gcContoDetta();
 }
@@ -155070,6 +155087,7 @@ function apriGiftCardP2P(tipo, id, mio){
   gcModo = tipo === 'richiesta' ? 'prendi' : mio ? 'mia-offerta' : 'compra';
   gcModoId = Number(id);
   gcAperto = null;
+  gcCartaId = '';   // dal libro si riparte dalla vetrina, non dall'ultima carta della GiftBox
   go('giftcard');
 }
 
@@ -155092,6 +155110,53 @@ function gcDaNuovoP2P(){
   gcQuotaScelta = -1;
   gcCartaId = '';
   go('giftcard');
+}
+
+/* GLI ANNUNCI CHE POSSONO FORNIRE UNA CARTA DELLA GIFTBOX (14 dic 2026,
+   Andrea: «se qualcuno la vende clicco chi me la può fornire, se invece
+   nessuno la vende ancora chiederò un compenso per poter creare un ordine
+   bitpost»). Ogni annuncio di gift card vende carte Shoppy Code fino a un
+   massimo, e la carta del marchio la ottiene Barattolo: quindi un annuncio
+   serve una carta se il suo massimo arriva almeno al taglio piu' piccolo.
+   Prima chi lascia a te la commissione piu' bassa (il server li manda gia'
+   per quota crescente: qui si ordina di nuovo, a costo zero). */
+function gbAnnunciPer(carta){
+  if (!carta || !gcStato) return [];
+  const ora = Date.now() / 1000, tot = Number(gcStato.quota_totale || 0);
+  const minimo = Math.max(gcMinimo(), Number((carta.tagli || [])[0] || 0));
+  return (gcStato.offerte || [])
+    .filter(f => (!Number(f.scade) || Number(f.scade) > ora) && Number(f.massimo) >= minimo)
+    .sort((a, b) => (tot - Number(a.quota)) - (tot - Number(b.quota)) || Number(b.massimo) - Number(a.massimo));
+}
+
+/* la riga di un annuncio: chi vende resta anonimo (il server non lo dice,
+   per scelta: `bitpost_offerta_per_chi`), si vede quel che conta per chi
+   compra — fino a quanto arriva, la commissione per te, quanto resta */
+function gbVenditoriHTML(carta){
+  const tot = Number(gcStato.quota_totale || 0);
+  return '<div class="gb-vend">' + gbAnnunciPer(carta).map((f, i) =>
+    `<button type="button" class="gb-ven" onclick="gbCompraDa(${Number(f.id)})">
+      <span class="gb-av" aria-hidden="true">🎁</span>
+      <span><b>${i ? 'Venditore' : 'Il più conveniente'}</b>
+        <small>fino a ${esc(gcEuro(f.massimo))}${esc(gcScadeTesto({scade: f.scade, status: {id: 1}}))}</small></span>
+      <span class="gb-pct">+${esc(gcPct(tot - Number(f.quota)))}</span></button>`).join('') + '</div>';
+}
+
+/* il tocco su un venditore: il modulo «compra» di quell'annuncio, con la
+   carta della GiftBox ancora scelta (il server la traduce in carte Bitpost) */
+function gbCompraDa(id){
+  haptic();
+  gcModo = 'compra';
+  gcModoId = Number(id);
+  gcDisegna();
+}
+
+/* torna alla scelta del venditore, senza perdere carta e taglio */
+function gbAltriVenditori(){
+  haptic();
+  gcModo = 'chiedi';
+  gcModoId = 0;
+  gcDisegna();
 }
 
 /* IL TOCCO SU UNA CARTA DELLA GIFTBOX (13 dic 2026): apre la richiesta
@@ -155135,7 +155200,7 @@ async function disegnaGiftBoxSezione(){
         <div class="gct">${esc(tipo(c))}</div><div class="gcchip"></div>
         <div class="gcf gb-f"><img src="${esc(c.immagine)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div>
       <div class="gci"><b>${esc(c.titolo)}</b><div class="gcp">da ${esc(gcEuro(c.tagli[0]))} <small>in sats</small></div>
-        <div class="gcr"><span>🔒 Codice coperto</span><span>${c.tagli.length > 1 ? c.tagli.length + ' tagli' : ''}</span></div></div></div>`;
+        <div class="gcr"><span>🔒 Codice coperto</span><span>${(n => n ? n + (n === 1 ? ' venditore' : ' venditori') : 'su richiesta')(gbAnnunciPer(c).length)}</span></div></div></div>`;
   }).join('');
 }
 
@@ -155421,12 +155486,31 @@ function gcModuloHTML(){
   const via = '<button type="button" class="btn ghost" onclick="navIndietro()">Torna al P2P</button>';
   const sparito = '<p class="hint">Questo ordine non c\'è più: qualcuno l\'ha preso, o è scaduto.</p>' + via;
   let h = '';
+  const gb = gcCartaAttuale()?.giftbox ? gcCartaAttuale() : null;
+  const viaGb = '<button type="button" class="btn ghost" onclick="apriSezione(\'gift\')">Torna alla GiftBox</button>';
+  if (gcModo === 'chiedi' && gb) {
+    /* LA CARTA DELLA GIFTBOX (14 dic 2026): come un articolo del
+       mercatino. Se qualcuno la vende si sceglie da chi comprarla; se non
+       la vende nessuno si chiede, col proprio compenso, e l'ordine Bitpost
+       parte quando qualcuno la prende */
+    const annunci = gbAnnunciPer(gb);
+    const richiesta = sez('La tua parte della commissione (%)', gcSliderHTML('chi vende'))
+      + sez('Resta aperta', gcDurateHTML() + '<div class="hint">Se nessuno la prende entro questo tempo si annulla da sola.</div>')
+      + '<div id="gcConto"></div>'
+      + '<button type="button" class="btn orange" onclick="gcCrea(this)">🎁 Chiedila</button>';
+    h = sez('La carta', '<div id="gcNegozio">' + gcCarteHTML() + '</div>')
+      + (annunci.length
+        ? sez('Chi te la vende', gbVenditoriHTML(gb)
+            + '<div class="hint">Tocchi chi vuoi: paghi in sats on-chain nel deposito di garanzia, il codice arriva coperto dentro l\'ordine.</div>')
+          + '<details class="gb-chiedi"><summary>Nessuno ti va bene? Chiedila col tuo compenso</summary>' + richiesta + '</details>'
+        : '<p class="hint">Nessuno la vende ancora. <b>Chiedila col tuo compenso</b>: appena qualcuno la prende paghi in sats on-chain nel deposito di garanzia, e il codice arriva coperto dentro l\'ordine.</p>'
+          + richiesta);
+    return h + viaGb;
+  }
   if (gcModo === 'chiedi') {
     h = '<h4 class="gc-modo-tit">Vendi BTC, ricevi una gift card</h4>'
-      + (gcCartaAttuale()?.giftbox
-        ? `<p class="hint">Paghi in sats on-chain la carta <b>${esc(gcCartaAttuale().titolo)}</b>: il codice arriva coperto, lo scopri dentro l'ordine.</p>`
-        : '<p class="hint">Chiedi carte <b>Shoppy Code</b> pagando in sats on-chain: chi prende la tua richiesta le compra per te coi suoi euro.</p>')
-      + sez(gcCartaAttuale()?.giftbox ? 'La carta' : 'Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML() + '</div>')
+      + '<p class="hint">Chiedi carte <b>Shoppy Code</b> pagando in sats on-chain: chi prende la tua richiesta le compra per te coi suoi euro.</p>'
+      + sez('Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML() + '</div>')
       + sez('La tua parte della commissione (%)', gcSliderHTML('chi vende'))
       + sez('Resta aperta', gcDurateHTML() + '<div class="hint">Se nessuno la prende entro questo tempo si annulla da sola.</div>')
       + '<div id="gcConto"></div>'
@@ -155443,7 +155527,15 @@ function gcModuloHTML(){
       + '<button type="button" class="btn orange" onclick="gcPubblicaOfferta(this)">🎁 Pubblica l\'annuncio</button>';
   } else if (gcModo === 'compra') {
     const f = (gcStato.offerte || []).find(x => x.id === gcModoId);
-    if (!f) return sparito;
+    if (!f) return gb ? '<p class="hint">Questo venditore non c\'è più: qualcuno l\'ha preso, o è scaduto.</p>'
+      + '<button type="button" class="btn ghost" onclick="gbAltriVenditori()">Vedi gli altri</button>' + viaGb : sparito;
+    if (gb) {
+      /* dalla GiftBox: stessa scheda, il venditore scelto e il conto */
+      return sez('La carta', '<div id="gcNegozio">' + gcCarteHTML(f.massimo) + '</div>')
+        + `<p class="hint">Te la procura chi vende, fino a ${esc(gcEuro(f.massimo))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}. <button type="button" class="gb-cambia" onclick="gbAltriVenditori()">Cambia venditore</button></p>`
+        + '<div id="gcConto"></div>'
+        + `<button type="button" class="btn orange" onclick="gcCompraOfferta(${Number(f.id)}, this)">🔒 Compra in sicurezza</button>` + viaGb;
+    }
     h = '<h4 class="gc-modo-tit">Vendi BTC, ricevi una gift card</h4>'
       + `<p class="hint">Chi vende ti compra carte <b>Shoppy Code</b> fino a ${esc(gcEuro(f.massimo))}${gcScadeTesto({scade: f.scade, status: {id: 1}})}.</p>`
       + sez('Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML(f.massimo) + '</div>')
