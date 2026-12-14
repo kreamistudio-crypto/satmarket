@@ -47362,8 +47362,9 @@ def prove_sezione_link():
     _fc = _cmini[_cmini.index("async function condividiSezione(){"):]
     _fc = _fc[:_fc.index("\n}\n") + 2]
     prova("...il client: shareMessage solo da 8.0, la foto sul sito, e ripiega sempre sul link",
-          [True, True, True],
+          [True, True, True, True],
           ["typeof tg.shareMessage === 'function' && tg.isVersionAtLeast?.('8.0')" in _fc,
+           "AbortSignal.timeout(4000)" in _fc,
            "SEZ_FOTO[k] instanceof File" in _fc and "preparaFotoSezione(k);" in _cmini,
            _fc.rstrip().endswith("return condividiLink(link, testo, nome);\n}")])
     # --- l'anteprima del link: una foto per sezione (14 dic 2026) ----

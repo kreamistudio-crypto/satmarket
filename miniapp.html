@@ -62440,8 +62440,11 @@ async function condividiSezione(){
   if (tg?.initData && typeof tg.shareMessage === 'function' && tg.isVersionAtLeast?.('8.0')) {
     haptic();
     try {
+      /* (revisione della promozione) al piu' 4 secondi: con Telegram
+         lento il tasto non deve sembrare morto, si manda il link */
       const r = await fetch(`${API_BASE}/sezione/${k}/condividi`,
-        {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
+        {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()},
+         signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined});
       const id = r.ok ? (await r.json()).id : '';
       if (id) { tg.shareMessage(id); return; }
     } catch (e) {}
