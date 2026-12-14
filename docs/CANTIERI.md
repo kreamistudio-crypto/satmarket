@@ -101254,3 +101254,10 @@ Collaudi vicini verdi: offerta_carrello, quantita_servizi,
 chat_mercatino, annullo_venditore, solo_locker. RESTA: la conferma
 «Tornato com'era» del client dice «meno la tua parte» anche sul prestito
 disputato (il server rende intero); testi nuovi solo per i moderatori.
+
+CURA DEL COLLAUDO DEL CANALE (14 dic 2026, dalla CI della promozione).
+`collaudo_canale_admin` era rosso su main (a7f31083): `_comando_nel_gruppo`
+ha imparato /gruppo (gli ordini di gruppo) e il banco, che monta i comandi
+finti uno per uno, non aveva `comando_gruppo` (NameError). Aggiunto il
+comando finto; il codice dell'app non si tocca. Senza la riga il collaudo
+e' rosso, con la riga verde.
