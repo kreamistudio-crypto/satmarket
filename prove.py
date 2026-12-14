@@ -223126,6 +223126,16 @@ def prove_premio_da_vendi():
     # ...e l'affitto si spegne PRIMA che il form si svuoti: sennò togliere
     # le notti rispunta il servizio e il prossimo annuncio nasce servizio
     _pub = pezzo_js(mini, "async function publish(){", "\n}\n")
+    # (14 dic 2026, Andrea) i giorni chiusi gia' nel modulo: la riga, il
+    # calendario col «✓ Fatto», e la casa che porta nel payload anche il
+    # «subito» e i giorni chiusi (prima consegnaPayload li perdeva)
+    _cp = pezzo_js(mini, "function consegnaPayload(){", "\n}\n")
+    prova("i giorni chiusi gia' in Vendi: riga, calendario col «Fatto», e la casa "
+          "che li porta nel payload col «subito»", (True, True, True, True),
+          ('id="sellBnbChiusiBtn"' in vv and "onclick=\"apriChiusiVendi()\"" in vv,
+           'onclick="fattoChiusiVendi()">✓ Fatto</button>' in mini,
+           "bnb_subito: !!bnb_subito," in _cp and "...(bnb_chiusi ? {bnb_chiusi} : {})" in _cp,
+           "...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {})" in mini))
     prova("dopo una casa pubblicata il prossimo annuncio non nasce servizio", True,
           "if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';" in _pub
           and _pub.index("if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';")

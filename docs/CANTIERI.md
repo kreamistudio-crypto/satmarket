@@ -101931,6 +101931,27 @@ Seconda revisione: dopo una casa pubblicata il form successivo nasceva servizio,
 form si svuoti. Nel browser: moderatore con le notti, moderatore senza, utente 111 → dopo, il form
 è «Metti in vendita», Elettronica, servizio spento (prima della cura: servizio acceso).
 
+GIORNI CHIUSI GIÀ IN VENDI E ICONA NUOVA (14 dic sera). Andrea: «se devo pubblicarlo non posso
+inserirle già lì, la disponibilità?». Sotto «Si prenota a notti» una riga «📅 Giorni in cui la casa
+non c'è» col tasto «📅 Scegli i giorni chiusi», che apre LO STESSO foglio del calendario della
+scheda (`apriChiusiVendi`, `bnbCal.vendi`) con «✓ Fatto» al posto del salvataggio: le scelte restano
+nel modulo (`bnbChiusiVendi`, null = non toccati) e partono con l'annuncio (`bnb_chiusi`). Server:
+`pubblica` le legge con `bnb_chiusi_da_payload` PRIMA della prima scrittura (un no non lascia un
+annuncio a metà) e le scrive con le notti; `modifica_annuncio` le tocca solo se il payload ne parla
+(senza la chiave restano quelle della scheda); `bnb_togli_se_chiuse` toglie anche questa chiave.
+In Modifica il foglio legge il calendario vero (notti prese che non si chiudono). Testi approvati da
+Andrea 14 dic 20:34 («vanno bene i testi»); tolta la frase «I giorni … li segni dal calendario,
+nella scheda». TROVATO STRADA FACENDO, curato perché difetto mio dell'8b9d49a: `consegnaPayload`
+perdeva `bnb_subito`, quindi «⚡ Prenoti subito» spuntato nel modulo non arrivava mai al server
+(le prove lo provavano solo lato server). Ora la casa porta notti, ospiti, subito e giorni chiusi.
+ICONA: Andrea boccia la casetta di montagna («mi sa di una casa dei film horror»); 3 prove Flow
+(Nano Banana 3, sfondo trasparente, progetto «dic 14 - 20:28»): casale, cottage, casa al mare;
+sceglie la CASA AL MARE (bianca, persiane azzurre, bouganville, limone). Bordo trasparente a
+426x321 per stare sotto il tetto dell'inchiostro (1,33x da sola), og rifatta con `og_categorie.py`.
+Collaudo prenotazioni sezione 16 (nascono con la casa, lista storta = no senza mezzo annuncio,
+modifica che non ne parla / che le manda / storta, solo moderatori); controprove 3, 1 e 1 rosse.
+Giro vero nel browser: moderatore, 3 notti chiuse dal modulo, pubblica → `bnb_chiusi` scritto.
+
 
 ## I video di YouTube della descrizione si guardano dentro (14 dic 2026, cantiere video-youtube; AndreAI: «i link di youtube inseriti nella descrizione devono essere embedded e quindi essere visti direttamente dentro barattolo»)
 COSA. Sotto la descrizione di un annuncio, per ogni link YouTube già ammesso dal giudice dei link (`link_descrizione`) che è un VIDEO, un riquadro 16:9 nostro col play rosso e «▶️ Guarda il video qui»; al tocco il bottone lascia il posto all'iframe di `https://www.youtube-nocookie.com/embed/ID?autoplay=1&playsinline=1&rel=0`. Il link nel testo resta toccabile come prima (uscita con conferma).

@@ -21925,7 +21925,14 @@ document.getElementById('cartello')?.remove();</script>
           <div class="sats-input"><input id="sellBnbNotti" type="number" inputmode="numeric" min="1" max="90" placeholder="1"><span class="suffix" style="pointer-events:none">notti minimo</span></div>
           <div class="sats-input" style="margin-top:8px"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2"><span class="suffix" style="pointer-events:none">ospiti al massimo</span></div>
           <label class="cons-riga" style="margin-top:8px"><input type="checkbox" id="sellBnbSubito"> <span><span class="cons-ico" aria-hidden="true">⚡</span>Prenoti subito<span class="cons-sub">chi sceglie date libere paga subito, senza aspettare il tuo sì</span></span></label>
-          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b>a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza. I giorni in cui la casa è chiusa li segni dal calendario, nella scheda dell'annuncio.</div>
+          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b>a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza.</div>
+          <!-- I GIORNI CHIUSI GIA' IN VENDI (14 dic 2026, Andrea: «se devo
+               pubblicarlo non posso inserirle già lì, la disponibilità?»):
+               lo stesso calendario della scheda, che qui tiene le scelte nel
+               modulo e le manda con l'annuncio (bnbCampi) -->
+          <label style="margin-top:12px">📅 Giorni in cui la casa non c'è</label>
+          <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Di serie le notti dei prossimi 12 mesi sono tutte libere. Tocca quelle in cui non affitti.</div>
+          <button type="button" class="btn ghost" id="sellBnbChiusiBtn" style="margin-top:8px" onclick="apriChiusiVendi()">📅 Scegli i giorni chiusi</button>
         </div></div>
       <div class="field" id="sellConsegnaField"><label>Consegna — spunta le opzioni che offri</label>
         <label class="cons-riga"><input type="checkbox" id="sellConsSped" onchange="aggiornaConsegnaForm()"> <span><span class="cons-ico" aria-hidden="true">🚚</span>Spedizione</span></label>
@@ -52763,8 +52770,11 @@ function renderCalendarioBnb(){
     box.innerHTML = testa + `
       <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g chiusa">1</span> chiusa <span class="bnb-g presa">1</span> prenotata</div>
       <div class="hint">Tocca le notti in cui la casa <b>non c'è</b>: nessuno potrà chiederle. Le notti già prenotate restano come sono.</div>
-      <button class="btn orange" onclick="salvaChiusiBnb(this)">💾 Salva i giorni chiusi</button>
-      <button class="btn ghost" onclick="navIndietro()">Chiudi</button>`;
+      ${c.vendi
+        ? `<button class="btn orange" onclick="fattoChiusiVendi()">✓ Fatto</button>
+      <button class="btn ghost" onclick="navIndietro()">Annulla</button>`
+        : `<button class="btn orange" onclick="salvaChiusiBnb(this)">💾 Salva i giorni chiusi</button>
+      <button class="btn ghost" onclick="navIndietro()">Chiudi</button>`}`;
     return;
   }
   let riepilogo = '<div class="hint">Tocca il giorno di <b>arrivo</b>, poi quello di <b>partenza</b>.</div>';
@@ -81415,7 +81425,10 @@ function bnbCampi(){
   const o = parseInt(el('sellBnbOspiti')?.value, 10) || 2;
   return {bnb_notti_min: Math.max(1, Math.min(90, n)),
           bnb_ospiti_max: Math.max(1, Math.min(30, o)),
-          bnb_subito: !!el('sellBnbSubito')?.checked};
+          bnb_subito: !!el('sellBnbSubito')?.checked,
+          /* i giorni chiusi solo se toccati nel modulo: in Modifica,
+             senza, restano quelli del calendario della scheda */
+          ...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {})};
 }
 /* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
 function impostaBnbForm(notti, ospiti, subito){
@@ -81423,6 +81436,50 @@ function impostaBnbForm(notti, ospiti, subito){
   if (el('sellBnbSubito')) el('sellBnbSubito').checked = !!subito;
   if (el('sellBnbNotti')) el('sellBnbNotti').value = notti || '';
   if (el('sellBnbOspiti')) el('sellBnbOspiti').value = ospiti || '';
+  bnbChiusiVendi = null; vestiChiusiVendi();
+}
+/* I GIORNI CHIUSI GIA' IN VENDI (14 dic 2026): null = non toccati (il
+   modulo non ne parla), un Set = quelli scelti col calendario qui. */
+var bnbChiusiVendi = null;
+function vestiChiusiVendi(){
+  const b = el('sellBnbChiusiBtn'); if (!b) return;
+  const n = bnbChiusiVendi ? bnbChiusiVendi.size : 0;
+  b.textContent = n ? `📅 ${bnbNotteN(n)} chius${n === 1 ? 'a' : 'e'} · Cambia`
+                    : '📅 Scegli i giorni chiusi';
+}
+/* Lo stesso foglio del calendario della scheda, con chi affitta al
+   timone: in Modifica legge le notti gia' prenotate (che non si
+   chiudono), in un annuncio nuovo parte tutto libero, oggi di Roma. */
+async function apriChiusiVendi(){
+  haptic();
+  const oggi = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Rome'}).format(new Date());
+  const libero = {oggi, ultimo: bnbS(bnbG(oggi) + 365), occupate: [], chiusi: [], attivo: true};
+  bnbCal = {id: editandoId || 0, l: null, host: true, vendi: true, dati: null, mese: 0,
+            arrivo: '', partenza: '', ospiti: 1, nota: '',
+            chiusi: new Set(bnbChiusiVendi || []), errore: ''};
+  el('bnbTitolo').textContent = "📅 Giorni in cui la casa non c'è";
+  el('bnbCorpo').innerHTML = '<div class="hint">Carico il calendario…</div>';
+  el('sheetBg').classList.add('open');
+  el('bnbSheet').classList.add('open');
+  const c = bnbCal;
+  let d = libero;
+  if (editandoId) {
+    try {
+      const v = await bnbChiedi(`${editandoId}/calendario`);
+      if (v && v.oggi) { d = v; if (!bnbChiusiVendi) c.chiusi = new Set(v.chiusi || []); }
+    } catch (e) {}
+  }
+  if (bnbCal !== c) return;
+  c.dati = d;
+  renderCalendarioBnb();
+}
+function fattoChiusiVendi(){
+  haptic();
+  const c = bnbCal; if (!c || !c.vendi) return;
+  bnbChiusiVendi = new Set(c.chiusi);
+  bnbCal = null;
+  vestiChiusiVendi();
+  navIndietro();
 }
 /* Chiamata dalla sottocategoria e dalla categoria: se la casella
    appare o sparisce, la consegna si ridisegna (una volta sola: al
@@ -82475,12 +82532,16 @@ function aggiornaCondizioneForm(){
 function consegnaPayload(){
   const {consegna, anche_digitale, servizio_dove,
          durata_min, servizio_limite_ordine,
-         bnb_notti_min, bnb_ospiti_max} = consegnaForm();
-  /* la casa porta le sue due regole; la casella visibile e spenta dice
-     0, cosi' in modifica una casa torna un servizio qualunque */
+         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi} = consegnaForm();
+  /* la casa porta le sue regole; la casella visibile e spenta dice
+     0, cosi' in modifica una casa torna un servizio qualunque.
+     (14 dic 2026) Anche «⚡ Prenoti subito» e i giorni chiusi del
+     modulo: prima qui si perdevano per strada, e la casella del
+     «subito» non arrivava mai al server */
   if (consegna==='servizio' && bnb_notti_min)
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
-            bnb_notti_min, bnb_ospiti_max};
+            bnb_notti_min, bnb_ospiti_max, bnb_subito: !!bnb_subito,
+            ...(bnb_chiusi ? {bnb_chiusi} : {})};
   if (consegna==='servizio' && bnbFormVisibile())
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
             bnb_notti_min: 0};

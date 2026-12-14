@@ -43245,6 +43245,16 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(400, "Una casa del B&B si prenota a notti: "
                                  "niente asta, varianti o estrazione. Per "
                                  "più stanze, un annuncio per stanza")
+    # (14 dic 2026, Andrea: «se devo pubblicarlo non posso inserirle già
+    # lì, la disponibilità?») i giorni chiusi scelti nel modulo Vendi
+    # nascono con la casa: letti QUI, prima della prima scrittura, cosi'
+    # un no (troppi giorni, lista storta) non lascia un annuncio a meta'
+    try:
+        chiusi_bnb = bnb_chiusi_da_payload(d["bnb_chiusi"], int(time.time())) \
+            if "bnb_chiusi" in d else ""
+    except HTTPException:
+        con.close()
+        raise
     con.execute(
         "INSERT INTO annunci(venditore_id,titolo,descrizione,categoria,"
         "sottocategoria,"
@@ -43292,9 +43302,9 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         d, consegna, categoria_valida(d.get("categoria")), sotto)
     if notti_bnb:
         con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=?, "
-                    "bnb_subito=? WHERE id=?",
+                    "bnb_subito=?, bnb_chiusi=? WHERE id=?",
                     (notti_bnb, ospiti_bnb, bnb_subito_da_payload(d, notti_bnb),
-                     annuncio_id))
+                     chiusi_bnb, annuncio_id))
     # le domande con un UPDATE a parte e non dentro l'INSERT da 36
     # colonne: stessa transazione (il commit e' sotto), diff piccolo
     if domande:
@@ -46178,6 +46188,10 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     bnb_categoria_dal_vecchio(d)
     bnb_togli_se_chiuse(d, user["id"])
     bnb_conserva(d, annuncio_id, user["id"])
+    # (14 dic 2026) i giorni chiusi dal modulo: letti prima di ogni
+    # scrittura, come le domande
+    bnb_chiusi_letti_modifica = bnb_chiusi_da_payload(
+        d["bnb_chiusi"], int(time.time())) if "bnb_chiusi" in d else ""
     valuta, prezzo_sats, prezzo_eur = await prezzo_da_payload(d)
     (consegna, sped_sats, sped_eur, punto_sats, punto_eur, punto_dich,
      extra_sats, extra_eur, taglia, anche_dig,
@@ -46567,6 +46581,12 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         if not bnb_ora[0] or "bnb_subito" in d:
             con.execute("UPDATE annunci SET bnb_subito=? WHERE id=?",
                         (bnb_subito_da_payload(d, bnb_ora[0]), annuncio_id))
+        # (14 dic 2026) i giorni chiusi dal modulo: solo se il form ne
+        # parla (chi ha toccato il calendario in Modifica), e su una casa.
+        # Senza la chiave restano quelli del calendario della scheda.
+        if bnb_ora[0] and "bnb_chiusi" in d:
+            con.execute("UPDATE annunci SET bnb_chiusi=? WHERE id=?",
+                        (bnb_chiusi_letti_modifica, annuncio_id))
     # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
     # parla (un client di ieri non lo cancella), e una consegna senza
     # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
@@ -63696,6 +63716,7 @@ def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
         d.pop("bnb_notti_min", None)
         d.pop("bnb_ospiti_max", None)
         d.pop("bnb_subito", None)
+        d.pop("bnb_chiusi", None)
 # L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
 # messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
 # una volta sola, a chi ha annunci attivi in «Case e soggiorni» (prima del

@@ -849,6 +849,50 @@ def main():
     finally:
         SRV.CASE_SCELTE_14_DIC = scelte_vere
 
+    # --- 16. i giorni chiusi gia' nel modulo Vendi (14 dic 2026) ---------
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    chi(666)
+    chiusi_q = lambda i: vero.execute("SELECT bnb_chiusi FROM annunci WHERE id=?",
+                                      (i,)).fetchone()[0]
+    n_annunci = lambda: vero.execute("SELECT COUNT(*) FROM annunci").fetchone()[0]
+    nuova = pubblica({**casa, "titolo": "Baita coi giorni chiusi",
+                      "bnb_chiusi": [g(9), g(3), g(3), "storto", g(800)]})["id"]
+    prova("pubblicando una casa coi giorni chiusi del modulo, nascono con lei "
+          "(in ordine, senza doppioni, solo quelli leggibili e dentro l'anno)",
+          ",".join([g(3), g(9)]), chiusi_q(nuova))
+    cal = esegui(SRV.bnb_calendario(nuova))
+    prova("...e il calendario li mostra a chi viene come non disponibili", True,
+          g(3) in (cal.get("chiusi") or []) or g(3) in (cal.get("occupate") or []))
+    prima = n_annunci()
+    alza("una lista storta (non una lista) e' un no, e non nasce niente a meta'",
+         lambda: pubblica({**casa, "titolo": "Casa storta", "bnb_chiusi": "tutti"}))
+    prova("...nessun annuncio in piu'", prima, n_annunci())
+    modifica(nuova, {**casa, "titolo": "Baita coi giorni chiusi, ritoccata"})
+    prova("una modifica che non parla dei giorni chiusi li lascia com'erano",
+          ",".join([g(3), g(9)]), chiusi_q(nuova))
+    modifica(nuova, {**casa, "titolo": "Baita coi giorni chiusi", "bnb_chiusi": [g(5)]})
+    prova("...e una che li manda li sostituisce", g(5), chiusi_q(nuova))
+    alza("...anche in modifica una lista storta e' un no",
+         lambda: modifica(nuova, {**casa, "bnb_chiusi": "tutti"}))
+    prova("...e non tocca niente", g(5), chiusi_q(nuova))
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = True
+    chi(777)
+    srv_ok = SRV.SERVIZI_ATTIVI
+    SRV.SERVIZI_ATTIVI = True
+    try:
+        chiusa = pubblica({**casa, "titolo": "Casa di chi non ha le prenotazioni",
+                           "bnb_chiusi": [g(4)]})["id"]
+        prova("a prenotazioni solo dei moderatori, chi non lo e' non scrive giorni chiusi",
+              (0, ""), tuple(vero.execute("SELECT bnb_notti_min, bnb_chiusi FROM annunci "
+                                          "WHERE id=?", (chiusa,)).fetchone()))
+        dd = {"bnb_notti_min": 2, "bnb_chiusi": [g(4)]}
+        SRV.bnb_togli_se_chiuse(dd, 777)
+        prova("...il giudice toglie anche la chiave dei giorni chiusi, non solo le notti",
+              {}, dd)
+    finally:
+        SRV.SERVIZI_ATTIVI = srv_ok
+        SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)
 
