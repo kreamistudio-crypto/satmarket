@@ -101482,3 +101482,18 @@ driver (un driver disonesto si terrebbe pacco e cauzione). Collaudo ₿rum
 rosse: statistica e sollecito senza la parte dei driver, perso
 rimborsato che paga chi vende, /brum senza il controllo admin, /brum
 con una parola qualunque.
+
+## La ₿ottega, seconda mano (14 dic 2026, cantiere barattoletto)
+
+Andrea 09:49: la barra scende di un filo (`top:-16px`), così sopra si
+vede il bordo della mensola; gli annunci della griglia NON sono più
+quelli del Market. `szCardBottega` li fa a foglietto di carta appeso
+alla lavagna con lo scotch (come i mestieri): foto incollata, prezzo
+su un cartellino arancio, titolo, stelle e città. Titolo «Tutti gli
+annunci» approvato da Andrea alle 09:59. Curate due rosse nate dalla
+fascia $₿aratto del mattino. `:has()` fuori dallo schermo largo non
+entra, quindi `html.con-ling`, messa da `renderLinguette`. La media
+query delle linguette da PC ora ha la gemella del telefono girato.
+Suite severa sul worktree: 35.754 verdi. 1 rossa locale («l'assistente
+del bot»: la chiave finta del config del worktree), 2 saltate
+nostr-tools.
