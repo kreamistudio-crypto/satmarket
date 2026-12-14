@@ -102306,3 +102306,7 @@ Due dettagli trovati dal revisore, curati prima della chiave a BitCare. (1) `woo
 ### Le prove di «Condividi con la foto»: due censimenti (14 dic 2026)
 
 Due censimenti dicevano ancora i conti di prima e la suite intera era rossa: `navigator.share(` sono due (il tubo e la foto della sezione, col link nel testo via `testoColLink`) e `_link_dentro_telegram` ha dieci chiamanti (il decimo è «Apri <sezione>»). Curati in prove.py, l'app non cambia.
+
+### Caccia a Tappo: trenta barattoli (14 dic 2026)
+
+La categoria «Case e soggiorni» è un barattolo in più sullo scaffale «Lo sportello», e `collaudo_caccia_a_tappo` contava ancora ventinove: CI rossa sulla promozione (sito fermo alla versione di prima). Curato solo il conto del collaudo, l'app non cambia. LEZIONE: una categoria nuova muove anche i conti del gioco.

@@ -129,7 +129,7 @@ def main():
           c.get(B).status_code in (401, 403))
     st = c.get(B, headers=COMPRA).json()
     prova("nessuna caccia finche' non si sceglie lo scaffale", None, st["caccia"])
-    prova("sei scaffali, ventinove barattoli, tutti spenti", (6, 29, 0),
+    prova("sei scaffali, trenta barattoli, tutti spenti", (6, 30, 0),
           (len(st["scaffali"]), st["barattoli_totale"], st["barattoli_accesi"]))
     prova("lo scaffale 1 ha tre annunci (il suo non conta), il 3 uno, il 4 nessuno",
           (3, 1, 0), tuple(st["scaffali"][i]["annunci"] for i in (0, 2, 3)))
