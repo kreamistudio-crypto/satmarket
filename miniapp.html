@@ -4409,6 +4409,9 @@
       #4A4A4A 0%,#262626 62%,#0B0B0B 100%)}
   .card-p2p .p2p-vt-fondo.p2p-vt-usdc{background:radial-gradient(120% 90% at 50% 38%,
       #5DA0EA 0%,#2775CA 62%,#123F75 100%)}
+  /* ...e Dash (14 dic 2026, cantiere dash): il suo blu */
+  .card-p2p .p2p-vt-fondo.p2p-vt-dash{background:radial-gradient(120% 90% at 50% 38%,
+      #4FB3F6 0%,#008DE4 62%,#00426E 100%)}
   .card-p2p-bz .p2p-vt-fondo{background:radial-gradient(120% 90% at 50% 40%,
       #22304A 0%,#131A26 70%)}
   .card-p2p .ph .p2p-vt-marchio{position:absolute;left:12%;top:36%;
@@ -63732,7 +63735,9 @@ const P2P_AVVISI_VALUTE = [['', 'Tutte'], ['EUR', 'Euro'], ['CHF', 'Franchi'], [
                            ['SOL', 'Solana'], ['BNB', 'BNB'], ['LTC', 'Litecoin'], ['TRX', 'Tron'],
                            ['DOGE', 'Dogecoin'], ['ZEC', 'Zcash'], ['USDC', 'USDC'],
                            /* (7 dic 2026 sera, ton-xrp-hype) */
-                           ['GRAM', 'Gram'], ['XRP', 'XRP'], ['HYPE', 'HYPE']];
+                           ['GRAM', 'Gram'], ['XRP', 'XRP'], ['HYPE', 'HYPE'],
+                           /* (14 dic 2026, cantiere dash) */
+                           ['DASH', 'Dash']];
 /* PURA: chi guarda la vede, questa chip della valuta? */
 function valutaAvvisiVistaP2P(c){
   if (c === 'USDT') return typeof usdtVistoP2P === 'function' && usdtVistoP2P();
@@ -63747,6 +63752,11 @@ function valutaAvvisiVistaP2P(c){
     return typeof coinVistoP2P === 'function' && coinVistoP2P()
       && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P()
       && typeof coinGxhVisteP2P === 'function' && coinGxhVisteP2P();
+  /* ...e Dash con la sua (14 dic 2026, cantiere dash) */
+  if (c === 'DASH')
+    return typeof coinVistoP2P === 'function' && coinVistoP2P()
+      && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P()
+      && typeof coinDashVisteP2P === 'function' && coinDashVisteP2P();
   return true;
 }
 /* IL METODO DI PAGAMENTO DEGLI AVVISI (18 nov 2026, cantiere vetrina-pulita;
@@ -94702,6 +94712,9 @@ let myP2PCoinNuove = false;
 /* ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype):
    `p2p_coin_gxh` di /api/me, la leva P2P_GRAM_XRP_HYPE_ATTIVO */
 let myP2PCoinGxh = false;
+/* ...e Dash (14 dic 2026, cantiere dash): `p2p_coin_dash` di /api/me, la
+   leva P2P_DASH_ATTIVO */
+let myP2PCoinDash = false;
 /* ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
    range-monete): `p2p_intervallo_monete` di /api/me, la leva
    P2P_INTERVALLO_MONETE (on-chain la porta la busta del libro on-chain) */
@@ -126626,7 +126639,9 @@ const P2P_METODI_USDT = P2P_RETI_USDT.map(r => r.metodo);
 function reteNuovaSpentaP2P(r){
   return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P())
     /* ...e GRAM, XRP e HYPE anche con la loro (7 dic 2026 sera, ton-xrp-hype) */
-    || !!(r && r.gxh) && !(typeof coinGxhVisteP2P === 'function' && coinGxhVisteP2P());
+    || !!(r && r.gxh) && !(typeof coinGxhVisteP2P === 'function' && coinGxhVisteP2P())
+    /* ...e Dash con la sua (14 dic 2026, cantiere dash) */
+    || !!(r && r.dash) && !(typeof coinDashVisteP2P === 'function' && coinDashVisteP2P());
 }
 /* le reti USDT che si offrono adesso: tutte, meno le nuove a leva spenta */
 function metodiUsdtVistiP2P(){
@@ -127254,11 +127269,13 @@ function reteIndirizzoP2P(testo){
      o t3 (gli schermati zs1… e u1…, e i TEX degli exchange, tex1…):
      `mweb` e `schermato`, fermati da `giudiceIndirizzoCoinP2P`. */
   if (/^(?:zs1|u1|tex1)[02-9ac-hj-np-z]{30,}$/i.test(s)) return {forma: 'zcash', valido: true, schermato: true};
-  if (/^[LMDA9][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(s) || /^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(s)) {
+  /* ...e Dash (14 dic 2026, cantiere dash): byte 76 (X…) e 16 (7…) */
+  if (/^[LMDA9X7][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(s) || /^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(s)) {
     const x = base58CheckP2P(s);
     const b = x ? x.byte : null;
     if (b && b.length === 25 && (b[0] === 48 || b[0] === 50)) return {forma: 'litecoin', valido: x.ok};
     if (b && b.length === 25 && (b[0] === 30 || b[0] === 22)) return {forma: 'dogecoin', valido: x.ok};
+    if (b && b.length === 25 && (b[0] === 76 || b[0] === 16)) return {forma: 'dash', valido: x.ok};
     if (b && b.length === 26 && b[0] === 0x1C && (b[1] === 0xB8 || b[1] === 0xBD)) return {forma: 'zcash', valido: x.ok};
   }
   if (/^(?:lq1|ex1|tlq1|tex1)[0-9a-z]{20,}$/i.test(s) || /^VJL[1-9A-HJ-NP-Za-km-z]{60,}$/.test(s))
@@ -127271,7 +127288,9 @@ const P2P_NOME_FORMA_USDT = {tron: 'Tron', evm: 'Ethereum', monero: 'Monero', so
   /* ...e le catene nate da bitcoin (7 dic 2026, cantiere p2p-reti-monete) */
   litecoin: 'Litecoin', dogecoin: 'Dogecoin', zcash: 'Zcash',
   /* (7 dic 2026 sera, ton-xrp-hype) */
-  ton: 'TON', xrp: 'XRP Ledger'};
+  ton: 'TON', xrp: 'XRP Ledger',
+  /* (14 dic 2026, cantiere dash) */
+  dash: 'Dash'};
 /* PURA: il giudice dell'indirizzo USDT di chi riceve, per la rete dello
    scambio (`r` = una voce di P2P_RETI_USDT). '' = va bene; sennò la
    frase da dire, che nomina la rete sbagliata e quella giusta. */
@@ -127461,6 +127480,13 @@ const P2P_RETI_COIN = [
   {coin: 'DOGE', chiave: 'doge', nome: 'Dogecoin', metodo: 'DOGE (Dogecoin)', forma: 'dogecoin', nuova: true,
    ph: 'D… (34 caratteri)', inizio: 'l\'indirizzo comincia con D, A o 9',
    esplora: 'https://blockchair.com/dogecoin', esploraNome: 'Blockchair', percorsoTx: '/transaction/', percorsoIndirizzo: '/address/'},
+  /* DASH (14 dic 2026, cantiere dash): nata da bitcoin come Dogecoin, su
+     Blockchair come lei. Il CoinJoin mischia prima dell'invio: l'invio a
+     chi vende resta in chiaro, nessuna porta chiusa. `dash` = dietro la
+     sua leva, P2P_DASH_ATTIVO (`coinDashVisteP2P`) */
+  {coin: 'DASH', chiave: 'dash', nome: 'Dash', metodo: 'DASH (Dash)', forma: 'dash', nuova: true, dash: true,
+   ph: 'X… o 7… (34 caratteri)', inizio: 'l\'indirizzo comincia con X o 7',
+   esplora: 'https://blockchair.com/dash', esploraNome: 'Blockchair', percorsoTx: '/transaction/', percorsoIndirizzo: '/address/'},
   {coin: 'ZEC', chiave: 'zec', nome: 'Zcash', metodo: 'ZEC (Zcash)', forma: 'zcash', nuova: true,
    ph: 't1… o t3… (35 caratteri)', inizio: 'l\'indirizzo trasparente, che comincia con t1 o t3',
    esplora: 'https://mainnet.zcashexplorer.app', esploraNome: 'Zcash Explorer', percorsoTx: '/transactions/', percorsoIndirizzo: '/address/'},
@@ -127537,6 +127563,11 @@ function coinNuoveVisteP2P(){
    INSIEME a quella delle nuove (`reteNuovaSpentaP2P`) */
 function coinGxhVisteP2P(){
   return typeof myP2PCoinGxh !== 'undefined' && !!myP2PCoinGxh;
+}
+/* ...e Dash (14 dic 2026, cantiere dash): la sua leva, INSIEME a quella
+   delle nuove (`reteNuovaSpentaP2P`) */
+function coinDashVisteP2P(){
+  return typeof myP2PCoinDash !== 'undefined' && !!myP2PCoinDash;
 }
 /* ═══ IL MEMO E IL TAG OBBLIGATORI, E HYPE SOLO SU HyperEVM (7 dic 2026
    sera, cantiere ton-xrp-hype; Andrea: TON «col controllo obbligatorio sul
@@ -127912,10 +127943,10 @@ function importoCoinP2P(euro, eurPerUno){
 /* ...con le monete nuove (7 dic 2026): le stesse chiavi di
    `P2P_COIN_GECKO` del server, che le legge da CoinGecko in una domanda */
 let cambioCoinP2P = {eth: 0, xmr: 0, usde: 0, sol: 0, bnb: 0, ltc: 0, trx: 0, doge: 0, zec: 0, usdc: 0,
-  gram: 0, xrp: 0, hype: 0};
+  gram: 0, xrp: 0, hype: 0, dash: 0};
 function impostaCambioCoinP2P(c){
   if (!c || typeof c !== 'object') return;
-  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc', 'gram', 'xrp', 'hype']) {
+  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc', 'gram', 'xrp', 'hype', 'dash']) {
     const v = Number(c[k]) || 0;
     cambioCoinP2P[k] = v > 0 ? v : 0;
   }
@@ -127965,7 +127996,7 @@ function qrCoinP2P(r, indirizzo, importo, memo){
   /* le catene nate da bitcoin, col loro schema e la cifra in monete
      intere (BIP 21, e ZIP 321 per Zcash); su Tron uno schema comune non
      c'e': l'indirizzo e basta, come per gli USDT (7 dic 2026) */
-  if (r.forma === 'litecoin' || r.forma === 'dogecoin' || r.forma === 'zcash')
+  if (r.forma === 'litecoin' || r.forma === 'dogecoin' || r.forma === 'zcash' || r.forma === 'dash')
     return r.forma + ':' + a + (q ? '?amount=' + q : '');
   if (r.forma === 'tron') return a;
   return 'monero:' + a + (q ? '?tx_amount=' + q : '');
@@ -128026,6 +128057,9 @@ P2P_LOGHI_COIN.usdc = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/s
 P2P_LOGHI_COIN.gram = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#0098EA"/><path fill="none" stroke="#FFF" stroke-width="2" stroke-linejoin="round" d="M10.2 9.5h11.6c1 0 1.6 1.1 1.1 1.9L16 23.5 9.1 11.4c-.5-.8.1-1.9 1.1-1.9zM16 9.5v14"/></svg>';
 P2P_LOGHI_COIN.xrp = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#23292F"/><path fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" d="M8.5 8.5l4.6 4.6a4.1 4.1 0 0 0 5.8 0l4.6-4.6M8.5 23.5l4.6-4.6a4.1 4.1 0 0 1 5.8 0l4.6 4.6"/></svg>';
 P2P_LOGHI_COIN.hype = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#072723"/><path fill="#97FCE4" d="M24.5 15.6c0 5-3.1 6.8-4.9 5.4-1.6-1.2-2.1-3.7-3.6-3.9-1.9-.3-2 2.4-4.4 2.4-2.7 0-4.1-3.9-4.1-6.6 0-2.7.8-5 3.3-5 2.8 0 3 4.4 5.6 4.5 2.5.1 2.6-4.9 5-4.9 1.8 0 3.1 2.6 3.1 8.1z"/></svg>';
+/* ...e DASH (14 dic 2026, cantiere dash): la D in corsa col trattino, bianca
+   sul blu di Dash */
+P2P_LOGHI_COIN.dash = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#008DE4"/><path fill="#FFF" d="M7.4 14.5h7.1l-.8 2.4H6.6zM24.9 11.2c-.4-1-1.2-1.5-2.5-1.5H10.9l-.9 2.7h10.7c.3 0 .4.2.3.5l-1.9 5.8c-.1.3-.3.5-.6.5H7.8l-.9 2.7h11.6c1.1 0 2.1-.4 3-1.3.9-.8 1.5-1.8 1.8-3l1.5-4.7c.3-1.1.3-2-.1-2.7z"/></svg>';
 
 /* ═══ ETH, MONERO E USDe COME VALUTE (16 nov 2026, cantiere
    p2p-monete-valute) ══════════════════════════════════════════════════
@@ -128073,7 +128107,9 @@ const P2P_VALUTE_COIN = [
      GRAM e XRP, che valgono qualche euro; sei per HYPE, come SOL */
   {cod: 'GRAM', nome: 'Gram (ex Toncoin)', segno: 'GRAM', coin: 'GRAM', logo: 'gram', decimali: 2, nuova: true, gxh: true},
   {cod: 'XRP', nome: 'XRP', segno: 'XRP', coin: 'XRP', logo: 'xrp', decimali: 2, nuova: true, gxh: true},
-  {cod: 'HYPE', nome: 'HYPE', segno: 'HYPE', coin: 'HYPE', logo: 'hype', decimali: 6, nuova: true, gxh: true}
+  {cod: 'HYPE', nome: 'HYPE', segno: 'HYPE', coin: 'HYPE', logo: 'hype', decimali: 6, nuova: true, gxh: true},
+  /* DASH (14 dic 2026, cantiere dash): sei decimali, come LTC */
+  {cod: 'DASH', nome: 'Dash', segno: 'DASH', coin: 'DASH', logo: 'dash', decimali: 6, nuova: true, dash: true}
 ];
 /* nel catalogo di tutte le valute, col logo al posto della bandierina:
    a chi non le vede le toglie `valuteVisibiliP2P` */
@@ -144095,7 +144131,9 @@ const P2P_VT_COPPIE = {
   trx: '/assets/p2p-coppia-trx.webp',
   doge: '/assets/p2p-coppia-doge.webp',
   zec: '/assets/p2p-coppia-zec.webp',
-  usdc: '/assets/p2p-coppia-usdc.webp'
+  usdc: '/assets/p2p-coppia-usdc.webp',
+  /* ...e Dash (14 dic 2026, cantiere dash), in Flow come le sorelle */
+  dash: '/assets/p2p-coppia-dash.webp'
 };
 /* PURA: la chiave della coppia di un ordine, sempre una di quelle sopra */
 function coppiaVetrinaP2P(o){
@@ -155043,6 +155081,7 @@ async function avvia(){
     myP2PCoin = !!me.p2p_coin;
     myP2PCoinNuove = me.p2p_coin_nuove === true;
     myP2PCoinGxh = me.p2p_coin_gxh === true;
+    myP2PCoinDash = me.p2p_coin_dash === true;
     myP2PIntervalloMonete = me.p2p_intervallo_monete === true;
     myBzAmazon = me.bz_amazon === true;
     mySbarattoTutorial = me.sbaratto_tutorial === true;

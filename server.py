@@ -23236,7 +23236,9 @@ SALVADANAIO_METODI_COIN = (
     "USDe (Ethereum)", "USDe (Arbitrum)", "USDe (Base)", "USDe (BNB Chain)", "USDe (Solana)",
     "ETH (Ethereum)", "XMR (Monero)", "SOL (Solana)", "BNB (BNB Chain)", "LTC (Litecoin)",
     "TRX (Tron)", "DOGE (Dogecoin)", "ZEC (Zcash)", "GRAM (TON)", "XRP (XRP Ledger)",
-    "HYPE (HyperEVM)")
+    "HYPE (HyperEVM)",
+    # (14 dic 2026, cantiere dash) Dash, con la sua leva `P2P_DASH_ATTIVO`
+    "DASH (Dash)")
 # il contratto vero dei token (USDC, USDe) nel recapito, come nel P2P
 # (`P2P_RETI_COIN` del telefono): contro i token falsi con lo stesso nome
 SALVADANAIO_COIN_CONTRATTI = {
@@ -35776,6 +35778,9 @@ def numeri_assistente() -> str:
         # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE, con la loro leva
         f"- GRAM (ex Toncoin), XRP e HYPE nel P2P, col memo o il tag "
         f"obbligatorio: {si(P2P_MONETE_NUOVE_ATTIVO is True and P2P_GRAM_XRP_HYPE_ATTIVO is True and p2p_coin_ammesso(0))}.",
+        # (14 dic 2026, cantiere dash) Dash, con la sua leva
+        f"- Dash (DASH) nel P2P e in $₿aratto: "
+        f"{si(P2P_MONETE_NUOVE_ATTIVO is True and P2P_DASH_ATTIVO is True and p2p_coin_ammesso(0))}.",
         # (18 nov 2026, cantiere bitcoin-only) l'interruttore del Filtro
         f"- Pillole «No altcoin» e «No stablecoin» nel Filtro del P2P: "
         f"{si(bool(P2P_BITCOIN_ONLY_ATTIVO))}.",
@@ -52942,6 +52947,16 @@ def _leve_stato():
                          "i cancelli delle monete nuove",
                   spento="GRAM, XRP e HYPE non si offrono e il libro nasconde "
                          "gli ordini che li portano; le altre monete restano"),
+            # DASH (14 dic 2026, cantiere dash): accesa di serie,
+            # l'interruttore d'emergenza di Dash soltanto
+            _leva("Dash nel P2P", "P2P_DASH_ATTIVO",
+                  P2P_DASH_ATTIVO is True,
+                  acceso="si paga anche in DASH (Dash), nel P2P Lightning e "
+                         "on-chain e in $₿aratto; indirizzi che cominciano "
+                         "con X o 7, controllo su Blockchair; valgono anche "
+                         "i cancelli delle monete nuove",
+                  spento="Dash non si offre e il libro nasconde gli ordini "
+                         "che lo portano; le altre monete restano"),
             # «₿ BITCOIN ONLY» (18 nov 2026, cantiere bitcoin-only)
             _leva("No altcoin e No stablecoin nel Filtro P2P", "P2P_BITCOIN_ONLY_ATTIVO",
                   bool(P2P_BITCOIN_ONLY_ATTIVO),
@@ -74886,6 +74901,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype): la
     # loro leva, insieme a quella delle monete nuove
     profilo["p2p_coin_gxh"] = P2P_GRAM_XRP_HYPE_ATTIVO is True
+    # ...e Dash (14 dic 2026, cantiere dash): la sua leva, insieme a quella
+    # delle monete nuove
+    profilo["p2p_coin_dash"] = P2P_DASH_ATTIVO is True
     # ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
     # range-monete): la sua leva (on-chain la porta la busta del libro)
     profilo["p2p_intervallo_monete"] = P2P_INTERVALLO_MONETE is True
@@ -86323,6 +86341,23 @@ if not isinstance(P2P_GRAM_XRP_HYPE_ATTIVO, bool):
     print("[p2p] P2P_GRAM_XRP_HYPE_ATTIVO non e' True/False: GRAM, XRP e HYPE "
           "restano spenti", flush=True)
     P2P_GRAM_XRP_HYPE_ATTIVO = False
+# DASH NEL P2P E IN $₿ARATTO (14 dic 2026, cantiere dash; Andrea: «aggiungerei
+# Dash tra le altcoin, ho molti contatti provenienti dal vecchio PianoB che
+# utilizzano questo token», e «Si parti»). Una moneta NUOVA come Litecoin e
+# Dogecoin (sta in `P2P_METODI_NUOVI`, quindi anche dietro
+# `P2P_MONETE_NUOVE_ATTIVO`): una catena nata da bitcoin, indirizzi X… e
+# 7…, l'id della transazione su Blockchair. Il CoinJoin di Dash (il vecchio
+# PrivateSend) mischia PRIMA dell'invio: l'invio a chi vende resta in
+# chiaro sull'explorer, quindi nessuna porta chiusa (non e' Monero ne' lo
+# Zcash schermato). Questa e' l'interruttore d'emergenza di Dash soltanto:
+# ACCESA di serie (regola del 14 nov 2026). Storta: spenta, e si dice.
+try:
+    from config import P2P_DASH_ATTIVO
+except ImportError:
+    P2P_DASH_ATTIVO = True
+if not isinstance(P2P_DASH_ATTIVO, bool):
+    print("[p2p] P2P_DASH_ATTIVO non e' True/False: Dash resta spento", flush=True)
+    P2P_DASH_ATTIVO = False
 # «₿ BITCOIN ONLY» NEL LIBRO P2P (18 nov 2026, cantiere bitcoin-only, dal
 # gruppo Telegram: «per quelli come me ai quali interessa solo bitcoin»).
 # Due pillole nelle Valute del Filtro: «No altcoin» nasconde gli scambi
@@ -87249,6 +87284,8 @@ P2P_COIN_METODI = {
     "USDC (Solana)": "USDC",
     # GRAM (ex Toncoin), XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype)
     "GRAM (TON)": "GRAM", "XRP (XRP Ledger)": "XRP", "HYPE (HyperEVM)": "HYPE",
+    # Dash (14 dic 2026, cantiere dash)
+    "DASH (Dash)": "DASH",
 }
 # ...e la FORMA dell'id della transazione su ogni rete (17 nov 2026,
 # cantiere onchain-chat-sollecito): quella del giudice del telefono
@@ -87262,6 +87299,7 @@ P2P_COIN_FORMA = {
     "USDC (Ethereum)": "evm", "USDC (Arbitrum)": "evm", "USDC (Base)": "evm",
     "USDC (Solana)": "solana",
     "GRAM (TON)": "ton", "XRP (XRP Ledger)": "xrp", "HYPE (HyperEVM)": "evm",
+    "DASH (Dash)": "dash",
 }
 # ...e quali metodi sono NUOVI (7 dic 2026, cantiere p2p-reti-monete): li
 # spegne da soli `P2P_MONETE_NUOVE_ATTIVO`, anche la rete Solana degli USDT
@@ -87270,10 +87308,13 @@ P2P_METODI_NUOVI = frozenset({
     "DOGE (Dogecoin)", "ZEC (Zcash)", "USDC (Ethereum)", "USDC (Arbitrum)",
     "USDC (Base)", "USDC (Solana)", "USDT (Solana)",
     "GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)",
+    "DASH (Dash)",
 })
 # ...e fra le nuove le tre con la loro leva in piu' (7 dic 2026 sera,
 # cantiere ton-xrp-hype), `P2P_GRAM_XRP_HYPE_ATTIVO`
 P2P_METODI_GXH = frozenset({"GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)"})
+# ...e Dash con la sua (14 dic 2026, cantiere dash), `P2P_DASH_ATTIVO`
+P2P_METODI_DASH = frozenset({"DASH (Dash)"})
 # ...e quelle dove chi riceve deve dire se l'indirizzo vuole il memo (TON) o
 # il tag (XRP): il nome della cosa, per le frasi
 P2P_COIN_MEMO = {"GRAM (TON)": "memo", "XRP (XRP Ledger)": "tag"}
@@ -87297,11 +87338,16 @@ def p2p_metodi_nuovi_spenti(metodi) -> bool:
     riconosce «sol (solana) 0.35» per SOL (`reteCoinDaMetodoP2P`), e un
     ordine scritto cosi' da un'altra app non deve passare la leva."""
     # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE hanno anche
-    # la LORO leva: spenta quella, sono spente solo loro tre
+    # la LORO leva: spenta quella, sono spente solo loro tre. (14 dic 2026,
+    # cantiere dash) Lo stesso per Dash con la sua
     if globals().get("P2P_MONETE_NUOVE_ATTIVO", True) is True:
-        if globals().get("P2P_GRAM_XRP_HYPE_ATTIVO", True) is True:
+        nuovi = []
+        if globals().get("P2P_GRAM_XRP_HYPE_ATTIVO", True) is not True:
+            nuovi += [n.lower() for n in globals().get("P2P_METODI_GXH", ())]
+        if globals().get("P2P_DASH_ATTIVO", True) is not True:
+            nuovi += [n.lower() for n in globals().get("P2P_METODI_DASH", ())]
+        if not nuovi:
             return False
-        nuovi = [n.lower() for n in globals().get("P2P_METODI_GXH", ())]
     else:
         nuovi = [n.lower() for n in P2P_METODI_NUOVI]
     for m in metodi if isinstance(metodi, list) else []:
@@ -87514,7 +87560,9 @@ P2P_COIN_GECKO = {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde",
                   # Toncoin)»; un id sbagliato da' 0, e senza cambio non si
                   # pubblica (mai una cifra inventata)
                   "gram": "the-open-network", "xrp": "ripple",
-                  "hype": "hyperliquid"}
+                  "hype": "hyperliquid",
+                  # (14 dic 2026, cantiere dash)
+                  "dash": "dash"}
 _cambio_coin_cache = dict({k: 0.0 for k in P2P_COIN_GECKO}, quando=0.0, tentato=0.0)
 
 
@@ -103325,7 +103373,7 @@ NOMI_TIPI_AVVISI_NUOVI_P2P = {"vendita": "vendita BTC", "acquisto": "acquisto BT
 # X% meglio» col segno girato — il giudice resta `conv >= soglia`
 SOGLIE_AVVISI_NUOVI_P2P = ("-10", "-5", "-2", "0", "2", "5")   # le sei chip, gemelle di P2P_AVVISI_SOGLIE nel client
 RETI_AVVISI_NUOVI_P2P = ("onchain", "ln")   # '' = tutte; gemelle di P2P_AVVISI_RETI nel client
-VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
+VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE", "DASH")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
 # LE ALTRE VALUTE DEGLI AVVISI, A SCELTA MULTIPLA (24 nov 2026, cantiere
 # avvisi-p2p-valute, Andrea: «poter selezionare in VALUTA oltre a euro anche
 # eventualmente qualche shitcoin»). Fino ad allora una scelta sola fra euro,
@@ -103727,7 +103775,7 @@ def _pref_rete_vista_p2p(riga) -> dict:
             # ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype)
             # nello stesso modo, con la loro leva
             if v in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC",
-                     "GRAM", "XRP", "HYPE"):
+                     "GRAM", "XRP", "HYPE", "DASH"):
                 return bool(coin and coin(tg))
             return True
         pref["valute"] = [v for v in pref["valute"] if _vista(v)]
@@ -151107,7 +151155,9 @@ P2P_NOME_FORMA_COIN = {"tron": "Tron", "evm": "Ethereum", "monero": "Monero",
                        "solana": "Solana", "litecoin": "Litecoin",
                        "dogecoin": "Dogecoin", "zcash": "Zcash",
                        # (7 dic 2026 sera, cantiere ton-xrp-hype)
-                       "ton": "TON", "xrp": "XRP Ledger"}
+                       "ton": "TON", "xrp": "XRP Ledger",
+                       # (14 dic 2026, cantiere dash)
+                       "dash": "Dash"}
 
 
 def _crc16_xmodem(b: bytes) -> int:
@@ -151167,7 +151217,7 @@ def _xrp_valido(s: str) -> bool:
 
 def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
     """PURA: la famiglia di un indirizzo: 'evm' | 'tron' | 'monero' |
-    'solana' | 'litecoin' | 'dogecoin' | 'zcash' | 'bitcoin' | 'lightning'
+    'solana' | 'litecoin' | 'dogecoin' | 'zcash' | 'dash' | 'bitcoin' | 'lightning'
     | ''. Solana prima del bitcoin di una volta: 32 byte in Base58 non sono
     mai un indirizzo che comincia con 1 o 3 (quello ne ha 25). Le due porte
     chiuse delle monete nuove hanno la famiglia e un nome in coda, per dirle
@@ -151215,12 +151265,15 @@ def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
         return "solana"
     if re.fullmatch(r"(?i)(zs1|u1|tex1)[02-9ac-hj-np-z]{30,}", s):
         return "zcash-schermato"
-    if re.fullmatch(r"[LMDA9][1-9A-HJ-NP-Za-km-z]{25,34}|t[13][1-9A-HJ-NP-Za-km-z]{33}", s):
+    # (14 dic 2026, cantiere dash) e Dash: byte 76 (X…) e 16 (7…)
+    if re.fullmatch(r"[LMDA9X7][1-9A-HJ-NP-Za-km-z]{25,34}|t[13][1-9A-HJ-NP-Za-km-z]{33}", s):
         b = _base58check_byte(s)
         if len(b) == 25 and b[0] in (48, 50):
             return "litecoin"
         if len(b) == 25 and b[0] in (30, 22):
             return "dogecoin"
+        if len(b) == 25 and b[0] in (76, 16):
+            return "dash"
         if len(b) == 26 and b[0] == 0x1C and b[1] in (0xB8, 0xBD):
             return "zcash"
         return ""
@@ -151529,7 +151582,8 @@ def p2p_onchain_giudica_txid_coin(txid, metodo: str) -> tuple:
         return ("", s)
     # (7 dic 2026, p2p-reti-monete) Litecoin, Dogecoin, Zcash e Tron: 64
     # cifre esadecimali senza 0x, come Monero
-    if forma in ("litecoin", "dogecoin", "zcash", "tron") and nudo:
+    # (14 dic 2026, cantiere dash) e Dash, come Dogecoin
+    if forma in ("litecoin", "dogecoin", "zcash", "tron", "dash") and nudo:
         return ("", s)
     # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM e XRP: l'hash della
     # transazione, 64 cifre esadecimali, come le leggono Tonviewer e Bithomp
@@ -159892,6 +159946,12 @@ def asset_p2p_coppia_trx():
 @app.get("/assets/p2p-coppia-doge.webp")
 def asset_p2p_coppia_doge():
     return _asset_webp("p2p-coppia-doge.webp")
+
+
+# ...e Dash (14 dic 2026, cantiere dash), disegnata in Flow come le sorelle
+@app.get("/assets/p2p-coppia-dash.webp")
+def asset_p2p_coppia_dash():
+    return _asset_webp("p2p-coppia-dash.webp")
 
 
 @app.get("/assets/p2p-coppia-zec.webp")

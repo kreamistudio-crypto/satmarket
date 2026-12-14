@@ -1912,3 +1912,9 @@ frase: Chi affitta una casa adesso può dire com'è fatta: metri quadri, camere,
 dove: Vendi → «🏡 Affittare» → «Si prenota a notti» → «📅 Giorni in cui la casa non c'è», «🏠 La casa», «✨ Servizi», «🌅 Vista».
 leva: PRENOTAZIONI_BNB (con PRENOTAZIONI_BNB_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-14 · dash
+frase: Nel P2P e in $₿aratto si paga anche in Dash (DASH). Si sceglie la valuta «Dash» quando pubblichi, l'indirizzo comincia con X o 7 e l'app lo controlla da sola; chi vende verifica l'invio su Blockchair. Con InstantSend il pagamento è bloccato in un paio di secondi, e anche dopo il CoinJoin l'invio resta controllabile.
+dove: il foglio «Pubblica» del P2P (valuta Dash), Lightning e on-chain; in $₿aratto la linguetta «Crypto ▾»; la pillola «Dash» negli avvisi dei nuovi ordini.
+leva: P2P_DASH_ATTIVO
+pubblico: sì

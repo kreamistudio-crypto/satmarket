@@ -2215,6 +2215,12 @@ P2P_MONETE_NUOVE_ATTIVO = True
 # L'interruttore d'emergenza delle sole tre. ACCESA di serie (regola del 14
 # nov 2026): False le toglie, e il libro nasconde gli ordini che le portano.
 P2P_GRAM_XRP_HYPE_ATTIVO = True
+# DASH NEL P2P E IN $₿ARATTO (14 dic 2026, cantiere dash): una moneta nuova
+# come Litecoin e Dogecoin (indirizzi X… e 7…, controllo su Blockchair), nel
+# P2P Lightning e on-chain e in $₿aratto. L'interruttore d'emergenza di Dash
+# soltanto. ACCESA di serie (regola del 14 nov 2026): False la toglie, e il
+# libro nasconde gli ordini che la portano.
+P2P_DASH_ATTIVO = True
 # «₿ BITCOIN ONLY» NEL FILTRO DEL LIBRO P2P (18 nov 2026, cantiere
 # bitcoin-only): le pillole «No altcoin» (via ETH e XMR) e «No
 # stablecoin» (via USDT e USDe). Per chi guarda nascono SPENTE e il

@@ -41346,6 +41346,22 @@ paga vale per il memo che ha visto (`perMemo`). Il server non puo' saperlo
 `_xrp_tag_rete` prende la persona e consuma il secchio `p2p_xrp_conto` solo
 quando chiede davvero alla rete (non con la risposta in cache).
 
+DASH NEL P2P E IN $₿ARATTO (14 dic 2026, cantiere dash; il perche' in
+  CANTIERI). Una voce in piu' di P2P_COIN_METODI/P2P_COIN_FORMA/P2P_RETI_COIN
+  («DASH (Dash)», forma 'dash'), `nuova` e con la SUA leva `P2P_DASH_ATTIVO`
+  (P2P_METODI_DASH, `p2p_metodi_nuovi_spenti`, `p2p_coin_dash` in /api/me,
+  `coinDashVisteP2P` e `r.dash` in `reteNuovaSpentaP2P` sul telefono).
+  Indirizzi, gemelli server/telefono (`p2p_onchain_forma_indirizzo_coin`,
+  `reteIndirizzoP2P`): il Base58Check di bitcoin col byte 76 (X…) o 16
+  (7…), nella stessa porta di Litecoin e Dogecoin. Nessuna porta chiusa:
+  il CoinJoin mischia prima dell'invio, l'invio resta in chiaro. Id 64 cifre,
+  explorer Blockchair (`/dash/transaction/`, `/dash/address/`), QR «dash:»
+  come BIP 21, cambio CoinGecko «dash», sei decimali. $₿aratto la prende da
+  SALVADANAIO_METODI_COIN e da P2P_VALUTE_COIN (`viaEuroMonetaCoin`), gli
+  avvisi da VALUTE_AVVISI_NUOVI_P2P/P2P_AVVISI_VALUTE. Coppia della card
+  `/assets/p2p-coppia-dash.webp` (Flow), fondo `.p2p-vt-dash`. Prove:
+  `prove_dash`, `collaudo_eth_xmr` (il cambio).
+
 ## I PREZZI IN FRANCHI NEL MERCATINO (9 dic 2026, cantiere prezzi-chf)
 
 Terza valuta del listino, accanto a sats ed euro: `annunci.valuta = 'chf'`.
