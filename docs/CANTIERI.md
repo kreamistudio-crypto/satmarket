@@ -101799,3 +101799,12 @@ problema che c'era nei libri». Tolta `motori` da `SZ_ANTEPRIMA` (resta solo la 
 ₿ottega): tutti i mezzi subito, le chiavi dopo il secondo e la striscia dei sats dopo il quarto
 come prima, «Vedi tutti» nascosto, «Mostra altri» se la pagina ne ha ancora. Provato: 16 mezzi su
 16, figli della lista nell'ordine giusto.
+
+## Gift₿ox: icone scontornate bene (14 dic 2026)
+
+Andrea (14 dic 13:14): le icone del Gift₿ox, «tipo le maniglie delle borse, sono scontornate male».
+Lo scontorno del 13 dic toglieva il bianco solo da fuori: i buchi CHIUSI (dentro i manici della
+borsa e della valigia, fra i raggi della pellicola, dentro il tubo della pompa) restavano carta
+bianca e sul viola si vedevano. Tolti solo quei buchi, col loro alone chiaro sfumato; il disegno
+non si tocca e i bianchi veri restano (righe del secchiello, piatto, globo della pompa). Fatto con
+un riempimento per zone sul canale alfa, scelte a vista una per una (mappa colorata dei buchi).
