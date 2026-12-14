@@ -2558,9 +2558,11 @@
      colore del foglio e ci si attacca. Le PAGINE delle sezioni hanno
      ognuna il suo vestito (vedi LE SEZIONI DEL MERCATINO nello script). */
   .sez-ling{position:relative;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
-    margin-top:6px;padding:0 10px;-webkit-tap-highlight-color:transparent}
+    margin-top:6px;padding:0 10px 0 22px;-webkit-tap-highlight-color:transparent}
   .sez-ling::-webkit-scrollbar{display:none}
-  .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2;border-top-left-radius:0}
+  /* l'angolo sinistro del foglio tondo come il destro (Andrea 14 dic: «il bordo destro è
+     rotondo e questo finisce dritto»): le linguette partono dopo la curva */
+  .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2}
   .sez-nuovo{position:absolute;top:6px;right:5px;width:8px;height:8px;border-radius:50%;background:#F7931A;
     box-shadow:0 0 0 2px #EADCC0}
   html[data-tema=scuro] .sez-nuovo{box-shadow:0 0 0 2px #3a2f20}
@@ -2592,7 +2594,7 @@
   #sbHome:not([style*="none"]):has(+ .sez-ling:not([style*="none"])) + .sez-ling{margin-top:-45px}
   /* DA PC LE LINGUETTE RESPIRANO (Andrea 14 dic: «troppo ravvicinate») */
   @media (min-width:768px){
-    .sez-ling{gap:12px;padding:0 22px}
+    .sez-ling{gap:12px;padding:0 22px 0 26px}
     .sez-l{padding:0 26px;font-size:16.5px}
   }
   /* la home resta dietro mentre la pagina sale (e mentre scende) */
