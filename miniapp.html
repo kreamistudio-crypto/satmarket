@@ -43135,9 +43135,17 @@ function apriTutorialVideo(dalRiquadro){
   if (tg?.initData && tg.openLink) { try { tg.openLink(url); return; } catch(e){} }
   window.open(url, '_blank', 'noopener');
 }
+/* «TRATTAMI DA NUOVO» LO MOSTRA SEMPRE (14 dic 2026, Andrea: premuto il
+   tasto, chiuso e riaperto, il riquadro col «Guarda il tutorial» non
+   compariva). Lui e' nel canale, e a chi e' nel canale il riquadro non
+   torna mai: giusto per gli utenti, ma il tasto del moderatore deve far
+   vedere quel che vede un nuovo arrivato che nel canale non c'e' ancora.
+   Una volta sola, per quella pressione: poi le regole di sempre. */
+let notizieDaNuovo = false;
 async function modaleNotizie(){
   if (!hintAttivi()) return finiscoModaleTest();
-  const visto = Number(hintLetti().notizie) || 0;
+  const daNuovo = notizieDaNuovo; notizieDaNuovo = false;
+  const visto = daNuovo ? 0 : Number(hintLetti().notizie) || 0;
   if (visto && Date.now() - visto < NOTIZIE_OGNI_MS) return finiscoModaleTest();
   let iscritto = null;
   try {
@@ -43145,7 +43153,7 @@ async function modaleNotizie(){
                           {headers: {'X-Tg-Init-Data': authHdr()}});
     if (r.ok) iscritto = (await r.json()).iscritto;
   } catch(e) {}
-  if (iscritto === true) return finiscoModaleTest();
+  if (iscritto === true && !daNuovo) return finiscoModaleTest();
   if (iscritto !== false && visto) return finiscoModaleTest();
   timbraVisto('notizie');
   el('testTitolo').textContent = NOTIZIE_TITOLO;
@@ -80717,6 +80725,7 @@ async function trattamiDaNuovo(){
      prima entrando nel P2P. */
   scordaTourP2P();
   go('esplora');                   // il tour vive in vetrina: ci si va
+  notizieDaNuovo = true;           // il riquadro anche a chi e' nel canale
   modaleTest(tourBenvenuto);       // il cartello del rodaggio, poi il tour
   checklistPrimoSguardo = true;    // e la checklist si riapre da sola
   el('grpChecklist')?.classList.remove('open');

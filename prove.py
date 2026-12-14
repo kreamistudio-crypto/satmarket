@@ -22203,9 +22203,22 @@ def prove_barattolo_in_striscia():
           "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); tourSezioniSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     # (13 dic 2026, barattoletto) dopo $₿aratto c'e' il tutorial delle sezioni
     prova("...mai piu' a chi e' entrato, e una volta sola se non si sa", True,
-          _mn.index("if (iscritto === true) return finiscoModaleTest();")
+          _mn.index("if (iscritto === true && !daNuovo) return finiscoModaleTest();")
           < _mn.index("if (iscritto !== false && visto) return finiscoModaleTest();")
           < _mn.index("timbraVisto('notizie');"))
+    # «TRATTAMI DA NUOVO» LO MOSTRA SEMPRE (14 dic 2026, Andrea: premuto,
+    # chiuso e riaperto, il riquadro non c'era: lui e' nel canale). Il tasto
+    # dei moderatori lo arma per UNA apertura, e il riquadro salta sia il
+    # «gia' iscritto» sia i 3 giorni; dopo, le regole di sempre
+    prova("...ma «Trattami da nuovo» lo mostra anche a chi e' nel canale, una volta",
+          (True, True, True),
+          ("const daNuovo = notizieDaNuovo; notizieDaNuovo = false;" in _mn,
+           "const visto = daNuovo ? 0 : Number(hintLetti().notizie) || 0;" in _mn,
+           _mn.index("const daNuovo = notizieDaNuovo;")
+           < _mn.index("if (iscritto === true && !daNuovo)")))
+    _tdn = pezzo_js(mini, "async function trattamiDaNuovo(){", "\n}\n")
+    prova("...e il tasto lo arma prima di aprirlo", True,
+          _tdn.index("notizieDaNuovo = true;") < _tdn.index("modaleTest(tourBenvenuto);"))
     _cn = pezzo("mio_canale_notizie")
     prova("il server chiede a Telegram di CHI BUSSA, con tre risposte", (True, True, True),
           ('"user_id": tg}' in _cn and 'tg = int(user["id"])' in _cn,

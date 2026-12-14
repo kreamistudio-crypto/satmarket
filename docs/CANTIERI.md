@@ -102354,3 +102354,15 @@ Andrea: «se io seleziono auto e moto non mi compaiono tutte le auto e le moto, 
 ### Il tasto Market delle sezioni con la freccia in giù (14 dic 2026, sera)
 
 Andrea: «la pagina va giù, non va a sinistra… ci vorrebbe un tasto con una freccia all'ingiù». Tre bozze (A pillola con ⌄ al posto di ‹, B maniglia in alto al centro, C tondo bianco con «Market» sotto) sulla pagina «Sezioni: schermate di oggi»; scelta di Andrea dalla card: A. Stessa pillola, un chevron SVG in giù (non il carattere ⌄, che non tutti i telefoni disegnano uguale) e la parola «Market»; `tornaDaSezione` non cambia. Testo uguale («Market»), nessun testo nuovo.
+
+## «Trattami da nuovo» mostra il riquadro delle novità anche a chi è nel canale (14 dic 2026)
+Andrea, dopo la promozione col «🎬 Guarda il tutorial»: premuto «Trattami da nuovo», chiuso e
+riaperto, il riquadro non compariva. Non era un difetto della promozione: il riquadro non si
+mostra mai a chi è già nel canale delle notizie (regola del 23 nov), e Andrea c'è. Il tour
+invece ripartiva subito dopo il tasto (col tutorial all'ultima tappa) e si consumava lì, quindi
+alla riapertura non c'era più niente. Il tasto dei moderatori però deve far vedere quel che
+vede un nuovo arrivato che nel canale non c'è ancora: ora arma `notizieDaNuovo` per UNA
+apertura del riquadro, che salta il «già iscritto» e i 3 giorni; dopo, le regole di sempre.
+Per gli utenti non cambia niente. PROVATO: prove_barattolo_in_striscia verde, controprove rosse
+(tasto che non arma, bandierina che non si consuma); in Chromium con «iscritto: true» finto:
+senza tasto niente riquadro, col tasto il riquadro coi tre tasti, alla volta dopo di nuovo niente.
