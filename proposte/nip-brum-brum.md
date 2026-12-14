@@ -84,22 +84,25 @@ dell'etichetta. E' il GESTO DI CHI COMPRA a dire «consegnato».
 
 ### 6. Cerco chi lo porta — kind 30772 (sostituibile, di chi coordina)
 
-La richiesta pubblica di un pacco, anche sui relay di tutti:
+La richiesta pubblica di un pacco, anche sui relay di tutti, SOLO se chi
+spedisce la chiede:
 ```
 {"kind": 30772, "pubkey": <chi coordina>,
  "tags": [["d", sha256("brum-richiesta:" + CODICE)[:32]], ["t", "brum"],
           ["da", "Trento (TN)"], ["verso", "provincia di Napoli (NA)"],
-          ["km", "650"], ["misura", "medio"],
-          ["ricompensa", "5000", "sats"], ["cauzione", "100000", "sats"],
-          ["stato", "aperta"], ["categoria", "Libri"], ["image", <url>],
-          ["entro", <unix>]],
+          ["misura", "medio"], ["ricompensa", "5000", "sats"],
+          ["cauzione_max", "100000", "sats"], ["stato", "aperta"],
+          ["km", "650"], ["categoria", "Libri"], ["entro", <giorno>],
+          ["expiration", <unix>]],
  "content": "📦 Cerco chi porta un pacco medio da … alla provincia di …"}
 ```
-Il `d` NON e' l'impronta dell'etichetta: la richiesta non si lega ai
-passaggi firmati dai driver. L'arrivo e' solo la provincia, e il link
-all'articolo (NIP-99) lo legge solo chi accetta un salto. Lo stato
-(aperta, trovata, in_viaggio, consegnata, chiusa) si aggiorna sullo
-stesso evento; chiusa porta un `expiration` (NIP-40).
+Quel che NON c'e' e' voluto: il comune d'arrivo (solo la provincia), i
+km esatti (sono fino al centro della provincia, a fasce di 50), la
+cauzione esatta (una fascia «fino a»), la foto e il link all'annuncio
+(da li' si risale a chi vende: il link lo legge solo chi accetta un
+salto), l'ora (`entro` e' un giorno). Il `d` NON e' l'impronta
+dell'etichetta. Lo stato (aperta, trovata, in_viaggio, consegnata,
+chiusa) si aggiorna sullo stesso evento, che scade sempre (NIP-40).
 
 ### 7. Lo porto io — kind 7773 (del driver)
 

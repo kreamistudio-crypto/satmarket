@@ -102177,3 +102177,51 @@ offerta firmata col seme dell'account, proposta, «Porti:», «Chiedilo su
 Nostr» e pacco fermo. NON PROVATO: il foglietto col link (serve
 coincurve per cifrarlo; la parte nuova e' solo testo), i relay pubblici
 veri, bunker ed estensione sul 7773.
+
+## ₿rum ₿rum: le cure della revisione sulla richiesta Nostr (14 dic 2026, sera, cantiere brum-cure; revisione della promozione su 8f9d423a girata dal coordinatore)
+
+COSA E PERCHE'. La revisione ha letto che la richiesta 30772, cosi'
+com'era, diceva troppo e si fermava male. Curato: (1) PRIVACY. Esce SOLO
+se chi vende preme «📣 Chiedilo su Nostr» (`richiesta_pubblica`), mai
+per i pacchi con la strada gia' trovata ne' per quelli di prima; niente
+foto (era quella dell'annuncio 30402: si risaliva a chi vende;
+`BRUM_FOTO_IN_PIAZZA`, scelta chiesta ad Andrea sulla card); cauzione a
+fasce «fino a» (il valore esatto diceva quale annuncio); km fino al
+CENTRO della provincia a fasce di 50 (coi km esatti da Trento si
+riconoscevano 102 comuni d'arrivo); «entro» al giorno (l'ora diceva
+quando ha pagato chi compra); categoria solo per annunci su Nostr e non
+18+; chi vende legge TUTTO quel che esce prima del tasto
+(`brum_richiesta_vista`, la stessa dell'evento). (2) Lo stato si scrive
+solo dopo che almeno un relay ha preso l'evento
+(`_brum_richieste_manda`), la ronda riprova, ogni evento scade (NIP-40)
+e si rinfresca: una chiusura persa non resta «aperta» per sempre. (3)
+Il Punto DI PASSAGGIO si propone al titolare come a un driver (sì senza
+cauzione, no anche dopo il sì finche' il pacco non c'e', chi ha detto
+no non torna); il punto d'arrivo resta garantito (l'ha scelto chi
+compra, ed e' il suo mestiere di Punto). (4) A leva spenta escono solo
+le chiusure. (5) 18+ e annunci fuori da Nostr: ne' categoria ne' foto.
+Dettagli: chiudere il foglio della firma Nostr senza firmare ridà il
+tasto («Firma annullata»); il Ticino dice «Canton Ticino (TI)» (senza
+provincia il tasto non c'e'); con «Lo porto io» chi compra riceve
+l'avviso «viaggerà con ₿rum ₿rum», una volta (`avvisato_compratore`);
+l'avviso del pacco fermo parla di Nostr solo se la richiesta e' in
+piazza. SCARTATO: correggere `_brum_relay` (solo loopback, quindi in
+produzione tratte, passaggi e 7773 non escono): con la npub vera di
+chi entra con Nostr e il tag «brum» si legherebbero in pubblico persone
+e ordine; resta cosi' finche' Andrea non decide.
+TESTI NUOVI da far vedere ad Andrea: il riquadro «Oppure lo chiediamo su
+Nostr, dove chi passa di lì può offrirsi di portarlo. Lì chiunque legge:
+…, e a che punto è (…). Mai chi compra, il suo comune o il tuo
+annuncio.»; «cauzione fino a N sats»; «🏪 ₿rum ₿rum: un pacco chiede di
+fermarsi al tuo punto «X». Lo tieni finché passa chi lo porta dopo, e
+firmi quando arriva e quando riparte. Hai N ore per dire sì.»; «Firma
+annullata»; «Canton Ticino».
+PROVE: collaudo_brum_brum 229 verdi (sezione «richiesta» riscritta,
+piu' il punto d'arrivo che non si rifiuta). Controprove rosse (17):
+tutti i pacchi in piazza, stato scritto senza relay, leva spenta che
+pubblica, leva spenta che non chiude, cauzione esatta, km al comune
+vero, foto sempre, 18+ in piazza, ora esatta, aperta senza scadenza,
+punto garantito da solo, punto rifiutato che torna, punto d'arrivo che
+rifiuta, rispondere a un fermo non chiesto, lista coi non chiesti, chi
+compra mai avvisato, Ticino senza nome. NON PROVATO: relay pubblici
+veri, il foglio della firma chiuso su un telefono vero.

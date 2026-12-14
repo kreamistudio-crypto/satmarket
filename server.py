@@ -9820,8 +9820,15 @@ def _brum_prepara(con):
     # (14 dic 2026, «Cerco chi lo porta» su Nostr) la richiesta del pacco:
     # il suo `d` e l'ultimo stato pubblicato; e la tratta nata da un «Lo
     # porto io» vale solo per quel pacco (`pacco_id`, 0 = per tutti)
+    # (dalla revisione della stessa sera) in piazza solo se chi vende lo
+    # chiede (`richiesta_pubblica`), quando e' uscita l'ultima volta
+    # (`richiesta_il`, per rinfrescarla prima che scada) e se chi compra
+    # sa gia' che il suo ordine viaggia con ₿rum (`avvisato_compratore`)
     for tab, col in (("brum_pacchi", "richiesta_d TEXT DEFAULT ''"),
                      ("brum_pacchi", "richiesta_stato TEXT DEFAULT ''"),
+                     ("brum_pacchi", "richiesta_pubblica INTEGER DEFAULT 0"),
+                     ("brum_pacchi", "richiesta_il INTEGER DEFAULT 0"),
+                     ("brum_pacchi", "avvisato_compratore INTEGER DEFAULT 0"),
                      ("brum_tratte", "pacco_id INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tab} ADD COLUMN {col}")
@@ -175979,6 +175986,9 @@ KIND_BRUM_RITIRO = 7771       # il ritiro firmato da chi ha comprato
 KIND_BRUM_FOGLIETTO = 7772    # il foglietto del salto, dentro un NIP-59
 KIND_BRUM_RICHIESTA = 30772   # «Cerco chi lo porta», firmata da Barattolo
 KIND_BRUM_OFFERTA = 7773      # «Lo porto io», firmata dal driver
+BRUM_AVVISO_COMPRATORE = ("🚗 <b>Il tuo ordine viaggerà con ₿rum ₿rum</b>: "
+                          "driver di Barattolo, a tappe. All'arrivo lo "
+                          "ritiri con una firma, dall'ordine.")
 
 # LE PROVINCE PER NOME (14 dic 2026, la richiesta di spedizione su
 # Nostr): in pubblico l'arrivo si dice come provincia, scelta di Andrea
@@ -176343,13 +176353,12 @@ def _brum_relay():
         return []
 
 
-def _brum_pubblica(ev, pubblico: bool = False):
+def _brum_pubblica(ev):
     """Manda un evento al nostro relay, senza fermare chi chiama (nel
-    collaudo `_spedisci_ai_relay` stampa e basta). `pubblico`: anche ai
-    relay pubblici degli annunci — SOLO la richiesta «Cerco chi lo
-    porta» (14 dic 2026, piano approvato da Andrea): il resto del
-    protocollo resta in casa finche' il NIP non e' pubblico."""
-    relay = list(RELAYS_VERIFICA) if pubblico else _brum_relay()
+    collaudo `_spedisci_ai_relay` stampa e basta). La sola richiesta
+    «Cerco chi lo porta» va in piazza, e per la sua strada
+    (`_brum_richieste_manda`)."""
+    relay = _brum_relay()
     if not relay or not isinstance(ev, dict):
         return
 
@@ -176480,18 +176489,23 @@ def _brum_titolare(con, punto) -> int:
     return tg if tg and _brum_chiave_di(con, tg) else 0
 
 
-def _brum_hub(con, lat, lon, escludi: str = "") -> dict:
+def _brum_hub(con, lat, lon, escludi: str = "", esclusi=()) -> dict:
     """Un Punto di Barattolo acceso vicino a un passaggio di mano: li'
     il pacco si posa e il prossimo driver lo prende quando passa. Il
-    punto deve avere un titolare che firma (`_brum_titolare`)."""
+    punto deve avere un titolare che firma (`_brum_titolare`) e che non
+    ha gia' detto di no a questo pacco (`esclusi`): la tappa gli si
+    PROPONE, come a un driver (14 dic 2026, dalla revisione: prima
+    nasceva garantita senza chiedergli niente)."""
     for p in punti_barattolo_vivi():
         if p.get("id") == escludi:
             continue
         plat, plon = coordinate_da_zona(p.get("comune", ""))
         if not (plat or plon):
             continue
-        if distanza_km(lat, lon, plat, plon) <= BRUM_RAGGIO_KM \
-                and _brum_titolare(con, p):
+        if distanza_km(lat, lon, plat, plon) > BRUM_RAGGIO_KM:
+            continue
+        titolare = _brum_titolare(con, p)
+        if titolare and titolare not in esclusi:
             return p
     return {}
 
@@ -176503,6 +176517,9 @@ def _brum_inserisci(con, pacco, nuovi, n0, adesso) -> list:
     scade = adesso + int(BRUM_ORE_RISPOSTA) * 3600
     for k, s in enumerate(nuovi):
         driver = s["tipo"] == "driver"
+        # il punto DI PASSAGGIO si propone come un driver; quello
+        # d'arrivo l'ha scelto chi compra, ed e' gia' il suo mestiere
+        chiede = driver or bool(s.get("chiedi"))
         cur = con.execute(
             "INSERT INTO brum_salti(pacco_id, n, tipo, tratta_id, driver_id, "
             "punto, da_comune, a_comune, km, quota_sats, cauzione_sats, "
@@ -176511,8 +176528,18 @@ def _brum_inserisci(con, pacco, nuovi, n0, adesso) -> list:
             (pacco["id"], n0 + k, s["tipo"], s["tratta_id"], s["driver_id"],
              s["punto"], s["da_comune"], s["a_comune"], s["km"],
              s["quota_sats"], s["cauzione_sats"],
-             "proposto" if driver else "garantito",
-             scade if driver else 0, adesso, adesso))
+             "proposto" if chiede else "garantito",
+             scade if chiede else 0, adesso, adesso))
+        if chiede and not driver:
+            p = punto_barattolo(s["punto"])
+            avvisi.append((s["driver_id"],
+                           f"🏪 <b>₿rum ₿rum: un pacco chiede di fermarsi al "
+                           f"tuo punto «{html.escape(p.get('nome') or s['punto'])}».</b> "
+                           f"Lo tieni finché passa chi lo porta dopo, e firmi "
+                           f"quando arriva e quando riparte. Hai "
+                           f"{int(BRUM_ORE_RISPOSTA)} ore per dire sì.",
+                           ("🚗 Apri ₿rum ₿rum",
+                            link_telegram("brum", str(cur.lastrowid)))))
         if driver:
             avvisi.append((s["driver_id"],
                            f"🚗 <b>₿rum ₿rum: c'è un pacco sulla tua tratta</b> "
@@ -176686,17 +176713,21 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=(),
         gia_fermo = pacco["stato"] == "fermo"
         con.execute("UPDATE brum_pacchi SET stato='fermo', aggiornato=? "
                     "WHERE id=?", (adesso, pacco["id"]))
-        # FERMO = LA RICHIESTA SU NOSTR E' APERTA (14 dic 2026): la ronda
-        # la pubblica, e chi vende lo sa. Un «Lo porto io» che non basta
-        # a fare la strada non glielo ridice
+        # FERMO: se chi vende l'ha chiesta su Nostr la richiesta torna
+        # «aperta» e glielo si dice; sennò l'avviso di sempre. Un «Lo
+        # porto io» che non basta a fare la strada non glielo ridice
         if avvisa_fermo and not gia_fermo:
+            su_nostr = bool(_campo(pacco, "richiesta_pubblica", 0))
             avvisi.append((pacco["venditore_id"],
                            f"🚗 <b>₿rum ₿rum: per adesso non c'è una strada</b> "
                            f"da {html.escape(da_comune)} a "
-                           f"{html.escape(pacco['a_comune'])}. L'abbiamo "
-                           f"chiesta su Nostr: se un driver si offre, ti "
-                           f"avvisiamo quando puoi consegnare il pacco. "
-                           f"Intanto puoi anche spedire con un corriere.",
+                           f"{html.escape(pacco['a_comune'])}. "
+                           + ("L'abbiamo chiesta su Nostr: se un driver si "
+                              "offre, ti avvisiamo quando puoi consegnare il "
+                              "pacco. Intanto puoi anche spedire con un "
+                              "corriere." if su_nostr else
+                              "Puoi riprovare più tardi dall'ordine, oppure "
+                              "spedire con un corriere."),
                            pacco["ordine_id"]))
         return avvisi
     parti = brum_dividi_premio(restante, [t["km"] for t in strada],
@@ -176709,9 +176740,10 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=(),
                       "km": t["km"], "quota_sats": quota,
                       "cauzione_sats": pacco["valore_sats"]})
         if i < len(strada) - 1:
-            hub = _brum_hub(con, t["a_lat"], t["a_lon"], pacco["a_punto"])
+            hub = _brum_hub(con, t["a_lat"], t["a_lon"], pacco["a_punto"],
+                            esclusi)
             if hub:
-                nuovi.append({"tipo": "punto", "tratta_id": 0,
+                nuovi.append({"tipo": "punto", "tratta_id": 0, "chiedi": True,
                               "driver_id": _brum_titolare(con, hub),
                               "punto": hub["id"],
                               "da_comune": comune_da_zona(hub["comune"]),
@@ -176944,24 +176976,56 @@ def _brum_etichetta(con, pacco) -> str:
 # ------------------ «CERCO CHI LO PORTA» SU NOSTR (kind 30772) ------------------
 # (14 dic 2026, idea e scelte di Andrea: «deve essere su Nostr la tratta,
 # la ricompensa e il contenuto», e sulla privacy «Provincia + link solo
-# al driver»). Ogni pacco ha UNA richiesta sostituibile, firmata da
-# Barattolo (che tiene i soldi della spedizione e la garantisce), che va
-# anche sui relay pubblici degli annunci. In pubblico: il comune di
-# partenza, l'arrivo come PROVINCIA, la misura, i km a spanne, la
-# ricompensa, la cauzione, la categoria e la prima foto. MAI chi compra
-# o chi vende, mai il comune d'arrivo, mai il link all'annuncio: quello
-# lo legge solo chi accetta un salto (foglietto e incarico). Lo stato si
-# aggiorna sullo stesso evento: «aperta» quando nessuna strada c'e' (il
-# pacco e' 'fermo' e chiunque al livello giusto puo' dire «Lo porto
-# io», kind 7773), poi «trovata», «in_viaggio», «consegnata», «chiusa».
+# al driver»). Un pacco va in piazza SOLO se chi vende lo chiede («📣
+# Chiedilo su Nostr», `richiesta_pubblica`): mai da solo, mai i pacchi
+# nati prima. La richiesta e' UNA, sostituibile, firmata da Barattolo
+# (che tiene i soldi della spedizione e la garantisce), e va anche sui
+# relay pubblici degli annunci. In pubblico: il comune di partenza,
+# l'arrivo come PROVINCIA, la misura, i km fino al CENTRO della
+# provincia (a fasce di 50), la ricompensa, la cauzione A FASCE, la
+# categoria (non degli articoli 18+ o fuori da Nostr), il giorno entro
+# cui partire. NIENTE FOTO (la stessa dell'annuncio: si risalirebbe a
+# chi vende; `BRUM_FOTO_IN_PIAZZA`), mai chi compra o chi vende, mai il
+# comune d'arrivo, mai il link all'annuncio: quello lo legge solo chi
+# accetta un salto (foglietto e incarico). Questi tagli vengono dalla
+# revisione della promozione del 14 dic: coi km esatti e la provincia,
+# da Trento si riconoscevano 102 comuni d'arrivo da soli.
+# Lo stato si aggiorna sullo stesso evento: «aperta» quando nessuna
+# strada c'e' (il pacco e' 'fermo' e chiunque al livello giusto puo'
+# dire «Lo porto io», kind 7773), poi «trovata», «in_viaggio»,
+# «consegnata», «chiusa». Ogni evento scade (NIP-40) e lo stato si
+# scrive SOLO dopo che almeno un relay l'ha preso: sennò la ronda
+# riprova.
+BRUM_FOTO_IN_PIAZZA = False
+BRUM_FASCE_CAUZIONE = (10_000, 25_000, 50_000, 100_000, 250_000, 500_000,
+                       1_000_000, 2_500_000, 5_000_000, 10_000_000,
+                       25_000_000, 50_000_000, 100_000_000)
+BRUM_GIORNI_RICHIESTA = 14     # quanto vive in piazza senza rinfresco
+_BRUM_CENTRI = {}              # sigla → (lat, lon): il centro dei comuni
+
 
 def brum_provincia(comune: str) -> str:
-    """PURA: «Roma (RM)» → «provincia di Roma (RM)». Senza sigla
-    riconosciuta, '' (in pubblico non si scrive il comune al suo posto)."""
+    """PURA: «Pozzuoli (NA)» → «provincia di Napoli (NA)»; un comune del
+    Ticino → «Canton Ticino (TI)». Senza sigla riconosciuta, '' (in
+    pubblico non si scrive il comune al suo posto)."""
     m = re.search(r"\(([A-Z]{2})\)\s*$", str(comune or ""))
-    if not m or m.group(1) not in PROVINCE_NOMI:
+    if not m:
+        return ""
+    if m.group(1) == "TI":
+        return "Canton Ticino (TI)"
+    if m.group(1) not in PROVINCE_NOMI:
         return ""
     return f"provincia di {PROVINCE_NOMI[m.group(1)]} ({m.group(1)})"
+
+
+def brum_fascia_cauzione(sats: int) -> int:
+    """PURA: la cauzione come si dice in piazza, «fino a»: la prima fascia
+    che la contiene (il valore esatto direbbe quale annuncio e')."""
+    sats = int(sats or 0)
+    for f in BRUM_FASCE_CAUZIONE:
+        if sats <= f:
+            return f
+    return int(math.ceil(sats / 100_000_000) * 100_000_000)
 
 
 def brum_richiesta_stato(stato_pacco: str) -> str:
@@ -176987,9 +177051,44 @@ def brum_naddr(kind: int, pubkey: str, d: str) -> str:
     return _x_bech32("naddr", tlv.hex())
 
 
+def _brum_centro_provincia(sigla: str) -> tuple:
+    """Il centro di una provincia: la media dei suoi comuni (mai un
+    comune solo, che sarebbe un indizio). (0, 0) se non la conosce."""
+    if not _BRUM_CENTRI:
+        somme = {}
+        for nome in _comuni_nome().values():
+            m = re.search(r"\(([A-Z]{2})\)$", nome)
+            if not m:
+                continue
+            lat, lon = coordinate_da_zona(nome)
+            if not (lat or lon):
+                continue
+            s = somme.setdefault(m.group(1), [0.0, 0.0, 0])
+            s[0] += lat
+            s[1] += lon
+            s[2] += 1
+        for k, (la, lo, n) in somme.items():
+            _BRUM_CENTRI[k] = (la / n, lo / n)
+        _BRUM_CENTRI.setdefault("", (0.0, 0.0))
+    return _BRUM_CENTRI.get(sigla, (0.0, 0.0))
+
+
+def _brum_richiesta_km(pacco) -> int:
+    """I km dal comune di partenza al CENTRO della provincia d'arrivo, a
+    fasce di 50: quanto basta per decidere, e niente sul comune vero."""
+    m = re.search(r"\(([A-Z]{2})\)\s*$", str(pacco["a_comune"] or ""))
+    centro = _brum_centro_provincia(m.group(1)) if m else (0.0, 0.0)
+    da = coordinate_da_zona(pacco["da_comune"])
+    if not (centro[0] or centro[1]) or not (da[0] or da[1]):
+        return 0
+    return int(max(1, round(distanza_km(*da, *centro) / 50.0)) * 50)
+
+
 def _brum_articolo(con, pacco) -> dict:
     """L'annuncio del pacco: titolo, link, naddr (se e' su Nostr),
-    categoria e prima foto. {} se l'ordine non lo trova."""
+    categoria e prima foto, e se puo' dire qualcosa in piazza
+    (`in_piazza`: e' su Nostr e non e' per adulti). {} se l'ordine non
+    lo trova."""
     a = con.execute("SELECT a.* FROM annunci a JOIN ordini o ON "
                     "o.annuncio_id=a.id WHERE o.id=?",
                     (pacco["ordine_id"],)).fetchone()
@@ -177004,48 +177103,60 @@ def _brum_articolo(con, pacco) -> dict:
         except (ValueError, TypeError):
             naddr = ""
     foto = _foto_url_nostr(a["foto"] or "[]")
+    adulti = bool(int(_campo_annuncio(a, "adulti", 0) or 0))
+    in_piazza = bool(a["nostr_event_id"]) and not adulti \
+        and int(_campo_annuncio(a, "prestito", 0) or 0) != 1
     return {"id": a["id"], "titolo": (a["titolo"] or "")[:80],
             "url": _url_annuncio(a["id"], a["titolo"] or ""),
             "naddr": naddr, "categoria": a["categoria"] or "",
-            "foto": foto[0] if foto else ""}
+            "foto": foto[0] if foto else "", "adulti": adulti,
+            "in_piazza": in_piazza}
 
 
-def brum_richiesta_tags(pacco, articolo: dict, stato: str, entro: int,
-                        km: int, adesso: int) -> tuple:
-    """PURA: i tag e il testo della richiesta pubblica. Solo quel che la
-    scelta di Andrea mette in piazza (vedi sopra)."""
-    verso = brum_provincia(pacco["a_comune"])
+def brum_richiesta_vista(pacco, articolo: dict, km: int) -> dict:
+    """PURA: quel che della richiesta si puo' dire a chiunque. La usano
+    l'evento, la pagina del driver e il riquadro di chi vende (che legge
+    PRIMA quel che uscira')."""
+    in_piazza = bool(articolo.get("in_piazza"))
+    foto = articolo.get("foto", "") if (BRUM_FOTO_IN_PIAZZA and in_piazza) \
+        else ""
+    return {"da": pacco["da_comune"], "verso": brum_provincia(pacco["a_comune"]),
+            "km": int(km or 0), "misura": pacco["misura"],
+            "ricompensa_sats": int(pacco["premio_sats"] or 0),
+            "cauzione_max_sats": brum_fascia_cauzione(pacco["valore_sats"]),
+            "categoria": articolo.get("categoria", "") if in_piazza else "",
+            "foto": foto}
+
+
+def brum_richiesta_tags(pacco, vista: dict, stato: str, entro: int,
+                        adesso: int) -> tuple:
+    """PURA: i tag e il testo della richiesta pubblica. Solo quel che dice
+    `brum_richiesta_vista`, piu' lo stato, il giorno e la scadenza."""
+    verso = vista["verso"]
     tags = [["d", pacco["richiesta_d"] or brum_richiesta_d(pacco["codice"])],
-            ["t", "brum"], ["da", pacco["da_comune"]], ["verso", verso],
-            ["km", str(int(km))], ["misura", pacco["misura"]],
-            ["ricompensa", str(int(pacco["premio_sats"] or 0)), "sats"],
-            ["cauzione", str(int(pacco["valore_sats"] or 0)), "sats"],
+            ["t", "brum"], ["da", vista["da"]], ["verso", verso],
+            ["misura", vista["misura"]],
+            ["ricompensa", str(vista["ricompensa_sats"]), "sats"],
+            ["cauzione_max", str(vista["cauzione_max_sats"]), "sats"],
             ["stato", stato]]
-    if articolo.get("categoria"):
-        tags.append(["categoria", articolo["categoria"]])
-    if articolo.get("foto"):
-        tags.append(["image", articolo["foto"]])
+    if vista["km"]:
+        tags.append(["km", str(vista["km"])])
+    if vista["categoria"]:
+        tags.append(["categoria", vista["categoria"]])
+    if vista["foto"]:
+        tags.append(["image", vista["foto"]])
     if entro and stato == "aperta":
-        tags.append(["entro", str(int(entro))])
-    if stato in ("consegnata", "chiusa"):
-        # chiusa, i relay la possono buttare fra una settimana (NIP-40)
-        tags.append(["expiration", str(adesso + 7 * 86400)])
-    testo = (f"📦 Cerco chi porta un pacco {pacco['misura']} da "
-             f"{pacco['da_comune']} alla {verso or 'sua provincia'}: "
-             f"{_fmt_sats(int(pacco['premio_sats'] or 0))} sats. "
-             f"₿rum ₿rum su Barattolo 🫙 {URL_PUBBLICO}")
+        # il GIORNO, non l'ora: l'ora direbbe quando ha pagato chi compra
+        tags.append(["entro", str(int(entro) // 86400 * 86400)])
+    chiusa = stato in ("consegnata", "chiusa")
+    tags.append(["expiration", str(adesso + (7 if chiusa else
+                                             BRUM_GIORNI_RICHIESTA) * 86400)])
+    dove = f"alla {verso}" if verso.startswith("provincia") else \
+        (f"al {verso}" if verso else "alla sua provincia")
+    testo = (f"📦 Cerco chi porta un pacco {vista['misura']} da "
+             f"{vista['da']} {dove}: {_fmt_sats(vista['ricompensa_sats'])} "
+             f"sats. ₿rum ₿rum su Barattolo 🫙 {URL_PUBBLICO}")
     return tags, testo
-
-
-def _brum_richiesta_km(pacco) -> int:
-    """I km in linea d'aria, arrotondati a 10: abbastanza per decidere,
-    non abbastanza per ritrovare il comune d'arrivo."""
-    try:
-        km = distanza_km(*coordinate_da_zona(pacco["da_comune"]),
-                         *coordinate_da_zona(pacco["a_comune"]))
-    except Exception:
-        return 0
-    return int(round(km / 10.0) * 10)
 
 
 def _brum_richiesta_evento(con, pacco, stato: str, adesso: int) -> dict:
@@ -177060,8 +177171,9 @@ def _brum_richiesta_evento(con, pacco, stato: str, adesso: int) -> dict:
                               _campo(o, "pagato_il", 0), o["creato"],
                               _campo(o, "punto_obiettato_il", 0),
                               _campo(o, "giorni_spedizione", 0))
-    tags, testo = brum_richiesta_tags(pacco, _brum_articolo(con, pacco), stato,
-                                      entro, _brum_richiesta_km(pacco), adesso)
+    vista = brum_richiesta_vista(pacco, _brum_articolo(con, pacco),
+                                 _brum_richiesta_km(pacco))
+    tags, testo = brum_richiesta_tags(pacco, vista, stato, entro, adesso)
     tags.append(tag_client())
     try:
         return firma_evento(KIND_BRUM_RICHIESTA, tags, testo)
@@ -177070,50 +177182,78 @@ def _brum_richiesta_evento(con, pacco, stato: str, adesso: int) -> dict:
 
 
 def _brum_richieste_in_pari(con, pacco_id: int = 0) -> list:
-    """Le richieste da (ri)pubblicare: ogni pacco il cui stato pubblico
-    non e' quello scritto l'ultima volta. Torna gli eventi da mandare
-    DOPO il commit. Un pacco mai pubblicato e gia' chiuso non si
-    pubblica (non c'e' niente da chiudere in piazza)."""
+    """Le richieste da (ri)pubblicare: i pacchi CHIESTI su Nostr il cui
+    stato pubblico non e' quello scritto l'ultima volta, o che stanno
+    per scadere. Torna [(pacco_id, d, stato, evento)] da mandare DOPO il
+    commit con `_brum_richieste_manda`, che scrive lo stato solo se un
+    relay l'ha preso. A LEVA SPENTA solo le chiusure: niente di nuovo in
+    piazza, ma quel che c'e' si chiude."""
     adesso = int(time.time())
-    if pacco_id:
-        righe = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
-                            (pacco_id,)).fetchall()
-    else:
-        righe = con.execute(
-            "SELECT * FROM brum_pacchi WHERE COALESCE(richiesta_stato,'') "
-            "NOT IN ('consegnata','chiusa')").fetchall()
-    eventi = []
+    sql = ("SELECT * FROM brum_pacchi WHERE COALESCE(richiesta_pubblica,0)=1 "
+           "AND COALESCE(richiesta_stato,'') NOT IN ('consegnata','chiusa')")
+    righe = con.execute(sql + (" AND id=?" if pacco_id else ""),
+                        (pacco_id,) if pacco_id else ()).fetchall()
+    lista = []
     for p in righe:
         stato = brum_richiesta_stato(p["stato"])
-        if (p["richiesta_stato"] or "") == stato:
+        vecchio = p["richiesta_stato"] or ""
+        rinfresco = vecchio and int(p["richiesta_il"] or 0) \
+            < adesso - (BRUM_GIORNI_RICHIESTA // 2) * 86400
+        if vecchio == stato and not rinfresco:
+            continue
+        chiude = stato in ("consegnata", "chiusa")
+        if not BRUM_BRUM_ATTIVO and not (chiude and vecchio):
             continue
         d = p["richiesta_d"] or brum_richiesta_d(p["codice"])
-        if not p["richiesta_stato"] and stato in ("consegnata", "chiusa"):
+        ev = _brum_richiesta_evento(con, dict(p, richiesta_d=d), stato,
+                                    adesso)
+        if ev:
+            lista.append((p["id"], d, stato, ev))
+    return lista
+
+
+async def _brum_richieste_manda(lista):
+    """Manda le richieste a tutti i relay degli annunci, e scrive lo stato
+    SOLO per quelle che almeno un relay ha preso: le altre le riprova la
+    ronda (14 dic 2026, dalla revisione: prima lo stato si scriveva
+    prima di partire, e una chiusura persa restava «aperta» per sempre)."""
+    for pid, d, stato, ev in lista or ():
+        try:
+            presi = await _spedisci_ai_relay(ev, list(RELAYS_VERIFICA))
+        except Exception as e:
+            print(f"⚠️ ₿rum: richiesta non pubblicata ({e})", flush=True)
+            presi = 0
+        if not presi:
+            continue
+        con = _brum_db()
+        try:
             con.execute("UPDATE brum_pacchi SET richiesta_d=?, "
-                        "richiesta_stato=? WHERE id=?", (d, stato, p["id"]))
-            continue
-        p = dict(p, richiesta_d=d)
-        ev = _brum_richiesta_evento(con, p, stato, adesso)
-        if not ev:
-            continue
-        con.execute("UPDATE brum_pacchi SET richiesta_d=?, richiesta_stato=? "
-                    "WHERE id=?", (d, stato, p["id"]))
-        eventi.append(ev)
-    return eventi
+                        "richiesta_stato=?, richiesta_il=? WHERE id=?",
+                        (d, stato, int(time.time()), pid))
+            con.commit()
+        finally:
+            con.close()
 
 
-def _brum_richieste_pubblica(eventi):
-    for ev in eventi or ():
-        _brum_pubblica(ev, pubblico=True)
+def _brum_richieste_pubblica(lista):
+    """Dai gesti: le richieste partono senza far aspettare chi ha premuto."""
+    if not lista:
+        return
+    try:
+        asyncio.get_running_loop().create_task(_brum_richieste_manda(lista))
+    except RuntimeError:
+        pass
 
 
 def _brum_richieste_per(con, tg_id) -> list:
     """Le richieste aperte viste dalla pagina del driver: i pacchi fermi
-    che non sono suoi (ne' venduti ne' comprati), i piu' vicini alle sue
-    tratte per primi. Quel che vede e' quel che sta in piazza, piu' il
-    `d` per rispondere e se ha gia' risposto."""
+    CHIESTI su Nostr che non sono suoi (ne' venduti ne' comprati), i piu'
+    vicini alle sue tratte per primi. Vede quel che sta in piazza
+    (`brum_richiesta_vista`), piu' il `d` per rispondere e se ha gia'
+    risposto."""
     righe = con.execute(
         "SELECT * FROM brum_pacchi WHERE stato='fermo' AND "
+        "COALESCE(richiesta_pubblica,0)=1 AND "
         "COALESCE(partito_il,0)=0 AND venditore_id<>? AND compratore_id<>? "
         "ORDER BY id DESC LIMIT 200", (tg_id, tg_id)).fetchall()
     if not righe:
@@ -177131,22 +177271,16 @@ def _brum_richieste_per(con, tg_id) -> list:
         lat, lon = coordinate_da_zona(p["da_comune"])
         vicino = min((distanza_km(lat, lon, c[0], c[1]) for c in capi
                       if c[0] or c[1]), default=None) if (lat or lon) else None
-        art = _brum_articolo(con, p)
-        viste.append({
-            "d": p["richiesta_d"] or brum_richiesta_d(p["codice"]),
-            "da": p["da_comune"], "verso": brum_provincia(p["a_comune"]),
-            "km": _brum_richiesta_km(p), "misura": p["misura"],
-            "ricompensa_sats": int(p["premio_sats"] or 0),
-            "cauzione_sats": int(p["valore_sats"] or 0),
-            "categoria": art.get("categoria", ""),
-            # la stessa foto della piazza, chiesta a casa nostra
-            "foto": (art.get("foto") or "").replace(URL_PUBBLICO, "", 1)
-            if (art.get("foto") or "").startswith(URL_PUBBLICO + "/")
-            else art.get("foto", ""),
-            "vicino_km": None if vicino is None else round(vicino),
-            "a": f"{KIND_BRUM_RICHIESTA}:{_NOSTR[1] if _NOSTR else ''}:"
-                 f"{p['richiesta_d'] or brum_richiesta_d(p['codice'])}",
-            "offerto": p["id"] in mie})
+        v = brum_richiesta_vista(p, _brum_articolo(con, p),
+                                 _brum_richiesta_km(p))
+        if v["foto"].startswith(URL_PUBBLICO + "/"):
+            v["foto"] = v["foto"][len(URL_PUBBLICO):]
+        d = p["richiesta_d"] or brum_richiesta_d(p["codice"])
+        viste.append({**v, "d": d,
+                      "vicino_km": None if vicino is None else round(vicino),
+                      "a": f"{KIND_BRUM_RICHIESTA}:"
+                           f"{_NOSTR[1] if _NOSTR else ''}:{d}",
+                      "offerto": p["id"] in mie})
     viste.sort(key=lambda v: (v["vicino_km"] is None, v["vicino_km"] or 0))
     return viste[:20]
 
@@ -177484,6 +177618,7 @@ async def brum_lo_porto(d: str, req: Request, x_tg_init_data: str = Header(""),
                                      "adesso: riprova più tardi")
         pacco = next((p for p in con.execute(
             "SELECT * FROM brum_pacchi WHERE stato='fermo' AND "
+            "COALESCE(richiesta_pubblica,0)=1 AND "
             "COALESCE(partito_il,0)=0").fetchall()
             if (p["richiesta_d"] or brum_richiesta_d(p["codice"])) == d), None)
         if (not pacco or user["id"] in (pacco["venditore_id"],
@@ -177528,9 +177663,16 @@ async def brum_lo_porto(d: str, req: Request, x_tg_init_data: str = Header(""),
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (pacco["id"],)).fetchone()
         avvisi += _brum_controlla_partenza(con, pacco, adesso)
+        trovata = pacco["stato"] != "fermo"
+        # chi compra sa che l'ordine viaggia con ₿rum ₿rum, UNA volta
+        # (dalla revisione: col pacco nato fermo non lo sapeva mai)
+        if trovata and not pacco["avvisato_compratore"]:
+            con.execute("UPDATE brum_pacchi SET avvisato_compratore=1 "
+                        "WHERE id=?", (pacco["id"],))
+            avvisi.append((pacco["compratore_id"], BRUM_AVVISO_COMPRATORE,
+                           pacco["ordine_id"]))
         eventi = _brum_richieste_in_pari(con, pacco["id"])
         con.commit()
-        trovata = pacco["stato"] != "fermo"
     finally:
         con.close()
     _brum_pubblica(ev)
@@ -177563,6 +177705,25 @@ async def brum_accetta(salto_id: int, x_tg_init_data: str = Header(""),
         if s["stato"] == "accettato" and s["cauz_bolt11"]:
             return {"ok": True, "fattura": s["cauz_bolt11"],
                     "cauzione_sats": s["cauzione_sats"]}
+        if s["stato"] == "proposto" and s["tipo"] == "punto":
+            # IL SI' DEL TITOLARE (14 dic 2026): niente cauzione ne'
+            # livello (e' un negozio dei Punti), basta che possa firmare.
+            # Gia' avvisato: la tappa e' sua, il «passera' dal tuo punto»
+            # non serve
+            if not _brum_chiave_di(con, user["id"]):
+                raise HTTPException(400, "Il tuo account non può firmare "
+                                         "adesso: riprova più tardi")
+            adesso = int(time.time())
+            con.execute("UPDATE brum_salti SET stato='garantito', "
+                        "accettato_il=?, avvisato_il=?, aggiornato=? WHERE "
+                        "id=? AND stato='proposto'",
+                        (adesso, adesso, adesso, salto_id))
+            pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
+                                (s["pacco_id"],)).fetchone()
+            avvisi = _brum_controlla_partenza(con, pacco, adesso)
+            con.commit()
+            await _brum_manda(avvisi)
+            return {"ok": True, "fattura": "", "cauzione_sats": 0}
         if s["stato"] != "proposto" or s["tipo"] != "driver":
             raise HTTPException(400, "Operazione non permessa")
         g = brum_guida(con, user["id"])
@@ -177693,8 +177854,14 @@ async def brum_rifiuta(salto_id: int, x_tg_init_data: str = Header(""),
     con = _brum_db()
     try:
         s = _brum_salto_mio(con, salto_id, user["id"])
+        pacco = con.execute("SELECT a_punto FROM brum_pacchi WHERE id=?",
+                            (s["pacco_id"],)).fetchone()
+        # il punto DI PASSAGGIO puo' dire di no (14 dic 2026); quello
+        # d'arrivo no: l'ha scelto chi compra
+        punto_ok = s["tipo"] == "punto" and pacco \
+            and s["punto"] != pacco["a_punto"]
         if s["stato"] not in ("proposto", "accettato", "garantito") \
-                or s["tipo"] != "driver":
+                or not (s["tipo"] == "driver" or punto_ok):
             raise HTTPException(400, "Operazione non permessa")
     finally:
         con.close()
@@ -178076,7 +178243,8 @@ def _brum_vista_ordine(con, o, tg_id) -> dict:
          "valore_sats": pacco["valore_sats"],
          "misura": pacco["misura"], "salti": salti,
          "prossimo": None, "ritira": None,
-         "chiave": bool(_brum_chiave_di(con, tg_id))}
+         "chiave": bool(_brum_chiave_di(con, tg_id)),
+         "su_nostr": bool(_campo(pacco, "richiesta_pubblica", 0))}
     if venditore and pacco["stato"] == "partenza" and catena:
         p["prossimo"] = {**_brum_nome(con, catena[0]["driver_id"]),
                          "dove": catena[0]["da_comune"]}
@@ -178165,7 +178333,8 @@ async def brum_strada(ordine_id: int, req: Request,
         # ronda pubblica la richiesta aperta. Non se l'arrivo e' un Punto
         # senza chi firma: li' nessun driver puo' rimediare
         chiedi = bool(not strada and d.get("crea") and d.get("chiedi")
-                      and not (punto and not _brum_titolare(con, punto)))
+                      and not (punto and not _brum_titolare(con, punto))
+                      and brum_provincia(a))
         if not strada and not chiedi:
             # la strada c'e' ma i driver chiedono piu' di quanto vale la
             # spedizione: lo si dice, invece di «nessuno passa di li'»
@@ -178173,8 +178342,17 @@ async def brum_strada(ordine_id: int, req: Request,
                 brum_trova_strada(coordinate_da_zona(da),
                                   coordinate_da_zona(a), vive,
                                   BRUM_RAGGIO_KM, BRUM_MAX_SALTI))
+            # quel che uscirebbe in piazza, PRIMA di chiederlo
+            finto = {"da_comune": da, "a_comune": a, "misura": misura,
+                     "premio_sats": premio, "valore_sats": valore,
+                     "ordine_id": ordine_id}
+            piazza = brum_richiesta_vista(finto, _brum_articolo(con, finto),
+                                          _brum_richiesta_km(finto)) \
+                if (not punto or _brum_titolare(con, punto)) else None
+            if piazza and not piazza["verso"]:
+                piazza = None
             return {"ok": True, "strada": None, "da": da, "a": a,
-                    "troppo_bassa": bassa}
+                    "troppo_bassa": bassa, "piazza": piazza}
         strada = strada or []
         parti = brum_dividi_premio(premio, [t["km"] for t in strada],
                                    [t["minimo_sats"] for t in strada]) \
@@ -178198,13 +178376,19 @@ async def brum_strada(ordine_id: int, req: Request,
             "aggiornato) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'cerca',?,?)",
             (ordine_id, codice, o["venditore_id"], o["compratore_id"], da, a,
              punto, misura, premio, valore, impronta, sale, adesso, adesso))
+        if chiedi:
+            con.execute("UPDATE brum_pacchi SET richiesta_pubblica=1 "
+                        "WHERE id=?", (cur.lastrowid,))
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (cur.lastrowid,)).fetchone()
         avvisi = _brum_pianifica(con, pacco, avvisa_fermo=not chiedi)
-        eventi = _brum_richieste_in_pari(con, pacco["id"])
-        con.commit()
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (pacco["id"],)).fetchone()
+        if pacco["stato"] != "fermo":
+            con.execute("UPDATE brum_pacchi SET avvisato_compratore=1 "
+                        "WHERE id=?", (pacco["id"],))
+        eventi = _brum_richieste_in_pari(con, pacco["id"])
+        con.commit()
     except sqlite3.IntegrityError:
         raise HTTPException(400, "Quest'ordine viaggia già con ₿rum ₿rum")
     finally:
@@ -178213,9 +178397,7 @@ async def brum_strada(ordine_id: int, req: Request,
     await _brum_manda(avvisi)
     if pacco["stato"] != "fermo":
         await notifica_ordine(o["compratore_id"], ordine_id,
-                              "🚗 <b>Il tuo ordine viaggerà con ₿rum ₿rum</b>: "
-                              "driver di Barattolo, a tappe. All'arrivo lo "
-                              "ritiri con una firma, dall'ordine.")
+                              BRUM_AVVISO_COMPRATORE)
     return {"ok": True, "codice": pacco["codice"], "stato": pacco["stato"],
             "strada": anteprima}
 
@@ -178356,7 +178538,7 @@ async def _brum_ronda():
         con.commit()
     finally:
         con.close()
-    _brum_richieste_pubblica(eventi)
+    await _brum_richieste_manda(eventi)
     await _brum_manda(avvisi)
 
 

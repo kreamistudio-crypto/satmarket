@@ -41724,31 +41724,44 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   nuova e l'accetta di un salto, e `_brum_tratte_vive` lascia fuori le
   tratte di chi non c'e' (anche quelle di prima). Chi compra, chi vende e
   i titolari dei Punti non c'entrano.
-· «CERCO CHI LO PORTA» SU NOSTR (14 dic 2026): ogni pacco ha una
-  richiesta kind 30772 sostituibile firmata da Barattolo (d =
+· «CERCO CHI LO PORTA» SU NOSTR (14 dic 2026, rivisto la sera stessa
+  dalla revisione della promozione): SOLO i pacchi che chi vende chiede
+  su Nostr («📣 Chiedilo su Nostr», `chiedi` su /brum/strada, colonna
+  `richiesta_pubblica`; mai i pacchi di prima) hanno una richiesta kind
+  30772 sostituibile firmata da Barattolo (d =
   sha256("brum-richiesta:"+codice)[:32], MAI l'impronta dell'etichetta),
-  che va anche ai relay pubblici degli annunci (`_brum_pubblica(ev,
-  pubblico=True)`; tutto il resto del protocollo resta al nostro relay).
-  In piazza: comune di partenza, arrivo come PROVINCIA (`brum_provincia`,
-  `PROVINCE_NOMI`), misura, km a spanne (arrotondati a 10), ricompensa,
-  cauzione, categoria, prima foto, «entro» (`spedire_entro`
-  dell'ordine). Stato (`brum_richiesta_stato`): fermo = aperta, cerca e
-  partenza = trovata, in viaggio, consegnata, chiusa (con «expiration»
-  NIP-40 a 7 giorni). La tiene in pari `_brum_richieste_in_pari`
-  (colonne `richiesta_d`, `richiesta_stato`): subito alla nascita e a
-  ogni «Lo porto io», e nella ronda. Chi vende, senza strada, la chiede
-  con `chiedi` su /brum/strada: nasce il pacco 'fermo' senza l'avviso
-  «non c'e' una strada». La pagina driver le elenca (`richieste` in
-  /brum/stato, le piu' vicine alle sue tratte, mai le proprie). «🙋 Lo
-  porto io» = kind 7773 del driver (a = 30772:<casa>:<d>, da, fino o
-  «arrivo», cent_km) su POST /api/brum/richieste/{d}/porto: diventa una
-  riga di `brum_tratte` con `pacco_id` (vale solo per quel pacco:
-  `_brum_tratte_vive(..., pacco_id)`, fuori da elenco e conto delle
-  tratte) e la strada si ricalcola; un'offerta per pacco, chi ha detto
-  no non si riofre, minimo sopra la ricompensa = 400. Il link
-  all'articolo (pagina e naddr NIP-99, `_brum_articolo`, `brum_naddr`)
-  lo legge solo il driver dal sì in poi: `articolo` nell'incarico e il
-  foglietto cifrato.
+  mandata a tutti i relay degli annunci da `_brum_richieste_manda`. Quel
+  che dice lo decide `brum_richiesta_vista` (la stessa per l'evento, la
+  pagina driver e il riquadro di chi vende PRIMA del tasto): comune di
+  partenza, arrivo come PROVINCIA (`brum_provincia`, il Ticino «Canton
+  Ticino (TI)»), km fino al CENTRO della provincia a fasce di 50
+  (`_brum_centro_provincia`, media dei comuni), misura, ricompensa,
+  cauzione A FASCE (`brum_fascia_cauzione`, tag «cauzione_max»),
+  categoria solo se l'annuncio e' su Nostr e non e' 18+, il GIORNO
+  «entro». Niente foto (`BRUM_FOTO_IN_PIAZZA`). Stato
+  (`brum_richiesta_stato`): aperta, trovata, in_viaggio, consegnata,
+  chiusa; ogni evento scade (NIP-40: 14 giorni, 7 a richiesta chiusa) e
+  si rinfresca a meta'. `_brum_richieste_in_pari` prepara, e lo stato
+  (`richiesta_stato`, `richiesta_il`) si scrive SOLO dopo che almeno un
+  relay l'ha preso: sennò riprova la ronda. A leva spenta escono solo
+  le chiusure. Le richieste aperte sono in /brum/stato (`richieste`, le
+  piu' vicine alle tratte, mai le proprie). «🙋 Lo porto io» = kind 7773
+  del driver (a = 30772:<casa>:<d>, da, fino o «arrivo», cent_km) su POST
+  /api/brum/richieste/{d}/porto, solo per pacchi chiesti: diventa una
+  riga di `brum_tratte` con `pacco_id` (vale solo per quel pacco), la
+  strada si ricalcola e chi compra e' avvisato una volta
+  (`avvisato_compratore`). Il link all'articolo (pagina e naddr NIP-99,
+  `_brum_articolo`, `brum_naddr`) lo legge solo il driver dal sì in poi.
+· PUNTI DI PASSAGGIO COL SI' (14 dic 2026, dalla revisione): un Punto in
+  mezzo alla strada (`_brum_hub`) nasce 'proposto' come un driver, il
+  titolare ha le ore di risposta per dire sì (`brum_accetta`: garantito
+  senza cauzione) o no (`brum_rifiuta`, anche dopo il sì finche' il
+  pacco non c'e'); chi ha detto no non torna tappa di quel pacco. Il
+  Punto d'ARRIVO resta garantito: l'ha scelto chi compra.
+· `_brum_relay` tiene solo relay di loopback: in produzione tratte,
+  passaggi e 7773 restano nel database e non escono. Lasciato apposta:
+  chi entra con Nostr firma con la sua npub e il tag «brum» legherebbe
+  in pubblico persone e ordine.
 · PACCO (`brum_pacchi`): uno vivo per ordine; codice BRUM-XXXX-XXXX
   (alfabeto senza 0/O/1/I), impronta pubblica sha256("brum:"+codice),
   premio = spedizione_sats, valore = articoli (la cauzione di ogni driver).

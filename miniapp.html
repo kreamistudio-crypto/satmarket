@@ -153698,11 +153698,22 @@ async function brumFirmaNostr(bozza){
   try { auto = await firmatarioAutomatico(); } catch(e){ auto = null; }
   if (auto) return conFirmatario(auto.f, auto.chiudi);
   return new Promise((ok, ko) => {
+    let scelto = false;
     apriNostrSheet(async f => {
+      scelto = true;
       closeSheet();
       try { await ricordaNsecSeMia(f); ok(await conFirmatario(f, false)); }
       catch(e){ ko(e); }
     });
+    /* chi chiude il foglio senza firmare: il gesto finisce e il tasto
+       torna (14 dic 2026, dalla revisione: restava spento) */
+    const guarda = setInterval(() => {
+      if (scelto) { clearInterval(guarda); return; }
+      if (!el('nostrSheet')?.classList.contains('open')) {
+        clearInterval(guarda);
+        ko(new Error('Firma annullata'));
+      }
+    }, 400);
     el('nostrSheetSub').innerHTML = 'Serve la firma del tuo profilo Nostr per ₿rum ₿rum. '
       + 'La chiave privata <b>non viene mai inviata</b> a nessuno.';
   });
@@ -153845,7 +153856,7 @@ function brumRichiestaHTML(r, puo){
   let h = `<div class="brum-card"><div class="brum-testa"><span class="brum-stato">${r.vicino_km != null ? `a ${fmt(+r.vicino_km)} km dalle tue tratte` : 'Cerca un driver'}</span>
       <span class="brum-guadagno">+${fmt(+r.ricompensa_sats)}<small>sats</small></span></div>
     <div class="brum-chiede">${foto}<div>${brumRottaHTML(r.da, r.verso)}
-      <div class="brum-chips"><span>~${fmt(+r.km)} km</span><span>${BRUM_MISURE_ICONA[r.misura] || ''} ${esc((BRUM_MISURE_TESTO[r.misura] || r.misura).split(' (')[0])}</span>${r.categoria ? `<span>${esc(r.categoria)}</span>` : ''}<span>🔒 cauzione ${fmt(+r.cauzione_sats)} sats</span></div></div></div>`;
+      <div class="brum-chips">${+r.km ? `<span>~${fmt(+r.km)} km</span>` : ''}<span>${BRUM_MISURE_ICONA[r.misura] || ''} ${esc((BRUM_MISURE_TESTO[r.misura] || r.misura).split(' (')[0])}</span>${r.categoria ? `<span>${esc(r.categoria)}</span>` : ''}<span>🔒 cauzione fino a ${fmt(+r.cauzione_max_sats)} sats</span></div></div></div>`;
   if (r.offerto)
     h += `<p class="hint">🙋 Ti sei offerto. Se la strada torna, la proposta ti arriva in «I tuoi pacchi».</p>`;
   else if (puo)
@@ -154144,7 +154155,7 @@ function brumOrdineHTML(o, v){
   if (o.role === 'seller') {
     if (p.stato === 'cerca')
       h += `<p class="hint">Aspettiamo che i driver confermino: ti avvisiamo quando puoi consegnare il pacco.</p>`;
-    if (p.stato === 'fermo')
+    if (p.stato === 'fermo' && p.su_nostr)
       h += `<p class="hint">📣 L'abbiamo chiesta su Nostr: se un driver si offre, ti avvisiamo quando puoi consegnare il pacco.</p>`;
     if (p.stato === 'partenza' && p.prossimo)
       h += `<p class="hint">Stampa l'etichetta, attaccala al pacco e consegnalo a <b>${esc(p.prossimo.nome || 'chi lo porta')}</b>${p.prossimo.username ? ' (@' + esc(p.prossimo.username) + ')' : ''} a ${esc(p.prossimo.dove)}.</p>
@@ -154176,8 +154187,8 @@ function brumCercaStrada(oid, btn){
       box.innerHTML = (r.troppo_bassa
         ? `<p class="hint">Da ${esc(r.da)} a ${esc(r.a)} i driver ci sono, ma la spedizione pagata è troppo bassa per i loro minimi al km. Spedisci con un corriere.</p>`
         : `<p class="hint">Da ${esc(r.da)} a ${esc(r.a)} per adesso non passa nessun driver. Puoi riprovare più tardi o spedire con un corriere.</p>`)
-        + `<p class="hint">Oppure lo chiediamo su Nostr: chi passa di lì può offrirsi di portarlo. In pubblico si vedono solo il tuo comune, la provincia d'arrivo, la categoria e la foto.</p>
-          <button type="button" class="btn ghost" onclick="brumScegliStrada(${oid}, this, true)">📣 Chiedilo su Nostr</button>`;
+        + (r.piazza ? `<p class="hint">${brumPiazzaTesto(r.piazza)}</p>
+          <button type="button" class="btn ghost" onclick="brumScegliStrada(${oid}, this, true)">📣 Chiedilo su Nostr</button>` : '');
       return;
     }
     box.innerHTML = `${brumTappeHTML(r.strada)}
@@ -154185,6 +154196,17 @@ function brumCercaStrada(oid, btn){
       <p class="hint">Ogni driver mette una cauzione di ${fmt(+r.cauzione_sats)} sats, il valore del pacco. Il pacco parte quando tutti hanno confermato.</p>
       <button type="button" class="btn orange" onclick="brumScegliStrada(${oid}, this)">✅ Spedisci così</button>`;
   });
+}
+
+/* PURA: quel che uscira' in piazza, detto a chi vende PRIMA del tasto
+   (14 dic 2026, dalla revisione: tutto, anche ricompensa e stato) */
+function brumPiazzaTesto(v){
+  const pezzi = [`partenza da ${esc(v.da)}`, `arrivo in ${esc(v.verso)}${+v.km ? ` (~${fmt(+v.km)} km)` : ''}`,
+    `pacco ${esc((BRUM_MISURE_TESTO[v.misura] || v.misura).split(' (')[0].toLowerCase())}`];
+  if (v.categoria) pezzi.push(esc(v.categoria));
+  if (v.foto) pezzi.push('la foto dell\'annuncio');
+  pezzi.push(`ricompensa ${fmt(+v.ricompensa_sats)} sats`, `cauzione fino a ${fmt(+v.cauzione_max_sats)} sats`);
+  return `Oppure lo chiediamo su Nostr, dove chi passa di lì può offrirsi di portarlo. Lì chiunque legge: ${pezzi.join(', ')}, e a che punto è (aperta, trovata, in viaggio, consegnata). Mai chi compra, il suo comune o il tuo annuncio.`;
 }
 
 function brumScegliStrada(oid, btn, chiedi){
