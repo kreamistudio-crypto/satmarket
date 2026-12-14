@@ -102310,3 +102310,31 @@ Due censimenti dicevano ancora i conti di prima e la suite intera era rossa: `na
 ### Caccia a Tappo: trenta barattoli (14 dic 2026)
 
 La categoria «Case e soggiorni» è un barattolo in più sullo scaffale «Lo sportello», e `collaudo_caccia_a_tappo` contava ancora ventinove: CI rossa sulla promozione (sito fermo alla versione di prima). Curato solo il conto del collaudo, l'app non cambia. LEZIONE: una categoria nuova muove anche i conti del gioco.
+
+## La cassa WooCommerce: $₿aratto dentro la cassa del sito (14 dic 2026, cantiere woo-cassa; tappa 2 del plugin; Andrea: «faremo proprio così», piano in 10 punti «Okay, va bene»)
+Un utente (via Tappo): il cliente di un e-commerce non deve mai lasciare
+il sito, o la vendita si perde. Decisioni di Andrea: garanzia sempre,
+diretto solo ai negozi fidati; i rimborsi li fa il NEGOZIO in euro e i
+sats restano a lui; niente parere legale MiCA/PSD2 adesso (non
+riproporlo). Scelte mie, dette ad Andrea senza obiezioni: (1) la
+liquidita' SOLO dal salvadanaio, non dal P2P (lo scambio Mostro vuole le
+chiavi di chi compra in un telefono); (2) i sats al salvadanaio del
+negozio, che ritira col «Ritira» di sempre: nessuna uscita di soldi
+nuova, il registro cambia riga e basta; (3) rilascio da solo dopo 10
+giorni. La porta /api/woo/cassa e' senza sessione e la decide la firma
+della chiave del moderatore; il plugin dice QUALE chiave con un'impronta,
+mai la chiave. Chi compra manda un po' piu' del totale (premio e
+commissione, come in $₿aratto nell'app), il negozio riceve in sats il
+totale esatto. STRADE SCARTATE: rimandare il cliente su barattolo.store
+(Andrea, «mai»); il pagamento diretto al wallet del negozio per tutti (la
+garanzia e' la promessa di Barattolo); il rimborso in sats al cliente
+(lo fa il negozio in euro). PROVATO: `prove_woo_cassa` 59 verdi (porta,
+preventivo, blocco e quadratura del salvadanaio, conferma, garanzia di 10
+giorni, fidato, problema, disputa, ora di chi paga, promemoria,
+controprove su CAS, giro ed esclusione del negozio, «pagato» e
+«annullato» nel plugin PHP vero sul WordPress di cartone),
+`prove_woo_plugin` verde. NON PROVATO: un WordPress vero, la cassa a
+blocchi (blocchi.js), un pagamento vero (DA-FARE 46). DA GUARDARE quando
+si apre a tutti: il negozio deve vedere il riquadro 🐷 per ritirare
+(`salvadanaio_per`), e il tetto del salvadanaio non vale per gli
+accrediti della cassa.

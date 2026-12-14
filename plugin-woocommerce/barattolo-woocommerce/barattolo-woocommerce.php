@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche qui (e FooEvents, se c'è, manda il biglietto).
- * Version: 1.0.1
+ * Version: 1.1.0
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,12 +22,17 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.0.1');
+define('BARATTOLO_WOO_VERSIONE', '1.1.0');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
 define('BARATTOLO_WOO_FINESTRA', 300);
 define('BARATTOLO_WOO_META', '_barattolo_ordine');
+// LA CASSA (dalla 1.1.0): il pagamento in euro con $₿aratto di un ordine
+// di questo sito, e dove sta Barattolo
+define('BARATTOLO_WOO_PAGAMENTO', '_barattolo_pagamento');
+define('BARATTOLO_WOO_METODO', 'barattolo_sbaratto');
+define('BARATTOLO_WOO_URL', 'https://barattolo.store');
 
 /**
  * PURA: la firma che Barattolo mette nel messaggio, rifatta qui.
@@ -101,6 +106,9 @@ function barattolo_woo_evento($richiesta) {
     if ($evento === 'prova') {
         return barattolo_woo_risposta(array('ok' => true, 'negozio' => get_bloginfo('name'),
                                             'versione' => BARATTOLO_WOO_VERSIONE));
+    }
+    if ($evento === 'pagato' || $evento === 'annullato') {
+        return barattolo_cassa_evento($dati, $evento);
     }
     $numero_barattolo = isset($dati['barattolo_ordine']) ? intval($dati['barattolo_ordine']) : 0;
     if ($numero_barattolo <= 0) {
@@ -269,3 +277,313 @@ function barattolo_woo_pagina() {
     </div>
     <?php
 }
+
+// ====================================================================
+// LA CASSA: «Paga in euro con $₿aratto» (dalla 1.1.0, 14 dic 2026).
+// Il cliente resta su questo sito: vede qui a chi mandare gli euro, tocca
+// «Ho inviato gli euro», e quando chi vende i sats conferma, Barattolo
+// manda «pagato» e l'ordine va avanti da solo. Le cifre e i recapiti li
+// decide sempre Barattolo; questo sito li mostra e basta.
+// ====================================================================
+
+/**
+ * PURA: l'impronta della chiave (come Barattolo la trova senza riceverla).
+ */
+function barattolo_impronta($chiave) {
+    return substr(hash('sha256', (string) $chiave), 0, 24);
+}
+
+/**
+ * Un messaggio firmato a Barattolo. Torna array(stato_http, dati).
+ */
+function barattolo_chiama($dati) {
+    $chiave = get_option(BARATTOLO_WOO_OPZIONE, '');
+    if (!is_string($chiave) || strpos($chiave, 'brt_') !== 0) {
+        return array(0, array('detail' => 'chiave mancante'));
+    }
+    $corpo = wp_json_encode($dati);
+    $tempo = time();
+    $base = apply_filters('barattolo_woo_url', BARATTOLO_WOO_URL);
+    $r = wp_remote_post(rtrim($base, '/') . '/api/woo/cassa', array(
+        'timeout' => 20,
+        'redirection' => 0,
+        'headers' => array(
+            'Content-Type' => 'application/json',
+            'X-Barattolo-Chiave' => barattolo_impronta($chiave),
+            'X-Barattolo-Tempo' => (string) $tempo,
+            'X-Barattolo-Firma' => barattolo_firma($chiave, $tempo, $corpo),
+        ),
+        'body' => $corpo,
+    ));
+    if (is_wp_error($r)) {
+        return array(0, array('detail' => $r->get_error_message()));
+    }
+    $letto = json_decode(wp_remote_retrieve_body($r), true);
+    return array(intval(wp_remote_retrieve_response_code($r)), is_array($letto) ? $letto : array());
+}
+
+/**
+ * «pagato» e «annullato» da Barattolo, per un ordine di QUESTO sito pagato
+ * con la cassa: il numero del pagamento deve essere quello salvato
+ * sull'ordine, se no non si tocca niente.
+ */
+function barattolo_cassa_evento($dati, $evento) {
+    $ordine = function_exists('wc_get_order') && isset($dati['woo_ordine'])
+        ? wc_get_order(intval($dati['woo_ordine'])) : null;
+    $pagamento = isset($dati['pagamento']) ? (string) intval($dati['pagamento']) : '';
+    if (!$ordine || $pagamento === '' || (string) $ordine->get_meta(BARATTOLO_WOO_PAGAMENTO) !== $pagamento) {
+        return barattolo_woo_risposta(array('ok' => false, 'errore' => 'ordine non trovato'), 404);
+    }
+    $nota = isset($dati['nota']) ? sanitize_text_field($dati['nota']) : '';
+    if ($evento === 'pagato') {
+        if (!$ordine->is_paid()) {
+            $ordine->add_order_note($nota);
+            // fa partire tutto quello che parte a ordine pagato (email,
+            // magazzino, FooEvents)
+            $ordine->payment_complete('barattolo-' . $pagamento);
+        }
+    } elseif (!$ordine->is_paid() && $ordine->get_status() !== 'cancelled') {
+        $ordine->update_status('cancelled', $nota);
+    }
+    return barattolo_woo_risposta(array('ok' => true, 'numero' => $ordine->get_order_number()));
+}
+
+add_action('plugins_loaded', function () {
+    if (!class_exists('WC_Payment_Gateway')) {
+        return;
+    }
+
+    class Barattolo_Cassa extends WC_Payment_Gateway {
+        public function __construct() {
+            $this->id = BARATTOLO_WOO_METODO;
+            $this->method_title = 'Paga in euro con $₿aratto';
+            $this->method_description = 'Il cliente paga in euro (bonifico istantaneo, Satispay, Revolut) a chi vende bitcoin su Barattolo, senza uscire da questo sito. Tu ricevi i sats nel tuo salvadanaio di Barattolo.';
+            $this->has_fields = false;
+            $this->init_form_fields();
+            $this->init_settings();
+            $this->enabled = $this->get_option('enabled', 'yes');
+            $this->title = 'Paga in euro con $₿aratto';
+            $this->description = 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.';
+        }
+
+        public function init_form_fields() {
+            $this->form_fields = array(
+                'enabled' => array(
+                    'title' => 'Attiva',
+                    'type' => 'checkbox',
+                    'label' => 'Mostra «Paga in euro con $₿aratto» nella cassa',
+                    'default' => 'yes',
+                ),
+            );
+        }
+
+        public function is_available() {
+            if ($this->enabled !== 'yes' || get_woocommerce_currency() !== 'EUR') {
+                return false;
+            }
+            return barattolo_cassa_preventivo() !== null;
+        }
+
+        public function process_payment($order_id) {
+            $ordine = wc_get_order($order_id);
+            list($stato, $d) = barattolo_chiama(array(
+                'azione' => 'crea',
+                'woo_ordine' => (string) $ordine->get_id(),
+                'totale' => (string) $ordine->get_total(),
+            ));
+            if ($stato !== 200 || empty($d['ok'])) {
+                $perche = isset($d['detail']) && is_string($d['detail']) ? $d['detail'] : 'Barattolo non risponde';
+                wc_add_notice('$₿aratto: ' . esc_html($perche) . '. Riprova o scegli un altro metodo.', 'error');
+                return array('result' => 'failure');
+            }
+            $ordine->update_meta_data(BARATTOLO_WOO_PAGAMENTO, (string) intval($d['pagamento']));
+            $ordine->update_meta_data('_barattolo_cassa', wp_json_encode($d));
+            $ordine->update_status('on-hold', 'In attesa degli euro con $₿aratto.');
+            wc_reduce_stock_levels($ordine->get_id());
+            WC()->cart->empty_cart();
+            return array('result' => 'success', 'redirect' => $this->get_return_url($ordine));
+        }
+    }
+
+    add_filter('woocommerce_payment_gateways', function ($metodi) {
+        $metodi[] = 'Barattolo_Cassa';
+        return $metodi;
+    });
+}, 20);
+
+/**
+ * Il preventivo di Barattolo per il carrello (un minuto di memoria): se
+ * nessuno vende sats per questa cifra, il metodo non compare.
+ */
+function barattolo_cassa_preventivo() {
+    if (!function_exists('WC') || !WC()->cart) {
+        return null;
+    }
+    $totale = (string) WC()->cart->get_total('edit');
+    $chiave = 'barattolo_prev_' . md5($totale);
+    $d = get_transient($chiave);
+    if ($d === false) {
+        list($stato, $d) = barattolo_chiama(array('azione' => 'preventivo', 'totale' => $totale));
+        if ($stato !== 200) {
+            $d = array();
+        }
+        set_transient($chiave, $d, 60);
+    }
+    return !empty($d['disponibile']) ? $d : null;
+}
+
+/**
+ * Il riquadro per chi compra: nella pagina «Grazie» e in quella
+ * dell'ordine. Gli euro, i recapiti e i tasti; lo stato si rilegge da
+ * solo ogni 15 secondi.
+ */
+function barattolo_cassa_riquadro($ordine) {
+    if (!$ordine || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO) {
+        return;
+    }
+    $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
+    if (!is_array($d)) {
+        return;
+    }
+    $ajax = admin_url('admin-ajax.php');
+    ?>
+    <section class="barattolo-cassa" id="barattolo-cassa"
+             data-ordine="<?php echo esc_attr($ordine->get_id()); ?>"
+             data-chiave="<?php echo esc_attr($ordine->get_order_key()); ?>"
+             data-ajax="<?php echo esc_url($ajax); ?>"
+             style="border:2px solid #f7931a;border-radius:12px;padding:16px;margin:16px 0">
+      <h2 style="margin-top:0">Paga in euro con $₿aratto</h2>
+      <div data-vista="attesa">
+        <p>Manda <strong><?php echo esc_html(intval($d['euro'])); ?> €</strong> con uno di questi metodi,
+           con causale «<strong><?php echo esc_html($d['causale']); ?></strong>»:</p>
+        <ul>
+          <?php foreach ((array) $d['metodi'] as $m) : ?>
+            <li><?php echo esc_html($m['metodo']); ?>: <code><?php echo esc_html($m['dove']); ?></code></li>
+          <?php endforeach; ?>
+        </ul>
+        <p>Hai un'ora. Poi tocca il tasto qui sotto.</p>
+        <button type="button" class="button" data-azione="inviato">Ho inviato gli euro</button>
+      </div>
+      <div data-vista="inviato" hidden><p>⏳ Aspettiamo che chi vende confermi gli euro. Puoi chiudere la pagina: ti arriva un'email quando l'ordine è pagato.</p></div>
+      <div data-vista="garanzia" hidden>
+        <p>✅ Pagato. Quando ricevi tutto, confermalo qui.</p>
+        <button type="button" class="button" data-azione="ricevuto">Ho ricevuto tutto</button>
+        <button type="button" class="button" data-azione="problema">C'è un problema</button>
+      </div>
+      <div data-vista="problema" hidden><p>🛟 Ci pensano i moderatori di Barattolo insieme al negozio.</p></div>
+      <div data-vista="fatto" hidden><p>✅ Pagato con $₿aratto. Grazie!</p></div>
+      <div data-vista="annullato" hidden><p>Il pagamento con $₿aratto è scaduto e l'ordine è annullato.</p></div>
+      <div data-vista="disputa" hidden><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
+    </section>
+    <script>
+    (function () {
+      var box = document.getElementById('barattolo-cassa');
+      if (!box) { return; }
+      var viste = {attesa: 'attesa', inviato: 'inviato', disputa: 'disputa', garanzia: 'garanzia',
+                   problema: 'problema', rilasciato: 'fatto', annullato: 'annullato'};
+      function mostra(stato) {
+        var v = viste[stato] || 'attesa';
+        box.querySelectorAll('[data-vista]').forEach(function (el) { el.hidden = el.getAttribute('data-vista') !== v; });
+      }
+      function chiedi(azione) {
+        var corpo = new URLSearchParams({action: 'barattolo_cassa', azione: azione,
+          ordine: box.dataset.ordine, chiave: box.dataset.chiave});
+        return fetch(box.dataset.ajax, {method: 'POST', body: corpo, credentials: 'same-origin'})
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.stato) { mostra(d.stato); } return d; })
+          .catch(function () {});
+      }
+      box.querySelectorAll('[data-azione]').forEach(function (b) {
+        b.addEventListener('click', function () { b.disabled = true; chiedi(b.dataset.azione); });
+      });
+      chiedi('stato');
+      setInterval(function () { chiedi('stato'); }, 15000);
+    })();
+    </script>
+    <?php
+}
+
+add_action('woocommerce_thankyou_' . BARATTOLO_WOO_METODO, function ($order_id) {
+    barattolo_cassa_riquadro(wc_get_order($order_id));
+});
+add_action('woocommerce_view_order', function ($order_id) {
+    barattolo_cassa_riquadro(wc_get_order($order_id));
+}, 5);
+
+/**
+ * I tasti del riquadro, anche per chi non ha un account sul sito: vale la
+ * chiave dell'ordine (quella del link «Grazie» e dell'email).
+ */
+function barattolo_cassa_ajax() {
+    $ordine = wc_get_order(isset($_POST['ordine']) ? absint($_POST['ordine']) : 0);
+    $chiave = isset($_POST['chiave']) ? sanitize_text_field(wp_unslash($_POST['chiave'])) : '';
+    $azione = isset($_POST['azione']) ? sanitize_key(wp_unslash($_POST['azione'])) : '';
+    if (!$ordine || !hash_equals($ordine->get_order_key(), $chiave)
+        || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO
+        || !in_array($azione, array('stato', 'inviato', 'ricevuto', 'problema'), true)) {
+        wp_send_json(array('ok' => false), 403);
+    }
+    list($stato, $d) = barattolo_chiama(array('azione' => $azione, 'woo_ordine' => (string) $ordine->get_id()));
+    wp_send_json($stato === 200 ? $d : array('ok' => false), $stato === 200 ? 200 : 502);
+}
+add_action('wp_ajax_barattolo_cassa', 'barattolo_cassa_ajax');
+add_action('wp_ajax_nopriv_barattolo_cassa', 'barattolo_cassa_ajax');
+
+// nell'email «in attesa» le istruzioni, e in quelle dopo il link per
+// confermare di aver ricevuto tutto
+add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin) {
+    if ($per_admin || !$ordine || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO) {
+        return;
+    }
+    $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
+    if ($ordine->has_status('on-hold') && is_array($d)) {
+        echo '<p>Manda <strong>' . esc_html(intval($d['euro'])) . ' €</strong> con causale «'
+            . esc_html($d['causale']) . '»:</p><ul>';
+        foreach ((array) $d['metodi'] as $m) {
+            echo '<li>' . esc_html($m['metodo']) . ': ' . esc_html($m['dove']) . '</li>';
+        }
+        echo '</ul><p>Poi tocca «Ho inviato gli euro» qui: <a href="'
+            . esc_url($ordine->get_checkout_order_received_url()) . '">il tuo ordine</a>.</p>';
+    } elseif ($ordine->is_paid()) {
+        echo '<p>Quando ricevi tutto, confermalo qui: <a href="'
+            . esc_url($ordine->get_checkout_order_received_url()) . '">il tuo ordine</a>.</p>';
+    }
+}, 10, 2);
+
+// LA CASSA A BLOCCHI (la cassa nuova di WooCommerce): il metodo si
+// registra anche lì, con lo stesso titolo e la stessa descrizione
+add_action('woocommerce_blocks_loaded', function () {
+    if (!class_exists('Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType')) {
+        return;
+    }
+
+    class Barattolo_Cassa_Blocchi extends Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType {
+        protected $name = BARATTOLO_WOO_METODO;
+
+        public function initialize() {
+            $this->settings = get_option('woocommerce_' . BARATTOLO_WOO_METODO . '_settings', array());
+        }
+
+        public function is_active() {
+            $metodi = WC()->payment_gateways() ? WC()->payment_gateways()->payment_gateways() : array();
+            return isset($metodi[BARATTOLO_WOO_METODO]) && $metodi[BARATTOLO_WOO_METODO]->is_available();
+        }
+
+        public function get_payment_method_script_handles() {
+            wp_register_script('barattolo-cassa-blocchi', plugins_url('blocchi.js', __FILE__),
+                array('wc-blocks-registry', 'wp-element'), BARATTOLO_WOO_VERSIONE, true);
+            return array('barattolo-cassa-blocchi');
+        }
+
+        public function get_payment_method_data() {
+            return array(
+                'titolo' => 'Paga in euro con $₿aratto',
+                'descrizione' => 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.',
+            );
+        }
+    }
+
+    add_action('woocommerce_blocks_payment_method_type_registration', function ($registro) {
+        $registro->register(new Barattolo_Cassa_Blocchi());
+    });
+});

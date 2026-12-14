@@ -26,7 +26,7 @@ class Richiesta { public $h; public $b;
 class Prodotto { public $id; function __construct($id) { $this->id = $id; } }
 function wc_get_product($id) { return in_array($id, $GLOBALS['prodotti']) ? new Prodotto($id) : null; }
 class Ordine { public $id; public $stato = 'pending'; public $meta = array(); public $righe = array();
-  public $note = array(); public $billing = array(); public $pagamento = '';
+  public $note = array(); public $billing = array(); public $pagamento = ''; public $transazione = '';
   function add_product($p, $q) { $this->righe[] = array($p->id, $q); }
   function set_billing_first_name($v) { $this->billing['nome'] = $v; }
   function set_billing_last_name($v) { $this->billing['cognome'] = $v; }
@@ -41,7 +41,11 @@ class Ordine { public $id; public $stato = 'pending'; public $meta = array(); pu
   function update_status($s, $n = '') { $this->stato = $s;
     if ($s === 'completed' || $s === 'processing') foreach ($this->righe as $r) @$GLOBALS['scorta'][$r[0]] -= $r[1]; }
   function get_status() { return $this->stato; }
-  function get_order_number() { return (string) $this->id; } }
+  function get_order_number() { return (string) $this->id; }
+  // la cassa (tappa 2): pagato o no, e il «pagato» di WooCommerce
+  function is_paid() { return in_array($this->stato, array('processing', 'completed'), true); }
+  function payment_complete($t = '') { $this->stato = 'processing'; $this->transazione = $t; } }
+function wc_get_order($id) { return isset($GLOBALS['ordini'][$id]) ? $GLOBALS['ordini'][$id] : false; }
 function wc_create_order($a) { $o = new Ordine(); $o->id = 1000 + count($GLOBALS['ordini']) + 1;
   $GLOBALS['ordini'][$o->id] = $o; return $o; }
 function wc_get_orders($q) {
@@ -59,6 +63,11 @@ $GLOBALS['prodotti'] = array_map('intval', explode(',', $argv[3]));
 $esiti = array();
 while (($riga = fgets(STDIN)) !== false) {
   $m = json_decode($riga, true);
+  if (!empty($m['prepara'])) {
+    // un ordine gia' nato sul sito (la cassa: «in attesa» col pagamento)
+    $o = new Ordine(); $o->id = intval($m['prepara']['id']); $o->stato = 'on-hold';
+    $o->meta = $m['prepara']['meta']; $GLOBALS['ordini'][$o->id] = $o; continue;
+  }
   $GLOBALS['ignora_filtro'] = !empty($m['ignora']);
   $r = call_user_func($rotta['callback'], new Richiesta(
     array('x_barattolo_tempo' => (string) $m['tempo'], 'x_barattolo_firma' => $m['firma']), $m['corpo']));
@@ -66,6 +75,6 @@ while (($riga = fgets(STDIN)) !== false) {
 }
 $uscita = array();
 foreach ($GLOBALS["ordini"] as $o) $uscita[] = array('id' => $o->id, 'stato' => $o->stato,
-  'meta' => $o->meta, 'righe' => $o->righe, 'billing' => $o->billing, 'note' => $o->note, 'pagamento' => $o->pagamento);
+  'meta' => $o->meta, 'righe' => $o->righe, 'billing' => $o->billing, 'note' => $o->note, 'pagamento' => $o->pagamento, 'transazione' => $o->transazione);
 echo json_encode(array('esiti' => $esiti, 'ordini' => $uscita, 'scorta' => $GLOBALS['scorta'],
   'permesso' => $rotta['permission_callback'], 'metodo' => $rotta['methods']));

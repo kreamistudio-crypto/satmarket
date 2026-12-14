@@ -1735,3 +1735,35 @@ Una prova in più, se c'è tempo: un acquisto con un'email sbagliata
 lavorazione» e su Barattolo resta da consegnare a mano.
 
 Per toglierla: `/woo @nomeutente spento`. Fatta la prova, questa voce si cancella.
+
+## 46. La cassa WooCommerce: la prova con un ordine da pochi euro (14 dic 2026, cantiere woo-cassa; Andrea: «Okay, va bene» al piano della tappa 2)
+
+Dopo la promozione che la porta su main, e dopo la voce 45 (il plugin
+deve già rispondere). Niente config da toccare: le leve `WOO_CASSA` e
+`WOO_CASSA_SOLO_ADMIN` sono accese di serie (solo i negozi dei
+moderatori), e serve il salvadanaio vero (voce 40) con dei sats dentro.
+
+**1) Il negozio di prova deve essere di un moderatore** (per esempio
+quello di Andrea collegato in «📥 Carica prodotti» → WooCommerce), con la
+chiave data da `/woo @utente` e il plugin 1.1.0 caricato (lo zip nuovo).
+In WooCommerce → Impostazioni → Pagamenti deve comparire «Paga in euro con
+$₿aratto», attivo.
+
+**2) Un salvadanaio acceso di un ALTRO account** (non del negozio), con
+bonifico istantaneo, Satispay o Revolut e il recapito scritto.
+
+**3) La prova:** sul sito un ordine da 1-2 €, metodo «Paga in euro con
+$₿aratto». Sulla pagina «Grazie» compaiono cifra, metodo e causale.
+Manda gli euro, tocca «Ho inviato gli euro». Chi vende i sats riceve il
+messaggio col tasto «Ho ricevuto gli euro»: lo tocca. Sul sito l'ordine
+diventa pagato («In lavorazione» o «Completato»), il negozio riceve dal
+bot «… sono nel deposito di garanzia». Poi sulla pagina dell'ordine
+«Ho ricevuto tutto»: i sats arrivano nel salvadanaio del negozio.
+
+**4) La prova dell'annullo:** un secondo ordine, senza toccare «Ho
+inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats
+tornano a chi li vendeva.
+
+Fatta la prova, questa voce si cancella. Per aprire la cassa a tutti i
+negozi: riga `WOO_CASSA_SOLO_ADMIN = False` nel config del VPS (e prima
+il libro di Tappo e il registro delle leve, vedi prove.py LEVE_INTERNE).

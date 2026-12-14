@@ -41900,3 +41900,54 @@ CANTIERI, «Il plugin WooCommerce». I pezzi:
   POST /api/woo/prova/{id}. Lo zip: `/plugin/barattolo-woocommerce.zip`.
 · PROVE: `prove_woo_plugin`, col plugin PHP vero su un WordPress di
   cartone (`plugin-woocommerce/prove/finto-wp.php`) se c'e' php.
+
+LA CASSA WOOCOMMERCE (14 dic 2026, cantiere woo-cassa; tappa 2 del
+plugin, piano approvato da Andrea: «Okay, va bene»). Chi compra sul sito
+del negozio paga in euro con $₿aratto SENZA USCIRE DAL SITO. Il blocco
+fra «LA CASSA WOOCOMMERCE» e «FINE DELLA CASSA WOOCOMMERCE» in fondo a
+server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
+· LA PORTA: POST /api/woo/cassa, senza sessione; la decide la FIRMA
+  della chiave del moderatore (la stessa della tappa 1): il plugin manda
+  X-Barattolo-Chiave = impronta (sha256, 24 cifre: `woo_impronta`, colonna
+  `woo_plugin.impronta`, timbrata a /woo e, per le chiavi vecchie, alla
+  prima chiamata), X-Barattolo-Tempo e X-Barattolo-Firma (HMAC come
+  `woo_firma`, finestra 300 s). Azioni: preventivo, crea, stato, inviato,
+  ricevuto, problema. Cifre e recapiti li decide SEMPRE il server.
+· CHI PUO': `woo_cassa_per` = leva WOO_CASSA, salvadanaio vero
+  (`salvadanaio_attivo`), e finche' WOO_CASSA_SOLO_ADMIN i soli negozi dei
+  moderatori.
+· I SOLDI: SOLO il salvadanaio (non il P2P: Mostro vuole le chiavi di chi
+  compra). `woo_cassa_crea` sceglie il conto che costa meno a chi compra
+  (`woo_cassa_proposte` sui metodi in euro, mai il negozio stesso),
+  rilegge il saldo e scrive il blocco 'b:w<id>' (sats + commissione) nello
+  stesso tratto, sotto `_WOO_CASSA_MANO`. Stati in `woo_pagamenti`: attesa
+  → inviato → garanzia → rilasciato (o problema, disputa, annullato). Il
+  rilascio accredita al negozio 'w:<id>' (tipo `cassa_woo`), l'annullo
+  rende 's:w<id>' a chi vendeva; i CAS sugli stati e il `rif` UNIQUE del
+  registro: mai due volte. Nessuna uscita nuova di soldi: il negozio
+  ritira col «Ritira» del salvadanaio. Quel che e' in volo lo conta
+  `woo_cassa_dovuti` dentro `_salvadanaio_tutti` (la quadratura); la
+  commissione resta a Barattolo come in $₿aratto.
+· I TEMPI (`woo_cassa_giro`, ogni minuto, anche a leva spenta): un'ora
+  per «Ho inviato» (SALVADANAIO_INVIO_S), poi annullato da solo SOLO da
+  'attesa'; promemoria a chi vende i sats a 10 min e 2 h; i moderatori
+  dopo un giorno; la garanzia finisce dopo WOO_CASSA_GARANZIA_GIORNI (10)
+  o al «Ho ricevuto tutto» del cliente. «C'è un problema» ferma i sats
+  fino al tasto di un moderatore. Il negozio FIDATO (`/woo @utente
+  fidato`, colonna `woo_plugin.fidato`) riceve i sats subito.
+· I TASTI del bot: `sw:ok|no:<id>` di chi vende i sats,
+  `sw:paga|libera|rilascia:<id>` dei moderatori (`callback_woo_cassa`).
+· AL SITO: «pagato» e «annullato» passano dalla coda della tappa 1
+  (`woo_invii`, tipo = evento, `ordine_id` = numero del pagamento;
+  `WOO_CASSA_EVENTI` sta nel blocco del plugin). Il plugin 1.1.0 li
+  accetta solo se il pagamento e' quello salvato sull'ordine
+  (`_barattolo_pagamento`): «pagato» = payment_complete (email, magazzino,
+  FooEvents), «annullato» = cancelled se non pagato.
+· IL PLUGIN: il metodo `barattolo_sbaratto` (classe Barattolo_Cassa,
+  anche nella cassa a blocchi con `blocchi.js`, nello zip), solo in EUR e
+  solo se il preventivo dice disponibile (60 s di memoria); dopo
+  l'ordine «in attesa» il riquadro con cifra, metodi, causale e tasti
+  (pagina «Grazie» e pagina dell'ordine, rilettura ogni 15 s, AJAX con la
+  chiave dell'ordine); le istruzioni nelle email.
+· PROVE: `prove_woo_cassa` (i due blocchi veri, il registro vero, il
+  plugin PHP sul WordPress di cartone per «pagato» e «annullato»).
