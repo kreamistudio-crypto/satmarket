@@ -101722,3 +101722,17 @@ pubblica finiva in Gift: un buono che è un servizio è un soggiorno.
 (4) Libri tutti subito (niente anteprima da 4). Il riquadro rosso del
 prestito (dopo 7) e «Vicino a te» (dopo 14, o 10 senza Prestolo) ora
 stanno IN MEZZO ai libri e non più in coda.
+
+## Tre cure della revisione sulle sezioni da PC (14 dic 2026)
+
+La revisione di 00a33d48 ha trovato tre difetti, letti nel codice. (1) ₿enzina da PC: la foto
+della macchina è verticale (1536×2752) e il riquadro la seguiva con `aspect-ratio`: a 1920 px
+veniva alta ~3.400 px e la macchina finiva dietro gli annunci. Da PC (≥1024, fuori Telegram) il
+riquadro è alto 820 px e la foto è centrata al 52%: la macchina intera sotto il titolo, la mezzeria
+che le passa sopra. Sul telefono niente cambia. (2) B&B da PC: nella griglia di `#sezLista` gli
+ordinamenti (`.sz-bb-ord`), il vuoto con le date (`.sz-bb-vuoto`), il titolo «Da chiedere a chi
+affitta» con la sua riga e `.sz-vuoto` occupavano una cella in mezzo alle case: ora prendono tutta
+la riga, come la striscia dei sats. (3) Libri: col cantiere «tutti subito» il riquadro del prestito
+e «Vicino a te» entravano solo fra le carte, e con una ricerca a vuoto sparivano; ora, senza
+libri, vanno sotto «Niente qui, per ora.» come prima. Provato a 1920 px (schermate) e con
+`getComputedStyle` sui cinque pezzi B&B; giro mirato schermo largo + sezioni 131/0.

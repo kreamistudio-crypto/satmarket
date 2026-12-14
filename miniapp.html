@@ -19112,7 +19112,13 @@
     html.fuori-telegram #sezPagina .sz-esp-riga{justify-content:center}
     html.fuori-telegram #sezLista.sz-lista:not(.sz-fila),html.fuori-telegram #sezShoppy.sz-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;padding:0 14px}
     html.fuori-telegram #sezLista.sz-lista:not(.sz-fila) > *,html.fuori-telegram #sezShoppy.sz-lista > *{margin:0}
-    html.fuori-telegram #sezLista .sz-sats,html.fuori-telegram #sezLista .sz-prestbox,html.fuori-telegram #sezLista #sezVicino{grid-column:1 / -1}
+    html.fuori-telegram #sezLista .sz-sats,html.fuori-telegram #sezLista .sz-prestbox,html.fuori-telegram #sezLista #sezVicino,
+    html.fuori-telegram #sezLista .sz-bb-ord,html.fuori-telegram #sezLista .sz-bb-vuoto,html.fuori-telegram #sezLista h2.sz-h2,
+    html.fuori-telegram #sezLista .sz-bb-sub,html.fuori-telegram #sezLista .sz-vuoto{grid-column:1 / -1}
+    /* ₿ENZINA DA PC: la foto e' verticale e a 1920 px verrebbe alta ~3.400 px, con la macchina dietro
+       gli annunci; qui un riquadro fisso, e la macchina tagliata a meta' altezza resta sotto il titolo */
+    html.fuori-telegram .sz-motori .sz-fondo{aspect-ratio:auto;height:820px}
+    html.fuori-telegram .sz-motori .sz-fondo .ft{background-position:center 52%}
     html.fuori-telegram #sezLista.sz-fila .sz-bv{flex:0 0 380px}
     html.fuori-telegram #sezPagina .sz-bt-griglia{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:28px 22px}
   }
@@ -29603,8 +29609,10 @@ function disegnaListaSezione(){
     carte.splice(Math.min(prestolo ? 14 : 10, carte.length), 0, `<div id="sezVicino"></div>`);
   }
   L.classList.toggle('sz-fila', fila && items.length > 0);
+  /* LIBRI SENZA LIBRI (ricerca a vuoto): il prestito e «Vicino a te» restano, sotto il vuoto */
+  const codaLibri = k === 'libri' && !carte.length ? (prestolo ? SZ_COME_PRESTITO() : '') + `<div id="sezVicino"></div>` : '';
   L.innerHTML = vuoto ? vuoto + sotto : sopra + (items.length ? carte.join('')
-    : `<div class="sz-vuoto">${st.q || st.voce >= 0 || sopra ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`) + sotto;
+    : `<div class="sz-vuoto">${st.q || st.voce >= 0 || sopra ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`) + codaLibri + sotto;
   /* SOTTO LA FILA, TUTTI CON LE FOTO (Andrea 14 dic): nella ₿ottega la fila «Pronti a
      lavorare» resta, e sotto c'e' la griglia del Market con tutti gli annunci; «Vedi tutti →»
      non serve piu', e «Mostra altri» va sotto la griglia */
