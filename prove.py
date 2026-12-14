@@ -261933,6 +261933,19 @@ def prove_sezioni_solo_moderatori():
           True, "function sezioneDaChiedere(){\n  return sezioneVetrina;\n}" in mini)
     prova("...e la leva e' nel pannello", True,
           '_leva("Le sezioni: solo moderatori", "MACRO_SEZIONI_SOLO_ADMIN",' in src)
+    # LE FOTO DEL B&B A MANO (14 dic 2026, Andrea: «se faccio swipe a destra le
+    # immagini dello sfondo cambiano»): ascoltatori passivi, niente preventDefault
+    # (lo scorrimento verticale resta della pagina), mai dalle card dei paesaggi
+    mini_sw = open("miniapp.html", encoding="utf-8").read()
+    _ini = _fn_js(mini_sw, "function szBbSwipeInizio(e){")
+    _fin = _fn_js(mini_sw, "function szBbSwipeFine(e){")
+    prova("swipe del B&B: passivo, solo orizzontale, mai dalle card dei paesaggi",
+          [True, True, False, True, True],
+          ["document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});" in mini_sw,
+           "document.addEventListener('touchend', szBbSwipeFine, {passive: true});" in mini_sw,
+           "preventDefault" in _ini + _fin,
+           "e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')" in _ini,
+           "Math.abs(dx) < 2 * Math.abs(dy)" in _fin and "giraPaesaggio(dx > 0 ? -1 : 1);" in _fin])
 
 
 def prove_tutorial_sezioni():

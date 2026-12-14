@@ -28960,7 +28960,9 @@ function armaPaesaggi(){
      cosi' */
   sezGiroPaesaggi = setInterval(giraPaesaggio, 10000);   /* ogni 10 s (Andrea 13 dic) */
 }
-function giraPaesaggio(){
+function giraPaesaggio(verso){
+  /* verso -1 = la foto di prima (lo swipe verso destra): l'intervallo non passa niente e va avanti */
+  const indietro = verso === -1;
   let i = sezPaesaggio;
   {
     const v = el('view-sezione');
@@ -28970,19 +28972,56 @@ function giraPaesaggio(){
     }
     const pt = v.querySelectorAll('.sz-punti i');
     const via = pp[i];
-    via.classList.remove('on'); via.classList.add('via');
-    setTimeout(() => {
-      via.style.transition = 'none'; via.classList.remove('via');
-      void via.offsetWidth; via.style.transition = '';
-    }, 900);
     pt[i]?.classList.remove('on');
-    i = (i + 1) % pp.length;
+    i = (i + (indietro ? pp.length - 1 : 1)) % pp.length;
     sezPaesaggio = i;
-    /* la prossima si carica adesso, cosi' fra 10 s e' gia' pronta */
-    [pp[i], pp[(i + 1) % pp.length]].forEach(p => { if (!p.style.backgroundImage) p.style.backgroundImage = `url(${p.dataset.f})`; });
-    pp[i].classList.add('on'); pt[i]?.classList.add('on');
+    /* la prossima si carica adesso, cosi' fra 10 s e' gia' pronta (e quella di prima, per lo swipe) */
+    [pp[i], pp[(i + 1) % pp.length], pp[(i + pp.length - 1) % pp.length]].forEach(p => { if (!p.style.backgroundImage) p.style.backgroundImage = `url(${p.dataset.f})`; });
+    const nuova = pp[i];
+    if (indietro) {
+      /* all'indietro la nuova parte da SINISTRA, e quella di adesso esce a destra (dove stanno
+         di serie le foto che non si vedono) */
+      nuova.style.transition = 'none'; nuova.classList.remove('on'); nuova.classList.add('via');
+      void nuova.offsetWidth; nuova.style.transition = '';
+      nuova.classList.remove('via');
+      via.classList.remove('on', 'via');
+    } else {
+      via.classList.remove('on'); via.classList.add('via');
+      setTimeout(() => {
+        if (via.classList.contains('on')) return;
+        via.style.transition = 'none'; via.classList.remove('via');
+        void via.offsetWidth; via.style.transition = '';
+      }, 900);
+    }
+    nuova.classList.add('on'); pt[i]?.classList.add('on');
   }
 }
+/* LE FOTO SI SCORRONO ANCHE A MANO (Andrea 14 dic: «se faccio swipe a destra le immagini dello
+   sfondo cambiano»): uno swipe orizzontale nella zona della foto va avanti o indietro, e il giro
+   automatico riparte da li' coi suoi 10 s. Ascoltatori PASSIVI e niente preventDefault: lo
+   scorrimento in verticale resta della pagina. Non si parte da cio' che scorre gia' di lato
+   (le card dei paesaggi, le chips) ne' da un campo o da un tasto; e conta solo un gesto
+   chiaramente orizzontale (piu' di 45 px, il doppio dello spostamento in verticale) */
+let szBbSwipe = null;
+function szBbSwipeInizio(e){
+  if (sezAperta !== 'bnb' || !el('view-sezione')?.classList.contains('active')
+      || !e.touches || e.touches.length !== 1) { szBbSwipe = null; return; }
+  const f = el('sezPagina')?.querySelector('.sz-bb-fondo'), t = e.touches[0];
+  if (!f || t.clientY > f.getBoundingClientRect().bottom
+      || e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')) { szBbSwipe = null; return; }
+  szBbSwipe = {x: t.clientX, y: t.clientY};
+}
+function szBbSwipeFine(e){
+  const s = szBbSwipe; szBbSwipe = null;
+  const t = e.changedTouches && e.changedTouches[0];
+  if (!s || !t || sezAperta !== 'bnb') return;
+  const dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Math.abs(dx) < 45 || Math.abs(dx) < 2 * Math.abs(dy)) return;
+  giraPaesaggio(dx > 0 ? -1 : 1);
+  if (sezGiroPaesaggi) { clearInterval(sezGiroPaesaggi); sezGiroPaesaggi = setInterval(giraPaesaggio, 10000); }
+}
+document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});
+document.addEventListener('touchend', szBbSwipeFine, {passive: true});
 
 function renderSezione(){
   const k = sezAperta, P = SEZ_PAGINE[k], st = sezSt(k);
@@ -28999,7 +29038,7 @@ function renderSezione(){
   if (k === 'bnb') testa = `<div class="sz-bb-fondo">${SZ_BB_FOTO.map((p, i) =>
       `<div class="pae${i === 0 ? ' on' : ''}" data-f="${SZ_IC('bnb-' + p)}"${i < 2 ? ` style="background-image:url(${SZ_IC('bnb-' + p)})"` : ''}></div>`).join('')}
       <div class="sz-velo"></div><div class="sz-punti">${SZ_BB_FOTO.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
-    <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>Nessuna commissione per chi affitta</i></div>
+    <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>Gratis per chi affitta</i></div>
     <div class="sz-vetro">${cerca}<div class="sz-bb-chips">
       <button type="button" id="sezBnbQuando"${st.date ? ' class="on"' : ''} onclick="sezBnbQuando()">${szChipQuando(st)}</button>
       <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button></div></div>`;

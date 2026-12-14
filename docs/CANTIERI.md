@@ -101776,3 +101776,18 @@ la prenotazione decade: li' il numero sull'annuncio basta. La DELETE e'
 diventata async per l'avviso. PROVATO: collaudo_ferie_da_parte 62 verdi
 (scena 12), controprova rossa (avviso anche a numero invariato).
 
+
+## Le foto del B&Barattolo si scorrono a mano, «Gratis per chi affitta» (14 dic 2026)
+
+Andrea (14 dic 13:09): «se io faccio swipe a destra, le immagini dello sfondo cambiano». Le 10
+foto Flow dietro la testata giravano solo da sole ogni 10 s; ora uno swipe orizzontale nella zona
+della foto va avanti (verso sinistra) o indietro (verso destra, la foto nuova entra da sinistra),
+i pallini seguono e il giro automatico riparte da lì coi suoi 10 s. `giraPaesaggio(verso)`: -1
+all'indietro, l'intervallo non passa niente e va avanti come prima. Ascoltatori PASSIVI sul
+documento, mai preventDefault (lo scorrimento verticale resta della pagina, nota del thread
+promozione); non parte dalle card dei paesaggi, dalle chips, da campi, tasti o dalla lista, e
+conta solo un gesto di almeno 45 px largo il doppio di quanto scende. Provato con TouchEvent veri
+in Chromium touch: avanti, indietro, giro da 0 a 9, verticale fermo, swipe sui francobolli fermo,
+una foto sola accesa. Prova di sorgente in prove_sezioni_solo_moderatori, con controprova
+(preventDefault aggiunto → rossa). Stesso push: la scritta sotto il B&Barattolo diventa
+«Gratis per chi affitta» (Andrea: «Nessuna commissione…» troppo lunga; scelta dalla card).
