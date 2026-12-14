@@ -1900,3 +1900,9 @@ frase: Sei nuovo su Barattolo? C'è il video tutorial che spiega tutta l'app in 
 dove: il riquadro «📣 Le novità di Barattolo» all'apertura → «🎬 Guarda il tutorial»; anche all'ultima tappa del tour di benvenuto.
 leva: TUTORIAL_VIDEO_LINK (di serie il video; vuoto = niente tasto) e TUTORIAL_CANALE_POST (dentro Telegram il post fissato 217)
 pubblico: no
+
+## 2026-12-14 · plugin-woocommerce
+frase: Hai un negozio WooCommerce collegato? Adesso quello che vendi su Barattolo può nascere da solo anche sul tuo sito, col nome e l'email di chi compra: il tuo negozio manda le sue email e i biglietti, anche quelli di FooEvents. I soldi restano nel deposito di garanzia come sempre. La chiave del plugin la dà un moderatore: chiedila all'assistenza.
+dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «🧩 Il plugin per il tuo sito».
+leva: WOO_PLUGIN (accesa di serie; la chiave la dà un moderatore con /woo @utente)
+pubblico: no

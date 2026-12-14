@@ -434,18 +434,20 @@ Hai un catalogo grande? Nel Profilo, nel gruppo «Quando vendi», c'è «📥 Ca
 <!-- pezzo libro-069 | libro -->
 ## Libro · Vendere nel mercatino (5/27)
 
+Il plugin per WooCommerce (dal 14 dicembre 2026): chi ha un negozio WooCommerce collegato può far nascere da solo, sul suo sito, l'ordine di quello che vende su Barattolo, così il suo negozio manda le sue email e i biglietti (per esempio quelli di FooEvents). La chiave del plugin la dà solo un moderatore: si chiede all'assistenza. Quando c'è, nel Profilo, sul negozio collegato, compare «🧩 Il plugin per il tuo sito» con la chiave da copiare, «⬇️ Scarica il plugin» e «🔌 Prova il collegamento». Sul sito si carica lo zip da WordPress (Plugin → Aggiungi nuovo → Carica plugin), lo si attiva, e in WooCommerce → Barattolo si incolla la chiave. Da lì, quando qualcuno paga su Barattolo un prodotto entrato dal negozio, il sito crea l'ordine col nome e l'email che chi compra ha scritto nelle domande dell'annuncio (per averli, chi vende li chiede nelle domande); se il prodotto è digitale l'ordine è già «Completato» e chi compra, aprendo l'ordine su Barattolo, legge a quale email il negozio gli ha mandato l'acquisto. I soldi non cambiano strada: restano nel deposito di garanzia come in ogni acquisto su Barattolo. Se il sito non risponde Barattolo riprova da solo per un giorno, poi avvisa chi vende, che consegna dall'ordine come sempre. Se l'acquisto viene rimborsato su Barattolo, l'ordine sul sito diventa «Rimborsato». Pagare con $₿aratto dentro la cassa del sito WooCommerce non si può ancora.
+
 Per incassare da solo imposta il tuo indirizzo Lightning nel Profilo: quando chi compra conferma, i sats ti arrivano lì.
 
 Il messaggio «📦 Spedizione all'estero sui tuoi annunci» (dicembre 2026): lo riceve, una volta sola, chi ha annunci pubblicati prima del 17 settembre 2026 che spediscono in tutti i continenti allo stesso prezzo della spedizione in Italia. Non è un errore suo: quando sono arrivate le zone di spedizione, Barattolo ha copiato il suo costo di spedizione su tutte le zone estere, per non spegnere niente. Se all'estero non vuole spedire: apre l'annuncio, tocca Modifica, apre «🌍 Spedizione internazionale» e svuota le caselle (o spunta «Spedisco solo al locker / punto di ritiro», se spedisce solo ai locker). Per farlo su tanti annunci insieme: Profilo → «I tuoi annunci» → «✏️ Modifica più annunci», sceglie gli annunci (anche «Seleziona tutti») e tocca «🌍 Togli l'estero».
 
 Se spedisci a un locker o a un punto di ritiro, il codice per ritirare il pacco lo manda il corriere a chi hai scritto come destinatario. Se chi compra ha lasciato un'email per il corriere, puoi metterla sull'etichetta e il codice arriva direttamente a lui. Se non l'ha lasciata, il codice arriva a te: appena ce l'hai, apri l'ordine e incollalo in «📦 Istruzioni di ritiro per l'acquirente». È l'unico modo in cui lui lo riceve, e la giacenza dura pochi giorni.
 
+<!-- pezzo libro-070 | libro -->
+## Libro · Vendere nel mercatino (6/27)
+
 Le commissioni del mercatino: Barattolo non prende commissioni, né a chi vende né a chi compra. Si pagano solo le commissioni della rete, che non vanno a Barattolo: su Lightning sono pochi sats o niente, on-chain sono quelle dei miner. Se un giorno cambiasse, la cifra sarebbe nei NUMERI DI OGGI. Negli acquisti on-chain può esserci solo una quota fissa a Barattolo per le spese di rete, scritta nel conto prima di pagare: quanto vale oggi lo dicono i NUMERI DI OGGI.
 
 Il cassetto «Pagamento al venditore» (dal 7 dicembre 2026): nella pagina di un ordine del mercatino tutto quello che riguarda il pagamento a chi vende sta in UN cassetto, chiuso di serie: fuori il titolo («💸 In pagamento al venditore», «✅ Pagamento al venditore», o «⚡/₿ Pagamento al venditore» prima della conferma) e lo stato («arrivato ✓», «in volo»…); dentro, in fila, la via (Lightning, on-chain o lo swap), la frase, la linea del tempo coi passi, e per gli ordini on-chain il riquadro del 2-di-3 (con «Vedi la transazione» e «Com'è fatto questo 2-di-3»), per chi vende in Lightning il pannello dell'indirizzo Lightning o della fattura. Si apre da solo quando c'è qualcosa da fare (la seconda firma, firmare un rimborso, scegliere dove ricevere, lo swap, una fattura nuova). Quando un ordine on-chain va in rimborso (reso o disputa vinta da chi ha comprato), lo stesso cassetto si chiama «↩️ Rimborso a chi ha comprato» ed è aperto: i sats tornano a chi ha comprato, non vanno a chi vende. Su un ordine pagato on-chain dice «via on-chain ₿» (fino al 7 dicembre diceva per sbaglio «via Lightning ⚡», ma i sats uscivano comunque on-chain).
-
-<!-- pezzo libro-070 | libro -->
-## Libro · Vendere nel mercatino (6/27)
 
 Quando qualcuno chiede delle commissioni, tieni sempre separati il mercatino (zero commissioni di Barattolo, solo quelle della rete) e lo scambio P2P (la commissione del coordinatore, spiegata più sotto). Mescolarli confonde.
 
@@ -4755,4 +4757,12 @@ pubblico: no
 frase: Sei nuovo su Barattolo? C'è il video tutorial che spiega tutta l'app in un quarto d'ora, sul canale YouTube di Barattolo: https://youtu.be/L50GY2lDNjo
 dove: il riquadro «📣 Le novità di Barattolo» all'apertura → «🎬 Guarda il tutorial»; anche all'ultima tappa del tour di benvenuto.
 leva: TUTORIAL_VIDEO_LINK (di serie il video; vuoto = niente tasto) e TUTORIAL_CANALE_POST (dentro Telegram il post fissato 217)
+pubblico: no
+
+<!-- pezzo novita-311 | novita -->
+## Novità · 2026-12-14 · plugin-woocommerce
+
+frase: Hai un negozio WooCommerce collegato? Adesso quello che vendi su Barattolo può nascere da solo anche sul tuo sito, col nome e l'email di chi compra: il tuo negozio manda le sue email e i biglietti, anche quelli di FooEvents. I soldi restano nel deposito di garanzia come sempre. La chiave del plugin la dà un moderatore: chiedila all'assistenza.
+dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «🧩 Il plugin per il tuo sito».
+leva: WOO_PLUGIN (accesa di serie; la chiave la dà un moderatore con /woo @utente)
 pubblico: no

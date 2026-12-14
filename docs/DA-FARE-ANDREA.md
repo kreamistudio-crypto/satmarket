@@ -1701,3 +1701,30 @@ on-chain arrivata (o una quota) su un indirizzo di Barattolo.
 4. Al rilascio a chi vende arrivano prezzo − 1.000, a Barattolo 1.000.
 
 Fatta, questa voce si cancella.
+
+## 45. Il plugin WooCommerce: la chiave a BitCare e la prova col biglietto (14 dic 2026, cantiere woo-plugin; Andrea: «Ok, va bene.» al piano della tappa 1)
+
+Dopo la promozione che porta il plugin su main. Niente config da toccare:
+la leva `WOO_PLUGIN` è accesa di serie, e la chiave del plugin si cifra con
+`CHIAVE_CONTENUTI_DIGITALI`, che il VPS ha già.
+
+**1) La chiave, dal bot, in privato o nel gruppo moderatori:**
+```
+/woo @nomeutente_di_BitCare
+```
+Il bot risponde col negozio WooCommerce collegato a cui ha dato la chiave
+(BitCare deve aver già collegato il negozio in «📥 Carica prodotti»).
+
+**2) BitCare, sul suo sito:** Profilo → «📥 Carica prodotti» → WooCommerce →
+il negozio → «🧩 Il plugin per il tuo sito»: scarica il plugin, lo carica
+in WordPress (Plugin → Aggiungi nuovo → Carica plugin), lo attiva, incolla
+la chiave in WooCommerce → Barattolo, poi su Barattolo «🔌 Prova il
+collegamento» deve dire «Il plugin risponde ✅».
+
+**3) La prova:** un biglietto da pochi euro, con le domande «Nome e
+cognome» ed «Email» nell'annuncio. Si compra su Barattolo: sul sito deve
+nascere l'ordine «Completato» e FooEvents deve mandare il biglietto
+all'email scritta. Chi compra, nell'ordine, legge a quale email è andato.
+Poi un rimborso di prova: l'ordine sul sito diventa «Rimborsato».
+
+Per toglierla: `/woo @nomeutente spento`. Fatta la prova, questa voce si cancella.

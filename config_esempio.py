@@ -655,6 +655,12 @@ CODICI_UNO_ALLA_VOLTA = True
 # Acceso di serie; False = interruttore d'emergenza: si torna alla
 # consegna a mano.
 SCORTA_CODICI = True
+# IL PLUGIN WOOCOMMERCE (14 dic 2026): chi vende da un negozio WooCommerce
+# collegato, con la chiave data da un moderatore (/woo @utente), riceve sul
+# suo sito l'ordine di quel che vende qui (nome ed email dalle domande).
+# Acceso di serie; False = interruttore d'emergenza: le vendite nuove non
+# vanno piu' ai siti (i rimborsi di ordini gia' nati la' arrivano lo stesso).
+WOO_PLUGIN = True
 # L'ABBONAMENTO A UN CANALE TELEGRAM (20 nov 2026): un annuncio digitale
 # a prezzo fisso diventa un mese d'ingresso a un canale privato. Chi paga
 # riceve un link valido solo per lui; i sats arrivano a chi vende quando

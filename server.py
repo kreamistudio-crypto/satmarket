@@ -35435,6 +35435,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/subito": comando_subito,
           "/digitale": comando_digitale,
           "/gruppo": comando_gruppo,
+          "/woo": comando_woo,
           "/brum": comando_brum,
           "/salvadanaio": comando_salvadanaio,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
@@ -36052,6 +36053,8 @@ async def gestisci_update(update: dict):
         return await comando_digitale(mittente, testo)
     if testo.split()[0] == "/gruppo":
         return await comando_gruppo(mittente, testo)
+    if testo.split()[0] == "/woo":
+        return await comando_woo(mittente, testo)
     if testo.split()[0] == "/brum":
         return await comando_brum(mittente, testo)
     if testo.split()[0] == "/salvadanaio":
@@ -67396,6 +67399,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         # LA SCORTA DI CODICI (24 nov 2026): il codice pronto, dopo tutto
         # il resto e fail-open; senza scorta non succede niente
         await _scorta_dopo_incasso(ordine_id)
+    # IL PLUGIN WOOCOMMERCE (14 dic 2026): l'ordine nasce anche sul sito
+    # del negozio collegato che ha il plugin. Fail-open, dopo tutto il
+    # resto. (globals: i banchi delle prove montano questa funzione da sola)
+    _woo = globals().get("woo_dopo_incasso")
+    if _woo:
+        await _woo(ordine_id)
     # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): la fattura e' una, quindi
     # i sats sono entrati anche per i fratelli ancora da incassare. Ognuno
     # passa dal suo incasso (il CAS su 'creato' regge le chiamate doppie:
@@ -121937,6 +121946,16 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                 # ragione del gemello in `_incassa_ordine`.
                 magazzino = registra_uscita_negozio(con, ordine_id, righe,
                                                     "rimborso")
+                # ...e l'ordine nato sul WooCommerce col plugin si segna
+                # rimborsato (14 dic 2026): in coda, fail-open, la coda
+                # lo manda entro un minuto
+                _woo = globals().get("woo_accoda")
+                if _woo:
+                    try:
+                        _woo(con, ordine_id, "rimborso")
+                    except Exception as e:
+                        print(f"⚠️ Ordine #{ordine_id}: rimborso al plugin "
+                              f"WooCommerce non accodato: {e}")
             con.commit()
             titolo = html.escape(_titolo_ordine(righe)[:60])
             con.close()
@@ -127745,6 +127764,15 @@ async def annulla_vendita(ordine_id: int, req: Request,
         registra_uscita_negozio(
             con, ordine_id,
             [r for r in righe if r["annuncio_id"] not in esauriti], "rimborso")
+        # l'ordine nato sul WooCommerce col plugin si segna rimborsato (14
+        # dic 2026): in coda, fail-open
+        _woo = globals().get("woo_accoda")
+        if _woo:
+            try:
+                _woo(con, ordine_id, "rimborso")
+            except Exception as e:
+                print(f"⚠️ Ordine #{ordine_id}: rimborso al plugin "
+                      f"WooCommerce non accodato: {e}")
         n_annulli = _conta_annulli_venditore(con, o["venditore_id"], adesso)
         con.commit()
         con.close()
@@ -133900,8 +133928,8 @@ CHIAMATA_NEGOZIO_MAX_S = 30
 FETTA_RISPOSTA_API = 65_536
 
 
-def chiama_api_negozio(metodo: str, url: str,
-                       intestazioni: dict) -> tuple[int, dict, dict]:
+def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
+                       corpo: bytes = None) -> tuple[int, dict, dict]:
     """L'UNICO tubo verso il negozio di un venditore. Torna
     `(stato, json, intestazioni)`; ALZA su rete morta, redirect,
     risposta illeggibile o indirizzo non ammesso.
@@ -133916,13 +133944,16 @@ def chiama_api_negozio(metodo: str, url: str,
     in un journal e' un token pubblico.
 
     Sincrona: va chiamata in asyncio.to_thread.
+    `corpo` (14 dic 2026, cantiere woo-plugin): i byte di un POST, oggi
+    solo il messaggio firmato per il plugin WooCommerce; le letture del
+    catalogo non lo passano.
     E GUARDA `_SI_CHIUDE` PRIMA DI BUSSARE: e' qui, nell'unico tubo,
     che una lettura di mille pagine si ferma allo spegnimento."""
     if _SI_CHIUDE.is_set():
         raise SpegnimentoInCorso("il server si sta spegnendo")
     if not url_api_ammesso(url):
         raise RuntimeError("indirizzo non ammesso")
-    req = urllib.request.Request(url, method=metodo, headers={
+    req = urllib.request.Request(url, data=corpo, method=metodo, headers={
         "User-Agent": "Barattolo/1.0", "Accept": "application/json",
         **(intestazioni or {})})
     entro = time.monotonic() + CHIAMATA_NEGOZIO_MAX_S
@@ -135728,6 +135759,12 @@ async def lista_connettori(x_tg_init_data: str = Header(""),
     righe = con.execute("SELECT * FROM connettori WHERE tg_id=? ORDER BY id",
                         (user["id"],)).fetchall()
     fuori = [_connettore_pubblico(con, r) for r in righe]
+    # il plugin WooCommerce del negozio, se un moderatore l'ha dato (14 dic
+    # 2026). (globals: i banchi delle prove montano questa rotta da sola)
+    _woo = globals().get("woo_plugin_vista")
+    if _woo:
+        for x, r in zip(fuori, righe):
+            x["plugin"] = _woo(con, r)
     visibile = _connettori_visibile(con, user["id"])
     con.close()
     return {"connettori": fuori, **_connettori_leve(), "visibile": visibile}
@@ -136041,6 +136078,10 @@ async def scollega_connettore(conn_id: int, x_tg_init_data: str = Header(""),
         spenti += 1
     con.execute("DELETE FROM connettori_uscite WHERE connettore_id=?",
                 (conn_id,))
+    # la chiave del plugin WooCommerce se ne va con lui (14 dic 2026)
+    _woo = globals().get("woo_togli")
+    if _woo:
+        _woo(con, [conn_id])
     con.execute("DELETE FROM connettori WHERE id=? AND tg_id=?",
                 (conn_id, user["id"]))
     con.commit()
@@ -172458,6 +172499,10 @@ def esegui_cancellazione(tg_id: int) -> dict:
         if _colonne_di(con, "connettori"):
             con.execute("DELETE FROM connettori_uscite WHERE connettore_id IN "
                         "(SELECT id FROM connettori WHERE tg_id=?)", (tg,))
+            _woo = globals().get("woo_togli")
+            if _woo:
+                _woo(con, [r[0] for r in con.execute(
+                    "SELECT id FROM connettori WHERE tg_id=?", (tg,))])
             con.execute("DELETE FROM connettori WHERE tg_id=?", (tg,))
         if u["negozio"]:
             con.execute("DELETE FROM negozio_visite WHERE negozio=?",
@@ -178078,3 +178123,657 @@ async def avvia_ronda_brum():
 
 # (Qui finisce il blocco di ₿rum ₿rum: la riga vuota tripla sopra questa
 # serve alle prove che ritagliano le funzioni.)
+
+
+# ============ IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin;
+# Andrea: «un plugin per WooCommerce [...] utile al BitCare, che usa
+# FooEvents: quando creano un biglietto digitale FooEvents lo crea e non
+# riesce a inviarlo in automatico su Barattolo»). Piano approvato da
+# Andrea il 14 dic («Ok, va bene»), con la scelta della card: GARANZIA
+# SEMPRE, e la chiave del plugin la da' SOLO un moderatore.
+#
+# COSA FA. Quando un articolo che viene da un WooCommerce collegato e'
+# PAGATO qui, il server manda al sito del negozio un messaggio FIRMATO;
+# il plugin «Barattolo per WooCommerce» crea l'ordine sul negozio (gia'
+# «completato» per il digitale, «in lavorazione» per la merce), e da li'
+# FooEvents manda il biglietto all'email che chi compra ha scritto nelle
+# domande del venditore. Il plugin risponde col numero dell'ordine, che
+# su un digitale diventa la consegna: chi compra lo rivela come un codice.
+# Un rimborso qui segna l'ordine del negozio «rimborsato».
+#
+# LE SCELTE, COL PERCHE'.
+# - LA CHIAVE LA DA' UN MODERATORE (`/woo @utente`): un plugin si installa
+#   da chiunque, e un sito finto col nome di Barattolo sopra e' la truffa
+#   che Andrea ha visto per primo. Senza chiave il plugin non riceve
+#   niente.
+# - A SCRIVERE SUL NEGOZIO E' IL PLUGIN, DAL SITO DEL VENDITORE: da noi
+#   restano le chiavi di SOLA LETTURA del catalogo, come prima. Una chiave
+#   di scrittura su cento negozi altrui nel nostro database sarebbe il
+#   bersaglio piu' ghiotto del server.
+# - LA FIRMA E' HMAC-SHA256 di «<tempo>.<corpo>» col segreto condiviso:
+#   il plugin rifiuta un messaggio piu' vecchio di cinque minuti (un
+#   messaggio copiato non si rigioca) e non crea due volte lo stesso
+#   ordine (la ricevuta e' il numero dell'ordine di Barattolo).
+# - I SOLDI NON CAMBIANO: il deposito di garanzia resta quello di sempre,
+#   e la consegna digitale ha le sue 24 ore e la sua disputa.
+# - FAIL-OPEN: un sito che non risponde non ferma niente. La coda riprova
+#   da sola e, passato un giorno, lo dice a chi vende e ai moderatori;
+#   l'ordine resta 'locked' e chi vende consegna a mano come ieri.
+try:
+    from config import WOO_PLUGIN
+except ImportError:
+    WOO_PLUGIN = True              # di serie ACCESA: si spegne con una riga
+
+# i passi della coda: subito, poi sempre piu' larghi; dopo un giorno si
+# smette e lo si dice
+WOO_PASSI_S = (60, 300, 900, 3600, 3 * 3600, 6 * 3600)
+WOO_RESA_S = 24 * 3600
+WOO_GIRO_S = 60
+# quanto puo' essere vecchio un messaggio firmato per il plugin
+WOO_FINESTRA_S = 300
+WOO_CHIAVE_PREFISSO = "brt_"
+WOO_PERCORSO = "/wp-json/barattolo/v1/evento"
+# i file del plugin, uno per uno (regola ferrea 3: niente cartelle servite)
+WOO_PLUGIN_CARTELLA = "plugin-woocommerce"
+WOO_PLUGIN_FILE = ("barattolo-woocommerce/barattolo-woocommerce.php",
+                   "barattolo-woocommerce/readme.txt")
+
+# I TESTI (approvati da Andrea prima del push)
+MSG_WOO_PRONTO = ("🧩 <b>Il plugin per il tuo negozio WooCommerce è "
+                  "pronto.</b> Quando vendi qui un tuo articolo, l'ordine "
+                  "nasce da solo anche sul tuo sito. Trovi la chiave e il "
+                  "plugin nel Profilo, in «Carica prodotti» → WooCommerce.")
+MSG_WOO_TOLTO = ("🧩 Il plugin per il tuo negozio WooCommerce è stato "
+                 "spento: le vendite di qui non creano più l'ordine sul tuo "
+                 "sito.")
+
+
+def msg_woo_creato(numero: str, consegnato: bool) -> str:
+    """A chi vende: l'ordine e' nato anche sul suo sito."""
+    return (f"🧩 L'ordine è nato anche sul tuo negozio WooCommerce: "
+            f"<b>#{html.escape(str(numero))}</b>."
+            + (" Il contenuto digitale è già consegnato." if consegnato
+               else ""))
+
+
+def msg_woo_non_arriva(numero_ordine: int) -> str:
+    """A chi vende, dopo un giorno di tentativi."""
+    return (f"⚠️ Non riesco a creare l'ordine #{int(numero_ordine)} sul tuo "
+            f"negozio WooCommerce: il sito non risponde al plugin. "
+            f"Controlla che il plugin sia attivo e che la chiave sia "
+            f"quella del Profilo, poi consegna tu dall'ordine, come sempre.")
+
+
+def woo_testo_consegna(email: str, numero: str) -> str:
+    """Il «codice» che chi compra rivela: dove e' finito il biglietto."""
+    return (f"Il negozio ti ha mandato il tuo acquisto per email a {email} "
+            f"(ordine #{numero}). Se non lo trovi, guarda nella posta "
+            f"indesiderata.")
+
+
+def _tabelle_woo(con) -> None:
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS woo_plugin(
+            -- UNA CHIAVE PER NEGOZIO COLLEGATO, data da un moderatore.
+            -- Il segreto e' cifrato come i contenuti digitali
+            -- (_cifra_contenuto): un accesso a casa d'altri.
+            connettore_id INTEGER PRIMARY KEY,
+            segreto TEXT NOT NULL,
+            creato INTEGER NOT NULL,
+            da_admin INTEGER DEFAULT 0,
+            ultimo_ok INTEGER DEFAULT 0,
+            ultimo_errore TEXT DEFAULT ''
+        )""")
+    con.execute(
+        """CREATE TABLE IF NOT EXISTS woo_invii(
+            -- LA CODA DEI MESSAGGI AL PLUGIN. La UNIQUE e' la cintura
+            -- dei doppioni dalla parte nostra (il plugin ha la sua):
+            -- un incasso ripetuto, un riavvio a meta' e due giri
+            -- insieme sbattono contro il vincolo.
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ordine_id INTEGER NOT NULL,
+            connettore_id INTEGER NOT NULL,
+            tipo TEXT NOT NULL,             -- 'ordine' | 'rimborso'
+            stato TEXT DEFAULT 'coda',      -- coda | fatto | fallito | annullato
+            tentativi INTEGER DEFAULT 0,
+            prossimo INTEGER DEFAULT 0,
+            numero TEXT DEFAULT '',          -- il numero dell'ordine sul negozio
+            errore TEXT DEFAULT '',
+            creato INTEGER NOT NULL,
+            aggiornato INTEGER DEFAULT 0,
+            UNIQUE(ordine_id, connettore_id, tipo)
+        )""")
+
+
+def woo_nuova_chiave() -> str:
+    """Una chiave da incollare nel plugin: si riconosce dal prefisso."""
+    return WOO_CHIAVE_PREFISSO + secrets.token_urlsafe(32)
+
+
+def woo_firma(segreto: str, tempo: int, corpo: bytes) -> str:
+    """PURA: la firma che il plugin rifa' (`barattolo_firma_giusta`)."""
+    return hmac.new(segreto.encode("utf-8"),
+                    str(int(tempo)).encode("ascii") + b"." + corpo,
+                    hashlib.sha256).hexdigest()
+
+
+def woo_cliente(coppie) -> dict:
+    """PURA: nome, cognome ed email dalle risposte alle domande del
+    venditore. Le domande le scrive lui, quindi si riconoscono dalle
+    parole («Nome», «Cognome», «Email»/«E-mail»/«Mail»), come le
+    suggerisce il preset; un'email senza domanda giusta si riconosce
+    dalla chiocciola. «Nome e cognome» in una domanda sola si spacca sul
+    primo spazio."""
+    nome = cognome = email = ""
+    for c in coppie or []:
+        if not isinstance(c, dict):
+            continue
+        d = str(c.get("d") or "").strip().casefold()
+        r = str(c.get("r") or "").strip()
+        if not r:
+            continue
+        if not email and ("mail" in d or ("@" in r and " " not in r
+                                           and "." in r.split("@")[-1])):
+            email = r
+        elif "cognome" in d and "nome" in d.replace("cognome", "", 1):
+            if not nome:
+                pezzi = r.split(None, 1)
+                nome = pezzi[0]
+                cognome = cognome or (pezzi[1] if len(pezzi) > 1 else "")
+        elif "cognome" in d and not cognome:
+            cognome = r
+        elif "nome" in d and not nome:
+            nome = r
+    return {"nome": nome[:80], "cognome": cognome[:80], "email": email[:160]}
+
+
+def woo_righe_negozio(righe: list, annunci: dict) -> dict:
+    """PURA: {connettore_id: [righe per il plugin]} dalle righe
+    dell'ordine. Entra solo quel che arriva da un WooCommerce collegato;
+    `origine_chiave` e' «prodotto» o «prodotto:variazione»."""
+    fuori = {}
+    for r in righe:
+        a = annunci.get(int(r["annuncio_id"] or 0))
+        if not a or origine_annuncio(a) != "woo":
+            continue
+        cid = int(a["connettore_id"] or 0)
+        pid, _, vid = str(a["origine_chiave"] or "").partition(":")
+        if not cid or not pid.isdigit():
+            continue
+        fuori.setdefault(cid, []).append({
+            "prodotto": int(pid), "variante": int(vid) if vid.isdigit() else 0,
+            "pezzi": int(r["quantita"] or 1),
+            "titolo": str(r.get("titolo") or "")[:120],
+            "digitale": a["consegna"] == "digitale"})
+    return fuori
+
+
+def woo_passo(tentativi: int) -> int:
+    """PURA: l'attesa del passo numero `tentativi` (0 = la prima, un minuto)."""
+    return WOO_PASSI_S[min(max(int(tentativi), 0), len(WOO_PASSI_S) - 1)]
+
+
+def woo_accoda(con, ordine_id: int, tipo: str, adesso: int = None) -> int:
+    """Mette in coda i messaggi al plugin per QUEST'ordine. Torna quanti
+    ne ha messi. Niente commit: scrive nella transazione di chi chiama.
+    Il rimborso parte solo se l'ordine sul negozio e' NATO davvero; se
+    era ancora in coda si annulla, e di la' non succede mai niente."""
+    if tipo not in ("ordine", "rimborso"):
+        raise ValueError(f"tipo di messaggio sconosciuto: {tipo!r}")
+    adesso = int(adesso or time.time())
+    _tabelle_woo(con)
+    if tipo == "rimborso":
+        # (il tipo come parametro: `tipo='ordine'` scritto nudo e' la
+        # sentinella degli XP del commercio, che qui non c'entrano)
+        con.execute("UPDATE woo_invii SET stato='annullato', aggiornato=? "
+                    "WHERE ordine_id=? AND tipo=? AND stato='coda'",
+                    (adesso, ordine_id, "ordine"))
+        n = 0
+        for r in con.execute("SELECT connettore_id FROM woo_invii WHERE "
+                             "ordine_id=? AND tipo=? AND stato='fatto'",
+                             (ordine_id, "ordine")).fetchall():
+            n += con.execute(
+                "INSERT OR IGNORE INTO woo_invii(ordine_id, connettore_id, "
+                "tipo, prossimo, creato) VALUES(?,?,'rimborso',?,?)",
+                (ordine_id, r["connettore_id"], adesso, adesso)).rowcount
+        return n
+    if not WOO_PLUGIN:
+        return 0
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (ordine_id,)).fetchone()
+    if not o:
+        return 0
+    righe = _righe_ordine(con, o)
+    annunci = {}
+    for r in righe:
+        a = con.execute("SELECT id, contatto_nostr, fonte, connettore_id, "
+                        "origine_chiave, consegna FROM annunci WHERE id=?",
+                        (r["annuncio_id"],)).fetchone()
+        if a:
+            annunci[int(a["id"])] = a
+    n = 0
+    for cid in woo_righe_negozio(righe, annunci):
+        # la chiave deve esserci, e il negozio dev'essere ancora di chi
+        # vende: un collegamento passato ad altri non riceve gli ordini
+        ok = con.execute(
+            "SELECT 1 FROM woo_plugin w JOIN connettori c ON c.id = "
+            "w.connettore_id WHERE w.connettore_id=? AND c.tg_id=? AND "
+            "c.fonte='woo'", (cid, o["venditore_id"])).fetchone()
+        if not ok:
+            continue
+        n += con.execute(
+            "INSERT OR IGNORE INTO woo_invii(ordine_id, connettore_id, tipo, "
+            "prossimo, creato) VALUES(?,?,'ordine',?,?)",
+            (ordine_id, cid, adesso, adesso)).rowcount
+    return n
+
+
+def woo_messaggio(con, invio) -> dict:
+    """Il corpo del messaggio per il plugin. Il nome e l'email di chi
+    compra escono SOLO verso il negozio di chi vende, che li ha chiesti
+    lui con le sue domande: e' la stessa persona che li legge nell'app."""
+    o = con.execute("SELECT * FROM ordini WHERE id=?",
+                    (invio["ordine_id"],)).fetchone()
+    corpo = {"evento": invio["tipo"], "barattolo_ordine": int(o["id"]),
+             "nota": f"Pagato su Barattolo, ordine #{int(o['id'])}"}
+    if invio["tipo"] == "rimborso":
+        return corpo
+    righe = _righe_ordine(con, o)
+    annunci = {}
+    for r in righe:
+        a = con.execute("SELECT id, contatto_nostr, fonte, connettore_id, "
+                        "origine_chiave, consegna FROM annunci WHERE id=?",
+                        (r["annuncio_id"],)).fetchone()
+        if a:
+            annunci[int(a["id"])] = a
+    coppie = risposte_lette(_campo(o, "risposte") or "") or []
+    corpo.update({
+        "righe": woo_righe_negozio(righe, annunci).get(
+            int(invio["connettore_id"]), []),
+        "cliente": woo_cliente(coppie),
+        "risposte": [{"domanda": str(c.get("d") or "")[:200],
+                      "risposta": str(c.get("r") or "")[:500]}
+                     for c in coppie if isinstance(c, dict)],
+        "sats": int(o["prezzo_sats"] or 0)})
+    return corpo
+
+
+def _woo_manda(url: str, segreto: str, corpo: dict) -> tuple:
+    """Sincrona (asyncio.to_thread): il messaggio firmato al plugin, dal
+    tubo unico dei negozi. Torna (stato_http, json)."""
+    grezzo = json.dumps(corpo, ensure_ascii=False,
+                        separators=(",", ":")).encode("utf-8")
+    tempo = int(time.time())
+    stato, letto, _ = chiama_api_negozio("POST", url, {
+        "Content-Type": "application/json",
+        "X-Barattolo-Tempo": str(tempo),
+        "X-Barattolo-Firma": woo_firma(segreto, tempo, grezzo)},
+        corpo=grezzo)
+    return stato, letto
+
+
+def woo_url(url_negozio: str) -> str:
+    """Dove ascolta il plugin: la base del negozio, la stessa del
+    catalogo, piu' il percorso del plugin."""
+    import importa_negozio
+    return importa_negozio._base_woo(url_negozio) + WOO_PERCORSO
+
+
+def woo_esito(stato: int, letto: dict) -> tuple:
+    """PURA: (riuscito, numero, errore) dalla risposta del plugin."""
+    if stato == 200 and isinstance(letto, dict) and letto.get("ok") is True:
+        return True, str(letto.get("numero") or "")[:40], ""
+    perche = ""
+    if isinstance(letto, dict):
+        perche = str(letto.get("errore") or letto.get("message") or "")
+    if stato == 404:
+        perche = perche or "il plugin non è installato o non è attivo"
+    elif stato in (401, 403):
+        perche = perche or "la chiave del plugin non è quella giusta"
+    return False, "", (f"{stato}: {perche}" if perche else
+                       f"il sito ha risposto {stato}")[:300]
+
+
+def _woo_consegna(con, ordine_id: int, numero: str, adesso: int) -> bool:
+    """Sul digitale mono, con un'email fra le risposte, il numero
+    dell'ordine del negozio E' la consegna. Torna True se l'ha fatta.
+    Stesse colonne della scorta, e solo da 'locked' (il CAS)."""
+    o = con.execute("SELECT * FROM ordini WHERE id=?",
+                    (ordine_id,)).fetchone()
+    if (not o or o["stato"] != "locked" or not o["annuncio_id"]
+            or (_campo(o, "consegna_scelta") or "") != "digitale"
+            or (_campo(o, "contenuto_digitale") or "")):
+        return False
+    email = woo_cliente(risposte_lette(_campo(o, "risposte") or "")
+                        or [])["email"]
+    if not email or not numero:
+        return False
+    cur = con.execute(
+        "UPDATE ordini SET stato='shipped', corriere='Consegna digitale', "
+        "tracking='', spedito_il=?, contenuto_digitale=?, contenuto_file='', "
+        "contenuto_file_tipo='', contenuto_file_nome='', dalla_scorta=1, "
+        "aggiornato=? WHERE id=? AND stato='locked'",
+        (adesso, _cifra_contenuto(woo_testo_consegna(email, numero)),
+         adesso, ordine_id))
+    return cur.rowcount == 1
+
+
+_WOO_GIRO_LUCCHETTO = asyncio.Lock()
+
+
+async def woo_giro(adesso: int = None) -> int:
+    """Un giro della coda: manda quel che e' maturo. Torna quanti
+    messaggi sono andati a buon fine. UN GIRO ALLA VOLTA (il lucchetto):
+    l'orologio e l'incasso possono chiamarlo insieme, e due giri sulla
+    stessa riga manderebbero due volte lo stesso messaggio."""
+    async with _WOO_GIRO_LUCCHETTO:
+        return await _woo_giro(adesso)
+
+
+async def _woo_giro(adesso: int = None) -> int:
+    adesso = int(adesso or time.time())
+    con = db()
+    try:
+        _tabelle_woo(con)
+        con.commit()
+        maturi = con.execute(
+            "SELECT i.*, w.segreto, c.url_negozio, c.tg_id AS venditore "
+            "FROM woo_invii i JOIN woo_plugin w ON w.connettore_id = "
+            "i.connettore_id JOIN connettori c ON c.id = i.connettore_id "
+            "WHERE i.stato='coda' AND i.prossimo<=? ORDER BY i.id LIMIT 20",
+            (adesso,)).fetchall()
+    finally:
+        con.close()
+    fatti = 0
+    for i in maturi:
+        con = db()
+        try:
+            corpo = woo_messaggio(con, i)
+        finally:
+            con.close()
+        try:
+            stato, letto = await asyncio.to_thread(
+                _woo_manda, woo_url(i["url_negozio"]),
+                _decifra_contenuto(i["segreto"]), corpo)
+            riuscito, numero, errore = woo_esito(stato, letto)
+        except Exception as e:
+            riuscito, numero, errore = False, "", str(e)[:300]
+        ora = int(time.time())
+        con = db()
+        consegnato = arresa = False
+        try:
+            if riuscito:
+                con.execute("UPDATE woo_invii SET stato='fatto', numero=?, "
+                            "errore='', aggiornato=? WHERE id=? AND "
+                            "stato='coda'", (numero, ora, i["id"]))
+                con.execute("UPDATE woo_plugin SET ultimo_ok=?, "
+                            "ultimo_errore='' WHERE connettore_id=?",
+                            (ora, i["connettore_id"]))
+                if i["tipo"] == "ordine":
+                    consegnato = _woo_consegna(con, i["ordine_id"], numero,
+                                               ora)
+                fatti += 1
+            else:
+                tentativi = int(i["tentativi"] or 0) + 1
+                arresa = ora - int(i["creato"] or ora) >= WOO_RESA_S
+                con.execute(
+                    "UPDATE woo_invii SET tentativi=?, prossimo=?, errore=?, "
+                    "stato=?, aggiornato=? WHERE id=? AND stato='coda'",
+                    (tentativi, ora + woo_passo(tentativi - 1), errore,
+                     "fallito" if arresa else "coda", ora, i["id"]))
+                con.execute("UPDATE woo_plugin SET ultimo_errore=? "
+                            "WHERE connettore_id=?",
+                            (errore, i["connettore_id"]))
+            con.commit()
+        finally:
+            con.close()
+        print(f"🧩 Ordine #{i['ordine_id']}: {i['tipo']} al plugin "
+              f"WooCommerce {'riuscito #' + numero if riuscito else 'non riuscito: ' + errore}",
+              flush=True)
+        if riuscito and i["tipo"] == "ordine":
+            if consegnato:
+                c2 = db()
+                try:
+                    o = c2.execute("SELECT compratore_id FROM ordini WHERE "
+                                   "id=?", (i["ordine_id"],)).fetchone()
+                finally:
+                    c2.close()
+                if o:
+                    await _avvisa_consegna_digitale(o["compratore_id"], 1,
+                                                    False, i["ordine_id"])
+            await notifica_ordine(i["venditore"], i["ordine_id"],
+                                  msg_woo_creato(numero, consegnato))
+        elif arresa:
+            await notifica_ordine(i["venditore"], i["ordine_id"],
+                                  msg_woo_non_arriva(i["ordine_id"]))
+            await notifica_admin(
+                f"🧩 Plugin WooCommerce: l'ordine #{int(i['ordine_id'])} non "
+                f"è arrivato al negozio dopo un giorno di tentativi "
+                f"({html.escape(errore)}).", argomento="errori")
+    return fatti
+
+
+_WOO_GIRI_SUBITO: set = set()
+
+
+async def woo_dopo_incasso(ordine_id: int) -> None:
+    """Dopo l'incasso (fail-open): in coda, e un giro subito ma DI LATO.
+    Il sito di un negozio puo' metterci secondi a rispondere: l'incasso
+    (e chi compra, che aspetta il «Pagato») non lo aspetta mai. Il task
+    si tiene in un insieme finche' gira, se no il raccoglitore lo puo'
+    buttare a meta'."""
+    try:
+        con = db()
+        try:
+            n = woo_accoda(con, ordine_id, "ordine")
+            con.commit()
+        finally:
+            con.close()
+        if n:
+            t = asyncio.get_running_loop().create_task(woo_giro())
+            _WOO_GIRI_SUBITO.add(t)
+            t.add_done_callback(_WOO_GIRI_SUBITO.discard)
+    except Exception as e:
+        print(f"⚠️ Ordine #{ordine_id}: plugin WooCommerce saltato: {e}",
+              flush=True)
+
+
+def woo_togli(con, connettori_ids) -> None:
+    """La chiave se ne va col negozio collegato (scollegato o account
+    cancellato), come le credenziali del catalogo, e la coda si ferma.
+    Nella transazione di chi chiama; tabelle mai nate = niente da fare."""
+    ids = [int(x) for x in connettori_ids]
+    if not ids or not _colonne_di(con, "woo_plugin"):
+        return
+    segnaposto = ",".join("?" * len(ids))
+    con.execute(f"DELETE FROM woo_plugin WHERE connettore_id IN "
+                f"({segnaposto})", ids)
+    con.execute(f"UPDATE woo_invii SET stato='annullato' WHERE stato='coda' "
+                f"AND connettore_id IN ({segnaposto})", ids)
+
+
+def woo_plugin_vista(con, c) -> dict | None:
+    """Per il cassetto del negozio collegato: la chiave (per chi vende e
+    solo per lui) e com'e' andato l'ultimo messaggio. None = niente
+    plugin per questo negozio."""
+    if c["fonte"] != "woo":
+        return None
+    _tabelle_woo(con)
+    w = con.execute("SELECT * FROM woo_plugin WHERE connettore_id=?",
+                    (c["id"],)).fetchone()
+    if not w:
+        return None
+    return {"chiave": _decifra_contenuto(w["segreto"]),
+            "attivo": bool(WOO_PLUGIN),
+            "ultimo_ok": int(w["ultimo_ok"] or 0),
+            "ultimo_errore": w["ultimo_errore"] or ""}
+
+
+@app.post("/api/woo/prova/{connettore_id}")
+async def woo_prova(connettore_id: int, x_tg_init_data: str = Header(""),
+                    barattolo_sessione: str = Cookie("")):
+    """«🔌 Prova il collegamento»: un messaggio firmato che non crea
+    niente. Dice a chi vende se il plugin c'e' e se la chiave e' giusta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        _tabelle_woo(con)
+        r = con.execute(
+            "SELECT w.segreto, c.url_negozio FROM woo_plugin w JOIN "
+            "connettori c ON c.id = w.connettore_id WHERE c.id=? AND "
+            "c.tg_id=? AND c.fonte='woo'",
+            (connettore_id, user["id"])).fetchone()
+    finally:
+        con.close()
+    if not r:
+        raise HTTPException(400, "Operazione non permessa")
+    try:
+        stato, letto = await asyncio.to_thread(
+            _woo_manda, woo_url(r["url_negozio"]),
+            _decifra_contenuto(r["segreto"]), {"evento": "prova"})
+        riuscito, _, errore = woo_esito(stato, letto)
+    except Exception as e:
+        riuscito, errore = False, str(e)[:300]
+    con = db()
+    try:
+        ora = int(time.time())
+        if riuscito:
+            con.execute("UPDATE woo_plugin SET ultimo_ok=?, ultimo_errore='' "
+                        "WHERE connettore_id=?", (ora, connettore_id))
+        else:
+            con.execute("UPDATE woo_plugin SET ultimo_errore=? "
+                        "WHERE connettore_id=?", (errore, connettore_id))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": riuscito, "errore": errore}
+
+
+def woo_zip_plugin() -> bytes:
+    """Lo zip del plugin, fatto dai file della lista e da nient'altro."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome in WOO_PLUGIN_FILE:
+            percorso = os.path.join(os.path.dirname(os.path.abspath(
+                __file__)), WOO_PLUGIN_CARTELLA, nome)
+            with open(percorso, "rb") as f:
+                z.writestr(nome, f.read())
+    return buf.getvalue()
+
+
+@app.get("/plugin/barattolo-woocommerce.zip")
+def scarica_plugin_woo():
+    """Il plugin da caricare in WordPress. Pubblico apposta: senza la
+    chiave che da' un moderatore non fa niente."""
+    return Response(woo_zip_plugin(), media_type="application/zip",
+                    headers={"Content-Disposition":
+                             'attachment; filename="barattolo-woocommerce.zip"',
+                             "Cache-Control": "public, max-age=3600"})
+
+
+# ── /woo: I NEGOZI COL PLUGIN (il calco di /gruppo) ────────────────────
+async def comando_woo(mittente: dict, testo: str):
+    """`/woo` — i negozi WooCommerce col plugin (14 dic 2026). Solo
+    admin. `/woo` elenca, `/woo @utente` da' la chiave al suo negozio
+    WooCommerce collegato, `/woo @utente spento` la toglie (il plugin
+    smette di ricevere; i messaggi in coda si fermano)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("Per dare il plugin: <code>/woo @username</code> · per "
+             "toglierlo: <code>/woo @username spento</code> (vanno bene "
+             "anche la npub, il numero dell'account o il codice del negozio)")
+    con = db()
+    try:
+        _tabelle_woo(con)
+        if not pezzi:
+            righe = [f"• {html.escape(r['url_negozio'])} (tg "
+                     f"{int(r['tg_id'])}) — dal {_data_sponsor(r['creato'])}"
+                     for r in con.execute(
+                         "SELECT c.url_negozio, c.tg_id, w.creato FROM "
+                         "woo_plugin w JOIN connettori c ON c.id = "
+                         "w.connettore_id ORDER BY w.creato").fetchall()]
+            testo_r = ("🧩 <b>Negozi WooCommerce col plugin</b>\n"
+                       + "\n".join(righe) if righe else
+                       "🧩 Nessun negozio WooCommerce ha il plugin.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\n" + aiuto,
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        spegni = len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-")
+        if len(pezzi) > 2 or (len(pezzi) == 2 and not spegni):
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": aiuto, "parse_mode": "HTML"})
+        r, perche = _trova_per_digitale(con, pezzi[0])
+        if not r:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "❌ " + html.escape(perche or "Account non trovato.")
+                        + "\n\n" + aiuto, "parse_mode": "HTML"})
+        negozi = con.execute("SELECT id, url_negozio FROM connettori WHERE "
+                             "tg_id=? AND fonte='woo' ORDER BY id",
+                             (r["tg_id"],)).fetchall()
+        if not negozi:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "❌ Questo account non ha un negozio WooCommerce "
+                        "collegato: prima lo collega dal Profilo.",
+                "parse_mode": "HTML"})
+        adesso = int(time.time())
+        if spegni:
+            for n in negozi:
+                con.execute("DELETE FROM woo_plugin WHERE connettore_id=?",
+                            (n["id"],))
+                con.execute("UPDATE woo_invii SET stato='annullato', "
+                            "aggiornato=? WHERE connettore_id=? AND "
+                            "stato='coda'", (adesso, n["id"]))
+        else:
+            if (not CHIAVE_CONTENUTI_DIGITALI or Fernet is None) \
+                    and not MODALITA_COLLAUDO:
+                return await bot_api("sendMessage", {"chat_id": chat,
+                    "text": "❌ Manca la chiave dei contenuti sul server: la "
+                            "chiave del plugin non si può salvare cifrata.",
+                    "parse_mode": "HTML"})
+            for n in negozi:
+                con.execute(
+                    "INSERT OR IGNORE INTO woo_plugin(connettore_id, segreto, "
+                    "creato, da_admin) VALUES(?,?,?,?)",
+                    (n["id"], _cifra_contenuto(woo_nuova_chiave()), adesso,
+                     chat))
+        con.commit()
+        siti = ", ".join(html.escape(n["url_negozio"]) for n in negozi)
+    finally:
+        con.close()
+    await notifica(r["tg_id"], MSG_WOO_TOLTO if spegni else MSG_WOO_PRONTO)
+    await notifica_admin(f"🧩 Plugin WooCommerce {'tolto a' if spegni else 'dato a'} "
+                         f"{siti} (da tg {chat})", argomento="riepiloghi")
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": (f"✅ Plugin tolto: {siti} non riceve più gli ordini." if spegni
+                 else f"✅ Plugin dato a {siti}: la chiave è nel suo Profilo."),
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+async def _orologio_woo():
+    while True:
+        await asyncio.sleep(WOO_GIRO_S)
+        try:
+            # la coda gira anche a leva spenta: i rimborsi di ordini gia'
+            # nati sul negozio devono arrivare
+            await woo_giro()
+        except Exception as e:
+            print(f"⚠️ Plugin WooCommerce: la coda si è fermata un giro "
+                  f"({e})", flush=True)
+
+
+@app.on_event("startup")
+async def avvia_coda_woo():
+    global _TASK_WOO
+    try:
+        con = db()
+        _tabelle_woo(con)
+        con.commit()
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Plugin WooCommerce: tabelle non create all'avvio: {e}",
+              flush=True)
+    _TASK_WOO = asyncio.create_task(_orologio_woo())
+# ============ FINE DEL PLUGIN WOOCOMMERCE ============

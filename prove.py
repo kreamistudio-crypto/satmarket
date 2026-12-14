@@ -45726,7 +45726,13 @@ def prove_onion():
     prova("...l'ottavo e' la paginetta del wallet, solo dentro Telegram", True,
           "tg.openLink(paginaApriWallet(location.origin, link), {try_browser: 'chrome'});"
           in pezzo_js(mini, "function apriDalBrowser(link){", "\n}\n"))
-    prova("...e nel codice non ne restano altri in giro", 8, len(_vive))
+    # NOVE dal 14 dic 2026 (woo-plugin): il nono e' lo zip del plugin
+    # WooCommerce scaricato da QUESTA app (come l'export, un download per
+    # chi guarda, non un link da dare ad altri)
+    prova("...il nono e' lo zip del plugin WooCommerce", True,
+          "apriLinkEsterno(location.origin + '/plugin/barattolo-woocommerce.zip')"
+          in pezzo_js(mini, "function pluginWooHTML(c){", "\n}\n"))
+    prova("...e nel codice non ne restano altri in giro", 9, len(_vive))
 
     # --- 4) il login Telegram non si offre su onion ----------------
     # Il Login Widget funziona SOLO sul dominio registrato con
@@ -64249,6 +64255,8 @@ LEVE_NEL_LIBRO = {
     "PRENOTAZIONI_BNB": "Le prenotazioni del B&Barattolo",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
+    # il plugin WooCommerce che crea l'ordine sul sito (14 dic 2026)
+    "WOO_PLUGIN": "Il plugin per WooCommerce (dal 14 dicembre 2026)",
     "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
     "SATISPAY_ABBONAMENTO": "«Paga con Satispay»",
     "ABBONAMENTO_GIORNI": "Abbonamento di 30 giorni",
@@ -146025,7 +146033,9 @@ def prove_dati_spedizione_copia():
     prova("...il 📋 piccolo lo chiedono le righe di chi vende e il tracciamento, e basta",
           # (20 ott 2026, chat-dalla-notifica) la terza in «Spedisci a» e' la riga
           # dell'email nello spazio riservato: invisibile e intoccabile
-          (["copiaTracking", "rigaDato"], ["pannelloEmailCorriere", "pannelloRisposte",
+          # (14 dic 2026, woo-plugin) e la chiave del plugin WooCommerce
+          # nel cassetto del negozio collegato, solo a chi vende
+          (["copiaTracking", "pluginWooHTML", "rigaDato"], ["pannelloEmailCorriere", "pannelloRisposte",
                                            "righeIndirizzo", "riquadroSpedisciA", "riquadroSpedisciA", "riquadroSpedisciA"]),
           (sorted(chi for chi in [mini[mini.rfind("function ", 0, m.start()) + 9:
                                        mini.index("(", mini.rfind("function ", 0, m.start()) + 9)]
@@ -200771,8 +200781,11 @@ def prove_canale_admin():
           # esce e la riga ₿rum ferma dopo i solleciti
           # (13 dic 2026 notte, prestolo-moderatori) uno nelle dispute: il
           # prestito a mano fermo dopo «Restituisco» e la grazia
-          {"assistenza": 1, "dispute": 16, "dm": 1, "errori": 55,
-           "liquidita": 10, "moderazione": 42, "riepiloghi": 38}, per_stanza)
+          # (14 dic 2026, woo-plugin) uno negli errori: l'ordine che non
+          # nasce sul sito del negozio dopo un giorno; uno nei riepiloghi:
+          # /woo che da' o toglie la chiave del plugin
+          {"assistenza": 1, "dispute": 16, "dm": 1, "errori": 56,
+           "liquidita": 10, "moderazione": 42, "riepiloghi": 39}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -200876,7 +200889,8 @@ def prove_canale_admin():
           "a mano fermo dopo «Restituisco»; e /gruppo "
           "che abilita o richiude un negozio degli ordini di gruppo; e del "
           "₿rum ₿rum il pacco perso, la parte di un driver che non esce e "
-          "la riga ferma dopo i solleciti)", 174,
+          "la riga ferma dopo i solleciti; dal 14 dic del plugin "
+          "WooCommerce l'ordine che non nasce sul sito e /woo)", 176,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -201045,7 +201059,9 @@ def prove_canale_admin():
                  # (13 dic 2026) e /gruppo, i negozi degli ordini di gruppo
                  "comando_gruppo",
                  # (14 dic 2026) e /brum, le cauzioni ₿rum ₿rum ferme
-                 "comando_brum"):
+                 "comando_brum",
+                 # (14 dic 2026) e /woo, la chiave del plugin WooCommerce
+                 "comando_woo"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):
@@ -260365,7 +260381,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -263280,6 +263296,504 @@ console.log(JSON.stringify({
           ["Bitsa" in sapere, "al portatore" in sapere])
 
 
+
+def prove_woo_plugin():
+    """IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin, per i
+    biglietti FooEvents di BitCare). Il blocco VERO del server, preso fra i
+    suoi due segni, su un database in memoria, col tubo dei negozi di
+    cartone che rifa' la firma come il plugin. Ogni regola ha la sua
+    controprova: lo stesso blocco rotto apposta deve dire altro."""
+    print("\n[il plugin WooCommerce: la coda, la firma, la consegna]")
+    import asyncio
+    import hashlib as _hl
+    import hmac as _hm
+    import io as _io
+    import secrets as _se
+    import sqlite3 as _sq
+    import zipfile as _zf
+    ADESSO = 2_000_000_000
+    inizio = "# ============ IL PLUGIN WOOCOMMERCE"
+    fine = "# ============ FINE DEL PLUGIN WOOCOMMERCE ============"
+    blocco = _SORGENTE[_SORGENTE.index(inizio):_SORGENTE.index(fine)]
+
+    class _App:
+        def __getattr__(self, _n):
+            return lambda *a, **k: (lambda f: f)
+
+    class _Errore(Exception):
+        def __init__(self, stato, detail=""):
+            super().__init__(detail)
+            self.status_code, self.detail = stato, detail
+
+    def banco(sorgente=blocco, leva=True):
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        con.executescript(
+            "CREATE TABLE ordini(id INTEGER PRIMARY KEY, stato TEXT,"
+            " annuncio_id INTEGER, quantita INTEGER DEFAULT 1,"
+            " prezzo_sats INTEGER, spedizione_sats INTEGER DEFAULT 0,"
+            " protezione_sats INTEGER DEFAULT 0, sconto_sats INTEGER DEFAULT 0,"
+            " venditore_id INTEGER, compratore_id INTEGER,"
+            " consegna_scelta TEXT DEFAULT '', contenuto_digitale TEXT DEFAULT '',"
+            " risposte TEXT DEFAULT '', corriere TEXT DEFAULT '',"
+            " tracking TEXT DEFAULT '', spedito_il INTEGER DEFAULT 0,"
+            " contenuto_file TEXT DEFAULT '', contenuto_file_tipo TEXT DEFAULT '',"
+            " contenuto_file_nome TEXT DEFAULT '', dalla_scorta INTEGER DEFAULT 0,"
+            " aggiornato INTEGER DEFAULT 0);"
+            "CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, ordine_id INTEGER,"
+            " annuncio_id INTEGER, quantita INTEGER, unitario_sats INTEGER,"
+            " titolo TEXT);"
+            "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT,"
+            " contatto_nostr TEXT DEFAULT '', fonte TEXT DEFAULT '',"
+            " connettore_id INTEGER DEFAULT 0, origine_chiave TEXT DEFAULT '',"
+            " consegna TEXT DEFAULT 'spedizione');"
+            "CREATE TABLE connettori(id INTEGER PRIMARY KEY, tg_id INTEGER,"
+            " fonte TEXT, url_negozio TEXT);")
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+
+        detto = {"notifiche": [], "admin": [], "consegne": [], "bot": [],
+                 "chiamate": [], "risposta": (200, {"ok": True, "numero": "77"})}
+
+        def chiama_api_negozio(metodo, url, intestazioni, corpo=None):
+            detto["chiamate"].append((metodo, url, intestazioni, corpo))
+            return detto["risposta"][0], detto["risposta"][1], {}
+
+        async def notifica(tg, testo, bottone=None):
+            detto["notifiche"].append((tg, testo))
+
+        async def notifica_ordine(tg, oid, testo, bottone=None):
+            detto["notifiche"].append((tg, testo))
+
+        async def notifica_admin(testo, bottone=None, argomento=""):
+            detto["admin"].append(testo)
+
+        async def _avvisa_consegna_digitale(cid, n, riquadri, oid=0):
+            detto["consegne"].append((cid, oid))
+
+        async def bot_api(metodo, dati):
+            detto["bot"].append(dati["text"])
+
+        async def _comando_sconosciuto(chat):
+            detto["bot"].append("sconosciuto")
+
+        def _trova_per_digitale(con, arg):
+            r = con.execute("SELECT tg_id FROM connettori WHERE tg_id=?",
+                            (int(arg.lstrip("@") or 0),)).fetchone()
+            return (r, "") if r else (None, "Account non trovato.")
+
+        importa = type("M", (), {"_base_woo": staticmethod(
+            lambda u: str(u).rstrip("/"))})
+        amb = {"app": _App(), "Header": lambda *a, **k: "",
+               "Cookie": lambda *a, **k: "", "HTTPException": _Errore,
+               "Response": lambda *a, **k: None, "html": __import__("html"),
+               "json": json, "time": type("T", (), {"time": staticmethod(
+                   lambda: ADESSO)}), "hmac": _hm, "hashlib": _hl,
+               "secrets": _se, "asyncio": asyncio, "os": os,
+               "db": lambda: _Con(), "chiama_api_negozio": chiama_api_negozio,
+               "notifica": notifica, "notifica_ordine": notifica_ordine,
+               "notifica_admin": notifica_admin,
+               "_avvisa_consegna_digitale": _avvisa_consegna_digitale,
+               "bot_api": bot_api, "tastiera_bot": lambda: {},
+               "_comando_sconosciuto": _comando_sconosciuto,
+               "_trova_per_digitale": _trova_per_digitale,
+               "e_admin_bot": lambda m: m["id"] == 999,
+               "_data_sponsor": lambda ts: "oggi",
+               "verifica_utente": lambda *a: {"id": 222},
+               "_cifra_contenuto": lambda t: "plain:" + t,
+               "_decifra_contenuto": lambda t: t[6:] if t.startswith("plain:") else t,
+               "CHIAVE_CONTENUTI_DIGITALI": "x", "Fernet": object,
+               "MODALITA_COLLAUDO": True, "importa_negozio": importa,
+               "__file__": os.path.join(QUI, "server.py")}
+        amb["sqlite3"] = _sq
+        for nome in ("_campo", "origine_annuncio", "_righe_ordine",
+                     "risposte_lette", "_colonne_di"):
+            exec(pezzo(nome), amb)
+        exec(sorgente.replace("    import importa_negozio\n", ""), amb)
+        amb["WOO_PLUGIN"] = leva
+        amb["_tabelle_woo"](con)
+        return con, amb, detto
+
+    def semina(con, oid=1, venditore=222, digitale=True, email="ana@x.it",
+               chiave="123:456"):
+        con.execute("INSERT OR IGNORE INTO connettori VALUES(7, 222, 'woo', "
+                    "'https://bitcare.example')")
+        con.execute("INSERT OR IGNORE INTO annunci(id, titolo, fonte, "
+                    "connettore_id, origine_chiave, consegna) VALUES(50, "
+                    "'Biglietto forum', 'woo', 7, ?, ?)",
+                    (chiave, "digitale" if digitale else "spedizione"))
+        risposte = "plain:" + json.dumps([
+            {"d": "Nome", "r": "Ana"}, {"d": "Cognome", "r": "Rossi"},
+            {"d": "Email", "r": email}]) if email else ""
+        con.execute("INSERT INTO ordini(id, stato, annuncio_id, quantita, "
+                    "prezzo_sats, venditore_id, compratore_id, consegna_scelta,"
+                    " risposte) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (oid, "locked", 50, 2, 20000, venditore, 111,
+                     "digitale" if digitale else "spedizione", risposte))
+
+    def chiave(con, amb, cid=7):
+        con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato) "
+                    "VALUES(?, 'plain:brt_prova', 1)", (cid,))
+
+    def gira(coro):
+        return asyncio.run(coro)
+
+    # LE PARTI PURE
+    con, amb, detto = banco()
+    corpo = b'{"evento":"prova"}'
+    atteso = _hm.new(b"brt_x", b"1700000000." + corpo, _hl.sha256).hexdigest()
+    prova("la firma e' HMAC-SHA256 di «tempo.corpo» (la rifa' il plugin PHP)",
+          atteso, amb["woo_firma"]("brt_x", 1700000000, corpo))
+    prova("la chiave nuova si riconosce dal prefisso", True,
+          amb["woo_nuova_chiave"]().startswith("brt_")
+          and len(amb["woo_nuova_chiave"]()) > 40)
+    cl = amb["woo_cliente"]
+    prova("nome, cognome ed email dalle domande del preset",
+          {"nome": "Ana", "cognome": "Rossi", "email": "ana@x.it"},
+          cl([{"d": "Nome", "r": "Ana"}, {"d": "Cognome", "r": "Rossi"},
+              {"d": "E-mail", "r": "ana@x.it"}]))
+    prova("«Nome e cognome» in una domanda sola si spacca sul primo spazio",
+          {"nome": "Ana", "cognome": "Maria Rossi", "email": ""},
+          cl([{"d": "Nome e cognome", "r": "Ana Maria Rossi"}]))
+    prova("un'email sotto un'altra domanda si riconosce dalla chiocciola",
+          "bo@x.it", cl([{"d": "Dove ti mando il biglietto?",
+                          "r": "bo@x.it"}])["email"])
+    prova("niente risposte, niente cliente",
+          {"nome": "", "cognome": "", "email": ""}, cl(None))
+    righe = [{"annuncio_id": 1, "quantita": 2, "titolo": "A"},
+             {"annuncio_id": 2, "quantita": 1, "titolo": "B"},
+             {"annuncio_id": 3, "quantita": 1, "titolo": "C"}]
+    ann = {1: {"contatto_nostr": "", "fonte": "woo", "connettore_id": 7,
+               "origine_chiave": "10:11", "consegna": "digitale"},
+           2: {"contatto_nostr": "", "fonte": "shopify", "connettore_id": 8,
+               "origine_chiave": "5", "consegna": "spedizione"},
+           3: {"contatto_nostr": "", "fonte": "woo", "connettore_id": 7,
+               "origine_chiave": "12", "consegna": "spedizione"}}
+    prova("le righe per il plugin: solo il WooCommerce, prodotto e variante",
+          {7: [{"prodotto": 10, "variante": 11, "pezzi": 2, "titolo": "A",
+                "digitale": True},
+               {"prodotto": 12, "variante": 0, "pezzi": 1, "titolo": "C",
+                "digitale": False}]},
+          amb["woo_righe_negozio"](righe, ann))
+    prova("i passi della coda si allargano e poi restano fermi",
+          [60, 300, 900, 3600, 10800, 21600, 21600],
+          [amb["woo_passo"](n) for n in range(7)])
+    es = amb["woo_esito"]
+    prova("esito: 200 con ok", (True, "77", ""), es(200, {"ok": True,
+                                                         "numero": 77}))
+    prova("esito: 404 = plugin non installato", False,
+          es(404, {})[0] or "non è installato" not in es(404, {})[2])
+    prova("esito: 403 col motivo del plugin",
+          "403: firma sbagliata", es(403, {"ok": False,
+                                           "errore": "firma sbagliata"})[2])
+    prova("esito: 200 senza ok non e' un successo", False, es(200, {})[0])
+
+    # LA CODA
+    con, amb, detto = banco()
+    semina(con)
+    prova("senza chiave del moderatore non parte niente", 0,
+          amb["woo_accoda"](con, 1, "ordine", ADESSO))
+    chiave(con, amb)
+    prova("con la chiave l'ordine va in coda", 1,
+          amb["woo_accoda"](con, 1, "ordine", ADESSO))
+    prova("lo stesso ordine non va in coda due volte", 0,
+          amb["woo_accoda"](con, 1, "ordine", ADESSO))
+    con.execute("UPDATE connettori SET tg_id=333 WHERE id=7")
+    semina(con, oid=2)
+    prova("un negozio che non e' di chi vende non riceve l'ordine", 0,
+          amb["woo_accoda"](con, 2, "ordine", ADESSO))
+    con.execute("UPDATE connettori SET tg_id=222 WHERE id=7")
+    con2, amb2, _ = banco(leva=False)
+    semina(con2)
+    chiave(con2, amb2)
+    prova("a leva spenta non parte niente", 0,
+          amb2["woo_accoda"](con2, 1, "ordine", ADESSO))
+    prova("un tipo sconosciuto alza", True,
+          _esce_errore(lambda: amb["woo_accoda"](con, 1, "regalo")))
+
+    # IL GIRO, A BUON FINE: firma giusta, consegna, avvisi
+    gira(amb["woo_giro"](ADESSO))
+    metodo, url, intest, grezzo = detto["chiamate"][-1]
+    prova("il messaggio va al percorso del plugin, in POST",
+          ("POST", "https://bitcare.example/wp-json/barattolo/v1/evento"),
+          (metodo, url))
+    prova("la firma del messaggio la rifa' chi ha la chiave", True,
+          _hm.compare_digest(intest["X-Barattolo-Firma"], _hm.new(
+              b"brt_prova", intest["X-Barattolo-Tempo"].encode() + b"."
+              + grezzo, _hl.sha256).hexdigest()))
+    msg = json.loads(grezzo)
+    prova("il messaggio porta prodotto, variante, pezzi e chi compra",
+          ("ordine", 1, [{"prodotto": 123, "variante": 456, "pezzi": 2,
+                          "titolo": "Biglietto forum", "digitale": True}],
+           {"nome": "Ana", "cognome": "Rossi", "email": "ana@x.it"}),
+          (msg["evento"], msg["barattolo_ordine"], msg["righe"],
+           msg["cliente"]))
+    o = con.execute("SELECT stato, contenuto_digitale, dalla_scorta FROM "
+                    "ordini WHERE id=1").fetchone()
+    prova("sul digitale il numero del negozio E' la consegna", "shipped",
+          o["stato"])
+    prova("...e chi compra rivela dove e' finito il biglietto", True,
+          "ana@x.it" in o["contenuto_digitale"]
+          and "#77" in o["contenuto_digitale"])
+    prova("chi compra e chi vende lo sanno", ([(111, 1)], True),
+          (detto["consegne"], any(t == 222 and "#77" in s
+                                  for t, s in detto["notifiche"])))
+    prova("la riga della coda e' fatta, col numero", ("fatto", "77"),
+          tuple(con.execute("SELECT stato, numero FROM woo_invii WHERE "
+                            "ordine_id=1").fetchone()))
+    n = len(detto["chiamate"])
+    gira(amb["woo_giro"](ADESSO + 10))
+    prova("un giro dopo non rimanda niente", n, len(detto["chiamate"]))
+
+    # SENZA EMAIL, O SULLA MERCE: l'ordine nasce, la consegna no
+    con, amb, detto = banco()
+    semina(con, email="")
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    prova("senza email l'ordine resta a chi vende da consegnare", "locked",
+          con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+    con, amb, detto = banco()
+    semina(con, digitale=False)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    prova("la merce resta 'locked': la spedisce chi vende", "locked",
+          con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+
+    # IL GIRO A VUOTO: si riprova, e dopo un giorno si dice
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    detto["risposta"] = (404, {})
+    gira(amb["woo_giro"](ADESSO))
+    r = con.execute("SELECT stato, tentativi, prossimo FROM woo_invii"
+                    ).fetchone()
+    prova("un sito muto: si riprova fra un minuto", ("coda", 1, ADESSO + 60),
+          tuple(r))
+    prova("...e l'errore si legge nel cassetto", True, "non è installato" in
+          con.execute("SELECT ultimo_errore FROM woo_plugin").fetchone()[0])
+    prova("...e l'ordine resta a chi vende", "locked",
+          con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+    con.execute("UPDATE woo_invii SET creato=?, prossimo=0",
+                (ADESSO - 24 * 3600,))
+    gira(amb["woo_giro"](ADESSO))
+    prova("dopo un giorno la coda si arrende e lo dice a chi vende e ai "
+          "moderatori", ("fallito", True, 1),
+          (con.execute("SELECT stato FROM woo_invii").fetchone()[0],
+           any(t == 222 and "non risponde" in s
+               for t, s in detto["notifiche"]), len(detto["admin"])))
+
+    # IL RIMBORSO
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    prova("rimborso prima che l'ordine nasca: la coda si annulla, niente "
+          "da mandare", (0, "annullato"),
+          (amb["woo_accoda"](con, 1, "rimborso", ADESSO),
+           con.execute("SELECT stato FROM woo_invii").fetchone()[0]))
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    prova("rimborso di un ordine nato: un messaggio di rimborso", 1,
+          amb["woo_accoda"](con, 1, "rimborso", ADESSO))
+    gira(amb["woo_giro"](ADESSO))
+    prova("...che porta solo il numero di Barattolo",
+          {"evento": "rimborso", "barattolo_ordine": 1,
+           "nota": "Pagato su Barattolo, ordine #1"},
+          json.loads(detto["chiamate"][-1][3]))
+
+    # IL COMANDO /woo
+    con, amb, detto = banco()
+    semina(con)
+    gira(amb["comando_woo"]({"id": 5}, "/woo @222"))
+    prova("/woo e' solo dei moderatori", ["sconosciuto"], detto["bot"])
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222"))
+    prova("/woo @utente da' la chiave al suo WooCommerce", True,
+          con.execute("SELECT segreto FROM woo_plugin WHERE connettore_id=7"
+                      ).fetchone()[0].startswith("plain:brt_"))
+    prova("...e chi vende lo sa", True,
+          any(t == 222 and "plugin" in s for t, s in detto["notifiche"]))
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222 spento"))
+    prova("/woo @utente spento toglie la chiave", None,
+          con.execute("SELECT 1 FROM woo_plugin").fetchone())
+
+    # LO ZIP: i file della lista e nient'altro
+    z = _zf.ZipFile(_io.BytesIO(amb["woo_zip_plugin"]()))
+    prova("lo zip del plugin ha solo i file della lista",
+          sorted(amb["WOO_PLUGIN_FILE"]), sorted(z.namelist()))
+    php = z.read("barattolo-woocommerce/barattolo-woocommerce.php").decode()
+    prova("il plugin rifa' la firma come il server (stesso «tempo.corpo»)",
+          True, "hash_hmac('sha256', ((string) intval($tempo)) . '.' . $corpo"
+          in php and "hash_equals(" in php)
+    prova("il plugin non crea due volte lo stesso ordine", True,
+          "barattolo_woo_trova($numero_barattolo)" in php)
+
+    # I GANCI NEL SERVER
+    prova("l'incasso chiama il plugin, da globals (i banchi lo saltano)",
+          True, 'globals().get("woo_dopo_incasso")' in pezzo("_incassa_ordine"))
+    prova("l'incasso non aspetta il sito del negozio: il giro parte di lato",
+          (True, False), ("create_task(woo_giro())" in pezzo("woo_dopo_incasso"),
+                          "await woo_giro()" in pezzo("woo_dopo_incasso")))
+    prova("scollegare il negozio o cancellare l'account toglie la chiave",
+          2, _SORGENTE.count('_woo = globals().get("woo_togli")'))
+    con, amb, detto = banco(blocco)
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    amb["woo_togli"](con, [7])
+    prova("tolta la chiave, niente riga e la coda annullata", (0, "annullato"),
+          (con.execute("SELECT COUNT(*) FROM woo_plugin").fetchone()[0],
+           con.execute("SELECT stato FROM woo_invii").fetchone()[0]))
+    prova("i due rimborsi accodano il messaggio al plugin", 2,
+          _SORGENTE.count('_woo = globals().get("woo_accoda")'))
+    prova("/woo sta nei comandi del bot, in privato e nel gruppo", 2,
+          _SORGENTE.count('comando_woo'
+                          ) - blocco.count("comando_woo"))
+    prova("la rotta dello zip e' scritta fra le rotte pubbliche", True,
+          "/plugin/barattolo-woocommerce.zip" in open(os.path.join(
+              QUI, "docs", "ARCHITETTURA.md"), encoding="utf-8").read())
+
+    # LE CONTROPROVE
+    rotto = blocco.replace("INSERT OR IGNORE INTO woo_invii(ordine_id, "
+                           "connettore_id, tipo, \"\n            \"prossimo",
+                           "INSERT INTO woo_invii(ordine_id, "
+                           "connettore_id, tipo, \"\n            \"prossimo")
+    prova("controprova: il blocco rotto e' davvero diverso", True,
+          rotto != blocco)
+    con, amb, detto = banco(rotto)
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    prova("controprova: senza OR IGNORE il doppione esplode (la UNIQUE "
+          "regge da sola)", True,
+          _esce_errore(lambda: amb["woo_accoda"](con, 1, "ordine", ADESSO)))
+    rotto = blocco.replace('WHERE w.connettore_id=? AND c.tg_id=? AND "',
+                           'WHERE w.connettore_id=? AND (c.tg_id=? OR 1) AND "')
+    prova("controprova: il blocco rotto e' davvero diverso (proprietario)",
+          True, rotto != blocco)
+    con, amb, detto = banco(rotto)
+    semina(con)
+    chiave(con, amb)
+    con.execute("UPDATE connettori SET tg_id=333 WHERE id=7")
+    prova("controprova: senza il controllo del proprietario l'ordine "
+          "andrebbe al negozio di un altro", 1,
+          amb["woo_accoda"](con, 1, "ordine", ADESSO))
+    rotto = blocco.replace("if not email or not numero:\n        return False",
+                           "if not numero:\n        return False")
+    con, amb, detto = banco(rotto)
+    semina(con, email="")
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    prova("controprova: senza la guardia dell'email il digitale si "
+          "consegnerebbe a nessuno", "shipped",
+          con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+
+    # IL PLUGIN VERO SU UN WORDPRESS DI CARTONE: i messaggi che il server
+    # firma davvero (le chiamate raccolte dal tubo finto) passano dal PHP
+    # vero, e le sue risposte tornano a `woo_esito`. Senza php: saltata.
+    import shutil
+    import subprocess
+    if not shutil.which("php"):
+        salta("il plugin PHP sul WordPress di cartone", "php non c'e'")
+        return
+    con, amb, detto = banco(blocco)
+    import time as _orologio_vero
+    amb["time"] = _orologio_vero      # il PHP guarda l'ora vera
+    semina(con)
+    chiave(con, amb)
+    detto["risposta"] = (200, {"ok": True, "numero": "1001"})
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    chiamate = [c for c in detto["chiamate"] if c[0] == "POST"]
+
+    def manda_al_php(messaggi, prodotti="456"):
+        righe = "\n".join(json.dumps({
+            "tempo": int(h["X-Barattolo-Tempo"]),
+            "firma": h["X-Barattolo-Firma"], "corpo": c.decode("utf-8"),
+            "ignora": ig}) for h, c, ig in messaggi)
+        p = subprocess.run(
+            ["php", os.path.join(QUI, "plugin-woocommerce", "prove",
+                                 "finto-wp.php"),
+             os.path.join(QUI, "plugin-woocommerce", "barattolo-woocommerce",
+                          "barattolo-woocommerce.php"), "brt_prova", prodotti],
+            input=righe, capture_output=True, text=True, timeout=60)
+        return json.loads(p.stdout) if p.returncode == 0 else {
+            "errore": p.stdout + p.stderr}
+
+    prova("il server ha mandato l'ordine e il rimborso", 2, len(chiamate))
+    ordine, rimborso = (chiamate + [None, None])[:2]
+    out = manda_al_php([(ordine[2], ordine[3], False),
+                        (ordine[2], ordine[3], False),
+                        (rimborso[2], rimborso[3], False)])
+    esiti = [amb["woo_esito"](e["stato"], e["dati"])
+             for e in out.get("esiti", [])]
+    prova("PHP: la firma del server passa, l'ordine nasce col numero",
+          (True, "1001", ""), esiti[0] if esiti else out)
+    prova("PHP: lo stesso messaggio due volte torna lo stesso ordine",
+          (True, "1001", ""), esiti[1] if len(esiti) > 1 else out)
+    o = (out.get("ordini") or [{}])[0]
+    prova("PHP: l'ordine porta la variante, i pezzi, chi compra e il numero "
+          "di Barattolo", ([[456, 2]], "Ana", "Rossi", "ana@x.it",
+                            {"_barattolo_ordine": "1"}, "barattolo"),
+          (o.get("righe"), o.get("billing", {}).get("nome"),
+           o.get("billing", {}).get("cognome"),
+           o.get("billing", {}).get("email"), o.get("meta"),
+           o.get("pagamento")))
+    prova("PHP: dopo il rimborso l'ordine e' rimborsato e i pezzi tornano",
+          ("refunded", {"456": 0}, (True, "1001", "")),
+          (o.get("stato"), out.get("scorta"),
+           esiti[2] if len(esiti) > 2 else None))
+    prova("PHP: la porta e' solo POST, e la decide la firma",
+          ("POST", "__return_true"), (out.get("metodo"), out.get("permesso")))
+    h = dict(ordine[2])
+
+    def firmato(corpo, indietro=0):
+        t = int(_orologio_vero.time()) - indietro
+        return {"X-Barattolo-Tempo": str(t),
+                "X-Barattolo-Firma": amb["woo_firma"]("brt_prova", t, corpo)}
+
+    altro = json.dumps({"evento": "rimborso", "barattolo_ordine": 999},
+                       separators=(",", ":")).encode()
+    out = manda_al_php([(firmato(ordine[3], 600), ordine[3], False),
+                        (h, ordine[3].replace(b"Ana", b"Ama"), False),
+                        (firmato(ordine[3]), ordine[3], False),
+                        (firmato(altro), altro, True)])
+    prova("PHP: un messaggio firmato bene ma vecchio di 10 minuti e uno "
+          "ritoccato dopo la firma sono rifiutati",
+          [403, 403], [e["stato"] for e in out.get("esiti", [])][:2])
+    prova("PHP: il rimborso di un altro ordine, con un WooCommerce che "
+          "ignora il filtro, non chiude l'ordine che c'e'",
+          (200, ["completed"]),
+          ((out.get("esiti") or [{}] * 4)[3].get("stato"),
+           [o["stato"] for o in out.get("ordini", [])]))
+    out = manda_al_php([(ordine[2], ordine[3], False)], prodotti="10")
+    prova("PHP: un prodotto che non c'e' piu' e' un 409, e niente ordine a "
+          "meta'", ([409], []),
+          ([e["stato"] for e in out.get("esiti", [])], out.get("ordini")))
+
+
+def _esce_errore(f):
+    """True se `f` alza: per le prove che vogliono un rifiuto."""
+    try:
+        f()
+    except Exception:
+        return True
+    return False
+
+
 def main():
     print("=" * 58)
     print("  LE PROVE DI BARATTOLO")
@@ -263879,6 +264393,7 @@ def main():
               prove_nome_doppio,
               prove_blocco_p2p,
               prove_segnalati,
+              prove_woo_plugin,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

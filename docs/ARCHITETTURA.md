@@ -33145,6 +33145,12 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    `/widget/negozio/{chi}` (le UNICHE pagine fatte per stare
    nell'iframe di un estraneo — tutte le altre lo vietano con
    `frame-ancestors`, vedi «IL WIDGET DA INCORPORARE»),
+   `/plugin/barattolo-woocommerce.zip` (14 dic 2026, cantiere
+   woo-plugin: lo zip del plugin per WordPress, fatto in memoria dai
+   DUE file della lista chiusa `WOO_PLUGIN_FILE` sotto
+   `plugin-woocommerce/`, nessun nome dal client; senza login perché lo
+   zip non ha segreti — la chiave la dà un moderatore con `/woo`; vedi
+   «IL PLUGIN WOOCOMMERCE»),
    `/foto/*`, `/vendor/nostr.js`, `/vendor/qrcode.js`,
    `/vendor/swap.js` e `/swap/{nome}.js` (20 ott 2026, la tappa 3
    dello swap e l'instradatore: la libreria e il codice dello swap dal
@@ -41749,3 +41755,56 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   `#brumOrdine` nell'ordine (`brumPostoOrdine` + `brumCaricaOrdine`),
   l'etichetta 10×15 disegnata in un canvas (`brumEtichetta`), il deep
   link `brum_<salto>` → `/?brum=` → `apriBrumDaUrl`.
+
+IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin; tappa 1 di 3:
+dopo vengono $₿aratto nella cassa di Woo e l'API documentata). Quando un
+articolo entrato da un negozio WooCommerce collegato si paga su
+Barattolo, l'ordine nasce anche sul sito del negozio, col nome e l'email
+che chi compra ha scritto nelle domande: il negozio manda le sue email,
+e FooEvents il biglietto (nato per BitCare). Il blocco in fondo a
+server.py fra «IL PLUGIN WOOCOMMERCE» e «FINE DEL PLUGIN WOOCOMMERCE»;
+il plugin in `plugin-woocommerce/barattolo-woocommerce/`; il perche' in
+CANTIERI, «Il plugin WooCommerce». I pezzi:
+· LA CHIAVE (`woo_plugin`, una per connettore): `brt_` + 32 byte a caso,
+  cifrata come i contenuti digitali (`_cifra_contenuto`); la da' SOLO un
+  moderatore, `/woo @utente` (`comando_woo`; `/woo` elenca, `/woo @utente
+  spento` la toglie e annulla la coda). Senza CHIAVE_CONTENUTI_DIGITALI,
+  fuori collaudo, il comando rifiuta. Se ne va col negozio scollegato e
+  con l'account cancellato (`woo_togli`, la coda si annulla). Sul NOSTRO
+  server nessuna chiave di scrittura di Woo: scrive il plugin, sul sito
+  di chi vende.
+· IL MESSAGGIO: POST https al sito `/wp-json/barattolo/v1/evento`, dal
+  tubo unico `chiama_api_negozio` (ora con un corpo), firmato HMAC-SHA256
+  su "<tempo>.<corpo>" (`woo_firma`), intestazioni X-Barattolo-Tempo e
+  X-Barattolo-Firma; il plugin rifiuta fuori da 300 s e con firma
+  diversa (hash_equals). Eventi: `prova`, `ordine` (righe prodotto/
+  variante/pezzi/digitale da `origine_chiave`, cliente da `woo_cliente`,
+  risposte, sats), `rimborso` (solo il numero).
+· LA CODA (`woo_invii`, UNIQUE ordine+connettore+tipo): `woo_accoda`
+  dall'incasso (`woo_dopo_incasso`, fail-open, il giro parte DI LATO:
+  l'incasso non aspetta il sito) e dai due rimborsi che chiamano
+  `registra_uscita_negozio(..., "rimborso")`, nella stessa transazione.
+  Un ordine va solo al connettore che e' ANCORA di chi vende
+  (`c.tg_id = venditore_id`). Il rimborso annulla un 'ordine' in coda e
+  ne accoda uno solo se l'ordine e' gia' nato la'. `woo_giro` (un giro
+  alla volta, lucchetto) ogni 60 s (`_orologio_woo`, gira anche a leva
+  spenta per i rimborsi); passi 1 min, 5, 15, 1 h, 3 h, 6 h; dopo 24 h
+  'fallito' e avviso a chi vende e ai moderatori (argomento «errori»).
+· LA CONSEGNA (`_woo_consegna`): un ordine di un articolo solo,
+  digitale, 'locked', senza contenuto, con un'email nelle risposte e il
+  numero di Woo diventa 'shipped' come la scorta (`corriere` «Consegna
+  digitale», `dalla_scorta`=1) col testo `woo_testo_consegna`; il resto
+  (merce, carrelli) resta nelle mani di chi vende. I sats non cambiano
+  strada: deposito di garanzia come sempre.
+· IL PLUGIN: idempotente per `_barattolo_ordine` (cercato con meta_key E
+  meta_query, poi RICONTROLLATO sull'ordine: un Woo che ignorasse il
+  filtro darebbe l'ultimo ordine del negozio); controlla tutte le righe
+  prima di creare (409 se un prodotto non c'e'); «completato» se tutto
+  digitale, se no «in lavorazione» (tutti e due scalano il magazzino);
+  il rimborso rimette i pezzi e mette «rimborsato». Dichiara HPOS.
+· CLIENT: nel cassetto del negozio collegato (`renderConnettori`) la card
+  `pluginWooHTML` se /api/me/connettori da' `plugin` (`woo_plugin_vista`,
+  la chiave solo al proprietario); «🔌 Prova il collegamento» =
+  POST /api/woo/prova/{id}. Lo zip: `/plugin/barattolo-woocommerce.zip`.
+· PROVE: `prove_woo_plugin`, col plugin PHP vero su un WordPress di
+  cartone (`plugin-woocommerce/prove/finto-wp.php`) se c'e' php.

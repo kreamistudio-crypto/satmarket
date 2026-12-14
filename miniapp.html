@@ -66150,6 +66150,7 @@ async function renderConnettori(){
       ${daScegliere ? `<button class="btn orange" style="margin-top:8px" onclick="apriFiltroConnettore(${c.id})">🧺 Scegli cosa entra</button>`
         : (c.filtro_regole || c.in_panchina) ? `<div style="font-size:12px;color:var(--ink-soft);font-weight:600;margin-top:4px;line-height:1.45">🧺 ${c.filtro_modo === 'solo' ? 'Entra solo quel che hai scelto' : 'Entra tutto tranne quel che hai escluso'}${c.in_panchina ? ` · ${fmt(c.in_panchina)} in panchina` : ''}</div>` : ''}
       ${riepilogoGiroConnettore(c.esito)}
+      ${c.plugin ? pluginWooHTML(c) : ''}
     </div>`;
   };
   const pieno = myConnettori.length >= tetto && !connInModifica;
@@ -66774,6 +66775,52 @@ async function pausaConnettore(id){
   try {
     await fetch(`${API_BASE}/me/connettori/${id}/pausa`, {method:'POST',
       headers:{'X-Tg-Init-Data':authHdr()}});
+    myConnettori = null;
+    await renderConnettori();
+  } catch(e) { toast('Rete assente: riprova'); }
+}
+
+/* IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin): compare solo
+   sul negozio a cui un moderatore l'ha dato (`/woo`). La chiave la vede
+   solo chi vende; «Scarica il plugin» apre lo zip (dal PC si carica in
+   WordPress); «Prova il collegamento» manda un messaggio che non crea
+   niente e dice se il plugin risponde. I testi li ha approvati Andrea. */
+function pluginWooHTML(c){
+  const p = c.plugin || {};
+  const ok = p.ultimo_ok
+    ? `<span style="color:var(--ok)">✅ Il plugin risponde (${esc(quandoGiro(p.ultimo_ok).replace('letto', 'sentito'))})</span>`
+    : '<span style="color:var(--muted)">Il plugin non ha ancora risposto</span>';
+  return `<div style="margin-top:10px;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)">
+    <div style="font-size:13px;font-weight:800;color:var(--ink)">🧩 Il plugin per il tuo sito</div>
+    <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:4px">
+      Quando vendi qui un articolo di questo negozio, l'ordine nasce da solo
+      anche sul tuo WooCommerce, con nome ed email di chi compra (se li chiedi
+      nelle domande dell'annuncio). Così il tuo negozio manda le sue email e i
+      biglietti.</div>
+    <ol style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.5;margin:8px 0 0 18px;padding:0">
+      <li>Scarica il plugin e caricalo in WordPress: Plugin → Aggiungi nuovo → Carica plugin.</li>
+      <li>In WooCommerce → Barattolo incolla la chiave qui sotto e salva.</li>
+      <li>Tocca «Prova il collegamento».</li>
+    </ol>
+    <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+      <code class="mono" style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--bg)">${esc(p.chiave || '')}</code>
+      ${bottoneCopiaPiccolo(p.chiave || '', 'Copia la chiave', 'icona')}
+    </div>
+    <div style="font-size:12px;font-weight:700;margin-top:6px;line-height:1.4">${ok}</div>
+    ${p.ultimo_errore ? `<div style="font-size:12px;color:var(--danger);font-weight:700;margin-top:4px;line-height:1.4">${esc(p.ultimo_errore)}</div>` : ''}
+    <button class="btn ghost" style="margin-top:8px" onclick="apriLinkEsterno(location.origin + '/plugin/barattolo-woocommerce.zip')">⬇️ Scarica il plugin</button>
+    <button class="btn orange" style="margin-top:6px" onclick="provaPluginWoo(${c.id})">🔌 Prova il collegamento</button>
+  </div>`;
+}
+
+async function provaPluginWoo(id){
+  haptic();
+  try {
+    const r = await fetch(`${API_BASE}/woo/prova/${id}`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito', 6000); return; }
+    toast(d.ok ? 'Il plugin risponde ✅' : 'Il plugin non risponde: ' + (d.errore || ''), 7000);
     myConnettori = null;
     await renderConnettori();
   } catch(e) { toast('Rete assente: riprova'); }
