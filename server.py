@@ -143290,8 +143290,21 @@ META_TESTO_SEZIONE = {
     "lavoro": "Chi sa fare le cose, vicino a te. Paghi in sats, col "
               "deposito di garanzia.",
     "gift": "Buoni regalo pagati in sats."}
+# L'ANTEPRIMA DI OGNI SEZIONE (14 dic 2026, Andrea: «al posto del disegno
+# del barattolo una foto personalizzata»): una foto Flow fatta apposta
+# col nome della sezione e barattolo.store, 1200x630 come i reparti, in
+# assets/og/sezione-<nome>.jpg. L'esistenza si chiede al disco come per i
+# reparti (_immagine_reparto): un og:image che risponde 404 e' peggio del
+# barattolo, quindi senza il file si torna al brand.
+def _immagine_sezione(k: str):
+    if os.path.exists(os.path.join("assets", "og", f"sezione-{k}.jpg")):
+        return (f"{URL_PUBBLICO}/assets/og/sezione-{k}.jpg", 1200, 630)
+    return IMMAGINE_BRAND
+
+
 TESTE_SEZIONE = {k: _testa_seo(f"{t} — Barattolo", META_TESTO_SEZIONE[k],
                                f"{URL_PUBBLICO}/sezione/{k}",
+                               immagine=_immagine_sezione(k),
                                indicizza=False)
                  for k, t in TITOLI_SEZIONE.items()}
 
@@ -160358,6 +160371,9 @@ FILE_SCOPRIRE = ("lampo.webp", "sconto.webp", "p2p.webp",
 # uno slug inventato non diventa mai un percorso — e NON ammette
 # «tutto»: /categoria/tutto non e' un reparto.
 FILE_OG = {f"{s}.jpg" for s in SLUG_CATEGORIE}
+# ...e le anteprime delle sezioni sopra il Market (14 dic 2026), col loro
+# prefisso: nessuno slug di reparto comincia con «sezione-»
+FILE_OG_SEZIONI = {f"sezione-{k}.jpg" for k in TITOLI_SEZIONE}
 
 # LE COPERTINE DELLE STORIE nella stessa cartella (30 set 2026): l'og:image
 # di un negozio con la pagina raccontata, `racconto-<slug>.jpg`, preparata
@@ -160412,7 +160428,8 @@ def _copertina_negozio(codice: str, tg_id=None):
 @app.get("/assets/og/{nome}")
 def asset_og(nome: str, if_none_match: str = Header("")):
     m = FORMA_OG_RACCONTO.match(nome)
-    if nome not in FILE_OG and not (m and _copertina_servibile(m.group(1))):
+    if (nome not in FILE_OG and nome not in FILE_OG_SEZIONI
+            and not (m and _copertina_servibile(m.group(1)))):
         raise HTTPException(404, "immagine non trovata")
     percorso = os.path.join("assets", "og", nome)
     if not os.path.exists(percorso):

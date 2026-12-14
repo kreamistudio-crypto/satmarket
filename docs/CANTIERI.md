@@ -101745,3 +101745,17 @@ sola (2,6 s, dopo 0,2 s) e resta fuori dalla carta (`both`); il ventaglio in alt
 Una nuova disegnata della lista (ricerca, «Mostra altri») la rifà una volta: voluto, è un'entrata.
 Sul B&Barattolo «0% a chi affitta» suonava strano: Andrea ha scelto dalla card «Nessuna
 commissione per chi affitta» (vero: la commissione la paga solo chi prenota, regola ferrea 10).
+
+## L'anteprima del link di ogni sezione (14 dic 2026)
+
+Andrea (14 dic): condividendo barattolo.store/sezione/bnb l'anteprima era il disegno del barattolo;
+voleva «una foto personalizzata». Cinque foto Flow nuove, fatte da zero in 16:9 (chalet sul lago,
+libri e tazza, auto rossa e moto sui tornanti, attrezzi sulla parete verde, carte regalo che
+escono dal pacco viola), tagliate a 1200×630 col nome della sezione in Baloo 2 (₿ arancione) e
+«barattolo.store» in basso a sinistra su una sfumatura scura. Approvate da Andrea 14 dic 11:56
+(«le anteprime vanno bene»). Stanno in `assets/og/sezione-<nome>.jpg`, accanto ai reparti, con la
+loro whitelist `FILE_OG_SEZIONI` (prefisso «sezione-», nessuno slug di reparto comincia così) e
+`_immagine_sezione` che chiede l'esistenza al disco come `_immagine_reparto`: senza il file torna
+il barattolo, mai un 404. Prove in prove_sezione_link (file, misure 1200×630, opache, sotto i
+600 KB di WhatsApp, testa e rotta); controprova: tolto il file del Gift₿ox la prova diventa rossa.
+Telegram tiene in cache le anteprime già viste: per rinfrescarle si manda il link a @WebpageBot.

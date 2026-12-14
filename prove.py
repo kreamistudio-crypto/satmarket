@@ -47289,6 +47289,27 @@ def prove_sezione_link():
           True, all(f'"{n}":' in _SORGENTE[_SORGENTE.index("TITOLI_SEZIONE = {"):
                                            _SORGENTE.index("META_TESTO_SEZIONE = {")]
                     for n in NOMI))
+    # --- l'anteprima del link: una foto per sezione (14 dic 2026) ----
+    prova("ogni sezione ha la sua anteprima in assets/og", [],
+          [n for n in NOMI if not os.path.exists("assets/og/sezione-%s.jpg" % n)])
+    prova("...e la testa la usa, col brand se il file manca", True,
+          "immagine=_immagine_sezione(k)" in _SORGENTE
+          and 'os.path.join("assets", "og", f"sezione-{k}.jpg")' in _SORGENTE
+          and "return IMMAGINE_BRAND" in pezzo("_immagine_sezione"))
+    prova("...e la rotta la serve dalla sua whitelist", True,
+          'FILE_OG_SEZIONI = {f"sezione-{k}.jpg" for k in TITOLI_SEZIONE}' in _SORGENTE
+          and "nome not in FILE_OG_SEZIONI" in _SORGENTE)
+    try:
+        from PIL import Image as _Img
+    except ImportError:
+        salta("le misure delle anteprime delle sezioni", "Pillow non e' installata")
+    else:
+        _ci = [n for n in NOMI if os.path.exists("assets/og/sezione-%s.jpg" % n)] or ["?"]
+        _ims = [_Img.open("assets/og/sezione-%s.jpg" % n) for n in _ci if n != "?"]
+        prova("...1200x630, opache e sotto il tetto di WhatsApp",
+              ({(1200, 630)}, {"RGB"}, True),
+              ({im.size for im in _ims}, {im.mode for im in _ims},
+               max([os.path.getsize("assets/og/sezione-%s.jpg" % n) for n in _ci if n != "?"] or [0]) < 600_000))
     # --- il client: scrive, rilegge, e il giro torna ----------------
     mini = open("miniapp.html", encoding="utf-8").read()
     prog = (
