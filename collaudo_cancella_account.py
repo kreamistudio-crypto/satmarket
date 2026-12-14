@@ -191,6 +191,21 @@ def semina(srv):
     con.execute("INSERT INTO p2p_esiti(tg_id, ordine, giro, esito, ruolo, "
                 "quando) VALUES(?,?,?,?,?,?)",
                 (VENDE, "ord-due", 0, "completato", "vende", adesso - 30))
+    # (14 dic 2026) le prenotazioni del B&B dalle due parti, una col suo
+    # messaggio, e gli ordini di gruppo (suo, una quota, le attese)
+    for ospite, host, nota in ((VENDE, ALTRO, "arrivo in treno"), (ALTRO, VENDE, "")):
+        con.execute("INSERT INTO bnb_prenotazioni(annuncio_id, ospite_id, host_id, "
+                    "arrivo, partenza, notti, nota, stato) VALUES(?,?,?,?,?,?,?,?)",
+                    (in_vetrina, ospite, host, "2026-12-01", "2026-12-03", 2, nota,
+                     "rifiutata"))
+    con.execute("INSERT INTO gruppi(venditore_id, titolo, stato) "
+                "VALUES(?, 'Olio nuovo', 'chiuso')", (VENDE,))
+    con.execute("INSERT INTO gruppo_quote(gruppo_id, compratore_id, stato) "
+                "VALUES(1, ?, 'annullata')", (VENDE,))
+    con.execute("INSERT INTO gruppo_attese(venditore_id, tg_id, creato) "
+                "VALUES(?,?,1)", (VENDE, ALTRO))
+    con.execute("INSERT INTO gruppo_attese(venditore_id, tg_id, creato) "
+                "VALUES(?,?,1)", (ALTRO, VENDE))
     con.commit()
     con.close()
     cc = srv.db_chat()
@@ -296,6 +311,12 @@ def main():
         prova("cancellato (la parola vale anche minuscola)", 200, r.status_code)
         prova("SENTINELLA LARGA: il numero vecchio non c'e' in nessuna colonna",
               [], dove_resta(SRV, VENDE))
+        con = SRV.db()
+        prova("le prenotazioni del B&B restano all'altra parte, senza il suo messaggio",
+              (2, 0), (con.execute("SELECT COUNT(*) FROM bnb_prenotazioni").fetchone()[0],
+                       con.execute("SELECT COUNT(*) FROM bnb_prenotazioni WHERE "
+                                   "nota<>''").fetchone()[0]))
+        con.close()
         con = SRV.db()
         fantasma = con.execute("SELECT fantasma FROM account_cancellati"
                                ).fetchone()[0]

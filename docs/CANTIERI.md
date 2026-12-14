@@ -101567,3 +101567,30 @@ PROVATO. `prove_bitpost_gift_card` e `collaudo_bitpost_gift_card` verdi;
 sintassi del JS; schermate dal vivo col finto Bitpost: sezione con «2
 venditori», Amazon con due annunci, compra dal primo, e la richiesta quando
 gli annunci sono scaduti. Nessun errore JS.
+
+## Tre cure della revisione della promozione (14 dic 2026, cantiere bnb-rete)
+
+1) LA RETE CHE CADE nella pagina B&B: con le date scelte, se
+`/api/bnb/libere` non rispondeva la lista restava col titolo e i
+bollini delle date di PRIMA («1 casa libera · 2 notti», «✓ Libera»), e
+il portinaio che riprova (`fetchCheRiprova`) puo' tenere la domanda in
+volo a lungo. Ora, appena le date cambiano e la risposta non e' gia' in
+cache, le libere vecchie si buttano (niente bollini, titolo di serie
+«Da prenotare»); a rete caduta la domanda si rifa' al prossimo giro e
+c'e' il «Non è andata: riprova fra poco» di sempre. Provato in
+Playwright col percorso tagliato: prima i bollini vecchi restavano,
+dopo zero. 2) L'UNIONE Telegram + Nostr (`esegui_fusione`) non portava
+`bnb_prenotazioni` (ospite e host), `gruppi`, `gruppo_quote` e
+`gruppo_attese`: chi collegava i due account perdeva di vista le sue
+prenotazioni e i suoi ordini di gruppo. La quota ha una UNIQUE per
+gruppo e persona: con due quote nello stesso gruppo quella della meta'
+Nostr resta dov'e' (UPDATE OR IGNORE: la fusione non cade, niente si
+perde). 3) LA CANCELLAZIONE DELL'ACCOUNT: prenotazioni e ordini di
+gruppo in CANCELLA_ANONIMIZZA (la storia dell'altro resta), le attese
+in CANCELLA_TOGLI, e il messaggio scritto a chi affitta (`nota`) si
+svuota. Collaudo prenotazioni 137 verdi (sezione 14, l'unione),
+cancellazione 41 (la sentinella larga ora ha righe di B&B e gruppi).
+Controprove rosse: liste della cancellazione tolte (sentinella e nota),
+unione senza le tabelle nuove. Resta da decidere: una prenotazione
+'richiesta'/'accettata' non pagata non ferma la cancellazione (scade da
+sola; servirebbe una riga nuova nel foglio, testo da approvare).

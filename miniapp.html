@@ -29057,9 +29057,19 @@ async function sezBnbLibere(){
   const ospiti = st.ospiti || 2, chiave = dt.a + dt.p + ospiti + '/' + flex;
   if (st.liberiDi === chiave) return;
   st.liberiDi = chiave;
+  /* (revisione promozione 14 dic) finche' la risposta non c'e' — la rete lenta riprova da sola,
+     anche a lungo — le libere delle date DI PRIMA non valgono per queste: via bollini e conti */
+  const c = szLibereCache[chiave];
+  if (st.liberi && !(c && Date.now() - c.t < 60000)) {
+    st.liberi = null; st.dateDi = {}; st.subiti = new Set(); st.vicine = null;
+    if (sezAperta === 'bnb') disegnaListaSezione();
+  }
   const {j, detail} = await szLibereChiedi(dt, ospiti, flex);
   if (st.liberiDi !== chiave) return;
   if (detail && st.date) toast(detail);
+  /* (revisione promozione 14 dic) LA RETE CADUTA non dice niente delle case: niente bollini
+     ne' «N case libere» rimasti dalle date di prima, e la domanda si rifa' al prossimo giro */
+  if (!j && !detail) { st.liberiDi = ''; if (st.date) toast('Non è andata: riprova fra poco'); }
   st.liberi = j && j.attivo ? new Set((j.liberi || []).map(Number)) : null;
   /* (14 dic) le date spostate di chi e' libera solo con «± 1/3 giorni»,
      le «⚡ Prenoti subito» e le date vicine quando non c'e' niente */
@@ -29530,6 +29540,10 @@ function disegnaListaSezione(){
     }
     if (chiedi.length) sotto = `<h2 class="sz-h2">Da chiedere a chi affitta</h2>
       <div class="sz-bb-sub">Non hanno ancora il calendario: scrivi per sapere se sono libere.</div>${chiedi.map(card).join('')}`;
+  } else if (k === 'bnb' && !st.liberi) {
+    /* senza risposta (rete, prenotazioni ferme) nessuna casa si dice libera */
+    const nome = el('sezListaNome');
+    if (nome) nome.textContent = SEZ_PAGINE.bnb.lista;
   } else if (k === 'bnb' && st.liberi) {
     items = items0.filter(l => st.liberi.has(+l.id)).concat(items0.filter(l => !st.liberi.has(+l.id)));
     const nome = el('sezListaNome');

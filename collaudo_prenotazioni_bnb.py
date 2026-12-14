@@ -731,6 +731,41 @@ def main():
     prova("solo moderatori: chi non lo e' non accende Prenoti subito", 0, riga(sp))
     SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
 
+    # --- 14. l'unione Telegram + Nostr porta prenotazioni e gruppi -------
+    # (14 dic 2026, dalla revisione della promozione: restavano sull'id Nostr)
+    con = SRV.db()
+    for nostr, tg in ((-71, 371), (-72, 372)):
+        con.execute("INSERT INTO utenti(tg_id, nome, npub, npub_accesso) "
+                    "VALUES (?, 'Nostr', ?, ?)",
+                    (nostr, f"npub1prova{-nostr}", f"npub1prova{-nostr}"))
+        con.execute("INSERT INTO utenti(tg_id, nome) VALUES (?, 'Tg')", (tg,))
+    for ospite, host in ((-71, 222), (333, -71)):
+        con.execute("INSERT INTO bnb_prenotazioni(annuncio_id, ospite_id, host_id, "
+                    "arrivo, partenza, notti, stato) VALUES(?,?,?,?,?,?,?)",
+                    (lampo, ospite, host, g(200), g(202), 2, "richiesta"))
+    gid = con.execute("INSERT INTO gruppi(venditore_id, titolo) VALUES(-71, 'Olio')").lastrowid
+    for chi_q in (-71, -72, 372):
+        con.execute("INSERT INTO gruppo_quote(gruppo_id, compratore_id) VALUES(?,?)",
+                    (gid, chi_q))
+    con.execute("INSERT INTO gruppo_attese(venditore_id, tg_id, creato) VALUES(222, -71, 1)")
+    con.commit()
+    con.close()
+    esiti = [SRV.esegui_fusione(371, -71), SRV.esegui_fusione(372, -72)]
+    prova("unione: le due passano, anche con due quote nello stesso gruppo",
+          [False, False], [isinstance(e, str) for e in esiti])
+    q = lambda sql, *a: vero.execute(sql, a).fetchone()[0]
+    prova("...le prenotazioni seguono la persona, dalle due parti", (1, 1, 0),
+          (q("SELECT COUNT(*) FROM bnb_prenotazioni WHERE ospite_id=371"),
+           q("SELECT COUNT(*) FROM bnb_prenotazioni WHERE host_id=371"),
+           q("SELECT COUNT(*) FROM bnb_prenotazioni WHERE -71 IN (ospite_id, host_id)")))
+    prova("...l'ordine di gruppo, la quota e l'attesa pure", (371, 1, 1),
+          (q("SELECT venditore_id FROM gruppi WHERE id=?", gid),
+           q("SELECT COUNT(*) FROM gruppo_quote WHERE compratore_id=371"),
+           q("SELECT COUNT(*) FROM gruppo_attese WHERE tg_id=371")))
+    prova("...e la quota doppia della meta' Nostr resta dov'e', senza perdersi", (1, 1),
+          (q("SELECT COUNT(*) FROM gruppo_quote WHERE compratore_id=372"),
+           q("SELECT COUNT(*) FROM gruppo_quote WHERE compratore_id=-72")))
+
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)
 

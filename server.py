@@ -32301,6 +32301,30 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     "WHERE venditore_id=?", (id_telegram, id_nostr))
         con.execute("UPDATE brum_pacchi SET compratore_id=? "
                     "WHERE compratore_id=?", (id_telegram, id_nostr))
+        # (14 dic 2026, dalla revisione della promozione) LE PRENOTAZIONI
+        # DEL B&B e GLI ORDINI DI GRUPPO seguono la persona: restando
+        # sull'id Nostr, chi aveva chiesto una casa o tenuto un ordine di
+        # gruppo non li vedeva piu' (ne' li pagava, accettava, chiudeva).
+        # Una quota per persona e per gruppo (la UNIQUE): se tutte e due
+        # le meta' ne avevano una nello stesso gruppo, quella Nostr resta
+        # dov'e' (niente si perde: i moderatori la vedono) e la fusione
+        # non cade. Le attese «avvisami» si fondono come i distintivi.
+        for tab, colonne in (("bnb_prenotazioni", ("ospite_id", "host_id")),
+                             ("gruppi", ("venditore_id",))):
+            ci_sono = _colonne_di(con, tab)
+            for col in colonne:
+                if col in ci_sono:
+                    con.execute(f"UPDATE {tab} SET {col}=? WHERE {col}=?",
+                                (id_telegram, id_nostr))
+        if "compratore_id" in _colonne_di(con, "gruppo_quote"):
+            con.execute("UPDATE OR IGNORE gruppo_quote SET compratore_id=? "
+                        "WHERE compratore_id=?", (id_telegram, id_nostr))
+        if "tg_id" in _colonne_di(con, "gruppo_attese"):
+            for col in ("tg_id", "venditore_id"):
+                con.execute(f"UPDATE OR IGNORE gruppo_attese SET {col}=? "
+                            f"WHERE {col}=?", (id_telegram, id_nostr))
+                con.execute(f"DELETE FROM gruppo_attese WHERE {col}=?",
+                            (id_nostr,))
         # IL RUOLO DI INFLUENCER e i suoi conti mensili (30 nov 2026)
         # seguono l'utente; se tutte e due le meta' lo avevano, resta
         # quello della meta' Telegram
@@ -171843,6 +171867,11 @@ CANCELLA_ANONIMIZZA = (
     # parte, la cauzione), e restano; il numero dell'account no
     ("brum_pacchi", "venditore_id"), ("brum_pacchi", "compratore_id"),
     ("brum_salti", "driver_id"),
+    # (14 dic 2026, dalla revisione della promozione) le prenotazioni del
+    # B&B e gli ordini di gruppo: la storia di un soggiorno o di un ordine
+    # (e la quota dell'altro) resta, il numero dell'account no
+    ("bnb_prenotazioni", "ospite_id"), ("bnb_prenotazioni", "host_id"),
+    ("gruppi", "venditore_id"), ("gruppo_quote", "compratore_id"),
 )
 # (tabella, colonna): cio' che era SUO e se ne va con lui
 CANCELLA_TOGLI = (
@@ -171862,6 +171891,8 @@ CANCELLA_TOGLI = (
     ("barattoli_condivisi", "tg_id"),
     ("carrello_salvato", "tg_id"), ("carrello_salvato", "venditore_id"),
     ("chiavi_p2p", "tg_id"), ("p2p_indice", "tg_id"),
+    # (14 dic 2026) gli «avvisami» degli ordini di gruppo, dalle due parti
+    ("gruppo_attese", "tg_id"), ("gruppo_attese", "venditore_id"),
     ("doppioni_ignorati", "tg_id"), ("firme_nostr", "tg_id"),
     ("interessi", "tg_id"), ("inviti_codici", "tg_id"),
     ("inviti_vecchi", "tg_id"),
@@ -172058,6 +172089,11 @@ def esegui_cancellazione(tg_id: int) -> dict:
         for tab, col in CANCELLA_TOGLI:
             if col in _colonne_di(con, tab):
                 con.execute(f"DELETE FROM {tab} WHERE {col}=?", (tg,))
+        # (14 dic 2026) il messaggio che aveva scritto a chi affitta e'
+        # suo: la prenotazione resta, le sue parole no
+        if "nota" in _colonne_di(con, "bnb_prenotazioni"):
+            con.execute("UPDATE bnb_prenotazioni SET nota='' WHERE "
+                        "ospite_id=?", (tg,))
         # --- CIO' CHE RESTA passa al fantasma
         for tab, col in CANCELLA_ANONIMIZZA:
             if col in _colonne_di(con, tab):
