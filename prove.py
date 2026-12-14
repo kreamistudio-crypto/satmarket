@@ -222998,6 +222998,21 @@ def prove_premio_da_vendi():
           re.findall(r'data-cosa="([a-z]+)"', vv))
     prova("...e il piede ha sempre un bottone solo, quello che pubblica", 1,
           vv[vv.index('id="vendiPiede"'):].count("<button"))
+    # (14 dic 2026, revisione della promozione) «Affittare» senza le notti
+    # resta un servizio di persona e pubblica senza durata; scegliere la
+    # categoria delle case in palio o in asta non cambia strada; dopo la
+    # pubblicazione la categoria delle case non resta. Il giro vero nel
+    # browser e' nel verbale del cantiere.
+    _acf = pezzo_js(mini, "function aggiornaConsegnaForm(){", "\n}\n")
+    _cdc = pezzo_js(mini, "function casaDallaCategoria(){", "\n}\n")
+    prova("«Affittare» senza notti: servizio di persona, niente durata chiesta, "
+          "palio e asta restano, la categoria non resta dopo",
+          (True, True, True, True),
+          ("if (affitto && !bnb && el('sellConsServ') && !el('sellConsServ').checked)" in _acf
+           and _acf.index("if (affitto && !bnb") < _acf.index("if (bnb){"),
+           "&& el('sellCat').value !== BNB_CAT\n      && !(parseInt(el('sellServDurata')" in mini,
+           "if (cosaVendi === 'palio' || cosaVendi === 'asta') return;" in _cdc,
+           "if (el('sellCat').value === BNB_CAT) {\n    el('sellCat').value = catPrimaAffitto" in mini))
     prova("il passo 1 rimanda al foglio, che richiama publish a scelte fatte",
           (True, True, True),
           ("if (palioVendi && !editandoId && !palioPronto) { apriPalioDaVendi(); return; }" in mini,

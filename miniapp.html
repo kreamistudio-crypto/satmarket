@@ -76074,6 +76074,9 @@ function affittaForm(on){
    il banner c'e' (non in modifica, nel duplicato, nell'offerta). */
 function casaDallaCategoria(){
   if (editandoId || duplicaDaId || offertaRichiesta) return;
+  /* (revisione) il premio e l'asta restano quel che sono: una casa
+     scelta li' e' una categoria e basta, mai un cambio di strada muto */
+  if (cosaVendi === 'palio' || cosaVendi === 'asta') return;
   const casa = el('sellCat')?.value === BNB_CAT;
   if (casa && cosaVendi !== 'affitta') impostaCosaVendi('affitta');
   else if (!casa && cosaVendi === 'affitta') impostaCosaVendi('vendi');
@@ -76120,7 +76123,9 @@ function vestiCosaVendi(){
   if (affitto) {
     if (el('sellTitolo')) el('sellTitolo').textContent = 'Affitta la tua casa';
     if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
-      'Una casa o una stanza, a notti. Gratis per chi affitta: chi viene paga nel deposito di garanzia.';
+      (typeof bnbFormVisibile === 'function' && bnbFormVisibile()
+        ? 'Una casa o una stanza, a notti. ' : 'Una casa o una stanza. ')
+      + 'Gratis per chi affitta: chi viene paga nel deposito di garanzia.';
     return;
   }
   if (!palio) return;
@@ -82064,6 +82069,16 @@ function aggiornaConsegnaForm(){
   /* LA CASA DEL B&B: niente consegna da scegliere, niente quantita',
      niente varianti ne' asta — le spegne come il servizio spegne le tre */
   const bnb = bnbAcceso();
+  /* AFFITTARE SENZA NOTTI (revisione 14 dic 2026): a chi non ha le
+     prenotazioni, o al moderatore che toglie «Si prenota a notti», la
+     casa resta un servizio di persona — la consegna e' nascosta da
+     `affitta-mode`, e senza questa riga non resterebbe nessuna strada */
+  let affitto = false;
+  try { affitto = cosaVendi === 'affitta'; } catch (e) {}
+  if (affitto && !bnb && el('sellConsServ') && !el('sellConsServ').checked) {
+    el('sellConsServ').checked = true;
+    if (servDove !== 'presenza') setServDove('presenza');
+  }
   if (el('sellBnbOpzioni')) el('sellBnbOpzioni').style.display = bnb ? '' : 'none';
   if (bnb){
     if (el('sellConsServ')) el('sellConsServ').checked = false;
@@ -83728,7 +83743,10 @@ async function publish(){
      perimetro, in disputa non si decide niente. Si chiede nel CLIENT,
      dove si guida chi pubblica; il server la tollera a 0, che e' il
      patto degli storici e dei client di ieri. */
+  /* (revisione 14 dic 2026) una casa non ha una durata in minuti: le
+     notti, o l'accordo in chat se esce come servizio */
   if (mostraConsegna && el('sellConsServ')?.checked
+      && el('sellCat').value !== BNB_CAT
       && !(parseInt(el('sellServDurata')?.value, 10) > 0)) {
     toast('Quanto dura? Scrivi i minuti: è quello che rende la prestazione una cosa precisa'); return;
   }
@@ -83919,6 +83937,14 @@ async function publish(){
   offertaRichiesta = null; vestiOffertaRichiesta();
   duplicaDaId = null; duplicaTitolo = ''; fotoAttuali = [];
   didascaliaDi.clear(); fotoNomeDi.clear(); impostaVariantiForm(null);
+  /* ...e la casa pure (revisione 14 dic 2026): il prossimo annuncio non
+     nasce in «Case e soggiorni» con la testata dell'affitto */
+  if (el('sellCat').value === BNB_CAT) {
+    el('sellCat').value = catPrimaAffitto && catPrimaAffitto !== BNB_CAT
+      ? catPrimaAffitto : el('sellCat').options[0].value;
+    aggiornaPicker('sellCat'); aggiornaCondizioneForm();
+  }
+  catPrimaAffitto = '';
   /* ...e il premio e' partito: il prossimo giro riparte da «Vendere» */
   cosaVendi = 'vendi'; palioVendi = false; estrDaVendi = false;
   sellFoto = []; renderFotoPreview(); aggiornaFormVendi();

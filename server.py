@@ -9813,6 +9813,18 @@ def _brum_prepara(con):
 
 
 
+# LE CASE DI PRODUZIONE SENZA CALENDARIO (14 dic 2026): le sole case che
+# erano nei Buoni come servizio, guardate una per una negli annunci
+# pubblici di quel giorno. `init_db` le sposta in «Case e soggiorni» una
+# volta sola, e solo se id E titolo combaciano. Le esperienze vendute come
+# servizio (degustazioni, barca) restano nei Buoni.
+CASE_SCELTE_14_DIC = (
+    (3544, "A pochi passi dal mare...a Sanremo in agosto!"),
+    (3542, "A pochi passi dal mare...a Sanremo in agosto!"),
+    (3255, "Villa con giardino- affitti brevi"),
+)
+
+
 def init_db():
     con = db()
     con.executescript("""
@@ -15397,20 +15409,37 @@ def init_db():
         except sqlite3.OperationalError:
             pass
     # LE CASE NELLA LORO CATEGORIA (14 dic 2026, Andrea: «dividerei
-    # soggiorni ed esperienze da buoni»): ogni avvio sposta in «Case e
-    # soggiorni» le case rimaste nella vecchia coppia «Buoni ed esperienze
-    # › soggiorni» — un servizio o una casa con le notti. I buoni (codice,
-    # tessera) restano buoni. Idempotente: al secondo avvio non trova
-    # niente. L'indice della ricerca lo rifa' il suo trigger. I nomi
-    # scritti qui e non le costanti BNB_*: init_db gira all'import, prima
-    # che nascano (il gemello e' `bnb_categoria_dal_vecchio`).
+    # soggiorni ed esperienze da buoni»). Due passi, e un servizio da solo
+    # NON basta: una degustazione o un giro in barca venduti come servizio
+    # sono esperienze e restano nei Buoni (revisione della promozione).
+    # 1) Ogni avvio: una casa CON LE NOTTI rimasta nella vecchia coppia
+    #    «Buoni ed esperienze › soggiorni» va in «Case e soggiorni».
+    #    Idempotente: al secondo avvio non trova niente.
+    # 2) Una volta sola, col timbro in `impostazioni`: le case di
+    #    produzione SENZA calendario, scelte a mano guardando gli annunci
+    #    del 14 dic 2026. Si spostano solo se id, titolo, categoria e
+    #    servizio combaciano tutti: su un altro database (collaudo, VM)
+    #    lo stesso numero e' un altro annuncio e resta dov'e'.
+    # L'indice della ricerca lo rifa' il suo trigger. I nomi scritti qui e
+    # non le costanti BNB_*: init_db gira all'import, prima che nascano
+    # (il gemello e' `bnb_categoria_dal_vecchio`).
     try:
         spostate = con.execute(
             "UPDATE annunci SET categoria='Case e soggiorni', "
             "sottocategoria='' WHERE categoria='Buoni ed esperienze' "
-            "AND sottocategoria='soggiorni-esperienze' "
-            "AND (consegna='servizio' OR COALESCE(bnb_notti_min,0)>0)"
+            "AND sottocategoria IN ('soggiorni-esperienze', '') "
+            "AND COALESCE(bnb_notti_min,0)>0"
         ).rowcount or 0
+        if con.execute(
+                "INSERT OR IGNORE INTO impostazioni(chiave, valore) "
+                "VALUES('migra:case_soggiorni_scelte', ?)",
+                (str(int(time.time())),)).rowcount:
+            for aid, titolo in CASE_SCELTE_14_DIC:
+                spostate += con.execute(
+                    "UPDATE annunci SET categoria='Case e soggiorni', "
+                    "sottocategoria='' WHERE id=? AND TRIM(titolo)=? "
+                    "AND categoria='Buoni ed esperienze' "
+                    "AND consegna='servizio'", (aid, titolo)).rowcount or 0
         if spostate:
             print(f"🛏️ {spostate} case spostate in «Case e soggiorni»",
                   flush=True)
@@ -63599,9 +63628,12 @@ def bnb_aperte_per(tg_id) -> bool:
 def bnb_categoria_dal_vecchio(d: dict) -> None:
     """In `pubblica` e `modifica_annuncio`, per primo: un client di ieri
     pubblica una casa nella vecchia coppia «Buoni ed esperienze ›
-    soggiorni». Se e' davvero una casa (un servizio, o chiede le notti)
-    va nella categoria delle case; un buono per un weekend (codice,
-    tessera spedita) resta un buono."""
+    soggiorni». Se chiede le notti e' una casa e va nella categoria delle
+    case; tutto il resto resta nei Buoni: un buono per un weekend (codice,
+    tessera spedita) e anche un'esperienza venduta come servizio — una
+    degustazione, un giro in barca (revisione della promozione, 14 dic).
+    Una casa senza calendario il client di oggi la pubblica gia' in
+    «Case e soggiorni»."""
     if not isinstance(d, dict):
         return
     if d.get("categoria") != BNB_VECCHIA_CATEGORIA \
@@ -63611,7 +63643,7 @@ def bnb_categoria_dal_vecchio(d: dict) -> None:
         notti = int(d.get("bnb_notti_min") or 0)
     except (TypeError, ValueError):
         notti = 0
-    if d.get("consegna") == "servizio" or notti > 0:
+    if notti > 0:
         d["categoria"] = BNB_CATEGORIA
         d["sottocategoria"] = ""
 

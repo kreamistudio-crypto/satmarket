@@ -101905,6 +101905,27 @@ resta, modifica, spostamento all'avvio, sezioni), controprova: remap e spostamen
 `PAROLE_NOME_CATEGORIA` ha la sua voce (bed and breakfast, casa vacanze, affittacamere: solo nomi
 che non possono essere altro; la prova vuole una voce per categoria).
 
+CURE DELLA REVISIONE DELLA PROMOZIONE (14 dic pomeriggio). 1) «Affittare» per chi NON ha le
+prenotazioni non pubblicava: `affittaForm` spuntava il servizio, ma `affitta-mode` nasconde il
+campo della consegna e con lui la durata in minuti, che `publish` pretendeva. Ora la casa non
+chiede la durata (le notti, o l'accordo in chat), e `aggiornaConsegnaForm`, in «Affittare» senza
+notti, rimette il servizio di persona: lo stesso per il moderatore che toglie «Si prenota a notti»,
+che prima restava senza nessuna strada. 2) Le ESPERIENZE vendute come servizio (degustazione,
+barca) finivano fra le case a ogni avvio e a ogni pubblicazione, perché bastava `consegna='servizio'`.
+Ora: avvio e `bnb_categoria_dal_vecchio` spostano solo chi ha le notti; le tre case di produzione
+senza calendario (3544, 3542 Sanremo; 3255 villa), guardate una per una negli annunci pubblici,
+stanno in `CASE_SCELTE_14_DIC` e passano UNA volta (timbro `migra:case_soggiorni_scelte`), solo se
+id, titolo, categoria e servizio combaciano: su un altro database lo stesso numero resta dov'è.
+Strada scartata: riconoscere la casa dalle parole del titolo (una «cena in villa» è un'esperienza).
+Dettagli: in palio o in asta scegliere «Case e soggiorni» non cambia più strada da sola (il premio
+si perdeva muto); il sottotitolo dice «a notti» solo a chi le notti le vede (testo approvato,
+accorciato); dopo la pubblicazione la categoria torna quella di prima. Collaudo sezione 15:
+esperienza-servizio che resta nei Buoni (pubblicazione e avvio), lista scelta, timbro, numero con
+titolo diverso; controprove (servizio che torna a bastare, timbro saltato, titolo non guardato)
+→ 1, 1 e 2 rosse. Giro vero nel browser (server usa-e-getta, servizi accesi, prenotazioni solo
+moderatori): l'utente 111 da «Affittare» pubblica (consegna servizio, presenza, durata 0); il
+moderatore che toglie le notti pubblica; il palio con la categoria delle case resta palio.
+
 
 ## I video di YouTube della descrizione si guardano dentro (14 dic 2026, cantiere video-youtube; AndreAI: «i link di youtube inseriti nella descrizione devono essere embedded e quindi essere visti direttamente dentro barattolo»)
 COSA. Sotto la descrizione di un annuncio, per ogni link YouTube già ammesso dal giudice dei link (`link_descrizione`) che è un VIDEO, un riquadro 16:9 nostro col play rosso e «▶️ Guarda il video qui»; al tocco il bottone lascia il posto all'iframe di `https://www.youtube-nocookie.com/embed/ID?autoplay=1&playsinline=1&rel=0`. Il link nel testo resta toccabile come prima (uscita con conferma).

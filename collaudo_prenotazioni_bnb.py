@@ -793,25 +793,61 @@ def main():
           ("Case e soggiorni", 2),
           tuple(vero.execute("SELECT categoria, bnb_notti_min FROM annunci WHERE id=?",
                              (ieri,)).fetchone()))
-    # le case nate prima di oggi: l'avvio le sposta, i buoni restano
+    # l'esperienza venduta come servizio (revisione della promozione): un
+    # servizio da solo non fa una casa
+    esp = {"titolo": "Degustazione in cantina", "categoria": "Buoni ed esperienze",
+           "sottocategoria": "soggiorni-esperienze", "consegna": "servizio"}
+    SRV.bnb_categoria_dal_vecchio(esp)
+    prova("...un'esperienza venduta come servizio, da un client di ieri, resta nei Buoni",
+          ("Buoni ed esperienze", "soggiorni-esperienze"),
+          (esp["categoria"], esp["sottocategoria"]))
+    cantina = pubblica({"titolo": "Degustazione in cantina", "descrizione": "tre vini",
+                        "prezzo_sats": 40000, "categoria": "Buoni ed esperienze",
+                        "sottocategoria": "soggiorni-esperienze", "consegna": "ritiro",
+                        "zona": "Dro (TN)", "foto": ["foto-di-cartone"]})["id"]
+    # le case nate prima di oggi: l'avvio sposta quelle con le notti e,
+    # una volta sola, quelle scelte; esperienze e buoni restano
     con = SRV.db()
-    # (in produzione i servizi sono accesi: la stanza senza calendario e'
-    # un servizio)
+    # (in produzione i servizi sono accesi: la stanza senza calendario e la
+    # degustazione sono servizi)
     con.execute("UPDATE annunci SET categoria='Buoni ed esperienze', "
                 "sottocategoria='soggiorni-esperienze' WHERE id IN (?,?)", (aid, vecchio))
-    con.execute("UPDATE annunci SET consegna='servizio' WHERE id=?", (vecchio,))
+    con.execute("UPDATE annunci SET categoria='Buoni ed esperienze', sottocategoria='' "
+                "WHERE id=?", (cantina,))
+    con.execute("UPDATE annunci SET consegna='servizio' WHERE id IN (?,?)", (vecchio, cantina))
+    con.execute("DELETE FROM impostazioni WHERE chiave='migra:case_soggiorni_scelte'")
     con.commit()
     con.close()
-    SRV.init_db()
-    prova("all'avvio le case della vecchia coppia vanno in «Case e soggiorni» "
-          "(anche quella senza calendario), il buono no",
-          ["Case e soggiorni", "Case e soggiorni", "Buoni ed esperienze"],
-          [vero.execute("SELECT categoria FROM annunci WHERE id=?", (i,)).fetchone()[0]
-           for i in (aid, vecchio, buono)])
-    sez = lambda i: vero.execute("SELECT " + SRV.SQL_SEZIONE_MACRO
-                                 + " FROM annunci a WHERE a.id=?", (i,)).fetchone()[0]
-    prova("...e la sezione: le case nel B&B, il buono nelle Gift card",
-          ["bnb", "bnb", "gift"], [sez(i) for i in (aid, vecchio, buono)])
+    scelte_vere = SRV.CASE_SCELTE_14_DIC
+    # la stanza e' «scelta»; la cantina compare col titolo sbagliato: stesso
+    # numero, un altro annuncio (come su un altro database), resta dov'e'
+    SRV.CASE_SCELTE_14_DIC = ((vecchio, "Stanza a Bologna"),
+                              (cantina, "Villa con giardino- affitti brevi"))
+    try:
+        SRV.init_db()
+        cat = lambda i: vero.execute("SELECT categoria FROM annunci WHERE id=?",
+                                     (i,)).fetchone()[0]
+        prova("all'avvio: la casa con le notti e quella scelta vanno in «Case e soggiorni»; "
+              "il buono e l'esperienza-servizio (anche col numero di una scelta) no",
+              ["Case e soggiorni", "Case e soggiorni", "Buoni ed esperienze",
+               "Buoni ed esperienze"], [cat(i) for i in (aid, vecchio, buono, cantina)])
+        sez = lambda i: vero.execute("SELECT " + SRV.SQL_SEZIONE_MACRO
+                                     + " FROM annunci a WHERE a.id=?", (i,)).fetchone()[0]
+        prova("...e la sezione: le case nel B&B, buono ed esperienza nelle Gift card",
+              ["bnb", "bnb", "gift", "gift"], [sez(i) for i in (aid, vecchio, buono, cantina)])
+        # la lista scelta e' di una volta sola: rimessa nei Buoni, la stanza
+        # ci resta al prossimo avvio (e cosi' chi la sposta a mano non e'
+        # contraddetto)
+        con = SRV.db()
+        con.execute("UPDATE annunci SET categoria='Buoni ed esperienze' WHERE id=?",
+                    (vecchio,))
+        con.commit()
+        con.close()
+        SRV.init_db()
+        prova("...la lista scelta passa una volta sola (timbro)", "Buoni ed esperienze",
+              cat(vecchio))
+    finally:
+        SRV.CASE_SCELTE_14_DIC = scelte_vere
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)
