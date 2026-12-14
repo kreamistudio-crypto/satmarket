@@ -31950,6 +31950,9 @@ function go(view){
   }
   /* la musica della stradina suona solo sul tabellone (17 nov 2026) */
   if (view !== 'stradina' && typeof musicaStradinaFerma === 'function') musicaStradinaFerma();
+  /* ...e il video della descrizione solo nella scheda (14 dic 2026):
+     uscendo, l'iframe se ne va e il riquadro torna il bottone */
+  if (view !== 'dettaglio' && typeof spegniVideoDescrizione === 'function') spegniVideoDescrizione();
   if ((view === 'stradina') !== temaStradina && typeof applicaTema === 'function') {
     temaStradina = view === 'stradina';
     applicaTema();
@@ -38367,13 +38370,16 @@ function videoDescrizioneHTML(l){
   let fuori = '';
   tutti.forEach((v, i) => {
     if (!v || !ID_VIDEO_YT.test(String(v.video || ''))) return;
-    fuori += `<button type="button" class="desc-video"`
-      + ` onclick="accendiVideoDescrizione(this,${i})"`
-      + ` aria-label="Guarda il video">`
-      + `<span class="desc-video-play"></span>`
-      + `<span class="desc-video-eti">▶️ Guarda il video qui</span></button>`;
+    fuori += bottoneVideoDescrizione(i);
   });
   return fuori;
+}
+function bottoneVideoDescrizione(i){
+  return `<button type="button" class="desc-video"`
+    + ` onclick="accendiVideoDescrizione(this,${Number(i) | 0})"`
+    + ` aria-label="Guarda il video">`
+    + `<span class="desc-video-play"></span>`
+    + `<span class="desc-video-eti">▶️ Guarda il video qui</span></button>`;
 }
 
 function accendiVideoDescrizione(el, i){
@@ -38391,8 +38397,22 @@ function accendiVideoDescrizione(el, i){
      un riquadro uguale, col video dentro */
   const r = document.createElement('div');
   r.className = 'desc-video desc-video-acceso';
+  r.dataset.i = String(i);
   r.appendChild(f);
   el.replaceWith(r);
+}
+/* IL VIDEO SI FERMA USCENDO DALLA SCHEDA (14 dic 2026, revisione della
+   promozione): la scheda si nasconde ma resta nella pagina, e con lei
+   l'iframe, che seguitava a suonare. go() lo chiama a ogni vista che
+   non e' la scheda: ogni riquadro acceso torna il bottone di prima (lo
+   stesso indice), cosi' chi torna indietro ritrova «Guarda il video
+   qui» e Google non vede piu' niente finche' non si ripreme play. */
+function spegniVideoDescrizione(){
+  document.querySelectorAll('.desc-video-acceso').forEach(r => {
+    const t = document.createElement('template');
+    t.innerHTML = bottoneVideoDescrizione(r.dataset.i);
+    r.replaceWith(t.content.firstElementChild);
+  });
 }
 
 /* IL RACCONTO IN CIMA AL NEGOZIO (ago 2026): il progetto che ha

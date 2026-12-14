@@ -128553,12 +128553,46 @@ def prove_link_descrizione():
     _vd = _senza_commenti_js(pezzo_js(mini, "function videoDescrizioneHTML"))
     prova("sentinella: il riquadro non ha iframe ne' immagini di Google", False,
           "iframe" in _vd or "ytimg" in _vd or "src=" in _vd)
+    _bvd = _senza_commenti_js(pezzo_js(mini, "function bottoneVideoDescrizione"))
     prova("sentinella: nell'onclick l'indice, mai l'id", True,
-          "accendiVideoDescrizione(this,${i})" in _vd and "${v.video" not in _vd)
+          "bottoneVideoDescrizione(i)" in _vd and "${v.video" not in _vd
+          and "accendiVideoDescrizione(this,${Number(i) | 0})" in _bvd
+          and "video" not in _bvd.replace("Video", "").replace("desc-video", "")
+          .replace("Guarda il video", ""))
     _av = _senza_commenti_js(pezzo_js(mini, "function accendiVideoDescrizione"))
     prova("sentinella: l'iframe solo da youtube-nocookie, con l'id riguardato",
           True, "'https://www.youtube-nocookie.com/embed/' + id" in _av
           and "ID_VIDEO_YT.test(id)" in _av)
+    # IL VIDEO SI FERMA USCENDO DALLA SCHEDA (14 dic 2026, revisione della
+    # promozione): la scheda si nasconde ma resta nella pagina, e l'iframe
+    # seguitava a suonare. go() spegne a ogni vista che non e' la scheda,
+    # e il riquadro acceso torna il bottone del suo indice
+    _go = pezzo_js(mini, "function go(view){", "\n}\n")
+    prova("go() spegne il video della descrizione fuori dalla scheda", True,
+          "if (view !== 'dettaglio' && typeof spegniVideoDescrizione === 'function') spegniVideoDescrizione();" in _go)
+    prova("...e il riquadro acceso si ricorda il suo indice", True,
+          "r.dataset.i = String(i);" in _av)
+    _svd = pezzo_js(mini, "function spegniVideoDescrizione(){", "\n}\n")
+    _banco_vd = pezzo_js(mini, "function bottoneVideoDescrizione", "\n}\n") + "\n}\n" \
+        + _svd + "\n}\n" + """
+const cambi = [];
+function nodo(cls, i){ return {cls, dataset: {i}, replaceWith(n){ cambi.push([this.cls, this.dataset.i, n && n.html]); }}; }
+const accesi = [nodo('desc-video desc-video-acceso', '2'), nodo('desc-video desc-video-acceso', '0')];
+const document = {
+  querySelectorAll(sel){ return sel === '.desc-video-acceso' ? accesi : []; },
+  createElement(t){ const o = {content: {}}; Object.defineProperty(o, 'innerHTML',
+    {set(h){ o.content.firstElementChild = {html: h}; }}); return o; }
+};
+spegniVideoDescrizione();
+console.log(JSON.stringify(cambi.map(c => [c[1], /class="desc-video"/.test(c[2] || ''),
+  (/accendiVideoDescrizione\(this,(\d+)\)/.exec(c[2] || '') || [])[1], /iframe/.test(c[2] || '')])));
+"""
+    _out_vd = _node_banco(_banco_vd)
+    if _out_vd is None:
+        salta("il video spento torna bottone, ognuno col suo indice", "node non c'e'")
+    else:
+        prova("il video spento torna bottone, ognuno col suo indice, senza iframe",
+              [["2", True, "2", False], ["0", True, "0", False]], _out_vd)
 
     # LA CHIAVE DEL PAYLOAD SI SCRIVE IN DUE POSTI: il server la mette
     # nel collo di bottiglia, il client la legge in `mapListing`. Una

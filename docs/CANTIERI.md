@@ -101945,3 +101945,19 @@ flusso n8n «Barattolo News», ed è passato al thread di n8n. Libro di Tappo: t
 di serie, tappa del tour, post del canale prima di YouTube e la sua forma) e prove_leve_nel_libro verdi; controprove rosse (tasto tolto, filtri
 https tolti, forma del post allargata, riga del tour tolta, frase tolta dal libro); schermate vere di riquadro e ultima tappa in Chromium, scuro
 e chiaro. MAI su telefono vero.
+
+## Il video della descrizione si ferma uscendo dalla scheda (14 dic 2026, revisione della promozione)
+La revisione della promozione (dal codice, non dal telefono): premuto play su un video della
+descrizione (8f40e632), lasciando la scheda l'iframe restava nella pagina — la vista si
+nasconde, non si svuota — e il video seguitava a suonare. Ora `go()` chiama
+`spegniVideoDescrizione()` a ogni vista che non è la scheda, accanto alla musica della
+stradina: ogni `.desc-video-acceso` torna il bottone di prima (`bottoneVideoDescrizione`, lo
+stesso indice, che il riquadro acceso si tiene in `data-i`), così chi torna indietro ritrova
+«▶️ Guarda il video qui» e Google non vede niente finché non si ripreme play. Niente testi
+nuovi. go() è l'unico posto che cambia vista, anche per l'indietro (navApplica passa da lui).
+PROVATO: prove_link_descrizione (go spegne fuori dalla scheda, l'indice resta, banco node:
+due riquadri accesi tornano bottoni coi loro indici e senza iframe) e prove_csp_prova verdi;
+controprove rosse (chiamata in go tolta, riquadro rimesso con l'iframe, indice non salvato).
+In Chromium sulla pagina vera: play → iframe, go('esplora') → nessun iframe YouTube e il
+bottone con l'indice giusto. Il suono vero non l'ha sentito nessuno (youtube-nocookie
+bloccato dalla rete del cloud), né sul telefono.
