@@ -102487,3 +102487,18 @@ dati; controprove rosse una per cura. NON PROVATO dal vivo.
 ### ₿rum ₿rum, «Il mio viaggio»: il calendario di casa (14 dic 2026)
 
 Suite rossa sulla promozione (`prove_selettore_di_casa`): i giorni delle tappe erano un `<input type="date">`, cioè il calendario grigio del telefono. Ora usano `selettoreCasaCampo` (`brumTappaGiornoHTML`): da oggi, non prima della tappa di sopra, fino a `viaggio_giorni` che il server adesso manda in `/api/brum`. Il giorno sta su una riga sua, larga, perché il calendario si apre intero. PROVATO in Chromium senza testa a 390 px col codice vero estratto dalla pagina: scelta, aggiungi e togli tappa tengono i giorni, ultimo giorno a 60, niente sbordo.
+
+## ₿rum ₿rum: tratta abituale e viaggio con date in due schede (14 dic 2026, notte)
+Andrea, guardando la pagina del driver sul telefono dopo la promozione: «Che differenza c'è tra
+aggiungi la tratta e firma e pubblica il viaggio». Due moduli uno sotto l'altro, con due tasti
+che fanno quasi la stessa cosa, non si capivano. Proposta del coordinatore, sì di Andrea: UN
+modulo, «➕ Aggiungi una strada», con due schede in alto, «🛣 Tratta abituale» e «🗓 Viaggio con
+date», e una riga che dice a cosa serve ognuna. Cambia solo la parte di sopra (da-a coi giorni
+della settimana, o le tappe col calendario di casa); misura, minimo al km e cauzione sono gli
+stessi campi per tutte e due, e il tasto in fondo dice «Aggiungi la tratta» o «Aggiungi il
+viaggio» (via «✍️ Firma e pubblica»: firmano tutte e due, non era la differenza). Il tasto in
+alto diventa «➕ Aggiungi una tratta o un viaggio»; via il tasto «🗓 Fai un viaggio in certe
+date?» con la sua riga. Bozza (schermate scure) e 6 testi APPROVATI da Andrea («Ottimo va
+bene», 14 dic 22:53 Roma). Server invariato. PROVATO: suite severa intera (la lezione della
+promozione: chi tocca miniapp.html la gira tutta), collaudo brum; in Chromium le due schede e
+un viaggio aggiunto dalla scheda.

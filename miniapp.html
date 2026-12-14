@@ -6223,6 +6223,12 @@
     border-radius:14px;background:var(--bg);border:1px solid var(--line)}
   .sicu .brum-passo input{width:56px;border:0;background:none;box-shadow:none;color:inherit;text-align:right;
     font-family:'Baloo 2',system-ui,sans-serif;font-weight:800;font-size:24px;padding:0}
+  .brum-schede{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;
+    background:var(--bg);border:1px solid var(--line)}
+  .brum-schede button{padding:10px 6px;border-radius:12px;border:0;background:none;color:var(--muted);
+    font:inherit;font-size:14px;font-weight:700;line-height:1.2}
+  .brum-schede button.attiva{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+  .brum-parte{display:flex;flex-direction:column;gap:14px}
   .brum-viaggio-tappa{display:grid;grid-template-columns:1fr 34px;gap:6px;align-items:end}
   /* il giorno sta sotto, largo: il calendario di casa ci si apre intero */
   .brum-viaggio-tappa .brum-tappa-giorno{grid-row:2;grid-column:1/-1}
@@ -154158,11 +154164,8 @@ function brumDisegna(){
   if (st.chiave && g.ok) {
     const aperto = !st.tratte.length;
     if (!aperto)
-      h += `<button type="button" class="btn orange" onclick="brumApriModulo(this)">➕ Aggiungi una tratta</button>`;
+      h += `<button type="button" class="btn orange" onclick="brumApriModulo(this)">➕ Aggiungi una tratta o un viaggio</button>`;
     h += brumModuloTrattaHTML(aperto);
-    h += `<button type="button" class="btn ghost" onclick="brumApriViaggio(this)">🗓 Fai un viaggio in certe date?</button>
-      <p class="hint">Metti le città che tocchi e il giorno in cui passi: ti proponiamo solo i pacchi che arrivano in tempo.</p>
-      ${brumModuloViaggioHTML()}`;
   }
   box.innerHTML = h;
   for (const i of st.incarichi)
@@ -154215,15 +154218,53 @@ function brumLoPorto(d, btn){
   });
 }
 
+/* UN MODULO, DUE SCHEDE (14 dic 2026, Andrea sul telefono non capiva la
+   differenza fra «Aggiungi la tratta» e «Firma e pubblica il viaggio»):
+   «🛣 Tratta abituale» e «🗓 Viaggio con date» cambiano solo la parte di
+   sopra (da-a coi giorni della settimana, o le tappe coi loro giorni);
+   misura, minimo al km e cauzione sono gli stessi campi. */
+const BRUM_SCHEDE = {
+  tratta: {spiega: 'La strada che fai spesso, per esempio casa-lavoro.', tasto: 'Aggiungi la tratta'},
+  viaggio: {spiega: 'Un viaggio in giorni precisi: le città che tocchi e il giorno in cui passi. Sparisce da solo dopo l\'ultima tappa.', tasto: 'Aggiungi il viaggio'}};
+let brumScheda = 'tratta';
+
+function brumScegliScheda(nome){
+  brumScheda = nome;
+  document.querySelectorAll('#brumModulo .brum-schede button').forEach(b => {
+    const si = b.dataset.s === nome;
+    b.classList.toggle('attiva', si);
+    b.setAttribute('aria-selected', si ? 'true' : 'false');
+  });
+  if (el('brumParteTratta')) el('brumParteTratta').style.display = nome === 'tratta' ? '' : 'none';
+  if (el('brumParteViaggio')) el('brumParteViaggio').style.display = nome === 'viaggio' ? '' : 'none';
+  if (el('brumSchedaSpiega')) el('brumSchedaSpiega').textContent = BRUM_SCHEDE[nome].spiega;
+  if (el('brumAggiungi')) el('brumAggiungi').textContent = BRUM_SCHEDE[nome].tasto;
+  if (nome === 'viaggio' && el('brumTappe') && !el('brumTappe').children.length)
+    brumDisegnaTappe([{comune: '', giorno: ''}, {comune: '', giorno: ''}]);
+}
+
+function brumAggiungi(btn){
+  return brumScheda === 'viaggio' ? brumAggiungiViaggio(btn) : brumAggiungiTratta(btn);
+}
+
 function brumModuloTrattaHTML(aperto){
+  brumScheda = 'tratta';
   return `<div class="brum-card brum-modulo" id="brumModulo"${aperto ? '' : ' style="display:none"'}>
-    <div class="brum-testa"><b>➕ Aggiungi una tratta</b></div>
+    <div class="brum-testa"><b>➕ Aggiungi una strada</b></div>
+    <div class="brum-schede" role="tablist">
+      <button type="button" role="tab" data-s="tratta" class="attiva" aria-selected="true" onclick="brumScegliScheda('tratta')">🛣 Tratta abituale</button>
+      <button type="button" role="tab" data-s="viaggio" aria-selected="false" onclick="brumScegliScheda('viaggio')">🗓 Viaggio con date</button></div>
+    <p class="hint" id="brumSchedaSpiega">${esc(BRUM_SCHEDE.tratta.spiega)}</p>
+    <div id="brumParteTratta" class="brum-parte">
     <div class="brum-dove"><div class="brum-dove-segni" aria-hidden="true"><i></i><em></em><i class="fine"></i></div>
       <div class="brum-dove-campi"><input id="brumDa" placeholder="Da · es. Verona" aria-label="Da" autocomplete="off">
         <input id="brumA" placeholder="A · es. Bologna" aria-label="A" autocomplete="off"></div></div>
     <div class="gc-campo">In che giorni (nessuno = tutti)
       <div class="brum-giorni" id="brumGiorni">${BRUM_GIORNI.map(g =>
-        `<button type="button" data-g="${g}" onclick="this.classList.toggle('attiva')">${g}</button>`).join('')}</div></div>
+        `<button type="button" data-g="${g}" onclick="this.classList.toggle('attiva')">${g}</button>`).join('')}</div></div></div>
+    <div id="brumParteViaggio" class="brum-parte" style="display:none">
+      <div id="brumTappe"></div>
+      <button type="button" class="btn ghost" id="brumTappaPiu" onclick="brumTappaPiu()">＋ Aggiungi una tappa</button></div>
     <div class="gc-campo">Che pacchi porti${brumMisureHTML('brumMisura')}</div>
     <div class="gc-campo">Il tuo minimo al km
       <div class="brum-passo"><button type="button" onclick="brumPassoCent(-1)" aria-label="Meno">−</button>
@@ -154233,29 +154274,12 @@ function brumModuloTrattaHTML(aperto){
     <details class="brum-altro"><summary>Altre opzioni</summary>
       <label class="gc-campo">Valore massimo che porti (sats, facoltativo)<input id="brumCauz" inputmode="numeric" placeholder="es. 200000"></label></details>
     <p class="hint">Per ogni pacco metti una cauzione pari al suo valore: ti torna, con la tua parte, quando lo consegni.</p>
-    <button type="button" class="btn orange" onclick="brumAggiungiTratta(this)">Aggiungi la tratta</button></div>`;
+    <button type="button" class="btn orange" id="brumAggiungi" onclick="brumAggiungi(this)">Aggiungi la tratta</button></div>`;
 }
 
 /* «🗓 IL MIO VIAGGIO» (14 dic 2026, richiesta di Andrea): da 2 a 6
    città in ordine, ognuna col suo giorno. Si firma come una tratta
    (kind 30770) con un tag «tappa» per città e la scadenza NIP-40. */
-function brumModuloViaggioHTML(){
-  return `<div class="brum-card brum-modulo" id="brumViaggio" style="display:none">
-    <div class="brum-testa"><b>🗓 Il mio viaggio</b></div>
-    <div id="brumTappe"></div>
-    <button type="button" class="btn ghost" id="brumTappaPiu" onclick="brumTappaPiu()">＋ Aggiungi una tappa</button>
-    <div class="gc-campo">Che pacchi porti${brumMisureHTML('brumMisuraV')}</div>
-    <div class="gc-campo">Il tuo minimo al km
-      <div class="brum-passo"><button type="button" onclick="brumPassoCent(-1, 'brumCentV')" aria-label="Meno">−</button>
-        <label><input id="brumCentV" inputmode="numeric" value="${BRUM_CENTESIMI_KM}" oninput="brumNotaCent('brumCentV')" aria-label="Centesimi al km">cent/km</label>
-        <button type="button" onclick="brumPassoCent(1, 'brumCentV')" aria-label="Più">+</button></div></div>
-    <p class="hint" id="brumCentVNota">Ti proponiamo solo i pacchi che ti pagano almeno questo: con 3 centesimi, 100 km ti fanno almeno 3 €.</p>
-    <details class="brum-altro"><summary>Altre opzioni</summary>
-      <label class="gc-campo">Valore massimo che porti (sats, facoltativo)<input id="brumCauzV" inputmode="numeric" placeholder="es. 200000"></label></details>
-    <p class="hint">Per ogni pacco metti una cauzione pari al suo valore: ti torna, con la tua parte, quando lo consegni.</p>
-    <button type="button" class="btn orange" onclick="brumAggiungiViaggio(this)">✍️ Firma e pubblica il viaggio</button></div>`;
-}
-
 /* le tappe scritte finora, per ridisegnarle senza perderle */
 function brumTappeScritte(){
   return [...document.querySelectorAll('#brumTappe .brum-viaggio-tappa')].map((r, k) => ({
@@ -154283,15 +154307,6 @@ function brumDisegnaTappe(tappe){
   if (piu) piu.style.display = tappe.length >= max ? 'none' : '';
 }
 
-function brumApriViaggio(b){
-  const m = el('brumViaggio');
-  if (!m) return;
-  m.style.display = '';
-  if (b) { b.nextElementSibling?.remove(); b.remove(); }
-  brumDisegnaTappe([{comune: '', giorno: ''}, {comune: '', giorno: ''}]);
-  m.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'});
-}
-
 function brumTappaPiu(){
   const t = brumTappeScritte();
   /* la tappa nuova parte dal giorno di quella prima: il più delle volte è lo stesso */
@@ -154311,15 +154326,15 @@ function brumAggiungiViaggio(btn){
     /* i comuni come li scrive il server e quando scade: la firma deve dire
        lo stesso testo, quindi si chiede prima (e lì si controllano le date) */
     const letto = await brumApi('/brum/comuni', {tappe: scritte});
-    const cent = el('brumCentV').value.trim() === '' ? BRUM_CENTESIMI_KM
-      : parseInt(el('brumCentV').value.replace(/\D/g, ''), 10);
+    const cent = el('brumCent').value.trim() === '' ? BRUM_CENTESIMI_KM
+      : parseInt(el('brumCent').value.replace(/\D/g, ''), 10);
     if (!(cent >= 0 && cent <= 100)) throw new Error('Il minimo al km va da 0 a 100 centesimi');
     const d = 'viaggio-' + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
     const ev = await brumFirma(BRUM_KIND.tratta,
       [['d', d], ...letto.tappe.map(([c, g]) => ['tappa', c, g]), ['cent_km', String(cent)], ['expiration', String(letto.scade)]]);
     return brumApi('/brum/viaggi', {
-      tappe: scritte, evento: ev, misura: el('brumMisuraV').value, centesimi_km: cent,
-      cauzione_max_sats: parseInt(el('brumCauzV').value.replace(/\D/g, ''), 10) || 0});
+      tappe: scritte, evento: ev, misura: el('brumMisura').value, centesimi_km: cent,
+      cauzione_max_sats: parseInt(el('brumCauz').value.replace(/\D/g, ''), 10) || 0});
   }, async () => { toast('🗓 Viaggio pubblicato'); await renderBrum(); });
 }
 
