@@ -14867,6 +14867,40 @@
   e rifiuta nuove programmazioni, ma NON chiude in anticipo chi ha gia'
   programmato. Le frasi nuove dicono «l'11», «dall'8»
   (`conArticolo`/`con_articolo`); quelle di prima no, non toccate.
+  «📌 METTIMELO DA PARTE» A NEGOZIO IN FERIE (14 dic 2026, richiesta di
+  un negozio girata da Andrea; il perche': CANTIERI, «Mettimelo da
+  parte»). Tabella `ferie_da_parte` (una riga per prenotazione: stato
+  prenotata → da_pagare → comprata | scaduta | tolta | decaduta) e
+  colonna `utenti.ferie_prenotabile` (la spunta «Accetta prenotazioni»,
+  1 di serie). I PEZZI LI CONTA `_riservati`, il giudice unico dei pezzi
+  gia' presi: `da_parte_tenuti` somma le prenotazioni vive ('prenotata',
+  o 'da_pagare' fino a `paga_entro`) meno quel che chi ha prenotato ha
+  gia' preso da se' dopo la prenotazione (`_da_parte_gia_presi`: ordini
+  pagati, fattura viva, on-chain in attesa — senza, i suoi pezzi
+  contavano due volte). L'argomento nuovo `per` di `_riservati` toglie i
+  pezzi di chi sta comprando: lo passano le casse del pezzo singolo
+  (`preventivo_ordine`, `compra`, `_onchain_compra`); il carrello no, e
+  li' la prenotazione resta un ostacolo anche per chi l'ha fatta (si
+  compra dalla scheda). Chi trova tutto fermo da prenotazioni legge
+  `MSG_TUTTO_DA_PARTE` invece di «qualcun altro sta pagando». Rotte
+  `GET/POST/DELETE /api/listings/{id}/da-parte` (la vista e' una sola,
+  `_da_parte_vista`: il tasto `puoi`, i pezzi `liberi`/`tenuti`, la
+  prenotazione `mia`, per chi vende `messi`/`persone`) e
+  `POST /api/me/ferie/prenotazioni`. Si prenota SOLO a negozio chiuso
+  (`in_ferie`), annunci attivi che non siano aste, Prestolo, case del
+  B&B o abbonamenti (`da_parte_possibile`). LA RIAPERTURA NON HA UN
+  GANCIO: la legge `giro_da_parte` nell'orologio (accanto a
+  `giro_gruppi`), cosi' vale uguale per la data e per «Riapri adesso»:
+  'prenotata' a negozio aperto → 'da_pagare' con `FERIE_ORE_PAGARE` ore
+  (48) e l'avviso; negozio richiuso nelle ore → di nuovo 'prenotata';
+  promemoria a 12 ore; alla fine, se non e' in volo (la coda degli
+  ordini di gruppo: `GRUPPO_CODA_FATTURE_S`, `GRUPPO_CODA_LENTI_S`,
+  `via_euro_ferma_annullo`), 'scaduta'. Dalla seconda scaduta nello
+  stesso negozio non si prenota piu' li'. Il «domani riapri» aggiunge
+  `riga_da_parte_rientro`. Il client chiede lo stato solo dove serve
+  (`daParteServe`: negozio chiuso, annuncio proprio, o uno in
+  `da_parte_mie` di /api/me). Leve `FERIE_PRENOTAZIONI` (accesa) e
+  `FERIE_ORE_PAGARE` (12-168).
   Offerta lampo ⚡ (lug 2026, modello Vinted «sconto ai follower»):
   sconto PUBBLICO a percentuale, a tempo, sul SOLO articolo —
   spedizione e protezione si sommano sopra, e il listino NON si tocca

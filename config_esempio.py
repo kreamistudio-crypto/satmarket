@@ -708,6 +708,12 @@ FERIE_PREAVVISO_ORE = 24     # «domani riapri» (0 = nessun promemoria)
 # programmate restano).
 FERIE_PROGRAMMATE = True     # accesa di serie
 FERIE_AVVISO_GIORNI = 14     # da quanti giorni prima si vede l'avviso
+# «📌 Mettimelo da parte» (14 dic 2026): a negozio chiuso chi passa mette
+# da parte dei pezzi senza pagare; alla riapertura ha FERIE_ORE_PAGARE ore
+# per comprarli (da 12 a 168), poi tornano liberi. Chi vende lo spegne per
+# il suo negozio dal cassetto 🌴 («Accetta prenotazioni»).
+FERIE_PRENOTAZIONI = True    # accesa di serie
+FERIE_ORE_PAGARE = 48
 
 # --- Il banner del negozio -------------------------------------------
 # L'insegna che il venditore appende sopra il suo catalogo: una foto e

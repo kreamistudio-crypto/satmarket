@@ -1876,3 +1876,9 @@ frase: Nasce ₿rum ₿rum: le spedizioni a tappe fatte dalla community. Chi fa 
 dove: Profilo → «🚗 ₿rum ₿rum» per fare il driver; nell'ordine a spedizione «🚗 Spedisci con ₿rum ₿rum» per chi vende e «✍️ Ritira con la firma» per chi compra.
 leva: BRUM_BRUM_ATTIVO (accesa di serie, per ora solo moderatori: BRUM_BRUM_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-14 · ferie-da-parte
+frase: Negozio in ferie? Adesso puoi farti mettere da parte quello che ti interessa. Nella scheda dell'annuncio tocca «📌 Mettimelo da parte» e scegli quanti pezzi: nessuno te li porta via, e quando il negozio riapre hai 48 ore per comprarli.
+dove: la scheda di un annuncio di un negozio in ferie → «📌 Mettimelo da parte»; chi vende: Profilo → «🌴 Negozio in ferie» → «Accetta prenotazioni».
+leva: FERIE_PRENOTAZIONI (accesa di serie)
+pubblico: no

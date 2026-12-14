@@ -258,3 +258,4 @@ collaudo_prestolo.py
 collaudo_prenotazioni_bnb.py
 collaudo_ordini_gruppo.py
 collaudo_brum_brum.py
+collaudo_ferie_da_parte.py

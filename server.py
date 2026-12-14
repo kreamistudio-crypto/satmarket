@@ -1931,6 +1931,21 @@ try:
     from config import FERIE_AVVISO_GIORNI
 except ImportError:
     FERIE_AVVISO_GIORNI = 14       # da quanti giorni prima si vede l'avviso
+# «📌 METTIMELO DA PARTE» (14 dic 2026, richiesta di un negozio inoltrata
+# da Andrea: «si potesse prenotare fintanto che il negozio è in ferie»):
+# a negozio chiuso chi passa mette da parte dei pezzi, senza pagare; alla
+# riapertura ha FERIE_ORE_PAGARE ore per comprarli, poi tornano liberi.
+# Accesa di serie (la regola delle leve nuove). Spenta: nessuno prenota
+# piu', ma le prenotazioni gia' fatte finiscono la loro strada.
+try:
+    from config import FERIE_PRENOTAZIONI
+except ImportError:
+    FERIE_PRENOTAZIONI = True      # spenta = niente «Mettimelo da parte»
+try:
+    from config import FERIE_ORE_PAGARE
+    FERIE_ORE_PAGARE = min(168, max(12, int(FERIE_ORE_PAGARE)))
+except (ImportError, TypeError, ValueError):
+    FERIE_ORE_PAGARE = 48          # le ore per comprare dopo la riapertura
 
 # IL BANNER DEL NEGOZIO (ago 2026): il venditore mette la sua insegna
 # sulla pagina del suo negozio — una foto e un link al suo sito. Vive
@@ -12872,6 +12887,11 @@ def init_db():
                     # il timbro del promemoria «domani chiudi»
                     # (avvisa_partenza_ferie), stesso patto del rientro
                     "ferie_partenza_avvisata INTEGER DEFAULT 0",
+                    # «📌 METTIMELO DA PARTE» (14 dic 2026): l'interruttore
+                    # «Accetta prenotazioni» del cassetto 🌴, acceso di
+                    # serie (1). Spento, a negozio chiuso non si prenota;
+                    # le prenotazioni gia' fatte restano valide.
+                    "ferie_prenotabile INTEGER DEFAULT 1",
                     # LO SCONTO CARRELLO (ago 2026): la regola del
                     # negozio — «da N articoli, −X%» — che vale su
                     # tutti i suoi annunci. 0/0 = spento, e non serve
@@ -51093,6 +51113,12 @@ def _leve_stato():
                          "programmate restano come sono)"),
             _leva("Ferie: avviso prima della chiusura (giorni)",
                   "FERIE_AVVISO_GIORNI", FERIE_AVVISO_GIORNI),
+            _leva("Ferie: «Mettimelo da parte»", "FERIE_PRENOTAZIONI",
+                  bool(FERIE_PRENOTAZIONI),
+                  spento="a negozio chiuso non si prenota (chi ha già "
+                         "prenotato finisce la sua strada)"),
+            _leva("Ferie: ore per comprare i pezzi messi da parte",
+                  "FERIE_ORE_PAGARE", FERIE_ORE_PAGARE),
             _leva("Banner del negozio", "BANNER_NEGOZIO_ATTIVO",
                   bool(BANNER_NEGOZIO_ATTIVO),
                   acceso="i venditori possono appendere un'insegna con "
@@ -60482,7 +60508,7 @@ def _impegni_prima_della_partenza(con, tg_id: int, dal: int) -> list:
     return voci
 
 
-def _riservati(con, annuncio_id: int) -> int:
+def _riservati(con, annuncio_id: int, per: int = 0) -> int:
     """Pezzi prenotati: la somma degli ordini 'creato' freschi.
 
     La prenotazione E' la riga stessa dell'ordine non ancora pagato:
@@ -60538,7 +60564,17 @@ def _riservati(con, annuncio_id: int) -> int:
     except Exception as e:
         if "no such table" not in str(e) and "no such column" not in str(e):
             raise
-    return mono + nei_set + oc + oc_set
+    # ...e i pezzi MESSI DA PARTE a negozio in ferie (14 dic 2026,
+    # «📌 Mettimelo da parte»): sono di chi li ha prenotati finche' la
+    # prenotazione vive. `per` e' chi sta comprando adesso: i SUOI pezzi
+    # messi da parte non gli fanno da ostacolo (le casse del pezzo singolo
+    # lo passano; il carrello no, e li' la prenotazione resta un ostacolo
+    # anche per lui: si compra dalla scheda dell'annuncio).
+    # Per NOME dal modulo: i banchi di prove.py montano `_riservati` da
+    # solo, senza i suoi vicini, e li' i pezzi messi da parte non ci sono.
+    tenuti = globals().get("da_parte_tenuti")
+    return mono + nei_set + oc + oc_set + (
+        tenuti(con, annuncio_id, tranne=per) if tenuti else 0)
 
 
 def _onchain_righe_set(testo) -> list:
@@ -62309,9 +62345,14 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
                                  f"unità: scegli una quantità più piccola")
     # Il fail-fast dello stock, di cortesia come in compra: la pagina
     # avvisa subito, e il ricontrollo vero resta quello della invoice.
-    disponibile = a["quantita"] - _riservati(con, a["id"])
+    disponibile = a["quantita"] - _riservati(con, a["id"], per=user["id"])
     if richiesti > disponibile:
+        # (14 dic 2026) i pezzi fermi perche' messi da parte a negozio
+        # chiuso hanno la loro frase: nessuno «sta gia' pagando»
+        tenuti = da_parte_tenuti(con, a["id"], tranne=user["id"])
         con.close()
+        if disponibile < 1 and tenuti:
+            raise HTTPException(409, MSG_TUTTO_DA_PARTE)
         if disponibile < 1:
             raise HTTPException(409, "Qualcun altro sta già pagando questo "
                                      "oggetto: se il suo pagamento non va "
@@ -62341,7 +62382,7 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
         # patto che regge la pagina.
         if off["quantita"] > 0 and off["quantita"] != richiesti:
             richiesti = off["quantita"]
-            disponibile = a["quantita"] - _riservati(con, a["id"])
+            disponibile = a["quantita"] - _riservati(con, a["id"], per=user["id"])
             if richiesti > disponibile:
                 con.close()
                 if disponibile < 1:
@@ -65260,9 +65301,14 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # due compratori potevano pagare ENTRAMBI lo stesso annuncio.
     # Questo e' il fail-fast di cortesia (niente invoice inutile);
     # quello che fa fede e' il ricontrollo dopo crea_invoice_escrow.
-    disponibile = a["quantita"] - _riservati(con, a["id"])
+    disponibile = a["quantita"] - _riservati(con, a["id"], per=user["id"])
     if richiesti > disponibile:
+        # (14 dic 2026) i pezzi fermi perche' messi da parte a negozio
+        # chiuso hanno la loro frase: nessuno «sta gia' pagando»
+        tenuti = da_parte_tenuti(con, a["id"], tranne=user["id"])
         con.close()
+        if disponibile < 1 and tenuti:
+            raise HTTPException(409, MSG_TUTTO_DA_PARTE)
         if disponibile < 1:
             raise HTTPException(409, "Qualcun altro sta già pagando questo "
                                      "oggetto: se il suo pagamento non va "
@@ -65334,7 +65380,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # ricontrollo invece del 400 che dice quanti ne restano.
         if off["quantita"] > 0 and off["quantita"] != richiesti:
             richiesti = off["quantita"]
-            disponibile = a["quantita"] - _riservati(con, a["id"])
+            disponibile = a["quantita"] - _riservati(con, a["id"], per=user["id"])
             if richiesti > disponibile:
                 con.close()
                 if disponibile < 1:
@@ -65723,7 +65769,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # (l'annuncio di un ordine di gruppo resta 'gruppo': la porta l'ha
     # gia' aperto solo a chi l'ha prenotato)
     if (not fresco or fresco["stato"] != a["stato"]
-            or richiesti > fresco["quantita"] - _riservati(con, a["id"])):
+            or richiesti > fresco["quantita"] - _riservati(con, a["id"], per=user["id"])):
         con.close()
         raise HTTPException(409, "Qualcun altro ti ha preceduto su questo "
                                  "annuncio: riprova tra qualche minuto")
@@ -74188,8 +74234,18 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # (e dal 9 dic, nome-doppio, anche quello del nome: il tetto e' uno)
     _fd = globals().get("limitati_di")
     _foto_doppia = bool(u and _fd and _fd(con, [user["id"]]))
+    # (14 dic 2026) gli annunci dove ha messo da parte dei pezzi: la scheda
+    # chiede lo stato solo li' (e a negozio chiuso), non a ogni apertura
+    try:
+        _da_parte_mie = [r[0] for r in con.execute(
+            "SELECT DISTINCT annuncio_id FROM ferie_da_parte WHERE "
+            "compratore_id=? AND stato IN ('prenotata','da_pagare')",
+            (user["id"],))]
+    except sqlite3.OperationalError:
+        _da_parte_mie = []
     con.close()
     profilo = dict(u) if u else {}
+    profilo["da_parte_mie"] = _da_parte_mie
     # ...e le colonne della foto doppia non escono: `foto_doppia_di` e' il
     # tg_id dell'ALTRO account, le impronte non servono a nessuno
     for _k in [k for k in profilo if k.startswith(("foto_doppia_", "foto_impronta",
@@ -74568,7 +74624,11 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         "max_giorni": FERIE_MAX_GIORNI,
         # le ferie programmate (7 dic 2026): il campo «Chiudo il» nasce
         # solo a leva accesa
-        "programmate": bool(FERIE_PROGRAMMATE)}
+        "programmate": bool(FERIE_PROGRAMMATE),
+        # «📌 Mettimelo da parte» (14 dic 2026): l'interruttore «Accetta
+        # prenotazioni» nasce solo a leva accesa
+        "prenotazioni": bool(FERIE_PRENOTAZIONI),
+        "ore_pagare": FERIE_ORE_PAGARE}
     # Il banner del negozio, per il cassetto «🖼». Le sue colonne
     # escono gia' dal SELECT * — e' il SUO profilo, quindi vede anche
     # cio' che aspetta una decisione e il motivo di un rifiuto — e qui
@@ -136178,6 +136238,9 @@ async def avvisa_rientro_ferie():
     for r in righe:
         con.execute("UPDATE utenti SET ferie_avvisato=1 WHERE tg_id=?",
                     (r["tg_id"],))
+        # (14 dic 2026) i pezzi messi da parte che aspettano la riapertura
+        r["da_parte"] = riga_da_parte_rientro(
+            *_da_parte_del_negozio(con, r["tg_id"]))
     con.commit()
     con.close()
     for r in righe:
@@ -136187,9 +136250,444 @@ async def avvisa_rientro_ferie():
                 f"{con_articolo('il', data_ferie(r['ferie_fino']))}.</b> Da quel momento i tuoi "
                 f"annunci tornano comprabili da soli, senza che tu debba "
                 f"fare niente. Se ti serve piu' tempo, sposta la data dal "
-                f"Profilo, in «🌴 Negozio in ferie».")
+                f"Profilo, in «🌴 Negozio in ferie»."
+                + (f"\n{r['da_parte']}" if r["da_parte"] else ""))
         except Exception as e:
             print(f"⚠️ Preavviso rientro saltato (#{r['tg_id']}): {e}")
+
+
+# ══ «📌 METTIMELO DA PARTE» A NEGOZIO IN FERIE (14 dic 2026) ═══════════
+# La richiesta (un negozio, inoltrata da Andrea): «sarebbe bello che si
+# potesse prenotare fintanto che il negozio è in ferie, così una volta
+# aperto chi ha prenotato può finalizzare l'ordine — essendo pochi pezzi
+# si ha la possibilità di metterli da parte». Piano e testi approvati da
+# Andrea il 14 dic 2026 (Cantieri, «Mettimelo da parte»).
+# COME FUNZIONA, in una riga per gesto:
+#   - a negozio CHIUSO (in_ferie) chi passa mette da parte N pezzi, senza
+#     pagare: una riga qui, stato 'prenotata';
+#   - quei pezzi sono suoi: li conta `_riservati` (il giudice unico dei
+#     pezzi gia' presi), quindi nessuno li porta via e chi vende non puo'
+#     scendere sotto;
+#   - alla RIAPERTURA (la data, o «Riapri adesso») il giro li passa a
+#     'da_pagare' con FERIE_ORE_PAGARE ore: si compra dalla scheda, un
+#     ordine normale (tutti i metodi, deposito di garanzia, prezzo di
+#     adesso);
+#   - pagato → 'comprata'; scaduto → 'scaduta' (e dalla seconda in quel
+#     negozio non si prenota piu' li'); «Togli» → 'tolta' (non conta);
+#     annuncio tolto → 'decaduta'.
+# LA STRADA SCARTATA: l'annuncio privato degli ordini di gruppo (uno per
+# prenotazione). Qui l'annuncio esiste gia' e il prezzo e' il suo: un
+# secondo annuncio avrebbe sdoppiato foto, pezzi e varianti per niente.
+FERIE_DA_PARTE_VIVE = ("prenotata", "da_pagare")
+FERIE_DA_PARTE_PROMEMORIA_ORE = 12     # «⏳ Ultime 12 ore», come i gruppi
+FERIE_DA_PARTE_SCADUTE_BLOCCO = 2      # dalla 2ª scaduta, niente piu' li'
+MSG_TUTTO_DA_PARTE = ("📌 Tutto messo da parte per chi l'ha prenotato: se "
+                      "non lo compra in tempo, torna disponibile.")
+
+
+def _tabella_da_parte(con) -> None:
+    """La tabella, idempotente. Una riga per prenotazione: si ritocca la
+    quantita' finche' e' 'prenotata', non se ne fa una seconda viva."""
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS ferie_da_parte("
+        "id INTEGER PRIMARY KEY AUTOINCREMENT, annuncio_id INTEGER, "
+        "venditore_id INTEGER, compratore_id INTEGER, "
+        "quantita INTEGER DEFAULT 1, stato TEXT DEFAULT 'prenotata', "
+        "creato INTEGER DEFAULT 0, aggiornato INTEGER DEFAULT 0, "
+        "paga_entro INTEGER DEFAULT 0, promemoria_il INTEGER DEFAULT 0)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_ferie_da_parte_annuncio "
+                "ON ferie_da_parte(annuncio_id, stato)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_ferie_da_parte_chi "
+                "ON ferie_da_parte(compratore_id, stato)")
+
+
+def _prepara_tabella_da_parte() -> None:
+    con = db()
+    try:
+        _tabella_da_parte(con)
+        con.commit()
+    finally:
+        con.close()
+
+
+_prepara_tabella_da_parte()
+
+
+def _da_parte_gia_presi(con, p, adesso: int) -> int:
+    """I pezzi che chi ha prenotato ha GIA' preso da se' su
+    quell'annuncio, dopo la prenotazione: gli ordini pagati, quelli con
+    la fattura ancora viva (li conta gia' `_riservati`) e l'indirizzo
+    on-chain in attesa. Si tolgono dalla prenotazione: senza, i suoi
+    pezzi conterebbero DUE volte per gli altri, finche' il giro non la
+    segna 'comprata'."""
+    seg = ",".join("?" * len(GRUPPO_ORDINE_PAGATO))
+    soglia = adesso - 1800
+    n = con.execute(
+        f"SELECT COALESCE(SUM(quantita),0) AS n FROM ordini WHERE "
+        f"annuncio_id=? AND compratore_id=? AND creato>=? AND "
+        f"(stato IN ({seg}) OR (stato='creato' AND (creato>=? OR "
+        f"COALESCE(fattura_scade,0)>=?)))",
+        (p["annuncio_id"], p["compratore_id"], p["creato"],
+         *GRUPPO_ORDINE_PAGATO, soglia, soglia + 900)).fetchone()["n"]
+    try:
+        n += con.execute(
+            "SELECT COALESCE(SUM(quantita),0) AS n FROM onchain_ordini "
+            "WHERE annuncio_id=? AND compratore_id=? AND stato='attesa' "
+            "AND scade>? AND creato>=?",
+            (p["annuncio_id"], p["compratore_id"], adesso,
+             p["creato"])).fetchone()["n"]
+    except sqlite3.OperationalError:     # niente on-chain in questo db
+        pass
+    return int(n or 0)
+
+
+def da_parte_tenuti(con, annuncio_id: int, tranne: int = 0) -> int:
+    """I pezzi di un annuncio messi da parte e ancora vivi, tolti quelli
+    di `tranne` (chi sta comprando: i suoi non lo fermano). 'prenotata'
+    vale sempre; 'da_pagare' fino alla fine delle sue ore. Lo legge
+    `_riservati`, quindi ogni cassa e ogni «Aggiorna i pezzi».
+    In un banco senza la tabella: zero."""
+    adesso = int(time.time())
+    try:
+        righe = con.execute(
+            "SELECT annuncio_id, compratore_id, quantita, creato FROM "
+            "ferie_da_parte WHERE annuncio_id=? AND compratore_id<>? AND "
+            "(stato='prenotata' OR (stato='da_pagare' AND paga_entro>?))",
+            (annuncio_id, int(tranne or 0), adesso)).fetchall()
+    except sqlite3.OperationalError as e:
+        if "no such table" not in str(e):
+            raise
+        return 0
+    return sum(max(0, int(p["quantita"] or 0)
+                   - _da_parte_gia_presi(con, p, adesso)) for p in righe)
+
+
+def _da_parte_mia(con, annuncio_id: int, tg_id: int):
+    """La prenotazione viva di questa persona su quest'annuncio, o None."""
+    return con.execute(
+        "SELECT * FROM ferie_da_parte WHERE annuncio_id=? AND "
+        "compratore_id=? AND stato IN ('prenotata','da_pagare') "
+        "ORDER BY id DESC LIMIT 1", (annuncio_id, tg_id)).fetchone()
+
+
+def _da_parte_scadute(con, venditore_id: int, tg_id: int) -> int:
+    """Quante prenotazioni ha lasciato scadere in questo negozio: il
+    segno, e dalla seconda il blocco (il calco di gruppo_mancati)."""
+    return con.execute(
+        "SELECT COUNT(*) FROM ferie_da_parte WHERE venditore_id=? AND "
+        "compratore_id=? AND stato='scaduta'",
+        (venditore_id, tg_id)).fetchone()[0]
+
+
+def da_parte_possibile(a) -> bool:
+    """PURA: quest'annuncio si puo' mettere da parte? Gli articoli
+    normali, anche a piu' pezzi. FUORI: le aste (si vincono), i libri
+    di Prestolo (si prendono in prestito), le case del B&B (si prenotano
+    a notti, col loro calendario), gli abbonamenti e gli annunci privati
+    degli ordini di gruppo (stato 'gruppo', fuori da 'attivo')."""
+    if (a["stato"] or "") != "attivo":
+        return False
+    return not (_asta(a) or e_prestito(a) or e_casa(a)
+                or e_abbonamento(a))
+
+
+def _da_parte_vista(con, a, tg_id: int) -> dict:
+    """Quel che la scheda dell'annuncio deve sapere, per chi la guarda."""
+    adesso = int(time.time())
+    mio = a["venditore_id"] == tg_id
+    u = con.execute("SELECT ferie_fino, ferie_dal, ferie_prenotabile FROM "
+                    "utenti WHERE tg_id=?", (a["venditore_id"],)).fetchone()
+    chiuso = bool(u and in_ferie(u["ferie_fino"], adesso, u["ferie_dal"]))
+    accetta = bool(u and int(u["ferie_prenotabile"] or 0))
+    mia = None if mio else _da_parte_mia(con, a["id"], tg_id)
+    liberi = max(0, int(a["quantita"] or 0)
+                 - _riservati(con, a["id"], per=tg_id))
+    bloccato = (not mio and _da_parte_scadute(
+        con, a["venditore_id"], tg_id) >= FERIE_DA_PARTE_SCADUTE_BLOCCO)
+    vista = {
+        "leva": bool(FERIE_PRENOTAZIONI),
+        "ore": FERIE_ORE_PAGARE,
+        "liberi": liberi,
+        "tenuti": da_parte_tenuti(con, a["id"], tranne=tg_id),
+        "bloccato": bool(bloccato),
+        "mia": ({"quantita": int(mia["quantita"]), "stato": mia["stato"],
+                 "paga_entro": int(mia["paga_entro"] or 0)}
+                if mia else None),
+        # il tasto: leva, negozio chiuso che accetta, annuncio giusto,
+        # non il proprio, nessun blocco, e qualche pezzo da prendere (o
+        # una prenotazione sua da ritoccare)
+        "puoi": bool(FERIE_PRENOTAZIONI and chiuso and accetta and not mio
+                     and not bloccato and da_parte_possibile(a)
+                     and (liberi > 0 or (mia and mia["stato"] == "prenotata"))),
+    }
+    if mio:
+        r = con.execute(
+            "SELECT COUNT(*) AS persone, COALESCE(SUM(quantita),0) AS pezzi "
+            "FROM ferie_da_parte WHERE annuncio_id=? AND (stato='prenotata' "
+            "OR (stato='da_pagare' AND paga_entro>?))",
+            (a["id"], adesso)).fetchone()
+        vista["messi"] = int(r["pezzi"] or 0)
+        vista["persone"] = int(r["persone"] or 0)
+    return vista
+
+
+def _da_parte_annuncio(con, annuncio_id: int):
+    a = con.execute("SELECT * FROM annunci WHERE id=?",
+                    (annuncio_id,)).fetchone()
+    if not a:
+        con.close()
+        raise HTTPException(404, "Annuncio non trovato")
+    return a
+
+
+@app.get("/api/listings/{annuncio_id}/da-parte")
+def da_parte_stato(annuncio_id: int, x_tg_init_data: str = Header(""),
+                   barattolo_sessione: str = Cookie("")):
+    """Lo stato del «📌 Mettimelo da parte» per chi guarda la scheda."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    a = _da_parte_annuncio(con, annuncio_id)
+    vista = _da_parte_vista(con, a, user["id"])
+    con.close()
+    return vista
+
+
+@app.post("/api/listings/{annuncio_id}/da-parte")
+async def da_parte_prenota(annuncio_id: int, req: Request,
+                           x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """«📌 Mettimelo da parte»: body {quantita}. Solo a negozio chiuso,
+    al massimo i pezzi liberi. Una seconda volta ritocca la quantita'.
+    Nessun await fra le letture e la scrittura: il blocco e' atomico
+    come nella cassa."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    try:
+        quanti = int(d.get("quantita") or 1)
+    except (TypeError, ValueError):
+        quanti = 0
+    if not FERIE_PRENOTAZIONI:
+        raise HTTPException(400, "Le prenotazioni a negozio chiuso non "
+                                 "sono attive")
+    if quanti < 1:
+        raise HTTPException(400, "Scegli quanti pezzi mettere da parte")
+    con = db()
+    a = _da_parte_annuncio(con, annuncio_id)
+    vista = _da_parte_vista(con, a, user["id"])
+    if a["venditore_id"] == user["id"] or not vista["puoi"]:
+        con.close()
+        if vista["bloccato"]:
+            raise HTTPException(400, "Hai lasciato scadere due "
+                                     "prenotazioni in questo negozio: qui "
+                                     "non puoi più mettere da parte.")
+        raise HTTPException(400, "Quest'annuncio adesso non si può "
+                                 "mettere da parte")
+    mia = _da_parte_mia(con, annuncio_id, user["id"])
+    # i pezzi suoi gia' messi da parte non sono «liberi» per lui ma sono
+    # suoi: il tetto e' quel che resta piu' quel che ha gia'
+    tetto = vista["liberi"]
+    if quanti > tetto:
+        con.close()
+        raise HTTPException(400, f"Ne restano solo {tetto}: scegli una "
+                                 f"quantità più piccola")
+    adesso = int(time.time())
+    if mia:
+        con.execute("UPDATE ferie_da_parte SET quantita=?, aggiornato=? "
+                    "WHERE id=? AND stato='prenotata'",
+                    (quanti, adesso, mia["id"]))
+    else:
+        con.execute(
+            "INSERT INTO ferie_da_parte(annuncio_id, venditore_id, "
+            "compratore_id, quantita, stato, creato, aggiornato) "
+            "VALUES(?,?,?,?,'prenotata',?,?)",
+            (annuncio_id, a["venditore_id"], user["id"], quanti, adesso,
+             adesso))
+    con.commit()
+    vista = _da_parte_vista(con, a, user["id"])
+    con.close()
+    return vista
+
+
+@app.delete("/api/listings/{annuncio_id}/da-parte")
+def da_parte_togli(annuncio_id: int, x_tg_init_data: str = Header(""),
+                   barattolo_sessione: str = Cookie("")):
+    """«Togli»: i pezzi tornano liberi subito. Non lascia nessun segno,
+    nemmeno dopo la riapertura: liberarli prima e' un favore."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    a = _da_parte_annuncio(con, annuncio_id)
+    con.execute("UPDATE ferie_da_parte SET stato='tolta', aggiornato=? "
+                "WHERE annuncio_id=? AND compratore_id=? AND stato IN "
+                "('prenotata','da_pagare')",
+                (int(time.time()), annuncio_id, user["id"]))
+    con.commit()
+    vista = _da_parte_vista(con, a, user["id"])
+    con.close()
+    return vista
+
+
+@app.post("/api/me/ferie/prenotazioni")
+async def ferie_prenotazioni_interruttore(req: Request,
+                                          x_tg_init_data: str = Header(""),
+                                          barattolo_sessione: str = Cookie("")):
+    """«Accetta prenotazioni» nel cassetto 🌴: body {si: bool}. Spento,
+    nessuno prenota piu'; le prenotazioni gia' fatte restano valide."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    si = 1 if d.get("si") else 0
+    con = db()
+    con.execute("UPDATE utenti SET ferie_prenotabile=? WHERE tg_id=?",
+                (si, user["id"]))
+    con.commit()
+    con.close()
+    return {"ok": True, "ferie_prenotabile": si}
+
+
+def _da_parte_in_volo(con, p, adesso: int) -> bool:
+    """Un pagamento partito PRIMA della fine delle ore e non ancora
+    arrivato: si aspetta, come la coda degli ordini di gruppo
+    (_quota_in_volo) — la fattura per un'ora, l'on-chain in attesa e lo
+    scambio $₿aratto vivo fino al tetto dei lenti."""
+    entro = int(p["paga_entro"] or 0)
+    if adesso >= entro + GRUPPO_CODA_LENTI_S:
+        return False
+    for o in con.execute("SELECT id FROM ordini WHERE annuncio_id=? AND "
+                         "compratore_id=? AND stato='creato' AND creato<? "
+                         "AND creato>=?",
+                         (p["annuncio_id"], p["compratore_id"], entro,
+                          p["creato"])).fetchall():
+        if adesso < entro + GRUPPO_CODA_FATTURE_S:
+            return True
+        if via_euro_ferma_annullo(con, o["id"], p["compratore_id"]):
+            return True
+    try:
+        oc = con.execute(
+            "SELECT 1 FROM onchain_ordini WHERE annuncio_id=? AND "
+            "compratore_id=? AND stato='attesa' AND creato<? AND creato>=?",
+            (p["annuncio_id"], p["compratore_id"], entro,
+             p["creato"])).fetchone()
+    except sqlite3.OperationalError:
+        oc = None
+    return bool(oc)
+
+
+def _da_parte_comprata(con, p) -> bool:
+    """Chi ha prenotato ha pagato un ordine di quell'annuncio dopo la
+    prenotazione: e' fatta."""
+    seg = ",".join("?" * len(GRUPPO_ORDINE_PAGATO))
+    return bool(con.execute(
+        f"SELECT 1 FROM ordini WHERE annuncio_id=? AND compratore_id=? AND "
+        f"creato>=? AND stato IN ({seg})",
+        (p["annuncio_id"], p["compratore_id"], p["creato"],
+         *GRUPPO_ORDINE_PAGATO)).fetchone())
+
+
+async def giro_da_parte():
+    """Il giro dell'orologio dei pezzi messi da parte. Gira anche a leva
+    spenta: chi ha gia' prenotato finisce la sua strada. Le notifiche
+    DOPO il commit, e ogni passaggio di stato e' condizionato (WHERE
+    stato=...): un secondo giro non ripete niente."""
+    adesso = int(time.time())
+    con = db()
+    righe = con.execute(
+        "SELECT p.*, a.stato AS a_stato, a.titolo, u.ferie_fino, "
+        "u.ferie_dal FROM ferie_da_parte p "
+        "LEFT JOIN annunci a ON a.id=p.annuncio_id "
+        "LEFT JOIN utenti u ON u.tg_id=p.venditore_id "
+        "WHERE p.stato IN ('prenotata','da_pagare')").fetchall()
+    avvisi = []
+    for p in righe:
+        chiuso = in_ferie(p["ferie_fino"] or 0, adesso, p["ferie_dal"] or 0)
+        titolo = html.escape((p["titolo"] or "?")[:60])
+        if _da_parte_comprata(con, p):
+            con.execute("UPDATE ferie_da_parte SET stato='comprata', "
+                        "aggiornato=? WHERE id=? AND stato=?",
+                        (adesso, p["id"], p["stato"]))
+            continue
+        if p["a_stato"] != "attivo":
+            con.execute("UPDATE ferie_da_parte SET stato='decaduta', "
+                        "aggiornato=? WHERE id=? AND stato=?",
+                        (adesso, p["id"], p["stato"]))
+            avvisi.append((p["compratore_id"],
+                f"📌 «{titolo}» non è più in vendita: la tua prenotazione "
+                f"è annullata.", None))
+            continue
+        if p["stato"] == "prenotata" and not chiuso:
+            # LA RIAPERTURA: alla data o col «Riapri adesso»
+            entro = adesso + FERIE_ORE_PAGARE * 3600
+            con.execute("UPDATE ferie_da_parte SET stato='da_pagare', "
+                        "paga_entro=?, promemoria_il=0, aggiornato=? "
+                        "WHERE id=? AND stato='prenotata'",
+                        (entro, adesso, p["id"]))
+            n = int(p["quantita"] or 1)
+            negozio = html.escape(_nome_negozio_gruppo(con, p["venditore_id"]))
+            if negozio == "il negozio":
+                negozio = "Il negozio"
+            avvisi.append((p["compratore_id"],
+                f"🌴 {negozio} ha riaperto: hai {FERIE_ORE_PAGARE} ore per "
+                f"comprare «{titolo}», ti abbiamo messo da parte {n} "
+                f"{'pezzo' if n == 1 else 'pezzi'}.",
+                ("Compra", link_telegram("annuncio", p["annuncio_id"]))))
+            continue
+        if p["stato"] == "da_pagare" and chiuso:
+            # il negozio ha richiuso nelle ore per pagare: si torna ad
+            # aspettare la prossima riapertura, con le ore intere
+            con.execute("UPDATE ferie_da_parte SET stato='prenotata', "
+                        "paga_entro=0, promemoria_il=0, aggiornato=? "
+                        "WHERE id=? AND stato='da_pagare'",
+                        (adesso, p["id"]))
+            continue
+        if p["stato"] != "da_pagare":
+            continue
+        entro = int(p["paga_entro"] or 0)
+        if adesso >= entro:
+            if _da_parte_in_volo(con, p, adesso):
+                continue
+            con.execute("UPDATE ferie_da_parte SET stato='scaduta', "
+                        "aggiornato=? WHERE id=? AND stato='da_pagare'",
+                        (adesso, p["id"]))
+            avvisi.append((p["compratore_id"],
+                f"📌 La tua prenotazione di «{titolo}» è scaduta: i pezzi "
+                f"sono tornati liberi.", None))
+        elif (not p["promemoria_il"]
+              and adesso >= entro - FERIE_DA_PARTE_PROMEMORIA_ORE * 3600):
+            con.execute("UPDATE ferie_da_parte SET promemoria_il=? "
+                        "WHERE id=?", (adesso, p["id"]))
+            avvisi.append((p["compratore_id"],
+                f"⏳ Ultime {FERIE_DA_PARTE_PROMEMORIA_ORE} ore per comprare "
+                f"«{titolo}»: poi i pezzi messi da parte per te tornano "
+                f"liberi.",
+                ("Compra", link_telegram("annuncio", p["annuncio_id"]))))
+    con.commit()
+    con.close()
+    for tg_id, testo, bottone in avvisi:
+        try:
+            await notifica(tg_id, testo, bottone=bottone)
+        except Exception as e:
+            print(f"⚠️ Avviso dei pezzi messi da parte saltato (#{tg_id}): {e}")
+
+
+def _da_parte_del_negozio(con, venditore_id: int) -> tuple:
+    """(pezzi, persone) messi da parte e ancora in attesa nel negozio:
+    la riga del «Domani riapri»."""
+    try:
+        r = con.execute(
+            "SELECT COALESCE(SUM(quantita),0) AS pezzi, COUNT(DISTINCT "
+            "compratore_id) AS persone FROM ferie_da_parte WHERE "
+            "venditore_id=? AND stato='prenotata'",
+            (venditore_id,)).fetchone()
+    except sqlite3.OperationalError:
+        return 0, 0
+    return int(r["pezzi"] or 0), int(r["persone"] or 0)
+
+
+def riga_da_parte_rientro(pezzi: int, persone: int) -> str:
+    """PURA: «📌 Hai 3 pezzi messi da parte da 2 persone.» (vuota a zero)."""
+    if pezzi <= 0:
+        return ""
+    return (f"📌 Hai {pezzi} {'pezzo messo' if pezzi == 1 else 'pezzi messi'}"
+            f" da parte da {persone} "
+            f"{'persona' if persone == 1 else 'persone'}.")
 
 
 async def avvisa_contatto_mancante(tg_id: int):
@@ -139534,6 +140032,13 @@ async def orologio():
             await giro_gruppi()
         except Exception as e:
             print(f"⚠️ Giro degli ordini di gruppo saltato: {e}")
+        try:
+            # «📌 METTIMELO DA PARTE» (14 dic 2026): la riapertura, le ore
+            # per comprare, il promemoria e la scadenza. Gira anche a leva
+            # spenta: chi ha gia' prenotato finisce la sua strada
+            await giro_da_parte()
+        except Exception as e:
+            print(f"⚠️ Giro dei pezzi messi da parte saltato: {e}")
         try:
             # lo storico degli annunci oltre l'anno (18 nov 2026):
             # quasi sempre una query vuota
@@ -145520,7 +146025,7 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
                         "WHERE id=?", (a["id"],)).fetchone()
         # (un ordine di gruppo resta 'gruppo': vedi `annuncio_in_cassa`)
         if (not r or r["stato"] != a["stato"]
-                or richiesti > r["quantita"] - _riservati(con, a["id"])):
+                or richiesti > r["quantita"] - _riservati(con, a["id"], per=user["id"])):
             raise HTTPException(409, "Qualcun altro ti ha preceduto su "
                                      "questo annuncio: riprova tra poco")
         # ...e il carrello, riga per riga, con le parole del suo ricontrollo

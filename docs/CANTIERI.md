@@ -101285,3 +101285,66 @@ e' rosso, con la riga verde.
 Stessa notte, `collaudo_brum_brum` (b4cc4ecb): le prove nuove chiamano
 `_sblocca_sats` vero, che chiede il cambio a CoinGecko; nella gabbia
 senza rete era rosso con 123 prove verdi. Cambio finto nel banco.
+
+## «📌 Mettimelo da parte»: si prenota a negozio in ferie (14 dic 2026, cantiere ferie-da-parte; la richiesta di un negozio, girata da Andrea: «sarebbe bello che si potesse prenotare fintanto che il negozio è in ferie, così una volta aperto chi ha prenotato può finalizzare l'ordine, essendo pochi pezzi»; piano e testi approvati 8:53 Roma, «ok»)
+
+COSA SI E' DECISO (il piano in dieci righe, approvato). A negozio chiuso,
+nella scheda di un annuncio, «📌 Mettimelo da parte»: si scelgono i
+pezzi, al massimo i liberi, senza pagare. Quei pezzi sono fermi per
+tutti gli altri. Alla riapertura (la data, o «Riapri adesso») il bot
+scrive «🌴 [negozio] ha riaperto: hai 48 ore per comprare...» e si compra
+dalla scheda: un ordine normale, tutti i metodi, deposito di garanzia,
+prezzo di quel momento. Promemoria a 12 ore; scaduta = pezzi liberi e
+avviso; dalla seconda scaduta nello stesso negozio niente piu'
+prenotazioni li' (la penalita' degli ordini di gruppo); «Togli» non
+conta. Chi vende ha «Accetta prenotazioni» nel cassetto 🌴 (acceso di
+serie), «📌 2 messi da parte» sull'annuncio e la riga nel «domani
+riapri». Fuori: aste, Prestolo, case del B&B, abbonamenti, ordini di
+gruppo. Leve FERIE_PRENOTAZIONI (accesa) e FERIE_ORE_PAGARE (48).
+
+PERCHE' COSI'. I pezzi li conta `_riservati`, il giudice unico dei pezzi
+gia' presi: cosi' ogni cassa, il ricontrollo dopo la fattura e il
+«mai sotto i pezzi prenotati» di «Aggiorna i pezzi» li vedono senza una
+riga in piu' ciascuno. La riapertura la legge un giro dell'orologio e
+non un gancio in `imposta_ferie`: il negozio riapre DA SOLO alla data
+(il gate e' in lettura, nessuno «riapre»), quindi un gancio non
+scatterebbe mai nel caso piu' comune.
+STRADE SCARTATE. L'annuncio privato degli ordini di gruppo (uno per
+prenotazione): qui l'annuncio c'e' gia', col suo prezzo, le sue foto e
+le sue varianti — un doppione avrebbe sdoppiato tutto per niente. Il
+prezzo bloccato al giorno della prenotazione: in euro e sats vorrebbe
+un accordo come le offerte, e la richiesta era «mettere da parte», non
+«fissare il prezzo». Il carrello: la prenotazione si scavalca solo dalle
+casse del pezzo singolo (argomento `per` di `_riservati`); nel
+carrello resta un ostacolo anche per chi l'ha fatta.
+DUE COSE SOTTILI. 1) Il doppio conto: dopo la riapertura chi ha
+prenotato apre una fattura (gia' contata in `_riservati` come ordine
+'creato') e poi paga (la quantita' scende): senza
+`_da_parte_gia_presi` i suoi pezzi contavano due volte per gli altri
+fino al giro dopo. 2) Il negozio che richiude nelle 48 ore: la
+prenotazione torna 'prenotata' con le ore intere alla riapertura dopo,
+invece di scadere a negozio chiuso.
+PROVATO. `collaudo_ferie_da_parte` (nuovo, 45 verdi, anche nel venv
+senza coincurve e nella gabbia `collaudi_ci.py`): aperto/chiuso, pezzi
+liberi e tenuti, ritocco, tetto, chi vende sotto i prenotati, proprio
+annuncio e asta, /api/me, interruttore e leva, «domani riapri», la
+riapertura parola per parola, gli altri alla cassa («Tutto messo da
+parte») e chi ha prenotato che passa, niente doppio conto, comprata,
+promemoria una volta, pagamento in volo, scaduta con avviso, penalita',
+«Togli», annuncio tolto, negozio che richiude. CONTROPROVE (ognuna
+rossa da sola): senza `_da_parte_gia_presi` (2 rosse), `per` ignorato
+(4), senza il pagamento in volo (2), senza il ritorno a 'prenotata' (1).
+TESTI NATI NEL CODICE, da far vedere ad Andrea: «📌 Messo da parte per
+te: N pezzi. Hai tempo fino al 16 dicembre alle 9:00 per comprarli.»
+(scheda dopo la riapertura), il promemoria «⏳ Ultime 12 ore per
+comprare «titolo»: poi i pezzi messi da parte per te tornano liberi.»,
+la scaduta «📌 La tua prenotazione di «titolo» è scaduta: i pezzi sono
+tornati liberi.», l'annuncio tolto «📌 «titolo» non è più in vendita: la
+tua prenotazione è annullata.», alla cassa «📌 Tutto messo da parte per
+chi l'ha prenotato: se non lo compra in tempo, torna disponibile.», il
+no della penalita' e la spunta «📌 Accetta prenotazioni».
+RESTA DA GUARDARE. Mai provato dal vivo. Il nome nel messaggio di
+riapertura e' il `nome` del venditore (come negli ordini di gruppo), non
+`negozio`. Il carrello ignora le prenotazioni di chi compra (scelta,
+sopra). Chi vende non riceve un messaggio a ogni prenotazione (e' in
+ferie: lo legge nel «domani riapri»).

@@ -47818,6 +47818,7 @@ function openDetail(id){
             account di qui) ne' su quelli non piu' attivi */''}
       ${(!DEMO && !VETRINA && !l.nostr && (l.stato||'attivo') === 'attivo')
         ? `<div id="contattaTastoAnnuncio">${contattaTastoHTML('annuncio', l.id, !!mio)}</div>` : ''}
+      <div id="daParteBox"></div>
       <div id="estrazioneBox"></div>
       ${/* IL VELO 18+ DEI MODERATORI (7 dic 2026): correggere
             l'automatico nei due versi; la loro parola vince */
@@ -47834,6 +47835,8 @@ function openDetail(id){
   if (asta && !mio && !DEMO && !VETRINA) caricaAsta(l.id);
   /* l'estrazione (26 nov 2026): il riquadro arriva dal server */
   if (!DEMO) caricaEstrazione(l.id);
+  /* «📌 Mettimelo da parte» (14 dic 2026): solo dove serve */
+  if (daParteServe(l, mio)) caricaDaParte(l.id);
   /* La riga di onboarding appesa alla scheda dell'annuncio appena
      pubblicato: una volta sola, e solo su QUEL annuncio */
   if (hintPubblicazione) {
@@ -58907,6 +58910,9 @@ let myFerieFino = 0, ferieLeve = null;
 /* le ferie programmate (7 dic 2026): il giorno in cui chiudo, 0 =
    niente in calendario (o gia' partito: da li' sono ferie e basta) */
 let myFerieDal = 0;
+/* «📌 Mettimelo da parte» (14 dic 2026): l'interruttore del cassetto 🌴
+   e gli annunci dove ho messo da parte dei pezzi */
+let myFeriePrenotabile = 1, daParteMie = [];
 /* Il banner del negozio: quel che il server dice del MIO (compreso
    cio' che aspetta una decisione e il motivo di un rifiuto — e' il
    mio profilo) e le sue leve. `bannerScelta` e' la foto appena scelta
@@ -66509,7 +66515,10 @@ function renderFerie(){
       ${chiuso ? '📅 Sposta la data' : programmate ? '📅 Cambia le date'
         : valDal ? '📅 Programma le ferie' : '🌴 Chiudi il negozio'}</button>
     ${chiuso ? `<button class="btn orange" onclick="setFerie(true)">☀️ Riapri adesso</button>` : ''}
-    ${programmate ? `<button class="btn ghost" onclick="setFerie(true)">✕ Annulla le ferie</button>` : ''}`;
+    ${programmate ? `<button class="btn ghost" onclick="setFerie(true)">✕ Annulla le ferie</button>` : ''}
+    ${/* «📌 Mettimelo da parte» (14 dic 2026): a negozio chiuso chi
+         passa puo' mettere da parte dei pezzi. Spunta accesa di serie */
+      ferieLeve.prenotazioni ? `<div class="field" style="margin-top:12px"><label class="cons-riga"><input type="checkbox" id="feriePrenotabile" ${myFeriePrenotabile ? 'checked' : ''} onchange="setFeriePrenotabile(this.checked)"> <span><span class="cons-ico" aria-hidden="true">📌</span>Accetta prenotazioni</span></label></div>` : ''}`;
 }
 /* il giorno corto per il titolo del cassetto: «20 dic» */
 function ferieDataCorta(ts){
@@ -74719,6 +74728,108 @@ function htmlEstrazione(e, id){
       <div>Nessuno ha preso un biglietto: ${e.premio_sats > 0 ? 'i sats del premio sono tornati a chi lo regalava.' : 'l\'annuncio è tornato in vendita.'}</div>`;
   }
   return '';
+}
+/* ---------------- «📌 METTIMELO DA PARTE» (14 dic 2026) ----------------
+   A negozio in ferie chi passa mette da parte dei pezzi, senza pagare;
+   alla riapertura ha qualche ora (FERIE_ORE_PAGARE, 48 di serie) per
+   comprarli dalla scheda. Piano e testi approvati da Andrea il 14 dic.
+   Il riquadro arriva dal server (/listings/{id}/da-parte), come quello
+   dell'estrazione: il giudice dei pezzi resta `_riservati`. Si chiede
+   solo dove serve — negozio chiuso, annuncio proprio, o un annuncio
+   dove ho gia' messo da parte (`daParteMie`, da /api/me) — e non a
+   ogni scheda aperta. */
+let daParteDi = 0, daParteStato = null, daParteN = 1;
+function daParteServe(l, mio){
+  if (DEMO || VETRINA || !myTgId || !l) return false;
+  return mio || inFerie(l) || (daParteMie || []).includes(l.id);
+}
+async function caricaDaParte(id){
+  const box = el('daParteBox');
+  if (!box) return;
+  try {
+    const r = await fetch(`${API_BASE}/listings/${id}/da-parte`,
+      {headers:{'X-Tg-Init-Data': authHdr()}});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!currentListing || currentListing.id !== id || el('daParteBox') !== box) return;
+    daParteDi = id; daParteStato = d;
+    daParteN = (d.mia && d.mia.quantita) || 1;
+    disegnaDaParte();
+  } catch(e) {}
+}
+/* «entro il 16 dicembre alle 9:00»: il giorno delle ferie e l'ora */
+function daParteQuando(ts){
+  const d = new Date(ts*1000);
+  return `${conArticolo('il', ferieData(ts))} alle ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function disegnaDaParte(){
+  const box = el('daParteBox'), d = daParteStato, l = currentListing;
+  if (!box || !d || !l || l.id !== daParteDi) return;
+  const mio = !DEMO && myTgId && l.sellerId === myTgId;
+  const pz = n => `${n} ${n === 1 ? 'pezzo' : 'pezzi'}`;
+  let h = '';
+  if (mio) {
+    if (d.messi > 0) h = `<div class="trust-note">📌 <span><b>${d.messi} mess${d.messi === 1 ? 'o' : 'i'} da parte</b></span></div>`;
+  } else if (d.mia && d.mia.stato === 'da_pagare' && d.mia.paga_entro*1000 > Date.now()) {
+    h = `<div class="trust-note">📌 <span><b>Messo da parte per te: ${pz(d.mia.quantita)}.</b> Hai tempo fino ${daParteQuando(d.mia.paga_entro)} per comprarli.</span></div>
+      <button class="btn ghost" onclick="togliDaParte()">Togli</button>`;
+  } else if (d.mia) {
+    h = `<div class="trust-note">📌 <span><b>Messo da parte per te: ${pz(d.mia.quantita)}.</b> Quando il negozio riapre hai ${d.ore || 48} ore per comprarli.</span></div>`
+      + (d.puoi && d.liberi > 1 ? `<button class="btn orange" onclick="prenotaDaParte()">📌 Mettimelo da parte ${stepperMini(daParteN, 'daParteQta(-1)', 'daParteQta(1)', daParteN <= 1, daParteN >= d.liberi)}</button>` : '')
+      + `<button class="btn ghost" onclick="togliDaParte()">Togli</button>`;
+  } else if (d.puoi) {
+    h = `<button class="btn orange" onclick="prenotaDaParte()">📌 Mettimelo da parte${d.liberi > 1 ? ' ' + stepperMini(daParteN, 'daParteQta(-1)', 'daParteQta(1)', daParteN <= 1, daParteN >= d.liberi) : ''}</button>`;
+  } else if (d.leva && d.liberi < 1 && d.tenuti > 0) {
+    h = `<div class="trust-note">📌 <span><b>Tutto messo da parte</b></span></div>`;
+  }
+  box.innerHTML = h;
+}
+function daParteQta(passo){
+  haptic();
+  const max = Math.max(1, (daParteStato && daParteStato.liberi) || 1);
+  daParteN = Math.min(max, Math.max(1, daParteN + passo));
+  disegnaDaParte();
+}
+async function prenotaDaParte(){
+  haptic();
+  const id = daParteDi;
+  try {
+    const r = await fetch(`${API_BASE}/listings/${id}/da-parte`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({quantita: daParteN})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+    daParteStato = d;
+    if (!(daParteMie || []).includes(id)) daParteMie = (daParteMie || []).concat(id);
+    disegnaDaParte();
+  } catch(e) { toast('Rete assente: riprova'); }
+}
+async function togliDaParte(){
+  haptic();
+  const id = daParteDi;
+  try {
+    const r = await fetch(`${API_BASE}/listings/${id}/da-parte`,
+      {method:'DELETE', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+    daParteStato = d; daParteN = 1;
+    daParteMie = (daParteMie || []).filter(x => x !== id);
+    disegnaDaParte();
+  } catch(e) { toast('Rete assente: riprova'); }
+}
+/* «Accetta prenotazioni» nel cassetto 🌴: si salva al tocco */
+async function setFeriePrenotabile(si){
+  haptic();
+  try {
+    const r = await fetch(`${API_BASE}/me/ferie/prenotazioni`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({si: !!si})});
+    if (!r.ok) throw 0;
+    myFeriePrenotabile = si ? 1 : 0;
+  } catch(e) {
+    toast('Non ci sono riuscito, riprova');
+    const c = el('feriePrenotabile'); if (c) c.checked = !si;
+  }
 }
 async function caricaEstrazione(id){
   const box = el('estrazioneBox');
@@ -153492,6 +153603,8 @@ async function avvia(){
     myFerieFino = me.ferie_fino || 0;
     myFerieDal = me.ferie_dal || 0;
     ferieLeve = me.ferie_leve || null;   // server di ieri = cassetto assente
+    myFeriePrenotabile = (me.ferie_prenotabile === 0) ? 0 : 1;
+    daParteMie = Array.isArray(me.da_parte_mie) ? me.da_parte_mie : [];
     bannerLeve = me.banner_leve || null; // idem: leva assente = niente cassetto
     myBanner = {stato: me.banner_stato || '', motivo: me.banner_motivo || '',
                 foto: me.banner_foto || '', dominio: me.banner_dominio || '',
