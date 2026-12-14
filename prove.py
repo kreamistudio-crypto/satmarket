@@ -65814,8 +65814,15 @@ def prove_condividi_col_link():
     # un `navigator.share` suo — un secondo tubo tornerebbe a mandare
     # il link nel solo campo `url`, e nessuno se ne accorgerebbe.
     codice = _senza_commenti_js(mini)
-    prova("un solo navigator.share in tutta l'app, quello del tubo", 1,
-          codice.count("navigator.share("))
+    # (14 dic 2026) l'unico altro e' la FOTO della sezione, che il tubo non
+    # sa mandare: il link sta nel testo con lo stesso `testoColLink`, e se
+    # il foglio non va si torna al tubo (`prove_sezione_link`)
+    prova("due navigator.share in tutta l'app: il tubo e la foto della sezione",
+          [2, 1],
+          [codice.count("navigator.share("),
+           pezzo_js(codice, "async function condividiSezione(", "\n}\n").count(
+               "navigator.share({files: [SEZ_FOTO[k]], "
+               "text: testoColLink(testo, link)})")])
     prova("...e sta dentro condividiLink", True,
           "navigator.share(" in cl)
     for chi in ("condividiAnnuncio(){", "condividiSicurezza(){",
@@ -66760,13 +66767,16 @@ def prove_link_dentro_telegram():
     # dell'avviso «i salvadanai sono vuoti», che traduce /?sbaratto=1
     # (10 dic 2026, salvadanaio-2di3) il nono: «Ho ricevuto gli euro: apri e
     # conferma» del salvadanaio on-chain (il bot non firma: apre l'app)
-    prova("la traduzione ha NOVE chiamanti: il bottone del ramo Telegram, lo "
+    # (14 dic 2026, condividi con la foto) il decimo: «Apri <sezione>» sotto
+    # la foto che la Mini App manda in chat (`condividi_sezione_foto`)
+    prova("la traduzione ha DIECI chiamanti: il bottone del ramo Telegram, lo "
           "stesso bottone nel gruppo degli admin (12 ott 2026), il link di testo "
           "dell'avviso dei nuovi ordini, il link di ogni suo ordine, il bottone di "
           "«chiedi al venditore», quello sotto lo screenshot dell'assistenza, "
-          "quello del conto alla rovescia, «🐷 Versa ora» del salvadanaio e «Ho "
-          "ricevuto gli euro: apri e conferma» del salvadanaio on-chain",
-          [9, True, True, True, True, True, True],
+          "quello del conto alla rovescia, «🐷 Versa ora» del salvadanaio, «Ho "
+          "ricevuto gli euro: apri e conferma» del salvadanaio on-chain e "
+          "«Apri» sotto la foto di una sezione",
+          [10, True, True, True, True, True, True],
           [codice(src).count("_link_dentro_telegram(") - 1,
            '"url": _link_dentro_telegram(bottone[1])' in pezzo("_conto_scrivi_p2p"),
            'return _link_dentro_telegram(f"{URL_PUBBLICO}/p2p?ordine={oid}")'
