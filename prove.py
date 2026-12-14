@@ -261955,6 +261955,12 @@ def prove_sezioni_solo_moderatori():
            "k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)" in mini_sw,
            "\\besso\\b|tamoil" in mini_sw,
            "|esso|tamoil" in mini_sw])
+    # «GRATTA QUI» SI GRATTA (14 dic 2026, scelta di Andrea dalla card)
+    prova("Gift₿ox: la striscia si gratta e sotto c'e' ₿ARATTOLO, nella pagina e nella scheda",
+          [2, True, True],
+          [mini_sw.count('<div class="gr-strip"><div class="gr-sotto">₿ARATTOLO</div><span>Gratta qui</span></div>'),
+           "document.addEventListener('pointerdown', grattaQui);" in mini_sw,
+           "c.globalCompositeOperation = 'destination-out';" in _fn_js(mini_sw, "function grattaQui(e){")])
     prova("...fermo con un foglio aperto sopra, e la foto di prima gia' caricata",
           [True, True, True],
           ["el('sheetBg')?.classList.contains('open')" in _ini and "!el('sezPagina').contains(e.target)" in _ini,

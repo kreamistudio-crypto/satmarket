@@ -101862,3 +101862,13 @@ soggiorno/pernotto/b&b/skipper/crociera; Ristoranti + degustazione. Provato sui 
 della produzione (lista pubblica): Nespresso → Shopping, voucher benessere → Ristoranti (che ha
 già massaggi e benessere), DAZN/TIDAL/Spotify → Film e musica, barca e soggiorno → Viaggi, biglietti
 ATP in nessun riquadro (resta in «Tutti»). Controprova: «esso» di nuovo libero → prova rossa.
+
+## Gift₿ox: «Gratta qui» si gratta davvero (14 dic 2026)
+
+Andrea (14 dic 13:27): «se io gratto lì non succede nulla». Era un disegno. Scelta di Andrea dalla
+card (13:34): grattabile davvero, sotto «₿ARATTOLO» in arancione. Un ascoltatore `pointerdown` sul
+documento (`grattaQui`): al primo tocco su `.gr-strip` nasce un canvas argentato uguale al CSS
+(righe a 135°, «GRATTA QUI»), il dito lo cancella (`destination-out`, raggio 11) e quando ne resta
+meno di metà la patina sfuma via. `touch-action:none` solo sulla striscia (96×44): fuori la pagina
+scorre. Vale nella pagina del Gift₿ox e nel riquadro della scheda di un buono digitale. Provato
+in Chromium col mouse: un passaggio non basta, tre sì; schermate prima/dopo.

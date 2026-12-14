@@ -3200,6 +3200,15 @@
   .sz-gratta .gr-strip{flex:0 0 96px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;
     background:repeating-linear-gradient(135deg,#c9c9cf 0 6px,#b4b4bc 6px 12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
   .sz-gratta .gr-strip span{font:800 11px/1 'Nunito',sans-serif;color:#55555e;letter-spacing:.5px;text-transform:uppercase}
+  /* SI GRATTA DAVVERO (Andrea 14 dic): al primo tocco la striscia passa a un canvas uguale, il dito
+     la cancella e sotto c'e' ₿ARATTOLO; touch-action:none solo qui (96x44), la pagina scorre fuori */
+  .sz-gratta .gr-strip{position:relative;overflow:hidden;touch-action:none;cursor:pointer}
+  .sz-gratta .gr-sotto{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;visibility:hidden;
+    background:#fff7ec;font:800 15px/1 'Baloo 2',sans-serif;color:#F7931A;letter-spacing:.5px}
+  .sz-gratta .gr-strip.armata{background:#fff7ec}
+  .sz-gratta .gr-strip.armata .gr-sotto{visibility:visible}
+  .sz-gratta .gr-strip.armata > span{visibility:hidden}
+  .sz-gratta .gr-strip canvas{position:absolute;inset:0;width:100%;height:100%;transition:opacity .5s}
   .sz-gratta b{display:block;font:800 16px/1.1 'Baloo 2',sans-serif;color:#fff}
   .sz-gratta div > span{display:block;margin-top:4px;font:700 12px/1.35 'Nunito',sans-serif;color:#d9c8de}
   /* lo sfondo della pagina intera prende il colore della sezione */
@@ -29097,7 +29106,7 @@ function renderSezione(){
     testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
     <div class="sz-gc-cerca">${cerca}</div><div class="sz-ventaglio" id="sezVentaglio"></div>`;
-    coda = `<div class="sz-gratta"><div class="gr-strip"><span>Gratta qui</span></div>
+    coda = `<div class="sz-gratta"><div class="gr-strip"><div class="gr-sotto">₿ARATTOLO</div><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
   }
   /* lo sfondo di ogni sezione, fatto con Flow apposta (13 dic): spiaggia, quaderno a quadretti,
@@ -29733,6 +29742,46 @@ const sezDove = l => l.comune || (l.zone && l.zone !== '—' ? l.zone : '');
    carburanti c'è un credito Nespresso?»): prima decide il TITOLO, la descrizione solo se il titolo
    non dice niente, e vince la prima voce; il riquadro di Esplora mostra i buoni di quel tipo e
    basta (prima ogni voce cercava anche nella descrizione intera, e un buono finiva in tre posti) */
+/* LA STRISCIA DA GRATTARE (Andrea 14 dic: «se gratto non succede nulla»): un ascoltatore solo
+   sul documento; al primo tocco su .gr-strip nasce il canvas argentato uguale al CSS, il dito lo
+   cancella e oltre meta' grattata la patina sparisce da sola */
+function grattaArma(st){
+  const r = st.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const c = cv.getContext('2d');
+  c.scale(dpr, dpr);
+  c.fillStyle = '#c9c9cf'; c.fillRect(0, 0, r.width, r.height);
+  c.strokeStyle = '#b4b4bc'; c.lineWidth = 6 / Math.SQRT2 * 1.4;
+  for (let x = -r.height; x < r.width + r.height; x += 12 * Math.SQRT2) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x + r.height, r.height); c.stroke();
+  }
+  c.fillStyle = '#55555e'; c.font = "800 11px 'Nunito',sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('GRATTA QUI', r.width / 2, r.height / 2);
+  st.appendChild(cv); st.classList.add('armata');
+  return cv;
+}
+function grattaQui(e){
+  const st = e.target.closest && e.target.closest('.gr-strip');
+  if (!st || st.dataset.grattata) return;
+  const cv = st.querySelector('canvas') || grattaArma(st), c = cv.getContext('2d');
+  c.globalCompositeOperation = 'destination-out';
+  const r = cv.getBoundingClientRect();
+  const gratta = ev => {
+    c.beginPath(); c.arc(ev.clientX - r.left, ev.clientY - r.top, 11, 0, Math.PI * 2); c.fill();
+  };
+  const fine = () => {
+    removeEventListener('pointermove', gratta); removeEventListener('pointerup', fine); removeEventListener('pointercancel', fine);
+    /* quanto e' rimasto: un pixel ogni 4 basta a capirlo */
+    const d = c.getImageData(0, 0, cv.width, cv.height).data;
+    let pieni = 0, tot = 0;
+    for (let i = 3; i < d.length; i += 16) { tot++; if (d[i] > 0) pieni++; }
+    if (pieni / tot < .5) { st.dataset.grattata = '1'; cv.style.opacity = '0'; haptic(); }
+  };
+  gratta(e);
+  addEventListener('pointermove', gratta); addEventListener('pointerup', fine); addEventListener('pointercancel', fine);
+}
+document.addEventListener('pointerdown', grattaQui);
 function sezVoceBuono(l){
   const voci = SEZ_PAGINE.gift.voci;
   return voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => v.parole.test(sezNorm(l.desc))) || null;
@@ -29806,7 +29855,7 @@ function szDettaglioSezione(l){
       l.bnbNottiMin > 1 ? `${l.bnbNottiMin} notti minimo` : ''].filter(Boolean);
     if (chip.length) blocco = `<div class="szd-chip">${chip.map(c => `<span>${esc(c)}</span>`).join('')}</div>`;
   } else if (k === 'gift') {
-    if (l.consegna === 'digitale' || l.ancheDigitale) blocco = `<div class="sz-gratta szd-gratta"><div class="gr-strip"><span>Gratta qui</span></div>
+    if (l.consegna === 'digitale' || l.ancheDigitale) blocco = `<div class="sz-gratta szd-gratta"><div class="gr-strip"><div class="gr-sotto">₿ARATTOLO</div><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
   }
   /* ₿ottega: niente riga di chi lavora sotto il titolo (Andrea 14 dic: il nome sta gia' nella
