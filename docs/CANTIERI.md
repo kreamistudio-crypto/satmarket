@@ -101129,6 +101129,27 @@ la colonna: lasciato per non allargare la cura); un
 rimborso deciso mentre il pacco e' ancora in mano a un driver lascia che
 al «perso» la cauzione vada a chi vende anche se il driver e' onesto.
 
+LA GRAFICA IN STILE BARATTOLO (14 dic 2026; Andrea, 13 dic 23:49: «più
+semplice e scenografica in stile barattolo… più ordinata», schermate e
+testi approvati con «Ok» il 14 mattina). Solo il client: in testa alla
+pagina del driver la STRADA (asfalto scuro, mezzeria che corre, la
+macchinina che sobbalza; ferma con «riduci animazioni»), il titolo
+«Guida. Consegna. Incassa.» e i tre passi in tre riquadri al posto del
+paragrafo lungo; pacchi e tratte come card con la rotta «Da ●- - -● A»
+(`brumRottaHTML`, le province tolte da `brumCitta`), i dati in pillole
+e la parte grande in alto a destra; la tratta si toglie dal tondo ✕;
+il modulo si apre dal tasto «➕ Aggiungi una tratta» (aperto da solo a
+chi non ne ha), la misura da tre riquadri (input nascosto con lo stesso
+id, cosi' `brumAggiungiTratta` non cambia), il minimo con − e + e la
+frase che segue il numero, il valore massimo sotto «Altre opzioni».
+Nell'ordine le tappe sono pallini su una linea (`brumTappeHTML`: pieno
+il fatto, la macchinina sul tratto in mano, puntini il resto; il salto
+«punto» non e' un tratto, mette il 📍 sull'ultima citta'), il codice su
+un cartellino tratteggiato; l'etichetta 10×15 ha la testata arancio e
+la strada. Scartati: i contatori «pacchi portati/sats guadagnati» nella
+testata (servivano dati nuovi dal server) e il tratto della macchinina
+proporzionale ai km.
+
 LA STRADA CHE SI RIPARA. Un «No grazie» (anche dopo la cauzione, che
 torna) o una proposta senza risposta per BRUM_ORE_RISPOSTA: prima si
 cerca un PONTE (`_brum_ponte`) dal salto tenuto prima al primo salto
