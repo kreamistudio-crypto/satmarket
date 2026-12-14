@@ -102338,3 +102338,7 @@ blocchi (blocchi.js), un pagamento vero (DA-FARE 46). DA GUARDARE quando
 si apre a tutti: il negozio deve vedere il riquadro 🐷 per ritirare
 (`salvadanaio_per`), e il tetto del salvadanaio non vale per gli
 accrediti della cassa.
+
+### L'annullo del venditore non butta più il magazzino (14 dic 2026, cantiere woo-annulla; dalla revisione della promozione)
+
+In `annulla_vendita` l'elenco che torna da `registra_uscita_negozio(…, "rimborso")` veniva buttato. Se il negozio collegato aveva già scalato il pezzo (a mano, o il sync l'aveva visto scendere), la riga «rimetti» nasceva nel registro ma nessuno lo diceva a chi vende. E il rimborso dopo, su un annullo, il registro non lo tocca più (1 ott 2026): l'avviso non sarebbe arrivato mai. Ora l'elenco si tiene e, dopo il commit, chi vende riceve `_coda_magazzino` («📦 Rimetti a magazzino sul tuo negozio», testo di sempre, niente testi nuovi). Col plugin WooCommerce il registro già tace da sé (`woo_plugin_scrive` col rimborso in coda), quindi niente doppione. PROVATO: `prove_annullo_venditore` 97/0 col caso nuovo (pezzo già scalato: una riga sola; registro muto: niente) e controprova (tolto l'avviso, chi vende non legge niente); verdi anche `prove_woo_plugin`, `prove_connettori_registro`, `prove_annullata_pagata`, `prove_chiusura_saas`, `prove_disputa_cambia_strada`, `prove_notifica_fail_open`, `prove_ricevuta_compratore`, `prove_rotte_p2p_riverificate` (506/0) e i collaudi `collaudo_annullo_venditore`, `collaudo_annullata_pagata`, `collaudo_avviso_chi_annulla`. Mai provato dal vivo.

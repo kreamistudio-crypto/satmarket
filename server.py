@@ -127818,13 +127818,20 @@ async def annulla_vendita(ordine_id: int, req: Request,
             except Exception as e:
                 print(f"⚠️ Ordine #{ordine_id}: rimborso al plugin "
                       f"WooCommerce non accodato: {e}")
-        registra_uscita_negozio(
+        # L'ELENCO NON SI BUTTA (revisione del 14 dic 2026): se il negozio
+        # il pezzo l'aveva gia' scalato (a mano, o il sync l'ha visto
+        # scendere) va RIMESSO, e chi vende lo legge solo da qui — il
+        # rimborso dopo, su un annullo, il registro non lo tocca piu'
+        magazzino = registra_uscita_negozio(
             con, ordine_id,
             [r for r in righe if r["annuncio_id"] not in esauriti], "rimborso")
         n_annulli = _conta_annulli_venditore(con, o["venditore_id"], adesso)
         con.commit()
         con.close()
     _avvisa_piazze_annullo(passaggi, tornati)
+    if magazzino:
+        await notifica_ordine(o["venditore_id"], ordine_id,
+                              _coda_magazzino(magazzino))
     importo = o["prezzo_sats"]
     # L'AVVISO AL COMPRATORE PARTE SUBITO E SEMPRE, prima di provare a
     # pagare: se il rimborso resta in volo o aspetta un metodo, lui deve

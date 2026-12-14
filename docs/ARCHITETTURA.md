@@ -1225,7 +1225,10 @@
   `POST /api/orders/{id}/annulla-vendita` (`annulla_vendita`;
   `/annulla-venditore`, la rotta di Alan, è un SINONIMO della stessa
   funzione per i client in cache, e da lì il motivo libero diventa la
-  nota di «altro»), SOLO per il venditore e SOLO finché non ha spedito:
+  nota di «altro»; l'elenco di `registra_uscita_negozio` non si butta:
+  se un negozio collegato aveva già scalato il pezzo, chi vende legge
+  subito `_coda_magazzino`, «Rimetti a magazzino», dal 14 dic 2026),
+  SOLO per il venditore e SOLO finché non ha spedito:
   'creato' e 'locked', mai da 'shipped' in poi (un pacco in viaggio si
   chiude con la consegna o con una disputa), mai a pagamento in volo
   verso chi vende (`_in_pagamento`, 409) e mai con un'uscita qualunque

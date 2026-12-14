@@ -164193,6 +164193,7 @@ def prove_annullo_venditore():
         m = Mondo()
         m.vero, m.detto, m.polso, m.avvisi, m.pagati = vero, [], [], [], []
         m.registro, m.piazze, m.chi = [], [], 222
+        m.uscite = []   # quel che il registro dice di rimettere
 
         async def _notifica(tg, testo):
             m.detto.append((tg, testo))
@@ -164218,7 +164219,7 @@ def prove_annullo_venditore():
 
         def _registra(con, oid, righe, tipo):
             m.registro.append((tipo, [r["annuncio_id"] for r in righe]))
-            return []
+            return list(m.uscite)
 
         async def _leggi(req):
             return m.corpo
@@ -164354,6 +164355,36 @@ def prove_annullo_venditore():
     prova("...le piazze: active e il ✅ che se ne va",
           ["annuncio_su_nostr", "promo_venduto"], m.piazze)
     prova("...il motivo nell'avviso", True, "Non posso spedire" in m.detto[0][1])
+
+    # --- 2b-bis. il pezzo gia' scalato di la': chi vende lo rimette ----
+    # (revisione del 14 dic 2026: l'elenco del registro si buttava, e
+    # nessuno diceva a chi vende di rimettere il pezzo sul suo negozio)
+    def _rimetti(m):
+        return [d for d in m.detto if d[0] == 222
+                and "Rimetti a magazzino" in d[1]]
+    m = mondo(annunci_stato="venduto")
+    m.uscite = [{"titolo": "Miele di castagno", "pezzi": 1, "delta": 1}]
+    r = annulla(m, {"motivo": "spedizione"})
+    prova("pezzo gia' scalato sul negozio: chi vende legge di rimetterlo, "
+          "una volta", (1, True), (len(_rimetti(m)),
+                                   "Miele di castagno" in _rimetti(m)[0][1]
+                                   if _rimetti(m) else None))
+    m = mondo(annunci_stato="venduto")
+    r = annulla(m, {"motivo": "spedizione"})
+    prova("...e se il registro non dice niente, nessuna riga in piu'", [],
+          _rimetti(m))
+    _rotto = pezzo_async("annulla_vendita").replace(
+        "    if magazzino:\n        await notifica_ordine(",
+        "    if False:\n        await notifica_ordine(")
+    prova("controprova: il pezzo rotto e' davvero diverso", True,
+          _rotto != pezzo_async("annulla_vendita"))
+    m = mondo(annunci_stato="venduto")
+    m.uscite = [{"titolo": "Miele di castagno", "pezzi": 1, "delta": 1}]
+    exec(_rotto, m.amb)
+    avvisi_ordine_nudi(m.amb)
+    annulla(m, {"motivo": "spedizione"})
+    prova("controprova: senza l'avviso chi vende non sa di rimetterlo", [],
+          _rimetti(m))
 
     # --- 2c. «altro» con la nota, scappata ----------------------------
     m = mondo()
