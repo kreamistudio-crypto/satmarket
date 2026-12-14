@@ -300,7 +300,9 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
                  # (11 dic 2026) e /digitale, i venditori fidati del digitale
                  "comando_digitale",
                  # (14 dic 2026) e /gruppo, i negozi con gli ordini di gruppo
-                 "comando_gruppo"):
+                 "comando_gruppo",
+                 # (14 dic 2026) e /brum, le cauzioni ₿rum ₿rum ferme
+                 "comando_brum"):
         S[nome] = comando(nome)
     return S
 

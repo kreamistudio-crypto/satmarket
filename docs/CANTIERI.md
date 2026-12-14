@@ -101618,3 +101618,13 @@ solo con `html.con-ling`. Il vecchio aggancio
 `#sbHome + #foglioMerc` non scattava più, perché in mezzo c'è #sezLing:
 ora passa sopra le linguette nascoste (`html:not(.con-ling) #sbHome +
 .sez-ling + #foglioMerc`).
+
+## Il collaudo del canale e /brum (14 dic 2026, dalla promozione)
+
+`collaudo_canale_admin` era rosso nel lotto della promozione:
+`_comando_nel_gruppo` ha imparato /brum (le cauzioni ₿rum ₿rum ferme) e
+il banco, che monta i comandi finti uno per uno, non aveva `comando_brum`
+(NameError). Aggiunto il comando finto; il codice dell'app non si tocca.
+Senza la riga il collaudo e' rosso, con la riga verde. E' la seconda volta
+in un giorno (/gruppo stanotte): chi aggiunge un comando al gruppo lo
+aggiunge anche qui e in `prove_canale_admin`.
