@@ -101261,3 +101261,6 @@ ha imparato /gruppo (gli ordini di gruppo) e il banco, che monta i comandi
 finti uno per uno, non aveva `comando_gruppo` (NameError). Aggiunto il
 comando finto; il codice dell'app non si tocca. Senza la riga il collaudo
 e' rosso, con la riga verde.
+Stessa notte, `collaudo_brum_brum` (b4cc4ecb): le prove nuove chiamano
+`_sblocca_sats` vero, che chiede il cambio a CoinGecko; nella gabbia
+senza rete era rosso con 123 prove verdi. Cambio finto nel banco.

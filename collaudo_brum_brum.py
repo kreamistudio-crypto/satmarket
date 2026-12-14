@@ -173,6 +173,11 @@ def avvio():
         USCITE.append((tuple(riga), int(_atteso)))
         return server.PAGATO
 
+    # (14 dic 2026) `_sblocca_sats` vero chiede il cambio quando chiude
+    # l'ordine: senza questo il banco bussava a CoinGecko
+    async def cambio_finto():
+        return 100_000.0
+
     vero = server._paga_rimborso
 
     def in_coda(rid):
@@ -186,6 +191,7 @@ def avvio():
     server.notifica_admin = admin
     server.invoice_da_ln_address = ln_finta
     server.paga_venditore = paga_finta
+    server.cambio_btc_eur = cambio_finto
     server._paga_rimborso = in_coda
     server._PAGA_VERO = vero
     server.PUNTI_BARATTOLO = FINTI
