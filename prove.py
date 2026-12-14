@@ -145993,7 +145993,9 @@ def prove_dati_spedizione_copia():
     # sua `touchmove` bloccante non nasce nemmeno, li'
     # (fino alla SUA graffa di chiusura, a colonna zero: dentro c'e' il
     # `});` della touchmove, che fermerebbe il taglio a meta')
-    _i_ts = mini.find("addEventListener('touchstart'")
+    # (dal 14 dic 2026 prima di lui c'e' lo swipe delle foto B&B,
+    # appeso a `document`: si cerca il SUO, la freccia senza nome)
+    _i_ts = mini.find("\naddEventListener('touchstart', e => {")
     _f_ts = mini.find("\n}", _i_ts) if _i_ts >= 0 else -1
     _ts = mini[_i_ts:mini.find("\n", _f_ts + 1)] if _f_ts >= 0 else ""
     _vp = re.search(r"const VISTE_PTR = new Set\(\[([^\]]*)\]\);", mini)
@@ -146010,9 +146012,13 @@ def prove_dati_spedizione_copia():
     _i_sb = mini.find("corpo.addEventListener('touchstart'")
     _f_sb = mini.find("}, {passive: true});", _i_sb) if _i_sb >= 0 else -1
     _sb = mini[_i_sb:_f_sb] if _f_sb >= 0 else ""
-    prova("...i touchstart sono due: quello della pagina e quello della cassa",
-          (2, ["corpo"]), (mini.count("addEventListener('touchstart'"),
-                           re.findall(r"(\w+)\.addEventListener\('touchstart'", mini)))
+    # IL TERZO (14 dic 2026): lo swipe a mano delle foto del B&B,
+    # passivo, appeso a `document` (Cantieri, «swipe foto B&B»)
+    prova("...i touchstart sono tre: la pagina, la cassa e le foto del B&B",
+          (3, ["document", "corpo"], 1),
+          (mini.count("addEventListener('touchstart'"),
+           re.findall(r"(\w+)\.addEventListener\('touchstart'", mini),
+           mini.count("document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});")))
     prova("...e quello della cassa e' passivo, guarda solo il francobollo "
           "con la foto e non consuma", True,
           bool(_sb) and ".ctrl-mini[data-sbircia]" in _sb
