@@ -28893,10 +28893,22 @@ const SEZ_PAGINE = {
     titolo: szSlot('₿enzina'),
     sotto: 'Auto, moto e ricambi<br>da chi li ha guidati davvero.',
     cerca: 'Marca, modello…', esplora: 'Esplora per tipo', lista: 'Appena arrivati',
+    /* A PAROLE, UNA CASELLA PER ANNUNCIO (14 dic 2026, Andrea: «se io
+       seleziono auto e moto non mi compaiono tutte le auto e le moto»):
+       la sottocategoria del server mancava (il Quad, la Mustang) o era
+       sbagliata (catene e amplificatori fra i veicoli). Come i buoni di
+       Gift₿ox: prima il titolo, poi la descrizione, e la prima casella
+       che risponde, nell'ordine caschi → ricambi → veicoli (le «Catene
+       Auto» sono un ricambio, non un'auto). Chi non risponde a nessuna
+       parola tiene la sottocategoria che ha, se ce l'ha (`cas`: non va
+       al server, che filtrerebbe di nuovo per quella). */
     voci: [
-      {n: 'Auto e moto', img: SZ_IC('ic-auto'), cat: 'Motori', sotto: 'veicoli'},
-      {n: 'Ricambi', img: SZ_IC('ic-ricambi'), cat: 'Motori', sotto: 'ricambi-motori'},
-      {n: 'Caschi', img: SZ_IC('ic-caschi'), cat: 'Motori', sotto: 'caschi-abbigliamento'},
+      {n: 'Auto e moto', img: SZ_IC('ic-auto'), cas: 'veicoli',
+       parole: /\b(auto|automobil|macchina|moto|motocicl|scooter|motorin|ciclomotor|vespa|ape|quad|atv|camper|caravan|roulotte|furgon|van|pick ?up|suv|berlina|utilitaria|cabrio|coupe|station wagon|minivan|enduro|motard|trafic|mustang|panda|punto|golf|polo|ford|fiat|renault|volkswagen|vw|audi|bmw|mercedes|toyota|honda|yamaha|ducati|kawasaki|suzuki|piaggio|peugeot|opel|citroen|alfa romeo|lancia|jeep|tesla|harley|ktm|aprilia|dacia|skoda|seat|kia|hyundai|nissan|mazda|volvo|smart|mini cooper|\d{2,4} ?cc|\d{2,3} ?cv|immatricolat|targat|tagliandat|km percorsi|chilometri)\b/},
+      {n: 'Ricambi', img: SZ_IC('ic-ricambi'), cas: 'ricambi-motori',
+       parole: /\b(ricamb\w*|gomm[ae]|pneumatic\w*|cerchi\w*|olio|lubrificant\w*|catene|filtr[oi]|batteri[ae]|far[oi]|fanal\w*|specchi\w*|mirror|towing|pastigl\w*|dischi|freni|frizione|marmitt\w*|scarico|candel\w*|cinghi\w*|radiator\w*|paraurti|portapacchi|barre|tappetin\w*|coprisedil\w*|autoradio|amplificat\w*|altoparlant\w*|subwoofer|processore|caricabatteri\w*|compressore|cric|gancio traino|navigatore|dashcam|accessori\w*|kit)\b/},
+      {n: 'Caschi', img: SZ_IC('ic-caschi'), cas: 'caschi-abbigliamento',
+       parole: /\b(casc[oh]i?|interfon\w*|giacca|giubbott\w*|guanti|stival\w*|tuta|paraschiena|protezion\w*|visiera|antipioggia)\b/},
     ]},
   lavoro: {
     /* ₿arattolo → ₿ottega (Andrea, 13 dic 18:47) */
@@ -28904,15 +28916,27 @@ const SEZ_PAGINE = {
     sotto: 'Chi sa fare le cose, vicino a te.<br>Paghi in sats, col deposito di garanzia.',
     cerca: 'Cosa ti serve?', esplora: 'Esplora per mestiere', lista: 'Pronti a lavorare',
     voci: [
-      {n: 'Riparazioni', img: SZ_IC('ic-riparazioni'), cat: 'Lavoro e servizi', sotto: 'riparazioni'},
-      {n: 'Casa', img: SZ_IC('ic-casa'), cat: 'Lavoro e servizi', sotto: 'casa-manutenzione'},
-      {n: 'Lezioni', img: SZ_IC('ic-lezioni'), cat: 'Lezioni e corsi'},
-      {n: 'Grafica', img: SZ_IC('ic-grafica'), cat: 'Lavoro e servizi', sotto: 'grafica-design'},
-      {n: 'Foto e video', img: SZ_IC('ic-foto'), cat: 'Lavoro e servizi', sotto: 'foto-video-servizi'},
-      {n: 'Siti e app', img: SZ_IC('ic-siti'), cat: 'Lavoro e servizi', sotto: 'siti-e-app'},
-      {n: 'Traduzioni', img: SZ_IC('ic-traduzioni'), cat: 'Lavoro e servizi', sotto: 'traduzioni'},
-      {n: 'Testi', img: SZ_IC('ic-testi'), cat: 'Lavoro e servizi', sotto: 'scrittura-testi'},
-      {n: 'Consulenze', img: SZ_IC('ic-consulenze'), cat: 'Lavoro e servizi', sotto: 'consulenze'},
+      /* A PAROLE anche qui (14 dic 2026, stesso giro di ₿enzina): i
+         servizi di altre categorie (la consulenza, le porte su misura) e
+         quelli senza sottocategoria non entravano in nessuna casella */
+      {n: 'Riparazioni', img: SZ_IC('ic-riparazioni'), cas: 'riparazioni',
+       parole: /\b(ripar\w*|aggiust\w*|assistenza tecnica|elettricist\w*|idraulic\w*|meccanic\w*|sostituzione)\b/},
+      {n: 'Casa', img: SZ_IC('ic-casa'), cas: 'casa-manutenzione',
+       parole: /\b(port[ae]|scorrevol\w*|infiss\w*|imbianc\w*|tinteggi\w*|traslocc?h\w*|pulizi\w*|giardinagg\w*|muratur\w*|piastrell\w*|falegnam\w*|su misura|montaggio mobili|manutenzione)\b/},
+      {n: 'Lezioni', img: SZ_IC('ic-lezioni'), catDi: 'Lezioni e corsi',
+       parole: /\b(lezion\w*|lesson\w*|cors[oi]|ripetizion\w*|yoga|laboratori\w*|insegn\w*|workshop|tutoring|impara\w*)\b/},
+      {n: 'Grafica', img: SZ_IC('ic-grafica'), cas: 'grafica-design',
+       parole: /\b(grafic\w*|logo|loghi|personalizzaz\w*|incision\w*|incis\w*|illustraz\w*|design|stamp[ae] 3d|3d)\b/},
+      {n: 'Foto e video', img: SZ_IC('ic-foto'), cas: 'foto-video-servizi',
+       parole: /\b(fotograf\w*|servizio fotografico|video\w*|riprese|videomaker|montaggio video)\b/},
+      {n: 'Siti e app', img: SZ_IC('ic-siti'), cas: 'siti-e-app',
+       parole: /\b(sito|siti|web|app|wordpress|e-?commerce|programmaz\w*|sviluppo software|software)\b/},
+      {n: 'Traduzioni', img: SZ_IC('ic-traduzioni'), cas: 'traduzioni',
+       parole: /\b(traduz\w*|tradutt\w*|interpret\w*)\b/},
+      {n: 'Testi', img: SZ_IC('ic-testi'), cas: 'scrittura-testi',
+       parole: /\b(copywrit\w*|scrittur\w*|articol\w*|correzione bozze|redazione testi)\b/},
+      {n: 'Consulenze', img: SZ_IC('ic-consulenze'), cas: 'consulenze',
+       parole: /\b(co?n?sulen\w*|coach\w*|stile di vita|commercialist\w*|fiscal\w*|supporto|assistenza guidata|videochiamat\w*|minuti di video)\b/},
     ]},
   gift: {
     /* ₿arattolo → Gift₿ox (Andrea, 13 dic 18:48; ₿uonattolo scartato) */
@@ -29670,6 +29694,7 @@ function sezVisibili(){
   const k = sezAperta, st = sezSt(k), v = SEZ_PAGINE[k]?.voci[st.voce];
   let items = (!v || !v.parole) ? st.items
     : k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)
+    : k === 'motori' || k === 'lavoro' ? st.items.filter(l => sezVoceParole(k, l) === v)
     : st.items.filter(l => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
   if (k === 'motori' && st.cr) {
     const [pm, km, an] = SZ_CRUSCOTTO.map(g => g.v[st.cr[g.id]]);
@@ -29841,6 +29866,21 @@ document.addEventListener('pointerdown', grattaQui);
 function sezVoceBuono(l){
   const voci = SEZ_PAGINE.gift.voci;
   return voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => v.parole.test(sezNorm(l.desc))) || null;
+}
+/* ₿enzina e ₿ottega: la stessa regola, UNA casella per annuncio. In
+   ₿enzina i caschi e i ricambi si guardano PRIMA dei veicoli (le voci
+   restano nell'ordine della pagina), in ₿ottega le consulenze e le
+   lezioni prima dei mestieri. */
+const SZ_ORDINE_VOCI = {motori: ['Caschi', 'Ricambi', 'Auto e moto'],
+  lavoro: ['Consulenze', 'Lezioni', 'Riparazioni', 'Casa', 'Grafica', 'Siti e app', 'Traduzioni', 'Testi', 'Foto e video']};
+function sezVoceParole(k, l){
+  const tutte = SEZ_PAGINE[k].voci;
+  const voci = SZ_ORDINE_VOCI[k] ? SZ_ORDINE_VOCI[k].map(n => tutte.find(v => v.n === n)) : tutte;
+  /* prima il titolo, poi la categoria che e' gia' una casella (un corso
+     in «Lezioni e corsi» non finisce in Casa per una «porta» scritta
+     nella descrizione), poi la descrizione, poi la sottocategoria */
+  return voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => v.catDi && v.catDi === l.cat)
+    || voci.find(v => v.parole.test(sezNorm(l.desc))) || voci.find(v => l.sotto && v.cas === l.sotto) || null;
 }
 function sezTipoBuono(l){
   const v = sezVoceBuono(l);

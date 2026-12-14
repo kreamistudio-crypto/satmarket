@@ -262220,6 +262220,30 @@ def prove_sezioni_solo_moderatori():
            "k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)" in mini_sw,
            "\\besso\\b|tamoil" in mini_sw,
            "|esso|tamoil" in mini_sw])
+    # ₿ENZINA E ₿OTTEGA A PAROLE (14 dic 2026, Andrea: «se seleziono auto
+    # e moto non mi compaiono tutte»): le caselle non chiedono piu' la
+    # sottocategoria al server, e ogni annuncio va in UNA casella
+    _i_vm = mini_sw.index("  motori: {\n    /* ₿arattolo → ₿enzina")
+    _vm = mini_sw[_i_vm:mini_sw.index("  gift: {", _i_vm)]
+    prova("₿enzina e ₿ottega: nessuna casella filtra per sottocategoria o categoria al server",
+          [0, 0], [len(re.findall(r"\{n: '[^']+', img: SZ_IC\('[\w-]+'\), (?:tile: 1, )?cat: ", _vm)),
+                   len(re.findall(r"\{n: '[^']+', img: SZ_IC\('[\w-]+'\), (?:tile: 1, )?sotto: ", _vm))])
+    _rx = {n: re.compile(r.replace("\\/", "/")) for n, r in re.findall(
+        r"\{n: '([^']+)', img: SZ_IC\('[\w-]+'\), cas: '[\w-]+',\n\s+parole: /(.+?)/\}", _vm)}
+    def _casella_motori(t):
+        t = t.lower()
+        return next((n for n in ("Caschi", "Ricambi", "Auto e moto") if n in _rx and _rx[n].search(t)), None)
+    prova("...in ₿enzina il Quad e la Mustang sono veicoli, catene e amplificatori ricambi",
+          ["Auto e moto", "Auto e moto", "Auto e moto", "Ricambi", "Ricambi", "Ricambi", "Caschi"],
+          [_casella_motori(t) for t in ("Quad a motore", "Ford Mustang del 2006 perfetta",
+                                        "Renault Trafic 9 posti 1.9 dCi 115 CV", "Catene Auto serie 80 9mm",
+                                        "Amplificatore finale Zapco HB 84D", "Faro Audi A3",
+                                        "Interfono Cardo Spirit Duo")])
+    _vp = _fn_js(mini_sw, "function sezVoceParole(k, l){")
+    prova("...prima il titolo, poi la categoria, poi la descrizione, poi la sottocategoria",
+          True, _vp.index("sezNorm(l.title)") < _vp.index("v.catDi === l.cat")
+          < _vp.index("sezNorm(l.desc)") < _vp.index("v.cas === l.sotto")
+          and "k === 'motori' || k === 'lavoro' ? st.items.filter(l => sezVoceParole(k, l) === v)" in mini_sw)
     # VENDI DA UNA SEZIONE (14 dic 2026, Andrea): il + dentro una sezione
     # apre Vendi sulla sua categoria; modifica/duplicato/offerta no
     _vds = _fn_js(mini_sw, "function vendiDaSezione(k){")
