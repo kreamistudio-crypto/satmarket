@@ -101808,3 +101808,10 @@ borsa e della valigia, fra i raggi della pellicola, dentro il tubo della pompa) 
 bianca e sul viola si vedevano. Tolti solo quei buchi, col loro alone chiaro sfumato; il disegno
 non si tocca e i bianchi veri restano (righe del secchiello, piatto, globo della pompa). Fatto con
 un riempimento per zone sul canale alfa, scelte a vista una per una (mappa colorata dei buchi).
+
+## B&B: i pallini delle foto accanto al tasto condividi (14 dic 2026)
+
+Andrea (14 dic 13:16): il tasto condividi stava sopra i pallini delle foto, in alto a destra.
+`.sz-punti` passa da `right:16px; top:22px` a `right:58px; top:24px`: a sinistra del tasto (34 px
+a 12 dal bordo), centrati alla sua altezza. Dieci pallini sono ~117 px: col «‹ Market» a sinistra
+c'è spazio anche a 360 px. Guardato a 390 px.
