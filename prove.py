@@ -263731,8 +263731,11 @@ def prove_woo_plugin():
     prova("con la chiave ma il plugin mai sentito il magazzino resta a chi "
           "vende", False, ps(con, 7, 1, "vendita"))
     con.execute("UPDATE woo_plugin SET ultimo_ok=5, ultimo_errore='x'")
-    prova("...e anche con un errore dopo l'ultimo ok", False,
-          ps(con, 7, 1, "vendita"))
+    # (terza revisione: un errore in corso non cambia chi scala. Il plugin
+    # c'e' e l'ordine gli arriva quando il sito torna; se chi vende
+    # togliesse il pezzo anche lui, sparirebbe due volte)
+    prova("...con un errore in corso dopo un ok la scala ancora il plugin",
+          True, ps(con, 7, 1, "vendita"))
     con.execute("UPDATE woo_plugin SET ultimo_errore=''")
     prova("il plugin ha risposto bene: la vendita la scala il plugin", True,
           ps(con, 7, 1, "vendita"))
@@ -263805,6 +263808,37 @@ def prove_woo_plugin():
            any("consegna tu" in s for _, s in detto["notifiche"])))
     prova("...e i moderatori leggono che e' il RIMBORSO", True,
           any("RIMBORSO" in a for a in detto["admin"]))
+    prova("...e, con l'ordine nato sul sito, di rimettere il pezzo a "
+          "magazzino", True,
+          any(t == 222 and "Sul sito segna tu" in s
+              and "rimetti il pezzo" in s for t, s in detto["notifiche"]))
+
+    # IL RIMBORSO ARRESO SU UN ORDINE MAI NATO (terza revisione): niente
+    # «rimetti il pezzo», il plugin non l'aveva mai tolto
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    detto["risposta"] = (500, {})
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    detto["notifiche"].clear()
+    con.execute("UPDATE woo_invii SET creato=? WHERE tipo='rimborso'",
+                (ADESSO - 24 * 3600,))
+    con.execute("UPDATE woo_invii SET prossimo=0")
+    gira(amb["woo_giro"](ADESSO))
+    _mai = [s for t, s in detto["notifiche"]
+            if t == 222 and "non consegnare" in s]
+    prova("rimborso arreso su un ordine mai nato: avviso si', «rimetti il "
+          "pezzo» secco no", (True, False),
+          (bool(_mai), any("Sul sito segna tu" in s for s in _mai)))
+    prova("...il pezzo si rimette solo se l'ordine sul sito c'e'", True,
+          any("Se sul sito trovi l'ordine" in s and "se non c'è, non devi "
+              "fare altro" in s for s in _mai))
+    prova("il magazzino gia' scalato lo dice anche l'avviso «e' nato»",
+          True, "non toglierlo a mano" in amb["msg_woo_creato"](
+              "123", False) if "msg_woo_creato" in amb else
+          "non toglierlo a mano" in pezzo("msg_woo_creato"))
 
     # IL RIMBORSO
     con, amb, detto = banco()
@@ -263987,6 +264021,22 @@ def prove_woo_plugin():
     prova("controprova: senza il ramo apposta chi vende leggerebbe «consegna "
           "tu» su un ordine rimborsato", True,
           any("consegna tu" in s for _, s in detto["notifiche"]))
+    rotto = blocco.replace("nato_la = con.execute(", "nato_la = True or con.execute(")
+    prova("controprova: il blocco rotto e' davvero diverso (nato la')",
+          True, rotto != blocco)
+    con, amb, detto = banco(rotto)
+    semina(con)
+    chiave(con, amb)
+    detto["risposta"] = (500, {})
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    con.execute("UPDATE woo_invii SET creato=?, prossimo=0 WHERE "
+                "tipo='rimborso'", (ADESSO - 24 * 3600,))
+    gira(amb["woo_giro"](ADESSO))
+    prova("controprova: senza guardare la riga 'fatto' chi vende "
+          "rimetterebbe a magazzino un pezzo mai tolto", True,
+          any("Sul sito segna tu" in s for _, s in detto["notifiche"]))
     rotto = blocco.replace("WOO_RE_EMAIL.fullmatch(r)", "'@' in r")
     prova("controprova: con la sola chiocciola «mario@casa» passa",
           "mario@casa", banco(rotto)[1]["woo_cliente"](

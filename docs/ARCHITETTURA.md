@@ -41849,13 +41849,15 @@ CANTIERI, «Il plugin WooCommerce». I pezzi:
 · IL MAGAZZINO (cura del 14 dic): `registra_uscita_negozio` scrive la
   riga di sempre ma NON la mette nell'avviso a chi vende se
   `woo_plugin_scrive` (vendita: chiave + leva + plugin che ha gia'
-  risposto bene, `ultimo_ok` senza `ultimo_errore`; rimborso: ordine
+  risposto bene almeno una volta, `ultimo_ok` > 0, anche con un errore
+  in corso: terza revisione; rimborso: ordine
   'fatto' di la', chiave ancora li' e rimborso in coda — `woo_accoda` si
   chiama PRIMA del registro nei due rimborsi): il plugin scala e rimette
   da se', e il sync spegne la riga quando vede il sito muoversi. A leva
   spenta il giro toglie le domande del plugin. Un RIMBORSO arreso dopo
   24 h ha il suo avviso (`msg_woo_rimborso_non_arriva`: non consegnare,
-  chiudi sul sito), mai quello dell'ordine.
+  chiudi sul sito; «rimetti il pezzo» solo se la riga ordine e' 'fatto',
+  `nato_la`), mai quello dell'ordine.
 · LA CODA (`woo_invii`, UNIQUE ordine+connettore+tipo): `woo_accoda`
   dall'incasso (`woo_dopo_incasso`, fail-open, il giro parte DI LATO:
   l'incasso non aspetta il sito) e dai due rimborsi che chiamano

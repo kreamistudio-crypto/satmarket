@@ -178981,7 +178981,11 @@ def msg_woo_creato(numero: str, consegnato: bool,
             + (" Il contenuto digitale è già consegnato." if consegnato
                else " Chi compra non ha lasciato un'email valida: il "
                     "negozio non gli ha mandato niente, consegna tu "
-                    "dall'ordine." if senza_email else ""))
+                    "dall'ordine." if senza_email else "")
+            # (terza revisione, 14 dic) chi ha letto «scala a mano» prima che
+            # il plugin rispondesse la prima volta sa che non serve piu'
+            + " Il plugin ha già aggiornato il magazzino del sito: non "
+              "toglierlo a mano.")
 
 
 def msg_woo_non_arriva(numero_ordine: int) -> str:
@@ -178993,15 +178997,24 @@ def msg_woo_non_arriva(numero_ordine: int) -> str:
             f"e scala il pezzo dal magazzino del sito.")
 
 
-def msg_woo_rimborso_non_arriva(numero_ordine: int) -> str:
+def msg_woo_rimborso_non_arriva(numero_ordine: int, nato: bool = True) -> str:
     """A chi vende, dopo un giorno di tentativi sul RIMBORSO (seconda
     revisione, 14 dic): l'ordine e' gia' rimborsato qui, quindi il testo
-    dell'ordine («consegna tu») sarebbe il consiglio sbagliato."""
+    dell'ordine («consegna tu») sarebbe il consiglio sbagliato. `nato`
+    (terza revisione): l'ordine sul sito e' nato di sicuro, e il pezzo
+    e' stato scalato; se no si dice di guardare, e di rimetterlo solo
+    se l'ordine c'e'."""
     return (f"⚠️ Non riesco a segnare come rimborsato l'ordine "
             f"#{int(numero_ordine)} sul tuo negozio WooCommerce: il sito non "
             f"risponde al plugin. Su Barattolo è già rimborsato a chi ha "
-            f"comprato: non consegnare niente. Sul sito segna tu "
-            f"l'ordine come «Rimborsato» e rimetti il pezzo a magazzino.")
+            f"comprato: non consegnare niente. "
+            + ("Sul sito segna tu l'ordine come «Rimborsato» e rimetti il "
+               "pezzo a magazzino." if nato else
+               # (un invio scaduto puo' averlo creato lo stesso: allora
+               # il plugin il pezzo l'ha tolto, e va rimesso)
+               "Se sul sito trovi l'ordine, segnalo tu come «Rimborsato» "
+               "e rimetti il pezzo a magazzino; se non c'è, non devi fare "
+               "altro."))
 
 
 def woo_testo_consegna(numero: str) -> str:
@@ -179339,7 +179352,7 @@ async def _woo_giro(adesso: int = None) -> int:
         email_usata = isinstance(letto, dict) and letto.get("email") is True
         ora = int(time.time())
         con = db()
-        consegnato = arresa = nato = False
+        consegnato = arresa = nato = nato_la = False
         try:
             if riuscito:
                 # `nato`: la riga era ancora in coda. Un rimborso arrivato
@@ -179359,6 +179372,13 @@ async def _woo_giro(adesso: int = None) -> int:
             else:
                 tentativi = int(i["tentativi"] or 0) + 1
                 arresa = ora - int(i["creato"] or ora) >= WOO_RESA_S
+                # l'ordine di la' era nato di sicuro? (l'avviso del rimborso
+                # arreso dice di rimettere il pezzo solo allora)
+                nato_la = con.execute(
+                    "SELECT 1 FROM woo_invii WHERE ordine_id=? AND "
+                    "connettore_id=? AND tipo=? AND stato='fatto'",
+                    (i["ordine_id"], i["connettore_id"], "ordine")
+                ).fetchone() is not None
                 con.execute(
                     "UPDATE woo_invii SET tentativi=?, prossimo=?, errore=?, "
                     "stato=?, aggiornato=? WHERE id=? AND stato='coda'",
@@ -179394,7 +179414,8 @@ async def _woo_giro(adesso: int = None) -> int:
             # vende NON deve consegnare (i sats sono gia' tornati a chi ha
             # comprato), deve chiudere l'ordine sul sito a mano
             await notifica_ordine(i["venditore"], i["ordine_id"],
-                                  msg_woo_rimborso_non_arriva(i["ordine_id"]))
+                                  msg_woo_rimborso_non_arriva(i["ordine_id"],
+                                                              nato_la))
             await notifica_admin(
                 f"🧩 Plugin WooCommerce: il RIMBORSO dell'ordine "
                 f"#{int(i['ordine_id'])} non è arrivato al negozio dopo un "
@@ -179489,7 +179510,7 @@ def woo_plugin_scrive(con, connettore_id: int, ordine_id: int,
     dic): la vendita lo scala creando l'ordine, il rimborso lo rimette.
     Allora a chi vende non si dice di farlo a mano, se no lo scala due
     volte. Vendita: il plugin e' acceso, ha la chiave E HA GIA' RISPOSTO
-    BENE (`ultimo_ok`, nessun errore dopo: seconda revisione, 14 dic —
+    BENE almeno una volta (`ultimo_ok`: seconda revisione, 14 dic —
     una chiave data a un sito che il plugin non l'ha mai installato non
     scala niente). Rimborso: l'ordine di la' e' nato davvero, la chiave
     c'e' ancora e il rimborso e' in coda (`woo_accoda` si chiama PRIMA
@@ -179504,8 +179525,10 @@ def woo_plugin_scrive(con, connettore_id: int, ordine_id: int,
     if not w:
         return False
     if tipo == "vendita":
-        return bool(WOO_PLUGIN) and int(w["ultimo_ok"] or 0) > 0 \
-            and not (w["ultimo_errore"] or "")
+        # (terza revisione, 14 dic) un errore DOPO un ok non conta: e' un
+        # singhiozzo del sito, la coda riprova e il plugin scala lo stesso;
+        # dire «scala a mano» li' farebbe -2
+        return bool(WOO_PLUGIN) and int(w["ultimo_ok"] or 0) > 0
     righe = {r["tipo"]: r["stato"] for r in con.execute(
         "SELECT tipo, stato FROM woo_invii WHERE ordine_id=? AND "
         "connettore_id=?", (int(ordine_id), int(connettore_id))).fetchall()}
