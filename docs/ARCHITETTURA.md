@@ -41698,7 +41698,22 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   .../brum/strada (anteprima o `crea`) e .../brum/annulla. Cancello
   `brum_ammesso` (leve BRUM_BRUM_ATTIVO, BRUM_BRUM_SOLO_ADMIN); chi ha
   gia' un salto (il titolare di un punto) passa da `_brum_porta`;
-  `segna_spedito` rifiuta un ordine con un pacco vivo.
+  `segna_spedito` rifiuta un ordine con un pacco vivo. A LEVA SPENTA
+  (14 dic) `_brum_dentro` tiene dentro chi ha un salto vivo e chi vende o
+  compra un pacco non chiuso, la ronda gira sempre, e un pacco non
+  partito non cerca strade (`_brum_pianifica` → 'fermo'); /api/me da'
+  `brum_porta` per la voce del Profilo.
+· PUNTI: firma per un punto solo `_brum_titolare` (titolare con la
+  chiave ₿rum), avvisato una volta per pacco da `_brum_avvisa_punti`
+  (`avvisato_il`).
+· CHI NON VIENE (14 dic): `_brum_mancato` nella ronda, una volta per
+  salto (`prorogato_il`): «Consegno» scaduto senza presa → il salto dopo
+  cade, strada ridisegnata, BRUM_ORE_TRATTA in piu' a chi ha il pacco;
+  punto o ritiro mancato → ore in piu' e moderatori. `_brum_avvisa_pronto`
+  avvisa chi ha il pacco quando il prossimo e' garantito.
+· CANCELLAZIONE: chiavi e tratte in CANCELLA_TOGLI, pacchi e salti in
+  CANCELLA_ANONIMIZZA, un salto affidato o una cauzione ferma in
+  `_impegni_cancellazione`.
 · CLIENT: Profilo → «🚗 ₿rum ₿rum» (view-brum, `renderBrum`), il riquadro
   `#brumOrdine` nell'ordine (`brumPostoOrdine` + `brumCaricaOrdine`),
   l'etichetta 10×15 disegnata in un canvas (`brumEtichetta`), il deep

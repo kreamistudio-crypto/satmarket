@@ -9719,6 +9719,15 @@ def _brum_prepara(con):
                     "brum_pagato_sats INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # (14 dic 2026, dalla revisione della promozione) quando il titolare
+    # di un punto e' stato avvisato del pacco, e quando chi ha il pacco ha
+    # avuto le sue ore in piu' perche' chi doveva prenderlo non e' venuto
+    for col in ("avvisato_il", "prorogato_il"):
+        try:
+            con.execute(f"ALTER TABLE brum_salti ADD COLUMN {col} "
+                        f"INTEGER DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
     con.commit()
 
 
@@ -74310,6 +74319,13 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e ₿rum ₿rum (13 dic 2026): chi vede «Diventa driver» e
     # «Spedisci con ₿rum ₿rum»
     profilo["brum"] = brum_ammesso(user["id"])
+    # ...e la porta della pagina del driver anche a chi non e' ammesso ma
+    # ha un pacco in corso (14 dic 2026: a leva spenta, o il titolare di
+    # un punto sotto «solo moderatori»)
+    try:
+        profilo["brum_porta"] = profilo["brum"] or _brum_porta(user["id"])
+    except (sqlite3.Error, NameError):
+        profilo["brum_porta"] = profilo["brum"]
     # ...e chi puo' pubblicare e prendere scambi P2P con la garanzia
     # 2-di-3 (30 ott 2026): la leva P2P_ONCHAIN_ATTIVO sotto il cancello
     # dell'on-chain e quello del P2P. Il libro, invece, lo vede chiunque.
@@ -171499,6 +171515,26 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
                     f"decisione del moderatore")
     # 5) LE TABELLE PIGRE: on-chain, scambi on-chain, cambi
     voci.extend(_impegni_onchain(con, tg, adesso))
+    # ...e ₿rum ₿rum (14 dic 2026, dalla revisione della promozione): un
+    #    pacco affidato a lui (driver o titolare di un punto), o la sua
+    #    cauzione ferma per un pacco perso, che aspetta i moderatori. Il
+    #    fantasma non potrebbe ne' consegnarlo ne' riprendersela
+    try:
+        for b in con.execute(
+                "SELECT da_comune, a_comune, stato FROM brum_salti WHERE "
+                "driver_id=? AND (stato IN ('accettato','garantito',"
+                "'in_mano') OR (stato='perso' AND cauz_pagata_il>0 AND "
+                "cauz_rid=0)) ORDER BY id", (tg,)).fetchall():
+            rotta = f"{b['da_comune']} → {b['a_comune']}"
+            if b["stato"] == "perso":
+                voci.append(f"pacco ₿rum ₿rum {rotta}: la tua cauzione "
+                            f"aspetta la decisione dei moderatori")
+            else:
+                voci.append(f"pacco ₿rum ₿rum {rotta}: è affidato a te. "
+                            f"Prima consegnalo (o rinuncia, se non l'hai "
+                            f"ancora preso)")
+    except sqlite3.OperationalError:
+        pass
     # 6) IL SALVADANAIO DI VENDITA (4 dic 2026): i sats dentro sono suoi,
     #    e un account cancellato non li potrebbe piu' ritirare
     try:
@@ -171691,6 +171727,11 @@ CANCELLA_ANONIMIZZA = (
     ("raccolta_zap", "sostenitore_id"), ("raccolta_zap", "autore_id"),
     ("cassa_vendite", "venditore_id"),
     ("mance", "compratore_id"), ("mance", "venditore_id"),
+    # (14 dic 2026, dalla revisione della promozione) ₿rum ₿rum: i pacchi
+    # e i salti sono la storia di un ordine e dei soldi dei driver (la
+    # parte, la cauzione), e restano; il numero dell'account no
+    ("brum_pacchi", "venditore_id"), ("brum_pacchi", "compratore_id"),
+    ("brum_salti", "driver_id"),
 )
 # (tabella, colonna): cio' che era SUO e se ne va con lui
 CANCELLA_TOGLI = (
@@ -171757,6 +171798,11 @@ CANCELLA_TOGLI = (
     ("influencer", "tg_id"), ("influencer_mesi", "tg_id"),
     # (2 dic 2026) la storia dei gesti su di lui dal pannello e dal bot
     ("influencer_storia", "tg_id"),
+    # (14 dic 2026, dalla revisione della promozione) ₿rum ₿rum: la sua
+    # chiave (solo la pubblica) e le sue tratte. Le tratte sono eventi
+    # firmati con la SUA chiave sul nostro relay: Barattolo non puo'
+    # ritirarli a nome suo, come gli annunci con `nostr_autore`
+    ("brum_chiavi", "tg_id"), ("brum_tratte", "tg_id"),
 )
 # Le colonne personali di chi COMPRA, svuotate negli ordini chiusi che
 # restano: l'indirizzo, l'email per il corriere, la busta di ritiro, il
@@ -175351,15 +175397,22 @@ def brum_ammesso(tg_id) -> bool:
 
 def _brum_dentro(con, tg_id) -> bool:
     """Chi passa dalle porte del driver: chi e' ammesso, e chi ha gia' un
-    salto sulla strada (il titolare di un punto, che driver non e')."""
+    salto sulla strada (il titolare di un punto, che driver non e').
+    A LEVA SPENTA I PACCHI GIA' NATI ARRIVANO LO STESSO (14 dic 2026,
+    dalla revisione della promozione; e' la promessa scritta nel pannello:
+    «nessuna rotta nuova; i pacchi già in viaggio si seguono e si
+    ritirano lo stesso»): chi ha un salto vivo, e chi vende o compra un
+    pacco non chiuso, passa anche a leva spenta. Le rotte nuove no: le
+    guarda `brum_ammesso`."""
     if brum_ammesso(tg_id):
         return True
-    if not BRUM_BRUM_ATTIVO:
-        return False
     return bool(con.execute(
         "SELECT 1 FROM brum_salti WHERE driver_id=? AND stato IN "
-        "('proposto','accettato','garantito','in_mano') LIMIT 1",
-        (tg_id,)).fetchone())
+        "('proposto','accettato','garantito','in_mano') UNION ALL "
+        "SELECT 1 FROM brum_pacchi WHERE (venditore_id=? OR "
+        "compratore_id=?) AND stato NOT IN "
+        "('ritirato','annullato','perso') LIMIT 1",
+        (tg_id, tg_id, tg_id)).fetchone())
 
 
 def _brum_porta(tg_id) -> bool:
@@ -175659,10 +175712,21 @@ def brum_minimo_sats(km, centesimi, cambio_eur: float) -> int:
     return math.ceil(max(0.0, float(km or 0)) * cent * 1_000_000 / cambio_eur)
 
 
-def _brum_hub(lat, lon, escludi: str = "") -> dict:
+def _brum_titolare(con, punto) -> int:
+    """Chi firma per un Punto sulla strada di ₿rum ₿rum: il titolare, MA
+    SOLO SE HA LA SUA CHIAVE ₿RUM (14 dic 2026, dalla revisione della
+    promozione). Senza chiave non puo' firmare il passaggio: il pacco gli
+    arriverebbe e resterebbe li', col driver che non riesce a lasciarlo.
+    `punto` e' il codice o la riga del punto; 0 = nessuno che firmi."""
+    p = punto if isinstance(punto, dict) else punto_barattolo(punto or "")
+    tg = titolare_punto((p or {}).get("negozio", "")) if p else 0
+    return tg if tg and _brum_chiave_di(con, tg) else 0
+
+
+def _brum_hub(con, lat, lon, escludi: str = "") -> dict:
     """Un Punto di Barattolo acceso vicino a un passaggio di mano: li'
     il pacco si posa e il prossimo driver lo prende quando passa. Il
-    punto deve avere un titolare (chi firma per lui)."""
+    punto deve avere un titolare con la chiave ₿rum (chi firma per lui)."""
     for p in punti_barattolo_vivi():
         if p.get("id") == escludi:
             continue
@@ -175670,7 +175734,7 @@ def _brum_hub(lat, lon, escludi: str = "") -> dict:
         if not (plat or plon):
             continue
         if distanza_km(lat, lon, plat, plon) <= BRUM_RAGGIO_KM \
-                and titolare_punto(p.get("negozio", "")):
+                and _brum_titolare(con, p):
             return p
     return {}
 
@@ -175703,6 +175767,37 @@ def _brum_inserisci(con, pacco, nuovi, n0, adesso) -> list:
                            f"{int(BRUM_ORE_RISPOSTA)} ore per accettare.",
                            ("🚗 Apri ₿rum ₿rum",
                             link_telegram("brum", str(cur.lastrowid)))))
+    return avvisi
+
+
+def _brum_avvisa_punti(con, pacco, adesso) -> list:
+    """IL TITOLARE DEL PUNTO LO SA (14 dic 2026, dalla revisione della
+    promozione): il suo salto nasce gia' garantito, e senza un avviso il
+    pacco gli arrivava a sorpresa. Si avvisa quando la strada e' fatta
+    (il pacco pronto a partire, o ridisegnata in viaggio), UNA volta per
+    pacco e punto: una strada ridisegnata che ripassa dallo stesso punto
+    non lo riavvisa (`avvisato_il`)."""
+    avvisi = []
+    for s in _brum_catena(con, pacco["id"]):
+        if s["tipo"] != "punto" or not s["driver_id"] \
+                or s["stato"] != "garantito" or s["avvisato_il"]:
+            continue
+        gia = con.execute(
+            "SELECT 1 FROM brum_salti WHERE pacco_id=? AND punto=? AND "
+            "avvisato_il>0 LIMIT 1", (pacco["id"], s["punto"])).fetchone()
+        con.execute("UPDATE brum_salti SET avvisato_il=? WHERE id=?",
+                    (adesso, s["id"]))
+        if gia:
+            continue
+        p = punto_barattolo(s["punto"])
+        avvisi.append((s["driver_id"],
+                       f"🏪 <b>₿rum ₿rum: un pacco passerà dal tuo punto "
+                       f"«{html.escape(p.get('nome') or s['punto'])}».</b> "
+                       f"Quando arriva, chi lo porta ti mostra un codice: lo "
+                       f"scrivi in ₿rum ₿rum e firmi. Poi lo tieni finché non "
+                       f"passa chi viene dopo.",
+                       ("🚗 Apri ₿rum ₿rum",
+                        link_telegram("brum", str(s["id"])))))
     return avvisi
 
 
@@ -175748,6 +175843,8 @@ def _brum_ponte(con, pacco, prima, dopo, dal_n, adesso):
     km_tot = sum(float(s["km"] or 0) for s in _brum_catena(con, pacco["id"]))
     con.execute("UPDATE brum_pacchi SET km_tot=?, aggiornato=? WHERE id=?",
                 (km_tot, adesso, pacco["id"]))
+    if pacco["partito_il"]:
+        avvisi += _brum_avvisa_punti(con, pacco, adesso)
     return avvisi
 
 
@@ -175765,7 +175862,7 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=()) -> list:
         [s for s in catena if s["stato"] in ("in_mano", "consegnato")]
     via = [s for s in catena if s not in tenuti]
     dopo = [s for s in via if dal_n and s["n"] > dal_n]
-    if dopo:
+    if dopo and (BRUM_BRUM_ATTIVO or pacco["partito_il"]):
         ponte = _brum_ponte(con, pacco, tenuti, dopo, dal_n, adesso)
         if ponte is not None:
             return ponte
@@ -175797,13 +175894,18 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=()) -> list:
         and tenuti[-1]["punto"] == pacco["a_punto"] != ""
     vicino = bool(tenuti) and tenuti[-1]["tipo"] == "driver" \
         and distanza_km(*partenza, *arrivo) <= BRUM_RAGGIO_KM
-    strada = [] if (al_punto or vicino) else brum_trova_strada(
-        partenza, arrivo, tratte, BRUM_RAGGIO_KM, BRUM_MAX_SALTI,
-        budget=max(0, restante))
+    # a leva spenta un pacco non ancora uscito di casa non cerca strade
+    # nuove (14 dic 2026): e' «fermo», e chi vende usa un corriere. Uno
+    # partito la cerca lo stesso, perche' deve arrivare
+    if not BRUM_BRUM_ATTIVO and not pacco["partito_il"]:
+        strada = None
+    else:
+        strada = [] if (al_punto or vicino) else brum_trova_strada(
+            partenza, arrivo, tratte, BRUM_RAGGIO_KM, BRUM_MAX_SALTI,
+            budget=max(0, restante))
     titolare_arrivo = 0
     if pacco["a_punto"] and not al_punto:
-        titolare_arrivo = titolare_punto(
-            punto_barattolo(pacco["a_punto"]).get("negozio", ""))
+        titolare_arrivo = _brum_titolare(con, pacco["a_punto"])
     if strada is None or (pacco["a_punto"] and not al_punto
                           and not titolare_arrivo):
         # UN PACCO GIA' PARTITO NON E' MAI «FERMO» (13 dic 2026, dalla
@@ -175842,10 +175944,10 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=()) -> list:
                       "km": t["km"], "quota_sats": quota,
                       "cauzione_sats": pacco["valore_sats"]})
         if i < len(strada) - 1:
-            hub = _brum_hub(t["a_lat"], t["a_lon"], pacco["a_punto"])
+            hub = _brum_hub(con, t["a_lat"], t["a_lon"], pacco["a_punto"])
             if hub:
                 nuovi.append({"tipo": "punto", "tratta_id": 0,
-                              "driver_id": titolare_punto(hub["negozio"]),
+                              "driver_id": _brum_titolare(con, hub),
                               "punto": hub["id"],
                               "da_comune": comune_da_zona(hub["comune"]),
                               "a_comune": comune_da_zona(hub["comune"]),
@@ -175863,6 +175965,8 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=()) -> list:
     stato = "in_viaggio" if pacco["partito_il"] else "cerca"
     con.execute("UPDATE brum_pacchi SET stato=?, km_tot=?, aggiornato=? "
                 "WHERE id=?", (stato, km_tot, adesso, pacco["id"]))
+    if pacco["partito_il"]:
+        avvisi += _brum_avvisa_punti(con, pacco, adesso)
     return avvisi
 
 
@@ -176002,7 +176106,36 @@ def _brum_controlla_partenza(con, pacco, adesso) -> list:
     return [(pacco["venditore_id"],
              f"🚗 <b>₿rum ₿rum: la strada è pronta.</b> Stampa l'etichetta "
              f"dall'ordine e consegna il pacco a {html.escape(chi['nome'] or 'chi lo porta')} "
-             f"a {html.escape(primo['da_comune'])}.", pacco["ordine_id"])]
+             f"a {html.escape(primo['da_comune'])}.", pacco["ordine_id"])] \
+        + _brum_avvisa_punti(con, pacco, adesso)
+
+
+def _brum_avvisa_pronto(con, pacco, adesso) -> list:
+    """CHI HA IL PACCO SA QUANDO IL PROSSIMO E' PRONTO (14 dic 2026, dalla
+    revisione: «Consegno» lo promette — «ti avvisiamo appena è pronto» —
+    e in viaggio nessuno lo mandava). Il salto dopo quello in mano e' un
+    driver garantito: chi ha il pacco lo sa, una volta per salto
+    (`avvisato_il`, CAS). Un punto no: e' un negozio fermo, e il suo
+    titolare ha gia' il suo avviso."""
+    if not pacco["partito_il"] or pacco["stato"] in BRUM_PACCHI_CHIUSI:
+        return []
+    catena = _brum_catena(con, pacco["id"])
+    for i, s in enumerate(catena[:-1]):
+        if s["stato"] != "in_mano":
+            continue
+        dopo = catena[i + 1]
+        if dopo["tipo"] != "driver" or dopo["stato"] != "garantito":
+            return []
+        cur = con.execute("UPDATE brum_salti SET avvisato_il=? WHERE id=? "
+                          "AND avvisato_il=0", (adesso, dopo["id"]))
+        if cur.rowcount != 1:
+            return []
+        return [(s["driver_id"],
+                 "🚗 <b>₿rum ₿rum: chi prende il pacco dopo di te è "
+                 "pronto.</b> Apri ₿rum ₿rum per vedere chi è e dove vi "
+                 "vedete.",
+                 ("🚗 Apri ₿rum ₿rum", link_telegram("brum", str(s["id"]))))]
+    return []
 
 
 def _brum_foglietto(con, pacco, s) -> str:
@@ -176169,7 +176302,9 @@ async def brum_chiave(req: Request, x_tg_init_data: str = Header(""),
     evento firmato che prova che chi la registra ha la privata (nata nel
     suo browser dalle dodici parole)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    if not BRUM_BRUM_ATTIVO:
+    # a leva spenta la chiave la fa ancora chi ha un pacco in corso (chi
+    # compra la vuole per firmare il ritiro): `_brum_porta` (14 dic 2026)
+    if not (BRUM_BRUM_ATTIVO or _brum_porta(user["id"])):
         raise HTTPException(404)
     _frena("brum", user["id"])
     d = await leggi_json(req)
@@ -176407,6 +176542,7 @@ async def _brum_guarda_cauzione(salto_id) -> list:
             pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                                 (s["pacco_id"],)).fetchone()
             avvisi += _brum_controlla_partenza(con, pacco, adesso)
+            avvisi += _brum_avvisa_pronto(con, pacco, adesso)
         else:
             # pagata DOPO un «no» o una scadenza: torna indietro intera
             rid = _brum_rendi_cauzione(con, s, adesso)
@@ -176918,14 +177054,12 @@ async def brum_strada(ordine_id: int, req: Request,
         strada = brum_trova_strada(
             coordinate_da_zona(da), coordinate_da_zona(a), vive,
             BRUM_RAGGIO_KM, BRUM_MAX_SALTI, budget=premio)
-        if punto and not titolare_punto(
-                punto_barattolo(punto).get("negozio", "")):
+        if punto and not _brum_titolare(con, punto):
             strada = None
         if not strada:
             # la strada c'e' ma i driver chiedono piu' di quanto vale la
             # spedizione: lo si dice, invece di «nessuno passa di li'»
-            bassa = bool(not punto or titolare_punto(
-                punto_barattolo(punto).get("negozio", ""))) and bool(
+            bassa = bool(not punto or _brum_titolare(con, punto)) and bool(
                 brum_trova_strada(coordinate_da_zona(da),
                                   coordinate_da_zona(a), vive,
                                   BRUM_RAGGIO_KM, BRUM_MAX_SALTI))
@@ -177074,6 +177208,11 @@ async def _brum_ronda():
                 # Di solito lo chiude `_sblocca_sats`; qui il ritardatario.
                 avvisi += _brum_chiudi_salto(con, s, o_p, adesso)
                 continue
+            if not s["prorogato_il"]:
+                mancato = _brum_mancato(con, pacco, s, adesso)
+                if mancato is not None:
+                    avvisi += mancato
+                    continue
             if adesso > s["scade_il"] + int(BRUM_ORE_GRAZIA) * 3600:
                 avvisi += _brum_perso(con, pacco, s, adesso)
             elif not s["ritardo_avvisato"]:
@@ -177102,6 +177241,71 @@ async def _brum_ronda():
     finally:
         con.close()
     await _brum_manda(avvisi)
+
+
+def _brum_mancato(con, pacco, s, adesso):
+    """CHI DOVEVA PRENDERE IL PACCO NON E' VENUTO (14 dic 2026, dalla
+    revisione della promozione). Il tempo di chi ha il pacco (`s`) e'
+    finito, ma lui il passaggio l'ha chiesto: ha premuto «Consegno» e il
+    codice e' scaduto senza che il prossimo lo usasse (o, all'ultima
+    tappa, ha chiesto il ritiro e chi ha comprato non ha firmato). Senza
+    questa cura il pacco diventava «perso» e la cauzione di chi l'aveva
+    portato fin li' finiva ferma per colpa di un altro.
+    Allora, UNA volta per salto (`prorogato_il`, perche' «Consegno» e' un
+    tasto e non una prova di essersi visti):
+     · il prossimo e' un driver → il suo salto cade (la sua cauzione
+       torna: il pacco non l'ha mai avuto), la strada si ridisegna da li'
+       e chi ha il pacco ha BRUM_ORE_TRATTA ore in piu';
+     · e' un punto, o chi ha comprato non ritira → le ore in piu' e un
+       avviso ai moderatori (un negozio fermo e chi compra non si
+       sostituiscono con un altro driver).
+    La seconda volta si va per la strada di sempre (ritardo, poi
+    «perso» con la cauzione ferma per i moderatori). Torna None se non
+    c'e' un passaggio mancato."""
+    catena = _brum_catena(con, pacco["id"])
+    pos = next((i for i, x in enumerate(catena) if x["id"] == s["id"]), -1)
+    if pos < 0:
+        return None
+    if pos == len(catena) - 1:
+        if not (pacco["sfida_il"] > s["preso_il"]
+                and pacco["sfida_il"] <= adesso - BRUM_MINUTI_SFIDA * 60):
+            return None
+        dopo = None
+    else:
+        dopo = catena[pos + 1]
+        if not (dopo["stato"] == "garantito"
+                and dopo["consegna_chiesta_il"] > s["preso_il"]
+                and dopo["consegna_chiesta_il"]
+                <= adesso - BRUM_MINUTI_CODICE * 60):
+            return None
+    cur = con.execute(
+        "UPDATE brum_salti SET scade_il=?, prorogato_il=?, "
+        "ritardo_avvisato=0, aggiornato=? WHERE id=? AND stato='in_mano' "
+        "AND prorogato_il=0",
+        (adesso + int(BRUM_ORE_TRATTA) * 3600, adesso, adesso, s["id"]))
+    if cur.rowcount != 1:
+        return None
+    if dopo is None or dopo["tipo"] != "driver":
+        chi = ("chi ha comprato non ha firmato il ritiro" if dopo is None
+               else f"il punto {html.escape(dopo['punto'])} non ha firmato")
+        return [("admin",
+                 f"🚗 <b>₿rum ₿rum: un passaggio non si chiude</b> (ordine "
+                 f"#{pacco['ordine_id']}, {pacco['codice']}): {chi}. Chi ha "
+                 f"il pacco (driver {s['driver_id']}) ha chiesto di "
+                 f"lasciarlo; gli abbiamo dato {int(BRUM_ORE_TRATTA)} ore in "
+                 f"più. Serve un occhio umano.", "errori")]
+    avvisi = [a for a in _brum_annulla_salto(con, dopo, adesso, "scaduto")]
+    pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
+                        (pacco["id"],)).fetchone()
+    avvisi += _brum_pianifica(con, pacco, dopo["n"])
+    avvisi.append((s["driver_id"],
+                   f"⏰ <b>₿rum ₿rum: chi doveva prendere il pacco "
+                   f"{html.escape(s['da_comune'])} → "
+                   f"{html.escape(s['a_comune'])} non si è presentato.</b> "
+                   f"Cerchiamo un altro driver: hai {int(BRUM_ORE_TRATTA)} "
+                   f"ore in più, e la tua cauzione non si tocca.",
+                   ("🚗 Apri ₿rum ₿rum", link_telegram("brum", str(s["id"])))))
+    return avvisi
 
 
 def _brum_perso(con, pacco, s, adesso) -> list:
@@ -177238,8 +177442,10 @@ async def _orologio_brum():
     while True:
         await asyncio.sleep(300)
         try:
-            if BRUM_BRUM_ATTIVO:
-                await _brum_ronda()
+            # la ronda gira anche a leva spenta (14 dic 2026): i pacchi
+            # gia' nati devono arrivare, e i ritardi, le cauzioni e i
+            # «perso» li guarda lei. Senza pacchi vivi non fa niente.
+            await _brum_ronda()
         except Exception as e:
             print(f"⚠️ ₿rum ₿rum: la ronda si è fermata un giro ({e})",
                   flush=True)

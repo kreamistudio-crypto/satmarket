@@ -930,6 +930,246 @@ def revisione():
     prova("ricevo e ritiro passano dal lucchetto dell'ordine", True, ok)
 
 
+def _due_salti(codice, consegna_fa_min=None, prima=304, dopo=302):
+    """Un pacco partito con due salti: il primo in mano a `prima` col tempo
+    finito, il secondo garantito da `dopo` (cauzione pagata). Con
+    `consegna_fa_min` chi ha il pacco ha premuto «Consegno» tanti minuti fa."""
+    oid = nuovo_ordine()
+    con = SRV.db()
+    adesso = int(time.time())
+    con.execute("UPDATE ordini SET stato='shipped' WHERE id=?", (oid,))
+    con.execute("INSERT INTO brum_pacchi(ordine_id, codice, venditore_id, "
+                "compratore_id, da_comune, a_comune, premio_sats, valore_sats, "
+                "stato, partito_il) VALUES(?, ?, 222, 111, 'Verona (VR)', "
+                "'Roma (RM)', 5000, 100000, 'in_viaggio', ?)",
+                (oid, codice, adesso - 99 * 3600))
+    p = con.execute("SELECT id FROM brum_pacchi WHERE ordine_id=?",
+                    (oid,)).fetchone()["id"]
+    s1 = con.execute(
+        "INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, da_comune, "
+        "a_comune, quota_sats, cauzione_sats, cauz_pagata_il, "
+        "cauz_cassaforte, stato, scade_il, preso_il) VALUES(?, 1, 'driver', "
+        "?, 'Verona (VR)', 'Bologna (BO)', 2500, 100000, ?, 'nodo', "
+        "'in_mano', ?, ?)", (p, prima, adesso, adesso - 60,
+                             adesso - 99 * 3600)).lastrowid
+    chiesta = adesso - consegna_fa_min * 60 if consegna_fa_min else 0
+    s2 = con.execute(
+        "INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, da_comune, "
+        "a_comune, quota_sats, cauzione_sats, cauz_pagata_il, "
+        "cauz_cassaforte, cauz_hash, stato, consegna_chiesta_il, "
+        "codice_passaggio) VALUES(?, 2, 'driver', ?, 'Bologna (BO)', "
+        "'Roma (RM)', 2500, 100000, ?, 'nodo', ?, 'garantito', ?, ?)",
+        (p, dopo, adesso, f"cauzmanc{codice}", chiesta,
+         "ABCDEF" if chiesta else "")).lastrowid
+    con.commit()
+    con.close()
+    return oid, p, s1, s2
+
+
+def quattro():
+    """Le quattro falle: punto senza chiave, leva spenta, chi non viene, cancellazione"""
+    # 1) IL TITOLARE DEL PUNTO SENZA CHIAVE NON ENTRA IN STRADA
+    con = SRV.db()
+    pub_gino = con.execute("SELECT pubkey FROM brum_chiavi WHERE tg_id=400"
+                           ).fetchone()["pubkey"]
+    prova("il titolare con la chiave firma per il punto", 400,
+          SRV._brum_titolare(con, "da-gino"))
+    con.execute("DELETE FROM brum_chiavi WHERE tg_id=400")
+    con.commit()
+    prova("...senza chiave nessuno firma per lui", 0,
+          SRV._brum_titolare(con, "da-gino"))
+    con.close()
+    oid = nuovo_ordine(punto="da-gino")
+    come(222)
+    r = esegui(SRV.brum_strada, oid, None, corpo={"parto_da": "Verona"})
+    prova("un punto d'arrivo il cui titolare non ha la chiave: niente strada",
+          None, r["strada"])
+    con = SRV.db()
+    con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
+                "VALUES(400, ?, 1)", (pub_gino,))
+    con.commit()
+    con.close()
+
+    # 2) A LEVA SPENTA I PACCHI GIA' NATI ARRIVANO
+    oid, p, sid = _in_viaggio("BRUM-LEVA-0222", driver=301)
+    SRV.BRUM_BRUM_ATTIVO = False
+    try:
+        come(301)
+        prova("leva spenta: chi ha il pacco in mano entra ancora", True,
+              esegui(SRV.brum_stato)["ok"])
+        come(111)
+        ev = firma(111, SRV.KIND_BRUM_CHIAVE,
+                   [["brum", "chiave"], ["tg", "111"]])
+        prova("leva spenta: chi compra fa ancora la chiave per il ritiro",
+              pub_di(111),
+              esegui(SRV.brum_chiave, None, corpo={"evento": ev})["chiave"])
+        come(999)
+        prova("leva spenta: chi non c'entra resta fuori (anche un moderatore)", 404,
+              rifiuto(SRV.brum_stato)[0])
+        prova("la ronda gira anche a leva spenta", False,
+              "BRUM_BRUM_ATTIVO" in __import__("inspect").getsource(
+                  SRV._orologio_brum))
+        # un pacco non ancora uscito di casa non cerca strade nuove
+        oid2 = nuovo_ordine()
+        con = SRV.db()
+        con.execute("INSERT INTO brum_pacchi(ordine_id, codice, venditore_id, "
+                    "compratore_id, da_comune, a_comune, premio_sats, "
+                    "valore_sats, stato) VALUES(?, 'BRUM-LEVB-0222', 222, 111, "
+                    "'Verona (VR)', 'Bologna (BO)', 5000, 100000, 'cerca')",
+                    (oid2,))
+        pacco = con.execute("SELECT * FROM brum_pacchi WHERE ordine_id=?",
+                            (oid2,)).fetchone()
+        SRV._brum_pianifica(con, pacco)
+        con.commit()
+        prova("leva spenta: il pacco non partito e' fermo, nessuna proposta",
+              ("fermo", 0),
+              (con.execute("SELECT stato FROM brum_pacchi WHERE id=?",
+                           (pacco["id"],)).fetchone()["stato"],
+               con.execute("SELECT COUNT(*) AS n FROM brum_salti WHERE "
+                           "pacco_id=?", (pacco["id"],)).fetchone()["n"]))
+        con.close()
+    finally:
+        SRV.BRUM_BRUM_ATTIVO = True
+
+    # 3) CHI DOVEVA PRENDERE IL PACCO NON VIENE
+    oid, p, s1, s2 = _due_salti("BRUM-MANC-0222", consegna_fa_min=45)
+    DETTI.clear()
+    ADMIN.clear()
+    asyncio.run(SRV._brum_ronda())
+    a, b = (riga("SELECT * FROM brum_salti WHERE id=?", x) for x in (s1, s2))
+    prova("chi non viene: il suo salto cade, la sua cauzione torna",
+          ("scaduto", True), (b["stato"], b["cauz_rid"] > 0))
+    prova("...chi ha il pacco lo tiene, con le ore in piu'",
+          ("in_mano", True, True, "in_viaggio"),
+          (a["stato"], a["scade_il"] > time.time() + 70 * 3600,
+           a["prorogato_il"] > 0,
+           riga("SELECT stato FROM brum_pacchi WHERE id=?", p)["stato"]))
+    prova("...e lo sa", True, any(chi == 304 and "non si è presentato" in t
+                                  for chi, t in DETTI))
+    prova("...l'ordine non va in disputa", "shipped",
+          riga("SELECT stato FROM ordini WHERE id=?", oid)["stato"])
+    # la seconda volta si va per la strada di sempre
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE id=?",
+                (int(time.time()) - (SRV.BRUM_ORE_GRAZIA + 1) * 3600, s1))
+    # un altro driver garantito, e un altro «Consegno» a vuoto
+    con.execute("UPDATE brum_salti SET stato='annullato' WHERE pacco_id=? "
+                "AND n>1 AND stato IN ('proposto','accettato','garantito')",
+                (p,))
+    con.execute("INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, "
+                "da_comune, a_comune, stato, consegna_chiesta_il) VALUES(?, "
+                "9, 'driver', 303, 'Bologna (BO)', 'Roma (RM)', 'garantito', "
+                "?)", (p, int(time.time()) - 3600))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._brum_ronda())
+    prova("una proroga sola: la seconda volta il pacco e' perso", "perso",
+          riga("SELECT stato FROM brum_salti WHERE id=?", s1)["stato"])
+    # controprove: niente «Consegno», o un codice ancora buono
+    for cod, fa, nome in (("BRUM-MANN-0222", None, "senza «Consegno»"),
+                          ("BRUM-MANF-0222", 5, "col codice ancora buono")):
+        oid, p, s1, s2 = _due_salti(cod, consegna_fa_min=fa)
+        DETTI.clear()
+        asyncio.run(SRV._brum_ronda())
+        prova(f"{nome}: niente proroga, il ritardo di sempre",
+              ("garantito", 0, True),
+              (riga("SELECT stato FROM brum_salti WHERE id=?", s2)["stato"],
+               riga("SELECT prorogato_il FROM brum_salti WHERE id=?",
+                    s1)["prorogato_il"],
+               any(chi == 304 and "in ritardo" in t for chi, t in DETTI)))
+    # all'ultima tappa chi ha comprato non firma il ritiro
+    oid, p, sid = _in_viaggio("BRUM-ULTI-0222", driver=303)
+    con = SRV.db()
+    adesso = int(time.time())
+    con.execute("UPDATE brum_salti SET scade_il=?, preso_il=? WHERE id=?",
+                (adesso - 60, adesso - 99 * 3600, sid))
+    con.execute("UPDATE brum_pacchi SET sfida='XYZ234', sfida_il=? WHERE id=?",
+                (adesso - 3600, p))
+    con.commit()
+    con.close()
+    ADMIN.clear()
+    asyncio.run(SRV._brum_ronda())
+    prova("ultima tappa, chi compra non ritira: ore in piu' e moderatori",
+          ("in_mano", True, True),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", sid)["stato"],
+           riga("SELECT prorogato_il FROM brum_salti WHERE id=?",
+                sid)["prorogato_il"] > 0,
+           any("non ha firmato il ritiro" in t for t in ADMIN)))
+
+    # 3b) CHI HA IL PACCO SA QUANDO IL PROSSIMO E' PRONTO
+    oid, p, s1, s2 = _due_salti("BRUM-PRON-0222")
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET stato='accettato', cauz_pagata_il=0, "
+                "scade_il=? WHERE id=?", (int(time.time()) + 3600, s2))
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE id=?",
+                (int(time.time()) + 3600, s1))
+    con.commit()
+    con.close()
+    FATTURE_PAGATE.add("cauzmancBRUM-PRON-0222")
+    DETTI.clear()
+    avvisi = asyncio.run(SRV._brum_guarda_cauzione(s2))
+    con = SRV.db()
+    pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?", (p,)).fetchone()
+    ancora = SRV._brum_avvisa_pronto(con, pacco, int(time.time()))
+    con.close()
+    prova("il prossimo e' garantito: chi ha il pacco lo sa, una volta",
+          (1, []), (sum(1 for x in avvisi if x[0] == 304
+                        and "è pronto" in x[1]), ancora))
+
+    # 1b) una strada ridisegnata che ripassa dallo stesso punto non
+    #     riavvisa il titolare
+    oid, p, sid = _in_viaggio("BRUM-PUNT-0222", driver=302)
+    con = SRV.db()
+    adesso = int(time.time())
+    for st, avv in (("annullato", adesso - 600), ("garantito", 0)):
+        con.execute("INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, "
+                    "punto, da_comune, a_comune, stato, avvisato_il) VALUES"
+                    "(?, 2, 'punto', 400, 'da-gino', 'Roma (RM)', 'Roma (RM)', "
+                    "?, ?)", (p, st, avv))
+    pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?", (p,)).fetchone()
+    prima = SRV._brum_avvisa_punti(con, pacco, adesso)
+    con.execute("UPDATE brum_salti SET avvisato_il=0 WHERE pacco_id=? AND "
+                "tipo='punto'", (p,))
+    dopo = SRV._brum_avvisa_punti(con, pacco, adesso)
+    con.rollback()
+    con.close()
+    prova("il punto gia' avvisato per quel pacco non si riavvisa; mai "
+          "avvisato si'", (0, 1), (len(prima), len(dopo)))
+
+    # 4) LA CANCELLAZIONE DELL'ACCOUNT
+    oid, p, s1, s2 = _due_salti("BRUM-CANC-0222", prima=305, dopo=306)
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE id=?",
+                (int(time.time()) + 3600, s1))
+    con.commit()
+    imp = SRV._impegni_cancellazione(con, 305)
+    prova("col pacco in mano non si cancella l'account", True,
+          any("affidato a te" in v for v in imp))
+    con.execute("UPDATE brum_salti SET stato='perso' WHERE id=?", (s1,))
+    con.commit()
+    prova("con la cauzione ferma di un pacco perso nemmeno", True,
+          any("decisione dei moderatori" in v
+              for v in SRV._impegni_cancellazione(con, 305)))
+    con.execute("UPDATE brum_salti SET stato='consegnato', cauz_rid=9 "
+                "WHERE id=?", (s1,))
+    con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, registrato) "
+                "VALUES(305, 'Elio', 1)")
+    con.execute("INSERT INTO brum_chiavi(tg_id, pubkey, creato) "
+                "VALUES(305, ?, 1)", ("e5" * 32,))
+    con.execute("INSERT INTO brum_tratte(tg_id, da_comune, a_comune, attiva) "
+                "VALUES(305, 'Verona (VR)', 'Bologna (BO)', 1)")
+    con.commit()
+    prova("a pacco consegnato nessun impegno di ₿rum", False,
+          any("₿rum" in v for v in SRV._impegni_cancellazione(con, 305)))
+    con.close()
+    esito = SRV.esegui_cancellazione(305)
+    prova("cancellato: via la chiave e le tratte, il salto passa al fantasma",
+          (None, None, esito["fantasma"]),
+          (riga("SELECT 1 FROM brum_chiavi WHERE tg_id=305"),
+           riga("SELECT 1 FROM brum_tratte WHERE tg_id=305"),
+           riga("SELECT driver_id FROM brum_salti WHERE id=?", s1)["driver_id"]))
+
+
 def punto():
     """Il Punto di Barattolo con lo stesso protocollo"""
     SRV._PUNTI = None
@@ -944,6 +1184,7 @@ def punto():
     r = esegui(SRV.brum_strada, oid, None,
                corpo={"parto_da": "Verona", "crea": True})
     codice = r["codice"]
+    DETTI.clear()
     pid = riga("SELECT id FROM brum_pacchi WHERE codice=?", codice)["id"]
     catena = tutte("SELECT * FROM brum_salti WHERE pacco_id=? AND stato IN "
                    "('proposto','garantito') ORDER BY n", pid)
@@ -958,6 +1199,8 @@ def punto():
         esegui(SRV.brum_cauzione, s["id"])
     prova("pronto a partire", "partenza",
           riga("SELECT stato FROM brum_pacchi WHERE id=?", pid)["stato"])
+    prova("il titolare del punto lo sa, una volta", 1,
+          sum(1 for chi, t in DETTI if chi == 400 and "passerà dal tuo punto" in t))
     chi = 222
     for s in catena:
         r = _consegno(chi, s["n"], codice)
@@ -1037,8 +1280,8 @@ def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, tratte, strada_e_cauzioni, il_no,
-              passaggi, ritiro, rilascio, ronda, revisione, punto, fusione,
-              libro_mastro):
+              passaggi, ritiro, rilascio, ronda, revisione, punto, quattro,
+              fusione, libro_mastro):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

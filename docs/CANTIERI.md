@@ -101375,3 +101375,65 @@ dentro Telegram o senza mouse. Provato: giro mirato (tutorial, sezione_link,
 tutorial_sezioni, solo_moderatori, categorie, effetti_ridotti, profilo_sezioni) 238/0,
 schermate a 390 e 1160 nei due temi. Aperto: «Esplora per categorie al centro» (chiesto
 ad Andrea come).
+
+LE QUATTRO FALLE CURATE (14 dic 2026, il coordinatore: «i problemi non
+si rimandano»; i cinque testi nuovi approvati da Andrea alle 09:05,
+«Sì, va bene»). Le quattro NOTATE della voce «LE QUATTRO FALLE DELLA
+REVISIONE». 1) IL TITOLARE DEL PUNTO: entrava nella strada col suo
+salto gia' 'garantito', senza saperlo e magari senza la chiave ₿rum —
+e senza chiave non poteva firmare la presa: il driver arrivava e il
+pacco restava in mano sua. Ora `_brum_titolare` (titolare_punto + la
+chiave) e' il solo giudice: lo usano `_brum_hub`, il punto d'arrivo di
+`_brum_pianifica` e l'anteprima di `brum_strada` (un punto d'arrivo
+senza chi firma = nessuna strada, il testo di sempre). E
+`_brum_avvisa_punti` gli dice «🏪 un pacco passerà dal tuo punto»
+quando la strada e' fatta (`_brum_controlla_partenza`) o ridisegnata in
+viaggio, UNA volta per pacco e punto (colonna nuova `avvisato_il`):
+avvisarlo alla proposta era sbagliato, la strada puo' ancora cadere.
+2) LA LEVA SPENTA: il pannello prometteva «i pacchi già in viaggio si
+seguono e si ritirano lo stesso», ma `_brum_dentro`, `brum_chiave` e
+l'orologio della ronda si chiudevano tutti: driver, chi vende e chi
+compra restavano fuori col pacco a meta' strada, e la ronda (ritardi,
+cauzioni, perso) si fermava. Ora `_brum_dentro` lascia passare chi ha un
+salto vivo e chi vende o compra un pacco non chiuso, `brum_chiave` lo
+segue (chi compra deve poter fare la chiave per il ritiro), la ronda
+gira sempre, e /api/me da' `brum_porta` (la voce nel Profilo anche a chi
+non e' ammesso ma ha un pacco in corso). Le rotte nuove restano chiuse
+(`brum_ammesso`): un pacco NON partito, a leva spenta, non cerca strade
+(ne' ponti) ed e' 'fermo' col testo di sempre. 3) CHI NON SI PRESENTA:
+un driver garantito che non veniva al passaggio lasciava a chi aveva il
+pacco il ritardo e poi il «perso» — cauzione ferma, ordine in disputa,
+«pacco perso» a chi compra — per colpa di un altro. Ora
+`_brum_mancato`, nella ronda allo scadere del tempo: se chi ha il pacco
+ha premuto «Consegno» e quel codice e' SCADUTO senza essere usato
+(`consegna_chiesta_il` dopo la presa e prima di adesso meno
+BRUM_MINUTI_CODICE: un «Consegno» di cinque minuti fa non condanna
+nessuno), il salto dopo cade 'scaduto' (la sua cauzione torna: il pacco
+non l'ha mai avuto), la strada si ridisegna da li' e chi ha il pacco ha
+BRUM_ORE_TRATTA ore in piu' e l'avviso «non si è presentato». Se dopo
+c'e' un punto, o all'ultima tappa chi compra non firma il ritiro (sfida
+scaduta), le ore in piu' e i moderatori. UNA VOLTA PER SALTO
+(`prorogato_il`, colonna nuova, guardata due volte: nella ronda e nel
+CAS dell'update): «Consegno» e' un tasto, non la prova che si sono
+visti, e chi mente compra al piu' 72 ore e costa al prossimo solo il
+lavoro, non la cauzione. Strada scartata: dare la cauzione del driver
+assente a chi aveva il pacco (chi dei due mente non si sa). Con la cura
+e' nata anche la promessa mancante di «Consegno» («ti avvisiamo appena
+è pronto»): `_brum_avvisa_pronto`, in `_brum_guarda_cauzione`, avvisa
+chi ha il pacco quando il driver dopo diventa garantito, una volta
+(`avvisato_il`, CAS). 4) LA CANCELLAZIONE: `brum_chiavi` e `brum_tratte`
+in CANCELLA_TOGLI (le tratte sul relay sono firmate dalla SUA chiave:
+Barattolo non le ritira, come gli annunci con `nostr_autore`),
+`brum_pacchi` (venditore, compratore) e `brum_salti` (driver) in
+CANCELLA_ANONIMIZZA; `_impegni_cancellazione` ferma chi ha un salto
+accettato/garantito/in mano e chi ha la cauzione ferma di un perso (le
+due righe approvate). Un salto solo «proposto» non ferma: passa al
+fantasma e scade da solo. Collaudo ₿rum 146 verdi (sezione «quattro»,
+piu' l'avviso una volta nella sezione del punto); cancellazione 40
+verdi. Controprove rosse: chiave del titolare non guardata, `_brum_dentro`
+chiuso a leva spenta, strada cercata a leva spenta, `_brum_mancato`
+spento, codice ancora buono contato, «pronto» senza CAS, punti senza
+`avvisato_il`, impegni, TOGLI. Le due cinture della proroga tolte una
+alla volta restano verdi, insieme rosse. Restano NOTATI dalla voce di
+prima: statistiche del negozio con la spedizione dei driver; rimborso
+deciso col pacco in mano a un driver onesto.

@@ -25933,6 +25933,7 @@ let myOnchain = false;
 let myCarrelloOnchain = false;  // il carrello di un negozio anche on-chain (9 dic 2026, carrello-onchain), da /api/me
 let myBitpost = false;      // le gift card di Bitpost (20 nov 2026)
 let myBrum = false;         // ₿rum ₿rum, le spedizioni a tappe (13 dic 2026)
+let myBrumPorta = false;    // ...e la porta del driver, anche per chi ha solo un pacco in corso (14 dic)
 /* (20 nov 2026) chi vede la casella «🔑 Abbonamento al mio canale» */
 let myAbboCanale = false;
 /* LA FOTO DOPPIA (9 dic 2026, cantiere foto-doppia): ho il bollino? e il
@@ -152716,7 +152717,7 @@ async function brumAssicuraChiave(chiaveServer){
 
 function vestiBrum(){
   const v = el('vocBrum');
-  if (v) v.style.display = myBrum && !DEMO && !VETRINA ? '' : 'none';
+  if (v) v.style.display = (myBrum || myBrumPorta) && !DEMO && !VETRINA ? '' : 'none';
 }
 
 /* `brum_<salto>` dalla notifica di Telegram: la pagina del driver */
@@ -153500,6 +153501,7 @@ async function avvia(){
     myOnchain = !!me.onchain;
     myBitpost = !!me.bitpost;
     myBrum = me.brum === true;
+    myBrumPorta = me.brum_porta === true;
     vestiBrum();
     vestiSezSeg();
     myAbboCanale = !!me.abbonamento_canale;
