@@ -40884,8 +40884,17 @@ let qtaScelta = 1;
    come massimo scelta-compratore deve passare da qui, o i due mondi
    (prodotto/servizio) divergerebbero al primo posto dimenticato. */
 const LIMITE_LIBERO_SERVIZIO = 999999;   // gemello di MAX_QUANTITA_ANNUNCIO
+/* LA CASA SENZA CALENDARIO (14 dic 2026, Andrea: «che cosa c'entra quel
+   messaggio prestazione se l'annuncio è una casa?»): una casa pubblicata
+   come servizio prima delle prenotazioni a notti. Si compra ancora come
+   allora, ma senza durata, quantita', carrello ne' offerta, e col suo
+   testo del soggiorno al posto di quello della prestazione. */
+function casaSenzaNotti(l){
+  return !!l && l.cat === BNB_CAT && l.consegna === 'servizio' && !(l.bnbNottiMin > 0);
+}
 function qtaMassimaAnnuncio(l){
   if (l.abbonamento) return 1;   /* un mese per acquisto (20 nov 2026) */
+  if ((typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) return 1;
   if (l.consegna === 'servizio')
     return l.servizioLimiteOrdine > 0 ? l.servizioLimiteOrdine : LIMITE_LIBERO_SERVIZIO;
   return l.quantita || 1;
@@ -41096,7 +41105,8 @@ function pilloleModalita(l){
      compratore non poteva sapere — dove e quanto dura. La trust-note
      due righe piu' giu' racconta il patto; questa dice il fatto. */
   if (l.consegna==='servizio') {
-    const d = durataTesto(l.durataMin);
+    /* la casa senza calendario non ha una durata (14 dic 2026) */
+    const d = (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) ? '' : durataTesto(l.durataMin);
     /* DOVE e' facoltativo (ago 2026): non dichiarato = «Su
        appuntamento», mai un «In videoconferenza» inventato */
     p.push(`<span class="pill">📅 ${l.servDove === 'presenza'
@@ -43276,7 +43286,7 @@ function aggiornaBarraCompra(view){
   el('barraCompra').classList.toggle('con-qta', !l.prestito && qtaMassimaAnnuncio(l) > 1);
   /* con un accordo stretto l'offerta non si rifa': come in pagina; e un
      libro in prestito non si tratta (Prestolo, 13 dic 2026) */
-  el('bcOfferta').style.display = (offertaAccettataPer(l.id) || l.prestito) ? 'none' : '';
+  el('bcOfferta').style.display = (offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : '';
   el('bcOfferta').innerHTML = etichettaOfferta(l);
 }
 
@@ -43476,7 +43486,7 @@ async function sezioneAltriOggetti(l){
   /* il filo di luce della cassa consiglia il carrello solo qui (9 dic 2026) */
   carrelloAltriDi = promoOk && altri.length && !VETRINA && !DEMO ? l.id : 0;
   /* (13 dic 2026, prestolo) un libro in prestito si prende da solo */
-  if (posto && promoOk && !l.prestito)
+  if (posto && promoOk && !l.prestito && !(typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)))
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
   armaViste();
 }
@@ -43490,7 +43500,7 @@ async function sezioneAltriOggetti(l){
    niente ferie, e la spedizione (con piu' negozi si spedisce e basta). */
 function tastoCarrelloArticoloSolo(l){
   if (VETRINA || DEMO || !myCarrelloPiuNegozi) return;
-  if (astaE(l) || inFerie(l) || l.prestito || !stradeFisiche(l).includes('spedizione')) return;
+  if (astaE(l) || inFerie(l) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) || !stradeFisiche(l).includes('spedizione')) return;
   const posto = el('escrowCarrello');
   if (posto && !posto.innerHTML)
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
@@ -48674,7 +48684,8 @@ function openDetail(id){
              <div class="trust-note"><span>I tuoi sats restano nel <b>deposito di garanzia</b> finché non confermi di aver ricevuto <span class="fine-frase">l'oggetto. <button type="button" class="scopri-link" onclick="apriSicurezza()">Scopri di più</button></span></span></div>
              ${offAcc ? `<div class="trust-note">🤝 <span><b>Offerta accettata:</b> l'articolo per te costa <b>${cifraAccordo(offAcc)}</b>${offAcc.quantita > 1 ? ` — l'accordo è per ${fmt(offAcc.quantita)} pezzi` : ''} — completa il pagamento prima che l'accordo scada.</span></div>` : ''}
              ${notaPremioScheda(l)}
-             ${stradeConsegna(l).includes('servizio') ? `<div class="trust-note" id="notaServizio">📅 <span><b>Prestazione:</b> dopo il pagamento il venditore propone giorno e ora, e tu confermi — finché non confermi non parte nessun conto alla rovescia. I sats restano nel deposito di garanzia e <b>non si muovono da soli</b>: si sbloccano quando confermi tu che la prestazione c'è stata. ⚠️ Barattolo non può sapere se c'è stata davvero: se finite in disputa, un moderatore guarda se le <b>condizioni</b> c'erano — appuntamento concordato, collegamento lasciato in tempo.</span></div>` : ''}
+             ${stradeConsegna(l).includes('servizio') && !casaSenzaNotti(l) ? `<div class="trust-note" id="notaServizio">📅 <span><b>Prestazione:</b> dopo il pagamento il venditore propone giorno e ora, e tu confermi — finché non confermi non parte nessun conto alla rovescia. I sats restano nel deposito di garanzia e <b>non si muovono da soli</b>: si sbloccano quando confermi tu che la prestazione c'è stata. ⚠️ Barattolo non può sapere se c'è stata davvero: se finite in disputa, un moderatore guarda se le <b>condizioni</b> c'erano — appuntamento concordato, collegamento lasciato in tempo.</span></div>`
+               : casaSenzaNotti(l) ? `<div class="trust-note" id="notaServizio">🏡 <span><b>Soggiorno:</b> dopo il pagamento vi accordate in chat su date e arrivo. I sats restano nel deposito di garanzia e arrivano a chi affitta solo quando confermi che il soggiorno c'è stato.</span></div>` : ''}
              ${/* L'AVVISO DEL RECUPERO WALLET (ago 2026, decisione di
                    Andrea): un AVVISO a chi COMPRA, mai un blocco a chi
                    vende. E' la truffa piu' diffusa del bitcoin, e chi
@@ -48719,7 +48730,7 @@ function openDetail(id){
                 vanno dritti a chi vende, che conferma dal bot */
              (l.abbonamento && l.abbonamentoSatispay)
              ? `<button class="btn ghost" id="tastoSatispay" onclick="apriSatispay(${l.id})">${etichettaSatispay(l)}</button>` : ''}
-           ${(offAcc || l.prestito) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
+           ${(offAcc || l.prestito || casaSenzaNotti(l)) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
       <!-- Il gemello del moderatore: fa la stessa cosa di «Elimina
            l'annuncio» su un annuncio altrui, quindi porta lo stesso
            vestito. I due non si vedono MAI insieme (uno e' del

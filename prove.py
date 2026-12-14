@@ -53775,7 +53775,8 @@ def prove_promesse_badge():
     prova("«🛒 Aggiungi al carrello» non sta piu' nel cassetto", 0,
           _tpl.count("Aggiungi al carrello"))
     prova("...ma sotto Acquista, nel posto #escrowCarrello, solo se il carrello esiste (e mai su un prestito)", True,
-          "if (posto && promoOk && !l.prestito)" in _ao
+          # (14 dic 2026) ...e mai su una casa senza calendario
+          "if (posto && promoOk && !l.prestito && !(typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)))" in _ao
           and "onclick=\"apriPacco()\">🛒 Aggiungi al carrello</button>" in _ao
           and mini.index('<div id="escrowCarrello"></div>')
               > mini.index('<button class="btn orange acquista-cta" onclick="compraDaBarra()">'))
@@ -223137,6 +223138,17 @@ def prove_premio_da_vendi():
            'onclick="fattoChiusiVendi()">✓ Fatto</button>' in mini,
            "bnb_subito: !!bnb_subito," in _cp and "...(bnb_chiusi ? {bnb_chiusi} : {})" in _cp,
            "...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {})" in mini))
+    # (14 dic 2026, Andrea: «cosa c'entra quel messaggio prestazione se
+    # l'annuncio è una casa?») la casa senza calendario: niente durata,
+    # quantita', carrello ne' offerta, e il testo del soggiorno
+    _qm = pezzo_js(mini, "function qtaMassimaAnnuncio(l){", "\n}\n")
+    prova("la casa senza calendario: soggiorno al posto della prestazione, "
+          "un pezzo, niente offerta ne' carrello", (True, True, True, True, True),
+          ("if ((typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) return 1;" in _qm,
+           "${casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">🏡 <span><b>Soggiorno:</b>" in mini,
+           "(offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : ''" in mini,
+           "if (posto && promoOk && !l.prestito && !(typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)))" in mini,
+           "const d = (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) ? '' : durataTesto(l.durataMin);" in mini))
     prova("dopo una casa pubblicata il prossimo annuncio non nasce servizio", True,
           "if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';" in _pub
           and _pub.index("if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';")

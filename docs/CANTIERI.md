@@ -101951,6 +101951,13 @@ sceglie la CASA AL MARE (bianca, persiane azzurre, bouganville, limone). Bordo t
 Collaudo prenotazioni sezione 16 (nascono con la casa, lista storta = no senza mezzo annuncio,
 modifica che non ne parla / che le manda / storta, solo moderatori); controprove 3, 1 e 1 rosse.
 Giro vero nel browser: moderatore, 3 notti chiuse dal modulo, pubblica → `bnb_chiusi` scritto.
+LA CASA SENZA CALENDARIO (14 dic sera). Andrea, sulla casa di Viola a Sanremo (servizio di
+prima delle prenotazioni, 10.000 minuti): «che cosa c'entra quel messaggio prestazione se
+l'annuncio è una casa?». `casaSenzaNotti(l)` = categoria delle case, servizio, niente notti: la
+pillola perde la durata, `qtaMassimaAnnuncio` dice 1 (niente stepper), via offerta (barra e
+pagina) e carrello, e la nota «📅 Prestazione» diventa «🏡 Soggiorno: …» (testo approvato da
+Andrea 14 dic 20:44). Solo il client: il server la tratta come prima (un servizio). Resta «finché
+non confermi di aver ricevuto l'oggetto» nella prima riga del recinto, comune a tutti.
 
 
 ## I video di YouTube della descrizione si guardano dentro (14 dic 2026, cantiere video-youtube; AndreAI: «i link di youtube inseriti nella descrizione devono essere embedded e quindi essere visti direttamente dentro barattolo»)
