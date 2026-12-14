@@ -2588,10 +2588,11 @@
     box-shadow:inset 1px 1px 0 rgba(247,147,26,.35),inset -1px 0 0 rgba(247,147,26,.35),0 -6px 12px rgba(0,0,0,.18)}
   /* LA FASCIA DI $₿ARATTO SCENDE FINO AL FOGLIO (Andrea 14 dic: «si interrompe a metà, il
      colore deve scendere giù fino in fondo»): sotto la fascia ci sono le linguette, e la
-     fascia si allunga quanto loro, cosi' il suo colore arriva fino al bordo del foglio */
-  #sbHome:has(+ .sez-ling:not([style*="none"])){padding-bottom:52px}
+     fascia si allunga quanto loro e ancora un po' sotto il foglio, cosi' il suo colore arriva
+     anche dietro gli angoli tondi (Andrea: «occhio il colore dietro sbaratto») */
+  #sbHome:has(+ .sez-ling:not([style*="none"])){padding-bottom:80px}
   #sbHome:not([style*="none"]) + .sez-ling{margin-top:-30px}
-  #sbHome:not([style*="none"]):has(+ .sez-ling:not([style*="none"])) + .sez-ling{margin-top:-45px}
+  #sbHome:not([style*="none"]):has(+ .sez-ling:not([style*="none"])) + .sez-ling{margin-top:-73px}
   /* DA PC LE LINGUETTE RESPIRANO (Andrea 14 dic: «troppo ravvicinate») */
   @media (min-width:768px){
     .sez-ling{gap:12px;padding:0 22px 0 26px}
