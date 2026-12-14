@@ -63359,8 +63359,8 @@ def prove_strisce_web():
     _largo = mini[mini.index("==================== LO SCHERMO LARGO"):
                   mini.index("</style>", mini.index("LO SCHERMO LARGO"))]
     for _soglia, _larga in ((1280, 680), (1440, 760)):
-        _tm = ("@media (min-width:%dpx) and (hover:hover) and (pointer:fine){\n"
-               "    html.fuori-telegram .scoprire-card{width:%dpx}" % (_soglia, _larga))
+        _tm = ("@media (min-width:%dpx) and (hover:hover) and (pointer:fine),(min-width:%dpx) and (any-pointer:none){\n"
+               "    html.fuori-telegram .scoprire-card{width:%dpx}" % (_soglia, _soglia, _larga))
         prova("da %d le card di Da scoprire sono %d" % (_soglia, _larga),
               True, _tm in _largo)
         if _tm not in _largo:
@@ -167928,7 +167928,10 @@ def prove_schermo_largo():
     # le @media: ognuna col mouse, e le loro soglie
     medie = re.findall(r"@media ([^{]+)\{", blocco)
     prova("...ha le sue @media (almeno dieci soglie)", True, len(medie) >= 10)
-    senza_mouse = [m for m in medie if "(hover:hover) and (pointer:fine)" not in m]
+    # (14 dic 2026) ogni pezzo chiede il mouse, oppure NESSUN puntatore (any-pointer:none:
+    # il Chrome del PC di Andrea, col mouse attaccato, non ne vedeva); il dito mai
+    senza_mouse = [m for m in medie if not all("(hover:hover) and (pointer:fine)" in x
+                                               or "(any-pointer:none)" in x for x in m.split(","))]
     prova("OGNI @media del blocco chiede il mouse: telefoni, tablet e APK "
           "(a dito) non le vedono mai", [], senza_mouse)
 
@@ -168224,7 +168227,7 @@ def prove_girato_sempre_telefono():
                 # col mouse (`pointer:fine`, `hover:hover`) il telefono
                 # non c'e' gia': a dito non passa
                 if not all("(min-height:501px)" in x or "(pointer:fine)" in x
-                           or "(hover:hover)" in x for x in pezzi):
+                           or "(hover:hover)" in x or "(any-pointer:none)" in x for x in pezzi):
                     male.append(q)
             elif re.search(r"\(max-width:(767|767\.98|899)px\)", q) \
                     and "pointer:fine" not in q and "hover:hover" not in q:
@@ -168336,7 +168339,7 @@ def prove_info_p2p_computer():
            0 <= css.find("/* ==================== LO SCHERMO LARGO (16 ott 2026)") < i))
     blocco = css[i:css.index("\n  }\n", i)] if i >= 0 else ""
     prova("...col mouse e da 1024", True,
-          "@media (min-width:1024px) and (hover:hover) and (pointer:fine){" in blocco)
+          "@media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){" in blocco)
     nudo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
     regole = [r.strip() for r in re.findall(r"([^{}]+)\{", nudo) if "@media" not in r]
     prova("...e ogni regola porta html.fuori-telegram (la Mini App non lo vede)",
@@ -217527,7 +217530,7 @@ def prove_chat_mercatino():
     # da 1280 px col mouse la chat sta a destra, in vista, e il «💬 Chat ↓»
     # si nasconde — nell'ordine e nello scambio, mai sul telefono, e senza
     # `:has()` (la classe `con-chatsc` la mette il telefono)
-    i_l = mini.index("@media (min-width:1280px) and (hover:hover) and (pointer:fine){")
+    i_l = mini.index("@media (min-width:1280px) and (hover:hover) and (pointer:fine),(min-width:1280px) and (any-pointer:none){")
     largo = mini[i_l:mini.index("@media (min-width:1600px)", i_l)]
     regola = ("html.fuori-telegram #orderContent>.detail-body.con-chatsc>.chatsc-richiamo,\n"
               "    html.fuori-telegram #p2pOrdineCorpo.con-chatsc>.chatsc-richiamo{display:none}")
@@ -257036,7 +257039,7 @@ def prove_occasioni_a_fianco():
     # senza :has non resta un segnaposto vuoto
     prova("...dentro @supports :has e il blocco del mouse da 1024", True,
           "@supports selector(:has(a)){\n    @media (min-width:1024px) and "
-          "(hover:hover) and (pointer:fine){" in blk)
+          "(hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){" in blk)
     # ogni selettore del blocco comincia da html.fuori-telegram: la Mini
     # App (anche Telegram Desktop) resta com'e'
     sel = [r.strip() for r in re.findall(r"\n\s+(html[^{]*|#[^{]*|\.[^{]*)\{",
@@ -257103,7 +257106,7 @@ def prove_occasioni_a_fianco():
           - mini.index('<div class="occ-banner" id="occasioniBanner"') < 120)
     # (2) il biglietto P2P
     j = mini.index("html.fuori-telegram .p2p-vt-fila .card{\n      flex:0 0 calc(")
-    d768 = mini.rfind("@media (min-width:768px) and (hover:hover) and (pointer:fine){", 0, j)
+    d768 = mini.rfind("@media (min-width:768px) and (hover:hover) and (pointer:fine),(min-width:768px) and (any-pointer:none){", 0, j)
     pezzo = mini[d768:mini.index("\n  }\n", j)]
     prova("il biglietto P2P cresce con lo zoom, nel blocco desktop da 768", True,
           "html.fuori-telegram .p2p-vt-fila .card.p2p-vt-bigl > *{zoom:var(--p2p-k,1)}"

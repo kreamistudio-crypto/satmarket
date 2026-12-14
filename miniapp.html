@@ -2303,7 +2303,10 @@
   #sbHome{position:relative;overflow:hidden;margin:-12px 0 0;padding:10px var(--pad) 38px;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;isolation:isolate;-webkit-tap-highlight-color:transparent}
   #evidenzaSez[style*="none"] + #sbHome{margin-top:0}
-  #sbHome:not([style*="none"]) + #foglioMerc{margin-top:-26px;position:relative;z-index:1}
+  /* fra la fascia e il foglio c'e' sempre #sezLing (anche nascosta): chi non ha le linguette
+     aggancia il foglio alla fascia passando sopra di lei (revisione promozione 14 dic) */
+  #sbHome:not([style*="none"]) + #foglioMerc,
+  html:not(.con-ling) #sbHome:not([style*="none"]) + .sez-ling + #foglioMerc{margin-top:-26px;position:relative;z-index:1}
   /* PIU' PICCOLO IN TUTTO (9 dic 2026 sera, Andrea dal telefono in
      produzione: «fammelo più piccolo il tasto è troppo grosso. Non devi
      renderlo più stretto ma proprio più piccolo in generale»; fra le
@@ -2562,7 +2565,7 @@
   .sez-ling::-webkit-scrollbar{display:none}
   /* con le linguette il foglio ha gli angoli DRITTI, a destra e a sinistra (Andrea 14 dic: «dato
      che ci sono le linguette, non ha più senso fare i bordi arrotondati… meglio una linea dritta») */
-  .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2;border-radius:0}
+  html.con-ling .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2;border-radius:0}
   .sez-nuovo{position:absolute;top:6px;right:5px;width:8px;height:8px;border-radius:50%;background:#F7931A;
     box-shadow:0 0 0 2px #EADCC0}
   html[data-tema=scuro] .sez-nuovo{box-shadow:0 0 0 2px #3a2f20}
@@ -6058,7 +6061,7 @@
     padding:10px 12px;font:inherit;color:var(--ink);cursor:pointer}
   .gb-ven .gb-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
     background:var(--sats-soft);font-size:18px}
-  .gb-ven small{display:block;color:var(--muted);font-size:12.5px;font-weight:600}
+  .gb-ven small{display:block;color:var(--muted);font-size:13px;font-weight:600}
   .gb-ven .gb-pct{font-weight:800;white-space:nowrap}
   .gb-ven:first-child{border-color:var(--sats)}
   .gb-chiedi{margin-top:12px}
@@ -18572,7 +18575,11 @@
         anche su Telegram Desktop a finestra larga, NON cambia niente.
      2) `(hover:hover) and (pointer:fine)` — un mouse o un touchpad:
         telefoni, tablet (anche in orizzontale) e l'APK sono a dito e
-        restano quelli di prima.
+        restano quelli di prima. OPPURE `(any-pointer:none)`, nessun
+        puntatore del tutto (14 dic 2026: il Chrome di Andrea sul PC,
+        col mouse attaccato, rispondeva hover:none e pointer:none e la
+        pagina tornava alla colonna da 1160). Un telefono o un tablet
+        hanno il dito, `any-pointer:coarse`, e qui non entrano.
      3) la larghezza, soglia per soglia.
      I blocchi DESKTOP (≥768) e DESKTOP LARGO (≥1024) di sopra restano
      com'erano: valgono ancora per Telegram Desktop e per i tablet, e le
@@ -18586,11 +18593,11 @@
      L'impaginazione resta quella del telefono, ma senza il tetto dei
      520: la pagina e le barre riempiono la finestra, e da 600 la
      griglia passa a tre colonne (la fila «Scambi P2P» la segue). */
-  @media (max-width:767.98px) and (hover:hover) and (pointer:fine){
+  @media (max-width:767.98px) and (hover:hover) and (pointer:fine),(max-width:767.98px) and (any-pointer:none){
     html.fuori-telegram #app,html.fuori-telegram nav,
     html.fuori-telegram #barraPacco,html.fuori-telegram #barraCompra{max-width:none}
   }
-  @media (min-width:600px) and (max-width:767.98px) and (hover:hover) and (pointer:fine){
+  @media (min-width:600px) and (max-width:767.98px) and (hover:hover) and (pointer:fine),(min-width:600px) and (max-width:767.98px) and (any-pointer:none){
     html.fuori-telegram .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
     html.fuori-telegram .p2p-vt-fila .card{flex:0 0 calc((100% - 2 * 12px) / 3)}
   }
@@ -18600,7 +18607,7 @@
      fila «Scambi P2P» (che deve restare larga quanto una colonna, la
      regola del 6 ott): chi cambia la tabella delle soglie qui sotto le
      muove insieme per costruzione. */
-  @media (min-width:768px) and (hover:hover) and (pointer:fine){
+  @media (min-width:768px) and (hover:hover) and (pointer:fine),(min-width:768px) and (any-pointer:none){
     html.fuori-telegram{--colonne:3;--gap-griglia:14px}
     html.fuori-telegram #app{max-width:none}
     /* IL MENU' RESTA IN ALTO, a ogni larghezza (17 ott 2026, cantiere
@@ -18647,13 +18654,13 @@
     /* (il Profilo NO: resta nella colonna da 680 fino a 1024, poi va in
        due colonne — «IL PROFILO IN DUE COLONNE», qui sotto) */
   }
-  @media (min-width:1024px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
     html.fuori-telegram{--colonne:4;--gap-griglia:16px}
   }
-  @media (min-width:1280px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1280px) and (hover:hover) and (pointer:fine),(min-width:1280px) and (any-pointer:none){
     html.fuori-telegram{--colonne:5}
   }
-  @media (min-width:1700px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1700px) and (hover:hover) and (pointer:fine),(min-width:1700px) and (any-pointer:none){
     html.fuori-telegram{--colonne:6}
   }
   /* LE OCCASIONI A FIANCO DEGLI ANNUNCI (6 dic 2026, Andrea: i riquadri
@@ -18691,7 +18698,7 @@
      due colonne, gli stessi 17 su 328 — cosi' le cinque scritte sono
      uguali fra loro e cadono sugli stessi punti del disegno. */
   @supports selector(:has(a)){
-    @media (min-width:1024px) and (hover:hover) and (pointer:fine){
+    @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
       html.fuori-telegram #foglioMerc{position:relative}
       html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]):not(:has(+ #mercMappaBox:not(:empty))){position:absolute;left:0;right:0;pointer-events:none;
         grid-template-columns:repeat(var(--colonne),minmax(0,1fr));
@@ -18735,16 +18742,16 @@
          104, e' salito fra la mensola ed «Esplora» il 9 dic 2026) */
     }
   }
-  @media (min-width:2100px) and (hover:hover) and (pointer:fine){
+  @media (min-width:2100px) and (hover:hover) and (pointer:fine),(min-width:2100px) and (any-pointer:none){
     html.fuori-telegram{--colonne:7}
   }
-  @media (min-width:2400px) and (hover:hover) and (pointer:fine){
+  @media (min-width:2400px) and (hover:hover) and (pointer:fine),(min-width:2400px) and (any-pointer:none){
     html.fuori-telegram{--colonne:8}
   }
-  @media (min-width:2800px) and (hover:hover) and (pointer:fine){
+  @media (min-width:2800px) and (hover:hover) and (pointer:fine),(min-width:2800px) and (any-pointer:none){
     html.fuori-telegram{--colonne:9}
   }
-  @media (min-width:3200px) and (hover:hover) and (pointer:fine){
+  @media (min-width:3200px) and (hover:hover) and (pointer:fine),(min-width:3200px) and (any-pointer:none){
     html.fuori-telegram{--colonne:10}
   }
   /* «DA SCOPRIRE» PIU' GRANDE DELLA MENSOLA (4 dic 2026, cantiere
@@ -18767,7 +18774,7 @@
      (la seconda spunta, e la fila scorre da sola come sempre); a 1770
      si'. Sugli schermi 2x i banner sono x1,46 a 760, ancora scelto
      sapendolo; a 1x (e a 1,25, il PC di Andrea) restano nitidi. */
-  @media (min-width:1280px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1280px) and (hover:hover) and (pointer:fine),(min-width:1280px) and (any-pointer:none){
     html.fuori-telegram .scoprire-card{width:680px}
     html.fuori-telegram .sc-titolo{left:35px;width:240px;font-size:42.5px}
     html.fuori-telegram .sc-lancio{font-size:40px}
@@ -18791,7 +18798,7 @@
     html.fuori-telegram #evidenzaSez .ev-strip{
       --ev-larga:calc((100% - (var(--colonne) - 1) * var(--gap-griglia)) / var(--colonne))}
   }
-  @media (min-width:1440px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1440px) and (hover:hover) and (pointer:fine),(min-width:1440px) and (any-pointer:none){
     html.fuori-telegram .scoprire-card{width:760px}
     html.fuori-telegram .sc-titolo{left:39.1px;width:268.2px;font-size:47.5px}
     html.fuori-telegram .sc-lancio{font-size:44.7px}
@@ -18800,7 +18807,7 @@
   }
 
   /* ---- da 1280: i pannelli affiancati ---- */
-  @media (min-width:1280px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1280px) and (hover:hover) and (pointer:fine),(min-width:1280px) and (any-pointer:none){
     html.fuori-telegram{--pad:24px;--pannello:420px}
     /* I FOGLI restano finestre centrate (la regola del blocco DESKTOP),
        un po' piu' larghe */
@@ -18967,7 +18974,7 @@
      SOLO IMPAGINAZIONE: niente markup, testi o JavaScript toccati; il
      telefono, la Mini App e il telefono girato non lo vedono (chiede il
      mouse e il sito fuori da Telegram). */
-  @media (min-width:1024px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
     html.fuori-telegram #view-profilo{max-width:1180px;margin:0 auto}
     html.fuori-telegram #view-profilo .form{display:grid;
       grid-template-columns:380px minmax(0,1fr);column-gap:28px;
@@ -19000,7 +19007,7 @@
      da contenitore e non tocca la fila. L'ultima riga e' `1fr`: se la
      colonna di sinistra e' piu' alta del capitolo, la carta scende
      con lei invece di finire a meta'. */
-  @media (min-width:1024px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
     html.fuori-telegram #view-p2pinfo .sicu{max-width:1180px;display:grid;
       grid-template-columns:340px minmax(0,1fr);grid-template-rows:repeat(40,auto) 1fr;
       column-gap:32px;align-items:start;padding-top:18px;position:relative}
@@ -19038,7 +19045,7 @@
   }
 
   /* ---- da 1600: tre pannelli ---- */
-  @media (min-width:1600px) and (hover:hover) and (pointer:fine){
+  @media (min-width:1600px) and (hover:hover) and (pointer:fine),(min-width:1600px) and (any-pointer:none){
     html.fuori-telegram{--pad:32px;--pannello:460px}
     html.fuori-telegram #paySheet{width:min(920px,92vw)}
 
@@ -19078,7 +19085,7 @@
     html.fuori-telegram #p2pOrdineCorpo:has(>.chatsc)>.p2p-passi{grid-column:2;grid-row:1 / -1}
     html.fuori-telegram #p2pOrdineCorpo>.chatsc{grid-column:3}
   }
-  @media (min-width:2400px) and (hover:hover) and (pointer:fine){
+  @media (min-width:2400px) and (hover:hover) and (pointer:fine),(min-width:2400px) and (any-pointer:none){
     html.fuori-telegram{--pannello:520px}
   }
 </style>
@@ -42992,7 +42999,7 @@ async function sezioneAltriOggetti(l){
      serie, con la stessa media query del CSS delle tre colonne (la via
      piu' semplice: niente CSS nuovo, chi lo chiude lo chiude). */
   const largo = document.documentElement.classList.contains('fuori-telegram')
-    && window.matchMedia('(min-width:1600px) and (hover:hover) and (pointer:fine)').matches;
+    && window.matchMedia('(min-width:1600px) and (hover:hover) and (pointer:fine), (min-width:1600px) and (any-pointer:none)').matches;
   /* IL CASSETTO CHE APRE IL CARRELLO (6 dic 2026, Andrea, bozza A
      «chiuso»): la tendina col titolo puntinato si notava poco, e per
      aggiungere un pezzo bisognava aprirla. Adesso e' un RIQUADRO che
@@ -122827,7 +122834,7 @@ function segnaSchedeP2P(nodi){
    Telegram: li' lo scambio e' gia' su due o tre colonne e la chat sta a
    destra. La stessa media della griglia (cerca «LO SCAMBIO P2P: a
    sinistra il conto») */
-const P2P_SCHEDE_LARGO = '(min-width:1280px) and (hover:hover) and (pointer:fine)';
+const P2P_SCHEDE_LARGO = '(min-width:1280px) and (hover:hover) and (pointer:fine), (min-width:1280px) and (any-pointer:none)';
 function schedeAcceseP2P(){
   try {
     return !(document.documentElement.classList.contains('fuori-telegram')

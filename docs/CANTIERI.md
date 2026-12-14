@@ -101594,3 +101594,27 @@ Controprove rosse: liste della cancellazione tolte (sentinella e nota),
 unione senza le tabelle nuove. Resta da decidere: una prenotazione
 'richiesta'/'accettata' non pagata non ferma la cancellazione (scade da
 sola; servirebbe una riga nuova nel foglio, testo da approvare).
+
+## Il pieno schermo senza puntatore (14 dic 2026, cantiere barattoletto)
+
+Andrea, 07:51 e 10:26 Roma: da Chrome sul suo PC (finestra 2542 px,
+col mouse attaccato) barattolo.store era di nuovo la colonna da 1160
+in mezzo al vuoto. Letto dal suo Chrome: `hover:none`, `pointer:none`,
+`any-pointer:none`, `maxTouchPoints` 0, `fuori-telegram` presente.
+Chrome non vede nessun puntatore, e ogni blocco dello SCHERMO LARGO
+chiedeva `(hover:hover) and (pointer:fine)`. Non è Telegram e non è il
+codice di stanotte: è il PC. Cura: ogni query del blocco (18, più le 2
+domande JS della fila da 1600 e delle schede P2P da 1280) porta la
+gemella `(min-width:X) and (any-pointer:none)`, ovvero nessun
+puntatore del tutto. Il dito risponde `any-pointer:coarse`, quindi
+telefoni e tablet restano fuori. Prove aggiornate: schermo largo,
+girato, strisce web, info P2P, chat mercatino, occasioni a fianco.
+Provato in headless con `--blink-settings` a puntatore 0: produzione
+1160, worktree 2542.
+Nello stesso push la cura della revisione della promozione. `.sez-ling +
+#foglioMerc` valeva per tutti, perché #sezLing è sempre nella pagina,
+anche nascosta: chi non è moderatore perdeva gli angoli tondi. Ora vale
+solo con `html.con-ling`. Il vecchio aggancio
+`#sbHome + #foglioMerc` non scattava più, perché in mezzo c'è #sezLing:
+ora passa sopra le linguette nascoste (`html:not(.con-ling) #sbHome +
+.sez-ling + #foglioMerc`).
