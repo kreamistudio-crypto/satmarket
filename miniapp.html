@@ -2558,11 +2558,11 @@
      colore del foglio e ci si attacca. Le PAGINE delle sezioni hanno
      ognuna il suo vestito (vedi LE SEZIONI DEL MERCATINO nello script). */
   .sez-ling{position:relative;z-index:3;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;
-    margin-top:6px;padding:0 10px 0 22px;-webkit-tap-highlight-color:transparent}
+    margin-top:6px;padding:0 10px;-webkit-tap-highlight-color:transparent}
   .sez-ling::-webkit-scrollbar{display:none}
-  /* l'angolo sinistro del foglio tondo come il destro (Andrea 14 dic: «il bordo destro è
-     rotondo e questo finisce dritto»): le linguette partono dopo la curva */
-  .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2}
+  /* con le linguette il foglio ha gli angoli DRITTI, a destra e a sinistra (Andrea 14 dic: «dato
+     che ci sono le linguette, non ha più senso fare i bordi arrotondati… meglio una linea dritta») */
+  .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2;border-radius:0}
   .sez-nuovo{position:absolute;top:6px;right:5px;width:8px;height:8px;border-radius:50%;background:#F7931A;
     box-shadow:0 0 0 2px #EADCC0}
   html[data-tema=scuro] .sez-nuovo{box-shadow:0 0 0 2px #3a2f20}
@@ -2599,7 +2599,7 @@
   #sbHome:not([style*="none"]):has(+ .sez-ling:not([style*="none"])) + .sez-ling{margin-top:-73px}
   /* DA PC LE LINGUETTE RESPIRANO (Andrea 14 dic: «troppo ravvicinate») */
   @media (min-width:768px){
-    .sez-ling{gap:12px;padding:0 22px 0 26px}
+    .sez-ling{gap:12px;padding:0 22px}
     .sez-l{padding:0 26px;font-size:16.5px}
   }
   /* la home resta dietro mentre la pagina sale (e mentre scende) */
@@ -2754,8 +2754,9 @@
   .sz-bnb .sz-vetro{margin-top:150px}
   .sz-libri .sz-lb-modo{margin-top:146px}
   /* sotto il taglio della foto la pagina è chiara: titolo scuro, senza ombra */
-  /* la foto scende sotto le card: titolo e nomi chiari, con l'ombra */
-  .sz-bnb .sz-esp-tit,.sz-bnb .sz-esp-c .e{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.75)}
+  /* la foto scende fino al fondo dei francobolli: il titolo ci sta sopra (chiaro con l'ombra),
+     i nomi sotto, sulla pagina, col colore del tema (nel chiaro bianchi non si leggevano) */
+  .sz-bnb .sz-esp-tit{color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.75)}
   .sz-casa{margin:0 14px 16px;border-radius:24px;overflow:hidden;background:#FFFBF4;box-shadow:0 10px 26px rgba(0,0,0,.18);cursor:pointer}
   html[data-tema=scuro] .sz-casa{background:#241d14}
   .sz-casa .grande{position:relative;aspect-ratio:1/1;background:#2B2118;overflow:hidden}
@@ -3029,9 +3030,12 @@
   .sz-bnb .sz-esp-c.on .q::after{border:2px solid #FF8A00}
   /* Li₿rattolo: libro con la pila di pagine sotto (Andrea 13 dic, «Libri 3») */
   .sz-libri .sz-esp-riga{padding-bottom:10px}
-  .sz-libri .sz-esp-c .q{overflow:visible;border-radius:4px 10px 10px 4px;background:none;
+  /* il fondo marrone scuro sta nel riquadro, non piu' dentro l'icona (le icone realistiche
+     del 14 dic sono scontornate): stesso colore delle vecchie */
+  .sz-libri .sz-esp-c .q{overflow:visible;border-radius:4px 10px 10px 4px;
+    background:radial-gradient(circle at 50% 42%,#4a3121 0,#33210f 70%,#2a1a0c 100%);
     box-shadow:2px 2px 0 #fbf4e2,4px 4px 0 #d9c9a6,6px 6px 0 #f6ecd4,8px 8px 0 #cdbb95,0 10px 14px rgba(40,20,10,.3)}
-  .sz-libri .sz-esp-c .q img{inset:0;width:100%;height:100%;border-radius:4px 10px 10px 4px;object-fit:cover}
+  .sz-libri .sz-esp-c .q img{inset:9%;width:82%;height:82%;object-fit:contain}
   .sz-libri .sz-esp-c.on .q{box-shadow:0 0 0 2.5px #7a2e2a,2px 2px 0 #fbf4e2,4px 4px 0 #d9c9a6,6px 6px 0 #f6ecd4,8px 8px 0 #cdbb95,0 10px 14px rgba(40,20,10,.3)}
   /* ₿enzina: riquadro scuro arrotondato color grafite, come la pista (Andrea 13 dic) */
   .sz-motori .sz-esp-c .q.tile img,.sz-motori .sz-esp-c .q img{inset:14%;width:72%;height:72%}
@@ -28972,7 +28976,7 @@ function sezBnbOspiti(){
    proseguire un po' sotto le card»): piena fino al riquadro, poi sfuma e finisce poco sotto
    le card dei paesaggi. Il punto pieno lo dice --sz-pieno, la maschera fa il resto */
 function szTaglioFoto(k){
-  const sel = {bnb: ['.sz-bb-fondo', '.sz-vetro', '.sz-esp-riga'], libri: ['.sz-fondo', '.sz-lb-cerca']}[k];
+  const sel = {bnb: ['.sz-bb-fondo', '.sz-vetro', '.sz-esp-c .q'], libri: ['.sz-fondo', '.sz-lb-cerca']}[k];
   if (!sel) return;
   const misura = () => {
     const pg = el('sezPagina'), f = pg && pg.querySelector(sel[0]), r = pg && pg.querySelector(sel[1]);
@@ -28980,7 +28984,8 @@ function szTaglioFoto(k){
     const pieno = r.offsetTop + r.offsetHeight;
     const giu = sel[2] && pg.querySelector(sel[2]);
     if (giu && giu.offsetHeight) {
-      /* finisce esattamente in fondo alle card (Andrea 14 dic, sulla foto) */
+      /* finisce esattamente sul bordo sotto dei francobolli (Andrea 14 dic: «deve finire
+         esattamente con il bordo inferiore di ogni delle icone»); i nomi stanno sotto, sulla pagina */
       const fine = giu.getBoundingClientRect().bottom - pg.getBoundingClientRect().top;
       f.style.height = Math.max(pieno + 60, Math.round(fine)) + 'px';
       f.style.setProperty('--sz-pieno', pieno + 'px');
