@@ -1683,6 +1683,8 @@ def _richiesta(pub_casa):
           ([str(km[0])], True, True),
           (tag.get("km"), int((tag.get("entro") or [1])[0]) % 86400 == 0,
            int((tag.get("expiration") or [0])[0]) > time.time() + 86400))
+    prova("porta il client come gli altri eventi di Barattolo", True,
+          SRV.tag_client() in ev.get("tags", []))
     tutto = json.dumps(ev, ensure_ascii=False)
     prova("MAI foto, comune d'arrivo, chi compra, chi vende, titolo, link, "
           "cauzione esatta",

@@ -750,7 +750,9 @@ def prove_tag_client():
     siti = (_SORGENTE.count("firma_evento(30402") +
             _SORGENTE.count('"kind": 30402'))
     prova("i posti che compongono un 30402 da zero sono due", 2, siti)
-    prova("...e ognuno porta il suo tag", 2,
+    # Il terzo append e' della richiesta ₿rum ₿rum (30772, firmata da
+    # Barattolo): non e' un 30402, ma porta il client come gli altri.
+    prova("...e ognuno porta il suo tag (piu' la richiesta ₿rum ₿rum)", 3,
           _SORGENTE.count("tags.append(tag_client())"))
     prova("tag_commercio resta pulito: e' la lista che l'import rilegge",
           False, "tag_client" in pezzo("tag_commercio"))
