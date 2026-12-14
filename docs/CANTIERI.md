@@ -101958,6 +101958,17 @@ pillola perde la durata, `qtaMassimaAnnuncio` dice 1 (niente stepper), via offer
 pagina) e carrello, e la nota «📅 Prestazione» diventa «🏡 Soggiorno: …» (testo approvato da
 Andrea 14 dic 20:44). Solo il client: il server la tratta come prima (un servizio). Resta «finché
 non confermi di aver ricevuto l'oggetto» nella prima riga del recinto, comune a tutti.
+COM'E' FATTA LA CASA, COME BOOKING (14 dic sera). Andrea: «fare inserire… i metri quadri della
+casa e i servizi che offre… un po' come quando prenoti su Booking», col suo screenshot; lista e
+testi approvati alle 20:48, con una regola: «icone stilizzate monocolore come quelle di Booking, non
+così colorate». Una colonna JSON `bnb_dettagli` (scelta per non aggiungere sei colonne: è una
+descrizione, non un patto; per lo stesso motivo un numero fuori tetto si lascia fuori invece di
+dare 400). Catalogo di 16 servizi + 5 viste gemello nei due lati (prova che li incrocia, chiavi =
+tag Nostr `amenity`/`view`). Icone SVG a linea disegnate a mano (stroke currentColor), niente
+emoji né immagini. Scheda: riga dei numeri, «Ideale per il tuo soggiorno» coi primi 6 (vista in
+testa), «Vedi tutti i N servizi» apre il resto sul posto, orari d'arrivo e partenza fissi del
+B&B. Solo sulle case a notti (il riquadro sta dentro «Si prenota a notti»). Collaudo sezione 17,
+controprove 2, 1, 3 e 1 rosse; giro vero nel browser (form, pubblica, scheda, «Vedi tutti»).
 
 
 ## I video di YouTube della descrizione si guardano dentro (14 dic 2026, cantiere video-youtube; AndreAI: «i link di youtube inseriti nella descrizione devono essere embedded e quindi essere visti direttamente dentro barattolo»)

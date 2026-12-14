@@ -41595,6 +41595,15 @@ le date entro `BNB_VICINE_GIORNI` con piu' case libere), POST `/api/bnb/{id}/chi
 `/api/bnb/{id}/richiesta`, GET `/api/bnb/prenotazioni` (mie e ricevute,
 col nome dell'altra parte), POST `/api/bnb/prenotazioni/{pid}/accetta|
 rifiuta|annulla`. Chi non c'entra prende 404 (`_bnb_mia`).
+COM'E' FATTA LA CASA (14 dic 2026, come Booking) e' la colonna
+`annunci.bnb_dettagli`, un JSON solo (`mq`, `camere`, `letti`, `bagni`,
+`servizi`, `vista`), scritto PULITO da `bnb_dettagli_da_payload` (numeri
+nel tetto `BNB_DETTAGLI_TETTI`, servizi e vista solo dai cataloghi
+`BNB_SERVIZI`/`BNB_VISTE`, gemelli di quelli del client: le chiavi sono il
+patto, anche coi tag Nostr `size_m2`, `rooms`, `beds`, `bathrooms`,
+`amenity`, `view`, e la riga in chiaro `bnb_dettagli_in_chiaro`). Come i
+giorni chiusi del modulo (`bnb_chiusi` nel payload di `pubblica`, letti
+prima della prima scrittura), la modifica li tocca solo se il form ne parla.
 «⚡ PRENOTI SUBITO» (14 dic 2026) e' la colonna `annunci.bnb_subito`
 (0/1, solo su una casa, `bnb_subito_da_payload`; la modifica la tocca
 solo se il form ne parla): `bnb_richiedi` scrive allora la riga gia'

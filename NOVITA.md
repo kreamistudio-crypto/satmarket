@@ -1906,3 +1906,9 @@ frase: Hai un negozio WooCommerce collegato? Adesso quello che vendi su Barattol
 dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «🧩 Il plugin per il tuo sito».
 leva: WOO_PLUGIN (accesa di serie; la chiave la dà un moderatore con /woo @utente)
 pubblico: no
+
+## 2026-12-14 · casa-come-booking
+frase: Chi affitta una casa adesso può dire com'è fatta: metri quadri, camere, letti, bagni, i servizi (Wi-Fi, cucina, aria condizionata, parcheggio…) e la vista. Chi la guarda li trova nella scheda, come sui siti delle vacanze. E le notti in cui la casa non c'è si chiudono già mentre la pubblichi.
+dove: Vendi → «🏡 Affittare» → «Si prenota a notti» → «📅 Giorni in cui la casa non c'è», «🏠 La casa», «✨ Servizi», «🌅 Vista».
+leva: PRENOTAZIONI_BNB (con PRENOTAZIONI_BNB_SOLO_ADMIN)
+pubblico: no

@@ -11760,6 +11760,21 @@
   .bnb-g.chiusa{background:transparent;color:var(--muted);outline:1.5px dashed var(--line, #ccc)}
   .bnb-g.dentro{background:var(--sats-soft);color:var(--sats-text)}
   .bnb-g.arrivo,.bnb-g.partenza{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10;font-weight:900;box-shadow:0 4px 12px rgba(247,147,26,.4)}
+  /* COM'E' FATTA LA CASA (14 dic 2026): icone a linea di un colore solo,
+     come Booking (Andrea: «non così colorate che creano solo confusione») */
+  .bnb-ico{width:20px;height:20px;flex:0 0 20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .bnb-numeri{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bnb-servizi{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+  .bnb-serv{display:flex;align-items:center;gap:8px;padding:9px 10px;border:1.5px solid var(--line, #ddd);border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:13px;font-weight:700;text-align:left;cursor:pointer;line-height:1.2}
+  .bnb-serv.on{border-color:var(--accent, #f7931a);background:color-mix(in srgb, var(--accent, #f7931a) 10%, transparent)}
+  .bnb-viste{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .bnb-viste .bnb-serv{padding:7px 10px}
+  .casa-fatti{margin:14px 0 4px;font-size:15px;font-weight:800;color:var(--text)}
+  .casa-ideale-tit{margin:14px 0 8px;font-size:15px;font-weight:800}
+  .casa-ideale{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .casa-ideale > div{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;color:var(--text)}
+  .casa-tutti{background:none;border:0;padding:0;margin-top:10px;color:var(--accent-ink, var(--accent, #c06a00));font:inherit;font-weight:800;font-size:14px;cursor:pointer;text-decoration:underline}
+  .casa-orari{margin-top:12px;font-size:14px;font-weight:600;color:var(--muted)}
   .bnb-legenda{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0}
   .bnb-legenda .bnb-g{width:22px;height:22px;font-size:10px}
   .bnb-riep{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
@@ -21933,6 +21948,21 @@ document.getElementById('cartello')?.remove();</script>
           <label style="margin-top:12px">📅 Giorni in cui la casa non c'è</label>
           <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Di serie le notti dei prossimi 12 mesi sono tutte libere. Tocca quelle in cui non affitti.</div>
           <button type="button" class="btn ghost" id="sellBnbChiusiBtn" style="margin-top:8px" onclick="apriChiusiVendi()">📅 Scegli i giorni chiusi</button>
+          <!-- COM'E' FATTA LA CASA (14 dic 2026, Andrea: «un po' come quando
+               prenoti su Booking»; testi approvati): tutto facoltativo.
+               Le caselle dei servizi e della vista le disegna
+               disegnaServiziCasaForm dal catalogo BNB_SERVIZI -->
+          <label style="margin-top:14px">🏠 La casa</label>
+          <div class="bnb-numeri">
+            <div class="sats-input"><input id="sellBnbMq" type="number" inputmode="numeric" min="1" max="5000" placeholder="65"><span class="suffix" style="pointer-events:none">m²</span></div>
+            <div class="sats-input"><input id="sellBnbCamere" type="number" inputmode="numeric" min="1" max="50" placeholder="2"><span class="suffix" style="pointer-events:none">camere</span></div>
+            <div class="sats-input"><input id="sellBnbLetti" type="number" inputmode="numeric" min="1" max="100" placeholder="3"><span class="suffix" style="pointer-events:none">letti</span></div>
+            <div class="sats-input"><input id="sellBnbBagni" type="number" inputmode="numeric" min="1" max="50" placeholder="1"><span class="suffix" style="pointer-events:none">bagni</span></div>
+          </div>
+          <label style="margin-top:14px">✨ Servizi</label>
+          <div class="bnb-servizi" id="sellBnbServizi"></div>
+          <label style="margin-top:14px">🌅 Vista</label>
+          <div class="bnb-viste" id="sellBnbVista"></div>
         </div></div>
       <div class="field" id="sellConsegnaField"><label>Consegna — spunta le opzioni che offri</label>
         <label class="cons-riga"><input type="checkbox" id="sellConsSped" onchange="aggiornaConsegnaForm()"> <span><span class="cons-ico" aria-hidden="true">🚚</span>Spedizione</span></label>
@@ -27024,6 +27054,10 @@ function mapListing(a){
     /* LA CASA DEL B&B (13 dic 2026): >0 = si prenota a notti, dal
        calendario; il prezzo e' a notte */
     bnbNottiMin:a.bnb_notti_min||0, bnbOspitiMax:a.bnb_ospiti_max||0, bnbSubito:a.bnb_subito==1,
+    /* (14 dic 2026) com'e' fatta la casa: metri, camere, letti, bagni,
+       servizi e vista (il server la pulisce, qui si legge e basta) */
+    bnbDettagli:(() => { try { const d = a.bnb_dettagli ? JSON.parse(a.bnb_dettagli) : {};
+      return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } })(),
     /* L'ABBONAMENTO A UN CANALE (20 nov 2026): la riga della scheda col
        nome del canale, e un mese per acquisto (qtaMassimaAnnuncio) */
     abbonamento:!!a.abbonamento, abbonamentoNome:a.abbonamento_nome||'',
@@ -48564,6 +48598,7 @@ function openDetail(id){
            : ultimoPezzo(l)?`<span class="pill"><b>Ultimo</b> disponibile</span>`:'')))}
       ${famigliaScheda(l)}
       ${scelteScheda(l)}
+      ${casaDettagliScheda(l)}
       <div class="desc-tit">Descrizione</div>
       <div class="desc">${descrizioneHTML(l)}</div>
       ${videoDescrizioneHTML(l)}
@@ -81439,15 +81474,116 @@ function bnbCampi(){
           bnb_subito: !!el('sellBnbSubito')?.checked,
           /* i giorni chiusi solo se toccati nel modulo: in Modifica,
              senza, restano quelli del calendario della scheda */
-          ...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {})};
+          ...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {}),
+          bnb_dettagli: dettagliCasaForm()};
 }
 /* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
-function impostaBnbForm(notti, ospiti, subito){
+function impostaBnbForm(notti, ospiti, subito, dettagli){
+  if (typeof impostaDettagliCasaForm === 'function') impostaDettagliCasaForm(dettagli || {});
   if (el('sellBnb')) el('sellBnb').checked = (notti || 0) > 0;
   if (el('sellBnbSubito')) el('sellBnbSubito').checked = !!subito;
   if (el('sellBnbNotti')) el('sellBnbNotti').value = notti || '';
   if (el('sellBnbOspiti')) el('sellBnbOspiti').value = ospiti || '';
   bnbChiusiVendi = null; vestiChiusiVendi();
+}
+/* COM'E' FATTA LA CASA (14 dic 2026): il catalogo e' lo stesso del
+   server (BNB_SERVIZI, BNB_VISTE: le chiavi sono il patto), le icone sono
+   a linea, di un colore solo (currentColor), come su Booking. */
+const BNB_SERVIZI = [['wifi','Wi-Fi'],['cucina','Cucina'],['clima','Aria condizionata'],
+  ['riscaldamento','Riscaldamento'],['lavatrice','Lavatrice'],['tv','TV'],['bagno','Bagno privato'],
+  ['parcheggio','Parcheggio'],['balcone','Balcone o terrazzo'],['giardino','Giardino'],
+  ['piscina','Piscina'],['ascensore','Ascensore'],['accessibile','Accessibile in sedia a rotelle'],
+  ['culla','Culla'],['animali','Animali ammessi'],['non_fumatori','Non fumatori']];
+const BNB_VISTE = [['mare','Vista mare'],['lago','Vista lago'],['montagna','Vista montagna'],
+  ['citta','Vista città'],['campagna','Vista campagna']];
+const BNB_ICONE = {
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.8 16a4.8 4.8 0 0 1 6.4 0"/><circle cx="12" cy="19.3" r=".9"/>',
+  cucina: '<path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M2 10h2M20 10h2M9 7c0-1.2 1-1.2 1-2.4M14 7c0-1.2 1-1.2 1-2.4"/>',
+  clima: '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6"/><path d="M9.6 4.2 12 6.4l2.4-2.2M9.6 19.8 12 17.6l2.4 2.2"/>',
+  riscaldamento: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7.5 6v12M12 6v12M16.5 6v12M5.5 18v2M18.5 18v2"/>',
+  lavatrice: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 7.5h16"/><circle cx="12" cy="14" r="4.2"/><path d="M7 5.3h.01M9.5 5.3h.01"/>',
+  tv: '<rect x="3" y="5" width="18" height="12" rx="1.6"/><path d="M8.5 21h7M12 17v4"/>',
+  bagno: '<path d="M3 12h18v2.5a5.5 5.5 0 0 1-5.5 5.5h-7A5.5 5.5 0 0 1 3 14.5z"/><path d="M6 12V5.5a2.5 2.5 0 0 1 4.6-1.4M6.5 20l-1 1.8M17.5 20l1 1.8"/>',
+  parcheggio: '<rect x="3" y="3" width="18" height="18" rx="3.5"/><path d="M9.5 17V7h3.6a3 3 0 0 1 0 6H9.5"/>',
+  balcone: '<path d="M8 13V6.5a4 4 0 0 1 8 0V13"/><path d="M3 13h18M3 21h18M5 13v8M9 13v8M12 13v8M15 13v8M19 13v8"/>',
+  giardino: '<path d="M12 21v-6.5"/><path d="M12 14.5c-3 0-5-2-5-4.6 0-2.7 2.2-6.4 5-6.4s5 3.7 5 6.4c0 2.6-2 4.6-5 4.6z"/><path d="M8 21h8M12 17.5l-2.2-1.8"/>',
+  piscina: '<path d="M8 16V5.5a2 2 0 0 1 4 0M14 16V5.5a2 2 0 0 1 4 0M8 9h6M8 12.5h6"/><path d="M2 19.5c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4 2-1.4 4-1.4"/>',
+  ascensore: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M9 9.5l3-3 3 3M9 14.5l3 3 3-3"/>',
+  accessibile: '<circle cx="11" cy="4" r="1.6"/><path d="M11 7.5v5.5h4.5l2 5"/><path d="M11 10h4"/><path d="M8 11.2a5.2 5.2 0 1 0 7.4 6.4"/>',
+  culla: '<path d="M4 5v15M20 5v15M4 9.5h16M4 16.5h16M8 9.5v7M12 9.5v7M16 9.5v7"/>',
+  animali: '<circle cx="5.5" cy="10.5" r="1.7"/><circle cx="9.5" cy="6.3" r="1.7"/><circle cx="14.5" cy="6.3" r="1.7"/><circle cx="18.5" cy="10.5" r="1.7"/><path d="M12 11.5c-2.9 0-5.8 4.3-5.8 6.7 0 1.6 1.2 2.3 2.8 2.3 1.3 0 2-.7 3-.7s1.7.7 3 .7c1.6 0 2.8-.7 2.8-2.3 0-2.4-2.9-6.7-5.8-6.7z"/>',
+  non_fumatori: '<rect x="2.5" y="13" width="14" height="4" rx=".6"/><path d="M19 13v4M21.5 13v4M3 3l18 18"/>',
+  mare: '<path d="M8 11a4 4 0 0 1 8 0M12 3.5v1.6M5.6 6.1l1.1 1.1M18.4 6.1l-1.1 1.1"/><path d="M2 15c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5M2 19.5c2.5 0 2.5-1.5 5-1.5s2.5 1.5 5 1.5 2.5-1.5 5-1.5 2.5 1.5 5 1.5"/>',
+  lago: '<path d="M2 15l6-8 4 5 3-3.2 7 6.2"/><path d="M3 19.5c2 0 2-1 4.5-1s2.5 1 4.5 1 2.5-1 4.5-1 2 1 4.5 1"/>',
+  montagna: '<path d="M2 20 9 7l4 7 3-4 6 10z"/><path d="M7.3 10.2 9 11.6l1.7-1.4"/>',
+  citta: '<path d="M3 21V9h6v12M9 21V4h7v17M16 21v-9h5v9M2 21h20"/><path d="M12 8h1M12 12h1M12 16h1M5.5 13h1M5.5 17h1M18 15.5h1"/>',
+  campagna: '<circle cx="17" cy="6" r="2.4"/><path d="M2 17c3-4.2 7-4.2 10 0 3-3.2 7-3.2 10 0M2 21h20"/>'
+};
+const bnbIcona = k => `<svg class="bnb-ico" viewBox="0 0 24 24" aria-hidden="true">${BNB_ICONE[k] || ''}</svg>`;
+var bnbServiziForm = new Set(), bnbVistaForm = '';
+function disegnaServiziCasaForm(){
+  const s = el('sellBnbServizi'), v = el('sellBnbVista');
+  if (s) s.innerHTML = BNB_SERVIZI.map(([k, t]) =>
+    `<button type="button" class="bnb-serv${bnbServiziForm.has(k) ? ' on' : ''}" aria-pressed="${bnbServiziForm.has(k)}" onclick="toccaServizioCasa('${k}')">${bnbIcona(k)}<span>${esc(t)}</span></button>`).join('');
+  if (v) v.innerHTML = BNB_VISTE.map(([k, t]) =>
+    `<button type="button" class="bnb-serv${bnbVistaForm === k ? ' on' : ''}" aria-pressed="${bnbVistaForm === k}" onclick="toccaVistaCasa('${k}')">${bnbIcona(k)}<span>${esc(t)}</span></button>`).join('');
+}
+function toccaServizioCasa(k){
+  haptic();
+  if (bnbServiziForm.has(k)) bnbServiziForm.delete(k); else bnbServiziForm.add(k);
+  disegnaServiziCasaForm();
+}
+/* la vista e' una sola: ritoccare quella accesa la spegne */
+function toccaVistaCasa(k){
+  haptic();
+  bnbVistaForm = bnbVistaForm === k ? '' : k;
+  disegnaServiziCasaForm();
+}
+function impostaDettagliCasaForm(d){
+  const n = (id, v) => { if (el(id)) el(id).value = v > 0 ? v : ''; };
+  n('sellBnbMq', d.mq); n('sellBnbCamere', d.camere); n('sellBnbLetti', d.letti); n('sellBnbBagni', d.bagni);
+  bnbServiziForm = new Set(Array.isArray(d.servizi) ? d.servizi : []);
+  bnbVistaForm = typeof d.vista === 'string' ? d.vista : '';
+  disegnaServiziCasaForm();
+}
+/* PURA sul form: quel che parte col payload (sempre, anche vuoto: in
+   Modifica togliere tutto deve togliere) */
+function dettagliCasaForm(){
+  const n = id => { const v = parseInt(el(id)?.value, 10); return v > 0 ? v : 0; };
+  return {mq: n('sellBnbMq'), camere: n('sellBnbCamere'), letti: n('sellBnbLetti'), bagni: n('sellBnbBagni'),
+          servizi: BNB_SERVIZI.map(x => x[0]).filter(k => bnbServiziForm.has(k)), vista: bnbVistaForm};
+}
+/* NELLA SCHEDA, come Booking: la riga dei numeri, «Ideale per il tuo
+   soggiorno» coi primi sei (la vista in testa), «Vedi tutti i N
+   servizi» che apre il resto, e gli orari d'arrivo e partenza. */
+function casaDettagliScheda(l){
+  if (!(l && l.bnbNottiMin > 0)) return '';
+  const d = l.bnbDettagli || {};
+  const uno = (n, a, b) => `${fmt(n)} ${n === 1 ? a : b}`;
+  const fatti = [d.mq > 0 ? `${fmt(d.mq)} m²` : '', d.camere > 0 ? uno(d.camere, 'camera', 'camere') : '',
+    d.letti > 0 ? uno(d.letti, 'letto', 'letti') : '', d.bagni > 0 ? uno(d.bagni, 'bagno', 'bagni') : '',
+    l.bnbOspitiMax > 0 ? `fino a ${uno(l.bnbOspitiMax, 'ospite', 'ospiti')}` : ''].filter(Boolean);
+  const voci = [...BNB_VISTE.filter(x => x[0] === d.vista),
+                ...BNB_SERVIZI.filter(x => (d.servizi || []).includes(x[0]))];
+  const riga = ([k, t]) => `<div>${bnbIcona(k)}<span>${esc(t)}</span></div>`;
+  return `<div class="casa-dettagli">
+      ${fatti.length ? `<div class="casa-fatti">${fatti.join(' · ')}</div>` : ''}
+      ${voci.length ? `<div class="casa-ideale-tit">Ideale per il tuo soggiorno</div>
+        <div class="casa-ideale">${voci.slice(0, 6).map(riga).join('')}</div>
+        ${voci.length > 6 ? `<button type="button" class="casa-tutti" onclick="casaTuttiServizi(this, ${l.id})">Vedi tutti i ${fmt(voci.length)} servizi</button>` : ''}` : ''}
+      <div class="casa-orari">Check-in dalle 15:00 · Check-out entro le 10:00</div>
+    </div>`;
+}
+function casaTuttiServizi(btn, id){
+  haptic();
+  const l = (currentListing && currentListing.id === id) ? currentListing : null;
+  if (!l) return;
+  const d = l.bnbDettagli || {};
+  const voci = [...BNB_VISTE.filter(x => x[0] === d.vista),
+                ...BNB_SERVIZI.filter(x => (d.servizi || []).includes(x[0]))];
+  const g = btn.previousElementSibling;
+  if (g) g.innerHTML = voci.map(([k, t]) => `<div>${bnbIcona(k)}<span>${esc(t)}</span></div>`).join('');
+  btn.remove();
 }
 /* I GIORNI CHIUSI GIA' IN VENDI (14 dic 2026): null = non toccati (il
    modulo non ne parla), un Set = quelli scelti col calendario qui. */
@@ -81497,6 +81633,9 @@ function fattoChiusiVendi(){
    secondo giro la visibilita' e' gia' quella giusta). */
 function aggiornaBnbForm(){
   const f = el('sellBnbField'); if (!f) return;
+  /* le caselle dei servizi nascono la prima volta che il riquadro serve */
+  if (el('sellBnbServizi') && !el('sellBnbServizi').innerHTML
+      && typeof disegnaServiziCasaForm === 'function') disegnaServiziCasaForm();
   const vis = bnbFormVisibile();
   const prima = f.style.display !== 'none';
   f.style.display = vis ? '' : 'none';
@@ -82543,7 +82682,7 @@ function aggiornaCondizioneForm(){
 function consegnaPayload(){
   const {consegna, anche_digitale, servizio_dove,
          durata_min, servizio_limite_ordine,
-         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi} = consegnaForm();
+         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi, bnb_dettagli} = consegnaForm();
   /* la casa porta le sue regole; la casella visibile e spenta dice
      0, cosi' in modifica una casa torna un servizio qualunque.
      (14 dic 2026) Anche «⚡ Prenoti subito» e i giorni chiusi del
@@ -82552,7 +82691,8 @@ function consegnaPayload(){
   if (consegna==='servizio' && bnb_notti_min)
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
             bnb_notti_min, bnb_ospiti_max, bnb_subito: !!bnb_subito,
-            ...(bnb_chiusi ? {bnb_chiusi} : {})};
+            ...(bnb_chiusi ? {bnb_chiusi} : {}),
+            ...(bnb_dettagli ? {bnb_dettagli} : {})};
   if (consegna==='servizio' && bnbFormVisibile())
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
             bnb_notti_min: 0};
@@ -82678,7 +82818,7 @@ function riempiFormDa(l){
   el('sellZone').value = (typeof l.zone === 'string' && l.zone !== '—')
     ? l.zone : '';
   el('sellDesc').value = l.desc==='—' ? '' : l.desc;
-  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito);
+  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli);
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);

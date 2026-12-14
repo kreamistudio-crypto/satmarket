@@ -223145,10 +223145,29 @@ def prove_premio_da_vendi():
     prova("la casa senza calendario: soggiorno al posto della prestazione, "
           "un pezzo, niente offerta ne' carrello", (True, True, True, True, True),
           ("if ((typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) return 1;" in _qm,
-           "${casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">🏡 <span><b>Soggiorno:</b>" in mini,
+           ": casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">🏡 <span><b>Soggiorno:</b>" in mini
+           and "${stradeConsegna(l).includes('servizio') && !casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">📅" in mini,
            "(offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : ''" in mini,
            "if (posto && promoOk && !l.prestito && !(typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)))" in mini,
            "const d = (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) ? '' : durataTesto(l.durataMin);" in mini))
+    # (14 dic 2026, Andrea: «come quando prenoti su Booking») com'e' fatta la
+    # casa: il catalogo dei servizi e delle viste e' lo STESSO nei due lati
+    # (le chiavi sono il patto, anche coi tag Nostr), ogni voce ha la sua
+    # icona a linea, e la scheda e il payload ci sono
+    _srv_s = re.findall(r'"([a-z_]+)": "([^"]+)"', srv[srv.index("BNB_SERVIZI = {"):srv.index("}", srv.index("BNB_SERVIZI = {"))])
+    _srv_v = re.findall(r'"([a-z_]+)": "([^"]+)"', srv[srv.index("BNB_VISTE = {"):srv.index("}", srv.index("BNB_VISTE = {"))])
+    _cli_s = re.findall(r"\['([a-z_]+)','([^']+)'\]", mini[mini.index("const BNB_SERVIZI = ["):mini.index("];", mini.index("const BNB_SERVIZI = ["))])
+    _cli_v = re.findall(r"\['([a-z_]+)','([^']+)'\]", mini[mini.index("const BNB_VISTE = ["):mini.index("];", mini.index("const BNB_VISTE = ["))])
+    _ico = mini[mini.index("const BNB_ICONE = {"):mini.index("\n};", mini.index("const BNB_ICONE = {"))]
+    prova("com'e' fatta la casa: 16 servizi e 5 viste, uguali nei due lati, ognuno con la sua icona",
+          (16, 5, True, True, True),
+          (len(_srv_s), len(_srv_v), _srv_s == _cli_s, _srv_v == _cli_v,
+           all(f"\n  {k}: '<" in _ico for k, _ in _srv_s + _srv_v)))
+    prova("...la scheda la mostra sopra la descrizione, e parte col payload della casa",
+          (True, True, True),
+          ("${casaDettagliScheda(l)}\n      <div class=\"desc-tit\">Descrizione</div>" in mini,
+           "bnb_dettagli: dettagliCasaForm()};" in mini,
+           "...(bnb_dettagli ? {bnb_dettagli} : {})};" in mini))
     prova("dopo una casa pubblicata il prossimo annuncio non nasce servizio", True,
           "if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';" in _pub
           and _pub.index("if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';")

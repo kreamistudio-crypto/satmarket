@@ -15428,6 +15428,9 @@ def init_db():
             # (14 dic 2026) «⚡ Prenoti subito»: chi prenota paga senza
             # aspettare il sì di chi affitta (Andrea, card della ricerca)
             ("annunci", "bnb_subito INTEGER DEFAULT 0"),
+            # (14 dic 2026) com'e' fatta la casa: metri, camere, letti,
+            # bagni, servizi e vista, in un JSON solo (bnb_dettagli_da_payload)
+            ("annunci", "bnb_dettagli TEXT DEFAULT ''"),
             ("ordini", "annullato_compratore_il INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
@@ -41184,6 +41187,8 @@ CAMPI_VETRINA = (
     # il prezzo — la scheda li dice prima del calendario, la card dice
     # «a notte». I giorni chiusi e le notti prese li da' il calendario.
     "a.bnb_notti_min, a.bnb_ospiti_max, a.bnb_subito, "
+    # (14 dic 2026) com'e' fatta la casa: pubblico come la descrizione
+    "a.bnb_dettagli, "
     # LA FAMIGLIA (set 2026): chiave, titolo della card e opzioni della
     # variante — pubbliche per natura, sono quel che la scheda mostra
     # nei bottoncini. I numeri della famiglia (quante, da quanto) li
@@ -43302,9 +43307,10 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         d, consegna, categoria_valida(d.get("categoria")), sotto)
     if notti_bnb:
         con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=?, "
-                    "bnb_subito=?, bnb_chiusi=? WHERE id=?",
+                    "bnb_subito=?, bnb_chiusi=?, bnb_dettagli=? WHERE id=?",
                     (notti_bnb, ospiti_bnb, bnb_subito_da_payload(d, notti_bnb),
-                     chiusi_bnb, annuncio_id))
+                     chiusi_bnb, bnb_dettagli_da_payload(d.get("bnb_dettagli")),
+                     annuncio_id))
     # le domande con un UPDATE a parte e non dentro l'INSERT da 36
     # colonne: stessa transazione (il commit e' sotto), diff piccolo
     if domande:
@@ -46587,6 +46593,12 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         if bnb_ora[0] and "bnb_chiusi" in d:
             con.execute("UPDATE annunci SET bnb_chiusi=? WHERE id=?",
                         (bnb_chiusi_letti_modifica, annuncio_id))
+        # (14 dic 2026) com'e' fatta la casa: come i giorni chiusi, solo
+        # se il form ne parla (un client di ieri non la cancella)
+        if bnb_ora[0] and "bnb_dettagli" in d:
+            con.execute("UPDATE annunci SET bnb_dettagli=? WHERE id=?",
+                        (bnb_dettagli_da_payload(d.get("bnb_dettagli")),
+                         annuncio_id))
     # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
     # parla (un client di ieri non lo cancella), e una consegna senza
     # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
@@ -63717,6 +63729,7 @@ def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
         d.pop("bnb_ospiti_max", None)
         d.pop("bnb_subito", None)
         d.pop("bnb_chiusi", None)
+        d.pop("bnb_dettagli", None)
 # L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
 # messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
 # una volta sola, a chi ha annunci attivi in «Case e soggiorni» (prima del
@@ -63814,6 +63827,90 @@ def bnb_subito_da_payload(d: dict, notti: int) -> int:
     sempre, che protegge chi affitta)."""
     v = d.get("bnb_subito") if isinstance(d, dict) else None
     return 1 if (notti and (v is True or v == 1 or v == "1")) else 0
+
+
+# COM'E' FATTA LA CASA (14 dic 2026, Andrea: «i metri quadri della casa
+# e i servizi che offre… un po' come quando prenoti su Booking»; lista e
+# testi approvati da Andrea il 14 dic alle 20:48). Tutto facoltativo, in
+# un JSON solo nella colonna `bnb_dettagli`: i numeri dentro un tetto, i
+# servizi e la vista solo dal catalogo qui sotto (l'ordine del catalogo
+# e' quello della scheda). Le chiavi sono il patto col client e coi tag
+# Nostr: i nomi si cambiano, le chiavi no.
+BNB_SERVIZI = {
+    "wifi": "Wi-Fi", "cucina": "Cucina", "clima": "Aria condizionata",
+    "riscaldamento": "Riscaldamento", "lavatrice": "Lavatrice", "tv": "TV",
+    "bagno": "Bagno privato", "parcheggio": "Parcheggio",
+    "balcone": "Balcone o terrazzo", "giardino": "Giardino",
+    "piscina": "Piscina", "ascensore": "Ascensore",
+    "accessibile": "Accessibile in sedia a rotelle", "culla": "Culla",
+    "animali": "Animali ammessi", "non_fumatori": "Non fumatori",
+}
+BNB_VISTE = {"mare": "Vista mare", "lago": "Vista lago",
+             "montagna": "Vista montagna", "citta": "Vista città",
+             "campagna": "Vista campagna"}
+BNB_DETTAGLI_TETTI = {"mq": 5000, "camere": 50, "letti": 100, "bagni": 50}
+
+
+def bnb_dettagli_da_payload(v) -> str:
+    """Il JSON pulito di com'e' fatta la casa, '' se non dice niente.
+    PURA. Un numero storto o fuori tetto si lascia fuori (e' una
+    descrizione, non un patto: non vale un 400), un servizio fuori
+    catalogo pure; i doppioni spariscono e l'ordine e' quello del
+    catalogo."""
+    if not isinstance(v, dict):
+        return ""
+    out = {}
+    for k, tetto in BNB_DETTAGLI_TETTI.items():
+        n = v.get(k)
+        if isinstance(n, bool):
+            continue
+        try:
+            n = int(n)
+        except (TypeError, ValueError):
+            continue
+        if 0 < n <= tetto:
+            out[k] = n
+    serv = v.get("servizi")
+    if isinstance(serv, list):
+        scelti = {str(x) for x in serv if isinstance(x, str)}
+        tenuti = [k for k in BNB_SERVIZI if k in scelti]
+        if tenuti:
+            out["servizi"] = tenuti
+    vista = v.get("vista")
+    if isinstance(vista, str) and vista in BNB_VISTE:
+        out["vista"] = vista
+    return json.dumps(out, separators=(",", ":")) if out else ""
+
+
+def bnb_dettagli_letti(a) -> dict:
+    """Il verso opposto, per Nostr: '' o un JSON storto = niente."""
+    try:
+        d = json.loads(str(_campo_annuncio(a, "bnb_dettagli", "") or "") or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def bnb_dettagli_in_chiaro(a) -> str:
+    """La riga di com'e' fatta la casa per il content Nostr (per chi
+    legge, i tag sono per le macchine): '' se non dice niente."""
+    det = bnb_dettagli_letti(a)
+    parti = []
+    if det.get("mq"):
+        parti.append(f"{int(det['mq'])} m²")
+    for k, uno, tanti in (("camere", "camera", "camere"),
+                          ("letti", "letto", "letti"),
+                          ("bagni", "bagno", "bagni")):
+        if det.get(k):
+            n = int(det[k])
+            parti.append(f"{n} {uno if n == 1 else tanti}")
+    serv = [BNB_SERVIZI[k] for k in det.get("servizi") or [] if k in BNB_SERVIZI]
+    if det.get("vista") in BNB_VISTE:
+        serv.insert(0, BNB_VISTE[det["vista"]])
+    txt = (" — " + ", ".join(parti)) if parti else ""
+    if serv:
+        txt += " — " + ", ".join(serv)
+    return txt
 
 
 def bnb_nel_payload(d: dict) -> bool:
@@ -110801,6 +110898,18 @@ def evento_annuncio(a: dict, status: str) -> dict:
         tags.append(["t", "bnb"])
         tags.append(["min_nights", str(int(a.get("bnb_notti_min") or 1))])
         tags.append(["max_guests", str(int(a.get("bnb_ospiti_max") or 1))])
+        # (14 dic 2026) com'e' fatta la casa: tag inventati da noi, come i
+        # due qui sopra, e la stessa cosa in chiaro nel content
+        det = bnb_dettagli_letti(a)
+        for k, tag in (("mq", "size_m2"), ("camere", "rooms"),
+                       ("letti", "beds"), ("bagni", "bathrooms")):
+            if det.get(k):
+                tags.append([tag, str(int(det[k]))])
+        for k in det.get("servizi") or []:
+            if k in BNB_SERVIZI:
+                tags.append(["amenity", k])
+        if det.get("vista") in BNB_VISTE:
+            tags.append(["view", det["vista"]])
     for url in _foto_url_nostr(a.get("foto", "")):
         tags.append(["image", url])
     # La consegna ANCHE nel content, non solo nei tag qui sopra: i tag
@@ -110846,6 +110955,7 @@ def evento_annuncio(a: dict, status: str) -> dict:
         n_osp = int(a.get("bnb_ospiti_max") or 1)
         quantita_txt = (f" — minimo {n_min} nott{'e' if n_min == 1 else 'i'}"
                         f", fino a {n_osp} person{'a' if n_osp == 1 else 'e'}"
+                        f"{bnb_dettagli_in_chiaro(a)}"
                         f" — date libere e prenotazione: "
                         f"{URL_PUBBLICO}/annuncio/{a['id']}")
     content = ((a["descrizione"] or a["titolo"]).strip() +

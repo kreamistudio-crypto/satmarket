@@ -893,6 +893,42 @@ def main():
         SRV.SERVIZI_ATTIVI = srv_ok
         SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
 
+    # --- 17. com'e' fatta la casa, come Booking (14 dic 2026) -------------
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    chi(666)
+    det_q = lambda i: json.loads(vero.execute("SELECT bnb_dettagli FROM annunci WHERE id=?",
+                                              (i,)).fetchone()[0] or "{}")
+    fatta = pubblica({**casa, "titolo": "Casa coi servizi",
+                      "bnb_dettagli": {"mq": "65", "camere": 2, "letti": 3, "bagni": True,
+                                       "servizi": ["tv", "wifi", "wifi", "sauna", 7],
+                                       "vista": "mare", "altro": "x"}})["id"]
+    prova("i dettagli della casa nascono puliti: numeri nel tetto (un vero/falso no), "
+          "servizi del catalogo in ordine e senza doppioni, la vista, niente chiavi in piu'",
+          {"mq": 65, "camere": 2, "letti": 3, "servizi": ["wifi", "tv"], "vista": "mare"},
+          det_q(fatta))
+    prova("...un tetto superato si lascia fuori, non e' un no",
+          "", SRV.bnb_dettagli_da_payload({"mq": 99999, "vista": "luna", "servizi": []}))
+    modifica(fatta, {**casa, "titolo": "Casa coi servizi, ritoccata"})
+    prova("una modifica che non ne parla li lascia com'erano", ["wifi", "tv"],
+          det_q(fatta).get("servizi"))
+    modifica(fatta, {**casa, "titolo": "Casa coi servizi", "bnb_dettagli": {"mq": 70}})
+    prova("...una che li manda li sostituisce (anche togliendo i servizi)", {"mq": 70},
+          det_q(fatta))
+    riga = dict(vero.execute("SELECT * FROM annunci WHERE id=?", (fatta,)).fetchone())
+    riga["bnb_dettagli"] = SRV.bnb_dettagli_da_payload(
+        {"mq": 65, "camere": 1, "servizi": ["wifi", "cucina"], "vista": "lago"})
+    ev = SRV.evento_annuncio(riga, "active")
+    tag = [t for t in (ev or {}).get("tags", []) if t[0] in ("size_m2", "rooms", "amenity", "view")]
+    prova("su Nostr: metri, camere, servizi e vista come tag, e in chiaro nel content",
+          ([["size_m2", "65"], ["rooms", "1"], ["amenity", "wifi"], ["amenity", "cucina"],
+            ["view", "lago"]], True),
+          (tag, "65 m², 1 camera — Vista lago, Wi-Fi, Cucina" in (ev or {}).get("content", "")))
+    dd = {"bnb_notti_min": 2, "bnb_dettagli": {"mq": 3}}
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = True
+    SRV.bnb_togli_se_chiuse(dd, 777)
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    prova("a chi non puo' mettere una casa i dettagli non arrivano", {}, dd)
+
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)
 
