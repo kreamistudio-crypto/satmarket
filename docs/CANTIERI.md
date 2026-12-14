@@ -101736,3 +101736,12 @@ la riga, come la striscia dei sats. (3) Libri: col cantiere «tutti subito» il 
 e «Vicino a te» entravano solo fra le carte, e con una ricerca a vuoto sparivano; ora, senza
 libri, vanno sotto «Niente qui, per ora.» come prima. Provato a 1920 px (schermate) e con
 `getComputedStyle` sui cinque pezzi B&B; giro mirato schermo largo + sezioni 131/0.
+
+## Gift₿ox senza riflesso continuo, «Nessuna commissione per chi affitta» (14 dic 2026)
+
+Andrea (14 dic 11:52): il riflesso lucido sulle carte del Gift₿ox va bene quando entri, «ma poi
+stop, basta». L'animazione `szOlo` della lista passava ogni 4,5 s all'infinito: ora passa una volta
+sola (2,6 s, dopo 0,2 s) e resta fuori dalla carta (`both`); il ventaglio in alto era già fermo.
+Una nuova disegnata della lista (ricerca, «Mostra altri») la rifà una volta: voluto, è un'entrata.
+Sul B&Barattolo «0% a chi affitta» suonava strano: Andrea ha scelto dalla card «Nessuna
+commissione per chi affitta» (vero: la commissione la paga solo chi prenota, regola ferrea 10).
