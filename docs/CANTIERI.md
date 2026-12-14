@@ -101628,3 +101628,42 @@ il banco, che monta i comandi finti uno per uno, non aveva `comando_brum`
 Senza la riga il collaudo e' rosso, con la riga verde. E' la seconda volta
 in un giorno (/gruppo stanotte): chi aggiunge un comando al gruppo lo
 aggiunge anche qui e in `prove_canale_admin`.
+
+## «📌 Mettimelo da parte», le cure della revisione (14 dic 2026, cantiere ferie-da-parte; dalla revisione autonoma della promozione del mattino, tetto e «Libera» scelti da Andrea dalla card)
+LA REVISIONE ha trovato, letti nel codice: (1) gli annunci IN PALIO si
+potevano mettere da parte, ma in palio non si compra (`guardia_estrazione`)
+e la prenotazione finiva «scaduta», cioe' una penalita' a chi non aveva
+colpa; (2) «Hai tempo fino il 16 dicembre»: `daParteQuando` usava
+l'articolo e non la preposizione, ora `conArticolo('al', ...)` («fino
+all'8»); (3) i servizi passavano, ma il loro tetto per ordine e gli orari
+non sono letti qui: fuori, la strada piu' sicura; (4) chi comprava dal
+CARRELLO risultava «non ha comprato» (la testata ha annuncio_id=0, la
+merce sta in `ordine_righe`) e col pezzo unico la sua stessa prenotazione
+gli fermava il carrello: ora `_da_parte_pezzi_ordini` legge testata e
+righe, `_da_parte_onchain_attesa` il pezzo singolo e il carrello on-chain,
+e `per=user["id"]` passa in `_compra_set`, `_preventivo_set` e nel
+carrello on-chain (cade la scelta del mattino «il carrello non scavalca la
+prenotazione»); (5) `ferie_da_parte` mancava da `esegui_fusione` e dalla
+cancellazione (chi compra: TOGLI; chi vende: ANONIMIZZA, e il giro fa
+decadere con l'avviso perche' i suoi annunci diventano 'rimosso'); (6)
+`_perche_niente_vendita` chiamava `_riservati` senza `per`: un saldo
+tardivo di chi aveva messo da parte tornava rimborso. Il giro fa decadere
+(non scadere) anche la prenotazione su un annuncio messo in palio o
+diventato servizio dopo.
+SCELTE DI ANDREA: al massimo 3 pezzi a persona per negozio, fra tutti i
+suoi annunci (FERIE_DA_PARTE_MAX, dal pannello, 1..50); tasto «Libera»
+per chi vende accanto a «📌 N messi da parte», con conferma: tutti i pezzi
+dell'annuncio tornano liberi, stato 'liberata', messaggio dal bot a chi
+aveva preso, nessun segno per lui. Lettura scelta per «3 articoli»: 3
+PEZZI in tutto (la piu' stretta, protegge anche il pezzo unico).
+TESTI NUOVI (da far vedere ad Andrea): «Libera»; «Liberi i pezzi messi da
+parte?» / «Chi li aveva prenotati riceve un messaggio: la sua prenotazione
+è annullata.»; bot «📌 Chi vende ha liberato i pezzi di «titolo» che avevi
+messo da parte: la tua prenotazione è annullata.»; errore «In un negozio
+puoi mettere da parte al massimo 3 pezzi.».
+PROVATO: collaudo_ferie_da_parte 59 verdi (scena 11 nuova, 14 prove), nel
+venv senza coincurve; sette controprove rosse una alla volta (palio nella
+vista, palio nel giro, servizi, righe del carrello, `per` nel saldo
+tardivo, tetto, unione). Sintassi dei tre blocchi JS. NOTATO non curato:
+`_no_in_palio` vede i pezzi messi da parte come `_riservati` e dice
+«Qualcuno lo sta pagando proprio ora» (giusto il no, impreciso il perche').

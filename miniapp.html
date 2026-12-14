@@ -75253,7 +75253,7 @@ async function caricaDaParte(id){
 /* «entro il 16 dicembre alle 9:00»: il giorno delle ferie e l'ora */
 function daParteQuando(ts){
   const d = new Date(ts*1000);
-  return `${conArticolo('il', ferieData(ts))} alle ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+  return `${conArticolo('al', ferieData(ts))} alle ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
 }
 function disegnaDaParte(){
   const box = el('daParteBox'), d = daParteStato, l = currentListing;
@@ -75262,24 +75262,32 @@ function disegnaDaParte(){
   const pz = n => `${n} ${n === 1 ? 'pezzo' : 'pezzi'}`;
   let h = '';
   if (mio) {
-    if (d.messi > 0) h = `<div class="trust-note">📌 <span><b>${d.messi} mess${d.messi === 1 ? 'o' : 'i'} da parte</b></span></div>`;
+    if (d.messi > 0) h = `<div class="trust-note">📌 <span><b>${d.messi} mess${d.messi === 1 ? 'o' : 'i'} da parte</b></span></div>
+      <button class="btn ghost" onclick="liberaDaParte()">Libera</button>`;
   } else if (d.mia && d.mia.stato === 'da_pagare' && d.mia.paga_entro*1000 > Date.now()) {
     h = `<div class="trust-note">📌 <span><b>Messo da parte per te: ${pz(d.mia.quantita)}.</b> Hai tempo fino ${daParteQuando(d.mia.paga_entro)} per comprarli.</span></div>
       <button class="btn ghost" onclick="togliDaParte()">Togli</button>`;
   } else if (d.mia) {
     h = `<div class="trust-note">📌 <span><b>Messo da parte per te: ${pz(d.mia.quantita)}.</b> Quando il negozio riapre hai ${d.ore || 48} ore per comprarli.</span></div>`
-      + (d.puoi && d.liberi > 1 ? `<button class="btn orange" onclick="prenotaDaParte()">📌 Mettimelo da parte ${stepperMini(daParteN, 'daParteQta(-1)', 'daParteQta(1)', daParteN <= 1, daParteN >= d.liberi)}</button>` : '')
+      + (d.puoi && daParteMax() > 1 ? `<button class="btn orange" onclick="prenotaDaParte()">📌 Mettimelo da parte ${stepperMini(daParteN, 'daParteQta(-1)', 'daParteQta(1)', daParteN <= 1, daParteN >= daParteMax())}</button>` : '')
       + `<button class="btn ghost" onclick="togliDaParte()">Togli</button>`;
   } else if (d.puoi) {
-    h = `<button class="btn orange" onclick="prenotaDaParte()">📌 Mettimelo da parte${d.liberi > 1 ? ' ' + stepperMini(daParteN, 'daParteQta(-1)', 'daParteQta(1)', daParteN <= 1, daParteN >= d.liberi) : ''}</button>`;
+    h = `<button class="btn orange" onclick="prenotaDaParte()">📌 Mettimelo da parte${daParteMax() > 1 ? ' ' + stepperMini(daParteN, 'daParteQta(-1)', 'daParteQta(1)', daParteN <= 1, daParteN >= daParteMax()) : ''}</button>`;
   } else if (d.leva && d.liberi < 1 && d.tenuti > 0) {
     h = `<div class="trust-note">📌 <span><b>Tutto messo da parte</b></span></div>`;
   }
   box.innerHTML = h;
 }
+/* il massimo dello stepper: i pezzi liberi, ma non oltre il tetto a
+   persona per negozio (revisione 14 dic 2026; `tetto` dal server) */
+function daParteMax(){
+  const d = daParteStato || {};
+  const t = (typeof d.tetto === 'number') ? d.tetto : (d.liberi || 1);
+  return Math.max(1, Math.min(d.liberi || 1, t));
+}
 function daParteQta(passo){
   haptic();
-  const max = Math.max(1, (daParteStato && daParteStato.liberi) || 1);
+  const max = daParteMax();
   daParteN = Math.min(max, Math.max(1, daParteN + passo));
   disegnaDaParte();
 }
@@ -75309,6 +75317,25 @@ async function togliDaParte(){
     daParteMie = (daParteMie || []).filter(x => x !== id);
     disegnaDaParte();
   } catch(e) { toast('Rete assente: riprova'); }
+}
+/* «Libera» per chi vende (revisione 14 dic 2026, scelta di Andrea): i
+   pezzi messi da parte sul suo annuncio tornano liberi, chi li aveva
+   prenotati riceve un messaggio dal bot */
+function liberaDaParte(){
+  const id = daParteDi;
+  chiediConferma({
+    titolo: 'Liberi i pezzi messi da parte?',
+    corpo: 'Chi li aveva prenotati riceve un messaggio: la sua prenotazione è annullata.',
+    etichetta: 'Libera',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/listings/${id}/da-parte/libera`,
+          {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+        if (daParteDi === id) { daParteStato = d; disegnaDaParte(); }
+      } catch(e) { toast('Rete assente: riprova'); }
+    }});
 }
 /* «Accetta prenotazioni» nel cassetto 🌴: si salva al tocco */
 async function setFeriePrenotabile(si){

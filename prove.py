@@ -51751,6 +51751,8 @@ def prove_fogli_di_casa():
     # raccolta adesso?» (`chiudiGruppoAdesso`), «🚀 Si parte?» (`gruppoParte`)
     # e «✕ Non parte?» (`gruppoNonParte`), i tre gesti di chi vende che
     # avvisano tutti quelli che hanno prenotato.
+    # CENTOSETTANTATRE (14 dic 2026, cure della revisione di ferie-da-parte):
+    # «Liberi i pezzi messi da parte?» (`liberaDaParte`) di chi vende.
     prova("i gesti che passano dalla domanda unica sono centoquarantotto (dal 30 ott "
           "2026 i sette degli scambi P2P on-chain: prendi, info, annulla, "
           "disputa, libera, rinuncia, decidi; «Togli» dove si riceve on-chain; "
@@ -51803,8 +51805,10 @@ def prove_fogli_di_casa():
           "prenotazione?» di chi affitta e «Annulli la prenotazione?» di chi viene; "
           "e le tre degli ordini di gruppo di chi vende: «Chiudi la raccolta "
           "adesso?», «🚀 Si parte?» e «✕ Non parte?»; e del ₿rum ₿rum "
-          "«Lasci questo pacco?» del driver e «Annulli ₿rum ₿rum?» di chi vende)",
-          172, solo_codice(mini).count("chiediConferma({"))
+          "«Lasci questo pacco?» del driver e «Annulli ₿rum ₿rum?» di chi vende; "
+          "dal 14 dic «Liberi i pezzi messi da parte?» di chi vende, a negozio "
+          "in ferie)",
+          173, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -64277,7 +64281,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     DIGITALE_MIN_VENDITE ESTRAZIONE_BIGLIETTO_MAX_SATS ESTRAZIONE_PREMIO_MAX_SATS
     ESTRAZIONI_BIGLIETTO_A_PAGAMENTO ETICHETTA_OBBLIGATORIA
     FEEDBACK_MODIFICA_GIORNI FEE_DINAMICA_TOTALE_PERCENTO FERIE_MAX_GIORNI
-    FERIE_PREAVVISO_ORE FERIE_AVVISO_GIORNI FERIE_ORE_PAGARE GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
+    FERIE_PREAVVISO_ORE FERIE_AVVISO_GIORNI FERIE_ORE_PAGARE FERIE_DA_PARTE_MAX GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
     IMPORT_NOSTR_APERTO INVITO_CORRIERI_MAX LAMPO_MAX_PERCENTO
     LAMPO_MIN_PERCENTO LAMPO_SCONTI LIQUIDITA_MARGINE_MIN_SATS
     LIQUIDITA_MARGINE_PERCENTO MANCIA_MAX_SATS MAX_ACCOUNT_BROWSER
@@ -207649,9 +207653,12 @@ def prove_annullata_pagata():
           sorted(set(re.findall(r"SET stato='([a-z_]+)'", dec))))
     perche = codice(pezzo("_perche_niente_vendita"))
     prova("il no di chi vende viene PRIMA dello stock, e lo stock conta "
-          "i pezzi prenotati da TUTTI, anche i suoi (15 ott 2026)", True,
+          "i pezzi prenotati da TUTTI, anche i suoi (15 ott 2026; dal 14 dic "
+          "`per` toglie solo i pezzi che lui aveva messo da parte a negozio "
+          "in ferie, le sue fatture vive contano ancora)", True,
           perche.index('_campo(o, "annullato_venditore_il", 0)')
-          < perche.index('_riservati(con, r["annuncio_id"])')
+          < perche.index('- _riservati(\n            con, r["annuncio_id"], '
+                         'per=int(o["compratore_id"] or 0))')
           and 'a["stato"] != "attivo"' in perche
           and "_riservati_da_altri" not in _SORGENTE)
     rimb = codice(pezzo("_rimborsa_compratore"))

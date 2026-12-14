@@ -14879,9 +14879,19 @@
   pagati, fattura viva, on-chain in attesa — senza, i suoi pezzi
   contavano due volte). L'argomento nuovo `per` di `_riservati` toglie i
   pezzi di chi sta comprando: lo passano le casse del pezzo singolo
-  (`preventivo_ordine`, `compra`, `_onchain_compra`); il carrello no, e
-  li' la prenotazione resta un ostacolo anche per chi l'ha fatta (si
-  compra dalla scheda). Chi trova tutto fermo da prenotazioni legge
+  (`preventivo_ordine`, `compra`, `_onchain_compra`) e, dalla revisione
+  del 14 dic 2026, anche il carrello (`_compra_set`, `_preventivo_set`,
+  il carrello on-chain) e `_perche_niente_vendita` (il saldo tardivo di
+  chi aveva messo da parte si vende, non si rimborsa). L'acquisto dal
+  carrello (testata annuncio_id=0, merce in `ordine_righe`) lo leggono
+  `_da_parte_pezzi_ordini` e `_da_parte_onchain_attesa`. Tetto
+  FERIE_DA_PARTE_MAX (3) pezzi a persona per negozio (`tetto` nella
+  vista); fuori i servizi e gli annunci in palio (`_da_parte_in_palio`:
+  messo in palio dopo, la prenotazione decade senza segno). Chi vende ha
+  «Libera» (`POST /api/listings/{id}/da-parte/libera`, stato
+  'liberata', avviso a chi aveva preso, nessun segno). Le righe seguono
+  l'unione degli account; alla cancellazione quelle di chi compra se ne
+  vanno, quelle di chi vende passano al fantasma. Chi trova tutto fermo da prenotazioni legge
   `MSG_TUTTO_DA_PARTE` invece di «qualcun altro sta pagando». Rotte
   `GET/POST/DELETE /api/listings/{id}/da-parte` (la vista e' una sola,
   `_da_parte_vista`: il tasto `puoi`, i pezzi `liberi`/`tenuti`, la

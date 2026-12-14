@@ -409,6 +409,119 @@ def main():
     prova("l'articolo si, l'asta no, il tolto no", (True, False, False),
           tuple(SRV.da_parte_possibile(righe[n]) for n in ("tre", "asta", "uno")))
 
+    # ============ 11) LE CURE DELLA REVISIONE (14 dic 2026) ============
+    print("\n[11. dalla revisione: palio, servizi, carrello, tetto, Libera]")
+    sql("UPDATE ferie_da_parte SET stato='tolta' WHERE stato IN "
+        "('prenotata','da_pagare')")
+    ferie(True)
+    adesso = int(time.time())
+    # in palio: niente tasto, e la POST dice di no
+    palio = annuncio("In palio", quantita=2, quantita_max=2)
+    sql("INSERT INTO estrazioni(annuncio_id,venditore_id,modo,aperta_il,"
+        "chiude_il,stato) VALUES(?,?,'inviti',?,?,'aperta')",
+        palio, VENDE, adesso, adesso + GIORNO)
+    c, d = chiedi(COMPRA, f"/api/listings/{palio}/da-parte", metodo="GET")
+    c2, _ = chiedi(COMPRA, f"/api/listings/{palio}/da-parte", {"quantita": 1})
+    prova("in palio: niente «Mettimelo da parte»", (False, 400),
+          (d["puoi"], c2))
+    # messo in palio DOPO la prenotazione: decade senza segno
+    tardi = annuncio("Palio tardi", quantita=2, quantita_max=2)
+    chiedi(ADMIN, f"/api/listings/{tardi}/da-parte", {"quantita": 1})
+    sql("INSERT INTO estrazioni(annuncio_id,venditore_id,modo,aperta_il,"
+        "chiude_il,stato) VALUES(?,?,'inviti',?,?,'aperta')",
+        tardi, VENDE, adesso, adesso + GIORNO)
+    giro.run_until_complete(SRV.giro_da_parte())
+    prova("messo in palio dopo: decade (non scade)", "decaduta",
+          stato_di(tardi, ADMIN))
+    # servizi fuori
+    serv = annuncio("Un massaggio", consegna="servizio", quantita=3,
+                    quantita_max=3)
+    c, d = chiedi(COMPRA, f"/api/listings/{serv}/da-parte", metodo="GET")
+    prova("i servizi non si mettono da parte", False, d["puoi"])
+    # il carrello: chi ha messo da parte il pezzo unico lo compra dal
+    # carrello, e il giro lo riconosce
+    car = annuncio("Pezzo per il carrello")
+    chiedi(COMPRA, f"/api/listings/{car}/da-parte", {"quantita": 1})
+    prova("dal carrello i suoi pezzi non lo fermano", (0, 1),
+          (riservati(car, per=COMPRA), riservati(car, per=ALTRO)))
+    con = SRV.db()
+    testa = con.execute(
+        "INSERT INTO ordini(annuncio_id,compratore_id,venditore_id,"
+        "prezzo_sats,stato,payment_hash,creato,aggiornato,consegna_scelta,"
+        "quantita) VALUES(0,?,?,50000,'locked',?,?,?,'spedizione',1)",
+        (COMPRA, VENDE, f"set{time.time_ns()}", adesso + 1,
+         adesso + 1)).lastrowid
+    con.execute("INSERT INTO ordine_righe(ordine_id,annuncio_id,quantita,"
+                "unitario_sats,titolo) VALUES(?,?,1,50000,'x')", (testa, car))
+    con.commit()
+    con.close()
+    prova("comprato dal carrello: non conta due volte", 0,
+          SRV.da_parte_tenuti(SRV.db(), car))
+    giro.run_until_complete(SRV.giro_da_parte())
+    prova("...e il giro lo segna «comprata»", "comprata", stato_di(car, COMPRA))
+    # il pagamento tardivo: i pezzi suoi non lo fanno rimborsare
+    tard = annuncio("Saldo tardivo")
+    chiedi(COMPRA, f"/api/listings/{tard}/da-parte", {"quantita": 1})
+    lapide = ordine(tard, COMPRA, "annullato")
+    con = SRV.db()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (lapide,)).fetchone()
+    prova("il saldo tardivo di chi l'aveva messo da parte si vende", "",
+          SRV._perche_niente_vendita(con, o))
+    con.close()
+    # il tetto: 3 pezzi a persona per negozio
+    sql("UPDATE ferie_da_parte SET stato='tolta' WHERE stato IN "
+        "('prenotata','da_pagare')")
+    t1 = annuncio("Tetto uno", quantita=5, quantita_max=5)
+    t2 = annuncio("Tetto due", quantita=5, quantita_max=5)
+    c1, _ = chiedi(COMPRA, f"/api/listings/{t1}/da-parte", {"quantita": 2})
+    c, d = chiedi(COMPRA, f"/api/listings/{t2}/da-parte", metodo="GET")
+    c2, e2 = chiedi(COMPRA, f"/api/listings/{t2}/da-parte", {"quantita": 2})
+    c3, _ = chiedi(COMPRA, f"/api/listings/{t2}/da-parte", {"quantita": 1})
+    prova("tetto 3 a persona per negozio", (200, 1, 400, "In un negozio "
+          "puoi mettere da parte al massimo 3 pezzi.", 200),
+          (c1, d["tetto"], c2, (e2 or {}).get("detail"), c3))
+    c4, _ = chiedi(COMPRA, f"/api/listings/{t1}/da-parte", {"quantita": 3})
+    c5, _ = chiedi(COMPRA, f"/api/listings/{t1}/da-parte", {"quantita": 1})
+    prova("ritoccare dentro il tetto si', oltre no", (400, 200), (c4, c5))
+    # «Libera» di chi vende
+    DETTO.clear()
+    chiedi(ADMIN, f"/api/listings/{t1}/da-parte", {"quantita": 2})
+    c6, _ = chiedi(ALTRO, f"/api/listings/{t1}/da-parte/libera", {})
+    c7, d7 = chiedi(VENDE, f"/api/listings/{t1}/da-parte/libera", {})
+    prova("«Libera»: solo chi vende, e i pezzi tornano liberi",
+          (403, 200, 0, "liberata", "liberata"),
+          (c6, c7, d7["messi"], stato_di(t1, COMPRA), stato_di(t1, ADMIN)))
+    prova("...chi aveva prenotato riceve il messaggio, senza segno", (
+          ["📌 Chi vende ha liberato i pezzi di «Tetto uno» che avevi messo "
+           "da parte: la tua prenotazione è annullata."], 0),
+          (detto_a(ADMIN), SRV._da_parte_scadute(SRV.db(), VENDE, ADMIN)))
+    # la data nella scheda: «fino al 16 dicembre», «fino all'8 dicembre»
+    mini = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "miniapp.html"), encoding="utf-8").read()
+    prova("«Hai tempo fino al …» (non «fino il»)", True,
+          "return `${conArticolo('al', ferieData(ts))} alle" in mini)
+    # unione e cancellazione dell'account
+    prova("la cancellazione toglie le sue e anonimizza quelle del negozio",
+          (True, True),
+          (("ferie_da_parte", "compratore_id") in SRV.CANCELLA_TOGLI,
+           ("ferie_da_parte", "venditore_id") in SRV.CANCELLA_ANONIMIZZA))
+    con = SRV.db()
+    con.execute("INSERT INTO utenti(tg_id, nome, npub, npub_accesso) "
+                "VALUES (-77, 'Nostr', 'npub1prova77', 'npub1prova77')")
+    con.execute("INSERT INTO utenti(tg_id, nome) VALUES (377, 'Tg')")
+    con.execute("INSERT INTO ferie_da_parte(annuncio_id,venditore_id,"
+                "compratore_id,quantita,stato,creato) VALUES(?,?,-77,1,"
+                "'scaduta',1)", (t2, VENDE))
+    con.commit()
+    con.close()
+    esito = SRV.esegui_fusione(377, -77)
+    prova("l'unione degli account porta con se' le prenotazioni",
+          (False, 1, 0), (isinstance(esito, str),
+           sql("SELECT COUNT(*) AS n FROM ferie_da_parte WHERE "
+               "compratore_id=377")[0]["n"],
+           sql("SELECT COUNT(*) AS n FROM ferie_da_parte WHERE "
+               "compratore_id=-77")[0]["n"]))
+
     giro.close()
     print(f"\n{PASSATE} ok, {FALLITE} NO")
     return 1 if FALLITE else 0

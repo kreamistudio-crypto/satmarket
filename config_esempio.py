@@ -714,6 +714,7 @@ FERIE_AVVISO_GIORNI = 14     # da quanti giorni prima si vede l'avviso
 # il suo negozio dal cassetto 🌴 («Accetta prenotazioni»).
 FERIE_PRENOTAZIONI = True    # accesa di serie
 FERIE_ORE_PAGARE = 48
+FERIE_DA_PARTE_MAX = 3      # pezzi messi da parte per persona per negozio
 
 # --- Il banner del negozio -------------------------------------------
 # L'insegna che il venditore appende sopra il suo catalogo: una foto e

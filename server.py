@@ -1946,6 +1946,14 @@ try:
     FERIE_ORE_PAGARE = min(168, max(12, int(FERIE_ORE_PAGARE)))
 except (ImportError, TypeError, ValueError):
     FERIE_ORE_PAGARE = 48          # le ore per comprare dopo la riapertura
+# IL TETTO A PERSONA (14 dic 2026, scelta di Andrea dalla revisione): al
+# massimo 3 pezzi messi da parte per persona in un negozio, fra tutti i
+# suoi annunci — pochi pezzi non finiscono tutti nelle mani di uno solo
+try:
+    from config import FERIE_DA_PARTE_MAX
+    FERIE_DA_PARTE_MAX = min(50, max(1, int(FERIE_DA_PARTE_MAX)))
+except (ImportError, TypeError, ValueError):
+    FERIE_DA_PARTE_MAX = 3         # pezzi per persona per negozio
 
 # IL BANNER DEL NEGOZIO (ago 2026): il venditore mette la sua insegna
 # sulla pagina del suo negozio — una foto e un link al suo sito. Vive
@@ -32325,6 +32333,14 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                             f"WHERE {col}=?", (id_telegram, id_nostr))
                 con.execute(f"DELETE FROM gruppo_attese WHERE {col}=?",
                             (id_nostr,))
+        # «📌 MESSO DA PARTE» (14 dic 2026, dalla revisione): le sue
+        # prenotazioni, da tutte e due le parti, seguono l'utente — anche
+        # le scadute, che contano per il blocco dalla seconda
+        if "compratore_id" in _colonne_di(con, "ferie_da_parte"):
+            con.execute("UPDATE ferie_da_parte SET compratore_id=? "
+                        "WHERE compratore_id=?", (id_telegram, id_nostr))
+            con.execute("UPDATE ferie_da_parte SET venditore_id=? "
+                        "WHERE venditore_id=?", (id_telegram, id_nostr))
         # IL RUOLO DI INFLUENCER e i suoi conti mensili (30 nov 2026)
         # seguono l'utente; se tutte e due le meta' lo avevano, resta
         # quello della meta' Telegram
@@ -51169,6 +51185,8 @@ def _leve_stato():
                          "prenotato finisce la sua strada)"),
             _leva("Ferie: ore per comprare i pezzi messi da parte",
                   "FERIE_ORE_PAGARE", FERIE_ORE_PAGARE),
+            _leva("Ferie: pezzi messi da parte per persona per negozio",
+                  "FERIE_DA_PARTE_MAX", FERIE_DA_PARTE_MAX),
             _leva("Banner del negozio", "BANNER_NEGOZIO_ATTIVO",
                   bool(BANNER_NEGOZIO_ATTIVO),
                   acceso="i venditori possono appendere un'insegna con "
@@ -60617,9 +60635,8 @@ def _riservati(con, annuncio_id: int, per: int = 0) -> int:
     # ...e i pezzi MESSI DA PARTE a negozio in ferie (14 dic 2026,
     # «📌 Mettimelo da parte»): sono di chi li ha prenotati finche' la
     # prenotazione vive. `per` e' chi sta comprando adesso: i SUOI pezzi
-    # messi da parte non gli fanno da ostacolo (le casse del pezzo singolo
-    # lo passano; il carrello no, e li' la prenotazione resta un ostacolo
-    # anche per lui: si compra dalla scheda dell'annuncio).
+    # messi da parte non gli fanno da ostacolo, dalla scheda e dal
+    # carrello (revisione 14 dic 2026: prima il carrello lo fermava).
     # Per NOME dal modulo: i banchi di prove.py montano `_riservati` da
     # solo, senza i suoi vicini, e li' i pezzi messi da parte non ci sono.
     tenuti = globals().get("da_parte_tenuti")
@@ -61182,7 +61199,7 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     # che fa fede e' il ricontrollo dopo la invoice, come nel mono)
     for aid, qta in richieste.items():
         a = tutti[aid]
-        disponibile = a["quantita"] - _riservati(con, aid)
+        disponibile = a["quantita"] - _riservati(con, aid, per=user["id"])
         if qta > disponibile:
             con.close()
             if disponibile < 1:
@@ -61250,7 +61267,7 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
         if off["quantita"] > 0 and off["quantita"] != richieste[aid]:
             richieste[aid] = off["quantita"]
             a = tutti[aid]
-            disponibile = a["quantita"] - _riservati(con, aid)
+            disponibile = a["quantita"] - _riservati(con, aid, per=user["id"])
             if richieste[aid] > disponibile:
                 con.close()
                 if disponibile < 1:
@@ -61598,7 +61615,8 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
         fresco = con.execute("SELECT stato, quantita FROM annunci "
                              "WHERE id=?", (aid,)).fetchone()
         if (not fresco or fresco["stato"] != "attivo"
-                or qta > fresco["quantita"] - _riservati(con, aid)):
+                or qta > fresco["quantita"]
+                - _riservati(con, aid, per=user["id"])):
             con.close()
             raise HTTPException(409, f"«{tutti[aid]['titolo'][:40]}» ti è "
                                      f"stato soffiato mentre componevi il "
@@ -62988,7 +63006,7 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
                                  "solo con la spedizione")
     for aid, qta in richieste.items():
         a = tutti[aid]
-        disponibile = a["quantita"] - _riservati(con, aid)
+        disponibile = a["quantita"] - _riservati(con, aid, per=user["id"])
         if qta > disponibile:
             con.close()
             if disponibile < 1:
@@ -63030,7 +63048,7 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
         if off["quantita"] > 0 and off["quantita"] != richieste[aid]:
             richieste[aid] = off["quantita"]
             a = tutti[aid]
-            disponibile = a["quantita"] - _riservati(con, aid)
+            disponibile = a["quantita"] - _riservati(con, aid, per=user["id"])
             if richieste[aid] > disponibile:
                 con.close()
                 if disponibile < 1:
@@ -126730,7 +126748,10 @@ def _perche_niente_vendita(con, o) -> str:
         if globals().get("e_casa", lambda _a: False)(a) \
                 and not bnb_lapide_vendibile(con, o, a):
             return "esaurito"
-        liberi = int(a["quantita"] or 0) - _riservati(con, r["annuncio_id"])
+        # i pezzi che chi paga aveva messo da parte sono suoi (revisione
+        # 14 dic 2026): senza `per`, il saldo tardivo tornava rimborso
+        liberi = int(a["quantita"] or 0) - _riservati(
+            con, r["annuncio_id"], per=int(o["compratore_id"] or 0))
         if liberi < int(r["quantita"] or 1):
             return "esaurito"
     return ""
@@ -136425,7 +136446,11 @@ async def avvisa_rientro_ferie():
 #     adesso);
 #   - pagato → 'comprata'; scaduto → 'scaduta' (e dalla seconda in quel
 #     negozio non si prenota piu' li'); «Togli» → 'tolta' (non conta);
-#     annuncio tolto → 'decaduta'.
+#     annuncio tolto, in palio o diventato servizio → 'decaduta';
+#     «Libera» di chi vende → 'liberata' (nessun segno a chi aveva preso).
+#   - DALLA REVISIONE (14 dic 2026): fuori i servizi e gli annunci in
+#     palio; al massimo FERIE_DA_PARTE_MAX pezzi a persona per negozio;
+#     l'acquisto dal carrello conta come quello dalla scheda.
 # LA STRADA SCARTATA: l'annuncio privato degli ordini di gruppo (uno per
 # prenotazione). Qui l'annuncio esiste gia' e il prezzo e' il suo: un
 # secondo annuncio avrebbe sdoppiato foto, pezzi e varianti per niente.
@@ -136464,32 +136489,67 @@ def _prepara_tabella_da_parte() -> None:
 _prepara_tabella_da_parte()
 
 
+def _da_parte_pezzi_ordini(con, p, cond: str, args: tuple) -> int:
+    """I pezzi di quell'annuncio negli ordini di chi ha prenotato, nati
+    dopo la prenotazione e che passano `cond` (scritta su `o.`): gli
+    ordini di un pezzo solo (ordini.annuncio_id) E i carrelli, che in
+    testata hanno annuncio_id=0 e la merce in `ordine_righe` (revisione
+    14 dic 2026: chi comprava dal carrello risultava «non ha comprato»)."""
+    mono = con.execute(
+        f"SELECT COALESCE(SUM(o.quantita),0) AS n FROM ordini o WHERE "
+        f"o.annuncio_id=? AND o.compratore_id=? AND o.creato>=? AND {cond}",
+        (p["annuncio_id"], p["compratore_id"], p["creato"], *args)
+    ).fetchone()["n"]
+    nei_set = con.execute(
+        f"SELECT COALESCE(SUM(r.quantita),0) AS n FROM ordine_righe r "
+        f"JOIN ordini o ON o.id=r.ordine_id WHERE r.annuncio_id=? AND "
+        f"o.compratore_id=? AND o.creato>=? AND {cond}",
+        (p["annuncio_id"], p["compratore_id"], p["creato"], *args)
+    ).fetchone()["n"]
+    return int(mono or 0) + int(nei_set or 0)
+
+
+def _da_parte_onchain_attesa(con, p, adesso: int, prima_di: int = 0) -> int:
+    """I pezzi di quell'annuncio negli indirizzi on-chain in attesa di chi
+    ha prenotato, nati dopo la prenotazione (e prima di `prima_di`, se
+    c'e'): il pezzo singolo e il carrello on-chain (`set_righe`), come
+    li conta `_riservati`."""
+    tetto = prima_di or (1 << 62)
+    n = 0
+    try:
+        n += int(con.execute(
+            "SELECT COALESCE(SUM(quantita),0) AS n FROM onchain_ordini "
+            "WHERE annuncio_id=? AND compratore_id=? AND stato='attesa' "
+            "AND scade>? AND creato>=? AND creato<?",
+            (p["annuncio_id"], p["compratore_id"], adesso, p["creato"],
+             tetto)).fetchone()["n"] or 0)
+        for r in con.execute(
+                "SELECT set_righe FROM onchain_ordini WHERE compratore_id=? "
+                "AND stato='attesa' AND scade>? AND creato>=? AND creato<? "
+                "AND COALESCE(set_righe,'')<>''",
+                (p["compratore_id"], adesso, p["creato"], tetto)):
+            n += sum(int(x.get("quantita") or 0)
+                     for x in _onchain_righe_set(r["set_righe"])
+                     if int(x.get("annuncio_id") or 0) == int(p["annuncio_id"]))
+    except sqlite3.OperationalError:     # niente on-chain in questo db
+        pass
+    return n
+
+
 def _da_parte_gia_presi(con, p, adesso: int) -> int:
     """I pezzi che chi ha prenotato ha GIA' preso da se' su
     quell'annuncio, dopo la prenotazione: gli ordini pagati, quelli con
     la fattura ancora viva (li conta gia' `_riservati`) e l'indirizzo
-    on-chain in attesa. Si tolgono dalla prenotazione: senza, i suoi
-    pezzi conterebbero DUE volte per gli altri, finche' il giro non la
-    segna 'comprata'."""
+    on-chain in attesa, dalla scheda o dal carrello. Si tolgono dalla
+    prenotazione: senza, i suoi pezzi conterebbero DUE volte per gli
+    altri, finche' il giro non la segna 'comprata'."""
     seg = ",".join("?" * len(GRUPPO_ORDINE_PAGATO))
     soglia = adesso - 1800
-    n = con.execute(
-        f"SELECT COALESCE(SUM(quantita),0) AS n FROM ordini WHERE "
-        f"annuncio_id=? AND compratore_id=? AND creato>=? AND "
-        f"(stato IN ({seg}) OR (stato='creato' AND (creato>=? OR "
-        f"COALESCE(fattura_scade,0)>=?)))",
-        (p["annuncio_id"], p["compratore_id"], p["creato"],
-         *GRUPPO_ORDINE_PAGATO, soglia, soglia + 900)).fetchone()["n"]
-    try:
-        n += con.execute(
-            "SELECT COALESCE(SUM(quantita),0) AS n FROM onchain_ordini "
-            "WHERE annuncio_id=? AND compratore_id=? AND stato='attesa' "
-            "AND scade>? AND creato>=?",
-            (p["annuncio_id"], p["compratore_id"], adesso,
-             p["creato"])).fetchone()["n"]
-    except sqlite3.OperationalError:     # niente on-chain in questo db
-        pass
-    return int(n or 0)
+    n = _da_parte_pezzi_ordini(
+        con, p, f"(o.stato IN ({seg}) OR (o.stato='creato' AND "
+                f"(o.creato>=? OR COALESCE(o.fattura_scade,0)>=?)))",
+        (*GRUPPO_ORDINE_PAGATO, soglia, soglia + 900))
+    return n + _da_parte_onchain_attesa(con, p, adesso)
 
 
 def da_parte_tenuti(con, annuncio_id: int, tranne: int = 0) -> int:
@@ -136530,16 +136590,44 @@ def _da_parte_scadute(con, venditore_id: int, tg_id: int) -> int:
         (venditore_id, tg_id)).fetchone()[0]
 
 
+def _da_parte_miei_nel_negozio(con, venditore_id: int, tg_id: int,
+                               tranne_annuncio: int = 0) -> int:
+    """I pezzi che questa persona tiene messi da parte in questo negozio,
+    tolti quelli dell'annuncio `tranne_annuncio` (quello che sta
+    ritoccando): il conto del tetto FERIE_DA_PARTE_MAX."""
+    adesso = int(time.time())
+    r = con.execute(
+        "SELECT COALESCE(SUM(quantita),0) FROM ferie_da_parte WHERE "
+        "venditore_id=? AND compratore_id=? AND annuncio_id<>? AND "
+        "(stato='prenotata' OR (stato='da_pagare' AND paga_entro>?))",
+        (venditore_id, tg_id, int(tranne_annuncio or 0), adesso)).fetchone()
+    return int(r[0] or 0)
+
+
 def da_parte_possibile(a) -> bool:
     """PURA: quest'annuncio si puo' mettere da parte? Gli articoli
     normali, anche a piu' pezzi. FUORI: le aste (si vincono), i libri
     di Prestolo (si prendono in prestito), le case del B&B (si prenotano
     a notti, col loro calendario), gli abbonamenti e gli annunci privati
-    degli ordini di gruppo (stato 'gruppo', fuori da 'attivo')."""
+    degli ordini di gruppo (stato 'gruppo', fuori da 'attivo'). FUORI
+    anche i servizi (revisione 14 dic 2026): il loro tetto per ordine e
+    gli orari non passano da qui, e un posto tenuto da parte per giorni
+    non e' un pezzo sullo scaffale. L'annuncio IN PALIO lo esclude
+    `_da_parte_in_palio`, che legge il database."""
     if (a["stato"] or "") != "attivo":
         return False
     return not (_asta(a) or e_prestito(a) or e_casa(a)
-                or e_abbonamento(a))
+                or e_abbonamento(a) or a["consegna"] == "servizio")
+
+
+def _da_parte_in_palio(con, annuncio_id: int) -> bool:
+    """L'annuncio ha un'estrazione aperta? Allora si vince, non si compra
+    (`guardia_estrazione`): metterlo da parte vorrebbe dire una
+    prenotazione che non si puo' pagare, e poi una «scaduta» che conta
+    come penalita' a chi non ha colpa (revisione 14 dic 2026)."""
+    return bool(con.execute(
+        "SELECT 1 FROM estrazioni WHERE annuncio_id=? AND "
+        "stato IN ('aperta','attesa_blocco')", (annuncio_id,)).fetchone())
 
 
 def _da_parte_vista(con, a, tg_id: int) -> dict:
@@ -136555,9 +136643,14 @@ def _da_parte_vista(con, a, tg_id: int) -> dict:
                  - _riservati(con, a["id"], per=tg_id))
     bloccato = (not mio and _da_parte_scadute(
         con, a["venditore_id"], tg_id) >= FERIE_DA_PARTE_SCADUTE_BLOCCO)
+    # il tetto a persona: quanti pezzi puo' tenere su QUEST'annuncio
+    tetto = (0 if mio else max(0, FERIE_DA_PARTE_MAX - _da_parte_miei_nel_negozio(
+        con, a["venditore_id"], tg_id, tranne_annuncio=a["id"])))
     vista = {
         "leva": bool(FERIE_PRENOTAZIONI),
         "ore": FERIE_ORE_PAGARE,
+        "max": FERIE_DA_PARTE_MAX,
+        "tetto": tetto,
         "liberi": liberi,
         "tenuti": da_parte_tenuti(con, a["id"], tranne=tg_id),
         "bloccato": bool(bloccato),
@@ -136569,6 +136662,7 @@ def _da_parte_vista(con, a, tg_id: int) -> dict:
         # una prenotazione sua da ritoccare)
         "puoi": bool(FERIE_PRENOTAZIONI and chiuso and accetta and not mio
                      and not bloccato and da_parte_possibile(a)
+                     and not _da_parte_in_palio(con, a["id"])
                      and (liberi > 0 or (mia and mia["stato"] == "prenotata"))),
     }
     if mio:
@@ -136636,6 +136730,10 @@ async def da_parte_prenota(annuncio_id: int, req: Request,
     mia = _da_parte_mia(con, annuncio_id, user["id"])
     # i pezzi suoi gia' messi da parte non sono «liberi» per lui ma sono
     # suoi: il tetto e' quel che resta piu' quel che ha gia'
+    if quanti > vista["tetto"]:
+        con.close()
+        raise HTTPException(400, f"In un negozio puoi mettere da parte al "
+                                 f"massimo {FERIE_DA_PARTE_MAX} pezzi.")
     tetto = vista["liberi"]
     if quanti > tetto:
         con.close()
@@ -136677,6 +136775,40 @@ def da_parte_togli(annuncio_id: int, x_tg_init_data: str = Header(""),
     return vista
 
 
+@app.post("/api/listings/{annuncio_id}/da-parte/libera")
+async def da_parte_libera(annuncio_id: int, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """«Libera» (14 dic 2026, scelta di Andrea dalla revisione): chi vende
+    libera tutti i pezzi messi da parte su un suo annuncio. Chi li aveva
+    prenotati viene avvisato; per lui non e' una scaduta (nessun segno)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    a = _da_parte_annuncio(con, annuncio_id)
+    if a["venditore_id"] != user["id"]:
+        con.close()
+        raise HTTPException(403, "Solo chi vende può liberare i pezzi")
+    adesso = int(time.time())
+    chi = [r["compratore_id"] for r in con.execute(
+        "SELECT DISTINCT compratore_id FROM ferie_da_parte WHERE "
+        "annuncio_id=? AND (stato='prenotata' OR (stato='da_pagare' AND "
+        "paga_entro>?))", (annuncio_id, adesso)).fetchall()]
+    con.execute("UPDATE ferie_da_parte SET stato='liberata', aggiornato=? "
+                "WHERE annuncio_id=? AND stato IN ('prenotata','da_pagare')",
+                (adesso, annuncio_id))
+    con.commit()
+    vista = _da_parte_vista(con, a, user["id"])
+    con.close()
+    titolo = html.escape((a["titolo"] or "?")[:60])
+    for tg in chi:
+        try:
+            await notifica(tg, f"📌 Chi vende ha liberato i pezzi di "
+                               f"«{titolo}» che avevi messo da parte: la tua "
+                               f"prenotazione è annullata.")
+        except Exception as e:
+            print(f"⚠️ Avviso «Libera» saltato ({tg}): {e}")
+    return vista
+
+
 @app.post("/api/me/ferie/prenotazioni")
 async def ferie_prenotazioni_interruttore(req: Request,
                                           x_tg_init_data: str = Header(""),
@@ -136702,35 +136834,26 @@ def _da_parte_in_volo(con, p, adesso: int) -> bool:
     entro = int(p["paga_entro"] or 0)
     if adesso >= entro + GRUPPO_CODA_LENTI_S:
         return False
-    for o in con.execute("SELECT id FROM ordini WHERE annuncio_id=? AND "
-                         "compratore_id=? AND stato='creato' AND creato<? "
-                         "AND creato>=?",
-                         (p["annuncio_id"], p["compratore_id"], entro,
-                          p["creato"])).fetchall():
+    # il pezzo singolo o il carrello che lo contiene (revisione 14 dic)
+    for o in con.execute("SELECT id FROM ordini WHERE compratore_id=? AND "
+                         "stato='creato' AND creato<? AND creato>=? AND "
+                         "(annuncio_id=? OR id IN (SELECT ordine_id FROM "
+                         "ordine_righe WHERE annuncio_id=?))",
+                         (p["compratore_id"], entro, p["creato"],
+                          p["annuncio_id"], p["annuncio_id"])).fetchall():
         if adesso < entro + GRUPPO_CODA_FATTURE_S:
             return True
         if via_euro_ferma_annullo(con, o["id"], p["compratore_id"]):
             return True
-    try:
-        oc = con.execute(
-            "SELECT 1 FROM onchain_ordini WHERE annuncio_id=? AND "
-            "compratore_id=? AND stato='attesa' AND creato<? AND creato>=?",
-            (p["annuncio_id"], p["compratore_id"], entro,
-             p["creato"])).fetchone()
-    except sqlite3.OperationalError:
-        oc = None
-    return bool(oc)
+    return _da_parte_onchain_attesa(con, p, adesso, prima_di=entro) > 0
 
 
 def _da_parte_comprata(con, p) -> bool:
     """Chi ha prenotato ha pagato un ordine di quell'annuncio dopo la
-    prenotazione: e' fatta."""
+    prenotazione, dalla scheda o dal carrello: e' fatta."""
     seg = ",".join("?" * len(GRUPPO_ORDINE_PAGATO))
-    return bool(con.execute(
-        f"SELECT 1 FROM ordini WHERE annuncio_id=? AND compratore_id=? AND "
-        f"creato>=? AND stato IN ({seg})",
-        (p["annuncio_id"], p["compratore_id"], p["creato"],
-         *GRUPPO_ORDINE_PAGATO)).fetchone())
+    return _da_parte_pezzi_ordini(
+        con, p, f"o.stato IN ({seg})", tuple(GRUPPO_ORDINE_PAGATO)) > 0
 
 
 async def giro_da_parte():
@@ -136741,7 +136864,8 @@ async def giro_da_parte():
     adesso = int(time.time())
     con = db()
     righe = con.execute(
-        "SELECT p.*, a.stato AS a_stato, a.titolo, u.ferie_fino, "
+        "SELECT p.*, a.stato AS a_stato, a.consegna AS a_consegna, "
+        "a.titolo, u.ferie_fino, "
         "u.ferie_dal FROM ferie_da_parte p "
         "LEFT JOIN annunci a ON a.id=p.annuncio_id "
         "LEFT JOIN utenti u ON u.tg_id=p.venditore_id "
@@ -136755,7 +136879,11 @@ async def giro_da_parte():
                         "aggiornato=? WHERE id=? AND stato=?",
                         (adesso, p["id"], p["stato"]))
             continue
-        if p["a_stato"] != "attivo":
+        # annuncio tolto, diventato un servizio o messo IN PALIO dopo la
+        # prenotazione: non si potrebbe comprare, quindi decade senza
+        # contare come scaduta (niente penalita' a chi non ha colpa)
+        if (p["a_stato"] != "attivo" or p["a_consegna"] == "servizio"
+                or _da_parte_in_palio(con, p["annuncio_id"])):
             con.execute("UPDATE ferie_da_parte SET stato='decaduta', "
                         "aggiornato=? WHERE id=? AND stato=?",
                         (adesso, p["id"], p["stato"]))
@@ -146186,7 +146314,7 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
                                  "WHERE id=?", (x["annuncio_id"],)).fetchone()
             if (not fresco or fresco["stato"] != "attivo"
                     or x["quantita"] > fresco["quantita"]
-                    - _riservati(con, x["annuncio_id"])):
+                    - _riservati(con, x["annuncio_id"], per=user["id"])):
                 raise HTTPException(409, f"«{str(x['titolo'])[:40]}» ti è "
                                          f"stato soffiato mentre componevi il "
                                          f"set: toglilo e riprova")
@@ -171872,6 +172000,10 @@ CANCELLA_ANONIMIZZA = (
     # (e la quota dell'altro) resta, il numero dell'account no
     ("bnb_prenotazioni", "ospite_id"), ("bnb_prenotazioni", "host_id"),
     ("gruppi", "venditore_id"), ("gruppo_quote", "compratore_id"),
+    # (14 dic 2026, dalla revisione) «📌 Mettimelo da parte» di chi VENDE:
+    # le righe restano al fantasma, i suoi annunci diventano 'rimosso' e il
+    # giro le fa decadere avvisando chi aveva prenotato
+    ("ferie_da_parte", "venditore_id"),
 )
 # (tabella, colonna): cio' che era SUO e se ne va con lui
 CANCELLA_TOGLI = (
@@ -171945,6 +172077,9 @@ CANCELLA_TOGLI = (
     # firmati con la SUA chiave sul nostro relay: Barattolo non puo'
     # ritirarli a nome suo, come gli annunci con `nostr_autore`
     ("brum_chiavi", "tg_id"), ("brum_tratte", "tg_id"),
+    # (14 dic 2026, dalla revisione) le sue prenotazioni «📌 Messo da
+    # parte»: i pezzi tornano liberi per gli altri
+    ("ferie_da_parte", "compratore_id"),
 )
 # Le colonne personali di chi COMPRA, svuotate negli ordini chiusi che
 # restano: l'indirizzo, l'email per il corriere, la busta di ritiro, il
