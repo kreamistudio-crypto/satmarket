@@ -62719,6 +62719,11 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
         sp["sped_gratis_soglia"] if sp else 0,
         sp["sped_gratis_soglia_eur"] if sp else 0,
         sp["sped_gratis_valuta"] if sp else "")
+    # NOME ED EMAIL VANNO ANCHE AL SITO DEL NEGOZIO (14 dic 2026, plugin
+    # WooCommerce): la cassa lo deve dire, invece di «le legge solo il
+    # venditore». Solo lettura, come tutto il preventivo.
+    _al_negozio = globals().get("woo_domande_al_negozio")
+    al_negozio = bool(_al_negozio and _al_negozio(con, a))
     con.close()
     # Il cambio, UNA volta: obbligatorio per il listino EUR (503 come
     # in compra), facoltativo per le sole tariffe ancorate (la strada
@@ -62902,6 +62907,7 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
             # le domande del venditore (6 nov 2026): la cassa le chiede
             # sulla sola via digitale, e il giudice in compra() le esige
             "domande": domande_lette(a["domande"]),
+            "domande_al_negozio": al_negozio,
             # le scelte «Qualsiasi» (19 nov 2026): la cassa ne disegna
             # le tendine, e il giudice in compra() le esige
             "scelte": scelte_lette(a["scelte"]),
@@ -121978,9 +121984,12 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                                                     "rimborso")
                 # ...e l'ordine nato sul WooCommerce col plugin si segna
                 # rimborsato (14 dic 2026): in coda, fail-open, la coda
-                # lo manda entro un minuto
+                # lo manda entro un minuto. MAI SU UNA DISPUTA DIVISA
+                # (`pezzi_v`, cura del 14 dic): una parte dei codici e'
+                # pagata a chi vende, e il plugin segna rimborsato
+                # l'ordine INTERO; quel conto lo sistema chi vende a mano
                 _woo = globals().get("woo_accoda")
-                if _woo:
+                if _woo and not pezzi_v:
                     try:
                         _woo(con, ordine_id, "rimborso")
                     except Exception as e:
@@ -134124,6 +134133,14 @@ def registra_uscita_negozio(con, ordine_id: int, righe: list,
             "VALUES(?,?,?,?,?,'pendente',?,?)",
             (a["connettore_id"], r["annuncio_id"], ordine_id,
              -pezzi if tipo == "vendita" else pezzi, tipo, adesso, adesso))
+        # COL PLUGIN WOOCOMMERCE IL MAGAZZINO LO TOCCA IL PLUGIN (cura
+        # del 14 dic): la riga resta (il sync la spegne quando vede il
+        # sito scendere), ma a chi vende non si dice di farlo a mano, o
+        # lo scala due volte. (globals: i banchi montano questa da sola)
+        _scrive = globals().get("woo_plugin_scrive")
+        if cur.rowcount and _scrive and _scrive(con, a["connettore_id"],
+                                                ordine_id, tipo):
+            continue
         if cur.rowcount:
             fuori.append({"titolo": a["titolo"] or r.get("titolo") or "?",
                           "pezzi": pezzi,
@@ -178905,12 +178922,17 @@ MSG_WOO_TOLTO = ("🧩 Il plugin per il tuo negozio WooCommerce è stato "
                  "sito.")
 
 
-def msg_woo_creato(numero: str, consegnato: bool) -> str:
-    """A chi vende: l'ordine e' nato anche sul suo sito."""
+def msg_woo_creato(numero: str, consegnato: bool,
+                   senza_email: bool = False) -> str:
+    """A chi vende: l'ordine e' nato anche sul suo sito. `senza_email`:
+    un digitale che il negozio non ha potuto mandare (chi compra non ha
+    lasciato un'email valida), quindi la consegna resta a lui."""
     return (f"🧩 L'ordine è nato anche sul tuo negozio WooCommerce: "
             f"<b>#{html.escape(str(numero))}</b>."
             + (" Il contenuto digitale è già consegnato." if consegnato
-               else ""))
+               else " Chi compra non ha lasciato un'email valida: il "
+                    "negozio non gli ha mandato niente, consegna tu "
+                    "dall'ordine." if senza_email else ""))
 
 
 def msg_woo_non_arriva(numero_ordine: int) -> str:
@@ -178918,14 +178940,35 @@ def msg_woo_non_arriva(numero_ordine: int) -> str:
     return (f"⚠️ Non riesco a creare l'ordine #{int(numero_ordine)} sul tuo "
             f"negozio WooCommerce: il sito non risponde al plugin. "
             f"Controlla che il plugin sia attivo e che la chiave sia "
-            f"quella del Profilo, poi consegna tu dall'ordine, come sempre.")
+            f"quella del Profilo, poi consegna tu dall'ordine, come sempre, "
+            f"e scala il pezzo dal magazzino del sito.")
 
 
-def woo_testo_consegna(email: str, numero: str) -> str:
-    """Il «codice» che chi compra rivela: dove e' finito il biglietto."""
-    return (f"Il negozio ti ha mandato il tuo acquisto per email a {email} "
-            f"(ordine #{numero}). Se non lo trovi, guarda nella posta "
-            f"indesiderata.")
+def woo_testo_consegna(numero: str) -> str:
+    """Il «codice» che chi compra rivela: dove e' finito il biglietto.
+    SENZA L'INDIRIZZO (cura del 14 dic, revisione della promozione): il
+    contenuto digitale lo legge anche un moderatore in disputa, e
+    l'email di chi compra non e' roba sua."""
+    return (f"Il negozio ti ha mandato il tuo acquisto all'email che hai "
+            f"scritto alla cassa (ordine #{numero}). Se non lo trovi, "
+            f"guarda nella posta indesiderata.")
+
+
+# LE DOMANDE CHE IL PLUGIN VUOLE (cura del 14 dic, revisione della
+# promozione). Un annuncio IMPORTATO non si modifica dall'app (il
+# catalogo lo scrive il negozio), quindi chi vende non potrebbe mai
+# aggiungere le sue domande: senza nome ed email il biglietto non parte.
+# Le mette il server, da solo, sugli annunci DIGITALI dei negozi col
+# plugin, e le toglie quando il plugin se ne va. Si riconoscono dal JSON
+# esatto: domande scritte a mano (oggi impossibili sugli importati, un
+# domani chissa') non si toccano mai.
+WOO_DOMANDE = json.dumps(
+    [{"t": "Nome e cognome", "k": "testo", "o": [], "obb": True},
+     {"t": "Email", "k": "email", "o": [], "obb": True}],
+    ensure_ascii=False)
+# un'email che un negozio puo' usare davvero: la chiocciola sola non
+# basta (il giudice della cassa e' largo apposta, il plugin no)
+WOO_RE_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[A-Za-z]{2,}")
 
 
 def _tabelle_woo(con) -> None:
@@ -178989,9 +179032,17 @@ def woo_cliente(coppie) -> dict:
         r = str(c.get("r") or "").strip()
         if not r:
             continue
-        if not email and ("mail" in d or ("@" in r and " " not in r
-                                           and "." in r.split("@")[-1])):
-            email = r
+        # L'EMAIL SOLO SE E' UN'EMAIL VERA (cura del 14 dic): prima
+        # bastava la parola «mail» nella domanda, e «non ho la mail» o
+        # «mario@casa» passavano; il plugin le scartava ma l'ordine
+        # risultava consegnato. Una risposta che non e' un'email, anche
+        # sotto la domanda «Email», resta fuori.
+        if WOO_RE_EMAIL.fullmatch(r):
+            if not email:
+                email = r
+            continue
+        if "mail" in d:
+            continue
         elif "cognome" in d and "nome" in d.replace("cognome", "", 1):
             if not nome:
                 pezzi = r.split(None, 1)
@@ -179033,8 +179084,13 @@ def woo_passo(tentativi: int) -> int:
 def woo_accoda(con, ordine_id: int, tipo: str, adesso: int = None) -> int:
     """Mette in coda i messaggi al plugin per QUEST'ordine. Torna quanti
     ne ha messi. Niente commit: scrive nella transazione di chi chiama.
-    Il rimborso parte solo se l'ordine sul negozio e' NATO davvero; se
-    era ancora in coda si annulla, e di la' non succede mai niente."""
+    IL RIMBORSO NON SI PERDE (cura del 14 dic): l'ordine ancora in coda
+    smette di partire, e il rimborso va a OGNI negozio a cui l'ordine e'
+    stato anche solo provato. Un invio scaduto per tempo puo' aver
+    creato l'ordine di la' senza che lo sapessimo, e uno in volo puo'
+    crearlo adesso: il rimborso parte dopo (la coda e' in fila, un giro
+    alla volta) e lo chiude. Se di la' non c'e' niente, il plugin dice
+    «va bene così», che costa una chiamata."""
     if tipo not in ("ordine", "rimborso"):
         raise ValueError(f"tipo di messaggio sconosciuto: {tipo!r}")
     adesso = int(adesso or time.time())
@@ -179042,13 +179098,15 @@ def woo_accoda(con, ordine_id: int, tipo: str, adesso: int = None) -> int:
     if tipo == "rimborso":
         # (il tipo come parametro: `tipo='ordine'` scritto nudo e' la
         # sentinella degli XP del commercio, che qui non c'entrano)
+        provati = con.execute(
+            "SELECT connettore_id FROM woo_invii WHERE ordine_id=? AND "
+            "tipo=? AND stato<>'annullato'",
+            (ordine_id, "ordine")).fetchall()
         con.execute("UPDATE woo_invii SET stato='annullato', aggiornato=? "
                     "WHERE ordine_id=? AND tipo=? AND stato='coda'",
                     (adesso, ordine_id, "ordine"))
         n = 0
-        for r in con.execute("SELECT connettore_id FROM woo_invii WHERE "
-                             "ordine_id=? AND tipo=? AND stato='fatto'",
-                             (ordine_id, "ordine")).fetchall():
+        for r in provati:
             n += con.execute(
                 "INSERT OR IGNORE INTO woo_invii(ordine_id, connettore_id, "
                 "tipo, prossimo, creato) VALUES(?,?,'rimborso',?,?)",
@@ -179086,8 +179144,10 @@ def woo_accoda(con, ordine_id: int, tipo: str, adesso: int = None) -> int:
 
 def woo_messaggio(con, invio) -> dict:
     """Il corpo del messaggio per il plugin. Il nome e l'email di chi
-    compra escono SOLO verso il negozio di chi vende, che li ha chiesti
-    lui con le sue domande: e' la stessa persona che li legge nell'app."""
+    compra escono SOLO verso il negozio di chi vende, che e' la stessa
+    persona che li legge nell'app. LE ALTRE RISPOSTE NO (scelta di
+    Andrea, 14 dic): al sito va il minimo che serve a mandare
+    l'acquisto, e la cassa lo dice."""
     o = con.execute("SELECT * FROM ordini WHERE id=?",
                     (invio["ordine_id"],)).fetchone()
     corpo = {"evento": invio["tipo"], "barattolo_ordine": int(o["id"]),
@@ -179107,9 +179167,6 @@ def woo_messaggio(con, invio) -> dict:
         "righe": woo_righe_negozio(righe, annunci).get(
             int(invio["connettore_id"]), []),
         "cliente": woo_cliente(coppie),
-        "risposte": [{"domanda": str(c.get("d") or "")[:200],
-                      "risposta": str(c.get("r") or "")[:500]}
-                     for c in coppie if isinstance(c, dict)],
         "sats": int(o["prezzo_sats"] or 0)})
     return corpo
 
@@ -179151,7 +179208,8 @@ def woo_esito(stato: int, letto: dict) -> tuple:
 
 
 def _woo_consegna(con, ordine_id: int, numero: str, adesso: int) -> bool:
-    """Sul digitale mono, con un'email fra le risposte, il numero
+    """Sul digitale mono, con un'email VERA fra le risposte e il plugin
+    che dice di averla usata (`_woo_giro` chiama solo allora), il numero
     dell'ordine del negozio E' la consegna. Torna True se l'ha fatta.
     Stesse colonne della scorta, e solo da 'locked' (il CAS)."""
     o = con.execute("SELECT * FROM ordini WHERE id=?",
@@ -179169,7 +179227,7 @@ def _woo_consegna(con, ordine_id: int, numero: str, adesso: int) -> bool:
         "tracking='', spedito_il=?, contenuto_digitale=?, contenuto_file='', "
         "contenuto_file_tipo='', contenuto_file_nome='', dalla_scorta=1, "
         "aggiornato=? WHERE id=? AND stato='locked'",
-        (adesso, _cifra_contenuto(woo_testo_consegna(email, numero)),
+        (adesso, _cifra_contenuto(woo_testo_consegna(numero)),
          adesso, ordine_id))
     return cur.rowcount == 1
 
@@ -179207,6 +179265,7 @@ async def _woo_giro(adesso: int = None) -> int:
             corpo = woo_messaggio(con, i)
         finally:
             con.close()
+        letto = None
         try:
             stato, letto = await asyncio.to_thread(
                 _woo_manda, woo_url(i["url_negozio"]),
@@ -179214,18 +179273,26 @@ async def _woo_giro(adesso: int = None) -> int:
             riuscito, numero, errore = woo_esito(stato, letto)
         except Exception as e:
             riuscito, numero, errore = False, "", str(e)[:300]
+        # IL PLUGIN DICE SE L'EMAIL L'HA USATA (cura del 14 dic): senza
+        # il suo sì il biglietto non e' partito, e la consegna non si
+        # segna (resta a chi vende, a mano, come ieri)
+        email_usata = isinstance(letto, dict) and letto.get("email") is True
         ora = int(time.time())
         con = db()
-        consegnato = arresa = False
+        consegnato = arresa = nato = False
         try:
             if riuscito:
-                con.execute("UPDATE woo_invii SET stato='fatto', numero=?, "
-                            "errore='', aggiornato=? WHERE id=? AND "
-                            "stato='coda'", (numero, ora, i["id"]))
+                # `nato`: la riga era ancora in coda. Un rimborso arrivato
+                # mentre il messaggio volava l'ha gia' annullata, e allora
+                # a chi vende non si dice «e' nato» (ci pensa il rimborso)
+                nato = con.execute(
+                    "UPDATE woo_invii SET stato='fatto', numero=?, "
+                    "errore='', aggiornato=? WHERE id=? AND stato='coda'",
+                    (numero, ora, i["id"])).rowcount == 1
                 con.execute("UPDATE woo_plugin SET ultimo_ok=?, "
                             "ultimo_errore='' WHERE connettore_id=?",
                             (ora, i["connettore_id"]))
-                if i["tipo"] == "ordine":
+                if nato and i["tipo"] == "ordine" and email_usata:
                     consegnato = _woo_consegna(con, i["ordine_id"], numero,
                                                ora)
                 fatti += 1
@@ -179246,7 +179313,7 @@ async def _woo_giro(adesso: int = None) -> int:
         print(f"🧩 Ordine #{i['ordine_id']}: {i['tipo']} al plugin "
               f"WooCommerce {'riuscito #' + numero if riuscito else 'non riuscito: ' + errore}",
               flush=True)
-        if riuscito and i["tipo"] == "ordine":
+        if riuscito and nato and i["tipo"] == "ordine":
             if consegnato:
                 c2 = db()
                 try:
@@ -179257,8 +179324,11 @@ async def _woo_giro(adesso: int = None) -> int:
                 if o:
                     await _avvisa_consegna_digitale(o["compratore_id"], 1,
                                                     False, i["ordine_id"])
+            senza_email = not consegnato and not email_usata and any(
+                r.get("digitale") for r in corpo.get("righe") or [])
             await notifica_ordine(i["venditore"], i["ordine_id"],
-                                  msg_woo_creato(numero, consegnato))
+                                  msg_woo_creato(numero, consegnato,
+                                                 senza_email))
         elif arresa:
             await notifica_ordine(i["venditore"], i["ordine_id"],
                                   msg_woo_non_arriva(i["ordine_id"]))
@@ -179294,6 +179364,69 @@ async def woo_dopo_incasso(ordine_id: int) -> None:
               flush=True)
 
 
+def woo_domande_negozio(con, connettore_id: int, togli: bool = False) -> int:
+    """Le domande del plugin (`WOO_DOMANDE`) sugli annunci DIGITALI
+    importati da questo negozio: messe dove non ce n'e' nessuna, tolte
+    dove non servono piu' (annuncio tornato merce, o `togli` col plugin
+    che se ne va). Tocca SOLO le righe col JSON esatto del plugin. Nella
+    transazione di chi chiama; torna quante righe ha cambiato."""
+    cid = int(connettore_id)
+    n = con.execute(
+        "UPDATE annunci SET domande='' WHERE connettore_id=? AND "
+        "fonte='woo' AND domande=? AND (consegna<>'digitale' OR ?)",
+        (cid, WOO_DOMANDE, 1 if togli else 0)).rowcount
+    if not togli:
+        n += con.execute(
+            "UPDATE annunci SET domande=? WHERE connettore_id=? AND "
+            "fonte='woo' AND consegna='digitale' AND "
+            "COALESCE(domande,'') IN ('', '[]')",
+            (WOO_DOMANDE, cid)).rowcount
+    return n
+
+
+def woo_domande_giro(con) -> int:
+    """Un giro su tutti i negozi col plugin: gli annunci nati dal sync
+    nell'ultimo minuto prendono le domande. Torna le righe cambiate."""
+    if not WOO_PLUGIN:
+        return 0
+    n = 0
+    for w in con.execute("SELECT connettore_id FROM woo_plugin").fetchall():
+        n += woo_domande_negozio(con, w["connettore_id"])
+    return n
+
+
+def woo_domande_al_negozio(con, a) -> bool:
+    """Per la cassa: nome ed email di chi compra andranno anche al sito
+    del negozio? Si' se l'annuncio viene da un WooCommerce col plugin e
+    la leva e' accesa. Solo lettura (il preventivo non scrive niente)."""
+    if not WOO_PLUGIN or origine_annuncio(a) != "woo" \
+            or not _colonne_di(con, "woo_plugin"):
+        return False
+    return con.execute("SELECT 1 FROM woo_plugin WHERE connettore_id=?",
+                       (int(a["connettore_id"] or 0),)).fetchone() is not None
+
+
+def woo_plugin_scrive(con, connettore_id: int, ordine_id: int,
+                      tipo: str) -> bool:
+    """Il magazzino di questo negozio lo tocca il PLUGIN (cura del 14
+    dic): la vendita lo scala creando l'ordine, il rimborso lo rimette.
+    Allora a chi vende non si dice di farlo a mano, se no lo scala due
+    volte. Vendita: il plugin c'e' ed e' acceso. Rimborso: l'ordine di
+    la' e' nato davvero (solo allora il plugin rimette i pezzi). La
+    riga del registro si scrive lo stesso: il sync la spegne quando
+    vede il magazzino del sito scendere, come per chi scala a mano."""
+    if not _colonne_di(con, "woo_plugin"):
+        return False
+    if tipo == "vendita":
+        return bool(WOO_PLUGIN) and con.execute(
+            "SELECT 1 FROM woo_plugin WHERE connettore_id=?",
+            (int(connettore_id),)).fetchone() is not None
+    return con.execute(
+        "SELECT 1 FROM woo_invii WHERE ordine_id=? AND connettore_id=? "
+        "AND tipo=? AND stato='fatto'",
+        (int(ordine_id), int(connettore_id), "ordine")).fetchone() is not None
+
+
 def woo_togli(con, connettori_ids) -> None:
     """La chiave se ne va col negozio collegato (scollegato o account
     cancellato), come le credenziali del catalogo, e la coda si ferma.
@@ -179306,6 +179439,8 @@ def woo_togli(con, connettori_ids) -> None:
                 f"({segnaposto})", ids)
     con.execute(f"UPDATE woo_invii SET stato='annullato' WHERE stato='coda' "
                 f"AND connettore_id IN ({segnaposto})", ids)
+    for cid in ids:
+        woo_domande_negozio(con, cid, togli=True)
 
 
 def woo_plugin_vista(con, c) -> dict | None:
@@ -179443,6 +179578,7 @@ async def comando_woo(mittente: dict, testo: str):
                 con.execute("UPDATE woo_invii SET stato='annullato', "
                             "aggiornato=? WHERE connettore_id=? AND "
                             "stato='coda'", (adesso, n["id"]))
+                woo_domande_negozio(con, n["id"], togli=True)
         else:
             if (not CHIAVE_CONTENUTI_DIGITALI or Fernet is None) \
                     and not MODALITA_COLLAUDO:
@@ -179456,6 +179592,8 @@ async def comando_woo(mittente: dict, testo: str):
                     "creato, da_admin) VALUES(?,?,?,?)",
                     (n["id"], _cifra_contenuto(woo_nuova_chiave()), adesso,
                      chat))
+                if WOO_PLUGIN:
+                    woo_domande_negozio(con, n["id"])
         con.commit()
         siti = ", ".join(html.escape(n["url_negozio"]) for n in negozi)
     finally:
@@ -179476,6 +179614,13 @@ async def _orologio_woo():
             # la coda gira anche a leva spenta: i rimborsi di ordini gia'
             # nati sul negozio devono arrivare
             await woo_giro()
+            # le domande del plugin sugli annunci nati dal sync
+            con = db()
+            try:
+                if woo_domande_giro(con):
+                    con.commit()
+            finally:
+                con.close()
         except Exception as e:
             print(f"⚠️ Plugin WooCommerce: la coda si è fermata un giro "
                   f"({e})", flush=True)

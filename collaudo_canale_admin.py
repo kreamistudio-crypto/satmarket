@@ -302,7 +302,9 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
                  # (14 dic 2026) e /gruppo, i negozi con gli ordini di gruppo
                  "comando_gruppo",
                  # (14 dic 2026) e /brum, le cauzioni ₿rum ₿rum ferme
-                 "comando_brum"):
+                 "comando_brum",
+                 # (14 dic 2026) e /woo, i negozi WooCommerce col plugin
+                 "comando_woo"):
         S[nome] = comando(nome)
     return S
 

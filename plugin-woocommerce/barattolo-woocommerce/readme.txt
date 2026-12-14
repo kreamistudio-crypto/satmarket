@@ -2,7 +2,7 @@
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 
 Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche sul tuo negozio.
@@ -15,5 +15,5 @@ Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche 
 
 == Come funziona ==
 
-Barattolo manda a questo sito un messaggio firmato con la tua chiave ogni volta che un tuo articolo collegato viene pagato. Il plugin crea l'ordine (una volta sola) con nome ed email di chi compra, se li hai chiesti con le domande dell'annuncio. Il digitale nasce «completato», così il negozio manda la sua email (e FooEvents il biglietto); la merce nasce «in lavorazione». Un rimborso su Barattolo segna l'ordine «rimborsato».
+Barattolo manda a questo sito un messaggio firmato con la tua chiave ogni volta che un tuo articolo collegato viene pagato. Il plugin crea l'ordine (una volta sola) con nome ed email di chi compra: sugli articoli digitali Barattolo glieli chiede da solo alla cassa. Il digitale nasce «completato», così il negozio manda la sua email (e FooEvents il biglietto); senza un'email valida, e per la merce, nasce «in lavorazione». Un rimborso su Barattolo segna l'ordine «rimborsato».
 I soldi restano nel deposito di garanzia di Barattolo: l'ordine qui serve al magazzino, alle email e ai biglietti.

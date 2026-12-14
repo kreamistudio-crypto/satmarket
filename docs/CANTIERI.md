@@ -102225,3 +102225,51 @@ punto garantito da solo, punto rifiutato che torna, punto d'arrivo che
 rifiuta, rispondere a un fermo non chiesto, lista coi non chiesti, chi
 compra mai avvisato, Ticino senza nome. NON PROVATO: relay pubblici
 veri, il foglio della firma chiuso su un telefono vero.
+
+## Il plugin WooCommerce, le cure della revisione (14 dic 2026, cantiere woo-cure; revisione autonoma della promozione: cinque difetti nella tappa 1, a4476976)
+La revisione prima della promozione, letta dal codice, ha trovato che la
+tappa 1 prometteva una cosa che non poteva fare, e altre quattro crepe.
+(1) NOME ED EMAIL NON ARRIVAVANO MAI: le domande si scrivono solo in
+pubblica/modifica, la modifica rifiuta gli importati e l'import non le
+scrive; la prova le metteva a mano nel database. Ora le mette il SERVER
+(`WOO_DOMANDE`, «Nome e cognome» + «Email», obbligatorie) sugli annunci
+DIGITALI dei negozi con la chiave: alla chiave, e a ogni giro
+dell'orologio per gli annunci nati dal sync; via col plugin tolto o con
+l'annuncio tornato merce. Si tocca solo il JSON esatto: domande scritte
+da chi vende non si toccano mai. Strada scartata: aprire la modifica
+delle domande sugli importati (tocca il giudice della modifica, e chi
+vende dovrebbe sapere cosa scrivere). (2) IL MAGAZZINO SCALATO DUE VOLTE:
+il plugin scala Woo creando l'ordine, e «Hai venduto» diceva di farlo a
+mano. La riga del registro resta (il sync la spegne quando vede il sito
+scendere, come per chi scala a mano), ma l'avviso no (`woo_plugin_scrive`;
+al rimborso solo se l'ordine di la' e' nato, perche' solo allora il
+plugin rimette i pezzi). Se il sito non risponde per un giorno l'avviso a
+chi vende dice anche di scalare il pezzo. (3) IL RIMBORSO PERSO: partiva
+solo sugli ordini 'fatto', ma un invio scaduto per tempo o in volo puo'
+aver creato l'ordine di la'. Ora parte per ogni connettore a cui
+l'ordine e' stato provato; un rimborso a vuoto costa una chiamata. Un
+ok tornato su una riga gia' annullata non consegna e non dice «e'
+nato». Mai su una disputa divisa (`pezzi_v`): il plugin rimborserebbe
+l'ordine intero. (4) LA CONSEGNA SENZA EMAIL: `woo_cliente` prendeva la
+prima risposta con «mail» nella domanda («non ho la mail» passava), il
+plugin la scartava ma rispondeva ok, e l'ordine andava 'shipped' — cioe'
+verso lo sblocco dei sats con un biglietto mai partito. Ora l'email deve
+essere vera (`WOO_RE_EMAIL`), e il plugin 1.0.1 risponde `"email": true`
+solo se l'ha usata e l'ordine e' «completato»; senza quel si' niente
+consegna (anche col plugin 1.0.0, che non lo dice), e chi vende legge
+che tocca a lui. Il digitale senza email nasce «in lavorazione» con una
+nota. (5) LA PRIVACY: la cassa diceva «le legge solo il venditore» e
+tutte le risposte finivano nella nota del sito; l'email restava nel
+contenuto digitale, che un moderatore legge in disputa. Card ad Andrea
+(«Solo nome ed email», consigliata, o «Tutte le risposte»): fatta la
+consigliata, al sito solo nome/cognome/email nei campi dell'ordine, la
+nota col solo numero, la cassa lo dice (`domande_al_negozio`), il
+contenuto digitale senza indirizzo. DETTAGLI: la chiave nel plugin si
+salva da admin-post col nonce e `manage_woocommerce` (options.php voleva
+manage_options, che lo Shop manager non ha). PROVATO: `prove_woo_plugin`
+100 verdi col PHP vero sul WordPress di cartone, controprove per l'email
+del plugin, il rimborso in volo, la regex e lo stato «in lavorazione» del
+PHP; sezioni vicine (registro dei connettori, annulli, preventivo,
+cassa). NON PROVATO: WordPress vero, FooEvents, WooCommerce che scala il
+magazzino su `update_status` (lo fa `wc_maybe_reduce_stock_levels`, letto
+dai documenti, non visto).

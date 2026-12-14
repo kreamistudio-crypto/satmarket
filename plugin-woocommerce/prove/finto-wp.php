@@ -15,7 +15,7 @@ function get_option($k, $d = '') { return isset($GLOBALS['opzioni'][$k]) ? $GLOB
 function get_bloginfo($k) { return 'BitCare finto'; }
 function sanitize_email($e) { return trim($e); }
 function sanitize_text_field($t) { return trim(strip_tags((string) $t)); }
-function is_email($e) { return strpos($e, '@') !== false; }
+function is_email($e) { return filter_var($e, FILTER_VALIDATE_EMAIL) !== false; }
 function is_wp_error($x) { return false; }
 class WP_REST_Response { public $data; public $status;
   function __construct($d, $s = 200) { $this->data = $d; $this->status = $s; } }
@@ -31,6 +31,7 @@ class Ordine { public $id; public $stato = 'pending'; public $meta = array(); pu
   function set_billing_first_name($v) { $this->billing['nome'] = $v; }
   function set_billing_last_name($v) { $this->billing['cognome'] = $v; }
   function set_billing_email($v) { $this->billing['email'] = $v; }
+  function get_billing_email() { return isset($this->billing['email']) ? $this->billing['email'] : ''; }
   function set_payment_method($v) { $this->pagamento = $v; }
   function set_payment_method_title($v) {}
   function update_meta_data($k, $v) { $this->meta[$k] = $v; }

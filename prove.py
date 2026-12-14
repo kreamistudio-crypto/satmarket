@@ -263370,7 +263370,7 @@ def prove_woo_plugin():
             "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT,"
             " contatto_nostr TEXT DEFAULT '', fonte TEXT DEFAULT '',"
             " connettore_id INTEGER DEFAULT 0, origine_chiave TEXT DEFAULT '',"
-            " consegna TEXT DEFAULT 'spedizione');"
+            " consegna TEXT DEFAULT 'spedizione', domande TEXT DEFAULT '');"
             "CREATE TABLE connettori(id INTEGER PRIMARY KEY, tg_id INTEGER,"
             " fonte TEXT, url_negozio TEXT);")
 
@@ -263382,10 +263382,15 @@ def prove_woo_plugin():
                 pass
 
         detto = {"notifiche": [], "admin": [], "consegne": [], "bot": [],
-                 "chiamate": [], "risposta": (200, {"ok": True, "numero": "77"})}
+                 "chiamate": [], "durante": None,
+                 "risposta": (200, {"ok": True, "numero": "77", "email": True})}
 
         def chiama_api_negozio(metodo, url, intestazioni, corpo=None):
             detto["chiamate"].append((metodo, url, intestazioni, corpo))
+            if detto["durante"]:
+                # qualcosa che succede MENTRE il messaggio vola
+                f, detto["durante"] = detto["durante"], None
+                f()
             return detto["risposta"][0], detto["risposta"][1], {}
 
         async def notifica(tg, testo, bottone=None):
@@ -263433,7 +263438,7 @@ def prove_woo_plugin():
                "_decifra_contenuto": lambda t: t[6:] if t.startswith("plain:") else t,
                "CHIAVE_CONTENUTI_DIGITALI": "x", "Fernet": object,
                "MODALITA_COLLAUDO": True, "importa_negozio": importa,
-               "__file__": os.path.join(QUI, "server.py")}
+               "re": re, "__file__": os.path.join(QUI, "server.py")}
         amb["sqlite3"] = _sq
         for nome in ("_campo", "origine_annuncio", "_righe_ordine",
                      "risposte_lette", "_colonne_di"):
@@ -263489,6 +263494,14 @@ def prove_woo_plugin():
                           "r": "bo@x.it"}])["email"])
     prova("niente risposte, niente cliente",
           {"nome": "", "cognome": "", "email": ""}, cl(None))
+    # (cura del 14 dic: prima bastava la parola «mail» nella domanda)
+    prova("sotto «Email» una risposta che non e' un'email resta fuori",
+          ["", "", "", "ok@ok.it"],
+          [cl([{"d": "Email", "r": r}])["email"]
+           for r in ("non ho la mail", "mario@casa", "a b@c.it", "ok@ok.it")])
+    prova("...e non diventa il nome", {"nome": "Ana", "cognome": "",
+                                       "email": ""},
+          cl([{"d": "Email", "r": "boh"}, {"d": "Nome", "r": "Ana"}]))
     righe = [{"annuncio_id": 1, "quantita": 2, "titolo": "A"},
              {"annuncio_id": 2, "quantita": 1, "titolo": "B"},
              {"annuncio_id": 3, "quantita": 1, "titolo": "C"}]
@@ -263561,9 +263574,12 @@ def prove_woo_plugin():
                     "ordini WHERE id=1").fetchone()
     prova("sul digitale il numero del negozio E' la consegna", "shipped",
           o["stato"])
-    prova("...e chi compra rivela dove e' finito il biglietto", True,
-          "ana@x.it" in o["contenuto_digitale"]
-          and "#77" in o["contenuto_digitale"])
+    prova("...e chi compra rivela dove e' finito il biglietto, SENZA "
+          "l'indirizzo (il contenuto lo legge anche un moderatore in disputa)",
+          (False, True), ("ana@x.it" in o["contenuto_digitale"],
+                          "#77" in o["contenuto_digitale"]))
+    prova("al sito vanno nome ed email, mai le altre risposte",
+          False, "risposte" in msg)
     prova("chi compra e chi vende lo sanno", ([(111, 1)], True),
           (detto["consegne"], any(t == 222 and "#77" in s
                                   for t, s in detto["notifiche"])))
@@ -263589,6 +263605,109 @@ def prove_woo_plugin():
     gira(amb["woo_giro"](ADESSO))
     prova("la merce resta 'locked': la spedisce chi vende", "locked",
           con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+
+    # IL PLUGIN NON HA USATO L'EMAIL (cura del 14 dic): la consegna non si
+    # segna, e chi vende sa che tocca a lui
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    detto["risposta"] = (200, {"ok": True, "numero": "78", "email": False})
+    gira(amb["woo_giro"](ADESSO))
+    prova("il plugin dice che l'email non l'ha usata: resta 'locked'",
+          "locked", con.execute("SELECT stato FROM ordini WHERE id=1"
+                                ).fetchone()[0])
+    prova("...e chi vende legge che deve consegnare lui", True,
+          any(t == 222 and "email valida" in s for t, s in detto["notifiche"]))
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    detto["risposta"] = (200, {"ok": True, "numero": "79"})
+    gira(amb["woo_giro"](ADESSO))
+    prova("un plugin che non dice niente dell'email (il vecchio) non "
+          "consegna", "locked", con.execute(
+              "SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+
+    # LE DOMANDE DEL PLUGIN SUGLI IMPORTATI (cura del 14 dic)
+    con, amb, detto = banco()
+    semina(con)
+    con.execute("INSERT INTO annunci(id, titolo, fonte, connettore_id, "
+                "origine_chiave, consegna) VALUES(51, 'Maglia', 'woo', 7, "
+                "'9', 'spedizione')")
+    con.execute("INSERT INTO annunci(id, titolo, fonte, connettore_id, "
+                "origine_chiave, consegna, domande) VALUES(52, 'Corso', "
+                "'woo', 7, '8', 'digitale', '[{\"t\":\"Taglia\"}]')")
+    dom = lambda i: con.execute("SELECT domande FROM annunci WHERE id=?",
+                                (i,)).fetchone()[0]
+    prova("senza chiave del plugin nessuna domanda", 0,
+          amb["woo_domande_giro"](con))
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222"))
+    prova("/woo mette «Nome e cognome» ed «Email» sul digitale importato",
+          ["Nome e cognome", "Email"], [q["t"] for q in json.loads(dom(50))])
+    prova("...obbligatorie, e l'email col suo tipo", [True, "email"],
+          [all(q["obb"] for q in json.loads(dom(50))),
+           json.loads(dom(50))[1]["k"]])
+    prova("...non sulla merce, e le domande di chi vende non si toccano",
+          ("", '[{"t":"Taglia"}]'), (dom(51), dom(52)))
+    con.execute("UPDATE annunci SET domande='' WHERE id=50")
+    prova("il giro dell'orologio le rimette sugli annunci nuovi", 1,
+          amb["woo_domande_giro"](con))
+    con.execute("UPDATE annunci SET consegna='spedizione' WHERE id=50")
+    amb["woo_domande_giro"](con)
+    prova("un annuncio tornato merce le perde", "", dom(50))
+    con.execute("UPDATE annunci SET consegna='digitale' WHERE id=50")
+    amb["woo_domande_giro"](con)
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222 spento"))
+    prova("/woo spento le toglie, e lascia quelle di chi vende",
+          ("", '[{"t":"Taglia"}]'), (dom(50), dom(52)))
+    con2, amb2, _ = banco(leva=False)
+    semina(con2)
+    chiave(con2, amb2)
+    prova("a leva spenta il giro non mette domande", (0, ""),
+          (amb2["woo_domande_giro"](con2),
+           con2.execute("SELECT domande FROM annunci").fetchone()[0]))
+    prova("le domande del plugin le capisce woo_cliente",
+          {"nome": "Ana", "cognome": "Rossi", "email": "ana@x.it"},
+          amb["woo_cliente"]([{"d": q["t"], "r": r} for q, r in zip(
+              json.loads(amb["WOO_DOMANDE"]), ("Ana Rossi", "ana@x.it"))]))
+
+    # LA CASSA LO DICE: nome ed email vanno anche al sito del negozio
+    _mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    con, amb, detto = banco()
+    semina(con)
+    a = con.execute("SELECT * FROM annunci WHERE id=50").fetchone()
+    prova("senza chiave la cassa dice «solo il venditore»", False,
+          amb["woo_domande_al_negozio"](con, a))
+    chiave(con, amb)
+    prova("con la chiave la cassa dice che vanno anche al sito", True,
+          amb["woo_domande_al_negozio"](con, a))
+    prova("...il preventivo lo passa alla cassa", True,
+          '"domande_al_negozio": al_negozio' in pezzo("preventivo_ordine"))
+    prova("...e la cassa lo scrive", True,
+          "d.preventivo?.domande_al_negozio" in _mini
+          and "vanno anche al sito del suo negozio" in _mini)
+
+    # IL MAGAZZINO LO SCALA IL PLUGIN (cura del 14 dic): niente «togli il
+    # pezzo a mano» a chi vende, o lo scala due volte
+    con, amb, detto = banco()
+    semina(con)
+    ps = amb["woo_plugin_scrive"]
+    prova("senza chiave il magazzino resta a chi vende", False,
+          ps(con, 7, 1, "vendita"))
+    chiave(con, amb)
+    prova("con la chiave la vendita la scala il plugin", True,
+          ps(con, 7, 1, "vendita"))
+    prova("il rimborso lo rimette il plugin solo se l'ordine e' nato di la'",
+          False, ps(con, 7, 1, "rimborso"))
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    prova("...e nato l'ordine, si'", True, ps(con, 7, 1, "rimborso"))
+    prova("a leva spenta la vendita torna a chi vende", False,
+          banco(leva=False)[1]["woo_plugin_scrive"](con, 7, 1, "vendita"))
+    prova("il registro delle uscite chiede al plugin prima di dirlo a "
+          "chi vende", True, 'globals().get("woo_plugin_scrive")'
+          in pezzo("registra_uscita_negozio"))
 
     # IL GIRO A VUOTO: si riprova, e dopo un giorno si dice
     con, amb, detto = banco()
@@ -263619,10 +263738,43 @@ def prove_woo_plugin():
     semina(con)
     chiave(con, amb)
     amb["woo_accoda"](con, 1, "ordine", ADESSO)
-    prova("rimborso prima che l'ordine nasca: la coda si annulla, niente "
-          "da mandare", (0, "annullato"),
+    prova("rimborso con l'ordine ancora in coda: la coda si annulla, e il "
+          "rimborso parte lo stesso (l'ordine puo' essere in volo)",
+          (1, "annullato"),
           (amb["woo_accoda"](con, 1, "rimborso", ADESSO),
-           con.execute("SELECT stato FROM woo_invii").fetchone()[0]))
+           con.execute("SELECT stato FROM woo_invii WHERE tipo='ordine'"
+                       ).fetchone()[0]))
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    detto["risposta"] = (500, {})
+    gira(amb["woo_giro"](ADESSO))
+    con.execute("UPDATE woo_invii SET stato='fallito'")
+    prova("rimborso dopo che la coda si e' arresa: parte (un invio scaduto "
+          "puo' aver creato l'ordine)", 1,
+          amb["woo_accoda"](con, 1, "rimborso", ADESSO))
+    # IL RIMBORSO MENTRE L'ORDINE VOLA: il sito crea l'ordine, ma la riga
+    # e' gia' annullata; il rimborso parte al giro dopo e lo chiude
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    detto["durante"] = lambda: amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    prova("ordine in volo e rimborso: la riga resta annullata, niente "
+          "consegna e niente «e' nato» a chi vende",
+          ("annullato", "locked", False),
+          (con.execute("SELECT stato FROM woo_invii WHERE tipo='ordine'"
+                       ).fetchone()[0],
+           con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0],
+           any("è nato" in s for _, s in detto["notifiche"])))
+    gira(amb["woo_giro"](ADESSO))
+    prova("...e al giro dopo parte il rimborso", "rimborso",
+          json.loads(detto["chiamate"][-1][3])["evento"])
+    prova("una disputa divisa (codici pagati a chi vende) non rimborsa "
+          "l'ordine intero sul sito", True,
+          "if _woo and not pezzi_v:" in pezzo("_rimborsa_compratore"))
     con, amb, detto = banco()
     semina(con)
     chiave(con, amb)
@@ -263722,6 +263874,33 @@ def prove_woo_plugin():
     prova("controprova: senza la guardia dell'email il digitale si "
           "consegnerebbe a nessuno", "shipped",
           con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+    rotto = blocco.replace('i["tipo"] == "ordine" and email_usata:',
+                           'i["tipo"] == "ordine":')
+    prova("controprova: il blocco rotto e' davvero diverso (email usata)",
+          True, rotto != blocco)
+    con, amb, detto = banco(rotto)
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    detto["risposta"] = (200, {"ok": True, "numero": "78", "email": False})
+    gira(amb["woo_giro"](ADESSO))
+    prova("controprova: senza il sì del plugin si consegnerebbe un "
+          "biglietto mai partito", "shipped",
+          con.execute("SELECT stato FROM ordini WHERE id=1").fetchone()[0])
+    rotto = blocco.replace("tipo=? AND stato<>'annullato'\",",
+                           "tipo=? AND stato='fatto'\",")
+    prova("controprova: il blocco rotto e' davvero diverso (rimborso)",
+          True, rotto != blocco)
+    con, amb, detto = banco(rotto)
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    prova("controprova: col rimborso solo sui 'fatto' quello di un ordine "
+          "in volo si perde", 0, amb["woo_accoda"](con, 1, "rimborso", ADESSO))
+    rotto = blocco.replace("WOO_RE_EMAIL.fullmatch(r)", "'@' in r")
+    prova("controprova: con la sola chiocciola «mario@casa» passa",
+          "mario@casa", banco(rotto)[1]["woo_cliente"](
+              [{"d": "Email", "r": "mario@casa"}])["email"])
 
     # IL PLUGIN VERO SU UN WORDPRESS DI CARTONE: i messaggi che il server
     # firma davvero (le chiamate raccolte dal tubo finto) passano dal PHP
@@ -263782,6 +263961,10 @@ def prove_woo_plugin():
            esiti[2] if len(esiti) > 2 else None))
     prova("PHP: la porta e' solo POST, e la decide la firma",
           ("POST", "__return_true"), (out.get("metodo"), out.get("permesso")))
+    prova("PHP: l'email usata lo dice al server; nella nota solo il numero",
+          (True, ["Pagato su Barattolo, ordine #1."]),
+          (((out.get("esiti") or [{}])[0].get("dati") or {}).get("email"),
+           o.get("note")))
     h = dict(ordine[2])
 
     def firmato(corpo, indietro=0):
@@ -263803,6 +263986,24 @@ def prove_woo_plugin():
           (200, ["completed"]),
           ((out.get("esiti") or [{}] * 4)[3].get("stato"),
            [o["stato"] for o in out.get("ordini", [])]))
+    senza = json.loads(ordine[3])
+    senza["cliente"]["email"] = "non-e-un-email"
+    senza["barattolo_ordine"] = 2
+    senza = json.dumps(senza, separators=(",", ":")).encode()
+    out = manda_al_php([(firmato(senza), senza, False)])
+    o = (out.get("ordini") or [{}])[0]
+    prova("PHP: un digitale senza email valida nasce «in lavorazione», lo "
+          "dice nella nota e risponde email no",
+          ("processing", True, False),
+          (o.get("stato"), "Manca un'email valida" in " ".join(
+              o.get("note") or []),
+           ((out.get("esiti") or [{}])[0].get("dati") or {}).get("email")))
+    prova("PHP: la chiave la salva anche il gestore del negozio (admin-post, "
+          "nonce, manage_woocommerce; niente options.php)",
+          (True, True, False, False),
+          ("admin_post_barattolo_woo_chiave" in php,
+           "check_admin_referer('barattolo_woo_chiave')" in php,
+           'action="options.php"' in php, "'manage_options'" in php))
     out = manda_al_php([(ordine[2], ordine[3], False)], prodotti="10")
     prova("PHP: un prodotto che non c'e' piu' e' un 409, e niente ordine a "
           "meta'", ([409], []),

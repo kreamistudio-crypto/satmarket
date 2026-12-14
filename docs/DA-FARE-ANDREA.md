@@ -1721,10 +1721,17 @@ in WordPress (Plugin → Aggiungi nuovo → Carica plugin), lo attiva, incolla
 la chiave in WooCommerce → Barattolo, poi su Barattolo «🔌 Prova il
 collegamento» deve dire «Il plugin risponde ✅».
 
-**3) La prova:** un biglietto da pochi euro, con le domande «Nome e
-cognome» ed «Email» nell'annuncio. Si compra su Barattolo: sul sito deve
-nascere l'ordine «Completato» e FooEvents deve mandare il biglietto
-all'email scritta. Chi compra, nell'ordine, legge a quale email è andato.
-Poi un rimborso di prova: l'ordine sul sito diventa «Rimborsato».
+**3) La prova:** un biglietto da pochi euro. Le domande «Nome e cognome»
+ed «Email» le mette Barattolo da solo sugli articoli digitali del negozio
+entro un minuto dalla chiave (controlla nella scheda, alla cassa). Si
+compra su Barattolo: sul sito deve nascere l'ordine «Completato», FooEvents
+deve mandare il biglietto all'email scritta, e il magazzino del sito deve
+scendere di uno (a BitCare il bot NON deve dire «Aggiorna il magazzino»).
+Chi compra, nell'ordine, legge che il negozio gli ha mandato l'acquisto
+all'email scritta alla cassa. Poi un rimborso di prova: l'ordine sul sito
+diventa «Rimborsato» e il pezzo torna nel magazzino del sito.
+Una prova in più, se c'è tempo: un acquisto con un'email sbagliata
+(«nome@casa»): la cassa la rifiuta o, se passa, l'ordine sul sito nasce «In
+lavorazione» e su Barattolo resta da consegnare a mano.
 
 Per toglierla: `/woo @nomeutente spento`. Fatta la prova, questa voce si cancella.

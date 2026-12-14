@@ -46901,7 +46901,9 @@ function cassettoDomandeAcquisto(d){
   return `<div class="cassetto-cassa field dom-cassa" id="acqDomande">
     <div class="section-label">📋 Il venditore ti chiede</div>
     ${dom.map(campo).join('')}
-    <div class="acq-nota">Le risposte le legge solo il venditore, per preparare quello che compri. Le cancelliamo quando l'ordine si chiude.</div>
+    <div class="acq-nota">${d.preventivo?.domande_al_negozio
+      ? "Nome ed email li legge il venditore e vanno anche al sito del suo negozio, che ti manda l'acquisto. Su Barattolo li cancelliamo quando l'ordine si chiude."
+      : "Le risposte le legge solo il venditore, per preparare quello che compri. Le cancelliamo quando l'ordine si chiude."}</div>
   </div>`;
 }
 /* la guardia di «Paga»: torna vero se manca qualcosa, dopo aver

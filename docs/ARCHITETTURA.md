@@ -41833,30 +41833,60 @@ CANTIERI, «Il plugin WooCommerce». I pezzi:
   su "<tempo>.<corpo>" (`woo_firma`), intestazioni X-Barattolo-Tempo e
   X-Barattolo-Firma; il plugin rifiuta fuori da 300 s e con firma
   diversa (hash_equals). Eventi: `prova`, `ordine` (righe prodotto/
-  variante/pezzi/digitale da `origine_chiave`, cliente da `woo_cliente`,
-  risposte, sats), `rimborso` (solo il numero).
+  variante/pezzi/digitale da `origine_chiave`, cliente da `woo_cliente`
+  — nome, cognome ed email, MAI le altre risposte (scelta di Andrea, 14
+  dic) — e sats), `rimborso` (solo il numero). `woo_cliente` prende
+  l'email solo se e' un'email vera (`WOO_RE_EMAIL`, fullmatch).
+· LE DOMANDE (cura del 14 dic): un annuncio importato non si modifica
+  dall'app, quindi le domande le mette il server, `WOO_DOMANDE`
+  («Nome e cognome» + «Email», obbligatorie) sugli annunci DIGITALI dei
+  negozi con la chiave (`woo_domande_negozio`: alla chiave, a ogni giro
+  dell'orologio `woo_domande_giro` a leva accesa; via col plugin tolto,
+  con `woo_togli` e dove l'annuncio torna merce). Si tocca SOLO il JSON
+  esatto. La cassa lo dice: il preventivo da' `domande_al_negozio`
+  (`woo_domande_al_negozio`, sola lettura) e `cassettoDomandeAcquisto`
+  cambia la riga sotto le domande.
+· IL MAGAZZINO (cura del 14 dic): `registra_uscita_negozio` scrive la
+  riga di sempre ma NON la mette nell'avviso a chi vende se
+  `woo_plugin_scrive` (vendita: chiave + leva; rimborso: ordine 'fatto'
+  di la'): il plugin scala e rimette da se', e il sync spegne la riga
+  quando vede il sito scendere.
 · LA CODA (`woo_invii`, UNIQUE ordine+connettore+tipo): `woo_accoda`
   dall'incasso (`woo_dopo_incasso`, fail-open, il giro parte DI LATO:
   l'incasso non aspetta il sito) e dai due rimborsi che chiamano
   `registra_uscita_negozio(..., "rimborso")`, nella stessa transazione.
   Un ordine va solo al connettore che e' ANCORA di chi vende
   (`c.tg_id = venditore_id`). Il rimborso annulla un 'ordine' in coda e
-  ne accoda uno solo se l'ordine e' gia' nato la'. `woo_giro` (un giro
+  ne accoda uno per OGNI connettore a cui l'ordine e' stato provato
+  (stato diverso da 'annullato': in volo, scaduto per tempo, fallito,
+  fatto), perche' di la' puo' essere nato senza che lo sapessimo; un
+  rimborso a vuoto il plugin lo chiude con ok. MAI su una disputa
+  divisa (`pezzi_v` in `_rimborsa_compratore`). Un ordine tornato ok su
+  una riga gia' annullata non consegna e non avvisa (`nato`). `woo_giro` (un giro
   alla volta, lucchetto) ogni 60 s (`_orologio_woo`, gira anche a leva
   spenta per i rimborsi); passi 1 min, 5, 15, 1 h, 3 h, 6 h; dopo 24 h
   'fallito' e avviso a chi vende e ai moderatori (argomento «errori»).
 · LA CONSEGNA (`_woo_consegna`): un ordine di un articolo solo,
-  digitale, 'locked', senza contenuto, con un'email nelle risposte e il
-  numero di Woo diventa 'shipped' come la scorta (`corriere` «Consegna
-  digitale», `dalla_scorta`=1) col testo `woo_testo_consegna`; il resto
+  digitale, 'locked', senza contenuto, con un'email vera nelle risposte,
+  il numero di Woo E il sì del plugin (`"email": true` nella risposta:
+  email valida e ordine «completato»; il plugin 1.0.0 non lo dice, e
+  allora non si consegna) diventa 'shipped' come la scorta (`corriere`
+  «Consegna digitale», `dalla_scorta`=1) col testo `woo_testo_consegna`,
+  SENZA l'indirizzo (il contenuto lo legge anche un moderatore in
+  disputa); senza il sì chi vende legge «non ha lasciato un'email
+  valida»; il resto
   (merce, carrelli) resta nelle mani di chi vende. I sats non cambiano
   strada: deposito di garanzia come sempre.
 · IL PLUGIN: idempotente per `_barattolo_ordine` (cercato con meta_key E
   meta_query, poi RICONTROLLATO sull'ordine: un Woo che ignorasse il
   filtro darebbe l'ultimo ordine del negozio); controlla tutte le righe
   prima di creare (409 se un prodotto non c'e'); «completato» se tutto
-  digitale, se no «in lavorazione» (tutti e due scalano il magazzino);
-  il rimborso rimette i pezzi e mette «rimborsato». Dichiara HPOS.
+  digitale con un'email valida, se no «in lavorazione» (tutti e due
+  scalano il magazzino); nella nota solo il numero di Barattolo; il
+  rimborso rimette i pezzi e mette «rimborsato». Dichiara HPOS. La
+  chiave si salva da admin-post (`admin_post_barattolo_woo_chiave`,
+  nonce, `manage_woocommerce`): options.php chiedeva manage_options, che
+  lo Shop manager non ha.
 · CLIENT: nel cassetto del negozio collegato (`renderConnettori`) la card
   `pluginWooHTML` se /api/me/connettori da' `plugin` (`woo_plugin_vista`,
   la chiave solo al proprietario); «🔌 Prova il collegamento» =

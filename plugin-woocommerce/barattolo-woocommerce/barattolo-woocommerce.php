@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche qui (e FooEvents, se c'è, manda il biglietto).
- * Version: 1.0.0
+ * Version: 1.0.1
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.0.0');
+define('BARATTOLO_WOO_VERSIONE', '1.0.1');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -126,9 +126,19 @@ function barattolo_woo_evento($richiesta) {
     // LO STESSO ORDINE NON NASCE DUE VOLTE: un messaggio ripetuto torna
     // il numero di quello già nato
     if ($esistente) {
-        return barattolo_woo_risposta(array('ok' => true, 'numero' => $esistente->get_order_number()));
+        return barattolo_woo_risposta(array('ok' => true, 'numero' => $esistente->get_order_number(),
+                                            'email' => barattolo_woo_email_usata($esistente)));
     }
     return barattolo_woo_crea($dati, $numero_barattolo);
+}
+
+/**
+ * L'email l'abbiamo usata davvero? Solo se è valida E l'ordine è
+ * «completato» (è lì che parte l'email del negozio, e il biglietto di
+ * FooEvents). Barattolo segna consegnato solo con questo sì.
+ */
+function barattolo_woo_email_usata($ordine) {
+    return is_email($ordine->get_billing_email()) && $ordine->get_status() === 'completed';
 }
 
 function barattolo_woo_trova($numero_barattolo) {
@@ -181,9 +191,10 @@ function barattolo_woo_crea($dati, $numero_barattolo) {
     }
     $cliente = isset($dati['cliente']) && is_array($dati['cliente']) ? $dati['cliente'] : array();
     $email = isset($cliente['email']) ? sanitize_email($cliente['email']) : '';
+    $email_buona = $email && is_email($email);
     $ordine->set_billing_first_name(sanitize_text_field(isset($cliente['nome']) ? $cliente['nome'] : ''));
     $ordine->set_billing_last_name(sanitize_text_field(isset($cliente['cognome']) ? $cliente['cognome'] : ''));
-    if ($email && is_email($email)) {
+    if ($email_buona) {
         $ordine->set_billing_email($email);
     }
     $ordine->set_payment_method('barattolo');
@@ -191,21 +202,20 @@ function barattolo_woo_crea($dati, $numero_barattolo) {
     $ordine->update_meta_data(BARATTOLO_WOO_META, (string) $numero_barattolo);
     $ordine->calculate_totals();
     $ordine->save();
+    // nella nota solo il numero di Barattolo: le risposte di chi compra
+    // non arrivano qui (solo nome ed email, nei campi dell'ordine)
     $nota = 'Pagato su Barattolo, ordine #' . $numero_barattolo . '.';
-    if (!empty($dati['risposte']) && is_array($dati['risposte'])) {
-        foreach ($dati['risposte'] as $q) {
-            if (!empty($q['risposta'])) {
-                $nota .= "\n" . sanitize_text_field(isset($q['domanda']) ? $q['domanda'] : '')
-                       . ': ' . sanitize_text_field($q['risposta']);
-            }
-        }
+    if ($tutto_digitale && !$email_buona) {
+        $nota .= "\nManca un'email valida: manda tu l'acquisto a chi ha comprato, dall'ordine su Barattolo.";
     }
     $ordine->add_order_note($nota);
     // il digitale è già pagato e consegnabile: «completato» fa partire
     // l'email del negozio (e il biglietto di FooEvents). La merce aspetta
-    // chi la spedisce: «in lavorazione». Tutti e due scalano il magazzino.
-    $ordine->update_status($tutto_digitale ? 'completed' : 'processing');
-    return barattolo_woo_risposta(array('ok' => true, 'numero' => $ordine->get_order_number()));
+    // chi la spedisce: «in lavorazione», e così anche il digitale senza
+    // un'email a cui mandarlo. Tutti e due scalano il magazzino.
+    $ordine->update_status($tutto_digitale && $email_buona ? 'completed' : 'processing');
+    return barattolo_woo_risposta(array('ok' => true, 'numero' => $ordine->get_order_number(),
+                                        'email' => barattolo_woo_email_usata($ordine)));
 }
 
 // LA PAGINA DELLA CHIAVE, in WooCommerce → Barattolo
@@ -214,13 +224,25 @@ add_action('admin_menu', function () {
                      'barattolo-woo', 'barattolo_woo_pagina');
 });
 
-add_action('admin_init', function () {
-    register_setting('barattolo_woo', BARATTOLO_WOO_OPZIONE, array(
-        'type' => 'string',
-        'sanitize_callback' => function ($v) {
-            return preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $v);
-        },
-    ));
+/**
+ * PURA: la chiave come si salva (solo le lettere che una chiave ha).
+ */
+function barattolo_woo_pulisci_chiave($v) {
+    return preg_replace('/[^A-Za-z0-9_\-]/', '', (string) $v);
+}
+
+// IL SALVATAGGIO DELLA CHIAVE passa da admin-post e non da options.php:
+// options.php vuole «manage_options», che il gestore del negozio
+// (Shop manager) non ha. Qui basta chi gestisce WooCommerce, col nonce.
+add_action('admin_post_barattolo_woo_chiave', function () {
+    if (!current_user_can('manage_woocommerce')) {
+        wp_die('Non puoi cambiare questa impostazione.', 403);
+    }
+    check_admin_referer('barattolo_woo_chiave');
+    $v = isset($_POST['barattolo_chiave']) ? wp_unslash($_POST['barattolo_chiave']) : '';
+    update_option(BARATTOLO_WOO_OPZIONE, barattolo_woo_pulisci_chiave($v), false);
+    wp_safe_redirect(admin_url('admin.php?page=barattolo-woo&salvata=1'));
+    exit;
 });
 
 function barattolo_woo_pagina() {
@@ -233,9 +255,13 @@ function barattolo_woo_pagina() {
       <h1>Barattolo</h1>
       <p>Incolla qui la chiave che trovi su Barattolo: Profilo → Carica prodotti → WooCommerce.
          Poi, su Barattolo, tocca «Prova il collegamento».</p>
-      <form method="post" action="options.php">
-        <?php settings_fields('barattolo_woo'); ?>
-        <input type="password" name="<?php echo esc_attr(BARATTOLO_WOO_OPZIONE); ?>"
+      <?php if (!empty($_GET['salvata'])) : ?>
+        <div class="notice notice-success"><p>Chiave salvata.</p></div>
+      <?php endif; ?>
+      <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+        <input type="hidden" name="action" value="barattolo_woo_chiave">
+        <?php wp_nonce_field('barattolo_woo_chiave'); ?>
+        <input type="password" name="barattolo_chiave"
                value="<?php echo esc_attr($chiave); ?>" class="regular-text" autocomplete="off"
                placeholder="brt_…">
         <?php submit_button('Salva la chiave'); ?>
