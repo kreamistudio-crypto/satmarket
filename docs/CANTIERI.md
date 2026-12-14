@@ -101982,3 +101982,12 @@ controprove rosse (chiamata in go tolta, riquadro rimesso con l'iframe, indice n
 In Chromium sulla pagina vera: play → iframe, go('esplora') → nessun iframe YouTube e il
 bottone con l'indice giusto. Il suono vero non l'ha sentito nessuno (youtube-nocookie
 bloccato dalla rete del cloud), né sul telefono.
+
+## L'etichetta degli alimenti e il video della descrizione (14 dic 2026, prova rossa prima della promozione)
+Con 8f40e632 il riquadro dei video della descrizione è entrato fra la descrizione e
+`etichettaScheda`, e `prove_etichetta_alimenti` («la scheda la disegna sotto la descrizione»)
+voleva l'etichetta attaccata alla descrizione: rossa su develop. L'ordine nuovo è voluto — il
+video è un pezzo della descrizione (il suo link sta lì dentro) e le sta attaccato; l'etichetta
+resta subito sotto, prima della spedizione. Si è adattata la PROVA, non la pagina: fra
+descrizione ed etichetta ammette solo il riquadro dei video. Controprova: etichetta spostata
+sotto la spedizione → rossa. Solo prove.py, niente testi.

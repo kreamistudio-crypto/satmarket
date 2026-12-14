@@ -188891,10 +188891,13 @@ def prove_etichetta_alimenti():
     prova("3) il payload parte da pubblica E da modifica", 2,
           mini.count("...incassoPayload()};\n  Object.assign(cns, "
                      "etichettaPayload());"))
+    # (14 dic 2026) fra le due puo' stare il riquadro dei video della
+    # descrizione: il video e' un pezzo della descrizione, e le sta attaccato
     prova("...la scheda la disegna sotto la descrizione e la carica",
           [True, True],
-          ["<div class=\"desc\">${descrizioneHTML(l)}</div>\n"
-           "      ${etichettaScheda(l)}" in mini,
+          [bool(re.search(r'<div class="desc">\$\{descrizioneHTML\(l\)\}</div>\n'
+                          r'(?:      \$\{videoDescrizioneHTML\(l\)\}\n)?'
+                          r'      \$\{etichettaScheda\(l\)\}', mini)),
            "caricaEtichetta(l);" in mini])
     prova("...la categoria decide il form, dagli stessi ingressi della "
           "condizione", True,
