@@ -2591,6 +2591,10 @@
      fascia si allunga quanto loro e ancora un po' sotto il foglio, cosi' il suo colore arriva
      anche dietro gli angoli tondi (Andrea: «occhio il colore dietro sbaratto») */
   #sbHome:has(+ .sez-ling:not([style*="none"])){padding-bottom:80px}
+  #sbHome:has(+ .sez-ling:not([style*="none"])) .sbh-fondo{
+    background:linear-gradient(180deg,rgba(255,190,90,.75) 0%,rgba(247,147,26,.5) 45%,rgba(247,147,26,.42) 100%)}
+  #sbHome.sc:has(+ .sez-ling:not([style*="none"])) .sbh-fondo{
+    background:linear-gradient(180deg,rgba(110,240,170,.70) 0%,rgba(60,214,140,.46) 45%,rgba(60,214,140,.38) 100%)}
   #sbHome:not([style*="none"]) + .sez-ling{margin-top:-30px}
   #sbHome:not([style*="none"]):has(+ .sez-ling:not([style*="none"])) + .sez-ling{margin-top:-73px}
   /* DA PC LE LINGUETTE RESPIRANO (Andrea 14 dic: «troppo ravvicinate») */
@@ -2654,6 +2658,11 @@
   /* la lavagna della ₿ottega attacca subito sotto la parete, senza sfumatura chiara (Andrea 13 dic) */
   .sz-lavoro .sz-scena::after,.sz-libri .sz-scena::after{display:none}
   .sz-libri .sz-scena .ft{background-size:auto 122%;background-position:center bottom}
+  /* sotto il taglio il quaderno parte un po' piu' scuro e schiarisce scendendo (Andrea 14 dic:
+     «la parte in alto fammela un po' più scura e poi mano a mano che scende come adesso»).
+     ::after, cosi' dipinge sopra la scena e sotto le card (che stanno a z-index 1) */
+  .sz-pagina.sz-libri::after{content:'';position:absolute;left:0;right:0;top:var(--sz-taglio,450px);height:360px;
+    background:linear-gradient(180deg,rgba(45,28,12,.34),rgba(45,28,12,.12) 45%,rgba(45,28,12,0));z-index:0;pointer-events:none}
   /* la lavagna arriva fin sotto la barra in basso: niente striscia chiara in fondo */
   .sz-pagina.sz-lavoro{background:#0d1513;padding-bottom:124px;margin-bottom:-84px}
   /* sopra lo sfondo le scritte sciolte hanno un alone: bianche sugli sfondi scuri (asfalto, bottega,
@@ -28970,10 +28979,12 @@ function szTaglioFoto(k){
     const pieno = r.offsetTop + r.offsetHeight;
     const giu = sel[2] && pg.querySelector(sel[2]);
     if (giu && giu.offsetHeight) {
-      const fine = giu.getBoundingClientRect().bottom - pg.getBoundingClientRect().top + 30;
+      /* finisce esattamente in fondo alle card (Andrea 14 dic, sulla foto) */
+      const fine = giu.getBoundingClientRect().bottom - pg.getBoundingClientRect().top;
       f.style.height = Math.max(pieno + 60, Math.round(fine)) + 'px';
       f.style.setProperty('--sz-pieno', pieno + 'px');
     } else f.style.height = pieno + 'px';
+    pg.style.setProperty('--sz-taglio', pieno + 'px');
   };
   requestAnimationFrame(misura);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(misura);
