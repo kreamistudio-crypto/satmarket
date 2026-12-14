@@ -41719,6 +41719,11 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   SEGRETI_PROFILO_P2P sul VPS chi entra da Telegram non firma (e i suoi
   punti non entrano in strada). Prima del 14 dic: kind 27770 e ramo
   m/44'/1237'/1000'/0/0 delle 12 parole, spariti.
+· DRIVER DAL LIVELLO 3 (14 dic 2026): `brum_guida` (livello >=
+  BRUM_LIVELLO_DRIVER, dal pannello; i moderatori sempre) chiude la tratta
+  nuova e l'accetta di un salto, e `_brum_tratte_vive` lascia fuori le
+  tratte di chi non c'e' (anche quelle di prima). Chi compra, chi vende e
+  i titolari dei Punti non c'entrano.
 · PACCO (`brum_pacchi`): uno vivo per ordine; codice BRUM-XXXX-XXXX
   (alfabeto senza 0/O/1/I), impronta pubblica sha256("brum:"+codice),
   premio = spedizione_sats, valore = articoli (la cauzione di ogni driver).

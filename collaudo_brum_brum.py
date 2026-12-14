@@ -227,8 +227,11 @@ def avvio():
                           (301, "Ada", ""), (302, "Bea", ""), (303, "Cico", ""),
                           (304, "Dino", ""), (400, "Gino", "neg40000"),
                           (999, "Admin", "")):
+        # tutti al livello 3, «Mercante pratico»: i driver lo vogliono
+        # (14 dic 2026), e la sezione «livello» prova chi non c'e'
         con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
-                    "negozio, registrato, ln_address) VALUES(?,?,?,?,1,?)",
+                    "negozio, registrato, ln_address, xp, vendite_ok) "
+                    "VALUES(?,?,?,?,1,?,200,5)",
                     (tg, nome, nome.lower(), neg,
                      "" if tg == 303 else f"{nome.lower()}@wallet.test"))
     con.commit()
@@ -446,6 +449,71 @@ def chiavi():
     righe = [tuple(x) for x in SRV.db().execute("SELECT * FROM brum_chiavi")]
     prova("nessun seme in tabella, solo pubkey", False,
           any(sm in str(righe) for sm in semi))
+
+
+def livello():
+    """Driver solo dal livello 3 «Mercante pratico» (idea di Alan, 14 dic)"""
+    con = SRV.db()
+    con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                "registrato, ln_address, xp, vendite_ok, acquisti_ok) "
+                "VALUES(309, 'Ugo', 'ugo', 1, 'ugo@wallet.test', 120, 1, 2)")
+    con.commit()
+    con.close()
+    come(309)
+    g = esegui(SRV.brum_stato)["guida"]
+    prova("livello 2: la pagina dice quale serve e quanto manca",
+          (False, 3, "Mercante pratico", 80, 2),
+          (g["ok"], g["serve"], g["nome"], g["xp_mancano"],
+           g["affari_mancano"]))
+    da_c, a_c = SRV.comune_da_zona("Verona"), SRV.comune_da_zona("Mantova")
+    ev = firma(309, SRV.KIND_BRUM_TRATTA,
+               [["d", f"{da_c}>{a_c}"], ["da", da_c], ["a", a_c],
+                ["cent_km", "3"]])
+    corpo = {"da": "Verona", "a": "Mantova", "evento": ev,
+             "centesimi_km": 3}
+    prova("...e una tratta non la puo' dichiarare", 403,
+          rifiuto(SRV.brum_nuova_tratta, None, corpo=corpo)[0])
+    # una tratta di prima (o di chi e' sceso): non entra nelle strade
+    con = SRV.db()
+    con.execute("INSERT INTO brum_tratte(tg_id, da_comune, a_comune, attiva) "
+                "VALUES(309, 'Verona (VR)', 'Mantova (MN)', 1)")
+    prova("...e una sua tratta non porta pacchi", False,
+          any(t["tg_id"] == 309 for t in
+              SRV._brum_tratte_vive(con, "medio", 1000, set())))
+    con.execute("UPDATE utenti SET xp=200, vendite_ok=3 WHERE tg_id=309")
+    con.commit()
+    prova("al livello 3 la tratta porta pacchi", True,
+          any(t["tg_id"] == 309 for t in
+              SRV._brum_tratte_vive(con, "medio", 1000, set())))
+    con.execute("UPDATE brum_tratte SET attiva=0 WHERE tg_id=309")
+    con.commit()
+    con.close()
+    prova("...e la pagina lo fa entrare", True,
+          esegui(SRV.brum_stato)["guida"]["ok"])
+    prova("...e la dichiara", "Mantova (MN)",
+          esegui(SRV.brum_nuova_tratta, None, corpo=corpo)["tratta"]["a"])
+    con = SRV.db()
+    con.execute("UPDATE brum_tratte SET attiva=0 WHERE tg_id=309")
+    # sceso sotto il livello (o ci era prima): una proposta non la accetta
+    con.execute("UPDATE utenti SET xp=10, vendite_ok=0 WHERE tg_id=309")
+    sid = con.execute("INSERT INTO brum_salti(pacco_id, n, tipo, driver_id, "
+                      "stato) VALUES(0, 1, 'driver', 309, 'proposto')"
+                      ).lastrowid
+    con.execute("UPDATE utenti SET xp=0, vendite_ok=0, acquisti_ok=0 "
+                "WHERE tg_id=999")
+    con.commit()
+    prova("un moderatore passa a ogni livello (le prove)", True,
+          SRV.brum_guida(con, 999)["ok"])
+    prova("chi non ha una riga non guida", False,
+          SRV.brum_guida(con, 12345)["ok"])
+    con.close()
+    prova("sotto il livello una proposta non si accetta", 403,
+          rifiuto(SRV.brum_accetta, sid)[0])
+    con = SRV.db()
+    con.execute("DELETE FROM brum_salti WHERE id=?", (sid,))
+    con.execute("UPDATE utenti SET xp=200, vendite_ok=5 WHERE tg_id=999")
+    con.commit()
+    con.close()
 
 
 def _tratta(tg, da, a, cent=3, **k):
@@ -1418,7 +1486,7 @@ def fusione():
 def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
-    for f in (puri, cancello, chiavi, tratte, strada_e_cauzioni, il_no,
+    for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro):
         sezione(f)

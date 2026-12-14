@@ -52716,6 +52716,8 @@ def _leve_stato():
             _leva("Raggio di un passaggio di mano (km)", "BRUM_RAGGIO_KM",
                   BRUM_RAGGIO_KM),
             _leva("Tratte per driver", "BRUM_MAX_TRATTE", BRUM_MAX_TRATTE),
+            _leva("Livello minimo per fare il driver",
+                  "BRUM_LIVELLO_DRIVER", BRUM_LIVELLO_DRIVER),
         ]},
         {"gruppo": "₿ Pagamento on-chain", "voci": [
             # IL CANCELLO E LA SUA PORTICINA (16 ott 2026): due leve
@@ -175948,6 +175950,16 @@ try:
     from config import BRUM_MAX_TRATTE
 except ImportError:
     BRUM_MAX_TRATTE = 20
+# DRIVER SOLO DAL LIVELLO 3 (14 dic 2026, idea di Alan, scelta di Andrea:
+# «uno può diventare utente brum brum solo da livello 3, perché deve
+# prima essere un utente di fiducia»): 3 = «Mercante pratico», 200 XP e
+# 5 affari. La cauzione copre il valore del pacco; il livello dice che
+# chi lo porta e' gia' conosciuto. Chi compra, chi vende e i titolari
+# dei Punti non c'entrano; i moderatori passano (le prove).
+try:
+    from config import BRUM_LIVELLO_DRIVER
+except ImportError:
+    BRUM_LIVELLO_DRIVER = 3
 
 # I KIND (provvisori, finche' il NIP non ha un numero suo)
 KIND_BRUM_TRATTA = 30770      # «La mia tratta» (sostituibile, tag d)
@@ -175986,6 +175998,24 @@ def brum_ammesso(tg_id) -> bool:
     if not BRUM_BRUM_ATTIVO:
         return False
     return e_admin(tg_id) if BRUM_BRUM_SOLO_ADMIN else True
+
+
+def brum_guida(con, tg_id) -> dict:
+    """Puo' fare il driver? `ok`, e per chi non puo' ancora il livello
+    che serve e quanto manca (lo dice la pagina). I moderatori si'."""
+    serve = int(BRUM_LIVELLO_DRIVER)
+    if e_admin(tg_id):
+        return {"ok": True, "serve": serve}
+    u = con.execute("SELECT xp, vendite_ok, acquisti_ok FROM utenti WHERE "
+                    "tg_id=?", (tg_id,)).fetchone()
+    xp = (u["xp"] or 0) if u else 0
+    affari = ((u["vendite_ok"] or 0) + (u["acquisti_ok"] or 0)) if u else 0
+    if livello_utente(xp, affari)["numero"] >= serve:
+        return {"ok": True, "serve": serve}
+    soglia = LIVELLI[max(0, min(serve, len(LIVELLI)) - 1)]
+    return {"ok": False, "serve": serve, "nome": soglia[3],
+            "xp_mancano": max(0, soglia[0] - xp),
+            "affari_mancano": max(0, soglia[1] - affari)}
 
 
 def _brum_dentro(con, tg_id) -> bool:
@@ -176353,7 +176383,8 @@ def _brum_tratte_vive(con, misura: str, valore: int, esclusi: set) -> list:
         if t["tg_id"] in esclusi:
             continue
         if t["tg_id"] not in firma:
-            firma[t["tg_id"]] = bool(_brum_chiave_di(con, t["tg_id"]))
+            firma[t["tg_id"]] = bool(_brum_chiave_di(con, t["tg_id"])) \
+                and brum_guida(con, t["tg_id"])["ok"]
         if not firma[t["tg_id"]]:
             continue
         m = BRUM_MISURE.index(t["misura"]) if t["misura"] in BRUM_MISURE else 1
@@ -176900,6 +176931,7 @@ async def brum_stato(x_tg_init_data: str = Header(""),
         chiave = _brum_chiave_di(con, user["id"])
         con.commit()
         return {"ok": True, "chiave": chiave, "nostr": user["id"] < 0,
+                "guida": brum_guida(con, user["id"]),
                 "ln_address": bool(u and u["ln_address"]),
                 "tratte": tratte, "incarichi": incarichi,
                 "misure": list(BRUM_MISURE), "giorni": list(BRUM_GIORNI),
@@ -177053,6 +177085,10 @@ async def brum_nuova_tratta(req: Request, x_tg_init_data: str = Header(""),
                                  f"{BRUM_CENTESIMI_KM_MAX} centesimi")
     con = _brum_db()
     try:
+        g = brum_guida(con, user["id"])
+        if not g["ok"]:
+            raise HTTPException(403, f"Per fare il driver serve il livello "
+                                     f"{g['serve']}, «{g['nome']}»")
         pub = _brum_chiave_di(con, user["id"])
         if not pub:
             raise HTTPException(400, "Il tuo account non può firmare "
@@ -177135,6 +177171,10 @@ async def brum_accetta(salto_id: int, x_tg_init_data: str = Header(""),
                     "cauzione_sats": s["cauzione_sats"]}
         if s["stato"] != "proposto" or s["tipo"] != "driver":
             raise HTTPException(400, "Operazione non permessa")
+        g = brum_guida(con, user["id"])
+        if not g["ok"]:
+            raise HTTPException(403, f"Per fare il driver serve il livello "
+                                     f"{g['serve']}, «{g['nome']}»")
         u = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
                         (user["id"],)).fetchone()
         if not (u and u["ln_address"]):

@@ -102083,3 +102083,27 @@ firmando col seme; chi entra con Nostr (nsec salvata) la firma col suo
 profilo. La pubkey di coincurve (il VPS) e quella di `schnorr_puro` (la
 CI) provate uguali su 20 chiavi in un venv a parte. NON PROVATO: bunker
 e estensione dal vivo.
+
+## ₿rum ₿rum: driver solo dal livello 3 (14 dic 2026, cantiere brum-scena; Alan, girato da AndreAI: «uno può diventare utente brum brum solo da livello 3, perché deve prima essere un utente di fiducia»; card di Andrea 15:06 Roma «Sì, driver solo dal livello 3»)
+
+COSA. `brum_guida(con, tg_id)`: puo' fare il driver chi ha il livello
+>= BRUM_LIVELLO_DRIVER (di serie 3, «Mercante pratico»: 200 XP e 5
+affari, `livello_utente` coi giudici di sempre), e i moderatori sempre
+(le prove di Andrea e Alan). Chiude la tratta nuova (403) e l'accetta di
+un salto da driver (403: una proposta nata prima, o a chi e' sceso), e
+`_brum_tratte_vive` lascia fuori le tratte di chi non c'e', anche quelle
+dichiarate prima. Chi compra, chi vende e i titolari dei Punti (salti
+«punto») non c'entrano: il titolare ha gia' un negozio di fiducia. La
+pagina driver resta aperta e dice quale livello serve e quanto manca
+(`brumGuidaTesto`), al posto del modulo della tratta. Leva dal pannello
+«Livello minimo per fare il driver».
+PERCHE'. La cauzione copre il valore del pacco, ma un utente gia'
+conosciuto riduce pacchi persi e dispute.
+TESTO NUOVO da far vedere ad Andrea: «🔒 Per fare il driver serve il
+livello 3, «Mercante pratico». Ti mancano 200 XP e 5 affari.» (e lo
+stesso inizio come errore delle due rotte).
+PROVE: collaudo_brum_brum 170 verdi, sezione «livello» (pagina con quel
+che manca, tratta 403, tratta di prima fuori dalle strade, al livello 3
+dentro, moderatore a livello 0 dentro, nessuna riga = fuori, proposta
+sotto il livello 403). Controprove rosse: tratte vive senza livello,
+moderatore senza eccezione, livello 2 che basta, accetta senza livello.

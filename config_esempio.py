@@ -2172,6 +2172,7 @@ BRUM_ORE_GRAZIA = 48        # ...e la grazia dopo, prima di «perso»
 BRUM_MAX_SALTI = 5          # driver al massimo su una strada
 BRUM_RAGGIO_KM = 15         # distanza massima fra due capi di tratta
 BRUM_MAX_TRATTE = 20        # tratte accese per driver
+BRUM_LIVELLO_DRIVER = 3     # driver solo da questo livello (3 = Mercante pratico)
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

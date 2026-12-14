@@ -153811,7 +153811,10 @@ function brumDisegna(){
       ${brumRottaHTML(t.da, t.a)}
       <div class="brum-chips"><span>${t.km} km</span><span>${esc(t.giorni.length ? t.giorni.join(', ') : 'tutti i giorni')}</span><span>${BRUM_MISURE_ICONA[t.misura] || ''} ${esc((BRUM_MISURE_TESTO[t.misura] || t.misura).split(' (')[0])}</span><span>min. ${+t.centesimi_km} cent/km</span>${t.cauzione_max_sats ? `<span>fino a ${fmt(+t.cauzione_max_sats)} sats</span>` : ''}</div></div>`).join('')
     : `<p class="hint">Non hai ancora una tratta.</p>`;
-  if (st.chiave) {
+  const g = st.guida || {ok: true};
+  if (!g.ok)
+    h += `<div class="brum-avviso">🔒 ${esc(brumGuidaTesto(g))}</div>`;
+  if (st.chiave && g.ok) {
     const aperto = !st.tratte.length;
     if (!aperto)
       h += `<button type="button" class="btn orange" onclick="brumApriModulo(this)">➕ Aggiungi una tratta</button>`;
@@ -153920,6 +153923,16 @@ async function brumGesto(btn, fn, poi){
   try { const r = await fn(); if (poi) await poi(r); }
   catch(e){ toast(e.message || 'Operazione non riuscita', 5000); }
   finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+
+/* PURA: chi non e' ancora al livello dei driver (14 dic 2026, idea di
+   Alan): quale serve e quanto manca */
+function brumGuidaTesto(g){
+  const manca = [];
+  if (+g.xp_mancano > 0) manca.push(`${fmt(+g.xp_mancano)} XP`);
+  if (+g.affari_mancano > 0) manca.push(`${+g.affari_mancano} ${+g.affari_mancano === 1 ? 'affare' : 'affari'}`);
+  return `Per fare il driver serve il livello ${+g.serve}, «${g.nome}».`
+    + (manca.length ? ` Ti mancano ${manca.join(' e ')}.` : '');
 }
 
 /* PURA: la npub accorciata della fascia, «npub1abcd…wxyz» */
