@@ -1299,6 +1299,30 @@ try:
     from config import CANALE_NOTIZIE_CHAT
 except ImportError:
     CANALE_NOTIZIE_CHAT = "@barattolostore"
+# IL VIDEO TUTORIAL DI BARATTOLO (14 dic 2026, cantiere tutorial-youtube,
+# Andrea: «chi entra per la prima volta [...] più in basso, se vuoi vedere
+# il tutorial, gli alleghi il link»): il video intero sul canale YouTube
+# di Barattolo, che il riquadro delle notizie offre sotto i suoi tasti.
+# Di serie il video vero (le leve nuove nascono accese); vuoto = la riga
+# non c'e'. Passa al telefono SOLO un https:// (il link apre fuori
+# dall'app, e uno schema strano non deve poterci finire).
+try:
+    from config import TUTORIAL_VIDEO_LINK
+except ImportError:
+    TUTORIAL_VIDEO_LINK = "https://youtu.be/L50GY2lDNjo"
+# ...e DENTRO TELEGRAM il tasto porta al post fissato del tutorial nel
+# canale delle notizie (14 dic 2026, Andrea: «quando uno clicca guarda il
+# tutorial, in automatico lo fa entrare anche dentro il canale»; scelta
+# sulla card: iscrivere qualcuno al posto suo Telegram non lo lascia fare,
+# il massimo e' portarlo nel canale con «Unisciti» davanti, e il video si
+# apre dal post). Di serie il post 217, quello fissato (link dato da
+# Andrea); vuoto = anche dentro Telegram si va dritti su YouTube.
+# Passa al telefono SOLO un post di canale, https://t.me/<canale>/<numero>.
+try:
+    from config import TUTORIAL_CANALE_POST
+except ImportError:
+    TUTORIAL_CANALE_POST = "https://t.me/barattolostore/217"
+_FORMA_POST_CANALE = re.compile(r"https://t\.me/[A-Za-z0-9_]{4,32}/\d{1,9}")
 
 # Il contatore degli «utenti» in vetrina: quante persone sono gia'
 # entrate nel mercatino (fino al 26 set 2026 la riga diceva
@@ -74647,6 +74671,14 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e quello delle sezioni sopra il Market (13 dic 2026, cantiere
     # barattoletto): la sua leva, spenta di serie
     profilo["sezioni_tutorial"] = SEZIONI_TUTORIAL_ATTIVO is True
+    # ...e il video tutorial su YouTube (14 dic 2026, cantiere
+    # tutorial-youtube): il riquadro delle notizie lo offre sotto i tasti
+    profilo["tutorial_video"] = (
+        TUTORIAL_VIDEO_LINK if isinstance(TUTORIAL_VIDEO_LINK, str)
+        and TUTORIAL_VIDEO_LINK.startswith("https://") else "")
+    profilo["tutorial_post"] = (
+        TUTORIAL_CANALE_POST if isinstance(TUTORIAL_CANALE_POST, str)
+        and _FORMA_POST_CANALE.fullmatch(TUTORIAL_CANALE_POST) else "")
     # ...e l'interruttore «₿ Bitcoin only» del Filtro (18 nov 2026,
     # cantiere bitcoin-only): la leva lo OFFRE, la scelta sta nel telefono
     profilo["p2p_bitcoin_only"] = bool(P2P_BITCOIN_ONLY_ATTIVO)

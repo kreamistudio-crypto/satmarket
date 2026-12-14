@@ -16699,6 +16699,11 @@
     border-radius:16px;padding:14px 16px;box-shadow:var(--shadow-hover);
     font-size:13.5px;font-weight:600;line-height:1.5}
   .tour-az{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+  /* il video tutorial in coda all'ultima tappa del benvenuto (14 dic 2026) */
+  .tour-video{display:block;margin:10px 0 0;padding:0;border:0;background:none;
+    font:inherit;font-size:13px;font-weight:800;color:var(--orange);
+    cursor:pointer;text-align:left}
+  .tour-video:hover{text-decoration:underline}
   .tour-passo{font-size:11.5px;font-weight:800;color:var(--muted);letter-spacing:.02em}
   .tour-salta{margin-left:auto;border:0;background:none;font:inherit;cursor:pointer;
     color:var(--muted);font-weight:800;font-size:12.5px;text-decoration:underline}
@@ -41759,8 +41764,12 @@ const TAPPE_TOUR = [
      testo e' quello di sempre. */
   { trova: () => document.querySelector('#grid .card .tag-price'),
     testo: `🔒 Ogni acquisto è protetto da un <b>deposito di garanzia</b> (escrow): i sats restano al sicuro e si sbloccano al venditore solo quando confermi la consegna.` },
+  /* l'ultima tappa porta in coda il video tutorial (14 dic 2026): il
+     testo si legge quando la tappa si mostra, quando il link da /api/me
+     c'e' gia' */
   { trova: () => [...document.querySelectorAll('.avatar-btn.on')].find(a => a.offsetParent !== null), tondo: true,
-    testo: `Questo è il tuo <b>tappo</b>: da qui completi il profilo, colleghi il wallet e trovi i tuoi annunci. Buon mercatino! 🎉` },
+    get testo(){ return `Questo è il tuo <b>tappo</b>: da qui completi il profilo, colleghi il wallet e trovi i tuoi annunci. Buon mercatino! 🎉`
+      + rigaTutorialVideoTour(); } },
 ];
 /* il nome e' di quando lo chiedeva il solo tour; da set 2026 e' il
    giudice unico degli effetti ridotti, e lo chiedono tutte le scorse */
@@ -42972,6 +42981,49 @@ const NOTIZIE_TESTO = 'Nel canale Telegram di Barattolo ti diciamo per primi cos
   + 'di nuovo: funzioni nuove, negozi appena arrivati e consigli per usare '
   + 'l\'app. Pochi messaggi, niente spam.';
 const NOTIZIE_OGNI_MS = 3 * 86400000;
+/* IL VIDEO TUTORIAL (14 dic 2026, cantiere tutorial-youtube, Andrea:
+   «chi entra per la prima volta [...] più in basso, se vuoi vedere il
+   tutorial, gli alleghi il link così ci cliccano e lo portano al link su
+   YouTube»; e poi: «mettimelo dentro un tasto, un terzo tasto»): il
+   TERZO tasto del riquadro, sotto i due di prima, e la stessa frase in
+   coda all'ultima tappa del giro di benvenuto, per chi nel canale c'e'
+   gia' e il riquadro non lo vede mai. Il link lo dice il server
+   (`TUTORIAL_VIDEO_LINK`, vuoto = niente riga). Dentro Telegram esce
+   con openLink, come i link dei banner; il riquadro resta aperto, e chi
+   torna trova ancora «Entra nel canale». */
+let myTutorialVideo = '';       // da /api/me
+/* ...e DENTRO TELEGRAM il post fissato del tutorial nel canale (Andrea:
+   «quando uno clicca guarda il tutorial, in automatico lo fa entrare
+   anche dentro il canale»; iscrivere al posto suo non si puo': lo si
+   porta nel canale con «Unisciti» davanti, e il video si apre dal post).
+   Senza post, o fuori da Telegram, YouTube. */
+let myTutorialPost = '';        // da /api/me
+const FORMA_POST_CANALE = /^https:\/\/t\.me\/[A-Za-z0-9_]{4,32}\/\d{1,9}$/;
+const TUTORIAL_VIDEO_TESTO = '🎬 Guarda il tutorial';
+function rigaTutorialVideo(){
+  return myTutorialVideo
+    ? `<button class="btn ghost" onclick="apriTutorialVideo(true)">${TUTORIAL_VIDEO_TESTO}</button>`
+    : '';
+}
+/* ...e nel fumetto dell'ultima tappa del giro: una riga-link, che il
+   tasto pieno li' e' «Fine 🎉» */
+function rigaTutorialVideoTour(){
+  return myTutorialVideo
+    ? `<button class="tour-video" onclick="apriTutorialVideo()">${TUTORIAL_VIDEO_TESTO}</button>`
+    : '';
+}
+function apriTutorialVideo(dalRiquadro){
+  const url = myTutorialVideo;
+  if (!/^https:\/\//.test(url)) return;
+  haptic();
+  /* nel canale, come «Entra nel canale»: dal riquadro lo si chiude prima */
+  if (FORMA_POST_CANALE.test(myTutorialPost) && tg?.initData && tg.openTelegramLink) {
+    if (dalRiquadro) chiudiModaleTest();
+    try { tg.openTelegramLink(myTutorialPost); return; } catch(e){}
+  }
+  if (tg?.initData && tg.openLink) { try { tg.openLink(url); return; } catch(e){} }
+  window.open(url, '_blank', 'noopener');
+}
 async function modaleNotizie(){
   if (!hintAttivi()) return finiscoModaleTest();
   const visto = Number(hintLetti().notizie) || 0;
@@ -42989,7 +43041,8 @@ async function modaleNotizie(){
   el('testTesto').textContent = NOTIZIE_TESTO;
   el('testAzioni').innerHTML =
     `<button class="btn orange" onclick="chiudiModaleTest(); apriNotizie()">Entra nel canale</button>`
-    + `<button class="btn ghost" onclick="chiudiModaleTest()">Esplora l'app</button>`;
+    + `<button class="btn ghost" onclick="chiudiModaleTest()">Esplora l'app</button>`
+    + rigaTutorialVideo();
   el('testModale').setAttribute('aria-label', 'Le novità di Barattolo');
   testModaleInCorso = true;
   el('testModale').classList.add('open');
@@ -154313,6 +154366,9 @@ async function avvia(){
     myBzAmazon = me.bz_amazon === true;
     mySbarattoTutorial = me.sbaratto_tutorial === true;
     mySezioniTutorial = me.sezioni_tutorial === true;
+    /* ...e il video tutorial su YouTube (14 dic 2026): solo un https:// */
+    myTutorialVideo = /^https:\/\//.test(me.tutorial_video || '') ? me.tutorial_video : '';
+    myTutorialPost = FORMA_POST_CANALE.test(me.tutorial_post || '') ? me.tutorial_post : '';
     /* ...e le pillole «No altcoin» e «No stablecoin» (18 nov 2026): la leva
        le offre, e quelle ricordate su questo telefono rientrano nel filtro */
     myP2PBitcoinOnly = !!me.p2p_bitcoin_only;

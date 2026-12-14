@@ -1894,3 +1894,9 @@ frase: I video di YouTube adesso si guardano dentro Barattolo! Se nella descrizi
 dove: la scheda di un annuncio con un link YouTube nella descrizione → «▶️ Guarda il video qui».
 leva: nessuna
 pubblico: no
+
+## 2026-12-14 · tutorial-youtube
+frase: Sei nuovo su Barattolo? C'è il video tutorial che spiega tutta l'app in un quarto d'ora, sul canale YouTube di Barattolo: https://youtu.be/L50GY2lDNjo
+dove: il riquadro «📣 Le novità di Barattolo» all'apertura → «🎬 Guarda il tutorial»; anche all'ultima tappa del tour di benvenuto.
+leva: TUTORIAL_VIDEO_LINK (di serie il video; vuoto = niente tasto) e TUTORIAL_CANALE_POST (dentro Telegram il post fissato 217)
+pubblico: no

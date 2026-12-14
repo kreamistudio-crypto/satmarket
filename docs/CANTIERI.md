@@ -101912,3 +101912,36 @@ DECISIONI. (1) L'ID LO DA' IL SERVER: `id_video_youtube` aggiunge `video` alla v
 SCARTATI. La copertina vera del video (contatta Google al caricamento; si può proxare dal server in un cantiere suo se Andrea la vuole); l'iframe sempre caricato.
 PROVATO. `prove_link_descrizione` (le attese dei due link con l'id vero ora hanno `video`; 14 casi del giudice dell'id, host finti e http compresi; sentinelle: riquadro senza iframe/immagini, indice nell'onclick, iframe solo nocookie con id riguardato) e `prove_csp_prova` (frame-src): verdi. La resa in Chromium su una pagina-banco con CSS e funzioni vere: il riquadro e, al tocco, l'iframe con l'indirizzo giusto (dal cloud youtube-nocookie è bloccato dalla rete: il video che parte davvero NON l'ha visto nessuno).
 DA GUARDARE. Dentro la WebView di Telegram (iOS e Android) che il video parta inline e il tasto schermo intero funzioni.
+
+## Il video tutorial nel riquadro delle novità (14 dic 2026, cantiere tutorial-youtube)
+Andrea: «chi entra per la prima volta nell'app gli viene mostrato il banner [...] esplora l'app
+oppure entra nel canale Telegram [...] più in basso, se vuoi vedere il tutorial, gli alleghi il
+link così ci cliccano e lo portano al link su YouTube». Il video è il tutorial di tutta l'app
+(14:42) sul canale YouTube di Barattolo, https://youtu.be/L50GY2lDNjo, pubblico dal 14 dic.
+Nel riquadro «📣 Le novità di Barattolo» (`modaleNotizie`) c'è un TERZO tasto sotto «Entra nel
+canale» ed «Esplora l'app», vestito come il secondo (`btn ghost`): «🎬 Guarda il tutorial». La
+prima bozza era una riga-link arancione più piccola, «🎬 Nuovo qui? Guarda il video tutorial
+(15 min)»: Andrea l'ha voluta «dentro un tasto, un terzo tasto [...] con quello stile del
+tasto [...] con il testo più breve». La stessa frase sta in coda all'ultima tappa del tour di
+benvenuto (quella del tappo, riga arancione sopra «Fine 🎉»: lì il tasto pieno è Fine), perché
+chi è già nel canale il riquadro non lo vede mai (Andrea: «anche all'ultima tappa del giro di
+benvenuto va bene»). La tappa ha un `get testo()`: il testo si legge quando la tappa si mostra,
+col link di /api/me già arrivato. Dentro Telegram il video esce con `openLink` come i link dei
+banner, fuori in una scheda nuova; riquadro e tour restano dove sono. Il link sta nel config,
+`TUTORIAL_VIDEO_LINK` (di serie il video, vuoto = niente tasto né riga), e arriva al telefono da
+`/api/me` (`tutorial_video`) SOLO se comincia con https://: il server lo filtra e il telefono lo
+rifiltra. DENTRO TELEGRAM il tasto (e la riga del tour) porta invece al post fissato del
+tutorial nel canale, https://t.me/barattolostore/217 (`TUTORIAL_CANALE_POST`, con
+`openTelegramLink`; dal riquadro lo chiude prima, come «Entra nel canale»): Andrea voleva che
+«in automatico lo fa entrare anche dentro il canale», ma iscrivere qualcuno al posto suo
+Telegram non lo permette; scelto sulla card «Il post fissato nel canale» (la persona arriva
+nel canale con «Unisciti» davanti e apre il video dal post). Il server passa solo la forma
+https://t.me/<canale>/<numero>; vuoto = YouTube anche dentro Telegram. Dal sito, sempre
+YouTube. SCARTATA una voce nel Profilo accanto a «Tutorial» (non chiesta). Il tasto «🎬
+Tutorial» sotto i post del canale @barattolostore NON è dell'app: quei post li pubblica il
+flusso n8n «Barattolo News», ed è passato al thread di n8n. Libro di Tappo: tasto, tappa e link
+(Tappo li dà a chi chiede un tutorial), frase in LEVE_NEL_LIBRO. PROVATO: prove_barattolo_in_striscia
+(terzo tasto sotto i due e nel loro stile, solo col link, https dal server e dal telefono, testo,
+di serie, tappa del tour, post del canale prima di YouTube e la sua forma) e prove_leve_nel_libro verdi; controprove rosse (tasto tolto, filtri
+https tolti, forma del post allargata, riga del tour tolta, frase tolta dal libro); schermate vere di riquadro e ultima tappa in Chromium, scuro
+e chiaro. MAI su telefono vero.

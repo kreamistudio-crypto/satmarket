@@ -22239,6 +22239,57 @@ def prove_barattolo_in_striscia():
     prova("...e l'altro tasto riporta all'app (Andrea: «Esplora l'app» al posto di «Più tardi»)",
           (True, False),
           ('onclick="chiudiModaleTest()">Esplora l\'app</button>' in _mn, "Più tardi" in _mn))
+    # IL VIDEO TUTORIAL (14 dic 2026, cantiere tutorial-youtube, Andrea:
+    # «più in basso, se vuoi vedere il tutorial, gli alleghi il link»; poi
+    # «un terzo tasto», «con il testo più breve»): il TERZO tasto, sotto i
+    # due, nello stile di «Esplora l'app», solo con un https:// dal server
+    prova("...e sotto i due tasti il terzo, quello del video tutorial", True,
+          _mn.index("Esplora l'app</button>`")
+          < _mn.index("+ rigaTutorialVideo();"))
+    _rtv = pezzo_js(mini, "function rigaTutorialVideo(){", "\n}\n")
+    _atv = pezzo_js(mini, "function apriTutorialVideo(dalRiquadro){", "\n}\n")
+    prova("...vestito come «Esplora l'app»", True,
+          '<button class="btn ghost" onclick="apriTutorialVideo(true)">' in _rtv)
+    # DENTRO TELEGRAM porta al post fissato nel canale (Andrea: «in
+    # automatico lo fa entrare anche dentro il canale»; scelta sulla card)
+    prova("...che dentro Telegram apre il post del canale, prima di YouTube", True,
+          _atv.index("tg.openTelegramLink(myTutorialPost)") < _atv.index("tg.openLink(url)")
+          and "if (FORMA_POST_CANALE.test(myTutorialPost) && tg?.initData && tg.openTelegramLink) {" in _atv)
+    prova("...di serie il post fissato 217, nel codice e nell'esempio", (True, True),
+          ('    TUTORIAL_CANALE_POST = "https://t.me/barattolostore/217"' in _SORGENTE,
+           'TUTORIAL_CANALE_POST = "https://t.me/barattolostore/217"' in open(
+               os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()))
+    prova("...e il server passa solo un post di canale", True,
+          '_FORMA_POST_CANALE.fullmatch(TUTORIAL_CANALE_POST) else "")' in _SORGENTE)
+    _fpc = re.search(r'_FORMA_POST_CANALE = re\.compile\(r"(.*?)"\)', _SORGENTE).group(1)
+    prova("...cioe' https://t.me/<canale>/<numero>, e nient'altro",
+          (True, False, False, False),
+          tuple(bool(re.fullmatch(_fpc, u)) for u in (
+              "https://t.me/barattolostore/123", "https://t.me/barattolostore",
+              "http://t.me/barattolostore/123", "https://evil.example/t.me/a/1")))
+    # ...e in coda all'ultima tappa del giro di benvenuto (Andrea: «anche
+    # all'ultima tappa del giro di benvenuto va bene»), per chi e' gia' nel
+    # canale e il riquadro non lo vede mai
+    _tt = mini[mini.index("const TAPPE_TOUR = ["):mini.index("];", mini.index("const TAPPE_TOUR = ["))]
+    _tt_ultima = _tt[_tt.rindex("{ trova:"):]
+    prova("...e la stessa frase all'ultima tappa del benvenuto, solo lì", (True, 1),
+          ("+ rigaTutorialVideoTour(); } }," in _tt_ultima,
+           _tt.count("rigaTutorialVideoTour()")))
+    prova("...che c'e' solo col link, e lo apre fuori dall'app", (True, True, True),
+          ("return myTutorialVideo" in _rtv and ": '';" in _rtv,
+           "if (!/^https:\\/\\//.test(url)) return;" in _atv,
+           "tg.openLink(url)" in _atv))
+    prova("...col testo approvato", True,
+          "const TUTORIAL_VIDEO_TESTO = '🎬 Guarda il tutorial';" in mini)
+    prova("...e il telefono prende solo un https:// da /api/me", True,
+          "myTutorialVideo = /^https:\\/\\//.test(me.tutorial_video || '') ? me.tutorial_video : '';" in mini)
+    prova("il server passa il link del video solo se e' https://", True,
+          'profilo["tutorial_video"] = (\n        TUTORIAL_VIDEO_LINK if isinstance(TUTORIAL_VIDEO_LINK, str)\n'
+          '        and TUTORIAL_VIDEO_LINK.startswith("https://") else "")' in _SORGENTE)
+    prova("...e di serie e' il video vero, nel codice e nell'esempio", (True, True),
+          ('    TUTORIAL_VIDEO_LINK = "https://youtu.be/L50GY2lDNjo"' in _SORGENTE,
+           'TUTORIAL_VIDEO_LINK = "https://youtu.be/L50GY2lDNjo"' in open(
+               os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()))
     prova("...e il timbro lo conosce anche il server", True,
           '"notizie"' in _SORGENTE[_SORGENTE.index("VISTI_NOTI = ("):
                                    _SORGENTE.index(")", _SORGENTE.index("VISTI_NOTI = ("))])
@@ -64107,6 +64158,9 @@ def prove_conoscenza_tappo():
 # spiegare, la si mette fra le tarature o le interne. Una leva tolta dal
 # codice si toglie anche da qui.
 LEVE_NEL_LIBRO = {
+    # il video tutorial su YouTube nel riquadro delle notizie (14 dic 2026,
+    # cantiere tutorial-youtube)
+    "TUTORIAL_VIDEO_LINK": "Il video tutorial di Barattolo (dal 14 dicembre 2026)",
     # i prezzi in franchi nel mercatino (9 dic 2026, cantiere prezzi-chf)
     "MERCATINO_CHF_ATTIVO": "I prezzi in franchi svizzeri",
     # le sezioni sopra il Market (13 dic 2026, cantiere sezioni)

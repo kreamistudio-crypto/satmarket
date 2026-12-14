@@ -2768,6 +2768,14 @@ BANNER_TEST_LINK = ""
 # entrarci (ogni 3 giorni) chiede al bot se la persona e' gia' iscritta.
 # Il bot deve essere amministratore del canale.
 CANALE_NOTIZIE_CHAT = "@barattolostore"
+# Il video tutorial di Barattolo su YouTube: il riquadro delle notizie
+# lo offre sotto i tasti («🎬 Nuovo qui? Guarda il video tutorial»).
+# Vuoto = la riga non c'e'. Solo un indirizzo https://.
+TUTORIAL_VIDEO_LINK = "https://youtu.be/L50GY2lDNjo"
+# Dentro Telegram il tasto porta invece al post fissato del tutorial nel
+# canale (chi lo tocca arriva nel canale con «Unisciti» davanti). Solo un
+# post di canale, https://t.me/<canale>/<numero>; vuoto = sempre YouTube.
+TUTORIAL_CANALE_POST = "https://t.me/barattolostore/217"
 
 # --- Contatore degli utenti (in vetrina, sotto gli oggetti) ----------
 # "54 utenti": quante persone sono già entrate nel mercatino (tutti gli
