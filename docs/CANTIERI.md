@@ -101694,3 +101694,31 @@ riga sia ancora 'attesa' (il tetto resta GRUPPO_CODA_LENTI_S di
 `_da_parte_in_volo`). Senza `prima_di` (i pezzi gia' presi, che leggono
 gli altri) resta come `_riservati`. PROVATO: collaudo_ferie_da_parte 61
 verdi (due prove nuove), controprova rossa col filtro rimesso.
+
+## Sezioni a pieno schermo, linguetta, fascia e Libri tutti (14 dic 2026, cantiere barattoletto)
+
+Andrea, 11:29-11:37 Roma.
+(1) Da PC anche le pagine delle sezioni sono a pieno schermo, nel
+blocco dello SCHERMO LARGO, da 1024 e con le stesse due condizioni.
+Pagina larga quanto la finestra, contenuto in una colonna da 1280
+centrata (`--szpad`, `padding-inline`: `padding-left:var(` è vietato
+da prove_schermo_largo). Le foto e la scena escono a tutta larghezza.
+Ricerca, foglietto e cruscotto restano a 760. Le liste diventano
+griglie (340), le card a foglietto della ₿ottega 230, la fila «Pronti
+a lavorare» 380 a card.
+(2) La linguetta Market dal telefono: «il colore sembra diverso… non
+finisce esattamente sulla linea». Con le linguette il foglio è a tinta
+piena, senza l'alone arancio in cima che lo schiariva in mezzo e non
+sotto la linguetta. La linguetta accesa ha lo stesso colore e nessuna
+ombra sopra (scuriva la fascia intorno). La fila allinea in basso,
+le spente stanno 1 px sopra e lasciano vedere il filo, l'accesa lo
+copre.
+(3) La fascia «Vedi tutta la sezione» mancava dal Market per due
+motivi. Primo, `sezAperta` restava l'ultima sezione vista: ora il
+«dentro» lo timbra `openDetail` (`szDettaglioDa`), solo se la scheda
+parte dalla pagina della sezione. Secondo, la casa di Sanremo (Buoni,
+`consegna` servizio, notti 0) senza sottocategoria nella vetrina
+pubblica finiva in Gift: un buono che è un servizio è un soggiorno.
+(4) Libri tutti subito (niente anteprima da 4). Il riquadro rosso del
+prestito (dopo 7) e «Vicino a te» (dopo 14, o 10 senza Prestolo) ora
+stanno IN MEZZO ai libri e non più in coda.

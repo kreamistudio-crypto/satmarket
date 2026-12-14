@@ -2565,7 +2565,16 @@
   .sez-ling::-webkit-scrollbar{display:none}
   /* con le linguette il foglio ha gli angoli DRITTI, a destra e a sinistra (Andrea 14 dic: «dato
      che ci sono le linguette, non ha più senso fare i bordi arrotondati… meglio una linea dritta») */
-  html.con-ling .sez-ling + #foglioMerc{margin-top:-2px !important;position:relative;z-index:2;border-radius:0}
+  html.con-ling .sez-ling + #foglioMerc{margin-top:-1px !important;position:relative;z-index:2;border-radius:0;
+    background:linear-gradient(rgba(247,147,26,.07),rgba(247,147,26,.07)),color-mix(in srgb,var(--card) 45%,var(--bg))}
+  /* (Andrea 14 dic, dal telefono: «il colore sembra diverso… non finisce esattamente sulla linea»):
+     con le linguette il foglio e' a tinta piena (niente alone arancio in cima, che lo schiariva in
+     mezzo e non sotto la linguetta), la linguetta accesa ha ESATTAMENTE il suo colore, e le
+     linguette poggiano tutte sul filo: la fila le allinea in basso, l'accesa e' piu' alta verso
+     l'alto e copre il filo del foglio (1 px) solo sotto di se'; niente ombra sopra l'accesa, che
+     scuriva la fascia intorno («il colore dietro non è omogeneo») */
+  html.con-ling .sez-ling{align-items:flex-end}
+  html.con-ling .sez-l:not(.on){margin-bottom:1px}
   .sez-nuovo{position:absolute;top:6px;right:5px;width:8px;height:8px;border-radius:50%;background:#F7931A;
     box-shadow:0 0 0 2px #EADCC0}
   html[data-tema=scuro] .sez-nuovo{box-shadow:0 0 0 2px #3a2f20}
@@ -2586,9 +2595,9 @@
      attorno e sotto di lei il filo del foglio sparisce: il foglio sale di 2 px sotto la fila
      (la fila scorre di lato, quindi taglia cio' che esce: un margine negativo della linguetta
      non uscirebbe) e la linguetta accesa, piu' alta, lo copre */
-  .sez-l.on,html[data-tema=scuro] .sez-l.on{height:43px;cursor:default;
-    background:linear-gradient(rgba(247,147,26,.12),rgba(247,147,26,.12)),color-mix(in srgb,var(--card) 45%,var(--bg));
-    box-shadow:inset 1px 1px 0 rgba(247,147,26,.35),inset -1px 0 0 rgba(247,147,26,.35),0 -6px 12px rgba(0,0,0,.18)}
+  .sez-l.on,html[data-tema=scuro] .sez-l.on{height:44px;z-index:3;cursor:default;
+    background:linear-gradient(rgba(247,147,26,.07),rgba(247,147,26,.07)),color-mix(in srgb,var(--card) 45%,var(--bg));
+    box-shadow:inset 1px 1px 0 rgba(247,147,26,.35),inset -1px 0 0 rgba(247,147,26,.35)}
   /* LA FASCIA DI $₿ARATTO SCENDE FINO AL FOGLIO (Andrea 14 dic: «si interrompe a metà, il
      colore deve scendere giù fino in fondo»): sotto la fascia ci sono le linguette, e la
      fascia si allunga quanto loro e ancora un po' sotto il foglio, cosi' il suo colore arriva
@@ -19088,6 +19097,25 @@
   @media (min-width:2400px) and (hover:hover) and (pointer:fine),(min-width:2400px) and (any-pointer:none){
     html.fuori-telegram{--pannello:520px}
   }
+  /* ---- LE PAGINE DELLE SEZIONI A PIENO SCHERMO (14 dic 2026, Andrea: «le varie sezioni delle
+     macro categorie non sono pieno schermo, anche quelle»): da 1024 la pagina e le sue foto
+     prendono tutta la finestra, il contenuto sta in una colonna da 1280 centrata, le liste
+     diventano griglie, la ricerca e il cruscotto restano larghi quanto si legge (760) ---- */
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
+    html.fuori-telegram #view-sezione{max-width:none;--szpad:max(24px,calc((100vw - 1280px) / 2))}
+    html.fuori-telegram #sezPagina{padding-inline:var(--szpad)}
+    html.fuori-telegram #sezPagina > .sz-scena,html.fuori-telegram #sezPagina > .sz-lv-testa{margin-left:calc(-1 * var(--szpad));margin-right:calc(-1 * var(--szpad))}
+    html.fuori-telegram #sezPagina > .sz-lv-testa{padding-inline:var(--szpad)}
+    html.fuori-telegram #sezPagina .sz-vetro,html.fuori-telegram #sezPagina .sz-mt-cerca,html.fuori-telegram #sezPagina .sz-lb-cerca,
+    html.fuori-telegram #sezPagina .sz-gc-cerca,html.fuori-telegram #sezPagina .sz-lv-foglio,html.fuori-telegram #sezCruscotto{max-width:760px;margin-left:auto;margin-right:auto}
+    html.fuori-telegram #sezPagina .sz-tit{text-align:center}
+    html.fuori-telegram #sezPagina .sz-esp-riga{justify-content:center}
+    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila),html.fuori-telegram #sezShoppy.sz-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;padding:0 14px}
+    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila) > *,html.fuori-telegram #sezShoppy.sz-lista > *{margin:0}
+    html.fuori-telegram #sezLista .sz-sats,html.fuori-telegram #sezLista .sz-prestbox,html.fuori-telegram #sezLista #sezVicino{grid-column:1 / -1}
+    html.fuori-telegram #sezLista.sz-fila .sz-bv{flex:0 0 380px}
+    html.fuori-telegram #sezPagina .sz-bt-griglia{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:28px 22px}
+  }
 </style>
 <script>
 /* Anti-flash: il tema giusto PRIMA del primo paint. La logica completa
@@ -28604,8 +28632,10 @@ const CAT_IN_SEZIONE = {'Buoni ed esperienze': 'gift', 'Libri e media': 'libri',
 const catNelMarket = c => !macroSezioni || !CAT_IN_SEZIONE[c];
 /* il gemello del CASE del server, nello stesso ordine */
 function sezioneMacroDi(l){
+  /* la vetrina pubblica non manda la sottocategoria: un buono che e' un SERVIZIO (si prenota,
+     non e' un codice) e' un soggiorno (14 dic 2026: la casa di Sanremo finiva nelle Gift card) */
   if (l.cat === 'Buoni ed esperienze')
-    return l.sotto === 'soggiorni-esperienze' ? 'bnb' : 'gift';
+    return l.sotto === 'soggiorni-esperienze' || (l.sotto === undefined && l.consegna === 'servizio') ? 'bnb' : 'gift';
   if (l.cat === 'Libri e media') return 'libri';
   if (l.cat === 'Motori') return 'motori';
   if (l.cat === 'Lavoro e servizi' || l.cat === 'Lezioni e corsi'
@@ -28972,7 +29002,8 @@ function renderSezione(){
     coda = `<h2 class="sz-h2 sz-h2-riga">La bacheca<button type="button" onclick="apriCerco()">＋ Chiedi aiuto</button></h2>
     <div class="sz-sughero" id="sezBacheca" role="button" tabindex="0" onclick="apriCerco()">${SZ_BIGLIETTO_VUOTO}</div>`;
   }
-  if (k === 'libri') coda = (prestolo ? SZ_COME_PRESTITO() : '') + `<div id="sezVicino"></div>`;
+  /* (14 dic) il riquadro del prestito e «Vicino a te» non stanno piu' in coda: li mette in mezzo
+     ai libri disegnaListaSezione */
   if (k === 'motori') testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('motori-alta')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
     <div class="sz-mezzeria"></div><div class="sz-mt-cerca">${cerca}</div>`;
@@ -29023,7 +29054,9 @@ function renderSezione(){
    così sotto si vedono subito la bacheca, le chiavi, il prestito e
    «Vicino a te». Nella ₿ottega i primi sono una FILA che scorre di lato. */
 /* il B&B mostra tutte le case subito (Andrea 14 dic: «ne vengono mostrati solo 3») */
-const SZ_ANTEPRIMA = {libri: 4, motori: 4, lavoro: 10};
+/* i Libri tutti subito (Andrea 14 dic: «mostrami subito tutti i libri… e ogni tanto metti il
+   banner rosso, la striscia vicino a te»): niente anteprima, i riquadri vanno in mezzo alla lista */
+const SZ_ANTEPRIMA = {motori: 4, lavoro: 10};
 /* LE CASE LIBERE (13 dic, prenotazioni vere): GET /api/bnb/libere dice
    quali case sono libere in due date, per quante persone. Di serie il
    weekend che viene (venerdi'→domenica; venerdi' dopo mezzogiorno si
@@ -29563,6 +29596,12 @@ function disegnaListaSezione(){
   const carte = mostrati.map(card);
   if (k === 'motori' && carte.length) carte.splice(Math.min(2, carte.length), 0, SZ_CHIAVI());
   if (carte.length && !fila) carte.splice(Math.min(k === 'motori' && carte.length > 3 ? 4 : 3, carte.length), 0, striscia);
+  /* LIBRI: dopo la striscia dei sats, piu' giu' il riquadro rosso del prestito e poi «Vicino a te»
+     (se i libri sono pochi, in fondo) */
+  if (k === 'libri' && carte.length) {
+    if (prestolo) carte.splice(Math.min(7, carte.length), 0, SZ_COME_PRESTITO());
+    carte.splice(Math.min(prestolo ? 14 : 10, carte.length), 0, `<div id="sezVicino"></div>`);
+  }
   L.classList.toggle('sz-fila', fila && items.length > 0);
   L.innerHTML = vuoto ? vuoto + sotto : sopra + (items.length ? carte.join('')
     : `<div class="sz-vuoto">${st.q || st.voce >= 0 || sopra ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`) + sotto;
@@ -29650,8 +29689,11 @@ function szDettaglioSezione(l){
   /* DALLA SEZIONE NIENTE FASCIA (Andrea 14 dic: «guarda la categoria, perché sono già lì
      dentro»): chi arriva da una card della sezione ci sta già, la fascia «Vedi tutta la
      sezione →» serve solo a chi arriva dal Market. Il blocco tipico resta */
+  /* «dentro» solo se la scheda si e' aperta DALLA pagina della sezione (szDettaglioDa, timbrato
+     da openDetail): sezAperta resta l'ultima sezione vista anche dopo la chiusura, e chi era
+     passato dal B&B non vedeva piu' la fascia aprendo la stessa casa dal Market (Andrea 14 dic) */
   let dentro = false;
-  if (macroSezioni && sezAperta && SZ_NOME[sezAperta] && (sezSt(sezAperta).items || []).some(x => +x.id === +l.id)) { k = sezAperta; dentro = true; }
+  if (macroSezioni && szDettaglioDa && SZ_NOME[szDettaglioDa] && (sezSt(szDettaglioDa).items || []).some(x => +x.id === +l.id)) { k = szDettaglioDa; dentro = true; }
   else if (k === 'gift' && l.sotto === undefined && l.bnbNottiMin > 0) k = 'bnb';
   if (!SZ_NOME[k]) return {k: '', fascia: '', blocco: ''};
   const pae = k === 'bnb' ? szPaesaggioDi(l) : null;
@@ -47893,7 +47935,12 @@ async function payCreaFatturaSet(){
    invoice. Sul singolo annuncio l'NWC vive come sempre, ed e' anche il
    motivo per cui il ⚡ della cassa resta gated su d.tipo==='mono'.) */
 
+/* da quale sezione si e' aperta l'ultima scheda ('' = dal Market o altrove): la legge szDettaglioSezione */
+let szDettaglioDa = '';
 function openDetail(id){
+  const vAttiva = v => el(v) && el(v).classList.contains('active');
+  /* una scheda ridisegnata dalla scheda stessa (ricarica, variante) tiene da dove si era venuti */
+  if (!vAttiva('view-dettaglio')) szDettaglioDa = (sezAperta && vAttiva('view-sezione')) ? sezAperta : '';
   /* myListings PRIMA (set 2026): e' l'unica copia che porta le
      visualizzazioni (e venditore_id) di un proprio annuncio — la
      vetrina generale non le manda mai, nemmeno al proprietario (vedi
