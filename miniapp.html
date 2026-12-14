@@ -31854,7 +31854,35 @@ function toccaPiu(){
   if (document.body.classList.contains('nav-p2p')) { apriNuovoOrdineP2P(); return; }
   /* nel mercatino il + diventa «Pubblica annuncio» (LA MORFOSI DEL + NEL
      MERCATINO); dove la morfosi non c'e' si entra come sempre */
+  const sez = el('view-sezione')?.classList.contains('active') ? sezAperta : '';
   if (!apriMorfoVendi()) go('vendi');
+  if (sez) vendiDaSezione(sez);
+}
+/* VENDI DA UNA SEZIONE (14 dic 2026, Andrea: «il tasto vendi deve
+   vendere di default libri o mettere in prestito libri. Idem per
+   Motori, lavoro eccetera»): il + toccato dentro una sezione apre Vendi
+   gia' sulla sua categoria. Il B&B entra in «Affittare» (che mette da
+   se' «Case e soggiorni»), Lavoro in «Offrire un servizio»; nei Libri la
+   categoria fa comparire da sola «Prestalo invece di venderlo». Una
+   modifica, un duplicato o un'offerta a una richiesta non si toccano. */
+const CAT_DA_SEZIONE = {libri: 'Libri e media', motori: 'Motori',
+  lavoro: 'Lavoro e servizi', gift: 'Buoni ed esperienze'};
+function vendiDaSezione(k){
+  if (editandoId || duplicaDaId || offertaRichiesta) return;
+  if (k === 'bnb') {
+    if (cosaVendi !== 'affitta') impostaCosaVendi('affitta');
+    return;
+  }
+  const cat = CAT_DA_SEZIONE[k], sel = el('sellCat');
+  if (!cat || !sel || ![...sel.options].some(o => o.value === cat)) return;
+  const cosa = k === 'lavoro' && serviziAccesi() ? 'servizio' : 'vendi';
+  if (cosaVendi !== 'vendi' && cosaVendi !== cosa) impostaCosaVendi('vendi');
+  if (sel.value !== cat) {
+    sel.value = cat;
+    aggiornaPicker('sellCat');
+    PICKER.sellCat.poi();
+  }
+  if (cosaVendi !== cosa) impostaCosaVendi(cosa);
 }
 /* ...e il libro ci si apre su «Compra BTC», verde (richiesta di
    Andrea): il lato si mette PRIMA di entrare, cosi' il libro si dipinge

@@ -81535,6 +81535,9 @@ const matchMedia = q => ({matches: q === '(max-width: 767px)' && largo < 768});
 function apriNuovoOrdineP2P(){ aperto++; passi.push('pubblica'); }
 function setLatoP2P(l, s){ passi.push('lato:' + l + (s ? ':senza' : '')); }
 function go(v){ andato = v; passi.push('go:' + v); }
+/* (14 dic 2026) il + guarda se si e' dentro una sezione: qui mai */
+const el = () => null; let sezAperta = '';
+function vendiDaSezione(k){ passi.push('sez:' + k); }
 /* LA MORFOSI DEL + NEL MERCATINO (25 set 2026): il + chiede prima a lei,
    che apre Vendi da se' quando se ne occupa */
 let morfoVendi = false;
@@ -262135,6 +262138,18 @@ def prove_sezioni_solo_moderatori():
            "k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)" in mini_sw,
            "\\besso\\b|tamoil" in mini_sw,
            "|esso|tamoil" in mini_sw])
+    # VENDI DA UNA SEZIONE (14 dic 2026, Andrea): il + dentro una sezione
+    # apre Vendi sulla sua categoria; modifica/duplicato/offerta no
+    _vds = _fn_js(mini_sw, "function vendiDaSezione(k){")
+    _tp = _fn_js(mini_sw, "function toccaPiu(){")
+    prova("Vendi dentro una sezione: parte dalla sua categoria (B&B Affittare, Lavoro servizio)",
+          [True, True, True, True, True],
+          ["const sez = el('view-sezione')?.classList.contains('active') ? sezAperta : '';" in _tp
+           and _tp.index("if (sez) vendiDaSezione(sez);") > _tp.index("if (!apriMorfoVendi()) go('vendi');"),
+           "if (editandoId || duplicaDaId || offertaRichiesta) return;" in _vds,
+           "impostaCosaVendi('affitta')" in _vds and "PICKER.sellCat.poi();" in _vds,
+           "k === 'lavoro' && serviziAccesi() ? 'servizio' : 'vendi'" in _vds,
+           "const CAT_DA_SEZIONE = {libri: 'Libri e media', motori: 'Motori',\n  lavoro: 'Lavoro e servizi', gift: 'Buoni ed esperienze'};" in mini_sw])
     # «GRATTA QUI» SI GRATTA (14 dic 2026, scelta di Andrea dalla card)
     prova("Gift₿ox: la striscia si gratta e sotto c'e' ₿ARATTOLO, nella pagina e nella scheda",
           [2, True, True],
