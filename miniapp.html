@@ -28947,7 +28947,7 @@ const SEZ_PAGINE = {
        al server, che filtrerebbe di nuovo per quella). */
     voci: [
       {n: 'Auto e moto', img: SZ_IC('ic-auto'), cas: 'veicoli',
-       parole: /\b(auto|automobil|macchina|moto|motocicl|scooter|motorin|ciclomotor|vespa|ape|quad|atv|camper|caravan|roulotte|furgon|van|pick ?up|suv|berlina|utilitaria|cabrio|coupe|station wagon|minivan|enduro|motard|trafic|mustang|panda|punto|golf|polo|ford|fiat|renault|volkswagen|vw|audi|bmw|mercedes|toyota|honda|yamaha|ducati|kawasaki|suzuki|piaggio|peugeot|opel|citroen|alfa romeo|lancia|jeep|tesla|harley|ktm|aprilia|dacia|skoda|seat|kia|hyundai|nissan|mazda|volvo|smart|mini cooper|\d{2,4} ?cc|\d{2,3} ?cv|immatricolat|targat|tagliandat|km percorsi|chilometri)\b/},
+       parole: /\b(auto|automobil\w*|macchina|moto|motocicl\w*|scooter|motorin\w*|ciclomotor\w*|vespa|ape|quad|atv|camper|caravan|roulotte|furgon\w*|van|pick ?up|suv|berlina|utilitari\w*|cabrio|coupe|station wagon|minivan|enduro|motard|trafic|mustang|panda|punto|golf|polo|ford|fiat|renault|volkswagen|vw|audi|bmw|mercedes|toyota|honda|yamaha|ducati|kawasaki|suzuki|piaggio|peugeot|opel|citroen|alfa romeo|lancia|jeep|tesla|harley|ktm|aprilia|dacia|skoda|seat|kia|hyundai|nissan|mazda|volvo|smart|mini cooper|\d{2,4} ?cc|\d{2,3} ?cv|immatricolat\w*|targat\w*|tagliandat\w*|km percorsi|chilometri)\b/},
       {n: 'Ricambi', img: SZ_IC('ic-ricambi'), cas: 'ricambi-motori',
        parole: /\b(ricamb\w*|gomm[ae]|pneumatic\w*|cerchi\w*|olio|lubrificant\w*|catene|filtr[oi]|batteri[ae]|far[oi]|fanal\w*|specchi\w*|mirror|towing|pastigl\w*|dischi|freni|frizione|marmitt\w*|scarico|candel\w*|cinghi\w*|radiator\w*|paraurti|portapacchi|barre|tappetin\w*|coprisedil\w*|autoradio|amplificat\w*|altoparlant\w*|subwoofer|processore|caricabatteri\w*|compressore|cric|gancio traino|navigatore|dashcam|accessori\w*|kit)\b/},
       {n: 'Caschi', img: SZ_IC('ic-caschi'), cas: 'caschi-abbigliamento',
@@ -29919,11 +29919,13 @@ const SZ_ORDINE_VOCI = {motori: ['Caschi', 'Ricambi', 'Auto e moto'],
 function sezVoceParole(k, l){
   const tutte = SEZ_PAGINE[k].voci;
   const voci = SZ_ORDINE_VOCI[k] ? SZ_ORDINE_VOCI[k].map(n => tutte.find(v => v.n === n)) : tutte;
-  /* prima il titolo, poi la categoria che e' gia' una casella (un corso
-     in «Lezioni e corsi» non finisce in Casa per una «porta» scritta
-     nella descrizione), poi la descrizione, poi la sottocategoria */
-  return voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => v.catDi && v.catDi === l.cat)
-    || voci.find(v => v.parole.test(sezNorm(l.desc))) || voci.find(v => l.sotto && v.cas === l.sotto) || null;
+  /* prima il titolo, poi la sottocategoria scelta da chi vende (una moto
+     con «gomme nuove» nella descrizione resta un veicolo: revisione della
+     promozione), poi la categoria che e' gia' una casella (un corso in
+     «Lezioni e corsi» non finisce in Casa per una «porta» scritta nella
+     descrizione), e la descrizione per ultima */
+  return voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => l.sotto && v.cas === l.sotto)
+    || voci.find(v => v.catDi && v.catDi === l.cat) || voci.find(v => v.parole.test(sezNorm(l.desc))) || null;
 }
 function sezTipoBuono(l){
   const v = sezVoceBuono(l);

@@ -262283,21 +262283,35 @@ def prove_sezioni_solo_moderatori():
     prova("₿enzina e ₿ottega: nessuna casella filtra per sottocategoria o categoria al server",
           [0, 0], [len(re.findall(r"\{n: '[^']+', img: SZ_IC\('[\w-]+'\), (?:tile: 1, )?cat: ", _vm)),
                    len(re.findall(r"\{n: '[^']+', img: SZ_IC\('[\w-]+'\), (?:tile: 1, )?sotto: ", _vm))])
-    _rx = {n: re.compile(r.replace("\\/", "/")) for n, r in re.findall(
-        r"\{n: '([^']+)', img: SZ_IC\('[\w-]+'\), cas: '[\w-]+',\n\s+parole: /(.+?)/\}", _vm)}
-    def _casella_motori(t):
-        t = t.lower()
-        return next((n for n in ("Caschi", "Ricambi", "Auto e moto") if n in _rx and _rx[n].search(t)), None)
+    _rx, _cas = {}, {}
+    for n, c, r in re.findall(
+            r"\{n: '([^']+)', img: SZ_IC\('[\w-]+'\), cas: '([\w-]+)',\n\s+parole: /(.+?)/\}", _vm):
+        _rx[n], _cas[n] = re.compile(r.replace("\\/", "/")), c
+    _ord = ("Caschi", "Ricambi", "Auto e moto")
+    def _casella_motori(t, sotto="", desc=""):
+        # lo stesso ordine di sezVoceParole: titolo, sottocategoria, descrizione
+        t, desc = t.lower(), desc.lower()
+        return (next((n for n in _ord if n in _rx and _rx[n].search(t)), None)
+                or next((n for n in _ord if sotto and _cas.get(n) == sotto), None)
+                or next((n for n in _ord if n in _rx and _rx[n].search(desc)), None))
     prova("...in ₿enzina il Quad e la Mustang sono veicoli, catene e amplificatori ricambi",
           ["Auto e moto", "Auto e moto", "Auto e moto", "Ricambi", "Ricambi", "Ricambi", "Caschi"],
           [_casella_motori(t) for t in ("Quad a motore", "Ford Mustang del 2006 perfetta",
                                         "Renault Trafic 9 posti 1.9 dCi 115 CV", "Catene Auto serie 80 9mm",
                                         "Amplificatore finale Zapco HB 84D", "Faro Audi A3",
                                         "Interfono Cardo Spirit Duo")])
+    # (revisione della promozione) le radici con la coda, e la
+    # sottocategoria di chi vende prima della descrizione
+    prova("...motocicletta, furgone e motorino sono veicoli; «gomme nuove» nella descrizione no",
+          ["Auto e moto", "Auto e moto", "Auto e moto", "Auto e moto", "Auto e moto", "Ricambi"],
+          [_casella_motori("Motocicletta Guzzi V7"), _casella_motori("Furgone Iveco Daily"),
+           _casella_motori("Motorino 50"), _casella_motori("Ciclomotore Garelli"),
+           _casella_motori("Guzzi V85 TT", "veicoli", "Gomme nuove, tagliando fatto"),
+           _casella_motori("Set da 4", "", "Gomme nuove")])
     _vp = _fn_js(mini_sw, "function sezVoceParole(k, l){")
-    prova("...prima il titolo, poi la categoria, poi la descrizione, poi la sottocategoria",
-          True, _vp.index("sezNorm(l.title)") < _vp.index("v.catDi === l.cat")
-          < _vp.index("sezNorm(l.desc)") < _vp.index("v.cas === l.sotto")
+    prova("...prima il titolo, poi la sottocategoria, poi la categoria, poi la descrizione",
+          True, _vp.index("sezNorm(l.title)") < _vp.index("v.cas === l.sotto")
+          < _vp.index("v.catDi === l.cat") < _vp.index("sezNorm(l.desc)")
           and "k === 'motori' || k === 'lavoro' ? st.items.filter(l => sezVoceParole(k, l) === v)" in mini_sw)
     # VENDI DA UNA SEZIONE (14 dic 2026, Andrea): il + dentro una sezione
     # apre Vendi sulla sua categoria; modifica/duplicato/offerta no
