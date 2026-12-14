@@ -101827,3 +101827,10 @@ cambiava la foto sotto: ora conta solo un tocco dentro `#sezPagina` e con `sheet
 Provato in Chromium touch: raffica di 6 swipe a 120 ms → una foto sola accesa, ferma a 0; foglio
 aperto → la foto non cambia; la 10ª caricata all'apertura. Prove di sorgente in
 prove_sezioni_solo_moderatori.
+
+## «📌 Mettimelo da parte» staccato da «Contatta» (14 dic 2026, Andrea dal telefono)
+«Troppo attaccato a contatto, staccalo leggermente». `#daParteBox` vuoto
+non occupa niente; pieno prende `margin-top:12px` (lo stesso respiro del
+riquadro delle estrazioni) e 10px fra la riga 📌 e i suoi tasti. Solo CSS.
+Guardato con una pagina di prova col CSS vero dell'app; prove_commenti_css
+verde.
