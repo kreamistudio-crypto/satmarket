@@ -500,6 +500,27 @@ def main():
                              "miniapp.html"), encoding="utf-8").read()
     prova("«Hai tempo fino al …» (non «fino il»)", True,
           "return `${conArticolo('al', ferieData(ts))} alle" in mini)
+    # on-chain partito in tempo, finestra dell'indirizzo chiusa ma ancora
+    # in attesa di conferma: in volo, non scaduta (revisione 14 dic)
+    con = SRV.db()
+    SRV._onchain_prepara_ordini(con)
+    adesso = int(time.time())
+    con.execute("INSERT INTO onchain_ordini(indirizzo_id,annuncio_id,"
+                "compratore_id,venditore_id,quantita,prezzo_sats,margine_sats,"
+                "importo_sats,incasso,rimborso,stato,scade,creato,aggiornato) "
+                "VALUES(9901,?,?,?,1,50000,0,50000,'x','y','attesa',?,?,?)",
+                (t2, COMPRA, VENDE, adesso - 60, adesso - 3000, adesso - 3000))
+    con.commit()
+    p = {"annuncio_id": t2, "compratore_id": COMPRA, "creato": adesso - 4000,
+         "paga_entro": adesso - 30}
+    prova("on-chain partito in tempo, finestra chiusa: ancora in volo", True,
+          SRV._da_parte_in_volo(con, p, adesso))
+    con.execute("UPDATE onchain_ordini SET stato='scaduto' WHERE "
+                "indirizzo_id=9901")
+    con.commit()
+    prova("...e non piu' 'attesa': niente volo", False,
+          SRV._da_parte_in_volo(con, p, adesso))
+    con.close()
     # unione e cancellazione dell'account
     prova("la cancellazione toglie le sue e anonimizza quelle del negozio",
           (True, True),

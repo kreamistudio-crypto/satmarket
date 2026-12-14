@@ -101683,3 +101683,14 @@ quelle le aprono le linguette. Prove: prove_sezioni_solo_moderatori
 con la riga nuova, controprova rossa col filtro di prima; in locale
 il Market a sezioni accese chiede «mercato» e ha motori, libri, lavoro
 e gift.
+
+## «📌 Mettimelo da parte»: l'on-chain in volo a finestra chiusa (14 dic 2026, dalla revisione della promozione)
+`_da_parte_onchain_attesa` filtrava `scade>adesso` anche quando la chiama
+`_da_parte_in_volo`: un pagamento on-chain partito prima della fine delle
+ore, con la finestra dell'indirizzo gia' chiusa e la conferma ancora in
+arrivo, non contava come «in volo» e la prenotazione finiva «scaduta» (con
+la penalita'). Ora con `prima_di` la finestra non si guarda: basta che la
+riga sia ancora 'attesa' (il tetto resta GRUPPO_CODA_LENTI_S di
+`_da_parte_in_volo`). Senza `prima_di` (i pezzi gia' presi, che leggono
+gli altri) resta come `_riservati`. PROVATO: collaudo_ferie_da_parte 61
+verdi (due prove nuove), controprova rossa col filtro rimesso.

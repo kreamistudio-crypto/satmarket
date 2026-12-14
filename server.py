@@ -136516,21 +136516,27 @@ def _da_parte_onchain_attesa(con, p, adesso: int, prima_di: int = 0) -> int:
     """I pezzi di quell'annuncio negli indirizzi on-chain in attesa di chi
     ha prenotato, nati dopo la prenotazione (e prima di `prima_di`, se
     c'e'): il pezzo singolo e il carrello on-chain (`set_righe`), come
-    li conta `_riservati`."""
+    li conta `_riservati`.
+    Con `prima_di` (la chiama `_da_parte_in_volo`) NON si guarda la
+    finestra dell'indirizzo: un pagamento on-chain partito in tempo e non
+    ancora confermato resta in volo anche a finestra chiusa, finche' e'
+    'attesa' (revisione della promozione, 14 dic 2026: prima la
+    prenotazione finiva «scaduta» col pagamento ancora in arrivo)."""
     tetto = prima_di or (1 << 62)
+    viva_dopo = -1 if prima_di else adesso
     n = 0
     try:
         n += int(con.execute(
             "SELECT COALESCE(SUM(quantita),0) AS n FROM onchain_ordini "
             "WHERE annuncio_id=? AND compratore_id=? AND stato='attesa' "
             "AND scade>? AND creato>=? AND creato<?",
-            (p["annuncio_id"], p["compratore_id"], adesso, p["creato"],
+            (p["annuncio_id"], p["compratore_id"], viva_dopo, p["creato"],
              tetto)).fetchone()["n"] or 0)
         for r in con.execute(
                 "SELECT set_righe FROM onchain_ordini WHERE compratore_id=? "
                 "AND stato='attesa' AND scade>? AND creato>=? AND creato<? "
                 "AND COALESCE(set_righe,'')<>''",
-                (p["compratore_id"], adesso, p["creato"], tetto)):
+                (p["compratore_id"], viva_dopo, p["creato"], tetto)):
             n += sum(int(x.get("quantita") or 0)
                      for x in _onchain_righe_set(r["set_righe"])
                      if int(x.get("annuncio_id") or 0) == int(p["annuncio_id"]))
