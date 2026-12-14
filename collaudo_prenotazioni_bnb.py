@@ -214,7 +214,7 @@ def main():
 
     casa = {"titolo": "Casa sul lago", "descrizione": "due camere, vista lago",
             "prezzo_sats": 50000, "categoria": SRV.BNB_CATEGORIA,
-            "sottocategoria": SRV.BNB_SOTTOCATEGORIA, "zona": "Dro (TN)",
+            "sottocategoria": "", "zona": "Dro (TN)",
             "consegna": "servizio", "servizio_dove": "presenza",
             "bnb_notti_min": 2, "bnb_ospiti_max": 4,
             "foto": ["foto-di-cartone"]}
@@ -765,6 +765,53 @@ def main():
     prova("...e la quota doppia della meta' Nostr resta dov'e', senza perdersi", (1, 1),
           (q("SELECT COUNT(*) FROM gruppo_quote WHERE compratore_id=372"),
            q("SELECT COUNT(*) FROM gruppo_quote WHERE compratore_id=-72")))
+
+    # --- 15. «Case e soggiorni», la categoria delle case (14 dic 2026) ---
+    prova("la categoria delle case e' nel catalogo, senza condizione",
+          ("Case e soggiorni", True, True),
+          (SRV.BNB_CATEGORIA, SRV.BNB_CATEGORIA in SRV.CATEGORIE,
+           SRV.senza_condizione(SRV.BNB_CATEGORIA)))
+    chi(555)
+    vecchia = {**casa, "titolo": "Casa dal client di ieri",
+               "categoria": "Buoni ed esperienze",
+               "sottocategoria": "soggiorni-esperienze"}
+    ieri = pubblica(vecchia)["id"]
+    r = vero.execute("SELECT categoria, sottocategoria, bnb_notti_min FROM annunci "
+                     "WHERE id=?", (ieri,)).fetchone()
+    prova("un client di ieri che pubblica una casa nei Buoni: finisce fra le case",
+          ("Case e soggiorni", "", 2), tuple(r))
+    buono = pubblica({"titolo": "Buono weekend in spa", "descrizione": "codice regalo",
+                      "prezzo_sats": 30000, "categoria": "Buoni ed esperienze",
+                      "sottocategoria": "soggiorni-esperienze", "consegna": "ritiro",
+                      "zona": "Dro (TN)", "foto": ["foto-di-cartone"]})["id"]
+    prova("...un buono per un weekend (la tessera, a mano) resta un buono",
+          ("Buoni ed esperienze", "soggiorni-esperienze"),
+          tuple(vero.execute("SELECT categoria, sottocategoria FROM annunci WHERE id=?",
+                             (buono,)).fetchone()))
+    modifica(ieri, {**vecchia, "titolo": "Casa dal client di ieri, ritoccata"})
+    prova("...e la modifica da un client di ieri la tiene fra le case, con le notti",
+          ("Case e soggiorni", 2),
+          tuple(vero.execute("SELECT categoria, bnb_notti_min FROM annunci WHERE id=?",
+                             (ieri,)).fetchone()))
+    # le case nate prima di oggi: l'avvio le sposta, i buoni restano
+    con = SRV.db()
+    # (in produzione i servizi sono accesi: la stanza senza calendario e'
+    # un servizio)
+    con.execute("UPDATE annunci SET categoria='Buoni ed esperienze', "
+                "sottocategoria='soggiorni-esperienze' WHERE id IN (?,?)", (aid, vecchio))
+    con.execute("UPDATE annunci SET consegna='servizio' WHERE id=?", (vecchio,))
+    con.commit()
+    con.close()
+    SRV.init_db()
+    prova("all'avvio le case della vecchia coppia vanno in «Case e soggiorni» "
+          "(anche quella senza calendario), il buono no",
+          ["Case e soggiorni", "Case e soggiorni", "Buoni ed esperienze"],
+          [vero.execute("SELECT categoria FROM annunci WHERE id=?", (i,)).fetchone()[0]
+           for i in (aid, vecchio, buono)])
+    sez = lambda i: vero.execute("SELECT " + SRV.SQL_SEZIONE_MACRO
+                                 + " FROM annunci a WHERE a.id=?", (i,)).fetchone()[0]
+    prova("...e la sezione: le case nel B&B, il buono nelle Gift card",
+          ["bnb", "bnb", "gift"], [sez(i) for i in (aid, vecchio, buono)])
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

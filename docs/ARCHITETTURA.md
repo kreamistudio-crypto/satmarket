@@ -41559,8 +41559,11 @@ spenta, niente prestiti nuovi (quelli in corso finiscono da soli) e
 «Prendi in prestito» torna «In arrivo».
 
 ## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
-Una CASA e' un annuncio servizio in «Buoni ed esperienze» ›
-«soggiorni-esperienze» con `bnb_notti_min > 0` (`e_casa`, vale anche a
+Una CASA e' un annuncio servizio in «Case e soggiorni» (`BNB_CATEGORIA`,
+categoria piatta dal 14 dic 2026; prima «Buoni ed esperienze» ›
+«soggiorni-esperienze»: l'avvio sposta le case rimaste li' in `init_db`
+e `bnb_categoria_dal_vecchio` traduce il payload di un client di ieri,
+un buono vero resta buono) con `bnb_notti_min > 0` (`e_casa`, vale anche a
 leva spenta: spenta, la casa non si paga, mai come servizio qualunque).
 `bnb_da_payload` scrive notti minime e ospiti in `pubblica` e
 `modifica_annuncio`; `consegna_da_payload` lascia passare il servizio

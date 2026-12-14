@@ -101872,3 +101872,36 @@ documento (`grattaQui`): al primo tocco su `.gr-strip` nasce un canvas argentato
 meno di metà la patina sfuma via. `touch-action:none` solo sulla striscia (96×44): fuori la pagina
 scorre. Vale nella pagina del Gift₿ox e nel riquadro della scheda di un buono digitale. Provato
 in Chromium col mouse: un passaggio non basta, tre sì; schermate prima/dopo.
+
+## «Case e soggiorni» e il tasto «🏡 Affittare» (14 dic 2026)
+
+Andrea (14 dic 13:2x): «bisognerebbe creare una categoria apposita… dividerei soggiorni ed
+esperienze da buoni», poi la card: «Sì, nuova "🏡 Case e soggiorni"»; «inteso uno che vuole
+pubblicarlo»; «ha senso aggiungere affittare?»; «se uno vuole affittare, modificami tutto il
+foglio»; «mostralo già a tutti». COSA. Categoria nuova e piatta «Case e soggiorni» (slug
+case-e-soggiorni, emoji 🛏️ perché 🏡 è di Casa e giardino), dopo i Buoni: è la categoria della
+sezione B&B (`SQL_SEZIONE_MACRO`, `sezioneMacroDi`, `CAT_IN_SEZIONE`) e la sola dove si accende la
+casa (`BNB_CATEGORIA`; il controllo della sottocategoria è caduto). La sottocategoria
+«soggiorni-esperienze» dei Buoni tiene l'id (per sempre) e si chiama «Esperienze». SPOSTAMENTO:
+`init_db` a ogni avvio sposta in «Case e soggiorni» i Buoni › soggiorni che sono un servizio o
+hanno le notti (idempotente; nomi letterali perché init_db gira all'import, prima delle costanti);
+un buono vero (codice, tessera) resta buono. `bnb_categoria_dal_vecchio` fa lo stesso sul payload
+di `pubblica` e `modifica_annuncio`, per i client di ieri. «🏡 AFFITTARE» è la sesta scelta di
+«Cosa vuoi fare?», per tutti (anche a prenotazioni solo dei moderatori): `affittaForm` mette la
+categoria (ricorda quella di prima per uscire), spunta «Si prenota a notti» se le prenotazioni
+sono aperte a quella persona, sennò un servizio di persona; `affitta-mode` spegne consegna,
+quantità, varianti e asta; testata «Affitta la tua casa», segnaposto da casa. Il verso opposto
+`casaDallaCategoria`: scegliere la categoria dal foglio entra/esce da «Affittare» (non in
+modifica né nel duplicato). Cura di passaggio: `vestiCosaVendi` rimetteva «Prezzo» sopra il «Prezzo
+a notte». ICONA con Flow (Nano Banana 3, sfondo trasparente nativo): una casetta di montagna in
+legno e pietra col fumo dal comignolo, scelta da Andrea fra tre (casetta, letto con la valigia,
+porta con la chiave; prima aveva toccato il letto, poi «anzi, la casetta») dopo aver bocciato «chiave d'ottone e casetta». Ritagliata come le sorelle (soglia 8, senza ricomprimere le altre:
+`ritaglia_categorie.py --scrivi` avrebbe rifatto tutti i francobolli), anteprima og con
+`og_categorie.py --scrivi`. LEZIONE: niente parentesi tonde nei commenti dentro `CATEGORIE = (`:
+prove.py e og_categorie.py leggono fino alla prima «)» (il primo giro ha fatto esplodere dieci
+prove). Sinonimi: «soggiorni», «b&b», «casa vacanze»…, fuori «soggiorno» e «camere» (in un negozio
+di mobili sono il salotto e la camera). Collaudo prenotazioni sezione 15 (client di ieri, buono che
+resta, modifica, spostamento all'avvio, sezioni), controprova: remap e spostamento rotti → 4 rosse.
+`PAROLE_NOME_CATEGORIA` ha la sua voce (bed and breakfast, casa vacanze, affittacamere: solo nomi
+che non possono essere altro; la prova vuole una voce per categoria).
+

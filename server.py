@@ -15323,6 +15323,26 @@ def init_db():
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
             pass
+    # LE CASE NELLA LORO CATEGORIA (14 dic 2026, Andrea: «dividerei
+    # soggiorni ed esperienze da buoni»): ogni avvio sposta in «Case e
+    # soggiorni» le case rimaste nella vecchia coppia «Buoni ed esperienze
+    # › soggiorni» — un servizio o una casa con le notti. I buoni (codice,
+    # tessera) restano buoni. Idempotente: al secondo avvio non trova
+    # niente. L'indice della ricerca lo rifa' il suo trigger. I nomi
+    # scritti qui e non le costanti BNB_*: init_db gira all'import, prima
+    # che nascano (il gemello e' `bnb_categoria_dal_vecchio`).
+    try:
+        spostate = con.execute(
+            "UPDATE annunci SET categoria='Case e soggiorni', "
+            "sottocategoria='' WHERE categoria='Buoni ed esperienze' "
+            "AND sottocategoria='soggiorni-esperienze' "
+            "AND (consegna='servizio' OR COALESCE(bnb_notti_min,0)>0)"
+        ).rowcount or 0
+        if spostate:
+            print(f"🛏️ {spostate} case spostate in «Case e soggiorni»",
+                  flush=True)
+    except sqlite3.Error as e:
+        print(f"⚠️  Case nella loro categoria non spostate ({e})", flush=True)
     for tabella in ("ordini", "rimborsi_asta", "pagamenti"):
         for colonna in ("payout_tentativi INTEGER DEFAULT 0",
                         "payout_ultimo INTEGER DEFAULT 0",
@@ -39264,6 +39284,15 @@ CATEGORIE = ("Elettronica", "Informatica", "Telefonia", "Audio e video",
              # B&B, digitale e' solo come arriva il buono, e la tessera
              # si puo' anche spedire.
              "Buoni ed esperienze",
+             # «Case e soggiorni», 14 dic 2026, Andrea: «dividerei
+             # soggiorni ed esperienze da buoni». La casa o la stanza
+             # che si affitta a notti, la categoria della sezione B&B.
+             # Niente parentesi tonde in questi commenti: prove.py e
+             # og_categorie.py leggono l'elenco fino alla prima.
+             # Prima era «Buoni ed esperienze › Soggiorni ed esperienze»,
+             # e chi pubblicava una casa doveva cercarla fra le gift card.
+             # Piatta: i paesaggi della sezione si trovano a parole.
+             "Case e soggiorni",
              # LE DUE VOCI DELLE PRESTAZIONI, ago 2026. Qui c'era scritto
              # «I SERVIZI restano fuori come sempre: un buono per una
              # notte e' una cosa che esiste, una prestazione no» — ed e'
@@ -39301,6 +39330,8 @@ EMOJI_CATEGORIA = {
     "Libri e media": "📚", "Musica e film": "🎬",
     "Strumenti musicali": "🎸", "Collezionismo": "🏺",
     "Arte e artigianato": "🎨", "Buoni ed esperienze": "🎟️",
+    # il letto e non la casetta: 🏡 e' gia' di «Casa e giardino»
+    "Case e soggiorni": "🛏️",
     # il tocco col diploma e la valigetta sono ESATTAMENTE le due
     # illustrazioni: l'emoji e' il loro ripiego, e nella griglia del bot
     # e' l'unica cosa che si vede. Il 🎓 era l'icona della STRADA
@@ -39538,7 +39569,9 @@ SOTTOCATEGORIE = {
     ),
     "Buoni ed esperienze": (
         ("gift-card", "Gift card e buoni acquisto"),
-        ("soggiorni-esperienze", "Soggiorni ed esperienze"),
+        # l'id resta per sempre; il nome dal 14 dic 2026 dice solo le
+        # esperienze, perche' le case hanno la loro categoria
+        ("soggiorni-esperienze", "Esperienze"),
     ),
     # LE DUE FAMIGLIE DELLE PRESTAZIONI, ago 2026. Le altre ventisei
     # sono state disegnate sui 46 annunci veri di produzione; di
@@ -40006,9 +40039,11 @@ def condizione_valida(c) -> str:
 # «Buoni ed esperienze» (ago 2026) idem: un buono e' nuovo per
 # definizione — vale anche per la tessera fisica spedita, perche' un
 # buono usato non e' merce di seconda mano, e' carta.
+# «Case e soggiorni» (14 dic 2026): una casa non e' nuova ne' usata.
 CATEGORIE_SENZA_CONDIZIONE = frozenset({"Alimenti e bevande",
                                         "Bellezza e benessere",
-                                        "Buoni ed esperienze"})
+                                        "Buoni ed esperienze",
+                                        "Case e soggiorni"})
 
 
 def senza_condizione(categoria: str, consegna: str = "") -> bool:
@@ -40907,6 +40942,12 @@ SINONIMI_CATEGORIA = {
     "gift card": "Buoni ed esperienze", "gift": "Buoni ed esperienze",
     "voucher": "Buoni ed esperienze", "coupon": "Buoni ed esperienze",
     "esperienze": "Buoni ed esperienze",
+    # le case (14 dic 2026). Fuori apposta «soggiorno» e «camere»: in un
+    # negozio di mobili sono il salotto e la camera da letto
+    "soggiorni": "Case e soggiorni", "b&b": "Case e soggiorni",
+    "bnb": "Case e soggiorni", "casa vacanze": "Case e soggiorni",
+    "case vacanza": "Case e soggiorni", "affitti": "Case e soggiorni",
+    "alloggi": "Case e soggiorni",
     # le prestazioni, ago 2026. Chi importa un catalogo scrive
     # «corsi» o «servizi» al singolare o al plurale, e la parola
     # «lezione» piu' spesso del nome del reparto.
@@ -42091,15 +42132,15 @@ def macro_sezioni_per(tg_id) -> bool:
 # non ha una pagina sua.
 SEZIONI_MACRO = ("market", "bnb", "libri", "motori", "lavoro", "gift")
 # IL GIUDICE DELLA SEZIONE: una riga sola, in un CASE solo, cosi' ogni
-# annuncio cade in UNA sezione e mai in due. L'ordine conta: il soggiorno
-# e' un «Buoni ed esperienze» ma va nel B&B, e un servizio di qualunque
+# annuncio cade in UNA sezione e mai in due. L'ordine conta: la casa
+# («Case e soggiorni» dal 14 dic 2026; prima era un «Buoni ed esperienze
+# › soggiorni») va nel B&B anche se e' un servizio, e un servizio di qualunque
 # categoria va in Lavoro (la stessa strada di Mercato|Lavoro: la consegna
 # 'servizio'), tranne quando e' gia' un soggiorno, un libro, un mezzo o
 # un buono. Il COALESCE perche' un NULL non cada nel Market per sbaglio.
 SQL_SEZIONE_MACRO = (
     "(CASE"
-    " WHEN COALESCE(a.categoria,'')='Buoni ed esperienze'"
-    " AND COALESCE(a.sottocategoria,'')='soggiorni-esperienze' THEN 'bnb'"
+    " WHEN COALESCE(a.categoria,'')='Case e soggiorni' THEN 'bnb'"
     " WHEN COALESCE(a.categoria,'')='Buoni ed esperienze' THEN 'gift'"
     " WHEN COALESCE(a.categoria,'')='Libri e media' THEN 'libri'"
     " WHEN COALESCE(a.categoria,'')='Motori' THEN 'motori'"
@@ -42819,6 +42860,7 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _frena("annunci", user["id"])
     d = await leggi_json(req)
+    bnb_categoria_dal_vecchio(d)
     bnb_togli_se_chiuse(d, user["id"])
     valuta, prezzo_sats, prezzo_eur = await prezzo_da_payload(d)
     # Qui e non piu' in basso: consegna_da_payload puo' attendere il
@@ -46000,6 +46042,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # parla: un client vecchio, o un form che non mostra la casella,
     # col servizio spento la trasformava in un annuncio da 999999 pezzi
     # comprabile senza prenotazione
+    bnb_categoria_dal_vecchio(d)
     bnb_togli_se_chiuse(d, user["id"])
     bnb_conserva(d, annuncio_id, user["id"])
     valuta, prezzo_sats, prezzo_eur = await prezzo_da_payload(d)
@@ -46383,8 +46426,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # deve cancellare le case di chi ritocca un annuncio)
     if PRENOTAZIONI_BNB and ("bnb_notti_min" in d or not (
             consegna == "servizio"
-            and categoria_valida(d.get("categoria")) == BNB_CATEGORIA
-            and sotto == BNB_SOTTOCATEGORIA)):
+            and categoria_valida(d.get("categoria")) == BNB_CATEGORIA)):
         con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=? "
                     "WHERE id=?", (bnb_ora[0], bnb_ora[1], annuncio_id))
         # «⚡ Prenoti subito»: si tocca solo se il form ne parla (un client
@@ -51006,7 +51048,7 @@ def _leve_stato():
             _leva("Avviso «il tuo annuncio è nel B&B»",
                   "AVVISO_BNB_PRENOTAZIONI", AVVISO_BNB_PRENOTAZIONI,
                   acceso="un messaggio, una volta sola, a chi ha annunci in "
-                         "«Soggiorni ed esperienze» non ancora prenotabili "
+                         "«Case e soggiorni» non ancora prenotabili "
                          "a notti; partito una volta non riparte",
                   spento="nessun messaggio: lo scopre chi apre Modifica"),
             _leva("Servizi", "SERVIZI_ATTIVI", bool(SERVIZI_ATTIVI),
@@ -63422,8 +63464,8 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
 # ---------- LE PRENOTAZIONI DEL B&B (13 dic 2026) -------------------
 # Cantiere «prenotazioni B&Barattolo», Andrea: «un sistema di
 # prenotazione proprio, dall'inizio fino alla fine». Una CASA e' un
-# annuncio della sezione B&B (Buoni ed esperienze › Soggiorni ed
-# esperienze) con `bnb_notti_min` > 0: il prezzo dell'annuncio e' per
+# annuncio della sezione B&B («Case e soggiorni» dal 14 dic 2026; prima
+# Buoni ed esperienze › Soggiorni ed esperienze) con `bnb_notti_min` > 0: il prezzo dell'annuncio e' per
 # UNA notte, `bnb_ospiti_max` dice quante persone dormono, `bnb_chiusi`
 # i giorni che chi affitta ha chiuso a mano.
 # LA STRADA, dall'inizio alla fine (piano approvato da Andrea il 13 dic):
@@ -63481,6 +63523,26 @@ def bnb_aperte_per(tg_id) -> bool:
     return True
 
 
+def bnb_categoria_dal_vecchio(d: dict) -> None:
+    """In `pubblica` e `modifica_annuncio`, per primo: un client di ieri
+    pubblica una casa nella vecchia coppia «Buoni ed esperienze ›
+    soggiorni». Se e' davvero una casa (un servizio, o chiede le notti)
+    va nella categoria delle case; un buono per un weekend (codice,
+    tessera spedita) resta un buono."""
+    if not isinstance(d, dict):
+        return
+    if d.get("categoria") != BNB_VECCHIA_CATEGORIA \
+            or d.get("sottocategoria") != BNB_VECCHIA_SOTTOCATEGORIA:
+        return
+    try:
+        notti = int(d.get("bnb_notti_min") or 0)
+    except (TypeError, ValueError):
+        notti = 0
+    if d.get("consegna") == "servizio" or notti > 0:
+        d["categoria"] = BNB_CATEGORIA
+        d["sottocategoria"] = ""
+
+
 def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
     """In `pubblica` e `modifica_annuncio`, PRIMA di ogni giudice: a chi
     non puo' ancora mettere una casa i campi della casa non arrivano
@@ -63492,7 +63554,8 @@ def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
         d.pop("bnb_subito", None)
 # L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
 # messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
-# una volta sola, a chi ha annunci attivi in «Soggiorni ed esperienze»
+# una volta sola, a chi ha annunci attivi in «Case e soggiorni» (prima del
+# 14 dic 2026 «Soggiorni ed esperienze»)
 # che non si prenotano ancora a notti — la sezione nuova e come accendere
 # il calendario. Testo approvato da Andrea il 13 dic. Parte un minuto
 # dopo l'avvio, mai in collaudo; il timbro in `impostazioni` lo ferma
@@ -63504,8 +63567,14 @@ except ImportError:
     AVVISO_BNB_PRENOTAZIONI = True
 TIMBRO_AVVISO_BNB = "avviso:bnb_prenotazioni"
 
-BNB_CATEGORIA = "Buoni ed esperienze"
-BNB_SOTTOCATEGORIA = "soggiorni-esperienze"
+# LA CATEGORIA DELLE CASE (14 dic 2026, Andrea: «dividerei soggiorni ed
+# esperienze da buoni»): «Case e soggiorni», piatta. Fino a oggi una casa
+# era «Buoni ed esperienze › Soggiorni ed esperienze»: quella coppia e'
+# la VECCHIA casa, che l'avvio sposta (in `init_db`) e
+# che `bnb_categoria_dal_vecchio` traduce per un client di ieri.
+BNB_CATEGORIA = "Case e soggiorni"
+BNB_VECCHIA_CATEGORIA = "Buoni ed esperienze"
+BNB_VECCHIA_SOTTOCATEGORIA = "soggiorni-esperienze"
 BNB_RISPOSTA_ORE = 24       # chi affitta risponde entro un giorno
 BNB_PAGA_ORE = 24           # chi prenota paga entro un giorno dall'ok
 BNB_ANNULLO_GIORNI = 7      # rimborso intero fino a 7 giorni prima
@@ -63591,8 +63660,7 @@ def bnb_nel_payload(d: dict) -> bool:
     except (TypeError, ValueError):
         notti = 0
     return bool(PRENOTAZIONI_BNB and notti > 0
-                and d.get("categoria") == BNB_CATEGORIA
-                and d.get("sottocategoria") == BNB_SOTTOCATEGORIA)
+                and d.get("categoria") == BNB_CATEGORIA)
 
 
 def bnb_da_payload(d: dict, consegna: str, categoria: str,
@@ -63602,7 +63670,7 @@ def bnb_da_payload(d: dict, consegna: str, categoria: str,
     di `servizio_limite_ordine_da_payload` — un valore storto si lima,
     mai un 400 (il client guida chi pubblica, il server tollera)."""
     if not (PRENOTAZIONI_BNB and consegna == "servizio"
-            and categoria == BNB_CATEGORIA and sotto == BNB_SOTTOCATEGORIA):
+            and categoria == BNB_CATEGORIA):
         return 0, 0
     try:
         notti = int(d.get("bnb_notti_min") or 0)
@@ -64659,8 +64727,8 @@ def destinatari_avviso_bnb(con) -> dict:
     fuori = {}
     for a in con.execute(
             "SELECT * FROM annunci WHERE stato='attivo' AND categoria=? "
-            "AND sottocategoria=? AND COALESCE(bnb_notti_min,0)=0 "
-            "ORDER BY creato, id", (BNB_CATEGORIA, BNB_SOTTOCATEGORIA)).fetchall():
+            "AND COALESCE(bnb_notti_min,0)=0 "
+            "ORDER BY creato, id", (BNB_CATEGORIA,)).fetchall():
         try:
             if origine_annuncio(a):
                 continue
@@ -135279,6 +135347,12 @@ PAROLE_NOME_CATEGORIA = {
     "Buoni ed esperienze": frozenset({
         "gift card", "giftcard", "buono regalo", "buono acquisto",
         "voucher", "codice regalo", "degustazione"}),
+    # le case (14 dic 2026): solo nomi che non possono essere altro;
+    # fuori «soggiorno» (il salotto) e «pernottamento» (il buono regalo
+    # di un B&B e' un buono)
+    "Case e soggiorni": frozenset({
+        "bed and breakfast", "casa vacanze", "casa vacanza",
+        "affittacamere"}),
     "Lezioni e corsi": frozenset({
         "lezione", "lezioni", "corso", "corsi", "ripetizioni",
         "workshop", "masterclass", "webinar"}),
@@ -172599,8 +172673,8 @@ GIOCO_TAPPO_SCAFFALI = (
          categorie=("Sport e hobby", "Biciclette", "Motori",
                     "Collezionismo", "Arte e artigianato")),
     dict(n=6, emoji="🎟️", nome="Lo sportello",
-         categorie=("Buoni ed esperienze", "Lezioni e corsi",
-                    "Lavoro e servizi", "Altro")),
+         categorie=("Buoni ed esperienze", "Case e soggiorni",
+                    "Lezioni e corsi", "Lavoro e servizi", "Altro")),
 )
 # I GRADI. `occhiate`: quante in un giorno; `tappe`: quante volte Tappo
 # scappa prima di farsi prendere; `indizi`: i tre, dal piu' vago al piu'

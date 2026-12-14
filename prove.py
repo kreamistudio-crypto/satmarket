@@ -222853,8 +222853,9 @@ def prove_premio_da_vendi():
           True, 'id="vendiCosa"' in vv
           and vv.index('id="vendiCosa"') < vv.index('id="palioGuida"')
           < vv.index('class="photo-drop"'))
-    prova("...con le sue cinque scelte, «Vendere» accesa di serie",
-          ["vendi", "palio", "servizio", "asta", "cerco"],
+    # (14 dic 2026) la sesta, «Affittare», dopo il servizio
+    prova("...con le sue sei scelte, «Vendere» accesa di serie",
+          ["vendi", "palio", "servizio", "affitta", "asta", "cerco"],
           re.findall(r'data-cosa="([a-z]+)"', vv))
     prova("...e il piede ha sempre un bottone solo, quello che pubblica", 1,
           vv[vv.index('id="vendiPiede"'):].count("<button"))

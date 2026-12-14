@@ -3825,6 +3825,10 @@
   #view-vendi.bnb-mode #sellConsegnaField,#view-vendi.bnb-mode #sellQtaField,
   #view-vendi.bnb-mode #sellVariantiField,#view-vendi.bnb-mode #sellAstaField,
   #view-vendi.palio-mode #sellBnbField{display:none !important}
+  /* AFFITTARE (14 dic 2026): una casa non si spedisce, non ha pezzi ne'
+     varianti e non va all'asta, anche quando esce come servizio */
+  #view-vendi.affitta-mode #sellConsegnaField,#view-vendi.affitta-mode #sellQtaField,
+  #view-vendi.affitta-mode #sellVariantiField,#view-vendi.affitta-mode #sellAstaField{display:none !important}
   .estr-barra{height:8px;border-radius:99px;background:var(--line, #ddd);
     overflow:hidden;margin:2px 0 8px}
   .estr-barra span{display:block;height:100%;border-radius:99px;
@@ -21703,6 +21707,12 @@ document.getElementById('cartello')?.remove();</script>
           <button type="button" data-cosa="vendi" class="on" onclick="scegliCosaVendi('vendi')"><span class="vc-ico" aria-hidden="true">🏷️</span>Vendere</button>
           <button type="button" data-cosa="palio" onclick="scegliCosaVendi('palio')"><span class="vc-ico" aria-hidden="true">🎁</span>Mettere in palio</button>
           <button type="button" data-cosa="servizio" onclick="scegliCosaVendi('servizio')"><span class="vc-ico" aria-hidden="true">📅</span>Offrire un servizio</button>
+          <!-- AFFITTARE (14 dic 2026, Andrea: «ha senso aggiungere
+               affittare?»): la casa o la stanza, a notti. Mette la
+               categoria «Case e soggiorni» e rifa' il foglio per una
+               casa (affittaForm). Per tutti, anche a prenotazioni solo
+               dei moderatori: li' la casa esce come un servizio. -->
+          <button type="button" data-cosa="affitta" onclick="scegliCosaVendi('affitta')"><span class="vc-ico" aria-hidden="true">🏡</span>Affittare</button>
           <button type="button" data-cosa="asta" onclick="scegliCosaVendi('asta')"><span class="vc-ico" aria-hidden="true">🔨</span>Fare un'asta</button>
           <button type="button" data-cosa="cerco" onclick="scegliCosaVendi('cerco')"><span class="vc-ico" aria-hidden="true">🙋</span>Cercare qualcosa</button>
         </div>
@@ -21784,7 +21794,7 @@ document.getElementById('cartello')?.remove();</script>
            e a parlare col dito e' il campo-bottone che apre il
            foglio-picker (apriPicker, pattern dei fogli esistenti). -->
       <div class="field"><label>Categoria</label>
-        <select id="sellCat" hidden><option>Elettronica</option><option>Informatica</option><option>Telefonia</option><option>Audio e video</option><option>Console e videogiochi</option><option>Foto e ottica</option><option>Bitcoin</option><option>Casa e giardino</option><option>Elettrodomestici</option><option>Fai da te e utensili</option><option>Alimenti e bevande</option><option>Bellezza e benessere</option><option>Abbigliamento</option><option>Scarpe e accessori</option><option>Orologi e gioielli</option><option>Bambini</option><option>Sport e hobby</option><option>Biciclette</option><option>Motori</option><option>Animali</option><option>Libri e media</option><option>Musica e film</option><option>Strumenti musicali</option><option>Collezionismo</option><option>Arte e artigianato</option><option>Buoni ed esperienze</option><option>Lezioni e corsi</option><option>Lavoro e servizi</option><option>Altro</option></select>
+        <select id="sellCat" hidden><option>Elettronica</option><option>Informatica</option><option>Telefonia</option><option>Audio e video</option><option>Console e videogiochi</option><option>Foto e ottica</option><option>Bitcoin</option><option>Casa e giardino</option><option>Elettrodomestici</option><option>Fai da te e utensili</option><option>Alimenti e bevande</option><option>Bellezza e benessere</option><option>Abbigliamento</option><option>Scarpe e accessori</option><option>Orologi e gioielli</option><option>Bambini</option><option>Sport e hobby</option><option>Biciclette</option><option>Motori</option><option>Animali</option><option>Libri e media</option><option>Musica e film</option><option>Strumenti musicali</option><option>Collezionismo</option><option>Arte e artigianato</option><option>Buoni ed esperienze</option><option>Case e soggiorni</option><option>Lezioni e corsi</option><option>Lavoro e servizi</option><option>Altro</option></select>
         <button type="button" class="campo-scelta" id="sellCatBtn" onclick="apriPicker('sellCat')" aria-haspopup="dialog"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
       <!-- LA SOTTOCATEGORIA (18 nov 2026, cantiere sottocategorie):
            facoltativa, solo dove la categoria ne ha e a leva accesa; la
@@ -21859,7 +21869,7 @@ document.getElementById('cartello')?.remove();</script>
         <div id="sellVarTabella"></div>
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Chi compra sceglie prima di pagare e tu trovi la scelta nell'ordine.</div></div>
       <!-- LA CASA DEL B&B (13 dic 2026, cantiere prenotazioni-bnb): solo
-           in «Buoni ed esperienze» › soggiorni, a leva accesa. Spuntata,
+           in «Case e soggiorni» (14 dic 2026), a leva accesa. Spuntata,
            l'annuncio e' una casa che si prenota a notti: la consegna, la
            quantita' e le varianti spariscono (le comanda il calendario),
            e il prezzo qui sopra diventa a notte. La disegna aggiornaBnbForm. -->
@@ -26152,6 +26162,8 @@ const EMOJI_CAT = {'Elettronica':'🔌', 'Informatica':'💻', 'Telefonia':'📱
   /* il biglietto dice il reparto — buoni, voucher, ingressi — mentre
      il pacco regalo 🎁 direbbe un'occasione, non una merce */
   'Arte e artigianato':'🎨', 'Buoni ed esperienze':'🎟️',
+  /* le case (14 dic 2026): il letto, perche' la casetta e' di Casa e giardino */
+  'Case e soggiorni':'🛏️',
   /* il tocco col diploma e la valigetta: sono ESATTAMENTE le due
      illustrazioni, di cui l'emoji e' il ripiego. Il 🎓 era l'icona
      della STRADA «servizio» fino a ieri, e si e' spostata a 📅 */
@@ -26189,7 +26201,7 @@ const SOTTOCAT = {
   'Strumenti musicali': [['chitarre-bassi', 'Chitarre e bassi'], ['tastiere-piano', 'Tastiere e pianoforti'], ['batteria-percussioni', 'Batteria e percussioni'], ['fiati-archi', 'Fiati e archi'], ['ampli-studio', 'Ampli, microfoni e studio']],
   'Collezionismo': [['carte-tcg', 'Carte e giochi collezionabili'], ['edizioni', 'Libri ed edizioni da collezione'], ['monete-banconote', 'Monete e banconote'], ['action-figure', 'Action figure e modellini'], ['francobolli-documenti', 'Francobolli e documenti storici']],
   'Arte e artigianato': [['quadri-stampe', 'Quadri e stampe'], ['sculture-ceramiche', 'Sculture e ceramiche'], ['tessuti-ricami', 'Tessuti e ricami'], ['materiali-creativi', 'Materiali creativi'], ['oggetti-decorativi', 'Oggetti decorativi'], ['su-misura', 'Su misura e personalizzazioni']],
-  'Buoni ed esperienze': [['gift-card', 'Gift card e buoni acquisto'], ['soggiorni-esperienze', 'Soggiorni ed esperienze']],
+  'Buoni ed esperienze': [['gift-card', 'Gift card e buoni acquisto'], ['soggiorni-esperienze', 'Esperienze']],
   'Lezioni e corsi': [['lingue', 'Lingue'], ['ripetizioni', 'Scuola e ripetizioni'], ['musica-lezioni', 'Musica e canto'], ['informatica-corsi', 'Informatica e digitale'], ['bitcoin-corsi', 'Bitcoin e criptovalute'], ['sport-benessere', 'Sport e benessere'], ['cucina-corsi', 'Cucina'], ['arte-corsi', 'Arte e creativita'], ['crescita-personale', 'Crescita personale']],
   'Lavoro e servizi': [['grafica-design', 'Grafica e design'], ['siti-e-app', 'Siti web e app'], ['traduzioni', 'Traduzioni'], ['scrittura-testi', 'Scrittura e testi'], ['consulenze', 'Consulenze'], ['riparazioni', 'Riparazioni'], ['casa-manutenzione', 'Casa e manutenzione'], ['foto-video-servizi', 'Foto e video']],
 };
@@ -26494,7 +26506,7 @@ function condPill(id){
    fisica c'e' e una condizione ce l'ha, quindi si guarda `consegna` e
    mai ancheDigitale. */
 const CAT_SENZA_COND = ['Alimenti e bevande', 'Bellezza e benessere',
-                        'Buoni ed esperienze'];
+                        'Buoni ed esperienze', 'Case e soggiorni'];
 const senzaCondizione = (cat, consegna) =>
   CAT_SENZA_COND.includes(cat) || consegna === 'digitale'
   /* il SERVIZIO (ago 2026): la scala non lo descrive proprio —
@@ -28448,7 +28460,7 @@ const CATS = ["Tutto","Elettronica","Informatica","Telefonia","Audio e video",
               "Orologi e gioielli","Bambini","Sport e hobby","Biciclette",
               "Motori","Animali","Libri e media","Musica e film",
               "Strumenti musicali","Collezionismo","Arte e artigianato",
-              "Buoni ed esperienze","Lezioni e corsi",
+              "Buoni ed esperienze","Case e soggiorni","Lezioni e corsi",
               "Lavoro e servizi","Altro"];
 /* IL NOME DELLA CARD DELLO SCAMBIO DENTRO `data-cat` (set 2026).
    MINUSCOLO APPOSTA: i reparti sono nomi italiani con la maiuscola,
@@ -28647,17 +28659,17 @@ let macroSezioni = false;
 const SEZIONI_MACRO = ['market', 'bnb', 'libri', 'motori', 'lavoro', 'gift'];
 const NOMI_LINGUETTE = {market: 'Market', bnb: 'B&B', libri: 'Libri',
   motori: 'Motori', lavoro: 'Lavoro', gift: 'Gift card'};
-/* le categorie che escono dal Market: i Buoni vanno tutti nella loro
-   sezione (i soggiorni nel B&B, il resto nelle Gift card) */
-const CAT_IN_SEZIONE = {'Buoni ed esperienze': 'gift', 'Libri e media': 'libri',
+/* le categorie che escono dal Market: le case nel B&B, i Buoni nelle
+   Gift card */
+const CAT_IN_SEZIONE = {'Case e soggiorni': 'bnb', 'Buoni ed esperienze': 'gift', 'Libri e media': 'libri',
   'Motori': 'motori', 'Lavoro e servizi': 'lavoro', 'Lezioni e corsi': 'lavoro'};
 const catNelMarket = c => !macroSezioni || !CAT_IN_SEZIONE[c];
 /* il gemello del CASE del server, nello stesso ordine */
 function sezioneMacroDi(l){
-  /* la vetrina pubblica non manda la sottocategoria: un buono che e' un SERVIZIO (si prenota,
-     non e' un codice) e' un soggiorno (14 dic 2026: la casa di Sanremo finiva nelle Gift card) */
-  if (l.cat === 'Buoni ed esperienze')
-    return l.sotto === 'soggiorni-esperienze' || (l.sotto === undefined && l.consegna === 'servizio') ? 'bnb' : 'gift';
+  /* le case hanno la loro categoria dal 14 dic 2026 (prima erano Buoni ›
+     soggiorni, e la casa di Sanremo finiva nelle Gift card) */
+  if (l.cat === 'Case e soggiorni') return 'bnb';
+  if (l.cat === 'Buoni ed esperienze') return 'gift';
   if (l.cat === 'Libri e media') return 'libri';
   if (l.cat === 'Motori') return 'motori';
   if (l.cat === 'Lavoro e servizi' || l.cat === 'Lezioni e corsi'
@@ -50862,7 +50874,7 @@ const PICKER = {
        compare o sparisce con la scelta (e con lei la sottocategoria,
        che passa da aggiornaCondizioneForm); la proposta del giudice
        riparte sulla categoria nuova */
-    poi: () => { aggiornaCondizioneForm(); proponiSotto(); }},
+    poi: () => { aggiornaCondizioneForm(); proponiSotto(); casaDallaCategoria(); }},
   /* LA SOTTOCATEGORIA (18 nov 2026): le voci sono quelle della categoria
      scelta, in testa il «decide Barattolo»; una scelta a mano non la
      sovrascrive piu' la proposta del giudice */
@@ -75850,7 +75862,7 @@ function scegliCosaVendi(c){
 }
 function impostaCosaVendi(c){
   const prima = cosaVendi;
-  cosaVendi = ['palio', 'servizio', 'asta'].includes(c) ? c : 'vendi';
+  cosaVendi = ['palio', 'servizio', 'asta', 'affitta'].includes(c) ? c : 'vendi';
   palioVendi = cosaVendi === 'palio';
   /* le caselle del form seguono la scelta, e la scelta lasciata le spegne */
   const serv = el('sellConsServ');
@@ -75865,6 +75877,9 @@ function impostaCosaVendi(c){
     asta.checked = cosaVendi === 'asta';
     aggiornaAstaForm();
   }
+  /* AFFITTARE (14 dic 2026): entra e esce dalla casa */
+  if (cosaVendi === 'affitta' || prima === 'affitta')
+    affittaForm(cosaVendi === 'affitta');
   if (palioVendi) {
     /* un premio e' un pezzo solo: via quantita', varianti, asta e
        servizio scritti prima di cambiare idea */
@@ -75880,6 +75895,51 @@ function impostaCosaVendi(c){
     if (f) f.scrollIntoView({block: 'center', behavior: tourRidotto() ? 'auto' : 'smooth'});
   }
 }
+/* AFFITTARE NEL FOGLIO (14 dic 2026, Andrea: «se uno vuole affittare,
+   modificami tutto il foglio di conseguenza»). Entrando: la categoria
+   diventa «Case e soggiorni» (quella di prima si ricorda, per uscire) e
+   la casa e' accesa — con le prenotazioni aperte a questa persona
+   «Si prenota a notti» spuntata (notti, ospiti, prezzo a notte: il resto
+   lo spegne `bnb-mode`), sennò un servizio di persona, e la classe
+   `affitta-mode` spegne consegna, quantita', varianti e asta come per la
+   casa. Uscendo: la categoria di prima e le caselle spente. */
+let catPrimaAffitto = '';
+function affittaForm(on){
+  const cat = el('sellCat'); if (!cat) return;
+  const serv = el('sellConsServ'), casa = el('sellBnb');
+  if (on){
+    if (cat.value !== BNB_CAT) {
+      catPrimaAffitto = cat.value; cat.value = BNB_CAT; aggiornaPicker('sellCat');
+    }
+    aggiornaCondizioneForm();
+    const notti = bnbFormVisibile();
+    if (casa) casa.checked = notti;
+    if (serv) serv.checked = !notti;
+    if (!notti && servDove !== 'presenza') setServDove('presenza');
+    const asta = el('sellAsta');
+    if (asta && asta.checked) { asta.checked = false; aggiornaAstaForm(); }
+  } else {
+    if (cat.value === BNB_CAT) {
+      cat.value = catPrimaAffitto && catPrimaAffitto !== BNB_CAT
+        ? catPrimaAffitto : cat.options[0].value;
+      aggiornaPicker('sellCat');
+    }
+    if (casa) casa.checked = false;
+    if (serv && cosaVendi !== 'servizio') serv.checked = false;
+    aggiornaCondizioneForm();
+  }
+  el('view-vendi')?.classList.toggle('affitta-mode', on);
+  aggiornaConsegnaForm();
+}
+/* ...e il verso opposto: chi sceglie «Case e soggiorni» dal foglio delle
+   categorie sta affittando, e chi la lascia non affitta piu'. Solo dove
+   il banner c'e' (non in modifica, nel duplicato, nell'offerta). */
+function casaDallaCategoria(){
+  if (editandoId || duplicaDaId || offertaRichiesta) return;
+  const casa = el('sellCat')?.value === BNB_CAT;
+  if (casa && cosaVendi !== 'affitta') impostaCosaVendi('affitta');
+  else if (!casa && cosaVendi === 'affitta') impostaCosaVendi('vendi');
+}
 /* la faccia del banner e del form: la chiama aggiornaFormVendi, in coda */
 function vestiCosaVendi(){
   const box = el('vendiCosa');
@@ -75891,8 +75951,11 @@ function vestiCosaVendi(){
   const altrove = !!(editandoId || duplicaDaId || offertaRichiesta);
   if (altrove && !copiaPalio && cosaVendi !== 'vendi') { cosaVendi = 'vendi'; palioVendi = false; }
   box.hidden = altrove;
+  let casaAperta = false;
+  try { casaAperta = !!(bnbLeve && bnbLeve.attivo); } catch (e) {}
   const c = {vendi: true, palio: !DEMO,
              servizio: serviziAccesi() && !editandoNostr,
+             affitta: (casaAperta || serviziAccesi()) && !editandoNostr,
              asta: true, cerco: cercoAttivo()};
   box.querySelectorAll('button[data-cosa]').forEach(bt => {
     bt.hidden = !c[bt.dataset.cosa];
@@ -75900,12 +75963,28 @@ function vestiCosaVendi(){
     bt.setAttribute('aria-pressed', bt.dataset.cosa === cosaVendi ? 'true' : 'false');
   });
   const palio = palioVendi && (!altrove || copiaPalio);
+  const affitto = cosaVendi === 'affitta' && !altrove;
   el('view-vendi')?.classList.toggle('palio-mode', palio);
+  el('view-vendi')?.classList.toggle('affitta-mode', affitto);
   if (el('palioGuida')) el('palioGuida').hidden = !palio;
-  if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio' : 'Prezzo';
+  /* (14 dic 2026) la casa tiene il suo «a notte» anche qui, che passa
+     per ultima */
+  if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio'
+    : (typeof bnbAcceso === 'function' && bnbAcceso() ? 'Prezzo a notte' : 'Prezzo');
   if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
   if (el('sellTitle')) el('sellTitle').placeholder = palio
-    ? 'Es. 100 € in sats, una PS4, un buono' : 'Es. Tastiera meccanica Keychron K2';
+    ? 'Es. 100 € in sats, una PS4, un buono'
+    : affitto ? 'Es. Bilocale vista lago a Riva del Garda'
+    : 'Es. Tastiera meccanica Keychron K2';
+  if (el('sellDesc')) el('sellDesc').placeholder = affitto
+    ? 'Stanze, letti, bagno, cosa c\'è vicino…'
+    : 'Condizioni, difetti, motivo della vendita…';
+  if (affitto) {
+    if (el('sellTitolo')) el('sellTitolo').textContent = 'Affitta la tua casa';
+    if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
+      'Una casa o una stanza, a notti. Gratis per chi affitta: chi viene paga nel deposito di garanzia.';
+    return;
+  }
   if (!palio) return;
   if (el('sellTitolo')) el('sellTitolo').textContent = 'Metti in palio';
   if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
@@ -81002,17 +81081,17 @@ const prezzoEurForm = () => eurCampo('sellPrice');
    ('spedizione'/'ritiro'/'entrambe'/'digitale') + anche_digitale —
    che reggono tutte le combinazioni: nessuna colonna nuova. */
 /* LA CASA DEL B&B NEL FORM (13 dic 2026). Visibile solo a leva accesa,
-   fuori dalla modifica firmata, in «Buoni ed esperienze» › soggiorni;
+   fuori dalla modifica firmata, in «Case e soggiorni» (14 dic 2026;
+   prima era «Buoni ed esperienze» › soggiorni);
    accesa quando in piu' e' spuntata. `typeof`: i banchi di prova
    ritagliano queste funzioni senza la dichiarazione della leva. */
-const BNB_CAT = 'Buoni ed esperienze', BNB_SOTTO = 'soggiorni-esperienze';
+const BNB_CAT = 'Case e soggiorni';
 let bnbLeve = null;
 function bnbFormVisibile(){
   let acceso = false;
   try { acceso = !!(bnbLeve && bnbLeve.attivo) && !editandoNostr; } catch (e) {}
   return acceso && !el('view-vendi')?.classList.contains('palio-mode')
-    && el('sellCat')?.value === BNB_CAT
-    && el('sellSotto')?.value === BNB_SOTTO;
+    && el('sellCat')?.value === BNB_CAT;
 }
 function bnbAcceso(){ return bnbFormVisibile() && !!el('sellBnb')?.checked; }
 function bnbCampi(){

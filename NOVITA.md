@@ -1860,7 +1860,7 @@ leva: PRESTOLO_ATTIVO (accesa di serie)
 pubblico: no
 
 ## 2026-12-13 · prenotazioni-bnb
-frase: Nel B&Barattolo adesso si prenota davvero. Scegli le date nel calendario della casa, chiedi, e chi affitta ti risponde entro 24 ore. Poi paghi in sats o in euro con $₿aratto, e i soldi restano nel deposito di garanzia fino a dopo la partenza. Annulli gratis fino a 7 giorni prima. Chi ha una casa o una stanza: pubblicala in «Soggiorni ed esperienze» e spunta «Si prenota a notti».
+frase: Nel B&Barattolo adesso si prenota davvero. Scegli le date nel calendario della casa, chiedi, e chi affitta ti risponde entro 24 ore. Poi paghi in sats o in euro con $₿aratto, e i soldi restano nel deposito di garanzia fino a dopo la partenza. Annulli gratis fino a 7 giorni prima. Chi ha una casa o una stanza: in «Vendi» tocca «🏡 Affittare».
 dove: Esplora → B&B → una casa → «📅 Scegli le date»; Ordini → «🛏️ Prenotazioni».
 leva: PRENOTAZIONI_BNB (accesa di serie)
 pubblico: no
@@ -1881,4 +1881,10 @@ pubblico: no
 frase: Negozio in ferie? Adesso puoi farti mettere da parte quello che ti interessa. Nella scheda dell'annuncio tocca «📌 Mettimelo da parte» e scegli quanti pezzi: nessuno te li porta via, e quando il negozio riapre hai 48 ore per comprarli.
 dove: la scheda di un annuncio di un negozio in ferie → «📌 Mettimelo da parte»; chi vende: Profilo → «🌴 Negozio in ferie» → «Accetta prenotazioni».
 leva: FERIE_PRENOTAZIONI (accesa di serie)
+pubblico: no
+
+## 2026-12-14 · case-e-soggiorni
+frase: Hai una casa o una stanza da affittare? In «Vendi» c'è «🏡 Affittare»: il modulo diventa quello di una casa, con il prezzo a notte, le notti minime e gli ospiti, e l'annuncio va dritto nel B&Barattolo. Le case hanno anche la loro categoria, «Case e soggiorni», separata dai buoni.
+dove: Vendi → «Cosa vuoi fare?» → «🏡 Affittare»; Esplora per categorie → «Case e soggiorni».
+leva: nessuna
 pubblico: no
