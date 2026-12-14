@@ -101834,3 +101834,16 @@ non occupa niente; pieno prende `margin-top:12px` (lo stesso respiro del
 riquadro delle estrazioni) e 10px fra la riga 📌 e i suoi tasti. Solo CSS.
 Guardato con una pagina di prova col CSS vero dell'app; prove_commenti_css
 verde.
+## Chiudendo una sezione la pagina non ricompare (14 dic 2026)
+
+Andrea (14 dic 13:25, video): chiudendo una sezione per tornare al Market la pagina «ricompare
+per un attimo». Causa: `tornaDaSezione` toglieva la classe d'uscita (`sz-out-*`, la pagina scesa
+fuori dallo schermo) PRIMA di `navIndietro()`, e `history.back()` cambia pagina solo dopo, col
+popstate: in mezzo la pagina tornava al suo posto per qualche fotogramma (uno in Chromium senza
+schermo, di più su un telefono lento). Ora la classe e lo sfondo della home (`sz-dietro`) si
+smontano DOPO il cambio: subito se navIndietro cambia da sola, sennò in un ascoltatore popstate
+registrato dopo quello dell'app (stesso giro, prima del disegno); se entro 1,5 s non è cambiato
+niente la pagina torna visibile. Smontando dopo il popstate la home, ancora `fixed`, veniva scrollata su una pagina corta e
+tornava in cima: ora `smonta` la rimette al punto in cui stava dietro (lo stesso `top`). Provato
+fotogramma per fotogramma (rAF): codice vecchio 1 fotogramma con la pagina attiva senza uscita,
+nuovo 0; scroll della home 245 → 245; niente sz-dietro rimasto.

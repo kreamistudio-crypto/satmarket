@@ -28927,10 +28927,28 @@ function tornaDaSezione(){
   sezLinguetta(v, sezPunto);
   const c = 'sz-out-' + szAnim;
   v.classList.add(c);
+  /* LA PAGINA NON RICOMPARE (Andrea 14 dic, video: chiudendo una sezione «ricompare per un
+     attimo»): la classe d'uscita si toglieva PRIMA di tornare indietro, e history.back() arriva
+     dopo, col popstate; in mezzo la pagina tornava al suo posto per qualche fotogramma. Ora si
+     smonta tutto DOPO il cambio di pagina: subito se navIndietro cambia da sola, sennò nello
+     stesso popstate (dopo quello dell'app, prima di disegnare); se non cambia niente entro 1,5 s
+     la pagina torna visibile, che e' giusto: non si e' usciti */
   setTimeout(() => {
-    v.classList.remove(c);
-    vEsp.classList.remove('sz-dietro'); vEsp.style.top = '';
+    let fatto = false;
+    const smonta = () => {
+      if (fatto) return; fatto = true;
+      window.removeEventListener('popstate', smonta);
+      v.classList.remove(c);
+      /* la home era ferma (fixed) e il ritorno l'ha scrollata a una pagina corta: la si
+         rimette dove la si era lasciata, che e' lo stesso punto in cui stava dietro */
+      const y = parseInt(vEsp.style.top, 10) || 0;
+      vEsp.classList.remove('sz-dietro'); vEsp.style.top = '';
+      if (vEsp.classList.contains('active') && y) window.scrollTo(0, -y);
+    };
+    window.addEventListener('popstate', smonta);
     navIndietro();
+    if (!v.classList.contains('active')) smonta();
+    else setTimeout(smonta, 1500);
   }, 420);
 }
 /* «Prendi in prestito» dei Libri: il prestito non c'e' ancora (13 dic 2026) */
