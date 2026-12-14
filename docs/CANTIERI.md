@@ -101497,3 +101497,47 @@ query delle linguette da PC ora ha la gemella del telefono girato.
 Suite severa sul worktree: 35.754 verdi. 1 rossa locale («l'assistente
 del bot»: la chiave finta del config del worktree), 2 saltate
 nostr-tools.
+
+## La ricerca per date del B&B, come Booking (14 dic 2026, cantiere bnb-ricerca)
+
+Andrea, dal telefono: «Quando seleziono una data e non riesco a trovare
+nulla, come faccio a tornare indietro per vedere tutte le offerte? Il
+sistema di prenotazione mi sembra approssimativo». La causa vera: in
+produzione nessuna casa ha ancora il calendario (gli annunci di
+«Soggiorni» sono servizi di prima), quindi ogni data svuotava la lista,
+e il chip non aveva modo di togliere le date. Proposta in 7 punti con
+le bozze, Andrea «Sì, tutti i 7 punti» e «fammeli eleganti e
+scenografici in stile barattolo». FATTO: 1) la ✕ sul chip delle date
+(acceso arancione); 2) il vuoto «Nessuna casa libera dal X al Y» con le
+date VICINE (il server prova arrivo e partenza spostati fino a
+`BNB_VICINE_GIORNI` = 3 e tiene quelle con piu' case, poi lo scarto
+minore) e «Vedi tutte le case»; 3) «Da chiedere a chi affitta»: con le
+date le case SENZA calendario restano sotto, col bollino «📩 Chiedi le
+date» (quelle col calendario occupate non si vedono); 4) sulle card il
+totale («240 € per 2 notti», `bnbCifraListino` senza i «,00») e
+«✓ Libera», i filtri «Prezzo più basso», «⚡ Prenoti subito», «Fino a
+100 €» (a notte, `szEuro`), ciascuno solo se cambia qualcosa; 5) il
+foglio «Quando?» a due mesi, al posto dei due campi di casa: biglietto
+arrivo/partenza, fascia del soggiorno, «Date esatte / ± 1 / ± 3 giorni»
+(`flessibili` su `/api/bnb/libere`: ogni casa prende il primo
+spostamento che va, prima dopo e poi prima), «Togli le date» e «Mostra
+N case» che conta libere + da chiedere fra quelle che la pagina mostra;
+6) la casa aperta dalla ricerca porta le date (quelle spostate se serve)
+e gli ospiti nel calendario, solo se sono ancora tutte libere e
+arrivano al minimo (`bnbDateCercate`); anche il weekend del bollino
+«Libera nel weekend»; 7) «⚡ Prenoti subito», casella facoltativa di
+chi affitta: colonna `bnb_subito`, la richiesta nasce 'accettata' con
+`paga_entro` e il client apre la cassa; avviso «⚡ Prenotazione
+immediata». Niente stato nuovo. La modifica lo tocca solo se il form ne
+parla (un'app di ieri non lo spegne); a moderatori soltanto, chi non lo
+e' non lo accende (`bnb_togli_se_chiuse`). Scartato: tenere i due campi
+data di casa (due fogli per una scelta), ordinare per il totale
+(cambia solo per scala, il prezzo a notte basta). Provato: collaudo
+prenotazioni 133 verdi; controprove rosse con la nascita accettata
+spenta, `flessibili` ignorato, vicine spente, la guardia della modifica
+tolta. `bnb_togli_se_chiuse` su `bnb_subito` e il `setdefault` in
+`bnb_conserva` sono cinture: tolte una alla volta restano verdi (le
+tiene gia' la guardia di `modifica_annuncio`). Schermate vere sull'app
+locale, chiaro e scuro. Da guardare: «Fino a 100 €» e' fisso in euro
+anche per chi guarda in sats; la pagina conta le case caricate (con
+«Mostra altri» non ancora toccato, il numero puo' crescere).

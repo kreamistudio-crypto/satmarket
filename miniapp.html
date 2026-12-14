@@ -2778,15 +2778,87 @@
   .sz-casa .prezzo b small{font:700 14px/1 'Nunito',sans-serif;opacity:.75}
   .sz-casa .libera{position:absolute;top:12px;right:12px;padding:7px 11px;border-radius:999px;background:#2BB673;color:#fff;
     font:800 12px/1 'Nunito',sans-serif;box-shadow:0 4px 10px rgba(0,0,0,.25)}
-  .sz-casa .chip{display:flex;gap:6px;margin-top:10px}
+  .sz-casa .chip{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
   .sz-casa .chip span{padding:7px 12px;border-radius:999px;border:1.5px solid #FF8A00;background:rgba(255,138,0,.1);font:800 12.5px/1 'Nunito',sans-serif}
   .sz-casa .dove{margin-top:10px;font:700 12.5px/1 'Nunito',sans-serif;opacity:.65}
   .sz-bb-chips{display:flex;gap:8px;margin-top:10px}
   .sz-bb-chips button{flex:1;padding:10px 6px;border:0;border-radius:12px;background:rgba(43,29,14,.06);color:inherit;
     font:800 13px/1 'Nunito',sans-serif;cursor:pointer;white-space:nowrap}
   html[data-tema=scuro] .sz-bb-chips button{background:rgba(255,255,255,.08);color:#f4ead8}
-  .sz-bb-date{display:flex;flex-direction:column;gap:8px;margin-top:8px}
-  .sz-bb-campo{display:flex;flex-direction:column;gap:4px;font:800 11px/1 'Nunito',sans-serif}
+  /* il chip delle date acceso, con la ✕ che le toglie (14 dic 2026) */
+  .sz-bb-chips button.on{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10;box-shadow:0 4px 12px rgba(247,147,26,.35)}
+  html[data-tema=scuro] .sz-bb-chips button.on{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10}
+  .sz-bb-chips button .x{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;margin:-4px -2px -4px 8px;
+    border-radius:50%;background:rgba(33,26,16,.18);font:900 11px/1 'Nunito',sans-serif;vertical-align:middle}
+  /* il vuoto con le date vicine: un biglietto caldo, la luna, i due tasti */
+  .sz-bb-vuoto{margin:22px 14px 8px;padding:22px 18px 18px;border-radius:24px;text-align:center;color:var(--ink);
+    background:radial-gradient(120% 90% at 50% 0,rgba(255,179,71,.22),transparent 60%),#FFFBF4;box-shadow:0 10px 26px rgba(0,0,0,.14)}
+  html[data-tema=scuro] .sz-bb-vuoto{background:radial-gradient(120% 90% at 50% 0,rgba(247,147,26,.2),transparent 60%),#241d14}
+  .sz-bb-vuoto .ic{width:56px;height:56px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:28px;background:linear-gradient(135deg,#2B2118,#4a3520);box-shadow:0 6px 16px rgba(0,0,0,.25),inset 0 0 0 2px rgba(255,179,71,.5)}
+  .sz-bb-vuoto b{display:block;font:800 20px/1.15 'Baloo 2',sans-serif}
+  .sz-bb-vuoto p{margin:6px 0 14px;font:600 14px/1.4 'Nunito',sans-serif;opacity:.75}
+  .sz-bb-vuoto button{display:block;width:100%;margin-top:9px;padding:14px;border:0;border-radius:16px;font:800 15px/1 'Nunito',sans-serif;cursor:pointer}
+  .sz-bb-vuoto .pieno{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10;box-shadow:0 6px 16px rgba(247,147,26,.4)}
+  .sz-bb-vuoto .vela{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px rgba(224,108,0,.55)}
+  .sz-bb-sub{margin:-6px 18px 14px;font:600 13.5px/1.4 'Nunito',sans-serif;color:var(--muted)}
+  /* i filtri sopra le libere */
+  .sz-bb-ord{display:flex;gap:7px;overflow-x:auto;padding:0 14px 14px;scrollbar-width:none}
+  .sz-bb-ord::-webkit-scrollbar{display:none}
+  .sz-bb-ord button{flex:0 0 auto;padding:9px 12px;border:0;border-radius:999px;background:#FFFBF4;color:var(--ink);cursor:pointer;
+    font:800 12.5px/1 'Nunito',sans-serif;box-shadow:inset 0 0 0 1.5px rgba(224,108,0,.45),0 3px 8px rgba(0,0,0,.08)}
+  html[data-tema=scuro] .sz-bb-ord button{background:#241d14}
+  .sz-bb-ord button.on{background:#2B1D0E;color:#FFD9A0;box-shadow:inset 0 0 0 1.5px #F7931A,0 4px 10px rgba(0,0,0,.2)}
+  html[data-tema=scuro] .sz-bb-ord button.on{background:#F4EAD8;color:#2B1D0E}
+  /* il totale del soggiorno sulla card, come un biglietto */
+  .sz-casa .tot{display:inline-flex;align-items:baseline;gap:6px;margin-top:10px;padding:8px 12px;border-radius:12px;
+    background:linear-gradient(135deg,rgba(255,179,71,.2),rgba(247,147,26,.08));border:1px dashed rgba(224,108,0,.6);font:700 13px/1 'Nunito',sans-serif}
+  .sz-casa .tot b{font:800 18px/1 'Baloo 2',sans-serif;color:#c25700}
+  html[data-tema=scuro] .sz-casa .tot b{color:#FFB15C}
+  .sz-casa .libera.chiedi{background:rgba(20,14,8,.82);box-shadow:inset 0 0 0 1px rgba(255,179,71,.6),0 4px 10px rgba(0,0,0,.25)}
+  .sz-casa .chip span.lampo{border-color:transparent;background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10}
+  /* IL FOGLIO «QUANDO?» (14 dic 2026): il biglietto arrivo/partenza, due mesi, la fascia del soggiorno */
+  #bnbQuandoSheet{padding-bottom:0}
+  .szq-bigl{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin:6px 0 12px;border-radius:18px;overflow:hidden;
+    background:linear-gradient(135deg,#2B2118,#4a3520);color:#F4EAD8;box-shadow:0 8px 20px rgba(0,0,0,.18)}
+  .szq-bigl > div{padding:12px 14px}
+  .szq-bigl > div:last-child{text-align:right}
+  .szq-bigl i{display:block;font:800 10.5px/1 'Nunito',sans-serif;font-style:normal;letter-spacing:1.4px;text-transform:uppercase;opacity:.6}
+  .szq-bigl b{display:block;margin-top:5px;font:800 17px/1 'Baloo 2',sans-serif;opacity:.45}
+  .szq-bigl .pieno b{opacity:1;color:#FFC27A}
+  .szq-bigl .nt{padding:7px 10px;border-radius:999px;background:rgba(247,147,26,.18);color:#FFC27A;font:800 12px/1 'Nunito',sans-serif;
+    border-left:1.5px dashed rgba(255,194,122,.5);border-right:1.5px dashed rgba(255,194,122,.5);border-radius:0}
+  .szq-testa{display:flex;align-items:center;gap:6px;position:sticky;top:-20px;z-index:2;background:var(--card);padding:6px 0}
+  .szq-gs{flex:1;display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font:800 11px/1 'Nunito',sans-serif;color:var(--muted)}
+  .szq-gs .fs{color:#e06c00}
+  .szq-freccia{flex:0 0 34px;height:34px;border:0;border-radius:50%;background:var(--chip-bg);color:inherit;font:800 20px/1 'Nunito',sans-serif;cursor:pointer}
+  .szq-freccia:disabled{opacity:.3}
+  .szq-mese{margin:12px 40px 6px;font:600 14px/1 'Nunito',sans-serif;color:var(--muted)}
+  .szq-mese b{font:800 19px/1 'Baloo 2',sans-serif;color:var(--ink);text-transform:capitalize}
+  .szq-griglia{display:grid;grid-template-columns:repeat(7,1fr);row-gap:3px;margin:0 40px}
+  .szq-g{position:relative;height:42px;padding:0;border:0;background:none;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .szq-g i{display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin:2px auto;border-radius:50%;
+    font:700 14.5px/1 'Nunito',sans-serif;font-style:normal;transition:background .15s,transform .15s}
+  .szq-g.fs i{color:#c25700}
+  html[data-tema=scuro] .szq-g.fs i{color:#FFB15C}
+  .szq-g.oggi i{box-shadow:inset 0 0 0 1.5px rgba(224,108,0,.6)}
+  .szq-g.fuori{cursor:default}
+  .szq-g.fuori i{opacity:.28;color:var(--ink)}
+  .szq-g.vuoto{cursor:default}
+  .szq-g.dentro{background:rgba(247,147,26,.16)}
+  .szq-g.arrivo.con-p{background:linear-gradient(90deg,transparent 50%,rgba(247,147,26,.16) 50%)}
+  .szq-g.partenza{background:linear-gradient(90deg,rgba(247,147,26,.16) 50%,transparent 50%)}
+  .szq-g.arrivo i,.szq-g.partenza i,html[data-tema=scuro] .szq-g.arrivo i,html[data-tema=scuro] .szq-g.partenza i{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10;font-weight:900;
+    box-shadow:0 4px 12px rgba(247,147,26,.45);transform:scale(1.04)}
+  .szq-flex{display:flex;margin:16px 0 4px;padding:4px;border-radius:16px;background:var(--chip-bg)}
+  .szq-flex button{flex:1;padding:10px 4px;border:0;border-radius:12px;background:transparent;color:inherit;font:800 13px/1 'Nunito',sans-serif;cursor:pointer}
+  .szq-flex button.on{background:#2B1D0E;color:#FFD9A0;box-shadow:0 3px 8px rgba(0,0,0,.2)}
+  html[data-tema=scuro] .szq-flex button.on{background:#F4EAD8;color:#2B1D0E}
+  .szq-piede{position:sticky;bottom:0;z-index:2;display:flex;align-items:center;gap:12px;margin:10px calc(-1 * var(--pad)) 0;
+    padding:12px var(--pad) calc(16px + env(safe-area-inset-bottom,0px));background:var(--card);box-shadow:0 -8px 18px rgba(0,0,0,.08)}
+  .szq-togli{flex:1;padding:12px 0;border:0;background:none;color:var(--ink);font:800 14px/1 'Nunito',sans-serif;text-decoration:underline;
+    text-underline-offset:3px;cursor:pointer;text-align:left}
+  .szq-piede .szq-mostra{flex:1.6;margin:0}
   /* ===== LAVORO: pulito, la bacheca di sughero e' il tema ===== */
   .sz-sughero,.sz-lv-testa{background:radial-gradient(circle at 20% 30%,#c9924f 0 1px,transparent 2px) 0 0/9px 9px,
       radial-gradient(circle at 70% 60%,#a8743a 0 1px,transparent 2px) 0 0/11px 11px,linear-gradient(135deg,#b98244,#9c6730)}
@@ -11620,7 +11692,7 @@
   .bnb-g.presa{background:transparent;color:var(--muted);text-decoration:line-through}
   .bnb-g.chiusa{background:transparent;color:var(--muted);outline:1.5px dashed var(--line, #ccc)}
   .bnb-g.dentro{background:var(--sats-soft);color:var(--sats-text)}
-  .bnb-g.arrivo,.bnb-g.partenza{background:var(--sats);color:#fff}
+  .bnb-g.arrivo,.bnb-g.partenza{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10;font-weight:900;box-shadow:0 4px 12px rgba(247,147,26,.4)}
   .bnb-legenda{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0}
   .bnb-legenda .bnb-g{width:22px;height:22px;font-size:10px}
   .bnb-riep{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
@@ -21726,6 +21798,7 @@ document.getElementById('cartello')?.remove();</script>
         <div id="sellBnbOpzioni" style="display:none;margin-top:8px">
           <div class="sats-input"><input id="sellBnbNotti" type="number" inputmode="numeric" min="1" max="90" placeholder="1"><span class="suffix" style="pointer-events:none">notti minimo</span></div>
           <div class="sats-input" style="margin-top:8px"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2"><span class="suffix" style="pointer-events:none">ospiti al massimo</span></div>
+          <label class="cons-riga" style="margin-top:8px"><input type="checkbox" id="sellBnbSubito"> <span><span class="cons-ico" aria-hidden="true">⚡</span>Prenoti subito<span class="cons-sub">chi sceglie date libere paga subito, senza aspettare il tuo sì</span></span></label>
           <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b>a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza. I giorni in cui la casa è chiusa li segni dal calendario, nella scheda dell'annuncio.</div>
         </div></div>
       <div class="field" id="sellConsegnaField"><label>Consegna — spunta le opzioni che offri</label>
@@ -24426,6 +24499,13 @@ document.getElementById('cartello')?.remove();</script>
     <h3 id="bnbTitolo">📅 Scegli le date</h3>
     <div id="bnbCorpo"></div>
   </div>
+  <!-- IL FOGLIO «QUANDO?» DELLA PAGINA B&B (14 dic 2026): le date della
+       ricerca, due mesi alla volta. Il corpo lo scrive renderQuandoBnb. -->
+  <div class="sheet" id="bnbQuandoSheet">
+    <div class="grab"></div>
+    <h3>📅 Quando?</h3>
+    <div id="bnbQuandoCorpo"></div>
+  </div>
   <!-- GLI ORDINI DI GRUPPO (13 dic 2026): il foglio di un ordine e quello
        per aprirne uno. Li riempiono renderGruppo e renderNuovoGruppo. -->
   <div class="sheet" id="gruppoSheet">
@@ -26808,7 +26888,7 @@ function mapListing(a){
     servizioLimiteOrdine:a.servizio_limite_ordine||0,
     /* LA CASA DEL B&B (13 dic 2026): >0 = si prenota a notti, dal
        calendario; il prezzo e' a notte */
-    bnbNottiMin:a.bnb_notti_min||0, bnbOspitiMax:a.bnb_ospiti_max||0,
+    bnbNottiMin:a.bnb_notti_min||0, bnbOspitiMax:a.bnb_ospiti_max||0, bnbSubito:a.bnb_subito==1,
     /* L'ABBONAMENTO A UN CANALE (20 nov 2026): la riga della scheda col
        nome del canale, e un mese per acquisto (qtaMassimaAnnuncio) */
     abbonamento:!!a.abbonamento, abbonamentoNome:a.abbonamento_nome||'',
@@ -28863,13 +28943,8 @@ function renderSezione(){
       <div class="sz-velo"></div><div class="sz-punti">${SZ_BB_FOTO.map((p, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>0% a chi affitta</i></div>
     <div class="sz-vetro">${cerca}<div class="sz-bb-chips">
-      <button type="button" onclick="sezBnbQuando()">📅 <span id="sezBnbQuandoT">${st.date ? szGiorni(st.date) : 'Quando?'}</span></button>
-      <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button></div>
-      <div class="sz-bb-date" id="sezBnbDate" style="display:${st.dateAperte ? '' : 'none'}">
-        <div class="sz-bb-campo">Arrivo${selettoreCasaCampo('sezBnbArr', {valore: st.date ? st.date.a : '', soloData: true,
-          vuoto: 'Scegli il giorno', min: a => selGiorno(a), max: a => a + 366 * 86400, dopo: sezBnbDate})}</div>
-        <div class="sz-bb-campo">Partenza${selettoreCasaCampo('sezBnbPar', {valore: st.date ? st.date.p : '', soloData: true,
-          vuoto: 'Scegli il giorno', min: a => selGiorno(a) + 86400, max: a => a + 367 * 86400, dopo: sezBnbDate})}</div></div></div>`;
+      <button type="button" id="sezBnbQuando"${st.date ? ' class="on"' : ''} onclick="sezBnbQuando()">${szChipQuando(st)}</button>
+      <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button></div></div>`;
   if (k === 'lavoro') {
     testa = `<div class="sz-lv-testa"><div class="sz-lv-foglio">${P.titolo}<span>${P.sotto}</span></div></div>
     <div class="sz-vetro sz-lv-cerca">${cerca}</div>`;
@@ -28947,40 +29022,101 @@ function szWeekend(){
   const p = new Date(a); p.setDate(p.getDate() + ((7 - a.getDay()) % 7 || 7));
   return {a: szData(a), p: szData(p)};
 }
-async function sezBnbLibere(){
-  const st = sezSt('bnb'), dt = st.date || szWeekend(), chiave = dt.a + dt.p + (st.ospiti || 2);
-  if (st.liberiDi === chiave) return;
-  st.liberiDi = chiave;
-  let j = null;
+/* le risposte di /bnb/libere tenute un minuto: il foglio «Quando?» conta
+   le case mentre scegli, e «Mostra N case» non rifà la stessa domanda */
+const szLibereCache = {};
+async function szLibereChiedi(dt, ospiti, flex){
+  const chiave = dt.a + dt.p + ospiti + '/' + flex, c = szLibereCache[chiave];
+  if (c && Date.now() - c.t < 60000) return {chiave, j: c.j, detail: c.detail};
+  let j = null, detail = '';
   try {
     /* con chi guarda: le prenotazioni all'inizio sono dei soli moderatori (PRENOTAZIONI_BNB_SOLO_ADMIN) */
-    const r = await fetch(`${API_BASE}/bnb/libere?${new URLSearchParams({arrivo: dt.a, partenza: dt.p, ospiti: st.ospiti || 2})}`,
+    const r = await fetch(`${API_BASE}/bnb/libere?${new URLSearchParams({arrivo: dt.a, partenza: dt.p, ospiti, flessibili: flex})}`,
       VETRINA ? {} : {headers: {'X-Tg-Init-Data': authHdr()}});
     j = await r.json().catch(() => null);
-    if (!r.ok) { if (st.date && j && j.detail) toast(j.detail); j = null; }
+    if (!r.ok) { detail = (j && j.detail) || ''; j = null; }
   } catch(e) { j = null; }
+  if (j || detail) szLibereCache[chiave] = {t: Date.now(), j, detail};
+  return {chiave, j, detail};
+}
+async function sezBnbLibere(){
+  const st = sezSt('bnb'), dt = st.date || szWeekend(), flex = st.date ? (st.flex || 0) : 0;
+  const ospiti = st.ospiti || 2, chiave = dt.a + dt.p + ospiti + '/' + flex;
+  if (st.liberiDi === chiave) return;
+  st.liberiDi = chiave;
+  const {j, detail} = await szLibereChiedi(dt, ospiti, flex);
   if (st.liberiDi !== chiave) return;
+  if (detail && st.date) toast(detail);
   st.liberi = j && j.attivo ? new Set((j.liberi || []).map(Number)) : null;
+  /* (14 dic) le date spostate di chi e' libera solo con «± 1/3 giorni»,
+     le «⚡ Prenoti subito» e le date vicine quando non c'e' niente */
+  st.dateDi = (j && j.date) || {};
+  st.subiti = new Set(((j && j.subito) || []).map(Number));
+  st.vicine = (j && j.vicine) || null;
   if (sezAperta === 'bnb') disegnaListaSezione();
 }
-function sezBnbQuando(){
-  const st = sezSt('bnb');
-  st.dateAperte = !st.dateAperte;
-  haptic();
-  const w = el('sezBnbDate');
-  if (w) w.style.display = st.dateAperte ? '' : 'none';
-  if (st.dateAperte && !st.date) {
-    /* il selettore di casa dell'app, non quello di sistema: si scrive il deposito e si riallinea la riga */
-    const wk = szWeekend(); el('sezBnbArr').value = wk.a; el('sezBnbPar').value = wk.p;
-    selettoreCasaAllinea('sezBnbArr'); selettoreCasaAllinea('sezBnbPar');
-  }
+/* IL CHIP DELLE DATE (14 dic 2026, Andrea: «come faccio a tornare indietro per vedere tutte
+   le offerte?»): con le date scelte si accende e porta la ✕ che le toglie */
+const szQuandoT = st => st.date ? szGiorni(st.date) + (st.flex ? ` ±${st.flex}` : '') : 'Quando?';
+const szChipQuando = st => `📅 <span id="sezBnbQuandoT">${esc(szQuandoT(st))}</span>${st.date
+  ? `<span class="x" role="button" tabindex="0" aria-label="Togli le date" onclick="event.stopPropagation();sezBnbTogliDate()">✕</span>` : ''}`;
+function sezBnbChip(){
+  const b = el('sezBnbQuando'), st = sezSt('bnb');
+  if (!b) return;
+  b.classList.toggle('on', !!st.date);
+  b.innerHTML = szChipQuando(st);
 }
-function sezBnbDate(){
-  const st = sezSt('bnb'), a = el('sezBnbArr')?.value, p = el('sezBnbPar')?.value;
-  if (!a || !p || p <= a) return;
-  st.date = {a, p};
-  el('sezBnbQuandoT').textContent = szGiorni(st.date);
+/* «dal 14 al 23 dic», «dal 30 dic al 2 gen» */
+function szDalAl(dt){
+  const a = new Date(dt.a + 'T12:00'), b = new Date(dt.p + 'T12:00');
+  return `dal ${a.getDate()}${a.getMonth() === b.getMonth() ? '' : ' ' + SZ_MESI[a.getMonth()]} al ${b.getDate()} ${SZ_MESI[b.getMonth()]}`;
+}
+/* dopo una scelta di date la lista si fa vedere: la pagina scende fin li' */
+function szVaiAllaLista(){
+  const L = el('sezLista');
+  if (!L || !el('view-sezione')?.classList.contains('active')) return;
+  const y = L.getBoundingClientRect().top + window.scrollY - 120;
+  if (y > window.scrollY) window.scrollTo({top: y, behavior: tourRidotto() ? 'auto' : 'smooth'});
+}
+function sezBnbTogliDate(){
+  haptic();
+  const st = sezSt('bnb');
+  st.date = null; st.flex = 0;
+  st.ordina = st.soloSubito = st.tetto = false;
+  if (el('bnbQuandoSheet')?.classList.contains('open')) closeSheet();
+  szQ = null;
+  sezBnbChip();
   sezBnbLibere();
+  disegnaListaSezione();
+}
+/* le date vicine offerte dal vuoto, in un tocco */
+function sezBnbVicine(){
+  const st = sezSt('bnb'), v = st.vicine;
+  if (!v) return;
+  haptic();
+  st.date = {a: v.arrivo, p: v.partenza}; st.flex = 0;
+  sezBnbChip();
+  sezBnbLibere();
+}
+/* i tre filtri sopra le libere: si accendono e si spengono col tocco */
+const SZ_BB_TETTO = 100;   /* «Fino a 100 €» a notte */
+function sezBnbFiltro(f){
+  const st = sezSt('bnb');
+  if (!['ordina', 'soloSubito', 'tetto'].includes(f)) return;
+  haptic();
+  st[f] = !st[f];
+  disegnaListaSezione();
+}
+/* la casa aperta dalla pagina porta con se' le date cercate (o il weekend del bollino):
+   il calendario le trova gia' segnate (bnbDateDallaRicerca) */
+function szApriCasa(id){
+  const st = sezSt('bnb');
+  bnbDateCercate = null;
+  if (st.liberi && st.liberi.has(+id)) {
+    const dt = st.date || szWeekend(), d = (st.date && st.dateDi && st.dateDi[id]) || [dt.a, dt.p];
+    bnbDateCercate = {id: +id, a: d[0], p: d[1], ospiti: st.ospiti || 2};
+  }
+  openDetail(+id);
 }
 function sezBnbOspiti(){
   const st = sezSt('bnb');
@@ -28988,6 +29124,132 @@ function sezBnbOspiti(){
   haptic();
   el('sezBnbOspitiT').textContent = szOspiti(st);
   sezBnbLibere();
+}
+/* IL FOGLIO «QUANDO?» (14 dic 2026, come Booking e Airbnb): due mesi uno sotto l'altro,
+   il tocco sull'arrivo e poi sulla partenza, le date esatte o «± 1/3 giorni», e il tasto
+   che dice gia' quante case vedrai. Le date restano una bozza finche' non lo tocchi. */
+let szQ = null;   /* {a, p, flex, mese, n, errore} */
+const SZ_GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+const szGiornoBreve = s => { const d = new Date(s + 'T12:00'); return `${SZ_GG[d.getDay()]} ${d.getDate()} ${SZ_MESI[d.getMonth()]}`; };
+function szOggi(){ return szData(new Date()); }
+function szUltimo(){ const d = new Date(); d.setDate(d.getDate() + 365); return szData(d); }
+function sezBnbQuando(){
+  haptic();
+  const st = sezSt('bnb');
+  szQ = {a: st.date ? st.date.a : '', p: st.date ? st.date.p : '', flex: st.date ? (st.flex || 0) : 0,
+         mese: 0, n: null, errore: ''};
+  if (szQ.a) {
+    const o = new Date(), a = new Date(szQ.a + 'T12:00');
+    szQ.mese = Math.max(0, Math.min(11, (a.getFullYear() - o.getFullYear()) * 12 + a.getMonth() - o.getMonth()));
+  }
+  renderQuandoBnb();
+  el('sheetBg').classList.add('open');
+  el('bnbQuandoSheet').classList.add('open');
+  szQuandoConta();
+}
+function szQMese(off){
+  const o = new Date(), primo = new Date(o.getFullYear(), o.getMonth() + off, 1, 12);
+  const giorni = new Date(primo.getFullYear(), primo.getMonth() + 1, 0, 12).getDate();
+  const vuoti = (primo.getDay() + 6) % 7, oggi = szOggi(), ultimo = szUltimo(), q = szQ;
+  let celle = '';
+  for (let i = 0; i < vuoti; i++) celle += '<span class="szq-g vuoto"></span>';
+  for (let d = 1; d <= giorni; d++) {
+    const s = szData(new Date(primo.getFullYear(), primo.getMonth(), d, 12));
+    const cls = ['szq-g'];
+    if ((vuoti + d - 1) % 7 >= 5) cls.push('fs');
+    if (s === oggi) cls.push('oggi');
+    const fuori = s < oggi || s > ultimo;
+    if (fuori) cls.push('fuori');
+    if (q.a && s === q.a) cls.push('arrivo', q.p ? 'con-p' : 'solo');
+    else if (q.p && s === q.p) cls.push('partenza');
+    else if (q.a && q.p && s > q.a && s < q.p) cls.push('dentro');
+    celle += fuori ? `<span class="${cls.join(' ')}"><i>${d}</i></span>`
+      : `<button type="button" class="${cls.join(' ')}" onclick="szQTocco('${s}')"><i>${d}</i></button>`;
+  }
+  return `<div class="szq-mese"><b>${BNB_MESI[primo.getMonth()]}</b> ${primo.getFullYear()}</div>
+    <div class="szq-griglia">${celle}</div>`;
+}
+function renderQuandoBnb(){
+  const q = szQ, box = el('bnbQuandoCorpo');
+  if (!q || !box) return;
+  const n = q.a && q.p ? bnbG(q.p) - bnbG(q.a) : 0;
+  let tasto = '';
+  if (!q.a) tasto = `<button type="button" class="btn orange szq-mostra" onclick="szQMostra()">Mostra tutte le case</button>`;
+  else if (!q.p) tasto = `<button type="button" class="btn orange szq-mostra" disabled>Scegli la partenza</button>`;
+  else tasto = `<button type="button" class="btn orange szq-mostra" onclick="szQMostra()">${q.n == null ? 'Mostra le case'
+    : `Mostra ${q.n} ${q.n === 1 ? 'casa' : 'case'}`}</button>`;
+  box.innerHTML = `
+    <div class="szq-bigl">
+      <div class="${q.a ? 'pieno' : ''}"><i>Arrivo</i><b>${q.a ? szGiornoBreve(q.a) : '—'}</b></div>
+      <div class="nt">${n ? bnbNotteN(n) : '🌙'}</div>
+      <div class="${q.p ? 'pieno' : ''}"><i>Partenza</i><b>${q.p ? szGiornoBreve(q.p) : '—'}</b></div>
+    </div>
+    <div class="szq-testa">
+      <button type="button" class="szq-freccia" onclick="szQMeseVai(-1)" ${q.mese <= 0 ? 'disabled' : ''} aria-label="Mesi prima">‹</button>
+      <div class="szq-gs">${BNB_GIORNI_SETT.map((x, i) => `<span${i >= 5 ? ' class="fs"' : ''}>${x}</span>`).join('')}</div>
+      <button type="button" class="szq-freccia" onclick="szQMeseVai(1)" ${q.mese >= 11 ? 'disabled' : ''} aria-label="Mesi dopo">›</button>
+    </div>
+    ${szQMese(q.mese)}${szQMese(q.mese + 1)}
+    <div class="szq-flex" role="group">${[[0, 'Date esatte'], [1, '± 1 giorno'], [3, '± 3 giorni']].map(([v, t]) =>
+      `<button type="button"${q.flex === v ? ' class="on"' : ''} onclick="szQFlex(${v})">${t}</button>`).join('')}</div>
+    ${q.errore ? `<div class="hint">⚠️ ${esc(q.errore)}</div>` : ''}
+    <div class="szq-piede">
+      <button type="button" class="szq-togli" onclick="sezBnbTogliDate()">Togli le date</button>
+      ${tasto}
+    </div>`;
+}
+function szQMeseVai(passo){
+  if (!szQ) return;
+  haptic();
+  szQ.mese = Math.max(0, Math.min(11, szQ.mese + passo));
+  renderQuandoBnb();
+}
+function szQTocco(s){
+  const q = szQ;
+  if (!q) return;
+  haptic();
+  if (!q.a || q.p || s <= q.a) { q.a = s; q.p = ''; }
+  else if (bnbG(s) - bnbG(q.a) > 90) { toast('Un soggiorno dura al massimo 90 notti'); return; }
+  else q.p = s;
+  q.n = null; q.errore = '';
+  renderQuandoBnb();
+  szQuandoConta();
+}
+function szQFlex(v){
+  if (!szQ) return;
+  haptic();
+  szQ.flex = v; szQ.n = null;
+  renderQuandoBnb();
+  szQuandoConta();
+}
+/* quante case vedrai: le libere (anche spostate) piu' quelle da chiedere,
+   fra quelle che la pagina mostra adesso (paesaggio e ricerca compresi) */
+async function szQuandoConta(){
+  const q = szQ;
+  if (!q || !q.a || !q.p) return;
+  const st = sezSt('bnb'), dt = {a: q.a, p: q.p}, flex = q.flex;
+  const {j, detail} = await szLibereChiedi(dt, st.ospiti || 2, flex);
+  if (szQ !== q || q.a !== dt.a || q.p !== dt.p || q.flex !== flex) return;
+  if (detail) { q.errore = detail; q.n = null; }
+  else if (j && j.attivo) {
+    const lib = new Set((j.liberi || []).map(Number)), vis = sezVisibili();
+    q.n = vis.filter(l => lib.has(+l.id) || !(l.bnbNottiMin > 0)).length;
+  }
+  renderQuandoBnb();
+}
+function szQMostra(){
+  const q = szQ, st = sezSt('bnb');
+  if (!q) return;
+  if (!q.a) { sezBnbTogliDate(); return; }
+  if (!q.p) return;
+  haptic();
+  st.date = {a: q.a, p: q.p}; st.flex = q.flex;
+  closeSheet();
+  szQ = null;
+  sezBnbChip();
+  sezBnbLibere();
+  disegnaListaSezione();
+  setTimeout(szVaiAllaLista, 60);
 }
 /* TAGLIO NETTO della foto in alto (Andrea 13 dic: «leva lo sfumato, metti un taglio netto»):
    nel B&B la foto finisce col riquadro «Dove vuoi dormire?», nei Libri con la barra di ricerca.
@@ -29218,13 +29480,47 @@ function disegnaListaSezione(){
   const conSb = el('sbHome') && el('sbHome').style.display !== 'none';
   const striscia = `<div class="sz-sats"><span class="ic">⚡</span><div><b>Non hai sats?</b>
     ${conSb ? `<button type="button" onclick="vaiSbarattoCompri()">Paga in euro con $${SZ_BM}aratto</button> · ` : ''}<button type="button" onclick="go('p2p')">Comprali nel P2P</button></div></div>`;
-  let items = items0;
-  if (k === 'bnb' && st.liberi) {
-    items = st.date ? items0.filter(l => st.liberi.has(+l.id))
-      : items0.filter(l => st.liberi.has(+l.id)).concat(items0.filter(l => !st.liberi.has(+l.id)));
+  let items = items0, sopra = '', sotto = '', vuoto = '';
+  const h2 = el('sezListaNome')?.closest('h2');
+  if (h2) h2.style.display = '';
+  if (k === 'bnb' && st.liberi && st.date) {
+    /* LA RICERCA PER DATE (14 dic 2026, come Booking): in cima le libere (anche spostate di
+       «± 1/3 giorni»), coi filtri; se non ce n'e' il vuoto offre le date vicine e «Vedi tutte
+       le case»; sotto, le case senza calendario, da chiedere a chi affitta. Le case col
+       calendario occupate in quelle date non si vedono */
+    const notti = bnbG(st.date.p) - bnbG(st.date.a);
+    let libere = items0.filter(l => st.liberi.has(+l.id));
+    const tutte = libere.length, chiedi = items0.filter(l => !(l.bnbNottiMin > 0));
+    const conSubito = libere.some(l => st.subiti && st.subiti.has(+l.id));
+    const sotto100 = libere.some(l => szEuro(l) <= SZ_BB_TETTO), sopra100 = libere.some(l => szEuro(l) > SZ_BB_TETTO);
+    if (st.soloSubito && conSubito) libere = libere.filter(l => st.subiti.has(+l.id));
+    if (st.tetto && sotto100 && sopra100) libere = libere.filter(l => szEuro(l) <= SZ_BB_TETTO);
+    /* prima le libere nelle date esatte, poi quelle spostate; o per prezzo a notte */
+    libere = libere.slice().sort(st.ordina ? (a, b) => szEuro(a) - szEuro(b)
+      : (a, b) => !!(st.dateDi && st.dateDi[a.id]) - !!(st.dateDi && st.dateDi[b.id]));
+    items = libere;
     const nome = el('sezListaNome');
-    if (nome) nome.textContent = st.date ? `Libere ${szGiorni(st.date)}`
-      : items0.some(l => st.liberi.has(+l.id)) ? 'Libere questo weekend' : SEZ_PAGINE.bnb.lista;
+    if (nome) nome.textContent = `${tutte} ${tutte === 1 ? 'casa libera' : 'case libere'} · ${bnbNotteN(notti)}`;
+    if (!tutte) {
+      if (h2) h2.style.display = 'none';
+      const filtrata = st.q || st.voce >= 0, v = st.vicine;
+      vuoto = `<div class="sz-bb-vuoto"><div class="ic">🌙</div><b>Nessuna casa libera ${szDalAl(st.date)}</b>
+        <p>${v ? 'Prova date vicine, o guarda tutte le case.' : 'Prova altre date, o guarda tutte le case.'}</p>
+        ${v ? `<button type="button" class="pieno" onclick="sezBnbVicine()">📅 ${szGiorni({a: v.arrivo, p: v.partenza})}${filtrata ? ''
+          : `: ${v.n} ${v.n === 1 ? 'casa libera' : 'case libere'}`}</button>`
+          : `<button type="button" class="pieno" onclick="sezBnbQuando()">📅 Cambia le date</button>`}
+        <button type="button" class="vela" onclick="sezBnbTogliDate()">Vedi tutte le case</button></div>`;
+    } else if (tutte > 1 || conSubito) {
+      const pill = (on, fn, t) => `<button type="button"${on ? ' class="on"' : ''} onclick="sezBnbFiltro('${fn}')">${t}</button>`;
+      sopra = `<div class="sz-bb-ord">${tutte > 1 ? pill(st.ordina, 'ordina', 'Prezzo più basso') : ''}${conSubito ? pill(st.soloSubito, 'soloSubito', '⚡ Prenoti subito') : ''}${
+        sotto100 && sopra100 ? pill(st.tetto, 'tetto', `Fino a ${SZ_BB_TETTO} €`) : ''}</div>`;
+    }
+    if (chiedi.length) sotto = `<h2 class="sz-h2">Da chiedere a chi affitta</h2>
+      <div class="sz-bb-sub">Non hanno ancora il calendario: scrivi per sapere se sono libere.</div>${chiedi.map(card).join('')}`;
+  } else if (k === 'bnb' && st.liberi) {
+    items = items0.filter(l => st.liberi.has(+l.id)).concat(items0.filter(l => !st.liberi.has(+l.id)));
+    const nome = el('sezListaNome');
+    if (nome) nome.textContent = items0.some(l => st.liberi.has(+l.id)) ? 'Libere questo weekend' : SEZ_PAGINE.bnb.lista;
   }
   const max = st.tutti ? 0 : (SZ_ANTEPRIMA[k] || 0);
   const mostrati = max ? items.slice(0, max) : items;
@@ -29233,8 +29529,8 @@ function disegnaListaSezione(){
   if (k === 'motori' && carte.length) carte.splice(Math.min(2, carte.length), 0, SZ_CHIAVI());
   if (carte.length && !fila) carte.splice(Math.min(k === 'motori' && carte.length > 3 ? 4 : 3, carte.length), 0, striscia);
   L.classList.toggle('sz-fila', fila && items.length > 0);
-  L.innerHTML = items.length ? carte.join('')
-    : `<div class="sz-vuoto">${st.q || st.voce >= 0 ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`;
+  L.innerHTML = vuoto ? vuoto + sotto : sopra + (items.length ? carte.join('')
+    : `<div class="sz-vuoto">${st.q || st.voce >= 0 || sopra ? 'Niente qui, per ora.' : 'Ancora nessun annuncio in questa sezione.'}</div>`) + sotto;
   /* SOTTO LA FILA, TUTTI CON LE FOTO (Andrea 14 dic): nella ₿ottega la fila «Pronti a
      lavorare» resta, e sotto c'e' la griglia del Market con tutti gli annunci; «Vedi tutti →»
      non serve piu', e «Mostra altri» va sotto la griglia */
@@ -29360,19 +29656,30 @@ function szCasaFoto(ev, cella, id, i){
   img.src = src;
   card.querySelectorAll('.mini > div').forEach((d, j) => d.classList.toggle('on', j === i));
 }
+/* il totale del soggiorno nella valuta del listino, senza i «,00» (100 €, 45,50 €) */
+const szTotale = (l, n) => bnbCifraListino(l, n).replace(/,00(?=\s)/, '');
 const SZ_CARD = {
   bnb: l => {
     const p = szPrezzo(l);
     const mini = (l.thumbs || []).slice(0, 3);
     const st = sezSt('bnb'), pae = szPaesaggioDi(l), dove = sezDove(l);
-    const libera = !st.date && st.liberi && st.liberi.has(+l.id);
-    return `<div class="sz-casa" role="button" tabindex="0" onclick="openDetail(${+l.id})"${pae ? ` data-pae="${szChiavePae(pae)}"` : ''}>
-      <div class="grande">${sezImg(sezFoto(l), l)}${pae || dove ? `<div class="tag">${esc(pae ? pae.n : dove)}</div>` : ''}${libera ? '<div class="libera">Libera nel weekend</div>' : ''}</div>
+    const libera = st.liberi && st.liberi.has(+l.id);
+    /* con le date: «✓ Libera» (o le date spostate), il totale del soggiorno; le case senza
+       calendario dicono «📩 Chiedi le date» */
+    const spost = st.date && libera && st.dateDi && st.dateDi[l.id];
+    const notti = st.date && libera ? bnbG(st.date.p) - bnbG(st.date.a) : 0;
+    const bollo = !st.liberi ? '' : !st.date ? (libera ? '<div class="libera">Libera nel weekend</div>' : '')
+      : libera ? `<div class="libera">✓ Libera${spost ? ' ' + esc(szGiorni({a: spost[0], p: spost[1]})) : ''}</div>`
+      : !(l.bnbNottiMin > 0) ? '<div class="libera chiedi">📩 Chiedi le date</div>' : '';
+    const lampo = l.bnbSubito && l.bnbNottiMin > 0;
+    return `<div class="sz-casa" role="button" tabindex="0" onclick="szApriCasa(${+l.id})"${pae ? ` data-pae="${szChiavePae(pae)}"` : ''}>
+      <div class="grande">${sezImg(sezFoto(l), l)}${pae || dove ? `<div class="tag">${esc(pae ? pae.n : dove)}</div>` : ''}${bollo}</div>
       ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}" onclick="szCasaFoto(event, this, ${+l.id}, ${i})">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
       <div class="corpo"><h3>${esc(l.title)}</h3>
         <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> a notte</small>' : ''}</b><span>${l.bnbOspitiMax > 0 ? `${l.bnbOspitiMax} ${l.bnbOspitiMax === 1 ? 'posto' : 'posti'}` : ''}</span></div>
         <div class="piccolo">${p.small}${sezStelle(l) ? ' · ' + sezStelle(l) : ''}</div>
-        ${l.bnbNottiMin > 1 ? `<div class="chip"><span>${l.bnbNottiMin} notti minimo</span></div>` : ''}
+        ${notti ? `<div class="tot"><b>${szTotale(l, notti)}</b> per ${bnbNotteN(notti)}</div>` : ''}
+        ${l.bnbNottiMin > 1 || lampo ? `<div class="chip">${lampo ? '<span class="lampo">⚡ Prenoti subito</span>' : ''}${l.bnbNottiMin > 1 ? `<span>${l.bnbNottiMin} notti minimo</span>` : ''}</div>` : ''}
         <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p>
         ${dove ? `<div class="dove">📍 ${esc(dove)}</div>` : ''}</div></div>`;
   },
@@ -47854,7 +48161,7 @@ function openDetail(id){
         : l.bnbNottiMin > 0
             ? `<div class="escrow-zone">
                  <span class="escrow-flag">🔒 pagamento protetto</span>
-                 <div class="trust-note">🛏️ <span><b>Si prenota a notti</b> — minimo ${fmt(l.bnbNottiMin)} ${l.bnbNottiMin === 1 ? 'notte' : 'notti'}, fino a ${fmt(l.bnbOspitiMax || 1)} ${(l.bnbOspitiMax || 1) === 1 ? 'persona' : 'persone'}. Scegli le date e chiedi: chi affitta ha 24 ore per accettare. Poi paghi, e i soldi restano nel <b>deposito di garanzia</b> fino a dopo la partenza.</span></div>
+                 <div class="trust-note">🛏️ <span><b>Si prenota a notti</b> — minimo ${fmt(l.bnbNottiMin)} ${l.bnbNottiMin === 1 ? 'notte' : 'notti'}, fino a ${fmt(l.bnbOspitiMax || 1)} ${(l.bnbOspitiMax || 1) === 1 ? 'persona' : 'persone'}. ${l.bnbSubito ? '<b>⚡ Prenoti subito</b>: scegli date libere e paghi, senza aspettare il sì di chi affitta.' : 'Scegli le date e chiedi: chi affitta ha 24 ore per accettare. Poi paghi,'} ${l.bnbSubito ? 'I soldi' : 'e i soldi'} restano nel <b>deposito di garanzia</b> fino a dopo la partenza.</span></div>
                  <button class="btn orange acquista-cta" onclick="apriCalendarioBnb(${l.id})">📅 Scegli le date</button>
                </div>`
         : l.inPalio
@@ -50286,6 +50593,7 @@ function closeSheet(){
   el('sbarattoInfoSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
   el('bnbSheet')?.classList.remove('open');
+  el('bnbQuandoSheet')?.classList.remove('open');   /* le date della pagina B&B (14 dic 2026) */
   el('gruppoSheet')?.classList.remove('open');       /* gli ordini di gruppo (13 dic 2026) */
   el('gruppoNuovoSheet')?.classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
@@ -51865,10 +52173,28 @@ async function apriCalendarioBnb(id){
     bnbCal.chiusi = new Set(d.chiusi || []);
     bnbCal.ospiti = Math.min(2, d.ospiti_max || 1);
     bnbCal.mese = 0;
+    bnbDateDallaRicerca(bnbCal);
   } catch (e) {
     if (bnbCal && bnbCal.id === id) bnbCal.errore = e.message;
   }
   renderCalendarioBnb();
+}
+/* LE DATE GIA' SCELTE (14 dic 2026, ricerca per date): chi arriva dalla
+   pagina del B&B con le date cercate le ritrova segnate nel calendario
+   (quelle spostate se la casa era libera con «± 1/3 giorni»), con gli
+   ospiti. Solo se sono ancora tutte libere e arrivano al minimo: se no
+   il calendario parte vuoto, come prima. */
+let bnbDateCercate = null;   /* {id, a, p, ospiti}: la scrive szApriCasa */
+function bnbDateDallaRicerca(c){
+  const q = bnbDateCercate;
+  if (!q || c.host || +q.id !== +c.id || !c.dati) return;
+  const d = c.dati, n = bnbG(q.p) - bnbG(q.a);
+  if (!(n >= (d.notti_min || 1))) return;
+  if (bnbNotti(q.a, q.p).some(x => bnbStatoGiorno(c, x) !== 'libera')) return;
+  c.arrivo = q.a; c.partenza = q.p;
+  c.ospiti = Math.max(1, Math.min(d.ospiti_max || 1, q.ospiti || c.ospiti));
+  const o = new Date(bnbG(d.oggi) * 864e5), a = new Date(bnbG(q.a) * 864e5);
+  c.mese = Math.max(0, Math.min(12, (a.getUTCFullYear() - o.getUTCFullYear()) * 12 + a.getUTCMonth() - o.getUTCMonth()));
 }
 /* Il mese mostrato: `mese` e' lo scarto da quello di oggi (0..12) */
 function bnbMeseVai(passo){
@@ -51989,20 +52315,28 @@ function renderCalendarioBnb(){
       ${stepperMini(c.ospiti, 'bnbOspitiPasso(-1)', 'bnbOspitiPasso(1)', c.ospiti <= 1, c.ospiti >= (d.ospiti_max || 1))}
     </div>
     <textarea id="bnbNota" rows="2" maxlength="300" placeholder="Due righe per chi affitta (facoltative)" oninput="bnbCal && (bnbCal.nota = this.value)" style="margin-top:10px;width:100%">${esc(c.nota)}</textarea>
-    <div class="hint">Non paghi niente adesso. Chi affitta ha ${fmt(d.risposta_ore)} ore per accettare; poi hai ${fmt(d.paga_ore)} ore per pagare, in sats o in euro con $₿aratto. Puoi annullare con rimborso intero fino a ${fmt(d.annullo_giorni)} giorni prima dell'arrivo.</div>
-    <button class="btn orange" ${pronto ? '' : 'disabled'} onclick="richiediBnb(this)">🛏️ Richiedi di prenotare</button>
+    ${d.subito
+      ? `<div class="hint">⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. Puoi annullare con rimborso intero fino a ${fmt(d.annullo_giorni)} giorni prima dell'arrivo.</div>
+    <button class="btn orange" ${pronto ? '' : 'disabled'} onclick="richiediBnb(this)">⚡ Prenota e paga</button>`
+      : `<div class="hint">Non paghi niente adesso. Chi affitta ha ${fmt(d.risposta_ore)} ore per accettare; poi hai ${fmt(d.paga_ore)} ore per pagare, in sats o in euro con $₿aratto. Puoi annullare con rimborso intero fino a ${fmt(d.annullo_giorni)} giorni prima dell'arrivo.</div>
+    <button class="btn orange" ${pronto ? '' : 'disabled'} onclick="richiediBnb(this)">🛏️ Richiedi di prenotare</button>`}
     <button class="btn ghost" onclick="navIndietro()">Annulla</button>`;
 }
 async function richiediBnb(btn){
   haptic();
   const c = bnbCal; if (!c || !c.arrivo || !c.partenza) return;
-  const ripristina = bottoneInAttesa(btn, '🛏️ Invio la richiesta…');
+  const ripristina = bottoneInAttesa(btn, c.dati && c.dati.subito ? '⚡ Prenoto…' : '🛏️ Invio la richiesta…');
   try {
-    await bnbChiedi(`${c.id}/richiesta`, {arrivo: c.arrivo, partenza: c.partenza,
+    const r = await bnbChiedi(`${c.id}/richiesta`, {arrivo: c.arrivo, partenza: c.partenza,
       ospiti: c.ospiti, nota: (el('bnbNota')?.value || c.nota || '').trim().slice(0, 300)});
     ripristina();
     closeSheet();
     bnbCal = null;
+    bnbDateCercate = null;
+    /* «⚡ PRENOTI SUBITO»: la prenotazione nasce accettata, e si paga
+       adesso dalla stessa cassa di sempre (come «Paga» in Ordini) */
+    const p = r && r.prenotazione;
+    if (p && p.stato === 'accettata') { apriAcquisto(c.l, true, {id: p.id, notti: p.notti}); return; }
     toast('✅ Richiesta inviata: ti avvisiamo appena risponde', 5000);
     apriPrenotazioniBnb();
   } catch (e) {
@@ -80433,11 +80767,13 @@ function bnbCampi(){
   const n = parseInt(el('sellBnbNotti')?.value, 10) || 1;
   const o = parseInt(el('sellBnbOspiti')?.value, 10) || 2;
   return {bnb_notti_min: Math.max(1, Math.min(90, n)),
-          bnb_ospiti_max: Math.max(1, Math.min(30, o))};
+          bnb_ospiti_max: Math.max(1, Math.min(30, o)),
+          bnb_subito: !!el('sellBnbSubito')?.checked};
 }
 /* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
-function impostaBnbForm(notti, ospiti){
+function impostaBnbForm(notti, ospiti, subito){
   if (el('sellBnb')) el('sellBnb').checked = (notti || 0) > 0;
+  if (el('sellBnbSubito')) el('sellBnbSubito').checked = !!subito;
   if (el('sellBnbNotti')) el('sellBnbNotti').value = notti || '';
   if (el('sellBnbOspiti')) el('sellBnbOspiti').value = ospiti || '';
 }
@@ -81613,7 +81949,7 @@ function riempiFormDa(l){
   el('sellZone').value = (typeof l.zone === 'string' && l.zone !== '—')
     ? l.zone : '';
   el('sellDesc').value = l.desc==='—' ? '' : l.desc;
-  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax);
+  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito);
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);

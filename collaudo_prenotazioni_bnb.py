@@ -318,8 +318,9 @@ def main():
     prova("...ne' oltre gli ospiti che accoglie", False, aid in lib(40, 42, "5")["liberi"])
     prova("...e solo le case: niente servizi qualunque", False,
           any(x in lib(40, 42)["liberi"] for x in (altro, fuori)))
-    prova("...solo gli id, niente nomi", True,
-          set(lib(40, 42)) == {"attivo", "liberi", "notti"})
+    prova("...solo gli id e le date, niente nomi", True,
+          set(lib(40, 42)) == {"attivo", "liberi", "notti", "date", "subito", "vicine"}
+          and "U222" not in json.dumps(lib(40, 42)))
     alza("libere con le date al contrario: 400", lambda: lib(42, 40), dentro="dopo l'arrivo")
     alza("libere con una data storta: 400",
          lambda: SRV.bnb_libere("domani", g(3), "2"), dentro="Scegli")
@@ -653,6 +654,82 @@ def main():
     SRV.MODALITA_COLLAUDO, SRV.PROVA_SOLO_IDS = prima
     prova("...mai in collaudo", (False, -1),
           (SRV._avviso_bnb_puo_partire(), asyncio.run(SRV.manda_avviso_bnb())))
+
+    # --- 13. la ricerca per date e «⚡ Prenoti subito» (14 dic 2026) ------
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    chi(222)
+    lampo = pubblica({**casa, "titolo": "Casa lampo", "bnb_subito": True})["id"]
+    lenta = pubblica({**casa, "titolo": "Casa lenta"})["id"]
+    riga = lambda i: vero.execute("SELECT bnb_subito FROM annunci WHERE id=?",
+                                  (i,)).fetchone()[0]
+    prova("Prenoti subito: la casa lo tiene, l'altra no", (1, 0), (riga(lampo), riga(lenta)))
+    modifica(lampo, {**casa, "titolo": "Casa lampo, ritoccata"})
+    prova("...un ritocco senza il campo non lo spegne", 1, riga(lampo))
+    ieri = {k: v for k, v in casa.items() if not k.startswith("bnb_")}
+    modifica(lampo, {**ieri, "titolo": "Casa lampo, da un'app di ieri"})
+    prova("...nemmeno da un'app di ieri, che non sa niente delle notti", 1, riga(lampo))
+    modifica(lampo, {**casa, "titolo": "Casa lampo", "bnb_subito": False})
+    prova("...e lo spegne solo chi lo toglie", 0, riga(lampo))
+    modifica(lampo, {**casa, "titolo": "Casa lampo", "bnb_subito": True})
+    modifica(lenta, {**casa, "titolo": "Casa lenta", "bnb_subito": "si"})
+    prova("...un valore storto non lo accende", 0, riga(lenta))
+    senza = pubblica({**casa, "titolo": "Lezione lampo", "bnb_notti_min": 0,
+                      "bnb_subito": True, "categoria": "Lezioni e corsi",
+                      "sottocategoria": "", "condizione": "nuovo"})["id"]
+    prova("...e senza notti non c'e'", 0, riga(senza))
+    prova("il calendario lo dice a chi viene", (True, False),
+          (SRV.bnb_calendario(lampo)["subito"], SRV.bnb_calendario(lenta)["subito"]))
+    corpo({"giorni": [g(150)]})
+    esegui(SRV.bnb_chiudi_giorni(lenta, None))
+    l0 = SRV.bnb_libere(g(150), g(152), "2", "0")
+    l1 = SRV.bnb_libere(g(150), g(152), "2", "1")
+    prova("date esatte: la casa chiusa il primo giorno non c'e'", (True, False),
+          (lampo in l0["liberi"], lenta in l0["liberi"]))
+    prova("...con ± 1 giorno c'e', con le date spostate (prima dopo, poi prima)",
+          (True, [g(151), g(153)]), (lenta in l1["liberi"], l1["date"].get(str(lenta))))
+    prova("...e chi e' libera nelle date esatte non ha date spostate", False,
+          str(lampo) in l1["date"])
+    prova("subito: solo le libere con Prenoti subito", (True, False),
+          (lampo in l0["subito"], lenta in l0["subito"]))
+    prova("un ± che non e' 0, 1 o 3 vale «date esatte»", False,
+          lenta in SRV.bnb_libere(g(150), g(152), "2", "7")["liberi"])
+    prova("...e le date vicine solo quando non c'e' niente", None, l0["vicine"])
+    # tutte le case chiuse il 160 e il 161: niente di libero, le vicine sì
+    vero.execute("UPDATE annunci SET bnb_chiusi=? WHERE bnb_notti_min>0",
+                 (",".join([g(160), g(161)]),))
+    vero.commit()
+    vu = SRV.bnb_libere(g(160), g(162), "1", "0")
+    prova("tutto chiuso: niente libere, e le date vicine con quante case", (
+        [], True), (vu["liberi"], bool(vu["vicine"]) and vu["vicine"]["n"] >= 2))
+    v = vu["vicine"] or {}
+    prova("...le vicine sono libere davvero e non toccano i giorni chiusi", True,
+          bool(v) and len(SRV.bnb_libere(v["arrivo"], v["partenza"], "1", "0")["liberi"]) == v["n"]
+          and not (v["arrivo"] <= g(161) and v["partenza"] > g(160)))
+    vero.execute("UPDATE annunci SET bnb_chiusi='' WHERE bnb_notti_min>0")
+    vero.commit()
+    # la richiesta su una casa «Prenoti subito» nasce accettata
+    AVVISI.clear()
+    chi(555)
+    pl = richiedi(lampo, {"arrivo": g(170), "partenza": g(172), "ospiti": 2})["prenotazione"]
+    prova("Prenoti subito: la prenotazione nasce accettata, col tempo per pagare", (
+        "accettata", True), (pl["stato"], bool(pl.get("paga_entro"))))
+    prova("...chi affitta e' avvisato della prenotazione immediata", True,
+          any(t == 222 and "Prenotazione immediata" in x for t, x in AVVISI))
+    prova("...e le notti sono tenute", True, g(170) in SRV.bnb_calendario(lampo)["occupate"])
+    ol = compra({"annuncio_id": lampo, "prenotazione_id": pl["id"], "quantita": 1})
+    prova("...e si paga subito, dalla cassa di sempre: due notti", 2,
+          vero.execute("SELECT quantita FROM ordini WHERE id=?", (ol["ordine_id"],)).fetchone()[0])
+    pn = richiedi(lenta, {"arrivo": g(170), "partenza": g(172), "ospiti": 2})["prenotazione"]
+    prova("la casa senza Prenoti subito resta una richiesta", "richiesta", pn["stato"])
+    chi(555)
+    alza("...e la cassa si apre solo per l'accettata",
+         lambda: compra({"annuncio_id": lenta, "quantita": 2,
+                         "prenotazione_id": pn["id"]}), codici=(400, 409))
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = True
+    chi(333)
+    sp = pubblica({**casa, "titolo": "Stanza lampo di un utente", "bnb_subito": True})["id"]
+    prova("solo moderatori: chi non lo e' non accende Prenoti subito", 0, riga(sp))
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

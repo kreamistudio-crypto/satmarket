@@ -41566,10 +41566,23 @@ persone), GET `/api/bnb/libere?arrivo=&partenza=&ospiti=` (pubblica:
 solo gli id delle case libere in quelle date, per la pagina del B&B;
 stesso giudice delle date, minimo 1 notte, poi minimo della casa,
 ospiti, notti tenute e chiuse; una query per le prenotazioni, al piu'
-`BNB_MAX_CASE_LIBERE` case), POST `/api/bnb/{id}/chiusi` (host), POST
+`BNB_MAX_CASE_LIBERE` case; dal 14 dic 2026 anche `flessibili` 0/1/3:
+`date` dice le date spostate di chi e' libera solo cosi', `subito` le
+libere con «⚡ Prenoti subito», `vicine` — solo quando non c'e' niente —
+le date entro `BNB_VICINE_GIORNI` con piu' case libere), POST `/api/bnb/{id}/chiusi` (host), POST
 `/api/bnb/{id}/richiesta`, GET `/api/bnb/prenotazioni` (mie e ricevute,
 col nome dell'altra parte), POST `/api/bnb/prenotazioni/{pid}/accetta|
 rifiuta|annulla`. Chi non c'entra prende 404 (`_bnb_mia`).
+«⚡ PRENOTI SUBITO» (14 dic 2026) e' la colonna `annunci.bnb_subito`
+(0/1, solo su una casa, `bnb_subito_da_payload`; la modifica la tocca
+solo se il form ne parla): `bnb_richiedi` scrive allora la riga gia'
+'accettata' con `deciso_il` e `paga_entro`, e il client apre subito la
+cassa. Niente stato nuovo: e' un'accettata nata accettata.
+LA RICERCA PER DATE della pagina B&B (14 dic 2026) e' tutta nel client:
+foglio «Quando?» (`bnbQuandoSheet`, `szQ`), chip con la ✕, filtri
+(`sezBnbFiltro`), vuoto con le vicine, «Da chiedere a chi affitta» (le
+case senza calendario), e le date che passano al calendario della casa
+(`bnbDateCercate`, `bnbDateDallaRicerca`).
 LA FATTURA ANNULLATA PAGATA TARDI su una casa torna una vendita solo
 se e' ancora quella di una prenotazione accettata con le notti libere
 (`bnb_lapide_vendibile`, dentro `_perche_niente_vendita`): lo stock di

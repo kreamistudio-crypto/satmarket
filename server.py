@@ -15307,6 +15307,9 @@ def init_db():
             ("annunci", "bnb_notti_min INTEGER DEFAULT 0"),
             ("annunci", "bnb_ospiti_max INTEGER DEFAULT 0"),
             ("annunci", "bnb_chiusi TEXT DEFAULT ''"),
+            # (14 dic 2026) «⚡ Prenoti subito»: chi prenota paga senza
+            # aspettare il sì di chi affitta (Andrea, card della ricerca)
+            ("annunci", "bnb_subito INTEGER DEFAULT 0"),
             ("ordini", "annullato_compratore_il INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
@@ -40966,7 +40969,7 @@ CAMPI_VETRINA = (
     # LA CASA DEL B&B (13 dic 2026): notti minime e ospiti, pubblici come
     # il prezzo — la scheda li dice prima del calendario, la card dice
     # «a notte». I giorni chiusi e le notti prese li da' il calendario.
-    "a.bnb_notti_min, a.bnb_ospiti_max, "
+    "a.bnb_notti_min, a.bnb_ospiti_max, a.bnb_subito, "
     # LA FAMIGLIA (set 2026): chiave, titolo della card e opzioni della
     # variante — pubbliche per natura, sono quel che la scheda mostra
     # nei bottoncini. I numeri della famiglia (quante, da quanto) li
@@ -43070,8 +43073,10 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     notti_bnb, ospiti_bnb = bnb_da_payload(
         d, consegna, categoria_valida(d.get("categoria")), sotto)
     if notti_bnb:
-        con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=? "
-                    "WHERE id=?", (notti_bnb, ospiti_bnb, annuncio_id))
+        con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=?, "
+                    "bnb_subito=? WHERE id=?",
+                    (notti_bnb, ospiti_bnb, bnb_subito_da_payload(d, notti_bnb),
+                     annuncio_id))
     # le domande con un UPDATE a parte e non dentro l'INSERT da 36
     # colonne: stessa transazione (il commit e' sotto), diff piccolo
     if domande:
@@ -46339,6 +46344,11 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             and sotto == BNB_SOTTOCATEGORIA)):
         con.execute("UPDATE annunci SET bnb_notti_min=?, bnb_ospiti_max=? "
                     "WHERE id=?", (bnb_ora[0], bnb_ora[1], annuncio_id))
+        # «⚡ Prenoti subito»: si tocca solo se il form ne parla (un client
+        # di ieri non lo spegne), e una casa che non e' piu' casa lo perde
+        if not bnb_ora[0] or "bnb_subito" in d:
+            con.execute("UPDATE annunci SET bnb_subito=? WHERE id=?",
+                        (bnb_subito_da_payload(d, bnb_ora[0]), annuncio_id))
     # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
     # parla (un client di ieri non lo cancella), e una consegna senza
     # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
@@ -63434,6 +63444,7 @@ def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
     if isinstance(d, dict) and not bnb_aperte_per(tg_id):
         d.pop("bnb_notti_min", None)
         d.pop("bnb_ospiti_max", None)
+        d.pop("bnb_subito", None)
 # L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
 # messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
 # una volta sola, a chi ha annunci attivi in «Soggiorni ed esperienze»
@@ -63505,8 +63516,8 @@ def bnb_conserva(d: dict, annuncio_id: int, user_id: int) -> None:
         return
     con = db()
     try:
-        a = con.execute("SELECT bnb_notti_min, bnb_ospiti_max FROM annunci "
-                        "WHERE id=? AND venditore_id=?",
+        a = con.execute("SELECT bnb_notti_min, bnb_ospiti_max, bnb_subito "
+                        "FROM annunci WHERE id=? AND venditore_id=?",
                         (int(annuncio_id), int(user_id))).fetchone()
     except (OverflowError, sqlite3.Error):
         a = None
@@ -63515,6 +63526,15 @@ def bnb_conserva(d: dict, annuncio_id: int, user_id: int) -> None:
     if a and int(a["bnb_notti_min"] or 0) > 0:
         d["bnb_notti_min"] = int(a["bnb_notti_min"])
         d["bnb_ospiti_max"] = int(a["bnb_ospiti_max"] or 1)
+        d.setdefault("bnb_subito", bool(a["bnb_subito"]))
+
+
+def bnb_subito_da_payload(d: dict, notti: int) -> int:
+    """«⚡ Prenoti subito»: 1 solo su una casa (notti > 0) e solo se il
+    form lo dice con un vero sì; tutto il resto e' 0 (l'attesa di
+    sempre, che protegge chi affitta)."""
+    v = d.get("bnb_subito") if isinstance(d, dict) else None
+    return 1 if (notti and (v is True or v == 1 or v == "1")) else 0
 
 
 def bnb_nel_payload(d: dict) -> bool:
@@ -63856,53 +63876,119 @@ def bnb_calendario(annuncio_id: int, x_tg_init_data: str = Header(""),
             "ultimo": (oggi + timedelta(days=BNB_GIORNI_AVANTI)).isoformat(),
             "ora_arrivo": BNB_ORA_ARRIVO, "ora_partenza": BNB_ORA_PARTENZA,
             "risposta_ore": BNB_RISPOSTA_ORE, "paga_ore": BNB_PAGA_ORE,
-            "annullo_giorni": BNB_ANNULLO_GIORNI}
+            "annullo_giorni": BNB_ANNULLO_GIORNI,
+            "subito": bool(_campo_annuncio(a, "bnb_subito", 0))}
+
+
+# (14 dic 2026, la ricerca come Booking) le date flessibili che la pagina
+# offre (esatte, ± 1, ± 3 giorni) e quanto lontano si cercano le «date
+# vicine» quando nelle date chieste non c'e' niente
+BNB_FLESSIBILI = (0, 1, 3)
+BNB_VICINE_GIORNI = 3
 
 
 @app.get("/api/bnb/libere")
 def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1",
+               flessibili: str = "0",
                x_tg_init_data: str = Header(""),
                barattolo_sessione: str = Cookie("")):
     """LE CASE LIBERE in quelle date, per chiunque (come il calendario):
-    solo gli id, che la pagina del B&B incrocia con le sue card («Libere
-    questo weekend», i tasti Quando?/ospiti). Una casa e' libera se
-    ospita quelle persone, se le notti arrivano al suo minimo e se
-    nessuna notte e' tenuta da una prenotazione o chiusa a mano. Le date
-    passano dallo stesso giudice della richiesta (minimo 1 notte), cosi'
-    una data storta e' lo stesso 400 con la stessa frase."""
+    solo gli id, che la pagina del B&B incrocia con le sue card. Una casa
+    e' libera se ospita quelle persone, se le notti arrivano al suo
+    minimo e se nessuna notte e' tenuta da una prenotazione o chiusa a
+    mano. Le date passano dallo stesso giudice della richiesta (minimo 1
+    notte), cosi' una data storta e' lo stesso 400 con la stessa frase.
+    (14 dic 2026) Con `flessibili` (1 o 3) una casa vale anche spostando
+    il soggiorno di quei giorni, e `date` dice per quali; `subito` sono
+    le libere con «⚡ Prenoti subito»; `vicine`, solo quando non c'e'
+    niente, sono le date entro BNB_VICINE_GIORNI (arrivo e partenza
+    spostati) con piu' case libere — la pagina le offre in un tocco."""
+    from datetime import timedelta
     adesso = int(time.time())
     notti = bnb_controlla_date(arrivo, partenza, ospiti, 1, BNB_MAX_OSPITI,
                                adesso)
+    try:
+        k = int(flessibili)
+    except (TypeError, ValueError):
+        k = 0
+    if k not in BNB_FLESSIBILI:
+        k = 0
+    vuota = {"attivo": False, "liberi": [], "notti": len(notti), "date": {},
+             "subito": [], "vicine": None}
     chi = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
     if not bnb_aperte_per(chi["id"] if chi else 0):
-        return {"attivo": False, "liberi": [], "notti": len(notti)}
+        return vuota
     persone = int(ospiti)
-    chieste = set(notti)
+    a0, p0 = _bnb_data(arrivo), _bnb_data(partenza)
+    giro = max(k, BNB_VICINE_GIORNI)
     con = db()
     try:
-        case = con.execute(
+        case = [a for a in con.execute(
             "SELECT * FROM annunci WHERE stato='attivo' "
             "AND COALESCE(bnb_notti_min,0)>0 ORDER BY id DESC LIMIT ?",
-            (BNB_MAX_CASE_LIBERE,)).fetchall()
-        # una query sola per le prenotazioni che toccano quelle date
-        tenute: dict = {}
+            (BNB_MAX_CASE_LIBERE,)).fetchall() if e_casa(a)]
+        # una query sola per le prenotazioni che toccano la finestra intera
+        prese: dict = {}
         for p in _bnb_righe(con, "p.partenza>? AND p.arrivo<?",
-                            (notti[0], _bnb_data(partenza).isoformat())):
+                            ((a0 - timedelta(days=giro)).isoformat(),
+                             (p0 + timedelta(days=giro)).isoformat())):
             if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"], adesso):
-                tenute.setdefault(p["annuncio_id"], set()).update(
+                prese.setdefault(p["annuncio_id"], set()).update(
                     _bnb_notti(p["arrivo"], p["partenza"]))
     finally:
         con.close()
-    liberi = []
     for a in case:
-        if not e_casa(a) or len(notti) < int(a["bnb_notti_min"]) \
+        prese.setdefault(a["id"], set()).update(_bnb_chiusi_letti(a))
+
+    def valide(x, y) -> bool:
+        try:
+            bnb_controlla_date(x.isoformat(), y.isoformat(), persone, 1,
+                               BNB_MAX_OSPITI, adesso)
+            return True
+        except HTTPException:
+            return False
+
+    def libera(a, x, y) -> bool:
+        n = (y - x).days
+        if n < max(1, int(a["bnb_notti_min"])) \
                 or persone > int(a["bnb_ospiti_max"] or 1):
-            continue
-        if chieste & tenute.get(a["id"], set()) \
-                or chieste & set(_bnb_chiusi_letti(a)):
-            continue
-        liberi.append(a["id"])
-    return {"attivo": True, "liberi": liberi, "notti": len(notti)}
+            return False
+        return not any((x + timedelta(days=i)).isoformat() in prese[a["id"]]
+                       for i in range(n))
+
+    # prima le date chieste, poi gli spostamenti piu' piccoli (prima dopo,
+    # poi prima): ogni casa prende il primo che va
+    passi = [sp for sp in sorted(range(-k, k + 1), key=lambda v: (abs(v), -v))
+             if sp == 0 or valide(a0 + timedelta(days=sp),
+                                  p0 + timedelta(days=sp))]
+    liberi, date = [], {}
+    for a in case:
+        for sp in passi:
+            x, y = a0 + timedelta(days=sp), p0 + timedelta(days=sp)
+            if libera(a, x, y):
+                liberi.append(a["id"])
+                if sp:
+                    date[str(a["id"])] = [x.isoformat(), y.isoformat()]
+                break
+    vicine = None
+    if not liberi and case:
+        meglio = None
+        for da in range(-BNB_VICINE_GIORNI, BNB_VICINE_GIORNI + 1):
+            for dp in range(-BNB_VICINE_GIORNI, BNB_VICINE_GIORNI + 1):
+                x, y = a0 + timedelta(days=da), p0 + timedelta(days=dp)
+                if (da == 0 and dp == 0) or y <= x or not valide(x, y):
+                    continue
+                n = sum(1 for a in case if libera(a, x, y))
+                chiave = (n, -(abs(da) + abs(dp)), da >= 0)
+                if n and (meglio is None or chiave > meglio[0]):
+                    meglio = (chiave, x, y, n)
+        if meglio:
+            vicine = {"arrivo": meglio[1].isoformat(),
+                      "partenza": meglio[2].isoformat(), "n": meglio[3]}
+    subiti = {a["id"] for a in case if _campo_annuncio(a, "bnb_subito", 0)}
+    return {"attivo": True, "liberi": liberi, "notti": len(notti),
+            "date": date, "subito": [i for i in liberi if i in subiti],
+            "vicine": vicine}
 
 
 @app.post("/api/bnb/{annuncio_id}/chiusi")
@@ -63989,21 +64075,36 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
             raise HTTPException(409, "Alcune di queste notti non sono "
                                      "libere: scegli altre date")
         valuta, sats, cifra = _bnb_prezzo(a)
+        # «⚡ PRENOTI SUBITO» (14 dic 2026): chi affitta ha detto si' una
+        # volta per tutte — la riga nasce gia' accettata, col tempo per
+        # pagare, e le notti restano tenute come per ogni accettata
+        subito = bool(_campo_annuncio(a, "bnb_subito", 0))
         cur = con.execute(
             "INSERT INTO bnb_prenotazioni(annuncio_id,ospite_id,host_id,"
             "arrivo,partenza,notti,ospiti,nota,valuta,prezzo_notte_sats,"
-            "prezzo_notte_valuta,stato,creato,risposta_entro) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,'richiesta',?,?)",
+            "prezzo_notte_valuta,stato,creato,risposta_entro,deciso_il,"
+            "paga_entro) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (annuncio_id, user["id"], a["venditore_id"], d["arrivo"],
              d["partenza"], len(notti), int(d["ospiti"]), nota, valuta,
-             sats, cifra, adesso, _bnb_entro(adesso, BNB_RISPOSTA_ORE,
-                                             d["arrivo"])))
+             sats, cifra, "accettata" if subito else "richiesta", adesso,
+             _bnb_entro(adesso, BNB_RISPOSTA_ORE, d["arrivo"]),
+             adesso if subito else 0,
+             _bnb_entro(adesso, BNB_PAGA_ORE, d["arrivo"]) if subito else 0))
         pid = cur.lastrowid
         con.commit()
         p = _bnb_righe(con, "p.id=?", (pid,))[0]
     finally:
         con.close()
     titolo = html.escape((a["titolo"] or "")[:60])
+    if subito:
+        await _bnb_avvisa(a["venditore_id"],
+            f"⚡ <b>Prenotazione immediata per «{titolo}»</b>\n"
+            f"{_bnb_soggiorno_testo(p)}."
+            + ("\nC'è un messaggio per te: lo leggi nella prenotazione."
+               if nota else "")
+            + f"\nChi prenota ha tempo fino a {_bnb_alle(p['paga_entro'])} "
+              f"per pagare: quando paga ti avviso.")
+        return {"ok": True, "prenotazione": _bnb_vista(p, adesso, a)}
     await _bnb_avvisa(a["venditore_id"],
         f"🛏️ <b>Nuova richiesta per «{titolo}»</b>\n"
         f"{_bnb_soggiorno_testo(p)}."
