@@ -107517,7 +107517,8 @@ function sdAttesaHTML(a, oc){
   const rete = vc ? (typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(a.metodo) : null)
     : usdt ? reteUsdtDaMetodoP2P(a.metodo) : null;
   const txid = usdt ? String(a.txid_usdt || '') : '';
-  const coda = oc ? ', this, true)' : ', this)';
+  /* (14 dic 2026) la cassa WooCommerce passa dalle sue rotte, cassa/… */
+  const coda = oc ? ', this, true)' : a.cassa ? ', this, false, true)' : ', this)';
   return '<div class="trust-note" style="display:block">' + (usdt ? '💵' : '💶') + ' <b>Ti arrivano ' + soldi + '</b> '
       + (usdt ? (rete ? 'su ' + esc(rete.nome) : '') + '. Quando li vedi nel tuo wallet, tocca il tasto.'
               : 'con ' + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.')
@@ -108078,7 +108079,7 @@ async function sdRitira(btn, indirizzo){
       : 'Il ritiro è in viaggio: lo controlliamo noi e ti avvisiamo', 7000);
   } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
 }
-async function sdRicevuto(id, btn, oc){
+async function sdRicevuto(id, btn, oc, cassa){
   haptic();
   chiediConferma({
     titolo: 'Hai ricevuto i soldi?',
@@ -108086,7 +108087,7 @@ async function sdRicevuto(id, btn, oc){
     etichetta: 'Sì, li ho ricevuti',
     poi: async () => {
       try {
-        const d = await sdChiama((oc ? 'onchain/' : '') + 'ricevuto/' + Number(id));
+        const d = await sdChiama((oc ? 'onchain/' : cassa ? 'cassa/' : '') + 'ricevuto/' + Number(id));
         /* (10 dic 2026, 2 di 3) on-chain il tocco E' la firma: il server
            prepara il pagamento, questo telefono lo firma */
         if (oc && d && d.firma) await sdOcFirma(d.firma, null);
@@ -108096,14 +108097,14 @@ async function sdRicevuto(id, btn, oc){
     }
   });
 }
-async function sdNonArrivati(id, btn, oc){
+async function sdNonArrivati(id, btn, oc, cassa){
   haptic();
   chiediConferma({
     titolo: 'Non vedi i soldi?',
     corpo: 'Lo diciamo ai moderatori, che sentono te e chi ha comprato. I tuoi sats restano fermi finché non decidono.',
     etichetta: 'Sì, avvisa i moderatori',
     poi: async () => {
-      try { await sdChiama((oc ? 'onchain/' : '') + 'non-arrivati/' + Number(id)); toast('🛟 Ci pensano i moderatori'); }
+      try { await sdChiama((oc ? 'onchain/' : cassa ? 'cassa/' : '') + 'non-arrivati/' + Number(id)); toast('🛟 Ci pensano i moderatori'); }
       catch(e) { toast((e && e.message) || 'errore', 6000); }
       await caricaSalvadanaio();
     }

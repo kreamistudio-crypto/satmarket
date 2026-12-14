@@ -17,6 +17,7 @@ function sanitize_email($e) { return trim($e); }
 function sanitize_text_field($t) { return trim(strip_tags((string) $t)); }
 function is_email($e) { return filter_var($e, FILTER_VALIDATE_EMAIL) !== false; }
 function is_wp_error($x) { return false; }
+function wp_json_encode($d) { return json_encode($d); }
 class WP_REST_Response { public $data; public $status;
   function __construct($d, $s = 200) { $this->data = $d; $this->status = $s; } }
 class Richiesta { public $h; public $b;

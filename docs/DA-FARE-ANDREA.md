@@ -1757,8 +1757,11 @@ $₿aratto». Sulla pagina «Grazie» compaiono cifra, metodo e causale.
 Manda gli euro, tocca «Ho inviato gli euro». Chi vende i sats riceve il
 messaggio col tasto «Ho ricevuto gli euro»: lo tocca. Sul sito l'ordine
 diventa pagato («In lavorazione» o «Completato»), il negozio riceve dal
-bot «… sono nel deposito di garanzia». Poi sulla pagina dell'ordine
-«Ho ricevuto tutto»: i sats arrivano nel salvadanaio del negozio.
+bot «… sono nel deposito di garanzia». Il tasto «Ho ricevuto gli euro»
+c'è anche nel Profilo, nel salvadanaio 🐷. I sats arrivano nel
+salvadanaio del negozio dopo 10 giorni (per la prova li può dare subito
+un moderatore col tasto «✅ Dai i sats al negozio» dopo «C'è un
+problema», o il negozio può essere `/woo @utente fidato`).
 
 **4) La prova dell'annullo:** un secondo ordine, senza toccare «Ho
 inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats

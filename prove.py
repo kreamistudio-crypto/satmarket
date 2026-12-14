@@ -264345,7 +264345,7 @@ def prove_woo_cassa():
         def close(self):
             pass
 
-    def banco(cassa=b2, solo_admin=True, attivo=True):
+    def banco(cassa=b2, solo_admin=True, attivo=True, plugin=b1):
         con = _sq.connect(":memory:", check_same_thread=False)
         con.row_factory = _sq.Row
         con.executescript(
@@ -264412,7 +264412,7 @@ def prove_woo_cassa():
                      "SALVADANAIO_MODERATORI_S"):
             i = _SORGENTE.index("\n" + riga + " = ")
             exec(_SORGENTE[i:_SORGENTE.index("\n", i + 1)], amb)
-        exec(b1.replace("    import importa_negozio\n", ""), amb)
+        exec(plugin.replace("    import importa_negozio\n", ""), amb)
         exec(cassa.replace("    import decimal\n", "    import decimal\n"), amb)
         amb["WOO_CASSA_SOLO_ADMIN"] = solo_admin
 
@@ -264529,10 +264529,57 @@ def prove_woo_cassa():
           chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "60"}).get("errore"))
     prova("sotto un euro niente", 409,
           chiama(amb, {"azione": "crea", "woo_ordine": "9", "totale": "0.50"}).get("errore"))
+    amb["WOO_CASSA_PER_VENDITORE"] = 99    # qui conta il tetto del negozio
     for n in range(2, 6):
         chiama(amb, {"azione": "crea", "woo_ordine": str(1000 + n), "totale": "1"})
-    prova("al sesto pagamento in attesa lo stesso negozio aspetta", 429,
+    prova("al sesto pagamento aperto lo stesso negozio aspetta", 429,
           chiama(amb, {"azione": "crea", "woo_ordine": "1099", "totale": "1"}).get("errore"))
+    # (revisione del 14 dic) un «Ho inviato» finto non libera il posto
+    con.execute("UPDATE woo_pagamenti SET stato='inviato'")
+    prova("...anche se sono tutti «Ho inviato» (mai pagati)", 429,
+          chiama(amb, {"azione": "crea", "woo_ordine": "1099", "totale": "1"}).get("errore"))
+    con.execute("UPDATE woo_pagamenti SET stato='disputa'")
+    prova("...o in disputa", 429,
+          chiama(amb, {"azione": "crea", "woo_ordine": "1099", "totale": "1"}).get("errore"))
+    # LO SCENARIO: dieci ordini di fila, ognuno con «Ho inviato» e nessun
+    # euro. Il negozio si ferma a cinque, e chi vende i sats a due
+    def dieci(amb, con):
+        esiti = []
+        for n in range(10):
+            v = chiama(amb, {"azione": "crea", "woo_ordine": str(5000 + n), "totale": "5"})
+            chiama(amb, {"azione": "inviato", "woo_ordine": str(5000 + n)})
+            esiti.append(v.get("errore") or v.get("stato"))
+        return esiti, [r[0] for r in con.execute(
+            "SELECT venditore_tg FROM woo_pagamenti ORDER BY id")]
+    con, amb, detto = banco()
+    prova("dieci «Ho inviato» finti di fila: due per chi vende i sats, poi "
+          "nessuno vende (409)", (["attesa"] * 4 + [409] * 6, [333, 333, 444, 444]),
+          dieci(amb, con))
+    con, amb, detto = banco()
+    amb["WOO_CASSA_PER_VENDITORE"] = 99
+    prova("...e coi venditori larghi il negozio si ferma a cinque (429)",
+          ["attesa"] * 5 + [429] * 5, dieci(amb, con)[0])
+    prova("...i sats fermi restano quelli dei cinque", 5,
+          con.execute("SELECT COUNT(*) FROM woo_pagamenti WHERE stato='inviato'"
+                      ).fetchone()[0])
+
+    # IL TETTO DI CHI VENDE I SATS: due pagamenti aperti, poi il conto dopo
+    con, amb, detto = banco()
+    for n in (1, 2, 3):
+        chiama(amb, {"azione": "crea", "woo_ordine": str(2000 + n), "totale": "1"})
+    prova("chi vende i sats ne tiene al piu' due aperti: il terzo va al conto "
+          "dopo", [333, 333, 444],
+          [r[0] for r in con.execute("SELECT venditore_tg FROM woo_pagamenti ORDER BY id")])
+    chiama(amb, {"azione": "crea", "woo_ordine": "2004", "totale": "1"})
+    con.execute("UPDATE woo_pagamenti SET stato='inviato'")
+    prova("...coi due conti pieni (anche di «Ho inviato») il preventivo non "
+          "offre la cassa, e crea dice 409", (False, 409),
+          (chiama(amb, {"azione": "preventivo", "totale": "1"}).get("disponibile"),
+           chiama(amb, {"azione": "crea", "woo_ordine": "2005", "totale": "1"}
+                  ).get("errore")))
+    prova("...e i sats fermi della cassa contano nei bloccati di chi vende "
+          "(cassetto, tetto, cancellazione)", 2 * (2000 + 10),
+          amb["woo_cassa_bloccati_di"](con, 333))
     con, amb, detto = banco()
     detto["offerte"] = []
     prova("nessuno vende sats: 409 e il cliente sceglie un altro metodo", 409,
@@ -264585,9 +264632,194 @@ def prove_woo_cassa():
           ("attesa", 0), (stato(con), amb["salvadanaio_saldo"](con, 222)))
     chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
     tocco(amb, 333, "ok:1")
-    chiama(amb, {"azione": "ricevuto", "woo_ordine": "1001"})
-    prova("dopo, il cliente sblocca subito", ("rilasciato", 100_000),
-          (stato(con), amb["salvadanaio_saldo"](con, 222)))
+    # (revisione del 14 dic) il tasto sta sul sito del negozio, che potrebbe
+    # premerlo da solo: «ricevuto» dal sito non c'e' piu'
+    prova("dopo la conferma degli euro, «ricevuto» dal sito e' un'azione "
+          "sconosciuta e i sats restano in garanzia",
+          (400, "garanzia", 0),
+          (chiama(amb, {"azione": "ricevuto", "woo_ordine": "1001"}).get("errore"),
+           stato(con), amb["salvadanaio_saldo"](con, 222)))
+    prova("...e al negozio si dice che arrivano coi giorni, non quando il "
+          "cliente conferma", (True, False),
+          ("fra 10 giorni, se chi ha comprato non segnala un problema" in
+           amb["msg_woo_cassa_garanzia"]("1", 100, 10),
+           "conferma" in amb["msg_woo_cassa_garanzia"]("1", 100, 10)))
+
+    # LA LEVA FERMA SOLO QUEL CHE COMINCIA (revisione del 14 dic)
+    con, amb, detto = banco()
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    amb["WOO_CASSA"] = False
+    prova("a leva spenta: preventivo e crea dicono «non attiva»",
+          (False, False),
+          (chiama(amb, {"azione": "preventivo", "totale": "50"}).get("attiva"),
+           chiama(amb, {"azione": "crea", "woo_ordine": "1002", "totale": "50"}
+                  ).get("attiva")))
+    v = chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
+    prova("...ma il pagamento gia' nato va avanti: «Ho inviato» e lo stato",
+          ("inviato", "inviato"),
+          (v.get("stato"), chiama(amb, {"azione": "stato", "woo_ordine": "1001"}
+                                  ).get("stato")))
+    prova("...e i recapiti, dopo «Ho inviato», non si mostrano piu'", [],
+          v.get("metodi"))
+    tocco(amb, 333, "ok:1")
+    prova("...chi vende conferma e i sats vanno in garanzia", "garanzia", stato(con))
+    # L'ORDINE RIAPERTO SUL SITO: il pagamento chiuso non torna
+    con, amb, detto = banco()
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    asyncio.run(amb["woo_cassa_giro"](ADESSO + 3600))
+    v = chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    prova("l'ordine scaduto e riaperto: 409, e nessun recapito", (409, False),
+          (v.get("errore"), "IT60" in json.dumps(v)))
+    prova("...e lo stato dell'annullato non porta i recapiti", [],
+          chiama(amb, {"azione": "stato", "woo_ordine": "1001"}).get("metodi"))
+    # LA CHIAVE TOLTA: niente eventi eterni in coda
+    con.execute("DELETE FROM woo_plugin WHERE connettore_id=7")
+    prova("senza chiave il negozio non riceve eventi della cassa (la coda "
+          "non resta piena per sempre)", 0, amb["woo_accoda"](con, 1, "pagato", ADESSO))
+
+    # IL CASSETTO 🐷: i pagamenti della cassa coi loro tasti
+    con, amb, detto = banco()
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
+    att = amb["woo_cassa_attese_di"](con, 333)
+    prova("le attese della cassa nel cassetto di chi vende i sats",
+          [(1, True, "inviato", "EUR", "bonifico istantaneo")],
+          [(a["id"], a["cassa"], a["stato"], a["fiat"], a["metodo"]) for a in att])
+    prova("...a nessun altro", [], amb["woo_cassa_attese_di"](con, 444))
+    amb["verifica_utente"] = lambda *a, **k: {"id": 444}
+    try:
+        asyncio.run(amb["salvadanaio_cassa_ricevuto"](1))
+        altro = None
+    except _Errore as e:
+        altro = e.status_code
+    prova("«Ho ricevuto gli euro» dal cassetto di un altro: 404", (404, "inviato"),
+          (altro, stato(con)))
+    amb["verifica_utente"] = lambda *a, **k: {"id": 333}
+    prova("dal cassetto di chi vende: garanzia, come dal bot",
+          ({"ok": True}, "garanzia"),
+          (asyncio.run(amb["salvadanaio_cassa_ricevuto"](1)), stato(con)))
+    try:
+        asyncio.run(amb["salvadanaio_cassa_ricevuto"](1))
+        due = None
+    except _Errore as e:
+        due = e.status_code
+    prova("...una volta sola (409 dopo)", 409, due)
+    con, amb, detto = banco()
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
+    amb["verifica_utente"] = lambda *a, **k: {"id": 333}
+    asyncio.run(amb["salvadanaio_cassa_non_arrivati"](1))
+    prova("«Non li vedo» dal cassetto: disputa e moderatori", ("disputa", True),
+          (stato(con), any("sw:libera:1" in json.dumps(a[2]) for a in detto["admin"]
+                           if a[2])))
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    prova("il cassetto manda i tasti della cassa alle sue rotte", (True, True),
+          ("a.cassa ? ', this, false, true)'" in mini,
+           "(oc ? 'onchain/' : cassa ? 'cassa/' : '') + 'ricevuto/'" in mini))
+    prova("le attese della cassa entrano nel riquadro 🐷", True,
+          'globals().get("woo_cassa_attese_di")' in pezzo("salvadanaio_stato"))
+    prova("i bloccati del salvadanaio contano la cassa", True,
+          'globals().get("woo_cassa_bloccati_di")' in pezzo("salvadanaio_bloccati"))
+
+    # L'UNIONE E LA CANCELLAZIONE: ogni stato non chiuso, da tutte e due le parti
+    con, amb, detto = banco()
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    imp = amb["woo_cassa_impegni_di"]
+    prova("un pagamento in attesa lega chi vende i sats E il negozio",
+          (1, 1, 0), (imp(con, 333), imp(con, 222), imp(con, 444)))
+    for st, atteso in (("inviato", 1), ("disputa", 1), ("garanzia", 1),
+                       ("problema", 1), ("rilasciato", 0), ("annullato", 0)):
+        con.execute("UPDATE woo_pagamenti SET stato=?", (st,))
+        prova(f"...{st}: negozio legato {atteso}", atteso, imp(con, 222))
+    # LO SCENARIO VERO: le guardie dell'unione e della cancellazione, coi
+    # loro pezzi veri, su un pagamento in ogni stato non chiuso, una volta
+    # dal lato di chi vende i sats e una dal lato del negozio. Le tabelle
+    # che la cassa non ha valgono «niente in corso» (il cartone qui sotto)
+    class _Vuoto:
+        def fetchone(self):
+            return (0,)
+
+        def fetchall(self):
+            return []
+
+        def __iter__(self):
+            return iter([])
+
+    class _ConCartone:
+        def __init__(self, c):
+            self._c = c
+
+        def execute(self, q, a=()):
+            try:
+                return self._c.execute(q, a)
+            except _sq.OperationalError as e:
+                if "no such table" in str(e):
+                    return _Vuoto()
+                raise
+
+        def __getattr__(self, n):
+            return getattr(self._c, n)
+
+    def guardie(cassa=b2):
+        con, amb, detto = banco(cassa)
+        amb.update({"SALVADANAIO_RIPRESA_S": 3600, "SALVADANAIO_VIVI":
+                    ("attesa", "inviato", "disputa", "confermato")})
+        for nome in ("_impegni_onchain", "_guardie_fusione",
+                     "_impegni_cancellazione", "salvadanaio_bloccati"):
+            exec(pezzo(nome), amb)
+        for riga in ("SQL_NON_ANNULLATA_PAGATA", "CANCELLA_P2P_MEMORIA_S",
+                     "P2P_LIBRO_FRESCHI_S"):
+            i = _SORGENTE.index("\n" + riga + " = ")
+            exec(_SORGENTE[i:_SORGENTE.index("\n", i + 1)], amb)
+        for nome in ("salvadanaio_oc_saldo", "salvadanaio_oc_bloccati",
+                     "salvadanaio_oc_vivi_di_compratore",
+                     "salvadanaio_vivi_di_compratore"):
+            amb[nome] = lambda *a, **k: 0       # l'on-chain non c'entra qui
+        con.executescript(
+            "CREATE TABLE salvadanaio_impegni(venditore_tg INTEGER, compratore_tg "
+            "INTEGER, stato TEXT, sats INTEGER, commissione INTEGER);"
+            "CREATE TABLE salvadanaio_ritiri(tg_id INTEGER, stato TEXT);"
+            "CREATE TABLE salvadanaio_versamenti(tg_id INTEGER, stato TEXT, "
+            "scade INTEGER, sats INTEGER);")
+        chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+        return _ConCartone(con), amb
+
+    def unisce(con, amb, nostr):
+        return amb["_guardie_fusione"](
+            con, {"tg_id": nostr, "npub_accesso": "npub1x", "npub": "npub1x"},
+            {"tg_id": 7, "npub_accesso": "", "npub": "", "npub_verificata": 0})
+
+    def cancella(con, amb, tg):
+        return any("cassa del tuo negozio" in v
+                   for v in amb["_impegni_cancellazione"](con, tg))
+
+    def scenario(cassa=b2):
+        fuori = []
+        for lato in ("venditore_tg", "negozio_tg"):
+            for st in ("attesa", "inviato", "disputa", "garanzia", "problema",
+                       "rilasciato", "annullato"):
+                con, amb = guardie(cassa)
+                con.execute(f"UPDATE woo_pagamenti SET stato=?, {lato}=-9", (st,))
+                fuori.append((lato, st, unisce(con, amb, -9) is not None,
+                              cancella(con, amb, -9)))
+        return fuori
+
+    vivo = ("attesa", "inviato", "disputa", "garanzia", "problema")
+    prova("l'unione e la cancellazione si fermano su un pagamento della cassa "
+          "in ogni stato non chiuso, dal lato di chi vende i sats e del "
+          "negozio; i chiusi non fermano niente",
+          [(lato, st, st in vivo, st in vivo)
+           for lato in ("venditore_tg", "negozio_tg")
+           for st in ("attesa", "inviato", "disputa", "garanzia", "problema",
+                      "rilasciato", "annullato")],
+          scenario())
+    rotto = b2.replace("stati = WOO_CASSA_VIVI + WOO_CASSA_IN_GARANZIA\n    segni",
+                       "stati = WOO_CASSA_IN_GARANZIA\n    segni")
+    prova("controprova: il blocco rotto e' davvero diverso (impegni)", True,
+          rotto != b2)
+    prova("controprova: contando solo la garanzia, un negozio con un "
+          "pagamento in attesa si unirebbe e si cancellerebbe",
+          ("negozio_tg", "attesa", False, False), scenario(rotto)[7])
     con, amb, detto = banco()
     con.execute("UPDATE woo_plugin SET fidato=1 WHERE connettore_id=7")
     chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
@@ -264668,6 +264900,24 @@ def prove_woo_cassa():
     prova("/woo @utente normale: di nuovo con la garanzia", 0,
           con.execute("SELECT fidato FROM woo_plugin WHERE connettore_id=7"
                       ).fetchone()[0])
+    # (revisione del 14 dic) /woo ridato a chi ha gia' la chiave: resta la sua
+    amb.update({"woo_domande_negozio": lambda *a, **k: 0,
+                "CHIAVE_CONTENUTI_DIGITALI": "x", "Fernet": object})
+    con.execute("UPDATE woo_plugin SET impronta='' WHERE connettore_id=7")
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @222"))
+    prova("/woo ridato: l'impronta non e' quella di una chiave mai salvata "
+          "(la sua chiave risponde ancora)", True,
+          "errore" not in chiama(amb, {"azione": "stato", "woo_ordine": "x"})
+          or chiama(amb, {"azione": "stato", "woo_ordine": "x"}).get("errore") == 404)
+    # /woo spento sotto un pagamento aperto: no
+    chiama(amb, {"azione": "crea", "woo_ordine": "3001", "totale": "50"})
+    detto["bot"].clear()
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @222 spento"))
+    prova("/woo spento con un pagamento della cassa aperto: rifiutato, la "
+          "chiave resta", (True, 1),
+          (any("pagamenti della cassa" in d.get("text", "") for _, d in detto["bot"]),
+           con.execute("SELECT COUNT(*) FROM woo_plugin WHERE connettore_id=7"
+                       ).fetchone()[0]))
 
     # I GANCI
     prova("la quadratura del salvadanaio conta la cassa", True,
@@ -264698,6 +264948,67 @@ def prove_woo_cassa():
     asyncio.run(amb["woo_cassa_giro"](ADESSO))
     prova("controprova: senza `solo_attesa` il giro annullerebbe euro gia' "
           "partiti", "annullato", stato(con))
+    rotto = b2.replace('"AND stato IN (?,?,?)", (int(c["id"]),) + WOO_CASSA_VIVI',
+                       '"AND stato IN (?)", (int(c["id"]), "attesa")')
+    prova("controprova: il blocco rotto e' davvero diverso (tetto)", True, rotto != b2)
+    con, amb, detto = banco(rotto)
+    amb["WOO_CASSA_PER_VENDITORE"] = 99
+    for n in range(1, 6):
+        chiama(amb, {"azione": "crea", "woo_ordine": str(1000 + n), "totale": "1"})
+    con.execute("UPDATE woo_pagamenti SET stato='inviato'")
+    prova("controprova: contando le sole attese, cinque «Ho inviato» finti "
+          "liberano il posto", 6,
+          chiama(amb, {"azione": "crea", "woo_ordine": "1099", "totale": "1"}).get("pagamento"))
+    rotto = b2.replace("if woo_cassa_aperti_di(con, c[\"tg_id\"]) >= WOO_CASSA_PER_VENDITORE:",
+                       "if False:")
+    prova("controprova: il blocco rotto e' davvero diverso (chi vende)", True, rotto != b2)
+    con, amb, detto = banco(rotto)
+    for n in (1, 2, 3):
+        chiama(amb, {"azione": "crea", "woo_ordine": str(2000 + n), "totale": "1"})
+    prova("controprova: senza il tetto di chi vende i tre vanno allo stesso",
+          [333, 333, 333],
+          [r[0] for r in con.execute("SELECT venditore_tg FROM woo_pagamenti ORDER BY id")])
+    rotto = b2.replace('azione = str(d.get("azione") or "")',
+                       'azione = str(d.get("azione") or "")\n'
+                       '        if not woo_cassa_per(con, c):\n'
+                       '            return {"ok": False, "attiva": False}')
+    prova("controprova: il blocco rotto e' davvero diverso (leva)", True, rotto != b2)
+    con, amb, detto = banco(rotto)
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    amb["WOO_CASSA"] = False
+    chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
+    prova("controprova: con la leva davanti a tutto, a leva spenta «Ho "
+          "inviato» si perde", "attesa", stato(con))
+    rotto = b2.replace('for m, r in metodi] if p["stato"] == "attesa" else [],',
+                       'for m, r in metodi],')
+    prova("controprova: il blocco rotto e' davvero diverso (recapiti)", True, rotto != b2)
+    con, amb, detto = banco(rotto)
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    asyncio.run(amb["woo_cassa_giro"](ADESSO + 3600))
+    prova("controprova: senza il filtro l'annullato mostra ancora l'IBAN", True,
+          "IT60" in json.dumps(chiama(amb, {"azione": "stato", "woo_ordine": "1001"})))
+    rotto = b1.replace("if _cassa and salvata:", "if _cassa:")
+    prova("controprova: il blocco rotto e' davvero diverso (impronta)", True, rotto != b1)
+    con, amb, detto = banco(plugin=rotto)
+    amb.update({"e_admin_bot": lambda m: m["id"] == 999, "tastiera_bot": lambda: {},
+                "woo_domande_negozio": lambda *a, **k: 0,
+                "CHIAVE_CONTENUTI_DIGITALI": "x", "Fernet": object,
+                "_trova_per_digitale": lambda con, a: (
+                    con.execute("SELECT tg_id FROM connettori WHERE tg_id=?",
+                                (int(a.lstrip("@")),)).fetchone(), "")})
+    con.execute("UPDATE woo_plugin SET impronta='' WHERE connettore_id=7")
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @222"))
+    prova("controprova: senza guardare se la chiave e' salvata, la sua "
+          "chiave darebbe 403 per sempre", 403,
+          chiama(amb, {"azione": "stato", "woo_ordine": "x"}).get("errore"))
+    rotto = b1.replace('if not p or not con.execute("SELECT 1 FROM woo_plugin WHERE "',
+                       'if not p or False and not con.execute("SELECT 1 FROM woo_plugin WHERE "')
+    prova("controprova: il blocco rotto e' davvero diverso (coda)", True, rotto != b1)
+    con, amb, detto = banco(plugin=rotto)
+    chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
+    con.execute("DELETE FROM woo_plugin WHERE connettore_id=7")
+    prova("controprova: senza guardare la chiave l'evento resterebbe in coda "
+          "per sempre", 1, amb["woo_accoda"](con, 1, "pagato", ADESSO))
     rotto = b2.replace("for o in salvadanaio_offerte(con, negozio_tg, fee):",
                        "for o in salvadanaio_offerte(con, 0, fee):")
     con, amb, detto = banco(rotto)
@@ -264720,7 +265031,11 @@ def prove_woo_cassa():
                 "corpo": grezzo.decode()}
 
     righe = [{"prepara": {"id": 1001, "meta": {"_barattolo_pagamento": "1"}}},
-             {"prepara": {"id": 1002, "meta": {"_barattolo_pagamento": "2"}}},
+             {"prepara": {"id": 1002, "meta": {"_barattolo_pagamento": "2",
+                                               "_barattolo_cassa": json.dumps(
+                                                   {"euro": 53, "metodi": [
+                                                       {"metodo": "bonifico",
+                                                        "dove": "IT60X"}]})}}},
              evento({"evento": "pagato", "pagamento": 9, "woo_ordine": "1001",
                      "nota": "x"}),
              evento({"evento": "pagato", "pagamento": 1, "woo_ordine": "1001",
@@ -264729,13 +265044,15 @@ def prove_woo_cassa():
                      "nota": "y"}),
              evento({"evento": "annullato", "pagamento": 2, "woo_ordine": "1002",
                      "nota": "scaduto"})]
-    p = subprocess.run(
-        ["php", os.path.join(QUI, "plugin-woocommerce", "prove", "finto-wp.php"),
-         os.path.join(QUI, "plugin-woocommerce", "barattolo-woocommerce",
-                      "barattolo-woocommerce.php"), "brt_prova", "1"],
-        input="\n".join(json.dumps(r) for r in righe), capture_output=True,
-        text=True, timeout=60)
-    out = json.loads(p.stdout) if p.returncode == 0 else {"errore": p.stdout + p.stderr}
+    def gira_php(file_plugin):
+        p = subprocess.run(
+            ["php", os.path.join(QUI, "plugin-woocommerce", "prove", "finto-wp.php"),
+             file_plugin, "brt_prova", "1"],
+            input="\n".join(json.dumps(r) for r in righe), capture_output=True,
+            text=True, timeout=60)
+        return json.loads(p.stdout) if p.returncode == 0 else {"errore": p.stdout + p.stderr}
+    out = gira_php(os.path.join(QUI, "plugin-woocommerce", "barattolo-woocommerce",
+                                "barattolo-woocommerce.php"))
     ordini = {o["id"]: o for o in out.get("ordini", [])}
     prova("PHP: un «pagato» con un numero di pagamento che non e' quello "
           "dell'ordine non tocca niente (404)", 404,
@@ -264747,6 +265064,38 @@ def prove_woo_cassa():
            (out.get("esiti") or [{}, {}, {}])[2].get("stato")))
     prova("PHP: «annullato» su un ordine non pagato lo annulla", "cancelled",
           (ordini.get(1002) or {}).get("stato"))
+    prova("PHP (1.1.1): ...e toglie i recapiti dall'ordine: riaperto, ne' la "
+          "pagina ne' l'email mostrano piu' l'IBAN", ([], 53),
+          (json.loads((ordini.get(1002) or {}).get("meta", {}).get(
+              "_barattolo_cassa", "{}")).get("metodi"),
+           json.loads((ordini.get(1002) or {}).get("meta", {}).get(
+               "_barattolo_cassa", "{}")).get("euro")))
+    import tempfile
+    rotto = php.replace("$d['metodi'] = array();", "")
+    prova("controprova PHP: il plugin rotto e' davvero diverso", True, rotto != php)
+    with tempfile.TemporaryDirectory() as cartella:
+        f_rotto = os.path.join(cartella, "barattolo-woocommerce.php")
+        with open(f_rotto, "w", encoding="utf-8") as f:
+            f.write(rotto)
+        o_rotto = {o["id"]: o for o in gira_php(f_rotto).get("ordini", [])}
+    prova("controprova PHP: senza togliere i recapiti l'annullato tiene l'IBAN",
+          True, "IT60X" in (o_rotto.get(1002) or {}).get("meta", {}).get(
+              "_barattolo_cassa", ""))
+    prova("PHP (1.1.1): il riquadro e l'email mostrano i recapiti solo se ci "
+          "sono", (True, True),
+          ("<?php if (!empty($d['metodi'])) : ?>" in php,
+           "has_status('on-hold') && is_array($d) && !empty($d['metodi'])" in php))
+    prova("PHP (1.1.1): niente «Ho ricevuto tutto» (ne' tasto ne' azione)",
+          (False, False),
+          ('data-azione="ricevuto"' in php,
+           "array('stato', 'inviato', 'ricevuto', 'problema')" in php))
+    prova("PHP (1.1.1): se Barattolo non risponde il tasto torna e si legge "
+          "l'errore", (True, True),
+          ("if (!d || !d.stato) { b.disabled = false; errore.hidden = false; }" in php,
+           "<p data-errore hidden>" in php))
+    prova("PHP (1.1.1): la cassa aspetta Barattolo al piu' 4 secondi", True,
+          "array('azione' => 'preventivo', 'totale' => $totale), 4)" in php
+          and "'timeout' => $attesa," in php)
 
 
 def _esce_errore(f):

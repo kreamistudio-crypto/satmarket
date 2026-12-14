@@ -41943,16 +41943,33 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
 · I TEMPI (`woo_cassa_giro`, ogni minuto, anche a leva spenta): un'ora
   per «Ho inviato» (SALVADANAIO_INVIO_S), poi annullato da solo SOLO da
   'attesa'; promemoria a chi vende i sats a 10 min e 2 h; i moderatori
-  dopo un giorno; la garanzia finisce dopo WOO_CASSA_GARANZIA_GIORNI (10)
-  o al «Ho ricevuto tutto» del cliente. «C'è un problema» ferma i sats
+  dopo un giorno; la garanzia finisce SOLO dopo WOO_CASSA_GARANZIA_GIORNI
+  (10) o col tasto di un moderatore: «ricevuto» dal sito NON c'e' piu'
+  (revisione del 14 dic, scelta di Andrea: il tasto sta sul sito del
+  negozio, che potrebbe premerlo da solo). «C'è un problema» ferma i sats
   fino al tasto di un moderatore. Il negozio FIDATO (`/woo @utente
   fidato`, colonna `woo_plugin.fidato`) riceve i sats subito.
 · I TASTI del bot: `sw:ok|no:<id>` di chi vende i sats,
   `sw:paga|libera|rilascia:<id>` dei moderatori (`callback_woo_cassa`).
+  Gli stessi due di chi vende anche dal cassetto 🐷 (`woo_cassa_attese_di`
+  nelle `attese` di /api/salvadanaio con `cassa: true`, rotte
+  /api/salvadanaio/cassa/ricevuto|non-arrivati/{id}).
+· LE CURE DELLA REVISIONE (14 dic sera): il tetto per negozio conta ogni
+  stato aperto (WOO_CASSA_VIVI, WOO_CASSA_ATTESA_MAX 5) e chi vende i
+  sats ne tiene al piu' WOO_CASSA_PER_VENDITORE (2); `salvadanaio_bloccati`
+  conta i sats fermi della cassa (`woo_cassa_bloccati_di`: cassetto,
+  tetto, cancellazione); unione e cancellazione guardano
+  `woo_cassa_impegni_di` (ogni stato non chiuso, chi vende E negozio);
+  la leva e SOLO_ADMIN fermano solo preventivo e crea; `/woo spento` e'
+  rifiutato con un pagamento aperto, e `woo_accoda` non accoda eventi a
+  un negozio senza chiave; `/woo` ridato timbra l'impronta solo della
+  chiave salvata davvero; i recapiti si vedono solo in 'attesa' e un
+  ordine annullato e riaperto e' un 409.
 · AL SITO: «pagato» e «annullato» passano dalla coda della tappa 1
   (`woo_invii`, tipo = evento, `ordine_id` = numero del pagamento;
   `WOO_CASSA_EVENTI` sta nel blocco del plugin). Il plugin 1.1.0 li
-  accetta solo se il pagamento e' quello salvato sull'ordine
+  accetta solo se il pagamento e' quello salvato sull'ordine (1.1.1:
+  l'«annullato» toglie anche i recapiti dall'ordine)
   (`_barattolo_pagamento`): «pagato» = payment_complete (email, magazzino,
   FooEvents), «annullato» = cancelled se non pagato.
 · IL PLUGIN: il metodo `barattolo_sbaratto` (classe Barattolo_Cassa,
@@ -41960,6 +41977,8 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   solo se il preventivo dice disponibile (60 s di memoria); dopo
   l'ordine «in attesa» il riquadro con cifra, metodi, causale e tasti
   (pagina «Grazie» e pagina dell'ordine, rilettura ogni 15 s, AJAX con la
-  chiave dell'ordine); le istruzioni nelle email.
+  chiave dell'ordine; 1.1.1: se Barattolo non risponde il tasto torna e
+  compare l'errore); le istruzioni nelle email. Il preventivo aspetta al
+  piu' 4 s (gli altri messaggi 20).
 · PROVE: `prove_woo_cassa` (i due blocchi veri, il registro vero, il
   plugin PHP sul WordPress di cartone per «pagato» e «annullato»).

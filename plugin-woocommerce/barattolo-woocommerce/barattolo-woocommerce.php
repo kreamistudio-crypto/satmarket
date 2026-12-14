@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche qui (e FooEvents, se c'è, manda il biglietto).
- * Version: 1.1.0
+ * Version: 1.1.1
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.0');
+define('BARATTOLO_WOO_VERSIONE', '1.1.1');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -296,7 +296,7 @@ function barattolo_impronta($chiave) {
 /**
  * Un messaggio firmato a Barattolo. Torna array(stato_http, dati).
  */
-function barattolo_chiama($dati) {
+function barattolo_chiama($dati, $attesa = 20) {
     $chiave = get_option(BARATTOLO_WOO_OPZIONE, '');
     if (!is_string($chiave) || strpos($chiave, 'brt_') !== 0) {
         return array(0, array('detail' => 'chiave mancante'));
@@ -305,7 +305,7 @@ function barattolo_chiama($dati) {
     $tempo = time();
     $base = apply_filters('barattolo_woo_url', BARATTOLO_WOO_URL);
     $r = wp_remote_post(rtrim($base, '/') . '/api/woo/cassa', array(
-        'timeout' => 20,
+        'timeout' => $attesa,
         'redirection' => 0,
         'headers' => array(
             'Content-Type' => 'application/json',
@@ -344,6 +344,16 @@ function barattolo_cassa_evento($dati, $evento) {
         }
     } elseif (!$ordine->is_paid() && $ordine->get_status() !== 'cancelled') {
         $ordine->update_status('cancelled', $nota);
+    }
+    if ($evento !== 'pagato') {
+        // (1.1.1) i recapiti di chi vende i sats non restano sull'ordine
+        // annullato: riaperto, non li mostra piu' (ne' la pagina ne' l'email)
+        $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
+        if (is_array($d)) {
+            $d['metodi'] = array();
+            $ordine->update_meta_data('_barattolo_cassa', wp_json_encode($d));
+            $ordine->save();
+        }
     }
     return barattolo_woo_risposta(array('ok' => true, 'numero' => $ordine->get_order_number()));
 }
@@ -423,7 +433,9 @@ function barattolo_cassa_preventivo() {
     $chiave = 'barattolo_prev_' . md5($totale);
     $d = get_transient($chiave);
     if ($d === false) {
-        list($stato, $d) = barattolo_chiama(array('azione' => 'preventivo', 'totale' => $totale));
+        // (1.1.1) la cassa non aspetta Barattolo piu' di 4 secondi: se non
+        // risponde, il metodo per un minuto non compare
+        list($stato, $d) = barattolo_chiama(array('azione' => 'preventivo', 'totale' => $totale), 4);
         if ($stato !== 200) {
             $d = array();
         }
@@ -453,6 +465,7 @@ function barattolo_cassa_riquadro($ordine) {
              data-ajax="<?php echo esc_url($ajax); ?>"
              style="border:2px solid #f7931a;border-radius:12px;padding:16px;margin:16px 0">
       <h2 style="margin-top:0">Paga in euro con $₿aratto</h2>
+      <?php if (!empty($d['metodi'])) : ?>
       <div data-vista="attesa">
         <p>Manda <strong><?php echo esc_html(intval($d['euro'])); ?> €</strong> con uno di questi metodi,
            con causale «<strong><?php echo esc_html($d['causale']); ?></strong>»:</p>
@@ -464,16 +477,17 @@ function barattolo_cassa_riquadro($ordine) {
         <p>Hai un'ora. Poi tocca il tasto qui sotto.</p>
         <button type="button" class="button" data-azione="inviato">Ho inviato gli euro</button>
       </div>
+      <?php endif; ?>
       <div data-vista="inviato" hidden><p>⏳ Aspettiamo che chi vende confermi gli euro. Puoi chiudere la pagina: ti arriva un'email quando l'ordine è pagato.</p></div>
       <div data-vista="garanzia" hidden>
-        <p>✅ Pagato. Quando ricevi tutto, confermalo qui.</p>
-        <button type="button" class="button" data-azione="ricevuto">Ho ricevuto tutto</button>
+        <p>✅ Pagato. Se qualcosa non va, dillo qui.</p>
         <button type="button" class="button" data-azione="problema">C'è un problema</button>
       </div>
       <div data-vista="problema" hidden><p>🛟 Ci pensano i moderatori di Barattolo insieme al negozio.</p></div>
       <div data-vista="fatto" hidden><p>✅ Pagato con $₿aratto. Grazie!</p></div>
       <div data-vista="annullato" hidden><p>Il pagamento con $₿aratto è scaduto e l'ordine è annullato.</p></div>
       <div data-vista="disputa" hidden><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
+      <p data-errore hidden>Non riesco a parlare con Barattolo: riprova fra poco.</p>
     </section>
     <script>
     (function () {
@@ -481,6 +495,7 @@ function barattolo_cassa_riquadro($ordine) {
       if (!box) { return; }
       var viste = {attesa: 'attesa', inviato: 'inviato', disputa: 'disputa', garanzia: 'garanzia',
                    problema: 'problema', rilasciato: 'fatto', annullato: 'annullato'};
+      var errore = box.querySelector('[data-errore]');
       function mostra(stato) {
         var v = viste[stato] || 'attesa';
         box.querySelectorAll('[data-vista]').forEach(function (el) { el.hidden = el.getAttribute('data-vista') !== v; });
@@ -494,7 +509,14 @@ function barattolo_cassa_riquadro($ordine) {
           .catch(function () {});
       }
       box.querySelectorAll('[data-azione]').forEach(function (b) {
-        b.addEventListener('click', function () { b.disabled = true; chiedi(b.dataset.azione); });
+        b.addEventListener('click', function () {
+          b.disabled = true;
+          errore.hidden = true;
+          // (1.1.1) se Barattolo non risponde il tasto torna, e si dice
+          chiedi(b.dataset.azione).then(function (d) {
+            if (!d || !d.stato) { b.disabled = false; errore.hidden = false; }
+          });
+        });
       });
       chiedi('stato');
       setInterval(function () { chiedi('stato'); }, 15000);
@@ -520,7 +542,7 @@ function barattolo_cassa_ajax() {
     $azione = isset($_POST['azione']) ? sanitize_key(wp_unslash($_POST['azione'])) : '';
     if (!$ordine || !hash_equals($ordine->get_order_key(), $chiave)
         || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO
-        || !in_array($azione, array('stato', 'inviato', 'ricevuto', 'problema'), true)) {
+        || !in_array($azione, array('stato', 'inviato', 'problema'), true)) {
         wp_send_json(array('ok' => false), 403);
     }
     list($stato, $d) = barattolo_chiama(array('azione' => $azione, 'woo_ordine' => (string) $ordine->get_id()));
@@ -530,13 +552,13 @@ add_action('wp_ajax_barattolo_cassa', 'barattolo_cassa_ajax');
 add_action('wp_ajax_nopriv_barattolo_cassa', 'barattolo_cassa_ajax');
 
 // nell'email «in attesa» le istruzioni, e in quelle dopo il link per
-// confermare di aver ricevuto tutto
+// dire che qualcosa non va (1.1.1: «ricevuto» non c'e' piu')
 add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin) {
     if ($per_admin || !$ordine || $ordine->get_payment_method() !== BARATTOLO_WOO_METODO) {
         return;
     }
     $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
-    if ($ordine->has_status('on-hold') && is_array($d)) {
+    if ($ordine->has_status('on-hold') && is_array($d) && !empty($d['metodi'])) {
         echo '<p>Manda <strong>' . esc_html(intval($d['euro'])) . ' €</strong> con causale «'
             . esc_html($d['causale']) . '»:</p><ul>';
         foreach ((array) $d['metodi'] as $m) {
@@ -545,7 +567,7 @@ add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin)
         echo '</ul><p>Poi tocca «Ho inviato gli euro» qui: <a href="'
             . esc_url($ordine->get_checkout_order_received_url()) . '">il tuo ordine</a>.</p>';
     } elseif ($ordine->is_paid()) {
-        echo '<p>Quando ricevi tutto, confermalo qui: <a href="'
+        echo '<p>Se qualcosa non va, dillo qui: <a href="'
             . esc_url($ordine->get_checkout_order_received_url()) . '">il tuo ordine</a>.</p>';
     }
 }, 10, 2);
