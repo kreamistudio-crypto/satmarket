@@ -102426,3 +102426,34 @@ con la prova nuova, collaudo_prenotazioni_bnb 162/0 col numero infinito.
 ### La cassa WooCommerce, le cure della revisione (14 dic 2026 sera, cantiere woo-cassa-cure; revisione della promozione su a2c1894b; Andrea: «Correggi tutto prima e poi porta in produzione dopo»)
 
 Sette punti e tre dettagli, tutti curati prima della promozione. (1) Il tetto per negozio contava solo 'attesa': un anonimo creava ordini e toccava «Ho inviato» senza pagare, all'infinito, fermando i sats e pescando i recapiti di chi vende. Ora conta ogni stato aperto (attesa, inviato, disputa: 5 per negozio) e chi vende i sats ne tiene al più due (`WOO_CASSA_PER_VENDITORE`), poi la cassa passa al conto dopo e il preventivo lo sa. Lo scenario dei dieci «Ho inviato» finti di fila si ferma a 2+2 (409), o a 5 coi venditori larghi (429). (2) Unione degli account e cancellazione non guardavano la cassa in tutti gli stati né dal lato del negozio: ora `woo_cassa_impegni_di` (ogni stato non chiuso, chi vende E negozio), provato coi pezzi veri delle due guardie su un pagamento in ogni stato, dai due lati. (3) Scelta di Andrea sulla card (14 dic 21:20 Roma, «No, sempre i 10 giorni»): «Ho ricevuto tutto» tolto dal plugin e dal server, perché sta sul sito del negozio e il negozio potrebbe premerlo da solo; i sats arrivano coi 10 giorni o con un moderatore, il cliente può solo fermarli con «C'è un problema». Scartata la pagina di conferma su barattolo.store (il cliente esce dal sito). (4) La leva e SOLO_ADMIN fermano solo preventivo e crea: un pagamento nato finisce. `/woo spento` è rifiutato con pagamenti aperti (senza chiave il sito non dice più «Ho inviato» e l'ordine di là non diventa mai pagato) e `woo_accoda` non mette eventi in coda a un negozio senza chiave (la riga resterebbe lì per sempre: il giro legge il segreto da `woo_plugin`). (5) Plugin 1.1.1: se «Ho inviato» fallisce il tasto torna e compare «Non riesco a parlare con Barattolo: riprova fra poco.». (6) `/woo` ridato a chi aveva già la chiave timbrava l'impronta della chiave nuova mai salvata (403 per sempre): ora solo se l'INSERT ha scritto. (7) «Ho ricevuto gli euro» e «Non li vedo» anche dal cassetto 🐷 (`woo_cassa_attese_di`, rotte `/api/salvadanaio/cassa/…`), e `salvadanaio_bloccati` conta i sats fermi della cassa (cassetto, tetto del salvadanaio, cancellazione). Dettagli: il preventivo aspetta 4 s e non 20 (la cassa del sito non si blocca); i recapiti si vedono solo finché si paga, l'«annullato» li toglie dall'ordine sul sito e un ordine riaperto è un 409; il tetto del salvadanaio conta i bloccati della cassa. PROVATO: `prove_woo_cassa` 115/0 con una controprova per punto (tetto sulle sole attese, niente tetto per chi vende, impegni sulla sola garanzia, leva davanti a tutto, recapiti sempre, impronta senza guardare l'INSERT, coda senza chiave, PHP che non toglie i recapiti); 98 sezioni vicine 6.808/0 (tre esplose solo nel giro insieme, verdi da sole: le immagini, già viste); collaudi `collaudo_canale_admin`, `collaudo_fusione_da_telegram`, `collaudo_cancella_account`, `collaudo_unione_seme` verdi. Mai provato su WordPress vero.
+
+## ₿rum ₿rum: i viaggi a date fisse (14 dic 2026, sera)
+Richiesta di Andrea: «ci vorrebbero anche delle date fisse in cui si effettuano i viaggi di
+ritiro e consegna, per chi non fa abitualmente delle tratte (ad esempio casa lavoro) ma per chi
+come me fa dei viaggi anche lunghi toccando più città ma solo in determinate date». Piano in 10
+punti e testi approvati («Ok, fallo e mandalo in produzione insieme al resto»), file
+spedizioni-nostr/viaggi-date-fisse.md. LA SCELTA: «La mia tratta» resta com'è (i giorni della
+settimana restano scritti e non entrano nella ricerca: nessuno l'ha chiesto); accanto nasce il
+viaggio, da 2 a 6 città con un giorno ciascuna, che dentro diventa una tratta per OGNI coppia in
+ordine (Trento → Roma con lo stesso driver, niente passaggi inutili a metà: la ricerca già
+vieta lo stesso driver due volte). LE DATE NELLA STRADA: l'etichetta del Dijkstra tiene il
+giorno raggiunto accanto a costo e spesa, perché una strada più corta che arriva tardi non deve
+scartare quella più cara che arriva in tempo (prova apposta); il primo ritiro non viene dopo lo
+«spedisci entro» dell'ordine (impegno, non scadenza, ma proporre un ritiro dopo vorrebbe dire un
+ordine in ritardo già in partenza); il ponte rifiuta una strada che arriva dopo il primo ritiro
+datato davanti. IL GIORNO SALTATO: nella ronda un salto datato non ancora col pacco, a giorno di
+ritiro passato, cade come un «no» (cauzione indietro) e la strada si rifà; lo sanno il driver e,
+a pacco non partito, chi vende. LE ORE della tratta partono dalla mezzanotte del giorno di
+consegna. SU NOSTR: kind 30770 con `d` «viaggio-…», un tag `tappa` [comune, giorno] per città e
+la scadenza NIP-40 alla mezzanotte dopo l'ultima tappa (il client la chiede a /api/brum/comuni
+insieme ai comuni scritti come il server, perché la firma deve tornare). Un viaggio conta come
+una tratta nel tetto. Scartati: i giorni della settimana dentro la ricerca (cambierebbe le
+tratte di tutti), un'ora del passaggio (non chiesta), più date per tappa. TESTI APPROVATI quelli
+del file; nati nel codice senza un ok esplicito: il toast «🗓 Viaggio pubblicato» e la data
+nelle righe dell'anteprima e nell'incarico («🗓 21 dic → 22 dic», solo date). PROVATO: collaudo
+brum (sezione «viaggi», 38 prove nuove) 269/0, 17 controprove rosse (estensione senza giorno,
+inizio senza entro, etichetta senza giorno, ritiri di ieri, ronda, date fuori ordine, ore dalla
+presa, tratta del viaggio tolta da sola, tetto, tappe firmate, scadenza, pagina, piazza,
+proposta, ordine, viaggio finito); in Chromium il foglio, la firma con l'account e la pubblicazione
+dal telefono finto (toast e card). NON PROVATO: il ponte coi giorni (nessuna prova lo tocca),
+niente dal vivo.

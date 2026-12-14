@@ -6223,6 +6223,11 @@
     border-radius:14px;background:var(--bg);border:1px solid var(--line)}
   .sicu .brum-passo input{width:56px;border:0;background:none;box-shadow:none;color:inherit;text-align:right;
     font-family:'Baloo 2',system-ui,sans-serif;font-weight:800;font-size:24px;padding:0}
+  .brum-viaggio-tappa{display:grid;grid-template-columns:1fr 140px 34px;gap:6px;align-items:end}
+  .brum-viaggio-tappa .gc-campo{margin:0}
+  .brum-viaggio-tappa input{width:100%;box-sizing:border-box;font:inherit;padding:12px 10px;border-radius:14px;
+    border:1px solid var(--line);background:var(--bg);color:inherit}
+  .brum-viaggio-tappa .brum-x{position:static;width:34px;height:44px;border-radius:12px}
   .brum-altro summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--muted);padding:4px 0}
   .brum-altro[open] summary{margin-bottom:8px}
   .brum-tappe{display:flex;align-items:center;padding:30px 12px 24px}
@@ -154080,22 +154085,22 @@ function brumScegliMisura(id, b){
   if (el(id)) el(id).value = b.dataset.m;
 }
 
-function brumCentLetti(){
-  const v = parseInt(String(el('brumCent')?.value || '').replace(/\D/g, ''), 10);
+function brumCentLetti(id){
+  const v = parseInt(String(el(id || 'brumCent')?.value || '').replace(/\D/g, ''), 10);
   return v >= 0 && v <= 100 ? v : BRUM_CENTESIMI_KM;
 }
 
-function brumPassoCent(d){
-  const i = el('brumCent');
+function brumPassoCent(d, id){
+  const i = el(id || 'brumCent');
   if (!i) return;
-  i.value = Math.min(100, Math.max(0, brumCentLetti() + d));
-  brumNotaCent();
+  i.value = Math.min(100, Math.max(0, brumCentLetti(id) + d));
+  brumNotaCent(id);
 }
 
-function brumNotaCent(){
-  const n = el('brumCentNota');
+function brumNotaCent(id){
+  const n = el((id || 'brumCent') + 'Nota');
   if (!n) return;
-  const c = brumCentLetti();
+  const c = brumCentLetti(id);
   n.textContent = c === 0
     ? 'Con 0 ti proponiamo tutti i pacchi che passano di lì.'
     : `Ti proponiamo solo i pacchi che ti pagano almeno questo: con ${c} ${c === 1 ? 'centesimo' : 'centesimi'}, 100 km ti fanno almeno ${c} €.`;
@@ -154135,6 +154140,12 @@ function brumDisegna(){
       ${brumRottaHTML(t.da, t.a)}
       <div class="brum-chips"><span>${t.km} km</span><span>${esc(t.giorni.length ? t.giorni.join(', ') : 'tutti i giorni')}</span><span>${BRUM_MISURE_ICONA[t.misura] || ''} ${esc((BRUM_MISURE_TESTO[t.misura] || t.misura).split(' (')[0])}</span><span>min. ${+t.centesimi_km} cent/km</span>${t.cauzione_max_sats ? `<span>fino a ${fmt(+t.cauzione_max_sats)} sats</span>` : ''}</div></div>`).join('')
     : `<p class="hint">Non hai ancora una tratta.</p>`;
+  for (const v of st.viaggi || [])
+    h += `<div class="brum-card">
+      <b>🗓 ${v.tappe.map(t => esc(brumCitta(t.comune))).join(' → ')} · ${esc(v.giorni)}</b>
+      <div class="brum-chips">${v.tappe.map(t => `<span>${esc(brumCitta(t.comune))} ${esc(t.breve)}</span>`).join('')}</div>
+      <p class="hint">Finisce da solo il giorno dopo l'ultima tappa</p>
+      <button type="button" class="btn piano" onclick="brumTogliViaggio(${v.id}, this)">🗑 Togli il viaggio</button></div>`;
   const g = st.guida || {ok: true};
   if (!g.ok)
     h += `<div class="brum-avviso">🔒 ${esc(brumGuidaTesto(g))}</div>`;
@@ -154143,6 +154154,9 @@ function brumDisegna(){
     if (!aperto)
       h += `<button type="button" class="btn orange" onclick="brumApriModulo(this)">➕ Aggiungi una tratta</button>`;
     h += brumModuloTrattaHTML(aperto);
+    h += `<button type="button" class="btn ghost" onclick="brumApriViaggio(this)">🗓 Fai un viaggio in certe date?</button>
+      <p class="hint">Metti le città che tocchi e il giorno in cui passi: ti proponiamo solo i pacchi che arrivano in tempo.</p>
+      ${brumModuloViaggioHTML()}`;
   }
   box.innerHTML = h;
   for (const i of st.incarichi)
@@ -154155,7 +154169,7 @@ function brumDisegna(){
    apre il foglietto della risposta: fino a dove, e il minimo al km. */
 function brumRichiestaHTML(r, puo){
   const foto = r.foto ? `<img src="${esc(r.foto)}" alt="" loading="lazy">` : `<span class="brum-foto-vuota">${BRUM_MISURE_ICONA[r.misura] || '📦'}</span>`;
-  let h = `<div class="brum-card"><div class="brum-testa"><span class="brum-stato">${r.vicino_km != null ? `a ${fmt(+r.vicino_km)} km dalle tue tratte` : 'Cerca un driver'}</span>
+  let h = `<div class="brum-card"><div class="brum-testa"><span class="brum-stato${r.viaggio_giorno ? ' ok' : ''}">${r.viaggio_giorno ? `🗓 Sul tuo viaggio · ${esc(r.viaggio_giorno)}` : r.vicino_km != null ? `a ${fmt(+r.vicino_km)} km dalle tue tratte` : 'Cerca un driver'}</span>
       <span class="brum-guadagno">+${fmt(+r.ricompensa_sats)}<small>sats</small></span></div>
     <div class="brum-chiede">${foto}<div>${brumRottaHTML(r.da, r.verso)}
       <div class="brum-chips">${+r.km ? `<span>~${fmt(+r.km)} km</span>` : ''}<span>${BRUM_MISURE_ICONA[r.misura] || ''} ${esc((BRUM_MISURE_TESTO[r.misura] || r.misura).split(' (')[0])}</span>${r.categoria ? `<span>${esc(r.categoria)}</span>` : ''}<span>🔒 cauzione fino a ${fmt(+r.cauzione_max_sats)} sats</span></div></div></div>`;
@@ -154216,6 +154230,88 @@ function brumModuloTrattaHTML(aperto){
     <button type="button" class="btn orange" onclick="brumAggiungiTratta(this)">Aggiungi la tratta</button></div>`;
 }
 
+/* «🗓 IL MIO VIAGGIO» (14 dic 2026, richiesta di Andrea): da 2 a 6
+   città in ordine, ognuna col suo giorno. Si firma come una tratta
+   (kind 30770) con un tag «tappa» per città e la scadenza NIP-40. */
+function brumModuloViaggioHTML(){
+  return `<div class="brum-card brum-modulo" id="brumViaggio" style="display:none">
+    <div class="brum-testa"><b>🗓 Il mio viaggio</b></div>
+    <div id="brumTappe"></div>
+    <button type="button" class="btn ghost" id="brumTappaPiu" onclick="brumTappaPiu()">＋ Aggiungi una tappa</button>
+    <div class="gc-campo">Che pacchi porti${brumMisureHTML('brumMisuraV')}</div>
+    <div class="gc-campo">Il tuo minimo al km
+      <div class="brum-passo"><button type="button" onclick="brumPassoCent(-1, 'brumCentV')" aria-label="Meno">−</button>
+        <label><input id="brumCentV" inputmode="numeric" value="${BRUM_CENTESIMI_KM}" oninput="brumNotaCent('brumCentV')" aria-label="Centesimi al km">cent/km</label>
+        <button type="button" onclick="brumPassoCent(1, 'brumCentV')" aria-label="Più">+</button></div></div>
+    <p class="hint" id="brumCentVNota">Ti proponiamo solo i pacchi che ti pagano almeno questo: con 3 centesimi, 100 km ti fanno almeno 3 €.</p>
+    <details class="brum-altro"><summary>Altre opzioni</summary>
+      <label class="gc-campo">Valore massimo che porti (sats, facoltativo)<input id="brumCauzV" inputmode="numeric" placeholder="es. 200000"></label></details>
+    <p class="hint">Per ogni pacco metti una cauzione pari al suo valore: ti torna, con la tua parte, quando lo consegni.</p>
+    <button type="button" class="btn orange" onclick="brumAggiungiViaggio(this)">✍️ Firma e pubblica il viaggio</button></div>`;
+}
+
+/* le tappe scritte finora, per ridisegnarle senza perderle */
+function brumTappeScritte(){
+  return [...document.querySelectorAll('#brumTappe .brum-viaggio-tappa')].map(r => ({
+    comune: r.querySelector('[data-c]').value, giorno: r.querySelector('[data-g]').value}));
+}
+
+function brumDisegnaTappe(tappe){
+  const box = el('brumTappe');
+  if (!box) return;
+  const max = +(brumStato?.viaggio_tappe || 6);
+  box.innerHTML = tappe.map((t, k) => `<div class="brum-viaggio-tappa">
+    <label class="gc-campo">${k === 0 ? 'Tappa 1 · partenza' : 'Tappa ' + (k + 1)}<input data-c placeholder="Comune" aria-label="Comune" autocomplete="off" value="${esc(t.comune)}"></label>
+    <label class="gc-campo">Giorno<input data-g type="date" aria-label="Giorno" value="${esc(t.giorno)}"></label>
+    ${tappe.length > 2 ? `<button type="button" class="brum-x" onclick="brumTappaVia(${k})" aria-label="Togli la tappa">✕</button>` : '<span></span>'}</div>`).join('');
+  const piu = el('brumTappaPiu');
+  if (piu) piu.style.display = tappe.length >= max ? 'none' : '';
+}
+
+function brumApriViaggio(b){
+  const m = el('brumViaggio');
+  if (!m) return;
+  m.style.display = '';
+  if (b) { b.nextElementSibling?.remove(); b.remove(); }
+  brumDisegnaTappe([{comune: '', giorno: ''}, {comune: '', giorno: ''}]);
+  m.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'});
+}
+
+function brumTappaPiu(){
+  const t = brumTappeScritte();
+  /* la tappa nuova parte dal giorno di quella prima: il più delle volte è lo stesso */
+  t.push({comune: '', giorno: t.length ? t[t.length - 1].giorno : ''});
+  brumDisegnaTappe(t);
+}
+
+function brumTappaVia(k){
+  const t = brumTappeScritte();
+  t.splice(k, 1);
+  brumDisegnaTappe(t);
+}
+
+function brumAggiungiViaggio(btn){
+  brumGesto(btn, async () => {
+    const scritte = brumTappeScritte().map(t => ({comune: t.comune.trim(), giorno: t.giorno}));
+    /* i comuni come li scrive il server e quando scade: la firma deve dire
+       lo stesso testo, quindi si chiede prima (e lì si controllano le date) */
+    const letto = await brumApi('/brum/comuni', {tappe: scritte});
+    const cent = el('brumCentV').value.trim() === '' ? BRUM_CENTESIMI_KM
+      : parseInt(el('brumCentV').value.replace(/\D/g, ''), 10);
+    if (!(cent >= 0 && cent <= 100)) throw new Error('Il minimo al km va da 0 a 100 centesimi');
+    const d = 'viaggio-' + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
+    const ev = await brumFirma(BRUM_KIND.tratta,
+      [['d', d], ...letto.tappe.map(([c, g]) => ['tappa', c, g]), ['cent_km', String(cent)], ['expiration', String(letto.scade)]]);
+    return brumApi('/brum/viaggi', {
+      tappe: scritte, evento: ev, misura: el('brumMisuraV').value, centesimi_km: cent,
+      cauzione_max_sats: parseInt(el('brumCauzV').value.replace(/\D/g, ''), 10) || 0});
+  }, async () => { toast('🗓 Viaggio pubblicato'); await renderBrum(); });
+}
+
+function brumTogliViaggio(id, btn){
+  brumGesto(btn, () => brumApi(`/brum/viaggi/${id}/togli`, {}), renderBrum);
+}
+
 function brumIncaricoHTML(i){
   const chi = p => p ? `<b>${esc(p.nome || 'qualcuno')}</b>${p.username ? ' (@' + esc(p.username) + ')' : ''}` : '';
   const dove = p => p ? (p.punto ? `${esc(p.punto.nome)}, ${esc(p.punto.indirizzo)} (${esc(p.dove)})` : esc(p.dove)) : '';
@@ -154231,7 +154327,7 @@ function brumIncaricoHTML(i){
   if (i.tipo === 'punto')
     h += `<p class="hint">📍 Il pacco si posa da te (${esc(i.punto?.nome || 'il tuo punto')}): lo prendi e lo consegni con la tua firma.</p>`;
   else
-    h += `<div class="brum-chips"><span>${i.km} km</span><span>🔒 cauzione ${fmt(+i.cauzione_sats)} sats</span></div>
+    h += `<div class="brum-chips"><span>${i.km} km</span>${i.giorno_da ? `<span>🗓 ${esc(i.giorno_da)} → ${esc(i.giorno_a)}</span>` : ''}<span>🔒 cauzione ${fmt(+i.cauzione_sats)} sats</span></div>
       ${['proposto', 'accettato'].includes(i.stato) ? '<p class="hint">La cauzione ti torna alla consegna, con la tua parte.</p>' : ''}`;
   if (i.stato === 'proposto')
     h += `<div class="brum-tasti"><button type="button" class="btn orange" onclick="brumAccetta(${i.id}, this)">✅ Accetto</button>
@@ -154457,6 +154553,8 @@ function brumOrdineHTML(o, v){
   if (o.role === 'seller') {
     if (p.stato === 'cerca')
       h += `<p class="hint">Aspettiamo che i driver confermino: ti avvisiamo quando puoi consegnare il pacco.</p>`;
+    if (p.ritiro_giorno && ['cerca', 'partenza'].includes(p.stato))
+      h += `<p class="hint">🗓 Passano a prenderlo ${esc(p.ritiro_giorno)}</p>`;
     if (p.stato === 'fermo' && p.su_nostr)
       h += `<p class="hint">📣 L'abbiamo chiesta su Nostr: se un driver si offre, ti avvisiamo quando puoi consegnare il pacco.</p>`;
     if (p.stato === 'partenza' && p.prossimo)
@@ -154494,7 +154592,7 @@ function brumCercaStrada(oid, btn){
       return;
     }
     box.innerHTML = `${brumTappeHTML(r.strada)}
-      <div class="brum-righe">${r.strada.map(s => `<div><span>${esc(brumCitta(s.da))} → ${esc(brumCitta(s.a))} <small>${s.km} km</small></span><b>${fmt(+s.quota_sats)} sats</b></div>`).join('')}</div>
+      <div class="brum-righe">${r.strada.map(s => `<div><span>${esc(brumCitta(s.da))} → ${esc(brumCitta(s.a))} <small>${s.km} km${s.giorno_da ? ` · 🗓 ${esc(s.giorno_da)}` : ''}</small></span><b>${fmt(+s.quota_sats)} sats</b></div>`).join('')}</div>
       <p class="hint">Ogni driver mette una cauzione di ${fmt(+r.cauzione_sats)} sats, il valore del pacco. Il pacco parte quando tutti hanno confermato.</p>
       <button type="button" class="btn orange" onclick="brumScegliStrada(${oid}, this)">✅ Spedisci così</button>`;
   });

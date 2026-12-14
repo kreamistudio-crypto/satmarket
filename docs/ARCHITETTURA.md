@@ -41764,6 +41764,20 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   strada si ricalcola e chi compra e' avvisato una volta
   (`avvisato_compratore`). Il link all'articolo (pagina e naddr NIP-99,
   `_brum_articolo`, `brum_naddr`) lo legge solo il driver dal sì in poi.
+· VIAGGI A DATE FISSE (14 dic 2026, sera): `brum_viaggi` tiene il
+  viaggio (tappe [comune, giorno], `ultimo_giorno`, `d` «viaggio-…»);
+  `brum_nuovo_viaggio` ne fa una riga di `brum_tratte` per ogni coppia di
+  tappe in ordine, con `viaggio_id`, `giorno_da` e `giorno_a` (YYYY-MM-DD
+  di Roma, `brum_oggi`). `brum_trova_strada` porta il giorno raggiunto
+  nell'etichetta del Dijkstra (con costo e spesa): un ritiro datato non
+  viene prima, il primo non dopo `entro` (`brum_entro_giorno`, lo
+  «spedisci entro»), e `dal_giorno` riparte da dove sta il pacco. Le
+  tratte di sempre non hanno giorno. `_brum_tratte_vive` salta i ritiri
+  di ieri; la ronda (`_brum_giorni_passati`) spegne i viaggi finiti e fa
+  cadere come un «no» i salti il cui giorno e' passato senza pacco. Le
+  ore della tratta partono dalla mezzanotte del giorno di consegna
+  (`brum_ricevo`). Un viaggio occupa un posto in BRUM_MAX_TRATTE
+  (`_brum_quante_tratte`); le sue tratte non si tolgono una alla volta.
 · PUNTI DI PASSAGGIO COL SI' (14 dic 2026, dalla revisione): un Punto in
   mezzo alla strada (`_brum_hub`) nasce 'proposto' come un driver, il
   titolare ha le ore di risposta per dire sì (`brum_accetta`: garantito

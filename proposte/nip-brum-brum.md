@@ -37,6 +37,24 @@ pacco porta un'etichetta col codice del protocollo, non di un corriere.
 Giorni, misure e cauzione massima possono stare in altri tag
 (`["giorni","lun,gio"]`, `["misura","medio"]`, `["cauzione_max","200000"]`).
 
+**Il viaggio a date fisse** (14 dic 2026) e' lo stesso kind, per chi non
+fa sempre la stessa strada ma ogni tanto un viaggio lungo in certi giorni:
+
+```
+{"kind": 30770, "pubkey": <driver>, "content": "",
+ "tags": [["d", "viaggio-<16 esadecimali a caso>"],
+          ["tappa", "Trento (TN)", "2026-12-20"],
+          ["tappa", "Bologna (BO)", "2026-12-21"],
+          ["tappa", "Roma (RM)", "2026-12-22"],
+          ["cent_km", "3"], ["expiration", "<mezzanotte del giorno dopo l'ultima tappa>"]]}
+```
+Da 2 a 6 tappe, in ordine, coi giorni di calendario (Europe/Rome) che non
+scendono. Il viaggio vale per OGNI coppia di tappe in ordine (Trento →
+Roma senza passaggi a meta'), e un ritiro datato entra in una strada solo
+il giorno stesso o dopo l'ultima consegna datata prima di lui; il primo
+ritiro non viene dopo il giorno entro cui chi vende deve spedire. La
+scadenza NIP-40 lo toglie dai relay da sola.
+
 ### 2. Etichetta — kind 30771 (sostituibile, di chi coordina la strada)
 
 ```
