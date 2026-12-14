@@ -41436,7 +41436,7 @@ dietro (`#view-esplora.sz-dietro`); arrivato il foglio, la scritta
 «Barattolo» del titolo diventa il nome di brand della sezione:
 B&Barattolo e Li₿rattolo per lettere che entrano ed escono (`.sz-mf`,
 `.pre`/`.via`), ₿enzina, ₿ottega e Gift₿ox a SLOT MACHINE (`szSlot`:
-un rullo per lettera, larghezze misurate da `szMisuraSlot`). «‹ Market» la fa
+un rullo per lettera, larghezze misurate da `szMisuraSlot`). «⌄ Market» la fa
 scendere e passa da `navIndietro`: la vista e' una vista vera, con la
 sua entry nella cronologia (`navVista` ne scrive la chiave, `navRendiVista`
 la riapre dallo stato in memoria) e il posto nella lista (`LISTE_RITORNO`).

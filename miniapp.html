@@ -2654,7 +2654,8 @@
   .sz-su{position:absolute;top:0;left:0;right:0;z-index:5;height:0}
   .sz-torna{position:absolute;top:calc(10px + var(--tg-safe-top,0px));left:12px;height:34px;padding:0 13px;display:flex;align-items:center;
     border-radius:999px;background:rgba(20,14,8,.66);
-    color:#fff;font:800 14px/1 'Nunito',sans-serif;border:1px solid rgba(255,255,255,.25);cursor:pointer}
+    color:#fff;font:800 14px/1 'Nunito',sans-serif;border:1px solid rgba(255,255,255,.25);cursor:pointer;gap:6px}
+  .sz-torna svg{flex:none}
   .sz-condividi{position:absolute;top:calc(10px + var(--tg-safe-top,0px));right:12px;width:34px;height:34px;padding:0;display:flex;
     align-items:center;justify-content:center;border-radius:50%;background:rgba(20,14,8,.66);color:#fff;
     border:1px solid rgba(255,255,255,.25);cursor:pointer}
@@ -21688,9 +21689,10 @@ document.getElementById('cartello')?.remove();</script>
        qui le immagini sono le card. -->
   <!-- ============ VISTA: UNA SEZIONE (13 dic 2026) ============
        B&B, Libri, Motori, Lavoro e Gift card: la pagina la disegna
-       renderSezione(), il «‹ Market» la fa scendere -->
+       renderSezione(), il «⌄ Market» la fa scendere (la freccia in giu',
+       scelta di Andrea del 14 dic 2026: la pagina scende, non va a sinistra) -->
   <div class="view" id="view-sezione">
-    <div class="sz-su"><button type="button" class="sz-torna" onclick="tornaDaSezione()">‹ Market</button><button type="button" class="sz-condividi" onclick="condividiSezione()" aria-label="Condividi la sezione"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button></div>
+    <div class="sz-su"><button type="button" class="sz-torna" onclick="tornaDaSezione()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Market</span></button><button type="button" class="sz-condividi" onclick="condividiSezione()" aria-label="Condividi la sezione"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button></div>
     <div id="sezPagina" class="sz-pagina"></div>
   </div>
 
