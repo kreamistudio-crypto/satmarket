@@ -6186,6 +6186,13 @@
   .brum-x{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;border-radius:50%;
     border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-size:13px;line-height:1;cursor:pointer}
   .brum-card.tratta{padding-right:48px}
+  .brum-chiede{display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:start}
+  .brum-chiede>img,.brum-chiede>.brum-foto-vuota{width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--bg);
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:28px}
+  .brum-chiede>div{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .brum-porto{display:flex;flex-direction:column;gap:10px}
+  .brum-porto input{width:100%;box-sizing:border-box;font:inherit;padding:12px 14px;border-radius:14px;
+    border:1px solid var(--line);background:var(--bg);color:inherit}
   .brum-tasti{display:flex;gap:8px;flex-wrap:wrap}
   .brum-tasti .btn{flex:1 1 0;min-width:120px;margin:0}
   .brum-card>.btn{margin:0}
@@ -101463,7 +101470,7 @@ const NIP46_GRAZIA_MS = 2500;
 /* ...PIU' ₿RUM ₿RUM (14 dic 2026, «la chiave e' l'account»): chi entra
    con Nostr firma col suo profilo la tratta (30770), i passaggi di mano
    (7770) e il ritiro (7771). Una sessione di prima li chiede al momento. */
-const NIP46_PERMESSI = 'sign_event:22242,sign_event:30402,sign_event:30078,sign_event:5,sign_event:10050,sign_event:30770,sign_event:7770,sign_event:7771,nip44_encrypt,nip44_decrypt';
+const NIP46_PERMESSI = 'sign_event:22242,sign_event:30402,sign_event:30078,sign_event:5,sign_event:10050,sign_event:30770,sign_event:7770,sign_event:7771,sign_event:7773,nip44_encrypt,nip44_decrypt';
 
 /* I TEMPI DELL'UMANO (10 ott 2026, dal campo: due utenti in due giorni
    fuori dalla porta, uno col bunker e uno con Clave su iPhone). Dall'altra
@@ -153635,7 +153642,7 @@ function aspettaChiusuraInvitoP2P(){
    dello script non partiva piu' (visto nelle schermate del cantiere). */
 let brumStato = null, brumOrdineVista = null;
 let brumSemeCache = null;             // {conto, sk}: solo in memoria
-const BRUM_KIND = {tratta: 30770, passaggio: 7770, ritiro: 7771};
+const BRUM_KIND = {tratta: 30770, passaggio: 7770, ritiro: 7771, offerta: 7773};
 const BRUM_MISURE_TESTO = {piccolo: 'Piccolo (busta, scatola da scarpe)',
                            medio: 'Medio (sta in uno zaino)',
                            grande: 'Grande (serve il bagagliaio)'};
@@ -153805,6 +153812,10 @@ function brumDisegna(){
     h += `<div class="brum-avviso">⚡ Scrivi il tuo <b>indirizzo Lightning</b> nel Profilo: lì arrivano la tua parte e le cauzioni, da sole.</div>`;
   if (st.incarichi.length)
     h += `<div class="brum-tit">📦 I tuoi pacchi<small>${st.incarichi.length}</small></div>` + st.incarichi.map(brumIncaricoHTML).join('');
+  const rich = st.richieste || [], puo = !!st.chiave && (st.guida || {ok: true}).ok;
+  if (rich.length)
+    h += `<div class="brum-tit">📣 Pacchi che cercano un passaggio<small>${rich.length}</small></div>`
+      + rich.map(r => brumRichiestaHTML(r, puo)).join('');
   h += `<div class="brum-tit">🛣 Le tue tratte${st.tratte.length ? `<small>${st.tratte.length}</small>` : ''}</div>`;
   h += st.tratte.length ? st.tratte.map(t => `<div class="brum-card tratta">
       <button type="button" class="brum-x" onclick="brumTogli(${t.id}, this)" title="Togli la tratta" aria-label="Togli la tratta">✕</button>
@@ -153824,6 +153835,51 @@ function brumDisegna(){
   for (const i of st.incarichi)
     if (i.stato === 'accettato' && i.cauzione_fattura)
       disegnaQr(el('brumQr' + i.id), i.cauzione_fattura.toUpperCase(), 'Alphanumeric');
+}
+
+/* «CERCO CHI LO PORTA» (14 dic 2026): una richiesta aperta come sta su
+   Nostr (in piazza l'arrivo e' solo la provincia). «🙋 Lo porto io»
+   apre il foglietto della risposta: fino a dove, e il minimo al km. */
+function brumRichiestaHTML(r, puo){
+  const foto = r.foto ? `<img src="${esc(r.foto)}" alt="" loading="lazy">` : `<span class="brum-foto-vuota">${BRUM_MISURE_ICONA[r.misura] || '📦'}</span>`;
+  let h = `<div class="brum-card"><div class="brum-testa"><span class="brum-stato">${r.vicino_km != null ? `a ${fmt(+r.vicino_km)} km dalle tue tratte` : 'Cerca un driver'}</span>
+      <span class="brum-guadagno">+${fmt(+r.ricompensa_sats)}<small>sats</small></span></div>
+    <div class="brum-chiede">${foto}<div>${brumRottaHTML(r.da, r.verso)}
+      <div class="brum-chips"><span>~${fmt(+r.km)} km</span><span>${BRUM_MISURE_ICONA[r.misura] || ''} ${esc((BRUM_MISURE_TESTO[r.misura] || r.misura).split(' (')[0])}</span>${r.categoria ? `<span>${esc(r.categoria)}</span>` : ''}<span>🔒 cauzione ${fmt(+r.cauzione_sats)} sats</span></div></div></div>`;
+  if (r.offerto)
+    h += `<p class="hint">🙋 Ti sei offerto. Se la strada torna, la proposta ti arriva in «I tuoi pacchi».</p>`;
+  else if (puo)
+    h += `<button type="button" class="btn orange" onclick="brumApriPorto('${esc(r.d)}', this)">🙋 Lo porto io</button>
+      <div class="brum-porto" id="brumPorto${esc(r.d)}" style="display:none">
+        <label class="gc-campo">Fino a<input id="brumFino${esc(r.d)}" placeholder="vuoto = fino all'arrivo" autocomplete="off"></label>
+        <label class="gc-campo">Il tuo minimo al km (cent/km)<input id="brumCentR${esc(r.d)}" inputmode="numeric" value="${BRUM_CENTESIMI_KM}"></label>
+        <p class="hint">Dove arriva di preciso lo vedi quando ti proponiamo il salto. Il resto è come sempre: accetti, metti la cauzione e lo porti firmando.</p>
+        <button type="button" class="btn orange" onclick="brumLoPorto('${esc(r.d)}', this)">✍️ Firma e offriti</button></div>`;
+  return h + '</div>';
+}
+
+function brumApriPorto(d, b){
+  const f = el('brumPorto' + d);
+  if (f) f.style.display = '';
+  if (b) b.remove();
+}
+
+function brumLoPorto(d, btn){
+  const r = (brumStato?.richieste || []).find(x => x.d === d);
+  if (!r) return;
+  brumGesto(btn, async () => {
+    const scritto = (el('brumFino' + d)?.value || '').trim();
+    const cent = parseInt(String(el('brumCentR' + d)?.value || '').replace(/\D/g, ''), 10);
+    if (!(cent >= 0 && cent <= 100)) throw new Error('Il minimo al km va da 0 a 100 centesimi');
+    /* il comune come lo scrive il server: la firma deve dire lo stesso testo */
+    const fino = scritto ? (await brumApi('/brum/comuni', {da: scritto, a: scritto})).da : '';
+    const ev = await brumFirma(BRUM_KIND.offerta,
+      [['a', r.a], ['da', r.da], ['fino', fino || 'arrivo'], ['cent_km', String(cent)]], '🙋 Lo porto io');
+    return brumApi(`/brum/richieste/${d}/porto`, {fino, centesimi_km: cent, evento: ev});
+  }, async res => {
+    toast(res.trovata ? '🙋 Fatto: la proposta è in «I tuoi pacchi»' : '🙋 Ti sei offerto: ti avvisiamo se la strada torna', 4500);
+    await renderBrum();
+  });
 }
 
 function brumModuloTrattaHTML(aperto){
@@ -153857,6 +153913,8 @@ function brumIncaricoHTML(i){
   let h = `<div class="brum-card"><div class="brum-testa"><span class="brum-stato${ok}">${STATI[i.stato] || esc(i.stato)}</span>
     ${i.tipo === 'punto' ? '' : `<span class="brum-guadagno">+${fmt(+i.quota_sats)}<small>sats</small></span>`}</div>
     ${brumRottaHTML(i.da, i.a)}`;
+  if (i.articolo)
+    h += `<p class="hint">📦 Porti: <a href="#" onclick="openDetail(${+i.articolo.id});return false">${esc(i.articolo.titolo)}</a></p>`;
   if (i.tipo === 'punto')
     h += `<p class="hint">📍 Il pacco si posa da te (${esc(i.punto?.nome || 'il tuo punto')}): lo prendi e lo consegni con la tua firma.</p>`;
   else
@@ -154082,10 +154140,12 @@ function brumOrdineHTML(o, v){
   let h = `<div class="brum-card"><div class="brum-testa"><b>🚗 ₿rum ₿rum</b>
     <span class="brum-stato${ok}">${esc(BRUM_STATI_PACCO[p.stato] || p.stato)}</span></div>
     ${brumTappeHTML(p.salti)}
-    <div class="brum-cartellino"><span>🏷</span><b>${esc(p.codice)}</b><small>${p.km_tot} km</small></div>`;
+    <div class="brum-cartellino"><span>🏷</span><b>${esc(p.codice)}</b>${+p.km_tot ? `<small>${p.km_tot} km</small>` : ''}</div>`;
   if (o.role === 'seller') {
     if (p.stato === 'cerca')
       h += `<p class="hint">Aspettiamo che i driver confermino: ti avvisiamo quando puoi consegnare il pacco.</p>`;
+    if (p.stato === 'fermo')
+      h += `<p class="hint">📣 L'abbiamo chiesta su Nostr: se un driver si offre, ti avvisiamo quando puoi consegnare il pacco.</p>`;
     if (p.stato === 'partenza' && p.prossimo)
       h += `<p class="hint">Stampa l'etichetta, attaccala al pacco e consegnalo a <b>${esc(p.prossimo.nome || 'chi lo porta')}</b>${p.prossimo.username ? ' (@' + esc(p.prossimo.username) + ')' : ''} a ${esc(p.prossimo.dove)}.</p>
         <div class="brum-tasti"><button type="button" class="btn ghost" onclick="brumEtichetta()">🖨 Etichetta</button>
@@ -154113,9 +154173,11 @@ function brumCercaStrada(oid, btn){
     const box = el('brumStrada');
     if (!box) return;
     if (!r.strada) {
-      box.innerHTML = r.troppo_bassa
+      box.innerHTML = (r.troppo_bassa
         ? `<p class="hint">Da ${esc(r.da)} a ${esc(r.a)} i driver ci sono, ma la spedizione pagata è troppo bassa per i loro minimi al km. Spedisci con un corriere.</p>`
-        : `<p class="hint">Da ${esc(r.da)} a ${esc(r.a)} per adesso non passa nessun driver. Puoi riprovare più tardi o spedire con un corriere.</p>`;
+        : `<p class="hint">Da ${esc(r.da)} a ${esc(r.a)} per adesso non passa nessun driver. Puoi riprovare più tardi o spedire con un corriere.</p>`)
+        + `<p class="hint">Oppure lo chiediamo su Nostr: chi passa di lì può offrirsi di portarlo. In pubblico si vedono solo il tuo comune, la provincia d'arrivo, la categoria e la foto.</p>
+          <button type="button" class="btn ghost" onclick="brumScegliStrada(${oid}, this, true)">📣 Chiedilo su Nostr</button>`;
       return;
     }
     box.innerHTML = `${brumTappeHTML(r.strada)}
@@ -154125,12 +154187,13 @@ function brumCercaStrada(oid, btn){
   });
 }
 
-function brumScegliStrada(oid, btn){
+function brumScegliStrada(oid, btn, chiedi){
   const o = currentOrder;   /* l'ordine del gesto, preso al tocco */
   brumGesto(btn, () => brumApi(`/orders/${oid}/brum/strada`, {
-    parto_da: el('brumParto')?.value.trim() || '', misura: el('brumMisuraO')?.value || 'medio', crea: true}),
+    parto_da: el('brumParto')?.value.trim() || '', misura: el('brumMisuraO')?.value || 'medio', crea: true, chiedi: !!chiedi}),
     async r => {
-      toast(r.stato === 'fermo' ? 'Per adesso non c\'è una strada' : '🚗 Abbiamo chiesto ai driver', 4000);
+      toast(chiedi && r.stato === 'fermo' ? '📣 L\'abbiamo chiesto su Nostr'
+        : r.stato === 'fermo' ? 'Per adesso non c\'è una strada' : '🚗 Abbiamo chiesto ai driver', 4000);
       if (o) await brumCaricaOrdine(o);
     });
 }

@@ -1483,12 +1483,313 @@ def fusione():
     con.close()
 
 
+# --- «CERCO CHI LO PORTA» su Nostr (14 dic 2026) ----------------------
+class _ChiaveCasa:
+    """La chiave di Barattolo nel collaudo, senza coincurve: firma con
+    `schnorr_puro`, come i driver."""
+    def __init__(self, sk):
+        self.sk = sk
+
+    def sign_schnorr(self, msg):
+        import schnorr_puro
+        return schnorr_puro.firma(self.sk, msg)
+
+
+def _ordine_napoli():
+    con = SRV.db()
+    for tg, nome, xp in ((310, "Vende2", 200), (311, "Compra2", 200),
+                         (313, "Nuovo", 0)):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                    "registrato, ln_address, xp, vendite_ok) "
+                    "VALUES(?,?,?,1,?,?,?)",
+                    (tg, nome, nome.lower(), f"{nome.lower()}@wallet.test",
+                     xp, 5 if xp else 0))
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+        "spedizione_sats,foto,nostr_event_id) VALUES(310,'Il nome della rosa',"
+        "'desc',100000,'Libri','Trento (TN)','attivo',1,'spedizione',1,"
+        "'sats','buono',5000,'[\"rosa1.jpg\"]','e1')")
+    aid = cur.lastrowid
+    ind = SRV._cifra_contenuto(json.dumps({
+        "nome": "Gennaro Esposito", "via": "Via Napoli 9", "cap": "80078",
+        "citta": "Pozzuoli", "provincia": "NA", "telefono": "333",
+        "note": ""}))
+    adesso = int(time.time())
+    cur = con.execute(
+        "INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, "
+        "prezzo_sats, stato, payment_hash, consegna_scelta, spedizione_sats, "
+        "protezione_sats, cassaforte, indirizzo, via_punto, punto_barattolo, "
+        "creato, aggiornato) VALUES(?,311,310,105000,'locked',?,"
+        "'spedizione',5000,0,'nodo',?,0,'',?,?)",
+        (aid, f"hn{aid}", ind, adesso, adesso))
+    oid = cur.lastrowid
+    con.commit()
+    con.close()
+    return oid, aid
+
+
+def _offerta(tg, a_ref, fino="", cent=3, d=None, firma_fino=None, **k):
+    come(tg)
+    pacco = riga("SELECT * FROM brum_pacchi WHERE ordine_id=?", RICH["oid"])
+    fino_c = SRV.comune_da_zona(fino) if fino else ""
+    ev = firma(tg, SRV.KIND_BRUM_OFFERTA,
+               [["a", a_ref], ["da", pacco["da_comune"]],
+                ["fino", firma_fino or fino_c or "arrivo"],
+                ["cent_km", str(cent)]], "🙋 Lo porto io")
+    return (d or RICH["d"]), {"fino": fino, "centesimi_km": cent,
+                              "evento": ev, **k}
+
+
+RICH = {}
+
+
+def richiesta():
+    """«Cerco chi lo porta» su Nostr e «Lo porto io»"""
+    import schnorr_puro
+    sk_casa = hashlib.sha256(b"brum-casa-collaudo").digest()
+    pub_casa = schnorr_puro.pubblica(sk_casa).hex()
+    prima_nostr = SRV._NOSTR
+    SRV._NOSTR = (_ChiaveCasa(sk_casa), pub_casa)
+    USCITI = []
+    vera_pubblica = RICH["vera_pubblica"] = SRV._brum_pubblica
+    SRV._brum_pubblica = lambda ev, pubblico=False: USCITI.append((ev, pubblico))
+    SRV._cambio_cache["valori"]["eur"] = 0.0
+    try:
+        _richiesta(pub_casa, USCITI)
+    finally:
+        SRV._NOSTR = prima_nostr
+        SRV._brum_pubblica = vera_pubblica
+
+
+def _richiesta(pub_casa, USCITI):
+    # i giudici puri
+    prova("la provincia: «Pozzuoli (NA)» → «provincia di Napoli (NA)»",
+          "provincia di Napoli (NA)", SRV.brum_provincia("Pozzuoli (NA)"))
+    prova("senza sigla nessuna provincia (mai il comune al suo posto)", "",
+          SRV.brum_provincia("Pozzuoli"))
+    prova("gli stati in piazza",
+          ["aperta", "trovata", "trovata", "in_viaggio", "in_viaggio",
+           "consegnata", "chiusa", "chiusa"],
+          [SRV.brum_richiesta_stato(x) for x in (
+              "fermo", "cerca", "partenza", "in_viaggio", "pronto",
+              "ritirato", "annullato", "perso")])
+    prova("il d della richiesta non e' l'impronta dell'etichetta", True,
+          SRV.brum_richiesta_d("BRUM-AAAA-BBBB")
+          != SRV.brum_hash("BRUM-AAAA-BBBB")[:32])
+    n = SRV.brum_naddr(30402, pub_casa, "barattolo-7")
+    prova("la naddr si rilegge uguale",
+          {"identificatore": "barattolo-7", "pubkey": pub_casa,
+           "kind": 30402, "relays": []}, SRV.decodifica_naddr(n))
+
+    # i pacchi delle sezioni di prima, nati senza la chiave di casa
+    con = SRV.db()
+    SRV._brum_richieste_in_pari(con)
+    con.commit()
+    con.close()
+    # dove va: la richiesta anche ai relay pubblici, il resto in casa
+    presi = []
+
+    async def spedisci(ev, relays=None):
+        presi.append(list(relays or []))
+
+    async def giro():
+        vero = SRV._spedisci_ai_relay
+        SRV._spedisci_ai_relay = spedisci
+        try:
+            RICH["vera_pubblica"]({"kind": 1}, pubblico=True)
+            RICH["vera_pubblica"]({"kind": 1})
+            await asyncio.sleep(0.01)
+        finally:
+            SRV._spedisci_ai_relay = vero
+    asyncio.run(giro())
+    prova("la richiesta va a tutti i relay degli annunci, il resto solo al "
+          "nostro (che qui manca: niente)",
+          [list(SRV.RELAYS_VERIFICA)] + ([SRV._brum_relay()]
+                                         if SRV._brum_relay() else []), presi)
+    prova("...e sono davvero due liste diverse", True,
+          len(SRV.RELAYS_VERIFICA) > len(SRV._brum_relay()))
+    oid, aid = _ordine_napoli()
+    RICH["oid"] = oid
+    come(310)
+    r = esegui(SRV.brum_strada, oid, None, corpo={"parto_da": "Trento"})
+    prova("Trento → Pozzuoli: nessun driver passa", None, r["strada"])
+    r = esegui(SRV.brum_strada, oid, None,
+               corpo={"parto_da": "Trento", "crea": True})
+    prova("crea senza «chiedi»: niente pacco, come prima", None,
+          riga("SELECT id FROM brum_pacchi WHERE ordine_id=?", oid))
+    DETTI.clear()
+    USCITI.clear()
+    r = esegui(SRV.brum_strada, oid, None,
+               corpo={"parto_da": "Trento", "crea": True, "chiedi": True})
+    pacco = riga("SELECT * FROM brum_pacchi WHERE ordine_id=?", oid)
+    prova("«📣 Chiedilo su Nostr»: nasce il pacco fermo", ("fermo", "fermo"),
+          (r["stato"], pacco and pacco["stato"]))
+    prova("chi vende non riceve «non c'è una strada» (l'ha appena chiesto)",
+          0, sum(1 for chi, t in DETTI if chi == 310))
+    ric = [e for e, pubblico in USCITI
+           if e.get("kind") == SRV.KIND_BRUM_RICHIESTA]
+    prova("la richiesta esce subito, e sui relay pubblici", (1, True),
+          (len(ric), any(p for e, p in USCITI
+                         if e.get("kind") == SRV.KIND_BRUM_RICHIESTA)))
+    ev = ric[0] if ric else {}
+    tag = {t[0]: t[1:] for t in ev.get("tags", [])}
+    prova("firmata da Barattolo, firma buona", (pub_casa, True),
+          (ev.get("pubkey"), SRV._x_firma_valida(ev) if ev else False))
+    prova("in piazza: da, provincia, misura, ricompensa, cauzione, stato",
+          (["Trento (TN)"], ["provincia di Napoli (NA)"], ["medio"],
+           ["5000", "sats"], ["100000", "sats"], ["aperta"]),
+          (tag.get("da"), tag.get("verso"), tag.get("misura"),
+           tag.get("ricompensa"), tag.get("cauzione"), tag.get("stato")))
+    prova("...la categoria, la foto e la data entro cui partire",
+          (["Libri"], True, True),
+          (tag.get("categoria"), str((tag.get("image") or [""])[0])
+           .endswith("/foto/rosa1.jpg"), int((tag.get("entro") or [0])[0]) > 0))
+    tutto = json.dumps(ev, ensure_ascii=False)
+    prova("MAI il comune d'arrivo, chi compra, chi vende o il titolo",
+          [False] * 6, [x in tutto for x in (
+              "Pozzuoli", "Gennaro", "Compra2", "Vende2", "nome della rosa",
+              "/annuncio/")])
+    RICH["d"] = tag["d"][0]
+    a_ref = f"{SRV.KIND_BRUM_RICHIESTA}:{pub_casa}:{RICH['d']}"
+
+    # la pagina del driver
+    come(301)
+    st = esegui(SRV.brum_stato)
+    mie = [x for x in st["richieste"] if x["d"] == RICH["d"]]
+    prova("il driver la vede, con l'indirizzo per rispondere",
+          (1, a_ref, "provincia di Napoli (NA)"),
+          (len(mie), mie[0]["a"] if mie else "", mie[0]["verso"] if mie else ""))
+    prova("...e nemmeno lui legge il comune d'arrivo", False,
+          "Pozzuoli" in json.dumps(st["richieste"], ensure_ascii=False))
+    for tg in (310, 311):
+        come(tg)
+        prova(f"{tg} (chi vende/compra) non la vede fra le richieste", 0,
+              sum(1 for x in esegui(SRV.brum_stato)["richieste"]
+                  if x["d"] == RICH["d"]))
+
+    # i no
+    come(301)
+    prova("un d storto: no", 400,
+          rifiuto(SRV.brum_lo_porto, "zz", None, corpo={})[0])
+    d, c = _offerta(313, a_ref)
+    prova("sotto il livello 3: no", 403,
+          rifiuto(SRV.brum_lo_porto, d, None, corpo=c)[0])
+    d, c = _offerta(311, a_ref)
+    prova("chi compra non lo porta", 400,
+          rifiuto(SRV.brum_lo_porto, d, None, corpo=c)[0])
+    d, c = _offerta(301, a_ref.replace(RICH["d"], "0" * 32))
+    prova("firma per un'altra richiesta: no", 400,
+          rifiuto(SRV.brum_lo_porto, d, None, corpo=c)[0])
+    d, c = _offerta(301, a_ref, firma_fino="Roma (RM)")
+    prova("firma per un altro arrivo: no", 400,
+          rifiuto(SRV.brum_lo_porto, d, None, corpo=c)[0])
+    SRV._cambio_cache["valori"]["eur"] = 100_000.0
+    SRV._cambio_cache["quando"] = time.time()
+    d, c = _offerta(301, a_ref, cent=100)
+    prova("un minimo al km sopra la ricompensa: no, e il perche'",
+          (400, True), (lambda e: (e[0], "ricompensa" in e[1]))(
+              rifiuto(SRV.brum_lo_porto, d, None, corpo=c)))
+    SRV._cambio_cache["valori"]["eur"] = 0.0
+    prova("nessun no ha lasciato tratte", 0,
+          riga("SELECT COUNT(*) AS n FROM brum_tratte WHERE pacco_id=?",
+               pacco["id"])["n"])
+
+    # «Lo porto io» fino all'arrivo
+    DETTI.clear()
+    USCITI.clear()
+    d, c = _offerta(301, a_ref)
+    r = esegui(SRV.brum_lo_porto, d, None, corpo=c)
+    s = riga("SELECT * FROM brum_salti WHERE pacco_id=? AND stato='proposto'",
+             pacco["id"])
+    prova("fino all'arrivo: la strada c'e', al driver la proposta",
+          (True, 301, "Pozzuoli (NA)", "cerca"),
+          (r["trovata"], s and s["driver_id"], s and s["a_comune"],
+           riga("SELECT stato FROM brum_pacchi WHERE id=?",
+                pacco["id"])["stato"]))
+    prova("...la sua parte e' tutta la ricompensa", 5000, s and s["quota_sats"])
+    prova("...la risposta 7773 va al nostro relay, la richiesta in piazza "
+          "dice «trovata»",
+          ([False], ["trovata"]),
+          ([p for e, p in USCITI if e.get("kind") == SRV.KIND_BRUM_OFFERTA],
+           [next((t[1] for t in e["tags"] if t[0] == "stato"), "")
+            for e, p in USCITI if e.get("kind") == SRV.KIND_BRUM_RICHIESTA]))
+    come(301)
+    st = esegui(SRV.brum_stato)
+    prova("l'offerta non e' fra le sue tratte", 1, len(st["tratte"]))
+    con = SRV.db()
+    prova("la tratta dell'offerta non serve agli altri pacchi", 0,
+          sum(1 for t in SRV._brum_tratte_vive(con, "medio", 0, set())
+              if t["pacco_id"]))
+    prova("rimettere in pari due volte non ripubblica", [],
+          SRV._brum_richieste_in_pari(con))
+    con.close()
+    inc = next(i for i in st["incarichi"] if i["id"] == s["id"])
+    prova("prima del sì il driver non sa cosa porta", None, inc.get("articolo"))
+    esegui(SRV.brum_accetta, s["id"])
+    inc = next(i for i in esegui(SRV.brum_stato)["incarichi"]
+               if i["id"] == s["id"])
+    prova("dopo il sì lo sa: l'articolo, solo a lui", aid,
+          (inc.get("articolo") or {}).get("id"))
+
+    # il no del driver: la richiesta torna aperta e chi vende lo sa
+    DETTI.clear()
+    USCITI.clear()
+    esegui(SRV.brum_rifiuta, s["id"])
+    con = SRV.db()
+    ev = SRV._brum_richieste_in_pari(con)
+    con.commit()
+    con.close()
+    prova("dopo il no: pacco fermo, richiesta di nuovo aperta",
+          ("fermo", ["aperta"]),
+          (riga("SELECT stato FROM brum_pacchi WHERE id=?",
+                pacco["id"])["stato"],
+           [next(t[1] for t in e["tags"] if t[0] == "stato") for e in ev]))
+    prova("chi vende e' avvisato che l'abbiamo chiesta su Nostr", 1,
+          sum(1 for chi, t in DETTI if chi == 310 and "su Nostr" in t))
+    d, c = _offerta(301, a_ref)
+    prova("chi ha detto di no non si riofre", 400,
+          rifiuto(SRV.brum_lo_porto, d, None, corpo=c)[0])
+
+    # un'offerta a meta' strada resta, e serve quando arriva il resto
+    DETTI.clear()
+    d, c = _offerta(302, a_ref, fino="Roma")
+    r = esegui(SRV.brum_lo_porto, d, None, corpo=c)
+    prova("fino a Roma: da sola non basta, il pacco resta fermo",
+          (False, "fermo"), (r["trovata"], riga(
+              "SELECT stato FROM brum_pacchi WHERE id=?", pacco["id"])["stato"]))
+    prova("...e chi vende non viene riavvisato", 0,
+          sum(1 for chi, t in DETTI if chi == 310))
+    _tratta(304, "Roma", "Pozzuoli")
+    d, c = _offerta(302, a_ref, fino="Roma")
+    r = esegui(SRV.brum_lo_porto, d, None, corpo=c)
+    prova("arriva chi fa Roma → Pozzuoli: due salti",
+          (True, [302, 304]), (r["trovata"], [x["driver_id"] for x in tutte(
+              "SELECT * FROM brum_salti WHERE pacco_id=? AND stato='proposto' "
+              "ORDER BY n", pacco["id"])]))
+    prova("una offerta per pacco: la nuova ha preso il posto della vecchia", 1,
+          riga("SELECT COUNT(*) AS n FROM brum_tratte WHERE tg_id=302 AND "
+               "pacco_id=? AND attiva=1", pacco["id"])["n"])
+
+    # l'ordine se ne va per un'altra strada: la richiesta si chiude
+    USCITI.clear()
+    con = SRV.db()
+    con.execute("UPDATE ordini SET stato='shipped' WHERE id=?", (oid,))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._brum_ronda())
+    chiusa = [e for e, p in USCITI if e.get("kind") == SRV.KIND_BRUM_RICHIESTA]
+    tag = {t[0]: t[1:] for t in (chiusa[0]["tags"] if chiusa else [])}
+    prova("ordine spedito col corriere: la richiesta dice «chiusa» e scade",
+          (["chiusa"], True), (tag.get("stato"), "expiration" in tag))
+
+
 def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
-              fusione, libro_mastro):
+              fusione, libro_mastro, richiesta):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

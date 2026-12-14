@@ -41724,6 +41724,31 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   nuova e l'accetta di un salto, e `_brum_tratte_vive` lascia fuori le
   tratte di chi non c'e' (anche quelle di prima). Chi compra, chi vende e
   i titolari dei Punti non c'entrano.
+· «CERCO CHI LO PORTA» SU NOSTR (14 dic 2026): ogni pacco ha una
+  richiesta kind 30772 sostituibile firmata da Barattolo (d =
+  sha256("brum-richiesta:"+codice)[:32], MAI l'impronta dell'etichetta),
+  che va anche ai relay pubblici degli annunci (`_brum_pubblica(ev,
+  pubblico=True)`; tutto il resto del protocollo resta al nostro relay).
+  In piazza: comune di partenza, arrivo come PROVINCIA (`brum_provincia`,
+  `PROVINCE_NOMI`), misura, km a spanne (arrotondati a 10), ricompensa,
+  cauzione, categoria, prima foto, «entro» (`spedire_entro`
+  dell'ordine). Stato (`brum_richiesta_stato`): fermo = aperta, cerca e
+  partenza = trovata, in viaggio, consegnata, chiusa (con «expiration»
+  NIP-40 a 7 giorni). La tiene in pari `_brum_richieste_in_pari`
+  (colonne `richiesta_d`, `richiesta_stato`): subito alla nascita e a
+  ogni «Lo porto io», e nella ronda. Chi vende, senza strada, la chiede
+  con `chiedi` su /brum/strada: nasce il pacco 'fermo' senza l'avviso
+  «non c'e' una strada». La pagina driver le elenca (`richieste` in
+  /brum/stato, le piu' vicine alle sue tratte, mai le proprie). «🙋 Lo
+  porto io» = kind 7773 del driver (a = 30772:<casa>:<d>, da, fino o
+  «arrivo», cent_km) su POST /api/brum/richieste/{d}/porto: diventa una
+  riga di `brum_tratte` con `pacco_id` (vale solo per quel pacco:
+  `_brum_tratte_vive(..., pacco_id)`, fuori da elenco e conto delle
+  tratte) e la strada si ricalcola; un'offerta per pacco, chi ha detto
+  no non si riofre, minimo sopra la ricompensa = 400. Il link
+  all'articolo (pagina e naddr NIP-99, `_brum_articolo`, `brum_naddr`)
+  lo legge solo il driver dal sì in poi: `articolo` nell'incarico e il
+  foglietto cifrato.
 · PACCO (`brum_pacchi`): uno vivo per ordine; codice BRUM-XXXX-XXXX
   (alfabeto senza 0/O/1/I), impronta pubblica sha256("brum:"+codice),
   premio = spedizione_sats, valore = articoli (la cauzione di ogni driver).

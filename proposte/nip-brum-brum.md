@@ -82,6 +82,36 @@ mostra una SFIDA di 6 segni, valida pochi minuti. Chi compra la firma:
 Chi controlla verifica che sha256(pubkey + ":" + sale) sia l'impronta
 dell'etichetta. E' il GESTO DI CHI COMPRA a dire «consegnato».
 
+### 6. Cerco chi lo porta — kind 30772 (sostituibile, di chi coordina)
+
+La richiesta pubblica di un pacco, anche sui relay di tutti:
+```
+{"kind": 30772, "pubkey": <chi coordina>,
+ "tags": [["d", sha256("brum-richiesta:" + CODICE)[:32]], ["t", "brum"],
+          ["da", "Trento (TN)"], ["verso", "provincia di Napoli (NA)"],
+          ["km", "650"], ["misura", "medio"],
+          ["ricompensa", "5000", "sats"], ["cauzione", "100000", "sats"],
+          ["stato", "aperta"], ["categoria", "Libri"], ["image", <url>],
+          ["entro", <unix>]],
+ "content": "📦 Cerco chi porta un pacco medio da … alla provincia di …"}
+```
+Il `d` NON e' l'impronta dell'etichetta: la richiesta non si lega ai
+passaggi firmati dai driver. L'arrivo e' solo la provincia, e il link
+all'articolo (NIP-99) lo legge solo chi accetta un salto. Lo stato
+(aperta, trovata, in_viaggio, consegnata, chiusa) si aggiorna sullo
+stesso evento; chiusa porta un `expiration` (NIP-40).
+
+### 7. Lo porto io — kind 7773 (del driver)
+
+```
+{"kind": 7773, "pubkey": <driver>,
+ "tags": [["a", "30772:<chi coordina>:<d>"], ["da", "Trento (TN)"],
+          ["fino", "Roma (RM)" | "arrivo"], ["cent_km", "3"]]}
+```
+Chi coordina la prende come una tratta che vale solo per quel pacco e
+ricalcola la strada; `fino` = «arrivo» vuol dire fino a destinazione,
+che il driver scopre quando riceve la proposta del salto.
+
 ## Le regole del gioco
 
 - **Ognuno la sua fee, poi parti per km.** Ogni driver scrive il suo
@@ -116,6 +146,7 @@ dell'etichetta. E' il GESTO DI CHI COMPRA a dire «consegnato».
   un deposito custodial: VEDE la strada intera. La cipolla vale fra i
   partecipanti, non verso il coordinatore.
 - Gli eventi vanno solo al relay del coordinatore finche' il NIP non e'
-  pubblico.
+  pubblico, tranne la richiesta 30772 (dal 14 dic 2026 anche ai relay
+  pubblici degli annunci).
 - Le distanze sono in linea d'aria fra comuni; i tempi sono per tratta
   (di serie 72 ore + 48 di grazia).

@@ -102107,3 +102107,73 @@ che manca, tratta 403, tratta di prima fuori dalle strade, al livello 3
 dentro, moderatore a livello 0 dentro, nessuna riga = fuori, proposta
 sotto il livello 403). Controprove rosse: tratte vive senza livello,
 moderatore senza eccezione, livello 2 che basta, accetta senza livello.
+
+## ₿rum ₿rum: «Cerco chi lo porta» su Nostr e «Lo porto io» (14 dic 2026, cantiere brum-scena; Andrea 14:25 Roma: «deve essere su Nostr la tratta, la ricompensa e il contenuto. Dove però il contenuto è anch'esso un articolo su Nostr idealmente»; piano approvato 14:38 «Sì, ok, così va bene»; card privacy «Provincia + link solo al driver»)
+
+COSA. Ogni pacco ₿rum e' anche una richiesta pubblica, kind 30772
+sostituibile firmata da Barattolo (chi tiene i soldi della spedizione e
+la garantisce), che va anche ai relay pubblici degli annunci: tutto il
+resto del protocollo resta al nostro relay. In piazza: comune di
+partenza, arrivo come PROVINCIA, misura, km a spanne (linea d'aria
+arrotondata a 10), ricompensa (la spedizione pagata), cauzione (il
+valore), categoria, prima foto, «entro» (il `spedire_entro`
+dell'ordine: nessun timer nuovo). Lo stato si aggiorna sullo stesso
+evento: aperta (pacco 'fermo') → trovata → in_viaggio → consegnata, o
+chiusa (con expiration NIP-40 a una settimana). Chi vende, quando «🔎
+Cerca la strada» non trova nessuno, puo' premere «📣 Chiedilo su
+Nostr»: nasce il pacco 'fermo' (senza l'avviso «non c'e' una strada»,
+l'ha appena chiesto). Un pacco che diventa fermo dopo un no ha l'avviso
+riscritto: «L'abbiamo chiesta su Nostr: se un driver si offre, ti
+avvisiamo quando puoi consegnare il pacco». I driver vedono le
+richieste aperte nella loro pagina («📣 Pacchi che cercano un
+passaggio», le piu' vicine alle loro tratte per prime, mai le proprie
+vendite o compere) e rispondono con «🙋 Lo porto io», kind 7773 firmato
+con l'account: fino a dove (vuoto = fino all'arrivo, che scoprono con la
+proposta) e il minimo al km. Il server la prende come una tratta che
+vale solo per quel pacco (`brum_tratte.pacco_id`) e ricalcola la strada
+come sempre: proposta, sì, cauzione, passaggi. Il contenuto (titolo,
+pagina e naddr NIP-99 dell'annuncio) lo legge solo chi ha accettato un
+salto: «📦 Porti: …» nell'incarico e nel foglietto cifrato.
+PERCHE'. La scelta di Andrea fra due: con il comune d'arrivo e il link
+all'annuncio in pubblico chiunque leggerebbe chi ha comprato cosa e
+dove (in un paese piccolo vuol dire riconoscerlo). Il `d` della
+richiesta non e' l'impronta dell'etichetta, che sta sui passaggi
+firmati dai driver: la richiesta non si lega a chi l'ha portato.
+SCARTATI. Una rotta GET a parte per le richieste (stanno dentro
+/brum/stato, una chiamata sola); una scadenza nuova per i pacchi fermi
+(si usa la data «spedisci entro» dell'ordine, e quando l'ordine esce da
+locked la ronda annulla il pacco e la richiesta dice «chiusa»); un
+avviso a chi vende a ogni offerta (gli arriva quello di sempre, quando
+la strada e' pronta).
+TESTI NUOVI da far approvare ad Andrea: «📣 Pacchi che cercano un
+passaggio», «a N km dalle tue tratte», «Cerca un driver», «🙋 Lo porto
+io», «Fino a» con «vuoto = fino all'arrivo», «Il tuo minimo al km
+(cent/km)», «Dove arriva di preciso lo vedi quando ti proponiamo il
+salto. Il resto è come sempre: accetti, metti la cauzione e lo porti
+firmando.», «✍️ Firma e offriti», «🙋 Ti sei offerto. Se la strada
+torna, la proposta ti arriva in «I tuoi pacchi».», i due toast,
+«📦 Porti: …», il riquadro e il tasto «📣 Chiedilo su Nostr», la riga
+del pacco fermo, l'avviso a chi vende riscritto, gli errori («Questo
+pacco non cerca più un passaggio», «Hai già detto di no a questo
+pacco», «Col tuo minimo al km chiedi più della ricompensa:
+abbassalo»), il testo dell'evento («📦 Cerco chi porta un pacco …»).
+PROVE: collaudo_brum_brum 213 verdi (sezione «richiesta»: provincia,
+stati, d, naddr che si rilegge, relay pubblici solo per la richiesta,
+pacco fermo con «chiedi» senza avviso, evento firmato coi tag giusti e
+SENZA comune d'arrivo/nomi/titolo/link, la pagina del driver, i no
+(d storto, livello, chi compra, firma per altra richiesta o altro
+arrivo, minimo sopra la ricompensa), l'offerta fino all'arrivo che fa
+la strada, l'offerta fuori dall'elenco delle tratte e dalle strade degli
+altri pacchi, in pari senza ripubblicare, l'articolo solo dopo il sì, il
+no che riapre la richiesta e avvisa chi vende, l'offerta a meta' che
+resta e serve quando arriva il resto, una offerta per pacco, la ronda
+che chiude). Controprove rosse (19): comune d'arrivo in piazza, chi vende
+che vede la sua, offerta per tutti i pacchi, articolo prima del sì,
+avviso fermo sempre, niente relay pubblici, ripubblica sempre, chi ha
+detto no che si riofre, «fino» non firmato, chi compra che lo porta,
+minimo non guardato, offerte fra le tratte, ronda senza richieste, link
+all'annuncio in piazza. Nel browser (server di prova): elenco, modulo,
+offerta firmata col seme dell'account, proposta, «Porti:», «Chiedilo su
+Nostr» e pacco fermo. NON PROVATO: il foglietto col link (serve
+coincurve per cifrarlo; la parte nuova e' solo testo), i relay pubblici
+veri, bunker ed estensione sul 7773.
