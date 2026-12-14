@@ -200789,7 +200789,9 @@ def prove_canale_admin():
           # (14 dic 2026, woo-plugin) uno negli errori: l'ordine che non
           # nasce sul sito del negozio dopo un giorno; uno nei riepiloghi:
           # /woo che da' o toglie la chiave del plugin
-          {"assistenza": 1, "dispute": 16, "dm": 1, "errori": 56,
+          # (14 dic 2026, seconda revisione woo) uno negli errori: il
+          # RIMBORSO che non arriva al sito dopo un giorno
+          {"assistenza": 1, "dispute": 16, "dm": 1, "errori": 57,
            "liquidita": 10, "moderazione": 42, "riepiloghi": 39}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -200895,7 +200897,8 @@ def prove_canale_admin():
           "che abilita o richiude un negozio degli ordini di gruppo; e del "
           "₿rum ₿rum il pacco perso, la parte di un driver che non esce e "
           "la riga ferma dopo i solleciti; dal 14 dic del plugin "
-          "WooCommerce l'ordine che non nasce sul sito e /woo)", 176,
+          "WooCommerce l'ordine che non nasce sul sito e /woo, e il suo "
+          "rimborso che non arriva)", 177,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -263667,6 +263670,11 @@ def prove_woo_plugin():
     prova("a leva spenta il giro non mette domande", (0, ""),
           (amb2["woo_domande_giro"](con2),
            con2.execute("SELECT domande FROM annunci").fetchone()[0]))
+    con2.execute("UPDATE annunci SET domande=?", (amb2["WOO_DOMANDE"],))
+    prova("...e toglie quelle che c'erano (niente domande obbligatorie per "
+          "un sito che non riceve)", (1, ""),
+          (amb2["woo_domande_giro"](con2),
+           con2.execute("SELECT domande FROM annunci").fetchone()[0]))
     prova("le domande del plugin le capisce woo_cliente",
           {"nome": "Ana", "cognome": "Rossi", "email": "ana@x.it"},
           amb["woo_cliente"]([{"d": q["t"], "r": r} for q, r in zip(
@@ -263684,6 +263692,9 @@ def prove_woo_plugin():
           amb["woo_domande_al_negozio"](con, a))
     prova("...il preventivo lo passa alla cassa", True,
           '"domande_al_negozio": al_negozio' in pezzo("preventivo_ordine"))
+    prova("la card nel Profilo dice che le domande le mette Barattolo",
+          (True, False), ("Barattolo li chiede da solo alla cassa" in _mini,
+                          "se li chiedi\n      nelle domande" in _mini))
     prova("...e la cassa lo scrive", True,
           "d.preventivo?.domande_al_negozio" in _mini
           and "vanno anche al sito del suo negozio" in _mini)
@@ -263696,15 +263707,37 @@ def prove_woo_plugin():
     prova("senza chiave il magazzino resta a chi vende", False,
           ps(con, 7, 1, "vendita"))
     chiave(con, amb)
-    prova("con la chiave la vendita la scala il plugin", True,
+    # (seconda revisione: la chiave sola non basta, il plugin puo' non
+    # essere mai stato installato)
+    prova("con la chiave ma il plugin mai sentito il magazzino resta a chi "
+          "vende", False, ps(con, 7, 1, "vendita"))
+    con.execute("UPDATE woo_plugin SET ultimo_ok=5, ultimo_errore='x'")
+    prova("...e anche con un errore dopo l'ultimo ok", False,
+          ps(con, 7, 1, "vendita"))
+    con.execute("UPDATE woo_plugin SET ultimo_errore=''")
+    prova("il plugin ha risposto bene: la vendita la scala il plugin", True,
           ps(con, 7, 1, "vendita"))
     prova("il rimborso lo rimette il plugin solo se l'ordine e' nato di la'",
           False, ps(con, 7, 1, "rimborso"))
     amb["woo_accoda"](con, 1, "ordine", ADESSO)
     gira(amb["woo_giro"](ADESSO))
-    prova("...e nato l'ordine, si'", True, ps(con, 7, 1, "rimborso"))
+    prova("...e nato l'ordine, senza rimborso in coda (disputa divisa) "
+          "no", False, ps(con, 7, 1, "rimborso"))
+    amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    prova("...col rimborso in coda si'", True, ps(con, 7, 1, "rimborso"))
+    con.execute("UPDATE woo_plugin SET ultimo_ok=0")
+    prova("...anche se il plugin dopo ha sbagliato (il rimborso lo rimette "
+          "lui, o lo dice l'avviso di resa)", True, ps(con, 7, 1, "rimborso"))
+    amb["woo_togli"](con, [7])
+    prova("plugin tolto: i pezzi li rimette chi vende, e lo legge", False,
+          ps(con, 7, 1, "rimborso"))
     prova("a leva spenta la vendita torna a chi vende", False,
           banco(leva=False)[1]["woo_plugin_scrive"](con, 7, 1, "vendita"))
+    prova("i due rimborsi accodano PRIMA del registro (che guarda la coda)",
+          [True, True],
+          [p.index('_woo = globals().get("woo_accoda")')
+           < p.index('registra_uscita_negozio(') for p in (
+               pezzo("_rimborsa_compratore"), pezzo("annulla_vendita"))])
     prova("il registro delle uscite chiede al plugin prima di dirlo a "
           "chi vende", True, 'globals().get("woo_plugin_scrive")'
           in pezzo("registra_uscita_negozio"))
@@ -263732,6 +263765,27 @@ def prove_woo_plugin():
           (con.execute("SELECT stato FROM woo_invii").fetchone()[0],
            any(t == 222 and "non risponde" in s
                for t, s in detto["notifiche"]), len(detto["admin"])))
+
+    # IL RIMBORSO CHE NON ARRIVA (seconda revisione): chi vende non deve
+    # leggere «consegna tu» su un ordine gia' rimborsato
+    con, amb, detto = banco()
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    detto["risposta"] = (500, {})
+    detto["notifiche"].clear()
+    con.execute("UPDATE woo_invii SET creato=? WHERE tipo='rimborso'",
+                (ADESSO - 24 * 3600,))
+    gira(amb["woo_giro"](ADESSO))
+    prova("rimborso arreso: chi vende legge di non consegnare e di chiudere "
+          "sul sito, mai «consegna tu»", (True, False),
+          (any(t == 222 and "non consegnare" in s and "Rimborsato" in s
+               for t, s in detto["notifiche"]),
+           any("consegna tu" in s for _, s in detto["notifiche"])))
+    prova("...e i moderatori leggono che e' il RIMBORSO", True,
+          any("RIMBORSO" in a for a in detto["admin"]))
 
     # IL RIMBORSO
     con, amb, detto = banco()
@@ -263897,6 +263951,23 @@ def prove_woo_plugin():
     amb["woo_accoda"](con, 1, "ordine", ADESSO)
     prova("controprova: col rimborso solo sui 'fatto' quello di un ordine "
           "in volo si perde", 0, amb["woo_accoda"](con, 1, "rimborso", ADESSO))
+    rotto = blocco.replace('elif arresa and i["tipo"] == "rimborso":',
+                           'elif arresa and False:')
+    prova("controprova: il blocco rotto e' davvero diverso (resa)", True,
+          rotto != blocco)
+    con, amb, detto = banco(rotto)
+    semina(con)
+    chiave(con, amb)
+    amb["woo_accoda"](con, 1, "ordine", ADESSO)
+    gira(amb["woo_giro"](ADESSO))
+    amb["woo_accoda"](con, 1, "rimborso", ADESSO)
+    detto["risposta"] = (500, {})
+    con.execute("UPDATE woo_invii SET creato=? WHERE tipo='rimborso'",
+                (ADESSO - 24 * 3600,))
+    gira(amb["woo_giro"](ADESSO))
+    prova("controprova: senza il ramo apposta chi vende leggerebbe «consegna "
+          "tu» su un ordine rimborsato", True,
+          any("consegna tu" in s for _, s in detto["notifiche"]))
     rotto = blocco.replace("WOO_RE_EMAIL.fullmatch(r)", "'@' in r")
     prova("controprova: con la sola chiocciola «mario@casa» passa",
           "mario@casa", banco(rotto)[1]["woo_cliente"](

@@ -121980,14 +121980,15 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                 # silenzio; se l'aveva gia' fatto, i pezzi vanno RIMESSI e
                 # glielo si dice. Stessa transazione dello stock, per la
                 # ragione del gemello in `_incassa_ordine`.
-                magazzino = registra_uscita_negozio(con, ordine_id, righe,
-                                                    "rimborso")
-                # ...e l'ordine nato sul WooCommerce col plugin si segna
+                # L'ordine nato sul WooCommerce col plugin si segna
                 # rimborsato (14 dic 2026): in coda, fail-open, la coda
                 # lo manda entro un minuto. MAI SU UNA DISPUTA DIVISA
                 # (`pezzi_v`, cura del 14 dic): una parte dei codici e'
                 # pagata a chi vende, e il plugin segna rimborsato
-                # l'ordine INTERO; quel conto lo sistema chi vende a mano
+                # l'ordine INTERO; quel conto lo sistema chi vende a mano.
+                # PRIMA DEL REGISTRO (seconda revisione): il registro
+                # tace sul magazzino solo se il rimborso e' in coda
+                # (`woo_plugin_scrive`)
                 _woo = globals().get("woo_accoda")
                 if _woo and not pezzi_v:
                     try:
@@ -121995,6 +121996,8 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                     except Exception as e:
                         print(f"⚠️ Ordine #{ordine_id}: rimborso al plugin "
                               f"WooCommerce non accodato: {e}")
+                magazzino = registra_uscita_negozio(con, ordine_id, righe,
+                                                    "rimborso")
             con.commit()
             titolo = html.escape(_titolo_ordine(righe)[:60])
             con.close()
@@ -127800,11 +127803,9 @@ async def annulla_vendita(ordine_id: int, req: Request,
         # il registro dei negozi collegati si rimette in pari SOLO sulle
         # righe tornate in vetrina: un pezzo dichiarato esaurito di la' non
         # c'e', e rimetterglielo nel conto sarebbe una bugia
-        registra_uscita_negozio(
-            con, ordine_id,
-            [r for r in righe if r["annuncio_id"] not in esauriti], "rimborso")
         # l'ordine nato sul WooCommerce col plugin si segna rimborsato (14
-        # dic 2026): in coda, fail-open
+        # dic 2026): in coda, fail-open. PRIMA del registro (seconda
+        # revisione): il registro guarda se il rimborso e' in coda
         _woo = globals().get("woo_accoda")
         if _woo:
             try:
@@ -127812,6 +127813,9 @@ async def annulla_vendita(ordine_id: int, req: Request,
             except Exception as e:
                 print(f"⚠️ Ordine #{ordine_id}: rimborso al plugin "
                       f"WooCommerce non accodato: {e}")
+        registra_uscita_negozio(
+            con, ordine_id,
+            [r for r in righe if r["annuncio_id"] not in esauriti], "rimborso")
         n_annulli = _conta_annulli_venditore(con, o["venditore_id"], adesso)
         con.commit()
         con.close()
@@ -178944,6 +178948,17 @@ def msg_woo_non_arriva(numero_ordine: int) -> str:
             f"e scala il pezzo dal magazzino del sito.")
 
 
+def msg_woo_rimborso_non_arriva(numero_ordine: int) -> str:
+    """A chi vende, dopo un giorno di tentativi sul RIMBORSO (seconda
+    revisione, 14 dic): l'ordine e' gia' rimborsato qui, quindi il testo
+    dell'ordine («consegna tu») sarebbe il consiglio sbagliato."""
+    return (f"⚠️ Non riesco a segnare come rimborsato l'ordine "
+            f"#{int(numero_ordine)} sul tuo negozio WooCommerce: il sito non "
+            f"risponde al plugin. Su Barattolo è già rimborsato a chi ha "
+            f"comprato: non consegnare niente. Sul sito segna tu "
+            f"l'ordine come «Rimborsato» e rimetti il pezzo a magazzino.")
+
+
 def woo_testo_consegna(numero: str) -> str:
     """Il «codice» che chi compra rivela: dove e' finito il biglietto.
     SENZA L'INDIRIZZO (cura del 14 dic, revisione della promozione): il
@@ -179329,6 +179344,18 @@ async def _woo_giro(adesso: int = None) -> int:
             await notifica_ordine(i["venditore"], i["ordine_id"],
                                   msg_woo_creato(numero, consegnato,
                                                  senza_email))
+        elif arresa and i["tipo"] == "rimborso":
+            # IL RIMBORSO CHE NON ARRIVA (seconda revisione, 14 dic): chi
+            # vende NON deve consegnare (i sats sono gia' tornati a chi ha
+            # comprato), deve chiudere l'ordine sul sito a mano
+            await notifica_ordine(i["venditore"], i["ordine_id"],
+                                  msg_woo_rimborso_non_arriva(i["ordine_id"]))
+            await notifica_admin(
+                f"🧩 Plugin WooCommerce: il RIMBORSO dell'ordine "
+                f"#{int(i['ordine_id'])} non è arrivato al negozio dopo un "
+                f"giorno di tentativi ({html.escape(errore)}). Su Barattolo "
+                f"è già rimborsato: sul sito l'ordine resta aperto finché "
+                f"chi vende non lo chiude.", argomento="errori")
         elif arresa:
             await notifica_ordine(i["venditore"], i["ordine_id"],
                                   msg_woo_non_arriva(i["ordine_id"]))
@@ -179388,7 +179415,12 @@ def woo_domande_giro(con) -> int:
     """Un giro su tutti i negozi col plugin: gli annunci nati dal sync
     nell'ultimo minuto prendono le domande. Torna le righe cambiate."""
     if not WOO_PLUGIN:
-        return 0
+        # A LEVA SPENTA LE DOMANDE SE NE VANNO (seconda revisione, 14
+        # dic): obbligatorie alla cassa per un sito che non ricevera'
+        # niente sarebbero un ostacolo senza scopo. Tornano alla
+        # riaccensione, al primo giro.
+        return con.execute("UPDATE annunci SET domande='' WHERE fonte='woo' "
+                           "AND domande=?", (WOO_DOMANDE,)).rowcount
     n = 0
     for w in con.execute("SELECT connettore_id FROM woo_plugin").fetchall():
         n += woo_domande_negozio(con, w["connettore_id"])
@@ -179411,20 +179443,28 @@ def woo_plugin_scrive(con, connettore_id: int, ordine_id: int,
     """Il magazzino di questo negozio lo tocca il PLUGIN (cura del 14
     dic): la vendita lo scala creando l'ordine, il rimborso lo rimette.
     Allora a chi vende non si dice di farlo a mano, se no lo scala due
-    volte. Vendita: il plugin c'e' ed e' acceso. Rimborso: l'ordine di
-    la' e' nato davvero (solo allora il plugin rimette i pezzi). La
-    riga del registro si scrive lo stesso: il sync la spegne quando
-    vede il magazzino del sito scendere, come per chi scala a mano."""
+    volte. Vendita: il plugin e' acceso, ha la chiave E HA GIA' RISPOSTO
+    BENE (`ultimo_ok`, nessun errore dopo: seconda revisione, 14 dic —
+    una chiave data a un sito che il plugin non l'ha mai installato non
+    scala niente). Rimborso: l'ordine di la' e' nato davvero, la chiave
+    c'e' ancora e il rimborso e' in coda (`woo_accoda` si chiama PRIMA
+    del registro): senza, come sulla disputa divisa o col plugin tolto,
+    nessuno rimette i pezzi e chi vende lo deve sapere. La riga del
+    registro si scrive lo stesso: il sync la spegne quando vede il
+    magazzino del sito muoversi, come per chi lo fa a mano."""
     if not _colonne_di(con, "woo_plugin"):
         return False
+    w = con.execute("SELECT ultimo_ok, ultimo_errore FROM woo_plugin "
+                    "WHERE connettore_id=?", (int(connettore_id),)).fetchone()
+    if not w:
+        return False
     if tipo == "vendita":
-        return bool(WOO_PLUGIN) and con.execute(
-            "SELECT 1 FROM woo_plugin WHERE connettore_id=?",
-            (int(connettore_id),)).fetchone() is not None
-    return con.execute(
-        "SELECT 1 FROM woo_invii WHERE ordine_id=? AND connettore_id=? "
-        "AND tipo=? AND stato='fatto'",
-        (int(ordine_id), int(connettore_id), "ordine")).fetchone() is not None
+        return bool(WOO_PLUGIN) and int(w["ultimo_ok"] or 0) > 0 \
+            and not (w["ultimo_errore"] or "")
+    righe = {r["tipo"]: r["stato"] for r in con.execute(
+        "SELECT tipo, stato FROM woo_invii WHERE ordine_id=? AND "
+        "connettore_id=?", (int(ordine_id), int(connettore_id))).fetchall()}
+    return righe.get("ordine") == "fatto" and righe.get("rimborso") == "coda"
 
 
 def woo_togli(con, connettori_ids) -> None:

@@ -102273,3 +102273,24 @@ PHP; sezioni vicine (registro dei connettori, annulli, preventivo,
 cassa). NON PROVATO: WordPress vero, FooEvents, WooCommerce che scala il
 magazzino su `update_status` (lo fa `wc_maybe_reduce_stock_levels`, letto
 dai documenti, non visto).
+
+## Il plugin WooCommerce, la seconda revisione (14 dic 2026, cantiere woo-cure2; revisione della promozione su 5ba40dee: prima della chiave a BitCare)
+Due difetti e tre dettagli. (1) UN RIMBORSO CHE NON ARRIVAVA AL SITO
+dopo un giorno passava dal ramo della resa dell'ORDINE: chi vende
+leggeva «Non riesco a creare l'ordine… consegna tu», cioe' il consiglio
+di consegnare a chi aveva gia' riavuto i sats. Ora il rimborso ha il suo
+avviso (`msg_woo_rimborso_non_arriva`: non consegnare, segna tu
+«Rimborsato» sul sito e rimetti il pezzo) e il suo per i moderatori.
+(2) «AGGIORNA IL MAGAZZINO» TACEVA COL SOLO POSSESSO DELLA CHIAVE, anche
+su un sito dove il plugin non e' mai stato installato: ora tace solo se
+il plugin ha gia' risposto bene (`ultimo_ok`) e non ha sbagliato dopo.
+Al rimborso tace solo se il rimborso e' davvero in coda (per questo
+`woo_accoda` ora si chiama PRIMA di `registra_uscita_negozio` nei due
+rimborsi): sulla disputa divisa e col plugin tolto (`/woo spento`) i
+pezzi li rimette chi vende, e lo legge. DETTAGLI: la card nel Profilo
+non dice piu' «se li chiedi nelle domande»; a leva `WOO_PLUGIN` spenta il
+giro toglie le domande del plugin (obbligatorie per un sito che non
+riceve sarebbero un ostacolo vuoto). PROVATO: `prove_woo_plugin` 112
+verdi con controprova del ramo della resa; registro dei connettori,
+annulli, dispute, canale admin (censimento errori 57, totale 177),
+collaudo_canale_admin.
