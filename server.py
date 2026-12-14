@@ -136694,6 +136694,31 @@ def _da_parte_annuncio(con, annuncio_id: int):
     return a
 
 
+def _da_parte_avviso_negozio(con, a, chi: int, pezzi: int) -> str:
+    """L'avviso a chi vende (14 dic 2026, richiesta di Andrea dopo la
+    prova: «ricevere una notifica quando qualcuno mette da parte, per
+    sapere quante tenerne via se arrivano ordini da altri canali»). Il
+    totale e' quello che legge la cassa (`da_parte_tenuti`): i pezzi da
+    tenere via adesso. `pezzi` = 0 vuol dire «Togli»."""
+    u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                    (chi,)).fetchone()
+    nome = html.escape((u["nome"] if u and u["nome"] else "Qualcuno")[:40])
+    titolo = html.escape((a["titolo"] or "?")[:60])
+    tot = da_parte_tenuti(con, a["id"])
+    if pezzi:
+        riga = (f"📌 {nome} ha messo da parte {pezzi} "
+                f"{'pezzo' if pezzi == 1 else 'pezzi'} di «{titolo}».")
+    else:
+        riga = (f"📌 {nome} ha tolto i pezzi che aveva messo da parte di "
+                f"«{titolo}».")
+    if tot == 1:
+        return riga + " In tutto su questo annuncio è messo da parte 1 pezzo."
+    if tot > 1:
+        return (riga + f" In tutto su questo annuncio sono messi da parte "
+                       f"{tot} pezzi.")
+    return riga + " Su questo annuncio non ci sono più pezzi messi da parte."
+
+
 @app.get("/api/listings/{annuncio_id}/da-parte")
 def da_parte_stato(annuncio_id: int, x_tg_init_data: str = Header(""),
                    barattolo_sessione: str = Cookie("")):
@@ -136762,25 +136787,42 @@ async def da_parte_prenota(annuncio_id: int, req: Request,
              adesso))
     con.commit()
     vista = _da_parte_vista(con, a, user["id"])
+    # l'avviso a chi vende, solo se il numero e' cambiato
+    avviso = (_da_parte_avviso_negozio(con, a, user["id"], quanti)
+              if not mia or int(mia["quantita"] or 0) != quanti else "")
     con.close()
+    if avviso:
+        try:
+            await notifica(a["venditore_id"], avviso)
+        except Exception as e:
+            print(f"⚠️ Avviso «messo da parte» saltato "
+                  f"({a['venditore_id']}): {e}")
     return vista
 
 
 @app.delete("/api/listings/{annuncio_id}/da-parte")
-def da_parte_togli(annuncio_id: int, x_tg_init_data: str = Header(""),
-                   barattolo_sessione: str = Cookie("")):
+async def da_parte_togli(annuncio_id: int, x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
     """«Togli»: i pezzi tornano liberi subito. Non lascia nessun segno,
-    nemmeno dopo la riapertura: liberarli prima e' un favore."""
+    nemmeno dopo la riapertura: liberarli prima e' un favore. Chi vende
+    lo sa dal bot, col totale aggiornato."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     a = _da_parte_annuncio(con, annuncio_id)
-    con.execute("UPDATE ferie_da_parte SET stato='tolta', aggiornato=? "
-                "WHERE annuncio_id=? AND compratore_id=? AND stato IN "
-                "('prenotata','da_pagare')",
-                (int(time.time()), annuncio_id, user["id"]))
+    cur = con.execute("UPDATE ferie_da_parte SET stato='tolta', aggiornato=? "
+                      "WHERE annuncio_id=? AND compratore_id=? AND stato IN "
+                      "('prenotata','da_pagare')",
+                      (int(time.time()), annuncio_id, user["id"]))
     con.commit()
     vista = _da_parte_vista(con, a, user["id"])
+    avviso = (_da_parte_avviso_negozio(con, a, user["id"], 0)
+              if cur.rowcount else "")
     con.close()
+    if avviso:
+        try:
+            await notifica(a["venditore_id"], avviso)
+        except Exception as e:
+            print(f"⚠️ Avviso «Togli» saltato ({a['venditore_id']}): {e}")
     return vista
 
 

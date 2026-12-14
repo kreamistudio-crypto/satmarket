@@ -543,6 +543,30 @@ def main():
            sql("SELECT COUNT(*) AS n FROM ferie_da_parte WHERE "
                "compratore_id=-77")[0]["n"]))
 
+    # ============ 12) L'AVVISO A CHI VENDE (14 dic 2026, Andrea) ============
+    print("\n[12. chi vende sa quanti pezzi tenere via]")
+    sql("UPDATE ferie_da_parte SET stato='tolta' WHERE stato IN "
+        "('prenotata','da_pagare')")
+    ferie(True)
+    av = annuncio("Barattolo di miele", quantita=5, quantita_max=5)
+    DETTO.clear()
+    chiedi(COMPRA, f"/api/listings/{av}/da-parte", {"quantita": 2})
+    chiedi(COMPRA, f"/api/listings/{av}/da-parte", {"quantita": 2})
+    chiedi(ADMIN, f"/api/listings/{av}/da-parte", {"quantita": 1})
+    chiedi(COMPRA, f"/api/listings/{av}/da-parte", metodo="DELETE")
+    chiedi(COMPRA, f"/api/listings/{av}/da-parte", metodo="DELETE")
+    chiedi(ADMIN, f"/api/listings/{av}/da-parte", metodo="DELETE")
+    prova("a ogni gesto un avviso col totale (niente doppioni)", [
+        "📌 U111 ha messo da parte 2 pezzi di «Barattolo di miele». In tutto "
+        "su questo annuncio sono messi da parte 2 pezzi.",
+        "📌 U999 ha messo da parte 1 pezzo di «Barattolo di miele». In tutto "
+        "su questo annuncio sono messi da parte 3 pezzi.",
+        "📌 U111 ha tolto i pezzi che aveva messo da parte di «Barattolo di "
+        "miele». In tutto su questo annuncio è messo da parte 1 pezzo.",
+        "📌 U999 ha tolto i pezzi che aveva messo da parte di «Barattolo di "
+        "miele». Su questo annuncio non ci sono più pezzi messi da parte."],
+        detto_a(VENDE))
+
     giro.close()
     print(f"\n{PASSATE} ok, {FALLITE} NO")
     return 1 if FALLITE else 0

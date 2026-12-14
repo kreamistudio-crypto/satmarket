@@ -101759,3 +101759,20 @@ loro whitelist `FILE_OG_SEZIONI` (prefisso «sezione-», nessuno slug di reparto
 il barattolo, mai un 404. Prove in prove_sezione_link (file, misure 1200×630, opache, sotto i
 600 KB di WhatsApp, testa e rotta); controprova: tolto il file del Gift₿ox la prova diventa rossa.
 Telegram tiene in cache le anteprime già viste: per rinfrescarle si manda il link a @WebpageBot.
+
+## «📌 Mettimelo da parte»: l'avviso a chi vende (14 dic 2026, richiesta di Andrea dopo la prova col profilo di prova)
+Andrea: «mi piacerebbe ricevere una notifica quando qualcuno mette da parte,
+in modo da sapere quante tenerne via in caso mi arrivino ordini anche da
+altri canali (fiat)». Cade la scelta del mattino «niente messaggio al
+venditore a ogni prenotazione». `_da_parte_avviso_negozio`: a ogni
+«Mettimelo da parte» (anche il ritocco, solo se il numero cambia) e a ogni
+«Togli» che toglie davvero qualcosa, il bot scrive a chi vende il nome di
+chi l'ha fatto e il TOTALE da tenere via su quell'annuncio, quello che
+legge la cassa (`da_parte_tenuti`). Testi approvati da Andrea 11:52 Roma
+(«ok»); per l'italiano la seconda frase cambia a 1 pezzo («è messo da
+parte 1 pezzo») e a zero («non ci sono più pezzi messi da parte»). Non
+scrive alla riapertura, alla scadenza, al «Libera» (lo fa lui) ne' quando
+la prenotazione decade: li' il numero sull'annuncio basta. La DELETE e'
+diventata async per l'avviso. PROVATO: collaudo_ferie_da_parte 62 verdi
+(scena 12), controprova rossa (avviso anche a numero invariato).
+
