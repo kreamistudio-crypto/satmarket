@@ -180546,7 +180546,7 @@ except ImportError:
 try:
     from config import WOO_CASSA_MAX_EURO
 except ImportError:
-    WOO_CASSA_MAX_EURO = 100
+    WOO_CASSA_MAX_EURO = 250    # scelta di Andrea (card del 14 dic 2026 sera)
 
 # i metodi in euro del salvadanaio (TWINT e' in franchi, le monete no)
 WOO_CASSA_METODI = ("SEPA Instant", "Satispay", "Revolut")

@@ -41980,7 +41980,7 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   chiave salvata davvero; i recapiti si vedono solo in 'attesa' e un
   ordine annullato e riaperto e' un 409.
 · SECONDA REVISIONE (14 dic sera): tetto per pagamento WOO_CASSA_MAX_EURO
-  (100 di serie, la cifra di Andrea) e WOO_CASSA_SCADUTI_ORA (3 scaduti da
+  (250 di serie, la cifra di Andrea) e WOO_CASSA_SCADUTI_ORA (3 scaduti da
   soli in un'ora per negozio = cassa ferma un'ora), in preventivo e crea;
   `woo_cassa_in_corso` (pagamenti non chiusi, garanzia compresa, + eventi
   in coda) ferma `/woo spento` E `scollega_connettore`, che mettono

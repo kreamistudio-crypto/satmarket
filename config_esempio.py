@@ -670,7 +670,7 @@ WOO_PLUGIN = True
 WOO_CASSA = True
 WOO_CASSA_SOLO_ADMIN = True
 WOO_CASSA_GARANZIA_GIORNI = 10
-WOO_CASSA_MAX_EURO = 100     # il massimo per un pagamento (scelta di Andrea)
+WOO_CASSA_MAX_EURO = 250     # il massimo per un pagamento (scelta di Andrea)
 # L'ABBONAMENTO A UN CANALE TELEGRAM (20 nov 2026): un annuncio digitale
 # a prezzo fisso diventa un mese d'ingresso a un canale privato. Chi paga
 # riceve un link valido solo per lui; i sats arrivano a chi vende quando

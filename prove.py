@@ -264572,6 +264572,8 @@ def prove_woo_cassa():
            chiama(amb, {"azione": "crea", "woo_ordine": "6001", "totale": "100.01"}
                   ).get("errore"),
            chiama(amb, {"azione": "preventivo", "totale": "100"}).get("disponibile")))
+    prova("il tetto di serie e' la cifra di Andrea, 250 euro (card del 14 dic)",
+          True, "    WOO_CASSA_MAX_EURO = 250 " in _SORGENTE)
     # GLI SCADUTI DI FILA: al terzo in un'ora la cassa del negozio si ferma
     con, amb, detto = banco()
     for n in range(3):
