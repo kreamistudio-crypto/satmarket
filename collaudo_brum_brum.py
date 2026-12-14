@@ -1170,6 +1170,85 @@ def quattro():
            riga("SELECT driver_id FROM brum_salti WHERE id=?", s1)["driver_id"]))
 
 
+def due():
+    """Le ultime due: il rimborso col pacco in viaggio e /brum"""
+    # il rimborso deciso col pacco in mano a un driver: al «perso» la
+    # cauzione resta ferma, non va da sola a chi vende
+    oid, p, sid = _in_viaggio("BRUM-RIMB-0222", driver=303)
+    asyncio.run(SRV._rimborsa_compratore(oid))
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE id=?",
+                (int(time.time()) - (SRV.BRUM_ORE_GRAZIA + 2) * 3600, sid))
+    con.commit()
+    con.close()
+    ADMIN.clear()
+    asyncio.run(SRV._brum_ronda())
+    prova("rimborso col pacco in viaggio, poi perso: la cauzione resta ferma",
+          ("perso", 0, True),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", sid)["stato"],
+           riga("SELECT cauz_rid FROM brum_salti WHERE id=?", sid)["cauz_rid"],
+           any(f"/brum {sid} venditore" in t for t in ADMIN)))
+    # /brum: chi non e' moderatore non lo vede; il moderatore elenca e decide
+    detti = []
+
+    async def bot_finto(metodo, dati=None, *a, **k):
+        detti.append((metodo, (dati or {}).get("chat_id"),
+                      (dati or {}).get("text", "")))
+        return {"ok": True}
+
+    vero_bot, vero_sc = SRV.bot_api, SRV._comando_sconosciuto
+
+    async def sconosciuto(chat):
+        detti.append(("sconosciuto", chat, ""))
+    SRV.bot_api, SRV._comando_sconosciuto = bot_finto, sconosciuto
+    try:
+        asyncio.run(SRV.comando_brum({"id": 303}, f"/brum {sid} driver"))
+        prova("/brum da chi non e' moderatore: comando sconosciuto, niente "
+              "soldi", (("sconosciuto", 303, ""), 0),
+              (detti[-1], riga("SELECT cauz_rid FROM brum_salti WHERE id=?",
+                               sid)["cauz_rid"]))
+        asyncio.run(SRV.comando_brum({"id": 999}, "/brum"))
+        prova("/brum elenca le cauzioni ferme", True,
+              f"#{sid}" in detti[-1][2])
+        asyncio.run(SRV.comando_brum({"id": 999}, f"/brum {sid} pippo"))
+        prova("...una parola che non e' venditore o driver: l'aiuto, niente "
+              "soldi", (True, 0), ("Per decidere" in detti[-1][2],
+                                  riga("SELECT cauz_rid FROM brum_salti WHERE "
+                                       "id=?", sid)["cauz_rid"]))
+        asyncio.run(SRV.comando_brum({"id": 999}, f"/brum {sid} driver"))
+        prova("/brum <salto> driver: la cauzione torna al driver",
+              (303, "brum_cauzione", 100000), tuple(riga(
+                  "SELECT tg_id, motivo, importo_sats FROM rimborsi_asta "
+                  "WHERE id=(SELECT cauz_rid FROM brum_salti WHERE id=?)",
+                  sid)))
+        asyncio.run(SRV.comando_brum({"id": 999}, f"/brum {sid} venditore"))
+        prova("...una volta sola: la seconda decisione non muove niente",
+              (True, 1), ("❌" in detti[-1][2], riga(
+                  "SELECT COUNT(*) AS n FROM rimborsi_asta WHERE motivo IN "
+                  "('brum_cauzione','brum_cauzione_persa') AND importo_sats="
+                  "100000 AND tg_id IN (222, 303) AND id>=(SELECT cauz_rid "
+                  "FROM brum_salti WHERE id=?)", sid)["n"]))
+        # l'altra decisione, su un altro perso
+        oid, p, sid2 = _in_viaggio("BRUM-RIMC-0222", driver=301)
+        con = SRV.db()
+        con.execute("UPDATE brum_salti SET stato='perso' WHERE id=?", (sid2,))
+        con.commit()
+        con.close()
+        asyncio.run(SRV.comando_brum({"id": 999}, f"/brum {sid2} venditore"))
+        prova("/brum <salto> venditore: la cauzione a chi vende",
+              (222, "brum_cauzione_persa", 100000), tuple(riga(
+                  "SELECT tg_id, motivo, importo_sats FROM rimborsi_asta "
+                  "WHERE id=(SELECT cauz_rid FROM brum_salti WHERE id=?)",
+                  sid2)))
+    finally:
+        SRV.bot_api, SRV._comando_sconosciuto = vero_bot, vero_sc
+    # la statistica del negozio e il sollecito tolgono la parte dei driver
+    import inspect
+    prova("il sollecito d'incasso legge la parte dei driver (netto_ordine "
+          "giusto)", True,
+          "brum_pagato_sats" in inspect.getsource(SRV.sollecita_incassi))
+
+
 def punto():
     """Il Punto di Barattolo con lo stesso protocollo"""
     SRV._PUNTI = None
@@ -1280,7 +1359,7 @@ def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, tratte, strada_e_cauzioni, il_no,
-              passaggi, ritiro, rilascio, ronda, revisione, punto, quattro,
+              passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")

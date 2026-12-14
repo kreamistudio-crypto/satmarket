@@ -101452,3 +101452,33 @@ gli annunci della sezione, titolo «Tutti gli annunci» (da approvare);
 dettaglio di un annuncio della ₿ottega tolta la riga «nome · Pronto a
 lavorare» sotto il titolo: il nome sta già nella card del venditore.
 Prove: le 8 sezioni delle sezioni 238/0; schermate dei due temi.
+
+LE ULTIME DUE (14 dic 2026, il coordinatore: «cura subito anche
+questi due»; nessun testo nuovo per gli utenti). 1) LE STATISTICHE DEL
+NEGOZIO: `numeri_negozio` contava nel «quanto hai incassato» anche la
+parte della spedizione uscita verso i driver ₿rum ₿rum (che
+`_sblocca_sats` toglie dal netto). Ora toglie `brum_pagato_sats`, e il
+banco di `prove_numeri_negozio` ha la colonna (la volta scorsa la cura
+era stata ritirata perche' il banco non l'aveva: si aggiunge al banco,
+come `spedizione_resa_sats`). Stesso difetto, stessa cura, nel SELECT di
+`sollecita_incassi`: `netto_ordine` leggeva 0 per la colonna assente e
+il promemoria diceva a chi vende una cifra in piu'. Il cruscotto dei
+guadagni (`_fonti_guadagni`) no: il «nostro» e' prezzo meno quel che
+esce dal deposito, e la parte dei driver esce lo stesso. 2) IL DRIVER
+ONESTO E IL RIMBORSO IN VIAGGIO: col rimborso deciso mentre il pacco era
+in mano a un driver, al «perso» `_brum_perso` dava subito la cauzione a
+chi vende — ma quel rimborso non aveva giudicato il driver (magari il
+pacco l'ha consegnato a mano). Ora la cauzione resta ferma anche li', e
+la decide un moderatore col comando nuovo `/brum` (solo admin, nei due
+ingressi dei comandi come `/gruppo`): `/brum` elenca le cauzioni ferme,
+`/brum <salto> venditore` o `driver` la muove, una volta sola (il CAS di
+`cauz_rid`); ai due scrive il pagamento coi testi di sempre
+(`_msg_brum`). L'avviso «pacco perso» ai moderatori ora porta i due
+comandi pronti. Strade scartate: rifiutare il rimborso con un pacco in
+mano (`_rimborsa_compratore` lo chiamano anche giri automatici, e un
+rifiuto li fermerebbe per sempre); rendere da sola la cauzione al
+driver (un driver disonesto si terrebbe pacco e cauzione). Collaudo ₿rum
+154 verdi (sezione «due»), `prove_numeri_negozio` 86. Controprove
+rosse: statistica e sollecito senza la parte dei driver, perso
+rimborsato che paga chi vende, /brum senza il controllo admin, /brum
+con una parola qualunque.

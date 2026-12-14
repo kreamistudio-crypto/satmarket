@@ -41711,6 +41711,11 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   cade, strada ridisegnata, BRUM_ORE_TRATTA in piu' a chi ha il pacco;
   punto o ritiro mancato → ore in piu' e moderatori. `_brum_avvisa_pronto`
   avvisa chi ha il pacco quando il prossimo e' garantito.
+· CAUZIONI FERME (14 dic): il «perso» tiene ferma la cauzione anche su
+  un ordine gia' rimborsato; la muove la decisione sull'ordine o il
+  comando admin `/brum` (`comando_brum`: elenco, `/brum <salto>
+  venditore|driver`, CAS di `cauz_rid`). Le statistiche del negozio
+  (`numeri_negozio`) e il sollecito d'incasso tolgono `brum_pagato_sats`.
 · CANCELLAZIONE: chiavi e tratte in CANCELLA_TOGLI, pacchi e salti in
   CANCELLA_ANONIMIZZA, un salto affidato o una cauzione ferma in
   `_impegni_cancellazione`.

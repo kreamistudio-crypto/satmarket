@@ -59126,7 +59126,9 @@ def prove_numeri_negozio():
                 "protezione_sats INTEGER DEFAULT 0, aggiornato INTEGER, "
                 "compratore_id INTEGER DEFAULT 0, "
                 # (12 dic 2026) la spedizione della consegna a mano
-                "spedizione_resa_sats INTEGER DEFAULT 0)")
+                "spedizione_resa_sats INTEGER DEFAULT 0, "
+                # (14 dic 2026) le parti pagate ai driver ₿rum ₿rum
+                "brum_pagato_sats INTEGER DEFAULT 0)")
     con.execute("CREATE TABLE payout_passi(id INTEGER PRIMARY KEY, "
                 "tabella TEXT, riga_id INTEGER, passo TEXT, quando INTEGER)")
 
@@ -59224,6 +59226,13 @@ def prove_numeri_negozio():
             amb["numeri_negozio"](con, v, ora))[1]["sats_30"],
            amb["netto_venditore"](4000)))
     amb["COMMISSIONE_PERCENTO"] = 0
+    # (14 dic 2026) la spedizione pagata ai driver ₿rum ₿rum non e' di
+    # chi vende: esce dal deposito verso di loro
+    con.execute("UPDATE ordini SET brum_pagato_sats=2500 WHERE id=1")
+    prova("...meno la parte gia' pagata ai driver ₿rum ₿rum", (7500, 13500),
+          tuple(amb["numeri_negozio"](con, v, ora)[k]
+                for k in ("sats_30", "sats_tot")))
+    con.execute("UPDATE ordini SET brum_pagato_sats=0 WHERE id=1")
     prova("le recensioni sono le colonne del profilo",
           (4.5, 3, 2), (d["rating"], d["n_feedback"], d["n_recensori"]))
     _pr = codice(pezzo("numeri_negozio"))
@@ -200858,7 +200867,9 @@ def prove_canale_admin():
                  # (11 dic 2026) e /digitale, i venditori fidati del digitale
                  "comando_digitale",
                  # (13 dic 2026) e /gruppo, i negozi degli ordini di gruppo
-                 "comando_gruppo"):
+                 "comando_gruppo",
+                 # (14 dic 2026) e /brum, le cauzioni ₿rum ₿rum ferme
+                 "comando_brum"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):

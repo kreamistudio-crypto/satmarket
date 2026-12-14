@@ -35270,6 +35270,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/subito": comando_subito,
           "/digitale": comando_digitale,
           "/gruppo": comando_gruppo,
+          "/brum": comando_brum,
           "/salvadanaio": comando_salvadanaio,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
@@ -35886,6 +35887,8 @@ async def gestisci_update(update: dict):
         return await comando_digitale(mittente, testo)
     if testo.split()[0] == "/gruppo":
         return await comando_gruppo(mittente, testo)
+    if testo.split()[0] == "/brum":
+        return await comando_brum(mittente, testo)
     if testo.split()[0] == "/salvadanaio":
         return await comando_salvadanaio(mittente, testo)
     if testo.split()[0] == "/avvisi":
@@ -44557,7 +44560,11 @@ def numeri_negozio(con, v, adesso: int | None = None) -> dict:
 
     righe = con.execute(
         "SELECT o.prezzo_sats, o.protezione_sats, "
-        "COALESCE(o.spedizione_resa_sats,0) AS sr, COALESCE((SELECT "
+        "COALESCE(o.spedizione_resa_sats,0) AS sr, "
+        # (14 dic 2026, dalla revisione della promozione) la parte della
+        # spedizione pagata ai driver ₿rum ₿rum: e' uscita verso di loro,
+        # non a chi vende (`_sblocca_sats` la toglie dal netto)
+        "COALESCE(o.brum_pagato_sats,0) AS bp, COALESCE((SELECT "
         "MAX(p.quando) FROM payout_passi p WHERE p.tabella='ordini' "
         "AND p.riga_id=o.id AND p.passo=?), o.aggiornato, 0) AS chiuso "
         "FROM ordini o WHERE o.venditore_id=? AND o.stato='released'",
@@ -44565,7 +44572,7 @@ def numeri_negozio(con, v, adesso: int | None = None) -> dict:
     dal30 = adesso - 30 * 86400
     netto = [(netto_venditore((r["prezzo_sats"] or 0)
                               - (r["protezione_sats"] or 0)
-                              - (r["sr"] or 0)),
+                              - (r["sr"] or 0)) - (r["bp"] or 0),
               int(r["chiuso"] or 0)) for r in righe]
     # GLI ACQUISTI: stessa chiusura, ma il TOTALE PAGATO, intero
     pagato = [(int(r["prezzo_sats"] or 0), int(r["chiuso"] or 0))
@@ -131664,7 +131671,10 @@ async def sollecita_incassi():
         "SELECT o.id, o.annuncio_id, o.venditore_id, o.prezzo_sats, "
         "o.protezione_sats, o.solleciti_incasso, a.titolo, "
         # (12 dic 2026) la spedizione tornata con la consegna a mano
-        "COALESCE(o.spedizione_resa_sats,0) AS spedizione_resa_sats "
+        "COALESCE(o.spedizione_resa_sats,0) AS spedizione_resa_sats, "
+        # (14 dic 2026) ...e le parti gia' pagate ai driver ₿rum ₿rum:
+        # senza, `netto_ordine` diceva a chi vende una cifra in piu'
+        "COALESCE(o.brum_pagato_sats,0) AS brum_pagato_sats "
         "FROM ordini o "
         # LEFT: anche i SET (annuncio_id=0) meritano il promemoria
         "LEFT JOIN annunci a ON a.id = o.annuncio_id "
@@ -177315,8 +177325,12 @@ def _brum_perso(con, pacco, s, adesso) -> list:
     confermato col tasto normale sembrava «perso» al driver onesto): la
     muove la decisione dei moderatori. Se rimborsano chi compra va a chi
     vende (`_brum_al_rimborso`); se i sats vanno a chi vende, il pacco
-    e' arrivato e torna al driver (`_brum_alla_conferma`). Su un ordine
-    gia' rimborsato la decisione c'e' gia': va subito a chi vende."""
+    e' arrivato e torna al driver (`_brum_alla_conferma`).
+    SU UN ORDINE GIA' RIMBORSATO RESTA FERMA ANCHE LEI (14 dic 2026,
+    dalla revisione della promozione): prima andava subito a chi vende,
+    ma quel rimborso l'hanno deciso col pacco ancora in viaggio, senza
+    giudicare il driver — che magari e' onesto e l'ha consegnato a mano.
+    La decide un moderatore con `/brum` (`comando_brum`)."""
     cur = con.execute("UPDATE brum_salti SET stato='perso', aggiornato=? "
                       "WHERE id=? AND stato='in_mano'", (adesso, s["id"]))
     if cur.rowcount != 1:
@@ -177328,20 +177342,20 @@ def _brum_perso(con, pacco, s, adesso) -> list:
                 (adesso, pacco["ordine_id"]))
     o = con.execute("SELECT stato FROM ordini WHERE id=?",
                     (pacco["ordine_id"],)).fetchone()
-    rid = 0
-    if o and o["stato"] in ("refund", "refunded"):
-        rid = _brum_rendi_cauzione(con, s, adesso, MOTIVO_BRUM_CAUZIONE_PERSA,
-                                   a_chi=pacco["venditore_id"])
+    rimborsato = bool(o and o["stato"] in ("refund", "refunded"))
     avvisi = [("admin",
                f"🚗 <b>₿rum ₿rum: pacco perso</b> (ordine "
                f"#{pacco['ordine_id']}, {pacco['codice']}, salto "
                f"{html.escape(s['da_comune'])} → {html.escape(s['a_comune'])}, "
                f"driver {s['driver_id']}). La cauzione, "
-               f"{_fmt_sats(s['cauzione_sats'])} sats, "
-               + ("va a chi vende: l'ordine era già rimborsato."
-                  if rid else
-                  "resta ferma finché decidete: se rimborsate chi compra va "
-                  "a chi vende, se date i sats a chi vende torna al driver."),
+               f"{_fmt_sats(s['cauzione_sats'])} sats, resta ferma finché "
+               + ("decidete: l'ordine era già rimborsato col pacco in "
+                  "viaggio. "
+                  if rimborsato else
+                  "decidete: se rimborsate chi compra va a chi vende, se "
+                  "date i sats a chi vende torna al driver. ")
+               + f"Oppure a mano: <code>/brum {s['id']} venditore</code> o "
+               f"<code>/brum {s['id']} driver</code>.",
                "dispute"),
               (pacco["venditore_id"],
                "🚗 <b>₿rum ₿rum: il tuo pacco non è arrivato a destinazione.</b> "
@@ -177354,8 +177368,6 @@ def _brum_perso(con, pacco, s, adesso) -> list:
                "🚗 <b>₿rum ₿rum: il pacco che avevi non è stato consegnato "
                "in tempo.</b> La cauzione resta ferma finché decidono i "
                "moderatori.", None)]
-    if rid:
-        avvisi.append(("paga", rid))
     return avvisi
 
 
@@ -177397,13 +177409,92 @@ def _brum_alla_conferma(con, o, adesso) -> list:
     return avvisi
 
 
+async def comando_brum(mittente: dict, testo: str):
+    """`/brum` — LE CAUZIONI FERME DI ₿RUM ₿RUM (14 dic 2026, dalla
+    revisione della promozione). Solo admin. Un pacco «perso» tiene
+    ferma la cauzione del driver; di solito la muove la decisione
+    sull'ordine (rimborso → chi vende, sats a chi vende → driver), ma
+    quando il rimborso era gia' stato deciso col pacco in viaggio
+    nessuno ha giudicato il driver, e lo fa un moderatore:
+    `/brum` elenca le cauzioni ferme;
+    `/brum <salto> venditore` la da' a chi vende (il pacco e' perso);
+    `/brum <salto> driver` la rende al driver (il pacco e' arrivato).
+    Una volta sola: il CAS di `cauz_rid`, come ogni altra uscita della
+    cauzione. Ai due il bot scrive col pagamento (`_msg_brum`)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("Per decidere: <code>/brum 12 venditore</code> (il pacco è "
+             "perso: la cauzione a chi vende) · <code>/brum 12 driver</code> "
+             "(il pacco è arrivato: torna al driver)")
+    con = _brum_db()
+    try:
+        if not pezzi:
+            righe = [f"• salto <b>#{r['id']}</b> · ordine #{r['ordine_id']} "
+                     f"({html.escape(r['ostato'] or '?')}) · "
+                     f"{html.escape(r['da_comune'])} → "
+                     f"{html.escape(r['a_comune'])} · driver tg "
+                     f"{r['driver_id']} · {_fmt_sats(r['cauzione_sats'])} sats"
+                     for r in con.execute(
+                         "SELECT s.id, s.da_comune, s.a_comune, s.driver_id, "
+                         "s.cauzione_sats, p.ordine_id, o.stato AS ostato "
+                         "FROM brum_salti s JOIN brum_pacchi p ON "
+                         "p.id=s.pacco_id LEFT JOIN ordini o ON "
+                         "o.id=p.ordine_id WHERE s.stato='perso' AND "
+                         "s.cauz_pagata_il>0 AND s.cauz_rid=0 ORDER BY s.id"
+                     ).fetchall()]
+            testo_r = ("🚗 <b>Cauzioni ₿rum ₿rum ferme</b>\n" + "\n".join(righe)
+                       if righe else "🚗 Nessuna cauzione ₿rum ₿rum ferma.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\n" + aiuto,
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        a_chi = pezzi[1].lower() if len(pezzi) == 2 else ""
+        if not (len(pezzi) == 2 and pezzi[0].isdigit()
+                and a_chi in ("venditore", "driver")):
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": aiuto, "parse_mode": "HTML"})
+        sid = int(pezzi[0])
+        s = con.execute("SELECT * FROM brum_salti WHERE id=? AND "
+                        "stato='perso' AND cauz_pagata_il>0 AND cauz_rid=0",
+                        (sid,)).fetchone()
+        if not s:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": f"❌ Il salto #{sid} non ha una cauzione ferma: è già "
+                        f"decisa, o non è un pacco perso.\n\n{aiuto}",
+                "parse_mode": "HTML"})
+        pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
+                            (s["pacco_id"],)).fetchone()
+        adesso = int(time.time())
+        if a_chi == "venditore":
+            rid = _brum_rendi_cauzione(con, s, adesso,
+                                       MOTIVO_BRUM_CAUZIONE_PERSA,
+                                       a_chi=pacco["venditore_id"])
+        else:
+            rid = _brum_rendi_cauzione(con, s, adesso)
+        con.commit()
+    finally:
+        con.close()
+    if not rid:
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"❌ Il salto #{sid}: la cauzione è già uscita.",
+            "parse_mode": "HTML"})
+    await _brum_manda([("paga", rid)])
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"✅ La cauzione del salto #{sid}, "
+                f"{_fmt_sats(s['cauzione_sats'])} sats, va "
+                + ("a chi vende" if a_chi == "venditore" else "al driver")
+                + ". Il pagamento parte da solo.",
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
 def _brum_al_rimborso(con, o, adesso) -> list:
     """L'ORDINE TORNA A CHI COMPRA (13 dic 2026, dalla revisione): un
     pacco non ancora partito si annulla (le cauzioni tornano); un salto
     «perso» da' la sua cauzione, il valore degli articoli, a chi vende.
     Un pacco ancora in mano a qualcuno resta com'e': la ronda lo segue,
-    e al «perso» la cauzione va a chi vende perche' l'ordine e' gia'
-    rimborsato. Dentro il lucchetto di `_rimborsa_compratore`."""
+    e al «perso» la cauzione resta ferma per `/brum` (14 dic 2026: il
+    rimborso deciso col pacco in viaggio non ha giudicato il driver). Dentro il lucchetto di `_rimborsa_compratore`."""
     try:
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE ordine_id=? AND "
                             "stato NOT IN ('annullato','ritirato')",
