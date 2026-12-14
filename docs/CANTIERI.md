@@ -101847,3 +101847,18 @@ niente la pagina torna visibile. Smontando dopo il popstate la home, ancora `fix
 tornava in cima: ora `smonta` la rimette al punto in cui stava dietro (lo stesso `top`). Provato
 fotogramma per fotogramma (rAF): codice vecchio 1 fotogramma con la pagina attiva senza uscita,
 nuovo 0; scroll della home 245 → 245; niente sz-dietro rimasto.
+
+## Gift₿ox: un buono, un tipo (14 dic 2026)
+
+Andrea (14 dic 13:27): «perché un voucher benessere è sotto la sottocategoria giochi? perché nei
+carburanti c'è un credito Nespresso?». Due cause. (1) Ogni riquadro di Esplora filtrava con le sue
+parole su titolo + descrizione INTERA, quindi un buono finiva in più riquadri (il voucher
+benessere in Shopping, Giochi, Carburante e Ristoranti per parole sparse nella descrizione).
+(2) «esso» trovava nEspresSO. Ora `sezVoceBuono(l)` sceglie UNA voce: prima sul titolo, la
+descrizione solo se il titolo non dice niente, vince la prima; la usano il riquadro, l'etichetta e
+il colore della card. Regole: «esso» solo come parola; tolto «acquist» da Shopping (ogni
+descrizione dice «l'acquisto comprende…»); Film e musica + dazn/tidal/streaming; Viaggi +
+soggiorno/pernotto/b&b/skipper/crociera; Ristoranti + degustazione. Provato sui 23 buoni veri
+della produzione (lista pubblica): Nespresso → Shopping, voucher benessere → Ristoranti (che ha
+già massaggi e benessere), DAZN/TIDAL/Spotify → Film e musica, barca e soggiorno → Viaggi, biglietti
+ATP in nessun riquadro (resta in «Tutti»). Controprova: «esso» di nuovo libero → prova rossa.

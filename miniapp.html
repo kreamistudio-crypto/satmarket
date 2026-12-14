@@ -28855,12 +28855,12 @@ const SEZ_PAGINE = {
     sotto: 'Buoni regalo pagati in sats.',
     cerca: 'Che buono cerchi?', esplora: 'Esplora per tipo', lista: 'Appena arrivati',
     voci: [
-      {n: 'Shopping', img: SZ_IC('gift-ic-shopping'), tile: 1, col: ['#c2410c', '#7c2d12'], parole: /amazon|shopping|zalando|abbigliam|negozi|acquist|nespresso|credit/},
+      {n: 'Shopping', img: SZ_IC('gift-ic-shopping'), tile: 1, col: ['#c2410c', '#7c2d12'], parole: /amazon|shopping|zalando|abbigliam|negozi|nespresso|credit/},
       {n: 'Giochi', img: SZ_IC('gift-ic-giochi'), tile: 1, col: ['#0f766e', '#134e4a'], parole: /gioc|game|steam|playstation|psn|xbox|nintendo|warcraft/},
-      {n: 'Film e musica', img: SZ_IC('gift-ic-film'), tile: 1, col: ['#6d28d9', '#3b0764'], parole: /netflix|spotify|film|music|cinema|disney|prime video/},
-      {n: 'Viaggi', img: SZ_IC('gift-ic-viaggi'), tile: 1, col: ['#2b6cb0', '#173a66'], parole: /viagg|\bvol[oi]\b|hotel|treno|trenitalia|italo|booking|airbnb/},
-      {n: 'Carburante', img: SZ_IC('gift-ic-carburante'), tile: 1, col: ['#b45309', '#78350f'], parole: /carburant|benzin|diesel|\beni\b|\bq8\b|esso|tamoil|\bip\b/},
-      {n: 'Ristoranti', img: SZ_IC('gift-ic-ristoranti'), tile: 1, col: ['#be123c', '#7f1d1d'], parole: /ristorant|cena|pranzo|pizz|deliveroo|just ?eat|glovo|\bvin[oi]\b|massagg|benessere/},
+      {n: 'Film e musica', img: SZ_IC('gift-ic-film'), tile: 1, col: ['#6d28d9', '#3b0764'], parole: /netflix|spotify|film|music|cinema|disney|prime video|dazn|tidal|streaming/},
+      {n: 'Viaggi', img: SZ_IC('gift-ic-viaggi'), tile: 1, col: ['#2b6cb0', '#173a66'], parole: /viagg|\bvol[oi]\b|hotel|treno|trenitalia|italo|booking|airbnb|soggiorn|pernott|b&b|skipper|crocier/},
+      {n: 'Carburante', img: SZ_IC('gift-ic-carburante'), tile: 1, col: ['#b45309', '#78350f'], parole: /carburant|benzin|diesel|\beni\b|\bq8\b|\besso\b|tamoil|\bip\b/},
+      {n: 'Ristoranti', img: SZ_IC('gift-ic-ristoranti'), tile: 1, col: ['#be123c', '#7f1d1d'], parole: /ristorant|cena|pranzo|pizz|deliveroo|just ?eat|glovo|\bvin[oi]\b|degustaz|massagg|benessere/},
     ]},
 };
 const SZ_PAESAGGI = ['montagna', 'mare', 'lago', 'citta', 'campagna'];
@@ -29603,7 +29603,9 @@ async function caricaSezione(altri){
 }
 function sezVisibili(){
   const k = sezAperta, st = sezSt(k), v = SEZ_PAGINE[k]?.voci[st.voce];
-  let items = (!v || !v.parole) ? st.items : st.items.filter(l => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  let items = (!v || !v.parole) ? st.items
+    : k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)
+    : st.items.filter(l => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
   if (k === 'motori' && st.cr) {
     const [pm, km, an] = SZ_CRUSCOTTO.map(g => g.v[st.cr[g.id]]);
     items = items.filter(l => {
@@ -29727,12 +29729,20 @@ const sezImg = (src, l) => (src && !l.adulti)
   : `<span class="sz-emoji">${l.adulti ? '🔞' : (l.emoji || '📦')}</span>`;
 const sezStelle = l => l.rating ? `★ ${String(Math.round(l.rating * 10) / 10).replace('.', ',')}` : '';
 const sezDove = l => l.comune || (l.zone && l.zone !== '—' ? l.zone : '');
+/* UN BUONO, UN TIPO (Andrea 14 dic: «perché un voucher benessere è sotto giochi? perché nei
+   carburanti c'è un credito Nespresso?»): prima decide il TITOLO, la descrizione solo se il titolo
+   non dice niente, e vince la prima voce; il riquadro di Esplora mostra i buoni di quel tipo e
+   basta (prima ogni voce cercava anche nella descrizione intera, e un buono finiva in tre posti) */
+function sezVoceBuono(l){
+  const voci = SEZ_PAGINE.gift.voci;
+  return voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => v.parole.test(sezNorm(l.desc))) || null;
+}
 function sezTipoBuono(l){
-  const v = SEZ_PAGINE.gift.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  const v = sezVoceBuono(l);
   return v ? v.n : 'Buono';
 }
 function sezColoreBuono(l){
-  const v = SEZ_PAGINE.gift.voci.find(v => v.parole.test(sezNorm(l.title + ' ' + l.desc)));
+  const v = sezVoceBuono(l);
   return v ? v.col : ['#7c3a8f', '#3b1f47'];
 }
 /* il prezzo delle card passa dal giudice di sempre (lampo, sconto,

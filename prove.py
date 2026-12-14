@@ -261946,6 +261946,15 @@ def prove_sezioni_solo_moderatori():
            "preventDefault" in _ini + _fin,
            "e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')" in _ini,
            "Math.abs(dx) < 2 * Math.abs(dy)" in _fin and "giraPaesaggio(dx > 0 ? -1 : 1);" in _fin])
+    # UN BUONO, UN TIPO (14 dic 2026, Andrea: il credito Nespresso fra i carburanti,
+    # il voucher benessere fra i giochi): decide il titolo, poi la descrizione, una voce sola
+    _vb = _fn_js(mini_sw, "function sezVoceBuono(l){")
+    prova("Gift₿ox: un tipo per buono, prima il titolo, e «esso» solo come parola",
+          [True, True, True, False],
+          ["voci.find(v => v.parole.test(sezNorm(l.title))) || voci.find(v => v.parole.test(sezNorm(l.desc)))" in _vb,
+           "k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)" in mini_sw,
+           "\\besso\\b|tamoil" in mini_sw,
+           "|esso|tamoil" in mini_sw])
     prova("...fermo con un foglio aperto sopra, e la foto di prima gia' caricata",
           [True, True, True],
           ["el('sheetBg')?.classList.contains('open')" in _ini and "!el('sezPagina').contains(e.target)" in _ini,
