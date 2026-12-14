@@ -84002,6 +84002,14 @@ async function publish(){
      che guarda l'ultimo annuncio CON una zona */
   { const zPub = (el('sellZone')?.value || '').trim();
     if (zPub) myZonaVendi = zPub; }
+  /* (revisione 14 dic 2026) l'affitto finisce PRIMA che il form si
+     svuoti: con «Affittare» ancora acceso, togliere le notti qui sotto
+     rispunterebbe il servizio di persona (aggiornaConsegnaForm) e il
+     prossimo annuncio nascerebbe servizio */
+  if (cosaVendi === 'affitta') {
+    cosaVendi = 'vendi';
+    el('view-vendi')?.classList.remove('affitta-mode');
+  }
   ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
    'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
   svuotaZoneIntl();

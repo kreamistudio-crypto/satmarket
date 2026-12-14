@@ -101925,6 +101925,11 @@ titolo diverso; controprove (servizio che torna a bastare, timbro saltato, titol
 → 1, 1 e 2 rosse. Giro vero nel browser (server usa-e-getta, servizi accesi, prenotazioni solo
 moderatori): l'utente 111 da «Affittare» pubblica (consegna servizio, presenza, durata 0); il
 moderatore che toglie le notti pubblica; il palio con la categoria delle case resta palio.
+Seconda revisione: dopo una casa pubblicata il form successivo nasceva servizio, perché
+`impostaBnbForm(0, 0)` nello svuotamento girava con «Affittare» ancora acceso e
+`aggiornaConsegnaForm` rispuntava il servizio di persona: ora l'affitto si spegne prima che il
+form si svuoti. Nel browser: moderatore con le notti, moderatore senza, utente 111 → dopo, il form
+è «Metti in vendita», Elettronica, servizio spento (prima della cura: servizio acceso).
 
 
 ## I video di YouTube della descrizione si guardano dentro (14 dic 2026, cantiere video-youtube; AndreAI: «i link di youtube inseriti nella descrizione devono essere embedded e quindi essere visti direttamente dentro barattolo»)

@@ -223035,6 +223035,13 @@ def prove_premio_da_vendi():
            "&& el('sellCat').value !== BNB_CAT\n      && !(parseInt(el('sellServDurata')" in mini,
            "if (cosaVendi === 'palio' || cosaVendi === 'asta') return;" in _cdc,
            "if (el('sellCat').value === BNB_CAT) {\n    el('sellCat').value = catPrimaAffitto" in mini))
+    # ...e l'affitto si spegne PRIMA che il form si svuoti: sennò togliere
+    # le notti rispunta il servizio e il prossimo annuncio nasce servizio
+    _pub = pezzo_js(mini, "async function publish(){", "\n}\n")
+    prova("dopo una casa pubblicata il prossimo annuncio non nasce servizio", True,
+          "if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';" in _pub
+          and _pub.index("if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';")
+          < _pub.index("impostaBnbForm(0, 0);"))
     prova("il passo 1 rimanda al foglio, che richiama publish a scelte fatte",
           (True, True, True),
           ("if (palioVendi && !editandoId && !palioPronto) { apriPalioDaVendi(); return; }" in mini,
