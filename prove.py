@@ -47361,11 +47361,11 @@ def prove_sezione_link():
     _cmini = open("miniapp.html", encoding="utf-8").read()
     _fc = _cmini[_cmini.index("async function condividiSezione(){"):]
     _fc = _fc[:_fc.index("\n}\n") + 2]
-    prova("...il client: shareMessage solo da 8.0, la foto sul sito, e ripiega sempre sul link",
+    prova("...il client: shareMessage solo da 8.0, sul sito il link (niente file), e ripiega sempre sul link",
           [True, True, True, True],
           ["typeof tg.shareMessage === 'function' && tg.isVersionAtLeast?.('8.0')" in _fc,
            "AbortSignal.timeout(4000)" in _fc,
-           "SEZ_FOTO[k] instanceof File" in _fc and "preparaFotoSezione(k);" in _cmini,
+           "navigator.share({files" not in _fc and "preparaFotoSezione" not in _cmini,
            _fc.rstrip().endswith("return condividiLink(link, testo, nome);\n}")])
     # --- l'anteprima del link: una foto per sezione (14 dic 2026) ----
     prova("ogni sezione ha la sua anteprima in assets/og", [],

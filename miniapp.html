@@ -28948,7 +28948,6 @@ function apriSezione(k, opz = {}){
   const ritorno = !!opz.ritorno && sezAperta === k;
   sezAperta = k;
   szScrittaFatta = false;
-  preparaFotoSezione(k);
   renderSezione();
   const vEsp = el('view-esplora');
   const y = Math.round(window.scrollY);
@@ -62419,20 +62418,11 @@ const SEZ_NOMI = {bnb: 'B&Barattolo', libri: 'Li₿rattolo', motori: '₿enzina'
      della sezione, «<nome> su Barattolo 🫙» e il bottone «Apri <nome>»
      che apre la Mini App sulla sezione — e Telegram fa scegliere la chat
      (shareMessage). Il link t.me da solo non ha anteprima;
-   • sul sito il foglio del telefono riceve la FOTO col testo e il link
-     (navigator.share coi file). La foto si scarica all'apertura della
-     sezione: il foglio vuole il tocco ancora «caldo», e un fetch in mezzo
-     su iPhone lo raffredda — se non e' pronta, si manda il link. */
-const SEZ_FOTO = {};
-function preparaFotoSezione(k){
-  if (tg?.initData || SEZ_FOTO[k] || !SEZ_NOMI[k] || !navigator.canShare) return;
-  SEZ_FOTO[k] = 'carica';
-  fetch(`/assets/og/sezione-${k}.jpg`).then(r => r.ok ? r.blob() : null).then(b => {
-    if (!b) { delete SEZ_FOTO[k]; return; }
-    const f = new File([b], `barattolo-${k}.jpg`, {type: 'image/jpeg'});
-    SEZ_FOTO[k] = navigator.canShare({files: [f]}) ? f : 'no';
-  }).catch(() => { delete SEZ_FOTO[k]; });
-}
+   • sul sito si manda il LINK, come prima: la sua anteprima porta gia'
+     la foto (og:image). La foto come file (navigator.share coi file)
+     c'e' stata per un'ora e l'ha tolta Andrea (14 dic 2026, 20:18):
+     Android apriva «Condividi 1 immagine» e chi riceve non aveva il link
+     come anteprima. */
 async function condividiSezione(){
   if (DEMO || !SEZ_NOMI[sezAperta]) return;
   const k = sezAperta, nome = SEZ_NOMI[k];
@@ -62448,10 +62438,6 @@ async function condividiSezione(){
       const id = r.ok ? (await r.json()).id : '';
       if (id) { tg.shareMessage(id); return; }
     } catch (e) {}
-  } else if (!tg?.initData && SEZ_FOTO[k] instanceof File) {
-    haptic();
-    try { await navigator.share({files: [SEZ_FOTO[k]], text: testoColLink(testo, link)}); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
   }
   return condividiLink(link, testo, nome);
 }
