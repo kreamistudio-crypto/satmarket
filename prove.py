@@ -65831,15 +65831,16 @@ def prove_condividi_col_link():
     # un `navigator.share` suo — un secondo tubo tornerebbe a mandare
     # il link nel solo campo `url`, e nessuno se ne accorgerebbe.
     codice = _senza_commenti_js(mini)
-    # (14 dic 2026) l'unico altro e' la FOTO della sezione, che il tubo non
-    # sa mandare: il link sta nel testo con lo stesso `testoColLink`, e se
-    # il foglio non va si torna al tubo (`prove_sezione_link`)
-    prova("due navigator.share in tutta l'app: il tubo e la foto della sezione",
-          [2, 1],
+    # (14 dic 2026) la FOTO della sezione come file dal sito e' durata
+    # un'ora: Andrea la voleva come link, e la sezione passa di nuovo dal
+    # tubo (`prove_sezione_link`). Nella Mini App c'e' shareMessage, che
+    # non e' un navigator.share
+    prova("un navigator.share solo in tutta l'app, e la sezione passa dal tubo",
+          [1, 0, True],
           [codice.count("navigator.share("),
-           pezzo_js(codice, "async function condividiSezione(", "\n}\n").count(
-               "navigator.share({files: [SEZ_FOTO[k]], "
-               "text: testoColLink(testo, link)})")])
+           pezzo_js(codice, "async function condividiSezione(", "\n}\n").count("navigator.share"),
+           "return condividiLink(link, testo, nome);" in pezzo_js(
+               codice, "async function condividiSezione(", "\n}\n")])
     prova("...e sta dentro condividiLink", True,
           "navigator.share(" in cl)
     for chi in ("condividiAnnuncio(){", "condividiSicurezza(){",
