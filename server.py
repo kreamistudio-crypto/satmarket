@@ -32476,6 +32476,12 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         # se ne va.
         con.execute("UPDATE brum_tratte SET attiva=0 WHERE tg_id=?",
                     (id_nostr,))
+        # (dalla revisione) anche i suoi viaggi: firmati dalla npub, si
+        # spengono con le loro tratte e passano alla meta' che resta
+        con.execute("UPDATE brum_viaggi SET attivo=0 WHERE tg_id=?",
+                    (id_nostr,))
+        con.execute("UPDATE brum_viaggi SET tg_id=? WHERE tg_id=?",
+                    (id_telegram, id_nostr))
         con.execute("DELETE FROM brum_chiavi WHERE tg_id=?", (id_nostr,))
         con.execute("UPDATE brum_tratte SET tg_id=? WHERE tg_id=?",
                     (id_telegram, id_nostr))
@@ -172663,6 +172669,8 @@ CANCELLA_TOGLI = (
     # firmati con la SUA chiave sul nostro relay: Barattolo non puo'
     # ritirarli a nome suo, come gli annunci con `nostr_autore`
     ("brum_chiavi", "tg_id"), ("brum_tratte", "tg_id"),
+    # (dalla revisione) i suoi viaggi a date fisse
+    ("brum_viaggi", "tg_id"),
     # (14 dic 2026, dalla revisione) le sue prenotazioni «📌 Messo da
     # parte»: i pezzi tornano liberi per gli altri
     ("ferie_da_parte", "compratore_id"),
@@ -176232,6 +176240,10 @@ except ImportError:
 # viaggio conta come una tratta nel tetto BRUM_MAX_TRATTE.
 BRUM_VIAGGIO_TAPPE = 6
 BRUM_VIAGGIO_GIORNI = 60
+# (dalla revisione) quanti giorni al piu' un pacco aspetta in mano a un
+# driver (o a casa di chi vende) il ritiro datato del salto dopo: oltre,
+# quella strada non si propone
+BRUM_ATTESA_GIORNI = 7
 # DRIVER SOLO DAL LIVELLO 3 (14 dic 2026, idea di Alan, scelta di Andrea:
 # «uno può diventare utente brum brum solo da livello 3, perché deve
 # prima essere un utente di fiducia»): 3 = «Mercante pratico», 200 XP e
@@ -176415,7 +176427,8 @@ def brum_dividi_premio(premio: int, km: list, minimi: list = None) -> list:
 
 def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
                       max_salti=5, costo_salto=BRUM_COSTO_SALTO_KM,
-                      budget=None, entro: str = "", dal_giorno: str = ""):
+                      budget=None, entro: str = "", dal_giorno: str = "",
+                      fino: str = "", oggi: str = ""):
     """PURA: la strada piu' corta fra le tratte dichiarate, o None.
     `partenza` e `arrivo` sono (lat, lon); ogni tratta e' un dict con
     id, tg_id, da_lat, da_lon, a_lat, a_lon, km. Una tratta si prende se
@@ -176440,7 +176453,12 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
     pacco); la PRIMA tratta, quella che lo prende da chi vende, non
     viene dopo `entro` (il giorno entro cui chi vende deve spedire). Le
     tratte di sempre non hanno giorno e passano ogni giorno. L'etichetta
-    tiene anche il giorno raggiunto: arrivare prima non e' mai peggio."""
+    tiene anche il giorno raggiunto: arrivare prima non e' mai peggio.
+    (dalla revisione) Un ritiro datato non viene piu' di
+    BRUM_ATTESA_GIORNI dopo il giorno raggiunto (o `oggi`): il pacco non
+    resta settimane in mano a qualcuno. Con `fino` nessuna consegna
+    datata viene dopo quel giorno (il ponte, davanti a un ritiro gia'
+    fissato)."""
     import heapq
     (plat, plon), (alat, alon) = partenza, arrivo
     if not (plat or plon) or not (alat or alon):
@@ -176457,12 +176475,26 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
 
     def dopo(t, giorno):
         return str(t.get("giorno_a") or "") or giorno
+
+    def fuori(t, giorno):
+        """Il ritiro datato di `t` non va bene per un pacco arrivato a
+        `giorno`: prima di lui, troppo dopo, o consegna oltre `fino`."""
+        if not ritiro(t):
+            return False
+        if ritiro(t) < giorno:
+            return True
+        base = _brum_data(giorno or oggi)
+        if base and ritiro(t) > (base + timedelta(
+                days=BRUM_ATTESA_GIORNI)).isoformat():
+            return True
+        return bool(fino and str(t.get("giorno_a") or "") > fino)
+    from datetime import timedelta
     mucchio, n = [], 0
     dal_giorno = str(dal_giorno or "")
     for i, t in enumerate(tratte):
         vuoto = distanza_km(plat, plon, t["da_lat"], t["da_lon"])
-        if ritiro(t) and (ritiro(t) < dal_giorno
-                          or (entro and ritiro(t) > entro)):
+        if fuori(t, dal_giorno) or (ritiro(t) and entro
+                                    and ritiro(t) > entro):
             continue
         if vuoto <= raggio and spesa(t) <= tetto:
             n += 1
@@ -176486,7 +176518,7 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
         for j, u in enumerate(tratte):
             if u["tg_id"] in usati:
                 continue
-            if ritiro(u) and ritiro(u) < giorno:
+            if fuori(u, giorno):
                 continue
             vuoto = distanza_km(t["a_lat"], t["a_lon"],
                                 u["da_lat"], u["da_lon"])
@@ -176830,6 +176862,10 @@ def brum_viaggio_errore(tappe, oggi: str) -> str:
         if not comune:
             return (f"Non riconosco il comune della tappa {n}: scrivilo "
                     f"come «Verona» o «Bologna (BO)»")
+        # (dalla revisione) due volte la stessa citta' farebbero una
+        # tratta da li' a li', o un giro che torna indietro
+        if comune in [c for c, _ in tappe[:n - 1]]:
+            return f"La tappa {n} è la stessa città di un'altra tappa"
         g = _brum_data(giorno)
         if not g or g.isoformat() < oggi:
             return f"Il giorno della tappa {n} è già passato"
@@ -176955,6 +176991,7 @@ def _brum_inserisci(con, pacco, nuovi, n0, adesso) -> list:
                            f"{int(BRUM_ORE_RISPOSTA)} ore per accettare.",
                            ("🚗 Apri ₿rum ₿rum",
                             link_telegram("brum", str(cur.lastrowid)))))
+    _brum_rinfresca_scadenze(con, pacco["id"])
     return avvisi
 
 
@@ -177009,6 +177046,11 @@ def _brum_ponte(con, pacco, prima, dopo, dal_n, adesso):
         return None
     quota = int(pacco["premio_sats"]) - sum(
         int(s["quota_sats"] or 0) for s in prima + dopo)
+    # il ponte arriva in tempo per il primo ritiro datato davanti: e' un
+    # limite della ricerca, non un controllo dopo (dalla revisione: una
+    # strada un po' piu' lunga ma in tempo c'era, e si buttava il ponte)
+    davanti = min((g for g in (_brum_giorni_salto(con, s)[0] for s in dopo)
+                   if g), default="")
     strada = brum_trova_strada(
         coordinate_da_zona(da_comune), coordinate_da_zona(meta),
         _brum_tratte_vive(con, pacco["misura"], pacco["valore_sats"],
@@ -177016,13 +177058,9 @@ def _brum_ponte(con, pacco, prima, dopo, dal_n, adesso):
         budget=max(0, quota),
         entro="" if (prima or pacco["partito_il"])
         else brum_entro_giorno(con, pacco["ordine_id"]),
-        dal_giorno=_brum_giorno_raggiunto(con, prima))
+        dal_giorno=_brum_giorno_raggiunto(con, prima), fino=davanti,
+        oggi=brum_oggi())
     if not strada:
-        return None
-    # il ponte arriva in tempo per il primo ritiro datato davanti
-    davanti = min((g for g in (_brum_giorni_salto(con, s)[0] for s in dopo)
-                   if g), default="")
-    if davanti and any((t.get("giorno_a") or "") > davanti for t in strada):
         return None
     parti = brum_dividi_premio(max(0, quota), [t["km"] for t in strada],
                                [t["minimo_sats"] for t in strada])
@@ -177066,6 +177104,33 @@ def _brum_giorni_salto(con, s) -> tuple:
     if not t:
         return "", ""
     return t["giorno_da"] or "", t["giorno_a"] or ""
+
+
+def _brum_scadenza(con, s, da: int) -> int:
+    """LE ORE DI CHI HA IL PACCO (dalla revisione dei viaggi, 14 dic
+    2026): partono dal piu' tardi fra `da` (la presa), la mezzanotte del
+    suo giorno di consegna e quella del giorno di ritiro del salto dopo.
+    Senza il terzo, chi aspettava col pacco un viaggio del 27 finiva
+    «perso» il 20, con la cauzione ferma per colpa di nessuno."""
+    base = max(int(da), brum_mezzanotte(_brum_giorni_salto(con, s)[1]))
+    catena = _brum_catena(con, s["pacco_id"])
+    pos = next((i for i, x in enumerate(catena) if x["id"] == s["id"]), -1)
+    if 0 <= pos < len(catena) - 1:
+        base = max(base, brum_mezzanotte(
+            _brum_giorni_salto(con, catena[pos + 1])[0]))
+    return base + int(BRUM_ORE_TRATTA) * 3600
+
+
+def _brum_rinfresca_scadenze(con, pacco_id):
+    """La strada davanti e' cambiata: chi ha il pacco in mano ha almeno
+    le ore fino al ritiro del salto dopo. Solo in piu', mai in meno."""
+    for x in con.execute("SELECT * FROM brum_salti WHERE pacco_id=? AND "
+                         "stato='in_mano' AND tipo='driver'",
+                         (pacco_id,)).fetchall():
+        nuova = _brum_scadenza(con, x, x["preso_il"] or 0)
+        if nuova > (x["scade_il"] or 0):
+            con.execute("UPDATE brum_salti SET scade_il=?, "
+                        "ritardo_avvisato=0 WHERE id=?", (nuova, x["id"]))
 
 
 def _brum_giorno_raggiunto(con, salti) -> str:
@@ -177141,7 +177206,7 @@ def _brum_pianifica(con, pacco, dal_n: int = 0, esclusi_in_piu=(),
             budget=max(0, restante),
             entro="" if (tenuti or pacco["partito_il"])
             else brum_entro_giorno(con, pacco["ordine_id"]),
-            dal_giorno=_brum_giorno_raggiunto(con, tenuti))
+            dal_giorno=_brum_giorno_raggiunto(con, tenuti), oggi=brum_oggi())
     titolare_arrivo = 0
     if pacco["a_punto"] and not al_punto:
         titolare_arrivo = _brum_titolare(con, pacco["a_punto"])
@@ -177695,6 +177760,36 @@ def _brum_richieste_pubblica(lista):
         pass
 
 
+def _brum_ritiro_sul_viaggio(con, tg_id, da, a=None, entro="") -> tuple:
+    """(viaggio, giorno di ritiro, giorno di consegna) del primo viaggio
+    acceso di `tg_id` che passa entro BRUM_RAGGIO_KM da `da` (lat, lon) in
+    un giorno da oggi in poi e non dopo `entro`; la consegna e' il giorno
+    della prima tappa dopo vicina ad `a`, o l'ultima del viaggio. (0, '',
+    '') se nessuno."""
+    oggi = brum_oggi()
+    if not (da[0] or da[1]):
+        return 0, "", ""
+    meglio = (0, "", "")
+    for v in con.execute("SELECT id, tappe FROM brum_viaggi WHERE tg_id=? "
+                         "AND attivo=1 AND ultimo_giorno>=?", (tg_id, oggi)):
+        tappe = [(coordinate_da_zona(c), g)
+                 for c, g in json.loads(v["tappe"] or "[]")]
+        for k, (c, g) in enumerate(tappe[:-1]):
+            if g < oggi or (entro and g > entro) or not (c[0] or c[1]) \
+                    or distanza_km(da[0], da[1], c[0], c[1]) > BRUM_RAGGIO_KM:
+                continue
+            fine = tappe[-1][1]
+            if a and (a[0] or a[1]):
+                fine = next((g2 for c2, g2 in tappe[k + 1:]
+                             if (c2[0] or c2[1]) and distanza_km(
+                                 a[0], a[1], c2[0], c2[1]) <= BRUM_RAGGIO_KM),
+                            fine)
+            if not meglio[1] or g < meglio[1]:
+                meglio = (v["id"], g, fine)
+            break
+    return meglio
+
+
 def _brum_richieste_per(con, tg_id) -> list:
     """Le richieste aperte viste dalla pagina del driver: i pacchi fermi
     CHIESTI su Nostr che non sono suoi (ne' venduti ne' comprati), i piu'
@@ -177714,16 +177809,12 @@ def _brum_richieste_per(con, tg_id) -> list:
                          "COALESCE(pacco_id,0)=0 AND "
                          "COALESCE(viaggio_id,0)=0", (tg_id,)):
         capi += [(t["da_lat"], t["da_lon"]), (t["a_lat"], t["a_lon"])]
-    # (14 dic 2026) i ritiri dei suoi viaggi: ogni tappa tranne l'ultima,
-    # col suo giorno, da oggi in poi
-    oggi = brum_oggi()
-    ritiri = []
-    for v in con.execute("SELECT tappe FROM brum_viaggi WHERE tg_id=? AND "
-                         "attivo=1 AND ultimo_giorno>=?", (tg_id, oggi)):
-        tappe = json.loads(v["tappe"] or "[]")
-        for c, g in tappe[:-1]:
-            if g >= oggi:
-                ritiri.append((coordinate_da_zona(c), g))
+    # (14 dic 2026) ha viaggi accesi? allora per ogni pacco il primo
+    # ritiro di un suo viaggio che passa di li' (`_brum_ritiro_sul_viaggio`,
+    # lo stesso giudice del «Lo porto io»)
+    ritiri = con.execute("SELECT 1 FROM brum_viaggi WHERE tg_id=? AND "
+                         "attivo=1 AND ultimo_giorno>=? LIMIT 1",
+                         (tg_id, brum_oggi())).fetchone()
     mie = {r["pacco_id"] for r in con.execute(
         "SELECT pacco_id FROM brum_tratte WHERE tg_id=? AND attiva=1 AND "
         "COALESCE(pacco_id,0)>0", (tg_id,))}
@@ -177737,11 +177828,10 @@ def _brum_richieste_per(con, tg_id) -> list:
         if v["foto"].startswith(URL_PUBBLICO + "/"):
             v["foto"] = v["foto"][len(URL_PUBBLICO):]
         d = p["richiesta_d"] or brum_richiesta_d(p["codice"])
-        entro = brum_entro_giorno(con, p["ordine_id"]) if ritiri else ""
-        giorno = min((g for (c, g) in ritiri
-                      if (lat or lon) and (c[0] or c[1])
-                      and distanza_km(lat, lon, c[0], c[1]) <= BRUM_RAGGIO_KM
-                      and (not entro or g <= entro)), default="")
+        giorno = _brum_ritiro_sul_viaggio(
+            con, tg_id, (lat, lon),
+            entro=brum_entro_giorno(con, p["ordine_id"]))[1] \
+            if ritiri else ""
         viste.append({**v, "d": d,
                       "viaggio_giorno": brum_giorno_breve(giorno),
                       "vicino_km": None if vicino is None else round(vicino),
@@ -178296,14 +178386,20 @@ async def brum_lo_porto(d: str, req: Request, x_tg_init_data: str = Header(""),
         con.execute("UPDATE brum_tratte SET attiva=0, aggiornato=? WHERE "
                     "tg_id=? AND pacco_id=? AND attiva=1",
                     (adesso, user["id"], pacco["id"]))
+        # (dalla revisione) chi si offre da un suo viaggio che passa di
+        # li' porta il pacco nei giorni del viaggio, non «un giorno»
+        vid, g_da, g_a = _brum_ritiro_sul_viaggio(
+            con, user["id"], (dlat, dlon), (alat, alon),
+            brum_entro_giorno(con, pacco["ordine_id"]))
         con.execute(
             "INSERT INTO brum_tratte(tg_id, da_comune, a_comune, da_lat, "
             "da_lon, a_lat, a_lon, km, giorni, misura, cauzione_max_sats, "
-            "centesimi_km, attiva, evento, pacco_id, creato, aggiornato) "
-            "VALUES(?,?,?,?,?,?,?,?,'',?,0,?,1,?,?,?,?)",
+            "centesimi_km, attiva, evento, pacco_id, viaggio_id, giorno_da, "
+            "giorno_a, creato, aggiornato) "
+            "VALUES(?,?,?,?,?,?,?,?,'',?,0,?,1,?,?,?,?,?,?,?)",
             (user["id"], pacco["da_comune"], a, dlat, dlon, alat, alon, km,
-             pacco["misura"], cent, _brum_compatto(ev), pacco["id"], adesso,
-             adesso))
+             pacco["misura"], cent, _brum_compatto(ev), pacco["id"], vid,
+             g_da, g_a, adesso, adesso))
         avvisi = _brum_pianifica(con, pacco, avvisa_fermo=False)
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (pacco["id"],)).fetchone()
@@ -178685,9 +178781,7 @@ async def brum_ricevo(req: Request, x_tg_init_data: str = Header(""),
                 "UPDATE brum_salti SET stato='in_mano', preso_il=?, scade_il=?, "
                 "firma_presa=?, codice_passaggio='', aggiornato=? WHERE id=? AND "
                 "stato='garantito' AND codice_passaggio=?",
-                (adesso, max(adesso, brum_mezzanotte(
-                    _brum_giorni_salto(con, s)[1]))
-                 + int(BRUM_ORE_TRATTA) * 3600
+                (adesso, _brum_scadenza(con, s, adesso)
                  if s["tipo"] == "driver" else 0,
                  _brum_compatto(ev), adesso, s["id"], breve))
             if cur.rowcount != 1:
@@ -178978,7 +179072,8 @@ async def brum_strada(ordine_id: int, req: Request,
         entro = brum_entro_giorno(con, ordine_id)
         strada = brum_trova_strada(
             coordinate_da_zona(da), coordinate_da_zona(a), vive,
-            BRUM_RAGGIO_KM, BRUM_MAX_SALTI, budget=premio, entro=entro)
+            BRUM_RAGGIO_KM, BRUM_MAX_SALTI, budget=premio, entro=entro,
+            oggi=brum_oggi())
         if punto and not _brum_titolare(con, punto):
             strada = None
         # «📣 CHIEDILO SU NOSTR» (14 dic 2026): la strada non c'e', ma chi
@@ -178995,7 +179090,7 @@ async def brum_strada(ordine_id: int, req: Request,
                 brum_trova_strada(coordinate_da_zona(da),
                                   coordinate_da_zona(a), vive,
                                   BRUM_RAGGIO_KM, BRUM_MAX_SALTI,
-                                  entro=entro))
+                                  entro=entro, oggi=brum_oggi()))
             # quel che uscirebbe in piazza, PRIMA di chiederlo
             finto = {"da_comune": da, "a_comune": a, "misura": misura,
                      "premio_sats": premio, "valore_sats": valore,
@@ -179229,19 +179324,50 @@ def _brum_giorni_passati(con, adesso) -> list:
         if s["stato"] not in ("proposto", "accettato", "garantito"):
             continue
         giorno = _brum_giorni_salto(con, s)[0]
+        pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
+                            (s["pacco_id"],)).fetchone()
+        # chi ha il pacco adesso (il salto prima), PRIMA che la strada cambi
+        catena = _brum_catena(con, s["pacco_id"])
+        pos = next((i for i, x in enumerate(catena) if x["id"] == s["id"]),
+                   -1)
+        tiene = catena[pos - 1] if pos > 0 else None
         soldi = [a for a in _brum_annulla_salto(con, s, adesso, "scaduto")
                  if a[0] == "paga"]
         avvisi += soldi
-        avvisi.append((s["driver_id"],
-                       "🗓 <b>Il giorno del passaggio è finito e il pacco non "
-                       "è partito:</b> l'abbiamo tolto dal tuo viaggio."
-                       + (f" La cauzione, {_fmt_sats(s['cauzione_sats'])} "
-                          f"sats, torna nel tuo wallet." if soldi else ""),
-                       None))
-        pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
-                            (s["pacco_id"],)).fetchone()
+        cauzione = (f" La cauzione, {_fmt_sats(s['cauzione_sats'])} sats, "
+                    f"torna nel tuo wallet." if soldi else "")
+        if pacco["partito_il"]:
+            # il pacco e' in giro: il testo del viaggio («non è partito»)
+            # sarebbe falso, vale quello di sempre
+            avvisi.append((s["driver_id"],
+                           f"🚗 <b>₿rum ₿rum: il pacco "
+                           f"{html.escape(s['da_comune'])} → "
+                           f"{html.escape(s['a_comune'])} non passa più da "
+                           f"te.</b>" + cauzione, None))
+        else:
+            avvisi.append((s["driver_id"],
+                           "🗓 <b>Il giorno del passaggio è finito e il "
+                           "pacco non è partito:</b> l'abbiamo tolto dal tuo "
+                           "viaggio." + cauzione, None))
         if pacco["stato"] in BRUM_PACCHI_CHIUSI:
             continue
+        # CHI HA IL PACCO NON PAGA PER CHI NON E' VENUTO (dalla
+        # revisione): come in `_brum_mancato`, le ore in piu' e l'avviso
+        if tiene is not None and tiene["stato"] == "in_mano" \
+                and tiene["tipo"] == "driver":
+            con.execute("UPDATE brum_salti SET scade_il=MAX(scade_il, ?), "
+                        "ritardo_avvisato=0, aggiornato=? WHERE id=?",
+                        (adesso + int(BRUM_ORE_TRATTA) * 3600, adesso,
+                         tiene["id"]))
+            avvisi.append((tiene["driver_id"],
+                           f"⏰ <b>₿rum ₿rum: chi doveva prendere il pacco "
+                           f"{html.escape(tiene['da_comune'])} → "
+                           f"{html.escape(tiene['a_comune'])} non si è "
+                           f"presentato.</b> Cerchiamo un altro driver: hai "
+                           f"{int(BRUM_ORE_TRATTA)} ore in più, e la tua "
+                           f"cauzione non si tocca.",
+                           ("🚗 Apri ₿rum ₿rum",
+                            link_telegram("brum", str(tiene["id"])))))
         if not pacco["partito_il"]:
             avvisi.append((pacco["venditore_id"],
                            f"🗓 <b>Chi doveva passare il "

@@ -178,7 +178,18 @@ def semina(srv):
              (altrui, VENDE, ALTRO, 2000, "proposta", adesso, adesso)),
             ("INSERT INTO codici_sconto(venditore_id, codice, percento, "
              "attivo, creato) VALUES(?,?,?,?,?)",
-             (VENDE, "BICI10", 10, 1, adesso))):
+             (VENDE, "BICI10", 10, 1, adesso)),
+            # (14 dic 2026, dalla revisione) un viaggio ₿rum ₿rum a date
+            # fisse, con la sua tratta
+            ("INSERT INTO brum_viaggi(tg_id, d, tappe, ultimo_giorno, "
+             "creato) VALUES(?,?,?,?,?)",
+             (VENDE, "viaggio-00000000000000aa",
+              '[["Verona (VR)", "2099-01-01"], ["Roma (RM)", "2099-01-02"]]',
+              "2099-01-02", adesso)),
+            ("INSERT INTO brum_tratte(tg_id, da_comune, a_comune, viaggio_id, "
+             "giorno_da, giorno_a, creato) VALUES(?,?,?,?,?,?,?)",
+             (VENDE, "Verona (VR)", "Roma (RM)", 1, "2099-01-01",
+              "2099-01-02", adesso))):
         con.execute(sql, par)
     con.execute("INSERT INTO sessioni(token_hash, tg_id, creato, scade) "
                 "VALUES(?,?,?,?)", ("f" * 64, VENDE, adesso, adesso + 3600))

@@ -1469,6 +1469,10 @@ def fusione():
         con.execute("INSERT INTO brum_tratte(tg_id, da_comune, a_comune, "
                     "attiva) VALUES (?, 'Verona (VR)', 'Bologna (BO)', 1)",
                     (nostr,))
+        # (dalla revisione dei viaggi) e un viaggio a date fisse
+        con.execute("INSERT INTO brum_viaggi(tg_id, d, tappe, ultimo_giorno, "
+                    "attivo) VALUES (?, ?, '[]', '2099-01-01', 1)",
+                    (nostr, f"viaggio-{-nostr:016d}"))
     con.commit()
     con.close()
     esiti = [SRV.esegui_fusione(306, -55), SRV.esegui_fusione(307, -56)]
@@ -1477,6 +1481,9 @@ def fusione():
     prova("la tratta passa all'account Telegram, spenta: la firmava la npub",
           (0, 0), (riga("SELECT attiva FROM brum_tratte WHERE tg_id=306")["attiva"],
                    riga("SELECT attiva FROM brum_tratte WHERE tg_id=307")["attiva"]))
+    prova("anche il viaggio passa all'account Telegram, spento", (0, None),
+          (riga("SELECT attivo FROM brum_viaggi WHERE tg_id=306")["attivo"],
+           riga("SELECT 1 FROM brum_viaggi WHERE tg_id=-55")))
     prova("la riga di ieri della meta' Nostr se ne va", (None, None),
           (riga("SELECT 1 FROM brum_chiavi WHERE tg_id=-55"),
            riga("SELECT 1 FROM brum_chiavi WHERE tg_id=-56")))
@@ -1988,6 +1995,10 @@ def viaggi():
              ("Roma (RM)", _giorno(2))], oggi),
         err([("Verona (VR)", _giorno(1)), ("Roma (RM)", _giorno(61))], oggi),
         err([("Verona (VR)", _giorno(0)), ("Roma (RM)", _giorno(60))], oggi)])
+    prova("due volte la stessa città: no",
+          "La tappa 3 è la stessa città di un'altra tappa",
+          err([("Verona (VR)", _giorno(1)), ("Bologna (BO)", _giorno(1)),
+               ("Verona (VR)", _giorno(2))], oggi))
     prova("scade la mezzanotte del giorno dopo l'ultima tappa",
           SRV.brum_mezzanotte(_giorno(3)), SRV.brum_viaggio_scade(_giorno(2)))
 
@@ -2014,6 +2025,16 @@ def viaggi():
           [t["id"] for t in strada(A, B, [ab], entro=d1) or []])
     prova("il pacco gia' arrivato al giorno dopo non prende un ritiro di "
           "prima", None, strada(A, B, [ab], dal_giorno=d2))
+    lontano = tr(2, 2, B, C, g_da=_giorno(2 + 8), g_a=_giorno(2 + 8))
+    vicino = tr(2, 2, B, C, g_da=_giorno(2 + 7), g_a=_giorno(2 + 7))
+    prova("piu' di 7 giorni di attesa fra due salti: niente strada", None,
+          strada(A, C, [ab, lontano], oggi=oggi))
+    prova("...7 giorni si'", [1, 2],
+          [t["id"] for t in strada(A, C, [ab, vicino], oggi=oggi) or []])
+    prova("anche dal primo: un ritiro fra 8 giorni non si propone oggi", None,
+          strada(B, C, [lontano], oggi=oggi))
+    prova("col limite del ponte nessuna consegna dopo quel giorno", None,
+          strada(A, B, [ab], fino=d0))
     # arrivare prima non e' mai peggio: la strada piu' cara ma in tempo
     # non la scarta quella piu' corta che arriva tardi
     presto = tr(11, 1, A, B, km=130, g_da=d0, g_a=d0)
@@ -2163,6 +2184,34 @@ def viaggi():
     prova("«Sul tuo viaggio»: il giorno in cui passa di lì",
           [SRV.brum_giorno_breve(_giorno(2))],
           [x["viaggio_giorno"] for x in mia])
+    # «🙋 Lo porto io» da li': la tratta tiene il viaggio e i giorni
+    import schnorr_puro
+    sk_casa = hashlib.sha256(b"brum-casa-collaudo").digest()
+    prima = (SRV._NOSTR, SRV._brum_pubblica, SRV._brum_richieste_pubblica)
+    SRV._NOSTR = (_ChiaveCasa(sk_casa), schnorr_puro.pubblica(sk_casa).hex())
+    SRV._brum_pubblica = lambda ev: None
+    SRV._brum_richieste_pubblica = lambda lista: None
+    try:
+        p1 = riga("SELECT * FROM brum_pacchi WHERE codice=?", codice)
+        d = p1["richiesta_d"] or SRV.brum_richiesta_d(codice)
+        a_ref = f"{SRV.KIND_BRUM_RICHIESTA}:{SRV._NOSTR[1]}:{d}"
+        ev = firma(306, SRV.KIND_BRUM_OFFERTA,
+                   [["a", a_ref], ["da", p1["da_comune"]], ["fino", "arrivo"],
+                    ["cent_km", "3"]], "🙋 Lo porto io")
+        DETTI.clear()
+        come(306)
+        esegui(SRV.brum_lo_porto, d, None,
+               corpo={"fino": "", "centesimi_km": 3, "evento": ev})
+    finally:
+        SRV._NOSTR, SRV._brum_pubblica, SRV._brum_richieste_pubblica = prima
+    t306 = riga("SELECT * FROM brum_tratte WHERE tg_id=306 AND pacco_id=?",
+                p1["id"])
+    v306 = riga("SELECT id FROM brum_viaggi WHERE tg_id=306 AND attivo=1")
+    prova("«Lo porto io» da un viaggio: la tratta e' del viaggio, coi giorni",
+          (v306["id"], _giorno(2), _giorno(2)),
+          (t306["viaggio_id"], t306["giorno_da"], t306["giorno_a"]))
+    prova("...e la proposta dice il giorno", True, any(
+        chi == 306 and "Un pacco per il tuo viaggio" in t for chi, t in DETTI))
 
     con = SRV.db()
     con.execute("UPDATE brum_tratte SET giorno_da=? WHERE tg_id=306",
@@ -2206,7 +2255,8 @@ def viaggi():
     con.close()
     asyncio.run(SRV._brum_ronda())
     prova("la ronda spegne il viaggio finito e le sue tratte", (0, 0),
-          (riga("SELECT attivo FROM brum_viaggi WHERE tg_id=306")["attivo"],
+          (riga("SELECT COUNT(*) AS n FROM brum_viaggi WHERE tg_id=306 AND "
+                "attivo=1")["n"],
            riga("SELECT COUNT(*) AS n FROM brum_tratte WHERE tg_id=306 AND "
                 "attiva=1")["n"]))
     come(305)
@@ -2220,12 +2270,84 @@ def viaggi():
           rifiuto(SRV.brum_togli_viaggio, vid)[0])
 
 
+def viaggi_cure():
+    """I viaggi: le ore di chi aspetta e il driver che non viene"""
+    con = SRV.db()
+    con.execute("UPDATE brum_tratte SET attiva=0")
+    con.execute("UPDATE brum_viaggi SET attivo=0")
+    con.commit()
+    con.close()
+    _tratta(301, "Verona", "Bologna")
+    _nuovo_driver(307, "Gea")
+    esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        307, [("Bologna", _giorno(5)), ("Roma", _giorno(6))]))
+    oid = nuovo_ordine()
+    come(222)
+    r = esegui(SRV.brum_strada, oid, None,
+               corpo={"parto_da": "Verona", "crea": True})
+    codice = r["codice"]
+    salti = tutte("SELECT * FROM brum_salti WHERE pacco_id=(SELECT id FROM "
+                  "brum_pacchi WHERE codice=?) ORDER BY n", codice)
+    prova("la strada: Ada fino a Bologna, poi il viaggio di Gea", [301, 307],
+          [x["driver_id"] for x in salti])
+    for x in salti:
+        come(x["driver_id"])
+        esegui(SRV.brum_accetta, x["id"])
+        FATTURE_PAGATE.add(riga("SELECT cauz_hash FROM brum_salti WHERE id=?",
+                                x["id"])["cauz_hash"])
+        esegui(SRV.brum_cauzione, x["id"])
+    s1, s2 = salti
+    r = _consegno(222, s1["n"], codice)
+    _ricevo(301, s1["n"], r["codice_passaggio"], codice)
+    ore = int(SRV.BRUM_ORE_TRATTA) * 3600
+    prova("chi aspetta col pacco il viaggio del giorno 5 ha le ore da quel "
+          "giorno, non da oggi", SRV.brum_mezzanotte(_giorno(5)) + ore,
+          riga("SELECT scade_il FROM brum_salti WHERE id=?",
+               s1["id"])["scade_il"])
+    # la strada davanti cambia: un salto nuovo piu' in la' allunga le ore
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET scade_il=1 WHERE id=?", (s1["id"],))
+    SRV._brum_rinfresca_scadenze(con, riga(
+        "SELECT pacco_id FROM brum_salti WHERE id=?", s1["id"])["pacco_id"])
+    con.commit()
+    con.close()
+    prova("...e si ricalcolano quando la strada cambia",
+          SRV.brum_mezzanotte(_giorno(5)) + ore,
+          riga("SELECT scade_il FROM brum_salti WHERE id=?",
+               s1["id"])["scade_il"])
+    # CALENDARIO FINTO: il giorno di Gea e' passato senza che venisse, e il
+    # tempo di Ada sarebbe finito da piu' della grazia
+    adesso = int(time.time())
+    con = SRV.db()
+    con.execute("UPDATE brum_tratte SET giorno_da=? WHERE id=?",
+                (_giorno(-1), s2["tratta_id"]))
+    con.execute("UPDATE brum_salti SET scade_il=? WHERE id=?",
+                (adesso - (int(SRV.BRUM_ORE_GRAZIA) + 1) * 3600, s1["id"]))
+    con.commit()
+    con.close()
+    DETTI.clear()
+    asyncio.run(SRV._brum_ronda())
+    ada = riga("SELECT * FROM brum_salti WHERE id=?", s1["id"])
+    prova("chi non viene non fa perdere il pacco a chi lo ha: in mano, con "
+          "le ore in piu'", ("in_mano", True),
+          (ada["stato"], ada["scade_il"] >= adesso + ore - 60))
+    prova("...e lo sa, col testo di sempre", True, any(
+        chi == 301 and "non si è presentato.</b> Cerchiamo un altro driver"
+        in t for chi, t in DETTI))
+    prova("al driver del viaggio: il pacco non passa più da lui (non «non è "
+          "partito»)", (True, False),
+          (any(chi == 307 and "non passa più da te" in t for chi, t in DETTI),
+           any(chi == 307 and "non è partito" in t for chi, t in DETTI)))
+    prova("il pacco resta in viaggio", "in_viaggio",
+          riga("SELECT stato FROM brum_pacchi WHERE codice=?", codice)["stato"])
+
+
 def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
-              fusione, libro_mastro, richiesta, viaggi):
+              fusione, libro_mastro, richiesta, viaggi, viaggi_cure):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

@@ -102461,3 +102461,25 @@ niente dal vivo.
 ### La cassa WooCommerce, la seconda revisione (14 dic 2026 sera, cantiere woo-cassa-cure2; revisione su ff15ccd6: niente di bloccante, Andrea «Correggi tutto prima»)
 
 (1) `scollega_connettore` (→ `woo_togli`) toglieva la chiave sotto un pagamento aperto: ora la stessa guardia di `/woo spento` in tutti e due i posti, `woo_cassa_in_corso`, allargata a garanzia/problema e agli eventi «pagato»/«annullato» ancora in coda; e se `woo_accoda` scarta un evento della cassa per la chiave mancante lo dice ai moderatori (non dovrebbe più succedere: è la rete). (2) Plugin 1.1.2: l'email «in attesa» dice fino a che ora si paga, e il riquadro annullato dice di scrivere a @ilbarattolobot col numero dell'ordine se gli euro erano già partiti. (3) L'anonimo che ferma i sats con ordini grandi mai pagati: `WOO_CASSA_MAX_EURO` per pagamento, 250 € (scelta di Andrea sulla card, 14 dic 21:47 Roma; consigliavo 100, ha preferito 250: con 2 aperti per chi vende i sats, un anonimo ferma al più 500 € di un salvadanaio prima che scadano), e `WOO_CASSA_SCADUTI_ORA` 3: tre scaduti da soli in un'ora fermano la cassa di quel sito per un'ora (gli annulli dei moderatori non contano). (4) Dettagli: `/woo spento` e lo scollegamento rifiutati fermano SUBITO i pagamenti nuovi (`woo_plugin.chiusura`, tolta da `/woo` ridato); la cancellazione ha una frase per chi vende solo i sats («sats del salvadanaio fermi…») e una per il negozio; il «Sì, li ho ricevuti» del cassetto 🐷 dice che nella cassa i sats vanno nel deposito di garanzia del negozio; l'errore del riquadro si spegne alla prima risposta buona. PROVATO: `prove_woo_cassa` 138/0 con le controprove (tetto in euro, scaduti, chiusura, eventi in coda, chiave guardata in coda) e gli scenari (/woo spento in attesa e in garanzia poi a pagamenti chiusi, scollega 409 poi ok, coda che scarta con l'avviso). Mai provato su WordPress vero.
+
+## ₿rum ₿rum, i viaggi: le cure della revisione (14 dic 2026, sera)
+La revisione della promozione su 12a3023b: niente di sicurezza, tre punti importanti e tre
+dettagli, curati tutti («Correggi tutto prima» di Andrea). (1) LE CAUZIONI: le ore di chi ha il
+pacco guardavano solo il suo giorno di consegna, non il giorno di ritiro del salto dopo; chi
+aspettava col pacco un viaggio del 27 finiva «perso» il 20, con disputa e cauzione ferma. Ora
+`_brum_scadenza` prende il più tardi fra la presa, il proprio giorno di consegna e il ritiro del
+salto dopo, e `_brum_rinfresca_scadenze` lo ricalcola (solo in più) a ogni salto nuovo; e la
+ricerca non propone un ritiro datato più di 7 giorni dopo il giorno raggiunto (BRUM_ATTESA_GIORNI,
+costante: nessuno l'ha chiesta come leva). (2) IL DRIVER DEL VIAGGIO CHE NON VIENE: a pacco
+partito il salto cadeva a mezzanotte e chi aveva il pacco non aveva le 72 ore in più di
+`_brum_mancato`; ora le ha, col testo di sempre («non si è presentato»), e al driver del viaggio
+va il testo di sempre «non passa più da te» invece di «il pacco non è partito», che lì era falso.
+(3) `brum_viaggi` mancava in CANCELLA_TOGLI e nell'unione: aggiunta (nell'unione si spegne, come
+le tratte firmate dalla npub). Dettagli: il ponte usa il primo ritiro davanti come limite DURANTE
+la ricerca (`fino`), non come controllo dopo; «🙋 Lo porto io» da un viaggio che passa di lì
+tiene viaggio e giorni (`_brum_ritiro_sul_viaggio`, lo stesso giudice dell'etichetta «Sul tuo
+viaggio»); due tappe nella stessa città si rifiutano con «La tappa N è la stessa città di
+un'altra tappa» (testo approvato da Andrea, «Ok», 14 dic 21:48 Roma). PROVATO: collaudo brum
+284/0 con la sezione «viaggi_cure» (calendario finto: il giorno del viaggio spostato a ieri e il
+tempo di chi ha il pacco oltre la grazia), collaudo_cancella_account 41/0 con un viaggio nei
+dati; controprove rosse una per cura. NON PROVATO dal vivo.

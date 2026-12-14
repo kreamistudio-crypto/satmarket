@@ -41778,6 +41778,15 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   ore della tratta partono dalla mezzanotte del giorno di consegna
   (`brum_ricevo`). Un viaggio occupa un posto in BRUM_MAX_TRATTE
   (`_brum_quante_tratte`); le sue tratte non si tolgono una alla volta.
+  Dalla revisione: le ore di chi ha il pacco (`_brum_scadenza`) arrivano
+  anche al giorno di ritiro del salto dopo e si ricalcolano a ogni salto
+  nuovo (`_brum_rinfresca_scadenze`, solo in piu'); un ritiro datato non
+  aspetta piu' di BRUM_ATTESA_GIORNI (7) dal giorno raggiunto; il ponte
+  cerca con `fino` = il primo ritiro datato davanti; un salto di viaggio
+  saltato a pacco partito da' le ore in piu' a chi ce l'ha (come
+  `_brum_mancato`); «Lo porto io» da un viaggio che passa di li' tiene
+  viaggio e giorni (`_brum_ritiro_sul_viaggio`, lo stesso giudice della
+  piazza). `brum_viaggi` sta in CANCELLA_TOGLI e segue l'unione (spento).
 · PUNTI DI PASSAGGIO COL SI' (14 dic 2026, dalla revisione): un Punto in
   mezzo alla strada (`_brum_hub`) nasce 'proposto' come un driver, il
   titolare ha le ore di risposta per dire sì (`brum_accetta`: garantito
