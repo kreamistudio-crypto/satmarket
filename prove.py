@@ -222436,8 +222436,14 @@ def prove_contatta():
           + _fn_js(mini, "function contattaNonLette(){")
           + _fn_js(mini, "function contattaSuCosa(tipo, cosa){")
           + _fn_js(mini, "function contattaTastoHTML(tipo, cosa, mia){")
+          + _riga_js(mini, "const CHAT_NOME_MAX = ")
+          + _fn_js(mini, "function nomeInteroChat(nome){")
+          + _fn_js(mini, "function contattaNome(v){")
           + r"""
 const R = {};
+/* IL NOME INTERO (15 dic 2026, come la chat dell'ordine) */
+R.nome = [contattaNome({altro: {nome: '  To   The Mooon '}}), contattaNome({altro: {nome: 'x'.repeat(50)}}).length,
+          contattaNome({tipo: 'annuncio', mia: false}), contattaNome(null)];
 R.vuoto = [contattaTastoHTML('annuncio', 5, false), contattaTastoHTML('annuncio', 5, true)];
 contattaVoci = [{ordine: 'c1', tipo: 'annuncio', cosa: 5, mia: true},
                 {ordine: 'c2', tipo: 'annuncio', cosa: 5, mia: true},
@@ -222460,6 +222466,9 @@ console.log(JSON.stringify(R));""")
         prova("il numerino della barra conta le conversazioni con messaggi non letti", 2,
               r["nonlette"])
         prova("...e a leva spenta il tasto sparisce", "", r["spenta"])
+        prova("IL NOME INTERO dell'altra persona (15 dic 2026): «To The Mooon», non «To»; "
+              "32 segni al piu'; senza nome il ripiego di sempre",
+              ["To The Mooon", 32, "chi vende", "l'altra persona"], r["nome"])
     prova("il numerino sta sulla voce «Ordini» della barra, prima del nome",
           True, '<span class="nav-conto" id="msgConto"></span>' in mini)
     # LA ✕ E LE MUTE NEL TELEFONO (4 dic 2026)
@@ -246985,6 +246994,8 @@ def prove_chat_onchain():
           + _riga_js(mini, "function chatScOcP2P(id){")
           + _riga_js(mini, "function chatScContP2P(id){")
           + _riga_js(mini, "function chatScServerP2P(id){")
+          + _riga_js(mini, "const CHAT_NOME_MAX = ")
+          + _fn_js(mini, "function nomeInteroChat(nome){")
           + _fn_js(mini, "function chatOcOrdineP2P(id){")
           + _fn_js(mini, "function chatScRigaP2P(id){")
           + _fn_js(mini, "function chatScServeP2P(o){")
@@ -247008,8 +247019,9 @@ def prove_chat_onchain():
     else:
         r = out.get("r") or {}
         prova("LA RIGA DEL TELEFONO: la forma di quella del mercatino, col motore del server "
-              "(`mercatino`), segnata `onchain`, mai ferma, il lato dei bitcoin, solo chiavi buone",
-              (True, True, 7, "depositato", "aperta", "a" * 64, ["b" * 64], False, False, "Vera", "compro"),
+              "(`mercatino`), segnata `onchain`, mai ferma, il lato dei bitcoin, solo chiavi buone, "
+              "il nome INTERO (15 dic 2026)",
+              (True, True, 7, "depositato", "aperta", "a" * 64, ["b" * 64], False, False, "Vera Rossi", "compro"),
               (r.get("mercatino"), r.get("onchain"), r.get("numero"), r.get("stato"), r.get("chat"),
                r.get("peer"), r.get("mie"), r.get("disputa"), r.get("ferma"), r.get("nome"), r.get("lato")))
         prova("...la chat serve dalla presa alla disputa, e solo se il server la dice aperta",

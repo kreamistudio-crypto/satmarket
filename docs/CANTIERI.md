@@ -102811,6 +102811,12 @@ PROVATO: `prove_chat_mercatino` (la riga col nome intero; «To The Mooon» inter
 storti, nel titolo; un nome di 50 segni a 32 coi puntini; «Si apre appena Vera Rossi»).
 Controprove: la prima parola rimessa, 3 rosse; il taglio tolto, 1 rossa. NON PROVATO DAL VIVO: il
 telefono, alla prossima chat d'ordine con un negozio di più parole.
+SEGUITO (stesso giorno, sì passato dalla coordinazione sulla stessa domanda): anche «💬 Contatta»
+(`contattaNome`: titolo della pagina, voce della lista, conferma della ✕, card) e la chat dello
+scambio on-chain (la riga di `chatScRigaP2P`) danno il nome intero, dalla stessa pura
+`nomeInteroChat` (spazi ripuliti, puntini sopra `CHAT_NOME_MAX`). Gli scambi P2P Lightning restano
+col primo nome. PROVATO: `prove_contatta` (intero, 32 segni, i ripieghi), `prove_chat_onchain`
+(«Vera Rossi»), `prove_chat_mercatino`; controprove con la prima parola rimessa nelle due: 2 rosse.
 
 ## Il cruscotto P2P coi numeri veri: i giri fantasma e i tornati in vetrina a parte (15 dic 2026, cantiere cruscotto-p2p-fantasmi)
 Andrea vedeva nel cruscotto «40 in corso» e un tasso del 20%. Letto sul VPS in sola lettura (comandi
