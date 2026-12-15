@@ -3997,6 +3997,10 @@ def prove_chiusura_saas():
                        "payout_hash TEXT, aggiornato INT, stato TEXT, "
                        "importo_sats INT, annuncio_id INT, payout_stato TEXT, "
                        "motivo TEXT DEFAULT '', ordine_id INT DEFAULT 0)")
+        # il titolo della coda chiede se e' la parte di un soggiorno
+        # annullato (15 dic 2026): la tabella c'e', vuota
+        m.vero.execute("CREATE TABLE bnb_prenotazioni(id INTEGER PRIMARY "
+                       "KEY, ordine_id INT, trattenuto_sats INT)")
         m.vero.execute("CREATE TABLE pagamenti(id INTEGER PRIMARY KEY, "
                        "payout_hash TEXT, aggiornato INT, stato TEXT, "
                        "importo_sats INT, payout_stato TEXT)")
@@ -15305,9 +15309,10 @@ def prove_dettaglio_ordine():
           "d: o.onchain ? 'I sats sono on-chain, in un 2-di-3: nessuno li muove da solo'\n"
           "                 : 'Il pagamento è custodito dalla piattaforma'" in det)
     # TRE dal 1 ott 2026: la storia dell'annullo del venditore (dentro il
-    # ramo della disputa, che sostituisce) comincia dallo stesso passo
+    # ramo della disputa, che sostituisce) comincia dallo stesso passo.
+    # QUATTRO dal 15 dic 2026: il soggiorno annullato da chi prenota
     prova("e la dicono ENTRAMBI i rami del riquadro (disputa compresa)",
-          3, det.count("passoDeposito,"))
+          4, det.count("passoDeposito,"))
 
     # ---- IL TRACCIAMENTO NON SPARISCE QUANDO SERVE (ago 2026, dal
     # campo: su un ordine SDA da 9 cifre il codice non lo vedeva piu'
@@ -21053,7 +21058,7 @@ def prove_spedisci_entro():
           "copiaTracking = () => '';\n"
           "const inPagamento = () => false, dataAppuntamento = () => '';\n"
           "const rigaPagato = () => '', rigaSpedito = () => '';\n"
-          "const annulloVenditore = () => false, annullataPagata = () => false;\n"
+          "const annulloVenditore = () => false, annullataPagata = () => false, annulloOspite = () => false;\n"
           "const TEMPI = {confermaDig: 72};\n"
           + _riga_js(mini, "const CORRIERE_SENZA_TRACCIA = ")
           # (12 dic 2026) il giudice della consegna a mano, che lo
@@ -30482,10 +30487,18 @@ def prove_rimborso_meno_spese():
     prova("i tre controlli nuovi stanno nel catalogo", [True] * 3,
           [n in ctrl for n in NOMI])
 
-    def mondo(ordine, righe):
+    def mondo(ordine, righe, trattenuto=None):
         """Un ordine e le sue righe di spese: (stato, totale, spese,
-        disputata) e [(ordine_id, importo, tg_id)]. Chi vende e' 222."""
+        disputata) e [(ordine_id, importo, tg_id)]. Chi vende e' 222.
+        `trattenuto`: la prenotazione del soggiorno annullato con la
+        sua parte trattenuta (15 dic 2026), None = nessuna."""
         c = _sq.connect(":memory:")
+        c.execute("CREATE TABLE bnb_prenotazioni(id INTEGER PRIMARY KEY, "
+                  "ordine_id INTEGER DEFAULT 0, trattenuto_sats INTEGER "
+                  "DEFAULT 0)")
+        if trattenuto is not None:
+            c.execute("INSERT INTO bnb_prenotazioni(ordine_id, "
+                      "trattenuto_sats) VALUES(7,?)", (trattenuto,))
         c.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, stato TEXT,"
                   " prezzo_sats INTEGER, spese_rese_sats INTEGER DEFAULT 0,"
                   " disputata INTEGER DEFAULT 0, venditore_id INTEGER)")
@@ -30524,6 +30537,18 @@ def prove_rimborso_meno_spese():
     prova("spese su un ordine consegnato al venditore: fuori scala",
           [NOMI[2]],
           mondo(("released", 50000, 3000, 1), [(7, 3000, 222)]))
+    # (15 dic 2026) il soggiorno annullato col rimborso parziale: niente
+    # disputa, ma la stessa cifra scritta sulla prenotazione
+    prova("il soggiorno annullato col rimborso parziale: in pace, in "
+          "tutti e due gli stati", [[]] * 2,
+          [mondo(("refund", 50000, 25000, 0), [(7, 25000, 222)], 25000),
+           mondo(("refunded", 50000, 25000, 0), [(7, 25000, 222)], 25000)])
+    prova("...ma con una cifra diversa sulla prenotazione: fuori scala",
+          [NOMI[2]],
+          mondo(("refund", 50000, 25000, 0), [(7, 25000, 222)], 24999))
+    prova("...e la prenotazione non fa passare un ordine consegnato",
+          [NOMI[2]],
+          mondo(("released", 50000, 25000, 0), [(7, 25000, 222)], 25000))
     prova("la cintura contro la doppia riga e' fra quelle che la ronda "
           "sorveglia", True,
           "\"UNION ALL SELECT 'idx_rimborso_spese' \""
@@ -30585,15 +30610,17 @@ def prove_rimborso_meno_spese():
                       "pannelloFotografiaAdmin(o, s) : ''}\n"),
            mini.count("      ${pannelloSpeseVenditore(o)}\n")])
     # (13 dic 2026, prestolo) ...fuori dal prestito, che ha le sue
+    # (15 dic 2026) ...e fuori dal soggiorno annullato da chi prenota,
+    # che ha la sua riga
     prova("la nota di chi compra, a rimborso uscito, ha le due storie",
           [1, 1],
           [mini.count("${o.role==='buyer' && s==='refunded' && "
-                      "o.speseReseSats && !o.prestito ? `<div class=\"trust-note\">↩️ "
+                      "o.speseReseSats && !o.prestito && !annulloOspite(o) ? `<div class=\"trust-note\">↩️ "
                       "<span>Disputa decisa: il <b>rimborso meno "
                       "${nomeQuotaVenditore(o)}</b> è stato inviato al tuo "
                       "wallet."),
            mini.count("${o.role==='buyer' && s==='refunded' && "
-                      "!o.speseReseSats && !o.prestito ? `<div class=\"trust-note\">")])
+                      "!o.speseReseSats && !o.prestito && !annulloOspite(o) ? `<div class=\"trust-note\">")])
     prova("la testa dell'ordine non dice «integrale» ne' «vinta» su un "
           "rimborso meno le spese", [True] * 2,
           ["? (o.role==='buyer' ? `Ti abbiamo rimborsato "
@@ -30632,6 +30659,7 @@ const esc = s => String(s);
 let myLnAddress = '';
 const annulloVenditore = o => false;
 const annullataPagata = o => false;
+const annulloOspite = o => false;
 const motivoAnnulloTesto = o => '';
 const DEMO = false, API_BASE = '/api';
 const authHdr = () => 'x', haptic = () => {}, openOrder = () => {};
@@ -34192,6 +34220,9 @@ def prove_libro_mastro():
           spedizione_resa_sats INT DEFAULT 0);
         CREATE TABLE crediti_cassaforte(id INTEGER PRIMARY KEY,
           riga_id INT, cassaforte TEXT, stato TEXT DEFAULT 'aperto');
+        -- la parte trattenuta di un soggiorno annullato (15 dic 2026)
+        CREATE TABLE bnb_prenotazioni(id INTEGER PRIMARY KEY,
+          ordine_id INT DEFAULT 0, trattenuto_sats INT DEFAULT 0);
         CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, ordine_id INT,
           annuncio_id INT, quantita INT, unitario_sats INT,
           titolo TEXT DEFAULT '');
@@ -164734,8 +164765,9 @@ def prove_spunta_rimborso():
           < oo.index("if (annulloVenditore(o)) {"))
     prova("...e nessuna riga che comincia col «+» dopo una graffa", False,
           "}\n             + (o.tracking" in oo.replace("\r\n", "\n"))
-    # (13 ott 2026: le storie sono TRE — la fattura annullata e pagata)
-    prova("l'ultimo passo e' UNO per le tre storie", 3,
+    # (13 ott 2026: le storie sono TRE — la fattura annullata e pagata;
+    # QUATTRO dal 15 dic 2026 — il soggiorno annullato da chi prenota)
+    prova("l'ultimo passo e' UNO per le quattro storie", 4,
           oo.count("passoRimborso(o, s, "))
     prova("la resa dei passi e' quella che il banco imita", True,
           "${i<progress?'done':i===progress?'now':'todo'}" in oo)
@@ -164769,6 +164801,7 @@ def prove_spunta_rimborso():
           + pezzo_js(mini, "const MOTIVI_ANNULLO_VENDITORE = {", "};\n") + "};\n"
           + pezzo_js(mini, "function annulloVenditore(o){", "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function annullataPagata(o){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function annulloOspite(o){", "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function passoRimborso(o, s, perChiCompra, perGliAltri){",
                      "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function motivoAnnulloTesto(o){", "\n}\n") + "\n}\n"
@@ -208305,6 +208338,7 @@ def prove_annullata_pagata():
           + "};\n"
           + fn("function annulloVenditore(o){")
           + fn("function annullataPagata(o){")
+          + fn("function annulloOspite(o){")
           + fn("function passoRimborso(o, s, perChiCompra, perGliAltri){")
           + fn("function motivoAnnulloTesto(o){")
           + fn("function verboOrdine(o){")
@@ -223228,8 +223262,48 @@ def prove_premio_da_vendi():
     prova("...la scheda la mostra sopra la descrizione, e parte col payload della casa",
           (True, True, True),
           ("${casaDettagliScheda(l)}\n      <div class=\"desc-tit\">Descrizione</div>" in mini,
-           "bnb_dettagli: dettagliCasaForm()};" in mini,
-           "...(bnb_dettagli ? {bnb_dettagli} : {})};" in mini))
+           "bnb_dettagli: dettagliCasaForm()," in mini,
+           "...(bnb_dettagli ? {bnb_dettagli} : {})," in mini))
+    # (15 dic 2026, Andrea: camere e «rimborso parziale o totale a partire
+    # da tal giorno») le due chiavi nuove passano dal payload (la lezione
+    # del 14 dic: consegnaPayload le perdeva), e la frase della regola, le
+    # camere che servono e la regola letta girano in node
+    _cpn = pezzo_js(mini, "function consegnaPayload(){", "\n}\n")
+    prova("camere e regola di annullamento: dal modulo al payload della casa",
+          (True, True, True, True),
+          ("bnb_camere: camereVendi(),\n          bnb_annullo: annulloVendi()};" in mini,
+           "bnb_camere, bnb_annullo} = consegnaForm();" in _cpn,
+           "...(bnb_camere ? {bnb_camere} : {})," in _cpn,
+           "...(bnb_annullo ? {bnb_annullo} : {})};" in _cpn))
+    js_reg = ("const fmt = n => String(n);\n"
+              "const BNB_MESI = ['gennaio','febbraio','marzo','aprile','maggio','giugno',"
+              "'luglio','agosto','settembre','ottobre','novembre','dicembre'];\n"
+              + pezzo_js(mini, "function bnbG(s){", "\n}\n") + "\n}\n"
+              + pezzo_js(mini, "function bnbS(g){", "\n") + "\n"
+              + pezzo_js(mini, "function bnbGiornoMese(s){", "\n}\n") + "\n}\n"
+              + pezzo_js(mini, "function bnbAnnulloLetto(t){", "\n}\n") + "\n}\n"
+              + pezzo_js(mini, "function bnbGiorniN(n){", "\n") + "\n"
+              + pezzo_js(mini, "function bnbFraseAnnullo(r, arrivo){", "\n}\n") + "\n}\n"
+              + pezzo_js(mini, "function bnbCamereServono(c){", "\n}\n") + "\n}\n"
+              "console.log(JSON.stringify([\n"
+              "  bnbFraseAnnullo(bnbAnnulloLetto('10,50,5'), '2027-08-25'),\n"
+              "  bnbFraseAnnullo(bnbAnnulloLetto(''), ''),\n"
+              "  bnbFraseAnnullo(bnbAnnulloLetto('1,0,0'), ''),\n"
+              "  bnbAnnulloLetto('x'), bnbAnnulloLetto('9,0,4'),\n"
+              "  bnbCamereServono({ospiti: 5, dati: {ospiti_camera: 2}}),\n"
+              "  bnbCamereServono({ospiti: 2, dati: {ospiti_camera: 2}})]));\n")
+    rr = _node_banco(js_reg)
+    if rr is None:
+        salta("la regola di annullamento in node", "node non c'e' o il banco e' esploso")
+    else:
+        prova("...la frase approvata, con le date vere o coi giorni; la regola letta "
+              "come il server; le camere dagli ospiti",
+              ["Annulli gratis fino al 15 agosto, con il 50% di rimborso fino al "
+               "20 agosto, poi niente rimborso.",
+               "Annulli gratis fino a 7 giorni prima dell'arrivo, poi niente rimborso.",
+               "Annulli gratis fino a 1 giorno prima dell'arrivo, poi niente rimborso.",
+               {"intero": 7, "pct": 0, "parziale": 0},
+               {"intero": 9, "pct": 0, "parziale": 0}, 3, 1], rr)
     prova("dopo una casa pubblicata il prossimo annuncio non nasce servizio", True,
           "if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';" in _pub
           and _pub.index("if (cosaVendi === 'affitta') {\n    cosaVendi = 'vendi';")

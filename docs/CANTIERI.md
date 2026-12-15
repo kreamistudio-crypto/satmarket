@@ -102631,3 +102631,39 @@ a ogni giro del form. PROVATO nel browser (Playwright, server del
 collaudo): foglietto, foglio «Presta un libro» con categoria e «Quanto
 vale il libro», «Vendere»+Libri coi due tasti, «Lo presto» che riporta a
 «Prestare un libro»; schermate in /mnt/project-files/prestolo/presta-un-libro/.
+
+## B&B: più camere in un annuncio e la regola di annullamento di chi affitta (15 dic 2026)
+Andrea (via coordinatore): «B&B: aggiungere le camere e occupazione e rimborso parziale o totale
+a partire da tal giorno». Dalla card: «Più camere in un annuncio» (scartata «una camera, un
+annuncio», che avrebbe chiesto tre annunci doppioni per un B&B di tre camere uguali). Piano e
+testi approvati alle 11:37. LE CAMERE: `annunci.bnb_camere` (1..20; 0/1 = la casa intera, come
+prima) e `bnb_ospiti_max` che diventa «ospiti per camera». Le camere della richiesta si contano
+dagli ospiti (5 con 2 per camera = 3), si fotografano sulla riga (`bnb_prenotazioni.camere`), e
+il prezzo è per camera a notte: la cassa vuole notti × camere come quantità (scelta più semplice
+del prezzo per persona; non c'è un prezzo diverso per camera: camere diverse = annunci diversi).
+Le notti si contano a camere (`_bnb_camere_prese`, `bnb_notti_senza_posto`): una notte è piena
+quando non ci stanno le camere che servono; un giorno chiuso a mano chiude tutte le camere. Il
+calendario tiene `occupate` = le notti piene (il client di ieri le legge così) e aggiunge `prese`
+per le notti a metà, da cui il puntino «Ultima camera». Su Nostr il tag `units` e la riga in
+chiaro; l'evento delle notti dice «Occupate 2 camere su 3» (un «Occupato» chiuderebbe la casa a
+chi legge il relay). LA REGOLA: `annunci.bnb_annullo` «intero,percento,parziale», limata (intero
+1..60, percento 10..90, parziale 1..intero-1, sennò cade solo la parte parziale), FOTOGRAFATA
+sulla prenotazione alla richiesta: chi affitta la cambia dopo, quelle fatte non cambiano (le
+righe di prima hanno la colonna vuota = 7 giorni e poi niente). IL RIMBORSO PARZIALE riusa il
+binario della disputa «meno le spese» invece di inventarne uno: `spese_rese_sats` sull'ordine,
+la riga `rimborsi_asta` di chi affitta con la stessa cifra, due pagamenti indipendenti. Strade
+scartate: un motivo nuovo per la riga (avrebbe chiesto di toccare tutti i giri che leggono
+MOTIVO_SPESE_RESE); la commissione sulla parte di chi affitta (è un annullo, e con l'annullo
+intero Barattolo non prende niente lo stesso). Il libro mastro accetta `disputata=0` solo se la
+prenotazione ha la stessa cifra in `trattenuto_sats` (le prove gemelle del libro mastro e
+della chiusura SaaS hanno la tabella, vuota). Nella scheda, con più camere, «3 camere · fino a 2
+ospiti ciascuna» in testa e metri, letti e bagni sotto, «Ogni camera: …»: sono di UNA camera, e
+le «camere» della casa non si dicono. Lato client anche le parole dell'annullo
+dell'ospite (`annulloOspite`): prima l'annullo intero diceva «Disputa risolta a tuo favore» e lo
+stepper mostrava «Disputa aperta»; ora la storia è sua. PROVATO: collaudo_prenotazioni_bnb 195/0
+(sezioni 18 camere e 19 regola), controprove rosse: camere che servono ignorate (1 rossa), cassa
+con le sole notti (1), annullo parziale tolto (6), libro mastro senza eccezione (1), regola non
+fotografata (2); prove_barattolo col payload e la frase in node. DA GUARDARE: ridurre le camere in
+Modifica sotto quelle già prenotate lascia le notti piene, non sposta nessuno; mai provato dal
+vivo né sul telefono (lista prove al coordinatore). Suite severa nei 5 pezzi: 0 rosse (2 saltate di
+nostr-tools, come sempre in questa macchina).

@@ -1924,3 +1924,9 @@ frase: Prestare un libro adesso è una scelta a sé. In Vendi, in «Cosa vuoi fa
 dove: Vendi → «📚 Prestare un libro»; Libri → «Prendi in prestito» → «📚 Presta un libro».
 leva: PRESTOLO_ATTIVO (con PRESTOLO_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-15 · bnb-camere-annullo
+frase: Chi affitta più camere uguali adesso le mette in un annuncio solo: ogni notte si prenotano finché ne resta una libera, e il prezzo è per camera. E sceglie la sua regola se chi prenota annulla: rimborso intero fino a qualche giorno prima, poi una parte, poi niente. Chi prenota la legge con le date vere prima di pagare.
+dove: Vendi → «🏡 Affittare» → «🛏 Camere da affittare», «👥 Ospiti per camera», «↩️ Se chi prenota annulla»; nella scheda della casa e nel calendario.
+leva: PRENOTAZIONI_BNB (con PRENOTAZIONI_BNB_SOLO_ADMIN)
+pubblico: no

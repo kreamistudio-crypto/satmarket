@@ -41627,6 +41627,28 @@ patto, anche coi tag Nostr `size_m2`, `rooms`, `beds`, `bathrooms`,
 `amenity`, `view`, e la riga in chiaro `bnb_dettagli_in_chiaro`). Come i
 giorni chiusi del modulo (`bnb_chiusi` nel payload di `pubblica`, letti
 prima della prima scrittura), la modifica li tocca solo se il form ne parla.
+LE CAMERE (15 dic 2026) sono `annunci.bnb_camere` (0/1 = la casa intera,
+fino a `BNB_MAX_CAMERE`): `bnb_ospiti_max` diventa «ospiti per camera»,
+la richiesta tiene `bnb_camere_servono(ospiti, per camera)` camere
+(`bnb_prenotazioni.camere`, 1 sulle righe di prima) e il prezzo e' per
+camera a notte (la cassa: quantita' = notti × camere). Le notti si
+contano a camere: `_bnb_camere_prese` (notte → camere tenute) e
+`bnb_notti_senza_posto` (puro); `_bnb_notti_occupate` resta il nome di
+sempre con `servono`. Il calendario da' `occupate` = le notti PIENE,
+`prese` = le notti a meta', `camere`, `ospiti_camera`, e `ospiti_max` di
+tutte le camere. LA REGOLA DI ANNULLAMENTO (15 dic 2026) e'
+`annunci.bnb_annullo` «intero,percento,parziale» (`bnb_annullo_da_payload`
+lima, `bnb_annullo_letto` legge: vuota = `BNB_ANNULLO_GIORNI` e poi
+niente), FOTOGRAFATA su `bnb_prenotazioni.annullo` alla richiesta;
+`bnb_rimborso_pct` dice quanto torna. Il rimborso PARZIALE
+(`_bnb_annulla_parziale`) corre sul binario della disputa «meno le
+spese»: `ordini.spese_rese_sats` = la parte di chi affitta
+(`bnb_parte_trattenuta`), la riga `rimborsi_asta` MOTIVO_SPESE_RESE con la
+stessa cifra, `bnb_prenotazioni.trattenuto_sats`, poi
+`_rimborsa_compratore` e `_paga_rimborso` indipendenti. Le parole le
+sceglie `_quota_e_soggiorno`; il libro mastro accetta `disputata=0` solo
+con la cifra uguale sulla prenotazione. Niente commissione sulla parte
+di chi affitta: e' un annullo, non una vendita.
 «⚡ PRENOTI SUBITO» (14 dic 2026) e' la colonna `annunci.bnb_subito`
 (0/1, solo su una casa, `bnb_subito_da_payload`; la modifica la tocca
 solo se il form ne parla): `bnb_richiedi` scrive allora la riga gia'

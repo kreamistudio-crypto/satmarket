@@ -11815,6 +11815,17 @@
   .bnb-riep{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
   .bnb-riep .sub{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
   .bnb-tot{margin-top:6px;font-weight:700}
+  /* LA REGOLA DI ANNULLAMENTO NEL VENDI (15 dic 2026): una frase con i
+     numeri dentro, come la legge chi prenota */
+  .bnb-ann,.field .bnb-ann{display:block;font-size:14px;font-weight:600;color:var(--text);line-height:2;margin:4px 0 0;text-transform:none;letter-spacing:normal}
+  .field .bnb-ann input[type=number]{display:inline-block;width:46px;height:30px;min-height:0;padding:2px 4px;margin:0 3px;border-radius:9px;font-size:15px;line-height:1;vertical-align:middle;text-align:center;font-family:'JetBrains Mono',monospace;font-weight:700;color:var(--sats)}
+  .field .bnb-ann-parz{display:flex;align-items:baseline;gap:8px;cursor:pointer}
+  .bnb-ann-parz > input[type=checkbox]{flex:none;width:auto;margin:0}
+  .bnb-ann-parz.spenta > span{color:var(--muted)}
+  .bnb-ann-parz.spenta > span input{opacity:.55}
+  /* «Ultima camera» (15 dic 2026): un puntino sotto il numero */
+  .bnb-g.ultima{position:relative}
+  .bnb-g.ultima::after{content:'';position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--accent, #f7931a)}
   /* GLI ORDINI DI GRUPPO (13 dic 2026): la barra delle prenotazioni, i
      prodotti coi formati, i campi del foglio per aprirne uno */
   .gr-card{cursor:pointer;margin-top:12px}
@@ -21994,9 +22005,25 @@ document.getElementById('cartello')?.remove();</script>
         <label class="cons-riga"><input type="checkbox" id="sellBnb" onchange="aggiornaConsegnaForm()"> <span><span class="cons-ico" aria-hidden="true">📅</span>Si prenota a notti<span class="cons-sub">chi viene sceglie le date dal calendario</span></span></label>
         <div id="sellBnbOpzioni" style="display:none;margin-top:8px">
           <div class="sats-input"><input id="sellBnbNotti" type="number" inputmode="numeric" min="1" max="90" placeholder="1"><span class="suffix" style="pointer-events:none">notti minimo</span></div>
-          <div class="sats-input" style="margin-top:8px"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2"><span class="suffix" style="pointer-events:none">ospiti al massimo</span></div>
+          <!-- LE CAMERE (15 dic 2026, Andrea, card «Più camere in un
+               annuncio»; testi approvati): camere uguali affittate da un
+               annuncio solo. Con una camera e' la casa intera, come prima,
+               e gli ospiti restano «al massimo» (vestiCamereVendi) -->
+          <label style="margin-top:12px">🛏 Camere da affittare</label>
+          <div class="sats-input"><input id="sellBnbUnita" type="number" inputmode="numeric" min="1" max="20" placeholder="1" oninput="vestiCamereVendi()"><span class="suffix" style="pointer-events:none">camere</span></div>
+          <label style="margin-top:12px" id="sellBnbOspitiLab">👥 Ospiti per camera</label>
+          <div class="sats-input"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2"><span class="suffix" id="sellBnbOspitiSuf" style="pointer-events:none">ospiti al massimo</span></div>
+          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Hai più camere uguali? Mettile in un annuncio solo: ogni notte si prenotano finché ne resta una libera.</div>
           <label class="cons-riga" style="margin-top:8px"><input type="checkbox" id="sellBnbSubito"> <span><span class="cons-ico" aria-hidden="true">⚡</span>Prenoti subito<span class="cons-sub">chi sceglie date libere paga subito, senza aspettare il tuo sì</span></span></label>
-          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b>a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza.</div>
+          <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b id="sellBnbAPrezzo">a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza.</div>
+          <!-- LA REGOLA DI ANNULLAMENTO (15 dic 2026, Andrea: «rimborso
+               parziale o totale a partire da tal giorno»; testi approvati):
+               di serie quella di sempre, intero fino a 7 giorni prima e poi
+               niente. La parte parziale e' facoltativa: la sua casella -->
+          <label style="margin-top:12px">↩️ Se chi prenota annulla</label>
+          <div class="bnb-ann">Rimborso intero fino a <input id="sellBnbAnnIntero" type="number" inputmode="numeric" min="1" max="60" placeholder="7" oninput="vestiAnnulloVendi()"> giorni prima dell'arrivo</div>
+          <label class="bnb-ann bnb-ann-parz"><input type="checkbox" id="sellBnbParz" onchange="vestiAnnulloVendi()"> <span>Poi rimborso del <input id="sellBnbParzPct" type="number" inputmode="numeric" min="10" max="90" placeholder="50" onclick="event.preventDefault()" onfocus="vestiAnnulloVendi(true)">% fino a <input id="sellBnbParzGiorni" type="number" inputmode="numeric" min="1" max="59" placeholder="2" onclick="event.preventDefault()" onfocus="vestiAnnulloVendi(true)"> giorni prima</span></label>
+          <div class="bnb-ann">Dopo, nessun rimborso.</div>
           <!-- I GIORNI CHIUSI GIA' IN VENDI (14 dic 2026, Andrea: «se devo
                pubblicarlo non posso inserirle già lì, la disponibilità?»):
                lo stesso calendario della scheda, che qui tiene le scelte nel
@@ -27110,6 +27137,8 @@ function mapListing(a){
     /* LA CASA DEL B&B (13 dic 2026): >0 = si prenota a notti, dal
        calendario; il prezzo e' a notte */
     bnbNottiMin:a.bnb_notti_min||0, bnbOspitiMax:a.bnb_ospiti_max||0, bnbSubito:a.bnb_subito==1,
+    /* (15 dic 2026) le camere e la regola di annullamento della casa */
+    bnbCamere:Math.max(1, a.bnb_camere||1), bnbAnnullo:a.bnb_annullo||'',
     /* (14 dic 2026) com'e' fatta la casa: metri, camere, letti, bagni,
        servizi e vista (il server la pulisce, qui si legge e basta) */
     bnbDettagli:(() => { try { const d = a.bnb_dettagli ? JSON.parse(a.bnb_dettagli) : {};
@@ -27391,6 +27420,8 @@ function mapOrder(o){
        riacciuffato da un saldo tardivo porta ancora il timbro ma e' un
        ordine normale. */
     annullatoDalVenditore:o.annullato_venditore_il||0,
+    /* (15 dic 2026) chi ha prenotato una casa ha annullato (bnb_annulla) */
+    annullatoDaOspite:o.annullato_compratore_il||0,
     motivoAnnullo:o.motivo_annullo||'', notaAnnullo:o.nota_annullo||'',
     /* LA FATTURA ANNULLATA E PAGATA (13 ott 2026): quando il server ha
        deciso che quel saldo NON era una vendita (0 = mai). Si legge
@@ -30054,7 +30085,9 @@ function szDettaglioSezione(l){
   } else if (k === 'libri') {
     if (l.prestito) blocco = `<div class="szd-libro">${szTimbro(l)}</div>` + (prestolo ? SZ_COME_PRESTITO() : '');
   } else if (k === 'bnb') {
-    const chip = [pae ? pae.n : '', l.bnbOspitiMax > 0 ? `${l.bnbOspitiMax} ${l.bnbOspitiMax === 1 ? 'posto' : 'posti'}` : '',
+    /* (15 dic 2026) i posti di tutte le camere */
+    const posti = (l.bnbOspitiMax || 0) * Math.max(1, l.bnbCamere || 1);
+    const chip = [pae ? pae.n : '', posti > 0 ? `${posti} ${posti === 1 ? 'posto' : 'posti'}` : '',
       l.bnbNottiMin > 1 ? `${l.bnbNottiMin} notti minimo` : ''].filter(Boolean);
     if (chip.length) blocco = `<div class="szd-chip">${chip.map(c => `<span>${esc(c)}</span>`).join('')}</div>`;
   } else if (k === 'gift') {
@@ -30095,13 +30128,17 @@ const SZ_CARD = {
       : libera ? `<div class="libera">✓ Libera${spost ? ' ' + esc(szGiorni({a: spost[0], p: spost[1]})) : ''}</div>`
       : !(l.bnbNottiMin > 0) ? '<div class="libera chiedi">📩 Chiedi le date</div>' : '';
     const lampo = l.bnbSubito && l.bnbNottiMin > 0;
+    /* (15 dic 2026) i posti di tutte le camere, e le camere che servono
+       agli ospiti cercati (il totale e' per camera a notte) */
+    const posti = (l.bnbOspitiMax || 0) * Math.max(1, l.bnbCamere || 1);
+    const cam = (l.bnbCamere || 1) > 1 ? Math.max(1, Math.ceil((st.ospiti || 2) / Math.max(1, l.bnbOspitiMax || 1))) : 1;
     return `<div class="sz-casa" role="button" tabindex="0" onclick="szApriCasa(${+l.id})"${pae ? ` data-pae="${szChiavePae(pae)}"` : ''}>
       <div class="grande">${sezImg(sezFoto(l), l)}${pae || dove ? `<div class="tag">${esc(pae ? pae.n : dove)}</div>` : ''}${bollo}</div>
       ${mini.length > 1 ? `<div class="mini">${mini.map((f, i) => `<div class="${i ? '' : 'on'}" onclick="szCasaFoto(event, this, ${+l.id}, ${i})">${sezImg(f, l)}</div>`).join('')}</div>` : ''}
       <div class="corpo"><h3>${esc(l.title)}</h3>
-        <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> a notte</small>' : ''}</b><span>${l.bnbOspitiMax > 0 ? `${l.bnbOspitiMax} ${l.bnbOspitiMax === 1 ? 'posto' : 'posti'}` : ''}</span></div>
+        <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> a notte</small>' : ''}</b><span>${posti > 0 ? `${posti} ${posti === 1 ? 'posto' : 'posti'}` : ''}</span></div>
         <div class="piccolo">${p.small}${sezStelle(l) ? ' · ' + sezStelle(l) : ''}</div>
-        ${notti ? `<div class="tot"><b>${szTotale(l, notti)}</b> per ${bnbNotteN(notti)}</div>` : ''}
+        ${notti ? `<div class="tot"><b>${szTotale(l, notti * cam)}</b> per ${bnbNotteN(notti)}${cam > 1 ? ` · ${bnbCamereN(cam)}` : ''}</div>` : ''}
         ${l.bnbNottiMin > 1 || lampo ? `<div class="chip">${lampo ? '<span class="lampo">⚡ Prenoti subito</span>' : ''}${l.bnbNottiMin > 1 ? `<span>${l.bnbNottiMin} notti minimo</span>` : ''}</div>` : ''}
         <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p>
         ${dove ? `<div class="dove">📍 ${esc(dove)}</div>` : ''}</div></div>`;
@@ -44267,7 +44304,9 @@ function apriAcquisto(l, dopoComunita, pren){
   if (typeof viaEuroMonetaQui !== 'undefined') viaEuroMonetaQui = '';
   premiUsati = {};   /* i premi ripartono dalla scelta di serie (12 dic 2026) */
   acqDati = {tipo:'mono', annuncioId:l.id,
-             qta: pren ? Math.max(1, pren.notti|0) : qtaScelta,
+             /* (15 dic 2026) il prezzo e' per camera a notte */
+             qta: pren ? Math.max(1, pren.notti|0) * Math.max(1, pren.camere|0) : qtaScelta,
+             camere: pren ? Math.max(1, pren.camere|0) : 0,
              offertaId: pren ? 0 : (offertaAccettataPer(l.id, true)?.id || 0),
              prenotazioneId: pren ? pren.id : 0,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
@@ -45327,7 +45366,7 @@ function renderAcquisto(){
     const stock = (x && x.quantita) || 1;
     /* ...e con la PRENOTAZIONE del B&B (13 dic 2026): le notti, pinnate */
     const qtaUi = d.prenotazioneId
-      ? `<span class="mono">${fmt(d.qta)} ${d.qta === 1 ? 'notte' : 'notti'}</span>`
+      ? `<span class="mono">${d.camere > 1 ? `${bnbNotteN(d.qta / d.camere)} × ${bnbCamereN(d.camere)}` : `${fmt(d.qta)} ${d.qta === 1 ? 'notte' : 'notti'}`}</span>`
       : d.offertaId
       ? ((p.quantita||1)>1 ? `<span class="mono">× ${fmt(p.quantita)}</span>` : '')
       : (stock > 1
@@ -48766,7 +48805,7 @@ function openDetail(id){
         : l.bnbNottiMin > 0
             ? `<div class="escrow-zone">
                  <span class="escrow-flag">🔒 pagamento protetto</span>
-                 <div class="trust-note">🛏️ <span><b>Si prenota a notti</b> — minimo ${fmt(l.bnbNottiMin)} ${l.bnbNottiMin === 1 ? 'notte' : 'notti'}, fino a ${fmt(l.bnbOspitiMax || 1)} ${(l.bnbOspitiMax || 1) === 1 ? 'persona' : 'persone'}. ${l.bnbSubito ? '<b>⚡ Prenoti subito</b>: scegli date libere e paghi, senza aspettare il sì di chi affitta.' : 'Scegli le date e chiedi: chi affitta ha 24 ore per accettare. Poi paghi,'} ${l.bnbSubito ? 'I soldi' : 'e i soldi'} restano nel <b>deposito di garanzia</b> fino a dopo la partenza.</span></div>
+                 <div class="trust-note">🛏️ <span><b>Si prenota a notti</b> — minimo ${fmt(l.bnbNottiMin)} ${l.bnbNottiMin === 1 ? 'notte' : 'notti'}, ${(l.bnbCamere || 1) > 1 ? `${bnbCamereN(l.bnbCamere)} fino a ${fmt(l.bnbOspitiMax || 1)} ${(l.bnbOspitiMax || 1) === 1 ? 'persona' : 'persone'} ciascuna` : `fino a ${fmt(l.bnbOspitiMax || 1)} ${(l.bnbOspitiMax || 1) === 1 ? 'persona' : 'persone'}`}. ${l.bnbSubito ? '<b>⚡ Prenoti subito</b>: scegli date libere e paghi, senza aspettare il sì di chi affitta.' : 'Scegli le date e chiedi: chi affitta ha 24 ore per accettare. Poi paghi,'} ${l.bnbSubito ? 'I soldi' : 'e i soldi'} restano nel <b>deposito di garanzia</b> fino a dopo la partenza.</span></div>
                  <button class="btn orange acquista-cta" onclick="apriCalendarioBnb(${l.id})">📅 Scegli le date</button>
                </div>`
         : l.inPalio
@@ -52722,7 +52761,33 @@ function bnbQuando(s){
   return `${BNB_GIORNI_LUNGHI[d.getUTCDay()]} ${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}`;
 }
 function bnbNotteN(n){ return `${fmt(n)} ${n === 1 ? 'notte' : 'notti'}`; }
+/* «15 agosto», PURA (la frase dell'annullo) */
+function bnbGiornoMese(s){
+  const d = new Date(bnbG(s) * 864e5);
+  return `${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}`;
+}
+/* (15 dic 2026) LA REGOLA DI ANNULLAMENTO di una casa, dalla colonna
+   «intero,percento,parziale» (vuota = quella di sempre: intero fino a
+   7 giorni prima, poi niente), PURA */
+function bnbAnnulloLetto(t){
+  const p = String(t || '').split(',').map(x => parseInt(x, 10));
+  if (p.length !== 3 || !(p[0] >= 1)) return {intero: 7, pct: 0, parziale: 0};
+  return {intero: p[0], pct: p[1] > 0 ? p[1] : 0, parziale: p[1] > 0 ? p[2] : 0};
+}
+function bnbGiorniN(n){ return `${fmt(n)} ${n === 1 ? 'giorno' : 'giorni'}`; }
+/* La regola in una frase, PURA. Con l'arrivo (AAAA-MM-GG) le date vere,
+   «fino al 15 agosto»; senza, i giorni prima dell'arrivo. Testi approvati
+   da Andrea il 15 dic 2026. */
+function bnbFraseAnnullo(r, arrivo){
+  r = r || {intero: 7, pct: 0, parziale: 0};
+  const quando = g => arrivo ? `fino al ${bnbGiornoMese(bnbS(bnbG(arrivo) - g))}`
+                             : `fino a ${bnbGiorniN(g)} prima dell'arrivo`;
+  return `Annulli gratis ${quando(r.intero)}`
+    + (r.pct ? `, con il ${r.pct}% di rimborso ${arrivo ? quando(r.parziale) : `fino a ${bnbGiorniN(r.parziale)} prima`}` : '')
+    + ', poi niente rimborso.';
+}
 function bnbPersoneN(n){ return `${fmt(n)} ${n === 1 ? 'persona' : 'persone'}`; }
+function bnbCamereN(n){ return `${fmt(n)} ${n === 1 ? 'camera' : 'camere'}`; }
 /* PURA: il totale di N notti al prezzo di una notte, nella valuta del
    listino (euro e franchi coi centesimi interi, contro la polvere) */
 function bnbCifra(valuta, sats, cifra, n){
@@ -52800,9 +52865,12 @@ function bnbDateDallaRicerca(c){
   if (!q || c.host || +q.id !== +c.id || !c.dati) return;
   const d = c.dati, n = bnbG(q.p) - bnbG(q.a);
   if (!(n >= (d.notti_min || 1))) return;
-  if (bnbNotti(q.a, q.p).some(x => bnbStatoGiorno(c, x) !== 'libera')) return;
-  c.arrivo = q.a; c.partenza = q.p;
+  /* gli ospiti PRIMA delle notti: con le camere (15 dic 2026) decidono
+     quante ne servono, cioe' quali notti sono libere */
+  const prima = c.ospiti;
   c.ospiti = Math.max(1, Math.min(d.ospiti_max || 1, q.ospiti || c.ospiti));
+  if (bnbNotti(q.a, q.p).some(x => bnbStatoGiorno(c, x) !== 'libera')) { c.ospiti = prima; return; }
+  c.arrivo = q.a; c.partenza = q.p;
   const o = new Date(bnbG(d.oggi) * 864e5), a = new Date(bnbG(q.a) * 864e5);
   c.mese = Math.max(0, Math.min(12, (a.getUTCFullYear() - o.getUTCFullYear()) * 12 + a.getUTCMonth() - o.getUTCMonth()));
 }
@@ -52815,10 +52883,20 @@ function bnbMeseVai(passo){
 }
 /* Lo stato di un giorno nel calendario, PURO: la notte che comincia
    quel giorno e' libera, presa, chiusa, fuori finestra? */
+/* (15 dic 2026) LE CAMERE CHE SERVONO agli ospiti scelti, PURA: 5 ospiti
+   con 2 per camera fanno 3 camere (il giudice e' bnb_camere_servono) */
+function bnbCamereServono(c){
+  const d = c.dati || {};
+  return Math.max(1, Math.ceil((c.ospiti || 1) / Math.max(1, d.ospiti_camera || d.ospiti_max || 1)));
+}
 function bnbStatoGiorno(c, s){
   const d = c.dati, g = bnbG(s);
   if (g < bnbG(d.oggi) || g > bnbG(d.ultimo)) return 'fuori';
   if ((d.occupate || []).includes(s)) return 'presa';
+  /* con piu' camere una notte a meta' e' presa per chi ne chiede piu'
+     di quante ne restano; chi affitta la vede libera (la chiude lui) */
+  if (!c.host && (d.camere || 1) > 1
+      && ((d.prese || {})[s] || 0) + bnbCamereServono(c) > d.camere) return 'presa';
   /* a chi viene un giorno chiuso e' una notte non disponibile come le
      altre: perche' sia chiusa e' affare di chi affitta */
   if (c.chiusi.has(s)) return c.host ? 'chiusa' : 'presa';
@@ -52853,6 +52931,10 @@ function bnbOspitiPasso(p){
   haptic();
   const c = bnbCal; if (!c || !c.dati) return;
   c.ospiti = Math.max(1, Math.min(c.dati.ospiti_max || 1, c.ospiti + p));
+  /* (15 dic 2026) piu' ospiti, piu' camere: se le date scelte non hanno
+     piu' posto si riparte dall'arrivo (o da capo) */
+  if (c.arrivo && bnbStatoGiorno(c, c.arrivo) !== 'libera') { c.arrivo = ''; c.partenza = ''; }
+  else if (c.partenza && bnbNotti(c.arrivo, c.partenza).some(x => bnbStatoGiorno(c, x) !== 'libera')) c.partenza = '';
   renderCalendarioBnb();
 }
 function renderCalendarioBnb(){
@@ -52875,6 +52957,9 @@ function renderCalendarioBnb(){
   for (let i = 0; i < giorniMese; i++) {
     const g = g0 + i, s = bnbS(g), st = bnbStatoGiorno(c, s);
     const cls = ['bnb-g', st];
+    /* (15 dic 2026) «Ultima camera»: resta una camera sola quella notte */
+    if (!c.host && st === 'libera' && (d.camere || 1) > 1
+        && d.camere - ((d.prese || {})[s] || 0) === 1) cls.push('ultima');
     if (!c.host && c.arrivo) {
       if (g === aG) cls.push('arrivo');
       else if (c.partenza && g === pG) cls.push('partenza');
@@ -52911,17 +52996,19 @@ function renderCalendarioBnb(){
   if (c.arrivo && c.partenza) {
     const n = pG - aG;
     const poche = n < (d.notti_min || 1);
+    /* (15 dic 2026) il prezzo e' per camera a notte */
+    const cam = (d.camere || 1) > 1 ? bnbCamereServono(c) : 1;
     pronto = !poche;
     riepilogo = `
       <div class="bnb-riep">
         <div><b>${esc(bnbQuando(c.arrivo))}</b> → <b>${esc(bnbQuando(c.partenza))}</b></div>
-        <div class="sub">${bnbNotteN(n)} · arrivo dalle ${esc(d.ora_arrivo)}, partenza entro le ${esc(d.ora_partenza)}</div>
+        <div class="sub">${bnbNotteN(n)}${(d.camere || 1) > 1 ? ` · ${bnbCamereN(cam)}` : ''} · arrivo dalle ${esc(d.ora_arrivo)}, partenza entro le ${esc(d.ora_partenza)}</div>
         ${poche ? `<div class="sub" style="color:var(--danger, #c0392b)">Questa casa si prenota per almeno ${bnbNotteN(d.notti_min)}.</div>`
-                : `<div class="bnb-tot">${bnbNotteN(n)} × ${bnbCifraListino(c.l, 1)} = <b>${bnbCifraListino(c.l, n)}</b></div>`}
+                : `<div class="bnb-tot">${bnbNotteN(n)}${cam > 1 ? ` × ${bnbCamereN(cam)}` : ''} × ${bnbCifraListino(c.l, 1)} = <b>${bnbCifraListino(c.l, n * cam)}</b></div>`}
       </div>`;
   }
   box.innerHTML = testa + `
-    <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g presa">1</span> non disponibile</div>
+    <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g presa">1</span> non disponibile${(d.camere || 1) > 1 ? ' <span class="bnb-g libera ultima">1</span> Ultima camera' : ''}</div>
     ${riepilogo}
     <div class="qta-riga" style="margin-top:10px">
       <span class="qta-lab">Ospiti</span>
@@ -52929,9 +53016,9 @@ function renderCalendarioBnb(){
     </div>
     <textarea id="bnbNota" rows="2" maxlength="300" placeholder="Due righe per chi affitta (facoltative)" oninput="bnbCal && (bnbCal.nota = this.value)" style="margin-top:10px;width:100%">${esc(c.nota)}</textarea>
     ${d.subito
-      ? `<div class="hint">⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. Puoi annullare con rimborso intero fino a ${fmt(d.annullo_giorni)} giorni prima dell'arrivo.</div>
+      ? `<div class="hint">⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. ${esc(bnbFraseAnnullo(d.annullo, pronto ? c.arrivo : ''))}</div>
     <button class="btn orange" ${pronto ? '' : 'disabled'} onclick="richiediBnb(this)">⚡ Prenota e paga</button>`
-      : `<div class="hint">Non paghi niente adesso. Chi affitta ha ${fmt(d.risposta_ore)} ore per accettare; poi hai ${fmt(d.paga_ore)} ore per pagare, in sats o in euro con $₿aratto. Puoi annullare con rimborso intero fino a ${fmt(d.annullo_giorni)} giorni prima dell'arrivo.</div>
+      : `<div class="hint">Non paghi niente adesso. Chi affitta ha ${fmt(d.risposta_ore)} ore per accettare; poi hai ${fmt(d.paga_ore)} ore per pagare, in sats o in euro con $₿aratto. ${esc(bnbFraseAnnullo(d.annullo, pronto ? c.arrivo : ''))}</div>
     <button class="btn orange" ${pronto ? '' : 'disabled'} onclick="richiediBnb(this)">🛏️ Richiedi di prenotare</button>`}
     <button class="btn ghost" onclick="navIndietro()">Annulla</button>`;
 }
@@ -52949,7 +53036,7 @@ async function richiediBnb(btn){
     /* «⚡ PRENOTI SUBITO»: la prenotazione nasce accettata, e si paga
        adesso dalla stessa cassa di sempre (come «Paga» in Ordini) */
     const p = r && r.prenotazione;
-    if (p && p.stato === 'accettata') { apriAcquisto(c.l, true, {id: p.id, notti: p.notti}); return; }
+    if (p && p.stato === 'accettata') { apriAcquisto(c.l, true, {id: p.id, notti: p.notti, camere: p.camere}); return; }
     toast('✅ Richiesta inviata: ti avvisiamo appena risponde', 5000);
     apriPrenotazioniBnb();
   } catch (e) {
@@ -52987,7 +53074,8 @@ function rigaPrenotazioneBnb(p, sonoHost){
   const fra = ts => { const h = Math.max(1, Math.ceil((ts - Date.now() / 1000) / 3600)); return `~${h}h`; };
   let thumb = '';
   try { const nomi = p.foto ? JSON.parse(p.foto) : []; if (nomi[0]) thumb = fotoUrl(fotoMini(nomi[0])); } catch (e) {}
-  const tot = bnbCifra(p.valuta, p.prezzo_notte_sats, p.prezzo_notte_valuta, p.notti);
+  /* (15 dic 2026) il prezzo e' per camera a notte */
+  const tot = bnbCifra(p.valuta, p.prezzo_notte_sats, p.prezzo_notte_valuta, p.notti * Math.max(1, p.camere || 1));
   let stato = esc(BNB_ETICHETTE[p.stato] || p.stato), azioni = '';
   if (p.stato === 'richiesta') {
     if (sonoHost) {
@@ -53018,7 +53106,7 @@ function rigaPrenotazioneBnb(p, sonoHost){
       <span class="order-ic">${riquadroMini(thumb, '🛏️', 40)}</span>
       <div class="order-main">
         <b>${esc(p.titolo || '')}</b>
-        <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbPersoneN(p.ospiti)}</div>
+        <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbPersoneN(p.ospiti)}${(p.camere || 1) > 1 ? ` · ${bnbCamereN(p.camere)}` : ''}</div>
         <div class="sub">${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))} · ${bnbNotteN(p.notti)} · ${tot}</div>
         ${sonoHost && p.nota ? `<div class="sub">💬 «${esc(p.nota)}»</div>` : ''}
         <div class="sub">${stato}</div>
@@ -53049,7 +53137,7 @@ async function decidiBnb(pid, azione, btn){
   };
   if (azione === 'rifiuta') { fai(); return; }
   chiediConferma({titolo: 'Accetti la prenotazione?',
-    corpo: `${bnbQuando(p.arrivo)} → ${bnbQuando(p.partenza)}, ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}. `
+    corpo: `${bnbQuando(p.arrivo)} → ${bnbQuando(p.partenza)}, ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. `
       + 'Quelle notti restano tenute per chi viene finché paga; se non paga in tempo tornano libere.',
     etichetta: '✓ Accetto', poi: fai});
 }
@@ -53058,8 +53146,15 @@ async function annullaBnb(pid, btn, dallOrdine){
   // dall'ordine pagato basta la sua vista: la lista di «Ordini» tiene
   // solo le prenotazioni recenti, il tasto del rimborso deve andare sempre
   const p = (prenotazioniBnb.mie || []).find(x => x.id === pid) || dallOrdine; if (!p) return;
+  /* (15 dic 2026) col rimborso parziale della regola di chi affitta la
+     conferma dice quanto torna, con la stessa divisione del server
+     (bnb_parte_trattenuta: il percento per difetto) */
+  const pct = p.rimborso_pct || 100;
+  const torna = p.totale ? Math.floor(p.totale * pct / 100) : 0;
   chiediConferma({titolo: 'Annulli la prenotazione?',
-    corpo: p.stato === 'pagata' ? 'Ti torna tutto, per intero.' : 'Non hai pagato niente: non ti costa nulla.',
+    corpo: p.stato !== 'pagata' ? 'Non hai pagato niente: non ti costa nulla.'
+      : pct >= 100 ? 'Ti torna tutto, per intero.'
+      : `Ti torna il ${pct}%${torna ? `: ${fmt(torna)} sats` : ''}. Il resto resta a chi affitta, come dice la sua regola.`,
     etichetta: 'Annulla la prenotazione', vestito: 'allarme', poi: async () => {
       const ripristina = bottoneInAttesa(btn, 'Annullo…');
       try { await bnbChiedi(`prenotazioni/${pid}/annulla`, {}); toast('Prenotazione annullata'); }
@@ -53080,7 +53175,7 @@ async function pagaPrenotazioneBnb(pid){
     } catch (e) {}
   }
   if (!l) { toast('Questa casa non è più disponibile'); return; }
-  apriAcquisto(l, true, {id: p.id, notti: p.notti});
+  apriAcquisto(l, true, {id: p.id, notti: p.notti, camere: p.camere});
 }
 /* Dall'ordine pagato: le date del soggiorno, e l'annullo col rimborso
    finche' mancano almeno N giorni (lo rigiudica il server) */
@@ -53090,16 +53185,20 @@ function pannelloSoggiorno(o){
   return `
     <div class="payout">
       <h4>🛏️ Il soggiorno</h4>
-      <div class="hint"><b>${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))}</b> · ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}. Arrivo dalle ${esc(p.ora_arrivo)}, partenza entro le ${esc(p.ora_partenza)}.</div>
+      <div class="hint"><b>${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))}</b> · ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. Arrivo dalle ${esc(p.ora_arrivo)}, partenza entro le ${esc(p.ora_partenza)}.</div>
       ${!ospite && p.nota ? `<div class="hint">💬 «${esc(p.nota)}»</div>` : ''}
       <div class="hint">${ospite
         ? 'Orari e indicazioni li concordate nella chat dell\'ordine. Dopo la partenza conferma qui che è andato tutto bene: i soldi vanno a chi ti ha ospitato.'
         : 'Scrivi a chi viene orari e indicazioni nella chat dell\'ordine. I soldi arrivano a te quando conferma, dopo la partenza.'}</div>
-      ${ospite && p.rimborsabile ? `<button class="btn piano" onclick="annullaSoggiornoBnb(${p.id}, ${o.id})">✖️ Annulla la prenotazione (rimborso intero)</button>` : ''}
+      ${ospite && p.annullo && o.state === 'locked' ? `<div class="hint">↩️ ${esc(bnbFraseAnnullo(p.annullo, p.arrivo))}</div>` : ''}
+      ${ospite && p.rimborsabile ? `<button class="btn piano" onclick="annullaSoggiornoBnb(${p.id}, ${o.id})">✖️ Annulla la prenotazione (${(p.rimborso_pct || 100) >= 100 ? 'rimborso intero' : `rimborso del ${p.rimborso_pct}%`})</button>` : ''}
     </div>`;
 }
 function annullaSoggiornoBnb(pid, oid){
-  annullaBnb(pid, null, {id: pid, stato: 'pagata', ordine_id: oid});
+  const o = (typeof orders !== 'undefined' && Array.isArray(orders)) ? orders.find(x => x.id === oid) : null;
+  const p = (o && o.prenotazione) || {};
+  annullaBnb(pid, null, {id: pid, stato: 'pagata', ordine_id: oid,
+    rimborso_pct: p.rimborso_pct || 100, totale: o ? Number(o.listing && o.listing.price) || 0 : 0});
 }
 /* IL TASTO DEGLI AVVISI (13 dic 2026): `/?prenotazioni=1` apre «Ordini»
    sulle prenotazioni. Una volta sola, come gli altri. */
@@ -55058,6 +55157,20 @@ function openOrder(id){
          restava «adesso», senza la spunta. */
       progress = {refund:2, refunded:3}[s];
     }
+    /* L'ANNULLO DI CHI HA PRENOTATO (15 dic 2026): quarta storia sugli
+       stessi stati, quella del soggiorno annullato in tempo */
+    if (annulloOspite(o)) {
+      const parte = o.speseReseSats || 0;
+      steps = [
+        passoDeposito,
+        {t:o.role==='buyer' ? 'Hai annullato la prenotazione' : 'Chi aveva prenotato ha annullato',
+         d:parte ? 'Rimborso parziale, come dice la regola di chi affitta'
+                 : 'In tempo per il rimborso intero'},
+        passoRimborso(o, s, parte ? 'La tua parte del rimborso' : 'Rimborso integrale',
+                            parte ? `Il resto, ${fmt(parte)} sats, a chi affitta` : 'Rimborso integrale'),
+      ];
+      progress = {refund:2, refunded:3}[s];
+    }
     /* LA FATTURA ANNULLATA E PAGATA (13 ott 2026): terza storia sugli
        stessi stati, e le parole sono di chi ha pagato — il fatto suo,
        perche' non e' diventato un acquisto, i sats che tornano. Mai
@@ -55223,7 +55336,11 @@ function openOrder(id){
       d:o.role==='seller' ? `Hai incassato ${cifraOrdine(o, nettoVenditore(o))}`
                           : 'I sats sono stati consegnati al venditore'}
     : s==='refunded'            ? {ic:'↩️', b:'Deposito rimborsato',
-      d:o.speseReseSats
+      d:annulloOspite(o)
+        ? (o.role==='buyer' ? `Hai annullato la prenotazione: ti abbiamo rimborsato ${cifraOrdine(o, importoRimborso(o))}${o.speseReseSats ? '' : ' (integrale)'}`
+                            : o.speseReseSats ? `Chi aveva prenotato ha annullato: a te restano ${fmt(o.speseReseSats)} sats`
+                                              : 'Chi aveva prenotato ha annullato: i sats sono tornati indietro')
+       :o.speseReseSats
         ? (o.role==='buyer' ? `Ti abbiamo rimborsato ${cifraOrdine(o, importoRimborso(o))} (meno ${nomeQuotaVenditore(o)})`
                             : `I sats sono tornati all'acquirente, meno ${nomeQuotaVenditore(o)}`)
        :o.role==='buyer'  ? `Ti abbiamo rimborsato ${cifraOrdine(o, o.listing.price)} (integrale)`
@@ -55241,6 +55358,11 @@ function openOrder(id){
        :annulloVenditore(o)
         ? (o.role==='buyer' ? 'Il venditore ha annullato: scegli qui sotto come ricevere i tuoi sats'
                             : 'Hai annullato l\'ordine: i sats tornano all\'acquirente')
+        : annulloOspite(o)
+        ? (o.role==='buyer' ? (o.speseReseSats ? 'Hai annullato la prenotazione: scegli qui sotto come ricevere la tua parte del rimborso'
+                                               : 'Hai annullato la prenotazione: scegli qui sotto come ricevere i tuoi sats')
+                            : (o.speseReseSats ? `Chi aveva prenotato ha annullato: a te restano ${fmt(o.speseReseSats)} sats`
+                                               : 'Chi aveva prenotato ha annullato: i sats tornano indietro'))
         : o.speseReseSats
         ? (o.role==='buyer' ? `Disputa decisa: rimborso meno ${nomeQuotaVenditore(o)}. Scegli qui sotto come riceverlo`
                             : `Disputa decisa: i sats tornano all'acquirente, meno ${nomeQuotaVenditore(o)}`)
@@ -55458,8 +55580,9 @@ function openOrder(id){
       ${pannelloSpedizioneAMano(o)}
       ${o.role==='buyer' && s==='refund' && !o.onchain ? refundPanel(o) : ''}
       ${s==='confirmed' && o.attesaLink ? rigaAttesaLink(o) : ''}
-      ${o.role==='buyer' && s==='refunded' && o.speseReseSats && !o.prestito ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
-      ${o.role==='buyer' && s==='refunded' && !o.speseReseSats && !o.prestito ? `<div class="trust-note">↩️ <span>${annullataPagata(o) ? 'Hai pagato una fattura annullata' : annulloVenditore(o) ? 'Il venditore ha annullato l\'ordine' : 'Disputa risolta a tuo favore'}: il <b>rimborso integrale</b> è stato inviato al tuo wallet.</span></div>`:''}
+      ${o.role==='buyer' && s==='refunded' && annulloOspite(o) ? `<div class="trust-note">↩️ <span>Hai annullato la prenotazione: ${o.speseReseSats ? 'la tua parte del rimborso' : 'il <b>rimborso integrale</b>'} è stato inviato al tuo wallet.</span></div>`:''}
+      ${o.role==='buyer' && s==='refunded' && o.speseReseSats && !o.prestito && !annulloOspite(o) ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
+      ${o.role==='buyer' && s==='refunded' && !o.speseReseSats && !o.prestito && !annulloOspite(o) ? `<div class="trust-note">↩️ <span>${annullataPagata(o) ? 'Hai pagato una fattura annullata' : annulloVenditore(o) ? 'Il venditore ha annullato l\'ordine' : 'Disputa risolta a tuo favore'}: il <b>rimborso integrale</b> è stato inviato al tuo wallet.</span></div>`:''}
       ${o.role==='buyer' && s==='return_pending' && !o.prestito ? `
         <div class="payout">
           <h4>↩️ Rispedisci l'oggetto per il rimborso</h4>
@@ -69306,7 +69429,7 @@ function pannelloSpeseReseAdmin(o, s){
   return `
         <div class="payout">
           <h4>⚖️ Deciso: rimborso meno ${nomeQuotaVenditore(o)}</h4>
-          <div class="hint">All'acquirente <b>${fmt(importoRimborso(o))} sats</b>: ${s==='refunded' ? 'inviati' : fermi}.<br>Al venditore <b>${fmt(o.speseReseSats)} sats</b> ${o.codiciVenditore ? 'per ' + nomeQuotaVenditore(o) : 'di spese di spedizione'}: ${o.speseRigaStato==='riscosso' ? 'inviati' : fermi}.<br>La decisione è definitiva.</div>
+          <div class="hint">All'acquirente <b>${fmt(importoRimborso(o))} sats</b>: ${s==='refunded' ? 'inviati' : fermi}.<br>Al venditore <b>${fmt(o.speseReseSats)} sats</b> ${o.codiciVenditore ? 'per ' + nomeQuotaVenditore(o) : annulloOspite(o) ? 'del soggiorno annullato' : 'di spese di spedizione'}: ${o.speseRigaStato==='riscosso' ? 'inviati' : fermi}.<br>La decisione è definitiva.</div>
         </div>`;
 }
 /* PURA: la meta' di chi vende, nel SUO ordine. Ha un campo suo e non
@@ -69316,6 +69439,19 @@ function pannelloSpeseReseAdmin(o, s){
 function pannelloSpeseVenditore(o){
   if (o.role !== 'seller' || !o.speseReseSats) return '';
   const sats = fmt(o.speseReseSats);
+  /* (15 dic 2026) la parte di un soggiorno annullato col rimborso
+     parziale: stessa riga, parole sue */
+  if (annulloOspite(o)) {
+    if (o.speseRigaStato === 'riscosso')
+      return `<div class="trust-note">🛏️ <span>Chi aveva prenotato ha annullato: la tua parte, <b>${sats} sats</b>, è stata inviata al tuo wallet.</span></div>`;
+    return `
+        <div class="payout">
+          <h4>🛏️ Incassa la tua parte</h4>
+          <div class="hint">Chi aveva prenotato ha annullato col rimborso parziale della tua regola: a te restano <b class="net">${sats}<span class="unit">sats</span></b>. Incolla qui una invoice di <b>esattamente ${sats} sats</b>, o imposta il tuo Lightning address nel Profilo.</div>
+          <textarea id="speseInvoice" placeholder="lnbc… (invoice di ${sats} sats)"></textarea>
+          <button class="btn orange" onclick="incassaSpese(this)">⚡ Incassa la tua parte</button>
+        </div>`;
+  }
   /* (16 nov 2026) la divisione dei codici: stessa riga, altre parole */
   if (o.codiciVenditore) {
     const quali = nomeQuotaVenditore(o);
@@ -69419,6 +69555,7 @@ function refundPanel(o){
     /* LA QUARTA DECISIONE (13 ott 2026): non e' una disputa vinta, e la
        cifra non e' il totale. `importoRimborso` e' il totale su ogni
        altro ordine, quindi qui sotto vale per tutte le storie. */
+    : annulloOspite(o) ? 'Hai annullato la prenotazione'
     : o.speseReseSats ? `Disputa decisa: rimborso meno ${nomeQuotaVenditore(o)}`
     : 'Hai vinto la disputa';
   const sats = fmt(importoRimborso(o));
@@ -69432,7 +69569,7 @@ function refundPanel(o){
   return `
     <div class="payout">
       <h4>↩️ Ricevi il tuo rimborso</h4>
-      <div class="hint">${(annulloVenditore(o) || annullataPagata(o)) ? `${perche}` : o.speseReseSats ? `Il moderatore ha deciso il <b>rimborso meno ${nomeQuotaVenditore(o)}</b>` : 'La disputa è stata risolta <b>a tuo favore</b>'}: ti aspettano <b class="net">${sats}<span class="unit">sats</span></b> (${o.codiciVenditore ? `il totale meno ${fmt(o.speseReseSats)} sats per ${nomeQuotaVenditore(o)}, che restano al venditore` : o.speseReseSats ? `il totale meno ${fmt(o.speseReseSats)} sats di spedizione, che restano al venditore` : `rimborso integrale${annulloVenditore(o) ? ', spedizione compresa' : ''}`}).
+      <div class="hint">${(annulloVenditore(o) || annullataPagata(o) || annulloOspite(o)) ? `${perche}` : o.speseReseSats ? `Il moderatore ha deciso il <b>rimborso meno ${nomeQuotaVenditore(o)}</b>` : 'La disputa è stata risolta <b>a tuo favore</b>'}: ti aspettano <b class="net">${sats}<span class="unit">sats</span></b> (${annulloOspite(o) && o.speseReseSats ? `il totale meno ${fmt(o.speseReseSats)} sats, che restano a chi affitta` : o.codiciVenditore ? `il totale meno ${fmt(o.speseReseSats)} sats per ${nomeQuotaVenditore(o)}, che restano al venditore` : o.speseReseSats ? `il totale meno ${fmt(o.speseReseSats)} sats di spedizione, che restano al venditore` : `rimborso integrale${annulloVenditore(o) ? ', spedizione compresa' : ''}`}).
         <br><br><b>⚡ Consigliato:</b> imposta il tuo Lightning address per riceverli subito (e per tutti gli incassi futuri).</div>
       ${rigaGuidaWallet()}
       <textarea id="lnAddrInput" style="min-height:38px" placeholder="nome@walletofsatoshi.com"></textarea>
@@ -70230,6 +70367,14 @@ function annulloVenditore(o){
    del venditore quando ci sono tutti e due i timbri — `annulloVenditore`
    qui sopra le cede il passo. La vede solo chi ha pagato (e i
    moderatori): a chi vende il server non la manda. */
+/* PURA (15 dic 2026): CHI HA PRENOTATO UNA CASA HA ANNULLATO, col
+   rimborso della regola di chi affitta (intero, o la sua percentuale:
+   allora `speseReseSats` e' la parte rimasta a chi affitta). Nessuna
+   disputa, nessun moderatore: le parole sono del soggiorno. */
+function annulloOspite(o){
+  return !!(o && o.annullatoDaOspite && o.prenotazione && !annulloVenditore(o)
+            && !annullataPagata(o) && ['refund','refunded'].includes(o.state));
+}
 function annullataPagata(o){
   return !!(o && o.pagataDaAnnullata
             && ['refund','refunded'].includes(o.state));
@@ -74700,7 +74845,7 @@ function aggiornaPrestitoForm(){
   if (!palio && el('sellPrezzoLab'))
     el('sellPrezzoLab').textContent = on ? 'Quanto vale il libro'
       /* una casa del B&B tiene il suo «a notte» (revisione 13 dic) */
-      : (bnbAcceso() ? 'Prezzo a notte' : 'Prezzo');
+      : (bnbAcceso() ? prezzoNotteVendi() : 'Prezzo');
   /* un libro in prestito e' un libro solo: la quantita' sparisce (la
      rimette aggiornaConsegnaForm, che passa di qui, quando si spegne) */
   if (on && el('sellQtaField')) el('sellQtaField').style.display = 'none';
@@ -76495,7 +76640,7 @@ function vestiCosaVendi(){
      prima qui tornava «Prezzo» a ogni giro del form */
   if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio'
     : prestitoInVendi() ? 'Quanto vale il libro'
-    : (typeof bnbAcceso === 'function' && bnbAcceso() ? 'Prezzo a notte' : 'Prezzo');
+    : (typeof bnbAcceso === 'function' && bnbAcceso() ? prezzoNotteVendi() : 'Prezzo');
   if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
   const presto = cosaVendi === 'presta' && !altrove;
   if (el('sellTitle')) el('sellTitle').placeholder = palio
@@ -81641,15 +81786,67 @@ function bnbCampi(){
           /* i giorni chiusi solo se toccati nel modulo: in Modifica,
              senza, restano quelli del calendario della scheda */
           ...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {}),
-          bnb_dettagli: dettagliCasaForm()};
+          bnb_dettagli: dettagliCasaForm(),
+          /* (15 dic 2026) le camere e la regola di annullamento */
+          bnb_camere: camereVendi(),
+          bnb_annullo: annulloVendi()};
+}
+/* LE CAMERE NEL VENDI (15 dic 2026): quante, 1..20 (vuoto = una, la
+   casa intera); con piu' di una gli ospiti sono «per camera» e il
+   prezzo e' a notte per camera */
+function camereVendi(){
+  return Math.max(1, Math.min(20, parseInt(el('sellBnbUnita')?.value, 10) || 1));
+}
+/* l'etichetta del prezzo di una casa: chi la riscrive (il giro del form,
+   il prestito, la spunta) passa da qui, cosi' con piu' camere resta
+   «per camera» qualunque giro passi per ultimo (15 dic 2026) */
+function prezzoNotteVendi(){
+  return camereVendi() > 1 ? 'Prezzo a notte per camera' : 'Prezzo a notte';
+}
+function vestiCamereVendi(){
+  const piu = camereVendi() > 1;
+  if (el('sellBnbOspitiSuf')) el('sellBnbOspitiSuf').textContent = piu ? 'per camera' : 'ospiti al massimo';
+  if (el('sellBnbAPrezzo')) el('sellBnbAPrezzo').textContent = piu ? 'a notte per camera' : 'a notte';
+  const lab = el('sellPrezzoLab');
+  if (lab && typeof bnbAcceso === 'function' && bnbAcceso())
+    lab.textContent = prezzoNotteVendi();
+}
+/* LA REGOLA DI ANNULLAMENTO NEL VENDI (15 dic 2026): {intero, pct,
+   parziale}, i numeri come li limerebbe il server (bnb_annullo_da_payload)
+   cosi' la scheda dice gia' la regola vera. La parte parziale solo con
+   la sua casella, e solo se sta in piedi (giorni prima dell'intero). */
+function annulloVendi(){
+  const intero = Math.max(1, Math.min(60, parseInt(el('sellBnbAnnIntero')?.value, 10) || 7));
+  let pct = 0, parziale = 0;
+  if (el('sellBnbParz')?.checked) {
+    pct = parseInt(el('sellBnbParzPct')?.value, 10) || 50;
+    parziale = parseInt(el('sellBnbParzGiorni')?.value, 10) || 2;
+    if (!(pct >= 10 && pct <= 90 && parziale >= 1 && parziale < intero)) { pct = 0; parziale = 0; }
+  }
+  return {intero, pct, parziale};
+}
+function vestiAnnulloVendi(accendi){
+  const c = el('sellBnbParz'); if (!c) return;
+  if (accendi === true) c.checked = true;
+  c.closest('.bnb-ann-parz')?.classList.toggle('spenta', !c.checked);
 }
 /* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
-function impostaBnbForm(notti, ospiti, subito, dettagli){
+function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo){
   if (typeof impostaDettagliCasaForm === 'function') impostaDettagliCasaForm(dettagli || {});
   if (el('sellBnb')) el('sellBnb').checked = (notti || 0) > 0;
   if (el('sellBnbSubito')) el('sellBnbSubito').checked = !!subito;
   if (el('sellBnbNotti')) el('sellBnbNotti').value = notti || '';
   if (el('sellBnbOspiti')) el('sellBnbOspiti').value = ospiti || '';
+  /* (15 dic 2026) le camere (una = vuoto) e la regola (quella di serie
+     = vuoto: i segnaposto dicono gia' 7, 50 e 2) */
+  if (el('sellBnbUnita')) el('sellBnbUnita').value = (camere || 0) > 1 ? camere : '';
+  const r = annullo || {};
+  if (el('sellBnbAnnIntero')) el('sellBnbAnnIntero').value = r.intero && r.intero !== 7 ? r.intero : '';
+  if (el('sellBnbParz')) el('sellBnbParz').checked = !!r.pct;
+  if (el('sellBnbParzPct')) el('sellBnbParzPct').value = r.pct || '';
+  if (el('sellBnbParzGiorni')) el('sellBnbParzGiorni').value = r.parziale || '';
+  if (typeof vestiCamereVendi === 'function') vestiCamereVendi();
+  if (typeof vestiAnnulloVendi === 'function') vestiAnnulloVendi();
   bnbChiusiVendi = null; vestiChiusiVendi();
 }
 /* COM'E' FATTA LA CASA (14 dic 2026): il catalogo e' lo stesso del
@@ -81726,18 +81923,28 @@ function casaDettagliScheda(l){
   if (!(l && l.bnbNottiMin > 0)) return '';
   const d = l.bnbDettagli || {};
   const uno = (n, a, b) => `${fmt(n)} ${n === 1 ? a : b}`;
-  const fatti = [d.mq > 0 ? `${fmt(d.mq)} m²` : '', d.camere > 0 ? uno(d.camere, 'camera', 'camere') : '',
-    d.letti > 0 ? uno(d.letti, 'letto', 'letti') : '', d.bagni > 0 ? uno(d.bagni, 'bagno', 'bagni') : '',
-    l.bnbOspitiMax > 0 ? `fino a ${uno(l.bnbOspitiMax, 'ospite', 'ospiti')}` : ''].filter(Boolean);
+  /* (15 dic 2026) piu' camere uguali: «3 camere · fino a 2 ospiti
+     ciascuna» (testo approvato da Andrea) in testa, e metri, letti e
+     bagni sotto, «Ogni camera: …», perche' sono di UNA camera (le
+     camere della casa non contano: la camera e' una) */
+  const piu = (l.bnbCamere || 1) > 1;
+  const misure = [d.mq > 0 ? `${fmt(d.mq)} m²` : '',
+    !piu && d.camere > 0 ? uno(d.camere, 'camera', 'camere') : '',
+    d.letti > 0 ? uno(d.letti, 'letto', 'letti') : '', d.bagni > 0 ? uno(d.bagni, 'bagno', 'bagni') : ''].filter(Boolean);
+  const fatti = piu
+    ? [`${uno(l.bnbCamere, 'camera', 'camere')} · fino a ${uno(l.bnbOspitiMax || 1, 'ospite', 'ospiti')} ciascuna`]
+    : [...misure, l.bnbOspitiMax > 0 ? `fino a ${uno(l.bnbOspitiMax, 'ospite', 'ospiti')}` : ''].filter(Boolean);
   const voci = [...BNB_VISTE.filter(x => x[0] === d.vista),
                 ...BNB_SERVIZI.filter(x => (d.servizi || []).includes(x[0]))];
   const riga = ([k, t]) => `<div>${bnbIcona(k)}<span>${esc(t)}</span></div>`;
   return `<div class="casa-dettagli">
       ${fatti.length ? `<div class="casa-fatti">${fatti.join(' · ')}</div>` : ''}
+      ${piu && misure.length ? `<div class="casa-orari">Ogni camera: ${misure.join(' · ')}</div>` : ''}
       ${voci.length ? `<div class="casa-ideale-tit">Ideale per il tuo soggiorno</div>
         <div class="casa-ideale">${voci.slice(0, 6).map(riga).join('')}</div>
         ${voci.length > 6 ? `<button type="button" class="casa-tutti" onclick="casaTuttiServizi(this, ${l.id})">Vedi tutti i ${fmt(voci.length)} servizi</button>` : ''}` : ''}
       <div class="casa-orari">Check-in dalle 15:00 · Check-out entro le 10:00</div>
+      <div class="casa-orari">↩️ ${esc(bnbFraseAnnullo(bnbAnnulloLetto(l.bnbAnnullo)))}</div>
     </div>`;
 }
 function casaTuttiServizi(btn, id){
@@ -81815,7 +82022,9 @@ function aggiornaBnbForm(){
     (vis && el('sellBnb')?.checked) ? '' : 'none';
   const lab = el('sellPrezzoLab');
   if (lab && !lab.dataset.prima) lab.dataset.prima = lab.textContent;
-  if (lab) lab.textContent = bnbAcceso() ? 'Prezzo a notte' : lab.dataset.prima;
+  if (lab) lab.textContent = bnbAcceso() ? prezzoNotteVendi() : lab.dataset.prima;
+  if (typeof vestiCamereVendi === 'function') vestiCamereVendi();
+  if (typeof vestiAnnulloVendi === 'function') vestiAnnulloVendi();
   if (vis !== prima) aggiornaConsegnaForm();
 }
 function consegnaForm(){
@@ -82642,7 +82851,7 @@ function aggiornaConsegnaForm(){
   el('view-vendi')?.classList.toggle('bnb-mode', bnb);
   const lab = el('sellPrezzoLab');
   if (lab && !lab.dataset.prima) lab.dataset.prima = lab.textContent;
-  if (lab) lab.textContent = bnb ? 'Prezzo a notte' : lab.dataset.prima;
+  if (lab) lab.textContent = bnb ? prezzoNotteVendi() : lab.dataset.prima;
   const serv = el('sellConsServ')?.checked || bnb;
   if (serv){
     el('sellConsSped').checked = false;
@@ -82854,7 +83063,8 @@ function aggiornaCondizioneForm(){
 function consegnaPayload(){
   const {consegna, anche_digitale, servizio_dove,
          durata_min, servizio_limite_ordine,
-         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi, bnb_dettagli} = consegnaForm();
+         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi, bnb_dettagli,
+         bnb_camere, bnb_annullo} = consegnaForm();
   /* la casa porta le sue regole; la casella visibile e spenta dice
      0, cosi' in modifica una casa torna un servizio qualunque.
      (14 dic 2026) Anche «⚡ Prenoti subito» e i giorni chiusi del
@@ -82864,7 +83074,11 @@ function consegnaPayload(){
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
             bnb_notti_min, bnb_ospiti_max, bnb_subito: !!bnb_subito,
             ...(bnb_chiusi ? {bnb_chiusi} : {}),
-            ...(bnb_dettagli ? {bnb_dettagli} : {})};
+            ...(bnb_dettagli ? {bnb_dettagli} : {}),
+            /* (15 dic 2026) le camere e la regola di annullamento: la
+               lezione del 14 dic, ogni chiave della casa passa da qui */
+            ...(bnb_camere ? {bnb_camere} : {}),
+            ...(bnb_annullo ? {bnb_annullo} : {})};
   if (consegna==='servizio' && bnbFormVisibile())
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
             bnb_notti_min: 0};
@@ -82990,7 +83204,7 @@ function riempiFormDa(l){
   el('sellZone').value = (typeof l.zone === 'string' && l.zone !== '—')
     ? l.zone : '';
   el('sellDesc').value = l.desc==='—' ? '' : l.desc;
-  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli);
+  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli, l.bnbCamere, l.bnbAnnullo ? bnbAnnulloLetto(l.bnbAnnullo) : null);
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);

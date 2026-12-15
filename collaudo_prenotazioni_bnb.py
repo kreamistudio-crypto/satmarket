@@ -932,6 +932,171 @@ def main():
     SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
     prova("a chi non puo' mettere una casa i dettagli non arrivano", {}, dd)
 
+    # --- 18. piu' camere in un annuncio (15 dic 2026, Andrea) ------------
+    for tg in (801, 802, 803, 804, 805, 806, 807):
+        vero.execute("INSERT OR REPLACE INTO utenti(tg_id,nome,username) "
+                     "VALUES(?,?,?)", (tg, f"U{tg}", f"u{tg}"))
+    vero.commit()
+    prova("le camere dal payload: una per lo storto, il tetto a 20",
+          [1, 1, 1, 20, 3], [SRV.bnb_camere_da_payload(x)
+                             for x in ("x", 0, True, 99, "3")])
+    prova("...e quelle che servono si contano dagli ospiti (5 con 2 per camera = 3)",
+          [1, 1, 2, 3], [SRV.bnb_camere_servono(o, 2) for o in (1, 2, 3, 5)])
+    chi(666)
+    bb = pubblica({**casa, "titolo": "B&B tre camere", "bnb_ospiti_max": 2,
+                   "bnb_camere": 3})["id"]
+    prova("il B&B nasce con 3 camere da 2 ospiti", (3, 2),
+          tuple(vero.execute("SELECT bnb_camere, bnb_ospiti_max FROM annunci "
+                             "WHERE id=?", (bb,)).fetchone()))
+    modifica(bb, {**casa, "titolo": "B&B tre camere", "bnb_ospiti_max": 2})
+    prova("una modifica che non parla di camere le lascia", 3,
+          vero.execute("SELECT bnb_camere FROM annunci WHERE id=?", (bb,)).fetchone()[0])
+    prova("...una casa di prima resta una camera sola", 1,
+          SRV.bnb_camere(vero.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()))
+    chi(801)
+    q1 = richiedi(bb, {"arrivo": g(100), "partenza": g(102), "ospiti": 2})["prenotazione"]
+    cal = SRV.bnb_calendario(bb)
+    prova("una camera presa su tre: la notte non e' piena, e il calendario lo dice",
+          ([], {g(100): 1, g(101): 1}, 3, 6, 2),
+          (cal["occupate"], cal["prese"], cal["camere"], cal["ospiti_max"],
+           cal["ospiti_camera"]))
+    chi(802)
+    q2 = richiedi(bb, {"arrivo": g(100), "partenza": g(102), "ospiti": 4})["prenotazione"]
+    prova("4 ospiti tengono 2 camere, e la riga lo scrive", 2, q2["camere"])
+    cal = SRV.bnb_calendario(bb)
+    prova("...tre camere su tre: ora la notte e' piena", ([g(100), g(101)], {}),
+          (sorted(cal["occupate"]), cal["prese"]))
+    chi(803)
+    alza("un ospite in piu' nelle notti piene: 409",
+         lambda: richiedi(bb, {"arrivo": g(101), "partenza": g(103), "ospiti": 1}),
+         codici=(409,), dentro="abbastanza camere")
+    alza("7 ospiti dove ne stanno 6 (3 camere da 2): 400",
+         lambda: richiedi(bb, {"arrivo": g(110), "partenza": g(112), "ospiti": 7}),
+         dentro="al massimo 6")
+    lib = lambda a, p, o="2": SRV.bnb_libere(g(a), g(p), o)
+    prova("libere: la notte piena no, dopo si' anche per 6 ospiti", (False, True),
+          (bb in lib(100, 102)["liberi"], bb in lib(102, 104, "6")["liberi"]))
+    chi(804)
+    q4 = richiedi(bb, {"arrivo": g(102), "partenza": g(104), "ospiti": 3})["prenotazione"]
+    chi(805)
+    prova("...con 2 camere prese resta posto per 2 ospiti, non per 3", (True, False),
+          (bb in lib(102, 104, "2")["liberi"], bb in lib(102, 104, "3")["liberi"]))
+    alza("...e la richiesta per 3 ospiti lo dice: 409",
+         lambda: richiedi(bb, {"arrivo": g(102), "partenza": g(104), "ospiti": 3}),
+         codici=(409,), dentro="abbastanza camere")
+    chi(666)
+    esegui(SRV.bnb_accetta(q2["id"]))
+    chi(802)
+    oq2 = compra({"annuncio_id": bb, "prenotazione_id": q2["id"], "quantita": 1})["ordine_id"]
+    prova("la cassa: notti × camere (2 × 2), qualunque cosa dica il client", 4,
+          vero.execute("SELECT quantita FROM ordini WHERE id=?", (oq2,)).fetchone()[0])
+    prova("...e il soggiorno negli avvisi dice le camere", True,
+          ", 2 camere)" in SRV._bnb_soggiorno_testo(q2))
+    riga_bb = dict(vero.execute("SELECT * FROM annunci WHERE id=?", (bb,)).fetchone())
+    ev = SRV.evento_annuncio(riga_bb, "active")
+    prova("su Nostr: le camere come tag «units» e in chiaro", (True, True),
+          (["units", "3"] in ev["tags"],
+           "3 camere fino a 2 persone ciascuna" in ev["content"]))
+    pq2 = vero.execute("SELECT * FROM bnb_prenotazioni WHERE id=?", (q2["id"],)).fetchone()
+    prova("...e l'evento delle notti dice quante camere tiene", True,
+          SRV.evento_notti_occupate(pq2, riga_bb)["tags"][1][1].startswith(
+              "Occupate 2 camere su 3"))
+    dd = {"bnb_notti_min": 2, "bnb_camere": 3, "bnb_annullo": {"intero": 9}}
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = True
+    SRV.bnb_togli_se_chiuse(dd, 777)
+    SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    prova("a chi non puo' mettere una casa camere e regola non arrivano", {}, dd)
+
+    # --- 19. la regola di annullamento di chi affitta (15 dic 2026) ------
+    da = SRV.bnb_annullo_da_payload
+    prova("la regola dal payload: intera, limata, la parziale solo se sta in piedi",
+          ["10,50,3", "10,0,0", "10,0,0", "1,0,0", "60,0,0", "", "7,0,0"],
+          [da({"intero": 10, "pct": 50, "parziale": 3}),
+           da({"intero": 10, "pct": 95, "parziale": 3}),
+           da({"intero": 10, "pct": 50, "parziale": 10}),
+           da({"intero": 0}), da({"intero": 100}), da("7,50,2"),
+           da({"intero": True, "pct": "x"})])
+    prova("...letta: vuota e' quella di sempre, 7 giorni e poi niente",
+          [(7, 0, 0), (10, 50, 3), (7, 0, 0)],
+          [SRV.bnb_annullo_letto(""), SRV.bnb_annullo_letto("10,50,3"),
+           SRV.bnb_annullo_letto("x,y")])
+    rp = SRV.bnb_rimborso_pct
+    prova("il rimborso: intero fino a 10 giorni, 50% fino a 3, poi niente",
+          [100, 100, 50, 50, 0, 0],
+          [rp((10, 50, 3), 12), rp((10, 50, 3), 10), rp((10, 50, 3), 9),
+           rp((10, 50, 3), 3), rp((10, 50, 3), 2), rp((7, 0, 0), 6)])
+    prova("la parte che resta a chi affitta: il resto del percento per difetto, "
+          "mai zero ne' il totale", [501, 0, 0],
+          [SRV.bnb_parte_trattenuta(1001, 50), SRV.bnb_parte_trattenuta(100, 100),
+           SRV.bnb_parte_trattenuta(1, 50)])
+    chi(666)
+    rg = pubblica({**casa, "titolo": "Casa con la sua regola", "bnb_notti_min": 1,
+                   "bnb_annullo": {"intero": 10, "pct": 50, "parziale": 3}})["id"]
+    prova("la casa scrive la sua regola, e il calendario la dice",
+          ("10,50,3", {"intero": 10, "pct": 50, "parziale": 3}, 10),
+          (vero.execute("SELECT bnb_annullo FROM annunci WHERE id=?", (rg,)).fetchone()[0],
+           SRV.bnb_calendario(rg)["annullo"], SRV.bnb_calendario(rg)["annullo_giorni"]))
+    chi(806)
+    r6 = richiedi(rg, {"arrivo": g(6), "partenza": g(8), "ospiti": 2})["prenotazione"]
+    chi(666)
+    modifica(rg, {**casa, "titolo": "Casa con la sua regola", "bnb_notti_min": 1,
+                  "bnb_annullo": {"intero": 5}})
+    prova("chi affitta cambia la regola: la casa cambia, la prenotazione fatta no",
+          ("5,0,0", "10,50,3"),
+          (vero.execute("SELECT bnb_annullo FROM annunci WHERE id=?", (rg,)).fetchone()[0],
+           vero.execute("SELECT annullo FROM bnb_prenotazioni WHERE id=?",
+                        (r6["id"],)).fetchone()[0]))
+    esegui(SRV.bnb_accetta(r6["id"]))
+    chi(806)
+    o6r = compra({"annuncio_id": rg, "prenotazione_id": r6["id"]})["ordine_id"]
+    vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (o6r,))
+    vero.commit()
+    tot6 = vero.execute("SELECT prezzo_sats FROM ordini WHERE id=?", (o6r,)).fetchone()[0]
+    vista = [v for v in SRV.bnb_mie()["mie"] if v["id"] == r6["id"]][0]
+    prova("pagata a 6 giorni con la sua regola: rimborso del 50%, e la pagina lo sa",
+          (50, True), (vista["rimborso_pct"], vista["rimborsabile"]))
+    AVVISI.clear()
+    RIMBORSI.clear()
+    esito = esegui(SRV.bnb_annulla(r6["id"]))
+    trat = tot6 - tot6 * 50 // 100
+    o = vero.execute("SELECT * FROM ordini WHERE id=?", (o6r,)).fetchone()
+    prova("l'annullo parziale: ordine a rimborso col timbro dell'ospite, la parte "
+          "di chi affitta trattenuta", ("refund", True, trat, 50),
+          (o["stato"], bool(o["annullato_compratore_il"]), o["spese_rese_sats"],
+           esito.get("rimborso_pct")))
+    rr = vero.execute("SELECT * FROM rimborsi_asta WHERE ordine_id=?", (o6r,)).fetchall()
+    prova("...la riga da riscuotere di chi affitta, con la stessa cifra",
+          [(666, trat, SRV.MOTIVO_SPESE_RESE, "da_riscuotere")],
+          [(x["tg_id"], x["importo_sats"], x["motivo"], x["stato"]) for x in rr])
+    prova("...a chi annulla torna il resto, e parte", (tot6 - trat, [o6r]),
+          (SRV.importo_rimborso(o), RIMBORSI))
+    prova("...la prenotazione annullata ricorda la parte", ("annullata", trat),
+          tuple(vero.execute("SELECT stato, trattenuto_sats FROM bnb_prenotazioni "
+                             "WHERE id=?", (r6["id"],)).fetchone()))
+    prova("...avvisati tutti e due con le cifre giuste", (True, True, True),
+          (any(t == 806 and "il 50%" in x for t, x in AVVISI),
+           any(t == 666 and "a te restano" in x for t, x in AVVISI),
+           any(t == 666 and "soggiorno annullato da incassare" in x for t, x in AVVISI)))
+    prova("...e le parole del binario sanno che e' un soggiorno", True,
+          SRV._quota_e_soggiorno(vero, o6r))
+    storti = []
+    for nome, _perche, sql in SRV.CONTROLLI_LIBRO_MASTRO:
+        if "spese" in nome:
+            storti += [(nome, r[0]) for r in vero.execute(sql).fetchall() if r[0] == o6r]
+    prova("...il libro mastro torna (spese rese, la riga, la scala)", [], storti)
+    chi(807)
+    r7 = richiedi(rg, {"arrivo": g(2), "partenza": g(3), "ospiti": 1})["prenotazione"]
+    vero.execute("UPDATE bnb_prenotazioni SET annullo='10,50,3' WHERE id=?", (r7["id"],))
+    vero.commit()
+    chi(666)
+    esegui(SRV.bnb_accetta(r7["id"]))
+    chi(807)
+    o7 = compra({"annuncio_id": rg, "prenotazione_id": r7["id"]})["ordine_id"]
+    vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (o7,))
+    vero.commit()
+    alza("sotto la parte parziale (2 giorni, regola 10/50%/3): 400, niente rimborso",
+         lambda: esegui(SRV.bnb_annulla(r7["id"])), dentro="meno di 3 giorni")
+
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)
 
