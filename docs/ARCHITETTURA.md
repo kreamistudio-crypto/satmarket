@@ -40622,6 +40622,19 @@ il foglio `estrazioneSheet`).
   in `rigaBloccoAuto` (Profilo, sotto il wallet), scelta in
   `barattolo_blocco_auto@<tg_id>`. Il perché: CANTIERI, «Il blocco
   automatico della garanzia dal wallet collegato».
+- GLI AMMESSI A $₿ARATTO (15 dic 2026, cantiere sbaratto-ammessi): con
+  `VIA_EURO_SOLO_ADMIN` accesa (solo config, non sta nel pannello) il
+  giudice unico `via_euro_ammesso` dice si' ai moderatori E a chi sta in
+  `sbaratto_ammessi` con stato 'ammesso' (`sbaratto_ammesso`, 30 s di
+  memoria, fail-closed come `salvadanaio_ammesso`). Porta del giroconto e
+  P2P per l'utente restano condizioni di tutti, ammessi compresi. La lista
+  la tiene il comando `/sbaratto` dei moderatori (privato e gruppo admin):
+  `ammetti`/`togli` @username o numero tg (anche negativo, Nostr), da solo
+  la lista. Niente invito e niente messaggio all'ammesso. Siccome tutto
+  $₿aratto (cella della barra, pagina, tasto in cassa, `via_euro` di
+  `/api/me`) passa da quel giudice, basta una riga. Lista separata da
+  `salvadanaio_ammessi`: chi compra in euro e chi vende sats sono porte
+  diverse. Prove: `prove_sbaratto_ammessi`.
 - IL «🐷 SALVADANAIO DI VENDITA» (4 dic 2026, cantiere salvadanaio): leve
   `SALVADANAIO_ATTIVO` (accesa) con la porticina `SALVADANAIO_SOLO_ADMIN`
   (chiusa, `salvadanaio_per`; dal 10 dic 2026 si apre ai moderatori E agli

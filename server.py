@@ -22198,10 +22198,151 @@ def giroconto_cifra_giusta(totale: int, sats: int, eur_btc: float = 0.0) -> bool
 
 def via_euro_ammesso(tg_id) -> bool:
     """Chi vede «Non hai sats?»: porta del giroconto aperta, il P2P per
-    lui, e la leva (moderatori soli, all'inizio)."""
+    lui, e la leva (moderatori soli, all'inizio). Piu', a leva accesa, gli
+    AMMESSI a $₿aratto (15 dic 2026: vedi `sbaratto_ammesso`)."""
     if not giroconto_attivo() or not bool(_p2p_per(tg_id)["attivo"]):
         return False
-    return (not VIA_EURO_SOLO_ADMIN) or e_admin(tg_id)
+    return (not VIA_EURO_SOLO_ADMIN) or e_admin(tg_id) or sbaratto_ammesso(tg_id)
+
+
+# ═══ GLI AMMESSI A $₿ARATTO (15 dic 2026, cantiere sbaratto-ammessi;
+# Andrea: «come faccio ad attivare la schermata di sbaratto nella nav per
+# questo utente?», e sulla card «Solo a lui»). Con VIA_EURO_SOLO_ADMIN
+# accesa $₿aratto (la cella della barra, la pagina, il tasto in cassa: tutto
+# quel che guarda `via_euro_ammesso`) e' dei moderatori E di chi sta qui con
+# stato 'ammesso'. Spenta, e' di tutti e la lista non conta. E' la sorella
+# di `salvadanaio_ammessi`, senza inviti: `/sbaratto ammetti <@utente|tg>`,
+# `/sbaratto togli <...>`, `/sbaratto` da solo la lista. Il bot NON scrive
+# niente all'ammesso (un testo nuovo vuole l'ok di Andrea): glielo dice chi
+# lo ammette. Stessa memoria di 30 secondi e stesso fail-closed (database
+# muto = la lista di prima, vuota all'avvio: solo i moderatori).
+SBARATTO_AMMESSI_CACHE_S = 30
+_sbaratto_ammessi_cache = {"quando": 0.0, "chi": frozenset()}
+
+
+def _tabella_sbaratto_ammessi(con) -> None:
+    con.execute("CREATE TABLE IF NOT EXISTS sbaratto_ammessi("
+                "tg_id INTEGER PRIMARY KEY, stato TEXT NOT NULL, "
+                "ammesso_il INTEGER DEFAULT 0, da INTEGER DEFAULT 0)")
+
+
+def sbaratto_ammessi_di(con) -> frozenset:
+    """Chi e' ammesso adesso, dal database (senza la memoria)."""
+    _tabella_sbaratto_ammessi(con)
+    return frozenset(int(r[0]) for r in con.execute(
+        "SELECT tg_id FROM sbaratto_ammessi WHERE stato='ammesso'"))
+
+
+def sbaratto_ammesso(tg_id) -> bool:
+    """Questa persona e' fra gli ammessi a $₿aratto? (vedi qui sopra)"""
+    m = _sbaratto_ammessi_cache
+    adesso = time.time()
+    if not m["quando"] or adesso - m["quando"] >= SBARATTO_AMMESSI_CACHE_S:
+        try:
+            con = db()
+            try:
+                m["chi"] = sbaratto_ammessi_di(con)
+            finally:
+                con.close()
+        except Exception as e:
+            print(f"⚠️ Ammessi a $₿aratto: lista non letta ({e}), resta "
+                  "quella di prima", flush=True)
+        m["quando"] = adesso
+    return int(tg_id or 0) in m["chi"]
+
+
+def sbaratto_ammessi_segna(con, tg_id: int, stato: str, da: int = 0) -> str:
+    """Scrive lo stato ('ammesso' o 'tolto') e torna quello di PRIMA ('' se
+    non c'era). Il commit e' di chi chiama; la memoria si dimentica qui."""
+    _tabella_sbaratto_ammessi(con)
+    r = con.execute("SELECT stato FROM sbaratto_ammessi WHERE tg_id=?",
+                    (int(tg_id),)).fetchone()
+    prima = r[0] if r else ""
+    con.execute("INSERT INTO sbaratto_ammessi(tg_id, stato, ammesso_il, da) "
+                "VALUES(?,?,?,?) ON CONFLICT(tg_id) DO UPDATE SET "
+                "stato=excluded.stato, da=excluded.da, ammesso_il=CASE WHEN "
+                "excluded.stato='ammesso' THEN excluded.ammesso_il ELSE "
+                "sbaratto_ammessi.ammesso_il END",
+                (int(tg_id), stato, int(time.time()), int(da or 0)))
+    _sbaratto_ammessi_cache["quando"] = 0.0
+    return prima
+
+
+async def comando_sbaratto(mittente: dict, testo: str):
+    """`/sbaratto` — gli ammessi a $₿aratto finche' VIA_EURO_SOLO_ADMIN e'
+    accesa. Solo admin. Senza niente: la lista. `ammetti` e `togli` con
+    @username o il numero tg (anche di un account Nostr)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("<code>/sbaratto ammetti @username</code> · "
+             "<code>/sbaratto togli @username</code> (va bene anche il numero tg)")
+
+    def scrivi(t):
+        return bot_api("sendMessage", {"chat_id": chat, "text": t,
+                                       "parse_mode": "HTML",
+                                       "reply_markup": tastiera_bot()})
+
+    def nome(username, tg_id):
+        return f"@{html.escape(username or '?')} (tg {int(tg_id)})"
+    verbo = (pezzi[0].lower() if pezzi else "")
+    porta = ("\n\n⚠️ $₿aratto è aperto a tutti (VIA_EURO_SOLO_ADMIN = False): "
+             "la lista ora non conta." if not VIA_EURO_SOLO_ADMIN else "")
+    con = db()
+    try:
+        _tabella_sbaratto_ammessi(con)
+        if not pezzi:
+            righe = [f"• {nome(r['username'], r['tg_id'])}" for r in con.execute(
+                "SELECT a.tg_id, u.username FROM sbaratto_ammessi a LEFT JOIN "
+                "utenti u ON u.tg_id=a.tg_id WHERE a.stato='ammesso' "
+                "ORDER BY a.ammesso_il").fetchall()]
+            return await scrivi("💶 <b>Ammessi a $₿aratto</b> (oltre ai moderatori)\n\n"
+                                + ("\n".join(righe) if righe else "Nessuno, per ora.")
+                                + porta + "\n\n" + aiuto)
+        if verbo not in ("ammetti", "togli") or len(pezzi) != 2:
+            return await scrivi("Si scrive così: " + aiuto)
+        arg = pezzi[1].lstrip("@")
+        if re.fullmatch(r"-?[0-9]{1,19}", arg):
+            trovati = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id=?",
+                                  (int(arg),)).fetchall()
+        else:
+            trovati = con.execute(
+                "SELECT tg_id, username FROM utenti WHERE tg_id > 0 AND "
+                "lower(username)=lower(?) ORDER BY tg_id", (arg,)).fetchall()
+        if len(trovati) > 1:
+            numeri = ", ".join(str(r["tg_id"]) for r in trovati)
+            return await scrivi(
+                f"⚠️ Ci sono più account con @{html.escape(arg)} (tg {numeri}): "
+                f"scrivi il numero, per esempio <code>/sbaratto {verbo} "
+                f"{trovati[0]['tg_id']}</code>")
+        if not trovati:
+            return await scrivi("Non lo trovo: deve aver aperto Barattolo almeno "
+                                "una volta. " + aiuto)
+        u = trovati[0]
+        tg, chi = int(u["tg_id"]), nome(u["username"], u["tg_id"])
+        r = con.execute("SELECT stato FROM sbaratto_ammessi WHERE tg_id=?",
+                        (tg,)).fetchone()
+        ora = r[0] if r else ""
+        if verbo == "togli":
+            if ora != "ammesso":
+                return await scrivi(f"{chi} non è fra gli ammessi: niente da togliere.")
+            sbaratto_ammessi_segna(con, tg, "tolto", chat)
+            con.commit()
+            return await scrivi(f"🚪 {chi} non vede più $₿aratto (alla prossima "
+                                "apertura dell'app). Gli acquisti già fatti "
+                                "vanno avanti come sempre." + porta)
+        if ora == "ammesso" or e_admin(tg):
+            return await scrivi(f"✅ {chi} vede già $₿aratto." + porta)
+        sbaratto_ammessi_segna(con, tg, "ammesso", chat)
+        con.commit()
+    finally:
+        con.close()
+    return await scrivi(f"✅ {chi} vede $₿aratto: la voce nella barra in basso, "
+                        "la pagina e il tasto in cassa, alla prossima apertura "
+                        "dell'app (al più fra 30 secondi). Il bot non gli scrive "
+                        "niente: diglielo voi." + porta)
+# ═══ fine degli ammessi a $₿aratto ═══
 
 
 def giroconto_attivo() -> bool:
@@ -35543,6 +35684,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/woo": comando_woo,
           "/brum": comando_brum,
           "/salvadanaio": comando_salvadanaio,
+          "/sbaratto": comando_sbaratto,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
         return
@@ -36167,6 +36309,8 @@ async def gestisci_update(update: dict):
         return await comando_brum(mittente, testo)
     if testo.split()[0] == "/salvadanaio":
         return await comando_salvadanaio(mittente, testo)
+    if testo.split()[0] == "/sbaratto":
+        return await comando_sbaratto(mittente, testo)
     if testo.split()[0] == "/avvisi":
         return await comando_avvisi(chat, testo)
     # IL CODICE DEGLI AVVISI SCRITTO DA SOLO (4 dic 2026): chi lo batte a

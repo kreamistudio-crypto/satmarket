@@ -201196,6 +201196,8 @@ def prove_canale_admin():
                  "comando_promossi", "comando_influencer",
                  "comando_sbaratto_proposta", "comando_subito",
                  "comando_salvadanaio",
+                 # (15 dic 2026) e /sbaratto, gli ammessi a $₿aratto
+                 "comando_sbaratto",
                  # (11 dic 2026) e /digitale, i venditori fidati del digitale
                  "comando_digitale",
                  # (13 dic 2026) e /gruppo, i negozi degli ordini di gruppo
@@ -243295,6 +243297,186 @@ def prove_salvadanaio_ammessi():
     loop.close()
 
 
+def prove_sbaratto_ammessi():
+    """GLI AMMESSI A $₿ARATTO (15 dic 2026, cantiere sbaratto-ammessi;
+    Andrea: «come faccio ad attivare la schermata di sbaratto nella nav per
+    questo utente?», e sulla card «Solo a lui»). Sul banco gira il blocco
+    VERO del server, da `via_euro_ammesso` alla fine degli ammessi, con un
+    database in memoria, l'orologio finto e Telegram di cartone. Le regole:
+    a leva dei soli moderatori $₿aratto e' dei moderatori e degli AMMESSI,
+    a leva spenta di tutti; porta del giroconto chiusa o P2P spento = di
+    nessuno, ammessi compresi; ammette e toglie solo un moderatore; al
+    ammesso il bot non scrive niente; memoria di 30 secondi e fail-closed."""
+    print("\n[gli ammessi a $₿aratto]")
+    import asyncio
+    import html as _html
+    import sqlite3 as _sq
+    import types
+    src = _SORGENTE
+    i0 = src.index("def via_euro_ammesso(tg_id) -> bool:\n")
+    f0 = src.index("# ═══ fine degli ammessi a $₿aratto ═══", i0)
+    blocco = src[i0:f0]
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    ADMIN, MARIO, LUIGI, NOSTR = 999, 111, 222, -5
+
+    def banco(solo_admin=True):
+        b = types.SimpleNamespace()
+        b.ora = [1_800_000_000.0]
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT)")
+        for tg, u in ((ADMIN, "andrea"), (MARIO, "mario"), (LUIGI, "luigi"),
+                      (NOSTR, None), (-7, "doppio"), (7, "doppio")):
+            con.execute("INSERT INTO utenti VALUES(?,?)", (tg, u))
+        con.commit()
+        b.con, b.rotto = con, [False]
+        b.giroconto, b.p2p_spento = [True], set()
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+
+        def db():
+            if b.rotto[0]:
+                raise _sq.OperationalError("database is locked")
+            return _Con()
+        b.bot, b.avvisi, b.sconosciuti = [], [], []
+
+        async def bot_api(metodo, corpo):
+            b.bot.append((metodo, corpo))
+            return {"ok": True}
+
+        async def notifica(tg, testo, bottone=None):
+            b.avvisi.append((tg, testo, bottone))
+
+        async def _comando_sconosciuto(chat):
+            b.sconosciuti.append(chat)
+        amb = {"re": re, "html": _html, "sqlite3": _sq, "db": db,
+               "time": types.SimpleNamespace(time=lambda: b.ora[0]),
+               "VIA_EURO_SOLO_ADMIN": solo_admin,
+               "giroconto_attivo": lambda: b.giroconto[0],
+               "_p2p_per": lambda t: {"attivo": int(t or 0) not in b.p2p_spento},
+               "e_admin": lambda t: int(t or 0) == ADMIN,
+               "e_admin_bot": lambda m: int(m.get("id") or 0) == ADMIN,
+               "bot_api": bot_api, "notifica": notifica,
+               "_comando_sconosciuto": _comando_sconosciuto,
+               "tastiera_bot": lambda *a: {"tastiera": "bot"}}
+        exec(blocco, amb)
+        amb["_tabella_sbaratto_ammessi"](con)
+        b.amb = amb
+        b.cmd = lambda testo, chi=ADMIN: gira(amb["comando_sbaratto"]({"id": chi}, testo))
+        b.detto = lambda: b.bot[-1][1]["text"]
+        b.stato = lambda tg: (lambda r: r[0] if r else "")(con.execute(
+            "SELECT stato FROM sbaratto_ammessi WHERE tg_id=?", (tg,)).fetchone())
+        b.vede = lambda tg: amb["via_euro_ammesso"](tg)
+        return b
+
+    # 1) LA PORTA
+    b = banco()
+    prova("solo moderatori: il moderatore vede $₿aratto, gli altri no",
+          (True, False, False), (b.vede(ADMIN), b.vede(MARIO), b.vede(LUIGI)))
+    b.cmd("/sbaratto ammetti @Mario")
+    prova("ammesso col comando: Mario lo vede SUBITO (la memoria si scorda "
+          "alla scrittura), Luigi resta fuori", ("ammesso", True, False),
+          (b.stato(MARIO), b.vede(MARIO), b.vede(LUIGI)))
+    prova("...e il bot a Mario NON scrive niente: a lui nessun messaggio, "
+          "nessun avviso; al moderatore il «diglielo voi»",
+          ([], [ADMIN], True),
+          (b.avvisi, [c["chat_id"] for _, c in b.bot],
+           "@mario (tg 111) vede $₿aratto" in b.detto()
+           and "diglielo voi" in b.detto()))
+    b.giroconto[0] = False
+    prova("porta del giroconto chiusa: nemmeno l'ammesso (né il moderatore)",
+          (False, False), (b.vede(MARIO), b.vede(ADMIN)))
+    b.giroconto[0] = True
+    b.p2p_spento.add(MARIO)
+    prova("P2P spento per lui: l'ammesso non lo vede", False, b.vede(MARIO))
+    b.p2p_spento.clear()
+    b.cmd("/sbaratto ammetti 111")
+    prova("ammetterlo di nuovo (col numero): «vede già», niente di nuovo",
+          (True, "ammesso"), ("vede già" in b.detto(), b.stato(MARIO)))
+    b.cmd("/sbaratto togli @mario")
+    prova("tolto: non lo vede più, la riga resta come 'tolto'",
+          (False, "tolto", True),
+          (b.vede(MARIO), b.stato(MARIO), "non vede più" in b.detto()))
+    b.cmd("/sbaratto ammetti @mario")
+    prova("riammesso dopo il togli: lo rivede", True, b.vede(MARIO))
+    b2 = banco(solo_admin=False)
+    prova("leva dei soli moderatori spenta: tutti lo vedono, la lista non conta",
+          (True, True), (b2.vede(LUIGI), b2.vede(MARIO)))
+    b2.cmd("/sbaratto ammetti @luigi")
+    prova("...e il comando lo dice («aperto a tutti»)", True,
+          "aperto a tutti" in b2.detto())
+
+    # 2) LA MEMORIA DI 30 SECONDI E IL DATABASE CHE NON RISPONDE
+    b = banco()
+    b.vede(LUIGI)
+    b.con.execute("INSERT INTO sbaratto_ammessi(tg_id, stato) VALUES(?, 'ammesso')", (LUIGI,))
+    b.con.commit()
+    prima = b.vede(LUIGI)
+    b.ora[0] += 31
+    prova("una riga scritta da fuori si vede dopo i 30 secondi della memoria, non prima",
+          (False, True), (prima, b.vede(LUIGI)))
+    b.rotto[0] = True
+    b.ora[0] += 31
+    prova("database che non risponde: resta la lista di prima (Luigi dentro, Mario fuori)",
+          (True, False), (b.vede(LUIGI), b.vede(MARIO)))
+    b = banco()
+    b.rotto[0] = True
+    prova("database che non risponde all'avvio: fail-closed, solo i moderatori",
+          (False, True), (b.vede(LUIGI), b.vede(ADMIN)))
+
+    # 3) GLI ORLI DEL COMANDO
+    b = banco()
+    b.cmd("/sbaratto ammetti @mario", chi=LUIGI)
+    prova("chi non è moderatore: il silenzio del comando sconosciuto, nessuna riga",
+          ([LUIGI], [], ""), (b.sconosciuti, b.bot, b.stato(MARIO)))
+    b.cmd(f"/sbaratto ammetti {NOSTR}")
+    prova("un account solo Nostr (numero negativo): ammesso col numero",
+          ("ammesso", True), (b.stato(NOSTR), b.vede(NOSTR)))
+    b.cmd("/sbaratto ammetti @doppio")
+    prova("username su due account Telegram? (-7 è Nostr, non conta): uno solo, ammesso",
+          "ammesso", b.stato(7))
+    b.con.execute("INSERT INTO utenti VALUES(8, 'Doppio')")
+    b.con.commit()
+    b.cmd("/sbaratto togli @doppio")
+    prova("username davvero doppio: si ferma e chiede il numero", (True, "ammesso"),
+          ("più account" in b.detto(), b.stato(7)))
+    b.cmd("/sbaratto ammetti @nessuno")
+    prova("uno username che non c'è: «non lo trovo»", True, "Non lo trovo" in b.detto())
+    b.cmd("/sbaratto togli @luigi")
+    prova("togliere chi non è ammesso: non cambia niente", ("", True),
+          (b.stato(LUIGI), "niente da togliere" in b.detto()))
+    b.cmd("/sbaratto ammetti @andrea")
+    prova("ammettere un moderatore: «vede già», nessuna riga", ("", True),
+          (b.stato(ADMIN), "vede già" in b.detto()))
+    b.cmd("/sbaratto apri @luigi")
+    prova("un verbo storto: la riga d'aiuto, nessuna riga scritta", ("", True),
+          (b.stato(LUIGI), "Si scrive così" in b.detto()))
+    b.cmd("/sbaratto")
+    t = b.detto()
+    prova("la lista: gli ammessi in ordine, senza i tolti", (True, True, False),
+          ("Ammessi a $₿aratto" in t, "@? (tg -5)" in t and "@doppio (tg 7)" in t,
+           "luigi" in t))
+
+    # 4) I FILI NEL SERVER
+    prova("il comando c'è in privato e nel gruppo degli admin, e non si mangia "
+          "/sbaratto_proposta", [True, True, True],
+          ['if testo.split()[0] == "/sbaratto":\n        return await '
+           'comando_sbaratto(mittente, testo)' in src,
+           '"/sbaratto": comando_sbaratto' in pezzo("_comando_nel_gruppo"),
+           '"/sbaratto_proposta": comando_sbaratto_proposta' in pezzo("_comando_nel_gruppo")])
+    prova("/api/me prende il «via_euro» da via_euro_ammesso (la cella della barra, "
+          "la pagina, la cassa)", True,
+          "via_euro_ammesso(" in src[src.index('profilo["via_euro"]') - 200:
+                                     src.index('profilo["via_euro"]') + 200])
+    loop.close()
+
+
 def prove_salvadanaio_onchain():
     """IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain;
     piano in sette punti approvato da Andrea, tetto 1.000.000 sats a
@@ -260969,7 +261151,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -266004,6 +266186,7 @@ def main():
     prove_salvadanaio_onchain,
     prove_cassa_comune,
     prove_salvadanaio_ammessi,
+    prove_sbaratto_ammessi,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
     prove_salvadanaio_paracadute,

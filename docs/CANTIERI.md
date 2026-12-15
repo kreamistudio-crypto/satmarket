@@ -102681,3 +102681,33 @@ cambio finito in `impostaCosaVendi`). PROVATO in Chromium sui tre
 percorsi (palio→presta, presta+asta, leva spenta) con controprova sul
 miniapp di prima: 4 rossi su 5; dopo la cura 5/5 verdi, e i giri di ieri
 (foglietto, «Lo vendo | Lo presto») uguali.
+## $₿aratto a una persona sola: gli ammessi col comando /sbaratto (15 dic 2026, cantiere sbaratto-ammessi)
+
+Andrea: «come faccio ad attivare la schermata di sbaratto nella nav per
+questo utente?» (un utente preciso). Non si poteva: tutto $₿aratto (la
+cella della barra, la pagina, il tasto in cassa, il `via_euro` di
+`/api/me`) passa da `via_euro_ammesso`, e con `VIA_EURO_SOLO_ADMIN`
+accesa diceva si' solo ai moderatori. Sulla card tre strade: aprire a
+tutti, una lista per utente, lasciare; Andrea ha scelto «Solo a lui
+(cantiere piccolo)». FATTO: la tabella `sbaratto_ammessi` (tg_id, stato
+'ammesso'/'tolto', quando, da chi), letta da `sbaratto_ammesso` con 30 s
+di memoria e fail-closed (database muto = la lista di prima, all'avvio
+vuota), e `via_euro_ammesso` = porta del giroconto + P2P per lui + (leva
+spenta o moderatore o ammesso). Il comando `/sbaratto` dei moderatori,
+in privato e nel gruppo admin: `ammetti`/`togli` con @username o numero
+tg (anche negativo, account Nostr; username su piu' account Telegram:
+chiede il numero), da solo la lista. SCARTATI: una riga nel config
+(serve Andrea sul VPS a ogni nome, e un riavvio); riusare
+`salvadanaio_ammessi` (chi vende sats e chi compra in euro sono porte
+diverse: un ammesso al salvadanaio non deve per forza comprare, e
+viceversa); l'invito col tasto come il salvadanaio (un testo nuovo per
+gli utenti vuole l'ok di Andrea: il bot all'ammesso non scrive niente,
+glielo dice chi lo ammette). Nota non curata (fuori dalla richiesta): un
+ammesso al salvadanaio a leva accesa NON vede la pagina $₿aratto dalla
+barra, che passa da `via_euro_ammesso`; se serve, lo si ammette anche
+qui. PROVE: `prove_sbaratto_ammessi` (24) sul blocco VERO, da
+`via_euro_ammesso` al segno «fine degli ammessi a $₿aratto»; controprove:
+senza `or sbaratto_ammesso` 5 rosse, senza l'azzeramento della memoria
+2 rosse, comando tolto dal gruppo 1 rossa. Il finto del comando anche in
+`prove_canale_admin` e `collaudo_canale_admin`. Libro di Tappo: una
+frase. Dopo la promozione: `/sbaratto ammetti @utente` al bot.

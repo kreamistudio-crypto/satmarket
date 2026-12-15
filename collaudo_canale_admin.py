@@ -297,6 +297,8 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
                  "comando_subito",
                  # (10 dic 2026) e /salvadanaio, gli ammessi al salvadanaio
                  "comando_salvadanaio",
+                 # (15 dic 2026) e /sbaratto, gli ammessi a $₿aratto
+                 "comando_sbaratto",
                  # (11 dic 2026) e /digitale, i venditori fidati del digitale
                  "comando_digitale",
                  # (14 dic 2026) e /gruppo, i negozi con gli ordini di gruppo
