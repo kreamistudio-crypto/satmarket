@@ -156585,7 +156585,7 @@ function gcCarteHTML(massimo){
   const chips = tagli.map(d => `<button type="button" class="var-chip${d === gcTaglioScelto ? ' on' : ''}" aria-pressed="${d === gcTaglioScelto}"
       onclick="gcScegliTaglio(${Number(d)})">${esc(gcEuro(d))}</button>`).join('');
   return `${scheda || `<div class="grid gc-negozio">${vetrina}</div>
-    <button type="button" class="gb-vai" onclick="apriSezione('gift')">🎁 Vuoi Amazon, Esselunga, Zalando…? Scegli nella GiftBox</button>`}
+`}
     <div class="varianti gc-varianti">
       <div><div class="var-nome">${carta && carta.giftbox ? 'Valore' : 'Taglio'}${carta ? ' · ' + esc(carta.titolo) : ''}</div>
         <div class="var-chips" role="group" aria-label="Taglio">${chips || '<span class="hint">Nessun taglio sotto il tetto.</span>'}</div></div>

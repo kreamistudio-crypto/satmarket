@@ -549,12 +549,28 @@ def main():
     prova("...anche il dettaglio", "THE GIFT CARD",
           c.get(f"/api/bitpost/ordini/{oc}").json()["carta"].get("titolo"))
 
-    print("\n[la GiftBox: le carte dei marchi (13 dic 2026)]")
+    print("\n[la GiftBox: solo la carta di Shoppy Code (15 dic 2026)]")
     banco.come(111, admin=True)
     st = c.get("/api/bitpost/stato").json()
     gb = {k["id"]: k for k in st["carte"] if k.get("giftbox")}
-    prova("lo stato porta le 59 carte della GiftBox, col logo di casa",
-          (59, "/assets/giftbox/img/hm.webp"), (len(gb), gb.get("gb-hm", {}).get("immagine")))
+    prova("a marchi spenti la GiftBox vende solo THE GIFT CARD, coi tagli di Bitpost",
+          (["gb-tgc"], "/assets/gift-card-shoppy.webp", True),
+          (list(gb), gb.get("gb-tgc", {}).get("immagine"), len(gb.get("gb-tgc", {}).get("tagli") or []) > 0))
+    ind = st["prossimo_indice"]
+    t0 = next((t for t in gb["gb-tgc"]["tagli"] if t >= 5000), gb["gb-tgc"]["tagli"][-1])
+    r = c.post("/api/bitpost/ordini", json={"taglio": t0, "quanti": 1, "xpub": XPUB_A,
+                                            "indice": ind, "carta": "gb-tgc"})
+    prova("THE GIFT CARD: l'ordine nasce", (200, ""), (r.status_code, "" if r.status_code == 200 else r.text))
+    prova("...un marchio spento: no", 400,
+          c.post("/api/bitpost/ordini", json={"taglio": 1500, "quanti": 4, "xpub": XPUB_A,
+                                              "indice": ind + 1, "carta": "gb-apple"}).status_code)
+
+    print("\n[la GiftBox: le carte dei marchi, a leva accesa (13 dic 2026)]")
+    SRV.GIFTBOX_MARCHI = True
+    st = c.get("/api/bitpost/stato").json()
+    gb = {k["id"]: k for k in st["carte"] if k.get("giftbox")}
+    prova("lo stato porta le 59 carte della GiftBox (piu' la carta di Shoppy Code), col logo di casa",
+          (60, "/assets/giftbox/img/hm.webp"), (len(gb), gb.get("gb-hm", {}).get("immagine")))
     r = c.get("/assets/giftbox/img/hm.webp")
     prova("il logo si serve; un nome fuori dal catalogo no", (200, "image/webp", 404, 404),
           (r.status_code, r.headers.get("content-type"),
@@ -576,6 +592,7 @@ def main():
     prova("...un id storto: no", 400,
           c.post("/api/bitpost/ordini", json={"taglio": 2500, "quanti": 1, "xpub": XPUB_A,
                                               "indice": ind + 1, "carta": "gb-nonce"}).status_code)
+    SRV.GIFTBOX_MARCHI = False
 
     print("\n[il ponte vero: l'indirizzo e gli errori di Bitpost]")
     prova("in collaudo una base fuori casa non e' ammessa", False,

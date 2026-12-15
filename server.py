@@ -175147,7 +175147,7 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
             "durate_ore": list(BITPOST_DURATE_ORE),
             # il negozio delle carte (23 nov 2026)
             "carte": shoppy_carte_per_chi(shoppy_carte_lette(), catalogo)
-            + giftbox_per_chi(GIFTBOX, catalogo),
+            + giftbox_per_chi(giftbox_in_vendita(), catalogo),
             "miei": [_bitpost_in_lista(r, user["id"]) for r in miei],
             "bacheca": [_bitpost_in_lista(r, user["id"]) for r in bacheca]}
 
@@ -176051,6 +176051,39 @@ def _giftbox_leggi() -> list:
 GIFTBOX_IMMAGINE = re.compile(r"^[a-z0-9][a-z0-9._-]{0,40}\.webp$")
 GIFTBOX = _giftbox_leggi()
 
+# LA CARTA DELLA COLLABORAZIONE (15 dic 2026, Andrea: «per shoppycode si
+# compra solo la carta di shoppy code, ma gli utenti possono ancora vendere
+# le loro carte, poi magari la questione di playwright eccetera la facciamo
+# con bitretill»). Nella GiftBox, sotto «Compra subito, in sats», c'e' solo
+# THE GIFT CARD di Shoppy Code, quella che Bitpost vende davvero: nessun
+# riscatto, la carta che arriva e' quella pagata. I 59 marchi restano nel
+# repo ma spenti (`GIFTBOX_MARCHI`), finche' il riscatto non c'e' (con
+# Bitrefill). I tagli sono quelli di Bitpost (`variabile` che li copre tutti).
+GIFTBOX_TGC = {"id": "gb-tgc", "titolo": "THE GIFT CARD", "marchio": "Shoppy Code",
+               "breve": "La gift card di Shoppy Code: ricarica il saldo su shoppycode.com "
+                        "e lo spendi in buoni di decine di negozi italiani.",
+               "descrizione": "THE GIFT CARD è la carta regalo di Shoppy Code, che arriva "
+                              "grazie alla collaborazione con Bitpost. Con il suo codice "
+                              "ricarichi il saldo del tuo account su shoppycode.com, e con "
+                              "il saldo compri i buoni dei negozi che vuoi (spesa, moda, "
+                              "giochi, carburante e altro).",
+               "termini": "Il codice si usa una volta sola, su shoppycode.com, dalla "
+                          "sezione per ricaricare il saldo con THE GIFT CARD. Non darlo a "
+                          "nessuno: chi ha il codice ha la carta.",
+               "tagli": [], "variabile": {"min": 1, "max": 10 ** 9},
+               "immagine": "", "percorso": "/assets/gift-card-shoppy.webp"}
+try:
+    from config import GIFTBOX_MARCHI
+except ImportError:
+    GIFTBOX_MARCHI = False
+GIFTBOX_MARCHI = GIFTBOX_MARCHI is True
+
+
+def giftbox_in_vendita() -> list:
+    """Le carte della GiftBox che si comprano adesso: la carta di Shoppy
+    Code, e i marchi solo a leva accesa."""
+    return [GIFTBOX_TGC] + (GIFTBOX if GIFTBOX_MARCHI else [])
+
 
 def giftbox_scomponi(valore: int, denominazioni) -> tuple:
     """PURA: (taglio, quante) di Bitpost per pagare `valore` centesimi con
@@ -176083,7 +176116,7 @@ def giftbox_per_chi(carte, catalogo) -> list:
             fuori.append({"id": k["id"], "titolo": k["titolo"], "tipo": k["marchio"],
                           "breve": k["breve"], "descrizione": k["descrizione"],
                           "termini": k["termini"], "giftbox": True,
-                          "immagine": "/assets/giftbox/img/" + k["immagine"],
+                          "immagine": k.get("percorso") or "/assets/giftbox/img/" + k["immagine"],
                           "tagli": tagli, "presto": False})
     return fuori
 
@@ -176143,7 +176176,7 @@ def bitpost_carta_scelta(cid, taglio: int, catalogo) -> dict:
         return {}
     cid = str(cid)
     if GIFTBOX_ID_CARTA.match(cid):
-        for k in giftbox_per_chi(GIFTBOX, catalogo):
+        for k in giftbox_per_chi(giftbox_in_vendita(), catalogo):
             if k["id"] == cid:
                 if taglio not in k["tagli"]:
                     raise HTTPException(400, "Questa carta non ha quel taglio")

@@ -102505,3 +102505,25 @@ un viaggio aggiunto dalla scheda.
 
 ## Dash nel P2P e in $₿aratto (14 dic 2026, sera, cantiere dash)
 Andrea, 22:33 Roma: «aggiungerei Dash tra le altcoin, ho molti contatti provenienti dal vecchio PianoB che utilizzano questo token», e «Si può aggiungere nel P2P lightning o onchain e in sbaratto? Ha una sua mempool?». Proposta in dieci righe alle 22:36, «Si parti fai anche il disegno con flow come tutte le altre» alle 22:37. DECISO: Dash entra come Litecoin e Dogecoin, una moneta con cui si paga (il metodo «DASH (Dash)»), quindi nel P2P Lightning (i bitcoin passano da Mostro, i DASH da persona a persona) e on-chain, e in $₿aratto («Crypto ▾»), senza un passo in più: le tre strade leggono gli stessi cataloghi. La regola del 7 dic («funzionano come USDT, Ethereum e Monero, purché verificabili su un explorer») è rispettata: Dash ha la sua blockchain e la sua mempool, mempool.space non la legge ma Blockchair sì (la usiamo già per Dogecoin), e l'id dice a chi e quanto. PERCHÉ NESSUNA PORTA CHIUSA, a differenza di MWEB di Litecoin e dello Zcash schermato: il CoinJoin di Dash (il vecchio PrivateSend) mischia le monete PRIMA dell'invio, e l'invio a chi vende resta una transazione in chiaro, controllabile; InstantSend la blocca in un paio di secondi. Indirizzi: il Base58Check di bitcoin col byte 76 (X…) o 16 (7…), nella porta di Litecoin e Dogecoin (server e telefono gemelli); controllati su due indirizzi veri della rete letti da un explorer, il cui controllo torna da solo col byte 76. Sei decimali come LTC, cambio CoinGecko «dash», QR «dash:» come BIP 21. LA LEVA: `P2P_DASH_ATTIVO`, sua (l'interruttore d'emergenza di Dash soltanto) e anche dietro `P2P_MONETE_NUOVE_ATTIVO`, ACCESA di serie (regola del 14 nov); `p2p_metodi_nuovi_spenti` ora somma le monete spente delle due leve figlie (GRAM/XRP/HYPE e Dash) invece di guardarne una. IL DISEGNO: la coppia ₿+DASH in Flow (Nano Banana 3, account di Andrea su Browser 2) con la coppia di Litecoin incollata come riferimento di stile (incollata nel campo con un evento «paste», senza la finestra dei file), due versioni, scelta la seconda, scontornata qui (il nero collegato al bordo, un filo di sfumatura) e portata a 682×489 come le sorelle; fondo della card nel blu di Dash (`.p2p-vt-dash`). Le due versioni e il confronto dei fondi in /mnt/project-files/dash/. TESTI APPROVATI (22:37): «DASH (Dash)», «l'indirizzo comincia con X o 7», «X… o 7… (34 caratteri)», la pillola «Dash»; la riga del pannello, quella dei numeri di Tappo, il paragrafo del libro e la voce di NOVITA sono miei, da far vedere. SCARTATO: un ordine in Dash solo on-chain (Andrea l'ha chiesto anche su Lightning, e lì il metodo non costa niente); il banner con tante monete (bocciato tre volte, non riproposto). PROVATO: `prove_dash` 28/0 con quattro controprove (i byte di Dash sul server e sul telefono, X e 7 nella porta, la riga della leva), `prove_p2p_monete_nuove` e `prove_gram_xrp_hype` aggiornate, `collaudo_eth_xmr` coi quattordici cambi; suite severa intera e collaudi della CI nel venv senza coincurve. NON PROVATO DAL VIVO: un ordine vero in DASH, un QR «dash:» letto da un wallet (Dash Core, Dash Wallet), la pagina di Blockchair aperta con un id vero (dal contenitore gli explorer non si raggiungono).
+
+## La GiftBox vende solo THE GIFT CARD (15 dic 2026, cantiere giftbox-tgc; Andrea: «per shoppycode si compra solo la carta di shoppy code, ma gli utenti possono ancora vendere le loro carte, poi magari la questione di playwright eccetera la facciamo con bitretill invece che con shoppycode»)
+
+COSA. Sotto «Compra subito, in sats» della pagina Gift₿ox c'è una carta sola,
+THE GIFT CARD di Shoppy Code (`GIFTBOX_TGC`, id `gb-tgc`, foto
+`/assets/gift-card-shoppy.webp`, tagli = quelli di Bitpost): è la carta della
+collaborazione con Bitpost e arriva com'è pagata, senza riscatto. I 59 marchi
+restano nel repo dietro la leva `GIFTBOX_MARCHI` (spenta di serie):
+`giftbox_in_vendita()` decide cosa va nello stato e cosa accetta
+`bitpost_carta_scelta`. Tolto dalla vetrina del modulo il rimando «Vuoi
+Amazon, Esselunga…?». Gli annunci di buoni degli utenti nella pagina non
+cambiano, e nemmeno «Chi te la vende / Chiedila» del 14 dic.
+
+PERCHÉ. Shoppy Code blocca l'accesso automatico (14 dic: «Accesso non
+consentito da questa rete o dispositivo» anche da browser normale), quindi il
+riscatto TGC → marchio non si può fare lì. Il riscatto, se tornerà, si farà
+con Bitrefill (parola di Andrea), e allora la leva riaccende i marchi.
+
+PROVATO. `collaudo_bitpost_gift_card`: a leva spenta lo stato porta solo
+`gb-tgc`, l'ordine con THE GIFT CARD nasce e un marchio è rifiutato; a leva
+accesa i 59 marchi (+1) e il giro di Apple di prima. `prove_bitpost_gift_card`
+verde, sintassi del JS. Niente schermate dal vivo in questo giro.
