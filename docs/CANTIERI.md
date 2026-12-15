@@ -102527,3 +102527,19 @@ PROVATO. `collaudo_bitpost_gift_card`: a leva spenta lo stato porta solo
 `gb-tgc`, l'ordine con THE GIFT CARD nasce e un marchio è rifiutato; a leva
 accesa i 59 marchi (+1) e il giro di Apple di prima. `prove_bitpost_gift_card`
 verde, sintassi del JS. Niente schermate dal vivo in questo giro.
+
+## ₿rum ₿rum: un viaggio fino a 15 città (15 dic 2026, mattina)
+
+Luca deve mettere un viaggio di 10 città per il 22 dic (Torino, Novara,
+Milano, Bergamo, Brescia, Peschiera del Garda, Affi, Rovereto, Arco,
+Dro), e il modulo «🗓 Viaggio con date» si fermava a 6. Il tetto
+`BRUM_VIAGGIO_TAPPE` passa da 6 a 15 (il coordinatore chiedeva almeno
+12). Perché 15 e non di più: ogni coppia di città in ordine è una riga di
+`brum_tratte`, quindi 15 città fanno 105 righe per viaggio, ancora poche
+per il Dijkstra e per la pagina; il telefono legge già il tetto dalla
+pagina (`viaggio_tappe`), il ripiego nel miniapp è salito con lui.
+Nessun testo nuovo: «Al massimo N città in un viaggio» prende il numero.
+Notato: «Peschiera» da sola non è un comune (ce ne sono due, del Garda e
+Borromeo): Luca scrive «Peschiera del Garda». Provato: collaudo_brum_brum
+291/0 con la sezione nuova «viaggio_lungo» (le 10 città di Luca, 45
+tratte, 15 sì e 16 no); controprova col tetto rimesso a 6: 6 rosse.

@@ -1980,7 +1980,7 @@ def viaggi():
     err = SRV.brum_viaggio_errore
     prova("i no del viaggio, coi testi approvati", [
         "Servono almeno due città",
-        "Al massimo 6 città in un viaggio",
+        "Al massimo 15 città in un viaggio",
         "Non riconosco il comune della tappa 2: scrivilo come «Verona» o "
         "«Bologna (BO)»",
         "Il giorno della tappa 1 è già passato",
@@ -1988,7 +1988,7 @@ def viaggi():
         "Un viaggio si mette al massimo 60 giorni prima",
         ""], [
         err([("Verona (VR)", _giorno(1))], oggi),
-        err([("Verona (VR)", _giorno(1))] * 7, oggi),
+        err([("Verona (VR)", _giorno(1))] * 16, oggi),
         err([("Verona (VR)", _giorno(1)), ("", _giorno(1))], oggi),
         err([("Verona (VR)", _giorno(-1)), ("Roma (RM)", _giorno(1))], oggi),
         err([("Verona (VR)", _giorno(1)), ("Bologna (BO)", _giorno(3)),
@@ -2342,12 +2342,42 @@ def viaggi_cure():
           riga("SELECT stato FROM brum_pacchi WHERE codice=?", codice)["stato"])
 
 
+def viaggio_lungo():
+    """Il viaggio di Luca: 10 città (15 dic 2026, il tetto da 6 a 15)"""
+    _nuovo_driver(321, "Luca")
+    citta = ["Torino", "Novara", "Milano", "Bergamo", "Brescia",
+             "Peschiera del Garda", "Affi", "Rovereto", "Arco", "Dro"]
+    prova("il tetto delle città è 15", 15, SRV.BRUM_VIAGGIO_TAPPE)
+    oggi = SRV.brum_oggi()
+    finte = [(f"Citta{i} (XX)", _giorno(1)) for i in range(16)]
+    prova("15 città vanno, la 16esima no",
+          ("", "Al massimo 15 città in un viaggio"),
+          (SRV.brum_viaggio_errore(finte[:15], oggi),
+           SRV.brum_viaggio_errore(finte, oggi)))
+    prova("il telefono ne legge 16, così sa dire il no", 16,
+          len(SRV.brum_tappe_lette([{"comune": "Dro", "giorno": "x"}] * 20)))
+    tappe = [(c, _giorno(1)) for c in citta]
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(321, tappe))
+    prova("le 10 città di Luca, tutte riconosciute e in ordine",
+          [SRV.comune_da_zona(c) for c in citta],
+          [t["comune"] for t in v["viaggio"]["tappe"]])
+    righe = tutte("SELECT * FROM brum_tratte WHERE tg_id=321 AND attiva=1")
+    prova("una tratta per ogni coppia: 45", 45, len(righe))
+    prova("Torino → Dro c'e', tutta in un giorno",
+          1, sum(1 for t in righe if t["da_comune"] == "Torino (TO)"
+                 and t["a_comune"] == "Dro (TN)"))
+    st = esegui(SRV.brum_stato)
+    prova("la pagina dice al telefono il tetto nuovo", 15,
+          st["viaggio_tappe"])
+
+
 def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
-              fusione, libro_mastro, richiesta, viaggi, viaggi_cure):
+              fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
+              viaggio_lungo):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

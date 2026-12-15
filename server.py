@@ -176329,9 +176329,11 @@ except ImportError:
     BRUM_MAX_TRATTE = 20
 # I VIAGGI A DATE FISSE (14 dic 2026, richiesta di Andrea: «per chi come
 # me fa dei viaggi anche lunghi toccando più città ma solo in
-# determinate date»): da 2 a 6 citta', l'ultima entro 60 giorni. Un
-# viaggio conta come una tratta nel tetto BRUM_MAX_TRATTE.
-BRUM_VIAGGIO_TAPPE = 6
+# determinate date»): da 2 a 15 citta', l'ultima entro 60 giorni. Un
+# viaggio conta come una tratta nel tetto BRUM_MAX_TRATTE. Erano 6: il
+# 15 dic 2026 Luca ne voleva 10 (Torino-Dro il 22 dic), e 15 citta' fanno
+# 105 coppie, cioe' 105 righe in brum_tratte: poche per il Dijkstra.
+BRUM_VIAGGIO_TAPPE = 15
 BRUM_VIAGGIO_GIORNI = 60
 # (dalla revisione) quanti giorni al piu' un pacco aspetta in mano a un
 # driver (o a casa di chi vende) il ritiro datato del salto dopo: oltre,
@@ -178148,7 +178150,7 @@ async def brum_comuni(req: Request, x_tg_init_data: str = Header(""),
 def brum_tappe_lette(grezze) -> list:
     """[(comune come lo scrive Barattolo o '', giorno)] dalle tappe
     mandate dal telefono (al piu' una in piu' del tetto: basta a dire
-    «Al massimo 6 città»)."""
+    «Al massimo 15 città»)."""
     tappe = []
     for t in list(grezze)[:BRUM_VIAGGIO_TAPPE + 1]:
         t = t if isinstance(t, dict) else {}
@@ -178181,7 +178183,7 @@ def _brum_viaggio_vista(v) -> dict:
 @app.post("/api/brum/viaggi")
 async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
                              barattolo_sessione: str = Cookie("")):
-    """«🗓 IL MIO VIAGGIO» (14 dic 2026, richiesta di Andrea): da 2 a 6
+    """«🗓 IL MIO VIAGGIO» (14 dic 2026, richiesta di Andrea): da 2 a 15
     citta' in ordine, ognuna col suo giorno. Firmato dall'account (kind
     30770 come la tratta, `d` «viaggio-…», un tag `tappa` per citta' e la
     scadenza NIP-40 il giorno dopo l'ultima) e mandato al nostro relay.

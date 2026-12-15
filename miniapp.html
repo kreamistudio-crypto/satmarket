@@ -154315,7 +154315,7 @@ function brumModuloTrattaHTML(aperto){
     <button type="button" class="btn orange" id="brumAggiungi" onclick="brumAggiungi(this)">Aggiungi la tratta</button></div>`;
 }
 
-/* «🗓 IL MIO VIAGGIO» (14 dic 2026, richiesta di Andrea): da 2 a 6
+/* «🗓 IL MIO VIAGGIO» (14 dic 2026, richiesta di Andrea): da 2 a 15
    città in ordine, ognuna col suo giorno. Si firma come una tratta
    (kind 30770) con un tag «tappa» per città e la scadenza NIP-40. */
 /* le tappe scritte finora, per ridisegnarle senza perderle */
@@ -154336,7 +154336,7 @@ function brumTappaGiornoHTML(k, giorno){
 function brumDisegnaTappe(tappe){
   const box = el('brumTappe');
   if (!box) return;
-  const max = +(brumStato?.viaggio_tappe || 6);
+  const max = +(brumStato?.viaggio_tappe || 15);
   box.innerHTML = tappe.map((t, k) => `<div class="brum-viaggio-tappa">
     <label class="gc-campo">${k === 0 ? 'Tappa 1 · partenza' : 'Tappa ' + (k + 1)}<input data-c placeholder="Comune" aria-label="Comune" autocomplete="off" value="${esc(t.comune)}"></label>
     <div class="gc-campo brum-tappa-giorno">Giorno${brumTappaGiornoHTML(k, t.giorno)}</div>

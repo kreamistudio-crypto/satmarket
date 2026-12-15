@@ -48,7 +48,7 @@ fa sempre la stessa strada ma ogni tanto un viaggio lungo in certi giorni:
           ["tappa", "Roma (RM)", "2026-12-22"],
           ["cent_km", "3"], ["expiration", "<mezzanotte del giorno dopo l'ultima tappa>"]]}
 ```
-Da 2 a 6 tappe, in ordine, coi giorni di calendario (Europe/Rome) che non
+Da 2 a 15 tappe, in ordine, coi giorni di calendario (Europe/Rome) che non
 scendono. Il viaggio vale per OGNI coppia di tappe in ordine (Trento →
 Roma senza passaggi a meta'), e un ritiro datato entra in una strada solo
 il giorno stesso o dopo l'ultima consegna datata prima di lui; il primo
