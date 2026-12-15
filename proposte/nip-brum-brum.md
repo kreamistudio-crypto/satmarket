@@ -34,6 +34,11 @@ pacco porta un'etichetta col codice del protocollo, non di un corriere.
 ```
 `cent_km` e' il minimo del driver in centesimi di euro al km: la sua
 «fee», pubblica come quella di un canale Lightning.
+Il driver puo' aggiungere un FISSO A PACCO, `["fisso_cent", "200"]`
+(centesimi di euro, a passi di 50, al piu' 2000): il suo minimo per un
+salto e' `fisso_cent + km × cent_km`, come la base fee piu' la fee
+proporzionale di un canale Lightning. Assente = 0. Vale anche per il
+viaggio a date fisse qui sotto.
 Giorni, misure e cauzione massima possono stare in altri tag
 (`["giorni","lun,gio"]`, `["misura","medio"]`, `["cauzione_max","200000"]`).
 

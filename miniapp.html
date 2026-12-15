@@ -154797,10 +154797,41 @@ function brumPassoCent(d, id){
   brumNotaCent(id);
 }
 
+/* IL FISSO A PACCO (15 dic 2026, idea di Luca, testi approvati da Andrea):
+   in centesimi, a passi di 50 (0,50 €), da 0 a 20 €. Si somma al minimo
+   al km: solo km, solo fisso o tutti e due. Il campo e' di sola lettura,
+   si cambia col − e il +. */
+const BRUM_FISSO_PASSO = 50, BRUM_FISSO_MAX = 2000;
+/* PURA: centesimi -> «2,00» */
+function brumEuro2(cent){ return (Math.max(0, +cent || 0) / 100).toFixed(2).replace('.', ','); }
+/* PURA: euro per la nota, senza ,00 se tondi: 200 -> «2», 250 -> «2,50» */
+function brumEuroNota(cent){ return cent % 100 ? brumEuro2(cent) : String(cent / 100); }
+function brumFissoLetto(){
+  const v = Math.round(parseFloat(String(el('brumFisso')?.value || '0').replace(',', '.')) * 100);
+  return v >= 0 && v <= BRUM_FISSO_MAX ? v - v % BRUM_FISSO_PASSO : 0;
+}
+function brumPassoFisso(d){
+  const i = el('brumFisso');
+  if (!i) return;
+  i.value = brumEuro2(Math.min(BRUM_FISSO_MAX, Math.max(0, brumFissoLetto() + d * BRUM_FISSO_PASSO)));
+  brumNotaCent();
+}
+/* PURA: la nota sotto i due campi */
+function brumNotaTesto(c, f){
+  if (f > 0 && c > 0)
+    return `Ti proponiamo solo i pacchi che ti pagano almeno questo: con ${brumEuroNota(f)} € fissi e ${c} ${c === 1 ? 'centesimo' : 'centesimi'} al km, 100 km ti fanno almeno ${brumEuroNota(f + c * 100)} €.`;
+  if (f > 0)
+    return `Ti proponiamo solo i pacchi che ti pagano almeno ${brumEuroNota(f)} € a pacco, qualunque sia la strada.`;
+  return c === 0
+    ? 'Con 0 ti proponiamo tutti i pacchi che passano di lì.'
+    : `Ti proponiamo solo i pacchi che ti pagano almeno questo: con ${c} ${c === 1 ? 'centesimo' : 'centesimi'}, 100 km ti fanno almeno ${c} €.`;
+}
+
 function brumNotaCent(id){
   const n = el((id || 'brumCent') + 'Nota');
   if (!n) return;
   const c = brumCentLetti(id);
+  if (!id) { n.textContent = brumNotaTesto(c, brumFissoLetto()); return; }
   n.textContent = c === 0
     ? 'Con 0 ti proponiamo tutti i pacchi che passano di lì.'
     : `Ti proponiamo solo i pacchi che ti pagano almeno questo: con ${c} ${c === 1 ? 'centesimo' : 'centesimi'}, 100 km ti fanno almeno ${c} €.`;
@@ -154838,7 +154869,7 @@ function brumDisegna(){
   h += st.tratte.length ? st.tratte.map(t => `<div class="brum-card tratta">
       <button type="button" class="brum-x" onclick="brumTogli(${t.id}, this)" title="Togli la tratta" aria-label="Togli la tratta">✕</button>
       ${brumRottaHTML(t.da, t.a)}
-      <div class="brum-chips"><span>${t.km} km</span><span>${esc(t.giorni.length ? t.giorni.join(', ') : 'tutti i giorni')}</span><span>${BRUM_MISURE_ICONA[t.misura] || ''} ${esc((BRUM_MISURE_TESTO[t.misura] || t.misura).split(' (')[0])}</span><span>min. ${+t.centesimi_km} cent/km</span>${t.cauzione_max_sats ? `<span>fino a ${fmt(+t.cauzione_max_sats)} sats</span>` : ''}</div></div>`).join('')
+      <div class="brum-chips"><span>${t.km} km</span><span>${esc(t.giorni.length ? t.giorni.join(', ') : 'tutti i giorni')}</span><span>${BRUM_MISURE_ICONA[t.misura] || ''} ${esc((BRUM_MISURE_TESTO[t.misura] || t.misura).split(' (')[0])}</span><span>min. ${+t.centesimi_km} cent/km</span>${+t.fisso_cent > 0 ? `<span>+ ${brumEuro2(+t.fisso_cent)} € a pacco</span>` : ''}${t.cauzione_max_sats ? `<span>fino a ${fmt(+t.cauzione_max_sats)} sats</span>` : ''}</div></div>`).join('')
     : `<p class="hint">Non hai ancora una tratta.</p>`;
   for (const v of st.viaggi || [])
     h += `<div class="brum-card">
@@ -154958,6 +154989,11 @@ function brumModuloTrattaHTML(aperto){
       <div class="brum-passo"><button type="button" onclick="brumPassoCent(-1)" aria-label="Meno">−</button>
         <label><input id="brumCent" inputmode="numeric" value="${BRUM_CENTESIMI_KM}" oninput="brumNotaCent()" aria-label="Centesimi al km">cent/km</label>
         <button type="button" onclick="brumPassoCent(1)" aria-label="Più">+</button></div></div>
+    <div class="gc-campo">Fisso per ogni pacco
+      <div class="brum-passo"><button type="button" onclick="brumPassoFisso(-1)" aria-label="Meno">−</button>
+        <label><input id="brumFisso" inputmode="decimal" value="0,00" readonly aria-label="Euro per ogni pacco">€</label>
+        <button type="button" onclick="brumPassoFisso(1)" aria-label="Più">+</button></div></div>
+    <p class="hint">Per le soste: uscire dalla strada, ritirare e consegnare.</p>
     <p class="hint" id="brumCentNota">Ti proponiamo solo i pacchi che ti pagano almeno questo: con 3 centesimi, 100 km ti fanno almeno 3 €.</p>
     <details class="brum-altro"><summary>Altre opzioni</summary>
       <label class="gc-campo">Valore massimo che porti (sats, facoltativo)<input id="brumCauz" inputmode="numeric" placeholder="es. 200000"></label></details>
@@ -155017,11 +155053,13 @@ function brumAggiungiViaggio(btn){
     const cent = el('brumCent').value.trim() === '' ? BRUM_CENTESIMI_KM
       : parseInt(el('brumCent').value.replace(/\D/g, ''), 10);
     if (!(cent >= 0 && cent <= 100)) throw new Error('Il minimo al km va da 0 a 100 centesimi');
+    const fisso = brumFissoLetto();
     const d = 'viaggio-' + [...crypto.getRandomValues(new Uint8Array(8))].map(x => x.toString(16).padStart(2, '0')).join('');
     const ev = await brumFirma(BRUM_KIND.tratta,
-      [['d', d], ...letto.tappe.map(([c, g]) => ['tappa', c, g]), ['cent_km', String(cent)], ['expiration', String(letto.scade)]]);
+      [['d', d], ...letto.tappe.map(([c, g]) => ['tappa', c, g]), ['cent_km', String(cent)],
+       ...(fisso ? [['fisso_cent', String(fisso)]] : []), ['expiration', String(letto.scade)]]);
     return brumApi('/brum/viaggi', {
-      tappe: scritte, evento: ev, misura: el('brumMisura').value, centesimi_km: cent,
+      tappe: scritte, evento: ev, misura: el('brumMisura').value, centesimi_km: cent, fisso_cent: fisso,
       cauzione_max_sats: parseInt(el('brumCauz').value.replace(/\D/g, ''), 10) || 0});
   }, async () => { toast('🗓 Viaggio pubblicato'); await renderBrum(); });
 }
@@ -155137,10 +155175,12 @@ function brumAggiungiTratta(btn){
     const cent = el('brumCent').value.trim() === '' ? BRUM_CENTESIMI_KM
       : parseInt(el('brumCent').value.replace(/\D/g, ''), 10);
     if (!(cent >= 0 && cent <= 100)) throw new Error('Il minimo al km va da 0 a 100 centesimi');
+    const fisso = brumFissoLetto();
     const ev = await brumFirma(BRUM_KIND.tratta,
-      [['d', `${nomi.da}>${nomi.a}`], ['da', nomi.da], ['a', nomi.a], ['cent_km', String(cent)]]);
+      [['d', `${nomi.da}>${nomi.a}`], ['da', nomi.da], ['a', nomi.a], ['cent_km', String(cent)],
+       ...(fisso ? [['fisso_cent', String(fisso)]] : [])]);
     return brumApi('/brum/tratte', {
-      da, a, evento: ev, misura: el('brumMisura').value, centesimi_km: cent,
+      da, a, evento: ev, misura: el('brumMisura').value, centesimi_km: cent, fisso_cent: fisso,
       giorni: [...document.querySelectorAll('#brumGiorni button.attiva')].map(b => b.dataset.g),
       cauzione_max_sats: parseInt(el('brumCauz').value.replace(/\D/g, ''), 10) || 0});
   }, async () => { toast('🛣 Tratta aggiunta'); await renderBrum(); });

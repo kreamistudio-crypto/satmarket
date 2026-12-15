@@ -1939,7 +1939,7 @@ def _giorno(n):
 
 
 def _viaggio(tg, tappe, cent=3, d=None, tappe_firmate=None, scade=None,
-             **k):
+             fisso_firmato=None, **k):
     """Firma e manda un viaggio: `tappe` = [(comune scritto, giorno)]."""
     come(tg)
     scritte = [{"comune": c, "giorno": g} for c, g in tappe]
@@ -1947,6 +1947,8 @@ def _viaggio(tg, tappe, cent=3, d=None, tappe_firmate=None, scade=None,
     d = d or "viaggio-" + os.urandom(8).hex()
     tags = [["d", d]]
     tags += [["tappa", c, g] for c, g in (tappe_firmate or letto)]
+    if fisso_firmato is not None:
+        tags.append(["fisso_cent", str(fisso_firmato)])
     tags += [["cent_km", str(cent)],
              ["expiration", str(scade if scade is not None
                                 else SRV.brum_viaggio_scade(letto[-1][1]))]]
@@ -2487,13 +2489,80 @@ def strade_mappa():
                 "Venezia", "Treviso", "Udine", "Trieste", "Bologna"])))))
 
 
+def fisso_a_pacco():
+    """Il fisso a pacco di Luca (15 dic 2026)"""
+    # il minimo: fisso + km × cent/km, coi tre modi
+    cambio = 100_000.0          # 1 € = 1.000 sats
+    prova("solo km, solo fisso, tutti e due, niente",
+          (3_000, 2_000, 5_000, 0),
+          (SRV.brum_minimo_sats(100, 3, cambio),
+           SRV.brum_minimo_sats(100, 0, cambio, 200),
+           SRV.brum_minimo_sats(100, 3, cambio, 200),
+           SRV.brum_minimo_sats(100, 0, cambio, 0)))
+    prova("senza cambio il minimo non si legge (0), col fisso pure", 0,
+          SRV.brum_minimo_sats(100, 3, 0, 200))
+    _nuovo_driver(325, "Zeno")
+    come(325)
+    da_c, a_c = SRV.comune_da_zona("Rovereto"), SRV.comune_da_zona("Trento")
+
+    def corpo(fisso_mandato, fisso_firmato):
+        tags = [["d", f"{da_c}>{a_c}"], ["da", da_c], ["a", a_c],
+                ["cent_km", "0"]]
+        if fisso_firmato is not None:
+            tags.append(["fisso_cent", str(fisso_firmato)])
+        return {"da": "Rovereto", "a": "Trento", "misura": "medio",
+                "centesimi_km": 0, "fisso_cent": fisso_mandato,
+                "evento": firma(325, SRV.KIND_BRUM_TRATTA, tags)}
+    prova("un fisso diverso da quello firmato: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None, corpo=corpo(200, 150))[0])
+    prova("un fisso mandato ma non firmato: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None, corpo=corpo(200, None))[0])
+    prova("un fisso firmato ma non mandato: no", 400,
+          rifiuto(SRV.brum_nuova_tratta, None, corpo=corpo(0, 200))[0])
+    prova("fuori passo (0,30 €) o oltre 20 €: no", (400, 400),
+          (rifiuto(SRV.brum_nuova_tratta, None, corpo=corpo(30, 30))[0],
+           rifiuto(SRV.brum_nuova_tratta, None, corpo=corpo(2050, 2050))[0]))
+    t = esegui(SRV.brum_nuova_tratta, None, corpo=corpo(200, 200))["tratta"]
+    prova("solo fisso: 2 € a pacco, 0 al km, nella pagina del driver",
+          (200, 0), (t["fisso_cent"], t["centesimi_km"]))
+    riga = tutte("SELECT fisso_cent FROM brum_tratte WHERE id=?", t["id"])
+    prova("...e nella riga della ricerca", 200, riga[0]["fisso_cent"])
+    # il viaggio: il fisso su ogni coppia di città
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        325, [("Verona", _giorno(2)), ("Mantova", _giorno(2)),
+              ("Cremona", _giorno(3))], cent=2, fisso_cent=250,
+        fisso_firmato=250))
+    righe = tutte("SELECT fisso_cent FROM brum_tratte WHERE viaggio_id=?",
+                  v["viaggio"]["id"])
+    prova("il viaggio porta il fisso, e ogni sua coppia di città pure",
+          (250, [250, 250, 250]),
+          (v["viaggio"]["fisso_cent"], [r["fisso_cent"] for r in righe]))
+    prova("il viaggio con un fisso non firmato: no", 400, rifiuto(
+        SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+            325, [("Padova", _giorno(2)), ("Rovigo", _giorno(2))],
+            fisso_cent=100))[0])
+    # nella ricerca della strada il minimo conta il fisso (cambio fermo
+    # a 1 € = 1.000 sats, rimesso com'era alla fine)
+    vero = SRV.cambio_noto_ora
+    SRV.cambio_noto_ora = lambda valuta="eur": cambio
+    try:
+        con = SRV.db()
+        vive = SRV._brum_tratte_vive(con, "medio", 0, set())
+        con.close()
+    finally:
+        SRV.cambio_noto_ora = vero
+    mia = [x for x in vive if x["id"] == t["id"]]
+    prova("nella strada il minimo della tratta solo fisso è il suo fisso",
+          2_000, mia[0]["minimo_sats"] if mia else None)
+
 def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
     for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
-              viaggio_lungo, strade_mappa):
+              viaggio_lungo, strade_mappa,
+              fisso_a_pacco):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

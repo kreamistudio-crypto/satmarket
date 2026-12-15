@@ -1936,3 +1936,9 @@ frase: Sulla mappa del mercatino adesso ci sono due schede: «📍 Punti», la m
 dove: Esplora → il tondo della mappa 🗺️ → «🛣 Strade».
 leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
 pubblico: sì
+
+## 2026-12-15 · brum-fisso-a-pacco
+frase: Chi fa il driver di ₿rum ₿rum adesso può chiedere anche un fisso per ogni pacco, da 0 a 20 €, oltre al minimo al km: copre le soste per uscire dalla strada, ritirare e consegnare. Con 2 € fissi e 3 centesimi al km, 100 km fanno almeno 5 €.
+dove: Profilo → «🚗 ₿rum ₿rum» → «➕ Aggiungi una tratta o un viaggio» → «Fisso per ogni pacco».
+leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
+pubblico: sì

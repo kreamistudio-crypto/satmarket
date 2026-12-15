@@ -9835,7 +9835,10 @@ def _brum_prepara(con):
                      # giorno di ritiro e di consegna (YYYY-MM-DD, Roma)
                      ("brum_tratte", "viaggio_id INTEGER DEFAULT 0"),
                      ("brum_tratte", "giorno_da TEXT DEFAULT ''"),
-                     ("brum_tratte", "giorno_a TEXT DEFAULT ''")):
+                     ("brum_tratte", "giorno_a TEXT DEFAULT ''"),
+                     # (15 dic 2026, idea di Luca) il FISSO A PACCO del
+                     # driver, in centesimi di euro, oltre al minimo al km
+                     ("brum_tratte", "fisso_cent INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tab} ADD COLUMN {col}")
         except sqlite3.OperationalError:
@@ -9849,6 +9852,11 @@ def _brum_prepara(con):
         centesimi_km INTEGER DEFAULT 3, attivo INTEGER DEFAULT 1,
         evento TEXT DEFAULT '', creato INTEGER DEFAULT 0,
         aggiornato INTEGER DEFAULT 0)""")
+    try:
+        con.execute("ALTER TABLE brum_viaggi ADD COLUMN fisso_cent "
+                    "INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     con.commit()
 
 
@@ -177105,6 +177113,40 @@ BRUM_COSTO_SALTO_KM = 25      # un passaggio di mano «pesa» come 25 km
 # euro; questo e' il valore che la pagina propone. Tetto 100 (1 € al km).
 BRUM_CENTESIMI_KM = 3
 BRUM_CENTESIMI_KM_MAX = 100
+# IL FISSO A PACCO (15 dic 2026, idea di Luca via Andrea: «le soste e
+# uscire dall'autostrada per ritirare o consegnare costano tempo e
+# qualche km aggiuntivo»; piano e testi approvati 13:10 Roma). Ogni
+# driver puo' chiedere, oltre al minimo al km, un fisso per ogni pacco
+# che prende e lascia: il suo minimo diventa fisso + km × cent/km. Solo
+# km (fisso 0, di serie), solo fisso (cent/km 0) o tutti e due. In
+# centesimi, a passi di 50, da 0 a 20 €. Firmato nella tratta (tag
+# `fisso_cent`, solo se c'e'), come il minimo al km.
+BRUM_FISSO_CENT_MAX = 2000
+BRUM_FISSO_CENT_PASSO = 50
+
+
+def brum_fisso_letto(d) -> int:
+    """Il fisso a pacco mandato dal telefono, in centesimi: 0 se manca;
+    fuori misura o fuori passo = 400 (il telefono non lo manda mai)."""
+    try:
+        f = int((d or {}).get("fisso_cent") or 0)
+    except (TypeError, ValueError):
+        f = -1
+    if not 0 <= f <= BRUM_FISSO_CENT_MAX or f % BRUM_FISSO_CENT_PASSO:
+        raise HTTPException(400, "Operazione non permessa")
+    return f
+
+
+def brum_fisso_firmato(ev) -> int:
+    """PURA: il fisso scritto nella firma (tag `fisso_cent`), 0 se non
+    c'e', -1 se storto. Deve essere uguale a quello mandato: sul relay
+    chi legge vede quel che il driver chiede davvero."""
+    tags = ev.get("tags") if isinstance(ev, dict) else None
+    for t in tags if isinstance(tags, list) else []:
+        if isinstance(t, list) and len(t) >= 2 and t[0] == "fisso_cent":
+            v = str(t[1])
+            return int(v) if v.isdigit() and len(v) <= 6 else -1
+    return 0
 BRUM_MINUTI_CODICE = 30       # quanto vale il codice di un passaggio
 BRUM_MINUTI_CAUZIONE = 30     # quanto vale la fattura della cauzione
 BRUM_MINUTI_SFIDA = 15        # quanto vale il codice del ritiro
@@ -177502,6 +177544,7 @@ def _brum_tratta_vista(t) -> dict:
             "km": round(t["km"] or 0), "giorni": [g for g in (t["giorni"] or "").split(",") if g],
             "misura": t["misura"], "cauzione_max_sats": t["cauzione_max_sats"] or 0,
             "centesimi_km": t["centesimi_km"],
+            "fisso_cent": t["fisso_cent"] or 0,
             "attiva": bool(t["attiva"])}
 
 
@@ -177572,7 +177615,7 @@ def _brum_tratte_vive(con, misura: str, valore: int, esclusi: set,
             continue
         t = dict(t)
         t["minimo_sats"] = brum_minimo_sats(t["km"], t.get("centesimi_km"),
-                                            cambio)
+                                            cambio, t.get("fisso_cent"))
         vive.append(t)
     return vive
 
@@ -177682,19 +177725,22 @@ def brum_viaggio_scade(ultimo: str) -> int:
     return brum_mezzanotte((g + timedelta(days=1)).isoformat()) if g else 0
 
 
-def brum_minimo_sats(km, centesimi, cambio_eur: float) -> int:
+def brum_minimo_sats(km, centesimi, cambio_eur: float, fisso_cent=0) -> int:
     """PURA: il minimo di un driver per la sua tratta, in sats, dal suo
-    minimo in centesimi al km e dal cambio. Senza un cambio noto il
+    minimo in centesimi al km, dal suo FISSO a pacco in centesimi (15 dic
+    2026) e dal cambio: fisso + km × cent/km. Senza un cambio noto il
     minimo non si puo' leggere e vale 0: la strada si cerca lo stesso, e
     il driver vede la sua parte in sats nella proposta prima di dire sì."""
     try:
         cent = max(0, int(centesimi or 0))
+        fisso = max(0, int(fisso_cent or 0))
         cambio_eur = float(cambio_eur or 0)
     except (TypeError, ValueError):
         return 0
-    if cambio_eur <= 0 or not cent:
+    if cambio_eur <= 0 or not (cent or fisso):
         return 0
-    return math.ceil(max(0.0, float(km or 0)) * cent * 1_000_000 / cambio_eur)
+    return math.ceil((max(0.0, float(km or 0)) * cent + fisso)
+                     * 1_000_000 / cambio_eur)
 
 
 def _brum_titolare(con, punto) -> int:
@@ -179014,6 +179060,7 @@ def _brum_viaggio_vista(v) -> dict:
             "giorni": brum_giorni_viaggio(tappe[0][1], tappe[-1][1])
             if tappe else "",
             "misura": v["misura"], "centesimi_km": v["centesimi_km"],
+            "fisso_cent": v["fisso_cent"] or 0,
             "cauzione_max_sats": v["cauzione_max_sats"] or 0}
 
 
@@ -179050,6 +179097,7 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
     if not 0 <= cent <= BRUM_CENTESIMI_KM_MAX:
         raise HTTPException(400, f"Il minimo al km va da 0 a "
                                  f"{BRUM_CENTESIMI_KM_MAX} centesimi")
+    fisso = brum_fisso_letto(d)
     con = _brum_db()
     try:
         g = brum_guida(con, user["id"])
@@ -179081,6 +179129,7 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
         scade = brum_viaggio_scade(tappe[-1][1])
         attesi = {"d": vd, "cent_km": str(cent), "expiration": str(scade)}
         if firmate != [list(t) for t in tappe] or \
+                brum_fisso_firmato(ev) != fisso or \
                 not brum_evento_buono(ev, pub, KIND_BRUM_TRATTA, attesi):
             raise HTTPException(400, "La firma del viaggio non torna: riprova")
         if con.execute("SELECT 1 FROM brum_viaggi WHERE d=?",
@@ -179089,12 +179138,12 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
         adesso = int(time.time())
         cur = con.execute(
             "INSERT INTO brum_viaggi(tg_id, d, tappe, ultimo_giorno, misura, "
-            "cauzione_max_sats, centesimi_km, attivo, evento, creato, "
-            "aggiornato) VALUES(?,?,?,?,?,?,?,1,?,?,?)",
+            "cauzione_max_sats, centesimi_km, fisso_cent, attivo, evento, "
+            "creato, aggiornato) VALUES(?,?,?,?,?,?,?,?,1,?,?,?)",
             (user["id"], vd, json.dumps([list(t) for t in tappe],
                                         ensure_ascii=False),
-             tappe[-1][1], misura, cauz, cent, _brum_compatto(ev), adesso,
-             adesso))
+             tappe[-1][1], misura, cauz, cent, fisso, _brum_compatto(ev),
+             adesso, adesso))
         vid = cur.lastrowid
         coord = [coordinate_da_zona(c) for c, _ in tappe]
         for i in range(len(tappe)):
@@ -179106,11 +179155,12 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
                 con.execute(
                     "INSERT INTO brum_tratte(tg_id, da_comune, a_comune, "
                     "da_lat, da_lon, a_lat, a_lon, km, giorni, misura, "
-                    "cauzione_max_sats, centesimi_km, attiva, evento, "
-                    "viaggio_id, giorno_da, giorno_a, creato, aggiornato) "
-                    "VALUES(?,?,?,?,?,?,?,?,'',?,?,?,1,'',?,?,?,?,?)",
+                    "cauzione_max_sats, centesimi_km, fisso_cent, attiva, "
+                    "evento, viaggio_id, giorno_da, giorno_a, creato, "
+                    "aggiornato) "
+                    "VALUES(?,?,?,?,?,?,?,?,'',?,?,?,?,1,'',?,?,?,?,?)",
                     (user["id"], tappe[i][0], tappe[j][0], dlat, dlon, alat,
-                     alon, km, misura, cauz, cent, vid, tappe[i][1],
+                     alon, km, misura, cauz, cent, fisso, vid, tappe[i][1],
                      tappe[j][1], adesso, adesso))
         con.commit()
         v = con.execute("SELECT * FROM brum_viaggi WHERE id=?",
@@ -179176,6 +179226,7 @@ async def brum_nuova_tratta(req: Request, x_tg_init_data: str = Header(""),
     if not 0 <= cent <= BRUM_CENTESIMI_KM_MAX:
         raise HTTPException(400, f"Il minimo al km va da 0 a "
                                  f"{BRUM_CENTESIMI_KM_MAX} centesimi")
+    fisso = brum_fisso_letto(d)
     con = _brum_db()
     try:
         g = brum_guida(con, user["id"])
@@ -179193,7 +179244,8 @@ async def brum_nuova_tratta(req: Request, x_tg_init_data: str = Header(""),
         # il minimo sta DENTRO la firma: sul relay chiunque legge quanto
         # chiede quel driver, come la fee di un canale Lightning
         attesi = {"d": f"{da}>{a}", "da": da, "a": a, "cent_km": str(cent)}
-        if not brum_evento_buono(ev, pub, KIND_BRUM_TRATTA, attesi):
+        if brum_fisso_firmato(ev) != fisso or \
+                not brum_evento_buono(ev, pub, KIND_BRUM_TRATTA, attesi):
             raise HTTPException(400, "La firma della tratta non torna: riprova")
         dlat, dlon = coordinate_da_zona(da)
         alat, alon = coordinate_da_zona(a)
@@ -179206,10 +179258,10 @@ async def brum_nuova_tratta(req: Request, x_tg_init_data: str = Header(""),
         cur = con.execute(
             "INSERT INTO brum_tratte(tg_id, da_comune, a_comune, da_lat, "
             "da_lon, a_lat, a_lon, km, giorni, misura, cauzione_max_sats, "
-            "centesimi_km, attiva, evento, creato, aggiornato) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)",
+            "centesimi_km, fisso_cent, attiva, evento, creato, aggiornato) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?,?)",
             (user["id"], da, a, dlat, dlon, alat, alon, km, ",".join(giorni),
-             misura, cauz, cent, _brum_compatto(ev), adesso, adesso))
+             misura, cauz, cent, fisso, _brum_compatto(ev), adesso, adesso))
         con.commit()
         t = con.execute("SELECT * FROM brum_tratte WHERE id=?",
                         (cur.lastrowid,)).fetchone()

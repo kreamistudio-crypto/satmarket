@@ -102842,3 +102842,26 @@ promozione i giri fantasma entrano nel registro come tornati, con la loro ora ve
 sulla pagina; controprove rosse: chiusura del giro tolta (3 rosse), tasso coi ritorni (2 rosse).
 Collaudi `collaudo_statistiche_p2p`, `collaudo_dispute_cruscotto`, `collaudo_dispute_p2p` verdi nel
 venv senza coincurve.
+
+## ₿rum ₿rum: il fisso a pacco (15 dic 2026)
+
+Idea di Luca, via Andrea: un driver che fa un giro lungo vuole un fisso
+per ogni pacco, indipendente dai km, perché la sosta (uscire dalla
+strada, ritirare, consegnare) costa uguale su 5 o su 200 km. Piano e 5
+testi approvati da Andrea («si», 13:10 Roma). DECISO: campo «Fisso per
+ogni pacco» nel modulo (tratta e viaggio), 0-20 € a passi di 0,50 col −/+,
+di serie 0; il minimo diventa fisso + km × cent/km (`brum_minimo_sats`
+col quarto argomento), così la Dijkstra col budget e la divisione
+minimo + resto per km non cambiano. Il fisso è FIRMATO (tag
+`fisso_cent`, solo se > 0, come `cent_km`): mandato e firmato devono
+essere uguali, sennò 400; il viaggio lo copia su ogni coppia di città.
+«🙋 Lo porto io» resta a cent/km (è un pacco solo, il prezzo lo vede già).
+Nella riga della tratta il chip «+ 2,00 € a pacco». La nota sotto i campi
+cambia coi tre casi (solo km / solo fisso / tutti e due). SCARTATO: un
+fisso per tappa del viaggio (troppe caselle); un fisso senza tetto (un
+driver da 100 € a pacco non lo prende nessuno, e falsa la ricerca).
+PROVATO: collaudo_brum_brum sezione `fisso_a_pacco` 11/0, con due
+controprove rosse (fisso ignorato nel minimo: 2 rosse; firma non
+guardata: 4 rosse); schermate del modulo e della tratta in Chromium
+(/mnt/project-files/spedizioni-nostr/fisso/). Mai provato dal vivo.
+

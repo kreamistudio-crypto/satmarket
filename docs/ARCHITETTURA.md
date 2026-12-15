@@ -41888,6 +41888,10 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   `_brum_tratte_vive` ci aggiunge `minimo_sats` col cambio noto, la
   strada si cerca con `budget` = i sats della spedizione rimasti, e le
   parti sono minimo + resto per km (`brum_dividi_premio(..., minimi)`).
+  IL FISSO A PACCO (15 dic 2026): `fisso_cent` su tratte e viaggi (0-20 €
+  a passi di 0,50, tag `fisso_cent` firmato solo se > 0; mandato e firmato
+  devono coincidere), e il minimo diventa fisso + km × cent/km in
+  `brum_minimo_sats`. Le tratte nate da «Lo porto io» restano a cent/km.
 · GESTI: /api/brum/stato, /chiave, /comuni, /tratte (+ /togli),
   /salti/{id}/accetta|cauzione|rifiuta, /pacchi/{codice}/consegno|sfida,
   /ricevo, /ritiro; per l'ordine GET /api/orders/{id}/brum, POST
