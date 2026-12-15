@@ -149378,6 +149378,16 @@ def prove_effetti_ridotti():
            "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1, "tastieraSegue": 2,
            "szTaglioFoto": 1, "giraAutoBrum": 1},
           dict(chi))
+    # la macchinina delle strade di ₿rum ₿rum (15 dic 2026, revisione):
+    # il giro a 60 fps si ferma fuori dalla vista del mercatino e `go`
+    # lo riaccende al ritorno (batteria)
+    _gab = pezzo_js(mini, "function giraAutoBrum(){", "\n}\n")
+    _go = pezzo_js(mini, "function go(view){", "\n}\n")
+    prova("la macchinina si ferma fuori dal mercatino, e go la riaccende",
+          [True, True],
+          ["if (!g.closest('.view')?.classList.contains('active')) return;"
+           in _gab,
+           "if (typeof giraAutoBrum === 'function') giraAutoBrum();" in _go])
 
     # --- 5) PRIMA DEL PRIMO PAINT, E DOPO /me -----------------------
     testa = mini[i_fine:mini.index("<body")]

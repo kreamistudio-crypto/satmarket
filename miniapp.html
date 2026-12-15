@@ -32244,6 +32244,10 @@ function go(view){
   /* ...e il video della descrizione solo nella scheda (14 dic 2026):
      uscendo, l'iframe se ne va e il riquadro torna il bottone */
   if (view !== 'dettaglio' && typeof spegniVideoDescrizione === 'function') spegniVideoDescrizione();
+  /* ...e la macchinina delle strade di ₿rum ₿rum gira solo sul mercatino
+     (15 dic 2026): fuori dalla sua vista il giro si ferma da solo, qui
+     riparte tornando (senza la mappa delle strade aperta non fa niente) */
+  if (typeof giraAutoBrum === 'function') giraAutoBrum();
   if ((view === 'stradina') !== temaStradina && typeof applicaTema === 'function') {
     temaStradina = view === 'stradina';
     applicaTema();
@@ -154634,6 +154638,9 @@ function giraAutoBrum(){
   const passo = adesso => {
     const g = el('mercMappaAuto'), s = stradeMappaBrum()[brumStradaScelta];
     if (!g || !s || mercMappaModo !== 'strade') return;      // mappa chiusa o scheda cambiata: si ferma
+    /* fuori dal mercatino (un'altra pagina) si ferma anche: niente giro
+       a vuoto che consuma la batteria; `go` la riaccende al ritorno */
+    if (!g.closest('.view')?.classList.contains('active')) return;
     const t = effettiRidotti() ? (s.tipo === 'viaggio' ? 10 : 4) : (adesso - t0) / 1000;
     const q = puntoAutoBrum(s, t);
     g.setAttribute('transform', 'translate(' + q.x.toFixed(1) + ' ' + q.y.toFixed(1) + ')');

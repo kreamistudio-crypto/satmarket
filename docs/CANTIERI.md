@@ -102879,3 +102879,14 @@ adesso» solo quando il rimborso è intero, cioè quello che le sue parole prome
 parziale si ferma come prima e la pagina rilegge. PROVATO: collaudo_prenotazioni_bnb 211/0 (l'annullo
 intero della sezione 7 passa dalla pagina di ieri), controprove rosse: guardia tolta (il 409 torna),
 chiave mancante accettata anche sul parziale (2 rosse nella sezione 19).
+
+Ritocco della revisione (15 dic 2026, sulle strade della mappa): con la
+scheda «🛣 Strade» aperta, il giro della macchinina (`giraAutoBrum`, 60
+fps) continuava anche cambiando pagina, perché la mappa resta nel DOM
+sotto `display:none`. Ora il giro si ferma quando la vista che la
+contiene non è più attiva, e `go` lo riaccende tornando (senza la scheda
+Strade aperta non fa niente). Scartato leggere `getClientRects` a ogni
+fotogramma: forza un layout per ogni passo. PROVATO: in Chromium la
+macchinina gira sul mercatino, sta ferma sul Profilo, riparte tornando;
+controprova sul codice di prima (ferma = no); prova in
+`prove_effetti_ridotti` con la sua controprova rossa.
