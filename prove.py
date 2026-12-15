@@ -66791,14 +66791,17 @@ def prove_link_dentro_telegram():
     # conferma» del salvadanaio on-chain (il bot non firma: apre l'app)
     # (14 dic 2026, condividi con la foto) il decimo: «Apri <sezione>» sotto
     # la foto che la Mini App manda in chat (`condividi_sezione_foto`)
-    prova("la traduzione ha DIECI chiamanti: il bottone del ramo Telegram, lo "
-          "stesso bottone nel gruppo degli admin (12 ott 2026), il link di testo "
-          "dell'avviso dei nuovi ordini, il link di ogni suo ordine, il bottone di "
-          "«chiedi al venditore», quello sotto lo screenshot dell'assistenza, "
-          "quello del conto alla rovescia, «🐷 Versa ora» del salvadanaio, «Ho "
-          "ricevuto gli euro: apri e conferma» del salvadanaio on-chain e "
-          "«Apri» sotto la foto di una sezione",
-          [10, True, True, True, True, True, True],
+    # (15 dic 2026, avvisi-salvadanaio) il nono e' uscito: «Ho ricevuto gli
+    # euro: apri e conferma» viaggia adesso con `notifica`, e la traduzione
+    # gliela fa il ramo Telegram (il primo della lista)
+    prova("la traduzione ha NOVE chiamanti: il bottone del ramo Telegram (che "
+          "dal 15 dic 2026 traduce anche «Ho ricevuto gli euro: apri e conferma» "
+          "del salvadanaio on-chain), lo stesso bottone nel gruppo degli admin "
+          "(12 ott 2026), il link di testo dell'avviso dei nuovi ordini, il link "
+          "di ogni suo ordine, il bottone di «chiedi al venditore», quello sotto "
+          "lo screenshot dell'assistenza, quello del conto alla rovescia, «🐷 "
+          "Versa ora» del salvadanaio e «Apri» sotto la foto di una sezione",
+          [9, True, True, True, True, True, True],
           [codice(src).count("_link_dentro_telegram(") - 1,
            '"url": _link_dentro_telegram(bottone[1])' in pezzo("_conto_scrivi_p2p"),
            'return _link_dentro_telegram(f"{URL_PUBBLICO}/p2p?ordine={oid}")'
@@ -213770,6 +213773,39 @@ def _offerte_quiete(src, mini):
            "*([bottone_tg] if bottone_tg else [])" in nt and nt.count("bottone_tg") == 3,
            '{"text": b[0], "callback_data": b[1][3:]} if b[1].startswith("cb:")' in mt,
            'if dentro_telegram or not b[1].startswith("cb:")' in mt])
+    # --- (15 dic 2026, avvisi-salvadanaio) il ripiego «fuori:…» dei tasti del bot ---
+    FU = ("Ho ricevuto gli euro: apri e conferma", "fuori:https://x/?sbaratto=1")
+    SD = ("Ho ricevuto gli euro", "cb:sd:ok:1")
+    prova("FUORI DAL BOT, «fuori:…»: sulle altre strade il link perde il prefisso e "
+          "prende il posto dei tasti del bot; da solo resta un link; niente non cambia",
+          [[("Ho ricevuto gli euro: apri e conferma", "https://x/?sbaratto=1")],
+           ("Ho ricevuto gli euro: apri e conferma", "https://x/?sbaratto=1"), [LK]],
+          [S([SD, TB, FU]), S(FU), S([LK])])
+    _sr = pezzo("_senza_tasti_bot").replace("    return fuori(bottone)",
+                                            "    return bottone", 1)
+    _ar = dict(amb)
+    exec(_sr, _ar)
+    prova("controprova: senza il ripiego il prefisso «fuori:» arriverebbe al DM "
+          "e al telefono come indirizzo", True,
+          _sr != pezzo("_senza_tasti_bot")
+          and _ar["_senza_tasti_bot"](FU)[1].startswith("fuori:"))
+    stampe = []
+    amb_mt = {"MODALITA_COLLAUDO": True, "_bottoni_avviso": amb.get("_bottoni_avviso"),
+              "_link_dentro_telegram": lambda u: u, "print": lambda *a, **k: stampe.append(a[0])}
+    if amb_mt["_bottoni_avviso"] is None:
+        exec(pezzo("_bottoni_avviso"), amb_mt)
+    _mt = "async " + pezzo("_manda_telegram")
+    exec(_mt, amb_mt)
+    _aio.run(amb_mt["_manda_telegram"](5, "ciao", [SD, TB, FU]))
+    _mt_r = _mt.replace('                if not b[1].startswith("fuori:")]\n', "]\n", 1)
+    amb_mr = dict(amb_mt)
+    exec(_mt_r, amb_mr)
+    _aio.run(amb_mr["_manda_telegram"](5, "ciao", [SD, TB, FU]))
+    prova("...nella chat del bot il «fuori:…» non arriva: restano i due tasti; "
+          "controprova: senza la riga che lo scarta, ci sarebbe anche lui",
+          [True, False, True, True],
+          [_mt_r != _mt, "apri e conferma" in stampe[0],
+           "«Ho ricevuto gli euro» → cb:sd:ok:1" in stampe[0], "apri e conferma" in stampe[1]])
     # --- il tocco sul tasto ---
     cb = "async " + pezzo("callback_offerte_p2p")
     chiamate = []
@@ -238901,6 +238937,8 @@ def prove_salvadanaio():
         b.uscite, b.esiti = [], []           # le chiamate all'uscita; gli esiti a venire
         b.verita, b.chiesti = {}, []         # hash -> verdetto; gli hash chiesti
         b.bot, b.avvisi, b.admin, b.incassati = [], [], [], []
+        # (15 dic 2026, avvisi-salvadanaio) gli avvisi coi loro tasti
+        b.tasti = []
         b.chi = [VEND]
         b.cambio = [CAMBIO]
         b.fee = [FEE]
@@ -238959,6 +238997,7 @@ def prove_salvadanaio():
 
         async def notifica(tg, testo, bottone=None):
             b.avvisi.append((tg, testo))
+            b.tasti.append((tg, testo, bottone))
 
         async def notifica_admin(testo, **k):
             b.admin.append((testo, k))
@@ -239033,6 +239072,7 @@ def prove_salvadanaio():
             "_testo_via_euro": lambda momento, dettaglio, **k: "via-euro:" + momento,
             "_bottone_via_euro": lambda oid: ("apri", oid),
             "_saldo_cassaforte": _saldo_cassaforte, "_chiavi_cassaforte": lambda n: n,
+            "URL_PUBBLICO": "https://barattolo.test",
             "print": lambda *a, **k: None,
         }
         avvisi_ordine_nudi(amb)
@@ -239328,14 +239368,37 @@ def prove_salvadanaio():
           amb["salvadanaio_ferma_annullo"](b.con, 7))
     b.come(COMP, amb["salvadanaio_inviato"], 7, "", "")
     b.come(COMP, amb["salvadanaio_inviato"], 7, "", "")
+    arrivi = [a for a in b.tasti if a[1].startswith("💶 Ti arrivano")]
     prova("«Ho inviato gli euro»: chi vende i sats riceve UNA volta il messaggio "
-          "approvato, coi due tasti",
+          "approvato, DAL GIRO DEGLI AVVISI (15 dic 2026: era un bot_api diretto, "
+          "e a chi vende con Nostr non arrivava): i due tasti del bot e, per le "
+          "altre strade, il link al salvadanaio",
           [1, VEND, "💶 Ti arrivano 104 € con bonifico istantaneo da chi compra con "
            "$₿aratto. Quando li vedi sul conto, tocca «Ho ricevuto gli euro».",
-           [("Ho ricevuto gli euro", "sd:ok:1"), ("Non li vedo", "sd:no:1")]],
-          [len(b.bot), b.bot[0][1]["chat_id"], b.bot[0][1]["text"],
-           [(t["text"], t["callback_data"])
-            for t in b.bot[0][1]["reply_markup"]["inline_keyboard"][0]]])
+           [("Ho ricevuto gli euro", "cb:sd:ok:1"), ("Non li vedo", "cb:sd:no:1"),
+            ("Ho ricevuto gli euro: apri e conferma",
+             "fuori:https://barattolo.test/?sbaratto=1")], 0],
+          [len(arrivi), arrivi[0][0] if arrivi else None, arrivi[0][1] if arrivi else None,
+           arrivi[0][2] if arrivi else None, len(b.bot)])
+    # la controprova: lo stesso avviso col bot_api diretto di prima
+    _av = "async " + pezzo("_avvisa_arrivo_salvadanaio")
+    _rotto = _av.replace("await notifica(int(imp[\"venditore_tg\"]),",
+                         "await _diretto(int(imp[\"venditore_tg\"]),", 1)
+
+    async def _diretto(tg, testo, tasti=None):
+        b.bot.append(("sendMessage", {"chat_id": tg, "text": testo}))
+    _amb_r = dict(amb, _diretto=_diretto)
+    exec(_rotto, _amb_r)
+    _prima = len(b.tasti)
+    gira(_amb_r["_avvisa_arrivo_salvadanaio"](1))
+    _rotto_conta = len(b.tasti) - _prima
+    gira(amb["_avvisa_arrivo_salvadanaio"](1))
+    prova("controprova: col bot_api diretto di prima il giro degli avvisi non lo "
+          "vede (e chi vende con Nostr resta senza); col giro si'",
+          [True, 0, 1], [_rotto != _av, _rotto_conta, len(b.tasti) - _prima])
+    del b.tasti[_prima:]
+    del b.avvisi[len(b.avvisi) - 1:]
+    b.bot.pop()
     prova("...da li' l'ordine non si annulla piu' da solo, e i sats non tornano",
           [True, False, 98_100],
           [amb["salvadanaio_ferma_annullo"](b.con, 7),
@@ -239378,11 +239441,13 @@ def prove_salvadanaio():
     # i promemoria e il giorno dei moderatori
     b.ordine(9, deposito=50_000)
     b.come(COMP, amb["salvadanaio_inviato"], 9, "", "")
-    quanti = [len(b.bot)]
+    def _arrivi():
+        return sum(1 for a in b.tasti if a[0] == VEND and "Ti arrivano" in a[1])
+    quanti = [_arrivi()]
     for passo in (599, 2, 100, 6500, 79_198, 2):
         b.ora[0] += passo
         b.giro()
-        quanti.append(len(b.bot))
+        quanti.append(_arrivi())
     base = quanti[0]
     prova("i promemoria a chi vende: uno dopo 10 minuti, uno dopo 2 ore, mai doppi",
           [0, 1, 1, 2, 2, 2], [q - base for q in quanti[1:]])
@@ -240867,9 +240932,11 @@ console.log(JSON.stringify(r));
           ["USDT", True], [imp["fiat"], imp["recapito"] == rec])
     no_vuoto = u.come(COMP, a["salvadanaio_inviato"], 2, {}, "", "")
     no_rete = u.come(COMP, a["salvadanaio_inviato"], 2, {"txid": "0x" + txt}, "", "")
-    u.bot.clear()
+    u.tasti.clear()
     si = u.come(COMP, a["salvadanaio_inviato"], 2, {"txid": txt}, "", "")
-    msg = u.bot[-1][1] if u.bot else {}
+    # (15 dic 2026) l'avviso passa dal giro degli avvisi, coi suoi tasti
+    msg = ({"text": u.tasti[-1][1], "reply_markup": {"inline_keyboard": [[
+        {"text": t[0]} for t in u.tasti[-1][2]]]}} if u.tasti else {})
     prova("«Ho inviato gli USDT»: senza id o con l'id di un'altra rete no; con "
           "l'id buono l'acquisto passa a 'inviato' e l'id resta scritto",
           [400, 400, "inviato", txt],
@@ -241236,7 +241303,7 @@ console.log(JSON.stringify(r));
         r["altro"] = x.come(TERZO, a["salvadanaio_inviato"], 76, {}, "", "", 2)
         x.come(COMP, a["salvadanaio_inviato"], 76, {}, "", "", 2)
         r["dopo_2"] = [x.imp(i1)["stato"], x.imp(i2)["stato"],
-                       [m[1]["chat_id"] for m in x.bot if m[0] == "sendMessage"]]
+                       [m[0] for m in x.tasti if "Ti arrivano" in m[1]]]
         x.come(COMP, a["salvadanaio_inviato"], 76, {}, "", "")
         x.tocco(TERZO, f"ok:{i1}")              # il tasto dell'altro: niente
         x.tocco(VEND, f"ok:{i1}")
@@ -243271,6 +243338,8 @@ def prove_salvadanaio_onchain():
             def close(self):
                 pass
         b.bot, b.avvisi, b.admin = [], [], []
+        # (15 dic 2026, avvisi-salvadanaio) gli avvisi coi loro tasti
+        b.tasti = []
         b.chi = [VEND]
         # LA MEMPOOL DI CARTONE: le monete per indirizzo, le transazioni
         # viste; ogni trasmissione si controlla firma per firma (10 dic
@@ -243372,6 +243441,7 @@ def prove_salvadanaio_onchain():
 
         async def notifica(tg, testo, bottone=None):
             b.avvisi.append((tg, testo))
+            b.tasti.append((tg, testo, bottone))
 
         async def notifica_admin(testo="", **k):
             b.admin.append((testo, k))
@@ -243960,9 +244030,11 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           [409, True], [no4[0], r4.get("ok")])
     i4 = r4.get("impegno")
     senza = b4.come(COMP, a4["salvadanaio_oc_inviato"], i4, {}, "", "")
-    b4.bot.clear()
+    b4.tasti.clear()
     con_id = b4.come(COMP, a4["salvadanaio_oc_inviato"], i4, {"txid": "cd" * 32}, "", "")
-    m4 = b4.bot[-1][1] if b4.bot else {}
+    # (15 dic 2026) l'avviso passa dal giro degli avvisi, coi suoi tasti
+    m4 = ({"text": b4.tasti[-1][1], "reply_markup": {"inline_keyboard": [[
+        {"text": t[0]} for t in b4.tasti[-1][2]]]}} if b4.tasti else {})
     prova("...«Ho inviato gli USDT» senza id no, con l'id si'; chi vende legge USDT, "
           "la rete e l'id, e il tasto dice «Ho ricevuto gli USDT»",
           [400, "inviato", "cd" * 32, True, "Ho ricevuto gli USDT: apri e conferma"],
@@ -244000,12 +244072,14 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           ["attesa", "Luca Bianchi\nIT60X0542811101000000123456",
            b.ora[0] + amb["SALVADANAIO_INVIO_S"]], [a["stato"], a["recapito"], a["entro"]])
     b.come(COMP, amb["salvadanaio_oc_inviato"], imp, "", "")
-    tasti = b.bot[-1][1]["reply_markup"]["inline_keyboard"][0]
-    prova("«Ho inviato gli euro»: a chi vende il messaggio; il bot non firma, il primo "
-          "tasto APRE l'app (il salvadanaio), «Non li vedo» resta un tocco",
-          [VEND, "Ho ricevuto gli euro: apri e conferma", True, f"sdo:no:{imp}"],
-          [b.bot[-1][1]["chat_id"], tasti[0]["text"],
-           tasti[0].get("url", "").endswith("/?sbaratto=1"), tasti[1]["callback_data"]])
+    arrivo = b.tasti[-1]
+    prova("«Ho inviato gli euro»: a chi vende il messaggio, DAL GIRO DEGLI AVVISI "
+          "(15 dic 2026); il bot non firma, il primo tasto APRE l'app (il "
+          "salvadanaio) su ogni strada, «Non li vedo» resta un tocco del bot",
+          [VEND, True, [("Ho ricevuto gli euro: apri e conferma",
+                         "https://barattolo.prova/?sbaratto=1"),
+                        ("Non li vedo", f"cb:sdo:no:{imp}")]],
+          [arrivo[0], arrivo[1].startswith("💶 Ti arrivano"), arrivo[2]])
     b.tocco(VEND, f"ok:{imp}")
     prova("un tocco «ok» di un messaggio vecchio non muove niente: dice di firmare "
           "nell'app", [0, "inviato", True],
@@ -244116,7 +244190,8 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           amb["salvadanaio_oc_libera_ordine"](b.con, 11))
     b.ora[0] += 600 + 1
     b.giro()
-    prova("10 minuti: il promemoria a chi vende", "sendMessage", b.bot[-1][0])
+    prova("10 minuti: il promemoria a chi vende", (VEND, True),
+          (b.tasti[-1][0], "Ti arrivano" in b.tasti[-1][1]))
     b.ordine_oc(12, 20_000)
     imp12 = b.compra(12, cid)["impegno"]
     b.ora[0] += amb["SALVADANAIO_INVIO_S"] + 1
@@ -264643,6 +264718,7 @@ def prove_woo_cassa():
             "INSERT INTO connettori VALUES(7, 222, 'woo', 'https://bitcare.example');"
             "INSERT INTO connettori VALUES(8, 555, 'woo', 'https://altro.example');")
         detto = {"notifiche": [], "admin": [], "bot": [], "offerte_per": [],
+                 "tasti": [],   # (15 dic 2026) gli avvisi coi loro tasti
                  "offerte": [{"conto": 1, "fiat": "EUR", "sats_max": 10**9},
                              {"conto": 2, "fiat": "EUR", "sats_max": 10**9}],
                  "conti": {1: {"id": 1, "tg_id": 333, "premio": 2.0,
@@ -264655,6 +264731,7 @@ def prove_woo_cassa():
 
         async def notifica(tg, testo, bottone=None):
             detto["notifiche"].append((tg, testo))
+            detto["tasti"].append((tg, testo, bottone))
 
         async def notifica_admin(testo, bottone=None, argomento="", tastiera=None,
                                  urgente=None):
@@ -264686,7 +264763,7 @@ def prove_woo_cassa():
                "_fmt_sats": lambda n: f"{int(n):,}".replace(",", "."),
                "_fee_p2p_ora": lambda: 0.01, "cambio_noto_ora": lambda v="eur": 50_000.0,
                "SALVADANAIO_VENDE_GRATIS": True, "SALVADANAIO_SCONTO_PERCENTO": 0,
-               "SALVADANAIO_MARGINE": 0.0,
+               "SALVADANAIO_MARGINE": 0.0, "URL_PUBBLICO": "https://barattolo.test",
                "__file__": os.path.join(QUI, "server.py")}
         for nome in ("salvadanaio_saldo", "_salvadanaio_movimento",
                      "salvadanaio_euro_in_sats", "salvadanaio_quota",
@@ -264910,10 +264987,15 @@ def prove_woo_cassa():
     prima = tutti(con, amb)
     chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
     chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
-    arrivi = [d for m, d in detto["bot"] if d.get("chat_id") == 333]
-    prova("«Ho inviato»: chi vende i sats lo sa UNA volta, coi due tasti",
-          (1, "sw:ok:1"), (len(arrivi), arrivi[0]["reply_markup"]["inline_keyboard"][0][0]
-                           ["callback_data"] if arrivi else None))
+    arrivi = [t for t in detto["tasti"] if t[0] == 333 and "Ti arrivano" in t[1]]
+    prova("«Ho inviato»: chi vende i sats lo sa UNA volta, DAL GIRO DEGLI AVVISI "
+          "(15 dic 2026), coi due tasti del bot e il link al salvadanaio per le "
+          "altre strade",
+          (1, [("Ho ricevuto gli euro", "cb:sw:ok:1"), ("Non li vedo", "cb:sw:no:1"),
+               ("Ho ricevuto gli euro: apri e conferma",
+                "fuori:https://barattolo.test/?sbaratto=1")], []),
+          (len(arrivi), arrivi[0][2] if arrivi else None,
+           [d for m, d in detto["bot"] if d.get("chat_id") == 333]))
     tocco(amb, 555, "ok:1")
     prova("il tocco di un altro non conta", "inviato", stato(con))
     tocco(amb, 333, "ok:1")
@@ -265196,12 +265278,12 @@ def prove_woo_cassa():
     con, amb, detto = banco()
     chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
     chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
-    detto["bot"].clear()
+    detto["tasti"].clear()
     for dt in (599, 600, 7200, 86399):
         asyncio.run(amb["woo_cassa_giro"](ADESSO + dt))
     prova("dopo «Ho inviato» non si annulla da solo: due promemoria a chi vende",
-          ("inviato", 2), (stato(con), len([d for _, d in detto["bot"]
-                                            if d.get("chat_id") == 333])))
+          ("inviato", 2), (stato(con), len([t for t in detto["tasti"]
+                                            if t[0] == 333 and t[2]])))
     asyncio.run(amb["woo_cassa_giro"](ADESSO + 86400))
     asyncio.run(amb["woo_cassa_giro"](ADESSO + 90000))
     prova("...dopo un giorno decidono i moderatori, avvisati UNA volta", 1,

@@ -25383,24 +25383,36 @@ def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR",
             f"«Ho ricevuto {parola}».")
 
 
-def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> dict:
+def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> list:
+    """I tasti dell'avviso a chi vende i sats, nella forma di `notifica`
+    (15 dic 2026, cantiere avvisi-salvadanaio): nella chat del bot i due
+    tocchi di sempre, uno per riga; sulle altre strade (DM Nostr, telefono,
+    avviso in app, avvisi privati) al loro posto il link che apre il
+    salvadanaio, dove «Ho ricevuto» c'e' — la stessa etichetta del tasto
+    on-chain (10 dic 2026)."""
     parola = salvadanaio_parola(fiat)
-    return {"inline_keyboard": [[
-        {"text": f"Ho ricevuto {parola}", "callback_data": f"sd:ok:{int(imp_id)}"},
-        {"text": "Non li vedo", "callback_data": f"sd:no:{int(imp_id)}"}]]}
+    return [(f"Ho ricevuto {parola}", f"cb:sd:ok:{int(imp_id)}"),
+            ("Non li vedo", f"cb:sd:no:{int(imp_id)}"),
+            (f"Ho ricevuto {parola}: apri e conferma",
+             "fuori:" + URL_PUBBLICO + "/?sbaratto=1")]
 
 
 async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
+    """«Ti arrivano…» a chi vende i sats, e i suoi due promemoria. DAL GIRO
+    DEGLI AVVISI (15 dic 2026, cantiere avvisi-salvadanaio; era un
+    `bot_api` diretto, il punto 2 della revisione del 4 dic): chi vende con
+    un account Nostr non lo riceveva da nessuna parte, e chi aveva acceso
+    le notifiche sul telefono nemmeno. Adesso arriva dove dice il suo
+    cassetto «🔔 Avvisi», come ogni altro avviso d'ordine."""
     con = db()
     imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?", (imp_id,)).fetchone()
     con.close()
     if not imp:
         return
-    await bot_api("sendMessage", {
-        "chat_id": int(imp["venditore_tg"]),
-        "text": salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
-                                         _campo_riga(imp, "txid_usdt", "")),
-        "reply_markup": _tastiera_salvadanaio(imp_id, imp["fiat"])})
+    await notifica(int(imp["venditore_tg"]),
+                   salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
+                                            _campo_riga(imp, "txid_usdt", "")),
+                   _tastiera_salvadanaio(imp_id, imp["fiat"]))
 
 
 @app.post("/api/salvadanaio/inviato/{ordine_id}")
@@ -29871,17 +29883,28 @@ def _bottoni_avviso(bottone) -> list:
 def _senza_tasti_bot(bottone):
     """PURA: il `bottone` di un avviso senza i tasti del bot («cb:…»), per
     le strade che non sono la chat del bot di quell'account. Stessa forma
-    di prima quando non c'e' niente da togliere; None se non resta niente."""
+    di prima quando non c'e' niente da togliere; None se non resta niente.
+    IL RIPIEGO DEI TASTI DEL BOT (15 dic 2026, cantiere avvisi-salvadanaio):
+    un indirizzo «fuori:…» e' il link che PRENDE IL POSTO dei tasti del bot
+    sulle altre strade (DM, telefono, avviso in app, avvisi privati): qui
+    perde il prefisso e diventa un link come gli altri; nella chat del bot
+    non arriva mai (lo scarta `_manda_telegram`), dove bastano i tasti."""
     if not bottone:
         return bottone
+
+    def fuori(b):
+        if isinstance(b, (tuple, list)) and len(b) == 2 \
+                and str(b[1]).startswith("fuori:"):
+            return (b[0], str(b[1])[len("fuori:"):])
+        return b
     if isinstance(bottone, list):
-        resto = [b for b in bottone if not (isinstance(b, (tuple, list)) and len(b) == 2
-                                            and str(b[1]).startswith("cb:"))]
+        resto = [fuori(b) for b in bottone if not (isinstance(b, (tuple, list)) and len(b) == 2
+                                                   and str(b[1]).startswith("cb:"))]
         return resto or None
     if isinstance(bottone, (tuple, list)) and len(bottone) == 2 \
             and str(bottone[1]).startswith("cb:"):
         return None
-    return bottone
+    return fuori(bottone)
 
 
 async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None,
@@ -29953,10 +29976,13 @@ async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None,
     # bottone resta l'indirizzo del sito, come nel DM.
     # (4 dic 2026) un tasto «cb:…» e' un tocco al bot, non un link: resta
     # com'e', e solo nella chat del bot dell'account (`dentro_telegram`)
+    # (15 dic 2026) un «fuori:…» e' il ripiego dei tasti del bot per le
+    # ALTRE strade (`_senza_tasti_bot`): qui, dove i tasti ci sono, mai
     bottoni = ([(b[0], b[1] if b[1].startswith("cb:")
                  else _link_dentro_telegram(b[1]) if dentro_telegram else b[1])
                 for b in _bottoni_avviso(bottone)
-                if dentro_telegram or not b[1].startswith("cb:")]
+                if dentro_telegram or not b[1].startswith("cb:")
+                if not b[1].startswith("fuori:")]
                if bottone else [])
     if MODALITA_COLLAUDO:
         print(f"📨 [notifica simulata per utente {tg_id}] {testo}"
@@ -168511,15 +168537,15 @@ def salvadanaio_oc_libera_ordine(con, oc_ordine: int) -> bool:
     return any(liberate)
 
 
-def _tastiera_salvadanaio_oc(imp_id: int, fiat: str = "EUR") -> dict:
+def _tastiera_salvadanaio_oc(imp_id: int, fiat: str = "EUR") -> list:
     """(10 dic 2026, 2 di 3) Il bot non puo' firmare: la chiave sta
     nell'app. Il primo tasto apre il salvadanaio, dove «Ho ricevuto» E' la
-    firma; «Non li vedo» resta qui (non muove sats)."""
+    firma; «Non li vedo» resta qui (non muove sats).
+    (15 dic 2026) Nella forma di `notifica`: il link vale su ogni strada
+    (dentro Telegram apre la Mini App), «Non li vedo» solo nel bot."""
     parola = salvadanaio_parola(fiat)
-    return {"inline_keyboard": [[
-        {"text": f"Ho ricevuto {parola}: apri e conferma",
-         "url": _link_dentro_telegram(URL_PUBBLICO + "/?sbaratto=1")},
-        {"text": "Non li vedo", "callback_data": f"sdo:no:{int(imp_id)}"}]]}
+    return [(f"Ho ricevuto {parola}: apri e conferma", URL_PUBBLICO + "/?sbaratto=1"),
+            ("Non li vedo", f"cb:sdo:no:{int(imp_id)}")]
 
 
 async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
@@ -168529,11 +168555,11 @@ async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
     con.close()
     if not imp:
         return
-    await bot_api("sendMessage", {
-        "chat_id": int(imp["venditore_tg"]),
-        "text": salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
-                                         _campo_riga(imp, "txid_usdt", "")),
-        "reply_markup": _tastiera_salvadanaio_oc(imp_id, imp["fiat"])})
+    # dal giro degli avvisi (15 dic 2026), come quello Lightning
+    await notifica(int(imp["venditore_tg"]),
+                   salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
+                                            _campo_riga(imp, "txid_usdt", "")),
+                   _tastiera_salvadanaio_oc(imp_id, imp["fiat"]))
 
 
 def _salvadanaio_oc_conferma(imp_id: int, chi: int, admin: bool = False) -> str:
@@ -181158,10 +181184,14 @@ def woo_cassa_crea(con, c, woo_ordine: str, cent: int, fee: float,
                                        (pid,)).fetchone())
 
 
-def _tastiera_woo_cassa(pid: int) -> dict:
-    return {"inline_keyboard": [[
-        {"text": "Ho ricevuto gli euro", "callback_data": f"sw:ok:{int(pid)}"},
-        {"text": "Non li vedo", "callback_data": f"sw:no:{int(pid)}"}]]}
+def _tastiera_woo_cassa(pid: int) -> list:
+    """I tasti per chi vende i sats, nella forma di `notifica` (15 dic 2026,
+    cantiere avvisi-salvadanaio): i due tocchi nel bot, il link al
+    salvadanaio sulle altre strade (come `_tastiera_salvadanaio`)."""
+    return [("Ho ricevuto gli euro", f"cb:sw:ok:{int(pid)}"),
+            ("Non li vedo", f"cb:sw:no:{int(pid)}"),
+            ("Ho ricevuto gli euro: apri e conferma",
+             "fuori:" + URL_PUBBLICO + "/?sbaratto=1")]
 
 
 async def _woo_cassa_ai_moderatori(pid: int, perche: str, tasti: tuple) -> None:
@@ -181173,15 +181203,12 @@ async def _woo_cassa_ai_moderatori(pid: int, perche: str, tasti: tuple) -> None:
 
 
 async def _woo_cassa_dopo(fatti: list) -> None:
-    """Gli avvisi dopo il commit (mai dentro la transazione)."""
+    """Gli avvisi dopo il commit (mai dentro la transazione). Tutti dal
+    giro degli avvisi, tasti compresi (15 dic 2026, cantiere
+    avvisi-salvadanaio: prima quelli coi tasti andavano solo al bot)."""
     for chi, testo, tastiera in fatti:
         try:
-            if tastiera:
-                await bot_api("sendMessage", {"chat_id": int(chi), "text": testo,
-                                              "parse_mode": "HTML",
-                                              "reply_markup": tastiera})
-            else:
-                await notifica(int(chi), testo)
+            await notifica(int(chi), testo, *([tastiera] if tastiera else []))
         except Exception as e:
             print(f"⚠️ Cassa WooCommerce: avviso non partito: {e}", flush=True)
     if fatti:

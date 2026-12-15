@@ -35005,7 +35005,14 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   toglie a DM, telefono, avviso in app e avvisi privati
   (`_senza_tasti_bot`) e lo passa solo al ramo Telegram, dove
   `_manda_telegram` lo scrive come tocco (mai con `dentro_telegram`
-  spento). `op2p:muto` porta a `callback_offerte_p2p`. La riga del
+  spento). `op2p:muto` porta a `callback_offerte_p2p`. IL RIPIEGO DEI TASTI
+  (15 dic 2026, cantiere `avvisi-salvadanaio`): un indirizzo `fuori:…`
+  e' il link che PRENDE IL POSTO dei tasti del bot sulle altre strade:
+  `_senza_tasti_bot` gli toglie il prefisso, `_manda_telegram` lo scarta
+  (nella chat del bot ci sono i tasti). Lo usano gli avvisi a chi vende
+  dal salvadanaio (`_tastiera_salvadanaio`, `_tastiera_woo_cassa`: «Ho
+  ricevuto…» e «Non li vedo» nel bot, «…: apri e conferma» verso
+  `/?sbaratto=1` altrove); quello on-chain ha gia' un link vero. La riga del
   Profilo: `rigaAvvisiOfferteP2P`, dentro `rigaAvvisiP2P`;
   `POST /api/me/avvisi-offerte-p2p` {attivi}.
 

@@ -102543,3 +102543,61 @@ Notato: «Peschiera» da sola non è un comune (ce ne sono due, del Garda e
 Borromeo): Luca scrive «Peschiera del Garda». Provato: collaudo_brum_brum
 291/0 con la sezione nuova «viaggio_lungo» (le 10 città di Luca, 45
 tratte, 15 sì e 16 no); controprova col tetto rimesso a 6: 6 rosse.
+
+## Gli avvisi a chi vende dal salvadanaio passano dal giro degli avvisi (15 dic 2026, cantiere avvisi-salvadanaio)
+
+Andrea chiedeva se a chi vende dal salvadanaio può arrivare l'avviso anche
+fuori da Telegram (una mail, per esempio). Guardando il codice: «💶 Ti
+arrivano X €» e i due promemoria (10 minuti, 2 ore) partivano con un
+`bot_api` diretto, quindi SOLO nel bot di Telegram. Chi vende con un
+account Nostr non li riceveva da nessuna parte, e nemmeno la notifica sul
+telefono partiva (il punto 2 della lista della revisione del 4 dic). Andrea:
+«vai». Era così anche per il salvadanaio on-chain e per la cassa
+WooCommerce (14 dic).
+
+COSA. I tre avvisi a chi vende i sats (`_avvisa_arrivo_salvadanaio`,
+`_avvisa_arrivo_salvadanaio_oc`, `_woo_cassa_dopo`) passano adesso da
+`notifica`: arrivano dove chi vende ha scelto in «🔔 Avvisi» (bot, DM Nostr
+o entrambi), più il telefono se l'ha acceso, l'avviso in app e gli avvisi
+privati di un account Nostr. I tasti seguono la convenzione `cb:…` del 4 dic
+(un tocco del bot, solo nella chat del bot). NUOVA, accanto: `fuori:…` è il
+link che prende il posto dei tasti del bot sulle ALTRE strade.
+`_senza_tasti_bot` gli toglie il prefisso, `_manda_telegram` lo scarta. Così
+nel bot restano «Ho ricevuto gli euro» e «Non li vedo» con un tocco solo, e
+altrove c'è «Ho ricevuto gli euro: apri e conferma» verso `/?sbaratto=1`
+(l'etichetta del tasto on-chain del 10 dic: nessun testo nuovo). L'on-chain
+aveva già quel link: adesso vale su ogni strada, e «Non li vedo» resta nel
+bot. Da notare: nel bot i due tasti stanno uno sotto l'altro, e non più
+affiancati (`notifica` mette un bottone per riga). L'HTML lo scappa la rete
+di `_manda_telegram`.
+
+STRADE SCARTATE. La mail: Barattolo non ne manda (né un servizio di invio,
+né mail degli utenti salvate), e il giro degli avvisi copre già il caso.
+Un ramo nuovo in `notifica` con una tastiera Telegram a parte: duplicava
+le regole del canale scelto. Un link anche nel bot: due strade per la
+stessa cosa.
+
+DETTO AD ANDREA (niente codice). Anche dopo che l'acquisto è passato ai
+moderatori, chi vende può ancora confermare («Ho ricevuto» accetta
+'disputa' nei tre flussi), finché un moderatore non ha deciso. Il tempo per
+chi vende è 24 ore dopo «Ho inviato» (`SALVADANAIO_MODERATORI_S`, una
+costante e non una leva). Scritto nel libro di Tappo.
+
+PROVATO. `prove_salvadanaio`, `prove_salvadanaio_onchain` e `prove_woo_cassa`
+leggono l'avviso dal giro degli avvisi coi suoi tasti (arrivo, USDT, parte 2
+di un acquisto diviso, promemoria). Controprova: col `bot_api` diretto di
+prima, il giro degli avvisi non lo vede. Con server.py rimesso com'era,
+sette rosse. `prove_fai_offerta`: `fuori:` fuori dal bot perde il prefisso e
+nel bot non arriva. Due controprove: senza il ripiego il prefisso
+arriverebbe al DM, e senza la riga in `_manda_telegram` il link
+arriverebbe nel bot. La sentinella dei chiamanti di `_link_dentro_telegram`
+passa da 10 a 9 (il link on-chain lo traduce il ramo Telegram). SUITE
+SEVERA intera: 35.850 verdi. Le sezioni esplose per websocket-client
+assente sono rigirate nel venv della CI, verdi. Resta una rossa NON mia:
+«ogni leva letta dal codice sta nel config d'esempio» → `GIFTBOX_MARCHI`,
+già rossa su origin/develop 0f8e2384 (cantiere giftbox-tgc). Saltate di
+sempre: nostr-tools. Collaudi della CI (`collaudi_ci.py --elenco
+ci/collaudi.txt`, venv senza coincurve, fastapi con opentelemetry-api
+<1.46): 191 verdi, 0 rossi. NON PROVATO DAL VIVO: l'avviso vero a un account Nostr
+(DM, avviso in app), la notifica sul telefono, i due tasti uno sotto l'altro
+nel bot.
