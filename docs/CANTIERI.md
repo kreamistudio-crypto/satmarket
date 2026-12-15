@@ -102786,3 +102786,10 @@ un viaggio. Il viaggio di Luca (45) ci sta; 45 + 105 sì, una riga in più
 no: «Troppe città nei tuoi viaggi: togline uno prima di aggiungerne un
 altro». Scartato contare le coppie nel tetto delle tratte (20): il
 viaggio di Luca sarebbe stato rifiutato. Collaudo con la controprova.
+
+IL FOGLIETTO NELLO STILE DELLA PAGINA (15 dic 2026, Andrea: «personalizza
+il banner in base allo stile di quella pagina»): solo CSS di `.sz-presta`.
+È un foglio del quaderno come le schede dei libri: righe blu, margine
+rosso, un pezzo di nastro, Georgia, titolo e tasto nell'inchiostro
+bordeaux di «Prendi in prestito». È carta chiara anche col tema scuro,
+come le schede. Testi invariati.
