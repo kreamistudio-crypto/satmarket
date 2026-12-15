@@ -818,6 +818,44 @@
   #mercMappaBox:not(:empty){padding:12px var(--pad) 0}
   .merc-mappa-titolo{margin:2px 0 8px;font-weight:800;font-size:15px}
   .merc-mappa-titolo em{font-style:normal;font-weight:700;color:var(--muted);font-size:13px}
+  /* LE STRADE DI ₿RUM ₿RUM SULLA MAPPA (15 dic 2026, bozza 3 approvata da
+     Andrea): le due schede sopra la mappa, la pelle di .brum-schede del
+     modulo «Aggiungi»; le linee sottili e dritte, la scelta in arancio e
+     le altre grigie; le tratte abituali a puntini; il riquadro sotto. */
+  .merc-mappa-schede{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;
+    border:1px solid var(--line);border-radius:999px;margin:0 0 10px;background:var(--card)}
+  .merc-mappa-schede button{border:0;border-radius:999px;padding:8px 0;font:inherit;
+    font-weight:800;font-size:14px;background:transparent;color:var(--muted);cursor:pointer}
+  .merc-mappa-schede button.attiva{background:var(--sats);color:#fff}
+  .p2p-mappa-pin.bs-strada{cursor:pointer}
+  .bs-presa{fill:none;stroke:transparent;stroke-linecap:round}
+  .bs-linea{fill:none;stroke:var(--ink-soft);opacity:.55;stroke-linecap:round;stroke-linejoin:round}
+  .bs-strada.abituale .bs-linea{opacity:.8}
+  .bs-strada.scelta .bs-linea{stroke:var(--sats);opacity:1}
+  .p2p-mappa-pin.bs-strada circle.bs-tappa{fill:var(--card);stroke:var(--ink-soft)}
+  .p2p-mappa-pin.bs-strada.abituale circle.bs-tappa{fill:var(--ink-soft);stroke:none}
+  .p2p-mappa-pin.bs-strada.scelta circle.bs-tappa{stroke:var(--sats)}
+  .p2p-mappa-pin.bs-strada.scelta.abituale circle.bs-tappa{fill:var(--sats)}
+  .bs-nome{fill:var(--ink);font-weight:700;paint-order:stroke;stroke:var(--card);
+    stroke-linejoin:round;font-family:'Nunito',sans-serif;pointer-events:none}
+  .bs-auto{pointer-events:none}
+  .bs-auto circle{fill:var(--sats);opacity:.2}
+  .bs-legenda{display:flex;gap:16px;padding:0 12px 10px;font-size:12px;color:var(--muted)}
+  .bs-legenda i{display:inline-block;width:18px;border-top:2px solid var(--sats);
+    vertical-align:middle;margin-right:5px}
+  .bs-legenda i.a{border-top:2px dotted var(--ink-soft)}
+  .bs-riquadro{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;
+    border-top:1px solid var(--line)}
+  .bs-riquadro .bs-ico{flex:none;width:30px;height:30px;border-radius:50%;
+    background:var(--sats-soft);display:grid;place-items:center}
+  .bs-riquadro b{font-size:14.5px}
+  .bs-riquadro .bs-sotto{color:var(--muted);font-size:13px}
+  .bs-riquadro .bs-citta{font-size:12.5px;color:var(--ink-soft);margin-top:3px}
+  .bs-tasto{margin-top:9px;width:100%;border:1.5px solid var(--sats);background:var(--sats-soft);
+    color:var(--ink);border-radius:999px;padding:9px 12px;font:inherit;font-weight:800;
+    font-size:14px;display:flex;justify-content:center;gap:8px;align-items:center;cursor:pointer}
+  .bs-tasto span{background:var(--sats);color:#fff;border-radius:999px;padding:0 8px;
+    font-size:12px;line-height:20px}
   header .brand .notizie-testa{display:inline-flex}
   /* il bersaglio largo quanto il pollice, senza occupare layout: la
      ricetta di .card-jar e dei pallini della galleria */
@@ -27900,8 +27938,12 @@ function paramsVetrina(){
     p.set('valuta_filtro', filtroPrezzo.valuta);
   }
   if (filtroSped) p.set('solo_spedizione', '1');
-  if (filtroRitiro || mercMappaAperta) p.set('solo_ritiro', '1');
-  if (mercMappaAperta && mercMappaComune) p.set('comune', mercMappaComune);
+  /* (15 dic 2026) la scheda «🛣 Strade» non e' il ritiro a mano: la
+     griglia resta quella di tutti, o quella della strada scelta */
+  const _strade = mercMappaAperta && mercMappaModo === 'strade';
+  if (filtroRitiro || (mercMappaAperta && !_strade)) p.set('solo_ritiro', '1');
+  if (mercMappaAperta && !_strade && mercMappaComune) p.set('comune', mercMappaComune);
+  if (_strade && mercMappaStrada) p.set('strada', mercMappaStrada.join('|'));
   if (filtroDig) p.set('solo_digitale', '1');
   if (filtroLampo) p.set('solo_lampo', '1');
   if (filtroAsta) p.set('solo_asta', '1');
@@ -143416,6 +143458,11 @@ let mercMappaVista = null;
 let mercMappaGrappoli = [];
 let mercMappaDati = null;            // {comuni: [{nome, x, y, ids}], senza}, o null
 let mercMappaRiprova = 0;            // i giri d'attesa della sagoma
+let mercMappaModo = 'punti';         // (15 dic 2026) 'punti' | 'strade'
+let mercMappaStrada = null;          // le citta' della strada scelta per la griglia, o null
+let brumStrade = null;               // null: non chieste; false: ₿rum chiuso; {viaggi, abituali}
+let brumStradaScelta = 0;            // l'indice in stradeMappaBrum()
+let brumAutoGiro = 0;                // il giro della macchinina (`giraAutoBrum`)
 /* PURA: la busta del server -> i comuni pronti per i grappoli. Ogni voce
    e' [lat, lon, «Nome (SIGLA)», quanti]: si tiene solo dentro l'Italia,
    col nome pulito e un conto intero (testo che arriva da fuori, come i
@@ -143470,7 +143517,18 @@ function renderMappaMerc(){
   segnaVisteMappa('mercatino', idsMappaMerc());
   if (mercMappaComune && !comuni.some(c => c.nome === mercMappaComune)) mercMappaComune = '';
   const n = contaMappaMerc();
-  let h = '<div class="merc-mappa-titolo">🤝 Ritiro a mano <em>' + n
+  /* le strade di ₿rum (15 dic 2026) stanno nel modulo ₿rum: si chiedono
+     una volta, dietro un typeof come il libro chiama la mappa */
+  if (brumStrade === null && typeof chiediStradeBrum === 'function') chiediStradeBrum();
+  if (!brumStrade) mercMappaModo = 'punti';
+  let h = brumStrade ? '<div class="merc-mappa-schede" role="tablist">'
+    + '<button type="button" role="tab" aria-selected="' + (mercMappaModo === 'punti') + '"'
+    + (mercMappaModo === 'punti' ? ' class="attiva"' : '') + ' onclick="modoMappaMerc(\'punti\')">📍 Punti</button>'
+    + '<button type="button" role="tab" aria-selected="' + (mercMappaModo === 'strade') + '"'
+    + (mercMappaModo === 'strade' ? ' class="attiva"' : '') + ' onclick="modoMappaMerc(\'strade\')">🛣 Strade</button>'
+    + '</div>' : '';
+  if (mercMappaModo === 'strade') { box.innerHTML = h + htmlStradeMerc(); disegnaMappaMerc(); return; }
+  h += '<div class="merc-mappa-titolo">🤝 Ritiro a mano <em>' + n
     + (n === 1 ? ' annuncio' : ' annunci') + ' sulla mappa</em></div>';
   if (mercMappaComune) h += '<div class="p2p-mappa-testa"><button type="button" class="p2p-mappa-scelto"'
     + ' onclick="sceltaMappaMerc(\'\')" title="Mostra tutti">📍 ' + esc(mercMappaComune)
@@ -143501,6 +143559,7 @@ function disegnaMappaMerc(){
   if (!mercMappaVista) mercMappaVista = vistaInteraMappaP2P(W, H);
   const v = mercMappaVista, P = MAPPA_P2P_PROIEZIONE;
   const upp = Math.max(v.w / W, v.h / H);
+  if (mercMappaModo === 'strade') { disegnaStradeMerc(svg, v, upp); return; }
   mercMappaGrappoli = grappoliMappaP2P(mercMappaDati.comuni, upp);
   const vicino = v.w < P.largo / 3;
   const sagoma = sagomaMappaP2P();
@@ -143538,7 +143597,7 @@ const MOTORE_MAPPA_MERC = {
   vista: () => mercMappaVista,
   metti: v => { mercMappaVista = v; },
   ridisegna: () => disegnaMappaMerc(),
-  tocca: i => toccaGrappoloMappaMerc(i),
+  tocca: i => mercMappaModo === 'strade' ? toccaStradaMerc(i) : toccaGrappoloMappaMerc(i),
 };
 /* il tocco su un pallino: il grappolo si avvicina, il comune solo
    restringe la griglia (un secondo tocco lo toglie) */
@@ -143576,6 +143635,9 @@ function apriChiudiMappaMerc(){
   haptic();
   mercMappaAperta = !mercMappaAperta;
   mercMappaComune = '';
+  mercMappaStrada = null;
+  /* si apre sempre sui Punti, la mappa di sempre (Andrea, 15 dic 2026) */
+  mercMappaModo = 'punti';
   mercMappaVista = null;
   ricaricaGrigliaMappaMerc();
   /* la mappa nasce sotto le strisce: la si porta sotto gli occhi */
@@ -154388,6 +154450,198 @@ const BRUM_GIORNI = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
 /* il minimo al km che la pagina propone (13 dic 2026, «come Lightning»):
    lo stesso numero di BRUM_CENTESIMI_KM nel server */
 const BRUM_CENTESIMI_KM = 3;
+
+/* ═══ LE STRADE DI ₿RUM ₿RUM SULLA MAPPA (15 dic 2026, richiesta di Andrea:
+   «chi inserisce un tragitto lo si vede nella mappa in maniera dinamica,
+   scenografica»; bozza 3 approvata 11:55 Roma). Sopra la mappa del ritiro
+   a mano due schede, «📍 Punti» (di serie: la mappa di sempre) e
+   «🛣 Strade»: i viaggi con date dei prossimi 14 giorni e le tratte
+   abituali, da `/api/brum/strade` (pubblica, chiusa come ₿rum: un 404 =
+   niente schede). Le linee sono GIA' disegnate quando si apre; si muove
+   solo la macchinina, piano: 20 secondi per un viaggio, 8 per andata o
+   ritorno di una tratta abituale. Con gli effetti ridotti sta ferma a
+   meta'. La macchinina NON ridisegna la mappa: sposta un <g> solo.
+   Al tocco su una strada: il riquadro coi giorni e «🛍 Annunci lungo
+   questa strada», che restringe la griglia agli annunci da spedire delle
+   sue citta' (`strada` in /api/listings). Solo citta', mai nomi. */
+function chiediStradeBrum(){
+  brumStrade = false;
+  fetch(`${API_BASE}/brum/strade`, {headers: {'X-Tg-Init-Data': authHdr()}})
+    .then(r => r.ok ? r.json() : null)
+    .then(j => { brumStrade = prendiStradeBrum(j); if (brumStrade) renderMappaMerc(); })
+    .catch(() => {});
+}
+/* PURA: la busta del server -> le strade pronte, `[{tipo, punti:[{x, y,
+   nome, giorno}], giorni, misura, annunci}]`, viaggi prima. Testo che
+   arriva da fuori: forme controllate, nomi passati poi da esc(). */
+function prendiStradeBrum(j){
+  if (!j || !Array.isArray(j.viaggi) || !Array.isArray(j.abituali)) return false;
+  const posto = p => {
+    const q = postoPulitoP2P(p);
+    if (!q) return null;
+    const [x, y] = proiettaMappaP2P(q[0], q[1]);
+    return {x, y, nome: q[2], giorno: Array.isArray(p) && typeof p[3] === 'string' ? p[3] : ''};
+  };
+  const conto = n => Number.isInteger(n) && n >= 0 && n <= 99999 ? n : 0;
+  const misura = m => ['piccolo', 'medio', 'grande'].indexOf(m) >= 0 ? m : 'medio';
+  const strade = [];
+  for (const v of j.viaggi.slice(0, 200)) {
+    const punti = Array.isArray(v && v.tappe) ? v.tappe.slice(0, 20).map(posto) : [];
+    if (punti.length < 2 || punti.some(p => !p)) continue;
+    strade.push({tipo: 'viaggio', punti, giorni: String(v.giorni || '').slice(0, 40),
+                 misura: misura(v.misura), annunci: conto(v.annunci)});
+  }
+  for (const t of j.abituali.slice(0, 200)) {
+    const da = posto(t && t.da), a = posto(t && t.a);
+    if (!da || !a) continue;
+    const giorni = Array.isArray(t.giorni) ? BRUM_GIORNI.filter(g => t.giorni.indexOf(g) >= 0) : [];
+    strade.push({tipo: 'abituale', punti: [da, a], giorni, misura: misura(t.misura),
+                 annunci: conto(t.annunci)});
+  }
+  return {strade, viaggi: strade.filter(s => s.tipo === 'viaggio').length,
+          abituali: strade.filter(s => s.tipo === 'abituale').length};
+}
+function stradeMappaBrum(){ return brumStrade ? brumStrade.strade : []; }
+/* PURA: le parole del riquadro sotto la mappa */
+function rigaStradaBrum(s){
+  const pacchi = {piccolo: 'pacchi piccoli', medio: 'pacchi fino a medi', grande: 'pacchi fino a grandi'}[s.misura];
+  if (s.tipo === 'viaggio') return s.giorni + ' · ' + s.punti.length + ' città · ' + pacchi;
+  const giorni = s.giorni.length === 7 || !s.giorni.length ? 'tutti i giorni' : s.giorni.join(' · ');
+  return 'Tratta abituale · ' + giorni + ' · ' + pacchi;
+}
+function htmlStradeMerc(){
+  const strade = stradeMappaBrum();
+  if (brumStradaScelta >= strade.length) brumStradaScelta = 0;
+  const nv = brumStrade.viaggi, na = brumStrade.abituali;
+  let h = '<div class="merc-mappa-titolo">🛣 Strade di ₿rum ₿rum <em>' + nv + (nv === 1 ? ' viaggio' : ' viaggi')
+    + ' e ' + na + (na === 1 ? ' tratta' : ' tratte') + ' nei prossimi 14 giorni</em></div>';
+  if (mercMappaStrada) {
+    const s = strade[brumStradaScelta];
+    h += '<div class="p2p-mappa-testa"><button type="button" class="p2p-mappa-scelto"'
+      + ' onclick="annunciStradaMerc(false)" title="Mostra tutti">🛣 '
+      + esc(s ? nomeCortoMappaP2P(s.punti[0].nome) + ' → ' + nomeCortoMappaP2P(s.punti[s.punti.length - 1].nome) : '')
+      + ' <span aria-hidden="true">✕</span></button></div>';
+  }
+  h += '<div class="p2p-mappa">'
+    + '<svg id="mercMappaSvg" role="img" aria-label="Mappa delle strade di ₿rum ₿rum"'
+    + ' preserveAspectRatio="xMidYMid meet"></svg>'
+    + '<div class="p2p-mappa-tasti">'
+    + '<button type="button" onclick="zoomMappaMerc(1)" aria-label="Avvicina">＋</button>'
+    + '<button type="button" onclick="zoomMappaMerc(-1)" aria-label="Allontana">−</button>'
+    + '<button type="button" onclick="zoomMappaMerc(0)" aria-label="Tutta Italia">⟲</button></div>'
+    + '<div class="bs-legenda"><span><i></i>Viaggio con date</span><span><i class="a"></i>Tratta abituale</span></div>';
+  const s = strade[brumStradaScelta];
+  if (s) {
+    const a = nomeCortoMappaP2P(s.punti[0].nome), b = nomeCortoMappaP2P(s.punti[s.punti.length - 1].nome);
+    h += '<div class="bs-riquadro"><div class="bs-ico">' + (s.tipo === 'viaggio' ? '🗓' : '🛣') + '</div>'
+      + '<div style="flex:1;min-width:0"><b>' + esc(a) + (s.tipo === 'viaggio' ? ' → ' : ' ⇄ ') + esc(b) + '</b>'
+      + '<div class="bs-sotto">' + esc(rigaStradaBrum(s)) + '</div>'
+      + (s.tipo === 'viaggio' ? '<div class="bs-citta">' + s.punti.map(p => esc(nomeCortoMappaP2P(p.nome))).join(' · ') + '</div>' : '')
+      + (s.annunci > 0 ? '<button type="button" class="bs-tasto" onclick="annunciStradaMerc(true)">🛍 Annunci lungo questa strada <span>'
+        + s.annunci + '</span></button>' : '')
+      + '</div></div>';
+  }
+  return h + '<div class="p2p-mappa-nota">Solo le città, mai indirizzi né nomi. Tocca una strada per vedere città e giorni.</div></div>';
+}
+/* il disegno: la sagoma, le strade (la scelta per ultima, sopra), i nomi
+   di partenza e arrivo della scelta, e il <g> della macchinina */
+function disegnaStradeMerc(svg, v, upp){
+  const sagoma = sagomaMappaP2P();
+  if (!sagoma && mercMappaRiprova < 20) { mercMappaRiprova++; setTimeout(disegnaMappaMerc, 250); }
+  let h = sagoma ? '<path class="p2p-mappa-sagoma" fill="none" stroke-linecap="round" stroke-width="'
+    + Math.min(6, 6 * upp).toFixed(2) + '" d="' + sagoma + '"/>' : '';
+  const strade = stradeMappaBrum();
+  const ordine = strade.map((s, i) => i).filter(i => i !== brumStradaScelta);
+  if (strade[brumStradaScelta]) ordine.push(brumStradaScelta);
+  for (const i of ordine) {
+    const s = strade[i], io = i === brumStradaScelta, ab = s.tipo === 'abituale';
+    const d = 'M' + s.punti.map(p => p.x.toFixed(1) + ' ' + p.y.toFixed(1)).join(' L');
+    const tratto = (io ? 2 : 1.4) * upp;
+    h += '<g class="p2p-mappa-pin bs-strada' + (ab ? ' abituale' : '') + (io ? ' scelta' : '') + '" data-i="' + i
+      + '" role="button" tabindex="0" aria-label="' + esc(nomeCortoMappaP2P(s.punti[0].nome) + ' → '
+        + nomeCortoMappaP2P(s.punti[s.punti.length - 1].nome)) + '">'
+      + '<path class="bs-presa" d="' + d + '" stroke-width="' + (16 * upp).toFixed(2) + '"/>'
+      + '<path class="bs-linea" d="' + d + '" stroke-width="' + tratto.toFixed(2) + '"'
+      + (ab ? ' stroke-dasharray="' + (0.1 * upp).toFixed(2) + ' ' + (4 * upp).toFixed(2) + '"' : '') + '/>';
+    s.punti.forEach((p, k) => {
+      const capo = k === 0 || k === s.punti.length - 1;
+      h += '<circle class="bs-tappa" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="'
+        + ((ab ? 2 : capo ? 3 : 1.8) * upp).toFixed(2) + '" stroke-width="' + (1.4 * upp).toFixed(2) + '"/>';
+    });
+    h += '</g>';
+  }
+  const s = strade[brumStradaScelta];
+  if (s) {
+    const a = s.punti[0], b = s.punti[s.punti.length - 1], fs = (11 * upp).toFixed(2), sw = (3 * upp).toFixed(2);
+    h += '<text class="bs-nome" x="' + (a.x - 7 * upp).toFixed(1) + '" y="' + (a.y + 4 * upp).toFixed(1)
+      + '" text-anchor="end" font-size="' + fs + '" stroke-width="' + sw + '">' + esc(nomeCortoMappaP2P(a.nome)) + '</text>'
+      + '<text class="bs-nome" x="' + (b.x + 7 * upp).toFixed(1) + '" y="' + (b.y + 4 * upp).toFixed(1)
+      + '" font-size="' + fs + '" stroke-width="' + sw + '">' + esc(nomeCortoMappaP2P(b.nome)) + '</text>'
+      + '<g class="bs-auto" id="mercMappaAuto"><circle r="' + (10 * upp).toFixed(2) + '"/>'
+      + '<text font-size="' + (14 * upp).toFixed(2) + '" text-anchor="middle" dy=".35em">🚗</text></g>';
+  }
+  svg.setAttribute('viewBox', [v.x, v.y, v.w, v.h].map(n => n.toFixed(1)).join(' '));
+  svg.innerHTML = h;
+  if (!svg.dataset.armata) { svg.dataset.armata = '1'; armaMappaP2P(svg, MOTORE_MAPPA_MERC); }
+  giraAutoBrum();
+}
+/* PURA: dove sta la macchinina al secondo `t`: un viaggio si percorre in
+   20 s e riparte; una tratta abituale va e torna, 8 s per verso */
+function puntoAutoBrum(s, t){
+  const p = s.punti;
+  let f;
+  if (s.tipo === 'viaggio') f = (t / 20) % 1;
+  else { const g = (t / 8) % 2; f = g < 1 ? g : 2 - g; }
+  const lati = [];
+  let L = 0;
+  for (let k = 1; k < p.length; k++) { const l = Math.hypot(p[k].x - p[k - 1].x, p[k].y - p[k - 1].y); lati.push(l); L += l; }
+  let resta = L * f;
+  for (let k = 1; k < p.length; k++) {
+    const l = lati[k - 1];
+    if (resta <= l || k === p.length - 1) {
+      const q = l ? Math.min(1, resta / l) : 0;
+      return {x: p[k - 1].x + (p[k].x - p[k - 1].x) * q, y: p[k - 1].y + (p[k].y - p[k - 1].y) * q};
+    }
+    resta -= l;
+  }
+  return {x: p[0].x, y: p[0].y};
+}
+function giraAutoBrum(){
+  cancelAnimationFrame(brumAutoGiro);
+  const t0 = performance.now();
+  const passo = adesso => {
+    const g = el('mercMappaAuto'), s = stradeMappaBrum()[brumStradaScelta];
+    if (!g || !s || mercMappaModo !== 'strade') return;      // mappa chiusa o scheda cambiata: si ferma
+    const t = effettiRidotti() ? (s.tipo === 'viaggio' ? 10 : 4) : (adesso - t0) / 1000;
+    const q = puntoAutoBrum(s, t);
+    g.setAttribute('transform', 'translate(' + q.x.toFixed(1) + ' ' + q.y.toFixed(1) + ')');
+    if (!effettiRidotti()) brumAutoGiro = requestAnimationFrame(passo);
+  };
+  passo(t0);
+}
+function modoMappaMerc(modo){
+  if (modo === mercMappaModo) return;
+  haptic();
+  mercMappaModo = modo === 'strade' ? 'strade' : 'punti';
+  mercMappaComune = '';
+  mercMappaStrada = null;
+  ricaricaGrigliaMappaMerc();
+}
+function toccaStradaMerc(i){
+  if (!stradeMappaBrum()[i] || i === brumStradaScelta) return;
+  haptic();
+  brumStradaScelta = i;
+  /* la griglia filtrata seguiva la strada di prima: torna quella di tutti */
+  if (mercMappaStrada) { mercMappaStrada = null; ricaricaGrigliaMappaMerc(); return; }
+  renderMappaMerc();
+}
+function annunciStradaMerc(si){
+  haptic();
+  const s = stradeMappaBrum()[brumStradaScelta];
+  mercMappaStrada = si && s ? s.punti.map(p => p.nome) : null;
+  const scelta = mercMappaStrada;
+  ricaricaGrigliaMappaMerc(scelta ? () => { if (mercMappaStrada === scelta) scorriSottoHeader(el('grid')); } : null);
+}
 
 async function brumApi(percorso, corpo){
   const init = corpo === undefined

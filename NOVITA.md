@@ -1930,3 +1930,9 @@ frase: Chi affitta più camere uguali adesso le mette in un annuncio solo: ogni 
 dove: Vendi → «🏡 Affittare» → «🛏 Camere da affittare», «👥 Ospiti per camera», «↩️ Se chi prenota annulla»; nella scheda della casa e nel calendario.
 leva: PRENOTAZIONI_BNB (con PRENOTAZIONI_BNB_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-15 · strade-brum-mappa
+frase: Sulla mappa del mercatino adesso ci sono due schede: «📍 Punti», la mappa di sempre col ritiro a mano, e «🛣 Strade», le strade dei driver di ₿rum ₿rum nei prossimi 14 giorni, con la macchinina che le percorre. Tocchi una strada e vedi città e giorni, e con «🛍 Annunci lungo questa strada» trovi le cose che un driver può portarti. Solo città: mai indirizzi né nomi.
+dove: Esplora → il tondo della mappa 🗺️ → «🛣 Strade».
+leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
+pubblico: sì

@@ -42626,6 +42626,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         condizione: str = "", regione: str = "",
                         sezione: str = "", sottocategoria: str = "",
                         comune: str = "", prestito: str = "",
+                        strada: str = "",
                         x_tg_init_data: str = Header(""),
                         barattolo_sessione: str = Cookie("")):
     user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
@@ -42797,6 +42798,21 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         if punto:
             dove += " AND a.lat=? AND a.lon=?"
             par += [punto[0], punto[1]]
+        else:
+            dove += " AND 0"
+    elif strada.strip() and brum_ammesso(user["id"] if user else 0):
+        # «🛍 ANNUNCI LUNGO QUESTA STRADA» (15 dic 2026, la mappa delle
+        # strade di ₿rum ₿rum): le citta' di una strada, «A|B|C», e solo
+        # gli annunci che si spediscono — quelli che un driver puo'
+        # portare. Come il comune, per PUNTO; nessuna citta' riconosciuta
+        # = vetrina vuota, mai un 400. La mappa dei pallini non cambia.
+        punti = brum_punti_strada(strada)
+        if punti:
+            dove += (" AND a.consegna IN ('spedizione','entrambe') AND ("
+                     + " OR ".join(["(a.lat=? AND a.lon=?)"] * len(punti))
+                     + ")")
+            for p in punti:
+                par += [p[0], p[1]]
         else:
             dove += " AND 0"
     con = db()
@@ -176970,6 +176986,13 @@ except ImportError:
 # 15 dic 2026 Luca ne voleva 10 (Torino-Dro il 22 dic), e 15 citta' fanno
 # 105 coppie, cioe' 105 righe in brum_tratte: poche per il Dijkstra.
 BRUM_VIAGGIO_TAPPE = 15
+# (dalla revisione della promozione, 15 dic 2026) ...ma nel tetto delle
+# tratte un viaggio conta 1: venti viaggi da 15 citta' farebbero 2.100
+# righe di un driver solo, e la ricerca della strada (che le guarda
+# tutte, a coppie) rallenterebbe per tutti. Il tetto VERO e' sulle righe:
+# 150 per driver, fra tratte abituali e coppie dei viaggi. Il viaggio di
+# Luca (10 citta', 45 righe) ci sta tre volte; due da 15 no.
+BRUM_MAX_RIGHE = 150
 BRUM_VIAGGIO_GIORNI = 60
 # (dalla revisione) quanti giorni al piu' un pacco aspetta in mano a un
 # driver (o a casa di chi vende) il ritiro datato del salto dopo: oltre,
@@ -178651,6 +178674,127 @@ async def brum_stato(x_tg_init_data: str = Header(""),
         con.close()
 
 
+# LE STRADE DI ₿RUM ₿RUM SULLA MAPPA (15 dic 2026, richiesta di Andrea:
+# «chi inserisce un tragitto lo si vede nella mappa in maniera dinamica,
+# scenografica»; bozza 3 approvata 11:55 Roma). La mappa del mercatino ha
+# due schede, «📍 Punti» (di serie, quella di sempre) e «🛣 Strade»: i
+# viaggi con date dei prossimi 14 giorni e le tratte abituali, linee fra
+# CITTA'. Mai un indirizzo, mai un nome, mai un id di chi guida: due
+# driver sulla stessa tratta abituale sono una linea sola coi giorni
+# messi insieme. Per ogni strada, quanti annunci da spedire stanno nelle
+# sue citta' (il tasto «🛍 Annunci lungo questa strada»).
+BRUM_STRADE_GIORNI = 14
+BRUM_STRADE_MAX = 200
+
+
+def brum_punti_strada(testo: str) -> list:
+    """PURA (col dizionario dei comuni): «Torino (TO)|Dro (TN)» → i punti
+    dei comuni riconosciuti, senza doppioni, al piu' BRUM_VIAGGIO_TAPPE.
+    Testo che arriva dal client: si taglia e si legge, mai un errore."""
+    punti = []
+    for nome in str(testo or "")[:2000].split("|")[:BRUM_VIAGGIO_TAPPE]:
+        p = _punto_del_comune(nome.strip())
+        if p and p not in punti:
+            punti.append(p)
+    return punti
+
+
+def _brum_posto(nome: str):
+    """[lat, lon, «Nome (SIGLA)»] di un comune, None se non c'e'."""
+    p = _punto_del_comune(nome)
+    return [round(p[0], 4), round(p[1], 4), nome] if p else None
+
+
+def brum_strade(con, oggi: str) -> dict:
+    """Le strade della mappa: `viaggi` (le tappe coi giorni) e `abituali`
+    (da, a, giorni della settimana), ognuna con `annunci`."""
+    from datetime import timedelta
+    fine = (_brum_data(oggi) + timedelta(days=BRUM_STRADE_GIORNI)).isoformat()
+    conti = {}
+    for r in con.execute(
+            "SELECT a.lat, a.lon, COUNT(*) AS n FROM annunci a WHERE "
+            f"a.stato='attivo' AND {SQL_CAPOFILA} AND "
+            "a.consegna IN ('spedizione','entrambe') AND "
+            "COALESCE(a.prestito,0)=0 AND (a.lat<>0 OR a.lon<>0) "
+            "GROUP BY a.lat, a.lon"):
+        conti[(r[0], r[1])] = r[2]
+
+    def quanti(nomi):
+        punti = {_punto_del_comune(n) for n in nomi} - {None}
+        return sum(conti.get(p, 0) for p in punti)
+
+    viaggi = []
+    for v in con.execute(
+            "SELECT tappe, misura FROM brum_viaggi WHERE attivo=1 AND "
+            "ultimo_giorno>=? ORDER BY ultimo_giorno, id", (oggi,)):
+        try:
+            tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"] or "[]")]
+        except (TypeError, ValueError):
+            continue
+        # solo i giorni che vengono: le tappe gia' passate non si mostrano
+        tappe = [t for t in tappe if t[1] >= oggi]
+        if len(tappe) < 2 or tappe[0][1] > fine:
+            continue
+        posti = [_brum_posto(c) for c, _ in tappe]
+        if None in posti:
+            continue
+        primo, ultimo = tappe[0][1], tappe[-1][1]
+        viaggi.append({
+            "tappe": [p + [g] for p, (_, g) in zip(posti, tappe)],
+            "giorni": brum_giorno_lungo(primo) if primo == ultimo
+            else brum_giorni_viaggio(primo, ultimo),
+            "misura": v["misura"] if v["misura"] in BRUM_MISURE else "medio",
+            "annunci": quanti([c for c, _ in tappe])})
+        if len(viaggi) >= BRUM_STRADE_MAX:
+            break
+    insieme = {}
+    for t in con.execute(
+            "SELECT da_comune, a_comune, giorni, misura FROM brum_tratte "
+            "WHERE attiva=1 AND COALESCE(pacco_id,0)=0 AND "
+            "COALESCE(viaggio_id,0)=0 ORDER BY id"):
+        if t["da_comune"] == t["a_comune"]:
+            continue
+        chiave = tuple(sorted((t["da_comune"], t["a_comune"])))
+        u = insieme.setdefault(chiave, {"giorni": set(), "misura": 0,
+                                        "da": t["da_comune"],
+                                        "a": t["a_comune"]})
+        u["giorni"] |= {g for g in (t["giorni"] or "").split(",")
+                        if g in BRUM_GIORNI}
+        m = t["misura"] if t["misura"] in BRUM_MISURE else "medio"
+        u["misura"] = max(u["misura"], BRUM_MISURE.index(m))
+    abituali = []
+    for u in insieme.values():
+        da, a = _brum_posto(u["da"]), _brum_posto(u["a"])
+        if not da or not a:
+            continue
+        abituali.append({
+            "da": da, "a": a,
+            # nessun giorno scelto = tutti i giorni
+            "giorni": [g for g in BRUM_GIORNI if g in u["giorni"]]
+            or list(BRUM_GIORNI),
+            "misura": BRUM_MISURE[u["misura"]],
+            "annunci": quanti([u["da"], u["a"]])})
+        if len(abituali) >= BRUM_STRADE_MAX:
+            break
+    return {"viaggi": viaggi, "abituali": abituali}
+
+
+@app.get("/api/brum/strade")
+async def brum_strade_mappa(x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """Le strade per la mappa del mercatino. PUBBLICA come la vetrina
+    (la mappa si guarda anche senza entrare), chiusa come ₿rum ₿rum:
+    leva spenta o solo moderatori = 404 per chi non passa."""
+    user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    if not brum_ammesso(user["id"] if user else 0):
+        raise HTTPException(404)
+    con = _brum_db()
+    try:
+        return {"ok": True, **brum_strade(con, brum_oggi())}
+    finally:
+        con.close()
+
+
 def _brum_incarico(con, s) -> dict:
     """Un salto visto da chi lo porta: la cipolla. Il salto prima e
     quello dopo (nome, username, dove), l'indirizzo di casa solo
@@ -178795,6 +178939,22 @@ def brum_tappe_lette(grezze) -> list:
     return tappe
 
 
+def brum_coppie(citta: int) -> int:
+    """PURA: le righe di brum_tratte di un viaggio di `citta` citta' (una
+    per ogni coppia in ordine)."""
+    citta = max(0, int(citta))
+    return citta * (citta - 1) // 2
+
+
+def _brum_righe(con, tg_id) -> int:
+    """Le righe accese di un driver nella ricerca della strada: tratte
+    abituali e coppie dei viaggi (non quelle di un pacco preso con «Lo
+    porto io», che vivono col pacco)."""
+    return con.execute("SELECT COUNT(*) AS n FROM brum_tratte WHERE tg_id=? "
+                       "AND attiva=1 AND COALESCE(pacco_id,0)=0",
+                       (tg_id,)).fetchone()["n"]
+
+
 def _brum_quante_tratte(con, tg_id) -> int:
     """Il tetto delle tratte: quelle di sempre, piu' un posto per ogni
     viaggio acceso."""
@@ -178862,6 +179022,10 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
         n = _brum_quante_tratte(con, user["id"])
         if n >= int(BRUM_MAX_TRATTE):
             raise HTTPException(400, f"Hai già {n} tratte: togline una prima")
+        if _brum_righe(con, user["id"]) + brum_coppie(len(tappe)) \
+                > BRUM_MAX_RIGHE:
+            raise HTTPException(400, "Troppe città nei tuoi viaggi: togline "
+                                     "uno prima di aggiungerne un altro")
         ev = d.get("evento") or {}
         vd = ""
         if isinstance(ev, dict):

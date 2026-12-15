@@ -102740,3 +102740,49 @@ con la stessa guardia del «ridurre» (richiesta, accettata o pagata con partenz
 sua: «Ci sono prenotazioni della casa intera in corso: potrai dividerla in camere quando sono
 finite». Gli ospiti della casa intera si allargano sempre. PROVATO: collaudo_prenotazioni_bnb 211/0,
 controprova (guardia tolta) rossa.
+
+## ₿rum ₿rum: le strade sulla mappa del mercatino (15 dic 2026)
+
+Andrea, dopo le 15 città di Luca: «chi inserisce un tragitto lo si vede
+nella mappa in maniera dinamica, scenografica». Tre bozze (prototipo in
+/mnt/project-files/spedizioni-nostr/mappa-prototipo/). La prima, una
+pagina a sé con linee curve che si disegnano e macchinine su tutte le
+strade: Andrea l'ha voluta SULLA MAPPA CHE C'È, con la mappa di sempre
+di serie. La seconda: due schede sopra la mappa del ritiro a mano,
+«📍 Punti» (si apre sempre lì) e «🛣 Strade», linee sottili e dritte, il
+barattolino al posto della macchinina. La terza, approvata (15 dic 11:55
+Roma): la macchinina torna, le linee sono GIÀ disegnate quando si apre e
+si muove solo lei, piano (20 s per un viaggio, 8 s per verso su una
+tratta abituale; con gli effetti ridotti sta ferma). Al tocco su una
+strada: il riquadro (città, giorni, misura) e «🛍 Annunci lungo questa
+strada», che restringe la griglia agli annunci DA SPEDIRE delle sue città
+(`strada` in /api/listings, per punto come `comune`). Andrea chiedeva gli
+orari delle tratte abituali: non esistono (la tratta salva i giorni della
+settimana) e non si aggiungono, l'ora del passaggio si decide in chat.
+Server: `GET /api/brum/strade`, pubblica come la vetrina ma chiusa come
+₿rum (`brum_ammesso`: leva spenta o solo moderatori = 404, e allora il
+client non mostra le schede). Viaggi coi giorni che vengono, se partono
+entro 14 giorni (`BRUM_STRADE_GIORNI`); tratte abituali vive, senza pacco
+né viaggio, UNITE per coppia di città nei due versi (giorni insieme,
+misura più grande): due driver sulla stessa strada sono una linea sola.
+Niente nomi, id, minimi al km o cauzioni: solo [lat, lon, «Comune (XX)»],
+giorni, misura e il conto degli annunci (una prova elenca le chiavi
+ammesse). Client: la macchinina sposta un <g> con requestAnimationFrame,
+non ridisegna la sagoma; si ferma da sola se la mappa si chiude o si
+torna ai Punti. Con la scheda Strade la griglia non è più «solo ritiro».
+Provato: collaudo_brum_brum sezione «strade_mappa» (305/0), controprove
+rosse togliendo il filtro di spedizione, l'unione dei versi e il
+cancello; Chromium sul collaudo locale (schede, macchinina che si muove,
+tocco su una tratta abituale, tasto → richiesta con `strada`, ritorno ai
+Punti). Mai provato sul telefono vero. Nota: gli annunci col `creato`
+vecchio spariscono all'avvio del server (la pulizia), per questo il
+collaudo li crea col tempo di adesso.
+Nello stesso push, dalla revisione della promozione: con 15 città un
+viaggio fa fino a 105 righe di `brum_tratte` ma nel tetto BRUM_MAX_TRATTE
+conta 1, e la ricerca della strada guarda le righe a coppie. Tetto vero
+sulle RIGHE: `BRUM_MAX_RIGHE` = 150 per driver (tratte abituali + coppie
+dei viaggi, `_brum_righe` + `brum_coppie`), controllato all'aggiunta di
+un viaggio. Il viaggio di Luca (45) ci sta; 45 + 105 sì, una riga in più
+no: «Troppe città nei tuoi viaggi: togline uno prima di aggiungerne un
+altro». Scartato contare le coppie nel tetto delle tratte (20): il
+viaggio di Luca sarebbe stato rifiutato. Collaudo con la controprova.

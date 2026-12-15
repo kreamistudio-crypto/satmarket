@@ -2369,6 +2369,122 @@ def viaggio_lungo():
     st = esegui(SRV.brum_stato)
     prova("la pagina dice al telefono il tetto nuovo", 15,
           st["viaggio_tappe"])
+    # (dalla revisione) il tetto delle RIGHE: 150 per driver
+    quindici = ["Pisa", "Lucca", "Pistoia", "Prato", "Firenze", "Arezzo",
+                "Siena", "Grosseto", "Livorno", "Massa", "Carrara",
+                "La Spezia", "Genova", "Savona", "Imperia"]
+    prova("un viaggio da 15 città fa 105 righe, uno da 10 ne fa 45",
+          (105, 45), (SRV.brum_coppie(15), SRV.brum_coppie(10)))
+    v2 = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        321, [(c, _giorno(2)) for c in quindici]))
+    prova("45 + 105 = 150: ci sta, giusto giusto", 15,
+          len(v2["viaggio"]["tappe"]))
+    prova("una riga in più no, col perché",
+          (400, "Troppe città nei tuoi viaggi: togline uno prima di "
+                "aggiungerne un altro"),
+          rifiuto(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+              321, [("Udine", _giorno(3)), ("Trieste", _giorno(3))])))
+
+
+def strade_mappa():
+    """Le strade di ₿rum ₿rum sulla mappa (15 dic 2026)"""
+    _nuovo_driver(322, "Ivo")
+    _nuovo_driver(323, "Lia")
+    # un viaggio Aosta-Sondrio-Bolzano, e uno fra 20 giorni (fuori dai 14)
+    esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(322, [
+        ("Aosta", _giorno(2)), ("Sondrio", _giorno(3)),
+        ("Bolzano", _giorno(3))], misura="piccolo"))
+    esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(323, [
+        ("Ancona", _giorno(20)), ("Pescara", _giorno(21))]))
+    # la stessa tratta abituale da due driver, nei due versi
+    _tratta(322, "Belluno", "Feltre", giorni=["lun"], misura="medio")
+    _tratta(323, "Feltre", "Belluno", giorni=["sab"], misura="grande")
+    # gli annunci: due da spedire a Sondrio, uno solo a mano (non conta),
+    # uno da spedire a Bolzano, di uno che vende (324)
+    _nuovo_driver(324, "Vende3")
+    con = SRV.db()
+    for zona, consegna in (("Sondrio (SO)", "spedizione"),
+                           ("Sondrio (SO)", "entrambe"),
+                           ("Sondrio (SO)", "ritiro"),
+                           ("Bolzano (BZ)", "spedizione")):
+        lat, lon = SRV._punto_del_comune(zona)
+        con.execute(
+            "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+            "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+            "spedizione_sats,lat,lon) VALUES(324,'Sci','desc',50000,'Sport',"
+            "?,'attivo',?,?,1,'sats','buono',5000,?,?)",
+            (zona, int(time.time()), consegna, lat, lon))
+    con.commit()
+    con.close()
+
+    SRV.BRUM_BRUM_SOLO_ADMIN = True
+    prova("solo moderatori: chi guarda senza entrare non vede le strade",
+          404, rifiuto(SRV.brum_strade_mappa, "", "")[0])
+    come(999)
+    prova("...il moderatore sì", True,
+          esegui(SRV.brum_strade_mappa, "x", "")["ok"])
+    SRV.BRUM_BRUM_SOLO_ADMIN = False
+    r = esegui(SRV.brum_strade_mappa, "", "")
+    prova("aperto a tutti: le strade anche senza entrare", True, r["ok"])
+    v = [x for x in r["viaggi"] if x["tappe"][0][2] == "Aosta (AO)"]
+    prova("il viaggio: tre città coi giorni, la misura, gli annunci da "
+          "spedire delle sue città", (1, ["Aosta (AO)", "Sondrio (SO)",
+          "Bolzano (BZ)"], [_giorno(2), _giorno(3), _giorno(3)], "piccolo", 3),
+          (len(v), [t[2] for t in v[0]["tappe"]], [t[3] for t in v[0]["tappe"]],
+           v[0]["misura"], v[0]["annunci"]))
+    prova("i giorni del viaggio in breve", SRV.brum_giorni_viaggio(
+        _giorno(2), _giorno(3)), v[0]["giorni"])
+    prova("il viaggio fra 20 giorni non c'è",
+          [], [x for x in r["viaggi"] if x["tappe"][0][2] == "Ancona (AN)"])
+    a = [x for x in r["abituali"]
+         if {x["da"][2], x["a"][2]} == {"Belluno (BL)", "Feltre (BL)"}]
+    prova("due driver, stessa tratta: una linea sola coi giorni insieme e "
+          "la misura più grande", (1, ["lun", "sab"], "grande"),
+          (len(a), a[0]["giorni"], a[0]["misura"]))
+    chiavi, testi = set(), []
+
+    def gira(x):
+        if isinstance(x, dict):
+            for k, w in x.items():
+                chiavi.add(k)
+                gira(w)
+        elif isinstance(x, list):
+            for w in x:
+                gira(w)
+        elif isinstance(x, (str, int)) and not isinstance(x, bool):
+            testi.append(str(x))
+    gira(r)
+    prova("mai un nome, un id o un minimo al km di chi guida: solo queste "
+          "chiavi", {"ok", "viaggi", "abituali", "tappe", "giorni", "misura",
+                     "annunci", "da", "a"}, chiavi)
+    prova("...e nessun valore è un nome o l'id di un driver", [],
+          [t for t in testi if t in ("Ivo", "Lia", "322", "323", "U322",
+                                     "u323")])
+    prova("i punti sono i centri dei comuni", list(map(
+        lambda c: round(c, 4), SRV._punto_del_comune("Sondrio (SO)"))),
+          v[0]["tappe"][1][:2])
+    # la vetrina lungo la strada
+    def lista(strada):
+        r = asyncio.run(SRV.lista_annunci(
+            strada=strada, x_tg_init_data="", barattolo_sessione=""))
+        return (r if isinstance(r, list) else r["annunci"])
+    giu = lista("Aosta (AO)|Sondrio (SO)|Bolzano (BZ)")
+    prova("«Annunci lungo questa strada»: i tre da spedire, non quello a mano",
+          (3, {"spedizione", "entrambe"}),
+          (len(giu), {x["consegna"] for x in giu}))
+    prova("una strada senza città riconosciute: vetrina vuota, mai un 400",
+          [], lista("Atlantide|<b>"))
+    SRV.BRUM_BRUM_SOLO_ADMIN = True
+    prova("₿rum chiuso: la strada non filtra (la vetrina di sempre)", True,
+          len(lista("Aosta (AO)|Sondrio (SO)|Bolzano (BZ)")) > 3)
+    SRV.BRUM_BRUM_SOLO_ADMIN = False
+    prova("i punti della strada: senza doppioni, al più il tetto delle città",
+          (2, SRV.BRUM_VIAGGIO_TAPPE),
+          (len(SRV.brum_punti_strada("Sondrio|Sondrio (SO)|Bolzano")),
+           len(SRV.brum_punti_strada("|".join(
+               ["Torino", "Novara", "Milano", "Bergamo", "Brescia", "Affi",
+                "Rovereto", "Arco", "Dro", "Trento", "Verona", "Padova",
+                "Venezia", "Treviso", "Udine", "Trieste", "Bologna"])))))
 
 
 def main():
@@ -2377,7 +2493,7 @@ def main():
     for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
-              viaggio_lungo):
+              viaggio_lungo, strade_mappa):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

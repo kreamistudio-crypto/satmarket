@@ -149311,6 +149311,10 @@ def prove_effetti_ridotti():
     #   szTaglioFoto (13 dic 2026, sezioni): UNA MISURA a pagina visibile —
     #     dove finisce la ricerca del B&B e dei Libri, per il taglio netto
     #     della foto in alto —, non anima niente
+    #   giraAutoBrum (15 dic 2026, le strade di ₿rum ₿rum sulla mappa del
+    #     mercatino): la macchinina che percorre piano la strada scelta —
+    #     sposta un <g> solo, si ferma da sola a mappa chiusa o coi Punti,
+    #     e con gli effetti ridotti sta ferma (nessun giro)
     #   (ondeEvidenza, le due onde di «In evidenza», c'e' stata dal 24
     #     nov 2026 a mezzogiorno alla sera: Andrea ha voluto la luce ferma)
     chi = collections.Counter()
@@ -149323,7 +149327,7 @@ def prove_effetti_ridotti():
            "passo": 2, "mondoAccendi": 1, "mondoGiro": 1, "apriMissione": 1,
            "arenaAccendi": 1, "arenaGiro": 1, "latoApri": 1, "latoGiro": 2,
            "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1, "tastieraSegue": 2,
-           "szTaglioFoto": 1},
+           "szTaglioFoto": 1, "giraAutoBrum": 1},
           dict(chi))
 
     # --- 5) PRIMA DEL PRIMO PAINT, E DOPO /me -----------------------
@@ -188538,9 +188542,14 @@ console.log(JSON.stringify(out));
           ["tondoMappa('mercatino', mercMappaAperta, idsMappaMerc()," in merc,
            "segnaVisteMappa('mercatino', idsMappaMerc());" in merc,
            "rigaNumerinoMappa('mercatino'," in merc])
-    prova("la griglia chiede il ritiro e il comune quando la mappa e' aperta", [True, True],
-          ["if (filtroRitiro || mercMappaAperta) p.set('solo_ritiro', '1');" in mini,
-           "if (mercMappaAperta && mercMappaComune) p.set('comune', mercMappaComune);" in mini])
+    # (15 dic 2026) la scheda «🛣 Strade» di ₿rum ₿rum non e' il ritiro a
+    # mano: lì la griglia non chiede ne' il ritiro ne' il comune, ma la
+    # strada scelta (collaudo_brum_brum, «strade_mappa»)
+    prova("la griglia chiede il ritiro e il comune quando la mappa e' aperta sui Punti",
+          [True, True, True],
+          ["if (filtroRitiro || (mercMappaAperta && !_strade)) p.set('solo_ritiro', '1');" in mini,
+           "if (mercMappaAperta && !_strade && mercMappaComune) p.set('comune', mercMappaComune);" in mini,
+           "if (_strade && mercMappaStrada) p.set('strada', mercMappaStrada.join('|'));" in mini])
     prova("la busta di prima pagina accende la mappa (chiave assente = spenta)", True,
           "mercMappaDati = prendiMappaRitiro(j.mappa_ritiro);" in mini)
     prova("il tondo sta in fondo alla barra di ricerca (scelta di Andrea), non in testata",

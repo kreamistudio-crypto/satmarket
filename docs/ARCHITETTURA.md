@@ -41912,6 +41912,14 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   `#brumOrdine` nell'ordine (`brumPostoOrdine` + `brumCaricaOrdine`),
   l'etichetta 10×15 disegnata in un canvas (`brumEtichetta`), il deep
   link `brum_<salto>` → `/?brum=` → `apriBrumDaUrl`.
+· LE STRADE SULLA MAPPA (15 dic 2026): `GET /api/brum/strade` (pubblica,
+  cancello `brum_ammesso`, `brum_strade`: viaggi dei prossimi
+  BRUM_STRADE_GIORNI e tratte abituali unite per coppia di citta', solo
+  punti dei comuni, giorni, misura e conto annunci); `strada` in
+  /api/listings («A|B|C», `brum_punti_strada`, solo annunci da spedire).
+  Client: schede «📍 Punti | 🛣 Strade» in `renderMappaMerc`
+  (`mercMappaModo`, di serie Punti), `htmlStradeMerc` +
+  `disegnaStradeMerc`, la macchinina in `giraAutoBrum`/`puntoAutoBrum`.
 
 IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin; tappa 1 di 3:
 dopo vengono $₿aratto nella cassa di Woo e l'API documentata). Quando un
