@@ -138400,6 +138400,46 @@ def prove_statistiche_p2p():
               {"momento": "annullato", "quando": 30, "giro": 1,
                "attore": "seller", "dettaglio": ""}])])
 
+    # IL GIRO RIMASTO APERTO (15 dic 2026, cantiere cruscotto-p2p-
+    # fantasmi): in produzione 39 «in corso» erano giri vecchi di ordini
+    # ripresi, senza la chiusura (persa, o finita nel giro dopo)
+    def giri(momenti):
+        return [(e["giro"], e["esito"], e["motivo"], e["chiuso"])
+                for e in esiti([{"momento": n, "quando": q, "giro": g,
+                                 "attore": a, "dettaglio": d}
+                                for n, q, g, a, d in momenti])]
+    prova("un giro rimasto aperto quando l'ordine e' ripreso si chiude da "
+          "solo: tornato in vetrina, motivo «non arrivato», all'ora della "
+          "presa nuova; l'ultimo giro resta in corso",
+          [(1, "tornato", "non_arrivato", 100), (2, "in_corso", "", 0)],
+          giri([("preso", 10, 1, "buyer", ""),
+                ("fattura_chiesta", 20, 1, "mostro", ""),
+                ("preso", 100, 2, "seller", ""),
+                ("garanzia_chiesta", 110, 2, "mostro", "")]))
+    prova("...il ritorno arrivato DOPO la presa nuova (finito nel giro "
+          "dopo) e' la chiusura vera del giro prima, col suo motivo e la "
+          "sua ora, e nel giro dopo non diventa un ritiro",
+          [(1, "tornato", "a_mano", 50), (2, "in_corso", "", 0)],
+          giri([("preso", 10, 1, "buyer", ""),
+                ("garanzia_chiesta", 20, 1, "mostro", ""),
+                ("tornato", 50, 2, "buyer", "republished"),
+                ("preso", 100, 2, "seller", "")]))
+    prova("...anche un annullo per tempo scaduto finito nel giro dopo: "
+          "garanzia chiesta e mai pagata, nessun «ritirato» inventato",
+          [(1, "annullato", "garanzia_non_pagata", 50), (2, "in_corso", "", 0)],
+          giri([("preso", 10, 1, "buyer", ""),
+                ("garanzia_chiesta", 20, 1, "mostro", ""),
+                ("annullato", 50, 2, "mostro", "taker-timeout"),
+                ("preso", 100, 2, "seller", "")]))
+    prova("...un giro gia' chiuso non si tocca: il ritiro dopo il ritorno "
+          "resta un fatto dell'ordine, come prima",
+          [(1, "tornato", "a_mano", 20), (2, "ritirato", "", 30),
+           (2, "in_corso", "", 0)],
+          giri([("preso", 10, 1, "buyer", ""),
+                ("tornato", 20, 1, "buyer", "republished"),
+                ("annullato", 30, 2, "seller", ""),
+                ("preso", 100, 2, "seller", "")]))
+
     # --- 5) IL REGISTRO -----------------------------------------------
     consolida, conti = amb["_consolida_conti_p2p"], amb["_statistiche_p2p"]
     in_corso = consolida(con, ORA)
@@ -138607,15 +138647,17 @@ def prove_statistiche_p2p():
 
     # --- 7) GLI ALTRI PERIODI ------------------------------------------
     d7 = conti(con, inizio("7", ORA), ORA, in_corso)
-    prova("7 giorni: 3 completati (1 col pagamento in viaggio), 3 "
-          "annullati (1 tornato in vetrina), tasso 50%",
-          (3, 1, 3, 1, 50.0),
+    # (15 dic 2026, cantiere cruscotto-p2p-fantasmi) i tornati in
+    # vetrina stanno a parte: fuori dagli annullati e dal tasso
+    prova("7 giorni: 3 completati (1 col pagamento in viaggio), 2 "
+          "annullati e 1 tornato in vetrina a parte, tasso 60%",
+          (3, 1, 2, 1, 60.0),
           (d7["scambi"]["completati"], d7["scambi"]["in_viaggio"],
            d7["scambi"]["annullati"], d7["scambi"]["tornati"],
            d7["scambi"]["tasso"]))
-    prova("...i motivi, uno per uno",
-          {"garanzia_non_pagata": 1, "fattura_non_data": 1, "a_mano": 1},
-          d7["scambi"]["motivi"])
+    prova("...i motivi, uno per uno, e quello del tornato nel suo elenco",
+          ({"garanzia_non_pagata": 1, "a_mano": 1}, {"fattura_non_data": 1}),
+          (d7["scambi"]["motivi"], d7["scambi"]["motivi_tornati"]))
     prova("...1 scaduto senza essere preso, 1 ritirato", (1, 1),
           (d7["ordini"]["scaduti"], d7["ordini"]["ritirati"]))
     prova("...un routing che manca fa «parziale», e le nette restano "
@@ -138630,9 +138672,9 @@ def prove_statistiche_p2p():
           ["Revolut", "SEPA"],
           sorted(g["nome"] for g in d7["volume"]["metodi"]))
     d30 = conti(con, inizio("30", ORA), ORA, in_corso)
-    prova("30 giorni: 5 completati, 4 annullati; uno scambio senza euro "
-          "e senza cambio, due parti non riconosciute",
-          (5, 4, 1, 1, 2),
+    prova("30 giorni: 5 completati, 3 annullati (il tornato a parte); uno "
+          "scambio senza euro e senza cambio, due parti non riconosciute",
+          (5, 3, 1, 1, 2),
           (d30["scambi"]["completati"], d30["scambi"]["annullati"],
            d30["volume"]["senza_euro"], d30["commissioni"]["senza_cambio"],
            d30["persone"]["parti_ignote"]))
@@ -138645,8 +138687,8 @@ def prove_statistiche_p2p():
     prova("...persone: le stesse 3, tutte al primo scambio nel periodo",
           (3, 3), (d30["persone"]["diverse"], d30["persone"]["nuove"]))
     dt = conti(con, 0, ORA, in_corso)
-    prova("tutto: 5 completati, 5 annullati (c'e' anche il concordato di "
-          "35 giorni fa), tasso 50%", (5, 5, 50.0, 1),
+    prova("tutto: 5 completati, 4 annullati (c'e' anche il concordato di "
+          "35 giorni fa) e il tornato a parte, tasso 55,6%", (5, 4, 55.6, 1),
           (dt["scambi"]["completati"], dt["scambi"]["annullati"],
            dt["scambi"]["tasso"], dt["scambi"]["motivi"].get("concordato")))
     prova("un periodo senza scambi chiusi non ha un tasso (mai 0%)", None,
@@ -138848,6 +138890,13 @@ def prove_statistiche_p2p():
                        "concordato", "moderatore")
            if m + ":" not in pagina
            or f'return "{m}"' not in pezzo("_motivo_annullo_p2p")])
+    prova("...anche il motivo del giro chiuso da solo ha la sua frase, e i "
+          "tornati in vetrina hanno la loro casella, fuori dagli annullati "
+          "(15 dic 2026)", (True, True, True, False),
+          ("non_arrivato:" in pagina,
+           'motivo="non_arrivato"' in pezzo("_esiti_cronaca_p2p"),
+           "t('Tornati in vetrina', fmtP(s.tornati)" in pagina,
+           "con l'ordine tornato in vetrina" in pagina))
     prova("...e il testo che viene dal server passa da esc()", True,
           all(x in pagina for x in ("esc(u.ordine)", "esc(u.metodi || '—')",
                                     "esc(x || '—')", "nome(g.nome)")))

@@ -11744,6 +11744,13 @@
   routing di tutti gli scambi del periodo si conosce. La risposta si
   tiene un minuto in memoria (`P2P_CONTI_CACHE_S`); gli ultimi scambi
   portano le iniziali (`_iniziali_p2p`), mai nomi ne' id.
+  IL GIRO RIMASTO APERTO E I TORNATI A PARTE (15 dic 2026, cantiere
+  cruscotto-p2p-fantasmi): un giro ancora in corso quando ne comincia
+  un altro si chiude in `_esiti_cronaca_p2p`, con l'annullo o il
+  ritorno finiti in testa al giro dopo (la sua chiusura vera) o come
+  `tornato` motivo `non_arrivato` all'ora della presa nuova. Nei conti
+  `annullati`/`motivi` sono solo gli annullati, `tornati`/
+  `motivi_tornati` i ritorni in vetrina, e il tasso non conta i ritorni.
   GLI SCAMBI ON-CHAIN NEGLI STESSI CONTI (16 nov 2026, cantiere
   mappa-recenti): il 2-di-3 non passa da mostrod, quindi la rotta legge
   anche `p2p_onchain_ordini` (database dell'on-chain,

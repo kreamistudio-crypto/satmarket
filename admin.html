@@ -997,7 +997,7 @@ const PERIODI_P2P = [['oggi', 'Oggi'], ['7', '7 giorni'], ['30', '30 giorni'], [
 const MOTIVI_P2P = {garanzia_non_pagata: 'garanzia non pagata', fattura_non_data: 'fattura non data',
   tempo_scaduto: 'tempo scaduto', garanzia_scaduta: 'garanzia arrivata a scadenza', tempo_pagare_scaduto: 'tempo per pagare finito',
   a_mano: 'annullato a mano', concordato: 'annullo concordato', moderatore: 'deciso da un moderatore',
-  rimborsato: 'sats tornati a chi li aveva messi'};
+  rimborsato: 'sats tornati a chi li aveva messi', non_arrivato: 'chiusura mai arrivata da Mostro'};
 const LATI_P2P = {sell: 'Vendi', buy: 'Compra'};
 const ESITI_P2P = {completato: '✅ concluso', annullato: '❌ annullato', tornato: '🔄 tornato in vetrina'};
 /* i sats col punto delle migliaia SEMPRE: l'italiano di serie non lo
@@ -1041,8 +1041,11 @@ function disegnaP2P(){
     : P.eur_per_btc > 0
       ? `<b>≈ ${euro2(c.lorde_sats / 1e8 * P.eur_per_btc)} oggi</b><br><span style="font-size:12px">${euro2(c.euro)} quando sono arrivate${quandoArrivate}</span>`
       : `≈ ${euro2(c.euro)} quando sono arrivate${quandoArrivate}`;
-  const motivi = Object.entries(s.motivi || {}).sort((a, b) => b[1] - a[1])
+  const elencoMotivi = m => Object.entries(m || {}).sort((a, b) => b[1] - a[1])
     .map(([k, n]) => `${fmtP(n)} ${esc(MOTIVI_P2P[k] || k)}`).join(' · ');
+  const motivi = elencoMotivi(s.motivi);
+  /* 15 dic 2026: i tornati in vetrina a parte, fuori dagli annullati e dal tasso */
+  const motiviTornati = elencoMotivi(s.motivi_tornati);
   const gruppi = (righe, nome) => righe.map(g => [nome(g.nome), fmtP(g.scambi), g.euro ? euro2(g.euro) : '—', fmtP(g.sats)]);
   const fetta = (nome, f) => [nome, fmtP(f.meta), fmtP(f.sats), f.percento == null ? '—' : fmtd(f.percento, 2) + '%'];
   const fette = [fetta('A fee piena', c.fette.piena), fetta('Con sconto pionieri', c.fette.pioniere), fetta('Con sconto Lv5', c.fette.livello)];
@@ -1076,9 +1079,10 @@ function disegnaP2P(){
   <div class="card"><h2>Scambi</h2>
     <div class="tiles">
       ${t('Completati', fmtP(s.completati), (reteSola ? '' : `⚡ ${fmtP(pr.ln.scambi)} · ₿ ${fmtP(pr.oc.scambi)} · `) + (s.in_viaggio ? `${fmtP(s.in_viaggio)} col pagamento a chi compra ancora in viaggio` : 'sats arrivati a chi compra'))}
-      ${t('Annullati', fmtP(s.annullati), (motivi || 'nessuno') + (s.tornati ? ` — ${fmtP(s.tornati)} con l'ordine tornato in vetrina` : ''))}
+      ${t('Annullati', fmtP(s.annullati), motivi || 'nessuno')}
+      ${t('Tornati in vetrina', fmtP(s.tornati), (motiviTornati ? motiviTornati + ' · ' : '') + 'chi aveva preso si è ritirato, l\'ordine è rimasto nel libro')}
       ${t('In corso adesso', fmtP(s.in_corso), (s.in_disputa ? `${fmtP(s.in_disputa)} in disputa · ` : '') + 'non dipende dal periodo')}
-      ${t('Tasso di completamento', s.tasso == null ? '—' : fmtd(s.tasso, 1) + '%', 'completati su chiusi (completati + annullati)')}
+      ${t('Tasso di completamento', s.tasso == null ? '—' : fmtd(s.tasso, 1) + '%', 'completati su chiusi (completati + annullati; i tornati in vetrina non contano)')}
     </div>
   </div>
 

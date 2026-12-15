@@ -101879,14 +101879,43 @@ def _esiti_cronaca_p2p(momenti) -> list:
     IL GIRO E' QUELLO DELLA CRONACA: quante prese mostrod ha raccontato
     fin li'. A parita' d'ora decide `_PESO_MOMENTO_P2P`, come per lo
     stato che vede il client. UNA CRONACA CHE COMINCIA A META' (la presa
-    mai arrivata) apre lo scambio al primo momento che vede."""
+    mai arrivata) apre lo scambio al primo momento che vede.
+    IL GIRO RIMASTO APERTO (15 dic 2026, cantiere cruscotto-p2p-fantasmi,
+    Andrea: «si cruscotto» dopo i «40 in corso» che erano 39 fantasmi):
+    il giro conta le PRESE all'arrivo dell'evento, quindi un ritorno in
+    vetrina che arriva DOPO la presa successiva finisce nel giro dopo, e
+    un ritorno perso non arriva proprio. Il giro prima restava «in
+    corso» per quaranta giorni. Adesso un giro aperto quando ne comincia
+    un altro si chiude: con l'annullo o il ritorno finiti in testa al
+    giro dopo (prima della sua presa), che e' la sua chiusura vera, col
+    suo motivo; se no come `tornato`, motivo `non_arrivato`, all'ora
+    della presa nuova — l'ordine era di nuovo in vetrina, per forza."""
     per_giro = {}
     for m in momenti or []:
         per_giro.setdefault(int(m["giro"] or 0), []).append(m)
     fuori = []
+    prima, visti_prima = None, set()    # lo scambio del giro prima, se aperto
     for giro in sorted(per_giro):
         fila = sorted(per_giro[giro], key=lambda m: (
             int(m["quando"] or 0), _PESO_MOMENTO_P2P.get(str(m["momento"]), 0)))
+        if prima is not None:
+            testa = 0
+            while testa < len(fila) and str(fila[testa]["momento"] or "") in (
+                    "annullato", "tornato"):
+                testa += 1
+            if testa:
+                m = fila[0]
+                prima.update(esito=str(m["momento"]), chiuso=int(m["quando"] or 0),
+                             ultimo=str(m["momento"]),
+                             motivo=_motivo_annullo_p2p(str(m["attore"] or ""),
+                                                        str(m["dettaglio"] or ""),
+                                                        visti_prima))
+                fila = fila[testa:]
+                prima = None
+            elif fila:
+                prima.update(esito="tornato", chiuso=int(fila[0]["quando"] or 0),
+                             ultimo="tornato", motivo="non_arrivato")
+                prima = None
         s, visti = None, set()
         for m in fila:
             nome, quando = str(m["momento"] or ""), int(m["quando"] or 0)
@@ -101918,6 +101947,8 @@ def _esiti_cronaca_p2p(momenti) -> list:
                               "disputa": False, "ultimo": nome})
         if s is not None:
             fuori.append(s)
+            if s["esito"] == "in_corso":
+                prima, visti_prima = s, visti
     return fuori
 
 
@@ -102278,6 +102309,13 @@ def _statistiche_p2p(con, da: int, adesso: int, in_corso: list,
     UNO SCAMBIO STA NEL PERIODO IN CUI SI E' CHIUSO; un ordine in quello
     in cui e' stato pubblicato. IL TASSO e' completati su chiusi —
     completati piu' annullati — e senza chiusi non c'e' (None, mai 0%).
+    I TORNATI IN VETRINA STANNO A PARTE (15 dic 2026, cantiere
+    cruscotto-p2p-fantasmi, Andrea: «si cruscotto»): chi aveva preso si e'
+    ritirato e l'ordine e' rimasto nel libro, che non e' uno scambio
+    perso. `annullati` e `motivi` sono solo gli annullati veri, `tornati`
+    e `motivi_tornati` i ritorni, e il tasso non conta i ritorni: con
+    loro dentro, dieci curiosi in un pomeriggio facevano sembrare rotto
+    un P2P che conclude.
     LE COMMISSIONI sono il totale bloccato da chi vende meno il netto a
     chi compra: lorde. Nette = meno il routing, e SOLO se il routing di
     tutti gli scambi del periodo si conosce: una somma a meta' passata
@@ -102299,15 +102337,18 @@ def _statistiche_p2p(con, da: int, adesso: int, in_corso: list,
     in_corso = (list(in_corso) if ln else []) + list(oc.get("in_corso") or [])
     fatti = [r for r in righe if r["esito"] == "completato"]
     rotti = [r for r in righe if r["esito"] in ("annullato", "tornato")]
-    motivi = {}
+    motivi, motivi_tornati = {}, {}
     for r in rotti:
-        motivi[r["motivo"] or "tempo_scaduto"] = motivi.get(
+        dove = motivi_tornati if r["esito"] == "tornato" else motivi
+        dove[r["motivo"] or "tempo_scaduto"] = dove.get(
             r["motivo"] or "tempo_scaduto", 0) + 1
-    chiusi = len(fatti) + len(rotti)
-    scambi = {"completati": len(fatti), "annullati": len(rotti),
-              "tornati": sum(1 for r in rotti if r["esito"] == "tornato"),
+    annullati = sum(1 for r in rotti if r["esito"] == "annullato")
+    chiusi = len(fatti) + annullati
+    scambi = {"completati": len(fatti), "annullati": annullati,
+              "tornati": len(rotti) - annullati,
               "in_viaggio": sum(1 for r in fatti if not r["pagato"]),
-              "motivi": motivi, "in_corso": len(in_corso),
+              "motivi": motivi, "motivi_tornati": motivi_tornati,
+              "in_corso": len(in_corso),
               "in_disputa": sum(1 for s in in_corso if s.get("disputa")),
               "tasso": round(len(fatti) * 100 / chiusi, 1) if chiusi else None}
 

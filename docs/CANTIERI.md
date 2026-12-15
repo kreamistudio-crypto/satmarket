@@ -102811,3 +102811,34 @@ PROVATO: `prove_chat_mercatino` (la riga col nome intero; «To The Mooon» inter
 storti, nel titolo; un nome di 50 segni a 32 coi puntini; «Si apre appena Vera Rossi»).
 Controprove: la prima parola rimessa, 3 rosse; il taglio tolto, 1 rossa. NON PROVATO DAL VIVO: il
 telefono, alla prossima chat d'ordine con un negozio di più parole.
+
+## Il cruscotto P2P coi numeri veri: i giri fantasma e i tornati in vetrina a parte (15 dic 2026, cantiere cruscotto-p2p-fantasmi)
+Andrea vedeva nel cruscotto «40 in corso» e un tasso del 20%. Letto sul VPS in sola lettura (comandi
+nel thread «Capire perché tanti scambi P2P si annullano», solo conteggi): negli ultimi 7 giorni il
+Lightning ha 6 conclusi e 15 rotti, ma 10 sono «tornati in vetrina» chiusi da CHI PRENDE (dettaglio
+republished, ~11 minuti dopo la presa: 5 alla garanzia chiesta, 3 subito, 2 alla fattura chiesta);
+5 sono garanzie mai pagate (3 di chi pubblica, maker-timeout dopo le sue 3 ore; 2 di chi prende).
+L'on-chain sta bene: 12 rilasciati, 2 annullati dopo la presa. E i «40 in corso» erano 39 GIRI
+FANTASMA: giri presi di ordini poi ripresi, senza la loro chiusura nella cronaca, 38 fermi da oltre
+7 giorni su ordini già success/canceled nel libro.
+LA CAUSA: il giro di `p2p_momenti` conta le prese ALL'ARRIVO dell'evento (`_registra_evento_p2p`),
+quindi un ritorno in vetrina che arriva dopo la presa successiva finisce nel giro dopo, e un ritorno
+perso non arriva proprio. `_esiti_cronaca_p2p` lasciava il giro prima «in corso» fino alla scopa dei
+40 giorni. DECISO (Andrea: «si cruscotto»): (1) un giro ancora aperto quando ne comincia un altro si
+chiude. Se in testa al giro dopo, prima di ogni altro momento, c'è un annullato o un tornato, è la
+sua chiusura vera: col suo motivo (`_motivo_annullo_p2p` coi momenti del giro prima) e la sua ora, e
+nel giro dopo non diventa più un «ritirato» inventato. Se no si chiude come `tornato` col motivo
+nuovo `non_arrivato` («chiusura mai arrivata da Mostro»), all'ora della presa nuova: l'ordine era
+per forza di nuovo in vetrina. (2) I TORNATI IN VETRINA STANNO A PARTE in `_statistiche_p2p`:
+`annullati` e `motivi` sono solo gli annullati veri, `tornati` e `motivi_tornati` i ritorni, e il
+tasso è completati su completati + annullati, senza i ritorni. In /admin una casella sua «Tornati in
+vetrina» accanto ad «Annullati». SCARTATO: rinumerare i giri per ora di mostrod (cambierebbe le
+chiavi di `p2p_conti` e di `p2p_scambi`); toccare il database. LIMITI: un «ritirato» già scritto in
+`p2p_conti` da un annullo finito nel giro sbagliato resta lì (rarissimo, non si riscrive una riga);
+l'ultimo giro di un ordine mai ripreso, se la sua chiusura è persa, resta in corso come prima. Il
+grafico ordini/prezzo conta ancora «annullati» con i tornati dentro: non toccato. Dopo la
+promozione i giri fantasma entrano nel registro come tornati, con la loro ora vecchia (nel periodo
+«Tutto», non nei 7 giorni). PROVATO: `prove_statistiche_p2p` 106/0 con 4 prove nuove sui giri e una
+sulla pagina; controprove rosse: chiusura del giro tolta (3 rosse), tasso coi ritorni (2 rosse).
+Collaudi `collaudo_statistiche_p2p`, `collaudo_dispute_cruscotto`, `collaudo_dispute_p2p` verdi nel
+venv senza coincurve.
