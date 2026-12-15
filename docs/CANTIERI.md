@@ -102795,3 +102795,19 @@ bordeaux di «Prendi in prestito». È carta chiara anche col tema scuro,
 come le schede. Testi invariati.
 
 (15 dic 2026, Andrea: «l'icona lasciala solo nel tasto») via il 📚 accanto al titolo del foglietto: resta solo in «📚 Presta un libro».
+
+## Il nome intero nel titolo della chat dell'ordine (15 dic 2026, cantiere chat-nome-intero, dalla domanda di Andrea: «Il negozio si chiama To The Moon, però perché vedo chat con to?»)
+
+IL DIFETTO. Nella chat di un ordine del mercatino il titolo diceva «💬 Chat con To» per il negozio
+«To The Mooon»: `chatMercNomeP2P` teneva la prima parola del nome, come un nome di battesimo. Lo
+stesso difetto della mancia del 14 nov («Il nome intero di chi vende nella mancia»), e la stessa
+decisione: il nome di un negozio non si accorcia da noi. DECISO: `chatMercNomeP2P` torna il nome
+INTERO, spazi doppi e ai bordi tolti; solo sopra `CHAT_NOME_MAX` (32 segni: Telegram ammette nomi
+fino a 128) si ferma coi puntini «…». Il nome va dove andava il primo: il titolo «Chat con», le
+righe della chat, «Si apre appena <nome> apre l'ordine». Nessun testo nuovo.
+FUORI APPOSTA (regola «solo quel che chiede»): «💬 Contatta» (`contattaNome`) e lo scambio on-chain
+tengono ancora la prima parola; gli scambi P2P restano col primo nome (`nomeControparteP2P`).
+PROVATO: `prove_chat_mercatino` (la riga col nome intero; «To The Mooon» intero anche con spazi
+storti, nel titolo; un nome di 50 segni a 32 coi puntini; «Si apre appena Vera Rossi»).
+Controprove: la prima parola rimessa, 3 rosse; il taglio tolto, 1 rossa. NON PROVATO DAL VIVO: il
+telefono, alla prossima chat d'ordine con un negozio di più parole.

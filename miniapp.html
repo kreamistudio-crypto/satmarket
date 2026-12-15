@@ -150267,10 +150267,19 @@ function chatMercOrdineP2P(id){
   const n = Number(String(id).slice(1));
   return orders.find(x => x && x.id === n) || null;
 }
-/* PURA: il nome di battesimo dell'altra parte, dal volto dell'ordine */
+/* PURA: il nome INTERO dell'altra parte, dal volto dell'ordine (15 dic
+   2026, Andrea: «Il negozio si chiama To The Moon, perché vedo chat con
+   to?»). Prima teneva la prima parola come un nome di battesimo, e un
+   negozio di tre parole diventava «Chat con To»: il nome di un negozio
+   non si accorcia da noi (come la mancia, Cantieri «Il nome intero di chi
+   vende nella mancia»). Spazi doppi e ai bordi via; solo un nome
+   lunghissimo (Telegram ne ammette fino a 128 segni) si ferma a
+   CHAT_NOME_MAX con «…», perche' sta nel titolo e nelle righe della chat. */
+const CHAT_NOME_MAX = 32;
 function chatMercNomeP2P(om){
   const v = (om && (om.role === 'buyer' ? om.voltoVenditore : om.voltoCompratore)) || {};
-  return v.nome ? String(v.nome).split(' ')[0] : '';
+  const n = v.nome ? String(v.nome).replace(/\s+/g, ' ').trim() : '';
+  return n.length > CHAT_NOME_MAX ? n.slice(0, CHAT_NOME_MAX - 1).trimEnd() + '…' : n;
 }
 /* PURA (su `orders` e `p2pChatMercInfo`): la riga che il motore della
    chat legge per un ordine del mercatino, con la forma di quella di uno

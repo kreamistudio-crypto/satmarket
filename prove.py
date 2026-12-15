@@ -217999,12 +217999,23 @@ const om = (role, state, chat) => ({id: 12, role: role, state: state, chat: chat
 orders = [om('buyer', 'locked', 'aperta')];
 const riga = chatScRigaP2P('m12');
 R.riga = [riga.mercatino, riga.nome, riga.lato, riga.disputa, riga.peer, riga.mie.length];
+/* IL NOME INTERO (15 dic 2026, «Chat con To» per «To The Mooon»): un
+   negozio di tre parole resta intero, nel titolo e nella riga; spazi
+   doppi e ai bordi via; solo un nome lunghissimo si ferma coi puntini */
+const nomeDi = n => { orders = [{id: 12, role: 'buyer', state: 'locked', chat: 'aperta',
+  voltoVenditore: {nome: n}, voltoCompratore: {nome: 'Carlo'}}]; currentOrder = orders[0];
+  return chatScRigaP2P('m12').nome; };
+const lungo = 'Bottega delle cose belle e utili di Vera da Torino';
+R.nomeIntero = [nomeDi('To The Mooon'), nomeDi('  To   The Mooon '), nomeDi(lungo).length,
+                nomeDi(lungo).slice(-1), nomeDi(lungo).indexOf('Bottega delle cose belle') === 0,
+                chatMercBloccoHTML(orders[0]).indexOf('Chat con To The Mooon') >= 0 ? 'no' : 'si',
+                (nomeDi('To The Mooon'), chatMercBloccoHTML(orders[0]).indexOf('Chat con To The Mooon</b>') >= 0)];
 orders = [om('admin', 'dispute', 'moderazione')];
 R.rigaAdmin = chatScRigaP2P('m12');
 const blocco = (role, state, chat) => { orders = [om(role, state, chat)]; currentOrder = orders[0]; return chatMercBloccoHTML(orders[0]); };
 const b1 = blocco('buyer', 'locked', 'aperta');
 R.aperta = [b1.indexOf('id="p2pChatSc"') >= 0, b1.indexOf('Chat con Vera') >= 0, b1.indexOf(esc(CHATSC_MERC_AVVISO)) >= 0,
-            b1.indexOf(esc(CHATSC_MERC_PATTO)) >= 0, b1.indexOf("Si apre appena Vera apre l'ordine.") >= 0];
+            b1.indexOf(esc(CHATSC_MERC_PATTO)) >= 0, b1.indexOf("Si apre appena Vera Rossi apre l'ordine.") >= 0];
 const b2 = blocco('seller', 'locked', 'aperta');
 R.chiVende = b2.indexOf('Chat con Carlo') >= 0;
 R.vuote = [blocco('buyer', 'creato', ''), blocco('buyer', 'annullato', ''), blocco('admin', 'dispute', 'moderazione')];
@@ -218129,11 +218140,14 @@ R.colonna = [conChat.classList.has('con-chatsc'), senza.classList.has('con-chats
         return
     prova("LA CHIAVE DELL'ORDINE: stesso profilo e stesso ordine, stessa chiave; un altro ordine, un'altra; "
           "non e' la chiave del profilo", [True] * 5, R["chiave"])
-    prova("LA RIGA che il motore legge: un ordine del mercatino, il nome di battesimo dell'altra parte, il lato",
-          [True, "Vera", "compro", False, "", 0], R["riga"])
+    prova("LA RIGA che il motore legge: un ordine del mercatino, il nome INTERO dell'altra parte, il lato",
+          [True, "Vera Rossi", "compro", False, "", 0], R["riga"])
+    prova("IL NOME INTERO: «To The Mooon» resta intero (spazi ripuliti), nella riga e nel titolo «Chat con»; "
+          "un nome lunghissimo si ferma a 32 segni coi puntini",
+          ["To The Mooon", "To The Mooon", 32, "…", True, "si", True], R["nomeIntero"])
     prova("...per chi non e' una parte (il moderatore) non c'e'", None, R["rigaAdmin"])
     prova("IL RIQUADRO, a ordine pagato: la chat dello scambio, con l'avviso e il patto dell'ordine, e «si apre "
-          "appena Vera apre l'ordine»", [True] * 5, R["aperta"])
+          "appena Vera Rossi apre l'ordine» (il nome intero)", [True] * 5, R["aperta"])
     prova("...a chi vende, col nome di chi compra", True, R["chiVende"])
     prova("PRIMA DEL PAGAMENTO, MAI PAGATO, e al moderatore: niente riquadro", ["", "", ""], R["vuote"])
     prova("A ORDINE CONCLUSO la riga «chat chiusa», e nessun riquadro", [True, False], R["chiusa"])
