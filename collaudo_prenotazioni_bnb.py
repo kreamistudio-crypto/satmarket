@@ -1170,6 +1170,28 @@ def main():
     prova("...e finita la prenotazione si stringe", (1, 1),
           tuple(vero.execute("SELECT bnb_camere, bnb_ospiti_max FROM annunci "
                              "WHERE id=?", (rq,)).fetchone()))
+    # la casa intera prenotata non si divide in camere sotto chi l'ha presa
+    chi(809)
+    rq2 = richiedi(rq, {"arrivo": g(30), "partenza": g(32), "ospiti": 1,
+                        "annullo": SRV.bnb_calendario(rq)["annullo"]})["prenotazione"]
+    chi(666)
+    alza("la casa intera con una prenotazione viva non si divide in camere",
+         lambda: modifica(rq, {**casa, "titolo": "Casa che cambia regola",
+                               "bnb_notti_min": 1, "bnb_ospiti_max": 1,
+                               "bnb_camere": 3}), codici=(409,), dentro="dividerla")
+    modifica(rq, {**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+                  "bnb_ospiti_max": 2, "bnb_camere": 1})
+    prova("...gli ospiti della casa intera invece si allargano", (1, 2),
+          tuple(vero.execute("SELECT bnb_camere, bnb_ospiti_max FROM annunci "
+                             "WHERE id=?", (rq,)).fetchone()))
+    chi(809)
+    annulla(rq2["id"])
+    chi(666)
+    modifica(rq, {**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+                  "bnb_ospiti_max": 2, "bnb_camere": 3})
+    prova("...e finita la prenotazione si divide", (3, 2),
+          tuple(vero.execute("SELECT bnb_camere, bnb_ospiti_max FROM annunci "
+                             "WHERE id=?", (rq,)).fetchone()))
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

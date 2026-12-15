@@ -46811,10 +46811,17 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # prenotazioni vive (chieste, accettate o pagate, non ancora finite):
     # le notti gia' tenute non ci starebbero piu', o la cassa farebbe
     # pagare una prenotazione nata su un'altra casa. Si allarga sempre;
-    # si stringe quando sono finite
-    if PRENOTAZIONI_BNB and e_casa(a) and bnb_ora[0] and (
-            ("bnb_camere" in d and bnb_camere_da_payload(d.get("bnb_camere"))
-             < bnb_camere(a))
+    # si stringe quando sono finite.
+    # ...E LA CASA INTERA DIVISA IN CAMERE (revisione 15 dic 2026): da 1 a
+    # piu' camere chi ha prenotato la casa intera si troverebbe altri
+    # ospiti (la sua riga tiene UNA camera), e gli ospiti massimi della
+    # casa diventerebbero «per camera». Anche questo aspetta la fine
+    camere_nuove = (bnb_camere_da_payload(d.get("bnb_camere"))
+                    if "bnb_camere" in d else bnb_camere(a))
+    divisa = (PRENOTAZIONI_BNB and e_casa(a) and bnb_ora[0]
+              and bnb_camere(a) <= 1 < camere_nuove)
+    if divisa or PRENOTAZIONI_BNB and e_casa(a) and bnb_ora[0] and (
+            camere_nuove < bnb_camere(a)
             or ("bnb_notti_min" in d
                 and bnb_ora[1] < int(a["bnb_ospiti_max"] or 1))):
         adesso_m = int(time.time())
@@ -46828,9 +46835,13 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             con.rollback()
             con.close()
             _togli_foto_mai_entrate(nomi_nuovi)
-            raise HTTPException(409, "Ci sono prenotazioni in corso: le "
-                                     "camere e gli ospiti per camera si "
-                                     "possono ridurre quando sono finite")
+            raise HTTPException(409, "Ci sono prenotazioni della casa "
+                                     "intera in corso: potrai dividerla in "
+                                     "camere quando sono finite"
+                                if divisa else
+                                "Ci sono prenotazioni in corso: le "
+                                "camere e gli ospiti per camera si "
+                                "possono ridurre quando sono finite")
     if PRENOTAZIONI_BNB and ("bnb_notti_min" in d or not (
             consegna == "servizio"
             and categoria_valida(d.get("categoria")) == BNB_CATEGORIA)):

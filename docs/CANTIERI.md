@@ -102731,3 +102731,12 @@ torna intero invece del vecchio 409 «scrivi ai moderatori»; la richiesta porta
 calendario e se chi affitta l'ha cambiata nel frattempo fa 409 (come il prezzo alla cassa). PROVATO:
 collaudo_prenotazioni_bnb 208/0 (sezione 20 nuova), controprove rosse: percento visto ignorato (3),
 modifica senza guardia (2), regola letta ignorata (1), protezione divisa (1), ricevuta coi 7 giorni (1).
+
+## B&B: la casa intera prenotata non si divide in camere (15 dic 2026)
+Dalla revisione della promozione: da 1 camera (la casa intera) a più camere con una prenotazione
+viva, chi aveva preso la casa intera si sarebbe trovato altri ospiti (la sua riga tiene UNA camera)
+e gli ospiti massimi della casa sarebbero diventati «per camera». `modifica_annuncio` ora lo ferma
+con la stessa guardia del «ridurre» (richiesta, accettata o pagata con partenza futura) e una frase
+sua: «Ci sono prenotazioni della casa intera in corso: potrai dividerla in camere quando sono
+finite». Gli ospiti della casa intera si allargano sempre. PROVATO: collaudo_prenotazioni_bnb 211/0,
+controprova (guardia tolta) rossa.

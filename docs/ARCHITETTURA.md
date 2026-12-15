@@ -41669,7 +41669,7 @@ intero); `bnb_annulla` vuole il `rimborso_pct` che la pagina ha mostrato
 il giorno conta a Roma; `bnb_richiedi` confronta la regola letta dal
 calendario (`annullo`) con quella di adesso; `modifica_annuncio` non
 riduce camere ne' ospiti per camera con prenotazioni vive (partenza
-futura); ricevuta e avviso a chi affitta dicono la regola fotografata
+futura), ne' divide in camere una casa intera prenotata; ricevuta e avviso a chi affitta dicono la regola fotografata
 (`bnb_frase_annullo`, gemella di `bnbFraseAnnullo`).
 «⚡ PRENOTI SUBITO» (14 dic 2026) e' la colonna `annunci.bnb_subito`
 (0/1, solo su una casa, `bnb_subito_da_payload`; la modifica la tocca
