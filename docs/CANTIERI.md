@@ -102601,3 +102601,7 @@ ci/collaudi.txt`, venv senza coincurve, fastapi con opentelemetry-api
 <1.46): 191 verdi, 0 rossi. NON PROVATO DAL VIVO: l'avviso vero a un account Nostr
 (DM, avviso in app), la notifica sul telefono, i due tasti uno sotto l'altro
 nel bot.
+
+### Sezioni: il + senza «Vendi» e il cruscotto al massimo (15 dic 2026)
+
+Andrea: «per tutte le sezioni leva la scritta vendi sotto il bottone al tasto del più, lascialo solo nel Market» e, per ₿enzina, «di default è impostato su tutti, però la lancetta è a 0 e tutto è 0 stona… impostare le lancette al massimo». (1) `go()` accende `body.con-sezione` sulla vista della sezione, e la scritta «Vendi» del + esce come nel P2P (opacità, visibilità col ritardo della corsa), senza la salita del tondo; il + fa lo stesso mestiere di prima (Vendi già sulla categoria della sezione). (2) La lancetta dice QUANTI mezzi passano: «Tutti» = lancetta al massimo con l'arco tutto acceso; ogni tocco stringe il filtro di una tacca e la lancetta scende (`fr = 1 - i / n`, mai a zero: anche il filtro più stretto lascia passare qualcosa); dopo l'ultimo torna su «Tutti». Per questo l'ordine dei valori di prezzo e km è rovesciato (Tutti, 30.000 €, 15.000 €… e Tutti, 200.000, 150.000…), l'anno resta «dal 2000» → «dal 2020». Il 14 dic «Tutti» era la lancetta a riposo a sinistra (domanda di Andrea sulle lancette diverse): stesso principio, tutte e tre uguali su «Tutti», ma in alto. Nessun testo nuovo. Prova in `prove_sezioni_solo_moderatori`; controprova: la formula vecchia → rossa.

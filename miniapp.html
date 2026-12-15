@@ -11293,6 +11293,10 @@
   body.nav-p2p nav button.sell .eti-pila>.eti:not(.eti-p2p){
     transform:translateY(120%);opacity:0;visibility:hidden;
     transition-delay:0s,0s,var(--p2p-corsa)}
+  /* DENTRO UNA SEZIONE (15 dic 2026, Andrea) il + resta senza scritta:
+     «Vendi» c'e' solo nel Market. Stessa uscita del P2P, senza la salita */
+  body.con-sezione nav button.sell .eti-pila>.eti:not(.eti-p2p){
+    opacity:0;visibility:hidden;transition-delay:0s,0s,var(--p2p-corsa)}
   /* nel libro il tondo sale di un soffio; colore e forma li porta la
      sua pelle (vedi sopra), qui c'e' solo la corsa */
   body.nav-p2p nav button.sell .ic{transform:translateY(-15px)}
@@ -29588,12 +29592,15 @@ const SZ_COME_PRESTITO = () => `<div class="sz-prestbox"><i>Come funziona il pre
 /* IL CRUSCOTTO DI ₿ENZINA: tre lancette che si toccano e girano sul
    valore dopo. Filtrano gli annunci gia' caricati: prezzo dal giudice
    dei prezzi, km e anno letti dal testo (szSpecAuto); un mezzo che non
-   li dice esce quando la lancetta non e' su «Tutti». «Tutti» e' sempre la lancetta a
-   riposo, a sinistra con l'arco spento, in tutte e tre (Andrea 14 dic: «perché le lancette
-   sono diverse nella parte tutti?») */
+   li dice esce quando la lancetta non e' su «Tutti». «Tutti» e' la lancetta AL
+   MASSIMO, con l'arco tutto acceso, in tutte e tre (Andrea 15 dic: «tutto e 0
+   stona… impostare le lancette al massimo»; il 14 era a riposo, a sinistra):
+   la lancetta dice QUANTI mezzi passano. Ogni tocco stringe il filtro e la
+   lancetta scende di una tacca (mai fino a zero: anche il filtro piu' stretto
+   lascia passare qualcosa), e dopo l'ultimo torna su «Tutti» */
 const SZ_CRUSCOTTO = [
-  {id: 'p', n: 'Prezzo max', v: [0, 2000, 5000, 8000, 15000, 30000], t: v => v ? fmt(v) + ' €' : 'Tutti'},
-  {id: 'k', n: 'Km max', v: [0, 50000, 100000, 150000, 200000], t: v => v ? fmt(v) : 'Tutti'},
+  {id: 'p', n: 'Prezzo max', v: [0, 30000, 15000, 8000, 5000, 2000], t: v => v ? fmt(v) + ' €' : 'Tutti'},
+  {id: 'k', n: 'Km max', v: [0, 200000, 150000, 100000, 50000], t: v => v ? fmt(v) : 'Tutti'},
   {id: 'a', n: 'Anno', v: [0, 2000, 2005, 2010, 2015, 2020], t: v => v ? 'dal ' + v : 'Tutti'},
 ];
 const szCruscottoDi = st => (st.cr = st.cr || {p: 0, k: 0, a: 0});
@@ -29603,7 +29610,7 @@ function disegnaCruscotto(){
   const cr = szCruscottoDi(sezSt('motori'));
   w.innerHTML = `<h2 class="sz-h2 sz-h2-riga"><span>Il tuo cruscotto</span><button type="button" onclick="sezAzzeraCruscotto()">Azzera</button></h2>
     <div class="sz-cruscotto">${SZ_CRUSCOTTO.map(g => {
-      const i = cr[g.id], fr = i / (g.v.length - 1);
+      const i = cr[g.id], fr = 1 - i / g.v.length;
       return `<button type="button" class="lc" onclick="sezGiraLancetta('${g.id}')" aria-label="${g.n}">
         <svg viewBox="0 0 100 58" aria-hidden="true"><path d="M10 52A40 40 0 0 1 90 52" class="fd"/>
           <path d="M10 52A40 40 0 0 1 90 52" class="pn" style="stroke-dasharray:${(fr * 125.7).toFixed(1)} 200"/>
@@ -32133,6 +32140,9 @@ function go(view){
      uscendo, una morfosi a meta' si posa e la vista smette il vestito
      della morfosi (vedi lasciaMorfoVendi). */
   document.body.classList.toggle('con-vendi', view==='vendi');
+  /* (15 dic 2026, Andrea: «per tutte le sezioni leva la scritta vendi
+     sotto il tasto del più, lascialo solo nel Market») */
+  document.body.classList.toggle('con-sezione', view==='sezione');
   /* il banner «Cosa vuoi fare?» guarda le leve di adesso (3 dic 2026) */
   if (view === 'vendi') vestiCosaVendi();
   if (view !== 'vendi') lasciaMorfoVendi(daVendi, view);

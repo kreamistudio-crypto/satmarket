@@ -262686,6 +262686,23 @@ def prove_sezioni_solo_moderatori():
           True, _vp.index("sezNorm(l.title)") < _vp.index("v.cas === l.sotto")
           < _vp.index("v.catDi === l.cat") < _vp.index("sezNorm(l.desc)")
           and "k === 'motori' || k === 'lavoro' ? st.items.filter(l => sezVoceParole(k, l) === v)" in mini_sw)
+    # (15 dic 2026, Andrea) dentro una sezione il + non dice «Vendi», e il
+    # cruscotto di ₿enzina parte con le lancette AL MASSIMO su «Tutti»
+    prova("dentro una sezione il + resta senza scritta «Vendi» (solo nel Market)",
+          [True, True],
+          ["document.body.classList.toggle('con-sezione', view==='sezione');" in mini_sw,
+           "body.con-sezione nav button.sell .eti-pila>.eti:not(.eti-p2p){" in mini_sw])
+    _crv = re.findall(r"\{id: '(\w)', n: '[^']+', v: \[([\d, ]+)\]", mini_sw)
+    _crv = {k: [int(x) for x in v.split(",")] for k, v in _crv}
+    _fr = lambda i, n: 1 - i / n
+    prova("...₿enzina: «Tutti» e' la lancetta al massimo, ogni tocco stringe e la fa scendere, mai a zero",
+          [True, True, True, True],
+          ["fr = 1 - i / g.v.length;" in mini_sw,
+           all(v[0] == 0 for v in _crv.values()) and len(_crv) == 3,
+           _crv.get("p", [0])[1:] == sorted(_crv.get("p", [0])[1:], reverse=True)
+           and _crv.get("k", [0])[1:] == sorted(_crv.get("k", [0])[1:], reverse=True)
+           and _crv.get("a", [0])[1:] == sorted(_crv.get("a", [0])[1:]),
+           all(_fr(len(v) - 1, len(v)) > 0 for v in _crv.values())])
     # VENDI DA UNA SEZIONE (14 dic 2026, Andrea): il + dentro una sezione
     # apre Vendi sulla sua categoria; modifica/duplicato/offerta no
     _vds = _fn_js(mini_sw, "function vendiDaSezione(k){")
