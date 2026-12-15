@@ -443,10 +443,12 @@ def main():
     # --- 7. l'annullo ------------------------------------------------------
     AVVISI.clear()
     chi(111)
-    r = annulla(p1["id"])
+    # la Mini App di ieri non manda il percento: sul rimborso intero passa
+    # (revisione 15 dic 2026), sul parziale si ferma (sezione 19)
+    r = annulla(p1["id"], None)
     o = vero.execute("SELECT stato, annullato_compratore_il, annullato_venditore_il "
                      "FROM ordini WHERE id=?", (oid,)).fetchone()
-    prova("annullo a 20 giorni: l'ordine va a rimborso, timbro dell'ospite",
+    prova("annullo a 20 giorni, dalla pagina di ieri: l'ordine va a rimborso, timbro dell'ospite",
           ("refund", True, 0), (o["stato"], bool(o["annullato_compratore_il"]),
                                 o["annullato_venditore_il"] or 0))
     prova("...il rimborso parte", [oid], RIMBORSI)

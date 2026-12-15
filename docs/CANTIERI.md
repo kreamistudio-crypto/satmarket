@@ -102871,3 +102871,11 @@ controprove rosse (fisso ignorato nel minimo: 2 rosse; firma non
 guardata: 4 rosse); schermate del modulo e della tratta in Chromium
 (/mnt/project-files/spedizioni-nostr/fisso/). Mai provato dal vivo.
 
+
+## B&B: l'annullo dalla Mini App di ieri (15 dic 2026)
+Dalla revisione: dopo le cure del percento visto, una Mini App rimasta aperta da prima (che il
+`rimborso_pct` non lo manda) prendeva SEMPRE il 409. Ora la chiave mancante vale «accetto quello di
+adesso» solo quando il rimborso è intero, cioè quello che le sue parole promettevano; su un
+parziale si ferma come prima e la pagina rilegge. PROVATO: collaudo_prenotazioni_bnb 211/0 (l'annullo
+intero della sezione 7 passa dalla pagina di ieri), controprove rosse: guardia tolta (il 409 torna),
+chiave mancante accettata anche sul parziale (2 rosse nella sezione 19).

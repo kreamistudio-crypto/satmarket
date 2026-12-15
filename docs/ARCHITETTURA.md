@@ -41672,7 +41672,8 @@ di chi affitta: e' un annullo, non una vendita. LE CURE DELLA REVISIONE
 (15 dic 2026): la parte si fa sul soggiorno, senza la protezione
 (`bnb_parte_trattenuta_ordine`; pochi sats indivisibili = rimborso
 intero); `bnb_annulla` vuole il `rimborso_pct` che la pagina ha mostrato
-(la vista da' anche `rimborso_sats`) e su un percento diverso fa 409 —
+(la vista da' anche `rimborso_sats`; la pagina di ieri che non lo
+manda passa solo sul rimborso intero) e su un percento diverso fa 409 —
 il giorno conta a Roma; `bnb_richiedi` confronta la regola letta dal
 calendario (`annullo`) con quella di adesso; `modifica_annuncio` non
 riduce camere ne' ospiti per camera con prenotazioni vive (partenza

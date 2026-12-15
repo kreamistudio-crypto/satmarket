@@ -65280,6 +65280,12 @@ async def bnb_annulla(pid: int, req: Request, x_tg_init_data: str = Header(""),
         visto = int(d.get("rimborso_pct"))
     except (TypeError, ValueError):
         visto = -1
+    # ...ma la Mini App di ieri, ancora aperta, il percento non lo manda
+    # (revisione 15 dic 2026): sul rimborso INTERO non c'e' niente da
+    # temere — e' quello che le sue parole promettevano — e passa; su un
+    # parziale si ferma lo stesso, che rilegga
+    if "rimborso_pct" not in d and pct == 100:
+        visto = pct
     if visto != pct:
         raise HTTPException(409, f"Il rimborso è cambiato: adesso ti torna "
                                  f"il {pct}% (conta il giorno in Italia). "
