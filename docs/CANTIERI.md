@@ -102890,3 +102890,14 @@ fotogramma: forza un layout per ogni passo. PROVATO: in Chromium la
 macchinina gira sul mercatino, sta ferma sul Profilo, riparte tornando;
 controprova sul codice di prima (ferma = no); prova in
 `prove_effetti_ridotti` con la sua controprova rossa.
+
+## Il cruscotto P2P: l'annullo già contato come ritiro non si conta due volte (15 dic 2026, revisione di cruscotto-p2p-fantasmi)
+Dalla revisione della promozione: un annullo finito nel giro dopo (prima della sua presa) fino a ieri
+diventava il «ritirato» di quel giro N+1, e quella riga è già in `p2p_conti`. Con la cura dei giri
+fantasma lo stesso annullo chiude il giro N come «annullato»: il consolidamento l'avrebbe scritto
+ACCANTO al ritiro vecchio, un fatto contato due volte (la guardia di prima guardava un verso solo,
+il ritiro dopo l'annullo). Ora `_consolida_conti_p2p` legge anche i ritiri già scritti con la loro
+ora, e se il registro ha il ritiro di N+1 alla STESSA ora dell'annullo di N non scrive l'annullo: è
+lo stesso fatto, e la riga vecchia non si riscrive (resta contato come ritiro, non come scambio
+annullato). PROVATO: `prove_statistiche_p2p` con un database a parte (con la riga vecchia: solo il
+ritiro; senza: l'annullo del giro prima), due consolidamenti di fila; controprova (guardia spenta) rossa.

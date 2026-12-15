@@ -102010,11 +102010,21 @@ def _consolida_conti_p2p(con, adesso: int) -> list:
     cronaca dice (`_garanzia_dalla_cronaca_p2p`), e a una riga scritta
     PRIMA della colonna — nata a -1 — si aggiunge finche' la cronaca
     c'e': e' il solo altro ritocco a una riga gia' scritta, e va in un
-    verso solo (da «non si sa» a un fatto)."""
+    verso solo (da «non si sa» a un fatto).
+    L'ANNULLO FINITO NEL GIRO DOPO (15 dic 2026, revisione del cantiere
+    cruscotto-p2p-fantasmi): prima `_esiti_cronaca_p2p` lo leggeva come
+    il RITIRO del giro N+1, e quella riga e' gia' nel registro. Adesso lo
+    stesso annullo chiude il giro N: se il registro ha il ritiro di N+1
+    alla STESSA ora, e' lo stesso fatto gia' contato, e non si scrive
+    una seconda volta (la riga vecchia non si riscrive)."""
+    limite = int(adesso) - P2P_LIBRO_MEMORIA_S - 2 * 86400
     gia = {(r[0], int(r[1] or 0), r[2]): (int(r[3] or 0), int(
         r[4] if r[4] is not None else -1)) for r in con.execute(
         "SELECT ordine, giro, esito, pagato, garanzia FROM p2p_conti "
-        "WHERE chiuso>=?", (int(adesso) - P2P_LIBRO_MEMORIA_S - 2 * 86400,))}
+        "WHERE chiuso>=?", (limite,))}
+    ritiri = {(r[0], int(r[1] or 0)): int(r[2] or 0) for r in con.execute(
+        "SELECT ordine, giro, chiuso FROM p2p_conti WHERE esito='ritirato' "
+        "AND chiuso>=?", (limite,))}
     per_ordine = {}
     for r in con.execute(
             "SELECT ordine, momento, quando, giro, attore, dettaglio "
@@ -102047,6 +102057,9 @@ def _consolida_conti_p2p(con, adesso: int) -> list:
                         (garanzia,) + chiave).rowcount
                 continue
             if esito == "ritirato" and (ordine, giro, "annullato") in gia:
+                continue
+            if esito in ("annullato", "tornato") and e["chiuso"] and \
+                    ritiri.get((ordine, giro + 1)) == int(e["chiuso"]):
                 continue
             o = con.execute("SELECT lato, euro, metodi, sats FROM p2p_ordini "
                             "WHERE ordine=?", (ordine,)).fetchone()

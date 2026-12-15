@@ -138440,6 +138440,41 @@ def prove_statistiche_p2p():
                 ("annullato", 30, 2, "seller", ""),
                 ("preso", 100, 2, "seller", "")]))
 
+    # IL RITIRO GIA' SCRITTO (15 dic 2026, revisione del cantiere
+    # cruscotto-p2p-fantasmi): prima l'annullo finito nel giro dopo era
+    # il «ritirato» di quel giro, e il registro lo ha gia'. Ora chiude il
+    # giro prima: alla stessa ora e' lo stesso fatto, non si conta due
+    # volte. Su un database a parte, per non toccare i numeri di sotto
+    cz = sqlite3.connect(":memory:")
+    cz.row_factory = sqlite3.Row
+    i = src.index("CREATE TABLE IF NOT EXISTS p2p_ordini(")
+    cz.executescript(src[i:src.index("CREATE TABLE IF NOT EXISTS p2p_tolti(", i)])
+    cz.executescript(ddl_conti)
+    for o in ("ordine-z", "ordine-y"):
+        for momento, quando, giro, attore, dettaglio in (
+                ("preso", ORA - 5000, 1, "buyer", ""),
+                ("garanzia_chiesta", ORA - 4900, 1, "mostro", ""),
+                ("annullato", ORA - 4000, 2, "mostro", "taker-timeout"),
+                ("preso", ORA - 3000, 2, "seller", "")):
+            cz.execute("INSERT INTO p2p_momenti(ordine, momento, quando, fonte, "
+                       "giro, attore, dettaglio, arrivato) "
+                       "VALUES(?,?,?,'mostro',?,?,?,0)",
+                       (o, momento, quando, giro, attore, dettaglio))
+    cz.execute("INSERT INTO p2p_conti(ordine, giro, esito, motivo, preso, "
+               "chiuso) VALUES('ordine-z', 2, 'ritirato', '', 0, ?)",
+               (ORA - 4000,))
+    cz.commit()
+    amb["_consolida_conti_p2p"](cz, ORA)
+    amb["_consolida_conti_p2p"](cz, ORA)
+    prova("l'annullo gia' scritto come ritiro del giro dopo non si conta "
+          "una seconda volta; senza quella riga chiude il giro prima "
+          "(revisione 15 dic)",
+          {"ordine-y": [(1, "annullato")], "ordine-z": [(2, "ritirato")]},
+          {o: [(r[0], r[1]) for r in cz.execute(
+              "SELECT giro, esito FROM p2p_conti WHERE ordine=? ORDER BY giro",
+              (o,))] for o in ("ordine-y", "ordine-z")})
+    cz.close()
+
     # --- 5) IL REGISTRO -----------------------------------------------
     consolida, conti = amb["_consolida_conti_p2p"], amb["_statistiche_p2p"]
     in_corso = consolida(con, ORA)
