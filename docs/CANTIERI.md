@@ -102793,3 +102793,5 @@ il banner in base allo stile di quella pagina»): solo CSS di `.sz-presta`.
 rosso, un pezzo di nastro, Georgia, titolo e tasto nell'inchiostro
 bordeaux di «Prendi in prestito». È carta chiara anche col tema scuro,
 come le schede. Testi invariati.
+
+(15 dic 2026, Andrea: «l'icona lasciala solo nel tasto») via il 📚 accanto al titolo del foglietto: resta solo in «📚 Presta un libro».

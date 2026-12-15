@@ -29381,7 +29381,7 @@ function renderSezione(){
   el('sezPagina').innerHTML = (k === 'lavoro' ? testa.replace('<div class="sz-vetro sz-lv-cerca">', scena + '<div class="sz-vetro sz-lv-cerca">') : testa + scena) + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
-    + (k === 'libri' && prestolo && st.modo === 'prestito' ? `<div class="sz-presta"><div><b>📚 Hai un libro già letto?</b>
+    + (k === 'libri' && prestolo && st.modo === 'prestito' ? `<div class="sz-presta"><div><b>Hai un libro già letto?</b>
       <span>Prestalo: chi lo prende blocca il suo valore in garanzia e te lo ridà entro ${prestitoGiorniLeva} giorni.</span></div>
       <button type="button" onclick="sezPrestaUnLibro()">📚 Presta un libro</button></div>` : '')
     + `<h2 class="sz-h2 sz-h2-riga"><span id="sezListaNome">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
