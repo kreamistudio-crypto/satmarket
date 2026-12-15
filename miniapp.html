@@ -53027,8 +53027,11 @@ async function richiediBnb(btn){
   const c = bnbCal; if (!c || !c.arrivo || !c.partenza) return;
   const ripristina = bottoneInAttesa(btn, c.dati && c.dati.subito ? '⚡ Prenoto…' : '🛏️ Invio la richiesta…');
   try {
+    /* (revisione 15 dic 2026) la regola che chi prenota ha letto: se chi
+       affitta l'ha cambiata intanto, il server si ferma */
     const r = await bnbChiedi(`${c.id}/richiesta`, {arrivo: c.arrivo, partenza: c.partenza,
-      ospiti: c.ospiti, nota: (el('bnbNota')?.value || c.nota || '').trim().slice(0, 300)});
+      ospiti: c.ospiti, nota: (el('bnbNota')?.value || c.nota || '').trim().slice(0, 300),
+      ...(c.dati && c.dati.annullo ? {annullo: c.dati.annullo} : {})});
     ripristina();
     closeSheet();
     bnbCal = null;
@@ -53043,7 +53046,7 @@ async function richiediBnb(btn){
     ripristina();
     toast(e.message, 6000);
     /* le notti possono essere cambiate: il calendario si rilegge */
-    if (/libere|prenotat/i.test(e.message)) {
+    if (/libere|prenotat|regola/i.test(e.message)) {
       try { c.dati = await bnbChiedi(`${c.id}/calendario`); c.partenza = ''; renderCalendarioBnb(); } catch (_) {}
     }
   }
@@ -53147,17 +53150,19 @@ async function annullaBnb(pid, btn, dallOrdine){
   // solo le prenotazioni recenti, il tasto del rimborso deve andare sempre
   const p = (prenotazioniBnb.mie || []).find(x => x.id === pid) || dallOrdine; if (!p) return;
   /* (15 dic 2026) col rimborso parziale della regola di chi affitta la
-     conferma dice quanto torna, con la stessa divisione del server
-     (bnb_parte_trattenuta: il percento per difetto) */
+     conferma dice quanto torna: la cifra la fa il server (`rimborso_sats`,
+     la protezione torna sempre), e il percento visto viaggia con
+     l'annullo — se a Roma e' passata mezzanotte e non e' piu' quello,
+     il server si ferma e la pagina rilegge (revisione 15 dic 2026) */
   const pct = p.rimborso_pct || 100;
-  const torna = p.totale ? Math.floor(p.totale * pct / 100) : 0;
+  const torna = p.rimborso_sats || 0;
   chiediConferma({titolo: 'Annulli la prenotazione?',
     corpo: p.stato !== 'pagata' ? 'Non hai pagato niente: non ti costa nulla.'
       : pct >= 100 ? 'Ti torna tutto, per intero.'
       : `Ti torna il ${pct}%${torna ? `: ${fmt(torna)} sats` : ''}. Il resto resta a chi affitta, come dice la sua regola.`,
     etichetta: 'Annulla la prenotazione', vestito: 'allarme', poi: async () => {
       const ripristina = bottoneInAttesa(btn, 'Annullo…');
-      try { await bnbChiedi(`prenotazioni/${pid}/annulla`, {}); toast('Prenotazione annullata'); }
+      try { await bnbChiedi(`prenotazioni/${pid}/annulla`, p.stato === 'pagata' ? {rimborso_pct: pct} : {}); toast('Prenotazione annullata'); }
       catch (e) { toast(e.message, 6000); }
       ripristina();
       await loadPrenotazioniBnb(); renderPrenotazioniBnb();
@@ -53198,7 +53203,7 @@ function annullaSoggiornoBnb(pid, oid){
   const o = (typeof orders !== 'undefined' && Array.isArray(orders)) ? orders.find(x => x.id === oid) : null;
   const p = (o && o.prenotazione) || {};
   annullaBnb(pid, null, {id: pid, stato: 'pagata', ordine_id: oid,
-    rimborso_pct: p.rimborso_pct || 100, totale: o ? Number(o.listing && o.listing.price) || 0 : 0});
+    rimborso_pct: p.rimborso_pct || 100, rimborso_sats: p.rimborso_sats || 0});
 }
 /* IL TASTO DEGLI AVVISI (13 dic 2026): `/?prenotazioni=1` apre «Ordini»
    sulle prenotazioni. Una volta sola, come gli altri. */

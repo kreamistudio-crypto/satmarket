@@ -187,6 +187,13 @@ def compra(c):
     return esegui(SRV.compra(None))
 
 
+def annulla(pid, pct=100):
+    """L'annullo di chi prenota, col percento che la pagina gli ha
+    mostrato (revisione 15 dic 2026: il server lo confronta)."""
+    corpo({"rimborso_pct": pct} if pct is not None else {})
+    return esegui(SRV.bnb_annulla(pid, None))
+
+
 def richiedi(aid, c):
     corpo(c)
     return esegui(SRV.bnb_richiedi(aid, None))
@@ -436,7 +443,7 @@ def main():
     # --- 7. l'annullo ------------------------------------------------------
     AVVISI.clear()
     chi(111)
-    r = esegui(SRV.bnb_annulla(p1["id"]))
+    r = annulla(p1["id"])
     o = vero.execute("SELECT stato, annullato_compratore_il, annullato_venditore_il "
                      "FROM ordini WHERE id=?", (oid,)).fetchone()
     prova("annullo a 20 giorni: l'ordine va a rimborso, timbro dell'ospite",
@@ -462,7 +469,7 @@ def main():
     vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (o5,))
     vero.commit()
     alza("annullo a 3 giorni dall'arrivo: 400, niente rimborso",
-         lambda: esegui(SRV.bnb_annulla(p5["id"])), dentro="meno di 7")
+         lambda: annulla(p5["id"]), dentro="meno di 7")
     prova("...e l'ordine resta pagato", "locked",
           vero.execute("SELECT stato FROM ordini WHERE id=?", (o5,)).fetchone()[0])
 
@@ -493,7 +500,7 @@ def main():
     esegui(SRV.bnb_accetta(p6["id"]))
     chi(666)
     o6 = compra({"annuncio_id": aid, "prenotazione_id": p6["id"]})["ordine_id"]
-    esegui(SRV.bnb_annulla(p6["id"]))
+    annulla(p6["id"])
     prova("annullo prima di pagare: la fattura muore con la liturgia di sempre",
           True, (vero.execute("SELECT stato FROM ordini WHERE id=?", (o6,)).fetchone()
                  or {"stato": "annullato"})["stato"] in ("annullato",))
@@ -576,7 +583,7 @@ def main():
     alza("un id fuori misura: 404, non 500",
          lambda: SRV.bnb_calendario(2 ** 70), codici=(404,))
     chi(777)
-    alza("...anche sulle prenotazioni", lambda: esegui(SRV.bnb_annulla(2 ** 70)),
+    alza("...anche sulle prenotazioni", lambda: annulla(2 ** 70),
          codici=(404,))
 
     # --- 11. l'avviso a chi ha gia' un annuncio nel B&B --------------------
@@ -1055,9 +1062,19 @@ def main():
     vista = [v for v in SRV.bnb_mie()["mie"] if v["id"] == r6["id"]][0]
     prova("pagata a 6 giorni con la sua regola: rimborso del 50%, e la pagina lo sa",
           (50, True), (vista["rimborso_pct"], vista["rimborsabile"]))
+    prova("...e la cifra che torna la fa il server (la conferma dice quella)",
+          tot6 - (tot6 - tot6 * 50 // 100), vista["rimborso_sats"])
+    # (revisione 15 dic 2026) il percento VISTO viaggia con l'annullo:
+    # la pagina aperta ieri sera col 100% non annulla al 50% in silenzio
+    alza("la pagina che dice un altro percento: si ferma, niente annullo",
+         lambda: annulla(r6["id"], 100), codici=(409,), dentro="adesso ti torna il 50%")
+    alza("...e una pagina di ieri che non lo dice: si ferma anche lei",
+         lambda: annulla(r6["id"], None), codici=(409,), dentro="Ricontrolla")
+    prova("...e l'ordine resta pagato", "locked",
+          vero.execute("SELECT stato FROM ordini WHERE id=?", (o6r,)).fetchone()[0])
     AVVISI.clear()
     RIMBORSI.clear()
-    esito = esegui(SRV.bnb_annulla(r6["id"]))
+    esito = annulla(r6["id"], 50)
     trat = tot6 - tot6 * 50 // 100
     o = vero.execute("SELECT * FROM ordini WHERE id=?", (o6r,)).fetchone()
     prova("l'annullo parziale: ordine a rimborso col timbro dell'ospite, la parte "
@@ -1095,7 +1112,64 @@ def main():
     vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (o7,))
     vero.commit()
     alza("sotto la parte parziale (2 giorni, regola 10/50%/3): 400, niente rimborso",
-         lambda: esegui(SRV.bnb_annulla(r7["id"])), dentro="meno di 3 giorni")
+         lambda: annulla(r7["id"]), dentro="meno di 3 giorni")
+
+    # --- 20. le cure della revisione (15 dic 2026) ---------------------
+    from datetime import date as _d
+    prova("la parte di chi affitta si fa sul soggiorno: la protezione torna "
+          "sempre a chi annulla; pochi sats non si dividono",
+          [500, 0, 501],
+          [SRV.bnb_parte_trattenuta_ordine({"prezzo_sats": 1100, "protezione_sats": 100}, 50),
+           SRV.bnb_parte_trattenuta_ordine({"prezzo_sats": 1, "protezione_sats": 0}, 50),
+           SRV.bnb_parte_trattenuta_ordine({"prezzo_sats": 1001}, 50)])
+    prova("la frase della regola, gemella della pagina, con le date vere",
+          ["Annulli gratis fino al 15 agosto, con il 50% di rimborso fino al "
+           "22 agosto, poi niente rimborso.",
+           "Annulli gratis fino a 7 giorni prima dell'arrivo, poi niente rimborso."],
+          [SRV.bnb_frase_annullo((10, 50, 3), _d(2027, 8, 25)),
+           SRV.bnb_frase_annullo((7, 0, 0), None)])
+    coda = SRV.bnb_coda_ricevuta(o7)
+    prova("la ricevuta dice la regola FOTOGRAFATA, non «7 giorni»",
+          (True, False), ("con il 50% di rimborso" in coda, "fino a 7" in coda))
+    # la regola letta dal calendario viaggia con la richiesta
+    chi(666)
+    rq = pubblica({**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+                   "bnb_ospiti_max": 2, "bnb_camere": 3,
+                   "bnb_annullo": {"intero": 10}})["id"]
+    vista_cal = SRV.bnb_calendario(rq)["annullo"]
+    modifica(rq, {**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+                  "bnb_ospiti_max": 2, "bnb_camere": 3, "bnb_annullo": {"intero": 2}})
+    chi(805)
+    alza("la regola cambiata mentre il calendario era aperto: 409, si rilegge",
+         lambda: richiedi(rq, {"arrivo": g(20), "partenza": g(22), "ospiti": 2,
+                               "annullo": vista_cal}), codici=(409,), dentro="regola")
+    rq1 = richiedi(rq, {"arrivo": g(20), "partenza": g(22), "ospiti": 2,
+                        "annullo": SRV.bnb_calendario(rq)["annullo"]})["prenotazione"]
+    prova("...con quella giusta passa, e la fotografa", "2,0,0",
+          vero.execute("SELECT annullo FROM bnb_prenotazioni WHERE id=?",
+                       (rq1["id"],)).fetchone()[0])
+    # camere e ospiti per camera non si stringono sotto una prenotazione viva
+    chi(666)
+    alza("meno camere con una richiesta viva: 409, niente cambia",
+         lambda: modifica(rq, {**casa, "titolo": "Casa che cambia regola",
+                               "bnb_notti_min": 1, "bnb_ospiti_max": 2,
+                               "bnb_camere": 2}), codici=(409,), dentro="ridurre")
+    alza("...e nemmeno meno ospiti per camera", lambda: modifica(
+         rq, {**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+              "bnb_ospiti_max": 1, "bnb_camere": 3}), codici=(409,), dentro="ridurre")
+    modifica(rq, {**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+                  "bnb_ospiti_max": 3, "bnb_camere": 4})
+    prova("...allargare si puo' sempre", (4, 3),
+          tuple(vero.execute("SELECT bnb_camere, bnb_ospiti_max FROM annunci "
+                             "WHERE id=?", (rq,)).fetchone()))
+    chi(805)
+    annulla(rq1["id"])
+    chi(666)
+    modifica(rq, {**casa, "titolo": "Casa che cambia regola", "bnb_notti_min": 1,
+                  "bnb_ospiti_max": 1, "bnb_camere": 1})
+    prova("...e finita la prenotazione si stringe", (1, 1),
+          tuple(vero.execute("SELECT bnb_camere, bnb_ospiti_max FROM annunci "
+                             "WHERE id=?", (rq,)).fetchone()))
 
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

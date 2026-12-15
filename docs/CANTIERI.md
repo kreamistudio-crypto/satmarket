@@ -102711,3 +102711,23 @@ senza `or sbaratto_ammesso` 5 rosse, senza l'azzeramento della memoria
 2 rosse, comando tolto dal gruppo 1 rossa. Il finto del comando anche in
 `prove_canale_admin` e `collaudo_canale_admin`. Libro di Tappo: una
 frase. Dopo la promozione: `/sbaratto ammetti @utente` al bot.
+
+## B&B camere e regola: le cure della revisione della promozione (15 dic 2026)
+Dalla revisione su 8f7691ca, tre punti dove l'ospite poteva perdere soldi, curati sopra develop.
+(1) LA CONFERMA E IL SERVER DICEVANO DUE PERCENTI: la pagina leggeva il rimborso all'apertura, il
+server lo rigiudicava al tocco; dopo la mezzanotte di Roma il 100% diventava 50% in silenzio. Ora la
+pagina manda il `rimborso_pct` che ha mostrato e il server, se non e' quello di adesso (o manca:
+pagina di ieri), fa 409 «Il rimborso è cambiato: adesso ti torna il N% (conta il giorno in Italia).
+Ricontrolla prima di annullare»; la pagina rilegge. La cifra della conferma la fa il server
+(`rimborso_sats` nella vista): prima la pagina moltiplicava il prezzo dell'annuncio, non il totale.
+(2) LA RICEVUTA E L'AVVISO A CHI AFFITTA dicevano «intero fino a 7 giorni» con qualunque regola: ora
+`bnb_frase_annullo` (gemella pura di `bnbFraseAnnullo`) con la regola fotografata e le date.
+(3) LA MODIFICA scriveva camere e ospiti per camera senza guardare le prenotazioni: ridurli sotto
+una richiesta, un'accettata o una pagata con la partenza futura ora fa 409; allargare sempre. Scartato
+il ricontrollo alla cassa: con la modifica ferma non serve, e una cassa che rifiuta una prenotazione
+accettata lascia l'ospite senza via. DETTAGLI: la parte di chi affitta si fa sul soggiorno, senza la
+protezione di chi compra (`bnb_parte_trattenuta_ordine`), e quando non si divide (pochi sats) l'annullo
+torna intero invece del vecchio 409 «scrivi ai moderatori»; la richiesta porta la regola letta dal
+calendario e se chi affitta l'ha cambiata nel frattempo fa 409 (come il prezzo alla cassa). PROVATO:
+collaudo_prenotazioni_bnb 208/0 (sezione 20 nuova), controprove rosse: percento visto ignorato (3),
+modifica senza guardia (2), regola letta ignorata (1), protezione divisa (1), ricevuta coi 7 giorni (1).

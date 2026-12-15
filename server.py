@@ -46807,6 +46807,30 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                              sotto)
     # (a leva spenta non si tocca niente: l'interruttore d'emergenza non
     # deve cancellare le case di chi ritocca un annuncio)
+    # (revisione 15 dic 2026) MENO CAMERE O MENO OSPITI PER CAMERA con
+    # prenotazioni vive (chieste, accettate o pagate, non ancora finite):
+    # le notti gia' tenute non ci starebbero piu', o la cassa farebbe
+    # pagare una prenotazione nata su un'altra casa. Si allarga sempre;
+    # si stringe quando sono finite
+    if PRENOTAZIONI_BNB and e_casa(a) and bnb_ora[0] and (
+            ("bnb_camere" in d and bnb_camere_da_payload(d.get("bnb_camere"))
+             < bnb_camere(a))
+            or ("bnb_notti_min" in d
+                and bnb_ora[1] < int(a["bnb_ospiti_max"] or 1))):
+        adesso_m = int(time.time())
+        oggi_m = _bnb_oggi(adesso_m).isoformat()
+        vive = [r for r in _bnb_righe(
+                    con, "p.annuncio_id=? AND p.partenza>?",
+                    (annuncio_id, oggi_m))
+                if _bnb_stato(r, r["ordine_stato"], adesso_m)
+                in ("richiesta", "accettata", "pagata")]
+        if vive:
+            con.rollback()
+            con.close()
+            _togli_foto_mai_entrate(nomi_nuovi)
+            raise HTTPException(409, "Ci sono prenotazioni in corso: le "
+                                     "camere e gli ospiti per camera si "
+                                     "possono ridurre quando sono finite")
     if PRENOTAZIONI_BNB and ("bnb_notti_min" in d or not (
             consegna == "servizio"
             and categoria_valida(d.get("categoria")) == BNB_CATEGORIA)):
@@ -64318,6 +64342,40 @@ def bnb_rimborso_pct(regola: tuple, giorni_all_arrivo: int) -> int:
     return 0
 
 
+def bnb_frase_annullo(regola: tuple, arrivo) -> str:
+    """La regola in una frase con le date vere, PURA, gemella di
+    `bnbFraseAnnullo` della pagina (testo approvato da Andrea il 15 dic
+    2026): «Annulli gratis fino al 15 agosto, con il 50% di rimborso fino
+    al 20 agosto, poi niente rimborso.» `arrivo` e' una date; senza,
+    i giorni prima dell'arrivo."""
+    from datetime import timedelta
+    intero, pct, parziale = regola
+
+    def quando(g):
+        if arrivo:
+            d = arrivo - timedelta(days=int(g))
+            return f"fino al {d.day} {MESI_IT[d.month - 1]}"
+        return f"fino a {g} giorn{'o' if g == 1 else 'i'} prima dell'arrivo"
+    frase = f"Annulli gratis {quando(intero)}"
+    if pct:
+        frase += (f", con il {pct}% di rimborso "
+                  + (quando(parziale) if arrivo
+                     else f"fino a {parziale} giorn"
+                          f"{'o' if parziale == 1 else 'i'} prima"))
+    return frase + ", poi niente rimborso."
+
+
+def bnb_parte_trattenuta_ordine(o, pct: int) -> int:
+    """(revisione 15 dic 2026) La parte di chi affitta su QUEST'ORDINE:
+    il percento si fa sul soggiorno, cioe' il totale meno la protezione
+    di chi compra, che con l'annullo torna sempre a lui come col
+    rimborso intero. 0 = niente da dividere (si rimborsa tutto)."""
+    totale = int(_campo(o, "prezzo_sats", 0) or 0)
+    soggiorno = totale - int(_campo(o, "protezione_sats", 0) or 0)
+    trattenuto = bnb_parte_trattenuta(soggiorno, pct)
+    return trattenuto if 0 < trattenuto < totale else 0
+
+
 def _bnb_data(testo):
     """«AAAA-MM-GG» → date, o None. Rigida: niente orari, niente altro."""
     from datetime import date
@@ -64477,7 +64535,10 @@ def _bnb_righe(con, where: str, par: tuple) -> list:
     return [dict(r) for r in con.execute(
         "SELECT p.*, COALESCE(o.stato,'') AS ordine_stato, "
         "COALESCE(o.creato,0) AS ordine_creato, "
-        "COALESCE(o.fattura_scade,0) AS ordine_scade "
+        "COALESCE(o.fattura_scade,0) AS ordine_scade, "
+        # (revisione 15 dic 2026) quanto tornerebbe adesso, per la pagina
+        "COALESCE(o.prezzo_sats,0) AS ordine_sats, "
+        "COALESCE(o.protezione_sats,0) AS ordine_protezione "
         "FROM bnb_prenotazioni p LEFT JOIN ordini o ON o.id=p.ordine_id "
         f"WHERE {where}", par)]
 
@@ -64560,6 +64621,14 @@ def _bnb_vista(p: dict, adesso: int, a=None) -> dict:
         # prima del tocco, il server lo rigiudica
         "rimborsabile": pct > 0,
         "rimborso_pct": pct,
+        # (revisione 15 dic 2026) i sats che tornerebbero ADESSO, con la
+        # stessa divisione del server: la conferma dice questa cifra
+        "rimborso_sats": (int(p.get("ordine_sats") or 0)
+                          - (bnb_parte_trattenuta_ordine(
+                              {"prezzo_sats": p.get("ordine_sats"),
+                               "protezione_sats": p.get("ordine_protezione")},
+                              pct) if 0 < pct < 100 else 0)
+                          if pct else 0),
         "annullo": {"intero": regola[0], "pct": regola[1],
                     "parziale": regola[2]},
         "camere": max(1, int(p.get("camere") or 1)),
@@ -64847,6 +64916,16 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
                                    d.get("ospiti"), int(a["bnb_notti_min"]),
                                    per_camera * camere_tot, adesso)
         servono = bnb_camere_servono(d.get("ospiti"), per_camera)
+        # (revisione 15 dic 2026) LA REGOLA CHE HA LETTO: si fotografa
+        # quella di adesso, e se chi affitta l'ha cambiata mentre il
+        # calendario era aperto chi prenota ne firmerebbe una mai vista.
+        # Come il prezzo alla cassa: si ferma e si rilegge
+        regola = bnb_annullo_letto(_campo_annuncio(a, "bnb_annullo", ""))
+        if "annullo" in d and bnb_annullo_letto(
+                bnb_annullo_da_payload(d.get("annullo"))) != regola:
+            raise HTTPException(409, "Chi affitta ha appena cambiato la "
+                                     "regola se annulli: ricontrollala e "
+                                     "richiedi di nuovo")
         # le richieste aperte di questa persona (la difesa del calendario)
         mie = [p for p in _bnb_righe(con, "p.ospite_id=? AND p.stato IN "
                                           "('richiesta','accettata')",
@@ -64902,8 +64981,7 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
              adesso if subito else 0,
              _bnb_entro(adesso, BNB_PAGA_ORE, d["arrivo"]) if subito else 0,
              # la fotografia della regola: quella di oggi, scritta intera
-             servono, ",".join(str(x) for x in bnb_annullo_letto(
-                 _campo_annuncio(a, "bnb_annullo", "")))))
+             servono, ",".join(str(x) for x in regola)))
         pid = cur.lastrowid
         con.commit()
         p = _bnb_righe(con, "p.id=?", (pid,))[0]
@@ -65082,7 +65160,7 @@ async def bnb_rifiuta(pid: int, x_tg_init_data: str = Header(""),
 
 
 @app.post("/api/bnb/prenotazioni/{pid}/annulla")
-async def bnb_annulla(pid: int, x_tg_init_data: str = Header(""),
+async def bnb_annulla(pid: int, req: Request, x_tg_init_data: str = Header(""),
                       barattolo_sessione: str = Cookie("")):
     """Chi prenota annulla. Prima del pagamento: gratis, sempre. Pagata:
     la regola FOTOGRAFATA alla richiesta (15 dic 2026, la sceglie chi
@@ -65091,6 +65169,7 @@ async def bnb_annulla(pid: int, x_tg_init_data: str = Header(""),
     e il no lo dice il server, che rigiudica i giorni a Roma."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     adesso = int(time.time())
+    d = await leggi_json(req)
     con = db()
     try:
         p = _bnb_mia(con, pid, user["id"], "ospite")
@@ -65158,10 +65237,23 @@ async def bnb_annulla(pid: int, x_tg_init_data: str = Header(""),
                                  f"all'arrivo: il rimborso non c'è "
                                  f"più. Scrivi a chi affitta nella chat "
                                  f"dell'ordine")
+    # (revisione 15 dic 2026) IL PERCENTO CHE HA LETTO: la conferma lo
+    # dice all'apertura, e il giorno conta a Roma — dopo mezzanotte il
+    # 100% puo' essere diventato 50%. Se non e' lo stesso, niente annullo
+    # in silenzio: si ferma e la pagina rilegge
+    try:
+        visto = int(d.get("rimborso_pct"))
+    except (TypeError, ValueError):
+        visto = -1
+    if visto != pct:
+        raise HTTPException(409, f"Il rimborso è cambiato: adesso ti torna "
+                                 f"il {pct}% (conta il giorno in Italia). "
+                                 f"Ricontrolla prima di annullare")
     if _in_pagamento(o) or o["payout_stato"]:
         raise HTTPException(409, "Su questo ordine c'è già un pagamento in "
                                  "corso: scrivi ai moderatori")
-    if pct < 100:
+    # una cifra troppo piccola per dividerla (pochi sats) torna intera
+    if pct < 100 and bnb_parte_trattenuta_ordine(o, pct):
         return await _bnb_annulla_parziale(o, p, pct, titolo, adesso)
     # IL CAS NEL LUCCHETTO DELL'ORDINE, come l'annullo di chi vende: una
     # conferma o un annullo di chi affitta nello stesso istante si
@@ -65193,9 +65285,8 @@ async def bnb_annulla(pid: int, x_tg_init_data: str = Header(""),
         f"l'ordine nella Mini App e scegli come riceverli.")
     await _bnb_avvisa(p["host_id"],
         f"✖️ <b>«{titolo}»: chi aveva prenotato ha annullato</b> "
-        f"{_bnb_soggiorno_testo(p)}, più di {BNB_ANNULLO_GIORNI} giorni "
-        f"prima dell'arrivo: i sats tornano a lui per intero e le notti "
-        f"sono di nuovo libere.")
+        f"{_bnb_soggiorno_testo(p)}: con la tua regola i sats tornano a "
+        f"lui per intero e le notti sono di nuovo libere.")
     esito = await _rimborsa_compratore(o["id"])
     return {"ok": True, "stato": esito.get("stato", "refund"),
             "rimborso": esito}
@@ -65220,7 +65311,7 @@ async def _bnb_annulla_parziale(o, p, pct: int, titolo: str, adesso: int):
     Tutto in UNA transazione dentro il lucchetto dell'ordine, poi i due
     pagamenti indipendenti, come `_decidi_meno_spese`. Niente commissione
     sulla parte di chi affitta: e' un annullo, non una vendita."""
-    trattenuto = bnb_parte_trattenuta(int(o["prezzo_sats"] or 0), pct)
+    trattenuto = bnb_parte_trattenuta_ordine(o, pct)
     if not trattenuto:
         raise HTTPException(409, "Su questo ordine il rimborso parziale non "
                                  "torna: scrivi ai moderatori")
@@ -65435,10 +65526,13 @@ def bnb_coda_ricevuta(ordine_id: int) -> str:
         con.close()
     if not p:
         return ""
+    # (revisione 15 dic 2026) la regola FOTOGRAFATA, con le date vere:
+    # prima diceva sempre «intero fino a 7 giorni»
     return (f"il soggiorno è {_bnb_soggiorno_testo(p)}. Dopo la partenza "
             f"conferma che è andato tutto bene e i sats vanno a chi "
-            f"affitta. Puoi annullare con rimborso intero fino a "
-            f"{BNB_ANNULLO_GIORNI} giorni prima dell'arrivo.")
+            f"affitta. " + bnb_frase_annullo(
+                bnb_annullo_letto(p.get("annullo")),
+                _bnb_data(p["arrivo"])))
 
 
 async def giro_prenotazioni_bnb():

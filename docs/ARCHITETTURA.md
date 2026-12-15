@@ -41661,7 +41661,16 @@ stessa cifra, `bnb_prenotazioni.trattenuto_sats`, poi
 `_rimborsa_compratore` e `_paga_rimborso` indipendenti. Le parole le
 sceglie `_quota_e_soggiorno`; il libro mastro accetta `disputata=0` solo
 con la cifra uguale sulla prenotazione. Niente commissione sulla parte
-di chi affitta: e' un annullo, non una vendita.
+di chi affitta: e' un annullo, non una vendita. LE CURE DELLA REVISIONE
+(15 dic 2026): la parte si fa sul soggiorno, senza la protezione
+(`bnb_parte_trattenuta_ordine`; pochi sats indivisibili = rimborso
+intero); `bnb_annulla` vuole il `rimborso_pct` che la pagina ha mostrato
+(la vista da' anche `rimborso_sats`) e su un percento diverso fa 409 —
+il giorno conta a Roma; `bnb_richiedi` confronta la regola letta dal
+calendario (`annullo`) con quella di adesso; `modifica_annuncio` non
+riduce camere ne' ospiti per camera con prenotazioni vive (partenza
+futura); ricevuta e avviso a chi affitta dicono la regola fotografata
+(`bnb_frase_annullo`, gemella di `bnbFraseAnnullo`).
 «⚡ PRENOTI SUBITO» (14 dic 2026) e' la colonna `annunci.bnb_subito`
 (0/1, solo su una casa, `bnb_subito_da_payload`; la modifica la tocca
 solo se il form ne parla): `bnb_richiedi` scrive allora la riga gia'
