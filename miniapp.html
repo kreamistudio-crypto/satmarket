@@ -74819,6 +74819,15 @@ function aggiornaPrestitoForm(){
     && (prestolo || prestitoBloccato === 'si');
   if (!ok) box.checked = false;
   box.disabled = false;
+  /* «PRESTARE UN LIBRO» CHE NON PUO' PIU' PRESTARE (revisione 15 dic
+     2026): l'asta accesa, la leva che si spegne a meta', la categoria
+     che cambia. Il foglio non resta «Presta un libro» con la casella
+     spenta sotto — pubblicherebbe una VENDITA con la faccia del
+     prestito: torna a «Vendere», e si vede (titolo e banner). */
+  let prestaSenza = false;
+  try { prestaSenza = !ok && cosaVendi === 'presta' && !cambioCosaVendi
+          && !(editandoId || duplicaDaId || offertaRichiesta); } catch (e) {}
+  if (prestaSenza) { impostaCosaVendi('vendi'); return; }
   const on = ok && box.checked;
   /* (15 dic 2026) la casella e' nascosta: il riquadro si vede solo coi
      campi del prestito, a prestito acceso (la scelta sta piu' su) */
@@ -76491,7 +76500,19 @@ function scegliCosaVendi(c){
   if (c === 'asta' && !asteAccese()) { go('astepresto'); return; }
   impostaCosaVendi(c);
 }
+/* mentre si passa da una scelta all'altra i pezzi del form si
+   ridisegnano a meta' strada: la guardia di aggiornaPrestitoForm
+   («Prestare» senza prestito torna a «Vendere») aspetta la fine */
+let cambioCosaVendi = false;
 function impostaCosaVendi(c){
+  cambioCosaVendi = true;
+  try { impostaCosaVendiOra(c); }
+  finally { cambioCosaVendi = false; }
+  /* ...e a scelta fatta guarda: se «Prestare» non puo' prestare, torna
+     a «Vendere» adesso, non al prossimo giro */
+  if (cosaVendi === 'presta') aggiornaPrestitoForm();
+}
+function impostaCosaVendiOra(c){
   const prima = cosaVendi;
   cosaVendi = ['palio', 'servizio', 'asta', 'affitta', 'presta'].includes(c) ? c : 'vendi';
   palioVendi = cosaVendi === 'palio';
@@ -76573,6 +76594,10 @@ function prestaForm(on){
   const cat = el('sellCat'), box = el('sellPrestito');
   if (!cat || !box) return;
   if (on){
+    /* (revisione 15 dic 2026) da «Mettere in palio» la faccia del premio
+       la toglie vestiCosaVendi, che passa DOPO: qui si toglie subito, o
+       aggiornaPrestitoForm la vede ancora e spegne il prestito */
+    el('view-vendi')?.classList.remove('palio-mode');
     if (cat.value !== PRESTITO_CAT_VENDI) {
       cat.value = PRESTITO_CAT_VENDI; aggiornaPicker('sellCat');
       aggiornaCondizioneForm();

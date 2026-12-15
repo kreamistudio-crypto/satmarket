@@ -102667,3 +102667,17 @@ fotografata (2); prove_barattolo col payload e la frase in node. DA GUARDARE: ri
 Modifica sotto quelle già prenotate lascia le notti piene, non sposta nessuno; mai provato dal
 vivo né sul telefono (lista prove al coordinatore). Suite severa nei 5 pezzi: 0 rosse (2 saltate di
 nostr-tools, come sempre in questa macchina).
+
+CURA DALLA REVISIONE (stesso giorno, cantiere presta-cura): «Prestare un
+libro» poteva pubblicare una VENDITA. Da «Mettere in palio» la classe
+`palio-mode` restava finche' `vestiCosaVendi` non passava (dopo), e
+`aggiornaPrestitoForm` la vedeva e spegneva la casella; lo stesso con
+l'asta accesa dentro «Prestare» o con la leva spenta a meta' (il foglio
+restava «Presta un libro» con la casella spenta). CURA: `prestaForm(true)`
+toglie `palio-mode` per prima; `aggiornaPrestitoForm`, se «Prestare» non
+puo' piu' prestare, torna a «Vendere» (titolo e banner lo dicono), ma
+mai a meta' di un cambio di scelta (`cambioCosaVendi`, e il controllo a
+cambio finito in `impostaCosaVendi`). PROVATO in Chromium sui tre
+percorsi (palio→presta, presta+asta, leva spenta) con controprova sul
+miniapp di prima: 4 rossi su 5; dopo la cura 5/5 verdi, e i giri di ieri
+(foglietto, «Lo vendo | Lo presto») uguali.
