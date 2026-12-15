@@ -3196,6 +3196,14 @@
   .sz-gcx .gcp{margin-top:5px;font:800 20px/1 'Baloo 2',sans-serif;color:#FF9F2E}
   .sz-gcx .gcp small{display:block;margin-top:3px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
   .sz-gcx .gcr{display:flex;justify-content:space-between;margin-top:8px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
+  /* «Presta un libro» in «Prendi in prestito» (15 dic 2026, Andrea: «un tasto veloce dove invita
+     la gente a mettere in prestito»): un foglietto chiaro sul quaderno, sopra i libri */
+  .sz-presta{margin:14px 16px 0;padding:14px 16px;border-radius:18px;background:var(--card);
+    box-shadow:0 6px 18px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:10px}
+  .sz-presta b{display:block;font:800 16px/1.2 'Baloo 2',sans-serif}
+  .sz-presta span{display:block;margin-top:3px;font:600 13px/1.35 'Nunito',sans-serif;color:var(--muted)}
+  .sz-presta button{align-self:flex-start;padding:10px 16px;border-radius:12px;border:0;
+    background:var(--sats, #F7931A);color:#fff;font:800 14px/1 'Nunito',sans-serif}
   .sz-gratta{margin:14px 16px 0;padding:16px;border-radius:20px;display:flex;gap:14px;align-items:center;
     background:linear-gradient(135deg,#3b2342,#24142b);box-shadow:0 10px 24px rgba(0,0,0,.4)}
   .sz-gratta .gr-strip{flex:0 0 96px;height:44px;border-radius:8px;display:flex;align-items:center;justify-content:center;
@@ -3800,6 +3808,13 @@
   .vendi-cosa-scelte button[hidden]{display:none}
   .vendi-cosa-scelte button.on{border-color:var(--asta);outline:1.5px solid var(--asta)}
   .vendi-cosa-scelte .vc-ico{font-size:18px}
+  /* «Lo vendo | Lo presto» nei Libri (15 dic 2026) */
+  .presta-scelta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .presta-scelta[hidden],.presta-scelta-sub[hidden]{display:none}
+  .presta-scelta button{padding:11px 10px;border-radius:12px;font-weight:800;font-size:14px;
+    border:1.5px solid var(--line, #ccc);background:var(--card);color:inherit}
+  .presta-scelta button.on{border-color:var(--asta);outline:1.5px solid var(--asta)}
+  .presta-scelta-sub{margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4}
   .palio-guida{margin:0 0 14px;padding:12px 14px;border-radius:14px;
     background:var(--sats-soft);border:1.5px solid #F7C87F}
   .palio-guida[hidden]{display:none}
@@ -21794,6 +21809,12 @@ document.getElementById('cartello')?.remove();</script>
                casa (affittaForm). Per tutti, anche a prenotazioni solo
                dei moderatori: li' la casa esce come un servizio. -->
           <button type="button" data-cosa="affitta" onclick="scegliCosaVendi('affitta')"><span class="vc-ico" aria-hidden="true">🏡</span>Affittare</button>
+          <!-- PRESTARE UN LIBRO (15 dic 2026, Andrea: «deve essere più
+               chiaro… lui il libro lo sta affittando»): Prestolo come
+               strada sua, non una spunta in fondo ai Libri. Mette
+               «Libri e media» e accende il prestito (prestaForm). Solo
+               a chi Prestolo e' aperto. -->
+          <button type="button" data-cosa="presta" onclick="scegliCosaVendi('presta')"><span class="vc-ico" aria-hidden="true">📚</span>Prestare un libro</button>
           <button type="button" data-cosa="asta" onclick="scegliCosaVendi('asta')"><span class="vc-ico" aria-hidden="true">🔨</span>Fare un'asta</button>
           <button type="button" data-cosa="cerco" onclick="scegliCosaVendi('cerco')"><span class="vc-ico" aria-hidden="true">🙋</span>Cercare qualcosa</button>
         </div>
@@ -21877,6 +21898,18 @@ document.getElementById('cartello')?.remove();</script>
       <div class="field"><label>Categoria</label>
         <select id="sellCat" hidden><option>Elettronica</option><option>Informatica</option><option>Telefonia</option><option>Audio e video</option><option>Console e videogiochi</option><option>Foto e ottica</option><option>Bitcoin</option><option>Casa e giardino</option><option>Elettrodomestici</option><option>Fai da te e utensili</option><option>Alimenti e bevande</option><option>Bellezza e benessere</option><option>Abbigliamento</option><option>Scarpe e accessori</option><option>Orologi e gioielli</option><option>Bambini</option><option>Sport e hobby</option><option>Biciclette</option><option>Motori</option><option>Animali</option><option>Libri e media</option><option>Musica e film</option><option>Strumenti musicali</option><option>Collezionismo</option><option>Arte e artigianato</option><option>Buoni ed esperienze</option><option>Case e soggiorni</option><option>Lezioni e corsi</option><option>Lavoro e servizi</option><option>Altro</option></select>
         <button type="button" class="campo-scelta" id="sellCatBtn" onclick="apriPicker('sellCat')" aria-haspopup="dialog"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
+      <!-- «LO VENDO | LO PRESTO» (15 dic 2026, Andrea: «sopra appare un
+           tasto che uno può scegliere tra vendere o affittare un libro»):
+           subito sotto la categoria, al posto della spunta in fondo ai
+           Libri. Con «Prestare un libro» scelto in alto la domanda e' gia'
+           risposta, e i tasti spariscono. Li accende aggiornaPrestitoForm. -->
+      <div class="field" id="sellPrestaSceltaField" style="display:none">
+        <div class="presta-scelta" id="sellPrestaScelta" role="group" aria-label="Lo vendi o lo presti?">
+          <button type="button" data-p="0" class="on" aria-pressed="true" onclick="sceltaPrestito(false)">🏷️ Lo vendo</button>
+          <button type="button" data-p="1" aria-pressed="false" onclick="sceltaPrestito(true)">📚 Lo presto</button>
+        </div>
+        <div class="presta-scelta-sub" id="sellPrestitoSub">chi lo prende blocca il valore in garanzia e te lo restituisce</div>
+      </div>
       <!-- LA SOTTOCATEGORIA (18 nov 2026, cantiere sottocategorie):
            facoltativa, solo dove la categoria ne ha e a leva accesa; la
            preselezione la propone il giudice del server dal titolo
@@ -21900,7 +21933,10 @@ document.getElementById('cartello')?.remove();</script>
            diventa il valore del libro (quel che paga chi non lo
            restituisce). Lo disegna aggiornaPrestitoForm. -->
       <div class="field" id="sellPrestitoField" style="display:none">
-        <label class="cons-riga"><input type="checkbox" id="sellPrestito" onchange="prestitoCambiato()"> <span><span class="cons-ico" aria-hidden="true">📚</span>Prestalo invece di venderlo<span class="cons-sub" id="sellPrestitoSub">chi lo prende blocca il valore in garanzia e te lo restituisce</span></span></label>
+        <!-- la casella del prestito: nascosta, e' lo stato che leggono
+             tutti (prestitoInVendi, il payload); la scelta si fa coi due
+             tasti sotto la categoria (sellPrestaSceltaField) -->
+        <input type="checkbox" id="sellPrestito" hidden onchange="prestitoCambiato()">
         <div id="sellPrestitoOpz" style="display:none;margin-top:8px">
           <label for="sellPrestitoRitorno" style="font-size:13px">Dove te lo rimandano</label>
           <textarea id="sellPrestitoRitorno" maxlength="300" style="min-height:38px" placeholder="Es. Locker InPost Bologna Stazione, oppure via Roma 1, 40121 Bologna"></textarea>
@@ -29266,6 +29302,9 @@ function renderSezione(){
   el('sezPagina').innerHTML = (k === 'lavoro' ? testa.replace('<div class="sz-vetro sz-lv-cerca">', scena + '<div class="sz-vetro sz-lv-cerca">') : testa + scena) + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
+    + (k === 'libri' && prestolo && st.modo === 'prestito' ? `<div class="sz-presta"><div><b>📚 Hai un libro già letto?</b>
+      <span>Prestalo: chi lo prende blocca il suo valore in garanzia e te lo ridà entro ${prestitoGiorniLeva} giorni.</span></div>
+      <button type="button" onclick="sezPrestaUnLibro()">📚 Presta un libro</button></div>` : '')
     + `<h2 class="sz-h2 sz-h2-riga"><span id="sezListaNome">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
     + (k === 'lavoro' ? `<div id="sezGriglia"></div>` : '') + `<div id="sezAltri"></div>` + coda;
   if (k === 'motori') disegnaCruscotto();
@@ -32002,6 +32041,11 @@ function vendiDaSezione(k){
     if (cosaVendi !== 'affitta') impostaCosaVendi('affitta');
     return;
   }
+  /* (15 dic 2026, Andrea) dai Libri in «Prendi in prestito» il + presta */
+  if (k === 'libri' && prestolo && sezSt('libri').modo === 'prestito') {
+    if (cosaVendi !== 'presta') impostaCosaVendi('presta');
+    return;
+  }
   const cat = CAT_DA_SEZIONE[k], sel = el('sellCat');
   if (!cat || !sel || ![...sel.options].some(o => o.value === cat)) return;
   const cosa = k === 'lavoro' && serviziAccesi() ? 'servizio' : 'vendi';
@@ -32012,6 +32056,11 @@ function vendiDaSezione(k){
     PICKER.sellCat.poi();
   }
   if (cosaVendi !== cosa) impostaCosaVendi(cosa);
+}
+/* «📚 Presta un libro» dal foglietto di Li₿rattolo: la strada del + */
+function sezPrestaUnLibro(){
+  if (!apriMorfoVendi()) go('vendi');
+  if (!VETRINA) vendiDaSezione('libri');
 }
 /* ...e il libro ci si apre su «Compra BTC», verde (richiesta di
    Andrea): il lato si mette PRIMA di entrare, cosi' il libro si dipinge
@@ -51194,7 +51243,7 @@ const PICKER = {
        compare o sparisce con la scelta (e con lei la sottocategoria,
        che passa da aggiornaCondizioneForm); la proposta del giudice
        riparte sulla categoria nuova */
-    poi: () => { aggiornaCondizioneForm(); proponiSotto(); casaDallaCategoria(); }},
+    poi: () => { aggiornaCondizioneForm(); proponiSotto(); casaDallaCategoria(); libroDallaCategoria(); }},
   /* LA SOTTOCATEGORIA (18 nov 2026): le voci sono quelle della categoria
      scelta, in testa il «decide Barattolo»; una scelta a mano non la
      sovrascrive piu' la proposta del giudice */
@@ -74623,14 +74672,31 @@ function aggiornaPrestitoForm(){
   const ok = el('sellCat').value === 'Libri e media' && !palio
     && !el('sellAsta')?.checked && !editandoNostr
     && (prestolo || prestitoBloccato === 'si');
-  f.style.display = ok ? '' : 'none';
   if (!ok) box.checked = false;
   box.disabled = false;
   const on = ok && box.checked;
+  /* (15 dic 2026) la casella e' nascosta: il riquadro si vede solo coi
+     campi del prestito, a prestito acceso (la scelta sta piu' su) */
+  f.style.display = on ? '' : 'none';
   el('view-vendi')?.classList.toggle('prestito-mode', on);
   el('sellPrestitoOpz').style.display = on ? '' : 'none';
   el('sellPrestitoSub').textContent = 'chi lo prende blocca il valore in garanzia e '
     + 'te lo restituisce entro ' + prestitoGiorniLeva + ' giorni';
+  /* «Lo vendo | Lo presto»: accesi come la casella; con «Prestare un
+     libro» scelto in alto la domanda e' gia' risposta, e spariscono */
+  const sc = el('sellPrestaScelta');
+  if (sc) {
+    sc.querySelectorAll('button[data-p]').forEach(bt => {
+      const su = (bt.dataset.p === '1') === on;
+      bt.classList.toggle('on', su);
+      bt.setAttribute('aria-pressed', su ? 'true' : 'false');
+    });
+    let dallAlto = false;
+    try { dallAlto = cosaVendi === 'presta' && !(editandoId || duplicaDaId || offertaRichiesta); } catch (e) {}
+    const sf = el('sellPrestaSceltaField');
+    if (sf) sf.style.display = ok && !dallAlto ? '' : 'none';
+    el('sellPrestitoSub').hidden = !on;
+  }
   if (!palio && el('sellPrezzoLab'))
     el('sellPrezzoLab').textContent = on ? 'Quanto vale il libro'
       /* una casa del B&B tiene il suo «a notte» (revisione 13 dic) */
@@ -74645,6 +74711,21 @@ function aggiornaPrestitoForm(){
   }
   const dig = el('sellConsDig');
   if (on && dig && dig.checked) { dig.checked = false; aggiornaConsegnaForm(); }
+}
+/* «Lo vendo | Lo presto» (15 dic 2026): dove c'e' il banner «Cosa vuoi
+   fare?» la scelta passa di li' (Prestare un libro / Vendere), cosi' il
+   titolo del foglio dice il vero; in modifica e nel duplicato tocca solo
+   la casella, come la spunta di prima */
+function sceltaPrestito(on){
+  const box = el('sellPrestito');
+  if (!box || box.checked === !!on) return;
+  if (!(editandoId || duplicaDaId || offertaRichiesta) && el('vendiCosa') && !el('vendiCosa').hidden) {
+    haptic();
+    impostaCosaVendi(on ? 'presta' : 'vendi');
+    return;
+  }
+  box.checked = !!on;
+  prestitoCambiato();
 }
 /* la spunta: si ridisegna la consegna, che ripassa di qui */
 function prestitoCambiato(){
@@ -76267,7 +76348,7 @@ function scegliCosaVendi(c){
 }
 function impostaCosaVendi(c){
   const prima = cosaVendi;
-  cosaVendi = ['palio', 'servizio', 'asta', 'affitta'].includes(c) ? c : 'vendi';
+  cosaVendi = ['palio', 'servizio', 'asta', 'affitta', 'presta'].includes(c) ? c : 'vendi';
   palioVendi = cosaVendi === 'palio';
   /* le caselle del form seguono la scelta, e la scelta lasciata le spegne */
   const serv = el('sellConsServ');
@@ -76285,6 +76366,9 @@ function impostaCosaVendi(c){
   /* AFFITTARE (14 dic 2026): entra e esce dalla casa */
   if (cosaVendi === 'affitta' || prima === 'affitta')
     affittaForm(cosaVendi === 'affitta');
+  /* PRESTARE UN LIBRO (15 dic 2026): entra e esce dal prestito */
+  if (cosaVendi === 'presta' || prima === 'presta')
+    prestaForm(cosaVendi === 'presta');
   if (palioVendi) {
     /* un premio e' un pezzo solo: via quantita', varianti, asta e
        servizio scritti prima di cambiare idea */
@@ -76336,6 +76420,35 @@ function affittaForm(on){
   el('view-vendi')?.classList.toggle('affitta-mode', on);
   aggiornaConsegnaForm();
 }
+/* PRESTARE NEL FOGLIO (15 dic 2026): entrando la categoria diventa
+   «Libri e media» e il prestito e' acceso; uscendo il prestito si spegne
+   e la categoria resta quella (chi torna a «Vendere» col suo libro lo
+   vende, nei Libri). */
+function prestaForm(on){
+  const cat = el('sellCat'), box = el('sellPrestito');
+  if (!cat || !box) return;
+  if (on){
+    if (cat.value !== PRESTITO_CAT_VENDI) {
+      cat.value = PRESTITO_CAT_VENDI; aggiornaPicker('sellCat');
+      aggiornaCondizioneForm();
+    }
+    const asta = el('sellAsta');
+    if (asta && asta.checked) { asta.checked = false; aggiornaAstaForm(); }
+    box.checked = true;
+  } else {
+    box.checked = false;
+  }
+  aggiornaConsegnaForm();
+  aggiornaPrestitoForm();
+}
+const PRESTITO_CAT_VENDI = 'Libri e media';
+/* ...e il verso opposto: chi in «Prestare un libro» cambia categoria non
+   presta piu' (il prestito vive solo nei Libri) */
+function libroDallaCategoria(){
+  if (editandoId || duplicaDaId || offertaRichiesta) return;
+  if (cosaVendi === 'presta' && el('sellCat')?.value !== PRESTITO_CAT_VENDI)
+    impostaCosaVendi('vendi');
+}
 /* ...e il verso opposto: chi sceglie «Case e soggiorni» dal foglio delle
    categorie sta affittando, e chi la lascia non affitta piu'. Solo dove
    il banner c'e' (non in modifica, nel duplicato, nell'offerta). */
@@ -76364,6 +76477,7 @@ function vestiCosaVendi(){
   const c = {vendi: true, palio: !DEMO,
              servizio: serviziAccesi() && !editandoNostr,
              affitta: (casaAperta || serviziAccesi()) && !editandoNostr,
+             presta: !!prestolo && !editandoNostr,
              asta: true, cerco: cercoAttivo()};
   box.querySelectorAll('button[data-cosa]').forEach(bt => {
     bt.hidden = !c[bt.dataset.cosa];
@@ -76377,15 +76491,21 @@ function vestiCosaVendi(){
   if (el('palioGuida')) el('palioGuida').hidden = !palio;
   /* (14 dic 2026) la casa tiene il suo «a notte» anche qui, che passa
      per ultima */
+  /* (15 dic 2026) e il libro in prestito il suo «Quanto vale il libro»:
+     prima qui tornava «Prezzo» a ogni giro del form */
   if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio'
+    : prestitoInVendi() ? 'Quanto vale il libro'
     : (typeof bnbAcceso === 'function' && bnbAcceso() ? 'Prezzo a notte' : 'Prezzo');
   if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
+  const presto = cosaVendi === 'presta' && !altrove;
   if (el('sellTitle')) el('sellTitle').placeholder = palio
     ? 'Es. 100 € in sats, una PS4, un buono'
     : affitto ? 'Es. Bilocale vista lago a Riva del Garda'
+    : presto ? 'Es. Il nome della rosa, Umberto Eco'
     : 'Es. Tastiera meccanica Keychron K2';
   if (el('sellDesc')) el('sellDesc').placeholder = affitto
     ? 'Stanze, letti, bagno, cosa c\'è vicino…'
+    : presto ? 'Edizione, condizioni, sottolineature…'
     : 'Condizioni, difetti, motivo della vendita…';
   if (affitto) {
     if (el('sellTitolo')) el('sellTitolo').textContent = 'Affitta la tua casa';
@@ -76393,6 +76513,13 @@ function vestiCosaVendi(){
       (typeof bnbFormVisibile === 'function' && bnbFormVisibile()
         ? 'Una casa o una stanza, a notti. ' : 'Una casa o una stanza. ')
       + 'Gratis per chi affitta: chi viene paga nel deposito di garanzia.';
+    return;
+  }
+  if (presto) {
+    if (el('sellTitolo')) el('sellTitolo').textContent = 'Presta un libro';
+    if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
+      'Chi lo prende blocca il valore del libro in garanzia e te lo ridà entro '
+      + prestitoGiorniLeva + ' giorni. Prestare non costa nulla.';
     return;
   }
   if (!palio) return;

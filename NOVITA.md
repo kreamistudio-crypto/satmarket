@@ -1918,3 +1918,9 @@ frase: Nel P2P e in $₿aratto si paga anche in Dash (DASH). Si sceglie la valut
 dove: il foglio «Pubblica» del P2P (valuta Dash), Lightning e on-chain; in $₿aratto la linguetta «Crypto ▾»; la pillola «Dash» negli avvisi dei nuovi ordini.
 leva: P2P_DASH_ATTIVO
 pubblico: sì
+
+## 2026-12-15 · presta-un-libro
+frase: Prestare un libro adesso è una scelta a sé. In Vendi, in «Cosa vuoi fare?», c'è «📚 Prestare un libro», e nei Libri, sotto la categoria, i tasti «Lo vendo | Lo presto». In «Prendi in prestito» c'è il tasto «Presta un libro» per mettere il tuo.
+dove: Vendi → «📚 Prestare un libro»; Libri → «Prendi in prestito» → «📚 Presta un libro».
+leva: PRESTOLO_ATTIVO (con PRESTOLO_SOLO_ADMIN)
+pubblico: no
