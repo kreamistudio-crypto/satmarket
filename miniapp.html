@@ -3872,7 +3872,11 @@
   .palio-come{font-size:13px;font-weight:600;line-height:1.45;color:var(--ink-soft)}
   /* Prestolo: un libro solo, spedito o a mano (il server rifiuta il resto) */
   #view-vendi.prestito-mode #sellVariantiField,#view-vendi.prestito-mode #sellConsDigRiga,
-  #view-vendi.prestito-mode #sellDigitaleHint{display:none !important}
+  #view-vendi.prestito-mode #sellDigitaleHint,
+  /* (15 dic 2026) e niente servizio ne' incasso on-chain: il prestito si
+     paga e si riceve solo in Lightning (il server li rifiuta) */
+  #view-vendi.prestito-mode #sellConsServRiga,#view-vendi.prestito-mode #sellServOpzioni,
+  #view-vendi.prestito-mode #sellIncassoField{display:none !important}
   /* nel premio non servono: un pezzo solo, niente varianti, niente asta,
      e chi vince non paga (il !important batte lo stile in riga dei toggle) */
   #view-vendi.palio-mode #sellAstaField,#view-vendi.palio-mode #sellQtaField,
@@ -74872,7 +74876,7 @@ function aggiornaPrestitoForm(){
   if (!f || !box) return;
   const palio = !!el('view-vendi')?.classList.contains('palio-mode');
   const ok = el('sellCat').value === 'Libri e media' && !palio
-    && !el('sellAsta')?.checked && !editandoNostr
+    && !el('sellAsta')?.checked && !el('sellConsServ')?.checked && !editandoNostr
     && (prestolo || prestitoBloccato === 'si');
   if (!ok) box.checked = false;
   box.disabled = false;
@@ -74935,6 +74939,10 @@ function sceltaPrestito(on){
     impostaCosaVendi(on ? 'presta' : 'vendi');
     return;
   }
+  /* (15 dic 2026) un libro in prestito non e' un servizio: la casella
+     si spegne prima, o il prestito non si accenderebbe */
+  const serv = el('sellConsServ');
+  if (on && serv && serv.checked) serv.checked = false;
   box.checked = !!on;
   prestitoCambiato();
 }
@@ -76661,6 +76669,9 @@ function prestaForm(on){
     }
     const asta = el('sellAsta');
     if (asta && asta.checked) { asta.checked = false; aggiornaAstaForm(); }
+    /* (15 dic 2026) ne' un servizio: il prestito si spedisce o va a mano */
+    const serv = el('sellConsServ');
+    if (serv && serv.checked) serv.checked = false;
     box.checked = true;
   } else {
     box.checked = false;
@@ -82321,6 +82332,9 @@ function scegliIncassoSell(cosa){
   renderIncassoForm();
 }
 function incassoPayload(){
+  /* (15 dic 2026) il prestito riceve in Lightning: la scelta e' nascosta,
+     e qui si manda «come nel Profilo» che ripulisce un on-chain di prima */
+  if (typeof prestitoInVendi === 'function' && prestitoInVendi()) return {incasso: ''};
   /* sopra la soglia l'oggetto riceve on-chain (22 nov 2026): si scrive,
      cosi' l'annuncio lo dice anche se un giorno la soglia salisse */
   if (incassoSoloOnchain()) return {incasso: 'onchain'};

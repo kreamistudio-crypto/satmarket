@@ -102901,3 +102901,20 @@ ora, e se il registro ha il ritiro di N+1 alla STESSA ora dell'annullo di N non 
 lo stesso fatto, e la riga vecchia non si riscrive (resta contato come ritiro, non come scambio
 annullato). PROVATO: `prove_statistiche_p2p` con un database a parte (con la riga vecchia: solo il
 ritiro; senza: l'annullo del giro prima), due consolidamenti di fila; controprova (guardia spenta) rossa.
+
+SOLO LIGHTNING, NIENTE SERVIZIO (15 dic 2026, dalla revisione della
+promozione, via di Andrea «cura tutto»): il foglio del prestito
+mostrava «Come vuoi ricevere» con l'On-chain e la riga «È un servizio».
+CLIENT: in `prestito-mode` le due righe spariscono (CSS); `prestaForm` e
+«Lo presto» spengono il servizio; un servizio spuntato spegne il
+prestito (`aggiornaPrestitoForm`, e da «Prestare» si torna a «Vendere»);
+`incassoPayload` col prestito manda `incasso: ''` (ripulisce un on-chain
+salvato prima). SERVER: `prestito_da_payload` rifiuta l'incasso
+'onchain' («Un libro in prestito si riceve in Lightning», unico testo
+nuovo, solo verso chi chiama l'API a mano); il servizio lo rifiutava
+gia' («si spedisce o si consegna a mano»), ora con la sua prova.
+PROVATO: collaudo_prestolo 126/0 (scena 1: servizio, incasso on-chain,
+Lightning e «come nel Profilo»), controprova sul server (1 rossa);
+Chromium: righe nascoste in «Prestare», visibili in «Vendere» coi Libri,
+servizio spuntato poi «Lo presto»; controprova col miniapp di prima
+rossa.

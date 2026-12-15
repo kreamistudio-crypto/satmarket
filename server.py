@@ -123984,6 +123984,11 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
     if consegna not in ("spedizione", "ritiro", "entrambe") or anche_dig:
         raise HTTPException(400, "Un libro in prestito si spedisce o si "
                                  "consegna a mano")
+    # (15 dic 2026, revisione) il prestito si paga e si riceve solo in
+    # Lightning: niente incasso on-chain scelto sull'annuncio
+    if incasso_da_payload(d) == "onchain":
+        raise HTTPException(400, "Un libro in prestito si riceve in "
+                                 "Lightning")
     if asta:
         raise HTTPException(400, MSG_PRESTITO_COSA.format(cosa="mette all'asta"))
     if palio is not None:

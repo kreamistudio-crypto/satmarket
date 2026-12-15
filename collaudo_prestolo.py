@@ -259,6 +259,23 @@ def scena_giudice():
     alza("...nemmeno accanto alla spedizione", lambda: giudica(
         dict(ok), anche_dig=1), 400, "spedisce")
     alza("l'asta no", lambda: giudica(dict(ok), asta=True), 400, "asta")
+    # (15 dic 2026, revisione) il prestito si paga e si riceve in Lightning
+    alza("un servizio no", lambda: giudica(dict(ok), consegna="servizio"),
+         400, "spedisce")
+    _serv = SRV.SERVIZI_ATTIVI
+    SRV.SERVIZI_ATTIVI = True     # coi servizi accesi, come in produzione
+    try:
+        _cs = asyncio.run(SRV.consegna_da_payload(
+            {"consegna": "servizio", "servizio_durata": 60}, "sats"))[0]
+    finally:
+        SRV.SERVIZI_ATTIVI = _serv
+    prova("...e «È un servizio» arriva al giudice proprio come «servizio»",
+          "servizio", _cs)
+    alza("l'incasso on-chain scelto sull'annuncio no", lambda: giudica(
+        dict(ok, incasso="onchain")), 400, "Lightning")
+    prova("...Lightning o «come nel Profilo» si'", (True, True),
+          (giudica(dict(ok, incasso="ln")) is not None,
+           giudica(dict(ok, incasso="")) is not None))
     alza("il palio no", lambda: giudica(dict(ok), palio={}), 400, "palio")
     alza("le varianti no", lambda: giudica(dict(ok), varianti=["a"]), 400,
          "libro solo")
