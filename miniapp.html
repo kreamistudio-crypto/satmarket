@@ -16341,6 +16341,19 @@
     text-align:center;margin:6px 0;color:var(--ink)}
   .swap-prev .swap-attrezzi .btn,#orderContent .swap-attrezzi .btn{flex:1 1 0;
     min-width:0;margin-top:0}
+  /* LE SCRITTE DEI BOTTONI IN UNA RIGA (16 dic 2026, cantiere
+     annulla-swap, Andrea: «Apri nel wallet» andava a capo, e il link si
+     vedeva sottolineato). Meno fianchi e niente a capo; se il telefono e'
+     strettissimo la scritta si accorcia coi puntini, non va giu' */
+  .swap-attrezzi .btn{padding-left:10px;padding-right:10px;white-space:nowrap;
+    text-decoration:none}
+  .swap-attrezzi .btn>svg{flex:0 0 auto}
+  .swap-attrezzi .swap-scritta{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  /* «✕ Annulla lo swap»: un tastino col bordo, sotto la scadenza, al
+     centro (Andrea, 19:05: «mettilo dentro un tastino, non la scritta
+     così nel vuoto»); piccolo, mai in evidenza come i due di sopra */
+  .swap-prev .btn.ghost.swap-annulla{width:auto;margin:12px auto 10px;min-height:40px;
+    padding:8px 18px;font-size:14px;white-space:nowrap;text-decoration:none}
   .swap-calma{margin:6px 0;font-size:14px;font-weight:600;line-height:1.5;
     color:var(--ink)}
   .swap-calma.forte{font-weight:800}
@@ -31021,7 +31034,7 @@ function apriSwapDopoEntra(){
    sempre. La versione e' l'inizio dello sha256 dei due file (righe LF):
    la controlla `prove_swap_telefono`, cosi' un file cambiato non resta
    nella cache vecchia di un giorno. */
-const SWAP_TELEFONO_VER = '67274086fb';
+const SWAP_TELEFONO_VER = '70cae7a3b2';
 const swapTelefonoPronto = () => typeof pannelloSwapTelefono === 'function';
 const SWAP_TIPI_FILE = ['boltz'];   // la lista chiusa, come sul server
 let swapTelefonoPromessa = null;
@@ -31863,6 +31876,17 @@ async function intoppoCambioAlServer(id, motivo){
 async function liberaBigliettoCambio(id){
   try {
     const r = await fetch(`${API_BASE}/swap/cambio/${Number(id)}/annulla`,
+      {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
+    const j = await r.json().catch(() => null);
+    return r.ok && j ? j : null;
+  } catch(e) { return null; }
+}
+/* (16 dic 2026, cantiere annulla-swap) «✕ Annulla lo swap» prima di
+   pagare: il server timbra l'annullo e il cambio smette di contare nei
+   tetti del giorno. Torna {ok, oggi}; null = non si e' potuto dire. */
+async function rinunciaCambioAlServer(id){
+  try {
+    const r = await fetch(`${API_BASE}/swap/cambio/${Number(id)}/rinuncia`,
       {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
     const j = await r.json().catch(() => null);
     return r.ok && j ? j : null;

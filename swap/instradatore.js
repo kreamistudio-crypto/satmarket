@@ -233,11 +233,22 @@ function swapDiOrdine(ordine){
   const n = Number(ordine);
   /* (cambio-libero) l'ordine 0 e' il cambio libero: conta solo quello
      ancora VIVO, cosi' finito uno se ne puo' fare un altro */
-  if (n === 0) return swapLista().filter(x => Number(x.ordine) === 0 && !SWAP_FASI_FINALI.has(swapFase(x))).pop() || null;
+  if (n === 0) return swapLista().filter(x => Number(x.ordine) === 0 && !SWAP_FASI_FINALI.has(swapFase(x)) && !swapAnnullato(x)).pop() || null;
   const r = swapLista().filter(x => Number(x.ordine) === n).pop() || null;
   return swapNonPagato(r) ? null : r;
 }
 function swapECambio(rec){ return !!rec && Number(rec.ordine) === 0; }
+/* «✕ ANNULLA LO SWAP» (16 dic 2026, cantiere annulla-swap, ok di Andrea):
+   un cambio Lightning → bitcoin la cui richiesta non e' ancora pagata si
+   puo' annullare. SATS Routing un annullo non ce l'ha: la richiesta scade
+   da sola e nessun sats si muove. Quindi qui si segna `annullato` e il
+   cambio smette di essere quello «vivo» (torna il riquadro per farne uno
+   nuovo); ma resta nella sorveglianza finche' il fornitore non lo dice
+   scaduto: se il wallet la paga lo stesso, la fase va avanti, l'annullo
+   non vale piu' e i bitcoin si ritirano come sempre. */
+function swapAnnullato(rec){
+  return swapECambio(rec) && !swapESub(rec) && !!rec.annullato && swapFase(rec) === 'creato';
+}
 function swapFase(rec){
   const f = swapFornitore(swapDiChi(rec));
   return f ? f.fase(rec.stato, rec) : 'ignoto';
@@ -280,7 +291,10 @@ const SWAP_TESTI_T3 = {
     eseguitoDa: n => `Lo swap lo fa ${n}`,
     ricevi: n => `Ricevi circa ${n} sats a`,
     /* i tre pallini della carta: a che punto e' */
-    passi: ['Pagato', 'In arrivo', 'Arrivato'],
+    /* (16 dic 2026, annulla-swap, ok di Andrea) il primo pallino e'
+       «Pagamento», non «Pagato»: ad anello vuol dire «siamo qui», e
+       «Pagato» faceva pensare a un pagamento gia' fatto */
+    passi: ['Pagamento', 'In arrivo', 'Arrivato'],
     passiEt: 'A che punto è',
     fasi: {
       creato: () => 'Barattolo sta pagando lo swap: poi i bitcoin partono verso il tuo indirizzo.',
@@ -352,6 +366,15 @@ const SWAP_TESTI_T3 = {
     pagaTu: n => `Paga questa richiesta col tuo wallet Lightning: appena ${n} la vede, i bitcoin partono verso il tuo indirizzo.`,
     copia: 'Copia', copiata: 'Copiata', apriWallet: 'Apri nel wallet',
     valeFino: h => `Vale fino alle ${h}`,
+    /* (16 dic 2026, cantiere annulla-swap, testi approvati da Andrea) */
+    annulla: '✕ Annulla lo swap',
+    annullaTit: 'Annullare lo swap?',
+    annullaCorpo: 'Non pagare più questa richiesta: scade da sola e nessun sats si muove. Se l\'hai già pagata, i bitcoin arrivano lo stesso al tuo indirizzo.',
+    annullaOk: 'Annulla lo swap',
+    /* il tasto per tornare indietro: il «Annulla» di serie del foglio,
+       accanto ad «Annulla lo swap», si confondeva */
+    annullaNo: 'Indietro',
+    cambioAnnullato: 'Annullato: nessun sats si è mosso. Puoi fare uno swap nuovo.',
     attimo: 'Un attimo, preparo lo swap…',
     doveTit: 'Indirizzo di destinazione', doveLn: 'Il tuo wallet Lightning',
     doveNo: 'Non salvato su questo telefono',
@@ -422,7 +445,7 @@ const SWAP_TESTI_T3 = {
     tuoSwap: 'Your payout in bitcoin',
     eseguitoDa: n => `The swap is done by ${n}`,
     ricevi: n => `You receive about ${n} sats at`,
-    passi: ['Paid', 'On its way', 'Arrived'],
+    passi: ['Payment', 'On its way', 'Arrived'],
     passiEt: 'Where it is',
     fasi: {
       creato: () => 'Barattolo is paying the swap: then the bitcoin leave for your address.',
@@ -484,6 +507,12 @@ const SWAP_TESTI_T3 = {
     pagaTu: n => `Pay this request with your Lightning wallet: as soon as ${n} sees it, the bitcoin leave for your address.`,
     copia: 'Copy', copiata: 'Copied', apriWallet: 'Open in wallet',
     valeFino: h => `Valid until ${h}`,
+    annulla: '✕ Cancel the swap',
+    annullaTit: 'Cancel the swap?',
+    annullaCorpo: 'Do not pay this request any more: it expires by itself and no sats move. If you already paid it, the bitcoin still reach your address.',
+    annullaOk: 'Cancel the swap',
+    annullaNo: 'Back',
+    cambioAnnullato: 'Cancelled: no sats moved. You can start a new swap.',
     attimo: 'One moment, preparing the swap…',
     doveTit: 'Destination address', doveLn: 'Your Lightning wallet',
     doveNo: 'Not saved on this phone',
@@ -724,7 +753,7 @@ function swapTappa(rec){
     return fase === 'fatto' || fase === 'pagata' ? 3 : fase === 'confermato' ? 2
          : fase === 'bloccato' ? 1 : 0;
   }
-  if (rec.spesoDa || ['scaduto', 'fallito', 'ripreso'].includes(fase)) return -1;
+  if (rec.spesoDa || ['scaduto', 'fallito', 'ripreso'].includes(fase) || swapAnnullato(rec)) return -1;
   if ((rec.ritiro && rec.ritiro.concluso) || fase === 'fatto') return 3;
   if ((rec.ritiro && rec.ritiro.txid) || SWAP_FASI_RITIRO.has(fase)) return 2;
   if (fase !== 'creato' || ['fallito', 'rifiutato'].includes(rec.pagamento)) return -1;
@@ -778,6 +807,7 @@ function frasestatoSwap(rec){
   /* (cambio-libero) nel cambio la fattura la paga lui: le frasi sono sue */
   if (swapECambio(rec)) {
     const fase = swapFase(rec), n = swapNomeFornitore(swapDiChi(rec));
+    if (swapAnnullato(rec) || (fase === 'scaduto' && rec.annullato)) return t.cambioAnnullato;
     if (fase === 'creato') return t.pagaTu(n);
     if (fase === 'scaduto') return t.cambioScaduto;
     if (fase === 'fallito') return t.cambioFallito;
@@ -798,7 +828,7 @@ function frasestatoSwap(rec){
    dopo il ridisegno (`disegnaQr`), come nel foglio di pagamento. */
 function fatturaCambio(rec){
   const t = t3();
-  if (!swapECambio(rec) || swapFase(rec) !== 'creato' || !rec.invoice) return '';
+  if (!swapECambio(rec) || swapFase(rec) !== 'creato' || !rec.invoice || swapAnnullato(rec)) return '';
   let fino = '';
   try {
     const b = typeof leggiBolt11 === 'function' ? leggiBolt11(rec.invoice) : null;
@@ -807,10 +837,11 @@ function fatturaCambio(rec){
   return `<div class="swap-fattura">
     <div class="qr swap-qr-fattura" id="swapCambioQr" aria-label="QR"></div>
     <div class="swap-attrezzi">
-      <button class="btn ghost" type="button" data-swap="cambio-copia" data-id="${esc(rec.id)}">${swapIcona('copia')}${esc(t.copia)}</button>
-      <a class="btn orange" id="swapCambioWallet" href="lightning:${esc(rec.invoice)}">${swapIcona('ln')}${esc(t.apriWallet)}</a>
+      <button class="btn ghost" type="button" data-swap="cambio-copia" data-id="${esc(rec.id)}">${swapIcona('copia')}<span class="swap-scritta">${esc(t.copia)}</span></button>
+      <a class="btn orange" id="swapCambioWallet" href="lightning:${esc(rec.invoice)}">${swapIcona('ln')}<span class="swap-scritta">${esc(t.apriWallet)}</span></a>
     </div>
     ${fino ? `<div class="hint">${esc(t.valeFino(fino))}</div>` : ''}
+    <button class="btn ghost swap-annulla" type="button" data-swap="cambio-annulla" data-id="${esc(rec.id)}">${esc(t.annulla)}</button>
   </div>`;
 }
 /* (tappa 3) I BITCOIN DA MANDARE: il QR del link bitcoin: (lo disegna la
@@ -840,8 +871,8 @@ function bitcoinDaMandare(rec){
     <div class="mono swap-indirizzo-chiaro">${esc(rec.lockupAddress)}</div>
     ${typeof rigaCifraBtc === 'function' ? rigaCifraBtc(rec.mandi || rec.onchainAmount) : ''}
     <div class="swap-attrezzi">
-      <button class="btn ghost" type="button" data-swap="cambio-copia-indirizzo" data-id="${esc(rec.id)}">${swapIcona('copia')}${esc(t.copiaIndirizzo)}</button>
-      <a class="btn orange" id="swapCambioWallet" href="${esc(link)}">${swapIcona('btc')}${esc(t.apriWallet)}</a>
+      <button class="btn ghost" type="button" data-swap="cambio-copia-indirizzo" data-id="${esc(rec.id)}">${swapIcona('copia')}<span class="swap-scritta">${esc(t.copiaIndirizzo)}</span></button>
+      <a class="btn orange" id="swapCambioWallet" href="${esc(link)}">${swapIcona('btc')}<span class="swap-scritta">${esc(t.apriWallet)}</span></a>
     </div>
   </div>`;
 }
@@ -2056,6 +2087,37 @@ function swapCambioPulisci(){
   delete swapPassi[0];
   delete dettagliSwap[0];
 }
+/* «✕ Annulla lo swap»: la domanda di casa, poi il segno sul record, il
+   riquadro che riparte pulito e il server che smette di contarlo nei
+   tetti del giorno. Un server muto non ferma l'annullo: il telefono lo
+   ricorda, e lo swap scade comunque da solo. */
+function swapCambioAnnulla(id){
+  const t = t3();
+  const rec = swapLista().find(r => r.id === id);
+  if (!rec || !swapECambio(rec) || swapESub(rec) || swapFase(rec) !== 'creato' || rec.annullato) return;
+  const fatto = () => {
+    const ora = swapLista().find(r => r.id === id);
+    /* nel frattempo il fornitore puo' aver visto il pagamento: allora
+       non c'e' piu' niente da annullare */
+    if (!ora || swapFase(ora) !== 'creato') return;
+    ora.annullato = Date.now();
+    swapSalvaRecord(ora);
+    swapCambioPulisci();
+    if (Number(ora.cambio) > 0 && typeof rinunciaCambioAlServer === 'function') {
+      Promise.resolve(rinunciaCambioAlServer(ora.cambio)).then(j => {
+        const l = swapCambioLeve();
+        if (j && j.ok && typeof j.oggi === 'number' && swapLeve && swapLeve.cambio) {
+          l.oggi = j.oggi;
+          renderSwapCambio();
+        }
+      }, () => {});
+    }
+    renderSwapTelefono();
+  };
+  if (typeof chiediConferma !== 'function') return fatto();
+  chiediConferma({titolo: t.annullaTit, corpo: t.annullaCorpo, etichetta: t.annullaOk,
+                  indietro: t.annullaNo, vestito: 'allarme', poi: fatto});
+}
 async function swapCambioCopia(id, cosa){
   haptic();
   const rec = swapLista().find(r => r.id === id);
@@ -2354,6 +2416,7 @@ if (typeof document !== 'undefined') {
     else if (a === 'cambio-calcola') swapCambioCalcola();
     else if (a === 'dettagli') { haptic(); dettagliSwap[n] = !dettagliSwap[n]; ridisegnaIncassoSwap(); }
     else if (a === 'cambio-copia') swapCambioCopia(String(b.dataset.id || ''));
+    else if (a === 'cambio-annulla') swapCambioAnnulla(String(b.dataset.id || ''));
     else if (a === 'cambio-copia-indirizzo') swapCambioCopia(String(b.dataset.id || ''), 'indirizzo');
     else if (a === 'incolla-fattura') swapIncollaFattura(n);
   });

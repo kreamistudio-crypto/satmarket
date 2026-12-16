@@ -36947,6 +36947,28 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   la persona) e timbra `fermo_avvisato` (`cambio_fermo_passo`, puro).
   Le sentinelle: `prove_swap_ritiro_perche`.
 
+  «✕ ANNULLA LO SWAP» (16 dic 2026, cantiere annulla-swap; il perché in
+  CANTIERI, «Annullare uno swap prima di pagarlo»). SATS Routing (Boltz
+  v2) non ha un annullo per lo swap Lightning → bitcoin: la richiesta non
+  pagata scade da sola (`swap.expired`) e nessun sats si muove. Quindi
+  l'annullo è NOSTRO e solo per il cambio libero `ln-btc` a fase `creato`:
+  il tasto sotto «Vale fino alle» (`fatturaCambio`) fa la domanda di casa
+  (`chiediConferma`, vestito `allarme`) e al sì `swapCambioAnnulla` segna
+  `rec.annullato`. Il giudice è `swapAnnullato(rec)` (cambio, non sub,
+  `annullato`, fase `creato`): `swapDiOrdine(0)` non lo conta vivo (torna
+  il riquadro per uno swap nuovo), la carta e la lista dicono
+  `cambioAnnullato`, niente pallini. MA RESTA IN SORVEGLIANZA
+  (`swapAperti` guarda solo le fasi finali): se il wallet paga lo
+  stesso, la fase va avanti, il giudice smette di valere e il ritiro
+  parte come sempre. Il server lo sa da `POST
+  /api/swap/cambio/{id}/rinuncia` (`rinunciaCambioAlServer` della
+  pagina; solo il proprietario, solo a `nato`, mai con esito `fatto`,
+  idempotente): timbra `cambi_liberi.annullato_il` e risponde `{ok,
+  oggi}`. Lo stato resta `nato` (la ronda degli esiti lo segue ancora);
+  `cambi_oggi` non conta un nato annullato, a meno che il suo esito sia
+  `fatto`. Il primo pallino dei tre si chiama «Pagamento» (non «Pagato»).
+  Il giro vero: `collaudo_cambio_libero`.
+
   IL CAMBIO LIBERO, TAPPA 3: IL TUO INDIRIZZO → LIGHTNING, DIETRO UNA
   LEVA SPENTA (27 ott 2026, cantiere cambio-libero; perché in CANTIERI,
   «Il cambio libero, tappa 3»). La strada rovesciata è il «submarine»

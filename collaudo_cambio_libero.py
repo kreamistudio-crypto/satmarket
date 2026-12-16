@@ -113,6 +113,12 @@ def annulla(c, chi, cid):
     return r.status_code, (r.json() if r.content else {})
 
 
+def rinuncia(c, chi, cid):
+    banco.come(chi, admin=(chi == 999))
+    r = c.post(f"/api/swap/cambio/{cid}/rinuncia", headers=TESTE[chi])
+    return r.status_code, (r.json() if r.content else {})
+
+
 def intoppo(c, chi, cid, motivo):
     banco.come(chi, admin=(chi == 999))
     r = c.post(f"/api/swap/cambio/{cid}/intoppo", json={"motivo": motivo},
@@ -264,6 +270,36 @@ def giro(c):
     _, a = annulla(c, 999, ids[0])
     prova("un biglietto nato non si annulla", (False, "nato"),
           (a.get("ok"), a.get("motivo")))
+
+    print("\n[«✕ Annulla lo swap» prima di pagare (16 dic 2026, annulla-swap)]")
+    prima = leve(c, 999).get("oggi")
+    codice, a = rinuncia(c, 999, ids[0])
+    con = srv.db()
+    riga = con.execute("SELECT stato, annullato_il > 0 FROM cambi_liberi WHERE id=?",
+                       (ids[0],)).fetchone()
+    con.close()
+    prova("chi l'ha fatto rinuncia al cambio nato: si timbra l'ora, lo stato resta "
+          "«nato» (la ronda lo segue ancora) e non conta piu' nel giorno",
+          (5, 200, True, 4, ("nato", 1), 4),
+          (prima, codice, a.get("ok"), a.get("oggi"), tuple(riga), leve(c, 999).get("oggi")))
+    _, a = rinuncia(c, 999, ids[0])
+    prova("...due volte: idempotente", (True, 4), (a.get("ok"), a.get("oggi")))
+    prova("...un biglietto non nato no; il cambio di un altro: 404",
+          ((False, "chiesto"), 404),
+          ((lambda x: (x.get("ok"), x.get("motivo")))(rinuncia(c, 999, ids[1])[1]),
+           rinuncia(c, 222, ids[0])[0]))
+    con = srv.db()
+    con.execute("UPDATE cambi_liberi SET esito='fatto' WHERE id=?", (ids[0],))
+    con.commit()
+    con.close()
+    prova("...pagato lo stesso e andato a buon fine: torna a contare, e non si "
+          "rinuncia piu'", (5, (False, "fatto")),
+          (leve(c, 999).get("oggi"),
+           (lambda x: (x.get("ok"), x.get("motivo")))(rinuncia(c, 999, ids[0])[1])))
+    con = srv.db()
+    con.execute("UPDATE cambi_liberi SET esito='', annullato_il=0 WHERE id=?", (ids[0],))
+    con.commit()
+    con.close()
 
     print("\n[il motivo del ritiro fermo (12 dic 2026, swap-ritiro-perche)]")
     codice, n = intoppo(c, 999, ids[0], "parole")
@@ -438,6 +474,11 @@ let tettoGiornoFinto = false;
 async function chiediBigliettoCambio(d){ server.push(['biglietto', d]); return bigliettoRisposta; }
 async function natoCambioAlServer(id, rec){ server.push(['nato', id, {swap_id: rec.id, impronta: rec.impronta, indirizzo: rec.lockupAddress, onchain: rec.onchainAmount, chiavi: Object.keys(rec).sort()}]); return {ok: true, stato: 'nato'}; }
 async function liberaBigliettoCambio(id){ server.push(['annulla', id]); return {ok: true}; }
+/* (16 dic 2026, annulla-swap) «✕ Annulla lo swap»: la rinuncia al server
+   e la domanda di casa, finte e contate */
+async function rinunciaCambioAlServer(id){ server.push(['rinuncia', id]); return {ok: true, oggi: 0}; }
+const domande = [];
+function chiediConferma(c){ domande.push(c); }
 async function pagaSwapAlServer(rec){ server.push(['paga', rec.ordine]); return null; }
 async function statoPagamentoSwap(){ return null; }
 /* il preventivo: la rotta del cambio per l'ordine 0, contata */
@@ -633,6 +674,50 @@ const lista = () => JSON.parse(memoria.get('barattolo_swap_lista_999') || '[]');
   // --- un secondo cambio mentre il primo e' vivo: il riquadro mostra il primo
   run('renderSwapCambio()');
   out.secondoMentreVivo = box().includes('data-swap="cambio-copia"');
+  // --- (16 dic 2026, annulla-swap) «✕ ANNULLA LO SWAP» prima di pagare
+  const fA = box();
+  out.annullaSwap = {
+    pallino: fA.includes('<li class="ora" aria-current="step">Pagamento</li>') && !fA.includes('>Pagato<'),
+    tasto: fA.includes(`<button class="btn ghost swap-annulla" type="button" data-swap="cambio-annulla" data-id="${r1.id}">✕ Annulla lo swap</button>`),
+    sottoLaScadenza: fA.indexOf('Vale fino alle') < fA.indexOf('data-swap="cambio-annulla"'),
+    scritte: [fA.includes('<span class="swap-scritta">Copia</span>'), fA.includes('<span class="swap-scritta">Apri nel wallet</span>')]};
+  const sA = server().length;
+  run(`swapCambioAnnulla(${JSON.stringify(r1.id)})`);
+  const dom = run('domande.slice(-1)[0] || {}');
+  out.annullaSwap.domanda = [dom.titolo, dom.corpo, dom.etichetta, dom.indietro, dom.vestito];
+  out.annullaSwap.primaDelSi = [!!lista()[0].annullato, box().includes('data-swap="cambio-copia"'), server().length - sA];
+  run('domande.slice(-1)[0].poi()');
+  await sleep(50);
+  const fB = box();
+  out.annullaSwap.dopo = {segnato: !!lista()[0].annullato, vivo: run('swapDiOrdine(0)') === null,
+                          riquadro: fB.includes('id="swapCambioMandi"') && !fB.includes('data-swap="cambio-copia"'),
+                          server: server().slice(sA).map(x => x.join(':')),
+                          frase: run('frasestatoSwap(swapLista()[0])'), tappa: run('swapTappa(swapLista()[0])'),
+                          sorvegliato: run('swapAperti().length'), oggi: run('swapLeve.cambio.oggi')};
+  run('renderSwapTelefono()');
+  out.annullaSwap.lista = run('elementi.swapTelefono.innerHTML').includes('Annullato: nessun sats si è mosso. Puoi fare uno swap nuovo.');
+  /* ...due volte no: niente seconda domanda */
+  const qD = run('domande.length');
+  run(`swapCambioAnnulla(${JSON.stringify(r1.id)})`);
+  out.annullaSwap.dueVolte = run('domande.length') - qD;
+  /* ...e se il wallet la paga lo stesso, l'annullo non vale piu': il
+     cambio torna vivo e i bitcoin si ritirano come sempre */
+  const lP = lista(); lP[0].stato = 'transaction.mempool';
+  memoria.set('barattolo_swap_lista_999', JSON.stringify(lP));
+  run('renderSwapCambio()');
+  out.annullaSwap.pagatoLoStesso = {vivo: (run('swapDiOrdine(0)') || {}).id === r1.id,
+                                    frase: run('frasestatoSwap(swapLista()[0])'), tappa: run('swapTappa(swapLista()[0])'),
+                                    carta: !box().includes('id="swapCambioMandi"')};
+  /* ...e uno gia' pagato non si annulla */
+  const qP = run('domande.length');
+  run(`swapCambioAnnulla(${JSON.stringify(r1.id)})`);
+  out.annullaSwap.pagatoNonSiAnnulla = run('domande.length') - qP;
+  /* ...scaduto da annullato, nella lista resta «Annullato» */
+  lP[0].stato = 'swap.expired';
+  memoria.set('barattolo_swap_lista_999', JSON.stringify(lP));
+  out.annullaSwap.scaduto = run('frasestatoSwap(swapLista()[0])');
+  lP[0].stato = 'swap.created'; delete lP[0].annullato;
+  memoria.set('barattolo_swap_lista_999', JSON.stringify(lP));
   // --- a cambio pagato e finito, il riquadro torna al tasto
   const l2 = lista(); l2[0].stato = 'invoice.settled'; l2[0].ritiro = {txid: 'a'.repeat(64), concluso: true, sats: 98842};
   memoria.set('barattolo_swap_lista_999', JSON.stringify(l2));
@@ -1001,6 +1086,34 @@ def il_telefono(base):
           "dice «Indirizzo di destinazione» e quello scritto",
           {"chiusa": False, "bottone": True, "aperta": True, "espansa": True}, r["dove"])
     prova("un secondo cambio mentre il primo aspetta: si vede il primo", True, r["secondoMentreVivo"])
+    a = r["annullaSwap"]
+    prova("(annulla-swap) il primo pallino si chiama «Pagamento»; sotto «Vale fino alle» "
+          "il tasto «✕ Annulla lo swap»; le scritte di «Copia» e «Apri nel wallet» stanno "
+          "in uno span (una riga, coi puntini se manca il posto)",
+          (True, True, True, [True, True]),
+          (a["pallino"], a["tasto"], a["sottoLaScadenza"], a["scritte"]))
+    prova("...il tasto fa la domanda di casa, coi testi approvati e il vestito rosso; "
+          "prima del sì non cambia niente",
+          (["Annullare lo swap?",
+            "Non pagare più questa richiesta: scade da sola e nessun sats si muove. "
+            "Se l'hai già pagata, i bitcoin arrivano lo stesso al tuo indirizzo.",
+            "Annulla lo swap", "Indietro", "allarme"], [False, True, 0]),
+          (a["domanda"], a["primaDelSi"]))
+    prova("...al sì: segnato, non piu' vivo, torna il riquadro per uno swap nuovo, la "
+          "rinuncia al server sul biglietto 41 (e il conto del giorno che torna), la frase "
+          "«Annullato», niente pallini; ma resta sorvegliato finche' non scade",
+          {"segnato": True, "vivo": True, "riquadro": True, "server": ["rinuncia:41"],
+           "frase": "Annullato: nessun sats si è mosso. Puoi fare uno swap nuovo.",
+           "tappa": -1, "sorvegliato": 1, "oggi": 0}, a["dopo"])
+    prova("...nella lista «I tuoi swap» c'e' «Annullato», e non si annulla due volte",
+          (True, 0), (a["lista"], a["dueVolte"]))
+    prova("...se il wallet la paga lo stesso: torna vivo, la carta normale coi bitcoin in "
+          "arrivo, e da li' non si annulla piu'",
+          ({"vivo": True, "frase": "SATS Routing ha preparato i tuoi bitcoin: li sto mandando al tuo indirizzo.",
+            "tappa": 2, "carta": True}, 0),
+          (a["pagatoLoStesso"], a["pagatoNonSiAnnulla"]))
+    prova("...annullato e poi scaduto: nella lista resta «Annullato»",
+          "Annullato: nessun sats si è mosso. Puoi fare uno swap nuovo.", a["scaduto"])
     prova("a cambio finito il riquadro torna aperto e PULITO: niente cifra ne' indirizzo di prima",
           [True, True, True], r["finito"])
     t = r["tettoGiorno"]

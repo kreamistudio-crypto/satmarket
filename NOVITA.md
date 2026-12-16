@@ -1978,3 +1978,9 @@ frase: Hai un tuo nodo Lightning? Adesso puoi aprire un canale direttamente col 
 dove: Profilo → «Wallet e incassi» → «⚡ Apri un canale con Barattolo».
 leva: NODO_PUBBLICO_ATTIVO
 pubblico: sì
+
+## 2026-12-16 · annulla-swap
+frase: Hai preparato uno swap da Lightning a bitcoin e hai cambiato idea? Adesso c'è «✕ Annulla lo swap», sotto la richiesta da pagare: il modulo torna libero e lo swap annullato non conta nei 5 del giorno. Nessun sats si muove; se l'avevi già pagato, i bitcoin arrivano lo stesso.
+dove: Swap → la richiesta Lightning da pagare → «✕ Annulla lo swap».
+leva: nessuna
+pubblico: sì

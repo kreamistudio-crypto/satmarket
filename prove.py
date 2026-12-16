@@ -231109,6 +231109,9 @@ console.log(JSON.stringify(out));
 
     # --- i tre pallini
     tappa = pezzo_js(js, "function swapTappa(rec){", "\n}\n") + "\n}\n"
+    # (16 dic 2026, annulla-swap) il cambio annullato prima di pagare
+    tappa += pezzo_js(js, "function swapECambio(rec){", "\n") + "\n"
+    tappa += pezzo_js(js, "function swapAnnullato(rec){", "\n}\n") + "\n}\n"
     banco = r"""
 const SWAP_FASI_RITIRO = new Set(['bloccato', 'confermato']);
 let fase = 'creato';
@@ -231122,12 +231125,14 @@ const casi = [['creato', {pagamento: ''}], ['creato', {pagamento: 'in_volo'}],
   /* (tappa 3) il submarine: mandati, confermati, pagato; niente pallini a fallito, scaduto, ripreso */
   ['creato', {tipo: 'sub'}], ['bloccato', {tipo: 'sub'}], ['confermato', {tipo: 'sub'}],
   ['pagata', {tipo: 'sub'}], ['fatto', {tipo: 'sub'}], ['fallito', {tipo: 'sub'}],
-  ['scaduto', {tipo: 'sub'}], ['ripreso', {tipo: 'sub'}]];
+  ['scaduto', {tipo: 'sub'}], ['ripreso', {tipo: 'sub'}],
+  /* (annulla-swap) annullato prima di pagare: niente pallini; pagato lo stesso, «In arrivo» */
+  ['creato', {ordine: 0, annullato: 1}], ['bloccato', {ordine: 0, annullato: 1}]];
 console.log(JSON.stringify(casi.map(([f, r]) => { fase = f; return swapTappa(r); })));
 """.replace("__TAPPA__", tappa)
     prova("i tre pallini: pagato, in arrivo, arrivato; niente pallini quando "
           "non va avanti; il submarine coi suoi tre",
-          [0, 1, 1, 2, 2, 3, 3, -1, -1, -1, -1, 0, 1, 2, 3, 3, -1, -1, -1], _node_banco(banco))
+          [0, 1, 1, 2, 2, 3, 3, -1, -1, -1, -1, 0, 1, 2, 3, 3, -1, -1, -1, -1, 2], _node_banco(banco))
 
     # --- il collaudo coi gesti negli elenchi della CI
     prova("il collaudo dei gesti dello swap sta negli elenchi della CI", (True, True),

@@ -103290,3 +103290,42 @@ telefono e prova un canale (Zeus con Tor).
 ## L'inglese rimesso in pari, solo ai moderatori (16 dic 2026, cantiere inglese-in-pari; Andrea: «Non l'abbiamo ancora tradotto tutto?» e «Dovrebbe aggiornarsi in automatico anche in inglese», poi «Solo moderatori, poi tutti» e «i brand che abbiamo inventato rimangono comunque in italiano»)
 
 IL CONTO: dal 17 nov (tappa 2) la pagina aveva preso ~2.800 frasi italiane (~20.000 parole) e `lingua/en.js` quasi nessuna; il bot e gli errori del server (~6.500 frasi) sono sempre stati italiani e il server non sa la lingua di nessuno (niente `language_code` salvato): restano un cantiere a parte. Tappo era a posto (risponde nella lingua di chi scrive). PERCHÉ ERA RIMASTO INDIETRO: il dizionario è un file a parte, e `prove_lingua_inglese` guardava una direzione sola (una chiave che nella pagina non c'è più), mai una frase nuova senza inglese; con la leva spenta nessuno lo vedeva. COSA SI È FATTO: (1) un lettore della pagina, `lingua/attrezzi/frasi_senza_inglese.js` (acorn 8.19.2, MIT, copiato intero accanto: una regex sul JS si perde alla prima regex letterale), che raccoglie testi, attributi visibili, stringhe, template e catene `+` come frasi con `{}`, e chiede al TRADUTTORE VERO ritagliato da `miniapp.html` se escono inglesi (una frase per volta: una frase nota non copre le altre del paragrafo); (2) ~3.100 frasi tradotte a mano a lotti, più 93 nomi di paesi (da `Intl.DisplayNames`, ritoccati: «Congo (Rep. Dem.)» → «Congo (DR)»), le forme nude dei 38 testi col pezzo in coda che può mancare («🛣 Le tue tratte{}» senza conteggio: il buco vuole un carattere), e i pezzi che il giro dal vivo ha trovato (corrieri con l'armadietto, «· ancora 50 XP e 1 affare», «Il tuo barattolo è vuoto.»); la chiave vecchia «(cambiato {}» tolta (vinceva su «(cambiato {} il {})» e lasciava «il»); (3) `lingua/restano-italiane.txt`, 177 righe che l'utente non legge in inglese (il diario `[p2p]`, gli annunci finti della vetrina di prova, CSS, regex, le liste `AD:Andorra|…` che il codice spezza, «🇮🇹 Italiano» nel cassetto), e la GUARDIA 5 di `prove_lingua_inglese`, rossa su ogni frase nuova che non sta né nel dizionario né nell'elenco, e su una riga dell'elenco che non serve più; (4) la leva: `LINGUA_INGLESE` di serie ACCESA (era spenta dal 17 nov sera) con `LINGUA_INGLESE_SOLO_ADMIN` accesa (sul modello di `VIA_EURO_SOLO_ADMIN`), `inglese_ammesso` → `/api/me` «inglese», ricordato nel browser (`barattolo_inglese`) così dalla seconda apertura il dizionario parte subito; (5) il cassetto «🌐 Lingua» (🇮🇹 Italiano / 🇬🇧 English) nel Profilo, solo a chi ha l'inglese, che ricarica l'app. REGOLE DI ANDREA SULLE PAROLE: i nomi inventati restano (Barattolo, $₿aratto, Sbaratto, Barattozon, ₿rum ₿rum, Li₿rattolo, Prestolo, B&Barattolo, Gift₿ox, GiftBox, Tappo), le parole comuni si traducono (Salvadanaio → Piggy bank, In palio → Up for grabs, deposito di garanzia → escrow deposit, cauzione → bond, vetrina → marketplace, come nel glossario del 17 nov). IL RISCHIO CHE HA DECISO LA LEVA: `linguaApp` segue il Telegram, e un italiano col Telegram in inglese si sarebbe trovato l'app inglese senza un tasto per tornare: per questo prima i moderatori (che hanno il cassetto), poi tutti. Strade scartate: un conteggio con regex sul JS (il primo, troppo rumore); servire il dizionario solo agli ammessi dalla rotta (lo `<script>` non porta l'identità, e il file è pubblico su GitHub comunque); chiedere la leva a chi entra senza account (servirebbe una rotta in più: resta in italiano finché c'è la seconda leva). PROVATO: `prove_lingua_inglese` 22/0 con due controprove rosse (una chiave tolta, una frase nuova nella pagina); `collaudo_lingua` 18/0 con controprova rossa (il cancello dei moderatori aperto a tutti); le sezioni vicine (Tappo, leve nel libro, pannello, Profilo e censimento dei cassetti, config d'esempio, leve doppie, chat, NOVITA, tetto CLAUDE.md, sezioni solo moderatori) verdi; GIRO DAL VIVO in Chromium sul server del banco, browser in inglese: il Compratore (111) resta tutto in italiano e non chiede il dizionario; l'Admin (999) dopo `/api/me` passa a `<html lang="en">` e su home, Profilo, Ordini, Vendi, P2P, I miei scambi, Info P2P, Cambio, ₿rum, Gift₿ox, Caccia, Assistenza e Moderazione restano italiani solo i testi del server (distintivi, livelli, leve del pannello, errori). NON PROVATO: il telefono vero dentro Telegram; il bot (cantiere a parte). DA GUARDARE: le iniziali dei giorni («L»→«M», «M»→«T», del 17 nov) toccano anche una lettera sola staccata da un titolo del server («Taestro del banco» al livello 5).
+
+## Annullare uno swap prima di pagarlo (16 dic 2026, cantiere annulla-swap)
+
+LA RICHIESTA (Andrea, 18:43, con la schermata dello swap Lightning → bitcoin da pagare): un tasto per
+annullare lo swap in quella pagina. Piano e testi approvati 18:46 («Sì, ok»), con in più le scritte
+dei bottoni in una riga sola («Apri nel wallet» andava a capo, e il link si vedeva sottolineato).
+COME FUNZIONA DALL'ALTRA PARTE: SATS Routing (Boltz v2) un annullo dello swap rovesciato non ce l'ha.
+La richiesta non pagata scade da sola (`swap.expired`, i sei «mai pagati» del caso del 12 dic) e
+nessun sats si muove. Quindi «annulla» lo fa Barattolo: toglie la carta, segna il record, e dice al
+server di non contarlo nei 5 swap del giorno.
+DECISO: solo il cambio libero Lightning → bitcoin, solo a richiesta non pagata (fase `creato`); niente
+annullo dopo il pagamento. Domanda di casa col vestito rosso, «Annulla lo swap» e «Indietro» (il
+«Annulla» di serie del foglio accanto ad «Annulla lo swap» confondeva; ok di Andrea 19:05). Il tasto
+è un tastino col bordo al centro, sotto «Vale fino alle» (Andrea 19:05: «mettilo dentro un tastino,
+non la scritta così nel vuoto»; la prima versione era un link testuale). L'annullato RESTA SORVEGLIATO fino alla scadenza: se il wallet l'aveva in coda e la paga lo
+stesso, la fase va avanti e i bitcoin si ritirano al suo indirizzo come sempre (meglio che lasciarli
+bloccati fino al rimborso del fornitore, il caso #28). Allora torna anche a contare nel giorno (esito
+`fatto`). Lato server una colonna (`annullato_il`) e una rotta nuova (`/rinuncia`) invece di
+allargare `/annulla`: quella libera un biglietto mai nato, e il collaudo la vuole chiusa sui nati.
+Il pallino «Pagato» diventa «Pagamento»: ad anello vuol dire «siamo qui», e la scritta faceva credere
+a un pagamento già fatto (anche negli incassi, dove paga Barattolo: lì vale uguale).
+SCARTATI: cancellare il record (se poi lo paga, nessuno ritira); chiedere l'annullo al fornitore (non
+c'è); il tasto anche su bitcoin → Lightning prima di mandare i bitcoin (notato, aspetta un sì).
+PROVATO: `collaudo_cambio_libero` nel venv senza coincurve, 122 passate (server: rinuncia, conto del
+giorno che scende, idempotente, chiesto/altrui/fatto rifiutati, pagato lo stesso che torna a contare;
+telefono in node: pallino, tasto sotto la scadenza, scritte in uno span, domanda coi testi, al sì
+riquadro nuovo + rinuncia + «Annullato» + ancora sorvegliato, pagato lo stesso torna vivo e non si
+annulla più, scaduto resta «Annullato»). Schermate col CSS vero in tema scuro
+(/mnt/project-files/annulla-swap/). CONTROPROVE: tolto `!swapAnnullato` da `swapDiOrdine` e tolto
+`annullato_il` da `cambi_oggi` → 3 rosse nel collaudo; rimessi → 122/0. SUITE SEVERA INTERA nel venv
+senza coincurve: 36.276 passate, 2 rosse mie (`SWAP_TELEFONO_VER`, l'impronta dei due file; il banco
+dei tre pallini che non estraeva `swapAnnullato`), curate (al banco due casi nuovi: annullato -1,
+annullato e pagato 2) e ripassate con le sezioni toccate e quelle che leggono i documenti (546/0 dopo
+`assistente/conoscenza.py`); 2 saltate di sempre (nostr-tools assente). Collaudi vicini verdi:
+swap_telefono 59, swap_instradatore 27, swap_pagamento 51, cambio_p2p 58, presa_ln_p2p 39,
+deposito_ln_p2p 51, cambio_onchain_p2p 61.
+MAI PROVATO DAL VIVO: Andrea apre uno swap piccolo, tocca «✕ Annulla lo swap», e guarda che il modulo
+torni e che «oggi N di 5» scenda.
+

@@ -121604,9 +121604,14 @@ def _cambi_prepara(con):
     # ('' = niente o risolto), `pronto_dal` = la prima volta che la ronda
     # ha visto i bitcoin bloccati e confermati, `fermo_avvisato` = quando
     # i moderatori hanno avuto l'avviso (una volta sola).
+    # L'ANNULLO DI CHI L'HA FATTO (16 dic 2026, cantiere annulla-swap):
+    # `annullato_il` = quando ha toccato «✕ Annulla lo swap» con la
+    # richiesta non ancora pagata (0 = mai). Lo stato resta «nato»: se la
+    # paga lo stesso, la ronda degli esiti lo segue come ogni altro.
     for colonna in ("esito TEXT DEFAULT ''", "esito_visto INTEGER DEFAULT 0",
                     "intoppo TEXT DEFAULT ''", "pronto_dal INTEGER DEFAULT 0",
-                    "fermo_avvisato INTEGER DEFAULT 0"):
+                    "fermo_avvisato INTEGER DEFAULT 0",
+                    "annullato_il INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE cambi_liberi ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -121626,10 +121631,13 @@ def _cambi_db():
 def cambi_oggi(con, tg_id: int, adesso: int) -> int:
     """QUANTI CAMBI HA FATTO OGGI questa persona: nelle ultime 24 ore, i
     biglietti «nati» e quelli «chiesti» ancora freschi (un quarto d'ora).
-    Un cambio annullato prima di nascere non conta."""
+    Un cambio annullato prima di nascere non conta, e nemmeno uno nato e
+    annullato da chi l'ha fatto (16 dic 2026, annulla-swap) — a meno che
+    poi l'abbia pagato lo stesso e sia andato a buon fine."""
     r = con.execute(
         "SELECT COUNT(*) FROM cambi_liberi WHERE tg_id=? AND creato>? AND "
-        "(stato='nato' OR (stato='chiesto' AND creato>?))",
+        "((stato='nato' AND (COALESCE(annullato_il,0)=0 OR esito='fatto'))"
+        " OR (stato='chiesto' AND creato>?))",
         (int(tg_id), int(adesso) - 86400,
          int(adesso) - CAMBIO_CHIESTO_VALE_S)).fetchone()
     return int(r[0] if r else 0)
@@ -121862,6 +121870,39 @@ async def cambio_annulla(cid: int, x_tg_init_data: str = Header(""),
         finally:
             con.close()
     return {"ok": True, "stato": "annullato"}
+
+
+@app.post("/api/swap/cambio/{cid}/rinuncia")
+async def cambio_rinuncia(cid: int, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """«✕ ANNULLA LO SWAP» (16 dic 2026, cantiere annulla-swap, ok di
+    Andrea): chi ha fatto lo swap Lightning → bitcoin rinuncia prima di
+    pagare la richiesta. SATS Routing non ha un annullo: la richiesta
+    scade da sola e nessun sats si muove. Qui si timbra solo l'ora, e il
+    cambio smette di contare nei tetti del giorno; lo stato resta «nato»
+    e la ronda degli esiti continua a guardarlo (se la paga lo stesso,
+    torna a contare). Solo un cambio «nato», del suo conto, senza esito
+    «fatto». Idempotente. Torna {ok, oggi}."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    async with _lucchetto_cambi:
+        con = _cambi_db()
+        try:
+            r = _cambio_mio(con, cid, user["id"])
+            if not r:
+                raise HTTPException(404, "Biglietto non trovato")
+            if r["stato"] != "nato":
+                return {"ok": False, "motivo": r["stato"]}
+            if str(r["esito"] or "") == "fatto":
+                return {"ok": False, "motivo": "fatto"}
+            if not int(r["annullato_il"] or 0):
+                con.execute("UPDATE cambi_liberi SET annullato_il=?, aggiornato=? "
+                            "WHERE id=?", (adesso, adesso, int(cid)))
+                con.commit()
+            oggi = cambi_oggi(con, user["id"], adesso)
+        finally:
+            con.close()
+    return {"ok": True, "oggi": oggi}
 
 
 # IL MOTIVO DEL RITIRO FERMO (12 dic 2026, cantiere swap-ritiro-perche,
