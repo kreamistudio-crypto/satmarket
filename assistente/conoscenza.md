@@ -160,6 +160,7 @@ Per pagare e per incassare serve un wallet Lightning tuo. Ne esistono tanti, gra
 6. Quando l'oggetto è arrivato ed è come promesso, lo confermi dall'ordine, nella scheda «Ordini». Solo in quel momento i sats passano al venditore.
 
 La vetrina di tutti i paesi (dal 16 dicembre 2026, se nelle REGOLAZIONI del pannello «Vetrina di tutti i paesi (pillola 🌍 in home)» è accesa): Barattolo è aperto anche ad annunci di altri paesi (Spagna, Svizzera…), e chiunque vede TUTTO il mercatino. La vetrina mostra prima gli annunci del paese di chi guarda (Barattolo lo capisce dal fuso orario del telefono, senza chiedere niente e senza salvarlo), poi quelli di altri paesi che spediscono lì o sono digitali, poi tutti gli altri. In alto in home, accanto al logo, c'è la pillola «🌍 IT ▾»: toccandola sale dal basso il menu «Vedi annunci da» con «Tutti i paesi» (di serie) e «Solo Italia», «Solo Spagna», «Solo Svizzera», ognuno col numero di annunci; se chi guarda può avere più lingue, sotto c'è anche «Lingua». La luna del tema scuro, con la pillola accesa, sta dentro la barra di ricerca accanto a € e ₿. Un annuncio che non spedisce nel paese di chi guarda lo dice sulla card («Non spedisce in Spagna») e nella scheda: al posto di «🔒 Compra in sicurezza» c'è la nota «Non spedisce in Spagna. Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.». Gli annunci con prezzo fisso in sats (né in euro né in franchi) mostrano sulla card SOLO i sats, in arancio col lucchetto 🔒, senza il controvalore in euro; nella scheda c'è «🔒 Prezzo fisso in sats: in euro cambia col cambio del giorno.». Il P2P non cambia: il libro degli scambi resta uno solo per tutti i paesi.
+Nel Filtro della vetrina c'è la casella «🔒 Prezzo fisso in sats» (dal 16 dicembre 2026): tiene solo gli annunci con il prezzo scritto in sats, e toglie quelli con il listino in euro o in franchi. Chi compra paga sempre in sats in tutti e due i casi: cambia solo in che moneta chi vende ha fissato il prezzo.
 
 <!-- pezzo libro-023 | libro -->
 ## Libro · Comprare nel mercatino (4/44)
@@ -4983,5 +4984,13 @@ pubblico: sì
 
 frase: Un tuo annuncio è esaurito e vuoi sistemarlo prima di rifornirlo? Adesso anche sugli esauriti trovi la matita per modificarlo, il duplica e il widget. Nel modulo la quantità parte da 0: se la lasci così l'annuncio resta esaurito, se scrivi quanti pezzi hai torna in vendita.
 dove: la pagina del tuo annuncio esaurito (icone in alto) e Profilo → «I tuoi annunci» (la ✏️ accanto a «🔄 Rifornisci»).
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-328 | novita -->
+## Novità · 2026-12-16 · filtro-prezzo-sats
+
+frase: Cerchi chi mette il prezzo in sats e basta? Nel Filtro della vetrina c'è «🔒 Prezzo fisso in sats»: restano solo gli annunci prezzati in sats, niente listini in euro o in franchi.
+dove: Home → Filtro → «🔒 Prezzo fisso in sats».
 leva: nessuna
 pubblico: sì

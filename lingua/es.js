@@ -16759,5 +16759,6 @@
   "Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.": "Quien vende no envía a tu país: si te interesa, escríbele con «💬 Contactar» aquí abajo.",
   "Prezzo fisso in sats": "Precio fijo en sats",
   ": in euro cambia col cambio del giorno.": ": en euros cambia con el cambio del día.",
+  "🔒 Prezzo fisso in sats": "🔒 Precio fijo en sats",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

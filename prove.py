@@ -55368,8 +55368,9 @@ def prove_verde_e_filtri():
     _spunte = re.findall(r'id="filtro(\w+?)Inp"', _pan)
     # (7 dic 2026 sera) la spunta «$₿aratto gratis» non c'e' piu': il
     # filtro degli articoli scontati e' della striscia nera in home
+    # (16 dic 2026, filtro-sats) sotto il gratis «🔒 Prezzo fisso in sats»
     prova("«Spedizione gratis» sta accanto a «Come lo ricevi»",
-          ["SpedGratis", "Lampo", "Sconto"], _spunte)
+          ["SpedGratis", "Sats", "Lampo", "Sconto"], _spunte)
     # «COME LO RICEVI» (16 dic 2026, voci approvate da Andrea): una
     # tendina con le cinque strade, il suo foglio-picker, e le due della
     # spedizione che arrivano al server coi nomi che `lista_annunci` sa
@@ -73522,7 +73523,8 @@ let filtroPrezzo = null, filtroRicevi = '', filtroRitiro = false, filtroDig = fa
     filtroLampo = false, filtroSpedGratis = false, filtroSconto = false,
     filtroAsta = false, filtroCond = '', filtroReg = '',
     filtroPalio = false,   /* «In palio», 30 nov 2026 */
-    filtroSbaratto = false;   /* «$₿aratto gratis», 7 dic 2026 */
+    filtroSbaratto = false,   /* «$₿aratto gratis», 7 dic 2026 */
+    filtroSats = false;   /* «🔒 Prezzo fisso in sats», 16 dic 2026 */
 function ordinaEffettivo(){ return ORDINE; }
 let p2pLibro = null, p2pFacce = {}, LAPIDI = new Set(), p2pInfo = null;
 /* l'archivio degli scambi di questo dispositivo, e i timbri del profilo */
@@ -114747,6 +114749,7 @@ let filtroPrezzo = null, filtroRicevi = '', filtroRitiro = false, filtroDig = fa
   filtroSconto = false, filtroCond = '', filtroReg = '';
 /* «$₿aratto gratis» (7 dic 2026): la spunta c'e', chi guarda non vede $₿aratto */
 let filtroSbaratto = false;
+let filtroSats = false;   /* 16 dic 2026 */
 const viaEuroPerMe = () => false;
 let filtriValutaCampi = 'sats';
 const RIGA_CAMBIO_MS = 2600, ancoreCambio = {};
@@ -114765,7 +114768,7 @@ function nodo(id){
 }
 ['filtroMinInp','filtroMaxInp','filtriBox','filtroCondSel','filtroCondRiga',
  'filtroRegSel','filtroRiceviSel','filtroLampoInp',
- 'filtroAstaInp','filtroSpedGratisInp','filtroScontoInp','filtroSbarattoInp',
+ 'filtroAstaInp','filtroSpedGratisInp','filtroScontoInp','filtroSbarattoInp','filtroSatsInp',
  'filtroSbarattoRiga','filtriBtn'].forEach(nodo);
 const el = id => NODI[id] || null;
 const document = {createElement(){ const r = {id: '', className: '', textContent: '',
@@ -227292,6 +227295,34 @@ def prove_vetrina_paesi():
     except Exception as e:
         prova("vetrina paesi: la controprova non esplode", "", f"{type(e).__name__}: {e}")
 
+    # IL FILTRO «🔒 PREZZO FISSO IN SATS» (16 dic 2026, Andrea: «solo
+    # annunci prezzati in sats»): la frase del server girata su sqlite vero
+    # contro la regola scritta in Python (gemella di `fissoInSats`)
+    try:
+        import sqlite3 as _sq
+        _i = src.index("    if solo_sats:\n")
+        _w = re.search(r'dove \+= \((.*?)\)\n', src[_i:_i + 400], re.S).group(1)
+        _frase = "".join(re.findall(r'"([^"]*)"', _w))
+        c2 = _sq.connect(":memory:")
+        c2.execute("CREATE TABLE annunci(id INTEGER PRIMARY KEY, valuta TEXT, prezzo_eur REAL)")
+        casi = [(None, None), ("sats", 0), ("sats", 5), ("eur", 12.5), ("eur", 0),
+                ("eur", None), ("chf", 45), ("chf", 0), ("", 3), (None, 7)]
+        for n, (v, e) in enumerate(casi, 1):
+            c2.execute("INSERT INTO annunci VALUES(?,?,?)", (n, v, e))
+        tenuti = [r[0] for r in c2.execute(
+            "SELECT a.id FROM annunci a WHERE 1" + _frase + " ORDER BY a.id")]
+        attesi = [n for n, (v, e) in enumerate(casi, 1)
+                  if not ((v or "sats") in ("eur", "chf") and (e or 0) > 0)]
+        prova("filtro prezzo fisso in sats: fuori solo chi ha un listino in "
+              "euro o franchi con la cifra; NULL, '' e cifra vuota restano",
+              attesi, tenuti)
+        _rotta = _frase.replace("COALESCE(a.valuta, 'sats')", "a.valuta")
+        prova("...e la controprova: senza il COALESCE sulla valuta un "
+              "annuncio vecchio (valuta NULL, cifra in euro rimasta) sparisce", True,
+              _rotta != _frase and [r[0] for r in c2.execute(
+                  "SELECT a.id FROM annunci a WHERE 1" + _rotta + " ORDER BY a.id")] != attesi)
+    except Exception as e:
+        prova("filtro prezzo fisso in sats: il caso non esplode", "", f"{type(e).__name__}: {e}")
     # --- IL CONTORNO: la rotta, la leva, il pannello, la pagina ---
     mini = open("miniapp.html", encoding="utf-8").read()
     prova("vetrina paesi: la leva nasce ACCESA (solo False la spegne), sta nel "
@@ -227317,6 +227348,13 @@ def prove_vetrina_paesi():
            "if (fs) { p.big = soloSats(prezzoMostrato(l)); p.small = ''; }" in mini,
            "&& !nonSpedisceA(l)\n             && (!l.inPalio || palioPartecipabile(l.id));" in mini,
            'id="notaNonSpedisce"' in mini))
+    prova("filtro prezzo fisso in sats: la casella nel Filtro, il parametro, "
+          "Azzera, il conto dei filtri vivi e la demo", (True,) * 5,
+          ('id="filtroSatsInp"' in mini,
+           "if (filtroSats) p.set('solo_sats', '1');" in mini,
+           "el('filtroSatsInp').checked = false;" in mini,
+           "|| filtroSats || filtroSconto || filtroPalio || filtroSbaratto || !!filtroCond" in mini,
+           "if (filtroSats) data = data.filter(" in mini))
 
 
 def prove_lingua_inglese():

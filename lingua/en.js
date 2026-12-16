@@ -16767,5 +16767,6 @@
   "Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.": "The seller doesn't ship to your country: if you're interested, write to them with “💬 Contact” below.",
   "Prezzo fisso in sats": "Fixed price in sats",
   ": in euro cambia col cambio del giorno.": ": in euros it changes with the day's exchange rate.",
+  "🔒 Prezzo fisso in sats": "🔒 Fixed price in sats",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

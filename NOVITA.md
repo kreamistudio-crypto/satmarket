@@ -2002,3 +2002,9 @@ frase: Un tuo annuncio è esaurito e vuoi sistemarlo prima di rifornirlo? Adesso
 dove: la pagina del tuo annuncio esaurito (icone in alto) e Profilo → «I tuoi annunci» (la ✏️ accanto a «🔄 Rifornisci»).
 leva: nessuna
 pubblico: sì
+
+## 2026-12-16 · filtro-prezzo-sats
+frase: Cerchi chi mette il prezzo in sats e basta? Nel Filtro della vetrina c'è «🔒 Prezzo fisso in sats»: restano solo gli annunci prezzati in sats, niente listini in euro o in franchi.
+dove: Home → Filtro → «🔒 Prezzo fisso in sats».
+leva: nessuna
+pubblico: sì

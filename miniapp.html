@@ -19699,14 +19699,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '39095a4bae';
+const LINGUA_VER = 'd6f59ff298';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '89ccd40355';
+const LINGUA_VER_ES = '4712c6036c';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -20211,6 +20211,13 @@ document.getElementById('cartello')?.remove();</script>
         <label class="filtro-check">
           <input type="checkbox" id="filtroSpedGratisInp">
           🚚 Spedizione gratis</label>
+      </div>
+      <!-- (16 dic 2026, Andrea: «solo annunci prezzati in sats») chi
+           pubblica col prezzo fisso in sats, il lucchetto delle card -->
+      <div class="filtri-riga">
+        <label class="filtro-check">
+          <input type="checkbox" id="filtroSatsInp">
+          🔒 Prezzo fisso in sats</label>
       </div>
       <!-- «Offerta a tempo» e non piu' «In offerta» (ago 2026,
            decisione di Andrea): da quando accanto c'e' «In sconto», la
@@ -28152,6 +28159,7 @@ let filtroSpedGratis = false;// «spedizione gratis» (ago 2026: la
 let filtroSconto = false;    // «in sconto» (ago 2026: il badge verde)
 let filtroAsta = false;      // «solo all'asta» (ago 2026, stesso patto)
 let filtroSbaratto = false;  // gli articoli con lo sconto $₿aratto (7 dic 2026, la striscia nera)
+let filtroSats = false;      // solo prezzo fisso in sats (16 dic 2026)
 let filtroCond = '';         // condizione dell'oggetto ('' = qualsiasi)
 let filtroReg = '';          // regione ('' = tutta l'Italia)
 function paramsVetrina(){
@@ -28199,6 +28207,7 @@ function paramsVetrina(){
      dare il verdetto e' il SERVER, l'unico che possa farlo dentro la
      WHERE su cui vive la paginazione. */
   if (filtroSpedGratis) p.set('solo_sped_gratis', '1');
+  if (filtroSats) p.set('solo_sats', '1');
   if (filtroSconto) p.set('solo_sconto', '1');
   /* «In palio» (30 nov 2026): il riquadro sotto «Cerco» */
   if (filtroPalio) p.set('solo_palio', '1');
@@ -28362,7 +28371,7 @@ const numeroFiltro = v => {
    aggiunge QUI e i due lo sanno insieme. */
 const filtriVivi = () => !!filtroPrezzo || !!filtroRicevi || filtroRitiro
   || filtroDig || filtroLampo || filtroAsta || filtroSpedGratis
-  || filtroSconto || filtroPalio || filtroSbaratto || !!filtroCond || !!filtroReg;
+  || filtroSats || filtroSconto || filtroPalio || filtroSbaratto || !!filtroCond || !!filtroReg;
 
 function applicaFiltri(){
   haptic();
@@ -28375,6 +28384,7 @@ function applicaFiltri(){
   filtroLampo = !!el('filtroLampoInp').checked;
   filtroAsta = !!el('filtroAstaInp').checked;
   filtroSpedGratis = !!el('filtroSpedGratisInp').checked;
+  filtroSats = !!el('filtroSatsInp').checked;
   filtroSconto = !!el('filtroScontoInp').checked;
   /* «In palio» e lo sconto $₿aratto stanno da soli anche qui (vedi
      toccaScoperta; 7 dic 2026, revisione della promozione: «Offerte» o
@@ -28404,6 +28414,7 @@ function azzeraFiltri(){
   el('filtroLampoInp').checked = false;
   el('filtroAstaInp').checked = false;
   el('filtroSpedGratisInp').checked = false;
+  el('filtroSatsInp').checked = false;
   el('filtroScontoInp').checked = false;
   el('filtroCondSel').value = '';
   aggiornaPicker('filtroCondSel');
@@ -28413,7 +28424,7 @@ function azzeraFiltri(){
   filtroPrezzo = null; filtroRicevi = ''; filtroRitiro = false;
   filtroDig = false; filtroLampo = false; filtroAsta = false;
   filtroSpedGratis = false; filtroSconto = false; filtroPalio = false;
-  filtroSbaratto = false;
+  filtroSbaratto = false; filtroSats = false;
   filtroCond = ''; filtroReg = '';
   el('filtriBtn').classList.remove('attivo');
   aggiornaPicker('ordinaSel');   /* l'eredita' e' appena caduta */
@@ -37270,6 +37281,8 @@ function renderGrid(items){
     if (filtroPalio) data = data.filter(l => l.inPalio);
     /* (7 dic 2026) gli articoli con lo sconto $₿aratto */
     if (filtroSbaratto) data = data.filter(l => sbarattoConSconto(l));
+    /* (16 dic 2026) solo il prezzo fisso in sats: euro e franchi fuori */
+    if (filtroSats) data = data.filter(l => !(l.valuta === 'eur' && l.priceEur > 0) && !inChf(l));
 
     /* lo STESSO giudice della vetrina vera, o demo e vetrina
        ordinerebbero diverso */
@@ -145296,7 +145309,7 @@ function vetrinaNuda(){
   if (el('q') && el('q').value.trim()) return false;
   if (filtroPrezzo || filtroRicevi || filtroRitiro || filtroDig || filtroLampo
       || filtroSpedGratis || filtroSconto || filtroAsta || filtroCond || filtroReg
-      || filtroPalio || filtroSbaratto) return false;
+      || filtroSats || filtroPalio || filtroSbaratto) return false;
   return !ordinaEffettivo();
 }
 /* ⚠️ LA FILA MOSTRA SOLO QUEL CHE CHI GUARDA PUO' PRENDERE (27 set 2026,

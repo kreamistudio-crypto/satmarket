@@ -43233,7 +43233,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         solo_digitale: int = 0, solo_lampo: int = 0,
                         solo_asta: int = 0, solo_sped_gratis: int = 0,
                         solo_sconto: int = 0, solo_palio: int = 0,
-                        solo_sbaratto: int = 0,
+                        solo_sbaratto: int = 0, solo_sats: int = 0,
                         solo_indirizzo: int = 0, solo_locker: int = 0,
                         condizione: str = "", regione: str = "",
                         sezione: str = "", sottocategoria: str = "",
@@ -43389,6 +43389,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     # come «Offerte». In AND col resto: il client lo tiene da solo (acceso
     # spegne «Offerte» e «Sconti»), perche' un annuncio in palio non si
     # compra e non ha un prezzo da scontare. A leva spenta non c'e'.
+    # «🔒 PREZZO FISSO IN SATS» (16 dic 2026, Andrea: «metti un filtro che
+    # uno può scegliere solo annunci prezzati in sats»): via chi ha il
+    # listino in euro o in franchi. Gemello di `fissoInSats` della pagina:
+    # un 'eur'/'chf' senza cifra vale come sats, NULL vale 'sats'
+    if solo_sats:
+        dove += (" AND NOT (COALESCE(a.valuta, 'sats') IN ('eur', 'chf')"
+                 " AND COALESCE(a.prezzo_eur, 0) > 0)")
     if solo_palio and ESTRAZIONI_IN_HOME:
         dove += " AND " + SQL_IN_PALIO
         par.append(_ora)
