@@ -42629,6 +42629,62 @@ async def sottocategoria_proposta(categoria: str = "", titolo: str = "",
         cat, (titolo or "")[:200], (descrizione or "")[:2000])}
 
 
+def sql_venditori_punto() -> tuple:
+    """I venditori che consegnano a un locker o a un punto di ritiro,
+    come sotto-SELECT su `utenti` (16 dic 2026, il filtro «Come lo
+    ricevi»).
+
+    E' `reti_punto(reti_venditore(...))` detto in SQL, perche' il
+    filtro vive nella WHERE su cui cammina la paginazione: un corriere
+    con una rete di punti (InPost, Poste Italiane, SDA) dichiarato fra
+    i suoi, o — il ripiego di `reti_venditore` — la colonna singolare
+    di ieri quando la lista e' vuota. La rete di casa entra solo coi
+    punti accesi (`rete_barattolo_viva`), lo stesso gate della cassa:
+    oggi il catalogo e' vuoto, e il giorno che si accende un punto il
+    filtro lo sa da solo. Le pipe attorno ai nomi fanno il confronto
+    ESATTO (nessun corriere e' il pezzo di un altro, ma non si conta
+    sulla fortuna)."""
+    corrieri = [c for c in SPEDIZIONIERI if c in RETE_DEL_CORRIERE]
+    if rete_barattolo_viva():
+        corrieri.append(RETE_BARATTOLO)
+    if not corrieri:
+        return "SELECT tg_id FROM utenti WHERE 0", []
+    lista = " OR ".join(["('|' || COALESCE(spedizionieri,'') || '|') "
+                         "LIKE ?"] * len(corrieri))
+    sql = (f"SELECT tg_id FROM utenti WHERE ({lista}) OR "
+           "(COALESCE(spedizionieri,'')='' AND "
+           f"COALESCE(spedizioniere,'') IN ({','.join('?' * len(corrieri))}))")
+    return sql, [f"%|{c}|%" for c in corrieri] + corrieri
+
+
+def sql_ricevi(come: str) -> tuple:
+    """Il pezzo di WHERE del filtro «Come lo ricevi» (16 dic 2026,
+    richiesta di Andrea: «filtrabili per chi vuole indirizzo, locker,
+    punto di ritiro o no»). Torna (sql, parametri); valore sconosciuto
+    = nessun filtro, mai un 400.
+
+    Le due strade nuove sono quelle che la CASSA offrirebbe, lette coi
+    suoi giudici, e tutte e due vivono in casa: i locker che conosciamo
+    sono italiani (`tieni_solo_casa`), e «non spedisco nel mio paese»
+    li chiude insieme all'indirizzo.
+    - 'indirizzo': spedisce a casa, e la spunta «solo al locker» non e'
+      VIVA — `_solo_punto_vivo`: senza una rete di punti fra i corrieri
+      la spunta non chiude niente, e la cassa riapre l'indirizzo.
+    - 'locker': spedisce a casa, e chi vende ha una rete di punti
+      (`reti_punto`), cioe' la via punto si offre alla cassa.
+    Il ritiro a mano e il codice online restano `solo_ritiro` e
+    `solo_digitale`, i filtri di sempre."""
+    if come not in ("indirizzo", "locker"):
+        return "", []
+    punto, par = sql_venditori_punto()
+    casa = (" AND a.consegna IN ('spedizione','entrambe')"
+            " AND COALESCE(a.non_spedisce_casa,0)=0")
+    if come == "locker":
+        return casa + f" AND a.venditore_id IN ({punto})", par
+    return (casa + " AND (COALESCE(a.solo_punto,0)=0 OR "
+            f"a.venditore_id NOT IN ({punto}))"), par
+
+
 @app.get("/api/listings")
 async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         cursore: str = "", ordina: str = "",
@@ -42639,6 +42695,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         solo_asta: int = 0, solo_sped_gratis: int = 0,
                         solo_sconto: int = 0, solo_palio: int = 0,
                         solo_sbaratto: int = 0,
+                        solo_indirizzo: int = 0, solo_locker: int = 0,
                         condizione: str = "", regione: str = "",
                         sezione: str = "", sottocategoria: str = "",
                         comune: str = "", prestito: str = "",
@@ -42718,6 +42775,12 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # Stesso patto: chi cerca il ritiro vuole una strada
         # dichiarata, non un forse.
         dove += " AND a.consegna IN ('ritiro','entrambe')"
+    if solo_indirizzo or solo_locker:
+        # «COME LO RICEVI» (16 dic 2026): le due strade della spedizione
+        # dette una per una, coi giudici della cassa (`sql_ricevi`).
+        _sr, _srp = sql_ricevi("indirizzo" if solo_indirizzo else "locker")
+        dove += _sr
+        par += _srp
     if solo_digitale:
         # Il codice online e' l'unica strada che puo' anche AFFIANCARE
         # una fisica (la combo `anche_digitale`): il filtro guarda il

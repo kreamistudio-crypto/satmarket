@@ -19595,7 +19595,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e5faa0e2ad';
+const LINGUA_VER = 'd1b0694026';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -20044,29 +20044,27 @@ document.getElementById('cartello')?.remove();</script>
         </select>
         <button type="button" class="campo-scelta" id="filtroCondSelBtn" onclick="apriPicker('filtroCondSel')" aria-haspopup="dialog" title="Filtra per condizione"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button>
       </div>
-      <!-- Le strade di consegna: una spunta per strada, e si sommano
-           (spedizione + ritiro = solo chi offre tutte e due). Gli
-           annunci storici senza consegna dichiarata restano fuori da
-           tutte, com'e' sempre stato per la spedizione. -->
+      <!-- «COME LO RICEVI» (16 dic 2026, richiesta di Andrea: «chi
+           vuole indirizzo, locker, punto di ritiro o no»): una tendina
+           come Condizione e Regione, al posto delle tre spunte di ieri
+           (Spedizione, Ritiro in zona, Codice online). Una strada sola
+           per volta: chi compra sa come vuole riceverlo. Gli annunci
+           storici senza consegna dichiarata restano fuori da tutte,
+           com'e' sempre stato. Le voci le dice PICKER.filtroRiceviSel. -->
       <div class="filtri-riga">
-        <label class="filtro-check">
-          <input type="checkbox" id="filtroSpedInp">
-          🚚 Spedizione</label>
+        <select id="filtroRiceviSel" hidden>
+          <option value="">Qualsiasi</option>
+          <option value="indirizzo">📦 A un indirizzo</option>
+          <option value="locker">📮 Al locker o punto di ritiro</option>
+          <option value="mano">🤝 Di persona, senza spedizione</option>
+          <option value="digitale">💾 Codice online</option>
+        </select>
+        <button type="button" class="campo-scelta" id="filtroRiceviSelBtn" onclick="apriPicker('filtroRiceviSel')" aria-haspopup="dialog" title="Come lo ricevi"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button>
       </div>
       <div class="filtri-riga">
         <label class="filtro-check">
           <input type="checkbox" id="filtroSpedGratisInp">
           🚚 Spedizione gratis</label>
-      </div>
-      <div class="filtri-riga">
-        <label class="filtro-check">
-          <input type="checkbox" id="filtroRitiroInp">
-          🤝 Ritiro in zona</label>
-      </div>
-      <div class="filtri-riga">
-        <label class="filtro-check">
-          <input type="checkbox" id="filtroDigInp">
-          💾 Codice online</label>
       </div>
       <!-- «Offerta a tempo» e non piu' «In offerta» (ago 2026,
            decisione di Andrea): da quando accanto c'e' «In sconto», la
@@ -27942,9 +27940,10 @@ let ordinaVista = '';        // la scelta ESPLICITA: '' | prezzo_su |
                              // scelgono piu': si ereditano dalla
                              // spunta (vedi ordinaEffettivo)
 let filtroPrezzo = null;     // {min, max, valuta} applicato, o null
-let filtroSped = false;      // «solo con spedizione» (stato di sessione)
-let filtroRitiro = false;    // «ritiro in zona» (stesso patto)
-let filtroDig = false;       // «codice online» (stesso patto)
+let filtroRicevi = '';       // «Come lo ricevi» (16 dic 2026): '' |
+                             // indirizzo | locker | mano | digitale
+let filtroRitiro = false;    // «di persona» (dalla tendina, o la mappa)
+let filtroDig = false;       // «codice online» (dalla tendina)
 let filtroLampo = false;     // «solo in offerta» (stesso patto)
 let filtroPalio = false;     // «solo in palio» (stesso patto, 30 nov 2026)
 let filtroSpedGratis = false;// «spedizione gratis» (ago 2026: la
@@ -27981,7 +27980,10 @@ function paramsVetrina(){
     if (filtroPrezzo.max) p.set('prezzo_max', filtroPrezzo.max);
     p.set('valuta_filtro', filtroPrezzo.valuta);
   }
-  if (filtroSped) p.set('solo_spedizione', '1');
+  /* «Come lo ricevi» (16 dic 2026): le due strade della spedizione le
+     giudica il server coi giudici della cassa (`sql_ricevi`) */
+  if (filtroRicevi === 'indirizzo') p.set('solo_indirizzo', '1');
+  if (filtroRicevi === 'locker') p.set('solo_locker', '1');
   /* (15 dic 2026) la scheda «🛣 Strade» non e' il ritiro a mano: la
      griglia resta quella di tutti, o quella della strada scelta */
   const _strade = mercMappaAperta && mercMappaModo === 'strade';
@@ -28083,6 +28085,8 @@ function toggleFiltri(){
     allineaFiltriValuta();
     el('filtroCondSel').value = filtroCond;
     aggiornaPicker('filtroCondSel');
+    el('filtroRiceviSel').value = filtroRicevi;
+    aggiornaPicker('filtroRiceviSel');
     /* dove la condizione non vuol dire niente la riga non c'e' */
     if (el('filtroCondRiga'))
       el('filtroCondRiga').style.display = condFiltrabile() ? '' : 'none';
@@ -28149,7 +28153,7 @@ const numeroFiltro = v => {
    (per accendere il bottone Filtri) e Azzera (per non ricaricare la
    vetrina quando non c'era niente da azzerare). Ogni filtro nuovo si
    aggiunge QUI e i due lo sanno insieme. */
-const filtriVivi = () => !!filtroPrezzo || filtroSped || filtroRitiro
+const filtriVivi = () => !!filtroPrezzo || !!filtroRicevi || filtroRitiro
   || filtroDig || filtroLampo || filtroAsta || filtroSpedGratis
   || filtroSconto || filtroPalio || filtroSbaratto || !!filtroCond || !!filtroReg;
 
@@ -28158,9 +28162,9 @@ function applicaFiltri(){
   const min = numeroFiltro(el('filtroMinInp').value);
   const max = numeroFiltro(el('filtroMaxInp').value);
   filtroPrezzo = (min || max) ? {min, max, valuta: valutaVista} : null;
-  filtroSped = !!el('filtroSpedInp').checked;
-  filtroRitiro = !!el('filtroRitiroInp').checked;
-  filtroDig = !!el('filtroDigInp').checked;
+  filtroRicevi = el('filtroRiceviSel').value;
+  filtroRitiro = filtroRicevi === 'mano';
+  filtroDig = filtroRicevi === 'digitale';
   filtroLampo = !!el('filtroLampoInp').checked;
   filtroAsta = !!el('filtroAstaInp').checked;
   filtroSpedGratis = !!el('filtroSpedGratisInp').checked;
@@ -28188,9 +28192,8 @@ function applicaFiltri(){
 function azzeraFiltri(){
   haptic();
   el('filtroMinInp').value = ''; el('filtroMaxInp').value = '';
-  el('filtroSpedInp').checked = false;
-  el('filtroRitiroInp').checked = false;
-  el('filtroDigInp').checked = false;
+  el('filtroRiceviSel').value = '';
+  aggiornaPicker('filtroRiceviSel');
   el('filtroLampoInp').checked = false;
   el('filtroAstaInp').checked = false;
   el('filtroSpedGratisInp').checked = false;
@@ -28200,7 +28203,7 @@ function azzeraFiltri(){
   el('filtroRegSel').value = '';
   aggiornaPicker('filtroRegSel');
   const cera = filtriVivi();
-  filtroPrezzo = null; filtroSped = false; filtroRitiro = false;
+  filtroPrezzo = null; filtroRicevi = ''; filtroRitiro = false;
   filtroDig = false; filtroLampo = false; filtroAsta = false;
   filtroSpedGratis = false; filtroSconto = false; filtroPalio = false;
   filtroSbaratto = false;
@@ -36991,8 +36994,14 @@ function renderGrid(items){
     }
     /* le strade di consegna: stesse regole del server, dette col
        giudice di casa (stradeConsegna sa gia' della combo digitale) */
-    if (filtroSped)
-      data = data.filter(l => stradeConsegna(l).includes('spedizione'));
+    /* «Come lo ricevi» (16 dic 2026): i gemelli di `sql_ricevi` —
+       la casa aperta, e la spunta «solo al locker» viva o no */
+    if (filtroRicevi === 'indirizzo')
+      data = data.filter(l => stradeConsegna(l).includes('spedizione')
+        && zonaOfferta(l, 'dom') && !soloPuntoVivo(l));
+    if (filtroRicevi === 'locker')
+      data = data.filter(l => stradeConsegna(l).includes('spedizione')
+        && zonaOfferta(l, 'dom') && !!(l.retiPunto && l.retiPunto.length));
     if (filtroRitiro)
       data = data.filter(l => stradeConsegna(l).includes('ritiro'));
     if (filtroDig)
@@ -51428,6 +51437,15 @@ const PICKER = {
       : '<span class="cs-vuoto">Scegli la taglia…</span>'},
   /* nel FILTRO le stesse pillole ma nude: qui non si impara la scala,
      si sceglie — e la prima voce e' il «tutto va bene» */
+  /* «Come lo ricevi» (16 dic 2026): le voci sono quelle del select,
+     parole approvate da Andrea. A filtro spento il campo dice il TITOLO
+     in grigio: un «Qualsiasi» da solo, chiuso, non si sa di cosa sia */
+  filtroRiceviSel: {titolo:'Come lo ricevi',
+    voci: () => [...el('filtroRiceviSel').options].map(o => ({val:o.value,
+      resa:`<span>${esc(o.text)}</span>`})),
+    campo: v => v ? `<span>${esc([...el('filtroRiceviSel').options]
+      .find(o => o.value === v)?.text || '')}</span>`
+      : '<span class="cs-vuoto">Come lo ricevi</span>'},
   filtroCondSel: {titolo:'Condizioni dell\'oggetto',
     voci: () => [{val:'', resa:'<span>Qualsiasi condizione</span>'}].concat(
       Object.keys(CONDIZIONI).map(id => ({val:id, resa:condPill(id)}))),
@@ -144512,7 +144530,7 @@ function vetrinaNuda(){
   if (sezioneVetrina !== 'mercato') return false;
   if (vistaBarattolo || barattoloOspite || ultimaRicercaAI) return false;
   if (el('q') && el('q').value.trim()) return false;
-  if (filtroPrezzo || filtroSped || filtroRitiro || filtroDig || filtroLampo
+  if (filtroPrezzo || filtroRicevi || filtroRitiro || filtroDig || filtroLampo
       || filtroSpedGratis || filtroSconto || filtroAsta || filtroCond || filtroReg
       || filtroPalio || filtroSbaratto) return false;
   return !ordinaEffettivo();

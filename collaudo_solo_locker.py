@@ -27,7 +27,11 @@ rotte, preventivo, cassa — e si risponde a queste domande:
     con la chiave a 0 la toglie, e su un ritiro non resta accesa;
   · l'asta non la prende mai;
   · l'avviso dell'estero: chi riceve e chi no, il timbro che non lo fa
-    ripartire, la leva spenta e il collaudo che non mandano niente.
+    ripartire, la leva spenta e il collaudo che non mandano niente;
+  · (16 dic 2026) il filtro «Come lo ricevi» della vetrina: «A un
+    indirizzo» e «Al locker o punto di ritiro» dicono le stesse strade
+    che offre la cassa — la spunta viva o no, la rete di punti fra i
+    corrieri (anche la colonna singolare di ieri), la casa chiusa.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server. Le notifiche si registrano invece di partire,
@@ -317,6 +321,76 @@ def collaudo_cassa(aid, bid):
     corrieri(["InPost"])
 
 
+def vetrina(**filtri):
+    """Gli id della vetrina VERA (`/api/listings`), da anonimo, col
+    filtro chiesto. Senza il tetto per venditore: qui conta chi entra,
+    non quante card per negozio."""
+    async def giro():
+        r = await SRV.lista_annunci(x_tg_init_data="", barattolo_sessione="",
+                                    limit=100, **filtri)
+        return sorted(a["id"] for a in r["annunci"])
+    return asyncio.run(giro())
+
+
+def collaudo_filtro(aid, bid):
+    """IL FILTRO «COME LO RICEVI» (16 dic 2026, richiesta di Andrea:
+    «filtrabili per chi vuole indirizzo, locker, punto di ritiro o
+    no»). Le due voci della spedizione sono le strade della cassa:
+    qui si confrontano col preventivo, annuncio per annuncio."""
+    print("\n[il filtro «Come lo ricevi»]")
+    SRV.VETRINA_PER_VENDITORE = 0
+    con = SRV.db()
+    ids = {r["id"]: r for r in con.execute(
+        "SELECT id, consegna, non_spedisce_casa, solo_punto FROM annunci "
+        "WHERE stato='attivo' AND venditore_id=222").fetchall()}
+    con.close()
+    ritiro = [i for i, r in ids.items() if r["consegna"] == "ritiro"]
+    no_casa = [i for i, r in ids.items() if r["non_spedisce_casa"]]
+    prova("i quattro di collaudo_pubblica sono in vetrina", True,
+          {aid, bid} <= set(ids) and len(ritiro) == 1 and len(no_casa) == 1)
+    # 333: aveva InPost quando ha pubblicato «solo al locker», poi l'ha
+    # tolto dal Profilo — la spunta resta in colonna ma non e' viva
+    corrieri(["InPost"], 333)
+    codice, eid = pubblica({"solo_punto": 1}, chi=333)
+    corrieri(["BRT"], 333)
+    prova("...333 ha la spunta in colonna e la cassa gli offre la casa",
+          (200, 1, [("casa", False)]),
+          (codice, riga(eid)["solo_punto"], vie(eid)))
+    # 444: il dato di IERI, la sola colonna singolare (Poste Italiane)
+    con = SRV.db()
+    con.execute("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,registrato,"
+                "spedizioniere,spedizionieri) VALUES(444,'U444','neg444',1,"
+                "'Poste Italiane','')")
+    con.commit()
+    con.close()
+    codice, fid = pubblica({}, chi=444)
+    prova("...444 (solo la colonna di ieri) ha casa e punto alla cassa",
+          (200, [("casa", False), ("punto", False)]), (codice, vie(fid)))
+    indirizzo = vetrina(solo_indirizzo=1)
+    locker = vetrina(solo_locker=1)
+    prova("«A un indirizzo»: chi spedisce a casa senza spunta viva",
+          sorted([bid, eid, fid]), indirizzo)
+    prova("«Al locker o punto di ritiro»: chi ha una rete di punti",
+          sorted([aid, bid, fid]), locker)
+    prova("ogni annuncio sta dove la cassa gli offre la strada",
+          [], [i for i in (aid, bid, eid, fid)
+               if (i in indirizzo) != (("casa", False) in vie(i))
+               or (i in locker) != (("punto", False) in vie(i))])
+    prova("il ritiro e «non spedisco in Italia» in nessuna delle due",
+          [], [i for i in ritiro + no_casa if i in indirizzo or i in locker])
+    prova("il valore sconosciuto non filtra niente, e senza filtro tutti",
+          ("", []), SRV.sql_ricevi("boh"))
+    # il gate della rete di casa: coi punti spenti «Barattolo» non vale
+    con = SRV.db()
+    con.execute("UPDATE utenti SET spedizionieri='|Barattolo|' "
+                "WHERE tg_id=333")
+    con.commit()
+    con.close()
+    prova("la rete di casa a punti spenti non porta al locker",
+          False, eid in vetrina(solo_locker=1))
+    corrieri(["BRT"], 333)
+
+
 def collaudo_modifica(aid):
     print("\n[la Modifica]")
     codice, _ = modifica(aid, {"spedizione_sats": 2500})
@@ -485,6 +559,7 @@ def main():
     avvio()
     aid, bid = collaudo_pubblica()
     collaudo_cassa(aid, bid)
+    collaudo_filtro(aid, bid)
     collaudo_modifica(aid)
     collaudo_asta()
     collaudo_avviso()

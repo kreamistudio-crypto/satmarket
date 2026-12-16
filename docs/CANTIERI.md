@@ -103044,3 +103044,44 @@ accende il tasto sul viaggio del 22 e la scheda del 3559 lo dice.
 ## Gli avvisi della cassaforte (16 dic 2026, cantiere avvisi-cassaforte; Andrea: «modificare le notifiche di "cassaforte barattolo" di modo che siano graficamente più semplici ed immediate da leggere su telegram come la liquidità dei canali»)
 
 IL FATTO: quegli avvisi non li mandava Barattolo ma LNbits da solo (v1.7.1, `NOTIFICATION_TEMPLATES` in `lnbits/core/models/notifications.py`): «*PAYMENT RECEIVED* / *Amount*: `12345`*sats*. / *Wallet*: `Cassaforte Barattolo` (id)», in inglese, col markdown e i rientri, senza euro, senza ordine, senza saldo. Il testo è dentro LNbits e non si cambia. LA DECISIONE (Andrea, «Okay, sì, va bene.» al testo mostrato prima del codice): li manda Barattolo, sul calco della liquidità — un titolo che dice tutto, sotto al più due righe: «📥 <b>Cassaforte: entrati 12.345 sats</b> (≈ 11,20 €)» / «🛒 Ordine #312 · «Felpa…»» / «💰 Saldo: 1.234.567 sats»; in uscita «📤 … usciti …» e «➡️ Pagato il venditore dell'ordine #312». COM'È FATTO: `avvisi_cassaforte`, un giro al minuto (`CASSAFORTE_AVVISI_OGNI_S`), per ogni portafoglio di `CASSAFORTE_AVVISI_NOMI` configurato (nodo «Cassaforte», salvadanaio, riserva; il SaaS no, è chiuso) chiede `/api/v1/payments` con la chiave che legge, ordinati per `updated_at` discendente (LNbits ordina di serie per `time` CRESCENTE: senza il parametro la pagina sarebbe la più vecchia), gli ultimi cento. `_movimenti_nuovi` (pura) tiene solo i RIUSCITI (`_esito_lnbits`, lo stesso giudice di sempre), toglie quelli già nella memoria, e li rende dal più vecchio; la memoria (timbro `cassaforte_avvisi`, per portafoglio gli ultimi 300, chiave verso+hash: lo stesso hash può entrare e uscire) si scrive PRIMA di mandare. IL PRIMO GIRO TACE: con la memoria vuota si segna e basta, sennò il deploy rimanderebbe cento pagamenti. Un pagamento in sospeso non si segna (si dice quando riesce), uno fallito mai. La seconda riga (`_contesto_movimento`): in entrata l'ordine per `payment_hash` col titolo (scappato; «?» di un annuncio sparito non si scrive), il versamento nel salvadanaio (`rif v:<hash>`); in uscita `payout_tentati` (ordini: venditore o rimborso a chi ha comprato; aste, promozioni, salvadanaio, giroconti con la loro frase); altrimenti il memo della fattura (scappato, 80 segni), o niente. Oltre otto in un giro (`CASSAFORTE_AVVISI_PER_GIRO`) il resto in una riga «📦 altri N pagamenti». Dove va: `notifica_admin(…, argomento="liquidita", urgente=False)`, la porta dei moderatori che le sentinelle del gruppo vogliono (una porta nuova le faceva rosse) — una notizia, non un allarme: se il gruppo non la prende aspetta in coda invece di finire in privato a tutti; senza gruppo, ai moderatori in privato. Leve: `CASSAFORTE_AVVISI` (accesa di serie, regola del 14 nov) e `CASSAFORTE_AVVISI_MIN_SATS` (0 = tutti), nel pannello fra gli «🔔 Avvisi ai moderatori» (Tappo non le vede). SCARTATE: correggere il testo dentro LNbits (un file montato nel container sul VPS, da rifare a ogni aggiornamento, fuori dal nostro perimetro); avvisare dai punti del codice che incassano e pagano (sono più di dieci strade, e una nuova se ne dimenticherebbe: guardare il registro di LNbits le prende tutte, anche i pagamenti che non sono nostri). PROVATO: `prove_avvisi_cassaforte` 26/0 (memoria, primo giro muto, sospeso→riuscito una volta, falliti mai, ordine dei tempi, soglia, testi esatti, contesto da un sqlite in memoria, un giro intero con LNbits/Telegram/timbri di cartone, portafoglio muto che non perde la memoria, sentinelle di leva/pannello/config); controprove rosse rompendo il codice vero (senza `reverse`, con i sospesi contati, col «?» scritto) e due nel banco (senza primo giro muto, con i sospesi). NON PROVATO: contro un LNbits vero (la forma della risposta e il parametro `sortby=updated_at` sono letti dal sorgente della v1.7.1, non chiesti al VPS) e dal vivo su Telegram. DA FARE (DA-FARE-ANDREA, voce 47): dopo la promozione guardare la riga «💰» nel journal e spegnere gli avvisi dei pagamenti nel pannello di LNbits, sennò arrivano doppi. DA GUARDARE: un passaggio dal salvadanaio a un deposito fa due avvisi (esce dal salvadanaio, entra nella cassaforte), come faceva LNbits.
+
+## Il filtro «Come lo ricevi»: a un indirizzo, al locker, di persona (16 dic 2026, cantiere filtro-come-lo-ricevi)
+Richiesta di Andrea: «ordini filtrabili per chi vuole indirizzo locker, punto di ritiro o no». Letta
+come il Filtro della vetrina del mercatino (non la lista Ordini: l'altra lettura possibile, detta ad
+Andrea insieme alla bozza). Bozza e parole approvate da Andrea il 16 dic alle 17:21 («Sì, va bene»).
+
+COSA C'ERA: tre spunte separate, «🚚 Spedizione», «🤝 Ritiro in zona», «💾 Codice online». Nessuna
+sapeva dire indirizzo contro locker, e dall'8 dic (cantiere solo-locker) un annuncio può spedire
+SOLO al locker. COSA C'È: la tendina «Come lo ricevi» (Qualsiasi · 📦 A un indirizzo · 📮 Al locker
+o punto di ritiro · 🤝 Di persona, senza spedizione · 💾 Codice online) al posto delle tre spunte,
+come Condizione e Regione; «🚚 Spedizione gratis» resta spunta, subito sotto. Una strada per volta:
+chi compra sa come lo vuole. Chiuso, senza scelta, il campo dice il titolo in grigio («Qualsiasi»
+da solo non si capiva di cosa fosse).
+
+IL GIUDICE È LA CASSA. Le due voci nuove dicono le strade che il preventivo offrirebbe, in SQL perché
+il filtro vive nella WHERE della paginazione: `sql_ricevi` e `sql_venditori_punto` accanto a
+`lista_annunci`, parametri `solo_indirizzo` e `solo_locker`. «A un indirizzo» = spedisce a casa
+(`non_spedisce_casa` a 0) e la spunta «solo al locker» non è VIVA (`_solo_punto_vivo`: senza una
+rete di punti fra i corrieri la cassa riapre l'indirizzo, e il filtro lo segue). «Al locker» =
+spedisce a casa e chi vende ha una rete di punti (`reti_punto` sopra `reti_venditore`: InPost, Poste
+Italiane, SDA; la colonna singolare di ieri come ripiego; la rete di casa Barattolo SOLO coi punti
+accesi, `rete_barattolo_viva` — oggi il catalogo è vuoto, e il giorno che se ne accende uno il
+filtro lo sa da solo). «Di persona» e «Codice online» restano `solo_ritiro` e `solo_digitale` di
+sempre; `solo_spedizione` resta nella rotta per il client di ieri in cache, la pagina non lo manda
+più. In DEMO i gemelli client (`zonaOfferta`, `soloPuntoVivo`, `retiPunto`).
+
+SCARTATE: due spunte in più accanto a «🚚 Spedizione» (cinque spunte di consegna che si sommano, e
+«spedizione + locker + indirizzo» non vuol dire niente); un filtro solo client sulle card caricate
+(sbaglierebbe totale e pagine); leggere `_solo_punto_vivo` in Python dopo la SELECT (stesso guaio).
+Non sono state toccate le card né la tendina «Info di spedizione» della scheda.
+
+PROVATO: `collaudo_solo_locker` 47/0 con la sezione nuova «[il filtro «Come lo ricevi»]» — la
+vetrina VERA (`lista_annunci`) contro il preventivo annuncio per annuncio (spunta viva, spunta con la
+rete tolta dal Profilo, colonna singolare di ieri, ritiro, «non spedisco in Italia», rete di casa a
+punti spenti). Controprove rosse: senza il «NOT IN» della spunta viva, senza il ripiego della colonna
+singolare, senza il gate della rete di casa (4 rosse). Prove mirate (venv senza coincurve, PROVE_SEVERE)
+1.279/0 su venti sezioni vicine (filtri, ricerca, Da scoprire, mappa del ritiro, inglese, libro di
+Tappo, leve) e `prove_novita_md` 14/0, con la prova nuova delle cinque voci in `prove_verde_e_filtri`. Chromium (demo, 390 px):
+tendina, foglio, Applica manda `solo_locker=1`, Azzera la spegne, nessun errore in pagina. Schermate in
+/mnt/project-files/filtro-come-lo-ricevi/. NON PROVATO dal vivo: dentro Telegram sul telefono, coi
+venditori veri (dopo la promozione: Filtro → «Al locker» deve tenere solo chi ha InPost/Poste).

@@ -55257,19 +55257,35 @@ def prove_verde_e_filtri():
           (mini.count("⚡ Offerta a tempo"), "⚡ In offerta" in mini))
     prova("...e accanto ci sono le due nuove", (True, True),
           ("🚚 Spedizione gratis" in mini, "🎁 In sconto" in mini))
-    # E «Spedizione gratis» sta ATTACCATA a «Spedizione» (ago 2026,
-    # decisione di Andrea): sono la stessa famiglia, e un filtro
-    # della spedizione in fondo all'elenco fra le occasioni si
+    # E «Spedizione gratis» sta ATTACCATA alla strada della consegna
+    # (ago 2026, decisione di Andrea): sono la stessa famiglia, e un
+    # filtro della spedizione in fondo all'elenco fra le occasioni si
     # cerca dove non e'. L'ordine del pannello e' contenuto, non
     # forma: se nessuno lo guarda, il prossimo riordino lo sposta.
-    _pan = mini[mini.index('id="filtroSpedInp"'):
+    # Dal 16 dic 2026 le tre spunte delle strade (Spedizione, Ritiro
+    # in zona, Codice online) sono la tendina «Come lo ricevi», e la
+    # spunta del gratis le sta subito sotto.
+    _pan = mini[mini.index('id="filtroRiceviSel"'):
                 mini.index('id="filtroAstaInp"')]
     _spunte = re.findall(r'id="filtro(\w+?)Inp"', _pan)
     # (7 dic 2026 sera) la spunta «$₿aratto gratis» non c'e' piu': il
     # filtro degli articoli scontati e' della striscia nera in home
-    prova("«Spedizione gratis» sta accanto a «Spedizione»",
-          ["Sped", "SpedGratis", "Ritiro", "Dig", "Lampo", "Sconto"],
-          _spunte)
+    prova("«Spedizione gratis» sta accanto a «Come lo ricevi»",
+          ["SpedGratis", "Lampo", "Sconto"], _spunte)
+    # «COME LO RICEVI» (16 dic 2026, voci approvate da Andrea): una
+    # tendina con le cinque strade, il suo foglio-picker, e le due della
+    # spedizione che arrivano al server coi nomi che `lista_annunci` sa
+    _sel = mini[mini.index('<select id="filtroRiceviSel"'):]
+    _sel = _sel[:_sel.index('</select>')]
+    prova("«Come lo ricevi»: le cinque voci, nell'ordine approvato",
+          ["", "indirizzo", "locker", "mano", "digitale"],
+          re.findall(r'<option value="(\w*)"', _sel))
+    prova("...col suo foglio-picker e le due strade al server", (1, 1, 1),
+          (mini.count("filtroRiceviSel: {titolo:'Come lo ricevi',"),
+           mini.count("if (filtroRicevi === 'indirizzo') "
+                      "p.set('solo_indirizzo', '1');"),
+           mini.count("if (filtroRicevi === 'locker') "
+                      "p.set('solo_locker', '1');")))
 
 
 def prove_prezzo_accordo():
@@ -73390,7 +73406,7 @@ function p2pAcceso(){ return ACCESO; }
 let ramoVetrina = 'esplora', activeCat = 'Tutto', vistaBarattolo = false,
     barattoloOspite = null, ultimaRicercaAI = false, ORDINE = '',
     sezioneVetrina = 'mercato';
-let filtroPrezzo = null, filtroSped = false, filtroRitiro = false, filtroDig = false,
+let filtroPrezzo = null, filtroRicevi = '', filtroRitiro = false, filtroDig = false,
     filtroLampo = false, filtroSpedGratis = false, filtroSconto = false,
     filtroAsta = false, filtroCond = '', filtroReg = '',
     filtroPalio = false,   /* «In palio», 30 nov 2026 */
@@ -114606,7 +114622,7 @@ def prove_filtri_prezzo_convertono():
     vere += pezzo_js(mini, "const numeroFiltro = v => {", "\n};\n") + "\n};\n"
     prog = r"""
 let valutaVista = 'sats', cambioVivo = true, eurPerSat = 0.001, DEMO = true;
-let filtroPrezzo = null, filtroSped = false, filtroRitiro = false, filtroDig = false,
+let filtroPrezzo = null, filtroRicevi = '', filtroRitiro = false, filtroDig = false,
   filtroLampo = false, filtroAsta = false, filtroSpedGratis = false,
   filtroSconto = false, filtroCond = '', filtroReg = '';
 /* «$₿aratto gratis» (7 dic 2026): la spunta c'e', chi guarda non vede $₿aratto */
@@ -114628,7 +114644,7 @@ function nodo(id){
   return NODI[id] = n;
 }
 ['filtroMinInp','filtroMaxInp','filtriBox','filtroCondSel','filtroCondRiga',
- 'filtroRegSel','filtroSpedInp','filtroRitiroInp','filtroDigInp','filtroLampoInp',
+ 'filtroRegSel','filtroRiceviSel','filtroLampoInp',
  'filtroAstaInp','filtroSpedGratisInp','filtroScontoInp','filtroSbarattoInp',
  'filtroSbarattoRiga','filtriBtn'].forEach(nodo);
 const el = id => NODI[id] || null;

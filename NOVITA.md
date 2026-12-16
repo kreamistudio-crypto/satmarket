@@ -1954,3 +1954,9 @@ frase: Fai un viaggio con date su ₿rum ₿rum e vendi cose a mano? Accendi «�
 dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano.
 leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
 pubblico: sì
+
+## 2026-12-16 · filtro-come-lo-ricevi
+frase: Nel Filtro della vetrina adesso scegli come vuoi ricevere l'articolo: a un indirizzo, al locker o a un punto di ritiro, di persona senza spedizione, o col codice online. Restano solo gli annunci che arrivano così.
+dove: Esplora → «Filtro» → «Come lo ricevi».
+leva: nessuna
+pubblico: sì

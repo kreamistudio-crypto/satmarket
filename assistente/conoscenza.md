@@ -137,7 +137,7 @@ Per pagare e per incassare serve un wallet Lightning tuo. Ne esistono tanti, gra
 <!-- pezzo libro-019 | libro -->
 ## Libro · Comprare nel mercatino (1/44)
 
-1. Trovi l'annuncio: dalla vetrina (Esplora), dalla ricerca, dalle categorie. Toccando una categoria in «Esplora per categorie» vedi subito tutti i suoi annunci, e sotto la fila compare una seconda riga di card con le sue sottocategorie (per esempio Bitcoin → Hardware wallet e firma, Cappellini, Spille e adesivi…), ognuna col numero di annunci; le altre categorie in alto diventano grigie. Tocchi la sottocategoria che ti interessa; ritoccandola torni a tutta la categoria. Compaiono solo le sottocategorie che hanno annunci. Per uscire: ritocca la categoria accesa (ha una piccola ✕), o la card «Tutto» (con le sezioni accese la card «Tutto» non c'è: si usa la pillola «Tutto», vedi «Le sezioni sopra il Market»). Puoi salvare i preferiti e farti avvisare quando arriva quello che cerchi. Di solito le categorie sono in fila da sole, prima quelle con più annunci; dal 30 novembre 2026 lo staff può mettere UNA categoria «In vetrina» per qualche giorno (per esempio Motori, quando c'è un mezzo raro): sta davanti a tutto, anche prima di «Tutto», sia nella fila delle card sia nelle pillole, con la cornice arancione e la scritta «In vetrina» sulla card; finiti i giorni torna al suo posto da sola. Non si compra: la decide lo staff.
+1. Trovi l'annuncio: dalla vetrina (Esplora), dalla ricerca, dalle categorie. Toccando una categoria in «Esplora per categorie» vedi subito tutti i suoi annunci, e sotto la fila compare una seconda riga di card con le sue sottocategorie (per esempio Bitcoin → Hardware wallet e firma, Cappellini, Spille e adesivi…), ognuna col numero di annunci; le altre categorie in alto diventano grigie. Tocchi la sottocategoria che ti interessa; ritoccandola torni a tutta la categoria. Compaiono solo le sottocategorie che hanno annunci. Per uscire: ritocca la categoria accesa (ha una piccola ✕), o la card «Tutto» (con le sezioni accese la card «Tutto» non c'è: si usa la pillola «Tutto», vedi «Le sezioni sopra il Market»). Puoi salvare i preferiti e farti avvisare quando arriva quello che cerchi. Di solito le categorie sono in fila da sole, prima quelle con più annunci; dal 30 novembre 2026 lo staff può mettere UNA categoria «In vetrina» per qualche giorno (per esempio Motori, quando c'è un mezzo raro): sta davanti a tutto, anche prima di «Tutto», sia nella fila delle card sia nelle pillole, con la cornice arancione e la scritta «In vetrina» sulla card; finiti i giorni torna al suo posto da sola. Non si compra: la decide lo staff. Nel «Filtro» della vetrina, dal 16 dicembre 2026, la tendina «Come lo ricevi» tiene solo gli annunci che arrivano come vuoi tu: «Qualsiasi», «📦 A un indirizzo» (chi spedisce nel suo paese a un indirizzo; resta fuori chi spedisce solo al locker), «📮 Al locker o punto di ritiro» (chi spedisce con InPost, Poste Italiane o SDA, cioè chi ti fa scegliere un locker o un punto alla cassa), «🤝 Di persona, senza spedizione» (il ritiro a mano in zona) e «💾 Codice online». Si sceglie una voce sola, poi «Applica»; «Azzera» la riporta a «Qualsiasi». Fino al 16 dicembre al suo posto c'erano tre spunte: «🚚 Spedizione», «🤝 Ritiro in zona» e «💾 Codice online». «🚚 Spedizione gratis» resta una spunta a parte, subito sotto.
 
 <!-- pezzo libro-020 | libro -->
 ## Libro · Comprare nel mercatino (2/44)
@@ -4890,4 +4890,12 @@ pubblico: sì
 frase: Fai un viaggio con date su ₿rum ₿rum e vendi cose a mano? Accendi «🤝 Mostralo sui miei annunci a mano»: i tuoi annunci a mano dicono giorni e città del viaggio, ed escono in «Annunci lungo questa strada». Chi compra paga col deposito di garanzia e il posto lo decidete in chat.
 dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano.
 leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
+pubblico: sì
+
+<!-- pezzo novita-320 | novita -->
+## Novità · 2026-12-16 · filtro-come-lo-ricevi
+
+frase: Nel Filtro della vetrina adesso scegli come vuoi ricevere l'articolo: a un indirizzo, al locker o a un punto di ritiro, di persona senza spedizione, o col codice online. Restano solo gli annunci che arrivano così.
+dove: Esplora → «Filtro» → «Come lo ricevi».
+leva: nessuna
 pubblico: sì
