@@ -15431,7 +15431,8 @@ def prove_card_ordini():
 
     ro = solo_codice(pezzo_js(mini, "function renderOrders(){"))
     i_a = ro.find('<div class="order${o.nascosto')
-    i_b = ro.find("`;}).join('')", i_a)
+    # (16 dic 2026) la card e' la funzione `cardRiga`, che finisce in `;};
+    i_b = ro.find("`;};", i_a)
     card = ro[i_a:i_b] if 0 <= i_a < i_b else ""
     i_m = card.find('<div class="order-main">')
     i_s = card.find('<span class="badge ')
@@ -53579,7 +53580,8 @@ def prove_numero_ordine():
     # i bersagli si contano sulla CARD e non su tutta la lista: la
     # coda porta «mostrali» e il CSV, che sono bottoni della PAGINA
     i_a = ro.find("const puoNascondere")
-    i_b = ro.find("`;}).join('')", i_a)
+    # (16 dic 2026) la card e' la funzione `cardRiga`, che finisce in `;};
+    i_b = ro.find("`;};", i_a)
     card = ro[i_a:i_b] if 0 <= i_a < i_b else ""
     prova("...e nemmeno un secondo bersaglio da toccare: restano la "
           "card e la ✕",
@@ -155226,6 +155228,10 @@ globalThis.RIQ_ORDINE = ['vendita', 'conferma', 'disputa', 'voto'];
 globalThis.P2P_MESI_BREVI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 globalThis.cifraOrdine = (o, s) => fmt(s) + ' sats';
 globalThis.nettoVenditore = o => o.listing.price - (o.protSats || 0);
+// (16 dic 2026) i conclusi e l'euro, i veri
+globalThis.CONCLUSI = __CONCLUSI__;
+globalThis.fmtEur = __FMTEUR__;
+globalThis.festaGiaFatta = () => true;  // le monete del concluso vogliono il DOM
 with (P) {
   globalThis.openOrder = (function(){ return __OPEN__; })();
 __PASSI__
@@ -155245,7 +155251,10 @@ const leggi = o => {
   return {primo: m ? [m[1], m[2], m[3]] : null, testa: t ? [t[1], t[2]] : null,
     alSicuro: h.includes('I sats sono al sicuro'),
     paga: h.includes('⚡ Paga ora'), genera: h.includes('Genera una nuova fattura'),
-    titolo: h.includes('Pesto genovese')};
+    titolo: h.includes('Pesto genovese'),
+    /* (16 dic 2026) la riga sotto il titolo, a tag tolti */
+    ogg: ((h.match(/<div class="pe-ogg">[\s\S]*?<small>([\s\S]*?)<\/small>/) || [])[1] || '')
+      .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()};
 };
 dice('compratore, da pagare', leggi(ordine('creato', 'buyer')));
 dice('compratore, fattura morta', leggi(ordine('creato', 'buyer',
@@ -155254,14 +155263,25 @@ dice('venditore, da pagare', leggi(ordine('creato', 'seller')));
 dice('compratore, pagato', leggi(ordine('locked', 'buyer')));
 dice('venditore, pagato', leggi(ordine('locked', 'seller')));
 dice('annullato', leggi(ordine('annullato', 'buyer')));
+// (16 dic 2026) il concluso: euro del giorno dell'ordine E sats; senza
+// cambio solo i sats; in corso una cifra sola, come prima
+dice('compratore, concluso', leggi(ordine('released', 'buyer', {cambioOrdine: 80000})));
+dice('venditore, concluso', leggi(ordine('released', 'seller', {cambioOrdine: 80000})));
+dice('compratore, concluso senza cambio', leggi(ordine('released', 'buyer')));
+dice('compratore, rimborsato', leggi(ordine('refunded', 'buyer', {cambioOrdine: 80000})));
+dice('compratore, pagato col cambio', leggi(ordine('locked', 'buyer', {cambioOrdine: 80000})));
 console.log(JSON.stringify(esiti));
-""".replace("__OPEN__", fetta("function openOrder(id){")).replace("__PASSI__", "".join(
+""".replace("__CONCLUSI__", mini[mini.index("const CONCLUSI = ") + 17:mini.index(";", mini.index("const CONCLUSI = "))]
+   ).replace("__FMTEUR__", mini[mini.index("const fmtEur = ") + 15:mini.index(";", mini.index("const fmtEur = "))]
+   ).replace("__OPEN__", fetta("function openOrder(id){")).replace("__PASSI__", "".join(
         "  globalThis." + f[9:f.index("(")] + " = (function(){ return " + fetta(f) + "; })();\n"
         for f in ("function primoNomeParte(o, lato){", "function passiOrdineSemplici(o, s, vecchi){",
                   # (12 dic 2026) i giudici della consegna a mano
                   "function consegnatoAMano(o){", "function spedAManoOrdine(o){",
                   "function giornoCorto(ts){", "function ilGiorno(ts){",
                   "function riquadroOrdineSemplice(o, s, testa){", "function testaPassiOrdineHTML(o){",
+                  # (16 dic 2026) il concluso dice euro e sats insieme
+                  "function cifraDoppiaOrdine(o, sats){",
                   "function passiOrdineHTML(vista){", "function riquadroPassiOrdineHTML(rq){",
                   "function traslocaNelRiquadro(html, qui, ordine){"))
         + "  globalThis.dentroRiquadroOrdine = html => traslocaNelRiquadro(html, RIQ_QUI, RIQ_ORDINE);\n")
@@ -155277,7 +155297,20 @@ console.log(JSON.stringify(esiti));
     # la regola di #196 resta: niente «hai pagato» ne' «al sicuro» prima
     # che il pagamento ci sia, e «⚡ Paga ora» finche' manca)
     prova("...e disegna davvero l'ordine (non un banco muto)",
-          [True] * 6, [x["titolo"] for x in e.values()])
+          [True] * 11, [x["titolo"] for x in e.values()])
+    # L'ORDINE CONCLUSO DICE EURO E SATS (16 dic 2026, Andrea: «aprendo un
+    # ordine concluso si deve vedere sia l'importo in euro che in sats»):
+    # l'euro e' quello del giorno dell'ordine (cambioOrdine 80.000 €/BTC:
+    # 25.000 sats = 20,00 €), mai quello di oggi; senza cambio i soli sats
+    prova("CONCLUSO: sotto il titolo euro del giorno dell'ordine e sats, ai due lati",
+          ["pagato ≈ 20,00 € · 25.000 sats", "incassato ≈ 20,00 € · 25.000 sats",
+           "pagato ≈ 20,00 € · 25.000 sats"],
+          [e["compratore, concluso"]["ogg"], e["venditore, concluso"]["ogg"],
+           e["compratore, rimborsato"]["ogg"]])
+    prova("...senza il cambio di quel giorno restano i soli sats (mai un euro inventato)",
+          "pagato 25.000 sats", e["compratore, concluso senza cambio"]["ogg"])
+    prova("...e un ordine in corso resta con la sua cifra sola (il toggle di sempre)",
+          "pagato 25.000 sats", e["compratore, pagato col cambio"]["ogg"])
     c = e["compratore, da pagare"]
     prova("DA PAGARE: il primo passo e' quello di adesso, «Paghi 25.000 sats»",
           ["ora", "Paghi 25.000 sats", "Con il tuo wallet Lightning"], c["primo"])
@@ -155358,6 +155391,74 @@ console.log(JSON.stringify(esiti));
           "l'inchiostro morbido, mai l'arancio", True,
           ".badge.attesa{background:var(--off-bg);color:var(--ink-soft)}"
           in css)
+
+    # 4e) «CONCLUSI» DAL PIU' RECENTE, TUTTI INSIEME (16 dic 2026, Andrea:
+    #     «gli ordini conclusi dovrebbero avere in cima gli ultimi, e in
+    #     fondo i primi come quelli in corso»). I Barattozon chiusi e le
+    #     estrazioni stavano incollati SOPRA gli ordini, i Barattozon nel
+    #     verso in cui il telefono li conosce (dal piu' vecchio). renderOrders
+    #     girato davvero: un Barattozon vecchio, uno nuovo, un'estrazione
+    #     di mezzo e tre ordini (dal server gia' dal piu' recente) escono
+    #     in una fila sola per data. «In corso» resta com'era.
+    banco = base + "\n" + """
+const VUOTO = () => '';
+for (const n of ['STATES', 'inPagamento', 'esc', 'el'])
+  globalThis[n] = eval(n);
+globalThis.CONCLUSI = ['released','refunded','annullato'];
+globalThis.NASCONDIBILI = ['released','refunded'];
+globalThis.ordiniRuolo = ''; globalThis.ordiniSoloAttivi = false;
+globalThis.ordiniMostraNascosti = false; globalThis.DEMO = false;
+globalThis.ordiniOnchainDaPagare = []; globalThis.ordiniCassa = [];
+globalThis.ordiniCassaFiltrate = () => [];
+let FASE = 'conclusi';
+globalThis.faseOrdiniOra = () => FASE;
+globalThis.titoloCardOrdine = o => '<b>' + o.listing.title + '</b>';
+globalThis.barattozonOrdiniP2P = () => [
+  {chiuso: true, quando: 100, html: '<b>BZ vecchio</b>'},
+  {chiuso: true, quando: 900, html: '<b>BZ nuovo</b>'},
+  {chiuso: false, quando: 950, html: '<b>BZ in corso</b>'}];
+globalThis.estrMie = [{stato: 'estratta', chiude_il: 500, titolo: 'Estrazione di mezzo'},
+                      {stato: 'aperta', chiude_il: 990, titolo: 'Estrazione aperta'}];
+globalThis.cardEstrazioneMia = x => '<b>' + x.titolo + '</b>';
+const P = new Proxy({}, {
+  has: (t, k) => k !== Symbol.unscopables,
+  get: (t, k) => k === Symbol.unscopables ? undefined
+       : (k in globalThis ? globalThis[k] : VUOTO),
+  set: (t, k, v) => { globalThis[k] = v; return true; }});
+with (P) {
+  globalThis.badgeOrdine = (function(){ return __BADGE__; })();
+  globalThis.verboOrdine = (function(){ return __VERBO__; })();
+  globalThis.fondiPerDataOrdini = (function(){ return __FONDI__; })();
+  globalThis.renderOrders = (function(){ return __LISTA__; })();
+}
+const riga = (id, state, creato) => ({id, state, role: 'buyer', nascosto: 0, creato,
+  listing: {title: 'Ordine ' + id, price: 25000}, when: '', pagamento: null});
+globalThis.orders = [riga(3, 'released', 800), riga(2, 'locked', 600),
+                     riga(1, 'released', 300), riga(0, 'refunded', 50)];
+const titoli = () => [...nodi.ordersList.innerHTML.matchAll(/<b>([^<]*)<\/b>/g)].map(m => m[1]);
+renderOrders();
+dice('conclusi', titoli());
+FASE = 'corso';
+renderOrders();
+dice('corso', titoli());
+console.log(JSON.stringify(esiti));
+""".replace("__BADGE__", fetta("function badgeOrdine(o){")) \
+   .replace("__VERBO__", fetta("function verboOrdine(o){")) \
+   .replace("__FONDI__", fetta("function fondiPerDataOrdini(voci){")) \
+   .replace("__LISTA__", fetta("function renderOrders(){"))
+    p = os.path.join(cart, "lista_conclusi.js")
+    open(p, "w", encoding="utf-8").write(banco)
+    r = _sp.run([node, p], capture_output=True, text=True, encoding="utf-8")
+    prova("il banco dei conclusi per data gira", "", (r.stderr or "")[-600:])
+    if r.returncode or not r.stdout.strip():
+        return
+    e = json.loads(r.stdout)
+    prova("«Conclusi»: ordini, Barattozon ed estrazioni in una fila sola, "
+          "dal piu' recente al piu' vecchio",
+          ["BZ nuovo", "Ordine 3", "Estrazione di mezzo", "Ordine 1", "BZ vecchio", "Ordine 0"],
+          e["conclusi"])
+    prova("...e «In corso» resta com'era (Barattozon e estrazioni vive sopra gli ordini)",
+          ["BZ in corso", "Estrazione aperta", "Ordine 2"], e["corso"])
 
 
 def prove_ritocchi_flusso_p2p():
@@ -172338,7 +172439,7 @@ console.log(JSON.stringify(out));
     prova("Ordini: i Barattozon presi, con la card del P2P", True,
           "function barattozonOrdiniP2P(){" in mini
           and "x.g === 'fare' || x.g === 'corso' || x.g === 'fatti'" in mini
-          and "el('ordersList').innerHTML = daPagareOc + bzHtml + estrHtml + righe.map(" in ro)
+          and ": daPagareOc + bzHtml + estrHtml + righe.map(cardRiga).join('');" in ro)
     # SOLO DAL LATO DI CHI MANDA I SATS (8 dic 2026, Andrea: «dovrebbero
     # essere presenti solo quelle card per cui io ho inviato i sats», il
     # pacco Amazon arriva a lui): chi paga il PayCode al tabacchino compra

@@ -28615,6 +28615,14 @@ function unisciCassaOrdini(vista, cassa){
   }
   return fuori;
 }
+/* PURA: le card di «Conclusi» fuse in una lista sola, dalla data piu'
+   recente alla piu' vecchia ({t: timbro in secondi, html}). Il sort e'
+   stabile: a pari data resta l'ordine d'arrivo (quello del server). */
+function fondiPerDataOrdini(voci){
+  return (voci || []).slice()
+    .sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0))
+    .map(v => v.html).join('');
+}
 function titoloVenditaCassa(v){
   return (v.righe || []).map(r => r.q > 1 ? `${r.titolo} × ${r.q}` : r.titolo).join(', ')
     || v.nota || 'Importo libero';
@@ -54903,7 +54911,15 @@ function renderOrders(){
     return;
   }
   const righe = cassaVista.length ? unisciCassaOrdini(vista, cassaVista) : vista;
-  el('ordersList').innerHTML = daPagareOc + bzHtml + estrHtml + righe.map(o=>{
+  /* «CONCLUSI» DAL PIU' RECENTE, TUTTI INSIEME (16 dic 2026, Andrea: «gli
+     ordini conclusi dovrebbero avere in cima gli ultimi, e in fondo i primi
+     come quelli in corso»). Gli ordini arrivano gia' dal piu' recente, ma
+     sopra di loro stavano incollati a blocchi i Barattozon chiusi (nell'ordine
+     in cui il telefono li conosce, cioe' dal piu' vecchio) e le estrazioni:
+     un Barattozon di novembre finiva sopra l'affare di ieri. In «Conclusi»
+     adesso si fondono per data, ognuno con la data che porta sulla card
+     (`fondiPerDataOrdini`); «In corso» resta com'era, coi «Da pagare» in cima. */
+  const cardRiga = o=>{
     if (o.cassa) return cardCassaOrdine(o.cassa);
     const puoNascondere = !DEMO && o.role!=='admin' && NASCONDIBILI.includes(o.state);
     const x = !puoNascondere ? ''
@@ -54955,7 +54971,15 @@ function renderOrders(){
             ? '💸 In pagamento' : inPagamento(o) ? STATES.confirmed.label : STATES[o.state].label}</span>
         <div class="ord-foto-data">${o.when}</div>${x}
       </div>
-    </div>`;}).join('')
+    </div>`;};
+  const corpo = fase === 'conclusi'
+    ? fondiPerDataOrdini([].concat(
+        bzVista.map(x => ({t: x.quando, html: '<div class="ord-bz">' + x.html + '</div>'})),
+        estrTutte.filter(x => !(x.stato === 'aperta' || x.stato === 'attesa_blocco'))
+          .map(x => ({t: x.chiude_il, html: cardEstrazioneMia(x)})),
+        righe.map(o => ({t: o.cassa ? (o.cassa.pagata_il || o.cassa.creato) : o.creato, html: cardRiga(o)}))))
+    : daPagareOc + bzHtml + estrHtml + righe.map(cardRiga).join('');
+  el('ordersList').innerHTML = corpo
     + rigaNascosti
     + `<div class="csv-line"><button class="btn link" style="margin:0;font-size:12px;font-weight:700" onclick="esportaDati(true)">📄 Esporta tutti gli ordini in CSV</button></div>`;
 }
@@ -55099,12 +55123,26 @@ function riquadroOrdineSemplice(o, s, testa){
 /* LA CORNICE in tre pezzi, perche' fra l'uno e l'altro restano i riquadri
    di sempre al loro posto (il conto del set sotto l'oggetto, il codice di
    ritiro e «📦 Spedisci a» davanti al riquadro). PURE. */
+/* PURA: L'ORDINE CONCLUSO DICE EURO E SATS INSIEME (16 dic 2026, Andrea:
+   «aprendo un ordine concluso si deve vedere sia l'importo in euro che in
+   sats»). Fuori dal toggle €/₿ (non e' una `.cifra-ord`, quindi
+   `aggiornaCifreOrdine` non la tocca): l'euro e' quello del giorno
+   dell'ordine (`cambioOrdine`, fotografato dal server alla fattura), mai
+   quello di oggi. Senza quel cambio restano i soli sats, come sempre, e la
+   riga «Di questo giorno non abbiamo il cambio» lo dice. */
+function cifraDoppiaOrdine(o, sats){
+  const n = Math.max(0, Math.round(Number(sats) || 0));
+  const s = fmt(n) + '<span class="unit">sats</span>';
+  if (!(o && o.cambioOrdine > 0)) return s;
+  return '≈ ' + fmtEur(n * o.cambioOrdine / 100000000) + '<span class="unit eur">€</span> · ' + s;
+}
 function testaPassiOrdineHTML(o){
   const compro = o.role === 'buyer';
   const altro = primoNomeParte(o, compro ? 'venditore' : 'compratore');
+  const sats = compro ? o.listing.price : nettoVenditore(o);
   const conto = (compro ? (o.state === 'creato' ? 'paghi ' : 'pagato ')
                         : (o.state === 'released' ? 'incassato ' : 'incassi '))
-    + cifraOrdine(o, compro ? o.listing.price : nettoVenditore(o)) + incisoConto(o);
+    + (CONCLUSI.includes(o.state) ? cifraDoppiaOrdine(o, sats) : cifraOrdine(o, sats)) + incisoConto(o);
   return '<div class="pe-num">' + numeroOrdine(o) + '</div>'
     + '<div class="pe-ogg">' + fotoOrdine(o) + '<div><b>' + esc(o.listing.title) + '</b><small>'
     + (altro ? (compro ? 'da ' : 'a ') + esc(altro) + ' · ' : '') + conto + '</small></div></div>';
@@ -142824,6 +142862,8 @@ function barattozonOrdiniP2P(){
     .map(o => ({o, g: gruppoScambioP2P(o)}))
     .filter(x => x.g === 'fare' || x.g === 'corso' || x.g === 'fatti')
     .map(x => ({chiuso: x.g === 'fatti',
+                /* la data della card, per «Conclusi» fusi per data (16 dic 2026) */
+                quando: typeof chiusuraP2P === 'function' ? chiusuraP2P(x.o) : 0,
                 html: paccoAmazonP2P(x.g === 'fatti', typeof paroleUsdtHtmlP2P === 'function'
                   ? paroleUsdtHtmlP2P(x.o, rigaScambioP2P(x.o), '') : rigaScambioP2P(x.o))}));
 }

@@ -103085,3 +103085,36 @@ Tappo, leve) e `prove_novita_md` 14/0, con la prova nuova delle cinque voci in `
 tendina, foglio, Applica manda `solo_locker=1`, Azzera la spegne, nessun errore in pagina. Schermate in
 /mnt/project-files/filtro-come-lo-ricevi/. NON PROVATO dal vivo: dentro Telegram sul telefono, coi
 venditori veri (dopo la promozione: Filtro → «Al locker» deve tenere solo chi ha InPost/Poste).
+
+## «Ordini»: i conclusi dal più recente, e il concluso in euro e sats (16 dic 2026)
+Richiesta di Andrea: «gli ordini conclusi dovrebbero avere in cima gli ultimi, e in fondo i
+primi come quelli in corso. Aprendo un ordine concluso si deve vedere sia l'importo in euro che
+in sats». PERCHÉ ERANO FUORI POSTO: gli ordini del mercatino arrivano già dal più recente
+(`ORDER BY o.creato DESC`), ma `renderOrders` incollava SOPRA di loro, a blocchi, i Barattozon
+chiusi (nel verso di `mieiRigheP2P`, cioè di `ordiniP2P()`: dal più vecchio) e le estrazioni.
+ORA in «Conclusi» si fondono in una fila sola per data (`fondiPerDataOrdini`, pura, sort
+stabile), ognuno con la data che porta sulla sua card: `creato` per gli ordini, `chiusuraP2P`
+per i Barattozon (lo stesso metro di «Più recenti» nel P2P), `chiude_il` per le estrazioni,
+`pagata_il` per la cassa. «In corso» resta com'era (i «Da pagare» on-chain in cima).
+IL CONCLUSO IN EURO E SATS: `testaPassiOrdineHTML`, sui `CONCLUSI` (released, refunded), dice
+«pagato ≈ 20,00 € · 25.000 sats» con `cifraDoppiaOrdine`. L'euro è quello del giorno
+dell'ordine (`cambio_ordine`, fotografato dal server alla fattura: è «il cambio di quel giorno»
+che il codice usa già), mai quello di oggi; senza cambio restano i soli sats, come sempre. Non
+è una `.cifra-ord`, quindi il toggle €/₿ della pagina non la riscrive. Chi ha pagato in euro con
+$₿aratto ha la sua pagina in euro (`vistaA`) e non la vede: regola del 4 dic, chi paga in euro
+non vede sats. Il moderatore tiene la pagina di prima. SCARTATO: la doppia cifra anche negli
+ordini in corso (non chiesto) e il cambio di chiusura (`cambio_eur`): l'affare vale quanto
+valeva il giorno in cui si è pagato.
+IL P2P NON AVEVA IL PROBLEMA: in «I miei scambi» → «Conclusi» le card sono già ordinate dal
+più recente (`ordinaMieiP2P`, «recenti» di casa), e nella pagina di uno scambio concluso la
+scheda «💰 Importi» mostra già euro (o la valuta dello scambio) e sats.
+PROVATO: `prove_paga_ora` 85/0 col banco nuovo dei conclusi (renderOrders vero: Barattozon
+vecchio e nuovo, estrazione e quattro ordini) e i cinque casi del concluso nella linea del
+tempo (compratore, venditore, rimborsato, senza cambio, in corso); controprove rosse (fusione
+tolta → 1 rossa, euro tolto → 1 rossa). Vicine: sintassi client, avvio client, pagina a passi,
+schede, In palio 134/0. Giri interi nel venv senza coincurve: `--categoria=mercatino` 17.973/10, e
+le 10 rosse (di `prove_card_ordini` e `prove_numero_ordine`, che ritagliavano la card fino a
+`` `;}).join('') ``: ora la card è `cardRiga` e finisce in `` `;}; ``) curate e ripassate in
+quelle due sezioni, 57/0; `--categoria=p2p`
+12.727/0; libro di Tappo rifatto (`conoscenza.py`). Testi nuovi nessuno (solo la cifra in euro accanto ai sats). Mai
+provato dal vivo: Andrea guarda «Conclusi» e un ordine concluso dopo la promozione.
