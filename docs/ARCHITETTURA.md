@@ -32922,6 +32922,18 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   LIQUIDITÀ»). `deploy/nodo/sonda-rotte.py` è la sonda a mano, in sola
   lettura, che fa le stesse domande dal nodo. Il perché: CANTIERI,
   «La guardia della liquidità».
+- GLI AVVISI DELLA CASSAFORTE (16 dic 2026, cantiere
+  avvisi-cassaforte): un task asyncio (`avvisi_cassaforte`, un giro al
+  minuto) legge `/api/v1/payments` di ogni portafoglio di
+  `CASSAFORTE_AVVISI_NOMI` (nodo, salvadanaio, riserva) con la chiave che
+  legge, per `updated_at` discendente, e dice nella stanza Liquidità ogni
+  pagamento RIUSCITO che non ha ancora visto: tre righe sul calco della
+  liquidità (`_testo_movimento`), il contesto letto dal database per hash
+  (`_contesto_movimento`: ordini, salvadanaio, `payout_tentati`, sennò il
+  memo). Memoria nel timbro `cassaforte_avvisi`, scritta prima di
+  mandare; il primo giro tace. Prende il posto delle notifiche di LNbits,
+  che si spengono nel suo pannello (PRODUZIONE, «GLI AVVISI DELLA
+  CASSAFORTE»). Non tocca soldi né stati: legge e parla.
 - IL MARGINE DELLA CASSAFORTE (27 ott 2026, cantiere margine-cassaforte;
   perché in CANTIERI, «Il margine della cassaforte»). Due pezzi. (1) In
   `paga_venditore`, con la riga, DOPO il controllo del ponte e PRIMA di

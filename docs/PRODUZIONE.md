@@ -1081,6 +1081,34 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   il comando sta nel rapporto del 26 ott (CANTIERI, «Lo swap intero sul
   regtest di Boltz», il margine dell'1 %). Il 27 ott: nodo 503.786 di
   saldo, 470.727 in attesa, margine 33.059 (soglia 14.707); SaaS 84.250.
+- GLI AVVISI DELLA CASSAFORTE (16 dic 2026, cantiere
+  avvisi-cassaforte; il perché in CANTIERI, «Gli avvisi della
+  cassaforte»). Al posto delle notifiche inglesi di LNbits («PAYMENT
+  RECEIVED / Amount / Wallet: Cassaforte Barattolo (id)») il server
+  guarda ogni minuto gli ultimi cento pagamenti della cassaforte nodo,
+  del salvadanaio e della riserva (con la chiave che legge) e per ogni
+  pagamento RIUSCITO manda tre righe nella stanza 💧 Liquidità del
+  gruppo degli admin: «📥 Cassaforte: entrati 12.345 sats (≈ 11,20 €)»,
+  di cosa si tratta («🛒 Ordine #312 · «…»», «➡️ Pagato il venditore
+  dell'ordine #312», «🐷 Versamento nel salvadanaio», o il memo della
+  fattura), «💰 Saldo: …». Oltre otto pagamenti nello stesso minuto, il
+  resto in una riga sola. Senza gruppo degli admin vanno ai
+  moderatori in privato. ACCESA DI SERIE (`CASSAFORTE_AVVISI = True`;
+  `CASSAFORTE_AVVISI_MIN_SATS = 0` = ogni pagamento): dopo il deploy il
+  journal dice «💰 Avvisi della cassaforte: accesi — nodo, salvadanaio,
+  riserva…» (solo i portafogli con la chiave nel config). Il PRIMO GIRO
+  TACE: segna i pagamenti che ci sono e parla solo dei nuovi (la
+  memoria sta nel timbro `cassaforte_avvisi`). SPEGNERLA: riga
+  `CASSAFORTE_AVVISI = False` nel config e riavvio.
+  LE NOTIFICHE DI LNBITS si spengono a mano, nel suo pannello (dal PC
+  `ssh -N -L 5001:127.0.0.1:5001 root@46.62.162.103`, poi
+  http://127.0.0.1:5001, utente cassafortebarattolo): Impostazioni del
+  server → Notifiche. Per tenere gli avvisi di servizio di LNbits
+  (avvio/arresto, stato del server) e togliere solo quelli dei
+  pagamenti, si alzano a 1000000000 le due soglie «pagamenti in
+  entrata/uscita sopra»; per spegnerle tutte, l'interruttore di
+  Telegram. Fino ad allora gli avvisi arrivano doppi
+  (DA-FARE-ANDREA, voce 47).
 - LA QUINTA DOMANDA DELLA RONDA, OGNI GIORNO: `ronda-tor.sh` +
   `nodo-tor.timer` (09:20 UTC, Persistent), copie in `deploy/nodo/`.
   Tre giudici dal namespace di mostro: la curl a check.torproject.org

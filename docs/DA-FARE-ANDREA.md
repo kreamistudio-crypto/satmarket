@@ -1770,3 +1770,28 @@ tornano a chi li vendeva.
 Fatta la prova, questa voce si cancella. Per aprire la cassa a tutti i
 negozi: riga `WOO_CASSA_SOLO_ADMIN = False` nel config del VPS (e prima
 il libro di Tappo e il registro delle leve, vedi prove.py LEVE_INTERNE).
+
+## 47. Gli avvisi della cassaforte: spegnere quelli di LNbits (16 dic 2026, cantiere avvisi-cassaforte; Andrea: «Okay, sì, va bene.» al testo nuovo)
+
+Dopo la promozione che lo porta su main. Niente config da toccare: la
+leva `CASSAFORTE_AVVISI` è accesa di serie.
+
+**1) Guardare che Barattolo li mandi.** Sul VPS:
+
+`journalctl -u barattolo -n 400 --no-pager | grep "💰 Avvisi della cassaforte"`
+
+Deve dire «accesi — nodo, …». Al primo pagamento nella stanza 💧
+Liquidità del gruppo degli admin arriva «📥 Cassaforte: entrati …».
+
+**2) Spegnere gli avvisi dei pagamenti di LNbits** (sennò arrivano
+doppi). Dal PC, PowerShell, in una finestra che resta aperta:
+
+`ssh -N -L 5001:127.0.0.1:5001 root@46.62.162.103`
+
+Poi nel browser http://127.0.0.1:5001, entra con l'utente
+cassafortebarattolo, Impostazioni del server → Notifiche: le due soglie
+dei pagamenti in entrata e in uscita a 1000000000, e Salva. Gli avvisi
+di servizio di LNbits (avvio, stato del server) restano. Se preferisci
+spegnerli tutti: l'interruttore di Telegram, e Salva.
+
+Fatto questo, la voce si cancella.

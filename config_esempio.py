@@ -217,6 +217,15 @@ LIQUIDITA_MARGINE_MIN_SATS = 10000
 LIQUIDITA_PROMEMORIA_S = 86400     # fra un promemoria e l'altro
 LIQUIDITA_OGNI_S = 3600            # ogni quanto guarda
 
+# GLI AVVISI DELLA CASSAFORTE (16 dic 2026): ogni minuto il server guarda
+# i pagamenti della cassaforte nodo, del salvadanaio e della riserva, e
+# per ogni pagamento riuscito manda tre righe nella stanza Liquidità del
+# gruppo degli admin (quanto, di cosa si tratta, il saldo). Prendono il
+# posto delle notifiche inglesi di LNbits, che si spengono nel suo
+# pannello. Vedi docs/PRODUZIONE.md, «GLI AVVISI DELLA CASSAFORTE».
+CASSAFORTE_AVVISI = True           # False = spenti
+CASSAFORTE_AVVISI_MIN_SATS = 0     # 0 = ogni pagamento
+
 # LA VERITA' DEI PAGAMENTI IN USCITA (set 2026): prima di decidere o di
 # ritentare un pagamento, il server chiede com'e' finito anche a LND,
 # attraverso lo stesso ponte di LNbits. Serve un macaroon SUO, di SOLA

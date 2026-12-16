@@ -201223,8 +201223,10 @@ def prove_canale_admin():
           # cassa WooCommerce che decide un moderatore; uno negli errori:
           # «pagato»/«annullato» che non arriva al sito; uno nei
           # riepiloghi: /woo @utente fidato o normale
+          # (16 dic 2026, avvisi-cassaforte) uno nella liquidita': il
+          # pagamento riuscito della cassaforte, al posto di LNbits
           {"assistenza": 1, "dispute": 17, "dm": 1, "errori": 58,
-           "liquidita": 10, "moderazione": 42, "riepiloghi": 40}, per_stanza)
+           "liquidita": 11, "moderazione": 42, "riepiloghi": 40}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -201332,7 +201334,7 @@ def prove_canale_admin():
           "WooCommerce l'ordine che non nasce sul sito e /woo, e il suo "
           "rimborso che non arriva; e della sua cassa il pagamento ai "
           "moderatori, l'avviso che non arriva al sito e il negozio "
-          "fidato)", 180,
+          "fidato; dal 16 dic il pagamento riuscito della cassaforte)", 181,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -230531,6 +230533,242 @@ console.log(JSON.stringify(casi.map(([f, r]) => { fase = f; return swapTappa(r);
     prova("il collaudo dei gesti dello swap sta negli elenchi della CI", (True, True),
           ("\ncollaudo_swap_telefono\n" in open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read(),
            "\ncollaudo_swap_telefono.py\n" in open(os.path.join("ci", "compila.txt"), encoding="utf-8").read()))
+
+
+def prove_avvisi_cassaforte():
+    """GLI AVVISI DELLA CASSAFORTE (16 dic 2026, Andrea: «più semplici e
+    immediati, come la liquidità dei canali»). Al posto delle notifiche
+    inglesi di LNbits («PAYMENT RECEIVED / Amount / Wallet»), Barattolo
+    guarda ogni minuto i pagamenti dei portafogli e per ognuno RIUSCITO
+    manda tre righe: quanto e in che verso, di cosa si tratta, il saldo.
+    Qui i giudici puri ESEGUITI (memoria, testo, contesto dal database) e
+    un giro intero con LNbits, Telegram e timbri di cartone."""
+    print("\n[gli avvisi della cassaforte]")
+    import asyncio
+    import sqlite3 as _sq
+    src = open("server.py", encoding="utf-8").read()
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    amb = {"CASSAFORTE_AVVISI_MEMORIA": 300, "CASSAFORTE_AVVISI_MIN_SATS": 0}
+    for n in ("_esito_lnbits", "_chiave_movimento", "_movimenti_nuovi"):
+        exec(pezzo(n), amb)
+    nuovi = amb["_movimenti_nuovi"]
+
+    def pag(h, sats, stato="success", memo=""):
+        return {"payment_hash": h * 8, "amount": sats * 1000,
+                "status": stato, "memo": memo}
+    # la pagina arriva dal piu' recente
+    pagina = [pag("c", 300), pag("b", -200), pag("a", 100)]
+    detti, mem = nuovi(None, pagina)
+    prova("il primo giro non parla: segna quel che c'è e tace",
+          ([], 3), (detti, len(mem)))
+    pagina = [pag("e", 50, "pending"), pag("d", 400), pag("f", 70, "failed")] + pagina
+    detti, mem2 = nuovi(mem, pagina)
+    prova("...poi dice SOLO i riusciti nuovi: non i già visti, non quelli "
+          "in sospeso, mai i falliti", ["dddddddd"],
+          [p["payment_hash"] for p in detti])
+    pagina[0]["status"] = "success"
+    detti, mem3 = nuovi(mem2, pagina)
+    prova("...quello in sospeso si dice quando riesce, una volta sola",
+          (["eeeeeeee"], []),
+          ([p["payment_hash"] for p in detti],
+           nuovi(mem3, pagina)[0]))
+    detti, _ = nuovi(mem, [pag("h", 2), pag("g", 1)] + pagina)
+    prova("...dal più vecchio al più nuovo, come sono successi",
+          ["dddddddd", "eeeeeeee", "gggggggg", "hhhhhhhh"],
+          [p["payment_hash"] for p in detti])
+    amb["CASSAFORTE_AVVISI_MIN_SATS"] = 100
+    detti, m4 = nuovi(mem, [pag("g", 99), pag("h", -150)] + pagina)
+    prova("...sotto la soglia non si dice (ma si ricorda)",
+          (["dddddddd", "hhhhhhhh"], True),
+          ([p["payment_hash"] for p in detti], "+gggggggg" in m4))
+    amb["CASSAFORTE_AVVISI_MIN_SATS"] = 0
+    prova("lo stesso hash in entrata e in uscita sono due pagamenti",
+          ("+" + "a" * 20, "-" + "a" * 20),
+          (amb["_chiave_movimento"]({"payment_hash": "a" * 64, "amount": 5}),
+           amb["_chiave_movimento"]({"payment_hash": "a" * 64, "amount": -5})))
+    amb["CASSAFORTE_AVVISI_MEMORIA"] = 3
+    _, m5 = nuovi(["+x", "+y", "+z"], [pag("d", 1)])
+    prova("la memoria ha un tetto e tiene i più recenti", ["+dddddddd", "+x", "+y"], m5)
+
+    # il testo, sul calco della liquidita'
+    amb = {"_fmt_sats": reale("_fmt_sats"), "_fmt_eur": reale("_fmt_eur")}
+    exec(pezzo("_testo_movimento"), amb)
+    exec(pezzo("_testo_resto_movimenti"), amb)
+    t = amb["_testo_movimento"]
+    prova("l'avviso d'entrata: tre righe, il titolo dice tutto",
+          "📥 <b>Cassaforte: entrati 12.345 sats</b> (≈ 11,11 €)\n"
+          "🛒 Ordine #312 · «Felpa»\n💰 Saldo: 1.234.567 sats",
+          t("Cassaforte", {"amount": 12_345_000}, "🛒 Ordine #312 · «Felpa»",
+            1_234_567, 90_000.0))
+    prova("...e d'uscita, coi sats sempre positivi",
+          "📤 <b>Salvadanaio: usciti 12.000 sats</b> (≈ 10,80 €)\n"
+          "💰 Saldo: 5 sats",
+          t("Salvadanaio", {"amount": -12_000_000}, "", 5, 90_000.0))
+    prova("...senza cambio niente euro, senza saldo niente riga",
+          "📥 <b>Cassaforte: entrati 1 sats</b>",
+          t("Cassaforte", {"amount": 1000}, "", None, 0))
+    prova("il resto oltre il tetto del giro in una riga sola",
+          "📦 <b>Cassaforte: altri 2 pagamenti</b>\n"
+          "📥 entrati 1.000 · 📤 usciti 300 sats\n💰 Saldo: 7 sats",
+          amb["_testo_resto_movimenti"](
+              "Cassaforte", [{"amount": 1_000_000}, {"amount": -300_000}], 7))
+
+    # il contesto, dal database
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    con.executescript(
+        "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT);"
+        "CREATE TABLE ordini(id INTEGER PRIMARY KEY, annuncio_id INTEGER,"
+        " prezzo_sats INTEGER, spedizione_sats INTEGER DEFAULT 0,"
+        " protezione_sats INTEGER DEFAULT 0, sconto_sats INTEGER DEFAULT 0,"
+        " quantita INTEGER DEFAULT 1, payment_hash TEXT);"
+        "CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, ordine_id INTEGER,"
+        " annuncio_id INTEGER, quantita INTEGER, unitario_sats INTEGER,"
+        " titolo TEXT);"
+        "CREATE TABLE salvadanaio_movimenti(rif TEXT UNIQUE);"
+        "CREATE TABLE payout_tentati(tabella TEXT, riga_id INTEGER,"
+        " hash TEXT, quando INTEGER, verso TEXT);"
+        "INSERT INTO annunci VALUES(5, 'Felpa <b>Bitcoin</b>');"
+        "INSERT INTO ordini(id, annuncio_id, prezzo_sats, payment_hash)"
+        " VALUES(312, 5, 1000, 'h-ordine');"
+        "INSERT INTO ordini(id, annuncio_id, prezzo_sats, payment_hash)"
+        " VALUES(400, 99, 1000, 'h-senza');"
+        "INSERT INTO salvadanaio_movimenti VALUES('v:h-versa');"
+        "INSERT INTO payout_tentati VALUES('ordini', 312, 'h-paga', 1, 'venditore');"
+        "INSERT INTO payout_tentati VALUES('ordini', 313, 'h-rimb', 1, 'compratore');"
+        "INSERT INTO payout_tentati VALUES('salvadanaio_ritiri', 9, 'h-ritiro', 1, '');")
+    amb = {"html": __import__("html"), "sqlite3": _sq}
+    for n in ("_righe_ordine", "_titolo_ordine", "_contesto_movimento"):
+        exec(pezzo(n), amb)
+    exec("_USCITE_DETTE = " + src.split("\n_USCITE_DETTE = ", 1)[1]
+         .split("\n}\n", 1)[0] + "\n}", amb)
+    c = lambda h, m, memo="": amb["_contesto_movimento"](
+        con, {"payment_hash": h, "amount": m, "memo": memo})
+    prova("il contesto: l'ordine col suo titolo (scappato), il "
+          "versamento nel salvadanaio, il venditore, il rimborso, il ritiro",
+          ["🛒 Ordine #312 · «Felpa &lt;b&gt;Bitcoin&lt;/b&gt;»",
+           "🐷 Versamento nel salvadanaio",
+           "➡️ Pagato il venditore dell'ordine #312",
+           "↩️ Rimborso a chi ha comprato, ordine #313",
+           "🐷 Ritiro dal salvadanaio"],
+          [c("h-ordine", 5), c("h-versa", 5), c("h-paga", -5),
+           c("h-rimb", -5), c("h-ritiro", -5)])
+    prova("...un ordine senza titolo (annuncio sparito) non dice «?»",
+          "🛒 Ordine #400", c("h-senza", 5))
+    prova("...se il database non lo sa, il memo della fattura (scappato); "
+          "senza memo niente riga",
+          ["📝 Zap a &lt;Barattolo&gt;", ""],
+          [c("h-ignoto", 5, "Zap  a\n<Barattolo>"), c("h-ignoto", -5)])
+    prova("...un hash d'entrata non si legge come uscita, e viceversa",
+          ["📝 m", "📝 m"], [c("h-paga", 5, "m"), c("h-ordine", -5, "m")])
+
+    # un giro intero, coi pezzi veri e il mondo di cartone
+    from collections import namedtuple
+    _Cf = namedtuple("_Cf", "nome LNBITS_URL LNBITS_INVOICE_KEY LNBITS_ADMIN_KEY")
+    timbri, mandati = {}, []
+    pagine = {"nodo": [pag("a", 100)], "salvadanaio": [pag("s", 40)]}
+
+    async def leggi(cf):
+        return pagine.get(cf.nome)
+
+    async def saldo(cf):
+        return 999
+
+    async def cambio():
+        return 0.0
+
+    async def avvisa(t):
+        mandati.append(t)
+    chiavi = {"nodo": _Cf("nodo", "http://l", "k-nodo", ""),
+              "salvadanaio": _Cf("salvadanaio", "http://l", "k-sd", ""),
+              "riserva": _Cf("riserva", "http://l", "", "")}
+    amb = {"json": __import__("json"), "html": __import__("html"),
+           "sqlite3": _sq, "db": lambda: _Ch(con),
+           "print": lambda *a, **k: None,
+           "timbro_letto": lambda n: timbri.get(n, ""),
+           "timbro_scrivi": lambda n, v: timbri.__setitem__(n, v),
+           "_chiavi_cassaforte": lambda n: chiavi[n],
+           "_saldo_cassaforte": saldo, "cambio_btc_eur": cambio,
+           "_avvisa_cassaforte": avvisa,
+           "_fmt_sats": reale("_fmt_sats"), "_fmt_eur": reale("_fmt_eur"),
+           "TIMBRO_CASSAFORTE_AVVISI": "cassaforte_avvisi",
+           "CASSAFORTE_AVVISI_MEMORIA": 300, "CASSAFORTE_AVVISI_MIN_SATS": 0,
+           "CASSAFORTE_AVVISI_PER_GIRO": 2,
+           "CASSAFORTE_AVVISI_NOMI": (("nodo", "Cassaforte"),
+                                      ("salvadanaio", "Salvadanaio"),
+                                      ("riserva", "Riserva giroconti"))}
+
+    class _Ch:
+        def __init__(self, c):
+            self.c = c
+
+        def execute(self, *a):
+            return self.c.execute(*a)
+
+        def close(self):
+            pass
+    for n in ("_esito_lnbits", "_chiave_movimento", "_movimenti_nuovi",
+              "_righe_ordine", "_titolo_ordine", "_contesto_movimento",
+              "_testo_movimento", "_testo_resto_movimenti",
+              "_portafogli_avvisati"):
+        exec(pezzo(n), amb)
+    exec("async " + pezzo("_giro_avvisi_cassaforte"), amb)
+    amb["_USCITE_DETTE"] = {}
+    giro = lambda: asyncio.run(amb["_giro_avvisi_cassaforte"](leggi))
+    prova("il giro: il primo tace, e i portafogli senza chiave non si "
+          "guardano", (0, [], ["nodo", "salvadanaio"]),
+          (giro(), mandati[:], sorted(__import__("json").loads(
+              timbri["cassaforte_avvisi"]))))
+    pagine["nodo"] = [pag("z", 7), pag("y", 6), pag("x", -5), pag("w", 4)] + pagine["nodo"]
+    pagine["salvadanaio"] = [pag("o", 1)] + pagine["salvadanaio"]
+    n = giro()
+    prova("...poi un avviso per pagamento fino al tetto del giro, il resto "
+          "in una riga, portafoglio per portafoglio",
+          (4, ["📥 <b>Cassaforte: entrati 4 sats</b>",
+               "📤 <b>Cassaforte: usciti 5 sats</b>",
+               "📦 <b>Cassaforte: altri 2 pagamenti</b>",
+               "📥 <b>Salvadanaio: entrati 1 sats</b>"]),
+          (n, [m.split("\n")[0] for m in mandati]))
+    prova("...col saldo letto dopo, e niente si ridice al giro dopo",
+          (True, 0), ("💰 Saldo: 999 sats" in mandati[0], giro()))
+    pagine["nodo"] = None
+    pagine["salvadanaio"] = [pag("q", 3)] + pagine["salvadanaio"]
+    prima = __import__("json").loads(timbri["cassaforte_avvisi"])["nodo"]
+    prova("...un portafoglio che non risponde salta il giro e non perde "
+          "la memoria", (1, prima),
+          (giro(), __import__("json").loads(timbri["cassaforte_avvisi"])["nodo"]))
+    # CONTROPROVA: senza la memoria il primo giro parlerebbe di tutto
+    finto = {k: v for k, v in amb.items()}
+    exec(pezzo("_movimenti_nuovi").replace(
+        "    if visti is None:\n        return [], chiavi[:CASSAFORTE_AVVISI_MEMORIA]\n",
+        "    visti = visti or []\n"), finto)
+    prova("controprova: senza il primo giro muto, il deploy rimanderebbe "
+          "tutto", 3, len(finto["_movimenti_nuovi"](None, [pag("a", 1), pag("b", 2), pag("c", 3)])[0]))
+    finto = {k: v for k, v in amb.items()}
+    exec(pezzo("_movimenti_nuovi").replace('== "success"', '!= "failed"'), finto)
+    prova("controprova: contando anche quelli in sospeso, un pagamento "
+          "appeso si annuncerebbe prima di riuscire", 1,
+          len(finto["_movimenti_nuovi"]([], [pag("e", 5, "pending")])[0]))
+
+    # le sentinelle: dove va, la leva, il pannello, il config d'esempio
+    av = pezzo("_avvisa_cassaforte")
+    prova("l'avviso passa dalla porta dei moderatori, nella stanza della "
+          "liquidità, non urgente", True,
+          'notifica_admin(testo, argomento="liquidita", urgente=False)' in av)
+    prova("la memoria si timbra PRIMA di mandare",
+          True, src.index("timbro_scrivi(TIMBRO_CASSAFORTE_AVVISI")
+          < src.index("await _avvisa_cassaforte(t)"))
+    prova("la pagina si chiede per data di MODIFICA, dal più recente",
+          True, '"sortby": "updated_at", "direction": "desc"'
+          in pezzo("_pagina_movimenti"))
+    prova("la leva è accesa di serie, nel pannello e nel config d'esempio",
+          (True, True, True),
+          ("    CASSAFORTE_AVVISI = True" in src,
+           '"CASSAFORTE_AVVISI", bool(CASSAFORTE_AVVISI)' in src,
+           "CASSAFORTE_AVVISI = True" in esempio))
+    prova("il ciclo parte all'avvio e dice sempre una riga",
+          True, "asyncio.create_task(avvisi_cassaforte())" in src
+          and "Avvisi della cassaforte: spenti" in src)
 
 
 def prove_margine_cassaforte():
@@ -261579,7 +261817,7 @@ CATEGORIE = {
     "swap": """
     swap_cella swap_preventivo swap_telefono swap_fornitori
     swap_pagamento grafica_swap cartone_submarine cambio_libero cifra_copia nome_swap volume_cambio swap_ritiro_perche
-    margine_cassaforte indirizzo_swap
+    margine_cassaforte avvisi_cassaforte indirizzo_swap
     swap_auto swap_auto_scalini swap_auto_schermate swap_auto_tasto
     onchain_verso_lightning parole_uniche backup_obbligato
     """.split(),
@@ -266621,6 +266859,7 @@ def main():
               # vuole httpx, che la CI installa solo DOPO le prove (2 nov 2026)
               prove_grafica_swap, prove_cartone_submarine, prove_cambio_libero, prove_cifra_copia, prove_nome_swap, prove_volume_cambio, prove_swap_ritiro_perche, prove_cambio_p2p, prove_cambio_onchain_p2p, prove_deposito_ln_p2p, prove_presa_ln_p2p,
               prove_margine_cassaforte,
+              prove_avvisi_cassaforte,
               prove_quantita_servizi,
               prove_sintassi_client,
               prove_banner_negozio, prove_paracadute_motivo,

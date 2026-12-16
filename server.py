@@ -53451,6 +53451,19 @@ def _leve_stato():
             _leva("Termometro: sotto questi vuoti tace",
                   "TERMOMETRO_SOTTOCATEGORIE_MINIMO",
                   TERMOMETRO_SOTTOCATEGORIE_MINIMO),
+            # GLI AVVISI DELLA CASSAFORTE (16 dic 2026): al posto di
+            # quelli inglesi di LNbits
+            _leva("Avvisi dei pagamenti della cassaforte",
+                  "CASSAFORTE_AVVISI", bool(CASSAFORTE_AVVISI),
+                  acceso="ogni minuto guarda i pagamenti della cassaforte, "
+                         "del salvadanaio e della riserva: per ognuno "
+                         "riuscito tre righe nella stanza Liquidità — "
+                         "quanto, di cosa si tratta, il saldo",
+                  spento="nessun avviso dei pagamenti da Barattolo (restano "
+                         "quelli di LNbits, se sono accesi nel suo pannello)"),
+            _leva("Avvisi della cassaforte: da quanti sats",
+                  "CASSAFORTE_AVVISI_MIN_SATS",
+                  int(CASSAFORTE_AVVISI_MIN_SATS or 0)),
         ]},
         {"gruppo": "💬 Chat negli ordini del mercatino", "voci": [
             # LA CHAT NEGLI ORDINI (16 ott 2026): spenta di serie
@@ -127805,6 +127818,305 @@ async def comando_canali(mittente: dict, testo: str):
                 + "\n".join(html.escape(t, quote=False) for _, _, t in voci)
                 + "\n\n" + guardia,
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+# ---------- GLI AVVISI DELLA CASSAFORTE (16 dic 2026) -------------------
+# Fino a oggi gli avvisi dei pagamenti li mandava LNbits da solo, col suo
+# testo inglese che non si cambia («PAYMENT RECEIVED / Amount / Wallet:
+# Cassaforte Barattolo (id)»): niente euro, niente ordine, niente saldo.
+# Andrea (16 dic): «più semplici e immediati da leggere, come la
+# liquidità dei canali». Li manda Barattolo: una volta al minuto chiede a
+# LNbits gli ultimi pagamenti di ogni portafoglio (con la chiave che
+# legge), e per ogni pagamento RIUSCITO che non ha ancora visto manda tre
+# righe — quanto e in che verso, di che cosa si tratta, il saldo. Dove
+# arriva: nel gruppo degli admin, stanza Liquidità (senza il gruppo, ai
+# moderatori in privato, come ogni avviso di `notifica_admin`).
+# IL PRIMO GIRO NON PARLA: con la memoria vuota (il primo avvio, un
+# portafoglio appena acceso) si segna quel che c'e' gia' e si tace —
+# senza, il deploy rimanderebbe gli ultimi cento pagamenti.
+# LA MEMORIA sta nel timbro: per portafoglio gli ultimi
+# `CASSAFORTE_AVVISI_MEMORIA` pagamenti visti. Si scrive PRIMA di mandare
+# (il patto di `timbro_scrivi`): un errore di rete perde un avviso, mai
+# lo raddoppia. Un pagamento IN SOSPESO non si segna: si dira' quando
+# riesce. Uno fallito non si dice mai.
+# Le notifiche di LNbits si spengono a mano nel suo pannello, dopo la
+# promozione (docs/DA-FARE-ANDREA.md): fino ad allora arrivano doppie.
+try:
+    from config import CASSAFORTE_AVVISI
+except ImportError:
+    CASSAFORTE_AVVISI = True          # accesa di serie (regola del 14 nov)
+try:
+    from config import CASSAFORTE_AVVISI_MIN_SATS
+except ImportError:
+    CASSAFORTE_AVVISI_MIN_SATS = 0    # 0 = ogni pagamento, anche da 1 sat
+CASSAFORTE_AVVISI_OGNI_S = 60
+CASSAFORTE_AVVISI_PAGINA = 100        # gli ultimi cento, per data di modifica
+CASSAFORTE_AVVISI_MEMORIA = 300       # quanti ne ricorda per portafoglio
+CASSAFORTE_AVVISI_PER_GIRO = 8        # oltre, una riga sola col resto
+TIMBRO_CASSAFORTE_AVVISI = "cassaforte_avvisi"
+# i portafogli guardati, col nome che sta nel titolo dell'avviso. Il SaaS
+# no: e' svuotato e chiuso (vedi «UNA CASSAFORTE SENZA DOVERI»).
+CASSAFORTE_AVVISI_NOMI = (("nodo", "Cassaforte"),
+                          ("salvadanaio", "Salvadanaio"),
+                          ("riserva", "Riserva giroconti"))
+# le uscite, per tabella della riga che ha pagato (`payout_tentati`)
+_USCITE_DETTE = {
+    "rimborsi_asta": "↩️ Rimborso di una puntata d'asta",
+    "pagamenti": "↩️ Rimborso di una promozione",
+    "salvadanaio_impegni": "🐷 Dal salvadanaio al deposito di un ordine",
+    "salvadanaio_ritiri": "🐷 Ritiro dal salvadanaio",
+    "giroconti": "🔁 Giroconto della riserva",
+}
+_TASK_CASSAFORTE_AVVISI = None
+
+
+def _chiave_movimento(p: dict) -> str:
+    """PURA: il nome di un pagamento nella memoria. Il verso c'e' apposta:
+    lo stesso hash puo' entrare e uscire dallo stesso LNbits."""
+    try:
+        fuori = int(p.get("amount") or 0) < 0
+    except (TypeError, ValueError):
+        fuori = False
+    h = str(p.get("payment_hash") or p.get("checking_id") or "")
+    return ("-" if fuori else "+") + h[:20]
+
+
+def _movimenti_nuovi(visti: list | None, pagina: list) -> tuple:
+    """PURA: (i pagamenti da dire, dal piu' vecchio; la memoria nuova).
+    `visti` None = memoria vuota: si segna tutto e non si dice niente.
+    Contano solo i RIUSCITI (`_esito_lnbits`), sopra la soglia."""
+    riusciti = [p for p in pagina if isinstance(p, dict)
+                and _esito_lnbits(p) == "success"
+                and (p.get("payment_hash") or p.get("checking_id"))]
+    chiavi = [_chiave_movimento(p) for p in riusciti]
+    if visti is None:
+        return [], chiavi[:CASSAFORTE_AVVISI_MEMORIA]
+    gia = set(visti)
+    nuovi = []
+    for p, k in zip(riusciti, chiavi):
+        if k in gia:
+            continue
+        gia.add(k)
+        try:
+            sats = abs(int(p.get("amount") or 0)) // 1000
+        except (TypeError, ValueError):
+            sats = 0
+        if sats >= int(CASSAFORTE_AVVISI_MIN_SATS or 0):
+            nuovi.append(p)
+    # la pagina arriva dal piu' recente: gli avvisi vanno nell'ordine
+    # in cui le cose sono successe
+    nuovi.reverse()
+    memoria = list(dict.fromkeys(chiavi + list(visti)))
+    return nuovi, memoria[:CASSAFORTE_AVVISI_MEMORIA]
+
+
+def _contesto_movimento(con, p: dict) -> str:
+    """La seconda riga: di che cosa si tratta, letta dal database per
+    hash; se il database non lo sa, il memo della fattura. '' = niente
+    da dire. HTML gia' scappato: titoli e memo li scrive altra gente."""
+    h = str(p.get("payment_hash") or "")
+    fuori = int(p.get("amount") or 0) < 0
+    if h and not fuori:
+        o = con.execute("SELECT * FROM ordini WHERE payment_hash=? "
+                        "ORDER BY id DESC LIMIT 1", (h,)).fetchone()
+        if o:
+            titolo = _titolo_ordine(_righe_ordine(con, o))
+            return (f"🛒 Ordine #{o['id']}"
+                    + (f" · «{html.escape(titolo[:60])}»"
+                       if titolo and titolo != "?" else ""))
+        try:
+            v = con.execute("SELECT 1 FROM salvadanaio_movimenti WHERE rif=?",
+                            ("v:" + h,)).fetchone()
+        except sqlite3.OperationalError:
+            v = None
+        if v:
+            return "🐷 Versamento nel salvadanaio"
+    if h and fuori:
+        t = con.execute("SELECT tabella, riga_id, verso FROM payout_tentati "
+                        "WHERE hash=? ORDER BY quando DESC LIMIT 1",
+                        (h,)).fetchone()
+        if t and t["tabella"] == "ordini":
+            if t["verso"] == "compratore":
+                return f"↩️ Rimborso a chi ha comprato, ordine #{t['riga_id']}"
+            return f"➡️ Pagato il venditore dell'ordine #{t['riga_id']}"
+        if t and t["tabella"] in _USCITE_DETTE:
+            return _USCITE_DETTE[t["tabella"]]
+    memo = " ".join(str(p.get("memo") or "").split())
+    return f"📝 {html.escape(memo[:80])}" if memo else ""
+
+
+def _testo_movimento(nome: str, p: dict, contesto: str, saldo,
+                     cambio: float) -> str:
+    """PURA: l'avviso di UN pagamento, sul calco della liquidita': il
+    titolo dice tutto, sotto al massimo due righe."""
+    try:
+        msat = int(p.get("amount") or 0)
+    except (TypeError, ValueError):
+        msat = 0
+    sats = abs(msat) // 1000
+    euro = (f" (≈ {_fmt_eur(sats * cambio / 100_000_000)} €)"
+            if cambio and cambio > 0 else "")
+    if msat < 0:
+        testa = f"📤 <b>{nome}: usciti {_fmt_sats(sats)} sats</b>{euro}"
+    else:
+        testa = f"📥 <b>{nome}: entrati {_fmt_sats(sats)} sats</b>{euro}"
+    righe = [testa]
+    if contesto:
+        righe.append(contesto)
+    if saldo is not None:
+        righe.append(f"💰 Saldo: {_fmt_sats(saldo)} sats")
+    return "\n".join(righe)
+
+
+def _testo_resto_movimenti(nome: str, resto: list, saldo) -> str:
+    """PURA: i pagamenti oltre `CASSAFORTE_AVVISI_PER_GIRO` in una riga."""
+    dentro = fuori = 0
+    for p in resto:
+        try:
+            m = int(p.get("amount") or 0)
+        except (TypeError, ValueError):
+            m = 0
+        if m < 0:
+            fuori += abs(m) // 1000
+        else:
+            dentro += m // 1000
+    righe = [f"📦 <b>{nome}: altri {len(resto)} pagamenti</b>",
+             f"📥 entrati {_fmt_sats(dentro)} · 📤 usciti {_fmt_sats(fuori)} sats"]
+    if saldo is not None:
+        righe.append(f"💰 Saldo: {_fmt_sats(saldo)} sats")
+    return "\n".join(righe)
+
+
+async def _avvisa_cassaforte(testo: str):
+    """Dalla porta dei moderatori (`notifica_admin`), nella stanza della
+    liquidita' ma NON urgente: un pagamento riuscito e' una notizia, e se
+    il gruppo non lo prende aspetta in coda invece di finire in privato a
+    tutti. Senza il gruppo, ai moderatori come ogni avviso."""
+    await notifica_admin(testo, argomento="liquidita", urgente=False)
+
+
+async def _pagina_movimenti(cf) -> list | None:
+    """Gli ultimi pagamenti del portafoglio, dal piu' recente (per data di
+    MODIFICA: una fattura vecchia pagata adesso torna in cima). None =
+    non letti: il giro salta quel portafoglio e non tocca la memoria."""
+    try:
+        async with httpx.AsyncClient(timeout=10) as c:
+            r = await c.get(
+                f"{cf.LNBITS_URL}/api/v1/payments",
+                params={"limit": CASSAFORTE_AVVISI_PAGINA,
+                        "sortby": "updated_at", "direction": "desc"},
+                headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY})
+        if r.status_code != 200:
+            return None
+        pagina = r.json()
+        return pagina if isinstance(pagina, list) else None
+    except Exception:
+        return None
+
+
+def _portafogli_avvisati() -> list:
+    """(nome, etichetta, chiavi) dei portafogli guardati e configurati
+    davvero. Ognuno una volta sola: due nomi con la stessa chiave sono lo
+    stesso portafoglio."""
+    fuori, chiavi_viste = [], set()
+    for nome, etichetta in CASSAFORTE_AVVISI_NOMI:
+        try:
+            cf = _chiavi_cassaforte(nome)
+        except ValueError:
+            continue
+        if not (str(cf.LNBITS_URL or "").startswith("http")
+                and cf.LNBITS_INVOICE_KEY
+                and "INCOLLA_QUI" not in str(cf.LNBITS_INVOICE_KEY)):
+            continue
+        if cf.LNBITS_INVOICE_KEY in chiavi_viste:
+            continue
+        chiavi_viste.add(cf.LNBITS_INVOICE_KEY)
+        fuori.append((nome, etichetta, cf))
+    return fuori
+
+
+async def _giro_avvisi_cassaforte(leggi=None) -> int:
+    """Un giro: per ogni portafoglio legge, confronta con la memoria,
+    timbra, poi parla. Torna quanti avvisi ha mandato."""
+    leggi = leggi or _pagina_movimenti
+    try:
+        memoria = json.loads(timbro_letto(TIMBRO_CASSAFORTE_AVVISI) or "{}")
+        if not isinstance(memoria, dict):
+            memoria = {}
+    except ValueError:
+        memoria = {}
+    da_dire = []
+    for nome, etichetta, cf in _portafogli_avvisati():
+        pagina = await leggi(cf)
+        if pagina is None:
+            continue
+        visti = memoria.get(nome)
+        nuovi, memoria[nome] = _movimenti_nuovi(
+            visti if isinstance(visti, list) else None, pagina)
+        if nuovi:
+            da_dire.append((etichetta, cf, nuovi))
+    timbro_scrivi(TIMBRO_CASSAFORTE_AVVISI, json.dumps(memoria))
+    if not da_dire:
+        return 0
+    try:
+        cambio = float(await cambio_btc_eur() or 0)
+    except Exception:
+        cambio = 0.0
+    mandati = 0
+    for etichetta, cf, nuovi in da_dire:
+        saldo = await _saldo_cassaforte(cf)
+        testi = []
+        con = db()
+        try:
+            for p in nuovi[:CASSAFORTE_AVVISI_PER_GIRO]:
+                try:
+                    contesto = _contesto_movimento(con, p)
+                except Exception as e:
+                    print(f"⚠️ Avviso della cassaforte: contesto non letto "
+                          f"({type(e).__name__})", flush=True)
+                    contesto = ""
+                testi.append(_testo_movimento(etichetta, p, contesto,
+                                              saldo, cambio))
+        finally:
+            con.close()
+        resto = nuovi[CASSAFORTE_AVVISI_PER_GIRO:]
+        if resto:
+            testi.append(_testo_resto_movimenti(etichetta, resto, saldo))
+        for t in testi:
+            await _avvisa_cassaforte(t)
+            mandati += 1
+    print(f"💰 Avvisi della cassaforte: {mandati} mandati", flush=True)
+    return mandati
+
+
+async def avvisi_cassaforte():
+    """Il ciclo. Un giro che muore non ferma i successivi."""
+    await asyncio.sleep(LIQUIDITA_PRIMO_GIRO_S)
+    while True:
+        try:
+            await _giro_avvisi_cassaforte()
+        except Exception as e:
+            print(f"⚠️ Avvisi della cassaforte: giro saltato ({e})",
+                  flush=True)
+        await asyncio.sleep(CASSAFORTE_AVVISI_OGNI_S)
+
+
+@app.on_event("startup")
+async def avvia_avvisi_cassaforte():
+    """La riga nel journal c'e' SEMPRE, accesa o spenta."""
+    if not CASSAFORTE_AVVISI:
+        print("💰 Avvisi della cassaforte: spenti (CASSAFORTE_AVVISI = "
+              "False)", flush=True)
+        return
+    nomi = [n for n, _, _ in _portafogli_avvisati()]
+    if not nomi:
+        print("💰 Avvisi della cassaforte: nessun portafoglio configurato",
+              flush=True)
+        return
+    print(f"💰 Avvisi della cassaforte: accesi — {', '.join(nomi)}, un "
+          f"giro al minuto, avvisi a {_chi_avvisa_ponte()}", flush=True)
+    global _TASK_CASSAFORTE_AVVISI
+    _TASK_CASSAFORTE_AVVISI = asyncio.create_task(avvisi_cassaforte())
 
 
 # ---------- I PAGAMENTI CHE NON ARRIVANO (5 ott 2026) ------------------
