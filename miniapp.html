@@ -13161,6 +13161,7 @@
     border-radius:12px;font-size:13.5px;line-height:1.45}
   .viaggio-mano b{display:block;margin-bottom:2px}
   .viaggio-mano small{display:block;margin-top:4px;color:var(--muted)}
+  .viaggio-mano .vm-ferie{margin-top:4px;font-weight:700}
   /* il prezzo a sinistra e il toggle della valuta a destra, centrati
      fra loro; la riga ≈ dell'altra valuta sta FUORI, sotto */
   /* Due blocchi: i PREZZI a sinistra (che vanno a capo fra loro se
@@ -19614,7 +19615,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '93e70657bb';
+const LINGUA_VER = '179849c19a';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -41203,6 +41204,8 @@ const stimaCirca = l => (l.valuta==='eur'
 function stradeConsegna(l){
   const s = [];
   if (!l || !l.consegna) return s;
+  /* in ferie col viaggio resta solo la mano (vedi ferieAMano) */
+  if (ferieAMano(l)) return ['ritiro'];
   if (l.consegna==='spedizione' || l.consegna==='entrambe') s.push('spedizione');
   if (l.consegna==='ritiro' || l.consegna==='entrambe') s.push('ritiro');
   if (l.consegna==='digitale' || l.ancheDigitale) s.push('digitale');
@@ -41625,16 +41628,28 @@ function righeInfoSpedizione(l){
    ritiro a mano come gli altri: il posto e l'ora si decidono in chat */
 const viaggiManoNote = {};   // id -> [viaggi] (la scheda li porta, la vetrina no)
 const aManoScheda = l => l.consegna === 'ritiro' || l.consegna === 'entrambe';
-function htmlViaggiMano(viaggi){
+function htmlViaggiMano(viaggi, ferie){
   const v = (viaggi || []).filter(x => x.citta.length);
   if (!v.length) return '';
   return `<div class="viaggio-mano"><b>🗓 Lo consegna a mano lungo il suo viaggio</b>${
     v.map(x => `<div>${esc(x.giorni)} · ${x.citta.map(c => esc(String(c))).join(', ')}</div>`).join('')}
+    ${ferie ? '<div class="vm-ferie">🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.</div>' : ''}
     <small>Luogo e ora li decidete in chat.</small></div>`;
+}
+/* IN FERIE MA IN VIAGGIO (16 dic 2026, Luca col camper): il negozio
+   e' chiuso per le spedizioni, ma chi vende porta la merce con se'.
+   Se ha un viaggio acceso «sui miei annunci a mano», gli annunci a
+   mano si comprano lo stesso: SOLO a mano, SOLO acquisto diretto
+   (niente aste, offerte, carrello). Il giudice vero e' `ferie_a_mano`
+   del server; questa e' la cortesia di mostrarlo prima. */
+function ferieAMano(l){
+  if (!l || !inFerie(l) || !aManoScheda(l) || astaE(l) || l.prestito) return false;
+  if (myTgId && l.sellerId === myTgId) return false;
+  return (l.viaggiMano || viaggiManoNote[l.id] || []).some(x => x.citta.length);
 }
 function viaggiManoScheda(l){
   if (!aManoScheda(l)) return '';
-  return `<div id="viaggioManoScheda">${htmlViaggiMano(l.viaggiMano || viaggiManoNote[l.id])}</div>`;
+  return `<div id="viaggioManoScheda">${htmlViaggiMano(l.viaggiMano || viaggiManoNote[l.id], inFerie(l))}</div>`;
 }
 /* come l'etichetta: la vetrina non li porta, si chiedono alla scheda */
 async function caricaViaggiMano(l){
@@ -41646,8 +41661,14 @@ async function caricaViaggiMano(l){
     if (!r.ok) return;
     viaggiManoNote[l.id] = mapListing(await r.json()).viaggiMano || [];
     if (!currentListing || currentListing.id !== l.id) return;
+    /* in ferie col viaggio la scheda cambia faccia (torna «Acquista»,
+       solo a mano): si ridisegna intera, come per la lampo scaduta */
+    if (ferieAMano(currentListing)
+        && el('view-dettaglio')?.classList.contains('active')) {
+      openDetail(l.id); return;
+    }
     const box = el('viaggioManoScheda');
-    if (box) box.innerHTML = htmlViaggiMano(viaggiManoNote[l.id]);
+    if (box) box.innerHTML = htmlViaggiMano(viaggiManoNote[l.id], inFerie(l));
   } catch(e) {}
 }
 function infoSpedizioneScheda(l){
@@ -43660,7 +43681,7 @@ function aggiornaBarraCompra(view){
      dal 30 nov la barra c'e' solo se si puo' entrare nell'estrazione,
      e dice «Partecipo» (palioPartecipabile, riletta da caricaEstrazione) */
   const su = view==='dettaglio' && !!l && !mio
-             && (l.stato||'attivo')==='attivo' && !inFerie(l)
+             && (l.stato||'attivo')==='attivo' && (!inFerie(l) || ferieAMano(l))
              && (!l.inPalio || palioPartecipabile(l.id));
   document.body.classList.toggle('con-barra', su);
   if (!su) return;
@@ -43701,7 +43722,7 @@ function aggiornaBarraCompra(view){
   el('barraCompra').classList.toggle('con-qta', !l.prestito && qtaMassimaAnnuncio(l) > 1);
   /* con un accordo stretto l'offerta non si rifa': come in pagina; e un
      libro in prestito non si tratta (Prestolo, 13 dic 2026) */
-  el('bcOfferta').style.display = (offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : '';
+  el('bcOfferta').style.display = ferieAMano(l) || (offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : '';
   el('bcOfferta').innerHTML = etichettaOfferta(l);
 }
 
@@ -44544,8 +44565,9 @@ function apriAcquisto(l, dopoComunita, pren){
   }
   /* Il negozio in ferie: la pagina d'acquisto non nasce nemmeno — il
      server rifiuterebbe comunque (guardia_ferie), questa e' la
-     cortesia di dirlo prima e con la data in mano. */
-  if (inFerie(l)) {
+     cortesia di dirlo prima e con la data in mano. Tranne col viaggio
+     acceso (ferieAMano): li' si compra, solo a mano. */
+  if (inFerie(l) && !ferieAMano(l)) {
     toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
     return;
   }
@@ -48812,8 +48834,9 @@ function openDetail(id){
      annuncio a essere finito. A cambiare col `mio` e' solo cosa c'e'
      al posto del recinto, piu' in basso. */
   const esa = esaurito(l);
-  const ferie = !mio && !esa && inFerie(l);
-  consegnaScelta = 'spedizione';   // ogni dettaglio riparte dal default
+  const ferie = !mio && !esa && inFerie(l) && !ferieAMano(l);
+  /* ogni dettaglio riparte dal default; in ferie col viaggio, a mano */
+  consegnaScelta = ferieAMano(l) ? 'ritiro' : 'spedizione';
   /* I pezzi ripartono da uno — TRANNE con un accordo che li dichiara:
      li' la quantita' non e' piu' una scelta, e' il patto. Il server la
      impone comunque (il numero del client si ignora): qui si fa in
@@ -49154,7 +49177,7 @@ function openDetail(id){
                 vanno dritti a chi vende, che conferma dal bot */
              (l.abbonamento && l.abbonamentoSatispay)
              ? `<button class="btn ghost" id="tastoSatispay" onclick="apriSatispay(${l.id})">${etichettaSatispay(l)}</button>` : ''}
-           ${(offAcc || l.prestito || casaSenzaNotti(l)) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
+           ${(offAcc || l.prestito || casaSenzaNotti(l) || ferieAMano(l)) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
       <!-- Il gemello del moderatore: fa la stessa cosa di «Elimina
            l'annuncio» su un annuncio altrui, quindi porta lo stesso
            vestito. I due non si vedono MAI insieme (uno e' del
@@ -155311,7 +155334,7 @@ function brumDisegna(){
       <p class="hint">Finisce da solo il giorno dopo l'ultima tappa</p>
       <div class="brum-chips"><button type="button" class="chip${v.sui_miei ? ' active' : ''}" aria-pressed="${!!v.sui_miei}"
         onclick="brumSuiMiei(${v.id}, ${!v.sui_miei}, this)">🤝 Mostralo sui miei annunci a mano</button></div>
-      <p class="hint">Chi guarda i tuoi annunci a mano vede giorni e città del viaggio, e li trova in «Annunci lungo questa strada». Luogo e ora li decidete in chat.</p>
+      <p class="hint">Chi guarda i tuoi annunci a mano vede giorni e città del viaggio, e li trova in «Annunci lungo questa strada». Luogo e ora li decidete in chat. Vale anche col negozio in ferie: si compra solo a mano.</p>
       <div class="brum-tasti"><button type="button" class="btn ghost" onclick="brumModifica('viaggio', ${v.id})">✏️ Modifica</button>
       <button type="button" class="btn piano" onclick="brumTogliViaggio(${v.id}, this)">🗑 Togli il viaggio</button></div></div>`;
   const g = st.guida || {ok: true};

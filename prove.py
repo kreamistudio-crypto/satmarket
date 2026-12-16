@@ -23080,9 +23080,55 @@ def prove_ferie():
     prova("nessuna regola di stato ferie nomina .unit", True,
           ".unit" not in tag and ".unit" not in det)
 
-    # 41: la barra d'acquisto non nasce a negozio chiuso
+    # 41: la barra d'acquisto non nasce a negozio chiuso (tranne col
+    # viaggio acceso, sotto)
     prova("la barra d'acquisto tace in ferie", True,
-          "&& !inFerie(l)" in mini)
+          "&& (l.stato||'attivo')==='attivo' && (!inFerie(l) || ferieAMano(l))"
+          in mini)
+
+    # 42: IN FERIE MA IN VIAGGIO (16 dic 2026, Luca col camper): con un
+    # viaggio acceso sugli annunci a mano, l'annuncio a mano si compra,
+    # SOLO a mano; niente offerte; asta, prestito, spedizione e il
+    # proprio annuncio restano come prima. Il giudice del server e' in
+    # collaudo_brum_brum («ferie_col_viaggio»).
+    import json as _json_fv
+    import subprocess as _sp_fv
+    js = "\n".join([
+        "const myTgId = 7; const esc = s => s;",
+        "const inFerie = l => !!l.ferie; const astaE = l => !!l.asta;",
+        pezzo_js(mini, "const aManoScheda = ", "\n"),
+        pezzo_js(mini, "function htmlViaggiMano(viaggi, ferie){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function ferieAMano(l){", "\n}\n") + "\n}",
+        "const viaggiManoNote = {};",
+        pezzo_js(mini, "function stradeConsegna(l){", "\n}\n") + "\n}",
+        "const V = [{giorni:'22 dic', citta:['Trento','Verona']}];",
+        "const b = o => Object.assign({id:1, sellerId:9, consegna:'entrambe', ferie:1, viaggiMano:V}, o);",
+        "console.log(JSON.stringify({",
+        " si: ferieAMano(b({})), strade: stradeConsegna(b({})),",
+        " aperto: stradeConsegna(b({ferie:0})),",
+        " no: [ferieAMano(b({viaggiMano:[]})), ferieAMano(b({consegna:'spedizione'})),",
+        "      ferieAMano(b({asta:1})), ferieAMano(b({prestito:1})),",
+        "      ferieAMano(b({sellerId:7})), ferieAMano(b({ferie:0}))],",
+        " riga: [htmlViaggiMano(V, true).includes('lo compri solo a mano'),",
+        "        htmlViaggiMano(V, false).includes('lo compri solo a mano')]}));"])
+    r = _sp_fv.run(["node", "-e", js], capture_output=True, text=True)
+    try:
+        out = _json_fv.loads(r.stdout)
+    except Exception:
+        out = {"errore": r.stderr[-300:]}
+    prova("in ferie col viaggio: si compra, e solo a mano",
+          (True, ["ritiro"], ["spedizione", "ritiro"]),
+          (out.get("si"), out.get("strade"), out.get("aperto")))
+    prova("...ma non senza viaggio, a spedizione, all'asta, in prestito, "
+          "il proprio, o a negozio aperto", [False] * 6, out.get("no"))
+    prova("...e la scheda lo dice solo in ferie", [True, False],
+          out.get("riga"))
+    prova("in ferie col viaggio: niente offerte (barra e pagina), la "
+          "pagina d'acquisto si apre e parte a mano", (True, True, True, True),
+          ("el('bcOfferta').style.display = ferieAMano(l) ||" in mini,
+           "casaSenzaNotti(l) || ferieAMano(l)) ? '' : `<button class=\"btn ghost offerta-pagina" in mini,
+           "if (inFerie(l) && !ferieAMano(l)) {" in pezzo_js(mini, "function apriAcquisto(l, dopoComunita, pren){", "\n}\n"),
+           "consegnaScelta = ferieAMano(l) ? 'ritiro' : 'spedizione';" in mini))
 
 
 def prove_ferie_programmate():
@@ -60553,7 +60599,7 @@ console.log(JSON.stringify({
     prova("«Acquista» passa dal foglio della comunita' DOPO le guardie di "
           "vetrina e ferie e PRIMA di toccare l'acquisto, e lo salta "
           "solo chi arriva dal suo «Continua»", (True, True, True),
-          (_ap.index("if (inFerie(l))") < _ap.index("apriComunitaPrimaDiComprare(l)")
+          (_ap.index("if (inFerie(l) && !ferieAMano(l))") < _ap.index("apriComunitaPrimaDiComprare(l)")
            < _ap.index("currentListing = l;"),
            "if (!dopoComunita && apriComunitaPrimaDiComprare(l)) return;" in _ap,
            "if (l) apriAcquisto(l, true);" in pezzo_js(mini, "function continuaDopoComunita(){", "\n}\n")))
@@ -154988,6 +155034,8 @@ def prove_paga_ora():
                "cassaforte_nuova": lambda: "nodo",
                "_fmt_sats": lambda n: str(n),
                "data_ferie": lambda ts: "domani",
+               # in ferie col viaggio (16 dic 2026): qui nessun viaggio
+               "ferie_a_mano": lambda c, a, v: False,
                "cambio_btc_eur": _cambio_finto}
         for nome in ("_BECH32_ALFABETO", "_BECH32_GEN", "INVOICE_EXPIRY"):
             exec(re.search(rf"^{nome} = .*$", _SORGENTE, re.M).group(0), amb)

@@ -1984,3 +1984,9 @@ frase: Hai preparato uno swap da Lightning a bitcoin e hai cambiato idea? Adesso
 dove: Swap → la richiesta Lightning da pagare → «✕ Annulla lo swap».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-16 · ferie-viaggio-mano
+frase: Il negozio è in ferie ma stai girando col camper e la merce te la porti dietro? Se sotto il tuo viaggio ₿rum ₿rum hai acceso «🤝 Mostralo sui miei annunci a mano», i tuoi annunci a mano si comprano lo stesso, solo a mano lungo il viaggio. Le spedizioni restano ferme fino al rientro.
+dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano, «🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.»
+leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
+pubblico: sì

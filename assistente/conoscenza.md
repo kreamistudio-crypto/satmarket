@@ -644,7 +644,7 @@ La scheda del proprio annuncio (dal 27 novembre 2026): in alto, accanto al tasto
 ## Libro · Spedizione, indirizzo e ritiro (5/5)
 
 - ₿rum ₿rum sulla mappa (dal 15 dicembre 2026, solo dove ₿rum ₿rum è acceso): nel mercatino, aprendo la mappa col tondo 🗺️, sopra ci sono due schede. «📍 Punti» è la mappa di sempre (gli annunci col ritiro a mano) ed è quella che si apre. «🛣 Strade» mostra le strade dei driver nei prossimi 14 giorni: i viaggi con date come linee arancioni o grigie fra le città, le tratte abituali a puntini, e una macchinina che percorre piano la strada scelta. Tocchi una strada e sotto vedi le città, i giorni (per un viaggio le date, per una tratta abituale i giorni della settimana; gli orari non ci sono, l'ora del passaggio si decide in chat) e la misura dei pacchi. Il tasto «🛍 Annunci lungo questa strada» mostra gli annunci da spedire che stanno in quelle città: sono le cose che un driver può portarti. Si vedono solo le città: mai indirizzi, mai nomi di chi guida, e due driver sulla stessa tratta sono una linea sola.
-- ₿rum ₿rum e i tuoi annunci a mano (dal 16 dicembre 2026, solo dove ₿rum ₿rum è acceso): ₿rum ₿rum porta i pacchi DEGLI ALTRI, quindi chi vende non può spedire un suo ordine col proprio viaggio. Se però fai un viaggio con date e vendi cose «a mano», nella pagina ₿rum ₿rum sotto il viaggio c'è «🤝 Mostralo sui miei annunci a mano» (spento di serie). Acceso, la pagina dei tuoi annunci a mano (ritiro a mano, o spedizione e ritiro a mano) dice «🗓 Lo consegna a mano lungo il suo viaggio» coi giorni e le città (solo le città, mai un indirizzo), e quegli annunci escono in «🛍 Annunci lungo questa strada» sulla mappa delle strade. Chi compra paga come per ogni ritiro a mano, coi sats nel deposito di garanzia; il posto e l'ora dell'incontro si decidono in chat, e alla consegna chi compra conferma come sempre. Lo spegni quando vuoi con lo stesso tasto; il viaggio tolto o finito sparisce da solo.
+- ₿rum ₿rum e i tuoi annunci a mano (dal 16 dicembre 2026, solo dove ₿rum ₿rum è acceso): ₿rum ₿rum porta i pacchi DEGLI ALTRI, quindi chi vende non può spedire un suo ordine col proprio viaggio. Se però fai un viaggio con date e vendi cose «a mano», nella pagina ₿rum ₿rum sotto il viaggio c'è «🤝 Mostralo sui miei annunci a mano» (spento di serie). Acceso, la pagina dei tuoi annunci a mano (ritiro a mano, o spedizione e ritiro a mano) dice «🗓 Lo consegna a mano lungo il suo viaggio» coi giorni e le città (solo le città, mai un indirizzo), e quegli annunci escono in «🛍 Annunci lungo questa strada» sulla mappa delle strade. Chi compra paga come per ogni ritiro a mano, coi sats nel deposito di garanzia; il posto e l'ora dell'incontro si decidono in chat, e alla consegna chi compra conferma come sempre. Lo spegni quando vuoi con lo stesso tasto; il viaggio tolto o finito sparisce da solo. Vale anche col negozio in ferie: se il viaggio è acceso e non è finito, i tuoi annunci a mano si comprano lo stesso, ma solo a mano lungo il viaggio e solo con «Acquista» (niente spedizione, offerte, carrello o aste); la pagina dell'annuncio dice «🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.». Gli annunci da spedire restano in ferie fino al rientro.
 
 <!-- pezzo libro-102 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (1/50)
@@ -4948,4 +4948,12 @@ pubblico: sì
 frase: Hai preparato uno swap da Lightning a bitcoin e hai cambiato idea? Adesso c'è «✕ Annulla lo swap», sotto la richiesta da pagare: il modulo torna libero e lo swap annullato non conta nei 5 del giorno. Nessun sats si muove; se l'avevi già pagato, i bitcoin arrivano lo stesso.
 dove: Swap → la richiesta Lightning da pagare → «✕ Annulla lo swap».
 leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-325 | novita -->
+## Novità · 2026-12-16 · ferie-viaggio-mano
+
+frase: Il negozio è in ferie ma stai girando col camper e la merce te la porti dietro? Se sotto il tuo viaggio ₿rum ₿rum hai acceso «🤝 Mostralo sui miei annunci a mano», i tuoi annunci a mano si comprano lo stesso, solo a mano lungo il viaggio. Le spedizioni restano ferme fino al rientro.
+dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano, «🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.»
+leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
 pubblico: sì

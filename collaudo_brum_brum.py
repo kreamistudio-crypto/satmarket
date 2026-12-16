@@ -2575,6 +2575,90 @@ def viaggio_a_mano():
                               corpo={"si": True})[0]))
 
 
+def ferie_col_viaggio():
+    """In ferie ma in viaggio: si compra solo a mano (16 dic 2026, Luca)"""
+    _nuovo_driver(351, "Camper")
+    _nuovo_driver(352, "Compra")
+    con = SRV.db()
+    con.execute("UPDATE utenti SET ferie_fino=?, ferie_dal=0 WHERE tg_id=351",
+                (int(time.time()) + 10 * 86400,))
+    ids = {}
+    for consegna in ("ritiro", "entrambe", "spedizione"):
+        cur = con.execute(
+            "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+            "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+            "spedizione_sats) VALUES(351,'Formaggio','desc',17900,"
+            "'Alimenti e bevande','Dro (TN)','attivo',?,?,1,'sats','nuovo',"
+            "0)", (int(time.time()), consegna))
+        ids[consegna] = cur.lastrowid
+    con.commit()
+    con.close()
+
+    def a_di(aid):
+        con = SRV.db()
+        r = con.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()
+        con.close()
+        return r
+
+    def guardia(aid, scelta, con_annuncio=True):
+        """(codice, testo) della guardia, (None, '') se si passa"""
+        con = SRV.db()
+        try:
+            SRV.guardia_ferie(con, 351, a_di(aid) if con_annuncio else None,
+                              scelta)
+            con.close()
+            return (None, "")
+        except Exception as e:
+            return (getattr(e, "status_code", None),
+                    str(getattr(e, "detail", e)))
+    solo_mano = ("Il negozio è in ferie: questo articolo si compra solo a "
+                 "mano, lungo il viaggio.")
+    # senza viaggio: le ferie di sempre, su tutto
+    prova("senza viaggio, in ferie non si compra niente, nemmeno a mano",
+          (400, 400), (guardia(ids["ritiro"], "ritiro")[0],
+                       guardia(ids["entrambe"], "ritiro")[0]))
+    come(351)
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(351, [
+        ("Trento", _giorno(6)), ("Verona", _giorno(6))]))["viaggio"]
+    prova("un viaggio SPENTO sugli annunci a mano non apre niente", 400,
+          guardia(ids["ritiro"], "ritiro")[0])
+    esegui(SRV.brum_viaggio_sui_miei, v["id"], None, corpo={"si": True})
+    prova("acceso: l'annuncio a mano si compra, a mano", (None, None),
+          (guardia(ids["ritiro"], "ritiro")[0],
+           guardia(ids["entrambe"], "ritiro")[0]))
+    prova("...il preventivo (scelta che non c'è ancora) passa", None,
+          guardia(ids["ritiro"], None)[0])
+    prova("...ma con la spedizione no, e lo dice",
+          (400, solo_mano), guardia(ids["entrambe"], "spedizione"))
+    prova("...e senza dire come, il default (la spedizione) non passa",
+          (400, solo_mano), guardia(ids["entrambe"], "")[0:2])
+    prova("...il ritiro come unica strada vale anche senza dirlo", None,
+          guardia(ids["ritiro"], "")[0])
+    prova("l'annuncio solo a spedizione resta in ferie, col suo testo",
+          (400, True), (lambda r: (r[0], "riapre" in r[1]))(
+              guardia(ids["spedizione"], "spedizione")))
+    prova("carrello, offerte, aste (la guardia senza annuncio): in ferie",
+          400, guardia(ids["ritiro"], "ritiro", con_annuncio=False)[0])
+    come(352)
+    prova("l'offerta su un annuncio a mano resta chiusa", 400,
+          rifiuto(SRV.fai_offerta, ids["ritiro"], None, "", "")[0])
+    prova("compra con la spedizione: il no di «solo a mano»",
+          (400, solo_mano), rifiuto(SRV.compra, None, "", "", corpo={
+              "annuncio_id": ids["entrambe"], "consegna": "spedizione"}))
+    r = rifiuto(SRV.compra, None, "", "", corpo={
+        "annuncio_id": ids["entrambe"], "consegna": "ritiro"})
+    prova("compra a mano: la guardia delle ferie non lo ferma", False,
+          "in ferie" in r[1])
+    SRV.BRUM_BRUM_SOLO_ADMIN = True
+    prova("₿rum chiuso a tutti: torna in ferie", 400,
+          guardia(ids["ritiro"], "ritiro")[0])
+    SRV.BRUM_BRUM_SOLO_ADMIN = False
+    come(351)
+    esegui(SRV.brum_viaggio_sui_miei, v["id"], None, corpo={"si": False})
+    prova("rispento: torna in ferie", 400,
+          guardia(ids["ritiro"], "ritiro")[0])
+
+
 def fisso_a_pacco():
     """Il fisso a pacco di Luca (15 dic 2026)"""
     # il minimo: fisso + km × cent/km, coi tre modi
@@ -2894,6 +2978,7 @@ def main():
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
               viaggio_lungo, strade_mappa, viaggio_a_mano,
+              ferie_col_viaggio,
               fisso_a_pacco, in_mezzo, modifica):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")

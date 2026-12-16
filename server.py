@@ -30012,7 +30012,7 @@ def giorno_entro(ts: int) -> str:
     return f"{GIORNI_IT[t.tm_wday]} {t.tm_mday} {MESI_IT[t.tm_mon - 1]}"
 
 
-def guardia_ferie(con, venditore_id: int):
+def guardia_ferie(con, venditore_id: int, a=None, scelta=None):
     """IL NEGOZIO IN FERIE NON VENDE (ago 2026): acquisti, offerte,
     set e puntate si fermano qui, con la data di rientro nel
     messaggio. Gli annunci RESTANO in vetrina — chi guarda vede, chi
@@ -30035,11 +30035,49 @@ def guardia_ferie(con, venditore_id: int):
     if not r or not in_ferie(r["ferie_fino"], int(time.time()),
                              r["ferie_dal"]):
         return
+    # IN FERIE, MA A MANO LUNGO IL VIAGGIO (16 dic 2026, Luca di «Un
+    # tempo per te»: «non possiamo spedire essendo in giro, ma coi
+    # prodotti nel camper possiamo consegnare a mano lungo le tratte»).
+    # Solo dove la chiamata porta l'annuncio (l'acquisto diretto, il suo
+    # preventivo e la fattura rifatta): aste, offerte e carrello restano
+    # chiusi. `scelta` None = il preventivo, che non ha ancora scelto.
+    if a is not None and ferie_a_mano(con, a, venditore_id):
+        if scelta is None or scelta_effettiva(a, scelta) == "ritiro":
+            return
+        con.close()
+        raise HTTPException(400, "Il negozio è in ferie: questo articolo "
+                                 "si compra solo a mano, lungo il viaggio.")
     con.close()
     raise HTTPException(400,
         f"Il negozio è in ferie: riapre {con_articolo('il', data_ferie(r['ferie_fino']))}. "
         f"L'annuncio resta qui — mettilo nel barattolo 🫙 e lo ritrovi "
         f"al rientro del venditore.")
+
+
+def scelta_effettiva(a, scelta: str) -> str:
+    """La strada che `compra` userebbe davvero: quella chiesta, o il
+    default di `compra` (la fisica, prima la spedizione) se manca."""
+    disponibili = strade_annuncio(a)
+    if scelta in disponibili:
+        return scelta
+    return ("spedizione" if "spedizione" in disponibili
+            else "ritiro" if "ritiro" in disponibili else "")
+
+
+def ferie_a_mano(con, a, venditore_id: int) -> bool:
+    """Il negozio in ferie vende ancora QUESTO annuncio, a mano? Si',
+    se l'annuncio si ritira a mano (ritiro o entrambe, non all'asta ne'
+    in prestito) e chi vende ha un viaggio ₿rum ₿rum non finito con
+    «🤝 Mostralo sui miei annunci a mano» acceso, con ₿rum ₿rum aperto
+    a tutti. Lo stesso giudice della scheda (`viaggi_mano`)."""
+    try:
+        consegna = a["consegna"]
+    except (KeyError, IndexError, TypeError):
+        return False
+    if consegna not in ("ritiro", "entrambe") or _asta(a) \
+            or e_prestito(a) or not brum_ammesso(0):
+        return False
+    return bool(brum_viaggi_a_mano(con, venditore_id, brum_oggi()))
 
 
 def guardia_ferie_venditore(con, tg_id: int, cosa: str):
@@ -63609,8 +63647,9 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(400, "Non puoi comprare il tuo stesso annuncio")
     # Anche il preventivo si ferma: la pagina d'acquisto non deve
     # nemmeno nascere per un negozio chiuso (il client lo sa gia' dal
-    # campo di vetrina, questa e' la cintura).
-    guardia_ferie(con, a["venditore_id"])
+    # campo di vetrina, questa e' la cintura). (16 dic 2026) A mano
+    # lungo il viaggio il preventivo si fa: la strada la ferma compra.
+    guardia_ferie(con, a["venditore_id"], a)
     if _asta(a):
         con.close()
         raise HTTPException(400, "Questo oggetto è all'asta: si "
@@ -66606,8 +66645,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     annota_insieme(user["id"], a["venditore_id"], "acquisto avviato",
                    f"annuncio #{a['id']}")
     # Il negozio in ferie non vende: qui, ben prima della invoice —
-    # l'annuncio resta in vetrina, ma i sats non si muovono.
-    guardia_ferie(con, a["venditore_id"])
+    # l'annuncio resta in vetrina, ma i sats non si muovono. (16 dic
+    # 2026) Tranne a mano lungo il viaggio: per questo l'annuncio e la
+    # strada chiesta.
+    guardia_ferie(con, a["venditore_id"], a, d.get("consegna", ""))
     if _asta(a):
         # Vale anche per la deserta (base>0, scadenza 0): finche' il
         # venditore non la converte a prezzo fisso, l'acquisto diretto
@@ -68178,7 +68219,10 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
         con.close()
         raise HTTPException(409, "Quest'ordine non ha più oggetti da "
                                  "pagare")
-    guardia_ferie(con, o["venditore_id"])   # sul rifiuto chiude lei
+    # sul rifiuto chiude lei; (16 dic 2026) l'ordine a mano di un solo
+    # annuncio passa ancora, se il viaggio c'e'
+    guardia_ferie(con, o["venditore_id"], a if len(righe) == 1 else None,
+                  o["consegna_scelta"] or "")
     con.close()
     # IL MEMO E' QUELLO DELLE DUE PORTE CHE CONIANO (compra e
     # _compra_set), lettera per lettera nel prefisso: e' quel che

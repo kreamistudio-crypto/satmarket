@@ -13017,7 +13017,7 @@
   "Non hai ancora una tratta.": "You don't have a route yet.",
   "Finisce da solo il giorno dopo l'ultima tappa": "It ends by itself the day after the last stop",
   "🤝 Mostralo sui miei annunci a mano": "🤝 Show it on my hand-pickup listings",
-  "Chi guarda i tuoi annunci a mano vede giorni e città del viaggio, e li trova in «Annunci lungo questa strada». Luogo e ora li decidete in chat.": "Whoever looks at your hand-pickup listings sees the trip's days and cities, and finds them in «Listings along this road». Place and time you decide in the chat.",
+  "Chi guarda i tuoi annunci a mano vede giorni e città del viaggio, e li trova in «Annunci lungo questa strada». Luogo e ora li decidete in chat. Vale anche col negozio in ferie: si compra solo a mano.": "Whoever looks at your hand-pickup listings sees the trip's days and cities, and finds them in «Listings along this road». Place and time you decide in the chat. It also works with the shop on holiday: it can only be bought by hand.",
   "🗑 Togli il viaggio": "🗑 Remove the trip",
   "➕ Aggiungi una tratta o un viaggio": "➕ Add a route or a trip",
   "🗓 Sul tuo viaggio · {}": "🗓 On your trip · {}",
@@ -16742,5 +16742,7 @@
   "Il venditore ha {} giorni per mandarti l'etichetta: puoi avvisare i moderatori dal": "The seller has {} days to send you the label: you can alert the moderators from",
   "Un libro in prestito non si": "A lent book can't be",
   "Chiave API": "API key",
+  "🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.": "🌴 The shop is on holiday: you can only buy it by hand, along the trip.",
+  "Il negozio è in ferie: questo articolo si compra solo a mano, lungo il viaggio.": "The shop is on holiday: this item can only be bought by hand, along the trip.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

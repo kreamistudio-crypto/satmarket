@@ -42149,6 +42149,18 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   pacchi di chi vende (`esclusi` in `brum_strada`). Client:
   `viaggiManoScheda`/`caricaViaggiMano` (cache `viaggiManoNote`) sopra
   «Info di spedizione», il tasto `brumSuiMiei` sotto il viaggio.
+  IN FERIE MA IN VIAGGIO (16 dic 2026, cantiere ferie-viaggio-mano):
+  `guardia_ferie(con, venditore, a, scelta)` lascia passare un negozio
+  in ferie solo se `ferie_a_mano(con, a, venditore)` (annuncio
+  ritiro/entrambe, non asta ne' prestito, ₿rum aperto a tutti,
+  `brum_viaggi_a_mano` non vuoto) E la strada (`scelta_effettiva`, il
+  default di `compra`) e' il ritiro; `scelta=None` (il preventivo)
+  passa. Con l'annuncio la chiamano `compra`, `preventivo_ordine`,
+  `nuova_fattura_ordine` (solo ordine di una riga); carrello, offerte,
+  aste e B&B la chiamano senza: restano chiusi. Client: `ferieAMano`
+  (stessa domanda, mai sul proprio annuncio) toglie `ferie` dalla
+  scheda, lascia solo 'ritiro' in `stradeConsegna`, toglie le offerte;
+  `caricaViaggiMano` ridisegna la scheda quando il viaggio arriva.
 
 IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin; tappa 1 di 3:
 dopo vengono $₿aratto nella cassa di Woo e l'API documentata). Quando un
