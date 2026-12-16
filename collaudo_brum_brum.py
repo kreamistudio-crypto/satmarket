@@ -2641,6 +2641,252 @@ def fisso_a_pacco():
     prova("nella strada il minimo della tratta solo fisso è il suo fisso",
           2_000, mia[0]["minimo_sats"] if mia else None)
 
+# ----------- IN MEZZO A DUE TAPPE e «✏️ MODIFICA» (16 dic 2026) -----------
+
+def in_mezzo():
+    """Ritiro e consegna in mezzo a due tappe"""
+    seg = SRV.brum_sul_segmento
+    A, B = (45.0, 11.0), (46.0, 11.0)
+    km, f = seg((45.5, 11.0), A, B)
+    prova("a meta' della strada: 0 km e a meta'", (0, 0.5),
+          (round(km, 3), round(f, 3)))
+    km, f = seg((46.5, 11.0), A, B)
+    prova("oltre la fine: la distanza dal capo, come prima", (True, 1.0),
+          (abs(km - SRV.distanza_km(46.5, 11.0, *B)) < 1e-9, f))
+    km, f = seg((44.9, 11.0), A, A)
+    prova("un pezzo lungo zero: la distanza dal punto", (True, 0.0),
+          (abs(km - SRV.distanza_km(44.9, 11.0, *A)) < 1e-9, f))
+    tappe = [("A", "1"), ("B", "1"), ("C", "2"), ("D", "2")]
+    prova("le tappe accanto ai capi di una coppia",
+          [(1, 2), (None, None), (1, 1), (None, None)],
+          [SRV.brum_via(tappe, "A", "1", "D", "2"),
+           SRV.brum_via(tappe, "A", "1", "B", "1"),
+           SRV.brum_via(tappe, "A", "1", "C", "2"),
+           SRV.brum_via(tappe, "A", "1", "D", "9")])
+
+    def tr(i, da, a, **k):
+        return {"id": i, "tg_id": i, "da_lat": da[0], "da_lon": da[1],
+                "a_lat": a[0], "a_lon": a[1], "km": 100, "minimo_sats": 0,
+                "giorno_da": "", "giorno_a": "", **k}
+    strada = SRV.brum_trova_strada
+    ab = tr(1, A, B)
+    meta = (45.5, 11.05)            # ~4 km dalla strada, 55 km dai capi
+    prova("preso a meta' strada, lasciato alla fine", [1],
+          [t["id"] for t in strada(meta, B, [ab]) or []])
+    prova("preso all'inizio, lasciato a meta' strada", [1],
+          [t["id"] for t in strada(A, meta, [ab]) or []])
+    prova("all'indietro no: da meta' strada verso l'inizio", None,
+          strada(meta, A, [ab]))
+    prova("lontano dalla strada no", None, strada((45.5, 11.5), B, [ab]))
+    prova("su un pezzo solo, preso e lasciato piu' avanti si'", [1],
+          [t["id"] for t in strada((45.3, 11.0), (45.7, 11.0), [ab]) or []])
+    prova("...piu' indietro no", None, strada((45.7, 11.0), (45.3, 11.0),
+                                              [ab]))
+    # una coppia di viaggio a L: A → B (in mezzo) → C. Il pezzo dritto
+    # A–C non passa vicino; i due pezzi veri si'
+    C = (46.0, 12.0)
+    ac = tr(2, A, C, via_dopo=B, via_prima=B)
+    sul_primo, sull_ultimo = (45.5, 11.02), (46.02, 11.5)
+    prova("coppia di viaggio: presa sul primo pezzo, lasciata sull'ultimo",
+          [2], [t["id"] for t in strada(sul_primo, sull_ultimo, [ac]) or []])
+    prova("...senza le tappe in mezzo (la linea dritta) no", None,
+          strada(sul_primo, sull_ultimo, [tr(2, A, C)]))
+
+    # il viaggio di Luca, coi comuni veri: Avio e Ala stanno fra Affi e
+    # Rovereto, Nago fra Rovereto e Arco
+    nomi = ("Affi", "Rovereto", "Arco", "Dro", "Avio", "Ala",
+            "Nago-Torbole", "Mori")
+    c = {n: SRV.comune_da_zona(n) for n in nomi}
+    p = {n: SRV.coordinate_da_zona(c[n]) for n in nomi}
+    prova("i comuni del viaggio ci sono tutti", True, all(c.values()))
+    lontani = [n for n in ("Avio", "Ala")
+               if min(SRV.distanza_km(*p[n], *p["Affi"]),
+                      SRV.distanza_km(*p[n], *p["Rovereto"]))
+               > SRV.BRUM_RAGGIO_KM]
+    prova("Avio sta a piu' di 15 km da Affi e da Rovereto (prima: fuori)",
+          ["Avio"], lontani)
+    con = SRV.db()
+    con.execute("UPDATE brum_tratte SET attiva=0")
+    con.commit()
+    con.close()
+    _nuovo_driver(326, "Luca")
+    g = _giorno(3)
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        326, [("Affi", g), ("Rovereto", g), ("Arco", g), ("Dro", g)]))
+    vid = v["viaggio"]["id"]
+    con = SRV.db()
+    vive = SRV._brum_tratte_vive(con, "medio", 0, set())
+    coppia = {(t["da_comune"], t["a_comune"]): t for t in vive
+              if t["viaggio_id"] == vid}
+    prova("la coppia Affi → Arco sa di Rovereto in mezzo",
+          (p["Rovereto"], p["Rovereto"]),
+          (coppia[(c["Affi"], c["Arco"])]["via_dopo"],
+           coppia[(c["Affi"], c["Arco"])]["via_prima"]))
+    prova("la coppia Affi → Rovereto non ha tappe in mezzo", (None, None),
+          (coppia[(c["Affi"], c["Rovereto"])]["via_dopo"],
+           coppia[(c["Affi"], c["Rovereto"])]["via_prima"]))
+    s = strada(p["Avio"], p["Nago-Torbole"], vive)
+    prova("un pacco da Avio a Nago trova il viaggio di Luca",
+          [326], [t["tg_id"] for t in s or []])
+    s = strada(p["Avio"], p["Ala"], vive)
+    prova("da Avio ad Ala (stesso pezzo, avanti) pure", [326],
+          [t["tg_id"] for t in s or []])
+    prova("da Mori ad Avio (all'indietro) no", None,
+          strada(p["Mori"], p["Avio"], vive))
+    prova("«Sul tuo viaggio» vale anche fra due tappe: ritiro e consegna",
+          (vid, g, g), SRV._brum_ritiro_sul_viaggio(
+              con, 326, p["Avio"], p["Nago-Torbole"]))
+    con.close()
+    esegui(SRV.brum_togli_viaggio, vid)
+
+
+def modifica():
+    """«✏️ Modifica» una tratta o un viaggio"""
+    _nuovo_driver(327, "Mara")
+    _nuovo_driver(328, "Nino")
+    t = _tratta(327, "Rovereto", "Trento", giorni=["lun"])["tratta"]
+    come(327)
+    st = esegui(SRV.brum_stato)
+    prova("la tratta libera non e' occupata", [False],
+          [x["occupata"] for x in st["tratte"]])
+    # un altro non puo' modificarla
+    prova("la tratta di un altro: no, e niente di nuovo", (400, 1),
+          (rifiuto(SRV.brum_nuova_tratta, None, corpo={
+              **_corpo_tratta(328, "Rovereto", "Bolzano"),
+              "sostituisce": t["id"]})[0],
+           len(tutte("SELECT id FROM brum_tratte WHERE tg_id=327 AND "
+                     "attiva=1"))))
+    prova("...e niente tratta nuova per chi ci ha provato", 0,
+          len(tutte("SELECT id FROM brum_tratte WHERE tg_id=328 AND "
+                    "attiva=1")))
+    # al tetto si modifica lo stesso: la vecchia si spegne prima
+    vero = SRV.BRUM_MAX_TRATTE
+    SRV.BRUM_MAX_TRATTE = 1
+    try:
+        n = esegui(SRV.brum_nuova_tratta, None, corpo={
+            **_corpo_tratta(327, "Rovereto", "Bolzano", cent=5),
+            "giorni": ["mar", "ven"], "fisso_cent": 0,
+            "sostituisce": t["id"]})["tratta"]
+        prova("al tetto una tratta nuova no", 400, rifiuto(
+            SRV.brum_nuova_tratta, None,
+            corpo=_corpo_tratta(327, "Trento", "Bolzano"))[0])
+    finally:
+        SRV.BRUM_MAX_TRATTE = vero
+    prova("modificata: comune, giorni e minimo nuovi",
+          ("Bolzano (BZ)", ["mar", "ven"], 5),
+          (n["a"], n["giorni"], n["centesimi_km"]))
+    prova("...e la vecchia e' spenta", 0,
+          riga("SELECT attiva FROM brum_tratte WHERE id=?", t["id"])["attiva"])
+    prova("...la pagina ne mostra una sola, la nuova", [n["id"]],
+          [x["id"] for x in esegui(SRV.brum_stato)["tratte"]])
+    prova("la tratta gia' tolta non si modifica", 400, rifiuto(
+        SRV.brum_nuova_tratta, None, corpo={
+            **_corpo_tratta(327, "Rovereto", "Verona"),
+            "sostituisce": t["id"]})[0])
+    # un pacco sopra: niente modifica, e la tratta resta com'era
+    con = SRV.db()
+    con.execute("INSERT INTO brum_salti(pacco_id, n, tipo, tratta_id, "
+                "driver_id, stato) VALUES(990001, 1, 'driver', ?, 327, "
+                "'accettato')", (n["id"],))
+    con.commit()
+    con.close()
+    come(327)
+    prova("con un pacco sopra la pagina la dice occupata", [True],
+          [x["occupata"] for x in esegui(SRV.brum_stato)["tratte"]])
+    prova("con un pacco sopra: no, col perché",
+          (409, SRV.BRUM_MODIFICA_OCCUPATA),
+          rifiuto(SRV.brum_nuova_tratta, None, corpo={
+              **_corpo_tratta(327, "Rovereto", "Verona"),
+              "sostituisce": n["id"]}))
+    prova("...e la tratta resta accesa, senza doppioni", [n["id"]],
+          [r["id"] for r in tutte("SELECT id FROM brum_tratte WHERE "
+                                  "tg_id=327 AND attiva=1")])
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET stato='consegnato' WHERE "
+                "pacco_id=990001")
+    con.commit()
+    con.close()
+    come(327)
+    prova("consegnato il pacco, si modifica", True, bool(esegui(
+        SRV.brum_nuova_tratta, None, corpo={
+            **_corpo_tratta(327, "Rovereto", "Verona"),
+            "sostituisce": n["id"]})["ok"]))
+
+    # il viaggio: comuni in piu', date e importi nuovi, lo stesso `d`
+    g2, g3 = _giorno(2), _giorno(3)
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        327, [("Affi", g2), ("Rovereto", g2), ("Dro", g3)]))["viaggio"]
+    come(327)
+    st = esegui(SRV.brum_stato)
+    vista = [x for x in st["viaggi"] if x["id"] == v["id"]][0]
+    prova("la pagina da' il `d` del viaggio e le tappe non passate",
+          (True, [False] * 3),
+          (vista["d"].startswith("viaggio-"),
+           [x["passata"] for x in vista["tappe"]]))
+    d = vista["d"]
+    altro = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        328, [("Verona", g2), ("Mantova", g2)]))["viaggio"]
+    prova("il viaggio di un altro: no", 400, rifiuto(
+        SRV.brum_nuovo_viaggio, None, corpo={**_viaggio(
+            327, [("Verona", g2), ("Mantova", g3)]),
+            "sostituisce": altro["id"]})[0])
+    con = SRV.db()
+    con.execute("UPDATE brum_viaggi SET sui_miei=1 WHERE id=?", (v["id"],))
+    con.commit()
+    con.close()
+    corpo = _viaggio(327, [("Affi", g2), ("Rovereto", g2), ("Arco", g3),
+                           ("Dro", g3)], cent=4, d=d)
+    nv = esegui(SRV.brum_nuovo_viaggio, None,
+                corpo={**corpo, "sostituisce": v["id"]})["viaggio"]
+    prova("modificato: una tappa in piu', il minimo nuovo, lo stesso `d`",
+          (4, 4, 6, True),
+          (len(nv["tappe"]), nv["centesimi_km"],
+           len(tutte("SELECT id FROM brum_tratte WHERE viaggio_id=? AND "
+                     "attiva=1", nv["id"])),
+           riga("SELECT d FROM brum_viaggi WHERE id=?", nv["id"])["d"] == d))
+    prova("...e resta «sui miei annunci a mano» com'era", True,
+          nv["sui_miei"])
+    prova("...il vecchio e le sue coppie sono spenti", (0, 0),
+          (riga("SELECT attivo FROM brum_viaggi WHERE id=?", v["id"])
+           ["attivo"],
+           len(tutte("SELECT id FROM brum_tratte WHERE viaggio_id=? AND "
+                     "attiva=1", v["id"]))))
+    prova("lo stesso `d` senza sostituire: no (come sempre)", 400, rifiuto(
+        SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+            327, [("Affi", g2), ("Dro", g3)], d=d))[0])
+    coppia = riga("SELECT id FROM brum_tratte WHERE viaggio_id=? AND "
+                  "attiva=1", nv["id"])["id"]
+    con = SRV.db()
+    con.execute("INSERT INTO brum_salti(pacco_id, n, tipo, tratta_id, "
+                "driver_id, stato) VALUES(990002, 1, 'driver', ?, 327, "
+                "'proposto')", (coppia,))
+    con.commit()
+    con.close()
+    come(327)
+    prova("il viaggio con un pacco proposto: occupato", True,
+          [x for x in esegui(SRV.brum_stato)["viaggi"]
+           if x["id"] == nv["id"]][0]["occupata"])
+    prova("...e non si modifica", 409, rifiuto(
+        SRV.brum_nuovo_viaggio, None, corpo={**_viaggio(
+            327, [("Affi", g2), ("Dro", g3)], d=d),
+            "sostituisce": nv["id"]})[0])
+    prova("...resta acceso con tutte le sue coppie", (1, 6),
+          (riga("SELECT attivo FROM brum_viaggi WHERE id=?", nv["id"])
+           ["attivo"],
+           len(tutte("SELECT id FROM brum_tratte WHERE viaggio_id=? AND "
+                     "attiva=1", nv["id"]))))
+
+
+def _corpo_tratta(tg, da, a, cent=3):
+    da_c, a_c = SRV.comune_da_zona(da), SRV.comune_da_zona(a)
+    come(tg)
+    ev = firma(tg, SRV.KIND_BRUM_TRATTA,
+               [["d", f"{da_c}>{a_c}"], ["da", da_c], ["a", a_c],
+                ["cent_km", str(cent)]])
+    return {"da": da, "a": a, "evento": ev, "misura": "medio",
+            "centesimi_km": cent}
+
+
 def main():
     avvio()
     print("🚗 IL COLLAUDO DI ₿RUM ₿RUM")
@@ -2648,7 +2894,7 @@ def main():
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
               viaggio_lungo, strade_mappa, viaggio_a_mano,
-              fisso_a_pacco):
+              fisso_a_pacco, in_mezzo, modifica):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

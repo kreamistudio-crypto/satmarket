@@ -178640,6 +178640,29 @@ def brum_dividi_premio(premio: int, km: list, minimi: list = None) -> list:
     return parti
 
 
+def brum_sul_segmento(p, a, b) -> tuple:
+    """PURA: (km dalla strada, a che punto della strada 0..1) del punto
+    `p` rispetto al pezzo di strada dritto da `a` a `b`, tutti (lat, lon).
+    IN MEZZO A DUE TAPPE (16 dic 2026, Andrea sul viaggio di Luca: «se un
+    ritiro o consegna cade in mezzo a due località dovrebbe essere buono
+    comunque per la tratta: tra Affi e Rovereto abbiamo Avio, Ala, Mori»).
+    Sul piano: a 15 km di distanza la Terra e' piatta. Quando il punto
+    piu' vicino e' un capo, la distanza e' quella di sempre (haversine),
+    cosi' un pacco vicino a una citta' si misura come prima."""
+    (plat, plon), (alat, alon), (blat, blon) = p, a, b
+    kx = 111.195 * math.cos(math.radians((alat + blat) / 2))
+    ky = 111.195
+    bx, by = (blon - alon) * kx, (blat - alat) * ky
+    px, py = (plon - alon) * kx, (plat - alat) * ky
+    lungo = bx * bx + by * by
+    f = 0.0 if lungo <= 0 else max(0.0, min(1.0, (px * bx + py * by) / lungo))
+    if f <= 0.0:
+        return distanza_km(plat, plon, alat, alon), 0.0
+    if f >= 1.0:
+        return distanza_km(plat, plon, blat, blon), 1.0
+    return math.hypot(px - f * bx, py - f * by), f
+
+
 def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
                       max_salti=5, costo_salto=BRUM_COSTO_SALTO_KM,
                       budget=None, entro: str = "", dal_giorno: str = "",
@@ -178673,7 +178696,16 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
     BRUM_ATTESA_GIORNI dopo il giorno raggiunto (o `oggi`): il pacco non
     resta settimane in mano a qualcuno. Con `fino` nessuna consegna
     datata viene dopo quel giorno (il ponte, davanti a un ritiro gia'
-    fissato)."""
+    fissato).
+    IN MEZZO A DUE TAPPE (16 dic 2026): una tratta si prende anche lungo
+    il suo PRIMO pezzo di strada (da `da` alla tappa dopo, `via_dopo`, o
+    fino ad `a` se di tappe in mezzo non ce ne sono) e si lascia anche
+    lungo l'ULTIMO (dalla tappa prima, `via_prima`, ad `a`): Avio sta fra
+    Affi e Rovereto, Mori fra Rovereto e Arco. Le coppie di un viaggio
+    coprono gia' ogni altro pezzo. Su un pezzo solo non si torna
+    indietro: si lascia piu' avanti di dove si e' preso. I km e il minimo
+    restano quelli della tratta intera: chi guida quella strada la fa
+    tutta, e non va mai sotto il suo minimo."""
     import heapq
     (plat, plon), (alat, alon) = partenza, arrivo
     if not (plat or plon) or not (alat or alon):
@@ -178691,6 +178723,32 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
     def dopo(t, giorno):
         return str(t.get("giorno_a") or "") or giorno
 
+    def entra(p, t):
+        """(km a vuoto, a che punto del primo pezzo) per prendere `t` in
+        `p`."""
+        dopo_da = t.get("via_dopo") or (t["a_lat"], t["a_lon"])
+        return brum_sul_segmento(p, (t["da_lat"], t["da_lon"]), dopo_da)
+
+    def esce(p, t, preso):
+        """km fra `p` e l'ultimo pezzo di `t`, o infinito se `p` non sta
+        piu' avanti di dove il pacco e' stato preso: mai un passaggio
+        lungo zero (il ponte cerca anche da Roma a Roma). Su un pezzo
+        solo, preso all'inizio, vicino ad `a` si lascia come prima."""
+        prima_a = t.get("via_prima") or (t["da_lat"], t["da_lon"])
+        km, f = brum_sul_segmento(p, prima_a, (t["a_lat"], t["a_lon"]))
+        if not t.get("via_dopo"):
+            if f <= preso:
+                if preso > 0.0:
+                    return float("inf")
+                # preso all'inizio e `p` prima dell'inizio: vale solo la
+                # regola di sempre, vicino ad `a`
+                return distanza_km(p[0], p[1], t["a_lat"], t["a_lon"])
+        elif t.get("via_dopo") == t.get("via_prima") and preso >= 1.0 \
+                and f <= 0.0:
+            # due pezzi: preso e lasciato alla stessa tappa in mezzo
+            return float("inf")
+        return km
+
     def fuori(t, giorno):
         """Il ritiro datato di `t` non va bene per un pacco arrivato a
         `giorno`: prima di lui, troppo dopo, o consegna oltre `fino`."""
@@ -178707,25 +178765,27 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
     mucchio, n = [], 0
     dal_giorno = str(dal_giorno or "")
     for i, t in enumerate(tratte):
-        vuoto = distanza_km(plat, plon, t["da_lat"], t["da_lon"])
+        vuoto, preso = entra((plat, plon), t)
         if fuori(t, dal_giorno) or (ritiro(t) and entro
                                     and ritiro(t) > entro):
             continue
         if vuoto <= raggio and spesa(t) <= tetto:
             n += 1
             heapq.heappush(mucchio, (t["km"] + vuoto + costo_salto, n, i,
-                                     (i,), spesa(t), dopo(t, dal_giorno)))
+                                     (i,), spesa(t), dopo(t, dal_giorno),
+                                     preso))
     migliore = {}
     while mucchio:
-        costo, _, i, strada, speso, giorno = heapq.heappop(mucchio)
+        costo, _, i, strada, speso, giorno, preso = heapq.heappop(mucchio)
         t = tratte[i]
         chiave = (i, len(strada))
         etichette = migliore.setdefault(chiave, [])
-        if any(c <= costo and sp <= speso and g <= giorno
-               for c, sp, g in etichette):
+        # preso prima non e' mai peggio: si puo' lasciare in piu' posti
+        if any(c <= costo and sp <= speso and g <= giorno and f <= preso
+               for c, sp, g, f in etichette):
             continue
-        etichette.append((costo, speso, giorno))
-        if distanza_km(t["a_lat"], t["a_lon"], alat, alon) <= raggio:
+        etichette.append((costo, speso, giorno, preso))
+        if esce((alat, alon), t, preso) <= raggio:
             return [tratte[k] for k in strada]
         if len(strada) >= max_salti:
             continue
@@ -178735,14 +178795,13 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
                 continue
             if fuori(u, giorno):
                 continue
-            vuoto = distanza_km(t["a_lat"], t["a_lon"],
-                                u["da_lat"], u["da_lon"])
+            vuoto, preso_u = entra((t["a_lat"], t["a_lon"]), u)
             if vuoto <= raggio and speso + spesa(u) <= tetto:
                 n += 1
                 heapq.heappush(mucchio, (costo + u["km"] + vuoto
                                          + costo_salto, n, j,
                                          strada + (j,), speso + spesa(u),
-                                         dopo(u, giorno)))
+                                         dopo(u, giorno), preso_u))
     return None
 
 
@@ -178977,7 +179036,7 @@ def _brum_tratte_vive(con, misura: str, valore: int, esclusi: set,
         "SELECT t.* FROM brum_tratte t WHERE t.attiva=1 AND "
         "COALESCE(t.pacco_id,0) IN (0,?) AND (COALESCE(t.giorno_da,'')='' "
         "OR t.giorno_da>=?)", (int(pacco_id or 0), brum_oggi())).fetchall()
-    vive, firma = [], {}
+    vive, firma, viaggi = [], {}, {}
     for t in righe:
         if t["tg_id"] in esclusi:
             continue
@@ -178994,8 +179053,55 @@ def _brum_tratte_vive(con, misura: str, valore: int, esclusi: set,
         t = dict(t)
         t["minimo_sats"] = brum_minimo_sats(t["km"], t.get("centesimi_km"),
                                             cambio, t.get("fisso_cent"))
+        # (16 dic 2026) le tappe in mezzo: il primo e l'ultimo pezzo di
+        # strada, per prendere e lasciare il pacco fra due tappe
+        if t.get("viaggio_id") and not t.get("pacco_id"):
+            t["via_dopo"], t["via_prima"] = _brum_via_del_viaggio(
+                con, t, viaggi)
         vive.append(t)
     return vive
+
+
+def brum_via(tappe, da: str, giorno_da: str, a: str, giorno_a: str) -> tuple:
+    """PURA: (indice della tappa dopo la partenza, indice di quella prima
+    dell'arrivo) della coppia `da`→`a` di un viaggio, se fra le due c'e'
+    almeno una tappa; (None, None) se sono vicine o non si trovano.
+    `tappe` = [(comune, giorno)] in ordine."""
+    i = next((k for k, (c, g) in enumerate(tappe)
+              if c == da and g == giorno_da), None)
+    if i is None:
+        return None, None
+    j = next((k for k, (c, g) in enumerate(tappe)
+              if k > i and c == a and g == giorno_a), None)
+    if j is None or j - i < 2:
+        return None, None
+    return i + 1, j - 1
+
+
+def _brum_via_del_viaggio(con, t, viaggi: dict) -> tuple:
+    """(via_dopo, via_prima) di una coppia di viaggio: i punti (lat, lon)
+    delle tappe vicine ai suoi capi, o (None, None). `viaggi` fa da
+    memoria: le tappe di un viaggio si leggono una volta sola."""
+    vid = t["viaggio_id"]
+    if vid not in viaggi:
+        r = con.execute("SELECT tappe FROM brum_viaggi WHERE id=?",
+                        (vid,)).fetchone()
+        try:
+            viaggi[vid] = [(str(c), str(g))
+                           for c, g in json.loads(r["tappe"] or "[]")] \
+                if r else []
+        except (TypeError, ValueError):
+            viaggi[vid] = []
+    tappe = viaggi[vid]
+    dopo, prima = brum_via(tappe, t["da_comune"], t.get("giorno_da") or "",
+                           t["a_comune"], t.get("giorno_a") or "")
+    if dopo is None:
+        return None, None
+    pd, pp = (coordinate_da_zona(tappe[dopo][0]),
+              coordinate_da_zona(tappe[prima][0]))
+    if not (pd[0] or pd[1]) or not (pp[0] or pp[1]):
+        return None, None
+    return pd, pp
 
 
 _BRUM_MESI = ("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set",
@@ -179979,12 +180085,28 @@ def _brum_richieste_pubblica(lista):
         pass
 
 
+def _brum_lascia_qui(a, prima, tappa, preso: float) -> bool:
+    """Il pacco per `a` si lascia arrivando a `tappa` (da `prima`): vicino
+    alla tappa, o lungo il pezzo di strada piu' avanti di `preso` (-1 =
+    preso in un pezzo di prima)."""
+    if not (tappa[0] or tappa[1]):
+        return False
+    if distanza_km(a[0], a[1], tappa[0], tappa[1]) <= BRUM_RAGGIO_KM:
+        return True
+    if not (prima[0] or prima[1]):
+        return False
+    km, f = brum_sul_segmento(a, prima, tappa)
+    return km <= BRUM_RAGGIO_KM and f > preso
+
+
 def _brum_ritiro_sul_viaggio(con, tg_id, da, a=None, entro="") -> tuple:
     """(viaggio, giorno di ritiro, giorno di consegna) del primo viaggio
     acceso di `tg_id` che passa entro BRUM_RAGGIO_KM da `da` (lat, lon) in
     un giorno da oggi in poi e non dopo `entro`; la consegna e' il giorno
     della prima tappa dopo vicina ad `a`, o l'ultima del viaggio. (0, '',
-    '') se nessuno."""
+    '') se nessuno. Dal 16 dic 2026 «passa» vuol dire anche in mezzo fra
+    due tappe (il giorno e' quello della tappa prima), e la consegna fra
+    due tappe ha il giorno della tappa dopo."""
     oggi = brum_oggi()
     if not (da[0] or da[1]):
         return 0, "", ""
@@ -179994,15 +180116,20 @@ def _brum_ritiro_sul_viaggio(con, tg_id, da, a=None, entro="") -> tuple:
         tappe = [(coordinate_da_zona(c), g)
                  for c, g in json.loads(v["tappe"] or "[]")]
         for k, (c, g) in enumerate(tappe[:-1]):
+            # (16 dic 2026) anche in mezzo fra questa tappa e la dopo
+            c_dopo = tappe[k + 1][0]
             if g < oggi or (entro and g > entro) or not (c[0] or c[1]) \
-                    or distanza_km(da[0], da[1], c[0], c[1]) > BRUM_RAGGIO_KM:
+                    or not (c_dopo[0] or c_dopo[1]):
+                continue
+            vuoto, preso = brum_sul_segmento(da, c, c_dopo)
+            if vuoto > BRUM_RAGGIO_KM:
                 continue
             fine = tappe[-1][1]
             if a and (a[0] or a[1]):
-                fine = next((g2 for c2, g2 in tappe[k + 1:]
-                             if (c2[0] or c2[1]) and distanza_km(
-                                 a[0], a[1], c2[0], c2[1]) <= BRUM_RAGGIO_KM),
-                            fine)
+                fine = next((g2 for k2, (c2, g2) in enumerate(
+                    tappe[k + 1:], k + 1) if _brum_lascia_qui(
+                        a, tappe[k2 - 1][0], c2, preso if k2 == k + 1
+                        else -1.0)), fine)
             if not meglio[1] or g < meglio[1]:
                 meglio = (v["id"], g, fine)
             break
@@ -180113,6 +180240,12 @@ async def brum_stato(x_tg_init_data: str = Header(""),
             "SELECT * FROM brum_viaggi WHERE tg_id=? AND attivo=1 AND "
             "ultimo_giorno>=? ORDER BY ultimo_giorno, id",
             (user["id"], brum_oggi()))]
+        # (16 dic 2026) «✏️ Modifica»: quali hanno un pacco sopra
+        occ_t, occ_v = _brum_occupate(con, user["id"])
+        for t in tratte:
+            t["occupata"] = t["id"] in occ_t
+        for v in viaggi:
+            v["occupata"] = v["id"] in occ_v
         incarichi = []
         for s in con.execute(
                 "SELECT * FROM brum_salti WHERE driver_id=? AND (stato IN "
@@ -180448,9 +180581,12 @@ def _brum_quante_tratte(con, tg_id) -> int:
 
 def _brum_viaggio_vista(v) -> dict:
     tappe = json.loads(v["tappe"] or "[]")
-    return {"id": v["id"], "tappe": [{"comune": c, "giorno": g,
-                                      "breve": brum_giorno_breve(g)}
-                                     for c, g in tappe],
+    oggi = brum_oggi()
+    return {"id": v["id"], "d": v["d"] or "",
+            "tappe": [{"comune": c, "giorno": g,
+                       "breve": brum_giorno_breve(g),
+                       "passata": g < oggi}
+                      for c, g in tappe],
             "giorni": brum_giorni_viaggio(tappe[0][1], tappe[-1][1])
             if tappe else "",
             "misura": v["misura"], "centesimi_km": v["centesimi_km"],
@@ -180557,6 +180693,77 @@ async def brum_viaggio_sui_miei(viaggio_id: int, req: Request,
         con.close()
 
 
+# «✏️ MODIFICA» (16 dic 2026, Andrea: «manca pulsante modifica oltre che
+# togli per eventualmente poter aggiungere togliere dei comuni o
+# modificare importi e date»). Modificare e' togliere e rimettere nello
+# stesso gesto: il telefono rimanda il modulo intero, firmato di nuovo,
+# con `sostituisce` = la tratta o il viaggio di prima. LA REGOLA DEI
+# PACCHI: con un pacco sopra (proposto, accettato, garantito o in mano)
+# non si modifica. Il pacco e' stato pesato su quei comuni, quei giorni
+# e quel minimo: cambiarli sotto i piedi a chi l'ha preso, o a chi l'ha
+# proposto, vorrebbe dire una strada che non e' piu' quella promessa. Lo
+# si consegna, o lo si lascia («No grazie»), e poi si modifica.
+BRUM_STATI_SOPRA = ("proposto", "accettato", "garantito", "in_mano")
+BRUM_MODIFICA_OCCUPATA = ("Su questa strada hai un pacco: la puoi "
+                          "modificare quando l'hai consegnato, o se lo "
+                          "lasci.")
+
+
+def _brum_occupate(con, tg_id) -> tuple:
+    """({id delle tratte}, {id dei viaggi}) di `tg_id` con un pacco
+    sopra."""
+    tratte, viaggi = set(), set()
+    for r in con.execute(
+            "SELECT t.id, COALESCE(t.viaggio_id,0) AS vid FROM brum_salti s "
+            "JOIN brum_tratte t ON t.id=s.tratta_id WHERE t.tg_id=? AND "
+            "s.driver_id=? AND s.tipo='driver' AND s.stato IN "
+            f"({','.join('?' * len(BRUM_STATI_SOPRA))})",
+            (tg_id, tg_id, *BRUM_STATI_SOPRA)):
+        tratte.add(r["id"])
+        if r["vid"]:
+            viaggi.add(r["vid"])
+    return tratte, viaggi
+
+
+def brum_sostituisce(d) -> int:
+    """PURA: l'id da sostituire mandato dal telefono, 0 se non c'e' o non
+    e' un numero."""
+    try:
+        n = int(d.get("sostituisce") or 0)
+    except (TypeError, ValueError):
+        return 0
+    return n if n > 0 else 0
+
+
+def _brum_togli_per_modifica(con, tg_id, tratta_id=0, viaggio_id=0):
+    """Spegne la tratta (o il viaggio con le sue coppie) che si modifica,
+    DENTRO la transazione del gesto: se poi qualcosa va storto, non si
+    fa il commit e resta com'era. La scrittura viene prima del controllo
+    dei pacchi: da li' nessun altro scrive finche' non si chiude."""
+    adesso = int(time.time())
+    if viaggio_id:
+        cur = con.execute("UPDATE brum_viaggi SET attivo=0, aggiornato=? "
+                          "WHERE id=? AND tg_id=? AND attivo=1",
+                          (adesso, viaggio_id, tg_id))
+        if cur.rowcount != 1:
+            raise HTTPException(400, "Operazione non permessa")
+        con.execute("UPDATE brum_tratte SET attiva=0, aggiornato=? WHERE "
+                    "viaggio_id=? AND tg_id=? AND attiva=1 AND "
+                    "COALESCE(pacco_id,0)=0", (adesso, viaggio_id, tg_id))
+        occupato = viaggio_id in _brum_occupate(con, tg_id)[1]
+    else:
+        cur = con.execute("UPDATE brum_tratte SET attiva=0, aggiornato=? "
+                          "WHERE id=? AND tg_id=? AND attiva=1 AND "
+                          "COALESCE(pacco_id,0)=0 AND "
+                          "COALESCE(viaggio_id,0)=0",
+                          (adesso, tratta_id, tg_id))
+        if cur.rowcount != 1:
+            raise HTTPException(400, "Operazione non permessa")
+        occupato = tratta_id in _brum_occupate(con, tg_id)[0]
+    if occupato:
+        raise HTTPException(409, BRUM_MODIFICA_OCCUPATA)
+
+
 @app.post("/api/brum/viaggi")
 async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
                              barattolo_sessione: str = Cookie("")):
@@ -180601,6 +180808,16 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
         if not pub:
             raise HTTPException(400, "Il tuo account non può firmare "
                                      "adesso: riprova più tardi")
+        # (16 dic 2026) «✏️ Modifica»: il viaggio di prima si spegne qui,
+        # cosi' non conta nei tetti; senza commit resta acceso
+        vecchio, sui_miei = brum_sostituisce(d), 0
+        if vecchio:
+            # il «🤝 Mostralo sui miei annunci a mano» resta com'era
+            r = con.execute("SELECT COALESCE(sui_miei,0) AS s FROM "
+                            "brum_viaggi WHERE id=? AND tg_id=?",
+                            (vecchio, user["id"])).fetchone()
+            sui_miei = 1 if r and r["s"] else 0
+            _brum_togli_per_modifica(con, user["id"], viaggio_id=vecchio)
         n = _brum_quante_tratte(con, user["id"])
         if n >= int(BRUM_MAX_TRATTE):
             raise HTTPException(400, f"Hai già {n} tratte: togline una prima")
@@ -180625,8 +180842,10 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
                 brum_fisso_firmato(ev) != fisso or \
                 not brum_evento_buono(ev, pub, KIND_BRUM_TRATTA, attesi):
             raise HTTPException(400, "La firma del viaggio non torna: riprova")
-        if con.execute("SELECT 1 FROM brum_viaggi WHERE d=?",
-                       (vd,)).fetchone():
+        # il viaggio modificato tiene il suo `d`: sul relay il nuovo
+        # prende il posto del vecchio (evento sostituibile)
+        if con.execute("SELECT 1 FROM brum_viaggi WHERE d=? AND id<>?",
+                       (vd, vecchio)).fetchone():
             raise HTTPException(400, "Operazione non permessa")
         adesso = int(time.time())
         cur = con.execute(
@@ -180638,6 +180857,9 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
              tappe[-1][1], misura, cauz, cent, fisso, _brum_compatto(ev),
              adesso, adesso))
         vid = cur.lastrowid
+        if sui_miei:
+            con.execute("UPDATE brum_viaggi SET sui_miei=1 WHERE id=?",
+                        (vid,))
         coord = [coordinate_da_zona(c) for c, _ in tappe]
         for i in range(len(tappe)):
             for j in range(i + 1, len(tappe)):
@@ -180730,6 +180952,10 @@ async def brum_nuova_tratta(req: Request, x_tg_init_data: str = Header(""),
         if not pub:
             raise HTTPException(400, "Il tuo account non può firmare "
                                      "adesso: riprova più tardi")
+        # (16 dic 2026) «✏️ Modifica»: la tratta di prima si spegne qui
+        vecchia = brum_sostituisce(d)
+        if vecchia:
+            _brum_togli_per_modifica(con, user["id"], tratta_id=vecchia)
         n = _brum_quante_tratte(con, user["id"])
         if n >= int(BRUM_MAX_TRATTE):
             raise HTTPException(400, f"Hai già {n} tratte: togline una prima")

@@ -41981,6 +41981,23 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   `_brum_mancato`); «Lo porto io» da un viaggio che passa di li' tiene
   viaggio e giorni (`_brum_ritiro_sul_viaggio`, lo stesso giudice della
   piazza). `brum_viaggi` sta in CANCELLA_TOGLI e segue l'unione (spento).
+· IN MEZZO A DUE TAPPE (16 dic 2026): `brum_trova_strada` prende una
+  tratta lungo il suo PRIMO pezzo di strada e la lascia lungo l'ULTIMO
+  (`brum_sul_segmento`: distanza dal pezzo dritto, sul piano, e a che
+  punto; ai capi la haversine di sempre). Le coppie di viaggio hanno
+  `via_dopo`/`via_prima` (le tappe accanto ai capi, `brum_via`, messe da
+  `_brum_tratte_vive`); una tratta abituale e' un pezzo solo. Su un pezzo
+  solo si lascia piu' avanti di dove si e' preso, mai un passaggio lungo
+  zero; l'etichetta del Dijkstra tiene anche il punto di presa. Km e
+  minimo restano della tratta intera. `_brum_ritiro_sul_viaggio` usa la
+  stessa regola (`_brum_lascia_qui`).
+· «✏️ MODIFICA» (16 dic 2026): `brum_nuova_tratta` e `brum_nuovo_viaggio`
+  accettano `sostituisce` (`brum_sostituisce`); `_brum_togli_per_modifica`
+  spegne la vecchia DENTRO la transazione, prima dei tetti e del controllo
+  dei pacchi (`_brum_occupate`, stati BRUM_STATI_SOPRA: 409 con
+  BRUM_MODIFICA_OCCUPATA, niente commit). Il viaggio tiene il suo `d`
+  (l'unicita' del `d` esclude quello sostituito). `/api/brum/stato` da'
+  `occupata` a tratte e viaggi, `d` e `passata` per tappa ai viaggi.
 · PUNTI DI PASSAGGIO COL SI' (14 dic 2026, dalla revisione): un Punto in
   mezzo alla strada (`_brum_hub`) nasce 'proposto' come un driver, il
   titolare ha le ore di risposta per dire sì (`brum_accetta`: garantito
