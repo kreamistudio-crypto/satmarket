@@ -8089,7 +8089,10 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
             def dentro(g):
                 if g is None:
                     return ""
-                return g if fondo else (traduci_en(g, True, lingua) or g)
+                # una lettera sola non si traduce (16 dic 2026): due buchi
+                # attaccati («Lv. {} · {}{}») ne danno una al primo, e la
+                # «M» di «Maestro» diventava la «T» di martedi'
+                return g if fondo or len(g) < 2 else (traduci_en(g, True, lingua) or g)
 
             def metti(mm):
                 n = mm.group(1)

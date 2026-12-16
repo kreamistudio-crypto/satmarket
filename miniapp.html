@@ -19699,14 +19699,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'd6f59ff298';
+const LINGUA_VER = '4841d19db4';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '4712c6036c';
+const LINGUA_VER_ES = 'ef88248b59';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -29877,7 +29877,7 @@ function renderQuandoBnb(){
     </div>
     <div class="szq-testa">
       <button type="button" class="szq-freccia" onclick="szQMeseVai(-1)" ${q.mese <= 0 ? 'disabled' : ''} aria-label="Mesi prima">‹</button>
-      <div class="szq-gs">${BNB_GIORNI_SETT.map((x, i) => `<span${i >= 5 ? ' class="fs"' : ''}>${x}</span>`).join('')}</div>
+      <div class="szq-gs">${(typeof giorniCorti === 'function' ? giorniCorti(BNB_GIORNI_SETT) : BNB_GIORNI_SETT).map((x, i) => `<span${i >= 5 ? ' class="fs"' : ''}>${x}</span>`).join('')}</div>
       <button type="button" class="szq-freccia" onclick="szQMeseVai(1)" ${q.mese >= 11 ? 'disabled' : ''} aria-label="Mesi dopo">›</button>
     </div>
     ${szQMese(q.mese)}${szQMese(q.mese + 1)}
@@ -30652,7 +30652,7 @@ function barraXpMiaHTML(liv, xp, affari, scala){
   let tend = '';
   if (qui) {
     const ora = vantaggiLivello(qui);
-    tend += `<b class="cine-vt">Cosa hai adesso <small>· Lv.&nbsp;${n} ${esc(qui.nome)}</small></b>`
+    tend += `<b class="cine-vt">Cosa hai adesso <small>· Lv.&nbsp;${n} <span>${esc(qui.nome)}</span></small></b>`
       + (ora.length ? ora : ['il punto di partenza']).map(t => riga(t, true)).join('');
     if (pross) {
       const tutti = vantaggiLivello(pross), nuovi = tutti.filter(t => !ora.includes(t));
@@ -30661,7 +30661,7 @@ function barraXpMiaHTML(liv, xp, affari, scala){
       const pezzi = [];
       if (dx) pezzi.push(`${fmt(dx)} XP`);
       if (dA) pezzi.push(`${fmt(dA)} ${dA === 1 ? 'affare' : 'affari'}`);
-      tend += `<b class="cine-vt">Al Lv.&nbsp;${n + 1} ${esc(pross.nome)}${
+      tend += `<b class="cine-vt">Al Lv.&nbsp;${n + 1} <span>${esc(pross.nome)}</span>${
         pezzi.length ? ` <small>· ancora ${pezzi.join(' e ')}</small>` : ''}</b>`
         + (nuovi.length ? nuovi : tutti).map(t => riga(t, false)).join('');
     } else tend += '<b class="cine-vt">Sei al livello più alto</b>';
@@ -30695,6 +30695,18 @@ const nomeTitolo = id => (myTitoli.find(t=>t.id===id)||{}).nome || '';
    (la riga), `serieSettimanaHTML` (i sette giorni) e `SERIE_FIAMMA`. */
 const SERIE_FIAMMA = '<svg class="serie-f" viewBox="0 0 24 24" aria-hidden="true"><path class="f-fuori" d="M12.9 2.2c.5 3.2-.9 5-2.500 6.800C8.700 10.900 7 12.800 7 15.600 7 19 9.300 21.800 12.300 21.800c3.300 0 5.700-2.600 5.700-6 0-2.200-.9-3.800-1.900-5.200-.5 1.300-1.100 2-2 2.500.4-3.600-.2-7.700-1.200-10.900z"/><path class="f-cuore" d="M12.300 21.800c-1.700 0-3-1.400-3-3.200 0-1.700 1.200-2.700 2.200-4 .5-.7.800-1.400.9-2.200 1.600 1.500 2.900 3.300 2.900 5.700 0 2.100-1.300 3.700-3 3.700z"/></svg>';
 const SERIE_GIORNI_SETT = ['L', 'M', 'M', 'G', 'V', 'S', 'D'];
+/* LE INIZIALI DEI GIORNI NELLA LINGUA DI CHI LEGGE (16 dic 2026). Il
+   dizionario non le puo' fare: martedi' e mercoledi' sono tutti e due
+   «M», e in inglese sono «T» e «W»; e una «M» o una «L» sole sono anche
+   le taglie. Qui per posizione, da lunedi'; l'italiano resta la lista
+   che arriva (le tre costanti di sempre). Solo a dizionario arrivato:
+   senza, l'app e' italiana e le iniziali pure. */
+function giorniCorti(it){
+  const l = (typeof traduttoreArmato !== 'undefined' && traduttoreArmato
+             && typeof LINGUA === 'string') ? LINGUA : 'it';
+  return l === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+    : l === 'es' ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : it;
+}
 /* La busta ripulita, o null se non c'e' niente da disegnare. I numeri
    si rifanno interi QUI, una volta: i pezzi sotto li scrivono nella
    pagina, e un valore storto non deve poterci portare altro. */
@@ -30732,7 +30744,7 @@ function serieSettimanaHTML(s){
     const acceso = i < b.giorni;
     celle += `<div class="serie-g${i === 0 ? ' oggi' : (acceso ? ' ok' : '')}"><i>${
       acceso ? SERIE_FIAMMA : ''}</i>${
-      i === 0 ? 'oggi' : SERIE_GIORNI_SETT[(b.feriale - i + 7) % 7]}</div>`;
+      i === 0 ? 'oggi' : (typeof giorniCorti === 'function' ? giorniCorti(SERIE_GIORNI_SETT) : SERIE_GIORNI_SETT)[(b.feriale - i + 7) % 7]}</div>`;
   }
   return `<div class="serie-sett" role="img" aria-label="Ultimi sette giorni: ${
     Math.min(b.giorni, 7)} di fila">${celle}</div>`;
@@ -31557,7 +31569,10 @@ function traduci(testo, fondo){
       /* quel che il buco cattura si prova a tradurre a sua volta, un
          livello solo: «Casella 7: Fai il primo acquisto» e' la forma
          «Casella {}: {}» col titolo dentro, che ha la sua voce */
-      const dentro = g => (g == null) ? '' : (fondo ? g : (traduci(g, true) ?? g));
+      /* una lettera sola non si traduce (16 dic 2026): due buchi
+         attaccati («Lv. {} · {}{}») ne danno una al primo, e la «M» di
+         «Maestro» diventava la «T» di martedi' («Taestro del banco») */
+      const dentro = g => (g == null) ? '' : ((fondo || g.length < 2) ? g : (traduci(g, true) ?? g));
       return f.resa.replace(/\{(\d*)\}/g, (_, n) => dentro(m[n ? +n : ++i]));
     }
   }
@@ -31595,21 +31610,34 @@ function t(frase, valori){
   if (valori) for (const k of Object.keys(valori)) resa = resa.split('{' + k + '}').join(valori[k]);
   return resa;
 }
+/* UNA VOLTA SOLA (16 dic 2026): il traduttore scrive nel nodo, e
+   l'osservatore lo vede cambiare e lo ritraduce. Una resa che e' a sua
+   volta una chiave cambiava ancora: «Fulmine» → «Lightning» →
+   «Lightning network», la «L» di lunedi' → «M» → «T». Quel che ha
+   scritto il traduttore non si ritocca; un testo nuovo nello stesso
+   nodo si' (lo scrive l'app, non lui). */
+const T_SCRITTI = new WeakMap();
 function traduciTesto(nodo){
   const s = nodo.nodeValue;
   if (!s || !/[A-Za-zÀ-ÿ]/.test(s)) return;
+  if (T_SCRITTI.get(nodo) === s) return;
   const p = nodo.parentNode;
   if (p && (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || p.nodeName === 'TEXTAREA')) return;
   const resa = traduci(s);
   if (resa == null) return;
   const nuovo = (/^\s/.test(s) ? ' ' : '') + resa + (/\s$/.test(s) ? ' ' : '');
-  if (nuovo !== s) nodo.nodeValue = nuovo;
+  if (nuovo !== s) { T_SCRITTI.set(nodo, nuovo); nodo.nodeValue = nuovo; }
 }
 function traduciAttributo(e, nome){
   const v = e.getAttribute && e.getAttribute(nome);
   if (!v) return;
+  const scritti = T_SCRITTI.get(e);
+  if (scritti && scritti[nome] === v) return;
   const resa = traduci(v);
-  if (resa != null && resa !== v) e.setAttribute(nome, resa);
+  if (resa != null && resa !== v) {
+    T_SCRITTI.set(e, Object.assign(scritti || {}, {[nome]: resa}));
+    e.setAttribute(nome, resa);
+  }
 }
 function traduciAlbero(radice){
   if (radice.nodeType === 3) { traduciTesto(radice); return; }
@@ -53620,7 +53648,7 @@ function renderCalendarioBnb(){
       <b>${BNB_MESI[primo.getUTCMonth()]} ${primo.getUTCFullYear()}</b>
       <button type="button" class="bnb-freccia" onclick="bnbMeseVai(1)" ${c.mese >= 12 ? 'disabled' : ''} aria-label="Mese dopo">›</button>
     </div>
-    <div class="bnb-griglia">${BNB_GIORNI_SETT.map(x => `<span class="bnb-gs">${x}</span>`).join('')}${celle}</div>`;
+    <div class="bnb-griglia">${(typeof giorniCorti === 'function' ? giorniCorti(BNB_GIORNI_SETT) : BNB_GIORNI_SETT).map(x => `<span class="bnb-gs">${x}</span>`).join('')}${celle}</div>`;
   if (c.host) {
     box.innerHTML = testa + `
       <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g chiusa">1</span> chiusa <span class="bnb-g presa">1</span> prenotata</div>
@@ -61412,7 +61440,9 @@ function scalaLivelliHTML(scala, mio, xp, affari){
     }
     tessere.push(`<div class="liv-tess ${qui ? 'mia' : fatto ? 'fatta' : 'chiusa'}" data-n="${n}">`
       + `<i class="liv-filo sx"></i><i class="liv-filo dx"></i>${anello}`
-      + `<div class="liv-nome">Lv.&nbsp;${n} · ${esc(g.nome)}${qui ? '<span class="liv-qui">sei qui</span>' : ''}</div>`
+      /* il nome nel suo nodo (16 dic 2026): attaccato a «Lv. 3 · » non e'
+         una chiave, e il traduttore non lo vedeva */
+      + `<div class="liv-nome">Lv.&nbsp;${n} · <span>${esc(g.nome)}</span>${qui ? '<span class="liv-qui">sei qui</span>' : ''}</div>`
       + `<div class="liv-frase">${frase}</div></div>`);
     const v = vantaggiLivello(g);
     const aperti = n <= mio;
@@ -132540,7 +132570,7 @@ function renderPausaP2P(){
   };
   const fasce = b.fasce.map((f, i) =>
     '<div class="p2p-pausa-fascia"><div class="p2p-pausa-giorni" role="group" aria-label="Giorni in cui la fascia comincia">'
-    + P2P_GIORNI_CORTI.map((g, n) =>
+    + (typeof giorniCorti === 'function' ? giorniCorti(P2P_GIORNI_CORTI) : P2P_GIORNI_CORTI).map((g, n) =>
         '<button type="button" class="p2p-accesso-chip' + (f.g.indexOf(n) >= 0 ? ' on' : '')
         + '" aria-pressed="' + (f.g.indexOf(n) >= 0 ? 'true' : 'false') + '" aria-label="' + P2P_GIORNI_NOMI[n]
         + '" data-i="' + i + '" data-g="' + n + '" onclick="giornoPausaP2P(+this.dataset.i, +this.dataset.g)">' + g + '</button>').join('')

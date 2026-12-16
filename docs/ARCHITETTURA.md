@@ -39687,6 +39687,12 @@ mai il kind 0 di nessuno: regola ferrea 2).
   `lingua_ammessa`, Telegram «es…» → 'es'. Leve `LINGUA_SPAGNOLO` e
   `LINGUA_SPAGNOLO_SOLO_ADMIN`, accese di serie (solo moderatori).
   Numeri e date in spagnolo: `es-ES` al posto di `it-IT`.
+  (16 dic 2026, cantiere lingue-distintivi) TRE REGOLE DEL TRADUTTORE:
+  una lettera sola dentro un buco non si ritraduce (nei due gemelli);
+  quel che il traduttore ha scritto in un nodo non si ritraduce
+  (`T_SCRITTI`); le iniziali dei giorni le dà `giorniCorti()` per
+  posizione, mai il dizionario. I cataloghi `DISTINTIVI`, `TITOLI`,
+  `LIVELLI` hanno inglese e spagnolo per prova (`prove_bot_inglese`, 6).
 
 
 - IL PROFILO P2P NASCE DALLE 12 PAROLE (17 nov 2026, cantiere

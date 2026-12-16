@@ -227706,7 +227706,9 @@ def prove_bot_inglese():
     4. I GANCI: `bot_api` e `notifica` passano dal traduttore, la lingua
        si salva (pagina e Telegram), i gruppi restano in italiano.
     5. LO SPAGNOLO (16 dic 2026): lo stesso traduttore con `lingua/es.js`
-       copre le stesse frasi, e i gemelli tengono anche in spagnolo."""
+       copre le stesse frasi, e i gemelli tengono anche in spagnolo.
+    6. DISTINTIVI, TITOLI E LIVELLI (16 dic 2026): i cataloghi del server
+       hanno inglese e spagnolo, e la scala dei livelli esce tradotta."""
     print("\n[il bot in inglese]")
     import importlib.util as _iu
     import json as _js
@@ -227869,6 +227871,97 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
           ('return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"' in src,
            'return l if l in ("it", "en", "es") else ""' in src,
            '"es" if codice.startswith("es") else "en"' in src))
+
+    # --- 6. DISTINTIVI, TITOLI E LIVELLI (16 dic 2026, Andrea: «Anche i
+    # distintivi e i livelli. Possiamo tradurli»). Arrivano all'app come
+    # DATI dai cataloghi del server: la guardia della pagina non li
+    # vede, quella del server nemmeno (sono costanti, non frasi mandate).
+    # Qui i cataloghi si leggono come li legge il server, e ogni nome e
+    # descrizione dev'essere nei due dizionari. Poi la scala dei livelli
+    # e la tendina degli XP girano in node col traduttore vero, nodo per
+    # nodo come nel telefono: nessun pezzo italiano, niente «Taestro».
+    cat = {}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.Assign) and any(
+                isinstance(t, ast.Name) and t.id in ("COORTI", "COORTI_SENZA_TITOLO", "LIVELLI",
+                                                      "DISTINTIVI", "TITOLI") for t in n.targets):
+            exec(compile(ast.Module([n], []), "server.py", "exec"), cat)
+    nomi_cat = ([x for d in cat["DISTINTIVI"] for x in (d["nome"], d["descrizione"])]
+                + [x for t in cat["TITOLI"] for x in (t["nome"], t["descrizione"])]
+                + [l[3] for l in cat["LIVELLI"]])
+    prova("distintivi e livelli: ogni nome e descrizione dei distintivi, dei "
+          "titoli e dei livelli ha l'inglese e lo spagnolo", ([], []),
+          ([x for x in nomi_cat if traduci_en(x) is None],
+           [x for x in nomi_cat if traduci_es(x) is None]))
+    tit = {t["serve"][1]: t["nome"] for t in cat["TITOLI"] if t["serve"][0] == "livello"}
+    nome_liv = {l[2]: l[3] for l in cat["LIVELLI"]}
+    prova("distintivi e livelli: il titolo di un livello si chiama come il "
+          "livello, in ogni lingua («👑 Master of the stall», non due nomi)", ([], []),
+          tuple([t for k, t in tit.items()
+                 if tr(t) != t.split(" ", 1)[0] + " " + (tr(nome_liv[k]) or "")]
+                for tr in (traduci_en, traduci_es)))
+    scala = [dict(numero=i + 1, xp=l[0], affari=l[1], nome=l[3], banner_sconto=10 * i,
+                  link_negozio=i > 0, nip05=i > 0, titolo=tit.get(l[2], ""),
+                  p2p_sconto=0.5 if i > 2 else 0, regalo="")
+             for i, l in enumerate(cat["LIVELLI"])]
+    pezzi_liv = "\n".join(pezzo_js(mini, a, "\n}\n") + "\n}" for a in (
+        "function articoloPercentoP2P(", "function scontoFedeltaTestoP2P(",
+        "function fraseManca(", "function vantaggiLivello(g){", "function anelloLivelloHTML(",
+        "function sogliaLivelloTesto(", "function scalaLivelliHTML(scala, mio, xp, affari){",
+        "function barraXpMiaHTML(", "function giorniCorti("))
+    for lingua in ("en", "es"):
+        bl = r"""
+globalThis.self = globalThis;
+__TRAD__
+__DIZ__
+caricaDizionario(globalThis.BARATTOLO_LINGUE.__L__);
+traduttoreArmato = true; LINGUA = '__L__';
+__ESC__
+__PEZZI__
+const fmt = n => Number(n).toLocaleString('it-IT');
+const sc = __SC__;
+const nodi = h => h.replace(/<[^>]*>/g, '\u0000').replace(/&nbsp;/g, '\u00a0')
+  .replace(/&laquo;/g, '«').replace(/&raquo;/g, '»').replace(/&amp;/g, '&')
+  .split('\u0000').filter(x => /[A-Za-zÀ-ÿ]/.test(x));
+const giro = h => nodi(h).map(v => { const n = {nodeValue: v, parentNode: null};
+  traduciTesto(n); traduciTesto(n); return [v.trim(), n.nodeValue.trim()]; });
+const fuori = [];
+for (const [mio, xp, aff] of [[1, 0, 0], [3, 320, 7], [5, 4000, 50]]) {
+  fuori.push(...giro(scalaLivelliHTML(sc, mio, xp, aff)));
+  const liv = {numero: mio, nome: sc[mio - 1].nome, xp_prossimo: (sc[mio] || {}).xp || 0,
+               affari_prossimo: (sc[mio] || {}).affari || 0};
+  fuori.push(...giro(barraXpMiaHTML(liv, xp, aff, sc)));
+}
+const f = {nodeValue: 'Fulmine', parentNode: null}; traduciTesto(f); traduciTesto(f);
+console.log(JSON.stringify({fuori, fulmine: f.nodeValue, giorni: giorniCorti(['L', 'M', 'M', 'G', 'V', 'S', 'D']).join('')}));
+""".replace("__TRAD__", trad).replace("__L__", lingua) \
+   .replace("__DIZ__", open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read()) \
+   .replace("__ESC__", pezzo_js(mini, "const esc = s =>", "));") + "));") \
+   .replace("__PEZZI__", pezzi_liv).replace("__SC__", _js.dumps(scala, ensure_ascii=False))
+        o = _node_banco(bl)
+        if o is None:
+            salta(f"distintivi e livelli ({lingua}): la scala in node", "node non c'e' o il banco esplode")
+            continue
+        # resta italiano: il pezzo non e' cambiato e ha una parola
+        # italiana (le sigle — Lv., XP, sats — non contano)
+        italiani = sorted({a for a, b in o["fuori"]
+                           if " ".join(a.split()) == " ".join(b.split()) and any(
+            w.lower() in fs.ITALIANE or w.lower() in ("già", "ancora", "affari", "affare",
+                                                       "livello", "vantaggi", "subito")
+            for w in re.findall(r"[A-Za-zÀ-ÿ']+", a))})
+        prova(f"distintivi e livelli ({lingua}): la scala dei livelli e la "
+              f"tendina degli XP escono tutte tradotte, nodo per nodo", [], italiani)
+        prova(f"distintivi e livelli ({lingua}): il nome del livello e' un nodo "
+              f"suo e si traduce intero (mai «Taestro del banco»)", (True, [], []),
+              (any(b == {"en": "Master of the stall", "es": "Maestro del puesto"}[lingua]
+                   for _a, b in o["fuori"]),
+               [b for _a, b in o["fuori"] if "aestro" in b and b.startswith("T")],
+               [b for _a, b in o["fuori"] if "Taestro" in b or "Tercante" in b]))
+        prova(f"distintivi e livelli ({lingua}): il traduttore non ritraduce "
+              f"quel che ha scritto lui («Fulmine» resta «Lightning», non "
+              f"«Lightning network»), e le iniziali dei giorni sono per posizione",
+              {"en": ("Lightning", "MTWTFSS"), "es": ("Rayo", "LMXJVSD")}[lingua],
+              (o["fulmine"], o["giorni"]))
 
 
 def prove_swap_fornitori():
