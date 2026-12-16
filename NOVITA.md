@@ -1942,3 +1942,15 @@ frase: Chi fa il driver di ₿rum ₿rum adesso può chiedere anche un fisso per
 dove: Profilo → «🚗 ₿rum ₿rum» → «➕ Aggiungi una tratta o un viaggio» → «Fisso per ogni pacco».
 leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
 pubblico: sì
+
+## 2026-12-16 · etichetta-fibre-pezzo
+frase: Nell'etichetta degli alimenti adesso ci sono anche le fibre, e chi vende può mostrare i valori anche per pezzo: la colonna «Per pezzo (120 g)» si calcola da sola dal peso netto. Sotto la tabella c'è posto per una nota, per esempio «Prodotto artigianale: i valori sono medi stimati».
+dove: Vendi → «Alimenti e bevande» → «🏷️ Etichetta dell'alimento»; nella pagina dell'annuncio, sezione «Etichetta».
+leva: ETICHETTA_ALIMENTI
+pubblico: sì
+
+## 2026-12-16 · brum-viaggio-a-mano
+frase: Fai un viaggio con date su ₿rum ₿rum e vendi cose a mano? Accendi «🤝 Mostralo sui miei annunci a mano»: i tuoi annunci a mano dicono giorni e città del viaggio, ed escono in «Annunci lungo questa strada». Chi compra paga col deposito di garanzia e il posto lo decidete in chat.
+dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano.
+leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
+pubblico: sì

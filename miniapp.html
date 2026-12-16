@@ -13150,6 +13150,11 @@
   /* l'ultima parola del titolo e la pillola non si separano mai */
   .fine-titolo{white-space:nowrap}
   .luogo-riga{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
+  /* (16 dic 2026) il viaggio di chi vende sulla scheda a mano */
+  .viaggio-mano{margin:6px 0 14px;padding:10px 12px;border:1.5px solid var(--line);
+    border-radius:12px;font-size:13.5px;line-height:1.45}
+  .viaggio-mano b{display:block;margin-bottom:2px}
+  .viaggio-mano small{display:block;margin-top:4px;color:var(--muted)}
   /* il prezzo a sinistra e il toggle della valuta a destra, centrati
      fra loro; la riga ≈ dell'altra valuta sta FUORI, sotto */
   /* Due blocchi: i PREZZI a sinistra (che vanno a capo fra loro se
@@ -13455,6 +13460,10 @@
   .etichetta td{text-align:right;font-variant-numeric:tabular-nums}
   .etichetta tr.et-dicui th{padding-left:14px;font-weight:500}
   .etichetta tr:last-child th,.etichetta tr:last-child td{border-bottom:0}
+  /* (16 dic 2026) la seconda colonna per pezzo e la nota sotto */
+  .etichetta table.et-due td{padding-left:10px}
+  .etichetta tr.et-testa td{font-size:11px;font-weight:800;color:var(--muted)}
+  .etichetta .et-nota{margin-top:6px;font-size:12px;color:var(--muted);font-style:italic}
   .field label.cons-riga{display:flex;align-items:flex-start;gap:9px;
     margin:8px 0 0;font-size:13.5px;font-weight:700;color:var(--ink);
     text-transform:none;letter-spacing:normal;line-height:1.4;
@@ -27198,6 +27207,10 @@ function mapListing(a){
     /* (17 nov 2026) l'etichetta degli alimenti: arriva solo dalla
        scheda, e solo se c'e' (undefined = «non lo so») */
     etichetta: (typeof a.etichetta === 'object' && a.etichetta) || undefined,
+    /* (16 dic 2026) i viaggi che chi vende ha acceso sui suoi annunci a
+       mano: arrivano solo dalla scheda */
+    viaggiMano: Array.isArray(a.viaggi_mano) ? a.viaggi_mano.filter(v => v && typeof v === 'object'
+      && typeof v.giorni === 'string' && Array.isArray(v.citta)) : undefined,
     servDove:a.servizio_dove||'', durataMin:a.durata_min||0,
     /* il limite per ordine (cantiere quantita-servizi): 0 = nessuno.
        NON e' lo stock — vedi qtaMassimaAnnuncio, che lo usa al posto
@@ -41492,6 +41505,36 @@ function righeInfoSpedizione(l){
     out.push(`<li>⏳ Spedisce entro ${l.giorniSped} giorni dal pagamento</li>`);
   return out;
 }
+/* IL VIAGGIO DI CHI VENDE (16 dic 2026, caso Luca): se l'ha acceso
+   «sui miei annunci a mano», la scheda dice giorni e citta'. E' un
+   ritiro a mano come gli altri: il posto e l'ora si decidono in chat */
+const viaggiManoNote = {};   // id -> [viaggi] (la scheda li porta, la vetrina no)
+const aManoScheda = l => l.consegna === 'ritiro' || l.consegna === 'entrambe';
+function htmlViaggiMano(viaggi){
+  const v = (viaggi || []).filter(x => x.citta.length);
+  if (!v.length) return '';
+  return `<div class="viaggio-mano"><b>🗓 Lo consegna a mano lungo il suo viaggio</b>${
+    v.map(x => `<div>${esc(x.giorni)} · ${x.citta.map(c => esc(String(c))).join(', ')}</div>`).join('')}
+    <small>Luogo e ora li decidete in chat.</small></div>`;
+}
+function viaggiManoScheda(l){
+  if (!aManoScheda(l)) return '';
+  return `<div id="viaggioManoScheda">${htmlViaggiMano(l.viaggiMano || viaggiManoNote[l.id])}</div>`;
+}
+/* come l'etichetta: la vetrina non li porta, si chiedono alla scheda */
+async function caricaViaggiMano(l){
+  if (!aManoScheda(l) || DEMO) return;
+  if (l.viaggiMano !== undefined || l.id in viaggiManoNote) return;
+  try {
+    const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
+    const r = await fetch(`${API_BASE}/listings/${l.id}`, opz);
+    if (!r.ok) return;
+    viaggiManoNote[l.id] = mapListing(await r.json()).viaggiMano || [];
+    if (!currentListing || currentListing.id !== l.id) return;
+    const box = el('viaggioManoScheda');
+    if (box) box.innerHTML = htmlViaggiMano(viaggiManoNote[l.id]);
+  } catch(e) {}
+}
 function infoSpedizioneScheda(l){
   if (!l || !(spedisce(l) || l.consegna === 'ritiro' || l.consegna === 'entrambe')) return '';
   const righe = righeInfoSpedizione(l);
@@ -48796,6 +48839,7 @@ function openDetail(id){
       <div class="desc">${descrizioneHTML(l)}</div>
       ${videoDescrizioneHTML(l)}
       ${etichettaScheda(l)}
+      ${viaggiManoScheda(l)}
       ${infoSpedizioneScheda(l)}
       <div class="seller cine mini" onclick="apriNegozioDaAnnuncio()" style="cursor:pointer" title="Apri il negozio di questo venditore">
         ${voltoHTML({nome: l.seller, avatar: l.avatar, negozio: l.negozio,
@@ -49067,6 +49111,7 @@ function openDetail(id){
   navRiflette();
   caricaFamiglia(l);                  // le sorelle, se non si sanno ancora
   caricaEtichetta(l);                 // l'etichetta degli alimenti, idem
+  caricaViaggiMano(l);                // (16 dic 2026) il viaggio di chi vende, idem
   sezioneAltriOggetti(l);             // in coda, fail-open: arriva quando arriva
   cacciaNellaScheda(l);               // «Tappo è qui?», solo a caccia aperta
 }
@@ -82283,6 +82328,18 @@ const NUTRIENTI_UE = [['kj','Energia (kJ)'], ['kcal','Energia (kcal)'],
   ['grassi','Grassi'], ['saturi','di cui acidi grassi saturi'],
   ['carboidrati','Carboidrati'], ['zuccheri','di cui zuccheri'],
   ['proteine','Proteine'], ['sale','Sale']];
+/* (16 dic 2026) le fibre, facoltative: gemello di NUTRIENTI_FACOLTATIVI
+   del server. Nella tabella stanno fra gli zuccheri e le proteine, e
+   non entrano nel «completa la tabella» */
+const NUTRIENTI_FACOLTATIVI = [['fibre','Fibre']];
+const NUTRIENTI_TABELLA = (() => {
+  const t = NUTRIENTI_UE.slice();
+  t.splice(t.findIndex(([k]) => k === 'proteine'), 0, ...NUTRIENTI_FACOLTATIVI);
+  return t;
+})();
+/* (16 dic 2026) i valori anche per pezzo: il pezzo e' il peso netto,
+   portato all'unita' della base (gemello di UNITA_PER_BASE) */
+const UNITA_PER_BASE = {'100g': {g: 1, kg: 1000}, '100ml': {ml: 1, cl: 10, l: 1000}};
 const UNITA_PESO = ['g', 'kg', 'ml', 'cl', 'l'];
 const ESENZIONI_ETICHETTA = [['fresco','Frutta, verdura o prodotto non lavorato'],
   ['erbe','Spezie, erbe, sale, caffè o tè'],
@@ -82316,7 +82373,8 @@ let etichettaObbligatoria = false;
    scheda, e fino ad allora il salvataggio non la tocca) */
 const etichettaVuota = () => ({ingredienti:'', allergeni:[], peso:'', unita:'g',
                                 base:'100g', valori:{}, nonDovuta:false, esente:'',
-                                origine:'', conservazione:'', lotto:'', scadenza:''});
+                                origine:'', conservazione:'', lotto:'', scadenza:'',
+                                perPezzo:false, notaValori:''});
 /* (18 nov 2026) gli altri campi facoltativi, gemelli di CAMPI_ETICHETTA
    del server: [chiave, nome, tetto, esempio] (la scadenza e' a parte) */
 const CAMPI_ETICHETTA = [['origine', 'Origine', 120, 'Es. Italia, Sicilia'],
@@ -82334,8 +82392,10 @@ function etichettaDaScheda(e){
   v.peso = e.peso ? String(e.peso) : '';
   v.unita = UNITA_PESO.includes(e.unita) ? e.unita : 'g';
   v.base = e.base === '100ml' ? '100ml' : '100g';
-  for (const [k] of NUTRIENTI_UE)
+  for (const [k] of NUTRIENTI_TABELLA)
     if (e.valori && e.valori[k] != null) v.valori[k] = String(e.valori[k]);
+  v.perPezzo = e.per_pezzo === true;
+  v.notaValori = String(e.nota_valori || '');
   /* il motivo dell'esenzione torna solo se la tabella non c'e' */
   if (!e.valori && ESENZIONI_ETICHETTA.some(([k]) => k === e.esente)) {
     v.nonDovuta = true; v.esente = e.esente;
@@ -82415,10 +82475,18 @@ function renderEtichettaForm(){
         ['100g', '100ml'].map(b => `<button type="button" role="radio" class="chip${e.base===b ? ' active' : ''}"
           aria-checked="${e.base===b}" onclick="scegliBaseEtichetta('${b}')">${b === '100g' ? '100 g' : '100 ml'}</button>`).join('')}</span></div>
     ${e.nonDovuta ? '' : `<div class="et-griglia">
-      ${NUTRIENTI_UE.map(([k, n]) => num(k, n + (k === 'kj' || k === 'kcal' ? '' : ' (g)'),
+      ${NUTRIENTI_TABELLA.map(([k, n]) => num(k, n + (k === 'kj' || k === 'kcal' ? '' : k === 'fibre' ? ' (g, facoltative)' : ' (g)'),
                                          k === 'saturi' || k === 'zuccheri')).join('')}
     </div>
-    <div class="dom-hint">${obb ? 'Compila tutta la tabella.' : 'Compila tutta la tabella o lasciala vuota.'} L'energia basta in kJ o in kcal: l'altra si calcola da sola.</div>`}
+    <div class="dom-hint">${obb ? 'Compila tutta la tabella.' : 'Compila tutta la tabella o lasciala vuota.'} L'energia basta in kJ o in kcal: l'altra si calcola da sola.</div>
+    <div class="et-chips">
+      <button type="button" class="chip${e.perPezzo ? ' active' : ''}" aria-pressed="${e.perPezzo}"
+        onclick="scegliPerPezzo()">Mostra anche i valori per pezzo</button></div>
+    ${e.perPezzo ? '<div class="dom-hint">Il pezzo è il peso netto scritto sopra: la colonna si calcola da sola.</div>' : ''}
+    <div class="et-sez">Nota sotto la tabella</div>
+    <input id="etNotaValori" type="text" maxlength="200"
+      placeholder="Es. Prodotto artigianale: i valori sono medi stimati"
+      aria-label="Nota sotto la tabella" value="${esc(e.notaValori)}" oninput="etichettaSell.notaValori=this.value">`}
     <div class="et-chips" id="etNonDovuta">
       <button type="button" class="chip${e.nonDovuta ? ' active' : ''}" aria-pressed="${e.nonDovuta}"
         onclick="scegliNonDovuta()">Non dovuta per legge</button></div>
@@ -82433,6 +82501,12 @@ function renderEtichettaForm(){
 function scegliNonDovuta(){
   haptic();
   etichettaSell.nonDovuta = !etichettaSell.nonDovuta;
+  renderEtichettaForm();
+}
+/* (16 dic 2026) «Mostra anche i valori per pezzo» */
+function scegliPerPezzo(){
+  haptic();
+  etichettaSell.perPezzo = !etichettaSell.perPezzo;
   renderEtichettaForm();
 }
 function scegliEsenzione(k){
@@ -82494,8 +82568,13 @@ function etichettaPayload(){
     scadenza: String(e.scadenza || '').trim(),
     peso: String(e.peso).trim(), unita: e.unita, base: e.base,
     valori: e.nonDovuta ? {}
-      : Object.fromEntries(NUTRIENTI_UE.map(([k]) => [k, String(e.valori[k] || '').trim()])
+      : Object.fromEntries(NUTRIENTI_TABELLA.map(([k]) => [k, String(e.valori[k] || '').trim()])
                                 .filter(([, v]) => v !== ''))};
+  /* (16 dic 2026) valori per pezzo e nota: solo con la tabella */
+  if (!e.nonDovuta) {
+    if (e.perPezzo) et.per_pezzo = true;
+    et.nota_valori = String(e.notaValori || '').trim();
+  }
   /* (18 nov 2026) «non dovuta»: niente valori, solo il motivo */
   if (e.nonDovuta && e.esente) et.esente = e.esente;
   return {etichetta: et};
@@ -82524,14 +82603,24 @@ function htmlEtichetta(e){
     pezzi.push(`<div class="et-t">Scadenza</div><div class="et-testo">${esc(e.scadenza.split('-').reverse().join('/'))}</div>`);
   const v = e.valori;
   if (v && typeof v === 'object' && v.kcal != null) {
-    const riga = (k, n, dicui) => `<tr${dicui ? ' class="et-dicui"' : ''}><th>${n}</th><td>${numIt(v[k])} g</td></tr>`;
-    pezzi.push(`<div class="et-t">Valori nutrizionali medi per ${e.base === '100ml' ? '100 ml' : '100 g'}</div>
-      <table><tbody>
-        <tr><th>Energia</th><td>${numIt(v.kj)} kJ / ${numIt(v.kcal)} kcal</td></tr>
+    const base = e.base === '100ml' ? '100 ml' : '100 g';
+    /* (16 dic 2026) la colonna per pezzo: il peso netto nell'unita'
+       della base diviso 100; i grammi a un decimale, l'energia intera */
+    const molt = (UNITA_PER_BASE[e.base === '100ml' ? '100ml' : '100g'] || {})[e.unita];
+    const fatt = e.per_pezzo === true && molt && Number(e.peso) > 0
+      ? Number(e.peso) * molt / 100 : 0;
+    const pz = (n, dec) => numIt(Math.round(Number(n) * fatt * (dec ? 10 : 1)) / (dec ? 10 : 1));
+    const riga = (k, n, dicui) => v[k] == null ? '' : `<tr${dicui ? ' class="et-dicui"' : ''}><th>${n}</th><td>${numIt(v[k])} g</td>${
+      fatt ? `<td>${pz(v[k], true)} g</td>` : ''}</tr>`;
+    pezzi.push(`<div class="et-t">Valori nutrizionali medi${fatt ? '' : ' per ' + base}</div>
+      <table class="${fatt ? 'et-due' : ''}"><tbody>
+        ${fatt ? `<tr class="et-testa"><th></th><td>Per ${base}</td><td>Per pezzo (${numIt(e.peso)} ${esc(e.unita)})</td></tr>` : ''}
+        <tr><th>Energia</th><td>${numIt(v.kj)} kJ / ${numIt(v.kcal)} kcal</td>${
+          fatt ? `<td>${pz(v.kj)} kJ / ${pz(v.kcal)} kcal</td>` : ''}</tr>
         ${riga('grassi', 'Grassi')}${riga('saturi', 'di cui acidi grassi saturi', true)}
         ${riga('carboidrati', 'Carboidrati')}${riga('zuccheri', 'di cui zuccheri', true)}
-        ${riga('proteine', 'Proteine')}${riga('sale', 'Sale')}
-      </tbody></table>`);
+        ${riga('fibre', 'Fibre')}${riga('proteine', 'Proteine')}${riga('sale', 'Sale')}
+      </tbody></table>${e.nota_valori ? `<div class="et-nota">${esc(e.nota_valori)}</div>` : ''}`);
   } else {
     /* (18 nov 2026) la tabella che la legge non chiede: si dice perche' */
     const motivo = Object.fromEntries(ESENZIONI_ETICHETTA)[e.esente];
@@ -154814,6 +154903,9 @@ function brumDisegna(){
       <b>🗓 ${v.tappe.map(t => esc(brumCitta(t.comune))).join(' → ')} · ${esc(v.giorni)}</b>
       <div class="brum-chips">${v.tappe.map(t => `<span>${esc(brumCitta(t.comune))} ${esc(t.breve)}</span>`).join('')}</div>
       <p class="hint">Finisce da solo il giorno dopo l'ultima tappa</p>
+      <div class="brum-chips"><button type="button" class="chip${v.sui_miei ? ' active' : ''}" aria-pressed="${!!v.sui_miei}"
+        onclick="brumSuiMiei(${v.id}, ${!v.sui_miei}, this)">🤝 Mostralo sui miei annunci a mano</button></div>
+      <p class="hint">Chi guarda i tuoi annunci a mano vede giorni e città del viaggio, e li trova in «Annunci lungo questa strada». Luogo e ora li decidete in chat.</p>
       <button type="button" class="btn piano" onclick="brumTogliViaggio(${v.id}, this)">🗑 Togli il viaggio</button></div>`;
   const g = st.guida || {ok: true};
   if (!g.ok)
@@ -155000,6 +155092,11 @@ function brumAggiungiViaggio(btn){
       tappe: scritte, evento: ev, misura: el('brumMisura').value, centesimi_km: cent, fisso_cent: fisso,
       cauzione_max_sats: parseInt(el('brumCauz').value.replace(/\D/g, ''), 10) || 0});
   }, async () => { toast('🗓 Viaggio pubblicato'); await renderBrum(); });
+}
+
+/* (16 dic 2026) «🤝 Mostralo sui miei annunci a mano», spento di serie */
+function brumSuiMiei(id, si, btn){
+  brumGesto(btn, () => brumApi(`/brum/viaggi/${id}/annunci`, {si}), renderBrum);
 }
 
 function brumTogliViaggio(id, btn){

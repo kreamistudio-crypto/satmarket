@@ -38940,6 +38940,14 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   «Non dovuta per legge» (`scegliNonDovuta`, `scegliEsenzione`) nasconde
   la griglia; `etichettaMancante` ferma il tocco in `publish` prima del
   bivio pubblica/modifica; la scheda dice «Non dovuti per legge: …».
+  FIBRE, PEZZO, NOTA (16 dic 2026, Luca): `NUTRIENTI_FACOLTATIVI`
+  (fibre: fuori dal «completa la tabella», dentro la somma dei 100 g;
+  gemello client, e `NUTRIENTI_TABELLA` le mette prima delle proteine),
+  `per_pezzo` (True solo con un peso nell'unità della base,
+  `UNITA_PER_BASE`, sennò 400; la colonna la calcola `htmlEtichetta`
+  dal peso netto, energia intera e grammi a un decimale) e
+  `CAMPI_ETICHETTA_TABELLA` (`nota_valori`, stesse regole dei campi,
+  scritta in piccolo sotto la tabella).
 - LA FOTOGRAFIA DELL'ANNUNCIO ALL'ACQUISTO (18 nov 2026, cantiere
   fotografia-annuncio). Tabella `ordine_fotografie(ordine_id,
   annuncio_id, dati, creato)`, chiave (ordine, annuncio): `dati` è il
@@ -41951,6 +41959,20 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   Client: schede «📍 Punti | 🛣 Strade» in `renderMappaMerc`
   (`mercMappaModo`, di serie Punti), `htmlStradeMerc` +
   `disegnaStradeMerc`, la macchinina in `giraAutoBrum`/`puntoAutoBrum`.
+· IL VIAGGIO SUGLI ANNUNCI A MANO (16 dic 2026, caso Luca; CANTIERI,
+  «Il Vegembert di Luca»): `brum_viaggi.sui_miei` (spento di serie),
+  `POST /api/brum/viaggi/{id}/annunci {si}` (solo il suo, solo acceso).
+  `brum_viaggi_a_mano` → `viaggi_mano` in /api/listings/{id} (sempre,
+  anche [], per gli annunci ritiro/entrambe e col cancello
+  `brum_ammesso`): giorni e CITTA' dalla prossima tappa, mai indirizzi,
+  al più `BRUM_VIAGGI_SULLA_SCHEDA`. `brum_venditori_della_strada`:
+  la `strada` di /api/listings prende ANCHE gli annunci a mano di chi
+  ha acceso un viaggio con le stesse citta' (insieme dei nomi della
+  mappa); `brum_strade` li conta (senza doppioni con quelli da
+  spedire). L'ordine resta un ritiro a mano: ₿rum ₿rum non porta i
+  pacchi di chi vende (`esclusi` in `brum_strada`). Client:
+  `viaggiManoScheda`/`caricaViaggiMano` (cache `viaggiManoNote`) sopra
+  «Info di spedizione», il tasto `brumSuiMiei` sotto il viaggio.
 
 IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin; tappa 1 di 3:
 dopo vengono $₿aratto nella cassa di Woo e l'API documentata). Quando un

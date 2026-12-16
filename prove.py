@@ -189392,6 +189392,16 @@ fuori.push(htmlEtichetta({esente: 'inventato'}));
 fuori.push(htmlEtichetta({origine: '<b>Italia</b>', conservazione: 'In frigo',
   lotto: 'L24', scadenza: '2027-12-31'}));
 fuori.push(htmlEtichetta({scadenza: '31/12/2027'}));
+// (16 dic 2026, Luca) fibre, valori per pezzo e la nota sotto
+const vegembert = {peso: 120, unita: 'g', base: '100g', per_pezzo: true,
+  nota_valori: 'Valori <i>medi</i> stimati',
+  valori: {kj: 1300, kcal: 311, grassi: 26, saturi: 4.4, carboidrati: 9.5,
+           zuccheri: 2.1, fibre: 3.2, proteine: 9.8, sale: 1.1}};
+fuori.push(htmlEtichetta(vegembert));
+fuori.push(htmlEtichetta({...vegembert, unita: 'ml'}));
+fuori.push(htmlEtichetta({...vegembert, per_pezzo: false, nota_valori: '',
+  valori: {...vegembert.valori, fibre: undefined}}));
+fuori.push(htmlEtichetta({...vegembert, unita: 'kg', peso: 0.25}));
 console.log(JSON.stringify(fuori));
 """
     f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False,
@@ -189403,7 +189413,7 @@ console.log(JSON.stringify(fuori));
     os.unlink(f.name)
     try:
         (h, vuota1, vuota2, k1, k2, k3, hes, hign, hcampi,
-         hdata) = _js.loads(r.stdout.strip())
+         hdata, hpz, hpz_ml, hsenza, hkg) = _js.loads(r.stdout.strip())
     except Exception:
         prova("4) il programma della resa gira", "", r.stderr[-300:])
         return
@@ -189436,6 +189446,36 @@ console.log(JSON.stringify(fuori));
     cli_c = re.findall(r"\['(\w+)', '", m.group(1)) if m else []
     prova("...e i campi sono gemelli nei due lati", (3, True),
           (len(srv_c), srv_c == cli_c))
+    # (16 dic 2026, Luca di «Un tempo per te») fibre, pezzo, nota
+    prova("4b) le fibre stanno fra gli zuccheri e le proteine", True,
+          bool(re.search(r"zuccheri.*?<th>Fibre</th><td>3,2 g</td>.*?"
+                         r"<th>Proteine</th>", hpz, re.S)))
+    prova("...la colonna per pezzo dal peso netto: 120 g = 1,2 × i "
+          "valori, energia intera, grammi a un decimale",
+          [True, True, True, True],
+          ["Per pezzo (120 g)" in hpz, "1560 kJ / 373 kcal" in hpz,
+           "<td>31,2 g</td>" in hpz, "<td>3,8 g</td>" in hpz])
+    prova("...la nota sotto la tabella, scappata", [True, False],
+          ["Valori &lt;i&gt;medi&lt;/i&gt; stimati" in hpz, "<i>" in hpz])
+    prova("...un peso in un'unita' che non e' quella della base: niente "
+          "colonna, mai un conto sbagliato", [False, True],
+          ["Per pezzo" in hpz_ml, "per 100 g" in hpz_ml])
+    prova("...senza la spunta e senza fibre la tabella di sempre",
+          [False, False, True], ["Per pezzo" in hsenza, "Fibre" in hsenza,
+                                 "per 100 g" in hsenza])
+    prova("...i kg si portano ai grammi (0,25 kg = 250 g)", True,
+          "650 g" not in hkg and "<td>65 g</td>" in hkg)
+    m = re.search(r"NUTRIENTI_FACOLTATIVI = \((.*?)\)\n", src, re.S)
+    srv_f = re.findall(r'\("(\w+)", \d+\)', m.group(1)) if m else []
+    m = re.search(r"const NUTRIENTI_FACOLTATIVI = \[(.*?)\];", mini, re.S)
+    cli_f = re.findall(r"\['(\w+)',", m.group(1)) if m else []
+    prova("...le fibre facoltative sono gemelle nei due lati",
+          (["fibre"], True), (srv_f, srv_f == cli_f))
+    prova("...le unita' per base sono gemelle", [True, True],
+          ['UNITA_PER_BASE = {"100g": {"g": 1, "kg": 1000},\n'
+           '                  "100ml": {"ml": 1, "cl": 10, "l": 1000}}' in src,
+           "const UNITA_PER_BASE = {'100g': {g: 1, kg: 1000}, "
+           "'100ml': {ml: 1, cl: 10, l: 1000}};" in mini])
 
     # --- 5) IL CONTROLLO DEL FORM, fatto girare (18 nov 2026) --------------
     corpo = "\n".join([

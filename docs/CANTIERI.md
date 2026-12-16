@@ -103008,3 +103008,35 @@ del miniapp, prima e dopo (riga rossa sul titolo e targa sotto il prezzo riprodo
 `prove_quaderno_e_targa` (sentinelle sul CSS) con controprova (targa in basso e rosso di traverso:
 2 rosse). Da guardare: Georgia vera sull'iPhone (qui il ripiego serif; l'allineamento regge perché
 l'altezza di riga è fissa).
+
+## Il Vegembert di Luca: il viaggio sugli annunci a mano, fibre e valori per pezzo (16 dic 2026, cantiere vegembert-tratte)
+Luca di «Un tempo per te» torna da Spagna e Francia il 22 dicembre col suo Vegembert fresco (annuncio
+3559, a mano) e non riusciva a farlo «comprare con la tratta del 22». COSA SI È TROVATO: il negozio era
+in ferie fino al 21 (la scheda pubblica diceva OutOfStock + availabilityStarts), quindi oggi solo
+«📌 Mettimelo da parte»; e ₿rum ₿rum non c'entrava mai, per scelta: porta solo ordini a spedizione e
+`brum_strada` esclude chi vende e chi compra dalla strada. L'«a mano» invece si compra già da ovunque.
+DECISO (Andrea, 16 dic 17:03-17:11 Roma, piano e testi approvati in anticipo, «fallo come reputi sia
+meglio»): il viaggio si MOSTRA sugli annunci a mano di chi lo fa, il pagamento resta quello dell'«a
+mano» in garanzia. Scartato farne un ordine ₿rum con chi vende come driver: spedizione e cauzione
+pagate a se stesso, e il passaggio di mano a due firme senza un secondo. Il tasto «🤝 Mostralo sui
+miei annunci a mano» sta sul VIAGGIO ed è SPENTO di serie: lega il nome di chi vende ai giorni in cui
+è fuori casa, e la mappa delle strade fin qui non diceva mai chi guida. Solo i viaggi con date, non le
+tratte abituali (Luca ha un viaggio; le abituali si aggiungono se servono). La strada della mappa
+riconosce il viaggio dall'INSIEME delle città (i nomi che la mappa stessa manda), così nessun id esce.
+ETICHETTA: fibre facoltative (art. 30 par. 2, fra zuccheri e proteine, contate nella somma dei 100 g);
+«Mostra anche i valori per pezzo» = il peso netto è il pezzo, la colonna la calcola la scheda (400 se il
+peso non è nell'unità della base: una colonna sbagliata su un alimento è peggio di nessuna); «Nota sotto
+la tabella», una riga facoltativa per «valori medi stimati». Scartata una casella con una frase fissa:
+la frase di Luca parla di stagionatura, che non vale per tutti.
+PROVATO: `prove_etichetta_alimenti` 40/0 (resa con fibre, colonna per pezzo 120 g e 0,25 kg, nota
+scappata, gemelli), controprova (fattore senza unità e riga fibre tolta) 3 rosse;
+`collaudo_etichetta_alimenti` 63/0, controprova (somma senza fibre, unità non controllata) 2 rosse;
+`collaudo_brum_brum` 332/0 con la sezione nuova `viaggio_a_mano` (spento/acceso, solo il suo, scheda
+a mano sì e a spedizione no, conto e lista della strada, un'altra strada no, ₿rum chiuso, tolto);
+controprova (filtro sui_miei, lista e padrone tolti) 4 rosse. CURATA una prova ballerina del collaudo:
+«al «perso» la cauzione non si muove da sola» contava le righe per ORARIO (`creato>=adesso`) e una
+cauzione resa a 304 da una scena precedente nello stesso secondo la faceva rossa (2 giri su 6 su
+questo albero, 0 su 4 su develop: dipende dalla velocità del giro). Ora conta per numero di riga
+(`id>` l'ultima prima della scena): 5 giri su 5 verdi. Solo la prova, niente codice dell'app.
+NON PROVATO dal vivo né in Chromium: la resa della scheda e del tasto nel telefono. Da guardare: Luca
+accende il tasto sul viaggio del 22 e la scheda del 3559 lo dice.

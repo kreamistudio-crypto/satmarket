@@ -858,6 +858,11 @@ def ronda():
     oid = nuovo_ordine()
     con = SRV.db()
     adesso = int(time.time())
+    # (16 dic 2026) le righe di prima stanno fuori dal conto qui sotto per
+    # NUMERO, non per orologio: una cauzione resa a 304 da una scena
+    # precedente nello STESSO secondo la contava (rossa una volta su tre)
+    ultima_rimborso = con.execute(
+        "SELECT COALESCE(MAX(id),0) FROM rimborsi_asta").fetchone()[0]
     con.execute("UPDATE ordini SET stato='shipped' WHERE id=?", (oid,))
     con.execute("INSERT INTO brum_pacchi(ordine_id, codice, venditore_id, "
                 "compratore_id, da_comune, a_comune, premio_sats, valore_sats, "
@@ -896,7 +901,7 @@ def ronda():
     prova("al «perso» la cauzione non si muove da sola", 0, riga(
         "SELECT COUNT(*) AS n FROM rimborsi_asta WHERE motivo IN "
         "('brum_cauzione_persa','brum_cauzione') AND importo_sats=100000 "
-        "AND tg_id IN (222, 304) AND creato>=?", adesso)["n"])
+        "AND tg_id IN (222, 304) AND id>?", ultima_rimborso)["n"])
     asyncio.run(SRV._rimborsa_compratore(oid))
     prova("i moderatori rimborsano chi compra: la cauzione va a chi vende",
           (222, 100000), tuple(riga(
@@ -2489,6 +2494,87 @@ def strade_mappa():
                 "Venezia", "Treviso", "Udine", "Trieste", "Bologna"])))))
 
 
+def viaggio_a_mano():
+    """Il viaggio sugli annunci a mano di chi lo fa (16 dic 2026, Luca)"""
+    _nuovo_driver(325, "Luca")
+    _nuovo_driver(326, "Altro")
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(325, [
+        ("Trento", _giorno(6)), ("Verona", _giorno(6)),
+        ("Milano", _giorno(7))]))["viaggio"]
+    prova("il viaggio nasce SPENTO sugli annunci a mano", False,
+          v["sui_miei"])
+    con = SRV.db()
+    ids = {}
+    for consegna in ("ritiro", "spedizione", "entrambe"):
+        lat, lon = SRV._punto_del_comune("Dro (TN)")
+        cur = con.execute(
+            "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+            "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+            "spedizione_sats,lat,lon) VALUES(325,'Vegembert','desc',17900,"
+            "'Alimenti e bevande','Dro (TN)','attivo',?,?,1,'sats','nuovo',"
+            "0,?,?)", (int(time.time()), consegna, lat, lon))
+        ids[consegna] = cur.lastrowid
+    con.commit()
+    con.close()
+
+    def scheda(aid):
+        return SRV.un_annuncio(aid, "", "")
+
+    def strada_sua():
+        r = esegui(SRV.brum_strade_mappa, "", "")
+        return next(x for x in r["viaggi"]
+                    if x["tappe"][0][2].startswith("Trento"))
+
+    def lista(strada):
+        r = asyncio.run(SRV.lista_annunci(
+            strada=strada, x_tg_init_data="", barattolo_sessione=""))
+        return {x["id"] for x in (r if isinstance(r, list)
+                                  else r["annunci"])}
+    nomi = "|".join(t[2] for t in strada_sua()["tappe"])
+    prova("spento: la scheda a mano non dice niente, la strada non li "
+          "conta né li elenca", ([], 0, set()),
+          (scheda(ids["ritiro"]).get("viaggi_mano"),
+           strada_sua()["annunci"], lista(nomi) & set(ids.values())))
+    come(326)
+    prova("solo chi fa il viaggio lo accende", 400,
+          rifiuto(SRV.brum_viaggio_sui_miei, v["id"], None,
+                  corpo={"si": True})[0])
+    come(325)
+    prova("...lui sì", True, esegui(SRV.brum_viaggio_sui_miei, v["id"],
+                                    None, corpo={"si": True})["sui_miei"])
+    prova("...e la sua pagina lo dice", True, next(
+        x for x in esegui(SRV.brum_stato, "", "")["viaggi"]
+        if x["id"] == v["id"])["sui_miei"])
+    atteso = [{"giorni": SRV.brum_giorni_viaggio(_giorno(6), _giorno(7)),
+               "citta": ["Trento", "Verona", "Milano"]}]
+    prova("acceso: le schede a mano dicono giorni e città, mai un "
+          "indirizzo", (atteso, atteso),
+          (scheda(ids["ritiro"]).get("viaggi_mano"),
+           scheda(ids["entrambe"]).get("viaggi_mano")))
+    prova("...quella solo a spedizione no", False,
+          "viaggi_mano" in scheda(ids["spedizione"]))
+    prova("...la strada conta i due a mano (quello a spedizione sta a Dro, "
+          "fuori dalle sue città)", 2, strada_sua()["annunci"])
+    prova("...e «Annunci lungo questa strada» li elenca",
+          {ids["ritiro"], ids["entrambe"]}, lista(nomi) & set(ids.values()))
+    prova("...un'altra strada no", set(),
+          lista("Trento (TN)|Verona (VR)") & set(ids.values()))
+    SRV.BRUM_BRUM_SOLO_ADMIN = True
+    prova("₿rum chiuso: la scheda non lo dice", False,
+          "viaggi_mano" in scheda(ids["ritiro"]))
+    SRV.BRUM_BRUM_SOLO_ADMIN = False
+    esegui(SRV.brum_viaggio_sui_miei, v["id"], None, corpo={"si": False})
+    prova("rispento: sparisce", ([], 0),
+          (scheda(ids["ritiro"]).get("viaggi_mano"),
+           strada_sua()["annunci"]))
+    esegui(SRV.brum_viaggio_sui_miei, v["id"], None, corpo={"si": True})
+    esegui(SRV.brum_togli_viaggio, v["id"], None)
+    prova("un viaggio tolto non si mostra più, e non si riaccende",
+          ([], 400), (scheda(ids["ritiro"]).get("viaggi_mano"),
+                      rifiuto(SRV.brum_viaggio_sui_miei, v["id"], None,
+                              corpo={"si": True})[0]))
+
+
 def fisso_a_pacco():
     """Il fisso a pacco di Luca (15 dic 2026)"""
     # il minimo: fisso + km × cent/km, coi tre modi
@@ -2561,7 +2647,7 @@ def main():
     for f in (puri, cancello, chiavi, livello, tratte, strada_e_cauzioni, il_no,
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
-              viaggio_lungo, strade_mappa,
+              viaggio_lungo, strade_mappa, viaggio_a_mano,
               fisso_a_pacco):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")

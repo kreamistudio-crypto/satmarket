@@ -9857,6 +9857,14 @@ def _brum_prepara(con):
                     "INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # (16 dic 2026) «sui miei annunci a mano»: il viaggio si mostra
+    # anche sugli annunci a mano di chi guida. Spento di serie: legare il
+    # proprio nome a quando si e' fuori casa lo sceglie solo lui
+    try:
+        con.execute("ALTER TABLE brum_viaggi ADD COLUMN sui_miei "
+                    "INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     con.commit()
 
 
@@ -42815,12 +42823,30 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # portare. Come il comune, per PUNTO; nessuna citta' riconosciuta
         # = vetrina vuota, mai un 400. La mappa dei pallini non cambia.
         punti = brum_punti_strada(strada)
-        if punti:
-            dove += (" AND a.consegna IN ('spedizione','entrambe') AND ("
-                     + " OR ".join(["(a.lat=? AND a.lon=?)"] * len(punti))
-                     + ")")
-            for p in punti:
-                par += [p[0], p[1]]
+        # (16 dic 2026) piu' gli annunci a mano di chi fa quel viaggio e
+        # l'ha acceso «sui miei annunci a mano»: li porta lui
+        con_v = _brum_db()
+        try:
+            chi = brum_venditori_della_strada(
+                con_v, [n.strip() for n in
+                        strada[:2000].split("|")[:BRUM_VIAGGIO_TAPPE]],
+                brum_oggi())
+        finally:
+            con_v.close()
+        if punti or chi:
+            pezzi = []
+            if punti:
+                pezzi.append("(a.consegna IN ('spedizione','entrambe') AND ("
+                             + " OR ".join(["(a.lat=? AND a.lon=?)"]
+                                           * len(punti)) + "))")
+                for p in punti:
+                    par += [p[0], p[1]]
+            if chi:
+                pezzi.append("(a.consegna IN ('ritiro','entrambe') AND "
+                             "a.venditore_id IN ("
+                             + ",".join("?" * len(chi)) + "))")
+                par += chi
+            dove += " AND (" + " OR ".join(pezzi) + ")"
         else:
             dove += " AND 0"
     con = db()
@@ -43990,6 +44016,21 @@ def un_annuncio(annuncio_id: int, x_tg_init_data: str = Header(""),
         riga["etichetta"] = etichetta
     if riga.get("famiglia"):
         riga["famiglia_varianti"] = sorelle
+    # (16 dic 2026) il viaggio di chi vende, se l'ha acceso sui suoi
+    # annunci a mano: stesso cancello della mappa delle strade
+    if riga.get("consegna") in ("ritiro", "entrambe") \
+            and brum_ammesso(user["id"] if user else 0):
+        con = _brum_db()
+        try:
+            v_id = con.execute("SELECT venditore_id FROM annunci WHERE id=?",
+                               (annuncio_id,)).fetchone()
+            viaggi = brum_viaggi_a_mano(con, v_id[0], brum_oggi()) \
+                if v_id else []
+        finally:
+            con.close()
+        # sempre, anche vuota: la scheda la distingue dal «non lo so»
+        # della vetrina, e non richiede
+        riga["viaggi_mano"] = viaggi
     if not user or (user["id"] != riga.get("venditore_id")
                     and not e_admin(user["id"])):
         riga.pop("visualizzazioni", None)
@@ -56024,6 +56065,11 @@ ALLERGENI_UE = ("glutine", "crostacei", "uova", "pesce", "arachidi",
 NUTRIENTI_UE = (("kj", 3800), ("kcal", 900), ("grassi", 100),
                 ("saturi", 100), ("carboidrati", 100), ("zuccheri", 100),
                 ("proteine", 100), ("sale", 100))
+# LE FIBRE (16 dic 2026, richiesta di Luca di «Un tempo per te»): la
+# legge le lascia facoltative (art. 30, par. 2) e nella tabella stanno
+# fra i carboidrati e le proteine. Non entrano nel «completa la
+# tabella»: chi non le scrive non sbaglia. Gemello in miniapp.html.
+NUTRIENTI_FACOLTATIVI = (("fibre", 100),)
 # per 100 ml i grammi possono passare i 100 (un miele liquido pesa 140 g
 # a decilitro): il tetto si allarga e la somma non si controlla
 TETTO_NUTRIENTE_ML = 150
@@ -56041,6 +56087,18 @@ CAMPI_ETICHETTA = (("origine", "origine", 120),
                    ("conservazione", "conservazione", 300),
                    ("lotto", "lotto", 40))
 _RE_DATA_ETICHETTA = re.compile(r"\d{4}-\d{2}-\d{2}")
+# LA NOTA SOTTO LA TABELLA (16 dic 2026, Luca: «trattandosi di un
+# prodotto artigianale... i valori per 100 g sono valori medi
+# stimati»): una riga facoltativa, stesse regole dei campi qui sopra,
+# che la scheda scrive in piccolo SOTTO i valori e non in mezzo agli
+# altri campi. Tenuta a parte perche' i gemelli qui sopra sono tre.
+CAMPI_ETICHETTA_TABELLA = (("nota_valori", "nota sotto la tabella", 200),)
+# I VALORI ANCHE PER PEZZO (16 dic 2026, stessa richiesta: «la formina
+# da 120 g oltre allo standard 100 g»): il pezzo E' il peso netto, la
+# colonna la calcola la scheda. Servono grammi per i 100 g e millilitri
+# per i 100 ml: qui il fattore che porta l'unita' alla base.
+UNITA_PER_BASE = {"100g": {"g": 1, "kg": 1000},
+                  "100ml": {"ml": 1, "cl": 10, "l": 1000}}
 _RE_LINK_ETICHETTA = re.compile(r"https?://|www\.|\bt\.me/|@\w{3,}", re.I)
 
 
@@ -56064,7 +56122,8 @@ def _numero_etichetta(v, nome: str, tetto: float):
 NOMI_NUTRIENTI = {"kj": "energia (kJ)", "kcal": "energia (kcal)",
                   "grassi": "grassi", "saturi": "di cui saturi",
                   "carboidrati": "carboidrati", "zuccheri": "di cui zuccheri",
-                  "proteine": "proteine", "sale": "sale"}
+                  "proteine": "proteine", "sale": "sale",
+                  "fibre": "fibre"}
 
 
 def etichetta_da_payload(d: dict, categoria: str,
@@ -56120,7 +56179,7 @@ def etichetta_da_payload(d: dict, categoria: str,
     if ingr:
         fuori["ingredienti"] = ingr
     # (18 nov 2026) origine, conservazione e lotto: una riga ciascuno
-    for chiave, nome, tetto in CAMPI_ETICHETTA:
+    for chiave, nome, tetto in CAMPI_ETICHETTA + CAMPI_ETICHETTA_TABELLA:
         testo = " ".join(str(g.get(chiave) or "").split())
         if not testo:
             continue
@@ -56163,7 +56222,7 @@ def etichetta_da_payload(d: dict, categoria: str,
         raise HTTPException(400, "La tabella nutrizionale non si legge: "
                                  "riprova")
     valori = {}
-    for chiave, tetto in NUTRIENTI_UE:
+    for chiave, tetto in NUTRIENTI_UE + NUTRIENTI_FACOLTATIVI:
         if base == "100ml" and chiave not in ("kj", "kcal"):
             tetto = TETTO_NUTRIENTE_ML
         n = _numero_etichetta(grezzi.get(chiave), NOMI_NUTRIENTI[chiave],
@@ -56190,12 +56249,28 @@ def etichetta_da_payload(d: dict, categoria: str,
                                      "superare i carboidrati")
         if base == "100g" and (valori["grassi"] + valori["carboidrati"]
                                + valori["proteine"] + valori["sale"]
-                               > 100.5):
+                               + valori.get("fibre", 0) > 100.5):
             raise HTTPException(400, "Etichetta: grassi, carboidrati, "
-                                     "proteine e sale insieme superano i "
-                                     "100 g su 100 g. Ricontrolla i valori")
+                                     + ("fibre, " if "fibre" in valori
+                                        else "")
+                                     + "proteine e sale insieme superano "
+                                     "i 100 g su 100 g. Ricontrolla i "
+                                     "valori")
         fuori["base"] = base
-        fuori["valori"] = {k: valori[k] for k, _ in NUTRIENTI_UE}
+        fuori["valori"] = {k: valori[k] for k, _ in
+                           NUTRIENTI_UE + NUTRIENTI_FACOLTATIVI
+                           if k in valori}
+        # (16 dic 2026) i valori anche per pezzo: il pezzo e' il peso
+        # netto, nell'unita' della base. Chiesti senza un peso che si
+        # possa leggere cosi' si dice, non si spengono in silenzio
+        if g.get("per_pezzo") is True:
+            if not peso or fuori.get("unita") not in UNITA_PER_BASE[base]:
+                raise HTTPException(400, "Etichetta: per i valori per "
+                                         "pezzo scrivi il peso netto "
+                                         + ("in ml, cl o l"
+                                            if base == "100ml"
+                                            else "in g o kg"))
+            fuori["per_pezzo"] = True
     else:
         # niente tabella: o la legge non la chiede (e si dice perche'),
         # o con la leva accesa l'alimento non passa. Con la tabella il
@@ -178863,9 +178938,23 @@ def brum_strade(con, oggi: str) -> dict:
         punti = {_punto_del_comune(n) for n in nomi} - {None}
         return sum(conti.get(p, 0) for p in punti)
 
+    def a_mano(tg_id, nomi):
+        # (16 dic 2026) gli annunci a mano di chi ha acceso il viaggio
+        # «sui miei annunci a mano»: li porta lui lungo la strada. Uno
+        # che si spedisce E sta gia' in una citta' della strada l'ha
+        # contato `quanti`: non due volte
+        punti = {_punto_del_comune(n) for n in nomi} - {None}
+        return sum(1 for r in con.execute(
+            "SELECT a.lat, a.lon, a.consegna FROM annunci a WHERE "
+            f"a.venditore_id=? AND a.stato='attivo' AND {SQL_CAPOFILA} AND "
+            "a.consegna IN ('ritiro','entrambe') AND "
+            "COALESCE(a.prestito,0)=0", (tg_id,))
+            if not (r[2] == "entrambe" and (r[0], r[1]) in punti))
+
     viaggi = []
     for v in con.execute(
-            "SELECT tappe, misura FROM brum_viaggi WHERE attivo=1 AND "
+            "SELECT tg_id, tappe, misura, COALESCE(sui_miei,0) AS sui_miei "
+            "FROM brum_viaggi WHERE attivo=1 AND "
             "ultimo_giorno>=? ORDER BY ultimo_giorno, id", (oggi,)):
         try:
             tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"] or "[]")]
@@ -178884,7 +178973,9 @@ def brum_strade(con, oggi: str) -> dict:
             "giorni": brum_giorno_lungo(primo) if primo == ultimo
             else brum_giorni_viaggio(primo, ultimo),
             "misura": v["misura"] if v["misura"] in BRUM_MISURE else "medio",
-            "annunci": quanti([c for c, _ in tappe])})
+            "annunci": quanti([c for c, _ in tappe])
+            + (a_mano(v["tg_id"], [c for c, _ in tappe])
+               if v["sui_miei"] else 0)})
         if len(viaggi) >= BRUM_STRADE_MAX:
             break
     insieme = {}
@@ -179114,7 +179205,106 @@ def _brum_viaggio_vista(v) -> dict:
             if tappe else "",
             "misura": v["misura"], "centesimi_km": v["centesimi_km"],
             "fisso_cent": v["fisso_cent"] or 0,
+            "sui_miei": bool(_campo(v, "sui_miei", 0)),
             "cauzione_max_sats": v["cauzione_max_sats"] or 0}
+
+
+# IL VIAGGIO SUGLI ANNUNCI A MANO (16 dic 2026, caso Luca di «Un tempo
+# per te»: torna da Spagna e Francia il 22 dicembre e vuole consegnare
+# a mano il suo Vegembert lungo la strada). ₿rum ₿rum porta i pacchi
+# DEGLI ALTRI — chi vende e chi compra sono esclusi dalla strada
+# (`brum_strada`) — quindi il viaggio del venditore non toccava mai i
+# suoi annunci. Adesso, se lui lo accende sul viaggio, la scheda dei
+# suoi annunci a mano dice giorni e citta', e quegli annunci escono in
+# «🛍 Annunci lungo questa strada». Niente di nuovo nell'ordine: e'
+# un ritiro a mano come gli altri, il posto e l'ora si decidono in chat.
+BRUM_VIAGGI_SULLA_SCHEDA = 3
+
+
+def brum_viaggi_a_mano(con, venditore_id: int, oggi: str) -> list:
+    """I viaggi che chi vende ha acceso sui suoi annunci a mano, dalla
+    prossima tappa in poi: [{"giorni": «22 dic», "citta": [...]}]. Solo
+    le citta', mai un indirizzo. [] se nessuno, o se le tabelle di
+    ₿rum ₿rum non ci sono ancora."""
+    try:
+        righe = con.execute(
+            "SELECT tappe FROM brum_viaggi WHERE tg_id=? AND attivo=1 AND "
+            "COALESCE(sui_miei,0)=1 AND ultimo_giorno>=? "
+            "ORDER BY ultimo_giorno, id LIMIT ?",
+            (venditore_id, oggi, BRUM_VIAGGI_SULLA_SCHEDA)).fetchall()
+    except sqlite3.Error:
+        return []
+    fuori = []
+    for v in righe:
+        try:
+            tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"]
+                                                            or "[]")]
+        except (TypeError, ValueError):
+            continue
+        tappe = [t for t in tappe if t[1] >= oggi]
+        if not tappe:
+            continue
+        citta = []
+        for c, _ in tappe:
+            nome = brum_citta(c)
+            if nome and nome not in citta:
+                citta.append(nome)
+        fuori.append({"giorni": brum_giorni_viaggio(tappe[0][1],
+                                                    tappe[-1][1]),
+                      "citta": citta})
+    return fuori
+
+
+def brum_venditori_della_strada(con, nomi: list, oggi: str) -> list:
+    """Chi ha acceso «sui miei annunci a mano» su un viaggio che E' la
+    strada scelta sulla mappa: le stesse citta' (i nomi che la mappa
+    disegna, `_brum_posto`), dalla prossima tappa in poi. Il confronto
+    e' sull'insieme, come la mappa li mette insieme."""
+    voluti = {str(n) for n in nomi if n}
+    if not voluti:
+        return []
+    chi = set()
+    try:
+        righe = con.execute(
+            "SELECT tg_id, tappe FROM brum_viaggi WHERE attivo=1 AND "
+            "COALESCE(sui_miei,0)=1 AND ultimo_giorno>=?", (oggi,)).fetchall()
+    except sqlite3.Error:
+        return []
+    for v in righe:
+        try:
+            tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"]
+                                                            or "[]")]
+        except (TypeError, ValueError):
+            continue
+        posti = [_brum_posto(c) for c, g in tappe if g >= oggi]
+        if posti and None not in posti and {p[2] for p in posti} == voluti:
+            chi.add(int(v["tg_id"]))
+    return sorted(chi)
+
+
+@app.post("/api/brum/viaggi/{viaggio_id}/annunci")
+async def brum_viaggio_sui_miei(viaggio_id: int, req: Request,
+                                x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """Accende o spegne «sui miei annunci a mano» su un viaggio suo."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not brum_ammesso(user["id"]):
+        raise HTTPException(404)
+    _frena("brum", user["id"])
+    d = await leggi_json(req)
+    si = d.get("si") is True
+    con = _brum_db()
+    try:
+        cur = con.execute("UPDATE brum_viaggi SET sui_miei=?, aggiornato=? "
+                          "WHERE id=? AND tg_id=? AND attivo=1",
+                          (1 if si else 0, int(time.time()), viaggio_id,
+                           user["id"]))
+        if cur.rowcount != 1:
+            raise HTTPException(400, "Operazione non permessa")
+        con.commit()
+        return {"ok": True, "sui_miei": si}
+    finally:
+        con.close()
 
 
 @app.post("/api/brum/viaggi")

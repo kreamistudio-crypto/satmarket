@@ -437,6 +437,35 @@ def main():
           (codice, colonna(aid, "etichetta")))
 
     # ---------------------------------------------------------------
+    print("\n[fibre, valori per pezzo, nota (16 dic 2026, Luca)]")
+    veg = {**ETICHETTA, "peso": "120", "unita": "g", "per_pezzo": True,
+           "nota_valori": "  Valori   medi stimati  ",
+           "valori": {**ETICHETTA["valori"], "fibre": "3,2"}}
+    codice, r7 = pubblica("Vegembert 120 g", etichetta=veg)
+    e7 = scheda(r7["id"]).get("etichetta") or {} if codice == 200 else {}
+    prova("le fibre facoltative, il pezzo e la nota arrivano nella scheda",
+          (200, 3.2, True, "Valori medi stimati"),
+          (codice, (e7.get("valori") or {}).get("fibre"),
+           e7.get("per_pezzo"), e7.get("nota_valori")))
+    codice, r8 = pubblica("Vegembert senza fibre", etichetta=ETICHETTA)
+    e8 = scheda(r8["id"]).get("etichetta") or {} if codice == 200 else {}
+    prova("...senza fibre la tabella e' intera lo stesso, e niente pezzo",
+          (200, False, False),
+          (codice, "fibre" in (e8.get("valori") or {}), "per_pezzo" in e8))
+    prima = conta("Vegembert in ml")
+    codice, _ = pubblica("Vegembert in ml",
+                         etichetta={**veg, "unita": "ml"})
+    prova("...il pezzo chiesto con un peso nell'unita' sbagliata e' un "
+          "400 che non lascia righe", (400, prima),
+          (codice, conta("Vegembert in ml")))
+    codice, _ = pubblica("Vegembert link",
+                         etichetta={**veg, "nota_valori": "www.esempio.it"})
+    prova("...nella nota niente link", 400, codice)
+    codice, _ = pubblica("Vegembert troppe fibre", etichetta={
+        **veg, "valori": {**veg["valori"], "fibre": "60"}})
+    prova("...le fibre entrano nel conto dei 100 g", 400, codice)
+
+    # ---------------------------------------------------------------
     print("\n[la leva spenta]")
     modifica(aid, etichetta=ETICHETTA)
     salvata = colonna(aid, "etichetta")
