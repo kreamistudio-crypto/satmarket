@@ -1570,9 +1570,16 @@ def prove_sottocategorie():
     prova("ogni voce del dizionario esiste nell'albero", [],
           [(c, v) for c, voci in sin.items() for v in voci
            if v not in {sid for sid, _ in albero[c]}])
-    prova("ogni voce dell'albero ha le sue parole", [],
+    # (16 dic 2026, cantiere ebook-autore) «Ebook e PDF» e' la sola voce
+    # SENZA parole, apposta: la dichiara chi carica il file con la spunta
+    # dei diritti, e un giudice che la indovinasse dal titolo farebbe un
+    # ebook di un libro di carta che non ha nessun file da consegnare
+    prova("ogni voce dell'albero ha le sue parole (fuori «Ebook e PDF»)", [],
           [(c, sid) for c, voci in albero.items() for sid, _ in voci
-           if sid not in sin.get(c, {})])
+           if sid not in sin.get(c, {})
+           and (c, sid) != ("Libri e media", "ebook")])
+    prova("«Ebook e PDF» non ha parole: nessuno la indovina", False,
+          "ebook" in sin.get("Libri e media", {}))
 
     g = amb["sottocategoria_indovina"]
     prova("il poster si riconosce", "poster-stampe",
@@ -12152,7 +12159,9 @@ def prove_contenuto_digitale_forma():
     # alla volta (il primo da aprire, i codici da mostrare, la
     # correzione, i codici in chiaro) usano la STESSA ancora, perche'
     # li ridisegna la stessa ridisegnaContenuto
-    prova("ogni ramo del pannello digitale porta la sua ancora", 8,
+    # NOVE dal 16 dic 2026: il pannello dell'ebook dell'autore
+    # (pannelloEbook) e' un ramo in piu', con la stessa ancora
+    prova("ogni ramo del pannello digitale porta la sua ancora", 9,
           mini.count('<div class="payout" id="digPannello">'))
 
     # --- 2) CHI RIDISEGNA IN PLACE --------------------------------
@@ -12519,7 +12528,9 @@ def prove_foto_contenuto():
     # Il conto e' DUE e non un numero a caso: e' il censimento dei
     # campi file, e il terzo di domani deve venire a leggere questa
     # riga invece di ricopiarsi uno stile.
-    prova("i campi file passano dalla classe, e sono DUE", 2,
+    # TRE dal 16 dic 2026: il file dell'ebook nel modulo Vendi e' venuto
+    # a leggere questa riga, ed e' passato dalla classe
+    prova("i campi file passano dalla classe, e sono TRE", 3,
           mini.count('<div class="campo-file">'))
     # lo `style=` gemello non torna: era la copia a mano che li
     # faceva divergere (la lezione di `.fila-promesse`)
@@ -14652,6 +14663,9 @@ def prove_nascondi_ordine():
                # «spedisci entro il…» (17 nov 2026) ha le sue prove in
                # `collaudo_spedisci_entro` e `prove_spedisci_entro`
                "spedire_entro": lambda *a: 0,
+               # l'ebook dell'autore (16 dic 2026): la pillola di /api/orders
+               # guarda il prefisso del file, le prove in `collaudo_ebook_autore`
+               "EBOOK_PREFISSO": "ebook/",
                "time": __import__("time"),
                "json": __import__("json"), **ambiente_in_pagamento()}
         exec(pezzo("_titolo_ordine"), amb)
@@ -21282,6 +21296,9 @@ def prove_notifica_fail_open():
               # (24 nov 2026, scorta-codici) i codici pronti hanno il
               # loro collaudo in `collaudo_scorta_codici`: qui tacciono
               "scorta_per_ordine": lambda o: False,
+              # l'ebook dell'autore (16 dic 2026) ha il suo collaudo in
+              # `collaudo_ebook_autore`: qui tace
+              "ebook_per_ordine": lambda o: False,
               "WEB_PUSH_ATTIVO": False,
               # (26 nov 2026) «📦 Apri l'ordine» su ogni «Hai venduto»
               "BOTTONE_ORDINE_VENDUTO": "📦 Apri l'ordine",
@@ -44846,6 +44863,9 @@ def prove_ricevuta_compratore():
                # (24 nov 2026) i codici pronti hanno il loro collaudo in
                # `collaudo_scorta_codici`: qui tacciono
                "scorta_per_ordine": lambda o: False,
+               # l'ebook dell'autore (16 dic 2026) ha il suo collaudo in
+               # `collaudo_ebook_autore`: qui tace
+               "ebook_per_ordine": lambda o: False,
                # il registro dei negozi collegati (tappa 4) passa dal
                # funnel: `reale()` non basta da solo, che questa
                # funzione ha delle dipendenze sue — chi estrae un
@@ -64362,6 +64382,8 @@ LEVE_NEL_LIBRO = {
     "PRENOTAZIONI_BNB": "Le prenotazioni del B&Barattolo",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
+    # l'ebook dell'autore (16 dic 2026)
+    "EBOOK_ATTIVO": "Vendere un ebook che hai scritto (dal 16 dicembre 2026",
     # il plugin WooCommerce che crea l'ordine sul sito (14 dic 2026)
     "WOO_PLUGIN": "Il plugin per WooCommerce (dal 14 dicembre 2026)",
     "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
@@ -64450,6 +64472,7 @@ LEVE_NEL_LIBRO = {
 LEVE_DAL_PANNELLO = frozenset("""
     CARRELLO_MAX_NEGOZI
     PRESTITO_GIORNI PRESTITO_MAX_EURO PRESTITO_MAX_IN_CORSO
+    EBOOK_MAX_MB
     GRUPPO_ORE_PAGARE
     NATALE_DAL NATALE_AL
     ASTA_ABILITATA ASTA_DURATE_GIORNI ASTA_INCREMENTO_PERCENTO
@@ -70117,6 +70140,8 @@ def prove_card_parte_ordine():
     # «spedisci entro il…» (17 nov 2026): le sue prove sono
     # `collaudo_spedisci_entro` e `prove_spedisci_entro`
     amb["spedire_entro"] = lambda *a: 0
+    # l'ebook dell'autore (16 dic 2026): la sua prova e' `collaudo_ebook_autore`
+    amb["EBOOK_PREFISSO"] = "ebook/"
     # i gesti del feedback (14 nov 2026, feedback-modificabile): la loro
     # prova e' `prove_feedback_modificabile`; qui girano i giudici veri
     amb["FEEDBACK_MODIFICABILE"] = True
@@ -201634,7 +201659,9 @@ def prove_canale_admin():
           # pagamento riuscito della cassaforte, al posto di LNbits
           # (16 dic 2026, labs-indirizzo) uno nei riepiloghi: la quota
           # arrivata su labs@, come quella di swap@
-          {"assistenza": 1, "dispute": 17, "dm": 1, "errori": 58,
+          # (16 dic 2026, ebook-autore) uno nelle dispute: l'ebook pagato
+          # il cui file manca sul disco (l'ordine resta da consegnare)
+          {"assistenza": 1, "dispute": 18, "dm": 1, "errori": 58,
            "liquidita": 11, "moderazione": 42, "riepiloghi": 41}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -201743,8 +201770,9 @@ def prove_canale_admin():
           "WooCommerce l'ordine che non nasce sul sito e /woo, e il suo "
           "rimborso che non arriva; e della sua cassa il pagamento ai "
           "moderatori, l'avviso che non arriva al sito e il negozio "
-          "fidato; dal 16 dic il pagamento riuscito della cassaforte, e "
-          "la quota arrivata su labs@)", 182,
+          "fidato; dal 16 dic il pagamento riuscito della cassaforte, "
+          "la quota arrivata su labs@ e l'ebook pagato senza il suo "
+          "file)", 183,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})

@@ -12935,6 +12935,39 @@
   `linkCanaleToccabile`, la porta dell'abbonamento, così l'invito
   monouso al gruppo-aula di un corso si apre con un tocco. Le due forme
   non si pestano (un bot comincia per lettera, un invito per «+»).
+  L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore, deciso da
+  Andrea dopo il caso di un autore: vende un ebook SOLO chi l'ha scritto
+  o ne ha i diritti, mai la rivendita di uno comprato altrove — sentenza
+  UE Tom Kabinet 2019). È un annuncio digitale come gli altri, con la
+  sottocategoria `ebook` di «Libri e media» (`e_ebook(a)`: sottocategoria
+  + consegna 'digitale', giudice puro). IL FILE (EPUB o PDF, deciso dai
+  BYTE in `_documento_ebook`: `%PDF-` o uno ZIP con la voce `mimetype`
+  = application/epub+zip; peso `EBOOK_MAX_MB`, 20 di serie) si cifra con
+  `_cifra_blob` in `contenuti/ebook/` (la sola cartella scrivibile dal
+  servizio che il backup già porta fuori) e la tabella `ebook_file
+  (annuncio_id, file, tipo, nome, byte, diritti_il, caricato)` dice
+  qual è l'edizione in vendita e quando chi vende ha spuntato i diritti
+  (obbligatoria in pubblica e a ogni file nuovo: `ebook_da_payload`).
+  Niente asta, varianti, estrazione, abbonamento, prestito; quantità
+  `MAX_QUANTITA_ANNUNCIO` (non finisce), una copia per ordine (compra,
+  preventivo, offerta), fuori dal carrello. LA CONSEGNA è un gancio in
+  fondo a `_incassa_ordine`, in `elif` dell'abbonamento e PRIMA della
+  scorta: `_ebook_dopo_incasso` riguarda l'annuncio (ancora un ebook),
+  la riga e il file sul disco (sennò avviso ai moderatori e l'ordine
+  resta 'locked': chi vende può consegnare a mano), poi scrive
+  nell'ordine `contenuto_file = "ebook/<nome>"` + tipo + un nome ASCII
+  dal titolo (`etichetta_ebook`: l'header non regge ₿ né emoji) e passa
+  a 'shipped' solo da 'locked'. DA LÌ È IL DIGITALE DI SEMPRE: la prima
+  lettura di chi compra è la ricevuta (shipped→delivered, 24 h di
+  disputa), il file passa da `/api/orders/{id}/contenuto/file` e dal
+  biglietto (rotte invariate: il prefisso `ebook/` sta dentro
+  CONTENUTI_DIR), e chi vende NON lo corregge (`consegna_digitale`
+  rifiuta un ordine ebook). LA NUOVA EDIZIONE è il file nuovo da
+  Modifica: la riga punta al nuovo, il vecchio file si cancella
+  (`_togli_file_ebook`) solo se nessun ordine lo cita. /api/orders dice
+  `ebook` (prefisso del file) e il client mostra il suo pannello
+  («📥 Scarica l'ebook» = rivelazione + download). Leva `EBOOK_ATTIVO`,
+  accesa di serie. Prove: `collaudo_ebook_autore`.
   LA VIA SI CORREGGE A MANO, MA SOLO SUGLI IMPORTATI (ago 2026, caso
   vero dal campo: un annuncio da Nostr la cui descrizione dice «invio
   codice di licenza» e che in colonna ha `consegna=''` — quel campo il

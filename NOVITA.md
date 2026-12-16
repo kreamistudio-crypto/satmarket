@@ -1966,3 +1966,9 @@ frase: Hai scelto «Sì» alla ripubblica e il tuo ordine Lightning è scaduto, 
 dove: Il bot di Barattolo, 24 ore dopo l'avviso della scadenza (fra le 10 e le 22).
 leva: P2P_RIPUBBLICA_PROMEMORIA
 pubblico: sì
+
+## 2026-12-16 · ebook-autore
+frase: Hai scritto un libro? Adesso puoi venderne l'ebook in sats. Nel modulo Vendi scegli Libri e media › «Ebook e PDF», carichi il file EPUB o PDF e spunti «L'ho scritto io». Quando qualcuno paga, Barattolo gli consegna il file da solo, e nessuno lo vede prima di pagare. Solo chi scrive o ha i diritti: gli ebook comprati altrove non si rivendono.
+dove: Vendi → «Libri e media» → «Ebook e PDF»; nei Libri la pillola «📖 Ebook»; nell'ordine «📥 Scarica l'ebook».
+leva: EBOOK_ATTIVO
+pubblico: sì

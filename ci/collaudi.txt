@@ -233,6 +233,7 @@ collaudo_profilo_mio
 collaudo_nascondi_annuncio
 collaudo_foto_varianti
 collaudo_scorta_codici
+collaudo_ebook_autore
 collaudo_quadro_servizi
 collaudo_richieste
 collaudo_categorie_una_volta

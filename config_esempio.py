@@ -664,6 +664,12 @@ CODICI_UNO_ALLA_VOLTA = True
 # Acceso di serie; False = interruttore d'emergenza: si torna alla
 # consegna a mano.
 SCORTA_CODICI = True
+# L'EBOOK DELL'AUTORE (16 dic 2026): chi ha scritto un ebook (o ne ha i
+# diritti, spunta obbligatoria) lo carica una volta, EPUB o PDF, e a ogni
+# pagamento Barattolo lo consegna da solo. Acceso di serie; False =
+# interruttore d'emergenza: niente ebook nuovi e consegna a mano.
+EBOOK_ATTIVO = True
+EBOOK_MAX_MB = 20   # il peso massimo del file dell'ebook (1-60)
 # IL PLUGIN WOOCOMMERCE (14 dic 2026): chi vende da un negozio WooCommerce
 # collegato, con la chiave data da un moderatore (/woo @utente), riceve sul
 # suo sito l'ordine di quel che vende qui (nome ed email dalle domande).

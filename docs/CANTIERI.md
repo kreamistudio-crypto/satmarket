@@ -103211,3 +103211,34 @@ RESTA DA GUARDARE: mai provato dal vivo. Dopo la promozione, il primo `pronto` f
 riceve il promemoria fra le 10 e le 22; nel journal la riga «🔁 Ripubblica P2P: … fermo da 24
 ore, promemoria …». Il a77a90f8 (scaduto da più di 4 giorni il 16 dic) lo riceverà solo se la
 promozione arriva prima dei suoi 7 giorni.
+
+## L'ebook dell'autore (16 dic 2026, cantiere ebook-autore)
+Decisione di Andrea (16 dic, «Sì, fai un cantiere ebook dell'autore»; piano e testi approvati
+alle 17:23, «Okay, va bene»): su Barattolo un ebook lo vende SOLO chi l'ha scritto o ne ha i
+diritti. La rivendita di ebook comprati (Kindle, Amazon, librerie online) è vietata: DRM e licenze,
+e la sentenza UE Tom Kabinet (2019) dice che l'esaurimento del diritto non vale per i file. Caso
+tipo: un autore che vende il suo libro. COSA C'È: sottocategoria «Ebook e PDF» in Libri e media
+(Li₿rattolo), spunta «✍️ L'ho scritto io, o ho i diritti per venderlo» obbligatoria (la data sta in
+`ebook_file.diritti_il`, la prova che l'ha dichiarato), file EPUB o PDF fino a 20 MB
+(`EBOOK_MAX_MB`), cifrato, consegnato DA SOLO all'incasso, riscaricabile; la prima lettura vale
+come consegna e apre le 24 ore di disputa, come la rivelazione di un codice. Le regole dei
+digitali restano tutte (`DIGITALE_MIN_VENDITE`, `/digitale`, `TETTO_DIGITALE_NUOVI`). Prestolo
+escluso (rifiutava già i digitali). PERCHÉ IL FORMATO DAI BYTE: un nome `.pdf` non dice niente, e
+una foto travestita non deve diventare «l'ebook». PERCHÉ NIENTE SINONIMI: «Ebook e PDF» non si
+indovina dal titolo (un libro di carta con «ebook» nel titolo non deve finirci), si sceglie a mano.
+LA DEVIAZIONE DAL PIANO (punto 10): il piano diceva i file fuori dal backup Telegram e tirati dal
+PC come `foto/`; il servizio però scrive solo in dati/, foto/, buste/, contenuti/ e import_tmp/, e
+una cartella nuova avrebbe chiesto un gesto sul VPS. I file stanno in `contenuti/ebook/`, già
+cifrati, e viaggiano col backup che già porta `contenuti/` (in pezzi da 45 MB). Da riguardare se
+gli ebook diventano tanti: allora la cartella sua e il pull dal PC. STRADE SCARTATE: correggere il
+file dall'ordine (un ebook è uguale per tutti: la nuova edizione si carica da Modifica, chi aveva
+comprato tiene la sua copia); un tasto «Ebook» nell'Esplora di Li₿rattolo (servirebbe l'icona
+Flow: dopo, se Andrea vuole). LIMITE NOTO: la nuova edizione non si carica finché sull'annuncio c'è
+un ordine in corso (la regola di sempre della Modifica). TESTI piccoli NON nel piano approvato
+(solo per chi chiama l'API a mano o casi rari): «Un ebook si vende così com'è: niente asta,
+varianti, estrazione o prestito», «Un ebook si compra una copia per ordine», il rifiuto nel
+carrello, la leva spenta, il rifiuto della correzione, il chip «📖 il file che hai caricato», le
+righe del pannello di chi vende e del moderatore. PROVATO: `collaudo_ebook_autore` 41/0 (guardie
+di pubblica, PDF ed EPUB cifrati sul disco, pagamento che consegna, rivelazione e file, estraneo,
+nuova edizione con la copia vecchia salva, leva spenta, annuncio non più ebook), controprova
+(gancio spento) rossa; suite severa. NON provato: la pagina su un telefono vero e un pagamento vero.

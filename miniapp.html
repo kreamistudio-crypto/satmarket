@@ -3902,6 +3902,12 @@
      varianti e non va all'asta, anche quando esce come servizio */
   #view-vendi.affitta-mode #sellConsegnaField,#view-vendi.affitta-mode #sellQtaField,
   #view-vendi.affitta-mode #sellVariantiField,#view-vendi.affitta-mode #sellAstaField{display:none !important}
+  /* L'EBOOK DELL'AUTORE (16 dic 2026): un file e' un codice online e
+     basta — niente consegna da scegliere, pezzi, varianti, asta o
+     prestito (li accende/spegne aggiornaEbookForm, il server li rifiuta) */
+  #view-vendi.ebook-mode #sellConsegnaField,#view-vendi.ebook-mode #sellQtaField,
+  #view-vendi.ebook-mode #sellVariantiField,#view-vendi.ebook-mode #sellAstaField,
+  #view-vendi.ebook-mode #sellPrestaSceltaField,#view-vendi.ebook-mode #sellPrestitoField{display:none !important}
   .estr-barra{height:8px;border-radius:99px;background:var(--line, #ddd);
     overflow:hidden;margin:2px 0 8px}
   .estr-barra span{display:block;height:100%;border-radius:99px;
@@ -22032,6 +22038,22 @@ document.getElementById('cartello')?.remove();</script>
           <div class="sats-input"><input id="sellPrestitoCosto" type="number" inputmode="numeric" min="0" placeholder="0"><span class="suffix" style="pointer-events:none">sats</span></div>
           <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Resta a te anche quando il libro torna. Vuoto = gratis.</div>
         </div></div>
+      <!-- L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore; testi
+           approvati da Andrea): in «Libri e media» › «Ebook e PDF», a leva
+           accesa. Il file si carica una volta e Barattolo lo consegna da
+           solo a ogni pagamento; la spunta dei diritti e' obbligatoria
+           (niente rivendita di ebook comprati altrove). Lo disegna
+           aggiornaEbookForm. -->
+      <div class="field" id="sellEbookField" style="display:none"><label>📎 Il file dell'ebook (EPUB o PDF, fino a <span id="sellEbookMax">20</span> MB)</label>
+        <input type="file" id="sellEbookFile" accept=".epub,.pdf,application/epub+zip,application/pdf" style="display:none" onchange="scegliEbook(this)">
+        <div class="campo-file">
+          <button type="button" class="btn ghost mini" id="sellEbookBtn" onclick="el('sellEbookFile').click()">📎 Scegli un file</button>
+          <span class="cf-chip" id="sellEbookChip" hidden></span>
+        </div>
+        <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.</div>
+        <label class="cons-riga" style="margin-top:10px"><input type="checkbox" id="sellEbookDiritti"> <span>✍️ L'ho scritto io, o ho i diritti per venderlo</span></label>
+        <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta e l'annuncio viene tolto.</div>
+      </div>
       <div class="field"><label id="sellPrezzoLab">Prezzo</label>
         <div class="sats-input"><input id="sellPrice" type="number" inputmode="numeric" placeholder="80 000" oninput="scontoHintFraPoco()"><button type="button" class="suffix" id="sellCur" onclick="toggleSellCur()" title="Scegli la valuta del listino">sats ⇄</button></div>
         <div id="sellCurHint" style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div>
@@ -26438,7 +26460,7 @@ const SOTTOCAT = {
   'Biciclette': [['corsa-gravel', 'Da corsa e gravel'], ['mtb', 'Mountain bike'], ['ebike', 'E-bike'], ['citta-pieghevoli', 'Da città e pieghevoli'], ['bici-bimbi', 'Per bambini'], ['componenti-bici', 'Componenti e accessori']],
   'Motori': [['veicoli', 'Auto e moto'], ['ricambi-motori', 'Ricambi e accessori'], ['caschi-abbigliamento', 'Caschi e abbigliamento tecnico']],
   'Animali': [['cani', 'Per cani'], ['gatti', 'Per gatti'], ['acquari-terrari', 'Acquari e terrari']],
-  'Libri e media': [['libri', 'Libri e saggi'], ['fumetti-manga', 'Fumetti e manga']],
+  'Libri e media': [['libri', 'Libri e saggi'], ['fumetti-manga', 'Fumetti e manga'], ['ebook', 'Ebook e PDF']],
   'Musica e film': [['vinili', 'Vinili e dischi'], ['cd-dvd', 'CD, DVD e Blu-ray']],
   'Strumenti musicali': [['chitarre-bassi', 'Chitarre e bassi'], ['tastiere-piano', 'Tastiere e pianoforti'], ['batteria-percussioni', 'Batteria e percussioni'], ['fiati-archi', 'Fiati e archi'], ['ampli-studio', 'Ampli, microfoni e studio']],
   'Collezionismo': [['carte-tcg', 'Carte e giochi collezionabili'], ['edizioni', 'Libri ed edizioni da collezione'], ['monete-banconote', 'Monete e banconote'], ['action-figure', 'Action figure e modellini'], ['francobolli-documenti', 'Francobolli e documenti storici']],
@@ -27032,7 +27054,10 @@ function iconeCard(l){
       : '<span title="Spedizione disponibile">🚚</span>';
   if (l.consegna === 'ritiro' || l.consegna === 'entrambe')
     i += '<span title="Ritiro in zona">🤝</span>';
-  if (l.consegna === 'digitale' || l.ancheDigitale)
+  /* (16 dic 2026) l'ebook dell'autore ha la sua pillola: 📖 */
+  if (l.consegna === 'digitale' && l.sotto === 'ebook')
+    i += '<span title="Ebook">📖</span>';
+  else if (l.consegna === 'digitale' || l.ancheDigitale)
     i += '<span title="Codice inviato online">💾</span>';
   /* LA PRESTAZIONE MANCAVA (ago 2026): un annuncio servizio aveva la
      riga delle icone COMPLETAMENTE VUOTA, e in una vetrina di lezioni
@@ -27648,6 +27673,9 @@ function mapOrder(o){
     /* l'ordine di un ABBONAMENTO a un canale (21 nov 2026): il suo link
        d'invito lo scrive il server, e qui diventa toccabile */
     abbonamento:o.abbonamento === true,
+    /* L'EBOOK DELL'AUTORE (16 dic 2026): il file l'ha consegnato
+       Barattolo, e il pannello dice «📥 Scarica l'ebook» */
+    ebook:o.ebook === true,
     /* PRESTOLO (13 dic 2026): l'ordine di un libro in prestito. Le date
        sono secondi (0 = non ancora); la proroga: 0 nessuna, 1 si', -1 no */
     prestito:o.prestito == 1, prestitoCosto:+o.prestito_costo_sats||0,
@@ -28387,6 +28415,12 @@ async function loadListings(anonimo){
   /* ...e il prestito dei libri (13 dic 2026, Prestolo): chiave assente =
      server di ieri = «Prendi in prestito» resta «In arrivo» */
   if (j.prestolo !== undefined) aggiornaPrestolo(j.prestolo === true, j.prestito_giorni);
+  /* (16 dic 2026) l'ebook dell'autore: il campo del file nel form Vendi */
+  if (j.ebook !== undefined) {
+    ebookLeva = j.ebook === true;
+    if (+j.ebook_max_mb > 0) ebookMaxMb = Math.floor(+j.ebook_max_mb);
+    aggiornaEbookForm();
+  }
   /* ...e la mappa del ritiro a mano (14 nov 2026): chiave assente = leva
      spenta = niente tondo; se la mappa era aperta si richiude */
   if (typeof prendiMappaRitiro === 'function') {
@@ -37313,7 +37347,7 @@ const EMOJI_SOTTO = {
   'console':'🎮', 'videogiochi':'👾', 'controller-accessori':'🕹️', 'retrogaming':'👾', 'crediti-digitali':'🪙',
   'fotocamere':'📷', 'obiettivi':'🔭', 'binocoli-telescopi':'🔭', 'treppiedi-accessori':'📸',
   'hardware-wallet':'🔐', 'nodi-mining':'⛏️', 'poster-stampe':'🖼️', 'merch':'👕', 'cappellini':'🧢',
-  'spille-adesivi':'📌', 'cover-telefono':'📱', 'tazze-bicchieri':'☕', 'libri-guide':'📚', 'servizi-btc':'🤝',
+  'spille-adesivi':'📌', 'cover-telefono':'📱', 'tazze-bicchieri':'☕', 'libri-guide':'📚', 'ebook':'📖', 'servizi-btc':'🤝',
   'mobili':'🛋️', 'cucina-tavola':'🍽️', 'giardino':'🌱', 'organizzazione':'📦',
   'grandi-elettrodomestici':'🧺', 'piccoli-elettrodomestici':'☕',
   'elettroutensili':'🪚', 'utensili-mano':'🔨', 'ferramenta':'🔩',
@@ -41354,7 +41388,9 @@ function pilloleModalita(l){
   const p = [];
   if (l.consegna==='ritiro' || l.consegna==='entrambe')
     p.push('<span class="pill">🤝 Ritiro in zona</span>');
-  if (l.consegna==='digitale' || l.ancheDigitale)
+  if (l.consegna==='digitale' && l.sotto==='ebook')
+    p.push('<span class="pill">📖 Ebook</span>');   /* (16 dic 2026) */
+  else if (l.consegna==='digitale' || l.ancheDigitale)
     p.push('<span class="pill">💾 Codice online</span>');
   /* LA PRESTAZIONE, ago 2026: qui la pillola dice le DUE cose che il
      compratore non poteva sapere — dove e quanto dura. La trust-note
@@ -46103,7 +46139,12 @@ function renderAcquisto(){
      server quella via senza una rete di punti non la offre: si da'
      un indirizzo. Una riga per un caso che non c'e' sarebbe un
      cartello su una porta murata. */
-  if (d.via==='digitale')
+  /* (16 dic 2026) l'ebook dell'autore: la sua riga, approvata */
+  const ebookQui = d.via==='digitale' && d.tipo!=='set'
+    && (listings.find(x=>x.id===d.annuncioId) || myListings.find(x=>x.id===d.annuncioId) || {}).sotto === 'ebook';
+  if (ebookQui)
+    note += `<div class="acq-nota">📖 Il file è solo per te. Se non si apre, hai <b>${TEMPI.confermaDig} ore</b> per aprire una disputa.</div>`;
+  else if (d.via==='digitale')
     note += `<div class="acq-nota">💾 Un codice, una volta rivelato, non torna indietro: hai <b>${TEMPI.confermaDig} ore</b> per aprire una disputa, poi l'acquisto è definitivo.</div>`;
   /* «⏳ SPEDISCE ENTRO» (10 dic 2026, cantiere giorni-spedizione): la
      stessa riga della scheda, sulla spedizione scelta. Nel carrello
@@ -51431,7 +51472,7 @@ const PICKER = {
         ({val:id, resa:`<span><b>${esc(nome)}</b></span>`}))),
     campo: v => v ? `<span>${esc(etichettaSotto(el('sellCat').value, v))}</span>`
                   : '<span class="cs-vuoto">La sceglie Barattolo</span>',
-    poi: () => { el('sellSotto').dataset.manuale = '1'; aggiornaBnbForm(); }},
+    poi: () => { el('sellSotto').dataset.manuale = '1'; aggiornaBnbForm(); aggiornaEbookForm(); }},
   /* nel form la condizione porta la descrizione: aiuta a scegliere */
   sellCond: {titolo:'Condizioni dell\'oggetto',
     voci: () => Object.entries(CONDIZIONI).map(([id,c]) => ({val:id,
@@ -71866,6 +71907,53 @@ async function markConsegnaMano(){
    pagina per non richiedere il server a ogni re-render. ---- */
 let contenutoRivelato = {};   // ordineId -> testo gia' caricato
 
+/* ---- L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore) ----
+   Il file l'ha consegnato Barattolo all'incasso (`_ebook_dopo_incasso`),
+   e dietro c'e' il digitale di sempre: la prima lettura di chi compra e'
+   la ricevuta, poi le 24 ore per la disputa. Niente correzione (il file
+   lo citano anche gli altri ordini: la nuova edizione si carica
+   dall'annuncio) e niente testo da mostrare: il bene e' il file. */
+function pannelloEbook(o, testo, quando){
+  const ore = TEMPI.confermaDig;
+  const sotto = o.role==='buyer'
+    ? (quando ? `👁 Rivelato il ${quando} — la rivelazione fa da ricevuta. ` : '')
+      + `Il file è solo per te. Se non si apre, hai ${ore} ore per aprire una disputa.`
+    : o.role==='admin' ? (quando ? `👁 Rivelato da chi compra il ${quando}.`
+                                  : 'Chi compra non l\'ha ancora rivelato.')
+    : (o.consegnato ? `L'acquirente l'ha rivelato il ${quando}.`
+                    : 'In attesa che l\'acquirente lo scarichi.');
+  return `
+    <div class="payout" id="digPannello">
+      <h4>📖 ${o.role==='buyer' ? 'Il tuo ebook è pronto' : 'Ebook consegnato da Barattolo'}</h4>
+      <div class="hint">${sotto}</div>
+      <button class="btn ${o.role==='buyer' && !o.consegnato ? 'orange' : 'ghost'}" id="digEbookBtn" style="margin-top:10px" onclick="scaricaEbook(this)">📥 Scarica l'ebook</button>
+    </div>`;
+}
+async function scaricaEbook(btn){
+  haptic();
+  const o = currentOrder;
+  /* la SCHEDA del file (nome e tipo) arriva con la lettura del
+     contenuto: la prima di chi compra e' la rivelazione, le altre (e
+     quelle di chi vende e del moderatore) non cambiano niente */
+  if (!digDati[o.id]) {
+    /* il velo SUBITO, come rivelaContenuto: per chi compra questa
+       lettura e' la ricevuta, e il secondo tocco non deve partire */
+    const ripristina = bottoneInAttesa(btn, '📥 Apro l\'ebook…');
+    const d = await caricaContenutoDigitale();
+    ripristina();
+    if (!d) return;
+    if (o.role==='buyer' && !o.consegnato) {
+      /* le due copie dello stato, la lezione di rivelaContenuto */
+      const rivelato = d.rivelato || Math.floor(Date.now()/1000);
+      if (o.state==='shipped') currentOrder.state = 'delivered';
+      currentOrder.consegnato = rivelato;
+      const viva = orders.find(x=>x.id===o.id);
+      if (viva) { if (viva.state==='shipped') viva.state = 'delivered'; viva.consegnato = rivelato; }
+      riapriOrdineFermo(o.id, '#digPannello');
+    }
+  }
+  await apriFotoContenuto(el('digEbookBtn') || btn);
+}
 function pannelloContenutoDigitale(o){
   if (o.consegnaScelta!=='digitale' || !o.contenutoPresente) return '';
   /* UN CODICE ALLA VOLTA (16 nov 2026): i riquadri hanno il loro */
@@ -71877,6 +71965,10 @@ function pannelloContenutoDigitale(o){
   /* il ramo della RIVELAZIONE viene per primo, ma solo finche' il
      testo non c'e': appena c'e', si mostra quello (era gia' cosi',
      cambia l'ordine di lettura e non il comportamento) */
+  /* L'EBOOK (16 dic 2026): il suo pannello, coi testi approvati. Il
+     tocco su «📥 Scarica l'ebook» e' la rivelazione (la ricevuta) e il
+     download insieme; poi si riscarica quando si vuole */
+  if (o.ebook) return pannelloEbook(o, testo, quando);
   if (testo === undefined && o.role==='buyer' && o.state==='shipped') return `
     <div class="payout" id="digPannello">
       <h4>🔓 Rivela il contenuto</h4>
@@ -75113,6 +75205,104 @@ function prestitoMancante(){
   return '';
 }
 
+/* ---------- L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore) ----------
+   Testi e piano approvati da Andrea. In «Libri e media» › «Ebook e PDF»
+   chi ha SCRITTO un ebook (o ne ha i diritti, spunta obbligatoria) carica
+   il file una volta, EPUB o PDF, e a ogni pagamento Barattolo lo consegna
+   da solo. Il form lo tratta come un codice online e basta: spegne le
+   altre consegne, i pezzi, le varianti, l'asta e il prestito (il server
+   li rifiuta comunque, `ebook_da_payload`). In modifica il file c'e' gia':
+   sceglierne un altro e' la nuova edizione, per chi compra da li' in poi. */
+let ebookLeva = true, ebookMaxMb = 20;
+let ebookScelto = null;    // {dati, nome}: il file scelto, non ancora salvato
+let ebookHaFile = false;   // in modifica: l'annuncio ha gia' il suo file
+const MSG_EBOOK_DIRITTI = 'Su Barattolo un ebook lo vende solo chi l\'ha '
+  + 'scritto o ne ha i diritti: spunta la casella per pubblicarlo.';
+function ebookVisibile(){
+  let ok = false;
+  try { ok = sottoLeva && !editandoNostr; } catch (e) {}
+  return ok && ebookLeva && el('sellCat')?.value === 'Libri e media'
+    && el('sellSotto')?.value === 'ebook'
+    && !el('view-vendi')?.classList.contains('palio-mode');
+}
+function ebookInVendi(){
+  const f = el('sellEbookField');
+  return !!(f && f.style.display !== 'none');
+}
+function aggiornaEbookForm(){
+  /* chiamata anche dagli ingressi del form durante l'avvio (la
+     sottocategoria): prima che le variabili qui sopra nascano (TDZ) non
+     c'e' niente da disegnare, e il giro buono arriva dopo */
+  try { void ebookHaFile; } catch (e) { return; }
+  const f = el('sellEbookField'); if (!f) return;
+  const on = ebookVisibile();
+  f.style.display = on ? '' : 'none';
+  el('view-vendi')?.classList.toggle('ebook-mode', on);
+  if (el('sellEbookMax')) el('sellEbookMax').textContent = ebookMaxMb;
+  disegnaEbookChip();
+  if (!on) return;
+  /* un ebook e' un codice online e basta. `cambia` e' anche il freno:
+     aggiornaConsegnaForm ripassa di qui (dalla sottocategoria), e al
+     secondo giro non c'e' piu' niente da cambiare */
+  let cambia = false;
+  for (const id of ['sellConsSped','sellConsRitiro','sellConsServ','sellAbbo','sellAsta','sellPrestito'])
+    if (el(id)?.checked) { el(id).checked = false; cambia = true; }
+  if (el('sellConsDig') && !el('sellConsDig').checked) { el('sellConsDig').checked = true; cambia = true; }
+  if (el('sellVarNome') && (el('sellVarNome').value || el('sellVarVoci').value)) {
+    el('sellVarNome').value = ''; el('sellVarVoci').value = '';
+    if (typeof renderVariantiForm === 'function') renderVariantiForm();
+  }
+  if (cambia) {
+    if (typeof aggiornaAstaForm === 'function') aggiornaAstaForm();
+    aggiornaConsegnaForm();
+    if (typeof aggiornaPrestitoForm === 'function') aggiornaPrestitoForm();
+  }
+}
+function disegnaEbookChip(){
+  const c = el('sellEbookChip'), b = el('sellEbookBtn');
+  if (!c) return;
+  const t = ebookScelto ? ebookScelto.nome : (ebookHaFile ? 'il file che hai caricato' : '');
+  c.hidden = !t;
+  c.innerHTML = t ? `<span class="hint mono">📖 ${esc(t)}</span>` : '';
+  if (b) b.textContent = (ebookScelto || ebookHaFile) ? 'Scegli un altro file' : '📎 Scegli un file';
+}
+function scegliEbook(input){
+  const f = input.files && input.files[0];
+  input.value = '';                    // o riscegliere lo stesso file tace
+  if (!f) return;
+  if (!/\.(epub|pdf)$/i.test(f.name || '')) { toast('Carica un file EPUB o PDF'); return; }
+  if (f.size > ebookMaxMb * 1024 * 1024) {
+    toast(`Il file è troppo grande: al massimo ${ebookMaxMb} MB`); return;
+  }
+  const r = new FileReader();
+  /* il silenzio e' il difetto gia' pagato con le foto: un lettore che
+     fallisce lo dice */
+  r.onerror = () => toast('Non riesco a leggere questo file: riprova');
+  r.onload = () => { ebookScelto = {dati: r.result, nome: f.name || 'ebook'}; disegnaEbookChip(); };
+  r.readAsDataURL(f);
+}
+function impostaEbookForm(l){
+  ebookScelto = null;
+  let modifica = false;
+  try { modifica = !!editandoId; } catch (e) {}
+  ebookHaFile = !!(l && modifica && l.sotto === 'ebook');
+  if (el('sellEbookDiritti')) el('sellEbookDiritti').checked = ebookHaFile;
+  aggiornaEbookForm();
+}
+function ebookPayload(){
+  if (!ebookInVendi()) return {};
+  const out = {ebook_diritti: !!el('sellEbookDiritti')?.checked};
+  if (ebookScelto) out.ebook_file = ebookScelto.dati;
+  return out;
+}
+/* PURA sul form: il primo no dell'ebook, o '' (gli stessi del server) */
+function ebookMancante(){
+  if (!ebookInVendi()) return '';
+  if (!ebookScelto && !ebookHaFile) return 'Carica un file EPUB o PDF';
+  if (!el('sellEbookDiritti')?.checked) return MSG_EBOOK_DIRITTI;
+  return '';
+}
+
 /* --- la scheda e la cassa --- */
 function notaPrestitoScheda(l){
   const g = prestitoGiorniLeva;
@@ -75527,7 +75717,8 @@ const rifQta = () => {
    guardia di `_annuncio_con_scorta` sul server — solo il codice online
    puro, non abbonamento, non asta, non importato. */
 function scortaPossibile(l){
-  return !!l && l.consegna === 'digitale' && !l.ancheDigitale
+  /* (16 dic 2026) l'ebook dell'autore si consegna dal suo file */
+  return !!l && l.consegna === 'digitale' && !l.ancheDigitale && l.sotto !== 'ebook'
     && !l.abbonamento && !astaE(l) && !l.nostr && !daNegozioCollegato(l);
 }
 /* «PAGA CON SATISPAY» SUGLI ABBONAMENTI (7 dic 2026, cantiere
@@ -83140,6 +83331,7 @@ function aggiornaSottoForm(){
   }
   aggiornaPicker('sellSotto');
   if (typeof aggiornaBnbForm === 'function') aggiornaBnbForm();
+  if (typeof aggiornaEbookForm === 'function') aggiornaEbookForm();
 }
 /* Il valore che il form ritrova (modifica, duplicato) o '' per un form
    nuovo. `noto` dice se il valore e' VERO: una riga che non porta la
@@ -83155,6 +83347,7 @@ function impostaSottoForm(v){
   sel.value = noto && (SOTTOCAT[el('sellCat').value] || []).some(x => x[0] === v) ? v : '';
   sel.dataset.manuale = sel.value ? '1' : '';
   aggiornaPicker('sellSotto');
+  if (typeof aggiornaEbookForm === 'function') aggiornaEbookForm();
 }
 function sottoPayload(){
   const sel = el('sellSotto');
@@ -83361,6 +83554,7 @@ function riempiFormDa(l){
                       l.abbonamento);
   impostaAdultiForm(l.adultiVend);
   impostaPrestitoForm(l);
+  impostaEbookForm(l);
   caricaDomandeForm(l);
   el('sellTaglia').value = l.taglia||'';
   /* uno storico senza condizione arriva vuoto: publish() la esige,
@@ -83560,6 +83754,7 @@ function annullaModifica(){
   impostaConsegnaForm('', 0);
   impostaAdultiForm(false);
   impostaPrestitoForm(null);
+  impostaEbookForm(null);
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
@@ -84689,6 +84884,13 @@ async function publish(){
       behavior: tourRidotto() ? 'auto' : 'smooth'});
     toast(mancaPrestito); return;
   }
+  /* L'EBOOK (16 dic 2026): il file e la spunta dei diritti */
+  const mancaEbook = ebookMancante();
+  if (mancaEbook) {
+    el('sellEbookField').scrollIntoView({block:'center',
+      behavior: tourRidotto() ? 'auto' : 'smooth'});
+    toast(mancaEbook); return;
+  }
   /* IL CONTROLLO «e' un comune vero?» RESTA FUORI dalla strada
      firmata, ed e' l'unica delle quattro che non si apre (ago 2026):
      la zona di un importato la scrivono i relay e puo' essere un posto
@@ -84739,6 +84941,7 @@ async function publish(){
   const cns = {...consegnaPayload(), ...domandePayload(), ...incassoPayload()};
   Object.assign(cns, etichettaPayload());   // (17 nov 2026) l'etichetta degli alimenti
   Object.assign(cns, prestitoPayload());    // (13 dic 2026) Prestolo
+  Object.assign(cns, ebookPayload());       // (16 dic 2026) l'ebook dell'autore
   const asta = astaForm();   /* null = vendita normale */
   if (DEMO) {
     nuovoId = Date.now();
@@ -84855,6 +85058,7 @@ async function publish(){
   impostaConsegnaForm('', 0);
   impostaAdultiForm(false);
   impostaPrestitoForm(null);
+  impostaEbookForm(null);
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
@@ -84925,6 +85129,7 @@ async function salvaModifica(t, p){
   const cns = {...consegnaPayload(), ...domandePayload(), ...incassoPayload()};
   Object.assign(cns, etichettaPayload());   // (17 nov 2026) l'etichetta degli alimenti
   Object.assign(cns, prestitoPayload());    // (13 dic 2026) Prestolo
+  Object.assign(cns, ebookPayload());       // (16 dic 2026) l'ebook dell'autore
   let avvisoFotoTesto = '';
   if (DEMO) {
     const l = listings.find(x=>x.id===id) || myListings.find(x=>x.id===id);

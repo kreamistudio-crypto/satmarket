@@ -1528,6 +1528,25 @@ try:
         SCORTA_CODICI = True
 except ImportError:
     SCORTA_CODICI = True
+# L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore, ok di Andrea):
+# chi ha scritto un ebook (o ne ha i diritti) lo carica una volta, EPUB o
+# PDF, e a ogni pagamento Barattolo lo consegna da solo. Mai la rivendita
+# di un ebook comprato altrove (Kindle, DRM, sentenza UE Tom Kabinet
+# 2019): la spunta dei diritti e' obbligatoria. Acceso di serie (regola
+# delle leve del 14 nov); False = interruttore d'emergenza: niente ebook
+# nuovi e niente consegna da sola, gli ordini tornano alla consegna a mano.
+try:
+    from config import EBOOK_ATTIVO
+    if not isinstance(EBOOK_ATTIVO, bool):
+        print("[digitale] EBOOK_ATTIVO non e' True/False: resta acceso")
+        EBOOK_ATTIVO = True
+except ImportError:
+    EBOOK_ATTIVO = True
+try:
+    from config import EBOOK_MAX_MB
+    EBOOK_MAX_MB = max(1, min(int(EBOOK_MAX_MB), 60))
+except (ImportError, TypeError, ValueError):
+    EBOOK_MAX_MB = 20         # il peso massimo del file, sui byte veri
 # L'ABBONAMENTO A UN CANALE TELEGRAM (20 nov 2026, cantiere abbonamento-
 # canale, idea e ok di Andrea: il negozio AndreAI vende un mese del suo
 # canale privato «Bitcoin On»). Chi paga riceve da solo un link d'invito
@@ -15635,6 +15654,18 @@ def init_db():
     con.execute("CREATE TABLE IF NOT EXISTS prestito_ritorni("
                 "annuncio_id INTEGER PRIMARY KEY, venditore_id INTEGER, "
                 "testo TEXT DEFAULT '', aggiornato INTEGER DEFAULT 0)")
+    # L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore): il file
+    # dell'annuncio in una TABELLA SUA e mai fra le colonne di `annunci`,
+    # che girano intere in troppe letture (il patto di prestito_ritorni):
+    # il nome del file sul disco (`ebook/<a caso>.<est>` sotto contenuti/),
+    # il tipo riconosciuto dai byte, il nome per chi scarica, il peso e il
+    # minuto della spunta «L'ho scritto io, o ho i diritti per venderlo»,
+    # che resta come prova se arriva una segnalazione.
+    con.execute("CREATE TABLE IF NOT EXISTS ebook_file("
+                "annuncio_id INTEGER PRIMARY KEY, file TEXT DEFAULT '', "
+                "tipo TEXT DEFAULT '', nome TEXT DEFAULT '', "
+                "byte INTEGER DEFAULT 0, diritti_il INTEGER DEFAULT 0, "
+                "caricato INTEGER DEFAULT 0)")
     # I CREDITI DA RECUPERARE: il pagamento rimasto appeso sulla
     # cassaforte d'origine quando l'ordine e' stato pagato da un'altra.
     # Quei sats sono impegnati LA' finche' quel pagamento non si decide:
@@ -39923,6 +39954,10 @@ SOTTOCATEGORIE = {
     "Libri e media": (
         ("libri", "Libri e saggi"),
         ("fumetti-manga", "Fumetti e manga"),
+        # (16 dic 2026, cantiere ebook-autore) SOLO di chi l'ha scritto:
+        # la sceglie chi carica il file con la spunta dei diritti, mai il
+        # giudice silenzioso (nessuna parola la indovina)
+        ("ebook", "Ebook e PDF"),
     ),
     "Musica e film": (
         ("vinili", "Vinili e dischi"),
@@ -43217,6 +43252,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # del form Vendi. `globals()`: la leva nasce piu' giu' nel file
         risposta["prestolo"] = prestolo_per(user["id"] if user else 0)
         risposta["prestito_giorni"] = int(globals().get("PRESTITO_GIORNI", 40))
+        # ...e L'EBOOK DELL'AUTORE (16 dic 2026): il campo del file nel
+        # form Vendi, col suo peso massimo
+        risposta["ebook"] = bool(globals().get("EBOOK_ATTIVO", True))
+        risposta["ebook_max_mb"] = int(globals().get("EBOOK_MAX_MB", 20))
         # ...e le SOTTOCATEGORIE (18 nov 2026): la leva, che decide anche
         # il campo del form Vendi, e i conteggi della tendina — GLOBALI
         # come quelli per categoria (una famiglia conta UNO, le righe
@@ -43493,6 +43532,14 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         prezzo_sats, prezzo_eur, tg_id=user["id"])
     if prestito:
         quantita = 1
+    # L'EBOOK DELL'AUTORE (16 dic 2026): la spunta dei diritti e il file,
+    # giudicati qui coi loro no, prima di ogni scrittura. Un file non si
+    # esaurisce: la quantita' va al sentinel dei servizi
+    ebook = ebook_da_payload(
+        d, categoria_valida(d.get("categoria")), consegna, anche_dig,
+        bool(asta_secondi), palio, abbonamento, varianti, prestito)
+    if ebook:
+        quantita = MAX_QUANTITA_ANNUNCIO
     testo_mod = testo_da_moderare(
         d.get("descrizione", ""), didascalie_nuove, scelte_nuove
         or (json.dumps([[nome_var, [v["voce"] for v in varianti]]])
@@ -43607,6 +43654,16 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     except HTTPException:
         con.close()
         raise
+    # il file dell'ebook si scrive PRIMA della riga: un disco che dice di
+    # no lascia il database com'era (il patto della foto del contenuto)
+    ebook_rel = ""
+    if ebook:
+        try:
+            ebook_rel = scrivi_file_ebook(ebook["raw"], ebook["est"])
+        except HTTPException:
+            con.close()
+            raise
+        sotto = EBOOK_SOTTO
     con.execute(
         "INSERT INTO annunci(venditore_id,titolo,descrizione,categoria,"
         "sottocategoria,"
@@ -43648,6 +43705,9 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
          durata_da_payload(d, consegna),
          servizio_limite_ordine_da_payload(d, consegna)))
     annuncio_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    if ebook_rel:
+        registra_ebook(con, annuncio_id, ebook_rel, ebook["tipo"],
+                       len(ebook["raw"]))
     # LA CASA DEL B&B (13 dic 2026): notti minime e ospiti, stesso UPDATE
     # a parte e stessa transazione — solo per una casa che si prenota
     notti_bnb, ospiti_bnb = bnb_da_payload(
@@ -46617,6 +46677,21 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             d, categoria_valida(d.get("categoria")), consegna, anche_dig,
             False, None, 0, scelte_del_venditore(d.get("scelte")), valuta,
             prezzo_sats, prezzo_eur, tg_id=user["id"])
+        # L'EBOOK (16 dic 2026): lo stesso giudice di pubblica. La voce
+        # assente CONSERVA quella che c'e' (il patto della sottocategoria
+        # qui sotto), e un ebook che ha gia' il suo file lo tiene: il
+        # file nuovo e' la nuova edizione
+        ebook_prima = con.execute(
+            "SELECT file FROM ebook_file WHERE annuncio_id=?",
+            (annuncio_id,)).fetchone()
+        ebook_prima = ebook_prima["file"] if ebook_prima else ""
+        ebook_mod = ebook_da_payload(
+            d if "sottocategoria" in d
+            else {**d, "sottocategoria": a["sottocategoria"]},
+            categoria_valida(d.get("categoria")), consegna, anche_dig,
+            False, None, int(bool(d.get("abbonamento"))),
+            scelte_del_venditore(d.get("scelte")), prestito_mod,
+            ha_file=bool(ebook_prima))
     except HTTPException:
         con.close()
         raise
@@ -46668,6 +46743,8 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             abbonamento = int(bool(e_abbonamento(a) and consegna == "digitale"
                                    and not anche_dig))
         if abbonamento:
+            quantita = MAX_QUANTITA_ANNUNCIO
+        if ebook_mod:
             quantita = MAX_QUANTITA_ANNUNCIO
     except HTTPException:
         con.close()
@@ -46862,6 +46939,16 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                 foto_finali.append(nome)
                 didascalie_finali.append(didascalie_nuove[i])
 
+    # LA NUOVA EDIZIONE DELL'EBOOK (16 dic 2026): il file si scrive prima
+    # della riga, come le foto qui sopra; il vecchio se ne va in fondo
+    ebook_rel = ""
+    if ebook_mod and ebook_mod["raw"]:
+        try:
+            ebook_rel = scrivi_file_ebook(ebook_mod["raw"], ebook_mod["est"])
+        except HTTPException:
+            _togli_foto_mai_entrate(nomi_nuovi)
+            raise
+
     con = db()
     # valuta e prezzo_eur si scrivono SEMPRE entrambe: un annuncio che
     # torna in sats deve azzerare l'euro, o resterebbero residui.
@@ -46885,6 +46972,8 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         else a["sottocategoria"]) \
         or sottocategoria_indovina(categoria_valida(d.get("categoria")),
                                    d["titolo"], d.get("descrizione", ""))
+    if ebook_mod:
+        sotto = EBOOK_SOTTO
     cur_modifica = con.execute(
         "UPDATE annunci SET titolo=?, descrizione=?, categoria=?, "
         "sottocategoria=?, "
@@ -46923,6 +47012,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         con.rollback()
         con.close()
         _togli_foto_mai_entrate(nomi_nuovi)
+        _togli_file_ebook(ebook_rel)
         raise HTTPException(409, "Nel frattempo l'annuncio è cambiato: "
                                  "riaprilo e riprova")
     # LE DOMANDE (6 nov 2026): chiave assente = si conservano, ma non
@@ -47064,6 +47154,19 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         _tabella_prestito(con)
         con.execute("DELETE FROM prestito_ritorni WHERE annuncio_id=?",
                     (annuncio_id,))
+    # (16 dic 2026) l'ebook: la nuova edizione si registra; un annuncio
+    # che non e' piu' un ebook perde la sua riga (il file resta finche'
+    # un ordine lo cita: chi ha comprato tiene la sua copia)
+    ebook_via = ""
+    if ebook_rel:
+        ebook_via = registra_ebook(con, annuncio_id, ebook_rel,
+                                   ebook_mod["tipo"], len(ebook_mod["raw"]))
+    elif ebook_mod:
+        pass    # resta l'edizione che c'e' (i pezzi li ha scritti l'UPDATE)
+    elif ebook_prima:
+        con.execute("DELETE FROM ebook_file WHERE annuncio_id=?",
+                    (annuncio_id,))
+        ebook_via = ebook_prima
     ricalcola_adulti(con, [annuncio_id])
     # Il prezzo cambiato fa decadere le trattative APERTE: erano una
     # percentuale di un prezzo che non esiste piu'. Le offerte gia'
@@ -47100,6 +47203,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         decadute_carrello = []
     con.commit()
     con.close()
+    _togli_file_ebook(ebook_via)
     # La notifica DOPO il commit, come sempre
     for riga in decadute_prezzo:
         await notifica(riga["compratore_id"],
@@ -51956,6 +52060,15 @@ def _leve_stato():
                   spento="gli ordini nuovi tornano al campo unico: tutti i "
                          "codici si vedono insieme (quelli già consegnati "
                          "a riquadri restano così)"),
+            # L'EBOOK DELL'AUTORE (16 dic 2026): acceso di serie
+            _leva("Ebook dell'autore", "EBOOK_ATTIVO", EBOOK_ATTIVO,
+                  acceso="chi ha scritto un ebook lo carica (EPUB o PDF, "
+                         "spunta dei diritti obbligatoria) e Barattolo lo "
+                         "consegna da solo a ogni pagamento",
+                  spento="niente ebook nuovi e niente consegna da sola: "
+                         "gli ordini si consegnano a mano"),
+            _leva("Peso massimo di un ebook (MB)", "EBOOK_MAX_MB",
+                  EBOOK_MAX_MB),
             _leva("Tetto per compratori nuovi (sats)",
                   "TETTO_DIGITALE_NUOVI", TETTO_DIGITALE_NUOVI,
                   spento="chi non ha mai concluso un acquisto compra "
@@ -59989,6 +60102,8 @@ async def fai_offerta(annuncio_id: int, req: Request,
         # Stesso stile: si lima, non si scarta.
         if a["consegna"] == "servizio" and a["servizio_limite_ordine"]:
             pezzi = min(pezzi, a["servizio_limite_ordine"])
+        if e_ebook(a):          # (16 dic 2026) un ordine, una copia
+            pezzi = 1
     # Le due guardie di conteggio: una offerta attiva alla volta, e un
     # numero chiuso di tentativi totali. Niente await tra i COUNT e
     # l'INSERT: nel server mono-processo il blocco e' atomico (il
@@ -61699,6 +61814,11 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             # e la sua restituzione sono di un ordine per volta
             con.close()
             guardia_non_prestito(a, "mette nel carrello")
+        if e_ebook(a):
+            # (16 dic 2026) l'ebook parte da solo, e la consegna da sola
+            # guarda un ordine con un annuncio solo
+            con.close()
+            raise HTTPException(400, MSG_EBOOK_NEL_CARRELLO)
         if e_casa(a):
             # (13 dic 2026) una casa del B&B si paga solo dalla sua
             # prenotazione accettata: notti, date e prezzo fermi la'
@@ -63173,6 +63293,10 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(400, f"Per questo servizio il massimo per "
                                  f"ordine è {a['servizio_limite_ordine']} "
                                  f"unità: scegli una quantità più piccola")
+    # (16 dic 2026) un ebook e' un file: un ordine, una copia
+    if e_ebook(a) and richiesti > 1:
+        con.close()
+        raise HTTPException(400, MSG_EBOOK_UNA_COPIA)
     # Il fail-fast dello stock, di cortesia come in compra: la pagina
     # avvisa subito, e il ricontrollo vero resta quello della invoice.
     disponibile = a["quantita"] - _riservati(con, a["id"], per=user["id"])
@@ -63718,6 +63842,11 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
             # e la sua restituzione sono di un ordine per volta
             con.close()
             guardia_non_prestito(a, "mette nel carrello")
+        if e_ebook(a):
+            # (16 dic 2026) l'ebook parte da solo, e la consegna da sola
+            # guarda un ordine con un annuncio solo
+            con.close()
+            raise HTTPException(400, MSG_EBOOK_NEL_CARRELLO)
         if e_casa(a):
             # (13 dic 2026) una casa del B&B si paga solo dalla sua
             # prenotazione accettata: notti, date e prezzo fermi la'
@@ -66175,6 +66304,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(400, f"Per questo servizio il massimo per "
                                  f"ordine è {a['servizio_limite_ordine']} "
                                  f"unità: scegli una quantità più piccola")
+    # (16 dic 2026) un ebook e' un file: un ordine, una copia
+    if e_ebook(a) and richiesti > 1:
+        con.close()
+        raise HTTPException(400, MSG_EBOOK_UNA_COPIA)
     # L'ABBONAMENTO A UN CANALE (20 nov 2026): un mese per acquisto, solo
     # in Lightning (l'uscita on-chain vuole due firme, e l'ingresso nel
     # canale chiude l'acquisto da solo), e solo se il canale c'e' ancora
@@ -68450,6 +68583,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         # il link (o il rinnovo), dopo tutto il resto: fail-open, e un
         # guasto lo riprende la ronda
         await _abbonamento_dopo_incasso(ordine_id, canale_abbo)
+    elif (not e_set and ebook_per_ordine(o)
+          and await _ebook_dopo_incasso(ordine_id)):
+        # L'EBOOK DELL'AUTORE (16 dic 2026): il file parte da solo, dopo
+        # tutto il resto e fail-open. True = l'annuncio e' un ebook, e la
+        # scorta dei codici qui sotto non ci prova
+        pass
     elif not e_set and scorta_per_ordine(o):
         # LA SCORTA DI CODICI (24 nov 2026): il codice pronto, dopo tutto
         # il resto e fail-open; senza scorta non succede niente
@@ -73064,6 +73203,301 @@ async def _avvisa_scorta_finita(o):
     await notifica_ordine(o["venditore_id"], o["id"], msg_scorta_finita(o["id"]))
 
 
+# ---------------- L'EBOOK DELL'AUTORE (16 dic 2026) -----------------
+# Cantiere ebook-autore, idea del coordinatore e ok di Andrea («Sì, fai un
+# cantiere ebook dell'autore»; piano e testi approvati il 16 dic, 17:23).
+# Chi ha SCRITTO un ebook (o ne ha i diritti) lo vende in Li₿rattolo,
+# sottocategoria «Ebook e PDF»: lo carica una volta, EPUB o PDF, e a ogni
+# pagamento Barattolo lo consegna da solo. LA RIVENDITA DI UN EBOOK COMPRATO
+# ALTROVE NON SI FA: nell'UE e' vietata (sentenza Tom Kabinet, 2019), il
+# file si copia all'infinito e su Kindle c'e' il DRM — sarebbe pirateria
+# col nostro nome sopra. Per questo la spunta dei diritti e' OBBLIGATORIA
+# e il suo minuto resta scritto (`ebook_file.diritti_il`).
+# COME GIRA, e il perche' di ogni pezzo:
+# - IL FILE e' un CONTENUTO DIGITALE come la foto del buono: cifrato con
+#   `_cifra_blob`, nome imprevedibile, in `contenuti/ebook/` — la cartella
+#   del servizio (il server gira da `barattolo`, che altrove non scrive) e
+#   quindi anche il backup cifrato di sempre, che `contenuti/` lo porta.
+#   Il tipo lo dicono i BYTE (la lezione del PDF rinominato .jpg).
+# - LA CONSEGNA e' quella della scorta dei codici: un gancio in fondo a
+#   `_incassa_ordine`, fail-open (un guasto lascia l'ordine 'locked' e chi
+#   vende consegna a mano come sempre). L'ordine riceve `contenuto_file =
+#   'ebook/<nome>'`, quindi la rivelazione, la ricevuta, le 24 ore, la
+#   disputa e il download col biglietto di Telegram sono LE STESSE RIGHE
+#   del digitale di sempre: nessun percorso nuovo da difendere.
+# - LA NUOVA EDIZIONE vale per chi compra dopo: chi ha gia' comprato tiene
+#   il SUO file (l'ordine punta al nome), e il vecchio si cancella solo
+#   quando nessun ordine lo cita piu' (`_togli_file_ebook`).
+# - NON SI ESAURISCE: un file si copia, quindi la quantita' va al sentinel
+#   dei servizi (MAX_QUANTITA_ANNUNCIO); un ordine e' UNA copia.
+# - Le regole dei digitali restano tutte (DIGITALE_MIN_VENDITE e
+#   /digitale, TETTO_DIGITALE_NUOVI). Prestolo e' fuori per costruzione:
+#   `prestito_da_payload` gia' rifiuta la consegna digitale.
+EBOOK_DIR = os.path.join(CONTENUTI_DIR, "ebook")
+os.makedirs(EBOOK_DIR, exist_ok=True)
+EBOOK_SOTTO = "ebook"          # la voce di «Libri e media»
+EBOOK_CATEGORIA = "Libri e media"
+EBOOK_PREFISSO = "ebook/"      # cosi' l'ordine sa che il file e' un ebook
+
+# I TESTI APPROVATI DA ANDREA (16 dic 2026, 17:23)
+MSG_EBOOK_DIRITTI = ("Su Barattolo un ebook lo vende solo chi l'ha scritto o "
+                     "ne ha i diritti: spunta la casella per pubblicarlo.")
+MSG_EBOOK_FORMATO = "Carica un file EPUB o PDF"
+# (fuori dai testi approvati, e li' si legge solo da un client storto: il
+# form spegne da solo asta, varianti, estrazione e prestito)
+MSG_EBOOK_COSI = ("Un ebook si vende così com'è: niente asta, varianti, "
+                  "estrazione o prestito")
+MSG_EBOOK_SPENTO = "Gli ebook sono spenti in questo momento"
+
+
+def msg_ebook_pesante() -> str:
+    return f"Il file è troppo grande: al massimo {EBOOK_MAX_MB} MB"
+
+
+def msg_ebook_pronto(titolo: str) -> str:
+    return (f"📖 <b>Il tuo ebook «{html.escape(str(titolo or '')[:80])}» è "
+            f"pronto:</b> apri l'ordine e tocca «📥 Scarica l'ebook».")
+
+
+def msg_ebook_venduto(titolo: str) -> str:
+    return (f"📖 «{html.escape(str(titolo or '')[:80])}»: hai venduto una "
+            f"copia, l'ha consegnata Barattolo.")
+
+
+def _e_epub(raw: bytes) -> bool:
+    """PURA: e' un EPUB vero? Uno ZIP il cui file `mimetype` dice
+    `application/epub+zip` (la regola del formato). Si legge SOLO quel
+    file, e solo se e' piccolo: una bomba di decompressione non passa
+    dal suo `read()`."""
+    if raw[:4] != b"PK\x03\x04":
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            info = z.getinfo("mimetype")
+            if info.file_size > 64:
+                return False
+            return z.read(info).strip() == b"application/epub+zip"
+    except Exception:
+        return False
+
+
+def _documento_ebook(dataurl) -> tuple[bytes, str, str]:
+    """Dal data URL del client ai byte veri, col tipo riconosciuto dai
+    BYTE: solo PDF ed EPUB. Il peso si conta sui byte, mai sul base64."""
+    m = re.match(r"^data:([\w.+/-]*);base64,(.+)$",
+                 dataurl if isinstance(dataurl, str) else "", re.S)
+    if not m:
+        raise HTTPException(400, MSG_EBOOK_FORMATO)
+    # la cintura PRIMA di decodificare: il base64 pesa 4/3 dei byte
+    if len(m.group(2)) > (EBOOK_MAX_MB * 1024 * 1024) * 4 // 3 + 8:
+        raise HTTPException(400, msg_ebook_pesante())
+    try:
+        raw = base64.b64decode(m.group(2), validate=True)
+    except Exception:
+        raise HTTPException(400, MSG_EBOOK_FORMATO)
+    if not raw:
+        raise HTTPException(400, MSG_EBOOK_FORMATO)
+    if len(raw) > EBOOK_MAX_MB * 1024 * 1024:
+        raise HTTPException(400, msg_ebook_pesante())
+    if raw.startswith(b"%PDF-"):
+        return raw, "application/pdf", "pdf"
+    if _e_epub(raw):
+        return raw, "application/epub+zip", "epub"
+    raise HTTPException(400, MSG_EBOOK_FORMATO)
+
+
+def etichetta_ebook(titolo, est: str) -> str:
+    """PURA: il nome del file che scarica chi compra, dal TITOLO
+    dell'annuncio. Solo lettere senza accenti, cifre, spazi, punto e
+    trattino: il nome finisce nel Content-Disposition, che viaggia in
+    latin-1 — un «₿» o un'emoji farebbe esplodere la risposta."""
+    t = unicodedata.normalize("NFKD", str(titolo or ""))
+    t = t.encode("ascii", "ignore").decode("ascii")
+    t = re.sub(r"[^A-Za-z0-9 ._-]", "", t)
+    t = re.sub(r"\s+", " ", t).strip(" .-_")[:80].strip()
+    return f"{t or 'ebook'}.{est}"
+
+
+def chiede_ebook(d: dict) -> bool:
+    """PURA: il form dice che e' un ebook? La voce scelta a mano."""
+    return (d.get("sottocategoria") or "") == EBOOK_SOTTO
+
+
+def ebook_da_payload(d: dict, categoria: str, consegna: str, anche_dig,
+                     asta: bool, palio, abbonamento, varianti, prestito,
+                     ha_file: bool = False):
+    """Il giudice dell'ebook, PRIMA di ogni scrittura (il patto dei
+    giudici di `pubblica`): None se il form non lo chiede, altrimenti
+    {raw, tipo, est} del file nuovo (raw = b'' se la modifica conserva
+    quello che c'e': `ha_file`). Ogni no e' un 400 che non lascia
+    niente a meta'."""
+    if not chiede_ebook(d):
+        return None
+    if not EBOOK_ATTIVO:
+        raise HTTPException(400, MSG_EBOOK_SPENTO)
+    if categoria != EBOOK_CATEGORIA or consegna != "digitale" or anche_dig:
+        raise HTTPException(400, MSG_EBOOK_COSI)
+    if asta or palio is not None or abbonamento or varianti or prestito:
+        raise HTTPException(400, MSG_EBOOK_COSI)
+    # la spunta vale per QUEL file: si chiede a ogni caricamento, e a chi
+    # diventa un ebook; un ritocco al prezzo conserva quella che c'e'
+    if d.get("ebook_diritti") is not True and (d.get("ebook_file")
+                                               or not ha_file):
+        raise HTTPException(400, MSG_EBOOK_DIRITTI)
+    if d.get("ebook_file"):
+        raw, tipo, est = _documento_ebook(d.get("ebook_file"))
+        return {"raw": raw, "tipo": tipo, "est": est}
+    if not ha_file:
+        raise HTTPException(400, MSG_EBOOK_FORMATO)
+    return {"raw": b"", "tipo": "", "est": ""}
+
+
+def scrivi_file_ebook(raw: bytes, est: str) -> str:
+    """Il file sul disco, cifrato: torna il nome da scrivere nella
+    tabella (`ebook/<a caso>.<est>`). Si chiama DOPO i giudici e prima
+    della riga; un disco che dice di no e' un 503 detto, mai un annuncio
+    con un file che non c'e'."""
+    nome = f"e_{secrets.token_hex(12)}.{est}"
+    try:
+        with open(os.path.join(EBOOK_DIR, nome), "wb") as out:
+            out.write(_cifra_blob(raw))
+    except Exception as e:
+        print(f"⚠️ Ebook non scritto sul disco: {e}")
+        raise HTTPException(503, "Non riesco a salvare il file adesso: "
+                                 "riprova fra poco")
+    return EBOOK_PREFISSO + nome
+
+
+def registra_ebook(con, annuncio_id: int, file_rel: str, tipo: str,
+                   byte: int) -> str:
+    """La riga dell'ebook (nuova, o la nuova edizione): torna il file
+    VECCHIO da togliere dopo il commit, o ''. La spunta si timbra a ogni
+    caricamento: e' la dichiarazione di chi ha caricato QUEL file."""
+    adesso = int(time.time())
+    r = con.execute("SELECT file FROM ebook_file WHERE annuncio_id=?",
+                    (annuncio_id,)).fetchone()
+    vecchio = r["file"] if r else ""
+    con.execute("INSERT OR REPLACE INTO ebook_file(annuncio_id, file, tipo, "
+                "nome, byte, diritti_il, caricato) VALUES(?,?,?,?,?,?,?)",
+                (annuncio_id, file_rel, tipo, "", int(byte), adesso, adesso))
+    return vecchio if vecchio != file_rel else ""
+
+
+def _togli_file_ebook(file_rel: str):
+    """Il file vecchio se ne va SOLO se nessuno lo cita piu': ne' un
+    annuncio ne' un ordine (chi ha comprato tiene la sua copia, ed e'
+    anche la prova in disputa). Dopo il commit, mai prima."""
+    if not file_rel or not file_rel.startswith(EBOOK_PREFISSO):
+        return
+    con = db()
+    try:
+        citato = con.execute(
+            "SELECT 1 FROM ebook_file WHERE file=? UNION ALL "
+            "SELECT 1 FROM ordini WHERE contenuto_file=? LIMIT 1",
+            (file_rel, file_rel)).fetchone()
+    finally:
+        con.close()
+    if citato:
+        return
+    try:
+        os.remove(os.path.join(CONTENUTI_DIR, file_rel))
+    except OSError:
+        pass
+
+
+def e_ebook(a) -> bool:
+    """PURA: l'annuncio e' un ebook dell'autore? La voce la scrive solo
+    il giudice, insieme al file, quindi basta leggere la riga (le
+    guardie di carrello e quantita' non aprono il database)."""
+    return ((_campo(a, "sottocategoria") or "") == EBOOK_SOTTO
+            and (_campo(a, "consegna") or "") == "digitale")
+
+
+MSG_EBOOK_NEL_CARRELLO = ("Un ebook si compra da solo: Barattolo lo "
+                          "consegna appena paghi, fuori dal carrello")
+MSG_EBOOK_UNA_COPIA = "Un ebook si compra una copia per ordine"
+
+
+def e_ordine_ebook(o) -> bool:
+    """PURA: l'ordine e' stato consegnato da un ebook?"""
+    return str(_campo(o, "contenuto_file") or "").startswith(EBOOK_PREFISSO)
+
+
+def ebook_per_ordine(o) -> bool:
+    """PURA: quest'ordine puo' consegnarsi da un ebook? Il calco di
+    `scorta_per_ordine`: un mono a consegna digitale, non ancora
+    consegnato, a leva accesa (che l'annuncio abbia il file lo dice la
+    tabella, in `_ebook_dopo_incasso`)."""
+    return bool(EBOOK_ATTIVO
+                and (_campo(o, "consegna_scelta") or "") == "digitale"
+                and int(_campo(o, "annuncio_id", 0) or 0) > 0
+                and not (_campo(o, "contenuto_digitale") or "")
+                and not int(_campo(o, "abbonamento_canale", 0) or 0))
+
+
+async def _ebook_dopo_incasso(ordine_id: int) -> bool:
+    """I sats sono nel deposito: se l'annuncio e' un ebook col suo file,
+    si consegna adesso. Torna True se l'annuncio e' un ebook (consegnato
+    o no), cosi' la scorta dei codici non ci prova dopo. FAIL-OPEN: un
+    guasto lascia l'ordine 'locked' e i moderatori lo sanno; chi vende
+    consegna a mano come sempre."""
+    con = db()
+    try:
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        if not o or o["stato"] != "locked" or not ebook_per_ordine(o):
+            return False
+        # l'annuncio dev'essere ANCORA un ebook (un cambio di categoria
+        # dalla modifica di piu' annunci lo fa tornare un digitale qualsiasi)
+        a = con.execute("SELECT titolo, sottocategoria, consegna FROM annunci "
+                        "WHERE id=?", (o["annuncio_id"],)).fetchone()
+        if not a or not e_ebook(a):
+            return False
+        e = con.execute("SELECT * FROM ebook_file WHERE annuncio_id=?",
+                        (o["annuncio_id"],)).fetchone()
+        if not e or not e["file"]:
+            return False
+        # il titolo NUDO: va nel contenuto e nel nome del file; negli
+        # avvisi lo scappano msg_ebook_pronto/msg_ebook_venduto
+        libro = a["titolo"] or "Ebook"
+        if not os.path.isfile(os.path.join(CONTENUTI_DIR, e["file"])):
+            print(f"⚠️ Ordine #{ordine_id}: il file dell'ebook non c'è "
+                  f"sul disco, consegna a mano")
+            await notifica_admin(
+                f"⚠️ <b>Ordine #{ordine_id}: l'ebook non è partito da "
+                f"solo</b> (il file non c'è sul disco). Chi vende può "
+                f"consegnarlo a mano dall'ordine, o ricaricarlo.",
+                argomento="dispute")
+            return True
+        est = e["file"].rsplit(".", 1)[-1]
+        adesso = int(time.time())
+        cur = con.execute(
+            "UPDATE ordini SET stato='shipped', "
+            "corriere='Consegna digitale', tracking='', spedito_il=?, "
+            "contenuto_digitale=?, contenuto_file=?, contenuto_file_tipo=?, "
+            "contenuto_file_nome=?, dalla_scorta=1, aggiornato=? "
+            "WHERE id=? AND stato='locked' AND COALESCE(contenuto_digitale,'')=''",
+            (adesso, _cifra_contenuto(f"📖 {libro}"), e["file"], e["tipo"],
+             etichetta_ebook(libro, est), adesso, ordine_id))
+        if cur.rowcount != 1:
+            con.rollback()
+            return True
+        con.commit()
+        print(f"📖 Ordine #{ordine_id}: ebook consegnato da Barattolo "
+              f"(annuncio #{o['annuncio_id']}, {e['byte']} byte)")
+        await notifica_ordine(o["compratore_id"], ordine_id,
+                              msg_ebook_pronto(libro))
+        await notifica_ordine(o["venditore_id"], ordine_id,
+                              msg_ebook_venduto(libro))
+        return True
+    except Exception as ex:
+        print(f"⚠️ Ordine #{ordine_id}: ebook dopo l'incasso interrotto: "
+              f"{ex}")
+        return True
+    finally:
+        con.close()
+
+
 @app.post("/api/orders/{ordine_id}/consegna-digitale")
 async def consegna_digitale(ordine_id: int, req: Request,
                             x_tg_init_data: str = Header(""),
@@ -73141,6 +73575,15 @@ async def consegna_digitale(ordine_id: int, req: Request,
     if int(_campo(o, "abbonamento_canale", 0) or 0):
         con.close()
         raise HTTPException(400, MSG_ABBONAMENTO_DA_SOLO)
+    # L'EBOOK (16 dic 2026): il file l'ha consegnato Barattolo e lo citano
+    # anche gli altri ordini — una correzione qui lo cancellerebbe dal
+    # disco a tutti (`vecchio` piu' giu'). La nuova edizione si carica
+    # dall'annuncio
+    if e_ordine_ebook(o):
+        con.close()
+        raise HTTPException(400, "Questo ebook l'ha già consegnato "
+                                 "Barattolo: una nuova edizione si carica "
+                                 "da «Modifica» dell'annuncio")
     # UN CODICE ALLA VOLTA (16 nov 2026): da due pezzi in su un riquadro
     # per pezzo, col suo ramo — la ricevuta qui sotto (`consegnato`)
     # guarda il campo unico, e sui riquadri il confine e' l'ultimo
@@ -126925,7 +127368,12 @@ async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
         # contenuto e' cambiato prima che venisse letto. Il contenuto
         # in se' il moderatore lo legge dal dettaglio, che qui e' la
         # differenza dichiarata con la busta.
-        if o["contenuto_file"]:
+        if e_ordine_ebook(o):
+            # (16 dic 2026) l'ebook dell'autore: il file l'ha consegnato
+            # Barattolo, e il moderatore lo scarica dal dettaglio
+            rivelato += (", un ebook consegnato da Barattolo (il file si "
+                         "scarica dal dettaglio)")
+        elif o["contenuto_file"]:
             rivelato += ", con un'immagine allegata"
         n = o["contenuto_correzioni"]
         if n:
@@ -129873,6 +130321,10 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
         # flag, come per il documento della busta. Le CORREZIONI
         # invece escono: sono un fatto, e il venditore ci legge se ha
         # gia' corretto (il moderatore le ha nella nota di disputa).
+        # (16 dic 2026) l'ebook dell'autore: il SOLO flag, che cambia le
+        # parole del pannello («📥 Scarica l'ebook»), mai il nome
+        r["ebook"] = str(r.get("contenuto_file") or "").startswith(
+            EBOOK_PREFISSO)
         r["contenuto_documento"] = bool(r.pop("contenuto_file", ""))
         r.pop("contenuto_file_tipo", "")
         r.pop("contenuto_file_nome", "")
