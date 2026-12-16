@@ -236,6 +236,10 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
                  "avvisa_revisione", "_moderatori_p2p", "_avvisati_mod_p2p",
                  "_recapita_p2p", "_destinatari_ponte", "_avvisa_liquidita"):
         exec(pezzo(nome), S)
+    # (16 dic 2026, inglese-bot) chi scrive al bot si fa ricordare la lingua
+    # del suo Telegram: qui non c'e' il database degli utenti, e il canale
+    # dei moderatori non c'entra con la lingua (la prova e' collaudo_lingua)
+    S["ricorda_lingua_telegram"] = lambda tg_id, codice: None
     gruppo, stanze, lamentele = S["_leggi_gruppo_admin"](canale_id, argomenti)
     S["_GRUPPO_ADMIN"] = {"id": gruppo, "stanze": stanze, "giu": None,
                           "piano_fino": 0.0}

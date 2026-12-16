@@ -106674,8 +106674,13 @@ def prove_ricarica_resta():
         f = max(mini.rfind("\nasync function ", 0, pos), mini.rfind("\nfunction ", 0, pos))
         nome = mini[f:mini.index("(", f)].split("function ")[1]
         _dove.append((nome, riga.strip()))
-    prova("i cinque location.reload() sono i nostri, e ripartono tutti da capo",
-          [("esciWeb", "navDaCapo(); location.reload();"),
+    prova("i location.reload() sono i nostri: da capo dopo un cambio "
+          "d'identita', dove si era per il «Riprova» e per la lingua",
+          [# (16 dic 2026, inglese-in-pari) il cassetto «🌐 Lingua»: la
+           # persona e' la stessa, quindi si torna DOVE si era (il
+           # Profilo), come il «Riprova»; niente navDaCapo
+           ("scegliLingua", "if (u.href === location.href) location.reload(); else location.replace(u.href);"),
+           ("esciWeb", "navDaCapo(); location.reload();"),
            # (16 ott 2026, piu' account) i ricarichi del cambio d'account
            # passano da una porta sola, e l'avviso del bot tiene l'indirizzo
            ("ricaricaPerConto", "if (restaQui) { location.reload(); return; }"),
@@ -220639,8 +220644,13 @@ def prove_istanza_prova():
           ("h.classList.contains('istanza-prova') && !!admin" in cv
            and "h.classList.toggle('colori-veri', si)" in cv and "applicaTema();" in cv,
            "if (!r.ok || !me.tg_id) coloriVeriCollaudo(false);\n    if (!r.ok || !me.tg_id) throw ANONIMO;" in mini
-           and re.search(r"isAdmin = !!me\.admin;\n(?:    [^\n]*\n){0,4}"
-                         r"    coloriVeriCollaudo\(isAdmin\);", mini) is not None,
+           # subito dopo isAdmin: nello stesso blocco, senza un
+           # return, un throw o un await in mezzo (16 dic 2026: in mezzo
+           # ora ci sono le lingue, che erano 4 righe e sono 20)
+           and (lambda m: m is not None and not re.search(
+               r"\breturn\b|\bthrow\b|\bawait\b", m.group(1)))(
+               re.search(r"isAdmin = !!me\.admin;\n((?:    [^\n]*\n){0,40}?)"
+                         r"    coloriVeriCollaudo\(isAdmin\);", mini)),
            "&& !document.documentElement.classList.contains('colori-veri')" in at_v,
            "&& localStorage.getItem('barattolo_colori_veri') === '1')\n      document.documentElement.classList.add('colori-veri');" in mini,
            mini.index("document.documentElement.classList.add('colori-veri')") < mini.index("<body"),
