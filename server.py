@@ -122240,12 +122240,16 @@ def _cambi_db():
 def cambi_oggi(con, tg_id: int, adesso: int) -> int:
     """QUANTI CAMBI HA FATTO OGGI questa persona: nelle ultime 24 ore, i
     biglietti «nati» e quelli «chiesti» ancora freschi (un quarto d'ora).
-    Un cambio annullato prima di nascere non conta, e nemmeno uno nato e
-    annullato da chi l'ha fatto (16 dic 2026, annulla-swap) — a meno che
-    poi l'abbia pagato lo stesso e sia andato a buon fine."""
+    Un cambio annullato prima di nascere non conta. Uno NATO e annullato
+    da chi l'ha fatto («✕ Annulla lo swap», 16 dic 2026) CONTA finche' il
+    fornitore non lo dice non andato (scaduto): la richiesta resta pagabile
+    fino alla sua ora, e senza questo chi crea e annulla N swap e poi li
+    paga tutti passerebbe il tetto del giorno (revisione della promozione
+    del 16 dic notte). Liberato il posto, solo con l'esito della ronda."""
     r = con.execute(
         "SELECT COUNT(*) FROM cambi_liberi WHERE tg_id=? AND creato>? AND "
-        "((stato='nato' AND (COALESCE(annullato_il,0)=0 OR esito='fatto'))"
+        "((stato='nato' AND NOT (COALESCE(annullato_il,0)>0 AND "
+        "COALESCE(esito,'')='non_andato'))"
         " OR (stato='chiesto' AND creato>?))",
         (int(tg_id), int(adesso) - 86400,
          int(adesso) - CAMBIO_CHIESTO_VALE_S)).fetchone()
@@ -122487,11 +122491,12 @@ async def cambio_rinuncia(cid: int, x_tg_init_data: str = Header(""),
     """«✕ ANNULLA LO SWAP» (16 dic 2026, cantiere annulla-swap, ok di
     Andrea): chi ha fatto lo swap Lightning → bitcoin rinuncia prima di
     pagare la richiesta. SATS Routing non ha un annullo: la richiesta
-    scade da sola e nessun sats si muove. Qui si timbra solo l'ora, e il
-    cambio smette di contare nei tetti del giorno; lo stato resta «nato»
-    e la ronda degli esiti continua a guardarlo (se la paga lo stesso,
-    torna a contare). Solo un cambio «nato», del suo conto, senza esito
-    «fatto». Idempotente. Torna {ok, oggi}."""
+    scade da sola e nessun sats si muove. Qui si timbra solo l'ora; lo
+    stato resta «nato» e la ronda degli esiti continua a guardarlo. Nel
+    tetto del giorno CONTA finche' la ronda non lo vede scaduto (la
+    richiesta resta pagabile fino alla sua ora: `cambi_oggi`). Solo un
+    cambio «nato», del suo conto, senza esito «fatto». Idempotente. Torna
+    {ok, oggi}."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     adesso = int(time.time())
     async with _lucchetto_cambi:

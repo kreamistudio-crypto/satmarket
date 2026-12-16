@@ -279,11 +279,34 @@ def giro(c):
                        (ids[0],)).fetchone()
     con.close()
     prova("chi l'ha fatto rinuncia al cambio nato: si timbra l'ora, lo stato resta "
-          "«nato» (la ronda lo segue ancora) e non conta piu' nel giorno",
-          (5, 200, True, 4, ("nato", 1), 4),
+          "«nato» (la ronda lo segue ancora) e CONTA ancora nel giorno: la "
+          "richiesta e' pagabile fino alla sua ora",
+          (5, 200, True, 5, ("nato", 1), 5),
           (prima, codice, a.get("ok"), a.get("oggi"), tuple(riga), leve(c, 999).get("oggi")))
     _, a = rinuncia(c, 999, ids[0])
-    prova("...due volte: idempotente", (True, 4), (a.get("ok"), a.get("oggi")))
+    prova("...due volte: idempotente", (True, 5), (a.get("ok"), a.get("oggi")))
+    # (revisione 16 dic notte) crea, annulla, crea... e poi paga tutto: il
+    # tetto tiene, il sesto biglietto e' «tetto_giorno»
+    _, b6 = biglietto(c, 999, 100_000)
+    prova("...annullato ma non ancora scaduto: il posto NON si libera, il sesto "
+          "biglietto resta «tetto_giorno»", (False, "tetto_giorno"),
+          (b6.get("ok"), b6.get("motivo")))
+    con = srv.db()
+    con.execute("UPDATE cambi_liberi SET esito='non_andato' WHERE id=?", (ids[0],))
+    con.commit()
+    con.close()
+    prova("...il fornitore lo dice scaduto (esito della ronda): ora il posto si libera",
+          4, leve(c, 999).get("oggi"))
+    con = srv.db()
+    con.execute("UPDATE cambi_liberi SET annullato_il=0 WHERE id=?", (ids[0],))
+    con.commit()
+    con.close()
+    prova("...ma uno scaduto NON annullato conta come sempre", 5,
+          leve(c, 999).get("oggi"))
+    con = srv.db()
+    con.execute("UPDATE cambi_liberi SET esito='', annullato_il=1 WHERE id=?", (ids[0],))
+    con.commit()
+    con.close()
     prova("...un biglietto non nato no; il cambio di un altro: 404",
           ((False, "chiesto"), 404),
           ((lambda x: (x.get("ok"), x.get("motivo")))(rinuncia(c, 999, ids[1])[1]),
@@ -476,7 +499,7 @@ async function natoCambioAlServer(id, rec){ server.push(['nato', id, {swap_id: r
 async function liberaBigliettoCambio(id){ server.push(['annulla', id]); return {ok: true}; }
 /* (16 dic 2026, annulla-swap) «✕ Annulla lo swap»: la rinuncia al server
    e la domanda di casa, finte e contate */
-async function rinunciaCambioAlServer(id){ server.push(['rinuncia', id]); return {ok: true, oggi: 0}; }
+async function rinunciaCambioAlServer(id){ server.push(['rinuncia', id]); return {ok: true, oggi: 1}; }
 const domande = [];
 function chiediConferma(c){ domande.push(c); }
 async function pagaSwapAlServer(rec){ server.push(['paga', rec.ordine]); return null; }
@@ -1100,11 +1123,11 @@ def il_telefono(base):
             "Annulla lo swap", "Indietro", "allarme"], [False, True, 0]),
           (a["domanda"], a["primaDelSi"]))
     prova("...al sì: segnato, non piu' vivo, torna il riquadro per uno swap nuovo, la "
-          "rinuncia al server sul biglietto 41 (e il conto del giorno che torna), la frase "
+          "rinuncia al server sul biglietto 41 (e il conto del giorno lo dice il server), la frase "
           "«Annullato», niente pallini; ma resta sorvegliato finche' non scade",
           {"segnato": True, "vivo": True, "riquadro": True, "server": ["rinuncia:41"],
            "frase": "Annullato: nessun sats si è mosso. Puoi fare uno swap nuovo.",
-           "tappa": -1, "sorvegliato": 1, "oggi": 0}, a["dopo"])
+           "tappa": -1, "sorvegliato": 1, "oggi": 1}, a["dopo"])
     prova("...nella lista «I tuoi swap» c'e' «Annullato», e non si annulla due volte",
           (True, 0), (a["lista"], a["dueVolte"]))
     prova("...se il wallet la paga lo stesso: torna vivo, la carta normale coi bitcoin in "

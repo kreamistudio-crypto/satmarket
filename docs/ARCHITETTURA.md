@@ -36999,8 +36999,10 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   pagina; solo il proprietario, solo a `nato`, mai con esito `fatto`,
   idempotente): timbra `cambi_liberi.annullato_il` e risponde `{ok,
   oggi}`. Lo stato resta `nato` (la ronda degli esiti lo segue ancora);
-  `cambi_oggi` non conta un nato annullato, a meno che il suo esito sia
-  `fatto`. Il primo pallino dei tre si chiama «Pagamento» (non «Pagato»).
+  `cambi_oggi` CONTA un nato annullato finché la ronda non gli scrive
+  l'esito `non_andato` (scaduto): la richiesta resta pagabile fino alla
+  sua ora, e senza questo crea-annulla-paga passerebbe il tetto del
+  giorno (revisione della promozione del 16 dic notte). Il primo pallino dei tre si chiama «Pagamento» (non «Pagato»).
   Il giro vero: `collaudo_cambio_libero`.
 
   IL CAMBIO LIBERO, TAPPA 3: IL TUO INDIRIZZO → LIGHTNING, DIETRO UNA
