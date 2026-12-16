@@ -19616,19 +19616,30 @@ function barreDellApp(){
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
 const LINGUA_VER = '179849c19a';
+/* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
+   gemello di en.js, con la sua versione. La lingua di Telegram o del
+   browser che comincia per «es» sceglie lo spagnolo; la scelta e la
+   lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
+   (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
+   il cassetto «🌐 Lingua» del Profilo e il menu della home. */
+const LINGUA_VER_ES = '0bd203c31f';
+const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
-  const italiano = l => !l || String(l).toLowerCase().startsWith('it');
+  const da = l => {
+    l = String(l || '').toLowerCase();
+    return (!l || l.startsWith('it')) ? 'it' : l.startsWith('es') ? 'es' : 'en';
+  };
   let scelta = '';
   try {
     const q = new URLSearchParams(location.search).get('lingua');
-    if (q === 'it' || q === 'en') { scelta = q; localStorage.setItem('barattolo_lingua', q); }
+    if (LINGUE_APP.includes(q)) { scelta = q; localStorage.setItem('barattolo_lingua', q); }
     else scelta = localStorage.getItem('barattolo_lingua') || '';
   } catch(e){}
-  if (scelta === 'it' || scelta === 'en') return scelta;
+  if (LINGUE_APP.includes(scelta)) return scelta;
   const tw = window.Telegram && window.Telegram.WebApp;
   if (tw && tw.initData)
-    return italiano(tw.initDataUnsafe && tw.initDataUnsafe.user && tw.initDataUnsafe.user.language_code) ? 'it' : 'en';
-  return italiano(navigator.language) ? 'it' : 'en';
+    return da(tw.initDataUnsafe && tw.initDataUnsafe.user && tw.initDataUnsafe.user.language_code);
+  return da(navigator.language);
 }
 /* SOLO A CHI E' AMMESSO (16 dic 2026, cantiere inglese-in-pari, Andrea:
    «Solo moderatori, poi tutti»). Il dizionario si chiede solo se l'ultima
@@ -19641,14 +19652,24 @@ function linguaApp(){
 function ingleseConcesso(){
   try { return localStorage.getItem('barattolo_inglese') === '1'; } catch(e){ return false; }
 }
-function caricaInglese(){
-  if (caricaInglese.fatto) return;
-  caricaInglese.fatto = true;
+/* lo spagnolo ha il suo ricordo, `barattolo_spagnolo`, scritto come
+   quello dell'inglese dopo /api/me («spagnolo») */
+function linguaConcessa(l){
+  if (l === 'en') return ingleseConcesso();
+  if (l !== 'es') return false;
+  try { return localStorage.getItem('barattolo_spagnolo') === '1'; } catch(e){ return false; }
+}
+function caricaLingua(l){
+  if (l !== 'en' && l !== 'es') return;
+  caricaLingua.fatte = caricaLingua.fatte || {};
+  if (caricaLingua.fatte[l]) return;
+  caricaLingua.fatte[l] = true;
   const s = document.createElement('script');
-  s.src = '/lingua/en.js?v=' + LINGUA_VER;
+  s.src = '/lingua/' + l + '.js?v=' + (l === 'es' ? LINGUA_VER_ES : LINGUA_VER);
   document.head.appendChild(s);
 }
-if (linguaApp() === 'en' && ingleseConcesso()) caricaInglese();
+function caricaInglese(){ caricaLingua('en'); }
+if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());
 </script>
 </head>
 <body>
@@ -23078,6 +23099,7 @@ document.getElementById('cartello')?.remove();</script>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="tema-pill" id="linguaIt" onclick="scegliLingua('it')">🇮🇹 Italiano</button>
             <button class="tema-pill" id="linguaEn" onclick="scegliLingua('en')">🇬🇧 English</button>
+            <button class="tema-pill" id="linguaEs" onclick="scegliLingua('es')">🇪🇸 Español</button>
           </div>
         </div>
       </div>
@@ -26432,6 +26454,7 @@ let myCarrelloOnchain = false;  // il carrello di un negozio anche on-chain (9 d
 let myBitpost = false;      // le gift card di Bitpost (20 nov 2026)
 let myBrum = false;         // ₿rum ₿rum, le spedizioni a tappe (13 dic 2026)
 let myInglese = false;      // l'app in inglese per me (16 dic 2026, inglese-in-pari)
+let mySpagnolo = false;     // ...e in spagnolo (16 dic 2026, cantiere spagnolo)
 let myBrumPorta = false;    // ...e la porta del driver, anche per chi ha solo un pacco in corso (14 dic)
 /* (20 nov 2026) chi vede la casella «🔑 Abbonamento al mio canale» */
 let myAbboCanale = false;
@@ -31327,7 +31350,9 @@ function linguaSwap(){
   /* (17 nov 2026, inglese-tappa-1) la lingua di tutta l'app, decisa
      in testa alla pagina; il ramo sotto resta per i banchi di prove.py,
      che eseguono questa funzione da sola */
-  if (typeof linguaApp === 'function') return linguaApp();
+  /* lo spagnolo non ha testi suoi qui: prende gli italiani, e li
+     traduce il dizionario come il resto della pagina */
+  if (typeof linguaApp === 'function') return linguaApp() === 'es' ? 'it' : linguaApp();
   let l = '';
   try { l = String(tg?.initDataUnsafe?.user?.language_code || ''); } catch(e){}
   return (!l || l.toLowerCase().startsWith('it')) ? 'it' : 'en';
@@ -31506,7 +31531,10 @@ function finestreInglesi(){
   }
 }
 function numeriInglesi(){
-  const mappa = f => function(loc, opt){ return f.call(this, loc === 'it-IT' ? 'en-GB' : loc, opt); };
+  /* (16 dic 2026, cantiere spagnolo) lo spagnolo scrive i numeri come
+     l'italiano, ma i mesi e i giorni in spagnolo: 'es-ES' */
+  const dove = LINGUA === 'es' ? 'es-ES' : 'en-GB';
+  const mappa = f => function(loc, opt){ return f.call(this, loc === 'it-IT' ? dove : loc, opt); };
   Number.prototype.toLocaleString = mappa(Number.prototype.toLocaleString);
   for (const m of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
     Date.prototype[m] = mappa(Date.prototype[m]);
@@ -41919,10 +41947,13 @@ function applicaNatale(acceso){
 function vestiLingua(){
   const acc = el('accLingua');
   if (!acc) return;
-  acc.style.display = myInglese ? '' : 'none';
+  acc.style.display = (myInglese || mySpagnolo) ? '' : 'none';
+  el('linguaEn').style.display = myInglese ? '' : 'none';
+  el('linguaEs').style.display = mySpagnolo ? '' : 'none';
   const l = linguaApp();
   el('linguaIt').classList.toggle('active', l === 'it');
   el('linguaEn').classList.toggle('active', l === 'en');
+  el('linguaEs').classList.toggle('active', l === 'es');
 }
 /* la lingua in cui il server scrive bot e avvisi a questa persona;
    fail-open: se non arriva, la ridice la pagina alla prossima apertura */
@@ -41934,7 +41965,7 @@ function salvaLinguaServer(l){
     body: JSON.stringify({lingua: l})}).catch(() => {});
 }
 async function scegliLingua(l){
-  if (l !== 'it' && l !== 'en') return;
+  if (!LINGUE_APP.includes(l)) return;
   if (l === linguaApp()) return;
   haptic();
   try { localStorage.setItem('barattolo_lingua', l); } catch(e){}
@@ -156248,11 +156279,14 @@ async function avvia(){
     /* L'INGLESE (16 dic 2026, inglese-in-pari): il server dice se posso
        averlo; la pagina se lo ricorda per caricarlo subito la volta dopo */
     myInglese = me.inglese === true;
+    mySpagnolo = me.spagnolo === true;
     try {
       if (myInglese) localStorage.setItem('barattolo_inglese', '1');
       else localStorage.removeItem('barattolo_inglese');
+      if (mySpagnolo) localStorage.setItem('barattolo_spagnolo', '1');
+      else localStorage.removeItem('barattolo_spagnolo');
     } catch(e){}
-    if (myInglese && linguaApp() === 'en') caricaInglese();
+    if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());
     vestiLingua();
     /* IL BOT NELLA STESSA LINGUA (16 dic 2026, inglese-bot): il server
        scrive bot e avvisi nella lingua che gli ha detto la pagina */

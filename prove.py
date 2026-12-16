@@ -64372,6 +64372,8 @@ LEVE_NEL_LIBRO = {
     "ACCOUNT_CANCELLABILE": "Cancellare l'account",
     "LINGUA_INGLESE": "Barattolo in inglese",
     "LINGUA_INGLESE_SOLO_ADMIN": "«Inglese solo ai moderatori»",
+    "LINGUA_SPAGNOLO": "Barattolo in spagnolo",
+    "LINGUA_SPAGNOLO_SOLO_ADMIN": "«Spagnolo solo ai moderatori»",
     "ASSISTENZA_ATTIVA": "«💬 Assistenza»",
     "GIOCO_TAPPO_ATTIVO": "La Caccia a Tappo è il gioco di Barattolo",
     "STRADINA_ATTIVA": "Rotta per la Luna (pronta dal 17 novembre 2026",
@@ -227039,11 +227041,27 @@ def prove_lingua_inglese():
     prova("inglese: la pagina chiede il dizionario con quella versione, "
           "solo a chi legge in inglese ed e' ammesso (16 dic: /api/me "
           "«inglese», ricordato in barattolo_inglese)", (True, True, True),
-          ("s.src = '/lingua/en.js?v=' + LINGUA_VER;" in mini,
-           "if (linguaApp() === 'en' && ingleseConcesso()) caricaInglese();" in mini
-           and "if (myInglese && linguaApp() === 'en') caricaInglese();" in mini
-           and "return localStorage.getItem('barattolo_inglese') === '1';" in mini,
-           "\nlingua/en.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()))
+          ("s.src = '/lingua/' + l + '.js?v=' + (l === 'es' ? LINGUA_VER_ES : LINGUA_VER);" in mini,
+           mini.count("if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());") == 2
+           and "return localStorage.getItem('barattolo_inglese') === '1';" in mini
+           and "return localStorage.getItem('barattolo_spagnolo') === '1';" in mini,
+           "\nlingua/en.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()
+           and "\nlingua/es.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()))
+
+    # --- 1bis. LO SPAGNOLO, il gemello (16 dic 2026, cantiere spagnolo) ---
+    # Le STESSE chiavi di en.js, nello stesso numero: una frase nuova
+    # con l'inglese e senza lo spagnolo (o viceversa) e' rossa qui, e
+    # la guardia 5 (le frasi senza inglese) copre cosi' anche lo spagnolo.
+    grezzo_es = open(os.path.join("lingua", "es.js"), "rb").read()
+    testo_es = grezzo_es.decode("utf-8")
+    ver_es = re.search(r"const LINGUA_VER_ES = '([0-9a-f]+)';", mini)
+    prova("spagnolo: LINGUA_VER_ES e' l'inizio dello sha256 di lingua/es.js",
+          _hl.sha256(grezzo_es).hexdigest()[:10], ver_es and ver_es.group(1))
+    chiavi_en = re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M)
+    chiavi_es = re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo_es, re.M)
+    prova("spagnolo: lingua/es.js ha esattamente le chiavi di lingua/en.js "
+          "(una frase nuova va in tutti e due)", ([], []),
+          (sorted(set(chiavi_en) - set(chiavi_es))[:40], sorted(set(chiavi_es) - set(chiavi_en))[:40]))
 
     # --- 2. il dizionario ---
     chiavi_testo = re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M)
@@ -227077,6 +227095,14 @@ console.log(JSON.stringify({quante: Object.keys(d).length, guai}));
               "almeno trecento voci", True, esito.get("quante", 0) >= 300)
         prova("inglese: segnaposto in pari, rese piene, chiavi senza "
               "spazi ai bordi", [], esito.get("guai"))
+    esito_es = _node_banco(banco.replace(testo, testo_es).replace(
+        "globalThis.BARATTOLO_LINGUE.en;", "globalThis.BARATTOLO_LINGUE.es;"))
+    if esito_es is None:
+        salta("il dizionario spagnolo in node", "node non c'e'")
+    else:
+        prova("spagnolo: il dizionario si carica, con le stesse voci "
+              "dell'inglese, segnaposto in pari e rese piene",
+              (len(set(chiavi_en)), []), (esito_es.get("quante"), esito_es.get("guai")))
 
     # --- 3. le chiavi stanno nella pagina ---
     import html as _html
@@ -227099,7 +227125,7 @@ console.log(JSON.stringify({quante: Object.keys(d).length, guai}));
     # --- 4. il traduttore ---
     trad = pezzo_js(mini, "let LINGUA = (typeof linguaApp === 'function')",
                     "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
-    lingua = pezzo_js(mini, "function linguaApp(){", "\n}") + "\n}\n"
+    lingua = pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
     fmt_riga = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
     banco = r"""
 globalThis.self = globalThis;
@@ -227124,6 +227150,14 @@ window.Telegram.WebApp.initDataUnsafe.user.language_code = 'en';
 location.search = '?lingua=it&x=1'; out.paramIt = linguaApp();
 location.search = ''; out.ricordato = [linguaApp(), scatola.barattolo_lingua];
 scatola.barattolo_lingua = 'en'; out.ricordatoEn = linguaApp();
+/* lo spagnolo (16 dic 2026): Telegram e browser in «es», ?lingua=es */
+delete scatola.barattolo_lingua;
+window.Telegram.WebApp.initDataUnsafe.user.language_code = 'es';
+out.tgEs = linguaApp();
+window.Telegram = undefined; navigator.language = 'es-ES'; out.browserEs = linguaApp();
+location.search = '?lingua=es'; out.paramEs = [linguaApp(), scatola.barattolo_lingua];
+location.search = '?lingua=fr'; out.paramFr = linguaApp();
+location.search = '';
 caricaDizionario({"Ciao": "Hello", "{} oggetti": "{} items", "da {} a {}": "from {2} to {1}",
                   "· {} offerenti · si chiude tra": "· {} bidders · closes in", "Nuovo": "New",
                   "{} annunci": "{} listings", "Casella {}: {}": "Square {}: {}",
@@ -227163,6 +227197,10 @@ console.log(JSON.stringify(out));
               [o.get("nulla"), o.get("browserEn"), o.get("browserIt"),
                o.get("tgDe"), o.get("tgIt"), o.get("paramIt"),
                o.get("ricordato"), o.get("ricordatoEn")])
+        prova("spagnolo: linguaApp — Telegram «es» e browser «es-ES» danno "
+              "lo spagnolo, ?lingua=es vince e si ricorda, ?lingua=fr no",
+              ["es", "es", ["es", "es"], "es"],
+              [o.get("tgEs"), o.get("browserEs"), o.get("paramEs"), o.get("paramFr")])
         prova("inglese: traduci — spento tace; la frase secca (spazi "
               "ripiegati), la forma, i pezzi riordinati, la forma con la "
               "punteggiatura, la frase che manca, la frase vuota",
@@ -227233,8 +227271,9 @@ console.log(JSON.stringify(out));
     prova("inglese: la rotta /lingua/{codice}.js con la lista chiusa e la "
           "leva, e nessun mount", (True, True, True, True),
           ('@app.get("/lingua/{codice}.js")' in src,
-           'LINGUE_FILE = ("en",)' in src,
-           "if codice not in LINGUE_FILE or not LINGUA_INGLESE:" in src,
+           'LINGUE_FILE = ("en", "es")' in src
+           and 'LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO"}' in src,
+           "if codice not in LINGUE_FILE or globals().get(LEVA_DEL_DIZIONARIO[codice]) is not True:" in src,
            'FileResponse(f"lingua/{codice}.js"' in src))
     # SPENTA di serie dal 17 nov 2026 sera (Andrea: «L'inglese della prima
     # parte lascialo spento»); ACCESA dal 16 dic 2026 (inglese-in-pari),
@@ -227253,11 +227292,24 @@ console.log(JSON.stringify(out));
            "\nLINGUA_INGLESE = True\nLINGUA_INGLESE_SOLO_ADMIN = True\n" in esempio,
            'profilo["inglese"] = inglese_ammesso(user["id"])' in src
            and 'return g.get("LINGUA_INGLESE_SOLO_ADMIN") is False or e_admin(tg_id)' in src))
+    prova("spagnolo: LINGUA_SPAGNOLO e LINGUA_SPAGNOLO_SOLO_ADMIN nascono "
+          "accese come le inglesi, nel pannello e nel config d'esempio; "
+          "/api/me dice «spagnolo»; i numeri e le date in es-ES",
+          (True, True, True, True, True),
+          ("    LINGUA_SPAGNOLO = True\nLINGUA_SPAGNOLO = LINGUA_SPAGNOLO is True" in src
+           and "LINGUA_SPAGNOLO_SOLO_ADMIN = LINGUA_SPAGNOLO_SOLO_ADMIN is not False" in src,
+           '"LINGUA_SPAGNOLO", LINGUA_SPAGNOLO,' in src
+           and '"LINGUA_SPAGNOLO_SOLO_ADMIN", LINGUA_SPAGNOLO_SOLO_ADMIN,' in src,
+           "\nLINGUA_SPAGNOLO = True\nLINGUA_SPAGNOLO_SOLO_ADMIN = True\n" in esempio,
+           'profilo["spagnolo"] = spagnolo_ammesso(user["id"])' in src
+           and 'return g.get("LINGUA_SPAGNOLO_SOLO_ADMIN") is False or e_admin(tg_id)' in src,
+           "const dove = LINGUA === 'es' ? 'es-ES' : 'en-GB';" in mini))
     prova("inglese: «🌐 Lingua» nel Profilo — cassetto nascosto finche' "
           "/api/me non dice «inglese», la scelta va in barattolo_lingua, "
           "toglie ?lingua= e ricarica", (True, True, True),
           ('<div class="acc" id="accLingua" style="display:none">' in mini
-           and "acc.style.display = myInglese ? '' : 'none';" in mini,
+           and "acc.style.display = (myInglese || mySpagnolo) ? '' : 'none';" in mini
+           and "el('linguaEs').style.display = mySpagnolo ? '' : 'none';" in mini,
            "try { localStorage.setItem('barattolo_lingua', l); } catch(e){}" in mini
            and "u.searchParams.delete('lingua');" in mini,
            "if (u.href === location.href) location.reload(); else location.replace(u.href);" in mini))
@@ -227267,7 +227319,7 @@ console.log(JSON.stringify(out));
           ("}).observe(document.documentElement, {childList: true, subtree: true, characterData: true," in mini,
            "const T_ATTRIBUTI = ['placeholder', 'title', 'aria-label', 'alt'];" in mini,
            "function linguaSwap(){\n  /* (17 nov 2026, inglese-tappa-1)" in mini
-           and "  if (typeof linguaApp === 'function') return linguaApp();" in mini))
+           and "  if (typeof linguaApp === 'function') return linguaApp() === 'es' ? 'it' : linguaApp();" in mini))
     lista = open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read()
     compila = open(os.path.join("ci", "compila.txt"), encoding="utf-8").read()
     prova("inglese: il collaudo sta negli elenchi della CI", (True, True),
@@ -227295,7 +227347,9 @@ def prove_bot_inglese():
     3. IL MESSAGGIO INTERO: HTML di Telegram tagliato fra un tag e
        l'altro e riga per riga, tag e spazi intatti, l'ignoto italiano.
     4. I GANCI: `bot_api` e `notifica` passano dal traduttore, la lingua
-       si salva (pagina e Telegram), i gruppi restano in italiano."""
+       si salva (pagina e Telegram), i gruppi restano in italiano.
+    5. LO SPAGNOLO (16 dic 2026): lo stesso traduttore con `lingua/es.js`
+       copre le stesse frasi, e i gemelli tengono anche in spagnolo."""
     print("\n[il bot in inglese]")
     import importlib.util as _iu
     import json as _js
@@ -227392,20 +227446,21 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
           (True, True, True),
           ("        dati = _bot_api_in_lingua(metodo, dati)\n" in src,
            "        testo, bottone = in_lingua(tg_id, testo, bottone)\n" in src,
-           'if not isinstance(chat, int) or chat <= 0 or lingua_di(chat) != "en":' in src))
+           "    if not isinstance(chat, int) or chat <= 0:\n        return dati\n"
+           "    lingua = lingua_di(chat)\n    if lingua == \"it\":\n        return dati\n" in src))
     prova("bot inglese: le etichette dei tasti (bot_api e notifica) e i "
           "pezzi del messaggio passano da traduci_pezzo_en, che sa l'icona",
-          3, src.count("traduci_pezzo_en(b[0])") + src.count('traduci_pezzo_en(b["text"])')
-          + src.count("resa = traduci_pezzo_en(html.unescape(pezzo))"))
-    prova("bot inglese: in inglese solo chi ha scelto l'inglese E ce l'ha "
-          "concesso (la stessa porta dell'app: solo moderatori, poi tutti)",
-          True, '        if not inglese_ammesso(tg_id):\n            return "it"\n' in src
-          and 'return "en" if r and (r["lingua"] or "") == "en" else "it"' in src)
+          3, src.count("traduci_pezzo_en(b[0], lingua)") + src.count('traduci_pezzo_en(b["text"], lingua)')
+          + src.count("resa = traduci_pezzo_en(html.unescape(pezzo), lingua)"))
+    prova("bot inglese: in inglese (o spagnolo) solo chi l'ha scelto E ce "
+          "l'ha concesso (la stessa porta dell'app: solo moderatori, poi tutti)",
+          True, '        if not (inglese_ammesso(tg_id) or spagnolo_ammesso(tg_id)):\n            return "it"\n' in src
+          and 'return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"' in src)
     prova("bot inglese: la lingua si salva — colonna utenti.lingua, la "
           "rotta /api/me/lingua (lista chiusa), il Telegram di chi scrive "
           "al bot solo se vuota, /api/me la dice", (True, True, True, True),
           ("\"lingua TEXT DEFAULT ''\"" in src,
-           '@app.post("/api/me/lingua")' in src and 'return l if l in ("it", "en") else ""' in src,
+           '@app.post("/api/me/lingua")' in src and 'return l if l in ("it", "en", "es") else ""' in src,
            'ricorda_lingua_telegram(chat, mittente.get("language_code"))' in src
            and "\"AND COALESCE(lingua,'')=''\"" in src,
            'profilo["lingua"] = profilo.get("lingua") or ""' in src))
@@ -227414,6 +227469,49 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
           (True, True),
           ("if ((me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());" in mini,
            "  await salvaLinguaServer(l);\n  const u = new URL(location.href);" in mini))
+
+    # --- 5. lo spagnolo (16 dic 2026, cantiere spagnolo): lo stesso
+    # traduttore col dizionario lingua/es.js. Le chiavi sono quelle di
+    # en.js (lo guarda prove_lingua_inglese), quindi una frase del server
+    # che ha l'inglese ha anche lo spagnolo: qui si guarda che sia vero
+    # per davvero, col traduttore, e che i gemelli tengano anche in es ---
+    traduci_es = fs.traduttore(src, os.path.join("lingua", "es.js"))
+    mancano_es = []
+    for k, (z, riga) in fs.raccogli(src).items():
+        if z in fs.SORVEGLIATE and not fs.coperta(traduci_es, k):
+            mancano_es.append(k)
+    prova("bot spagnolo: ogni frase del server che ha l'inglese ha anche lo "
+          "spagnolo in lingua/es.js (stesse mancanti, nessuna in piu')", [],
+          sorted(set(mancano_es) - {k for k, _ in mancano}))
+    banco_es = banco.replace(open(os.path.join("lingua", "en.js"), encoding="utf-8").read(),
+                             open(os.path.join("lingua", "es.js"), encoding="utf-8").read()) \
+                    .replace("caricaDizionario(globalThis.BARATTOLO_LINGUE.en);",
+                             "caricaDizionario(globalThis.BARATTOLO_LINGUE.es);")
+    esito_es = _node_banco(banco_es)
+    if esito_es is None:
+        salta("bot spagnolo: i gemelli", "node non c'e'")
+    else:
+        py_es = [traduci_es(c) for c in casi]
+        prova(f"bot spagnolo: traduci_en(lingua='es') e traduci (pagina, "
+              f"dizionario es) danno la stessa resa su {len(casi)} testi", [],
+              [(c, p, j) for c, p, j in zip(casi, py_es, esito_es) if p != j])
+        prova("bot spagnolo: ...e i casi di prova dicono quel che devono",
+              ("Pedido no encontrado", None),
+              (py_es[0], py_es[casi.index("Frase che nessuno ha mai scritto")]))
+    ns_es = {"traduci_en": traduci_es, "re": re, "html": __import__("html")}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.FunctionDef) and n.name in ("traduci_messaggio_en", "traduci_pezzo_en"):
+            exec(compile(ast.Module([n], []), "server.py", "exec"), ns_es)
+    prova("bot spagnolo: il messaggio HTML e l'etichetta con l'icona in "
+          "spagnolo, coi tag intatti",
+          ("<i>Pedido no encontrado</i> ", "🔌 Electrónica"),
+          (ns_es["traduci_messaggio_en"]("<i>Ordine non trovato</i> ", "es"),
+           ns_es["traduci_pezzo_en"]("🔌 Elettronica", "es")))
+    prova("bot spagnolo: lingua_di sa lo spagnolo, la rotta lo accetta, "
+          "Telegram in spagnolo dice «es»", (True, True, True),
+          ('return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"' in src,
+           'return l if l in ("it", "en", "es") else ""' in src,
+           '"es" if codice.startswith("es") else "en"' in src))
 
 
 def prove_swap_fornitori():

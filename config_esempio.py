@@ -1680,6 +1680,14 @@ NOSTRCONNECT_APRI_APP = True
 # Telegram in un'altra lingua e chiunque lo sceglie dal Profilo.
 LINGUA_INGLESE = True
 LINGUA_INGLESE_SOLO_ADMIN = True
+# LO SPAGNOLO (16 dic 2026, cantiere spagnolo): il gemello dell'inglese,
+# dizionario `lingua/es.js` (app, bot, avvisi), con le stesse due leve.
+# ACCESO di serie, solo ai moderatori finche' LINGUA_SPAGNOLO_SOLO_ADMIN
+# resta True; a False lo vede chi ha Telegram in spagnolo e chiunque lo
+# sceglie dal Profilo («🌐 Lingua» → Español). False alla prima chiude il
+# dizionario: chi l'aveva scelto legge in italiano.
+LINGUA_SPAGNOLO = True
+LINGUA_SPAGNOLO_SOLO_ADMIN = True
 # GLI AVVISI DEL MERCATINO (9 ott 2026): chi lo chiede dal cassetto Avvisi
 # del Profilo riceve un messaggio quando nel mercatino compaiono annunci
 # nuovi — TUTTI i nuovi, con un filtro facoltativo di categorie e prezzo

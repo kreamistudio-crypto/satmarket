@@ -1818,3 +1818,13 @@ admin → «⚙️ Stato delle leve» → gruppo «🌍 Lingua» → spegni «In
 ai moderatori». Da lì l'inglese lo vede chi ha Telegram in un'altra
 lingua, e chiunque lo sceglie dal Profilo.
 
+**Lo spagnolo (16 dic 2026, cantiere spagnolo), uguale:** leve
+`LINGUA_SPAGNOLO` e `LINGUA_SPAGNOLO_SOLO_ADMIN`, accese di serie.
+Sola lettura (VPS root):
+```
+grep -n "^LINGUA_SPAGNOLO" /srv/barattolo/config.py
+```
+Nessuna riga: a posto. Prova sul telefono: Profilo → «🌐 Lingua» →
+🇪🇸 Español. «A tutti»: stesso gruppo «🌍 Lingua» → spegni «Spagnolo
+solo ai moderatori».
+

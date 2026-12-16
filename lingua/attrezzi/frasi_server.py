@@ -226,10 +226,13 @@ def raccogli(sorgente):
 
 
 def traduttore(sorgente_server, en_js):
-    """`traduci_en` di server.py, a girare qui da solo sul dizionario dato."""
+    """`traduci_en` di server.py, a girare qui da solo sul dizionario dato
+    (la lingua viene dal nome del file: `en.js`, `es.js`)."""
     albero = ast.parse(sorgente_server)
+    lingua = os.path.splitext(os.path.basename(en_js))[0]
     ns = {"os": os, "re": re, "json": json, "html": html,
-          "_EN_SERVER": {"mtime": None, "secche": {}, "forme": {}}}
+          "_DIZ_SERVER": {l: {"mtime": None, "secche": {}, "forme": {}}
+                          for l in ("en", "es")}}
     for n in albero.body:
         if isinstance(n, ast.FunctionDef) and n.name in ("_carica_en_server", "traduci_en"):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
@@ -240,10 +243,11 @@ def traduttore(sorgente_server, en_js):
     cartella = os.getcwd()
     os.chdir(radice)
     try:
-        ns["_carica_en_server"]()
+        ns["_carica_en_server"](lingua)
     finally:
         os.chdir(cartella)
-    return ns["traduci_en"]
+    traduci = ns["traduci_en"]
+    return lambda testo, fondo=False, l=lingua: traduci(testo, fondo, lingua=l)
 
 
 def coperta(traduci, k):

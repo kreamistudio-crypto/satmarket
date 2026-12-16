@@ -39637,6 +39637,22 @@ mai il kind 0 di nessuno: regola ferrea 2).
   Restano italiani: gruppi e canali, il pannello admin, i fumetti di
   `answerCallbackQuery`, il foglio che Tappo legge (Tappo risponde da
   se' nella lingua di chi scrive).
+  (16 dic 2026, cantiere spagnolo) LO SPAGNOLO, GEMELLO DELL'INGLESE.
+  `lingua/es.js` ha le STESSE chiavi di `lingua/en.js`, nello stesso
+  ordine (`prove_lingua_inglese` e' rossa se divergono: una frase nuova
+  si aggiunge nei due file, e si aggiornano `LINGUA_VER` e
+  `LINGUA_VER_ES`). Pagina: `LINGUE_APP = ['it','en','es']`, `linguaApp`
+  sa «es…», `linguaConcessa(l)` (en → `ingleseConcesso`, es →
+  localStorage `barattolo_spagnolo`, scritto da /api/me «spagnolo»),
+  `caricaLingua(l)` carica il dizionario giusto, «🇪🇸 Español» nel
+  cassetto «🌐 Lingua»; la scelta e' sempre `scegliLingua(l)` +
+  `barattolo_lingua` (anche il menu della pillola in home la usera').
+  Server: `LINGUE_FILE`, `LEVA_DEL_DIZIONARIO` (la rotta
+  `/lingua/{codice}.js` e' 404 a leva spenta), `_DIZ_SERVER` per lingua,
+  `traduci_en(..., lingua=)` e fratelli, `lingua_di` → it/en/es con
+  `lingua_ammessa`, Telegram «es…» → 'es'. Leve `LINGUA_SPAGNOLO` e
+  `LINGUA_SPAGNOLO_SOLO_ADMIN`, accese di serie (solo moderatori).
+  Numeri e date in spagnolo: `es-ES` al posto di `it-IT`.
 
 
 - IL PROFILO P2P NASCE DALLE 12 PAROLE (17 nov 2026, cantiere

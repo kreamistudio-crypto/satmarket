@@ -7946,9 +7946,46 @@ def inglese_ammesso(tg_id) -> bool:
     if g.get("LINGUA_INGLESE") is not True:
         return False
     return g.get("LINGUA_INGLESE_SOLO_ADMIN") is False or e_admin(tg_id)
+# LO SPAGNOLO (16 dic 2026, cantiere spagnolo, Andrea: «Facciamo anche
+# la stessa cosa per lo spagnolo?», poi «Qui, subito»): il gemello di
+# `lingua/en.js` e' `lingua/es.js`, con le stesse due leve e lo stesso
+# patto — accesa di serie, ma solo ai moderatori finche'
+# LINGUA_SPAGNOLO_SOLO_ADMIN non si spegne. La pagina la sceglie da sola
+# a chi ha Telegram o il browser in spagnolo, e dal cassetto «🌐 Lingua».
+try:
+    from config import LINGUA_SPAGNOLO
+except ImportError:
+    LINGUA_SPAGNOLO = True
+LINGUA_SPAGNOLO = LINGUA_SPAGNOLO is True
+try:
+    from config import LINGUA_SPAGNOLO_SOLO_ADMIN
+except ImportError:
+    LINGUA_SPAGNOLO_SOLO_ADMIN = True
+LINGUA_SPAGNOLO_SOLO_ADMIN = LINGUA_SPAGNOLO_SOLO_ADMIN is not False
+
+
+def spagnolo_ammesso(tg_id) -> bool:
+    """Chi puo' avere l'app in spagnolo: come `inglese_ammesso`, con le
+    sue due leve, lette a ogni chiamata."""
+    g = globals()
+    if g.get("LINGUA_SPAGNOLO") is not True:
+        return False
+    return g.get("LINGUA_SPAGNOLO_SOLO_ADMIN") is False or e_admin(tg_id)
+
+
+def lingua_ammessa(tg_id, lingua: str) -> bool:
+    """L'italiano a tutti; le altre lingue a chi le leve le concedono."""
+    if lingua == "en":
+        return inglese_ammesso(tg_id)
+    if lingua == "es":
+        return spagnolo_ammesso(tg_id)
+    return lingua == "it"
+
+
 # la lista CHIUSA dei dizionari (regola ferrea 3: il nome arriva dal
-# client); oggi uno solo
-LINGUE_FILE = ("en",)
+# client), con la leva che accende ciascuno
+LINGUE_FILE = ("en", "es")
+LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO"}
 
 
 # ═══ IL BOT E GLI AVVISI NELLA LINGUA DI CHI LI RICEVE (16 dic 2026) ═══
@@ -7971,21 +8008,28 @@ LINGUE_FILE = ("en",)
 # I GRUPPI, IL CANALE E I MODERATORI COME GRUPPO restano in italiano:
 # si traduce solo verso una persona (un id positivo, o un account Nostr
 # tramite `notifica`).
-_EN_SERVER = {"mtime": None, "secche": {}, "forme": {}}
+# (16 dic 2026, cantiere spagnolo) un dizionario per lingua, stesse
+# regole: `traduci_en` e le sue sorelle prendono `lingua` ('en' di serie,
+# o 'es'); il nome resta quello di nascita.
+_DIZ_SERVER = {l: {"mtime": None, "secche": {}, "forme": {}} for l in LINGUE_FILE}
+_EN_SERVER = _DIZ_SERVER["en"]
 
 
-def _carica_en_server():
-    """Il dizionario, letto da `lingua/en.js` riga per riga (ogni voce e'
-    una riga `"frase": "resa",` in JSON) e riletto se il file cambia."""
+def _carica_en_server(lingua: str = "en"):
+    """Il dizionario, letto da `lingua/<lingua>.js` riga per riga (ogni
+    voce e' una riga `"frase": "resa",` in JSON) e riletto se il file
+    cambia."""
+    lingua = lingua if lingua in _DIZ_SERVER else "en"
+    d = _DIZ_SERVER[lingua]
     try:
-        mt = os.path.getmtime(os.path.join("lingua", "en.js"))
+        mt = os.path.getmtime(os.path.join("lingua", lingua + ".js"))
     except OSError:
-        return _EN_SERVER
-    if _EN_SERVER["mtime"] == mt:
-        return _EN_SERVER
+        return d
+    if d["mtime"] == mt:
+        return d
     secche, forme = {}, {}
     voce = re.compile(r'^\s*("(?:[^"\\]|\\.)*")\s*:\s*("(?:[^"\\]|\\.)*"),?\s*$')
-    with open(os.path.join("lingua", "en.js"), encoding="utf-8") as fh:
+    with open(os.path.join("lingua", lingua + ".js"), encoding="utf-8") as fh:
         for riga in fh:
             m = voce.match(riga)
             if not m:
@@ -8008,19 +8052,20 @@ def _carica_en_server():
             forme.setdefault(secchio, []).append((rx, v, pezzo, corta))
     for lista in forme.values():
         lista.sort(key=lambda f: -len(f[2]))
-    _EN_SERVER.update(mtime=mt, secche=secche, forme=forme)
-    return _EN_SERVER
+    d.update(mtime=mt, secche=secche, forme=forme)
+    return d
 
 
 _RX_FRASE_INGOIATA = re.compile(r"[.?!;](\s|$)|:\s")
 _RX_TAGLIO_FRASI = re.compile(r"[.!?;…]+\s+(?=\S)")
 
 
-def traduci_en(testo: str, fondo: bool = False):
-    """PURA (dato il dizionario): la frase inglese, o None. La gemella di
-    `traduci` della pagina, riga per riga: se cambia una, cambia l'altra
-    (`prove_bot_inglese` le mette a confronto sugli stessi casi)."""
-    d = _carica_en_server()
+def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
+    """PURA (dato il dizionario): la frase inglese (o spagnola, con
+    `lingua="es"`), o None. La gemella di `traduci` della pagina, riga per
+    riga: se cambia una, cambia l'altra (`prove_bot_inglese` le mette a
+    confronto sugli stessi casi)."""
+    d = _carica_en_server(lingua)
     chiave = re.sub(r"\s+", " ", str(testo or "")).strip()
     if not chiave:
         return None
@@ -8044,7 +8089,7 @@ def traduci_en(testo: str, fondo: bool = False):
             def dentro(g):
                 if g is None:
                     return ""
-                return g if fondo else (traduci_en(g, True) or g)
+                return g if fondo else (traduci_en(g, True, lingua) or g)
 
             def metti(mm):
                 n = mm.group(1)
@@ -8058,28 +8103,28 @@ def traduci_en(testo: str, fondo: bool = False):
             da = c.end()
         if pezzi:
             pezzi.append(chiave[da:])
-            rese = [traduci_en(p) for p in pezzi]
+            rese = [traduci_en(p, False, lingua) for p in pezzi]
             if any(r is not None for r in rese):
                 return " ".join(r if r is not None else p for p, r in zip(pezzi, rese))
     return None
 
 
-def traduci_pezzo_en(testo: str):
+def traduci_pezzo_en(testo: str, lingua: str = "en"):
     """`traduci_en`, e se la frase non c'e' ma comincia con un'icona
     («🔌 Elettronica», i reparti del bot che sfoglia: l'icona e il nome
     vengono da due posti) si traduce il resto e l'icona resta davanti.
     Solo per il server: nella pagina l'icona sta in un nodo a parte."""
-    resa = traduci_en(testo)
+    resa = traduci_en(testo, False, lingua)
     if resa is None and isinstance(testo, str):
         m = re.match(r"(\s*[^\w\s«“\"'(\[{]+\s+)(\S.*)$", testo, re.S)
         if m:
-            dopo = traduci_en(m.group(2))
+            dopo = traduci_en(m.group(2), False, lingua)
             if dopo is not None:
                 return m.group(1) + dopo
     return resa
 
 
-def traduci_messaggio_en(testo: str) -> str:
+def traduci_messaggio_en(testo: str, lingua: str = "en") -> str:
     """Un messaggio intero (HTML di Telegram, piu' righe): si traduce
     pezzo per pezzo fra un tag e l'altro e riga per riga — i pezzi che la
     pagina vedrebbe come nodi di testo, gli stessi che il lettore del
@@ -8093,7 +8138,7 @@ def traduci_messaggio_en(testo: str) -> str:
         if not pezzo or pezzo == "\n" or pezzo.startswith("<") or not re.search(r"[A-Za-zÀ-ÿ]", pezzo):
             out.append(pezzo)
             continue
-        resa = traduci_pezzo_en(html.unescape(pezzo))
+        resa = traduci_pezzo_en(html.unescape(pezzo), lingua)
         if resa is None:
             out.append(pezzo)
             continue
@@ -8105,9 +8150,10 @@ def traduci_messaggio_en(testo: str) -> str:
 
 
 def lingua_di(tg_id) -> str:
-    """'en' o 'it': la lingua in cui il server scrive a questa persona."""
+    """'it', 'en' o 'es': la lingua in cui il server scrive a questa
+    persona — quella che ha scelto, se le leve gliela concedono."""
     try:
-        if not inglese_ammesso(tg_id):
+        if not (inglese_ammesso(tg_id) or spagnolo_ammesso(tg_id)):
             return "it"
         con = db()
         try:
@@ -8115,7 +8161,8 @@ def lingua_di(tg_id) -> str:
                             (int(tg_id),)).fetchone()
         finally:
             con.close()
-        return "en" if r and (r["lingua"] or "") == "en" else "it"
+        l = (r["lingua"] or "") if r else ""
+        return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"
     except Exception:
         return "it"
 
@@ -8127,13 +8174,14 @@ def in_lingua(tg_id, testo, bottone=None):
     l'etichetta, l'indirizzo mai. Fail-open: un guasto qui lascia
     l'avviso in italiano, mai senza avviso."""
     try:
-        if lingua_di(tg_id) != "en":
+        lingua = lingua_di(tg_id)
+        if lingua == "it":
             return testo, bottone
-        testo = traduci_messaggio_en(testo)
+        testo = traduci_messaggio_en(testo, lingua)
 
         def tasto(b):
             if isinstance(b, (tuple, list)) and len(b) == 2 and isinstance(b[0], str):
-                return (traduci_pezzo_en(b[0]) or b[0], b[1])
+                return (traduci_pezzo_en(b[0], lingua) or b[0], b[1])
             return b
         if isinstance(bottone, list):
             bottone = [tasto(b) for b in bottone]
@@ -8155,31 +8203,36 @@ def _bot_api_in_lingua(metodo: str, dati: dict) -> dict:
             "editMessageCaption", "sendVideo", "sendAnimation"):
         return dati
     chat = dati.get("chat_id")
-    if not isinstance(chat, int) or chat <= 0 or lingua_di(chat) != "en":
+    if not isinstance(chat, int) or chat <= 0:
+        return dati
+    lingua = lingua_di(chat)
+    if lingua == "it":
         return dati
     dati = dict(dati)
     for campo in ("text", "caption"):
         if isinstance(dati.get(campo), str):
-            dati[campo] = traduci_messaggio_en(dati[campo])
+            dati[campo] = traduci_messaggio_en(dati[campo], lingua)
     tast = dati.get("reply_markup")
     if isinstance(tast, dict) and isinstance(tast.get("inline_keyboard"), list):
         dati["reply_markup"] = dict(tast, inline_keyboard=[
-            [dict(b, text=traduci_pezzo_en(b["text"]) or b["text"])
+            [dict(b, text=traduci_pezzo_en(b["text"], lingua) or b["text"])
              if isinstance(b, dict) and isinstance(b.get("text"), str) else b
              for b in riga] for riga in tast["inline_keyboard"]])
     return dati
 
 
 def lingua_valida(l) -> str:
-    """'it' o 'en' (la lista chiusa: arriva dal client), '' se non vale."""
+    """'it', 'en' o 'es' (la lista chiusa: arriva dal client), '' se non
+    vale."""
     l = str(l or "").strip().lower()
-    return l if l in ("it", "en") else ""
+    return l if l in ("it", "en", "es") else ""
 
 
 def ricorda_lingua_telegram(tg_id, codice) -> None:
     """Chi scrive al bot e non ha mai aperto l'app: la sua lingua e'
     quella del suo Telegram, con la stessa regola della pagina
-    (`linguaApp`: «it…» o niente → italiano, il resto → inglese).
+    (`linguaApp`: «it…» o niente → italiano, «es…» → spagnolo, il resto
+    → inglese).
     Scrive SOLO se la lingua e' ancora vuota: quella detta dalla pagina
     (o scelta nel cassetto «🌐 Lingua») vince sempre."""
     codice = str(codice or "").strip().lower()
@@ -8190,7 +8243,8 @@ def ricorda_lingua_telegram(tg_id, codice) -> None:
         try:
             con.execute("UPDATE utenti SET lingua=? WHERE tg_id=? "
                         "AND COALESCE(lingua,'')=''",
-                        ("it" if codice.startswith("it") else "en", int(tg_id)))
+                        ("it" if codice.startswith("it") else
+                         "es" if codice.startswith("es") else "en", int(tg_id)))
             con.commit()
         finally:
             con.close()
@@ -8202,7 +8256,7 @@ def ricorda_lingua_telegram(tg_id, codice) -> None:
 async def imposta_lingua(req: Request, x_tg_init_data: str = Header(""),
                          barattolo_sessione: str = Cookie("")):
     """La lingua in cui il server scrive a questa persona (bot, avvisi):
-    la manda la pagina, quella che l'app parla. `{lingua: 'it'|'en'}`.
+    la manda la pagina, quella che l'app parla. `{lingua: 'it'|'en'|'es'}`.
     Salvarla e' sempre permesso; chi la riceve in inglese lo decide
     `lingua_di` (leva e solo-moderatori), al momento di scrivere."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
@@ -54251,8 +54305,8 @@ def _leve_stato():
             # di serie, nessun segreto; il server serve solo il dizionario
             _leva("App in inglese (dizionario lingua/en.js)",
                   "LINGUA_INGLESE", LINGUA_INGLESE,
-                  acceso="l'app è tradotta tutta (gli avvisi del bot "
-                         "no): chi ha Telegram o il browser in un'altra "
+                  acceso="l'app, il bot e gli avvisi sono tradotti: "
+                         "chi ha Telegram o il browser in un'altra "
                          "lingua, o sceglie English da «🌐 Lingua» nel "
                          "Profilo, la legge in inglese (finché c'è la leva "
                          "qui sotto, solo i moderatori)",
@@ -54268,6 +54322,23 @@ def _leve_stato():
                          "altri leggono in italiano",
                   spento="l'inglese lo vede chi ha Telegram in un'altra "
                          "lingua, e chiunque lo sceglie dal Profilo"),
+            # LO SPAGNOLO (16 dic 2026, cantiere spagnolo): le stesse due
+            # leve, per `lingua/es.js`
+            _leva("App in spagnolo (dizionario lingua/es.js)",
+                  "LINGUA_SPAGNOLO", LINGUA_SPAGNOLO,
+                  acceso="l'app, il bot e gli avvisi sono tradotti in "
+                         "spagnolo: chi ha Telegram o il browser in "
+                         "spagnolo, o sceglie Español da «🌐 Lingua» nel "
+                         "Profilo, li legge in spagnolo (finché c'è la leva "
+                         "qui sotto, solo i moderatori)",
+                  spento="il dizionario spagnolo risponde 404: chi l'aveva "
+                         "scelto legge in italiano"),
+            _leva("Spagnolo solo ai moderatori",
+                  "LINGUA_SPAGNOLO_SOLO_ADMIN", LINGUA_SPAGNOLO_SOLO_ADMIN,
+                  acceso="lo spagnolo lo vedono solo i moderatori; tutti "
+                         "gli altri leggono in italiano",
+                  spento="lo spagnolo lo vede chi ha Telegram in spagnolo, "
+                         "e chiunque lo sceglie dal Profilo"),
         ]},
         {"gruppo": "🫙 Avvisi del barattolo", "voci": [
             # GLI AVVISI SUI PREFERITI (17 nov 2026, cantiere
@@ -76499,6 +76570,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # L'INGLESE (16 dic 2026, inglese-in-pari): chi puo' caricare il
     # dizionario; la pagina se lo ricorda per la prossima apertura
     profilo["inglese"] = inglese_ammesso(user["id"])
+    profilo["spagnolo"] = spagnolo_ammesso(user["id"])
     # la lingua in cui il server gli scrive: la pagina la riallinea alla
     # sua se diverge (`POST /api/me/lingua`)
     profilo["lingua"] = profilo.get("lingua") or ""
@@ -161783,9 +161855,10 @@ def lingua_file(codice: str):
     dello sha256 del file (`LINGUA_VER`, provato in
     `prove_lingua_inglese`), quindi la cache di un giorno non trattiene
     mai una versione vecchia. Lista chiusa `LINGUE_FILE` (regola ferrea
-    3). A leva LINGUA_INGLESE spenta e' un 404 come un nome che non
-    c'e': la pagina resta in italiano per tutti, senza sapere perche'."""
-    if codice not in LINGUE_FILE or not LINGUA_INGLESE:
+    3). A leva spenta (LINGUA_INGLESE per en, LINGUA_SPAGNOLO per es,
+    `LEVA_DEL_DIZIONARIO`) e' un 404 come un nome che non c'e': la pagina
+    resta in italiano, senza sapere perche'."""
+    if codice not in LINGUE_FILE or globals().get(LEVA_DEL_DIZIONARIO[codice]) is not True:
         raise HTTPException(404, "Non trovato")
     return FileResponse(f"lingua/{codice}.js",
                         media_type="application/javascript",

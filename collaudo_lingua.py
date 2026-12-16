@@ -10,6 +10,8 @@ risponde 404 anche per l'inglese; la pagina porta il caricatore con la
 versione del file servito, e per chi legge in italiano non cambia niente.
 (16 dic 2026, inglese-in-pari) `/api/me` dice «inglese» solo ai
 moderatori finche' LINGUA_INGLESE_SOLO_ADMIN e' accesa, a tutti dopo.
+(16 dic 2026, cantiere spagnolo) lo stesso per lo spagnolo: `/lingua/es.js`,
+«spagnolo» in /api/me, il bot in spagnolo, le sue due leve.
 
 NON TOCCA NIENTE DI VERO: il `config` finto lo installa `avvio()` del
 banco, PRIMA dell'import di server. Nessuna rete.
@@ -65,9 +67,9 @@ def main():
     prova("la pagina porta la versione del dizionario", True, bool(m))
     prova("...uguale all'inizio dello sha256 del file servito",
           hashlib.sha256(r.content).hexdigest()[:10], m and m.group(1))
-    prova("...e lo chiede solo a chi legge in inglese ed e' ammesso", True,
-          "if (linguaApp() === 'en' && ingleseConcesso()) caricaInglese();" in g.text
-          and "s.src = '/lingua/en.js?v=' + LINGUA_VER;" in g.text)
+    prova("...e lo chiede solo a chi legge in un'altra lingua ed e' ammesso", True,
+          "if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());" in g.text
+          and "(l === 'es' ? LINGUA_VER_ES : LINGUA_VER)" in g.text)
     prova("la pagina resta <html lang=\"it\">: l'inglese lo mette il "
           "traduttore quando il dizionario arriva", True,
           '<html lang="it">' in g.text)
@@ -174,6 +176,52 @@ def main():
     lingua_salvata(999, "Admin", "it")
     prova("...ma la lingua detta dalla pagina vince: Telegram non la riscrive",
           "it", scrive_al_bot(999, "en"))
+    lingua_salvata(999, "Admin", "en")
+
+    print("\n[lo spagnolo (16 dic 2026, cantiere spagnolo)]")
+    srv.LINGUA_SPAGNOLO = True
+    r = c.get("/lingua/es.js")
+    prova("il dizionario spagnolo risponde 200, ed e' il file del repo",
+          (200, True), (r.status_code, r.content == open("lingua/es.js", "rb").read()))
+    m = re.search(r"const LINGUA_VER_ES = '([0-9a-f]+)'", c.get("/").text)
+    prova("...e la pagina porta la sua versione", True,
+          bool(m) and hashlib.sha256(r.content).hexdigest().startswith(m.group(1)))
+    prova("di serie lo spagnolo e' dei soli moderatori", (True, True, False),
+          (srv.LINGUA_SPAGNOLO_SOLO_ADMIN, me(999, "Admin").get("spagnolo"),
+           me(111, "Compratore").get("spagnolo")))
+    prova("la pagina salva 'es'", (200, "es"),
+          (lingua_salvata(999, "Admin", "es").status_code, me(999, "Admin").get("lingua")))
+    a = bot({"chat_id": 999, "text": "🫙 <b>Ciao, benvenuto nel Barattolo!</b>\n\nOrdine non trovato",
+             "parse_mode": "HTML", "reply_markup": tasti})
+    prova("il bot scrive all'admin in spagnolo: testo, tag e tasti",
+          ("Pedido no encontrado", "https://t.me/x"),
+          (a["text"].rsplit("\n", 1)[1], a["reply_markup"]["inline_keyboard"][0][0]["url"]))
+    prova("...e il tasto non e' piu' italiano", True,
+          a["reply_markup"]["inline_keyboard"][0][0]["text"] != "💬 Apri la conversazione")
+    lingua_salvata(111, "Compratore", "es")
+    prova("chi compra ha scelto 'es' ma lo spagnolo e' solo dei moderatori: "
+          "italiano", "Ordine non trovato",
+          bot({"chat_id": 111, "text": "Ordine non trovato"})["text"])
+    srv.LINGUA_SPAGNOLO_SOLO_ADMIN = False
+    try:
+        prova("...aperto a tutti, in spagnolo anche a lui (anche se l'inglese "
+              "resta dei moderatori)", "Pedido no encontrado",
+              bot({"chat_id": 111, "text": "Ordine non trovato"})["text"])
+    finally:
+        srv.LINGUA_SPAGNOLO_SOLO_ADMIN = True
+        lingua_salvata(111, "Compratore", "it")
+    prova("chi scrive al bot con Telegram in spagnolo prende 'es'", "es",
+          scrive_al_bot(424244, "es-ES"))
+    srv.LINGUA_SPAGNOLO = False
+    try:
+        prova("a LINGUA_SPAGNOLO spenta: dizionario 404, /api/me senza "
+              "spagnolo, il bot in italiano (l'inglese non c'entra)",
+              (404, False, "Ordine non trovato", 200),
+              (c.get("/lingua/es.js").status_code, me(999, "Admin").get("spagnolo"),
+               bot({"chat_id": 999, "text": "Ordine non trovato"})["text"],
+               c.get("/lingua/en.js").status_code))
+    finally:
+        srv.LINGUA_SPAGNOLO = True
     lingua_salvata(999, "Admin", "en")
 
     print("\n[la leva spenta]")

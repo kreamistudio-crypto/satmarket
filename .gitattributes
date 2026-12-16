@@ -70,3 +70,4 @@ lingua/en.js text eol=lf
 # worktree nuovo, o a mano cancellando il file e rifacendone il
 # checkout (`git checkout -- deploy.sh`): gesto di chi ci lavora.
 *.sh text eol=lf
+lingua/es.js text eol=lf
