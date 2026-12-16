@@ -10345,6 +10345,7 @@
   "Torna alla cassa": "Back to the till",
   "Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: offri la commissione": "It applies only to this item. For the whole shop: Profile → $₿aratto: offer the fee",
   "Togli solo quanto serve perché chi paga in euro paghi il tuo prezzo, mai più di quanto scegli.": "Take off only what is needed so that whoever pays in euros pays your price, never more than you choose.",
+  "Esempio: scegli “Fino al 10%” e oggi la commissione è il 3%: su un articolo da 100 € sconti 3 €, non 10 €.": "Example: choose “Up to 10%” and today the fee is 3%: on a 100 € item you discount 3 €, not 10 €.",
   "Fino al {}%": "Up to {}%",
   "fino al {}% · cambia": "up to {}% · change",
   "La commissione di": "The fee of",

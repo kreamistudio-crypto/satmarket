@@ -239709,6 +239709,17 @@ setTimeout(() => {
           "tasto(v, 'Fino al ' + v + '%')" in _fn_js(mini, "function renderSbarattoArticolo(){")
           and "Togli solo quanto serve perché chi paga in euro paghi il tuo prezzo, mai più di quanto scegli." in foglio
           and foglio.index("Togli solo quanto serve") < foglio.index('id="sbarattoArtScelte"'))
+    # ...e l'ESEMPIO del tetto sotto le scelte, nel foglio e nel cassetto
+    # del negozio (16 dic 2026, sbaratto-esempio; Andrea: «non è che lo
+    # paga lui, glielo sconta»: il verbo e' «sconti»)
+    esempio = "Esempio: scegli “Fino al 10%” e oggi la commissione è il 3%: su un articolo da 100 € sconti 3 €, non 10 €."
+    prova("l'esempio del tetto («sconti 3 €, non 10 €») sotto le scelte, nel "
+          "foglio dell'articolo e nel cassetto del negozio", True,
+          esempio in foglio and esempio in _fn_js(mini, "function renderSbaratto(){")
+          and foglio.index('id="sbarattoArtScelte"') < foglio.index(esempio)
+          < foglio.index('class="sb-art-nota"')
+          and _fn_js(mini, "function renderSbaratto(){").index("mySbarattoScelte.map(")
+          < _fn_js(mini, "function renderSbaratto(){").index(esempio))
 
 
 def prove_conto_rete_onchain():

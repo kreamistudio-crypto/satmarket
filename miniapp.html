@@ -1384,6 +1384,7 @@
   .sb-passo-garanzia{font-size:13.5px;line-height:1.4;font-weight:600;color:var(--muted);
     background:rgba(247,147,26,.1);border-radius:12px;padding:10px 12px;margin-top:4px}
   .sb-art-spiega{font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:8px}
+  .sb-art-esempio{font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:2px 0 10px}
   .sb-art-nota{font-size:12px;color:var(--muted);font-weight:600;line-height:1.4;margin:-4px 0 10px}
   .card-sponsor{display:inline-block;margin:0 0 3px;padding:3px 7px;
     border-radius:6px;background:#FF8A00;color:#fff;white-space:nowrap;
@@ -19698,14 +19699,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '80e500a53b';
+const LINGUA_VER = '5ec37c5bfe';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '834e7a1dd4';
+const LINGUA_VER_ES = '8c91538ca8';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -24762,6 +24763,9 @@ document.getElementById('cartello')?.remove();</script>
     <!-- (16 dic 2026, sbaratto-fino-a, frase approvata da Andrea) -->
     <div class="sb-art-spiega">Togli solo quanto serve perché chi paga in euro paghi il tuo prezzo, mai più di quanto scegli.</div>
     <div class="via-euro-metodi" id="sbarattoArtScelte"></div>
+    <!-- (16 dic 2026, sbaratto-esempio, frase approvata da Andrea: «non è
+         che lo paga lui, glielo sconta») il tetto con un esempio -->
+    <div class="sb-art-esempio">Esempio: scegli “Fino al 10%” e oggi la commissione è il 3%: su un articolo da 100 € sconti 3 €, non 10 €.</div>
     <div class="sb-art-nota">Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: offri la commissione</div>
     <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
   </div>
@@ -68318,7 +68322,10 @@ function renderSbaratto(){
     + '<div>• <b>Acceso</b>: chi compra paga 100 €, tu incassi 97 € (in sats).</div>'
     + '<div style="margin-top:8px">Paghi solo la commissione vera, al massimo:</div></div>'
     + '<div class="via-euro-metodi">' + tasto(0, 'Spento')
-    + mySbarattoScelte.map(v => tasto(v, v + '%')).join('') + '</div>';
+    + mySbarattoScelte.map(v => tasto(v, v + '%')).join('') + '</div>'
+    /* (16 dic 2026, sbaratto-esempio, approvata da Andrea) il tetto con un
+       esempio: chi sceglie il 10% non regala il 10% */
+    + '<div class="sb-art-esempio">Esempio: scegli “Fino al 10%” e oggi la commissione è il 3%: su un articolo da 100 € sconti 3 €, non 10 €.</div>';
 }
 async function setSbaratto(v){
   haptic();

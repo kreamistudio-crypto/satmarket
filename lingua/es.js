@@ -10337,6 +10337,7 @@
   "Torna alla cassa": "Volver a la caja",
   "Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: offri la commissione": "Vale solo para este artículo. Para toda la tienda: Perfil → $₿aratto: ofrece la comisión",
   "Togli solo quanto serve perché chi paga in euro paghi il tuo prezzo, mai più di quanto scegli.": "Quita solo lo necesario para que quien paga en euros pague tu precio, nunca más de lo que eliges.",
+  "Esempio: scegli “Fino al 10%” e oggi la commissione è il 3%: su un articolo da 100 € sconti 3 €, non 10 €.": "Ejemplo: eliges “Hasta el 10%” y hoy la comisión es del 3%: en un artículo de 100 € descuentas 3 €, no 10 €.",
   "Fino al {}%": "Hasta el {}%",
   "fino al {}% · cambia": "hasta el {}% · cambiar",
   "La commissione di": "La comisión de",
