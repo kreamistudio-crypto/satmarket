@@ -263081,7 +263081,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -265051,6 +265051,82 @@ def prove_quaderno_e_targa():
           (True, False, True, True),
           ("left:12px;top:12px" in targa, "bottom:" in targa,
            "left:12px;right:12px;bottom:10px" in prezzo, "text-align:right" in prezzo))
+
+
+def prove_sezioni_pc():
+    """LE SEZIONI NEL BROWSER DEL PC, SECONDO GIRO (17 dic 2026, cantiere
+    sezioni-pc, Andrea: «le foto in alcune occasioni si ripetono, la foto
+    principale è troppo allargata» e «un tasto gigante con un più minuscolo
+    dentro»). Sentinelle sul CSS — tutto dentro il blocco da PC delle
+    sezioni, il telefono non cambia — e un banco node che ESEGUE
+    disegnaVicino: la fila «Vicino a te» prende prima i libri lontani, poi
+    quelli subito sotto, per ultimi quelli appena sopra."""
+    print("\n[sezioni da PC: + Vendi, foto in cima, quaderno, griglia, Vicino a te]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    # il blocco da PC delle sezioni (14 dic) e quello della topbar da desktop
+    i = mini.index("LE PAGINE DELLE SEZIONI A PIENO SCHERMO")
+    pc = mini[i:mini.index("\n  }\n", i)]
+    j = mini.index("nav button.sell{background:var(--b-pri-tinta)")
+    j0 = mini.rindex("@media", 0, j)
+    desk = mini[j0:mini.index("\n  }\n", j)]
+    telefono = mini.index("body.con-sezione nav button.sell .eti-pila>.eti:not(.eti-p2p){\n    opacity:0")
+    prova("da PC «Vendi» resta nella pillola anche dentro una sezione (scritta "
+          "dopo la regola del telefono, nel blocco desktop)", [True, True],
+          ["body.con-sezione nav button.sell .eti-pila>.eti:not(.eti-p2p){\n      opacity:1;visibility:visible" in desk,
+           mini.find("opacity:1;visibility:visible;transition-delay:.1s,.1s,0s}", j0) > telefono])
+    prova("...il quaderno dei Libri copre la finestra una volta sola, da PC", True,
+          "html.fuori-telegram .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}" in pc)
+    prova("...la griglia delle sezioni si riempie senza buchi", True,
+          "grid-auto-flow:row dense" in pc)
+    prova("...le foto in cima alla loro larghezza vera, al centro, coi lati sfocati "
+          "(B&B 960, Libri 1100, Gift₿ox 1080, ₿ottega 864)", [True] * 7,
+          [".sz-bnb{--szw:960px}" in pc, ".sz-libri{--szw:1100px}" in pc, ".sz-gift{--szw:1080px}" in pc,
+           "width:min(100%,var(--szw))" in pc, "background-image:inherit;background-size:cover;background-position:center;filter:blur(28px)" in pc,
+           "background-size:0 0;background-repeat:no-repeat;isolation:isolate" in pc,
+           "width:min(100%,864px)" in pc and "url('/assets/sezioni/lavoro.webp')" in pc])
+
+    # --- il banco: disegnaVicino vero, con un DOM di cartone ---------------
+    corpo = pezzo_js(mini, "function disegnaVicino(items){", "\n}\n") + "\n}\n"
+    def banco(fn, zona):
+        return r"""
+const sezNorm = t => String(t || '').toLowerCase();
+const sezDove = l => l.comune || '';
+const esc = s => String(s), sezImg = () => '', sezFoto = () => '', szPrezzo = () => ({big: ''});
+let myZonaVendi = %s;
+const carta = id => ({getAttribute: () => `openDetail(${id})`});
+const striscia = {getAttribute: () => null};
+// sopra la fila: 9 schede e la striscia; sotto: 12 schede, ne contano 9
+const prima = [carta(1), carta(2), carta(3), striscia, carta(4), carta(5), carta(6), carta(7), carta(8), carta(9)];
+const dopo = []; for (let i = 10; i <= 21; i++) dopo.push(carta(i));
+const w = {innerHTML: ''};
+w.previousElementSibling = prima[prima.length - 1];
+for (let k = prima.length - 1; k > 0; k--) prima[k].previousElementSibling = prima[k - 1];
+prima[0].previousElementSibling = null;
+w.nextElementSibling = dopo[0];
+for (let k = 0; k < dopo.length - 1; k++) dopo[k].nextElementSibling = dopo[k + 1];
+const el = () => w;
+const items = []; for (let i = 1; i <= 26; i++) items.push({id: i, title: 'L' + i, comune: i %% 2 ? 'Como' : 'Trieste', photos: ['a.jpg']});
+%s
+disegnaVicino(items);
+console.log(JSON.stringify([...w.innerHTML.matchAll(/openDetail\((\d+)\)/g)].map(m => +m[1])));
+""" % (zona, fn)
+    rotta = corpo.replace("primaNuovi(items.filter(l => sezDove(l) && l.photos && l.photos[0]))",
+                          "items.filter(l => sezDove(l) && l.photos && l.photos[0])")
+    for nome, fn, zona, atteso in [
+        ("senza citta': prima i lontani (19-26), poi le nove schede subito sotto",
+         corpo, "''", [19, 20, 21, 22, 23, 24, 25, 26, 10, 11]),
+        ("con la citta' (Como): i lontani di Como, poi quelli sotto, mai prima di loro quelli sopra",
+         corpo, "'Como'", [19, 21, 23, 25, 11, 13, 15, 17, 1, 3]),
+    ]:
+        r = _node_banco(banco(fn, zona))
+        if r is None:
+            salta("Vicino a te: " + nome, "node non c'e'")
+            continue
+        prova("Vicino a te, " + nome, atteso, r)
+    r = _node_banco(banco(rotta, "''"))
+    if r is not None:
+        prova("...controprova: senza l'ordine la fila ripete i libri appena sopra", True,
+              r[:9] == list(range(1, 10)))
 
 
 def prove_tutorial_sezioni():
@@ -268250,6 +268326,7 @@ def main():
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
     prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
+    prove_sezioni_pc,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,
