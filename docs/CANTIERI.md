@@ -103173,3 +103173,41 @@ fonti e serie del cruscotto); controprova (ramo labs tolto da `_zap_incassa`) 3 
 NON PROVATO DAL VIVO: un pagamento vero su labs@. DA FARE (Andrea, dopo la promozione): in
 @ilragiondomobot `/lightning` da zap@ a labs@barattolo.store; al primo arrivo, guardare il
 cruscotto. Gli incassi Bitcoin Labs già arrivati su zap@ restano fra gli zap.
+
+## Il secondo promemoria della ripubblica (16 dic 2026, cantiere ripubblica-promemoria; Andrea: «Controlla se effettivamente un ordine nel P2P dopo la scadenza viene ripubblicato se selezionato ripubblica», poi «terrei come è ora… però effettivamente il promemoria del bot non è male», e «Ok, vai» alla proposta)
+LA VERIFICA, PRIMA DEL CODICE. Letto main (846267b) e il database della produzione (comandi in
+sola lettura lanciati da Andrea, solo numeri): `p2p_ripubblica` armato 18, fatto 4, pronto 2,
+saltato 1; on-chain `rip_giri` 15 in tutto (12 ordini `pending` vivi grazie a lei). La
+ripubblica FUNZIONA dal vivo, sui due libri. Uno dei due `pronto` (a77a90f8) aspettava da 115
+ore: chi l'ha pubblicato non aveva più aperto l'app. Il Lightning lo rifà SOLO il suo telefono
+(regola ferrea 2), e il bot lo diceva una volta, alla scadenza.
+LA DECISIONE. Andrea tiene la strada del telefono («l'utente si deve abituare ad aprire
+barattolo ogni tanto, così come la firma on-chain») e aggiunge un secondo promemoria. Sono
+state ridette e lasciate scartate le due strade del 16 nov: il server che firma (regola ferrea
+2) e la patch del nodo che rimette in vetrina l'ordine scaduto (sproporzionata). Messaggio per
+Alan preparato nel thread, con le tre scelte.
+COSA FA. Una riga `pronto` ferma da 24 ore riceve UNA volta dal bot «🔁 Il tuo ordine P2P è
+ancora fermo: apri Barattolo e lo ripubblico uguale.» (testo della proposta, approvato col
+«vai»), col tasto «🔁 Ripubblica ora» di sempre. Solo dalle 10 alle 22 di Roma (la proposta
+diceva «mai prima delle 10»; il tetto delle 22 è la stessa cortesia, detto nel rapporto). Mai
+sulle righe scadute da più di 7 giorni: il giorno dell'accensione non parte una raffica di
+promemoria vecchi, e il telefono rifà solo gli ordini degli ultimi 30 giorni. La colonna
+`promemoria` (schema + ALTER) si scrive PRIMA dell'invio: un invio che cade non si ripete.
+Giro nel battito pieno dell'orologio P2P, dopo le offerte scadute, col suo tetto e il suo try.
+Leva `P2P_RIPUBBLICA_PROMEMORIA` ACCESA di serie (regola del 14 nov), nel pannello, nel config
+d'esempio, nel libro di Tappo (paragrafo della ripubblica) e in NOVITA.
+SCARTATO: un promemoria a ogni giorno (Andrea ha detto «una volta»); il promemoria anche agli
+`in_corso` muti (un telefono ci sta già lavorando); un testo diverso per franchi e USDT (il testo
+non ha cifre).
+PROVATO: `prove_ripubblica_p2p` 88/0 (9 prove nuove: leva, colonna, posto nel battito, testo e
+tasto, l'ora di Roma d'inverno e d'estate, le sette righe del banco — 25 h sì, 23 h no, 8 giorni
+no, fatto no, già ricordata no, armato no, 6 g 23 h sì —, una volta sola, il segno prima
+dell'invio, la riga che matura da sola, le due leve spente). Controprove rosse: tolto «una volta»
+→ 3, tolta l'ora → 3, tolti i 7 giorni → 2, giro fuori dal battito → 1. `prove_p2p_avvisi_libro`
+emendata (i try del battito da 11 a 12). Vicine verdi: `prove_leve`, `prove_leve_nel_libro`,
+`prove_leve_mai_doppie`, `prove_config_esempio`, `prove_conoscenza_tappo`, `prove_novita_md`.
+Giro `--categoria=p2p` sull'albero del cantiere: 12.735 passate, 1 rossa (quella emendata).
+RESTA DA GUARDARE: mai provato dal vivo. Dopo la promozione, il primo `pronto` fermo da 24 ore
+riceve il promemoria fra le 10 e le 22; nel journal la riga «🔁 Ripubblica P2P: … fermo da 24
+ore, promemoria …». Il a77a90f8 (scaduto da più di 4 giorni il 16 dic) lo riceverà solo se la
+promozione arriva prima dei suoi 7 giorni.

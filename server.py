@@ -11722,7 +11722,10 @@ def init_db():
         prezzo REAL DEFAULT 0,
         deciso INTEGER DEFAULT 0,
         preso_il INTEGER DEFAULT 0,
-        creato INTEGER DEFAULT 0
+        creato INTEGER DEFAULT 0,
+        -- il secondo promemoria del bot (16 dic 2026, cantiere
+        -- ripubblica-promemoria): quando e' partito, 0 se mai
+        promemoria INTEGER DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS idx_p2p_ripubblica_tg ON p2p_ripubblica(tg_id);
     CREATE TABLE IF NOT EXISTS p2p_offerte(
@@ -13604,6 +13607,13 @@ def init_db():
             con.execute(f"ALTER TABLE p2p_paracadute ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
             pass
+    # il secondo promemoria della ripubblica (16 dic 2026, cantiere
+    # ripubblica-promemoria): vedi lo schema di `p2p_ripubblica`. Le righe
+    # gia' scritte nascono a 0, cioe' «promemoria mai partito»
+    try:
+        con.execute("ALTER TABLE p2p_ripubblica ADD COLUMN promemoria INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # il lato nella coda degli avvisi dei nuovi ordini (18 nov 2026,
     # cantiere vetrina-pulita): vedi lo schema di `p2p_avvisi_nuovi`
     try:
@@ -52983,6 +52993,14 @@ def _leve_stato():
                          "apertura, on-chain dal server); mai Barattozon",
                   spento="nessun paragrafo «Ripubblica» nel foglio, e gli "
                          "ordini scaduti non si rifanno più"),
+            # IL SECONDO PROMEMORIA (16 dic 2026): acceso di serie
+            _leva("Promemoria della ripubblica dopo 24 ore",
+                  "P2P_RIPUBBLICA_PROMEMORIA", P2P_RIPUBBLICA_PROMEMORIA,
+                  acceso="se un ordine Lightning scaduto col «Sì» aspetta da "
+                         "24 ore che chi l'ha pubblicato apra l'app, il bot "
+                         "glielo ricorda una volta, dalle 10 alle 22, col "
+                         "tasto «🔁 Ripubblica ora»",
+                  spento="il bot lo dice solo alla scadenza, una volta"),
             # L'INCASSO DA SOLO (24 nov 2026): acceso di serie
             _leva("Indirizzo degli incassi mandato da solo nel P2P",
                   "P2P_INCASSO_DA_SOLO", P2P_INCASSO_DA_SOLO,
@@ -87550,6 +87568,21 @@ try:
         P2P_RIPUBBLICA = True
 except ImportError:
     P2P_RIPUBBLICA = True
+# IL SECONDO PROMEMORIA DELLA RIPUBBLICA (16 dic 2026, cantiere
+# ripubblica-promemoria, Andrea: «il promemoria del bot non è male»): un
+# ordine Lightning scaduto col «Sì» aspetta che chi l'ha pubblicato apra
+# l'app, e il bot glielo dice una volta sola alla scadenza. Se 24 ore dopo
+# e' ancora fermo, il bot glielo ricorda UNA volta, di giorno, col tasto
+# «🔁 Ripubblica ora». ACCESA DI SERIE (regola del 14 nov). Interruttore
+# d'emergenza: `P2P_RIPUBBLICA_PROMEMORIA = False` nel config.
+try:
+    from config import P2P_RIPUBBLICA_PROMEMORIA
+    if not isinstance(P2P_RIPUBBLICA_PROMEMORIA, bool):
+        print("[p2p] P2P_RIPUBBLICA_PROMEMORIA non e' True/False: il promemoria "
+              "resta ACCESO come di serie")
+        P2P_RIPUBBLICA_PROMEMORIA = True
+except ImportError:
+    P2P_RIPUBBLICA_PROMEMORIA = True
 # L'INDIRIZZO DEGLI INCASSI PARTE DA SOLO (24 nov 2026, cantiere
 # p2p-incasso-da-solo, ok di Andrea alle 22:31): chi compra sats nel P2P e
 # ha salvato nel Profilo un indirizzo Lightning che passa, alla domanda
@@ -91108,6 +91141,90 @@ def _bottone_ripubblica_p2p(fatto: dict, tg_id):
             or not tg_id or r.get("tg_id") != tg_id):
         return None
     return (P2P_BOTTONE_RIPUBBLICA, LINK_LIBRO_P2P)
+
+
+# IL SECONDO PROMEMORIA (16 dic 2026, cantiere ripubblica-promemoria; Andrea:
+# «terrei come è ora… però effettivamente il promemoria del bot non è
+# male», poi «Ok, vai» alla proposta). Il Lightning lo rifa' solo il
+# telefono di chi l'ha pubblicato (regola ferrea 2), e il bot lo diceva una
+# volta, alla scadenza: un ordine restava fuori dal libro per giorni (il
+# 16 dic uno aspettava da 115 ore). Adesso, se la riga e' ancora `pronto`
+# 24 ore dopo la scadenza, il bot lo ricorda UNA volta, col tasto di
+# sempre. LE SCELTE: una volta sola (la colonna `promemoria`, scritta PRIMA
+# di mandare: un invio che cade non si ripete, come ha chiesto Andrea);
+# solo di giorno, dalle 10 alle 22 di Roma (prima delle 10 l'aveva detto
+# la proposta; la sera tardi e' la stessa cortesia); mai sulle righe piu'
+# vecchie di sette giorni dalla scadenza (il telefono rifa' solo gli ordini
+# degli ultimi trenta giorni, e un promemoria di un mese fa non e' un
+# promemoria: il giorno dell'accensione non parte una raffica). L'on-chain
+# non ne ha bisogno: lo rifa' il server, e non passa mai da `pronto`.
+P2P_RIPUBBLICA_PROMEMORIA_S = 24 * 3600        # dopo quanto dalla scadenza
+P2P_RIPUBBLICA_PROMEMORIA_FINO_S = 7 * 86400   # oltre, la riga non si ricorda piu'
+P2P_RIPUBBLICA_PROMEMORIA_ORE = (10, 22)       # ora di Roma: dalle 10, prima delle 22
+P2P_RIPUBBLICA_PROMEMORIA_TESTO = ("🔁 Il tuo ordine P2P è ancora fermo: apri "
+                                   "Barattolo e lo ripubblico uguale.")
+
+
+def _ora_promemoria_ripubblica_p2p(adesso) -> bool:
+    """PURA: e' l'ora giusta per il promemoria, a Roma?"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    ora = datetime.fromtimestamp(int(adesso), ZoneInfo("Europe/Rome")).hour
+    return P2P_RIPUBBLICA_PROMEMORIA_ORE[0] <= ora < P2P_RIPUBBLICA_PROMEMORIA_ORE[1]
+
+
+def _promemoria_ripubblica_p2p(con, adesso: int) -> list:
+    """Le righe `pronto` da ricordare adesso, `[{ordine, tg_id}]`: scadute
+    da almeno P2P_RIPUBBLICA_PROMEMORIA_S e da non piu' di
+    P2P_RIPUBBLICA_PROMEMORIA_FINO_S, mai ricordate. Le SEGNA prima di
+    tornarle (una volta sola, anche se l'invio poi cade). A leva spenta o
+    fuori dall'ora non tocca niente. Pura sulla connessione; COMMITTA se
+    scrive."""
+    if not P2P_RIPUBBLICA or not P2P_RIPUBBLICA_PROMEMORIA \
+            or not _ora_promemoria_ripubblica_p2p(adesso):
+        return []
+    try:
+        righe = con.execute(
+            "SELECT ordine, tg_id FROM p2p_ripubblica WHERE stato='pronto' "
+            "AND COALESCE(promemoria,0)=0 AND deciso>? AND deciso<=? "
+            "ORDER BY deciso LIMIT ?",
+            (int(adesso) - P2P_RIPUBBLICA_PROMEMORIA_FINO_S,
+             int(adesso) - P2P_RIPUBBLICA_PROMEMORIA_S, MAX_ORDINI_P2P)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    fuori = []
+    for ordine, tg_id in righe:
+        cur = con.execute("UPDATE p2p_ripubblica SET promemoria=? WHERE ordine=? "
+                          "AND stato='pronto' AND COALESCE(promemoria,0)=0",
+                          (int(adesso), ordine))
+        if cur.rowcount and tg_id:
+            fuori.append({"ordine": ordine, "tg_id": int(tg_id)})
+    if righe:
+        con.commit()
+    return fuori
+
+
+async def _giro_promemoria_ripubblica_p2p() -> None:
+    """Nel battito pieno dell'orologio P2P: il secondo promemoria a chi ha
+    un ordine Lightning scaduto che aspetta il suo telefono da 24 ore, col
+    tasto «🔁 Ripubblica ora». Fail-open: `notifica` non alza mai, e il
+    giro ha il suo try."""
+    if not P2P_RIPUBBLICA or not P2P_RIPUBBLICA_PROMEMORIA:
+        return
+    con = db()
+    try:
+        da_dire = _promemoria_ripubblica_p2p(con, int(time.time()))
+    finally:
+        con.close()
+    for r in da_dire:
+        try:
+            esito = await _recapita_p2p(r["tg_id"], P2P_RIPUBBLICA_PROMEMORIA_TESTO,
+                                        bottone=(P2P_BOTTONE_RIPUBBLICA, LINK_LIBRO_P2P))
+        except Exception as e:
+            esito = f"SALTATO ({type(e).__name__}: {e})"
+        print(f"🔁 Ripubblica P2P: {r['ordine'][:8]} di {r['tg_id']} fermo da 24 ore, "
+              f"promemoria {esito}", flush=True)
+        await asyncio.sleep(0.2)
 
 
 def _miei_ripubblica_p2p(con, tg_id) -> dict:
@@ -105277,6 +105394,15 @@ async def orologio_p2p():
                 await asyncio.wait_for(_giro_offerte_scadute_p2p(), P2P_PASSATA_MAX_S)
             except Exception as e:
                 print(f"⚠️ Offerte P2P scadute: battito saltato "
+                      f"({type(e).__name__}: {e})", flush=True)
+            _P2P_BATTITO["vivo"] = time.time()
+            # LA RIPUBBLICA FERMA DA 24 ORE (16 dic 2026): il secondo
+            # promemoria a chi non ha ancora aperto l'app
+            try:
+                await asyncio.wait_for(_giro_promemoria_ripubblica_p2p(),
+                                       P2P_PASSATA_MAX_S)
+            except Exception as e:
+                print(f"⚠️ Promemoria della ripubblica: battito saltato "
                       f"({type(e).__name__}: {e})", flush=True)
             _P2P_BATTITO["vivo"] = time.time()
         # LA FOTOGRAFIA DEL LIBRO (26 set 2026): nella passata intera, col

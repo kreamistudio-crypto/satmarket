@@ -34929,6 +34929,19 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   scade come gli altri; l'avviso lo scrive
   `_p2p_onchain_testo_ripubblica`. Senza prezzo fresco scade come
   sempre, in silenzio.
+  IL SECONDO PROMEMORIA (16 dic 2026, cantiere `ripubblica-promemoria`;
+  il perché in CANTIERI, «Il secondo promemoria della ripubblica»): una
+  riga Lightning ancora `pronto` da `P2P_RIPUBBLICA_PROMEMORIA_S` (24 h)
+  e da non più di `P2P_RIPUBBLICA_PROMEMORIA_FINO_S` (7 giorni) dalla
+  scadenza (`deciso`) riceve UNA volta dal bot «🔁 Il tuo ordine P2P è
+  ancora fermo: apri Barattolo e lo ripubblico uguale.», col tasto
+  «🔁 Ripubblica ora» sul libro. Il giro `_giro_promemoria_ripubblica_p2p`
+  sta nel battito pieno dell'orologio P2P dopo le offerte scadute; il
+  giudice `_promemoria_ripubblica_p2p` guarda l'ora di Roma (10-22,
+  `P2P_RIPUBBLICA_PROMEMORIA_ORE`) e segna la colonna `promemoria` PRIMA
+  di tornare la riga (un invio che cade non si ripete). Leva
+  `P2P_RIPUBBLICA_PROMEMORIA`, ACCESA di serie. L'on-chain non passa mai
+  da `pronto` e non ne ha bisogno.
   SI VEDE ANCHE ON-CHAIN (13 dic 2026, caso di Luca): `_p2p_onchain_foglio`
   porta `ripubblica` a chi l'ha pubblicato; nel client
   `ripubblicaOcP2P` (pura: mio, `pending`, leva accesa) la legge, e

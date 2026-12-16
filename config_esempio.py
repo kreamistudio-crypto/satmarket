@@ -1541,6 +1541,12 @@ P2P_PARACADUTE = False
 # Spenta per ogni ordine finche' non si scrivono i due prezzi; mai su
 # Barattozon ne' sugli ordini in moneta. Solo False spegne.
 P2P_RIPUBBLICA = True
+# IL SECONDO PROMEMORIA DELLA RIPUBBLICA (16 dic 2026): ACCESO di serie.
+# Un ordine Lightning scaduto col «Sì» si rifa' solo quando chi l'ha
+# pubblicato apre l'app; se 24 ore dopo la scadenza e' ancora fermo, il bot
+# glielo ricorda UNA volta, dalle 10 alle 22, col tasto «🔁 Ripubblica
+# ora». Solo False spegne.
+P2P_RIPUBBLICA_PROMEMORIA = True
 # L'INDIRIZZO DEGLI INCASSI PARTE DA SOLO NEL P2P (24 nov 2026): ACCESO di
 # serie. Chi compra sats e ha salvato un indirizzo Lightning negli incassi
 # (che non sia di un wallet che col P2P non passa) non vede il foglio

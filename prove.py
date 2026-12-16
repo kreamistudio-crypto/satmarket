@@ -64403,6 +64403,7 @@ LEVE_NEL_LIBRO = {
     "P2P_TEMPO_DI_CHI_PUBBLICA": "Risponde in fretta",
     "P2P_PARACADUTE": "paracadute",
     "P2P_RIPUBBLICA": "Ripubblica",
+    "P2P_RIPUBBLICA_PROMEMORIA": "il bot te lo ricorda una volta",
     "P2P_INCASSO_DA_SOLO": "«⚡ Ricevi su …»",
     "P2P_INDIRIZZO_SEPARATO": "«⚡ Indirizzo per il P2P»",
     "P2P_POSTA_ATTIVO": "«Contante per posta nel P2P»",
@@ -112700,8 +112701,11 @@ def prove_p2p_avvisi_libro():
     # EMENDATA (3 dic 2026 notte, «le cure della promozione»): UNDICI — i
     # «si'» di «Fai un'offerta» rimasti a meta' hanno il loro, dopo la fila
     # di chi vende a cifra fissa (prove_fai_offerta guarda che ci sia)
+    # EMENDATA (16 dic 2026, «il secondo promemoria della ripubblica»):
+    # DODICI — il promemoria a chi non ha aperto l'app da 24 ore ha il
+    # suo, dopo le offerte (prove_ripubblica_p2p guarda che ci sia)
     prova("...e ognuno ha il suo try (un battito storto non ferma gli altri)",
-          11, codice(orologio).count("except Exception as e:"))
+          12, codice(orologio).count("except Exception as e:"))
     prova("le righe mai viste si chiedono senza segnalibro", True,
           "for ids, da in ((nuovi, 0), (vecchi, since - P2P_MARGINE_S)):" in giro)
     prova("...e solo per due ore: un id che il libro non mostra smette di farsi cercare",
@@ -207476,6 +207480,93 @@ console.log(JSON.stringify([
           "mio ordine nel libro",
           ["🔄 Compro BTC da 25 a 999 € · Contanti al tabacchino · su Barattolo P2P",
            "🔄 Vendo BTC per 50 € · SEPA · su Barattolo P2P", None, None], cc)
+
+
+    # --- IL SECONDO PROMEMORIA (16 dic 2026, cantiere ripubblica-promemoria) ---
+    # Andrea: «il promemoria del bot non è male», poi «Ok, vai». Un ordine
+    # Lightning `pronto` da 24 ore: il bot lo ricorda UNA volta, dalle 10
+    # alle 22 di Roma, col tasto «🔁 Ripubblica ora». Quel che si rompe in
+    # silenzio: il promemoria che parte a ogni battito (una raffica ogni
+    # minuto), quello di notte, quello sulle righe di un mese fa il giorno
+    # dell'accensione, quello a chi l'ordine l'ha gia' rifatto.
+    prova("PROMEMORIA: la leva e' ACCESA di serie, una storta resta accesa, sta nel pannello "
+          "e nel config d'esempio", [True, True, True, True],
+          ["except ImportError:\n    P2P_RIPUBBLICA_PROMEMORIA = True\n" in src,
+           "resta ACCESO come di serie\")\n        P2P_RIPUBBLICA_PROMEMORIA = True\n" in src,
+           '"P2P_RIPUBBLICA_PROMEMORIA", P2P_RIPUBBLICA_PROMEMORIA,' in pezzo("_leve_stato"),
+           "\nP2P_RIPUBBLICA_PROMEMORIA = True\n"
+           in open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()])
+    prova("...la colonna nasce nello schema e con l'ALTER per i database di prima", [True, True],
+          ["promemoria INTEGER DEFAULT 0\n    );\n    CREATE INDEX IF NOT EXISTS idx_p2p_ripubblica_tg"
+           in src,
+           'con.execute("ALTER TABLE p2p_ripubblica ADD COLUMN promemoria INTEGER DEFAULT 0")' in src])
+    prova("...il giro sta nel battito pieno, dopo le offerte scadute, col suo tetto e il suo try",
+          True, 0 < src.find("await asyncio.wait_for(_giro_offerte_scadute_p2p(), P2P_PASSATA_MAX_S)")
+          < src.find("await asyncio.wait_for(_giro_promemoria_ripubblica_p2p(),"))
+    giro = codice(pezzo("_giro_promemoria_ripubblica_p2p"))
+    prova("...e manda il testo approvato col tasto di sempre, «🔁 Ripubblica ora» sul libro",
+          [True, True, "🔁 Il tuo ordine P2P è ancora fermo: apri Barattolo e lo ripubblico uguale."],
+          ["bottone=(P2P_BOTTONE_RIPUBBLICA, LINK_LIBRO_P2P)" in giro,
+           "P2P_RIPUBBLICA_PROMEMORIA_TESTO," in giro,
+           eval(src[src.index("\nP2P_RIPUBBLICA_PROMEMORIA_TESTO = ") + 35:
+                    src.index("\n\n", src.index("\nP2P_RIPUBBLICA_PROMEMORIA_TESTO = "))])])
+    for riga in ("P2P_RIPUBBLICA_PROMEMORIA_S = ", "P2P_RIPUBBLICA_PROMEMORIA_FINO_S = ",
+                 "P2P_RIPUBBLICA_PROMEMORIA_ORE = "):
+        j = src.index("\n" + riga) + 1
+        exec(src[j:src.index("\n", j)].split("  #")[0], amb)
+    amb.setdefault("MAX_ORDINI_P2P", 200)
+    amb["sqlite3"] = sqlite3
+    for f in ("_ora_promemoria_ripubblica_p2p", "_promemoria_ripubblica_p2p"):
+        exec(_senza_prosa(pezzo(f)), amb)
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _zi
+    roma = lambda g, h, m=0: int(_dt(2026, 12, g, h, m, tzinfo=_zi("Europe/Rome")).timestamp())
+    orap = amb["_ora_promemoria_ripubblica_p2p"]
+    prova("l'ora di Roma: dalle 10 alle 21:59 si', alle 9:59 e dalle 22 no (anche d'estate)",
+          [True, True, False, False, True, False],
+          [orap(roma(16, 10)), orap(roma(16, 21, 59)), orap(roma(16, 9, 59)), orap(roma(16, 22)),
+           orap(int(_dt(2026, 7, 1, 10, tzinfo=_zi("Europe/Rome")).timestamp())),
+           orap(int(_dt(2026, 7, 1, 7, 30, tzinfo=_zi("UTC")).timestamp()))])
+    cp = sqlite3.connect(":memory:")
+    i = src.index("CREATE TABLE IF NOT EXISTS p2p_ripubblica(")
+    cp.executescript(src[i:src.index("ON p2p_ripubblica(tg_id);", i)] + "ON p2p_ripubblica(tg_id);")
+    ORA_P = roma(16, 15)
+    ORE = 3600
+
+    def rip(oid, tg, stato, fa_ore, prom=0):
+        cp.execute("INSERT INTO p2p_ripubblica(ordine, tg_id, minimo, massimo, stato, deciso, "
+                   "promemoria) VALUES(?,?,?,?,?,?,?)",
+                   (oid, tg, 1, 100_000_000, stato, ORA_P - int(fa_ore * ORE), prom))
+    P1, P2, P3, P4, P5, P6, P7 = ("0199c0de-2d3e-4f50-a1b2-c3d4e5f6b00" + n for n in "1234567")
+    rip(P1, 501, "pronto", 25)           # fermo da 25 ore: si'
+    rip(P2, 502, "pronto", 23)           # da 23 ore: non ancora
+    rip(P3, 503, "pronto", 8 * 24)       # da otto giorni: troppo vecchio
+    rip(P4, 504, "fatto", 25)            # gia' rifatto: no
+    rip(P5, 505, "pronto", 30, ORA_P - 6 * ORE)   # gia' ricordato: no
+    rip(P6, 506, "armato", 25)           # ancora nel libro: no
+    rip(P7, 507, "pronto", 7 * 24 - 1)   # sei giorni e 23 ore: si'
+    prom = amb["_promemoria_ripubblica_p2p"]
+    amb["P2P_RIPUBBLICA"], amb["P2P_RIPUBBLICA_PROMEMORIA"] = True, False
+    spenta = prom(cp, ORA_P)
+    amb["P2P_RIPUBBLICA_PROMEMORIA"] = True
+    di_notte = prom(cp, roma(16, 23))
+    prima = prom(cp, ORA_P)
+    dopo = prom(cp, ORA_P + 60)
+    prova("solo le righe `pronto` ferme da 24 ore a 7 giorni e mai ricordate; a leva spenta e "
+          "di notte niente; al battito dopo niente (UNA volta)",
+          [[], [], [(P7, 507), (P1, 501)], []],
+          [spenta, di_notte, [(r["ordine"], r["tg_id"]) for r in prima], dopo])
+    prova("...e la riga si segna PRIMA dell'invio, col momento; le altre restano a 0",
+          {P1: ORA_P, P2: 0, P3: 0, P4: 0, P5: ORA_P - 6 * ORE, P6: 0, P7: ORA_P},
+          dict(cp.execute("SELECT ordine, promemoria FROM p2p_ripubblica")))
+    cp.execute("UPDATE p2p_ripubblica SET deciso=? WHERE ordine=?", (ORA_P + 2 * ORE - 25 * ORE, P2))
+    prova("...la riga da 23 ore arriva da sola quando passano le 24", [(P2, 502)],
+          [(r["ordine"], r["tg_id"]) for r in prom(cp, ORA_P + 2 * ORE)])
+    amb["P2P_RIPUBBLICA"] = False
+    rip("0199c0de-2d3e-4f50-a1b2-c3d4e5f6b008", 508, "pronto", 25)
+    prova("...e a ripubblica spenta non si ricorda niente", [], prom(cp, ORA_P))
+    amb["P2P_RIPUBBLICA"] = True
+    cp.close()
 
 
 def prove_paracadute_app():
