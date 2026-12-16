@@ -201694,9 +201694,13 @@ def prove_canale_admin():
     # EMENDATA (13 ott 2026, «il paracadute»): CINQUE — l'avviso a chi
     # aveva pubblicato, quando il paracadute si apre, passa dalla stessa
     # porta (e' una persona, mai il gruppo)
-    prova("...e le cinque consegne del P2P passano da `_recapita_p2p`, "
+    # EMENDATA (16 dic 2026, «il secondo promemoria della ripubblica»):
+    # SEI — il promemoria a chi non ha aperto l'app da 24 ore passa dalla
+    # stessa porta (e' una persona, mai il gruppo)
+    prova("...e le sei consegne del P2P passano da `_recapita_p2p`, "
           "che riconosce il gruppo",
-          ["_giro_garanzie_p2p", "_giro_paracadute_p2p", "_manda_evento_p2p",
+          ["_giro_garanzie_p2p", "_giro_paracadute_p2p",
+           "_giro_promemoria_ripubblica_p2p", "_manda_evento_p2p",
            "moderazione_chiave_p2p", "moderazione_prendi_p2p"],
           sorted(d for d, _ in chiamate("_recapita_p2p")))
     totale = (len(stanze_scritte) + len(cicli_p2p)

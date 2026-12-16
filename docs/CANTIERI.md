@@ -103211,6 +103211,12 @@ RESTA DA GUARDARE: mai provato dal vivo. Dopo la promozione, il primo `pronto` f
 riceve il promemoria fra le 10 e le 22; nel journal la riga «🔁 Ripubblica P2P: … fermo da 24
 ore, promemoria …». Il a77a90f8 (scaduto da più di 4 giorni il 16 dic) lo riceverà solo se la
 promozione arriva prima dei suoi 7 giorni.
+LA CURA DOPO IL PUSH (16 dic 2026, sera): la suite intera (PROVE_SEVERE, in quattro pezzi) ha
+trovato una rossa che il giro `--categoria=p2p` non vedeva: `prove_canale_admin` conta chi chiama
+`_recapita_p2p`, e il giro nuovo è il sesto. Emendata (da cinque a sei consegne), 90/0. Le altre
+sezioni intere: 36.275 passate, 0 rosse; due SALTATE per nostr-tools che in questo computer non
+c'è (non toccate dal cantiere). Lezione: un giro nuovo che manda avvisi va provato con la suite
+intera, non con la sola categoria.
 
 ## L'ebook dell'autore (16 dic 2026, cantiere ebook-autore)
 Decisione di Andrea (16 dic, «Sì, fai un cantiere ebook dell'autore»; piano e testi approvati
