@@ -247,3 +247,4 @@ collaudo_prenotazioni_bnb
 collaudo_ordini_gruppo
 collaudo_brum_brum
 collaudo_ferie_da_parte
+collaudo_modifica_esauriti

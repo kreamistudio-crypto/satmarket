@@ -15872,6 +15872,23 @@
   «🙈 Nascondi dalla vetrina» sulla scheda (dopo lo stock, prima
   dell'uscita rossa, mai sull'importato, solo con `nascondi_annuncio`
   true in /api/me) e la riga grigia con «👁 Rimetti in vetrina».
+  L'ESAURITO SI MODIFICA (16 dic 2026, cantiere modifica-esauriti):
+  `modifica_annuncio` legge 'attivo' E 'venduto'. Partendo da un
+  esaurito lo zero è un verbo ammesso (`zero_ammesso=esaurito_prima`):
+  pezzi a 0, assenti, vuoti o rotti («-3», «abc», un booleano) lo
+  lasciano 'venduto' a zero (Nostr «sold» col testo nuovo, canale
+  intatto); un numero vero lo rimette 'attivo' coi ganci di
+  `ricarica_quantita` (Nostr «active», `promo_venduto(venduto=False)`).
+  La risposta porta `esaurito`/`riattivato`. Il libro in prestito
+  esaurito resta a zero (la guardia del libro fuori vive nella
+  ricarica). Una modifica in dubbio va in 'revisione' coi suoi pezzi, e
+  `decidi_revisione` la rimette 'venduto' se sono zero: l'invariante
+  venduto ⟺ quantita=0 regge anche lì. Nel client: la fila in alto
+  della scheda (`azioniMie`) nasce anche sull'esaurito, senza il
+  nascondi e senza la matita sull'importato (la modifica firmata vuole
+  l'attivo); in «I tuoi annunci» la ✏️ sola icona accanto a
+  «🔄 Rifornisci»; nel form `editandoEsaurito` fa partire i pezzi da 0
+  e `qtaForm` lascia passare lo zero solo lì.
   DOVE SI VEDE (decisione di Andrea): SOLO nella pagina del negozio,
   in fondo, sezione «Esauriti di recente» — chiave `esauriti` nel dict
   di `/api/negozio` (tetto `TETTO_ESAURITI` 12, `creato DESC`, una

@@ -47134,8 +47134,8 @@ def _togli_foto_mai_entrate(nomi: list):
 async def modifica_annuncio(annuncio_id: int, req: Request,
                             x_tg_init_data: str = Header(""),
                             barattolo_sessione: str = Cookie("")):
-    """Il venditore ritocca un suo annuncio attivo. Regole:
-    - solo il proprietario, solo su annunci attivi
+    """Il venditore ritocca un suo annuncio attivo (o esaurito). Regole:
+    - solo il proprietario, solo su annunci attivi o esauriti
     - mai con ordini in corso: chi ha pagato (o sta pagando) deve
       trovare l'annuncio cosi' com'era, non uno diverso sotto i piedi
     - la modifica ripassa da TUTTI gli strati di moderazione, come
@@ -47169,8 +47169,17 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     no_casa = non_spedisce_casa_da_payload(d, consegna)
     guardia_almeno_una_zona(consegna, zone, no_casa)
     con = db()
+    # L'ESAURITO SI MODIFICA (16 dic 2026, cantiere modifica-esauriti,
+    # Andrea: «sui prodotti esauriti non ci sono tutti i pulsanti come
+    # quello di modifica, che potrebbe essere utile prima di rifornire»).
+    # Il patto e' uno solo: una modifica NON lo rimette in vendita da
+    # sola. I pezzi a zero (o assenti) lo lasciano 'venduto', cioe'
+    # esaurito; un numero lo rimette in vetrina come «🔄 Rifornisci»,
+    # coi suoi stessi ganci in fondo. L'invariante venduto <=>
+    # quantita=0 regge in tutti e due i versi.
     a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=? "
-                    "AND stato='attivo'", (annuncio_id, user["id"])).fetchone()
+                    "AND stato IN ('attivo','venduto')",
+                    (annuncio_id, user["id"])).fetchone()
     if not a:
         # il messaggio giusto per chi prova a ritoccare un annuncio
         # in attesa: la modifica riparte dopo la decisione
@@ -47196,6 +47205,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         raise HTTPException(400, "Un'asta non si modifica: senza puntate "
                                  "puoi ritirarla e ripubblicarla, con le "
                                  "puntate è vincolante fino alla chiusura")
+    esaurito_prima = a["stato"] == "venduto"
     # il prestito: lo stesso giudice di pubblica, coi suoi no (il 400
     # arriva prima di ogni scrittura). Il form in modifica non rimanda
     # «dove rimandarlo» se non lo tocca: vale quello che c'e'.
@@ -47254,7 +47264,19 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         condizione = guardia_zona_condizione(d, consegna)
         # In modifica l'assenza CONSERVA lo stock: un client vecchio
         # che ritocca il titolo non deve azzerare i pezzi a 1.
-        quantita = quantita_da_payload(d, se_manca=a["quantita"])
+        # SULL'ESAURITO lo zero e' un verbo che qui si puo' dire (16 dic
+        # 2026): «resta in pausa». L'assenza conserva lo zero che c'e'.
+        quantita = quantita_da_payload(d, se_manca=a["quantita"],
+                                       zero_ammesso=esaurito_prima)
+        # ...e UN NUMERO ROTTO NON E' MAI UN GESTO: sull'esaurito il
+        # gesto e' rimetterlo in vendita, quindi «-3» o «abc» (che il
+        # giudice legge 1) lo lasciano esaurito invece di riaccenderlo
+        q_scritta = d.get("quantita")
+        if esaurito_prima and q_scritta not in (None, "") and not (
+                isinstance(q_scritta, (int, str))
+                and not isinstance(q_scritta, bool)
+                and str(q_scritta).strip().isdigit()):
+            quantita = 0
         # Stesso sentinel di pubblica(): un servizio non dichiara piu'
         # uno stock, quindi anche in modifica la quantita' resta (o
         # torna) al tetto — a prescindere da cosa manda il client, e
@@ -47263,6 +47285,11 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         # deve tornare a 1 al primo ritocco del titolo).
         if consegna == "servizio":
             quantita = MAX_QUANTITA_ANNUNCIO
+        # IL LIBRO IN PRESTITO ESAURITO NON TORNA DA QUI (16 dic 2026):
+        # puo' essere fuori, e rimetterlo lo presterebbe due volte. La
+        # sua guardia vive in ricarica_quantita: si passa da «Rifornisci»
+        if esaurito_prima and (prestito_mod or e_prestito(a)):
+            quantita = 0
         # L'ABBONAMENTO (20 nov 2026), col patto della presenza: chiave
         # assente = si conserva, finche' la forma regge (solo codice
         # online); presente = vale quel che dice, coi suoi 400
@@ -47504,6 +47531,10 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                                    d["titolo"], d.get("descrizione", ""))
     if ebook_mod:
         sotto = EBOOK_SOTTO
+    # l'esaurito che resta a zero resta esaurito; uno che riceve pezzi
+    # torna in vetrina (i ganci di «Rifornisci», in fondo)
+    resta_esaurito = esaurito_prima and quantita == 0
+    riattivato = esaurito_prima and quantita > 0
     cur_modifica = con.execute(
         "UPDATE annunci SET titolo=?, descrizione=?, categoria=?, "
         "sottocategoria=?, "
@@ -47528,7 +47559,8 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
          extra_sats, extra_eur, taglia,
          domestico, zone_json(zone), no_casa, anche_dig,
          condizione, quantita, quantita,
-         "revisione" if in_revisione else "attivo",
+         "revisione" if in_revisione
+         else "venduto" if resta_esaurito else "attivo",
          int(time.time()),
          servizio_dove_da_payload(d, consegna),
          durata_da_payload(d, consegna),
@@ -47666,8 +47698,9 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                     (1 if d["adulti"] else 0, annuncio_id))
     # (13 dic 2026) il prestito: il costo, e dove rimandarlo se c'e'
     if prestito_mod:
-        con.execute("UPDATE annunci SET quantita=1, quantita_max=1 "
-                    "WHERE id=?", (annuncio_id,))
+        # l'esaurito resta a zero: il libro e' uno, ma adesso non c'e'
+        con.execute("UPDATE annunci SET quantita=?, quantita_max=1 "
+                    "WHERE id=?", (0 if resta_esaurito else 1, annuncio_id))
         _salva_prestito_annuncio(con, annuncio_id, user["id"], prestito_mod)
         if diventa_prestito:
             # la pubblicazione su Nostr ancora da firmare non nasce piu':
@@ -47829,10 +47862,17 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # stabile fa si' che sostituisca il precedente da solo. Il libro che
     # diventa prestito esce di piazza («sold»: il NIP-99 non ha un terzo
     # stato), quello che torna vendita ci entra come uno nuovo.
+    # L'ESAURITO (16 dic 2026) in piazza resta «sold» col testo nuovo;
+    # quello che riceve pezzi torna «active» e il post del canale perde
+    # la spunta, come dopo «Rifornisci»
     asyncio.create_task(annuncio_su_nostr(
-        annuncio_id, "sold" if diventa_prestito else "active",
+        annuncio_id,
+        "sold" if (diventa_prestito or resta_esaurito) else "active",
         solo_aggiornamento=not torna_vendita))
-    return {"ok": True, "id": annuncio_id, **conto_foto}
+    if riattivato:
+        asyncio.create_task(promo_venduto(annuncio_id, venduto=False))
+    return {"ok": True, "id": annuncio_id, "esaurito": resta_esaurito,
+            "riattivato": riattivato, **conto_foto}
 
 
 # --- Modifica FIRMATA degli annunci importati da Nostr ---------------
@@ -48411,7 +48451,14 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
         con.close()
         return False, ("⏳ Già deciso da un altro moderatore (o annuncio "
                        "non più in revisione)")
-    nuovo = "attivo" if esito == "pubblica" else "rimosso"
+    # L'ESAURITO MODIFICATO (16 dic 2026, cantiere modifica-esauriti):
+    # una modifica finita in revisione con zero pezzi, approvata, torna
+    # esaurita e non in vetrina — l'invariante venduto <=> quantita=0.
+    # Le aste non hanno pezzi da contare (e non si modificano).
+    torna_esaurito = (esito == "pubblica" and not a["asta_base_sats"]
+                      and int(a["quantita"] or 0) == 0)
+    nuovo = ("venduto" if torna_esaurito else "attivo") \
+        if esito == "pubblica" else "rimosso"
     cur = con.execute(
         "UPDATE annunci SET stato=? WHERE id=? AND stato='revisione'",
         (nuovo, annuncio_id))
@@ -48456,6 +48503,17 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
                          "pubblicato" if esito == "pubblica" else "rifiutato",
                          "", a["titolo"], annuncio_id, a["venditore_id"],
                          admin_id)
+    if esito == "pubblica" and torna_esaurito:
+        # niente vetrina, canale ne' avvisi di ricerca: in piazza il
+        # testo nuovo esce come «sold», che e' quel che e'
+        asyncio.create_task(annuncio_su_nostr(
+            annuncio_id, "sold", solo_aggiornamento=True))
+        await notifica(a["venditore_id"],
+                       f"✅ <b>Il tuo annuncio «{a['titolo'][:60]}» è stato "
+                       f"approvato.</b> È ancora esaurito: torna in vetrina "
+                       f"quando lo rifornisci."
+                       f"\n{link_telegram('annuncio', annuncio_id)}")
+        return True, f"✅ Approvato (esaurito): «{html.escape(a['titolo'][:60])}»"
     if esito == "pubblica":
         # I ganci trattenuti partono adesso. Un annuncio finito in
         # revisione da una MODIFICA era gia' stato in vetrina: il suo

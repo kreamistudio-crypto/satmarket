@@ -23696,8 +23696,11 @@ def prove_pausa():
           "zero_ammesso=True" in corpo("ricarica_quantita"))
     prova("pubblica non lo chiede", False,
           "zero_ammesso" in corpo("pubblica"))
-    prova("modifica non lo chiede", False,
-          "zero_ammesso" in corpo("modifica_annuncio"))
+    # EMENDATA (16 dic 2026, cantiere modifica-esauriti): la modifica lo
+    # chiede, ma SOLO partendo da un esaurito — li' lo zero e' «resta in
+    # pausa», e un attivo non si spegne mai per una modifica
+    prova("modifica lo chiede solo sull'esaurito", True,
+          "zero_ammesso=esaurito_prima)" in corpo("modifica_annuncio"))
 
     # ---- 12-24: la rotta ------------------------------------------
     ric = corpo("ricarica_quantita")
@@ -190211,6 +190214,140 @@ console.log(JSON.stringify([(h.match(/href="([^"]*)"/g) || []), h.endsWith('Sito
           agg.index("{aggiungi: testo}") < agg.index("pezziDaScorta(id, d.liberi)"))
 
 
+def prove_modifica_esauriti():
+    """LA MODIFICA SUGLI ESAURITI (16 dic 2026, cantiere
+    modifica-esauriti, Andrea: «sui prodotti esauriti non ci sono tutti i
+    pulsanti come quello di modifica, che potrebbe essere utile prima di
+    rifornire il prodotto»). Il comportamento del server lo prova il
+    collaudo (`collaudo_modifica_esauriti`, server vero): resta esaurito
+    a zero, torna in vendita coi pezzi, l'approvazione di una revisione
+    a zero lo rimette esaurito. Qui le righe che un riordino toglierebbe
+    senza rompere niente di visibile:
+
+    QUEL CHE SI ROMPE IN SILENZIO: la fila in alto della scheda che
+    perde l'esaurito (o ci mette il Nascondi, che il server rifiuta); la
+    matita in «I tuoi annunci» che compare sull'importato (la modifica
+    firmata vuole l'attivo); il campo dei pezzi che riparte da 1 su un
+    esaurito (salvare lo rimetterebbe in vendita senza volerlo); lo zero
+    del form che diventa 1 per strada; il libro in prestito esaurito che
+    torna in vetrina da qui, saltando la guardia del libro fuori."""
+    print("\n[la modifica sugli esauriti]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = _SORGENTE
+    fn = lambda firma: _fn_js(mini, firma)
+
+    # --- 1) IL SERVER: la forma delle righe che reggono il patto ---------
+    mod = pezzo("modifica_annuncio")
+    prova("la modifica legge l'attivo E l'esaurito, mai gli altri stati",
+          True, "\"AND stato IN ('attivo','venduto')\"," in mod)
+    prova("lo zero si puo' dire solo partendo da un esaurito", True,
+          "zero_ammesso=esaurito_prima)" in mod
+          and 'esaurito_prima = a["stato"] == "venduto"' in mod)
+    prova("...e un numero rotto lo lascia esaurito", True,
+          "str(q_scritta).strip().isdigit()):\n            quantita = 0" in mod)
+    prova("il libro in prestito esaurito non torna in vetrina da qui", True,
+          "if esaurito_prima and (prestito_mod or e_prestito(a)):\n"
+          "            quantita = 0" in mod)
+    prova("...e il prestito non riscrive 1 pezzo sull'esaurito", True,
+          "(0 if resta_esaurito else 1, annuncio_id)" in mod)
+    prova("lo stato scritto: revisione, poi esaurito a zero, poi attivo",
+          True, '"revisione" if in_revisione\n'
+          '         else "venduto" if resta_esaurito else "attivo",' in mod)
+    prova("le piazze: «sold» se resta esaurito, il canale solo al ritorno",
+          [True, True], ['"sold" if (diventa_prestito or resta_esaurito) '
+                         'else "active",' in mod,
+                         "if riattivato:\n        asyncio.create_task("
+                         "promo_venduto(annuncio_id, venduto=False))" in mod])
+    prova("la risposta dice il passaggio al client", True,
+          '"esaurito": resta_esaurito,' in mod
+          and '"riattivato": riattivato,' in mod)
+    dec = pezzo("decidi_revisione")
+    prova("l'approvazione di una revisione a zero lo rimette esaurito", True,
+          'nuovo = ("venduto" if torna_esaurito else "attivo")' in dec
+          and 'int(a["quantita"] or 0) == 0)' in dec)
+    prova("...e non lo manda in vetrina ne' nel canale (ritorna prima)",
+          True, dec.index('if esito == "pubblica" and torna_esaurito:')
+          < dec.index("accoda_promo(annuncio_id)"))
+    prova("il collaudo e' nella gabbia della CI", [True, True],
+          ["collaudo_modifica_esauriti\n" in open("ci/collaudi.txt",
+                                                    encoding="utf-8").read(),
+           "collaudo_modifica_esauriti.py\n" in open("ci/compila.txt",
+                                                       encoding="utf-8").read()])
+
+    # --- 2) LA SCHEDA: la fila in alto anche sull'esaurito ---------------
+    i = mini.index("const azioniMie = (mio && !DEMO && !asta) ? [")
+    fila = mini[i:mini.index("const filaAlta", i)]
+    prova("la fila in alto nasce anche sull'esaurito (non sull'asta)", True,
+          "!esa" not in fila.split("\n")[0])
+    prova("...la matita no sull'importato esaurito", True,
+          "(esa && l.nostr) ? '' : `<button class=\"share-btn\" "
+          "onclick=\"editListing(" in fila)
+    prova("...e il nascondi no sull'esaurito", True,
+          "(esa || !nascondiAttivo" in fila)
+
+    # --- 3) «I TUOI ANNUNCI» E IL FORM, in node ----------------------------
+    riga = mini[mini.index("const rigaMioAnnuncio = l =>"):]
+    riga = riga[:riga.index("</div>`; };") + len("</div>`; };")]
+    prog = (r"""
+const esc = s => String(s), fmt = n => String(n);
+const badgeNostr = () => '', saversPunto = () => '', vistePunto = () => '',
+      SERVIZIO_DEFINITO = '', bottoneRifornisci = () => '';
+const cardHTML = l => `<div class="card" data-vid="${l.id}"></div>`;
+const lampoAttiva = () => false, inEvidenza = () => false,
+      lampoResta = () => '', astaResta = () => '', PROMO_ETICHETTA = '';
+const CONCLUSI = ['released','refunded','annullato'];
+let orders = [], myListings = [], listings = [];
+""" + fn("function daNegozioCollegato(l){")
+      + fn("function ordiniInCorsoDi(annuncioId, lista){")
+      + fn("function tastoOrdiniInCorso(annuncioId, lista){")
+      + fn("function etichettaElimina(l, lunga){") + riga + r"""
+const campi = {sellQta: {value: '', min: '1'}, sellQtaEsaurito: {hidden: true}};
+const el = id => campi[id];
+""" + mini[mini.index("let editandoEsaurito = false;"):][:len("let editandoEsaurito = false;")]
+      + "\n" + mini[mini.index("const qtaForm = () => {"):
+                     mini.index("/* Porta un annuncio nel form di Vendi")] + r"""
+const fuori = {};
+const esa = rigaMioAnnuncio({id: 5, stato: 'venduto', title: 'Granola', price: 1});
+const imp = rigaMioAnnuncio({id: 6, stato: 'venduto', title: 'Dai relay', price: 1, nostr: 'x'});
+fuori.riga = [esa.includes('apriRifornisci(5)'), esa.includes('editListing(5)'),
+  esa.includes('mio-tasto mio-icona'), esa.includes('deleteListing(5)'),
+  imp.includes('editListing(6)')];
+const q = v => { campi.sellQta.value = v; return qtaForm(); };
+editandoEsaurito = true; qtaEsauritoForm();
+fuori.esa = [q('0'), q(''), q(' '), q('3'), q('-3'), q('abc'),
+  campi.sellQta.min, campi.sellQtaEsaurito.hidden];
+editandoEsaurito = false; qtaEsauritoForm();
+fuori.att = [q('0'), q(''), q('3'), campi.sellQta.min, campi.sellQtaEsaurito.hidden];
+console.log(JSON.stringify(fuori));
+""")
+    out = _node_banco(prog)
+    if out is None:
+        salta("la riga dell'esaurito e il campo dei pezzi", "node non installato")
+    else:
+        prova("la riga dell'esaurito: Rifornisci, la matita (sola icona) e 🗑; "
+              "sull'importato niente matita",
+              [True, True, True, True, False], out.get("riga"))
+        prova("modificando un esaurito lo zero e il vuoto restano zero, un "
+              "numero e' un numero, il rotto non riaccende; min 0 e la riga "
+              "sotto il campo", [0, 0, 0, 3, 1, 1, '0', False], out.get("esa"))
+        prova("altrove il campo e' quello di sempre (vuoto o zero = 1)",
+              [1, 1, 3, '1', True], out.get("att"))
+    # il form riparte da 0 solo in modifica, e il duplicato non eredita
+    rf = fn("function riempiFormDa(l){")
+    prova("il form di un esaurito in modifica parte da 0", True,
+          "el('sellQta').value = editandoEsaurito ? '0'" in rf
+          and "qtaEsauritoForm();" in rf)
+    prova("editListing accende il segno, duplicato e annullo lo spengono",
+          [True, True, True],
+          ["editandoEsaurito = esaurito(l);" in fn("function editListing(id){"),
+           "editandoEsaurito = false;" in fn("function duplicaAnnuncio(id){"),
+           "editandoEsaurito = false;" in fn("function annullaModifica(){")])
+    prova("il toast lo decide il SERVER (d.esaurito), non il numero mandato",
+          True, "restaEsaurito = !!d.esaurito;" in mini)
+    prova("la riga sotto il campo nasce nascosta", True,
+          '<div id="sellQtaEsaurito" hidden' in mini)
+
+
 def prove_nascondi_annuncio():
     """NASCONDERE UN ANNUNCIO SOLO (23 nov 2026, cantiere
     nascondi-annuncio). Lo stato nuovo 'nascosto' esce da ogni filtro
@@ -190298,7 +190435,9 @@ def prove_nascondi_annuncio():
            > i_tasto - 1500,
            i_tasto < mini.index('title="Widget per il web"', i_tasto)
            < mini.index("const filaAlta", i_tasto),
-           "(!nascondiAttivo || l.nostr || daNegozioCollegato(l)) ? ''"
+           # (16 dic 2026, cantiere modifica-esauriti) la fila c'e' anche
+           # sull'esaurito, ma il nascondi no: e' gia' fuori dalla vetrina
+           "(esa || !nascondiAttivo || l.nostr || daNegozioCollegato(l)) ? ''"
            in mini[i_tasto - 400:i_tasto]])
     riga = mini[mini.index("const rigaMioAnnuncio = l =>"):]
     riga = riga[:riga.index("</div>`; };") + len("</div>`; };")]
@@ -262837,7 +262976,7 @@ CATEGORIE = {
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
     annullata_pagata accordo_una_volta allegati_chat pdf_allegati
     modifica_massiva
-    venduto_canale esauriti_eliminabili nascondi_annuncio scorta_codici chat_mercatino chat_dalla_notifica profilo_chat_nostr
+    venduto_canale esauriti_eliminabili nascondi_annuncio modifica_esauriti scorta_codici chat_mercatino chat_dalla_notifica profilo_chat_nostr
     modifica_massiva_foto miniature_leggere leva_mercato_lavoro
     allegati_da_telegram domande_compratore incasso_annuncio
     etichetta_alimenti fotografia_annuncio
@@ -268113,6 +268252,7 @@ def main():
               prove_contanti_zona,
               prove_esauriti_eliminabili,
               prove_nascondi_annuncio,
+              prove_modifica_esauriti,
               prove_scorta_codici,
               prove_etichetta_alimenti,
               prove_fotografia_annuncio,

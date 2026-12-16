@@ -16317,6 +16317,8 @@
     min-height:36px;padding:4px 8px;border-radius:999px;text-align:center;line-height:1.15;
     font-size:12.5px;font-weight:800;white-space:normal;background:var(--chip-bg);color:var(--ink);cursor:pointer}
   .mio-tasto.mio-via{flex:0 0 40px;padding:0;background:var(--warn-bg);color:var(--danger)}
+  /* la matita dell'esaurito (16 dic 2026): sola icona come il 🗑, colori di casa */
+  .mio-tasto.mio-icona{flex:0 0 40px;padding:0}
   /* il tasto degli ordini in corso (cantiere prova-tor): dentro la carta
      larga meta' prende la taglia delle due pastiglie sotto, non quella
      di un bottone di pagina */
@@ -19694,14 +19696,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '579c47f6e7';
+const LINGUA_VER = '0cce351639';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a7a4aee674';
+const LINGUA_VER_ES = '520501908c';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22216,7 +22218,9 @@ document.getElementById('cartello')?.remove();</script>
         </div></div>
       <div class="field" id="sellQtaField"><label>Quantità disponibile</label>
         <input id="sellQta" type="number" inputmode="numeric" min="1" placeholder="1" oninput="aggiornaSupplHint()">
-        <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Quanti pezzi uguali hai? Vuoto o 1&nbsp;= un pezzo solo. All'esaurimento l'annuncio si mette in pausa: lo ricarichi dai tuoi annunci.</div></div>
+        <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Quanti pezzi uguali hai? Vuoto o 1&nbsp;= un pezzo solo. All'esaurimento l'annuncio si mette in pausa: lo ricarichi dai tuoi annunci.</div>
+        <!-- (16 dic 2026) solo modificando un esaurito: qtaEsauritoForm -->
+        <div id="sellQtaEsaurito" hidden style="margin-top:6px;font-size:12px;color:var(--orange);font-weight:700;line-height:1.4">È esaurito: con 0 resta in pausa, con un numero torna in vendita.</div></div>
       <!-- LE VARIANTI (23 nov 2026, cantiere foto-varianti, chieste da
            Zzap): «Colore: rosso, blu, verde». Senza la spunta sono le
            scelte «Qualsiasi» del 19 nov (stesso prezzo e stessi pezzi,
@@ -41029,9 +41033,9 @@ function esaurito(l){
    vince il numero. */
 const ultimoPezzo = l => !!(l && l.ultimo) && (l.quantita || 1) === 1
   && ((l.stato || 'attivo') === 'attivo');
-/* Il recinto del PROPRIETARIO su un annuncio esaurito: al posto di
-   Modifica — che il server rifiuta sui 'venduto', vuole lo stato
-   attivo — c'e' la cosa che li' si fa davvero. Il bottone e' ARANCIO e non ghost: su questa
+/* Il recinto del PROPRIETARIO su un annuncio esaurito: la cosa che
+   li' si fa davvero (Modifica, Duplica e widget stanno in alto, come
+   sull'attivo, dal 16 dic 2026). Il bottone e' ARANCIO e non ghost: su questa
    pagina il posto della CTA e' vuoto (niente recinto, niente
    Acquista) ed e' l'azione per cui la pagina esiste.
    Sugli IMPORTATI non c'e' bottone ma una riga che dice perche': la
@@ -49156,15 +49160,21 @@ function openDetail(id){
      web come ulteriore icona sempre in alto»). Cerchietti di carta come
      il condividi, nella stessa fila: ✏️ modifica, ⧉ duplica, occhio
      barrato, </> widget. Le guardie sono quelle dei bottoni di ieri —
-     solo sull'annuncio normale (asta ed esaurito hanno il loro blocco),
+     solo sull'annuncio normale (l'asta ha il suo blocco),
      il duplicato e il nascondi mai sull'importato. In basso restano le
-     occasioni (lampo, estrazione) e l'uscita rossa. */
-  const azioniMie = (mio && !DEMO && !asta && !esa) ? [
-    `<button class="share-btn" onclick="editListing(${l.id})" title="Modifica questo annuncio" aria-label="Modifica questo annuncio">
+     occasioni (lampo, estrazione) e l'uscita rossa.
+     ANCHE SULL'ESAURITO (16 dic 2026, Andrea: «sui prodotti esauriti non
+     ci sono tutti i pulsanti come quello di modifica, che potrebbe
+     essere utile prima di rifornire»): modifica, duplica e widget come
+     sull'attivo. Il nascondi no: l'esaurito e' gia' fuori dalla vetrina
+     (e il server nasconde solo l'attivo). La modifica non sull'importato,
+     che si firma su Nostr e li' vuole l'annuncio attivo. */
+  const azioniMie = (mio && !DEMO && !asta) ? [
+    (esa && l.nostr) ? '' : `<button class="share-btn" onclick="editListing(${l.id})" title="Modifica questo annuncio" aria-label="Modifica questo annuncio">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>`,
     l.nostr ? '' : `<button class="share-btn" onclick="duplicaAnnuncio(${l.id})" title="Duplica questo annuncio" aria-label="Duplica questo annuncio">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>`,
-    (!nascondiAttivo || l.nostr || daNegozioCollegato(l)) ? ''
+    (esa || !nascondiAttivo || l.nostr || daNegozioCollegato(l)) ? ''
       : `<button class="share-btn" onclick="nascondiAnnuncio(${l.id}, true)" title="Nascondi dalla vetrina" aria-label="Nascondi dalla vetrina">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-10-8-10-8a18 18 0 0 1 4.1-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 10 8 10 8a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M2 2l20 20"/></svg></button>`,
     `<button class="share-btn" onclick="apriWidget('annuncio',${l.id})" title="Widget per il web" aria-label="Widget per il web">
@@ -76147,7 +76157,10 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
       <div class="mio-carta-tasti">
         ${rev?'<span class="badge mio-tasto" title="Un moderatore lo sta controllando">⏳ In revisione</span>'
           :nasc?`<span class="badge mio-tasto" onclick="nascondiAnnuncio(${l.id}, false)" title="Nascosto: non si vede in vetrina">👁 Rimetti in vetrina</span>`
-          :esa?`<span class="badge mio-tasto" onclick="apriRifornisci(${l.id})" title="Hai altri pezzi? L'annuncio torna in vetrina">🔄 Rifornisci</span>`
+          :esa?`<span class="badge mio-tasto" onclick="apriRifornisci(${l.id})" title="Hai altri pezzi? L'annuncio torna in vetrina">🔄 Rifornisci</span>${
+            /* (16 dic 2026) la matita anche sull'esaurito, solo icona come
+               il 🗑: la card e' larga meta'. Non sull'importato (v. azioniMie) */
+            l.nostr ? '' : `<span class="badge mio-tasto mio-icona" onclick="editListing(${l.id})" title="Modifica" aria-label="Modifica">✏️</span>`}`
           :`<span class="badge mio-tasto" onclick="editListing(${l.id})">✏️ Modifica</span>`}
         <span class="badge mio-tasto mio-via" onclick="deleteListing(${l.id})" title="${parole}" aria-label="${parole}">${icona}</span>
       </div>
@@ -81997,6 +82010,10 @@ let sellFoto = [];   // le foto scelte, gia' ridimensionate
    una miniatura nera direbbe «foto rotta» di una foto che non lo e'. */
 const anteprimeMute = new Set();
 let editandoId = null, editandoTitolo = '', fotoAttuali = [];
+/* (16 dic 2026, cantiere modifica-esauriti) si sta modificando un
+   annuncio ESAURITO: i pezzi partono da 0 e lo zero vale «resta in
+   pausa». Lo accende editListing, lo spengono duplicato e annullo. */
+let editandoEsaurito = false;
 /* LE FOTO IN ORDINE E LE LORO DESCRIZIONI (23 nov 2026, cantiere
    foto-varianti). In modifica le foto che l'annuncio ha gia' stanno
    DENTRO `sellFoto` (col loro URL), mescolate alle nuove: si spostano,
@@ -83989,7 +84006,20 @@ function consegnaPayload(){
 
 /* La quantita' dal form Vendi: vuota o storta = 1 pezzo (il giudice
    vero, tetto compreso, vive sul server). */
-const qtaForm = () => Math.max(1, parseInt(el('sellQta').value, 10) || 1);
+const qtaForm = () => {
+  const n = parseInt(el('sellQta').value, 10);
+  /* SULL'ESAURITO IN MODIFICA lo zero e' un gesto (16 dic 2026): «resta
+     esaurito». Il vuoto pure: nessuno l'ha rifornito */
+  if (editandoEsaurito && (n === 0 || el('sellQta').value.trim() === '')) return 0;
+  return Math.max(1, n || 1);
+};
+/* il campo dei pezzi parla dell'esaurito solo quando si modifica uno
+   di loro: min 0 e la riga sotto; altrove torna quello di sempre */
+function qtaEsauritoForm(){
+  const q = el('sellQta'), h = el('sellQtaEsaurito');
+  if (q) q.min = editandoEsaurito ? '0' : '1';
+  if (h) h.hidden = !editandoEsaurito;
+}
 
 /* Porta un annuncio nel form di Vendi per ritoccarlo: stessi campi,
    stessa moderazione, submit sull'endpoint di modifica. */
@@ -84027,7 +84057,9 @@ function riempiFormDa(l){
      ed e' cosi' che la modifica «la chiede» senza obblighi retroattivi */
   el('sellCond').value = l.condizione||'';
   /* la quantita': vuota per il pezzo singolo, il campo resta leggero */
-  el('sellQta').value = (l.quantita||1) > 1 ? l.quantita : '';
+  el('sellQta').value = editandoEsaurito ? '0'
+    : (l.quantita||1) > 1 ? l.quantita : '';
+  qtaEsauritoForm();
   aggiornaPickerVendi();
   /* spedEur pieno = costo ancorato all'euro: si rientra in euro
      anche sul listino sats (il toggle segue la semantica salvata).
@@ -84111,6 +84143,7 @@ function editListing(id){
   if (!l) { toast('Annuncio non trovato'); return; }
   haptic();
   editandoId = id; editandoTitolo = l.title;
+  editandoEsaurito = esaurito(l);
   /* Un annuncio importato da Nostr si puo' modificare solo FIRMANDO
      con la propria chiave (doppio cittadino): il form lo dice e il
      salvataggio prende la strada firmata. Senza chiave d'accesso il
@@ -84151,6 +84184,7 @@ function duplicaAnnuncio(id){
      e se si arriva qui da un form in modifica quella si abbandona */
   editandoId = null; editandoTitolo = '';
   editandoNostr = false; consegnaFirmata = false;
+  editandoEsaurito = false;
   /* un duplicato nasce «Vendere»: la faccia del premio la rimette solo
      `palioDaAnnuncio`, dopo (vestiCosaVendi non la spegne piu' da sola) */
   cosaVendi = 'vendi'; palioVendi = false;
@@ -84205,6 +84239,7 @@ function annullaModifica(){
      giro in Vendi riparte da «Vendere» (5 dic 2026) */
   if (duplicaDaId && cosaVendi === 'palio') { cosaVendi = 'vendi'; palioVendi = false; estrDaVendi = false; }
   editandoId = null; editandoTitolo = ''; fotoAttuali = [];
+  editandoEsaurito = false;
   duplicaDaId = null; duplicaTitolo = '';
   editandoNostr = false;
   consegnaFirmata = false;
@@ -85596,7 +85631,7 @@ async function salvaModifica(t, p){
   Object.assign(cns, etichettaPayload());   // (17 nov 2026) l'etichetta degli alimenti
   Object.assign(cns, prestitoPayload());    // (13 dic 2026) Prestolo
   Object.assign(cns, ebookPayload());       // (16 dic 2026) l'ebook dell'autore
-  let avvisoFotoTesto = '';
+  let avvisoFotoTesto = '', restaEsaurito = false;
   if (DEMO) {
     const l = listings.find(x=>x.id===id) || myListings.find(x=>x.id===id);
     if (l){
@@ -85644,6 +85679,8 @@ async function salvaModifica(t, p){
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { const e = d.detail||'Errore nella modifica';
                  toast(e, tempoLettura(e)); return; }
+    /* (16 dic 2026) l'esaurito lasciato a zero: il server lo dice */
+    restaEsaurito = !!d.esaurito;
     /* il conto e' sulle foto NUOVE: quelle che restano non si scartano */
     avvisoFotoTesto = avvisoFoto(d,
       sellFoto.filter(f => !fotoNomeDi.has(f)).length);
@@ -85662,8 +85699,9 @@ async function salvaModifica(t, p){
   }
   await loadMyListings(); renderMyListings();
   annullaModifica();
-  toast('✏️ Annuncio aggiornato!' + avvisoFotoTesto,
-        avvisoFotoTesto ? 7000 : undefined);
+  toast((restaEsaurito ? '✏️ Annuncio aggiornato: resta esaurito finché non lo rifornisci'
+         : '✏️ Annuncio aggiornato!') + avvisoFotoTesto,
+        (avvisoFotoTesto || restaEsaurito) ? 7000 : undefined);
   setCat('Tutto');
   /* Come per la pubblicazione: l'annuncio aggiornato si apre subito */
   if (listings.find(x=>x.id===id) || myListings.find(x=>x.id===id)) openDetail(id);
