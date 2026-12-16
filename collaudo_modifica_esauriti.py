@@ -316,6 +316,97 @@ def prove_revisione():
            any("è in vetrina" in t for c, t in DETTO)])
 
 
+def prove_tetti_esauriti():
+    """Revisione della promozione (16 dic 2026): servizio, abbonamento ed
+    ebook tornano al tetto in modifica, e sull'esaurito quel tetto lo
+    rimetteva in vendita al primo refuso corretto."""
+    print("\n── EBOOK E ABBONAMENTO ESAURITI: IL REFUSO NON LI RIACCENDE ──")
+    casi = (
+        ("ebook", {"categoria": "Libri e media", "sottocategoria": "ebook",
+                   "consegna": "digitale", "spedizione_sats": 0},
+         {"categoria": "Libri e media", "consegna": "digitale",
+          "spedizione_sats": 0}),
+        ("abbonamento", {"consegna": "digitale", "abbonamento": 1,
+                         "spedizione_sats": 0},
+         {"consegna": "digitale", "spedizione_sats": 0}),
+    )
+    for nome, colonne, corpo in casi:
+        aid = pubblica(**colonne)
+        if nome == "ebook":
+            con = SRV.db()
+            con.execute("INSERT INTO ebook_file(annuncio_id, file, tipo, "
+                        "nome, byte, diritti_il, caricato) "
+                        "VALUES(?,?,?,?,?,?,?)",
+                        (aid, "ebook/e_prova.pdf", "application/pdf", "",
+                         10, 1, 1))
+            con.commit()
+            con.close()
+        con = SRV.db()
+        con.execute("UPDATE annunci SET stato='venduto', quantita=0 "
+                    "WHERE id=?", (aid,))
+        con.commit()
+        con.close()
+        for come_detto, extra in (("senza numero", {}),
+                                  ("con lo zero", {"quantita": 0}),
+                                  ("con «abc»", {"quantita": "abc"})):
+            svuota()
+            codice, r = modifica(aid, titolo=f"Refuso corretto {nome}",
+                                 **corpo, **extra)
+            prova(f"{nome} {come_detto}: resta esaurito a zero",
+                  [200, "venduto", 0, []],
+                  [codice, colonna(aid, "stato"), colonna(aid, "quantita"),
+                   CANALE] if codice == 200 else [codice, r])
+        svuota()
+        codice, r = modifica(aid, **corpo, quantita=1)
+        prova(f"{nome} con un numero vero: torna in vendita al tetto",
+              [200, "attivo", SRV.MAX_QUANTITA_ANNUNCIO],
+              [codice, colonna(aid, "stato"), colonna(aid, "quantita")]
+              if codice == 200 else [codice, r])
+
+
+def prove_servizio_esaurito():
+    """Il servizio non ha scorte: «Rifornisci» gli dice di no, quindi la
+    modifica resta la sua sola strada e lo rimette al tetto come ieri."""
+    print("\n── IL SERVIZIO ESAURITO: LA MODIFICA LO RIMETTE AL TETTO ──")
+    SRV.SERVIZI_ATTIVI = True
+    try:
+        aid = pubblica(consegna="servizio", spedizione_sats=0)
+        con = SRV.db()
+        con.execute("UPDATE annunci SET stato='venduto', quantita=0 "
+                    "WHERE id=?", (aid,))
+        con.commit()
+        con.close()
+        svuota()
+        codice, r = modifica(aid, consegna="servizio", spedizione_sats=0)
+        prova("servizio senza numero: torna al tetto (nessun Rifornisci)",
+              [200, "attivo", SRV.MAX_QUANTITA_ANNUNCIO],
+              [codice, colonna(aid, "stato"), colonna(aid, "quantita")]
+              if codice == 200 else [codice, r])
+    finally:
+        SRV.SERVIZI_ATTIVI = False
+
+
+def prove_riacceso_in_revisione():
+    """Revisione della promozione (16 dic 2026): l'esaurito riacceso da
+    una modifica finita in revisione non si compra finche' un moderatore
+    non decide: il post tiene la spunta e in piazza resta «sold»; li
+    aggiorna l'approvazione."""
+    print("\n── RIACCESO MA IN REVISIONE: CANALE E PIAZZA ASPETTANO ──")
+    aid = pubblica(post_canale_id=77)
+    esaurisci(aid)
+    svuota()
+    VERDETTO[0] = ("dubbio", "da guardare")
+    codice, r = modifica(aid, quantita=2)
+    prova("in revisione coi pezzi: canale e piazza fermi",
+          [200, "revisione", [], []],
+          [codice, colonna(aid, "stato"), CANALE, NOSTR])
+    svuota()
+    asyncio.run(SRV.decidi_revisione(aid, "pubblica", 999))
+    prova("approvata: il post perde la spunta, piazza «active»",
+          ["attivo", [(aid, False)], [(aid, "active")]],
+          [colonna(aid, "stato"), CANALE, NOSTR])
+
+
 def prove_guardie():
     print("\n── LE GUARDIE DI IERI ──")
     # un ordine ancora vivo sull'esaurito (spedito, non concluso)
@@ -375,6 +466,9 @@ def main():
     prove_resta_esaurito()
     prove_torna_in_vendita()
     prove_revisione()
+    prove_tetti_esauriti()
+    prove_servizio_esaurito()
+    prove_riacceso_in_revisione()
     prove_guardie()
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     return 1 if FALLITE else 0

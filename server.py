@@ -47287,6 +47287,9 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                 and not isinstance(q_scritta, bool)
                 and str(q_scritta).strip().isdigit()):
             quantita = 0
+        # l'esaurito che qui ha ancora zero (niente numero, o un numero
+        # rotto) resta a zero anche dopo i tetti qui sotto
+        resta_zero = esaurito_prima and quantita == 0
         # Stesso sentinel di pubblica(): un servizio non dichiara piu'
         # uno stock, quindi anche in modifica la quantita' resta (o
         # torna) al tetto — a prescindere da cosa manda il client, e
@@ -47313,6 +47316,16 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             quantita = MAX_QUANTITA_ANNUNCIO
         if ebook_mod:
             quantita = MAX_QUANTITA_ANNUNCIO
+        # ...MA L'ESAURITO RESTA ESAURITO (16 dic 2026, revisione della
+        # promozione): abbonamento ed ebook qui sopra tornano
+        # al tetto, e sull'esaurito senza un numero vero quel tetto lo
+        # rimetteva in vendita al primo refuso corretto — con l'ebook
+        # Barattolo riconsegnava il file che chi vende aveva fermato.
+        # Solo un numero pulito (resta_zero falso) li riaccende.
+        # Il SERVIZIO resta fuori: non ha scorte, «Rifornisci» gli dice
+        # di no, e senza questa strada resterebbe esaurito per sempre.
+        if resta_zero and consegna != "servizio":
+            quantita = 0
     except HTTPException:
         con.close()
         raise
@@ -47875,6 +47888,8 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # L'ESAURITO (16 dic 2026) in piazza resta «sold» col testo nuovo;
     # quello che riceve pezzi torna «active» e il post del canale perde
     # la spunta, come dopo «Rifornisci»
+    # (la modifica in revisione e' gia' uscita piu' su, senza toccare
+    # canale ne' piazza: li aggiorna decidi_revisione all'approvazione)
     asyncio.create_task(annuncio_su_nostr(
         annuncio_id,
         "sold" if (diventa_prestito or resta_esaurito) else "active",
@@ -48541,6 +48556,12 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
                 solo_aggiornamento=bool(a["nostr_event_id"])))
             if not a["post_canale_id"]:
                 accoda_promo(annuncio_id)
+            # L'ESAURITO RIACCESO DA UNA MODIFICA IN REVISIONE (16 dic
+            # 2026): il post rimasto col ✅ Venduto si riscrive adesso,
+            # come dopo «Rifornisci». Innocuo dove il post non c'e' o
+            # non aveva la spunta: si riscrive col testo approvato.
+            else:
+                asyncio.create_task(promo_venduto(annuncio_id, venduto=False))
             accoda_match(annuncio_id)
         await premia_distintivi(a["venditore_id"])
         await notifica(a["venditore_id"],
