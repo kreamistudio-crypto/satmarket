@@ -53858,11 +53858,18 @@ def leve_admin(x_tg_init_data: str = Header(""),
     if not e_admin(user["id"]):
         raise HTTPException(403, "Riservato ai moderatori")
     gruppi = _leve_stato()
+    # LA TABELLA DEL PANNELLO SI LEGGE UNA VOLTA (16 dic 2026, cantiere
+    # pannello-snello): fino a ieri ogni riga del censimento apriva il
+    # database per chiedere la SUA leva — quasi quattrocento connessioni
+    # per una pagina, oltre un secondo, ed era la risposta piu' lenta del
+    # pannello (che dal 16 dic aspetta tutte le sue domande insieme:
+    # quindi aspetta questa). Le righe sono le stesse, lette in un colpo.
+    righe = _leve_pannello_righe()
     # tutte le altre che si aprono (27 ott 2026): il giudice del tipo
     for g in gruppi:
         for r in g["voci"]:
             if "scrivibile" not in r:
-                w = _leva_generica(r)
+                w = _leva_generica(r, righe)
                 if w:
                     r["scrivibile"] = w
     return {"gruppi": gruppi,
@@ -54367,15 +54374,17 @@ def _giudice_per_tipo(rif, valore):
 _VALORE_SENZA_PANNELLO = {}   # chiave -> il valore che c'era prima del pannello
 
 
-def _leva_generica(riga: dict):
-    """Il «si cambia da qui» di una riga del censimento, o None."""
+def _leva_generica(riga: dict, righe=None):
+    """Il «si cambia da qui» di una riga del censimento, o None.
+    `righe`: la tabella del pannello gia' letta (chiave -> valore), per
+    chi chiede tutte le leve in un giro; senza, si chiede al database."""
     k = riga.get("chiave", "")
     if k in _LEVE_SOLO_AL_RIAVVIO:
         # la rete: un tasto a due scelte, e quella che verra' al riavvio
         prossima = _onchain_rete_prossima()
         return {"tipo": "scelta", "scelte": list(ONCHAIN_RETI),
                 "attuale": ONCHAIN_RETE,
-                "origine": _leva_generica_origine(k), "subito": False,
+                "origine": _leva_generica_origine(k, righe), "subito": False,
                 "dal_riavvio": prossima if prossima != ONCHAIN_RETE else "",
                 "trattenuta": ONCHAIN_RETE_TRATTENUTA}
     if k in LEVE_SCRIVIBILI or not _leva_apribile_di_nome(k):
@@ -54394,21 +54403,41 @@ def _leva_generica(riga: dict):
     if not coerente:
         return None
     return {"tipo": tipo, "attuale": _leva_leggibile(rif),
-            "origine": _leva_generica_origine(k),
+            "origine": _leva_generica_origine(k, righe),
             "subito": k not in lette["all_avvio"]}
 
 
-def _leva_generica_origine(k: str) -> str:
+def _leve_pannello_righe():
+    """Tutta la tabella del pannello in un colpo (chiave -> valore), o
+    None se il database non risponde: chi la riceve torna allora a
+    chiedere riga per riga, cioe' al comportamento di sempre."""
     try:
         con = db()
         try:
             _leve_pannello_tabella(con)
-            r = con.execute("SELECT valore FROM leve_pannello WHERE chiave=?",
-                            (k,)).fetchone()
+            return {r["chiave"]: r["valore"] for r in
+                    con.execute("SELECT chiave, valore FROM leve_pannello")}
         finally:
             con.close()
-        if r is not None:
-            _leva_da_json(r["valore"])
+    except Exception:
+        return None
+
+
+def _leva_generica_origine(k: str, righe=None) -> str:
+    try:
+        if righe is not None:
+            v = righe.get(k)
+        else:
+            con = db()
+            try:
+                _leve_pannello_tabella(con)
+                r = con.execute("SELECT valore FROM leve_pannello WHERE chiave=?",
+                                (k,)).fetchone()
+            finally:
+                con.close()
+            v = None if r is None else r["valore"]
+        if v is not None:
+            _leva_da_json(v)
             return "pannello"
     except Exception:
         pass

@@ -275,7 +275,9 @@
   silenzio oltre i venti minuti e il ritorno, una volta per verso).
   `orologio_servizi` batte per «vps», avvisa, pota, e ogni dodici ore
   legge i certificati di `SERVIZI_CERTIFICATI` (mai in collaudo). Il
-  cassetto «🩺 Servizi» chiede `/api/admin/servizi`. Le meta' fuori dal
+  cassetto «🩺 Servizi» del cruscotto `/admin` chiede `/api/admin/servizi`
+  (nel pannello della Mini App c'era un gemello: tolto il 16 dic 2026,
+  cantiere pannello-snello, perche' era un doppione). Le meta' fuori dal
   server: `deploy/battito/` (lo script, i file dei servizi di ogni
   macchina) e `deploy/SE-MUORE.md`.
   SE MANCA LA FATTURA: `azione: 'chiedi_fattura'` scrive il passo
@@ -18455,6 +18457,23 @@
   sbaglio. La conta del registro dice «ultime 20 di N» e non «20
   righe», che di un append-only sarebbe falso — per questo
   `/api/admin/stats` porta `moderazione.registro_totale`.
+  DAL 16 DIC 2026 TUTTO È UN CASSETTO (cantiere pannello-snello, Andrea:
+  «tutte le pagine devono essere chiudibili così da potersi muovere più
+  velocemente. E senza ridondanze»). Le code (🧊 pagamenti, 🔀 crediti,
+  ⏸ fermi, ⏳ revisione, 🖼 banner e ✏️ nomi da approvare, 🎯/🚩
+  raccolte, 🗂 categorie, ⚠️ segnalati) sono `cassettoAdm` col sesto
+  argomento `{aperto, urgente}`: nascono aperte e col numero rosso; gli
+  attrezzi stanno in «👥 Utenti» (lista, id, Scrivi a un utente), «🛠️
+  Strumenti» (apri ordine, rimborso sblocco, pulizia foto) e «🧪
+  Anteprime e prove» (personalizzazioni — un cassetto nel cassetto, con
+  la sua regola CSS — tutorial, Trattami da nuovo). La memoria passa dal
+  Set a `localStorage` (`barattolo_adm_cassetti`, `accAdmAperto(id,
+  diSerie)`): si ricorda solo il gesto esplicito, il resto segue il suo
+  di serie. Le quattro carte delle statistiche e il cassetto 🩺 Servizi
+  stanno solo nel cruscotto. `loadAdminStats` chiede tutto con UN
+  `Promise.all` (la revisione dopo, solo se il conto dice che c'è), e
+  `GET /api/admin/leve` legge la tabella `leve_pannello` una volta
+  (`_leve_pannello_righe`) invece che una per riga del censimento.
   LO STATO DELLE LEVE (ago 2026, nato da «è già successo di ricordare
   male»): `GET /api/admin/leve` (solo moderatori) + cassetto
   «⚙️ Stato delle leve» in fondo al pannello — 69 leve in 12 gruppi

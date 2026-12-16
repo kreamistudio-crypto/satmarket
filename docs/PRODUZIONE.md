@@ -1632,7 +1632,8 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
 - IL QUADRO DEI SERVIZI E I BATTITI (25 nov 2026, cantiere
   quadro-servizi; il perché in CANTIERI, «Il quadro dei servizi»; il
   piano «se muore X» in `deploy/SE-MUORE.md`). Il server tiene il quadro
-  (pannello admin, cassetto «🩺 Servizi») e batte da solo per «vps»; le
+  (cruscotto /admin, cassetto «🩺 Servizi»; dal 16 dic 2026 non più nel
+  pannello della Mini App) e batte da solo per «vps»; le
   altre macchine battono con `deploy/battito/battito.sh` dal timer
   `battito.timer` (ogni cinque minuti). Un servizio muto da venti minuti
   = avviso nella stanza degli errori; il relay guarda il VPS da fuori

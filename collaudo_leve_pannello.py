@@ -167,6 +167,51 @@ def main():
     prova("il file dal bot: in collaudo si ferma prima di Telegram", (200, False, True),
           (r.status_code, r.json().get("ok"), r.json().get("collaudo")))
 
+    # ---- 4b) la tabella del pannello letta UNA volta (16 dic 2026) -------
+    # cantiere pannello-snello: la rotta apriva il database una volta per
+    # riga del censimento (quasi quattrocento, oltre un secondo). Adesso
+    # legge la tabella in un colpo: le risposte devono restare IDENTICHE,
+    # riga per riga, anche con una riga storta nel database.
+    print("\n[le leve: la tabella del pannello si legge una volta sola]")
+    voci = [v for g in SRV._leve_stato() for v in g["voci"]
+            if "scrivibile" not in v]
+    prova("ci sono leve generiche da confrontare", True, len(voci) > 50)
+    righe = SRV._leve_pannello_righe()
+    prova("la lettura in un colpo vede le righe del pannello", True,
+          isinstance(righe, dict) and len(righe) >= 1)
+    diverse = [v["chiave"] for v in voci
+               if SRV._leva_generica(dict(v)) != SRV._leva_generica(dict(v), righe)]
+    prova("riga per riga, la risposta e' la stessa di prima", [], diverse)
+    generica = next((v["chiave"] for v in voci
+                     if (SRV._leva_generica(dict(v)) or {}).get("tipo")
+                     not in (None, "scelta")
+                     and SRV._leva_generica_origine(v["chiave"]) != "pannello"), None)
+    prova("...c'e' una leva generica senza riga del pannello", True, bool(generica))
+    con = SRV.db()
+    con.execute("INSERT INTO leve_pannello(chiave, valore, chi, quando) "
+                "VALUES (?, '{storta', 999, 0)", (generica,))
+    con.commit(); con.close()
+    prova("una riga storta nel database: le due strade dicono la stessa cosa",
+          True, SRV._leva_generica_origine(generica)
+          == SRV._leva_generica_origine(generica, SRV._leve_pannello_righe())
+          != "pannello")
+    con = SRV.db()
+    con.execute("DELETE FROM leve_pannello WHERE chiave=?", (generica,))
+    con.commit(); con.close()
+    aperture = [0]
+    vero_db = SRV.db
+    def db_contato(*a, **k):
+        aperture[0] += 1
+        return vero_db(*a, **k)
+    SRV.db = db_contato
+    try:
+        come(999, admin=True)
+        r = c.get("/api/admin/leve")
+    finally:
+        SRV.db = vero_db
+    prova("la rotta delle leve apre il database poche volte, non una per riga",
+          (200, True), (r.status_code, aperture[0] <= 40))
+
     # ---- 5) il riavvio ----------------------------------------------------
     print("\n[al riavvio il pannello si posa sul config, prima di ogni import]")
     qui = os.path.dirname(os.path.abspath(__file__))

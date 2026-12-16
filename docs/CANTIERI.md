@@ -102918,3 +102918,73 @@ Lightning e «come nel Profilo»), controprova sul server (1 rossa);
 Chromium: righe nascoste in «Prestare», visibili in «Vendere» coi Libri,
 servizio spuntato poi «Lo presto»; controprova col miniapp di prima
 rossa.
+
+## Il pannello snello: tutto a cassetto, niente doppioni, domande insieme (16 dic 2026)
+
+Cantiere pannello-snello. Andrea: «migliorare pannello amministrazione,
+tutte le pagine devono essere chiudibili così da potersi muovere più
+velocemente. E senza ridondanze, per esempio le statistiche sono già nel
+cruscotto». Proposta in dieci righe, ok di Andrea alle 17:06 («Ok, sì, va
+bene»), titoli nuovi compresi.
+
+COSA C'ERA. Il pannello (Profilo › 👑 Amministrazione) aveva 17 cassetti
+che si chiudevano e, in mezzo, blocchi sempre spalancati: le code con un
+section-label (🧊 pagamenti, 🔀 crediti, ⏸ fermi, ⏳ revisione, 🖼 banner e
+✏️ nomi da approvare, 🎯/🚩 raccolte, 🗂 categorie, ⚠️ segnalati), le
+quattro carte 📊 Statistiche con la lista utenti, Apri un ordine, Scrivi a
+un utente, Rimborsa uno sblocco, Pulisci i metadati e quattro tasti di
+anteprima. La regola d'agosto («aperto solo cio' che aspetta») era giusta
+per chi decide, ma con tante code piene la pagina diventava un lenzuolo.
+
+DECISO. (1) Tutto e' un `cassettoAdm`: le code nascono APERTE col numero
+in rosso (`{aperto: true, urgente: true}`), il resto chiuso. (2) La memoria
+passa dal Set della sessione al localStorage (`barattolo_adm_cassetti`): si
+ricorda solo il gesto esplicito, cosi' una coda che si riempie domani nasce
+aperta, e una chiusa a mano resta chiusa (il numero rosso sul titolo dice
+che dentro c'e' qualcosa). Qui e' una preferenza di chi modera, non lo stato
+di una pagina: per questo localStorage e non una variabile come il racconto
+del negozio. (3) Tre cassetti nuovi: «👥 Utenti» (lista, «Mandami gli id»,
+«Scrivi a un utente»), «🛠️ Strumenti» (apri ordine, rimborso, pulizia foto),
+«🧪 Anteprime e prove» (personalizzazioni, i due tutorial, Trattami da
+nuovo). Le personalizzazioni sono un cassetto DENTRO un cassetto: la regola
+di serie `.acc.open .acc-b` aprirebbe anche il figlio, e due righe in
+`#adminStats` lo tengono chiuso. (4) Via i doppioni: le quattro carte
+(utenti, annunci, affari, volume) le dice il cruscotto in «Questa
+settimana» e «Iscritti e vendite»; il cassetto 🩺 Servizi era identico a
+quello del cruscotto, stessa rotta. La lista utenti resta: il cruscotto non
+ce l'ha, ed e' il motore della ricerca di «Scrivi a un utente».
+(5) `loadAdminStats` faceva una ventina di fetch IN FILA, a ogni apertura
+e a ogni decisione: adesso un `Promise.all` (stesse condizioni: on-chain
+col cancello, parole solo con lo swap), e la revisione dopo, solo se il
+conto dice che c'e'. (6) Misurando e' saltata fuori la risposta piu' lenta:
+`GET /api/admin/leve` apriva il database una volta per riga del censimento
+(~390 connessioni, 0,6-1,3 s); ora legge `leve_pannello` una volta
+(`_leve_pannello_righe`, passata a `_leva_generica`/`_leva_generica_origine`;
+se il database non risponde si torna alla lettura riga per riga di prima).
+
+SCARTATO. Caricare il contenuto di un cassetto solo all'apertura: piu'
+veloce ancora, ma i numeri sul titolo (code, leve «da guardare») vogliono
+la risposta comunque, e il guadagno vero era la coda delle fetch. Togliere
+«🧹 Pulisci i metadati»: Andrea non ha detto se l'ha gia' usata, quindi resta
+in «Strumenti» (`spoglia_foto_esistenti.py` risulta mai lanciato).
+
+PROVATO. `prove_pannello_snello` (31/0, nuova, categoria infrastruttura):
+niente section-label spalancati nel corpo, le code aperte di serie col rosso,
+i tre cassetti coi loro gesti, niente carte ne' Servizi, un solo
+`Promise.all` e zero `await fetch(` nel caricamento; la memoria GIRATA in
+node su un localStorage di cartone (rientro, coda chiusa a mano, gesto del
+codice, quattro dischi storti, localStorage che lancia). Controprove rosse:
+memoria che ignora il disco (5 rosse), una fetch in fila (1), coda senza
+`aperto`, carte rimesse e regola del cassetto annidato tolta (3).
+`collaudo_leve_pannello` 37/0 con la sezione nuova (riga per riga stessa
+risposta, riga storta, ≤40 aperture del database per la rotta); controprove
+rosse (rotta senza `righe`; strada nuova senza il controllo del JSON).
+Ritoccate `prove_quadro_servizi`, la coda dei fermi e il cassetto 📣
+(ancore nuove). Chromium sul server di collaudo (admin 999): 17 domande
+partono nello stesso millisecondo, nessun errore in pagina, Utenti e
+Anteprime riaperti dopo il ricaricamento, personalizzazioni chiuse dentro
+Anteprime. Tempi di `loadAdminStats` con 120 ms di rete simulati per
+domanda: prima ~2,5 s, ora ~0,5 s (60 ms: 1,4 s → 0,4 s); in locale senza
+rete il parallelo non guadagna (le domande si contendono il database).
+La rotta delle leve: 0,64 s → 0,03 s a caldo. NON PROVATO dal vivo sul
+telefono e in produzione.

@@ -10068,8 +10068,20 @@
      successo (le decisioni prese, il registro) e cio' che si consulta
      (lo stato delle leve): aperto resta solo cio' che aspetta una
      decisione. Il margine e' quello delle sezioni vicine, non i 10px
-     di serie: qui i cassetti stanno in fila con dei section-label. */
-  #adminStats .acc{margin-top:22px}
+     di serie: qui i cassetti stanno in fila con dei section-label.
+     DAL 16 DIC 2026 (cantiere pannello-snello) e' TUTTO a cassetto e
+     i section-label in fila non ci sono piu': i cassetti tornano ai
+     10px di serie, una lista fitta da scorrere col pollice. */
+  #adminStats .acc{margin-top:10px}
+  /* il numero di una CODA sul titolo, in rosso: da chiusa e' l'unico
+     segno che dentro c'e' qualcosa da decidere */
+  #adminStats .acc-h .conta.urge{color:var(--danger);font-weight:800}
+  /* UN CASSETTO DENTRO UN CASSETTO (le Personalizzazioni dentro
+     «🧪 Anteprime e prove»): `.acc.open .acc-b` di serie apre anche il
+     figlio, perche' e' un discendente del padre aperto. Qui il figlio
+     chiuso torna chiuso, freccia compresa. */
+  #adminStats .acc .acc:not(.open) > .acc-b{display:none}
+  #adminStats .acc .acc:not(.open) > .acc-h .fr{transform:none}
 
   /* ---------- I CASSETTI DEL PROFILO (set 2026) ----------
      STORIA IN DUE RIGHE. Ad agosto i diciannove cassetti in fila
@@ -58246,13 +58258,11 @@ function boxRaccolteAdmin(lista){
   const rev = lista.filter(r => r.stato === 'revisione');
   const segn = lista.filter(r => r.stato === 'attiva' && r.segnalazioni);
   const vive = lista.filter(r => r.stato === 'attiva' && !r.segnalazioni);
-  return (rev.length ? `
-      <div class="section-label" style="padding:26px 0 0">🎯 Raccolte da approvare (${rev.length})</div>
-      <div class="sub" style="margin-top:6px">Niente quote, interessi, rendimenti o token: una raccolta è un sostegno. Guarda chi è e cosa promette.</div>
-      <div style="margin-top:10px">${rev.map(rigaRaccoltaAdmin).join('')}</div>` : '')
-    + (segn.length ? `
-      <div class="section-label" style="padding:26px 0 0">🚩 Raccolte segnalate (${segn.length})</div>
-      <div style="margin-top:10px">${segn.map(rigaRaccoltaAdmin).join('')}</div>` : '')
+  return (rev.length ? cassettoAdm('accAdmRaccolteRev', '🎯', 'Raccolte da approvare', rev.length, `
+      <div class="sub">Niente quote, interessi, rendimenti o token: una raccolta è un sostegno. Guarda chi è e cosa promette.</div>
+      <div style="margin-top:10px">${rev.map(rigaRaccoltaAdmin).join('')}</div>`, {aperto: true, urgente: true}) : '')
+    + (segn.length ? cassettoAdm('accAdmRaccolteSegn', '🚩', 'Raccolte segnalate', segn.length, `
+      <div style="margin-top:10px">${segn.map(rigaRaccoltaAdmin).join('')}</div>`, {aperto: true, urgente: true}) : '')
     + (vive.length ? cassettoAdm('accAdmRaccolte', '🎯', 'Raccolte in corso', vive.length, `
         <div class="sub">«Ferma» chiude la raccolta adesso: i depositi di garanzia tornano a chi li ha messi, gli zap no.</div>
         <div style="margin-top:10px">${vive.map(rigaRaccoltaAdmin).join('')}</div>`) : '');
@@ -78247,216 +78257,121 @@ async function loadAdminStats(){
     return;
   }
   try {
-    const r = await fetch(`${API_BASE}/admin/stats`,
-      {headers:{'X-Tg-Init-Data':authHdr()}});
-    if (!r.ok) {
+    /* TUTTE LE DOMANDE INSIEME (16 dic 2026, cantiere pannello-snello;
+       Andrea: «potersi muovere più velocemente»). Fino a ieri le venti
+       richieste del pannello partivano UNA DOPO L'ALTRA, ad ogni
+       apertura e ad ogni decisione: venti attese di rete in fila prima
+       di vedere qualcosa. Adesso partono tutte nello stesso istante e
+       si aspetta UNA volta (piu' la revisione, che si chiede solo se il
+       conto dice che c'e'). Le domande sono le stesse, con le stesse
+       condizioni (l'on-chain solo col cancello, le parole solo dove lo
+       swap c'e'): cambia solo che non fanno la coda. Ogni risposta che
+       manca vale come prima — vuota, o null dove il cassetto non deve
+       nascere — e una che cade non trascina le altre. */
+    const H = {headers:{'X-Tg-Init-Data':authHdr()}};
+    const chiedi = (url, se = true) => !se ? Promise.resolve(null)
+      : fetch(url, H).then(r => r.ok ? r.json() : null).catch(() => null);
+    /* il registro risponde 404 a leva spenta come le altre, ma il suo
+       caricatore lancia: qui si torna al ripiego di sempre, la lista vuota */
+    const racconti = caricaRaccontiAdmin().then(() => true, () => false);
+    const [s, dBan, dMio, dSponsor, dInsieme, dUnioni, dRaccolte, dDecisi,
+           dIncerti, dCrediti, dSaas, dFermi, dCat, dLeve, dChiaveOc,
+           dSdOc, dCassa, dParole, dLive, raccontiOk] = await Promise.all([
+      chiedi(`${API_BASE}/admin/stats`),
+      /* i banner del negozio: sempre, e non «solo se il conto dice
+         che ce n'e'» — in /admin/stats un conto dei banner non c'e' */
+      chiedi(`${API_BASE}/admin/banner`),
+      /* i nomi e le foto scelti su Barattolo (23 nov 2026) */
+      chiedi(`${API_BASE}/admin/profilo-mio`),
+      /* gli spazi di «Da scoprire» (30 set 2026) */
+      chiedi(`${API_BASE}/admin/sponsor`),
+      /* gli account aperti insieme (16 ott 2026): 404 a leva spenta */
+      chiedi(`${API_BASE}/admin/account-insieme`),
+      /* le unioni con dei conflitti (5 nov 2026) */
+      chiedi(`${API_BASE}/admin/unioni`),
+      /* le raccolte da approvare, segnalate e vive (17 nov 2026) */
+      chiedi(`${API_BASE}/admin/raccolte`),
+      /* le ultime decisioni prese, per poterci ripensare: SEMPRE (la
+         coda vuota e' proprio il momento in cui uno si accorge di aver
+         sbagliato a svuotarla) */
+      chiedi(`${API_BASE}/admin/revisione?decisi=1`),
+      /* i pagamenti di cui non sappiamo l'esito: SEMPRE, e in cima a
+         tutto — sono sats già USCITI di cui non sappiamo la sorte */
+      chiedi(`${API_BASE}/admin/pagamenti`),
+      /* i crediti appesi su una cassaforte mentre l'ordine veniva
+         pagato da un'altra */
+      chiedi(`${API_BASE}/admin/crediti`),
+      /* la cassaforte SaaS che si sta chiudendo (24 set 2026) */
+      chiedi(`${API_BASE}/admin/cassaforte-saas`),
+      /* gli ordini coi sats in cassaforte su cui non si muove più
+         nessuno: SEMPRE, una coda vuota e' essa stessa la risposta */
+      chiedi(`${API_BASE}/admin/fermi`),
+      /* le proposte di ricategorizzazione, raggruppate per spostamento */
+      chiedi(`${API_BASE}/admin/categorie`),
+      /* con che leve sta girando il server: SEMPRE (un allarme lo si
+         vuole vedere proprio nel giro in cui non lo si stava cercando) */
+      chiedi(`${API_BASE}/admin/leve`),
+      /* la chiave di Barattolo (27 ott 2026): solo dove l'on-chain e'
+         ammesso, come il suo banco */
+      chiedi(`${API_BASE}/admin/onchain/chiave`, myOnchain),
+      /* la chiave di RISERVA del salvadanaio on-chain (10 dic 2026) */
+      chiedi(`${API_BASE}/admin/salvadanaio-onchain/riserva`, myOnchain),
+      /* la cassa comune (10 dic 2026): il server dice se la vedi */
+      chiedi(`${API_BASE}/admin/cassa-comune`),
+      /* le parole dello swap automatico (2 nov 2026): solo dove lo swap
+         c'e' per questo admin */
+      chiedi(`${API_BASE}/admin/swap/parole`, swapAcceso()),
+      /* i badge Nostr NIP-58 delle live: solo l'elenco coi conteggi; il
+         dettaglio di una sola si carica quando la si apre (apriBadgeLive) */
+      chiedi(`${API_BASE}/admin/live`),
+      racconti]);
+    if (!s) {
       box.innerHTML = '';
       if (el('grpAdmin')) el('grpAdmin').style.display = 'none';
       return;
     }
-    const s = await r.json();
     admUtenti = s.lista_utenti || []; admMsgDest = 0;
     caricaSegnalatiAdmin();
     aggiornaAdmDot(s.in_revisione||0);
-    /* gli annunci in attesa di una decisione: la lista arriva solo
-       se ce n'e' almeno uno (mai una fetch a vuoto) */
-    /* I banner del negozio: UNA fetch sempre, e non «solo se il conto
-       dice che ce n'e'» come per la revisione — qui un conto in
-       /admin/stats non c'e', e aggiungerlo per risparmiare una SELECT
-       da cinquanta righe su una pagina che apre solo un moderatore
-       sarebbe una colonna in piu' da tenere in pari per niente. */
-    let ban = [];
-    try {
-      const rb = await fetch(`${API_BASE}/admin/banner`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rb.ok) ban = await rb.json();
-    } catch(e) {}
-    /* i nomi e le foto scelti su Barattolo (23 nov 2026): una fetch
-       sempre, come i banner */
-    let mio = [];
-    try {
-      const rm = await fetch(`${API_BASE}/admin/profilo-mio`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rm.ok) mio = await rm.json();
-    } catch(e) {}
-    /* le pagine dei negozi consigliati (set 2026): una fetch SEMPRE,
-       come i banner — il cassetto c'e' anche quando nessuna aspetta
-       niente, perche' e' l'unico posto da cui una bozza si guarda */
-    try { await caricaRaccontiAdmin(); } catch(e) { admRacconti = []; }
-    /* gli spazi di «Da scoprire» (30 set 2026): il cassetto dell'ordine */
-    try {
-      const rs = await fetch(`${API_BASE}/admin/sponsor`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      admSponsor = rs.ok ? await rs.json() : null;
-    } catch(e) { admSponsor = null; }
-    /* gli account aperti insieme che si sono comprati o votati (16 ott
-       2026): a leva spenta la rotta risponde 404 e il cassetto non nasce */
-    try {
-      const ri = await fetch(`${API_BASE}/admin/account-insieme`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      admInsieme = ri.ok ? await ri.json() : null;
-    } catch(e) { admInsieme = null; }
-    /* le unioni con dei conflitti (5 nov 2026): una fetch sempre, il
-       cassetto c'e' solo con qualcosa dentro */
-    try {
-      const ru = await fetch(`${API_BASE}/admin/unioni`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      admUnioni = ru.ok ? await ru.json() : null;
-    } catch(e) { admUnioni = null; }
-    /* le raccolte da approvare, segnalate e vive (17 nov 2026) */
-    try {
-      const rr = await fetch(`${API_BASE}/admin/raccolte`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      admRaccolte = rr.ok ? ((await rr.json()).raccolte || []) : null;
-    } catch(e) { admRaccolte = null; }
-    let rev = [];
-    if (s.in_revisione) {
-      try {
-        const rr = await fetch(`${API_BASE}/admin/revisione`,
-          {headers:{'X-Tg-Init-Data':authHdr()}});
-        if (rr.ok) rev = await rr.json();
-      } catch(e) {}
-    }
-    /* e le ultime decisioni prese, per poterci ripensare: questa si
-       chiede SEMPRE (la coda vuota e' proprio il momento in cui uno
-       si accorge di aver sbagliato a svuotarla) */
-    let decisi = [];
-    try {
-      const rd = await fetch(`${API_BASE}/admin/revisione?decisi=1`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rd.ok) decisi = await rd.json();
-    } catch(e) {}
-    /* i pagamenti di cui non sappiamo l'esito: si chiedono SEMPRE e
-       stanno in cima a tutto — sono sats già USCITI di cui non
-       sappiamo la sorte, e in questa pagina non c'è niente di più
-       urgente (gli ordini fermi, subito sotto, sono sats ancora
-       al sicuro in cassaforte) */
-    let incerti = [];
-    try {
-      const rp = await fetch(`${API_BASE}/admin/pagamenti`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rp.ok) incerti = await rp.json();
-    } catch(e) {}
-    /* i crediti da recuperare: pagamenti rimasti appesi su una
-       cassaforte mentre l'ordine veniva pagato da un'altra */
-    let crediti = [];
-    try {
-      const rk = await fetch(`${API_BASE}/admin/crediti`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rk.ok) crediti = await rk.json();
-    } catch(e) {}
-    /* la cassaforte SaaS che si sta chiudendo (24 set 2026): il cassetto
-       c'e' finche' c'e' un ordine nato la' ancora aperto */
-    let saas = null;
-    try {
-      const rs = await fetch(`${API_BASE}/admin/cassaforte-saas`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rs.ok) saas = await rs.json();
-    } catch(e) {}
-    /* gli ordini coi sats in cassaforte su cui non si muove più
-       nessuno: si chiedono SEMPRE — dopo il 🧊 questa è l'unica
-       vista che li mostra, e una coda vuota è essa stessa la
-       risposta */
-    fermi = [];
-    try {
-      const rf = await fetch(`${API_BASE}/admin/fermi`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rf.ok) fermi = await rf.json();
-    } catch(e) {}
+    const ban = dBan || [], mio = dMio || [];
+    if (!raccontiOk) admRacconti = [];
+    admSponsor = dSponsor;
+    admInsieme = dInsieme;
+    admUnioni = dUnioni;
+    admRaccolte = dRaccolte ? (dRaccolte.raccolte || []) : null;
+    const decisi = dDecisi || [], incerti = dIncerti || [], crediti = dCrediti || [];
+    const saas = dSaas;
+    fermi = dFermi || [];
     fermiTutti = false;
-    /* le proposte di ricategorizzazione, raggruppate per spostamento */
-    gruppiCat = [];
-    try {
-      const rc = await fetch(`${API_BASE}/admin/categorie`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rc.ok) gruppiCat = (await rc.json()).gruppi || [];
-    } catch(e) {}
+    gruppiCat = (dCat && dCat.gruppi) || [];
     gruppiCat.forEach(g => { g.esclusi = new Set(); g.tutti = false; });
-    /* con che leve sta girando il server: si chiede SEMPRE (è una
-       risposta senza database, e un allarme lo si vuole vedere
-       proprio nel giro in cui non lo si stava cercando) */
-    let leve = [];
-    try {
-      const rl = await fetch(`${API_BASE}/admin/leve`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rl.ok) { const dl = await rl.json(); leve = dl.gruppi || []; leveSpente = !!dl.spente; }
-    } catch(e) {}
+    const leve = (dLeve && dLeve.gruppi) || [];
+    if (dLeve) leveSpente = !!dLeve.spente;
     admLeve = leve;
     if (el('leveSheet')?.classList.contains('open')) renderListaLeve();
-    /* la chiave di Barattolo (27 ott 2026): solo dove l'on-chain e'
-       ammesso, come il suo banco */
-    admChiaveOc = null;
-    if (myOnchain) try {
-      const rk = await fetch(`${API_BASE}/admin/onchain/chiave`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rk.ok) admChiaveOc = await rk.json();
-    } catch(e) {}
-    /* il quadro dei servizi (25 nov 2026): si chiede SEMPRE, come le
-       leve — un servizio giu' lo si vuole vedere proprio nel giro in cui
-       non lo si stava cercando */
-    admServizi = null;
-    try {
-      const rsv = await fetch(`${API_BASE}/admin/servizi`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rsv.ok) admServizi = await rsv.json();
-    } catch(e) {}
-    /* le parole dello swap automatico (2 nov 2026): solo dove lo swap
-       c'e' per questo admin */
-    /* la chiave di RISERVA del salvadanaio on-chain (10 dic 2026, 2 di 3):
-       dove c'e' l'on-chain */
-    admSdOcChiave = null;
-    if (myOnchain) try {
-      const rso = await fetch(`${API_BASE}/admin/salvadanaio-onchain/riserva`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rso.ok) admSdOcChiave = await rso.json();
-    } catch(e) {}
-    /* la cassa comune (10 dic 2026): il server dice se questo moderatore
-       la vede (prima che nasca tutti, poi i due firmatari) */
-    admCassa = null;
-    try {
-      const rca = await fetch(`${API_BASE}/admin/cassa-comune`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rca.ok) admCassa = await rca.json();
-    } catch(e) {}
-    admSwapParole = null;
-    if (swapAcceso()) try {
-      const rp = await fetch(`${API_BASE}/admin/swap/parole`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rp.ok) admSwapParole = await rp.json();
-    } catch(e) {}
-    /* i badge Nostr NIP-58 delle live: solo l'elenco coi conteggi qui
-       (interroga una tabella minuscola), il dettaglio di uno solo
-       (partecipanti, challenge attive) si carica al bisogno quando lo
-       si apre — apriBadgeLive() sotto, mai qui: una live e' roba rara,
-       non merita una seconda query ad ogni apertura del pannello */
-    admBadge = [];
-    try {
-      const rbg = await fetch(`${API_BASE}/admin/live`,
-        {headers:{'X-Tg-Init-Data':authHdr()}});
-      if (rbg.ok) admBadge = (await rbg.json()).live || [];
-    } catch(e) {}
-    const card = (emoji, valore, nome) => `
-      <div style="background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px;text-align:center">
-        <div style="font-size:20px">${emoji}</div>
-        <div class="mono" style="font-size:20px;font-weight:800;color:var(--sats-deep)">${fmt(valore)}</div>
-        <div style="font-size:12px;color:var(--muted);font-weight:700">${nome}</div>
-      </div>`;
+    admChiaveOc = dChiaveOc;
+    admSdOcChiave = dSdOc;
+    admCassa = dCassa;
+    admSwapParole = dParole;
+    admBadge = (dLive && dLive.live) || [];
+    /* gli annunci in attesa di una decisione: la lista arriva solo se
+       ce n'e' almeno uno (mai una fetch a vuoto), quindi dopo il conto */
+    let rev = [];
+    if (s.in_revisione) rev = (await chiedi(`${API_BASE}/admin/revisione`)) || [];
     /* IL CRUSCOTTO (ott 2026): una pagina A PARTE, `/admin`, aperta
        nella STESSA finestra — dentro Telegram lo SDK ritrova l'initData
        e l'indietro riporta qui. Una riga in cima, sottotono: le code
        qui sotto restano le cose urgenti. */
     box.innerHTML = `
       <button class="btn ghost" style="margin-top:14px" onclick="location.href='/admin'">📊 Apri il cruscotto (iscritti, vendite, fee)</button>
-      ${incerti.length ? `
-      <div class="section-label" style="padding:26px 0 0">🧊 Pagamenti da verificare (${incerti.length})</div>
-      <div class="sub" style="margin-top:6px">Il nodo non ha risposto: <b>non sappiamo</b> se questi sats sono usciti. Cerca il payment_hash su LNbits e dì com'è andata — finché non lo fai, nessun pagamento riparte da solo.</div>
-      <div style="margin-top:10px">${incerti.map(rigaPagamento).join('')}</div>` : ''}
+      ${incerti.length ? cassettoAdm('accAdmIncerti', '🧊', 'Pagamenti da verificare', incerti.length, `
+      <div class="sub">Il nodo non ha risposto: <b>non sappiamo</b> se questi sats sono usciti. Cerca il payment_hash su LNbits e dì com'è andata — finché non lo fai, nessun pagamento riparte da solo.</div>
+      <div style="margin-top:10px">${incerti.map(rigaPagamento).join('')}</div>`, {aperto: true, urgente: true}) : ''}
       ${boxCrediti(crediti)}
       ${boxCassaforteSaas(saas)}
       ${boxFermi()}
-      ${rev.length ? `
-      <div class="section-label" style="padding:26px 0 0">⏳ In revisione (${rev.length})</div>
-      <div style="margin-top:10px">${rev.map(rigaRevisione).join('')}</div>` : ''}
+      ${rev.length ? cassettoAdm('accAdmRevisione', '⏳', 'In revisione', rev.length, `
+      <div style="margin-top:10px">${rev.map(rigaRevisione).join('')}</div>`, {aperto: true, urgente: true}) : ''}
       ${(() => {
         const attesa = ban.filter(b => b.banner_stato === 'revisione');
         const resto = ban.filter(b => b.banner_stato !== 'revisione');
@@ -78465,10 +78380,9 @@ async function loadAdminStats(){
            perche' un banner acceso non e' in nessuna coda, e senza
            questa lista un moderatore che ne vede uno da spegnere non
            avrebbe da nessuna parte il bottone per farlo. */
-        return (attesa.length ? `
-      <div class="section-label" style="padding:26px 0 0">🖼 Banner da approvare (${attesa.length})</div>
-      <div class="sub" style="margin-top:6px">Guarda l'immagine <b>e</b> il dominio: un banner può dire con un disegno quel che nessun filtro sul testo può leggere.</div>
-      <div style="margin-top:10px">${attesa.map(rigaBanner).join('')}</div>` : '')
+        return (attesa.length ? cassettoAdm('accAdmBannerAttesa', '🖼', 'Banner da approvare', attesa.length, `
+      <div class="sub">Guarda l'immagine <b>e</b> il dominio: un banner può dire con un disegno quel che nessun filtro sul testo può leggere.</div>
+      <div style="margin-top:10px">${attesa.map(rigaBanner).join('')}</div>`, {aperto: true, urgente: true}) : '')
           + (resto.length ? cassettoAdm('accAdmBanner', '🖼',
             'Banner in vetrina', resto.length, `
         <div class="sub">Si può spegnere un banner in qualsiasi momento, e riaccenderlo se era un errore.</div>
@@ -78477,9 +78391,8 @@ async function loadAdminStats(){
       ${(() => {
         const attesa = mio.filter(m => m.mio_stato === 'revisione');
         const resto = mio.filter(m => m.mio_stato !== 'revisione' && m.mio_nome);
-        return (attesa.length ? `
-      <div class="section-label" style="padding:26px 0 0">✏️ Nomi e foto da approvare (${attesa.length})</div>
-      <div style="margin-top:10px">${attesa.map(rigaMio).join('')}</div>` : '')
+        return (attesa.length ? cassettoAdm('accAdmMioAttesa', '✏️', 'Nomi e foto da approvare', attesa.length, `
+      <div style="margin-top:10px">${attesa.map(rigaMio).join('')}</div>`, {aperto: true, urgente: true}) : '')
           + (resto.length ? cassettoAdm('accAdmMio', '✏️',
             'Nomi e foto scelti', resto.length, `
         <div style="margin-top:10px">${resto.map(rigaMio).join('')}</div>`) : '');
@@ -78494,15 +78407,15 @@ async function loadAdminStats(){
         <div class="sub">Si può ancora ripensarci: rimette l'annuncio in attesa.</div>
         <div style="margin-top:10px">${decisi.map(rigaDecisa).join('')}</div>`) : ''}
       ${boxCategorie()}
-      <div class="section-label" style="padding:26px 0 0">📊 Statistiche (solo moderatori)</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
-        ${card('👥', s.utenti, 'utenti')}
-        ${card('🏷️', s.annunci_attivi, 'annunci attivi')}
-        ${card('🤝', s.affari_conclusi, 'affari conclusi')}
-        ${card('⚡', s.volume_sats, 'sats di volume')}
-      </div>
-      ${registroModerazione(s.moderazione)}
-      <div style="max-height:280px;overflow-y:auto;margin-top:10px;background:var(--card);border:1.5px solid var(--line);border-radius:14px">
+      <!-- LE QUATTRO CARTE DELLE STATISTICHE NON CI SONO PIU' (16 dic
+           2026, cantiere pannello-snello, Andrea: «senza ridondanze,
+           per esempio le statistiche sono già nel cruscotto»): utenti,
+           annunci, affari e volume li dice il cruscotto, in «Questa
+           settimana» e in «Iscritti e vendite». Resta la LISTA degli
+           utenti, che il cruscotto non ha, nel cassetto «👥 Utenti»
+           insieme ai due gesti che la usano. -->
+      ${cassettoAdm('accAdmUtenti', '👥', 'Utenti', fmt((s.lista_utenti||[]).length), `
+      <div style="max-height:280px;overflow-y:auto;background:var(--card);border:1.5px solid var(--line);border-radius:14px">
         ${(s.lista_utenti||[]).map(u => `
           <div class="adm-utente" style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12.5px">
             <div style="min-width:0">
@@ -78522,19 +78435,6 @@ async function loadAdminStats(){
       <!-- Gli id Telegram degli utenti in un file (23 nov 2026): solo i
            numeri, mandati dal bot nella chat di chi li chiede. -->
       <button class="btn ghost" style="margin-top:10px" onclick="admIdUtenti(this)">📇 Mandami gli id Telegram degli utenti</button>
-      <!-- Come si arriva a un ordine SPEDITO fra estranei (ago 2026):
-           non compare in nessuna coda — e giustamente, non e' un caso
-           da moderare — quindi per correggerne il tracciamento serve
-           il NUMERO, che e' quello che il venditore scrive quando si
-           accorge di aver sbagliato. Da qui si apre l'ordine come
-           sempre, e la correzione vive li' dentro: un posto solo. -->
-      <div style="margin-top:14px">
-        <div class="section-label">🛠 Apri un ordine per numero</div>
-        <div class="filtri-riga" style="margin-top:8px">
-          <input id="admOrdineId" type="number" inputmode="numeric" placeholder="Numero dell'ordine">
-          <button class="btn ghost" onclick="apriOrdinePerId()">Apri</button>
-        </div>
-      </div>
       <!-- Scrivere a UN utente dal bot (ago 2026, caso vero: la
            venditrice senza username ne' npub che diceva «contattami
            per i colori» — e nessuno poteva scriverle, moderatori
@@ -78549,11 +78449,27 @@ async function loadAdminStats(){
           <input id="admUtenteCerca" placeholder="Id, nome, @username o codice negozio" autocomplete="off" oninput="cercaUtenteAdmin()">
         </div>
         <div id="admUtenteEsiti"></div>
-      </div>
+      </div>`)}
       <!-- IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa):
            le proposte da confermare e i segni attivi. Si propone dalla
-           scheda dell'utente qui sopra; conferma un ALTRO moderatore. -->
+           scheda dell'utente nel cassetto qui sopra; conferma un ALTRO
+           moderatore. Dal 16 dic e' un cassetto anche lui. -->
       <div id="admSegnalati"></div>
+      ${registroModerazione(s.moderazione)}
+      ${cassettoAdm('accAdmStrumenti', '🛠️', 'Strumenti', '', `
+      <!-- Come si arriva a un ordine SPEDITO fra estranei (ago 2026):
+           non compare in nessuna coda — e giustamente, non e' un caso
+           da moderare — quindi per correggerne il tracciamento serve
+           il NUMERO, che e' quello che il venditore scrive quando si
+           accorge di aver sbagliato. Da qui si apre l'ordine come
+           sempre, e la correzione vive li' dentro: un posto solo. -->
+      <div>
+        <div class="section-label">🛠 Apri un ordine per numero</div>
+        <div class="filtri-riga" style="margin-top:8px">
+          <input id="admOrdineId" type="number" inputmode="numeric" placeholder="Numero dell'ordine">
+          <button class="btn ghost" onclick="apriOrdinePerId()">Apri</button>
+        </div>
+      </div>
       <!-- IL RIMBORSO DI UNO SBLOCCO (ago 2026). Nessun rimborso e'
            mai dovuto — quello che si compra e' la PORTA, non il
            banner, e la conferma lo dice prima di pagare — ma un
@@ -78578,21 +78494,25 @@ async function loadAdminStats(){
         <div class="section-label">🧹 Pulisci i metadati delle foto (una tantum)</div>
         <div class="sub" style="margin-top:6px">Ripassa le foto già pubblicate e toglie i metadati rimasti (GPS compreso) — sicuro anche a server acceso, prima un'anteprima poi si conferma.</div>
         <button class="btn ghost" style="margin-top:8px" onclick="pulisciFotoRetroattivo()">🧹 Controlla le foto</button>
-      </div>
-      ${boxServizi()}
+      </div>`)}
+      <!-- 🩺 I SERVIZI non stanno piu' qui (16 dic 2026, cantiere
+           pannello-snello): erano lo stesso cassetto del cruscotto,
+           dalla stessa rotta. Restano nel cruscotto, sotto «Va tutto
+           bene?». -->
       ${boxLeve(leve)}
       ${boxChiaveBarattolo()}
       ${boxParoleSwap()}
       ${boxChiaveSdOc()}
       ${boxCassaComune()}
       ${boxBadgeLive()}
+      ${cassettoAdm('accAdmAnteprime', '🧪', 'Anteprime e prove', '', `
       ${boxPersonalizzazioniPreview()}
       <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSbaratto()"
         title="Il tutorial «Da oggi c'è $₿aratto» com'è, anche a leva spenta: non lo segna come visto.">🐷 Anteprima del tutorial $₿aratto</button>
       <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSezioni()"
         title="Il tutorial «5 porte nuove» delle sezioni com'è, anche a leva spenta: non lo segna come visto.">🚪 Anteprima del tutorial delle sezioni</button>
       <button class="btn ghost" style="margin-top:10px" onclick="trattamiDaNuovo()"
-        title="Azzera le dismissioni degli hint su questo dispositivo: il cartello del rodaggio, il tour di benvenuto e la checklist tornano come alla prima visita. Annunci, ordini e profilo non si toccano.">🧽 Trattami da nuovo — riarma gli hint</button>`;
+        title="Azzera le dismissioni degli hint su questo dispositivo: il cartello del rodaggio, il tour di benvenuto e la checklist tornano come alla prima visita. Annunci, ordini e profilo non si toccano.">🧽 Trattami da nuovo — riarma gli hint</button>`)}`;
     if (el('grpAdmin')) el('grpAdmin').style.display = '';
     /* IL BANCO DELL'ON-CHAIN si accende col CANCELLO e non con
        `isAdmin` (16 ott 2026): a leva spenta `myOnchain` e' falso anche
@@ -78817,9 +78737,10 @@ function renderSegnalatiAdmin(){
   const l = (admSegn && admSegn.attivo && admSegn.segnalati) || [];
   if (!l.length) { box.innerHTML = ''; return; }
   const data = t => t ? new Date(t * 1000).toLocaleDateString('it-IT', {day:'numeric', month:'short'}) : '';
-  box.innerHTML = `
-    <div style="margin-top:14px">
-      <div class="section-label">⚠️ Segnalati (${l.length})</div>
+  /* anche lui un cassetto (16 dic 2026): aperto di serie solo se c'e'
+     un segno che aspetta la conferma di un secondo moderatore */
+  const daConfermare = l.some(x => x.stato !== 'attivo');
+  box.innerHTML = cassettoAdm('accAdmSegnalati', '⚠️', 'Segnalati', l.length, `
       ${l.map(x => `
         <div class="order">
           <div class="row">
@@ -78834,8 +78755,7 @@ function renderSegnalatiAdmin(){
             ${x.posso_confermare ? `<span class="badge" onclick="confermaSegnoAdmin(${x.tg_id})" style="cursor:pointer;background:var(--chip-bg);color:var(--ink)">✅ Conferma</span>` : ''}
             <span class="badge" onclick="togliSegnoAdmin(${x.tg_id})" style="cursor:pointer;background:var(--card);color:var(--muted)">↩️ Togli il segno</span>
           </div>
-        </div>`).join('')}
-    </div>`;
+        </div>`).join('')}`, {aperto: daConfermare, urgente: daConfermare});
 }
 
 /* E' un messaggio a una persona vera: si chiede sempre, e la domanda
@@ -78890,13 +78810,13 @@ function boxFermi(){
   if (!fermi.length) return '';
   const mostrati = fermiTutti ? fermi : fermi.slice(0, FERMI_VISIBILI);
   return `
-    <div id="boxFermi">
-    <div class="section-label" style="padding:26px 0 0">⏸ Ordini fermi (${fermi.length})</div>
-    <div class="sub" style="margin-top:6px">Sats <b>in cassaforte</b> e nessuno si muove da giorni. Nessun timer li sbloccherà: apri l'ordine, o scrivi alla parte che aspettiamo.</div>
+    <div id="boxFermi">${cassettoAdm('accAdmFermi', '⏸', 'Ordini fermi', fermi.length, `
+    <div class="sub">Sats <b>in cassaforte</b> e nessuno si muove da giorni. Nessun timer li sbloccherà: apri l'ordine, o scrivi alla parte che aspettiamo.</div>
     <div style="margin-top:10px">${mostrati.map(rigaFermo).join('')}</div>
     ${fermi.length > FERMI_VISIBILI && !fermiTutti ? `
       <a href="#" style="font-size:12.5px;font-weight:700"
-         onclick="apriTuttiFermi();return false">mostra i più vecchi (${fermi.length})</a>` : ''}
+         onclick="apriTuttiFermi();return false">mostra i più vecchi (${fermi.length})</a>` : ''}`,
+      {aperto: true, urgente: true})}
     </div>`;
 }
 
@@ -79191,9 +79111,8 @@ const STATI_CREDITO = {
 function boxCrediti(crediti){
   if (!crediti || !crediti.length) return '';
   const vivi = crediti.filter(c => c.stato==='aperto' || c.stato==='doppio').length;
-  return `
-      <div class="section-label" style="padding:26px 0 0">🔀 Crediti da recuperare (${vivi})</div>
-      <div class="sub" style="margin-top:6px">Ordini pagati da un'altra cassaforte: qui sotto il pagamento rimasto <b>appeso</b> su quella d'origine. Finché è appeso quei sats sono impegnati là; se fallisce rientrano da soli, se si salda chi vende ha ricevuto due volte.</div>
+  return cassettoAdm('accAdmCrediti', '🔀', 'Crediti da recuperare', vivi, `
+      <div class="sub">Ordini pagati da un'altra cassaforte: qui sotto il pagamento rimasto <b>appeso</b> su quella d'origine. Finché è appeso quei sats sono impegnati là; se fallisce rientrano da soli, se si salda chi vende ha ricevuto due volte.</div>
       <div style="margin-top:10px">${crediti.map(c => { const s = STATI_CREDITO[c.stato] || ['❓', esc(c.stato)]; return `
         <div class="order">
           <div class="row">
@@ -79204,7 +79123,7 @@ function boxCrediti(crediti){
           <div class="sub" style="margin-top:2px">${esc(c.motivo||'')}${c.nota?` · <b>${esc(c.nota)}</b>`:''}</div>
           <div class="mono" style="margin-top:6px;font-size:11px;color:var(--muted);word-break:break-all">${esc(c.hash)}</div>
           ${c.stato==='aperto' || c.stato==='doppio' ? `<textarea id="credNota${c.id}" style="min-height:38px;margin-top:10px" placeholder="Recuperato? Scrivi chi, quando e come: fra un mese lo chiederà qualcuno"></textarea><div style="margin-top:6px"><span class="badge" onclick="chiudiCredito(${c.id})" style="cursor:pointer;background:var(--chip-bg);color:var(--ink)">✍️ Chiudi con questa nota</span></div>` : ''}
-        </div>`; }).join('')}</div>`;
+        </div>`; }).join('')}</div>`, {aperto: vivi > 0, urgente: vivi > 0});
 }
 /* Non muove un sat: e' una riga di contabilita', con la nota di chi la
    chiude. Niente foglio di conferma — la nota E' la conferma, e il
@@ -79321,10 +79240,9 @@ const CAT_VISIBILI = 6;        // titoli mostrati prima del «mostra tutti»
 function boxCategorie(){
   if (!gruppiCat.length) return '';
   const totale = gruppiCat.reduce((n,g) => n + g.annunci.length, 0);
-  return `
-    <div class="section-label" style="padding:26px 0 0">🗂 Categorie da sistemare (${totale})</div>
-    <div class="sub" style="margin-top:6px">L'AI propone, tu decidi: guarda i titoli e sposta il gruppo. Togli la spunta a quelli che non convincono.</div>
-    <div style="margin-top:10px">${gruppiCat.map(gruppoCat).join('')}</div>`;
+  return cassettoAdm('accAdmCategorie', '🗂', 'Categorie da sistemare', totale, `
+    <div class="sub">L'AI propone, tu decidi: guarda i titoli e sposta il gruppo. Togli la spunta a quelli che non convincono.</div>
+    <div style="margin-top:10px">${gruppiCat.map(gruppoCat).join('')}</div>`, {aperto: true, urgente: true});
 }
 
 function gruppoCat(g, i){
@@ -79412,11 +79330,36 @@ async function decidiCategorie(i, esito){
    NASCONO CHIUSI e RESTANO come li lasci: il pannello si ridisegna
    INTERO a ogni decisione, e senza memoria un cassetto aperto si
    richiuderebbe sotto le dita di chi sta ancora sistemando. Il Set
-   parte vuoto, e quello e' il «chiuso di serie». */
-const accAdmAperti = new Set();
+   parte vuoto, e quello e' il «chiuso di serie».
+   DAL 16 DIC 2026 TUTTO E' UN CASSETTO, E IL PANNELLO SE LO RICORDA
+   (cantiere pannello-snello, Andrea: «tutte le pagine devono essere
+   chiudibili così da potersi muovere più velocemente»). Anche le code
+   e gli attrezzi che erano sempre spalancati sono cassetti: le code
+   con qualcosa da decidere NASCONO aperte (`opz.aperto`), il resto
+   chiuso. E come li lasci RESTANO anche uscendo e rientrando: la
+   memoria passa dal Set della sessione al localStorage del telefono,
+   che qui e' davvero una preferenza di chi modera (quali cassetti
+   tiene sotto gli occhi), non lo stato di una pagina. Si ricorda SOLO
+   il gesto esplicito: un cassetto mai toccato segue il suo di serie,
+   quindi una coda che si riempie domani nasce aperta. Una coda che
+   hai chiuso tu resta chiusa, e il numero sul titolo (in rosso,
+   `opz.urgente`) dice che dentro c'e' qualcosa. */
+const ADM_CASSETTI = 'barattolo_adm_cassetti';
+const accAdmStato = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem(ADM_CASSETTI) || '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch(e) { return {}; }
+})();
+function ricordaAccAdm(id, aperto){
+  accAdmStato[id] = !!aperto;
+  try { localStorage.setItem(ADM_CASSETTI, JSON.stringify(accAdmStato)); } catch(e) {}
+}
+const accAdmAperto = (id, diSerie) =>
+  Object.prototype.hasOwnProperty.call(accAdmStato, id) ? !!accAdmStato[id] : !!diSerie;
 function toggleAccAdm(id){
-  accAdmAperti.has(id) ? accAdmAperti.delete(id) : accAdmAperti.add(id);
   toggleAcc(id);
+  ricordaAccAdm(id, el(id)?.classList.contains('open'));
 }
 /* id, emoji e titolo sono NOSTRI, mai testo di un utente: nell'onclick
    viaggia solo l'id letterale (il patto del filtro-alfabeto). */
@@ -79534,9 +79477,9 @@ async function decidiMioAdmin(tgId, esito){
     poi: manda});
 }
 
-const cassettoAdm = (id, em, titolo, conta, dentro) => `
-    <div class="acc${accAdmAperti.has(id)?' open':''}" id="${id}">
-      <button class="acc-h" onclick="toggleAccAdm('${id}')"><span class="em">${em}</span>${titolo} <span class="conta">${conta}</span><span class="fr">▾</span></button>
+const cassettoAdm = (id, em, titolo, conta, dentro, opz = {}) => `
+    <div class="acc${accAdmAperto(id, opz.aperto)?' open':''}" id="${id}">
+      <button class="acc-h" onclick="toggleAccAdm('${id}')"><span class="em">${em}</span>${titolo} <span class="conta${opz.urgente?' urge':''}">${conta}</span><span class="fr">▾</span></button>
       <div class="acc-b">${dentro}</div>
     </div>`;
 
@@ -79788,51 +79731,9 @@ function registroModerazione(mod){
    2 firme»), e qui si vede com'è fatta e se il backup la contiene. Le
    dodici parole NON arrivano mai qui: vederle sarebbe tenerle. Nasce con
    un gesto, una volta sola. */
-/* ---- 🩺 IL QUADRO DEI SERVIZI (25 nov 2026, cantiere quadro-servizi) ----
-   Ogni macchina batte ogni cinque minuti; qui per ogni servizio lo
-   stato, l'ultimo battito, l'uptime dei 30 giorni e l'eta' del backup,
-   e sotto i certificati. SI GUARDA E BASTA: cosa fare quando uno e'
-   rosso sta in deploy/SE-MUORE.md. Il conto del cassetto dice i rossi
-   anche da chiuso, come gli allarmi delle leve. */
-let admServizi = null;
-function fraQuanto(s){
-  if (s === null || s === undefined) return '—';
-  if (s < 90) return 'adesso';
-  if (s < 3600) return `${Math.round(s / 60)} min fa`;
-  if (s < 172800) return `${Math.round(s / 3600)} ore fa`;
-  return `${Math.round(s / 86400)} giorni fa`;
-}
-function boxServizi(){
-  const q = admServizi;
-  if (!q || !Array.isArray(q.servizi)) return '';
-  const giu = q.servizi.filter(v => v.stato === 'giu' || v.backup_vecchio);
-  const certMali = (q.certificati || []).filter(c => c.letto
-    && (c.giorni === null || c.giorni < (q.cert_giorni_min || 14)));
-  const rossi = giu.length + certMali.length;
-  const pallino = v => v.stato === 'su' ? '🟢' : v.stato === 'giu' ? '🔴' : '⚪';
-  const righe = q.servizi.map(v => `
-    <div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">
-      <div style="font-size:16px;line-height:20px">${pallino(v)}</div>
-      <div style="flex:1;min-width:0">
-        <div><b>${esc(v.nome)}</b> <span class="hint">· ${esc(v.dove)}</span></div>
-        <div class="hint">${v.stato === 'mai'
-          ? 'Non ha mai dato segni di vita: il battito non è installato.'
-          : `Ultimo segnale ${fraQuanto(v.da_s)} · uptime 30 giorni <b>${String(v.uptime).replace('.', ',')}%</b>`}</div>
-        ${v.backup_ore === null ? '' : `<div class="hint"${v.backup_vecchio ? ' style="color:var(--danger)"' : ''}>${v.backup_vecchio ? '⚠️ ' : ''}Ultimo backup ${fraQuanto(v.backup_ore * 3600)}</div>`}
-      </div>
-    </div>`).join('');
-  const cert = (q.certificati || []).map(c => `
-    <div class="hint">${!c.letto ? '⚪' : (c.giorni === null || c.giorni < (q.cert_giorni_min || 14)) ? '🔴' : '🟢'}
-      ${esc(c.host)}: ${!c.letto ? 'non ancora controllato'
-        : c.giorni === null ? 'non si legge (scaduto o non valido)'
-        : `scade fra ${c.giorni} giorni`}</div>`).join('');
-  return cassettoAdm('accAdmServizi', '🩺', 'Servizi',
-    rossi ? `⚠️ ${rossi} da guardare` : 'tutto ok', `
-    <div class="sub">Ogni macchina manda un segnale ogni cinque minuti. Se uno smette, arriva un avviso nella stanza degli errori.${q.battiti_aperti ? '' : ' <b>I segnali delle altre macchine sono chiusi</b> (manca BATTITO_SEGRETO nel config): si vede solo il VPS.'}</div>
-    ${righe}
-    <div class="section-label" style="margin-top:12px">🔐 Certificati</div>
-    ${cert}`);
-}
+/* 🩺 Il quadro dei servizi (25 nov 2026) stava anche qui: dal 16 dic
+   2026 (cantiere pannello-snello) vive SOLO nel cruscotto /admin, che
+   lo chiede alla stessa rotta con le stesse parole. */
 let admChiaveOc = null;
 function dataOraBreve(t){
   return t ? new Date(t * 1000).toLocaleString('it-IT', {day: 'numeric', month: 'short',
@@ -79880,7 +79781,7 @@ function creaChiaveBarattolo(btn){
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || 'non creata');
         admChiaveOc = d;
-        accAdmAperti.add('accAdmChiaveOc');
+        ricordaAccAdm('accAdmChiaveOc', true);
         toast('₿ Chiave di Barattolo creata, impronta ' + (d.impronta || '?'), 6000);
         loadAdminStats();
       } catch(e) { toast('₿ ' + (e.message || 'errore'), 6000); }
@@ -80205,7 +80106,7 @@ function creaParoleSwap(btn){
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || 'non create');
         admSwapParole = d;
-        accAdmAperti.add('accAdmParoleSwap');
+        ricordaAccAdm('accAdmParoleSwap', true);
         toast('🔁 Parole dello swap create, impronta ' + (d.impronta || '?'), 6000);
         loadAdminStats();
       } catch(e) { toast('🔁 ' + (e.message || 'errore'), 6000); }
