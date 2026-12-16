@@ -54880,7 +54880,9 @@ def prove_verde_e_filtri():
     # mensola, che poi il prezzo l'ha tolto: «lo scopre quando ci clicca»)
     # (dal 13 dic 2026 un quinto chiamante: szPrezzo, l'aiuto UNICO di
     # tutte le card delle sezioni sopra il Market)
-    prova("...e lo chiamano card, scheda e toggle valuta", 6,
+    # (16 dic 2026, vetrina-paesi: un sesto, la card a prezzo fisso in
+    # sats, che mostra il prezzo SOLO in sats: soloSats(prezzoMostrato(l)))
+    prova("...e lo chiamano card, scheda e toggle valuta", 7,
           mini.count("prezzoMostrato(l)"))
     # LA LAMPO VINCE SULLO SCONTO, ed e' la regola del conto: artStima
     # applica la lampo e lo sconto misura QUEL prezzo.
@@ -149774,10 +149776,12 @@ def prove_effetti_ridotti():
     # mercato, ognuna col suo vetro scuro pieno nel blocco
     # EMENDATA (4 dic 2026, la «copertina» del banner del prezzo): il
     # banner e' nero pieno, niente piu' sfocatura dietro: si torna a cinque
-    prova("le regole che sfocano sono queste cinque (chi ne aggiunge una "
+    # EMENDATA (16 dic 2026, vetrina-paesi): la sesta e' il foglio «Vedi
+    # annunci da» della pillola 🌍, vetro scuro col suo pieno nel blocco
+    prova("le regole che sfocano sono queste sei (chi ne aggiunge una "
           "la scrive qui, e le da' il suo colore pieno)",
           ["#barraCompra", "#barraPacco", "#testModale",
-           "#view-acquisto .ctrl-fondo", "nav"],
+           "#view-acquisto .ctrl-fondo", ".paese-foglio", "nav"],
           sorted(s for s, c in sfocano))
     senza_pieno = [s for s, c in sfocano
                    if "background:var(--nav-bg)" not in c
@@ -189489,7 +189493,9 @@ function bottone(conIco){
 }
 const levetta = bottone(true), tondo = bottone(false);
 const document = { documentElement: { dataset: {}, classList: { contains: () => false } },
-  getElementById: () => null, querySelectorAll: s => s === '.tema-btn' ? [levetta, tondo] : [] };
+  // (16 dic 2026, vetrina-paesi) il selettore e' '.tema-btn, .cur-luna': la
+  // luna dentro la barra Cerca e' una levetta anche lei
+  getElementById: () => null, querySelectorAll: s => s.split(',').map(x => x.trim()).includes('.tema-btn') ? [levetta, tondo] : [] };
 """ + _fn_js(mini, "function applicaTema(){") + r"""
 applicaTema();
 console.log(JSON.stringify({ levetta: [levetta.ico.textContent, levetta.title, levetta.att['aria-label']],
@@ -227309,7 +227315,7 @@ def prove_vetrina_paesi():
            and "if (_vp) p.set('solo_paese', _vp);" in mini,
            "if (j.totale !== undefined) accendiPaesi(!!j.paesi, j.paesi);" in mini,
            "if (fs) { p.big = soloSats(prezzoMostrato(l)); p.small = ''; }" in mini,
-           "&& !nonSpedisceA(l);" in mini,
+           "&& !nonSpedisceA(l)\n             && (!l.inPalio || palioPartecipabile(l.id));" in mini,
            'id="notaNonSpedisce"' in mini))
 
 

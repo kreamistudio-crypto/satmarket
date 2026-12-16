@@ -1995,6 +1995,7 @@ pubblico: sì
 frase: Barattolo si apre agli altri paesi: in home c'è la pillola 🌍, e la vetrina ti mostra prima gli annunci del tuo paese, poi quelli che spediscono da te, poi tutto il resto. Dal menu scegli «Solo Italia», «Solo Spagna» o «Solo Svizzera». Chi mette un prezzo fisso in sats ora si vede subito: prezzo arancio col lucchetto 🔒.
 dove: Home → la pillola «🌍 IT ▾» accanto al logo.
 leva: VETRINA_PAESI
+pubblico: sì
 
 ## 2026-12-16 · modifica-esauriti
 frase: Un tuo annuncio è esaurito e vuoi sistemarlo prima di rifornirlo? Adesso anche sugli esauriti trovi la matita per modificarlo, il duplica e il widget. Nel modulo la quantità parte da 0: se la lasci così l'annuncio resta esaurito, se scrivi quanti pezzi hai torna in vendita.

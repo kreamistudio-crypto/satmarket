@@ -837,7 +837,7 @@
     border-top:1px solid rgba(247,147,26,.45);box-shadow:0 -14px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
     color:#F3E9DC;font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;
     animation:paeseSale .22s ease-out}
-  @keyframes paeseSale{from{transform:translateY(100%)}to{transform:none}}
+  @keyframes paeseSale{from{transform:translateY(100%)}to{transform:translateY(0)}}
   .paese-foglio .pf-maniglia{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 12px}
   .paese-foglio .pf-tit{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.12em;color:#F7931A;
     text-transform:uppercase;padding:10px 12px 8px}
@@ -871,7 +871,7 @@
   @media (prefers-reduced-motion: reduce){
     .tag-price.fisso-sats .fs-lucchetto i,.paese-foglio{animation:none}
   }
-  .fisso-sats-riga{font-size:12.5px;color:var(--muted);margin-top:4px}
+  .fisso-sats-riga{font-size:13px;color:var(--muted);margin-top:4px}
   /* ---- LE NOTIZIE DI BARATTOLO (23 nov 2026, Andrea: «levami il toggle
      della classifica, quella classifica non la stiamo usando; fammi un
      toggle con un'icona dedicata che porta al canale ufficiale per le
@@ -18296,6 +18296,7 @@
   html.fx-ridotti{--nav-bg:#FFFFFF}
   html.fx-ridotti[data-tema="scuro"]{--nav-bg:#2C2517}
   html.fx-ridotti #testModale{background:rgba(15,12,6,.82)}
+  html.fx-ridotti .paese-foglio{background:#1C130A}
   /* 2) gli aloni che battevano restano FERMI: gli stessi due ripieghi
         dei blocchi reduced-motion, dichiarazione per dichiarazione */
   html.fx-ridotti .p2p-manca{box-shadow:0 0 0 3px rgba(217,64,29,.55)}
@@ -43982,10 +43983,10 @@ function aggiornaBarraCompra(view){
      e dice «Partecipo» (palioPartecipabile, riletta da caricaEstrazione) */
   const su = view==='dettaglio' && !!l && !mio
              && (l.stato||'attivo')==='attivo' && (!inFerie(l) || ferieAMano(l))
-             && (!l.inPalio || palioPartecipabile(l.id))
              /* (16 dic 2026) chi non spedisce nel tuo paese non si compra
                 da qui: la scheda dice perche', e resta «💬 Contatta» */
-             && !nonSpedisceA(l);
+             && !nonSpedisceA(l)
+             && (!l.inPalio || palioPartecipabile(l.id));
   document.body.classList.toggle('con-barra', su);
   if (!su) return;
   /* Lo stepper dei pezzi vive anche qui dentro (gemello di quello in
