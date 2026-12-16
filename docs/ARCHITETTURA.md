@@ -39570,6 +39570,30 @@ mai il kind 0 di nessuno: regola ferrea 2).
   (la versione, il caricatore, il dizionario senza doppioni e con le
   parole che stanno in pagina, il traduttore e i numeri in node, le
   sentinelle del server) e `collaudo_lingua` (la rotta vera, la leva).
+  (16 dic 2026, cantiere inglese-in-pari) IN PARI E SOLO AI MODERATORI.
+  Il dizionario ha preso le ~3.100 frasi nate dal 17 nov (ora ~13.400
+  voci) e i nomi dei paesi; `LINGUA_INGLESE` nasce ACCESA e la nuova
+  `LINGUA_INGLESE_SOLO_ADMIN` (accesa, solo False la apre) restringe ai
+  moderatori: `inglese_ammesso(tg_id)` → `/api/me` «inglese», la pagina
+  lo ricorda in `barattolo_inglese` e lo script di testa chiede il
+  dizionario solo con `linguaApp() === 'en' && ingleseConcesso()`; la
+  prima volta arriva dopo `/api/me` (`caricaInglese`, il traduttore lo
+  regge perche' `registraTraduzioni` traduce l'albero intero). Chi
+  entra senza account resta in italiano finche' la seconda leva e'
+  accesa. Il cassetto «🌐 Lingua» (Profilo → Impostazioni, dopo
+  l'Aspetto, solo a chi ha «inglese») scrive `barattolo_lingua`, toglie
+  `?lingua=` dall'indirizzo e ricarica. LA GUARDIA DELL'ALTRA DIREZIONE:
+  `lingua/attrezzi/frasi_senza_inglese.js` legge `miniapp.html` col
+  parser vero (acorn, copia in `lingua/attrezzi/acorn.js`), raccoglie
+  le frasi che possono finire nel DOM (testi, attributi, stringhe,
+  template e concatenazioni con `{}`) e chiede al traduttore vero della
+  pagina se escono inglesi; quelle che restano italiane apposta (diario
+  del P2P, vetrina di prova, codice) stanno in
+  `lingua/restano-italiane.txt`. `prove_lingua_inglese` (guardia 5) e'
+  rossa su una frase nuova che non sta in nessuno dei due posti, e su
+  una riga dell'elenco che la pagina non ha piu'. Non vede: i testi
+  del server (distintivi, livelli, errori, il pannello) e le frasi
+  costruite con `.join()`.
 
 
 - IL PROFILO P2P NASCE DALLE 12 PAROLE (17 nov 2026, cantiere

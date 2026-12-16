@@ -1795,3 +1795,26 @@ di servizio di LNbits (avvio, stato del server) restano. Se preferisci
 spegnerli tutti: l'interruttore di Telegram, e Salva.
 
 Fatto questo, la voce si cancella.
+
+## 48. L'inglese solo ai moderatori: guardare il config dopo la promozione (16 dic 2026, cantiere inglese-in-pari; Andrea: «Solo moderatori, poi tutti»)
+
+**Perché.** Dal 16 dic `LINGUA_INGLESE` nasce ACCESA nel codice, con
+`LINGUA_INGLESE_SOLO_ADMIN` accesa: dopo la promozione l'app in inglese
+la vedono solo i moderatori (Telegram in inglese, o Profilo → «🌐 Lingua»
+→ English). Se nel config del VPS c'è ancora una riga
+`LINGUA_INGLESE = False`, vince lei e l'inglese resta spento anche per
+i moderatori.
+
+**Sola lettura (VPS root):**
+```
+grep -n "^LINGUA_INGLESE" /srv/barattolo/config.py
+```
+Nessuna riga: a posto. Una riga `LINGUA_INGLESE = False`: si toglie
+solo col tuo via (prima la copia, poi `sed -i '/^LINGUA_INGLESE = False$/d'`,
+poi il riavvio) — chiedilo alla sessione che te lo prepara.
+
+**Poi, quando hai provato sul telefono e dici «a tutti»:** pannello
+admin → «⚙️ Stato delle leve» → gruppo «🌍 Lingua» → spegni «Inglese solo
+ai moderatori». Da lì l'inglese lo vede chi ha Telegram in un'altra
+lingua, e chiunque lo sceglie dal Profilo.
+

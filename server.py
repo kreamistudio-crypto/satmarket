@@ -7916,11 +7916,36 @@ SERIE_GIORNI_ATTIVA = bool(SERIE_GIORNI_ATTIVA)
 # produzione spento e si accende dal config, dopo la prova sul collaudo).
 # Spenta, `/lingua/en.js` risponde 404 e l'app parla italiano a tutti.
 # Solo True accende.
+# (16 dic 2026, cantiere inglese-in-pari) ACCESA di serie, ma SOLO AI
+# MODERATORI: l'inglese e' rimesso in pari (le ~2.800 frasi nate dal 17
+# nov) e Andrea ha scelto «Solo moderatori, poi tutti». Il secondo
+# interruttore e' LINGUA_INGLESE_SOLO_ADMIN, accesa di serie come
+# VIA_EURO_SOLO_ADMIN: il dizionario lo carica solo chi `/api/me` dice
+# «inglese» (`inglese_ammesso`), cioe' un moderatore che legge in
+# inglese o l'ha scelto dal Profilo («🌐 Lingua»). Un italiano con
+# Telegram in inglese resta in italiano finche' la seconda leva non si
+# spegne: e' il rischio per cui la scelta e' passata da Andrea.
 try:
     from config import LINGUA_INGLESE
 except ImportError:
-    LINGUA_INGLESE = False
+    LINGUA_INGLESE = True
 LINGUA_INGLESE = LINGUA_INGLESE is True
+try:
+    from config import LINGUA_INGLESE_SOLO_ADMIN
+except ImportError:
+    LINGUA_INGLESE_SOLO_ADMIN = True
+# l'errore di battitura chiude, non apre: solo False la apre a tutti
+LINGUA_INGLESE_SOLO_ADMIN = LINGUA_INGLESE_SOLO_ADMIN is not False
+
+
+def inglese_ammesso(tg_id) -> bool:
+    """Chi puo' avere l'app in inglese: leva accesa e, finche'
+    LINGUA_INGLESE_SOLO_ADMIN, solo i moderatori. Le leve si leggono a
+    ogni chiamata (il pannello le cambia dal vivo)."""
+    g = globals()
+    if g.get("LINGUA_INGLESE") is not True:
+        return False
+    return g.get("LINGUA_INGLESE_SOLO_ADMIN") is False or e_admin(tg_id)
 # la lista CHIUSA dei dizionari (regola ferrea 3: il nome arriva dal
 # client); oggi uno solo
 LINGUE_FILE = ("en",)
@@ -53897,14 +53922,23 @@ def _leve_stato():
             # di serie, nessun segreto; il server serve solo il dizionario
             _leva("App in inglese (dizionario lingua/en.js)",
                   "LINGUA_INGLESE", LINGUA_INGLESE,
-                  acceso="chi ha Telegram o il browser in una lingua che "
-                         "non è l'italiano legge in inglese le parti già "
-                         "tradotte (tappa 1: vetrina, scheda, carrello, "
-                         "cassa, pagamento); le altre restano in italiano. "
-                         "Si forza con ?lingua=en o ?lingua=it",
+                  acceso="l'app è tradotta tutta (gli avvisi del bot "
+                         "no): chi ha Telegram o il browser in un'altra "
+                         "lingua, o sceglie English da «🌐 Lingua» nel "
+                         "Profilo, la legge in inglese (finché c'è la leva "
+                         "qui sotto, solo i moderatori)",
                   spento="il dizionario risponde 404 e l'app parla "
                          "italiano a tutti, qualunque sia la lingua di "
                          "Telegram"),
+            # (16 dic 2026, inglese-in-pari) il secondo interruttore:
+            # Andrea, «Solo moderatori, poi tutti»
+            _leva("Inglese solo ai moderatori",
+                  "LINGUA_INGLESE_SOLO_ADMIN", LINGUA_INGLESE_SOLO_ADMIN,
+                  acceso="l'inglese lo vedono solo i moderatori (Telegram "
+                         "in inglese o «🌐 Lingua» nel Profilo); tutti gli "
+                         "altri leggono in italiano",
+                  spento="l'inglese lo vede chi ha Telegram in un'altra "
+                         "lingua, e chiunque lo sceglie dal Profilo"),
         ]},
         {"gruppo": "🫙 Avvisi del barattolo", "voci": [
             # GLI AVVISI SUI PREFERITI (17 nov 2026, cantiere
@@ -76127,6 +76161,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["foto_doppia"] = _foto_doppia
     profilo["foto_doppia_premio_max"] = globals().get("FOTO_DOPPIA_PREMIO_MAX", 3)
     profilo["admin"] = e_admin(user["id"])
+    # L'INGLESE (16 dic 2026, inglese-in-pari): chi puo' caricare il
+    # dizionario; la pagina se lo ricorda per la prossima apertura
+    profilo["inglese"] = inglese_ammesso(user["id"])
     # LE PERSONE BLOCCATE (11 dic 2026, blocco-p2p): i tasti solo a leva accesa
     profilo["p2p_blocco"] = globals().get("P2P_BLOCCO_ATTIVO") is True
     # L'INDIRIZZO PER IL P2P (10 dic 2026): il campo c'e' solo a leva

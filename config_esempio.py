@@ -1666,13 +1666,20 @@ NOSTRCONNECT_APRI_APP = True
 # gia' tradotte — vetrina, scheda dell'annuncio, carrello, cassa, foglio
 # del pagamento, «Il pagamento protetto» — e in italiano il resto, finche'
 # le tappe dopo non lo traducono. Il server non traduce niente: serve il
-# dizionario `lingua/en.js`, che la pagina chiede da sola. SPENTA di
+# dizionario `lingua/en.js`, che la pagina chiede da sola. Era SPENTA di
 # serie (Andrea, 17 nov 2026: in produzione arriva spenta); a True il
 # dizionario si serve e l'app parla inglese a chi ha Telegram o il
 # browser in un'altra lingua. Sul collaudo sta accesa. Per provare
 # l'inglese con Telegram in italiano: ?lingua=en nell'indirizzo (si
 # ricorda; ?lingua=it per tornare).
-LINGUA_INGLESE = False
+# (16 dic 2026, cantiere inglese-in-pari) ACCESA di serie: l'app e'
+# rimessa in pari, tutta tradotta (gli avvisi del bot no), e Andrea ha
+# scelto «Solo moderatori, poi tutti»: finche' LINGUA_INGLESE_SOLO_ADMIN
+# resta True il dizionario lo carica solo un moderatore (Telegram in
+# inglese, o «🌐 Lingua» → English nel Profilo); a False lo vede chi ha
+# Telegram in un'altra lingua e chiunque lo sceglie dal Profilo.
+LINGUA_INGLESE = True
+LINGUA_INGLESE_SOLO_ADMIN = True
 # GLI AVVISI DEL MERCATINO (9 ott 2026): chi lo chiede dal cassetto Avvisi
 # del Profilo riceve un messaggio quando nel mercatino compaiono annunci
 # nuovi — TUTTI i nuovi, con un filtro facoltativo di categorie e prezzo

@@ -25,7 +25,7 @@ Dove si trova:
 <!-- pezzo libro-002 | libro | sempre -->
 ## Libro · Cos'è Barattolo (2/3)
 
-Barattolo in inglese (pronto dal 17 novembre 2026, ma vale solo se nelle REGOLAZIONI del pannello «App in inglese (dizionario lingua/en.js)» è accesa; spenta, l'app parla italiano a tutti, qualunque sia la lingua di Telegram, e anche ?lingua=en non cambia niente): se il Telegram o il browser di chi apre Barattolo non è in italiano, tutta l'app compare in inglese da sola — vetrina, schede, acquisto, Ordini, scambio P2P, Vendi, Profilo, aste, raccolte, avvisi e assistenza — coi prezzi scritti all'inglese («1,234.50 €»). Restano in italiano, per ora, i messaggi del bot di Telegram e gli avvisi di errore del server; l'interruttore della lingua nel Profilo arriva in una tappa successiva. Per vedere l'inglese da un telefono italiano si apre barattolo.store/?lingua=en, e ?lingua=it riporta all'italiano; la scelta resta su quel dispositivo. Se qualcuno scrive a Tappo in inglese, Tappo risponde in inglese.
+Barattolo in inglese (pronto dal 17 novembre 2026, tradotta TUTTA l'app il 16 dicembre 2026; vale solo se nelle REGOLAZIONI del pannello «App in inglese (dizionario lingua/en.js)» è accesa: spenta, l'app parla italiano a tutti, qualunque sia la lingua di Telegram). Per ora l'inglese è dei soli moderatori: finché nel pannello è accesa «Inglese solo ai moderatori», chi non è moderatore legge sempre in italiano, anche con Telegram in inglese e anche con ?lingua=en; quando Andrea la spegne, l'inglese arriva a tutti. Chi lo può avere lo vede da solo se il Telegram o il browser non è in italiano — vetrina, schede, acquisto, Ordini, scambio P2P, Vendi, Profilo, aste, raccolte, avvisi e assistenza — coi prezzi scritti all'inglese («1,234.50 €»), e lo cambia dal Profilo, cassetto «🌐 Lingua»: 🇮🇹 Italiano o 🇬🇧 English, e l'app si ricarica nella lingua scelta (la scelta resta su quel dispositivo; ?lingua=en e ?lingua=it nell'indirizzo fanno lo stesso). I nomi inventati da Barattolo restano uguali anche in inglese (Barattolo, $₿aratto, Barattozon, ₿rum ₿rum, Li₿rattolo, Prestolo, B&Barattolo, Gift₿ox, Tappo); le parole comuni si traducono (il Salvadanaio è «Piggy bank», «In palio» è «Up for grabs»). Restano in italiano, per ora, i messaggi del bot di Telegram e gli avvisi di errore del server. Se qualcuno scrive a Tappo in inglese, Tappo risponde in inglese.
 
 Le chiavi degli scambi P2P (dal 19 novembre 2026, di nuovo come prima del 17): le ricava il tuo account, uguali ovunque entri con lui — Mini App, sito, app, Telegram Desktop. Uno scambio preso dal sito si porta avanti dalla Mini App e viceversa, senza incollare niente. Le 12 parole del wallet on-chain servono SOLO all'on-chain. Dal 17 al 19 novembre le chiavi nascevano dalle 12 parole: chi ha preso uno scambio in quei giorni lo finisce dal dispositivo dove l'ha preso (resta lì «in pensione» solo per finirlo). Chi entra con Nostr ritrova il profilo entrando con la stessa chiave Nostr. Se lo scambio dice «Le chiavi di questo scambio non sono in questo browser», è di un altro profilo: si finisce da dove è stato preso, o si scrive a @ilbarattolobot se quella memoria è persa.
 
@@ -1890,6 +1890,9 @@ Auto
 🌙 Scuro
  Quanto grande si legge Barattolo. La scelta ti segue su
  ogni dispositivo.
+🌐Lingua▾
+🇮🇹 Italiano
+🇬🇧 English
 🆔Nostr e identità▾
 🔐I tuoi dati›
 💻Sessioni attiveDove è aperto il tuo account.›

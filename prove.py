@@ -64325,6 +64325,7 @@ LEVE_NEL_LIBRO = {
     "AVVISO_DM_NOSTR": "Gli avvisi possono arrivarti anche su Nostr",
     "ACCOUNT_CANCELLABILE": "Cancellare l'account",
     "LINGUA_INGLESE": "Barattolo in inglese",
+    "LINGUA_INGLESE_SOLO_ADMIN": "«Inglese solo ai moderatori»",
     "ASSISTENZA_ATTIVA": "«💬 Assistenza»",
     "GIOCO_TAPPO_ATTIVO": "La Caccia a Tappo è il gioco di Barattolo",
     "STRADINA_ATTIVA": "Rotta per la Luna (pronta dal 17 novembre 2026",
@@ -134936,7 +134937,8 @@ def prove_profilo_elegante():
         # «Impostazioni», con dentro anche l'export dei dati
         # (20 nov 2026, audit giro 4) le sessioni attive, dopo «I tuoi dati»
         # (11 dic 2026, blocco-p2p) «🚫 Persone bloccate», subito dopo gli Avvisi
-        "grpImpostazioni": ["accAvvisi", "accBloccati", "accAspetto", "accIdentita", "vocPrivacy",
+        # (16 dic 2026, inglese-in-pari) «🌐 Lingua», subito dopo l'Aspetto
+        "grpImpostazioni": ["accAvvisi", "accBloccati", "accAspetto", "accLingua", "accIdentita", "vocPrivacy",
                             "vocSessioni", "vocEsporta", "accTor", "vocCancella"],
         # (16 nov 2026, Andrea: «un menu a parte») Tappo e l'assistenza in
         # app, che prima stava in «Privacy» con «I tuoi dati»; dal 17 nov
@@ -226987,9 +226989,12 @@ def prove_lingua_inglese():
     prova("inglese: LINGUA_VER e' l'inizio dello sha256 di lingua/en.js",
           _hl.sha256(grezzo).hexdigest()[:10], ver and ver.group(1))
     prova("inglese: la pagina chiede il dizionario con quella versione, "
-          "solo a chi legge in inglese", (True, True, True),
+          "solo a chi legge in inglese ed e' ammesso (16 dic: /api/me "
+          "«inglese», ricordato in barattolo_inglese)", (True, True, True),
           ("s.src = '/lingua/en.js?v=' + LINGUA_VER;" in mini,
-           "if (linguaApp() === 'en') {" in mini,
+           "if (linguaApp() === 'en' && ingleseConcesso()) caricaInglese();" in mini
+           and "if (myInglese && linguaApp() === 'en') caricaInglese();" in mini
+           and "return localStorage.getItem('barattolo_inglese') === '1';" in mini,
            "\nlingua/en.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()))
 
     # --- 2. il dizionario ---
@@ -227140,6 +227145,42 @@ console.log(JSON.stringify(out));
         prova("inglese: le date in inglese, le altre lingue non si toccano",
               ("14 Nov", "1.234,5"), (o.get("data"), o.get("altre")))
 
+    # --- 5. le frasi nuove senza inglese (16 dic 2026, inglese-in-pari) ---
+    # La guardia 3 guarda una direzione sola (una chiave sparita dalla
+    # pagina); questa guarda l'altra: una FRASE della pagina che il
+    # dizionario non sa. Dal 17 nov al 16 dic ne erano nate ~2.800 senza
+    # che nessuno se ne accorgesse. Il lettore e' lingua/attrezzi/
+    # frasi_senza_inglese.js (acorn + il traduttore vero della pagina);
+    # le frasi che restano italiane apposta (il diario del P2P, i dati
+    # finti della vetrina di prova) stanno in lingua/restano-italiane.txt.
+    import shutil as _sh5, subprocess as _sp5
+    if not _sh5.which("node"):
+        salta("le frasi nuove senza inglese", "node non c'e'")
+    else:
+        r5 = _sp5.run(["node", os.path.join("lingua", "attrezzi", "frasi_senza_inglese.js"),
+                       "miniapp.html", os.path.join("lingua", "en.js")],
+                      capture_output=True, text=True, encoding="utf-8", timeout=120)
+        try:
+            esito5 = json.loads(r5.stdout.strip().splitlines()[-1])
+        except Exception:
+            print(r5.stderr[-800:])
+            esito5 = {}
+        restano = [r for r in open(os.path.join("lingua", "restano-italiane.txt"),
+                                   encoding="utf-8").read().split("\n")
+                   if r and not r.startswith("#")]
+        mancano5 = [m["t"] for m in esito5.get("mancano", [])]
+        prova("inglese: il lettore delle frasi legge tutta la pagina "
+              "(almeno diecimila frasi italiane, nessun blocco illeggibile)",
+              (True, 0), (esito5.get("candidate", 0) >= 10000, esito5.get("errori", "niente esito")))
+        prova("inglese: ogni frase italiana nuova della pagina ha il suo "
+              "inglese in lingua/en.js (o, se l'utente non la legge mai, una "
+              "riga in lingua/restano-italiane.txt)", [],
+              sorted({m["t"] + "  (riga " + str(m["riga"]) + ")"
+                      for m in esito5.get("mancano", []) if m["t"] not in set(restano)}))
+        prova("inglese: lingua/restano-italiane.txt non tiene righe che "
+              "la pagina non ha piu' (o che il dizionario ora sa)", [],
+              [r for r in restano if r not in set(mancano5)])
+
     # --- il contorno ---
     prova("inglese: la rotta /lingua/{codice}.js con la lista chiusa e la "
           "leva, e nessun mount", (True, True, True, True),
@@ -227148,14 +227189,30 @@ console.log(JSON.stringify(out));
            "if codice not in LINGUE_FILE or not LINGUA_INGLESE:" in src,
            'FileResponse(f"lingua/{codice}.js"' in src))
     # SPENTA di serie dal 17 nov 2026 sera (Andrea: «L'inglese della prima
-    # parte lascialo spento»): in produzione arriva spenta, si accende dal
-    # config; sul collaudo sta accesa
-    prova("inglese: la leva LINGUA_INGLESE nasce SPENTA, solo True accende, "
-          "e sta nel pannello e nel config d'esempio", (True, True, True),
+    # parte lascialo spento»); ACCESA dal 16 dic 2026 (inglese-in-pari),
+    # ma SOLO AI MODERATORI (Andrea: «Solo moderatori, poi tutti»)
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("inglese: la leva LINGUA_INGLESE nasce ACCESA, solo True accende; "
+          "LINGUA_INGLESE_SOLO_ADMIN nasce accesa e solo False la apre a "
+          "tutti; tutte e due nel pannello e nel config d'esempio",
+          (True, True, True, True, True),
           ("    from config import LINGUA_INGLESE\nexcept ImportError:\n"
-           "    LINGUA_INGLESE = False\nLINGUA_INGLESE = LINGUA_INGLESE is True" in src,
-           '"LINGUA_INGLESE", LINGUA_INGLESE,' in src,
-           "\nLINGUA_INGLESE = False\n" in open("config_esempio.py", encoding="utf-8").read()))
+           "    LINGUA_INGLESE = True\nLINGUA_INGLESE = LINGUA_INGLESE is True" in src,
+           "    LINGUA_INGLESE_SOLO_ADMIN = True\n" in src
+           and "LINGUA_INGLESE_SOLO_ADMIN = LINGUA_INGLESE_SOLO_ADMIN is not False" in src,
+           '"LINGUA_INGLESE", LINGUA_INGLESE,' in src
+           and '"LINGUA_INGLESE_SOLO_ADMIN", LINGUA_INGLESE_SOLO_ADMIN,' in src,
+           "\nLINGUA_INGLESE = True\nLINGUA_INGLESE_SOLO_ADMIN = True\n" in esempio,
+           'profilo["inglese"] = inglese_ammesso(user["id"])' in src
+           and 'return g.get("LINGUA_INGLESE_SOLO_ADMIN") is False or e_admin(tg_id)' in src))
+    prova("inglese: «🌐 Lingua» nel Profilo — cassetto nascosto finche' "
+          "/api/me non dice «inglese», la scelta va in barattolo_lingua, "
+          "toglie ?lingua= e ricarica", (True, True, True),
+          ('<div class="acc" id="accLingua" style="display:none">' in mini
+           and "acc.style.display = myInglese ? '' : 'none';" in mini,
+           "try { localStorage.setItem('barattolo_lingua', l); } catch(e){}" in mini
+           and "u.searchParams.delete('lingua');" in mini,
+           "if (u.href === location.href) location.reload(); else location.replace(u.href);" in mini))
     prova("inglese: il traduttore guarda il DOM (osservatore sulla radice, "
           "testi e attributi) e linguaSwap legge la lingua dell'app",
           (True, True, True),

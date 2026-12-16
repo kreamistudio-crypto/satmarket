@@ -8,6 +8,8 @@ risponde il SERVER VERO (fastapi c'e' solo nei collaudi): la rotta
 cinture, rifiuta un nome fuori lista, e a leva LINGUA_INGLESE spenta
 risponde 404 anche per l'inglese; la pagina porta il caricatore con la
 versione del file servito, e per chi legge in italiano non cambia niente.
+(16 dic 2026, inglese-in-pari) `/api/me` dice «inglese» solo ai
+moderatori finche' LINGUA_INGLESE_SOLO_ADMIN e' accesa, a tutti dopo.
 
 NON TOCCA NIENTE DI VERO: il `config` finto lo installa `avvio()` del
 banco, PRIMA dell'import di server. Nessuna rete.
@@ -33,8 +35,9 @@ def main():
 
     c = TestClient(banco.SRV.app)
 
-    # la leva nasce SPENTA (17 nov 2026 sera, scelta di Andrea): qui si
-    # accende, come sul collaudo; la sezione «la leva spenta» la rispegne
+    # la leva nasce ACCESA dal 16 dic 2026 (era spenta dal 17 nov sera):
+    # qui si riaccende comunque, per non dipendere dal config finto; la
+    # sezione «la leva spenta» la rispegne
     banco.SRV.LINGUA_INGLESE = True
     print("\n[la rotta del dizionario]")
     r = c.get("/lingua/en.js")
@@ -62,12 +65,34 @@ def main():
     prova("la pagina porta la versione del dizionario", True, bool(m))
     prova("...uguale all'inizio dello sha256 del file servito",
           hashlib.sha256(r.content).hexdigest()[:10], m and m.group(1))
-    prova("...e lo chiede solo a chi legge in inglese", True,
-          "if (linguaApp() === 'en') {" in g.text
+    prova("...e lo chiede solo a chi legge in inglese ed e' ammesso", True,
+          "if (linguaApp() === 'en' && ingleseConcesso()) caricaInglese();" in g.text
           and "s.src = '/lingua/en.js?v=' + LINGUA_VER;" in g.text)
     prova("la pagina resta <html lang=\"it\">: l'inglese lo mette il "
           "traduttore quando il dizionario arriva", True,
           '<html lang="it">' in g.text)
+
+    print("\n[chi lo vede: solo i moderatori, poi tutti]")
+
+    def inglese(tg, nome):
+        return c.get("/api/me", headers={"X-Tg-Init-Data": f"collaudo:{tg}:{nome}"}).json().get("inglese")
+
+    prova("di serie l'inglese e' dei soli moderatori: si' all'admin, no a "
+          "chi compra", (True, True, False),
+          (banco.SRV.LINGUA_INGLESE_SOLO_ADMIN, inglese(999, "Admin"),
+           inglese(111, "Compratore")))
+    banco.SRV.LINGUA_INGLESE_SOLO_ADMIN = False
+    try:
+        prova("a LINGUA_INGLESE_SOLO_ADMIN spenta lo ha anche chi compra",
+              (True, True), (inglese(111, "Compratore"), inglese(999, "Admin")))
+    finally:
+        banco.SRV.LINGUA_INGLESE_SOLO_ADMIN = True
+    banco.SRV.LINGUA_INGLESE = False
+    try:
+        prova("a LINGUA_INGLESE spenta non lo ha nessuno, moderatori compresi",
+              (False, False), (inglese(999, "Admin"), inglese(111, "Compratore")))
+    finally:
+        banco.SRV.LINGUA_INGLESE = True
 
     print("\n[la leva spenta]")
     banco.SRV.LINGUA_INGLESE = False

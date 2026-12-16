@@ -19601,7 +19601,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'd1b0694026';
+const LINGUA_VER = 'e4a5e66f4a';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -19616,11 +19616,25 @@ function linguaApp(){
     return italiano(tw.initDataUnsafe && tw.initDataUnsafe.user && tw.initDataUnsafe.user.language_code) ? 'it' : 'en';
   return italiano(navigator.language) ? 'it' : 'en';
 }
-if (linguaApp() === 'en') {
+/* SOLO A CHI E' AMMESSO (16 dic 2026, cantiere inglese-in-pari, Andrea:
+   «Solo moderatori, poi tutti»). Il dizionario si chiede solo se l'ultima
+   risposta di /api/me ha detto «inglese» (`barattolo_inglese`, la scrive
+   la pagina a ogni apertura): finche' la leva LINGUA_INGLESE_SOLO_ADMIN e'
+   accesa vuol dire un moderatore, poi chiunque sia entrato. Un italiano
+   con Telegram in inglese, che non e' ammesso, resta in italiano; la
+   prima volta di chi e' ammesso il dizionario arriva dopo /api/me
+   (`caricaInglese` da li'), e dalla volta dopo subito, da qui. */
+function ingleseConcesso(){
+  try { return localStorage.getItem('barattolo_inglese') === '1'; } catch(e){ return false; }
+}
+function caricaInglese(){
+  if (caricaInglese.fatto) return;
+  caricaInglese.fatto = true;
   const s = document.createElement('script');
   s.src = '/lingua/en.js?v=' + LINGUA_VER;
   document.head.appendChild(s);
 }
+if (linguaApp() === 'en' && ingleseConcesso()) caricaInglese();
 </script>
 </head>
 <body>
@@ -23042,6 +23056,17 @@ document.getElementById('cartello')?.remove();</script>
           <div id="filaP2PRiga"></div>
         </div>
       </div>
+      <!-- 🌐 LINGUA (16 dic 2026, cantiere inglese-in-pari): solo a chi
+           /api/me dice «inglese» (vestiLingua); la scelta ricarica l'app -->
+      <div class="acc" id="accLingua" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accLingua')"><span class="em">🌐</span>Lingua<span class="fr">▾</span></button>
+        <div class="acc-b">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="tema-pill" id="linguaIt" onclick="scegliLingua('it')">🇮🇹 Italiano</button>
+            <button class="tema-pill" id="linguaEn" onclick="scegliLingua('en')">🇬🇧 English</button>
+          </div>
+        </div>
+      </div>
       <div class="acc" id="accIdentita">
         <button class="acc-h" onclick="toggleAcc('accIdentita')"><span class="em">🆔</span>Nostr e identità<span class="fr">▾</span></button>
         <div class="acc-b">
@@ -26392,6 +26417,7 @@ let myOnchain = false;
 let myCarrelloOnchain = false;  // il carrello di un negozio anche on-chain (9 dic 2026, carrello-onchain), da /api/me
 let myBitpost = false;      // le gift card di Bitpost (20 nov 2026)
 let myBrum = false;         // ₿rum ₿rum, le spedizioni a tappe (13 dic 2026)
+let myInglese = false;      // l'app in inglese per me (16 dic 2026, inglese-in-pari)
 let myBrumPorta = false;    // ...e la porta del driver, anche per chi ha solo un pacco in corso (14 dic)
 /* (20 nov 2026) chi vede la casella «🔑 Abbonamento al mio canale» */
 let myAbboCanale = false;
@@ -41839,6 +41865,28 @@ function applicaNatale(acceso){
     });
     testa.prepend(n);
   }
+}
+/* «🌐 LINGUA» NEL PROFILO (16 dic 2026, cantiere inglese-in-pari): il
+   cassetto c'e' solo a chi l'inglese e' concesso (myInglese, da /api/me).
+   La scelta si scrive dove la legge linguaApp (`barattolo_lingua`) e
+   l'app si ricarica: il dizionario si carica (o no) all'avvio, e un
+   ?lingua= rimasto nell'indirizzo vincerebbe sulla scelta, quindi via. */
+function vestiLingua(){
+  const acc = el('accLingua');
+  if (!acc) return;
+  acc.style.display = myInglese ? '' : 'none';
+  const l = linguaApp();
+  el('linguaIt').classList.toggle('active', l === 'it');
+  el('linguaEn').classList.toggle('active', l === 'en');
+}
+function scegliLingua(l){
+  if (l !== 'it' && l !== 'en') return;
+  if (l === linguaApp()) return;
+  haptic();
+  try { localStorage.setItem('barattolo_lingua', l); } catch(e){}
+  const u = new URL(location.href);
+  u.searchParams.delete('lingua');
+  if (u.href === location.href) location.reload(); else location.replace(u.href);
 }
 function setTema(v){
   if (v !== temaScelto) haptic();
@@ -156140,6 +156188,15 @@ async function avvia(){
     if (!r.ok || !me.tg_id) coloriVeriCollaudo(false);
     if (!r.ok || !me.tg_id) throw ANONIMO;
     myTgId = me.tg_id; myLnAddress = me.ln_address || ''; isAdmin = !!me.admin;
+    /* L'INGLESE (16 dic 2026, inglese-in-pari): il server dice se posso
+       averlo; la pagina se lo ricorda per caricarlo subito la volta dopo */
+    myInglese = me.inglese === true;
+    try {
+      if (myInglese) localStorage.setItem('barattolo_inglese', '1');
+      else localStorage.removeItem('barattolo_inglese');
+    } catch(e){}
+    if (myInglese && linguaApp() === 'en') caricaInglese();
+    vestiLingua();
     p2pIndirizzoSeparato = me.p2p_indirizzo_separato === true;
     myLnAddressP2P = p2pIndirizzoSeparato ? String(me.ln_address_p2p || '') : '';
     myNodoPubblico = String(me.nodo_pubblico || '');
