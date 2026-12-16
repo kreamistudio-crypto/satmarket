@@ -261437,7 +261437,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -263269,6 +263269,38 @@ def prove_sezioni_solo_moderatori():
           ["el('sheetBg')?.classList.contains('open')" in _ini and "!el('sezPagina').contains(e.target)" in _ini,
            "i < 2 || i === SZ_BB_FOTO.length - 1 ?" in mini_sw,
            "clearTimeout(nuova._riordino);" in _fn_js(mini_sw, "function giraPaesaggio(verso){")])
+
+
+def prove_quaderno_e_targa():
+    """LE CARD DI LIBRI E MOTORI SU TELEFONO (16 dic 2026, Andrea con due
+    screenshot: «la riga rossa passa sopra il titolo», «la targa del luogo e
+    il prezzo si sovrappongono»). Sentinelle sul CSS: il margine rosso della
+    scheda e' verticale fra copertina e testo, le righe blu partono dal bordo
+    e ogni riga di testo e' alta 24px come il quaderno; la targa sta in alto
+    e il prezzo ha la larghezza della foto."""
+    print("\n[libri e motori: il margine rosso fuori dal titolo, la targa lontana dal prezzo]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    def regola(sel):
+        i = mini.find("\n  " + sel + "{")
+        return mini[i:mini.find("}", i)] if i >= 0 else ""
+    margine = regola(".sz-scheda::before")
+    prova("...il margine rosso e' verticale, fra copertina e testo (mai di traverso sul titolo)",
+          (True, True, False),
+          ("top:0;bottom:0;left:106px;width:1.5px" in margine, "rgba(200,60,60" in margine,
+           "height:1.5px" in margine))
+    prova("...le righe blu partono dal bordo di 14 px, ogni 24",
+          True, "transparent 0 23px,rgba(70,110,170,.18) 23px 24px);background-position:0 14px"
+          in regola(".sz-scheda"))
+    prova("...titolo, stato e prezzo alti 24px e senza margini, sulle righe",
+          [True, True, True, False],
+          ["17px/24px Georgia" in regola(".sz-scheda .t") and "margin:0" in regola(".sz-scheda .t"),
+           "12px/24px" in regola(".sz-scheda .st"), "21px/24px" in regola(".sz-scheda .pz"),
+           any("margin-top" in regola(r) for r in (".sz-scheda .st", ".sz-scheda .pz"))])
+    targa, prezzo = regola(".sz-auto .targa"), regola(".sz-auto .prezzo")
+    prova("...la targa in alto, il prezzo in basso su tutta la foto",
+          (True, False, True, True),
+          ("left:12px;top:12px" in targa, "bottom:" in targa,
+           "left:12px;right:12px;bottom:10px" in prezzo, "text-align:right" in prezzo))
 
 
 def prove_tutorial_sezioni():
@@ -266467,7 +266499,7 @@ def main():
     prove_bz_passi_garanzia,
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
-    prove_tutorial_sezioni, prove_sezioni_solo_moderatori,
+    prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,

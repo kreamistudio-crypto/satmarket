@@ -102988,3 +102988,23 @@ domanda: prima ~2,5 s, ora ~0,5 s (60 ms: 1,4 s → 0,4 s); in locale senza
 rete il parallelo non guadagna (le domande si contendono il database).
 La rotta delle leve: 0,64 s → 0,03 s a caldo. NON PROVATO dal vivo sul
 telefono e in produzione.
+
+## Libri e motori su telefono: il margine rosso fuori dal titolo, la targa lontana dal prezzo (16 dic 2026)
+Due screenshot di Andrea dal telefono. LIBRI («Appena arrivati»): la scheda a quaderno aveva il
+margine rosso di traverso a 40 px dall'alto e le righe blu ogni 24 px da 44: il titolo (17px/1.15)
+non stava sulle righe e il rosso gli passava in mezzo. Ora il margine rosso è VERTICALE, come nei
+quaderni veri, fra la copertina e il testo (`left:106px`: 14 di bordo + 86 di copertina + metà dei
+12 di spazio), e le righe blu partono dal bordo di 14 px: titolo, stato, luogo e prezzo hanno tutti
+l'altezza di riga 24px e nessun margine, così ogni riga di testo appoggia su una riga del
+quaderno. Scartato tenere il rosso orizzontale spostandolo sopra il titolo: con un titolo di una
+o due righe si finiva sempre a tagliare qualcosa, o ad allungare la scheda. MOTORI: la targa del
+luogo stava in basso a sinistra e un prezzo lungo («≈ 15 740 404 sats») ci passava sopra; ora la
+targa sta in alto a sinistra e il prezzo in basso ha tutta la larghezza della foto (`left/right
+12px`, allineato a destra, va a capo se non ci sta). Solo CSS, nessun testo nuovo. La terza
+segnalazione dello stesso giro (lo yoga doppio in «Tutti gli annunci» della ₿ottega) NON è un
+difetto della pagina: sono due annunci veri dello stesso negozio, #448 (24 set) e #3476 (5 dic),
+stesso titolo e prezzo; la lista li mostra giusti. PROVATO: Chromium a 360 px con le regole vere
+del miniapp, prima e dopo (riga rossa sul titolo e targa sotto il prezzo riprodotte, poi sparite);
+`prove_quaderno_e_targa` (sentinelle sul CSS) con controprova (targa in basso e rosso di traverso:
+2 rosse). Da guardare: Georgia vera sull'iPhone (qui il ripiego serif; l'allineamento regge perché
+l'altezza di riga è fissa).
