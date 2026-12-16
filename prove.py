@@ -238460,12 +238460,12 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           # (8 dic 2026, «un cassetto solo») il logo e' passato al gruppo
           # nero di $₿aratto: qui la riga con l'icona e la frase approvata
           and ('<span class="em">🏷</span><span class="tit2"><span>Offri la commissione '
-               '<span class="conta" id="sbarattoConta"></span></span><small>La paghi tu al posto '
-               'di chi compra in euro: vendi prima.</small></span>') in mini
+               '<span class="conta" id="sbarattoConta"></span></span><small>La sconti tu a chi '
+               'compra in euro: vendi prima.</small></span>') in mini
           and "Sbaratto gratis <span class=\"conta\"" not in mini
           # (10 dic 2026) il testo A: chi paga cosa, con l'esempio da 100 €
           and "Se chi compra paga in euro con Sbaratto" not in rs
-          and "Puoi pagarla tu." in rs
+          and "Puoi scontarla tu." in rs
           and "<b>Spento</b>: chi compra paga 103 €, tu incassi 100 €." in rs
           and "<b>Acceso</b>: chi compra paga 100 €, tu incassi 97 € (in sats)." in rs
           # (16 dic 2026, Andrea: «non è che lo paga lui, glielo sconta»)
