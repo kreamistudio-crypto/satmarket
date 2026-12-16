@@ -184,3 +184,5 @@ si dice connesso ma non risponde: lo richiudo
 --da:{};--a:{};--tinta:{}
 # il nome della lingua nel cassetto «🌐 Lingua» resta nella sua lingua
 🇮🇹 Italiano
+# la modalità del codice QR (qrcode-generator): codice, non testo
+Byte

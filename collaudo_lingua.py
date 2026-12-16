@@ -94,6 +94,88 @@ def main():
     finally:
         banco.SRV.LINGUA_INGLESE = True
 
+    print("\n[il bot nella sua lingua (16 dic 2026, inglese-bot)]")
+    import asyncio
+    import contextlib
+    import io
+    import json as _json
+    srv = banco.SRV
+
+    def lingua_salvata(tg, nome, l):
+        return c.post("/api/me/lingua", json={"lingua": l},
+                      headers={"X-Tg-Init-Data": f"collaudo:{tg}:{nome}"})
+
+    def me(tg, nome):
+        return c.get("/api/me", headers={"X-Tg-Init-Data": f"collaudo:{tg}:{nome}"}).json()
+
+    def bot(dati, metodo="sendMessage"):
+        """Quel che bot_api manderebbe a Telegram (in collaudo lo stampa)."""
+        fuori = io.StringIO()
+        with contextlib.redirect_stdout(fuori):
+            asyncio.run(srv.bot_api(metodo, dati))
+        riga = [r for r in fuori.getvalue().splitlines() if "[telegram simulato]" in r][-1]
+        return _json.loads(riga.split(f"{metodo} ", 1)[1])
+
+    tasti = {"inline_keyboard": [[{"text": "💬 Apri la conversazione", "url": "https://t.me/x"}]]}
+    prova("la pagina salva la lingua: 'en' e 'it' passano, un nome fuori "
+          "lista e' un 400", (200, 200, 400),
+          (lingua_salvata(999, "Admin", "en").status_code,
+           lingua_salvata(111, "Compratore", "it").status_code,
+           lingua_salvata(999, "Admin", "../config").status_code))
+    prova("...e /api/me la dice", ("en", "it"),
+          (me(999, "Admin").get("lingua"), me(111, "Compratore").get("lingua")))
+    a = bot({"chat_id": 999, "text": "🫙 <b>Ciao, benvenuto nel Barattolo!</b>\n\nOrdine non trovato",
+             "parse_mode": "HTML", "reply_markup": tasti})
+    prova("il bot scrive all'admin (lingua 'en', inglese concesso) in "
+          "inglese: testo, tag e tasti; l'indirizzo del tasto non cambia",
+          ("🫙 <b>Hi, welcome to Barattolo!</b>\n\nOrder not found", "💬 Open the conversation", "https://t.me/x"),
+          (a["text"], a["reply_markup"]["inline_keyboard"][0][0]["text"],
+           a["reply_markup"]["inline_keyboard"][0][0]["url"]))
+    lingua_salvata(111, "Compratore", "en")
+    prova("chi compra ha scelto 'en' ma l'inglese e' solo dei moderatori: "
+          "il bot gli scrive in italiano", "Ordine non trovato",
+          bot({"chat_id": 111, "text": "Ordine non trovato"})["text"])
+    srv.LINGUA_INGLESE_SOLO_ADMIN = False
+    try:
+        prova("...aperto a tutti, in inglese anche a lui", "Order not found",
+              bot({"chat_id": 111, "text": "Ordine non trovato"})["text"])
+        prova("i gruppi e i canali restano in italiano", "Ordine non trovato",
+              bot({"chat_id": -1001234567, "text": "Ordine non trovato"})["text"])
+        testo, bottone = srv.in_lingua(111, "Hai ricevuto un'offerta!", ("💬 Apri la conversazione", "https://t.me/y"))
+        prova("notifica traduce testo e tasto con in_lingua (una sola volta, per "
+              "tutte le strade)", ("You received an offer!", ("💬 Open the conversation", "https://t.me/y")),
+              (testo, bottone))
+        lingua_salvata(111, "Compratore", "it")
+        prova("chi torna all'italiano riceve in italiano", "Ordine non trovato",
+              bot({"chat_id": 111, "text": "Ordine non trovato"})["text"])
+    finally:
+        srv.LINGUA_INGLESE_SOLO_ADMIN = True
+    srv.LINGUA_INGLESE = False
+    try:
+        prova("a LINGUA_INGLESE spenta il bot e' italiano per tutti, admin compreso",
+              "Ordine non trovato", bot({"chat_id": 999, "text": "Ordine non trovato"})["text"])
+    finally:
+        srv.LINGUA_INGLESE = True
+
+    def scrive_al_bot(tg, codice):
+        fuori = io.StringIO()
+        with contextlib.redirect_stdout(fuori):
+            asyncio.run(srv.gestisci_update({"message": {
+                "text": "/start", "chat": {"type": "private", "id": tg},
+                "from": {"id": tg, "first_name": "Nuovo", "language_code": codice}}}))
+        con = srv.db()
+        try:
+            return con.execute("SELECT lingua FROM utenti WHERE tg_id=?", (tg,)).fetchone()["lingua"]
+        finally:
+            con.close()
+    prova("chi scrive al bot senza aver mai aperto l'app prende la lingua del "
+          "suo Telegram (it… → it, il resto → en)", ("en", "it"),
+          (scrive_al_bot(424242, "en-GB"), scrive_al_bot(424243, "it")))
+    lingua_salvata(999, "Admin", "it")
+    prova("...ma la lingua detta dalla pagina vince: Telegram non la riscrive",
+          "it", scrive_al_bot(999, "en"))
+    lingua_salvata(999, "Admin", "en")
+
     print("\n[la leva spenta]")
     banco.SRV.LINGUA_INGLESE = False
     try:

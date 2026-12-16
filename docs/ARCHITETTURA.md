@@ -39616,6 +39616,27 @@ mai il kind 0 di nessuno: regola ferrea 2).
   una riga dell'elenco che la pagina non ha piu'. Non vede: i testi
   del server (distintivi, livelli, errori, il pannello) e le frasi
   costruite con `.join()`.
+  (16 dic 2026, cantiere inglese-bot) IL SERVER NELLA LINGUA DI CHI
+  LEGGE. `utenti.lingua` ('' / 'it' / 'en') la scrive la pagina
+  (`POST /api/me/lingua`, dopo `/api/me` e dal cassetto) e, se e' vuota,
+  il Telegram di chi scrive al bot (`ricorda_lingua_telegram`).
+  All'uscita due ganci: `bot_api` → `_bot_api_in_lingua` (solo chat
+  private, id > 0: testo, didascalia, etichette dei tasti; gli url mai)
+  e `notifica` → `in_lingua` (fail-open). Si traduce solo se
+  `lingua_di(tg_id)` = 'en', cioe' scelta inglese E `inglese_ammesso`.
+  Il traduttore e' `traduci_en`, gemello di `traduci` della pagina sullo
+  stesso `lingua/en.js` (`prove_bot_inglese` li confronta in node);
+  `traduci_messaggio_en` taglia l'HTML di Telegram fra i tag e riga per
+  riga, `traduci_pezzo_en` stacca l'icona davanti. La guardia:
+  `lingua/attrezzi/frasi_server.py` (ast) raccoglie le frasi di
+  `HTTPException`, delle chiamate che mandano, delle loro funzioni, dei
+  loro aiutanti (due gradini) e delle costanti che ci finiscono dentro;
+  una frase nuova senza inglese e' rossa, salvo
+  `lingua/restano-italiane-server.txt`. Ogni cantiere che scrive al bot
+  o un errore aggiunge l'inglese in `lingua/en.js` (e `LINGUA_VER`).
+  Restano italiani: gruppi e canali, il pannello admin, i fumetti di
+  `answerCallbackQuery`, il foglio che Tappo legge (Tappo risponde da
+  se' nella lingua di chi scrive).
 
 
 - IL PROFILO P2P NASCE DALLE 12 PAROLE (17 nov 2026, cantiere

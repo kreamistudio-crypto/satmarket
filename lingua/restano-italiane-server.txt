@@ -1,0 +1,43 @@
+# LE FRASI DEL SERVER CHE RESTANO ITALIANE (16 dic 2026, cantiere inglese-bot).
+# Una riga per frase, scritta come la stampa lingua/attrezzi/frasi_server.py
+# (con {} al posto del pezzo che cambia). Qui stanno SOLO i testi che il lettore
+# di server.py prende per frasi a una persona ma che nessuno legge in inglese.
+# Una frase che una persona legge va in lingua/en.js, mai qui: prove_bot_inglese
+# e' rossa su ogni frase nuova che non sta in nessuno dei due posti, e su ogni
+# riga di qui che il server non scrive piu'.
+
+# Le righe del foglio che Tappo legge prima di rispondere (NUMERI DI OGGI,
+# FRASI GIA' PROPOSTE): vanno all'AI, che risponde gia' nella lingua di chi
+# scrive; una persona non le legge mai.
+NUMERI DI OGGI (valgono più del libro, se i due non coincidono):
+- Commissione sulle vendite del mercatino: {}
+- Protezione acquisti a carico di chi compra: {}
+- La fattura Lightning del pagamento dura {} minuti; se scade se ne fa un'altra, al cambio del momento.
+- Dopo la consegna chi compra ha {} ore per controllare e confermare. {}
+- Codice o buono digitale: {} ore da quando lo riveli per segnalare che non funziona, {} ore se è stato consegnato e non l'hai ancora aperto; poi i sats vanno a chi vende.
+- Codici e buoni digitali al primo acquisto (chi non ha ancora concluso nessun acquisto): {}
+- Vendere codici e buoni con la consegna digitale: {}
+- Più codici nello stesso ordine (es. 10 buoni), un codice alla volta: {}. Chi vende scrive un codice per riquadro; chi compra apre il primo, lo prova e tocca «Funziona» per vedere il successivo. Ogni codice ha {} ore per una disputa; passate quelle conta come buono, e se il successivo non si apre entro altre {} ore i sats vanno a chi vende. In disputa i codici confermati sono pagati a chi vende, quelli mai aperti tornano a chi compra, e il moderatore decide solo sul codice contestato.
+- Scambio P2P (bitcoin per euro con altre persone): {}.{}
+- P2P in contanti di persona: massimo {} € per scambio.
+- Pagina «Swap» (cambiare i propri sats fra Lightning e on-chain): {}.
+- Swap degli incassi verso bitcoin on-chain: {}.
+- Pagare un ordine in bitcoin on-chain: {}.
+- $₿aratto (alla cassa di un oggetto, pagare in euro o in crypto a chi vende sats nel P2P; il nome vecchio era «Non hai sats?», non usarlo più): {}.
+- Quota fissa a Barattolo negli acquisti on-chain del mercatino (per le spese di rete; la paga chi compra e la vede nel conto prima di pagare, e col rimborso gli torna): {}.
+- PayJoin negli acquisti on-chain del mercatino (link pj=, per i wallet che lo sanno fare): {}.
+- Schede «Mercato» e «Lavoro» in vetrina: {}.
+- Sottocategorie (tocchi una categoria in Esplora e si apre la tendina; nel form Vendi il campo «Sottocategoria»): {}.
+- Assistenza in app (Profilo → Privacy → «💬 Assistenza», la chat con lo staff dentro Barattolo): {}.
+- Ricevere on-chain anche quando ti pagano in Lightning (Profilo → «📥 Come ricevi», e la scelta annuncio per annuncio): {}.
+- Scambi P2P pagati in ETH, Monero (XMR) o USDe: {}.
+- Monete nuove nel P2P (SOL, BNB, LTC, TRX, DOGE, ZEC, USDC, e gli USDT anche su Solana): {}.
+- GRAM (ex Toncoin), XRP e HYPE nel P2P, col memo o il tag obbligatorio: {}.
+- Dash (DASH) nel P2P e in $₿aratto: {}.
+- Pillole «No altcoin» e «No stablecoin» nel Filtro del P2P: {}.
+- P2P su un'altra rete (ordine Lightning e ricevi on-chain, o il contrario, con uno swap): {}.
+- Import in blocco da CSV (Profilo → «📥 Carica tanti annunci insieme»: il modello CSV, una riga per annuncio, fino a 500 per volta, almeno una foto per riga con un link o uno ZIP): disponibile.
+- Collegare un negozio Shopify o WooCommerce (catalogo esterno, nella stessa sezione): {}.
+FRASI GIA' PROPOSTE, DA NON RIPETERE:
+# Un elenco di colonne SQL che il lettore prende per frase.
+da_lat REAL, da_lon REAL, a_lat REAL, a_lon REAL,

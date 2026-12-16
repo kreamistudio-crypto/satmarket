@@ -19614,7 +19614,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e4a5e66f4a';
+const LINGUA_VER = '93e70657bb';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -41903,11 +41903,21 @@ function vestiLingua(){
   el('linguaIt').classList.toggle('active', l === 'it');
   el('linguaEn').classList.toggle('active', l === 'en');
 }
-function scegliLingua(l){
+/* la lingua in cui il server scrive bot e avvisi a questa persona;
+   fail-open: se non arriva, la ridice la pagina alla prossima apertura */
+function salvaLinguaServer(l){
+  if (DEMO) return Promise.resolve();
+  return fetch(`${API_BASE}/me/lingua`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+    body: JSON.stringify({lingua: l})}).catch(() => {});
+}
+async function scegliLingua(l){
   if (l !== 'it' && l !== 'en') return;
   if (l === linguaApp()) return;
   haptic();
   try { localStorage.setItem('barattolo_lingua', l); } catch(e){}
+  await salvaLinguaServer(l);
   const u = new URL(location.href);
   u.searchParams.delete('lingua');
   if (u.href === location.href) location.reload(); else location.replace(u.href);
@@ -156221,6 +156231,9 @@ async function avvia(){
     } catch(e){}
     if (myInglese && linguaApp() === 'en') caricaInglese();
     vestiLingua();
+    /* IL BOT NELLA STESSA LINGUA (16 dic 2026, inglese-bot): il server
+       scrive bot e avvisi nella lingua che gli ha detto la pagina */
+    if ((me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());
     p2pIndirizzoSeparato = me.p2p_indirizzo_separato === true;
     myLnAddressP2P = p2pIndirizzoSeparato ? String(me.ln_address_p2p || '') : '';
     myNodoPubblico = String(me.nodo_pubblico || '');

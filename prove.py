@@ -227227,6 +227227,147 @@ console.log(JSON.stringify(out));
            "collaudo_lingua.py" in compila))
 
 
+def prove_bot_inglese():
+    """IL BOT E GLI AVVISI NELLA LINGUA DI CHI LI RICEVE (16 dic 2026,
+    cantiere inglese-bot, Andrea: «se io seleziono la lingua inglese, li
+    devo ricevere in inglese»). L'app si traduce nel telefono; quel che
+    scrive il server (bot, avvisi di `notifica`, errori) si traduce
+    all'uscita, con lo stesso dizionario `lingua/en.js`.
+    QUATTRO GUARDIE:
+    1. OGNI FRASE DEL BOT HA IL SUO INGLESE: `lingua/attrezzi/frasi_server.py`
+       legge server.py con ast e prova col traduttore vero del server le
+       frasi delle zone sorvegliate (errori, bot, funzioni che mandano e
+       i loro aiutanti; una frase che finisce con un pezzo attaccato
+       dev'essere tradotta anche col pezzo vuoto):
+       una frase nuova senza inglese e' rossa, a meno che stia in
+       `lingua/restano-italiane-server.txt`; e una riga di li' che non
+       serve piu' e' rossa anche lei.
+    2. I GEMELLI: `traduci_en` (Python) e `traduci` (la pagina, in node)
+       danno la STESSA resa sugli stessi testi, col dizionario vero.
+    3. IL MESSAGGIO INTERO: HTML di Telegram tagliato fra un tag e
+       l'altro e riga per riga, tag e spazi intatti, l'ignoto italiano.
+    4. I GANCI: `bot_api` e `notifica` passano dal traduttore, la lingua
+       si salva (pagina e Telegram), i gruppi restano in italiano."""
+    print("\n[il bot in inglese]")
+    import importlib.util as _iu
+    import json as _js
+    src = open("server.py", encoding="utf-8").read()
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    spec = _iu.spec_from_file_location("frasi_server", os.path.join("lingua", "attrezzi", "frasi_server.py"))
+    fs = _iu.module_from_spec(spec)
+    spec.loader.exec_module(fs)
+    traduci_en = fs.traduttore(src, os.path.join("lingua", "en.js"))
+
+    # --- 1. ogni frase del bot ha il suo inglese ---
+    restano = [r.rstrip("\n") for r in open(os.path.join("lingua", "restano-italiane-server.txt"),
+                                            encoding="utf-8")
+               if r.strip() and not r.startswith("#")]
+    conta, mancano = {}, []
+    for k, (z, riga) in fs.raccogli(src).items():
+        if z not in fs.SORVEGLIATE:
+            continue
+        conta[z] = conta.get(z, 0) + 1
+        if not fs.coperta(traduci_en, k):
+            mancano.append((k, riga))
+    prova("bot inglese: il lettore del server trova le tre zone, con "
+          "almeno duemila frasi", (True, True),
+          (set(conta) == set(fs.SORVEGLIATE), sum(conta.values()) >= 2000))
+    prova("bot inglese: ogni frase nuova che il server scrive a una persona "
+          "(errori, bot, avvisi) ha il suo inglese in lingua/en.js (o una "
+          "riga in lingua/restano-italiane-server.txt)", [],
+          sorted(f"{k}  (riga {r})" for k, r in mancano if k not in set(restano)))
+    prova("bot inglese: lingua/restano-italiane-server.txt non tiene righe "
+          "che il server non scrive piu' (o che il dizionario ora sa)", [],
+          [r for r in restano if r not in {k for k, _ in mancano}])
+
+    # --- 2. i gemelli ---
+    casi = ["Ordine non trovato", "  Ordine   non trovato ", "Hai venduto 3 pezzi!",
+            "Il tuo negozio è in ferie fino al 3 gen: spedisci quando riapri. Puoi rientrare quando vuoi dal Profilo, in «🌴 Negozio in ferie».",
+            "Ordine non trovato. Riprova fra un attimo", "Ordine non trovato; Riprova fra un attimo",
+            "Questa casa si prenota per almeno 2 notti",
+            "Frase che nessuno ha mai scritto", "🫙 Sfoglia il mercatino", "«Bici rossa» è stata aggiudicata",
+            "Mario usa la stessa foto di Luca, che è iscritto da prima. Gli ho messo il bollino.",
+            "Restano 4 ordini aperti", "Nuovo", "3 annunci", ""]
+    chiavi = re.findall(r'^\s*("(?:[^"\\]|\\.)*")\s*:', open(os.path.join("lingua", "en.js"),
+                                                            encoding="utf-8").read(), re.M)
+    for i, k in enumerate(chiavi[::97]):
+        k = _js.loads(k)
+        casi.append(k.replace("{}", "7" if i % 2 else "Mario Rossi"))
+    trad = pezzo_js(mini, "let LINGUA = (typeof linguaApp === 'function')",
+                    "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
+    banco = r"""
+globalThis.self = globalThis;
+__TRAD__
+__EN__
+caricaDizionario(globalThis.BARATTOLO_LINGUE.en);
+traduttoreArmato = true;
+const casi = __CASI__;
+console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
+""".replace("__EN__", open(os.path.join("lingua", "en.js"), encoding="utf-8").read()) \
+       .replace("__TRAD__", trad).replace("__CASI__", _js.dumps(casi, ensure_ascii=False))
+    esito = _node_banco(banco)
+    if esito is None:
+        salta("bot inglese: i gemelli", "node non c'e'")
+    else:
+        py = [traduci_en(c) for c in casi]
+        prova(f"bot inglese: traduci_en (server) e traduci (pagina) danno la "
+              f"stessa resa su {len(casi)} testi, col dizionario vero", [],
+              [(c, p, j) for c, p, j in zip(casi, py, esito) if p != j])
+        prova("bot inglese: ...e i casi di prova dicono quel che devono",
+              ("Order not found", "Order not found", "You sold 3 pieces!", None),
+              (py[0], py[1], py[2], py[casi.index("Frase che nessuno ha mai scritto")]))
+
+    # --- 3. il messaggio intero ---
+    ns = {"traduci_en": traduci_en, "re": re, "html": __import__("html")}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.FunctionDef) and n.name in ("traduci_messaggio_en", "traduci_pezzo_en"):
+            exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
+    tm = ns["traduci_messaggio_en"]
+    tp = ns["traduci_pezzo_en"]
+    prova("bot inglese: un'etichetta con l'icona davanti («🔌 Elettronica», "
+          "i reparti del bot) si traduce senza l'icona e l'icona resta; "
+          "l'ignoto resta ignoto",
+          ("🔌 Electronics", "🗂 All categories", "Order not found", None, None),
+          (tp("🔌 Elettronica"), tp("🗂 Tutte le categorie"), tp("Ordine non trovato"),
+           tp("🫙 Frase che nessuno ha mai scritto"), tp("Frase che nessuno ha mai scritto")))
+    prova("bot inglese: un messaggio HTML si traduce fra un tag e l'altro e "
+          "riga per riga; tag, a capo e spazi ai bordi restano, l'ignoto "
+          "resta italiano, e quel che arrivava scappato esce scappato",
+          ("🫙 <b>Hi, welcome to Barattolo!</b>\n\nFrase ignota &amp; basta",
+           "<i>Order not found</i> ", "“Bici &amp; co” is paid.", None, ""),
+          (tm("🫙 <b>Ciao, benvenuto nel Barattolo!</b>\n\nFrase ignota &amp; basta"),
+           tm("<i>Ordine non trovato</i> "), tm("«Bici &amp; co» è pagato."), tm(None), tm("")))
+
+    # --- 4. i ganci ---
+    prova("bot inglese: bot_api e notifica passano dal traduttore; si "
+          "traduce solo verso una persona (id positivo), mai gruppi e canali",
+          (True, True, True),
+          ("        dati = _bot_api_in_lingua(metodo, dati)\n" in src,
+           "        testo, bottone = in_lingua(tg_id, testo, bottone)\n" in src,
+           'if not isinstance(chat, int) or chat <= 0 or lingua_di(chat) != "en":' in src))
+    prova("bot inglese: le etichette dei tasti (bot_api e notifica) e i "
+          "pezzi del messaggio passano da traduci_pezzo_en, che sa l'icona",
+          3, src.count("traduci_pezzo_en(b[0])") + src.count('traduci_pezzo_en(b["text"])')
+          + src.count("resa = traduci_pezzo_en(html.unescape(pezzo))"))
+    prova("bot inglese: in inglese solo chi ha scelto l'inglese E ce l'ha "
+          "concesso (la stessa porta dell'app: solo moderatori, poi tutti)",
+          True, '        if not inglese_ammesso(tg_id):\n            return "it"\n' in src
+          and 'return "en" if r and (r["lingua"] or "") == "en" else "it"' in src)
+    prova("bot inglese: la lingua si salva — colonna utenti.lingua, la "
+          "rotta /api/me/lingua (lista chiusa), il Telegram di chi scrive "
+          "al bot solo se vuota, /api/me la dice", (True, True, True, True),
+          ("\"lingua TEXT DEFAULT ''\"" in src,
+           '@app.post("/api/me/lingua")' in src and 'return l if l in ("it", "en") else ""' in src,
+           'ricorda_lingua_telegram(chat, mittente.get("language_code"))' in src
+           and "\"AND COALESCE(lingua,'')=''\"" in src,
+           'profilo["lingua"] = profilo.get("lingua") or ""' in src))
+    prova("bot inglese: la pagina dice al server la sua lingua — dopo "
+          "/api/me se diverge, e nel cassetto «🌐 Lingua» prima di ricaricare",
+          (True, True),
+          ("if ((me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());" in mini,
+           "  await salvaLinguaServer(l);\n  const u = new URL(location.href);" in mini))
+
+
 def prove_swap_fornitori():
     """I FORNITORI DELLO SWAP (20 ott 2026, cantiere swap-instradatore,
     decisione di Andrea: chi vende sceglie COSA, il telefono sceglie CHI).
@@ -267562,7 +267703,7 @@ def main():
               prove_foglio_tastiera_iphone,
               prove_servizi, prove_swap_cella, prove_swap_preventivo, prove_leve_mai_doppie,
               prove_swap_telefono, prove_swap_fornitori, prove_swap_pagamento,
-              prove_lingua_inglese,
+              prove_lingua_inglese, prove_bot_inglese,
               prove_swap_auto, prove_swap_auto_schermate, prove_swap_auto_tasto,
               prove_incasso_annuncio,
               prove_swap_auto_scalini,
