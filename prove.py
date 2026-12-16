@@ -227347,7 +227347,7 @@ def prove_vetrina_paesi():
            "if (j.totale !== undefined) accendiPaesi(!!j.paesi, j.paesi);" in mini,
            "if (fs) { p.big = soloSats(prezzoMostrato(l)); p.small = ''; }" in mini,
            "&& !nonSpedisceA(l)\n             && (!l.inPalio || palioPartecipabile(l.id));" in mini,
-           'id="notaNonSpedisce"' in mini))
+           'class="nota-paese" id="notaNonSpedisce"' in mini))
     prova("filtro prezzo fisso in sats: la casella nel Filtro, il parametro, "
           "Azzera, il conto dei filtri vivi e la demo", (True,) * 5,
           ('id="filtroSatsInp"' in mini,

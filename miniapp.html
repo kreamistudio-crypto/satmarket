@@ -838,6 +838,17 @@
     color:#F3E9DC;font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;
     animation:paeseSale .22s ease-out}
   @keyframes paeseSale{from{transform:translateY(100%)}to{transform:translateY(0)}}
+  /* «Non spedisce in X» nella scheda (bozza A, scelta da Andrea il 16 dic
+     2026 notte): niente riquadro verde — il verde e' la fiducia dell'escrow
+     e sembrava un tasto. Una scheda SCURA in tutti e due i temi, col filo
+     arancio come la pillola dei paesi, il pacco a sinistra, il titolo in
+     arancio e la frase chiara sotto. Il 📦 sta nel ::before: i nodi di
+     testo restano le frasi approvate, intere per en.js/es.js. */
+  .nota-paese{display:flex;gap:12px;align-items:center;background:#2C2517;color:#C9BBA6;
+    border:1px solid rgba(247,147,26,.45);border-radius:18px;padding:14px 16px;margin-bottom:16px;
+    font-size:13.5px;line-height:1.4}
+  .nota-paese::before{content:'📦';font-size:30px;flex:none}
+  .nota-paese b{display:block;color:#F7931A;font-size:16px;margin-bottom:2px}
   .paese-foglio .pf-maniglia{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 12px}
   .paese-foglio .pf-tit{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.12em;color:#F7931A;
     text-transform:uppercase;padding:10px 12px 8px}
@@ -49485,7 +49496,7 @@ function openDetail(id){
            contatta»): al posto di Acquista la riga che lo dice; sotto
            resta «💬 Contatta», per chiedere a chi vende */
         : (!mio && nonSpedisceA(l))
-            ? `<div class="trust-note" id="notaNonSpedisce">🌍 <span><b>Non spedisce in ${esc(nomePaese(nonSpedisceA(l)))}.</b> Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.</span></div>`
+            ? `<div class="nota-paese" id="notaNonSpedisce"><span><b>Non spedisce in ${esc(nomePaese(nonSpedisceA(l)))}.</b> Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.</span></div>`
         : `<div class="escrow-zone">
              <span class="escrow-flag">🔒 pagamento protetto</span>
              <!-- Una riga sola (lug 2026): il paragrafo intero e' andato
