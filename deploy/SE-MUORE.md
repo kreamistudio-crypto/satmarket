@@ -8,7 +8,8 @@ mancavano: nodo, n8n, VM collaudo.
 
 ## Come ci si accorge
 
-- **Il quadro**: nel pannello admin dell'app, cassetto **🩺 Servizi**.
+- **Il quadro**: nel cruscotto (barattolo.store/admin, o dal pannello
+  admin dell'app il tasto «📊 Apri il cruscotto»), cassetto **🩺 Servizi**.
   Ogni servizio, l'ultimo segnale, l'uptime dei 30 giorni, l'età del
   backup, e i certificati.
 - **Gli avvisi**: ogni macchina manda un battito ogni cinque minuti

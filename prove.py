@@ -9001,6 +9001,9 @@ def prove_altra_cassaforte():
         js = ("const esc = s => String(s).replace(/[&<>\"']/g, c => '&#' "
               "+ c.charCodeAt(0) + ';');\n"
               "const fmt = n => String(n);\n"
+              # dal 16 dic 2026 (pannello-snello) la scatola e' un cassetto
+              "const accAdmAperto = () => false;\n"
+              + pezzo_js(mini, "const cassettoAdm = ", "`;\n") + "`;\n"
               + pezzo_js(mini, "const rigaPagamento = p => `",
                          "\n    </div>`;") + "\n    </div>`;\n"
               + pezzo_js(mini, "const STATI_CREDITO = {", "\n};") + "\n};\n"
@@ -9044,7 +9047,7 @@ def prove_altra_cassaforte():
                "altraCassaforte" in d.get("rimborso", "x altraCassaforte")))
         prova("...senza crediti la scatola non c'e'; coi crediti conta i "
               "vivi, e chiude a mano solo quelli", ("", True, 1, False),
-              (d.get("vuota"), "Crediti da recuperare (1)"
+              (d.get("vuota"), 'Crediti da recuperare <span class="conta urge">1</span>'
                in d.get("crediti", ""),
                d.get("crediti", "").count("chiudiCredito("),
                "<b>x</b>" in d.get("crediti", "<b>x</b>")))
@@ -53432,10 +53435,12 @@ def prove_ordini_fermi():
           mini.count("/admin/fermi"))
     # «⏳ In revisione» vive anche nel badge dei PROPRI annunci,
     # molto piu' su nel file: l'ancora e' quella del pannello
+    # dal 16 dic 2026 (pannello-snello) le code sono cassetti: le ancore
+    # sono i loro id, l'ordine resta quello
     prova("la coda sta fra i pagamenti e la revisione", True,
-          mini.index("🧊 Pagamenti da verificare (${incerti.length})")
+          mini.index("cassettoAdm('accAdmIncerti', '🧊', 'Pagamenti da verificare'")
           < mini.index("${boxFermi()}")
-          < mini.index("⏳ In revisione (${rev.length})"))
+          < mini.index("cassettoAdm('accAdmRevisione', '⏳', 'In revisione'"))
     # il pallino resta com'era: una coda che puo' restare piena per
     # settimane accenderebbe un cartello sempre acceso, e un cartello
     # sempre acceso non lo guarda nessuno
@@ -59131,7 +59136,7 @@ async function fetch(u){ url.push(u);
            ".replace(/&/g,'&amp;').replace(/</g,'&lt;')"
            ".replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\n"
            "const RACCONTI = {'to-the-moon': {titolo: 'To The Mooon!'}};\n"
-           "const accAdmAperti = new Set();\n"
+           "const accAdmAperto = () => false;\n"
            "let mandato = null, ricaricato = 0, detto = '', conferma = null;\n"
            "const chiediConferma = c => { conferma = c; };\n"
            "const haptic = () => {}, toast = t => { detto = t; },"
@@ -134842,6 +134847,155 @@ def prove_profilo_elegante():
           "if (!isAdmin || DEMO) {" in las)
 
 
+def prove_pannello_snello():
+    """IL PANNELLO SNELLO (16 dic 2026, cantiere pannello-snello).
+    Andrea: «tutte le pagine devono essere chiudibili così da potersi
+    muovere più velocemente. E senza ridondanze, per esempio le
+    statistiche sono già nel cruscotto». Tre cose da tenere ferme:
+    nel pannello dei moderatori TUTTO e' un cassetto (niente piu'
+    section-label spalancati in fila), i cassetti si RICORDANO come li
+    lasci anche fra una sessione e l'altra (localStorage), e le venti
+    domande al server partono INSIEME e non in coda. Piu' i due
+    doppioni del cruscotto che non devono tornare: le quattro carte
+    delle statistiche e il cassetto dei servizi. La memoria si fa
+    GIRARE in node su un localStorage di cartone: una sentinella dice
+    che la riga c'e', non che il gesto sopravviva."""
+    print("\n[il pannello snello: tutto a cassetto, memoria, domande insieme]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    las = pezzo_js(mini, "async function loadAdminStats(){", "\n}\n")
+    corpo = las[las.index("box.innerHTML = `"):]
+
+    # --- 1) TUTTO A CASSETTO ---
+    prova("nel corpo del pannello nessuna etichetta spalancata in fila", 0,
+          corpo.count('class="section-label" style="padding:26px 0 0"'))
+    for f in ("function boxCrediti(", "function boxFermi(",
+              "function boxCategorie(", "function boxRaccolteAdmin(",
+              "function renderSegnalatiAdmin("):
+        pz = pezzo_js(mini, f, "\n}\n")
+        prova(f"{f[9:-1]}: un cassetto, non un'etichetta", True,
+              "cassettoAdm(" in pz and 'padding:26px 0 0' not in pz)
+    code = ["accAdmIncerti", "accAdmRevisione", "accAdmBannerAttesa",
+            "accAdmMioAttesa"]
+    prova("le code del corpo sono cassetti aperti di serie, numero rosso",
+          [], [c for c in code if not re.search(
+              r"cassettoAdm\('" + c + r"'[\s\S]{0,900}?\{aperto: true, "
+              r"urgente: true\}\)", corpo)])
+    prova("i tre cassetti nuovi ci sono, coi titoli approvati", True,
+          "cassettoAdm('accAdmUtenti', '👥', 'Utenti'" in corpo
+          and "cassettoAdm('accAdmStrumenti', '🛠️', 'Strumenti'" in corpo
+          and "cassettoAdm('accAdmAnteprime', '🧪', 'Anteprime e prove'" in corpo)
+    ute = corpo[corpo.index("cassettoAdm('accAdmUtenti'"):
+                corpo.index('<div id="admSegnalati">')]
+    prova("in «Utenti» la lista, gli id e «Scrivi a un utente»", True,
+          'class="adm-utente"' in ute and "admIdUtenti(this)" in ute
+          and 'id="admUtenteCerca"' in ute)
+    stru = corpo[corpo.index("cassettoAdm('accAdmStrumenti'"):]
+    stru = stru[:stru.index("${boxLeve(leve)}")]
+    prova("in «Strumenti» apri ordine, rimborso e pulizia delle foto", True,
+          'id="admOrdineId"' in stru and 'id="admSbloccoId"' in stru
+          and "pulisciFotoRetroattivo()" in stru)
+    ant = corpo[corpo.index("cassettoAdm('accAdmAnteprime'"):]
+    prova("in «Anteprime e prove» le personalizzazioni e i tre tasti", True,
+          all(t in ant for t in ("${boxPersonalizzazioniPreview()}",
+              "anteprimaTourSbaratto()", "anteprimaTourSezioni()",
+              "trattamiDaNuovo()")))
+    prova("un cassetto dentro un cassetto resta chiuso finche' non lo apri",
+          True, "#adminStats .acc .acc:not(.open) > .acc-b{display:none}" in mini
+          and "#adminStats .acc .acc:not(.open) > .acc-h .fr{transform:none}" in mini)
+
+    # --- 2) I DOPPIONI DEL CRUSCOTTO NON TORNANO ---
+    prova("le quattro carte delle statistiche non ci sono piu'", True,
+          "Statistiche (solo moderatori)" not in mini
+          and "sats di volume" not in las and "const card = (" not in las)
+    adm = open("admin.html", encoding="utf-8").read()
+    prova("...e il cruscotto quei numeri li ha (Questa settimana)", True,
+          "function sezioneSettimana()" in adm and "'sats venduti'" in adm)
+
+    # --- 3) LE DOMANDE PARTONO INSIEME ---
+    prova("il pannello aspetta UNA volta (Promise.all), non in coda", 1,
+          las.count("await Promise.all(["))
+    prova("...e nessuna fetch attesa in fila nel caricamento", 0,
+          las.count("await fetch("))
+    prova("...la revisione solo se il conto dice che c'e'", True,
+          "if (s.in_revisione) rev = (await chiedi(`${API_BASE}/admin/revisione`))"
+          in las)
+    prova("...le condizioni di prima restano (on-chain, swap)", True,
+          "chiedi(`${API_BASE}/admin/onchain/chiave`, myOnchain)" in las
+          and "chiedi(`${API_BASE}/admin/salvadanaio-onchain/riserva`, myOnchain)" in las
+          and "chiedi(`${API_BASE}/admin/swap/parole`, swapAcceso())" in las)
+
+    # --- 4) LA MEMORIA, GIRATA IN NODE ---
+    import shutil as _sh, subprocess as _sp, tempfile as _tf
+    _node = _sh.which("node")
+    if not _node:
+        salta("la memoria dei cassetti in node", "node non installato")
+        return
+    mem = mini[mini.index("const ADM_CASSETTI = "):]
+    mem = mem[:mem.index("\n/* id, emoji e titolo sono NOSTRI")]
+    cas = pezzo_js(mini, "const cassettoAdm = ", "`;\n") + "`;\n"
+    js = (r"""
+const disco = {};
+globalThis.localStorage = {getItem: k => k in disco ? disco[k] : null,
+  setItem: (k, v) => { disco[k] = String(v); }};
+const nodi = {};
+const el = id => nodi[id] || (nodi[id] = {classList: {_s: new Set(),
+  contains(c){ return this._s.has(c); },
+  toggle(c){ this._s.has(c) ? this._s.delete(c) : this._s.add(c); return this._s.has(c); }}});
+const toggleAcc = id => el(id).classList.toggle('open');
+const esiti = [];
+const dice = (che, atteso, avuto) => esiti.push([che,
+  JSON.stringify(atteso) === JSON.stringify(avuto) ? 'ok'
+    : 'atteso ' + JSON.stringify(atteso) + ', avuto ' + JSON.stringify(avuto)]);
+const caricaModulo = () => new Function('el', 'toggleAcc', 'localStorage',
+  MODULO + '\nreturn {accAdmAperto, toggleAccAdm, ricordaAccAdm, cassettoAdm};')(
+  el, toggleAcc, globalThis.localStorage);
+let m = caricaModulo();
+dice('un cassetto mai toccato segue il suo di serie (chiuso)', false, m.accAdmAperto('a'));
+dice('...e una coda mai toccata nasce aperta', true, m.accAdmAperto('a', true));
+dice('il markup lo dice: aperto di serie', true,
+  m.cassettoAdm('q', '🧊', 'Coda', 2, 'x', {aperto: true}).includes('class="acc open"'));
+dice('...il numero in rosso solo se urgente', [true, false],
+  [m.cassettoAdm('q', '🧊', 'Coda', 2, 'x', {urgente: true}).includes('conta urge'),
+   m.cassettoAdm('q', '🧊', 'Coda', 2, 'x').includes('conta urge')]);
+m.toggleAccAdm('a');
+m.toggleAccAdm('q'); m.toggleAccAdm('q');   /* aperta e richiusa */
+el('q').classList._s.clear();
+m = caricaModulo();   /* uscire e rientrare: si riparte dal disco */
+dice('rientrando, il cassetto aperto resta aperto', true, m.accAdmAperto('a'));
+dice('...e la coda chiusa a mano resta chiusa anche se di serie e\' aperta',
+  false, m.accAdmAperto('q', true));
+dice('...e il markup la disegna chiusa', false,
+  m.cassettoAdm('q', '🧊', 'Coda', 2, 'x', {aperto: true}).includes('class="acc open"'));
+m.ricordaAccAdm('c', true);
+dice('un gesto del codice (chiave creata) apre e si ricorda', true,
+  caricaModulo().accAdmAperto('c'));
+for (const rotto of ['{non e json', '[1,2]', '5', 'null']) {
+  disco['barattolo_adm_cassetti'] = rotto;
+  let ok;
+  try { ok = caricaModulo().accAdmAperto('a', true); } catch(e) { ok = 'esploso'; }
+  dice('un disco storto (' + rotto + ') non rompe il pannello', true, ok);
+}
+const vecchio = globalThis.localStorage;
+globalThis.localStorage = {getItem(){ throw new Error('vietato'); },
+  setItem(){ throw new Error('vietato'); }};
+let ok;
+try { const mm = caricaModulo(); mm.toggleAccAdm('z'); ok = mm.accAdmAperto('z'); }
+catch(e) { ok = 'esploso'; }
+dice('senza localStorage (modalita\' privata) si apre lo stesso', true, ok);
+console.log(JSON.stringify(esiti));
+""")
+    with _tf.TemporaryDirectory() as d:
+        f = os.path.join(d, "memoria.js")
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write("const MODULO = " + json.dumps(mem + "\n" + cas) + ";\n" + js)
+        r = _sp.run([_node, f], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        prova("la memoria dei cassetti gira in node", "", r.stderr[-600:])
+        return
+    for che, esito in json.loads(r.stdout.strip().splitlines()[-1]):
+        prova(che, "ok", esito)
+
+
 def prove_tutorial():
     """«TUTORIAL» PER TUTTI, «TRATTAMI DA NUOVO» AGLI ADMIN (ago 2026).
     La riga da non ammorbidire: in `barattolo_hint` non vive il solo
@@ -141480,9 +141634,12 @@ def prove_quadro_servizi():
           "se Telegram non parte", True,
           '[ "$ora" -eq 3 ]' in sh and "|| exit 1   # il conto non avanza" in sh)
     mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
-    prova("il cassetto 🩺 Servizi c'e' e il pannello lo chiede", True,
-          "function boxServizi()" in mini and "${boxServizi()}" in mini
-          and "`${API_BASE}/admin/servizi`" in mini)
+    # dal 16 dic 2026 (cantiere pannello-snello) il cassetto sta SOLO nel
+    # cruscotto: nel pannello era un doppione della stessa rotta
+    prova("il cassetto 🩺 Servizi non e' piu' nel pannello della Mini App",
+          True, "function boxServizi()" not in mini
+          and "${boxServizi()}" not in mini
+          and "/admin/servizi" not in mini)
     # lo stesso cassetto nella pagina /admin (25 nov 2026 sera): dalla
     # stessa rotta, con le stesse parole approvate, e i nomi escapati
     adm = open(os.path.join(QUI, "admin.html"), encoding="utf-8").read()
@@ -261353,7 +261510,7 @@ CATEGORIE = {
     audit_pagamenti_2 audit_pagamenti_3 audit_tornata_tutto audit_giro6
     """.split(),
     "infrastruttura": """
-    categorie_delle_prove widget_prova widget_ordini quadro_servizi
+    categorie_delle_prove widget_prova widget_ordini quadro_servizi pannello_snello
     nome_nostr initdata portachiavi piu_account_ovunque
     pallino_altri_account account_doppio login_dal_bot
     dizionari_nel_loop avvisi_privati avvisi_nostr_semplici logout_apk logout_apk_due nome_da_nostr
@@ -266193,6 +266350,7 @@ def main():
               prove_p2p_sconto,
               prove_ronda_nodo,
               prove_quadro_servizi,
+              prove_pannello_snello,
               prove_categorie_una_volta,
               prove_livello_accanto_al_titolo,
               prove_p2p_server,
