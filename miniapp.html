@@ -3047,12 +3047,15 @@
   .sz-auto .foto{position:relative;height:210px;background:#111}
   .sz-auto .foto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .sz-auto .foto .vl{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 55%,rgba(0,0,0,.55))}
-  .sz-auto .targa{position:absolute;left:12px;bottom:12px;display:flex;height:26px;border-radius:5px;overflow:hidden;background:#fff;
+  /* LA TARGA IN ALTO (16 dic 2026, Andrea: «la targa del luogo e il prezzo si sovrappongono»): in
+     basso a sinistra un prezzo lungo («≈ 15 740 404 sats») ci passava sopra; ora sta in alto, e il
+     prezzo in basso ha tutta la larghezza della foto */
+  .sz-auto .targa{position:absolute;left:12px;top:12px;display:flex;height:26px;border-radius:5px;overflow:hidden;background:#fff;
     box-shadow:0 3px 8px rgba(0,0,0,.4);border:1.5px solid #111}
   .sz-auto .targa i{width:16px;background:#1d3fa8;color:#fff;font:800 8px/1 'Nunito',sans-serif;font-style:normal;display:flex;
     align-items:flex-end;justify-content:center;padding-bottom:3px}
   .sz-auto .targa b{padding:0 9px;display:flex;align-items:center;font:800 13px/1 'Nunito',sans-serif;letter-spacing:1.5px;color:#111}
-  .sz-auto .prezzo{position:absolute;right:12px;bottom:10px;text-align:right;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
+  .sz-auto .prezzo{position:absolute;left:12px;right:12px;bottom:10px;text-align:right;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
   .sz-auto .prezzo b{display:block;font:800 26px/1 'Baloo 2',sans-serif}
   .sz-auto .corpo{padding:12px 14px 14px}
   .sz-auto .corpo > b{display:block;font:800 19px/1.1 'Baloo 2',sans-serif;color:#fff}
@@ -3087,17 +3090,23 @@
   .sz-libri .sz-h2{font:700 22px/1.1 Georgia,serif;font-style:italic;color:var(--inch)}
   .sz-scheda{position:relative;margin:0 16px 16px;display:flex;gap:12px;padding:14px;border-radius:6px;background:#fffdf6;color:#2b2118;
     box-shadow:0 8px 18px rgba(60,40,20,.22);cursor:pointer;
-    background-image:repeating-linear-gradient(180deg,transparent 0 23px,rgba(70,110,170,.18) 23px 24px);background-position:0 44px}
-  .sz-scheda::before{content:"";position:absolute;left:0;right:0;top:40px;height:1.5px;background:rgba(200,60,60,.5)}
+    background-image:repeating-linear-gradient(180deg,transparent 0 23px,rgba(70,110,170,.18) 23px 24px);background-position:0 14px}
+  /* IL TESTO SCRITTO SULLE RIGHE (16 dic 2026, Andrea: «la riga rossa passa sopra il titolo»): il
+     margine rosso era una riga di traverso a 40 px e tagliava il titolo; ora e' VERTICALE, come nei
+     quaderni veri, fra la copertina e il testo (14 di bordo + 86 di copertina + 6, meta' dello
+     spazio). E le righe blu partono dal bordo di 14 px, ogni 24 px: titolo, stato, luogo e prezzo
+     hanno tutti l'altezza di riga 24px e nessun margine, cosi' ogni riga di testo appoggia su una
+     riga del quaderno invece di esserne tagliata */
+  .sz-scheda::before{content:"";position:absolute;top:0;bottom:0;left:106px;width:1.5px;background:rgba(200,60,60,.5)}
   .sz-scheda .cop{position:relative;flex:0 0 86px;height:124px;border-radius:2px 6px 6px 2px;overflow:hidden;background:#5b3a22;
     box-shadow:3px 4px 10px rgba(0,0,0,.3)}
   .sz-scheda .cop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
   .sz-scheda .cop::after{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:rgba(0,0,0,.18)}
   .sz-scheda .tx{position:relative;flex:1;min-width:0}
-  .sz-scheda .t{font:700 17px/1.15 Georgia,serif;margin:2px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .sz-scheda .t{font:700 17px/24px Georgia,serif;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .sz-scheda .a{font:italic 13px/1 Georgia,serif;opacity:.75;margin-top:12px}
-  .sz-scheda .st{margin-top:9px;font:700 12px/1.6 'Nunito',sans-serif;opacity:.85}
-  .sz-scheda .pz{margin-top:6px;font:800 21px/1 'Baloo 2',sans-serif;color:#7a2e2a}
+  .sz-scheda .st{font:700 12px/24px 'Nunito',sans-serif;opacity:.85}
+  .sz-scheda .pz{font:800 21px/24px 'Baloo 2',sans-serif;color:#7a2e2a}
   .sz-scheda .pz small{font:700 11px/1 'Nunito',sans-serif;color:#6b5a48}
   /* i timbri del prestito, come nelle bozze: inchiostro storto in basso a destra */
   .sz-timbro{position:absolute;right:12px;bottom:12px;padding:5px 8px 4px;border:2px solid #5a4fb0;border-radius:6px;color:#5a4fb0;
