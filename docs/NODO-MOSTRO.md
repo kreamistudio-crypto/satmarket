@@ -111,6 +111,10 @@ grandezza SENZA che siano arrivati utenti.
 
 `uris` di LND porta **solo l'onion, nessun IP**: verificato, ed era la
 cosa che non si sarebbe potuta disfare.
+Dal 16 dic 2026 quell'indirizzo onion lo mostra l'app («⚡ Apri un canale
+con Barattolo», Cantieri, «il nodo pubblico, solo onion»): se il nodo cambia
+onion, si aggiorna `NODO_PUBBLICO_INDIRIZZO` nel config del VPS. Il giudice
+dell'app rifiuta un IP: la scelta qui sopra resta vera anche lì.
 
 **LE SETTE COSE APERTE**, dichiarate e non dimenticate: `/config`
 scrivibile da mostrod (prima serve sapere dove vive il db); macaroon

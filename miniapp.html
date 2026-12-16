@@ -22807,6 +22807,18 @@ document.getElementById('cartello')?.remove();</script>
           </div>
         </div>
       </div>
+
+      <!-- ⚡ APRI UN CANALE CON BARATTOLO (16 dic 2026, cantiere canale-nodo;
+           Andrea: «dare la possibilità di aprire canali LN direttamente su
+           Barattolo con nodo pubkey pubblica»; testi approvati da lui).
+           L'indirizzo del nodo (SOLO l'onion: il server non manda mai un
+           IP, `nodo_pubblico_indirizzo`) con 📋, il QR e quattro passi.
+           Si accende solo se /api/me lo manda (`renderNodoPubblico`); il
+           QR si disegna all'apertura, non a ogni giro del Profilo. -->
+      <div class="acc" id="accNodoPubblico" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accNodoPubblico');disegnaQrNodoPubblico()"><span class="em">⚡</span>Apri un canale con Barattolo<span class="fr">▾</span></button>
+        <div class="acc-b"><div id="nodoPubblicoBlocco"></div></div>
+      </div>
         </div>
       </div>
 
@@ -59723,6 +59735,8 @@ let myLnAddress = '';   // il Lightning address dell'utente (incassi automatici)
    vuoto. Chi lo legge passa sempre da `indirizzoIncassiP2P()`, nel motore
    dello scambio. */
 let myLnAddressP2P = '', p2pIndirizzoSeparato = false;
+/* IL NODO PUBBLICO (16 dic 2026): l'indirizzo onion del nodo, '' = voce spenta */
+let myNodoPubblico = '';
 
 /* ---- LO STADIO «💸 IN PAGAMENTO AL VENDITORE» (set 2026) ----
    Fra la conferma e «Concluso» c'e' un tempo — secondi se va bene,
@@ -60143,6 +60157,7 @@ function renderLnAddress(){
   aggiornaCassettoWallet();
   renderIncassoOnchainProfilo();
   renderWalletBarattolo();
+  renderNodoPubblico();
   renderSwapAutoProfilo();
   renderComeRicevi();
   renderLnAddressP2P();
@@ -60296,6 +60311,46 @@ async function rimuoviLnAddressP2P(btn){
   haptic();
   if (!myLnAddressP2P) return;
   if (await mandaLnAddressP2P('', btn)) toast('Indirizzo per il P2P tolto: il P2P usa quello qui sopra');
+}
+
+/* ---- ⚡ APRI UN CANALE CON BARATTOLO (16 dic 2026, cantiere canale-nodo).
+   La voce c'e' solo se il server manda l'indirizzo del nodo: a leva
+   spenta, o con un indirizzo che non e' un onion, arriva '' e la voce
+   sparisce (il gruppo lo rilegge aggiornaGruppiProfilo). In DEMO no:
+   l'indirizzo e' vero, ma il Profilo finto non e' il posto.
+   Il nodo si raggiunge SOLO via Tor (audit del 2 set 2026: niente IP),
+   e la nota lo dice. 100.000 e' un CONSIGLIO: il minimo vero lo tiene
+   il nodo (20.000, il di serie di LND), decisione di Andrea del 16 dic. ---- */
+function renderNodoPubblico(){
+  const voce = el('accNodoPubblico'), box = el('nodoPubblicoBlocco');
+  if (!voce || !box) return;
+  const uri = DEMO ? '' : String(myNodoPubblico || '');
+  voce.style.display = uri ? '' : 'none';
+  if (!uri) { box.innerHTML = ''; return; }
+  box.innerHTML = `
+    <div style="margin-top:14px;font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.45">
+      Collega il tuo nodo Lightning direttamente al nostro: paghi su Barattolo senza passare da altri nodi.</div>
+    <div class="qr" id="nodoPubblicoQr" style="margin:14px auto 6px;max-width:220px"></div>
+    <div style="display:flex;align-items:flex-start;gap:8px;margin-top:6px">
+      <div class="mono" style="flex:1;min-width:0;word-break:break-all;font-size:12px">${esc(uri)}</div>
+      ${bottoneCopiaPiccolo(uri, 'Copia l\'indirizzo del nodo', 'icona')}
+    </div>
+    <ol style="margin:12px 0 0;padding-left:20px;font-size:13px;font-weight:600;line-height:1.55">
+      <li>Copia l'indirizzo o inquadra il QR.</li>
+      <li>Nel tuo wallet: Canali → Apri canale.</li>
+      <li>Incolla e scegli almeno 100.000 sats.</li>
+      <li>Aspetta 3 conferme.</li>
+    </ol>
+    <div style="margin-top:10px;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
+      🧅 Il nostro nodo si raggiunge solo via Tor: attivalo nel tuo wallet.</div>`;
+  if (voce.classList.contains('open')) disegnaQrNodoPubblico();
+}
+/* il QR solo a cassetto aperto: la libreria si carica quando serve */
+function disegnaQrNodoPubblico(){
+  const voce = el('accNodoPubblico'), q = el('nodoPubblicoQr');
+  if (!voce || !q || !voce.classList.contains('open') || !myNodoPubblico || DEMO) return;
+  if (q.classList.contains('pronto')) return;
+  disegnaQr(q, String(myNodoPubblico), 'Byte');
 }
 
 /* ---- badge Nostr del profilo: npub, verificata e accesso arrivano
@@ -156087,6 +156142,7 @@ async function avvia(){
     myTgId = me.tg_id; myLnAddress = me.ln_address || ''; isAdmin = !!me.admin;
     p2pIndirizzoSeparato = me.p2p_indirizzo_separato === true;
     myLnAddressP2P = p2pIndirizzoSeparato ? String(me.ln_address_p2p || '') : '';
+    myNodoPubblico = String(me.nodo_pubblico || '');
     coloriVeriCollaudo(isAdmin);
     /* il CANCELLO dell'on-chain, non `admin`: oggi coincidono, e il
        giorno che la beta si allarga questa riga e' gia' giusta */

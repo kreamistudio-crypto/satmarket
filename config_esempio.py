@@ -1565,6 +1565,16 @@ P2P_INCASSO_DA_SOLO = True
 # vale solo negli scambi P2P (vuoto = il P2P usa quello del negozio).
 # Solo False spegne: il campo sparisce, quello salvato resta nel DB.
 P2P_INDIRIZZO_SEPARATO = True
+# IL NODO PUBBLICO (16 dic 2026): ACCESO di serie. Nel Profilo, in «Wallet
+# e incassi», la voce «⚡ Apri un canale con Barattolo» con l'indirizzo
+# del nodo (Copia, QR, i passi). Solo False spegne. L'indirizzo e' SOLO
+# quello onion (pubkey@<onion v3>:porta): un IP non passa il controllo e
+# la voce si spegne da sola. Di serie quello letto sul nodo il 16 dic 2026;
+# la riga dell'indirizzo si cambia solo se il nodo cambia onion.
+NODO_PUBBLICO_ATTIVO = True
+NODO_PUBBLICO_INDIRIZZO = (
+    "02e0a08d0e07d8de6871b9e9683c9974fab511736b30b482c5a15aa48406176050"
+    "@p2erpdwhcokduo2uxmmjytcx52ibxnoxrhjwbmge22sx7camzzo4fjid.onion:9735")
 # IL TEMPO PER PAGARE (18 nov 2026): ACCESO di serie. Chi vende sceglie
 # entro quanto chi prende manda gli euro (un orologio da 15 minuti a 24
 # ore; sotto le 24 solo coi metodi veloci), e allo scadere senza «Ho

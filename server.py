@@ -51483,6 +51483,18 @@ def _leve_stato():
                   spento="nessuno ricontrolla contro LNbits i pagamenti che "
                          "diamo per riusciti: un payout fallito dopo la "
                          "chiusura resterebbe scritto come concluso"),
+            # IL NODO PUBBLICO (16 dic 2026): acceso di serie
+            _leva("«⚡ Apri un canale con Barattolo» nel Profilo",
+                  "NODO_PUBBLICO_ATTIVO", bool(nodo_pubblico_indirizzo()),
+                  allarme=(NODO_PUBBLICO_ATTIVO is True
+                           and not nodo_pubblico_indirizzo()),
+                  acceso="in «Wallet e incassi» l'indirizzo onion del nodo "
+                         "con Copia, QR e i passi: chi ha un nodo apre un "
+                         "canale verso di noi (i sats restano suoi, a noi "
+                         "spazio per ricevere)",
+                  spento="la voce sparisce. Se la leva è True e qui è "
+                         "spenta, NODO_PUBBLICO_INDIRIZZO nel config non è "
+                         "pubkey@<onion>:porta (un IP non si pubblica mai)"),
         ]},
         {"gruppo": "⏱ Tempi e promemoria", "voci": [
             _leva("Conferma dopo la consegna (ore)", "ORE_CONFERMA",
@@ -76122,6 +76134,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["p2p_indirizzo_separato"] = bool(P2P_INDIRIZZO_SEPARATO)
     profilo["ln_address_p2p"] = (str(profilo.get("ln_address_p2p") or "")
                                  if P2P_INDIRIZZO_SEPARATO else "")
+    # IL NODO PUBBLICO (16 dic 2026): l'indirizzo per aprire un canale verso
+    # Barattolo, '' a leva spenta o con un indirizzo che non e' un onion
+    profilo["nodo_pubblico"] = nodo_pubblico_indirizzo()
     # L'ABBONAMENTO A UN CANALE (20 nov 2026): chi vede la casella in
     # Vendi — solo chi ha il canale nella mappa del config
     profilo["abbonamento_canale"] = bool(canale_abbonamento_di(user["id"]))
@@ -88063,6 +88078,7 @@ try:
         P2P_INDIRIZZO_SEPARATO = True
 except ImportError:
     P2P_INDIRIZZO_SEPARATO = True
+
 
 
 def ln_address_p2p_di(con, tg_id) -> str:
@@ -184097,3 +184113,61 @@ async def avvia_cassa_woo():
         print(f"⚠️ Cassa WooCommerce: tabelle non create all'avvio: {e}", flush=True)
     _TASK_WOO_CASSA = asyncio.create_task(_orologio_woo_cassa())
 # ============ FINE DELLA CASSA WOOCOMMERCE ============
+
+# ============ IL NODO PUBBLICO ============
+# IL NODO PUBBLICO: «⚡ APRI UN CANALE CON BARATTOLO» (16 dic 2026, cantiere
+# canale-nodo; Andrea: «dare la possibilità di aprire canali LN direttamente
+# su Barattolo con nodo pubkey pubblica, io stesso proverei con Zeus»). Nel
+# Profilo, in «Wallet e incassi», l'indirizzo del nodo (pubkey@host:porta)
+# con 📋 Copia, il QR e quattro passi: chi ha un nodo Lightning apre un
+# canale verso di noi. I sats restano suoi; a noi arriva spazio per
+# RICEVERE, che e' quel che consumano depositi e P2P (Studio liquidita').
+# SOLO L'ONION, MAI L'IP: dall'audit del 2 set 2026 il nodo annuncia solo
+# il suo .onion ed esce solo da Tor (NODO-MOSTRO, «`uris` di LND porta solo
+# l'onion»), e un IP scritto qui lo legherebbe al coordinator Mostro. Per
+# questo il giudice qui sotto accetta SOLO un onion v3: una riga del config
+# con l'IP non si pubblica, si spegne la voce (e il journal lo dice).
+# Niente LSP ne' LNURL-channel (scelta del 16 dic): vorrebbero i NOSTRI sats
+# e un macaroon che apre canali. Il minimo del canale lo decide il nodo
+# (`minchansize`, oggi il di serie di LND, 20.000): il testo ne consiglia
+# 100.000, ed e' un consiglio, non un rifiuto.
+# ACCESA DI SERIE (regola del 14 nov). Interruttore d'emergenza:
+# `NODO_PUBBLICO_ATTIVO = False` nel config, e la voce sparisce.
+try:
+    from config import NODO_PUBBLICO_ATTIVO
+    if not isinstance(NODO_PUBBLICO_ATTIVO, bool):
+        print("[nodo] NODO_PUBBLICO_ATTIVO non e' True/False: «Apri un "
+              "canale con Barattolo» resta ACCESO come di serie")
+        NODO_PUBBLICO_ATTIVO = True
+except ImportError:
+    NODO_PUBBLICO_ATTIVO = True
+# L'indirizzo letto sul nodo il 16 dic 2026 (`lncli getinfo`, voce `uris`).
+# Se il nodo cambia onion, una riga nel config lo aggiorna senza deploy.
+try:
+    from config import NODO_PUBBLICO_INDIRIZZO
+except ImportError:
+    NODO_PUBBLICO_INDIRIZZO = (
+        "02e0a08d0e07d8de6871b9e9683c9974fab511736b30b482c5a15aa48406176050"
+        "@p2erpdwhcokduo2uxmmjytcx52ibxnoxrhjwbmge22sx7camzzo4fjid.onion:9735")
+_FORMA_NODO_PUBBLICO = re.compile(
+    r"0[23][0-9a-f]{64}@[a-z2-7]{56}\.onion:[0-9]{1,5}")
+
+
+def nodo_pubblico_indirizzo() -> str:
+    """L'INDIRIZZO DEL NODO DA MOSTRARE, o '' se la voce va spenta: leva
+    spenta, oppure una riga del config che non e' pubkey@<onion v3>:porta
+    (un IP, un refuso). Un giudice solo: lo legge /api/me, e il telefono
+    mostra la voce solo se riceve un indirizzo."""
+    if NODO_PUBBLICO_ATTIVO is not True:
+        return ""
+    uri = str(NODO_PUBBLICO_INDIRIZZO or "").strip().lower()
+    return uri if _FORMA_NODO_PUBBLICO.fullmatch(uri) else ""
+
+
+if NODO_PUBBLICO_ATTIVO is True and not nodo_pubblico_indirizzo():
+    print("[nodo] NODO_PUBBLICO_INDIRIZZO non e' pubkey@<onion v3>:porta: "
+          "«Apri un canale con Barattolo» resta spento (mai un IP)")
+
+
+# (Qui finisce il blocco del nodo pubblico. La riga non e' un vezzo: le
+# prove ritagliano una funzione fino alle due righe vuote che la seguono.)

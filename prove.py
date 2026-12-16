@@ -39587,8 +39587,15 @@ def _censimento(acceso, dopo=None):
               # la home di Natale (8 dic 2026): la riga del pannello
               # CHIAMA `_natale_oggi()`, che legge `_natale_md()`
               "_natale_md", "_natale_oggi",
+              # il nodo pubblico (16 dic 2026): la riga del pannello
+              # CHIAMA `nodo_pubblico_indirizzo()`
+              "nodo_pubblico_indirizzo",
               "_leve_stato"):
         exec(pezzo(f), amb)
+    # ...e la sua forma e l'indirizzo di serie, che `__missing__` farebbe 7
+    amb["_FORMA_NODO_PUBBLICO"] = re.compile(
+        r"0[23][0-9a-f]{64}@[a-z2-7]{56}\.onion:[0-9]{1,5}")
+    amb["NODO_PUBBLICO_INDIRIZZO"] = "02" + "a" * 64 + "@" + "b" * 56 + ".onion:9735"
     # ...e lo stato dell'ultimo giro, che `__missing__` farebbe 7
     amb["_RONDA_RELAY"] = {"stati": {}}
     amb["_RONDA_NOSTR"] = {"stati": {}}
@@ -64428,6 +64435,8 @@ LEVE_NEL_LIBRO = {
     "P2P_RIPUBBLICA_PROMEMORIA": "il bot te lo ricorda una volta",
     "P2P_INCASSO_DA_SOLO": "«⚡ Ricevi su …»",
     "P2P_INDIRIZZO_SEPARATO": "«⚡ Indirizzo per il P2P»",
+    # (16 dic 2026, cantiere canale-nodo)
+    "NODO_PUBBLICO_ATTIVO": "«⚡ Apri un canale con Barattolo»",
     "P2P_POSTA_ATTIVO": "«Contante per posta nel P2P»",
     "P2P_USDT_ATTIVO": "USDT",
     "P2P_CHF_ATTIVO": "franchi svizzeri",
@@ -64587,6 +64596,7 @@ LEVE_INTERNE = frozenset("""
     TELEGRAM_MINIAPP_LINK TRASLOCO_NOSTR VIA_EURO_MAX_EURO
     RISERVA_SOGLIA_AVVISO_SATS RISERVA_VERSATI_ANDREA_SATS
     NODO_ONCHAIN_A_MANO_SATS SALVADANAIO_VERSATI_ANDREA_SATS
+    NODO_PUBBLICO_INDIRIZZO
 """.split())
 
 
@@ -134913,7 +134923,9 @@ def prove_profilo_elegante():
         # (26 nov 2026) la valuta di «Non hai sats?», sotto la Lightning address
         # (4 dic 2026) ...e il salvadanaio di vendita, subito dopo
         # (8 dic 2026) i due neri di $₿aratto salgono nel loro gruppo
-        "grpIncassi": ["accLnAddress", "accDatiEuro", "accComeRicevi", "accOnchainIncasso", "accNwc"],
+        # (16 dic 2026) «⚡ Apri un canale con Barattolo», dopo il wallet NWC
+        "grpIncassi": ["accLnAddress", "accDatiEuro", "accComeRicevi", "accOnchainIncasso", "accNwc",
+                       "accNodoPubblico"],
         # (14 nov 2026) le recensioni ricevute, prima del livello
         # (17 nov 2026) ...e la porta della stradina degli obiettivi, poi quella
         # della Caccia a Tappo
@@ -146700,7 +146712,9 @@ def prove_dati_spedizione_copia():
           # dell'email nello spazio riservato: invisibile e intoccabile
           # (14 dic 2026, woo-plugin) e la chiave del plugin WooCommerce
           # nel cassetto del negozio collegato, solo a chi vende
-          (["copiaTracking", "pluginWooHTML", "rigaDato"], ["pannelloEmailCorriere", "pannelloRisposte",
+          # (16 dic 2026, canale-nodo) e l'indirizzo del nodo di Barattolo
+          # in «⚡ Apri un canale con Barattolo», nel Profilo
+          (["copiaTracking", "pluginWooHTML", "renderNodoPubblico", "rigaDato"], ["pannelloEmailCorriere", "pannelloRisposte",
                                            "righeIndirizzo", "riquadroSpedisciA", "riquadroSpedisciA", "riquadroSpedisciA"]),
           (sorted(chi for chi in [mini[mini.rfind("function ", 0, m.start()) + 9:
                                        mini.index("(", mini.rfind("function ", 0, m.start()) + 9)]
@@ -262181,7 +262195,7 @@ CATEGORIE = {
     "p2p": """
     foto_doppia nome_doppio blocco_p2p segnalati niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
-    controllo_fattura_p2p incasso_da_solo_p2p indirizzo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
+    controllo_fattura_p2p incasso_da_solo_p2p indirizzo_p2p nodo_pubblico dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
     autocomplete_comuni scambi_p2p_vecchi scambi_ovunque chiavi_parcheggiate
     disputa_per_sbaglio tor_chiavi_scambio chi_e_l_altro
@@ -263086,6 +263100,112 @@ def prove_richiesta_punti():
            "collaudo_chiedi_locker.py\n" in open("ci/compila.txt", encoding="utf-8").read()))
     prova("i testi nuovi del server e della pagina non dicono «assicurato»",
           False, "assicurat" in (t + c).lower())
+
+
+def prove_nodo_pubblico():
+    """«⚡ APRI UN CANALE CON BARATTOLO» (16 dic 2026, cantiere canale-nodo;
+    Andrea: «dare la possibilità di aprire canali LN direttamente su
+    Barattolo con nodo pubkey pubblica»; testi approvati da lui). Nel
+    Profilo, in «Wallet e incassi», l'indirizzo del nodo con 📋, il QR e
+    quattro passi.
+
+    Quel che qui si rompe in silenzio: un IP del nodo pubblicato (l'audit
+    del 2 set 2026 vuole SOLO l'onion: un IP lega il nodo al coordinator
+    Mostro); la leva che non spegne; la voce vuota o rotta quando il
+    config ha un refuso; il QR che porta altrove dall'indirizzo scritto."""
+    print("\n[il nodo pubblico: aprire un canale con Barattolo]")
+    import json as _json
+    import subprocess
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    nodo = ("02e0a08d0e07d8de6871b9e9683c9974fab511736b30b482c5a15aa48406176050"
+            "@p2erpdwhcokduo2uxmmjytcx52ibxnoxrhjwbmge22sx7camzzo4fjid.onion:9735")
+
+    # --- 1) LE SENTINELLE ------------------------------------------------
+    prova("la leva e' ACCESA di serie, una storta resta accesa, e sta nel pannello "
+          "e nel config d'esempio", [True, True, True, True],
+          ["except ImportError:\n    NODO_PUBBLICO_ATTIVO = True\n" in src,
+           "resta ACCESO come di serie\")\n        NODO_PUBBLICO_ATTIVO = True\n" in src,
+           '"NODO_PUBBLICO_ATTIVO", bool(nodo_pubblico_indirizzo()),' in pezzo("_leve_stato"),
+           "\nNODO_PUBBLICO_ATTIVO = True\n" in open("config_esempio.py", encoding="utf-8").read()])
+    prova("/api/me manda l'indirizzo dal giudice unico, mai la riga del config",
+          [True, False],
+          ['profilo["nodo_pubblico"] = nodo_pubblico_indirizzo()' in pezzo("mio_profilo"),
+           "NODO_PUBBLICO_INDIRIZZO" in pezzo("mio_profilo")])
+    prova("l'IP del nodo non sta scritto da nessuna parte nell'app", [False, False],
+          ["185.18.221.96" in mini, "185.18.221.96" in src])
+
+    # --- 2) IL GIUDICE, col suo blocco vero ------------------------------
+    i = src.index("\ntry:\n    from config import NODO_PUBBLICO_INDIRIZZO\n") + 1
+    f = src.index("\n\n\n", src.index("def nodo_pubblico_indirizzo("))
+    blocco = src[i:f]
+
+    def giudice(leva, riga, codice=blocco):
+        amb = {"re": re, "NODO_PUBBLICO_ATTIVO": leva}
+        exec(codice, amb)
+        if riga is not None:
+            amb["NODO_PUBBLICO_INDIRIZZO"] = riga
+        return amb["nodo_pubblico_indirizzo"]()
+
+    ip = nodo.split("@")[0] + "@185.18.221.96:9735"
+    casi = [(True, None), (True, " " + nodo.upper() + " "), (True, ip),
+            (True, nodo.replace(".onion", ".onio")), (True, ""), (True, 12345),
+            (False, None), ("si", None)]
+    prova("il giudice: di serie l'onion letto sul nodo; maiuscole e spazi si "
+          "puliscono; un IP, un refuso, il vuoto spengono; leva spenta o "
+          "storta spengono",
+          [nodo, nodo, "", "", "", "", "", ""],
+          [giudice(l, r) for l, r in casi])
+    # controprova: un giudice che non guarda la forma pubblica l'IP
+    rotto = blocco.replace("if _FORMA_NODO_PUBBLICO.fullmatch(uri) else",
+                           "if uri else")
+    prova("controprova: senza il controllo della forma l'IP passerebbe", ip,
+          giudice(True, ip, rotto))
+
+    # --- 3) IL TELEFONO, su un banco node --------------------------------
+    prova("la voce sta in «Wallet e incassi», dopo il wallet NWC, coi testi "
+          "approvati", [True, True, True, True, True, True, True],
+          [mini.index('id="accNwc"') < mini.index('id="accNodoPubblico"')
+           < mini.index('id="grpNegozio"'),
+           "renderNodoPubblico();" in pezzo_js(mini, "function renderLnAddress(){", "\n}\n"),
+           "myNodoPubblico = String(me.nodo_pubblico || '');" in mini,
+           "Collega il tuo nodo Lightning direttamente al nostro: paghi su Barattolo senza passare da altri nodi." in mini,
+           "<li>Incolla e scegli almeno 100.000 sats.</li>" in mini,
+           "Il nostro nodo si raggiunge solo via Tor: attivalo nel tuo wallet." in mini,
+           ">Apri un canale con Barattolo<" in mini])
+    js = "\n".join([
+        "const nodi = {};",
+        "function nodoFinto(id){ const cl = new Set(); return nodi[id] = {id, style:{display:'none'},"
+        " innerHTML:'', classList:{contains:c=>cl.has(c), add:c=>cl.add(c), remove:c=>cl.delete(c),"
+        " toggle:c=>(cl.has(c)?cl.delete(c):cl.add(c), cl.has(c))}}; }",
+        "nodoFinto('accNodoPubblico'); nodoFinto('nodoPubblicoBlocco'); nodoFinto('nodoPubblicoQr');",
+        "const el = id => nodi[id];",
+        "const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;');",
+        "let DEMO = false, myNodoPubblico = '';",
+        "const disegnati = [];",
+        "function disegnaQr(box, testo, modo){ disegnati.push([box.id, testo, modo]); box.classList.add('pronto'); }",
+        pezzo_js(mini, "function bottoneCopiaPiccolo(v, aria, classe){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function renderNodoPubblico(){"),
+        "const out = {};",
+        "renderNodoPubblico(); out.vuoto = nodi.accNodoPubblico.style.display;",
+        f"myNodoPubblico = {_json.dumps(nodo)}; renderNodoPubblico();",
+        "out.pieno = nodi.accNodoPubblico.style.display;",
+        "out.copia = nodi.nodoPubblicoBlocco.innerHTML.includes('data-v=\"' + myNodoPubblico + '\"');",
+        "disegnaQrNodoPubblico(); out.qrChiuso = disegnati.length;",
+        "nodi.accNodoPubblico.classList.add('open'); disegnaQrNodoPubblico(); disegnaQrNodoPubblico();",
+        "out.qr = disegnati;",
+        "DEMO = true; renderNodoPubblico(); out.demo = nodi.accNodoPubblico.style.display;",
+        "console.log(JSON.stringify(out));"])
+    r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+    try:
+        out = _json.loads(r.stdout)
+    except Exception:
+        out = {"errore": r.stderr[-400:]}
+    prova("telefono: senza indirizzo la voce non c'e'; con l'indirizzo c'e' e il 📋 "
+          "copia proprio quello; il QR solo a cassetto aperto, una volta, con "
+          "l'indirizzo scritto; in DEMO sparisce",
+          {"vuoto": "none", "pieno": "", "copia": True, "qrChiuso": 0,
+           "qr": [["nodoPubblicoQr", nodo, "Byte"]], "demo": "none"}, out)
 
 
 def prove_indirizzo_p2p():
@@ -267634,6 +267754,7 @@ def main():
               prove_segnalati,
               prove_woo_plugin,
               prove_woo_cassa,
+              prove_nodo_pubblico,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

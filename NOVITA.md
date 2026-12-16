@@ -1972,3 +1972,9 @@ frase: Hai scritto un libro? Adesso puoi venderne l'ebook in sats. Nel modulo Ve
 dove: Vendi → «Libri e media» → «Ebook e PDF»; nei Libri la pillola «📖 Ebook»; nell'ordine «📥 Scarica l'ebook».
 leva: EBOOK_ATTIVO
 pubblico: sì
+
+## 2026-12-16 · canale-col-nodo
+frase: Hai un tuo nodo Lightning? Adesso puoi aprire un canale direttamente col nodo di Barattolo: nel Profilo trovi l'indirizzo con 📋 e il QR, e quattro passi. Paghi su Barattolo senza passare da altri nodi, e i sats del canale restano tuoi. Il nostro nodo si raggiunge solo via Tor: attivalo nel tuo wallet.
+dove: Profilo → «Wallet e incassi» → «⚡ Apri un canale con Barattolo».
+leva: NODO_PUBBLICO_ATTIVO
+pubblico: sì
