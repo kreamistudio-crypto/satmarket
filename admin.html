@@ -1241,7 +1241,7 @@ function sezioneGuadagni(){
       <span class="pezzo" style="background:${col}"></span><b>${logoGU(logo)}${esc(nome)}</b>
       <span>${fmt(s)} sats <span class="sub">${entrate ? fmtd(s / entrate * 100, 0) + '%' : '—'}</span></span>
       <div class="barra" style="grid-column:1/-1"><b style="width:${entrate ? s / entrate * 100 : 0}%;background:${col}"></b></div></div>`).join('')}</div>
-    <div class="nota">Mercatino: protezione e commissione degli ordini conclusi (la commissione di oggi è ${fmtd(GU.commissione_percento, 2)}%). P2P: le commissioni lorde degli scambi conclusi, Lightning e on-chain. SATS Routing: la quota arrivata a swap@. Zap: il salvadanaio. Bitcoin Labs, Bitvero e «altro» si scrivono a mano qui sotto: se un referral arriva già sull'indirizzo degli zap, non scriverlo due volte.</div>`
+    <div class="nota">Mercatino: protezione e commissione degli ordini conclusi (la commissione di oggi è ${fmtd(GU.commissione_percento, 2)}%). P2P: le commissioni lorde degli scambi conclusi, Lightning e on-chain. SATS Routing: la quota arrivata a swap@. Zap: il salvadanaio. Bitcoin Labs: la quota arrivata a labs@ si conta da sola; Bitcoin Labs, Bitvero e «altro» si possono anche scrivere a mano qui sotto: se un pagamento arriva già su labs@ o sugli zap, non scriverlo due volte.</div>`
     : `<div style="font-weight:800">Volumi e commissioni per ${granGU()}</div>
     ${legenda([{nome: 'Volume mercatino', colore: colore('--f-merc')}, {nome: 'Volume P2P', colore: colore('--f-p2p')}, {nome: 'Commissioni (asse destro)', colore: colore('--sats')}])}
     <div class="grafico" id="gVolumiGU"></div>

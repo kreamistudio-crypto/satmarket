@@ -2458,6 +2458,15 @@ SWAP_LNBITS_URL = ""
 # SWAP_MAX_SATS: quello e' il tetto di uno swap dei venditori, piu' su.)
 SWAP_INDIRIZZO_MAX_SATS = 2_000_000
 
+# --- L'indirizzo di Bitcoin Labs: labs@barattolo.store (16 dic 2026) ---
+# Dove Bitcoin Labs manda ogni mese il referral di Barattolo. Sta sullo
+# STESSO salvadanaio degli zap (nessuna chiave nuova), ma il cruscotto
+# conta i suoi sats sotto «Bitcoin Labs» invece che fra gli zap. Nasce
+# ACCESO: senza il salvadanaio degli zap vale spento da solo.
+LABS_INDIRIZZO_ATTIVO = True
+# Il massimo di un singolo pagamento su labs@, in sats.
+LABS_INDIRIZZO_MAX_SATS = 2_000_000
+
 # --- Import aperto da Nostr -------------------------------------------
 # Barattolo mostra gli annunci NIP-99 che stanno su Nostr: chiunque
 # pubblichi in italiano si ritrova in vetrina, e chi non ci vuole

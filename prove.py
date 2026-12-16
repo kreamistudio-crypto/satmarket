@@ -39523,6 +39523,9 @@ def _censimento(acceso, dopo=None):
               # quindicesima volta, `_swap_quota_leve()` e i suoi giudici
               "swap_wallet", "swap_stessa_chiave_degli_zap", "swap_vivo",
               "swap_max_sats", "swap_indirizzo", "_swap_quota_leve",
+              # l'indirizzo di Bitcoin Labs, labs@ (16 dic 2026):
+              # `_labs_leve()` e i suoi giudici, nel gruppo degli zap
+              "labs_vivo", "labs_max_sats", "labs_indirizzo", "_labs_leve",
               # l'avviso dei DM Nostr (11 ott 2026): la decima volta
               # della trappola, `_dm_leve()` e i suoi due giudici — le
               # solite tre esplosioni lontane
@@ -133099,7 +133102,10 @@ def prove_indirizzo_swap():
     import sqlite3
     amb = _banco_swap()
     src = _SORGENTE
-    blocco = src[src.index("# ---------- L'INDIRIZZO DELLA QUOTA: swap@"):]
+    # fino all'inizio del blocco di labs@ (16 dic 2026), che sta DOPO e
+    # usa apposta la tabella degli zap
+    blocco = src[src.index("# ---------- L'INDIRIZZO DELLA QUOTA: swap@"):
+                 src.index("# ---------- L'INDIRIZZO DI BITCOIN LABS")]
     nudo = codice(blocco)
 
     # --- 1) chi e' vivo, e quando ------------------------------------
@@ -133292,6 +133298,196 @@ def prove_indirizzo_swap():
           and "SWAP_LNBITS_INVOICE_KEY" in prod
           and "SWAP_INDIRIZZO_ATTIVO = True" in prod
           and "/.well-known/lnurlp/swap" in prod)
+
+
+def _banco_labs(extra=None):
+    """L'ambiente di labs@ (16 dic 2026): quello degli zap (labs@ sta
+    sul loro salvadanaio) piu' i pezzi VERI del blocco di labs@."""
+    amb = _banco_zap()
+    amb.update({"LABS_INDIRIZZO_ATTIVO": True,
+                "LABS_INDIRIZZO_MAX_SATS": 2_000_000})
+    src = _SORGENTE
+    i = src.index('LABS_NOME = "labs"')
+    exec(src[i:src.index("def labs_vivo(", i)], amb)
+    i = src.index("MESI_IT = (")
+    exec(src[i:src.index("def data_ferie(", i)], amb)
+    for f in ("_fmt_sats", "_quando_appuntamento", "labs_vivo",
+              "labs_max_sats", "labs_indirizzo", "labs_metadata",
+              "labs_citofono", "labs_avviso"):
+        exec(pezzo(f), amb)
+    amb.update(extra or {})
+    return amb
+
+
+def prove_indirizzo_labs():
+    """L'INDIRIZZO DI BITCOIN LABS (16 dic 2026, cantiere labs-indirizzo;
+    Andrea: si aggiornano da soli SOLO gli incassi). labs@barattolo.store
+    e' un nome in piu' sul salvadanaio degli zap: le sue fatture portano
+    `tipo='labs'`, e il cruscotto le conta sotto Bitcoin Labs e non fra
+    gli zap. Qui i pezzi PURI (chi e' vivo, il tetto, il citofono senza
+    Nostr, l'avviso), le fonti del cruscotto fatte girare su un database
+    vero in memoria, e le sentinelle sui gesti."""
+    print("\n[l'indirizzo di Bitcoin Labs, labs@]")
+    import ast as _ast
+    import sqlite3
+    amb = _banco_labs()
+    src = _SORGENTE
+
+    # --- 1) chi e' vivo, e quando ------------------------------------
+    prova("leva accesa e salvadanaio degli zap: vivo", True, amb["labs_vivo"]())
+    for nome, valore, perche in (
+            ("LABS_INDIRIZZO_ATTIVO", False, "la leva spenta"),
+            ("ZAP_ATTIVO", False, "gli zap spenti"),
+            ("ZAP_LNBITS_INVOICE_KEY", "", "senza il salvadanaio degli zap")):
+        prova(f"{perche}: spento", False,
+              _banco_labs({nome: valore})["labs_vivo"]())
+    prova("il tetto: il numero del config, e 2.000.000 se e' storto o zero",
+          [500, 2_000_000, 2_000_000, 2_000_000, 5_000_000],
+          [_banco_labs({"LABS_INDIRIZZO_MAX_SATS": v})["labs_max_sats"]()
+           for v in (500, "storto", 0, None, 5_000_000)])
+    prova("...e il tetto degli zap resta il suo", 100_000, amb["zap_max_sats"]())
+
+    # --- 2) il citofono, senza Nostr -----------------------------------
+    cit = amb["labs_citofono"]()
+    prova("il citofono: un payRequest da 1 a 2.000.000 sat, commento a 140",
+          ("payRequest", "https://barattolo.store/api/lnurl/labs", 1000,
+           2_000_000_000, 140),
+          (cit["tag"], cit["callback"], cit["minSendable"], cit["maxSendable"],
+           cit["commentAllowed"]))
+    prova("...la metadata porta labs@barattolo.store",
+          [["text/plain", "Quota di Bitcoin Labs a Barattolo"],
+           ["text/identifier", "labs@barattolo.store"]],
+          json.loads(cit["metadata"]))
+    prova("...e NIENT'ALTRO: nessun campo Nostr, anche con la chiave della "
+          "piattaforma", ({"tag", "callback", "minSendable", "maxSendable",
+                           "metadata", "commentAllowed"}, True),
+          (set(cit), amb["_NOSTR"] is not None))
+
+    # --- 3) l'avviso -----------------------------------------------------
+    ts = 1_797_400_000
+    testo = amb["labs_avviso"](42_000, ts)
+    prova("l'avviso dice l'importo, l'indirizzo e l'ora", True,
+          "42.000 sats" in testo and "labs@barattolo.store" in testo
+          and amb["_quando_appuntamento"](ts) in testo)
+    prova("...e prende SOLO importo e ora: il commento non ci puo' entrare",
+          ["sats", "quando"],
+          [a.arg for a in _ast.parse(pezzo("labs_avviso")).body[0].args.args])
+
+    # --- 4) il cruscotto: le fonti su un database vero -----------------
+    def _zap_db_finto():
+        c = sqlite3.connect(":memory:")
+        c.row_factory = sqlite3.Row
+        amb["_zap_prepara_tabella"](c)
+        for h, sats, tipo, stato, quando in (
+                ("a" * 64, 21, "semplice", "pagato", 1_797_000_000),
+                ("b" * 64, 2_100, "labs", "pagato", 1_797_000_000),
+                ("c" * 64, 9_000, "labs", "attesa", 1_797_000_000),
+                ("d" * 64, 50, "zap", "pagato", 1_797_100_000)):
+            c.execute("INSERT INTO zap(payment_hash,sats,tipo,stato,pagato_il)"
+                      " VALUES(?,?,?,?,?)", (h, sats, tipo, stato, quando))
+        return c
+
+    def _swap_db_finto():
+        c = sqlite3.connect(":memory:")
+        c.row_factory = sqlite3.Row
+        c.execute("CREATE TABLE swap_quota(sats INTEGER, stato TEXT, "
+                  "pagato_il INTEGER)")
+        c.execute("INSERT INTO swap_quota VALUES(2700,'pagato',1797000000)")
+        return c
+
+    def _niente(*a, **k):
+        raise sqlite3.OperationalError("niente P2P nel banco")
+
+    fonti_amb = {"sqlite3": sqlite3, "LABS_TIPO": amb["LABS_TIPO"],
+                 "_zap_db": _zap_db_finto, "_swap_db": _swap_db_finto,
+                 "_consolida_conti_p2p": _niente,
+                 "_conti_onchain_p2p": _niente,
+                 "_leggi_onchain_conti_p2p": lambda: None,
+                 "netto_venditore": lambda x: x,
+                 "_giorno": lambda ts: time.strftime(
+                     "%Y-%m-%d", time.gmtime(int(ts)))}
+    exec(pezzo("_fonti_guadagni"), fonti_amb)
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.execute("CREATE TABLE ordini(creato, prezzo_sats, protezione_sats, "
+                "spedizione_resa_sats, stato, prova)")
+    import io as _io
+    import contextlib as _cl
+    with _cl.redirect_stdout(_io.StringIO()):
+        merc, p2p, routing, zap, labs = fonti_amb["_fonti_guadagni"](con, 0)
+    g1, g2 = fonti_amb["_giorno"](1_797_000_000), fonti_amb["_giorno"](1_797_100_000)
+    prova("le fonti: la riga labs PAGATA va sotto Bitcoin Labs, gli zap "
+          "restano zap, una in attesa non conta",
+          ([(g1, 2_700)], [(g1, 21), (g2, 50)], [(g1, 2_100)]),
+          (routing, zap, labs))
+    exec(pezzo("_date_ricorrenza_cassa") + "\n\n" + pezzo("serie_guadagni"),
+         fonti_amb)
+    sg = fonti_amb["serie_guadagni"](merc, p2p, routing, zap, [], {}, 90000.0,
+                                     g2, labs=labs)
+    prova("...e nella serie: Bitcoin Labs alla sua colonna, gli zap senza labs",
+          [[g1, 0, 0, 0, 0, 2_700, 21, 2_100, 0, 0, 0],
+           [g2, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0]], sg["giorni"])
+    prova("...e chi chiama senza labs (le prove di prima) non cambia", True,
+          fonti_amb["serie_guadagni"](merc, p2p, routing, zap, [], {}, 1.0,
+                                      g2)["giorni"][0][7] == 0)
+    prova("la rotta del cruscotto passa labs a parte", True,
+          "labs=fonti[4]" in codice(pezzo("guadagni_admin")))
+
+    # --- 5) le sentinelle sui gesti -------------------------------------
+    cit_src = codice(pezzo("zap_lnurlp"))
+    prova("il citofono: il nome labs risponde da labs_citofono, 404 a leva "
+          "spenta, prima di zap", True,
+          "if nome == LABS_NOME:" in cit_src
+          and cit_src.index("if not labs_vivo():") < cit_src.index("labs_citofono()")
+          and cit_src.index("labs_citofono()") < cit_src.index("if nome != ZAP_NOME"))
+    prova("...e il citofono e' ancora una rotta sola, GET e HEAD", (1, 1),
+          (src.count('@app.get("/.well-known/lnurlp/{nome}")'),
+           src.count('@app.head("/.well-known/lnurlp/{nome}")')))
+    cb = codice(pezzo("labs_fattura"))
+    ordine = [cb.index(x) for x in (
+        "if not labs_vivo():", "_secchio_passa(", "int(amount) % 1000",
+        "len(comment) > ZAP_COMMENTO", "if nostr:",
+        "in_attesa >= ZAP_MAX_ATTESA", "await zap_conia(",
+        "INSERT OR IGNORE INTO zap")]
+    prova("il callback: la leva, il freno, i limiti, niente zap Nostr, il "
+          "tetto — e SOLO DOPO LNbits e la riga", ordine, sorted(ordine))
+    prova("...conia sul salvadanaio degli zap con la SUA metadata, e la riga "
+          "e' labs", True,
+          "zap_conia(sats, labs_metadata(), None, LABS_TESTO)" in cb
+          and "LABS_TIPO" in cb)
+    inc = codice(pezzo("_zap_incassa"))
+    prova("l'incasso di una riga labs: dopo il cancello, avviso nei "
+          "riepiloghi, e via prima della ricevuta e del grazie", True,
+          inc.index("if not mia:") < inc.index("if riga[\"tipo\"] == LABS_TIPO:")
+          < inc.index("labs_avviso(")
+          < inc.index("return", inc.index("labs_avviso("))
+          < inc.index("_zap_pubblica(") < inc.index("_zap_grazie(")
+          and 'argomento="riepiloghi"' in inc)
+    card = codice(pezzo("dati_zap_cruscotto"))
+    prova("la card degli zap non conta labs@ (tre domande, tre filtri)", 3,
+          card.count("tipo!=?"))
+    filtro = src[src.index("class _ZapQueryFuoriDalJournal("):
+                 src.index('@app.get("/.well-known/lnurlp/{nome}")')]
+    prova("la query del callback di labs@ non entra nel registro degli accessi",
+          True, 'a[2].startswith("/api/lnurl/labs?")' in filtro
+          and '("/api/lnurl/labs?…",)' in filtro)
+    prova("il pannello delle leve chiede a _labs_leve, in un gruppo che "
+          "Tappo non legge", True,
+          '"voci": _labs_leve()' in codice(pezzo("_leve_stato"))
+          and '"🔬 Indirizzo della quota Bitcoin Labs")' in src)
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("la leva nasce ACCESA (regola del 14 nov), nel codice e "
+          "nell'esempio, col tetto a 2.000.000", True,
+          "except ImportError:\n    LABS_INDIRIZZO_ATTIVO = True\n" in src
+          and "except ImportError:\n    LABS_INDIRIZZO_MAX_SATS = 2_000_000\n" in src
+          and "\nLABS_INDIRIZZO_ATTIVO = True\n" in esempio
+          and "\nLABS_INDIRIZZO_MAX_SATS = 2_000_000\n" in esempio)
+    prova("il collaudo gira in CI, nella gabbia", True,
+          "collaudo_indirizzo_labs" in _collaudi_della_ci())
+    arch = open(os.path.join("docs", "ARCHITETTURA.md"), encoding="utf-8").read()
+    prova("ARCHITETTURA elenca le rotte e la voce", True,
+          "`/.well-known/lnurlp/labs`" in arch and "`/api/lnurl/labs`" in arch
+          and "L'INDIRIZZO DI BITCOIN LABS" in arch)
 
 
 def prove_avviso_dm_nostr():
@@ -201432,8 +201628,10 @@ def prove_canale_admin():
           # riepiloghi: /woo @utente fidato o normale
           # (16 dic 2026, avvisi-cassaforte) uno nella liquidita': il
           # pagamento riuscito della cassaforte, al posto di LNbits
+          # (16 dic 2026, labs-indirizzo) uno nei riepiloghi: la quota
+          # arrivata su labs@, come quella di swap@
           {"assistenza": 1, "dispute": 17, "dm": 1, "errori": 58,
-           "liquidita": 11, "moderazione": 42, "riepiloghi": 40}, per_stanza)
+           "liquidita": 11, "moderazione": 42, "riepiloghi": 41}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -201541,7 +201739,8 @@ def prove_canale_admin():
           "WooCommerce l'ordine che non nasce sul sito e /woo, e il suo "
           "rimborso che non arriva; e della sua cassa il pagamento ai "
           "moderatori, l'avviso che non arriva al sito e il negozio "
-          "fidato; dal 16 dic il pagamento riuscito della cassaforte)", 181,
+          "fidato; dal 16 dic il pagamento riuscito della cassaforte, e "
+          "la quota arrivata su labs@)", 182,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -262024,7 +262223,7 @@ CATEGORIE = {
     "swap": """
     swap_cella swap_preventivo swap_telefono swap_fornitori
     swap_pagamento grafica_swap cartone_submarine cambio_libero cifra_copia nome_swap volume_cambio swap_ritiro_perche
-    margine_cassaforte avvisi_cassaforte indirizzo_swap
+    margine_cassaforte avvisi_cassaforte indirizzo_swap indirizzo_labs
     swap_auto swap_auto_scalini swap_auto_schermate swap_auto_tasto
     onchain_verso_lightning parole_uniche backup_obbligato
     """.split(),
@@ -267177,6 +267376,7 @@ def main():
               prove_cruscotto_guadagni,
               prove_di_chi_sono,
               prove_indirizzo_swap,
+              prove_indirizzo_labs,
               prove_logo_compra_vendi,
               prove_avviso_dm_nostr,
               prove_foto_obbligatorie,

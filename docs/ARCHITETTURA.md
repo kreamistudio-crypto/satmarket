@@ -33174,6 +33174,11 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    di zap@ con un secondo nome nella whitelist, e il suo callback;
    niente Nostr, 404 a leva `SWAP_INDIRIZZO_ATTIVO` spenta; vedi
    «L'INDIRIZZO DELLA QUOTA»),
+   `/.well-known/lnurlp/labs` e `/api/lnurl/labs` (16 dic 2026,
+   l'indirizzo di Bitcoin Labs `labs@barattolo.store`: lo STESSO
+   citofono, terzo nome della whitelist, e il suo callback; niente
+   Nostr, 404 a leva `LABS_INDIRIZZO_ATTIVO` spenta o senza il
+   salvadanaio degli zap; vedi «L'INDIRIZZO DI BITCOIN LABS»),
    `/api/payjoin/{gettone}` (16 nov 2026, la porta del PayJoin degli
    acquisti on-chain: la bussa il wallet di chi compra, senza sessione,
    POST e OPTIONS, CORS aperto; il gettone a caso è dell'ordine, e senza
@@ -35715,6 +35720,35 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   (`_swap_quota_leve`). LE PROVE: `prove_indirizzo_swap` e
   `collaudo_indirizzo_swap` (in CI nella gabbia). La procedura:
   PRODUZIONE, «L'INDIRIZZO DELLA QUOTA».
+
+- L'INDIRIZZO DI BITCOIN LABS: labs@barattolo.store (16 dic 2026, perché
+  in CANTIERI, «L'indirizzo di Bitcoin Labs»). Dove Bitcoin Labs manda
+  ogni mese il referral. A differenza di swap@ NON ha un wallet suo: è
+  un terzo nome sul SALVADANAIO DEGLI ZAP (dove quei sats arrivavano già
+  prima), quindi nessuna chiave nuova; le sue righe stanno nella tabella
+  `zap` con `tipo='labs'` (`LABS_TIPO`), e l'orologio degli zap le
+  guarda col wallet giusto senza saperlo.
+  LE ROTTE: il citofono `zap_lnurlp` risponde al nome `labs` da
+  `labs_citofono` (niente `allowsNostr`), PRIMA del controllo di `zap`;
+  il callback `GET /api/lnurl/labs` (`labs_fattura`) fa i gesti di
+  swap@ nello stesso ordine — leva, freno degli zap, limiti, no a
+  Nostr, tetto delle attese della tabella `zap` (`ZAP_MAX_ATTESA`),
+  poi `zap_conia(sats, labs_metadata(), None, LABS_TESTO)` e la riga.
+  Tetto `labs_max_sats()` (leva `LABS_INDIRIZZO_MAX_SATS`, 2.000.000).
+  `labs_vivo()` = leva E `zap_vivo()`: la leva NASCE ACCESA (regola del
+  14 nov) e senza il salvadanaio vale spenta.
+  L'INCASSO: `_zap_incassa`, dopo il cancello, per una riga `labs` manda
+  `labs_avviso` (importo e ora) nei 📊 Riepiloghi ed ESCE prima della
+  ricevuta NIP-57 e del grazie.
+  IL CRUSCOTTO: `_fonti_guadagni` torna CINQUE fonti, l'ultima `labs`
+  (le righe `labs` pagate); `serie_guadagni(..., labs=...)` le somma
+  nella colonna di Bitcoin Labs (la stessa delle voci a mano), e gli
+  zap restano zap. La card «Zap» (`dati_zap_cruscotto`) lascia fuori
+  le righe `labs` dai conteggi; il saldo del wallet è uno solo e le
+  comprende. Le leve: `_labs_leve`, nel gruppo «🔬 Indirizzo della
+  quota Bitcoin Labs» (in `_TAPPO_GRUPPI_INTERNI`: Tappo non lo legge). La query del callback esce dal
+  registro degli accessi (`_ZapQueryFuoriDalJournal`). LE PROVE:
+  `prove_indirizzo_labs`.
 
 - L'AVVISO DEI DM A BARATTOLO (11 ott 2026, perché in CANTIERI,
   «L'avviso dei DM a Barattolo su Nostr»). Un DM al profilo Nostr di

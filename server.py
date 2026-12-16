@@ -50340,7 +50340,7 @@ def _date_ricorrenza_cassa(giorno: str, ricorrenza: str, fine: str,
 
 def serie_guadagni(mercatino: list, p2p: list, routing: list, zap: list,
                    movimenti: list, prezzi: dict, eur_ora: float,
-                   oggi: str) -> dict:
+                   oggi: str, labs: list = ()) -> dict:
     """PURA: le serie GIORNALIERE della sezione «💰 Guadagni».
     `mercatino` e `p2p` sono (giorno, volume, commissione); `routing` e
     `zap` (giorno, sats); `movimenti` le righe di `cassa_movimenti`;
@@ -50367,6 +50367,10 @@ def serie_guadagni(mercatino: list, p2p: list, routing: list, zap: list,
         riga(g)[4] += int(s)
     for g, s in zap:
         riga(g)[5] += int(s)
+    # la quota arrivata a labs@ (16 dic 2026) va nella colonna di Bitcoin
+    # Labs, la stessa delle voci a mano
+    for g, s in labs:
+        riga(g)[6] += int(s)
     for m in movimenti:
         for g in _date_ricorrenza_cassa(m["giorno"], m["ricorrenza"],
                                         m.get("fine") or "", oggi):
@@ -50388,8 +50392,9 @@ def serie_guadagni(mercatino: list, p2p: list, routing: list, zap: list,
 
 
 def _fonti_guadagni(con, adesso: int) -> tuple:
-    """Le quattro fonti automatiche, lette dai loro database: (mercatino,
-    p2p, routing, zap) nella forma di `serie_guadagni`. Un database che
+    """Le cinque fonti automatiche, lette dai loro database: (mercatino,
+    p2p, routing, zap, labs) nella forma di `serie_guadagni`; `labs`
+    (16 dic 2026) e' la quota di Bitcoin Labs arrivata a labs@. Un database che
     manca (un server senza P2P, senza zap) vale una lista vuota."""
     mercatino = []
     for o in con.execute(
@@ -50419,7 +50424,7 @@ def _fonti_guadagni(con, adesso: int) -> tuple:
         v, c = int(r["sats_venditore"] or 0), int(r["sats_compratore"] or 0)
         comm = v - c if v > 0 and c > 0 and v >= c else 0
         p2p.append((_giorno(r["chiuso"] or 0), int(r["sats"] or 0), comm))
-    routing, zap = [], []
+    routing, zap, labs = [], [], []
     for apri, tabella, dove in ((_swap_db, "swap_quota", routing),
                                 (_zap_db, "zap", zap)):
         try:
@@ -50427,15 +50432,19 @@ def _fonti_guadagni(con, adesso: int) -> tuple:
         except Exception:
             continue
         try:
-            dove.extend((_giorno(r["pagato_il"] or 0), int(r["sats"] or 0))
-                        for r in c2.execute(
-                            f"SELECT pagato_il, sats FROM {tabella} "
-                            "WHERE stato='pagato'"))
+            for r in c2.execute(f"SELECT * FROM {tabella} "
+                                "WHERE stato='pagato'"):
+                # labs@ (16 dic 2026): stessa tabella degli zap, ma la
+                # riga `labs` e' la quota di Bitcoin Labs
+                giusta = labs if (tabella == "zap" and
+                                  r["tipo"] == LABS_TIPO) else dove
+                giusta.append((_giorno(r["pagato_il"] or 0),
+                               int(r["sats"] or 0)))
         except sqlite3.OperationalError:
             pass
         finally:
             c2.close()
-    return mercatino, p2p, routing, zap
+    return mercatino, p2p, routing, zap, labs
 
 
 def _movimenti_cassa(con) -> list:
@@ -50474,7 +50483,8 @@ async def guadagni_admin(x_tg_init_data: str = Header(""),
                   con.execute("SELECT data, prezzo_eur FROM prezzo_storico")}
     finally:
         con.close()
-    dati = serie_guadagni(*fonti, movimenti, prezzi, eur_ora, _giorno(adesso))
+    dati = serie_guadagni(*fonti[:4], movimenti, prezzi, eur_ora,
+                          _giorno(adesso), labs=fonti[4])
     dati.update(movimenti=movimenti, eur_per_btc=eur_ora,
                 commissione_percento=float(COMMISSIONE_PERCENTO or 0),
                 generato=adesso)
@@ -53468,6 +53478,10 @@ def _leve_stato():
         # L'INDIRIZZO LIGHTNING DI CASA (10 ott 2026): le voci le da'
         # `_zap_leve`, che chiede ai giudici vivi e non dice la chiave.
         {"gruppo": "⚡ Indirizzo Lightning di casa", "voci": _zap_leve()},
+        # L'INDIRIZZO DI BITCOIN LABS (16 dic 2026): labs@, sullo stesso
+        # salvadanaio degli zap; le voci da `_labs_leve`
+        {"gruppo": "🔬 Indirizzo della quota Bitcoin Labs",
+         "voci": _labs_leve()},
         # L'INDIRIZZO DELLA QUOTA (19 ott 2026): swap@, le voci da
         # `_swap_quota_leve`.
         {"gruppo": "🔄 Indirizzo della quota SATS Routing",
@@ -53912,7 +53926,8 @@ _TAPPO_GRUPPI_INTERNI = ("🚦 Sicurezza", "🔔 Avvisi ai moderatori",
                          "🤖 Assistente del bot",
                          "🫙 Tappo (il bot del canale, su n8n)", "🐦 Cassa di risonanza su X",
                          "⚡ Indirizzo Lightning di casa",
-                         "🔄 Indirizzo della quota SATS Routing")
+                         "🔄 Indirizzo della quota SATS Routing",
+                         "🔬 Indirizzo della quota Bitcoin Labs")
 _TAPPO_CHIAVE_INTERNA = re.compile(
     r"(_IDS?$|_ID_|TOKEN|SEGRET|CHIAVE|_KEY|NPUB|RELAY|URL|API|CANALE|XPUB|"
     r"REFERRAL|MACAROON|WEBHOOK|NIP05|MODELLO|MEMPOOL|FORNITORI|GUARDIA|"
@@ -164336,7 +164351,7 @@ async def zap_conia(sats: int, descrizione: str, wallet: tuple = None,
     li' sopra non sarebbe uno zap per nessun client.
     `wallet` e `memo` li passa SOLO l'indirizzo della quota (swap@): un
     altro wallet con la sua invoice key, un altro memo. Senza, e' il
-    salvadanaio degli zap di sempre."""
+    salvadanaio degli zap di sempre (labs@ passa solo il suo memo)."""
     url, chiave = zap_wallet() if wallet is None else wallet
     grezzo = descrizione.encode("utf-8")
     impronta = hashlib.sha256(grezzo).hexdigest()
@@ -164459,6 +164474,18 @@ async def _zap_incassa(riga: dict, esito: dict, adesso: int):
     finally:
         con.close()
     if not mia:
+        return
+    if riga["tipo"] == LABS_TIPO:
+        # LA QUOTA DI BITCOIN LABS (16 dic 2026): niente ricevuta, niente
+        # grazie; un avviso al gruppo degli admin, come swap@
+        print(f"🔬 labs@: arrivati {_fmt_sats(riga['sats'])} sats, fattura "
+              f"{riga['payment_hash'][:8]}…", flush=True)
+        try:
+            await notifica_admin(labs_avviso(riga["sats"], adesso),
+                                 argomento="riepiloghi")
+        except Exception as e:
+            print(f"⚠️ labs@: avviso al gruppo non partito "
+                  f"({type(e).__name__})", flush=True)
         return
     chi = (f"zap di {riga['mittente'][:8]}…" if riga["tipo"] == "zap"
            else "pagamento semplice")
@@ -164707,6 +164734,10 @@ class _ZapQueryFuoriDalJournal(logging.Filter):
                 # lo stesso per l'indirizzo della quota (swap@, 19 ott 2026):
                 # anche li' la query porta il commento di chi paga
                 record.args = a[:2] + ("/api/lnurl/swap?…",) + a[3:]
+            elif isinstance(a, tuple) and len(a) >= 3 and isinstance(a[2], str) \
+                    and a[2].startswith("/api/lnurl/labs?"):
+                # e per labs@ (16 dic 2026), per la stessa ragione
+                record.args = a[:2] + ("/api/lnurl/labs?…",) + a[3:]
         except Exception:
             pass
         return True
@@ -164722,13 +164753,18 @@ def zap_lnurlp(nome: str):
     rotta esplicita (regola ferrea 3), HEAD con la sua riga, CORS aperto
     perche' a chiedere e' il JavaScript di un client su un altro
     dominio, mai un redirect. Il nome arriva dal client e passa da una
-    whitelist di DUE: `zap` e, dal 19 ott 2026, `swap` (l'indirizzo
-    della quota di SATS Routing, che ha il suo citofono senza Nostr).
+    whitelist di TRE: `zap`, dal 19 ott 2026 `swap` (l'indirizzo
+    della quota di SATS Routing, che ha il suo citofono senza Nostr) e
+    dal 16 dic 2026 `labs` (la quota di Bitcoin Labs, senza Nostr).
     Non tocca ne' il database ne' LNbits, quindi non ha un freno."""
     if nome == SWAP_NOME:
         if not swap_vivo():
             return _zap_errore("Qui questo indirizzo non c'è", 404)
         return _zap_risposta(swap_citofono(), cache="public, max-age=300")
+    if nome == LABS_NOME:
+        if not labs_vivo():
+            return _zap_errore("Qui questo indirizzo non c'è", 404)
+        return _zap_risposta(labs_citofono(), cache="public, max-age=300")
     if nome != ZAP_NOME or not zap_vivo():
         return _zap_errore("Qui questo indirizzo non c'è", 404)
     return _zap_risposta(zap_citofono(), cache="public, max-age=300")
@@ -164825,14 +164861,18 @@ async def dati_zap_cruscotto():
     sempre passando da `esc`."""
     con = _zap_db()
     try:
+        # la quota di Bitcoin Labs (labs@, 16 dic 2026) sta nella stessa
+        # tabella ma non e' uno zap: la conta il cruscotto sotto la sua fonte
         tot = con.execute("SELECT COUNT(*) AS n, COALESCE(SUM(sats),0) AS s "
-                          "FROM zap WHERE stato='pagato'").fetchone()
+                          "FROM zap WHERE stato='pagato' AND tipo!=?",
+                          (LABS_TIPO,)).fetchone()
         in_attesa = con.execute(
-            "SELECT COUNT(*) AS n FROM zap WHERE stato='attesa'").fetchone()["n"]
+            "SELECT COUNT(*) AS n FROM zap WHERE stato='attesa' AND tipo!=?",
+            (LABS_TIPO,)).fetchone()["n"]
         ultimi = [dict(r) for r in con.execute(
             "SELECT pagato_il, sats, tipo, mittente, commento, ricevuta_relay "
-            "FROM zap WHERE stato='pagato' ORDER BY pagato_il DESC, id DESC "
-            "LIMIT 20")]
+            "FROM zap WHERE stato='pagato' AND tipo!=? "
+            "ORDER BY pagato_il DESC, id DESC LIMIT 20", (LABS_TIPO,))]
     finally:
         con.close()
     if not zap_vivo() and not tot["n"]:
@@ -167910,6 +167950,175 @@ def _swap_quota_leve() -> list:
 # (Qui finisce il blocco dell'indirizzo della quota. La riga non e' un
 # vezzo: le prove ritagliano una funzione fino alle due righe vuote che
 # la seguono, e l'ultima del file senza niente dopo non si ritaglia.)
+
+
+# ---------- L'INDIRIZZO DI BITCOIN LABS: labs@barattolo.store ----------
+# (16 dic 2026, cantiere «labs-indirizzo», scelta di Andrea: «solo gli
+# incassi» si aggiornano da soli, le spese le scrive lui a mano.)
+# Bitcoin Labs (Carmrain) paga ogni mese il referral di Barattolo, e fino
+# a oggi lo mandava a zap@: nel cruscotto finiva fra gli «Zap», e la
+# colonna «Bitcoin Labs» restava vuota se nessuno la riscriveva a mano
+# (col rischio di contarla due volte). labs@ e' un nome in piu' sullo
+# STESSO salvadanaio degli zap — i sats vanno dove andavano ieri, quindi
+# niente wallet nuovo e niente chiave nuova sul VPS — ma ogni fattura
+# porta `tipo='labs'`, e il cruscotto la conta sotto Bitcoin Labs.
+#
+#   · IL CITOFONO e' lo stesso `/.well-known/lnurlp/{nome}` (regola
+#     ferrea 3): il nome `labs` risponde da `labs_citofono`. Niente
+#     Nostr, come swap@: niente `allowsNostr`, e il callback rifiuta
+#     una richiesta di zap.
+#   · IL CALLBACK, `/api/lnurl/labs`: conia sul salvadanaio, col freno
+#     e il tetto delle attese degli zap (la tabella e' la stessa), e il
+#     tetto di un pagamento suo (`LABS_INDIRIZZO_MAX_SATS`): un referral
+#     del mese puo' valere piu' di uno zap.
+#   · L'OROLOGIO e' quello degli zap: guarda tutta la tabella col wallet
+#     giusto. Per una riga `labs` non firma ricevute e non manda grazie;
+#     manda UN avviso al gruppo degli admin (📊 Riepiloghi).
+#
+# LA LEVA NASCE ACCESA (regola del 14 nov 2026) ma vale spenta senza il
+# salvadanaio degli zap: `labs_vivo` chiede anche `zap_vivo`.
+try:
+    from config import LABS_INDIRIZZO_ATTIVO
+except ImportError:
+    LABS_INDIRIZZO_ATTIVO = True
+try:
+    from config import LABS_INDIRIZZO_MAX_SATS
+except ImportError:
+    LABS_INDIRIZZO_MAX_SATS = 2_000_000
+
+LABS_NOME = "labs"
+LABS_TIPO = "labs"              # il `tipo` delle sue righe nella tabella `zap`
+LABS_TESTO = "Quota di Bitcoin Labs a Barattolo"
+LABS_MAX_SATS_SERIE = 2_000_000
+
+
+def labs_vivo() -> bool:
+    """L'indirizzo risponde: la leva accesa E il salvadanaio degli zap."""
+    return bool(LABS_INDIRIZZO_ATTIVO) and zap_vivo()
+
+
+def labs_max_sats() -> int:
+    """Il tetto di un pagamento, letto vivo; una riga storta vale il
+    default, non zero."""
+    try:
+        n = int(LABS_INDIRIZZO_MAX_SATS)
+    except (TypeError, ValueError):
+        return LABS_MAX_SATS_SERIE
+    return n if n >= ZAP_MIN_SATS else LABS_MAX_SATS_SERIE
+
+
+def labs_indirizzo() -> str:
+    """labs@barattolo.store, col dominio di URL_PUBBLICO."""
+    return f"{LABS_NOME}@{urlparse(URL_PUBBLICO).hostname or ''}"
+
+
+def labs_metadata() -> str:
+    """La `metadata` di LUD-06 di labs@, sempre la stessa byte per byte
+    (la fattura ne porta l'impronta)."""
+    return json.dumps([["text/plain", LABS_TESTO],
+                       ["text/identifier", labs_indirizzo()]],
+                      separators=(",", ":"), ensure_ascii=False)
+
+
+def labs_citofono() -> dict:
+    """La risposta di `/.well-known/lnurlp/labs`: un payRequest di
+    LUD-06 col commento di LUD-12, e NIENT'ALTRO — niente campi Nostr."""
+    return {"tag": "payRequest",
+            "callback": f"{URL_PUBBLICO}/api/lnurl/labs",
+            "minSendable": ZAP_MIN_SATS * 1000,
+            "maxSendable": labs_max_sats() * 1000,
+            "metadata": labs_metadata(),
+            "commentAllowed": ZAP_COMMENTO}
+
+
+def labs_avviso(sats: int, quando: int) -> str:
+    """PURA: il testo dell'avviso al gruppo. Importo e ora, e nient'altro:
+    il commento lo scrive chi paga, e labs@ lo puo' pagare chiunque."""
+    return (f"🔬 Arrivati {_fmt_sats(sats)} sats su {labs_indirizzo()}, "
+            f"{_quando_appuntamento(quando)}.\n"
+            "È l'indirizzo della quota di Bitcoin Labs: i sats stanno nel "
+            "salvadanaio degli zap, e il cruscotto li conta sotto "
+            "Bitcoin Labs.")
+
+
+@app.get("/api/lnurl/labs")
+async def labs_fattura(request: Request, amount: str = "", comment: str = "",
+                       nostr: str = ""):
+    """IL CALLBACK di labs@: conia la fattura sul salvadanaio degli zap.
+    Gli stessi controlli di swap@, nello stesso ordine, col tetto suo;
+    una richiesta di zap (`nostr`) si rifiuta prima di coniare."""
+    if not labs_vivo():
+        return _zap_errore("Qui questo indirizzo non c'è", 404)
+    adesso = time.time()
+    ip = _ip_di(request)
+    # il freno e' quello degli zap, apposta: stesso nodo, stesso wallet
+    if (ip and not _secchio_passa(f"zap:{ip}", *FRENI["zap"], adesso)) \
+            or not _secchio_passa("zap_tutti:tutti", *FRENI["zap_tutti"], adesso):
+        return _zap_errore(MSG_FRENO, 429)
+    if not re.fullmatch(r"[0-9]{1,15}", amount) or int(amount) % 1000:
+        return _zap_errore("L'importo va in millisatoshi e deve fare sat interi")
+    sats = int(amount) // 1000
+    if not ZAP_MIN_SATS <= sats <= labs_max_sats():
+        return _zap_errore(f"L'importo va da {ZAP_MIN_SATS} a "
+                           f"{labs_max_sats()} sat")
+    if len(comment) > ZAP_COMMENTO:
+        return _zap_errore(f"Il commento può avere al massimo {ZAP_COMMENTO} "
+                           "caratteri")
+    if nostr:
+        return _zap_errore("Questo indirizzo non riceve zap Nostr: solo "
+                           "pagamenti")
+    con = _zap_db()
+    try:
+        in_attesa = con.execute(
+            "SELECT COUNT(*) AS n FROM zap WHERE stato='attesa' AND scade>?",
+            (int(adesso),)).fetchone()["n"]
+    finally:
+        con.close()
+    if in_attesa >= ZAP_MAX_ATTESA:
+        return _zap_errore(MSG_FRENO, 429)
+    try:
+        inv = await zap_conia(sats, labs_metadata(), None, LABS_TESTO)
+    except Exception as e:
+        print(f"⚠️ labs@: fattura non coniata ({type(e).__name__}: "
+              f"{str(e)[:160]})", flush=True)
+        return _zap_errore("Il nodo non risponde: riprova fra poco", 503)
+    con = _zap_db()
+    try:
+        con.execute(
+            "INSERT OR IGNORE INTO zap(payment_hash,bolt11,sats,tipo,mittente,"
+            "commento,richiesta,relay,stato,creato,scade,tg_id) "
+            "VALUES(?,?,?,?,'',?,'','[]','attesa',?,?,0)",
+            (inv["payment_hash"], inv["bolt11"], sats, LABS_TIPO,
+             comment[:ZAP_COMMENTO], int(adesso),
+             int(adesso) + ZAP_SCADENZA_S))
+        con.commit()
+    finally:
+        con.close()
+    _ZAP_STATO["attesa"] = True
+    print(f"🔬 labs@: fattura da {_fmt_sats(sats)} sats, "
+          f"{inv['payment_hash'][:8]}…", flush=True)
+    return _zap_risposta({"pr": inv["bolt11"], "routes": []})
+
+
+def _labs_leve() -> list:
+    """Le voci del pannello «Stato delle leve»: i fatti, mai la chiave."""
+    return [
+        _leva("Indirizzo della quota Bitcoin Labs (labs@)",
+              "LABS_INDIRIZZO_ATTIVO", labs_vivo(),
+              allarme=bool(LABS_INDIRIZZO_ATTIVO) and not labs_vivo(),
+              acceso=f"{labs_indirizzo()} risponde e conia sul salvadanaio "
+                     "degli zap; il cruscotto conta i suoi sats sotto "
+                     "Bitcoin Labs",
+              spento="/.well-known/lnurlp/labs risponde 404; se la leva è "
+                     "True, manca il salvadanaio degli zap"),
+        _leva("Importo massimo di un pagamento su labs@ (sats)",
+              "LABS_INDIRIZZO_MAX_SATS", labs_max_sats()),
+    ]
+
+
+# (Qui finisce il blocco dell'indirizzo di Bitcoin Labs. La riga non e'
+# un vezzo: le prove ritagliano una funzione fino alle due righe vuote
+# che la seguono.)
 
 
 # --- IL WALLET UNICO (2 nov 2026 sera, cantiere wallet-unico) -------------

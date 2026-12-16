@@ -103138,3 +103138,38 @@ sqlite e con connessione rotta, i tre incassi la usano), `prove_banner_negozio`,
 un avviso nei Riepiloghi con link, id, cifra e scadenza), sblocco_banner, sponsor,
 pagamenti_non_arrivati nel venv senza coincurve. Controprova: «Mensola» rimesso «in evidenza» → collaudo e
 prova rossi. NON provato dal vivo (Telegram): al primo pagamento vero guardare il messaggio nei Riepiloghi.
+
+## L'indirizzo di Bitcoin Labs: labs@barattolo.store (16 dic 2026, cantiere labs-indirizzo)
+
+LA DOMANDA: Andrea voleva un flusso n8n che aggiornasse da solo nel cruscotto spese (Claude, VPS,
+hosting) e incassi (Bitcoin Labs, SATS Routing). LO STUDIO (fonte per fonte): SATS Routing è GIÀ
+automatico (swap@ → `swap_quota`); Bitcoin Labs pagava su zap@ e finiva fra gli «Zap»; Anthropic
+legge i costi solo con una chiave admin, che un account Console «Individual» non può creare
+(serve prima l'organizzazione); Hetzner non ha un'API delle fatture; LNVPS sì, ma con la firma
+Nostr dell'account; n8n non ha accesso alla posta. LA SCELTA DI ANDREA: le SPESE le scrive lui a
+mano a ogni addebito (le ricorrenti no: le spese cambiano, «sono tutte una tantum»), e le dice in
+chat; si aggiornano da soli SOLO GLI INCASSI. Quindi niente n8n: basta labs@.
+COSA: labs@barattolo.store, terzo nome sul citofono `/.well-known/lnurlp/{nome}` e callback
+`/api/lnurl/labs`, sul SALVADANAIO DEGLI ZAP (dove quei sats arrivavano già): niente wallet nuovo,
+niente chiave nuova sul VPS. Le righe stanno in `zap` con `tipo='labs'`; `_fonti_guadagni` le
+passa a parte e `serie_guadagni(labs=...)` le somma nella colonna Bitcoin Labs; la card «Zap» non
+le conta; l'incasso manda un avviso nei 📊 Riepiloghi e niente ricevuta né grazie. Leva
+`LABS_INDIRIZZO_ATTIVO` accesa di serie (vale spenta senza il salvadanaio), tetto
+`LABS_INDIRIZZO_MAX_SATS` 2.000.000 (un mese di referral può superare il tetto degli zap).
+SCARTATE: un wallet «labs» come swap@ (una chiave in più sul VPS per sats che finivano già nel
+salvadanaio); riconoscere Bitcoin Labs dal commento degli zap (chi paga non lo scrive sempre); n8n
+che legge i costi API di Claude (contava doppio con le ricariche che Andrea scrive a mano).
+PROVATO: `prove_indirizzo_labs` (25: vivo/spento, tetto, citofono senza Nostr, avviso, le fonti su
+un sqlite vero — labs pagata sotto Bitcoin Labs, attesa fuori, zap invariati —, sentinelle sui
+gesti); controprova (labs rimesso fra gli zap, filtro del journal tolto) 3 rosse;
+`prove_indirizzo_swap` ritagliata fino al blocco di labs@ (che usa apposta la tabella degli zap).
+`collaudo_indirizzo_labs` (29, server vero con LNbits di cartone: leva di serie accesa ma 404
+senza salvadanaio, citofono senza Nostr, fattura da 150.000 sats sul salvadanaio, riga `labs`,
+orologio degli zap che la incassa con UN avviso e nessun grazie né ricevuta, card Zap senza labs,
+fonti e serie del cruscotto); controprova (ramo labs tolto da `_zap_incassa`) 3 rosse. In CI:
+`ci/collaudi.txt` e `ci/compila.txt`. Sentinelle ritoccate: il censimento degli avvisi da admin
+(riepiloghi 41, punti 182), il censimento delle leve (`labs_*` e `_labs_leve`), la categoria
+«swap» delle prove. L'emoji è 🔬 e non 🎓 (che nel server è del reparto «Lezioni e corsi»).
+NON PROVATO DAL VIVO: un pagamento vero su labs@. DA FARE (Andrea, dopo la promozione): in
+@ilragiondomobot `/lightning` da zap@ a labs@barattolo.store; al primo arrivo, guardare il
+cruscotto. Gli incassi Bitcoin Labs già arrivati su zap@ restano fra gli zap.
