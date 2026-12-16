@@ -11332,7 +11332,7 @@
   "Chi compra pagando in euro paga una piccola commissione in più (oggi circa il 3%). Puoi pagarla tu.": "Whoever buys paying in euros pays a small extra fee (about 3% today). You can pay it.",
   ": chi compra paga 103 €, tu incassi 100 €.": ": the buyer pays €103, you collect €100.",
   ": chi compra paga 100 €, tu incassi 97 € (in sats).": ": the buyer pays €100, you collect €97 (in sats).",
-  "Paghi solo la commissione vera, al massimo:": "You only pay the real fee, at most:",
+  "Sconti solo la commissione vera, al massimo:": "You only discount the real fee, at most:",
   "Non sono riuscito a salvare: riprova": "I couldn't save: try again",
   "Le tue ferie sono programmate:": "Your holidays are scheduled:",
   "chiudi {} e riapri {}": "you close {} and reopen {}",

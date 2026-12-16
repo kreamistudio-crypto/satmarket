@@ -11324,7 +11324,7 @@
   "Chi compra pagando in euro paga una piccola commissione in più (oggi circa il 3%). Puoi pagarla tu.": "Quien compra pagando en euros paga una pequeña comisión de más (hoy alrededor del 3%). Puedes pagarla tú.",
   ": chi compra paga 103 €, tu incassi 100 €.": ": quien compra paga 103 €, tú cobras 100 €.",
   ": chi compra paga 100 €, tu incassi 97 € (in sats).": ": quien compra paga 100 €, tú cobras 97 € (en sats).",
-  "Paghi solo la commissione vera, al massimo:": "Pagas solo la comisión real, como máximo:",
+  "Sconti solo la commissione vera, al massimo:": "Descuentas solo la comisión real, como máximo:",
   "Non sono riuscito a salvare: riprova": "No he conseguido guardar: inténtalo de nuevo",
   "Le tue ferie sono programmate:": "Tus vacaciones están programadas:",
   "chiudi {} e riapri {}": "cierras {} y reabres {}",

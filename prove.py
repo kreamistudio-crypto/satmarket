@@ -238468,7 +238468,8 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           and "Puoi pagarla tu." in rs
           and "<b>Spento</b>: chi compra paga 103 €, tu incassi 100 €." in rs
           and "<b>Acceso</b>: chi compra paga 100 €, tu incassi 97 € (in sats)." in rs
-          and "Paghi solo la commissione vera, al massimo:" in rs
+          # (16 dic 2026, Andrea: «non è che lo paga lui, glielo sconta»)
+          and "Sconti solo la commissione vera, al massimo:" in rs
           and "tasto(0, 'Spento')" in rs and "mySbarattoScelte.map(" in rs
           and "`${API_BASE}/me/sbaratto`" in _fn_js(mini, "async function setSbaratto(v){")
           and '@app.post("/api/me/sbaratto")' in srv)
