@@ -21238,6 +21238,23 @@
   nel titolo. Vedi Cantieri, «LE ZONE DI SPEDIZIONE», per le quattro
   decisioni ambigue (Russia, Turchia, Regno Unito, Cipro) e i due
   guasti che ha trovato il banco.
+  LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi,
+  leva `VETRINA_PAESI`, accesa di serie): la vetrina e' GLOBALE e a tre
+  FASCE per chi guarda da `paese_vista` (il client lo prende dal fuso
+  orario, `paeseMio`, e non si salva): `fasce_paese(paese)` = casa sua
+  (`SQL_DOMESTICO`, gemello SQL di '' = IT, con gli enclavati di
+  `ENCLAVI_DOMESTICO`), poi chi ARRIVA da lui (digitale, `anche_digitale`,
+  o spedizione con la chiave della sua zona in `spedizione_zone`, cercata
+  come testo `"eu"` fra virgolette), poi il resto; ogni colonna NULL
+  passa da un COALESCE, sennò il NOT la toglie da tutte e tre.
+  `pagina_a_fasce` scorre una fascia dopo l'altra con `pagina_annunci`
+  (finestra compresa), segnalibro 'p{fascia}|{segnalibro interno}'.
+  Le fasce valgono solo nell'ordine di sempre ('creato') e senza ricerca;
+  `solo_paese` e' un filtro sul paese di casa. La prima pagina porta
+  `paesi` {codice: annunci} (globali, come `regioni`): la chiave accende
+  la pillola 🌍 in home. Client: `nonSpedisceA(l)` (niente Compra, nota
+  + Contatta), `fissoInSats(l)` (card solo sats col lucchetto). Il P2P
+  non c'entra: il libro resta uno.
   LA STRADA VIVA (18 set 2026): una strada del preventivo esce SPENTA
   in due modi — `cambio_assente` e `zona_non_offerta` — e in tutti e
   due SENZA NUMERI. Nel client «è viva?» lo chiede `stradaViva(s)`, un

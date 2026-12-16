@@ -9888,6 +9888,24 @@ ZONA_ETICHETTA = {"eu": "Europa", "asia": "Asia",
 # colonna vale IT, che e' il mondo di ieri e il mercatino in cui siamo.
 DOMESTICO_DEFAULT = "IT"
 
+# LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi,
+# Andrea: «di default però lo metterei globale, di modo che possano
+# vedere più contenuti»). Chi guarda vede TUTTO il mercatino, in tre
+# fasce: prima gli annunci del suo paese, poi quelli che spediscono da
+# lui, poi il resto (`fasce_paese`). Il paese di chi guarda lo dice il
+# telefono (`paese_vista`, dal fuso orario) e non si salva da nessuna
+# parte. «Solo Italia / Spagna / Svizzera» e' un filtro (`solo_paese`)
+# sul paese di casa dell'annuncio. Il P2P non c'entra: il libro resta
+# UNO (Andrea, 16 dic 17:14). ACCESA di serie (la regola delle leve
+# nuove, 14 nov 2026): solo un False nel config la spegne, e spenta la
+# vetrina e' quella di ieri, la pillola 🌍 non compare e la luna torna
+# al suo posto.
+try:
+    from config import VETRINA_PAESI
+except ImportError:
+    VETRINA_PAESI = True
+VETRINA_PAESI = VETRINA_PAESI is not False
+
 # GLI ENCLAVATI SEGUONO IL DOMESTICO (decisione di Andrea): per un
 # corriere italiano San Marino e la Citta' del Vaticano sono
 # spedizioni di casa, e chiedere a chi compra di capire da solo che
@@ -42409,6 +42427,74 @@ def pagina_annunci(con, campi, dove, par, limit, cursore, ordina="",
     return righe, prossimo
 
 
+# IL PAESE DI CASA DI UN ANNUNCIO, IN SQL: gemello di `_domestico` ('' o
+# NULL in colonna = IT). Una copia sola, la usano fasce e filtro.
+SQL_DOMESTICO = ("COALESCE(NULLIF(UPPER(TRIM(a.paese_domestico)), ''), "
+                 f"'{DOMESTICO_DEFAULT}')")
+
+
+def fasce_paese(paese: str):
+    """LE TRE FASCE DELLA VETRINA per chi guarda da `paese` (16 dic
+    2026, cantiere vetrina-paesi): [(sql, parametri)] in ordine,
+    1) gli annunci di CASA sua (o di un paese che lo tratta come casa:
+       San Marino e il Vaticano per l'Italia, ENCLAVI_DOMESTICO),
+    2) quelli che ARRIVANO da lui: digitali, o spediti con la zona del
+       suo continente scritta nell'annuncio,
+    3) tutto il resto.
+    Le tre si dividono la vetrina SENZA buchi e senza doppioni: ogni
+    colonna che puo' essere NULL passa da un COALESCE, perche' un NULL
+    dentro un NOT farebbe sparire l'annuncio da tutte e tre (la lezione
+    di MERCATO E LAVORO). La zona si cerca come testo nel JSON
+    (`"eu"` fra virgolette, che non confonde «eur»): niente json1."""
+    p = (paese or "").strip().upper()
+    case = [p] + sorted(d for d, e in ENCLAVI_DOMESTICO.items() if p in e)
+    segni = ",".join("?" * len(case))
+    casa = f"{SQL_DOMESTICO} IN ({segni})"
+    zona = _PAESE_ZONA.get(p, "")
+    arriva = ("(COALESCE(a.consegna, '')='digitale' "
+              "OR COALESCE(a.anche_digitale, 0)=1")
+    p_arriva = []
+    if zona:
+        arriva += (" OR (COALESCE(a.consegna, '') IN ('spedizione','entrambe')"
+                   " AND COALESCE(a.spedizione_zone, '') LIKE ?)")
+        p_arriva = [f'%"{zona}"%']
+    arriva += ")"
+    return [(casa, list(case)),
+            (f"NOT {casa} AND {arriva}", case + p_arriva),
+            (f"NOT {casa} AND NOT {arriva}", case + p_arriva)]
+
+
+def pagina_a_fasce(con, campi, fasce, dove, par, limit, cursore, ordina="",
+                   **kw):
+    """Una pagina della vetrina a FASCE: si scorre la prima fino in
+    fondo, poi la seconda, poi la terza, ognuna col suo ordine di sempre
+    (`pagina_annunci`, finestra scorrevole compresa). Una pagina che
+    finisce una fascia si riempie con l'inizio della dopo.
+    IL SEGNALIBRO e' 'p{fascia}|{segnalibro della fascia}': il '|' non
+    compare in nessun segnalibro di `pagina_annunci`. Un cursore di altra
+    forma vale come la prima fascia, mai un errore."""
+    n, interno = 0, cursore or ""
+    if interno.startswith("p") and "|" in interno:
+        testa, interno = interno[1:].split("|", 1)
+        n = int(testa) if testa.isdigit() else len(fasce)
+        if n >= len(fasce):
+            n, interno = 0, ""
+    righe = []
+    while n < len(fasce):
+        sql, p = fasce[n]
+        r, prossimo = pagina_annunci(con, campi, f"{dove} AND {sql}",
+                                     list(par) + list(p),
+                                     limit - len(righe), interno, ordina,
+                                     **kw)
+        righe += r
+        if prossimo:
+            return righe, f"p{n}|{prossimo}"
+        n, interno = n + 1, ""
+        if len(righe) >= limit:
+            return righe, (f"p{n}|" if n < len(fasce) else None)
+    return righe, None
+
+
 def _leggi_segnalibro_finestra(cursore):
     """'f{creato}_{id}_{testa}_{ultimi}_{attesi}' -> i suoi pezzi, o
     None se il cursore ha un'altra forma (quello a due pezzi del
@@ -43153,9 +43239,20 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         sezione: str = "", sottocategoria: str = "",
                         comune: str = "", prestito: str = "",
                         strada: str = "",
+                        paese_vista: str = "", solo_paese: str = "",
                         x_tg_init_data: str = Header(""),
                         barattolo_sessione: str = Cookie("")):
     user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    # LA VETRINA DI TUTTI I PAESI (16 dic 2026): due codici di paese, che
+    # valgono solo a leva accesa e se sono paesi veri (sennò niente, mai
+    # un 400: un client di ieri o un fuso sconosciuto vedono la vetrina
+    # di sempre)
+    paese_vista = paese_vista.strip().upper()
+    solo_paese = solo_paese.strip().upper()
+    if not VETRINA_PAESI or not nome_paese(paese_vista):
+        paese_vista = ""
+    if not VETRINA_PAESI or not nome_paese(solo_paese):
+        solo_paese = ""
     # venditore_id serve alla Mini App per "questo annuncio e' tuo"
     campi = CAMPI_VETRINA + (", a.venditore_id" if user else "")
     # una card per famiglia (SQL_CAPOFILA) — tranne con una ricerca per
@@ -43165,6 +43262,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if cat and cat != "Tutto":
         dove += " AND a.categoria=?"
         par.append(cat)
+    if solo_paese:
+        # «Vedi annunci da: Solo Spagna» (16 dic 2026): il paese di CASA
+        # dell'annuncio, quello che il venditore dichiara nel form
+        dove += f" AND {SQL_DOMESTICO}=?"
+        par.append(solo_paese)
     # IL VELO 18+ E LA HOME (7 dic 2026 sera, Andrea dopo la segnalazione
     # di un venditore: «gli articoli per adulti devono star dentro alla
     # home e il titolo non deve essere coperto»): la vetrina di tutto li
@@ -43472,10 +43574,21 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                     par + [_ora, limit])]
             dove_fila = dove + " AND COALESCE(a.sponsor_fino, 0) <= ?"
             par_fila = par + [_ora]
-        righe, prossimo = pagina_annunci(con, campi, dove_fila, par_fila, limit,
-                                         cursore, ordina,
-                                         per_venditore=VETRINA_PER_VENDITORE,
-                                         finestra=VETRINA_FINESTRA)
+        if paese_vista and not solo_paese and \
+                ORDINAMENTI.get(ordina, ORDINAMENTI[""])[0] == "creato":
+            # LE TRE FASCE (16 dic 2026): solo nell'ordine di sempre —
+            # chi chiede il prezzo o le offerte ha chiesto un altro ordine,
+            # e con «Solo X» le fasce sarebbero una sola
+            righe, prossimo = pagina_a_fasce(
+                con, campi, fasce_paese(paese_vista), dove_fila, par_fila,
+                limit, cursore, ordina,
+                per_venditore=VETRINA_PER_VENDITORE,
+                finestra=VETRINA_FINESTRA)
+        else:
+            righe, prossimo = pagina_annunci(
+                con, campi, dove_fila, par_fila, limit, cursore, ordina,
+                per_venditore=VETRINA_PER_VENDITORE,
+                finestra=VETRINA_FINESTRA)
         righe = arricchisci_righe_vetrina(in_vetrina + righe)
     timbra_prestito_torna(con, righe)
     risposta = {"annunci": righe, "cursore": prossimo}
@@ -43501,6 +43614,15 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # le pillole delle categorie) e il client non hardcoda il
         # catalogo. Conteggi GLOBALI come quelli per categoria: non
         # seguono la categoria attiva ne' la ricerca.
+        # I PAESI DEL MERCATINO (16 dic 2026): quanti annunci ha ogni
+        # paese di casa, GLOBALI come le regioni. La chiave c'e' solo a
+        # leva accesa, ed e' anche cio' che accende la pillola 🌍 in home.
+        if VETRINA_PAESI:
+            risposta["paesi"] = {
+                r["paese"]: r["n"] for r in con.execute(
+                    f"SELECT {SQL_DOMESTICO} AS paese, COUNT(*) AS n "
+                    f"FROM annunci a WHERE a.stato='attivo' AND {SQL_CAPOFILA} "
+                    "GROUP BY paese")}
         risposta["regioni"] = {
             r["regione"]: r["n"] for r in con.execute(
                 "SELECT a.regione, COUNT(*) AS n FROM annunci a "
@@ -54339,6 +54461,15 @@ def _leve_stato():
                          "gli altri leggono in italiano",
                   spento="lo spagnolo lo vede chi ha Telegram in spagnolo, "
                          "e chiunque lo sceglie dal Profilo"),
+            # (16 dic 2026, cantiere vetrina-paesi) la pillola 🌍 in home
+            _leva("Vetrina di tutti i paesi (pillola 🌍 in home)",
+                  "VETRINA_PAESI", bool(VETRINA_PAESI),
+                  acceso="in home c'è la pillola 🌍: la vetrina mostra prima "
+                         "gli annunci del paese di chi guarda, poi quelli che "
+                         "spediscono lì, poi il resto; dal menu si sceglie "
+                         "«Solo Italia/Spagna/Svizzera» e la lingua",
+                  spento="la vetrina è quella di sempre, senza pillola e "
+                         "senza filtro per paese"),
         ]},
         {"gruppo": "🫙 Avvisi del barattolo", "voci": [
             # GLI AVVISI SUI PREFERITI (17 nov 2026, cantiere

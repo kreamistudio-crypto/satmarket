@@ -159,6 +159,8 @@ Per pagare e per incassare serve un wallet Lightning tuo. Ne esistono tanti, gra
 5. Il venditore spedisce e segna il corriere col tracciamento, oppure vi accordate per il ritiro, oppure ti consegna il codice dentro l'ordine.
 6. Quando l'oggetto è arrivato ed è come promesso, lo confermi dall'ordine, nella scheda «Ordini». Solo in quel momento i sats passano al venditore.
 
+La vetrina di tutti i paesi (dal 16 dicembre 2026, se nelle REGOLAZIONI del pannello «Vetrina di tutti i paesi (pillola 🌍 in home)» è accesa): Barattolo è aperto anche ad annunci di altri paesi (Spagna, Svizzera…), e chiunque vede TUTTO il mercatino. La vetrina mostra prima gli annunci del paese di chi guarda (Barattolo lo capisce dal fuso orario del telefono, senza chiedere niente e senza salvarlo), poi quelli di altri paesi che spediscono lì o sono digitali, poi tutti gli altri. In alto in home, accanto al logo, c'è la pillola «🌍 IT ▾»: toccandola sale dal basso il menu «Vedi annunci da» con «Tutti i paesi» (di serie) e «Solo Italia», «Solo Spagna», «Solo Svizzera», ognuno col numero di annunci; se chi guarda può avere più lingue, sotto c'è anche «Lingua». La luna del tema scuro, con la pillola accesa, sta dentro la barra di ricerca accanto a € e ₿. Un annuncio che non spedisce nel paese di chi guarda lo dice sulla card («Non spedisce in Spagna») e nella scheda: al posto di «🔒 Compra in sicurezza» c'è la nota «Non spedisce in Spagna. Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.». Gli annunci con prezzo fisso in sats (né in euro né in franchi) mostrano sulla card SOLO i sats, in arancio col lucchetto 🔒, senza il controvalore in euro; nella scheda c'è «🔒 Prezzo fisso in sats: in euro cambia col cambio del giorno.». Il P2P non cambia: il libro degli scambi resta uno solo per tutti i paesi.
+
 <!-- pezzo libro-023 | libro -->
 ## Libro · Comprare nel mercatino (4/44)
 
@@ -4959,4 +4961,12 @@ pubblico: sì
 frase: Il negozio è in ferie ma stai girando col camper e la merce te la porti dietro? Se sotto il tuo viaggio ₿rum ₿rum hai acceso «🤝 Mostralo sui miei annunci a mano», i tuoi annunci a mano si comprano lo stesso, solo a mano lungo il viaggio. Le spedizioni restano ferme fino al rientro.
 dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano, «🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.»
 leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
+pubblico: sì
+
+<!-- pezzo novita-326 | novita -->
+## Novità · 2026-12-16 · vetrina-paesi
+
+frase: Barattolo si apre agli altri paesi: in home c'è la pillola 🌍, e la vetrina ti mostra prima gli annunci del tuo paese, poi quelli che spediscono da te, poi tutto il resto. Dal menu scegli «Solo Italia», «Solo Spagna» o «Solo Svizzera». Chi mette un prezzo fisso in sats ora si vede subito: prezzo arancio col lucchetto 🔒.
+dove: Home → la pillola «🌍 IT ▾» accanto al logo.
+leva: VETRINA_PAESI
 pubblico: sì

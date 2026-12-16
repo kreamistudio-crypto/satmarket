@@ -16736,5 +16736,20 @@
   "Chiave API": "Clave API",
   "🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.": "🌴 La tienda está de vacaciones: solo lo compras en mano, a lo largo del viaje.",
   "Il negozio è in ferie: questo articolo si compra solo a mano, lungo il viaggio.": "La tienda está de vacaciones: este artículo solo se compra en mano, a lo largo del viaje.",
+  /* ---- la vetrina di tutti i paesi (16 dic 2026, cantiere vetrina-paesi) ---- */
+  "Cerca…": "Buscar…",
+  "Vedi annunci da": "Ver anuncios de",
+  "Tutti i paesi": "Todos los países",
+  "Tutto il mercatino": "Todo el mercadillo",
+  "Solo {}": "Solo {}",
+  "1 annuncio": "1 anuncio",
+  "Vedi annunci solo da {}": "Ver anuncios solo de {}",
+  "Vedi annunci da tutti i paesi": "Ver anuncios de todos los países",
+  "🇪🇸 ES": "🇪🇸 ES",
+  "Non spedisce in {}": "No envía a {}",
+  "Non spedisce in {}.": "No envía a {}.",
+  "Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.": "Quien vende no envía a tu país: si te interesa, escríbele con «💬 Contactar» aquí abajo.",
+  "Prezzo fisso in sats": "Precio fijo en sats",
+  ": in euro cambia col cambio del giorno.": ": en euros cambia con el cambio del día.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

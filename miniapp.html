@@ -793,6 +793,85 @@
      Lo zero spegne quell'auto: il ritmo dei tre cerchietti lo da' il
      solo gap della .brand, uguale fra tutti. */
   .tema-btn ~ .avatar-btn{margin-left:0}
+  /* ---- LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi,
+     scelte di Andrea sulle bozze 15-23) ----
+     LA PILLOLA 🌍 IN TESTATA prende il posto della levetta del tema, che
+     scende dentro la barra Cerca accanto a €/₿ (la luna). Alta 34 come
+     il megafono, CREMA col filo arancio sottilissimo nel tema chiaro
+     («il bordo sottilissimo mi piace», 19:50), e nel tema scuro la «D»:
+     il fondo e il bordo dei tondi accanto, niente arancio (19:52).
+     Tutto vive sotto `html.con-paesi`, che accende solo la busta della
+     vetrina con la leva VETRINA_PAESI: a leva spenta la testata e' quella
+     di ieri, al pixel. */
+  .paese-pill{display:none;flex:0 0 auto;align-items:center;gap:5px;
+    height:34px;box-sizing:border-box;padding:0 11px 0 8px;border-radius:999px;
+    background:#FFF3E0;color:#D66D00;border:0;cursor:pointer;
+    box-shadow:inset 0 0 0 1px rgba(247,147,26,.45),0 2px 0 rgba(35,40,44,.12);
+    font:800 14px/1 'Nunito',system-ui,sans-serif;margin-left:auto}
+  .paese-pill .pp-ico{font-size:17px;line-height:1}
+  .paese-pill .pp-giu{font-size:9px;color:#F7931A}
+  .paese-pill:active{transform:translateY(1px)}
+  html[data-tema="scuro"] .paese-pill{background:var(--card);color:var(--ink);
+    box-shadow:inset 0 0 0 1px var(--line),0 2px 0 rgba(35,40,44,.12)}
+  html[data-tema="scuro"] .paese-pill .pp-giu{color:var(--ink);opacity:.6}
+  html.con-paesi header .brand .paese-pill{display:inline-flex}
+  html.con-paesi header .brand .tema-btn{display:none}
+  /* €/₿ e la luna PIU' ALTI, quasi quanto la barra (Andrea 19:27: «falli
+     un po' più grossi, che occupano quasi tutta la barra»), e il gruppo
+     un filo piu' corto */
+  .cur-luna{display:none}
+  html.con-paesi #curSeg{right:4px;padding:2px;height:39px;box-sizing:border-box;align-items:center}
+  html.con-paesi #curSeg button{height:35px;min-width:34px;padding:0 7px;font-size:18px;
+    display:flex;align-items:center;justify-content:center}
+  html.con-paesi #curSeg .cur-luna{display:flex;position:relative;margin-left:3px;font-size:17px;background:none}
+  html.con-paesi #curSeg .cur-luna::before{content:'';position:absolute;left:-2px;top:9px;bottom:9px;
+    width:1.5px;background:var(--line)}
+  html.con-paesi .searchbar .q-jar ~ #q{padding-right:128px}
+  /* IL MENU DAL BASSO, in vetro scuro (bozza 15, «lo stile 2, però dal
+     basso come lo stile 1»): scuro in tutti e due i temi, come un foglio
+     di vetro fumé sopra la vetrina */
+  .paese-velo{position:fixed;inset:0;z-index:9990;background:rgba(10,6,2,.5)}
+  .paese-foglio{position:fixed;left:0;right:0;bottom:0;z-index:9991;border-radius:26px 26px 0 0;
+    padding:12px 14px calc(22px + env(safe-area-inset-bottom,0px));
+    background:rgba(28,19,10,.9);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);
+    border-top:1px solid rgba(247,147,26,.45);box-shadow:0 -14px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+    color:#F3E9DC;font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;
+    animation:paeseSale .22s ease-out}
+  @keyframes paeseSale{from{transform:translateY(100%)}to{transform:none}}
+  .paese-foglio .pf-maniglia{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 12px}
+  .paese-foglio .pf-tit{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.12em;color:#F7931A;
+    text-transform:uppercase;padding:10px 12px 8px}
+  .paese-foglio .pf-riga{display:flex;align-items:center;gap:14px;width:100%;padding:13px 14px;border-radius:16px;
+    border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+  .paese-foglio .pf-riga.on{background:linear-gradient(90deg,rgba(247,147,26,.28),rgba(247,147,26,.06));
+    box-shadow:inset 0 0 0 1px rgba(247,147,26,.6)}
+  .paese-foglio .pf-band{font-size:27px;line-height:1}
+  .paese-foglio .pf-riga b{display:block;font-size:17px;font-weight:700}
+  .paese-foglio .pf-riga small{display:block;font-size:12.5px;opacity:.6;margin-top:2px}
+  .paese-foglio .pf-ok{margin-left:auto;width:24px;height:24px;border-radius:50%;background:#F7931A;color:#1C130A;
+    display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;flex:none}
+  .paese-foglio .pf-sep{height:1px;background:rgba(255,255,255,.1);margin:8px 10px}
+  .paese-foglio .pf-lingue{display:flex;gap:8px;padding:2px 6px 4px}
+  .paese-foglio .pf-lingue button{flex:1;padding:13px 0;border-radius:14px;border:0;cursor:pointer;
+    font:800 15px/1 system-ui,sans-serif;background:rgba(255,255,255,.07);color:#F3E9DC}
+  .paese-foglio .pf-lingue button.on{background:#F7931A;color:#1C130A}
+  /* «NON SPEDISCE IN SPAGNA» sulla card (16 dic 2026): una riga piccola
+     sotto il titolo, grigia — e' un fatto, non un allarme */
+  .card .card-nosped{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.2}
+  /* IL PREZZO FISSO IN SATS (16 dic 2026, bollino «L» scelto da Andrea
+     alle 19:44): sulla card SOLO i sats, nel cartellino arancio col
+     lucchetto. Il lucchetto si chiude e si riapre piano. */
+  .tag-price.fisso-sats{background:linear-gradient(160deg,#F7931A,#D66D00);border-color:#7A3A00}
+  .tag-price.fisso-sats .price,.tag-price.fisso-sats .price .unit{color:#fff}
+  .tag-price.fisso-sats .fs-lucchetto{position:absolute;right:-12px;top:-14px;width:28px;height:28px;border-radius:50%;
+    background:#1D1308;border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;
+    box-shadow:0 3px 6px rgba(0,0,0,.35)}
+  .tag-price.fisso-sats .fs-lucchetto i{font-style:normal;display:inline-block;animation:fsChiude 2.2s ease-in-out infinite}
+  @keyframes fsChiude{0%,40%{transform:translateY(-3px)}50%,100%{transform:none}}
+  @media (prefers-reduced-motion: reduce){
+    .tag-price.fisso-sats .fs-lucchetto i,.paese-foglio{animation:none}
+  }
+  .fisso-sats-riga{font-size:12.5px;color:var(--muted);margin-top:4px}
   /* ---- LE NOTIZIE DI BARATTOLO (23 nov 2026, Andrea: «levami il toggle
      della classifica, quella classifica non la stiamo usando; fammi un
      toggle con un'icona dedicata che porta al canale ufficiale per le
@@ -19615,14 +19694,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '179849c19a';
+const LINGUA_VER = '579c47f6e7';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '0bd203c31f';
+const LINGUA_VER_ES = 'a7a4aee674';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -19751,6 +19830,10 @@ document.getElementById('cartello')?.remove();</script>
         <div>
           <h1 class="lockup"><span class="bmark">B</span>arattolo</h1>
         </div>
+        <!-- LA PILLOLA 🌍 (16 dic 2026, cantiere vetrina-paesi): nasce
+             spenta, la accende `html.con-paesi` (vedi «LA VETRINA DI TUTTI
+             I PAESI» nel foglio e `accendiPaesi`) -->
+        <button type="button" class="paese-pill" id="paesePill" onclick="apriMenuPaese()" aria-haspopup="dialog"><span class="pp-ico" id="paesePillIco" aria-hidden="true">🌍</span><span id="paesePillLingua">IT</span><span class="pp-giu" aria-hidden="true">▼</span></button>
         <button class="tema-btn" onclick="alternaTema()"><span class="tema-ico" aria-hidden="true">🌙</span></button>
         <button class="notizie-testa" onclick="apriNotizie()" title="Le notizie di Barattolo" aria-label="Le notizie di Barattolo"><svg viewBox="2 2 20 20" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 10.2v3.6h3l7.5 4.2V6L7 10.2z" fill="currentColor" fill-opacity=".12" stroke="none"/><path d="M4 10.2v3.6h3l7.5 4.2V6L7 10.2z"/><path d="M7 13.8l1.2 4.2h2.1l-.9-3.1"/><path d="M17.5 9.5a3.4 3.4 0 0 1 0 5"/><path d="M19.6 7.6a6.2 6.2 0 0 1 0 8.8"/></svg></button>
         <button class="avatar-btn" onclick="toccaTappo()" title="Il tuo profilo"><img class="av-tappo" src="/assets/tappo.jpeg" alt="" onerror="this.remove()"><span class="av-ini"></span><span class="off-dot"></span></button>
@@ -19790,6 +19873,9 @@ document.getElementById('cartello')?.remove();</script>
           <div class="cur-seg" id="curSeg" title="Mostra i prezzi in euro o in sats">
             <button type="button" id="curEur" data-cur="eur" onclick="setValuta('eur')">€</button>
             <button type="button" id="curSats" data-cur="sats" onclick="setValuta('sats')">₿</button>
+            <!-- la luna, scesa qui dalla testata quando c'e' la pillola 🌍
+                 (16 dic 2026): nasce nascosta, la mostra `html.con-paesi` -->
+            <button type="button" class="cur-luna" onclick="alternaTema()" aria-label="Passa al tema scuro"><span class="tema-ico" aria-hidden="true">🌙</span></button>
           </div>
         </div>
         <!-- LA MAPPA DEL RITIRO A MANO (14 nov 2026, mappa-mercatino): il
@@ -28108,6 +28194,12 @@ function paramsVetrina(){
   if (filtroSbaratto) p.set('solo_sbaratto', '1');
   if (filtroCond && condFiltrabile()) p.set('condizione', filtroCond);
   if (filtroReg) p.set('regione', filtroReg);
+  /* LA VETRINA DI TUTTI I PAESI (16 dic 2026): da dove si guarda e, se
+     scelto, «Solo X». Un server con la leva spenta li ignora. */
+  const _pm = paeseMio();
+  if (_pm) p.set('paese_vista', _pm);
+  const _vp = vediPaese();
+  if (_vp) p.set('solo_paese', _vp);
   return p;
 }
 /* Sulla categoria degli alimenti il filtro condizione DORME invece di
@@ -28425,6 +28517,8 @@ async function loadListings(anonimo){
     aggiornaSottoForm();
   }
   if (j.regioni) regioniServer = j.regioni;
+  /* LA VETRINA DI TUTTI I PAESI (16 dic 2026): la chiave c'e' solo a leva accesa */
+  if (j.totale !== undefined) accendiPaesi(!!j.paesi, j.paesi);
   if (j.occasioni) occasioniServer = j.occasioni;
   sponsorizzati = Array.isArray(j.sponsorizzati) ? j.sponsorizzati : [];
   consigliatiServer = Array.isArray(j.consigliati) ? j.consigliati : [];
@@ -37723,6 +37817,16 @@ const cardHTML = l => {
      stesso, cosi' card e scheda non possono dire due cifre */
   const p = prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)})
                              : prezzoMostrato(l));
+  /* IL PREZZO FISSO IN SATS (16 dic 2026): sulla card solo i sats, mai
+     l'euro; il cartellino arancio col lucchetto quando il prezzo e'
+     quello di listino (con lampo, sconto, accordo, ferie o esaurito il
+     cartellino resta del suo stato, e dice comunque solo i sats) */
+  const fs = !asta && fissoInSats(l);
+  const fsVestito = fs && !esa && !ferie && !lampo && !acc && !l.inPalio;
+  const soloSats = x => fmt(satsAnnuncio(x)) + '<span class="unit">sats</span>';
+  if (fs) { p.big = soloSats(prezzoMostrato(l)); p.small = ''; }
+  /* «Non spedisce in Spagna» (16 dic 2026): sotto il titolo */
+  const nsp = nonSpedisceA(l);
   /* Il badge dice lo STATO, la data la dice la scheda: insieme in una
      pillola sola facevano 117px contro i 108 che la card concede a
      360px, e il barattolino — che sta a destra e non si stringe mai —
@@ -37805,12 +37909,13 @@ const cardHTML = l => {
           ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
           : l.emoji}</div>
         ${v18 ? '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' : ''}
-        <div class="tag-price${esa?' esaurito':ferie?' ferie':asta?' asta':''}">${(lampo||sconto||(acc&&piuBasso(g.v,l)))?`<div class="price-was"><s>${prezzoParte(l).big}</s></div>`:''}<div class="price">${famigliaCard(l) && l.famigliaVaria ? '<span class="price-da">da </span>' : ''}${p.big}</div><div class="price-sub">${p.small}</div></div>
+        <div class="tag-price${esa?' esaurito':ferie?' ferie':asta?' asta':''}${fsVestito && !sconto?' fisso-sats':''}">${(lampo||sconto||(acc&&piuBasso(g.v,l)))?`<div class="price-was"><s>${fs ? soloSats(l) : prezzoParte(l).big}</s></div>`:''}<div class="price">${famigliaCard(l) && l.famigliaVaria ? '<span class="price-da">da </span>' : ''}${p.big}</div>${p.small ? `<div class="price-sub">${p.small}</div>` : ''}${fsVestito && !sconto ? '<span class="fs-lucchetto" aria-hidden="true"><i>🔒</i></span>' : ''}</div>
         ${flash}
       </div>
       <div class="info">
         ${sponsor ? `<div class="card-sponsor">${PROMO_ETICHETTA}</div>` : ''}
         <div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
+        ${nsp ? `<div class="card-nosped">Non spedisce in ${esc(nomePaese(nsp))}</div>` : ''}
         ${/* RISERVATA (3 dic 2026, Andrea): si vede nel filtro «In palio»
              ma si entra solo iscrivendosi col link di chi regala */
           l.inPalio && l.palioRiservata ? `<div class="card-palio-ris">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>` : ''}
@@ -41883,7 +41988,7 @@ function applicaTema(){
      mappe sono `.tema-btn` (ne prendono la pelle), e senza questo filtro
      il tondo del mercatino si chiamava «Passa al tema scuro» per chi
      legge con la voce, e quello del P2P dopo ogni cambio di tema */
-  document.querySelectorAll('.tema-btn').forEach(b=>{
+  document.querySelectorAll('.tema-btn, .cur-luna').forEach(b=>{
     const ico = b.querySelector('.tema-ico');
     if (!ico) return;
     ico.textContent = scuro ? '☀️' : '🌙';
@@ -41973,6 +42078,166 @@ async function scegliLingua(l){
   const u = new URL(location.href);
   u.searchParams.delete('lingua');
   if (u.href === location.href) location.reload(); else location.replace(u.href);
+}
+/* ══ LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi,
+   Andrea: «di default però lo metterei globale») ═══════════════════════
+   Chi guarda vede tutto il mercatino. Il SERVER mette in fila prima gli
+   annunci del suo paese, poi quelli che spediscono da lui, poi il resto
+   (`fasce_paese`); qui si dice soltanto DA DOVE si guarda — il fuso del
+   telefono, mai salvato da nessuna parte — e, se l'ha scelto, «Solo
+   Italia / Spagna / Svizzera» (resta su questo dispositivo).
+   IL PAESE DAL FUSO E NON DALLA LINGUA: un italiano con Telegram in
+   inglese resta in Italia, uno spagnolo con il telefono in italiano
+   resta in Spagna. Un fuso che non conosciamo = nessun paese, cioe' la
+   vetrina di sempre e nessuna riga «Non spedisce»: il verso giusto in
+   cui sbagliare. Il P2P non c'entra (libro unico, Andrea 16 dic). */
+const PAESE_DA_FUSO = {
+  'Europe/Rome': 'IT', 'Europe/San_Marino': 'SM', 'Europe/Vatican': 'VA',
+  'Europe/Madrid': 'ES', 'Atlantic/Canary': 'ES', 'Africa/Ceuta': 'ES',
+  'Europe/Zurich': 'CH', 'Europe/Vaduz': 'LI', 'Europe/Paris': 'FR',
+  'Europe/Monaco': 'MC', 'Europe/Berlin': 'DE', 'Europe/Vienna': 'AT',
+  'Europe/Lisbon': 'PT', 'Atlantic/Madeira': 'PT', 'Atlantic/Azores': 'PT',
+  'Europe/Brussels': 'BE', 'Europe/Amsterdam': 'NL', 'Europe/Luxembourg': 'LU',
+  'Europe/London': 'GB', 'Europe/Dublin': 'IE', 'Europe/Malta': 'MT',
+  'Europe/Ljubljana': 'SI', 'Europe/Zagreb': 'HR', 'Europe/Athens': 'GR',
+  'Europe/Andorra': 'AD', 'Europe/Gibraltar': 'GI', 'Europe/Copenhagen': 'DK',
+  'Europe/Stockholm': 'SE', 'Europe/Oslo': 'NO', 'Europe/Helsinki': 'FI',
+  'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ', 'Europe/Bratislava': 'SK',
+  'Europe/Budapest': 'HU', 'Europe/Bucharest': 'RO', 'Europe/Sofia': 'BG'
+};
+/* i paesi del menu «Vedi annunci da», nell'ordine scelto da Andrea (bozza 8) */
+const PAESI_MENU = ['IT', 'ES', 'CH'];
+const VEDI_PAESE_CHIAVE = 'barattolo_vedi_paese';
+let vetrinaPaesi = false;       // la leva VETRINA_PAESI, dalla busta della vetrina
+let paesiConteggi = {};         // quanti annunci ha ogni paese di casa
+function paeseMio(){
+  let f = '';
+  try { f = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e){}
+  return PAESE_DA_FUSO[f] || '';
+}
+/* «Solo Spagna»: '' = tutti i paesi, di serie */
+function vediPaese(){
+  try {
+    const v = localStorage.getItem(VEDI_PAESE_CHIAVE) || '';
+    return PAESI_MENU.includes(v) ? v : '';
+  } catch(e){ return ''; }
+}
+/* la bandiera di un codice di paese, dalle due lettere */
+function bandieraPaese(c){
+  c = String(c || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(c)) return '🌍';
+  return String.fromCodePoint(...[...c].map(x => 0x1F1A5 + x.charCodeAt(0)));
+}
+/* le lingue che si possono scegliere da qui: l'italiano sempre, le altre
+   quando il loro dizionario e' concesso a chi guarda (lo dice la lingua,
+   non questo menu: `linguaConcessa`, per l'inglese e per lo spagnolo). Con una lingua sola la parte «Lingua» del
+   menu non c'e'. */
+function lingueMenu(){
+  return LINGUE_APP.filter(l => l === 'it' || linguaConcessa(l));
+}
+const LINGUA_ETICHETTA = {it: '🇮🇹 IT', en: '🇬🇧 EN', es: '🇪🇸 ES'};
+/* la lingua che l'app PARLA adesso: quella desiderata, se il suo
+   dizionario e' concesso; sennò l'italiano */
+function linguaParlata(){
+  const l = typeof linguaApp === 'function' ? linguaApp() : 'it';
+  return lingueMenu().includes(l) ? l : 'it';
+}
+/* La busta della vetrina dice se la leva e' accesa (la chiave `paesi`):
+   si accende la pillola, la luna scende nella barra, e la scritta del
+   campo si accorcia per far posto */
+function accendiPaesi(si, conteggi){
+  vetrinaPaesi = !!si;
+  paesiConteggi = (si && conteggi && typeof conteggi === 'object') ? conteggi : {};
+  document.documentElement.classList.toggle('con-paesi', vetrinaPaesi);
+  const q = el('q');
+  if (q) q.placeholder = vetrinaPaesi ? 'Cerca…' : 'Cerca su Barattolo…';
+  vestiPillola();
+}
+function vestiPillola(){
+  const v = vediPaese();
+  if (el('paesePillIco')) el('paesePillIco').textContent = v ? bandieraPaese(v) : '🌍';
+  if (el('paesePillLingua')) el('paesePillLingua').textContent = linguaParlata().toUpperCase();
+  const p = el('paesePill');
+  if (p) {
+    const d = v ? 'Vedi annunci solo da ' + nomePaese(v) : 'Vedi annunci da tutti i paesi';
+    p.title = d; p.setAttribute('aria-label', d);
+  }
+}
+function chiudiMenuPaese(){
+  el('paeseVelo')?.remove();
+  el('paeseFoglio')?.remove();
+}
+function apriMenuPaese(){
+  haptic();
+  chiudiMenuPaese();
+  const v = vediPaese();
+  const quanti = c => {
+    const n = +paesiConteggi[c] || 0;
+    return n === 1 ? '1 annuncio' : fmt(n) + ' annunci';
+  };
+  const riga = (c, nome, sotto, on) =>
+    `<button type="button" class="pf-riga${on ? ' on' : ''}" onclick="scegliVediPaese('${c}')">`
+    + `<span class="pf-band" aria-hidden="true">${c ? bandieraPaese(c) : '🌍'}</span>`
+    + `<span><b>${nome}</b>${sotto ? `<small>${sotto}</small>` : ''}</span>`
+    + (on ? '<span class="pf-ok" aria-hidden="true">✓</span>' : '') + '</button>';
+  const lingue = lingueMenu(), ora = linguaParlata();
+  const velo = document.createElement('div');
+  velo.className = 'paese-velo'; velo.id = 'paeseVelo';
+  velo.onclick = chiudiMenuPaese;
+  const f = document.createElement('div');
+  f.className = 'paese-foglio'; f.id = 'paeseFoglio';
+  f.setAttribute('role', 'dialog'); f.setAttribute('aria-label', 'Vedi annunci da');
+  f.innerHTML = '<div class="pf-maniglia"></div>'
+    + '<div class="pf-tit">Vedi annunci da</div>'
+    + riga('', 'Tutti i paesi', 'Tutto il mercatino', !v)
+    + PAESI_MENU.map(c => riga(c, 'Solo ' + nomePaese(c), quanti(c), v === c)).join('')
+    + (lingue.length > 1
+      ? '<div class="pf-sep"></div><div class="pf-tit">Lingua</div><div class="pf-lingue">'
+        + lingue.map(l => `<button type="button" class="${l === ora ? 'on' : ''}" onclick="sceltaLinguaMenu('${l}')">${LINGUA_ETICHETTA[l] || l.toUpperCase()}</button>`).join('')
+        + '</div>'
+      : '');
+  document.body.append(velo, f);
+}
+function scegliVediPaese(c){
+  c = PAESI_MENU.includes(c) ? c : '';
+  chiudiMenuPaese();
+  if (c === vediPaese()) return;
+  haptic();
+  try {
+    if (c) localStorage.setItem(VEDI_PAESE_CHIAVE, c);
+    else localStorage.removeItem(VEDI_PAESE_CHIAVE);
+  } catch(e){}
+  vestiPillola();
+  loadListings().then(()=>renderGrid()).catch(()=>renderGrid());
+}
+function sceltaLinguaMenu(l){
+  chiudiMenuPaese();
+  if (typeof scegliLingua === 'function') scegliLingua(l);
+}
+/* PURA (o quasi: legge il fuso): il paese di chi guarda, se QUESTO
+   annuncio non ci arriva. '' quando ci arriva, quando non sappiamo da
+   dove si guarda, e dove la domanda non ha senso — una prestazione, una
+   casa del B&B, un codice digitale (arriva ovunque). Gemella delle fasce
+   del server: casa sua, o spedito con la zona del suo continente. */
+function nonSpedisceA(l){
+  if (!vetrinaPaesi || !l) return '';
+  const p = paeseMio();
+  if (!p) return '';
+  const dom = String(l.paeseDom || '').trim().toUpperCase() || DOM_DEFAULT;
+  const z = zonaPaese(p, dom);
+  if (!z || z === 'dom') return '';
+  const st = stradeConsegna(l);
+  if (!st.length || st.includes('digitale') || st.includes('servizio') || l.bnbNottiMin > 0) return '';
+  if (st.includes('spedizione') && l.zoneSped && l.zoneSped[z]) return '';
+  return p;
+}
+/* IL PREZZO FISSO IN SATS (16 dic 2026, Alan: «risalterei chi prezza gli
+   articoli in sats»; nome di Andrea: «prezzo fisso in sats», perche' chi
+   vende riceve sempre sats e cambia solo il PREZZO): l'annuncio scritto
+   in sats, non in euro ne' in franchi. Sulla card solo i sats (Andrea
+   19:28: «neanche il controvalore in euro»), col lucchetto. */
+function fissoInSats(l){
+  return vetrinaPaesi && !!l && !(l.valuta === 'eur' && l.priceEur > 0) && !inChf(l);
 }
 function setTema(v){
   if (v !== temaScelto) haptic();
@@ -43713,7 +43978,10 @@ function aggiornaBarraCompra(view){
      e dice «Partecipo» (palioPartecipabile, riletta da caricaEstrazione) */
   const su = view==='dettaglio' && !!l && !mio
              && (l.stato||'attivo')==='attivo' && (!inFerie(l) || ferieAMano(l))
-             && (!l.inPalio || palioPartecipabile(l.id));
+             && (!l.inPalio || palioPartecipabile(l.id))
+             /* (16 dic 2026) chi non spedisce nel tuo paese non si compra
+                da qui: la scheda dice perche', e resta «💬 Contatta» */
+             && !nonSpedisceA(l);
   document.body.classList.toggle('con-barra', su);
   if (!su) return;
   /* Lo stepper dei pezzi vive anche qui dentro (gemello di quello in
@@ -48977,6 +49245,7 @@ function openDetail(id){
         <div class="prezzo-col">
           <div class="detail-price${esa?' esaurito':ferie?' ferie':asta?' asta':gp.motivo==='accordo'?'':lampoAttiva(l)?' lampo':scontoQui(l,1)?' sconto':''}">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).big}</div>
           <div class="eur-hint">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).small}${l.bnbNottiMin > 0 ? ' · <b>a notte</b>' : ''}</div>
+          ${!asta && fissoInSats(l) ? '<div class="fisso-sats-riga">🔒 <b>Prezzo fisso in sats</b>: in euro cambia col cambio del giorno.</div>' : ''}
           ${esa?`<div class="esaurito-riga"><b>Esaurito</b> — al momento non c'è nessun pezzo disponibile</div>`:''}
           ${ferie?`<div class="ferie-riga">🌴 <b>Il negozio è in ferie</b> — torna ${conArticolo('il', ferieData(l.ferie))}</div>`:''}
           ${!mio && !esa && !ferie ? ferieAvvisoHTML(l.ferieAvviso, l.ferie) : ''}
@@ -49152,6 +49421,12 @@ function openDetail(id){
                       con un tocco; lo accende aggiornaPalioCta -->
                  <button class="btn orange acquista-cta" id="palioEntraInvito" style="display:none" onclick="entraConInvito(this, ${l.id})">🎟 Partecipa: entra con l'invito di ${esc(l.seller)}</button>
                </div>`
+        /* «NON SPEDISCE IN SPAGNA» (16 dic 2026, cantiere vetrina-paesi,
+           Andrea: chi non spedisce nel tuo paese si vede lo stesso e «si
+           contatta»): al posto di Acquista la riga che lo dice; sotto
+           resta «💬 Contatta», per chiedere a chi vende */
+        : (!mio && nonSpedisceA(l))
+            ? `<div class="trust-note" id="notaNonSpedisce">🌍 <span><b>Non spedisce in ${esc(nomePaese(nonSpedisceA(l)))}.</b> Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.</span></div>`
         : `<div class="escrow-zone">
              <span class="escrow-flag">🔒 pagamento protetto</span>
              <!-- Una riga sola (lug 2026): il paragrafo intero e' andato
@@ -156288,6 +156563,7 @@ async function avvia(){
     } catch(e){}
     if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());
     vestiLingua();
+    vestiPillola();  /* la sigla della pillola 🌍 segue le lingue concesse (vetrina-paesi) */
     /* IL BOT NELLA STESSA LINGUA (16 dic 2026, inglese-bot): il server
        scrive bot e avvisi nella lingua che gli ha detto la pagina */
     if ((me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());

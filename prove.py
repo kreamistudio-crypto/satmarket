@@ -64374,6 +64374,8 @@ LEVE_NEL_LIBRO = {
     "LINGUA_INGLESE_SOLO_ADMIN": "«Inglese solo ai moderatori»",
     "LINGUA_SPAGNOLO": "Barattolo in spagnolo",
     "LINGUA_SPAGNOLO_SOLO_ADMIN": "«Spagnolo solo ai moderatori»",
+    # la vetrina di tutti i paesi (16 dic 2026, cantiere vetrina-paesi)
+    "VETRINA_PAESI": "La vetrina di tutti i paesi",
     "ASSISTENZA_ATTIVA": "«💬 Assistenza»",
     "GIOCO_TAPPO_ATTIVO": "La Caccia a Tappo è il gioco di Barattolo",
     "STRADINA_ATTIVA": "Rotta per la Luna (pronta dal 17 novembre 2026",
@@ -123832,8 +123834,11 @@ def prove_finestra():
     prova("la fila si legge dal piu' recente", True,
           "ORDER BY a.creato DESC, a.id DESC" in pf)
     la = codice(pezzo("lista_annunci"))
-    prova("lista_annunci passa le due leve nei DUE rami (paginato e legacy)",
-          (2, 2), (la.count("per_venditore=VETRINA_PER_VENDITORE"),
+    # (16 dic 2026, vetrina-paesi) i rami sono TRE: le fasce dei paesi
+    # (`pagina_a_fasce`), il paginato e il legacy
+    prova("lista_annunci passa le due leve nei TRE rami (fasce dei paesi, "
+          "paginato e legacy)",
+          (3, 3), (la.count("per_venditore=VETRINA_PER_VENDITORE"),
                    la.count("finestra=VETRINA_FINESTRA")))
     prova("il ramo legacy non ha piu' una ORDER BY scritta a mano", False,
           "ORDER BY a.creato DESC, a.id DESC LIMIT ?" in la)
@@ -227000,6 +227005,165 @@ def types_ns(**k):
     return _t.SimpleNamespace(**k)
 
 
+def prove_vetrina_paesi():
+    """LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi).
+    Chi guarda vede TUTTO il mercatino in tre fasce — il suo paese, chi
+    spedisce da lui, il resto — e la prova che conta e' quella che non
+    alza eccezioni: un annuncio che scorrendo non compare MAI, o compare
+    due volte. Si girano `fasce_paese` e `pagina_a_fasce` VERE (con
+    `pagina_annunci` e la finestra scorrevole) su un database di cartone
+    con tutti i NULL e le stringhe vuote che la colonna puo' avere, per
+    ogni paese di chi guarda; poi la controprova: la stessa funzione
+    senza un COALESCE perde gli annunci, e la prova se ne accorge."""
+    print("\n[vetrina di tutti i paesi]")
+    import itertools, random
+    try:
+        amb, con = _ambiente_finestra()
+        src = _SORGENTE
+        for riga in ("DOMESTICO_DEFAULT = ", "ENCLAVI_DOMESTICO = "):
+            i = src.index("\n" + riga) + 1
+            exec(src[i:src.index("\n", i)], amb)
+        i = src.index("\nPAESI_PER_ZONA = {") + 1
+        exec(src[i:src.index("\n# Il catalogo piatto", i)], amb)
+        i = src.index("\nSQL_DOMESTICO = (") + 1
+        exec(src[i:src.index("\n\n\n", i)], amb)
+        exec(pezzo("fasce_paese"), amb)
+        exec(pezzo("pagina_a_fasce"), amb)
+        con.executescript(
+            "ALTER TABLE annunci ADD COLUMN paese_domestico TEXT;"
+            "ALTER TABLE annunci ADD COLUMN consegna TEXT;"
+            "ALTER TABLE annunci ADD COLUMN anche_digitale INTEGER;"
+            "ALTER TABLE annunci ADD COLUMN spedizione_zone TEXT;")
+    except Exception as e:
+        salta("la vetrina di tutti i paesi", f"l'ambiente non si monta: {e}")
+        return
+
+    # IL CARTONE: ogni combinazione dei valori che le colonne hanno davvero
+    # (NULL, '', minuscole con spazi, il tranello «eur» che contiene «eu»)
+    paesi = [None, "", "IT", " es ", "ES", "CH", "SM", "US"]
+    consegne = [None, "ritiro", "spedizione", "entrambe", "digitale"]
+    digit = [None, 0, 1]
+    zone = [None, "", '{"eu": {"sats": 900}}', '{"eur": 5}',
+            '{"nordamerica": {"sats": 1}}', '{"dom": {"sats": 1}, "eu": {"eur": 9}}']
+    rnd = random.Random(16)
+    righe = list(itertools.product(paesi, consegne, digit, zone))
+    rnd.shuffle(righe)
+    for v in range(1, 10):
+        con.execute("INSERT INTO utenti VALUES(?,?)", (v, f"v{v}"))
+    for n, (pa, co, di, zo) in enumerate(righe, 1):
+        con.execute("INSERT INTO annunci(id,venditore_id,creato,prezzo_sats,"
+                    "paese_domestico,consegna,anche_digitale,spedizione_zone)"
+                    " VALUES(?,?,?,?,?,?,?,?)",
+                    (n, 1 + n % 9, 1_000_000 + n, n, pa, co, di, zo))
+    con.commit()
+    dati = {n: r for n, r in enumerate(righe, 1)}
+
+    def fascia_attesa(aid, chi):
+        """la frase della regola, scritta in Python e non in SQL"""
+        pa, co, di, zo = dati[aid]
+        casa = (pa or "").strip().upper() or "IT"
+        case = {chi} | {d for d, e in amb["ENCLAVI_DOMESTICO"].items() if chi in e}
+        if casa in case:
+            return 0
+        zona = amb["_PAESE_ZONA"].get(chi, "")
+        arriva = (co == "digitale" or di == 1 or
+                  (bool(zona) and co in ("spedizione", "entrambe")
+                   and f'"{zona}"' in (zo or "")))
+        return 1 if arriva else 2
+
+    def scorri(fasce, limit):
+        tutte, cur, giri = [], "", 0
+        while True:
+            r, cur = amb["pagina_a_fasce"](
+                con, "a.id, a.venditore_id, a.creato, a.prezzo_sats", fasce,
+                "a.stato='attivo'", [], limit, cur, "",
+                per_venditore=3, finestra=12)
+            tutte += [x["id"] for x in r]
+            giri += 1
+            if not cur or giri > 2000:
+                return tutte
+
+    tot = len(dati)
+    for chi, limit in (("ES", 7), ("IT", 13), ("SM", 5), ("CH", 24), ("US", 9), ("XX", 11)):
+        try:
+            ids = scorri(amb["fasce_paese"](chi), limit)
+            prova(f"vetrina paesi ({chi}, pagine da {limit}): scorrendo tutto "
+                  "ogni annuncio compare una volta sola, nessuno manca",
+                  (tot, tot), (len(ids), len(set(ids))))
+            fa = [fascia_attesa(a, chi) for a in ids]
+            prova(f"vetrina paesi ({chi}): prima il suo paese, poi chi spedisce "
+                  "da lui, poi il resto (le fasce non tornano indietro)",
+                  sorted(fa), fa)
+        except Exception as e:
+            prova(f"vetrina paesi ({chi}): il caso non esplode", "",
+                  f"{type(e).__name__}: {e}")
+    # i casi della regola, uno per uno
+    f_es = {a: fascia_attesa(a, "ES") for a in dati}
+    trova = lambda **k: next(a for a, (pa, co, di, zo) in dati.items()
+                             if all({"pa": pa, "co": co, "di": di, "zo": zo}[c] == v
+                                    for c, v in k.items()))
+    prova("vetrina paesi: « es » scritto storto e' Spagna; vuoto e NULL sono "
+          "Italia; per San Marino l'Italia e' casa; «eur» non e' la zona «eu»",
+          (0, 0, 2, 1, 2),
+          (f_es[trova(pa=" es ", co="ritiro", di=0, zo=None)],
+           fascia_attesa(trova(pa=None, co="ritiro", di=0, zo=None), "IT"),
+           f_es[trova(pa="", co="ritiro", di=None, zo=None)],
+           f_es[trova(pa="IT", co="spedizione", di=0, zo='{"eu": {"sats": 900}}')],
+           f_es[trova(pa="IT", co="spedizione", di=0, zo='{"eur": 5}')]))
+    prova("vetrina paesi: per chi guarda da San Marino un annuncio italiano "
+          "e' di casa", 0, fascia_attesa(trova(pa="IT", co="ritiro", di=0, zo=None), "SM"))
+    # un segnalibro storto o di un'altra forma vale come l'inizio, mai un errore
+    try:
+        f_es_sql = amb["fasce_paese"]("ES")
+        prima = [x["id"] for x in amb["pagina_a_fasce"](
+            con, "a.id, a.venditore_id, a.creato, a.prezzo_sats", f_es_sql,
+            "a.stato='attivo'", [], 6, "", "", per_venditore=3, finestra=12)[0]]
+        storti = [[x["id"] for x in amb["pagina_a_fasce"](
+            con, "a.id, a.venditore_id, a.creato, a.prezzo_sats", f_es_sql,
+            "a.stato='attivo'", [], 6, c, "", per_venditore=3, finestra=12)[0]]
+            for c in ("p9|x", "pzz|", "p|", "f1_2_3")]
+        prova("vetrina paesi: un segnalibro storto riparte dall'inizio", [prima] * 4, storti)
+    except Exception as e:
+        prova("vetrina paesi: un segnalibro storto non esplode", "", f"{type(e).__name__}: {e}")
+    # LA CONTROPROVA: senza il COALESCE sulla zona, un NULL dentro il NOT fa
+    # sparire l'annuncio da tutte e tre le fasce — e lo scorri lo vede
+    try:
+        rotta = dict(amb)
+        exec(pezzo("fasce_paese").replace("COALESCE(a.spedizione_zone, '') LIKE ?",
+                                          "a.spedizione_zone LIKE ?"), rotta)
+        ids = scorri(rotta["fasce_paese"]("ES"), 10)
+        prova("vetrina paesi (controprova): togliendo un COALESCE qualche "
+              "annuncio sparisce, e la prova se ne accorge", True, len(set(ids)) < tot)
+    except Exception as e:
+        prova("vetrina paesi: la controprova non esplode", "", f"{type(e).__name__}: {e}")
+
+    # --- IL CONTORNO: la rotta, la leva, il pannello, la pagina ---
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prova("vetrina paesi: la leva nasce ACCESA (solo False la spegne), sta nel "
+          "pannello, e spenta la busta non ha «paesi» e i due codici non valgono",
+          (True, True, True, True),
+          ("    from config import VETRINA_PAESI\nexcept ImportError:\n"
+           "    VETRINA_PAESI = True\nVETRINA_PAESI = VETRINA_PAESI is not False" in src,
+           '"VETRINA_PAESI", bool(VETRINA_PAESI),' in src,
+           "        if VETRINA_PAESI:\n            risposta[\"paesi\"] = {" in src,
+           "if not VETRINA_PAESI or not nome_paese(paese_vista):" in src
+           and "if not VETRINA_PAESI or not nome_paese(solo_paese):" in src))
+    prova("vetrina paesi: «Solo X» filtra sul paese di casa, e le fasce valgono "
+          "solo nell'ordine di sempre", (True, True),
+          ('dove += f" AND {SQL_DOMESTICO}=?"' in src,
+           "if paese_vista and not solo_paese and \\\n"
+           "                ORDINAMENTI.get(ordina, ORDINAMENTI[\"\"])[0] == \"creato\":" in src))
+    prova("vetrina paesi: la pagina manda i due codici, accende la pillola dalla "
+          "busta, a prezzo fisso mostra solo i sats, e chi non riceve non ha il "
+          "tasto Compra", (True, True, True, True, True),
+          ("if (_pm) p.set('paese_vista', _pm);" in mini
+           and "if (_vp) p.set('solo_paese', _vp);" in mini,
+           "if (j.totale !== undefined) accendiPaesi(!!j.paesi, j.paesi);" in mini,
+           "if (fs) { p.big = soloSats(prezzoMostrato(l)); p.small = ''; }" in mini,
+           "&& !nonSpedisceA(l);" in mini,
+           'id="notaNonSpedisce"' in mini))
+
+
 def prove_lingua_inglese():
     """L'INGLESE (17 nov 2026, cantiere inglese-tappa-1, Andrea: «la
     traduzione dell'app intera, la versione inglese»; tappa 1: vetrina,
@@ -262606,7 +262770,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    invito_sull_annuncio
+    invito_sull_annuncio vetrina_paesi
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
@@ -262704,7 +262868,7 @@ CATEGORIE = {
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
-    assistente_bot assistenza_id_nostr assistenza_risposte sentinella_server_fermo lingua_inglese
+    assistente_bot assistenza_id_nostr assistenza_risposte sentinella_server_fermo lingua_inglese bot_inglese
     """.split(),
     "swap": """
     swap_cella swap_preventivo swap_telefono swap_fornitori
@@ -267849,7 +268013,7 @@ def main():
               prove_foglio_tastiera_iphone,
               prove_servizi, prove_swap_cella, prove_swap_preventivo, prove_leve_mai_doppie,
               prove_swap_telefono, prove_swap_fornitori, prove_swap_pagamento,
-              prove_lingua_inglese, prove_bot_inglese,
+              prove_lingua_inglese, prove_bot_inglese, prove_vetrina_paesi,
               prove_swap_auto, prove_swap_auto_schermate, prove_swap_auto_tasto,
               prove_incasso_annuncio,
               prove_swap_auto_scalini,

@@ -16744,5 +16744,20 @@
   "Chiave API": "API key",
   "🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.": "🌴 The shop is on holiday: you can only buy it by hand, along the trip.",
   "Il negozio è in ferie: questo articolo si compra solo a mano, lungo il viaggio.": "The shop is on holiday: this item can only be bought by hand, along the trip.",
+  /* ---- la vetrina di tutti i paesi (16 dic 2026, cantiere vetrina-paesi) ---- */
+  "Cerca…": "Search…",
+  "Vedi annunci da": "Show listings from",
+  "Tutti i paesi": "All countries",
+  "Tutto il mercatino": "The whole marketplace",
+  "Solo {}": "Only {}",
+  "1 annuncio": "1 listing",
+  "Vedi annunci solo da {}": "Show listings only from {}",
+  "Vedi annunci da tutti i paesi": "Show listings from all countries",
+  "🇪🇸 ES": "🇪🇸 ES",
+  "Non spedisce in {}": "Doesn't ship to {}",
+  "Non spedisce in {}.": "Doesn't ship to {}.",
+  "Chi vende non spedisce nel tuo paese: se ti interessa, scrivigli con «💬 Contatta» qui sotto.": "The seller doesn't ship to your country: if you're interested, write to them with “💬 Contact” below.",
+  "Prezzo fisso in sats": "Fixed price in sats",
+  ": in euro cambia col cambio del giorno.": ": in euros it changes with the day's exchange rate.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

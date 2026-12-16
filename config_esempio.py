@@ -2113,6 +2113,11 @@ ONCHAIN_SOLO_SOPRA_SOGLIA = True
 # $₿aratto). Chi e' in Svizzera trova il form Vendi gia' in CHF. Accesa di
 # serie; False = niente pubblicazioni nuove in franchi (le vecchie restano).
 MERCATINO_CHF_ATTIVO = True
+# LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi): la
+# pillola 🌍 in home; la vetrina mostra prima il paese di chi guarda, poi
+# chi spedisce li', poi il resto, e il menu filtra «Solo Italia/Spagna/
+# Svizzera». Accesa di serie; False = la vetrina di sempre, senza pillola.
+VETRINA_PAESI = True
 # IL PAYJOIN DEGLI ACQUISTI ON-CHAIN (16 nov 2026, cantiere payjoin): il
 # link di pagamento del mercatino porta `pj=` (BIP78), e il wallet di chi
 # compra che lo sa fare lascia aggiungere a Barattolo una sua moneta (le

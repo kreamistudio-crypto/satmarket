@@ -1990,3 +1990,9 @@ frase: Il negozio è in ferie ma stai girando col camper e la merce te la porti 
 dove: Profilo → «🚗 ₿rum ₿rum» → sotto il tuo viaggio; nella pagina dell'annuncio a mano, «🌴 Il negozio è in ferie: lo compri solo a mano, lungo il viaggio.»
 leva: BRUM_BRUM_ATTIVO (con BRUM_BRUM_SOLO_ADMIN)
 pubblico: sì
+
+## 2026-12-16 · vetrina-paesi
+frase: Barattolo si apre agli altri paesi: in home c'è la pillola 🌍, e la vetrina ti mostra prima gli annunci del tuo paese, poi quelli che spediscono da te, poi tutto il resto. Dal menu scegli «Solo Italia», «Solo Spagna» o «Solo Svizzera». Chi mette un prezzo fisso in sats ora si vede subito: prezzo arancio col lucchetto 🔒.
+dove: Home → la pillola «🌍 IT ▾» accanto al logo.
+leva: VETRINA_PAESI
+pubblico: sì
