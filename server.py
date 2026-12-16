@@ -179455,9 +179455,19 @@ def brum_trova_strada(partenza, arrivo, tratte, raggio=15,
 
     def entra(p, t):
         """(km a vuoto, a che punto del primo pezzo) per prendere `t` in
-        `p`."""
+        `p`. (dalla revisione del 16 dic) In mezzo al pezzo solo se le
+        sue due tappe hanno lo stesso giorno: il salto porta il giorno
+        della tappa di partenza, e un passaggio a meta' strada il giorno
+        dopo cadrebbe alla ronda come «giorno passato»."""
         dopo_da = t.get("via_dopo") or (t["a_lat"], t["a_lon"])
-        return brum_sul_segmento(p, (t["da_lat"], t["da_lon"]), dopo_da)
+        km, f = brum_sul_segmento(p, (t["da_lat"], t["da_lon"]), dopo_da)
+        if f > 0.0 and ritiro(t) and distanza_km(
+                p[0], p[1], t["da_lat"], t["da_lon"]) > raggio:
+            giorno_dopo = (t.get("via_dopo_giorno") if t.get("via_dopo")
+                           else t.get("giorno_a")) or ""
+            if giorno_dopo != ritiro(t):
+                return float("inf"), f
+        return km, f
 
     def esce(p, t, preso):
         """km fra `p` e l'ultimo pezzo di `t`, o infinito se `p` non sta
@@ -179786,8 +179796,8 @@ def _brum_tratte_vive(con, misura: str, valore: int, esclusi: set,
         # (16 dic 2026) le tappe in mezzo: il primo e l'ultimo pezzo di
         # strada, per prendere e lasciare il pacco fra due tappe
         if t.get("viaggio_id") and not t.get("pacco_id"):
-            t["via_dopo"], t["via_prima"] = _brum_via_del_viaggio(
-                con, t, viaggi)
+            t["via_dopo"], t["via_prima"], t["via_dopo_giorno"] = \
+                _brum_via_del_viaggio(con, t, viaggi)
         vive.append(t)
     return vive
 
@@ -179809,8 +179819,9 @@ def brum_via(tappe, da: str, giorno_da: str, a: str, giorno_a: str) -> tuple:
 
 
 def _brum_via_del_viaggio(con, t, viaggi: dict) -> tuple:
-    """(via_dopo, via_prima) di una coppia di viaggio: i punti (lat, lon)
-    delle tappe vicine ai suoi capi, o (None, None). `viaggi` fa da
+    """(via_dopo, via_prima, giorno di via_dopo) di una coppia di viaggio:
+    i punti (lat, lon) delle tappe vicine ai suoi capi, o (None, None,
+    ''). `viaggi` fa da
     memoria: le tappe di un viaggio si leggono una volta sola."""
     vid = t["viaggio_id"]
     if vid not in viaggi:
@@ -179826,12 +179837,12 @@ def _brum_via_del_viaggio(con, t, viaggi: dict) -> tuple:
     dopo, prima = brum_via(tappe, t["da_comune"], t.get("giorno_da") or "",
                            t["a_comune"], t.get("giorno_a") or "")
     if dopo is None:
-        return None, None
+        return None, None, ""
     pd, pp = (coordinate_da_zona(tappe[dopo][0]),
               coordinate_da_zona(tappe[prima][0]))
     if not (pd[0] or pd[1]) or not (pp[0] or pp[1]):
-        return None, None
-    return pd, pp
+        return None, None, ""
+    return pd, pp, tappe[dopo][1]
 
 
 _BRUM_MESI = ("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set",
@@ -180835,8 +180846,10 @@ def _brum_ritiro_sul_viaggio(con, tg_id, da, a=None, entro="") -> tuple:
     un giorno da oggi in poi e non dopo `entro`; la consegna e' il giorno
     della prima tappa dopo vicina ad `a`, o l'ultima del viaggio. (0, '',
     '') se nessuno. Dal 16 dic 2026 «passa» vuol dire anche in mezzo fra
-    due tappe (il giorno e' quello della tappa prima), e la consegna fra
-    due tappe ha il giorno della tappa dopo."""
+    due tappe, e la consegna fra due tappe ha il giorno della tappa dopo.
+    (dalla revisione) Anche il ritiro: vicino alla tappa prima ha il suo
+    giorno, piu' in la' quello della tappa dopo (Trento 20, Verona 22:
+    a Verona ci si arriva il 22, non il 20)."""
     oggi = brum_oggi()
     if not (da[0] or da[1]):
         return 0, "", ""
@@ -180848,11 +180861,14 @@ def _brum_ritiro_sul_viaggio(con, tg_id, da, a=None, entro="") -> tuple:
         for k, (c, g) in enumerate(tappe[:-1]):
             # (16 dic 2026) anche in mezzo fra questa tappa e la dopo
             c_dopo = tappe[k + 1][0]
-            if g < oggi or (entro and g > entro) or not (c[0] or c[1]) \
-                    or not (c_dopo[0] or c_dopo[1]):
+            if not (c[0] or c[1]) or not (c_dopo[0] or c_dopo[1]):
                 continue
             vuoto, preso = brum_sul_segmento(da, c, c_dopo)
             if vuoto > BRUM_RAGGIO_KM:
+                continue
+            if distanza_km(da[0], da[1], c[0], c[1]) > BRUM_RAGGIO_KM:
+                g = tappe[k + 1][1]
+            if g < oggi or (entro and g > entro):
                 continue
             fine = tappe[-1][1]
             if a and (a[0] or a[1]):
@@ -181574,8 +181590,12 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
             raise HTTPException(400, "La firma del viaggio non torna: riprova")
         # il viaggio modificato tiene il suo `d`: sul relay il nuovo
         # prende il posto del vecchio (evento sostituibile)
-        if con.execute("SELECT 1 FROM brum_viaggi WHERE d=? AND id<>?",
-                       (vd, vecchio)).fetchone():
+        # (dalla revisione del 16 dic) i viaggi gia' spenti dello stesso
+        # driver col suo `d` sono le modifiche di prima: non contano,
+        # sennò un viaggio si modificava una volta sola
+        if con.execute("SELECT 1 FROM brum_viaggi WHERE d=? AND id<>? AND "
+                       "(attivo=1 OR tg_id<>?)",
+                       (vd, vecchio, user["id"])).fetchone():
             raise HTTPException(400, "Operazione non permessa")
         adesso = int(time.time())
         cur = con.execute(

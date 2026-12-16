@@ -2775,6 +2775,20 @@ def in_mezzo():
           [2], [t["id"] for t in strada(sul_primo, sull_ultimo, [ac]) or []])
     prova("...senza le tappe in mezzo (la linea dritta) no", None,
           strada(sul_primo, sull_ultimo, [tr(2, A, C)]))
+    # (dalla revisione) a meta' del primo pezzo solo se le sue due tappe
+    # hanno lo stesso giorno: il salto porta il giorno della partenza
+    d1, d3 = _giorno(1), _giorno(3)
+    prova("a meta' di un pezzo fra due giorni diversi: no", None,
+          strada(meta, B, [tr(3, A, B, giorno_da=d1, giorno_a=d3)]))
+    prova("...stesso giorno: si'", [3], [t["id"] for t in strada(
+        meta, B, [tr(3, A, B, giorno_da=d1, giorno_a=d1)]) or []])
+    prova("...dalla tappa di partenza si' anche coi giorni diversi", [3],
+          [t["id"] for t in strada(A, B, [tr(3, A, B, giorno_da=d1,
+                                                 giorno_a=d3)]) or []])
+    prova("...coppia lunga: conta il giorno della tappa in mezzo", None,
+          strada(sul_primo, sull_ultimo, [tr(4, A, C, via_dopo=B,
+                 via_prima=B, via_dopo_giorno=d3, giorno_da=d1,
+                 giorno_a=d3)]))
 
     # il viaggio di Luca, coi comuni veri: Avio e Ala stanno fra Affi e
     # Rovereto, Nago fra Rovereto e Arco
@@ -2820,7 +2834,23 @@ def in_mezzo():
     prova("«Sul tuo viaggio» vale anche fra due tappe: ritiro e consegna",
           (vid, g, g), SRV._brum_ritiro_sul_viaggio(
               con, 326, p["Avio"], p["Nago-Torbole"]))
+    # (dalla revisione) il ritiro lontano dalla tappa prima ha il giorno
+    # della tappa dopo: Trento il 20, Verona il 22 → a Verona il 22
+    _nuovo_driver(329, "Olga")
+    g1, g3 = _giorno(1), _giorno(3)
+    v2 = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+        329, [("Trento", g1), ("Verona", g3), ("Mantova", g3)]))
+    vr = SRV.coordinate_da_zona(SRV.comune_da_zona("Verona"))
+    tn = SRV.coordinate_da_zona(SRV.comune_da_zona("Trento"))
+    prova("ritiro a Verona: il giorno di Verona, non di Trento",
+          g3, SRV._brum_ritiro_sul_viaggio(con, 329, vr)[1])
+    prova("...ritiro a Trento: il giorno di Trento", g1,
+          SRV._brum_ritiro_sul_viaggio(con, 329, tn)[1])
+    prova("...e il «spedisci entro» guarda quel giorno", 0,
+          SRV._brum_ritiro_sul_viaggio(con, 329, vr, entro=g1)[0])
     con.close()
+    esegui(SRV.brum_togli_viaggio, v2["viaggio"]["id"])
+    come(326)
     esegui(SRV.brum_togli_viaggio, vid)
 
 
@@ -2935,6 +2965,18 @@ def modifica():
            ["attivo"],
            len(tutte("SELECT id FROM brum_tratte WHERE viaggio_id=? AND "
                      "attiva=1", v["id"]))))
+    # (dalla revisione) una seconda modifica, e una terza: il viaggio
+    # spento con lo stesso `d` non la blocca
+    for volta in (2, 3):
+        nv = esegui(SRV.brum_nuovo_viaggio, None, corpo={**_viaggio(
+            327, [("Affi", g2), ("Rovereto", g2), ("Arco", g3),
+                  ("Dro", g3)], cent=volta, d=d),
+            "sostituisce": nv["id"]})["viaggio"]
+        prova(f"modifica n. {volta} dello stesso viaggio: si'", volta,
+              nv["centesimi_km"])
+    prova("...un altro driver col `d` di quel viaggio: no", 400, rifiuto(
+        SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
+            328, [("Affi", g2), ("Dro", g3)], d=d))[0])
     prova("lo stesso `d` senza sostituire: no (come sempre)", 400, rifiuto(
         SRV.brum_nuovo_viaggio, None, corpo=_viaggio(
             327, [("Affi", g2), ("Dro", g3)], d=d))[0])
