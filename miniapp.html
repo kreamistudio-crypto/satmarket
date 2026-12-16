@@ -1383,6 +1383,7 @@
     display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13.5px}
   .sb-passo-garanzia{font-size:13.5px;line-height:1.4;font-weight:600;color:var(--muted);
     background:rgba(247,147,26,.1);border-radius:12px;padding:10px 12px;margin-top:4px}
+  .sb-art-spiega{font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:8px}
   .sb-art-nota{font-size:12px;color:var(--muted);font-weight:600;line-height:1.4;margin:-4px 0 10px}
   .card-sponsor{display:inline-block;margin:0 0 3px;padding:3px 7px;
     border-radius:6px;background:#FF8A00;color:#fff;white-space:nowrap;
@@ -19697,14 +19698,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '0cce351639';
+const LINGUA_VER = '80e500a53b';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '520501908c';
+const LINGUA_VER_ES = '834e7a1dd4';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -24758,6 +24759,8 @@ document.getElementById('cartello')?.remove();</script>
     <div class="grab"></div>
     <h3 id="sbarattoArtTit"></h3>
     <div id="sbarattoArtTestata" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"></div>
+    <!-- (16 dic 2026, sbaratto-fino-a, frase approvata da Andrea) -->
+    <div class="sb-art-spiega">Togli solo quanto serve perché chi paga in euro paghi il tuo prezzo, mai più di quanto scegli.</div>
     <div class="via-euro-metodi" id="sbarattoArtScelte"></div>
     <div class="sb-art-nota">Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: offri la commissione</div>
     <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
@@ -105667,15 +105670,17 @@ function viaEuroSconto(){
 /* IL TASTO SUL MIO ANNUNCIO (7 dic 2026): sotto l'offerta lampo, dove c'e'
    il cassetto «⚡ Sbaratto gratis» del Profilo (lo vedono tutti quelli che
    vendono, come il cassetto: il consenso si da' prima). Scritte approvate
-   col piano: «$₿aratto: offri la commissione», e acceso «$₿aratto −5%
-   attivo · cambia». Il tetto e' quello che vale sull'articolo, anche se
-   arriva dal negozio. */
+   col piano: «$₿aratto: offri la commissione», e acceso «$₿aratto fino
+   al 5% · cambia» (16 dic 2026, cantiere sbaratto-fino-a, Andrea: il
+   tetto si dice tetto; prima era «−5% attivo», e chi vende credeva di
+   regalare tutto il 5%). Il tetto e' quello che vale sull'articolo,
+   anche se arriva dal negozio. */
 function sbarattoTastoTesto(l){
   const p = sbarattoTettoDi(l, mySbaratto);
   /* UN PEZZO SOLO dentro il tasto: .btn e' flex, e il logo e la frase da
      soli diventerebbero due figli col loro spazio in mezzo */
   return '<span>' + viaEuroLogo()
-    + (p > 0 ? ' −' + p + '% attivo · cambia' : ': offri la commissione') + '</span>';
+    + (p > 0 ? ' fino al ' + p + '% · cambia' : ': offri la commissione') + '</span>';
 }
 function sbarattoTastoMio(l){
   if (!l || !mySbarattoCassetto || DEMO || VETRINA || astaE(l)) return '';
@@ -105703,7 +105708,9 @@ function renderSbarattoArticolo(){
   const p = sbarattoTettoDi(l, mySbaratto);
   const tasto = (v, nome) => '<button type="button" class="btn ' + (p === v ? 'orange' : 'ghost')
     + '" onclick="setSbarattoArticolo(' + v + ')">' + nome + '</button>';
-  box.innerHTML = tasto(0, 'Nessuno') + mySbarattoScelte.map(v => tasto(v, v + '%')).join('');
+  /* (16 dic 2026, sbaratto-fino-a) «Fino al N%»: e' un tetto, si toglie
+     solo quanto serve (`viaEuroScelta`, «SOLO IL MINIMO») */
+  box.innerHTML = tasto(0, 'Nessuno') + mySbarattoScelte.map(v => tasto(v, 'Fino al ' + v + '%')).join('');
   /* ...e il tasto della scheda dice subito la scelta nuova */
   document.querySelectorAll('.btn-sb-mio').forEach(b => { b.innerHTML = sbarattoTastoTesto(l); });
 }

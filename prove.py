@@ -239244,11 +239244,12 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
                           "$₿aratto")
             return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()
 
+        # (16 dic 2026, sbaratto-fino-a) il tetto si dice tetto: «fino al»
         prova("...il tasto sul mio annuncio: «$₿aratto: offri la commissione», "
-              "e acceso «$₿aratto −5% attivo · cambia» (anche dal negozio); il "
+              "e acceso «$₿aratto fino al 5% · cambia» (anche dal negozio); il "
               "«Nessuno» dell'articolo vince sul negozio",
-              ["$₿aratto: offri la commissione", "$₿aratto −5% attivo · cambia",
-               "$₿aratto: offri la commissione", "$₿aratto −10% attivo · cambia"],
+              ["$₿aratto: offri la commissione", "$₿aratto fino al 5% · cambia",
+               "$₿aratto: offri la commissione", "$₿aratto fino al 10% · cambia"],
               [_testo(x) for x in r.get("tasti", [])])
         prova("...e il tasto c'e' solo col cassetto, fuori da aste e demo",
               [True, False, False, False], r.get("mio"))
@@ -239697,6 +239698,17 @@ setTimeout(() => {
           and "tasto(0, 'Nessuno') + mySbarattoScelte.map(" in _fn_js(mini, "function renderSbarattoArticolo(){")
           and "el('sbarattoArtSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){")
           and "sbarattoAnnunci = (me.sbaratto_annunci && typeof me.sbaratto_annunci === 'object'" in mini)
+    # LO SCONTO E' UN TETTO (16 dic 2026, cantiere sbaratto-fino-a, Andrea:
+    # «dovrebbe essere un fino a»). Il conto lo era gia' (`viaEuroScelta`
+    # toglie solo il minimo); le scritte del foglio dell'articolo no: le
+    # scelte dicevano «10%» e chi vende credeva di regalarlo tutto.
+    foglio = mini[mini.index('<div class="sheet" id="sbarattoArtSheet">'):]
+    foglio = foglio[:foglio.index('</div>\n\n')] if '</div>\n\n' in foglio else foglio[:2000]
+    prova("il foglio dell'articolo: scelte «Fino al N%» e la frase approvata "
+          "sopra le scelte", True,
+          "tasto(v, 'Fino al ' + v + '%')" in _fn_js(mini, "function renderSbarattoArticolo(){")
+          and "Togli solo quanto serve perché chi paga in euro paghi il tuo prezzo, mai più di quanto scegli." in foglio
+          and foglio.index("Togli solo quanto serve") < foglio.index('id="sbarattoArtScelte"'))
 
 
 def prove_conto_rete_onchain():
