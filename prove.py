@@ -95,6 +95,21 @@ def blocco_payout_p2p(amb):
     return amb
 
 
+def monta_avviso_staff(amb):
+    """(16 dic 2026, cantiere avviso-promozioni) L'AVVISO ALLO STAFF di
+    un incasso nostro dentro un banco: chi ha pagato, il testo e il link
+    del negozio, presi dal sorgente. Il banco che non da' un cambio non
+    vede gli euro (cambio 0 = riga senza «≈ €»)."""
+    amb.setdefault("html", __import__("html"))
+    amb.setdefault("time", __import__("time"))
+    amb.setdefault("URL_PUBBLICO", "https://barattolo.store")
+    amb.setdefault("cambio_noto_ora", lambda *a: 0.0)
+    for f in ("_fmt_eur", "_data_sponsor", "_chi_ha_pagato",
+              "avviso_incasso_staff", "_link_negozio_staff"):
+        exec(pezzo(f), amb)
+    return amb
+
+
 def riga_senza_traccia():
     """LA POSTA SENZA TRACCIAMENTO (16 nov 2026): segna_spedito e la
     correzione del venditore la nominano per costante, e i banchi che le
@@ -119897,6 +119912,7 @@ def prove_banner_negozio():
     exec(pezzo("_sconto_banner_livello"), amb5)
     exec(pezzo("_prezzo_banner"), amb5)
     exec(pezzo("_prezzo_banner_utente"), amb5)
+    monta_avviso_staff(amb5)
     exec("async " + pezzo("_incassa_sblocco"), amb5)
     amb5["cassaforte_nuova"] = lambda: "saas"
     exec("async " + pezzo("sblocca_banner"), amb5)
@@ -126975,6 +126991,7 @@ def prove_paracadute_motivo():
                "INVOICE_EXPIRY": 900, "RILANCIO_EXPIRY": 600,
                "RILANCIO_STANTIO": 1800}
         exec(pezzo("_slug_negozio_libero"), amb)
+        monta_avviso_staff(amb)
         exec("async " + pezzo("_incassa_sblocco"), amb)
         exec("async " + pezzo("_incassa_slug_negozio"), amb)
         exec(pezzo("_incasso_del_motivo"), amb)
@@ -128105,6 +128122,74 @@ def prove_scelte_negozio():
           avuto)
 
 
+def prove_avviso_incasso_staff():
+    """L'AVVISO ALLO STAFF DI UN INCASSO NOSTRO (16 dic 2026, Andrea:
+    «notificare chi paga le promozioni e cosa promuove»). La forma pura,
+    e i tre incassi che la usano: promozioni, banner, link del negozio."""
+    print("\n[l'avviso allo staff di chi paga e cosa]")
+    amb = monta_avviso_staff({"_fmt_sats": lambda n: f"{n:,}".replace(",", ".")})
+    f = amb["avviso_incasso_staff"]
+    fino = 1_766_506_800
+    t = f("🚀 <b>Promozione pagata:</b> Mensola 7 giorni",
+          {"nome": "Luca <b>", "username": "luca_tg"}, 123456, 12_000, 812,
+          cosa="«Bici & co» (#3463)",
+          link="https://barattolo.store/annuncio/3463", fino=fino,
+          cambio=90_000.0)
+    prova("l'avviso intero: cosa, su cosa col link, chi, cifra con gli "
+          "euro, scadenza, pagamento",
+          "🚀 <b>Promozione pagata:</b> Mensola 7 giorni\n"
+          "🏷 <a href=\"https://barattolo.store/annuncio/3463\">"
+          "«Bici &amp; co» (#3463)</a>\n"
+          "👤 Luca &lt;b&gt; (@luca_tg · id 123456)\n"
+          "💰 12.000 sats (≈ 10,80 €)\n"
+          "⏳ fino al " + amb["_data_sponsor"](fino) + "\n"
+          "Pagamento #812", t)
+    t2 = f("🖼 <b>Sblocco banner pagato</b>", {}, 7, 5_000, 9)
+    prova("senza nome, senza @, senza cambio e senza scadenza: solo "
+          "l'id e i sats (mai «≈ 0,00 €»)",
+          "🖼 <b>Sblocco banner pagato</b>\n👤 id 7\n💰 5.000 sats\n"
+          "Pagamento #9", t2)
+
+    # chi ha pagato: dal database, e mai un'eccezione
+    import sqlite3 as _sq
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    con.execute("CREATE TABLE utenti(tg_id INTEGER, nome TEXT, "
+                "username TEXT, negozio TEXT, negozio_slug TEXT)")
+    con.execute("INSERT INTO utenti VALUES(1,'Bottega','bot','ab12cd','')")
+    con.execute("INSERT INTO utenti VALUES(2,'Altra','','ef34','altra')")
+    chi = amb["_chi_ha_pagato"]
+    prova("chi ha pagato: nome, @ e il codice del negozio",
+          {"nome": "Bottega", "username": "bot", "negozio": "ab12cd"},
+          chi(con, 1))
+    prova("...e il link scelto vince sul codice",
+          "altra", chi(con, 2)["negozio"])
+    prova("...uno che non c'e' da' i vuoti",
+          {"nome": "", "username": "", "negozio": ""}, chi(con, 3))
+    con.close()
+    prova("...e una connessione rotta non ferma l'incasso",
+          {"nome": "", "username": "", "negozio": ""},
+          chi(None, 1))
+
+    # I TRE INCASSI la usano tutti, nei Riepiloghi come prima
+    for nome_f in ("_incassa_promo", "_incassa_sblocco",
+                   "_incassa_slug_negozio"):
+        corpo = pezzo(nome_f)
+        prova(f"{nome_f}: l'avviso allo staff passa da avviso_incasso_staff, "
+              "con chi ha pagato letto prima di chiudere",
+              (True, True, True),
+              ("notifica_admin(avviso_incasso_staff(" in corpo,
+               corpo.index("_chi_ha_pagato(con") < corpo.index("con.close()",
+                                                               corpo.index("_chi_ha_pagato(con")),
+               'argomento="riepiloghi")' in corpo))
+    corpo = pezzo("_incassa_promo")
+    prova("i nomi delle voci sono quelli che vede chi compra",
+          (True, True, True, False),
+          ('f"In vetrina {' in corpo, 'f"Mensola {giorni} giorni"' in corpo,
+           'f"Il negozio nella home {giorni} giorni"' in corpo,
+           '"🚀 <b>Promozione pagata:</b> {nome}, "' in corpo))
+
+
 def prove_slug_negozio():
     """IL LINK DEL NEGOZIO A SCELTA (set 2026): la personalizzazione
     SUBITO DOPO il banner nella scala (decisione di Andrea) — un
@@ -128300,6 +128385,7 @@ def prove_slug_negozio():
 
     amb3["cassaforte_nuova"] = lambda: "saas"
     exec("async " + pezzo("richiedi_slug_negozio"), amb3)
+    monta_avviso_staff(amb3)
     exec("async " + pezzo("_incassa_slug_negozio"), amb3)
     richiedi = amb3["richiedi_slug_negozio"]
     incassa = amb3["_incassa_slug_negozio"]
@@ -128358,10 +128444,14 @@ def prove_slug_negozio():
     # ne' il journal ne' i moderatori ne sapevano niente — l'incasso
     # riuscito era muto. Il nome e la cifra ci sono tutti e due: e'
     # quel che serve per riconoscere il memo della fattura.
+    # (16 dic 2026, cantiere avviso-promozioni) la forma di tutti gli
+    # incassi nostri: link, chi, cifra, numero del pagamento
     prova("...i moderatori ricevono «Link negozio pagato» col nome e "
-          "la cifra", ["🔗 <b>Link negozio pagato:</b> bottega-nuova, "
-                       f"5.000 sats da #2 (pagamento "
-                       f"#{r3['pagamento_id']})."],
+          "la cifra", ["🔗 <b>Link negozio pagato:</b> bottega-nuova\n"
+                       "🏷 <a href=\"https://barattolo.store/negozio/"
+                       "bottega-nuova\">https://barattolo.store/negozio/"
+                       "bottega-nuova</a>\n👤 id 2\n💰 5.000 sats\n"
+                       f"Pagamento #{r3['pagamento_id']}"],
           [x for t, x in detti if t == "admin"])
     prova("...e il journal ha la sua riga", 1,
           sum(1 for r in journal
@@ -261883,7 +261973,7 @@ CATEGORIE = {
     anteprima_prezzo_condiviso pagina_dati note_piccole
     feedback_tre_e_tondi loghi_tondi card_parte_ordine font porta_timer
     feedback_confermato dati_spedizione_copia indirizzo_resta_dove_sta servizi quantita_servizi
-    banner_negozio paracadute_motivo rimborso_motivo slug_negozio promozioni
+    banner_negozio paracadute_motivo rimborso_motivo slug_negozio avviso_incasso_staff promozioni
     link_descrizione foto_vuota foto_metadati connettori connettori_sync
     connettori_woo connettori_registro connettori_ingresso
     titoli_importati connettori_varianti connettore_interrompibile
@@ -266981,7 +267071,7 @@ def main():
               prove_sintassi_client,
               prove_banner_negozio, prove_paracadute_motivo,
               prove_rimborso_motivo,
-              prove_slug_negozio, prove_link_descrizione,
+              prove_slug_negozio, prove_avviso_incasso_staff, prove_link_descrizione,
               prove_foto_vuota, prove_foto_metadati,
               prove_connettori, prove_connettori_sync,
               prove_connettori_woo, prove_connettori_registro,

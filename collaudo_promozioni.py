@@ -497,6 +497,20 @@ def main():
           b["in_evidenza"][0].get("evidenza_fino"))
     prova("...e il «Fatto!» del bot dice la mensola", True,
           any(tg == 2 and "sulla mensola" in t for tg, t in AVVISI))
+    # L'AVVISO ALLO STAFF dice chi e che cosa (16 dic 2026, Andrea:
+    # «notificare chi paga le promozioni e cosa promuove»)
+    allo_staff = [(t, arg) for t, arg in ADMIN
+                  if f"Pagamento #{rb['pagamento_id']}" in t]
+    t_staff = allo_staff[0][0] if allo_staff else ""
+    prova("allo staff UN avviso nei Riepiloghi, col nome di adesso "
+          "(Mensola), l'annuncio col link, chi, la cifra e la scadenza",
+          (1, "riepiloghi", True, True, True, True, True),
+          (len(allo_staff), allo_staff[0][1] if allo_staff else "",
+           "Promozione pagata:</b> Mensola 15 giorni" in t_staff,
+           f'/annuncio/{di_altro}">' in t_staff,
+           "👤 " in t_staff and "id 2" in t_staff,
+           "💰 11.900 sats" in t_staff,
+           "⏳ fino al " + server._data_sponsor(fino) in t_staff))
     prova("pagata: la frase proposta e' quella della card", f2,
           uno("SELECT frase_mensola FROM annunci WHERE id=?",
               (di_altro,))["frase_mensola"])

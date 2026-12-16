@@ -80784,6 +80784,69 @@ async def annulla_pagamento_sblocco(pagamento_id: int,
     return {"ok": True}
 
 
+# L'AVVISO ALLO STAFF DI UN INCASSO NOSTRO (16 dic 2026, Andrea:
+# «notificare chi paga le promozioni e cosa promuove»). Fino a ieri il
+# polso diceva solo «in evidenza 7 giorni, 12.000 sats da #123456»: per
+# sapere CHI e CHE COSA bisognava andare a cercare l'id a mano, e i nomi
+# erano ancora quelli di prima del 25 nov («in cima», «in evidenza»).
+# Ora una forma sola per le cinque cose che si pagano a noi — In
+# vetrina, Mensola, Il negozio nella home, sblocco del banner, link del
+# negozio: la testa dice cosa, 🏷 su che cosa (col link), 👤 chi, 💰 la
+# cifra coi suoi euro, ⏳ fino a quando, e il numero del pagamento per
+# riconoscere il memo della fattura. Stesso posto di prima, «📊
+# Riepiloghi»: cambia la forma, non dove arriva.
+def _chi_ha_pagato(con, tg_id: int) -> dict:
+    """Nome, @ e indirizzo del negozio di chi ha pagato, letti mentre la
+    connessione e' ancora aperta. Mai solleva: un avviso non deve
+    fermare un incasso, e senza la riga resta l'id."""
+    vuoto = {"nome": "", "username": "", "negozio": ""}
+    try:
+        u = con.execute("SELECT * FROM utenti WHERE tg_id=?",
+                        (tg_id,)).fetchone()
+        if not u:
+            return vuoto
+        u = dict(u)
+        slug = u.get("negozio_slug") or u.get("negozio") or ""
+        return {"nome": u.get("nome") or "",
+                "username": u.get("username") or "", "negozio": slug}
+    except Exception as e:
+        print(f"⚠️ Chi ha pagato non si legge (#{tg_id}): {e}")
+        return vuoto
+
+
+def avviso_incasso_staff(testa: str, chi: dict, tg_id: int, sats: int,
+                         pagamento_id: int, cosa: str = "",
+                         link: str = "", fino: int = 0,
+                         cambio: float = 0.0) -> str:
+    """PURA: il testo HTML dell'avviso. `testa` e' gia' HTML (scritta da
+    noi); `cosa` e i nomi vengono dagli utenti e si scappano QUI, una
+    volta. Gli euro solo se il cambio c'e' (mai «≈ 0,00 €»)."""
+    righe = [testa]
+    if cosa:
+        c = html.escape(cosa)
+        righe.append(f"🏷 <a href=\"{html.escape(link)}\">{c}</a>"
+                     if link else f"🏷 {c}")
+    nome = html.escape(str(chi.get("nome") or "").strip()[:60])
+    dati = []
+    if chi.get("username"):
+        dati.append("@" + html.escape(str(chi["username"])))
+    dati.append(f"id {tg_id}")
+    righe.append(f"👤 {nome} ({' · '.join(dati)})" if nome
+                 else f"👤 {' · '.join(dati)}")
+    soldi = f"💰 {_fmt_sats(sats)} sats"
+    if cambio and cambio > 0:
+        soldi += f" (≈ {_fmt_eur((sats or 0) / 100_000_000 * cambio)} €)"
+    righe.append(soldi)
+    if fino:
+        righe.append(f"⏳ fino al {_data_sponsor(fino)}")
+    righe.append(f"Pagamento #{pagamento_id}")
+    return "\n".join(righe)
+
+
+def _link_negozio_staff(codice: str) -> str:
+    return f"{URL_PUBBLICO}/negozio/{codice}" if codice else ""
+
+
 async def _incassa_sblocco(pagamento_id: int) -> dict:
     """I sats sono arrivati: si registra il pagamento E SI APRE LA
     PORTA, nella STESSA transazione — ed e' quello che rende
@@ -80817,6 +80880,7 @@ async def _incassa_sblocco(pagamento_id: int) -> dict:
         return {"stato": "pagato"}
     con.execute("UPDATE utenti SET banner_sbloccato_il=? WHERE tg_id=? "
                 "AND banner_sbloccato_il=0", (adesso, p["tg_id"]))
+    chi = _chi_ha_pagato(con, p["tg_id"])
     con.commit()
     con.close()
     # Dopo il commit, mai prima. Al venditore la porta aperta; ai
@@ -80831,10 +80895,12 @@ async def _incassa_sblocco(pagamento_id: int) -> dict:
     except Exception as e:
         print(f"⚠️ Avviso dello sblocco non partito: {e}")
     try:
-        await notifica_admin(
-            f"💰 <b>Sblocco banner pagato.</b> "
-            f"{_fmt_sats(p['importo_sats'])} sats da #{p['tg_id']} "
-            f"(pagamento #{pagamento_id}).", argomento="riepiloghi")
+        await notifica_admin(avviso_incasso_staff(
+            "🖼 <b>Sblocco banner pagato</b>", chi, p["tg_id"],
+            p["importo_sats"], pagamento_id,
+            cosa=(f"Negozio «{chi['nome']}»" if chi["nome"] else ""),
+            link=_link_negozio_staff(chi["negozio"]),
+            cambio=cambio_noto_ora()), argomento="riepiloghi")
     except Exception as e:
         print(f"⚠️ Polso dello sblocco non partito: {e}")
     return {"stato": "pagato"}
@@ -82049,6 +82115,7 @@ async def _incassa_slug_negozio(pagamento_id: int) -> dict:
     if libero:
         con.execute("UPDATE utenti SET negozio_slug=? WHERE tg_id=?",
                     (slug, p["tg_id"]))
+    chi = _chi_ha_pagato(con, p["tg_id"])
     con.commit()
     con.close()
     # Dopo il commit, mai prima. LA RIGA NEL JOURNAL C'E' SEMPRE (set
@@ -82088,10 +82155,12 @@ async def _incassa_slug_negozio(pagamento_id: int) -> dict:
     # Ai moderatori il fatto, come fa il banner: e' un incasso nostro,
     # e si guarda.
     try:
-        await notifica_admin(
-            f"🔗 <b>Link negozio pagato:</b> {slug}, "
-            f"{_fmt_sats(p['importo_sats'])} sats da #{p['tg_id']} "
-            f"(pagamento #{pagamento_id}).", argomento="riepiloghi")
+        await notifica_admin(avviso_incasso_staff(
+            f"🔗 <b>Link negozio pagato:</b> {html.escape(slug)}", chi,
+            p["tg_id"], p["importo_sats"], pagamento_id,
+            cosa=f"{URL_PUBBLICO}/negozio/{slug}",
+            link=f"{URL_PUBBLICO}/negozio/{slug}",
+            cambio=cambio_noto_ora()), argomento="riepiloghi")
     except Exception as e:
         print(f"⚠️ Polso del link non partito: {e}")
     return {"stato": "pagato", "slug": slug}
@@ -83036,6 +83105,7 @@ async def _incassa_promo(pagamento_id: int) -> dict:
     applicata, fino = False, 0
     pagina_da_fare, negozio_nome = False, ""
     per_adulti = False
+    a = None
     if motivo in ("promo_cima", "promo_evidenza") and aid:
         a = con.execute("SELECT venditore_id, evidenza_fino, titolo, "
                         "descrizione, adulti_venditore, adulti_moderatore "
@@ -83084,6 +83154,9 @@ async def _incassa_promo(pagamento_id: int) -> dict:
             con.execute("UPDATE utenti SET promo_scoprire_fino=?, "
                         "promo_consigliato=1 WHERE tg_id=?",
                         (fino, p["tg_id"]))
+    # chi ha pagato e su che cosa, per l'avviso allo staff (16 dic 2026)
+    chi = _chi_ha_pagato(con, p["tg_id"])
+    titolo_promo = (a["titolo"] or "") if aid and a else ""
     con.commit()
     con.close()
     # Dopo il commit, mai prima. LA RIGA NEL JOURNAL C'E' SEMPRE (la
@@ -83110,10 +83183,25 @@ async def _incassa_promo(pagamento_id: int) -> dict:
                    if per_adulti else "(rimborso o applicazione)."),
                 argomento="errori")
         else:
-            await notifica_admin(
-                f"🚀 <b>Promozione pagata:</b> {nome}, "
-                f"{_fmt_sats(p['importo_sats'])} sats da #{p['tg_id']} "
-                f"(pagamento #{pagamento_id}).", argomento="riepiloghi")
+            # i nomi che vede chi compra (25 nov 2026), non quelli del
+            # codice: «In vetrina», «Mensola», «Il negozio nella home»
+            voce_staff = {
+                "promo_cima": f"In vetrina {int(PROMO_IN_CIMA_ORE or 0)} ore",
+                "promo_evidenza": f"Mensola {giorni} giorni",
+                "promo_scoprire": f"Il negozio nella home {giorni} giorni",
+            }.get(motivo, motivo)
+            if aid:
+                cosa = (f"«{titolo_promo[:80]}» (#{aid})" if titolo_promo
+                        else f"Annuncio #{aid}")
+                link = f"{URL_PUBBLICO}/annuncio/{aid}"
+            else:
+                cosa = (f"Negozio «{chi['nome']}»" if chi["nome"] else "")
+                link = _link_negozio_staff(chi["negozio"])
+            await notifica_admin(avviso_incasso_staff(
+                f"🚀 <b>Promozione pagata:</b> {html.escape(voce_staff)}",
+                chi, p["tg_id"], p["importo_sats"], pagamento_id,
+                cosa=cosa, link=link, fino=fino,
+                cambio=cambio_noto_ora()), argomento="riepiloghi")
         if pagina_da_fare:
             await notifica_admin(
                 "🏪 Da preparare la pagina di "

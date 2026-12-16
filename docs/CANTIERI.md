@@ -103118,3 +103118,23 @@ le 10 rosse (di `prove_card_ordini` e `prove_numero_ordine`, che ritagliavano la
 quelle due sezioni, 57/0; `--categoria=p2p`
 12.727/0; libro di Tappo rifatto (`conoscenza.py`). Testi nuovi nessuno (solo la cifra in euro accanto ai sats). Mai
 provato dal vivo: Andrea guarda «Conclusi» e un ordine concluso dopo la promozione.
+
+## L'avviso allo staff di chi paga una promozione, e cosa (16 dic 2026, cantiere avviso-promozioni)
+Andrea: «notificare chi paga le promozioni e cosa promuove». L'avviso c'era già (nei «📊 Riepiloghi»
+del gruppo admin), ma diceva solo «in evidenza 7 giorni, 12.000 sats da #123456 (pagamento #812)»: per
+sapere chi e che cosa bisognava cercare l'id a mano, e i nomi erano quelli di prima del 25 nov. Esempio
+approvato da Andrea (17:20 Roma) PRIMA del codice. ORA una forma sola, `avviso_incasso_staff` (pura),
+per i cinque incassi nostri: la testa dice cosa («🚀 Promozione pagata: Mensola 7 giorni», «In vetrina
+24 ore», «Il negozio nella home 30 giorni», «🖼 Sblocco banner pagato», «🔗 Link negozio pagato»), 🏷 su
+che cosa col link (annuncio col titolo e #id, o il negozio col suo indirizzo), 👤 nome (@ · id), 💰 sats
+con «≈ € » solo se il cambio c'è già (`cambio_noto_ora`, mai la rete), ⏳ fino a quando (solo dove c'è una
+scadenza), e «Pagamento #N» per il memo della fattura. Chi ha pagato si legge (`_chi_ha_pagato`) PRIMA di
+chiudere la connessione dell'incasso, e non solleva mai: senza la riga resta l'id. STESSO POSTO di prima
+(«riepiloghi»): cambia la forma, non dove arriva. NON TOCCATI apposta: il «non applicata» (argomento
+errori) e il «link conteso», che chiedono un gesto e hanno già il loro testo; la riga nel journal.
+PROVATO: `prove_avviso_incasso_staff` (forma intera, escape, niente euro senza cambio, chi ha pagato da
+sqlite e con connessione rotta, i tre incassi la usano), `prove_banner_negozio`, `prove_slug_negozio`
+(forma nuova), `prove_paracadute_motivo`, `prove_promozioni`; collaudi promozioni (Mensola 15 giorni:
+un avviso nei Riepiloghi con link, id, cifra e scadenza), sblocco_banner, sponsor,
+pagamenti_non_arrivati nel venv senza coincurve. Controprova: «Mensola» rimesso «in evidenza» → collaudo e
+prova rossi. NON provato dal vivo (Telegram): al primo pagamento vero guardare il messaggio nei Riepiloghi.
