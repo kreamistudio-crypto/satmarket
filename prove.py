@@ -14684,7 +14684,7 @@ def prove_nascondi_ordine():
     prova("annuncio sparito: foto0 vuota, mai un errore", "",
           lato_c[20]["foto0"])
     prova("set: la foto del PRIMO pezzo, quello che il titolo nomina",
-          ("a3_0.jpg", "Tazza al tornio + 1 altri"),
+          ("a3_0.jpg", "Tazza al tornio + 1 altro"),
           (lato_c[21]["foto0"], lato_c[21]["titolo"]))
     prova("il nascosto del compratore per il compratore e' 1", 1,
           lato_c[11]["nascosto"])
@@ -37099,19 +37099,23 @@ def prove_xp():
 
     # 100.000 € per BTC, cosi' 1 sat = 0,001 € e i conti si leggono
     C = 100_000.0
-    prova("libro da 8 €, venditore", 18, xp_ordine(8_000, C, "venditore"))
-    prova("libro da 8 €, compratore", 10, xp_ordine(8_000, C, "compratore"))
-    prova("cuffie da 120 €, venditore", 130,
-          xp_ordine(120_000, C, "venditore"))
+    # (17 dic 2026, Alan e Andrea) nel mercatino chi compra prende il punto
+    # pieno, chi vende ×0,6; il salvadanaio passa i pesi di XP_RUOLO
+    prova("libro da 8 €, compratore", 18, xp_ordine(8_000, C, "compratore"))
+    prova("libro da 8 €, venditore", 10, xp_ordine(8_000, C, "venditore"))
+    prova("...e coi pesi del salvadanaio chi vende i sats prende il punto pieno",
+          18, xp_ordine(8_000, C, "venditore", amb["XP_RUOLO"]))
+    prova("cuffie da 120 €, compratore", 130,
+          xp_ordine(120_000, C, "compratore"))
     # NESSUN TETTO: chi affida 4.000 € al deposito di garanzia prende
     # quello che vale. Se qualcuno rimettesse un limite, cade qui.
     prova("4.000 € non si limano", 4010,
-          xp_ordine(4_000_000, C, "venditore"))
+          xp_ordine(4_000_000, C, "compratore"))
     # La base e' il TOTALE: chi paga 300 € di spedizione ha speso 300 €
-    prova("la spedizione conta", 310, xp_ordine(300_000, C, "venditore"))
+    prova("la spedizione conta", 310, xp_ordine(300_000, C, "compratore"))
     # Cambio mai arrivato: resta il fisso, mai un numero inventato
     prova("senza cambio resta il fisso", 10,
-          xp_ordine(4_000_000, 0, "venditore"))
+          xp_ordine(4_000_000, 0, "compratore"))
 
     db = os.path.join(tempfile.mkdtemp(), "xp.db")
     con = sqlite3.connect(db)
@@ -52525,7 +52529,7 @@ def prove_sollecito_a_comando():
     v2 = mondo()
     esito, detti8, err = bussa(v2, 60)
     prova("il set porta il titolo sintetizzato", True,
-          "Miele di castagno + 1 altri" in detti8[0][1])
+          "Miele di castagno + 1 altro" in detti8[0][1])
 
     # --- 9) le leve spente ----------------------------------------
     esito, _, err = bussa(mondo(), 1, SOLLECITO_MANUALE_MAX=0)
@@ -53444,7 +53448,7 @@ def prove_ordini_fermi():
     prova("lo 'shipped' senza `spedito_il` non sparisce", True, 4 in visti)
     prova("...ne' il 'delivered' senza `consegnato`", True, 5 in visti)
     prova("...ne' la riga con `creato` NULL", True, 6 in visti)
-    prova("il set c'e', col titolo sintetizzato", "Miele + 1 altri",
+    prova("il set c'e', col titolo sintetizzato", "Miele + 1 altro",
           next(r["titolo"] for r in righe if r["id"] == 7))
     prova("il 'refund', che nessuno sollecita mai, c'e'", True, 9 in visti)
     prova("...e la disputa dimenticata da un mese", True, 14 in visti)
@@ -123917,7 +123921,7 @@ def prove_ordini_prova():
 
     # recupera_xp_ordini: le costanti dal SERVER, mai a memoria
     cost = rec.estrai_costanti(_SORGENTE)
-    prova("le costanti XP si leggono dal server", (10, 1, 1.0, 0.6),
+    prova("le costanti XP si leggono dal server", (10, 1, 0.6, 1.0),
           (cost["fisso"], cost["per_euro"],
            cost["ruoli"]["venditore"], cost["ruoli"]["compratore"]))
     try:
@@ -123927,7 +123931,7 @@ def prove_ordini_prova():
         esploso = True
     prova("...e senza costanti ci si ferma (fail-closed)", True,
           esploso)
-    prova("la formula e' quella viva: 50k sats a 56k€/BTC", (38, 22),
+    prova("la formula e' quella viva: 50k sats a 56k€/BTC", (22, 38),
           (rec.punti_ordine(50000, 56000, "venditore", cost),
            rec.punti_ordine(50000, 56000, "compratore", cost)))
 
@@ -123942,19 +123946,21 @@ def prove_ordini_prova():
     with zitto():
         r = rec.recupera(con, [28, 29, 30, 31], cost)
     prova("otto eventi nuovi, due per ordine", 8, r["eventi"])
+    # (17 dic 2026) i pesi del mercatino rovesciati: chi compra al punto
+    # pieno, chi vende al 60% (XP_RUOLO_MERCATINO)
     prova("con TUTTI E DUE i cambi vince la chiusura, mai la creazione",
           38, con.execute(
               "SELECT punti FROM xp_eventi WHERE riferimento="
-              "'ordine:31:venditore'").fetchone()[0])
+              "'ordine:31:compratore'").fetchone()[0])
     prova("il cambio giusto per ognuno: chiusura, creazione, fisso",
           (38, 20, 10), tuple(con.execute(
               "SELECT punti FROM xp_eventi WHERE riferimento=?",
-              (f"ordine:{o}:venditore",)).fetchone()[0]
+              (f"ordine:{o}:compratore",)).fetchone()[0]
               for o in (28, 29, 30)))
-    prova("...e il compratore al suo 60%", (22, 12, 6),
+    prova("...e chi vende al suo 60%", (22, 12, 6),
           tuple(con.execute(
               "SELECT punti FROM xp_eventi WHERE riferimento=?",
-              (f"ordine:{o}:compratore",)).fetchone()[0]
+              (f"ordine:{o}:venditore",)).fetchone()[0]
               for o in (28, 29, 30)))
     prova("la data dell'evento e' lo sblocco (aggiornato, o creato)",
           (300, 500), (con.execute(
@@ -123962,7 +123968,7 @@ def prove_ordini_prova():
               "'ordine:28:venditore'").fetchone()[0], con.execute(
               "SELECT creato FROM xp_eventi WHERE riferimento="
               "'ordine:30:venditore'").fetchone()[0]))
-    prova("la cache dei recuperati si rifa' (106 e 62)", (106, 62),
+    prova("la cache dei recuperati si rifa' (62 e 106)", (62, 106),
           (con.execute("SELECT xp FROM utenti WHERE tg_id=3")
            .fetchone()[0],
            con.execute("SELECT xp FROM utenti WHERE tg_id=4")
@@ -165654,7 +165660,7 @@ def prove_annullo_venditore():
     prova("...il registro solo sulla riga tornata",
           [("rimborso", [7])], m.registro)
     prova("...il titolo dell'avviso e' quello del set",
-          True, "Miele di castagno + 1 altri" in m.detto[0][1])
+          True, "Miele di castagno + 1 altro" in m.detto[0][1])
 
     # --- 2e. senza metodo: 'refund', e il rimborso arriva DOPO --------
     m = mondo(address="")
@@ -240677,7 +240683,7 @@ console.log(JSON.stringify({
               ["<h3>Pagamento in verifica</h3>" in rF["riquadro"], "Annulla" in rF["riquadro"],
                "Non hai pagato" in rF["riquadro"]])
         prova("i franchi: la pagina A scrive CHF, mai «€»; in euro resta «€»",
-              [["Mandi 12 CHF con twint", "Paghi 12 CHF con [logo]", True],
+              [["Mandi 12 CHF con TWINT", "Paghi 12 CHF con [logo]", True],
                ["Mandi 12 € con bonifico istantaneo", "Paghi 12 € con [logo]"]], [rF["chf"], rF["eur"]])
     # ...e il server lo frena anche lui (seconda revisione del 4 dic): con lo
     # scambio preso da chi compra e non ancora caduto, POST /annulla dice 409
@@ -242534,7 +242540,8 @@ console.log(JSON.stringify(r));
     prova("lo scambio cade a pagina aperta: l'orologio ridisegna il riquadro E "
           "aggiunge «Annulla questo ordine» se non c'e' (prima serviva uscire e "
           "rientrare)", [True, True],
-          ["+ (!v && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');" in ao,
+          # (17 dic 2026, voce 10) anche col salvadanaio non ancora mandato
+          ["+ ((!v || annullaOrdineConEuro(o.id, o)) && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');" in ao,
            'id="ordAnnullaBtn" onclick="annullaOrdine()">✖️ Annulla questo ordine</button>' in mini])
     # IL TOGGLE DEL CONTO E' COME PAGHI (5 dic 2026, Andrea dalla prova)
     prog_t = ("let valutaVista = 'eur'; let viaEuroScelgoEuro = null; let inEuro = false;\n"
@@ -243359,11 +243366,14 @@ def prove_salvadanaio():
           [1, "lnbc-ordine-7", 100_000, "salvadanaio", ("salvadanaio_impegni", 1, "salvadanaio")],
           [len(b.uscite), b.uscite[0]["fattura"], b.uscite[0]["sats"],
            b.uscite[0]["cassaforte"], b.uscite[0]["riga"]])
-    prova("...l'ordine e' incassato, l'impegno pagato, chi compra avvisato con la "
-          "frase di sempre; il saldo non si muove e niente resta bloccato",
-          [[7], "locked", "pagato", "uscito", (COMP, "via-euro:concluso"), 98_100, 0],
+    # (17 dic 2026, prove dal vivo voce 8) chi compra lo avvisa UNA volta
+    # la ricevuta di _incassa_ordine: niente «concluso» in piu' da qui
+    prova("...l'ordine e' incassato, l'impegno pagato, chi compra avvisato UNA "
+          "volta (dalla ricevuta dell'incasso, niente secondo messaggio); il saldo "
+          "non si muove e niente resta bloccato",
+          [[7], "locked", "pagato", "uscito", False, 98_100, 0],
           [b.incassati, b.ord(7), b.imp(1)["stato"], b.imp(1)["payout_stato"],
-           b.avvisi[-1], b.saldo(), b.bloccati()])
+           (COMP, "via-euro:concluso") in b.avvisi, b.saldo(), b.bloccati()])
     b.tocco(VEND, "ok:1")
     prova("...e un secondo tocco, o un secondo giro, non paga due volte",
           [True, 1], [gira(amb["_salvadanaio_paga"](1)), (b.giro(), len(b.uscite))[1]])
@@ -243417,6 +243427,12 @@ def prove_salvadanaio():
     b.tocco(VEND, "no:4")
     prova("«Non li vedo» di chi vende: disputa, e lo sanno i moderatori",
           ["disputa", 1], [b.imp(4)["stato"], len(b.admin) - n_admin])
+    # (17 dic 2026, prove dal vivo voce 16) il messaggio del bot tiene il
+    # solo «Ho ricevuto»: chi vende puo' ancora dire che sono arrivati
+    ult = b.bot[-1][1] if b.bot else {}
+    prova("dopo «Non li vedo» il messaggio del bot tiene il tasto «Ho ricevuto»",
+          [["sd:ok:4"]], [[t["callback_data"] for t in r]
+                          for r in (ult.get("reply_markup") or {}).get("inline_keyboard", [])])
     n_usc = len(b.uscite)
     b.tocco(ADMIN, "paga:4")
     prova("«Euro arrivati: paga» del moderatore fa partire il passaggio",
@@ -243901,7 +243917,8 @@ console.log(JSON.stringify(r));
     # (9 dic 2026, incentivi-salvadanaio) il riquadro e' a cassetto: qui
     # aperto, e senza la riga del credito (la prova `prove_incentivi_salvadanaio`)
     js = ("const fmt = n => String(n);\nlet cambioVivo = true;\nconst eur = s => (s / 1000).toFixed(0);\n"
-          "let sdGuadAperto = true;\nconst sdCreditoHTML = () => '';\n"
+          "let eurPerSat = 1 / 1000;\n" + _fn_js(mini, "function eurCent(sats){")
+          + "let sdGuadAperto = true;\nconst sdCreditoHTML = () => '';\n"
           "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
           + _fn_js(mini, "function sdPctArt(x){")
           + _fn_js(mini, "function sdEroeHTML(s, lnSi, oc){") + r"""
@@ -245006,7 +245023,8 @@ console.log(JSON.stringify(r));
     # (9 dic 2026, incentivi-salvadanaio) il riquadro e' a cassetto: qui
     # aperto, e senza la riga del credito (la prova `prove_incentivi_salvadanaio`)
     js = ("const fmt = n => String(n);\nlet cambioVivo = true;\nconst eur = s => (s / 1000).toFixed(0);\n"
-          "let sdGuadAperto = true;\nconst sdCreditoHTML = () => '';\n"
+          "let eurPerSat = 1 / 1000;\n" + _fn_js(mini, "function eurCent(sats){")
+          + "let sdGuadAperto = true;\nconst sdCreditoHTML = () => '';\n"
           "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
           + _fn_js(mini, "function sdPctArt(x){")
           + _fn_js(mini, "function sdGuadagnoHTML(s){")
@@ -245019,6 +245037,7 @@ const r = {pieno: t({vendite: 7, premio_sats: 13780, risparmio_sats: 3450}),
   vuoto: t({vendite: 0, premio_sats: 0, risparmio_sats: 0}),
   ritiro: t({vendite: 7, premio_sats: 1, risparmio_sats: 1}, {solo_ritiro: true}),
   niente: t(null)};
+r.piccolo = t({vendite: 4, premio_sats: 600, risparmio_sats: 56});
 cambioVivo = false; r.senzaCambio = t({vendite: 2, premio_sats: 2000, risparmio_sats: 1000});
 console.log(JSON.stringify(r));
 """)
@@ -245026,6 +245045,9 @@ console.log(JSON.stringify(r));
     if out is None:
         salta("il riquadro «Quanto hai guadagnato»", "node non c'e'")
     else:
+        # (17 dic 2026, prova dal vivo: «+656 sats … circa 0 € di oggi»)
+        prova("...sotto 1 € gli euro coi centesimi (656 sats = 0,66 €), non «0 €»",
+              True, "+656 sats ▾ circa 0,66 € di oggi" in out.get("piccolo", ""))
         prova("il riquadro «Quanto hai guadagnato»: in sats, gli euro di oggi "
               "piccoli sotto, le due righe coi testi approvati (8 dic 2026)",
               "Quanto hai guadagnato con 7 vendite +17230 sats ▾ circa 17 € di oggi "
@@ -245279,7 +245301,7 @@ console.log(JSON.stringify(r));
           "dalla riga della prima parte; tutte e due pagate, l'ordine incassato, "
           "chi compra avvisato UNA volta, i saldi fermi e niente resta bloccato",
           [1, 100_000, ("salvadanaio_impegni", i1, "salvadanaio"), "pagato", "pagato",
-           [76], "locked", [(COMP, "via-euro:concluso")], 60_000 - 56_045, 60_000 - 45_855,
+           [76], "locked", [], 60_000 - 56_045, 60_000 - 45_855,
            0, 0], r["tutte"])
     prova("...e tocchi in piu' o giri in piu' non pagano due volte", 1, r["mai_due"])
     rotto = blocco.replace("            if come != \"pronte\":\n                return False\n",
@@ -245472,6 +245494,173 @@ console.log(JSON.stringify(r));
     loop.close()
 
 
+def prove_cure_sbaratto_17dic():
+    """LE CURE DELLE PROVE DAL VIVO DI $₿ARATTO (17 dic 2026, Andrea e Alan
+    in produzione; gruppo 1 della lista, via di Andrea alle 18:33). Una
+    prova per cura, sulle funzioni vere: i messaggi nella moneta vera, il
+    titolo del set al singolare, il nome del metodo maiuscolo, gli euro coi
+    centesimi, il «Salva da solo», i tasti dei miei scambi P2P e la pagina
+    dell'ordine pagato dall'altra app."""
+    print("\n[le cure delle prove dal vivo di $₿aratto, 17 dic]")
+    import sqlite3 as _sq
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    # --- il titolo del set: «+ 1 altro», «+ 2 altri» ----------------------
+    amb = {}
+    exec(pezzo("_titolo_ordine"), amb)
+    t = amb["_titolo_ordine"]
+    prova("voce 19: il set di due dice «+ 1 altro», di tre «+ 2 altri»",
+          ["Prova1 + 1 altro", "Prova1 + 2 altri", "Prova1"],
+          [t([{"titolo": "Prova1"}, {"titolo": "Prova2"}]),
+           t([{"titolo": "Prova1"}] * 3), t([{"titolo": "Prova1"}])])
+    # --- la moneta vera della ricevuta ----------------------------------
+    amb = {"sqlite3": _sq, "SALVADANAIO_METODI_COIN": ("ETH (Ethereum)", "USDe (Ethereum)"),
+           "p2p_usdt_frase": lambda x: "U:" + x, "p2p_chf_frase": lambda x: "C:" + x,
+           "p2p_coin_frase": lambda x, c: c + ":" + x}
+    for f in ("salvadanaio_coin_di", "salvadanaio_frase_valuta",
+              "moneta_pagata_in_euro", "frase_nella_moneta"):
+        exec(pezzo(f), amb)
+    fm = amb["frase_nella_moneta"]
+    prova("voce 36: la frase va al traduttore della sua moneta; euro e vuoto restano",
+          ["U:x", "C:x", "ETH:x", "USDe:x", "x", "x"],
+          [fm("x", "USDT"), fm("x", "CHF"), fm("x", "ETH"), fm("x", "usde"),
+           fm("x", ""), fm("x", "EUR")])
+    con = _sq.connect(":memory:")
+    con.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, carrello_gruppo INTEGER)")
+    con.execute("CREATE TABLE salvadanaio_impegni(id INTEGER PRIMARY KEY, ordine_id INTEGER, fiat TEXT)")
+    con.execute("CREATE TABLE via_euro_scambi(ordine_p2p TEXT, compratore INTEGER, ordine INTEGER)")
+    con.executemany("INSERT INTO ordini VALUES(?,?)", [(1, 0), (2, 0), (3, 0), (4, 2), (5, 0), (6, 0)])
+    con.executemany("INSERT INTO salvadanaio_impegni(ordine_id, fiat) VALUES(?,?)",
+                    [(1, "USDT"), (2, "EUR"), (3, "ETH")])
+    con.execute("INSERT INTO via_euro_scambi VALUES('p-usdt', 9, 5)")
+    amb["p2p_usdt_ordine"] = lambda c, p: p == "p-usdt"
+    mp = amb["moneta_pagata_in_euro"]
+    prova("...la moneta la dice il server: l'impegno del salvadanaio, il carrello "
+          "dalla sua prima riga, lo scambio del libro; niente = euro",
+          ["USDT", "", "ETH", "", "USDT", ""],
+          [mp(con, 1), mp(con, 2), mp(con, 3), mp(con, 4), mp(con, 5), mp(con, 6)])
+    inc = pezzo("_incassa_ordine")
+    prova("...e la ricevuta di chi compra passa da qui quando ha pagato con $₿aratto",
+          True, "frase_nella_moneta" in inc and "moneta_pagata_in_euro" in inc)
+    # --- un messaggio solo a chi compra (voce 8) ------------------------
+    paga = pezzo("_salvadanaio_paga")
+    prova("voce 8: dopo l'incasso il salvadanaio non manda un secondo «concluso»",
+          False, '_testo_via_euro("concluso"' in paga)
+    # --- XP: chi compra nel mercatino prende il punto pieno (voce 25) ---
+    prova("voce 25: i pesi del mercatino rovesciati, Podio e salvadanaio come prima",
+          [True, True, True],
+          ['XP_RUOLO_MERCATINO = {"venditore": 0.6, "compratore": 1.0}' in _SORGENTE,
+           'XP_RUOLO_MERCATINO if pesi is None else pesi' in pezzo("xp_ordine"),
+           'xp_ordine(int(r["sats"]), cambio, "venditore", XP_RUOLO)' in _SORGENTE])
+    # --- il libro preso dall'altra app (voce 31) -------------------------
+    amb = {"sqlite3": _sq, "via_euro_ferma_annullo": lambda c, o, t: o == 7}
+    exec(pezzo("via_euro_libro_di_ordini"), amb)
+    righe = [{"id": 7, "compratore_id": 9, "stato": "creato"},
+             {"id": 7, "compratore_id": 8, "stato": "creato"},
+             {"id": 7, "compratore_id": 9, "stato": "locked"},
+             {"id": 8, "compratore_id": 9, "stato": "creato"}]
+    amb["via_euro_libro_di_ordini"](None, righe, 9)
+    prova("voce 31: il segno solo sull'ordine da pagare di chi compra, con lo "
+          "scambio del libro vivo", [True, False, False, False],
+          [bool(r.get("via_euro_libro")) for r in righe])
+    # --- il banco JS ----------------------------------------------------
+    js = ("const esc = s => String(s);\nlet eurPerSat = 1 / 1000;\n"
+          "const VIA_EURO_NOMI = {'Satispay': 'Satispay', 'SEPA Instant': 'Bonifico istantaneo'};\n"
+          + _fn_js(mini, "function viaEuroNomeInFrase(nome){")
+          + _fn_js(mini, "function eurCent(sats){")
+          + _fn_js(mini, "function sdAtteseDaMostrare(lista){")
+          + _fn_js(mini, "function sdFasciaCorpo(b){")
+          + _fn_js(mini, "function sdCorpoDaSolo(bozza, salvata){")
+          + "let P2P_SCAMBI_MAX = 3, p2pMieiQuanti = 0, p2pMieiAnnullatiAperti = false;\n"
+          + "const gruppoScambioP2P = o => o.g;\n"
+          + _fn_js(mini, "function paginaMieiP2P(mostrati, scheda){")
+          + "let LOCALE = null, CADUTO = null;\n"
+          + "const viaEuroScambioDellOrdine = () => LOCALE, viaEuroFermoComeVivo = () => null,"
+          + " viaEuroCadutoDellOrdine = () => CADUTO;\n"
+          + _fn_js(mini, "function annullaOrdineConEuro(id, o){")
+          + r"""
+/* i recapiti finti: un metodo e' buono se ha `ok`, storto se ha `no` */
+function sdRecapitiDaCampi(metodi, campi){
+  const recapiti = {};
+  for (const m of metodi || []) {
+    const c = (campi || {})[m] || {};
+    if (c.no) return {errore: 'storto', m: m};
+    if (c.ok) recapiti[m] = c.ok;
+  }
+  return {recapiti: recapiti, memo: {}};
+}
+const base = () => ({premio: 2, metodi: ['Satispay'], campi: {Satispay: {ok: 'tel 1'}},
+                     fasce: false, soglia: '', sopra: '', para: {su: 0, giu: 0}});
+const con = (f) => { const b = base(); f(b); return b; };
+const r = {};
+r.nomi = [viaEuroNomeInFrase('Satispay'), viaEuroNomeInFrase('Bonifico istantaneo'), viaEuroNomeInFrase('Revolut')];
+r.cent = [eurCent(656), eurCent(17230), eurCent(0), eurCent(999)];
+r.attese = sdAtteseDaMostrare([{id: 1, stato: 'attesa'}, {id: 2, stato: 'inviato'}, {id: 3, stato: 'disputa'},
+                               {id: 4, stato: 'confermato'}, null]).map(a => a.id);
+r.uguale = sdCorpoDaSolo(base(), base());
+r.acceso = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); b.campi.Revolut = {ok: 'iban'}; }), base());
+r.meta = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); }), base());
+r.storto = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); b.campi.Revolut = {no: 1}; }), base());
+r.premio = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); b.campi.Revolut = {ok: 'iban'}; b.premio = 5; }), base());
+r.spento = sdCorpoDaSolo(con(b => { b.metodi = []; }), base());
+r.togli = sdCorpoDaSolo(con(b => { b.metodi = ['Revolut']; b.campi.Revolut = {ok: 'iban'}; }),
+                        con(b => { b.metodi = ['Satispay', 'Revolut']; b.campi.Revolut = {ok: 'iban'}; }));
+const sc = (n, g) => Array.from({length: n}, (_, i) => ({id: g + i, g: g}));
+const tanti = sc(5, 'fatti').concat(sc(2, 'morti'));
+const chiusi = paginaMieiP2P(tanti, 'conclusi');
+p2pMieiAnnullatiAperti = true;
+const aperti = paginaMieiP2P(tanti, 'conclusi');
+r.chiusi = [chiusi.righe.slice(0, chiusi.max).map(o => o.g).join(','), chiusi.righe.length - chiusi.max];
+r.aperti = [aperti.righe.slice(0, aperti.max).map(o => o.g).join(','), aperti.righe.length - aperti.max];
+r.annulla = [annullaOrdineConEuro(1, {viaEuroLibro: true}), annullaOrdineConEuro(1, {}),
+             (CADUTO = {}, annullaOrdineConEuro(1, {viaEuroLibro: true}))];
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("le cure del 17 dic nella pagina", "node non c'e'")
+        return
+    prova("voce 7: nella frase il nome del metodo resta maiuscolo («con Satispay»); "
+          "solo il bonifico va minuscolo", ["Satispay", "bonifico istantaneo", "Revolut"], out["nomi"])
+    prova("voce 24: sotto 1 € i centesimi (656 sats = 0,66 €), sopra l'euro intero",
+          ["0,66", "17", "0", "1"], out["cent"])
+    prova("voce 16: chi vende vede gli acquisti mandati E quelli dai moderatori",
+          [2, 3], out["attese"])
+    prova("voce 4, «Salva da solo»: un metodo acceso coi dati buoni si salva coi "
+          "SOLI metodi (premio e fascia quelli gia' salvati); uguale, a meta', storto, "
+          "nessun metodo o premio in corso: niente",
+          [None, {"premio": 2, "metodi": ["Satispay", "Revolut"],
+                  "recapiti": {"Satispay": "tel 1", "Revolut": "iban"}, "memo": {},
+                  "premio_soglia": 0, "premio_sopra": 0},
+           None, None, None, None],
+          [out["uguale"], out["acceso"], out["meta"], out["storto"], out["premio"], out["spento"]])
+    prova("...e spegnerne uno si salva anche lui", ["Revolut"],
+          (out["togli"] or {}).get("metodi"))
+    prova("voce 27: aperti, gli annullati stanno subito dopo i conclusi che si "
+          "vedono (prima il taglio li buttava fuori)",
+          [["fatti,fatti,fatti", 2], ["fatti,fatti,fatti,morti,morti", 2]],
+          [out["chiusi"], out["aperti"]])
+    prova("voce 31: l'ordine pagato dall'altra app non si annulla da qui; se su questo "
+          "telefono lo scambio e' caduto si'", [False, True, True], out["annulla"])
+    # --- le sentinelle della pagina -------------------------------------
+    pdp = _fn_js(mini, "function pannelloDaPagare(o){")
+    prova("voce 31: col segno del server niente «Paga ora», e prima la strada locale",
+          [True, True],
+          [pdp.index("if (o.viaEuroLibro") < pdp.index("pagaOraOrdine()"),
+           pdp.index("viaEuroScambioDellOrdine(o.id)") < pdp.index("if (o.viaEuroLibro")])
+    prova("voce 4: accendere un metodo, scegliere la via o finire un campo salva da solo",
+          [True, True, True],
+          ["sdSalvaDaSolo();" in _fn_js(mini, "function sdMetodo(m, on){"),
+           "sdSalvaDaSolo();" in _fn_js(mini, "function sdSceltaVia(b){"),
+           'oninput="sdCampo(this)" onchange="sdSalvaDaSolo()"' in mini])
+    ril = _fn_js(mini, "async function sdRileggiSeServe(){")
+    prova("voce 5: la pagina si rilegge da sola, mai sotto le dita e solo se cambia",
+          [True, True, True],
+          ["sdSottoLeDita()" in ril, "JSON.stringify(nuovo) === JSON.stringify(sdStato)" in ril,
+           "setInterval(sdRileggiSeServe, SD_RILETTURA_MS);" in mini])
+    prova("voce 2: la pillola «da completare» va su due righe e non taglia il titolo",
+          True, ".sd-cnt.da{flex:none;white-space:normal;" in mini)
+
+
 def prove_sbaratto_usdt():
     """$₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «si può
     far pagare sbaratto anche con USDT?», card «Sì, Lightning e on-chain»,
@@ -245643,7 +245832,8 @@ const p = {euro: 61, fiat: 'USDT', metodoScelto: 'USDT (Tron)'};
 console.log(JSON.stringify({t: viaEuroUsdtTitolo(p), a: viaEuroUsdtAvvisi(p),
   id: [viaEuroSdId('sd12u'), viaEuroSdId('sd12us'), viaEuroSoId('so3u'), viaEuroSdId('sd12x')],
   att: sdAttesaHTML({id: 4, euro: 66, fiat: 'USDT', metodo: 'USDT (Ethereum)', txid_usdt: '0xab'}, true),
-  eur: sdAttesaHTML({id: 5, euro: 12, fiat: 'EUR', metodo: 'SEPA Instant'}, false)}));
+  eur: sdAttesaHTML({id: 5, euro: 12, fiat: 'EUR', metodo: 'SEPA Instant'}, false),
+  lite: sdAttesaHTML({id: 6, euro: 10, fiat: 'EUR', metodo: 'SEPA Instant', stato: 'disputa'}, false)}));
 """)
     r = _node_banco("const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n" + passo)
     if r is None:
@@ -245657,11 +245847,19 @@ console.log(JSON.stringify({t: viaEuroUsdtTitolo(p), a: viaEuroUsdtAvvisi(p),
         prova("le righe del salvadanaio in USDT ('sd12u', 'so3u') si leggono come le altre",
               [12, 12, 3, 0], r["id"])
         prova("chi vende vede «Ti arrivano 66 USDT su Ethereum», il wallet, l'id e "
-              "«Ho ricevuto gli USDT»; in euro resta com'era", [True, True, True, True],
+              "«Li ho ricevuti» | «Non li vedo» affiancati; in euro resta com'era",
+              [True, True, True, True, True],
               ["💵 <b>Ti arrivano 66 USDT</b> su Ethereum. Quando li vedi nel tuo wallet" in r["att"],
                "Id della transazione: 0xab" in r["att"],
-               "sdRicevuto(4, this, true)\">Ho ricevuto gli USDT</button>" in r["att"],
+               "sdRicevuto(4, this, true)\">Li ho ricevuti</button>" in r["att"],
+               "via-euro-metodi sd-attesa-tasti\"" in r["att"] and "sdNonArrivati(4, this, true)" in r["att"],
                "💶 <b>Ti arrivano 12 €</b> con Bonifico istantaneo. Quando li vedi sul conto" in r["eur"]])
+        # (17 dic 2026, prove dal vivo voce 16) dopo «Non li vedo» il riquadro
+        # resta, col solo «Li ho ricevuti»: chi vende puo' ancora confermare
+        prova("in lite coi moderatori chi vende vede ancora «Li ho ricevuti», "
+              "non piu' «Non li vedo»", [True, False, True],
+              ["sdRicevuto(6, this)\">Li ho ricevuti</button>" in r["lite"],
+               "sdNonArrivati(6" in r["lite"], "Ci pensano i moderatori" in r["lite"]])
     # --- LE CONFERME DI CHI PAGA CON $₿ARATTO, SENZA «SATS» (7 dic 2026
     # sera, il coordinatore: «chi paga con $₿aratto non deve mai vedere
     # sats», decisione di Andrea del 4 dic): la frase del flusso euro
@@ -245888,7 +246086,8 @@ def prove_incentivi_salvadanaio():
                "notifica": notifica, "notifica_admin": notifica_admin,
                "assegna_xp": assegna_xp, "premia_distintivi": premia_distintivi,
                "cambio_noto_ora": lambda: 100_000.0,
-               "xp_ordine": lambda sats, cambio, ruolo: 7,
+               "xp_ordine": lambda sats, cambio, ruolo, pesi=None: 7,
+               "XP_RUOLO": {"venditore": 1.0, "compratore": 0.6},
                "salvadanaio_chi_vende": lambda tg: tg in b.chi_vende,
                "app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f),
                                             get=lambda *a, **k: (lambda f: f),
@@ -261143,7 +261342,9 @@ def prove_avvisi_dicono_ordine():
           "libro con `notifica_ordine`; «nessuno»/«accettato» col titolo "
           "dell'annuncio; attese ed eventi col titolo dell'acquisto",
           [True] * 7,
-          ["notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," in codice(pezzo("_salvadanaio_paga")),
+          # (17 dic 2026, voce 8) il pagato non lo manda piu' il salvadanaio:
+          # la ricevuta di `_incassa_ordine` basta (un messaggio solo)
+          ["notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," not in codice(pezzo("_salvadanaio_paga")),
            "notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," in codice(pezzo("_salvadanaio_annulla")),
            # (7 dic 2026, sbaratto-usdt) il testo passa prima dal traduttore USDT
            "notifica_ordine(user[\"id\"], ordine_id, testo_sd," in src
@@ -265045,7 +265246,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -270917,6 +271118,7 @@ def main():
               prove_segnalati,
               prove_woo_plugin,
               prove_woo_cassa,
+              prove_cure_sbaratto_17dic,
               prove_nodo_pubblico,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])

@@ -7403,6 +7403,14 @@ XP_PER_EURO = 1             # un euro, un punto
 # Il venditore prende piu' del compratore perche' VENDERE E' IL LATO
 # SCARSO: un mercatino muore per mancanza di merce, mai di curiosi.
 XP_RUOLO = {"venditore": 1.0, "compratore": 0.6}
+# I PESI DEL MERCATINO, ROVESCIATI (17 dic 2026, proposta di Alan, sì di
+# Andrea sulla card: «premierei chi fa uscire i sats»): nel mercatino chi
+# COMPRA spende sats e fa girare l'economia, e prende il punto pieno;
+# chi vende ×0,6. Valgono per i nuovi affari (gli XP gia' dati restano).
+# `XP_RUOLO` resta com'era per il Podio P2P (`_punti_scambio_p2p`) e per
+# le vendite dal salvadanaio $₿aratto (×1: chi mette i sats li fa uscire
+# verso chi paga in euro). Il vocabolario dei ruoli resta `XP_RUOLO`.
+XP_RUOLO_MERCATINO = {"venditore": 0.6, "compratore": 1.0}
 
 # IL PERIMETRO, E VIVE IN UN POSTO SOLO (ago 2026, decisione di
 # Andrea): gli XP sono il COMMERCIO e nient'altro. Comprare e vendere
@@ -7867,7 +7875,8 @@ async def premia_xp(tg_id: int, tipo: str, punti: int,
         return 0
 
 
-def xp_ordine(prezzo_sats: int, cambio_eur: float, ruolo: str) -> int:
+def xp_ordine(prezzo_sats: int, cambio_eur: float, ruolo: str,
+              pesi: dict = None) -> int:
     """Gli XP di un affare concluso. La base e' il TOTALE in cassaforte
     — articolo + spedizione + protezione — perche' chi paga 300 € di
     spedizione ha speso 300 €, e si premia cio' che e' stato speso.
@@ -7875,8 +7884,10 @@ def xp_ordine(prezzo_sats: int, cambio_eur: float, ruolo: str) -> int:
     fisso: meglio 10 punti invece di 310 che un numero inventato, la
     stessa regola per cui un avviso in EUR non scatta senza cambio."""
     euro = (prezzo_sats / 100_000_000 * cambio_eur) if cambio_eur > 0 else 0.0
+    # (17 dic 2026) di serie i pesi del mercatino; il salvadanaio passa i suoi
+    pesi = XP_RUOLO_MERCATINO if pesi is None else pesi
     return int((FISSO_XP_ORDINE + euro * XP_PER_EURO)
-               * XP_RUOLO.get(ruolo, 1.0))
+               * pesi.get(ruolo, 1.0))
 
 
 # ------------------ LA SERIE DEI GIORNI 🔥 (17 nov 2026) ------------------
@@ -23016,6 +23027,23 @@ def via_euro_ferma_annullo(con, ordine_id: int, tg_id: int) -> bool:
     return bool(r)
 
 
+def via_euro_libro_di_ordini(con, righe, tg_id) -> None:
+    """Sulle righe da pagare di chi COMPRA: `via_euro_libro` vero se lo
+    sta pagando in euro uno scambio del libro P2P ancora vivo (17 dic 2026,
+    prova dal vivo 39, voce 31). Lo scambio vive solo sul telefono che l'ha
+    preso: aperto dall'altra app (la Mini App in Telegram, il sito) l'ordine
+    mostrava la fattura in sats con «Paga ora», e chi compra poteva pagare
+    due volte. Col segno la pagina dice dove andare. Fail-open."""
+    for r in righe:
+        try:
+            if r.get("compratore_id") != tg_id or r.get("stato") != "creato":
+                continue
+            if via_euro_ferma_annullo(con, int(r["id"]), int(tg_id)):
+                r["via_euro_libro"] = True
+        except (sqlite3.OperationalError, KeyError, TypeError, ValueError):
+            continue
+
+
 def _ordine_via_euro(con, ordine_p2p, tg_id) -> int:
     """L'ordine del mercatino che QUESTA persona salda con quello scambio,
     o 0. Un database senza la tabella vale 0: l'avviso resta quello di
@@ -24606,11 +24634,68 @@ def _sd_cifra(imp):
 
 def salvadanaio_frase_valuta(testo: str, fiat) -> str:
     """PURA: un testo scritto per gli euro detto nella valuta dell'acquisto:
-    gli USDT col traduttore degli USDT, le monete con quello delle monete."""
+    gli USDT col traduttore degli USDT, le monete con quello delle monete,
+    (17 dic 2026) i franchi con quello dei franchi."""
     if str(fiat or "").upper() == "USDT":
         return p2p_usdt_frase(testo)
+    if str(fiat or "").upper() == "CHF":
+        return p2p_chf_frase(testo)
     coin = salvadanaio_coin_di(fiat)
     return p2p_coin_frase(testo, coin) if coin else testo
+
+
+# I MESSAGGI DI $₿ARATTO NELLA MONETA VERA (17 dic 2026, prova dal vivo di
+# Andrea: pagato in USDT, la ricevuta diceva «Gli euro sono arrivati»; «ci
+# saranno ordini in USDe, in altcoin, Ethereum, Monero: i messaggi devono
+# seguire tutto quanto»). La moneta la dicono le righe del SERVER, come per
+# `_pagato_in_euro`: l'impegno del salvadanaio (`fiat`) o lo scambio del
+# libro legato all'ordine (i giudici `p2p_usdt_ordine`, `p2p_chf_ordine`,
+# `p2p_coin_ordine`). '' = euro, o non si sa: la frase resta com'e'.
+def moneta_pagata_in_euro(con, ordine_id) -> str:
+    """La moneta con cui $₿aratto ha saldato l'ordine: 'USDT', 'CHF', una
+    moneta del P2P ('ETH', 'XMR', 'USDe'…) o '' per l'euro."""
+    try:
+        g = con.execute("SELECT carrello_gruppo FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        if g and int(g[0] or 0):
+            ordine_id = int(g[0])
+    except (sqlite3.OperationalError, TypeError, ValueError):
+        pass
+    try:
+        r = con.execute("SELECT fiat FROM salvadanaio_impegni WHERE ordine_id=? "
+                        "ORDER BY id LIMIT 1", (ordine_id,)).fetchone()
+        if r:
+            f = str(r[0] or "").upper()
+            if f == "EUR" or not f:
+                return ""
+            return salvadanaio_coin_di(r[0]) or f
+    except sqlite3.OperationalError:
+        pass
+    try:
+        righe = con.execute("SELECT ordine_p2p FROM via_euro_scambi WHERE ordine=?",
+                            (ordine_id,)).fetchall()
+    except sqlite3.OperationalError:
+        righe = []
+    for (p2p,) in righe:
+        if globals().get("p2p_usdt_ordine", lambda *_: False)(con, p2p):
+            return "USDT"
+        if globals().get("p2p_chf_ordine", lambda *_: False)(con, p2p):
+            return "CHF"
+        coin = globals().get("p2p_coin_ordine", lambda *_: "")(con, p2p)
+        if coin:
+            return coin
+    return ""
+
+
+def frase_nella_moneta(testo: str, moneta: str) -> str:
+    """PURA: un testo scritto per gli euro detto in `moneta` (quella di
+    `moneta_pagata_in_euro`); '' o EUR lo lascia com'e'."""
+    m = str(moneta or "")
+    if not m or m.upper() == "EUR":
+        return testo
+    if m.upper() in ("USDT", "CHF"):
+        return salvadanaio_frase_valuta(testo, m.upper())
+    return p2p_coin_frase(testo, salvadanaio_coin_di(m) or m)
 
 
 def salvadanaio_txid_valido(imp, corpo) -> tuple:
@@ -26115,6 +26200,15 @@ def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> list:
              "fuori:" + URL_PUBBLICO + "/?sbaratto=1")]
 
 
+def _tastiera_ricevuto_in_lite(imp_id: int, fiat: str = "EUR") -> dict:
+    """PURA: dopo «Non li vedo» il messaggio del bot tiene il solo «Ho
+    ricevuto…» (17 dic 2026, prove dal vivo voce 16: prima restava senza
+    tasti e chi vende non poteva piu' dire che i soldi erano arrivati)."""
+    return {"inline_keyboard": [[{
+        "text": f"Ho ricevuto {salvadanaio_parola(fiat)}",
+        "callback_data": f"sd:ok:{int(imp_id)}"}]]}
+
+
 async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
     """«Ti arrivano…» a chi vende i sats, e i suoi due promemoria. DAL GIRO
     DEGLI AVVISI (15 dic 2026, cantiere avvisi-salvadanaio; era un
@@ -26280,12 +26374,14 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
                               "WHERE id=? AND stato='confermato'", (int(time.time()), imp_id))
         con.commit()
         con.close()
+    # UN MESSAGGIO SOLO A CHI COMPRA (17 dic 2026, prova dal vivo di
+    # Andrea, ordini #358 #362 #363: ne arrivavano due, la ricevuta di
+    # `_incassa_ordine` «Gli euro sono arrivati: «X» è pagato…» e subito
+    # dopo «Gli euro sono arrivati: il tuo acquisto è pagato»). La
+    # ricevuta c'e' gia' su ogni strada (`_pagato_in_euro` la fa senza
+    # sats), quindi qui non si aggiunge niente: vale per chi vende che
+    # conferma, per il moderatore che paga e per il carrello.
     await _incassa_ordine(int(imp["ordine_id"]))
-    if cur.rowcount:
-        # col titolo in testa (5 dic 2026, notifiche-titolo)
-        await notifica_ordine(int(imp["compratore_tg"]), int(imp["ordine_id"]),
-                              _testo_via_euro("concluso", ""),
-                              _bottone_via_euro(int(imp["ordine_id"])))
     return True
 
 
@@ -26386,8 +26482,10 @@ async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> b
     finally:
         con.close()
     if avvisa_compratore and (cur.rowcount or not diviso):
+        # (17 dic 2026) nella moneta dell'acquisto
         await notifica_ordine(int(imp["compratore_tg"]), int(imp["ordine_id"]),
-                              _testo_via_euro("annullato", ""))
+                              salvadanaio_frase_valuta(_testo_via_euro("annullato", ""),
+                                                       imp["fiat"]))
     return True
 
 
@@ -26402,11 +26500,13 @@ async def callback_salvadanaio(cb: dict, dati: str):
     msg = cb.get("message") or {}
     chat = (msg.get("chat") or {}).get("id")
 
-    async def scrivi(testo):
+    async def scrivi(testo, tastiera=None):
         if chat:
-            await bot_api("editMessageText", {
-                "chat_id": chat, "message_id": msg.get("message_id"),
-                "text": testo, "parse_mode": "HTML"})
+            corpo = {"chat_id": chat, "message_id": msg.get("message_id"),
+                     "text": testo, "parse_mode": "HTML"}
+            if tastiera:
+                corpo["reply_markup"] = tastiera
+            await bot_api("editMessageText", corpo)
 
     if azione == "ok":
         if _salvadanaio_conferma(imp_id, chi):
@@ -26415,13 +26515,17 @@ async def callback_salvadanaio(cb: dict, dati: str):
         return
     if azione == "no":
         con = db()
-        imp = con.execute("SELECT venditore_tg FROM salvadanaio_impegni WHERE id=?",
+        imp = con.execute("SELECT venditore_tg, fiat FROM salvadanaio_impegni WHERE id=?",
                           (imp_id,)).fetchone()
         con.close()
         if imp and int(imp["venditore_tg"]) == chi and await _salvadanaio_disputa(
                 imp_id, "chi vende i sats dice che gli euro non sono arrivati."):
+            # (17 dic 2026, prove dal vivo voce 16) il tasto «Ho ricevuto»
+            # RESTA: se gli euro arrivano dopo, chi vende lo dice da qui
+            # (il server accetta la conferma anche in 'disputa')
             await scrivi("🛟 Va bene: ci pensano i moderatori. I tuoi sats restano "
-                         "fermi finché non decidono.")
+                         "fermi finché non decidono.",
+                         _tastiera_ricevuto_in_lite(imp_id, imp["fiat"]))
         return
     if not e_admin(chi):
         return
@@ -62642,7 +62746,9 @@ def _titolo_ordine(righe: list) -> str:
         return "?"
     if len(righe) == 1:
         return righe[0]["titolo"]
-    return f"{righe[0]['titolo'][:40]} + {len(righe) - 1} altri"
+    # (17 dic 2026, prova dal vivo: «Prova1 + 1 altri») uno solo = «altro»
+    altri = len(righe) - 1
+    return f"{righe[0]['titolo'][:40]} + {altri} {'altro' if altri == 1 else 'altri'}"
 
 
 def _ordini_vivi_annuncio(con, annuncio_id: int, stati: tuple,
@@ -70835,13 +70941,21 @@ async def _incassa_ordine(ordine_id: int) -> dict:
             "e i sats vanno a lui", "e il pagamento va a lui").replace(
             "i sats vanno a chi affitta", "il pagamento va a chi affitta")
     if not canale_abbo:
+        ricevuta = ((f"✅ <b>Gli euro sono arrivati:</b> «{titolo}» è "
+                     f"pagato. " if pagato_euro else
+                     f"🔒 <b>Ordine pagato!</b> «{titolo}» — i sats "
+                     f"sono nel deposito di garanzia: ")
+                    + coda)
+        if pagato_euro:
+            # (17 dic 2026) nella moneta vera: «Gli USDT sono arrivati»
+            try:
+                ricevuta = globals().get("frase_nella_moneta", lambda t, _m: t)(
+                    ricevuta, globals().get("moneta_pagata_in_euro",
+                                            lambda *_: "")(con, ordine_id))
+            except Exception:
+                pass
         await notifica_ordine(o["compratore_id"], ordine_id,
-                       (f"✅ <b>Gli euro sono arrivati:</b> «{titolo}» è "
-                        f"pagato. " if pagato_euro else
-                        f"🔒 <b>Ordine pagato!</b> «{titolo}» — i sats "
-                        f"sono nel deposito di garanzia: ")
-                       + coda
-                       + riga_premio_pagato(premio_pagato, "compratore"))
+                       ricevuta + riga_premio_pagato(premio_pagato, "compratore"))
     # Il polso dei moderatori: e' nato un ordine, sats in cassaforte.
     # «NUOVO ORDINE $₿ARATTO» (6 dic 2026, Andrea: «cosi' riusciamo a capire
     # in quanti usano sbaratto»): l'ordine il cui deposito l'ha saldato
@@ -132603,6 +132717,9 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     link_di_ordini(con, righe, user["id"])
     # ...e il pagamento in euro dal salvadanaio di vendita (4 dic 2026)
     salvadanaio_di_ordini(con, righe, user["id"])
+    # ...e lo scambio del libro P2P che lo sta pagando in euro (17 dic 2026)
+    # (le prove che ritagliano miei_ordini non l'hanno: fail-open)
+    globals().get("via_euro_libro_di_ordini", lambda _c, _r, _u: None)(con, righe, user["id"])
     # LE PRENOTAZIONI DEL B&B (13 dic 2026): le date del soggiorno e se
     # si puo' ancora annullare, sull'ordine che le ha pagate
     # (le prove che ritagliano miei_ordini non hanno il B&B: fail-open)
@@ -175611,7 +175728,7 @@ async def giro_xp_salvadanaio(adesso=None) -> int:
                 if riacquisto_collegati(con, r["venditore_tg"], r["compratore_tg"]):
                     continue
                 if assegna_xp(con, int(r["venditore_tg"]), "ordine",
-                              xp_ordine(int(r["sats"]), cambio, "venditore"),
+                              xp_ordine(int(r["sats"]), cambio, "venditore", XP_RUOLO),
                               f"salvadanaio:{segno}:{int(r['id'])}"):
                     nuovi.add(int(r["venditore_tg"]))
         con.commit()

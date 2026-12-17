@@ -2068,3 +2068,15 @@ frase: Sul computer «Vendi» è in ordine: a sinistra le foto, ferme mentre sco
 dove: il sito nel browser del computer → «＋ Vendi» e «Ordini» → «I tuoi annunci».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-17 · xp-a-chi-compra
+frase: Da oggi nel mercatino chi compra prende tutti i punti XP dell'affare: 10 più 1 per ogni euro. Chi vende ne prende il 60%. Premiamo chi fa girare i sats.
+dove: Profilo → «🎖 Livello e titolo».
+leva: nessuna
+pubblico: sì
+
+## 2026-12-17 · cure-sbaratto
+frase: $₿aratto più chiaro: un messaggio solo quando il pagamento arriva, nella moneta giusta (euro, USDT o crypto), il tasto per annullare prima di mandare i soldi, e chi vende può dire «Li ho ricevuti» anche dopo «Non li vedo». I metodi del salvadanaio si salvano da soli.
+dove: Profilo → $₿aratto, e la pagina dell'ordine.
+leva: VIA_EURO_SOLO_ADMIN
+pubblico: no

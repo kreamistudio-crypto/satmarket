@@ -41,13 +41,15 @@ from pathlib import Path
 
 
 def estrai_costanti(testo):
-    """FISSO_XP_ORDINE, XP_PER_EURO e XP_RUOLO dal testo di server.py.
+    """FISSO_XP_ORDINE, XP_PER_EURO e XP_RUOLO_MERCATINO dal testo di server.py.
     Fail-closed: se una manca si alza, perche' scrivere punti con
     costanti sbagliate e' peggio di non scriverli."""
     fisso = re.search(r"^FISSO_XP_ORDINE\s*=\s*(\d+)", testo, re.M)
     per_euro = re.search(r"^XP_PER_EURO\s*=\s*(\d+)", testo, re.M)
+    # (17 dic 2026) i pesi degli ordini del mercatino stanno in
+    # XP_RUOLO_MERCATINO: XP_RUOLO e' del Podio P2P e del salvadanaio
     ruoli = re.search(
-        r'^XP_RUOLO\s*=\s*\{"venditore":\s*([\d.]+),\s*'
+        r'^XP_RUOLO_MERCATINO\s*=\s*\{"venditore":\s*([\d.]+),\s*'
         r'"compratore":\s*([\d.]+)\}', testo, re.M)
     if not (fisso and per_euro and ruoli):
         raise RuntimeError("costanti XP non trovate in server.py")

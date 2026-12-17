@@ -15161,6 +15161,10 @@
   .sd-cnt{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--chip-bg);color:var(--muted);white-space:nowrap}
   .sd-cnt.on{background:var(--trust-soft);color:var(--trust)}
   .sd-cnt.da{background:var(--sats-soft);color:var(--sats-text)}
+  /* (17 dic 2026, prova dal vivo su Android) «1 da completare» su una riga
+     schiacciava il titolo del cassetto («Stablecoi»): la pillola lunga va
+     su due righe, il nome resta intero */
+  .sd-cnt.da{flex:none;white-space:normal;max-width:86px;text-align:center;line-height:1.2;border-radius:10px}
   .sd-cas-h .fr{color:var(--sats);font-size:13px}
   .sd-ico{display:inline-flex;flex:none;border-radius:50%}.sd-ico svg{width:100%;height:100%;display:block}
   .sd-pila{display:inline-flex;align-items:center}
@@ -15210,6 +15214,10 @@
   /* coi quattro tasti della valuta nel Profilo (8 dic 2026, + «USDT») a
      360 px non ci stanno su una riga: due per riga, larghi uguali */
   .via-euro-metodi.quattro{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+  /* «Li ho ricevuti» | «Non li vedo» del salvadanaio (17 dic 2026, voce 20) */
+  .via-euro-metodi.sd-attesa-tasti{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+  .via-euro-metodi.sd-attesa-tasti.uno{grid-template-columns:1fr}
+  .via-euro-metodi.sd-attesa-tasti > .btn{white-space:normal;min-width:0}
   .via-euro-attesa{display:flex;align-items:center;justify-content:center;gap:10px;
     font-size:15px;font-weight:700;color:var(--ink);padding:24px 0}
   /* la casella del Profilo, sotto i sette giorni: verde fiducia, non
@@ -15248,6 +15256,9 @@
     text-decoration:underline;text-underline-offset:3px;
     white-space:nowrap;cursor:pointer}
   .escrow-zone .fine-frase{white-space:nowrap}
+  /* «Mostra altri N» e «Mostra gli annullati (N)» dei miei scambi P2P */
+  .p2p-mostra{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin:12px 0 4px}
+  .p2p-mostra .scopri-link{padding:6px 2px}
   .escrow-zone .scopri-link{border:0;background:none;padding:0;margin:0;
     font:inherit;font-weight:800;color:var(--trust-note);
     text-decoration:underline;text-underline-offset:3px;
@@ -19947,14 +19958,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'de15f75581';
+const LINGUA_VER = '9f3ceeafb1';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9f456ffe75';
+const LINGUA_VER_ES = 'a33288238f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -27946,6 +27957,9 @@ function mapOrder(o){
     /* pagato in euro da un salvadanaio di vendita (4 dic 2026): cifra,
        metodo, dove mandare gli euro e a che punto, solo a chi compra */
     salvadanaio: o.salvadanaio || null,
+    /* (17 dic 2026, voce 31) lo paga in euro uno scambio del libro preso
+       da un'altra app: qui niente «Paga ora» */
+    viaEuroLibro: !!o.via_euro_libro,
     /* il carrello con piu' negozi (10 dic 2026): l'id del primo ordine
        dello stesso pagamento, 0 per un ordine da solo */
     carrelloGruppo: Math.floor(Number(o.carrello_gruppo) || 0),
@@ -40898,6 +40912,12 @@ function cardParteOrdine(o, lato){
 let eurPerSat = 0.00092;   // valore di riserva se il cambio non arriva
 let cambioVivo = false;    // true solo col cambio VERO in mano
 function eur(sats){ return (sats * eurPerSat).toFixed(0); }
+/* (17 dic 2026, prova dal vivo: «+656 sats … circa 0 € di oggi») sotto
+   1 € i centesimi, sopra l'euro intero come `eur`. PURA. */
+function eurCent(sats){
+  const e = (Number(sats) || 0) * eurPerSat;
+  return e > 0 && e < 0.995 ? e.toFixed(2).replace('.', ',') : e.toFixed(0);
+}
 function impostaCambio(eurPerBtc){
   const v = Number(eurPerBtc) || 0;
   if (v <= 0) return;   // 0 = «non disponibile»: mai un numero inventato
@@ -51364,6 +51384,13 @@ function pannelloDaPagare(o){
       `<div class="pe-card vivo"><h3>${esc(viaEuroDi(vc, 'Il pagamento in euro non è partito'))}</h3>
       <p>Non hai pagato niente. Annulla l'ordine qui sotto e, se vuoi, riprova dall'annuncio.</p></div>`,
       false, 'ordDaPagare', 'caduto');
+  /* PAGATO IN EURO DALL'ALTRA APP (17 dic 2026, prova 39 dal vivo): lo
+     scambio del libro sta sul telefono che l'ha preso, qui non c'e'; il
+     server dice che e' vivo (`via_euro_libro`). Mai la fattura in sats:
+     chi compra pagherebbe due volte. */
+  if (o.viaEuroLibro && !(typeof viaEuroPagatoOrdine === 'function' && viaEuroPagatoOrdine(o.id)))
+    return `<div class="payout pag-evidenza" id="ordDaPagare"><h4>💶 Lo stai pagando in euro con $₿aratto</h4>
+      <div class="hint da-pagare">Aprilo dall'app dove l'hai comprato (sito o Telegram): lì vedi dove mandare gli euro.</div></div>`;
   const resta = scadenzaFatturaOrdine(o) - Date.now() / 1000;
   const corpo = (o.fattura && resta > 0)
     ? `<h4>⚡ Manca il tuo pagamento</h4>
@@ -51391,6 +51418,23 @@ let orologioOrdine = null;
    quando lo scambio di $₿aratto cade a pagina aperta (6 dic 2026, Andrea
    dalla prova C: «sono dovuto uscire e rientrare per vederlo») */
 const ANNULLA_ORDINE_BTN = `<button class="btn danger-ghost" id="ordAnnullaBtn" onclick="annullaOrdine()">✖️ Annulla questo ordine</button>`;
+/* CHI COMPRA DAL SALVADANAIO PUO' ANNULLARE PRIMA DI «HO INVIATO» (17 dic
+   2026, prova dal vivo di Andrea, prove 14 e 15: il tasto mancava, e
+   l'ordine restava fermo un'ora). Il server lo permette finche' l'impegno
+   e' 'attesa' (`salvadanaio_libera_ordine`, i sats tornano subito a chi
+   vende) e lo rifiuta dopo (`SALVADANAIO_NON_SI_ANNULLA`). Sotto uno
+   scambio vivo del LIBRO il tasto resta nascosto: lo ferma anche il server
+   (`via_euro_ferma_annullo`). PURA sui locali: true = il tasto si mostra. */
+function annullaOrdineConEuro(id, o){
+  const v = typeof viaEuroScambioDellOrdine === 'function'
+    ? (viaEuroScambioDellOrdine(id) || viaEuroFermoComeVivo(id)) : null;
+  /* (17 dic 2026, voce 31) lo scambio del libro vive sull'ALTRA app (il
+     server lo dice, `via_euro_libro`): qui non si annulla. Se pero' su
+     questo telefono lo scambio c'e' ed e' caduto, vale quel che si sa qui */
+  if (!v && o && o.viaEuroLibro
+      && !(typeof viaEuroCadutoDellOrdine === 'function' && viaEuroCadutoDellOrdine(id))) return false;
+  return !v || (!!v.salvadanaio && v.stato === 'attivo');
+}
 function avviaOrologioOrdine(o){
   if (orologioOrdine) { clearInterval(orologioOrdine); orologioOrdine = null; }
   if (!(o && o.role === 'buyer' && o.state === 'creato')) return;
@@ -51413,7 +51457,9 @@ function avviaOrologioOrdine(o){
         /* lo scambio e' appena caduto: il riquadro dice «Annulla l'ordine
            qui sotto», e il tasto (che a scambio vivo non c'era) arriva qui */
         box.outerHTML = pannelloDaPagare(o)
-          + (!v && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');
+          + ((!v || annullaOrdineConEuro(o.id, o)) && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');
+        /* dopo «Ho inviato» il salvadanaio non si annulla piu': via il tasto */
+        if (v && !annullaOrdineConEuro(o.id, o) && el('ordAnnullaBtn')) el('ordAnnullaBtn').remove();
       }
       return;
     }
@@ -57029,7 +57075,8 @@ function openOrder(id){
       ${brumPostoOrdine(o)}
       ${pannelloServizioCompratore(o)}
       ${o.role==='buyer' && s==='creato' ? (euroInCorsa ? '' : pannelloDaPagare(o))
-        + (typeof viaEuroScambioDellOrdine === 'function' && (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''
+        + (typeof annullaOrdineConEuro === 'function' ? (annullaOrdineConEuro(o.id, o) ? ANNULLA_ORDINE_BTN : '')
+           : typeof viaEuroScambioDellOrdine === 'function' && (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''
            : ANNULLA_ORDINE_BTN) : ''}
       ${/* L'ANNULLO DEL VENDITORE (1 ott 2026): finche' non ha spedito
             — in attesa del pagamento o coi sats gia' in cassaforte — e
@@ -107774,6 +107821,14 @@ function payViaEuroVista(sats){
    euro interi), e sotto in piccolo da cosa e' fatto. Il metodo si
    sceglie solo se l'offerta ne ha piu' d'uno fra quelli decisi. */
 const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo', 'Satispay': 'Satispay', 'Revolut': 'Revolut', 'TWINT': 'TWINT'};
+/* IL NOME DEL METODO DENTRO UNA FRASE (17 dic 2026, prova dal vivo di
+   Andrea: «Mandi 2 € con satispay»): minuscolo solo il nome comune
+   («con bonifico istantaneo»); i marchi restano come si scrivono
+   («con Satispay», «con Revolut», «con TWINT»). PURA. */
+function viaEuroNomeInFrase(nome){
+  const n = String(nome || '');
+  return /^Bonifico\b/.test(n) ? n.charAt(0).toLowerCase() + n.slice(1) : n;
+}
 let viaEuroScelto = null;   // {id, euro, metodo} dell'offerta mostrata
 let viaEuroInCorso = {};    // ordine P2P -> il corpo dell'acquisto, solo in memoria
 async function apriViaEuro(dove){
@@ -108490,7 +108545,7 @@ function viaEuroPaginaOrdine(o, p){
     {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + ((typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(p)) : viaEuroFiat(p) === 'USDT')
        /* (7 dic 2026) in USDT la rete: «Mandi 61 USDT su Tron» */
        ? (viaEuroUsdtRete(p) ? ' su ' + esc(viaEuroUsdtRete(p).nome) : '')
-       : metodo ? ' con ' + esc(metodo.toLowerCase()) : ''),
+       : metodo ? ' con ' + esc(/^Bonifico\b/.test(metodo) ? metodo.charAt(0).toLowerCase() + metodo.slice(1) : metodo) : ''),
      d: passo === 'attesa' ? 'Ti diamo noi i dati'
       : passo === 'controllo' ? 'Fatto: stiamo controllando il pagamento'
       : fino ? 'Hai tempo fino ' + (/^oggi alle /.test(fino) ? fino.replace(/^oggi /, '') : 'a ' + fino)
@@ -109695,7 +109750,7 @@ function sdEroeHTML(s, lnSi, oc){
     + '<span class="sd-stella" style="right:12%;top:40px;width:8px;height:8px;opacity:.55"></span>'
     + '<div class="sd-k">' + (s.paracadute && s.paracadute.attivo && s.paracadute.fermo ? 'I tuoi sats · in pausa' : 'I tuoi sats in vendita') + '</div>'
     + '<div class="sd-n">' + fmt(liberi) + '<small>sats</small></div>'
-    + (cambioVivo && liberi > 0 ? '<div class="sd-e">circa ' + eur(liberi) + ' €</div>' : '')
+    + (cambioVivo && liberi > 0 ? '<div class="sd-e">circa ' + eurCent(liberi) + ' €</div>' : '')
     /* SCENOGRAFICA (Andrea, 9 dic 19:31: la frase e il credito insieme
        «troppo confusionario [...] più scenografica o più semplice»): il
        confronto lo dicono le due etichette sopra le pillole, senza frase */
@@ -109738,7 +109793,7 @@ function sdGuadagnoHTML(s){
     + '<button type="button" class="sd-guad-testa" onclick="sdGuadTocca(this)" aria-expanded="'
       + (sdGuadAperto ? 'true' : 'false') + '">' + cima
     + '<div class="sd-guad-n">+' + fmt(tot) + '<small>sats</small><span class="sd-guad-frec" aria-hidden="true">▾</span></div>'
-    + (cambioVivo && tot > 0 ? '<div class="sd-e" style="margin:2px 0 0">circa ' + eur(tot) + ' € di oggi</div>' : '')
+    + (cambioVivo && tot > 0 ? '<div class="sd-e" style="margin:2px 0 0">circa ' + eurCent(tot) + ' € di oggi</div>' : '')
     + '</button><div class="sd-guad-corpo">'
     + '<div class="sd-guad-barra">' + (premio > 0 ? '<i class="p" style="flex:' + fetta(premio) + '"></i>' : '')
       + (comm > 0 ? '<i class="c" style="flex:' + fetta(comm) + '"></i>' : '')
@@ -109862,18 +109917,30 @@ function sdAttesaHTML(a, oc){
   const rete = vc ? (typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(a.metodo) : null)
     : usdt ? reteUsdtDaMetodoP2P(a.metodo) : null;
   const txid = usdt ? String(a.txid_usdt || '') : '';
+  const disputa = a.stato === 'disputa';
   /* (14 dic 2026) la cassa WooCommerce passa dalle sue rotte, cassa/… */
   const coda = oc ? ', this, true)' : a.cassa ? ', this, false, true)' : ', this)';
   return '<div class="trust-note" style="display:block">' + (usdt ? '💵' : '💶') + ' <b>Ti arrivano ' + soldi + '</b> '
       + (usdt ? (rete ? 'su ' + esc(rete.nome) : '') + '. Quando li vedi nel tuo wallet, tocca il tasto.'
               : 'con ' + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.')
       + (txid ? '<div class="sd-testo" style="word-break:break-all;margin:6px 0 0">Id della transazione: ' + esc(txid) + '</div>' : '')
-      + '<div class="via-euro-metodi" style="margin:8px 0 0">'
-      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + coda + '">Ho ricevuto ' + (vc ? 'gli ' + esc(vc.segno) : usdt ? 'gli USDT' : chf ? 'i franchi' : 'gli euro') + '</button>'
-      + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + coda + '">Non li vedo</button></div></div>';
+      /* (17 dic 2026, prove dal vivo voce 16) dopo «Non li vedo» il
+         riquadro resta: decidono i moderatori, ma chi vende puo' ancora
+         dire che sono arrivati (il server lo accetta anche in 'disputa') */
+      + (disputa ? '<div class="sd-testo" style="margin:6px 0 0">🛟 Ci pensano i moderatori. I tuoi sats restano fermi finché non decidono.</div>' : '')
+      /* (17 dic 2026, voce 20) due tasti affiancati, larghi uguali: il
+         secondo usciva dal riquadro tagliato su Android */
+      + '<div class="via-euro-metodi sd-attesa-tasti' + (disputa ? ' uno' : '') + '" style="margin:8px 0 0">'
+      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + coda + '">Li ho ricevuti</button>'
+      + (disputa ? '' : '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + coda + '">Non li vedo</button>') + '</div></div>';
+}
+/* PURA: gli acquisti che chi vende vede nel riquadro: mandati, o fermi
+   dai moderatori dopo il suo «Non li vedo» (17 dic 2026, voce 16) */
+function sdAtteseDaMostrare(lista){
+  return (lista || []).filter(a => a && (a.stato === 'inviato' || a.stato === 'disputa'));
 }
 function sdLnHTML(s){
-  const attese = (s.attese || []).filter(a => a.stato === 'inviato').map(a => sdAttesaHTML(a, false)).join('');
+  const attese = sdAtteseDaMostrare(s.attese).map(a => sdAttesaHTML(a, false)).join('');
   const bloccati = Number(s.bloccati) || 0;
   const cima = sdTascaCima(P2P_LN_MONETA, 'Lightning', Number(s.saldo) || 0, (Number(s.saldo) || 0) + bloccati,
                            Number(s.tetto_sats) || 0, s.tetto_detto || '');
@@ -110171,6 +110238,55 @@ function sdMetodo(m, on){
   if (on && i < 0) sdBozza.metodi.push(m);
   if (!on && i >= 0) sdBozza.metodi.splice(i, 1);
   renderSalvadanaio();
+  sdSalvaDaSolo();
+}
+/* «SALVA DA SOLO» (17 dic 2026, prova 5 dal vivo; Andrea sulla card delle
+   15:18): il verde «1 attivo» si vedeva appena acceso il metodo, ma senza
+   «Salva» il server non lo sapeva e chi compra non trovava offerte.
+   Adesso accendere o spegnere un metodo coi dati giusti (o finire di
+   scriverli: `onchange` del campo) lo salva subito, con la spunta
+   «Salvato». Va sul filo SOLO la parte dei metodi: premio, seconda fascia
+   e paracadute restano quelli gia' salvati (per quelli c'e' «Salva»). Un
+   metodo a meta' o storto non salva niente: lo dice la pillola «da
+   completare», e il giudice e' lo stesso del Salva. */
+let sdAutoInVolo = false;
+/* PURA: il corpo del salvataggio da solo, o null se non c'e' niente da
+   salvare (dati a meta', nessun metodo, o uguale a quel che il server sa) */
+function sdCorpoDaSolo(bozza, salvata){
+  if (!bozza || !salvata) return null;
+  /* premio, fascia o paracadute toccati e non salvati: e' un giro di
+     modifiche, e lo chiude «Salva» (salvare i soli metodi direbbe
+     «Salvato» lasciando indietro il premio) */
+  if (Number(bozza.premio) !== Number(salvata.premio)
+      || JSON.stringify(sdFasciaCorpo(bozza)) !== JSON.stringify(sdFasciaCorpo(salvata))
+      || JSON.stringify(bozza.para || null) !== JSON.stringify(salvata.para || null)) return null;
+  const rc = sdRecapitiDaCampi(bozza.metodi, bozza.campi);
+  if (rc.errore || !rc.recapiti) return null;
+  const metodi = bozza.metodi.slice();
+  if (!metodi.length || metodi.some(m => !rc.recapiti[m])) return null;
+  const prima = sdRecapitiDaCampi(salvata.metodi, salvata.campi);
+  const uguale = (a, b) => JSON.stringify(Object.keys(a).sort().map(k => [k, a[k]]))
+    === JSON.stringify(Object.keys(b).sort().map(k => [k, b[k]]));
+  if (!prima.errore && metodi.slice().sort().join('|') === salvata.metodi.slice().sort().join('|')
+      && uguale(rc.recapiti, prima.recapiti || {}) && uguale(rc.memo || {}, prima.memo || {})) return null;
+  const fascia = sdFasciaCorpo(salvata) || {premio_soglia: 0, premio_sopra: 0};
+  return Object.assign({premio: salvata.premio, metodi: metodi, recapiti: rc.recapiti,
+                        memo: rc.memo || {}}, fascia);
+}
+async function sdSalvaDaSolo(){
+  if (!sdBozza || sdAutoInVolo || !sdStato || sdStato.dall_ordine) return;
+  const corpo = sdCorpoDaSolo(sdBozza, sdBozzaDaStato());
+  if (!corpo) return;
+  sdAutoInVolo = true;
+  const chiudi = attesaP2P('Salvo…');
+  try {
+    const d = await sdChiama('impostazioni', corpo);
+    /* il server ora sa i metodi nuovi; la bozza resta (premio in corso) */
+    sdStato.metodi = d.metodi || corpo.metodi;
+    sdStato.recapiti = d.recapiti || sdStato.recapiti;
+    await spuntaAttesaP2P('Salvato', 1200);
+  } catch(e) { sdDiErrore((e && e.message) || 'errore'); }
+  finally { chiudi(); sdAutoInVolo = false; renderSalvadanaio(); }
 }
 /* ---- LE CASELLE PER METODO (8 dic 2026) ----
    I campi di un metodo sono quelli del modulo del P2P (`formaRecapito`),
@@ -110235,7 +110351,7 @@ function sdCampiHTML(m, i){
     const id = 'sdCampo_' + i + '_' + c.k;
     return '<div class="field"><label for="' + id + '">' + esc(c.et) + '</label>'
       + '<input type="text" id="' + id + '" maxlength="' + (c.max || 120) + '" autocomplete="off" autocapitalize="off" spellcheck="false"'
-      + ' data-m="' + esc(m) + '" data-k="' + esc(c.k) + '" data-i="' + i + '" oninput="sdCampo(this)" placeholder="'
+      + ' data-m="' + esc(m) + '" data-k="' + esc(c.k) + '" data-i="' + i + '" oninput="sdCampo(this)" onchange="sdSalvaDaSolo()" placeholder="'
       + esc(c.ph || '') + '" value="' + esc(val[c.k] || '') + '">'
       + (fr.usdt || fr.coin ? '<div class="hint sd-giudizio" id="sdGiudizio_' + i + '"' + sdGiudizioAttr(val[c.k], fr.usdt, fr.coin) + '</div>' : '')
       + '</div>';
@@ -110278,6 +110394,7 @@ function sdSceltaVia(b){
   haptic();
   sdCampiDi(b.dataset.m).via = b.dataset.v;
   renderSalvadanaio();
+  sdSalvaDaSolo();
 }
 /* PURA: dai campi della bozza ai recapiti del Salva. {recapiti} o
    {errore, m, k}. Un metodo coi campi vuoti non manda niente (come il
@@ -110376,6 +110493,41 @@ async function sdSalva(btn){
     await spuntaAttesaP2P('Salvato');
   } catch(e) { sdDiErrore((e && e.message) || 'errore'); }
   finally { rip(); }
+}
+/* LA PAGINA CHE SI AGGIORNA DA SOLA (17 dic 2026, prova 6 dal vivo: i
+   «Bloccati per acquisti in corso» e il «Ti arrivano…» comparivano solo
+   chiudendo e riaprendo l'app). Mentre il salvadanaio si vede, ogni
+   SD_RILETTURA_MS e al ritorno sull'app si rilegge; si ridisegna SOLO se
+   il server dice una cosa diversa, e mai sotto le dita: un campo con la
+   tastiera aperta, «Versa»/«Ritira» aperti, il velo, un salvataggio in
+   corso. La lettura e' la stessa di `caricaSalvadanaio`. */
+const SD_RILETTURA_MS = 15000;
+function sdPaginaVista(){
+  if (typeof document === 'undefined' || document.hidden) return false;
+  const b = el('salvadanaioBlocco');
+  return !!(b && b.offsetParent !== null);
+}
+function sdSottoLeDita(){
+  if (sdPasso || sdAutoInVolo) return true;
+  const velo = el('attesaOverlay');
+  if (velo && velo.classList.contains('on')) return true;
+  const b = el('salvadanaioBlocco'), a = document.activeElement;
+  return !!(b && a && b.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+}
+async function sdRileggiSeServe(){
+  if (DEMO || VETRINA || !sdStato || !sdPaginaVista() || sdSottoLeDita()) return;
+  try {
+    const r = await fetch(`${API_BASE}/salvadanaio`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+    if (!r.ok) return;
+    const nuovo = await r.json();
+    if (sdSottoLeDita() || JSON.stringify(nuovo) === JSON.stringify(sdStato)) return;
+    sdStato = nuovo;
+    renderSalvadanaio();
+  } catch(e) {}
+}
+if (typeof document !== 'undefined' && typeof setInterval === 'function') {
+  setInterval(sdRileggiSeServe, SD_RILETTURA_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sdRileggiSeServe(); });
 }
 function sdFermaBattito(){ if (sdBattito) { clearInterval(sdBattito); sdBattito = null; } }
 function sdArmaBattito(){
@@ -111032,7 +111184,7 @@ function viaEuroHoPagatoSo(n){
 function sdOcHTML(s){
   const oc = s && s.oc;
   if (!oc) return '';
-  const attese = (oc.attese || []).filter(a => a.stato === 'inviato').map(a => sdAttesaHTML(a, true)).join('');
+  const attese = sdAtteseDaMostrare(oc.attese).map(a => sdAttesaHTML(a, true)).join('');
   const bloccati = Number(oc.bloccati) || 0, arrivo = Number(oc.in_arrivo) || 0;
   const cima = sdTascaCima(P2P_OC_MONETA, 'On-chain', Number(oc.saldo) || 0,
                            (Number(oc.saldo) || 0) + bloccati + arrivo, Number(oc.tetto) || 0, '');
@@ -126167,7 +126319,7 @@ function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){
   const m = o.metodoScelto || ((o.metodi || []).length === 1 ? o.metodi[0] : '');
   /* (i pezzi di $₿aratto stanno fuori dal motore: si chiede se ci sono) */
   const nomeVia = typeof VIA_EURO_NOMI === 'object' && VIA_EURO_NOMI[m];
-  const metodo = m ? ' con ' + esc(nomeVia ? nomeVia.toLowerCase() : m) : '';
+  const metodo = m ? ' con ' + esc(nomeVia ? (typeof viaEuroNomeInFrase === 'function' ? viaEuroNomeInFrase(nomeVia) : nomeVia.toLowerCase()) : m) : '';
   const n = Number(o.satsNetti || o.sats) || 0;
   const sats = n > 0 ? fmt(n) + ' sats' : 'i sats';
   const st = o.stato;
@@ -144567,10 +144719,14 @@ function scambiP2P(){
   /* in USDT con le sue parole (2 nov 2026, usdt-moderatori) */
   return pag.testa + pag.righe.slice(0, pag.max).map(o => typeof paroleUsdtHtmlP2P === 'function'
     ? paroleUsdtHtmlP2P(o, rigaScambioP2P(o), '') : rigaScambioP2P(o)).join('')
+    /* (17 dic 2026) i due tasti in una fila loro, staccati: erano
+       incollati, «Mostra altri 3Mostra gli annullati (6)» */
+    + ((troppi > 0 && typeof paginaMieiP2P === 'function') || pag.coda ? '<div class="p2p-mostra">' : '')
     + (troppi > 0 ? (typeof paginaMieiP2P === 'function'
       ? '<button type="button" class="scopri-link" onclick="altriMieiP2P()">Mostra altri ' + troppi + '</button>'
       : '<div class="hint">…e altri ' + troppi + ' più vecchi</div>') : '')
-    + pag.coda;
+    + pag.coda
+    + ((troppi > 0 && typeof paginaMieiP2P === 'function') || pag.coda ? '</div>' : '');
 }
 /* ═══ LA SCHEDA «CONCLUSI» E LE CARD OLTRE LA DODICESIMA (11 dic 2026,
    segnalazione di Darnok833 girata da Alan e Andrea) ═══════════════════
@@ -144598,7 +144754,13 @@ function paginaMieiP2P(mostrati, scheda){
   const coda = '<button type="button" class="scopri-link" onclick="annullatiMieiP2P()">'
     + (p2pMieiAnnullatiAperti ? 'Nascondi gli annullati' : 'Mostra gli annullati (' + morti.length + ')')
     + '</button>';
-  return {righe: p2pMieiAnnullatiAperti ? fatti.concat(morti) : fatti, max, testa, coda};
+  /* (17 dic 2026, prova dal vivo di Andrea) aperti, gli annullati vanno
+     SUBITO dopo i conclusi che si vedono, e la pagina si allunga di
+     quanti sono: in coda a piu' di dodici conclusi il taglio li buttava
+     fuori, e «Mostra gli annullati» non mostrava niente */
+  if (!p2pMieiAnnullatiAperti) return {righe: fatti, max, testa, coda};
+  const visti = fatti.slice(0, max);
+  return {righe: visti.concat(morti, fatti.slice(max)), max: visti.length + morti.length, testa, coda};
 }
 function altriMieiP2P(){
   haptic();
