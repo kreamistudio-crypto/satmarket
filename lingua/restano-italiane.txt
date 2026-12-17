@@ -144,7 +144,6 @@ al giro {}
 : nata dal server a
 con la chiave (indice {})
 , solo da guardare
-{} e {} vicin{}
 : «invalid-pubkey» a una richiesta = gia' chiesto da me
 : «non e' tuo» con la chiave
 , rileggo lo stato

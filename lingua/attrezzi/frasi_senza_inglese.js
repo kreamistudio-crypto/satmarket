@@ -193,7 +193,7 @@ const da = src.indexOf("let LINGUA = (typeof linguaApp === 'function')");
 const a = src.indexOf('function diChi(nome){');
 if (da < 0 || a < da) throw new Error('il traduttore non si trova in miniapp.html');
 globalThis.linguaApp = () => 'en';
-(0, eval)(src.slice(da, a) + '\n;globalThis.__trad = {traduci, caricaDizionario, arma(){ traduttoreArmato = true; }};');
+(0, eval)(src.slice(da, a) + '\n;globalThis.__trad = {traduci, caricaDizionario, arma(){ traduttoreArmato = true; }, radice: T_RADICE_DESINENZA};');
 __trad.caricaDizionario(diz); __trad.arma();
 
 /* RESTA ITALIANA: la resa del traduttore (o la frase, se non la sa) ha
@@ -205,7 +205,11 @@ let candidate = 0;
 for (const [t, riga] of trovate) {
   if (!/[A-Za-zÀ-ÿ]{2}/.test(t.replace(BUCHI, '')) || !italiano(t, false)) continue;
   candidate++;
-  const prova = t.replace(BUCHI, '3');
+  /* (17 dic 2026, cantiere lingue-desinenze) un buco attaccato a una
+     radice («articol{}») e' una desinenza e prende solo lettere: lo si
+     riempie con «i», gli altri col «3» di sempre */
+  const prova = t.split(BUCO).map((p, i, tutti) => p + (i < tutti.length - 1
+    ? (__trad.radice.test((/[A-Za-zÀ-ÿ]+$/.exec(p) || [''])[0]) ? 'i' : '3') : '')).join('');
   const r = __trad.traduci(prova);
   let coperta = r != null && !restaItaliana(r);
   if (!coperta && r == null && !italiano(prova, true)) coperta = false;

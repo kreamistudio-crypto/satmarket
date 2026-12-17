@@ -8049,7 +8049,10 @@ def _carica_en_server(lingua: str = "en"):
             secchio = "" if "{}" in prima else prima
             pezzo = max(k.split("{}"), key=len)
             corta = secchio == "" and len([w for w in k.replace("{}", " ").split() if w]) < 3
-            forme.setdefault(secchio, []).append((rx, v, pezzo, corta))
+            desin = tuple(bool(_RX_RADICE_DESINENZA.match(
+                (re.search(r"[A-Za-zÀ-ÿ]+$", prima_buco) or [""])[0]))
+                for prima_buco in k.split("{}")[:-1])
+            forme.setdefault(secchio, []).append((rx, v, pezzo, corta, desin))
     for lista in forme.values():
         lista.sort(key=lambda f: -len(f[2]))
     # LE RESE CHE SONO ANCHE CHIAVI (17 dic 2026, cantiere parole): «Sale»
@@ -8065,6 +8068,13 @@ def _carica_en_server(lingua: str = "en"):
 
 
 _RX_FRASE_INGOIATA = re.compile(r"[.?!;](\s|$)|:\s")
+# LE DESINENZE (17 dic 2026, cantiere lingue-desinenze): gemelle di
+# `T_RADICE_DESINENZA` e `T_CATTURA_DESINENZA` della pagina. «{} articol{}»:
+# il secondo buco e' la fine della parola italiana, prende solo lettere
+_RX_RADICE_DESINENZA = re.compile(
+    r"^(?!(?:bitcoin|sats?|btc|nostr|npub|screenshot|feedback|zap|chain|lightning|telegram|link|swap|post|set|box|shop|admin|url|pdf|qr|id|ln|nwc|tor|routing|payjoin|phoenix|blink)$)"
+    r"(?:[A-Za-zÀ-ÿ]*[b-df-hj-np-tv-z]|era|torna|scambi|spedisci)$", re.I)
+_RX_CATTURA_DESINENZA = re.compile(r"^[A-Za-zÀ-ÿ' ]{0,20}$")
 _RX_TAGLIO_FRASI = re.compile(r"[.!?;…]+\s+(?=\S)")
 
 
@@ -8081,7 +8091,7 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
         return d["secche"][chiave]
     prima = chiave.split(" ", 1)[0]
     for forme in (d["forme"].get(prima), d["forme"].get("")):
-        for rx, resa, pezzo, corta in forme or ():
+        for rx, resa, pezzo, corta, desin in forme or ():
             if pezzo and pezzo not in chiave:
                 continue
             m = rx.match(chiave)
@@ -8091,6 +8101,8 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
             if any(_RX_FRASE_INGOIATA.search(g) for g in gruppi):
                 continue
             if corta and len(gruppi[0].strip().split()) > 2:
+                continue
+            if any(dd and not _RX_CATTURA_DESINENZA.match(g or "") for dd, g in zip(desin, gruppi)):
                 continue
             fila = iter(range(len(gruppi)))
 

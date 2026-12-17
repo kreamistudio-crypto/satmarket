@@ -227714,7 +227714,10 @@ def prove_bot_inglese():
        resta com'e' (e le quattro liste delle 12 parole ce l'hanno); le
        rese che sono anche chiavi non si ritraducono nel bot; la risposta
        girata al gruppo degli admin resta italiana; «fino al {}» porta la
-       data, non la desinenza."""
+       data, non la desinenza.
+    8. LE DESINENZE (17 dic 2026): in «{} articol{}» il secondo buco e' la
+       fine della parola italiana: nessuna resa lo usa («itemi»), e prende
+       solo lettere (pagina e server gemelli)."""
     print("\n[il bot in inglese]")
     import importlib.util as _iu
     import json as _js
@@ -228038,6 +228041,7 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
     for n in ast.parse(src).body:
         if (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
                 "LINGUE_FILE", "_DIZ_SERVER", "_RX_FRASE_INGOIATA", "_RX_TAGLIO_FRASI",
+                "_RX_RADICE_DESINENZA", "_RX_CATTURA_DESINENZA",
                 "_RISPOSTA_NEL_GRUPPO") for t in n.targets)) or (
                 isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in (
                 "_carica_en_server", "traduci_en", "traduci_pezzo_en", "traduci_messaggio_en",
@@ -228079,6 +228083,97 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
            traduci_en("Potrai modificarlo una volta o cancellarlo entro 3 giorni, poi resta definitivo."),
            traduci_es("L'hai già modificata: puoi ancora cancellarla fino al 18 Dec."),
            traduci_es("Potrai modificarla una volta o cancellarla entro 3 giorni, poi resta definitiva.")))
+
+    # --- 8. LE DESINENZE (17 dic 2026, cantiere lingue-desinenze). «{}
+    # articol{}» ha due buchi, ma il secondo e' la fine della parola
+    # italiana («o», «i»): la resa «{} item{}» usciva «3 itemi», «You are
+    # 2 leveli below», «4 participanti»; lo spagnolo «artículo(s){2}»
+    # usciva «artículo(s)i». Una desinenza e' il buco attaccato a una
+    # radice che finisce in consonante (o a era/torna/scambi/spedisci),
+    # tranne le parole straniere: `_RX_RADICE_DESINENZA` del server e
+    # `T_RADICE_DESINENZA` della pagina, gemelle. LA PROVA: ogni chiave con
+    # una desinenza si riempie con «qx» al posto della desinenza e «7»
+    # negli altri buchi, e la resa deve esserci e non dire «qx» — in
+    # inglese e spagnolo, col traduttore del server e con quello della
+    # pagina. Poi ogni desinenza scritta nel sorgente (`parol${n === 1 ?
+    # 'a' : 'e'}`, `{'o' if n == 1 else 'i'}`) deve avere la radice
+    # riconosciuta, sennò una radice nuova in vocale passa senza guardia ---
+    ns_d = {"re": re}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
+                "_RX_RADICE_DESINENZA", "_RX_CATTURA_DESINENZA") for t in n.targets):
+            exec(compile(ast.Module([n], []), "server.py", "exec"), ns_d)
+    rad = ns_d.get("_RX_RADICE_DESINENZA")
+    prova("desinenze: il server ha la sua regola della radice", True, rad is not None)
+    if rad is None:
+        return
+
+    def _desinenze(k):
+        return [bool(rad.match((re.search(r"[A-Za-zÀ-ÿ]+$", p) or [""])[0]))
+                for p in k.split("{}")[:-1]]
+
+    def _riempi(k):
+        pezzi, dd = k.split("{}"), _desinenze(k)
+        return "".join(p + (("qx" if dd[i] else "7") if i < len(dd) else "") for i, p in enumerate(pezzi))
+    chiavi_d = [k for k in _js.loads("{" + "".join(
+        r for r in open(os.path.join("lingua", "en.js"), encoding="utf-8")
+        if re.match(r'^\s*"', r)).rstrip().rstrip(",") + "}") if any(_desinenze(k))]
+    prova("desinenze: le chiavi con una desinenza sono una quarantina (la regola "
+          "non si e' spenta)", True, len(chiavi_d) >= 40)
+    prova("desinenze: col traduttore del server ogni chiave con desinenza ha la "
+          "sua resa e la resa non si porta dietro la desinenza («3 itemi»)", ([], []),
+          tuple([k for k in chiavi_d if (tr(_riempi(k)) is None or "qx" in tr(_riempi(k)))]
+                for tr in (traduci_en, traduci_es)))
+    casi_d = [
+        ("Spedizione aggiornata su 3 articoli", "Shipping updated on 3 item(s)", "Envío actualizado en 3 artículo(s)"),
+        ("Sei sotto di 2 livelli rispetto a", "You are 2 level(s) below", "Estás 2 nivel(es) por debajo de"),
+        ("⏳ Si estrae il 20 dic · 4 partecipanti", "⏳ Draw on 20 dic · 4 participant(s)", "⏳ Se sortea el 20 dic · 4 participante(s)"),
+        ("3 pezzi + importo", "3 pc(s) + amount", "3 pieza(s) + importe"),
+        (", poi corretta 1 volta (ultima il 5 dic)", ", then corrected 1 time(s) (last on 5 dic)",
+         ", luego corregida 1 vez/veces (última el 5 dic)"),
+        ("2 ordini nascosti — mostrali", "2 hidden order(s) — show them", "2 pedido(s) oculto(s) — mostrarlos"),
+        ("Annullata: 1 tornato com'era", "Undone: 1 back as it was", "Deshecho: 1 vuelto a como estaba"),
+        ("2 scambi P2P on-chain ancora aperti", "2 on-chain P2P exchange(s) still open",
+         "2 intercambio(s) P2P on-chain aún abierto(s)"),
+        ("Ciao Mario!", "Hi Mario!", "¡Hola Mario!"),
+    ]
+    prova("desinenze: le frasi vere escono senza desinenza, e un buco-desinenza "
+          "non si mangia il resto («+ importo», «(ultima il …)»); i buchi dopo "
+          "una parola straniera o intera restano buchi veri («Ciao Mario!»)",
+          [(c, e, s_) for c, e, s_ in casi_d], [(c, traduci_en(c), traduci_es(c)) for c, _e, _s in casi_d])
+    for lingua in ("en", "es"):
+        bd = r"""
+globalThis.self = globalThis;
+__TRAD__
+__DIZ__
+caricaDizionario(globalThis.BARATTOLO_LINGUE.__L__);
+traduttoreArmato = true; LINGUA = '__L__';
+const chiavi = __CH__, casi = __CASI__;
+const male = chiavi.filter(([k, f]) => { const r = traduci(f); return r == null || r.includes('qx'); }).map(x => x[0]);
+console.log(JSON.stringify({male, casi: casi.map(c => traduci(c)), rx: [T_RADICE_DESINENZA.source, T_RADICE_DESINENZA.flags, T_CATTURA_DESINENZA.source]}));
+""".replace("__TRAD__", trad).replace("__L__", lingua) \
+   .replace("__DIZ__", open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read()) \
+   .replace("__CH__", _js.dumps([[k, _riempi(k)] for k in chiavi_d], ensure_ascii=False)) \
+   .replace("__CASI__", _js.dumps([c for c, _e, _s in casi_d], ensure_ascii=False))
+        o = _node_banco(bd)
+        if o is None:
+            salta(f"desinenze ({lingua}): il traduttore della pagina in node", "node non c'e'")
+            continue
+        prova(f"desinenze ({lingua}): anche la pagina rende ogni chiave con "
+              f"desinenza senza la desinenza, e le frasi vere come il server",
+              ([], [e if lingua == "en" else s_ for _c, e, s_ in casi_d]), (o["male"], o["casi"]))
+        prova(f"desinenze ({lingua}): le regole della pagina sono le gemelle del server",
+              [rad.pattern, "i", ns_d["_RX_CATTURA_DESINENZA"].pattern], o["rx"])
+    # ogni desinenza scritta nel sorgente ha la radice riconosciuta
+    tutto = mini + src + open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read()
+    siti = set()
+    for pat in (r"([A-Za-zÀ-ÿ]+)\$\{[^{}`]{0,80}?\?\s*'([a-zà-ù]{0,4})'\s*:\s*'([a-zà-ù]{0,4})'\s*\}",
+                r"([A-Za-zÀ-ÿ]+)\{'([a-zà-ù]{0,4})' if [^{}]{0,80} else '([a-zà-ù]{0,4})'\}"):
+        siti.update(m.group(1) for m in re.finditer(pat, tutto))
+    prova("desinenze: le desinenze scritte nel sorgente sono una quarantina, e "
+          "ognuna ha la radice riconosciuta (una radice nuova in vocale va "
+          "aggiunta alla regola, in pagina e server)", (True, []),
+          (len(siti) >= 30, sorted(w for w in siti if not rad.match(w))))
 
 
 def prove_swap_fornitori():

@@ -19758,14 +19758,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a33853f1ef';
+const LINGUA_VER = 'c11cc340dd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e69ad7b1f8';
+const LINGUA_VER_ES = '5ec4c2b7dd';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31592,6 +31592,17 @@ const TRADUZIONI_FORME = new Map();    // prima parola → [{re, resa}], le chia
 const T_ATTRIBUTI = ['placeholder', 'title', 'aria-label', 'alt'];
 const T_SPAZI = /\s+/g;
 let traduttoreArmato = false;
+/* LE DESINENZE (17 dic 2026, cantiere lingue-desinenze): «{} articol{}»
+   ha due buchi, ma il secondo e' la fine della parola italiana («o», «i»),
+   non un pezzo da rimettere nella resa: la resa non lo usa («{1} item(s)»;
+   `prove_bot_inglese` parte 8). E un buco cosi' prende solo lettere: «3
+   pezzi + importo» o «corretta 1 volta (ultima il 5 dic)» non passano per
+   «{} pezz{}» o «… volt{}» mangiandosi il resto. Desinenza = il buco
+   attaccato a una radice che finisce in consonante (o a una delle quattro
+   radici in vocale), tranne le parole straniere. Gemella di
+   `_RX_RADICE_DESINENZA` in server.py */
+const T_RADICE_DESINENZA = /^(?!(?:bitcoin|sats?|btc|nostr|npub|screenshot|feedback|zap|chain|lightning|telegram|link|swap|post|set|box|shop|admin|url|pdf|qr|id|ln|nwc|tor|routing|payjoin|phoenix|blink)$)(?:[A-Za-zÀ-ÿ]*[b-df-hj-np-tv-z]|era|torna|scambi|spedisci)$/i;
+const T_CATTURA_DESINENZA = /^[A-Za-zÀ-ÿ' ]{0,20}$/;
 function caricaDizionario(diz){
   for (const [k, v] of Object.entries(diz)) {
     const chiave = k.replace(T_SPAZI, ' ').trim();
@@ -31611,9 +31622,11 @@ function caricaDizionario(diz){
        il primo listing(s)» e «🔥 Serie dei giorni» diventava «Serie dei
        days». Al piu' due parole nel primo buco, sennò la forma non vale. */
     const corta = secchio === '' && chiave.replace(/\{\}/g, ' ').trim().split(/\s+/).filter(Boolean).length < 3;
+    const desin = chiave.split('{}').slice(0, -1).map(prima =>
+      T_RADICE_DESINENZA.test((/[A-Za-zÀ-ÿ]+$/.exec(prima) || [''])[0]));
     if (!TRADUZIONI_FORME.has(secchio)) TRADUZIONI_FORME.set(secchio, []);
     const forme = TRADUZIONI_FORME.get(secchio);
-    forme.push({re, resa: v, pezzo, corta});
+    forme.push({re, resa: v, pezzo, corta, desin});
     forme.sort((a, b) => b.pezzo.length - a.pezzo.length);
   }
 }
@@ -31637,6 +31650,7 @@ function traduci(testo, fondo){
          «annunci» passava per «{} annunci» e usciva mezza inglese */
       if (m.slice(1).some(g => /[.?!;](\s|$)|:\s/.test(g))) continue;
       if (f.corta && m[1].trim().split(/\s+/).length > 2) continue;
+      if (f.desin.some((d, j) => d && !T_CATTURA_DESINENZA.test(m[j + 1]))) continue;
       let i = 0;
       /* quel che il buco cattura si prova a tradurre a sua volta, un
          livello solo: «Casella 7: Fai il primo acquisto» e' la forma
