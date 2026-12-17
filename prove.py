@@ -266430,6 +266430,40 @@ def prove_sezioni_solo_moderatori():
            "impostaCosaVendi('affitta')" in _vds and "PICKER.sellCat.poi();" in _vds,
            "k === 'lavoro' && serviziAccesi() ? 'servizio' : 'vendi'" in _vds,
            "const CAT_DA_SEZIONE = {libri: 'Libri e media', motori: 'Motori',\n  lavoro: 'Lavoro e servizi', gift: 'Buoni ed esperienze'};" in mini_sw])
+    # LA CASELLA ACCESA DICE ANCHE LA SOTTOCATEGORIA (17 dic 2026, Andrea:
+    # «quando sono su ebook e clicco sul tasto più, in automatico la
+    # sottocategoria deve dire ebook»): banco node con la vendiDaSezione VERA
+    def _banco_vds(corpo):
+        return (r"""
+let editandoId = 0, duplicaDaId = 0, offertaRichiesta = null, prestolo = true, cosaVendi = 'vendi';
+const sel = {value: '', options: [{value: 'Libri e media'}, {value: 'Motori'}]};
+const el = id => id === 'sellCat' ? sel : null;
+const aggiornaPicker = () => {}, PICKER = {sellCat: {poi: () => {}}};
+const serviziAccesi = () => true, impostaCosaVendi = c => { cosaVendi = c; };
+let sotto = [];
+const impostaSottoForm = v => sotto.push(v);
+const SEZ_PAGINE = {libri: {voci: [{n: 'Romanzi', parole: /romanz/}, {n: 'Fumetti', cat: 'Libri e media', sotto: 'fumetti-manga'},
+  {n: 'Ebook', cat: 'Libri e media', sotto: 'ebook'}]}, motori: {voci: [{n: 'Caschi', parole: /casc/}]}};
+const stato = {}; const sezSt = k => (stato[k] = stato[k] || {voce: -1});
+""" + mini_sw[mini_sw.index("const CAT_DA_SEZIONE = {"):mini_sw.index("function vendiDaSezione(k){")] + corpo + r"""
+const giro = (k, voce, modo, edit) => { sotto = []; sel.value = ''; editandoId = edit ? 7 : 0;
+  sezSt(k).voce = voce; sezSt(k).modo = modo; vendiDaSezione(k); return [sel.value, sotto.join(',')]; };
+console.log(JSON.stringify([giro('libri', 2), giro('libri', 1), giro('libri', -1), giro('libri', 0),
+  giro('libri', 2, 'prestito'), giro('libri', 2, '', true), giro('motori', 0)]));
+""")
+    _r = _node_banco(_banco_vds(_vds))
+    if _r is None:
+        salta("Vendi dalla casella Ebook", "node non c'e'")
+    else:
+        prova("Vendi dalla casella accesa: Ebook → «ebook», Fumetti → «fumetti-manga»; "
+              "nessuna casella, una casella a parole, il prestito, la modifica e "
+              "un'altra sezione non toccano la sottocategoria",
+              [["Libri e media", "ebook"], ["Libri e media", "fumetti-manga"], ["Libri e media", ""],
+               ["Libri e media", ""], ["", ""], ["", ""], ["Motori", ""]], _r)
+        _senza = _vds.replace("if (voce && voce.sotto && voce.cat === cat) impostaSottoForm(voce.sotto);", "")
+        _r0 = _node_banco(_banco_vds(_senza))
+        prova("...controprova: senza la riga nuova l'Ebook non arriva nel modulo", False,
+              bool(_r0) and _r0[0] == ["Libri e media", "ebook"])
     # «GRATTA QUI» SI GRATTA (14 dic 2026, scelta di Andrea dalla card)
     prova("Gift₿ox: la striscia si gratta e sotto c'e' ₿ARATTOLO, nella pagina e nella scheda",
           [2, True, True],

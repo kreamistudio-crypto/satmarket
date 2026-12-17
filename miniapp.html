@@ -32877,6 +32877,13 @@ function vendiDaSezione(k){
     PICKER.sellCat.poi();
   }
   if (cosaVendi !== cosa) impostaCosaVendi(cosa);
+  /* LA CASELLA ACCESA DICE ANCHE LA SOTTOCATEGORIA (17 dic 2026, Andrea:
+     «quando sono su ebook e clicco sul tasto più, in automatico la
+     sottocategoria deve dire ebook»): una casella che filtra una
+     sottocategoria del server (Ebook, Fumetti) la porta nel modulo, come
+     scelta a mano, cosi' la proposta dal titolo non la cambia */
+  const voce = (SEZ_PAGINE[k]?.voci || [])[sezSt(k).voce];
+  if (voce && voce.sotto && voce.cat === cat) impostaSottoForm(voce.sotto);
 }
 /* «📚 Presta un libro» dal foglietto di Li₿rattolo: la strada del + */
 function sezPrestaUnLibro(){
