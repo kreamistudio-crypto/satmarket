@@ -225,6 +225,15 @@ def main():
             f"\nDTEND:{(oggi + timedelta(days=13)).strftime('%Y%m%d')}T100000"
             "\nEND:VEVENT\nEND:VCALENDAR") if oggi.month in (11, 12, 1, 2) else [[g(11), g(13)]])
     prova("una data storta non fa un evento", [], E(ics(("2026-13-45", g(3)))))
+    # (revisione 17 dic) le date in fondo al calendario: niente OverflowError
+    prova("arrivo il 31/12/9999 senza partenza: fuori finestra, niente errore",
+          [], E(ics(("9999-12-31", ""))))
+    prova("...con DURATION lunga", [], E(ics(("9999-12-31", "", "DURATION:P999D"))))
+    prova("...in ora UTC (a Roma sarebbe l'anno 10000)", [],
+          E("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:99991231T233000Z"
+            "\nEND:VEVENT\nEND:VCALENDAR"))
+    prova("...e una partenza il 31/12/9999 si taglia a un anno", [[g(10), g(366)]],
+          E(ics((g(10), "9999-12-31"))))
     # (revisione 17 dic) l'iCal ostile: 2 MB di righe piegate « x». La
     # ricucitura di prima ricopiava la riga a ogni pezzo (minuti di CPU
     # sul ciclo principale); ora una passata sola
@@ -283,6 +292,10 @@ def main():
          lambda: collega(aid, "https://sito.example/rotto.ics"),
          dentro="Non riesco a leggere il link")
     prova("...e non si salva", "", SRV.bnb_ical_stato(aid)["url"])
+    SITO["https://sito.example/anni.ics"] = ics(("9999-12-31", ""))
+    v = collega(aid, "https://sito.example/anni.ics")
+    prova("un calendario con l'anno 9999 si collega (niente 500), 0 notti",
+          (0, False), (v["notti"], v["errore"]))
     SITO["https://sito.example/a.ics"] = ics((g(10), g(13)), (g(20), g(21)))
     v = collega(aid, "webcal://sito.example/a.ics")
     prova("collegato: il link in https, 4 notti, nessun errore",

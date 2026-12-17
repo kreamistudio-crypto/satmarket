@@ -66231,7 +66231,9 @@ def _bnb_ical_giorno(valore: str):
                           int(m[6] or 0), tzinfo=timezone.utc).timestamp()
             return _bnb_oggi(int(ts))
         return g
-    except ValueError:
+    except (ValueError, OverflowError, OSError):
+        # (revisione 17 dic) «99991231T233000Z» a Roma e' l'anno 10000:
+        # OverflowError, non ValueError. Una data che non si legge e' None
         return None
 
 
@@ -66268,6 +66270,11 @@ def bnb_ical_eventi(testo: str, oggi) -> list:
         if nome == "END" and valore.strip().upper() == "VEVENT":
             a = _bnb_ical_giorno(ev.get("DTSTART"))
             p = _bnb_ical_giorno(ev.get("DTEND"))
+            # (revisione 17 dic) un arrivo oltre la finestra non conta, e
+            # si scarta PRIMA dei conti: «99991231» + un giorno e' l'anno
+            # 10000, cioe' OverflowError e il collega in 500
+            if a and a >= ultimo:
+                a = None
             durata = re.fullmatch(r"P(\d{1,3})D", (ev.get("DURATION") or "").strip())
             if a and not p:
                 p = a + timedelta(days=int(durata[1]) if durata else 1)
