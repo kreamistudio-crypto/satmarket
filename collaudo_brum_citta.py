@@ -619,11 +619,57 @@ def cure():
            if x["id"] == s["id"]][0]
     prova("Ada sa che chi vende l'aspetta col codice", True,
           inc.get("disturbo"))
-    esegui(S().brum_rifiuta, s["id"])
-    prova("chi vende l'aspettava col codice e Ada se ne va: 80.000 ad "
-          "Ada, 20.000 a chi vende", (80000, 20000),
+    prova("il foglio aveva promesso la cauzione intera, ma chi vende ha "
+          "premuto «Consegno»: 409, niente lasciato", (409, "garantito"),
+          (rifiuto(S().brum_rifiuta, s["id"], None,
+                   corpo={"disturbo": False})[0],
+           riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"]))
+    B.ADMIN.clear()
+    B.DETTI.clear()
+    esegui(S().brum_rifiuta, s["id"], None, corpo={"disturbo": True})
+    prova("chi vende l'aspettava col codice e Ada se ne va: 80.000 ad Ada "
+          "subito, 20.000 FERMI (scelta A)", (80000, 0, 20000, 0),
           (B._soldi("brum_cauzione", 301) - caz[0],
-           B._soldi("brum_disturbo", 222) - caz[1]))
+           B._soldi("brum_disturbo", 222) - caz[1],
+           riga("SELECT citta_fermo_sats AS f FROM brum_salti WHERE id=?",
+                s["id"])["f"],
+           riga("SELECT citta_fermo_rid AS f FROM brum_salti WHERE id=?",
+                s["id"])["f"]))
+    prova("...i moderatori lo sanno, coi due tasti nel testo dei comandi",
+          True, any(f"/brum {s['id']} venditore" in t for t in B.ADMIN))
+    prova("...chi vende sa che arriva dopo il controllo", True,
+          any(c == 222 and "moderatore ha controllato" in t
+              for c, t in B.DETTI))
+    prova("...e la corsa non va a un altro driver: consegna a mano", 2,
+          _a_mano(oid))
+    come(301)
+    fermi = esegui(S().brum_stato)["fermi"]
+    prova("Ada vede la sua parte ferma", [(s["id"], 20000, False)],
+          [(f["id"], f["sats"], f["detto"]) for f in fermi])
+    B.ADMIN.clear()
+    esegui(S().brum_citta_nessuno, s["id"])
+    prova("«🙋 Non c'era nessuno»: i moderatori lo sanno", True,
+          any("non c'era nessuno" in t for t in B.ADMIN))
+    prova("...una volta sola", 400,
+          rifiuto(S().brum_citta_nessuno, s["id"])[0])
+    come(302)
+    prova("...e solo Ada lo puo' dire", 400,
+          rifiuto(S().brum_citta_nessuno, s["id"])[0])
+    # i due tasti dei moderatori: chi non e' moderatore non conta
+    asyncio.run(S().callback_brum_fermo({"from": {"id": 303}},
+                                        f"venditore:{s['id']}"))
+    prova("un tocco di chi non e' moderatore non muove niente", (0, 0),
+          (B._soldi("brum_disturbo", 222) - caz[1],
+           riga("SELECT citta_fermo_rid AS f FROM brum_salti WHERE id=?",
+                s["id"])["f"]))
+    asyncio.run(S().callback_brum_fermo({"from": {"id": 999}},
+                                        f"venditore:{s['id']}"))
+    asyncio.run(S().callback_brum_fermo({"from": {"id": 999}},
+                                        f"driver:{s['id']}"))
+    prova("«Al venditore»: 20.000 a chi vende, una volta sola (il secondo "
+          "tasto non muove niente)", (20000, 80000),
+          (B._soldi("brum_disturbo", 222) - caz[1],
+           B._soldi("brum_cauzione", 301) - caz[0]))
     con = S().db()
     prova("...una volta sola (il CAS della cauzione)", [],
           S()._brum_citta_trattieni(con, riga(
@@ -688,12 +734,35 @@ def cure():
     B.DETTI.clear()
     asyncio.run(S()._brum_ronda())
     prova("...chi vende l'ha aspettata col codice e Ada non e' passata: "
-          "scaduta, il 20% a chi vende", ("scaduto", 80000, 20000),
+          "scaduta, 80.000 ad Ada, 20.000 fermi", ("scaduto", 80000, 0, 20000),
           (riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"],
            B._soldi("brum_cauzione", 301) - caz[0],
+           B._soldi("brum_disturbo", 222) - caz[1],
+           riga("SELECT citta_fermo_sats AS f FROM brum_salti WHERE id=?",
+                s["id"])["f"]))
+    prova("...e Ada sa perche', e che puo' dire la sua", True,
+          any(c == 301 and "restano fermi" in t for c, t in B.DETTI))
+    # /brum: l'elenco e «driver» (cauzione intera)
+    detti = []
+
+    async def bot_finto(metodo, dati=None, *a, **k):
+        detti.append((dati or {}).get("text", ""))
+        return {"ok": True}
+    vero_bot = S().bot_api
+    S().bot_api = bot_finto
+    try:
+        asyncio.run(S().comando_brum({"id": 999}, "/brum"))
+        prova("/brum elenca il disturbo fermo", True,
+              f"#{s['id']}" in detti[-1] and "disturbo" in detti[-1])
+        asyncio.run(S().comando_brum({"id": 999}, f"/brum {s['id']} driver"))
+        asyncio.run(S().comando_brum({"id": 999},
+                                     f"/brum {s['id']} venditore"))
+    finally:
+        S().bot_api = vero_bot
+    prova("/brum <salto> driver: la cauzione torna intera ad Ada, chi vende "
+          "niente, una volta sola", (100000, 0),
+          (B._soldi("brum_cauzione", 301) - caz[0],
            B._soldi("brum_disturbo", 222) - caz[1]))
-    prova("...e Ada sa perche'", True,
-          any(c == 301 and "vanno a chi vende" in t for c, t in B.DETTI))
     # ₿RUM APERTO A TUTTI NON DIPENDE DA UNA RIGA DEL VPS
     import inspect
     sorg = inspect.getsource(S())

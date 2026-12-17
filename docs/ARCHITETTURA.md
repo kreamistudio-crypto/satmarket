@@ -42317,7 +42317,19 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
     consegna_chiesta_il)`: chi vende ha premuto «📤 Consegno» dopo «Sto
     arrivando» (seconda revisione); sennò `_brum_rendi_cauzione` intera.
     Rilegge i due tempi DOPO la scrittura dello stato del salto (stessa
-    transazione). Lo usano `brum_rifiuta` (garantito e svelato) e la
+    transazione). TERZA REVISIONE (scelta A di Andrea): il 20% non esce,
+    resta su `brum_salti.citta_fermo_sats` (`citta_fermo_rid` 0 = da
+    decidere) con l'avviso «dispute» ai moderatori e i tasti
+    `bcf:venditore|driver:{salto}` (`callback_brum_fermo`) o `/brum
+    <salto> venditore|driver`; tutte e tre passano da
+    `_brum_citta_decidi_fermo` (CAS 0 → -1 su `citta_fermo_rid`).
+    `POST /api/brum/salti/{id}/nessuno` = il driver dice «non c'era
+    nessuno» (`citta_nessuno_il`, una volta, avviso ai moderatori);
+    `brum_stato.fermi` per la card. Un disturbo sul pacco = niente altri
+    driver in `_brum_citta_riapri`. `brum_rifiuta` prende il lucchetto
+    prima di rileggere e da' 409 se il telefono ha promesso
+    `disturbo:false` e il disturbo c'e'. Il disturbo fermo blocca la
+    cancellazione dell'account di tutti e due. Lo usano `brum_rifiuta` (garantito e svelato) e la
     ronda (garantito non passato), che rifà la domanda «lento?» con un
     UPDATE neutro prima dell'annullo, per prendere il lucchetto. Il libro mastro le vede come ogni `brum_%`.
   - LA CONSEGNA A MANO (scelta A): `_brum_citta_a_mano` (CAS
