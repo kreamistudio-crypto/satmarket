@@ -167168,6 +167168,19 @@ console.log(JSON.stringify(out));""").replace("__PL__", paylink)
     else:
         prova("p2p (pagina): l'lnurl del negozio non vale; nome@dominio si'; quello "
               "del P2P vince", ["", "mario@w.tld", "p2p@w.tld"], esito)
+    # (17 dic 2026, revisione) mancia, raccolte ed estrazioni chiedevano
+    # ancora la @: a chi aveva un LNURL dicevano «serve un indirizzo»
+    m = {"MANCIA_ATTIVA": True, "MANCIA_STATI": ("released",)}
+    exec(pezzo("mancia_esito"), m)
+    prova("mancia: un venditore con l'LNURL riceve la mancia", "si",
+          m["mancia_esito"]("released", 1, 1, 2, paylink))
+    rc = {"raccolta_vendite_min": lambda: 0}
+    exec(pezzo("raccolta_perche_non_apre"), rc)
+    prova("raccolte: con l'LNURL non dice «Serve un indirizzo Lightning»", False,
+          rc["raccolta_perche_non_apre"](True, 99, paylink, False).startswith("Serve un indirizzo"))
+    prova("estrazioni, raccolte, mance: nessuna «@» chiesta da sola sull'indirizzo "
+          "degli incassi (ogni controllo guarda anche lnurl1)", 7,
+          _SORGENTE.count('startswith("lnurl1")') - _SORGENTE.count('startswith("lnurl1") and "@" not in'))
     prova("pagina: i tre campi degli incassi lasciano passare un lnurl1…", 3,
           mini.count("if (!/^(?:lightning:)?lnurl1[02-9ac-hj-np-z]{6,}$/i.test(addr)"))
 
@@ -224130,8 +224143,10 @@ def prove_mancia_venditore():
     # regola ma chi vende non ha l'indirizzo → il riquadro lo dice
     prova("senza indirizzo, tutto il resto in regola: «senza_indirizzo»",
           "senza_indirizzo", es_("released", 111, 111, 222, ""))
+    # (17 dic 2026, lnurl-incassi) era «lnurl1abc»: da oggi un lnurl1…
+    # e' un indirizzo buono (la rotta del Profilo ne salva solo di veri)
     prova("...anche con un indirizzo storto (senza @)", "senza_indirizzo",
-          es_("locked", 111, 111, 222, "lnurl1abc"))
+          es_("locked", 111, 111, 222, "mario-senza-chiocciola"))
     prova("con l'indirizzo: «si»", "si", es_("locked", 111, 111, 222, "v@w.example"))
     prova("chi vende senza indirizzo non diventa «senza»: «no»", "no",
           es_("locked", 222, 111, 222, ""))

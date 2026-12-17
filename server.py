@@ -144014,7 +144014,8 @@ async def giudica_biglietto(uid: int, opz: dict, d: dict) -> tuple:
                         (uid,)).fetchone()
         con.close()
         ln = ((r["ln_address"] if r else "") or "").strip()
-        if "@" not in ln:
+        # (17 dic 2026, lnurl-incassi) anche un LNURL-pay scritto per intero
+        if "@" not in ln and not ln.lower().startswith("lnurl1"):
             raise HTTPException(400, "Per vendere i biglietti serve il tuo "
                                      "Lightning address nel Profilo: i sats "
                                      "vanno dritti lì")
@@ -144439,7 +144440,7 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     ln = ((r["ln_address"] if r else "") or "").strip()
     extra: dict = {}
     bolt11 = None
-    if "@" in ln:
+    if "@" in ln or ln.lower().startswith("lnurl1"):
         try:
             bolt11 = await invoice_da_ln_address(ln, prezzo, extra)
         except LnbitsMuto:
@@ -169001,7 +169002,10 @@ def mancia_esito(stato: str, chi: int, compratore: int,
             and int(chi or 0) == int(compratore or 0) != int(venditore or 0)
             and stato in MANCIA_STATI):
         return "no"
-    return "si" if "@" in str(ln_address or "") else "senza_indirizzo"
+    # (17 dic 2026, lnurl-incassi) anche un LNURL-pay scritto per intero
+    ln = str(ln_address or "")
+    return "si" if "@" in ln or ln.strip().lower().startswith("lnurl1") \
+        else "senza_indirizzo"
 
 
 def mancia_ammessa(stato: str, chi: int, compratore: int,
@@ -169087,7 +169091,8 @@ def mance_di_ordini(con, righe: list, user_id: int) -> None:
             # Lightning address manca (per sapere SE, non per chiederla)
             senza = (bool(MANCIA_ATTIVA) and r["stato"] in MANCIA_STATI
                      and r["compratore_id"] != user_id
-                     and "@" not in str(indirizzo or ""))
+                     and "@" not in str(indirizzo or "")
+                     and not str(indirizzo or "").strip().lower().startswith("lnurl1"))
             possibile = False
         else:
             esito = mancia_esito(r["stato"], user_id, r["compratore_id"],
@@ -169453,7 +169458,9 @@ def raccolta_perche_non_apre(leva, vendite_ok, ln_address, viva: bool) -> str:
         return "Le raccolte adesso non ci sono"
     if viva:
         return "Hai già una raccolta aperta o in attesa del via: una alla volta"
-    if "@" not in str(ln_address or ""):
+    # (17 dic 2026, lnurl-incassi) anche un LNURL-pay scritto per intero
+    if "@" not in str(ln_address or "") \
+            and not str(ln_address or "").strip().lower().startswith("lnurl1"):
         return ("Serve un indirizzo Lightning nel Profilo: gli zap vanno "
                 "dritti lì")
     n = int(vendite_ok or 0)
@@ -169951,7 +169958,8 @@ def raccolta_scheda(rid: int, x_tg_init_data: str = Header(""),
             a = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
                             (r["autore_id"],)).fetchone()
             ln = (a["ln_address"] if a else "") or ""
-        d["puo_zap"] = bool(attiva and tg and tg != int(r["autore_id"]) and "@" in ln)
+        d["puo_zap"] = bool(attiva and tg and tg != int(r["autore_id"])
+                          and ("@" in ln or ln.strip().lower().startswith("lnurl1")))
         d["puo_depositare"] = bool(attiva and tg and tg != int(r["autore_id"])
                                    and r["garantita"] and raccolta_garantita_ammessa(tg))
         d["min_garantita_euro"] = raccolta_min_garantita_euro()
@@ -170097,7 +170105,7 @@ async def raccolta_zap(rid: int, req: Request, x_tg_init_data: str = Header(""),
         a = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
                         (r["autore_id"],)).fetchone()
         ln = (a["ln_address"] if a else "") or ""
-        if "@" not in ln:
+        if "@" not in ln and not ln.strip().lower().startswith("lnurl1"):
             raise HTTPException(400, "Chi raccoglie non ha più un indirizzo "
                                      "Lightning: per ora lo zap non si può mandare")
     finally:
