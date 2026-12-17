@@ -19581,6 +19581,17 @@
     html.fuori-telegram .sz-lavoro .sz-lv-testa::after{content:'';position:absolute;z-index:-1;
       left:var(--szcol);right:var(--szcol);top:14px;bottom:0;border-radius:28px;box-shadow:0 18px 40px rgba(0,0,0,.25);
       background:#2d4a3a url('/assets/sezioni/lavoro.webp') 50% 67%/cover no-repeat}
+    /* ...₿ENZINA COME LE ALTRE (17 dic 2026, Andrea: «perché nella parte benzina c'è l'immagine a
+       pieno schermo? Dovrebbe essere come le altre»): la pista nello stesso riquadro, alta come
+       prima (820) */
+    html.fuori-telegram .sz-motori .sz-fondo{left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden;
+      box-shadow:0 18px 40px rgba(0,0,0,.35)}
+    /* GLI SFONDI DIETRO GLI ANNUNCI LARGHI QUANTO LE CARD (17 dic 2026, Andrea: «nella sezione
+       lavoro anche lo sfondo dei vari annunci deve essere largo quanto le card, non a pieno
+       schermo. Stessa cosa anche nei libri»): la lavagna della ₿ottega e il quaderno dei Libri
+       restano fermi dietro mentre si scorre, ma fra i bordi degli annunci, con gli angoli tondi;
+       ai lati il colore della pagina */
+    html.fuori-telegram #sezPagina > .sz-scena{margin-left:14px;margin-right:14px;border-radius:28px}
   }
 </style>
 <script>

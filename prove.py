@@ -266578,6 +266578,12 @@ def prove_sezioni_pc():
            "url('/assets/sezioni/lavoro.webp') 50% 67%/cover" in pc])
     prova("...e MAI piu' i lati sfocati (Andrea: «non mi piace proprio per niente»)", False,
           "blur(" in pc)
+    prova("...anche la pista della ₿enzina nello stesso riquadro, non a tutto schermo "
+          "(17 dic: «dovrebbe essere come le altre»)", True,
+          ".sz-motori .sz-fondo{left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden" in pc)
+    prova("...e gli sfondi dietro gli annunci (quaderno, lavagna) larghi quanto le card, "
+          "non a tutto schermo", True,
+          "#sezPagina > .sz-scena{margin-left:14px;margin-right:14px;border-radius:28px}" in pc)
 
     # --- il banco: disegnaVicino vero, con un DOM di cartone ---------------
     corpo = pezzo_js(mini, "function disegnaVicino(items){", "\n}\n") + "\n}\n"

@@ -103569,3 +103569,26 @@ Andrea: «Quando sono su ebook e clicco sul tasto più, in automatico la sottoca
 
 ## La bandiera solo se è di un altro paese, e nelle sezioni (17 dic 2026 pomeriggio, cantiere bandiera-estero; Andrea: «la bandierina, nelle card la metterei solamente se il paese è diverso da quello che sto guardando [...] E inoltre ho visto che non mi hai fatto questa cosa nelle varie sezioni»)
 COSA: la regola della mattina («Da dove parte, sempre») ROVESCIATA da Andrea dopo averla vista: la bandiera compare solo se il paese da cui parte l'annuncio è diverso dal PAESE GUARDATO (`paeseGuardato()`): quello scelto nel menu «Vedi annunci da» se c'è un «Solo X», sennò il paese di chi guarda dal fuso, sennò l'Italia. Con «Solo X» quindi nessuna bandiera; con «Tutti i paesi» solo sugli annunci di fuori. LA DOMANDA: il coordinatore aveva letto «conta solo il fuso» (con «Solo Spagna» dall'Italia la 🇪🇸 su tutte le card); card ad Andrea, scelta «No, solo con Tutti i paesi» (17 dic 13:37 Roma). IL CODICE: `bandieraEstera(l)` è il giudice unico (codice o ''), `bandieraSpan(c)` il disegno col titolo, `bandieraCard` per il Market e `szBandiera` per le sezioni, che la mettono dopo il luogo: B&B (riga 📍, che ora nasce anche senza luogo se c'è la bandiera), Libri, ₿ottega, Lavoro, Gift₿ox (accanto alle stelle), Motori (nella targa, dopo la città). LA TARGA: diceva sempre «I» nella fascia blu, e accanto a una 🇪🇸 avrebbe detto il contrario: ora `szSiglaTarga` (I, E, CH, il codice per gli altri). Il ventaglio Gift₿ox e «Vicino a te» restano senza (posti piccoli, solo prezzo). LE PROVE: `prove_bandiera_card` riscritta (17): Italia guardata dall'Italia senza bandiera, Spagna sì e prima del 🚚, «Solo Spagna» e «Solo Italia» nessuna, telefono spagnolo vede la 🇮🇹, fuso muto = Italia, targhe, leva spenta, ogni card di SZ_CARD e la ₿ottega con `szBandiera`. CONTROPROVE (rosse): regola del solo fuso (1 rossa: «Solo Spagna»), bandiera tolta dai Libri (1), targa con la «I» fissa (1), confronto col paese guardato tolto (6). NON PROVATO: il telefono vero.
+
+## Gli sfondi delle sezioni da PC larghi quanto le card, e la ₿enzina nel riquadro (17 dic 2026)
+
+Andrea, dal browser del PC, dopo la scelta B (foto in cima in un riquadro):
+«nella sezione lavoro anche lo sfondo dei vari annunci deve essere largo
+quanto le card, non deve essere a pieno schermo. Stessa cosa anche nei
+libri. Poi perché nella parte benzina c'è l'immagine a pieno schermo?
+Dovrebbe essere come le altre». Solo il blocco da PC delle sezioni
+(≥1024 col mouse): il telefono non cambia.
+- Lo sfondo fisso dietro gli annunci (`.sz-scena`: quaderno dei Libri,
+  lavagna della ₿ottega) sul PC usciva fino ai bordi della finestra con
+  `margin:-szpad`. Ora `#sezPagina > .sz-scena` ha margini di 14 px, cioè
+  esattamente il filo delle card (`--szcol` = szpad + 14), e angoli tondi
+  28 come il riquadro in cima. Resta sticky alta una finestra: scorre
+  uguale, solo più stretta.
+- ₿enzina: la pista in cima (`.sz-motori .sz-fondo`, alta 820 da PC) era
+  rimasta a tutta larghezza perché il secondo giro aveva messo nel
+  riquadro solo B&B, Libri, Gift₿ox e la parete della ₿ottega. Ora ha lo
+  stesso riquadro (left/right `--szcol`, top 14, raggio 28, ombra un po'
+  più scura sulla pista nera). Altezza invariata.
+- Prova: due sentinelle nuove in `prove_sezioni_pc` (riquadro motori,
+  margini della scena), con controprova (tolte le regole, rosse).
+  Schermate prima/dopo a 1440: `sezioni-pc/6-`, `7-`, `8-` nella Library.
