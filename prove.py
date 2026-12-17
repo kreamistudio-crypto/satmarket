@@ -25486,7 +25486,9 @@ def prove_bip353():
           and "ti avvisiamo noi quando tocca a" in consiglio)
     # (10 dic 2026, indirizzo P2P separato: i tre errori portano
     # `{CONSIGLIO}`, che di serie e' CONSIGLIO_LNURL e per il P2P il suo)
-    prova("tutti e tre gli errori lo portano", (3, True),
+    # (17 dic 2026, LNURL-pay negli incassi: il quarto errore, «questo LNURL
+    # non ci ha dato una fattura di prova», porta lo stesso consiglio)
+    prova("tutti e quattro gli errori lo portano", (4, True),
           (_SORGENTE.count("{CONSIGLIO}"),
            "CONSIGLIO = consiglio or CONSIGLIO_LNURL" in _SORGENTE))
 
