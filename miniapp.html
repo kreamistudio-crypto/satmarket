@@ -3431,6 +3431,32 @@
   .sz-gcx .gcp{margin-top:5px;font:800 20px/1 'Baloo 2',sans-serif;color:#FF9F2E}
   .sz-gcx .gcp small{display:block;margin-top:3px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
   .sz-gcx .gcr{display:flex;justify-content:space-between;margin-top:8px;font:700 11px/1 'Nunito',sans-serif;color:#c9b3d1}
+  /* THE GIFT CARD in cima a «Compra subito, in sats» e' un BIGLIETTO D'ORO (17 dic 2026, Andrea: «quella card
+     deve essere evidenziata, diversa dalle altre, un banner scenografico»; scelta la bozza A): bordo dorato, la carta
+     grande e inclinata col riflesso che passa UNA volta (regola del 14 dic), prezzo a destra, tasto dorato largo */
+  .sz-gcoro{position:relative;margin:2px 14px 18px;border-radius:22px;padding:2px;cursor:pointer;
+    background:linear-gradient(135deg,#ffe3a1,#c8913a 30%,#fff1c9 50%,#b07a26 70%,#ffd98a);
+    box-shadow:0 0 0 1px rgba(255,215,140,.25),0 18px 40px -12px rgba(255,170,60,.55),0 0 60px -10px rgba(255,80,200,.35)}
+  .sz-gcoro .in{position:relative;border-radius:20px;overflow:hidden;padding:18px 16px 16px;
+    background:radial-gradient(120% 90% at 85% 10%,#5b1d6e 0,#2a1233 55%,#170b1c 100%)}
+  .sz-gcoro .pill{display:inline-block;font:800 10px/1 'Nunito',sans-serif;letter-spacing:1.4px;text-transform:uppercase;color:#2a1233;
+    background:linear-gradient(90deg,#ffe3a1,#e0a84a);padding:6px 10px;border-radius:20px}
+  .sz-gcoro .carta{position:relative;width:228px;max-width:76%;aspect-ratio:732/484;margin:16px auto 6px;
+    transform:perspective(600px) rotateY(-14deg) rotateX(6deg) rotate(-3deg);filter:drop-shadow(0 18px 22px rgba(255,60,200,.45))}
+  .sz-gcoro .carta img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+  /* il riflesso resta dentro la carta (che ha gli angoli trasparenti): la maschera e' la foto stessa */
+  .sz-gcoro .carta .olo{-webkit-mask:var(--foto) center/contain no-repeat;mask:var(--foto) center/contain no-repeat;
+    animation:szOlo 2.6s ease-in-out .2s 1 both}
+  @media (prefers-reduced-motion:reduce){.sz-gcoro .carta .olo{animation:none}}
+  .sz-gcoro .ombra{width:170px;max-width:60%;height:14px;margin:4px auto 0;border-radius:50%;background:radial-gradient(closest-side,rgba(255,80,200,.45),transparent)}
+  .sz-gcoro .riga{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:10px}
+  .sz-gcoro .t{font:800 22px/1 'Baloo 2',sans-serif;color:#fff}
+  .sz-gcoro .s{margin-top:5px;font:700 12px/1.2 'Nunito',sans-serif;color:#d9c4e0}
+  .sz-gcoro .p{flex:0 0 auto;text-align:right;font:800 24px/1 'Baloo 2',sans-serif;color:#FFB347}
+  .sz-gcoro .p small{display:block;font:700 11px/1 'Nunito',sans-serif;color:#d9c4e0;margin-top:3px}
+  .sz-gcoro .btn{width:100%;margin-top:14px;height:46px;border:0;border-radius:14px;display:flex;align-items:center;justify-content:center;
+    font:800 16px/1 'Baloo 2',sans-serif;color:#2a1233;background:linear-gradient(90deg,#ffe3a1,#f0b555,#ffe3a1);cursor:pointer}
+  .sz-gcoro .st{position:absolute;color:#ffe3a1;font-size:12px;opacity:.85;pointer-events:none}
   /* «Presta un libro» in «Prendi in prestito» (15 dic 2026, Andrea: «un tasto veloce dove invita
      la gente a mettere in prestito»): un foglietto chiaro sul quaderno, sopra i libri */
   .sz-presta{position:relative;margin:14px 16px 0;padding:14px 16px 16px 40px;border-radius:6px;background:#fffdf6;color:#2b2118;
@@ -6330,15 +6356,8 @@
   /* 🎁 la gift card, metodo del P2P (22 nov 2026): la 🎁 all'angolo della
      tessera dell'euro, la voce in fondo ai metodi del foglio «Pubblica»,
      taglio × quante in riga, e il titolo del modulo */
-  .p2p-tessera-gift{width:54px;overflow:hidden;background:#111;font-size:18px}
-  .p2p-tessera-gift img{width:54px;height:35px;object-fit:cover;display:block}
-  /* la carta e' piu' larga della tessera tonda: la riga di testa le fa
-     posto (34 + freccia + 54 e i due spazi) */
-  .p2p-ord.p2p-gift .p2p-testa{padding-right:128px}
-  @media (max-width:360px){
-    .p2p-tessera-gift,.p2p-tessera-gift img{width:46px;height:30px}
-    .p2p-ord.p2p-gift .p2p-testa{padding-right:108px}
-  }
+  /* (la tessera della carta nella riga di testa e' uscita il 17 dic 2026: la card e' un biglietto, vedi
+     «LA GIFT CARD NEL LIBRO VESTE IL BIGLIETTO») */
   .p2p-voce-gift small{color:var(--muted);font-weight:600}
   /* il negozio delle carte (23 nov 2026): la griglia del mercatino, la
      carta scelta col bordo arancio, i marchi non ancora ordinabili spenti */
@@ -18621,6 +18640,28 @@
   .p2p-bigl-bz .p2p-badge .p2p-avviso,.p2p-bigl-bz.lato-vendo .p2p-sats{color:#FF8A6B}
   .p2p-bigl-bz .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.14)}
   .p2p-bigl-bz .p2p-box.p2p-rep{color:#B9B2A2}
+  /* LA GIFT CARD NEL LIBRO VESTE IL BIGLIETTO (17 dic 2026, Andrea: «fammi una card dedicata a quella, che si
+     affaccia bene a tutto il resto»; scelta la A, «viola Gift₿ox»): lo stesso biglietto delle card P2P, col viola
+     della Gift₿ox in tutti e due i temi, la carta grande inclinata a destra e la ₿ dell'on-chain sul suo angolo */
+  .p2p-bigl-gift .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-gift .p2p-bigl-su{
+    background:radial-gradient(120% 110% at 88% 0%,#6a2384 0,#3a1648 48%,#241030 100%)}
+  .p2p-bigl-gift .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-gift .p2p-bigl-giu{background:#1c0d24}
+  .p2p-ord.p2p-bigl.p2p-bigl-gift,html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-gift{
+    filter:drop-shadow(0 0 1px rgba(255,200,120,.55)) drop-shadow(0 12px 18px rgba(80,10,90,.45))}
+  .p2p-bigl-gift .p2p-bigl-eti{color:#e0b8ef}
+  .p2p-bigl-gift .p2p-euro,.p2p-bigl-gift .p2p-sats .p2p-verbo{color:#f3e9f5}
+  .p2p-ord.p2p-bigl-gift .p2p-testa,.p2p-bigl-gift .p2p-sats{display:block;padding-right:104px}
+  .p2p-bigl-gift.lato-compro .p2p-sats,.p2p-bigl-gift .p2p-badge .p2p-affare{color:#6ee0a0}
+  .p2p-bigl-gift.lato-vendo .p2p-sats,.p2p-bigl-gift .p2p-badge .p2p-avviso{color:#FF8A6B}
+  .p2p-bigl-gift .p2p-badge-riga{color:#d9c4e0}
+  .p2p-bigl-gift .p2p-bigl-giu::before{border-top-color:rgba(255,215,140,.35)}
+  .p2p-bigl-gift .p2p-bigl-paga,.p2p-bigl-gift .p2p-bigl-paga .p2p-box{color:#f3d9a0;background:none}
+  .p2p-bigl-gift .p2p-box.p2p-tuo{color:#f3e9f5}
+  .p2p-gift-carta{position:absolute;right:12px;top:16px;width:100px;transform:rotate(-8deg);
+    filter:drop-shadow(0 8px 12px rgba(255,60,200,.55));pointer-events:none}
+  .p2p-gift-carta img{width:100%;height:auto;display:block}
+  .p2p-gift-carta .p2p-tessera{position:absolute;right:-4px;bottom:-14px;transform:rotate(8deg) scale(.72);transform-origin:right bottom;
+    filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
   .p2p-ord.p2p-bigl .p2p-bigl-passi li.p2p-bigl-passo-rep .p2p-rep{margin-left:auto;font-size:12px;font-weight:600}
   .p2p-bigl-giu .p2p-bigl-passi{margin:0;padding:0;border-top:0}
   .p2p-ord.p2p-bigl .p2p-bigl-giu .p2p-bigl-passi li:first-child{margin-top:0}
@@ -19867,14 +19908,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'cb0021a7bb';
+const LINGUA_VER = 'b7b7136eae';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'd29aadfd57';
+const LINGUA_VER_ES = 'dc9df3ec4d';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -158948,22 +158989,6 @@ function gcSatsDa(cent, fee){
   return Math.round(cent / 100 / eurPerSat * (1 + (Number(fee) || 0) / 10000));
 }
 
-/* la coppia in alto a destra: la carta Shoppy Code e la ₿ arancio
-   dell'on-chain */
-function coppiaGiftP2P(invii){
-  /* LA CARTA VERA, non l'euro col pacco (22 nov 2026, Andrea: «proprio
-     quale gift card»): la foto della carta Shoppy Code, in una tessera
-     larga come una carta */
-  const g = '<span class="p2p-tessera p2p-tessera-gift" role="img" aria-label="Gift card Shoppy Code">'
-    + '<img src="/assets/gift-card-shoppy.webp" alt="" width="54" height="35" onerror="this.replaceWith(\'🎁\')"></span>';
-  const r = typeof tesseraReteP2P === 'function' ? tesseraReteP2P('btc') : '';
-  const aria = invii ? 'Invia una gift card Shoppy Code, ricevi bitcoin on-chain' : 'Invia bitcoin on-chain, ricevi una gift card Shoppy Code';
-  return '<span class="p2p-coppia" role="img" aria-label="' + aria + '" title="' + aria + '">'
-    + (invii ? g : r)
-    + '<svg class="p2p-freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M14 7l5 5-5 5"/></svg>'
-    + (invii ? r : g) + '</span>';
-}
-
 /* LA CARD: le stesse righe della card di Lightning, in seconda persona per
    chi la PRENDEREBBE (anche sulla mia, come le card on-chain) */
 function rigaGiftP2P(r){
@@ -158980,9 +159005,6 @@ function rigaGiftP2P(r){
   const sats = a ? '≈ ' + capiP2P(fmt(a), b ? fmt(b) : '') + ' sats' : 'sats';
   const eurTxt = (minimo && minimo < valore ? capiP2P(esc(gcEuro(minimo)), esc(gcEuro(valore))) : esc(gcEuro(valore)))
     + ' in gift card' + (richiesta ? '' : ', scegli tu');
-  const rigaEuro = '<span class="p2p-grande p2p-euro">' + (invii ? 'Invia ' : 'Ricevi ') + eurTxt + '</span>';
-  const rigaSats = '<span class="p2p-piccola p2p-sats"><span class="p2p-verbo">' + (invii ? 'Ricevi ' : 'Invia ')
-    + '</span>' + esc(sats) + '</span>';
   const fee = r.mio ? mia : perChiPrende;
   const badge = '<span class="p2p-badge">' + (r.mio ? 'la tua commissione ' : 'commissione per te ')
     + '<b class="' + (fee * 2 <= tot ? 'p2p-affare' : 'p2p-avviso') + '">' + esc(gcPct(fee)) + '</b></span>';
@@ -158990,15 +159012,19 @@ function rigaGiftP2P(r){
     + (richiesta ? ' · ' + Number(x.quantity) + ' × ' + esc(gcEuro(x.denomination)) : '') + '</div>';
   const barra = Number(x.scade) && Number(x.creato) && typeof barraScadenzaP2P === 'function'
     ? barraScadenzaP2P({scade: Number(x.scade), creato: Number(x.creato)}) : '';
-  return `<div class="p2p-ord p2p-gift${invii ? ' lato-compro' : ' lato-vendo'}${barra ? ' con-barra' : ''}${r.mio ? ' p2p-mio' : ''}" data-id="gc-${r.gc}-${Number(x.id)}" data-gc="${r.gc}" data-n="${Number(x.id)}" data-mio="${r.mio ? 1 : 0}" role="button" tabindex="0"
-    onclick="apriGiftCardP2P(this.dataset.gc, Number(this.dataset.n), this.dataset.mio === '1')">
-    <div class="p2p-testa">${invii ? rigaEuro : rigaSats}${coppiaGiftP2P(invii)}</div>
-    ${invii ? rigaSats : rigaEuro}
-    <div class="p2p-badge-riga">${badge}</div>
-    ${paga}
-    ${r.mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : ''}
-    ${barra}
-  </div>`;
+  /* IL BIGLIETTO (17 dic 2026, scelta A di Andrea): gli stessi pezzi di
+     prima nel biglietto delle card P2P; in alto a destra la carta vera,
+     grande, con la ₿ dell'on-chain sull'angolo */
+  const carta = '<span class="p2p-gift-carta" role="img" aria-label="' + (invii
+      ? 'Invia una gift card Shoppy Code, ricevi bitcoin on-chain' : 'Invia bitcoin on-chain, ricevi una gift card Shoppy Code') + '">'
+    + '<img src="/assets/gift-card-shoppy.webp" alt="" width="100" height="66" onerror="this.replaceWith(\'🎁\')">'
+    + (typeof tesseraReteP2P === 'function' ? tesseraReteP2P('btc') : '') + '</span>';
+  return bigliettoP2P({paghiEuro: invii, metodi: [], euro: eurTxt, sats: esc(sats), coppia: carta,
+    nota: [badge], paga, volto: '', rep: '', barra,
+    cls: ' p2p-gift p2p-bigl-gift' + (invii ? ' lato-compro' : ' lato-vendo') + (barra ? ' con-barra' : '') + (r.mio ? ' p2p-mio' : ''),
+    attr: ` data-id="gc-${r.gc}-${Number(x.id)}" data-gc="${r.gc}" data-n="${Number(x.id)}" data-mio="${r.mio ? 1 : 0}" role="button" tabindex="0"
+    onclick="apriGiftCardP2P(this.dataset.gc, Number(this.dataset.n), this.dataset.mio === '1')"`,
+    sotto: r.mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : ''});
 }
 
 /* il tocco su una card: la mia richiesta apre il suo dettaglio; il resto
@@ -159115,14 +159141,25 @@ async function disegnaGiftBoxSezione(){
   const tipo = c => (P.voci.find(v => v.parole.test(sezNorm(c.titolo + ' ' + c.tipo))) || {}).n || 'Buono';
   const col = c => (P.voci.find(v => v.parole.test(sezNorm(c.titolo + ' ' + c.tipo))) || {}).col || ['#7c3a8f', '#3b1f47'];
   el('sezShoppyTit').style.display = carte.length ? '' : 'none';
+  const chi = c => (n => n ? n + (n === 1 ? ' venditore' : ' venditori') : 'su richiesta')(gbAnnunciPer(c).length);
   box.innerHTML = carte.map(c => {
+    /* THE GIFT CARD e' la carta di Bitpost: il biglietto d'oro (17 dic 2026). La foto e' scritta qui per
+       intero, cosi' la pagina le mette il timbro ?v= e chi aveva in cache quella piccola vede la nuova */
+    if (c.id === 'gb-tgc') return `<div class="sz-gcoro gb-art" role="button" tabindex="0" data-id="${esc(c.id)}" onclick="apriGiftBox(this.dataset.id)">
+      <div class="in"><span class="pill">⭐ La carta ufficiale</span>
+        <span class="st" style="left:22px;top:66px">✦</span><span class="st" style="right:26px;top:96px;font-size:9px">✦</span><span class="st" style="left:30px;top:150px;font-size:9px">✦</span>
+        <div class="carta" style="--foto:url('/assets/gift-card-shoppy.webp')"><img src="/assets/gift-card-shoppy.webp" alt="" decoding="async" onerror="this.remove()"><div class="olo"></div></div>
+        <div class="ombra"></div>
+        <div class="riga"><div><div class="t">${esc(c.titolo)}</div><div class="s"><span>🔒 Codice coperto</span> · <span>${chi(c)}</span></div></div>
+          <div class="p">da ${esc(gcEuro(c.tagli[0]))}<small>in sats</small></div></div>
+        <button type="button" class="btn" tabindex="-1">🎁 Chiedila</button></div></div>`;
     const [c1, c2] = col(c);
     return `<div class="sz-gcx gb-art" role="button" tabindex="0" data-id="${esc(c.id)}" onclick="apriGiftBox(this.dataset.id)">
       <div class="gcc" style="--c1:${c1};--c2:${c2}"><div class="olo"></div>
         <div class="gct">${esc(tipo(c))}</div><div class="gcchip"></div>
         <div class="gcf gb-f"><img src="${esc(c.immagine)}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></div></div>
       <div class="gci"><b>${esc(c.titolo)}</b><div class="gcp">da ${esc(gcEuro(c.tagli[0]))} <small>in sats</small></div>
-        <div class="gcr"><span>🔒 Codice coperto</span><span>${(n => n ? n + (n === 1 ? ' venditore' : ' venditori') : 'su richiesta')(gbAnnunciPer(c).length)}</span></div></div></div>`;
+        <div class="gcr"><span>🔒 Codice coperto</span><span>${chi(c)}</span></div></div></div>`;
   }).join('');
 }
 

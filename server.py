@@ -163972,9 +163972,11 @@ def asset_gift_card_shoppy():
     """LA CARTA SHOPPY CODE (22 nov 2026, Andrea: «l'icona non dovrebbe
     essere euro con il pacco regalo, ma proprio quale gift card»): la
     foto della carta che si compra davvero, «THE GIFT CARD», dal negozio
-    di Shoppy Code (l'immagine del prodotto, 216x142 ritagliata sull'alpha,
-    5,6 KB). E' la tessera delle card gift nel libro P2P. Rotta esplicita:
-    mai un mount (regola 3)."""
+    di Shoppy Code (l'immagine del prodotto, ritagliata sull'alpha). E' la
+    tessera delle card gift nel libro P2P e la carta grande del biglietto
+    d'oro in Gift₿ox: dal 17 dic 2026 e' l'originale 732x484 (32 KB), perche'
+    la 216x142 di prima, ingrandita nel banner, era sgranata (Andrea).
+    Rotta esplicita: mai un mount (regola 3)."""
     return FileResponse("assets/gift-card-shoppy.webp", media_type="image/webp",
                         headers={"Cache-Control": "public, max-age=86400"})
 

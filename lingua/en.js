@@ -13296,6 +13296,7 @@
   "Questo ordine non c'è più: qualcuno l'ha preso, o è scaduto.": "This order no longer exists: someone took it, or it expired.",
   "Torna alla GiftBox": "Back to Gift₿ox",
   "🎁 Chiedila": "🎁 Request it",
+  "⭐ La carta ufficiale": "⭐ The official card",
   "La tua parte della commissione (%)": "Your share of the fee (%)",
   "Resta aperta": "Stays open",
   "Se nessuno la prende entro questo tempo si annulla da sola.": "If nobody takes it within this time it cancels itself.",

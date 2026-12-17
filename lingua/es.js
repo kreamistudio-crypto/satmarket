@@ -13288,6 +13288,7 @@
   "Questo ordine non c'è più: qualcuno l'ha preso, o è scaduto.": "Esta orden ya no existe: alguien la ha tomado, o ha caducado.",
   "Torna alla GiftBox": "Vuelve a la GiftBox",
   "🎁 Chiedila": "🎁 Pídela",
+  "⭐ La carta ufficiale": "⭐ La tarjeta oficial",
   "La tua parte della commissione (%)": "Tu parte de la comisión (%)",
   "Resta aperta": "Se queda abierta",
   "Se nessuno la prende entro questo tempo si annulla da sola.": "Si nadie la toma en este tiempo, se anula sola.",
