@@ -2038,3 +2038,9 @@ frase: La mappa delle strade di ₿rum ₿rum ora ti dice quando passa: tocca un
 dove: Mercatino → il tondo 🗺️ → «🛣 Strade»: la lista sotto la mappa, o una strada sulla mappa.
 leva: BRUM_BRUM_ATTIVO
 pubblico: sì
+
+## 2026-12-17 · bandiera-card
+frase: Sulla card di ogni annuncio ora c'è la bandiera del paese da cui parte, accanto al 🚚 e alla 🤝: 🇮🇹, 🇪🇸 o 🇨🇭. Scorrendo la vetrina di tutti i paesi capisci subito da dove arriva il pacco.
+dove: Esplora → la riga in basso di ogni card, a destra.
+leva: VETRINA_PAESI
+pubblico: sì

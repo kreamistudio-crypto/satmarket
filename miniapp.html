@@ -4553,6 +4553,9 @@
     text-overflow:ellipsis;white-space:nowrap}
   .card .meta .ico{flex:0 0 auto;display:flex;align-items:center;gap:3px;
     line-height:1}
+  /* la bandiera di dove parte (17 dic 2026): un filo piu' grande delle
+     altre icone, che a 11,5px le sue strisce non si leggono */
+  .card .meta .ico .band{font-size:13px}
   /* La spedizione gratuita in card: la 🚚 di sempre con accanto la
      parola «gratis», nel BLU DEL TESTO del badge (--ship-soft-on:
      stessa famiglia, e in card il testo si legge dove un fondo chiaro
@@ -19804,14 +19807,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'ad430143f3';
+const LINGUA_VER = 'b4384c339d';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '432eadece2';
+const LINGUA_VER_ES = 'ef618d976f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -27380,7 +27383,8 @@ function comuneDemo(z){
    VENDITORE, non l'oggetto; vive nel dettaglio, accanto al suo
    profilo, che e' dove uno se la chiede. */
 function iconeCard(l){
-  let i = '';
+  /* la bandiera di dove parte, PRIMA delle strade (17 dic 2026) */
+  let i = bandieraCard(l);
   if (l.consegna === 'spedizione' || l.consegna === 'entrambe')
     /* La spedizione GRATUITA in griglia si SCRIVE (lug 2026, decisione
        di Andrea dopo il giro del cerchietto): «🚚 gratis». Il colore da
@@ -42592,6 +42596,28 @@ function nonSpedisceA(l){
   if (!st.length || st.includes('digitale') || st.includes('servizio') || l.bnbNottiMin > 0) return '';
   if (st.includes('spedizione') && l.zoneSped && l.zoneSped[z]) return '';
   return p;
+}
+/* LA BANDIERA DI DOVE PARTE (17 dic 2026, cantiere bandiera-card,
+   Andrea: «aggiungere una bandiera che indica il paese in cui l'oggetto
+   viene spedito, tra le icone dell'annuncio»; scelta «Da dove parte,
+   sempre»). Sulla card, nella riga delle icone e PRIMA di 🚚 🤝, la
+   bandiera del paese di casa di chi vende (`paeseDom`, '' = Italia): il
+   paese da cui parte il pacco. SEMPRE, anche l'italiano visto
+   dall'Italia: e' una riga che si impara a leggere una volta, e una
+   bandiera che compare solo a volte direbbe «straniero» piu' che
+   «Italia». Solo con la vetrina dei paesi accesa: spenta la leva, la card
+   e' quella di ieri. Un codice fuori tabella non disegna niente (mai la
+   🌍 di ripiego: direbbe «ovunque», che e' un'altra cosa). Il titolo
+   (dito sopra) col suo articolo per i tre paesi del menu; gli altri,
+   «Parte da: X». Su Windows le bandiere sono due lettere («IT»): limite
+   del sistema, lo stesso della pillola 🌍. */
+function bandieraCard(l){
+  if (!vetrinaPaesi || !l) return '';
+  const c = String(l.paeseDom || '').trim().toUpperCase() || DOM_DEFAULT;
+  if (!nomePaese(c)) return '';
+  const t = {IT: "Parte dall'Italia", ES: 'Parte dalla Spagna',
+             CH: 'Parte dalla Svizzera'}[c] || `Parte da: ${nomePaese(c)}`;
+  return `<span class="band" title="${esc(t)}">${bandieraPaese(c)}</span>`;
 }
 /* IL PREZZO FISSO IN SATS (16 dic 2026, Alan: «risalterei chi prezza gli
    articoli in sats»; nome di Andrea: «prezzo fisso in sats», perche' chi

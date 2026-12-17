@@ -227961,6 +227961,62 @@ def prove_vetrina_paesi():
            "if (filtroSats) data = data.filter(" in mini))
 
 
+def prove_bandiera_card():
+    """LA BANDIERA DI DOVE PARTE (17 dic 2026, cantiere bandiera-card,
+    scelta di Andrea «Da dove parte, sempre»). Sulla card del mercatino,
+    nella riga delle icone e PRIMA di 🚚 🤝, la bandiera del paese di casa
+    di chi vende: anche l'Italia vista dall'Italia, solo con la vetrina
+    dei paesi accesa, niente per un codice fuori tabella. Si gira in node
+    il codice VERO (`bandieraPaese`, `bandieraCard`, `iconeCard`)."""
+    print("\n[la bandiera di dove parte, sulla card]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    js = ("const esc = s => String(s ?? '').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';');\n"
+          "const DOM_DEFAULT = 'IT';\n"
+          "const nomePaese = c => ({IT: 'Italia', ES: 'Spagna', CH: 'Svizzera', FR: 'Francia'})[c] || '';\n"
+          "const spedGratis = () => false, spedGratisQui = () => false;\n"
+          "let vetrinaPaesi = true;\n"
+          + pezzo_js(mini, "function bandieraPaese(c){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function bandieraCard(l){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function iconeCard(l){", "\n}\n") + "\n}\n"
+          "const out = {};\n"
+          "out.it = iconeCard({consegna: 'spedizione', paeseDom: ''});\n"
+          "out.es = iconeCard({consegna: 'entrambe', paeseDom: 'es'});\n"
+          "out.ch = bandieraCard({consegna: 'ritiro', paeseDom: 'CH'});\n"
+          "out.fr = bandieraCard({consegna: 'ritiro', paeseDom: 'FR'});\n"
+          "out.zz = bandieraCard({consegna: 'ritiro', paeseDom: 'ZZ'});\n"
+          "out.sola = iconeCard({paeseDom: 'IT'});\n"
+          "vetrinaPaesi = false;\n"
+          "out.spenta = iconeCard({consegna: 'spedizione', paeseDom: 'ES'});\n"
+          "console.log(JSON.stringify(out));\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("la bandiera di dove parte", "node non c'e'")
+        return
+    prova("un annuncio senza paese parte dall'Italia, e la bandiera sta PRIMA del 🚚",
+          True, r["it"].startswith('<span class="ico"><span class="band" '
+                                   'title="Parte dall&#39;Italia">🇮🇹</span><span'))
+    prova("...e la Spagna, prima di 🚚 e 🤝 (il codice si legge anche minuscolo)",
+          True, r["es"].startswith('<span class="ico"><span class="band" '
+                                   'title="Parte dalla Spagna">🇪🇸</span>')
+          and r["es"].index("🚚") < r["es"].index("🤝"))
+    prova("la Svizzera col suo articolo", 'title="Parte dalla Svizzera">🇨🇭', 
+          r["ch"][r["ch"].index("title="):r["ch"].index("</span>")])
+    prova("un altro paese della tabella: «Parte da: X»", True,
+          'title="Parte da: Francia">🇫🇷</span>' in r["fr"])
+    prova("un codice fuori tabella non disegna niente (mai la 🌍)", "", r["zz"])
+    prova("la bandiera c'e' anche senza strade (SEMPRE)", True,
+          r["sola"] == '<span class="ico"><span class="band" '
+                       'title="Parte dall&#39;Italia">🇮🇹</span></span>')
+    prova("a vetrina dei paesi spenta la card e' quella di ieri", 
+          '<span class="ico"><span title="Spedizione disponibile">🚚</span></span>',
+          r["spenta"])
+    prova("le frasi del titolo hanno inglese e spagnolo", [],
+          [f for f in ("Parte dall'Italia", "Parte dalla Spagna",
+                       "Parte dalla Svizzera", "Parte da: {}")
+           for d in ("en", "es")
+           if f'"{f}": ' not in open(f"lingua/{d}.js", encoding="utf-8").read()])
+
+
 def prove_lingua_inglese():
     """L'INGLESE (17 nov 2026, cantiere inglese-tappa-1, Andrea: «la
     traduzione dell'app intera, la versione inglese»; tappa 1: vetrina,
@@ -229982,6 +230038,7 @@ def prove_swap_auto_schermate():
           "const fmt = n => String(n);\nlet DEMO = false, swapLeve = null;\n"
           "let sceltaIncassoSwap = {};\nconst haptic = () => {}, toast = () => {};\n"
           "const spedGratis = () => false, spedGratisQui = () => false;\n"
+          "const bandieraCard = () => '';\n"
           "const testiSwap = () => ({reti: {ln: 'LN', btc: 'BTC'}, voci: {dovuto: 'Ti spettano'},\n"
           "  ricevi: 'Ricevi circa', costo: 'Costo', dettagli: 'Dettagli', titoloPrev: 'Quanto ricevi',\n"
           "  conferma: 'Conferma'});\n"
@@ -264003,7 +264060,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    invito_sull_annuncio vetrina_paesi
+    invito_sull_annuncio vetrina_paesi bandiera_card
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
@@ -269332,6 +269389,7 @@ def main():
               prove_servizi, prove_swap_cella, prove_swap_preventivo, prove_leve_mai_doppie,
               prove_swap_telefono, prove_swap_fornitori, prove_swap_pagamento,
               prove_lingua_inglese, prove_bot_inglese, prove_vetrina_paesi,
+              prove_bandiera_card,
               prove_swap_auto, prove_swap_auto_schermate, prove_swap_auto_tasto,
               prove_incasso_annuncio,
               prove_swap_auto_scalini,
