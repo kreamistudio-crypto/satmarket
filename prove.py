@@ -150408,6 +150408,11 @@ def prove_effetti_ridotti():
     #     mercatino): la macchinina che percorre piano la strada scelta —
     #     sposta un <g> solo, si ferma da sola a mappa chiusa o coi Punti,
     #     e con gli effetti ridotti sta ferma (nessun giro)
+    #   sdScorriNumeri (17 dic 2026, prove dal vivo di $₿aratto voce 34):
+    #     il suo `passo` fa scorrere un numero del salvadanaio dal vecchio
+    #     al nuovo in un secondo, poi si ferma da solo (e se il numero
+    #     esce dalla pagina); con gli effetti ridotti non parte, il numero
+    #     si mostra fermo (`fermo = effettiRidotti()`)
     #   (ondeEvidenza, le due onde di «In evidenza», c'e' stata dal 24
     #     nov 2026 a mezzogiorno alla sera: Andrea ha voluto la luce ferma)
     chi = collections.Counter()
@@ -150420,7 +150425,7 @@ def prove_effetti_ridotti():
            "passo": 2, "mondoAccendi": 1, "mondoGiro": 1, "apriMissione": 1,
            "arenaAccendi": 1, "arenaGiro": 1, "latoApri": 1, "latoGiro": 2,
            "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1, "tastieraSegue": 2,
-           "szTaglioFoto": 1, "giraAutoBrum": 1},
+           "szTaglioFoto": 1, "giraAutoBrum": 1, "sdScorriNumeri": 2},
           dict(chi))
     # la macchinina delle strade di ₿rum ₿rum (15 dic 2026, revisione):
     # il giro a 60 fps si ferma fuori dalla vista del mercatino e `go`
@@ -245760,6 +245765,27 @@ def prove_cure_sbaratto_gruppo4():
         # i gemelli: stesso arrotondamento sul server
         prova("...e il server arrotonda allo stesso modo", [2.14, 2.14, 0.3],
               [ci(_m.ceil(x * 100 - 1e-6) / 100) for x in (2.1301, 2.14, 0.1 + 0.2)])
+    # la ricarica (revisione della promozione del 17 dic sera): gli euro presi
+    # coi centesimi restano coi centesimi nel conto del riacquisto
+    conr = _sq.connect(":memory:")
+    conr.row_factory = _sq.Row
+    for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+        conr.execute(f"CREATE TABLE {t}(sats INTEGER, euro INTEGER, fiat TEXT, metodo TEXT, "
+                     "compratore_tg INTEGER, chiuso_il INTEGER, venditore_tg INTEGER, "
+                     "stato TEXT, quanto TEXT)")
+    conr.executemany("INSERT INTO salvadanaio_impegni VALUES(?,?,?,?,?,?,?,?,?)",
+                     [(4600, 2.14, "EUR", "Satispay", 2, 100, 1, "pagato", ""),
+                      (23000, 10, "EUR", "Satispay", 3, 200, 1, "pagato", "")])
+    ambr = {"sqlite3": _sq, "riacquisto_collegati": lambda c, a, b: False,
+            "salvadanaio_cifra": ci}
+    exec(pezzo("ricarica_vendite"), ambr)
+    rv = ambr["ricarica_vendite"](conr, 1)
+    prova("...la ricarica tiene i centesimi degli euro presi (2,14 resta 2,14, 10 resta 10)",
+          [2.14, 10, int], [rv[0][2], rv[1][2], type(rv[1][2])])
+    conr.close()
+    prova("...e la cifra coi centesimi nei messaggi passa da _fmt_eur (niente euro scritti a mano)",
+          [True, False], ['globals().get("_fmt_eur")' in pezzo("salvadanaio_euro_detti"),
+                          ":.2f}" in pezzo("salvadanaio_euro_detti")])
     # --- voce 35: il minimo su Ethereum -----------------------------------
     amb35 = {"SALVADANAIO_MIN_ETHEREUM": 10,
              "SALVADANAIO_TOKEN_ETHEREUM": ("USDT (Ethereum)", "USDC (Ethereum)", "USDe (Ethereum)")}

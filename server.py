@@ -25056,7 +25056,12 @@ def salvadanaio_cifra(euro):
 def salvadanaio_euro_detti(euro) -> str:
     """PURA: «3», «2,14»: la cifra come si legge nei messaggi."""
     x = salvadanaio_cifra(euro)
-    return str(x) if isinstance(x, int) else f"{x:.2f}".replace(".", ",")
+    if isinstance(x, int):
+        return str(x)
+    # la virgola dei decimali passa da _fmt_eur, il posto solo degli euro
+    # (la sentinella di prove_fmt); nei banchi senza, lo stesso conto
+    fmt = globals().get("_fmt_eur") or (lambda v: ("%.2f" % v).replace(".", ","))
+    return fmt(x)
 
 
 def salvadanaio_sats_max(saldo: int, fee) -> int:
@@ -176955,7 +176960,9 @@ def ricarica_vendite(con, tg_id, da: int = 0) -> list:
             if riacquisto_collegati(con, tg_id, r["compratore_tg"]):
                 continue
             fiat = str(r["fiat"] or "EUR").upper()
-            cifra = int(r["euro"] or 0)
+            # (17 dic 2026, cure gruppo 4) dal salvadanaio gli euro hanno i
+            # centesimi: 2,14 € restano 2,14, non 2 (l'intero resta intero)
+            cifra = globals().get("salvadanaio_cifra", lambda e: int(e or 0))(r["euro"] or 0)
             if coin_di(fiat):
                 # senza la cifra nella moneta la vendita resta nella coda
                 # (il FIFO dei consumi), ma non si ricompra

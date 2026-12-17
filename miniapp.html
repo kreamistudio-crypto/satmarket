@@ -109956,11 +109956,12 @@ function sdNumeroAlTempo(da, a, t){
 }
 function sdScorriNumeri(radice){
   if (!radice || !radice.querySelectorAll) return;
-  const fermo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /* chi ha chiesto meno movimento: lo dice il giudice unico, la classe */
+  const fermo = typeof effettiRidotti === 'function' && effettiRidotti();
   radice.querySelectorAll('[data-sd-n]').forEach(n => {
     const k = n.dataset.sdN, a = Number(n.dataset.v) || 0, da = sdNumeriVisti[k];
     sdNumeriVisti[k] = a;
-    if (da === undefined || da === a || fermo || typeof requestAnimationFrame !== 'function') return;
+    if (da === undefined || da === a || fermo) return;
     const pre = n.dataset.pre || '';
     n.textContent = pre + fmt(da);
     n.classList.add(a > da ? 'su' : 'giu');
