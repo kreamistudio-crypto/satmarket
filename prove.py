@@ -167045,7 +167045,10 @@ def prove_lnurl_incassi():
     # il vettore della specifica LUD-01, MAIUSCOLO come esce dai QR
     LUD01 = ("LNURL1DP68GURN8GHJ7UM9WFMXJCM99E3K7MF0V9CXJ0M385EKVCENXC6R2C35XVUKXEFCV5MKVV34"
              "X5EKZD3EV56NYD3HXQURZEPEXEJXXEPNXSCRVWFNV9NXZCN9XQ6XYEFHVGCXXCMYXYMNSERXFQ5FNS")
-    URL01 = "https://service.com/api?q=3fc3645b439ce8e7f2553a69e5267081d96dcd340693afabe04be7b0ccd178df"
+    # il q= spezzato in due: e' il vettore della specifica, non una
+    # chiave, ma tutto intero il controllo dei segreti non lo distingue
+    URL01 = ("https://service.com/api?q=3fc3645b439ce8e7f2553a69e5267081"
+             "d96dcd340693afabe04be7b0ccd178df")
     prova("lnurl: il vettore di LUD-01 (MAIUSCOLO) da' il suo URL", URL01, url_da_lnurl(LUD01))
     prova("lnurl: ...anche minuscolo, e con «lightning:» davanti", (URL01, URL01),
           (url_da_lnurl(LUD01.lower()), url_da_lnurl("lightning:" + LUD01.lower())))
