@@ -33740,8 +33740,15 @@ console.log(JSON.stringify(r));
           "l'altra sbiadita, il campo le lascia il posto", [True] * 4,
           ["html.con-paesi #curSeg button[data-cur].active{background:none;color:var(--ink)}" in _cs_,
            "html.con-paesi #curSeg button[data-cur]:not(.active){opacity:.45}" in _cs_,
-           "html.con-paesi #curSeg button[data-cur]{min-width:0;padding:0 15px}" in _cs_,
-           "html.con-paesi .searchbar .q-jar ~ #q{padding-right:150px}" in _cs_])
+           "html.con-paesi #curSeg button[data-cur]{min-width:0;padding:0 7px}" in _cs_,
+           "html.con-paesi .searchbar .q-jar ~ #q{padding-right:121px}" in _cs_])
+    # ...E I TRE SIMBOLI VICINI (17 dic 2026 pomeriggio, Andrea: «troppo
+    # grosso»): la luna perde la larghezza minima di 34 px, che la
+    # regola di tutti i bottoni del gruppo le dava.
+    prova("...e €, ₿ e il tema stanno vicini: la luna senza larghezza minima, "
+          "l'€ un filo staccato dal bordo",
+          [True, True], ["background:none;\n    min-width:0;padding:0 7px}" in _cs_,
+                         "html.con-paesi #curSeg #curEur{padding-left:12px}" in _cs_])
     prova("...e la chiamano i due rami del render", 2,
           pezzo_js(mini3, "function renderAcquisto(){",
                    "\n}").count("${toggleValuta("))

@@ -827,14 +827,21 @@
      di Andrea fra sei stili: «non mi piace quando è selezionato euro
      quel tondo bianco»). Grandezza di ieri sera, ma la scelta si legge
      dal simbolo: quello acceso pieno, l'altro sbiadito, nessun fondo.
-     Un filo d'aria in piu' ai lati, e il campo si accorcia di tanto. */
-  html.con-paesi #curSeg button[data-cur]{min-width:0;padding:0 15px}
+     PIU' VICINI (17 dic 2026 pomeriggio, Andrea: «fai un po' più
+     vicini il simbolo dell'euro e di Bitcoin e del tema chiaroscuro,
+     perché è troppo grosso»): 7 px ai lati invece di 15, la luna senza
+     la larghezza minima, e l'€ con 5 px in piu' dal bordo («aumenta
+     leggermente lo spazio a fianco al simbolo dell'euro»): il gruppo
+     da 127 a 101 px e il campo Cerca che riprende lo spazio (150 -> 121). */
+  html.con-paesi #curSeg button[data-cur]{min-width:0;padding:0 7px}
+  html.con-paesi #curSeg #curEur{padding-left:12px}
   html.con-paesi #curSeg button[data-cur].active{background:none;color:var(--ink)}
   html.con-paesi #curSeg button[data-cur]:not(.active){opacity:.45}
-  html.con-paesi #curSeg .cur-luna{display:flex;position:relative;margin-left:3px;font-size:17px;background:none}
+  html.con-paesi #curSeg .cur-luna{display:flex;position:relative;margin-left:4px;font-size:17px;background:none;
+    min-width:0;padding:0 7px}
   html.con-paesi #curSeg .cur-luna::before{content:'';position:absolute;left:-2px;top:9px;bottom:9px;
     width:1.5px;background:var(--line)}
-  html.con-paesi .searchbar .q-jar ~ #q{padding-right:150px}
+  html.con-paesi .searchbar .q-jar ~ #q{padding-right:121px}
   /* IL MENU DAL BASSO, in vetro scuro (bozza 15, «lo stile 2, però dal
      basso come lo stile 1»): scuro in tutti e due i temi, come un foglio
      di vetro fumé sopra la vetrina */
