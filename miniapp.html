@@ -155992,11 +155992,14 @@ function giorniAbitualeBrum(giorni, lungo){
   /* i giorni corti da soli («lun», «mar», «dom») e la «e» il dizionario
      non li tocca («mar» da solo e' anche marzo, una lettera sola non si
      traduce): si scrivono gia' nella lingua dell'app, che cambiando
-     lingua ricarica la pagina. «Ogni» e «Tutti i giorni» restano voci */
-  const d = T_DATE[LINGUA];
+     lingua ricarica la pagina. «Ogni» e «Tutti i giorni» restano voci.
+     Solo a traduttore ACCESO: LINGUA dice la lingua del telefono anche a
+     chi l'inglese non e' concesso, e la pagina li' resta italiana (un
+     Telegram in inglese leggeva «Ogni Mon and Fri») */
+  const d = traduttoreArmato ? T_DATE[LINGUA] : null;
   const nomi = g.map(x => { const i = BRUM_GIORNI.indexOf(x);
     return '<span>' + (lungo ? (d ? d.giorni : T_GIORNI)[i] : (d ? d.gcorti[i] : x)) + '</span>'; });
-  const e = ({en: 'and', es: 'y'})[LINGUA] || 'e';
+  const e = (d && ({en: 'and', es: 'y'})[LINGUA]) || 'e';
   return '<span>Ogni</span> ' + (nomi.length === 1 ? nomi[0]
     : nomi.slice(0, -1).join(', ') + ' <span>' + e + '</span> ' + nomi[nomi.length - 1]);
 }

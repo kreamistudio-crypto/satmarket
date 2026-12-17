@@ -189777,7 +189777,7 @@ def prove_brum_mappa_utile():
             + _fn_js(mini, "function giorniAbitualeBrum(giorni, lungo){")
             + _fn_js(mini, "function quandoPassaBrum(s){")
             + _fn_js(mini, "function vistaStradeBrum(strade, W, H){"))
-    banco = "let LINGUA = 'it';\n" + pure + r"""
+    banco = "let LINGUA = 'it', traduttoreArmato = false;\n" + pure + r"""
 const v = (nome, giorno, x, y) => ({nome, giorno, x, y});
 const viaggio = {tipo: 'viaggio', giorni: '', punti: [
   v('Torino (TO)', '2026-12-22', 100, 300), v('Milano (MI)', '2026-12-22', 200, 290),
@@ -189794,9 +189794,11 @@ out.passa = quandoPassaBrum(viaggio).map(g => [g.giorno.getDate(), g.citta]);
 out.abituale = [giorniAbitualeBrum(['ven', 'lun'], false), giorniAbitualeBrum(['mer'], true),
   giorniAbitualeBrum(['lun', 'mer', 'ven'], false), giorniAbitualeBrum([], false),
   giorniAbitualeBrum(BRUM_GIORNI, true)];
-LINGUA = 'en'; out.en = [giorniAbitualeBrum(['ven', 'lun'], false), giorniAbitualeBrum(['lun', 'ven'], true)];
+LINGUA = 'en'; out.spento = giorniAbitualeBrum(['ven', 'lun'], false);
+traduttoreArmato = true;
+out.en = [giorniAbitualeBrum(['ven', 'lun'], false), giorniAbitualeBrum(['lun', 'ven'], true)];
 LINGUA = 'es'; out.es = giorniAbitualeBrum(['mar', 'sab'], false);
-LINGUA = 'it';
+LINGUA = 'it'; traduttoreArmato = false;
 const W = 360, H = 300, vi = vistaStradeBrum([viaggio], W, H);
 const dentro = viaggio.punti.every(p => p.x > vi.x && p.x < vi.x + vi.w && p.y > vi.y && p.y < vi.y + vi.h);
 out.vista = [dentro, Math.abs(vi.w / vi.h - W / H) < 1e-9, vi.w < vistaInteraMappaP2P(W, H).w];
@@ -189826,6 +189828,9 @@ console.log(JSON.stringify(out));
                "<span>Ogni</span> <span>mercoledì</span>",
                "<span>Ogni</span> <span>lun</span>, <span>mer</span> <span>e</span> <span>ven</span>",
                "<span>Tutti i giorni</span>", "<span>Tutti i giorni</span>"], r.get("abituale"))
+        prova("...col telefono in inglese ma l'inglese non concesso (traduttore "
+              "spento) la pagina resta italiana, giorni compresi",
+              "<span>Ogni</span> <span>lun</span> <span>e</span> <span>ven</span>", r.get("spento"))
         prova("...in inglese e in spagnolo i giorni e la «e» li scrive gia' la pagina",
               [["<span>Ogni</span> <span>Mon</span> <span>and</span> <span>Fri</span>",
                 "<span>Ogni</span> <span>Monday</span> <span>and</span> <span>Friday</span>"],
