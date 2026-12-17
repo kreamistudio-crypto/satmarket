@@ -239707,7 +239707,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     prova("i due passi approvati, e «Annulla il pagamento» solo con l'annullo "
           "chiesto da chi vende, che manda il `cancel` senza la pagina dello "
           "scambio", True,
-          "'1. Manda ' + String(o.euro) + ' € con i dati qui sotto'"
+          "'1. Manda ' + (typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro)) + ' € con i dati qui sotto'"
           in _fn_js(mini, "function viaEuroPasso1(o, nome){")
           and "2. Poi torna qui e tocca «Ho inviato gli euro»: se non lo tocchi in "
           "tempo, l\\'acquisto salta e rischi di perdere gli euro che hai mandato." in pas
@@ -240457,7 +240457,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
     prog = prog.replace("@@PREMIO_MAX@@", str(amb["SBARATTO_SCONTO_PREMIO_MAX"]))
     # lo sconto PIENO di prima (6 dic 2026: il blocco «SOLO IL MINIMO» tolto)
     blocco_minimo = ("      if (scontoSats > 0) {\n"
-                     "        const euroDi = c => Math.ceil(lordoDi(c) * perSat * ricarico / quota);")
+                     "        const euroDi = c => tondo(lordoDi(c) * perSat * ricarico / quota);")
     prog_pieno = (prog.replace(blocco_minimo, "      if (false) {\n        const euroDi = c => 0;")
                   if blocco_minimo in prog else None)
     tutto = _node_banco(prog)
@@ -243443,9 +243443,26 @@ def prove_salvadanaio():
     b.ordine(10, deposito=20_000)
     b.come(COMP, amb["salvadanaio_inviato"], 10, "", "")
     n_admin = len(b.admin)
+    # (17 dic 2026, voce 17, idea di Alan) le prime due volte si chiede a
+    # chi compra di controllare, e chi vende tiene i suoi due tasti
+    def _al_compratore():
+        return sum(1 for a in b.tasti if a[0] == COMP and "🔎 Chi vende dice" in a[1])
+    n_comp = _al_compratore()
+    tasti_dopo = []
+    for _ in range(2):
+        b.tocco(VEND, "no:4")
+        ult = b.bot[-1][1] if b.bot else {}
+        tasti_dopo.append([[t["callback_data"] for t in r]
+                           for r in (ult.get("reply_markup") or {}).get("inline_keyboard", [])])
+    prova("«Non li vedo» la 1ª e la 2ª volta: niente moderatori, chi compra "
+          "riceve «controlla», chi vende tiene i due tasti",
+          ["inviato", 0, 2, 2], [b.imp(4)["stato"], len(b.admin) - n_admin,
+                                 _al_compratore() - n_comp,
+                                 sum(1 for t in tasti_dopo if ["sd:no:4"] in t)])
     b.tocco(VEND, "no:4")
-    prova("«Non li vedo» di chi vende: disputa, e lo sanno i moderatori",
-          ["disputa", 1], [b.imp(4)["stato"], len(b.admin) - n_admin])
+    prova("«Non li vedo» la 3ª volta: disputa, e lo sanno i moderatori",
+          ["disputa", 1, 3], [b.imp(4)["stato"], len(b.admin) - n_admin,
+                              b.imp(4)["non_visti"]])
     # (17 dic 2026, prove dal vivo voce 16) il messaggio del bot tiene il
     # solo «Ho ricevuto»: chi vende puo' ancora dire che sono arrivati
     ult = b.bot[-1][1] if b.bot else {}
@@ -244175,6 +244192,17 @@ console.log(JSON.stringify(r));
               "(tre cifre per tre premi)",
               [b.amb["salvadanaio_euro"](s, 0.02, p, 100_000.0)
                for s in (21_000, 100_000, 123_456) for p in (0, 2, -3)], out.get("euro"))
+        # (17 dic 2026, cure gruppo 4, voci 3 e 15) coi centesimi: il telefono
+        # e il server arrotondano al centesimo allo STESSO modo
+        cent_js = (_fn_js(mini, "function viaEuroCentesimi(o, fiat){")
+                   + _fn_js(mini, "function viaEuroAlCentesimo(x){"))
+        out_c = _node_banco(testa + pezzi + cent_js + prove_js) or {}
+        attesi_c = [b.amb["salvadanaio_euro"](s, 0.02, p, 100_000.0, cent=True)
+                    for s in (21_000, 100_000, 123_456) for p in (0, 2, -3)]
+        prova("...e coi centesimi del salvadanaio (gruppo 4): stesse cifre al "
+              "centesimo sul telefono e sul server, e qualcuna non intera",
+              [attesi_c, True], [out_c.get("euro"),
+                                 any(not float(x).is_integer() for x in attesi_c)])
         prova("la riga finta dell'ordine: lo stato del server diventa quello che la "
               "pagina di chi paga in euro sa gia' leggere",
               ["attivo", "euro_inviati", "euro_inviati", "euro_inviati", "concluso", "annullato"],
@@ -245569,7 +245597,7 @@ def prove_cure_sbaratto_gruppo3():
     con.executemany("INSERT INTO salvadanaio_ritiri VALUES(?,?)", [(1, "uscito"), (2, "fallito")])
     con.execute("INSERT INTO woo_pagamenti VALUES(5, 'garanzia', 4)")
     amb = {"sqlite3": _sq, "SALVADANAIO_MOVIMENTI_N": 30}
-    for f in ("_campo_riga", "salvadanaio_vendita_com_e", "salvadanaio_ritiro_com_e",
+    for f in ("_campo_riga", "salvadanaio_cifra", "salvadanaio_vendita_com_e", "salvadanaio_ritiro_com_e",
               "_salvadanaio_movimento_detto", "salvadanaio_movimenti_di"):
         exec(pezzo(f), amb)
     mv = amb["salvadanaio_movimenti_di"](con, 1)
@@ -245604,7 +245632,7 @@ def prove_cure_sbaratto_gruppo3():
           + _fn_js(mini, "function sdBloccatiHTML(bloccati){")
           + _riga_js(mini, "const SD_MOV_VUOTO")
           + pezzo_js(mini, "const SD_MOV_COSA", ";\n") + ";\n"
-          + _fn_js(mini, "function sdQuandoMov(ts){")
+          + _fn_js(mini, "function sdQuandoMov(ts){") + _fn_js(mini, "function viaEuroEuroDetti(x){")
           + _fn_js(mini, "function sdSoldiMov(m){")
           + _fn_js(mini, "function sdMovimentoHTML(m){")
           + "let sdMovAperto = false;\n"
@@ -245649,7 +245677,7 @@ console.log(JSON.stringify([
           [0, 2], [mini.count("'<div class=\"sd-testo\">🔒 Bloccati per acquisti in corso: '"),
                    mini.count("+ sdBloccatiHTML(bloccati)")])
     prova("...il passo «Manda…» (euro e crypto) porta il tempo, e l'orologio dell'ordine lo fa battere",
-          [2, True], [mini.count("+ viaEuroTempoHTML(p) + "),
+          [2, True], [mini.count("+ (typeof viaEuroTempoHTML === 'function' ? viaEuroTempoHTML(p) : '') + "),
                       "viaEuroBattitoTempo(box);" in pezzo_js(mini, "function avviaOrologioOrdine(o){", "\n}\n")])
     # --- voce 23: le conferme al centro ----------------------------------
     prova("voce 23: versamento, ritiro, «Li ho ricevuti», «Non li vedo», ritiro on-chain e "
@@ -245659,6 +245687,168 @@ console.log(JSON.stringify([
            mini.count("toast('✅ Fatto');\n      } catch(e) { toast((e && e.message) || 'errore', 6000); }\n      await caricaSalvadanaio();"),
            mini.count("toast('🛟 Ci pensano i moderatori')"), mini.count("toast('✅ Firmato: i sats sono partiti', 6000)"),
            mini.count("await sdSpunta(") >= 5, "spuntaAttesaP2P('Ritirati ' + fmt(d.sats) + ' sats'" in mini])
+
+
+def prove_cure_sbaratto_gruppo4():
+    """LE CURE DEL GRUPPO 4 (17 dic 2026, le decisioni delle prove dal vivo di
+    $₿aratto; Andrea alle 19:14: «Tutto ciò che hai consigliato va bene»).
+    I centesimi al salvadanaio (voci 3 e 15), «Non li vedo» tre volte prima
+    dei moderatori (voce 17, idea di Alan), il minimo di 10 € sui token su
+    Ethereum (voce 35), e il moderatore che e' parte dell'acquisto non
+    decide (appunto della prova 17)."""
+    print("\n[le cure del gruppo 4 di $₿aratto, 17 dic]")
+    import math as _m
+    import sqlite3 as _sq
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    srv = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
+    # --- voci 3 e 15: i centesimi ----------------------------------------
+    amb = {"math": _m, "SALVADANAIO_MARGINE": 0.005}
+    for f in ("salvadanaio_cifra_valida", "salvadanaio_cifra", "salvadanaio_euro_detti",
+              "salvadanaio_euro"):
+        exec(pezzo(f), amb)
+    va = amb["salvadanaio_cifra_valida"]
+    prova("voci 3/15: una cifra buona e' un numero > 0 con al piu' due decimali "
+          "(niente bool, testo, infinito)",
+          [True, True, True, False, False, False, False, False, False],
+          [va(3), va(2.14), va(10.5), va(2.145), va(True), va("3"), va(0), va(-1),
+           va(float("inf"))])
+    ci, dd = amb["salvadanaio_cifra"], amb["salvadanaio_euro_detti"]
+    prova("...la cifra resta intera quando lo e', sennò due decimali; nei messaggi la virgola",
+          [3, int, 2.14, "3", "2,14", "2,10"],
+          [ci(3.0), type(ci(3.0)), ci(2.14), dd(3), dd(2.14), dd(2.1)])
+    eu = amb["salvadanaio_euro"]
+    # un oggetto da 2 € circa (4.800 sats a 43.000 €/BTC), premio 0
+    intero, cent = eu(4800, 0.006, 0, 43_000.0), eu(4800, 0.006, 0, 43_000.0, cent=True)
+    prova("...su un oggetto da ~2 € l'euro intero chiedeva 3 €, il centesimo ~2 € "
+          "(mai meno del conto vero)",
+          [3, True, True], [intero, cent < 2.15, cent >= 4800 * 43_000 / 1e8])
+    rotto = pezzo("salvadanaio_euro").replace("if cent:", "if False:", 1)
+    amb_r = dict(amb)
+    exec(rotto, amb_r)
+    prova("controprova: senza il ramo dei centesimi torna l'euro intero", 3,
+          amb_r["salvadanaio_euro"](4800, 0.006, 0, 43_000.0, cent=True))
+    prova("...il server: il premio accettato e il conto del salvadanaio vanno al centesimo; "
+          "l'acquisto LN e on-chain accettano la cifra coi centesimi",
+          [True, True, True],
+          ["cent=True" in pezzo("salvadanaio_premio_accettato"),
+           "salvadanaio_cifra_valida(euro)" in pezzo("salvadanaio_premio_accettato"),
+           "not salvadanaio_cifra_valida(euro)" in pezzo("salvadanaio_oc_prepara")])
+    prova("...il telefono: centesimi solo per le righe del salvadanaio (non per le crypto "
+          "del P2P), e la cassa usa lo stesso arrotondamento per prezzo, sconto e coperto",
+          [True, 4],
+          ["viaEuroCentesimi(o, fiat)) ? viaEuroAlCentesimo : Math.ceil;" in mini,
+           _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, "
+                        "metodiOk, minutiDi, sconto, prioritaDi){").count("tondo(")])
+    js = (_fn_js(mini, "function viaEuroAlCentesimo(x){") + _fn_js(mini, "function viaEuroEuroDetti(x){")
+          + "const viaEuroMonetaCoin = f => f === 'ETH' ? {cod: 'ETH'} : null;\n"
+          + _fn_js(mini, "function viaEuroCentesimi(o, fiat){")
+          + _riga_js(mini, "const VIA_EURO_MIN_ETHEREUM") + _riga_js(mini, "const VIA_EURO_TOKEN_ETHEREUM")
+          + _fn_js(mini, "function viaEuroMinimoRete(m){")
+          + "console.log(JSON.stringify([viaEuroAlCentesimo(2.1301), viaEuroAlCentesimo(2.14), "
+            "viaEuroAlCentesimo(0.1 + 0.2), viaEuroEuroDetti(3), viaEuroEuroDetti(2.1), "
+            "viaEuroCentesimi({salvadanaio: true}, 'EUR'), viaEuroCentesimi({salvadanaio: true}, 'ETH'), "
+            "viaEuroCentesimi({}, 'EUR'), viaEuroMinimoRete('USDT (Ethereum)'), "
+            "viaEuroMinimoRete('USDT (Tron)'), viaEuroMinimoRete('Satispay')]));\n")
+    out = _node_banco(js)
+    if out is None:
+        salta("i centesimi nel telefono", "node non c'e'")
+    else:
+        prova("...in node: all'insu' al centesimo (2,1301 → 2,14; 2,14 resta), la virgola, "
+              "centesimi solo al salvadanaio non crypto, il minimo solo su Ethereum",
+              [2.14, 2.14, 0.3, "3", "2,10", True, False, False, 10, 0, 0], out)
+        # i gemelli: stesso arrotondamento sul server
+        prova("...e il server arrotonda allo stesso modo", [2.14, 2.14, 0.3],
+              [ci(_m.ceil(x * 100 - 1e-6) / 100) for x in (2.1301, 2.14, 0.1 + 0.2)])
+    # --- voce 35: il minimo su Ethereum -----------------------------------
+    amb35 = {"SALVADANAIO_MIN_ETHEREUM": 10,
+             "SALVADANAIO_TOKEN_ETHEREUM": ("USDT (Ethereum)", "USDC (Ethereum)", "USDe (Ethereum)")}
+    _n = next(n for n in ast.parse(srv).body if isinstance(n, ast.FunctionDef)
+              and n.name == "salvadanaio_sotto_minimo_rete")
+    exec(ast.get_source_segment(srv, _n), amb35)
+    sm = amb35["salvadanaio_sotto_minimo_rete"]
+    prova("voce 35: un token su Ethereum sotto 10 € non si compra dal salvadanaio; "
+          "altre reti e altri metodi si'",
+          [True, False, False, False, False],
+          [sm("USDT (Ethereum)", 3), sm("USDT (Ethereum)", 10), sm("USDT (Tron)", 3),
+           sm("Satispay", 2), sm("USDT (Ethereum)", "x")])
+    amb35["SALVADANAIO_MIN_ETHEREUM"] = 0
+    prova("controprova: col minimo a 0 passerebbe anche 3 €", False, sm("USDT (Ethereum)", 3))
+    prova("...l'acquisto LN e quello on-chain lo fermano col 409 e il suo testo, e la "
+          "cassa nasconde il metodo sotto il minimo",
+          [2, True],
+          [srv.count("    if globals().get(\"salvadanaio_sotto_minimo_rete\", lambda m, e: False)"
+                     "(metodo, euro):\n        raise HTTPException(409, SALVADANAIO_SOTTO_ETHEREUM)"),
+           "metodi.filter(m => !(euro < viaEuroMinimoRete(m)))" in mini
+           and "metodi: metodiQui" in mini])
+    # --- voce 17: «Non li vedo» tre volte ---------------------------------
+    amb17 = {"SALVADANAIO_NON_VISTI_MAX": 3}
+    exec(pezzo("salvadanaio_non_visti_esito"), amb17)
+    es = amb17["salvadanaio_non_visti_esito"]
+    prova("voce 17: la 1ª e la 2ª volta si chiede a chi compra, la 3ª decidono i moderatori",
+          ["chiesto", "chiesto", "disputa", "disputa"], [es(1), es(2), es(3), es(4)])
+    amb17["SALVADANAIO_NON_VISTI_MAX"] = 1
+    prova("controprova: con 1 si torna ai moderatori subito", "disputa", es(1))
+    amb17t = {"salvadanaio_soldi": lambda e, f: f"{e} {f}",
+              "salvadanaio_coin_di": lambda f: "ETH" if f == "ETH" else ""}
+    exec(pezzo("salvadanaio_testo_non_visti"), amb17t)
+    te = amb17t["salvadanaio_testo_non_visti"]
+    prova("...il testo a chi compra: in euro i dati e la causale, in USDT/crypto il wallet "
+          "e la rete; mai una cifra sbagliata",
+          [True, True, True, True],
+          ["ai dati giusti, con la causale" in te(3, "Satispay", "EUR"),
+           "nel wallet giusto, sulla rete giusta" in te(3, "USDT (Tron)", "USDT"),
+           "nel wallet giusto" in te("0,01", "ETH", "ETH"), "i 3 EUR non gli" in te(3, "x", "EUR")])
+    nv = pezzo("_salvadanaio_non_visti")
+    prova("...il conto sta nel database, cresce solo per chi vende e solo su un acquisto "
+          "'inviato'; alla 3ª la disputa LN o on-chain",
+          [True, True, True],
+          ["WHERE id=? AND venditore_tg=? AND stato='inviato'" in nv,
+           "non_visti=COALESCE(non_visti,0)+1" in nv,
+           "_salvadanaio_oc_disputa(int(imp_id), perche) if oc" in nv])
+    prova("...la colonna nasce da sola (LN e on-chain)", True,
+          "non_visti" in pezzo("_colonna_txid_usdt"))
+    prova("...tasto del bot e riquadro dell'app (LN e on-chain) passano dallo stesso conto",
+          4, srv.count("_salvadanaio_non_visti(imp_id, chi") + srv.count("_salvadanaio_non_visti(imp_id, int(user")
+          + srv.count("_salvadanaio_non_visti(int(imp_id), int(user"))
+    sna = _fn_js(mini, "async function sdNonArrivati(id, btn, oc, cassa){")
+    prova("...l'app lo dice prima («Sì, chiedi a chi compra») e dopo legge l'esito; "
+          "la cassa dei negozi resta ai moderatori",
+          [True, True, True],
+          ["'Sì, chiedi a chi compra'" in sna, "d.esito === 'chiesto'" in sna,
+           "cassa ? 'Sì, avvisa i moderatori'" in sna])
+    # --- appunto prova 17: il moderatore che e' parte non decide ---------
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    con.execute("CREATE TABLE salvadanaio_impegni(id INTEGER PRIMARY KEY, venditore_tg INTEGER, "
+                "compratore_tg INTEGER, ordine_id INTEGER)")
+    con.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER)")
+    con.execute("CREATE TABLE salvadanaio_oc_impegni(id INTEGER PRIMARY KEY, venditore_tg INTEGER, "
+                "compratore_tg INTEGER, oc_ordine INTEGER)")
+    con.execute("CREATE TABLE onchain_ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER)")
+    con.execute("INSERT INTO salvadanaio_impegni VALUES(1, 10, 20, 361)")
+    con.execute("INSERT INTO ordini VALUES(361, 30)")
+    con.execute("INSERT INTO salvadanaio_oc_impegni VALUES(5, 11, 21, 7)")
+    con.execute("INSERT INTO onchain_ordini VALUES(7, 31)")
+    ambp = {"sqlite3": _sq}
+    exec(pezzo("salvadanaio_parti_di"), ambp)
+    pd = ambp["salvadanaio_parti_di"]
+    prova("appunto prova 17: parti dell'acquisto = chi vende i sats, chi compra e chi "
+          "vende l'oggetto (LN e on-chain); un impegno che non c'e' = nessuno",
+          [{10, 20, 30}, {11, 21, 31}, set()], [pd(con, 1), pd(con, 5, True), pd(con, 99)])
+    con.close()
+    cb = pezzo("callback_salvadanaio")
+    cbo = pezzo("callback_salvadanaio_oc")
+    prova("...nel bot «paga»/«libera» di un moderatore che e' parte non decidono "
+          "(LN e on-chain), e lui lo sa in privato",
+          [True, True, True],
+          ['if azione in ("paga", "libera") and salvadanaio_moderatore_di_parte(imp_id, chi):' in cb,
+           'if azione in ("paga", "libera") and salvadanaio_moderatore_di_parte(imp_id, chi, oc=True):' in cbo,
+           cb.index("salvadanaio_moderatore_di_parte") < cb.index('if azione == "paga":')])
+    wc = pezzo("callback_woo_cassa")
+    prova("...e nella cassa dei negozi: chi vende o il negozio non decidono la loro lite",
+          [True, True],
+          ['parte = (azione in ("paga", "libera", "rilascia")' in wc,
+           "chi in (int(p[\"venditore_tg\"]), int(p[\"negozio_tg\"])))" in wc])
 
 
 def prove_cure_sbaratto_gruppo2():
@@ -246254,7 +246444,8 @@ console.log(JSON.stringify(out));
           "SALVADANAIO_DALL_ORDINE": False, "SALVADANAIO_METODI_USDT": ("USDT (Tron)",),
           "SALVADANAIO_METODI_CHF": ("TWINT",),
           "SBARATTO_VALUTE": ("EUR", "CHF", "USDT"), "VIA_EURO_USDT": True}
-    for nome in ("salvadanaio_euro", "salvadanaio_fasce_premio", "salvadanaio_soglia_sopra",
+    for nome in ("salvadanaio_cifra_valida", "salvadanaio_cifra",
+                 "salvadanaio_euro", "salvadanaio_fasce_premio", "salvadanaio_soglia_sopra",
                  "salvadanaio_premio_di", "salvadanaio_premio_accettato", "salvadanaio_fiat",
                  "salvadanaio_cambio_di", "salvadanaio_soglia_in", "salvadanaio_premio",
                  "sbaratto_valute"):
@@ -248660,8 +248851,8 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           (b3.come(COMP, a3["salvadanaio_oc_acquisti"], "", "")["acquisti"] or [{}])[0].get("recapito"))
     # le controprove: il codice rotto deve far diventare rosso
     rotto = blocco.replace(
-        "        if metodo not in c[\"pronti\"] or isinstance(euro, bool) or not isinstance(euro, int):",
-        "        if isinstance(euro, bool) or not isinstance(euro, int):", 1)
+        "        if metodo not in c[\"pronti\"] or not salvadanaio_cifra_valida(euro):",
+        "        if not salvadanaio_cifra_valida(euro):", 1)
     if rotto == blocco:
         prova("controprova del metodo senza dati: il pezzo da rompere c'e'", True, False)
     else:
@@ -265589,7 +265780,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -271464,6 +271655,7 @@ def main():
               prove_cure_sbaratto_17dic,
               prove_cure_sbaratto_gruppo2,
               prove_cure_sbaratto_gruppo3,
+              prove_cure_sbaratto_gruppo4,
               prove_nodo_pubblico,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])

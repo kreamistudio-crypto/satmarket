@@ -41,3 +41,4 @@ NUMERI DI OGGI (valgono più del libro, se i due non coincidono):
 FRASI GIA' PROPOSTE, DA NON RIPETERE:
 # Un elenco di colonne SQL che il lettore prende per frase.
 da_lat REAL, da_lon REAL, a_lat REAL, a_lon REAL,
+chi vende dice per la {}ª volta che {} non sono arrivati.

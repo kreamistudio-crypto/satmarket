@@ -24034,6 +24034,22 @@ CASSAFORTE_SALVADANAIO = "salvadanaio"
 # giudicato sulla rete (`p2p_onchain_giudica_recapito_usdt`) e scritto
 # nel testo che chi paga legge nel P2P (`salvadanaio_recapito_usdt`)
 SALVADANAIO_METODI_USDT = ("USDT (Tron)", "USDT (Ethereum)", "USDT (Solana)")
+# IL MINIMO SU ETHEREUM (17 dic 2026, prove dal vivo voce 35: 3 USDT su
+# Ethereum per un oggetto da 2 €, e la rete costa qualche euro): i token su
+# Ethereum si usano da questa cifra in su; sotto, le altre reti. Il telefono
+# non li sceglie (`viaEuroMinimoRete`), il server li rifiuta.
+SALVADANAIO_MIN_ETHEREUM = 10
+SALVADANAIO_TOKEN_ETHEREUM = ("USDT (Ethereum)", "USDC (Ethereum)", "USDe (Ethereum)")
+SALVADANAIO_SOTTO_ETHEREUM = ("Su Ethereum la rete costa più di questa cifra: "
+                              "scegli un'altra rete")
+
+
+def salvadanaio_sotto_minimo_rete(metodo: str, euro) -> bool:
+    """PURA: un token su Ethereum per una cifra sotto SALVADANAIO_MIN_ETHEREUM."""
+    try:
+        return metodo in SALVADANAIO_TOKEN_ETHEREUM and float(euro) < SALVADANAIO_MIN_ETHEREUM
+    except (TypeError, ValueError):
+        return False
 # LE CRYPTO DEL P2P (10 dic 2026, cantiere sbaratto-crypto; Andrea: «bisogna
 # inserire tutto quanto... suddividi a cassetto», foto approvate): chi vende
 # dal salvadanaio puo' ricevere ogni moneta del P2P, i metodi della moneta
@@ -24494,6 +24510,10 @@ def _colonna_txid_usdt(con, tabella: str) -> None:
     # euro sono arrivati, prima dell'annullo dell'ora (`salvadanaio_da_chiedere`)
     if "chiesto_il" not in gia:
         con.execute(f"ALTER TABLE {tabella} ADD COLUMN chiesto_il INTEGER DEFAULT 0")
+    # ...e (17 dic 2026, voce 17, idea di Alan) quante volte chi vende ha
+    # detto «Non li vedo» (`_salvadanaio_non_visti`)
+    if "non_visti" not in gia:
+        con.execute(f"ALTER TABLE {tabella} ADD COLUMN non_visti INTEGER DEFAULT 0")
 
 
 # QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «bisogna anche far vedere
@@ -24584,7 +24604,7 @@ def salvadanaio_parti_giuste(parti, fiat_coin=None) -> str:
         return "parti in monete diverse"
     if coin_di(parti[0]["fiat"]):
         return "in crypto l'acquisto non si divide"
-    if any(int(p["euro"]) < SALVADANAIO_PARTE_MIN for p in parti):
+    if any(float(p["euro"]) < SALVADANAIO_PARTE_MIN for p in parti):
         return "una parte sotto il minimo"
     return ""
 
@@ -24687,7 +24707,7 @@ def salvadanaio_soldi(cifra, fiat: str) -> str:
     if coin:
         return f"{str(cifra).replace('.', ',')} {coin}"
     segno = {"CHF": "CHF", "USDT": "USDT"}.get(str(fiat or "").upper(), "€")
-    return f"{int(cifra)} {segno}"
+    return f"{salvadanaio_euro_detti(cifra)} {segno}"
 
 
 def salvadanaio_parola(fiat: str) -> str:
@@ -24982,12 +25002,17 @@ def salvadanaio_commissione(sats: int, fee) -> int:
     return int(math.ceil(s * f - 1e-9))
 
 
-def salvadanaio_euro(sats: int, fee, premio, eur_btc: float) -> int:
+def salvadanaio_euro(sats: int, fee, premio, eur_btc: float, cent: bool = False):
     """PURA: gli euro (interi) che chi compra manda per un deposito di
     `sats`: lo STESSO conto del telefono (`viaEuroScelta`), cioe' quel che
     pagherebbe a uno scambio P2P con lo stesso premio — la meta' della
     commissione di chi compra, il margine sul cambio, il premio di chi
-    vende. 0 = non si sa (cambio o commissione ignoti)."""
+    vende. 0 = non si sa (cambio o commissione ignoti).
+    I CENTESIMI (17 dic 2026, prove dal vivo voci 3 e 15, Andrea: «fai tu»
+    sulla proposta): con `cent` la cifra all'insu' al centesimo, non
+    all'euro intero. L'intero e' una regola di Mostro, e il salvadanaio da
+    Mostro non passa: su un oggetto da 2 € l'euro intero costava il 40% in
+    piu', e a 10 € bastava un tick del cambio per «Il prezzo è cambiato»."""
     try:
         s, f, p, c = int(sats), float(fee), float(premio or 0), float(eur_btc)
     except (TypeError, ValueError):
@@ -24998,7 +25023,36 @@ def salvadanaio_euro(sats: int, fee, premio, eur_btc: float) -> int:
     if quota <= 0:
         return 0
     lordo = math.ceil(s / (1 - f / 2)) + 1
-    return int(math.ceil(lordo * (c / 100_000_000) * (1 + SALVADANAIO_MARGINE) / quota - 1e-9))
+    x = lordo * (c / 100_000_000) * (1 + SALVADANAIO_MARGINE) / quota
+    if cent:
+        return salvadanaio_cifra(math.ceil(x * 100 - 1e-6) / 100)
+    return int(math.ceil(x - 1e-9))
+
+
+def salvadanaio_cifra_valida(euro) -> bool:
+    """PURA: una cifra del telefono buona per il salvadanaio: un numero vero
+    (mai un booleano o un testo), sopra zero, al piu' coi centesimi."""
+    if isinstance(euro, bool) or not isinstance(euro, (int, float)):
+        return False
+    if not math.isfinite(euro) or euro <= 0:
+        return False
+    return abs(euro * 100 - round(euro * 100)) < 1e-6
+
+
+def salvadanaio_cifra(euro):
+    """PURA: la cifra come la tiene l'impegno: un intero se e' tonda (3),
+    sennò coi due centesimi (2.14)."""
+    try:
+        x = round(float(euro or 0), 2)
+    except (TypeError, ValueError):
+        return 0
+    return int(x) if x.is_integer() else x
+
+
+def salvadanaio_euro_detti(euro) -> str:
+    """PURA: «3», «2,14»: la cifra come si legge nei messaggi."""
+    x = salvadanaio_cifra(euro)
+    return str(x) if isinstance(x, int) else f"{x:.2f}".replace(".", ",")
 
 
 def salvadanaio_sats_max(saldo: int, fee) -> int:
@@ -25309,11 +25363,13 @@ def salvadanaio_premio_accettato(c, deposito: int, euro, fee, cambio: float):
     della fascia, o quello di sopra a cavallo della soglia), None se la
     cifra non sta nella misura. Lo sconto $₿aratto si conta con lo stesso
     (7 dic 2026, revisione della promozione)."""
-    if isinstance(euro, bool) or not isinstance(euro, int):
+    if not salvadanaio_cifra_valida(euro):
         return None
 
     def dentro(premio):
-        g = salvadanaio_euro(deposito, fee, premio, cambio)
+        # coi centesimi (17 dic 2026): un telefono di prima manda l'intero
+        # all'insu', che sta comunque nel +10% +1
+        g = salvadanaio_euro(deposito, fee, premio, cambio, cent=True)
         return g > 0 and g * (1 - SALVADANAIO_TOLLERANZA) <= euro <= g * 1.10 + 1
 
     premio = salvadanaio_premio_di(c, deposito, fee, cambio)
@@ -25413,7 +25469,7 @@ def _salvadanaio_movimento_detto(con, r, oc: bool):
             imp = None
         if imp is not None:
             m.update(stato=salvadanaio_vendita_com_e(imp["stato"]),
-                     euro=int(imp["euro"] or 0), fiat=imp["fiat"] or "EUR",
+                     euro=salvadanaio_cifra(imp["euro"]), fiat=imp["fiat"] or "EUR",
                      metodo=imp["metodo"] or "",
                      quanto=str(_campo_riga(imp, "quanto", "") or ""))
     elif tipo == "ritiro":
@@ -26115,6 +26171,8 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     premio_usato = salvadanaio_premio_accettato(misura, deposito, euro, fee, cambio)
     if premio_usato is None:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
+    if globals().get("salvadanaio_sotto_minimo_rete", lambda m, e: False)(metodo, euro):
+        raise HTTPException(409, SALVADANAIO_SOTTO_ETHEREUM)
     # (10 dic 2026 sera, audit M5) la cifra in moneta si controlla sugli
     # euro DEL SERVER col premio accettato, dopo il giudice degli euro:
     # le due tolleranze non si sommano piu'
@@ -26124,7 +26182,7 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     if salvadanaio_saldo(con, c["tg_id"]) < deposito + commissione:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
-            "commissione": commissione, "euro": int(euro), "metodo": metodo,
+            "commissione": commissione, "euro": salvadanaio_cifra(euro), "metodo": metodo,
             "recapito": c["recapiti"][metodo], "fiat": fiat, "quanto": quanto_moneta,
             "guadagno": salvadanaio_guadagno_vendita(deposito, commissione, euro,
                                                      fee, premio_usato, cambio)}
@@ -26199,7 +26257,7 @@ def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int,
             "guad_premio_sats, guad_risparmio_sats, quanto) "
             "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
             (int(ordine_id), int(parte), p["venditore"], int(compratore), int(p["sats"]),
-             int(p["commissione"]), int(p["euro"]), p["fiat"], p["metodo"],
+             int(p["commissione"]), salvadanaio_cifra(p["euro"]), p["fiat"], p["metodo"],
              p["recapito"], int(time.time())) + tuple(p.get("guadagno") or (0, 0))
             + (str(p.get("quanto") or ""),))
     except sqlite3.IntegrityError:
@@ -26337,7 +26395,7 @@ def salvadanaio_di_ordini(con, righe, tg_id) -> None:
         def vista(imp):
             vivo = imp["stato"] in ("attesa", "inviato", "disputa")
             return {
-                "id": int(imp["id"]), "euro": int(imp["euro"]), "fiat": imp["fiat"],
+                "id": int(imp["id"]), "euro": salvadanaio_cifra(imp["euro"]), "fiat": imp["fiat"],
                 "quanto": _campo_riga(imp, "quanto", "") or "",
                 "metodo": imp["metodo"], "stato": imp["stato"],
                 "parte": int(_campo_riga(imp, "parte", 1) or 1),
@@ -26485,6 +26543,15 @@ def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> list:
             ("Non li vedo", f"cb:sd:no:{int(imp_id)}"),
             (f"Ho ricevuto {parola}: apri e conferma",
              "fuori:" + URL_PUBBLICO + "/?sbaratto=1")]
+
+
+def _tastiera_non_visti(imp_id: int, fiat: str = "EUR", oc: bool = False) -> dict:
+    """PURA: dopo un «Non li vedo» che non va ancora ai moderatori (voce 17)
+    il messaggio tiene i due tasti, come la tastiera di `notifica`."""
+    p = "sdo" if oc else "sd"
+    return {"inline_keyboard": [
+        [{"text": f"Ho ricevuto {salvadanaio_parola(fiat)}", "callback_data": f"{p}:ok:{int(imp_id)}"}],
+        [{"text": "Non li vedo", "callback_data": f"{p}:no:{int(imp_id)}"}]]}
 
 
 def _tastiera_ricevuto_in_lite(imp_id: int, fiat: str = "EUR") -> dict:
@@ -26795,6 +26862,67 @@ async def _salvadanaio_disputa(imp_id: int, perche: str) -> bool:
     return bool(cur.rowcount)
 
 
+# «NON LI VEDO» TRE VOLTE (17 dic 2026, prove dal vivo voce 17, idea di Alan;
+# Andrea: «fai tu» sulla proposta). Prima il primo «Non li vedo» mandava
+# subito ai moderatori, e chi compra restava su «Stiamo controllando» senza
+# sapere niente. Adesso le prime due volte il bot lo dice a chi compra
+# («controlla di averli mandati ai dati giusti»), e chi vende tiene i suoi
+# due tasti; alla terza decidono i moderatori. Il giro che manda ai
+# moderatori dopo SALVADANAIO_MODERATORI_S resta: nessuno aspetta per sempre.
+SALVADANAIO_NON_VISTI_MAX = 3
+
+
+def salvadanaio_non_visti_esito(volte: int) -> str:
+    """PURA: dopo il «Non li vedo» numero `volte`: 'disputa' alla terza,
+    sennò 'chiesto' (si avvisa chi compra)."""
+    return "disputa" if int(volte or 0) >= SALVADANAIO_NON_VISTI_MAX else "chiesto"
+
+
+def salvadanaio_testo_non_visti(euro, metodo: str, fiat: str = "EUR", volte: int = 1) -> str:
+    """PURA: a chi compra, quando chi vende dice di non vedere i soldi."""
+    soldi = salvadanaio_soldi(euro, fiat)
+    coin = salvadanaio_coin_di(fiat) or str(fiat or "").upper() == "USDT"
+    dove = ("nel wallet giusto, sulla rete giusta" if coin
+            else "ai dati giusti, con la causale se c'è")
+    return (f"🔎 Chi vende dice che i {soldi} non gli sono ancora arrivati. Controlla di "
+            f"averli mandati {dove}: a volte ci vuole qualche minuto. Se li hai mandati "
+            "non devi fare niente. Se chi vende continua a non vederli, decidono i moderatori.")
+
+
+async def _salvadanaio_non_visti(imp_id: int, chi: int, oc: bool = False) -> str:
+    """«Non li vedo» di chi vende i sats: 'chiesto' (avvisato chi compra),
+    'disputa' (decidono i moderatori) o '' (non e' suo, o non e' piu'
+    'inviato')."""
+    tab = "salvadanaio_oc_impegni" if oc else "salvadanaio_impegni"
+    con = db()
+    try:
+        _colonna_txid_usdt(con, tab)
+        cur = con.execute(f"UPDATE {tab} SET non_visti=COALESCE(non_visti,0)+1 "
+                          "WHERE id=? AND venditore_tg=? AND stato='inviato'",
+                          (int(imp_id), int(chi)))
+        imp = con.execute(f"SELECT * FROM {tab} WHERE id=?", (int(imp_id),)).fetchone()
+        con.commit()
+    finally:
+        con.close()
+    if not cur.rowcount or not imp:
+        return ""
+    volte = int(_campo_riga(imp, "non_visti", 1) or 1)
+    if salvadanaio_non_visti_esito(volte) == "disputa":
+        perche = (f"chi vende dice per la {volte}ª volta che {salvadanaio_parola(imp['fiat'])} "
+                  "non sono arrivati.")
+        ok = await (_salvadanaio_oc_disputa(int(imp_id), perche) if oc
+                    else _salvadanaio_disputa(int(imp_id), perche))
+        return "disputa" if ok else ""
+    await notifica(int(imp["compratore_tg"]),
+                   salvadanaio_testo_non_visti(_sd_cifra(imp), imp["metodo"], imp["fiat"], volte))
+    return "chiesto"
+
+
+SALVADANAIO_NON_VISTI_DETTO = ("🔎 Abbiamo chiesto a chi compra di controllare. Se ancora non li "
+                               "vedi, tocca di nuovo «Non li vedo»: alla terza volta decidono "
+                               "i moderatori.")
+
+
 async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> bool:
     """L'acquisto cade: i sats tornano liberi e l'ordine 'creato' diventa
     la lapide 'annullato' (se intanto e' stato pagato da altri, resta)."""
@@ -26819,6 +26947,48 @@ async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> b
                               salvadanaio_frase_valuta(_testo_via_euro("annullato", ""),
                                                        imp["fiat"]))
     return True
+
+
+# IL MODERATORE CHE E' PARTE NON DECIDE (17 dic 2026, appunto delle prove
+# dal vivo: Andrea, moderatore e insieme chi vendeva i sats, ha deciso il
+# suo acquisto #361). Chi compra che si da' «paga» prende i sats senza
+# aver mandato gli euro; chi vende i sats che si da' «annulla» se li
+# riprende dopo averli ricevuti. Su un acquisto di cui e' parte (chi vende
+# i sats, chi compra, chi vende l'oggetto) decide un ALTRO moderatore.
+SALVADANAIO_MOD_PARTE = ("Sei parte di questo acquisto: deve decidere un altro "
+                         "moderatore.")
+
+
+def salvadanaio_parti_di(con, imp_id: int, oc: bool = False) -> set:
+    """Chi e' parte di un acquisto dal salvadanaio: chi vende i sats, chi
+    compra e chi vende l'oggetto. Vuoto se l'impegno non c'e'."""
+    tab, col, ordini = (("salvadanaio_oc_impegni", "oc_ordine", "onchain_ordini") if oc
+                        else ("salvadanaio_impegni", "ordine_id", "ordini"))
+    try:
+        r = con.execute(f"SELECT venditore_tg, compratore_tg, {col} AS ordine FROM {tab} "
+                        "WHERE id=?", (int(imp_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return set()
+    if not r:
+        return set()
+    parti = {int(r["venditore_tg"] or 0), int(r["compratore_tg"] or 0)}
+    try:
+        o = con.execute(f"SELECT venditore_id FROM {ordini} WHERE id=?",
+                        (int(r["ordine"] or 0),)).fetchone()
+        if o:
+            parti.add(int(o["venditore_id"] or 0))
+    except sqlite3.OperationalError:
+        pass
+    parti.discard(0)
+    return parti
+
+
+def salvadanaio_moderatore_di_parte(imp_id: int, chi: int, oc: bool = False) -> bool:
+    con = db()
+    try:
+        return int(chi) in salvadanaio_parti_di(con, imp_id, oc)
+    finally:
+        con.close()
 
 
 async def callback_salvadanaio(cb: dict, dati: str):
@@ -26850,16 +27020,25 @@ async def callback_salvadanaio(cb: dict, dati: str):
         imp = con.execute("SELECT venditore_tg, fiat FROM salvadanaio_impegni WHERE id=?",
                           (imp_id,)).fetchone()
         con.close()
-        if imp and int(imp["venditore_tg"]) == chi and await _salvadanaio_disputa(
-                imp_id, "chi vende i sats dice che gli euro non sono arrivati."):
+        esito = (await _salvadanaio_non_visti(imp_id, chi)
+                 if imp and int(imp["venditore_tg"]) == chi else "")
+        if esito == "disputa":
             # (17 dic 2026, prove dal vivo voce 16) il tasto «Ho ricevuto»
             # RESTA: se gli euro arrivano dopo, chi vende lo dice da qui
             # (il server accetta la conferma anche in 'disputa')
             await scrivi("🛟 Va bene: ci pensano i moderatori. I tuoi sats restano "
                          "fermi finché non decidono.",
                          _tastiera_ricevuto_in_lite(imp_id, imp["fiat"]))
+        elif esito == "chiesto":
+            # (voce 17) i due tasti restano: «Non li vedo» si ritocca
+            await scrivi(SALVADANAIO_NON_VISTI_DETTO, _tastiera_non_visti(imp_id, imp["fiat"]))
         return
     if not e_admin(chi):
+        return
+    if azione in ("paga", "libera") and salvadanaio_moderatore_di_parte(imp_id, chi):
+        # il tocco ha gia' avuto risposta (`gestisci_callback`): la frase
+        # arriva in privato, e i tasti restano per gli altri moderatori
+        await bot_api("sendMessage", {"chat_id": chi, "text": SALVADANAIO_MOD_PARTE})
         return
     if azione == "paga":
         if _salvadanaio_conferma(imp_id, chi, admin=True):
@@ -26889,7 +27068,8 @@ async def salvadanaio_ricevuto(imp_id: int, x_tg_init_data: str = Header(""),
 @app.post("/api/salvadanaio/non-arrivati/{imp_id}")
 async def salvadanaio_non_arrivati(imp_id: int, x_tg_init_data: str = Header(""),
                                    barattolo_sessione: str = Cookie("")):
-    """«Non li vedo» dal riquadro 🐷: decidono i moderatori."""
+    """«Non li vedo» dal riquadro 🐷: le prime due volte si chiede a chi
+    compra di controllare, alla terza decidono i moderatori (voce 17)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     imp = con.execute("SELECT venditore_tg FROM salvadanaio_impegni WHERE id=?",
@@ -26897,9 +27077,9 @@ async def salvadanaio_non_arrivati(imp_id: int, x_tg_init_data: str = Header("")
     con.close()
     if not imp or int(imp["venditore_tg"]) != int(user["id"]):
         raise HTTPException(404, "Non trovato")
-    await _salvadanaio_disputa(imp_id, "chi vende i sats dice che gli euro non "
-                                       "sono arrivati.")
-    return {"ok": True}
+    # (17 dic 2026, voce 17) le prime due volte si chiede a chi compra
+    esito = await _salvadanaio_non_visti(imp_id, int(user["id"]))
+    return {"ok": True, "esito": esito}
 
 
 def _salvadanaio_rendi_ritiro(con, r, adesso: int) -> bool:
@@ -173568,7 +173748,7 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
     else:
         # dal cassetto: un metodo coi suoi dati, il premio del conto
-        if metodo not in c["pronti"] or isinstance(euro, bool) or not isinstance(euro, int):
+        if metodo not in c["pronti"] or not salvadanaio_cifra_valida(euro):
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
         o = {"premio": float(c["premio"] or 0), "recapito": ""}
     cambio = float(cambi(salvadanaio_cambio_di(fiat)) or 0)
@@ -173591,6 +173771,8 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         buona = premio_usato is not None
     if not buona:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
+    if globals().get("salvadanaio_sotto_minimo_rete", lambda m, e: False)(metodo, euro):
+        raise HTTPException(409, SALVADANAIO_SOTTO_ETHEREUM)
     # (10 dic 2026 sera, audit M5) la cifra in moneta sugli euro DEL SERVER
     # col premio accettato, mai su quelli del telefono
     euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio)
@@ -173600,7 +173782,7 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     recapito = c["recapiti"].get(metodo, "").strip() or o["recapito"]
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
-            "commissione": commissione, "rete": int(rete), "euro": int(euro),
+            "commissione": commissione, "rete": int(rete), "euro": salvadanaio_cifra(euro),
             "metodo": metodo, "recapito": recapito, "fiat": fiat, "quanto": quanto_moneta,
             "guadagno": salvadanaio_guadagno_vendita(deposito, commissione, euro,
                                                      fee, premio_usato, cambio)}
@@ -173624,7 +173806,7 @@ def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int,
             "guad_premio_sats, guad_risparmio_sats, quanto) "
             "VALUES(?,?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
             (int(oc_ordine), int(parte), p["venditore"], int(compratore), int(p["sats"]),
-             int(p["commissione"]), int(p["rete"]), int(p["euro"]), p["fiat"],
+             int(p["commissione"]), int(p["rete"]), salvadanaio_cifra(p["euro"]), p["fiat"],
              p["metodo"], p["recapito"], int(time.time()))
             + tuple(p.get("guadagno") or (0, 0)) + (str(p.get("quanto") or ""),))
     except sqlite3.IntegrityError:
@@ -174369,7 +174551,8 @@ async def salvadanaio_oc_ricevuto(imp_id: int, x_tg_init_data: str = Header(""),
 @app.post("/api/salvadanaio/onchain/non-arrivati/{imp_id}")
 async def salvadanaio_oc_non_arrivati(imp_id: int, x_tg_init_data: str = Header(""),
                                       barattolo_sessione: str = Cookie("")):
-    """«Non li vedo» dal riquadro 🐷: decidono i moderatori."""
+    """«Non li vedo» dal riquadro 🐷: le prime due volte si chiede a chi
+    compra di controllare, alla terza decidono i moderatori (voce 17)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     imp = con.execute("SELECT venditore_tg FROM salvadanaio_oc_impegni WHERE id=?",
@@ -174377,9 +174560,8 @@ async def salvadanaio_oc_non_arrivati(imp_id: int, x_tg_init_data: str = Header(
     con.close()
     if not imp or int(imp["venditore_tg"]) != int(user["id"]):
         raise HTTPException(404, "Non trovato")
-    await _salvadanaio_oc_disputa(int(imp_id), "chi vende i bitcoin dice che gli "
-                                               "euro non sono arrivati.")
-    return {"ok": True}
+    esito = await _salvadanaio_non_visti(int(imp_id), int(user["id"]), oc=True)
+    return {"ok": True, "esito": esito}
 
 
 async def callback_salvadanaio_oc(cb: dict, dati: str):
@@ -174392,11 +174574,13 @@ async def callback_salvadanaio_oc(cb: dict, dati: str):
     msg = cb.get("message") or {}
     chat = (msg.get("chat") or {}).get("id")
 
-    async def scrivi(testo):
+    async def scrivi(testo, tastiera=None):
         if chat:
-            await bot_api("editMessageText", {
-                "chat_id": chat, "message_id": msg.get("message_id"),
-                "text": testo, "parse_mode": "HTML"})
+            corpo = {"chat_id": chat, "message_id": msg.get("message_id"),
+                     "text": testo, "parse_mode": "HTML"}
+            if tastiera:
+                corpo["reply_markup"] = tastiera
+            await bot_api("editMessageText", corpo)
 
     if azione == "ok":
         # (10 dic 2026, 2 di 3) i tasti di prima: il bot non firma, la
@@ -174406,15 +174590,25 @@ async def callback_salvadanaio_oc(cb: dict, dati: str):
         return
     if azione == "no":
         con = db()
-        imp = con.execute("SELECT venditore_tg FROM salvadanaio_oc_impegni WHERE id=?",
+        imp = con.execute("SELECT venditore_tg, fiat FROM salvadanaio_oc_impegni WHERE id=?",
                           (imp_id,)).fetchone()
         con.close()
-        if imp and int(imp["venditore_tg"]) == chi and await _salvadanaio_oc_disputa(
-                imp_id, "chi vende i bitcoin dice che gli euro non sono arrivati."):
+        esito = (await _salvadanaio_non_visti(imp_id, chi, oc=True)
+                 if imp and int(imp["venditore_tg"]) == chi else "")
+        if esito == "disputa":
             await scrivi("🛟 Va bene: ci pensano i moderatori. I tuoi sats restano "
                          "fermi finché non decidono.")
+        elif esito == "chiesto":
+            # (voce 17) i due tasti restano: «Non li vedo» si ritocca
+            await scrivi(SALVADANAIO_NON_VISTI_DETTO,
+                         _tastiera_non_visti(imp_id, imp["fiat"], oc=True))
         return
     if not e_admin(chi):
+        return
+    if azione in ("paga", "libera") and salvadanaio_moderatore_di_parte(imp_id, chi, oc=True):
+        # il tocco ha gia' avuto risposta (`gestisci_callback`): la frase
+        # arriva in privato, e i tasti restano per gli altri moderatori
+        await bot_api("sendMessage", {"chat_id": chi, "text": SALVADANAIO_MOD_PARTE})
         return
     if azione == "paga":
         if _salvadanaio_oc_conferma(imp_id, chi, admin=True):
@@ -174699,7 +174893,7 @@ async def salvadanaio_oc_riserva_vedi(x_tg_init_data: str = Header(""),
                 "AND i.deciso_da<>i.venditore_tg AND i.deciso_da<>? AND i.compratore_tg<>? "
                 "ORDER BY u.id LIMIT 20", (int(user["id"]), int(user["id"]))).fetchall():
             f = salvadanaio_oc_da_firmare(con, u, 0)
-            f.update(oc_ordine=int(u["oc_ordine"]), euro=int(u["euro"]), fiat=u["fiat"])
+            f.update(oc_ordine=int(u["oc_ordine"]), euro=salvadanaio_cifra(u["euro"]), fiat=u["fiat"])
             fuori["da_firmare"].append(f)
     finally:
         con.close()
@@ -187964,7 +188158,14 @@ async def callback_woo_cassa(cb: dict, dati: str):
         if not p:
             return
         suo = int(p["venditore_tg"]) == chi
-        if azione == "ok" and suo or azione == "paga" and e_admin(chi):
+        # (17 dic 2026) il moderatore che e' parte non decide: chi vende i
+        # sats o il negozio (vedi SALVADANAIO_MOD_PARTE)
+        parte = (azione in ("paga", "libera", "rilascia")
+                 and chi in (int(p["venditore_tg"]), int(p["negozio_tg"])))
+        if parte:
+            avvisi.append((chi, globals().get("SALVADANAIO_MOD_PARTE",
+                                              "Deve decidere un altro moderatore."), None))
+        elif azione == "ok" and suo or azione == "paga" and e_admin(chi):
             esito = _woo_cassa_conferma(con, p, adesso, chi, bool(p["fidato"]))
             avvisi += _woo_cassa_avvisi_conferma(p, esito)
             risposta = ("✅ Fatto: i sats passano al negozio." if esito

@@ -321,6 +321,8 @@ La pagina del Salvadanaio $₿aratto (dal 17 dicembre 2026): in alto c'è il tot
 <!-- pezzo libro-053 | libro -->
 ## Libro · Comprare nel mercatino (34/49)
 
+$₿aratto dal salvadanaio, cosa cambia dal 18 dicembre 2026: chi compra dal salvadanaio paga al centesimo (per esempio 2,14 €), non più all'euro intero all'insù; nel libro P2P le cifre restano intere. Se chi vende i sats tocca «Non li vedo», le prime due volte il bot scrive a chi compra di controllare di aver mandato i soldi ai dati giusti (o al wallet e alla rete giusti); se li ha mandati non deve fare niente. Alla terza volta decidono i moderatori. Con USDT, USDC o USDe su Ethereum dal salvadanaio servono almeno 10 €, perché la rete Ethereum costa qualche euro: sotto quella cifra si sceglie un'altra rete (Tron, Solana) o un altro metodo. Un moderatore che fa parte di un acquisto non può decidere la sua lite: decide un altro moderatore.
+
 Gli ammessi al Salvadanaio $₿aratto (dal 10 dicembre 2026): per partire il salvadanaio si apre a pochi venditori, a posti limitati, scelti da Andrea e Alan fra chi vende più sats nel P2P. Chi viene scelto riceve dal bot di Barattolo un messaggio in privato, «Ciao! Siamo Andrea e Alan di Barattolo 🫙…», che spiega il salvadanaio e finisce con il tasto «🙋 Mi interessa». Il tasto NON apre il salvadanaio: risponde «🙏 Grazie per l'interesse! Ti avvisiamo appena il tuo Salvadanaio $₿aratto è pronto.» e avvisa Andrea e Alan, che decidono quando aprirlo. Quando lo aprono arriva «🐷 Il tuo Salvadanaio $₿aratto è pronto!» col tasto «🐷 Apri il salvadanaio», e da lì il salvadanaio si vede nella pagina $₿aratto. Se qualcuno chiede di entrare senza essere stato invitato, o chiede quando tocca a lui: i posti sono pochi e li decidono Andrea e Alan; può scriverlo qui, e lo staff lo legge. Non promettere un posto né una data. Se un venditore viene tolto dalla lista non vende più dal salvadanaio, ma i sats che ha dentro li ritira sempre. Quando il salvadanaio si apre a tutti, la lista non conta più.
 
 <!-- pezzo libro-054 | libro -->
@@ -5182,4 +5184,12 @@ pubblico: no
 frase: Compri e vendi nella stessa città? Con ₿rum ₿rum il pacco arriva OGGI: alla cassa scegli «🚗 ₿rum ₿rum · oggi» e una persona di Barattolo che è in giro lo passa a prendere e te lo porta in qualche ora. E se sei dal livello 3 puoi portarle tu: scheda «🏙 In città», premi «🟢 Sono in giro» e le corse vicino a te arrivano a te.
 dove: la cassa di un annuncio → Consegna; Profilo → «🚗 ₿rum ₿rum» → «🏙 In città».
 leva: BRUM_CITTA_ATTIVO (accesa di serie, con BRUM_CITTA_SOLO_ADMIN)
+pubblico: no
+
+<!-- pezzo novita-344 | novita -->
+## Novità · 2026-12-17 · cure-sbaratto-4
+
+frase: Con $₿aratto dal salvadanaio paghi al centesimo, non più all'euro intero: un oggetto da 2 € costa poco più di 2 €, non 3 €. Se chi vende non vede i soldi, prima ti chiediamo di controllare, e solo alla terza volta decidono i moderatori.
+dove: La cassa con $₿aratto e la pagina dell'ordine.
+leva: VIA_EURO_SOLO_ADMIN
 pubblico: no

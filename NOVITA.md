@@ -2098,3 +2098,9 @@ frase: Compri e vendi nella stessa città? Con ₿rum ₿rum il pacco arriva OGG
 dove: la cassa di un annuncio → Consegna; Profilo → «🚗 ₿rum ₿rum» → «🏙 In città».
 leva: BRUM_CITTA_ATTIVO (accesa di serie, con BRUM_CITTA_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-17 · cure-sbaratto-4
+frase: Con $₿aratto dal salvadanaio paghi al centesimo, non più all'euro intero: un oggetto da 2 € costa poco più di 2 €, non 3 €. Se chi vende non vede i soldi, prima ti chiediamo di controllare, e solo alla terza volta decidono i moderatori.
+dove: La cassa con $₿aratto e la pagina dell'ordine.
+leva: VIA_EURO_SOLO_ADMIN
+pubblico: no
