@@ -245263,6 +245263,10 @@ console.log(JSON.stringify(r));
     prova("i gesti del salvadanaio chiudono il velo anche quando riescono "
           "(finally, mai il solo catch)", [True] * 4,
           ["finally { rip(); }" in f and "catch(e) { rip();" not in f for f in _veli])
+    # (17 dic 2026, Andrea alla prova 4) «Salva» finisce con la spunta in mezzo
+    # alla pagina, non col toast in basso
+    prova("«Salva» del salvadanaio mostra la spunta «Salvato» sul velo", [True, False],
+          ["await spuntaAttesaP2P('Salvato');" in _veli[1], "toast('Salvato" in _veli[1]])
     loop.close()
 
 

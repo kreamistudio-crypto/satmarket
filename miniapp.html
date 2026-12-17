@@ -110286,7 +110286,10 @@ async function sdSalva(btn){
     await sdChiama('impostazioni', corpo);
     sdBozza = null;
     await caricaSalvadanaio();
-    toast('Salvato ✅');
+    /* LA SPUNTA IN MEZZO (17 dic 2026, Andrea alla prova 4: il toast in
+       basso non si vedeva): «Salvo…» gira, poi la spunta «Salvato» resta
+       sul velo per P2P_SPUNTA_MS, e il finally lo chiude */
+    await spuntaAttesaP2P('Salvato');
   } catch(e) { sdDiErrore((e && e.message) || 'errore'); }
   finally { rip(); }
 }
