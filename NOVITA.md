@@ -2014,3 +2014,9 @@ frase: Affitti una casa o una stanza anche sul tuo sito, su Booking o su Airbnb?
 dove: la tua casa → Modifica → sotto «📅 Giorni in cui la casa non c'è», «🔗 Collega il calendario del tuo sito» e «📤 Calendario di Barattolo».
 leva: BNB_ICAL_ATTIVO accesa di serie
 pubblico: no
+
+## 2026-12-17 · connettore-prestashop
+frase: Hai un negozio PrestaShop? Ora lo colleghi a Barattolo come Shopify e WooCommerce: indirizzo del sito e una chiave del Webservice in sola lettura, e i tuoi prodotti entrano da soli e restano in pari ogni ora, prezzi IVA inclusa, giacenze e foto. I prodotti con combinazioni (taglie, colori) arriveranno in un secondo passo.
+dove: Profilo → «📥 Carica prodotti» → «PrestaShop».
+leva: nessuna
+pubblico: sì

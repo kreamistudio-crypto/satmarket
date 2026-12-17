@@ -120725,6 +120725,210 @@ def prove_connettori_sync():
           "config in chiaro", False, "__main__" in src)
 
 
+def prove_connettori_presta():
+    """PRESTASHOP (dic 2026): il terzo dialetto, in cartone.
+
+    Le cose che qui possono rompersi in SILENZIO: il prezzo SENZA IVA
+    scritto in vetrina (il campo `price` nudo di PrestaShop), la chiave
+    del Webservice in un indirizzo (e quindi in un log), un catalogo
+    «vuoto» che in realta' e' la home del sito (senza la riscrittura
+    degli URL) e spegne tutta la vetrina, un tetto che cade a meta'
+    senza dirlo."""
+    print("\n[i connettori: il dialetto PrestaShop]")
+    import base64
+    src = open("importa_negozio.py", encoding="utf-8").read()
+    amb = {}
+    exec(compile(src, "importa_negozio.py", "exec"), amb)
+    traduci = amb["traduci_presta"]
+    CAMBIO = {"EUR": 100_000.0}          # 1000 sats = 1 €
+
+    def prodotto(**k):
+        p = {"id": "7", "name": [{"id": "1", "value": ""},
+                                 {"id": "2", "value": "Lampada"}],
+             "description": "<p>Bella</p>", "active": "1",
+             "visibility": "both", "is_virtual": "0", "state": "1",
+             "price": "10.000000", "prezzo_finito": "12.200000",
+             "id_default_image": "12", "id_category_default": "4",
+             "_base": "https://sito.it", "_quantita": 3,
+             "_categorie_nomi": ["Casa", "Luci"],
+             "associations": {"images": [{"id": "12"}, {"id": "345"}],
+                              "combinations": [],
+                              "categories": [{"id": "4"}]}}
+        p.update(k)
+        return p
+
+    r = traduci(prodotto(), CAMBIO)
+    prova("presta: il titolo e' la prima lingua che ha del testo",
+          ("Lampada", ""), (r["titolo"], r["saltato_perche"]))
+    prova("presta: il prezzo e' il FINITO, non il `price` senza IVA",
+          (12.2, 12200), (r["prezzo_eur"], r["prezzo_sats"]))
+    prova("presta: senza `prezzo_finito` la riga si salta, e non ripiega "
+          "su `price`", ("prezzo finito non disponibile", 0.0),
+          (lambda x: (x["saltato_perche"], x["prezzo_eur"]))(
+              traduci(prodotto(prezzo_finito=None), CAMBIO)))
+    trad = _senza_prosa(codice(_pezzo_da(src, "traduci_presta")))
+    prova("presta: il traduttore non fa nessun conto sul prezzo", [],
+          [g for g in ("*", " / ", "tax", "iva", "1.22") if g in
+           trad.lower()])
+    prova("presta: la giacenza arriva dal lettore, e sotto zero vale zero",
+          (3, 0, None),
+          (r["quantita"],
+           traduci(prodotto(_quantita=-4), CAMBIO)["quantita"],
+           traduci(prodotto(_quantita=None), CAMBIO)["quantita"]))
+    prova("presta: le foto sono gli indirizzi pubblici, copertina prima",
+          ["https://sito.it/img/p/1/2/12.jpg",
+           "https://sito.it/img/p/3/4/5/345.jpg"], r["foto"])
+    prova("presta: le categorie dalla mappa del lettore",
+          ("Casa", ["Casa", "Luci"], ["Casa", "Luci"]),
+          (r["categoria_grezza"], r["categorie_grezze"],
+           r["categorie_negozio"]))
+    prova("presta: scorta e chiave sono l'id", ("7", "7"),
+          (r["scorta"], r["origine_chiave"]))
+    prova("presta: un prodotto con combinazioni si salta, e lo dice",
+          "ha piu' varianti: le leggeremo in un prossimo passo",
+          traduci(prodotto(associations={"combinations": [{"id": "9"}]}),
+                  CAMBIO)["saltato_perche"])
+    prova("presta: spento, nascosto e bozza non sono in vetrina",
+          (False, False, False, True),
+          (traduci(prodotto(active="0"), CAMBIO)["attivo"],
+           traduci(prodotto(visibility="none"), CAMBIO)["attivo"],
+           traduci(prodotto(state="0"), CAMBIO)["attivo"], r["attivo"]))
+    prova("presta: il digitale e' `is_virtual`", (True, False),
+          (traduci(prodotto(is_virtual="1"), CAMBIO)["digitale"],
+           r["digitale"]))
+    # le righe di Woo e quelle di Presta hanno le STESSE chiavi
+    woo = amb["traduci_woo"]({"id": 5, "name": "x", "type": "simple",
+                              "price": "1"}, CAMBIO)
+    prova("presta: la riga ha tutti i campi della riga di Woo", [],
+          sorted(set(woo) - set(r)))
+
+    # --- il lettore ----------------------------------------------
+    leggi = amb["leggi_catalogo_presta"]
+    CHIAVE = "SEGRETISSIMA0123456789"
+    cred = {"chiave": CHIAVE}
+    per = amb["PER_PAGINA_PRESTA"]
+    viste = []
+
+    def catalogo(quanti):
+        def chiama(metodo, url, intestazioni):
+            viste.append((url, dict(intestazioni)))
+            if "/api/categories" in url:
+                return 200, {"categories": [
+                    {"id": "1", "name": "Root", "id_parent": "0"},
+                    {"id": "4", "name": [{"id": "1", "value": "Casa"}],
+                     "id_parent": "2"}]}, {}
+            if "/api/stock_availables" in url:
+                ids = url.split("filter[id_product]=[")[1].split("]")[0]
+                return 200, {"stock_availables": [
+                    {"id_product": i, "id_product_attribute": "0",
+                     "quantity": "5"} for i in ids.split("|")]}, {}
+            if "display=[id]" in url:
+                inizio = int(url.split("limit=")[1].split(",")[0])
+                return 200, ({"products": [{"id": str(inizio + 1)}]}
+                             if inizio < quanti else []), {}
+            inizio = int(url.split("limit=")[1].split(",")[0])
+            fetta = [prodotto(id=str(i + 1)) for i in
+                     range(inizio, min(quanti, inizio + per))]
+            return 200, ({"products": fetta} if fetta else []), {}
+        return chiama
+
+    viste.clear()
+    prodotti, avviso, completo = leggi("https://sito.it", cred,
+                                       catalogo(3), tetto=200)
+    prova("presta: un catalogo corto torna intero", (3, "", True),
+          (len(prodotti), avviso, completo))
+    prova("presta: giacenza e categorie arrivano sul prodotto",
+          (5, ["Casa"]),
+          (prodotti[0]["_quantita"], prodotti[0]["_categorie_nomi"]))
+    urls = [u for u, _ in viste]
+    prova("presta: la chiave viaggia in Basic auth, `chiave:` con la "
+          "password vuota", True,
+          all(h.get("Authorization") == "Basic " + base64.b64encode(
+              f"{CHIAVE}:".encode()).decode() for _, h in viste))
+    prova("presta: ...e mai dentro un indirizzo", [],
+          [u for u in urls if CHIAVE in u or "ws_key" in u])
+    prova("presta: ...e nemmeno nel sorgente", [],
+          [g for g in ("ws_key=", "ws_key\"") if g in src])
+    u0 = urls[0]
+    prova("presta: la prima pagina chiede JSON, tutto, per id, col "
+          "prezzo finito", True,
+          all(x in u0 for x in (
+              "https://sito.it/api/products?output_format=JSON",
+              "display=full", "sort=[id_ASC]", "limit=0,100",
+              "price[prezzo_finito][use_tax]=1",
+              "price[prezzo_finito][use_reduction]=1")))
+    prova("presta: la giacenza si chiede solo per le combinazioni zero",
+          True, any("filter[id_product_attribute]=[0]" in u
+                    and "filter[id_product]=[1|2|3]" in u for u in urls))
+    lett = codice(_pezzo_da(src, "leggi_catalogo_presta"))
+    prova("presta: l'unico URL dei prodotti nasce da `base`", True,
+          lett.count('url = (f"{base}/api/products') == 1
+          and "url_api_ammesso" not in lett
+          and "_prossima_pagina" not in lett)
+    prova("presta: due pagine piene, poi la corta", (150, True),
+          (lambda t: (len(t[0]), t[2]))(
+              leggi("https://sito.it", cred, catalogo(150), tetto=200)))
+    prova("presta: un tetto che cade a meta' lo DICE", (False, True),
+          (lambda t: (t[2], "200" in t[1]))(
+              leggi("https://sito.it", cred, catalogo(250), tetto=200)))
+    prova("presta: esattamente sul tetto, senza altro, e' completo",
+          (200, True),
+          (lambda t: (len(t[0]), t[2]))(
+              leggi("https://sito.it", cred, catalogo(200), tetto=200)))
+    prova("presta: esattamente sul tetto, con UNO in piu', e' parziale",
+          False, leggi("https://sito.it", cred, catalogo(201), tetto=200)[2])
+    # il tempo
+    t = {"ora": 0.0}
+    def orologio():
+        t["ora"] += 10
+        return t["ora"]
+    prova("presta: il tempo finito fra due pagine e' una lettura parziale",
+          (False, True),
+          (lambda x: (x[2], "piano" in x[1]))(
+              leggi("https://sito.it", cred, catalogo(500), tetto=1000,
+                    ritmo={"entro": 5, "orologio": orologio})))
+
+    def risponde(stato, corpo=None, testa=None):
+        return lambda m, u, i: (stato, corpo if corpo is not None else {},
+                                testa or {})
+    def alza(chiama):
+        return _alza(lambda: leggi("https://sito.it", cred, chiama))
+    prova("presta: 401 dice che la chiave e' sbagliata o disattivata",
+          True, "sbagliata o disattivata" in alza(risponde(401)))
+    prova("presta: 403 dice su quale risorsa manca il permesso", True,
+          "permesso di lettura su products" in alza(risponde(403)))
+    prova("presta: 404 manda ad attivare il Webservice e le URL pulite",
+          True, "attiva il Webservice e la riscrittura" in
+          alza(risponde(404)))
+    prova("presta: un 200 che e' una pagina HTML ALZA, non e' un catalogo "
+          "vuoto", True, "attiva il Webservice" in
+          alza(risponde(200, {}, {"Content-Type": "text/html; charset=utf-8"})))
+    prova("presta: una forma sconosciuta ALZA", True,
+          "non conosco" in alza(risponde(200, {"altro": 1})))
+    prova("presta: le risposte vuote (`[]`, `{}`, stringa) sono zero "
+          "prodotti", [(), (), ()],
+          [(lambda c: tuple(leggi("https://sito.it", cred, lambda m, u, i:
+                                  (200, c, {}))[0]))(c)
+           for c in ({"lista": []}, {"products": []}, {})])
+    prova("presta: il permesso mancante sulle giacenze ALZA", True,
+          "stock_availables" in _alza(lambda: leggi(
+              "https://sito.it", cred,
+              lambda m, u, i: (403, {}, {}) if "stock_availables" in u
+              else catalogo(2)(m, u, i))))
+    prova("presta: la chiave non finisce nei messaggi", [],
+          [m for m in (alza(risponde(s)) for s in (401, 403, 404, 500))
+           if CHIAVE in m])
+    prova("presta: senza chiave non si chiama nessuno", True,
+          "manca la chiave" in _alza(lambda: leggi(
+              "https://sito.it", {}, catalogo(1))))
+    prova("presta: solo https, come Woo", True,
+          "https://" in _alza(lambda: leggi(
+              "http://sito.it", cred, catalogo(1))))
+    prova("presta: il modulo non stampa mai la chiave", [],
+          [r.strip()[:40] for r in _pezzo_da(src, "leggi_catalogo_presta")
+           .split("\n") if "print(" in r])
+
+
 def prove_connettori_woo():
     """WOOCOMMERCE (ago 2026, tappa 3): il dialetto, l'indirizzo che
     lo scrive l'utente, e l'IVA.
@@ -121041,8 +121245,8 @@ def prove_connettori_woo():
                                  or "intestazioni" in r)])
 
     # --- il dispatch ----------------------------------------------
-    prova("le due piattaforme sono in catalogo",
-          (["shopify", "woo"], ["shopify", "woo"]),
+    prova("le tre piattaforme sono in catalogo",
+          (["presta", "shopify", "woo"], ["presta", "shopify", "woo"]),
           (sorted(amb["TRADUTTORI"]), sorted(amb["LETTORI"])))
     # IL SERVER PASSA LA BUSTA INTERA e non un campo: Shopify ha un
     # token, Woo una chiave e un segreto, e a sapere che forma hanno
@@ -263433,7 +263637,7 @@ CATEGORIE = {
     feedback_confermato dati_spedizione_copia indirizzo_resta_dove_sta servizi quantita_servizi
     banner_negozio paracadute_motivo rimborso_motivo slug_negozio avviso_incasso_staff promozioni
     link_descrizione foto_vuota foto_metadati connettori connettori_sync
-    connettori_woo connettori_registro connettori_ingresso
+    connettori_woo connettori_presta connettori_registro connettori_ingresso
     titoli_importati connettori_varianti connettore_interrompibile
     lettore_negozi_in_tempo
     famiglie connettori_cassetto connettori_categoria scelte_negozio negozi_su_nostr avvisi_barattolo serie_giorni serie_classifica serie_brace finestra ordini_prova tutorial
@@ -268715,7 +268919,8 @@ def main():
               prove_slug_negozio, prove_avviso_incasso_staff, prove_link_descrizione,
               prove_foto_vuota, prove_foto_metadati,
               prove_connettori, prove_connettori_sync,
-              prove_connettori_woo, prove_connettori_registro,
+              prove_connettori_woo, prove_connettori_presta,
+              prove_connettori_registro,
               prove_connettori_ingresso,
               prove_titoli_importati,
               prove_connettori_varianti,

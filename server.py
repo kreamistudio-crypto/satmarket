@@ -12869,7 +12869,7 @@ def init_db():
         -- Qui la riga E' il registro, e scollegare e' cancellarla.
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         tg_id INTEGER NOT NULL,
-        fonte TEXT NOT NULL,              -- 'shopify' | 'woo'
+        fonte TEXT NOT NULL,              -- 'shopify' | 'woo' | 'presta'
         url_negozio TEXT NOT NULL,        -- nome.myshopify.com | https://... (Woo)
         -- Il token del venditore, JSON cifrato con _cifra_contenuto
         -- (prefisso f2:, la ricetta dei contenuti digitali). MAI in
@@ -14463,7 +14463,7 @@ def init_db():
                     # si leggono INSIEME in un posto solo,
                     # `origine_annuncio`.
                     # '' = nato qui (o importato da Nostr, che lo dice
-                    # `contatto_nostr`); altrimenti 'shopify' | 'woo'.
+                    # `contatto_nostr`); altrimenti 'shopify' | 'woo' | 'presta'.
                     "fonte TEXT DEFAULT ''",
                     "connettore_id INTEGER DEFAULT 0",
                     # l'id del prodotto sul negozio: e' la CHIAVE del
@@ -30095,7 +30095,7 @@ SQL_CAPOFILA_ESAURITI = (
 
 def origine_annuncio(a) -> str:
     """DA DOVE ARRIVA QUESTA RIGA: '' = nata qui | 'nostr' | 'shopify'
-    | 'woo'. E' l'UNICO posto che sa leggere le due colonne insieme
+    | 'woo' | 'presta'. E' l'UNICO posto che sa leggere le due colonne insieme
     (ago 2026, coi connettori dei negozi).
     IL PERCHE' DI UN GIUDICE invece del test a mano: fino a ieri
     «e' un importato» si scriveva `contatto_nostr != ''` in una
@@ -30123,12 +30123,12 @@ def da_connettore(a) -> bool:
     """La domanda corta: «arriva da un negozio collegato?». Il giudice
     sopra risponde CHI, questo risponde SE — e sono due domande
     diverse abbastanza spesso da meritare due nomi."""
-    return origine_annuncio(a) in ("shopify", "woo")
+    return origine_annuncio(a) in ("shopify", "woo", "presta")
 
 
 # Come si chiama il posto, davanti a chi legge.
 NOMI_ORIGINE = {"nostr": "Nostr", "shopify": "Shopify",
-                "woo": "WooCommerce"}
+                "woo": "WooCommerce", "presta": "PrestaShop"}
 
 
 def nome_origine(a) -> str:
@@ -137186,7 +137186,7 @@ except ImportError:
 # poi nessun lettore sa leggere. I nomi da mostrare li da' gia'
 # NOMI_ORIGINE, che e' l'unico posto dove «woo» diventa
 # «WooCommerce».
-FONTI_NEGOZIO = ("shopify", "woo")
+FONTI_NEGOZIO = ("shopify", "woo", "presta")
 
 # Le strade di consegna che un negozio collegato puo' dichiarare NEL
 # CASSETTO, e sono le tre FISICHE: valgono per tutto il catalogo, e un
@@ -138658,7 +138658,8 @@ def _url_connettore(fonte: str, grezzo) -> str:
     l'aggancio della pagina successiva, che si lega all'host del
     collegamento — con un dominio scritto storto quel confronto non
     combacerebbe mai e la seconda pagina si perderebbe.
-    Woo passa da `_base_woo`, che e' la cintura di FORMA del modulo:
+    Woo e PrestaShop (anche lui un https con percorso ammesso) passano da
+    `_base_woo`, che e' la cintura di FORMA del modulo:
     la guardia vera resta nel trasporto (`url_api_ammesso`) e gira su
     OGNI chiamata, non solo su questa."""
     testo = str(grezzo or "").strip().rstrip("/")
@@ -138699,12 +138700,15 @@ def _credenziali_negozio(fonte: str, d: dict):
     if not isinstance(grezzo, dict):
         raise HTTPException(400, "Chiavi del negozio non leggibili")
     campi = (("token",) if fonte == "shopify"
+             else ("chiave",) if fonte == "presta"
              else ("consumer_key", "consumer_secret"))
     busta = {c: str(grezzo.get(c) or "").strip() for c in campi}
     if not all(busta.values()):
         raise HTTPException(400, "Servono le chiavi del negozio: "
                                  + ("il token dell'app privata"
                                     if fonte == "shopify"
+                                    else "la chiave del Webservice di "
+                                         "PrestaShop" if fonte == "presta"
                                     else "la Consumer key e il Consumer "
                                          "secret di WooCommerce"))
     return busta

@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '69fb1b2ef1';
+const LINGUA_VER = 'e386ede916';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e2293f2874';
+const LINGUA_VER_ES = '6a67c6eac6';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -27683,7 +27683,7 @@ function mapListing(a){
              slug: typeof a.venditore_entra.slug === 'string' ? a.venditore_entra.slug : ''} : null,
     /* DA DOVE ARRIVA (5 dic 2026, revisione della promozione): le righe
        dei propri annunci (CAMPI_MIEI = a.*) portano `connettore_id` e
-       `fonte` ('' nato qui, 'woo' | 'shopify'), e senza copiarli qui
+       `fonte` ('' nato qui, 'woo' | 'shopify' | 'presta'), e senza copiarli qui
        `palioPorta` e `daNegozioCollegato` non vedevano mai l'importato:
        l'articolo WooCommerce da un pezzo apriva l'estrazione sul posto
        e il server rispondeva «arriva da fuori». La scheda pubblica non
@@ -67412,7 +67412,7 @@ async function renderConnettori(){
   /* dentro la porta di una piattaforma il modulo e' gia' di quella */
   if (fonteVista && !connInModifica) bozzaCon().fonte = fonteVista;
   const b = bozzaCon();
-  const woo = b.fonte === 'woo';
+  const woo = b.fonte === 'woo', presta = b.fonte === 'presta';
   const az = 'font:inherit;background:none;border:none;cursor:pointer;font-size:15px;padding:2px 4px';
   const riga = c => {
     /* LO STATO SI LEGGE PRIMA DEI NUMERI: un collegamento rotto o in
@@ -67475,7 +67475,7 @@ async function renderConnettori(){
     <div class="section-label" style="margin-top:14px">${inMod ? 'Modifica il collegamento' : 'Collega un negozio'}</div>
     <div id="connPilloleFonte" style="display:${fonteVista ? 'none' : 'flex'};gap:6px;flex-wrap:wrap;margin-top:6px">${connPillole('fonte')}</div>
     <div class="field" style="margin-top:10px"><label for="connUrl">Indirizzo del negozio</label>
-      <input id="connUrl" autocomplete="off" placeholder="${woo ? 'https://ilmionegozio.it' : 'ilmionegozio.myshopify.com'}"
+      <input id="connUrl" autocomplete="off" placeholder="${woo || presta ? 'https://ilmionegozio.it' : 'ilmionegozio.myshopify.com'}"
         value="${esc(b.url || '')}">
       ${/* L'INDIRIZZO DI UN WOO E' LA RADICE DEL SITO (set 2026): un
             venditore aveva scritto la pagina del suo negozio
@@ -67485,7 +67485,10 @@ async function renderConnettori(){
       <div id="connUrlNota" class="hint" style="margin-top:4px;line-height:1.4;${woo ? '' : 'display:none'}">L'indirizzo
         principale del sito (es. https://ilmionegozio.it), non la pagina
         del negozio: l'API di WooCommerce sta lì. Se WooCommerce vive in
-        una sottocartella, scrivi quella.</div></div>
+        una sottocartella, scrivi quella.</div>
+      <div id="connUrlNotaPresta" class="hint" style="margin-top:4px;line-height:1.4;${presta ? '' : 'display:none'}">L'indirizzo
+        del sito (es. https://ilmionegozio.it): il Webservice di PrestaShop
+        sta in /api/ e ha bisogno della riscrittura degli URL attiva.</div></div>
     ${/* LE CHIAVI NON TORNANO MAI INDIETRO: il server le scrive e non
           le rilegge a nessuno, quindi in modifica il campo nasce VUOTO
           e vuoto vuol dire «lascia quelle di prima». E' il patto dello
@@ -67499,7 +67502,13 @@ async function renderConnettori(){
       <input id="connCk" autocomplete="off" placeholder="${inMod ? 'lascia vuoto per non cambiarla' : 'ck_…'}" value=""></div>
     <div class="field"><label for="connCs">Consumer secret</label>
       <input id="connCs" type="password" autocomplete="off" placeholder="${inMod ? 'lascia vuoto per non cambiarlo' : 'cs_…'}" value=""></div></div>
-    <div id="connChiaviShopify" style="${woo ? 'display:none' : ''}">
+    <div id="connChiaviPresta" style="${presta ? '' : 'display:none'}">
+    <div class="field"><label for="connChPs">Chiave del Webservice</label>
+      <input id="connChPs" type="password" autocomplete="off" placeholder="${inMod ? 'lascia vuoto per non cambiarla' : 'la chiave di 32 caratteri'}" value="">
+      <div class="hint" style="margin-top:4px;line-height:1.4">In PrestaShop: Parametri avanzati → Webservice → Aggiungi chiave,
+        permesso GET su products, categories, stock_availables, combinations,
+        product_option_values; e attiva il webservice.</div></div></div>
+    <div id="connChiaviShopify" style="${woo || presta ? 'display:none' : ''}">
     <div class="field"><label for="connTok">Token dell'app privata</label>
       <input id="connTok" type="password" autocomplete="off" placeholder="${inMod ? 'lascia vuoto per non cambiarlo' : 'shpat_…'}" value=""></div></div>
     <div class="section-label" style="margin-top:12px">Come arriva la merce</div>
@@ -67570,7 +67579,7 @@ let importVista = 'scelta';
 function importVai(v){
   haptic();
   importVista = v;
-  if (v !== 'shopify' && v !== 'woo') { filtroConn = null; }
+  if (v !== 'shopify' && v !== 'woo' && v !== 'presta') { filtroConn = null; }
   /* cambiando piattaforma una modifica a meta' non segue */
   if (connInModifica) {
     const c = (myConnettori || []).find(x => x.id === connInModifica);
@@ -67586,7 +67595,7 @@ function importSceltaHTML(){
       <span style="flex:1;min-width:0"><b style="display:block;font-size:14px">${nome}</b>
         <span style="display:block;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.4">${riga}</span></span>
       <span style="font-size:18px;color:var(--muted)" aria-hidden="true">›</span></button>`;
-  const ico = {shopify: '🛍️', woo: '🛒'};
+  const ico = {shopify: '🛍️', woo: '🛒', presta: '🏪'};
   return `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">Da dove arrivano i tuoi prodotti?</div>`
     + voce('csv', '📄', 'Da un file CSV', 'Compili il modello, fino a 500 annunci per volta. Una volta sola: dopo non si aggiornano.')
     + ((connettoriLeve && connettoriLeve.fonti) || []).map(f => voce(f.id, ico[f.id] || '🏪', esc(f.nome),
@@ -67913,14 +67922,16 @@ function connPill(campo, valore){
    valuta delle loro caselle (inputmode, passo, suffissi). Nessuna
    casella viene riscritta: e' la ragione per cui esiste. */
 function connAggiornaModulo(){
-  const b = bozzaCon(), woo = b.fonte === 'woo', rit = b.consegna === 'ritiro';
+  const b = bozzaCon(), woo = b.fonte === 'woo', presta = b.fonte === 'presta', rit = b.consegna === 'ritiro';
   const mostra = (id, si) => { const n = el(id); if (n) n.style.display = si ? '' : 'none'; };
   if (el('connPilloleFonte')) el('connPilloleFonte').innerHTML = connPillole('fonte');
   if (el('connPilloleConsegna')) el('connPilloleConsegna').innerHTML = connPillole('consegna');
-  if (el('connUrl')) el('connUrl').placeholder = woo ? 'https://ilmionegozio.it' : 'ilmionegozio.myshopify.com';
+  if (el('connUrl')) el('connUrl').placeholder = woo || presta ? 'https://ilmionegozio.it' : 'ilmionegozio.myshopify.com';
   mostra('connUrlNota', woo);
+  mostra('connUrlNotaPresta', presta);
   mostra('connChiaviWoo', woo);
-  mostra('connChiaviShopify', !woo);
+  mostra('connChiaviPresta', presta);
+  mostra('connChiaviShopify', !woo && !presta);
   if (el('connZonaLabel'))
     el('connZonaLabel').textContent = 'Zona' + (b.consegna === 'spedizione' ? ' (facoltativa)' : '');
   mostra('connCostiNota', !rit);
@@ -68011,6 +68022,8 @@ async function salvaConnettore(btn){
   const chiavi = b.fonte === 'woo'
     ? {consumer_key: (el('connCk')||{}).value || '',
        consumer_secret: (el('connCs')||{}).value || ''}
+    : b.fonte === 'presta'
+    ? {chiave: (el('connChPs')||{}).value || ''}
     : {token: (el('connTok')||{}).value || ''};
   /* in modifica il campo vuoto vuol dire «tieni quelle di prima»:
      senza la chiave nel payload il server conserva */

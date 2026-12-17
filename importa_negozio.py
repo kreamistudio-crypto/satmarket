@@ -252,6 +252,28 @@ def spoglia_titolo(titolo) -> str:
             return t
 
 
+def _testo_multilingua(v) -> str:
+    """Un campo di testo di PrestaShop, in una stringa sola.
+
+    Il Webservice lo restituisce come stringa (negozio con una lingua,
+    o chiamata con una lingua scelta) oppure come LISTA di
+    `{"id": lingua, "value": testo}`, una voce per ogni lingua
+    installata. Non sappiamo quale sia «la» lingua del venditore, e
+    indovinarla sarebbe un'euristica nostra: si tiene la PRIMA voce che
+    ha del testo, nell'ordine in cui il negozio le elenca (la sua
+    lingua predefinita viene per prima)."""
+    if isinstance(v, str):
+        return v
+    if isinstance(v, dict):
+        v = [v]
+    if isinstance(v, list):
+        for voce in v:
+            t = voce.get("value") if isinstance(voce, dict) else voce
+            if isinstance(t, str) and t.strip():
+                return t
+    return ""
+
+
 def testo_negozio(prodotto: dict, fonte: str) -> tuple[str, str]:
     """Titolo e descrizione come finiranno nel database, troncati.
 
@@ -265,6 +287,13 @@ def testo_negozio(prodotto: dict, fonte: str) -> tuple[str, str]:
         titolo = prodotto.get("name") or ""
         grezza = prodotto.get("description") or prodotto.get(
             "short_description") or ""
+    elif fonte == "presta":
+        # PrestaShop scrive i testi PER LINGUA: o una stringa, o una
+        # lista di {"id", "value"}. Si prende la prima lingua che ha
+        # qualcosa da dire (vedi `_testo_multilingua`).
+        titolo = _testo_multilingua(prodotto.get("name"))
+        grezza = (_testo_multilingua(prodotto.get("description"))
+                  or _testo_multilingua(prodotto.get("description_short")))
     else:
         titolo = prodotto.get("title") or ""
         grezza = prodotto.get("body_html") or ""
@@ -524,7 +553,115 @@ def traduci_woo(p: dict, cambio: dict) -> dict:
     return riga
 
 
-TRADUTTORI = {"shopify": traduci_shopify, "woo": traduci_woo}
+MSG_VARIANTI_PRESTA = ("ha piu' varianti: le leggeremo in un prossimo "
+                       "passo")
+
+
+def _id_di(voce) -> str:
+    """L'id di una voce delle `associations` di PrestaShop
+    (`{"id": "12"}`), come stringa, o '' se non e' una voce sana."""
+    if isinstance(voce, dict):
+        return str(voce.get("id") or "").strip()
+    return ""
+
+
+def _foto_presta(p: dict) -> list:
+    """Gli indirizzi PUBBLICI delle foto: PrestaShop le serve senza
+    chiave a `/img/p/` + le cifre dell'id separate da barre (l'immagine
+    123 sta in `/img/p/1/2/3/123.jpg`). La copertina viene per prima.
+    La base la mette il lettore (`_base`): il traduttore non la
+    inventa, e senza non ci sono foto — meglio nessuna foto di un
+    indirizzo che non porta da nessuna parte."""
+    base = str(p.get("_base") or "")
+    if not base:
+        return []
+    ids = []
+    copertina = str(p.get("id_default_image") or "").strip()
+    if copertina.isdigit() and int(copertina) > 0:
+        ids.append(copertina)
+    assoc = p.get("associations")
+    for voce in ((assoc or {}).get("images") or []) if isinstance(
+            assoc, dict) else []:
+        i = _id_di(voce)
+        if i.isdigit() and int(i) > 0 and i not in ids:
+            ids.append(i)
+    return [f"{base}/img/p/{'/'.join(i)}/{i}.jpg" for i in ids][:MAX_FOTO]
+
+
+def traduci_presta(p: dict, cambio: dict) -> dict:
+    """Un prodotto PrestaShop diventa una riga normalizzata.
+
+    IL PREZZO E' QUELLO CHE SI PAGA, e non e' il campo `price`: quello
+    di PrestaShop e' il prezzo SENZA IVA e SENZA sconti, il numero che
+    il venditore vede nel campo «prezzo di vendita» del retro del
+    negozio e che nessun compratore vede mai. Il lettore
+    (`leggi_catalogo_presta`) chiede al Webservice un campo calcolato
+    con un nome nostro, `prezzo_finito`, con IVA e riduzioni applicate
+    — lo stesso conto che fa la vetrina del negozio. Se manca, la riga
+    si SALTA con la sua ragione: ripiegare su `price` scriverebbe in
+    vetrina un prezzo piu' basso del vero, e il compratore pagherebbe
+    meno di quanto il venditore vuole, in silenzio.
+
+    Le giacenze e le categorie le ha lette il lettore in chiamate
+    separate (sono altre risorse) e le lascia sul prodotto come
+    `_quantita` e `_categorie_nomi`: questa funzione resta pura."""
+    riga = {"origine_chiave": str(p.get("id") or ""),
+            "saltato_perche": "", "titolo": "", "descrizione": "",
+            "prezzo_eur": 0.0, "prezzo_sats": 0, "quantita": None,
+            "foto": [], "categoria_grezza": "", "categorie_grezze": [],
+            "categorie_negozio": [], "tag_negozio": [],
+            "attivo": True, "digitale": False}
+    titolo, descrizione = testo_negozio(p, "presta")
+    riga["titolo"], riga["descrizione"] = titolo, descrizione
+    if not riga["origine_chiave"] or not titolo:
+        riga["saltato_perche"] = "senza id o senza titolo"
+        return riga
+    assoc = p.get("associations")
+    if isinstance(assoc, dict) and assoc.get("combinations"):
+        # UN PRODOTTO CON COMBINAZIONI (taglia, colore...) ha un prezzo
+        # e una giacenza PER COMBINAZIONE: leggerlo come prodotto
+        # semplice scriverebbe la giacenza di nessuno. Per ora si
+        # salta, e il report lo dice.
+        riga["saltato_perche"] = MSG_VARIANTI_PRESTA
+        return riga
+    riga["digitale"] = (str(p.get("is_virtual") or "0") == "1"
+                        or str(p.get("product_type") or "") == "virtual")
+    finito = p.get("prezzo_finito")
+    if finito is None or str(finito).strip() == "":
+        riga["saltato_perche"] = "prezzo finito non disponibile"
+        return riga
+    riga["prezzo_eur"] = round(_numero(finito), 2)
+    sats = _sats_da_eur(riga["prezzo_eur"], cambio)
+    if not sats:
+        riga["saltato_perche"] = ("senza prezzo" if riga["prezzo_eur"] <= 0
+                                  else "cambio non disponibile")
+        return riga
+    riga["prezzo_sats"] = sats
+    # la giacenza: un numero letto da `stock_availables`, o None se il
+    # negozio non l'ha detta (e allora NON si inventa: «cio' che la
+    # fonte non dichiara non si inventa»). Con la politica «ordina
+    # anche se esaurito» PrestaShop scende sotto zero: qui vale zero.
+    q = p.get("_quantita")
+    if q is not None:
+        riga["quantita"] = max(0, int(q))
+    riga["foto"] = _foto_presta(p)
+    nomi = [str(n).strip() for n in (p.get("_categorie_nomi") or [])
+            if str(n).strip()]
+    riga["categoria_grezza"] = nomi[0] if nomi else ""
+    riga["categorie_grezze"] = nomi
+    riga["categorie_negozio"] = _nomi_negozio(nomi)
+    # `active` e `visibility` come le due domande di Woo: acceso e
+    # visibile. Un prodotto 'none' e' roba che il negozio tiene fuori
+    # dallo scaffale apposta; `state` 0 e' una bozza mai salvata.
+    riga["attivo"] = (str(p.get("active") or "1") == "1"
+                      and str(p.get("visibility") or "both") != "none"
+                      and str(p.get("state") or "1") != "0")
+    riga["scorta"] = str(p.get("id") or "")
+    return riga
+
+
+TRADUTTORI = {"shopify": traduci_shopify, "woo": traduci_woo,
+              "presta": traduci_presta}
 
 
 # --- IL FILTRO DEL CATALOGO (21 nov 2026, richiesta di Andrea) --------
@@ -1648,7 +1785,238 @@ def _variazioni_woo(base: str, pid: int, intestazioni: dict, chiama) -> list:
                                "variazioni: non e' un catalogo che si possa leggere")
 
 
-LETTORI = {"shopify": leggi_catalogo_shopify, "woo": leggi_catalogo_woo}
+# --- PRESTASHOP --------------------------------------------------------
+# Il terzo lettore. Il Webservice di PrestaShop vive su `/api/` (serve la
+# riscrittura degli URL attiva) e si autentica in BASIC AUTH con la
+# chiave come NOME UTENTE e la password vuota. Mai nell'URL (il parametro `ws_key`),
+# che e' l'altra strada concessa: finirebbe nei log di ogni proxy.
+PER_PAGINA_PRESTA = 100
+
+
+def _intestazioni_presta(credenziali: dict) -> dict:
+    """La chiave del Webservice in Basic auth (`chiave:` con la
+    password vuota), per la stessa ragione di `_intestazioni_woo`: un
+    segreto in un URL finisce nei log. Il messaggio d'errore non
+    contiene la chiave."""
+    chiave = str((credenziali or {}).get("chiave") or "").strip()
+    if not chiave:
+        raise RuntimeError("manca la chiave del Webservice")
+    coppia = base64.b64encode(f"{chiave}:".encode()).decode()
+    return {"Authorization": f"Basic {coppia}"}
+
+
+def spiega_risposta_presta(stato: int, corpo, intestazioni, base: str,
+                           risorsa: str = "products") -> str:
+    """Una risposta non-200 del Webservice di PrestaShop, detta a chi
+    collega il negozio con quel che puo' FARE — come
+    `spiega_risposta_woo`. La chiave NON compare mai nel testo."""
+    if 300 <= stato < 400:
+        dove = _dove_rimanda(intestazioni)
+        return ("il sito rimanda a un altro indirizzo"
+                + (f" ({dove})" if dove else "")
+                + ": scrivi quello, come lo apre il browser (con o senza "
+                  "«www», con https)")
+    if stato == 401:
+        return ("la chiave del Webservice è sbagliata o disattivata: "
+                "ricontrollala in Parametri avanzati → Webservice")
+    if stato == 403:
+        return (f"la chiave non ha il permesso di lettura su {risorsa}: "
+                f"in Parametri avanzati → Webservice abilita GET su "
+                f"quella risorsa")
+    if stato == 404:
+        return ("il Webservice non risponde su /api/: attiva il "
+                "Webservice e la riscrittura degli URL (Parametri "
+                "avanzati → Webservice), e controlla l'indirizzo "
+                f"({base})")
+    if stato >= 500:
+        return (f"il sito ha risposto con un errore suo ({stato}): riprova "
+                f"fra un po', o chiedi a chi lo gestisce")
+    return (f"il sito ha rifiutato la richiesta ({stato}), probabilmente "
+            f"un firewall: chiedi a chi lo gestisce di lasciar passare "
+            f"le chiamate a /api/")
+
+
+def _chiama_presta(chiama, url: str, intestazioni: dict, base: str,
+                   risorsa: str):
+    """Una GET al Webservice: torna `(corpo)` o ALZA col motivo.
+
+    Una pagina HTML con 200 e' lo stesso guasto di un 404: senza la
+    riscrittura degli URL PrestaShop serve la home del negozio a
+    `/api/...`, e il trasporto la riduce a `{}` — che altrimenti
+    sembrerebbe un catalogo VUOTO, e un catalogo vuoto preso per
+    intero spegnerebbe tutta la vetrina di quel venditore."""
+    stato, corpo, risposta = chiama("GET", url, intestazioni)
+    if stato != 200:
+        raise RuntimeError(spiega_risposta_presta(stato, corpo, risposta,
+                                                  base, risorsa))
+    for k, v in (risposta or {}).items():
+        if str(k).lower() == "content-type" and "html" in str(v).lower():
+            raise RuntimeError(spiega_risposta_presta(404, corpo, risposta,
+                                                      base, risorsa))
+    return corpo
+
+
+def _voci_presta(corpo, chiave: str) -> list:
+    """Le voci di una risorsa. La lista vuota il Webservice la scrive
+    come `[]`, come `{}` o come stringa vuota (e il trasporto incarta
+    una lista nuda in `{"lista": ...}`): sono tutte «zero voci». Una
+    risposta che non e' nessuna di queste forme ALZA — mai una lista
+    corta da una risposta storta."""
+    if isinstance(corpo, dict) and chiave in corpo:
+        voci = corpo[chiave]
+    elif isinstance(corpo, dict) and "lista" in corpo:
+        voci = corpo["lista"]
+    elif corpo in (None, "", {}, []):
+        voci = []
+    else:
+        raise RuntimeError("il Webservice ha risposto con una forma che "
+                           "non conosco")
+    if voci in (None, "", {}):
+        return []
+    if not isinstance(voci, list):
+        raise RuntimeError("il Webservice ha risposto con una forma che "
+                           "non conosco")
+    return [v for v in voci if isinstance(v, dict)]
+
+
+def _categorie_presta(base: str, intestazioni: dict, chiama) -> dict:
+    """`id -> nome` delle categorie, una chiamata per giro. La radice
+    del catalogo (`id_parent` 0) non e' una categoria da mostrare:
+    resta fuori dalla mappa."""
+    url = (f"{base}/api/categories?output_format=JSON"
+           f"&display=[id,name,id_parent]"
+           f"&sort=[id_ASC]&limit=0,1000")
+    corpo = _chiama_presta(chiama, url, intestazioni, base, "categories")
+    nomi = {}
+    for c in _voci_presta(corpo, "categories"):
+        if str(c.get("id_parent") or "") == "0":
+            continue
+        nome = _testo_multilingua(c.get("name")).strip()
+        if nome:
+            nomi[str(c.get("id"))] = nome
+    return nomi
+
+
+def _giacenze_presta(base: str, intestazioni: dict, chiama,
+                     ids: list) -> dict:
+    """`id prodotto -> quantita` per i prodotti SENZA combinazioni
+    (`id_product_attribute` 0), una chiamata ogni cento. ALZA se la
+    risorsa non si legge: senza giacenza non si scrive un prodotto
+    come se ne avesse una (come Woo)."""
+    q = {}
+    for i in range(0, len(ids), PER_PAGINA_PRESTA):
+        fetta = ids[i:i + PER_PAGINA_PRESTA]
+        url = (f"{base}/api/stock_availables?output_format=JSON"
+               f"&display=[id_product,id_product_attribute,quantity]"
+               f"&filter[id_product_attribute]=[0]"
+               f"&filter[id_product]=[{'|'.join(fetta)}]")
+        corpo = _chiama_presta(chiama, url, intestazioni, base,
+                               "stock_availables")
+        for r in _voci_presta(corpo, "stock_availables"):
+            try:
+                q[str(r.get("id_product"))] = int(float(str(
+                    r.get("quantity"))))
+            except (TypeError, ValueError):
+                continue
+    return q
+
+
+def leggi_catalogo_presta(url_negozio: str, credenziali: dict, chiama,
+                          tetto: int = 200,
+                          ritmo: dict = None) -> tuple[list, str, bool]:
+    """Il catalogo di un PrestaShop, pagina per pagina.
+
+    Il contratto e' quello di `leggi_catalogo_woo`, che qui non si
+    ripete: ALZA su ogni risposta storta (mai una lista corta),
+    legge per id CRESCENTE (`sort=[id_ASC]`, perche' un ritocco a
+    meta' giro non faccia scivolare un prodotto fra due pagine),
+    torna `(prodotti, avviso, completo)` e `completo` e' False se ci
+    si e' fermati al tetto o al tempo (`ritmo["entro"]`).
+
+    DIFFERENZE DA WOO, tutte dell'API:
+      · NESSUN CONTEGGIO: PrestaShop non dice quanti prodotti ha.
+        Quando il tetto cade su una pagina piena si fa UNA domanda in
+        piu' (un id, dopo l'ultimo) per sapere se ne restano: senza,
+        un negozio con esattamente `tetto` prodotti sarebbe «troncato»
+        a ogni giro, per sempre.
+      · IL PREZZO e' un campo calcolato che chiediamo noi
+        (`prezzo_finito`, IVA e riduzioni dentro) — vedi
+        `traduci_presta`.
+      · Giacenza e categorie sono risorse a parte: una chiamata per
+        giro le categorie, una ogni cento prodotti le giacenze.
+      · Le combinazioni NON si leggono (il prodotto si salta): quindi
+        niente rotazione, niente `_variazioni`."""
+    base = _base_woo(url_negozio)
+    intestazioni = _intestazioni_presta(credenziali)
+    ritmo = ritmo or {}
+    orologio = ritmo.get("orologio") or time.monotonic
+    entro = ritmo.get("entro")
+    prezzo = ("&price[prezzo_finito][use_tax]=1"
+              "&price[prezzo_finito][use_reduction]=1")
+    prodotti, pagina, restano, fermato = [], 0, False, False
+    while True:
+        url = (f"{base}/api/products?output_format=JSON&display=full"
+               f"&sort=[id_ASC]"
+               f"&limit={pagina * PER_PAGINA_PRESTA},{PER_PAGINA_PRESTA}"
+               + prezzo)
+        corpo = _chiama_presta(chiama, url, intestazioni, base, "products")
+        fetta = _voci_presta(corpo, "products")
+        prodotti.extend(fetta)
+        if len(fetta) < PER_PAGINA_PRESTA:
+            break
+        if len(prodotti) >= tetto:
+            if len(prodotti) > tetto:
+                restano = True
+            else:
+                # esattamente sul tetto, pagina piena: ne resta
+                # qualcuno? un id solo, dopo l'ultimo
+                sonda = (f"{base}/api/products?output_format=JSON"
+                         f"&display=[id]&sort=[id_ASC]"
+                         f"&limit={len(prodotti)},1")
+                restano = bool(_voci_presta(_chiama_presta(
+                    chiama, sonda, intestazioni, base, "products"),
+                    "products"))
+            break
+        pagina += 1
+        if pagina >= MAX_PAGINE_CATALOGO:
+            raise RuntimeError("il catalogo non finisce mai: oltre "
+                               f"{MAX_PAGINE_CATALOGO} pagine")
+        if entro is not None and orologio() >= entro:
+            fermato = True
+            break
+    completo = not restano and not fermato
+    avviso = "" if completo else _msg_troncato(tetto)
+    if fermato:
+        avviso = _msg_lento(len(prodotti))
+    prodotti = prodotti[:tetto]
+    # categorie e giacenze SOLO per quel che entra davvero (la prova
+    # del collegamento legge con tetto 1 e non deve chiedere cento id)
+    ids = [str(p.get("id")) for p in prodotti if str(p.get("id") or "")
+           .isdigit()]
+    if not prodotti:
+        return prodotti, avviso, completo   # niente da arricchire
+    nomi = _categorie_presta(base, intestazioni, chiama)
+    giacenze = _giacenze_presta(base, intestazioni, chiama, ids)
+    for p in prodotti:
+        pid = str(p.get("id") or "")
+        p["_base"] = base
+        if pid in giacenze:
+            p["_quantita"] = giacenze[pid]
+        assoc = p.get("associations")
+        di_lui = [_id_di(c) for c in ((assoc or {}).get("categories") or [])
+                  ] if isinstance(assoc, dict) else []
+        ordine = [str(p.get("id_category_default") or "")] + di_lui
+        visti, elenco = set(), []
+        for i in ordine:
+            if i in nomi and i not in visti:
+                visti.add(i)
+                elenco.append(nomi[i])
+        p["_categorie_nomi"] = elenco
+    return prodotti, avviso, completo
+
+
+LETTORI = {"shopify": leggi_catalogo_shopify, "woo": leggi_catalogo_woo,
+           "presta": leggi_catalogo_presta}
 
 
 # --- LO STOCK ---------------------------------------------------------
