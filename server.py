@@ -8111,6 +8111,12 @@ _RX_DATA_GIORNO = re.compile(r"(^|[^A-Za-zÀ-ÿ])(" + "|".join(_DATE_IT["giorni"
 _RX_DATA_GIORNO_CORTO = re.compile(r"(^|[^A-Za-zÀ-ÿ])(" + "|".join(_DATE_IT["gcorti"]) + r")(\.?\s+\d)", re.I)
 
 
+# un segno (non lettera, non cifra, non virgoletta, non punteggiatura) e
+# uno spazio in testa;
+# gemello di `T_RX_SEGNO` della pagina
+_RX_SEGNO = re.compile(r"^[^\w\s«“\"'(\[,.;:!?)\]]+\s+(?=[^\W\d_])")
+
+
 def data_in_lingua(s, lingua: str = "en", buco: bool = False):
     """PURA: le parole della data nella lingua data ('en', 'es'); il resto
     com'e'. Gemella di `dataInLingua` della pagina."""
@@ -8198,6 +8204,13 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
             rese = [traduci_en(p, False, lingua) for p in pezzi]
             if any(r is not None for r in rese):
                 return " ".join(r if r is not None else p for p, r in zip(pezzi, rese))
+    # (17 dic 2026, cantiere lingue-mesi) un segno davanti a una frase
+    # che il dizionario sa («⚠️ Non esiste»): il segno resta
+    segno = _RX_SEGNO.match(chiave)
+    if segno:
+        r = traduci_en(chiave[segno.end():], fondo, lingua)
+        if r is not None:
+            return segno.group(0) + r
     # (17 dic 2026) nessuna voce, ma una data sola: «21 dicembre»
     return _solo_data(chiave, lingua, fondo)
 

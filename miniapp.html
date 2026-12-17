@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '83481f6010';
+const LINGUA_VER = 'e84406b043';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '006b8c2dc1';
+const LINGUA_VER_ES = 'cb3b10d0bb';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31305,7 +31305,7 @@ function apriSwapDopoEntra(){
    sempre. La versione e' l'inizio dello sha256 dei due file (righe LF):
    la controlla `prove_swap_telefono`, cosi' un file cambiato non resta
    nella cache vecchia di un giorno. */
-const SWAP_TELEFONO_VER = '958d110686';
+const SWAP_TELEFONO_VER = 'c3338a20c0';
 const swapTelefonoPronto = () => typeof pannelloSwapTelefono === 'function';
 const SWAP_TIPI_FILE = ['boltz'];   // la lista chiusa, come sul server
 let swapTelefonoPromessa = null;
@@ -31592,14 +31592,49 @@ const SWAP_TESTI = {
               ricevi_ln: 'You receive on Lightning', rete_loro: 'Bitcoin network: the claim by {f}', fee_barattolo: 'Barattolo fee ({p}%)',
               commissione: 'Swap fee, {f} ({p}%)',
               rete_invio: 'Bitcoin network: departure',
-              rete_ritiro: 'Bitcoin network: arrival to you (estimate)'}}};
+              rete_ritiro: 'Bitcoin network: arrival to you (estimate)'}},
+  /* (17 dic 2026, cantiere lingue-mesi) lo spagnolo ha i suoi testi,
+     come l'inglese: il dizionario non li vedeva (stavano nelle eccezioni
+     di lingua/restano-italiane.txt perche' l'inglese ha il suo blocco), e
+     la pagina Swap in spagnolo usciva in italiano */
+  es: {titolo: 'Swap',
+       testo: 'Mueve tus sats entre Lightning y bitcoin on-\u2060chain.',
+       vuoto: 'Por ahora ningún swap y ningún cobro a tu dirección bitcoin.',
+       scegli: 'Cómo recibes los sats', onchain: 'A tu dirección bitcoin',
+       carico: 'Calculando cuánto recibes…',
+       titoloPrev: 'Cuánto recibes en tu dirección', ricevi: 'Recibes unos',
+       valgonoOra: 'Cifras de ahora: se vuelven a comprobar cuando confirmas.',
+       conferma: 'Confirmar', tornaLn: 'Cobra en Lightning',
+       sottoMinimo: 'Por debajo de {n} sats enviarlos a una dirección cuesta demasiado: cobra en Lightning.',
+       sopraTetto: 'Por encima de {n} sats, por ahora, solo Lightning.',
+       cambiata: 'Las cifras han cambiado: aquí están las nuevas.',
+       nonRisponde: '{f} no responde ahora: cobra en Lightning.',
+       spento: 'Ahora no se puede recibir en una dirección bitcoin: cobra en Lightning.',
+       eseguitoDa: 'El swap lo hace {n}',
+       ripiego: '{a} ha dado cifras que no cuadran: aquí están las de {b}.',
+       cambioSottoMinimo: 'El swap empieza desde {n} {u} {l}.',
+       cambioSopraTetto: 'Por ahora como mucho {n} {u} {l} cada vez.',
+       latoSoglia: {mandi: 'a enviar', ricevi: 'a recibir'},
+       cambioTettoGiorno: 'Hoy ya has hecho los {n} swaps posibles: vuelve a intentarlo mañana.',
+       cambioCifra: 'Escribe cuántos sats quieres cambiar.',
+       cambioNonRisponde: '{f} no responde ahora: vuelve a intentarlo en un rato.',
+       cambioSpento: 'Ahora el swap no se puede hacer.',
+       ricalcola: 'Recalcular',
+       reti: {ln: 'LN', btc: 'BTC'}, mandiBreve: 'Envías', riceviBreve: 'Recibes',
+       costo: 'Coste', dettagli: 'Detalles', nascondiDettagli: 'Ocultar',
+       titoloPrevSub: 'Cuánto envías en bitcoin', mandi: 'Envías a la dirección',
+       voci: {dovuto: 'Te corresponden', cambi: 'Cambias',
+              ricevi_ln: 'Recibes en Lightning', rete_loro: 'Red bitcoin: el cobro de {f}', fee_barattolo: 'Comisión Barattolo ({p} %)',
+              commissione: 'Coste del swap, {f} ({p} %)',
+              rete_invio: 'Red bitcoin: salida',
+              rete_ritiro: 'Red bitcoin: llegada a ti (estimación)'}}};
 function linguaSwap(){
   /* (17 nov 2026, inglese-tappa-1) la lingua di tutta l'app, decisa
      in testa alla pagina; il ramo sotto resta per i banchi di prove.py,
      che eseguono questa funzione da sola */
-  /* lo spagnolo non ha testi suoi qui: prende gli italiani, e li
-     traduce il dizionario come il resto della pagina */
-  if (typeof linguaApp === 'function') return linguaApp() === 'es' ? 'it' : linguaApp();
+  /* (17 dic 2026) lo spagnolo ha i suoi testi, come l'inglese: prima
+     prendeva gli italiani per il dizionario, che non li sapeva */
+  if (typeof linguaApp === 'function') return linguaApp();
   let l = '';
   try { l = String(tg?.initDataUnsafe?.user?.language_code || ''); } catch(e){}
   return (!l || l.toLowerCase().startsWith('it')) ? 'it' : 'en';
@@ -31701,6 +31736,10 @@ const T_RX_MESE = new RegExp('(^|[^A-Za-zÀ-ÿ])(\\d{1,2}\\s+)?(' + T_MESI.join(
 const T_RX_MESE_CORTO = new RegExp('(\\d{1,2}\\s+)(' + T_MESI_CORTI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
 const T_RX_GIORNO = new RegExp('(^|[^A-Za-zÀ-ÿ])(' + T_GIORNI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
 const T_RX_GIORNO_CORTO = new RegExp('(^|[^A-Za-zÀ-ÿ])(' + T_GIORNI_CORTI.join('|') + ')(\\.?\\s+\\d)', 'gi');
+/* un segno (non lettera, non cifra, non virgoletta, non punteggiatura) e
+   uno spazio in testa;
+   gemello di `_RX_SEGNO` in server.py */
+const T_RX_SEGNO = /^[^\p{L}\p{N}\s«“"'(\[_,.;:!?)\]]+\s+(?=\p{L})/u;
 function dataInLingua(s, buco){
   const d = T_DATE[LINGUA];
   if (!d || typeof s !== 'string' || !/[A-Za-zì]/.test(s)) return s;
@@ -31763,6 +31802,14 @@ function traduci(testo, fondo){
       const resa = pezzi.map(p => { const r = traduci(p, false); if (r != null) note++; return r ?? p; });
       if (note) return resa.join(' ');
     }
+  }
+  /* (17 dic 2026, cantiere lingue-mesi) un segno davanti a una frase
+     che il dizionario sa: «⚠️ » + l'errore del server («⚠️ Non esiste»),
+     «✅ », «🔒 ». Il segno resta, la frase si traduce */
+  const segno = T_RX_SEGNO.exec(chiave);
+  if (segno) {
+    const r = traduci(chiave.slice(segno[0].length), fondo);
+    if (r != null) return segno[0] + r;
   }
   /* (17 dic 2026) nessuna voce, ma una data sola: «21 dicembre», «lun 21
      dic», «dicembre 2026» (tolte le parole della data restano solo
@@ -32383,7 +32430,7 @@ async function caricaPreventivoSwap(id, ricontrolla){
 }
 function percentoSwap(p){
   const s = String(Number(p) || 0);
-  return linguaSwap() === 'it' ? s.replace('.', ',') : s;
+  return linguaSwap() !== 'en' ? s.replace('.', ',') : s;
 }
 /* `{f}` e' il fornitore del preventivo (20 ott 2026, l'instradatore: la
    commissione e l'invio sono SUOI, non sempre di SATS Routing) */

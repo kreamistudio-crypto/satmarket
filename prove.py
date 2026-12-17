@@ -227898,7 +227898,7 @@ console.log(JSON.stringify(out));
           ("}).observe(document.documentElement, {childList: true, subtree: true, characterData: true," in mini,
            "const T_ATTRIBUTI = ['placeholder', 'title', 'aria-label', 'alt'];" in mini,
            "function linguaSwap(){\n  /* (17 nov 2026, inglese-tappa-1)" in mini
-           and "  if (typeof linguaApp === 'function') return linguaApp() === 'es' ? 'it' : linguaApp();" in mini))
+           and "  if (typeof linguaApp === 'function') return linguaApp();" in mini))
     lista = open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read()
     compila = open(os.path.join("ci", "compila.txt"), encoding="utf-8").read()
     prova("inglese: il collaudo sta negli elenchi della CI", (True, True),
@@ -228267,7 +228267,7 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
         if (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
                 "LINGUE_FILE", "_DIZ_SERVER", "_RX_FRASE_INGOIATA", "_RX_TAGLIO_FRASI",
                 "_RX_RADICE_DESINENZA", "_RX_CATTURA_DESINENZA", "_DATE_IT", "_DATE_LINGUE",
-                "_RX_DATA_MESE", "_RX_DATA_MESE_CORTO", "_RX_DATA_GIORNO", "_RX_DATA_GIORNO_CORTO",
+                "_RX_DATA_MESE", "_RX_DATA_MESE_CORTO", "_RX_DATA_GIORNO", "_RX_DATA_GIORNO_CORTO", "_RX_SEGNO",
                 "_RISPOSTA_NEL_GRUPPO") for t in n.targets)) or (
                 isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in (
                 "_carica_en_server", "traduci_en", "traduci_pezzo_en", "traduci_messaggio_en",
@@ -228428,6 +228428,13 @@ console.log(JSON.stringify({male, casi: casi.map(c => traduci(c)), rx: [T_RADICE
          "“Calendario 12 marzo” is too big: the maximum is 15MB",
          "«Calendario 12 marzo» es demasiado grande: el máximo es 15MB"),
         ("Cerco", "Looking for", "Busco"),
+        # (il giro delle schermate, 17 dic) il segno davanti a un errore
+        # del server, le unita' dopo un numero scritto a parte
+        ("⚠️ Non esiste", "⚠️ It does not exist", "⚠️ No existe"),
+        ("ore", "hours", "horas"),
+        ("Il libro degli ordini non risponde (gli scambi non sono configurati).",
+         "The order book is not answering (trades are not set up).",
+         "El libro de órdenes no responde (los intercambios no están configurados)."),
     ]
     prova("date: col traduttore del server un testo o un buco che e' solo una "
           "data esce nella lingua («vuelve el 21 de diciembre»), una frase o "
@@ -228468,6 +228475,33 @@ console.log(JSON.stringify({casi: casi.map(c => traduci(c) ?? null),
             if re.match(r'^\s*"', r)).rstrip().rstrip(",") + "}")
         prova(f"cerco ({lingua}): nessuna resa lascia «Cerco» in italiano", [],
               [k for k, v in diz.items() if "Cerco" in k and "Cerco" in v])
+    # LO SWAP IN SPAGNOLO (17 dic 2026, il giro delle schermate): la
+    # pagina Swap e le carte del telefono hanno testi propri per lingua
+    # (SWAP_TESTI, SWAP_TESTI_T3), e lo spagnolo prendeva gli italiani —
+    # che il dizionario non sa, perche' stanno nelle eccezioni (l'inglese
+    # ha il suo blocco). Ora c'e' il blocco «es», con la stessa forma
+    # dell'italiano (stesse chiavi, stessi tipi), e linguaSwap() da' «es»
+    js_sw = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read().replace("\r\n", "\n")
+    bs = r"""
+__T__
+__T3__
+__LS__
+const forma = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]))
+  ? '{' + forma(o[k]) + '}' : typeof o[k] + (Array.isArray(o[k]) ? o[k].length : ''))).join(',');
+globalThis.linguaApp = () => 'es';
+console.log(JSON.stringify([forma(SWAP_TESTI.es) === forma(SWAP_TESTI.it), forma(SWAP_TESTI_T3.es) === forma(SWAP_TESTI_T3.it),
+  linguaSwap(), SWAP_TESTI_T3.es.paroleTit, SWAP_TESTI.es.vuoto]));
+""".replace("__T__", pezzo_js(mini, "const SWAP_TESTI = {", "function linguaSwap(){")) \
+   .replace("__T3__", pezzo_js(js_sw, "const SWAP_TESTI_T3 = {", "function t3(){")) \
+   .replace("__LS__", pezzo_js(mini, "function linguaSwap(){", "\n}") + "\n}\n")
+    o = _node_banco(bs)
+    if o is None:
+        salta("swap in spagnolo: i testi in node", "node non c'e'")
+    else:
+        prova("swap in spagnolo: la pagina e le carte del telefono hanno il blocco "
+              "«es» con la forma dell'italiano, e lo spagnolo lo usa",
+              [True, True, "es", "Tus 12 palabras",
+               "Por ahora ningún swap y ningún cobro a tu dirección bitcoin."], o)
 
 
 def prove_swap_fornitori():
@@ -231322,10 +231356,10 @@ def prove_nome_swap():
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     js = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read().replace("\r\n", "\n")
     prova("la scheda in basso e il titolo della pagina dicono «Swap», in "
-          "italiano e in inglese", (1, 0, 1, 1, 2, 1),
+          "italiano, inglese e spagnolo", (1, 0, 1, 1, 1, 3, 1),
           (mini.count("+ '<span class=\"eti-ricevi\">Swap</span>';"),
            mini.count("+ '<span class=\"eti-ricevi\">Cambio</span>';"),
-           mini.count("it: {titolo: 'Swap',"), mini.count("en: {titolo: 'Swap',"),
+           mini.count("it: {titolo: 'Swap',"), mini.count("en: {titolo: 'Swap',"), mini.count("es: {titolo: 'Swap',"),
            js.count("    cambio: 'Swap',"), js.count("Vai allo Swap") + mini.count("Vai allo Swap")))
     prova("nessun «pagina «Cambio»» rimasto nelle parole dette agli utenti",
           (0, 0, 0),
@@ -231560,11 +231594,11 @@ def prove_cambio_libero():
                                                           # suo «non risponde» non c'e' piu')
     testi = pezzo_js(mini, "const SWAP_TESTI = {", "function linguaSwap(){")
     chiavi = ("SottoMinimo", "SopraTetto", "TettoGiorno", "Cifra", "NonRisponde", "Spento")
-    prova("i sei rifiuti del cambio nella pagina, in due lingue, senza «incassa in Lightning»",
-          ([2] * 6, 0), ([testi.count(f"cambio{k}:") for k in chiavi],
+    prova("i sei rifiuti del cambio nella pagina, in tre lingue, senza «incassa in Lightning»",
+          ([3] * 6, 0), ([testi.count(f"cambio{k}:") for k in chiavi],
                          sum("lightning" in r.lower() for r in testi.split("\n")
                              if any(f"cambio{k}:" in r for k in chiavi))))
-    prova("la cella in basso e la pagina: «Swap», in due lingue (12 nov 2026)", (1, 2),
+    prova("la cella in basso e la pagina: «Swap», in tre lingue (12 nov 2026)", (1, 3),
           (mini.count("""+ '<span class="eti-ricevi">Swap</span>';"""),
            testi.count("titolo: 'Swap',")))
     lista = open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read()
@@ -232168,7 +232202,8 @@ console.log(JSON.stringify(fuori));
     # (28 ott 2026, euro-ordine) l'unica eccezione, chiesta da Andrea:
     # «on-chain» dopo «bitcoin» nel sottotitolo della pagina «Cambio»
     ammesse = ("Sposta i tuoi sats fra Lightning e bitcoin on-chain.",
-               "Move your sats between Lightning and on-chain bitcoin.")
+               "Move your sats between Lightning and on-chain bitcoin.",
+               "Mueve tus sats entre Lightning y bitcoin on-chain.")
     # (il word joiner dopo il trattino tiene «on-chain» intero a 320 px:
     # le parole si guardano senza)
     frasi = [f.replace("\u2060", "") for f in frasi]
@@ -232222,7 +232257,7 @@ console.log(JSON.stringify(fuori));
            mini.count(".cambio-cifra-campo.btc{width:10ch}"),
            ".cambio-cifra{font-size:20px}" in mini[mini.index("@media (max-width:350px){\n    .cambio-lato{gap:8px"):][:200]))
     prova("...il sottotitolo del Cambio dice «bitcoin on-chain» (Andrea), mai spezzato",
-          [1, 1, 2], [frasi.count(a) for a in ammesse] + [testi.count("on-\\u2060chain")])
+          [1, 1, 1, 3], [frasi.count(a) for a in ammesse] + [testi.count("on-\\u2060chain")])
     # (9 nov 2026, nome-onchain) «On-chain» fra virgolette e' il NOME della
     # voce del Profilo dove stanno le parole, non una parola tecnica della
     # frase: si guarda il resto
@@ -232235,7 +232270,7 @@ console.log(JSON.stringify(fuori));
     # misura e stessi loghi e tendine») le pillole dei riquadri dicono le
     # sigle di SATS Routing, «LN» e «BTC»; l'«On-chain» del giro prima e' via
     prova("...e nelle pillole dei riquadri le sigle «LN» e «BTC»",
-          (2, 0), (testi.count("reti: {ln: 'LN', btc: 'BTC'}"), frasi.count("On-chain")))
+          (3, 0), (testi.count("reti: {ln: 'LN', btc: 'BTC'}"), frasi.count("On-chain")))
     # (28 ott 2026, cambio-euro, Andrea: «voglio vedere il controvalore in
     # euro sotto alla cifra») il «≈ €» sotto ogni cifra usa il cambio di
     # tutta l'app e tace senza un cambio vero; entrando nella pagina un
@@ -232253,7 +232288,7 @@ console.log(JSON.stringify(fuori));
     # un nome che valga per le due direzioni, chiesto da Andrea
     # (12 nov 2026, cantiere nome-swap, Andrea: «si») ora «Swap», it e en
     prova("il tasto in basso e la pagina si chiamano «Swap»",
-          (True, False, 2),
+          (True, False, 3),
           (cella.rstrip().endswith("+ '<span class=\"eti-ricevi\">Swap</span>';"),
            "Cambio" in cella, testi.count("titolo: 'Swap',")))
     # (28 ott 2026, costo-una-riga) in BTC la riga del costo andava a capo a

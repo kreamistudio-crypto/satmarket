@@ -188,3 +188,13 @@ Byte
 # (17 dic 2026) i giorni gia' tradotti delle date (T_DATE), che il lettore prende per italiani
 Tue
 mié
+# (17 dic 2026) il blocco spagnolo dei testi dello Swap (SWAP_TESTI.es), che il lettore prende per italiano
+Cifras de ahora: se vuelven a comprobar cuando confirmas.
+Por debajo de {n} sats enviarlos a una dirección cuesta demasiado: cobra en Lightning.
+Ahora no se puede recibir en una dirección bitcoin: cobra en Lightning.
+{a} ha dado cifras que no cuadran: aquí están las de {b}.
+{f} no responde ahora: vuelve a intentarlo en un rato.
+Ahora el swap no se puede hacer.
+Envías a la dirección
+Coste del swap, {f} ({p} %)
+Red bitcoin: llegada a ti (estimación)
