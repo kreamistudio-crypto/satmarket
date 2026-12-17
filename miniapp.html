@@ -891,6 +891,26 @@
     .tag-price.fisso-sats .fs-lucchetto i,.paese-foglio{animation:none}
   }
   .fisso-sats-riga{font-size:13px;color:var(--muted);margin-top:4px}
+  /* ...E NELLE SEZIONI (17 dic 2026, Andrea: «evidenziare, con lo stesso stile, gli annunci
+     che hanno il prezzo fisso in sats, come è nel market»): lo stesso cartellino arancio col
+     lucchetto, nella misura del prezzo di ogni card (B&B, libri, motori, lavoro, buoni).
+     Nella ₿ottega il cartellino c'e' gia', arancio e tagliato a etichetta (clip-path): si
+     scurisce e il lucchetto entra DENTRO, al posto del forellino, o il taglio lo mangerebbe */
+  .sz-fs{position:relative;display:inline-block;padding:4px 10px 3px;border-radius:9px;line-height:1;
+    white-space:nowrap;background:linear-gradient(160deg,#F7931A,#D66D00);border:1px solid #7A3A00;
+    color:#fff !important;text-shadow:none}
+  .sz-fs .unit{color:#fff;opacity:1}
+  .sz-bt .cr.fs{background:linear-gradient(160deg,#F7931A,#D66D00);padding-left:14px}
+  .sz-bt .cr.fs::before{display:none}
+  .sz-bt .cr.fs .fs-lucchetto{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;
+    margin-right:5px;vertical-align:-3px;border-radius:50%;background:#1D1308;border:1.5px solid #fff;font-size:9px;line-height:1}
+  .sz-fs .fs-lucchetto{position:absolute;right:-10px;top:-11px;width:22px;height:22px;
+    border-radius:50%;background:#1D1308;border:2px solid #fff;display:flex;align-items:center;
+    justify-content:center;font-size:10.5px;line-height:1;box-shadow:0 3px 6px rgba(0,0,0,.35)}
+  .sz-fs .fs-lucchetto i,.sz-bt .cr.fs .fs-lucchetto i{font-style:normal;display:inline-block;animation:fsChiude 2.2s ease-in-out infinite}
+  @media (prefers-reduced-motion: reduce){
+    .sz-fs .fs-lucchetto i,.sz-bt .cr.fs .fs-lucchetto i{animation:none}
+  }
   /* ---- LE NOTIZIE DI BARATTOLO (23 nov 2026, Andrea: «levami il toggle
      della classifica, quella classifica non la stiamo usando; fammi un
      toggle con un'icona dedicata che porta al canale ufficiale per le
@@ -2898,6 +2918,16 @@
   .sz-cerca-q{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:15px;
     background:rgba(255,255,255,.92);color:#2b1d0e;font:700 15px/1 'Nunito',sans-serif;box-shadow:inset 0 0 0 1.5px rgba(247,147,26,.7)}
   .sz-cerca-q input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;padding:0}
+  /* IL TOGGLE € / ₿ ANCHE NELLE SEZIONI (17 dic 2026, Andrea: «metterei il toggle euro
+     Bitcoin anche nelle varie sezioni, magari sempre dove c'è la barra di ricerca»): in fondo
+     al campo, nello stile F della barra del Market (70ad0b15): niente fondo, il simbolo scelto
+     pieno e l'altro sbiadito. Prende il colore del campo, scuro sul chiaro e chiaro sul vetro */
+  .sz-cerca-q .cur-seg.sz-cur{position:static;transform:none;flex:none;margin-right:-8px;padding:0;
+    border-radius:0;overflow:visible;background:none}
+  .sz-cerca-q .sz-cur button{height:36px;min-width:0;padding:0 9px;border-radius:0;background:none;
+    color:inherit;font:800 18px/1 system-ui,sans-serif}
+  .sz-cerca-q .sz-cur button.active{background:none;color:inherit}
+  .sz-cerca-q .sz-cur button:not(.active){opacity:.45}
   .sz-vetro{margin:0 14px;padding:12px;border-radius:22px;background:rgba(255,250,242,.95);box-shadow:0 14px 34px rgba(0,0,0,.3)}
   html[data-tema=scuro] .sz-vetro{background:rgba(26,19,11,.94)}
   html[data-tema=scuro] .sz-vetro .sz-cerca-q{background:rgba(0,0,0,.35);color:#f4ead8}
@@ -2957,6 +2987,11 @@
   .sz-casa .piccolo{margin-top:3px;font:800 12.5px/1 'Nunito',sans-serif;color:#e06c00}
   .sz-casa p{margin:12px 0 0;font:500 13.5px/1.45 'Nunito',sans-serif;opacity:.88}
   .sz-casa .prezzo b small{font:700 14px/1 'Nunito',sans-serif;opacity:.75}
+  /* il cartellino del prezzo fisso in sats (17 dic 2026) non e' la riga dei posti: la regola
+     sugli span qui sopra lo sbiadiva e lo rimpiccioliva */
+  .sz-casa .prezzo .sz-fs,.sz-casa .prezzo .sz-fs .unit{opacity:1;font:inherit;font-size:22px}
+  .sz-casa .prezzo .sz-fs .unit{font-size:14px}
+  .sz-casa .prezzo .sz-fs .fs-lucchetto{opacity:1;font:400 10.5px/1 system-ui,sans-serif}
   .sz-casa .libera{position:absolute;top:12px;right:12px;padding:7px 11px;border-radius:999px;background:#2BB673;color:#fff;
     font:800 12px/1 'Nunito',sans-serif;box-shadow:0 4px 10px rgba(0,0,0,.25)}
   .sz-casa .chip{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:0;border:0;border-radius:0;background:none;box-shadow:none}
@@ -3103,6 +3138,8 @@
     border-radius:4px 6px 6px 4px;font:800 15px/1 'Baloo 2',sans-serif;transform:rotate(-5deg);box-shadow:0 4px 8px rgba(0,0,0,.35);
     clip-path:polygon(9px 0,100% 0,100% 100%,9px 100%,0 50%)}
   .sz-bt .cr *{color:inherit !important;opacity:1 !important}
+  /* (17 dic 2026) l'altra valuta, piccola, sotto la cifra del cartellino, come nel Market */
+  .sz-bt .cr small{display:block;margin-top:2px;font:700 10.5px/1 'Nunito',sans-serif}
   .sz-bt .cr::before{content:'';position:absolute;left:8px;top:50%;width:5px;height:5px;margin-top:-2.5px;border-radius:50%;background:#f3ead4}
   .sz-bt b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:18px;
     font:800 15px/1.15 'Baloo 2',sans-serif}
@@ -3145,6 +3182,7 @@
   .sz-vicino b{display:block;margin-top:6px;font:700 13px/1.25 Georgia,serif;color:var(--inch,#2b1d0e);
     overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .sz-vicino .v > span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;font:700 12px/1 'Nunito',sans-serif;color:#8a6a3c}
+  .sz-vicino .v > span.pz-sub{margin-top:3px;font-size:10.5px;opacity:.85}
   .sz-biglietto::before{content:"";position:absolute;top:-7px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;
     background:radial-gradient(circle at 35% 35%,#ff9d9d,#d22d2d);box-shadow:0 3px 4px rgba(0,0,0,.4)}
   /* ===== MOTORI: asfalto, mezzeria e targa ===== */
@@ -3186,6 +3224,10 @@
   .sz-auto .targa b{padding:0 9px;display:flex;align-items:center;font:800 13px/1 'Nunito',sans-serif;letter-spacing:1.5px;color:#111}
   .sz-auto .prezzo{position:absolute;left:12px;right:12px;bottom:10px;text-align:right;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
   .sz-auto .prezzo b{display:block;font:800 26px/1 'Baloo 2',sans-serif}
+  /* L'ALTRA VALUTA SOTTO, COME NEL MARKET (17 dic 2026, Andrea: «per gli annunci che non hanno
+     il prezzo fisso in sats, sulla card deve essere mostrato sia il prezzo in euro che in sats,
+     con la priorità che uno ha scelto»): qui la card diceva una cifra sola */
+  .sz-auto .prezzo .pz-sub{display:block;margin-top:4px;font:700 12px/1 'Nunito',sans-serif;opacity:.9}
   .sz-auto .corpo{padding:12px 14px 14px}
   .sz-auto .corpo > b{display:block;font:800 19px/1.1 'Baloo 2',sans-serif;color:#fff}
   .sz-auto .spec{display:grid;grid-template-columns:repeat(var(--n,3),1fr);margin-top:10px;border-top:1px solid rgba(255,255,255,.08)}
@@ -3288,6 +3330,7 @@
     transform-origin:50% 160%;cursor:pointer}
   .sz-ventaglio .vc i{display:block;font:800 12px/1 'Nunito',sans-serif;font-style:normal;letter-spacing:1.4px;text-transform:uppercase;opacity:.85}
   .sz-ventaglio .vc b{position:absolute;left:16px;bottom:12px;font:800 26px/1 'Baloo 2',sans-serif}
+  .sz-ventaglio .vc b small{display:block;margin-top:3px;font:700 11px/1 'Nunito',sans-serif;opacity:.85}
   .sz-ventaglio .vc b .unit{font-size:15px;margin-left:3px}
   .sz-ventaglio .vc b .circa{display:none}
   .sz-ventaglio .v1{transform:rotate(-14deg)}
@@ -29781,7 +29824,7 @@ function renderSezione(){
         <span class="e">${esc(v.n)}</span></button>`).join('')}</div></div>`;
   const cerca = `<label class="sz-cerca-q">🔎<input id="sezQ" type="search" enterkeyhint="search"
       placeholder="${esc(P.cerca)}" value="${esc(st.q)}" oninput="sezCercaDopo()"
-      onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();sezCercaOra()}"></label>`;
+      onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur();sezCercaOra()}">${szCurToggle()}</label>`;
   let testa = '', coda = '';
   if (k === 'bnb') testa = `<div class="sz-bb-fondo">${SZ_BB_FOTO.map((p, i) =>
       `<div class="pae${i === 0 ? ' on' : ''}" data-f="${SZ_IC('bnb-' + p)}"${i < 2 || i === SZ_BB_FOTO.length - 1 ? ` style="background-image:url(${SZ_IC('bnb-' + p)})"` : ''}></div>`).join('')}
@@ -30274,7 +30317,7 @@ function disegnaVicino(items){
   if (!vicini.length) vicini = primaNuovi(items.filter(l => sezDove(l) && l.photos && l.photos[0])).slice(0, 10);
   w.innerHTML = vicini.length ? `<h2 class="sz-h2">Vicino a te</h2><div class="sz-vicino">${vicini.map(l => `
     <div class="v" onclick="openDetail(${+l.id})"><div class="f">${sezImg(sezFoto(l, true), l)}</div>
-      <b>${esc(l.title)}</b><span>📍 ${esc(sezDove(l))} · ${szPrezzo(l).big}</span></div>`).join('')}</div>` : '';
+      <b>${esc(l.title)}</b><span>📍 ${esc(sezDove(l))} · ${szPrezzo(l).nudo}</span>${szPrezzo(l).small ? `<span class="pz-sub">${szPrezzo(l).small}</span>` : ''}</div>`).join('')}</div>` : '';
 }
 function sezScegliVoce(i){
   const st = sezSt(sezAperta);
@@ -30443,7 +30486,7 @@ function disegnaListaSezione(){
     el('sezVentaglio').innerHTML = tre.map((l, i) => {
       const c = sezColoreBuono(l);
       return `<div class="vc v${i + 1}" style="--c1:${c[0]};--c2:${c[1]}" onclick="openDetail(${+l.id})"><div class="olo"></div>
-        <i>${esc(sezTipoBuono(l))}</i><b>${szPrezzo(l).big}</b></div>`;
+        <i>${esc(sezTipoBuono(l))}</i><b>${szPrezzo(l).nudo}${szPrezzo(l).small ? `<small>${szPrezzo(l).small}</small>` : ''}</b></div>`;
     }).join('');
     el('sezVentaglio').style.display = tre.length ? '' : 'none';
   }
@@ -30452,7 +30495,7 @@ function disegnaListaSezione(){
 function szCardBottega(l){
   const p = szPrezzo(l), dove = sezDove(l), st = sezStelle(l);
   return `<div class="sz-bt" role="button" tabindex="0" onclick="openDetail(${+l.id})">
-    <div class="fw"><div class="ft">${sezImg(sezFoto(l, true), l)}</div><div class="cr">${p.big}</div></div>
+    <div class="fw"><div class="ft">${sezImg(sezFoto(l, true), l)}</div><div class="cr${p.fs ? ' fs' : ''}">${p.fs ? SZ_FS_LUCCHETTO : ''}${p.nudo}${p.small ? `<small>${p.small}</small>` : ''}</div></div>
     <b>${esc(l.title)}</b><span class="dv">${st ? `<span class="st">${st}</span>${dove ? ' · ' : ''}` : ''}${dove ? '📍 ' + esc(dove) : ''}</span></div>`;
 }
 const sezFoto = (l, mini) => (mini ? (l.thumbs && l.thumbs[0]) : null) || (l.photos && l.photos[0]) || '';
@@ -30538,7 +30581,24 @@ function sezColoreBuono(l){
 }
 /* il prezzo delle card passa dal giudice di sempre (lampo, sconto,
    accordo), una volta sola per tutte le sezioni */
-const szPrezzo = l => prezzoParte(prezzoMostrato(l));
+/* IL PREZZO FISSO IN SATS (17 dic 2026): la stessa regola della card del Market
+   (`fissoInSats`): solo i sats, mai l'euro, e il cartellino arancio col lucchetto quando il
+   prezzo e' quello di listino; con lampo, sconto, accordo, ferie o esaurito restano solo i
+   sats, senza cartellino. Solo il bollino: l'ordine delle liste non cambia (Andrea 16 dic).
+   `nudo` e' la cifra senza vestito, per i posti piccoli (ventaglio, «Vicino a te») e per il
+   cartellino della ₿ottega, che e' gia' suo */
+const SZ_FS_LUCCHETTO = '<span class="fs-lucchetto" aria-hidden="true"><i>🔒</i></span>';
+function szPrezzo(l){
+  const v = prezzoMostrato(l), p = prezzoParte(v);
+  if (!fissoInSats(l)) return Object.assign(p, {nudo: p.big, fs: false});
+  const sats = fmt(satsAnnuncio(v)) + '<span class="unit">sats</span>';
+  const fs = !esaurito(l) && !inFerie(l) && !giudizioPrezzo(l).motivo && !scontoQui(l, 1) && !l.inPalio;
+  return {big: fs ? `<span class="sz-fs">${sats}${SZ_FS_LUCCHETTO}</span>` : sats, small: '', nudo: sats, fs};
+}
+/* il toggle € / ₿ in fondo al campo di ricerca della sezione: gli stessi tasti di tutti gli
+   altri (`data-cur`, li accende insieme aggiornaCurToggle) */
+const szCurToggle = () => `<span class="cur-seg sz-cur" title="Mostra i prezzi in euro o in sats">${['eur', 'sats'].map(v =>
+  `<button type="button" data-cur="${v}"${valutaVista === v ? ' class="active"' : ''} onclick="setValuta('${v}')">${v === 'eur' ? '€' : '₿'}</button>`).join('')}</span>`;
 /* il timbro dei libri in prestito: libero, fuori senza data (chi l'ha
    preso non l'ha ancora ricevuto), o il giorno in cui torna */
 function szTimbro(l){
@@ -30667,7 +30727,7 @@ const SZ_CARD = {
     return `<div class="sz-auto" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="foto">${sezImg(sezFoto(l), l)}<div class="vl"></div>
         ${dove ? `<div class="targa"><i>I</i><b>${esc(dove.toUpperCase().slice(0, 14))}</b></div>` : ''}
-        <div class="prezzo"><b>${p.big}</b></div></div>
+        <div class="prezzo"><b>${p.big}</b>${p.small ? `<span class="pz-sub">${p.small}</span>` : ''}</div></div>
       <div class="corpo"><b>${esc(l.title)}</b>${spec.length ? `<div class="spec" style="--n:${spec.length}">${spec.map(s =>
         `<div><b>${esc(s[0])}</b><span>${s[1]}</span></div>`).join('')}</div>` : ''}</div></div>`;
   },
@@ -41050,6 +41110,8 @@ function setValuta(v){
      —, la scheda invece si riscrive IN PLACE, o si porterebbe via il
      tracciamento a meta' o il codice appena incollato. */
   if (el('view-affari')?.classList.contains('active')) renderOrders();
+  /* e la pagina della sezione (17 dic 2026): il toggle sta anche nel suo campo di ricerca */
+  if (el('view-sezione')?.classList.contains('active')) disegnaListaSezione();
   aggiornaCifreOrdine();
 }
 /* I toggle valuta sono due (searchbar e dettaglio) e vanno accesi

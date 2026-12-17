@@ -2044,3 +2044,9 @@ frase: Sulla card di ogni annuncio ora c'è la bandiera del paese da cui parte, 
 dove: Esplora → la riga in basso di ogni card, a destra.
 leva: VETRINA_PAESI
 pubblico: sì
+
+## 2026-12-17 · sezioni-sats-toggle
+frase: Anche nelle sezioni (B&B, Libri, Motori, Lavoro, Gift card) chi mette un prezzo fisso in sats si vede subito: cartellino arancio col lucchetto 🔒. E nella barra di ricerca di ogni sezione ci sono € e ₿ per leggere i prezzi nella valuta che preferisci; gli altri annunci mostrano tutte e due le cifre.
+dove: Esplora → una linguetta delle sezioni → la barra di ricerca in cima e le card degli annunci.
+leva: MACRO_SEZIONI (accesa di serie, con MACRO_SEZIONI_SOLO_ADMIN)
+pubblico: no

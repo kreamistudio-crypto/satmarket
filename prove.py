@@ -33636,7 +33636,10 @@ def prove_pagina_acquisto():
     #    data-cur: aggiornaCurToggle non deve toccarla (vedi toggleValuta).
     #    DIECI dall'8 dic 2026: via quello della lista Ordini (Andrea: «il
     #    toggle euro o bitcoin lo leverei [...] ha poco senso qui»).
-    prova("...e le superfici del toggle sono dieci (una e' «come paghi»)", [10, 1],
+    #    UNDICI dal 17 dic 2026: la barra di ricerca delle sezioni
+    #    (`szCurToggle`, Andrea: «il toggle euro Bitcoin anche nelle varie
+    #    sezioni»), coi data-cur di tutti: la accende aggiornaCurToggle.
+    prova("...e le superfici del toggle sono undici (una e' «come paghi»)", [11, 1],
           [mini3.count('class="cur-seg'), mini3.count('data-paga="eur"')])
     prova("...tutte pescate per data-cur, mai per id", True,
           "'.cur-seg button[data-cur]'" in mini3)
@@ -264387,7 +264390,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -266399,7 +266402,7 @@ def prove_sezioni_pc():
         return r"""
 const sezNorm = t => String(t || '').toLowerCase();
 const sezDove = l => l.comune || '';
-const esc = s => String(s), sezImg = () => '', sezFoto = () => '', szPrezzo = () => ({big: ''});
+const esc = s => String(s), sezImg = () => '', sezFoto = () => '', szPrezzo = () => ({big: '', nudo: ''});
 let myZonaVendi = %s;
 const carta = id => ({getAttribute: () => `openDetail(${id})`});
 const striscia = {getAttribute: () => null};
@@ -266435,6 +266438,107 @@ console.log(JSON.stringify([...w.innerHTML.matchAll(/openDetail\((\d+)\)/g)].map
     if r is not None:
         prova("...controprova: senza l'ordine la fila ripete i libri appena sopra", True,
               r[:9] == list(range(1, 10)))
+
+
+def prove_sezioni_sats_toggle():
+    """IL PREZZO FISSO IN SATS E IL TOGGLE € / ₿ NELLE SEZIONI (17 dic 2026,
+    cantiere sezioni-sats-toggle, Andrea: «evidenziare, con lo stesso stile,
+    gli annunci che hanno il prezzo fisso in sats, come è nel market» e «il
+    toggle euro Bitcoin anche nelle varie sezioni, dove c'è la barra di
+    ricerca»). Il banco ESEGUE szPrezzo (l'aiuto unico delle card delle
+    sezioni) e szCurToggle; le sentinelle guardano i chiamanti, il CSS e il
+    ridisegno al cambio di valuta. Le controprove rompono la regola."""
+    print("\n[sezioni: cartellino del prezzo fisso in sats e toggle € / ₿]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    css = re.sub(r"/\*.*?\*/", "", mini, flags=re.S)
+    corpo = pezzo_js(mini, "function szPrezzo(l){", "\n}\n") + "\n}\n"
+    lucch = pezzo_js(mini, "const SZ_FS_LUCCHETTO = ", ";\n") + ";\n"
+    tog = pezzo_js(mini, "const szCurToggle = () => ", ";\n") + ";\n"
+
+    def banco(fn):
+        return lucch + tog + r"""
+const fmt = n => String(n);
+let valutaVista = 'eur';
+const prezzoMostrato = l => l;
+const prezzoParte = l => ({big: 'EUR' + l.price, small: 'piccola'});
+const satsAnnuncio = l => l.price;
+const fissoInSats = l => l.valuta === 'sats';
+const esaurito = l => !!l.esa, inFerie = l => !!l.ferie, scontoQui = l => !!l.sconto;
+const giudizioPrezzo = l => ({motivo: l.lampo ? 'lampo' : ''});
+""" + fn + r"""
+const r = {};
+r.euro = szPrezzo({valuta: 'eur', price: 100});
+r.sats = szPrezzo({valuta: 'sats', price: 21000});
+r.lampo = szPrezzo({valuta: 'sats', price: 21000, lampo: 1});
+r.esa = szPrezzo({valuta: 'sats', price: 21000, esa: 1});
+r.palio = szPrezzo({valuta: 'sats', price: 21000, inPalio: 1});
+r.togEur = szCurToggle();
+valutaVista = 'sats'; r.togSats = szCurToggle();
+console.log(JSON.stringify(r));
+"""
+    r = _node_banco(banco(corpo))
+    if r is None:
+        salta("sezioni sats e toggle: il banco", "node non c'e'")
+    else:
+        prova("annuncio in euro: il prezzo di sempre, nudo uguale al grande, niente cartellino",
+              ["EUR100", "piccola", "EUR100", False],
+              [r["euro"]["big"], r["euro"]["small"], r["euro"]["nudo"], r["euro"]["fs"]])
+        prova("prezzo fisso in sats: solo i sats nel cartellino arancio col lucchetto, "
+              "niente euro sotto", [True, True, "", True, '21000<span class="unit">sats</span>'],
+              [r["sats"]["big"].startswith('<span class="sz-fs">21000'),
+               'class="fs-lucchetto"' in r["sats"]["big"], r["sats"]["small"], r["sats"]["fs"],
+               r["sats"]["nudo"]])
+        prova("...con lampo, esaurito o in palio restano solo i sats, senza cartellino",
+              [False] * 3 + ['21000<span class="unit">sats</span>'] * 3,
+              [r["lampo"]["fs"], r["esa"]["fs"], r["palio"]["fs"],
+               r["lampo"]["big"], r["esa"]["big"], r["palio"]["big"]])
+        prova("il toggle della sezione accende la valuta che si sta guardando, "
+              "coi data-cur di tutti gli altri", [True, True, True],
+              ['data-cur="eur" class="active"' in r["togEur"],
+               'data-cur="sats" class="active"' in r["togSats"],
+               r["togEur"].count('onclick="setValuta(') == 2])
+        rotta = corpo.replace("if (!fissoInSats(l)) return", "if (true) return")
+        r2 = _node_banco(banco(rotta))
+        if r2 is not None:
+            prova("...controprova: senza la regola il prezzo fisso in sats torna in euro", True,
+                  r2["sats"]["big"] == "EUR21000" and not r2["sats"]["fs"])
+        rotta = corpo.replace("&& !l.inPalio", "")
+        r3 = _node_banco(banco(rotta))
+        if r3 is not None:
+            prova("...controprova: senza la porta del palio il cartellino si accende", True,
+                  r3["palio"]["fs"])
+
+    # i chiamanti: ogni card delle sezioni passa da szPrezzo, il toggle sta nel campo
+    rs = pezzo_js(mini, "function renderSezione(){", "\n}\n")
+    prova("il toggle sta nel campo di ricerca di ogni sezione (uno solo, nel template comune)", [1, True],
+          [rs.count("${szCurToggle()}</label>"), "const cerca = `<label class=\"sz-cerca-q\">" in rs])
+    prova("...e il cambio di valuta ridisegna la sezione aperta", True,
+          "if (el('view-sezione')?.classList.contains('active')) disegnaListaSezione();"
+          in pezzo_js(mini, "function setValuta(v){", "\n}\n"))
+    prova("i posti piccoli e il cartellino della ₿ottega usano la cifra nuda", [True, True, True],
+          ["${szPrezzo(l).nudo}</span>" in mini, "<b>${szPrezzo(l).nudo}" in mini,
+           "<div class=\"cr${p.fs ? ' fs' : ''}\">${p.fs ? SZ_FS_LUCCHETTO : ''}${p.nudo}" in mini])
+    # L'ALTRA VALUTA SOTTO (Andrea 17 dic 11:30: «per gli annunci che non hanno il prezzo
+    # fisso in SAT, sulla card deve essere mostrato sia il prezzo in euro che in sats»):
+    # ₿enzina, la griglia della ₿ottega, «Vicino a te» e il ventaglio dicevano una cifra sola
+    car = pezzo_js(mini, "const SZ_CARD = {", "\n};\n")
+    prova("le card senza prezzo fisso in sats dicono anche l'altra valuta (₿enzina, ₿ottega, "
+          "Vicino a te, ventaglio)", [True] * 4,
+          ["<div class=\"prezzo\"><b>${p.big}</b>${p.small ? `<span class=\"pz-sub\">${p.small}</span>` : ''}</div>" in car,
+           "${p.nudo}${p.small ? `<small>${p.small}</small>` : ''}</div>" in mini,
+           "${szPrezzo(l).small ? `<span class=\"pz-sub\">${szPrezzo(l).small}</span>` : ''}" in mini,
+           "<b>${szPrezzo(l).nudo}${szPrezzo(l).small ? `<small>${szPrezzo(l).small}</small>` : ''}</b>" in mini])
+    prova("...e le altre card la dicevano gia' (B&B, libri, lavoro, buoni)", [True] * 4,
+          ["<div class=\"piccolo\">${p.small}" in car, "<div class=\"pz\">${p.big} <small>${p.small}</small></div>" in car,
+           "<div class=\"pz2\">${p.big} <small>${p.small}</small></div>" in car,
+           "<div class=\"gcp\">${p.big} <small>${p.small}</small></div>" in car])
+    prova("il CSS: toggle stile F (niente fondo, l'altra sbiadita), cartellino arancio, "
+          "B&B non lo sbiadisce", [True] * 5,
+          [".sz-cerca-q .sz-cur button.active{background:none;color:inherit}" in css,
+           ".sz-cerca-q .sz-cur button:not(.active){opacity:.45}" in css,
+           "background:linear-gradient(160deg,#F7931A,#D66D00);border:1px solid #7A3A00" in css,
+           ".sz-casa .prezzo .sz-fs,.sz-casa .prezzo .sz-fs .unit{opacity:1;" in css,
+           ".sz-bt .cr.fs::before{display:none}" in css])
 
 
 def prove_tutorial_sezioni():
@@ -269642,7 +269746,7 @@ def main():
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
     prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
-    prove_sezioni_pc,
+    prove_sezioni_pc, prove_sezioni_sats_toggle,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,
