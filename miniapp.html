@@ -30590,7 +30590,9 @@ function sezColoreBuono(l){
 const SZ_FS_LUCCHETTO = '<span class="fs-lucchetto" aria-hidden="true"><i>🔒</i></span>';
 function szPrezzo(l){
   const v = prezzoMostrato(l), p = prezzoParte(v);
-  if (!fissoInSats(l)) return Object.assign(p, {nudo: p.big, fs: false});
+  /* l'asta resta fuori, come nella card del Market (`!asta && fissoInSats`): il suo prezzo e'
+     la puntata, non un listino fisso (revisione della promozione, 17 dic) */
+  if (astaE(l) || !fissoInSats(l)) return Object.assign(p, {nudo: p.big, fs: false});
   const sats = fmt(satsAnnuncio(v)) + '<span class="unit">sats</span>';
   const fs = !esaurito(l) && !inFerie(l) && !giudizioPrezzo(l).motivo && !scontoQui(l, 1) && !l.inPalio;
   return {big: fs ? `<span class="sz-fs">${sats}${SZ_FS_LUCCHETTO}</span>` : sats, small: '', nudo: sats, fs};

@@ -266464,6 +266464,7 @@ const prezzoParte = l => ({big: 'EUR' + l.price, small: 'piccola'});
 const satsAnnuncio = l => l.price;
 const fissoInSats = l => l.valuta === 'sats';
 const esaurito = l => !!l.esa, inFerie = l => !!l.ferie, scontoQui = l => !!l.sconto;
+const astaE = l => (l.astaBase || 0) > 0;
 const giudizioPrezzo = l => ({motivo: l.lampo ? 'lampo' : ''});
 """ + fn + r"""
 const r = {};
@@ -266472,6 +266473,7 @@ r.sats = szPrezzo({valuta: 'sats', price: 21000});
 r.lampo = szPrezzo({valuta: 'sats', price: 21000, lampo: 1});
 r.esa = szPrezzo({valuta: 'sats', price: 21000, esa: 1});
 r.palio = szPrezzo({valuta: 'sats', price: 21000, inPalio: 1});
+r.asta = szPrezzo({valuta: 'sats', price: 21000, astaBase: 5000});
 r.togEur = szCurToggle();
 valutaVista = 'sats'; r.togSats = szCurToggle();
 console.log(JSON.stringify(r));
@@ -266492,12 +266494,16 @@ console.log(JSON.stringify(r));
               [False] * 3 + ['21000<span class="unit">sats</span>'] * 3,
               [r["lampo"]["fs"], r["esa"]["fs"], r["palio"]["fs"],
                r["lampo"]["big"], r["esa"]["big"], r["palio"]["big"]])
+        # L'ASTA (revisione della promozione, 17 dic): fuori come nel Market, il suo
+        # prezzo e' la puntata, non un listino fisso in sats
+        prova("l'asta in sats: niente cartellino ne' «solo sats», il prezzo di sempre", 
+              ["EUR21000", "piccola", False], [r["asta"]["big"], r["asta"]["small"], r["asta"]["fs"]])
         prova("il toggle della sezione accende la valuta che si sta guardando, "
               "coi data-cur di tutti gli altri", [True, True, True],
               ['data-cur="eur" class="active"' in r["togEur"],
                'data-cur="sats" class="active"' in r["togSats"],
                r["togEur"].count('onclick="setValuta(') == 2])
-        rotta = corpo.replace("if (!fissoInSats(l)) return", "if (true) return")
+        rotta = corpo.replace("if (astaE(l) || !fissoInSats(l)) return", "if (true) return")
         r2 = _node_banco(banco(rotta))
         if r2 is not None:
             prova("...controprova: senza la regola il prezzo fisso in sats torna in euro", True,
@@ -266507,6 +266513,11 @@ console.log(JSON.stringify(r));
         if r3 is not None:
             prova("...controprova: senza la porta del palio il cartellino si accende", True,
                   r3["palio"]["fs"])
+        rotta = corpo.replace("if (astaE(l) || !fissoInSats(l)) return", "if (!fissoInSats(l)) return")
+        r4 = _node_banco(banco(rotta))
+        if r4 is not None:
+            prova("...controprova: senza la porta dell'asta torna il cartellino col lucchetto", True,
+                  r4["asta"]["fs"])
 
     # i chiamanti: ogni card delle sezioni passa da szPrezzo, il toggle sta nel campo
     rs = pezzo_js(mini, "function renderSezione(){", "\n}\n")
