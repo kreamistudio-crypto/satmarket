@@ -3984,6 +3984,7 @@
   "Compila": "Rellenar",
   "Incolla prima il link": "Pega primero el enlace",
   "✓ Preso da {}: aggiungi foto e prezzo": "✓ Tomado de {}: añade fotos y precio",
+  "✓ Annuncio arrivato da {}: controlla e pubblica": "✓ Anuncio recibido de {}: revísalo y publica",
   "Porta i tuoi annunci da un altro store": "Trae tus anuncios de otra tienda",
   "Scarica il file dei tuoi annunci da Etsy e caricalo qui: li controlli prima di pubblicarli.": "Descarga el archivo de tus anuncios de Etsy y súbelo aquí: los revisas antes de publicarlos.",
   "Gestione negozio → Impostazioni → Opzioni → Scarica dati → Scarica CSV.": "Administrador de tienda → Configuración → Opciones → Descargar datos → Descargar CSV.",

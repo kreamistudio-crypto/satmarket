@@ -42415,3 +42415,13 @@ Il perché e le strade scartate: CANTIERI, «Gli annunci da un altro store». Le
 · IL LINK: `POST /api/import/dal-link` {url} → {store, nome, titolo, zona, categoria}; 400 se il link non è di uno store noto o non ha il titolo, 404 a leva spenta. La zona passa da `_comune_da_link` (nome INTERO in `COMUNI`, niente parola sola di `COMUNI_PAROLA`, poi `arricchisci_zona`).
 · PAGINA: la porta `store` in `importSceltaHTML` (le porte ci sono anche senza negozi collegati), la vista usa `importCsvVista` con `importStoreIntro` al posto di `importCsvIntro` e senza `importZipCampo`; il campo `sellLinkStore` nel form Vendi (`aggiornaLinkStore`, `compilaDalLink`).
 · PROVE: `prove_import_store`, `collaudo_import_store` (in ci/collaudi.txt).
+
+## PORTA SU BARATTOLO: L'ESTENSIONE PER VINTED E SUBITO (17 dic 2026, cantiere estensione-store)
+
+Il perché e le strade scartate: CANTIERI, «Porta su Barattolo». I pezzi:
+· `estensione/store.js` (contenuto su www.vinted.it e www.subito.it): le PURE `annuncioDaIndirizzo`, `prezzoPorta`, `prodottoJsonLd`, `fotoPorta`, `datiPorta`, `eMioVinted`; sotto, il tasto in un'ombra chiusa, riguardato ogni 1,5 s (pagine che cambiano senza ricaricare). Niente rete: un solo `runtime.sendMessage({tipo: 'porta', d})`.
+· `estensione/ponte.js`: `pulisciPorta(d, pagina)` (lo store della pagina di chi manda deve essere quello del dato), `scaricaFotoPorta` (l'unica rete: host delle foto, `credentials: 'omit'`, `redirect: 'error'`, image/jpeg|png|webp ≤ 2 MB → data URL), scheda `https://barattolo.store/#porta-estensione`, memoria `annuncio` in `storage.session`, consegnata con `prendi-annuncio` solo a quella scheda entro 30 min, una volta.
+· `estensione/barattolo.js`: secondo blocco, eventi `barattolo:annuncio` / `barattolo:annuncio-pronto`.
+· miniapp.html: `datiAnnuncioDaEstensione` (la dogana), `riceviAnnuncioDaEstensione`, `fileDaDataUrl`, `apriAnnuncioPortato` (entrato + `connettoriLeve.store` + non in modifica → «Vendi» compilato, MAI pubblicato da solo), memoria `PORTA_SESSIONE` 30 min, ripresa dopo /api/me.
+· Manifest 0.5.0 «Barattolo»: `host_permissions` = i soli host delle foto. Leva: `IMPORTA_STORE`.
+· PROVE: `prove_estensione_porta`, `prove_estensione_barattozon` (emendata sul manifest e sulla rete del ponte).

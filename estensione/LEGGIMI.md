@@ -1,4 +1,4 @@
-# Barattolo per Amazon — l'estensione del browser di Barattozon
+# Barattolo per Amazon — l'estensione del browser di Barattozon (dal 17 dic 2026 si chiama «Barattolo»: anche Porta su Barattolo)
 
 Cantiere «estensione-bz», 16 nov 2026. Il perché di ogni scelta sta in
 `docs/CANTIERI.md`, «L'estensione del browser per Barattozon»; la porta
@@ -53,11 +53,39 @@ I pezzi: `amazon.js` su Amazon, `ponte.js` (lo sfondo, che tiene i dati
 in memoria finché il browser è aperto) e `barattolo.js` su
 barattolo.store. Un link scritto da altri non pubblica mai niente da solo.
 
+## Porta su Barattolo (dal 17 dic 2026, versione 0.5.0)
+
+Per chi vende già su **Vinted** o **Subito**:
+
+1. Apri la pagina del **tuo** annuncio su www.vinted.it o www.subito.it.
+2. In basso a destra c'è **«🫙 Porta su Barattolo»**, con la riga «Solo
+   i tuoi annunci: foto e testi devono essere tuoi.». Su Vinted compare
+   SOLO se l'annuncio è tuo (link «Modifica» dell'annuncio, o il tuo
+   profilo in testata uguale a chi vende).
+3. Al tocco l'estensione legge la pagina che hai davanti (titolo,
+   descrizione, prezzo in euro, fino a 5 foto), il ponte scarica le foto
+   **nel tuo browser** e apre barattolo.store su «Vendi» già compilato.
+4. Controlli, scegli come consegni e premi **«Pubblica»**: niente parte
+   da solo.
+
+I pezzi: `store.js` su Vinted e Subito, `ponte.js` (l'unico che scarica:
+solo le foto, solo da `*.vinted.net` e `*.sbito.it`, senza cookie), e
+`barattolo.js` che consegna alla scheda aperta dal ponte
+(`#porta-estensione`). A leva `IMPORTA_STORE` spenta Barattolo butta
+l'annuncio.
+
+⚠️ Visto dal vivo (17 dic 2026) solo un annuncio Vinted da fuori. NON
+visti: un annuncio Vinted dal suo proprietario (il tasto potrebbe non
+comparire) e nessuna pagina Subito (risponde 403 ai server): si provano
+da un PC con un annuncio vero.
+
 ## Cosa NON fa (e non deve mai fare)
 
-- Non parla con nessun server: niente rete, niente cookie. Solo la
+- Non parla con nessun server di Barattolo né con Amazon: niente cookie.
+  L'unica rete è il ponte che scarica le foto di «Porta su Barattolo»
+  dagli host delle foto di Vinted e Subito, al tuo tocco. Solo la
   memoria di sessione del browser (permesso `storage`), e nessun sito
-  oltre a www.amazon.it e barattolo.store.
+  oltre a www.amazon.it, www.vinted.it, www.subito.it e barattolo.store.
 - Non mette link affiliati (Amazon li vieta nelle estensioni).
 - Non manda il PayCode al server di Barattolo: viaggia dopo il «#»
   dell'indirizzo, che il browser non spedisce.
@@ -79,7 +107,7 @@ Firefox (140 o più nuovo):
 
 Dalla cartella del repo:
 
-    cd estensione && zip -r ../barattolo-per-amazon-0.1.0.zip manifest.json amazon.js icone
+    cd estensione && zip -r ../barattolo-0.5.0.zip manifest.json amazon.js ponte.js barattolo.js store.js icone
 
 Lo stesso zip va bene per il Chrome Web Store e per Firefox Add-ons
 (Chrome ignora `browser_specific_settings`). Prima di ogni invio si

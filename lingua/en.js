@@ -3992,6 +3992,7 @@
   "Compila": "Fill in",
   "Incolla prima il link": "Paste the link first",
   "✓ Preso da {}: aggiungi foto e prezzo": "✓ Taken from {}: add photos and price",
+  "✓ Annuncio arrivato da {}: controlla e pubblica": "✓ Listing arrived from {}: check it and publish",
   "Porta i tuoi annunci da un altro store": "Bring your listings from another store",
   "Scarica il file dei tuoi annunci da Etsy e caricalo qui: li controlli prima di pubblicarli.": "Download the file of your listings from Etsy and upload it here: you check them before publishing.",
   "Gestione negozio → Impostazioni → Opzioni → Scarica dati → Scarica CSV.": "Shop Manager → Settings → Options → Download Data → Download CSV.",

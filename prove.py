@@ -122330,6 +122330,24 @@ def prove_lettore_negozi_in_tempo():
         esito = str(e)
     prova("...e il tetto dei byte regge anche a fette", "risposta troppo grande",
           esito)
+    # UNA PAGINA AL POSTO DEI DATI (17 dic 2026, dalla revisione della
+    # promozione): un 200 con un corpo che non e' JSON ALZA. Preso per
+    # `{}` era un catalogo vuoto «completo» e la riconciliazione metteva
+    # «rimosso» tutta la vetrina (PrestaShop e WooCommerce)
+    def _una_risposta(corpo):
+        tubo5 = tubo(apritore_goccia(corpo, 0), 30)
+        try:
+            return tubo5("GET", "https://n.example/x", {})[1]
+        except RuntimeError as e:
+            return "ALZA: " + str(e)
+    prova("una pagina HTML con 200 alza (mai un catalogo vuoto); vuoto, [] e {} restano «zero voci»",
+          ["ALZA: il negozio ha risposto con una pagina invece dei dati: controlla l'indirizzo",
+           {}, {"lista": []}, {}, {"lista": [{"id": 1}]}],
+          [_una_risposta(b"<!doctype html><html>home</html>"), _una_risposta(b""),
+           _una_risposta(b"[]"), _una_risposta(b"{}"), _una_risposta(b'[{"id": 1}]')])
+    prova("...e sugli errori (4xx/5xx) il corpo storto resta tollerato: serve solo a raccontare il motivo",
+          True, "return e.code, _json_o_niente(corpo), dict(e.headers.items() or {})"
+          in pezzo("chiama_api_negozio"))
     i = src.index("CHIAMATA_NEGOZIO_MAX_S = ")
     prova("il tetto della chiamata: trenta secondi, sotto lo scarto di due minuti",
           "CHIAMATA_NEGOZIO_MAX_S = 30", src[i:src.index("\n", i)])
@@ -217271,11 +217289,17 @@ def prove_estensione_barattozon():
         return all(k >= 0 for k in ii) and ii == sorted(ii)
 
     # --- 1) L'ESTENSIONE NON PARLA CON NESSUNO --------------------------------
-    prova("il manifest: v3, il solo permesso della memoria di sessione, nessun host in piu', il ponte come sfondo, "
-          "amazon.it e barattolo.store e nient'altro",
-          [3, ["storage"], None, {"service_worker": "ponte.js", "scripts": ["ponte.js"]},
-           [["https://www.amazon.it/*"], ["https://barattolo.store/*"]], [["amazon.js"], ["barattolo.js"]],
-           ["document_idle", "document_start"]],
+    # EMENDATA (17 dic 2026, cantiere estensione-store): «Porta su
+    # Barattolo» aggiunge store.js sulle pagine di Vinted e Subito e i
+    # SOLI host delle loro foto, che scarica il ponte (prove_estensione_porta)
+    prova("il manifest: v3, il solo permesso della memoria di sessione, i soli host delle foto di Vinted e Subito, "
+          "il ponte come sfondo, amazon.it, barattolo.store, vinted.it e subito.it e nient'altro",
+          [3, ["storage"], ["https://*.vinted.net/*", "https://*.sbito.it/*"],
+           {"service_worker": "ponte.js", "scripts": ["ponte.js"]},
+           [["https://www.amazon.it/*"], ["https://barattolo.store/*"],
+            ["https://www.vinted.it/*", "https://www.subito.it/*"]],
+           [["amazon.js"], ["barattolo.js"], ["store.js"]],
+           ["document_idle", "document_start", "document_idle"]],
           [man.get("manifest_version"), man.get("permissions"), man.get("host_permissions"),
            man.get("background"), [c.get("matches") for c in man.get("content_scripts", [])],
            [c.get("js") for c in man.get("content_scripts", [])],
@@ -217288,8 +217312,13 @@ def prove_estensione_barattozon():
     _vietati = ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "cookie", "localStorage",
                 "sessionStorage", "indexedDB", "eval(", "new Function", "innerHTML", "insertAdjacentHTML",
                 "tag=", "postMessage", "executeScript", "scripting.", "webRequest", "cookies.", "history.")
-    prova("nessun pezzo dell'estensione ha rete, cookie, memorie della pagina o codice iniettato",
-          [[], [], []], [[x for x in _vietati if x in c] for c in (ext_codice, ponte_codice, porta_codice)])
+    # EMENDATA (17 dic 2026, cantiere estensione-store): il ponte ha UNA
+    # rete, `scaricaFotoPorta` (le foto di Vinted e Subito); fuori da lei
+    # niente, e lei e' giudicata in prove_estensione_porta
+    _sfp = pezzo_js(ponte_codice, "async function scaricaFotoPorta(store, lista){", "\n}\n")
+    prova("nessun pezzo dell'estensione ha rete, cookie, memorie della pagina o codice iniettato (il ponte: fuori da `scaricaFotoPorta`)",
+          [[], [], []], [[x for x in _vietati if x in c]
+                         for c in (ext_codice, ponte_codice.replace(_sfp, "") if _sfp else "fetch(", porta_codice)])
     _pb = pezzo_js(ext_codice, "function ponteBz(msg){", "\n}\n")
     prova("amazon.js parla SOLO col ponte, da `ponteBz`: un sendMessage e nessun'altra API del browser",
           [1, 1, 0],
@@ -217681,6 +217710,280 @@ const manda = (msg, tab) => new Promise(ok => { ASCOLTA(msg, {tab}, ok); });
     prova("...consegna solo alla scheda sua, una volta, coi soli campi noti tagliati a 60; dopo mezz'ora niente",
           [None, None, {"pc": "212-802-988", "importo": "35,61", "premio": "-3", "barre": "y" * 60}, None, None],
           [outp["altraScheda"]["d"], outp["senzaScheda"]["d"], outp["giusta"]["d"], outp["seconda"]["d"], outp["tardi"]["d"]])
+
+
+def prove_estensione_porta():
+    """PORTA SU BARATTOLO (17 dic 2026, cantiere estensione-store; Andrea
+    alla card: «Estensione nel browser dell'utente»). L'estensione legge
+    il TUO annuncio di Vinted o Subito nella pagina che hai davanti
+    (store.js), il ponte scarica le foto nel tuo browser SOLO dagli host
+    delle foto e le consegna alla scheda di Barattolo che apre, e
+    Barattolo compila «Vendi» senza pubblicare da solo. Sentinelle sulle
+    promesse (niente rete fuori dal ponte, il tasto solo sul tuo
+    annuncio Vinted, il «Pubblica» resta tuo) e tre banchi in node."""
+    print("\n[Porta su Barattolo: l'estensione per Vinted e Subito]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    st = open("estensione/store.js", encoding="utf-8").read()
+    ponte = open("estensione/ponte.js", encoding="utf-8").read()
+    porta_ext = open("estensione/barattolo.js", encoding="utf-8").read()
+    st_codice = re.sub(r"/\*[\s\S]*?\*/", "", st)
+    ponte_codice = re.sub(r"/\*[\s\S]*?\*/", "", ponte)
+    porta_codice = re.sub(r"/\*[\s\S]*?\*/", "", porta_ext)
+
+    def _in_ordine(t, *pezzi):
+        ii = [t.find(x) for x in pezzi]
+        return all(k >= 0 for k in ii) and ii == sorted(ii)
+
+    # --- 1) LE SENTINELLE -----------------------------------------------------
+    _vietati = ("fetch(", "XMLHttpRequest", "sendBeacon", "WebSocket", "cookie", "localStorage",
+                "sessionStorage", "indexedDB", "eval(", "new Function", "innerHTML", "insertAdjacentHTML",
+                "postMessage", "executeScript", "scripting.", "webRequest", "history.", "window.open", ".click()")
+    prova("store.js non ha rete, cookie, memorie, codice iniettato, e non preme niente nella pagina dello store",
+          [], [x for x in _vietati if x in st_codice])
+    prova("...parla SOLO col ponte, una volta, col tipo «porta»", [1, 1, []],
+          [st_codice.count("runtime.sendMessage("), st_codice.count("API.runtime.sendMessage({tipo: 'porta', d})"),
+           sorted(set(re.findall(r"API\.(\w+\.\w+)", st_codice)) - {"runtime.sendMessage"})])
+    prova("il tasto e la riga sono le parole approvate (17 dic 2026), in un'ombra chiusa", [True, True, True],
+          ["b.textContent = '🫙 Porta su Barattolo';" in st_codice,
+           "p.textContent = 'Solo i tuoi annunci: foto e testi devono essere tuoi.';" in st_codice,
+           "attachShadow({mode: 'closed'})" in st_codice])
+    prova("su Vinted il tasto c'e' solo se l'annuncio e' tuo; Subito lo dice la riga", True,
+          _in_ordine(st_codice, "function mio(a){", "if (a.store !== 'vinted') return true;", "return eMioVinted({",
+                     "const qui = a && mio(a) ? a.link : '';"))
+    _sfp = pezzo_js(ponte_codice, "async function scaricaFotoPorta(store, lista){", "\n}\n")
+    prova("il ponte: UNA rete, in `scaricaFotoPorta`, dopo il giudice dell'host, senza cookie, referrer ne' redirect",
+          [1, 1, True],
+          [ponte_codice.count("fetch("), _sfp.count("fetch("),
+           _in_ordine(_sfp, "if (u.protocol !== 'https:' || !HOST_FOTO_PORTA[store].test(u.hostname)) continue;",
+                      "await fetch(u.href, {credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error'});",
+                      "if (!r.ok || !/^image\\/(jpeg|png|webp)$/.test(tipo)) continue;",
+                      "if (!b.length || b.length > FOTO_PORTA_BYTE) continue;")])
+    prova("...«porta»: prima la dogana con la pagina di chi manda, poi le foto, poi UNA scheda e la memoria", True,
+          _in_ordine(ponte_codice[ponte_codice.find("if (tipo === 'porta') {"):], "if (tipo === 'porta') {",
+                     "const d = pulisciPorta(msg.d, chi.url || (chi.tab && chi.tab.url));",
+                     "if (!d) return {ok: false};", "d.foto = await scaricaFotoPorta(d.store, d.foto);",
+                     "await API.tabs.create({url: BARATTOLO_PORTA});",
+                     "await API.storage.session.set({annuncio: {scheda: scheda.id, t: adesso(), d}});"))
+    prova("...l'annuncio va SOLO alla scheda che ha aperto, entro mezz'ora, una volta", True,
+          _in_ordine(ponte_codice[ponte_codice.find("if (tipo === 'prendi-annuncio') {"):],
+                     "if (tipo === 'prendi-annuncio') {",
+                     "if (!o || !chi.tab || chi.tab.id !== o.scheda || adesso() - o.t > PORTA_S) return {d: null};",
+                     "await API.storage.session.remove('annuncio');", "return {d: o.d};"))
+    prova("barattolo.js per l'annuncio: solo nella scheda del ponte, consegna a pagina pronta con un evento", True,
+          _in_ordine(porta_codice[porta_codice.find("if (location.hash !== '#porta-estensione') return;"):],
+                     "if (location.hash !== '#porta-estensione') return;",
+                     "if (consegnato || !dati || !pronta) return;",
+                     "window.dispatchEvent(new CustomEvent('barattolo:annuncio', {detail: JSON.stringify(dati)}));",
+                     "window.addEventListener('barattolo:annuncio-pronto',",
+                     "API.runtime.sendMessage({tipo: 'prendi-annuncio'})"))
+    _apri = pezzo_js(mini, "async function apriAnnuncioPortato(){", "\n}\n")
+    prova("Barattolo: «Vendi» si apre solo da entrati, con le leve lette, a leva IMPORTA_STORE accesa e fuori da una modifica",
+          True, _in_ordine(_apri, "if (!entrato || !connettoriLeve) return;", "annuncioPortato = null;",
+                           "sessionStorage.removeItem(PORTA_SESSIONE);",
+                           "if (!connettoriLeve.store || editandoId) return;", "go('vendi');",
+                           "impostaCosaVendi('vendi');"))
+    prova("...compila e NON pubblica: nessun invio, il toast approvato in fondo", [[], True],
+          [[x for x in ("pubblica(", "sellSubmit", "submit(", "inviaAnnuncio", ".click()") if x in _apri],
+           _in_ordine(_apri, "await aggiungiFoto(files);",
+                      "toast(`✓ Annuncio arrivato da ${d.nome}: controlla e pubblica`, 5000);")])
+    prova("...zona e categoria dal giudice del campo link, la zona solo se vuota", True,
+          _in_ordine(_apri, "fetch(`${API_BASE}/import/dal-link`",
+                     "if (z.zona && el('sellZone') && !el('sellZone').value) scrivi('sellZone', z.zona);"))
+    prova("...ascolta `barattolo:annuncio` e poi dice `barattolo:annuncio-pronto`; dopo /api/me riprova", [True, True],
+          [_in_ordine(mini, "window.addEventListener('barattolo:annuncio', riceviAnnuncioDaEstensione);",
+                      "window.dispatchEvent(new Event('barattolo:annuncio-pronto'));"),
+           _in_ordine(mini, "connettoriLeve = me.connettori_leve",
+                      "if (annuncioPortato) setTimeout(apriAnnuncioPortato, 0);")])
+    _ricevi = pezzo_js(mini, "function riceviAnnuncioDaEstensione(ev){", "\n}\n")
+    prova("...l'annuncio passa dalla dogana PRIMA di tutto, e il frammento si toglie dalla barra", True,
+          _in_ordine(_ricevi, "const d = datiAnnuncioDaEstensione(v);", "if (!d) return;",
+                     "history.replaceState(history.state, '', location.pathname + location.search);",
+                     "apriAnnuncioPortato();"))
+    for doc, cosa in (("docs/CANTIERI.md", "## Porta su Barattolo: l'estensione per Vinted e Subito"),
+                      ("docs/ARCHITETTURA.md", "PORTA SU BARATTOLO"),
+                      ("estensione/LEGGIMI.md", "Porta su Barattolo"),
+                      ("assistente/sapere.md", "Porta su Barattolo")):
+        prova(f"{doc} sa di «Porta su Barattolo»", True, cosa in open(doc, encoding="utf-8").read())
+
+    # --- 2) IL BANCO DI store.js: dalle pagine ai dati ------------------------
+    pura = st[:st.index("/* ═══ IL TASTO")]
+    prog = pura + r"""
+const r = {};
+r.ind = ['https://www.vinted.it/items/11241114007-maglione-beige?referrer=catalog',
+         'https://www.vinted.it/items/11241114007',
+         'http://www.vinted.it/items/11241114007-x',
+         'https://www.vinted.it.evil.com/items/11241114007-x',
+         'https://www.vinted.it/member/89591232-marie',
+         'https://www.subito.it/biciclette/ruote-ffwd-f9-disc-teramo-672159266.htm',
+         'https://www.subito.it/annunci-italia/vendita/biciclette/',
+         'https://subito.it/biciclette/x-teramo-672159266.htm'].map(annuncioDaIndirizzo);
+r.prezzi = [5, '5.00', '1.250', '1.250,50', '5,00 €', 'abc', -3, 0, '12.5.3'].map(prezzoPorta);
+const ld = JSON.stringify({'@type': 'Product', name: 'Maglione beige', description: 'Maglione caldo\n\n\n\nbeige',
+  image: 'https://images1.vinted.net/t/A/f800/a.webp?s=1',
+  offers: {'@type': 'Offer', priceCurrency: 'EUR', price: 5}, '@context': 'https://schema.org'});
+const vin = annuncioDaIndirizzo('https://www.vinted.it/items/11241114007-maglione-beige');
+r.vinted = datiPorta({annuncio: vin, ld: prodottoJsonLd(['non json', ld]),
+  og: {title: 'Maglione beige | Vinted'},
+  dom: {foto: ['https://images1.vinted.net/t/A/f800/a.webp?s=9', 'https://images1.vinted.net/t/B/f800/b.webp?s=2',
+               'https://cattivo.example/x.webp', 'javascript:alert(1)', 'https://images2.vinted.net/t/C/f800/c.webp']}});
+r.dollari = datiPorta({annuncio: vin, ld: {'@type': 'Product', name: 'X', offers: {priceCurrency: 'USD', price: 9}}});
+r.grafo = prodottoJsonLd([JSON.stringify({'@graph': [{'@type': 'Organization'}, {'@type': ['Product'], name: 'G'}]})]).name;
+const sub = annuncioDaIndirizzo('https://www.subito.it/biciclette/ruote-ffwd-f9-disc-teramo-672159266.htm');
+r.subito = datiPorta({annuncio: sub, ld: null,
+  og: {title: 'Ruote FFWD F9 | Subito', description: 'Breve', image: 'https://images.sbito.it/api/a?rule=x'},
+  dom: {titolo: '  Ruote FFWD F9 disc ', descrizione: 'Ruote in carbonio,\nusate poco', prezzo: '1.250 €',
+        foto: ['https://images.sbito.it/api/a?rule=y', 'https://images.sbito.it/api/b', 'https://images1.vinted.net/x.webp']}});
+r.tante = fotoPorta('vinted', Array.from({length: 9}, (_, i) => 'https://images1.vinted.net/t/' + i + '.webp')).length;
+r.senzaTitolo = datiPorta({annuncio: vin, ld: {'@type': 'Product', description: 'x'}, og: {}, dom: {}});
+r.senzaAnnuncio = datiPorta({annuncio: null, ld: {name: 'x'}});
+r.mio = [
+  eMioVinted({id: '123', modifica: ['/items/123/edit']}),
+  eMioVinted({id: '12', modifica: ['/items/123/edit']}),
+  eMioVinted({id: '123', modifica: ['/items/999/edit']}),
+  eMioVinted({id: '123', testata: ['777'], venditore: ['777']}),
+  eMioVinted({id: '123', testata: ['777'], venditore: ['888']}),
+  eMioVinted({id: '123', testata: [''], venditore: ['']}),
+  eMioVinted({id: '', modifica: ['/items//edit']})];
+console.log(JSON.stringify(r));
+"""
+    out = _node_banco(prog)
+    if out is None:
+        salta("il banco di Porta su Barattolo", "serve node")
+        return
+    prova("il banco di store.js gira in node", True, bool(out))
+    if not out:
+        return
+    _v = {"store": "vinted", "id": "11241114007", "link": "https://www.vinted.it/items/11241114007-maglione-beige"}
+    prova("l'indirizzo: annuncio Vinted (anche senza parole), annuncio Subito; niente http, host finti, profili o elenchi",
+          [_v, dict(_v, link="https://www.vinted.it/items/11241114007"), None, None, None,
+           {"store": "subito", "id": "672159266",
+            "link": "https://www.subito.it/biciclette/ruote-ffwd-f9-disc-teramo-672159266.htm"}, None, None],
+          out["ind"])
+    prova("il prezzo in euro: numero, punti delle migliaia, virgola, il €; storti e negativi a zero",
+          [5, 5, 1250, 1250.5, 5, 0, 0, 0, 0], out["prezzi"])
+    prova("Vinted: titolo, descrizione e prezzo dal JSON-LD; le foto della pagina buone, senza doppioni, poi quella del JSON-LD",
+          {"store": "vinted", "link": "https://www.vinted.it/items/11241114007-maglione-beige",
+           "titolo": "Maglione beige", "descrizione": "Maglione caldo\n\nbeige", "prezzo": 5,
+           "foto": ["https://images1.vinted.net/t/A/f800/a.webp?s=9", "https://images1.vinted.net/t/B/f800/b.webp?s=2",
+                    "https://images2.vinted.net/t/C/f800/c.webp"]},
+          out["vinted"])
+    prova("...un prezzo in dollari non diventa euro (resta da scrivere)", 0, out["dollari"]["prezzo"])
+    prova("...il Product si trova anche dentro un @graph", "G", out["grafo"])
+    prova("Subito: titolo e descrizione dalla pagina, il prezzo «1.250 €», solo le foto di sbito.it",
+          {"store": "subito", "link": "https://www.subito.it/biciclette/ruote-ffwd-f9-disc-teramo-672159266.htm",
+           "titolo": "Ruote FFWD F9 disc", "descrizione": "Ruote in carbonio,\nusate poco", "prezzo": 1250,
+           "foto": ["https://images.sbito.it/api/a?rule=y", "https://images.sbito.it/api/b"]},
+          out["subito"])
+    prova("al piu' 5 foto; senza titolo o senza annuncio niente", [5, None, None],
+          [out["tante"], out["senzaTitolo"], out["senzaAnnuncio"]])
+    prova("e' tuo: il «Modifica» di QUESTO annuncio, o il tuo profilo uguale a chi vende; mai per prefisso o a vuoto",
+          [True, False, False, True, False, False, False], out["mio"])
+
+    # --- 3) IL BANCO DEL PONTE: le foto nel browser, la scheda sola ----------
+    prog_ponte = r"""
+let ORA = 1800000000;
+Date.now = () => ORA * 1000;
+const MEMS = {}; const SCHEDE = []; let ASCOLTA = null; const CHIAMATE = [];
+const chrome = {
+  runtime: {onMessage: {addListener(f){ ASCOLTA = f; }}},
+  storage: {session: {
+    async set(o){ Object.assign(MEMS, JSON.parse(JSON.stringify(o))); },
+    async get(k){ return k in MEMS ? {[k]: MEMS[k]} : {}; },
+    async remove(k){ delete MEMS[k]; }}},
+  tabs: {async create(o){ SCHEDE.push(o.url); return {id: 40 + SCHEDE.length}; }}};
+const RISPOSTE = {
+  'https://images1.vinted.net/a.webp': [200, 'image/webp', 3],
+  'https://images1.vinted.net/pagina': [200, 'text/html; charset=utf-8', 3],
+  'https://images1.vinted.net/grossa.jpg': [200, 'image/jpeg', 3 * 1024 * 1024],
+  'https://images1.vinted.net/manca.jpg': [404, 'image/jpeg', 3],
+  'https://images1.vinted.net/svg': [200, 'image/svg+xml', 3]};
+async function fetch(u, o){
+  CHIAMATE.push([u, o.credentials, o.referrerPolicy, o.redirect]);
+  const x = RISPOSTE[u] || [404, '', 0];
+  return {ok: x[0] === 200, headers: {get: () => x[1]},
+          async arrayBuffer(){ return new Uint8Array(x[2]).fill(65).buffer; }};
+}
+""" + ponte + r"""
+const manda = (msg, chi) => new Promise(ok => { ASCOLTA(msg, chi || {}, ok); });
+const vinted = {url: 'https://www.vinted.it/items/1-x', tab: {id: 7, url: 'https://www.vinted.it/items/1-x'}};
+const d = {store: 'vinted', link: 'https://www.vinted.it/items/1-x?ref=y', titolo: 'T'.repeat(200), descrizione: 'D',
+  prezzo: 5, strano: 'x',
+  foto: ['https://images1.vinted.net/a.webp', 'https://cattivo.example/a.webp', 'https://images1.vinted.net/pagina',
+         'https://images1.vinted.net/grossa.jpg', 'https://images1.vinted.net/manca.jpg', 'https://images1.vinted.net/svg',
+         'http://images1.vinted.net/a.webp']};
+(async () => {
+  const r = {};
+  r.daAmazon = await manda({tipo: 'porta', d}, {url: 'https://www.amazon.it/x', tab: {id: 3}});
+  r.storeFinto = await manda({tipo: 'porta', d: Object.assign({}, d, {store: 'ebay'})}, vinted);
+  r.linkAltrove = await manda({tipo: 'porta', d: Object.assign({}, d, {link: 'https://evil.example/items/1'})}, vinted);
+  r.subitoDaVinted = await manda({tipo: 'porta', d: Object.assign({}, d, {store: 'subito'})}, vinted);
+  r.schedePrima = SCHEDE.length; r.chiamatePrima = CHIAMATE.length;
+  r.porta = await manda({tipo: 'porta', d}, vinted);
+  r.schede = SCHEDE.slice();
+  r.chiamate = CHIAMATE.slice();
+  r.altra = await manda({tipo: 'prendi-annuncio'}, {tab: {id: 7}});
+  r.giusta = await manda({tipo: 'prendi-annuncio'}, {tab: {id: 41}});
+  r.seconda = await manda({tipo: 'prendi-annuncio'}, {tab: {id: 41}});
+  await manda({tipo: 'porta', d: Object.assign({}, d, {foto: []})}, vinted);
+  ORA += 1801; r.tardi = await manda({tipo: 'prendi-annuncio'}, {tab: {id: 42}});
+  r.bz = await manda({tipo: 'prendi'}, {tab: {id: 42}});
+  console.log(JSON.stringify(r));
+})();
+"""
+    outp = _node_banco(prog_ponte)
+    if outp is None:
+        salta("il banco del ponte di Porta su Barattolo", "serve node")
+        return
+    prova("il ponte rifiuta: da una pagina che non e' lo store, uno store ignoto, un link altrove, lo store sbagliato",
+          [False, False, False, False, 0, 0],
+          [outp["daAmazon"]["ok"], outp["storeFinto"]["ok"], outp["linkAltrove"]["ok"], outp["subitoDaVinted"]["ok"],
+           outp["schedePrima"], outp["chiamatePrima"]])
+    prova("...dall'annuncio vero apre UNA scheda su barattolo.store", [True, ["https://barattolo.store/#porta-estensione"]],
+          [outp["porta"]["ok"], outp["schede"]])
+    prova("...chiede SOLO le foto https di vinted.net, senza cookie, referrer ne' redirect",
+          [[u, "omit", "no-referrer", "error"] for u in
+           ("https://images1.vinted.net/a.webp", "https://images1.vinted.net/pagina", "https://images1.vinted.net/grossa.jpg",
+            "https://images1.vinted.net/manca.jpg", "https://images1.vinted.net/svg")],
+          outp["chiamate"])
+    prova("...consegna solo alla scheda sua, una volta: link senza query, titolo a 120, la sola foto immagine giusta",
+          [None, {"store": "vinted", "link": "https://www.vinted.it/items/1-x", "titolo": "T" * 120,
+                  "descrizione": "D", "prezzo": 5, "foto": ["data:image/webp;base64,QUFB"]}, None],
+          [outp["altra"]["d"], outp["giusta"]["d"], outp["seconda"]["d"]])
+    prova("...dopo mezz'ora niente, e l'ordine di Barattozon non si mescola", [None, None],
+          [outp["tardi"]["d"], outp["bz"]["d"]])
+
+    # --- 4) IL BANCO DELLA DOGANA DI BARATTOLO --------------------------------
+    prog_pag = (pezzo_js(mini, "function datiAnnuncioDaEstensione(v){", "\n}\n") + "\n}\n"
+                + pezzo_js(mini, "function fileDaDataUrl(u, nome){", "\n}\n") + "\n}\n" + r"""
+const r = {};
+const buona = {store: 'subito', link: 'https://www.subito.it/biciclette/x-teramo-1.htm?ref=1', titolo: '  Bici\n bella ',
+  descrizione: 'D', prezzo: 12.345, foto: ['data:image/jpeg;base64,QUFB', 'data:image/svg+xml;base64,QUFB',
+  'data:text/html;base64,QUFB', 'data:image/png;base64,QU FB', 'data:image/webp;base64,QUFB']};
+r.buona = datiAnnuncioDaEstensione(buona);
+r.storti = [null, 'x', {store: '__proto__'}, Object.assign({}, buona, {store: 'ebay'}),
+  Object.assign({}, buona, {link: 'https://www.vinted.it/items/1'}),
+  Object.assign({}, buona, {link: 'http://www.subito.it/x.htm'}),
+  Object.assign({}, buona, {titolo: '   '})].map(datiAnnuncioDaEstensione);
+r.prezzi = [NaN, -1, 'abc', 1e8, '7'].map(p => datiAnnuncioDaEstensione(Object.assign({}, buona, {prezzo: p})).prezzo);
+r.sei = datiAnnuncioDaEstensione(Object.assign({}, buona, {foto: Array(8).fill('data:image/png;base64,QUFB')})).foto.length;
+const f = fileDaDataUrl('data:image/jpeg;base64,QUFB', 'vinted-1');
+r.file = f ? [f.name, f.type, f.size] : null;
+r.fileStorto = fileDaDataUrl('data:image/svg+xml;base64,QUFB', 'x');
+console.log(JSON.stringify(r));
+""")
+    outg = _node_banco(prog_pag)
+    if outg is None:
+        salta("il banco della dogana di Porta su Barattolo", "serve node")
+        return
+    prova("la dogana: link senza query, titolo a una riga, prezzo a due decimali, solo foto jpeg/png/webp in base64",
+          {"store": "subito", "nome": "Subito", "link": "https://www.subito.it/biciclette/x-teramo-1.htm",
+           "titolo": "Bici bella", "descrizione": "D", "prezzo": 12.35,
+           "foto": ["data:image/jpeg;base64,QUFB", "data:image/webp;base64,QUFB"]}, outg["buona"])
+    prova("...rifiuta: niente, testo, store ignoti (anche __proto__), link di un altro store o in http, titolo vuoto",
+          [None] * 7, outg["storti"])
+    prova("...prezzi storti a zero (chi pubblica lo scrive), quello buono passa", [0, 0, 0, 0, 7], outg["prezzi"])
+    prova("...al piu' 5 foto, e la foto diventa un file vero come quello della galleria",
+          [5, ["vinted-1.jpg", "image/jpeg", 3], None], [outg["sei"], outg["file"], outg["fileStorto"]])
 
 
 def prove_allegati_da_telegram():
@@ -264064,7 +264367,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte chat_risposte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -269560,6 +269863,7 @@ def main():
               prove_barre_paycode,
               prove_screenshot_paycode,
               prove_estensione_barattozon,
+              prove_estensione_porta,
               prove_barattozon_onchain,
               prove_intervallo_onchain,
               prove_resto_intervallo,

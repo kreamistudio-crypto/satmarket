@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Barattolo per Amazon",
+  "name": "Barattolo",
   "short_name": "Barattolo",
-  "description": "Compra su amazon.it con Barattozon: i contanti scelti alla cassa, il PayCode portato su Barattolo nella tua sessione, l'ordine creato chiedendoti solo la commissione.",
-  "version": "0.4.1",
+  "description": "Barattozon su amazon.it e i tuoi annunci di Vinted e Subito portati su Barattolo, nella tua sessione del browser.",
+  "version": "0.5.0",
   "homepage_url": "https://barattolo.store",
   "icons": {
     "16": "icone/16.png",
@@ -13,6 +13,10 @@
   },
   "permissions": [
     "storage"
+  ],
+  "host_permissions": [
+    "https://*.vinted.net/*",
+    "https://*.sbito.it/*"
   ],
   "background": {
     "service_worker": "ponte.js",
@@ -38,6 +42,16 @@
         "barattolo.js"
       ],
       "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.vinted.it/*",
+        "https://www.subito.it/*"
+      ],
+      "js": [
+        "store.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "browser_specific_settings": {

@@ -19795,14 +19795,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b4384c339d';
+const LINGUA_VER = '7de7de27d9';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ef618d976f';
+const LINGUA_VER_ES = 'abab96475b';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -84877,6 +84877,122 @@ async function compilaDalLink(btn){
     }
     toast(`✓ Preso da ${d.nome}: aggiungi foto e prezzo`, 4000);
   } catch(e) { ripristina(); toast('Rete assente: riprova'); }
+}
+
+/* ══ PORTA SU BARATTOLO: L'ANNUNCIO DALL'ESTENSIONE (17 dic 2026, cantiere
+   estensione-store; Andrea alla card: «Estensione nel browser
+   dell'utente») ═══════════════════════════════════════════════════════
+   L'estensione «Barattolo» legge il TUO annuncio di Vinted o Subito nel
+   tuo browser, scarica le foto (sempre nel tuo browser) e apre
+   `/#porta-estensione`: il suo ponte consegna l'annuncio a QUESTA scheda
+   con `barattolo:annuncio` (testo JSON) quando la pagina dice
+   `barattolo:annuncio-pronto`. Qui passa dalla dogana e compila «Vendi»:
+   titolo, descrizione, prezzo in euro e foto; zona e categoria le dice
+   lo stesso giudice del campo link (`/api/import/dal-link`). NON si
+   pubblica da solo: il «Pubblica» resta di chi l'ha portato (diverso da
+   Barattozon, dove l'auto ha un PayCode e una commissione gia' scelti).
+   Chi non e' entrato lo ritrova dopo l'ingresso: aspetta mezz'ora in
+   sessionStorage. A leva IMPORTA_STORE spenta si butta. */
+const PORTA_SESSIONE = 'barattolo-porta-annuncio';
+const PORTA_SESSIONE_S = 1800;
+/* LA DOGANA: rigiudica tutto quel che arriva da fuori, foto comprese
+   (solo immagini jpeg/png/webp in base64, al piu' 5 e al piu' ~2 MB) */
+function datiAnnuncioDaEstensione(v){
+  if (!v || typeof v !== 'object') return null;
+  const nomi = {vinted: 'Vinted', subito: 'Subito'};
+  const host = {vinted: 'www.vinted.it', subito: 'www.subito.it'};
+  if (!Object.prototype.hasOwnProperty.call(nomi, v.store)) return null;
+  let link;
+  try { link = new URL(String(v.link || '')); } catch(e) { return null; }
+  if (link.protocol !== 'https:' || link.hostname !== host[v.store]) return null;
+  const titolo = String(v.titolo || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!titolo) return null;
+  const prezzo = Number(v.prezzo);
+  const foto = (Array.isArray(v.foto) ? v.foto : [])
+    .filter(f => typeof f === 'string' && f.length < 2900000
+      && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(f))
+    .slice(0, 5);
+  return {store: v.store, nome: nomi[v.store], link: link.origin + link.pathname, titolo,
+          descrizione: String(v.descrizione || '').slice(0, 5000),
+          prezzo: Number.isFinite(prezzo) && prezzo > 0 && prezzo < 1e7 ? Math.round(prezzo * 100) / 100 : 0,
+          foto};
+}
+function prendiAnnuncioPortato(){
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PORTA_SESSIONE) || 'null');
+    if (!v || !(Math.floor(Date.now() / 1000) - Number(v.t) <= PORTA_SESSIONE_S)) {
+      sessionStorage.removeItem(PORTA_SESSIONE);
+      return null;
+    }
+    return datiAnnuncioDaEstensione(v.d);
+  } catch(e) { return null; }
+}
+let annuncioPortato = (typeof sessionStorage !== 'undefined') ? prendiAnnuncioPortato() : null;
+function riceviAnnuncioDaEstensione(ev){
+  let v = null;
+  try { v = JSON.parse(String(ev && ev.detail || '')); } catch(e) { return; }
+  const d = datiAnnuncioDaEstensione(v);
+  if (!d) return;
+  annuncioPortato = d;
+  try { sessionStorage.setItem(PORTA_SESSIONE, JSON.stringify({t: Math.floor(Date.now() / 1000), d})); } catch(e) {}
+  if (location.hash === '#porta-estensione') {
+    try { history.replaceState(history.state, '', location.pathname + location.search); } catch(e) {}
+  }
+  apriAnnuncioPortato();
+}
+/* la foto dell'estensione diventa un file come quello scelto dalla
+   galleria: da qui fa la strada di sempre (`aggiungiFoto`) */
+function fileDaDataUrl(u, nome){
+  const m = /^data:(image\/(jpeg|png|webp));base64,([A-Za-z0-9+/]+={0,2})$/.exec(String(u || ''));
+  if (!m) return null;
+  try {
+    const bin = atob(m[3]);
+    const b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    return new File([b], nome + '.' + (m[2] === 'jpeg' ? 'jpg' : m[2]), {type: m[1]});
+  } catch(e) { return null; }
+}
+/* apre «Vendi» compilato. Aspetta di sapere chi sei e le leve (la
+   chiama anche l'arrivo di /api/me): da fuori non fa niente */
+async function apriAnnuncioPortato(){
+  const d = annuncioPortato;
+  if (!d) return;
+  const entrato = !(typeof VETRINA !== 'undefined' && VETRINA) && !!myTgId
+    && !(typeof DEMO !== 'undefined' && DEMO);
+  if (!entrato || !connettoriLeve) return;
+  annuncioPortato = null;
+  try { sessionStorage.removeItem(PORTA_SESSIONE); } catch(e) {}
+  if (!connettoriLeve.store || editandoId) return;
+  go('vendi');
+  impostaCosaVendi('vendi');
+  const scrivi = (id, v) => { const n = el(id); if (n) { n.value = v; n.dispatchEvent(new Event('input', {bubbles: true})); } };
+  scrivi('sellTitle', d.titolo);
+  scrivi('sellDesc', d.descrizione);
+  if (d.prezzo) {
+    impostaSellValuta('eur');
+    scrivi('sellPrice', String(d.prezzo));
+  }
+  sellFoto = []; renderFotoPreview();
+  try {
+    const r = await fetch(`${API_BASE}/import/dal-link`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({url: d.link})});
+    const z = r.ok ? await r.json().catch(() => ({})) : {};
+    if (z.zona && el('sellZone') && !el('sellZone').value) scrivi('sellZone', z.zona);
+    if (z.categoria && el('sellCat') && [...el('sellCat').options].some(o => o.value === z.categoria)) {
+      el('sellCat').value = z.categoria;
+      aggiornaPicker('sellCat');
+      PICKER.sellCat.poi();
+    }
+  } catch(e) { /* zona e categoria le sceglie chi pubblica */ }
+  const files = d.foto.map((u, i) => fileDaDataUrl(u, d.store + '-' + (i + 1))).filter(Boolean);
+  if (files.length) await aggiungiFoto(files);
+  aggiornaFormVendi();
+  toast(`✓ Annuncio arrivato da ${d.nome}: controlla e pubblica`, 5000);
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('barattolo:annuncio', riceviAnnuncioDaEstensione);
+  try { window.dispatchEvent(new Event('barattolo:annuncio-pronto')); } catch(e) {}
 }
 
 function aggiornaFormVendi(){
@@ -157684,6 +157800,9 @@ async function avvia(){
        manda: vale «no», che e' anche il verso prudente. */
     connettoriLeve = me.connettori_leve
       ? {...me.connettori_leve, visibile: !!me.connettori_visibile} : null;
+    /* PORTA SU BARATTOLO (17 dic 2026): l'annuncio dell'estensione
+       aspettava di sapere chi sei e le leve; adesso si apre */
+    if (annuncioPortato) setTimeout(apriAnnuncioPortato, 0);
     myConnettori = null; bozzaConn = null; connInModifica = 0;
     codiciLeve = me.codici_sconto_leve || null;     // idem
     myCodici = null;        // la lista si rilegge: puo' essere cambiata

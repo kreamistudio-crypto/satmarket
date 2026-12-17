@@ -138038,13 +138038,28 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
         return e.code, _json_o_niente(corpo), dict(e.headers.items() or {})
     if len(raw) > TETTO_RISPOSTA_API:
         raise RuntimeError("risposta troppo grande")
-    return stato, _json_o_niente(raw), testa
+    return stato, _json_o_niente(raw, severo=True), testa
 
 
-def _json_o_niente(raw: bytes) -> dict:
+def _json_o_niente(raw: bytes, severo: bool = False) -> dict:
+    """Il corpo come dizionario (una lista nuda incartata in «lista»).
+    `severo` (17 dic 2026, dalla revisione della promozione): su una
+    risposta 2xx un corpo che NON e' JSON ALZA invece di diventare `{}`.
+    Una pagina HTML servita con 200 (un firewall, una home al posto di
+    /api/, un CDN) presa per `{}` era un catalogo VUOTO e «completo»: la
+    riconciliazione metteva «rimosso» tutta la vetrina di quel venditore
+    (PrestaShop in `_voci_presta`, WooCommerce in
+    `_prodotti_dalla_risposta`). Il corpo vuoto resta `{}`: e' la forma
+    con cui il Webservice di PrestaShop puo' dire «zero voci». Sugli
+    errori (4xx/5xx) resta tollerante: li' il corpo si legge solo per
+    raccontare il motivo."""
+    testo = raw.decode("utf-8", "replace")
     try:
-        letto = json.loads(raw.decode("utf-8", "replace") or "{}")
+        letto = json.loads(testo or "{}")
     except Exception:
+        if severo and testo.strip():
+            raise RuntimeError("il negozio ha risposto con una pagina "
+                               "invece dei dati: controlla l'indirizzo")
         return {}
     return letto if isinstance(letto, dict) else {"lista": letto}
 
