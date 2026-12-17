@@ -2134,6 +2134,14 @@ MERCATINO_CHF_ATTIVO = True
 # chi spedisce li', poi il resto, e il menu filtra «Solo Italia/Spagna/
 # Svizzera». Accesa di serie; False = la vetrina di sempre, senza pillola.
 VETRINA_PAESI = True
+# GLI ANNUNCI TRADOTTI IN AUTOMATICO (17 dic 2026, cantiere annunci-tradotti):
+# chi legge Barattolo in inglese o in spagnolo vede titoli e descrizioni
+# tradotti da Sonnet (ANTHROPIC_API_KEY), salvati per annuncio e lingua.
+# Accesa di serie; False = gli annunci restano come li ha scritti chi vende.
+ANNUNCI_TRADOTTI = True
+TRADUZIONI_MODELLO = "claude-sonnet-5-5"
+TRADUZIONI_MAX_GIORNO = 1500       # descrizioni tradotte al giorno, in tutto
+TRADUZIONI_PER_PERSONA_ORA = 60    # schede tradotte all'ora per persona
 # IL PAYJOIN DEGLI ACQUISTI ON-CHAIN (16 nov 2026, cantiere payjoin): il
 # link di pagamento del mercatino porta `pj=` (BIP78), e il wallet di chi
 # compra che lo sa fare lascia aggiungere a Barattolo una sua moneta (le

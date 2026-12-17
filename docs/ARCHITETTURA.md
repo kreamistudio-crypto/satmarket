@@ -21272,6 +21272,26 @@
   la pillola 🌍 in home. Client: `nonSpedisceA(l)` (niente Compra, nota
   + Contatta), `fissoInSats(l)` (card solo sats col lucchetto). Il P2P
   non c'entra: il libro resta uno.
+  GLI ANNUNCI TRADOTTI (17 dic 2026, cantiere annunci-tradotti, leva
+  `ANNUNCI_TRADOTTI`, accesa di serie, inerte senza ANTHROPIC_API_KEY):
+  tabella `annunci_tradotti` (annuncio, lingua 'en'|'es', titolo +
+  `h_titolo`, descrizione + `h_scheda`, `uguale`); le impronte
+  (`_impronta_tradotto`) dicono su che testo e' fatta, e un testo
+  cambiato si ritraduce. I titoli li traduce in anticipo
+  `_giro_titoli_tradotti` (ogni 10 minuti, pacchi da 25, una chiamata a
+  pacco, per le lingue con la leva accesa); la vetrina li appoggia su
+  `titolo_tr` (`timbra_titoli_tradotti`, parametro `lingua`, solo se
+  `lingua_ammessa`, mai sugli annunci di chi guarda). La descrizione la
+  traduce `/api/annunci/{id}/tradotto` alla prima apertura (una
+  chiamata sola anche con due aperture insieme: `_traduzioni_in_corso`;
+  freno `TRADUZIONI_PER_PERSONA_ORA` e `TRADUZIONI_MAX_GIORNO`). Ogni
+  chiamata a Sonnet (`_chiedi_traduzione`) ha l'USCITA STRUTTURATA
+  (`output_config.format` json_schema) e il ripiego lato server
+  (`fallbacks: "default"`, riprovato senza se l'API lo rifiuta); un
+  rifiuto o un guasto = originale. Client: `mapListing` (title =
+  titolo_tr || titolo, `titleOrig`), `traduciScheda` in `openDetail`,
+  `mostraTraduzione` con «Tradotto in automatico · Vedi l'originale»;
+  la descrizione tradotta porta translate="no".
   LA STRADA VIVA (18 set 2026): una strada del preventivo esce SPENTA
   in due modi — `cambio_assente` e `zona_non_offerta` — e in tutti e
   due SENZA NUMERI. Nel client «è viva?» lo chiede `stradaViva(s)`, un

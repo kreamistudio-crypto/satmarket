@@ -64397,6 +64397,8 @@ LEVE_NEL_LIBRO = {
     "LINGUA_SPAGNOLO_SOLO_ADMIN": "«Spagnolo solo ai moderatori»",
     # la vetrina di tutti i paesi (16 dic 2026, cantiere vetrina-paesi)
     "VETRINA_PAESI": "La vetrina di tutti i paesi",
+    # gli annunci tradotti da Sonnet (17 dic 2026, cantiere annunci-tradotti)
+    "ANNUNCI_TRADOTTI": "Tradotto in automatico",
     "ASSISTENZA_ATTIVA": "«💬 Assistenza»",
     "GIOCO_TAPPO_ATTIVO": "La Caccia a Tappo è il gioco di Barattolo",
     "STRADINA_ATTIVA": "Rotta per la Luna (pronta dal 17 novembre 2026",
@@ -64654,6 +64656,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # vanno nel libro (e in LEVE_NEL_LIBRO / LEVE_DAL_PANNELLO)
 LEVE_INTERNE = frozenset("""
     GIFTBOX_MARCHI
+    TRADUZIONI_MAX_GIORNO TRADUZIONI_PER_PERSONA_ORA
     WOO_CASSA WOO_CASSA_SOLO_ADMIN WOO_CASSA_GARANZIA_GIORNI WOO_CASSA_MAX_EURO
     AVVISO_ESTERO_MIGRATO AVVISO_BNB_PRENOTAZIONI
     AVVISO_PRESTOLO
@@ -228246,6 +228249,252 @@ def types_ns(**k):
     return _t.SimpleNamespace(**k)
 
 
+def prove_annunci_tradotti():
+    """GLI ANNUNCI TRADOTTI IN AUTOMATICO (17 dic 2026, cantiere
+    annunci-tradotti, la Spagna). Le funzioni VERE del server, prese dal
+    sorgente, su un database di cartone e con un Sonnet finto che
+    risponde come gli si chiede: i titoli a pacchi (un id inventato non
+    scrive niente), l'impronta che rifa' la traduzione quando il testo
+    cambia, l'annuncio proprio mai tradotto, il rifiuto e il guasto che
+    lasciano l'originale, il ripiego senza `fallbacks`, il freno a
+    persona, e due persone sulla stessa scheda = UNA chiamata. Poi la
+    controprova: senza il controllo dell'impronta un titolo vecchio
+    passerebbe, e la prova se ne accorge. Infine la pagina."""
+    print("\n[annunci tradotti in automatico]")
+    import asyncio, hashlib, json as _json, sqlite3, tempfile, time as _time, types
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    class RichiestaRifiutata(Exception):
+        pass
+
+    class FintoSonnet:
+        def __init__(self):
+            self.chiamate, self.modo, self.rifiuta_ripiego = [], "ok", False
+
+        def create(self, **kw):
+            self.chiamate.append(kw)
+            if self.rifiuta_ripiego and "fallbacks" in kw.get("extra_body", {}):
+                raise RichiestaRifiutata("fallbacks non accettato")
+            if self.modo == "rifiuto":
+                return types.SimpleNamespace(stop_reason="refusal", content=[])
+            if self.modo == "guasto":
+                raise RuntimeError("rete giu'")
+            dentro = _json.loads(kw["messages"][0]["content"])
+            if isinstance(dentro, list):
+                fuori = {"titoli": [{"id": x["id"], "titolo": "ES " + x["titolo"],
+                                     "uguale": x["titolo"].startswith("Hola")}
+                                    for x in dentro]
+                         + [{"id": 999, "titolo": "inventato", "uguale": False}]}
+            else:
+                _time.sleep(0.05)
+                fuori = {"titolo": "ES " + dentro["titolo"],
+                         "descrizione": "ES " + dentro["descrizione"],
+                         "uguale": dentro["titolo"].startswith("Hola")}
+            return types.SimpleNamespace(stop_reason="end_turn", content=[
+                types.SimpleNamespace(type="text", text=_json.dumps(fuori))])
+
+    finto = FintoSonnet()
+    base = tempfile.mktemp(suffix=".db")
+
+    def db():
+        c = sqlite3.connect(base)
+        c.row_factory = sqlite3.Row
+        return c
+
+    amb = {"ai": types.SimpleNamespace(messages=finto), "db": db,
+           "anthropic": types.SimpleNamespace(BadRequestError=RichiestaRifiutata),
+           "hashlib": hashlib, "json": _json, "time": _time, "asyncio": asyncio,
+           "ANNUNCI_TRADOTTI": True, "TRADUZIONI_MODELLO": "claude-sonnet-5-5",
+           "TRADUZIONI_MAX_GIORNO": 1500, "TRADUZIONI_PER_PERSONA_ORA": 3,
+           "ANTHROPIC_API_KEY": "chiave-finta", "LINGUA_INGLESE": True,
+           "LINGUA_SPAGNOLO": True, "HTTPException": Exception,
+           "Header": lambda d="": d, "Cookie": lambda d="": d,
+           "app": types.SimpleNamespace(get=lambda *a, **k: (lambda f: f),
+                                        on_event=lambda *a, **k: (lambda f: f)),
+           "lingua_ammessa": lambda tg, l: tg == 7,
+           "verifica_utente": lambda i, s: {"id": int(i)}}
+    try:
+        i = src.index("\nTRADUZIONI_PACCO = ") + 1
+        exec(src[i:src.index("\ndef _impronta_tradotto(", i)], amb)
+        for nome in ("_impronta_tradotto", "_tabella_tradotti", "traduzioni_possibili",
+                     "lingue_da_tradurre", "_chiedi_traduzione", "traduci_titoli",
+                     "titoli_da_tradurre", "timbra_titoli_tradotti",
+                     "_traduzione_permessa", "traduci_scheda"):
+            exec(pezzo(nome), amb)
+        exec("async " + pezzo("annuncio_tradotto"), amb)
+        exec("async " + pezzo("_giro_titoli_tradotti"), amb)
+    except Exception as e:
+        salta("annunci tradotti", f"l'ambiente non si monta: {e}")
+        return
+    con = db()
+    con.executescript(
+        "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT, descrizione TEXT,"
+        " venditore_id INTEGER, stato TEXT);")
+    for aid, tit, ven, st in ((1, "Bici da corsa", 5, "attivo"),
+                              (2, "Hola amigos", 5, "attivo"),
+                              (3, "Lampada", 7, "attivo"),
+                              (4, "Divano", 5, "venduto")):
+        con.execute("INSERT INTO annunci VALUES(?,?,?,?,?)",
+                    (aid, tit, "Descrizione di " + tit, ven, st))
+    con.commit()
+    con.close()
+
+    # 1. I TITOLI IN ANTICIPO, a pacchi: gli attivi, non il venduto
+    fatti = asyncio.run(amb["_giro_titoli_tradotti"]())
+    con = db()
+    salvati = {(r["annuncio_id"], r["lingua"]): r for r in
+               con.execute("SELECT * FROM annunci_tradotti")}
+    con.close()
+    kw = finto.chiamate[0]
+    prova("tradotti: il giro traduce i titoli attivi in en ed es, a pacchi, "
+          "e un id inventato da Sonnet non scrive niente",
+          (6, 2, {1, 2, 3}, False),
+          (fatti, len(finto.chiamate), {a for a, _ in salvati},
+           any(a == 999 or a == 4 for a, _ in salvati)))
+    prova("tradotti: la richiesta ha l'uscita strutturata (lo schema), il "
+          "modello di serie e il ripiego lato server",
+          ("json_schema", ["titoli"], "claude-sonnet-5-5", "default",
+           "server-side-fallback-2026-07-01"),
+          (kw["extra_body"]["output_config"]["format"]["type"],
+           kw["extra_body"]["output_config"]["format"]["schema"]["required"],
+           kw["model"], kw["extra_body"].get("fallbacks"),
+           kw.get("extra_headers", {}).get("anthropic-beta")))
+
+    # 2. LA VETRINA: titolo_tr solo se l'impronta torna, mai a chi vende,
+    #    mai per un testo gia' nella sua lingua
+    def timbra(righe, chi, f="timbra_titoli_tradotti"):
+        c = db()
+        amb[f](c, righe, "es", chi)
+        c.close()
+        return [r.get("titolo_tr") for r in righe]
+    righe = [{"id": 1, "titolo": "Bici da corsa", "venditore_id": 5},
+             {"id": 2, "titolo": "Hola amigos", "venditore_id": 5},
+             {"id": 3, "titolo": "Lampada", "venditore_id": 7},
+             {"id": 1, "titolo": "Bici da corsa NUOVA", "venditore_id": 5}]
+    prova("tradotti: in vetrina il titolo tradotto c'e'; non per chi l'ha "
+          "scritto, non per un testo gia' spagnolo, non per un titolo cambiato",
+          ["ES Bici da corsa", None, None, None], timbra([dict(r) for r in righe], 7))
+    # la CONTROPROVA: senza il controllo dell'impronta il titolo cambiato
+    # si prenderebbe la traduzione vecchia
+    rotto = pezzo("timbra_titoli_tradotti").replace(
+        "\n                and t[\"h_titolo\"] == _impronta_tradotto(r.get(\"titolo\"))", "")
+    prova("tradotti: controprova — tolto il controllo dell'impronta, il "
+          "titolo cambiato riceve la traduzione vecchia",
+          (True, "ES Bici da corsa"),
+          (rotto != pezzo("timbra_titoli_tradotti"),
+           (exec(rotto.replace("def timbra_titoli_tradotti(", "def _timbra_rotto("), amb)
+            or timbra([dict(righe[3])], 7, "_timbra_rotto")[0])))
+    c = db()
+    da_rifare = amb["titoli_da_tradurre"](c, "es", 10)
+    c.execute("UPDATE annunci SET titolo='Bici da corsa NUOVA' WHERE id=1")
+    c.commit()
+    dopo = amb["titoli_da_tradurre"](c, "es", 10)
+    c.close()
+    prova("tradotti: il giro rifà solo il titolo cambiato",
+          ([], [1]), ([r["id"] for r in da_rifare], [r["id"] for r in dopo]))
+
+    # 3. LA SCHEDA, dall'endpoint vero
+    def chiedi(aid, chi, lingua="es"):
+        return asyncio.run(amb["annuncio_tradotto"](aid, lingua, str(chi), ""))
+    finto.chiamate.clear()
+    r1 = chiedi(1, 7)
+    r1b = chiedi(1, 7)
+    prova("tradotti: la scheda si traduce una volta e la seconda si legge "
+          "dal salvato", (True, "ES Descrizione di Bici da corsa", 1, r1),
+          (r1.get("tradotto"), r1.get("descrizione"), len(finto.chiamate), r1b))
+    prova("tradotti: mai a chi l'ha scritto, mai una lingua non concessa o "
+          "inventata, mai un annuncio non in vendita senza traduzione",
+          ({"tradotto": False},) * 4,
+          (chiedi(3, 7), chiedi(1, 8), chiedi(1, 7, "fr"), chiedi(4, 7)))
+    prova("tradotti: un annuncio gia' nella lingua di chi legge = uguale, "
+          "nessuna nota", {"tradotto": False, "uguale": True}, chiedi(2, 7))
+    # due persone insieme sulla stessa scheda: una chiamata sola
+    c = db()
+    c.execute("UPDATE annunci SET descrizione='cambiata' WHERE id=1")
+    c.commit()
+    c.close()
+    finto.chiamate.clear()
+    amb["_traduzioni_chieste"].clear()
+
+    async def insieme():
+        return await asyncio.gather(amb["annuncio_tradotto"](1, "es", "7", ""),
+                                    amb["annuncio_tradotto"](1, "es", "7", ""))
+    a, b = asyncio.run(insieme())
+    prova("tradotti: due aperture insieme della stessa scheda = una chiamata, "
+          "e la traduzione si rifa' quando la descrizione cambia",
+          (1, "ES cambiata", "ES cambiata"),
+          (len(finto.chiamate), a.get("descrizione"), b.get("descrizione")))
+
+    # 4. RIFIUTO, GUASTO, RIPIEGO, FRENO
+    amb["_traduzioni_chieste"].clear()
+    rif = []
+    for modo in ("rifiuto", "guasto"):
+        c = db()
+        c.execute("UPDATE annunci SET descrizione=? WHERE id=1", (modo,))
+        c.commit()
+        c.close()
+        finto.modo = modo
+        rif.append(chiedi(1, 7))
+        amb["_traduzioni_chieste"].clear()
+    finto.modo = "ok"
+    prova("tradotti: un rifiuto o un guasto lasciano l'originale",
+          [{"tradotto": False}] * 2, rif)
+    finto.chiamate.clear()
+    finto.rifiuta_ripiego = True
+    d = amb["_chiedi_traduzione"]("s", _json.dumps({"titolo": "a", "descrizione": "b"}),
+                                  amb["_SCHEMA_SCHEDA"], 100)
+    finto.rifiuta_ripiego = False
+    prova("tradotti: se l'API non accetta il ripiego, si riprova senza e la "
+          "traduzione arriva lo stesso",
+          (2, False, "ES a"),
+          (len(finto.chiamate), "fallbacks" in finto.chiamate[1]["extra_body"],
+           (d or {}).get("titolo")))
+    amb["_traduzioni_chieste"].clear()
+    prova("tradotti: il freno a persona (qui 3 all'ora)", [True, True, True, False],
+          [amb["_traduzione_permessa"](42) for _ in range(4)])
+
+    # 5. I NOMI: un `_impronta` gemello piu' in basso nel server (l'impronta
+    # dei testi, 73mila righe dopo) aveva preso il posto di quella delle
+    # traduzioni, e il banco qui sopra non poteva vederlo (pesca le
+    # funzioni una per una). Ogni nome del blocco esiste UNA volta sola.
+    import re as _re
+    nomi = ["_impronta_tradotto", "_tabella_tradotti", "traduzioni_possibili",
+            "lingue_da_tradurre", "_chiedi_traduzione", "traduci_titoli",
+            "titoli_da_tradurre", "_giro_titoli_tradotti", "avvia_titoli_tradotti",
+            "timbra_titoli_tradotti", "_traduzione_permessa", "traduci_scheda",
+            "annuncio_tradotto"]
+    prova("tradotti: ogni funzione del blocco ha un nome solo in tutto il server",
+          [1] * len(nomi),
+          [len(_re.findall(r"^(?:async )?def " + n + r"\(", src, _re.M)) for n in nomi])
+    # 5. LA BUSTA E LA PAGINA
+    lista = src[src.index("async def lista_annunci("):src.index("\n# La finestra dello scudo anti-doppione")]
+    prova("tradotti: la vetrina timbra i titoli solo a chi la lingua la puo' "
+          "leggere, e l'endpoint non traduce mai a chi vende",
+          (True, True, True),
+          ("if lingua in NOMI_LINGUE_TRADUZIONE and \\\n"
+           "            lingua_ammessa(user[\"id\"] if user else 0, lingua):\n"
+           "        timbra_titoli_tradotti(con, righe, lingua, user[\"id\"] if user else 0)" in lista,
+           "if not a or a[\"venditore_id\"] == user[\"id\"]:\n        return no" in src,
+           '"ANNUNCI_TRADOTTI", bool(ANNUNCI_TRADOTTI),' in src))
+    prova("tradotti: la pagina chiede i titoli nella sua lingua, apre la "
+          "scheda in originale e poi la traduce, senza far passare il "
+          "testo tradotto dal dizionario",
+          (True,) * 6,
+          ("const _lt = linguaTradotta();\n  if (_lt) p.set('lingua', _lt);" in mini,
+           "title:a.titolo_tr || a.titolo, titleOrig:a.titolo," in mini,
+           "  traduciScheda(l);                   // (17 dic 2026)" in mini,
+           "if (!lingua || DEMO || !l || (myTgId && l.sellerId === myTgId)) return;" in mini,
+           "box.setAttribute('translate', 'no');" in mini,
+           "`<span>Tradotto in automatico</span> · <button type=\"button\" "
+           "onclick=\"mostraTraduzione(${Number(id)}, false)\">Vedi l'originale</button>`" in mini))
+    try:
+        import os
+        os.remove(base)
+    except OSError:
+        pass
+
+
 def prove_vetrina_paesi():
     """LA VETRINA DI TUTTI I PAESI (16 dic 2026, cantiere vetrina-paesi).
     Chi guarda vede TUTTO il mercatino in tre fasce — il suo paese, chi
@@ -264592,7 +264841,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    invito_sull_annuncio vetrina_paesi bandiera_card
+    invito_sull_annuncio vetrina_paesi bandiera_card annunci_tradotti
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
@@ -270138,6 +270387,7 @@ def main():
               prove_servizi, prove_swap_cella, prove_swap_preventivo, prove_leve_mai_doppie,
               prove_swap_telefono, prove_swap_fornitori, prove_swap_pagamento,
               prove_lingua_inglese, prove_bot_inglese, prove_vetrina_paesi,
+              prove_annunci_tradotti,
               prove_bandiera_card,
               prove_swap_auto, prove_swap_auto_schermate, prove_swap_auto_tasto,
               prove_incasso_annuncio,

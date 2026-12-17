@@ -2056,3 +2056,9 @@ frase: Hai visto il lucchetto 🔒 che si muove sul prezzo arancio? Toccalo: ti 
 dove: Esplora e sezioni → una card col prezzo arancio → il lucchetto.
 leva: VETRINA_PAESI
 pubblico: sì
+
+## 2026-12-17 · annunci-tradotti
+frase: Leggi Barattolo in inglese o in spagnolo? Gli annunci ora arrivano tradotti nella tua lingua: titoli già pronti nelle card, descrizione tradotta appena apri la scheda. Sotto c'è «Vedi l'originale», se vuoi leggere le parole di chi vende.
+dove: Esplora → una card → la scheda dell'annuncio, sotto la descrizione.
+leva: ANNUNCI_TRADOTTI (conta per chi ha l'inglese o lo spagnolo, per ora solo i moderatori)
+pubblico: no

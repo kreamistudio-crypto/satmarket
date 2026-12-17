@@ -857,6 +857,11 @@
     font-size:13.5px;line-height:1.4}
   .nota-paese::before{content:'📦';font-size:30px;flex:none}
   .nota-paese b{display:block;color:#F7931A;font-size:16px;margin-bottom:2px}
+  /* «Tradotto in automatico · Vedi l'originale» sotto la descrizione
+     tradotta (17 dic 2026): piccola e grigia, il tasto come un link */
+  .nota-tradotto{margin:-4px 0 14px;font-size:13px;color:var(--muted)}
+  .nota-tradotto button{background:none;border:0;padding:0;font:inherit;font-weight:700;
+    color:var(--sats-text);cursor:pointer}
   .paese-foglio .pf-maniglia{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:0 auto 12px}
   .paese-foglio .pf-tit{font:800 11.5px/1 system-ui,sans-serif;letter-spacing:.12em;color:#F7931A;
     text-transform:uppercase;padding:10px 12px 8px}
@@ -19862,14 +19867,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'eb657b66f9';
+const LINGUA_VER = 'cb0021a7bb';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a3e55162a9';
+const LINGUA_VER_ES = 'd29aadfd57';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -27568,7 +27573,12 @@ function mapListing(a){
     thumbs = nomi.map(n => fotoUrl(fotoMini(n)));
     fotoNomi = nomi.slice();
   } catch(e) {}
-  return {id:a.id, emoji:EMOJI_CAT[a.categoria]||'📦', title:a.titolo,
+  return {id:a.id, emoji:EMOJI_CAT[a.categoria]||'📦',
+    /* GLI ANNUNCI TRADOTTI (17 dic 2026): il titolo gia' tradotto dal
+       server per chi legge in inglese o spagnolo; l'originale resta in
+       titleOrig per «Vedi l'originale». Un annuncio proprio non arriva
+       mai tradotto (la Modifica deve trovare le sue parole). */
+    title:a.titolo_tr || a.titolo, titleOrig:a.titolo,
     /* il pezzo leggibile dell'indirizzo, calcolato dal SERVER: qui non
        si ricalcola mai da a.titolo, sarebbe un gemello da tenere
        allineato per sempre (vedi linkAnnuncio) */
@@ -28457,6 +28467,9 @@ function paramsVetrina(){
   if (_pm) p.set('paese_vista', _pm);
   const _vp = vediPaese();
   if (_vp) p.set('solo_paese', _vp);
+  /* (17 dic 2026) i titoli gia' tradotti per chi legge in inglese o spagnolo */
+  const _lt = linguaTradotta();
+  if (_lt) p.set('lingua', _lt);
   return p;
 }
 /* Sulla categoria degli alimenti il filtro condizione DORME invece di
@@ -50146,6 +50159,7 @@ function openDetail(id){
   caricaViaggiMano(l);                // (16 dic 2026) il viaggio di chi vende, idem
   sezioneAltriOggetti(l);             // in coda, fail-open: arriva quando arriva
   cacciaNellaScheda(l);               // «Tappo è qui?», solo a caccia aperta
+  traduciScheda(l);                   // (17 dic 2026) la scheda nella lingua di chi legge
 }
 
 /* ================ LA FAMIGLIA DI VARIANTI (set 2026) =================
@@ -84108,6 +84122,62 @@ function etichettaScheda(l){
   if (!etichettaAttiva || l.cat !== CAT_ETICHETTA) return '';
   const e = l.etichetta !== undefined ? l.etichetta : etichetteNote[l.id];
   return `<div id="etichettaScheda">${e ? htmlEtichetta(e) : ''}</div>`;
+}
+/* ================ GLI ANNUNCI TRADOTTI (17 dic 2026) ================
+   Cantiere 2 della Spagna. Chi legge Barattolo in inglese o in spagnolo
+   (la lingua dell'app, se le leve gliela concedono) vede la scheda
+   tradotta da Sonnet: la pagina si apre SUBITO in originale e, appena
+   il server risponde, titolo e descrizione cambiano, con sotto
+   «Tradotto in automatico · Vedi l'originale». La traduzione la fa e la
+   salva il server (`/api/annunci/{id}/tradotto`): qui si chiede una
+   volta per annuncio e lingua, e si ricorda. Un guasto, un rifiuto, un
+   annuncio gia' nella lingua di chi legge = resta l'originale, senza
+   nota. Il testo tradotto porta translate="no": il dizionario dell'app
+   non deve rimetterci le mani. */
+const tradotteNote = {};
+function linguaTradotta(){
+  const l = linguaApp();
+  return (l === 'en' || l === 'es') && linguaConcessa(l) ? l : '';
+}
+async function traduciScheda(l){
+  const lingua = linguaTradotta();
+  if (!lingua || DEMO || !l || (myTgId && l.sellerId === myTgId)) return;
+  const k = l.id + '|' + lingua;
+  if (!tradotteNote[k]) {
+    try {
+      const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
+      const r = await fetch(`${API_BASE}/annunci/${l.id}/tradotto?lingua=${lingua}`, opz);
+      if (!r.ok) return;
+      tradotteNote[k] = await r.json();
+    } catch(e) { return; }
+  }
+  const t = tradotteNote[k];
+  if (!t || !t.tradotto || !currentListing || currentListing.id !== l.id) return;
+  mostraTraduzione(l.id, true);
+}
+function mostraTraduzione(id, tradotta){
+  const l = currentListing, t = tradotteNote[id + '|' + linguaTradotta()];
+  if (!l || l.id !== id || !t || !t.tradotto) return;
+  const box = document.querySelector('#detailContent .desc');
+  const h2 = document.querySelector('#detailContent h2');
+  if (!box || !h2) return;
+  const vista = tradotta ? {...l, title: t.titolo, desc: t.descrizione}
+                         : {...l, title: l.titleOrig || l.title};
+  h2.innerHTML = titoloConCondizione(vista);
+  box.innerHTML = descrizioneHTML(vista);
+  /* il titolo no: la pillola della condizione accanto («Nuovo») deve
+     passare dal dizionario come sempre */
+  box.setAttribute('translate', 'no');
+  let nota = el('notaTradotto');
+  if (!nota) {
+    nota = document.createElement('div');
+    nota.id = 'notaTradotto';
+    nota.className = 'nota-tradotto';
+    box.after(nota);
+  }
+  nota.innerHTML = tradotta
+    ? `<span>Tradotto in automatico</span> · <button type="button" onclick="mostraTraduzione(${Number(id)}, false)">Vedi l'originale</button>`
+    : `<button type="button" onclick="mostraTraduzione(${Number(id)}, true)">Vedi la traduzione</button>`;
 }
 async function caricaEtichetta(l){
   if (!etichettaAttiva || l.cat !== CAT_ETICHETTA || DEMO) return;

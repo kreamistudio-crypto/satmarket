@@ -167,6 +167,7 @@ La vetrina di tutti i paesi (dal 16 dicembre 2026, se nelle REGOLAZIONI del pann
 <!-- pezzo libro-024 | libro -->
 ## Libro · Comprare nel mercatino (5/48)
 
+Gli annunci tradotti in automatico (dal 17 dicembre 2026, se nelle REGOLAZIONI del pannello «Annunci tradotti in automatico» è accesa): chi legge Barattolo in inglese o in spagnolo vede gli annunci degli altri tradotti nella sua lingua. Li traduce Sonnet, l'intelligenza artificiale di Anthropic, da sola: nessuno deve fare niente. I titoli delle card arrivano già tradotti; la descrizione si traduce la prima volta che qualcuno apre la scheda (per un attimo si vede l'originale, poi cambia) e resta salvata per chi la apre dopo. Sotto la descrizione tradotta c'è «Tradotto in automatico · Vedi l'originale»: toccando «Vedi l'originale» si leggono titolo e descrizione come li ha scritti chi vende, e «Vedi la traduzione» torna indietro. Marche, modelli, taglie, prezzi, link e i nomi di Barattolo non si traducono. Se chi vende cambia titolo o descrizione, la traduzione si rifà. Chi vende vede sempre il proprio annuncio come l'ha scritto. Un annuncio già nella lingua di chi legge resta com'è, senza nota. Le chat non si traducono. Per ora l'inglese e lo spagnolo li hanno solo i moderatori, quindi anche le traduzioni le vedono solo loro.
 Nel Filtro della vetrina c'è la casella «🔒 Prezzo fisso in sats» (dal 16 dicembre 2026): tiene solo gli annunci con il prezzo scritto in sats, e toglie quelli con il listino in euro o in franchi. Chi compra paga sempre in sats in tutti e due i casi: cambia solo in che moneta chi vende ha fissato il prezzo.
 
 <!-- pezzo libro-025 | libro -->
@@ -5113,3 +5114,11 @@ frase: Hai visto il lucchetto 🔒 che si muove sul prezzo arancio? Toccalo: ti 
 dove: Esplora e sezioni → una card col prezzo arancio → il lucchetto.
 leva: VETRINA_PAESI
 pubblico: sì
+
+<!-- pezzo novita-337 | novita -->
+## Novità · 2026-12-17 · annunci-tradotti
+
+frase: Leggi Barattolo in inglese o in spagnolo? Gli annunci ora arrivano tradotti nella tua lingua: titoli già pronti nelle card, descrizione tradotta appena apri la scheda. Sotto c'è «Vedi l'originale», se vuoi leggere le parole di chi vende.
+dove: Esplora → una card → la scheda dell'annuncio, sotto la descrizione.
+leva: ANNUNCI_TRADOTTI (conta per chi ha l'inglese o lo spagnolo, per ora solo i moderatori)
+pubblico: no

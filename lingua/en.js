@@ -16929,5 +16929,8 @@
   "Prezzo o pezzi diversi per ogni variante": "Different price or quantity for each variant",
   "Scegli un articolo e tocca «🛒 Aggiungi al carrello»": "Pick an item and tap “🛒 Add to cart”",
   "{} articol{} da {} negozi": "{1} item(s) from {3} shops",
+  "Tradotto in automatico": "Automatically translated",
+  "Vedi l'originale": "See the original",
+  "Vedi la traduzione": "See the translation",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

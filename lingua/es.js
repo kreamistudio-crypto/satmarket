@@ -16921,5 +16921,8 @@
   "Prezzo o pezzi diversi per ogni variante": "Precio o cantidad distintos para cada variante",
   "Scegli un articolo e tocca «🛒 Aggiungi al carrello»": "Elige un artículo y toca «🛒 Añadir al carrito»",
   "{} articol{} da {} negozi": "{1} artículo(s) de {3} tiendas",
+  "Tradotto in automatico": "Traducido automáticamente",
+  "Vedi l'originale": "Ver el original",
+  "Vedi la traduzione": "Ver la traducción",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
