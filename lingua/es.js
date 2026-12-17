@@ -12523,6 +12523,7 @@
   "Dillo solo dopo aver davvero mandato {} {}. Da qui non potrai più annullare.": "Dilo solo después de haber enviado de verdad {} {}. Desde aquí no podrás anular.",
   "Scrivili una volta: quando vendi sats li diamo noi a chi ti paga. Restano solo su questo telefono.": "Escríbelos una vez: cuando vendes sats se los damos nosotros a quien te paga. Se quedan solo en este teléfono.",
   "Salvato ✅": "Guardado ✅",
+  "Salvato": "Guardado",
   "Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.": "Publica una orden Vender BTC: la hucha vende a su prima.",
   "Vende al premio del tuo ordine Vendi BTC: {}%.": "Vende a la prima de tu orden Vender BTC: {}%.",
   "＋ Premio diverso sopra una cifra": "＋ Prima distinta por encima de una cifra",

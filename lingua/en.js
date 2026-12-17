@@ -12531,6 +12531,7 @@
   "Dillo solo dopo aver davvero mandato {} {}. Da qui non potrai più annullare.": "Say it only after you've really sent {} {}. From here you can no longer cancel.",
   "Scrivili una volta: quando vendi sats li diamo noi a chi ti paga. Restano solo su questo telefono.": "Write them once: when you sell sats we give them to whoever pays you. They stay only on this phone.",
   "Salvato ✅": "Saved ✅",
+  "Salvato": "Saved",
   "Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.": "Publish a Sell BTC order: the piggy bank sells at its premium.",
   "Vende al premio del tuo ordine Vendi BTC: {}%.": "It sells at the premium of your Sell BTC order: {}%.",
   "＋ Premio diverso sopra una cifra": "＋ Different premium above an amount",
