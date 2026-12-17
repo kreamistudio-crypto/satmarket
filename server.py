@@ -185797,7 +185797,8 @@ async def avvia_ronda_brum():
 #   (`_brum_relay`, il nostro);
 # · fuori: digitale, servizi, case a notti, prestiti, aste, il cibo dei
 #   ristoranti (non c'e' ancora una sezione).
-# Solo moderatori finche' Andrea e Alan non provano (scelta C).
+# Solo moderatori finche' Andrea e Alan non provano (scelta C); aperta
+# a tutti la sera stessa (Andrea, 17 dic 20:19: «accendiamola a tutti»).
 try:
     from config import BRUM_CITTA_ATTIVO
 except ImportError:
@@ -185806,7 +185807,9 @@ BRUM_CITTA_ATTIVO = BRUM_CITTA_ATTIVO is not False
 try:
     from config import BRUM_CITTA_SOLO_ADMIN
 except ImportError:
-    BRUM_CITTA_SOLO_ADMIN = True
+    # (17 dic 2026, 20:19 Roma) Andrea: «accendiamola a tutti»: aperta
+    # di serie; la leva resta per richiuderla ai soli moderatori
+    BRUM_CITTA_SOLO_ADMIN = False
 BRUM_CITTA_SOLO_ADMIN = BRUM_CITTA_SOLO_ADMIN is not False
 BRUM_CITTA_MINUTI_PRESA = 20      # la corsa aspetta qualcuno per 20 minuti
 BRUM_CITTA_MINUTI_CAUZIONE = 10   # chi la prende paga la cauzione in 10

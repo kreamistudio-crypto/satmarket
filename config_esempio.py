@@ -2264,9 +2264,9 @@ BRUM_MAX_TRATTE = 20        # tratte accese per driver
 BRUM_LIVELLO_DRIVER = 3     # driver solo da questo livello (3 = Mercante pratico)
 # ₿RUM ₿RUM IN CITTA' (17 dic 2026, cantiere brum-citta): consegne di oggi
 # fra chi compra e chi vende della stessa citta', con chi e' «in giro».
-# Accesa di serie, solo moderatori finche' Andrea e Alan non la provano.
+# Accesa di serie e aperta a tutti (Andrea, 17 dic 2026 sera).
 BRUM_CITTA_ATTIVO = True
-BRUM_CITTA_SOLO_ADMIN = True
+BRUM_CITTA_SOLO_ADMIN = False
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

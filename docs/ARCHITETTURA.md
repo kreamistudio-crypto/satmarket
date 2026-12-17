@@ -42256,8 +42256,8 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   `caricaViaggiMano` ridisegna la scheda quando il viaggio arriva.
 · IN CITTA', LE CONSEGNE DI OGGI (17 dic 2026, idea di mauro P; CANTIERI,
   «₿rum ₿rum in città»). Leve BRUM_CITTA_ATTIVO e BRUM_CITTA_SOLO_ADMIN
-  (di serie accese tutt'e due: solo moderatori finche' Andrea e Alan non
-  provano), cancello `brum_citta_ammesso`. Il blocco «₿RUM ₿RUM IN
+  (di serie: accesa, e aperta a tutti dal 17 dic sera, «accendiamola a
+  tutti» di Andrea; SOLO_ADMIN la richiude ai moderatori), cancello `brum_citta_ammesso`. Il blocco «₿RUM ₿RUM IN
   CITTA'» in fondo al blocco ₿rum di server.py. I pezzi:
   - `brum_citta` (una riga per persona: comune, lat/lon, raggio_km,
     fisso_cent, misura, cauzione_max_sats, in_giro_fino, attiva).

@@ -2096,7 +2096,7 @@ pubblico: no
 ## 2026-12-17 · brum-citta
 frase: Compri e vendi nella stessa città? Con ₿rum ₿rum il pacco arriva OGGI: alla cassa scegli «🚗 ₿rum ₿rum · oggi» e una persona di Barattolo che è in giro lo passa a prendere e te lo porta in qualche ora. E se sei dal livello 3 puoi portarle tu: scheda «🏙 In città», premi «🟢 Sono in giro» e le corse vicino a te arrivano a te.
 dove: la cassa di un annuncio → Consegna; Profilo → «🚗 ₿rum ₿rum» → «🏙 In città».
-leva: BRUM_CITTA_ATTIVO (accesa di serie, con BRUM_CITTA_SOLO_ADMIN)
+leva: BRUM_CITTA_ATTIVO (accesa di serie, aperta a tutti)
 pubblico: no
 
 ## 2026-12-17 · cure-sbaratto-4
