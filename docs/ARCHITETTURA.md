@@ -61,6 +61,20 @@
   `amount_msat` una volta sola, la `pr` mai restituita nuda): questo
   controllo sparisce in un riordino senza rompere nessuna prova
   funzionale, ed è esattamente il tipo di riga che va sorvegliata.
+  L'`ln_address` PUÒ ESSERE ANCHE UN LNURL-PAY SCRITTO PER INTERO (17
+  dic 2026, cantiere lnurl-incassi, domanda di un utente a Tappo): un
+  Lightning address è solo il nome corto di un LNURL-pay, e certi
+  wallet (i Pay Links di LNbits, BTCPay) danno solo `lnurl1…`. La rotta
+  del negozio passa da `forma_incasso_ln` (se dentro c'è la porta
+  `https://dominio/.well-known/lnurlp/nome` si salva nome@dominio,
+  sennò l'`lnurl1…` minuscolo) e `invoice_da_ln_address` cambia SOLO
+  la partenza (`url_da_lnurl`: bech32 col controllo, solo https): la
+  partenza passa dalla stessa guardia anti-SSRF, poi callback, tetto e
+  rilettura della fattura sono quelli di sempre, quindi lo eredita ogni
+  strada d'uscita (incassi, rimborsi, mance, ritiri). NEL P2P NO: il
+  coordinatore sa solo nome@dominio, e `ln_address_p2p_di` (server) e
+  `indirizzoIncassiP2P` (pagina) trattano l'LNURL del negozio come
+  nessun indirizzo; il campo del P2P resta con la sola @.
   LA SCADENZA DI OGNI BOLT11 IN USCITA SI GUARDA PRIMA DI TENTARE (20
   set 2026, ordine #152: fattura incollata alla spedizione, payout
   quattro giorni dopo, fattura morta da quattro). Giudice unico

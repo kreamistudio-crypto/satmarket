@@ -28114,6 +28114,98 @@ async def _get_lnurl(c, url: str, params: dict | None = None) -> dict:
 
 LNURL_TEMPO_TOTALE_S = 30
 
+# L'LNURL-PAY SCRITTO PER INTERO (17 dic 2026, cantiere lnurl-incassi; la
+# domanda di un utente a Tappo: «per la ricezione automatica dei
+# pagamenti è possibile inserire anche un LNURL oltre all'indirizzo
+# lightning?»). Un Lightning address (LUD-16) e' solo il NOME CORTO di un
+# LNURL-pay: dietro c'e' lo stesso protocollo (LUD-06). Certi wallet e i
+# nodi fatti in casa (i «Pay Links» di LNbits, BTCPay) danno solo la
+# forma lunga, `lnurl1…` in bech32 (LUD-01), che dentro ha un URL https
+# che risponde come la porta di un Lightning address. Per gli incassi si
+# accetta anche quella: si decodifica, e da li' la strada e' IDENTICA
+# (stessa guardia anti-SSRF, stesso tetto, stessa rilettura della
+# fattura) — `invoice_da_ln_address` cambia solo l'URL di partenza.
+# SE DENTRO C'E' LA PORTA DI UN LIGHTNING ADDRESS
+# (`https://dominio/.well-known/lnurlp/nome`) si salva nome@dominio: e'
+# la stessa cosa scritta corta, e cosi' vale anche nel P2P.
+# NEL P2P UN LNURL VERO NO: l'indirizzo lo manda il telefono al
+# coordinatore, che sa solo nome@dominio. Nel P2P un `lnurl1…` del
+# negozio conta come «nessun indirizzo» (si incolla una fattura, vedi
+# `ln_address_p2p_di`), e il campo del P2P resta con la sola @.
+TETTO_LNURL_SEGNI = 2000
+_FORMA_LNURL = re.compile(r"lnurl1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{6,}")
+_FORMA_URL_LN_ADDRESS = re.compile(
+    r"https://([a-z0-9-]+(?:\.[a-z0-9-]+)+)/\.well-known/lnurlp/([a-z0-9._+-]{1,64})")
+
+
+def url_da_lnurl(testo: str) -> str:
+    """PURA: l'URL https dentro un LNURL `lnurl1…` (LUD-01: bech32 SENZA
+    il tetto dei 90 segni), con o senza `lightning:` davanti, oppure ''
+    se non e' un LNURL buono (forma, controllo bech32, bit di riempimento,
+    schema). Tutto minuscolo o tutto MAIUSCOLO (dal QR), mai misto."""
+    t = str(testo or "").strip()
+    if t[:10].lower() == "lightning:":
+        t = t[10:].strip()
+    if not t or len(t) > TETTO_LNURL_SEGNI or (t != t.lower() and t != t.upper()):
+        return ""
+    t = t.lower()
+    if not _FORMA_LNURL.fullmatch(t):
+        return ""
+    alfabeto = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+    gen = (0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3)
+    dati = [alfabeto.index(c) for c in t[6:]]
+    chk = 1
+    for v in [ord(c) >> 5 for c in "lnurl"] + [0] \
+            + [ord(c) & 31 for c in "lnurl"] + dati:
+        b = chk >> 25
+        chk = ((chk & 0x1ffffff) << 5) ^ v
+        for i in range(5):
+            if (b >> i) & 1:
+                chk ^= gen[i]
+    if chk != 1:
+        return ""
+    acc, bits, uscita = 0, 0, bytearray()
+    for v in dati[:-6]:                  # da gruppi di 5 bit a byte
+        acc = (acc << 5) | v
+        bits += 5
+        if bits >= 8:
+            bits -= 8
+            uscita.append((acc >> bits) & 0xff)
+    if bits >= 5 or (acc & ((1 << bits) - 1)):
+        return ""
+    try:
+        url = uscita.decode("utf-8")
+    except UnicodeDecodeError:
+        return ""
+    if not url.startswith("https://") or any(ord(c) <= 32 for c in url):
+        return ""
+    return url
+
+
+def forma_incasso_ln(testo: str) -> str:
+    """PURA: quel che la persona scrive nel campo degli incassi, nella
+    forma che si salva. Un LNURL buono diventa nome@dominio se dentro c'e'
+    la porta di un Lightning address, sennò resta `lnurl1…` minuscolo;
+    tutto il resto torna minuscolo com'era (il giudizio della @ resta a
+    chi chiama, come prima)."""
+    t = str(testo or "").strip()
+    url = url_da_lnurl(t)
+    if not url:
+        return t.lower()
+    m = _FORMA_URL_LN_ADDRESS.fullmatch(url)
+    if m and FORMA_LN_NOME.fullmatch(m.group(2)):
+        return f"{m.group(2)}@{m.group(1)}"
+    if t[:10].lower() == "lightning:":
+        t = t[10:].strip()
+    return t.lower()
+
+
+def e_lnurl(indirizzo: str) -> bool:
+    """PURA: l'indirizzo degli incassi e' un LNURL scritto per intero
+    (`lnurl1…`) e non un nome@dominio."""
+    t = str(indirizzo or "").strip().lower()
+    return t.startswith("lnurl1") and "@" not in t
+
 
 async def invoice_da_ln_address(ln_address: str, sats: int,
                                 extra: dict | None = None) -> str | None:
@@ -28133,11 +28225,19 @@ async def invoice_da_ln_address(ln_address: str, sats: int,
     se il wallet lo da' e se passa la stessa guardia del callback. Gli
     incassi non lo passano, e per loro non cambia una virgola."""
     try:
-        nome, dominio = ln_address.strip().lower().split("@")
-        if not FORMA_LN_NOME.fullmatch(nome) or not FORMA_LN_DOMINIO.fullmatch(dominio):
-            return None
+        if e_lnurl(ln_address):
+            # (17 dic 2026, cantiere lnurl-incassi) l'LNURL scritto per
+            # intero: cambia SOLO la partenza, che passa dalla stessa
+            # guardia qui sotto come quella di un nome@dominio
+            partenza = url_da_lnurl(ln_address)
+            if not partenza:
+                return None
+        else:
+            nome, dominio = ln_address.strip().lower().split("@")
+            if not FORMA_LN_NOME.fullmatch(nome) or not FORMA_LN_DOMINIO.fullmatch(dominio):
+                return None
+            partenza = f"https://{dominio}/.well-known/lnurlp/{nome}"
         msat = sats * 1000
-        partenza = f"https://{dominio}/.well-known/lnurlp/{nome}"
         if not await _url_lnurl_ammesso(partenza):
             return None
         async with httpx.AsyncClient(timeout=20, follow_redirects=False) as c:
@@ -80055,6 +80155,13 @@ async def _perche_ln_address_no(addr: str, consiglio: str = "") -> str:
     Wallet of Satoshi: nel P2P non passa, e il campo del P2P ne da' uno
     suo, CONSIGLIO_LNURL_P2P)."""
     CONSIGLIO = consiglio or CONSIGLIO_LNURL
+    if e_lnurl(addr):
+        # (17 dic 2026) un LNURL scritto per intero non ha un dominio da
+        # indovinare: o non e' un LNURL per RICEVERE (un «withdraw», un
+        # buono), o il suo wallet adesso non risponde
+        return ("Questo LNURL non ci ha dato una fattura di prova: dev'essere "
+                "un LNURL per ricevere (LNURL-pay) e il wallet deve essere "
+                f"raggiungibile. {CONSIGLIO}")
     perche = await asyncio.to_thread(diagnosi_ln_address,
                                      addr.split("@")[-1])
     if perche == "bip353":
@@ -80081,11 +80188,21 @@ async def salva_ln_address(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _frena("ln_address", user["id"])
     d = await leggi_json(req)
-    addr = (d.get("ln_address") or "").strip().lower()
+    # (17 dic 2026, cantiere lnurl-incassi) anche un LNURL-pay `lnurl1…`:
+    # `forma_incasso_ln` lo riporta a nome@dominio quando lo e', e la
+    # verifica dal vivo qui sotto e' la stessa per tutt'e due
+    addr = forma_incasso_ln(d.get("ln_address") or "")
 
     if addr:
-        if "@" not in addr or "." not in addr.split("@")[-1]:
-            raise HTTPException(400, "Formato non valido: dev'essere tipo nome@wallet.com")
+        if "@" not in addr and addr.startswith("lnurl") \
+                and not url_da_lnurl(addr):
+            raise HTTPException(400, "Questo LNURL non è scritto giusto: "
+                                     "copialo di nuovo dal tuo wallet.")
+        if not e_lnurl(addr) and (
+                "@" not in addr or "." not in addr.split("@")[-1]):
+            raise HTTPException(400, "Formato non valido: dev'essere tipo "
+                                     "nome@wallet.com, oppure un LNURL "
+                                     "(lnurl1…)")
         # Verifica dal vivo: il wallet risponde e accetta almeno 100 sats?
         # E se a non rispondere siamo NOI, si dice cosi' invece di dare
         # la colpa all'indirizzo (ago 2026): prima questo punto mandava
@@ -91178,7 +91295,12 @@ def ln_address_p2p_di(con, tg_id) -> str:
     p2p = str(r["ln_address_p2p"] or "").strip()
     if P2P_INDIRIZZO_SEPARATO and p2p:
         return p2p
-    return str(r["ln_address"] or "").strip()
+    negozio = str(r["ln_address"] or "").strip()
+    # (17 dic 2026, cantiere lnurl-incassi) un LNURL scritto per intero
+    # vale solo nel mercatino: il coordinatore sa solo nome@dominio, e
+    # nel P2P conta come nessun indirizzo (si incolla una fattura)
+    return "" if negozio.lower().startswith("lnurl1") and "@" not in negozio \
+        else negozio
 # IL TEMPO PER PAGARE, SCELTO DA CHI PUBBLICA (18 nov 2026, cantiere
 # tempo-pagamento; Andrea, da JJ che scambia tanto: «se uno ha fretta dice
 # io metto l'ordine però nel momento in cui lo prendi hai un'ora di tempo

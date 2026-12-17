@@ -2104,3 +2104,9 @@ frase: Con $₿aratto dal salvadanaio paghi al centesimo, non più all'euro inte
 dove: La cassa con $₿aratto e la pagina dell'ordine.
 leva: VIA_EURO_SOLO_ADMIN
 pubblico: no
+
+## 2026-12-17 · lnurl-incassi
+frase: Per incassare da solo ora va bene anche un LNURL per ricevere (lnurl1…), non solo l'indirizzo con la @: lo incolli nel Profilo e i sats arrivano lì quando chi compra conferma. Negli scambi P2P serve ancora l'indirizzo con la @.
+dove: Profilo → Wallet e incassi → Lightning address.
+leva: nessuna
+pubblico: no

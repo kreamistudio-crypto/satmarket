@@ -166989,6 +166989,189 @@ def prove_csp_prova():
           and "collaudo_csp" in _collaudi_della_ci())
 
 
+def prove_lnurl_incassi():
+    """L'LNURL SCRITTO PER INTERO NEGLI INCASSI (17 dic 2026, cantiere
+    lnurl-incassi; la domanda di un utente a Tappo: «per la ricezione
+    automatica dei pagamenti è possibile inserire anche un LNURL oltre
+    all'indirizzo lightning?»). Un Lightning address e' il nome corto di
+    un LNURL-pay: qui si prova che la forma lunga `lnurl1…` si legge
+    (LUD-01: bech32 senza tetto dei 90 segni, minuscolo o MAIUSCOLO),
+    che una porta di Lightning address torna nome@dominio, che la
+    funzione VERA degli incassi parte dall'URL decodificato e lo fa
+    passare dalla STESSA guardia anti-SSRF, e che nel P2P l'LNURL del
+    negozio non vale (server e pagina)."""
+    import asyncio
+    import types
+    print("\n⚡ L'LNURL scritto per intero negli incassi")
+
+    def codifica(url, hrp="lnurl"):
+        """Il codificatore bech32 di prova (BIP-173), per fabbricare i
+        casi: da byte a 5 bit, poi il controllo."""
+        alf = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+        gen = (0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3)
+        dati, acc, bits = [], 0, 0
+        for b in url.encode():
+            acc = (acc << 8) | b
+            bits += 8
+            while bits >= 5:
+                bits -= 5
+                dati.append((acc >> bits) & 31)
+        if bits:
+            dati.append((acc << (5 - bits)) & 31)
+        chk = 1
+        for v in [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp] \
+                + dati + [0] * 6:
+            t = chk >> 25
+            chk = ((chk & 0x1ffffff) << 5) ^ v
+            for i in range(5):
+                if (t >> i) & 1:
+                    chk ^= gen[i]
+        chk ^= 1
+        return hrp + "1" + "".join(alf[d] for d in dati + [(chk >> 5 * (5 - i)) & 31
+                                                          for i in range(6)])
+
+    a = {"re": re}
+    i = _SORGENTE.index("FORMA_LN_NOME = ")
+    j = _SORGENTE.index("async def invoice_da_ln_address(")
+    exec(_SORGENTE[i:j], {**a, "asyncio": asyncio})
+    amb = {"re": re, "asyncio": asyncio}
+    exec(_SORGENTE[i:j], amb)
+    url_da_lnurl, forma, e_lnurl = (amb["url_da_lnurl"], amb["forma_incasso_ln"],
+                                    amb["e_lnurl"])
+
+    # --- il lettore ------------------------------------------------------
+    # il vettore della specifica LUD-01, MAIUSCOLO come esce dai QR
+    LUD01 = ("LNURL1DP68GURN8GHJ7UM9WFMXJCM99E3K7MF0V9CXJ0M385EKVCENXC6R2C35XVUKXEFCV5MKVV34"
+             "X5EKZD3EV56NYD3HXQURZEPEXEJXXEPNXSCRVWFNV9NXZCN9XQ6XYEFHVGCXXCMYXYMNSERXFQ5FNS")
+    URL01 = "https://service.com/api?q=3fc3645b439ce8e7f2553a69e5267081d96dcd340693afabe04be7b0ccd178df"
+    prova("lnurl: il vettore di LUD-01 (MAIUSCOLO) da' il suo URL", URL01, url_da_lnurl(LUD01))
+    prova("lnurl: ...anche minuscolo, e con «lightning:» davanti", (URL01, URL01),
+          (url_da_lnurl(LUD01.lower()), url_da_lnurl("lightning:" + LUD01.lower())))
+    prova("lnurl: il codificatore di prova rifa' il vettore", LUD01.lower(), codifica(URL01))
+    sbagliato = LUD01[:-1] + ("Q" if LUD01[-1] != "Q" else "P")
+    prova("lnurl: un segno cambiato (controllo bech32) no", "", url_da_lnurl(sbagliato))
+    prova("lnurl: maiuscole e minuscole mischiate no", "",
+          url_da_lnurl(LUD01[:20].lower() + LUD01[20:]))
+    prova("lnurl: dentro un http (non https) no", "",
+          url_da_lnurl(codifica("http://dominio.tld/lnurlp/abc")))
+    prova("lnurl: un altro prefisso bech32 (npub, lnbc) no", ("", ""),
+          (url_da_lnurl(codifica(URL01, "npub")), url_da_lnurl("lnbc1qqqqqqqqqq")))
+    prova("lnurl: oltre il tetto dei segni no", "",
+          url_da_lnurl(codifica("https://d.tld/" + "x" * 1500)))
+    prova("lnurl: vuoto e spazzatura no", ("", "", ""),
+          (url_da_lnurl(""), url_da_lnurl("lnurl1"), url_da_lnurl("ciao@wallet.com")))
+
+    # --- la forma che si salva -------------------------------------------
+    porta = codifica("https://wallet.tld/.well-known/lnurlp/mario")
+    prova("forma: la porta di un Lightning address torna nome@dominio", "mario@wallet.tld",
+          forma("lightning:" + porta.upper()))
+    paylink = codifica("https://pay.tld/lnurlp/api/v1/lnurl/AbC123")
+    prova("forma: un Pay Link resta lnurl1… minuscolo, senza «lightning:»", paylink,
+          forma("  LIGHTNING:" + paylink.upper() + " "))
+    prova("forma: un nome@dominio resta com'era (minuscolo)", "mario@wallet.tld",
+          forma(" Mario@Wallet.tld "))
+    prova("forma: un lnurl storto resta com'e' (il no lo dice la rotta)", "lnurl1abc", forma("LNURL1ABC"))
+    prova("e_lnurl: si' all'lnurl1…, no al nome@dominio e a un nome che comincia per lnurl",
+          (True, False, False), (e_lnurl(paylink), e_lnurl("mario@w.tld"), e_lnurl("lnurl1fan@w.tld")))
+
+    # --- la funzione VERA degli incassi, col wallet di cartone ------------
+    def banco(indirizzo, ammesso=lambda u: True):
+        chiamate = []
+
+        class R:
+            def __init__(self, dati):
+                self._d, self.status_code, self.content = dati, 200, b"{}"
+
+            def raise_for_status(self):
+                pass
+
+            def json(self):
+                return self._d
+
+        class C:
+            def __init__(self, **kw):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *x):
+                return False
+
+            async def get(self, url, **kw):
+                chiamate.append(url)
+                if not chiamate[1:]:
+                    return R({"tag": "payRequest", "minSendable": 1,
+                              "maxSendable": 10 ** 12, "callback": "https://pay.tld/cb"})
+                return R({"pr": "lnbc1-coniata"})
+
+            def stream(self, metodo, url, params=None, **kw):
+                return _FlussoFinto(self.get(url, params=params))
+
+        async def _importo(_b):
+            return 100
+
+        b = {"httpx": types.SimpleNamespace(AsyncClient=C), "asyncio": asyncio,
+             "importo_invoice": _importo, "url_api_ammesso": ammesso,
+             "LnbitsMuto": type("LnbitsMuto", (Exception,), {}),
+             "re": re, "print": lambda *x, **k: None}
+        exec(_SORGENTE[i:j], b)
+        exec("async " + pezzo("invoice_da_ln_address"), b)
+        return asyncio.run(b["invoice_da_ln_address"](indirizzo, 100)), chiamate
+
+    esito, chiamate = banco(paylink)
+    prova("incasso: da un Pay Link la fattura arriva, partendo dall'URL decodificato",
+          ("lnbc1-coniata", "https://pay.tld/lnurlp/api/v1/lnurl/AbC123"),
+          (esito, chiamate[0] if chiamate else None))
+    visti = []
+    esito, chiamate = banco(paylink, lambda u: visti.append(u) or "pay.tld/lnurlp" not in u)
+    prova("incasso: la partenza decodificata passa dalla STESSA guardia anti-SSRF "
+          "(un no = nessuna GET)", (None, 0, True),
+          (esito, len(chiamate), "https://pay.tld/lnurlp/api/v1/lnurl/AbC123" in visti))
+    esito, chiamate = banco(sbagliato.lower())
+    prova("incasso: un lnurl storto non compone nessun URL", (None, 0), (esito, len(chiamate)))
+    esito, chiamate = banco("mario@wallet.tld")
+    prova("incasso: il nome@dominio parte da .well-known come prima",
+          ("lnbc1-coniata", "https://wallet.tld/.well-known/lnurlp/mario"),
+          (esito, chiamate[0] if chiamate else None))
+
+    # --- la rotta e il P2P --------------------------------------------------
+    rotta = pezzo("salva_ln_address")
+    prova("rotta: il campo del negozio passa da forma_incasso_ln e dice il no "
+          "dell'lnurl storto", (True, True),
+          ("forma_incasso_ln(d.get(\"ln_address\")" in rotta,
+           "Questo LNURL non è scritto giusto" in rotta))
+    prova("rotta: il campo del P2P resta con la sola @ (niente forma_incasso_ln)", False,
+          "forma_incasso_ln" in pezzo("salva_ln_address_p2p"))
+    import sqlite3 as _sq
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    con.execute("CREATE TABLE utenti (tg_id INTEGER, ln_address TEXT, ln_address_p2p TEXT)")
+    con.execute("INSERT INTO utenti VALUES (1, ?, ''), (2, 'mario@w.tld', ''), (3, ?, 'p2p@w.tld')",
+                (paylink, paylink))
+    c = {"sqlite3": _sq, "P2P_INDIRIZZO_SEPARATO": True}
+    exec(pezzo("ln_address_p2p_di", "\n# "), c)
+    prova("p2p (server): l'lnurl del negozio non vale; nome@dominio si'; quello "
+          "del P2P vince", ("", "mario@w.tld", "p2p@w.tld"),
+          tuple(c["ln_address_p2p_di"](con, k) for k in (1, 2, 3)))
+    mini = open("miniapp.html", encoding="utf-8").read()
+    fn = pezzo_js(mini, "function indirizzoIncassiP2P(){", "\n}\n") + "\n}"
+    banco_js = ("let myLnAddressP2P = '', p2pIndirizzoSeparato = true, myLnAddress = '';\n" + fn + """
+const out = [];
+for (const [neg, p2p] of [['__PL__', ''], ['mario@w.tld', ''], ['__PL__', 'p2p@w.tld']]) {
+  myLnAddress = neg; myLnAddressP2P = p2p; out.push(indirizzoIncassiP2P());
+}
+console.log(JSON.stringify(out));""").replace("__PL__", paylink)
+    esito = _node_banco(banco_js)
+    if esito is None:
+        salta("p2p (pagina): indirizzoIncassiP2P", "node non c'e'")
+    else:
+        prova("p2p (pagina): l'lnurl del negozio non vale; nome@dominio si'; quello "
+              "del P2P vince", ["", "mario@w.tld", "p2p@w.tld"], esito)
+    prova("pagina: i tre campi degli incassi lasciano passare un lnurl1…", 3,
+          mini.count("if (!/^(?:lightning:)?lnurl1[02-9ac-hj-np-z]{6,}$/i.test(addr)"))
+
+
 def prove_ssrf_ln_address():
     """LA SSRF DAL LIGHTNING ADDRESS (1 ott 2026, la M2 dell'audit del 19
     set, riverificata il 23). `invoice_da_ln_address` seguiva i redirect
@@ -167127,8 +167310,12 @@ def prove_ssrf_ln_address():
           lna.count("await _url_lnurl_ammesso("))
     prova("sentinella: la guardia e' quella delle API dei negozi, in un thread",
           True, "asyncio.to_thread(url_api_ammesso, url)" in pezzo("_url_lnurl_ammesso"))
+    # (17 dic 2026, cantiere lnurl-incassi) la partenza ora si compone in
+    # due rami: il nome@dominio (la forma prima dell'URL) e l'LNURL
+    # scritto per intero, che l'URL lo porta gia' e lo giudica
+    # `url_da_lnurl` (prove_lnurl_incassi)
     prova("sentinella: la forma si giudica prima dell'URL", True,
-          lna.index("FORMA_LN_NOME.fullmatch") < lna.index("partenza = "))
+          lna.index("FORMA_LN_NOME.fullmatch") < lna.index('partenza = f"https://'))
     # (10 dic 2026, cantiere indirizzo-p2p) la diagnosi sta nel giudice
     # unico del perche', che chiamano i due campi del Profilo
     prova("sentinella: la diagnosi del dominio non blocca il ciclo", True,
@@ -265900,7 +266087,7 @@ CATEGORIE = {
     guscio_apertura guscio_barra_e_scarto app_android
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
     nostr_da_telefono badge_nostr reputazione_nostr nip89_handler
-    csp_prova ssrf_ln_address foto_anomala quattro_piccole runner_fisso
+    csp_prova ssrf_ln_address lnurl_incassi foto_anomala quattro_piccole runner_fisso
     runner_vm node_fisso freni avviso_dm_nostr stampa_e_salti
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
@@ -271470,6 +271657,7 @@ def main():
               prove_nip89_handler,
               prove_csp_prova,
               prove_ssrf_ln_address,
+              prove_lnurl_incassi,
               prove_foto_anomala,
               prove_quattro_piccole,
               prove_runner_fisso,
