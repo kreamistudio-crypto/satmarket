@@ -106,6 +106,28 @@ async function scaricaFotoPorta(store, lista){
   return fatte;
 }
 
+/* storage.session ha un tetto (10 MB in Chrome) e cinque foto grosse in
+   base64 lo passano: se il salvataggio salta, la scheda si apriva lo
+   stesso e Barattolo restava vuoto senza dire niente. Ora si salva
+   PRIMA di aprire la scheda; se non ci sta si toglie una foto alla
+   volta dall'ultima (le altre si aggiungono a mano in «Vendi»), e se non
+   ci sta nemmeno il testo la scheda non si apre e il tasto lo sa. */
+async function salvaPorta(d, scheda, t){
+  for (;;) {
+    try {
+      await API.storage.session.set({annuncio: {scheda, t, d}});
+      return true;
+    } catch(e) {
+      if (!d.foto.length) return false;
+      d.foto = d.foto.slice(0, -1);
+    }
+  }
+}
+
+/* la scheda nuova chiede l'annuncio appena nasce: se arriva mentre il
+   ponte scrive ancora di chi e', aspetta (non trova un vuoto) */
+let portaInCorso = null;
+
 API.runtime.onMessage.addListener((msg, chi, rispondi) => {
   const tipo = msg && msg.tipo;
   (async () => {
@@ -139,11 +161,22 @@ API.runtime.onMessage.addListener((msg, chi, rispondi) => {
       const d = pulisciPorta(msg.d, chi.url || (chi.tab && chi.tab.url));
       if (!d) return {ok: false};
       d.foto = await scaricaFotoPorta(d.store, d.foto);
-      const scheda = await API.tabs.create({url: BARATTOLO_PORTA});
-      await API.storage.session.set({annuncio: {scheda: scheda.id, t: adesso(), d}});
-      return {ok: true};
+      const lavoro = (async () => {
+        const t = adesso();
+        /* scheda 0: nessuna scheda vera ha quel numero, nessuno la prende */
+        if (!(await salvaPorta(d, 0, t))) return {ok: false, errore: 'memoria'};
+        const scheda = await API.tabs.create({url: BARATTOLO_PORTA});
+        if (!(await salvaPorta(d, scheda.id, t))) {
+          await API.storage.session.remove('annuncio');
+          return {ok: false, errore: 'memoria'};
+        }
+        return {ok: true, foto: d.foto.length};
+      })();
+      portaInCorso = lavoro.catch(() => ({}));
+      return await lavoro;
     }
     if (tipo === 'prendi-annuncio') {
+      if (portaInCorso) await portaInCorso;
       const v = await API.storage.session.get('annuncio');
       const o = v.annuncio;
       /* SOLO la scheda che il ponte ha aperto, e solo entro mezz'ora */

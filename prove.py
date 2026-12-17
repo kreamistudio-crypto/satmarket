@@ -217761,12 +217761,13 @@ def prove_estensione_porta():
                       "await fetch(u.href, {credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error'});",
                       "if (!r.ok || !/^image\\/(jpeg|png|webp)$/.test(tipo)) continue;",
                       "if (!b.length || b.length > FOTO_PORTA_BYTE) continue;")])
-    prova("...«porta»: prima la dogana con la pagina di chi manda, poi le foto, poi UNA scheda e la memoria", True,
+    prova("...«porta»: prima la dogana con la pagina di chi manda, poi le foto, poi la memoria, poi UNA scheda", True,
           _in_ordine(ponte_codice[ponte_codice.find("if (tipo === 'porta') {"):], "if (tipo === 'porta') {",
                      "const d = pulisciPorta(msg.d, chi.url || (chi.tab && chi.tab.url));",
                      "if (!d) return {ok: false};", "d.foto = await scaricaFotoPorta(d.store, d.foto);",
+                     "if (!(await salvaPorta(d, 0, t))) return {ok: false, errore: 'memoria'};",
                      "await API.tabs.create({url: BARATTOLO_PORTA});",
-                     "await API.storage.session.set({annuncio: {scheda: scheda.id, t: adesso(), d}});"))
+                     "if (!(await salvaPorta(d, scheda.id, t))) {"))
     prova("...l'annuncio va SOLO alla scheda che ha aperto, entro mezz'ora, una volta", True,
           _in_ordine(ponte_codice[ponte_codice.find("if (tipo === 'prendi-annuncio') {"):],
                      "if (tipo === 'prendi-annuncio') {",
@@ -217836,6 +217837,9 @@ r.subito = datiPorta({annuncio: sub, ld: null,
   og: {title: 'Ruote FFWD F9 | Subito', description: 'Breve', image: 'https://images.sbito.it/api/a?rule=x'},
   dom: {titolo: '  Ruote FFWD F9 disc ', descrizione: 'Ruote in carbonio,\nusate poco', prezzo: '1.250 €',
         foto: ['https://images.sbito.it/api/a?rule=y', 'https://images.sbito.it/api/b', 'https://images1.vinted.net/x.webp']}});
+r.subitoLd = datiPorta({annuncio: sub, ld: {'@type': 'Product', name: 'Ruote',
+  image: ['https://images.sbito.it/api/mia1', 'https://images.sbito.it/api/mia2']},
+  dom: {foto: Array.from({length: 6}, (_, i) => 'https://images.sbito.it/api/simile' + i)}}).foto;
 r.tante = fotoPorta('vinted', Array.from({length: 9}, (_, i) => 'https://images1.vinted.net/t/' + i + '.webp')).length;
 r.senzaTitolo = datiPorta({annuncio: vin, ld: {'@type': 'Product', description: 'x'}, og: {}, dom: {}});
 r.senzaAnnuncio = datiPorta({annuncio: null, ld: {name: 'x'}});
@@ -217877,6 +217881,10 @@ console.log(JSON.stringify(r));
            "titolo": "Ruote FFWD F9 disc", "descrizione": "Ruote in carbonio,\nusate poco", "prezzo": 1250,
            "foto": ["https://images.sbito.it/api/a?rule=y", "https://images.sbito.it/api/b"]},
           out["subito"])
+    prova("Subito col JSON-LD: solo le sue foto, mai quelle della pagina (annunci simili)",
+          ["https://images.sbito.it/api/mia1", "https://images.sbito.it/api/mia2"], out["subitoLd"])
+    prova("...e la pagina si legge solo nella galleria, non in tutte le `main img`", [False, True],
+          ["'main img" in st, "dom.foto = tutti('[class*=\"gallery\" i] img')" in st])
     prova("al piu' 5 foto; senza titolo o senza annuncio niente", [5, None, None],
           [out["tante"], out["senzaTitolo"], out["senzaAnnuncio"]])
     prova("e' tuo: il «Modifica» di QUESTO annuncio, o il tuo profilo uguale a chi vende; mai per prefisso o a vuoto",
@@ -217890,16 +217898,31 @@ const MEMS = {}; const SCHEDE = []; let ASCOLTA = null; const CHIAMATE = [];
 const chrome = {
   runtime: {onMessage: {addListener(f){ ASCOLTA = f; }}},
   storage: {session: {
-    async set(o){ Object.assign(MEMS, JSON.parse(JSON.stringify(o))); },
+    async set(o){
+      /* il tetto di storage.session, come Chrome: oltre, il set fallisce */
+      const prova = Object.assign({}, MEMS, JSON.parse(JSON.stringify(o)));
+      if (JSON.stringify(prova).length > TETTO) throw new Error('Session storage quota bytes exceeded');
+      EVENTI.push('set:' + (o.annuncio ? o.annuncio.scheda : '?'));
+      Object.assign(MEMS, JSON.parse(JSON.stringify(o))); },
     async get(k){ return k in MEMS ? {[k]: MEMS[k]} : {}; },
     async remove(k){ delete MEMS[k]; }}},
-  tabs: {async create(o){ SCHEDE.push(o.url); return {id: 40 + SCHEDE.length}; }}};
+  tabs: {async create(o){
+    SCHEDE.push(o.url); EVENTI.push('scheda');
+    const id = 40 + SCHEDE.length;
+    /* la scheda nuova chiede l'annuncio appena nasce, prima che il ponte
+       abbia scritto di chi e' */
+    if (CHIEDE_SUBITO) PRESA = manda({tipo: 'prendi-annuncio'}, {tab: {id}});
+    return {id}; }}};
+let TETTO = 1e9; const EVENTI = []; let CHIEDE_SUBITO = false, PRESA = null;
 const RISPOSTE = {
   'https://images1.vinted.net/a.webp': [200, 'image/webp', 3],
   'https://images1.vinted.net/pagina': [200, 'text/html; charset=utf-8', 3],
   'https://images1.vinted.net/grossa.jpg': [200, 'image/jpeg', 3 * 1024 * 1024],
   'https://images1.vinted.net/manca.jpg': [404, 'image/jpeg', 3],
-  'https://images1.vinted.net/svg': [200, 'image/svg+xml', 3]};
+  'https://images1.vinted.net/svg': [200, 'image/svg+xml', 3],
+  'https://images1.vinted.net/m1.jpg': [200, 'image/jpeg', 3000],
+  'https://images1.vinted.net/m2.jpg': [200, 'image/jpeg', 3000],
+  'https://images1.vinted.net/m3.jpg': [200, 'image/jpeg', 3000]};
 async function fetch(u, o){
   CHIAMATE.push([u, o.credentials, o.referrerPolicy, o.redirect]);
   const x = RISPOSTE[u] || [404, '', 0];
@@ -217930,6 +217953,19 @@ const d = {store: 'vinted', link: 'https://www.vinted.it/items/1-x?ref=y', titol
   await manda({tipo: 'porta', d: Object.assign({}, d, {foto: []})}, vinted);
   ORA += 1801; r.tardi = await manda({tipo: 'prendi-annuncio'}, {tab: {id: 42}});
   r.bz = await manda({tipo: 'prendi'}, {tab: {id: 42}});
+  /* il tetto: tre foto da 4.000 caratteri, ce ne stanno due */
+  const pesanti = Object.assign({}, d, {foto: ['https://images1.vinted.net/m1.jpg', 'https://images1.vinted.net/m2.jpg',
+                                              'https://images1.vinted.net/m3.jpg']});
+  TETTO = 10000; EVENTI.length = 0; CHIEDE_SUBITO = true;
+  r.pesanti = await manda({tipo: 'porta', d: pesanti}, vinted);
+  CHIEDE_SUBITO = false;
+  const presa = await PRESA;
+  r.presa = presa.d ? presa.d.foto.length : null;
+  r.eventi = EVENTI.slice();
+  /* nemmeno il testo ci sta: nessuna scheda, e il tasto lo sa */
+  TETTO = 100; const prima = SCHEDE.length;
+  r.niente = await manda({tipo: 'porta', d: pesanti}, vinted);
+  r.schedeDopo = SCHEDE.length - prima;
   console.log(JSON.stringify(r));
 })();
 """
@@ -217954,6 +217990,12 @@ const d = {store: 'vinted', link: 'https://www.vinted.it/items/1-x?ref=y', titol
           [outp["altra"]["d"], outp["giusta"]["d"], outp["seconda"]["d"]])
     prova("...dopo mezz'ora niente, e l'ordine di Barattozon non si mescola", [None, None],
           [outp["tardi"]["d"], outp["bz"]["d"]])
+    prova("...oltre il tetto di storage.session: salva PRIMA di aprire, toglie foto finche' ci sta, "
+          "e la scheda che chiede subito aspetta e trova l'annuncio",
+          [{"ok": True, "foto": 2}, 2, ["set:0", "scheda", "set:43"]],
+          [outp["pesanti"], outp["presa"], outp["eventi"]])
+    prova("...se non ci sta nemmeno il testo: errore al tasto e nessuna scheda vuota",
+          [{"ok": False, "errore": "memoria"}, 0], [outp["niente"], outp["schedeDopo"]])
 
     # --- 4) IL BANCO DELLA DOGANA DI BARATTOLO --------------------------------
     prog_pag = (pezzo_js(mini, "function datiAnnuncioDaEstensione(v){", "\n}\n") + "\n}\n"
@@ -217987,6 +218029,44 @@ console.log(JSON.stringify(r));
     prova("...prezzi storti a zero (chi pubblica lo scrive), quello buono passa", [0, 0, 0, 0, 7], outg["prezzi"])
     prova("...al piu' 5 foto, e la foto diventa un file vero come quello della galleria",
           [5, ["vinted-1.jpg", "image/jpeg", 3], None], [outg["sei"], outg["file"], outg["fileStorto"]])
+
+    # --- 5) LO STORAGE BLOCCATO NON FERMA L'APP (revisione 17 dic 2026) ------
+    # Con i dati del sito bloccati, o in un iframe di terzi, già NOMINARE
+    # sessionStorage alza una SecurityError: la riga al livello più alto
+    # dello script la fermava tutta (avvia compreso) e l'app restava vuota.
+    _riga_let = mini[mini.find("let annuncioPortato = "):]
+    _riga_let = _riga_let[:_riga_let.find("\n")]
+    prova("la riga al livello più alto non nomina sessionStorage: il controllo sta dentro il try",
+          [False, True], ["sessionStorage" in _riga_let,
+                          _in_ordine(pezzo_js(mini, "function prendiAnnuncioPortato(){", "\n}\n"),
+                                     "try {", "typeof sessionStorage === 'undefined'",
+                                     "sessionStorage.getItem(PORTA_SESSIONE)")])
+    prog_st = ("const PORTA_SESSIONE = 'barattolo-porta-annuncio';\nconst PORTA_SESSIONE_S = 1800;\n"
+               + pezzo_js(mini, "function datiAnnuncioDaEstensione(v){", "\n}\n") + "\n}\n"
+               + pezzo_js(mini, "function prendiAnnuncioPortato(){", "\n}\n") + "\n}\n" + r"""
+const r = {};
+function giro(st){
+  if (st === 'bloccato') Object.defineProperty(globalThis, 'sessionStorage', {configurable: true,
+    get(){ const e = new Error("Failed to read the 'sessionStorage' property"); e.name = 'SecurityError'; throw e; }});
+  else Object.defineProperty(globalThis, 'sessionStorage', {configurable: true, value: st});
+  try { return {v: eval(RIGA + '; annuncioPortato')}; } catch(e) { return {errore: e.name}; }
+}
+function finto(val){ const m = new Map(val ? [[PORTA_SESSIONE, val]] : []);
+  return {getItem: k => m.has(k) ? m.get(k) : null, removeItem: k => m.delete(k), m}; }
+r.bloccato = giro('bloccato');
+const vecchio = finto(JSON.stringify({t: Math.floor(Date.now() / 1000) - 4000, d: {}}));
+r.scaduto = [giro(vecchio), vecchio.m.size];
+const fresco = finto(JSON.stringify({t: Math.floor(Date.now() / 1000), d: {store: 'vinted',
+  link: 'https://www.vinted.it/items/9-bici', titolo: 'Bici', descrizione: '', prezzo: 5, foto: []}}));
+const gf = giro(fresco); r.fresco = gf.v ? gf.v.titolo : gf;
+console.log(JSON.stringify(r));
+""").replace("RIGA", json.dumps(_riga_let.replace("let ", "var ", 1)))
+    outs = _node_banco(prog_st)
+    if outs is None:
+        salta("il banco dello storage bloccato", "serve node")
+        return
+    prova("...storage bloccato: niente annuncio, nessun errore che fermi lo script; scaduto: tolto; fresco: letto",
+          [{"v": None}, [{"v": None}, 0], "Bici"], [outs["bloccato"], outs["scaduto"], outs["fresco"]])
 
 
 def prove_allegati_da_telegram():

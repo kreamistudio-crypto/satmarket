@@ -84982,7 +84982,11 @@ function datiAnnuncioDaEstensione(v){
           foto};
 }
 function prendiAnnuncioPortato(){
+  // Tutto dentro il try, anche il «c'è sessionStorage?»: con i dati del
+  // sito bloccati (o in un iframe di terzi) già NOMINARLO alza una
+  // SecurityError, e al livello più alto fermerebbe lo script intero.
   try {
+    if (typeof sessionStorage === 'undefined' || !sessionStorage) return null;
     const v = JSON.parse(sessionStorage.getItem(PORTA_SESSIONE) || 'null');
     if (!v || !(Math.floor(Date.now() / 1000) - Number(v.t) <= PORTA_SESSIONE_S)) {
       sessionStorage.removeItem(PORTA_SESSIONE);
@@ -84991,7 +84995,7 @@ function prendiAnnuncioPortato(){
     return datiAnnuncioDaEstensione(v.d);
   } catch(e) { return null; }
 }
-let annuncioPortato = (typeof sessionStorage !== 'undefined') ? prendiAnnuncioPortato() : null;
+let annuncioPortato = prendiAnnuncioPortato();
 function riceviAnnuncioDaEstensione(ev){
   let v = null;
   try { v = JSON.parse(String(ev && ev.detail || '')); } catch(e) { return; }

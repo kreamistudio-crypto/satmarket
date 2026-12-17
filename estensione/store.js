@@ -131,7 +131,14 @@ function datiPorta(p){
   if (!titolo) return null;
   const valuta = String(offerta.priceCurrency || og.currency || 'EUR').toUpperCase();
   const prezzo = valuta === 'EUR' ? prezzoPorta(offerta.price != null ? offerta.price : (og.price || dom.prezzo)) : 0;
-  const immagini = [].concat(dom.foto || [], ld.image || [], og.image || []);
+  // Vinted: prima le foto della galleria (il JSON-LD ne ha una sola).
+  // Subito: se c'e', SOLO il JSON-LD, che e' dell'annuncio; la pagina ha
+  // anche gli annunci simili, e le loro foto non sono di chi porta. Senza
+  // JSON-LD la sola galleria (vedi leggi), poi og:.
+  const ldFoto = [].concat(ld.image || []);
+  const immagini = a.store === 'vinted'
+    ? [].concat(dom.foto || [], ldFoto, og.image || [])
+    : (ldFoto.length ? ldFoto.concat(og.image || []) : [].concat(dom.foto || [], og.image || []));
   return {
     store: a.store,
     link: a.link,
@@ -185,7 +192,8 @@ function eMioVinted(p){
       dom.descrizione = d ? d.innerText : '';
       const pr = document.querySelector('main [class*="price" i]');
       dom.prezzo = pr ? pr.textContent : '';
-      dom.foto = tutti('main img, [class*="gallery" i] img')
+      // Solo la galleria: `main img` prendeva anche gli annunci simili.
+      dom.foto = tutti('[class*="gallery" i] img')
         .map(i => i.currentSrc || i.src).filter(s => /\.sbito\.it\//.test(s));
     }
     return datiPorta({annuncio: a, ld, og, dom});
