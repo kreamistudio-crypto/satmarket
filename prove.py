@@ -140862,6 +140862,29 @@ def prove_cruscotto_semplice():
     prova("...tutto a zero: quattro carte verdi e «Niente da fare adesso»",
           (4, True), (o["zero"].count('class="carta bene"'),
                       "Niente da fare adesso." in o["zero"]))
+    # TUTTO A CASSETTO (17 dic 2026, cantiere admin-cassetti): anche le
+    # sezioni di cima sono cassetti chiusi, e sul titolo il conto di quel
+    # che va guardato, perche' un cassetto chiuso non nasconda un rosso
+    prova("da fare e salute sono cassetti CHIUSI col conto sul titolo "
+          "(4 cose da fare, 2 righe da guardare; a zero «tutto ok»)", [],
+          [x for x, dove in (
+              ('<details class="grp" id="grpDaFare"><summary>📋 Da fare', "dafare"),
+              ("⚠️ 4 da guardare</span></summary>", "dafare"),
+              ("tutto ok</span></summary>", "zero"),
+              ('<details class="grp" id="grpSalute"><summary>🚦 Va tutto bene?', "salute"),
+              ("⚠️ 2 da guardare</span></summary>", "salute"),
+              ('<details class="grp" id="grpSettimana"><summary>📅 Questa settimana', "settimana"))
+           if x not in o[dove]])
+    import re as _re_cas
+    prova("...e nella pagina nessun cassetto nasce aperto, nessun titolo di "
+          "sezione resta fuori (solo «Altro»), e i cassetti che si "
+          "ridisegnano da soli restano aperti se lo erano", (0, 1, True),
+          (len(_re_cas.findall(r"<details[^>]*\sopen[\s>=]", pagina)),
+           pagina.count('class="sez"'),
+           all(f"if (box) rimetti(box, {f}());" in pagina for f in
+               ("sezioneDiChiSono", "sezioneInfluencer"))
+           and "if (box) { rimetti(box, sezioneGuadagni()); graficiGuadagni(); }" in pagina
+           and "if (!GU || !(el('grpGuadagni') || {}).open) return;" in pagina))
     prova("salute: il nodo con un canale spento si guarda, il relay giu' e' "
           "urgente, il deploy dice il commit corto, il cambio fresco va bene", [],
           [x for x in ('<div class="riga guarda"><i class="pallino"></i><b>Nodo</b><span>1 su 2 canali accesi',

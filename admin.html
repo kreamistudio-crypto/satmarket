@@ -185,6 +185,10 @@
      e' gia' la riga del gruppo */
   .grp-b > .card{border:0;box-shadow:none;background:none;padding:0;margin:8px 0 0}
   .grp-b > .card > h2:first-child{display:none}
+  /* TUTTO A CASSETTO (17 dic 2026): anche il riquadro delle sezioni di
+     cima, dentro il suo cassetto, perde la cornice */
+  .grp-b > .riquadro{border:0;box-shadow:none;background:none;padding:0}
+  .grp-b > .carte, .grp-b > .salute{margin-top:8px}
   .pila > .card{border:0;box-shadow:none;background:none;padding:0;margin:18px 0 0}
   #p2p > h1:first-child{display:none}
   /* 💰 GUADAGNI E SPESE (27 nov 2026) */
@@ -401,7 +405,8 @@ function disegna(){
   const L = D.lnd || {}, rt = L.totale || {};
   const periodo = giorni ? `negli ultimi ${giorni} giorni` : 'da sempre';
   /* IL CRUSCOTTO SEMPLICE (16 ott 2026): in cima le tre domande e il
-     grafico; sotto, «Altro», con TUTTE le sezioni di prima, chiuse. Un
+     grafico; sotto, «Altro», con TUTTE le sezioni di prima, chiuse.
+     Dal 17 dic 2026 anche quelle di cima sono cassetti chiusi. Un
      ridisegno (il filtro, il telefono girato) riapre quelle che erano
      aperte: chi guardava una tabella non se la vede chiudere in faccia. */
   const aperti = new Set([...document.querySelectorAll('#corpo details[open]')].map(d => d.id));
@@ -569,6 +574,24 @@ const carta = (n, parola, stato, id) =>
   `<div class="carta${STILE[stato] || ''}"${id ? ` id="${id}"` : ''}><div class="n">${n}</div><div class="p">${parola}</div></div>`;
 const piu = (n, uno, tanti) => n === 1 ? uno : tanti;
 
+/* TUTTO A CASSETTO (17 dic 2026, cantiere admin-cassetti; Andrea:
+   «certi paragrafi sono aperti di default, invece deve essere tutto a
+   cassetto in ordine»). Anche le sezioni di cima sono cassetti, CHIUSI
+   all'apertura, nell'ordine di prima e coi loro titoli. Le due che
+   chiedono attenzione (Da fare, Va tutto bene?) portano sul titolo il
+   conto, con le parole del cassetto 🩺 Servizi: un cassetto chiuso non
+   deve nascondere un rosso. */
+const spia = n => ` <span style="font-size:14px;font-weight:700;color:${n ? 'var(--urgente)' : 'var(--soft)'}">${n ? `⚠️ ${n} da guardare` : 'tutto ok'}</span>`;
+const cassetto = (id, titolo, corpo, extra = '') =>
+  `<details class="grp" id="${id}"${extra}><summary>${titolo}</summary><div class="grp-b">${corpo}</div></details>`;
+/* un cassetto che si ridisegna da solo (arrivano i suoi dati, un
+   bottone dentro) resta aperto se era aperto */
+function rimetti(box, html){
+  const aperti = [...box.querySelectorAll('details[open][id]')].map(d => d.id);
+  box.innerHTML = html;
+  aperti.forEach(id => { const d = el(id); if (d) d.open = true; });
+}
+
 /* COSA DEVO FARE: quattro carte, verdi a zero. Le dispute P2P vengono
    dalla loro sezione; le altre tre da `da_fare`. Una voce che il server
    non sa (None) non ha la carta. */
@@ -579,9 +602,9 @@ function sezioneDaFare(){
   if (F.annunci_revisione != null) voci.push([F.annunci_revisione, piu(F.annunci_revisione, 'annuncio da approvare', 'annunci da approvare'), 'guarda']);
   if (F.pagamenti_incerti != null) voci.push([F.pagamenti_incerti, piu(F.pagamenti_incerti, 'pagamento da verificare', 'pagamenti da verificare'), 'urgente']);
   const tante = voci.reduce((a, v) => a + v[0], 0);
-  return `<div class="sez">Da fare</div>
-  <div class="carte">${voci.map(([n, p, s]) => carta(fmt(n), p, n ? s : 'bene')).join('')}</div>
-  <div class="dove">${tante ? 'Si decide in Barattolo: Profilo › 👑 Amministrazione.' : 'Niente da fare adesso.'}</div>`;
+  return cassetto('grpDaFare', '📋 Da fare' + spia(tante),
+    `<div class="carte">${voci.map(([n, p, s]) => carta(fmt(n), p, n ? s : 'bene')).join('')}</div>
+  <div class="dove">${tante ? 'Si decide in Barattolo: Profilo › 👑 Amministrazione.' : 'Niente da fare adesso.'}</div>`);
 }
 
 /* VA TUTTO BENE? Una riga per cosa, col pallino. Solo quel che il
@@ -609,7 +632,8 @@ function sezioneSalute(L){
     : voceSalute('Deploy', 'guarda', 'commit non letto'));
   righe.push(!S.cambio_valido ? voceSalute('Cambio', 'urgente', 'fermo')
     : voceSalute('Cambio', S.cambio_eta_s > 900 ? 'guarda' : 'bene', 'aggiornato ' + fa(S.cambio_eta_s || 0)));
-  return `<div class="sez">Va tutto bene?</div><div class="salute">${righe.join('')}</div>`;
+  const daGuardare = righe.filter(r => /class="riga (guarda|urgente)"/.test(r)).length;
+  return cassetto('grpSalute', '🚦 Va tutto bene?' + spia(daGuardare), `<div class="salute">${righe.join('')}</div>`);
 }
 
 /* 🩺 IL QUADRO DEI SERVIZI (25 nov 2026, seguito di quadro-servizi;
@@ -673,12 +697,12 @@ function sezioneSettimana(){
   const da = new Date(Date.now() - 6 * GIORNO).toISOString().slice(0, 10);
   const nuovi = D.iscritti.filter(r => r[0] >= da).reduce((a, r) => a + r[1] + r[2], 0);
   const vend = D.volume.filter(r => r[0] >= da).reduce((a, r) => [a[0] + r[1], a[1] + r[2]], [0, 0]);
-  return `<div class="sez">Questa settimana</div><div class="carte">
+  return cassetto('grpSettimana', '📅 Questa settimana', `<div class="carte">
     ${carta(fmt(D.iscritti_totali.totale), `iscritti · ${nuovi ? '+' + fmt(nuovi) + ' ' + piu(nuovi, 'nuovo', 'nuovi') : 'nessuno nuovo'}`)}
     ${carta(fmt(vend[0]), piu(vend[0], 'ordine concluso', 'ordini conclusi'))}
     ${carta(breve(vend[1]), 'sats venduti')}
     ${D.p2p_statistiche ? carta(commSettimana == null ? '…' : breve(commSettimana), 'sats di commissioni P2P', '', 'cartaComm') : ''}
-  </div>`;
+  </div>`);
 }
 async function caricaSettimanaP2P(){
   try {
@@ -1181,7 +1205,7 @@ async function caricaGuadagni(){
 }
 function ridisegnaGuadagni(){
   const box = el('sezGuadagni');
-  if (box) { box.innerHTML = sezioneGuadagni(); graficiGuadagni(); }
+  if (box) { rimetti(box, sezioneGuadagni()); graficiGuadagni(); }
 }
 const granGU = () => periodoGU && periodoGU <= 31 ? 'giorno' : (periodoGU && periodoGU <= 180 ? 'settimana' : 'mese');
 const oggiGU = () => new Date().toISOString().slice(0, 10);
@@ -1209,14 +1233,15 @@ const euroGU = s => GU.eur_per_btc > 0 ? '≈ € ' + fmtd(s / 1e8 * GU.eur_per_
 const importoGU = m => m.valuta === 'eur' ? euro2(m.importo / 100) : fmt(m.importo) + ' sats';
 function sezioneGuadagni(){
   if (!D || !D.p2p_statistiche) return '';
-  const titolo = '<div class="sez">💰 Guadagni</div>';
-  if (!GU) return titolo + `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreGU || 'Carico i guadagni…')}</div></div>`;
+  /* il cassetto ridisegna i suoi grafici quando si apre: chiuso e' largo zero */
+  const titolo = '💰 Guadagni', apri = ' ontoggle="graficiGuadagni()"';
+  if (!GU) return cassetto('grpGuadagni', titolo, `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreGU || 'Carico i guadagni…')}</div></div>`, apri);
   const per = sommaGU(), tot = Array(N_GU).fill(0);
   Object.values(per).forEach(v => v.forEach((x, i) => tot[i] += x));
   const entrate = FONTI_GU.reduce((a, [c]) => a + tot[c - 1], 0), spese = tot[8], netto = entrate - spese;
   const periodo = periodoGU ? `negli ultimi ${periodoGU} giorni` : 'da sempre';
   const fonti = FONTI_GU.map(([c, nome, col, logo]) => [nome, tot[c - 1], colore(col), logo]).sort((a, b) => b[1] - a[1]);
-  return titolo + `
+  return cassetto('grpGuadagni', titolo, `
   <div class="scelte" role="group" aria-label="Periodo dei guadagni">
     ${[[30, '30 giorni'], [90, '90 giorni'], [365, 'Un anno'], [0, 'Sempre']].map(([g, t]) =>
       `<button aria-pressed="${g === periodoGU}" onclick="periodoGU=${g};ridisegnaGuadagni()">${t}</button>`).join('')}
@@ -1246,8 +1271,7 @@ function sezioneGuadagni(){
     ${legenda([{nome: 'Volume mercatino', colore: colore('--f-merc')}, {nome: 'Volume P2P', colore: colore('--f-p2p')}, {nome: 'Commissioni (asse destro)', colore: colore('--sats')}])}
     <div class="grafico" id="gVolumiGU"></div>
     <div class="nota">Volume ${esc(periodo)}: ${fmt(tot[0] + tot[1])} sats (${fmt(tot[0])} mercatino · ${fmt(tot[1])} P2P). Commissioni: ${fmt(tot[2] + tot[3])} sats${tot[0] + tot[1] ? ', il ' + fmtd((tot[2] + tot[3]) / (tot[0] + tot[1]) * 100, 2) + '% del volume' : ''}.</div>`}
-  </div>
-  ${sezioneSpese()}`;
+  </div>`, apri) + sezioneSpese();
 }
 /* LE SPESE E LE VOCI A MANO: l'elenco, il conto delle fisse al mese e il
    modulo. La voce e' testo di un admin: passa da esc() come ogni altro. */
@@ -1259,7 +1283,7 @@ function sezioneSpese(){
     : m.fonte === 'bitvero' ? logoGU(LOGO_FONTE_GU.bitvero) + 'Bitvero ·' : '➕';
   const quando = m => m.ricorrenza === 'una' ? `il ${esc(m.giorno)}`
     : `${RICORRENZE_GU[m.ricorrenza]} dal ${esc(m.giorno)}${m.fine ? ` · ferma dal ${esc(m.fine)}` : ''}`;
-  return `<div class="sez">💸 Spese e voci a mano</div>
+  return cassetto('grpSpese', '💸 Spese e voci a mano', `
   <div class="riquadro">
     ${fisse ? `<div class="nota" style="margin:0 0 6px">Spese fisse attive: <b>${euro2(fisse)} al mese</b> (gli abbonamenti annuali divisi per dodici).</div>` : ''}
     ${mov.length ? `<div class="salute" style="box-shadow:none;border:0;padding:0">${mov.map(m => `<div class="riga" style="flex-wrap:wrap">
@@ -1277,7 +1301,7 @@ function sezioneSpese(){
       <div class="scelte"><button type="submit" aria-pressed="true">Aggiungi</button></div>
       <div class="nota" id="esitoCassa" style="margin:4px 0 0"></div>
     </form>
-  </div>`;
+  </div>`);
 }
 async function chiamaCassa(metodo, url, corpo){
   const r = await fetch(url, {method: metodo, credentials: 'same-origin',
@@ -1307,7 +1331,8 @@ async function cancellaCassa(id, b){
   await caricaGuadagni();
 }
 function graficiGuadagni(){
-  if (!GU) return;
+  /* a cassetto chiuso il riquadro e' largo zero: si disegna quando si apre */
+  if (!GU || !(el('grpGuadagni') || {}).open) return;
   const g = el('gGuadagni');
   const ks = secchiGU(), modo = granGU(), per = sommaGU();
   const val = {}; Object.keys(per).forEach(k => val[k] = FONTI_GU.map(([c]) => per[k][c - 1]));
@@ -1379,13 +1404,13 @@ async function caricaDiChiSono(){
 }
 function ridisegnaDiChiSono(){
   const box = el('sezDiChiSono');
-  if (box) box.innerHTML = sezioneDiChiSono();
+  if (box) rimetti(box, sezioneDiChiSono());
 }
 function sezioneDiChiSono(){
   if (!D || !D.p2p_statistiche) return '';
-  const titolo = '<div class="sez">🫙 Di chi sono i sats</div>';
+  const titolo = '🫙 Di chi sono i sats';
   const X = DCS;
-  if (!X) return titolo + `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreDCS || 'Faccio il conto…')}</div></div>`;
+  if (!X) return cassetto('grpDiChiSono', titolo, `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreDCS || 'Faccio il conto…')}</div></div>`);
   const eur = s => X.eur_per_btc > 0 && s != null ? '≈ ' + euro2(s / 1e8 * X.eur_per_btc) : '';
   const sats = s => s == null ? '—' : (s < 0 ? '−' : '') + fmt(Math.abs(s)) + ' sats';
   const parti = [
@@ -1413,7 +1438,7 @@ function sezioneDiChiSono(){
       <div class="fonte"><span></span><b>🏦 Cassa comune adesso</b><span style="text-align:right">${sats(X.cassa)}</span>
         <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">2 di 3, esce solo con due firme dal pannello</div></div>
     </div>` : '';
-  return titolo + `
+  return cassetto('grpDiChiSono', titolo, `
   <div class="carte" style="grid-template-columns:1fr">
     ${carta(sats(X.totale), `in tutto${eur(X.totale) ? ' · ' + eur(X.totale) : ''}`, X.totale == null ? 'guarda' : '')}
   </div>
@@ -1444,7 +1469,7 @@ function sezioneDiChiSono(){
     ${X.fuori_ordini ? `<div class="nota">Fuori dal conto: ${fmt(X.fuori_ordini)} ${piu(X.fuori_ordini, 'ordine', 'ordini')} on-chain del mercatino (${fmt(X.fuori_sats)} sats) ${piu(X.fuori_ordini, 'nel suo indirizzo', 'nei loro indirizzi')} 2-di-3.</div>` : ''}
     <div class="scelte" style="margin:8px 0 0"><button onclick="caricaDiChiSono()"${caricaDCS ? ' disabled' : ''}>↻ Aggiorna</button></div>
     <div class="nota" style="margin:6px 0 0">Conto delle ${ora}. Il nodo si rilegge ogni 5 minuti, il wallet on-chain${X.cassa_indirizzi > 0 ? ' e la cassa' : ''} ogni 10.</div>
-  </div>`;
+  </div>`);
 }
 async function caricaInfluencer(){
   try {
@@ -1457,7 +1482,7 @@ async function caricaInfluencer(){
 }
 function ridisegnaInfluencer(){
   const box = el('sezInfluencer');
-  if (box) box.innerHTML = sezioneInfluencer();
+  if (box) rimetti(box, sezioneInfluencer());
 }
 const percI = p => String(p).replace('.', ',');
 function nomeI(a){
@@ -1484,7 +1509,7 @@ function sezioneInfluencer(){
     </div>` : '';
   const quando = q => new Date(q * 1000).toLocaleString('it-IT', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
   const storia = (INF.storia || []).map(h => `<div class="nota" style="margin:2px 0">${quando(h.quando)} · ${esc(h.chi)} ha ${h.gesto === 'acceso' ? `acceso <b>${esc(h.su)}</b> al ${percI(h.percento)}%` : `spento <b>${esc(h.su)}</b>`} <small>(dal ${h.come === 'bot' ? 'bot' : 'pannello'})</small></div>`).join('');
-  return `<div class="sez">🤝 Influencer del P2P</div>
+  return cassetto('grpInfluencer', '🤝 Influencer del P2P', `
   <div class="riquadro">
     <div class="nota" style="margin:0 0 6px">Prendono la loro percentuale su ogni scambio P2P concluso da chi hanno invitato, per ogni parte sua. Il conto arriva agli admin il primo di ogni mese, col tasto «Paga».</div>
     ${righe ? `<div class="salute" style="box-shadow:none;border:0;padding:0">${righe}</div>` : '<div class="nota" style="margin:0 0 6px">Nessun influencer ancora.</div>'}
@@ -1496,7 +1521,7 @@ function sezioneInfluencer(){
       <div class="nota" id="esitoInfluencer" style="margin:4px 0 0">${infEsito}</div>
     </form>
     ${storia ? `<details style="margin-top:10px"><summary class="nota" style="cursor:pointer">Storia dei gesti</summary>${storia}</details>` : ''}
-  </div>`;
+  </div>`);
 }
 async function chiamaInfluencer(metodo, url, corpo){
   const r = await fetch(url, {method: metodo, credentials: 'same-origin',
