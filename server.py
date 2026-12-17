@@ -44102,6 +44102,26 @@ except ImportError:
     TRADUZIONI_PER_PERSONA_ORA = 60
 TRADUZIONI_PACCO = 25            # titoli per chiamata nel giro in sottofondo
 TRADUZIONI_GIRO_SECONDI = 600    # ogni quanto il giro guarda i titoli nuovi
+# IL RECINTO (17 dic 2026, revisione della promozione): le chiamate a
+# Sonnet girano in un pool di thread LORO, di due, e non in quello comune
+# di asyncio.to_thread (6-8 thread sul VPS, gli stessi di login web, foto,
+# avvisi): una chiamata appesa li teneva ~3 minuti (timeout 60 per tre
+# tentativi del client), e pochi lettori in spagnolo fermavano il resto.
+# Ora: niente ritentativi del client, un timeout per chiamata e un tetto
+# sull'ATTESA INTERA (thread compreso), come `_P2P_POOL`.
+TRADUZIONI_THREAD = 2
+TRADUZIONI_TIMEOUT_S = 45        # una chiamata a Sonnet
+TRADUZIONI_ATTESA_MAX_S = 50     # chi apre la scheda non aspetta di piu'
+# I FALLIMENTI SI RICORDANO (stessa revisione): una descrizione che non
+# si traduce (rifiuto, guasto, risposta tagliata) non si ripaga a ogni
+# apertura e non consuma il tetto del giorno; un pacco di titoli andato
+# male non si rimanda ogni 10 minuti per sempre. Si segna l'impronta del
+# testo e l'ora: si riprova dopo questa attesa, o subito se il testo cambia.
+TRADUZIONI_RIPROVA_DOPO_S = 6 * 3600
+# il tetto alla lunghezza: una descrizione piu' lunga resta in originale
+# (le piu' lunghe dei 20 annunci veri stavano sotto i 2.000 caratteri)
+TRADUZIONI_MAX_CARATTERI = 8000
+_POOL_TRADUZIONI = None          # nasce al primo uso
 NOMI_LINGUE_TRADUZIONE = {"en": "inglese", "es": "spagnolo di Spagna"}
 
 _SISTEMA_TRADUZIONE = (
@@ -44167,8 +44187,63 @@ def _tabella_tradotti(con) -> None:
             descrizione TEXT DEFAULT '',
             uguale INTEGER DEFAULT 0,         -- era gia' in quella lingua
             aggiornato INTEGER DEFAULT 0,
+            -- i fallimenti, con l'impronta del testo che e' fallito
+            h_titolo_ko TEXT DEFAULT '',
+            titolo_ko_il INTEGER DEFAULT 0,
+            h_scheda_ko TEXT DEFAULT '',
+            scheda_ko_il INTEGER DEFAULT 0,
             PRIMARY KEY (annuncio_id, lingua)
         )""")
+    # una tabella nata prima delle colonne dei fallimenti (il collaudo)
+    ci_sono = {r[1] for r in con.execute("PRAGMA table_info(annunci_tradotti)")}
+    for col, tipo in (("h_titolo_ko", "TEXT DEFAULT ''"),
+                      ("titolo_ko_il", "INTEGER DEFAULT 0"),
+                      ("h_scheda_ko", "TEXT DEFAULT ''"),
+                      ("scheda_ko_il", "INTEGER DEFAULT 0")):
+        if col not in ci_sono:
+            con.execute(f"ALTER TABLE annunci_tradotti ADD COLUMN {col} {tipo}")
+
+
+def _segna_fallite(lingua: str, chi: list, cosa: str) -> None:
+    """Ricorda che la traduzione di questi testi e' fallita: `chi` e'
+    una lista di (annuncio, impronta); `cosa` 'titolo' o 'scheda'."""
+    if not chi:
+        return
+    h, quando = ("h_titolo_ko", "titolo_ko_il") if cosa == "titolo" else \
+        ("h_scheda_ko", "scheda_ko_il")
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabella_tradotti(con)
+        for aid, impronta in chi:
+            con.execute("INSERT OR IGNORE INTO annunci_tradotti(annuncio_id,"
+                        " lingua) VALUES (?,?)", (int(aid), lingua))
+            con.execute(f"UPDATE annunci_tradotti SET {h}=?, {quando}=? "
+                        "WHERE annuncio_id=? AND lingua=?",
+                        (impronta, adesso, int(aid), lingua))
+        con.commit()
+    finally:
+        con.close()
+
+
+def _fallita_da_poco(h_ko: str, ko_il: int, impronta: str) -> bool:
+    return bool(h_ko) and h_ko == impronta and \
+        time.time() - int(ko_il or 0) < TRADUZIONI_RIPROVA_DOPO_S
+
+
+async def _nel_recinto(fn, *args):
+    """Una funzione sincrona di traduzione nel pool dei traduttori, con
+    il tetto sull'attesa intera. Allo scadere: TimeoutError (il thread
+    rimasto indietro finisce da solo col suo timeout, nel pool suo)."""
+    global _POOL_TRADUZIONI
+    if _POOL_TRADUZIONI is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _POOL_TRADUZIONI = ThreadPoolExecutor(
+            max_workers=TRADUZIONI_THREAD, thread_name_prefix="traduzioni")
+    loop = asyncio.get_running_loop()
+    return await asyncio.wait_for(
+        loop.run_in_executor(_POOL_TRADUZIONI, fn, *args),
+        TRADUZIONI_ATTESA_MAX_S * 2)
 
 
 def traduzioni_possibili() -> bool:
@@ -44190,19 +44265,22 @@ def _chiedi_traduzione(sistema: str, contenuto: str, schema: dict,
     rifiuto con un altro modello; se l'API non lo accettasse, si
     riprova una volta senza."""
     base = dict(model=TRADUZIONI_MODELLO, max_tokens=max_tokens,
-                system=sistema, timeout=60,
+                system=sistema,
                 messages=[{"role": "user", "content": contenuto}])
+    # niente ritentativi del client: un guasto si ricorda e si riprova
+    # fra ore (`_segna_fallite`), non tre volte di fila tenendo un thread
+    cli = ai.with_options(max_retries=0, timeout=TRADUZIONI_TIMEOUT_S)
     corpo = {"output_config": {"effort": "low",
                                "format": {"type": "json_schema",
                                           "schema": schema}}}
     try:
-        r = ai.messages.create(
+        r = cli.messages.create(
             **base, extra_headers={"anthropic-beta": "server-side-fallback-2026-07-01"},
             extra_body={**corpo, "fallbacks": "default"})
     except anthropic.BadRequestError as e:
         print(f"⚠️ [traduzioni] ripiego non accettato, riprovo senza: {e}",
               flush=True)
-        r = ai.messages.create(**base, extra_body=corpo)
+        r = cli.messages.create(**base, extra_body=corpo)
     if getattr(r, "stop_reason", "") != "end_turn":
         print(f"⚠️ [traduzioni] risposta non finita: {r.stop_reason}", flush=True)
         return None
@@ -44223,15 +44301,24 @@ def traduci_titoli(lingua: str, righe: list) -> int:
         return 0
     dentro = [{"id": int(r["id"]), "titolo": str(r["titolo"] or "")}
               for r in righe]
-    d = _chiedi_traduzione(
-        _SISTEMA_TRADUZIONE.format(lingua=NOMI_LINGUE_TRADUZIONE[lingua])
-        + " Ricevi una lista di titoli: rendi ogni titolo col suo id.",
-        json.dumps(dentro, ensure_ascii=False), _SCHEMA_TITOLI,
-        200 + 120 * len(dentro))
-    if not d:
-        return 0
+    try:
+        d = _chiedi_traduzione(
+            _SISTEMA_TRADUZIONE.format(lingua=NOMI_LINGUE_TRADUZIONE[lingua])
+            + " Ricevi una lista di titoli: rendi ogni titolo col suo id.",
+            json.dumps(dentro, ensure_ascii=False), _SCHEMA_TITOLI,
+            2000 + 120 * len(dentro))
+    except Exception as e:
+        # un guasto (rete, timeout, 400) vale un pacco fallito: si
+        # ricorda, e il giro dopo non lo rimanda subito
+        print(f"⚠️ [traduzioni] pacco di titoli in {lingua}: {e!r}", flush=True)
+        d = None
     giusti = {x["id"]: x["titolo"] for x in dentro}
+    if not d:
+        _segna_fallite(lingua, [(a, _impronta_tradotto(t))
+                                for a, t in giusti.items()], "titolo")
+        return 0
     fatti, adesso = 0, int(time.time())
+    tornati = set()
     con = db()
     try:
         _tabella_tradotti(con)
@@ -44242,6 +44329,7 @@ def traduci_titoli(lingua: str, righe: list) -> int:
                 continue
             if aid not in giusti or not isinstance(t.get("titolo"), str):
                 continue          # un id inventato non scrive niente
+            tornati.add(aid)
             con.execute(
                 "INSERT INTO annunci_tradotti(annuncio_id, lingua, h_titolo,"
                 " titolo, uguale, aggiornato) VALUES (?,?,?,?,?,?)"
@@ -44254,6 +44342,10 @@ def traduci_titoli(lingua: str, righe: list) -> int:
         con.commit()
     finally:
         con.close()
+    # quelli che Sonnet ha saltato: falliti anche loro, non si rimandano
+    # nel giro dopo
+    _segna_fallite(lingua, [(a, _impronta_tradotto(t)) for a, t in
+                            giusti.items() if a not in tornati], "titolo")
     return fatti
 
 
@@ -44262,12 +44354,15 @@ def titoli_da_tradurre(con, lingua: str, quanti: int) -> list:
     dopo la traduzione: i piu' nuovi prima."""
     _tabella_tradotti(con)
     righe = con.execute(
-        "SELECT a.id, a.titolo, t.h_titolo FROM annunci a LEFT JOIN "
-        "annunci_tradotti t ON t.annuncio_id = a.id AND t.lingua = ? "
-        "WHERE a.stato = 'attivo' ORDER BY a.id DESC", (lingua,)).fetchall()
+        "SELECT a.id, a.titolo, t.h_titolo, t.h_titolo_ko, t.titolo_ko_il "
+        "FROM annunci a LEFT JOIN annunci_tradotti t ON t.annuncio_id = a.id "
+        "AND t.lingua = ? WHERE a.stato = 'attivo' ORDER BY a.id DESC",
+        (lingua,)).fetchall()
     fuori = []
     for r in righe:
-        if r["h_titolo"] != _impronta_tradotto(r["titolo"]):
+        imp = _impronta_tradotto(r["titolo"])
+        if r["h_titolo"] != imp and not _fallita_da_poco(
+                r["h_titolo_ko"], r["titolo_ko_il"], imp):
             fuori.append({"id": r["id"], "titolo": r["titolo"]})
             if len(fuori) >= quanti:
                 break
@@ -44287,7 +44382,7 @@ async def _giro_titoli_tradotti(per_giro: int = 200) -> int:
             con.close()
         for i in range(0, len(manca), TRADUZIONI_PACCO):
             try:
-                fatti += await asyncio.to_thread(
+                fatti += await _nel_recinto(
                     traduci_titoli, lingua, manca[i:i + TRADUZIONI_PACCO])
             except Exception as e:
                 print(f"⚠️ [traduzioni] titoli in {lingua} non tradotti: {e}",
@@ -44370,9 +44465,15 @@ def traduci_scheda(aid: int, lingua: str, titolo: str,
         _SISTEMA_TRADUZIONE.format(lingua=NOMI_LINGUE_TRADUZIONE[lingua]),
         json.dumps({"titolo": titolo, "descrizione": descrizione},
                    ensure_ascii=False), _SCHEMA_SCHEDA,
-        600 + 2 * len(descrizione or ""))
+        # un margine FISSO sopra il testo: lo spagnolo e' piu' lungo
+        # dell'italiano, e il ragionamento adattivo spende anche lui;
+        # mai sopra il tetto di 16mila (il testo e' gia' sotto
+        # TRADUZIONI_MAX_CARATTERI)
+        min(16000, 2000 + len(titolo or "") + len(descrizione or "")))
     if not d or not isinstance(d.get("titolo"), str) \
             or not isinstance(d.get("descrizione"), str):
+        _segna_fallite(lingua, [(aid, _impronta_tradotto(titolo, descrizione))],
+                       "scheda")
         return None
     uguale = 1 if d.get("uguale") else 0
     tit, desc = d["titolo"].strip()[:300], d["descrizione"].strip()[:20000]
@@ -44427,20 +44528,31 @@ async def annuncio_tradotto(aid: int, lingua: str = "",
                  "descrizione": t["descrizione"]})
     if a["stato"] != "attivo":
         return no             # si traduce solo quel che e' in vendita
+    if len(tit) + len(desc) > TRADUZIONI_MAX_CARATTERI:
+        return no             # troppo lunga: resta in originale
+    if t and _fallita_da_poco(t["h_scheda_ko"], t["scheda_ko_il"],
+                              _impronta_tradotto(tit, desc)):
+        return no             # fallita da poco: non si ripaga
     chiave = (int(aid), lingua)
     fut = _traduzioni_in_corso.get(chiave)
     if fut is None:
         # due persone che aprono la stessa scheda insieme: una chiamata
         if not _traduzione_permessa(user["id"]):
             return no
-        fut = asyncio.ensure_future(asyncio.to_thread(
+        fut = asyncio.ensure_future(_nel_recinto(
             traduci_scheda, int(aid), lingua, tit, desc))
         _traduzioni_in_corso[chiave] = fut
         fut.add_done_callback(lambda _f: _traduzioni_in_corso.pop(chiave, None))
     try:
-        r = await asyncio.shield(fut)
+        # chi apre la scheda aspetta al piu' TRADUZIONI_ATTESA_MAX_S; la
+        # traduzione, se arriva dopo, si salva lo stesso (lo scudo)
+        r = await asyncio.wait_for(asyncio.shield(fut), TRADUZIONI_ATTESA_MAX_S)
+    except asyncio.TimeoutError:
+        return no
     except Exception as e:
-        print(f"⚠️ [traduzioni] annuncio {aid} in {lingua}: {e}", flush=True)
+        print(f"⚠️ [traduzioni] annuncio {aid} in {lingua}: {e!r}", flush=True)
+        _segna_fallite(lingua, [(int(aid), _impronta_tradotto(tit, desc))],
+                       "scheda")
         return no
     if not r:
         return no

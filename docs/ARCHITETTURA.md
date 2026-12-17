@@ -21292,6 +21292,10 @@
   titolo_tr || titolo, `titleOrig`), `traduciScheda` in `openDetail`,
   `mostraTraduzione` con «Tradotto in automatico · Vedi l'originale»;
   la descrizione tradotta porta translate="no".
+  Le chiamate girano nel pool LORO (`_nel_recinto`, 2 thread, client
+  senza ritentativi, tetto sull'attesa intera), mai in `to_thread`; i
+  fallimenti si segnano con impronta e ora (`_segna_fallite`,
+  colonne `*_ko`) e si riprovano dopo 6 ore o a testo cambiato.
   LA STRADA VIVA (18 set 2026): una strada del preventivo esce SPENTA
   in due modi — `cambio_assente` e `zona_non_offerta` — e in tutti e
   due SENZA NUMERI. Nel client «è viva?» lo chiede `stradaViva(s)`, un

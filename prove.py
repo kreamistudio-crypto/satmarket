@@ -228268,9 +228268,12 @@ def prove_annunci_tradotti():
     class FintoSonnet:
         def __init__(self):
             self.chiamate, self.modo, self.rifiuta_ripiego = [], "ok", False
+            self.opzioni, self.thread, self.salta, self.attesa = [], [], set(), 0.05
 
         def create(self, **kw):
+            import threading
             self.chiamate.append(kw)
+            self.thread.append(threading.current_thread().name)
             if self.rifiuta_ripiego and "fallbacks" in kw.get("extra_body", {}):
                 raise RichiestaRifiutata("fallbacks non accettato")
             if self.modo == "rifiuto":
@@ -228281,10 +228284,10 @@ def prove_annunci_tradotti():
             if isinstance(dentro, list):
                 fuori = {"titoli": [{"id": x["id"], "titolo": "ES " + x["titolo"],
                                      "uguale": x["titolo"].startswith("Hola")}
-                                    for x in dentro]
+                                    for x in dentro if x["id"] not in self.salta]
                          + [{"id": 999, "titolo": "inventato", "uguale": False}]}
             else:
-                _time.sleep(0.05)
+                _time.sleep(self.attesa)
                 fuori = {"titolo": "ES " + dentro["titolo"],
                          "descrizione": "ES " + dentro["descrizione"],
                          "uguale": dentro["titolo"].startswith("Hola")}
@@ -228299,7 +228302,11 @@ def prove_annunci_tradotti():
         c.row_factory = sqlite3.Row
         return c
 
-    amb = {"ai": types.SimpleNamespace(messages=finto), "db": db,
+    def con_opzioni(**o):
+        finto.opzioni.append(o)
+        return types.SimpleNamespace(messages=finto)
+    amb = {"ai": types.SimpleNamespace(messages=finto, with_options=con_opzioni),
+           "db": db,
            "anthropic": types.SimpleNamespace(BadRequestError=RichiestaRifiutata),
            "hashlib": hashlib, "json": _json, "time": _time, "asyncio": asyncio,
            "ANNUNCI_TRADOTTI": True, "TRADUZIONI_MODELLO": "claude-sonnet-5-5",
@@ -228314,12 +228321,14 @@ def prove_annunci_tradotti():
     try:
         i = src.index("\nTRADUZIONI_PACCO = ") + 1
         exec(src[i:src.index("\ndef _impronta_tradotto(", i)], amb)
-        for nome in ("_impronta_tradotto", "_tabella_tradotti", "traduzioni_possibili",
+        for nome in ("_impronta_tradotto", "_tabella_tradotti", "_segna_fallite",
+                     "_fallita_da_poco", "traduzioni_possibili",
                      "lingue_da_tradurre", "_chiedi_traduzione", "traduci_titoli",
                      "titoli_da_tradurre", "timbra_titoli_tradotti",
                      "_traduzione_permessa", "traduci_scheda"):
             exec(pezzo(nome), amb)
         exec("async " + pezzo("annuncio_tradotto"), amb)
+        exec("async " + pezzo("_nel_recinto"), amb)
         exec("async " + pezzo("_giro_titoli_tradotti"), amb)
     except Exception as e:
         salta("annunci tradotti", f"l'ambiente non si monta: {e}")
@@ -228451,12 +228460,112 @@ def prove_annunci_tradotti():
     prova("tradotti: il freno a persona (qui 3 all'ora)", [True, True, True, False],
           [amb["_traduzione_permessa"](42) for _ in range(4)])
 
+    # 4bis. LE CURE DELLA REVISIONE (17 dic): il recinto e i fallimenti
+    c = db()
+    c.execute("UPDATE annunci SET descrizione='dal recinto' WHERE id=1")
+    c.commit()
+    c.close()
+    amb["_traduzioni_chieste"].clear()
+    chiedi(1, 7)
+    prova("tradotti: il client senza ritentativi e con un timeout suo, e "
+          "le chiamate nel pool dei traduttori, non in quello comune",
+          (True, True),
+          (all(o == {"max_retries": 0, "timeout": 45} for o in finto.opzioni)
+           and bool(finto.opzioni),
+           # l'ultima chiamata e' passata dall'endpoint (la scheda)
+           finto.thread[-1].startswith("traduzioni")))
+    # una descrizione che fallisce non si ripaga alla riapertura...
+    c = db()
+    c.execute("UPDATE annunci SET descrizione='rifiutata' WHERE id=1")
+    c.commit()
+    c.close()
+    amb["_traduzioni_chieste"].clear()
+    finto.modo = "rifiuto"
+    finto.chiamate.clear()
+    prima = chiedi(1, 7)
+    seconda = chiedi(1, 7)
+    finto.modo = "ok"
+    terza = chiedi(1, 7)
+    c = db()
+    c.execute("UPDATE annunci SET descrizione='cambiata ancora' WHERE id=1")
+    c.commit()
+    c.close()
+    quarta = chiedi(1, 7)
+    prova("tradotti: una scheda fallita non si ripaga a ogni apertura, e si "
+          "ritraduce appena il testo cambia",
+          ({"tradotto": False}, {"tradotto": False}, {"tradotto": False}, True, 2),
+          (prima, seconda, terza, quarta.get("tradotto"), len(finto.chiamate)))
+    # ...un testo troppo lungo resta in originale, senza chiamata
+    c = db()
+    c.execute("UPDATE annunci SET descrizione=? WHERE id=1",
+              ("x" * (amb["TRADUZIONI_MAX_CARATTERI"] + 1),))
+    c.commit()
+    c.close()
+    finto.chiamate.clear()
+    prova("tradotti: una descrizione oltre il tetto resta in originale, "
+          "senza chiamare Sonnet", ({"tradotto": False}, 0),
+          (chiedi(1, 7), len(finto.chiamate)))
+    # ...chi apre non aspetta oltre il tetto, e la traduzione arrivata
+    # dopo si salva lo stesso
+    c = db()
+    c.execute("UPDATE annunci SET descrizione='lenta' WHERE id=1")
+    c.commit()
+    c.close()
+    amb["TRADUZIONI_ATTESA_MAX_S"], finto.attesa = 0.1, 0.4
+    t0 = _time.time()
+    lenta = chiedi(1, 7)
+    aspettato = _time.time() - t0
+    _time.sleep(0.6)
+    amb["TRADUZIONI_ATTESA_MAX_S"], finto.attesa = 50, 0.05
+    dopo = chiedi(1, 7)
+    prova("tradotti: chi apre aspetta al più il tetto, e la traduzione "
+          "arrivata dopo è pronta alla riapertura",
+          ({"tradotto": False}, True, "ES lenta"),
+          (lenta, aspettato < 0.35, dopo.get("descrizione")))
+    # i titoli: un pacco fallito e un titolo saltato non si rimandano
+    c = db()
+    c.execute("INSERT INTO annunci VALUES(20,'Sedia','d',5,'attivo')")
+    c.execute("INSERT INTO annunci VALUES(21,'Tavolo','d',5,'attivo')")
+    c.commit()
+    c.close()
+    finto.salta = {21}
+    asyncio.run(amb["_giro_titoli_tradotti"]())
+    finto.salta = set()
+    c = db()
+    da_fare = [r["id"] for r in amb["titoli_da_tradurre"](c, "es", 50)]
+    c.close()
+    finto.modo = "guasto"
+    c = db()
+    c.execute("INSERT INTO annunci VALUES(22,'Armadio','d',5,'attivo')")
+    c.commit()
+    c.close()
+    errore = None
+    try:
+        asyncio.run(amb["_giro_titoli_tradotti"]())
+    except Exception as e:
+        errore = e
+    finto.modo = "ok"
+    c = db()
+    da_fare2 = [r["id"] for r in amb["titoli_da_tradurre"](c, "es", 50)]
+    c.close()
+    prova("tradotti: il titolo che Sonnet salta e il pacco che fallisce si "
+          "ricordano, e il giro dopo non li rimanda; il guasto non ferma il giro",
+          ([], [], None), (da_fare, da_fare2, errore))
+    amb["TRADUZIONI_RIPROVA_DOPO_S"] = 0
+    c = db()
+    rifare = sorted(r["id"] for r in amb["titoli_da_tradurre"](c, "es", 50))
+    c.close()
+    amb["TRADUZIONI_RIPROVA_DOPO_S"] = 6 * 3600
+    prova("tradotti: passata l'attesa, i titoli falliti si riprovano",
+          [21, 22], rifare)
+
     # 5. I NOMI: un `_impronta` gemello piu' in basso nel server (l'impronta
     # dei testi, 73mila righe dopo) aveva preso il posto di quella delle
     # traduzioni, e il banco qui sopra non poteva vederlo (pesca le
     # funzioni una per una). Ogni nome del blocco esiste UNA volta sola.
     import re as _re
-    nomi = ["_impronta_tradotto", "_tabella_tradotti", "traduzioni_possibili",
+    nomi = ["_impronta_tradotto", "_tabella_tradotti", "_segna_fallite",
+            "_fallita_da_poco", "_nel_recinto", "traduzioni_possibili",
             "lingue_da_tradurre", "_chiedi_traduzione", "traduci_titoli",
             "titoli_da_tradurre", "_giro_titoli_tradotti", "avvia_titoli_tradotti",
             "timbra_titoli_tradotti", "_traduzione_permessa", "traduci_scheda",
