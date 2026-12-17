@@ -145341,7 +145341,6 @@ let mercMappaModo = 'punti';         // (15 dic 2026) 'punti' | 'strade'
 let mercMappaStrada = null;          // le citta' della strada scelta per la griglia, o null
 let brumStrade = null;               // null: non chieste; false: ₿rum chiuso; {viaggi, abituali}
 let brumStradaScelta = 0;            // l'indice in stradeMappaBrum()
-let mercMappaSulleStrade = false;    // (17 dic 2026) la prossima vista inquadra le strade
 let brumAutoGiro = 0;                // il giro della macchinina (`giraAutoBrum`)
 /* PURA: la busta del server -> i comuni pronti per i grappoli. Ogni voce
    e' [lat, lon, «Nome (SIGLA)», quanti]: si tiene solo dentro l'Italia,
@@ -145436,9 +145435,7 @@ function disegnaMappaMerc(){
   if (!svg || !mercMappaDati) return;
   const r = svg.getBoundingClientRect();
   const W = r.width || 320, H = r.height || 360;
-  if (!mercMappaVista) mercMappaVista = (mercMappaModo === 'strade' && mercMappaSulleStrade
-    && vistaStradeBrum(stradeMappaBrum(), W, H)) || vistaInteraMappaP2P(W, H);
-  mercMappaSulleStrade = false;
+  if (!mercMappaVista) mercMappaVista = vistaInteraMappaP2P(W, H);
   const v = mercMappaVista, P = MAPPA_P2P_PROIEZIONE;
   const upp = Math.max(v.w / W, v.h / H);
   if (mercMappaModo === 'strade') { disegnaStradeMerc(svg, v, upp); return; }
@@ -156465,23 +156462,6 @@ function quandoPassaBrum(s){
   }
   return giri;
 }
-/* PURA: la vista che inquadra tutte le strade, nella forma della scatola;
-   null senza strade. Mai piu' stretta di MAPPA_P2P_LARGO_MIN x 4 (una
-   tratta corta non diventa un primo piano), mai piu' larga dell'Italia */
-function vistaStradeBrum(strade, W, H){
-  const pts = [];
-  strade.forEach(s => s.punti.forEach(p => pts.push(p)));
-  if (!pts.length || !(W > 0) || !(H > 0)) return null;
-  let x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x));
-  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y));
-  const giro = Math.max(40, (x1 - x0) * 0.15, (y1 - y0) * 0.15);
-  x0 -= giro; x1 += giro; y0 -= giro; y1 += giro;
-  const intera = vistaInteraMappaP2P(W, H);
-  let upp = Math.max((x1 - x0) / W, (y1 - y0) / H, MAPPA_P2P_LARGO_MIN * 4 / W);
-  if (W * upp >= intera.w && H * upp >= intera.h) return intera;
-  const w = W * upp, h = H * upp;
-  return {x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, w, h};
-}
 function nomeStradaBrum(s){
   return nomeCortoMappaP2P(s.punti[0].nome) + (s.tipo === 'viaggio' ? ' → ' : ' ⇄ ')
     + nomeCortoMappaP2P(s.punti[s.punti.length - 1].nome);
@@ -156656,10 +156636,9 @@ function modoMappaMerc(modo){
   mercMappaModo = modo === 'strade' ? 'strade' : 'punti';
   mercMappaComune = '';
   mercMappaStrada = null;
-  /* (17 dic 2026) le Strade si aprono inquadrate sulle strade, i Punti
-     sull'Italia intera come sempre; il ⟲ torna all'Italia intera */
+  /* tutte e due le schede si aprono sull'Italia intera (17 dic 2026
+     pomeriggio, Andrea: inquadrata sulle strade era «troppo zoomata») */
   mercMappaVista = null;
-  mercMappaSulleStrade = mercMappaModo === 'strade';
   ricaricaGrigliaMappaMerc();
 }
 /* il tocco su una strada (sulla mappa o nell'elenco): la sceglie e apre

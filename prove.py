@@ -189797,6 +189797,10 @@ def prove_brum_mappa_utile():
           ["el('brumStradaSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"),
            '<div class="sheet bs-foglio" id="brumStradaSheet" role="dialog" aria-modal="true" '
            'aria-labelledby="brumStradaTit">' in mini])
+    prova("le Strade si aprono sull'Italia intera come i Punti (17 dic pomeriggio, "
+          "Andrea: inquadrata sulle strade era «troppo zoomata»)", [True, False, False],
+          ["if (!mercMappaVista) mercMappaVista = vistaInteraMappaP2P(W, H);" in mini,
+           "vistaStradeBrum" in mini, "mercMappaSulleStrade" in mini])
     foglio = _fn_js(mini, "function htmlFoglioStradaBrum(s){")
     prova("il foglio non scrive chi guida (decisione del 15 dic)", [False, False],
           ["s.nome" in foglio or "s.chi" in foglio, "s.driver" in foglio])
@@ -189831,7 +189835,7 @@ def prove_brum_mappa_utile():
             + _fn_js(mini, "function giorniRigaBrum(s){")
             + _fn_js(mini, "function giorniAbitualeBrum(giorni, lungo){")
             + _fn_js(mini, "function quandoPassaBrum(s){")
-            + _fn_js(mini, "function vistaStradeBrum(strade, W, H){"))
+            + "")
     banco = "let LINGUA = 'it', traduttoreArmato = false;\n" + pure + r"""
 const v = (nome, giorno, x, y) => ({nome, giorno, x, y});
 const viaggio = {tipo: 'viaggio', giorni: '', punti: [
@@ -189854,14 +189858,6 @@ traduttoreArmato = true;
 out.en = [giorniAbitualeBrum(['ven', 'lun'], false), giorniAbitualeBrum(['lun', 'ven'], true)];
 LINGUA = 'es'; out.es = giorniAbitualeBrum(['mar', 'sab'], false);
 LINGUA = 'it'; traduttoreArmato = false;
-const W = 360, H = 300, vi = vistaStradeBrum([viaggio], W, H);
-const dentro = viaggio.punti.every(p => p.x > vi.x && p.x < vi.x + vi.w && p.y > vi.y && p.y < vi.y + vi.h);
-out.vista = [dentro, Math.abs(vi.w / vi.h - W / H) < 1e-9, vi.w < vistaInteraMappaP2P(W, H).w];
-const corta = vistaStradeBrum([{punti: [v('A', '', 500, 500), v('B', '', 505, 502)]}], W, H);
-out.corta = corta.w >= MAPPA_P2P_LARGO_MIN * 4 - 1e-9;
-out.vuota = [vistaStradeBrum([], W, H), vistaStradeBrum([viaggio], 0, H)];
-const tutta = vistaStradeBrum([{punti: [v('A', '', 0, 0), v('B', '', 970, 1250)]}], W, H);
-out.tutta = JSON.stringify(tutta) === JSON.stringify(vistaInteraMappaP2P(W, H));
 console.log(JSON.stringify(out));
 """
     r = _node_banco(banco)
@@ -189891,12 +189887,6 @@ console.log(JSON.stringify(out));
                 "<span>Ogni</span> <span>Monday</span> <span>and</span> <span>Friday</span>"],
                "<span>Ogni</span> <span>mar</span> <span>y</span> <span>sáb</span>"],
               [r.get("en"), r.get("es")])
-        prova("la mappa si apre inquadrata sulle strade: tutte le tappe dentro, "
-              "nella forma della scatola, piu' stretta dell'Italia intera",
-              [True, True, True], r.get("vista"))
-        prova("...una strada corta non diventa un primo piano (almeno 4 volte la vista "
-              "piu' stretta), senza strade o senza misura niente, e mai oltre l'Italia",
-              [True, [None, None], True], [r.get("corta"), r.get("vuota"), r.get("tutta")])
 
     # --- 4) LE DITA (banco del motore comune) ---------------------------------
     gesti = (r"""
