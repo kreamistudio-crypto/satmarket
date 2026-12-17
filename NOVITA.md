@@ -2040,8 +2040,8 @@ leva: BRUM_BRUM_ATTIVO
 pubblico: sì
 
 ## 2026-12-17 · bandiera-card
-frase: Sulla card di ogni annuncio ora c'è la bandiera del paese da cui parte, accanto al 🚚 e alla 🤝: 🇮🇹, 🇪🇸 o 🇨🇭. Scorrendo la vetrina di tutti i paesi capisci subito da dove arriva il pacco.
-dove: Esplora → la riga in basso di ogni card, a destra.
+frase: Con «Tutti i paesi», gli annunci che partono da un altro paese hanno la sua bandiera sulla card: 🇪🇸, 🇨🇭 o 🇮🇹. Capisci subito da dove arriva il pacco, nel Market e in tutte le sezioni.
+dove: Esplora e le sezioni → la card, accanto al 🚚 o al luogo.
 leva: VETRINA_PAESI
 pubblico: sì
 

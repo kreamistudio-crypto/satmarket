@@ -228387,29 +228387,46 @@ def prove_vetrina_paesi():
 
 
 def prove_bandiera_card():
-    """LA BANDIERA DI DOVE PARTE (17 dic 2026, cantiere bandiera-card,
-    scelta di Andrea «Da dove parte, sempre»). Sulla card del mercatino,
-    nella riga delle icone e PRIMA di 🚚 🤝, la bandiera del paese di casa
-    di chi vende: anche l'Italia vista dall'Italia, solo con la vetrina
-    dei paesi accesa, niente per un codice fuori tabella. Si gira in node
-    il codice VERO (`bandieraPaese`, `bandieraCard`, `iconeCard`)."""
+    """LA BANDIERA DI DOVE PARTE (17 dic 2026, cantiere bandiera-card).
+    Mattina: «Da dove parte, sempre». Pomeriggio, Andrea: solo quando il
+    paese e' diverso da quello che si guarda — il filtro «Solo X» se
+    scelto, sennò il paese di chi guarda (fuso), sennò l'Italia — e anche
+    nelle sezioni. Si gira in node il codice VERO (`bandieraPaese`,
+    `paeseGuardato`, `bandieraEstera`, `bandieraSpan`, `bandieraCard`,
+    `szBandiera`, `iconeCard`, `szSiglaTarga`)."""
     print("\n[la bandiera di dove parte, sulla card]")
     mini = open("miniapp.html", encoding="utf-8").read()
+    pz = lambda inizio: pezzo_js(mini, inizio, "\n}\n") + "\n}\n"
+    i = mini.index("const szSiglaTarga = ")
     js = ("const esc = s => String(s ?? '').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';');\n"
           "const DOM_DEFAULT = 'IT';\n"
           "const nomePaese = c => ({IT: 'Italia', ES: 'Spagna', CH: 'Svizzera', FR: 'Francia'})[c] || '';\n"
           "const spedGratis = () => false, spedGratisQui = () => false;\n"
-          "let vetrinaPaesi = true;\n"
-          + pezzo_js(mini, "function bandieraPaese(c){", "\n}\n") + "\n}\n"
-          + pezzo_js(mini, "function bandieraCard(l){", "\n}\n") + "\n}\n"
-          + pezzo_js(mini, "function iconeCard(l){", "\n}\n") + "\n}\n"
+          "let vetrinaPaesi = true, VEDI = '', MIO = 'IT';\n"
+          "const vediPaese = () => VEDI, paeseMio = () => MIO;\n"
+          + pz("function bandieraPaese(c){") + pz("function paeseGuardato(){")
+          + pz("function bandieraEstera(l){") + pz("function bandieraSpan(c){")
+          + pz("function bandieraCard(l){") + pz("function szBandiera(l){")
+          + pz("function iconeCard(l){")
+          + mini[i:mini.index("};\n", i) + 3] +
           "const out = {};\n"
           "out.it = iconeCard({consegna: 'spedizione', paeseDom: ''});\n"
           "out.es = iconeCard({consegna: 'entrambe', paeseDom: 'es'});\n"
-          "out.ch = bandieraCard({consegna: 'ritiro', paeseDom: 'CH'});\n"
           "out.fr = bandieraCard({consegna: 'ritiro', paeseDom: 'FR'});\n"
           "out.zz = bandieraCard({consegna: 'ritiro', paeseDom: 'ZZ'});\n"
-          "out.sola = iconeCard({paeseDom: 'IT'});\n"
+          "out.sz = szBandiera({paeseDom: 'CH'});\n"
+          "out.szIt = szBandiera({paeseDom: 'IT'});\n"
+          "VEDI = 'ES';\n"
+          "out.soloEs = bandieraCard({paeseDom: 'ES'});\n"
+          "VEDI = 'IT';\n"
+          "out.soloIt = bandieraCard({paeseDom: 'IT'});\n"
+          "VEDI = ''; MIO = 'ES';\n"
+          "out.daSpagnaIt = bandieraCard({paeseDom: ''});\n"
+          "out.daSpagnaEs = bandieraCard({paeseDom: 'ES'});\n"
+          "MIO = '';\n"
+          "out.senzaFusoIt = bandieraCard({paeseDom: 'IT'});\n"
+          "out.senzaFusoCh = bandieraCard({paeseDom: 'CH'});\n"
+          "out.targhe = ['', 'ES', 'CH', 'FR'].map(c => szSiglaTarga({paeseDom: c}));\n"
           "vetrinaPaesi = false;\n"
           "out.spenta = iconeCard({consegna: 'spedizione', paeseDom: 'ES'});\n"
           "console.log(JSON.stringify(out));\n")
@@ -228417,24 +228434,43 @@ def prove_bandiera_card():
     if r is None:
         salta("la bandiera di dove parte", "node non c'e'")
         return
-    prova("un annuncio senza paese parte dall'Italia, e la bandiera sta PRIMA del 🚚",
-          True, r["it"].startswith('<span class="ico"><span class="band" '
-                                   'title="Parte dall&#39;Italia">🇮🇹</span><span'))
-    prova("...e la Spagna, prima di 🚚 e 🤝 (il codice si legge anche minuscolo)",
+    prova("dall'Italia con «Tutti i paesi»: niente bandiera sull'annuncio italiano",
+          '<span class="ico"><span title="Spedizione disponibile">🚚</span></span>', r["it"])
+    prova("...e la 🇪🇸 sullo spagnolo, PRIMA di 🚚 e 🤝 (codice anche minuscolo)",
           True, r["es"].startswith('<span class="ico"><span class="band" '
                                    'title="Parte dalla Spagna">🇪🇸</span>')
           and r["es"].index("🚚") < r["es"].index("🤝"))
-    prova("la Svizzera col suo articolo", 'title="Parte dalla Svizzera">🇨🇭', 
-          r["ch"][r["ch"].index("title="):r["ch"].index("</span>")])
-    prova("un altro paese della tabella: «Parte da: X»", True,
-          'title="Parte da: Francia">🇫🇷</span>' in r["fr"])
+    prova("un altro paese della tabella: «Parte da: X»",
+          '<span class="band" title="Parte da: Francia">🇫🇷</span>', r["fr"])
     prova("un codice fuori tabella non disegna niente (mai la 🌍)", "", r["zz"])
-    prova("la bandiera c'e' anche senza strade (SEMPRE)", True,
-          r["sola"] == '<span class="ico"><span class="band" '
-                       'title="Parte dall&#39;Italia">🇮🇹</span></span>')
-    prova("a vetrina dei paesi spenta la card e' quella di ieri", 
+    prova("nelle sezioni: uno spazio e la bandiera dopo il luogo, la Svizzera col suo articolo",
+          ' <span class="band" title="Parte dalla Svizzera">🇨🇭</span>', r["sz"])
+    prova("...e niente per il paese che si guarda", "", r["szIt"])
+    prova("«Solo Spagna»: nessuna bandiera, anche guardando dall'Italia", "", r["soloEs"])
+    prova("«Solo Italia»: nessuna bandiera", "", r["soloIt"])
+    prova("da un telefono spagnolo con «Tutti i paesi»: la 🇮🇹 sull'italiano, niente sullo spagnolo",
+          ['<span class="band" title="Parte dall&#39;Italia">🇮🇹</span>', ""],
+          [r["daSpagnaIt"], r["daSpagnaEs"]])
+    prova("fuso che non dice il paese: conta l'Italia", ["", True],
+          [r["senzaFusoIt"], "🇨🇭" in r["senzaFusoCh"]])
+    prova("la targa delle auto: I, E, CH, e il codice per gli altri",
+          ["I", "E", "CH", "FR"], r["targhe"])
+    prova("a vetrina dei paesi spenta la card e' quella di prima",
           '<span class="ico"><span title="Spedizione disponibile">🚚</span></span>',
           r["spenta"])
+    # LE SEZIONI: ogni card porta la bandiera accanto al luogo, e la targa la sua sigla
+    i = mini.index("const SZ_CARD = {")
+    carte = mini[i:mini.index("\n};\n", i)]
+    tipi = re.findall(r"\n  (\w+): l => \{", carte)
+    prova("le card delle sezioni sono quelle che conosciamo",
+          ["bnb", "lavoro", "motori", "libri", "gift"], tipi)
+    pezzi = re.split(r"\n  \w+: l => \{", carte)[1:]
+    prova("...e ognuna mette la bandiera", [], [t for t, c in zip(tipi, pezzi)
+                                                if "${szBandiera(l)}" not in c])
+    prova("...anche la ₿ottega", True,
+          "${szBandiera(l)}" in pezzo_js(mini, "function szCardBottega(l){", "\n}"))
+    prova("la targa non dice piu' sempre «I»", (False, True),
+          ("<i>I</i>" in carte, "<i>${szSiglaTarga(l)}</i>" in carte))
     prova("le frasi del titolo hanno inglese e spagnolo", [],
           [f for f in ("Parte dall'Italia", "Parte dalla Spagna",
                        "Parte dalla Svizzera", "Parte da: {}")

@@ -4610,6 +4610,8 @@
   /* la bandiera di dove parte (17 dic 2026): un filo piu' grande delle
      altre icone, che a 11,5px le sue strisce non si leggono */
   .card .meta .ico .band{font-size:13px}
+  /* nella targa delle auto (sezione Motori) la bandiera non prende la spaziatura delle lettere */
+  .sz-auto .targa .band{margin-left:4px;letter-spacing:0}
   /* La spedizione gratuita in card: la 🚚 di sempre con accanto la
      parola «gratis», nel BLU DEL TESTO del badge (--ship-soft-on:
      stessa famiglia, e in card il testo si legge dove un fondo chiaro
@@ -30507,7 +30509,7 @@ function szCardBottega(l){
   const p = szPrezzo(l), dove = sezDove(l), st = sezStelle(l);
   return `<div class="sz-bt" role="button" tabindex="0" onclick="openDetail(${+l.id})">
     <div class="fw"><div class="ft">${sezImg(sezFoto(l, true), l)}</div><div class="cr${p.fs ? ' fs' : ''}">${p.fs ? SZ_FS_LUCCHETTO : ''}${p.nudo}${p.small ? `<small>${p.small}</small>` : ''}</div></div>
-    <b>${esc(l.title)}</b><span class="dv">${st ? `<span class="st">${st}</span>${dove ? ' · ' : ''}` : ''}${dove ? '📍 ' + esc(dove) : ''}</span></div>`;
+    <b>${esc(l.title)}</b><span class="dv">${st ? `<span class="st">${st}</span>${dove ? ' · ' : ''}` : ''}${dove ? '📍 ' + esc(dove) : ''}${szBandiera(l)}</span></div>`;
 }
 const sezFoto = (l, mini) => (mini ? (l.thumbs && l.thumbs[0]) : null) || (l.photos && l.photos[0]) || '';
 /* un annuncio 18+ nelle sezioni non mostra la foto: il velo sfocato e'
@@ -30738,6 +30740,13 @@ function szCasaFoto(ev, cella, id, i){
 }
 /* il totale del soggiorno nella valuta del listino, senza i «,00» (100 €, 45,50 €) */
 const szTotale = (l, n) => bnbCifraListino(l, n).replace(/,00(?=\s)/, '');
+/* la sigla nella fascia blu della targa (17 dic 2026, con la bandiera nelle sezioni): era
+   sempre «I», e su un'auto spagnola accanto alla 🇪🇸 avrebbe detto il contrario. La sigla
+   internazionale dei paesi del menu, il codice per gli altri */
+const szSiglaTarga = l => {
+  const c = String(l.paeseDom || '').trim().toUpperCase() || DOM_DEFAULT;
+  return esc({IT: 'I', ES: 'E', CH: 'CH'}[c] || c);
+};
 const SZ_CARD = {
   bnb: l => {
     const p = szPrezzo(l);
@@ -30765,14 +30774,14 @@ const SZ_CARD = {
         ${notti ? `<div class="tot"><b>${szTotale(l, notti * cam)}</b> per ${bnbNotteN(notti)}${cam > 1 ? ` · ${bnbCamereN(cam)}` : ''}</div>` : ''}
         ${l.bnbNottiMin > 1 || lampo ? `<div class="chip">${lampo ? '<span class="lampo">⚡ Prenoti subito</span>' : ''}${l.bnbNottiMin > 1 ? `<span>${l.bnbNottiMin} notti minimo</span>` : ''}</div>` : ''}
         <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p>
-        ${dove ? `<div class="dove">📍 ${esc(dove)}</div>` : ''}</div></div>`;
+        ${dove || szBandiera(l) ? `<div class="dove">${dove ? '📍 ' + esc(dove) : ''}${szBandiera(l)}</div>` : ''}</div></div>`;
   },
   lavoro: l => {
     const p = szPrezzo(l);
     const chi = String(l.seller || '').replace(/^@/, '');
     return `<div class="sz-bv" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="tt"><div class="av">${esc((chi[0] || '?').toUpperCase())}</div>
-        <div class="tx"><b>${esc(chi || l.title)}</b><span class="mm">${esc(l.title)}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div></div>
+        <div class="tx"><b>${esc(chi || l.title)}</b><span class="mm">${esc(l.title)}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}${szBandiera(l)}</span></div></div>
       <div class="pz2">${p.big} <small>${p.small}</small></div>
       <div class="rr"><span>${sezStelle(l)}${l.sales ? ` · ${l.sales} lavori` : ''}</span></div></div>`;
   },
@@ -30782,7 +30791,7 @@ const SZ_CARD = {
     const spec = szSpecMotori(l);
     return `<div class="sz-auto" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="foto">${sezImg(sezFoto(l), l)}<div class="vl"></div>
-        ${dove ? `<div class="targa"><i>I</i><b>${esc(dove.toUpperCase().slice(0, 14))}</b></div>` : ''}
+        ${dove ? `<div class="targa"><i>${szSiglaTarga(l)}</i><b>${esc(dove.toUpperCase().slice(0, 14))}${szBandiera(l)}</b></div>` : ''}
         <div class="prezzo"><b>${p.big}</b>${p.small ? `<span class="pz-sub">${p.small}</span>` : ''}</div></div>
       <div class="corpo"><b>${esc(l.title)}</b>${spec.length ? `<div class="spec" style="--n:${spec.length}">${spec.map(s =>
         `<div><b>${esc(s[0])}</b><span>${s[1]}</span></div>`).join('')}</div>` : ''}</div></div>`;
@@ -30794,7 +30803,7 @@ const SZ_CARD = {
     return `<div class="sz-scheda" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="cop">${sezImg(sezFoto(l, 1), l)}</div>
       <div class="tx"><div class="t">${esc(l.title)}</div>
-        <div class="st">${cond ? esc(cond) : ''}${cond && dove ? '<br>' : ''}${dove ? '📍 ' + esc(dove) : ''}</div>
+        <div class="st">${cond ? esc(cond) : ''}${cond && (dove || szBandiera(l)) ? '<br>' : ''}${dove ? '📍 ' + esc(dove) : ''}${szBandiera(l)}</div>
         <div class="pz">${p.big} <small>${p.small}</small></div></div>${l.prestito ? szTimbro(l) : ''}</div>`;
   },
   gift: l => {
@@ -30806,7 +30815,7 @@ const SZ_CARD = {
       <div class="gcc"><div class="olo"></div><div class="gcchip"></div>
         ${l.photos && l.photos[0] ? `<div class="gcf">${sezImg(sezFoto(l, 1), l)}</div>` : ''}</div>
       <div class="gci"><b>${esc(l.title)}</b><div class="gcp">${p.big} <small>${p.small}</small></div>
-        <div class="gcr"><span>${coperto ? '🔒 Codice coperto' : ''}</span><span>${sezStelle(l)}</span></div></div></div>`;
+        <div class="gcr"><span>${coperto ? '🔒 Codice coperto' : ''}</span><span>${sezStelle(l)}${szBandiera(l)}</span></div></div></div>`;
   },
 };
 
@@ -42712,25 +42721,49 @@ function nonSpedisceA(l){
 }
 /* LA BANDIERA DI DOVE PARTE (17 dic 2026, cantiere bandiera-card,
    Andrea: «aggiungere una bandiera che indica il paese in cui l'oggetto
-   viene spedito, tra le icone dell'annuncio»; scelta «Da dove parte,
-   sempre»). Sulla card, nella riga delle icone e PRIMA di 🚚 🤝, la
-   bandiera del paese di casa di chi vende (`paeseDom`, '' = Italia): il
-   paese da cui parte il pacco. SEMPRE, anche l'italiano visto
-   dall'Italia: e' una riga che si impara a leggere una volta, e una
-   bandiera che compare solo a volte direbbe «straniero» piu' che
-   «Italia». Solo con la vetrina dei paesi accesa: spenta la leva, la card
-   e' quella di ieri. Un codice fuori tabella non disegna niente (mai la
-   🌍 di ripiego: direbbe «ovunque», che e' un'altra cosa). Il titolo
-   (dito sopra) col suo articolo per i tre paesi del menu; gli altri,
-   «Parte da: X». Su Windows le bandiere sono due lettere («IT»): limite
-   del sistema, lo stesso della pillola 🌍. */
-function bandieraCard(l){
+   viene spedito, tra le icone dell'annuncio»). Sulla card, nella riga
+   delle icone e PRIMA di 🚚 🤝, la bandiera del paese di casa di chi vende
+   (`paeseDom`, '' = Italia): il paese da cui parte il pacco.
+   SOLO QUANDO E' UN ALTRO PAESE (17 dic pomeriggio, Andrea: «la metterei
+   solamente se il paese è diverso da quello che sto guardando [...] se
+   sto guardando gli annunci solo dall'Italia, non deve esserci la
+   bandierina su tutti gli annunci»; la mattina era «sempre»). Il paese
+   che si guarda (`paeseGuardato`) e' quello scelto nel menu «Vedi
+   annunci da» («Solo Spagna» = la Spagna); con «Tutti i paesi» e' quello
+   di chi guarda, dal fuso del telefono; se il fuso non lo dice, l'Italia.
+   Cosi' con «Solo X» non c'e' nessuna bandiera, e con «Tutti i paesi»
+   solo sugli annunci che partono da fuori.
+   Solo con la vetrina dei paesi accesa: spenta la leva, la card e' quella
+   di prima. Un codice fuori tabella non disegna niente (mai la 🌍 di
+   ripiego: direbbe «ovunque», che e' un'altra cosa). Il titolo (dito
+   sopra) col suo articolo per i tre paesi del menu; gli altri, «Parte
+   da: X». Su Windows le bandiere sono due lettere («IT»): limite del
+   sistema, lo stesso della pillola 🌍. Le SEZIONI (B&B, Libri, Motori,
+   ₿ottega, Lavoro, Gift₿ox) la mettono accanto al luogo (`szBandiera`),
+   con lo stesso giudice. */
+function paeseGuardato(){
+  return vediPaese() || paeseMio() || DOM_DEFAULT;
+}
+/* il codice del paese da cui parte l'annuncio, se va mostrato; sennò '' */
+function bandieraEstera(l){
   if (!vetrinaPaesi || !l) return '';
   const c = String(l.paeseDom || '').trim().toUpperCase() || DOM_DEFAULT;
-  if (!nomePaese(c)) return '';
+  if (!nomePaese(c) || c === paeseGuardato()) return '';
+  return c;
+}
+function bandieraSpan(c){
   const t = {IT: "Parte dall'Italia", ES: 'Parte dalla Spagna',
              CH: 'Parte dalla Svizzera'}[c] || `Parte da: ${nomePaese(c)}`;
   return `<span class="band" title="${esc(t)}">${bandieraPaese(c)}</span>`;
+}
+function bandieraCard(l){
+  const c = bandieraEstera(l);
+  return c ? bandieraSpan(c) : '';
+}
+/* nelle sezioni: dopo il luogo, uno spazio e la bandiera */
+function szBandiera(l){
+  const c = bandieraEstera(l);
+  return c ? ' ' + bandieraSpan(c) : '';
 }
 /* IL PREZZO FISSO IN SATS (16 dic 2026, Alan: «risalterei chi prezza gli
    articoli in sats»; nome di Andrea: «prezzo fisso in sats», perche' chi
