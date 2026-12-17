@@ -225,6 +225,26 @@ def main():
             f"\nDTEND:{(oggi + timedelta(days=13)).strftime('%Y%m%d')}T100000"
             "\nEND:VEVENT\nEND:VCALENDAR") if oggi.month in (11, 12, 1, 2) else [[g(11), g(13)]])
     prova("una data storta non fa un evento", [], E(ics(("2026-13-45", g(3)))))
+    # (revisione 17 dic) l'iCal ostile: 2 MB di righe piegate « x». La
+    # ricucitura di prima ricopiava la riga a ogni pezzo (minuti di CPU
+    # sul ciclo principale); ora una passata sola
+    ostile = ("BEGIN:VCALENDAR\r\nX-A:" + "\r\n x" * 500_000
+              + "\r\nEND:VCALENDAR\r\n")
+    t0 = time.monotonic()
+    fatto = E(ostile)
+    quanto = time.monotonic() - t0
+    prova(f"2 MB di righe piegate: niente eventi, sotto i 2 s ({quanto:.2f} s)",
+          ([], True, True), (fatto, len(ostile) >= 2_000_000, quanto < 2))
+    prova("...e ricucite con la tabulazione come con lo spazio", [[g(10), g(13)]],
+          E(ics((g(10), g(13))).replace("DTSTART;VALUE=DATE:",
+                                        "DTSTART;VALUE=\r\n\tDATE:")))
+    alza("troppe righe (anche corte): il calendario non si legge",
+         lambda: E("X:a\n" * (SRV.BNB_ICAL_MAX_RIGHE + 1)), codici=(None,),
+         dentro="troppe righe")
+    sorgente_srv = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
+    prova("l'analisi gira in un thread, nella rilettura e nel collega", 2,
+          sorgente_srv.count("asyncio.to_thread(bnb_ical_eventi")
+          + sorgente_srv.count("asyncio.to_thread(\n            bnb_ical_eventi"))
     P = SRV.bnb_esterne_prese
     prova("ogni evento di fuori tiene una camera per notte",
           {g(1): 2, g(2): 1}, P([[g(1), g(3)], [g(1), g(2)]], []))
@@ -340,6 +360,40 @@ def main():
     acc = esegui(SRV.bnb_accetta(p1["id"]))
     prova("...e «Accetta» passa sulle sue stesse notti", "accettata",
           (acc.get("prenotazione") or acc).get("stato"))
+    # (revisione 17 dic) il pagamento arrivato tardi: la fattura e'
+    # scaduta, la richiesta non tiene piu', ma il suo eco nel calendario
+    # di fuori resta. Non deve chiudergli le sue stesse notti (rimborso)
+    vero.execute("INSERT INTO ordini(annuncio_id, compratore_id, venditore_id,"
+                 " prezzo_sats, stato, creato) VALUES(?,?,?,?,?,?)",
+                 (aid, 111, 222, 150000, "annullato", adesso - 7200))
+    oid = vero.execute("SELECT last_insert_rowid()").fetchone()[0]
+    paga_entro = vero.execute("SELECT paga_entro FROM bnb_prenotazioni "
+                              "WHERE id=?", (p1["id"],)).fetchone()[0]
+    vero.execute("UPDATE bnb_prenotazioni SET ordine_id=?, paga_entro=? "
+                 "WHERE id=?", (oid, adesso - 60, p1["id"]))
+    vero.commit()
+    prova("pagato tardi: il suo eco non lo fa rimborsare", True,
+          SRV.bnb_lapide_vendibile(vero, {"id": oid},
+                                   SRV._bnb_annuncio(vero, aid)))
+    prova("...ma per gli altri quelle notti restano chiuse (l'eco conta)", True,
+          g(41) in SRV.bnb_calendario(aid)["occupate"])
+    vero.execute("UPDATE bnb_prenotazioni SET ordine_id=0, paga_entro=? "
+                 "WHERE id=?", (paga_entro, p1["id"]))
+    vero.commit()
+    # (revisione 17 dic) piu' camere: un evento di fuori con le stesse date
+    # di UN'ALTRA nostra prenotazione non e' il suo riflesso, si conta
+    SITO["https://sito.example/tre.ics"] = ics((g(50), g(52)), (g(50), g(52)))
+    vero.execute("UPDATE bnb_ical SET tentato=0 WHERE annuncio_id=?", (tre,))
+    vero.commit()
+    chi(111)
+    p2 = richiedi(tre, {"arrivo": g(50), "partenza": g(52), "ospiti": 2})["prenotazione"]
+    chi(222)
+    prova("tre camere: due prese fuori + una nostra, stesse date: piena",
+          [g(50), g(51)], [n for n in SRV.bnb_calendario(tre)["occupate"] if n >= g(50)])
+    prova("...la ricerca non la propone", False, tre in lib(50, 52, "1"))
+    acc2 = esegui(SRV.bnb_accetta(p2["id"]))
+    prova("...e «Accetta» passa (il suo eco toglie un evento, non due)", "accettata",
+          (acc2.get("prenotazione") or acc2).get("stato"))
 
     # --- 5. il link .ics ------------------------------------------------
     print("\n— 5. il link .ics di Barattolo")

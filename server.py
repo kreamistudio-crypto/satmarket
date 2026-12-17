@@ -65769,23 +65769,28 @@ def _bnb_camere_prese(con, annuncio_id: int, adesso: int,
     prenotazioni, NON i giorni chiusi), tranne la prenotazione `salvo`.
     Una riga di prima delle camere ne tiene una: la casa intera."""
     prese: dict = {}
-    nostre = []
+    riflesso = []
     oggi = _bnb_oggi(adesso).isoformat()
     for p in _bnb_righe(con, "p.annuncio_id=? AND p.partenza>?",
                         (annuncio_id, oggi)):
+        # (revisione 17 dic) SOLO `salvo` (chi si sta accettando, o
+        # l'ordine pagato tardi) riconosce il suo riflesso nel calendario
+        # di fuori, e anche quando non tiene piu' (la fattura scaduta del
+        # pagamento tardivo): senza, l'eco della sua stessa richiesta gli
+        # chiuderebbe le notti (ical-bnb, punto 3). Le ALTRE prenotazioni
+        # no: un evento di fuori con le loro date si conta, perche' puo'
+        # essere una prenotazione vera e sbagliare li' e' un doppione.
+        if p["id"] == salvo:
+            riflesso.append((p["arrivo"], p["partenza"],
+                             max(1, int(p.get("camere") or 1))))
+            continue
         if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"], adesso):
             k = max(1, int(p.get("camere") or 1))
-            # anche `salvo` (chi si sta accettando) riconosce il suo
-            # riflesso nel calendario di fuori: senza, l'eco della sua
-            # stessa richiesta gli chiuderebbe le notti (ical-bnb, punto 3)
-            nostre.append((p["arrivo"], p["partenza"], k))
-            if p["id"] == salvo:
-                continue
             for n in _bnb_notti(p["arrivo"], p["partenza"]):
                 prese[n] = prese.get(n, 0) + k
     # (17 dic 2026) le prenotazioni prese sul sito di chi affitta
     for n, k in bnb_esterne_prese(_bnb_ical_eventi_di(con, annuncio_id),
-                                  nostre).items():
+                                  riflesso).items():
         if n >= oggi:
             prese[n] = prese.get(n, 0) + k
     return prese
@@ -66023,7 +66028,6 @@ def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1",
         # intera; (15 dic 2026) notte → camere tenute, per le case con
         # piu' camere
         prese: dict = {}
-        nostre: dict = {}
         for p in _bnb_righe(con, "p.partenza>? AND p.arrivo<?",
                             ((a0 - timedelta(days=giro)).isoformat(),
                              (p0 + timedelta(days=giro)).isoformat())):
@@ -66031,8 +66035,6 @@ def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1",
                 quante = prese.setdefault(p["annuncio_id"], {})
                 # (`k` qui sopra e' la flessibilita' chiesta: non si tocca)
                 camere_p = max(1, int(p.get("camere") or 1))
-                nostre.setdefault(p["annuncio_id"], []).append(
-                    (p["arrivo"], p["partenza"], camere_p))
                 for n in _bnb_notti(p["arrivo"], p["partenza"]):
                     quante[n] = quante.get(n, 0) + camere_p
         # (17 dic 2026) le prenotazioni prese sul sito di chi affitta
@@ -66042,8 +66044,9 @@ def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1",
     # un giorno chiuso a mano chiude tutte le camere
     for a in case:
         quante = prese.setdefault(a["id"], {})
+        # (revisione 17 dic) nella ricerca nessun riflesso: si conta tutto
         for n, fuori in bnb_esterne_prese(di_fuori.get(int(a["id"]), []),
-                                          nostre.get(a["id"], [])).items():
+                                          []).items():
             quante[n] = quante.get(n, 0) + fuori
         for n in _bnb_chiusi_letti(a):
             quante[n] = quante.get(n, 0) + bnb_camere(a)
@@ -66152,11 +66155,16 @@ async def bnb_chiudi_giorni(annuncio_id: int, req: Request,
 #      conterebbe due volte (e un «Accetta» si fermerebbe sulle sue
 #      stesse notti). Due difese: gli eventi col nostro UID
 #      (`@barattolo.store`) si scartano alla lettura, e un evento di
-#      fuori con le STESSE date di una prenotazione di qui che tiene si
-#      considera il suo riflesso (`bnb_esterne_prese`). Il prezzo: una
-#      prenotazione vera di fuori con le stesse identiche date, in una
-#      casa a piu' camere, non si conta. Con una camera sola quella
-#      notte e' gia' piena comunque.
+#      fuori con le STESSE date della prenotazione che si sta
+#      accettando (o pagando tardi) e' il suo riflesso
+#      (`bnb_esterne_prese` con `salvo`). Per tutte le ALTRE prenotazioni
+#      un evento di fuori con le loro date si conta (revisione 17 dic: a
+#      contarlo come riflesso, una prenotazione vera di fuori con le
+#      stesse date in una casa a piu' camere spariva, ed era un
+#      doppione). Il prezzo: se il sito rimanda indietro le nostre notti,
+#      in una casa a piu' camere quelle date tengono una camera in piu'
+#      (si vende una camera in meno, mai una di troppo); con una camera
+#      sola quella notte e' gia' piena comunque.
 #   4. IL LINK E' UNA CHIAVE di chi affitta (chi lo ha legge il suo
 #      calendario): sta nel database, torna solo a lui, mai su Nostr,
 #      mai nel journal. Il server ci bussa come alle API dei negozi
@@ -66172,6 +66180,7 @@ BNB_ICAL_TEMPO_RICHIESTA_S = 8  # ...ma chi prenota non aspetta tanto
 BNB_ICAL_TETTO = 2_000_000      # un calendario vero sta in pochi KB
 BNB_ICAL_SALTI = 3              # i redirect seguiti, ognuno rigiudicato
 BNB_ICAL_MAX_EVENTI = 1000
+BNB_ICAL_MAX_RIGHE = 100_000     # dopo la ricucitura (revisione 17 dic)
 BNB_ICAL_MAX_URL = 1000
 BNB_ICAL_PER_GIRO = 40
 BNB_ICAL_INSIEME = 4            # letture in parallelo nel giro
@@ -66234,12 +66243,18 @@ def bnb_ical_eventi(testo: str, oggi) -> list:
     giorni, o una notte; una partenza che non viene dopo l'arrivo e'
     una notte. Le righe piegate (RFC 5545, 3.1) si ricuciono."""
     from datetime import timedelta
-    righe, eventi, ev = [], [], None
-    for r in str(testo or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        if r[:1] in (" ", "\t") and righe:
-            righe[-1] += r[1:]
-        else:
-            righe.append(r)
+    # (17 dic 2026, revisione della promozione) LA RICUCITURA E' LINEARE:
+    # prima si appendeva ogni pezzo alla riga di prima (`righe[-1] += …`),
+    # e una stringa in una lista si ricopia intera a ogni giro. Un iCal
+    # ostile da 2 MB fatto di 660 mila righe « x» costava minuti di CPU
+    # sul ciclo principale, cioe' il server fermo per tutti. Qui una sola
+    # passata della regex, e un tetto alle righe: un calendario vero di
+    # mille prenotazioni ne ha ~15 mila.
+    testo = str(testo or "").replace("\r\n", "\n").replace("\r", "\n")
+    righe = re.sub(r"\n[ \t]", "", testo).split("\n")
+    if len(righe) > BNB_ICAL_MAX_RIGHE:
+        raise ValueError("calendario con troppe righe")
+    eventi, ev = [], None
     primo = oggi - timedelta(days=1)
     ultimo = oggi + timedelta(days=BNB_GIORNI_AVANTI + 1)
     for r in righe:
@@ -66373,8 +66388,11 @@ async def _bnb_ical_leggi(annuncio_id: int, url: str, tempo: float) -> bool:
     lettura andata male tiene le notti di prima: un sito giu' per
     un'ora non deve riaprire notti vendute la'."""
     try:
-        eventi = bnb_ical_eventi(await _bnb_ical_scarica(url, tempo),
-                                 _bnb_oggi(int(time.time())))
+        # l'analisi in un thread: anche lineare, 2 MB non stanno sul ciclo
+        # principale (revisione 17 dic)
+        eventi = await asyncio.to_thread(
+            bnb_ical_eventi, await _bnb_ical_scarica(url, tempo),
+            _bnb_oggi(int(time.time())))
         perche = ""
     except (ValueError, httpx.HTTPError, asyncio.TimeoutError, OSError) as e:
         eventi, perche = None, (str(e) or type(e).__name__)[:120]
@@ -66550,7 +66568,13 @@ async def bnb_ical_collega(annuncio_id: int, req: Request,
                   f"non collegato: {str(e)[:120] or type(e).__name__}")
             raise HTTPException(400, BNB_ICAL_NON_LEGGO)
         adesso = int(time.time())
-        eventi = bnb_ical_eventi(testo, _bnb_oggi(adesso))
+        try:
+            eventi = await asyncio.to_thread(bnb_ical_eventi, testo,
+                                             _bnb_oggi(adesso))
+        except ValueError as e:
+            print(f"⚠️ [bnb] calendario di fuori della casa #{annuncio_id} "
+                  f"non collegato: {str(e)[:120]}")
+            raise HTTPException(400, BNB_ICAL_NON_LEGGO)
         con = db()
         try:
             con.execute("UPDATE bnb_ical SET url=?, eventi=?, letto=?, "
