@@ -823,10 +823,18 @@
   html.con-paesi #curSeg{right:4px;padding:2px;height:39px;box-sizing:border-box;align-items:center}
   html.con-paesi #curSeg button{height:35px;min-width:34px;padding:0 7px;font-size:18px;
     display:flex;align-items:center;justify-content:center}
+  /* NIENTE TONDO BIANCO SOTTO LA VALUTA SCELTA (17 dic 2026, scelta F
+     di Andrea fra sei stili: «non mi piace quando è selezionato euro
+     quel tondo bianco»). Grandezza di ieri sera, ma la scelta si legge
+     dal simbolo: quello acceso pieno, l'altro sbiadito, nessun fondo.
+     Un filo d'aria in piu' ai lati, e il campo si accorcia di tanto. */
+  html.con-paesi #curSeg button[data-cur]{min-width:0;padding:0 15px}
+  html.con-paesi #curSeg button[data-cur].active{background:none;color:var(--ink)}
+  html.con-paesi #curSeg button[data-cur]:not(.active){opacity:.45}
   html.con-paesi #curSeg .cur-luna{display:flex;position:relative;margin-left:3px;font-size:17px;background:none}
   html.con-paesi #curSeg .cur-luna::before{content:'';position:absolute;left:-2px;top:9px;bottom:9px;
     width:1.5px;background:var(--line)}
-  html.con-paesi .searchbar .q-jar ~ #q{padding-right:128px}
+  html.con-paesi .searchbar .q-jar ~ #q{padding-right:150px}
   /* IL MENU DAL BASSO, in vetro scuro (bozza 15, «lo stile 2, però dal
      basso come lo stile 1»): scuro in tutti e due i temi, come un foglio
      di vetro fumé sopra la vetrina */

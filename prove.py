@@ -33728,6 +33728,17 @@ console.log(JSON.stringify(r));
     # senza, si scriverebbe sotto l'euro.
     prova("...e il campo Cerca gli lascia il posto", True,
           "padding:11px 92px 11px 38px" in mini3)
+    # NIENTE TONDO BIANCO SOTTO LA VALUTA SCELTA (17 dic 2026, scelta F
+    # di Andrea): nella barra con la pillola 🌍 la scelta si legge dal
+    # simbolo pieno contro quello sbiadito, senza fondo; e il campo si
+    # accorcia della stessa aria aggiunta ai lati.
+    _cs_ = re.sub(r"/\*.*?\*/", "", mini3, flags=re.S)
+    prova("il toggle della barra: niente fondo sotto la valuta scelta, "
+          "l'altra sbiadita, il campo le lascia il posto", [True] * 4,
+          ["html.con-paesi #curSeg button[data-cur].active{background:none;color:var(--ink)}" in _cs_,
+           "html.con-paesi #curSeg button[data-cur]:not(.active){opacity:.45}" in _cs_,
+           "html.con-paesi #curSeg button[data-cur]{min-width:0;padding:0 15px}" in _cs_,
+           "html.con-paesi .searchbar .q-jar ~ #q{padding-right:150px}" in _cs_])
     prova("...e la chiamano i due rami del render", 2,
           pezzo_js(mini3, "function renderAcquisto(){",
                    "\n}").count("${toggleValuta("))
