@@ -227728,7 +227728,10 @@ def prove_bot_inglese():
        data, non la desinenza.
     8. LE DESINENZE (17 dic 2026): in «{} articol{}» il secondo buco e' la
        fine della parola italiana: nessuna resa lo usa («itemi»), e prende
-       solo lettere (pagina e server gemelli)."""
+       solo lettere (pagina e server gemelli).
+    9. LE DATE E «CERCO» (17 dic 2026): un buco o un testo che e' solo una
+       data esce nella lingua scelta («vuelve el 21 de diciembre»), un
+       titolo con una data dentro resta com'e'; «Cerco» si traduce."""
     print("\n[il bot in inglese]")
     import importlib.util as _iu
     import json as _js
@@ -228052,10 +228055,12 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
     for n in ast.parse(src).body:
         if (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
                 "LINGUE_FILE", "_DIZ_SERVER", "_RX_FRASE_INGOIATA", "_RX_TAGLIO_FRASI",
-                "_RX_RADICE_DESINENZA", "_RX_CATTURA_DESINENZA",
+                "_RX_RADICE_DESINENZA", "_RX_CATTURA_DESINENZA", "_DATE_IT", "_DATE_LINGUE",
+                "_RX_DATA_MESE", "_RX_DATA_MESE_CORTO", "_RX_DATA_GIORNO", "_RX_DATA_GIORNO_CORTO",
                 "_RISPOSTA_NEL_GRUPPO") for t in n.targets)) or (
                 isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in (
                 "_carica_en_server", "traduci_en", "traduci_pezzo_en", "traduci_messaggio_en",
+                "data_in_lingua", "_solo_data",
                 "_bot_api_in_lingua", "bot_api")):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
     ns["lingua_di"] = lambda t: {111: "en", 222: "es"}.get(int(t), "it")
@@ -228138,9 +228143,9 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
     casi_d = [
         ("Spedizione aggiornata su 3 articoli", "Shipping updated on 3 item(s)", "Envío actualizado en 3 artículo(s)"),
         ("Sei sotto di 2 livelli rispetto a", "You are 2 level(s) below", "Estás 2 nivel(es) por debajo de"),
-        ("⏳ Si estrae il 20 dic · 4 partecipanti", "⏳ Draw on 20 dic · 4 participant(s)", "⏳ Se sortea el 20 dic · 4 participante(s)"),
+        ("⏳ Si estrae il 20 dic · 4 partecipanti", "⏳ Draw on 20 Dec · 4 participant(s)", "⏳ Se sortea el 20 dic · 4 participante(s)"),
         ("3 pezzi + importo", "3 pc(s) + amount", "3 pieza(s) + importe"),
-        (", poi corretta 1 volta (ultima il 5 dic)", ", then corrected 1 time(s) (last on 5 dic)",
+        (", poi corretta 1 volta (ultima il 5 dic)", ", then corrected 1 time(s) (last on 5 Dec)",
          ", luego corregida 1 vez/veces (última el 5 dic)"),
         ("2 ordini nascosti — mostrali", "2 hidden order(s) — show them", "2 pedido(s) oculto(s) — mostrarlos"),
         ("Annullata: 1 tornato com'era", "Undone: 1 back as it was", "Deshecho: 1 vuelto a como estaba"),
@@ -228185,6 +228190,73 @@ console.log(JSON.stringify({male, casi: casi.map(c => traduci(c)), rx: [T_RADICE
           "ognuna ha la radice riconosciuta (una radice nuova in vocale va "
           "aggiunta alla regola, in pagina e server)", (True, []),
           (len(siti) >= 30, sorted(w for w in siti if not rad.match(w))))
+
+    # --- 9. LE DATE E «CERCO» (17 dic 2026, foto di Andrea: la scheda di
+    # un negozio in ferie in spagnolo diceva «vuelve el 21 dicembre», e la
+    # casella «Cerco» della home restava «Cerco»). Le date l'app le scrive
+    # da sé coi mesi italiani in una ventina di punti (SZ_MESI, BNB_MESI,
+    # P2P_MESI_*…): nessuna chiave le copre, e il buco della frase le
+    # lasciava com'erano. La cura sta nel traduttore, una volta sola:
+    # un buco (o un testo) che e' SOLO una data — tolte le parole della
+    # data restano numeri e segni — esce coi mesi e i giorni della lingua
+    # («dataInLingua» della pagina, «data_in_lingua» del server, gemelle);
+    # un titolo scritto da una persona con una data dentro resta intero.
+    # «Cerco» era tenuto in italiano apposta (resa uguale alla chiave):
+    # ora «Looking for» / «Busco», e nessuna resa lo nomina piu' ---
+    casi_t = [
+        ("21 dicembre", "21 December", "21 de diciembre"),
+        ("lun 21 dic", "Mon 21 Dec", None),
+        ("mer 3 gen", "Wed 3 Jan", "mié 3 ene"),
+        ("— torna il 21 dicembre", "— back on 21 December", "— vuelve el 21 de diciembre"),
+        ("dal 21 dic al 3 gen", "from 21 Dec to 3 Jan", "del 21 dic al 3 ene"),
+        ("Torna il 21 dicembre", None, None),
+        ("Il mar è blu", None, None),
+        ("set di 3", None, None),
+        ("gen", None, None),
+        ("«Calendario 12 marzo» è troppo grande: il massimo è 15MB",
+         "“Calendario 12 marzo” is too big: the maximum is 15MB",
+         "«Calendario 12 marzo» es demasiado grande: el máximo es 15MB"),
+        ("Cerco", "Looking for", "Busco"),
+    ]
+    prova("date: col traduttore del server un testo o un buco che e' solo una "
+          "data esce nella lingua («vuelve el 21 de diciembre»), una frase o "
+          "un titolo con una data dentro restano interi, «Cerco» si traduce",
+          casi_t, [(c, traduci_en(c), traduci_es(c)) for c, _e, _s in casi_t])
+    for lingua in ("en", "es"):
+        bt = r"""
+globalThis.self = globalThis;
+__TRAD__
+__DIZ__
+caricaDizionario(globalThis.BARATTOLO_LINGUE.__L__);
+traduttoreArmato = true; LINGUA = '__L__';
+const casi = __CASI__;
+console.log(JSON.stringify({casi: casi.map(c => traduci(c) ?? null),
+  date: [T_MESI, T_MESI_CORTI, T_GIORNI, T_GIORNI_CORTI, T_DATE.__L__]}));
+""".replace("__TRAD__", trad).replace("__L__", lingua) \
+   .replace("__DIZ__", open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read()) \
+   .replace("__CASI__", _js.dumps([c for c, _e, _s in casi_t], ensure_ascii=False))
+        o = _node_banco(bt)
+        if o is None:
+            salta(f"date ({lingua}): il traduttore della pagina in node", "node non c'e'")
+            continue
+        prova(f"date ({lingua}): la pagina da' le stesse rese del server",
+              [e if lingua == "en" else s_ for _c, e, s_ in casi_t], o["casi"])
+        ns_t = {"re": re}
+        for n in ast.parse(src).body:
+            if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
+                    "_DATE_IT", "_DATE_LINGUE") for t in n.targets):
+                exec(compile(ast.Module([n], []), "server.py", "exec"), ns_t)
+        it, dl = ns_t.get("_DATE_IT", {}), ns_t.get("_DATE_LINGUE", {}).get(lingua, {})
+        fs_date = [list(it.get(k, ())) for k in ("mesi", "corti", "giorni", "gcorti")] + [
+            {k: (list(v) if isinstance(v, tuple) else v) for k, v in dl.items()}]
+        prova(f"date ({lingua}): mesi e giorni della pagina sono i gemelli del server",
+              fs_date, o["date"])
+    for lingua in ("en", "es"):
+        diz = _js.loads("{" + "".join(
+            r for r in open(os.path.join("lingua", lingua + ".js"), encoding="utf-8")
+            if re.match(r'^\s*"', r)).rstrip().rstrip(",") + "}")
+        prova(f"cerco ({lingua}): nessuna resa lascia «Cerco» in italiano", [],
+              [k for k, v in diz.items() if "Cerco" in k and "Cerco" in v])
 
 
 def prove_swap_fornitori():

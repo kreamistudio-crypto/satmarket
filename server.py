@@ -8078,6 +8078,69 @@ _RX_CATTURA_DESINENZA = re.compile(r"^[A-Za-zÀ-ÿ' ]{0,20}$")
 _RX_TAGLIO_FRASI = re.compile(r"[.!?;…]+\s+(?=\S)")
 
 
+# LE DATE NELLA LINGUA DI CHI LEGGE (17 dic 2026, cantiere lingue-mesi):
+# gemella di `dataInLingua` della pagina. Mesi e giorni interi sempre, i
+# mesi corti solo dopo un numero («21 dic»), i giorni corti solo prima di
+# un numero («lun 21»); in un buco anche un mese corto da solo («gen»)
+_DATE_IT = {
+    "mesi": ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
+             "agosto", "settembre", "ottobre", "novembre", "dicembre"),
+    "corti": ("gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"),
+    "giorni": ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"),
+    "gcorti": ("lun", "mar", "mer", "gio", "ven", "sab", "dom")}
+_DATE_LINGUE = {
+    "en": {"mesi": ("January", "February", "March", "April", "May", "June", "July", "August",
+                    "September", "October", "November", "December"),
+           "corti": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+           "giorni": ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"),
+           "gcorti": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), "de": ""},
+    "es": {"mesi": ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+                    "septiembre", "octubre", "noviembre", "diciembre"),
+           "corti": ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"),
+           "giorni": ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
+           "gcorti": ("lun", "mar", "mié", "jue", "vie", "sáb", "dom"), "de": "de "}}
+_RX_DATA_MESE = re.compile(r"(^|[^A-Za-zÀ-ÿ])(\d{1,2}\s+)?(" + "|".join(_DATE_IT["mesi"]) + r")(?![A-Za-zÀ-ÿ])", re.I)
+_RX_DATA_MESE_CORTO = re.compile(r"(\d{1,2}\s+)(" + "|".join(_DATE_IT["corti"]) + r")(?![A-Za-zÀ-ÿ])", re.I)
+_RX_DATA_GIORNO = re.compile(r"(^|[^A-Za-zÀ-ÿ])(" + "|".join(_DATE_IT["giorni"]) + r")(?![A-Za-zÀ-ÿ])", re.I)
+_RX_DATA_GIORNO_CORTO = re.compile(r"(^|[^A-Za-zÀ-ÿ])(" + "|".join(_DATE_IT["gcorti"]) + r")(\.?\s+\d)", re.I)
+
+
+def data_in_lingua(s, lingua: str = "en", buco: bool = False):
+    """PURA: le parole della data nella lingua data ('en', 'es'); il resto
+    com'e'. Gemella di `dataInLingua` della pagina."""
+    d = _DATE_LINGUE.get(lingua)
+    if not d or not isinstance(s, str) or not re.search(r"[A-Za-zì]", s):
+        return s
+
+    def maiu(it, x):
+        return x[0].upper() + x[1:] if it[0] == it[0].upper() else x
+    if buco and s.strip().lower() in _DATE_IT["corti"]:
+        t = s.strip()
+        return s.replace(t, maiu(t, d["corti"][_DATE_IT["corti"].index(t.lower())]))
+    s = _RX_DATA_MESE.sub(lambda m: m.group(1) + ((m.group(2) + d["de"]) if m.group(2) else "") + maiu(
+        m.group(3), d["mesi"][_DATE_IT["mesi"].index(m.group(3).lower())]), s)
+    s = _RX_DATA_MESE_CORTO.sub(lambda m: m.group(1) + maiu(
+        m.group(2), d["corti"][_DATE_IT["corti"].index(m.group(2).lower())]), s)
+    s = _RX_DATA_GIORNO.sub(lambda m: m.group(1) + maiu(
+        m.group(2), d["giorni"][_DATE_IT["giorni"].index(m.group(2).lower())]), s)
+    return _RX_DATA_GIORNO_CORTO.sub(lambda m: m.group(1) + maiu(
+        m.group(2), d["gcorti"][_DATE_IT["gcorti"].index(m.group(2).lower())]) + m.group(3), s)
+
+
+def _solo_data(chiave: str, lingua: str, buco: bool = False):
+    """La data tradotta se il testo e' SOLO una data (tolte le sue parole
+    restano numeri e segni), sennò None: una frase italiana con una data
+    dentro resta intera."""
+    data = data_in_lingua(chiave, lingua, buco)
+    if data == chiave:
+        return None
+    if buco and chiave.lower() in _DATE_IT["corti"]:
+        return data
+    resto = _RX_DATA_GIORNO.sub(r"\1", _RX_DATA_MESE_CORTO.sub(r"\1", _RX_DATA_MESE.sub(
+        r"\1\2", _RX_DATA_GIORNO_CORTO.sub(r"\1\3", chiave))))
+    return None if re.search(r"[A-Za-zÀ-ÿ]", resto) else data
+
+
 def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
     """PURA (dato il dizionario): la frase inglese (o spagnola, con
     `lingua="es"`), o None. La gemella di `traduci` della pagina, riga per
@@ -8129,7 +8192,8 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
             rese = [traduci_en(p, False, lingua) for p in pezzi]
             if any(r is not None for r in rese):
                 return " ".join(r if r is not None else p for p, r in zip(pezzi, rese))
-    return None
+    # (17 dic 2026) nessuna voce, ma una data sola: «21 dicembre»
+    return _solo_data(chiave, lingua, fondo)
 
 
 def traduci_pezzo_en(testo: str, lingua: str = "en"):

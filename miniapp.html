@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'c11cc340dd';
+const LINGUA_VER = 'ec1a9af548';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5ec4c2b7dd';
+const LINGUA_VER_ES = '8379fdf947';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31638,6 +31638,44 @@ function caricaDizionario(diz){
     forme.sort((a, b) => b.pezzo.length - a.pezzo.length);
   }
 }
+/* LE DATE NELLA LINGUA DI CHI LEGGE (17 dic 2026, cantiere lingue-mesi;
+   Andrea: «vuelve el 21 dicembre»). Mesi e giorni la pagina li scrive a
+   mano in italiano in una ventina di posti (SZ_MESI, BNB_MESI,
+   P2P_GIORNI_NOMI…), e nessuna chiave li copre dentro una frase. Qui si
+   riscrivono le parole della data: i mesi e i giorni interi sempre, i
+   mesi corti solo dopo un numero («21 dic»), i giorni corti solo prima
+   di un numero («lun 21») — «mar», «set», «dom» da soli sono altre
+   parole. Gemella di `data_in_lingua` in server.py */
+const T_MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+const T_MESI_CORTI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+const T_GIORNI = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+const T_GIORNI_CORTI = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
+const T_DATE = {
+  en: {mesi: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+       corti: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+       giorni: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+       gcorti: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], de: ''},
+  es: {mesi: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
+       corti: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+       giorni: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'],
+       gcorti: ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], de: 'de '}};
+const T_RX_MESE = new RegExp('(^|[^A-Za-zÀ-ÿ])(\\d{1,2}\\s+)?(' + T_MESI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
+const T_RX_MESE_CORTO = new RegExp('(\\d{1,2}\\s+)(' + T_MESI_CORTI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
+const T_RX_GIORNO = new RegExp('(^|[^A-Za-zÀ-ÿ])(' + T_GIORNI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
+const T_RX_GIORNO_CORTO = new RegExp('(^|[^A-Za-zÀ-ÿ])(' + T_GIORNI_CORTI.join('|') + ')(\\.?\\s+\\d)', 'gi');
+function dataInLingua(s, buco){
+  const d = T_DATE[LINGUA];
+  if (!d || typeof s !== 'string' || !/[A-Za-zì]/.test(s)) return s;
+  const maiu = (it, x) => it[0] === it[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x;
+  /* un buco che e' SOLO un mese corto («dal {}{} al {} {}» → «gen») */
+  const solo = buco ? T_MESI_CORTI.indexOf(s.trim().toLowerCase()) : -1;
+  if (solo >= 0) return s.replace(s.trim(), maiu(s.trim(), d.corti[solo]));
+  return s
+    .replace(T_RX_MESE, (_, a, n, m) => a + (n ? n + d.de : '') + maiu(m, d.mesi[T_MESI.indexOf(m.toLowerCase())]))
+    .replace(T_RX_MESE_CORTO, (_, n, m) => n + maiu(m, d.corti[T_MESI_CORTI.indexOf(m.toLowerCase())]))
+    .replace(T_RX_GIORNO, (_, a, g) => a + maiu(g, d.giorni[T_GIORNI.indexOf(g.toLowerCase())]))
+    .replace(T_RX_GIORNO_CORTO, (_, a, g, c) => a + maiu(g, d.gcorti[T_GIORNI_CORTI.indexOf(g.toLowerCase())]) + c);
+}
 /* la frase inglese, o null se il dizionario non la sa (o non c'e') */
 function traduci(testo, fondo){
   if (!traduttoreArmato) return null;
@@ -31688,7 +31726,16 @@ function traduci(testo, fondo){
       if (note) return resa.join(' ');
     }
   }
-  return null;
+  /* (17 dic 2026) nessuna voce, ma una data sola: «21 dicembre», «lun 21
+     dic», «dicembre 2026» (tolte le parole della data restano solo
+     numeri e segni); una frase italiana con una data dentro resta intera.
+     Dentro un buco (fondo) anche un mese corto da solo: «dal {}{} al {} {}» */
+  const data = dataInLingua(chiave, fondo);
+  if (data === chiave) return null;
+  if (fondo && T_MESI_CORTI.includes(chiave.toLowerCase())) return data;
+  const resto = chiave.replace(T_RX_GIORNO_CORTO, '$1$3').replace(T_RX_MESE, '$1$2').replace(T_RX_MESE_CORTO, '$1')
+    .replace(T_RX_GIORNO, '$1');
+  return /[A-Za-zÀ-ÿ]/.test(resto) ? null : data;
 }
 /* per i testi che non passano dal DOM (popup di Telegram, titolo
    della finestra): la frase inglese se c'e', sennò quella italiana,

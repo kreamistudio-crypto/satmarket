@@ -185,3 +185,6 @@ si dice connesso ma non risponde: lo richiudo
 🇮🇹 Italiano
 # la modalità del codice QR (qrcode-generator): codice, non testo
 Byte
+# (17 dic 2026) i giorni gia' tradotti delle date (T_DATE), che il lettore prende per italiani
+Tue
+mié

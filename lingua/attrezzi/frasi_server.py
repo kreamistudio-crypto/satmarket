@@ -234,10 +234,11 @@ def traduttore(sorgente_server, en_js):
           "_DIZ_SERVER": {l: {"mtime": None, "secche": {}, "forme": {}}
                           for l in ("en", "es")}}
     for n in albero.body:
-        if isinstance(n, ast.FunctionDef) and n.name in ("_carica_en_server", "traduci_en"):
+        if isinstance(n, ast.FunctionDef) and n.name in (
+                "_carica_en_server", "traduci_en", "data_in_lingua", "_solo_data"):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
         if isinstance(n, ast.Assign) and any(
-                isinstance(t, ast.Name) and t.id.startswith("_RX_") for t in n.targets):
+                isinstance(t, ast.Name) and t.id.startswith(("_RX_", "_DATE_")) for t in n.targets):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
     radice = os.path.dirname(os.path.dirname(os.path.abspath(en_js)))
     cartella = os.getcwd()
