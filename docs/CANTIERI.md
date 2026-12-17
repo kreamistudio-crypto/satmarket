@@ -103592,3 +103592,9 @@ Dovrebbe essere come le altre». Solo il blocco da PC delle sezioni
 - Prova: due sentinelle nuove in `prove_sezioni_pc` (riquadro motori,
   margini della scena), con controprova (tolte le regole, rosse).
   Schermate prima/dopo a 1440: `sezioni-pc/6-`, `7-`, `8-` nella Library.
+
+## L'estensione si scarica dal sito: /estensione/barattolo.zip (17 dic 2026, cantiere estensione-zip; Andrea: «io direi di fare l'alternativa»)
+
+COSA: spiegato ad Andrea il Chrome Web Store (account sviluppatore a suo nome, quota una tantum, revisione di giorni); ha scelto il link sul sito. `GET /estensione/barattolo.zip` (pubblica, senza login: l'estensione non ha segreti e non pubblica niente da sola) manda lo zip fatto in memoria da `estensione_zip()` coi SOLI file della lista chiusa `ESTENSIONE_FILE` (manifest, i quattro script, le icone), alla RADICE dello zip: «Estrai tutto» di Windows fa una cartella che ha subito manifest.json, quella da scegliere in «Carica estensione non pacchettizzata». LEGGIMI fuori. Il calco è lo zip del plugin WooCommerce. `Cache-Control` un'ora.
+PERCHÉ LA LISTA: niente nomi dal client e niente cartella intera (regola ferrea 3). Il rischio opposto, un file nuovo dimenticato nella lista, lo prende `prove_estensione_zip`: ogni file che il manifest nomina deve stare nello zip, e ogni .js della cartella nella lista (controprova: tolto store.js, rossa).
+LIBRO DI TAPPO: i 4 passi per caricarla e la ricarica a ogni versione nuova. NON FATTO: un tasto o un link nell'app che porti allo zip (lo dice il post di Tappo); mai scaricato dal sito vero (la rotta nasce con la promozione).

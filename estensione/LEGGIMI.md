@@ -103,6 +103,16 @@ Firefox (140 o più nuovo):
 2. «Carica componente aggiuntivo temporaneo…» → il file
    `estensione/manifest.json`. Resta finché non chiudi Firefox.
 
+## Lo zip dal sito (dal 17 dic 2026)
+
+Per scelta di Andrea, per ora niente Chrome Web Store: chi la vuole la
+scarica da https://barattolo.store/estensione/barattolo.zip, che il
+server fa in memoria dalla lista chiusa `ESTENSIONE_FILE` (server.py).
+UN FILE NUOVO dell'estensione va aggiunto anche lì, o lo zip esce senza
+e Chrome la rifiuta (`prove_estensione_zip` lo dice). I passi per chi
+la scarica stanno nel libro di Tappo (assistente/sapere.md, «Gli
+annunci da un altro store»).
+
 ## Lo zip per gli store
 
 Dalla cartella del repo:

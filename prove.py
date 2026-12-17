@@ -217715,6 +217715,60 @@ const manda = (msg, tab) => new Promise(ok => { ASCOLTA(msg, {tab}, ok); });
           [outp["altraScheda"]["d"], outp["senzaScheda"]["d"], outp["giusta"]["d"], outp["seconda"]["d"], outp["tardi"]["d"]])
 
 
+def prove_estensione_zip():
+    """L'estensione da scaricare da barattolo.store (17 dic 2026, cantiere
+    estensione-zip; Andrea: il link sul sito invece del Chrome Web Store).
+    Lo zip si fa da una lista chiusa: qui si guarda che la lista copra
+    TUTTO quel che il manifest chiama (un file dimenticato = estensione
+    che Chrome rifiuta, e chi la scarica non sa perche'), che niente
+    altro ci finisca e che la rotta sia fra le rotte pubbliche."""
+    import ast as _ast
+    import io as _io
+    import zipfile as _zf
+    print("\n[L'estensione da scaricare dal sito]")
+    albero = _ast.parse(_SORGENTE)
+    pezzi = []
+    for n in albero.body:
+        if isinstance(n, _ast.Assign) and any(
+                getattr(t, "id", "") in ("ESTENSIONE_CARTELLA", "ESTENSIONE_FILE")
+                for t in n.targets):
+            pezzi.append(n)
+        if isinstance(n, _ast.FunctionDef) and n.name == "estensione_zip":
+            pezzi.append(n)
+    amb = {"os": os, "__file__": os.path.join(QUI, "server.py")}
+    exec(compile(_ast.Module(body=pezzi, type_ignores=[]), "server.py", "exec"), amb)
+    z = _zf.ZipFile(_io.BytesIO(amb["estensione_zip"]()))
+    nomi = z.namelist()
+    manifesto = json.loads(z.read("manifest.json"))
+
+    def chiamati(m):
+        """Tutti i file che il manifest nomina."""
+        tutti = set(m.get("icons", {}).values())
+        bg = m.get("background", {})
+        tutti |= set([bg.get("service_worker")] if bg.get("service_worker") else [])
+        tutti |= set(bg.get("scripts", []))
+        for cs in m.get("content_scripts", []):
+            tutti |= set(cs.get("js", [])) | set(cs.get("css", []))
+        return tutti
+
+    prova("lo zip ha i file della lista, alla radice, e nient'altro (niente LEGGIMI)",
+          [list(amb["ESTENSIONE_FILE"]), False, False],
+          [nomi, any("LEGGIMI" in n for n in nomi), any(n.startswith("estensione/") for n in nomi)])
+    prova("il manifest dello zip e' quello del repo, e ogni file che nomina e' nello zip",
+          [json.load(open(os.path.join(QUI, "estensione", "manifest.json"), encoding="utf-8")), []],
+          [manifesto, sorted(chiamati(manifesto) - set(nomi))])
+    prova("...ogni file .js della cartella e' nella lista (uno nuovo non resta fuori)", [],
+          sorted(f for f in os.listdir(os.path.join(QUI, "estensione"))
+                 if f.endswith(".js") and f not in amb["ESTENSIONE_FILE"]))
+    # controprova: senza store.js il manifest chiama un file che non c'e'
+    prova("controprova: tolto store.js dalla lista, il conto lo vede", ["store.js"],
+          sorted(chiamati(manifesto) - (set(nomi) - {"store.js"})))
+    prova("la rotta e' scritta, senza login, e fra le rotte pubbliche", [True, True],
+          ['@app.get("/estensione/barattolo.zip")\ndef scarica_estensione():' in _SORGENTE,
+           "/estensione/barattolo.zip" in open(os.path.join(QUI, "docs", "ARCHITETTURA.md"),
+                                               encoding="utf-8").read()])
+
+
 def prove_estensione_porta():
     """PORTA SU BARATTOLO (17 dic 2026, cantiere estensione-store; Andrea
     alla card: «Estensione nel browser dell'utente»). L'estensione legge
@@ -264519,7 +264573,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte chat_risposte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -270231,6 +270285,7 @@ def main():
               prove_screenshot_paycode,
               prove_estensione_barattozon,
               prove_estensione_porta,
+              prove_estensione_zip,
               prove_barattozon_onchain,
               prove_intervallo_onchain,
               prove_resto_intervallo,

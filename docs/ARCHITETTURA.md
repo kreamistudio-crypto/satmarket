@@ -33264,6 +33264,12 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    `plugin-woocommerce/`, nessun nome dal client; senza login perché lo
    zip non ha segreti — la chiave la dà un moderatore con `/woo`; vedi
    «IL PLUGIN WOOCOMMERCE»),
+   `/estensione/barattolo.zip` (17 dic 2026, cantiere estensione-zip:
+   lo zip dell'estensione del browser «Barattolo», Barattozon + Porta
+   su Barattolo, fatto in memoria dai file della lista chiusa
+   `ESTENSIONE_FILE` sotto `estensione/`, alla radice dello zip; niente
+   LEGGIMI, nessun nome dal client, senza login perché non ha segreti;
+   al posto del Chrome Web Store per scelta di Andrea),
    `/foto/*`, `/vendor/nostr.js`, `/vendor/qrcode.js`,
    `/vendor/swap.js` e `/swap/{nome}.js` (20 ott 2026, la tappa 3
    dello swap e l'instradatore: la libreria e il codice dello swap dal

@@ -185134,6 +185134,43 @@ def scarica_plugin_woo():
                              "Cache-Control": "public, max-age=3600"})
 
 
+# ── L'ESTENSIONE DA SCARICARE (17 dic 2026, cantiere estensione-zip) ──
+# Andrea: niente Chrome Web Store per ora, il link sul sito. Lo zip si fa
+# in memoria dai SOLI file di questa lista chiusa sotto `estensione/`
+# (nessun nome dal client, niente LEGGIMI ne' altro che capiti nella
+# cartella), messi alla RADICE dello zip: «Estrai tutto» di Windows fa
+# una cartella che ha subito manifest.json, quella da scegliere in
+# «Carica estensione non pacchettizzata».
+ESTENSIONE_CARTELLA = "estensione"
+ESTENSIONE_FILE = ("manifest.json", "amazon.js", "ponte.js", "barattolo.js",
+                   "store.js", "icone/16.png", "icone/32.png", "icone/48.png",
+                   "icone/128.png")
+
+
+def estensione_zip() -> bytes:
+    """Lo zip dell'estensione «Barattolo», fatto dai file della lista."""
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    base = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        ESTENSIONE_CARTELLA)
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome in ESTENSIONE_FILE:
+            with open(os.path.join(base, *nome.split("/")), "rb") as f:
+                z.writestr(nome, f.read())
+    return buf.getvalue()
+
+
+@app.get("/estensione/barattolo.zip")
+def scarica_estensione():
+    """L'estensione del browser (Barattozon + Porta su Barattolo).
+    Pubblica apposta: non ha segreti, e da sola non pubblica niente."""
+    return Response(estensione_zip(), media_type="application/zip",
+                    headers={"Content-Disposition":
+                             'attachment; filename="barattolo-estensione.zip"',
+                             "Cache-Control": "public, max-age=3600"})
+
+
 # ── /woo: I NEGOZI COL PLUGIN (il calco di /gruppo) ────────────────────
 async def comando_woo(mittente: dict, testo: str):
     """`/woo` — i negozi WooCommerce col plugin (14 dic 2026). Solo
