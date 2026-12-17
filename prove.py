@@ -25689,7 +25689,7 @@ def prove_forma_tracking():
     prova("il codice si legge come un codice, non come prosa", 2,
           ct.count('mono"'))
     prova("...anche dove non e' toccabile", True,
-          '`<b class="mono">${esc(o.tracking)}</b>`' in ct)
+          '`<b class="mono" translate="no">${esc(o.tracking)}</b>`' in ct)
     prova("il passo «Oggetto spedito» usa la fabbrica", True,
           "tracking ${codiceTracking(o, s)}" in src)
     # la traccia della correzione del moderatore ha seguito il codice:
@@ -227708,7 +227708,13 @@ def prove_bot_inglese():
     5. LO SPAGNOLO (16 dic 2026): lo stesso traduttore con `lingua/es.js`
        copre le stesse frasi, e i gemelli tengono anche in spagnolo.
     6. DISTINTIVI, TITOLI E LIVELLI (16 dic 2026): i cataloghi del server
-       hanno inglese e spagnolo, e la scala dei livelli esce tradotta."""
+       hanno inglese e spagnolo, e la scala dei livelli esce tradotta.
+    7. LE PAROLE DEL BACKUP NON SI TRADUCONO (17 dic 2026): nessuna delle
+       2048 parole BIP-39 e' una chiave; quel che sta sotto translate="no"
+       resta com'e' (e le quattro liste delle 12 parole ce l'hanno); le
+       rese che sono anche chiavi non si ritraducono nel bot; la risposta
+       girata al gruppo degli admin resta italiana; «fino al {}» porta la
+       data, non la desinenza."""
     print("\n[il bot in inglese]")
     import importlib.util as _iu
     import json as _js
@@ -227962,6 +227968,117 @@ console.log(JSON.stringify({fuori, fulmine: f.nodeValue, giorni: giorniCorti(['L
               f"«Lightning network»), e le iniziali dei giorni sono per posizione",
               {"en": ("Lightning", "MTWTFSS"), "es": ("Rayo", "LMXJVSD")}[lingua],
               (o["fulmine"], o["giorni"]))
+
+    # --- 7. LE PAROLE DEL BACKUP (17 dic 2026, cantiere parole). In
+    # spagnolo la lista delle 12 parole del wallet on-chain usciva con
+    # «semilla» al posto di «seed» (la chiave «seed» di es.js, e il
+    # traduttore passava ogni <li>): chi le ricopiava su carta avrebbe
+    # scritto una frase che non apre niente. La cura ha tre pezzi e
+    # ognuno ha la sua prova: (a) nessuna parola BIP-39 e' una chiave dei
+    # dizionari, ne' per la pagina ne' per il server; (b) il traduttore
+    # salta ogni nodo sotto translate="no", testi e attributi; (c) le
+    # quattro liste delle parole (wallet on-chain, foglio del 2-di-3, e
+    # le due dello swap) portano translate="no" ---
+    bundle = open(os.path.join("vendor", "btc.bundle.js"), encoding="utf-8").read()
+    i0 = bundle.find("`abandon\n")
+    bip39 = bundle[i0 + 1:bundle.find("\nzoo`", i0) + 4].split("\n") if i0 >= 0 else []
+    prova("parole: la lista BIP-39 si legge dal bundle (2048, da abandon a zoo)",
+          (2048, "abandon", "zoo"), (len(bip39), bip39[:1] and bip39[0], bip39[-1:] and bip39[-1]))
+    prova("parole: nessuna delle 2048 parole BIP-39 si traduce col traduttore "
+          "del server, in inglese e in spagnolo", ([], []),
+          ([w for w in bip39 if traduci_en(w) is not None],
+           [w for w in bip39 if traduci_es(w) is not None]))
+    for lingua in ("en", "es"):
+        bp = r"""
+globalThis.self = globalThis;
+__TRAD__
+__DIZ__
+caricaDizionario(globalThis.BARATTOLO_LINGUE.__L__);
+traduttoreArmato = true; LINGUA = '__L__';
+__PEZZI__
+const parole = __BIP__;
+const tradotte = parole.filter(w => traduci(w) != null);
+/* un DOM di cartone: un elemento sa dire se sta sotto un translate="no" */
+const el = (no, su) => ({no, su, attr: {title: 'Vendita'},
+  closest(sel) { for (let e = this; e; e = e.su) if (e.no) return e; return null; },
+  getAttribute(n) { return this.attr[n]; }, setAttribute(n, v) { this.attr[n] = v; }});
+const lista = el(true, el(false, null)), li = el(false, lista), fuori = el(false, el(false, null));
+const prova_t = (v, p) => { const n = {nodeValue: v, parentNode: p}; traduciTesto(n); return n.nodeValue; };
+traduciAttributo(li, 'title'); traduciAttributo(fuori, 'title');
+console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: prova_t('Vendita', fuori),
+  attr_dentro: li.attr.title, attr_fuori: fuori.attr.title}));
+""".replace("__TRAD__", trad).replace("__L__", lingua) \
+   .replace("__DIZ__", open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read()) \
+   .replace("__PEZZI__", "") .replace("__BIP__", _js.dumps(bip39))
+        o = _node_banco(bp)
+        if o is None:
+            salta(f"parole ({lingua}): il traduttore della pagina in node", "node non c'e'")
+            continue
+        vend = {"en": "Sale", "es": "Venta"}[lingua]
+        prova(f"parole ({lingua}): nessuna parola BIP-39 si traduce nella pagina; "
+              f"sotto translate=\"no\" testo e attributi restano, fuori si traducono",
+              ([], "Vendita", vend, "Vendita", vend),
+              (o["tradotte"], o["dentro"], o["fuori"], o["attr_dentro"], o["attr_fuori"]))
+    sw = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read()
+    liste = re.findall(r'<ol class="swap-parole"[^>]*>', mini + sw)
+    prova("parole: le quattro liste delle 12 parole (wallet on-chain, foglio del "
+          "2-di-3, le due dello swap) portano translate=\"no\"",
+          (4, []), (len(liste), [x for x in liste if 'translate="no"' not in x]))
+    prova("parole: il traduttore della pagina guarda translate=\"no\" per i testi "
+          "e per gli attributi (daNonTradurre in traduciTesto e traduciAttributo)",
+          (True, True),
+          ("if (daNonTradurre(p)) return;" in pezzo_js(mini, "function traduciTesto(nodo){", "\n}\n"),
+           "daNonTradurre(e)" in pezzo_js(mini, "function traduciAttributo(e, nome){", "\n}\n")))
+    # le rese che sono anche chiavi, e il gruppo degli admin: il server vero
+    ns = {"os": os, "re": re, "json": _js, "html": __import__("html"),
+          "contextvars": __import__("contextvars"), "MODALITA_COLLAUDO": True,
+          "_finto_msg_id": 0}
+    usciti = []
+    ns["print"] = lambda *a, **k: usciti.append(" ".join(map(str, a)))
+    for n in ast.parse(src).body:
+        if (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
+                "LINGUE_FILE", "_DIZ_SERVER", "_RX_FRASE_INGOIATA", "_RX_TAGLIO_FRASI",
+                "_RISPOSTA_NEL_GRUPPO") for t in n.targets)) or (
+                isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in (
+                "_carica_en_server", "traduci_en", "traduci_pezzo_en", "traduci_messaggio_en",
+                "_bot_api_in_lingua", "bot_api")):
+            exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
+    ns["lingua_di"] = lambda t: {111: "en", 222: "es"}.get(int(t), "it")
+    rifatto = ns["_bot_api_in_lingua"]("editMessageText", {
+        "chat_id": 111, "text": "Sale\n<b>Vendita</b>",
+        "reply_markup": {"inline_keyboard": [[{"text": "Sale", "callback_data": "x"}]]}})
+    rifatto_es = ns["_bot_api_in_lingua"]("editMessageText", {"chat_id": 222, "text": "prima\npremio"})
+    prova("parole: il bot che rimette in un messaggio il testo gia' tradotto non "
+          "lo ritraduce («Sale» resta «Sale», non «Salt»; «prima» resta, non «antes»); "
+          "la riga nuova italiana si traduce",
+          ("Sale\n<b>Sale</b>", "Sale", "prima\nprima", sorted({"I", "Lightning", "Sale"})),
+          (rifatto["text"], rifatto["reply_markup"]["inline_keyboard"][0][0]["text"],
+           rifatto_es["text"], sorted(ns["_carica_en_server"]("en")["gia"])))
+    import asyncio as _aio
+
+    async def _al_gruppo():
+        tok = ns["_RISPOSTA_NEL_GRUPPO"].set({"da": 111, "chat": -100123, "stanza": 7})
+        try:
+            await ns["bot_api"]("sendMessage", {"chat_id": 111, "text": "Vendita"})
+        finally:
+            ns["_RISPOSTA_NEL_GRUPPO"].reset(tok)
+        await ns["bot_api"]("sendMessage", {"chat_id": 111, "text": "Vendita"})
+    _aio.run(_al_gruppo())
+    mandati = [_js.loads(u.split(" ", 4)[4]) for u in usciti if "telegram simulato" in u]
+    prova("parole: un comando dato nel gruppo degli admin risponde nel gruppo IN "
+          "ITALIANO anche se chi l'ha scritto legge in inglese; in privato, inglese",
+          [(-100123, "Vendita", 7), (111, "Sale", None)],
+          [(m["chat_id"], m["text"], m.get("message_thread_id")) for m in mandati])
+    prova("parole: «fino al {}» porta la data (non la desinenza «o») in inglese e "
+          "in spagnolo, e niente coda di lettere dopo il punto",
+          ("You have already edited it: you can still delete it until 18 Dec.",
+           "You can edit it once or delete it within 3 days, then it stays final.",
+           "Ya la has editado: aún puedes borrarla hasta el 18 Dec.",
+           "Podrás editarla una vez o borrarla en 3 días, luego queda definitiva."),
+          (traduci_en("L'hai già modificato: puoi ancora cancellarlo fino al 18 Dec."),
+           traduci_en("Potrai modificarlo una volta o cancellarlo entro 3 giorni, poi resta definitivo."),
+           traduci_es("L'hai già modificata: puoi ancora cancellarla fino al 18 Dec."),
+           traduci_es("Potrai modificarla una volta o cancellarla entro 3 giorni, poi resta definitiva.")))
 
 
 def prove_swap_fornitori():
@@ -233245,7 +233362,7 @@ console.log(JSON.stringify(fuori));
           ["bc1qw508…v8f3t4", "corto", "", "1234567890123456", "12345678…234567"],
           out.get("accorcia", [])[:5])
     prova("il Profilo scrive l'inizio e la fine accanto a «un tuo indirizzo»",
-          True, "un tuo indirizzo, <span class=\"mono\">bc1qw508…v8f3t4</span>)."
+          True, "un tuo indirizzo, <span class=\"mono\" translate=\"no\">bc1qw508…v8f3t4</span>)."
           in (out.get("riga") or ""))
     prova("...e senza la vista resta la frase di prima", True,
           "(un tuo indirizzo)." in " ".join((out.get("senza") or "").split()))
@@ -264276,7 +264393,7 @@ console.log(JSON.stringify({g, h, salvato, campo, scappato}));
     prova("il blocco e' vuoto a leva spenta e in DEMO", ["", ""], out.get("h"))
     sal, cam = out.get("salvato", ""), out.get("campo", "")
     prova("salvato: la riga di Andrea coi due bottoni, senza campo", [True, True, True, False],
-          ["⚡ Scambi P2P su <span class=\"mono\">p2p@breez.fun</span>" in sal,
+          ["⚡ Scambi P2P su <span class=\"mono\" translate=\"no\">p2p@breez.fun</span>" in sal,
            ">↻ Cambia</button>" in sal, ">🗑 Rimuovi</button>" in sal, "<input" in sal])
     prova("vuoto: il campo coi testi di Andrea", [True, True, True, True],
           ["<label>⚡ Indirizzo per il P2P (facoltativo)</label>" in cam,

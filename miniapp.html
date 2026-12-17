@@ -19758,14 +19758,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '4841d19db4';
+const LINGUA_VER = 'a33853f1ef';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ef88248b59';
+const LINGUA_VER_ES = 'e69ad7b1f8';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -28781,7 +28781,7 @@ function cardEstrazioneMia(x){
         ${fotoOrdine({foto0: x.foto0, listing: {emoji: '🎁'}})}
         <div class="order-main">
           <b class="ord-titolo">${esc(x.titolo)}</b>
-          <div class="ord-verbo">🎟 Biglietto n. <b>${Number(x.numero)}</b> · <span class="mono">${esc(x.biglietto)}</span>${chi}</div>
+          <div class="ord-verbo">🎟 Biglietto n. <b>${Number(x.numero)}</b> · <span class="mono" translate="no">${esc(x.biglietto)}</span>${chi}</div>
           <div class="ord-verbo">${s.riga}</div>
         </div>
         <span class="badge ${s.badge}">${s.etichetta}</span>
@@ -31259,7 +31259,7 @@ function apriSwapDopoEntra(){
    sempre. La versione e' l'inizio dello sha256 dei due file (righe LF):
    la controlla `prove_swap_telefono`, cosi' un file cambiato non resta
    nella cache vecchia di un giorno. */
-const SWAP_TELEFONO_VER = '70cae7a3b2';
+const SWAP_TELEFONO_VER = '958d110686';
 const swapTelefonoPronto = () => typeof pannelloSwapTelefono === 'function';
 const SWAP_TIPI_FILE = ['boltz'];   // la lista chiusa, come sul server
 let swapTelefonoPromessa = null;
@@ -31689,12 +31689,20 @@ function t(frase, valori){
    scritto il traduttore non si ritocca; un testo nuovo nello stesso
    nodo si' (lo scrive l'app, non lui). */
 const T_SCRITTI = new WeakMap();
+/* (17 dic 2026, cantiere parole) quel che sta sotto un translate="no"
+   resta com'e': le 12 parole del backup, gli indirizzi, le fatture, i
+   txid. Lo spagnolo aveva «seed» → «semilla» dentro la lista delle
+   parole: chi le ricopiava avrebbe perso i soldi */
+function daNonTradurre(e){
+  return !!(e && e.closest && e.closest('[translate="no"]'));
+}
 function traduciTesto(nodo){
   const s = nodo.nodeValue;
   if (!s || !/[A-Za-zÀ-ÿ]/.test(s)) return;
   if (T_SCRITTI.get(nodo) === s) return;
   const p = nodo.parentNode;
   if (p && (p.nodeName === 'SCRIPT' || p.nodeName === 'STYLE' || p.nodeName === 'TEXTAREA')) return;
+  if (daNonTradurre(p)) return;
   const resa = traduci(s);
   if (resa == null) return;
   const nuovo = (/^\s/.test(s) ? ' ' : '') + resa + (/\s$/.test(s) ? ' ' : '');
@@ -31702,7 +31710,7 @@ function traduciTesto(nodo){
 }
 function traduciAttributo(e, nome){
   const v = e.getAttribute && e.getAttribute(nome);
-  if (!v) return;
+  if (!v || daNonTradurre(e)) return;
   const scritti = T_SCRITTI.get(e);
   if (scritti && scritti[nome] === v) return;
   const resa = traduci(v);
@@ -31846,7 +31854,7 @@ function renderSwapAutoProfilo(){
   const dove = a.indirizzo
     ? (a.da === 'xpub'
       ? 'Arrivano al <b>tuo wallet on-chain</b>, a un indirizzo nuovo per ogni vendita.'
-      : `Arrivano a <span class="mono" style="word-break:break-all">${esc(a.indirizzo)}</span>.`)
+      : `Arrivano a <span class="mono" translate="no" style="word-break:break-all">${esc(a.indirizzo)}</span>.`)
     : 'L\'indirizzo lo scrivi quando confermi.';
   /* (9 nov 2026, nome-onchain) stava nella voce «On-chain»; dalla sera
      dello stesso giorno sta in «📥 Come ricevi», con la gemella on-chain */
@@ -31939,7 +31947,7 @@ function pannelloSwapAuto(o){
     const link = c.txid && d.rete === 'bitcoin'
       ? `<a class="btn ghost" style="margin-top:8px" href="https://mempool.space/tx/${esc(c.txid)}" target="_blank" rel="noopener">🔎 Guarda la transazione</a>` : '';
     return `<h4>${P2P_OC_MONETA} I tuoi bitcoin sono partiti</h4>
-      <div class="hint"><b class="net">${fmt(c.ricevi)}<span class="unit">sats</span></b> verso <span class="mono" style="word-break:break-all">${esc(c.indirizzo)}</span>.
+      <div class="hint"><b class="net">${fmt(c.ricevi)}<span class="unit">sats</span></b> verso <span class="mono" translate="no" style="word-break:break-all">${esc(c.indirizzo)}</span>.
         Arrivano con la prima conferma della rete bitcoin.</div>
       ${c.txid ? `<div class="hint mono" style="word-break:break-all;font-size:11px">${esc(c.txid)}</div>` : ''}${link}`;
   }
@@ -31948,7 +31956,7 @@ function pannelloSwapAuto(o){
      CONFERMATO: l'attesa e' quella di un blocco, e le parole lo dicono */
   if (c.pagamento && c.pagamento !== 'fallito') return `<h4>${P2P_OC_MONETA} Swap in corso</h4>
       <div class="hint">Abbiamo pagato lo swap: appena SATS Routing blocca i bitcoin e la rete li conferma li mandiamo a
-        <span class="mono" style="word-break:break-all">${esc(c.indirizzo)}</span>
+        <span class="mono" translate="no" style="word-break:break-all">${esc(c.indirizzo)}</span>
         (<b>${fmt(c.ricevi)} sats</b> circa). Di solito basta una decina di minuti, a volte di più: ti avvisiamo noi, puoi chiudere.</div>`;
   const p = d.preventivo || {};
   const fallito = c.pagamento === 'fallito'
@@ -60505,7 +60513,7 @@ function payoutPanel(o){
       <h4>${P2P_OC_MONETA} Ricevi in bitcoin on-chain</h4>
       <div class="hint">Hai scelto di ricevere on-chain. Quando l'acquirente conferma, apri questo ordine e premi
         <b>«Conferma»</b>: Barattolo cambia i tuoi <b class="net">${fmt(net)}<span class="unit">sats</span></b> con SATS Routing
-        e ti manda i bitcoin${sa.indirizzo ? (sa.da === 'xpub' ? ' a un indirizzo nuovo del tuo wallet' : ` a <span class="mono" style="word-break:break-all">${esc(sa.indirizzo)}</span>`) : ''}.
+        e ti manda i bitcoin${sa.indirizzo ? (sa.da === 'xpub' ? ' a un indirizzo nuovo del tuo wallet' : ` a <span class="mono" translate="no" style="word-break:break-all">${esc(sa.indirizzo)}</span>`) : ''}.
         Il costo del cambio lo vedi prima di confermare.</div>
     </div>`;
 
@@ -60593,7 +60601,7 @@ function payoutPanel(o){
      chiede il server al suo address */
   const alMioAddress = autoQui && myLnAddress ? `
       <button class="btn orange" onclick="incassaAlMioAddress(this, ${Number(o.id)})">⚡ Ricevi al mio Lightning address</button>
-      <div class="hint" style="margin:6px 0 12px">Va a <span class="mono">${esc(myLnAddress)}</span>. Oppure, qui sotto, un altro address o una fattura.</div>` : '';
+      <div class="hint" style="margin:6px 0 12px">Va a <span class="mono" translate="no">${esc(myLnAddress)}</span>. Oppure, qui sotto, un altro address o una fattura.</div>` : '';
   return `
     <div class="payout${o.pagamento && o.pagamento.gesto_venditore ? ' pag-evidenza' : ''}" id="payoutIncasso">
       ${selettoreSwap}${alMioAddress}
@@ -60707,7 +60715,7 @@ function renderLnAddress(){
   if (myLnAddress && !lnAddrModifica) {
     box.innerHTML = `
       <div style="margin-top:12px;font-size:13px;font-weight:800;color:var(--trust)">
-        ⚡ Incassi automatici su <span class="mono">${esc(myLnAddress)}</span></div>
+        ⚡ Incassi automatici su <span class="mono" translate="no">${esc(myLnAddress)}</span></div>
       <div style="margin-top:4px;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
         Ogni vendita conclusa arriva da sola qui.</div>
       <button class="btn ghost" style="margin-top:8px" onclick="lnAddrModifica=true;renderLnAddress()">↻ Cambia indirizzo</button>
@@ -60806,7 +60814,7 @@ function renderLnAddressP2P(){
   if (myLnAddressP2P && !lnAddrP2pModifica) {
     box.innerHTML = `
       <div style="margin-top:16px;font-size:13px;font-weight:800;color:var(--trust)">
-        ⚡ Scambi P2P su <span class="mono">${esc(myLnAddressP2P)}</span></div>
+        ⚡ Scambi P2P su <span class="mono" translate="no">${esc(myLnAddressP2P)}</span></div>
       <button class="btn ghost" style="margin-top:8px" onclick="lnAddrP2pModifica=true;renderLnAddressP2P()">↻ Cambia</button>
       <button class="btn danger-ghost" onclick="rimuoviLnAddressP2P(this)">🗑 Rimuovi</button>`;
     return;
@@ -60874,7 +60882,7 @@ function renderNodoPubblico(){
       Collega il tuo nodo Lightning direttamente al nostro: paghi su Barattolo senza passare da altri nodi.</div>
     <div class="qr" id="nodoPubblicoQr" style="margin:14px auto 6px;max-width:220px"></div>
     <div style="display:flex;align-items:flex-start;gap:8px;margin-top:6px">
-      <div class="mono" style="flex:1;min-width:0;word-break:break-all;font-size:12px">${esc(uri)}</div>
+      <div class="mono" translate="no" style="flex:1;min-width:0;word-break:break-all;font-size:12px">${esc(uri)}</div>
       ${bottoneCopiaPiccolo(uri, 'Copia l\'indirizzo del nodo', 'icona')}
     </div>
     <ol style="margin:12px 0 0;padding-left:20px;font-size:13px;font-weight:600;line-height:1.55">
@@ -62714,7 +62722,7 @@ function renderInviti(){
     <div style="margin-top:6px;${nota}">Si fa una volta sola, e ${giorni === 1
       ? 'ti resta 1 giorno' : `ti restano ${giorni} giorni`} per farlo.</div>` : '';
   box.innerHTML = `
-    <div class="grado-xp" style="margin-top:4px">Il tuo codice: <b class="mono">${esc(inv.codice)}</b></div>
+    <div class="grado-xp" style="margin-top:4px">Il tuo codice: <b class="mono" translate="no">${esc(inv.codice)}</b></div>
     <div style="margin-top:6px;${nota}">${contoInviti(inv)}</div>
     ${listaInvitati(inv)}
     <button class="btn orange" onclick="condividiInvito()">🔗 Condividi il tuo invito</button>
@@ -66585,7 +66593,7 @@ async function renderCodici(){
        nessuna prova poteva prenderlo. */
     return `<div style="display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px dashed var(--line)">
       <div style="flex:1;min-width:0;font-size:12.5px;font-weight:700;line-height:1.4;color:${c.attivo && !morto ? 'var(--ink)' : 'var(--muted)'}">
-        ${c.attivo ? '' : '⏸ '}<b class="mono">${esc(c.codice)}</b> · ${cifraCodice(c.tipo, c.percento, c.valore_sats, c.valore_eur, c.valore_valuta)}
+        ${c.attivo ? '' : '⏸ '}<b class="mono" translate="no">${esc(c.codice)}</b> · ${cifraCodice(c.tipo, c.percento, c.valore_sats, c.valore_eur, c.valore_valuta)}
         · ${c.usi_max ? `${fmt(c.usi)}/${fmt(c.usi_max)} usi` : `${fmt(c.usi)} usi`}
         · ${c.scadenza ? 'scade il ' + new Date(c.scadenza*1000).toLocaleDateString('it-IT') : 'senza scadenza'}
         · ${c.cumulabile === false ? 'non si somma' : 'si somma'}
@@ -66767,7 +66775,7 @@ function bloccoCondividiCodice(){
   return `<div id="codiciCondividi" style="margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:14px">
     <div class="section-label" style="margin-top:0">📣 Invita i tuoi clienti</div>
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:6px 0 4px">
-      Il codice <b class="mono" style="color:var(--ink)">${esc(cc.codice)}</b>
+      Il codice <b class="mono" translate="no" style="color:var(--ink)">${esc(cc.codice)}</b>
       lo mandiamo noi, da Barattolo, a chi ha già comprato da te: ognuno lo
       riceve dove ha scelto (bot Telegram, DM Nostr o avviso in app). Non
       vedi i loro contatti, e chi ha detto «basta offerte» qui non compare.
@@ -67165,14 +67173,14 @@ async function renderPuntoPacchi(){
     const da = !(gg >= 1) ? 'spedito oggi'
       : gg === 1 ? 'spedito 1 giorno fa' : `spedito ${gg} giorni fa`;
     const trk = x.tracking
-      ? `<div class="hint" style="margin-top:2px">${esc(x.corriere||'Corriere')} · <b class="mono" style="user-select:all">${esc(x.tracking)}</b></div>` : '';
+      ? `<div class="hint" style="margin-top:2px">${esc(x.corriere||'Corriere')} · <b class="mono" translate="no" style="user-select:all">${esc(x.tracking)}</b></div>` : '';
     const dove = punti.length > 1
       ? `<div class="hint" style="margin-top:2px">🏪 ${esc(x.punto_nome)}</div>` : '';
     /* IL CODICE SI VEDE SOLO DOPO, ed e' il gesto del banco: chi
        ritira lo dice e tu lo confronti. Prima non esiste proprio —
        lo conia il server in quell'istante. */
     const fatto = x.punto_preso_il
-      ? `<div class="hint" style="margin-top:6px">✓ Segnato ricevuto. Chi viene a ritirare deve dirti questo codice: <b class="mono" style="user-select:all;font-size:16px">${esc(x.codice||'')}</b></div>`
+      ? `<div class="hint" style="margin-top:6px">✓ Segnato ricevuto. Chi viene a ritirare deve dirti questo codice: <b class="mono" translate="no" style="user-select:all;font-size:16px">${esc(x.codice||'')}</b></div>`
       : `<button class="btn orange" style="margin-top:8px;width:auto" onclick="segnaPaccoRicevuto(this, ${x.id})">📥 L'ho ricevuto</button>`;
     return `<div style="border-top:1px solid var(--line);padding:10px 0">
       <div style="font-weight:800">Ordine #${x.id} <span style="font-weight:600;color:var(--muted);font-size:12.5px">— ${da}</span></div>
@@ -67350,7 +67358,7 @@ async function renderConnettori(){
               riquadro venditore, dove un token lungo allargava
               addirittura la pagina. */''}
         <div style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:12.5px;font-weight:700;line-height:1.4;color:${colore}">
-          ${esc(c.nome_fonte)} · <b class="mono">${esc(c.url_negozio)}</b><br>
+          ${esc(c.nome_fonte)} · <b class="mono" translate="no">${esc(c.url_negozio)}</b><br>
           <span style="font-weight:600;color:var(--muted)">${fmt(c.annunci)} ${c.annunci === 1 ? 'annuncio' : 'annunci'} in vetrina · ${esc(stato)}</span>
         </div>
         ${pausa || rotto || daDire ? '' : `<button style="${az}" title="Aggiorna ora" onclick="sincronizzaConnettore(${c.id})">🔄</button>`}
@@ -68016,7 +68024,7 @@ function pluginWooHTML(c){
       <li>Tocca «Prova il collegamento».</li>
     </ol>
     <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
-      <code class="mono" style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--bg)">${esc(p.chiave || '')}</code>
+      <code class="mono" translate="no" style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--bg)">${esc(p.chiave || '')}</code>
       ${bottoneCopiaPiccolo(p.chiave || '', 'Copia la chiave', 'icona')}
     </div>
     <div style="font-size:12px;font-weight:700;margin-top:6px;line-height:1.4">${ok}</div>
@@ -71594,7 +71602,7 @@ function trackbotPossibile(o, s){
 function codiceTracking(o, s){
   return trackbotPossibile(o, s)
     ? `<b class="trackbot mono" role="button" onclick="attivaNotifichePacco()">${esc(o.tracking)}</b>`
-    : `<b class="mono">${esc(o.tracking)}</b>`;
+    : `<b class="mono" translate="no">${esc(o.tracking)}</b>`;
 }
 
 /* IL 📋 DEL TRACCIAMENTO (6 ott 2026, feedback dei venditori): chi
@@ -76941,7 +76949,7 @@ function estrContatto(c){
     return `<a href="${esc(c.link)}" target="_blank" rel="noopener">@${esc(c.username)}</a>`;
   /* un account Nostr (estrazioni «tutti», 30 nov 2026): la sua npub */
   if (c.npub)
-    return `<b>${esc(c.nome || 'senza nome')}</b> su Nostr: <a href="${esc(c.link)}" target="_blank" rel="noopener" class="mono">${esc(c.npub.slice(0, 16))}…</a>`;
+    return `<b>${esc(c.nome || 'senza nome')}</b> su Nostr: <a href="${esc(c.link)}" target="_blank" rel="noopener" class="mono" translate="no">${esc(c.npub.slice(0, 16))}…</a>`;
   return `<b>${esc(c.nome || 'senza nome')}</b> (non ha uno username Telegram: se non riuscite a trovarvi, scrivete all'assistenza)`;
 }
 function htmlEstrazione(e, id){
@@ -76950,7 +76958,7 @@ function htmlEstrazione(e, id){
   const regole = e.regolamento
     ? `<div style="margin-top:6px"><b>Regolamento:</b> ${esc(e.regolamento)}</div>` : '';
   const mio = e.mio
-    ? `<div style="margin-top:8px">✅ <b>Sei dentro:</b> numero <b>${e.mio.numero}</b> · biglietto <span class="mono">${esc(e.mio.biglietto)}</span></div>` : '';
+    ? `<div style="margin-top:8px">✅ <b>Sei dentro:</b> numero <b>${e.mio.numero}</b> · biglietto <span class="mono" translate="no">${esc(e.mio.biglietto)}</span></div>` : '';
   /* LA LISTA PUBBLICA (27 nov 2026): righe «numero:biglietto», mai chi.
      Visibile dal primo biglietto; la riga di chi guarda in grassetto,
      cosi' si vede al suo posto. Il conto intero a estrazione fatta. */
@@ -76961,9 +76969,9 @@ function htmlEstrazione(e, id){
   });
   const lista = righe.length ? `<div class="mono" style="margin-top:6px;max-height:160px;overflow:auto">${righe.join('<br>')}</div>` : '';
   const impronta = e.impronta
-    ? `<div style="margin-top:6px">La lista si è fermata alla chiusura, prima del blocco, con questa impronta (sha256 delle righe «numero:biglietto», una per riga), mandata in chat a ogni partecipante: <span class="mono">${esc(e.impronta)}</span></div>` : '';
+    ? `<div style="margin-top:6px">La lista si è fermata alla chiusura, prima del blocco, con questa impronta (sha256 delle righe «numero:biglietto», una per riga), mandata in chat a ogni partecipante: <span class="mono" translate="no">${esc(e.impronta)}</span></div>` : '';
   const conto = e.stato === 'estratta' && e.blocco_hash
-    ? `<div style="margin-top:6px">Hash del blocco ${e.blocco_altezza}: <span class="mono">${esc(e.blocco_hash)}</span><br>Letto come numero e diviso per <b>${n}</b> dà resto <b>${e.resto}</b>; più uno fa <b>${e.vincitore_numero}</b>${e.vincitore_biglietto ? `, biglietto <span class="mono">${esc(e.vincitore_biglietto)}</span>` : ''}.</div>
+    ? `<div style="margin-top:6px">Hash del blocco ${e.blocco_altezza}: <span class="mono" translate="no">${esc(e.blocco_hash)}</span><br>Letto come numero e diviso per <b>${n}</b> dà resto <b>${e.resto}</b>; più uno fa <b>${e.vincitore_numero}</b>${e.vincitore_biglietto ? `, biglietto <span class="mono" translate="no">${esc(e.vincitore_biglietto)}</span>` : ''}.</div>
        <div style="margin-top:6px">Per rifarlo da te, in Python: <span class="mono">int("hash", 16) % ${n} + 1</span></div>` : '';
   const prova = righe.length ? `<details${e.stato === 'aperta' ? '' : ' open'}><summary>${e.stato === 'aperta' ? 'La lista dei biglietti, aggiornata a ogni ingresso' : 'Come si controlla'}</summary>
       ${e.stato === 'aperta' ? '<div style="margin-top:6px">Ogni biglietto prende il numero dopo l\'ultimo e resta lì: alla chiusura il numero vincente sarà l\'hash del blocco letto come numero, diviso per i partecipanti, più uno.</div>' : ''}
@@ -76991,7 +76999,7 @@ function htmlEstrazione(e, id){
       ? `<div style="margin-top:8px;font-size:13px">${e.modo === 'link'
             ? 'Il link di questa estrazione: chi lo apre e preme «Partecipo» riceve un numero.'
             : 'Il tuo link d\'invito: chi si è già iscritto con questo ha il numero da solo, e chi si iscrive adesso lo riceve con l\'iscrizione. Non c\'è un tasto «Partecipo»: condividi il link dove sono le persone che vuoi far partecipare.'}</div>
-         <div class="mono" style="font-size:12px;margin-top:4px">${esc(e.link || '')}</div>
+         <div class="mono" translate="no" style="font-size:12px;margin-top:4px">${esc(e.link || '')}</div>
          <button class="btn orange" onclick="condividiEstrazione()">📤 Condividi il link</button>
          ${n === 0 ? `<button class="btn ghost" onclick="annullaEstrazione(${e.id}, ${id})">Annulla l'estrazione</button>` : ''}` : '';
     /* A N PARTECIPANTI (3 dic 2026): il numero al posto della data, o
@@ -80027,7 +80035,7 @@ function boxCrediti(crediti){
           </div>
           <div class="sub" style="margin-top:4px">appeso su <b>${esc(c.cassaforte)}</b>, pagato da <b>${esc(c.pagato_da)}</b> · deciso da ${esc(String(c.deciso_da))} il ${c.deciso_il?new Date(c.deciso_il*1000).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'—'}</div>
           <div class="sub" style="margin-top:2px">${esc(c.motivo||'')}${c.nota?` · <b>${esc(c.nota)}</b>`:''}</div>
-          <div class="mono" style="margin-top:6px;font-size:11px;color:var(--muted);word-break:break-all">${esc(c.hash)}</div>
+          <div class="mono" translate="no" style="margin-top:6px;font-size:11px;color:var(--muted);word-break:break-all">${esc(c.hash)}</div>
           ${c.stato==='aperto' || c.stato==='doppio' ? `<textarea id="credNota${c.id}" style="min-height:38px;margin-top:10px" placeholder="Recuperato? Scrivi chi, quando e come: fra un mese lo chiederà qualcuno"></textarea><div style="margin-top:6px"><span class="badge" onclick="chiudiCredito(${c.id})" style="cursor:pointer;background:var(--chip-bg);color:var(--ink)">✍️ Chiudi con questa nota</span></div>` : ''}
         </div>`; }).join('')}</div>`, {aperto: vivi > 0, urgente: vivi > 0});
 }
@@ -93676,11 +93684,11 @@ function onchainSchedaTecnico(parole, k, miaXpub, verifiche){
         ha <b>firma al posto tuo</b>: non mandarle a nessuno, nemmeno a
         noi.</div>
       ${onchainParoleViste
-        ? `<div class="mono" style="word-break:break-word;line-height:1.7">${esc(parole)}</div>
+        ? `<div class="mono" translate="no" style="word-break:break-word;line-height:1.7">${esc(parole)}</div>
            <button class="btn ghost" onclick="onchainParoleViste=false;renderOnchain()">🙈 Nascondi</button>`
         : `<button class="btn ghost" onclick="onchainParoleViste=true;renderOnchain()">👁 Mostra le dodici parole</button>`}
       <div class="hint" style="margin-top:8px">Il conto è il
-        <b>BIP-48</b> multisig, strada <span class="mono">${esc(onchainSrv.strada || '')}</span>:
+        <b>BIP-48</b> multisig, strada <span class="mono" translate="no">${esc(onchainSrv.strada || '')}</span>:
         ogni ordine prende la chiave <span class="mono">/0/n</span>, mai
         usata prima. La metà pubblica che ha il server finisce in
         <span class="mono">…${esc(onchainCoda(miaXpub))}</span>.</div>
@@ -93732,9 +93740,9 @@ function onchainSchedaTecnico(parole, k, miaXpub, verifiche){
              le può firmare chiunque.</div>`
         : ''}
       <div style="margin-top:8px"><b>Indirizzo</b> (${esc(onchainRete().nome)})</div>
-      <div class="mono" style="word-break:break-all">${esc(k.indirizzo)}</div>
+      <div class="mono" translate="no" style="word-break:break-all">${esc(k.indirizzo)}</div>
       <div style="margin-top:8px"><b>Descrittore</b></div>
-      <div class="mono" style="word-break:break-all;font-size:11px">${esc(k.descrittore)}</div>
+      <div class="mono" translate="no" style="word-break:break-all;font-size:11px">${esc(k.descrittore)}</div>
     </details>
 
     ${onchainBloccoIndirizzi(miaXpub, verifiche || [])}`;
@@ -93782,7 +93790,7 @@ function onchainBloccoAccendi(miaXpub){
         poter calcolare l'indirizzo di ogni ordine anche quando il tuo
         telefono è spento. Per questo gli dai la <b>metà pubblica</b> di
         un conto che serve solo qui
-        (<span class="mono">${esc(srv.strada || '')}</span>): non è il tuo
+        (<span class="mono" translate="no">${esc(srv.strada || '')}</span>): non è il tuo
         wallet, e con lei <b>non si spende niente</b>. Ogni ordine
         prenderà da lì una chiave sua, mai usata prima.</div>
       ${stato}
@@ -94029,7 +94037,7 @@ function renderIncassoOnchainProfilo(){
   box.innerHTML = `<div class="payout"><h4>Dove ricevi i bitcoin</h4>` + (myOnchainIncasso
     ? `<div class="hint" style="color:var(--ok);margin-top:10px"><b>✅ Ricevi nel tuo wallet</b>
          (${myOnchainIncasso === 'xpub' ? 'la chiave del conto: un indirizzo nuovo a ogni vendita' : 'un tuo indirizzo'}${myOnchainIncassoVista
-           ? `, <span class="mono">${esc(myOnchainIncassoVista)}</span>` : ''}).
+           ? `, <span class="mono" translate="no">${esc(myOnchainIncassoVista)}</span>` : ''}).
          Per cambiarlo, incolla qui sotto.
          <button type="button" class="btn link" onclick="onchainIncassoTogli(this)">Togli</button></div>`
     : `<div class="hint" style="margin-top:10px"><b>Non hai ancora scelto dove ricevere on-chain.</b>
@@ -94138,7 +94146,7 @@ async function renderWalletBarattolo(){
     <div class="payout"><h4>Le 12 parole</h4>
     <div class="hint">${walletParoleACosaServono()}</div>
     ${walletParoleViste && parole
-      ? `<ol class="swap-parole">${parole.split(' ').map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+      ? `<ol class="swap-parole" translate="no">${parole.split(' ').map(p => `<li>${esc(p)}</li>`).join('')}</ol>
          <button class="btn ghost" onclick="walletParoleViste=false;renderWalletBarattolo()">🙈 Nascondi</button>`
       : `<button class="btn ghost" onclick="walletMostraParole(this)">👁 Mostra le 12 parole</button>`}
     <button class="btn ghost" onclick="onchainGuarda(this, 'walletBackup')">🔍 Controlla il backup</button>
@@ -94196,15 +94204,15 @@ function walletUnicoBlocco(c){
   if (c.stato === 'diverso') return `<div class="payout wallet-unico"><h4>Hai due wallet</h4>
     <div class="hint">Su questo dispositivo c'è un wallet diverso da quello
       principale del tuo account (il principale finisce in
-      <span class="mono">${esc(c.principale)}</span>, questo in
-      <span class="mono">${esc(c.mia)}</span>). Per averne uno solo,
+      <span class="mono" translate="no">${esc(c.principale)}</span>, questo in
+      <span class="mono" translate="no">${esc(c.mia)}</span>). Per averne uno solo,
       incolla qui le 12 parole del principale: ${dove}. Le parole di
       questo dispositivo restano conservate qui per i cambi già fatti.</div>
     ${campo}
     <button class="btn link" onclick="walletRendiPrincipale(this)">Rendi principale questo</button></div>`;
   return `<div class="payout wallet-unico"><h4>Il tuo wallet è su un altro dispositivo</h4>
     <div class="hint">Il wallet on-chain del tuo account è nato su un
-      altro dispositivo (finisce in <span class="mono">${esc(c.principale)}</span>).
+      altro dispositivo (finisce in <span class="mono" translate="no">${esc(c.principale)}</span>).
       Per usarlo anche qui incolla le sue 12 parole: ${doveAltrove}</div>
     ${campo}
     <button class="btn link" onclick="walletNuovoPrincipale(this)">Ho perso quelle parole: fai nascere un wallet nuovo</button></div>`;
@@ -94561,7 +94569,7 @@ function renderBackupObbligo(){
       possono restare chiusi per sempre.</div>
     <div class="hint" style="margin-top:8px"><b>Scrivile su carta, in ordine</b>, e tienile
       lontano dal telefono. Non le chiediamo mai: restano qui.</div>
-    <ol class="swap-parole">${b.parole.split(' ').map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+    <ol class="swap-parole" translate="no">${b.parole.split(' ').map(p => `<li>${esc(p)}</li>`).join('')}</ol>
     <button class="btn orange" onclick="backupObbligoScritte()">Le ho scritte</button>
     ${b.puo ? '<button class="btn ghost" onclick="backupObbligoSalva(this)">Salva il backup (cloud o relay)</button>' : ''}
     <button class="btn link" onclick="backupObbligoNo()">Non adesso</button>`;
@@ -94756,8 +94764,8 @@ function onchainRigaIndirizzo(r, v){
          telefono, o un seme di prima). Da qui non potresti
          firmare.</div>`;
   return `<div style="margin-top:10px">${testa}${nota}
-    <div class="mono" style="word-break:break-all">${esc(r.indirizzo)}</div>
-    <div class="mono" style="word-break:break-all;font-size:11px">${esc(r.descrittore)}</div>
+    <div class="mono" translate="no" style="word-break:break-all">${esc(r.indirizzo)}</div>
+    <div class="mono" translate="no" style="word-break:break-all;font-size:11px">${esc(r.descrittore)}</div>
     ${r.cartone ? '<div class="hint" style="color:var(--danger)">Terza chiave <b>di cartone</b>: una chiave di prova pubblica, chiunque ha la privata — non mandarci niente.</div>' : ''}
   </div>`;
 }
@@ -98420,7 +98428,7 @@ function riquadroCauzioneOcP2P(o){
     h += '<div class="hint">' + (m.mandata ? '✅ Metà mandata: ' : '⚠️ <b>Metà da mandare a mano:</b> ')
       + fmt(m.sats) + ' sats a <b>' + esc(m.nome || '') + '</b> (' + Number(m.a) + ')'
       + (m.mandata ? '.' : m.ln_address
-          ? ', indirizzo Lightning <span class="mono" style="word-break:break-all">' + esc(m.ln_address) + '</span>.'
+          ? ', indirizzo Lightning <span class="mono" translate="no" style="word-break:break-all">' + esc(m.ln_address) + '</span>.'
           : ': non ha un indirizzo Lightning nel Profilo, chiedigli una fattura.') + '</div>'
       + (m.mandata ? '' : '<div class="contanti-gesti"><button type="button" class="btn orange" onclick="metaMandataOcP2P('
           + Number(o.id) + ')">✅ Metà mandata</button></div>');
@@ -100100,7 +100108,7 @@ function riquadroUsdtOcP2P(o){
     + rigaCifraUsdtP2P(o.euro)
     + '<div id="p2pOcUsdtQr" class="qr" data-qr="' + esc(qrUsdtP2P(r, o.recapito, o.euro)) + '"></div>'
     + '<div class="hint">⚠️ Solo sulla rete ' + esc(r.nome) + ': con un\'altra rete gli USDT si perdono. '
-    + 'Contratto del vero USDT: <span class="mono">' + esc(r.contratto) + '</span></div></div>';
+    + 'Contratto del vero USDT: <span class="mono" translate="no">' + esc(r.contratto) + '</span></div></div>';
 }
 /* l'id della transazione, a chi c'e' (le parti e il moderatore) */
 function txidUsdtOcP2P(o){
@@ -100108,7 +100116,7 @@ function txidUsdtOcP2P(o){
   const t = o.usdt && o.usdt.txid;
   if (!r || !t) return '';
   return '<div class="trust-note"><span>🧾</span><span>USDT inviati su ' + esc(r.nome) + ', id: <a href="'
-    + esc(esploraUsdtP2P(r, 'tx', t)) + '" target="_blank" rel="noopener" class="mono">' + esc(t.slice(0, 18))
+    + esc(esploraUsdtP2P(r, 'tx', t)) + '" target="_blank" rel="noopener" class="mono" translate="no">' + esc(t.slice(0, 18))
     + '…</a></span></div>';
 }
 /* al moderatore anche l'indirizzo di chi riceveva, sull'explorer */
@@ -100308,7 +100316,7 @@ function riquadroCoinOcP2P(o){
     + '<div id="p2pOcUsdtQr" class="qr" data-qr="' + esc(qrCoinP2P(r, o.recapito, (Number(o.euro) || 0).toFixed(6), o.memo)) + '"></div>'
     + (typeof notaQrMemoP2P === 'function' ? notaQrMemoP2P(r, o.memo) : '')
     + '<div class="hint">⚠️ Solo sulla rete ' + esc(r.nome) + ': con un\'altra rete i fondi si perdono.'
-    + (r.token ? ' Contratto del vero ' + esc(vc.segno) + ': <span class="mono">' + esc(r.token) + '</span>' : '')
+    + (r.token ? ' Contratto del vero ' + esc(vc.segno) + ': <span class="mono" translate="no">' + esc(r.token) + '</span>' : '')
     + ' Conserva l\'id della transazione: in una disputa lo chiede il moderatore.</div></div>';
 }
 
@@ -100962,7 +100970,7 @@ function schedaOnchainP2P(o){
     : rCoinR && ricevo && o.stato === 'depositato' ? riquadroCoinOcP2P(o)
     : rCoinR && o.recapito && (ricevo || deposito)
       ? '<div class="p2p-box">🪙 Indirizzo per ' + esc(soldiValutaP2P(coinP2P(o).cod)) + ' (' + esc(rCoinR.nome)
-        + '): <b class="mono" style="word-break:break-all">' + esc(o.recapito) + '</b>'
+        + '): <b class="mono" translate="no" style="word-break:break-all">' + esc(o.recapito) + '</b>'
         /* ...col memo o il tag accanto (cura della revisione, 7 dic 2026
            notte): nella disputa il moderatore e chi riceve lo vedono */
         + (typeof nomeMemoP2P === 'function' && nomeMemoP2P(rCoinR) && typeof riquadroMemoP2P === 'function'
@@ -101014,7 +101022,7 @@ function schedaOnchainP2P(o){
      stanno nel foglio del deposito, il resto lo dicono i passi.
      L'indirizzo e l'explorer restano al MODERATORE, che deve giudicare. */
   const indirizzoBox = mod && ind.indirizzo
-    ? '<div class="p2p-box"><b>Indirizzo 2-di-3</b><div class="mono" style="word-break:break-all">' + esc(ind.indirizzo) + '</div>'
+    ? '<div class="p2p-box"><b>Indirizzo 2-di-3</b><div class="mono" translate="no" style="word-break:break-all">' + esc(ind.indirizzo) + '</div>'
       + '<div class="hint">Visti in rete: ' + fmt(o.visti_sats || 0) + ' sats, confermati ' + fmt(o.ricevuti_sats || 0)
       + ' · <a href="' + esc(espl) + '/address/' + esc(ind.indirizzo) + '" target="_blank" rel="noopener">explorer</a></div>'
       + '</div>' : '';
@@ -102190,7 +102198,7 @@ function rigaPresaOcP2P(o){
     return testa + '<div class="hint" role="status">' + esc(frasestatoSwap(rec)) + '</div>'
       + (fase === 'creato' && rec.lockupAddress
         ? '<div class="qr" id="p2pPresaOcQr"></div>'
-          + '<div class="mono" style="word-break:break-all">' + esc(rec.lockupAddress) + '</div>'
+          + '<div class="mono" translate="no" style="word-break:break-all">' + esc(rec.lockupAddress) + '</div>'
           + (typeof rigaCifraBtc === 'function' ? rigaCifraBtc(rec.mandi || rec.onchainAmount) : '')
           + '<div class="row"><a class="btn orange" href="' + esc(link) + '">₿ Apri nel wallet</a>'
           + '<button type="button" class="btn ghost" onclick="copiaOnchainP2P(' + esc(JSON.stringify(rec.lockupAddress)) + ')">📋 Copia l\'indirizzo</button></div>'
@@ -102849,13 +102857,13 @@ function onchainComeEFatto(o, v){
   return `<details style="margin-top:10px">
     <summary>🔍 Com'è fatto questo 2-di-3</summary>
     <div class="hint" style="margin-top:8px">L'indirizzo
-      <span class="mono" style="word-break:break-all">${esc(ind.indirizzo || '')}</span>
+      <span class="mono" translate="no" style="word-break:break-all">${esc(ind.indirizzo || '')}</span>
       è chiuso da tre chiavi pubbliche, e ne servono <b>due</b>:</div>
     ${chi('compratore', '🧍 Chi compra')}
     ${chi('venditore', '🏪 Chi vende')}
     ${chi('barattolo', '🫙 Barattolo')}
     <div style="margin-top:8px"><b>Descrittore</b></div>
-    <div class="mono" style="word-break:break-all;font-size:11px">${esc(ind.descrittore || '')}</div>
+    <div class="mono" translate="no" style="word-break:break-all;font-size:11px">${esc(ind.descrittore || '')}</div>
     <button class="btn ghost" onclick="copiaLink(${esc(JSON.stringify(ind.descrittore || ''))}, 'Descrittore copiato')">📋 Copia il descrittore</button>
     <div class="hint" style="margin-top:8px;line-height:1.7">
       ${v.uguale ? '✅ <b>Il tuo telefono l\'ha già rifatto</b> da queste tre chiavi: torna lo stesso indirizzo.<br>' : ''}
@@ -102954,7 +102962,7 @@ function onchainRigaChiave(chi, chiave, nota){
   return `
     <div style="margin-top:10px">
       <div><b>${chi}</b></div>
-      <div class="mono" style="word-break:break-all;font-size:11px">${esc(chiave)}</div>
+      <div class="mono" translate="no" style="word-break:break-all;font-size:11px">${esc(chiave)}</div>
       <div class="hint">${nota}</div>
     </div>`;
 }
@@ -102999,7 +103007,7 @@ async function onchainGuarda(btn, dove){
       strada = c.strada || '';
     } catch(e){ quante = 0; }
     righe.push(quante
-      ? `☁️ Nel cloud di Telegram (il CloudStorage della Mini App, cifrato con MTProto) ci sono <b>${quante} parole</b> e la strada del conto (<span class="mono">${esc(strada)}</span>).`
+      ? `☁️ Nel cloud di Telegram (il CloudStorage della Mini App, cifrato con MTProto) ci sono <b>${quante} parole</b> e la strada del conto (<span class="mono" translate="no">${esc(strada)}</span>).`
       : '☁️ Nel cloud c\'è qualcosa, ma non è nella forma che aspetto.');
   }
   righe.push(suiRelay
@@ -110532,7 +110540,7 @@ function renderGuidaWallet(){
   if (myLnAddress) {
     box.innerHTML = `
       <b>Incolla il tuo indirizzo</b>
-      <div class="pw-riga" style="color:var(--trust);font-weight:800">✅ Fatto: <span class="mono">${esc(myLnAddress)}</span></div>`;
+      <div class="pw-riga" style="color:var(--trust);font-weight:800">✅ Fatto: <span class="mono" translate="no">${esc(myLnAddress)}</span></div>`;
     return;
   }
   box.innerHTML = `
@@ -142259,7 +142267,7 @@ function guidaUsdtModP2P(d){
   const righe = (reti.length ? reti : P2P_RETI_USDT).map(r =>
     '<li><b>' + esc(r.nome) + '</b> (' + esc(r.standard) + '): explorer <b>'
     + esc(P2P_EXPLORER_USDT[r.rete] || '') + '</b>, contratto dell\'USDT vero '
-    + '<span class="mono">' + esc(r.contratto) + '</span></li>');
+    + '<span class="mono" translate="no">' + esc(r.contratto) + '</span></li>');
   return '<div class="trust-note"><span>💵</span><span><b>Disputa in USDT: la prova è sulla rete.</b> '
     + 'Gli USDT non passano dal nodo. Nella chat cerca l\'id della transazione e l\'indirizzo '
     + 'che chi vende ha dato (se non li vedi, chiedili), apri l\'id sull\'explorer della rete e '
@@ -154488,7 +154496,7 @@ function renderWallet(){
   ].filter(Boolean).map(r => '<div style="margin-top:6px;font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.4">' + r + '</div>').join('');
   el('nwcStato').innerHTML = w ? `
     <div style="margin-top:24px;font-size:13px;font-weight:800;color:var(--trust)">
-      ⚡ Wallet collegato <span class="mono">${esc((w.pubkey||'').slice(0,8))}…</span>
+      ⚡ Wallet collegato <span class="mono" translate="no">${esc((w.pubkey||'').slice(0,8))}…</span>
       · solo su questo dispositivo</div>${righe}
     ${rigaBloccoAuto()}
     <button class="btn ghost" style="margin-top:8px" onclick="scollegaWallet()">Scollega il wallet</button>` : '';

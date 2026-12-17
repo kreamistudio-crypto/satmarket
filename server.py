@@ -8052,7 +8052,15 @@ def _carica_en_server(lingua: str = "en"):
             forme.setdefault(secchio, []).append((rx, v, pezzo, corta))
     for lista in forme.values():
         lista.sort(key=lambda f: -len(f[2]))
-    d.update(mtime=mt, secche=secche, forme=forme)
+    # LE RESE CHE SONO ANCHE CHIAVI (17 dic 2026, cantiere parole): «Sale»
+    # e' la resa di «Vendita» ed e' anche una chiave («Sale» → «Salt»);
+    # lo spagnolo «prima» (di «premio») e' la chiave «prima» → «antes». Un
+    # messaggio gia' tradotto che ripassa dal traduttore (il bot che
+    # modifica un suo messaggio rimettendoci dentro il testo di prima)
+    # ne usciva storto: `traduci_messaggio_en(…, gia_tradotto=True)` le
+    # lascia come sono
+    gia = {v for v in secche.values() if v in secche and secche[v] != v}
+    d.update(mtime=mt, secche=secche, forme=forme, gia=gia)
     return d
 
 
@@ -8127,18 +8135,26 @@ def traduci_pezzo_en(testo: str, lingua: str = "en"):
     return resa
 
 
-def traduci_messaggio_en(testo: str, lingua: str = "en") -> str:
+def traduci_messaggio_en(testo: str, lingua: str = "en",
+                         gia_tradotto: bool = False) -> str:
     """Un messaggio intero (HTML di Telegram, piu' righe): si traduce
     pezzo per pezzo fra un tag e l'altro e riga per riga — i pezzi che la
     pagina vedrebbe come nodi di testo, gli stessi che il lettore del
     server (`lingua/attrezzi/frasi_server.py`) raccoglie. Gli spazi ai
     bordi di ogni pezzo restano dove sono; quel che non si sa resta
-    italiano."""
+    italiano.
+    `gia_tradotto` (17 dic 2026): il testo puo' portare righe gia' nella
+    lingua di chi legge, e una riga che e' una resa del dizionario
+    («Sale», «prima») resta com'e' invece di ritradursi."""
     if not testo or not isinstance(testo, str):
         return testo
     out = []
+    gia = _carica_en_server(lingua).get("gia", set()) if gia_tradotto else set()
     for pezzo in re.split(r"(<[^>]*>|\n)", testo):
         if not pezzo or pezzo == "\n" or pezzo.startswith("<") or not re.search(r"[A-Za-zÀ-ÿ]", pezzo):
+            out.append(pezzo)
+            continue
+        if gia and re.sub(r"\s+", " ", html.unescape(pezzo)).strip() in gia:
             out.append(pezzo)
             continue
         resa = traduci_pezzo_en(html.unescape(pezzo), lingua)
@@ -8199,8 +8215,10 @@ def _bot_api_in_lingua(metodo: str, dati: dict) -> dict:
     """I messaggi che il bot scrive a UNA persona (chat privata = id
     positivo) nella sua lingua: testo, didascalia ed etichette dei tasti.
     Gruppi e canali (id negativi, @nome) restano come sono. Un testo
-    gia' tradotto da `notifica` che passasse di qui non cambia: le frasi
-    inglesi non sono chiavi del dizionario."""
+    gia' tradotto che ripassa di qui (il bot che modifica un suo
+    messaggio rimettendoci il testo vecchio, gia' tradotto) non cambia:
+    le frasi tradotte non sono chiavi del dizionario, e le poche rese
+    che lo sono («Sale», «prima») le salta `gia_tradotto`."""
     if metodo not in (
             "sendMessage", "editMessageText", "sendPhoto", "sendDocument",
             "editMessageCaption", "sendVideo", "sendAnimation"):
@@ -8214,11 +8232,13 @@ def _bot_api_in_lingua(metodo: str, dati: dict) -> dict:
     dati = dict(dati)
     for campo in ("text", "caption"):
         if isinstance(dati.get(campo), str):
-            dati[campo] = traduci_messaggio_en(dati[campo], lingua)
+            dati[campo] = traduci_messaggio_en(dati[campo], lingua, gia_tradotto=True)
     tast = dati.get("reply_markup")
     if isinstance(tast, dict) and isinstance(tast.get("inline_keyboard"), list):
+        gia = _carica_en_server(lingua).get("gia", set())
         dati["reply_markup"] = dict(tast, inline_keyboard=[
-            [dict(b, text=traduci_pezzo_en(b["text"], lingua) or b["text"])
+            [dict(b, text=b["text"] if b["text"].strip() in gia
+                  else traduci_pezzo_en(b["text"], lingua) or b["text"])
              if isinstance(b, dict) and isinstance(b.get("text"), str) else b
              for b in riga] for riga in tast["inline_keyboard"]])
     return dati
@@ -32364,13 +32384,20 @@ async def bot_api(metodo: str, dati: dict):
     post sul canale si collauda in console."""
     global _finto_msg_id
     # (16 dic 2026, inglese-bot) a una persona, nella sua lingua; il
-    # `try` largo e' per le prove che montano questa funzione da sola
-    try:
-        dati = _bot_api_in_lingua(metodo, dati)
-    except Exception:
-        pass
+    # `try` largo e' per le prove che montano questa funzione da sola.
+    # (17 dic 2026, cantiere parole) MA NON QUANDO LA RISPOSTA VA AL
+    # GRUPPO: un comando dato nel gruppo degli admin risponde nel gruppo,
+    # e i gruppi restano in italiano. La lingua si sceglieva sul
+    # `chat_id` di chi aveva scritto, prima del giro verso il gruppo, e
+    # il moderatore in inglese faceva rispondere in inglese a tutti.
     dove = _RISPOSTA_NEL_GRUPPO.get()
-    if dove and dati.get("chat_id") == dove["da"]:
+    al_gruppo = bool(dove) and dati.get("chat_id") == dove["da"]
+    if not al_gruppo:
+        try:
+            dati = _bot_api_in_lingua(metodo, dati)
+        except Exception:
+            pass
+    if al_gruppo:
         dati = dict(dati, chat_id=dove["chat"])
         if dove["stanza"] and metodo.startswith("send"):
             dati["message_thread_id"] = dove["stanza"]

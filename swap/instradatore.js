@@ -728,7 +728,7 @@ function pannelloSwapTelefono(o){
       <p class="swap-calma">${esc(t.paroleSpiega)}</p>
       <ol class="swap-regole">${t.paroleRegole.map(r => `<li>${esc(r)}</li>`).join('')}</ol>
       ${errore}
-      <ol class="swap-parole">${parole.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+      <ol class="swap-parole" translate="no">${parole.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
       <label class="swap-spunta"><input type="checkbox" id="swapSpunta_${n}"> ${esc(t.paroleSpunta)}</label>
       <button class="btn orange" type="button" data-swap="parole-fatte" data-ordine="${n}">${esc(t.paroleFatto)}</button>
     </div>`;
@@ -868,7 +868,7 @@ function bitcoinDaMandare(rec){
   const link = swapLinkBitcoin(rec);
   return `<div class="swap-fattura">
     <div class="qr swap-qr-fattura" id="swapCambioQr" aria-label="QR"></div>
-    <div class="mono swap-indirizzo-chiaro">${esc(rec.lockupAddress)}</div>
+    <div class="mono swap-indirizzo-chiaro" translate="no">${esc(rec.lockupAddress)}</div>
     ${typeof rigaCifraBtc === 'function' ? rigaCifraBtc(rec.mandi || rec.onchainAmount) : ''}
     <div class="swap-attrezzi">
       <button class="btn ghost" type="button" data-swap="cambio-copia-indirizzo" data-id="${esc(rec.id)}">${swapIcona('copia')}<span class="swap-scritta">${esc(t.copiaIndirizzo)}</span></button>
@@ -903,7 +903,7 @@ function cartaSwap(rec){
     <div class="swap-stato" role="status">${esc(frasestatoSwap(rec))}</div>
     ${fatturaCambio(rec)}
     ${bitcoinDaMandare(rec)}
-    ${rec.ricevi && rec.indirizzo ? `<div class="hint">${esc(t.ricevi(fmt(rec.ricevi)))} <span class="mono">${esc(swapCorto(rec.indirizzo, 8))}</span></div>` : ''}
+    ${rec.ricevi && rec.indirizzo ? `<div class="hint">${esc(t.ricevi(fmt(rec.ricevi)))} <span class="mono" translate="no">${esc(swapCorto(rec.indirizzo, 8))}</span></div>` : ''}
     ${swapRigaRitiro(rec)}
     <div class="swap-da">${esc(t.eseguitoDa(swapNomeFornitore(swapDiChi(rec))))}</div>
   </div>`;
@@ -2255,7 +2255,7 @@ function swapBloccoProfilo(){
   const vecchie = vecchi.map(f => {
     const c = swapCassetto(f.id), viste = !!swapParoleViste[f.id];
     const elenco = viste
-      ? `<ol class="swap-parole">${String(c.parole).split(' ').map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : '';
+      ? `<ol class="swap-parole" translate="no">${String(c.parole).split(' ').map(p => `<li>${esc(p)}</li>`).join('')}</ol>` : '';
     return `<h4>${esc(piu ? t.paroleDi(f.nome) : t.paroleTit)}</h4>
     <button class="btn ghost" type="button" data-swap="mostra-parole" data-fornitore="${esc(f.id)}">${esc(viste ? t.nascondi : t.mostra)}</button>${elenco}`;
   }).join('');
