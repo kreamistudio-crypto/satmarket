@@ -2262,6 +2262,11 @@ BRUM_MAX_SALTI = 5          # driver al massimo su una strada
 BRUM_RAGGIO_KM = 15         # distanza massima fra due capi di tratta
 BRUM_MAX_TRATTE = 20        # tratte accese per driver
 BRUM_LIVELLO_DRIVER = 3     # driver solo da questo livello (3 = Mercante pratico)
+# ₿RUM ₿RUM IN CITTA' (17 dic 2026, cantiere brum-citta): consegne di oggi
+# fra chi compra e chi vende della stessa citta', con chi e' «in giro».
+# Accesa di serie, solo moderatori finche' Andrea e Alan non la provano.
+BRUM_CITTA_ATTIVO = True
+BRUM_CITTA_SOLO_ADMIN = True
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

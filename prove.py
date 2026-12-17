@@ -28373,7 +28373,7 @@ def prove_sped_gratis():
     # la regola dello SCONTO, che vale su ogni strada — e sotto il gate
     # della strada resta la sola lettura della promessa di spedizione.)
     prova("compra: la promessa si legge sulla STRADA, non sulla cifra",
-          True, ('if scelta == "spedizione":\n'
+          True, ('if scelta == "spedizione" and not brum_c:\n'
                  '        sog_gratis, val_sg = _regola_sped_gratis(')
           in corpo_mono)
     prova("compra: il gate a cifra non torna", False,
@@ -28520,9 +28520,11 @@ def prove_sped_gratis():
     # sicurezza: il TERZO e' l'accordo nato in euro su un annuncio
     # passato ai sats. Anche li' si CONVERTE un prezzo, non si valuta
     # una promessa: senza cambio l'ordine non puo' nascere.)
-    prova("compra: i 503 sono tre (listino EUR, tariffa ancorata, "
-          "accordo in euro su un annuncio passato ai sats)",
-          3, corpo_mono.count("raise HTTPException(503"))
+    # (17 dic 2026) il QUARTO e' la corsa di ₿rum ₿rum in citta': il
+    # prezzo lo scrive chi porta in euro, e senza cambio non si legge
+    prova("compra: i 503 sono quattro (listino EUR, tariffa ancorata, "
+          "accordo in euro su un annuncio passato ai sats, corsa in città)",
+          4, corpo_mono.count("raise HTTPException(503"))
     prova("_compra_set: il 503 scatta solo sul bisogno DURO", True,
           "if serve_cambio_duro and cambio_misura <= 0:" in corpo_set
           or "if serve_cambio_duro:" in corpo_set)
@@ -30015,7 +30017,7 @@ console.log(JSON.stringify(fuori));
           mini.count("if (mancaConfermaIndirizzo(acqDati)) return;"))
     cc = pezzo_js(mini, "function corpoConsegna(){", "\n}")
     prova("la conferma viaggia con l'indirizzo, e solo `true`", True,
-          cc.index("if (v==='casa'){")
+          cc.index("if (v==='casa' || v==='brum'){")
           < cc.index("if (acqDati.indirizzoConfermato) "
                      "out.indirizzo_confermato = true;"))
     prova("la casella sta sotto l'indirizzo, aperto o riassunto", True,
@@ -32766,8 +32768,10 @@ def prove_pagina_acquisto():
     # 4. spedizione_via passa da una whitelist esplicita, nei due rami
     corpo_compra = src[src.index("async def compra("):
                        src.index("def crea_ordine_pagato(")]
-    prova("compra: whitelist ('casa', 'punto')", True,
-          '("casa", "punto")' in corpo_compra)
+    # (17 dic 2026) in compra c'e' anche 'brum', la corsa in citta';
+    # il set resta senza (una corsa, un pacco)
+    prova("compra: whitelist ('casa', 'punto', 'brum')", True,
+          '("casa", "punto", "brum")' in corpo_compra)
     corpo_set = src[src.index("async def _compra_set("):
                     src.index("RIPRESA_INVOICE_S")]
     prova("_compra_set: whitelist ('casa', 'punto')", True,
@@ -33132,7 +33136,8 @@ def prove_pagina_acquisto():
     #  ognuna sceglie il suo. La prova resta la stessa: il cassetto si
     #  disegna SOLO dentro la radio selezionata.)
     prova("il cassetto del punto vive dentro la radio della via", True,
-          "cassettoPunto : cassettoIndirizzo" in mini3
+          "const cass = s.via==='punto' ? cassettoPunto\n" in mini3
+          and ": cassettoIndirizzo;" in mini3
           and "${s.via===d.via ? cass : ''}" in mini3)
     prova("...la radio ospite e' un DIV, mai un button annidato", True,
           '<div role="radio" tabindex="0"' in mini3)
@@ -35810,7 +35815,7 @@ def prove_forma_sconto_pacco():
     # rimessa dentro quell'if lo spegnerebbe li' in silenzio
     prova("compra (mono): la regola si legge PRIMA del gate spedizione",
           True, corpo_mono.index("_regole_sconto(")
-          < corpo_mono.index('if scelta == "spedizione":'))
+          < corpo_mono.index('if scelta == "spedizione" and not brum_c:'))
     codice_righe = "\n".join(
         r for r in pezzo("_righe_ordine").splitlines()
         if not r.strip().startswith("#"))
@@ -52074,8 +52079,9 @@ def prove_fogli_di_casa():
           "«Lasci questo pacco?» del driver e «Annulli ₿rum ₿rum?» di chi vende; "
           "dal 14 dic «Liberi i pezzi messi da parte?» di chi vende, a negozio "
           "in ferie; dal 17 dic «Nascondere questo annuncio?» dell'occhio "
-          "barrato)",
-          174, solo_codice(mini).count("chiediConferma({"))
+          "barrato; e di ₿rum ₿rum in città «Togli la zona?» di chi porta "
+          "e «Lo consegni tu a mano?» di chi vende)",
+          176, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -64389,6 +64395,8 @@ LEVE_NEL_LIBRO = {
     "ORDINI_GRUPPO_ATTIVO": "Gli ordini di gruppo",
     # ₿rum ₿rum, le spedizioni a tappe (13 dic 2026, cantiere brum-brum)
     "BRUM_BRUM_ATTIVO": "₿rum ₿rum, le spedizioni a tappe",
+    # ₿rum ₿rum in citta' (17 dic 2026, cantiere brum-citta)
+    "BRUM_CITTA_ATTIVO": "₿rum ₿rum in città, le consegne di oggi",
     # entrare, profilo, avvisi
     "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
@@ -64581,6 +64589,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     BARATTOZON_MIN_EURO BITPOST_ATTIVO BITPOST_MAX_EURO
     BRUM_BRUM_SOLO_ADMIN BRUM_ORE_RISPOSTA BRUM_ORE_TRATTA BRUM_ORE_GRAZIA
     BRUM_MAX_SALTI BRUM_RAGGIO_KM BRUM_MAX_TRATTE BRUM_LIVELLO_DRIVER
+    BRUM_CITTA_SOLO_ADMIN
     BITPOST_QUOTA_TOTALE BITPOST_SOLO_ADMIN CAMBIO_LIBERO_MAX_AL_GIORNO
     CAMBIO_LIBERO_MAX_SATS CAMBIO_LIBERO_SOLO_MODERATORI
     CAMBIO_RINFRESCO_S CASSAFORTE_NUOVA CASSA_MAX_SATS CLASSIFICA_K
@@ -158810,7 +158819,9 @@ def prove_card_annullati():
     # (confermaAnnullaVendita): chiede di annullare, quindi «Indietro»
     # ...e dal 13 dic 2026 chi vende che annulla la spedizione ₿rum ₿rum
     # (brumAnnullaOrdine): «Sì, annulla» accanto a «Annulla» non si legge
-    prova("...solo loro: gli altri fogli restano come sono", 4, nudo.count("indietro: 'Indietro'"))
+    # ...e dal 17 dic 2026 (₿rum ₿rum in città) «Sì, togli» la zona e
+    # «Sì, lo consegno io» a mano: stesso motivo
+    prova("...solo loro: gli altri fogli restano come sono", 6, nudo.count("indietro: 'Indietro'"))
 
 
 def prove_annullo_in_disputa():

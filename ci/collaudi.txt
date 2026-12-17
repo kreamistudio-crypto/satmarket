@@ -248,6 +248,7 @@ collaudo_ical_bnb
 collaudo_importa_beb
 collaudo_ordini_gruppo
 collaudo_brum_brum
+collaudo_brum_citta
 collaudo_ferie_da_parte
 collaudo_modifica_esauriti
 collaudo_import_store

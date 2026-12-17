@@ -263,6 +263,7 @@ collaudo_ical_bnb.py
 collaudo_importa_beb.py
 collaudo_ordini_gruppo.py
 collaudo_brum_brum.py
+collaudo_brum_citta.py
 collaudo_ferie_da_parte.py
 collaudo_modifica_esauriti.py
 collaudo_import_store.py

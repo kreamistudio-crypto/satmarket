@@ -42254,6 +42254,69 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   (stessa domanda, mai sul proprio annuncio) toglie `ferie` dalla
   scheda, lascia solo 'ritiro' in `stradeConsegna`, toglie le offerte;
   `caricaViaggiMano` ridisegna la scheda quando il viaggio arriva.
+· IN CITTA', LE CONSEGNE DI OGGI (17 dic 2026, idea di mauro P; CANTIERI,
+  «₿rum ₿rum in città»). Leve BRUM_CITTA_ATTIVO e BRUM_CITTA_SOLO_ADMIN
+  (di serie accese tutt'e due: solo moderatori finche' Andrea e Alan non
+  provano), cancello `brum_citta_ammesso`. Il blocco «₿RUM ₿RUM IN
+  CITTA'» in fondo al blocco ₿rum di server.py. I pezzi:
+  - `brum_citta` (una riga per persona: comune, lat/lon, raggio_km,
+    fisso_cent, misura, cauzione_max_sats, in_giro_fino, attiva).
+    `POST /api/brum/citta` (zona: livello, ln_address, chiave che firma),
+    `/citta/giro {minuti}` (0..12 h, 0 = fuori giro), `/citta/togli`.
+  - `_brum_citta_rider(con, da, a, …)`: zona accesa che copre i due
+    comuni, in giro ancora BRUM_CITTA_MARGINE_MIN, misura, cauzione max,
+    ln_address, livello (`brum_guida`), e con `premio`+`cambio` solo chi
+    non chiede piu' del pagato ×BRUM_CITTA_TOLLERANZA. Dal piu' economico.
+    Niente firme qui: la cassa non scrive prima della fattura.
+  - LA CASSA: `preventivo_ordine` aggiunge la strada `via:"brum"` se
+    qualcuno e' in giro nella citta' di chi vende (`_brum_citta_offerta`);
+    `compra` con `spedizione_via:"brum"` la tratta come spedizione:
+    solo annunci che si spediscono (`_brum_citta_annuncio_no`), solo
+    Lightning e Italia, indirizzo obbligatorio, rider fra il comune di
+    chi vende e quello dell'indirizzo, prezzo `brum_citta_prezzo` del
+    primo (niente tariffa euro ne' spedizione gratis), `ordini.brum_citta=1`
+    nella stessa transazione. La ripresa di un ordine pendente confronta
+    anche `brum_citta`.
+  - LA CORSA: `POST /api/orders/{id}/brum/citta/pronto {dove, misura}`
+    (chi vende, ordine locked) crea un pacco `citta=1` di UN salto, col
+    posto del ritiro cifrato in `citta_ritiro`, e lo annuncia ai rider
+    (`_brum_citta_annuncia`); nessun rider = subito a mano.
+    `POST /api/brum/corse/{pacco}/prendo`: CAS su `citta_driver`, nasce il
+    salto proposto e si chiama `brum_accetta` (fattura della cauzione, 10
+    minuti in citta'); se il si' non passa il salto si CANCELLA (non
+    annulla: chi non ha potuto resta libero di riprovare). Da li' i gesti
+    di sempre: `_brum_guarda_cauzione`, `brum_consegno`/`brum_ricevo`
+    (il primo passaggio = shipped con CORRIERE_BRUM), `brum_sfida`/
+    `brum_ritiro` (delivered, regola 5). `_brum_incarico` da' `ritiro`
+    (decifrato) solo al salto 0 garantito; l'indirizzo di chi compra come
+    sempre solo in mano all'ultimo. Scadenza del salto: +ORE_CONSEGNA.
+  - LA CONSEGNA A MANO (scelta A): `_brum_citta_a_mano` (CAS
+    `brum_citta` 1 → 2 su ordine locked; annulla il pacco non partito;
+    avvisi a tutt'e due). Da li' `segna_spedito` accetta solo
+    CORRIERE_A_MANO, e `spedizione_a_mano` rende la corsa a chi compra
+    alla chiusura (strada gia' esistente). `POST …/citta/a_mano` = chi
+    vende sceglie da se', prima che la corsa parta; `brum_annulla` su un
+    pacco in citta' fa lo stesso.
+  - LA RONDA (`_brum_citta_ronda`, dentro `_brum_ronda`): avviso a chi
+    vende una volta (`brum_citta_avvisato`); niente «È pronto» in
+    ORE_PRONTO → a mano; corsa non presa in MINUTI_PRESA → a mano;
+    cauzione non pagata in MINUTI_CAUZIONE+2 o ritiro non fatto in
+    ORE_RITIRO (senza un codice vivo) → `_brum_citta_riapri`: la corsa
+    torna agli altri, senza chi l'ha lasciata, al piu' BRUM_CITTA_GIRI
+    volte, poi a mano. `_brum_pianifica` su un pacco in citta' chiama
+    `_brum_citta_riapri` (un «no» non cerca strade a tappe).
+  - `brum_stato` porta `citta_ammessa`, `citta` (la zona), `corse`
+    (`_brum_citta_corse_per`: citta', km, parte, cauzione, scadenza; mai
+    indirizzi) e `citta_regole`. Cancellazione: `brum_citta` in
+    CANCELLA_TOGLI; unione account sposta zona e `citta_driver`.
+  - CLIENT: alla cassa la via 'brum' («🚗 ₿rum ₿rum · oggi», cassetto
+    indirizzo senza paese); nell'ordine `brumCittaOrdineHTML` (chi vende:
+    dove, misura, «📦 È pronto», «🤝 Lo consegno io a mano») e
+    `brumCittaPaccoHTML`; nella pagina ₿rum la scheda «🏙 In città» del
+    modulo (`brumParteCittaHTML`, `brumCittaSalva`) e la card
+    `brumCittaHTML` (zona, «🟢 Sono in giro per» 1-4 ore, corse con «🙋 La
+    prendo io»). Il ponte verso la pagina Servizi verra' quando la pagina
+    si accende (promemoria di Andrea, 17 dic).
 
 IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin; tappa 1 di 3:
 dopo vengono $₿aratto nella cassa di Woo e l'API documentata). Quando un

@@ -20002,14 +20002,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '9695d22aa9';
+const LINGUA_VER = '5c847662e3';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f1f4c51b6b';
+const LINGUA_VER_ES = '249ccd636d';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -45528,7 +45528,9 @@ const nomeVia = v => v==='ritiro' ? '🤝 Ritiro in zona'
   : v==='casa' ? '📦 Spedizione a un indirizzo'
   : v==='punto' ? `<span>${ICO_LOCKER} Spedizione a un locker / punto</span>`
   : v==='digitale' ? '💾 Codice online'
-  : v==='servizio' ? '📅 Di persona o in videoconferenza' : '';
+  : v==='servizio' ? '📅 Di persona o in videoconferenza'
+  /* (17 dic 2026) ₿rum ₿rum in città: lo porta oggi chi è in giro */
+  : v==='brum' ? '🚗 ₿rum ₿rum · oggi' : '';
 
 /* LE CIFRE DELLE VIE SOLO QUANDO DICONO QUALCOSA (ago 2026,
    decisione di Andrea): se casa e punto costano UGUALE la cifra non
@@ -47207,12 +47209,15 @@ function renderAcquisto(){
          SOLO qui alla cassa, dove si sceglie: altrove basta il nome. */
       const nota = s.via==='punto'
         ? `<span class="via-sped">Consigliato</span>`
+        : s.via==='brum'
+          ? `<span class="via-sped">Te lo porta oggi una persona di Barattolo${s.citta ? ', a ' + esc(s.citta) : ''}</span>`
         : s.via==='casa'
           /* con piu' negozi la riga dice i pacchi (10 dic 2026) */
           ? `<span class="via-sped">${negoziCassa
               ? 'Ogni negozio spedisce il suo pacco allo stesso indirizzo.'
               : SOTTO_INDIRIZZO}</span>` : '';
-      const cifra = (s.via==='casa' || s.via==='punto') && !cifreMute
+      const cifra = ((s.via==='casa' || s.via==='punto') && !cifreMute)
+          || s.via==='brum'
         ? (s.spedizione_sats>0
             ? `<span class="via-tot">${cifraCtrl(s.spedizione_sats, s.stima?'≈ ':'', s.spedizione_eur)}</span>`
             /* la gratuita' parla col grassetto, mai col colore */
@@ -47223,8 +47228,11 @@ function renderAcquisto(){
          bottone) dentro un <button> e' markup non valido — la lezione
          dello stepper dentro «Acquista». Le altre vie restano
          bottoni. */
-      if (s.via==='punto' || s.via==='casa'){
-        const cass = s.via==='punto' ? cassettoPunto : cassettoIndirizzo;
+      if (s.via==='punto' || s.via==='casa' || s.via==='brum'){
+        /* in città il paese è l'Italia: il menu del paese non serve */
+        const cass = s.via==='punto' ? cassettoPunto
+          : s.via==='brum' ? cassettoIndirizzo.replace(cassettoPaese, '')
+          : cassettoIndirizzo;
         return `<div role="radio" tabindex="0" aria-checked="${s.via===d.via}"
           class="via-opzione con-cassetto" data-via="${s.via}"
           onclick="setViaAcquisto(this.dataset.via)"
@@ -47584,12 +47592,12 @@ function setViaAcquisto(v){
   else if (!acqDati.punto.trim() && !acqDati.puntoBarattolo)
     acqDati.puntoAperto = true;
   /* il gemello sulla via casa, stessa regola */
-  if (v !== 'casa') acqDati.indirizzoAperto = false;
+  if (v !== 'casa' && v !== 'brum') acqDati.indirizzoAperto = false;
   else if (!indirizzoCompleto(acqDati.indirizzo))
     acqDati.indirizzoAperto = true;
   renderAcquisto();
   if (v === 'punto' && acqDati.puntoAperto) el('acqPunto')?.focus();
-  if (v === 'casa' && acqDati.indirizzoAperto)
+  if ((v === 'casa' || v === 'brum') && acqDati.indirizzoAperto)
     el('acqInd_nome')?.focus({preventScroll:true});
 }
 /* LA SCELTA DEL PAESE (set 2026): cambia la TARIFFA, quindi rifa' il
@@ -47609,7 +47617,8 @@ function setPaeseAcquisto(c){
   acqDati.indirizzoConfermato = false;
   const domV = (acqDati.preventivo && acqDati.preventivo.domestico)
                || DOM_DEFAULT;
-  if (zonaPaese(c, domV) !== 'dom' && acqDati.via === 'punto')
+  if (zonaPaese(c, domV) !== 'dom'
+      && (acqDati.via === 'punto' || acqDati.via === 'brum'))
     acqDati.via = 'casa';
   renderAcquisto();
   if (!DEMO) caricaPreventivo();
@@ -48153,7 +48162,8 @@ function togliConfermaIndirizzo(){
 /* la guardia di «Paga» e di ⚡: la stessa nei due varchi. Torna vero
    se manca la spunta, dopo aver portato gli occhi sulla casella. */
 function mancaConfermaIndirizzo(d){
-  if (!d || d.via !== 'casa' || d.indirizzoConfermato) return false;
+  if (!d || (d.via !== 'casa' && d.via !== 'brum')
+      || d.indirizzoConfermato) return false;
   const c = el('acqIndOk');
   if (c) { c.scrollIntoView({block:'center'});
            c.focus({preventScroll:true}); }
@@ -48207,7 +48217,8 @@ function corpoConsegna(){
   if (v==='ritiro' || v==='digitale' || v==='servizio')
     return {consegna: v, ...extra};
   const out = {consegna:'spedizione', ...extra,
-               spedizione_via: v==='punto' ? 'punto' : 'casa',
+               spedizione_via: v==='punto' ? 'punto'
+                 : v==='brum' ? 'brum' : 'casa',
                /* LA DESTINAZIONE viaggia con la spedizione e con
                   nient'altro: un ritiro a mano non ha un paese, e
                   mandarglielo lo farebbe finire in una ricevuta. */
@@ -48243,7 +48254,7 @@ function corpoConsegna(){
      il server la sua PRESENZA e' la dichiarazione «questo ordine
      l'indirizzo lo aspetta» (indirizzo_atteso), che e' cio' che
      distingue un ordine nato oggi da uno del mondo di ieri. */
-  if (v==='casa'){
+  if (v==='casa' || v==='brum'){
     const i = acqDati.indirizzo || indirizzoVuoto();
     out.indirizzo = {};
     CAMPI_IND.forEach(c =>
@@ -48493,7 +48504,7 @@ function ctaAcquisto(){
   /* e il gemello sulla via casa: senza indirizzo il venditore non sa
      dove spedire. Stessa forma — si APRE il cassetto e poi si mette
      il fuoco, mai il fuoco su un campo nascosto */
-  if (d.via==='casa' && !indirizzoCompleto(d.indirizzo)){
+  if ((d.via==='casa' || d.via==='brum') && !indirizzoCompleto(d.indirizzo)){
     apriIndirizzoAcquisto();
     toast('Scrivi l\'indirizzo: al venditore serve per spedire');
     return;
@@ -52036,7 +52047,8 @@ function compraSubito(){
     toast('Indica il punto di ritiro: al venditore serve per spedire');
     return;
   }
-  if (acqDati.via==='casa' && !indirizzoCompleto(acqDati.indirizzo)){
+  if ((acqDati.via==='casa' || acqDati.via==='brum')
+      && !indirizzoCompleto(acqDati.indirizzo)){
     apriIndirizzoAcquisto();
     toast('Scrivi l\'indirizzo: al venditore serve per spedire');
     return;
@@ -157443,6 +157455,8 @@ function brumDisegna(){
   /* (16 dic 2026, Andrea col viaggio di Luca appena messo) le strade
      sono le tratte E i viaggi: con un viaggio solo la pagina diceva
      ancora «Non hai ancora una tratta» e teneva il modulo aperto */
+  /* (17 dic 2026) ₿rum ₿rum in città: le corse aperte e la zona */
+  if (st.citta_ammessa) h += brumCittaHTML(st);
   const strade = st.tratte.length + (st.viaggi || []).length;
   h += `<div class="brum-tit">🛣 Le tue tratte${strade ? `<small>${strade}</small>` : ''}</div>`;
   h += st.tratte.map(t => `<div class="brum-card tratta">
@@ -157450,7 +157464,7 @@ function brumDisegna(){
       ${brumRottaHTML(t.da, t.a)}
       <div class="brum-chips"><span>${t.km} km</span><span>${esc(t.giorni.length ? t.giorni.join(', ') : 'tutti i giorni')}</span><span>${BRUM_MISURE_ICONA[t.misura] || ''} ${esc((BRUM_MISURE_TESTO[t.misura] || t.misura).split(' (')[0])}</span><span>min. ${+t.centesimi_km} cent/km</span>${+t.fisso_cent > 0 ? `<span>+ ${brumEuro2(+t.fisso_cent)} € a pacco</span>` : ''}${t.cauzione_max_sats ? `<span>fino a ${fmt(+t.cauzione_max_sats)} sats</span>` : ''}</div>
       <button type="button" class="btn ghost" onclick="brumModifica('tratta', ${t.id})">✏️ Modifica</button></div>`).join('');
-  if (!strade)
+  if (!strade && !st.citta)
     h += `<p class="hint">Non hai ancora una tratta.</p>`;
   for (const v of st.viaggi || [])
     h += `<div class="brum-card">
@@ -157466,7 +157480,7 @@ function brumDisegna(){
   if (!g.ok)
     h += `<div class="brum-avviso">🔒 ${esc(brumGuidaTesto(g))}</div>`;
   if (st.chiave && g.ok) {
-    const aperto = !strade;
+    const aperto = !strade && !st.citta;
     if (!aperto)
       h += `<button type="button" class="btn orange" id="brumApriBtn" onclick="brumApriModulo(this)">➕ Aggiungi una tratta o un viaggio</button>`;
     h += brumModuloTrattaHTML(aperto);
@@ -157529,7 +157543,9 @@ function brumLoPorto(d, btn){
    misura, minimo al km e cauzione sono gli stessi campi. */
 const BRUM_SCHEDE = {
   tratta: {spiega: 'La strada che fai spesso, per esempio casa-lavoro.', tasto: 'Aggiungi la tratta'},
-  viaggio: {spiega: 'Un viaggio in giorni precisi: le città che tocchi e il giorno in cui passi. Sparisce da solo dopo l\'ultima tappa.', tasto: 'Aggiungi il viaggio'}};
+  viaggio: {spiega: 'Un viaggio in giorni precisi: le città che tocchi e il giorno in cui passi. Sparisce da solo dopo l\'ultima tappa.', tasto: 'Aggiungi il viaggio'},
+  /* (17 dic 2026) ₿rum ₿rum in città: la terza scheda */
+  citta: {spiega: 'Consegni oggi, nella tua città: quando sei in giro ti arrivano le corse fra chi vende e chi compra vicino a te.', tasto: 'Salva la zona'}};
 let brumScheda = 'tratta';
 
 function brumScegliScheda(nome){
@@ -157541,6 +157557,8 @@ function brumScegliScheda(nome){
   });
   if (el('brumParteTratta')) el('brumParteTratta').style.display = nome === 'tratta' ? '' : 'none';
   if (el('brumParteViaggio')) el('brumParteViaggio').style.display = nome === 'viaggio' ? '' : 'none';
+  if (el('brumParteCitta')) el('brumParteCitta').style.display = nome === 'citta' ? '' : 'none';
+  if (el('brumParteKm')) el('brumParteKm').style.display = nome === 'citta' ? 'none' : '';
   if (el('brumSchedaSpiega')) el('brumSchedaSpiega').textContent = BRUM_SCHEDE[nome].spiega;
   if (el('brumAggiungi')) el('brumAggiungi').textContent = BRUM_SCHEDE[nome].tasto;
   if (nome === 'viaggio' && el('brumTappe') && !el('brumTappe').children.length)
@@ -157548,6 +157566,7 @@ function brumScegliScheda(nome){
 }
 
 function brumAggiungi(btn){
+  if (brumScheda === 'citta') return brumCittaSalva(btn);
   return brumScheda === 'viaggio' ? brumAggiungiViaggio(btn) : brumAggiungiTratta(btn);
 }
 
@@ -157558,7 +157577,8 @@ function brumModuloTrattaHTML(aperto){
     <div class="brum-testa"><b id="brumModuloTit">➕ Aggiungi una strada</b></div>
     <div class="brum-schede" id="brumSchede" role="tablist">
       <button type="button" role="tab" data-s="tratta" class="attiva" aria-selected="true" onclick="brumScegliScheda('tratta')">🛣 Tratta abituale</button>
-      <button type="button" role="tab" data-s="viaggio" aria-selected="false" onclick="brumScegliScheda('viaggio')">🗓 Viaggio con date</button></div>
+      <button type="button" role="tab" data-s="viaggio" aria-selected="false" onclick="brumScegliScheda('viaggio')">🗓 Viaggio con date</button>${brumStato?.citta_ammessa ? `
+      <button type="button" role="tab" data-s="citta" aria-selected="false" onclick="brumScegliScheda('citta')">🏙 In città</button>` : ''}</div>
     <p class="hint" id="brumSchedaSpiega">${esc(BRUM_SCHEDE.tratta.spiega)}</p>
     <div id="brumParteTratta" class="brum-parte">
     <div class="brum-dove"><div class="brum-dove-segni" aria-hidden="true"><i></i><em></em><i class="fine"></i></div>
@@ -157570,7 +157590,9 @@ function brumModuloTrattaHTML(aperto){
     <div id="brumParteViaggio" class="brum-parte" style="display:none">
       <div id="brumTappe"></div>
       <button type="button" class="btn ghost" id="brumTappaPiu" onclick="brumTappaPiu()">＋ Aggiungi una tappa</button></div>
+    ${brumParteCittaHTML()}
     <div class="gc-campo">Che pacchi porti${brumMisureHTML('brumMisura')}</div>
+    <div id="brumParteKm">
     <div class="gc-campo">Il tuo minimo al km
       <div class="brum-passo"><button type="button" onclick="brumPassoCent(-1)" aria-label="Meno">−</button>
         <label><input id="brumCent" inputmode="numeric" value="${BRUM_CENTESIMI_KM}" oninput="brumNotaCent()" aria-label="Centesimi al km">cent/km</label>
@@ -157580,12 +157602,132 @@ function brumModuloTrattaHTML(aperto){
         <label><input id="brumFisso" inputmode="decimal" value="0,00" readonly aria-label="Euro per ogni pacco">€</label>
         <button type="button" onclick="brumPassoFisso(1)" aria-label="Più">+</button></div></div>
     <p class="hint">Per le soste: uscire dalla strada, ritirare e consegnare.</p>
-    <p class="hint" id="brumCentNota">Ti proponiamo solo i pacchi che ti pagano almeno questo: con 3 centesimi, 100 km ti fanno almeno 3 €.</p>
+    <p class="hint" id="brumCentNota">Ti proponiamo solo i pacchi che ti pagano almeno questo: con 3 centesimi, 100 km ti fanno almeno 3 €.</p></div>
     <details class="brum-altro"><summary>Altre opzioni</summary>
       <label class="gc-campo">Valore massimo che porti (sats, facoltativo)<input id="brumCauz" inputmode="numeric" placeholder="es. 200000"></label></details>
     <p class="hint">Per ogni pacco metti una cauzione pari al suo valore: ti torna, con la tua parte, quando lo consegni.</p>
     <button type="button" class="btn orange" id="brumAggiungi" onclick="brumAggiungi(this)">Aggiungi la tratta</button>
     <button type="button" class="btn piano" id="brumModificaVia" style="display:none" onclick="brumModificaAnnulla()">Annulla</button></div>`;
+}
+
+/* ₿RUM ₿RUM IN CITTÀ (17 dic 2026, idea di mauro P, cantiere di Andrea):
+   la zona di chi porta (una per persona), «🟢 Sono in giro» per qualche
+   ora, e le corse aperte che arrivano a chi è in giro. La corsa la
+   prende il primo: «🙋 La prendo io», poi la cauzione come ogni pacco. */
+function brumCittaRegole(){
+  return brumStato?.citta_regole || {raggio: 5, raggio_max: 15, fisso: 300,
+    fisso_min: 100, fisso_max: 2000, passo: 50, ore_giro_max: 12};
+}
+
+function brumParteCittaHTML(){
+  if (!brumStato?.citta_ammessa) return '';
+  const r = brumCittaRegole(), z = brumStato.citta;
+  return `<div id="brumParteCitta" class="brum-parte" style="display:none">
+    <input id="brumCittaCom" placeholder="La tua città · es. Verona" aria-label="La tua città" autocomplete="off" value="${esc(z ? z.citta : '')}">
+    <div class="gc-campo">Fino a quanti km intorno
+      <div class="brum-passo"><button type="button" onclick="brumCittaPassoKm(-1)" aria-label="Meno">−</button>
+        <label><input id="brumCittaKm" inputmode="numeric" value="${z ? +z.raggio_km : +r.raggio}" readonly aria-label="Km intorno">km</label>
+        <button type="button" onclick="brumCittaPassoKm(1)" aria-label="Più">+</button></div></div>
+    <div class="gc-campo">Il tuo prezzo a corsa
+      <div class="brum-passo"><button type="button" onclick="brumCittaPassoPrezzo(-1)" aria-label="Meno">−</button>
+        <label><input id="brumCittaPrezzo" inputmode="decimal" value="${brumEuro2(z ? +z.fisso_cent : +r.fisso)}" readonly aria-label="Euro a corsa">€</label>
+        <button type="button" onclick="brumCittaPassoPrezzo(1)" aria-label="Più">+</button></div></div>
+    <p class="hint">Chi compra paga la corsa del più economico fra chi è in giro: è tutta tua, Barattolo non prende niente.</p></div>`;
+}
+
+function brumCittaPassoKm(d){
+  const r = brumCittaRegole(), i = el('brumCittaKm');
+  if (!i) return;
+  i.value = Math.min(+r.raggio_max, Math.max(1, (parseInt(i.value, 10) || +r.raggio) + d));
+}
+
+function brumCittaCentLetti(){
+  return Math.round(parseFloat(String(el('brumCittaPrezzo')?.value || '0').replace(',', '.')) * 100) || 0;
+}
+
+function brumCittaPassoPrezzo(d){
+  const r = brumCittaRegole(), i = el('brumCittaPrezzo');
+  if (!i) return;
+  const c = Math.min(+r.fisso_max, Math.max(+r.fisso_min, brumCittaCentLetti() + d * +r.passo));
+  i.value = brumEuro2(c);
+}
+
+function brumCittaSalva(btn){
+  brumGesto(btn, () => {
+    const comune = (el('brumCittaCom')?.value || '').trim();
+    if (!comune) throw new Error('Scrivi la tua città');
+    return brumApi('/brum/citta', {comune, raggio_km: parseInt(el('brumCittaKm').value, 10),
+      fisso_cent: brumCittaCentLetti(), misura: el('brumMisura').value,
+      cauzione_max_sats: parseInt(el('brumCauz').value.replace(/\D/g, ''), 10) || 0});
+  }, async () => { toast('🏙 Zona salvata: quando esci, premi «Sono in giro»', 4500); await renderBrum(); });
+}
+
+function brumCittaApri(){
+  const m = el('brumModulo'), z = brumStato?.citta;
+  if (!m) return;
+  el('brumApriBtn')?.remove();
+  m.style.display = '';
+  brumScegliScheda('citta');
+  if (z) {
+    if (el('brumSchede')) el('brumSchede').style.display = 'none';
+    el('brumModuloTit').textContent = '✏️ Modifica la zona';
+    el('brumModificaVia').style.display = '';
+    const mis = m.querySelector(`.brum-misure button[data-m="${z.misura}"]`);
+    if (mis) brumScegliMisura('brumMisura', mis);
+    el('brumCauz').value = +z.cauzione_max_sats ? String(+z.cauzione_max_sats) : '';
+  }
+  m.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'});
+}
+
+function brumCittaGiro(minuti, btn){
+  brumGesto(btn, () => brumApi('/brum/citta/giro', {minuti}), async () => {
+    toast(minuti ? '🟢 Sei in giro: ti arrivano le corse vicino a te' : '⚪ Non ricevi più corse', 4000);
+    await renderBrum();
+  });
+}
+
+function brumCittaTogli(btn){
+  chiediConferma({
+    titolo: 'Togli la zona?',
+    corpo: 'Non ti arrivano più corse in città. Quelle che hai già preso le porti come sempre.',
+    etichetta: 'Sì, togli', indietro: 'Indietro',
+    poi: () => brumGesto(btn, () => brumApi('/brum/citta/togli', {}), renderBrum)});
+}
+
+function brumCorsaHTML(c){
+  const dove = c.da === c.a ? esc(c.da) : `${esc(c.da)} → ${esc(c.a)}`;
+  return `<div class="brum-card"><div class="brum-testa"><span class="brum-stato">🏙 Corsa in città</span>
+      <span class="brum-guadagno">+${fmt(+c.premio_sats)}<small>sats</small></span></div>
+    <b>${dove}</b>
+    <div class="brum-chips">${+c.km ? `<span>~${fmt(+c.km)} km</span>` : ''}<span>${BRUM_MISURE_ICONA[c.misura] || ''} ${esc((BRUM_MISURE_TESTO[c.misura] || c.misura).split(' (')[0])}</span><span>🔒 cauzione ${fmt(+c.cauzione_sats)} sats</span><span>⏳ fino a ${esc(brumQuando(+c.scade_il))}</span></div>
+    <p class="hint">La prende il primo. Dove passare a prenderla lo vedi dopo la cauzione, l'indirizzo di consegna quando hai il pacco.</p>
+    <button type="button" class="btn orange" onclick="brumCittaPrendo(${+c.id}, this)">🙋 La prendo io</button></div>`;
+}
+
+function brumCittaPrendo(id, btn){
+  brumGesto(btn, () => brumApi(`/brum/corse/${id}/prendo`, {}), async r => {
+    toast(r.fattura ? '🙋 È tua: paga la cauzione per confermarla' : '🙋 È tua: passa a prenderla', 4500);
+    await renderBrum();
+  });
+}
+
+function brumCittaHTML(st){
+  const z = st.citta, corse = st.corse || [];
+  let h = '';
+  if (corse.length)
+    h += `<div class="brum-tit">🏙 Corse in città<small>${corse.length}</small></div>` + corse.map(brumCorsaHTML).join('');
+  if (!z) return h;
+  const giro = +z.in_giro_fino
+    ? `<div class="brum-stato ok">🟢 Sei in giro fino a ${esc(brumQuando(+z.in_giro_fino))}</div>
+       <button type="button" class="btn piano" onclick="brumCittaGiro(0, this)">⚪ Non sono più in giro</button>`
+    : `<p class="hint">Le corse arrivano solo a chi è in giro. Sono in giro per:</p>
+       <div class="brum-chips">${[1, 2, 3, 4].map(o => `<button type="button" class="chip" onclick="brumCittaGiro(${o * 60}, this)">🟢 ${o} ${o === 1 ? 'ora' : 'ore'}</button>`).join('')}</div>`;
+  return h + `<div class="brum-tit">🏙 In città</div><div class="brum-card tratta">
+      <button type="button" class="brum-x" onclick="brumCittaTogli(this)" title="Togli la zona" aria-label="Togli la zona">✕</button>
+      <b>📍 ${esc(z.citta)} e ${+z.raggio_km} km intorno</b>
+      <div class="brum-chips"><span>${brumEuro2(+z.fisso_cent)} € a corsa</span><span>${BRUM_MISURE_ICONA[z.misura] || ''} ${esc((BRUM_MISURE_TESTO[z.misura] || z.misura).split(' (')[0])}</span>${+z.cauzione_max_sats ? `<span>fino a ${fmt(+z.cauzione_max_sats)} sats</span>` : ''}</div>
+      ${giro}
+      <button type="button" class="btn ghost" onclick="brumCittaApri()">✏️ Modifica</button></div>`;
 }
 
 /* «✏️ MODIFICA» (16 dic 2026, Andrea: «manca pulsante modifica oltre
@@ -157728,7 +157870,7 @@ function brumIncaricoHTML(i){
   if (i.tipo === 'punto')
     h += `<p class="hint">📍 Il pacco si posa da te (${esc(i.punto?.nome || 'il tuo punto')}): lo prendi e lo consegni con la tua firma.</p>`;
   else
-    h += `<div class="brum-chips"><span>${i.km} km</span>${i.giorno_da ? `<span>🗓 ${esc(i.giorno_da)} → ${esc(i.giorno_a)}</span>` : ''}<span>🔒 cauzione ${fmt(+i.cauzione_sats)} sats</span></div>
+    h += `<div class="brum-chips">${i.citta ? '<span>🏙 In città, oggi</span>' : ''}<span>${i.km} km</span>${i.giorno_da ? `<span>🗓 ${esc(i.giorno_da)} → ${esc(i.giorno_a)}</span>` : ''}<span>🔒 cauzione ${fmt(+i.cauzione_sats)} sats</span></div>
       ${['proposto', 'accettato'].includes(i.stato) ? '<p class="hint">La cauzione ti torna alla consegna, con la tua parte.</p>' : ''}`;
   if (i.stato === 'proposto')
     h += `<div class="brum-tasti"><button type="button" class="btn orange" onclick="brumAccetta(${i.id}, this)">✅ Accetto</button>
@@ -157740,6 +157882,7 @@ function brumIncaricoHTML(i){
       <button type="button" class="btn piano" onclick="brumRifiuta(${i.id}, this)">No grazie</button>`;
   if (i.stato === 'garantito')
     h += `<p class="hint">Prendi il pacco da ${chi(i.prima)} a ${dove(i.prima)}. Quando ve lo passate ti mostra un codice di 6 segni:</p>
+      ${i.ritiro ? `<div class="brum-indirizzo">📍 ${esc(i.ritiro)}</div>` : ''}
       ${brumCampoCodice('brumRic' + i.id)}
       <button type="button" class="btn orange" onclick="brumRicevo(${i.id}, this)">📥 Ho preso il pacco</button>
       <button type="button" class="btn piano" onclick="brumRifiuta(${i.id}, this)">No grazie</button>`;
@@ -157938,8 +158081,52 @@ function brumTappeHTML(salti){
   return h + '</div>';
 }
 
+/* ₿RUM ₿RUM IN CITTÀ NELL'ORDINE (17 dic 2026): prima della corsa chi
+   vende scrive dove passare e preme «È pronto»; se nessuno la porta,
+   l'ordine si consegna a mano e i sats della corsa tornano a chi compra */
+function brumCittaOrdineHTML(o, v){
+  const c = v.citta, corsa = fmt(+c.corsa_sats);
+  const testa = `<div class="brum-card"><div class="brum-strada piccola" aria-hidden="true"><span class="brum-auto">🚗</span></div>
+    <div class="brum-testa"><b>🏙 ₿rum ₿rum in città</b></div>`;
+  if (+c.stato === 2)
+    return o.state !== 'locked' ? '' : testa + `<p class="hint">🤝 Oggi nessuno di ₿rum ₿rum lo può portare: ${o.role === 'seller'
+      ? `accordati in chat con chi ha comprato, consegnaglielo a mano e premi «🤝 Consegna a mano». I ${corsa} sats della corsa tornano a chi ha comprato.`
+      : `chi vende si accorda con te in chat per consegnartelo a mano. I ${corsa} sats della corsa ti tornano quando l'ordine si chiude.`}</p></div>`;
+  if (o.state !== 'locked') return '';
+  if (o.role !== 'seller')
+    return testa + `<p class="hint">📦 Chi vende sta preparando il pacco. Quando è pronto lo passa a prendere qualcuno di ₿rum ₿rum e te lo porta oggi.</p></div>`;
+  return testa + `<p class="hint">Chi ha comprato ha scelto la consegna di oggi (${corsa} sats, vanno a chi la porta). Prepara il pacco, scrivi dove passare a prenderlo e chiama ₿rum ₿rum: la corsa va a chi è in giro e la prende il primo.${+c.pronto_entro ? ` Entro ${esc(brumQuando(+c.pronto_entro))}.` : ''}</p>
+    <label class="gc-campo">Dove passa a prenderlo<input id="brumCittaDove" maxlength="160" placeholder="via e numero, citofono" autocomplete="off"></label>
+    <p class="hint">Lo legge solo chi prende la corsa, dopo aver messo la cauzione.</p>
+    <div class="gc-campo">Quanto è grande il pacco${brumMisureHTML('brumMisuraO')}</div>
+    <button type="button" class="btn orange" onclick="brumCittaPronto(${o.id}, this)">📦 È pronto: chiama ₿rum ₿rum</button>
+    <button type="button" class="btn piano" onclick="brumCittaAMano(${o.id}, this)">🤝 Lo consegno io a mano</button></div>`;
+}
+
+function brumCittaPronto(oid, btn){
+  const o = currentOrder;
+  const dove = (el('brumCittaDove')?.value || '').trim();
+  if (dove.length < 5) { toast('Scrivi dove passa a prenderlo: via e numero'); return; }
+  brumGesto(btn, () => brumApi(`/orders/${oid}/brum/citta/pronto`, {dove, misura: el('brumMisuraO')?.value || 'medio'}),
+    async r => {
+      toast(r.a_mano ? '🤝 Adesso non c\'è nessuno in giro: lo consegni a mano' : '🏙 Abbiamo chiamato chi è in giro', 4500);
+      if (o) await brumCaricaOrdine(o);
+    });
+}
+
+function brumCittaAMano(oid, btn){
+  const o = currentOrder;
+  chiediConferma({
+    titolo: 'Lo consegni tu a mano?',
+    corpo: 'Niente corsa: vi accordate in chat e i sats della corsa tornano a chi ha comprato.',
+    etichetta: 'Sì, lo consegno io', indietro: 'Indietro',
+    poi: () => brumGesto(btn, () => brumApi(`/orders/${oid}/brum/citta/a_mano`, {}),
+      async () => { if (o) await brumCaricaOrdine(o); })});
+}
+
 function brumOrdineHTML(o, v){
   const p = v.pacco;
+  if (!p && v.citta) return brumCittaOrdineHTML(o, v);
   if (!p) {
     if (o.role !== 'seller' || o.state !== 'locked' || !myBrum || v.adatto) return '';
     return `<div class="brum-card"><div class="brum-strada piccola" aria-hidden="true"><span class="brum-auto">🚗</span></div>
@@ -157955,6 +158142,8 @@ function brumOrdineHTML(o, v){
     <span class="brum-stato${ok}">${esc(BRUM_STATI_PACCO[p.stato] || p.stato)}</span></div>
     ${brumTappeHTML(p.salti)}
     <div class="brum-cartellino"><span>🏷</span><b>${esc(p.codice)}</b>${+p.km_tot ? `<small>${p.km_tot} km</small>` : ''}</div>`;
+  if (p.citta)
+    return h + brumCittaPaccoHTML(o, v) + '</div>';
   if (o.role === 'seller') {
     if (p.stato === 'cerca')
       h += `<p class="hint">Aspettiamo che i driver confermino: ti avvisiamo quando puoi consegnare il pacco.</p>`;
@@ -157981,6 +158170,38 @@ function brumOrdineHTML(o, v){
       h += `<p class="hint">Ritirato con la tua firma. Se è tutto a posto, conferma qui sotto e i sats vanno a chi vende.</p>`;
   }
   return h + '</div>';
+}
+
+/* la corsa in città già chiamata: chi vende la consegna col codice,
+   chi compra la ritira con la firma, come ogni pacco ₿rum */
+function brumCittaPaccoHTML(o, v){
+  const p = v.pacco;
+  let h = '';
+  if (o.role === 'seller') {
+    if (p.stato === 'cerca')
+      h += `<p class="hint">🔎 Cerchiamo chi lo porta fra chi è in giro${+p.corsa_entro ? `, fino a ${esc(brumQuando(+p.corsa_entro))}` : ''}. Se nessuno la prende, lo consegni a mano.</p>`;
+    if (p.ritiro)
+      h += `<p class="hint">📍 Passa a prenderlo: ${esc(p.ritiro)}</p>`;
+    if (p.stato === 'partenza' && p.prossimo)
+      h += `<p class="hint">Passa <b>${esc(p.prossimo.nome || 'chi porta la corsa')}</b>${p.prossimo.username ? ' (@' + esc(p.prossimo.username) + ')' : ''}. Quando arriva, premi «Consegno» e fagli leggere il codice.</p>
+        <button type="button" class="btn orange" onclick="brumConsegnoOrdine(this)">📤 Consegno il pacco</button>
+        <div id="brumCodOrdine"></div>`;
+    if (['cerca', 'partenza'].includes(p.stato))
+      h += `<button type="button" class="btn piano" onclick="brumCittaAMano(${o.id}, this)">🤝 Lo consegno io a mano</button>`;
+  }
+  if (o.role === 'buyer') {
+    if (p.stato === 'cerca')
+      h += `<p class="hint">🔎 Il pacco è pronto: cerchiamo chi te lo porta oggi.</p>`;
+    if (p.stato === 'partenza')
+      h += `<p class="hint">🚗 Qualcuno ha preso la corsa: passa da chi vende e poi arriva da te.</p>`;
+    if (p.ritira)
+      h += `<p class="hint">Te lo porta <b>${esc(p.ritira.nome || 'chi porta la corsa')}</b>${p.ritira.username ? ' (@' + esc(p.ritira.username) + ')' : ''}. Quando ce l'hai davanti, scrivi il codice che ti mostra e firma:</p>
+        ${brumCampoCodice('brumSfidaIn')}
+        <button type="button" class="btn orange" onclick="brumRitira(this)">✍️ Ritira con la firma</button>`;
+    if (p.stato === 'ritirato' && o.state === 'delivered')
+      h += `<p class="hint">Ritirato con la tua firma. Se è tutto a posto, conferma qui sotto e i sats vanno a chi vende.</p>`;
+  }
+  return h;
 }
 
 function brumCercaStrada(oid, btn){
