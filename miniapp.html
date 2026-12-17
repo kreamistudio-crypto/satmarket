@@ -108685,7 +108685,8 @@ async function sdParaRiparti(btn){
     if (sdStato && d && d.paracadute) sdStato.paracadute = d.paracadute;
     renderSalvadanaio();
     toast('▶️ Il salvadanaio è ripartito');
-  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+  } catch(e) { toast((e && e.message) || 'errore', 7000); }
+  finally { rip(); }
 }
 /* LA BARRA DEL PREMIO (9 dic 2026, Andrea: «il premio può essere anche
    negativo [...] fino al meno 20%», «non mi mettere -3, -2, -1, mettimi
@@ -110063,7 +110064,8 @@ async function sdSalva(btn){
     sdBozza = null;
     await caricaSalvadanaio();
     toast('Salvato ✅');
-  } catch(e) { rip(); sdDiErrore((e && e.message) || 'errore'); }
+  } catch(e) { sdDiErrore((e && e.message) || 'errore'); }
+  finally { rip(); }
 }
 function sdFermaBattito(){ if (sdBattito) { clearInterval(sdBattito); sdBattito = null; } }
 function sdArmaBattito(){
@@ -110092,7 +110094,12 @@ async function sdVersa(btn){
     sdVersamento = await sdChiama('versa', {sats: sats});
     renderSalvadanaio();
     sdArmaBattito();
-  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+  } catch(e) { toast((e && e.message) || 'errore', 7000); }
+  /* IL VELO SI CHIUDE SEMPRE (17 dic 2026, prova dal vivo di Andrea):
+     solo nel catch, la fattura arrivava e «Creo la fattura…» restava
+     sopra il QR, coi tasti Copia e Apri il wallet irraggiungibili.
+     Stessa cura in sdSalva, sdRitira e sdParaRiparti. */
+  finally { rip(); }
 }
 async function sdRitira(btn, indirizzo){
   haptic();
@@ -110114,7 +110121,8 @@ async function sdRitira(btn, indirizzo){
     toast(d.stato === 'uscito' ? '✅ Ritirati ' + fmt(d.sats) + ' sats'
       : d.stato === 'fallito' ? 'Il ritiro non è partito: i sats sono di nuovo nel salvadanaio'
       : 'Il ritiro è in viaggio: lo controlliamo noi e ti avvisiamo', 7000);
-  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+  } catch(e) { toast((e && e.message) || 'errore', 7000); }
+  finally { rip(); }
 }
 async function sdRicevuto(id, btn, oc, cassa){
   haptic();

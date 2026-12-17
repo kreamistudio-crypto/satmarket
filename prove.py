@@ -244902,6 +244902,15 @@ console.log(JSON.stringify(r));
            "' · manca la parte ' + mancano.join(' e ')" in mini,
            "d: 'quando tutte e ' + n + ' le parti sono arrivate'" in mini,
            "<p>⏳ Aspettiamo che chi li riceve confermi di averli ricevuti</p>" in mini])
+    # IL VELO SI CHIUDE SEMPRE (17 dic 2026, prova dal vivo di Andrea): con
+    # rip() solo nel catch, «＋ Versa» lasciava «Creo la fattura…» sopra il
+    # QR e l'app restava bloccata; uguale Salva, Ritira e Riparti
+    _veli = [_fn_js(mini, f) for f in ("async function sdVersa(btn){",
+             "async function sdSalva(btn){", "async function sdRitira(btn, indirizzo){",
+             "async function sdParaRiparti(btn){")]
+    prova("i gesti del salvadanaio chiudono il velo anche quando riescono "
+          "(finally, mai il solo catch)", [True] * 4,
+          ["finally { rip(); }" in f and "catch(e) { rip();" not in f for f in _veli])
     loop.close()
 
 
