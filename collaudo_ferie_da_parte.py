@@ -89,6 +89,11 @@ def avvio():
     server.notifica = notifica_finta
     server.notifica_ordine = notifica_ordine_finta
     server.notifica_admin = zitto
+    # (17 dic 2026) col ₿rum in citta' aperto a tutti il preventivo chiede
+    # il cambio: in gabbia e' finto, niente CoinGecko
+    async def cambio_finto(*a, **k):
+        return 60000.0
+    server.cambio_btc_eur = cambio_finto
     return db
 
 

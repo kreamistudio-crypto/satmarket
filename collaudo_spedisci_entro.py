@@ -298,8 +298,12 @@ def main():
     prova("il ritiro in zona non promette nessun giorno, ma porta il tasto "
           "dell'ordine", (False, (SRV.BOTTONE_ORDINE_VENDUTO, f"{SRV.URL_PUBBLICO}/?ordine={o3}")),
           ("Spedisci entro" in t3, b3))
-    prova("...il testo resta quello di ieri", True,
-          "Spedisci l'oggetto e segna l'ordine come spedito" in t3)
+    # (17 dic 2026, prova dal vivo di $₿aratto, voce 9) col ritiro niente
+    # «Spedisci l'oggetto»: la frase di chi consegna di persona
+    prova("...il testo e' quello del ritiro di persona, senza «Spedisci»",
+          (True, False),
+          (SRV.frase_hai_venduto_a_mano("ritiro") in t3,
+           "Spedisci l'oggetto" in t3))
     prova("...e nell'ordine nessuna data", 0, vista(o3, 222)["spedire_entro"])
 
     o4 = ordine_a_casa(ann[2])
