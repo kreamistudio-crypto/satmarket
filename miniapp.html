@@ -82788,10 +82788,22 @@ function valutaVendiDiSerie(){
   return (chfVendiAcceso() && typeof viaEuroValuta === 'function'
           && viaEuroValuta() === 'CHF') ? 'chf' : 'sats';
 }
+/* I FRANCHI NEL GIRO SOLO A CHI LI USA (17 dic 2026, un utente via
+   Tappo: «vorrei togliere dal giro l'importo in CHF dal modulo Vendi»).
+   «CHF ⇄» entra nel giro del bottoncino solo per chi Barattolo
+   riconosce in Svizzera (fuso del telefono, o «Franchi» scelto nella
+   pagina $₿aratto: valutaVendiDiSerie) o quando il form e' nato in
+   franchi (la modifica o il duplicato di un annuncio in CHF, che non
+   deve perdere la sua valuta a un tocco di troppo). Tutti gli altri
+   girano sats ⇄ €, come prima del 9 dic. */
+let sellChfDiPartenza = false;
+function chfNelGiroVendi(){
+  return chfVendiAcceso() && (valutaVendiDiSerie() === 'chf' || sellChfDiPartenza);
+}
 function toggleSellCur(){
   if (astaAccesa()) { toast("Un'asta parla sats: base e rilanci vivono lì"); return; }
   const dopo = sellValuta==='sats' ? 'eur'
-    : (sellValuta==='eur' && chfVendiAcceso()) ? 'chf' : 'sats';
+    : (sellValuta==='eur' && chfNelGiroVendi()) ? 'chf' : 'sats';
   haptic(); cambiaValutaListino(dopo);
 }
 /* Le caselle dei costi di spedizione che seguono il toggle: casa, le
@@ -84968,6 +84980,7 @@ function qtaEsauritoForm(){
    renderFotoPreview le leggono. */
 function riempiFormDa(l){
   el('sellTitle').value = l.title;
+  sellChfDiPartenza = inChf(l);
   impostaSellValuta(l.valuta==='eur' && l.priceEur>0 ? 'eur' : inChf(l) ? 'chf' : 'sats');
   el('sellPrice').value = sellValuta==='eur' ? l.priceEur : sellValuta==='chf' ? l.priceChf : l.price;
   el('sellCat').value = l.cat;
@@ -85193,7 +85206,7 @@ function annullaModifica(){
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
-  impostaSellValuta(valutaVendiDiSerie());
+  sellChfDiPartenza = false; impostaSellValuta(valutaVendiDiSerie());
   didascaliaDi.clear(); fotoNomeDi.clear(); impostaVariantiForm(null);
   sellFoto = []; renderFotoPreview(); aggiornaFormVendi();
   precompilaSpedStd(true);   // il form rinasce: col costo standard, se c'e'
@@ -86653,7 +86666,7 @@ async function publish(){
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
-  impostaSellValuta(valutaVendiDiSerie());
+  sellChfDiPartenza = false; impostaSellValuta(valutaVendiDiSerie());
   /* il duplicato si spegne qui: senza, rientrando in Vendi si
      ritroverebbe il banner «stai duplicando» sopra un form vuoto —
      e la prossima pubblicazione erediterebbe delle foto che nessuno

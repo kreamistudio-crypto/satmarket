@@ -179144,6 +179144,8 @@ def prove_prezzi_chf():
         "function cambiaValutaListino(a){ giro.push(a); sellValuta = a; }",
         pezzo_js(mini, "function chfVendiAcceso(){", "\n}\n") + "\n}",
         pezzo_js(mini, "function valutaVendiDiSerie(){", "\n}\n") + "\n}",
+        "let sellChfDiPartenza = false;",
+        pezzo_js(mini, "function chfNelGiroVendi(){", "\n}\n") + "\n}",
         pezzo_js(mini, "function toggleSellCur(){", "\n}\n") + "\n}",
         """
 const l = {valuta:'chf', priceChf:45, priceEur:0, price:56250, lampoPct:0};
@@ -179161,7 +179163,12 @@ fuso = 'EUR'; out.serie.push(valutaVendiDiSerie()); fuso = 'CHF';
 myMercatinoChf = false; out.serie.push(valutaVendiDiSerie());
 toggleSellCur(); toggleSellCur(); out.spento = giro.slice(); giro = [];
 myMercatinoChf = true; sellValuta = 'sats';
-toggleSellCur(); toggleSellCur(); toggleSellCur(); out.giro = giro;
+toggleSellCur(); toggleSellCur(); toggleSellCur(); out.giro = giro; giro = [];
+fuso = 'EUR'; sellValuta = 'sats';
+toggleSellCur(); toggleSellCur(); toggleSellCur(); out.fuori = giro; giro = [];
+sellChfDiPartenza = true; sellValuta = 'chf';
+toggleSellCur(); toggleSellCur(); toggleSellCur(); out.nato = giro; giro = [];
+sellChfDiPartenza = false; fuso = 'CHF';
 console.log(JSON.stringify(out));
 """])
     out = _node_banco(js)
@@ -179186,6 +179193,15 @@ console.log(JSON.stringify(out));
     prova("il giro del bottoncino: sats → € → CHF → sats; a leva spenta "
           "sats ⇄ €", (["eur", "chf", "sats"], ["eur", "sats"]),
           (out.get("giro"), out.get("spento")))
+    # 17 dic 2026: i franchi nel giro solo a chi li usa
+    prova("fuori dalla Svizzera il bottoncino gira sats ⇄ €, senza CHF",
+          ["eur", "sats", "eur"], out.get("fuori"))
+    prova("...ma un annuncio nato in franchi (modifica, duplicato) tiene "
+          "il CHF nel giro", ["sats", "eur", "chf"], out.get("nato"))
+    prova("il form torna senza franchi di partenza a ogni azzeramento, e "
+          "la modifica li prende dall'annuncio", (2, 1),
+          (mini.count("sellChfDiPartenza = false; impostaSellValuta(valutaVendiDiSerie());"),
+           mini.count("sellChfDiPartenza = inChf(l);")))
     prova("la card del telefono tiene l'euro SOLO per l'euro, e i franchi "
           "a parte", (True, True),
           ("priceEur: a.valuta === 'chf' ? 0 : (a.prezzo_eur||0)," in mini,
