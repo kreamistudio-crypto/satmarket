@@ -217751,8 +217751,9 @@ def prove_estensione_porta():
            "p.textContent = 'Solo i tuoi annunci: foto e testi devono essere tuoi.';" in st_codice,
            "attachShadow({mode: 'closed'})" in st_codice])
     prova("su Vinted il tasto c'e' solo se l'annuncio e' tuo; Subito lo dice la riga", True,
-          _in_ordine(st_codice, "function mio(a){", "if (a.store !== 'vinted') return true;", "return eMioVinted({",
-                     "const qui = a && mio(a) ? a.link : '';"))
+          _in_ordine(st_codice, "function mio(a){", "if (a.store !== 'vinted') return true;",
+                     "const pagina = idDaPaginaVinted(", "const si = eMioVinted({",
+                     "if (si) mioGia = a.link;", "const qui = a && mio(a) ? a.link : '';"))
     _sfp = pezzo_js(ponte_codice, "async function scaricaFotoPorta(store, lista){", "\n}\n")
     prova("il ponte: UNA rete, in `scaricaFotoPorta`, dopo il giudice dell'host, senza cookie, referrer ne' redirect",
           [1, 1, True],
@@ -217844,6 +217845,13 @@ r.subitoLd = datiPorta({annuncio: sub, ld: {'@type': 'Product', name: 'Ruote',
 r.tante = fotoPorta('vinted', Array.from({length: 9}, (_, i) => 'https://images1.vinted.net/t/' + i + '.webp')).length;
 r.senzaTitolo = datiPorta({annuncio: vin, ld: {'@type': 'Product', description: 'x'}, og: {}, dom: {}});
 r.senzaAnnuncio = datiPorta({annuncio: null, ld: {name: 'x'}});
+const pag = (venditore) => 'self.__next_f.push([1,"{\\"sessionProps\\":{\\"initialSessionData\\":{\\"userId\\":777,\\"x\\":1}},'
+  + '\\"$L126\\",null,{\\"itemId\\":\\"123\\",\\"sellerId\\":\\"' + venditore + '\\"},{\\"data\\":{\\"item_id\\":123,\\"seller_id\\":' + venditore + '}}"])';
+const PAG = pag('777'), ALTRUI = pag('888');
+r.pagina = [idDaPaginaVinted(PAG, '123'), idDaPaginaVinted(ALTRUI, '123'), idDaPaginaVinted(PAG, '12'),
+  idDaPaginaVinted(PAG, '12.*'), idDaPaginaVinted('', '123')];
+r.mioPagina = [PAG, ALTRUI].map(t => { const g = idDaPaginaVinted(t, '123');
+  return eMioVinted({id: '123', testata: g.io ? [g.io] : [], venditore: g.venditori}); });
 r.mio = [
   eMioVinted({id: '123', modifica: ['/items/123/edit']}),
   eMioVinted({id: '12', modifica: ['/items/123/edit']}),
@@ -217890,6 +217898,11 @@ console.log(JSON.stringify(r));
           ["'main img" in st, "dom.foto = tutti('[class*=\"gallery\" i] img')" in st])
     prova("al piu' 5 foto; senza titolo o senza annuncio niente", [5, None, None],
           [out["tante"], out["senzaTitolo"], out["senzaAnnuncio"]])
+    prova("Vinted dal vivo: chi sei e chi vende dal payload della pagina (la testata non ha il profilo, "
+          "il «Modifica» manca «In elaborazione»); mai per prefisso, mai un id non numerico",
+          [{"io": "777", "venditori": ["777"]}, {"io": "777", "venditori": ["888"]}, {"io": "777", "venditori": []},
+           {"io": "", "venditori": []}, {"io": "", "venditori": []}], out["pagina"])
+    prova("...il tuo annuncio e' tuo, quello di un altro no", [True, False], out["mioPagina"])
     prova("e' tuo: il «Modifica» di QUESTO annuncio, o il tuo profilo uguale a chi vende; mai per prefisso o a vuoto",
           [True, False, False, True, False, False, False], out["mio"])
 

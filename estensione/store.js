@@ -160,6 +160,21 @@ function datiPorta(p){
   };
 }
 
+/* PURA: chi sei e chi vende, dai dati che la pagina Vinted porta con se'
+   (il payload di Next.js negli <script>, visto dal vivo il 17 dic 2026 sul
+   proprio annuncio e su uno altrui). La testata NON ha il tuo profilo (sta
+   solo nel menu a tendina) e il «Modifica» manca finche' l'annuncio e'
+   «In elaborazione»: senza questo il tasto non compariva mai.
+   «io» = `initialSessionData.userId` (la sessione); «venditori» = il
+   `sellerId` / `seller_id` scritto accanto a QUESTO `itemId`. */
+function idDaPaginaVinted(testo, id){
+  if (!/^\d+$/.test(String(id || ''))) return {io: '', venditori: []};
+  const t = String(testo || '').replace(/\\"/g, '"');
+  const io = (/"initialSessionData"\s*:\s*\{\s*"userId"\s*:\s*"?(\d+)/.exec(t) || [])[1] || '';
+  const re = new RegExp('"(?:itemId|item_id)"\\s*:\\s*"?' + id + '"?\\s*,\\s*"(?:sellerId|seller_id)"\\s*:\\s*"?(\\d+)', 'g');
+  return {io, venditori: [...new Set([...t.matchAll(re)].map(m => m[1]))]};
+}
+
 /* PURA: sulla pagina Vinted l'annuncio e' TUO? `p` = {id, modifica (i
    link della pagina), testata (i numeri dei profili nella testata),
    venditore (i numeri del profilo di chi vende)} */
@@ -210,15 +225,20 @@ function eMioVinted(p){
     return datiPorta({annuncio: a, ld, og, dom});
   }
 
+  let mioGia = '';   // l'ultimo link riconosciuto tuo: non si rilegge ogni giro
   function mio(a){
     if (a.store !== 'vinted') return true;   // Subito: vedi le regole in cima
-    return eMioVinted({
+    if (mioGia === a.link) return true;
+    const pagina = idDaPaginaVinted(tutti('script:not([src])').map(x => x.textContent).join('\n'), a.id);
+    const si = eMioVinted({
       id: a.id,
       modifica: tutti('a[href*="/edit"]').map(x => x.getAttribute('href')),
-      testata: numeriProfilo(tutti('header a[href*="/member/"]')),
+      testata: numeriProfilo(tutti('header a[href*="/member/"]')).concat(pagina.io ? [pagina.io] : []),
       venditore: numeriProfilo(tutti('[data-testid^="user-info"] a[href*="/member/"], [data-testid="profile-username"]')
-        .map(n => n.closest('a') || n)),
+        .map(n => n.closest('a') || n)).concat(pagina.venditori),
     });
+    if (si) mioGia = a.link;
+    return si;
   }
 
   function tasto(){
