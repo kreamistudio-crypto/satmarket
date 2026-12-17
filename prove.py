@@ -242481,7 +242481,7 @@ def prove_sbaratto_avvisi_venditore():
     rvp = _fn_js(mini, "function renderViaEuroPasso(){")
     prova("dopo «Continua»: presa caduta = il foglio si chiude e si resta in cassa; "
           "ordine nato = la pagina dell'ordine coi passi", [True, True, True],
-          ["toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);" in rvp,
+          ["toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente'" in rvp,
            "viaEuroApriOrdine(nOrdine);" in rvp,
            rvp.index("VIA_EURO_CADUTI.indexOf(o.stato) >= 0") < rvp.index("viaEuroApriOrdine(nOrdine);")])
     # L'INDIETRO DALL'ORDINE VA A «I TUOI ORDINI» (6 dic 2026, Andrea dalla
@@ -243388,17 +243388,25 @@ def prove_salvadanaio():
     b.ora[0] += 3599
     b.giro()
     prima = (b.imp(2)["stato"], b.ord(8))
+    # (17 dic 2026, voce 18) dieci minuti prima chi vende riceve la domanda,
+    # e l'annullo aspetta dieci minuti dalla domanda
+    chiesto = any(a[0] == VEND and "non ha ancora detto" in a[1] for a in b.tasti)
     b.ora[0] += 2
     b.giro()
-    prova("senza «Ho inviato gli euro» entro un'ora l'ordine si chiude, i sats "
-          "tornano liberi e chi compra lo sa",
-          [("attesa", "creato"), "liberato", "annullato", 98_100, (COMP, "via-euro:annullato")],
-          [prima, b.imp(2)["stato"], b.ord(8), b.saldo(), b.avvisi[-1]])
+    dopo_ora = b.imp(2)["stato"]
+    b.ora[0] += 600
+    b.giro()
+    prova("senza «Ho inviato gli euro» entro un'ora (e dieci minuti dalla domanda a "
+          "chi vende) l'ordine si chiude, i sats tornano liberi e chi compra lo sa",
+          [("attesa", "creato"), True, "attesa", "liberato", "annullato", 98_100,
+           (COMP, "via-euro:annullato")],
+          [prima, chiesto, dopo_ora, b.imp(2)["stato"], b.ord(8), b.saldo(), b.avvisi[-1]])
     # i promemoria e il giorno dei moderatori
     b.ordine(9, deposito=50_000)
     b.come(COMP, amb["salvadanaio_inviato"], 9, "", "")
     def _arrivi():
-        return sum(1 for a in b.tasti if a[0] == VEND and "Ti arrivano" in a[1])
+        return sum(1 for a in b.tasti if a[0] == VEND
+                   and ("Ti arrivano" in a[1] or "⏰ Promemoria" in a[1]))
     quanti = [_arrivi()]
     for passo in (599, 2, 100, 6500, 79_198, 2):
         b.ora[0] += passo
@@ -245319,6 +245327,9 @@ console.log(JSON.stringify(r));
         x.tocco(VEND, f"ok:{i1}")
         x.ora[0] += a["SALVADANAIO_INVIO_S"] + 5
         x.giro()
+        # (17 dic 2026, voce 18) l'annullo aspetta dieci minuti dalla domanda
+        x.ora[0] += 600
+        x.giro()
         return x, i1, i2
     x, i1, i2 = manca_la_seconda()
     prova("parte 1 mandata e confermata, parte 2 non mandata entro l'ora: la 2 va "
@@ -245347,6 +245358,9 @@ console.log(JSON.stringify(r));
     x = diviso_banco()
     i1, i2 = diviso(x, 78)
     x.ora[0] += x.amb["SALVADANAIO_INVIO_S"] + 5
+    x.giro()
+    # (17 dic 2026, voce 18) prima la domanda a chi vende, poi dieci minuti
+    x.ora[0] += 600
     x.giro()
     prova("nessuna parte mandata entro l'ora: tutte e due liberate, l'ordine "
           "annullato, chi compra avvisato UNA volta, i saldi tornano interi",
@@ -245492,6 +245506,125 @@ console.log(JSON.stringify(r));
     prova("«Salva» del salvadanaio mostra la spunta «Salvato» sul velo", [True, False],
           ["await spuntaAttesaP2P('Salvato');" in _veli[1], "toast('Salvato" in _veli[1]])
     loop.close()
+
+
+def prove_cure_sbaratto_gruppo2():
+    """LE CURE DEL GRUPPO 2 (17 dic 2026, i testi nuovi delle prove dal vivo
+    di $₿aratto; Andrea alle 19:14: «fai tutto tu»). «Hai venduto» col
+    ritiro a mano, il motivo vero di «un acquisto alla volta», il
+    promemoria che si dice promemoria, la domanda a chi vende prima
+    dell'annullo, il salvadanaio rimasto vuoto, un messaggio in meno a chi
+    compra dal libro, l'annullo prima dei dati, il motivo della presa
+    caduta."""
+    print("\n[le cure del gruppo 2 di $₿aratto, 17 dic]")
+    import sqlite3 as _sq
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    # --- voce 9: «Hai venduto» col ritiro a mano ------------------------
+    amb = {}
+    exec(pezzo("frase_hai_venduto_a_mano"), amb)
+    f9 = amb["frase_hai_venduto_a_mano"]
+    prova("voce 9: ritiro e servizio senza «spedisci», la spedizione resta la sua",
+          [True, True, False, True, "", ""],
+          ["ritiro" in f9("ritiro") and "Spedisci" not in f9("ritiro"),
+           "giorno e ora" in f9("servizio"), "set" in f9("ritiro"),
+           "tutto il set" in f9("ritiro", True), f9("spedizione"), f9("digitale")])
+    inc = pezzo("_incassa_ordine")
+    prova("...e «Hai venduto» la usa nel pezzo singolo e nel set",
+          [True, 2], ["frase_hai_venduto_a_mano" in inc, inc.count("if a_mano")])
+    # --- voce 12: un acquisto alla volta, detto ---------------------------
+    prova("voce 12: «un acquisto alla volta» dice il motivo vero, Lightning e on-chain",
+          [2, False, True],
+          [_SORGENTE.count("troppi_vivi(con, compratore):\n        raise HTTPException(409, SALVADANAIO_UNO_ALLA_VOLTA)"),
+           "troppi_vivi(con, compratore):\n        raise HTTPException(409, \"Questa offerta" in _SORGENTE,
+           "annullalo dai tuoi Ordini" in _SORGENTE])
+    # --- voci 21 e 18: il promemoria e la domanda -------------------------
+    amb = {"salvadanaio_soldi": lambda e, f: f"{e} {f}", "salvadanaio_parola": lambda f: "gli euro",
+           "salvadanaio_coin_di": lambda f: None, "SALVADANAIO_NOMI": {"Satispay": "Satispay"},
+           "P2P_ONCHAIN_RETI_USDT": {"USDT (Tron)": {"nome": "Tron"}},
+           "SALVADANAIO_INVIO_S": 3600, "SALVADANAIO_CHIEDI_PRIMA_S": 600}
+    for f in ("salvadanaio_testo_arrivo", "salvadanaio_da_chiedere",
+              "salvadanaio_da_annullare", "salvadanaio_testo_chiedi"):
+        exec(pezzo(f), amb)
+    ta = amb["salvadanaio_testo_arrivo"]
+    prova("voce 21: il primo avviso resta quello approvato, i promemoria si dicono "
+          "promemoria (euro e USDT, con l'id)",
+          [True, True, True, True],
+          [ta(2, "Satispay").startswith("💶 Ti arrivano 2 EUR con Satispay"),
+           ta(2, "Satispay", promemoria=True).startswith("⏰ Promemoria: chi compra"),
+           "su Tron" in ta(3, "USDT (Tron)", "USDT", "0xab", True)
+           and ta(3, "USDT (Tron)", "USDT", "0xab", True).endswith("0xab"),
+           "«Non li vedo»" in ta(2, "Satispay", promemoria=True)])
+    prova("...e i giri Lightning e on-chain mandano i promemoria come promemoria",
+          [True, True],
+          ['_avvisa_arrivo_salvadanaio(i["id"], promemoria=True)' in pezzo("giro_salvadanaio"),
+           '_avvisa_arrivo_salvadanaio_oc(i["id"], promemoria=True)' in pezzo("giro_salvadanaio_oc")])
+    ch, an = amb["salvadanaio_da_chiedere"], amb["salvadanaio_da_annullare"]
+    i = {"stato": "attesa", "creato": 1000, "chiesto_il": 0}
+    prova("voce 18: la domanda a chi vende a 50 minuti, una volta; l'annullo solo "
+          "passata l'ora E dieci minuti dalla domanda",
+          [[False, True, False], [False, False, False, True], False],
+          [[ch(i, 1000 + 2990), ch(i, 1000 + 3010), ch(dict(i, chiesto_il=4010), 1000 + 3100)],
+           [an(i, 1000 + 4000), an(dict(i, chiesto_il=4100), 4650),
+            an(dict(i, chiesto_il=4010), 4010 + 590), an(dict(i, chiesto_il=4010), 4010 + 600)],
+           ch(dict(i, stato="inviato"), 9999)])
+    tc = amb["salvadanaio_testo_chiedi"]
+    prova("...e la domanda dice la cifra, il metodo e i 10 minuti",
+          True, "2 EUR con Satispay: fra 10 minuti" in tc(2, "Satispay"))
+    gs = pezzo("giro_salvadanaio")
+    prova("...e il giro chiede prima di annullare",
+          True, gs.index("_salvadanaio_chiedi_se_serve") < gs.index("salvadanaio_da_annullare(i, adesso)"))
+    # --- voce 26: il salvadanaio rimasto vuoto ---------------------------
+    con = _sq.connect(":memory:")
+    con.execute("CREATE TABLE salvadanaio_impegni(venditore_tg INTEGER, stato TEXT)")
+    saldi = {1: 494, 2: 5000, 3: 300}
+    amb = {"salvadanaio_saldo": lambda c, t: saldi[t], "SALVADANAIO_DOMANDA_MIN_SATS": 1000,
+           "_fmt_sats": lambda n: str(n)}
+    exec(pezzo("salvadanaio_vuoto_da_dire"), amb)
+    exec(pezzo("salvadanaio_testo_vuoto"), amb)
+    con.execute("INSERT INTO salvadanaio_impegni VALUES(3, 'attesa')")
+    vd = amb["salvadanaio_vuoto_da_dire"]
+    prova("voce 26: vuoto sotto i 1.000 sats liberi, mai con un altro acquisto aperto",
+          [494, -1, -1], [vd(con, 1), vd(con, 2), vd(con, 3)])
+    prova("...col testo che dice i sats rimasti, e dopo ogni vendita",
+          [True, True],
+          ["Ti restano 494 sats liberi" in amb["salvadanaio_testo_vuoto"](494),
+           "_salvadanaio_avvisa_se_vuoto" in pezzo("_salvadanaio_paga")])
+    # --- voci 30 e 32: chi compra dal libro -------------------------------
+    amb = {"VIA_EURO_RISCHIO": "x", "_durata_detta_p2p": lambda s: "3 ore"}
+    for f in ("_via_euro_cambia", "via_euro_tace_pronto", "_testo_via_euro"):
+        exec(pezzo(f), amb)
+    tp, tv = amb["via_euro_tace_pronto"], amb["_testo_via_euro"]
+    prova("voce 30: «il pagamento è pronto, tra poco» tace; coi dati gia' detti no",
+          [True, False, False], [tp("garanzia_pagata", "active", False),
+                                 tp("garanzia_pagata", "active", True), tp("recapito", "", False)])
+    prova("voce 32: annullato prima dei dati = «non hai pagato niente»; dopo, la frase di sempre",
+          [True, True],
+          ["non hai pagato niente" in tv("annullato", "", senza_dati=True),
+           "Se avevi già mandato gli euro" in tv("annullato", "")])
+    ev = pezzo("_avvisi_evento_p2p") if "def _avvisi_evento_p2p(" in _SORGENTE else _SORGENTE
+    prova("...e gli avvisi dello scambio (Lightning e on-chain) usano tutt'e due",
+          [True, True, True],
+          ["_vt(momento, ev[\"dettaglio\"]" in _SORGENTE, "senza_dati=not dati.get(\"recapito_detto\")" in _SORGENTE,
+           "_vt(\"garanzia_pagata\", \"active\", detto)" in pezzo("_testo_via_euro_oc")])
+    # --- voce 29: il motivo della presa caduta -----------------------------
+    js = (_fn_js(mini, "function viaEuroPerche(o){")
+          + "const MOTIVI_CANTDO = {'invalid-order-status': 'l\\'ordine non è più disponibile',"
+          " 'pending-order-exists': 'hai già un ordine in corso', 'price-too-stale': 'prezzo X'};\n"
+          + r"""
+const r = [viaEuroPerche({cantDo: 'La richiesta è stata rifiutata: l\'ordine non è più disponibile'}),
+           viaEuroPerche({cantDo: 'La richiesta è stata rifiutata: hai già un ordine in corso'}),
+           viaEuroPerche({stato: 'scaduto'}), viaEuroPerche({stato: 'annullato'}), viaEuroPerche(null)];
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("il motivo della presa caduta", "node non c'e'")
+    else:
+        prova("voce 29: la presa caduta dice perche', senza parole del P2P; se non si sa, niente",
+              ["Qualcun altro ha preso l'offerta un attimo prima: riprova",
+               "Hai già un pagamento in corso: finiscilo o annullalo, poi riprova",
+               "Chi vende non ha risposto in tempo: riprova", "", ""], out)
+    prova("...e il toast lo aggiunge", True, "viaEuroPerche(o)" in mini)
 
 
 def prove_cure_sbaratto_17dic():
@@ -248579,15 +248712,20 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           amb["salvadanaio_oc_libera_ordine"](b.con, 11))
     b.ora[0] += 600 + 1
     b.giro()
-    prova("10 minuti: il promemoria a chi vende", (VEND, True),
-          (b.tasti[-1][0], "Ti arrivano" in b.tasti[-1][1]))
+    prova("10 minuti: il promemoria a chi vende, detto promemoria (17 dic 2026, voce 21)",
+          (VEND, True), (b.tasti[-1][0], "⏰ Promemoria" in b.tasti[-1][1]))
     b.ordine_oc(12, 20_000)
     imp12 = b.compra(12, cid)["impegno"]
     b.ora[0] += amb["SALVADANAIO_INVIO_S"] + 1
     b.giro()
-    prova("chi compra non manda gli euro entro l'ora: annullato, sats liberi, ordine "
-          "chiuso, lui lo sa", ["liberato", "annullato", True],
-          [b.imp(imp12)["stato"], b.con.execute(
+    # (17 dic 2026, voce 18) prima la domanda a chi vende, poi dieci minuti
+    chiesto = (b.tasti[-1][0], "non ha ancora detto" in b.tasti[-1][1])
+    b.ora[0] += 600
+    b.giro()
+    prova("chi compra non manda gli euro entro l'ora: chi vende riceve la domanda, "
+          "e dieci minuti dopo annullato, sats liberi, ordine chiuso, lui lo sa",
+          [(VEND, True), "liberato", "annullato", True],
+          [chiesto, b.imp(imp12)["stato"], b.con.execute(
               "SELECT stato FROM onchain_ordini WHERE id=12").fetchone()[0],
            (COMP, "via-euro:annullato") in b.avvisi])
     b.ora[0] += 86400
@@ -265296,7 +265434,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -271169,6 +271307,7 @@ def main():
               prove_woo_plugin,
               prove_woo_cassa,
               prove_cure_sbaratto_17dic,
+              prove_cure_sbaratto_gruppo2,
               prove_nodo_pubblico,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])

@@ -23405,8 +23405,17 @@ def _via_euro_cambia(momento: str, dettaglio: str) -> bool:
     return False
 
 
+def via_euro_tace_pronto(momento: str, dettaglio: str, detto: bool) -> bool:
+    """PURA (17 dic 2026, voce 30 delle prove dal vivo): «Il pagamento e'
+    pronto, tra poco ti diciamo dove» a chi paga in euro non si manda piu':
+    era il primo di tre messaggi in fila, e quello che serve e' il recapito
+    (`_testo_via_euro("recapito")`, «Manda 13 €…»). Vero = si tace."""
+    return momento == "garanzia_pagata" and dettaglio == "active" and not detto
+
+
 def _testo_via_euro(momento: str, dettaglio: str, nome: str = "",
-                    cifra: str = "", detto: bool = False, minuti: int = 0) -> str:
+                    cifra: str = "", detto: bool = False, minuti: int = 0,
+                    senza_dati: bool = False) -> str:
     """PURA: la frase a chi paga in euro (testi approvati da Andrea il 25
     nov 2026, sera: le quattro prime, poi l'annullo chiesto, il pagamento
     fermo e «rischi di perdere gli euro» al posto di «il pagamento si
@@ -23444,6 +23453,13 @@ def _testo_via_euro(momento: str, dettaglio: str, nome: str = "",
     if momento == "payout_fallito":
         return ("⚠️ <b>Il pagamento del tuo acquisto si è fermato:</b> i tuoi "
                 "soldi sono al sicuro. Scrivici da Assistenza e lo sistemiamo.")
+    # (17 dic 2026, voce 32 delle prove dal vivo) annullato PRIMA che chi
+    # compra avesse i dati (`senza_dati`, lo dice solo chi lo sa: lo scambio
+    # del libro): non puo' aver mandato niente, e «se avevi già mandato gli
+    # euro, scrivici» lo spaventava per niente. Le parole della pagina
+    if senza_dati:
+        return ("❌ <b>Il pagamento in euro non è partito:</b> non hai pagato "
+                "niente. Se vuoi, riprova dall'annuncio.")
     return ("❌ <b>Il pagamento in euro è stato annullato:</b> l'acquisto non è "
             "pagato. Se avevi già mandato gli euro, scrivici da Assistenza.")
 
@@ -24046,7 +24062,10 @@ SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -20.0, 15.0
 SALVADANAIO_RECAPITO_MAX = 300
 SALVADANAIO_VERSA_MIN_SATS = 1000
 SALVADANAIO_VERSA_SECONDI = 3600          # vita della fattura del versamento
+SALVADANAIO_UNO_ALLA_VOLTA = ("Hai già un acquisto con $₿aratto da pagare: "
+                              "finiscilo o annullalo dai tuoi Ordini, poi riprova")
 SALVADANAIO_INVIO_S = 3600                # chi paga ha un'ora per «Ho inviato»
+SALVADANAIO_CHIEDI_PRIMA_S = 600         # la domanda a chi vende, 10 min prima dell'annullo
 SALVADANAIO_PROMEMORIA_S = (600, 7200)    # i promemoria a chi vende i sats
 SALVADANAIO_MODERATORI_S = 86400          # poi decidono i moderatori
 # la fattura del deposito: vive abbastanza da coprire l'ora di chi paga,
@@ -24447,6 +24466,10 @@ def _colonna_txid_usdt(con, tabella: str) -> None:
     # punto: gli euro interi restano in `euro`
     if "quanto" not in gia:
         con.execute(f"ALTER TABLE {tabella} ADD COLUMN quanto TEXT DEFAULT ''")
+    # ...e (17 dic 2026, voce 18) quando si e' chiesto a chi vende se gli
+    # euro sono arrivati, prima dell'annullo dell'ora (`salvadanaio_da_chiedere`)
+    if "chiesto_il" not in gia:
+        con.execute(f"ALTER TABLE {tabella} ADD COLUMN chiesto_il INTEGER DEFAULT 0")
 
 
 # QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «bisogna anche far vedere
@@ -25918,8 +25941,10 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     # Nell'uso normale non si vede: l'ordine rifatto sullo stesso oggetto
     # libera il suo di prima PRIMA di arrivare qui (`compra`). Il giudice
     # che fa fede e' `salvadanaio_blocca`, nel tratto senza await.
+    # (17 dic 2026, voce 12 delle prove dal vivo) il motivo vero: «non c'e'
+    # piu', riprova» faceva riprovare all'infinito
     if salvadanaio_troppi_vivi(con, compratore):
-        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        raise HTTPException(409, SALVADANAIO_UNO_ALLA_VOLTA)
     if metodo not in c["pronti"]:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
@@ -26187,12 +26212,30 @@ def salvadanaio_di_ordini(con, righe, tg_id) -> None:
 
 
 def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR",
-                             txid: str = "") -> str:
+                             txid: str = "", promemoria: bool = False) -> str:
     """PURA: il messaggio a chi vende i sats (testo approvato da Andrea,
     4 dic 2026). In USDT (7 dic 2026, sbaratto-usdt) la rete, il wallet al
-    posto del conto e l'id della transazione da cercare sull'explorer."""
+    posto del conto e l'id della transazione da cercare sull'explorer.
+    `promemoria` (17 dic 2026, voce 21 delle prove dal vivo: i promemoria a
+    10 minuti e 2 ore erano lo stesso testo del primo, e sembrava un
+    acquisto nuovo): «⏰ Promemoria», chi compra DICE di averli mandati, e
+    la strada se non arrivano."""
     soldi = salvadanaio_soldi(euro, fiat)
     parola = salvadanaio_parola(fiat)
+    if promemoria:
+        if salvadanaio_coin_di(fiat) or str(fiat or "").upper() == "USDT":
+            rete = (metodo[metodo.find("(") + 1:metodo.rfind(")")] if "(" in metodo else ""
+                    ) if salvadanaio_coin_di(fiat) else (
+                    P2P_ONCHAIN_RETI_USDT.get(metodo) or {}).get("nome", "")
+            return (f"⏰ Promemoria: chi compra con $₿aratto dice di averti mandato "
+                    f"{soldi}{' su ' + rete if rete else ''}. Quando li vedi nel tuo "
+                    f"wallet, tocca «Ho ricevuto {parola}»; se non arrivano, tocca "
+                    f"«Non li vedo»."
+                    + (f"\nId della transazione: {txid}" if txid else ""))
+        return (f"⏰ Promemoria: chi compra con $₿aratto dice di averti mandato "
+                f"{soldi} con {SALVADANAIO_NOMI.get(metodo, metodo)}. Quando li vedi "
+                f"sul conto, tocca «Ho ricevuto {parola}»; se non arrivano, tocca "
+                f"«Non li vedo».")
     # (10 dic 2026, sbaratto-crypto) in una moneta del P2P lo stesso testo
     # degli USDT: la rete del metodo, il wallet, l'id della transazione
     if salvadanaio_coin_di(fiat):
@@ -26210,6 +26253,83 @@ def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR",
     return (f"💶 Ti arrivano {soldi} con {SALVADANAIO_NOMI.get(metodo, metodo)} "
             f"da chi compra con $₿aratto. Quando li vedi sul conto, tocca "
             f"«Ho ricevuto {parola}».")
+
+
+# PRIMA DELL'ANNULLO DELL'ORA, LA DOMANDA A CHI VENDE (17 dic 2026, voce 18
+# delle prove dal vivo, sì di Andrea): chi compra a volte manda gli euro e
+# non tocca «Ho inviato»; all'ora l'acquisto si annullava e chi vende, coi
+# soldi sul conto, poteva solo scrivere all'assistenza. Dieci minuti prima
+# chi vende riceve la domanda col tasto «Ho ricevuto»: se lo tocca
+# l'acquisto va avanti (la conferma vale anche da 'attesa'), se no si
+# annulla come sempre — mai prima di dieci minuti dalla domanda.
+def salvadanaio_da_chiedere(i: dict, adesso: int) -> bool:
+    """PURA: e' ora di chiedere a chi vende? Solo su 'attesa', una volta."""
+    return (i.get("stato") == "attesa" and not int(i.get("chiesto_il") or 0)
+            and adesso - int(i.get("creato") or 0)
+            > SALVADANAIO_INVIO_S - SALVADANAIO_CHIEDI_PRIMA_S)
+
+
+def salvadanaio_da_annullare(i: dict, adesso: int) -> bool:
+    """PURA: l'acquisto senza «Ho inviato» si annulla: passata l'ora E
+    passati dieci minuti dalla domanda a chi vende."""
+    chiesto = int(i.get("chiesto_il") or 0)
+    return (i.get("stato") == "attesa"
+            and adesso - int(i.get("creato") or 0) > SALVADANAIO_INVIO_S
+            and chiesto > 0 and adesso - chiesto >= SALVADANAIO_CHIEDI_PRIMA_S)
+
+
+def salvadanaio_testo_chiedi(euro: int, metodo: str, fiat: str = "EUR") -> str:
+    """PURA: la domanda a chi vende prima dell'annullo (voce 18)."""
+    soldi = salvadanaio_soldi(euro, fiat)
+    parola = salvadanaio_parola(fiat)
+    minuti = max(1, SALVADANAIO_CHIEDI_PRIMA_S // 60)
+    if salvadanaio_coin_di(fiat) or str(fiat or "").upper() == "USDT":
+        return (f"⏳ Chi compra con $₿aratto non ha ancora detto di averti mandato "
+                f"{soldi}: fra {minuti} minuti l'acquisto si annulla da solo e i tuoi "
+                f"sats tornano liberi. Se li vedi già nel tuo wallet, tocca "
+                f"«Ho ricevuto {parola}».")
+    return (f"⏳ Chi compra con $₿aratto non ha ancora detto di averti mandato "
+            f"{soldi} con {SALVADANAIO_NOMI.get(metodo, metodo)}: fra {minuti} minuti "
+            f"l'acquisto si annulla da solo e i tuoi sats tornano liberi. Se li hai "
+            f"già ricevuti sul conto, tocca «Ho ricevuto {parola}».")
+
+
+async def _chiedi_arrivo_salvadanaio(imp_id: int, oc: bool = False) -> None:
+    """La domanda a chi vende, col solo «Ho ricevuto» (niente «Non li vedo»:
+    chi compra non ha detto niente, non c'e' niente da contestare)."""
+    tabella = "salvadanaio_oc_impegni" if oc else "salvadanaio_impegni"
+    con = db()
+    imp = con.execute(f"SELECT * FROM {tabella} WHERE id=?", (imp_id,)).fetchone()
+    con.close()
+    if not imp:
+        return
+    parola = salvadanaio_parola(imp["fiat"])
+    tasti = ([(f"Ho ricevuto {parola}: apri e conferma", URL_PUBBLICO + "/?sbaratto=1")]
+             if oc else
+             [(f"Ho ricevuto {parola}", f"cb:sd:ok:{int(imp_id)}"),
+              (f"Ho ricevuto {parola}: apri e conferma",
+               "fuori:" + URL_PUBBLICO + "/?sbaratto=1")])
+    await notifica(int(imp["venditore_tg"]),
+                   salvadanaio_testo_chiedi(_sd_cifra(imp), imp["metodo"], imp["fiat"]),
+                   tasti)
+
+
+async def _salvadanaio_chiedi_se_serve(i: dict, adesso: int, oc: bool = False) -> bool:
+    """Nel giro: la domanda, scritta prima (una volta sola anche con due
+    giri insieme) e mandata dopo. Vero = chiesto adesso."""
+    if not salvadanaio_da_chiedere(i, adesso):
+        return False
+    tabella = "salvadanaio_oc_impegni" if oc else "salvadanaio_impegni"
+    con = db()
+    try:
+        cur = con.execute(f"UPDATE {tabella} SET chiesto_il=? WHERE id=? AND "
+                          "stato='attesa' AND COALESCE(chiesto_il, 0)=0", (adesso, i["id"]))
+        con.commit()
+    finally:
+        con.close()
+    if cur.rowcount:
+        await _chiedi_arrivo_salvadanaio(int(i["id"]), oc)
+    return bool(cur.rowcount)
 
 
 def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> list:
@@ -26235,7 +26355,7 @@ def _tastiera_ricevuto_in_lite(imp_id: int, fiat: str = "EUR") -> dict:
         "callback_data": f"sd:ok:{int(imp_id)}"}]]}
 
 
-async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
+async def _avvisa_arrivo_salvadanaio(imp_id: int, promemoria: bool = False) -> None:
     """«Ti arrivano…» a chi vende i sats, e i suoi due promemoria. DAL GIRO
     DEGLI AVVISI (15 dic 2026, cantiere avvisi-salvadanaio; era un
     `bot_api` diretto, il punto 2 della revisione del 4 dic): chi vende con
@@ -26249,7 +26369,7 @@ async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
         return
     await notifica(int(imp["venditore_tg"]),
                    salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
-                                            _campo_riga(imp, "txid_usdt", "")),
+                                            _campo_riga(imp, "txid_usdt", ""), promemoria),
                    _tastiera_salvadanaio(imp_id, imp["fiat"]))
 
 
@@ -26408,6 +26528,51 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
     # sats), quindi qui non si aggiunge niente: vale per chi vende che
     # conferma, per il moderatore che paga e per il carrello.
     await _incassa_ordine(int(imp["ordine_id"]))
+    # (17 dic 2026, voce 26) chi vende e' rimasto senza sats: glielo si dice
+    for v in {int(p["venditore_tg"]) for p in parti} or {int(imp["venditore_tg"])}:
+        try:
+            await _salvadanaio_avvisa_se_vuoto(v)
+        except Exception as e:
+            print(f"⚠️ salvadanaio: avviso «vuoto» a tg {v}: {e}", flush=True)
+    return True
+
+
+# IL SALVADANAIO RIMASTO VUOTO (17 dic 2026, voce 26 delle prove dal vivo,
+# sì di Andrea): dopo una vendita i sats liberi possono non coprire piu'
+# nessun acquisto, e chi vende non lo sapeva (c'era solo l'avviso «i
+# salvadanai sono vuoti» quando qualcuno vuole pagare). Dopo la vendita
+# che lo porta sotto SALVADANAIO_DOMANDA_MIN_SATS, un messaggio col tasto
+# che apre il salvadanaio. Non con un altro acquisto ancora aperto (i sats
+# possono tornare), e mai dopo un ritiro: li' l'ha svuotato lui.
+def salvadanaio_testo_vuoto(liberi: int) -> str:
+    """PURA: il messaggio del salvadanaio rimasto vuoto."""
+    return (f"🐷 Il tuo salvadanaio è vuoto: ricarica per continuare a vendere. "
+            f"Ti restano {_fmt_sats(max(0, int(liberi)))} sats liberi, troppo "
+            f"pochi per un acquisto.")
+
+
+def salvadanaio_vuoto_da_dire(con, tg_id: int) -> int:
+    """I sats liberi se il salvadanaio di `tg_id` va detto vuoto, altrimenti
+    -1: sotto la soglia e senza acquisti ancora aperti."""
+    liberi = int(salvadanaio_saldo(con, tg_id))
+    if liberi >= SALVADANAIO_DOMANDA_MIN_SATS:
+        return -1
+    aperti = con.execute("SELECT 1 FROM salvadanaio_impegni WHERE venditore_tg=? AND "
+                         "stato IN ('attesa','inviato','confermato','disputa') LIMIT 1",
+                         (int(tg_id),)).fetchone()
+    return -1 if aperti else liberi
+
+
+async def _salvadanaio_avvisa_se_vuoto(tg_id: int) -> bool:
+    con = db()
+    try:
+        liberi = salvadanaio_vuoto_da_dire(con, tg_id)
+    finally:
+        con.close()
+    if liberi < 0:
+        return False
+    await notifica(int(tg_id), salvadanaio_testo_vuoto(liberi),
+                   [("🐷 Apri il salvadanaio", URL_PUBBLICO + "/?sbaratto=1")])
     return True
 
 
@@ -26908,8 +27073,13 @@ async def giro_salvadanaio(adesso=None) -> None:
                     await _salvadanaio_disputa(
                         i["id"], "chi compra ha mandato l'altra parte di questo "
                                  "acquisto diviso, ma questa no entro l'ora.")
-                else:
-                    await _salvadanaio_annulla(i["id"])
+                    continue
+            # (17 dic 2026, voce 18) dieci minuti prima, la domanda a chi vende;
+            # l'annullo aspetta dieci minuti dalla domanda
+            if await _salvadanaio_chiedi_se_serve(i, adesso):
+                continue
+            if salvadanaio_da_annullare(i, adesso):
+                await _salvadanaio_annulla(i["id"])
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
@@ -26926,7 +27096,7 @@ async def giro_salvadanaio(adesso=None) -> None:
                     con.commit()
                     con.close()
                     if cur.rowcount:
-                        await _avvisa_arrivo_salvadanaio(i["id"])
+                        await _avvisa_arrivo_salvadanaio(i["id"], promemoria=True)
         except Exception as e:
             print(f"⚠️ salvadanaio: impegno #{i['id']}: {e}", flush=True)
     try:
@@ -70345,6 +70515,24 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
 # rivelazione, ORE_SILENZIO_DIGITALE dalla consegna mai letta). Il
 # giudice e' PURO e prende i campi, non la riga (il patto di in_ferie):
 # cosi' serve l'ordine vero e la prova in CI.
+def frase_hai_venduto_a_mano(consegna: str, e_set: bool = False) -> str:
+    """PURA: in «Hai venduto», la frase di chi consegna DI PERSONA (17 dic
+    2026, voce 9 delle prove dal vivo di $₿aratto; testi scelti da Claude
+    col via di Andrea, «fai tutto tu»). Il ritiro e il servizio non si
+    spediscono: ci si mette d'accordo, e conferma chi ha comprato (regola
+    ferrea 5). '' = la frase della spedizione di sempre."""
+    if consegna == "ritiro":
+        return ("Mettetevi d'accordo con chi ha comprato per il ritiro"
+                + (" (tutto il set insieme)" if e_set else "")
+                + ": quando ha l'oggetto in mano lo conferma nella Mini App "
+                "e i sats arrivano a te. 🤝")
+    if consegna == "servizio":
+        return ("Mettetevi d'accordo con chi ha comprato su giorno e ora: "
+                "a servizio fatto lo conferma nella Mini App e i sats "
+                "arrivano a te. 🤝")
+    return ""
+
+
 def _coda_ricevuta(consegna: str, via_punto: int, punto_scritto: bool,
                    ind_atteso: int, ind_scritto: bool,
                    zona: str = "", paese: str = "",
@@ -70810,6 +70998,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
                   f"segna l'ordine come spedito nella Mini App: "
                   f"nell'ordine trovi «Come si spedisce?», passo per "
                   f"passo." if entro else "")
+    # COL RITIRO A MANO O IL SERVIZIO niente «spedisci» (17 dic 2026, prova
+    # dal vivo 8 di $₿aratto, voce 9: «Spedisci l'oggetto» a chi lo
+    # consegna di persona). La frase la fa `frase_hai_venduto_a_mano`;
+    # vuota = la spedizione di sempre
+    a_mano = globals().get("frase_hai_venduto_a_mano", lambda _c, _s: "")(
+        o["consegna_scelta"], bool(e_set and len(righe) > 1))
     # (un negozio del carrello con piu' negozi puo' avere una riga sola:
     # allora la frase e' quella del pezzo singolo, 10 dic 2026)
     if e_set and len(righe) > 1:
@@ -70818,6 +71012,7 @@ async def _incassa_ordine(ordine_id: int) -> dict:
                + "!</b> I sats dell'acquirente sono bloccati nel "
                "deposito di garanzia. "
                + (f"Prepara un pacco solo.\n\n{riga_entro}\n" if entro
+                  else f"{a_mano}\n" if a_mano
                   else "Prepara un pacco solo e segna "
                   "l'ordine come spedito nella Mini App. 📦\n"))
         for r in righe:
@@ -70842,7 +71037,7 @@ async def _incassa_ordine(ordine_id: int) -> dict:
                f"🔒 <b>Hai venduto {pezzi} pezzi!</b> ")
         msg += ("I sats dell'acquirente sono bloccati nel deposito di "
                 "garanzia. "
-                + (f"\n\n{riga_entro}" if entro else
+                + (f"\n\n{riga_entro}" if entro else a_mano if a_mano else
                    "Spedisci l'oggetto e segna l'ordine come spedito nella Mini App. 📦"))
         if not esaurito:
             msg += (f"\n\n🏷 L'annuncio resta in vetrina: "
@@ -111231,7 +111426,8 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
                     momento, ev["dettaglio"], nome=nome_altro,
                     cifra=_euro if _euro and not _euro.startswith("da ") else "",
                     detto=bool(dati.get("recapito_detto")),
-                    minuti=_minuti_pagare_scelta_p2p(int(dati.get("minuti_pagare") or 0)))
+                    minuti=_minuti_pagare_scelta_p2p(int(dati.get("minuti_pagare") or 0)),
+                    senza_dati=not dati.get("recapito_detto"))
                 # ...col titolo dell'acquisto in testa (5 dic 2026,
                 # notifiche-titolo)
                 _tve = globals().get("_testa_via_euro")
@@ -111246,6 +111442,16 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
         if via_euro and momento == "concluso":
             print(f"· Evento P2P: {corto} «concluso» a {chi}: chi ha pagato in "
                   "euro lo sente dalla ricevuta dell'ordine", flush=True)
+            testo = via_euro = ""
+        # ...e «il pagamento è pronto, tra poco ti diciamo dove» nemmeno
+        # (17 dic 2026, voce 30 delle prove dal vivo: tre messaggi in fila a
+        # chi compra). La pagina dell'ordine lo dice gia', e il messaggio che
+        # serve e' quello del recapito, «Manda 13 €…», che arriva subito dopo
+        _vt = globals().get("via_euro_tace_pronto")
+        if via_euro and _vt and _vt(momento, ev["dettaglio"],
+                                    bool(dati.get("recapito_detto"))):
+            print(f"· Evento P2P: {corto} «pagamento pronto» a {chi}: chi paga "
+                  "in euro aspetta il messaggio coi dati", flush=True)
             testo = via_euro = ""
         if via_euro:
             testo = via_euro
@@ -155476,6 +155682,10 @@ def _testo_via_euro_oc(o, testo: str):
         return ""
     if t.startswith("🔒 <b>Chi vende ha messo i sats nel deposito di garanzia"):
         detto = "Il recapito è nello scambio" in t
+        # (17 dic 2026, voce 30) senza i dati tace: arrivano col recapito
+        _vt = globals().get("via_euro_tace_pronto")
+        if _vt and _vt("garanzia_pagata", "active", detto):
+            return ""
         return _testo_via_euro("garanzia_pagata", "active", cifra=cifra,
                                detto=detto, minuti=minuti if detto else 0)
     if t.startswith("💶 <b>Chi vende ha scritto dove vuole gli euro.</b>"):
@@ -173076,7 +173286,7 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     if int(deposito) < SALVADANAIO_OC_MIN_SATS:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if salvadanaio_oc_troppi_vivi(con, compratore):
-        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        raise HTTPException(409, SALVADANAIO_UNO_ALLA_VOLTA)
     fiat = salvadanaio_fiat(metodo)
     if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
@@ -173206,7 +173416,7 @@ def _tastiera_salvadanaio_oc(imp_id: int, fiat: str = "EUR") -> list:
             ("Non li vedo", f"cb:sdo:no:{int(imp_id)}")]
 
 
-async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
+async def _avvisa_arrivo_salvadanaio_oc(imp_id: int, promemoria: bool = False) -> None:
     con = db()
     imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
                       (imp_id,)).fetchone()
@@ -173216,7 +173426,7 @@ async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
     # dal giro degli avvisi (15 dic 2026), come quello Lightning
     await notifica(int(imp["venditore_tg"]),
                    salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
-                                            _campo_riga(imp, "txid_usdt", "")),
+                                            _campo_riga(imp, "txid_usdt", ""), promemoria),
                    _tastiera_salvadanaio_oc(imp_id, imp["fiat"]))
 
 
@@ -174131,13 +174341,18 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
                 continue
             if i["stato"] == "attesa" and adesso - int(i["creato"]) > SALVADANAIO_INVIO_S:
                 # (12 dic 2026, regola approvata da Andrea) di un acquisto
-                # diviso con l'altra parte gia' mandata: i moderatori
+                # diviso con l'altra parte gia' mandata: decidono i moderatori
                 if _salvadanaio_oc_altra_mandata(i):
                     await _salvadanaio_oc_disputa(
                         i["id"], "chi compra ha mandato l'altra parte di questo "
                                  "acquisto diviso, ma questa no entro l'ora.")
-                else:
-                    await _salvadanaio_oc_annulla(i["id"])
+                    continue
+            # (17 dic 2026, voce 18) dieci minuti prima, la domanda a chi vende;
+            # l'annullo aspetta dieci minuti dalla domanda
+            if await _salvadanaio_chiedi_se_serve(i, adesso, oc=True):
+                continue
+            if salvadanaio_da_annullare(i, adesso):
+                await _salvadanaio_oc_annulla(i["id"])
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
@@ -174153,7 +174368,7 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
                     con.commit()
                     con.close()
                     if cur.rowcount:
-                        await _avvisa_arrivo_salvadanaio_oc(i["id"])
+                        await _avvisa_arrivo_salvadanaio_oc(i["id"], promemoria=True)
         except Exception as e:
             print(f"⚠️ salvadanaio on-chain: impegno #{i['id']}: {e}", flush=True)
     try:

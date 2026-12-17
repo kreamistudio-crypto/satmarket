@@ -314,6 +314,8 @@ Il carrello con più negozi (dal 10 dicembre 2026; se nei NUMERI DI OGGI $₿ara
 <!-- pezzo libro-052 | libro -->
 ## Libro · Comprare nel mercatino (33/48)
 
+I messaggi del bot a chi vende dal Salvadanaio $₿aratto (dal 17 dicembre 2026, dopo le prove dal vivo): quando chi compra tocca «Ho inviato», arriva «💶 Ti arrivano N € con <metodo>…» coi tasti «Ho ricevuto gli euro» e «Non li vedo»; dopo 10 minuti e dopo 2 ore, se non hai ancora confermato, arriva un promemoria che comincia con «⏰ Promemoria: chi compra con $₿aratto dice di averti mandato…» (prima era lo stesso testo del primo e sembrava un acquisto nuovo). Se invece chi compra NON tocca «Ho inviato», 10 minuti prima che l'acquisto si annulli da solo (dopo un'ora) il bot ti chiede «⏳ Chi compra con $₿aratto non ha ancora detto di averti mandato N €…» col tasto «Ho ricevuto gli euro»: se i soldi ti sono già arrivati lo tocchi e l'acquisto va avanti; se no non fai niente, e 10 minuti dopo l'acquisto si annulla e i tuoi sats tornano liberi. Dopo una vendita che ti lascia meno di 1.000 sats liberi (e nessun altro acquisto aperto) il bot scrive «🐷 Il tuo salvadanaio è vuoto: ricarica per continuare a vendere» col tasto per aprirlo. Chi compra con $₿aratto ha un acquisto aperto alla volta: se ne prova un secondo, la cassa dice «Hai già un acquisto con $₿aratto da pagare: finiscilo o annullalo dai tuoi Ordini, poi riprova». A chi compra dal P2P con $₿aratto non arriva più «Il pagamento è pronto, tra poco ti diciamo dove…»: il primo messaggio è quello coi dati, «Manda N €…»; e se chi vende i sats annulla prima di dargli i dati, il messaggio dice «Il pagamento in euro non è partito: non hai pagato niente». Con il ritiro a mano o un servizio, «🔒 Hai venduto!» non dice più di spedire ma di mettersi d'accordo con chi ha comprato.
+
 Gli ammessi al Salvadanaio $₿aratto (dal 10 dicembre 2026): per partire il salvadanaio si apre a pochi venditori, a posti limitati, scelti da Andrea e Alan fra chi vende più sats nel P2P. Chi viene scelto riceve dal bot di Barattolo un messaggio in privato, «Ciao! Siamo Andrea e Alan di Barattolo 🫙…», che spiega il salvadanaio e finisce con il tasto «🙋 Mi interessa». Il tasto NON apre il salvadanaio: risponde «🙏 Grazie per l'interesse! Ti avvisiamo appena il tuo Salvadanaio $₿aratto è pronto.» e avvisa Andrea e Alan, che decidono quando aprirlo. Quando lo aprono arriva «🐷 Il tuo Salvadanaio $₿aratto è pronto!» col tasto «🐷 Apri il salvadanaio», e da lì il salvadanaio si vede nella pagina $₿aratto. Se qualcuno chiede di entrare senza essere stato invitato, o chiede quando tocca a lui: i posti sono pochi e li decidono Andrea e Alan; può scriverlo qui, e lo staff lo legge. Non promettere un posto né una data. Se un venditore viene tolto dalla lista non vende più dal salvadanaio, ma i sats che ha dentro li ritira sempre. Quando il salvadanaio si apre a tutti, la lista non conta più.
 
 <!-- pezzo libro-053 | libro -->
@@ -5145,5 +5147,13 @@ pubblico: sì
 
 frase: $₿aratto più chiaro: un messaggio solo quando il pagamento arriva, nella moneta giusta (euro, USDT o crypto), il tasto per annullare prima di mandare i soldi, e chi vende può dire «Li ho ricevuti» anche dopo «Non li vedo». I metodi del salvadanaio si salvano da soli.
 dove: Profilo → $₿aratto, e la pagina dell'ordine.
+leva: VIA_EURO_SOLO_ADMIN
+pubblico: no
+
+<!-- pezzo novita-341 | novita -->
+## Novità · 2026-12-17 · cure-sbaratto-2
+
+frase: $₿aratto, i messaggi del salvadanaio: i promemoria dicono «⏰ Promemoria», e se chi compra si dimentica di toccare «Ho inviato» ti chiediamo noi, prima dell'annullo, se i soldi ti sono arrivati. Quando il salvadanaio resta vuoto te lo diciamo, e chi compra riceve un messaggio in meno.
+dove: Profilo → $₿aratto → il salvadanaio, e i messaggi del bot.
 leva: VIA_EURO_SOLO_ADMIN
 pubblico: no

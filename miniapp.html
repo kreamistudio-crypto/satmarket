@@ -19958,14 +19958,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'f644d5ddca';
+const LINGUA_VER = 'c5d9bde471';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'da1e7b8902';
+const LINGUA_VER_ES = 'f2a5fb4f93';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -108360,7 +108360,11 @@ function renderViaEuroPasso(){
   if (o && o.viaEuro && !(nOrdine > 0) && VIA_EURO_CADUTI.indexOf(o.stato) >= 0) {
     viaEuroSeguo = '';
     chiudiFoglioP2P('viaEuroSheet');
-    toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);
+    /* (17 dic 2026, voce 29 delle prove dal vivo) col motivo, quando si sa:
+       Alan e Andrea si sono chiesti perche' il primo tentativo era caduto */
+    const perche = viaEuroPerche(o);
+    toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente'
+          + (perche ? '. ' + perche : ''), 8000);
     viaEuroDopoLibro();
     return;
   }
@@ -108461,6 +108465,25 @@ function viaEuroHoPagato(){
    finche' c'e' un passo del foglio da fare */
 /* lo scambio «Non hai sats?» ancora in corsa che salda il deposito
    dell'ordine `id` del mercatino (la riga la scrive `viaEuroDeposito`) */
+/* PURA (17 dic 2026, voce 29): perche' la presa dal libro di chi paga in
+   euro e' caduta, detto senza parole del P2P, o '' se non si sa. Il motivo
+   del coordinatore sta nella riga (`cantDo`, la frase di `motivoCantDo`);
+   lo scaduto senza risposta ha la sua frase. */
+function viaEuroPerche(o){
+  if (!o) return '';
+  const c = String(o.cantDo || '');
+  const ha = k => typeof MOTIVI_CANTDO !== 'undefined' && MOTIVI_CANTDO[k] && c.indexOf(MOTIVI_CANTDO[k]) >= 0;
+  if (ha('invalid-order-status') || ha('not-found') || ha('order-already-canceled') || ha('invalid-order-kind'))
+    return 'Qualcun altro ha preso l\'offerta un attimo prima: riprova';
+  if (ha('pending-order-exists'))
+    return 'Hai già un pagamento in corso: finiscilo o annullalo, poi riprova';
+  if (ha('out-of-range-fiat-amount') || ha('out-of-range-sats-amount') || ha('invalid-amount'))
+    return 'La cifra non rientra più nei limiti di chi vende: riprova';
+  if (ha('price-too-stale'))
+    return 'Il prezzo di mercato non è disponibile in questo momento: riprova fra poco';
+  if (o.stato === 'scaduto') return 'Chi vende non ha risposto in tempo: riprova';
+  return '';
+}
 function viaEuroScambioDellOrdine(id){
   const n = Number(id) || 0;
   if (!(n > 0)) return null;

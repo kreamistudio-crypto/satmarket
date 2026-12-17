@@ -2080,3 +2080,9 @@ frase: $₿aratto più chiaro: un messaggio solo quando il pagamento arriva, nel
 dove: Profilo → $₿aratto, e la pagina dell'ordine.
 leva: VIA_EURO_SOLO_ADMIN
 pubblico: no
+
+## 2026-12-17 · cure-sbaratto-2
+frase: $₿aratto, i messaggi del salvadanaio: i promemoria dicono «⏰ Promemoria», e se chi compra si dimentica di toccare «Ho inviato» ti chiediamo noi, prima dell'annullo, se i soldi ti sono arrivati. Quando il salvadanaio resta vuoto te lo diciamo, e chi compra riceve un messaggio in meno.
+dove: Profilo → $₿aratto → il salvadanaio, e i messaggi del bot.
+leva: VIA_EURO_SOLO_ADMIN
+pubblico: no
