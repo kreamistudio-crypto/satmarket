@@ -266081,12 +266081,14 @@ def prove_sezioni_pc():
           "html.fuori-telegram .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}" in pc)
     prova("...la griglia delle sezioni si riempie senza buchi", True,
           "grid-auto-flow:row dense" in pc)
-    prova("...le foto in cima alla loro larghezza vera, al centro, coi lati sfocati "
-          "(B&B 960, Libri 1100, Gift₿ox 1080, ₿ottega 864)", [True] * 7,
-          [".sz-bnb{--szw:960px}" in pc, ".sz-libri{--szw:1100px}" in pc, ".sz-gift{--szw:1080px}" in pc,
-           "width:min(100%,var(--szw))" in pc, "background-image:inherit;background-size:cover;background-position:center;filter:blur(28px)" in pc,
-           "background-size:0 0;background-repeat:no-repeat;isolation:isolate" in pc,
-           "width:min(100%,864px)" in pc and "url('/assets/sezioni/lavoro.webp')" in pc])
+    prova("...le foto in cima in un riquadro largo quanto gli annunci, angoli tondi "
+          "(scelta B del 17 dic: B&B, Libri, Gift₿ox e la parete della ₿ottega)", [True] * 4,
+          ["#sezPagina{--szcol:calc(var(--szpad) + 14px)}" in pc,
+           ".sz-gift .sz-fondo{\n      left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden" in pc,
+           ".sz-lv-testa::after{content:'';position:absolute;z-index:-1;\n      left:var(--szcol);right:var(--szcol);top:14px;bottom:0;border-radius:28px" in pc,
+           "url('/assets/sezioni/lavoro.webp') 50% 67%/cover" in pc])
+    prova("...e MAI piu' i lati sfocati (Andrea: «non mi piace proprio per niente»)", False,
+          "blur(" in pc)
 
     # --- il banco: disegnaVicino vero, con un DOM di cartone ---------------
     corpo = pezzo_js(mini, "function disegnaVicino(items){", "\n}\n") + "\n}\n"

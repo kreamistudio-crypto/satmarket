@@ -19507,36 +19507,24 @@
     /* IL QUADERNO DEI LIBRI UNO SOLO: dietro i libri era alto il 122% della finestra e largo quanto
        ne veniva (~610 px), e da PC si ripeteva tre volte in fila. Qui copre la finestra, una volta */
     html.fuori-telegram .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}
-    /* LE FOTO IN CIMA SENZA LENTE: B&B, Libri e Gift₿ox hanno foto fatte per il telefono (960-1100
-       px di larghezza) e a 1440 venivano ingrandite di una volta e mezza e tagliate in alto e in
-       basso. La foto resta nitida alla sua larghezza vera (--szw), al centro, coi bordi sfumati;
-       ai lati la STESSA foto, sfocata, fa da cornice. L'elemento tiene l'immagine (anche quella che
-       il B&B scrive dopo, a mano a mano: la legge «inherit») e non la disegna; la disegnano i due
-       strati, che con lui scorrono */
-    /* ...e la parete degli attrezzi della ₿ottega (864 px, a 1440 ingrandita quasi del doppio): la
-       sua foto sta nel CSS e non in un figlio, quindi i due strati la scrivono da se' */
-    html.fuori-telegram .sz-lavoro .sz-lv-testa{background:#2d4a3a;isolation:isolate;overflow:hidden}
-    html.fuori-telegram .sz-lavoro .sz-lv-testa::before,html.fuori-telegram .sz-lavoro .sz-lv-testa::after{content:'';position:absolute;
-      z-index:-1;background:url('/assets/sezioni/lavoro.webp') 50% 67%/cover no-repeat}
-    html.fuori-telegram .sz-lavoro .sz-lv-testa::before{inset:-48px;filter:blur(28px) brightness(.82)}
-    html.fuori-telegram .sz-lavoro .sz-lv-testa::after{top:0;bottom:0;left:50%;width:min(100%,864px);transform:translateX(-50%);
-      -webkit-mask-image:linear-gradient(90deg,transparent,#000 90px,#000 calc(100% - 90px),transparent);
-      mask-image:linear-gradient(90deg,transparent,#000 90px,#000 calc(100% - 90px),transparent)}
-    html.fuori-telegram .sz-bnb{--szw:960px}
-    html.fuori-telegram .sz-libri{--szw:1100px}
-    html.fuori-telegram .sz-gift{--szw:1080px}
-    html.fuori-telegram .sz-libri .sz-fondo,html.fuori-telegram .sz-gift .sz-fondo{overflow:hidden}
-    html.fuori-telegram .sz-bnb .sz-bb-fondo .pae,html.fuori-telegram .sz-libri .sz-fondo .ft,
-    html.fuori-telegram .sz-gift .sz-fondo .ft{background-size:0 0;background-repeat:no-repeat;isolation:isolate}
-    html.fuori-telegram .sz-bnb .sz-bb-fondo .pae::before,html.fuori-telegram .sz-libri .sz-fondo .ft::before,
-    html.fuori-telegram .sz-gift .sz-fondo .ft::before{content:'';position:absolute;inset:-48px;
-      background-image:inherit;background-size:cover;background-position:center;filter:blur(28px) brightness(.82)}
-    html.fuori-telegram .sz-bnb .sz-bb-fondo .pae::after,html.fuori-telegram .sz-libri .sz-fondo .ft::after,
-    html.fuori-telegram .sz-gift .sz-fondo .ft::after{content:'';position:absolute;top:0;bottom:0;left:50%;
-      width:min(100%,var(--szw));transform:translateX(-50%);
-      background-image:inherit;background-size:cover;background-position:inherit;background-repeat:no-repeat;
-      -webkit-mask-image:linear-gradient(90deg,transparent,#000 90px,#000 calc(100% - 90px),transparent);
-      mask-image:linear-gradient(90deg,transparent,#000 90px,#000 calc(100% - 90px),transparent)}
+    /* LE FOTO IN CIMA IN UN RIQUADRO (17 dic 2026, scelta B di Andrea): B&B, Libri, Gift₿ox e la
+       parete della ₿ottega hanno foto fatte per il telefono (864-1100 px di larghezza), e a tutta
+       finestra venivano ingrandite fino a quasi il doppio e tagliate sopra e sotto. Qui stanno in un
+       riquadro largo quanto gli annunci (--szcol), con gli angoli tondi e l'ombra: a 1440 px la foto
+       cresce di un terzo invece che della meta'.
+       ⚠️ ROVESCIA IL GIRO DELLA NOTTE PRIMA (stesso cantiere): la foto alla larghezza vera al centro
+       e ai lati la stessa foto sfocata. Andrea: «non mi piace proprio per niente», e non si ripropone.
+       Scartate con lei la A (i lati sfumati nel colore della pagina), la C (la foto a tutta larghezza
+       di prima) e per ora la D (foto larghe nuove con Flow). */
+    html.fuori-telegram #sezPagina{--szcol:calc(var(--szpad) + 14px)}
+    html.fuori-telegram .sz-bnb .sz-bb-fondo,html.fuori-telegram .sz-libri .sz-fondo,html.fuori-telegram .sz-gift .sz-fondo{
+      left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+    /* ...la ₿ottega ha la foto nel CSS della testa, che ha dentro il foglietto: la foto passa a
+       uno strato sotto, col riquadro uguale; la testa resta larga e senza fondo */
+    html.fuori-telegram .sz-lavoro .sz-lv-testa{background:transparent;box-shadow:none;isolation:isolate}
+    html.fuori-telegram .sz-lavoro .sz-lv-testa::after{content:'';position:absolute;z-index:-1;
+      left:var(--szcol);right:var(--szcol);top:14px;bottom:0;border-radius:28px;box-shadow:0 18px 40px rgba(0,0,0,.25);
+      background:#2d4a3a url('/assets/sezioni/lavoro.webp') 50% 67%/cover no-repeat}
   }
 </style>
 <script>
