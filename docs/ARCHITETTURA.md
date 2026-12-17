@@ -42329,7 +42329,16 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
     driver in `_brum_citta_riapri`. `brum_rifiuta` prende il lucchetto
     prima di rileggere e da' 409 se il telefono ha promesso
     `disturbo:false` e il disturbo c'e'. Il disturbo fermo blocca la
-    cancellazione dell'account di tutti e due. Lo usano `brum_rifiuta` (garantito e svelato) e la
+    cancellazione dell'account di tutti e due. QUARTA REVISIONE: chi
+    decide passa a `_brum_citta_decidi_fermo(..., chi)` e non e' mai una
+    parte (`_brum_parte_in_causa`: driver, chi vende, chi compra; vale
+    anche per `/brum` sulle cauzioni dei pacchi persi); niente decisione
+    finche' `brum_citta_fermo_pronto` (il driver ha detto la sua, o
+    BRUM_CITTA_ORE_ATTESA_DRIVER = 2 ore da `citta_fermo_il`). Il primo
+    avviso ai moderatori non ha tasti ne' comandi; i tasti li manda
+    «nessuno» o la ronda (`citta_fermo_tasti_il`, CAS), che poi
+    richiama ogni BRUM_CITTA_ORE_RICHIAMO = 24 ore finche' si decide.
+    Lo usano `brum_rifiuta` (garantito e svelato) e la
     ronda (garantito non passato), che rifà la domanda «lento?» con un
     UPDATE neutro prima dell'annullo, per prendere il lucchetto. Il libro mastro le vede come ogni `brum_%`.
   - LA CONSEGNA A MANO (scelta A): `_brum_citta_a_mano` (CAS

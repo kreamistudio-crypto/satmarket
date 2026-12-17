@@ -10409,6 +10409,12 @@ def _brum_prepara(con):
                      ("brum_salti", "citta_fermo_sats INTEGER DEFAULT 0"),
                      ("brum_salti", "citta_fermo_rid INTEGER DEFAULT 0"),
                      ("brum_salti", "citta_nessuno_il INTEGER DEFAULT 0"),
+                     # (17 dic 2026, quarta revisione) quando il
+                     # disturbo e' rimasto fermo e quando i moderatori
+                     # hanno avuto i tasti l'ultima volta (0 = non
+                     # ancora: si aspetta il driver)
+                     ("brum_salti", "citta_fermo_il INTEGER DEFAULT 0"),
+                     ("brum_salti", "citta_fermo_tasti_il INTEGER DEFAULT 0"),
                      ("ordini", "brum_citta INTEGER DEFAULT 0"),
                      ("ordini", "brum_citta_avvisato INTEGER DEFAULT 0")):
         try:
@@ -185927,11 +185933,12 @@ async def comando_brum(mittente: dict, testo: str):
                        "citta_fermo_sats>0 AND citta_fermo_rid=0",
                        (sid,)).fetchone():
             avvisi, esito = _brum_citta_decidi_fermo(con, sid, a_chi,
-                                                     int(time.time()))
+                                                     int(time.time()), chat)
             con.commit()
             await _brum_manda(avvisi)
             return await bot_api("sendMessage", {"chat_id": chat,
-                "text": esito, "parse_mode": "HTML"})
+                "text": esito if avvisi else f"❌ Salto #{sid}: {esito}.",
+                "parse_mode": "HTML"})
         s = con.execute("SELECT * FROM brum_salti WHERE id=? AND "
                         "stato='perso' AND cauz_pagata_il>0 AND cauz_rid=0",
                         (sid,)).fetchone()
@@ -185939,6 +185946,12 @@ async def comando_brum(mittente: dict, testo: str):
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": f"❌ Il salto #{sid} non ha una cauzione ferma: è già "
                         f"decisa, o non è un pacco perso.\n\n{aiuto}",
+                "parse_mode": "HTML"})
+        # (17 dic 2026, quarta revisione) chi e' parte non decide
+        if _brum_parte_in_causa(con, s, chat):
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": f"❌ Salto #{sid}: sei una delle parti di questo "
+                        f"ordine: decide un altro moderatore.",
                 "parse_mode": "HTML"})
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (s["pacco_id"],)).fetchone()
@@ -186094,6 +186107,11 @@ BRUM_CITTA_TRATTENUTA_PCT = 20
 # l'avviso a chi vende (che fa partire le sue 2 ore) solo di giorno, ora
 # di Roma: chi compra di notte non lo sveglia
 BRUM_CITTA_ORE_GIORNO = (8, 20)
+# (17 dic 2026, quarta revisione) il disturbo fermo: i moderatori hanno i
+# tasti quando il driver ha detto la sua, o dopo 2 ore se tace; poi un
+# richiamo ogni 24 ore finche' qualcuno decide
+BRUM_CITTA_ORE_ATTESA_DRIVER = 2
+BRUM_CITTA_ORE_RICHIAMO = 24
 
 
 def brum_citta_trattenuta(cauzione) -> int:
@@ -186157,8 +186175,8 @@ def _brum_citta_trattieni(con, s, adesso) -> list:
                            0, s["cauz_cassaforte"], adesso) if resto > 0 \
         else 0
     con.execute("UPDATE brum_salti SET cauz_rid=?, citta_fermo_sats=?, "
-                "citta_fermo_rid=0 WHERE id=?",
-                (rid or -2, parte, s["id"]))
+                "citta_fermo_rid=0, citta_fermo_il=?, citta_fermo_tasti_il=0 "
+                "WHERE id=?", (rid or -2, parte, adesso, s["id"]))
     soldi = [("paga", rid)] if rid else []
     if parte <= 0:
         return soldi
@@ -186173,14 +186191,9 @@ def _brum_citta_trattieni(con, s, adesso) -> list:
          f"ritirato il pacco; chi vende (tg {pacco['venditore_id']}) dice "
          f"che l'aspettava col codice. Il 20% della cauzione resta fermo "
          f"finché decidete: a chi vende, o di nuovo al driver se chi vende "
-         f"non c'era o la via era finta. Sentite prima il driver. Oppure a "
-         f"mano: <code>/brum {s['id']} venditore</code> o "
-         f"<code>/brum {s['id']} driver</code>.", "dispute",
-         {"inline_keyboard": [
-             [{"text": "✅ Al venditore (20%)",
-               "callback_data": f"bcf:venditore:{s['id']}"}],
-             [{"text": "↩️ Al driver (cauzione intera)",
-               "callback_data": f"bcf:driver:{s['id']}"}]]}),
+         f"non c'era o la via era finta. Prima aspettiamo il driver, fino a "
+         f"{BRUM_CITTA_ORE_ATTESA_DRIVER} ore: i tasti per decidere arrivano "
+         f"dopo.", "dispute"),
         (pacco["venditore_id"],
          f"🏙 <b>₿rum ₿rum: chi aveva preso la corsa non ha ritirato il "
          f"pacco.</b> Per il disturbo ti spettano {_fmt_sats(parte)} sats "
@@ -186188,16 +186201,56 @@ def _brum_citta_trattieni(con, s, adesso) -> list:
          oid)]
 
 
-def _brum_citta_decidi_fermo(con, sid: int, a_chi: str, adesso) -> tuple:
+def _brum_parte_in_causa(con, s, chi) -> bool:
+    """Chi decide e' una delle parti del pacco di questo salto (il suo
+    driver, chi vende, chi compra)? (17 dic 2026, quarta revisione: un
+    moderatore che e' anche parte non decide la propria causa.)"""
+    chi = int(chi or 0)
+    if not chi:
+        return False
+    if chi == int(s["driver_id"] or 0):
+        return True
+    p = con.execute("SELECT venditore_id, compratore_id FROM brum_pacchi "
+                    "WHERE id=?", (s["pacco_id"],)).fetchone()
+    return bool(p) and chi in (int(p["venditore_id"] or 0),
+                               int(p["compratore_id"] or 0))
+
+
+def brum_citta_fermo_pronto(nessuno_il, fermo_il, adesso) -> bool:
+    """PURA: i moderatori possono decidere il disturbo fermo? Quando il
+    driver ha detto la sua («Non c'era nessuno»), o quando sono passate
+    BRUM_CITTA_ORE_ATTESA_DRIVER ore e tace (quarta revisione)."""
+    return int(nessuno_il or 0) > 0 or int(adesso) >= \
+        int(fermo_il or 0) + BRUM_CITTA_ORE_ATTESA_DRIVER * 3600
+
+
+def _brum_citta_tasti_fermo(sid: int) -> dict:
+    return {"inline_keyboard": [
+        [{"text": "✅ Al venditore (20%)",
+          "callback_data": f"bcf:venditore:{sid}"}],
+        [{"text": "↩️ Al driver (cauzione intera)",
+          "callback_data": f"bcf:driver:{sid}"}]]}
+
+
+def _brum_citta_decidi_fermo(con, sid: int, a_chi: str, adesso,
+                             chi=0) -> tuple:
     """LA DECISIONE SUL DISTURBO FERMO (17 dic 2026, terza revisione):
     `a_chi` 'venditore' (il driver non e' passato: il 20% a chi vende) o
     'driver' (chi vende non c'era: la cauzione torna intera). UNA volta
     sola, qualunque delle due: il CAS su `citta_fermo_rid` 0 → -1.
-    Torna (avvisi, esito) — avvisi vuoti se era gia' deciso."""
+    (Quarta revisione) `chi` decide: mai una parte del pacco, e mai prima
+    che il driver abbia potuto dire la sua (`brum_citta_fermo_pronto`).
+    Torna (avvisi, esito) — avvisi vuoti se non si e' deciso niente."""
     s = con.execute("SELECT * FROM brum_salti WHERE id=?", (sid,)).fetchone()
     if not s or a_chi not in ("venditore", "driver") \
             or int(_campo(s, "citta_fermo_sats", 0) or 0) <= 0:
         return [], "non c'è un disturbo fermo"
+    if _brum_parte_in_causa(con, s, chi):
+        return [], "sei una delle parti di questo ordine: decide un altro " \
+                   "moderatore"
+    if int(s["citta_fermo_rid"] or 0) == 0 and not brum_citta_fermo_pronto(
+            s["citta_nessuno_il"], s["citta_fermo_il"], adesso):
+        return [], "aspettiamo ancora la risposta del driver"
     if con.execute("UPDATE brum_salti SET citta_fermo_rid=-1 WHERE id=? AND "
                    "citta_fermo_rid=0 AND citta_fermo_sats>0",
                    (sid,)).rowcount != 1:
@@ -186241,7 +186294,7 @@ async def callback_brum_fermo(cb: dict, dati: str):
     con = _brum_db()
     try:
         avvisi, esito = _brum_citta_decidi_fermo(con, int(sid), a_chi,
-                                                 int(time.time()))
+                                                 int(time.time()), chi)
         con.commit()
     finally:
         con.close()
@@ -186595,8 +186648,9 @@ def _brum_citta_ronda(con, adesso) -> list:
             coda = (f" Della cauzione tornano nel tuo wallet "
                     f"{_fmt_sats(resto)} sats; {_fmt_sats(parte)} sats "
                     f"restano fermi: chi vende dice che ti aspettava col "
-                    f"codice. Se non c'era nessuno, dillo in ₿rum ₿rum: "
-                    f"decide un moderatore.")
+                    f"codice. Se non c'era nessuno, dillo in ₿rum ₿rum "
+                    f"entro {BRUM_CITTA_ORE_ATTESA_DRIVER} ore: poi decide "
+                    f"un moderatore.")
             bottone = ("🚗 Apri ₿rum ₿rum", link_telegram("brum",
                                                          str(s["id"])))
         else:
@@ -186614,6 +186668,43 @@ def _brum_citta_ronda(con, adesso) -> list:
             pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                                 (pacco["id"],)).fetchone()
         avvisi += _brum_citta_riapri(con, pacco, adesso)
+    # (17 dic 2026, quarta revisione) IL DISTURBO FERMO NON SI DIMENTICA:
+    # i tasti ai moderatori quando il driver ha detto la sua (li manda
+    # gia' «Non c'era nessuno») o dopo BRUM_CITTA_ORE_ATTESA_DRIVER ore di
+    # silenzio; poi un richiamo ogni BRUM_CITTA_ORE_RICHIAMO ore finche'
+    # qualcuno decide (i sats fermi tengono anche gli account: non si
+    # cancellano). Il CAS su `citta_fermo_tasti_il` fa un avviso a giro.
+    for s in con.execute("SELECT s.*, p.ordine_id FROM brum_salti s JOIN "
+                         "brum_pacchi p ON p.id=s.pacco_id WHERE "
+                         "s.citta_fermo_sats>0 AND s.citta_fermo_rid=0"
+                         ).fetchall():
+        prima = int(s["citta_fermo_tasti_il"] or 0)
+        if prima:
+            if adesso < prima + BRUM_CITTA_ORE_RICHIAMO * 3600:
+                continue
+        elif not brum_citta_fermo_pronto(s["citta_nessuno_il"],
+                                         s["citta_fermo_il"], adesso):
+            continue
+        if con.execute("UPDATE brum_salti SET citta_fermo_tasti_il=? WHERE "
+                       "id=? AND citta_fermo_tasti_il=? AND citta_fermo_rid=0",
+                       (adesso, s["id"], prima)).rowcount != 1:
+            continue
+        avvisi.append((
+            "admin",
+            f"⏰ <b>₿rum ₿rum in città, salto #{s['id']}:</b> il disturbo "
+            f"di {_fmt_sats(s['citta_fermo_sats'])} sats (ordine "
+            f"#{s['ordine_id']}) è ancora fermo. Decidete voi."
+            if prima else
+            f"🏙 <b>₿rum ₿rum in città, salto #{s['id']}:</b> il driver "
+            f"dice che da chi vende non c'era nessuno. Il disturbo di "
+            f"{_fmt_sats(s['citta_fermo_sats'])} sats (ordine "
+            f"#{s['ordine_id']}) aspetta che decidiate."
+            if s["citta_nessuno_il"] else
+            f"🏙 <b>₿rum ₿rum in città, salto #{s['id']}:</b> il driver non "
+            f"ha risposto in {BRUM_CITTA_ORE_ATTESA_DRIVER} ore. Il disturbo "
+            f"di {_fmt_sats(s['citta_fermo_sats'])} sats (ordine "
+            f"#{s['ordine_id']}) aspetta che decidiate.",
+            "dispute", _brum_citta_tasti_fermo(s["id"])))
     return avvisi
 
 
@@ -186944,13 +187035,10 @@ async def brum_citta_nessuno(salto_id: int, x_tg_init_data: str = Header(""),
             f"🙋 <b>₿rum ₿rum in città, salto #{s['id']}:</b> chi aveva "
             f"preso la corsa (tg {user['id']}) dice che da chi vende non "
             f"c'era nessuno. Il disturbo, "
-            f"{_fmt_sats(s['citta_fermo_sats'])} sats, è ancora fermo.",
-            "dispute",
-            {"inline_keyboard": [
-                [{"text": "✅ Al venditore (20%)",
-                  "callback_data": f"bcf:venditore:{s['id']}"}],
-                [{"text": "↩️ Al driver (cauzione intera)",
-                  "callback_data": f"bcf:driver:{s['id']}"}]]}))
+            f"{_fmt_sats(s['citta_fermo_sats'])} sats, è ancora fermo: "
+            f"decidete voi.", "dispute", _brum_citta_tasti_fermo(s["id"])))
+        con.execute("UPDATE brum_salti SET citta_fermo_tasti_il=? WHERE id=?",
+                    (adesso, s["id"]))
         con.commit()
     finally:
         con.close()

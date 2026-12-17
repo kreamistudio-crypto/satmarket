@@ -635,8 +635,13 @@ def cure():
                 s["id"])["f"],
            riga("SELECT citta_fermo_rid AS f FROM brum_salti WHERE id=?",
                 s["id"])["f"]))
-    prova("...i moderatori lo sanno, coi due tasti nel testo dei comandi",
-          True, any(f"/brum {s['id']} venditore" in t for t in B.ADMIN))
+    # (quarta revisione) i moderatori lo sanno SUBITO, ma senza tasti ne'
+    # comandi: prima si aspetta il driver
+    prova("...i moderatori lo sanno, senza tasti ne' comandi: prima si "
+          "aspetta il driver", (True, False, []),
+          (any("Prima aspettiamo il driver" in t for t in B.ADMIN),
+           any(f"/brum {s['id']}" in t for t in B.ADMIN),
+           _tasti_di(s["id"])))
     prova("...chi vende sa che arriva dopo il controllo", True,
           any(c == 222 and "moderatore ha controllato" in t
               for c, t in B.DETTI))
@@ -646,15 +651,44 @@ def cure():
     fermi = esegui(S().brum_stato)["fermi"]
     prova("Ada vede la sua parte ferma", [(s["id"], 20000, False)],
           [(f["id"], f["sats"], f["detto"]) for f in fermi])
+    # (quarta revisione) durante l'attesa i tasti non decidono, e la
+    # ronda non li manda
+    asyncio.run(S().callback_brum_fermo({"from": {"id": 999}},
+                                        f"venditore:{s['id']}"))
+    asyncio.run(S()._brum_ronda())
+    prova("durante l'attesa del driver un moderatore non decide, e la "
+          "ronda non manda i tasti", (0, 0, []),
+          (B._soldi("brum_disturbo", 222) - caz[1],
+           riga("SELECT citta_fermo_rid AS f FROM brum_salti WHERE id=?",
+                s["id"])["f"], _tasti_di(s["id"])))
     B.ADMIN.clear()
     esegui(S().brum_citta_nessuno, s["id"])
-    prova("«🙋 Non c'era nessuno»: i moderatori lo sanno", True,
-          any("non c'era nessuno" in t for t in B.ADMIN))
+    prova("«🙋 Non c'era nessuno»: i moderatori lo sanno, coi due tasti",
+          (True, 1),
+          (any("non c'era nessuno" in t for t in B.ADMIN),
+           len(_tasti_di(s["id"]))))
     prova("...una volta sola", 400,
           rifiuto(S().brum_citta_nessuno, s["id"])[0])
     come(302)
     prova("...e solo Ada lo puo' dire", 400,
           rifiuto(S().brum_citta_nessuno, s["id"])[0])
+    # (quarta revisione) un moderatore che e' parte dell'ordine non
+    # decide: ne' chi vende, ne' il driver
+    vero_admin = S().e_admin
+    S().e_admin = lambda _chi: True
+    try:
+        asyncio.run(S().callback_brum_fermo({"from": {"id": 222}},
+                                            f"venditore:{s['id']}"))
+        asyncio.run(S().callback_brum_fermo({"from": {"id": 301}},
+                                            f"driver:{s['id']}"))
+    finally:
+        S().e_admin = vero_admin
+    prova("chi vende o il driver, anche se moderatori, non decidono la "
+          "propria causa", (0, 0, 0),
+          (B._soldi("brum_disturbo", 222) - caz[1],
+           B._soldi("brum_cauzione", 301) - caz[0] - 80000,
+           riga("SELECT citta_fermo_rid AS f FROM brum_salti WHERE id=?",
+                s["id"])["f"]))
     # i due tasti dei moderatori: chi non e' moderatore non conta
     asyncio.run(S().callback_brum_fermo({"from": {"id": 303}},
                                         f"venditore:{s['id']}"))
@@ -742,6 +776,24 @@ def cure():
                 s["id"])["f"]))
     prova("...e Ada sa perche', e che puo' dire la sua", True,
           any(c == 301 and "restano fermi" in t for c, t in B.DETTI))
+    # (quarta revisione) IL DISTURBO FERMO NON SI DIMENTICA: Ada tace;
+    # dopo 2 ore i tasti ai moderatori, una volta; poi un richiamo al
+    # giorno finche' qualcuno decide
+    TASTI.clear()
+    asyncio.run(S()._brum_ronda())
+    prova("Ada tace da poco: niente tasti", [], _tasti_di(s["id"]))
+    _tocca_salto(s["id"], citta_fermo_il=int(time.time()) - 2 * 3600 - 60)
+    asyncio.run(S()._brum_ronda())
+    asyncio.run(S()._brum_ronda())
+    prova("Ada tace da 2 ore: i tasti ai moderatori, una volta sola",
+          (1, True), (len(_tasti_di(s["id"])),
+                      any("non ha risposto" in t for t, _k in TASTI)))
+    _tocca_salto(s["id"], citta_fermo_tasti_il=int(time.time()) - 25 * 3600)
+    asyncio.run(S()._brum_ronda())
+    asyncio.run(S()._brum_ronda())
+    prova("nessuno decide da 24 ore: un richiamo, coi tasti, uno solo",
+          (2, True), (len(_tasti_di(s["id"])),
+                      any("è ancora fermo" in t for t, _k in TASTI)))
     # /brum: l'elenco e «driver» (cauzione intera)
     detti = []
 
@@ -754,6 +806,16 @@ def cure():
         asyncio.run(S().comando_brum({"id": 999}, "/brum"))
         prova("/brum elenca il disturbo fermo", True,
               f"#{s['id']}" in detti[-1] and "disturbo" in detti[-1])
+        # (quarta revisione) chi e' parte non decide nemmeno da /brum
+        vero_ab = S().e_admin_bot
+        S().e_admin_bot = lambda _m: True
+        try:
+            asyncio.run(S().comando_brum({"id": 222},
+                                         f"/brum {s['id']} venditore"))
+        finally:
+            S().e_admin_bot = vero_ab
+        prova("/brum di chi vende sul proprio disturbo: rifiutato", (True, 0),
+              ("parti" in detti[-1], B._soldi("brum_disturbo", 222) - caz[1]))
         asyncio.run(S().comando_brum({"id": 999}, f"/brum {s['id']} driver"))
         asyncio.run(S().comando_brum({"id": 999},
                                      f"/brum {s['id']} venditore"))
@@ -763,6 +825,28 @@ def cure():
           "niente, una volta sola", (100000, 0),
           (B._soldi("brum_cauzione", 301) - caz[0],
            B._soldi("brum_disturbo", 222) - caz[1]))
+    # (quarta revisione) LA CAUZIONE DI UN PACCO PERSO: anche li' chi e'
+    # parte non decide
+    oid = _ordine_citta()
+    _pronto(oid)
+    caz = B._soldi("brum_cauzione", 302)
+    s = _prende_e_paga(302, oid)
+    _tocca_salto(s["id"], stato="perso")
+    S().bot_api = bot_finto
+    S().e_admin_bot = lambda _m: True
+    try:
+        asyncio.run(S().comando_brum({"id": 302}, f"/brum {s['id']} driver"))
+        prova("/brum del driver sulla propria cauzione persa: rifiutato",
+              (True, 0, 0), ("parti" in detti[-1],
+                             B._soldi("brum_cauzione", 302) - caz,
+                             riga("SELECT cauz_rid FROM brum_salti WHERE "
+                                  "id=?", s["id"])["cauz_rid"]))
+        asyncio.run(S().comando_brum({"id": 999}, f"/brum {s['id']} driver"))
+    finally:
+        S().bot_api = vero_bot
+        S().e_admin_bot = vero_ab
+    prova("...un altro moderatore la rende al driver", 100000,
+          B._soldi("brum_cauzione", 302) - caz)
     # ₿RUM APERTO A TUTTI NON DIPENDE DA UNA RIGA DEL VPS
     import inspect
     sorg = inspect.getsource(S())
@@ -770,6 +854,13 @@ def cure():
           "except ImportError:\n    BRUM_BRUM_SOLO_ADMIN = False" in sorg)
 
 DI_GIORNO = None
+# (quarta revisione) gli avvisi ai moderatori coi loro tasti
+TASTI = []
+
+
+def _tasti_di(sid):
+    """I tasti `bcf` di questo salto arrivati ai moderatori."""
+    return [k for _t, k in TASTI if k and f":{sid}\"" in json.dumps(k)]
 
 
 def main():
@@ -779,6 +870,12 @@ def main():
     # giorno, e la sezione «cure» prova l'orologio vero di Roma
     DI_GIORNO = S().brum_citta_di_giorno
     S().brum_citta_di_giorno = lambda _adesso: True
+    admin_banco = S().notifica_admin
+
+    async def admin_coi_tasti(testo, *a, **k):
+        TASTI.append((testo, k.get("tastiera")))
+        return await admin_banco(testo, *a, **k)
+    S().notifica_admin = admin_coi_tasti
     print("🏙 IL COLLAUDO DI ₿RUM ₿RUM IN CITTA'")
     for f in (puri, cancello, zona, cassa, corsa, a_mano, lasciata, cure):
         B.sezione(f)
