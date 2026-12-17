@@ -53071,6 +53071,12 @@ def _leve_stato():
                          "dei tre barattoli, solo testo"),
         ]},
         {"gruppo": "🏪 Negozi collegati", "voci": [
+            _leva("Annunci da un altro store (Etsy, link di Vinted e Subito)",
+                  "IMPORTA_STORE", bool(IMPORTA_STORE),
+                  spento="sparisce la porta «Da un altro store» di «📥 "
+                         "Carica prodotti»: il CSV di Etsy non si legge "
+                         "piu' e il link di un annuncio non compila il "
+                         "form Vendi. Gli annunci gia' importati restano"),
             _leva("Prodotti letti per giro", "MAX_PRODOTTI_CONNETTORE",
                   MAX_PRODOTTI_CONNETTORE),
             _leva("Annunci nuovi per giro", "MAX_NUOVI_CONNETTORE_GIRO",
@@ -132833,6 +132839,16 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
         except Exception:
             raise HTTPException(400, "Il file non \u00e8 uno ZIP valido")
 
+    # IL FILE DI UN ALTRO STORE (17 dic 2026, cantiere import-store):
+    # il CSV degli annunci che Etsy da' al negozio si traduce QUI nel
+    # nostro, e da qui in giu' e' un CSV come gli altri — stessi
+    # giudici, stessi scarti, stessa anteprima. Gli scarti che solo il
+    # traduttore puo' dire (un prezzo in dollari) arrivano col loro
+    # numero di riga. Un file che non riconosce torna com'era.
+    store, scarti_store = "", []
+    if IMPORTA_STORE:
+        import importa_store
+        store, testo, scarti_store = importa_store.traduci_file(testo)
     righe_csv = list(csv.reader(io.StringIO(testo), delimiter=";"))
     if not righe_csv:
         raise HTTPException(400, "Il file \u00e8 vuoto")
@@ -132855,7 +132871,7 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
         i = colonna.get(nome)
         return riga[i].strip() if i is not None and i < len(riga) else ""
 
-    righe, scarti, avvisi = [], [], []
+    righe, scarti, avvisi = [], list(scarti_store), []
     import importa_negozio       # lo stesso giudice del titolo dei negozi
     for numero, r in dati:
         # PRIMA i tag e poi la formula: un «<b>=SUM()</b>» spogliato
@@ -133012,6 +133028,10 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
             continue
 
         categoria = categoria_tollerante(cella(r, "categoria"))
+        # gli store non esportano una categoria che sia la nostra: la
+        # sceglie il nome, col giudice dei negozi collegati
+        if store and categoria == "Altro":
+            categoria = categoria_dal_nome(titolo)
         righe.append({"riga": numero, "titolo": titolo,
                       "descrizione": descrizione,
                       "categoria": categoria,
@@ -133056,8 +133076,12 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
                               categoria, titolo, descrizione)),
                       "foto": foto})
 
+    # le righe che il traduttore ha scartato sono righe del file anche
+    # loro: il «pronti su N righe» le conta
+    totale = len(dati) + len(scarti_store)
+    nome_store = importa_store.STORE_FILE.get(store, "") if store else ""
     if not righe:
-        return {"valide": 0, "totale": len(dati),
+        return {"valide": 0, "totale": totale, "store": nome_store,
                 "scarti": scarti, "avvisi": avvisi}
 
     usate = _quota_usata(user["id"])
@@ -133086,7 +133110,8 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
         "in_revisione": [], "falliti": [], "nostr_fatti": 0,
     }
     return {"biglietto": biglietto, "valide": len(righe),
-            "totale": len(dati), "scarti": scarti, "avvisi": avvisi}
+            "totale": totale, "store": nome_store,
+            "scarti": scarti, "avvisi": avvisi}
 
 
 def _foto_riga_import(annuncio_id: int, foto: list, zip_path: str):
@@ -133374,6 +133399,58 @@ async def import_avvia(req: Request, x_tg_init_data: str = Header(""),
     lavoro["_task"] = asyncio.create_task(
         _lavoro_import(str(d.get("biglietto"))))
     return {"ok": True}
+
+
+def _comune_da_link(nome: str) -> str:
+    """Il giudice dei comuni per `importa_store.dal_link`: il nome
+    scritto nel link («reggio emilia») e' un comune NOSTRO? Allora
+    torna come lo scrive il form Vendi, con la sigla quando non e'
+    ambigua («Piacenza (PC)»); sennò ''. Una parola sola che e' anche
+    una parola comune (COMUNI_PAROLA: «vita», «sale»...) non vale."""
+    nome = (nome or "").strip()
+    if not nome or not COMUNI:
+        return ""
+    if " " not in nome and normalizza(nome) in COMUNI_PAROLA:
+        return ""
+    # il nome INTERO, non un comune dentro il nome: «meccanico
+    # piacenza» non e' una citta' (coordinate_da_zona la troverebbe,
+    # perche' scandisce i pezzi), e la coda giusta la cerca il chiamante
+    if normalizza(nome) not in COMUNI:
+        return ""
+    return arricchisci_zona(nome.title())
+
+
+@app.post("/api/import/dal-link")
+async def import_dal_link(req: Request, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """IL LINK DI UN ANNUNCIO DI UN ALTRO STORE (17 dic 2026, cantiere
+    import-store): quel che l'INDIRIZZO dice — titolo, citta' e
+    categoria per Subito, il titolo per Vinted, eBay, Etsy e Wallapop —
+    per compilare il form Vendi. Il server NON chiama lo store: legge
+    la stringa e basta (lo studio: i termini di Vinted e Subito vietano
+    di leggere le loro pagine con un programma, e Vinted blocca il
+    nostro VPS). Foto e prezzo li mette chi vende.
+    Un link che non e' di uno store che conosciamo, o che non dice
+    niente, e' un 400 con la frase da mostrare."""
+    verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not IMPORTA_STORE:
+        raise HTTPException(404, "Non disponibile")
+    d = await leggi_json(req)
+    url = str(d.get("url", "") or "").strip()[:2000]
+    import importa_store
+    esito = importa_store.dal_link(url, e_comune=_comune_da_link)
+    if not esito:
+        raise HTTPException(400, "Questo link non è di Vinted, Subito, "
+                                 "eBay, Etsy o Wallapop")
+    if not esito["titolo"]:
+        raise HTTPException(400, "Questo link non dice il titolo: "
+                                 "scrivilo tu")
+    if esito["categoria"] not in CATEGORIE:
+        esito["categoria"] = ""
+    if not esito["categoria"]:
+        cat = categoria_dal_nome(esito["titolo"])
+        esito["categoria"] = "" if cat == "Altro" else cat
+    return esito
 
 
 @app.get("/api/import/stato/{biglietto}")
@@ -137357,6 +137434,23 @@ try:
 except ImportError:
     NEGOZI_SU_NOSTR = True
 
+# GLI ANNUNCI DA UN ALTRO STORE (17 dic 2026, cantiere import-store,
+# Andrea: «creare connettori per vinted, subito.it e i principali
+# store»; piano approvato: «facciamo la 3»). Non un connettore che va a
+# leggere gli store — vietato dai loro termini e, per Vinted, bloccato
+# sul nostro VPS — ma due porte pulite (`importa_store.py`): il file
+# degli annunci che lo store da' al venditore (oggi il CSV di Etsy)
+# entra dall'«Importa in blocco» di sempre, e il link di un annuncio
+# Vinted/Subito compila titolo, zona e categoria nel form Vendi SENZA
+# CHIAMARE lo store. Accesa di serie (regola del 14 nov 2026); False =
+# la porta «Da un altro store» sparisce, il file di Etsy torna a essere
+# un CSV che non ha la nostra intestazione e il link non compila piu'.
+try:
+    from config import IMPORTA_STORE
+    IMPORTA_STORE = IMPORTA_STORE is not False
+except ImportError:
+    IMPORTA_STORE = True
+
 # Quanti eventi al massimo per negozio e per giro (pubblicazioni e
 # lapidi insieme). E' il respiro dei relay, non un limite del catalogo:
 # gli arretrati escono a scaglioni, un'ora dopo l'altra, invece che in
@@ -138946,7 +139040,10 @@ def _connettori_leve() -> dict:
             "consegne": list(CONSEGNE_NEGOZIO),
             "pausa_s": CONNETTORI_SYNC_MANUALE_S,
             "max_tariffa": MAX_TARIFFA_CONNETTORE,
-            "max_tariffa_sats": MAX_TARIFFA_CONNETTORE_SATS}
+            "max_tariffa_sats": MAX_TARIFFA_CONNETTORE_SATS,
+            # la porta «Da un altro store» (17 dic 2026): non e' un
+            # negozio collegato, ma sta nello stesso cassetto
+            "store": bool(IMPORTA_STORE)}
 
 
 def _connettori_visibile(con, tg_id: int) -> bool:

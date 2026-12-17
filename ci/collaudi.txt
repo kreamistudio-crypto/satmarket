@@ -250,3 +250,4 @@ collaudo_ordini_gruppo
 collaudo_brum_brum
 collaudo_ferie_da_parte
 collaudo_modifica_esauriti
+collaudo_import_store

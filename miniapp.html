@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e84406b043';
+const LINGUA_VER = 'fb846e160a';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'cb3b10d0bb';
+const LINGUA_VER_ES = '269cc3a38b';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22146,6 +22146,19 @@ document.getElementById('cartello')?.remove();</script>
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Hai il mini sito di Bed-and-Breakfast.it? Incolla il link e le tue camere arrivano qui già scritte.</div>
       </div>
       <div id="editBanner" style="display:none;margin:2px 0 14px;padding:10px 14px;background:var(--sats-soft);border:1.5px solid #F7C87F;border-radius:14px;font-size:13px;font-weight:700;color:var(--sats-text)"></div>
+      <!-- IL LINK DI UN ALTRO STORE (17 dic 2026, cantiere import-store,
+           piano approvato da Andrea): chi ha gia' l'annuncio su Vinted o
+           Subito incolla il link, e titolo, zona e categoria li scrive il
+           server LEGGENDO L'INDIRIZZO — nessuna chiamata allo store, che
+           i loro termini vietano. Foto e prezzo restano a chi vende. Solo
+           nel «Vendere» di un annuncio nuovo (aggiornaLinkStore). -->
+      <div class="field" id="sellLinkStore" hidden>
+        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:6px">🔗 Incolla il link del tuo annuncio Vinted o Subito: titolo, zona e categoria li scrivo io, tu aggiungi foto e prezzo.</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <input id="sellLinkUrl" type="url" inputmode="url" autocomplete="off" placeholder="https://www.vinted.it/items/…" style="flex:1;min-width:0" onpaste="setTimeout(() => compilaDalLink(null), 0)">
+          <button type="button" class="btn ghost" style="width:auto;margin:0;padding:10px 14px" onclick="compilaDalLink(this)">Compila</button>
+        </div>
+      </div>
       <div class="field field-foto">
         <input type="file" id="sellPhotos" accept="image/*,.heic,.heif" multiple style="display:none" onchange="fotoScelte(event)">
         <!-- «📷 SCATTA FOTO» (1 ott 2026): dentro Telegram e nell'app
@@ -22835,6 +22848,7 @@ document.getElementById('cartello')?.remove();</script>
           <div id="importScelta" style="display:none"></div>
           <div id="importCsvVista">
           <div id="importIndietroCsv" style="display:none"><button type="button" class="import-indietro" onclick="importVai('scelta')" style="font:inherit;font-size:13.5px;font-weight:800;color:var(--sats);background:none;border:none;padding:2px 0 8px;cursor:pointer">‹ Indietro</button></div>
+          <div id="importCsvIntro">
           <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
             Hai un catalogo grande? Compila il modello CSV (una riga = un
             annuncio, massimo 500 per volta) e caricalo qui. Ogni riga
@@ -22842,9 +22856,21 @@ document.getElementById('cartello')?.remove();</script>
             <b>foto</b> (più d'uno separati da <b>|</b>) oppure nomi di
             file dentro uno ZIP. Una riga senza foto viene scartata.</div>
           <button class="btn ghost" style="margin-top:10px" onclick="scaricaModelloImport()">📄 Scarica il modello CSV</button>
+          </div>
+          <!-- DA UN ALTRO STORE (17 dic 2026, cantiere import-store): il
+               file degli annunci che lo store da' al venditore entra da
+               qui, nello stesso modulo del CSV — il server lo riconosce
+               dall'intestazione e lo traduce nel nostro
+               (`importa_store.py`). Oggi Etsy; Vinted ed eBay quando
+               avremo visto un loro file vero. Niente ZIP: gli store
+               danno gli indirizzi delle foto. -->
+          <div id="importStoreIntro" style="display:none">
+            <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">Scarica il file dei tuoi annunci da Etsy e caricalo qui: li controlli prima di pubblicarli.</div>
+            <div style="margin-top:8px;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45"><b>Etsy:</b> Gestione negozio → Impostazioni → Opzioni → Scarica dati → Scarica CSV.</div>
+          </div>
           <div class="field" style="margin-top:12px"><label>Il tuo file CSV</label>
             <input id="importCsv" type="file" accept=".csv,text/csv"></div>
-          <div class="field"><label>ZIP delle foto (se nel file hai scritto i nomi)</label>
+          <div class="field" id="importZipCampo"><label>ZIP delle foto (se nel file hai scritto i nomi)</label>
             <input id="importZip" type="file" accept=".zip,application/zip"></div>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-top:4px;cursor:pointer">
             <input type="checkbox" id="importNostr" checked> Pubblica gli annunci anche su Nostr</label>
@@ -67454,15 +67480,27 @@ async function renderConnettori(){
   /* LE TRE PORTE (22 nov 2026): chi vede il catalogo esterno sceglie
      prima da dove (CSV, Shopify, WooCommerce); chi no ha il solo CSV,
      senza porte e senza «Indietro» */
-  const vista = mostra ? importVista : 'csv';
-  const fonteVista = vista !== 'scelta' && vista !== 'csv' ? vista : '';
+  /* LA PORTA «DA UN ALTRO STORE» (17 dic 2026, cantiere import-store):
+     il file degli annunci che Etsy da' al negozio. Non e' un negozio
+     collegato, quindi c'e' anche per chi la sezione del catalogo
+     esterno non la vede: allora le porte sono due, CSV e store. */
+  const conStore = !DEMO && !VETRINA && !!(connettoriLeve && connettoriLeve.store);
+  const porte = mostra || conStore;
+  const vista = porte ? importVista : 'csv';
+  const fonteVista = !['scelta', 'csv', 'store'].includes(vista) ? vista : '';
   const mostraNodo = (id, si) => { const n = el(id); if (n) n.style.display = si ? '' : 'none'; };
   mostraNodo('importScelta', vista === 'scelta');
-  mostraNodo('importCsvVista', vista === 'csv');
-  mostraNodo('importIndietroCsv', mostra);
+  /* il file di uno store passa dallo stesso modulo del CSV: cambiano
+     solo le righe in cima, e lo ZIP (gli store danno gli URL) */
+  mostraNodo('importCsvVista', vista === 'csv' || vista === 'store');
+  mostraNodo('importCsvIntro', vista !== 'store');
+  mostraNodo('importZipCampo', vista !== 'store');
+  mostraNodo('importStoreIntro', vista === 'store');
+  mostraNodo('importIndietroCsv', porte);
   if (!mostra){
     if (sez) sez.style.display = 'none';
-    if (el('importScelta')) el('importScelta').innerHTML = '';
+    if (el('importScelta')) el('importScelta').innerHTML =
+      porte && vista === 'scelta' ? importSceltaHTML(false) : '';
     box.innerHTML = ''; return;
   }
   if (sez) sez.style.display = fonteVista ? '' : 'none';
@@ -67477,7 +67515,7 @@ async function renderConnettori(){
   }
   const tetto = connettoriLeve.max || 3;
   el('connettoriConta').textContent = `(${myConnettori.length} di ${tetto})`;
-  if (el('importScelta') && vista === 'scelta') el('importScelta').innerHTML = importSceltaHTML();
+  if (el('importScelta') && vista === 'scelta') el('importScelta').innerHTML = importSceltaHTML(true);
   const nomeFonte = ((connettoriLeve.fonti || []).find(f => f.id === fonteVista) || {}).nome;
   if (el('connettoriTitolo')) el('connettoriTitolo').textContent = nomeFonte || 'Catalogo esterno';
   /* dentro la porta di una piattaforma il modulo e' gia' di quella */
@@ -67659,7 +67697,7 @@ function importVai(v){
   renderConnettori();
   el('accImport')?.scrollIntoView({block:'start'});
 }
-function importSceltaHTML(){
+function importSceltaHTML(negozi){
   const n = f => (myConnettori || []).filter(c => c.fonte === f).length;
   const voce = (v, ico, nome, riga) => `<button type="button" onclick="importVai('${v}')" style="display:flex;width:100%;align-items:center;gap:12px;text-align:left;font:inherit;border:1px solid var(--line);border-radius:12px;background:transparent;padding:12px;margin-top:8px;cursor:pointer;color:var(--ink)">
       <span style="font-size:22px" aria-hidden="true">${ico}</span>
@@ -67669,7 +67707,11 @@ function importSceltaHTML(){
   const ico = {shopify: '🛍️', woo: '🛒', presta: '🏪'};
   return `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">Da dove arrivano i tuoi prodotti?</div>`
     + voce('csv', '📄', 'Da un file CSV', 'Compili il modello, fino a 500 annunci per volta. Una volta sola: dopo non si aggiornano.')
-    + ((connettoriLeve && connettoriLeve.fonti) || []).map(f => voce(f.id, ico[f.id] || '🏪', esc(f.nome),
+    /* (17 dic 2026, cantiere import-store) il file di un altro store */
+    + (connettoriLeve && connettoriLeve.store
+        ? voce('store', '🔁', 'Porta i tuoi annunci da un altro store', 'Scarica il file dei tuoi annunci da Etsy e caricalo qui: li controlli prima di pubblicarli.')
+        : '')
+    + (negozi ? (connettoriLeve.fonti || []) : []).map(f => voce(f.id, ico[f.id] || '🏪', esc(f.nome),
         n(f.id) ? `${fmt(n(f.id))} ${n(f.id) === 1 ? 'negozio collegato' : 'negozi collegati'}: prezzi e giacenze si aggiornano ogni ora`
                 : 'Colleghi il tuo negozio e i prodotti restano in pari da soli, ogni ora')).join('');
 }
@@ -84720,6 +84762,41 @@ function annullaModifica(){
 
 /* Il form di Vendi ha due facce: "pubblica" (di default) e "modifica"
    (banner giallo + bottone che salva invece di pubblicare) */
+/* IL LINK DI UN ALTRO STORE (17 dic 2026, cantiere import-store): il
+   campo c'e' solo nel «Vendere» di un annuncio nuovo, a leva accesa */
+function aggiornaLinkStore(){
+  const campo = el('sellLinkStore');
+  if (!campo) return;
+  campo.hidden = DEMO || VETRINA || !(connettoriLeve && connettoriLeve.store)
+    || !!editandoId || cosaVendi !== 'vendi';
+}
+async function compilaDalLink(btn){
+  const url = (el('sellLinkUrl')?.value || '').trim();
+  if (!url) { if (btn) toast('Incolla prima il link'); return; }
+  haptic();
+  const ripristina = btn ? bottoneInAttesa(btn, '…') : () => {};
+  try {
+    const r = await fetch(`${API_BASE}/import/dal-link`, {method:'POST',
+      headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+      body: JSON.stringify({url})});
+    const d = await r.json().catch(()=>({}));
+    ripristina();
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito', 5000); return; }
+    /* si scrive come se l'avesse scritto lui: l'evento «input» sveglia
+       chi ascolta il campo (suggerimenti, bozza, contatori) */
+    const scrivi = (id, v) => { const n = el(id); if (n && v) { n.value = v; n.dispatchEvent(new Event('input', {bubbles: true})); } };
+    scrivi('sellTitle', d.titolo);
+    scrivi('sellZone', d.zona);
+    if (d.categoria && el('sellCat')
+        && [...el('sellCat').options].some(o => o.value === d.categoria)) {
+      el('sellCat').value = d.categoria;
+      aggiornaPicker('sellCat');
+      PICKER.sellCat.poi();
+    }
+    toast(`✓ Preso da ${d.nome}: aggiungi foto e prezzo`, 4000);
+  } catch(e) { ripristina(); toast('Rete assente: riprova'); }
+}
+
 function aggiornaFormVendi(){
   const b = el('editBanner'), btn = el('sellSubmit');
   if (!b || !btn) return;
@@ -84729,6 +84806,7 @@ function aggiornaFormVendi(){
     el('sellAsta').checked = false; aggiornaAstaForm();
   }
   aggiornaAstaVisibilita();
+  aggiornaLinkStore();
   const drop = document.querySelector('#view-vendi .photo-drop');
   if (editandoId){
     b.style.display = 'block';
@@ -154684,7 +154762,10 @@ async function importPrepara(btn){
   const fCsv = el('importCsv').files[0];
   if (!fCsv) { toast('Scegli prima il file CSV'); return; }
   if (fCsv.size > 2_000_000) { toast('CSV troppo grande (massimo 2MB)'); return; }
-  const fZip = el('importZip').files[0];
+  /* dalla porta «Da un altro store» lo ZIP non c'e' (il campo e'
+     nascosto): uno scelto prima, nella porta del CSV, non viaggia */
+  const daStore = el('importStoreIntro') && el('importStoreIntro').style.display !== 'none';
+  const fZip = daStore ? null : el('importZip').files[0];
   if (fZip && fZip.size > 50_000_000) { toast('ZIP troppo grande (massimo 50MB)'); return; }
   /* il testo dell'overlay: qui nessun sat viaggia, si controlla un file */
   const ripristina = bottoneInAttesa(btn, '📥 Controllo il file…');

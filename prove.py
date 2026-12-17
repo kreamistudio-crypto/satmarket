@@ -64458,6 +64458,8 @@ LEVE_NEL_LIBRO = {
     # il calendario del sito di chi affitta (17 dic 2026, cantiere ical-bnb)
     "BNB_ICAL_ATTIVO": "Il calendario del sito di chi affitta",
     "BNB_IMPORTA_BEB_ATTIVO": "Le camere dal mini sito beb.it",
+    # gli annunci da un altro store (17 dic 2026, cantiere import-store)
+    "IMPORTA_STORE": "Gli annunci da un altro store",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
     # l'ebook dell'autore (16 dic 2026)
@@ -120928,6 +120930,140 @@ def prove_connettori_presta():
     prova("presta: il modulo non stampa mai la chiave", [],
           [r.strip()[:40] for r in _pezzo_da(src, "leggi_catalogo_presta")
            .split("\n") if "print(" in r])
+
+
+def prove_import_store():
+    """GLI ANNUNCI DA UN ALTRO STORE (17 dic 2026, cantiere import-store),
+    in cartone: il traduttore del CSV di Etsy e il lettore dei link di
+    `importa_store.py`, e le cuciture nel server e nella pagina.
+
+    Quel che puo' rompersi in SILENZIO: un prezzo in dollari che finisce
+    nella colonna dei sats (12.50 $ → 12 sats), i numeri di riga
+    dell'anteprima che non sono piu' quelli del file del venditore, una
+    citta' inventata dal link (o il titolo mangiato dalla citta'), un
+    host che finge di essere Subito, e soprattutto il server che si
+    mette a chiamare lo store — la cosa che lo studio ha escluso
+    (termini di Vinted e Subito, e Vinted che blocca il VPS)."""
+    print("\n[gli annunci da un altro store]")
+    import csv as _csv
+    import io as _io
+    src_m = open("importa_store.py", encoding="utf-8").read()
+    amb = {}
+    exec(compile(src_m, "importa_store.py", "exec"), amb)
+    riconosci, traduci = amb["riconosci_file"], amb["traduci_file"]
+    dal_link = amb["dal_link"]
+
+    # --- il file di Etsy ---
+    etsy = ('TITLE,DESCRIPTION,PRICE,CURRENCY_CODE,QUANTITY,IMAGE1,IMAGE2,'
+            'IMAGE3,IMAGE4,IMAGE5,IMAGE6,SKU\n'
+            '"Orecchini, argento","Riga uno\nriga due",25.00,EUR,3,'
+            'u1,u2,u3,u4,u5,u6,A\n'
+            'Tazza,Bella,12.50,USD,1,u7,,,,,,\n'
+            ',,,,,,,,,,,\n'
+            'Sciarpa,Lana,30.00,CHF,,u8,,,,,,\n')
+    prova("store: il CSV di Etsy si riconosce dall'intestazione, il nostro no",
+          ("etsy", "", ""),
+          (riconosci(etsy),
+           riconosci("titolo;descrizione;prezzo\nA;B;1\n"),
+           riconosci("")))
+    store, nostro, scarti = traduci(etsy)
+    righe = list(_csv.reader(_io.StringIO(nostro), delimiter=";"))
+    prova("store: il file tradotto ha la NOSTRA intestazione e una riga "
+          "per riga di Etsy (i numeri dell'anteprima restano i suoi)",
+          ("etsy", "titolo", 5), (store, righe[0][0], len(righe)))
+    col = {k: i for i, k in enumerate(righe[0])}
+    r2 = righe[1]
+    prova("store: titolo con la virgola, descrizione su due righe, euro, "
+          "3 pezzi, le prime cinque foto",
+          ("Orecchini, argento", "Riga uno\nriga due", "25.00", "eur", "3",
+           "u1|u2|u3|u4|u5"),
+          (r2[col["titolo"]], r2[col["descrizione"]], r2[col["prezzo"]],
+           r2[col["valuta"]], r2[col["quantita"]], r2[col["foto"]]))
+    prova("store: il prezzo in dollari NON passa (riga vuota al suo posto) "
+          "ed e' uno scarto col numero 3",
+          (True, [3], True),
+          (not any(c.strip() for c in righe[2]),
+           [x["riga"] for x in scarti], "USD" in scarti[0]["motivo"]))
+    prova("store: i franchi restano franchi (il nostro CSV li sa dire)",
+          "chf", righe[4][col["valuta"]])
+    prova("store: categoria, zona e consegna NON si inventano (vuote)",
+          ("", "", ""), (r2[col["categoria"]], r2[col["zona"]],
+                         r2[col["consegna"]]))
+    prova("store: un file che non riconosce torna com'era",
+          ("", "x;y\n1;2\n", []), traduci("x;y\n1;2\n"))
+    prova("store: lo stesso file riaperto in Excel (punto e virgola) si "
+          "legge uguale", "etsy",
+          riconosci(etsy.replace(",", ";").replace('"Orecchini; argento"',
+                                                   '"Orecchini, argento"')))
+
+    # --- il link ---
+    comuni = {"piacenza": "Piacenza (PC)", "reggio emilia": "Reggio Emilia",
+              "san giovanni in persiceto": "San Giovanni in Persiceto (BO)"}
+
+    def e_comune(n):
+        return comuni.get(n.lower(), "")
+
+    def campi(u):
+        e = dal_link(u, e_comune)
+        return e and (e["store"], e["titolo"], e["zona"], e["categoria"])
+    prova("link: Subito, titolo citta' e categoria dall'indirizzo",
+          ("subito", "Gruppo shimano grx 2x12", "Piacenza (PC)", "Biciclette"),
+          campi("https://www.subito.it/biciclette/"
+                "gruppo-shimano-grx-2x12-piacenza-665341149.htm"))
+    prova("link: la citta' di quattro parole vince sulla coda piu' corta",
+          ("Lampada", "San Giovanni in Persiceto (BO)"),
+          campi("subito.it/arredamento-casalinghi/lampada-san-giovanni-in-"
+                "persiceto-1.htm")[1:3])
+    prova("link: senza il giudice dei comuni la citta' resta nel titolo "
+          "(mai una zona inventata)",
+          ("Giacca piacenza", ""),
+          (lambda e: (e["titolo"], e["zona"]))(dal_link(
+              "https://www.subito.it/abbigliamento/giacca-piacenza-9.htm")))
+    prova("link: Vinted, eBay (col titolo), Etsy e Wallapop",
+          [("vinted", "Giacca di pelle", "", ""),
+           ("ebay", "Lampada vintage", "", ""),
+           ("etsy", "Orecchini argento", "", ""),
+           ("wallapop", "Bici corsa", "", "")],
+          [campi("https://www.vinted.it/items/123-giacca-di-pelle?ref=x"),
+           campi("https://www.ebay.it/itm/Lampada-vintage/1234"),
+           campi("https://www.etsy.com/it/listing/9/orecchini-argento"),
+           campi("https://it.wallapop.com/item/bici-corsa-998877")])
+    prova("link: un host che finge (subito.it.altro.com) o un sito "
+          "qualunque non e' uno store", (None, None, None),
+          (dal_link("https://subito.it.altro.com/a/b-1.htm"),
+           dal_link("https://www.esempio.it/x"), dal_link("")))
+    prova("link: il modulo non ha rete (niente urllib, httpx, socket)",
+          False, bool(re.search(r"^\s*(import|from)\s+(urllib\.request|"
+                                r"httpx|requests|socket)\b", src_m, re.M)))
+
+    # --- le cuciture ---
+    src = open("server.py", encoding="utf-8").read()
+    mini = open("miniapp.html", encoding="utf-8").read()
+    corpo = src[src.index("async def import_dal_link("):]
+    corpo = corpo[:corpo.index("\n@app.")]
+    prova("server: la rotta del link non chiama niente (nessun httpx, "
+          "urlopen o _scarica) e risponde 404 a leva spenta",
+          (False, True),
+          (bool(re.search(r"httpx|urlopen|_scarica|getaddrinfo", corpo)),
+           "if not IMPORTA_STORE:\n        raise HTTPException(404" in corpo))
+    prova("server: prepara traduce il file PRIMA di leggere l'intestazione, "
+          "e solo a leva accesa",
+          True, src.index("store, testo, scarti_store = importa_store."
+                          "traduci_file(testo)")
+          < src.index("righe_csv = list(csv.reader(io.StringIO(testo), "
+                      "delimiter=\";\"))")
+          and "    if IMPORTA_STORE:\n        import importa_store\n" in src)
+    prova("server: la leva nasce accesa, sta nel pannello e arriva al "
+          "cassetto con le altre", (True, True, True),
+          ("except ImportError:\n    IMPORTA_STORE = True" in src,
+           '"IMPORTA_STORE", bool(IMPORTA_STORE),' in src,
+           '"store": bool(IMPORTA_STORE)}' in src))
+    prova("pagina: la porta «Da un altro store» nelle porte, il campo del "
+          "link solo nel Vendere di un annuncio nuovo, e niente ZIP dallo "
+          "store", (True, True, True),
+          ("voce('store', '🔁', 'Porta i tuoi annunci da un altro store'" in mini,
+           "|| !!editandoId || cosaVendi !== 'vendi';" in mini,
+           "const fZip = daStore ? null : el('importZip').files[0];" in mini))
 
 
 def prove_connettori_woo():
@@ -263675,7 +263811,7 @@ CATEGORIE = {
     feedback_confermato dati_spedizione_copia indirizzo_resta_dove_sta servizi quantita_servizi
     banner_negozio paracadute_motivo rimborso_motivo slug_negozio avviso_incasso_staff promozioni
     link_descrizione foto_vuota foto_metadati connettori connettori_sync
-    connettori_woo connettori_presta connettori_registro connettori_ingresso
+    connettori_woo connettori_presta import_store connettori_registro connettori_ingresso
     titoli_importati connettori_varianti connettore_interrompibile
     lettore_negozi_in_tempo
     famiglie connettori_cassetto connettori_categoria scelte_negozio negozi_su_nostr avvisi_barattolo serie_giorni serie_classifica serie_brace finestra ordini_prova tutorial
@@ -268958,6 +269094,7 @@ def main():
               prove_foto_vuota, prove_foto_metadati,
               prove_connettori, prove_connettori_sync,
               prove_connettori_woo, prove_connettori_presta,
+              prove_import_store,
               prove_connettori_registro,
               prove_connettori_ingresso,
               prove_titoli_importati,

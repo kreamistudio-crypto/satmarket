@@ -30,6 +30,7 @@ presenta_release.py
 config_esempio.py
 prova_notifica.py
 importa_negozio.py
+importa_store.py
 collaudo_connettori.py
 og_categorie.py
 og_racconti.py
@@ -264,3 +265,4 @@ collaudo_ordini_gruppo.py
 collaudo_brum_brum.py
 collaudo_ferie_da_parte.py
 collaudo_modifica_esauriti.py
+collaudo_import_store.py

@@ -2026,3 +2026,9 @@ frase: Hai il mini sito di Bed-and-Breakfast.it? Non riscrivere le tue camere: i
 dove: Vendi → «🏡 Affittare» → «📥 Importa da beb.it».
 leva: BNB_IMPORTA_BEB_ATTIVO accesa di serie
 pubblico: no
+
+## 2026-12-17 · import-store
+frase: Vendi già su Etsy? Scarica il file dei tuoi annunci e caricalo su Barattolo: titoli, descrizioni, prezzi e foto entrano tutti insieme, e li controlli prima di pubblicarli. Hai l'annuncio su Vinted o Subito? Incolla il link in Vendi: titolo, zona e categoria li scrive Barattolo, tu aggiungi foto e prezzo.
+dove: Profilo → «📥 Carica tanti annunci insieme» → «Porta i tuoi annunci da un altro store»; e Vendi → «🔗 Incolla il link del tuo annuncio Vinted o Subito».
+leva: IMPORTA_STORE accesa di serie
+pubblico: no

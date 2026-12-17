@@ -1139,6 +1139,11 @@ BNB_ICAL_ATTIVO = True
 # «📥 Importa da beb.it» riempie il modulo con una camera del sito di
 # Bed-and-Breakfast.it. False = il tasto sparisce.
 BNB_IMPORTA_BEB_ATTIVO = True
+# Gli annunci da un altro store (17 dic 2026, cantiere import-store): il
+# CSV degli annunci di Etsy entra dall'«Importa in blocco», e il link di
+# un annuncio Vinted/Subito compila titolo, zona e categoria in Vendi
+# (senza chiamare lo store). False = la porta «Da un altro store» sparisce.
+IMPORTA_STORE = True
 # ...e UN messaggio del bot, una volta sola, a chi ha gia' annunci nel B&B
 # non ancora prenotabili a notti (testo di Andrea, 13 dic 2026). Parte un
 # minuto dopo il primo avvio; mai sul collaudo. False = non parte.
