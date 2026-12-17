@@ -12534,8 +12534,6 @@
   "Salvato": "Saved",
   "Li ho ricevuti": "I got them",
   "🛟 Ci pensano i moderatori. I tuoi sats restano fermi finché non decidono.": "🛟 The moderators are on it. Your sats stay put until they decide.",
-  "💶 Lo stai pagando in euro con $₿aratto": "💶 You're paying it in euros with $₿aratto",
-  "Aprilo dall'app dove l'hai comprato (sito o Telegram): lì vedi dove mandare gli euro.": "Open it from the app where you bought it (website or Telegram): there you'll see where to send the euros.",
   "Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.": "Publish a Sell BTC order: the piggy bank sells at its premium.",
   "Vende al premio del tuo ordine Vendi BTC: {}%.": "It sells at the premium of your Sell BTC order: {}%.",
   "＋ Premio diverso sopra una cifra": "＋ Different premium above an amount",

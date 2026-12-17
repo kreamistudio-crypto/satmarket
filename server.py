@@ -23044,6 +23044,32 @@ def via_euro_libro_di_ordini(con, righe, tg_id) -> None:
             continue
 
 
+def via_euro_sugli_scambi(con, esiti, tg_id) -> None:
+    """Sugli scambi di `/api/p2p/scambi` che `tg_id` ha PRESO per pagare un
+    ordine del mercatino in euro: `via_euro_ordine` (l'ordine) e
+    `via_euro_fiat` (la moneta del libro). 17 dic 2026, prova dal vivo 39,
+    voce 31 (Andrea: «da qualsiasi dispositivo apro si deve vedere quella
+    schermata lì», come il P2P): il telefono che l'ha preso lo sa da se',
+    un altro dispositivo dello stesso account lo impara da qui, e la riga
+    adottata diventa la pagina euro dell'ordine, mai uno scambio P2P. Solo
+    i legami scritti per QUESTA persona (`compratore`). Fail-open."""
+    try:
+        _tabella_via_euro(con)
+        for ordine, s in (esiti or {}).items():
+            if not isinstance(s, dict) or s.get("lato") != "compro" or s.get("mio"):
+                continue
+            r = con.execute(
+                "SELECT v.ordine, COALESCE(p.fiat, '') FROM via_euro_scambi v "
+                "LEFT JOIN p2p_ordini p ON p.ordine = v.ordine_p2p "
+                "WHERE v.ordine_p2p=? AND v.compratore=?",
+                (str(ordine), int(tg_id or 0))).fetchone()
+            if r and int(r[0] or 0) > 0:
+                s["via_euro_ordine"] = int(r[0])
+                s["via_euro_fiat"] = (str(r[1] or "") or "EUR").upper()
+    except (sqlite3.OperationalError, TypeError, ValueError):
+        return
+
+
 def _ordine_via_euro(con, ordine_p2p, tg_id) -> int:
     """L'ordine del mercatino che QUESTA persona salda con quello scambio,
     o 0. Un database senza la tabella vale 0: l'avviso resta quello di
@@ -114061,6 +114087,10 @@ async def scambi_p2p(x_tg_init_data: str = Header(""),
     con = db()
     try:
         esiti = _scambi_p2p(con, user["id"], int(time.time()))
+        # (17 dic 2026, voce 31) gli scambi che pagano in euro un ordine
+        # del mercatino lo dicono: sull'altro dispositivo sono $₿aratto
+        globals().get("via_euro_sugli_scambi", lambda _c, _e, _u: None)(
+            con, esiti, user["id"])
         tolti = sorted(o for o, q in _tolti_p2p(con, user["id"], int(time.time())).items()
                        if _tolto_vale_p2p(esiti.get(o), q))[:MAX_ORDINI_P2P]
     finally:

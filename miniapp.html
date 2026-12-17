@@ -19958,14 +19958,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '9f3ceeafb1';
+const LINGUA_VER = 'f644d5ddca';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a33288238f';
+const LINGUA_VER_ES = 'da1e7b8902';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -51388,9 +51388,12 @@ function pannelloDaPagare(o){
      scambio del libro sta sul telefono che l'ha preso, qui non c'e'; il
      server dice che e' vivo (`via_euro_libro`). Mai la fattura in sats:
      chi compra pagherebbe due volte. */
-  if (o.viaEuroLibro && !(typeof viaEuroPagatoOrdine === 'function' && viaEuroPagatoOrdine(o.id)))
-    return `<div class="payout pag-evidenza" id="ordDaPagare"><h4>💶 Lo stai pagando in euro con $₿aratto</h4>
-      <div class="hint da-pagare">Aprilo dall'app dove l'hai comprato (sito o Telegram): lì vedi dove mandare gli euro.</div></div>`;
+  if (o.viaEuroLibro && !(typeof viaEuroPagatoOrdine === 'function' && viaEuroPagatoOrdine(o.id))) {
+    /* lo scambio si va a prendere dal server, come fa il P2P, e la pagina
+       euro arriva da sola (`viaEuroDaAltrove`); intanto solo il logo */
+    if (typeof viaEuroDaAltrove === 'function') viaEuroDaAltrove(o);
+    return `<div class="payout pag-evidenza" id="ordDaPagare" data-orma="altrove"><h4>💶 ${viaEuroLogo()} …</h4></div>`;
+  }
   const resta = scadenzaFatturaOrdine(o) - Date.now() / 1000;
   const corpo = (o.fattura && resta > 0)
     ? `<h4>⚡ Manca il tuo pagamento</h4>
@@ -51425,6 +51428,37 @@ const ANNULLA_ORDINE_BTN = `<button class="btn danger-ghost" id="ordAnnullaBtn" 
    vende) e lo rifiuta dopo (`SALVADANAIO_NON_SI_ANNULLA`). Sotto uno
    scambio vivo del LIBRO il tasto resta nascosto: lo ferma anche il server
    (`via_euro_ferma_annullo`). PURA sui locali: true = il tasto si mostra. */
+/* L'ORDINE $₿ARATTO APERTO DA UN ALTRO DISPOSITIVO (17 dic 2026, prova dal
+   vivo 39, voce 31; Andrea: «indipendentemente da dove apro l'app è legata
+   al mio account, come funziona il peer to peer»). Il server dice che uno
+   scambio del libro paga quest'ordine (`via_euro_libro`) ma qui la riga non
+   c'e': si fa quel che fa il P2P su un dispositivo nuovo — l'archivio del
+   server, l'adozione (che la segna $₿aratto: `viaEuroDaServerP2P`) e
+   l'ascolto del coordinatore, da cui arrivano i dati di chi vende — e il
+   pannello si ridisegna con la pagina euro. Al piu' una volta ogni
+   VIA_EURO_ALTROVE_MS per ordine. Le chiavi sono quelle del profilo di
+   scambio dell'account: dove il profilo non c'e', la riga resta da guardare
+   come nel P2P. */
+const VIA_EURO_ALTROVE_MS = 20000;
+const viaEuroAltroveChiesto = {};
+function viaEuroDaAltrove(o){
+  const n = Number(o && o.id) || 0;
+  if (!(n > 0) || DEMO || VETRINA || !myTgId) return false;
+  if (Date.now() - (viaEuroAltroveChiesto[n] || 0) < VIA_EURO_ALTROVE_MS) return false;
+  viaEuroAltroveChiesto[n] = Date.now();
+  (async () => {
+    try { if (typeof caricaNostrTools === 'function') await caricaNostrTools(); } catch(e) {}
+    if (!(await chiediScambiServerP2P())) return;
+    adottaScambiServerP2P(ordiniP2P());
+    if (typeof mostroRiascolta === 'function') mostroRiascolta().catch(() => {});
+    const box = el('ordDaPagare');
+    if (box && currentOrder === o && box.dataset && box.dataset.orma === 'altrove'
+        && (viaEuroScambioDellOrdine(n) || viaEuroFermoComeVivo(n) || viaEuroCadutoDellOrdine(n)))
+      box.outerHTML = pannelloDaPagare(o)
+        + (annullaOrdineConEuro(n, o) && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');
+  })().catch(() => {});
+  return true;
+}
 function annullaOrdineConEuro(id, o){
   const v = typeof viaEuroScambioDellOrdine === 'function'
     ? (viaEuroScambioDellOrdine(id) || viaEuroFermoComeVivo(id)) : null;
@@ -51453,6 +51487,9 @@ function avviaOrologioOrdine(o){
       if (ve && typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai();
       const v = ve ? viaEuroPassoOrdine(ve) : null;
       if (!v && ormaBox === 'caduto') return;   /* gia' detto, si resta fermi */
+      /* (17 dic 2026, voce 31) lo scambio e' su un altro dispositivo e non
+         e' ancora arrivato: si richiede, con la sua pausa */
+      if (!v && ormaBox === 'altrove' && o.viaEuroLibro) { viaEuroDaAltrove(o); return; }
       if (!v || v.orma !== ormaBox) {
         /* lo scambio e' appena caduto: il riquadro dice «Annulla l'ordine
            qui sotto», e il tasto (che a scambio vivo non c'era) arriva qui */
@@ -144435,6 +144472,12 @@ function adottaScambiServerP2P(locali){
        `riparaChiaveMakerP2P` */
     if (locali[id] && typeof riparaChiaveMakerP2P === 'function'
         && riparaChiaveMakerP2P(id, locali)) nati++;
+    /* $₿ARATTO DA UN ALTRO DISPOSITIVO (17 dic 2026, voce 31, Andrea:
+       «da qualsiasi dispositivo apro si deve vedere quella schermata lì»):
+       lo scambio preso per pagare in euro un ordine del mercatino resta
+       la pagina euro di QUELL'ordine, mai uno scambio P2P */
+    if (locali[id] && typeof viaEuroDaServerP2P === 'function' && viaEuroDaServerP2P(locali[id], s))
+      scriviOrdineP2P(locali[id]);
     let gia = locali[id];
     /* ...e se il vivo non la sa, uno dei profili in pensione (17 nov
        2026, chiavi-dalle-parole): sono suoi gli scambi che deve finire */
@@ -144615,6 +144658,7 @@ function adottaScambiServerP2P(locali){
       continue;
     }
     const o = rigaDaServerP2P(id, s, tk, stato, adesso);
+    if (typeof viaEuroDaServerP2P === 'function') viaEuroDaServerP2P(o, s);
     diarioP2P('archivio ' + String(id).slice(0, 8) + ': nata dal server a ' + stato
               + (tk ? ' con la chiave (indice ' + tk.indice + ')' : ', solo da guardare'));
     scriviOrdineP2P(o);
@@ -144834,6 +144878,21 @@ function mieiRigheP2P(){
    ridata del deposito, blocco automatico). Il segno e' `o.viaEuro`,
    scritto alla presa di $₿aratto. Chi vende i sats lo vede come sempre:
    e' il suo scambio. */
+/* PURA sulla riga (17 dic 2026, voce 31): il segno $₿aratto che il server
+   mette sullo scambio (`via_euro_ordine`, `via_euro_fiat`) entra nella riga
+   come se l'acquisto fosse nato qui: `viaEuro.ordine` (la pagina euro
+   dell'ordine, e la riga esce dalla lista P2P: `nascostoViaEuroP2P`), la
+   moneta, e il metodo quando ce n'e' uno solo. Mai sopra un `viaEuro` gia'
+   scritto (quello del telefono che l'ha preso vince). true = cambiata. */
+function viaEuroDaServerP2P(o, s){
+  const n = Math.floor(Number(s && s.via_euro_ordine) || 0);
+  if (!o || !(n > 0) || o.viaEuro || o.lato !== 'compro' || o.mio) return false;
+  o.viaEuro = {ordine: n, altrove: true};
+  const f = String((s && s.via_euro_fiat) || '').toUpperCase();
+  if (f && f !== 'EUR' && !o.fiat) o.fiat = f;
+  if (!o.metodoScelto && Array.isArray(o.metodi) && o.metodi.length === 1) o.metodoScelto = o.metodi[0];
+  return true;
+}
 function nascostoViaEuroP2P(o){
   return !!(o && o.viaEuro && o.lato === 'compro');
 }

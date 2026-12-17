@@ -245562,6 +245562,29 @@ def prove_cure_sbaratto_17dic():
     prova("voce 31: il segno solo sull'ordine da pagare di chi compra, con lo "
           "scambio del libro vivo", [True, False, False, False],
           [bool(r.get("via_euro_libro")) for r in righe])
+    # ...e sull'altro dispositivo lo scambio arriva col segno $₿aratto
+    con31 = _sq.connect(":memory:")
+    con31.execute("CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, fiat TEXT)")
+    con31.execute("INSERT INTO p2p_ordini VALUES('aa', 'USDT'), ('bb', '')")
+    amb31 = {"sqlite3": _sq}
+    exec(pezzo("_tabella_via_euro"), amb31)
+    exec(pezzo("via_euro_sugli_scambi"), amb31)
+    amb31["_tabella_via_euro"](con31)
+    con31.execute("INSERT INTO via_euro_scambi VALUES('aa', 9, 41, 0), ('bb', 9, 42, 0), "
+                  "('cc', 8, 43, 0)")
+    esiti31 = {"aa": {"lato": "compro"}, "bb": {"lato": "compro"},
+               "cc": {"lato": "compro"}, "dd": {"lato": "compro"},
+               "ee": {"lato": "vendo"}}
+    amb31["via_euro_sugli_scambi"](con31, esiti31, 9)
+    prova("voce 31: /api/p2p/scambi segna gli scambi che pagano un ordine in euro, "
+          "solo quelli di chi li ha presi, con la moneta",
+          [[41, "USDT"], [42, "EUR"], [0, ""], [0, ""], [0, ""]],
+          [[esiti31[k].get("via_euro_ordine", 0), esiti31[k].get("via_euro_fiat", "")]
+           for k in ("aa", "bb", "cc", "dd", "ee")])
+    sc31 = pezzo("scambi_p2p")
+    prova("...e la rotta lo chiama sugli esiti, prima di rispondere", True,
+          "via_euro_sugli_scambi" in sc31
+          and sc31.index("via_euro_sugli_scambi") < sc31.index("JSONResponse"))
     # --- il banco JS ----------------------------------------------------
     js = ("const esc = s => String(s);\nlet eurPerSat = 1 / 1000;\n"
           "const VIA_EURO_NOMI = {'Satispay': 'Satispay', 'SEPA Instant': 'Bonifico istantaneo'};\n"
@@ -245577,6 +245600,8 @@ def prove_cure_sbaratto_17dic():
           + "const viaEuroScambioDellOrdine = () => LOCALE, viaEuroFermoComeVivo = () => null,"
           + " viaEuroCadutoDellOrdine = () => CADUTO;\n"
           + _fn_js(mini, "function annullaOrdineConEuro(id, o){")
+          + _fn_js(mini, "function viaEuroDaServerP2P(o, s){")
+          + _fn_js(mini, "function nascostoViaEuroP2P(o){")
           + r"""
 /* i recapiti finti: un metodo e' buono se ha `ok`, storto se ha `no` */
 function sdRecapitiDaCampi(metodi, campi){
@@ -245613,6 +245638,16 @@ r.chiusi = [chiusi.righe.slice(0, chiusi.max).map(o => o.g).join(','), chiusi.ri
 r.aperti = [aperti.righe.slice(0, aperti.max).map(o => o.g).join(','), aperti.righe.length - aperti.max];
 r.annulla = [annullaOrdineConEuro(1, {viaEuroLibro: true}), annullaOrdineConEuro(1, {}),
              (CADUTO = {}, annullaOrdineConEuro(1, {viaEuroLibro: true}))];
+const adottata = {lato: 'compro', mio: false, metodi: ['Satispay']};
+const giaQui = {lato: 'compro', viaEuro: {ordine: 5, annuncio: 3}};
+const p2pVero = {lato: 'compro', metodi: ['Satispay', 'Revolut']};
+const venduto = {lato: 'vendo'};
+r.adotta = [viaEuroDaServerP2P(adottata, {via_euro_ordine: 41, via_euro_fiat: 'USDT'}),
+            viaEuroDaServerP2P(giaQui, {via_euro_ordine: 41}),
+            viaEuroDaServerP2P(p2pVero, {}),
+            viaEuroDaServerP2P(venduto, {via_euro_ordine: 41})];
+r.adottata = [adottata.viaEuro.ordine, adottata.fiat, adottata.metodoScelto, giaQui.viaEuro.ordine,
+              nascostoViaEuroP2P(adottata), nascostoViaEuroP2P(p2pVero)];
 console.log(JSON.stringify(r));
 """)
     out = _node_banco(js)
@@ -245639,14 +245674,29 @@ console.log(JSON.stringify(r));
           "vedono (prima il taglio li buttava fuori)",
           [["fatti,fatti,fatti", 2], ["fatti,fatti,fatti,morti,morti", 2]],
           [out["chiusi"], out["aperti"]])
+    prova("voce 31: lo scambio adottato col segno diventa $₿aratto (ordine, moneta, "
+          "metodo unico) ed esce dalla lista P2P; mai sopra quello del telefono che "
+          "l'ha preso, mai su un P2P vero o su chi vende",
+          [[True, False, False, False], [41, "USDT", "Satispay", 5, True, False]],
+          [out["adotta"], out["adottata"]])
     prova("voce 31: l'ordine pagato dall'altra app non si annulla da qui; se su questo "
           "telefono lo scambio e' caduto si'", [False, True, True], out["annulla"])
     # --- le sentinelle della pagina -------------------------------------
     pdp = _fn_js(mini, "function pannelloDaPagare(o){")
-    prova("voce 31: col segno del server niente «Paga ora», e prima la strada locale",
-          [True, True],
+    prova("voce 31: col segno del server niente «Paga ora», prima la strada locale, "
+          "e lo scambio si va a prendere dal server (niente «aprilo dall'altra app»)",
+          [True, True, True, False],
           [pdp.index("if (o.viaEuroLibro") < pdp.index("pagaOraOrdine()"),
-           pdp.index("viaEuroScambioDellOrdine(o.id)") < pdp.index("if (o.viaEuroLibro")])
+           pdp.index("viaEuroScambioDellOrdine(o.id)") < pdp.index("if (o.viaEuroLibro"),
+           "viaEuroDaAltrove(o)" in pdp, "Aprilo dall" in mini])
+    dal = _fn_js(mini, "function viaEuroDaAltrove(o){")
+    ado = _fn_js(mini, "function adottaScambiServerP2P(locali){")
+    prova("voce 31: dall'altro dispositivo come il P2P — archivio del server, adozione, "
+          "ascolto — con la sua pausa; l'adozione segna le righe nuove e quelle gia' qui",
+          [True, True, True, True, 2],
+          ["await chiediScambiServerP2P()" in dal, "adottaScambiServerP2P(ordiniP2P())" in dal,
+           "mostroRiascolta()" in dal, "VIA_EURO_ALTROVE_MS" in dal,
+           ado.count("viaEuroDaServerP2P(")])
     prova("voce 4: accendere un metodo, scegliere la via o finire un campo salva da solo",
           [True, True, True],
           ["sdSalvaDaSolo();" in _fn_js(mini, "function sdMetodo(m, on){"),
