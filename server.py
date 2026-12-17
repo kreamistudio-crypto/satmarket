@@ -3528,6 +3528,9 @@ FRENI = {
     # chi affitta e tiene notti per 24 ore: dieci all'ora per persona; i
     # giorni chiusi trenta all'ora
     "bnb_richiesta": (10, 3600), "bnb_chiusi": (30, 3600),
+    # (17 dic 2026) collegare il calendario del sito: ogni volta il server
+    # bussa a un indirizzo scritto da chi affitta, quindi pochi all'ora
+    "bnb_ical": (20, 3600),
     "anteprima": (60, 3600),    # l'anteprima della foto sul server, per persona
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
@@ -15948,6 +15951,22 @@ def init_db():
                    "idx_bnb_host ON bnb_prenotazioni(host_id)",
                    "idx_bnb_ordine ON bnb_prenotazioni(ordine_id)"):
         con.execute(f"CREATE INDEX IF NOT EXISTS {indice}")
+    # (17 dic 2026, cantiere ical-bnb) IL CALENDARIO DEL SITO DI CHI
+    # AFFITTA: il link iCal da leggere (`url`, lo vede solo chi affitta),
+    # le prenotazioni lette la', come coppie [arrivo, partenza) in
+    # `eventi` (JSON), quando sono state lette bene (`letto`) e quando si
+    # e' provato (`tentato`), e il gettone del link .ics di Barattolo
+    # (`token`). Una tabella a parte e non colonne di `annunci`: le righe
+    # degli annunci viaggiano verso le pagine in tanti posti, e un link
+    # privato non deve poterci finire per sbaglio.
+    con.execute("""CREATE TABLE IF NOT EXISTS bnb_ical(
+        annuncio_id INTEGER PRIMARY KEY,
+        url TEXT NOT NULL DEFAULT '',
+        eventi TEXT NOT NULL DEFAULT '[]',
+        letto INTEGER NOT NULL DEFAULT 0,
+        tentato INTEGER NOT NULL DEFAULT 0,
+        errore TEXT NOT NULL DEFAULT '',
+        token TEXT NOT NULL DEFAULT '')""")
     # ...sulla casa le notti minime, gli ospiti e i giorni chiusi a mano;
     # sull'ordine l'annullo di chi ha prenotato (il gemello di
     # `annullato_venditore_il`: il rimborso parla di annullo, non di
@@ -52468,6 +52487,12 @@ def _leve_stato():
                          "restano in vetrina, senza calendario. Le "
                          "prenotazioni già pagate vanno avanti — conferma "
                          "dopo la partenza, annullo e dispute come sempre"),
+            _leva("Prenotazioni del B&B: calendario del sito",
+                  "BNB_ICAL_ATTIVO", bool(BNB_ICAL_ATTIVO),
+                  spento="i link iCal dei siti di chi affitta restano "
+                         "salvati ma non si leggono, le notti prese fuori "
+                         "non chiudono piu' quelle di qui e il link .ics "
+                         "di Barattolo risponde 404"),
             _leva("Prenotazioni del B&B: solo moderatori",
                   "PRENOTAZIONI_BNB_SOLO_ADMIN", PRENOTAZIONI_BNB_SOLO_ADMIN,
                   acceso="le case a notti le mettono, le prenotano e le "
@@ -65133,6 +65158,18 @@ try:
     PRENOTAZIONI_BNB_SOLO_ADMIN = PRENOTAZIONI_BNB_SOLO_ADMIN is not False
 except ImportError:
     PRENOTAZIONI_BNB_SOLO_ADMIN = True
+# IL CALENDARIO DEL SITO DI CHI AFFITTA (17 dic 2026, cantiere ical-bnb,
+# richiesta di Luca «Un tempo per te» via Andrea, piano approvato): il
+# link iCal del booking engine (iReservation, Booking, Airbnb) chiude
+# da solo le notti prenotate la', e ogni casa ha il suo link .ics da
+# incollare dall'altra parte. Accesa di serie (regola del 14 nov 2026);
+# False nel config = i link restano salvati ma non si leggono, le notti
+# di fuori non contano e il link .ics risponde 404.
+try:
+    from config import BNB_ICAL_ATTIVO
+    BNB_ICAL_ATTIVO = BNB_ICAL_ATTIVO is not False
+except ImportError:
+    BNB_ICAL_ATTIVO = True
 
 
 def bnb_aperte_per(tg_id) -> bool:
@@ -65696,15 +65733,25 @@ def _bnb_camere_prese(con, annuncio_id: int, adesso: int,
     prenotazioni, NON i giorni chiusi), tranne la prenotazione `salvo`.
     Una riga di prima delle camere ne tiene una: la casa intera."""
     prese: dict = {}
+    nostre = []
     oggi = _bnb_oggi(adesso).isoformat()
     for p in _bnb_righe(con, "p.annuncio_id=? AND p.partenza>?",
                         (annuncio_id, oggi)):
-        if p["id"] == salvo:
-            continue
         if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"], adesso):
             k = max(1, int(p.get("camere") or 1))
+            # anche `salvo` (chi si sta accettando) riconosce il suo
+            # riflesso nel calendario di fuori: senza, l'eco della sua
+            # stessa richiesta gli chiuderebbe le notti (ical-bnb, punto 3)
+            nostre.append((p["arrivo"], p["partenza"], k))
+            if p["id"] == salvo:
+                continue
             for n in _bnb_notti(p["arrivo"], p["partenza"]):
                 prese[n] = prese.get(n, 0) + k
+    # (17 dic 2026) le prenotazioni prese sul sito di chi affitta
+    for n, k in bnb_esterne_prese(_bnb_ical_eventi_di(con, annuncio_id),
+                                  nostre).items():
+        if n >= oggi:
+            prese[n] = prese.get(n, 0) + k
     return prese
 
 
@@ -65940,18 +65987,28 @@ def bnb_libere(arrivo: str = "", partenza: str = "", ospiti: str = "1",
         # intera; (15 dic 2026) notte → camere tenute, per le case con
         # piu' camere
         prese: dict = {}
+        nostre: dict = {}
         for p in _bnb_righe(con, "p.partenza>? AND p.arrivo<?",
                             ((a0 - timedelta(days=giro)).isoformat(),
                              (p0 + timedelta(days=giro)).isoformat())):
             if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"], adesso):
                 quante = prese.setdefault(p["annuncio_id"], {})
+                # (`k` qui sopra e' la flessibilita' chiesta: non si tocca)
+                camere_p = max(1, int(p.get("camere") or 1))
+                nostre.setdefault(p["annuncio_id"], []).append(
+                    (p["arrivo"], p["partenza"], camere_p))
                 for n in _bnb_notti(p["arrivo"], p["partenza"]):
-                    quante[n] = quante.get(n, 0) + max(1, int(p.get("camere") or 1))
+                    quante[n] = quante.get(n, 0) + camere_p
+        # (17 dic 2026) le prenotazioni prese sul sito di chi affitta
+        di_fuori = _bnb_ical_eventi_tutti(con)
     finally:
         con.close()
     # un giorno chiuso a mano chiude tutte le camere
     for a in case:
         quante = prese.setdefault(a["id"], {})
+        for n, fuori in bnb_esterne_prese(di_fuori.get(int(a["id"]), []),
+                                          nostre.get(a["id"], [])).items():
+            quante[n] = quante.get(n, 0) + fuori
         for n in _bnb_chiusi_letti(a):
             quante[n] = quante.get(n, 0) + bnb_camere(a)
 
@@ -66033,6 +66090,506 @@ async def bnb_chiudi_giorni(annuncio_id: int, req: Request,
     return {"ok": True, "chiusi": [g for g in giorni.split(",") if g]}
 
 
+# ---------- IL CALENDARIO DEL SITO DI CHI AFFITTA (17 dic 2026) ------
+# Cantiere «calendario iReservation». Luca («Un tempo per te», Dro)
+# prende prenotazioni anche sul suo sito, col booking engine iReservation
+# di Bed-and-Breakfast.it, e una notte venduta la' e qui sarebbe una
+# doppia prenotazione. Il pannello di Bed-and-Breakfast.it da' un LINK
+# iCal (.ics) delle notti prese, per tutte le camere o per una; Booking e
+# Airbnb fanno lo stesso. Piano approvato da Andrea il 17 dic 2026:
+#   1. DA FUORI A QUI: chi affitta incolla il link in Modifica, sotto i
+#      giorni chiusi. Il server lo legge subito (si salva solo se si
+#      legge), poi ogni BNB_ICAL_OGNI_S nel giro dei solleciti, e prima
+#      di ogni richiesta o «Accetta» se la lettura ha piu' di
+#      BNB_ICAL_FRESCO_S. Ogni prenotazione letta TIENE UNA CAMERA per le
+#      sue notti (con la casa intera la notte e' piena), sommata alle
+#      prenotazioni di qui in `_bnb_camere_prese`: cosi' calendario,
+#      ricerca, richiesta, accetta e pagamento tardivo la vedono da soli.
+#      Le notti di fuori NON sono i giorni chiusi a mano: vivono a parte
+#      (`bnb_ical.eventi`) e la lettura dopo le sostituisce intere.
+#   2. DA QUI A FUORI: ogni casa ha il suo link .ics di Barattolo
+#      (`/api/bnb-ical/<casa>-<gettone>.ics`), con le sole date delle
+#      prenotazioni che tengono, senza nomi: chi affitta lo incolla
+#      nel suo sito, se il sito sa importare un calendario.
+#   3. L'ECO: se il sito rimanda indietro le notti di Barattolo che ha
+#      importato, qui tornerebbero come «di fuori» e la prenotazione si
+#      conterebbe due volte (e un «Accetta» si fermerebbe sulle sue
+#      stesse notti). Due difese: gli eventi col nostro UID
+#      (`@barattolo.store`) si scartano alla lettura, e un evento di
+#      fuori con le STESSE date di una prenotazione di qui che tiene si
+#      considera il suo riflesso (`bnb_esterne_prese`). Il prezzo: una
+#      prenotazione vera di fuori con le stesse identiche date, in una
+#      casa a piu' camere, non si conta. Con una camera sola quella
+#      notte e' gia' piena comunque.
+#   4. IL LINK E' UNA CHIAVE di chi affitta (chi lo ha legge il suo
+#      calendario): sta nel database, torna solo a lui, mai su Nostr,
+#      mai nel journal. Il server ci bussa come alle API dei negozi
+#      (`url_api_ammesso`: solo https sulla 443, host risolto a un
+#      indirizzo pubblico), rigiudicando ogni redirect, con un tetto di
+#      peso e uno di tempo totale. Il server di Bed-and-Breakfast.it
+#      risponde 403 a chi non dice chi e' (provato il 17 dic): lo
+#      User-Agent qui sotto serve.
+BNB_ICAL_OGNI_S = 3600          # la rilettura di serie, nel giro
+BNB_ICAL_FRESCO_S = 15 * 60     # prima di una richiesta o di un «Accetta»
+BNB_ICAL_TEMPO_S = 20           # una lettura intera, redirect compresi
+BNB_ICAL_TEMPO_RICHIESTA_S = 8  # ...ma chi prenota non aspetta tanto
+BNB_ICAL_TETTO = 2_000_000      # un calendario vero sta in pochi KB
+BNB_ICAL_SALTI = 3              # i redirect seguiti, ognuno rigiudicato
+BNB_ICAL_MAX_EVENTI = 1000
+BNB_ICAL_MAX_URL = 1000
+BNB_ICAL_PER_GIRO = 40
+BNB_ICAL_INSIEME = 4            # letture in parallelo nel giro
+BNB_ICAL_UID = "@barattolo.store"
+BNB_ICAL_CHI = "Barattolo-calendario/1.0 (+https://barattolo.store)"
+# l'unica frase di errore (testo approvato da Andrea, 17 dic 2026): chi
+# affitta non deve capire se e' DNS, 403 o un file sbagliato, deve
+# ricontrollare il link
+BNB_ICAL_NON_LEGGO = ("Non riesco a leggere il link: controlla che sia "
+                      "quello giusto.")
+_BNB_ICAL_GIRO = {"in_corso": False}
+
+
+def bnb_ical_url_forma(testo) -> str:
+    """PURA: il link scritto da chi affitta, in forma buona, o 400. Vuoto
+    = scollega. `webcal://` (lo danno Airbnb e i calendari Apple) e'
+    https; http in chiaro, porte strane, utente e password no."""
+    s = str(testo or "").strip()
+    if not s:
+        return ""
+    if s.lower().startswith("webcal://"):
+        s = "https://" + s[len("webcal://"):]
+    try:
+        u = urlparse(s)
+        porta = u.port
+    except ValueError:
+        raise HTTPException(400, BNB_ICAL_NON_LEGGO)
+    if (len(s) > BNB_ICAL_MAX_URL or u.scheme != "https" or not u.hostname
+            or porta not in (None, 443) or u.username or u.password
+            or any(c.isspace() for c in s)):
+        raise HTTPException(400, BNB_ICAL_NON_LEGGO)
+    return s.split("#", 1)[0]
+
+
+def _bnb_ical_giorno(valore: str):
+    """PURA: il giorno (di Roma) di un DTSTART/DTEND, o None. «20261220»
+    e «20261220T150000» valgono il giorno scritto; con la Z finale l'ora
+    e' UTC e il giorno si guarda a Roma (le 23 UTC sono gia' domani)."""
+    from datetime import date, datetime, timezone
+    v = str(valore or "").strip()
+    m = re.fullmatch(r"(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z?))?", v)
+    if not m:
+        return None
+    try:
+        g = date(int(m[1]), int(m[2]), int(m[3]))
+        if m[4] is not None and m[7] == "Z":
+            ts = datetime(g.year, g.month, g.day, int(m[4]), int(m[5]),
+                          int(m[6] or 0), tzinfo=timezone.utc).timestamp()
+            return _bnb_oggi(int(ts))
+        return g
+    except ValueError:
+        return None
+
+
+def bnb_ical_eventi(testo: str, oggi) -> list:
+    """PURA: le prenotazioni di un file iCal, come coppie [arrivo,
+    partenza) «AAAA-MM-GG», tagliate alla finestra che si prenota (da
+    ieri a un anno avanti). Si scartano gli annullati e i nostri stessi
+    eventi (l'eco, `BNB_ICAL_UID`). Senza DTEND vale la DURATION in
+    giorni, o una notte; una partenza che non viene dopo l'arrivo e'
+    una notte. Le righe piegate (RFC 5545, 3.1) si ricuciono."""
+    from datetime import timedelta
+    righe, eventi, ev = [], [], None
+    for r in str(testo or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if r[:1] in (" ", "\t") and righe:
+            righe[-1] += r[1:]
+        else:
+            righe.append(r)
+    primo = oggi - timedelta(days=1)
+    ultimo = oggi + timedelta(days=BNB_GIORNI_AVANTI + 1)
+    for r in righe:
+        testa, _, valore = r.partition(":")
+        nome = testa.split(";", 1)[0].strip().upper()
+        if nome == "BEGIN" and valore.strip().upper() == "VEVENT":
+            ev = {}
+            continue
+        if ev is None:
+            continue
+        if nome == "END" and valore.strip().upper() == "VEVENT":
+            a = _bnb_ical_giorno(ev.get("DTSTART"))
+            p = _bnb_ical_giorno(ev.get("DTEND"))
+            durata = re.fullmatch(r"P(\d{1,3})D", (ev.get("DURATION") or "").strip())
+            if a and not p:
+                p = a + timedelta(days=int(durata[1]) if durata else 1)
+            buono = (a and str(ev.get("STATUS", "")).strip().upper() != "CANCELLED"
+                     and not str(ev.get("UID", "")).strip().lower().endswith(BNB_ICAL_UID))
+            ev = None
+            if not buono:
+                continue
+            if p <= a:
+                p = a + timedelta(days=1)
+            a, p = max(a, primo), min(p, ultimo)
+            if a < p:
+                eventi.append([a.isoformat(), p.isoformat()])
+                if len(eventi) >= BNB_ICAL_MAX_EVENTI:
+                    break
+            continue
+        if nome in ("DTSTART", "DTEND", "DURATION", "STATUS", "UID") \
+                and nome not in ev:
+            ev[nome] = valore
+    return eventi
+
+
+def _bnb_ical_eventi_letti(testo) -> list:
+    """Gli eventi salvati, riletti con prudenza (una riga rotta = niente)."""
+    try:
+        v = json.loads(testo or "[]")
+    except ValueError:
+        return []
+    return [e for e in v if isinstance(e, list) and len(e) == 2
+            and _bnb_data(e[0]) and _bnb_data(e[1])] if isinstance(v, list) else []
+
+
+def bnb_esterne_prese(eventi: list, nostre: list) -> dict:
+    """PURA: notte → camere tenute dalle prenotazioni di FUORI. Ogni
+    evento tiene una camera; un evento con le stesse date di una
+    prenotazione di qui (`nostre`: terne arrivo, partenza, camere) e'
+    il suo riflesso e non si conta, fino alle camere di quella (punto 3
+    del commento in testa)."""
+    riflessi: dict = {}
+    for arrivo, partenza, k in nostre:
+        chiave = (str(arrivo), str(partenza))
+        riflessi[chiave] = riflessi.get(chiave, 0) + max(1, int(k or 1))
+    prese: dict = {}
+    for arrivo, partenza in eventi:
+        chiave = (str(arrivo), str(partenza))
+        if riflessi.get(chiave, 0) > 0:
+            riflessi[chiave] -= 1
+            continue
+        for n in _bnb_notti(arrivo, partenza):
+            prese[n] = prese.get(n, 0) + 1
+    return prese
+
+
+def _bnb_ical_eventi_di(con, annuncio_id: int) -> list:
+    """Le prenotazioni di fuori di una casa, se la leva e' accesa."""
+    if not BNB_ICAL_ATTIVO:
+        return []
+    try:
+        r = con.execute("SELECT eventi FROM bnb_ical WHERE annuncio_id=? "
+                        "AND url!=''", (int(annuncio_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return []
+    return _bnb_ical_eventi_letti(r["eventi"]) if r else []
+
+
+def _bnb_ical_eventi_tutti(con) -> dict:
+    """Casa → prenotazioni di fuori, per la ricerca (una query sola)."""
+    if not BNB_ICAL_ATTIVO:
+        return {}
+    try:
+        return {int(r["annuncio_id"]): _bnb_ical_eventi_letti(r["eventi"])
+                for r in con.execute("SELECT annuncio_id, eventi FROM "
+                                     "bnb_ical WHERE url!=''")}
+    except sqlite3.OperationalError:
+        return {}
+
+
+async def _bnb_ical_scarica(url: str, tempo: float = BNB_ICAL_TEMPO_S) -> str:
+    """Il testo di un calendario iCal di fuori, o ValueError col perche'
+    (per il journal, mai per chi affitta). Ogni indirizzo, redirect
+    compresi, passa da `url_api_ammesso` (DNS in un thread: qui si sta
+    nel ciclo principale); il corpo si legge a pezzi col tetto, e il
+    tempo e' quello della lettura INTERA."""
+    from urllib.parse import urljoin
+
+    async def leggi():
+        dove = url
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False,
+                                     headers={"User-Agent": BNB_ICAL_CHI,
+                                              "Accept": "text/calendar, */*"}) as c:
+            for _ in range(BNB_ICAL_SALTI + 1):
+                if not await asyncio.to_thread(url_api_ammesso, dove):
+                    raise ValueError("indirizzo non ammesso")
+                async with c.stream("GET", dove) as r:
+                    if r.status_code in (301, 302, 303, 307, 308):
+                        dove = urljoin(dove, r.headers.get("location", ""))
+                        continue
+                    if r.status_code != 200:
+                        raise ValueError(f"risposta {r.status_code}")
+                    pezzi, letti = [], 0
+                    async for pezzo in r.aiter_bytes():
+                        letti += len(pezzo)
+                        if letti > BNB_ICAL_TETTO:
+                            raise ValueError("calendario troppo grande")
+                        pezzi.append(pezzo)
+                testo = b"".join(pezzi).decode("utf-8", "replace")
+                if "BEGIN:VCALENDAR" not in testo[:4000].upper():
+                    raise ValueError("non e' un calendario iCal")
+                return testo
+        raise ValueError("troppi redirect")
+
+    return await asyncio.wait_for(leggi(), timeout=tempo)
+
+
+async def _bnb_ical_leggi(annuncio_id: int, url: str, tempo: float) -> bool:
+    """Legge il link e scrive le prenotazioni di fuori, SOLO se il link e'
+    ancora quello (chi affitta puo' averlo cambiato nel frattempo). Una
+    lettura andata male tiene le notti di prima: un sito giu' per
+    un'ora non deve riaprire notti vendute la'."""
+    try:
+        eventi = bnb_ical_eventi(await _bnb_ical_scarica(url, tempo),
+                                 _bnb_oggi(int(time.time())))
+        perche = ""
+    except (ValueError, httpx.HTTPError, asyncio.TimeoutError, OSError) as e:
+        eventi, perche = None, (str(e) or type(e).__name__)[:120]
+    adesso = int(time.time())
+    con = db()
+    try:
+        if eventi is None:
+            con.execute("UPDATE bnb_ical SET errore=? WHERE annuncio_id=? "
+                        "AND url=?", (perche, annuncio_id, url))
+        else:
+            con.execute("UPDATE bnb_ical SET eventi=?, letto=?, errore='' "
+                        "WHERE annuncio_id=? AND url=?",
+                        (json.dumps(eventi), adesso, annuncio_id, url))
+        con.commit()
+    finally:
+        con.close()
+    if eventi is None:
+        print(f"⚠️ [bnb] calendario di fuori della casa #{annuncio_id} "
+              f"non letto: {perche}")
+    return eventi is not None
+
+
+async def bnb_ical_rinfresca(annuncio_id: int, piu_vecchio_di_s: int,
+                             tempo: float = BNB_ICAL_TEMPO_S) -> None:
+    """Rilegge il link di una casa se l'ultimo tentativo ha piu' di
+    `piu_vecchio_di_s`. Il tentativo si segna PRIMA di bussare, cosi'
+    dieci richieste insieme non fanno dieci letture."""
+    if not BNB_ICAL_ATTIVO:
+        return
+    adesso = int(time.time())
+    con = db()
+    try:
+        cur = con.execute(
+            "UPDATE bnb_ical SET tentato=? WHERE annuncio_id=? AND url!='' "
+            "AND tentato<=?", (adesso, int(annuncio_id),
+                               adesso - int(piu_vecchio_di_s)))
+        r = con.execute("SELECT url FROM bnb_ical WHERE annuncio_id=?",
+                        (int(annuncio_id),)).fetchone() \
+            if cur.rowcount == 1 else None
+        con.commit()
+    except sqlite3.OperationalError:
+        return
+    finally:
+        con.close()
+    if r and r["url"]:
+        await _bnb_ical_leggi(int(annuncio_id), r["url"], tempo)
+
+
+async def bnb_ical_prima_di(annuncio_id: int) -> None:
+    """Prima di tenere notti (richiesta, «Accetta»): una lettura fresca,
+    breve, e mai un errore per chi prenota — al peggio vale quella di
+    prima."""
+    try:
+        await bnb_ical_rinfresca(annuncio_id, BNB_ICAL_FRESCO_S,
+                                 BNB_ICAL_TEMPO_RICHIESTA_S)
+    except Exception as e:
+        print(f"⚠️ [bnb] calendario di fuori della casa #{annuncio_id} "
+              f"saltato: {type(e).__name__}")
+
+
+async def giro_ical_bnb() -> None:
+    """Il battito dei calendari di fuori (nel giro dei solleciti, in un
+    compito a parte per non fermarlo): le case in vetrina col link letto
+    da piu' di BNB_ICAL_OGNI_S, le piu' vecchie prima, poche insieme."""
+    if not BNB_ICAL_ATTIVO or _BNB_ICAL_GIRO["in_corso"]:
+        return
+    _BNB_ICAL_GIRO["in_corso"] = True
+    try:
+        adesso = int(time.time())
+        con = db()
+        try:
+            case = [int(r[0]) for r in con.execute(
+                "SELECT i.annuncio_id FROM bnb_ical i JOIN annunci a ON "
+                "a.id=i.annuncio_id WHERE i.url!='' AND i.tentato<=? AND "
+                "a.stato IN ('attivo','venduto') ORDER BY i.tentato LIMIT ?",
+                (adesso - BNB_ICAL_OGNI_S, BNB_ICAL_PER_GIRO))]
+        finally:
+            con.close()
+        porta = asyncio.Semaphore(BNB_ICAL_INSIEME)
+
+        async def una(aid):
+            async with porta:
+                try:
+                    await bnb_ical_rinfresca(aid, BNB_ICAL_OGNI_S)
+                except Exception as e:
+                    print(f"⚠️ [bnb] calendario della casa #{aid}: "
+                          f"{type(e).__name__}")
+
+        await asyncio.gather(*(una(aid) for aid in case))
+    finally:
+        _BNB_ICAL_GIRO["in_corso"] = False
+
+
+def _bnb_ical_riga(con, annuncio_id: int):
+    """La riga del calendario di una casa, creata col gettone del link
+    .ics alla prima occhiata di chi affitta."""
+    con.execute("INSERT OR IGNORE INTO bnb_ical(annuncio_id, token) "
+                "VALUES(?, ?)", (annuncio_id, secrets.token_hex(16)))
+    return con.execute("SELECT * FROM bnb_ical WHERE annuncio_id=?",
+                       (annuncio_id,)).fetchone()
+
+
+def _bnb_ical_vista(r, adesso: int) -> dict:
+    """Quel che vede chi affitta: il suo link, l'ultima lettura buona,
+    quante notti di fuori da oggi in poi, se l'ultima lettura e' andata
+    male, e il link .ics di Barattolo da copiare."""
+    oggi = _bnb_oggi(adesso).isoformat()
+    notti = {n for a, p in _bnb_ical_eventi_letti(r["eventi"])
+             for n in _bnb_notti(a, p) if n >= oggi} if r["url"] else set()
+    return {"attivo": True, "url": r["url"], "letto": int(r["letto"] or 0),
+            "notti": len(notti), "errore": bool(r["url"] and r["errore"]),
+            "esporta": f"{URL_PUBBLICO}/api/bnb-ical/"
+                       f"{int(r['annuncio_id'])}-{r['token']}.ics"}
+
+
+def _bnb_ical_casa_mia(con, annuncio_id: int, user_id: int):
+    a = _bnb_annuncio(con, annuncio_id)
+    if not a or a["venditore_id"] != user_id or not e_casa(a):
+        raise HTTPException(404, "Casa non trovata")
+    return a
+
+
+@app.get("/api/bnb/{annuncio_id}/ical")
+def bnb_ical_stato(annuncio_id: int, x_tg_init_data: str = Header(""),
+                   barattolo_sessione: str = Cookie("")):
+    """Il calendario collegato di una casa, per chi la affitta e basta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _bnb_id_ok(annuncio_id)
+    if not BNB_ICAL_ATTIVO:
+        return {"attivo": False}
+    con = db()
+    try:
+        _bnb_ical_casa_mia(con, annuncio_id, user["id"])
+        r = _bnb_ical_riga(con, annuncio_id)
+        con.commit()
+    finally:
+        con.close()
+    return _bnb_ical_vista(r, int(time.time()))
+
+
+@app.post("/api/bnb/{annuncio_id}/ical")
+async def bnb_ical_collega(annuncio_id: int, req: Request,
+                           x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """Chi affitta collega (o scollega, col link vuoto) il calendario del
+    suo sito. Il link si salva SOLO se si legge adesso: un link sbagliato
+    lo deve sapere subito, non al giro dopo."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _bnb_id_ok(annuncio_id)
+    if not BNB_ICAL_ATTIVO:
+        raise HTTPException(400, "Le prenotazioni sono ferme per qualche "
+                                 "ora: riprova più tardi")
+    _frena("bnb_ical", user["id"])
+    d = await leggi_json(req)
+    url = bnb_ical_url_forma(d.get("url"))
+    con = db()
+    try:
+        _bnb_ical_casa_mia(con, annuncio_id, user["id"])
+        _bnb_ical_riga(con, annuncio_id)
+        if not url:
+            con.execute("UPDATE bnb_ical SET url='', eventi='[]', letto=0, "
+                        "tentato=0, errore='' WHERE annuncio_id=?",
+                        (annuncio_id,))
+        con.commit()
+    finally:
+        con.close()
+    if url:
+        try:
+            testo = await _bnb_ical_scarica(url)
+        except (ValueError, httpx.HTTPError, asyncio.TimeoutError,
+                OSError) as e:
+            print(f"⚠️ [bnb] calendario di fuori della casa #{annuncio_id} "
+                  f"non collegato: {str(e)[:120] or type(e).__name__}")
+            raise HTTPException(400, BNB_ICAL_NON_LEGGO)
+        adesso = int(time.time())
+        eventi = bnb_ical_eventi(testo, _bnb_oggi(adesso))
+        con = db()
+        try:
+            con.execute("UPDATE bnb_ical SET url=?, eventi=?, letto=?, "
+                        "tentato=?, errore='' WHERE annuncio_id=?",
+                        (url, json.dumps(eventi), adesso, adesso,
+                         annuncio_id))
+            con.commit()
+        finally:
+            con.close()
+    con = db()
+    try:
+        r = _bnb_ical_riga(con, annuncio_id)
+        con.commit()
+    finally:
+        con.close()
+    return _bnb_ical_vista(r, int(time.time()))
+
+
+def bnb_ical_testo(nostre: list, adesso: int) -> str:
+    """PURA: il file .ics di una casa, dalle prenotazioni di qui (terne
+    id, arrivo, partenza, camere): un evento per camera tenuta, solo le
+    date, nessun nome. L'UID finisce con BNB_ICAL_UID, ed e' cosi' che
+    la lettura riconosce l'eco."""
+    from datetime import datetime, timezone
+    timbro = datetime.fromtimestamp(int(adesso), timezone.utc) \
+        .strftime("%Y%m%dT%H%M%SZ")
+    righe = ["BEGIN:VCALENDAR", "VERSION:2.0",
+             "PRODID:-//Barattolo//B&Barattolo//IT", "CALSCALE:GREGORIAN",
+             "METHOD:PUBLISH", "X-WR-CALNAME:Barattolo"]
+    for pid, arrivo, partenza, k in nostre:
+        for i in range(max(1, int(k or 1))):
+            righe += ["BEGIN:VEVENT", f"UID:bnb-{int(pid)}-{i + 1}{BNB_ICAL_UID}",
+                      f"DTSTAMP:{timbro}",
+                      f"DTSTART;VALUE=DATE:{str(arrivo).replace('-', '')}",
+                      f"DTEND;VALUE=DATE:{str(partenza).replace('-', '')}",
+                      "SUMMARY:Barattolo", "TRANSP:OPAQUE", "END:VEVENT"]
+    righe.append("END:VCALENDAR")
+    return "\r\n".join(righe) + "\r\n"
+
+
+@app.get("/api/bnb-ical/{chiave}")
+def bnb_ical_esporta(chiave: str):
+    """IL LINK .ics DI BARATTOLO di una casa, per il sito di chi affitta:
+    senza login (lo legge un altro server), protetto dal gettone. Solo
+    le prenotazioni di qui che tengono le notti, da ieri in poi."""
+    m = re.fullmatch(r"(\d{1,10})-([0-9a-f]{32})\.ics", chiave or "")
+    if not m or not BNB_ICAL_ATTIVO:
+        raise HTTPException(404, "Calendario non trovato")
+    aid, adesso = int(m[1]), int(time.time())
+    con = db()
+    try:
+        r = con.execute("SELECT token FROM bnb_ical WHERE annuncio_id=?",
+                        (aid,)).fetchone()
+        if not r or not r["token"] or not hmac.compare_digest(
+                str(r["token"]), m[2]):
+            raise HTTPException(404, "Calendario non trovato")
+        a = _bnb_annuncio(con, aid)
+        if not a or not e_casa(a):
+            raise HTTPException(404, "Calendario non trovato")
+        from datetime import timedelta
+        ieri = (_bnb_oggi(adesso) - timedelta(days=1)).isoformat()
+        nostre = [(p["id"], p["arrivo"], p["partenza"],
+                   max(1, int(p.get("camere") or 1)))
+                  for p in _bnb_righe(con, "p.annuncio_id=? AND p.partenza>?",
+                                      (aid, ieri))
+                  if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"],
+                                adesso)]
+    finally:
+        con.close()
+    return Response(bnb_ical_testo(nostre, adesso),
+                    media_type="text/calendar; charset=utf-8",
+                    headers={"Cache-Control": "no-store",
+                             "X-Robots-Tag": "noindex"})
+
+
 @app.post("/api/bnb/{annuncio_id}/richiesta")
 async def bnb_richiedi(annuncio_id: int, req: Request,
                        x_tg_init_data: str = Header(""),
@@ -66047,6 +66604,9 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
     _frena("bnb_richiesta", user["id"])
     d = await leggi_json(req)
     nota = " ".join(str(d.get("nota") or "").split())[:BNB_MAX_NOTA]
+    # (17 dic 2026) il calendario del sito di chi affitta, fresco, PRIMA
+    # del blocco senza await che tiene le notti
+    await bnb_ical_prima_di(annuncio_id)
     adesso = int(time.time())
     con = db()
     try:
@@ -66222,6 +66782,16 @@ def _bnb_mia(con, pid: int, user_id: int, ruolo: str):
 async def bnb_accetta(pid: int, x_tg_init_data: str = Header(""),
                       barattolo_sessione: str = Cookie("")):
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    # (17 dic 2026) il calendario del sito, fresco, prima del blocco: la
+    # casa si chiede a una riga che chi non e' l'host non vede comunque
+    con = db()
+    try:
+        r = con.execute("SELECT annuncio_id FROM bnb_prenotazioni WHERE "
+                        "id=? AND host_id=?", (pid, user["id"])).fetchone()
+    finally:
+        con.close()
+    if r:
+        await bnb_ical_prima_di(int(r["annuncio_id"]))
     adesso = int(time.time())
     con = db()
     try:
@@ -143677,6 +144247,9 @@ async def orologio():
             await giro_prenotazioni_bnb()
         except Exception as e:
             print(f"⚠️ Giro prenotazioni B&B saltato: {e}")
+        # (17 dic 2026) i calendari dei siti di chi affitta: in un compito
+        # a parte, perche' un sito lento non fermi i solleciti
+        asyncio.create_task(giro_ical_bnb())
         try:
             # PRIMA il trasloco e poi il sollecito, e l'ordine conta:
             # cosi' chi entra in coda adesso puo' gia' essere richiamato
@@ -175711,6 +176284,10 @@ def esegui_cancellazione(tg_id: int) -> dict:
                 "zona='', regione='', lat=0, lon=0, contatto_nostr='', "
                 "foto=CASE WHEN ? THEN foto ELSE '' END WHERE id=?",
                 (1 if usato else 0, a["id"]))
+            # (17 dic 2026) il link del calendario del suo sito e' una
+            # chiave sua: se ne va con l'account
+            con.execute("DELETE FROM bnb_ical WHERE annuncio_id=?",
+                        (a["id"],))
         ids_annunci = [a["id"] for a in annunci]
         if ids_annunci:
             segni = ",".join("?" * len(ids_annunci))

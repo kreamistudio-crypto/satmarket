@@ -64455,6 +64455,8 @@ LEVE_NEL_LIBRO = {
     "MODIFICA_MASSIVA_ATTIVA": "«✏️ Modifica più annunci»",
     "SERVIZI_ATTIVI": "Come si vende una prestazione",
     "PRENOTAZIONI_BNB": "Le prenotazioni del B&Barattolo",
+    # il calendario del sito di chi affitta (17 dic 2026, cantiere ical-bnb)
+    "BNB_ICAL_ATTIVO": "Il calendario del sito di chi affitta",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
     # l'ebook dell'autore (16 dic 2026)
@@ -167499,6 +167501,8 @@ def prove_freni():
            # (13 dic 2026, prenotazioni-bnb) le richieste di prenotare una
            # casa (ognuna e' un avviso a chi affitta) e i giorni chiusi
            "bnb_richiesta": (10, 3600), "bnb_chiusi": (30, 3600),
+           # (17 dic 2026, ical-bnb) collegare il calendario del sito
+           "bnb_ical": (20, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),

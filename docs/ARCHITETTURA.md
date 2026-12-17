@@ -42388,3 +42388,12 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   piu' 4 s (gli altri messaggi 20).
 · PROVE: `prove_woo_cassa` (i due blocchi veri, il registro vero, il
   plugin PHP sul WordPress di cartone per «pagato» e «annullato»).
+
+## IL CALENDARIO DEL SITO DI CHI AFFITTA (17 dic 2026, cantiere ical-bnb)
+
+Il perché e le strade scartate: CANTIERI, «Il calendario del sito di chi affitta, via iCal». Leva `BNB_ICAL_ATTIVO` (accesa di serie).
+· DATI: tabella `bnb_ical` (annuncio_id, url, eventi JSON di coppie [arrivo, partenza), letto, tentato, errore, token). Mai colonne di `annunci`: il link è una chiave di chi affitta e non deve poter viaggiare con le righe degli annunci.
+· IL GIUDICE UNICO delle notti resta `_bnb_camere_prese`: somma le prenotazioni di qui e quelle di fuori (`bnb_esterne_prese`, un evento = una camera, meno i riflessi delle prenotazioni di qui con le stesse date). `bnb_libere` fa lo stesso con una query sola (`_bnb_ical_eventi_tutti`).
+· LETTURA: `bnb_ical_url_forma` (pura) → `_bnb_ical_scarica` (`url_api_ammesso` a ogni salto, redirect a mano ≤ 3, tetto 2 MB, 20 s, User-Agent obbligatorio per Bed-and-Breakfast.it) → `bnb_ical_eventi` (pura: righe piegate, DATE e DATE-TIME, Z a Roma, CANCELLED e UID `@barattolo.store` scartati, finestra da ieri a un anno). Quando: al collegamento (si salva solo se si legge), `giro_ical_bnb` ogni ora nel giro dei solleciti (compito a parte), `bnb_ical_prima_di` prima di richiesta e «Accetta» (15 min, 8 s). Una lettura andata male tiene gli eventi di prima.
+· ROTTE: `GET/POST /api/bnb/{casa}/ical` (solo chi affitta; freno `bnb_ical` 20/ora), `GET /api/bnb-ical/{casa}-{gettone}.ics` (senza login, gettone a confronto costante, solo date, no-store, noindex).
+· PROVE: `collaudo_ical_bnb` (in ci/collaudi.txt).

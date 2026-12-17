@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'ec1a9af548';
+const LINGUA_VER = '69fb1b2ef1';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '8379fdf947';
+const LINGUA_VER_ES = 'e2293f2874';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22345,6 +22345,21 @@ document.getElementById('cartello')?.remove();</script>
           <label style="margin-top:12px">📅 Giorni in cui la casa non c'è</label>
           <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Di serie le notti dei prossimi 12 mesi sono tutte libere. Tocca quelle in cui non affitti.</div>
           <button type="button" class="btn ghost" id="sellBnbChiusiBtn" style="margin-top:8px" onclick="apriChiusiVendi()">📅 Scegli i giorni chiusi</button>
+          <!-- IL CALENDARIO DEL SITO (17 dic 2026, cantiere ical-bnb, testi
+               approvati da Andrea): solo in Modifica, perche' il link si
+               lega a una casa che c'e' gia'. Si salva da solo, col suo
+               tasto, come i giorni chiusi della scheda (vestiIcalBnb) -->
+          <div id="sellBnbIcal" style="display:none">
+            <label style="margin-top:12px">🔗 Collega il calendario del tuo sito</label>
+            <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Incolla il link iCal (iReservation, Booking, Airbnb): le notti prenotate lì si chiudono da sole qui.</div>
+            <input id="sellBnbIcalUrl" type="url" inputmode="url" maxlength="1000" autocomplete="off" spellcheck="false" placeholder="https://…" style="margin-top:8px">
+            <button type="button" class="btn ghost" id="sellBnbIcalBtn" style="margin-top:8px" onclick="collegaIcalBnb(this)">🔗 Collega</button>
+            <div id="sellBnbIcalStato" style="margin-top:6px;font-size:12px;font-weight:700;line-height:1.4"></div>
+            <label style="margin-top:12px">📤 Calendario di Barattolo</label>
+            <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Incollalo nel tuo sito alla voce Importa calendario: le notti prenotate qui si chiudono anche lì.</div>
+            <div id="sellBnbIcalLink" class="bnb-ical-link" style="margin-top:8px;font-size:12px;word-break:break-all;user-select:all;padding:8px 10px;border-radius:10px;background:var(--card2, rgba(127,127,127,.12))"></div>
+            <button type="button" class="btn ghost" style="margin-top:8px" onclick="copiaIcalBnb()">📋 Copia</button>
+          </div>
           <!-- COM'E' FATTA LA CASA (14 dic 2026, Andrea: «un po' come quando
                prenoti su Booking»; testi approvati): tutto facoltativo.
                Le caselle dei servizi e della vista le disegna
@@ -82829,6 +82844,66 @@ function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo){
   if (typeof vestiCamereVendi === 'function') vestiCamereVendi();
   if (typeof vestiAnnulloVendi === 'function') vestiAnnulloVendi();
   bnbChiusiVendi = null; vestiChiusiVendi();
+  caricaIcalBnb((notti || 0) > 0 ? editandoId : null);
+}
+/* IL CALENDARIO DEL SITO (17 dic 2026, cantiere ical-bnb): in Modifica
+   di una casa, il link iCal del sito di chi affitta e il link .ics di
+   Barattolo. `bnbIcal` = quel che il server ha detto, per la casa `id`. */
+var bnbIcal = null;
+async function caricaIcalBnb(id){
+  const box = el('sellBnbIcal'); if (!box) return;
+  bnbIcal = null;
+  box.style.display = 'none';
+  if (!id || DEMO || VETRINA) return;
+  try {
+    const d = await bnbChiedi(`${id}/ical`);
+    if (!d.attivo || editandoId !== id) return;
+    bnbIcal = Object.assign({id}, d);
+    el('sellBnbIcalUrl').value = d.url || '';
+    vestiIcalBnb();
+    box.style.display = '';
+  } catch (e) {}
+}
+/* PURA: la riga sotto il tasto (testi approvati) */
+function frasiIcalBnb(d){
+  if (!d || !d.url) return '';
+  if (d.errore) return '⚠️ Non riesco a leggere il link: controlla che sia quello giusto.';
+  const ora = d.letto ? new Intl.DateTimeFormat('it-IT', {timeZone: 'Europe/Rome',
+    hour: '2-digit', minute: '2-digit'}).format(new Date(d.letto * 1000)) : '';
+  const n = d.notti || 0;
+  return n === 1 ? `✓ Collegato · letto alle ${ora} · 1 notte occupata`
+                 : `✓ Collegato · letto alle ${ora} · ${fmt(n)} notti occupate`;
+}
+function vestiIcalBnb(){
+  const d = bnbIcal || {};
+  const st = el('sellBnbIcalStato');
+  if (st) {
+    st.textContent = frasiIcalBnb(d);
+    st.style.color = d.errore ? 'var(--red, #d33)' : 'var(--green, #2a2)';
+  }
+  if (el('sellBnbIcalLink')) el('sellBnbIcalLink').textContent = d.esporta || '';
+}
+async function collegaIcalBnb(btn){
+  haptic();
+  const d0 = bnbIcal; if (!d0) return;
+  const ripristina = bottoneInAttesa(btn, '🔗 Collega…');
+  try {
+    const d = await bnbChiedi(`${d0.id}/ical`, {url: el('sellBnbIcalUrl').value.trim()});
+    bnbIcal = Object.assign({id: d0.id}, d);
+    el('sellBnbIcalUrl').value = d.url || '';
+    ripristina();
+    vestiIcalBnb();
+  } catch (e) {
+    ripristina();
+    const st = el('sellBnbIcalStato');
+    if (st) { st.textContent = '⚠️ ' + e.message; st.style.color = 'var(--red, #d33)'; }
+  }
+}
+async function copiaIcalBnb(){
+  haptic();
+  const link = (bnbIcal || {}).esporta; if (!link) return;
+  try { await navigator.clipboard.writeText(link); toast('📋 Copiato', 3000); }
+  catch(e) { toast('Tieni premuto sul testo e copialo'); }
 }
 /* COM'E' FATTA LA CASA (14 dic 2026): il catalogo e' lo stesso del
    server (BNB_SERVIZI, BNB_VISTE: le chiavi sono il patto), le icone sono

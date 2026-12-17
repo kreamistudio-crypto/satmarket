@@ -2008,3 +2008,9 @@ frase: Cerchi chi mette il prezzo in sats e basta? Nel Filtro della vetrina c'è
 dove: Home → Filtro → «🔒 Prezzo fisso in sats».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-17 · ical-bnb
+frase: Affitti una casa o una stanza anche sul tuo sito, su Booking o su Airbnb? Collega il calendario: incolla il link iCal e le notti prenotate là si chiudono da sole su Barattolo. E con il link del Calendario di Barattolo fai il contrario, così nessuno prenota due volte la stessa notte.
+dove: la tua casa → Modifica → sotto «📅 Giorni in cui la casa non c'è», «🔗 Collega il calendario del tuo sito» e «📤 Calendario di Barattolo».
+leva: BNB_ICAL_ATTIVO accesa di serie
+pubblico: no

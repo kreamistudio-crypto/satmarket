@@ -1130,6 +1130,11 @@ PRENOTAZIONI_BNB = True
 # ...ma all'inizio solo per i moderatori (13 dic 2026, Andrea): False =
 # per tutti, e l'avviso qui sotto parte al giro dopo
 PRENOTAZIONI_BNB_SOLO_ADMIN = True
+# Il calendario del sito di chi affitta (17 dic 2026): il link iCal del
+# suo booking engine (iReservation, Booking, Airbnb) chiude da solo qui
+# le notti prenotate la', e ogni casa ha il suo link .ics di Barattolo.
+# False = i link restano salvati ma non si leggono.
+BNB_ICAL_ATTIVO = True
 # ...e UN messaggio del bot, una volta sola, a chi ha gia' annunci nel B&B
 # non ancora prenotabili a notti (testo di Andrea, 13 dic 2026). Parte un
 # minuto dopo il primo avvio; mai sul collaudo. False = non parte.
