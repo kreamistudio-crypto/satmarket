@@ -169575,8 +169575,10 @@ def prove_schermo_largo():
     # moderatore, nella colonna di destra dell'ordine; (6 dic 2026,
     # profilo-pc) la quinta: la testata del Profilo, colonna di sinistra;
     # (6 dic 2026, info-p2p-computer) la sesta: il lato di Info P2P,
-    # cappello e indice fermi mentre a destra si legge un capitolo
-    prova("foto e chat si fermano sotto la barra (76)", [0, 6],
+    # cappello e indice fermi mentre a destra si legge un capitolo;
+    # (17 dic 2026, vendi-pc) la settima: le foto di Vendi, a sinistra
+    # mentre a destra si compilano i campi
+    prova("foto e chat si fermano sotto la barra (76)", [0, 7],
           [corpo.count("sticky;top:16px"), corpo.count("sticky;top:76px")])
 
 
@@ -235319,16 +235321,20 @@ console.log(JSON.stringify(fuori));
            "overflow-wrap:anywhere;pointer-events:none}" in mini))
 
     # --- le foto in fila sul computer -------------------------------------
+    # (24 nov 2026, Zzap: le schede due per riga in una carta da 440 e
+    # mezzo schermo vuoto). Dal 17 dic 2026 (cantiere vendi-pc, bozza B)
+    # le foto hanno la loro colonna a sinistra, larga 300-400: il
+    # riquadro «Aggiungi» sopra, le schede sotto, TRE per riga e larghe
+    # uguali — mai piu' due per riga col vuoto accanto.
     prova("il campo delle foto ha il suo nome", 1,
           mini.count('<div class="field field-foto">'))
-    prova("sul computer, con le foto, prende tutta la riga: riquadro a "
-          "sinistra, schede a destra", (True, True, True),
-          ("html.fuori-telegram #view-vendi .field-foto{grid-column:1 / -1;display:grid;" in mini,
-           "html.fuori-telegram #view-vendi .field-foto>#photoPreview{grid-column:2;grid-row:1 / 4;margin-top:0}" in mini,
-           "html.fuori-telegram #view-vendi #photoPreview .foto-card{width:170px;max-width:none}" in mini))
-    prova("...senza foto resta la carta di prima", True,
-          "html.fuori-telegram #view-vendi .field-foto:has(#photoPreview:empty){grid-column:auto;display:block}" in mini)
-
+    prova("sul computer le foto stanno nella colonna di sinistra, ferme, e le "
+          "schede vanno tre per riga larghe uguali", (True, True, True),
+          ("html.fuori-telegram #view-vendi .form>.field-foto{grid-column:1;grid-row:span 60;position:sticky;top:76px}" in mini,
+           "html.fuori-telegram #view-vendi #photoPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}" in mini,
+           "html.fuori-telegram #view-vendi #photoPreview .foto-card{width:auto;max-width:none}" in mini))
+    prova("...e «La prima foto è la copertina» prende tutta la riga sotto le schede", True,
+          "html.fuori-telegram #view-vendi #photoPreview .foto-copertina{grid-column:1 / -1}" in mini)
 
 def prove_assistente_bot():
     """L'ASSISTENTE DEL BOT (28 ott 2026, cantiere bot-assistente,
@@ -265012,7 +265018,7 @@ CATEGORIE = {
     caccia_a_tappo
     timbri_visti effetti_ridotti morfosi_vendi copertura_home
     profilo_sezioni profilo_elegante utenti_home negozi_fuori_dal_ciclo
-    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo info_p2p_computer telefono_di_traverso pieno_girato girato_sempre_telefono tastiera_girata
+    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo info_p2p_computer vendi_ordini_pc telefono_di_traverso pieno_girato girato_sempre_telefono tastiera_girata
     carrello_salvato bollino_staff anello_ovunque avvisi_mercatino
     x_risonanza indirizzo_lightning grazie_zap foto_obbligatorie foto_varianti foto_in_fila_e_incolla vibrazione
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
@@ -267040,6 +267046,72 @@ console.log(JSON.stringify([...w.innerHTML.matchAll(/openDetail\((\d+)\)/g)].map
     if r is not None:
         prova("...controprova: senza l'ordine la fila ripete i libri appena sopra", True,
               r[:9] == list(range(1, 10)))
+
+
+
+def prove_vendi_ordini_pc():
+    """VENDI E ORDINI NEL BROWSER DEL PC (17 dic 2026, cantiere vendi-pc,
+    Andrea: Vendi «è un casino», Ordini «tutto strano, I tuoi annunci si
+    vedono giganti»). Scelte di Andrea sulle bozze: Vendi B (foto ferme a
+    sinistra, campi uno sotto l'altro a destra, in 1180) e Ordini A (la
+    pagina in 1180, card di «I tuoi annunci» grandi come in vetrina).
+    Sentinelle sul blocco da PC — il telefono non lo vede — piu' la
+    regola che tiene in piedi la colonna delle foto: tutto quel che
+    prende la riga intera sta PRIMA delle foto nel markup."""
+    print("\n[Vendi e Ordini da PC: foto a sinistra, campi a destra, annunci piccoli]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    i = mini.index("VENDI E ORDINI SUL COMPUTER (17 dic 2026")
+    m = mini.index("@media", i)
+    pc = mini[m:mini.index("\n  }\n", m)]
+    prova("il blocco chiede il computer col mouse, da 1024 (telefono, Mini App e "
+          "telefono girato non lo vedono)", True,
+          pc.startswith("@media (min-width:1024px) and (hover:hover) and (pointer:fine),"
+                        "(min-width:1024px) and (any-pointer:none){"))
+    prova("...e ogni regola vale solo fuori da Telegram", True,
+          all(r.strip().startswith("html.fuori-telegram")
+              for r in re.sub(r"/\*.*?\*/", "", pc.split("{", 1)[1], flags=re.S).split("}")
+              if r.strip()))
+    prova("Vendi: colonna da 1180 al centro, foto a sinistra (300-400) e campi a destra",
+          True, "html.fuori-telegram #view-vendi .form{max-width:1180px;margin:0 auto;display:grid;\n"
+          "      grid-template-columns:minmax(300px,400px) minmax(0,1fr);column-gap:40px;align-items:start}" in pc)
+    prova("...ogni campo nella colonna di destra, uno sotto l'altro", True,
+          "html.fuori-telegram #view-vendi .form>*{grid-column:2}" in pc)
+    prova("...le scelte di «Cosa vuoi fare?» quattro in fila", True,
+          "html.fuori-telegram #view-vendi .vendi-cosa-scelte{grid-template-columns:repeat(4,minmax(0,1fr))}" in pc)
+    prova("...il bottone che pubblica della sua misura, al centro dei campi", True,
+          "html.fuori-telegram #view-vendi .form>#vendiPiede{justify-self:center}" in pc)
+    prova("MAI PIU' la griglia di carte da 440 (i campi a zig-zag)", False,
+          "minmax(440px,1fr)" in mini)
+
+    # --- tutto quel che prende la riga intera sta PRIMA delle foto --------
+    # Le foto non hanno una riga scritta: si mettono nella prima libera e
+    # ne occupano sessanta. Un pezzo a riga intera DOPO le foto finirebbe
+    # sotto quelle sessanta righe, in fondo alla pagina.
+    r = pc.index("html.fuori-telegram #view-vendi .form>.vendi-testa,")
+    intera = pc[r:pc.index("{grid-column:1 / -1}", r)]
+    nomi = re.findall(r"\.form>([#.][\w-]+)", intera)
+    vv = mini[mini.index('<div class="view" id="view-vendi">'):mini.index('<div class="view" id="view-affari">')]
+    foto = vv.index('<div class="field field-foto">')
+    def dove(n):
+        return vv.find('id="%s"' % n[1:]) if n[0] == "#" else vv.find('class="%s"' % n[1:])
+    prova("le parti a riga intera sono quelle di sopra (testata, frase, scelte, banner, link)",
+          ["#bebImporta", "#cercoNotaVendi", "#editBanner", "#palioGuida", "#sellLinkStore",
+           "#sellSottotitolo", "#vendiCosa", ".vendi-testa"], sorted(nomi))
+    prova("...e stanno TUTTE prima delle foto nel markup", [],
+          [n for n in nomi if not 0 <= dove(n) < foto])
+    prova("...le foto in colonna 1, ferme mentre si scorre, sessanta righe", True,
+          "html.fuori-telegram #view-vendi .form>.field-foto{grid-column:1;grid-row:span 60;position:sticky;top:76px}" in pc)
+
+    # --- Ordini -----------------------------------------------------------
+    prova("Ordini: la pagina in 1180 al centro", True,
+          "html.fuori-telegram #view-affari{max-width:1180px;margin:0 auto}" in pc)
+    prova("...gli ordini in griglia da 420 anche fra 1024 e 1280", True,
+          "html.fuori-telegram #ordersList{display:grid;\n"
+          "      grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:16px;align-items:start}" in pc)
+    prova("...e le card di «I tuoi annunci» grandi come in vetrina, non due per riga",
+          True, "html.fuori-telegram #ordersList .ord-annunci{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}" in pc)
+    prova("...il telefono resta a due per riga", True,
+          ".ord-annunci{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 var(--pad)}" in mini)
 
 
 def prove_sezioni_sats_toggle():
@@ -270422,7 +270494,7 @@ def main():
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
     prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
-    prove_sezioni_pc, prove_sezioni_sats_toggle,
+    prove_sezioni_pc, prove_sezioni_sats_toggle, prove_vendi_ordini_pc,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,

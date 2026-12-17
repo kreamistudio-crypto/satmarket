@@ -2062,3 +2062,9 @@ frase: Leggi Barattolo in inglese o in spagnolo? Gli annunci ora arrivano tradot
 dove: Esplora → una card → la scheda dell'annuncio, sotto la descrizione.
 leva: ANNUNCI_TRADOTTI (conta per chi ha l'inglese o lo spagnolo, per ora solo i moderatori)
 pubblico: no
+
+## 2026-12-17 · vendi-ordini-pc
+frase: Sul computer «Vendi» è in ordine: a sinistra le foto, ferme mentre scorri, a destra i campi uno sotto l'altro, come sul telefono. E in «Ordini» le card dei tuoi annunci hanno la misura di quelle della vetrina, non più due giganti per riga.
+dove: il sito nel browser del computer → «＋ Vendi» e «Ordini» → «I tuoi annunci».
+leva: nessuna
+pubblico: sì

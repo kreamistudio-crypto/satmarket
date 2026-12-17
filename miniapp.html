@@ -19373,32 +19373,9 @@
     html.fuori-telegram #view-sicurezza .sicu-hero,html.fuori-telegram #view-privacy .sicu-hero,
     html.fuori-telegram #view-sicurezza .sicu-apre,html.fuori-telegram #view-privacy .sicu-apre{column-span:all}
 
-    /* VENDI, ORDINI: le sezioni diventano carte in griglia (il Profilo
-       non piu': ha le sue due colonne, «IL PROFILO IN DUE COLONNE») */
-    html.fuori-telegram #view-vendi .form{display:grid;
-      grid-template-columns:repeat(auto-fill,minmax(440px,1fr));column-gap:24px;align-items:start}
-    html.fuori-telegram #view-vendi .form>:not(.field){grid-column:1 / -1}
-    /* il bottone che pubblica non diventa una striscia lunga uno schermo */
-    html.fuori-telegram #vendiPiede{max-width:560px;margin-left:auto;margin-right:auto}
-    /* LE FOTO IN FILA SUL COMPUTER (24 nov 2026, chiesto da Zzap con lo
-       screenshot): nella carta da 440 px le schede delle foto andavano
-       due per riga e scendevano per mezzo schermo, col resto vuoto.
-       Appena c'e' una foto il campo prende tutta la riga: il riquadro
-       «Aggiungi» a sinistra, le schede in fila a destra, larghe
-       uguali. Senza foto resta la carta di prima (`:has` e' solo un
-       di piu': dove non c'e', il campo resta in fila anche vuoto).
-       La terza riga `1fr` si prende l'altezza delle schede: senza, la
-       riga dell'avviso sotto il riquadro scivolerebbe giu'. */
-    html.fuori-telegram #view-vendi .field-foto{grid-column:1 / -1;display:grid;
-      grid-template-columns:minmax(260px,380px) minmax(0,1fr);
-      grid-template-rows:auto auto 1fr;column-gap:24px;align-items:start}
-    html.fuori-telegram #view-vendi .field-foto>*{grid-column:1}
-    html.fuori-telegram #view-vendi .field-foto>#photoPreview{grid-column:2;grid-row:1 / 4;margin-top:0}
-    html.fuori-telegram #view-vendi #photoPreview .foto-card{width:170px;max-width:none}
-    html.fuori-telegram #view-vendi .field-foto:has(#photoPreview:empty){grid-column:auto;display:block}
-    html.fuori-telegram #ordersList{display:grid;
-      grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:16px;align-items:start}
-    html.fuori-telegram #ordersList>:not(.order){grid-column:1 / -1}
+    /* ORDINI: le schede degli ordini in griglia. VENDI non piu' (17 dic
+       2026, cantiere vendi-pc): ha la sua regola, «VENDI E ORDINI SUL
+       COMPUTER», qui sotto, dopo il Profilo. */
     html.fuori-telegram #ordiniRuoloPills{max-width:720px}
 
     /* L'ANNUNCIO: la foto a sinistra, mai piu' alta dello schermo, e
@@ -19477,6 +19454,57 @@
       position:sticky;top:76px}
     html.fuori-telegram #view-profilo .form>.grp,
     html.fuori-telegram #view-profilo .form>.profilo-piede{grid-column:2}
+  }
+
+  /* ============ VENDI E ORDINI SUL COMPUTER (17 dic 2026, cantiere vendi-pc) ============
+     Andrea, dal browser del PC: Vendi «è un casino», Ordini «tutto
+     strano, I tuoi annunci si vedono giganti». Vendi era una griglia di
+     carte da 440 (3 colonne a 1440, 4 a 1920): i campi andavano a
+     zig-zag (foto, titolo, categoria; poi sottocategoria, condizioni,
+     prezzo...), il prezzo lontano dal titolo, e le righe facoltative
+     che compaiono (spedizione, varianti) rimescolavano tutto. In
+     Ordini, «I tuoi annunci» stava a due card per riga su tutto lo
+     schermo: card da ~700 px.
+     Scelta di Andrea sulle bozze (/mnt/project-files/vendi-pc/):
+     VENDI, BOZZA B: una colonna da 1180 al centro; in cima titolo,
+     frase e «Cosa vuoi fare?» con le scelte in fila; sotto, a SINISTRA
+     le foto, ferme mentre si scorre; a DESTRA i campi UNO SOTTO
+     L'ALTRO, nell'ordine del telefono, fino a «Pubblica».
+     ORDINI, BOZZA A: la pagina in 1180 al centro, gli ordini due per
+     riga, le card di «I tuoi annunci» grandi come quelle della vetrina.
+     LE FOTO A SINISTRA SENZA RIGA FISSA: quel che sta sopra (testata,
+     frase, scelte, i banner del premio, di beb.it, della modifica, il
+     link di un altro store) prende tutta la riga, e quanti ce ne sono
+     dipende dal modo e dalle leve. Le foto quindi non hanno una riga
+     scritta: si mettono da sole nella prima riga libera (la griglia le
+     colloca in ordine) e ne occupano sessanta, e i campi dopo, tutti
+     in colonna 2, partono dalla stessa riga. Niente puo' prendere tutta
+     la riga DOPO le foto: finirebbe sotto le sessanta righe.
+     SOLO IMPAGINAZIONE: niente markup, testi o JavaScript toccati; il
+     telefono, la Mini App e il telefono girato non lo vedono (chiede il
+     mouse e il sito fuori da Telegram). */
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
+    html.fuori-telegram #view-vendi .form{max-width:1180px;margin:0 auto;display:grid;
+      grid-template-columns:minmax(300px,400px) minmax(0,1fr);column-gap:40px;align-items:start}
+    html.fuori-telegram #view-vendi .form>*{grid-column:2}
+    html.fuori-telegram #view-vendi .form>.vendi-testa,html.fuori-telegram #view-vendi .form>#sellSottotitolo,
+    html.fuori-telegram #view-vendi .form>#cercoNotaVendi,html.fuori-telegram #view-vendi .form>#vendiCosa,
+    html.fuori-telegram #view-vendi .form>#palioGuida,html.fuori-telegram #view-vendi .form>#bebImporta,
+    html.fuori-telegram #view-vendi .form>#editBanner,html.fuori-telegram #view-vendi .form>#sellLinkStore{grid-column:1 / -1}
+    html.fuori-telegram #view-vendi .vendi-cosa-scelte{grid-template-columns:repeat(4,minmax(0,1fr))}
+    html.fuori-telegram #view-vendi .form>.field-foto{grid-column:1;grid-row:span 60;position:sticky;top:76px}
+    html.fuori-telegram #view-vendi #photoPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    html.fuori-telegram #view-vendi #photoPreview .foto-card{width:auto;max-width:none}
+    html.fuori-telegram #view-vendi #photoPreview .foto-copertina{grid-column:1 / -1}
+    /* il bottone che pubblica resta della sua misura, al centro dei
+       campi: mai una striscia larga quanto la colonna (com'era prima,
+       quando le margini auto lo stringevano) */
+    html.fuori-telegram #view-vendi .form>#vendiPiede{justify-self:center}
+    html.fuori-telegram #view-affari{max-width:1180px;margin:0 auto}
+    html.fuori-telegram #ordersList{display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(420px,1fr));column-gap:16px;align-items:start}
+    html.fuori-telegram #ordersList>:not(.order){grid-column:1 / -1}
+    html.fuori-telegram #ordersList .ord-annunci{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
   }
 
   /* ---- INFO P2P SUL COMPUTER (6 dic 2026, bozza B di Andrea) ----
