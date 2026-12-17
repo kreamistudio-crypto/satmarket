@@ -864,6 +864,10 @@
     font-size:13.5px;line-height:1.4}
   .nota-paese::before{content:'📦';font-size:30px;flex:none}
   .nota-paese b{display:block;color:#F7931A;font-size:16px;margin-bottom:2px}
+  /* BARATTOZON FUORI ITALIA (17 dic 2026, cantiere bz-estero): la stessa
+     scheda scura, col 🌍 al posto del pacco (vedi `notaBzEstero`) */
+  .nota-paese.bz-estero{margin:0 0 14px}
+  .nota-paese.bz-estero::before{content:'🌍'}
   /* «Tradotto in automatico · Vedi l'originale» sotto la descrizione
      tradotta (17 dic 2026): piccola e grigia, il tasto come un link */
   .nota-tradotto{margin:-4px 0 14px;font-size:13px;color:var(--muted)}
@@ -19943,14 +19947,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '73cbb319a2';
+const LINGUA_VER = 'de15f75581';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e03d92cc81';
+const LINGUA_VER_ES = '9f456ffe75';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -25117,6 +25121,7 @@ document.getElementById('cartello')?.remove();</script>
     <div class="grab"></div>
     <h3 id="bzMiniTit"></h3>
     <div id="bzMiniPassi" style="margin-bottom:14px"></div>
+    <div id="bzMiniEstero"></div>
     <button class="btn orange" id="bzMiniOk" onclick="okBzMiniP2P()"></button>
   </div>
 
@@ -25141,6 +25146,7 @@ document.getElementById('cartello')?.remove();</script>
       <!-- I TRE PASSI IN STILE $₿ARATTO (8 dic 2026, Andrea: «inserire solo
            il prezzo, poi vengono mostrati i passaggi che guidano l'utente») -->
       <div class="bz-amz-passi" id="bzAmzPassi"></div>
+      <div id="bzAmzEstero"></div>
       <button class="btn orange" id="bzAmzApri" onclick="vaiOffertaBzAmazon(statoBzAmazon())">Incolla il PayCode</button>
       <!-- LO SAPEVI? (8 dic 2026, idea di Andrea): a chi arriva da
            un'offerta, l'invito a farne una sua -->
@@ -57655,6 +57661,40 @@ const BZ_MINI = {
     'Chi vende sats ti manda il suo PayCode Amazon.',
     'Pagalo in contanti al tabacchino e ricevi i sats.']}};
 let bzMiniLato = 'vendo';
+/* BARATTOZON FUORI ITALIA (17 dic 2026, cantiere bz-estero; domanda di
+   un utente: «L'apertura ad altri paesi riguarderà anche Barattozon?»).
+   Barattozon resta visibile a tutti (Andrea: «facciamo come dici tu»),
+   ma a chi guarda da fuori Italia una scheda dice le due cose vere:
+   l'ordine e' su amazon.it, che deve spedire nel suo paese e lasciargli
+   scegliere «Paga in contanti» (non verificato per gli indirizzi esteri:
+   per questo «controlla»); e il PayCode si paga solo nei negozi in
+   Italia, quindi comprare sats coi contanti serve solo a chi c'e'.
+   FUORI ITALIA = il fuso del telefono dice un altro paese (San Marino e
+   Vaticano no: il tabacchino e' a due passi), o l'app parla inglese o
+   spagnolo. Il paese scelto nel menu «Vedi annunci da» NON conta: e'
+   cosa si guarda, non dove si sta. Testi approvati da Andrea il 17 dic. */
+const BZ_ESTERO_TESTI = {
+  vendo: ['Ordini su amazon.it', 'Prima di pagare, controlla che spedisca nel tuo paese e che ti lasci scegliere «Paga in contanti».'],
+  compro: ['Si paga solo in Italia', 'Il PayCode di Amazon si paga in contanti nei tabacchini e nelle edicole in Italia.']};
+/* PURA: fuori Italia? `paese` dal fuso ('' = non si sa), `lingua` parlata */
+function fuoriItaliaBz(paese, lingua){
+  const p = String(paese || '').toUpperCase();
+  return (!!p && p !== 'IT' && p !== 'SM' && p !== 'VA') || (!!lingua && lingua !== 'it');
+}
+/* la lingua PARLATA: quella desiderata, se il suo dizionario e' concesso */
+function linguaParlataBz(){
+  if (typeof linguaApp !== 'function') return 'it';
+  const l = linguaApp();
+  return l !== 'it' && typeof linguaConcessa === 'function' && linguaConcessa(l) ? l : 'it';
+}
+/* la scheda del lato ('vendo' = chi ha i sats e compra su Amazon,
+   'compro' = chi compra sats coi contanti), o '' a chi sta in Italia */
+function notaBzEstero(lato){
+  const t = BZ_ESTERO_TESTI[lato];
+  const paese = typeof paeseMio === 'function' ? paeseMio() : '';
+  if (!t || !fuoriItaliaBz(paese, linguaParlataBz())) return '';
+  return '<div class="nota-paese bz-estero"><span><b>' + esc(t[0]) + '</b>' + esc(t[1]) + '</span></div>';
+}
 function bzMiniP2P(lato){
   haptic();
   const m = BZ_MINI[lato];
@@ -57664,6 +57704,7 @@ function bzMiniP2P(lato){
   el('bzMiniPassi').innerHTML = m.passi.map((t, i) =>
     '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('');
   /* niente 🔒 sotto i passi (Andrea, 8 dic: «toglilo perché è palese») */
+  el('bzMiniEstero').innerHTML = notaBzEstero(lato);
   el('bzMiniOk').textContent = m.tasto;
   el('sheetBg').classList.add('open');
   el('bzMiniSheet').classList.add('open');
@@ -58048,6 +58089,8 @@ function apriBzAmazon(){
   if (!bzAmazonOfferte.length) { if (typeof portaAmazonBarra === 'function') portaAmazonBarra(); return; }
   el('sheetBg').classList.add('open');
   el('bzAmazonSheet').classList.add('open');
+  /* chi arriva qui ha i sats e compra su Amazon: il lato «vendo» */
+  el('bzAmzEstero').innerHTML = notaBzEstero('vendo');
   aggiornaBzAmazon();
   setTimeout(() => { const c = el('bzAmzPrezzo'); if (c) c.focus({preventScroll: true}); }, 260);
 }
@@ -137022,6 +137065,9 @@ function renderNuovoOrdineP2P(){
      vedi `consiglioSalvadanaioP2P` */
   const consiglio = typeof consiglioSalvadanaioP2P === 'function'
     ? consiglioSalvadanaioP2P(compro, tabMetodo, usdtRete) : '';
+  /* ...e con Barattozon, a chi guarda da fuori Italia, la scheda 🌍 del
+     suo lato in cima (17 dic 2026: vedi `notaBzEstero`) */
+  const estero = tabMetodo && typeof notaBzEstero === 'function' ? notaBzEstero(compro ? 'compro' : 'vendo') : '';
   const foglio =
     /* ⚠️ LA RIGA DEL TETTO E DELLA COMMISSIONE STA QUI, SOTTO
        L'IMPORTO (17 set 2026, ritocco di Andrea): erano due righe
@@ -137053,7 +137099,7 @@ function renderNuovoOrdineP2P(){
        percorso segue i metodi come prima — e la LEVA del prezzo sta
        PRIMA del percorso (30 set 2026): il passo 4 e il riepilogo
        cambiano parole con lei, quindi si sceglie prima di arrivarci. */
-    consiglio + valuta + metodi + zona + importo + (tab ? tipo + percorso : percorso + tipo)
+    estero + consiglio + valuta + metodi + zona + importo + (tab ? tipo + percorso : percorso + tipo)
     + quanti + premio + accesso + tempoPagare + cauzioneNuovo + pausa + paracadute + ripubblica + riquadroLimitiP2P() +
     /* ⚠️ SOTTO LE SCATOLE NON C'E' PIU' NIENTE (17 set 2026,
        decisione di Andrea): qui stavano due righe sciolte — «Finche'
@@ -137112,7 +137158,7 @@ function renderNuovoOrdineP2P(){
      pubblica», e resta com'era. */
   box.innerHTML = foglio;
   if (typeof foglioAPassiP2P === 'function' && passiNuovoAccesiP2P(tabMetodo))
-    foglioAPassiP2P(box, [consiglio + valuta + metodi + zona,
+    foglioAPassiP2P(box, [estero + consiglio + valuta + metodi + zona,
                           importo + (tab ? tipo + percorso : percorso + tipo) + quanti + premio,
                           accesso + tempoPagare + cauzioneNuovo + pausa + paracadute + ripubblica],
                     compro, val, valCoin);

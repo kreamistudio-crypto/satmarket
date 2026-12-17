@@ -228889,6 +228889,76 @@ def prove_bandiera_card():
            if f'"{f}": ' not in open(f"lingua/{d}.js", encoding="utf-8").read()])
 
 
+def prove_bz_estero():
+    """BARATTOZON FUORI ITALIA (17 dic 2026, cantiere bz-estero). Barattozon
+    resta visibile a tutti, ma a chi guarda da fuori Italia (fuso del
+    telefono non italiano, o app in inglese/spagnolo) una scheda 🌍 dice
+    che l'ordine e' su amazon.it e che il PayCode si paga solo in Italia.
+    Si gira in node il codice VERO (`fuoriItaliaBz`, `linguaParlataBz`,
+    `notaBzEstero`) e si guarda che la scheda stia nei tre fogli."""
+    print("\n[Barattozon fuori Italia]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    pz = lambda inizio: pezzo_js(mini, inizio, "\n}\n") + "\n}\n"
+    i = mini.index("const BZ_ESTERO_TESTI = {")
+    js = ("const esc = s => String(s ?? '').replace(/[&<>\"']/g, c => '&#' + c.charCodeAt(0) + ';');\n"
+          "let MIO = 'IT', VOLUTA = 'it', CONCESSA = false;\n"
+          "const paeseMio = () => MIO, linguaApp = () => VOLUTA, linguaConcessa = () => CONCESSA;\n"
+          + mini[i:mini.index("};\n", i) + 3]
+          + pz("function fuoriItaliaBz(paese, lingua){")
+          + pz("function linguaParlataBz(){")
+          + pz("function notaBzEstero(lato){") +
+          "const out = {};\n"
+          "out.it = [notaBzEstero('vendo'), notaBzEstero('compro')];\n"
+          "MIO = 'SM'; out.sm = notaBzEstero('vendo');\n"
+          "MIO = 'VA'; out.va = notaBzEstero('compro');\n"
+          "MIO = ''; out.senzaFuso = notaBzEstero('vendo');\n"
+          "MIO = 'ES'; out.es = [notaBzEstero('vendo'), notaBzEstero('compro')];\n"
+          "MIO = 'CH'; out.ch = notaBzEstero('compro');\n"
+          "out.latoStorto = notaBzEstero('boh');\n"
+          "MIO = 'IT'; VOLUTA = 'en'; CONCESSA = false; out.enNonConcesso = notaBzEstero('vendo');\n"
+          "CONCESSA = true; out.en = notaBzEstero('vendo');\n"
+          "VOLUTA = 'es'; out.esLingua = notaBzEstero('compro');\n"
+          "console.log(JSON.stringify(out));\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("Barattozon fuori Italia", "node non c'e'")
+        return
+    vendo = ('<div class="nota-paese bz-estero"><span><b>Ordini su amazon.it</b>Prima di pagare, '
+             'controlla che spedisca nel tuo paese e che ti lasci scegliere «Paga in contanti».</span></div>')
+    compro = ('<div class="nota-paese bz-estero"><span><b>Si paga solo in Italia</b>Il PayCode di '
+              'Amazon si paga in contanti nei tabacchini e nelle edicole in Italia.</span></div>')
+    prova("dall'Italia, in italiano: nessuna scheda, ai due lati", ["", ""], r["it"])
+    prova("San Marino e Vaticano contano come Italia", ["", ""], [r["sm"], r["va"]])
+    prova("fuso che non dice il paese, in italiano: nessuna scheda", "", r["senzaFuso"])
+    prova("da un telefono spagnolo: le due schede approvate, una per lato",
+          [vendo, compro], r["es"])
+    prova("dalla Svizzera: la scheda del contante", compro, r["ch"])
+    prova("un lato che non esiste non disegna niente", "", r["latoStorto"])
+    prova("Telegram in inglese ma inglese non concesso: resta italiano, niente scheda",
+          "", r["enNonConcesso"])
+    prova("app in inglese (concesso) dall'Italia: la scheda c'e'", vendo, r["en"])
+    prova("app in spagnolo dall'Italia: la scheda c'e'", compro, r["esLingua"])
+    # I TRE POSTI: le due card del P2P, il foglio Amazon della home, Pubblica
+    prova("il foglio dei tre passi ha il suo posto, prima del tasto", True,
+          re.search(r'<div id="bzMiniEstero"></div>\s*<button class="btn orange" id="bzMiniOk"', mini) is not None)
+    prova("...e bzMiniP2P lo riempie col lato toccato", True,
+          "el('bzMiniEstero').innerHTML = notaBzEstero(lato);" in pz("function bzMiniP2P(lato){"))
+    prova("il foglio Amazon della home: posto sotto i passi, lato «vendo»", (True, True),
+          ('<div class="bz-amz-passi" id="bzAmzPassi"></div>\n      <div id="bzAmzEstero"></div>' in mini,
+           "el('bzAmzEstero').innerHTML = notaBzEstero('vendo');" in pz("function apriBzAmazon(){")))
+    rend = pz("function renderNuovoOrdineP2P(){")
+    prova("Pubblica: solo col tabacchino, col lato del libro, in cima al foglio", (True, True),
+          ("const estero = tabMetodo && typeof notaBzEstero === 'function' ? notaBzEstero(compro ? 'compro' : 'vendo') : '';" in rend,
+           "    estero + consiglio + valuta + metodi + zona + importo" in rend))
+    prova("le quattro frasi hanno inglese e spagnolo", [],
+          [f for f in ("Ordini su amazon.it",
+                       "Prima di pagare, controlla che spedisca nel tuo paese e che ti lasci scegliere «Paga in contanti».",
+                       "Si paga solo in Italia",
+                       "Il PayCode di Amazon si paga in contanti nei tabacchini e nelle edicole in Italia.")
+           for d in ("en", "es")
+           if f'"{f}": ' not in open(f"lingua/{d}.js", encoding="utf-8").read()])
+
+
 def prove_lingua_inglese():
     """L'INGLESE (17 nov 2026, cantiere inglese-tappa-1, Andrea: «la
     traduzione dell'app intera, la versione inglese»; tappa 1: vetrina,
@@ -244530,8 +244600,9 @@ console.log(JSON.stringify(r));
     rnp = _fn_js(mini, "function renderNuovoOrdineP2P(){")
     prova("...sta in cima al foglio «Pubblica» e al primo passo, e «Apri il "
           "salvadanaio» chiude il foglio e apre il cassetto 🐷", True,
-          "    consiglio + valuta + metodi + zona + importo" in rnp
-          and "foglioAPassiP2P(box, [consiglio + valuta + metodi + zona," in rnp
+          # (17 dic 2026) davanti c'e' solo la scheda 🌍 di Barattozon fuori Italia
+          "    estero + consiglio + valuta + metodi + zona + importo" in rnp
+          and "foglioAPassiP2P(box, [estero + consiglio + valuta + metodi + zona," in rnp
           and "consiglioSalvadanaioP2P(compro, tabMetodo, usdtRete) : '';" in rnp
           and "chiudiFoglioP2P('p2pNuovoSheet');\n  apriCassettoProfilo('accSalvadanaio');"
               in _fn_js(mini, "function apriSalvadanaioDaP2P(){")
@@ -258983,7 +259054,7 @@ console.log(JSON.stringify({p1, p2, p3, p4, r5a, r5b, r5c, a1, a2, a3, a4, a5, a
     rnd = _fn_js(mini, "function renderNuovoOrdineP2P(){")
     import re as _re
     # (7 dic 2026 sera) la riga 💡 del salvadanaio sta in cima, prima della valuta
-    i = rnd.index("    consiglio + valuta + metodi + zona + importo")
+    i = rnd.index("    estero + consiglio + valuta + metodi + zona + importo")
     scatole = rnd[i:rnd.index("riquadroLimitiP2P() +", i)]
     j = rnd.index("foglioAPassiP2P(box, [")
     gruppi = rnd[j + len("foglioAPassiP2P(box, ["):rnd.index("],", j)]
@@ -270570,7 +270641,7 @@ def main():
               prove_swap_telefono, prove_swap_fornitori, prove_swap_pagamento,
               prove_lingua_inglese, prove_bot_inglese, prove_vetrina_paesi,
               prove_annunci_tradotti,
-              prove_bandiera_card,
+              prove_bandiera_card, prove_bz_estero,
               prove_swap_auto, prove_swap_auto_schermate, prove_swap_auto_tasto,
               prove_incasso_annuncio,
               prove_swap_auto_scalini,
