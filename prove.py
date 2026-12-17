@@ -52059,8 +52059,9 @@ def prove_fogli_di_casa():
           "adesso?», «🚀 Si parte?» e «✕ Non parte?»; e del ₿rum ₿rum "
           "«Lasci questo pacco?» del driver e «Annulli ₿rum ₿rum?» di chi vende; "
           "dal 14 dic «Liberi i pezzi messi da parte?» di chi vende, a negozio "
-          "in ferie)",
-          173, solo_codice(mini).count("chiediConferma({"))
+          "in ferie; dal 17 dic «Nascondere questo annuncio?» dell'occhio "
+          "barrato)",
+          174, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -191070,7 +191071,12 @@ const renderMyListings = () => {}, renderGrid = () => {};
 const toast = t => toasted.push(t), go = v => andato.push(v);
 let risposta = {ok: true, json: async () => ({ok: true})};
 const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.body)]); return risposta; };
-""" + fn("async function nascondiAnnuncio(id, nascondi){") + r"""
+// (17 dic 2026) la conferma prima di nascondere: il foglio finto annota
+// la domanda e tiene il «poi» da eseguire se chi vende dice si'
+let chiesti = [], dopoSi = null;
+const chiediConferma = c => { chiesti.push([c.titolo, c.etichetta]); dopoSi = c.poi; };
+""" + fn("async function nascondiAnnuncio(id, nascondi){")
+      + fn("async function nascondiAnnuncioOra(id, nascondi){") + r"""
 (async () => {
   const fuori = {};
   const nasc = rigaMioAnnuncio({id: 7, stato: 'nascosto', title: 'Miele', price: 1});
@@ -191095,13 +191101,19 @@ const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.bod
      sull'attivo no (li dice la pastiglia sulla foto) */
   fuori.savers = [rigaMioAnnuncio({id: 10, stato: 'venduto', title: 'Tazza', price: 1}).includes('🫙 3'),
     att.includes('🫙')];
+  /* il tocco sull'occhio barrato CHIEDE e non parte; parte il si' */
   await nascondiAnnuncio(7, true);
+  fuori.prima = [chiamate.length, chiesti.length];
+  await dopoSi();
+  /* rimettere in vetrina resta un tocco: nessuna domanda */
   await nascondiAnnuncio(7, false);
+  fuori.chiesti = chiesti.slice();
   fuori.chiamate = chiamate; fuori.toast = toasted; fuori.go = andato;
   fuori.ricaricati = ricaricati;
   chiamate = []; toasted = []; andato = []; ricaricati = 0;
   risposta = {ok: false, json: async () => ({detail: 'C\'è un ordine'})};
   await nascondiAnnuncio(9, true);
+  await dopoSi();
   fuori.no = [toasted, andato, ricaricati];
   console.log(JSON.stringify(fuori));
 })();
@@ -191126,6 +191138,11 @@ const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.bod
           [True, True],
           ['<div class="card-lampo">⚡ −${l.lampoPct}%</div>' in mini[mini.index("const cardHTML = l => {"):].split("</div>`; };")[0],
            'carta.replace(`<div class="card-lampo">⚡ −${l.lampoPct}%</div>`' in riga])
+    prova("LA CONFERMA (17 dic 2026, scelta di Andrea): il tocco "
+          "sull'occhio barrato non nasconde, chiede; solo il «🙈 Nascondi» "
+          "del foglio parte, e rimettere in vetrina non chiede niente",
+          [[0, 1], [["Nascondere questo annuncio?", "🙈 Nascondi"]]],
+          [out.get("prima"), out.get("chiesti")])
     prova("il gesto POSTa il corpo giusto, nei due versi",
           [["/api/listings/7/nascondi", "POST", {"nascosto": 1}],
            ["/api/listings/7/nascondi", "POST", {"nascosto": 0}]],

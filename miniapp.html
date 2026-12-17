@@ -19804,14 +19804,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '9c72c32c5b';
+const LINGUA_VER = '35f0c675d6';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'dc9bbf4cf0';
+const LINGUA_VER_ES = 'b48d2e64dd';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -82336,6 +82336,24 @@ async function deleteListing(id, dalDettaglio){
    toast. Dopo, come per l'eliminazione: si ricaricano vetrina e «I tuoi
    annunci», e dalla scheda si torna al Profilo, dove il nascosto vive. */
 async function nascondiAnnuncio(id, nascondi){
+  /* LA CONFERMA PRIMA DI NASCONDERE (17 dic 2026, scelta di Andrea sulla
+     card): l'occhio barrato sta nella fila di matita, duplica e
+     condividi, e un tocco sbagliato toglieva l'annuncio da vetrina,
+     negozio e canale (dove il post prende «✅ Venduto») senza che chi
+     vende se ne accorgesse — un venditore ha creduto di averlo venduto.
+     Si chiede SOLO per nascondere: rimettere in vetrina resta un tocco. */
+  if (nascondi) {
+    chiediConferma({
+      titolo: 'Nascondere questo annuncio?',
+      corpo: 'Non si vede più in vetrina, nel tuo negozio e nel canale. '
+        + 'Lo rimetti quando vuoi da «I tuoi annunci», con «👁 Rimetti in vetrina».',
+      etichetta: '🙈 Nascondi',
+      poi: () => nascondiAnnuncioOra(id, true)});
+    return;
+  }
+  return nascondiAnnuncioOra(id, false);
+}
+async function nascondiAnnuncioOra(id, nascondi){
   haptic();
   if (DEMO) {
     const l = (myListings || []).find(x => x.id === id)
