@@ -6512,7 +6512,8 @@
   .brum-dove-segni i.fine{background:var(--sats)}
   .brum-dove-segni em{flex:1 1 auto;width:3px;margin:3px 0;background:repeating-linear-gradient(180deg,var(--sats) 0 5px,transparent 5px 9px)}
   .brum-dove-campi{display:flex;flex-direction:column;gap:8px}
-  .brum-dove-campi input{width:100%;box-sizing:border-box;font:inherit;padding:12px 14px;border-radius:14px;
+  /* (17 dic 2026, Andrea) la citta' di «In città» ha la stessa fascia di Da e A */
+  .brum-dove-campi input,#brumCittaCom{width:100%;box-sizing:border-box;font:inherit;padding:12px 14px;border-radius:14px;
     border:1px solid var(--line);background:var(--bg);color:inherit}
   .brum-giorni{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:6px}
   .brum-giorni button{padding:9px 0;border-radius:12px;border:1px solid var(--line);background:none;color:inherit;font:inherit;font-size:13px}
@@ -6530,7 +6531,9 @@
     border-radius:14px;background:var(--bg);border:1px solid var(--line)}
   .sicu .brum-passo input{width:56px;border:0;background:none;box-shadow:none;color:inherit;text-align:right;
     font-family:'Baloo 2',system-ui,sans-serif;font-weight:800;font-size:24px;padding:0}
-  .brum-schede{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;
+  /* (17 dic 2026, Andrea) le schede in una riga sola, tutte larghe uguali:
+     con «🏙 In città» sono tre, e la terza andava a capo mezza */
+  .brum-schede{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;border-radius:16px;
     background:var(--bg);border:1px solid var(--line)}
   .brum-schede button{padding:10px 6px;border-radius:12px;border:0;background:none;color:var(--muted);
     font:inherit;font-size:14px;font-weight:700;line-height:1.2}
