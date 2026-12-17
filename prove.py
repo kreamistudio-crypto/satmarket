@@ -243929,6 +243929,9 @@ console.log(JSON.stringify(r));
           + "let sdGuadAperto = true;\nconst sdCreditoHTML = () => '';\n"
           "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
           + _fn_js(mini, "function sdPctArt(x){")
+          # (17 dic 2026, cure del gruppo 3) il totale e i numeri che scorrono
+          + _fn_js(mini, "function sdConti(s, lnSi, oc){") + _riga_js(mini, "const SD_BLOCCATI_SPIEGA")
+          + _fn_js(mini, "function sdNumeroHTML(chiave, n, pre){")
           + _fn_js(mini, "function sdEroeHTML(s, lnSi, oc){") + r"""
 const t = (k, ln, oc) => sdEroeHTML(Object.assign({saldo: 120000, solo_ritiro: false,
   commissione_normale: 1.5, commissione_tua: 0}, k || {}), ln === undefined ? true : ln,
@@ -243967,10 +243970,14 @@ console.log(JSON.stringify(r));
                in out.get("sconto", ""), out.get("ritiro"), out.get("ignota"),
                out.get("soloOc", "").split(" circa")[0], out.get("senzaOc", "").split(" circa")[0],
                "circa" not in out.get("senzaCambio", "x circa")])
+        # (17 dic 2026, prove dal vivo voce 11) in alto il TOTALE: l'eccedenza
+        # si dice a parte, «da ritirare», accanto a quel che si vende
         prova("...on-chain conta i sats che si vendono davvero: oltre il tetto "
               "l'eccedenza si ritira e basta (7 dic 2026, revisione della promozione)",
-              "I tuoi sats in vendita 1000000 sats",
+              "I tuoi sats 1200000 sats",
               out.get("oltre", "").split(" circa")[0])
+        prova("...e sotto il totale lo dicono le pillole",
+              True, "1000000 in vendita 200000 da ritirare" in out.get("oltre", ""))
         prova("...e il percento ha l'articolo giusto", ["l'1,5%", "il 3%", "lo 0,5%", "l'8%",
               "l'11%", "l'1%", "il 2,25%"], out.get("art"))
     js = ("let sdStato = null;\n" + _fn_js(mini, "function sdBozzaDaStato(){") + r"""
@@ -244541,7 +244548,8 @@ console.log(JSON.stringify(r));
           "sono, le parti Lightning no", True,
           # (9 dic 2026, Andrea) «Quanto hai guadagnato» subito sotto i sats pronti
           # (10 dic 2026, salvadanaio-paracadute) e la pausa fra i due
-          "const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
+          # (17 dic 2026, voce 14) e i Movimenti in fondo alle tasche
+          "const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s)\n    + sdMovimentiHTML(s);" in rsd
           and "box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class=\"sd-regole\">' "
               "+ premi + metodi + salva + '</div>');" in rsd
           and "sdStato.ln === false" not in _fn_js(mini, "async function sdSalva(btn){"))
@@ -245035,6 +245043,7 @@ console.log(JSON.stringify(r));
           + "let sdGuadAperto = true;\nconst sdCreditoHTML = () => '';\n"
           "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
           + _fn_js(mini, "function sdPctArt(x){")
+          + _fn_js(mini, "function sdNumeroHTML(chiave, n, pre){")
           + _fn_js(mini, "function sdGuadagnoHTML(s){")
           + "const SD_GUADAGNO_VUOTO = " + mini.split("const SD_GUADAGNO_VUOTO = ", 1)[1].split("\n", 1)[0]
           + r"""
@@ -245506,6 +245515,139 @@ console.log(JSON.stringify(r));
     prova("«Salva» del salvadanaio mostra la spunta «Salvato» sul velo", [True, False],
           ["await spuntaAttesaP2P('Salvato');" in _veli[1], "toast('Salvato" in _veli[1]])
     loop.close()
+
+
+def prove_cure_sbaratto_gruppo3():
+    """LE CURE DEL GRUPPO 3 (17 dic 2026, le grafiche delle prove dal vivo di
+    $₿aratto; Andrea alle 19:14: «fai tutto tu»). Il totale in alto coi
+    bloccati in pillole, il lucchetto in vista, i numeri che scorrono, il
+    cassetto «Movimenti», il tempo per pagare che scorre e le conferme al
+    centro."""
+    print("\n[le cure del gruppo 3 di $₿aratto, 17 dic]")
+    import sqlite3 as _sq
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    # --- voce 14: i Movimenti dal server ----------------------------------
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    for t in ("salvadanaio_movimenti", "salvadanaio_oc_movimenti"):
+        con.execute(f"CREATE TABLE {t}(id INTEGER PRIMARY KEY AUTOINCREMENT, tg_id INTEGER, "
+                    "sats INTEGER, tipo TEXT, rif TEXT UNIQUE, creato INTEGER)")
+    con.execute("CREATE TABLE salvadanaio_impegni(id INTEGER PRIMARY KEY, ordine_id INTEGER, "
+                "parte INTEGER DEFAULT 1, euro INTEGER, fiat TEXT, metodo TEXT, stato TEXT, quanto TEXT)")
+    con.execute("CREATE TABLE salvadanaio_oc_impegni(id INTEGER PRIMARY KEY, oc_ordine INTEGER, "
+                "parte INTEGER DEFAULT 1, euro INTEGER, fiat TEXT, metodo TEXT, stato TEXT, quanto TEXT)")
+    con.execute("CREATE TABLE salvadanaio_ritiri(id INTEGER PRIMARY KEY, stato TEXT)")
+    con.execute("CREATE TABLE salvadanaio_oc_uscite(id INTEGER PRIMARY KEY, stato TEXT)")
+    con.execute("CREATE TABLE woo_pagamenti(id INTEGER PRIMARY KEY, stato TEXT, euro INTEGER)")
+    ln = [(1, 50000, "versamento", "v:h", 100), (1, -4687, "blocco", "b:358", 200),
+          (1, -2351, "blocco", "b:360", 300), (1, -1000, "blocco", "b:361", 400),
+          (1, 1000, "sblocco", "s:361", 450), (1, -5000, "ritiro", "r:1", 500),
+          (1, -700, "ritiro", "r:2", 600), (1, 700, "ritiro_reso", "rr:2", 650),
+          (1, -3000, "blocco", "b:w5", 700), (2, 9999, "versamento", "v:altro", 800)]
+    con.executemany("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif, creato) "
+                    "VALUES(?,?,?,?,?)", ln)
+    con.executemany("INSERT INTO salvadanaio_oc_movimenti(tg_id, sats, tipo, rif, creato) "
+                    "VALUES(?,?,?,?,?)", [(1, 20000, "versamento", "ov:tx:0", 550),
+                                          (1, -6000, "blocco", "b:7", 750)])
+    con.executemany("INSERT INTO salvadanaio_impegni(ordine_id, euro, fiat, metodo, stato) "
+                    "VALUES(?,?,?,?,?)", [(358, 2, "EUR", "Satispay", "pagato"),
+                                          (360, 1, "EUR", "Satispay", "attesa"),
+                                          (361, 10, "EUR", "Satispay", "liberato")])
+    con.execute("INSERT INTO salvadanaio_oc_impegni(oc_ordine, euro, fiat, metodo, stato, quanto) "
+                "VALUES(7, 3, 'USDT', 'USDT (Ethereum)', 'inviato', '3')")
+    con.executemany("INSERT INTO salvadanaio_ritiri VALUES(?,?)", [(1, "uscito"), (2, "fallito")])
+    con.execute("INSERT INTO woo_pagamenti VALUES(5, 'garanzia', 4)")
+    amb = {"sqlite3": _sq, "SALVADANAIO_MOVIMENTI_N": 30}
+    for f in ("_campo_riga", "salvadanaio_vendita_com_e", "salvadanaio_ritiro_com_e",
+              "_salvadanaio_movimento_detto", "salvadanaio_movimenti_di"):
+        exec(pezzo(f), amb)
+    mv = amb["salvadanaio_movimenti_di"](con, 1)
+    prova("voce 14: i movimenti di chi vende, dal piu' recente, senza sblocchi "
+          "ne' ritiri resi, mai quelli degli altri",
+          [("venduti", "in_corso", "oc", 750), ("venduti", "fatto", "ln", 700),
+           ("ritirati", "annullato", "ln", 600), ("versati", "fatto", "oc", 550),
+           ("ritirati", "fatto", "ln", 500), ("venduti", "annullato", "ln", 400),
+           ("venduti", "in_corso", "ln", 300), ("venduti", "fatto", "ln", 200),
+           ("versati", "fatto", "ln", 100)],
+          [(m["cosa"], m["stato"], m["rete"], m["quando"]) for m in mv])
+    prova("...ogni vendita con la cifra, la moneta e il metodo (e niente di chi compra)",
+          [(2, "EUR", "Satispay", -4687), (3, "USDT", "USDT (Ethereum)", "3"), True],
+          [(mv[7]["euro"], mv[7]["fiat"], mv[7]["metodo"], mv[7]["sats"]),
+           (mv[0]["euro"], mv[0]["fiat"], mv[0]["metodo"], mv[0]["quanto"]),
+           all("compratore" not in m and "titolo" not in m for m in mv)])
+    prova("...gli ultimi N soli, e GET /api/salvadanaio li manda",
+          [2, True], [len(amb["salvadanaio_movimenti_di"](con, 1, 2)),
+                      '"movimenti": movimenti' in pezzo("salvadanaio_stato")])
+    # --- le pagine: il totale, il lucchetto, i numeri, i Movimenti -------
+    js = ("const fmt = n => String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\n"
+          "const esc = s => String(s); let cambioVivo = false; const eurCent = n => n;\n"
+          "const sdCreditoHTML = () => ''; const VIA_EURO_NOMI = {'Satispay': 'Satispay'};\n"
+          "const viaEuroMonetaCoin = () => null;\n"
+          "const anelloTempoP2P = q => '<svg class=\"p2p-anello\"></svg>';\n"
+          + _fn_js(mini, "function sdPct(x){")
+          + _fn_js(mini, "function sdConti(s, lnSi, oc){")
+          + _riga_js(mini, "const SD_BLOCCATI_SPIEGA")
+          + _fn_js(mini, "function sdNumeroHTML(chiave, n, pre){")
+          + _fn_js(mini, "function sdNumeroAlTempo(da, a, t){")
+          + _fn_js(mini, "function sdEroeHTML(s, lnSi, oc){")
+          + _fn_js(mini, "function sdBloccatiHTML(bloccati){")
+          + _riga_js(mini, "const SD_MOV_VUOTO")
+          + pezzo_js(mini, "const SD_MOV_COSA", ";\n") + ";\n"
+          + _fn_js(mini, "function sdQuandoMov(ts){")
+          + _fn_js(mini, "function sdSoldiMov(m){")
+          + _fn_js(mini, "function sdMovimentoHTML(m){")
+          + "let sdMovAperto = false;\n"
+          + _fn_js(mini, "function sdMovimentiHTML(s){")
+          + _riga_js(mini, "const VIA_EURO_SD_INVIO_S")
+          + _fn_js(mini, "function traQuantoP2P(sec){")
+          + _fn_js(mini, "function viaEuroTempoHTML(p, adesso){")
+          + r"""
+const s = {saldo: 42962, bloccati: 2351, commissione_normale: 1.5, commissione_tua: 0};
+const e1 = sdEroeHTML(s, true, null);
+const e2 = sdEroeHTML({saldo: 50000, bloccati: 0}, true, null);
+const e3 = sdEroeHTML({saldo: 1000, bloccati: 0}, true, {saldo: 9000, vendibili: 6000, bloccati: 500});
+const m1 = sdMovimentoHTML({cosa: 'venduti', stato: 'annullato', rete: 'ln', sats: -1000, euro: 10, fiat: 'EUR', metodo: 'Satispay', quando: 0});
+const m2 = sdMovimentoHTML({cosa: 'versati', stato: 'fatto', rete: 'oc', sats: 20000, quando: 0});
+const m3 = sdMovimentoHTML({cosa: 'ritirati', stato: 'annullato', rete: 'ln', sats: -700, quando: 0});
+const t = viaEuroTempoHTML({salvadanaio: true, pagaEntro: 10000}, 10000 - 1500);
+console.log(JSON.stringify([
+  e1.indexOf('data-v="45313"') > 0, e1.indexOf('42.962 in vendita') > 0, e1.indexOf('🔒 2.351 bloccati') > 0,
+  e1.indexOf('>I tuoi sats<') > 0, e2.indexOf('I tuoi sats in vendita') > 0, e2.indexOf('sd-pillole') < 0,
+  e3.indexOf('data-v="10500"') > 0, e3.indexOf('3.000 da ritirare') > 0, e3.indexOf('7.000 in vendita') > 0,
+  sdBloccatiHTML(0), sdBloccatiHTML(2351).indexOf('2.351<small>') > 0,
+  [sdNumeroAlTempo(100, 200, 0), sdNumeroAlTempo(100, 200, 1), sdNumeroAlTempo(100, 200, 2), sdNumeroAlTempo(200, 100, 0.5) < 150],
+  m1.indexOf('Venduti per 10 €') > 0 && m1.indexOf('Annullato · sats tornati') > 0 && m1.indexOf('−1.000') > 0,
+  m2.indexOf('+20.000') > 0 && m2.indexOf('₿ On-chain') > 0, m3.indexOf('Non partito · sats tornati') > 0,
+  sdMovimentiHTML({}), sdMovimentiHTML({movimenti: []}).indexOf('Qui vedrai') > 0,
+  t.indexOf('data-tot="3600"') > 0 && t.indexOf('25 min') > 0, viaEuroTempoHTML({pagaEntro: 100}, 200)
+]));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("le grafiche del salvadanaio", "node non c'e'")
+    else:
+        prova("voci 11, 6, 34, 14, 13: il totale coi bloccati in pillole (e senza bloccati "
+              "come prima), il lucchetto grande, il numero che rallenta in fondo, le righe "
+              "dei Movimenti, il tempo per pagare",
+              [True, True, True, True, True, True, True, True, True, "", True,
+               [100, 200, 200, True], True, True, True, "", True, True, ""], out)
+    rs = pezzo_js(mini, "function renderSalvadanaio(){", "\n}\n")
+    prova("...il disegno fa scorrere i numeri (due uscite) e mette i Movimenti sotto le tasche",
+          [2, True], [rs.count("sdScorriNumeri(box)"), "+ sdMovimentiHTML(s)" in rs])
+    prova("...la riga piccola «🔒 Bloccati…: N sats» non c'e' piu', le tasche usano il riquadro",
+          [0, 2], [mini.count("'<div class=\"sd-testo\">🔒 Bloccati per acquisti in corso: '"),
+                   mini.count("+ sdBloccatiHTML(bloccati)")])
+    prova("...il passo «Manda…» (euro e crypto) porta il tempo, e l'orologio dell'ordine lo fa battere",
+          [2, True], [mini.count("+ viaEuroTempoHTML(p) + "),
+                      "viaEuroBattitoTempo(box);" in pezzo_js(mini, "function avviaOrologioOrdine(o){", "\n}\n")])
+    # --- voce 23: le conferme al centro ----------------------------------
+    prova("voce 23: versamento, ritiro, «Li ho ricevuti», «Non li vedo», ritiro on-chain e "
+          "firma si dicono al centro con la spunta, non piu' con la riga in basso",
+          [0, 0, 0, 0, 0, True, True],
+          [mini.count("toast('🐷 Versamento arrivato: '"), mini.count("'✅ Ritirati ' + fmt(d.sats)"),
+           mini.count("toast('✅ Fatto');\n      } catch(e) { toast((e && e.message) || 'errore', 6000); }\n      await caricaSalvadanaio();"),
+           mini.count("toast('🛟 Ci pensano i moderatori')"), mini.count("toast('✅ Firmato: i sats sono partiti', 6000)"),
+           mini.count("await sdSpunta(") >= 5, "spuntaAttesaP2P('Ritirati ' + fmt(d.sats) + ' sats'" in mini])
 
 
 def prove_cure_sbaratto_gruppo2():
@@ -246449,10 +246591,11 @@ def prove_incentivi_salvadanaio():
     # --- la pagina: le funzioni pure in node -----------------------------
     js = "\n".join(pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
         "function conArticolo(", "function sdGiornoMese(",
-        "function sdCreditoHTML(", "function riacquistoNotaP2P(", "function sdGuadagnoHTML("))
+        "function sdCreditoHTML(", "function riacquistoNotaP2P(", "function sdNumeroHTML(",
+        "function sdGuadagnoHTML("))
     riga_fmt = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
     js = (riga_fmt + "\nlet sdStato = null;\nlet sdGuadAperto = false;\nconst cambioVivo = 0;\n"
-          "const SD_GUADAGNO_VUOTO = 'vuoto';\n"
+          "const SD_GUADAGNO_VUOTO = 'vuoto';\nconst esc = x => String(x);\n"
           + re.search(r"^const SD_RIACQUISTO_VUOTO = .*$", mini, re.M).group(0) + "\n" + js + """
 const s = {guadagno: {vendite: 2, premio_sats: 2000, risparmio_sats: 1500, riacquisto_sats: 600},
            riacquisto: {attivo: true, credito: 100000, scade: 1796000000, scade_tutto: true, rimborsi: {aaa: 1000}}};
@@ -246477,7 +246620,8 @@ console.log(JSON.stringify(fuori));
               "dettagli nel corpo, il credito no (sta in alto); aperto resta aperto al ridisegno",
               [True, True, True, False, True],
               ['<div class="sd-guad sd-guad-acc">' in out.get("chiuso", ""),
-               "+4\u202f100<small>sats</small>" in out.get("chiuso", "").split("sd-guad-corpo")[0],
+               # (17 dic 2026, voce 34) la cifra nel suo numero che scorre
+               '>+4\u202f100</span><small>sats</small>' in out.get("chiuso", "").split("sd-guad-corpo")[0],
                "Riacquisto a 0% nel P2P" in out.get("chiuso", "").split("sd-guad-corpo")[1],
                "Da ricomprare a 0%" in out.get("chiuso", "").split("sd-guad-corpo")[1],
                '<div class="sd-guad sd-guad-acc open">' in out.get("aperto", "")])
@@ -265434,7 +265578,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -271308,6 +271452,7 @@ def main():
               prove_woo_cassa,
               prove_cure_sbaratto_17dic,
               prove_cure_sbaratto_gruppo2,
+              prove_cure_sbaratto_gruppo3,
               prove_nodo_pubblico,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])

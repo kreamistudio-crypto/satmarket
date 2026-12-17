@@ -6314,6 +6314,9 @@
   .p2p-tempo-card b{font-variant-numeric:tabular-nums}
   .p2p-tempo-card .p2p-anello{width:20px;height:20px}
   .p2p-tempo-card.rosso{background:rgba(220,38,38,.12);color:#b91c1c;box-shadow:inset 3px 0 0 #dc2626}
+  /* ...e nel passo «Manda…» di chi paga con $₿aratto (17 dic 2026, voce 13) */
+  .pe-card .via-euro-tempo{margin:4px 0 12px;font-size:14px}
+  .pe-card .via-euro-tempo .p2p-anello{width:22px;height:22px}
   /* L'OROLOGIO DEL TEMPO PER PAGARE (18 nov 2026, «un orologio con un
      timer che decidi tu»): un anello arancio di casa che dice quanto del
      giorno e' concesso — pieno a 24 ore, uno spicchio a un quarto d'ora —
@@ -14994,6 +14997,47 @@
   .riac-nota{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.4;
     color:#0C4A6E;background:#E0F2FE}
   html[data-tema="scuro"] .riac-nota{color:#E0F2FE;background:rgba(56,189,248,.16)}
+  /* (17 dic 2026, prove dal vivo voci 6, 11, 14, 34) il totale coi bloccati
+     in pillole, il lucchetto in vista, i numeri che scorrono, i Movimenti */
+  .sd-scorre{font-variant-numeric:tabular-nums;transition:color .4s}
+  .sd-scorre.su{color:#4ADE80}
+  .sd-scorre.giu{color:#FFB547}
+  .sd-pillole{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 0}
+  .sd-pil{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 5px;border-radius:999px;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;line-height:1.1;color:#fff;background:rgba(255,255,255,.1)}
+  .sd-pil.vende i{width:8px;height:8px;border-radius:50%;background:#22C55E;box-shadow:0 0 8px rgba(34,197,94,.9)}
+  .sd-pil.bloc{background:rgba(255,181,71,.16);color:#FFD08A;box-shadow:inset 0 0 0 1px rgba(255,181,71,.45),0 0 14px rgba(255,181,71,.25)}
+  .sd-pil.fuori{color:rgba(255,255,255,.75)}
+  .sd-pil-nota{font-size:11.5px;font-weight:700;line-height:1.35;color:rgba(255,255,255,.55);margin:8px 10px 0}
+  .sd-bloccati{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:10px 12px;border-radius:14px;
+    background:linear-gradient(90deg,rgba(255,181,71,.2),rgba(255,181,71,.06));box-shadow:inset 0 0 0 1px rgba(255,181,71,.4)}
+  .sd-lucchetto{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-size:19px;
+    background:rgba(255,181,71,.22);animation:sd-respira 2.4s ease-in-out infinite}
+  @keyframes sd-respira{0%,100%{box-shadow:0 0 0 0 rgba(255,181,71,.45)}50%{box-shadow:0 0 0 7px rgba(255,181,71,0)}}
+  @media (prefers-reduced-motion: reduce){.sd-lucchetto{animation:none}}
+  .sd-bloccati .tx{display:flex;flex-direction:column;min-width:0}
+  .sd-bloccati .tx i{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#FFD08A}
+  .sd-bloccati .tx b{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;line-height:1.1;color:#fff}
+  .sd-bloccati .tx b small{font-size:13px;color:#FFB547;margin-left:4px}
+  .sd-movs{background:linear-gradient(135deg,#1E1B24 0%,#1D1A15 70%)}
+  .sd-movs .sd-guad-v{display:flex;align-items:center;gap:8px}
+  .sd-mov-frec{float:none;margin:0}
+  .sd-movs.open .sd-mov-frec{transform:rotate(180deg)}
+  .sd-movs .sd-guad-corpo{padding-top:8px}
+  .sd-mov{display:flex;align-items:center;gap:10px;padding:10px 0}
+  .sd-mov + .sd-mov{border-top:1px solid rgba(255,255,255,.08)}
+  .sd-mov-ic{flex:none;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;font-weight:900;font-size:15px}
+  .sd-mov-ic.entra{background:rgba(34,197,94,.16);color:#4ADE80}
+  .sd-mov-ic.esce{background:rgba(247,147,26,.18);color:#FFB547}
+  .sd-mov-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .sd-mov-tx b{font-size:14px;font-weight:800;line-height:1.25}
+  .sd-mov-tx small{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.55)}
+  .sd-mov-st{align-self:flex-start;margin-top:2px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800}
+  .sd-mov-st.corsa{background:rgba(255,181,71,.18);color:#FFD08A}
+  .sd-mov-st.ok{background:rgba(34,197,94,.16);color:#4ADE80}
+  .sd-mov-st.via{background:rgba(255,255,255,.1);color:rgba(255,255,255,.7)}
+  .sd-mov-n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .sd-mov.annullato .sd-mov-n{text-decoration:line-through;color:rgba(255,255,255,.45)}
   .sd-tasca{border-radius:18px;padding:14px;margin:12px 0 0;background:linear-gradient(135deg,#2E2614 0%,#1D1A15 70%)}
   .sd-tasca.oc{background:linear-gradient(135deg,#33210F 0%,#1D1A15 70%)}
   .sd-cima{display:flex;align-items:center;gap:10px}
@@ -19958,14 +20002,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'c5d9bde471';
+const LINGUA_VER = '9695d22aa9';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f2a5fb4f93';
+const LINGUA_VER_ES = 'f1f4c51b6b';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -51490,6 +51534,8 @@ function avviaOrologioOrdine(o){
       /* (17 dic 2026, voce 31) lo scambio e' su un altro dispositivo e non
          e' ancora arrivato: si richiede, con la sua pausa */
       if (!v && ormaBox === 'altrove' && o.viaEuroLibro) { viaEuroDaAltrove(o); return; }
+      /* il tempo per pagare che scorre (17 dic 2026, voce 13) */
+      if (v && v.orma === ormaBox && typeof viaEuroBattitoTempo === 'function') viaEuroBattitoTempo(box);
       if (!v || v.orma !== ormaBox) {
         /* lo scambio e' appena caduto: il riquadro dice «Annulla l'ordine
            qui sotto», e il tasto (che a scambio vivo non c'era) arriva qui */
@@ -108633,6 +108679,41 @@ function viaEuroPaginaOrdine(o, p){
      : viaEuroDi(p, 'Tocca a te: manda gli euro')};
   return {steps, progress, testa};
 }
+/* IL TEMPO CHE SCORRE (17 dic 2026, prove dal vivo voce 13, Andrea: «un
+   TIMER che scorre come nel P2P, così è chiaro entro quando pagare»): nel
+   riquadro del passo «Manda…», la riga del P2P con l'anellino che si
+   svuota, rossa negli ultimi dieci minuti. La fa battere l'orologio della
+   pagina dell'ordine (`viaEuroBattitoTempo`); allo zero se ne va. Il tempo
+   intero: un'ora dal salvadanaio (SALVADANAIO_INVIO_S del server), quello
+   scelto da chi vende nel libro. PURA. */
+const VIA_EURO_SD_INVIO_S = 3600;
+function viaEuroTempoHTML(p, adesso){
+  if (!p || typeof anelloTempoP2P !== 'function' || typeof traQuantoP2P !== 'function') return '';
+  const entro = Number(p.pagaEntro) > 0 ? Number(p.pagaEntro)
+    : typeof pagaEntroP2P === 'function' ? pagaEntroP2P(p) : 0;
+  const ora = adesso || Math.floor(Date.now() / 1000);
+  const resta = entro - ora;
+  if (!(entro > 0) || resta <= 0) return '';
+  const min = (p.salvadanaio || p.so) ? VIA_EURO_SD_INVIO_S / 60
+    : typeof minutiPagareScambioP2P === 'function' ? Number(minutiPagareScambioP2P(p)) || 0 : 0;
+  const tot = Math.max(resta, min * 60);
+  return '<div class="p2p-tempo-card via-euro-tempo' + (resta <= 600 ? ' rosso' : '') + '" data-entro="' + entro
+    + '" data-tot="' + tot + '">' + anelloTempoP2P(resta / tot) + '<span>⏱ Hai ancora <b>'
+    + esc(traQuantoP2P(resta)) + '</b> per pagare</span></div>';
+}
+function viaEuroBattitoTempo(box){
+  if (!box || !box.querySelectorAll) return;
+  const ora = Date.now() / 1000;
+  box.querySelectorAll('.via-euro-tempo[data-entro]').forEach(r => {
+    const resta = (Number(r.dataset.entro) || 0) - ora;
+    if (resta <= 0) { r.remove(); return; }
+    const b = r.querySelector('b'), q = traQuantoP2P(resta);
+    if (b && b.textContent !== q) b.textContent = q;
+    r.classList.toggle('rosso', resta <= 600);
+    const tot = Number(r.dataset.tot) || 0;
+    if (tot && typeof quotaAnelloP2P === 'function') quotaAnelloP2P(r.querySelector('.p2p-anello'), resta / tot);
+  });
+}
 /* I PASSI DELLO SCAMBIO DENTRO LA PAGINA DELL'ORDINE (25 nov 2026, Andrea:
    «dovrebbe mostrarmi l'attesa della controparte che blocca i satoshi e
    poi dove dover pagare in euro e il bottone»): le stesse scritte del
@@ -108660,10 +108741,10 @@ function viaEuroPassoOrdine(p){
     return {orma: orma + ':' + p.parti.map(q => q.stato).join(','), html: viaEuroPassoDiviso(p)};
   if (passo === 'paga' && (typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(p)) : viaEuroFiat(p) === 'USDT'))
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroUsdtTitolo(p)) + '</h3>'
-      + viaEuroUsdtPaga(p) + '</div>'};
+      + viaEuroTempoHTML(p) + viaEuroUsdtPaga(p) + '</div>'};
   if (passo === 'paga')
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroDi(p, 'Manda ' + cifraEuroDetta(p.euro) + ' € a questi dati')) + '</h3>'
-      + viaEuroDatiOrdine(p, true)
+      + viaEuroTempoHTML(p) + viaEuroDatiOrdine(p, true)
       + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
       /* (4 dic 2026) on-chain il gesto e' quello dello scambio on-chain */
       + '<button type="button" class="btn primary" onclick="' + (p.so
@@ -109708,7 +109789,9 @@ function renderSalvadanaio(){
   /* «Quanto hai guadagnato» subito sotto i sats pronti (Andrea, 9 dic
      19:21, sulla card: «lo metti sopra», dopo averlo visto anche in basso) */
   /* la pausa del paracadute subito sotto i sats in vendita (10 dic 2026) */
-  const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
+  /* i Movimenti in un cassetto chiuso sotto le tasche (17 dic 2026, voce 14) */
+  const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s)
+    + sdMovimentiHTML(s);
   /* NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li
      mette lì vuol dire che dà la disponibilità a prenderli
      immediatamente»): chi ha un metodo coi dati vende, per smettere ritira
@@ -109728,6 +109811,7 @@ function renderSalvadanaio(){
       + (lnSi ? '<div class="sd-nota">' + esc(riga) + '</div>' : '') + salva + '</div>');
     sdQrVersa();
     sdOcQr();
+    sdScorriNumeri(box);
     return;
   }
   /* IL PREMIO A FASCE (7 dic 2026 sera): le frasi approvate del P2P a
@@ -109756,6 +109840,7 @@ function renderSalvadanaio(){
   box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + salva + '</div>');
   sdQrVersa();
   sdOcQr();
+  sdScorriNumeri(box);
 }
 /* LA PORTA IN CIMA AL PROFILO (7 dic 2026 sera, Andrea: «questo tasto
    devono schiacciarlo tutti»). Dall'8 dic 2026 la porta e' il gruppo
@@ -109790,6 +109875,58 @@ function sdPctArt(x){
   const t = sdPct(x);
   return (/^(1|8|11|18|8\d)(,|%)/.test(t) ? 'l\'' : /^0/.test(t) ? 'lo ' : 'il ') + t;
 }
+/* PURA: i conti del riquadro in alto (17 dic 2026, voce 11). `liberi` i
+   sats che si vendono davvero (on-chain mai oltre il tetto: un versamento
+   grosso resta suo, ma l'eccedenza si ritira e basta, `fuori`), `bloccati`
+   quelli fermi per acquisti in corso nelle due tasche, `tutti` la somma */
+function sdConti(s, lnSi, oc){
+  const ocSaldo = oc ? Number(oc.saldo) || 0 : 0;
+  const ocVende = oc ? (typeof oc.vendibili === 'number' ? Math.min(ocSaldo, oc.vendibili) : ocSaldo) : 0;
+  const liberi = (lnSi ? Number(s.saldo) || 0 : 0) + ocVende;
+  const bloccati = (lnSi ? Number(s.bloccati) || 0 : 0) + (oc ? Number(oc.bloccati) || 0 : 0);
+  const fuori = Math.max(0, ocSaldo - ocVende);
+  return {liberi, bloccati, fuori, tutti: liberi + bloccati + fuori};
+}
+const SD_BLOCCATI_SPIEGA = 'I bloccati aspettano gli euro di chi compra: poi passano a lui, o tornano in vendita.';
+/* I NUMERI CHE SCORRONO (17 dic 2026, prove dal vivo voce 34, Andrea:
+   «come Ledger»): un numero del salvadanaio porta la sua chiave e il suo
+   valore; dopo il disegno, se dall'ultima volta e' cambiato, scorre dal
+   vecchio al nuovo in un secondo (verde se sale, arancio se scende). La
+   prima volta si mostra fermo, e chi ha chiesto meno movimento lo vede
+   fermo sempre. PURA la parte HTML. */
+function sdNumeroHTML(chiave, n, pre){
+  const v = Math.round(Number(n) || 0), p = pre ? String(pre) : '';
+  return '<span class="sd-scorre" data-sd-n="' + esc(chiave) + '" data-v="' + v + '"'
+    + (p ? ' data-pre="' + esc(p) + '"' : '') + '>' + esc(p) + fmt(v) + '</span>';
+}
+const sdNumeriVisti = {};
+const SD_SCORRE_MS = 1000;
+/* PURA: il numero a meta' strada, `t` da 0 a 1, col rallentare in fondo */
+function sdNumeroAlTempo(da, a, t){
+  const x = Math.max(0, Math.min(1, Number(t) || 0));
+  return Math.round(da + (a - da) * (1 - Math.pow(1 - x, 3)));
+}
+function sdScorriNumeri(radice){
+  if (!radice || !radice.querySelectorAll) return;
+  const fermo = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  radice.querySelectorAll('[data-sd-n]').forEach(n => {
+    const k = n.dataset.sdN, a = Number(n.dataset.v) || 0, da = sdNumeriVisti[k];
+    sdNumeriVisti[k] = a;
+    if (da === undefined || da === a || fermo || typeof requestAnimationFrame !== 'function') return;
+    const pre = n.dataset.pre || '';
+    n.textContent = pre + fmt(da);
+    n.classList.add(a > da ? 'su' : 'giu');
+    const t0 = Date.now();
+    const passo = () => {
+      if (!n.isConnected) return;
+      const t = (Date.now() - t0) / SD_SCORRE_MS;
+      n.textContent = pre + fmt(sdNumeroAlTempo(da, a, t));
+      if (t < 1) requestAnimationFrame(passo);
+      else setTimeout(() => n.classList.remove('su', 'giu'), 400);
+    };
+    requestAnimationFrame(passo);
+  });
+}
 /* PURA: IL RIQUADRO IN ALTO: i sats liberi delle due tasche, quanto fanno
    in euro (solo col cambio vero), e lo SCONTO DETTO IN CHIARO (Andrea, 7
    dic 2026 sera: «al posto dell'1,5% lui paga lo 0, deve essere
@@ -109798,19 +109935,31 @@ function sdPctArt(x){
 function sdEroeHTML(s, lnSi, oc){
   /* on-chain i sats che si vendono davvero: mai oltre il tetto (un
      versamento grosso resta suo, ma l'eccedenza si ritira e basta) */
-  const ocVende = oc ? (typeof oc.vendibili === 'number' ? oc.vendibili : Number(oc.saldo) || 0) : 0;
-  const liberi = (lnSi ? Number(s.saldo) || 0 : 0) + ocVende;
   const normale = s.commissione_normale, tua = s.commissione_tua;
   /* (9 dic 2026, Andrea: «mi piaceva più prima con l'1,5 barrato e la
      freccia 0 commissione»): il barrato resta. `normale` e' quel che
      pagherebbe LUI nel P2P: il pioniere vede l'1% barrato, gli altri
      l'1,5% (il server lo sa con lo stesso giudice del P2P) */
   const sconto = !s.solo_ritiro && typeof normale === 'number' && typeof tua === 'number' && tua < normale;
+  /* IL TOTALE IN ALTO (17 dic 2026, prove dal vivo voce 11, Andrea: in
+     alto sempre tutti i sats, i bloccati sotto): `sdConti` somma le due
+     tasche; con dei sats bloccati (o da ritirare oltre il tetto) sotto il
+     numero grande le pillole dicono quanti sono in vendita e quanti fermi
+     (voce 6: il lucchetto non e' piu' una riga piccola in fondo) */
+  const c = sdConti(s, lnSi, oc);
+  const pausa = s.paracadute && s.paracadute.attivo && s.paracadute.fermo;
+  const pillole = (c.bloccati > 0 || c.fuori > 0)
+    ? '<div class="sd-pillole"><span class="sd-pil vende"><i></i>' + fmt(c.liberi) + ' in vendita</span>'
+      + (c.bloccati > 0 ? '<span class="sd-pil bloc">🔒 ' + fmt(c.bloccati) + ' bloccati</span>' : '')
+      + (c.fuori > 0 ? '<span class="sd-pil fuori">' + fmt(c.fuori) + ' da ritirare</span>' : '') + '</div>'
+      + (c.bloccati > 0 ? '<div class="sd-pil-nota">' + SD_BLOCCATI_SPIEGA + '</div>' : '')
+    : '';
   return '<div class="sd-eroe"><span class="sd-stella" style="left:9%;top:16px"></span>'
     + '<span class="sd-stella" style="right:12%;top:40px;width:8px;height:8px;opacity:.55"></span>'
-    + '<div class="sd-k">' + (s.paracadute && s.paracadute.attivo && s.paracadute.fermo ? 'I tuoi sats · in pausa' : 'I tuoi sats in vendita') + '</div>'
-    + '<div class="sd-n">' + fmt(liberi) + '<small>sats</small></div>'
-    + (cambioVivo && liberi > 0 ? '<div class="sd-e">circa ' + eurCent(liberi) + ' €</div>' : '')
+    + '<div class="sd-k">' + (pausa ? 'I tuoi sats · in pausa' : pillole ? 'I tuoi sats' : 'I tuoi sats in vendita') + '</div>'
+    + '<div class="sd-n">' + sdNumeroHTML('eroe', c.tutti) + '<small>sats</small></div>'
+    + (cambioVivo && c.tutti > 0 ? '<div class="sd-e">circa ' + eurCent(c.tutti) + ' €</div>' : '')
+    + pillole
     /* SCENOGRAFICA (Andrea, 9 dic 19:31: la frase e il credito insieme
        «troppo confusionario [...] più scenografica o più semplice»): il
        confronto lo dicono le due etichette sopra le pillole, senza frase */
@@ -109852,7 +110001,7 @@ function sdGuadagnoHTML(s){
   return '<div class="sd-guad sd-guad-acc' + (sdGuadAperto ? ' open' : '') + '">'
     + '<button type="button" class="sd-guad-testa" onclick="sdGuadTocca(this)" aria-expanded="'
       + (sdGuadAperto ? 'true' : 'false') + '">' + cima
-    + '<div class="sd-guad-n">+' + fmt(tot) + '<small>sats</small><span class="sd-guad-frec" aria-hidden="true">▾</span></div>'
+    + '<div class="sd-guad-n">' + sdNumeroHTML('guadagno', tot, '+') + '<small>sats</small><span class="sd-guad-frec" aria-hidden="true">▾</span></div>'
     + (cambioVivo && tot > 0 ? '<div class="sd-e" style="margin:2px 0 0">circa ' + eurCent(tot) + ' € di oggi</div>' : '')
     + '</button><div class="sd-guad-corpo">'
     + '<div class="sd-guad-barra">' + (premio > 0 ? '<i class="p" style="flex:' + fetta(premio) + '"></i>' : '')
@@ -109868,6 +110017,64 @@ function sdGuadagnoHTML(s){
       + fmt(riac) + ' sats</b></div>' : '') + '</div></div>';
 }
 let sdGuadAperto = false;
+/* ---------- I MOVIMENTI (17 dic 2026, prove dal vivo voce 14) ----------
+   Andrea: «una riga per movimento (versati, venduti a chi/come/stato,
+   annullati e sats tornati, ritirati) con sats e data». Il cassetto
+   chiuso come «Quanto hai guadagnato», gli ultimi 30 dal server
+   (`salvadanaio_movimenti_di`): chi ha comprato e che cosa non si dicono,
+   bastano il metodo, la cifra e com'e' andata. */
+let sdMovAperto = false;
+const SD_MOV_COSA = {versati: 'Versati', venduti: 'Venduti', ritirati: 'Ritirati',
+  rimborso: 'Commissione P2P restituita', incasso_negozio: 'Incassati dal negozio',
+  resto_rete: 'Avanzo della rete', altro: 'Movimento'};
+const SD_MOV_VUOTO = 'Qui vedrai ogni versamento, vendita e ritiro.';
+/* PURA: «17 dic, 16:34» */
+function sdQuandoMov(ts){
+  const n = Number(ts) || 0;
+  return n > 0 ? new Date(n * 1000).toLocaleString('it-IT', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+}
+/* PURA: la cifra di una vendita nella sua moneta («2 €», «3 USDT», «0,01 ETH») */
+function sdSoldiMov(m){
+  const fiat = String(m.fiat || 'EUR').toUpperCase();
+  const vc = typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(fiat) : null;
+  if (vc && typeof fmtQuantoCoinP2P === 'function') return fmtQuantoCoinP2P(Number(m.quanto || m.euro) || 0, vc.cod) + ' ' + vc.segno;
+  const e = String(m.euro === undefined ? '' : m.euro).replace('.', ',');
+  return e + (fiat === 'USDT' ? ' USDT' : fiat === 'CHF' ? ' CHF' : ' €');
+}
+/* PURA: una riga del cassetto */
+function sdMovimentoHTML(m){
+  const venduti = m.cosa === 'venduti', ritirati = m.cosa === 'ritirati';
+  const esce = venduti || ritirati;
+  const n = Math.abs(Math.round(Number(m.sats) || 0));
+  const metodo = venduti && m.metodo ? (VIA_EURO_NOMI[m.metodo] || m.metodo) : '';
+  const titolo = venduti && m.euro !== undefined ? 'Venduti per ' + sdSoldiMov(m)
+    : (SD_MOV_COSA[m.cosa] || SD_MOV_COSA.altro);
+  const sotto = [m.rete === 'oc' ? '₿ On-chain' : '⚡ Lightning', metodo, sdQuandoMov(m.quando)].filter(Boolean).join(' · ');
+  const stato = m.stato === 'in_corso' ? '<span class="sd-mov-st corsa">In corso</span>'
+    : m.stato === 'annullato' ? '<span class="sd-mov-st via">' + (ritirati ? 'Non partito · sats tornati' : 'Annullato · sats tornati') + '</span>'
+    : venduti ? '<span class="sd-mov-st ok">Pagato</span>' : '';
+  return '<div class="sd-mov' + (m.stato === 'annullato' ? ' annullato' : '') + '"><span class="sd-mov-ic ' + (esce ? 'esce' : 'entra') + '">'
+    + (esce ? '↑' : '↓') + '</span><span class="sd-mov-tx"><b>' + esc(titolo) + '</b><small>' + esc(sotto) + '</small>' + stato + '</span>'
+    + '<span class="sd-mov-n">' + (esce ? '−' : '+') + fmt(n) + '</span></div>';
+}
+function sdMovimentiHTML(s){
+  const lista = (s && Array.isArray(s.movimenti)) ? s.movimenti : null;
+  if (!lista) return '';
+  return '<div class="sd-guad sd-guad-acc sd-movs' + (sdMovAperto ? ' open' : '') + '">'
+    + '<button type="button" class="sd-guad-testa" onclick="sdMovTocca(this)" aria-expanded="' + (sdMovAperto ? 'true' : 'false') + '">'
+    + '<div class="sd-guad-cima"><span class="sd-guad-t">Movimenti</span><span class="sd-guad-v">'
+    + (lista.length ? lista.length + (lista.length === 1 ? ' movimento' : ' movimenti') : '')
+    + '<span class="sd-guad-frec sd-mov-frec" aria-hidden="true">▾</span></span></div></button>'
+    + '<div class="sd-guad-corpo">' + (lista.length ? lista.map(sdMovimentoHTML).join('')
+      : '<div class="sd-testo">' + SD_MOV_VUOTO + '</div>') + '</div></div>';
+}
+function sdMovTocca(btn){
+  haptic();
+  sdMovAperto = !sdMovAperto;
+  const box = btn && btn.closest('.sd-movs');
+  if (box) box.classList.toggle('open', sdMovAperto);
+  if (btn) btn.setAttribute('aria-expanded', sdMovAperto ? 'true' : 'false');
+}
 function sdGuadTocca(btn){
   haptic();
   sdGuadAperto = !sdGuadAperto;
@@ -109956,7 +110163,7 @@ const SD_GUADAGNO_VUOTO = 'Qui vedrai quanto guadagni coi premi e quanto risparm
 function sdTascaCima(moneta, nome, liberi, pieni, tetto, tettoDetto){
   const pct = tetto > 0 ? Math.max(0, Math.min(100, Math.round(pieni / tetto * 100))) : 0;
   return '<div class="sd-cima">' + moneta + '<div class="sd-nome">' + nome + '</div>'
-    + '<div class="sd-quanti"><b>' + fmt(liberi) + '</b><span>sats liberi</span></div></div>'
+    + '<div class="sd-quanti"><b>' + sdNumeroHTML('tasca-' + nome, liberi) + '</b><span>sats liberi</span></div></div>'
     + (tetto > 0 ? '<div class="sd-barra"><i style="width:' + pct + '%"></i></div>'
         + '<div class="sd-tetto"><span>Puoi tenerne fino a ' + fmt(tetto) + '</span><span>' + pct + '%</span></div>'
       : (tettoDetto ? '<div class="sd-tetto" style="margin-top:8px"><span>Puoi tenerne fino a ' + esc(tettoDetto) + '</span></div>' : ''));
@@ -109994,6 +110201,16 @@ function sdAttesaHTML(a, oc){
       + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + coda + '">Li ho ricevuti</button>'
       + (disputa ? '' : '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + coda + '">Non li vedo</button>') + '</div></div>';
 }
+/* PURA: IL LUCCHETTO IN VISTA (17 dic 2026, prove dal vivo voce 6,
+   Andrea: «piccola e nascosta, renderla più scenografica»): la riga dei
+   sats bloccati diventa un riquadro col lucchetto che respira, la cifra
+   grande e cosa succede dopo */
+function sdBloccatiHTML(bloccati){
+  const n = Number(bloccati) || 0;
+  if (!(n > 0)) return '';
+  return '<div class="sd-bloccati"><span class="sd-lucchetto" aria-hidden="true">🔒</span><span class="tx">'
+    + '<i>Bloccati per acquisti in corso</i><b>' + fmt(n) + '<small>sats</small></b></span></div>';
+}
 /* PURA: gli acquisti che chi vende vede nel riquadro: mandati, o fermi
    dai moderatori dopo il suo «Non li vedo» (17 dic 2026, voce 16) */
 function sdAtteseDaMostrare(lista){
@@ -110028,7 +110245,7 @@ function sdLnHTML(s){
         + '<div class="via-euro-metodi"><button type="button" class="btn ghost" onclick="sdRitira(this, true)">Ritira sul mio indirizzo</button></div>' : '');
   }
   return '<div class="sd-tasca ln">' + cima + attese
-    + (bloccati > 0 ? '<div class="sd-testo">🔒 Bloccati per acquisti in corso: ' + fmt(bloccati) + ' sats</div>' : '')
+    + sdBloccatiHTML(bloccati)
     + tasti + passo + '</div>';
 }
 /* IL SUGGERIMENTO NEL P2P (7 dic 2026 sera, Andrea: «quando uno vuole
@@ -110574,6 +110791,16 @@ function sdSottoLeDita(){
   const b = el('salvadanaioBlocco'), a = document.activeElement;
   return !!(b && a && b.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
 }
+/* LE CONFERME AL CENTRO (17 dic 2026, prove dal vivo voce 23, Andrea:
+   come «Salvato»): quel che e' riuscito nel salvadanaio si dice col velo
+   scuro e la spunta in mezzo allo schermo, non con la riga in basso che
+   passa e non si legge. Gli errori restano righe in basso. */
+const SD_SPUNTA_MS = 1600;
+async function sdSpunta(testo, ms){
+  const chiudi = attesaP2P(testo);
+  try { await spuntaAttesaP2P(testo, ms === undefined ? SD_SPUNTA_MS : ms); }
+  finally { chiudi(); }
+}
 async function sdRileggiSeServe(){
   if (DEMO || VETRINA || !sdStato || !sdPaginaVista() || sdSottoLeDita()) return;
   try {
@@ -110601,7 +110828,7 @@ function sdArmaBattito(){
       if (d.stato === 'accreditato' && sdVersamento === v) {
         sdFermaBattito();
         sdVersamento = null; sdPasso = '';
-        toast('🐷 Versamento arrivato: ' + fmt(v.sats) + ' sats', 5000);
+        await sdSpunta('Versati ' + fmt(v.sats) + ' sats');
         caricaSalvadanaio();
       }
     } catch(e) {}
@@ -110636,15 +110863,19 @@ async function sdRitira(btn, indirizzo){
     corpo = {invoice: inv};
   }
   const rip = bottoneInAttesa(btn, 'Ritiro…');
+  let d = null;
   try {
-    const d = await sdChiama('ritira', corpo);
+    d = await sdChiama('ritira', corpo);
     sdPasso = '';
-    await caricaSalvadanaio();
-    toast(d.stato === 'uscito' ? '✅ Ritirati ' + fmt(d.sats) + ' sats'
-      : d.stato === 'fallito' ? 'Il ritiro non è partito: i sats sono di nuovo nel salvadanaio'
-      : 'Il ritiro è in viaggio: lo controlliamo noi e ti avvisiamo', 7000);
+    /* la spunta sotto lo stesso velo, poi il numero che scende (voce 23) */
+    if (d.stato === 'uscito') await spuntaAttesaP2P('Ritirati ' + fmt(d.sats) + ' sats', SD_SPUNTA_MS);
   } catch(e) { toast((e && e.message) || 'errore', 7000); }
   finally { rip(); }
+  if (!d) return;
+  await caricaSalvadanaio();
+  if (d.stato !== 'uscito')
+    toast(d.stato === 'fallito' ? 'Il ritiro non è partito: i sats sono di nuovo nel salvadanaio'
+      : 'Il ritiro è in viaggio: lo controlliamo noi e ti avvisiamo', 7000);
 }
 async function sdRicevuto(id, btn, oc, cassa){
   haptic();
@@ -110662,7 +110893,7 @@ async function sdRicevuto(id, btn, oc, cassa){
         /* (10 dic 2026, 2 di 3) on-chain il tocco E' la firma: il server
            prepara il pagamento, questo telefono lo firma */
         if (oc && d && d.firma) await sdOcFirma(d.firma, null);
-        toast('✅ Fatto');
+        await sdSpunta('Fatto');
       } catch(e) { toast((e && e.message) || 'errore', 6000); }
       await caricaSalvadanaio();
     }
@@ -110675,7 +110906,7 @@ async function sdNonArrivati(id, btn, oc, cassa){
     corpo: 'Lo diciamo ai moderatori, che sentono te e chi ha comprato. I tuoi sats restano fermi finché non decidono.',
     etichetta: 'Sì, avvisa i moderatori',
     poi: async () => {
-      try { await sdChiama((oc ? 'onchain/' : cassa ? 'cassa/' : '') + 'non-arrivati/' + Number(id)); toast('🛟 Ci pensano i moderatori'); }
+      try { await sdChiama((oc ? 'onchain/' : cassa ? 'cassa/' : '') + 'non-arrivati/' + Number(id)); await sdSpunta('Ci pensano i moderatori'); }
       catch(e) { toast((e && e.message) || 'errore', 6000); }
       await caricaSalvadanaio();
     }
@@ -111283,7 +111514,7 @@ function sdOcHTML(s){
     ? 'Vende al premio del tuo ordine Vendi BTC on-chain.'
     : 'Pubblica un ordine Vendi BTC on-chain: il salvadanaio on-chain vende al suo premio.') + '</div>';
   return '<div class="sd-tasca oc">' + cima + firme + attese
-    + (bloccati > 0 ? '<div class="sd-testo">🔒 Bloccati per acquisti in corso: ' + fmt(bloccati) + ' sats</div>' : '')
+    + sdBloccatiHTML(bloccati)
     + (arrivo > 0 ? '<div class="sd-testo">⏳ In arrivo, aspettano una conferma: ' + fmt(arrivo) + ' sats</div>' : '')
     + tasti + passo + ritiri + riga + '</div>';
 }
@@ -111337,8 +111568,9 @@ async function sdOcRitira(btn, tutto){
       return;
     }
     rip();
+    await sdSpunta('Ritiro partito: ' + fmt(d.sats) + ' sats');
     await caricaSalvadanaio();
-    toast('✅ Ritiro partito: ' + fmt(d.sats) + ' sats (rete ' + fmt(d.rete) + ' sats). Arriva dopo una conferma.', 8000);
+    toast('La rete costa ' + fmt(d.rete) + ' sats. Arriva dopo una conferma.', 6000);
   } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
 }
 /* ============ LA FIRMA DEL SALVADANAIO ON-CHAIN (10 dic 2026, cantiere
@@ -111482,7 +111714,8 @@ async function sdOcFirmaDiNuovo(id, btn){
     const f = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(f.detail || 'Non ci sono riuscito, riprova');
     await sdOcFirma(f, null);
-    toast('✅ Firmato: i sats sono partiti', 6000);
+    rip();
+    await sdSpunta('Firmato: i sats sono partiti');
   } catch(e) { toast((e && e.message) || 'errore', 7000); }
   rip();
   await caricaSalvadanaio();

@@ -25317,6 +25317,119 @@ def _salvadanaio_movimento(con, tg_id, sats: int, tipo: str, rif: str) -> bool:
         return False
 
 
+# I MOVIMENTI DEL SALVADANAIO (17 dic 2026, prove dal vivo voce 14, ok di
+# Andrea): il cassetto chiuso sotto le tasche, una riga per movimento coi
+# sats e la data. Si leggono i due registri (Lightning e on-chain) e per
+# ogni vendita lo stato del suo impegno: la riga «sblocco» non si mostra
+# (la vendita annullata lo dice da sola), il «ritiro_reso» nemmeno (il
+# ritiro non partito lo dice lui). MAI chi ha comprato ne' che cosa: a chi
+# vende i sats bastano il metodo, la cifra e com'e' andata.
+SALVADANAIO_MOVIMENTI_N = 30
+
+
+def salvadanaio_vendita_com_e(stato: str) -> str:
+    """PURA: lo stato di un impegno detto in tre parole per i Movimenti."""
+    if stato in ("attesa", "inviato", "disputa"):
+        return "in_corso"
+    if stato in ("confermato", "pagato"):
+        return "fatto"
+    return "annullato"      # liberato, annullato
+
+
+def salvadanaio_ritiro_com_e(stato: str, oc: bool = False) -> str:
+    """PURA: lo stato di un ritiro (Lightning `salvadanaio_ritiri`, on-chain
+    `salvadanaio_oc_uscite`) detto in tre parole."""
+    if oc:
+        return ("fatto" if stato == "confermata"
+                else "annullato" if stato == "sciolta" else "in_corso")
+    return ("fatto" if stato == "uscito"
+            else "annullato" if stato == "fallito" else "in_corso")
+
+
+def _salvadanaio_movimento_detto(con, r, oc: bool):
+    """Una riga del registro come la vede il cassetto, o None se non si
+    mostra. Legge l'impegno o il ritiro che la riga nomina."""
+    tipo, rif, sats = r["tipo"], str(r["rif"] or ""), int(r["sats"])
+    m = {"id": int(r["id"]), "quando": int(r["creato"] or 0), "sats": sats,
+         "rete": "oc" if oc else "ln", "cosa": "altro", "stato": "fatto"}
+    if tipo in ("sblocco", "ritiro_reso"):
+        return None
+    if tipo == "versamento":
+        m["cosa"] = "versati"
+    elif tipo == "riacquisto":
+        m["cosa"] = "rimborso"
+    elif tipo == "cassa_woo":
+        m["cosa"] = "incasso_negozio"
+    elif tipo == "rete_avanzo":
+        m["cosa"] = "resto_rete"
+    elif tipo == "blocco":
+        m["cosa"] = "venduti"
+        imp = None
+        try:
+            if rif.startswith("b:w"):
+                w = con.execute("SELECT stato, euro FROM woo_pagamenti WHERE id=?",
+                                (int(rif[3:]),)).fetchone()
+                if w:
+                    viva = w["stato"] in globals().get(
+                        "WOO_CASSA_VIVI", ("attesa", "inviato", "disputa"))
+                    m.update(stato="in_corso" if viva else "annullato"
+                             if w["stato"] == "annullato" else "fatto",
+                             euro=int(w["euro"] or 0), fiat="EUR", negozio=True)
+                return m
+            pezzi = rif.split(":")
+            ordine, parte = int(pezzi[1]), int(pezzi[2]) if len(pezzi) > 2 else 1
+            tab, col = (("salvadanaio_oc_impegni", "oc_ordine") if oc
+                        else ("salvadanaio_impegni", "ordine_id"))
+            for i in con.execute(f"SELECT * FROM {tab} WHERE {col}=? ORDER BY id",
+                                 (ordine,)):
+                if int(_campo_riga(i, "parte", 1) or 1) == parte:
+                    imp = i
+                    break
+        except (sqlite3.OperationalError, ValueError, IndexError):
+            imp = None
+        if imp is not None:
+            m.update(stato=salvadanaio_vendita_com_e(imp["stato"]),
+                     euro=int(imp["euro"] or 0), fiat=imp["fiat"] or "EUR",
+                     metodo=imp["metodo"] or "",
+                     quanto=str(_campo_riga(imp, "quanto", "") or ""))
+    elif tipo == "ritiro":
+        m["cosa"] = "ritirati"
+        try:
+            if oc and rif.startswith("or:"):
+                u = con.execute("SELECT stato FROM salvadanaio_oc_uscite WHERE id=?",
+                                (int(rif[3:]),)).fetchone()
+                if u:
+                    m["stato"] = salvadanaio_ritiro_com_e(u["stato"], True)
+            elif not oc and rif.startswith("r:"):
+                u = con.execute("SELECT stato FROM salvadanaio_ritiri WHERE id=?",
+                                (int(rif[2:]),)).fetchone()
+                if u:
+                    m["stato"] = salvadanaio_ritiro_com_e(u["stato"])
+        except (sqlite3.OperationalError, ValueError):
+            pass
+    return m
+
+
+def salvadanaio_movimenti_di(con, uid: int, n: int = 0) -> list:
+    """Gli ultimi movimenti delle due tasche, dal piu' recente."""
+    n = int(n or SALVADANAIO_MOVIMENTI_N)
+    righe = []
+    for oc, tab in ((False, "salvadanaio_movimenti"), (True, "salvadanaio_oc_movimenti")):
+        try:
+            lette = con.execute(
+                f"SELECT id, sats, tipo, rif, creato FROM {tab} WHERE tg_id=? AND "
+                "tipo NOT IN ('sblocco','ritiro_reso') ORDER BY id DESC LIMIT ?",
+                (int(uid), n)).fetchall()
+        except sqlite3.OperationalError:
+            continue        # la tasca on-chain non e' mai nata
+        for r in lette:
+            d = _salvadanaio_movimento_detto(con, r, oc)
+            if d:
+                righe.append(d)
+    righe.sort(key=lambda x: (x["quando"], x["id"]), reverse=True)
+    return righe[:n]
+
+
 @app.get("/api/salvadanaio")
 async def salvadanaio_stato(x_tg_init_data: str = Header(""),
                             barattolo_sessione: str = Cookie("")):
@@ -25374,6 +25487,9 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         _sc = globals().get("_sconto_p2p")
         sconto_fedelta = _sc(con, uid) if _sc else {"attivo": False}
         _para = globals().get("salvadanaio_paracadute_stato")
+        # (17 dic 2026, voce 14) il cassetto «Movimenti»
+        _mov = globals().get("salvadanaio_movimenti_di")
+        movimenti = _mov(con, uid) if _mov else []
     finally:
         con.close()
     # i rimborsi del riacquisto sono guadagno anche loro (Andrea, 9 dic)
@@ -25412,6 +25528,7 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "ordine_premio": ordine_premio,
             "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc,
             "guadagno": guadagno, "riacquisto": riacquisto,
+            "movimenti": movimenti,
             "avvisi_domanda": bool(avvisi_domanda),
             "avviso_domanda_c_e": bool(globals().get("SALVADANAIO_AVVISO_DOMANDA")),
             # la ricarica con un tocco (10 dic 2026)

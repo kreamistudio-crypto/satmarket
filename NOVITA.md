@@ -2086,3 +2086,9 @@ frase: $₿aratto, i messaggi del salvadanaio: i promemoria dicono «⏰ Promemo
 dove: Profilo → $₿aratto → il salvadanaio, e i messaggi del bot.
 leva: VIA_EURO_SOLO_ADMIN
 pubblico: no
+
+## 2026-12-17 · cure-sbaratto-3
+frase: Il salvadanaio $₿aratto si legge meglio: in alto tutti i tuoi sats, con quelli in vendita e quelli bloccati per gli acquisti in corso, i numeri che scorrono quando cambiano, e il cassetto «Movimenti» con ogni versamento, vendita e ritiro. Chi paga con $₿aratto vede il tempo che scorre.
+dove: Profilo → $₿aratto → il salvadanaio, e la pagina dell'ordine.
+leva: VIA_EURO_SOLO_ADMIN
+pubblico: no
