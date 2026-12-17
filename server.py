@@ -178601,10 +178601,14 @@ try:
 except ImportError:
     BITPOST_SOLO_ADMIN = True
 BITPOST_SOLO_ADMIN = BITPOST_SOLO_ADMIN is not False
+# Le carte vere stanno su www (17 dic 2026, Gabriele di Bitpost: «per le
+# carte vere sara' necessario usare www.bitpost.shop, non beta»): beta e'
+# testnet (indirizzi tb1q) e resta solo sul collaudo, con una riga nel suo
+# config.
 try:
     from config import BITPOST_API_BASE
 except ImportError:
-    BITPOST_API_BASE = "https://beta.bitpost.shop/api/v1/barattolo"
+    BITPOST_API_BASE = "https://www.bitpost.shop/api/v1/barattolo"
 BITPOST_API_BASE = str(BITPOST_API_BASE or "").strip().rstrip("/")
 try:
     from config import BITPOST_API_KEY

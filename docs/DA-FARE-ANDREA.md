@@ -1828,3 +1828,27 @@ Nessuna riga: a posto. Prova sul telefono: Profilo → «🌐 Lingua» →
 🇪🇸 Español. «A tutti»: stesso gruppo «🌍 Lingua» → spegni «Spagnolo
 solo ai moderatori».
 
+
+## 49. Le gift card di Bitpost: il collaudo resta su beta, la produzione va su www (17 dic 2026, cantiere bitpost-prod; Andrea: «Okay, sì, va bene» al piano)
+
+Dal 17 dic il codice parla di serie con `www.bitpost.shop` (carte vere,
+sats veri). La VM di collaudo deve restare su beta (testnet). Sulla VM,
+prima la copia del config:
+```
+sudo cp -p /srv/collaudo/barattolo/config.py /srv/collaudo/barattolo/config.py.prima-bitpost-www
+```
+Poi la riga (solo se il grep qui sotto non la trova già):
+```
+sudo grep -n "^BITPOST_API_BASE" /srv/collaudo/barattolo/config.py
+```
+```
+printf '\nBITPOST_API_BASE = "https://beta.bitpost.shop/api/v1/barattolo"\n' | sudo tee -a /srv/collaudo/barattolo/config.py > /dev/null
+```
+Vale al prossimo aggiornamento di develop (il collaudo riavvia da solo).
+
+IN PRODUZIONE, dopo la promozione e quando Gabriele ha mandato le chiavi
+di produzione: Mini App → Profilo → Amministrazione → «⚙️ Stato delle
+leve» → «🎁 Gift card Bitpost» → «🔑»: incolla chiave e segreto (mai in
+chat). Poi, col tuo via, accendi «Gift card Shoppy Code via Bitpost»
+lasciando acceso «Solo gli admin», e la prima prova vera con Alan, una
+carta piccola.

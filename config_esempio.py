@@ -2010,7 +2010,9 @@ RGB_ATTIVO = False
 # (MODALITA_COLLAUDO) la base deve essere un Bitpost finto su loopback.
 BITPOST_ATTIVO = False
 BITPOST_SOLO_ADMIN = True
-BITPOST_API_BASE = "https://beta.bitpost.shop/api/v1/barattolo"
+# Produzione = www (sats veri, mainnet); il collaudo resta su beta (testnet):
+# BITPOST_API_BASE = "https://beta.bitpost.shop/api/v1/barattolo"
+BITPOST_API_BASE = "https://www.bitpost.shop/api/v1/barattolo"
 BITPOST_API_KEY = "INCOLLA_QUI_LA_CHIAVE_BITPOST"
 BITPOST_WEBHOOK_SEGRETO = "INCOLLA_QUI_IL_SEGRETO_DEL_WEBHOOK"
 BITPOST_MAX_EURO = 250

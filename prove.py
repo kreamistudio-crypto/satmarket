@@ -258878,6 +258878,14 @@ def prove_bitpost_gift_card():
            "\nBITPOST_ATTIVO = False\n" in es,
            "\nBITPOST_SOLO_ADMIN = True\n" in es,
            "\nBITPOST_MAX_EURO = 250\n" in es])
+    prova("...di serie parla con www (le carte vere), mai con beta (testnet)",
+          [True, True, False],
+          ['BITPOST_API_BASE = "https://www.bitpost.shop/api/v1/barattolo"'
+           in src,
+           '\nBITPOST_API_BASE = "https://www.bitpost.shop/api/v1/barattolo"\n'
+           in es,
+           bool(re.search(r'^\s*BITPOST_API_BASE = "https://beta\.', src + es,
+                          re.M))])
     prova("...chiave e segreto restano «mai dal pannello» per la forma del "
           "nome", [False, False, False],
           [bool(re.fullmatch(r"[A-Z][A-Z0-9_]*", k))
