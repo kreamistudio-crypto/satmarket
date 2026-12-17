@@ -266108,6 +266108,14 @@ def prove_tutorial_sezioni():
     prova("ogni immagine del tutorial esiste in assets/sezioni", [], mancano)
     prova("...e il server le serve (FILE_SEZIONI)", [],
           sorted(n for n in usati if ("%s.webp" % n) not in src))
+    # TUTTE le icone delle pagine, non solo quelle del giro (17 dic 2026,
+    # la casella «Ebook» di Li₿rattolo): un SZ_IC senza file o senza rotta
+    # e' una casella col buco
+    tutte_ic = set(re.findall(r"SZ_IC\('([a-z0-9-]+)'\)", mini))
+    prova("ogni SZ_IC delle pagine ha il suo file e la sua rotta (c'e' anche lb-ic-ebook)",
+          ([], [], True),
+          (sorted(n for n in tutte_ic if not os.path.exists(os.path.join("assets", "sezioni", n + ".webp"))),
+           sorted(n for n in tutte_ic if ('"%s.webp"' % n) not in src), "lb-ic-ebook" in tutte_ic))
 
     # --- 4) IL VELO E' QUELLO DI $₿ARATTO, col suo tipo -------------------
     prova("montaTourSb sceglie card, apertura e tappe dal tipo, e il riflettore "

@@ -19804,14 +19804,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '35f0c675d6';
+const LINGUA_VER = 'ad430143f3';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b48d2e64dd';
+const LINGUA_VER_ES = '432eadece2';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -29513,6 +29513,9 @@ const SEZ_PAGINE = {
       {n: 'Gialli', img: SZ_IC('lb-ic-gialli'), tile: 1, parole: /giall|thriller|noir|poliziesc|mister|crime|camilleri|simenon|christie/},
       {n: 'Bambini', img: SZ_IC('lb-ic-bambini'), tile: 1, parole: /bambin|ragazz|fiab|favol|illustrat|infanzia|topolino|paperon|geronimo|disney/},
       {n: 'Fumetti', img: SZ_IC('ic-fumetti'), tile: 1, cat: 'Libri e media', sotto: 'fumetti-manga'},
+      /* L'EBOOK (17 dic 2026, Andrea: «nella sezione libri non c'e' una categoria
+         dedicata»): come i Fumetti, la sottocategoria la filtra il server; icona Flow */
+      {n: 'Ebook', img: SZ_IC('lb-ic-ebook'), tile: 1, cat: 'Libri e media', sotto: 'ebook'},
       {n: 'Saggi', img: SZ_IC('ic-libri'), tile: 1, parole: /saggi|storia|storic|bitcoin|economi|filosof|politic|scienz|biografi|fascis|guerra/},
       {n: 'Cucina', img: SZ_IC('lb-ic-cucina'), tile: 1, parole: /cucin|ricett|chef|dolci|pasticc/},
       {n: 'Scuola', img: SZ_IC('lb-ic-scuola'), tile: 1, parole: /scuol|univers|esam|liceo|dizionar|grammatic|manuale/},

@@ -13402,6 +13402,7 @@
   "Mare": "Sea",
   "Lago": "Lake",
   "Fumetti": "Comics",
+  "Ebook": "Ebooks",
   "Saggi": "Essays",
   "Scuola": "School",
   "Ricambi": "Spare parts",

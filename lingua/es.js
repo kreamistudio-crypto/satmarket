@@ -13394,6 +13394,7 @@
   "Mare": "Mar",
   "Lago": "Lago",
   "Fumetti": "Cómics",
+  "Ebook": "Ebooks",
   "Saggi": "Ensayos",
   "Scuola": "Escuela",
   "Ricambi": "Recambios",

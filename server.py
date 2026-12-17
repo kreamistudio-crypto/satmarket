@@ -164689,7 +164689,7 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "ic-testi.webp", "ic-consulenze.webp",
                 "lb-ic-romanzi.webp", "lb-ic-gialli.webp",
                 "lb-ic-bambini.webp",
-                "lb-ic-cucina.webp", "lb-ic-scuola.webp",
+                "lb-ic-cucina.webp", "lb-ic-scuola.webp", "lb-ic-ebook.webp",
                 "scena-libri.webp",
                 "scena-lavoro.webp", "motori-alta.webp",
                 "brum-eroe.webp")
