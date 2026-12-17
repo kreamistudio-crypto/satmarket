@@ -20002,14 +20002,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8b43159f87';
+const LINGUA_VER = '2e73cbd39d';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '59ed80b163';
+const LINGUA_VER_ES = 'c7c942c5cc';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -157746,7 +157746,7 @@ function brumCorsaHTML(c){
       <span class="brum-guadagno">+${fmt(+c.premio_sats)}<small>sats</small></span></div>
     <b>${dove}</b>
     <div class="brum-chips">${+c.km ? `<span>~${fmt(+c.km)} km</span>` : ''}<span>${BRUM_MISURE_ICONA[c.misura] || ''} ${esc((BRUM_MISURE_TESTO[c.misura] || c.misura).split(' (')[0])}</span><span>🔒 cauzione ${fmt(+c.cauzione_sats)} sats</span><span>⏳ fino a ${esc(brumQuando(+c.scade_il))}</span></div>
-    <p class="hint">La prende il primo. Dopo la cauzione vedi la zona, la via quando premi «📍 Sto arrivando», l'indirizzo di consegna quando hai il pacco. Se la prendi e non passi a ritirarla, il 20% della cauzione va a chi vende.</p>
+    <p class="hint">La prende il primo. Dopo la cauzione vedi la zona, la via quando premi «📍 Sto arrivando», l'indirizzo di consegna quando hai il pacco. Se chi vende ti aspetta col codice («📤 Consegno») e tu non prendi il pacco, il 20% della cauzione va a lui.</p>
     <button type="button" class="btn orange" onclick="brumCittaPrendo(${+c.id}, this)">🙋 La prendo io</button></div>`;
 }
 
@@ -157931,7 +157931,7 @@ function brumIncaricoHTML(i){
   if (i.stato === 'garantito' && i.citta && i.svelato === false)
     h += `<p class="hint">📍 Zona: <b>${esc(brumCitta(i.da))}</b>. La via esatta di ${chi(i.prima)} la vedi quando stai arrivando.</p>
       <button type="button" class="btn orange" onclick="brumCittaArrivo(${i.id}, this)">📍 Sto arrivando: mostrami la via</button>
-      <p class="hint">Se non passi a prenderlo entro un'ora, ${fmt(+i.trattenuta_sats)} sats della cauzione vanno a chi vende. Se non puoi andarci, premi «No grazie» adesso: la cauzione ti torna intera.</p>
+      <p class="hint">Dopo «📍 Sto arrivando», se chi vende ti aspetta col codice («📤 Consegno») e tu non prendi il pacco, ${fmt(+i.trattenuta_sats)} sats della cauzione vanno a lui. Se non puoi andarci, premi «No grazie» adesso: la cauzione ti torna intera.</p>
       <button type="button" class="btn piano" onclick="brumRifiuta(${i.id}, this)">No grazie</button>`;
   else if (i.stato === 'garantito')
     h += `<p class="hint">Prendi il pacco da ${chi(i.prima)} a ${dove(i.prima)}. Quando ve lo passate ti mostra un codice di 6 segni:</p>
@@ -158051,8 +158051,8 @@ function brumRifiuta(id, btn){
   const inc = brumStato?.incarichi?.find(x => x.id === id);
   chiediConferma({
     titolo: 'Lasci questo pacco?',
-    corpo: inc && inc.citta && inc.svelato
-      ? `Hai già visto dove passare: ${fmt(+inc.trattenuta_sats)} sats della cauzione vanno a chi vende, per il disturbo. Il resto ti torna.`
+    corpo: inc && inc.citta && inc.disturbo
+      ? `Chi vende ti aspetta col codice: ${fmt(+inc.trattenuta_sats)} sats della cauzione vanno a lui, per il disturbo. Il resto ti torna.`
       : 'Se avevi pagato la cauzione ti torna, e cerchiamo un altro driver.',
     etichetta: 'Sì, lo lascio',
     poi: () => brumGesto(btn, () => brumApi(`/brum/salti/${id}/rifiuta`, {}), renderBrum)});
@@ -158062,7 +158062,7 @@ function brumCittaArrivo(id, btn){
   const inc = brumStato?.incarichi?.find(x => x.id === id);
   chiediConferma({
     titolo: 'Stai arrivando?',
-    corpo: `Ti mostriamo la via e avvisiamo chi vende. Da qui, se lasci la corsa, ${fmt(+(inc?.trattenuta_sats || 0))} sats della cauzione vanno a chi vende.`,
+    corpo: `Ti mostriamo la via e avvisiamo chi vende. Se lui ti aspetta col codice («📤 Consegno») e tu non prendi il pacco, ${fmt(+(inc?.trattenuta_sats || 0))} sats della cauzione vanno a lui.`,
     etichetta: '📍 Sì, mostrami la via', indietro: 'Indietro',
     poi: () => brumGesto(btn, () => brumApi(`/brum/salti/${id}/arrivo`, {}), renderBrum)});
 }

@@ -31,6 +31,11 @@ Le domande:
     (decisione di Andrea), mezz'ora di grazia dal tasto; passata a mano,
     il corriere si' (i sats della corsa restano a chi vende); l'avviso a
     chi vende solo dalle 8 alle 20 di Roma.
+  · LA SECONDA REVISIONE (17 dic sera): il 20% va a chi vende SOLO se,
+    dopo «Sto arrivando», ha premuto «📤 Consegno» e il pacco non e'
+    stato preso; senza (assente, finto, «Consegno» prima) la cauzione
+    torna intera. Chi compra sa che arriva col corriere. ₿rum aperto a
+    tutti di serie (BRUM_BRUM_SOLO_ADMIN False nel codice).
 
 Riusa il banco di `collaudo_brum_brum` (config di cartone, fatture e
 pagamenti finti, relay simulati): NON TOCCA NIENTE DI VERO.
@@ -564,12 +569,15 @@ def cure():
               "corriere": "BRT", "tracking": "123456789012"})[0])
     esegui(S().brum_citta_lo_porto_io, oid, None)
     come(222)
+    B.DETTI.clear()
     prova("passata a mano: il corriere si'", (None, ""),
           rifiuto(S().segna_spedito, oid, None, corpo={
               "corriere": "BRT", "tracking": "123456789012"}))
     o = riga("SELECT * FROM ordini WHERE id=?", oid)
     prova("...l'ordine e' spedito e i sats della corsa restano a chi vende",
           ("shipped", 0), (o["stato"], S().spedizione_a_mano(o)))
+    prova("...e chi compra sa che arriva col corriere, non oggi", True,
+          any(c == 111 and "non arriva oggi" in t for c, t in B.DETTI))
     # LASCIATA PRIMA DELLA VIA: la cauzione torna intera
     _giro(301)
     _giro(302)
@@ -586,15 +594,35 @@ def cure():
           "disturbo", (100000, 0),
           (B._soldi("brum_cauzione", 301) - caz[0],
            B._soldi("brum_disturbo", 222) - caz[1]))
-    # LASCIATA DOPO LA VIA: il 20% a chi vende
+    # LASCIATA DOPO LA VIA, MA CHI VENDE NON L'ASPETTAVA COL CODICE: la
+    # cauzione torna intera (seconda revisione: chi vende puo' essere
+    # assente, o un secondo account con una via finta)
     caz = (B._soldi("brum_cauzione", 302), B._soldi("brum_disturbo", 222))
     s = _prende_e_paga(302, oid)
     prova("Bea la riprende e paga", "garantito", s["stato"])
     esegui(S().brum_citta_arrivo, s["id"])
     esegui(S().brum_rifiuta, s["id"])
-    prova("lasciata dopo la via: 80.000 a Bea, 20.000 a chi vende",
-          (80000, 20000),
+    prova("lasciata dopo la via senza «Consegno» di chi vende: la "
+          "cauzione torna intera", (100000, 0),
           (B._soldi("brum_cauzione", 302) - caz[0],
+           B._soldi("brum_disturbo", 222) - caz[1]))
+    # CHI VENDE L'ASPETTAVA COL CODICE: il 20% a lui
+    oid = _ordine_citta()
+    _pronto(oid)
+    caz = (B._soldi("brum_cauzione", 301), B._soldi("brum_disturbo", 222))
+    s = _prende_e_paga(301, oid)
+    come(301)
+    esegui(S().brum_citta_arrivo, s["id"])
+    B._consegno(222, s["n"], _pacco(oid)["codice"])
+    come(301)
+    inc = [x for x in esegui(S().brum_stato)["incarichi"]
+           if x["id"] == s["id"]][0]
+    prova("Ada sa che chi vende l'aspetta col codice", True,
+          inc.get("disturbo"))
+    esegui(S().brum_rifiuta, s["id"])
+    prova("chi vende l'aspettava col codice e Ada se ne va: 80.000 ad "
+          "Ada, 20.000 a chi vende", (80000, 20000),
+          (B._soldi("brum_cauzione", 301) - caz[0],
            B._soldi("brum_disturbo", 222) - caz[1]))
     con = S().db()
     prova("...una volta sola (il CAS della cauzione)", [],
@@ -603,6 +631,19 @@ def cure():
               int(time.time())))
     con.rollback()
     con.close()
+    # «Consegno» PRIMA di «Sto arrivando» non conta
+    oid = _ordine_citta()
+    _pronto(oid)
+    caz = (B._soldi("brum_cauzione", 302), B._soldi("brum_disturbo", 222))
+    s = _prende_e_paga(302, oid)
+    B._consegno(222, s["n"], _pacco(oid)["codice"])
+    _tocca_salto(s["id"], consegna_chiesta_il=int(time.time()) - 60)
+    come(302)
+    esegui(S().brum_citta_arrivo, s["id"])
+    esegui(S().brum_rifiuta, s["id"])
+    prova("«Consegno» prima di «Sto arrivando» non vale: cauzione intera",
+          (100000, 0), (B._soldi("brum_cauzione", 302) - caz[0],
+                        B._soldi("brum_disturbo", 222) - caz[1]))
     # la via non si svela a chi non ha ancora pagato la cauzione
     oid = _ordine_citta()
     _pronto(oid)
@@ -612,41 +653,52 @@ def cure():
              _pacco(oid)["id"])
     prova("cauzione non pagata: «Sto arrivando» no", ("accettato", 400),
           (s["stato"], rifiuto(S().brum_citta_arrivo, s["id"])[0]))
-    # NON PASSATA IN UN'ORA: il 20% a chi vende anche senza la via
+    # NON PASSATA IN UN'ORA, CHI VENDE MAI COL CODICE: cauzione intera
     oid = _ordine_citta()
     _pronto(oid)
-    caz = (B._soldi("brum_cauzione", 301), B._soldi("brum_disturbo", 222))
-    s = _prende_e_paga(301, oid)
+    caz = (B._soldi("brum_cauzione", 302), B._soldi("brum_disturbo", 222))
+    s = _prende_e_paga(302, oid)
     _tocca_salto(s["id"], cauz_pagata_il=int(time.time()) - 2 * 3600)
     B.DETTI.clear()
     asyncio.run(S()._brum_ronda())
-    prova("non passata in un'ora: 80.000 ad Ada, 20.000 a chi vende",
-          (80000, 20000, "scaduto"),
-          (B._soldi("brum_cauzione", 301) - caz[0],
+    prova("non passata in un'ora, senza «Consegno»: la corsa passa ad "
+          "altri e la cauzione torna intera", (100000, 0, "scaduto"),
+          (B._soldi("brum_cauzione", 302) - caz[0],
            B._soldi("brum_disturbo", 222) - caz[1],
            riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"]))
-    prova("...e Ada sa perche'", True,
-          any(c == 301 and "vanno a chi vende" in t for c, t in B.DETTI))
+    prova("...e Bea lo sa", True,
+          any(c == 302 and "La cauzione torna nel tuo wallet" in t
+              for c, t in B.DETTI))
     # LA GRAZIA DI CHI STA ARRIVANDO: mezz'ora dal tasto
     oid = _ordine_citta()
     _pronto(oid)
-    s = _prende_e_paga(302, oid)
-    come(302)
+    s = _prende_e_paga(301, oid)
+    come(301)
     esegui(S().brum_citta_arrivo, s["id"])
     _tocca_salto(s["id"], cauz_pagata_il=int(time.time()) - 2 * 3600,
                  citta_svelato_il=int(time.time()) - 10 * 60)
     asyncio.run(S()._brum_ronda())
     prova("sta arrivando da 10 minuti: la corsa resta sua", "garantito",
           riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"])
-    caz = (B._soldi("brum_cauzione", 302), B._soldi("brum_disturbo", 222))
-    _tocca_salto(s["id"], citta_svelato_il=int(time.time()) - 40 * 60)
+    # ...chi vende l'aspetta col codice, che scade senza che Ada passi
+    B._consegno(222, s["n"], _pacco(oid)["codice"])
+    caz = (B._soldi("brum_cauzione", 301), B._soldi("brum_disturbo", 222))
+    _tocca_salto(s["id"], citta_svelato_il=int(time.time()) - 40 * 60,
+                 consegna_chiesta_il=int(time.time()) - 35 * 60)
+    B.DETTI.clear()
     asyncio.run(S()._brum_ronda())
-    prova("...da 40 minuti e non e' passata: scaduta, il 20% a chi vende",
-          ("scaduto", 80000, 20000),
+    prova("...chi vende l'ha aspettata col codice e Ada non e' passata: "
+          "scaduta, il 20% a chi vende", ("scaduto", 80000, 20000),
           (riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"],
-           B._soldi("brum_cauzione", 302) - caz[0],
+           B._soldi("brum_cauzione", 301) - caz[0],
            B._soldi("brum_disturbo", 222) - caz[1]))
-
+    prova("...e Ada sa perche'", True,
+          any(c == 301 and "vanno a chi vende" in t for c, t in B.DETTI))
+    # ₿RUM APERTO A TUTTI NON DIPENDE DA UNA RIGA DEL VPS
+    import inspect
+    sorg = inspect.getsource(S())
+    prova("BRUM_BRUM_SOLO_ADMIN di serie False (nel codice)", True,
+          "except ImportError:\n    BRUM_BRUM_SOLO_ADMIN = False" in sorg)
 
 DI_GIORNO = None
 

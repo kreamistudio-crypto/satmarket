@@ -42299,14 +42299,20 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
     come `_brum_rendi_cauzione`, BRUM_CITTA_TRATTENUTA_PCT (20%) a chi
     vende con MOTIVO_BRUM_DISTURBO, il resto al driver con
     MOTIVO_BRUM_CAUZIONE (due righe, `ordine_id` 0; `cauz_rid` = la
-    prima). Lo usano `brum_rifiuta` (solo garantito e svelato) e la ronda
-    (garantito non passato). Il libro mastro le vede come ogni `brum_%`.
+    prima), SOLO se `brum_citta_disturbo(citta_svelato_il,
+    consegna_chiesta_il)`: chi vende ha premuto «📤 Consegno» dopo «Sto
+    arrivando» (seconda revisione); sennò `_brum_rendi_cauzione` intera.
+    Rilegge i due tempi DOPO la scrittura dello stato del salto (stessa
+    transazione). Lo usano `brum_rifiuta` (garantito e svelato) e la
+    ronda (garantito non passato), che rifà la domanda «lento?» con un
+    UPDATE neutro prima dell'annullo, per prendere il lucchetto. Il libro mastro le vede come ogni `brum_%`.
   - LA CONSEGNA A MANO (scelta A): `_brum_citta_a_mano` (CAS
     `brum_citta` 1 → 2 su ordine locked; annulla il pacco non partito;
     avvisi a tutt'e due). `segna_spedito` rifiuta un corriere solo con
     `brum_citta` 1 (la corsa in piedi); a 2 (revisione) chi vende sceglie:
     CORRIERE_A_MANO e `spedizione_a_mano` rende la corsa a chi compra alla
-    chiusura, un corriere vero e la corsa resta a lui come ogni spedizione. `POST …/citta/a_mano` = chi
+    chiusura, un corriere vero e la corsa resta a lui come ogni spedizione
+    (e `segna_spedito` avvisa chi compra che non arriva oggi). `POST …/citta/a_mano` = chi
     vende sceglie da se', prima che la corsa parta; `brum_annulla` su un
     pacco in citta' fa lo stesso.
   - LA RONDA (`_brum_citta_ronda`, dentro `_brum_ronda`): avviso a chi

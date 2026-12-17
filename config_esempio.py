@@ -2251,10 +2251,11 @@ SEZIONI_TUTORIAL_ATTIVO = False
 # ₿RUM ₿RUM, LE SPEDIZIONI A TAPPE SU NOSTR (13 dic 2026, cantiere
 # brum-brum): driver con le loro tratte, etichetta col codice di Barattolo,
 # passaggi di mano a due firme, ritiro firmato da chi compra. Accesa di
-# serie; per ora solo i moderatori (la prova di Andrea e Alan): False su
-# BRUM_BRUM_SOLO_ADMIN la apre a tutti, False su BRUM_BRUM_ATTIVO la spegne.
+# serie e aperta a tutti (dal 15 dic 2026; di serie dal 17 dic): True su
+# BRUM_BRUM_SOLO_ADMIN la richiude ai moderatori, False su BRUM_BRUM_ATTIVO
+# la spegne.
 BRUM_BRUM_ATTIVO = True
-BRUM_BRUM_SOLO_ADMIN = True
+BRUM_BRUM_SOLO_ADMIN = False
 BRUM_ORE_RISPOSTA = 12      # ore per accettare un salto proposto
 BRUM_ORE_TRATTA = 72        # ore di una tratta dal momento in cui si prende
 BRUM_ORE_GRAZIA = 48        # ...e la grazia dopo, prima di «perso»

@@ -73899,6 +73899,14 @@ async def segna_spedito(ordine_id: int, req: Request,
             if not o["punto_barattolo"]:
                 await notifica_ordine(o["venditore_id"], ordine_id, MSG_CODICE_A_TE)
         return {"ok": True}
+    # (17 dic 2026, revisione di «In città») la corsa e' saltata e chi
+    # vende ha scelto un corriere: chi compra aspettava la consegna di oggi
+    if "brum_citta" in o.keys() and o["brum_citta"] == 2:
+        await notifica_ordine(o["compratore_id"], ordine_id,
+                              "🏙 <b>Il tuo ordine non arriva oggi con ₿rum "
+                              "₿rum:</b> chi vende l'ha spedito con un "
+                              "corriere. I sats della corsa pagano la "
+                              "spedizione.")
     dettaglio = viaggio.strip() or "in consegna a mano"
     await notifica_ordine(o["compratore_id"], ordine_id,
                    f"📦 <b>Il tuo oggetto è in viaggio</b> {dettaglio}! "
@@ -181671,11 +181679,14 @@ except ImportError:
     BRUM_BRUM_ATTIVO = True
 BRUM_BRUM_ATTIVO = BRUM_BRUM_ATTIVO is not False
 # ...e finche' Andrea e Alan non l'hanno provato dal vivo lo vedono solo
-# i moderatori (punto 10 del piano approvato)
+# i moderatori (punto 10 del piano approvato). APERTO A TUTTI dal 15 dic
+# 2026 09:34 (Andrea: «la prova la fanno loro», riga False nel config del
+# VPS); di serie False dal 17 dic sera (revisione di «In città»), perche'
+# «aperto a tutti» non dipenda da una riga del VPS
 try:
     from config import BRUM_BRUM_SOLO_ADMIN
 except ImportError:
-    BRUM_BRUM_SOLO_ADMIN = True
+    BRUM_BRUM_SOLO_ADMIN = False
 BRUM_BRUM_SOLO_ADMIN = BRUM_BRUM_SOLO_ADMIN is not False
 # le ore che un driver ha per accettare (e pagare la cauzione) un salto
 # che gli e' stato proposto; passate, la strada si ricalcola senza di lui
@@ -183806,6 +183817,8 @@ def _brum_incarico(con, s) -> dict:
     if vista["citta"] and pos == 0 and s["stato"] == "garantito":
         vista["svelato"] = bool(int(_campo(s, "citta_svelato_il", 0) or 0))
         vista["trattenuta_sats"] = brum_citta_trattenuta(s["cauzione_sats"])
+        vista["disturbo"] = brum_citta_disturbo(
+            _campo(s, "citta_svelato_il", 0), s["consegna_chiesta_il"])
         if vista["svelato"] and pacco["citta_ritiro"]:
             vista["ritiro"] = _decifra_contenuto(pacco["citta_ritiro"])
     vista["codice"] = pacco["codice"] if s["stato"] == "in_mano" else ""
@@ -185888,15 +185901,34 @@ def brum_citta_di_giorno(adesso) -> bool:
     return BRUM_CITTA_ORE_GIORNO[0] <= ora < BRUM_CITTA_ORE_GIORNO[1]
 
 
+def brum_citta_disturbo(svelato_il, consegna_chiesta_il) -> bool:
+    """PURA: chi vende ha diritto al disturbo? Solo se, DOPO «📍 Sto
+    arrivando», ha premuto «📤 Consegno» (era li' col pacco): seconda
+    revisione, 17 dic 2026 sera. Senza, chi vende puo' essere assente o
+    finto (un secondo account con una via inventata), e il driver non
+    deve pagarlo."""
+    sv, cc = int(svelato_il or 0), int(consegna_chiesta_il or 0)
+    return sv > 0 and cc >= sv
+
+
 def _brum_citta_trattieni(con, s, adesso) -> list:
     """CHI HA PRESO LA CORSA E NON E' PASSATO (17 dic 2026, decisione di
     Andrea): della cauzione BRUM_CITTA_TRATTENUTA_PCT va a chi vende
-    (MOTIVO_BRUM_DISTURBO), il resto torna a lui. UNA volta sola: lo
+    (MOTIVO_BRUM_DISTURBO), il resto torna a lui. Solo se chi vende era
+    li' (`brum_citta_disturbo`, riletto QUI: chi chiama ha gia' scritto
+    lo stato del salto, quindi la lettura sta nella stessa transazione
+    dell'annullo); sennò la cauzione torna intera. UNA volta sola: lo
     stesso CAS su `cauz_rid` di `_brum_rendi_cauzione`. `ordine_id` 0
     come ogni cauzione: non sono sats dell'ordine. Torna i «paga»."""
     importo = int(s["cauzione_sats"] or 0)
     if not importo or not s["cauz_pagata_il"]:
         return []
+    f = con.execute("SELECT citta_svelato_il, consegna_chiesta_il FROM "
+                    "brum_salti WHERE id=?", (s["id"],)).fetchone()
+    if not f or not brum_citta_disturbo(f["citta_svelato_il"],
+                                        f["consegna_chiesta_il"]):
+        rid = _brum_rendi_cauzione(con, s, adesso)
+        return [("paga", rid)] if rid else []
     pacco = con.execute("SELECT venditore_id FROM brum_pacchi WHERE id=?",
                         (s["pacco_id"],)).fetchone()
     if not pacco:
@@ -186204,18 +186236,31 @@ def _brum_citta_ronda(con, adesso) -> list:
                         (p["ordine_id"],)).fetchone()
         if o:
             avvisi += _brum_citta_a_mano(con, o, adesso)
+    # chi e' «lento»: la cauzione non pagata in tempo, o pagata e il
+    # pacco non preso in un'ora, senza un codice di «Consegno» vivo ne'
+    # un «Sto arrivando» fresco
+    lento = ("((s.stato='accettato' AND s.cauz_pagata_il=0 AND "
+             "s.accettato_il<?) OR (s.stato='garantito' AND "
+             "s.cauz_pagata_il>0 AND s.cauz_pagata_il<? AND NOT "
+             "(s.consegna_chiesta_il>?) AND NOT "
+             "(COALESCE(s.citta_svelato_il,0)>?)))")
+    par = (adesso - (BRUM_CITTA_MINUTI_CAUZIONE + 2) * 60,
+           adesso - BRUM_CITTA_ORE_RITIRO * 3600,
+           adesso - BRUM_MINUTI_CODICE * 60,
+           adesso - BRUM_MINUTI_CODICE * 60)
     lenti = con.execute(
         "SELECT s.* FROM brum_salti s JOIN brum_pacchi p ON p.id=s.pacco_id "
-        "WHERE p.citta=1 AND s.tipo='driver' AND ((s.stato='accettato' AND "
-        "s.cauz_pagata_il=0 AND s.accettato_il<?) OR (s.stato='garantito' "
-        "AND s.cauz_pagata_il>0 AND s.cauz_pagata_il<? AND NOT "
-        "(s.consegna_chiesta_il>?) AND NOT "
-        "(COALESCE(s.citta_svelato_il,0)>?)))",
-        (adesso - (BRUM_CITTA_MINUTI_CAUZIONE + 2) * 60,
-         adesso - BRUM_CITTA_ORE_RITIRO * 3600,
-         adesso - BRUM_MINUTI_CODICE * 60,
-         adesso - BRUM_MINUTI_CODICE * 60)).fetchall()
+        "WHERE p.citta=1 AND s.tipo='driver' AND " + lento, par).fetchall()
     for s in lenti:
+        # (17 dic 2026, seconda revisione) la stessa domanda RIFATTA con
+        # una scrittura: prende il lucchetto del database, e da qui
+        # all'annullo nessuno puo' premere «Consegno» o «Sto arrivando»
+        # in mezzo (l'annullo e la trattenuta stanno nella stessa
+        # transazione, che si chiude col commit della ronda)
+        if con.execute("UPDATE brum_salti AS s SET aggiornato=aggiornato "
+                       "WHERE s.id=? AND " + lento,
+                       (s["id"], *par)).rowcount != 1:
+            continue
         s = con.execute("SELECT * FROM brum_salti WHERE id=?",
                         (s["id"],)).fetchone()
         if s["stato"] not in ("accettato", "garantito"):
@@ -186231,8 +186276,10 @@ def _brum_citta_ronda(con, adesso) -> list:
                                                 trattieni=garantito)
                  if x[0] == "paga"]
         avvisi += soldi
-        parte = brum_citta_trattenuta(s["cauzione_sats"]) \
-            if soldi and garantito else 0
+        parte = sum(r["importo_sats"] for r in con.execute(
+            "SELECT importo_sats FROM rimborsi_asta WHERE motivo=? AND "
+            f"id IN ({','.join('?' * len(soldi))})",
+            (MOTIVO_BRUM_DISTURBO, *[x[1] for x in soldi]))) if soldi else 0
         resto = int(s["cauzione_sats"] or 0) - parte
         if parte:
             coda = (f" Della cauzione tornano nel tuo wallet "

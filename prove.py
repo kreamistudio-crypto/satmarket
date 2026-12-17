@@ -158826,8 +158826,9 @@ def prove_card_annullati():
     # ...e dal 13 dic 2026 chi vende che annulla la spedizione ₿rum ₿rum
     # (brumAnnullaOrdine): «Sì, annulla» accanto a «Annulla» non si legge
     # ...e dal 17 dic 2026 (₿rum ₿rum in città) «Sì, togli» la zona e
-    # «Sì, lo consegno io» a mano: stesso motivo
-    prova("...solo loro: gli altri fogli restano come sono", 6, nudo.count("indietro: 'Indietro'"))
+    # «Sì, lo consegno io» a mano: stesso motivo; e dalla revisione
+    # «📍 Sì, mostrami la via» di chi sta arrivando
+    prova("...solo loro: gli altri fogli restano come sono", 7, nudo.count("indietro: 'Indietro'"))
 
 
 def prove_annullo_in_disputa():
