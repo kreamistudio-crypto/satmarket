@@ -16885,6 +16885,7 @@
   "Prezzo fisso in sats": "Precio fijo en sats",
   ": in euro cambia col cambio del giorno.": ": en euros cambia con el cambio del día.",
   "🔒 Prezzo fisso in sats": "🔒 Precio fijo en sats",
+  "Chi vende ha fissato il prezzo in sats: paghi sempre questa cifra.": "Quien vende fijó el precio en sats: pagas siempre esta cifra.",
   "Fornitore di liquidità": "Proveedor de liquidez",
   "3 vendite dal Salvadanaio $₿aratto": "3 ventas desde la Hucha $₿aratto",
   "🧱 Dei primi giorni": "🧱 De los primeros días",

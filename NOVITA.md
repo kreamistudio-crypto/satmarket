@@ -2050,3 +2050,9 @@ frase: Anche nelle sezioni (B&B, Libri, Motori, Lavoro, Gift card) chi mette un 
 dove: Esplora → una linguetta delle sezioni → la barra di ricerca in cima e le card degli annunci.
 leva: MACRO_SEZIONI (accesa di serie, con MACRO_SEZIONI_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-17 · lucchetto-spiega
+frase: Hai visto il lucchetto 🔒 che si muove sul prezzo arancio? Toccalo: ti dice che chi vende ha fissato il prezzo in sats, e paghi sempre quella cifra.
+dove: Esplora e sezioni → una card col prezzo arancio → il lucchetto.
+leva: VETRINA_PAESI
+pubblico: sì

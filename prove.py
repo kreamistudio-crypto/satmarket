@@ -266648,6 +266648,69 @@ console.log(JSON.stringify(r));
            ".sz-casa .prezzo .sz-fs,.sz-casa .prezzo .sz-fs .unit{opacity:1;" in css,
            ".sz-bt .cr.fs::before{display:none}" in css])
 
+    # IL LUCCHETTO SI SPIEGA (17 dic 2026, Andrea: «quando uno clicca sull'icona del
+    # lucchetto che rimbalza, fai uscire un banner che spiega»; testo suo, senza titolo).
+    # Il banco ESEGUE l'ascoltatore in cattura con un documento finto: il tocco sul
+    # lucchetto ferma la card e apre il fumetto, il tocco altrove no.
+    spiega = pezzo_js(mini, "const FS_SPIEGA = ", "{capture: true, passive: true});\n") \
+        + "{capture: true, passive: true});\n"
+
+    def banco_l(js):
+        return r"""
+const ascolta = {};
+const corpo = [];
+const fattoEl = () => ({style: {setProperty(){}}, classList: {add(){}}, setAttribute(){},
+  offsetWidth: 200, offsetHeight: 40, remove(){ corpo.splice(corpo.indexOf(this), 1); }});
+globalThis.document = {
+  addEventListener(t, f, c){ ascolta[t] = {f, c}; },
+  createElement: fattoEl,
+  getElementById: id => corpo.find(x => x.id === id) || null,
+  body: {appendChild: x => corpo.push(x)},
+};
+globalThis.innerWidth = 400;
+globalThis.addEventListener = () => {};
+const lucch = {getBoundingClientRect: () => ({left: 300, top: 200, width: 22, bottom: 222})};
+const tocca = target => { const e = {target, fermato: 0, prevenuto: 0,
+  stopPropagation(){ this.fermato++; }, preventDefault(){ this.prevenuto++; }};
+  ascolta.click.f(e); return e; };
+""" + js + r"""
+const r = {cattura: ascolta.click.c === true};
+const sul = tocca({closest: sel => sel === '.fs-lucchetto' ? lucch : null});
+r.sul = [sul.fermato, sul.prevenuto, corpo.length, corpo[0] && corpo[0].textContent];
+const fuori = tocca({closest: () => null});
+r.fuori = [fuori.fermato, fuori.prevenuto, corpo.length];
+ascolta.pointerdown.f({target: {closest: () => null}});
+r.chiuso = corpo.length;
+console.log(JSON.stringify(r));
+"""
+    r = _node_banco(banco_l(spiega))
+    if r is None:
+        salta("il lucchetto si spiega: il banco", "node non c'e'")
+    else:
+        prova("toccare il lucchetto ferma la card e apre il fumetto col testo di Andrea, "
+              "senza titolo", [True, 1, 1, 1, "Chi vende ha fissato il prezzo in sats: paghi sempre questa cifra."],
+              [r["cattura"]] + r["sul"])
+        prova("...toccare altrove non ferma niente, e il tocco dopo chiude il fumetto",
+              [[0, 0, 1], 0], [r["fuori"], r["chiuso"]])
+        r2 = _node_banco(banco_l(spiega.replace("  e.stopPropagation();\n", "")))
+        if r2 is not None:
+            prova("...controprova: senza lo stop il tocco arriva alla card e la apre", 0, r2["sul"][0])
+        r3 = _node_banco(banco_l(spiega.replace("}, true);\ndocument.addEventListener('pointerdown'",
+                                                "});\ndocument.addEventListener('pointerdown'")))
+        if r3 is not None:
+            prova("...controprova: senza la cattura l'ascoltatore arriva dopo la card", False, r3["cattura"])
+    prova("il lucchetto e' lo stesso su Market e sezioni (una classe, un ascoltatore) e "
+          "il fumetto parla inglese e spagnolo", [True, True, True, True],
+          ["'<span class=\"fs-lucchetto\" aria-hidden=\"true\"><i>🔒</i></span>' : ''}</div>" in mini,
+           "const SZ_FS_LUCCHETTO = '<span class=\"fs-lucchetto\"" in mini,
+           '"Chi vende ha fissato il prezzo in sats: paghi sempre questa cifra.":'
+           in open("lingua/en.js", encoding="utf-8").read(),
+           '"Chi vende ha fissato il prezzo in sats: paghi sempre questa cifra.":'
+           in open("lingua/es.js", encoding="utf-8").read()])
+    prova("il CSS: area di tocco larga e fumetto scuro col beccuccio", [True, True, True],
+          [".fs-lucchetto::after{content:'';position:absolute;inset:-9px}" in css,
+           ".fs-fumetto{position:fixed;" in css, ".fs-fumetto.sotto::after{" in css])
+
 
 def prove_tutorial_sezioni():
     """IL TUTORIAL DELLE SEZIONI (13 dic 2026, cantiere barattoletto, Andrea:

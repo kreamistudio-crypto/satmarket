@@ -891,6 +891,17 @@
     .tag-price.fisso-sats .fs-lucchetto i,.paese-foglio{animation:none}
   }
   .fisso-sats-riga{font-size:13px;color:var(--muted);margin-top:4px}
+  /* il lucchetto si tocca e si spiega (17 dic 2026): un'area di tocco piu' larga del tondo
+     e il fumetto scuro col suo beccuccio */
+  .fs-lucchetto{cursor:pointer}
+  .sz-bt .cr.fs .fs-lucchetto{position:relative}
+  .fs-lucchetto::after{content:'';position:absolute;inset:-9px}
+  .fs-fumetto{position:fixed;z-index:9999;max-width:240px;padding:9px 12px;border-radius:12px;
+    background:#1D1308;color:#fff;font:600 13px/1.35 'Nunito',system-ui,sans-serif;
+    border:1px solid rgba(247,147,26,.55);box-shadow:0 8px 22px rgba(0,0,0,.35);pointer-events:none}
+  .fs-fumetto::after{content:'';position:absolute;left:var(--punta,50%);bottom:-6px;width:10px;height:10px;
+    margin-left:-5px;background:#1D1308;border:solid rgba(247,147,26,.55);border-width:0 1px 1px 0;transform:rotate(45deg)}
+  .fs-fumetto.sotto::after{bottom:auto;top:-6px;border-width:1px 0 0 1px}
   /* ...E NELLE SEZIONI (17 dic 2026, Andrea: «evidenziare, con lo stesso stile, gli annunci
      che hanno il prezzo fisso in sats, come è nel market»): lo stesso cartellino arancio col
      lucchetto, nella misura del prezzo di ogni card (B&B, libri, motori, lavoro, buoni).
@@ -19838,14 +19849,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7de7de27d9';
+const LINGUA_VER = 'eb657b66f9';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'abab96475b';
+const LINGUA_VER_ES = 'a3e55162a9';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -30588,6 +30599,49 @@ function sezColoreBuono(l){
    `nudo` e' la cifra senza vestito, per i posti piccoli (ventaglio, «Vicino a te») e per il
    cartellino della ₿ottega, che e' gia' suo */
 const SZ_FS_LUCCHETTO = '<span class="fs-lucchetto" aria-hidden="true"><i>🔒</i></span>';
+/* IL LUCCHETTO SI SPIEGA (17 dic 2026, Andrea: «quando uno clicca sull'icona del lucchetto
+   che rimbalza, fai uscire un banner che spiega che cosa vuol dire»; il testo e' suo, senza
+   titolo). Un fumetto scuro sopra il lucchetto, su TUTTE le card che lo portano (Market e
+   sezioni): un solo ascoltatore in CATTURA sul documento, che arriva prima della card e la
+   ferma — toccare il lucchetto spiega, non apre l'annuncio. Si chiude al tocco dopo, allo
+   scorrere o da solo dopo 5 secondi. */
+const FS_SPIEGA = 'Chi vende ha fissato il prezzo in sats: paghi sempre questa cifra.';
+let fsFumettoVia = 0;
+function fsChiudiFumetto(){
+  clearTimeout(fsFumettoVia);
+  const f = document.getElementById('fsFumetto');
+  if (f) f.remove();
+}
+function fsSpiega(lucchetto){
+  fsChiudiFumetto();
+  const f = document.createElement('div');
+  f.id = 'fsFumetto';
+  f.className = 'fs-fumetto';
+  f.setAttribute('role', 'status');
+  f.textContent = FS_SPIEGA;
+  document.body.appendChild(f);
+  const r = lucchetto.getBoundingClientRect(), w = f.offsetWidth, h = f.offsetHeight;
+  const lato = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const sotto = r.top - h - 10 < 8;
+  f.style.left = lato + 'px';
+  f.style.top = (sotto ? r.bottom + 10 : r.top - h - 10) + 'px';
+  f.style.setProperty('--punta', Math.max(14, Math.min(w - 14, r.left + r.width / 2 - lato)) + 'px');
+  if (sotto) f.classList.add('sotto');
+  fsFumettoVia = setTimeout(fsChiudiFumetto, 5000);
+}
+document.addEventListener('click', e => {
+  const lucchetto = e.target && e.target.closest && e.target.closest('.fs-lucchetto');
+  if (!lucchetto) return;
+  e.preventDefault();
+  e.stopPropagation();
+  fsSpiega(lucchetto);
+}, true);
+document.addEventListener('pointerdown', e => {
+  if (!document.getElementById('fsFumetto')) return;
+  if (e.target && e.target.closest && e.target.closest('.fs-lucchetto')) return;
+  fsChiudiFumetto();
+}, true);
+addEventListener('scroll', () => { if (document.getElementById('fsFumetto')) fsChiudiFumetto(); }, {capture: true, passive: true});
 function szPrezzo(l){
   const v = prezzoMostrato(l), p = prezzoParte(v);
   /* l'asta resta fuori, come nella card del Market (`!asta && fissoInSats`): il suo prezzo e'

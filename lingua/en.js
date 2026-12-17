@@ -16893,6 +16893,7 @@
   "Prezzo fisso in sats": "Fixed price in sats",
   ": in euro cambia col cambio del giorno.": ": in euros it changes with the day's exchange rate.",
   "🔒 Prezzo fisso in sats": "🔒 Fixed price in sats",
+  "Chi vende ha fissato il prezzo in sats: paghi sempre questa cifra.": "The seller set the price in sats: you always pay this amount.",
   "Fornitore di liquidità": "Liquidity provider",
   "3 vendite dal Salvadanaio $₿aratto": "3 sales from the $₿aratto Piggy bank",
   "🧱 Dei primi giorni": "🧱 From the early days",
