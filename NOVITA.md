@@ -2032,3 +2032,9 @@ frase: Vendi già su Etsy? Scarica il file dei tuoi annunci e caricalo su Baratt
 dove: Profilo → «📥 Carica tanti annunci insieme» → «Porta i tuoi annunci da un altro store»; e Vendi → «🔗 Incolla il link del tuo annuncio Vinted o Subito».
 leva: IMPORTA_STORE accesa di serie
 pubblico: no
+
+## 2026-12-17 · brum-mappa
+frase: La mappa delle strade di ₿rum ₿rum ora ti dice quando passa: tocca una strada e vedi giorno per giorno in quali città arriva, con gli annunci che può portarti. E sulle mappe la pagina scorre col dito: la mappa si muove con due dita.
+dove: Mercatino → il tondo 🗺️ → «🛣 Strade»: la lista sotto la mappa, o una strada sulla mappa.
+leva: BRUM_BRUM_ATTIVO
+pubblico: sì

@@ -942,18 +942,47 @@
   .bs-legenda i{display:inline-block;width:18px;border-top:2px solid var(--sats);
     vertical-align:middle;margin-right:5px}
   .bs-legenda i.a{border-top:2px dotted var(--ink-soft)}
-  .bs-riquadro{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;
-    border-top:1px solid var(--line)}
-  .bs-riquadro .bs-ico{flex:none;width:30px;height:30px;border-radius:50%;
+  /* (17 dic 2026, brum-mappa-utile, bozze approvate da Andrea) la mappa
+     del mercatino piu' bassa, perche' sotto si veda l'elenco delle
+     strade; l'elenco (fino a cinque righe, poi scorre dentro di se'); il
+     foglio della strada col «Quando passa» e i tasti */
+  #mercMappaBox .p2p-mappa svg{height:min(40vh,300px)}
+  .bs-lista{border-top:1px solid var(--line)}
+  .bs-lista-tit{padding:10px 12px 4px;font-size:12.5px;font-weight:800;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.04em}
+  .bs-righe{max-height:320px;overflow-y:auto;overscroll-behavior:contain}
+  .bs-riga{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:0;
+    border-top:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;
+    text-align:left;cursor:pointer}
+  .bs-riga:first-child{border-top:0}
+  .bs-riga.scelta{background:var(--sats-soft)}
+  .bs-riga .bs-ico{flex:none;width:30px;height:30px;border-radius:50%;
     background:var(--sats-soft);display:grid;place-items:center}
-  .bs-riquadro b{font-size:14.5px}
-  .bs-riquadro .bs-sotto{color:var(--muted);font-size:13px}
-  .bs-riquadro .bs-citta{font-size:12.5px;color:var(--ink-soft);margin-top:3px}
-  .bs-tasto{margin-top:9px;width:100%;border:1.5px solid var(--sats);background:var(--sats-soft);
-    color:var(--ink);border-radius:999px;padding:9px 12px;font:inherit;font-weight:800;
-    font-size:14px;display:flex;justify-content:center;gap:8px;align-items:center;cursor:pointer}
-  .bs-tasto span{background:var(--sats);color:#fff;border-radius:999px;padding:0 8px;
-    font-size:12px;line-height:20px}
+  .bs-riga .bs-t{flex:1;min-width:0}
+  .bs-riga b{display:block;font-size:14.5px}
+  .bs-riga small{display:block;color:var(--muted);font-size:12.5px}
+  .bs-riga .bs-fr{flex:none;color:var(--muted);font-size:20px}
+  .bs-foglio h3{margin:6px 0 2px;font-size:19px}
+  .bs-foglio .bs-sot{color:var(--muted);font-size:13.5px;margin-bottom:14px}
+  .bs-foglio .bs-sez{font-size:12.5px;font-weight:800;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.04em;margin:10px 0 6px}
+  .bs-quando{margin:0 0 6px 6px;padding-left:18px;border-left:2px solid var(--sats)}
+  .bs-quando div{position:relative;margin:0 0 12px}
+  .bs-quando div::before{content:'';position:absolute;left:-25px;top:3px;width:12px;height:12px;
+    border-radius:50%;background:var(--sats);box-shadow:0 0 0 3px var(--card)}
+  .bs-quando b{display:block;font-size:14px}
+  .bs-quando span{font-size:13.5px;color:var(--ink-soft)}
+  .bs-azione{display:flex;gap:10px;align-items:flex-start;width:100%;padding:11px 12px;
+    border:1px solid var(--line);border-radius:14px;margin:8px 0;background:var(--card);
+    color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+  .bs-azione.prima{border:1.5px solid var(--sats);background:var(--sats-soft)}
+  .bs-azione .bs-ico{flex:none;font-size:20px;line-height:24px}
+  .bs-azione .bs-t{flex:1;min-width:0}
+  .bs-azione b{display:block;font-size:14.5px}
+  .bs-azione small{display:block;color:var(--ink-soft);font-size:12.5px;margin-top:2px}
+  .bs-azione .bs-n{flex:none;align-self:center;background:var(--sats);color:#fff;border-radius:999px;
+    padding:0 8px;font-size:12px;font-weight:800;line-height:20px}
+  .bs-foglio .bs-nota{color:var(--ink-soft);font-size:12.5px;text-align:center;margin-top:12px}
   header .brand .notizie-testa{display:inline-flex}
   /* il bersaglio largo quanto il pollice, senza occupare layout: la
      ricetta di .card-jar e dei pallini della galleria */
@@ -7594,8 +7623,11 @@
      scelto, e la scatola. La sagoma dell'Italia e' grigia e un po'
      trasparente, cosi' sta bene nei due temi senza un secondo file; i
      pallini sono l'arancio dei sats col bordo del fondo della card.
-     `touch-action:none` sull'svg: il dito sulla mappa la trascina,
-     e non fa scorrere la pagina. */
+     (17 dic 2026, brum-mappa-utile, Andrea: «quando swippo non riesco
+     a scorrere bene la pagina») `touch-action:pan-y` sull'svg: UN dito
+     fa scorrere la pagina come fuori dalla mappa, DUE dita la spostano
+     e la ingrandiscono (`armaMappaP2P`). Prima era `none`, e una mappa
+     alta quasi uno schermo fermava la pagina sotto il pollice. */
   .p2p-mappa-testa{display:flex;flex-wrap:wrap;justify-content:center;
     align-items:center;gap:8px;margin:0 0 10px}
   /* il tondo nella testata (14 nov 2026, banner-mappa-contanti): il
@@ -7624,7 +7656,13 @@
   .p2p-mappa{position:relative;margin:0 0 12px;border:1px solid var(--line);
     border-radius:var(--radius);background:var(--card);overflow:hidden}
   .p2p-mappa svg{display:block;width:100%;height:min(52vh,380px);
-    touch-action:none;cursor:grab}
+    touch-action:pan-y;cursor:grab}
+  /* l'avviso del dito solo: sopra la mappa, per un attimo, e il dito
+     passa attraverso (`avvisoDueDitaMappaP2P`) */
+  .mappa-due-dita{position:absolute;left:0;right:0;top:0;display:grid;place-items:center;
+    padding:0 24px;text-align:center;background:rgba(0,0,0,.5);color:#fff;
+    font:800 16px/1.3 'Nunito',sans-serif;pointer-events:none;opacity:0;transition:opacity .2s}
+  .mappa-due-dita.vista{opacity:1}
   .p2p-mappa-sagoma{stroke:#8a8f98;opacity:.55}
   .p2p-mappa-pin{cursor:pointer;outline:none}
   .p2p-mappa-pin circle{fill:var(--sats);stroke:var(--card)}
@@ -19766,14 +19804,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'fb846e160a';
+const LINGUA_VER = '9c72c32c5b';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '269cc3a38b';
+const LINGUA_VER_ES = 'dc9bbf4cf0';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -24913,6 +24951,14 @@ document.getElementById('cartello')?.remove();</script>
        cantiere carrello-commissione; testi approvati da Andrea): il tocco
        sul bollino del tasto nero e quello sul 5% del filo di luce. I corpi
        li scrivono apriSbarattoCommissione e apriSbarattoConsiglio. -->
+  <!-- IL FOGLIO DI UNA STRADA DI ₿RUM ₿RUM (17 dic 2026, cantiere
+       brum-mappa-utile, bozze approvate da Andrea): il tocco su una
+       strada della mappa del mercatino o del suo elenco. Il corpo lo
+       scrive apriFoglioStradaBrum. -->
+  <div class="sheet bs-foglio" id="brumStradaSheet" role="dialog" aria-modal="true" aria-labelledby="brumStradaTit">
+    <div class="grab"></div>
+    <div id="brumStradaCorpo"></div>
+  </div>
   <div class="sheet" id="sbCommSheet">
     <div class="grab"></div>
     <h3>La commissione di <span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
@@ -52095,6 +52141,7 @@ function closeSheet(){
   el('walletGuidaSheet').classList.remove('open');
   el('viaEuroSheet').classList.remove('open');
   el('sbCommSheet').classList.remove('open');        /* la commissione $₿aratto (9 dic 2026) */
+  el('brumStradaSheet').classList.remove('open');    /* una strada di ₿rum ₿rum (17 dic 2026) */
   el('sbConsiglioSheet').classList.remove('open');   /* il consiglio del carrello (9 dic 2026) */
   el('linkPagSheet').classList.remove('open');
   el('collegaSheet').classList.remove('open');
@@ -144659,9 +144706,16 @@ function zoomQuiMappaP2P(svg, px, py, f, m = MOTORE_MAPPA_P2P){
   if (p2pMappaFotogramma) return;
   p2pMappaFotogramma = requestAnimationFrame(() => { p2pMappaFotogramma = 0; m.ridisegna(); });
 }
-/* IL DITO E LE DUE DITA: un dito trascina, un tocco fermo (meno di 6 px)
-   e' un tocco sul pallino, DUE DITA pizzicano e lo zoom segue la loro
-   distanza attorno al punto di mezzo. La rotellina (e il pizzico del
+/* IL DITO E LE DUE DITA: col mouse si trascina, un tocco fermo (meno
+   di 6 px) e' un tocco sul pallino, DUE DITA pizzicano e lo zoom segue
+   la loro distanza attorno al punto di mezzo. (17 dic 2026,
+   brum-mappa-utile, Andrea: «quando swippo non riesco a scorrere bene
+   la pagina») COL DITO la mappa non si trascina piu': un dito solo fa
+   scorrere la pagina (`touch-action:pan-y` nel CSS) e, se si muove di
+   lato, si vede «✌️ Usa due dita per muovere la mappa»; le due dita
+   la spostano col loro punto di mezzo mentre la ingrandiscono. Il
+   `pointercancel` (il browser si prende il gesto per scorrere) non e'
+   mai un tocco su un pallino. La rotellina (e il pizzico del
    touchpad, che il browser manda come rotellina con ctrl) zooma attorno
    al puntatore; il doppio tocco avvicina li'. Gli ascoltatori di
    movimento stanno sulla finestra, una volta sola, cosi' il dito che
@@ -144669,7 +144723,8 @@ function zoomQuiMappaP2P(svg, px, py, f, m = MOTORE_MAPPA_P2P){
    lui (un svg nuovo a ogni apertura della mappa). */
 let p2pMappaGiu = null;               // il dito appoggiato, se c'e'
 let p2pMappaDita = new Map();        // pointerId -> [x, y] delle dita giu'
-let p2pMappaPizzico = null;          // {d, svg}: la distanza di prima fra le due dita
+let p2pMappaPizzico = null;          // {d, mx, my, svg, m}: distanza e punto di mezzo di prima
+let p2pMappaAvviso = 0;              // il timer dell'avviso «due dita»
 let p2pMappaFinestra = false;        // gli ascoltatori della finestra, una volta sola
 function distanzaDitaMappaP2P(){
   const [a, b] = [...p2pMappaDita.values()];
@@ -144686,6 +144741,37 @@ const MOTORE_MAPPA_P2P = {
   ridisegna: () => ridisegnaMappaP2P(),
   tocca: i => toccaGrappoloMappaP2P(i),
 };
+/* le due dita spostano la mappa di quanto si e' mosso il loro punto di
+   mezzo (in pixel sullo schermo). Niente ridisegno qui: lo fa il giro
+   dello zoom, e alla fine del pizzico `su` */
+function spostaMappaP2P(svg, dx, dy, m){
+  const v = m.vista();
+  if (!v || (!dx && !dy)) return;
+  const r = svg.getBoundingClientRect();
+  const upp = Math.max(v.w / (r.width || 1), v.h / (r.height || 1));
+  const nv = { ...v, x: v.x - dx * upp, y: v.y - dy * upp };
+  m.metti(nv);
+  svg.setAttribute('viewBox', [nv.x, nv.y, nv.w, nv.h].map(n => n.toFixed(1)).join(' '));
+}
+/* «✌️ Usa due dita per muovere la mappa» sopra la mappa, 1,5 secondi
+   (testo approvato da Andrea il 17 dic 2026). Alto quanto l'svg: la
+   legenda e l'elenco sotto restano leggibili */
+function avvisoDueDitaMappaP2P(svg){
+  const box = svg.parentNode;
+  if (!box) return;
+  let a = box.querySelector('.mappa-due-dita');
+  if (!a) {
+    a = document.createElement('div');
+    a.className = 'mappa-due-dita';
+    a.setAttribute('role', 'status');
+    a.textContent = '✌️ Usa due dita per muovere la mappa';
+    box.appendChild(a);
+  }
+  a.style.height = svg.getBoundingClientRect().height + 'px';
+  a.classList.add('vista');
+  clearTimeout(p2pMappaAvviso);
+  p2pMappaAvviso = setTimeout(() => a.classList.remove('vista'), 1500);
+}
 function armaMappaP2P(svg, m = MOTORE_MAPPA_P2P){
   svg.addEventListener('pointerdown', ev => {
     if (!m.vista()) return;
@@ -144693,13 +144779,21 @@ function armaMappaP2P(svg, m = MOTORE_MAPPA_P2P){
     if (p2pMappaDita.size === 2) {
       /* la seconda dita: niente piu' trascinamento ne' tocco, si pizzica */
       p2pMappaGiu = null;
-      p2pMappaPizzico = { d: distanzaDitaMappaP2P()[0], svg, m };
+      const [d, mx, my] = distanzaDitaMappaP2P();
+      p2pMappaPizzico = { d, mx, my, svg, m };
       return;
     }
     if (p2pMappaDita.size > 2) return;
     p2pMappaGiu = { svg, m, x: ev.clientX, y: ev.clientY, v: { ...m.vista() }, mosso: false,
+                    dito: ev.pointerType === 'touch',
                     pin: ev.target.closest && ev.target.closest('.p2p-mappa-pin') };
   });
+  /* due dita sulla mappa: la pagina non deve scorrere ne' ingrandirsi
+     (con `pan-y` il browser scorrerebbe anche a due dita). Un dito solo
+     resta del browser: qui non si ferma niente */
+  const dueDita = ev => { if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault(); };
+  svg.addEventListener('touchstart', dueDita, { passive: false });
+  svg.addEventListener('touchmove', dueDita, { passive: false });
   svg.addEventListener('wheel', ev => {
     if (!m.vista()) return;
     ev.preventDefault();
@@ -144725,7 +144819,9 @@ function armaMappaP2P(svg, m = MOTORE_MAPPA_P2P){
       if (!pz.svg.isConnected) { p2pMappaPizzico = null; return; }
       const [d, mx, my] = distanzaDitaMappaP2P();
       if (pz.d > 0 && d > 0) zoomQuiMappaP2P(pz.svg, mx, my, d / pz.d, pz.m);
-      pz.d = d;
+      /* ...e la mappa segue il punto di mezzo delle due dita */
+      spostaMappaP2P(pz.svg, mx - pz.mx, my - pz.my, pz.m);
+      pz.d = d; pz.mx = mx; pz.my = my;
       return;
     }
     const giu = p2pMappaGiu;
@@ -144733,6 +144829,9 @@ function armaMappaP2P(svg, m = MOTORE_MAPPA_P2P){
     const dx = ev.clientX - giu.x, dy = ev.clientY - giu.y;
     if (!giu.mosso && Math.hypot(dx, dy) < 6) return;
     giu.mosso = true;
+    /* un dito solo: la mappa resta dov'e' (la pagina scorre), e si dice
+       come si sposta */
+    if (giu.dito) { avvisoDueDitaMappaP2P(giu.svg); return; }
     const r = giu.svg.getBoundingClientRect();
     const upp = Math.max(giu.v.w / (r.width || 1), giu.v.h / (r.height || 1));
     const nv = { ...giu.v, x: giu.v.x - dx * upp, y: giu.v.y - dy * upp };
@@ -144744,13 +144843,19 @@ function armaMappaP2P(svg, m = MOTORE_MAPPA_P2P){
     if (p2pMappaPizzico) {
       /* finito il pizzico, il dito che resta non trascina e non tocca:
          si riparte quando si alzano tutte */
-      if (!p2pMappaDita.size) p2pMappaPizzico = null;
+      if (!p2pMappaDita.size) {
+        const pz = p2pMappaPizzico;
+        p2pMappaPizzico = null;
+        if (pz.svg.isConnected) pz.m.ridisegna();
+      }
       return;
     }
     const giu = p2pMappaGiu;
     p2pMappaGiu = null;
     if (!giu || !giu.svg.isConnected) return;
-    if (giu.mosso) { giu.m.ridisegna(); return; }
+    if (giu.mosso) { if (!giu.dito) giu.m.ridisegna(); return; }
+    /* il browser si e' preso il gesto (la pagina scorre): non e' un tocco */
+    if (ev.type === 'pointercancel') return;
     if (giu.pin) giu.m.tocca(+giu.pin.dataset.i);
   };
   window.addEventListener('pointerup', su);
@@ -144786,6 +144891,7 @@ let mercMappaModo = 'punti';         // (15 dic 2026) 'punti' | 'strade'
 let mercMappaStrada = null;          // le citta' della strada scelta per la griglia, o null
 let brumStrade = null;               // null: non chieste; false: ₿rum chiuso; {viaggi, abituali}
 let brumStradaScelta = 0;            // l'indice in stradeMappaBrum()
+let mercMappaSulleStrade = false;    // (17 dic 2026) la prossima vista inquadra le strade
 let brumAutoGiro = 0;                // il giro della macchinina (`giraAutoBrum`)
 /* PURA: la busta del server -> i comuni pronti per i grappoli. Ogni voce
    e' [lat, lon, «Nome (SIGLA)», quanti]: si tiene solo dentro l'Italia,
@@ -144880,7 +144986,9 @@ function disegnaMappaMerc(){
   if (!svg || !mercMappaDati) return;
   const r = svg.getBoundingClientRect();
   const W = r.width || 320, H = r.height || 360;
-  if (!mercMappaVista) mercMappaVista = vistaInteraMappaP2P(W, H);
+  if (!mercMappaVista) mercMappaVista = (mercMappaModo === 'strade' && mercMappaSulleStrade
+    && vistaStradeBrum(stradeMappaBrum(), W, H)) || vistaInteraMappaP2P(W, H);
+  mercMappaSulleStrade = false;
   const v = mercMappaVista, P = MAPPA_P2P_PROIEZIONE;
   const upp = Math.max(v.w / W, v.h / H);
   if (mercMappaModo === 'strade') { disegnaStradeMerc(svg, v, upp); return; }
@@ -155845,12 +155953,96 @@ function prendiStradeBrum(j){
           abituali: strade.filter(s => s.tipo === 'abituale').length};
 }
 function stradeMappaBrum(){ return brumStrade ? brumStrade.strade : []; }
-/* PURA: le parole del riquadro sotto la mappa */
-function rigaStradaBrum(s){
-  const pacchi = {piccolo: 'pacchi piccoli', medio: 'pacchi fino a medi', grande: 'pacchi fino a grandi'}[s.misura];
-  if (s.tipo === 'viaggio') return s.giorni + ' · ' + s.punti.length + ' città · ' + pacchi;
-  const giorni = s.giorni.length === 7 || !s.giorni.length ? 'tutti i giorni' : s.giorni.join(' · ');
-  return 'Tratta abituale · ' + giorni + ' · ' + pacchi;
+/* (17 dic 2026, cantiere brum-mappa-utile, Andrea: «non si capisce in
+   quale date arriva in quel paese… io clicco su quel percorso e in
+   automatico mi viene detto qualcosa»; bozze e testi approvati alle
+   10:21). Sotto la mappa l'ELENCO delle strade, una riga per strada (il
+   dito non deve centrare una linea sottile); il tocco su una strada,
+   nell'elenco o sulla mappa, apre il FOGLIO: quando passa giorno per
+   giorno, con le citta' di ogni giorno (le date le mandava gia' il
+   server, nelle tappe), e cosa ci si fa. Mai il nome di chi guida: una
+   strada con le date dice quando una persona e' fuori casa (15 dic). */
+const BRUM_PACCHI_TESTO = {piccolo: 'pacchi piccoli', medio: 'pacchi fino a medi',
+                           grande: 'pacchi fino a grandi'};
+/* PURA: «2026-12-22» -> la data, a mezzogiorno (nessun fuso la sposta
+   di giorno); null se non e' una data */
+function dataStradaBrum(g){
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(g || ''));
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3], 12);
+  return d.getMonth() === +m[2] - 1 ? d : null;
+}
+/* PURA: i giorni di un viaggio in breve, per la riga dell'elenco:
+   «lun 22 dic», «lun 22 – mar 23 dic», «lun 29 dic – sab 3 gen» */
+function giorniRigaBrum(s){
+  const d = s.punti.map(p => dataStradaBrum(p.giorno)).filter(Boolean);
+  if (!d.length) return s.giorni || '';
+  const a = d[0], b = d[d.length - 1];
+  const g = x => P2P_GIORNI_BREVI[x.getDay()] + ' ' + x.getDate();
+  const m = x => P2P_MESI_BREVI[x.getMonth()];
+  if (a.toDateString() === b.toDateString()) return g(a) + ' ' + m(a);
+  return a.getMonth() === b.getMonth() ? g(a) + ' – ' + g(b) + ' ' + m(b)
+                                       : g(a) + ' ' + m(a) + ' – ' + g(b) + ' ' + m(b);
+}
+/* PURA: i giorni di una tratta abituale, un <span> per pezzo: «Ogni lun
+   e ven», «Ogni lunedì e venerdì» (`lungo`), «Tutti i giorni» */
+function giorniAbitualeBrum(giorni, lungo){
+  const g = BRUM_GIORNI.filter(x => giorni.indexOf(x) >= 0);
+  if (!g.length || g.length === 7) return '<span>Tutti i giorni</span>';
+  /* i giorni corti da soli («lun», «mar», «dom») e la «e» il dizionario
+     non li tocca («mar» da solo e' anche marzo, una lettera sola non si
+     traduce): si scrivono gia' nella lingua dell'app, che cambiando
+     lingua ricarica la pagina. «Ogni» e «Tutti i giorni» restano voci */
+  const d = T_DATE[LINGUA];
+  const nomi = g.map(x => { const i = BRUM_GIORNI.indexOf(x);
+    return '<span>' + (lungo ? (d ? d.giorni : T_GIORNI)[i] : (d ? d.gcorti[i] : x)) + '</span>'; });
+  const e = ({en: 'and', es: 'y'})[LINGUA] || 'e';
+  return '<span>Ogni</span> ' + (nomi.length === 1 ? nomi[0]
+    : nomi.slice(0, -1).join(', ') + ' <span>' + e + '</span> ' + nomi[nomi.length - 1]);
+}
+/* PURA: «Quando passa» di un viaggio: le tappe di fila raccolte per
+   giorno, [{giorno: Date, citta: [...]}] */
+function quandoPassaBrum(s){
+  const giri = [];
+  for (const p of s.punti) {
+    const d = dataStradaBrum(p.giorno);
+    const ultimo = giri[giri.length - 1];
+    if (ultimo && d && ultimo.giorno && ultimo.giorno.toDateString() === d.toDateString()) ultimo.citta.push(p.nome);
+    else giri.push({giorno: d, citta: [p.nome]});
+  }
+  return giri;
+}
+/* PURA: la vista che inquadra tutte le strade, nella forma della scatola;
+   null senza strade. Mai piu' stretta di MAPPA_P2P_LARGO_MIN x 4 (una
+   tratta corta non diventa un primo piano), mai piu' larga dell'Italia */
+function vistaStradeBrum(strade, W, H){
+  const pts = [];
+  strade.forEach(s => s.punti.forEach(p => pts.push(p)));
+  if (!pts.length || !(W > 0) || !(H > 0)) return null;
+  let x0 = Math.min(...pts.map(p => p.x)), x1 = Math.max(...pts.map(p => p.x));
+  let y0 = Math.min(...pts.map(p => p.y)), y1 = Math.max(...pts.map(p => p.y));
+  const giro = Math.max(40, (x1 - x0) * 0.15, (y1 - y0) * 0.15);
+  x0 -= giro; x1 += giro; y0 -= giro; y1 += giro;
+  const intera = vistaInteraMappaP2P(W, H);
+  let upp = Math.max((x1 - x0) / W, (y1 - y0) / H, MAPPA_P2P_LARGO_MIN * 4 / W);
+  if (W * upp >= intera.w && H * upp >= intera.h) return intera;
+  const w = W * upp, h = H * upp;
+  return {x: (x0 + x1 - w) / 2, y: (y0 + y1 - h) / 2, w, h};
+}
+function nomeStradaBrum(s){
+  return nomeCortoMappaP2P(s.punti[0].nome) + (s.tipo === 'viaggio' ? ' → ' : ' ⇄ ')
+    + nomeCortoMappaP2P(s.punti[s.punti.length - 1].nome);
+}
+/* la riga dell'elenco: giorni · (citta') · pacchi, un pezzo per <span> */
+function rigaListaStradaBrum(s, i){
+  const sotto = s.tipo === 'viaggio'
+    ? '<span>' + esc(giorniRigaBrum(s)) + '</span> · <span>' + s.punti.length + ' città</span>'
+    : giorniAbitualeBrum(s.giorni, false);
+  return '<button type="button" class="bs-riga' + (i === brumStradaScelta ? ' scelta' : '')
+    + '" onclick="toccaStradaMerc(' + i + ')"><span class="bs-ico" aria-hidden="true">'
+    + (s.tipo === 'viaggio' ? '🗓' : '🛣') + '</span><span class="bs-t"><b>' + esc(nomeStradaBrum(s))
+    + '</b><small>' + sotto + ' · <span>' + BRUM_PACCHI_TESTO[s.misura] + '</span></small></span>'
+    + '<span class="bs-fr" aria-hidden="true">›</span></button>';
 }
 function htmlStradeMerc(){
   const strade = stradeMappaBrum();
@@ -155873,18 +156065,58 @@ function htmlStradeMerc(){
     + '<button type="button" onclick="zoomMappaMerc(-1)" aria-label="Allontana">−</button>'
     + '<button type="button" onclick="zoomMappaMerc(0)" aria-label="Tutta Italia">⟲</button></div>'
     + '<div class="bs-legenda"><span><i></i>Viaggio con date</span><span><i class="a"></i>Tratta abituale</span></div>';
-  const s = strade[brumStradaScelta];
-  if (s) {
-    const a = nomeCortoMappaP2P(s.punti[0].nome), b = nomeCortoMappaP2P(s.punti[s.punti.length - 1].nome);
-    h += '<div class="bs-riquadro"><div class="bs-ico">' + (s.tipo === 'viaggio' ? '🗓' : '🛣') + '</div>'
-      + '<div style="flex:1;min-width:0"><b>' + esc(a) + (s.tipo === 'viaggio' ? ' → ' : ' ⇄ ') + esc(b) + '</b>'
-      + '<div class="bs-sotto">' + esc(rigaStradaBrum(s)) + '</div>'
-      + (s.tipo === 'viaggio' ? '<div class="bs-citta">' + s.punti.map(p => esc(nomeCortoMappaP2P(p.nome))).join(' · ') + '</div>' : '')
-      + (s.annunci > 0 ? '<button type="button" class="bs-tasto" onclick="annunciStradaMerc(true)">🛍 Annunci lungo questa strada <span>'
-        + s.annunci + '</span></button>' : '')
-      + '</div></div>';
+  if (strade.length) h += '<div class="bs-lista"><div class="bs-lista-tit">Le strade dei prossimi 14 giorni</div>'
+    + '<div class="bs-righe">' + strade.map(rigaListaStradaBrum).join('') + '</div></div>';
+  return h + '<div class="p2p-mappa-nota">Solo le città, mai indirizzi né nomi. Tocca una strada sulla mappa o qui sopra.</div></div>';
+}
+/* IL FOGLIO DELLA STRADA: titolo, misura, «Quando passa», «Cosa puoi
+   fare». I tasti: gli annunci lungo la strada (se ce ne sono), «Devo
+   spedire un ordine» a chi e' entrato (Ordini: «Spedisci con ₿rum
+   ₿rum» trova la strada da solo), «Faccio anche io questa strada» a chi
+   ₿rum lo vede (la pagina del driver dice lei se serve un livello) */
+function htmlFoglioStradaBrum(s){
+  const misura = BRUM_MISURE_TESTO[s.misura].replace(/^[^(]*/, '').trim();
+  let h = '<h3 id="brumStradaTit">' + (s.tipo === 'viaggio' ? '🗓 ' : '🛣 ') + esc(nomeStradaBrum(s)) + '</h3>'
+    + '<div class="bs-sot"><span>' + (s.tipo === 'viaggio' ? 'Viaggio con date' : 'Tratta abituale')
+    + '</span> · <span>' + BRUM_PACCHI_TESTO[s.misura] + '</span> <span>' + misura + '</span></div>'
+    + '<div class="bs-sez">Quando passa</div><div class="bs-quando">';
+  if (s.tipo === 'viaggio') {
+    for (const g of quandoPassaBrum(s)) {
+      h += '<div><b>' + (g.giorno ? T_GIORNI[(g.giorno.getDay() + 6) % 7] + ' ' + g.giorno.getDate() + ' '
+        + T_MESI[g.giorno.getMonth()] : esc(s.giorni)) + '</b><span>'
+        + g.citta.map(c => esc(nomeCortoMappaP2P(c))).join(' · ') + '</span></div>';
+    }
+  } else {
+    h += '<div><b>' + giorniAbitualeBrum(s.giorni, true) + '</b>'
+      + '<span>Nei due versi. L\'ora la decidete in chat.</span></div>';
   }
-  return h + '<div class="p2p-mappa-nota">Solo le città, mai indirizzi né nomi. Tocca una strada per vedere città e giorni.</div></div>';
+  h += '</div><div class="bs-sez">Cosa puoi fare</div>';
+  if (s.annunci > 0) h += '<button type="button" class="bs-azione prima" onclick="azioneStradaBrum(\'annunci\')">'
+    + '<span class="bs-ico" aria-hidden="true">🛍</span><span class="bs-t"><b>Annunci lungo questa strada</b>'
+    + '<small>Compri da chi vende in queste città: il pacco può viaggiare su questa strada.</small></span>'
+    + '<span class="bs-n">' + s.annunci + '</span></button>';
+  if (!DEMO && !VETRINA && myTgId) h += '<button type="button" class="bs-azione" onclick="azioneStradaBrum(\'ordini\')">'
+    + '<span class="bs-ico" aria-hidden="true">📦</span><span class="bs-t"><b>Devo spedire un ordine</b>'
+    + '<small>Nell\'ordine pagato, «Spedisci con ₿rum ₿rum» trova da solo questa strada se passa dalla tua città.</small></span></button>';
+  if (!DEMO && !VETRINA && myBrum) h += '<button type="button" class="bs-azione" onclick="azioneStradaBrum(\'guida\')">'
+    + '<span class="bs-ico" aria-hidden="true">🚗</span><span class="bs-t"><b>Faccio anche io questa strada</b>'
+    + '<small>Aggiungi la tua tratta e porta pacchi in cambio di sats.</small></span></button>';
+  return h + '<div class="bs-nota">Solo le città, mai indirizzi né nomi.</div>';
+}
+function apriFoglioStradaBrum(){
+  const s = stradeMappaBrum()[brumStradaScelta];
+  const corpo = el('brumStradaCorpo');
+  if (!s || !corpo) return;
+  corpo.innerHTML = htmlFoglioStradaBrum(s);
+  el('sheetBg').classList.add('open');
+  el('brumStradaSheet').classList.add('open');
+}
+function azioneStradaBrum(cosa){
+  haptic();
+  navChiudiStrato({t: 'f', k: 'brumStradaSheet'});
+  if (cosa === 'annunci') annunciStradaMerc(true);
+  else if (cosa === 'ordini') go('affari');
+  else if (cosa === 'guida') go('brum');
 }
 /* il disegno: la sagoma, le strade (la scelta per ultima, sopra), i nomi
    di partenza e arrivo della scelta, e il <g> della macchinina */
@@ -155971,15 +156203,28 @@ function modoMappaMerc(modo){
   mercMappaModo = modo === 'strade' ? 'strade' : 'punti';
   mercMappaComune = '';
   mercMappaStrada = null;
+  /* (17 dic 2026) le Strade si aprono inquadrate sulle strade, i Punti
+     sull'Italia intera come sempre; il ⟲ torna all'Italia intera */
+  mercMappaVista = null;
+  mercMappaSulleStrade = mercMappaModo === 'strade';
   ricaricaGrigliaMappaMerc();
 }
+/* il tocco su una strada (sulla mappa o nell'elenco): la sceglie e apre
+   il suo foglio — anche quando era gia' la scelta (17 dic 2026: col
+   viaggio solo, il tocco non faceva niente) */
 function toccaStradaMerc(i){
-  if (!stradeMappaBrum()[i] || i === brumStradaScelta) return;
+  if (!stradeMappaBrum()[i]) return;
   haptic();
+  /* il tocco sulla mappa arriva dal gesto (pointerup): il click che il
+     browser manda dopo cadrebbe sul velo appena aperto e richiuderebbe
+     il foglio. Lo scarta tapFuoriSheet, con l'orologio del + del P2P */
+  p2pPiuGestoAt = performance.now();
+  const cambia = i !== brumStradaScelta;
   brumStradaScelta = i;
   /* la griglia filtrata seguiva la strada di prima: torna quella di tutti */
-  if (mercMappaStrada) { mercMappaStrada = null; ricaricaGrigliaMappaMerc(); return; }
-  renderMappaMerc();
+  if (cambia && mercMappaStrada) { mercMappaStrada = null; ricaricaGrigliaMappaMerc(); }
+  else if (cambia) renderMappaMerc();
+  apriFoglioStradaBrum();
 }
 function annunciStradaMerc(si){
   haptic();

@@ -114911,7 +114911,10 @@ def prove_introduzioni_leggibili():
         ".ctrl-riga .ctrl-nota",                  # «per N pezzi»: un dato
         ".cambio-euro",                           # il «≈ 0,81 €» del Cambio: un dato (28 ott 2026)
         ".punto-salvato .ps-dove",                # un indirizzo
-        ".ordine-num"])                           # il numero d'ordine
+        ".ordine-num",                            # il numero d'ordine
+        # (17 dic 2026, brum-mappa) le strade di ₿rum ₿rum: i due titoli
+        # di sezione, e sotto il nome della strada giorni, citta' e pacchi
+        ".bs-lista-tit", ".bs-foglio .bs-sez", ".bs-riga small"])
     prova("a 12,5px in --muted restano solo controlli, titoli e dati "
           "(regole CSS)", RESTANO_CSS, regole)
     linea = []
@@ -147262,11 +147265,18 @@ def prove_dati_spedizione_copia():
     _sb = mini[_i_sb:_f_sb] if _f_sb >= 0 else ""
     # IL TERZO (14 dic 2026): lo swipe a mano delle foto del B&B,
     # passivo, appeso a `document` (Cantieri, «swipe foto B&B»)
-    prova("...i touchstart sono tre: la pagina, la cassa e le foto del B&B",
-          (3, ["document", "corpo"], 1),
+    # IL QUARTO (17 dic 2026, brum-mappa): l'svg delle mappe, NON passivo
+    # ma solo per due dita (Cantieri, «La mappa delle strade di ₿rum ₿rum
+    # resa utile»): un dito solo resta del browser, e su una mappa non
+    # c'e' niente da copiare
+    prova("...i touchstart sono quattro: la pagina, la cassa, le foto del B&B "
+          "e le mappe (che fermano solo due dita)",
+          (4, ["document", "corpo", "svg"], 1, True),
           (mini.count("addEventListener('touchstart'"),
            re.findall(r"(\w+)\.addEventListener\('touchstart'", mini),
-           mini.count("document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});")))
+           mini.count("document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});"),
+           "const dueDita = ev => { if (ev.touches.length > 1 && ev.cancelable) ev.preventDefault(); };\n"
+           "  svg.addEventListener('touchstart', dueDita, { passive: false });" in mini))
     prova("...e quello della cassa e' passivo, guarda solo il francobollo "
           "con la foto e non consuma", True,
           bool(_sb) and ".ctrl-mini[data-sbircia]" in _sb
@@ -189693,6 +189703,220 @@ console.log(JSON.stringify(out));
     prova("il nome nel disegno passa da esc()", True,
           merc.count("esc(g.comuni.length === 1 ? nomeCortoMappaP2P(g.comuni[0])") == 1
           and "aria-label=\"' + esc(titolo)" in merc)
+
+
+def prove_brum_mappa_utile():
+    """LA MAPPA DELLE STRADE RESA UTILE (17 dic 2026, cantiere brum-mappa,
+    Andrea: «quando swippo non riesco a scorrere bene la pagina», «non si
+    capisce in quale date arriva in quel paese», «io clicco su quel
+    percorso e in automatico mi viene detto qualcosa»).
+
+    QUEL CHE SI ROMPE IN SILENZIO: un `touch-action:none` rimesso sull'svg
+    (la pagina torna a fermarsi sotto il dito); il dito solo che torna a
+    trascinare la mappa; le due dita che non fermano piu' la pagina; un
+    pointercancel (il browser che si prende lo scorrere) letto come
+    tocco; il click fantasma che richiude il foglio appena aperto; il
+    foglio non registrato in closeSheet; le date per tappa (arrivano dal
+    server) ignorate di nuovo; i giorni corti da soli messi nel
+    dizionario («mar» e' anche marzo)."""
+    print("\n[brum-mappa: due dita, il foglio della strada, le date]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    # --- 1) IL CSS E LE CUCITURE ---------------------------------------------
+    prova("l'svg delle mappe lascia scorrere la pagina in verticale (pan-y), "
+          "non la ferma piu' (none)", [True, False],
+          ["touch-action:pan-y;cursor:grab}" in mini, "touch-action:none;cursor:grab}" in mini])
+    arma = _fn_js(mini, "function armaMappaP2P(svg, m = MOTORE_MAPPA_P2P){")
+    prova("le due dita fermano la pagina (touchstart/touchmove non passivi), "
+          "il pointercancel non e' un tocco", [True, 2, True],
+          ["ev.touches.length > 1 && ev.cancelable" in arma,
+           arma.count("dueDita, { passive: false }"),
+           "if (ev.type === 'pointercancel') return;" in arma])
+    tocca = _fn_js(mini, "function toccaStradaMerc(i){")
+    prova("il tocco su una strada apre SEMPRE il foglio (anche la strada gia' "
+          "scelta) e scarta il click fantasma che lo richiuderebbe", [True, True, False],
+          ["apriFoglioStradaBrum();" in tocca, "p2pPiuGestoAt = performance.now();" in tocca,
+           "if (i === brumStradaScelta) return" in tocca])
+    prova("il foglio della strada sta in closeSheet ed e' un dialogo col titolo",
+          [True, True],
+          ["el('brumStradaSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"),
+           '<div class="sheet bs-foglio" id="brumStradaSheet" role="dialog" aria-modal="true" '
+           'aria-labelledby="brumStradaTit">' in mini])
+    foglio = _fn_js(mini, "function htmlFoglioStradaBrum(s){")
+    prova("il foglio non scrive chi guida (decisione del 15 dic)", [False, False],
+          ["s.nome" in foglio or "s.chi" in foglio, "s.driver" in foglio])
+    nuove = "".join(_fn_js(mini, f) for f in (
+        "function spostaMappaP2P(svg, dx, dy, m){", "function avvisoDueDitaMappaP2P(svg){",
+        "function htmlStradeMerc(){", "function apriFoglioStradaBrum(){", "function toccaStradaMerc(i){"))
+    prova("niente requestAnimationFrame nuovi (il censimento resta quello)", 0,
+          nuove.count("requestAnimationFrame"))
+
+    # --- 2) IL DIZIONARIO -----------------------------------------------------
+    voci = {}
+    for f in ("en", "es"):
+        testo = open(os.path.join("lingua", f + ".js"), encoding="utf-8").read()
+        voci[f] = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M))
+    prova("i giorni corti da soli e la «e» NON sono voci del dizionario "
+          "(«mar» da solo e' anche marzo): li scrive la pagina nella lingua", [],
+          sorted(k for f in voci for k in voci[f] & {"lun", "mar", "mer", "gio", "ven", "sab", "dom", "e"}))
+    prova("...le frasi nuove del foglio si', in inglese e in spagnolo", [],
+          sorted(k + " (" + f + ")" for f in voci for k in (
+              "✌️ Usa due dita per muovere la mappa", "Le strade dei prossimi 14 giorni",
+              "Quando passa", "Cosa puoi fare", "{} città", "Ogni", "Tutti i giorni",
+              "pacchi fino a medi", "(sta in uno zaino)") if k not in voci[f]))
+
+    # --- 3) LE FUNZIONI PURE --------------------------------------------------
+    pure = (_riga_js(mini, "const P2P_GIORNI_BREVI = ") + _riga_js(mini, "const P2P_MESI_BREVI = ")
+            + _riga_js(mini, "const T_GIORNI = ") + _riga_js(mini, "const T_MESI = ")
+            + _riga_js(mini, "const BRUM_GIORNI = ") + _riga_js(mini, "const MAPPA_P2P_PROIEZIONE = ")
+            + _riga_js(mini, "const MAPPA_P2P_LARGO_MIN = ")
+            + pezzo_js(mini, "const T_DATE = {", "}};") + "}};\n"
+            + _fn_js(mini, "function vistaInteraMappaP2P(W, H){")
+            + _fn_js(mini, "function dataStradaBrum(g){")
+            + _fn_js(mini, "function giorniRigaBrum(s){")
+            + _fn_js(mini, "function giorniAbitualeBrum(giorni, lungo){")
+            + _fn_js(mini, "function quandoPassaBrum(s){")
+            + _fn_js(mini, "function vistaStradeBrum(strade, W, H){"))
+    banco = "let LINGUA = 'it';\n" + pure + r"""
+const v = (nome, giorno, x, y) => ({nome, giorno, x, y});
+const viaggio = {tipo: 'viaggio', giorni: '', punti: [
+  v('Torino (TO)', '2026-12-22', 100, 300), v('Milano (MI)', '2026-12-22', 200, 290),
+  v('Brescia (BS)', '2026-12-22', 260, 285), v('Verona (VR)', '2026-12-23', 330, 290),
+  v('Rovereto (TN)', '2026-12-23', 360, 240), v('Dro (TN)', '2026-12-23', 350, 225)]};
+const out = {};
+const d = dataStradaBrum('2026-12-22');
+out.data = [d.getDay(), d.getDate(), d.getHours(), dataStradaBrum('2026-02-30'), dataStradaBrum('dopo')];
+out.riga = [giorniRigaBrum(viaggio),
+  giorniRigaBrum({punti: [v('A', '2026-12-29'), v('B', '2027-01-02')]}),
+  giorniRigaBrum({punti: [v('A', '2026-12-22'), v('B', '2026-12-22')]}),
+  giorniRigaBrum({giorni: 'senza date', punti: [v('A', ''), v('B', '')]})];
+out.passa = quandoPassaBrum(viaggio).map(g => [g.giorno.getDate(), g.citta]);
+out.abituale = [giorniAbitualeBrum(['ven', 'lun'], false), giorniAbitualeBrum(['mer'], true),
+  giorniAbitualeBrum(['lun', 'mer', 'ven'], false), giorniAbitualeBrum([], false),
+  giorniAbitualeBrum(BRUM_GIORNI, true)];
+LINGUA = 'en'; out.en = [giorniAbitualeBrum(['ven', 'lun'], false), giorniAbitualeBrum(['lun', 'ven'], true)];
+LINGUA = 'es'; out.es = giorniAbitualeBrum(['mar', 'sab'], false);
+LINGUA = 'it';
+const W = 360, H = 300, vi = vistaStradeBrum([viaggio], W, H);
+const dentro = viaggio.punti.every(p => p.x > vi.x && p.x < vi.x + vi.w && p.y > vi.y && p.y < vi.y + vi.h);
+out.vista = [dentro, Math.abs(vi.w / vi.h - W / H) < 1e-9, vi.w < vistaInteraMappaP2P(W, H).w];
+const corta = vistaStradeBrum([{punti: [v('A', '', 500, 500), v('B', '', 505, 502)]}], W, H);
+out.corta = corta.w >= MAPPA_P2P_LARGO_MIN * 4 - 1e-9;
+out.vuota = [vistaStradeBrum([], W, H), vistaStradeBrum([viaggio], 0, H)];
+const tutta = vistaStradeBrum([{punti: [v('A', '', 0, 0), v('B', '', 970, 1250)]}], W, H);
+out.tutta = JSON.stringify(tutta) === JSON.stringify(vistaInteraMappaP2P(W, H));
+console.log(JSON.stringify(out));
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("brum-mappa: il banco delle funzioni pure", "node non c'e'")
+    else:
+        prova("la data della tappa: martedi' 22, a mezzogiorno; una data finta e' null",
+              [2, 22, 12, None, None], r.get("data"))
+        prova("la riga dell'elenco: i giorni del viaggio in breve, anche a cavallo "
+              "dei mesi, uno solo, e senza date il testo del server",
+              ["mar 22 – mer 23 dic", "mar 29 dic – sab 2 gen", "mar 22 dic", "senza date"],
+              r.get("riga"))
+        prova("«Quando passa»: le tappe raccolte per giorno, nell'ordine della strada",
+              [[22, ["Torino (TO)", "Milano (MI)", "Brescia (BS)"]],
+               [23, ["Verona (VR)", "Rovereto (TN)", "Dro (TN)"]]], r.get("passa"))
+        prova("la tratta abituale: i giorni in ordine di settimana, corti nella riga, "
+              "lunghi nel foglio, «Tutti i giorni» senza giorni o con tutti e sette",
+              ["<span>Ogni</span> <span>lun</span> <span>e</span> <span>ven</span>",
+               "<span>Ogni</span> <span>mercoledì</span>",
+               "<span>Ogni</span> <span>lun</span>, <span>mer</span> <span>e</span> <span>ven</span>",
+               "<span>Tutti i giorni</span>", "<span>Tutti i giorni</span>"], r.get("abituale"))
+        prova("...in inglese e in spagnolo i giorni e la «e» li scrive gia' la pagina",
+              [["<span>Ogni</span> <span>Mon</span> <span>and</span> <span>Fri</span>",
+                "<span>Ogni</span> <span>Monday</span> <span>and</span> <span>Friday</span>"],
+               "<span>Ogni</span> <span>mar</span> <span>y</span> <span>sáb</span>"],
+              [r.get("en"), r.get("es")])
+        prova("la mappa si apre inquadrata sulle strade: tutte le tappe dentro, "
+              "nella forma della scatola, piu' stretta dell'Italia intera",
+              [True, True, True], r.get("vista"))
+        prova("...una strada corta non diventa un primo piano (almeno 4 volte la vista "
+              "piu' stretta), senza strade o senza misura niente, e mai oltre l'Italia",
+              [True, [None, None], True], [r.get("corta"), r.get("vuota"), r.get("tutta")])
+
+    # --- 4) LE DITA (banco del motore comune) ---------------------------------
+    gesti = (r"""
+const P = {}, W = {};
+let ora = 0;
+const timers = [];
+function setTimeout(f){ timers.push(f); return timers.length; }
+function clearTimeout(){}
+const window = { addEventListener: (t, f) => { W[t] = f; } };
+const box = { kids: [], querySelector(){ return this.kids[0] || null; }, appendChild(a){ this.kids.push(a); } };
+const document = { createElement: () => { const c = new Set(); return {
+  style: {}, setAttribute(){}, classList: { add: x => c.add(x), remove: x => c.delete(x), has: x => c.has(x) } }; } };
+const svg = { isConnected: true, parentNode: box, vb: '', addEventListener: (t, f) => { P[t] = f; },
+  getBoundingClientRect: () => ({ width: 300, height: 300, left: 0, top: 0 }),
+  setAttribute(k, x){ if (k === 'viewBox') this.vb = x; } };
+let vista = { x: 0, y: 0, w: 300, h: 300 };
+const log = { metti: 0, ridisegna: 0, tocca: [] };
+const m = { vista: () => vista, metti: nv => { vista = nv; log.metti++; },
+  ridisegna: () => log.ridisegna++, tocca: i => log.tocca.push(i) };
+function zoomQuiMappaP2P(s, x, y, f, mm){ log.zoom = (log.zoom || 0) + 1; }
+const MAPPA_P2P_ZOOM = 2.5;
+const pin = { dataset: { i: '3' } };
+const bersaglio = { closest: s => s === '.p2p-mappa-pin' ? pin : null };
+const ev = (id, x, y, tipo = 'touch', type = 'pointermove') =>
+  ({ pointerId: id, clientX: x, clientY: y, pointerType: tipo, target: bersaglio, type });
+"""
+        + _riga_js(mini, "let p2pMappaGiu = ") + _riga_js(mini, "let p2pMappaDita = ")
+        + _riga_js(mini, "let p2pMappaPizzico = ") + _riga_js(mini, "let p2pMappaAvviso = ")
+        + _riga_js(mini, "let p2pMappaFinestra = ")
+        + _fn_js(mini, "function distanzaDitaMappaP2P(){")
+        + _fn_js(mini, "function spostaMappaP2P(svg, dx, dy, m){")
+        + _fn_js(mini, "function avvisoDueDitaMappaP2P(svg){")
+        + arma + r"""
+armaMappaP2P(svg, m);
+const out = {};
+// un dito, in verticale: la mappa resta ferma, l'avviso si', niente tocco
+P.pointerdown(ev(1, 100, 100)); W.pointermove(ev(1, 100, 160));
+W.pointercancel(ev(1, 100, 160, 'touch', 'pointercancel'));
+out.undito = [log.metti, svg.vb, box.kids.length === 1 && box.kids[0].classList.has('vista'), log.tocca.length, log.ridisegna];
+timers.forEach(f => f());
+out.sparito = box.kids[0].classList.has('vista');
+// il browser si prende il gesto prima dei 6 px: e' uno scorrere, non un tocco
+P.pointerdown(ev(2, 100, 100)); W.pointercancel(ev(2, 100, 102, 'touch', 'pointercancel'));
+out.cancel = log.tocca.length;
+// un tocco vero sulla strada: tocca
+P.pointerdown(ev(3, 100, 100)); W.pointerup(ev(3, 101, 101, 'touch', 'pointerup'));
+out.tocco = log.tocca.slice();
+// col mouse si trascina ancora, come prima
+P.pointerdown(ev(4, 100, 100, 'mouse')); W.pointermove(ev(4, 130, 100, 'mouse'));
+W.pointerup(ev(4, 130, 100, 'mouse', 'pointerup'));
+out.mouse = [log.metti, Math.round(vista.x), log.ridisegna];
+// due dita giu' di 50 px: la mappa segue il punto di mezzo, poi si ridisegna
+vista = { x: 0, y: 0, w: 300, h: 300 }; log.metti = 0; log.ridisegna = 0;
+P.pointerdown(ev(5, 100, 100)); P.pointerdown(ev(6, 200, 100));
+W.pointermove(ev(5, 100, 150)); W.pointermove(ev(6, 200, 150));
+const yDopo = Math.round(vista.y);
+W.pointerup(ev(5, 100, 150, 'touch', 'pointerup')); W.pointerup(ev(6, 200, 150, 'touch', 'pointerup'));
+out.duedita = [yDopo, log.ridisegna, log.tocca.length];
+// la pagina si ferma solo a due dita
+let fermi = 0;
+const te = n => ({ touches: { length: n }, cancelable: true, preventDefault: () => fermi++ });
+P.touchmove(te(1)); P.touchstart(te(1)); const conUno = fermi;
+P.touchmove(te(2)); P.touchstart(te(2));
+out.pagina = [conUno, fermi];
+console.log(JSON.stringify(out));
+""")
+    r = _node_banco(gesti)
+    if r is None:
+        salta("brum-mappa: il banco delle dita", "node non c'e'")
+        return
+    prova("un dito sulla mappa: la mappa resta ferma (la pagina scorre), appare "
+          "«✌️ Usa due dita», e lo scorrere non diventa un tocco", [0, "", True, 0, 0],
+          r.get("undito"))
+    prova("...l'avviso se ne va da solo", False, r.get("sparito"))
+    prova("il browser che si prende il gesto (pointercancel) non apre il foglio", 0, r.get("cancel"))
+    prova("un tocco fermo sulla strada la sceglie", [3], r.get("tocco"))
+    prova("col mouse (PC) si trascina ancora con un dito", [1, -30, 1], r.get("mouse"))
+    prova("due dita giu' di 50 px: la mappa segue (vista 50 px piu' su), si "
+          "ridisegna una volta, nessun tocco", [-50, 1, 1], r.get("duedita"))
+    prova("la pagina si ferma solo con due dita sulla mappa", [0, 2], r.get("pagina"))
 
 
 def prove_mappa_ritocchi():
@@ -263758,7 +263982,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -269186,6 +269410,7 @@ def main():
               prove_mappa_contanti,
               prove_mappa_ritiro,
               prove_mappa_ritocchi,
+              prove_brum_mappa_utile,
               prove_riquadro_contanti_sepa,
               prove_banner_ingresso, prove_tour_banner_p2p,
               prove_reputazione_p2p, prove_dati_reputazione_p2p,

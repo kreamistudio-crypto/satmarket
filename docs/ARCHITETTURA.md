@@ -34213,7 +34213,12 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `grappoliMappaP2P`, sagoma come tratto con lo spessore per zoom),
   vista in `p2pMappaVista` (dal 3 nov 2026 anche pizzico, rotellina e
   doppio tocco: `zoomFissoMappaP2P` col punto fermo, `zoomQuiMappaP2P`
-  che ridisegna al fotogramma, le dita in `p2pMappaDita`), proiezione `MAPPA_P2P_PROIEZIONE` uguale a
+  che ridisegna al fotogramma, le dita in `p2pMappaDita`; dal 17 dic 2026
+  DUE DITA su tutte le mappe del motore `armaMappaP2P`: `touch-action:pan-y`,
+  un dito solo lascia scorrere la pagina e accende `avvisoDueDitaMappaP2P`,
+  due dita fermano la pagina e il pizzico segue il punto di mezzo con
+  `spostaMappaP2P`, un `pointercancel` non e' mai un tocco; Cantieri, «La
+  mappa delle strade di ₿rum ₿rum resa utile»), proiezione `MAPPA_P2P_PROIEZIONE` uguale a
   quella di `genera_mappa_italia.py`. IL GIRO: `registraOrdiniP2P` la dichiara nella POST
   dell'intestazione (`zone: {ordine: zona}`, da `zoneDaDichiarareP2P`:
   solo le righe `mio` col contanti); la rotta chiama
