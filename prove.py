@@ -217822,6 +217822,7 @@ r.ind = ['https://www.vinted.it/items/11241114007-maglione-beige?referrer=catalo
          'https://www.subito.it/annunci-italia/vendita/biciclette/',
          'https://subito.it/biciclette/x-teramo-672159266.htm'].map(annuncioDaIndirizzo);
 r.prezzi = [5, '5.00', '1.250', '1.250,50', '5,00 €', 'abc', -3, 0, '12.5.3'].map(prezzoPorta);
+r.entita = ['Bici 24&quot; da ragazza/donna \u2013', 'Tom &amp; Jerry', 'l&#39;ultima &#x27;x&#x27;', '&amp;quot;', '&lt;b&gt;', '&#0;'].map(t => testoPorta(t, 120));
 const ld = JSON.stringify({'@type': 'Product', name: 'Maglione beige', description: 'Maglione caldo\n\n\n\nbeige',
   image: 'https://images1.vinted.net/t/A/f800/a.webp?s=1',
   offers: {'@type': 'Offer', priceCurrency: 'EUR', price: 5}, '@context': 'https://schema.org'});
@@ -217876,6 +217877,8 @@ console.log(JSON.stringify(r));
           out["vinted"])
     prova("...un prezzo in dollari non diventa euro (resta da scrivere)", 0, out["dollari"]["prezzo"])
     prova("...il Product si trova anche dentro un @graph", "G", out["grafo"])
+    prova("le entita' HTML del JSON-LD di Subito diventano caratteri (visto dal vivo: «24&quot;»)",
+          ['Bici 24" da ragazza/donna \u2013', "Tom & Jerry", "l'ultima 'x'", "&quot;", "<b>", "&#0;"], out["entita"])
     prova("Subito: titolo e descrizione dalla pagina, il prezzo «1.250 €», solo le foto di sbito.it",
           {"store": "subito", "link": "https://www.subito.it/biciclette/ruote-ffwd-f9-disc-teramo-672159266.htm",
            "titolo": "Ruote FFWD F9 disc", "descrizione": "Ruote in carbonio,\nusate poco", "prezzo": 1250,

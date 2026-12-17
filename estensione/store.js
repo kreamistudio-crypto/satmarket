@@ -60,8 +60,19 @@ function annuncioDaIndirizzo(href){
 }
 
 /* PURA: un testo pulito, a una riga o a capo, tagliato al massimo */
+/* PURA: le entita' HTML che Subito lascia nel JSON-LD («24&quot; da
+   ragazza», visto dal vivo 17 dic 2026): si traducono in caratteri.
+   &amp; per ultimo, cosi' «&amp;quot;» resta «&quot;» come scritto. */
+function entitaPorta(s){
+  return s.replace(/&(?:quot|#0*34|#x0*22);/gi, '"').replace(/&(?:apos|#0*39|#x0*27);/gi, "'")
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d{1,7});/g, (m, n) => { const c = Number(n); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; })
+    .replace(/&#x([0-9a-f]{1,6});/gi, (m, n) => { const c = parseInt(n, 16); return c > 0 && c < 0x110000 ? String.fromCodePoint(c) : m; })
+    .replace(/&amp;/gi, '&');
+}
+
 function testoPorta(t, max, aCapo){
-  let s = String(t == null ? '' : t).replace(/\r\n?/g, '\n');
+  let s = entitaPorta(String(t == null ? '' : t)).replace(/\r\n?/g, '\n');
   s = aCapo ? s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n') : s.replace(/\s+/g, ' ');
   return s.trim().slice(0, max);
 }
