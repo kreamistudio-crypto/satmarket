@@ -1135,6 +1135,10 @@ PRENOTAZIONI_BNB_SOLO_ADMIN = True
 # le notti prenotate la', e ogni casa ha il suo link .ics di Barattolo.
 # False = i link restano salvati ma non si leggono.
 BNB_ICAL_ATTIVO = True
+# Le camere dal mini sito beb.it (17 dic 2026): in «Affittare» il tasto
+# «📥 Importa da beb.it» riempie il modulo con una camera del sito di
+# Bed-and-Breakfast.it. False = il tasto sparisce.
+BNB_IMPORTA_BEB_ATTIVO = True
 # ...e UN messaggio del bot, una volta sola, a chi ha gia' annunci nel B&B
 # non ancora prenotabili a notti (testo di Andrea, 13 dic 2026). Parte un
 # minuto dopo il primo avvio; mai sul collaudo. False = non parte.

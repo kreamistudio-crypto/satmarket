@@ -245,6 +245,7 @@ collaudo_carrello_piu_negozi
 collaudo_prestolo
 collaudo_prenotazioni_bnb
 collaudo_ical_bnb
+collaudo_importa_beb
 collaudo_ordini_gruppo
 collaudo_brum_brum
 collaudo_ferie_da_parte

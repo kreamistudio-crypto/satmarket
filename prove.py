@@ -64457,6 +64457,7 @@ LEVE_NEL_LIBRO = {
     "PRENOTAZIONI_BNB": "Le prenotazioni del B&Barattolo",
     # il calendario del sito di chi affitta (17 dic 2026, cantiere ical-bnb)
     "BNB_ICAL_ATTIVO": "Il calendario del sito di chi affitta",
+    "BNB_IMPORTA_BEB_ATTIVO": "Le camere dal mini sito beb.it",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
     # l'ebook dell'autore (16 dic 2026)
@@ -167707,6 +167708,8 @@ def prove_freni():
            "bnb_richiesta": (10, 3600), "bnb_chiusi": (30, 3600),
            # (17 dic 2026, ical-bnb) collegare il calendario del sito
            "bnb_ical": (20, 3600),
+           # (17 dic 2026, importa-beb) leggere il mini sito e una camera
+           "beb_sito": (10, 3600), "beb_camera": (30, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),

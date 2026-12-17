@@ -2020,3 +2020,9 @@ frase: Hai un negozio PrestaShop? Ora lo colleghi a Barattolo come Shopify e Woo
 dove: Profilo → «📥 Carica prodotti» → «PrestaShop».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-17 · importa-beb
+frase: Hai il mini sito di Bed-and-Breakfast.it? Non riscrivere le tue camere: in Vendi scegli «Affittare», tocca «📥 Importa da beb.it» e incolla il link. Ogni camera arriva nel modulo con titolo, descrizione, foto, ospiti e servizi: tu scrivi il prezzo a notte e pubblichi.
+dove: Vendi → «🏡 Affittare» → «📥 Importa da beb.it».
+leva: BNB_IMPORTA_BEB_ATTIVO accesa di serie
+pubblico: no

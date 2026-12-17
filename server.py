@@ -3531,6 +3531,9 @@ FRENI = {
     # (17 dic 2026) collegare il calendario del sito: ogni volta il server
     # bussa a un indirizzo scritto da chi affitta, quindi pochi all'ora
     "bnb_ical": (20, 3600),
+    # (17 dic 2026) leggere il mini sito beb.it (una pagina) e prendere
+    # le foto di una camera (fino a cinque): il server bussa fuori
+    "beb_sito": (10, 3600), "beb_camera": (30, 3600),
     "anteprima": (60, 3600),    # l'anteprima della foto sul server, per persona
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
@@ -52493,6 +52496,10 @@ def _leve_stato():
                          "salvati ma non si leggono, le notti prese fuori "
                          "non chiudono piu' quelle di qui e il link .ics "
                          "di Barattolo risponde 404"),
+            _leva("Prenotazioni del B&B: importa da beb.it",
+                  "BNB_IMPORTA_BEB_ATTIVO", bool(BNB_IMPORTA_BEB_ATTIVO),
+                  spento="il tasto «Importa da beb.it» sparisce da "
+                         "«Affittare»; gli annunci già nati restano"),
             _leva("Prenotazioni del B&B: solo moderatori",
                   "PRENOTAZIONI_BNB_SOLO_ADMIN", PRENOTAZIONI_BNB_SOLO_ADMIN,
                   acceso="le case a notti le mettono, le prenotano e le "
@@ -65170,6 +65177,16 @@ try:
     BNB_ICAL_ATTIVO = BNB_ICAL_ATTIVO is not False
 except ImportError:
     BNB_ICAL_ATTIVO = True
+# L'IMPORT DAL MINI SITO beb.it (17 dic 2026, cantiere importa-beb,
+# Andrea sceglie il tasto per tutti, piano e testi approvati): chi ha il
+# mini sito di Bed-and-Breakfast.it incolla il link e le sue camere
+# riempiono il modulo «Affittare», una alla volta. Accesa di serie;
+# False nel config = il tasto sparisce e le due rotte dicono 404.
+try:
+    from config import BNB_IMPORTA_BEB_ATTIVO
+    BNB_IMPORTA_BEB_ATTIVO = BNB_IMPORTA_BEB_ATTIVO is not False
+except ImportError:
+    BNB_IMPORTA_BEB_ATTIVO = True
 
 
 def bnb_aperte_per(tg_id) -> bool:
@@ -66588,6 +66605,357 @@ def bnb_ical_esporta(chiave: str):
                     media_type="text/calendar; charset=utf-8",
                     headers={"Cache-Control": "no-store",
                              "X-Robots-Tag": "noindex"})
+
+
+# ── L'IMPORT DAL MINI SITO beb.it (17 dic 2026, cantiere importa-beb) ──
+# Richiesta di Luca «Un tempo per te» via Andrea; Andrea sceglie il tasto
+# per tutti (card) e approva piano e testi alle 10:17. Chi ha il mini
+# sito di Bed-and-Breakfast.it (beb.it/<nome>) incolla il link in
+# «Affittare»: il server legge la pagina, elenca le camere, e una camera
+# scelta RIEMPIE IL MODULO (titolo, descrizione, foto, ospiti, camere,
+# servizi, citta'). Niente nasce da solo: il prezzo non sta sul mini sito
+# (solo nel booking engine) e chi affitta lo scrive, poi «Pubblica» come
+# sempre, con la moderazione di sempre.
+# PERCHE' COSI':
+#   1. LA PAGINA E' Next.js: i dati veri non stanno nell'HTML disegnato
+#      ma nel carico `self.__next_f.push([1,"…"])` — una stringa JSON che
+#      contiene `"camere":[…]` con nome, descrizione lunga, foto,
+#      postiDisponibili, numeroUnits, bagnoInCamera. Si legge quella, con
+#      `raw_decode`: e' JSON vero, non testo da indovinare.
+#   2. SOLO beb.it, SOLO le sue foto: il link si riduce al NOME del sito
+#      e si ricompone (`https://beb.it/<nome>/it/`), quindi il server non
+#      bussa mai a un indirizzo scritto da chi incolla; le foto si
+#      prendono solo dagli host del loro archivio (`BEB_FOTO_HOST`, sotto
+#      `/fotobbit/`), col solito scaricatore e la solita filiera.
+#   3. IL LINK NON SI SALVA: la lettura resta in memoria un quarto d'ora
+#      per persona (`_BEB_LETTI`), cosi' le camere dopo la prima non
+#      rileggono la pagina. Niente database, niente Nostr.
+#   4. I SERVIZI del sito sono della STRUTTURA, non della camera: si
+#      portano quelli che hanno un gemello nel nostro catalogo
+#      (`BEB_SERVIZI`), e chi affitta toglie la cucina dalla camera che
+#      non ce l'ha — e' il modulo, li vede tutti prima di pubblicare. Il
+#      bagno privato invece e' della camera (`bagnoInCamera`).
+BEB_HOST = ("beb.it", "www.beb.it")
+BEB_FOTO_HOST = ("dhqbz5vfue3y3.cloudfront.net",)
+BEB_TETTO = 3_000_000            # la pagina vera pesa ~200 KB
+BEB_TEMPO_S = 20
+BEB_MEMORIA_S = 15 * 60
+BEB_MAX_CAMERE = 40
+BEB_CHI = "Mozilla/5.0 (compatible; Barattolo/1.0; +https://barattolo.store)"
+# i testi approvati da Andrea (17 dic 2026)
+BEB_NON_LEGGO = ("Non riesco a leggere il sito: controlla il link "
+                 "(es. beb.it/il-tuo-nome).")
+BEB_NIENTE_CAMERE = "In questo sito non trovo camere."
+# il gemello nel nostro catalogo di un servizio del sito: l'id di beb.it
+# CONTIENE uno di questi pezzi (sono id fissi del loro catalogo, es.
+# «wifigratis», «angolocottura», «casaariacondizionata»). Pezzi stretti
+# apposta: «casaimpiantocondizionamentonorma» (impianto a norma) non e'
+# l'aria condizionata.
+BEB_SERVIZI = (
+    ("wifi", ("wifi",)),
+    ("cucina", ("angolocottura", "usocucina", "cucinaattrezzata",
+                "cucinaospiti")),
+    ("clima", ("ariacondizionata", "climatizza")),
+    ("riscaldamento", ("riscaldamento",)),
+    ("lavatrice", ("lavatrice", "lavanderia")),
+    ("tv", ("televis", "tvsat", "tvcamera")),
+    ("parcheggio", ("parcheggio", "garage", "posteggio")),
+    ("balcone", ("balcon", "terrazz")),
+    ("giardino", ("giardino",)),
+    ("piscina", ("piscina",)),
+    ("ascensore", ("ascensore",)),
+    ("accessibile", ("disabil", "accessibil", "sediaarotelle")),
+    ("culla", ("culla",)),
+    ("animali", ("animali",)),
+    ("non_fumatori", ("nonfumator",)),
+)
+_BEB_LETTI: dict = {}            # tg_id -> (scade, nome sito, dati)
+
+
+def beb_nome_sito(testo) -> str:
+    """PURA: il NOME del mini sito dal link incollato, o 400. Vale con o
+    senza https, con www, con la lingua e la coda («beb.it/untempoperte»,
+    «https://www.beb.it/untempoperte/en/#camere»). Tutto il resto no."""
+    s = str(testo or "").strip()
+    if len(s) > 300 or any(c.isspace() for c in s):
+        raise HTTPException(400, BEB_NON_LEGGO)
+    if "://" not in s:
+        s = "https://" + s
+    try:
+        u = urlparse(s)
+        porta = u.port
+    except ValueError:
+        raise HTTPException(400, BEB_NON_LEGGO)
+    if (u.scheme not in ("http", "https") or porta not in (None, 80, 443)
+            or u.username or u.password
+            or (u.hostname or "").lower() not in BEB_HOST):
+        raise HTTPException(400, BEB_NON_LEGGO)
+    m = re.match(r"/([A-Za-z0-9][A-Za-z0-9_-]{1,79})(?:/|$)", u.path or "")
+    if not m:
+        raise HTTPException(400, BEB_NON_LEGGO)
+    return m[1].lower()
+
+
+def beb_url_sito(nome: str) -> str:
+    """La sola pagina che il server legge: l'italiano del mini sito."""
+    return f"https://beb.it/{nome}/it/"
+
+
+def beb_foto_ammessa(url) -> bool:
+    """PURA: una foto del loro archivio (e solo quello), in https."""
+    try:
+        u = urlparse(str(url or ""))
+        return (u.scheme == "https" and u.port in (None, 443)
+                and (u.hostname or "").lower() in BEB_FOTO_HOST
+                and (u.path or "").startswith("/fotobbit/")
+                and not u.username and not u.password)
+    except ValueError:
+        return False
+
+
+def _beb_carico(pagina: str) -> str:
+    """Il carico Next.js della pagina, tutto attaccato: le stringhe dei
+    `self.__next_f.push([1,"…"])`, ognuna JSON vero."""
+    pezzi = []
+    for m in re.finditer(r"self\.__next_f\.push\((\[.*?\])\)\s*</script>",
+                         pagina, re.S):
+        try:
+            v = json.loads(m[1])
+        except ValueError:
+            continue
+        if isinstance(v, list) and len(v) > 1 and isinstance(v[1], str):
+            pezzi.append(v[1])
+    return "".join(pezzi)
+
+
+def _beb_json_dopo(testo: str, chiave: str):
+    """Il valore JSON subito dopo `"chiave":` (la prima volta che e' un
+    array o un oggetto), o None."""
+    dec = json.JSONDecoder()
+    for m in re.finditer(re.escape(f'"{chiave}"') + r"\s*:\s*", testo):
+        i = m.end()
+        if i < len(testo) and testo[i] in "[{":
+            try:
+                return dec.raw_decode(testo, i)[0]
+            except ValueError:
+                continue
+    return None
+
+
+def _beb_testo(v, tetto: int) -> str:
+    """Un testo del sito pulito: entita' HTML sciolte, a capo di Windows
+    tolti, righe vuote in fila ridotte a una, tagliato al tetto su una
+    parola intera."""
+    t = html.unescape(str(v or "")).replace("\r\n", "\n").replace("\r", "\n")
+    t = re.sub(r"<[^>]{0,200}>", "", t)
+    t = re.sub(r"[ \t]+", " ", t)
+    t = re.sub(r"\n\s*\n\s*\n+", "\n\n", t).strip()
+    if len(t) > tetto:
+        t = t[:tetto].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
+    return t
+
+
+def _beb_intero(v, minimo: int, massimo: int) -> int:
+    try:
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return n if minimo <= n <= massimo else 0
+
+
+def beb_servizi(ids) -> list:
+    """PURA: i servizi del nostro catalogo che il sito dichiara, in
+    ordine di catalogo."""
+    pezzi = [str(i or "").lower() for i in ids or []]
+    tenuti = {k for k, cerca in BEB_SERVIZI
+              if any(c in p for p in pezzi for c in cerca)}
+    return [k for k in BNB_SERVIZI if k in tenuti]
+
+
+def beb_leggi_pagina(pagina: str) -> dict:
+    """PURA: dalla pagina del mini sito le camere e quel che serve al
+    modulo. {"nome", "zona", "servizi", "camere": [{id, nome, descrizione,
+    foto, ospiti, camere, bagno}]}; ValueError se non c'e' il carico."""
+    carico = _beb_carico(pagina)
+    if not carico:
+        raise ValueError("niente carico Next.js")
+    camere = _beb_json_dopo(carico, "camere")
+    if not isinstance(camere, list):
+        camere = []
+    ids = []
+    for chiave in ("features", "mainFeatures"):
+        v = _beb_json_dopo(carico, chiave)
+        for x in v if isinstance(v, list) else []:
+            if not isinstance(x, dict):
+                continue
+            ids.append(x.get("id"))
+            for f in x.get("featureList") or []:
+                if isinstance(f, dict):
+                    ids.append(f.get("id"))
+    citta = re.search(r'"citta"\s*:\s*"([^"\\]{1,60})"', carico)
+    prov = re.search(r'"provincia"\s*:\s*"([A-Za-z]{2})"', carico)
+    nome = re.search(r'"nome"\s*:\s*"([^"\\]{1,80})"\s*,\s*"websiteSettings"',
+                     carico)
+    zona = _beb_testo(citta[1], 60) if citta else ""
+    if zona and prov:
+        zona += f" ({prov[1].upper()})"
+    fuori = []
+    for c in camere[:BEB_MAX_CAMERE]:
+        if not isinstance(c, dict):
+            continue
+        titolo = _beb_testo(c.get("nome"), 120)
+        if not titolo:
+            continue
+        foto = []
+        for f in c.get("foto") or []:
+            u = f.get("url") if isinstance(f, dict) else None
+            if beb_foto_ammessa(u) and u not in foto:
+                foto.append(u)
+        fuori.append({
+            "id": _beb_intero(c.get("id"), 1, 10**12),
+            "nome": titolo,
+            "descrizione": _beb_testo(c.get("descrizione"), 1500),
+            "foto": foto,
+            "ospiti": _beb_intero(c.get("postiDisponibili")
+                                  or c.get("maximumAdults"), 1, BNB_MAX_OSPITI),
+            "camere": _beb_intero(c.get("numeroUnits"), 1, BNB_MAX_CAMERE) or 1,
+            "bagno": c.get("bagnoInCamera") is True,
+        })
+    return {"nome": _beb_testo(nome[1], 80) if nome else "", "zona": zona,
+            "servizi": beb_servizi(ids), "camere": fuori}
+
+
+async def _beb_scarica(url: str) -> str:
+    """La pagina del mini sito, o ValueError. Stesso passo di
+    `_bnb_ical_scarica`: ogni indirizzo (redirect compresi, ma solo
+    dentro beb.it) passa da `url_api_ammesso`, il corpo a pezzi col
+    tetto, il tempo della lettura INTERA."""
+    from urllib.parse import urljoin
+
+    async def leggi():
+        dove = url
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False,
+                                     headers={"User-Agent": BEB_CHI,
+                                              "Accept": "text/html"}) as c:
+            for _ in range(BNB_ICAL_SALTI + 1):
+                if ((urlparse(dove).hostname or "").lower() not in BEB_HOST
+                        or not await asyncio.to_thread(url_api_ammesso, dove)):
+                    raise ValueError("indirizzo non ammesso")
+                async with c.stream("GET", dove) as r:
+                    if r.status_code in (301, 302, 303, 307, 308):
+                        dove = urljoin(dove, r.headers.get("location", ""))
+                        continue
+                    if r.status_code != 200:
+                        raise ValueError(f"risposta {r.status_code}")
+                    pezzi, letti = [], 0
+                    async for pezzo in r.aiter_bytes():
+                        letti += len(pezzo)
+                        if letti > BEB_TETTO:
+                            raise ValueError("pagina troppo grande")
+                        pezzi.append(pezzo)
+                return b"".join(pezzi).decode("utf-8", "replace")
+        raise ValueError("troppi redirect")
+
+    return await asyncio.wait_for(leggi(), timeout=BEB_TEMPO_S)
+
+
+def _beb_gia_miei(con, tg_id: int, nomi: list) -> set:
+    """I nomi di camera che hanno gia' un annuncio vivo di chi importa,
+    a parita' di titolo (maiuscole e spazi a parte)."""
+    norma = lambda t: " ".join(str(t or "").lower().split())
+    miei = {norma(r["titolo"]) for r in con.execute(
+        "SELECT titolo FROM annunci WHERE venditore_id=? AND "
+        "COALESCE(stato,'') NOT IN ('rimosso','escluso')", (tg_id,))}
+    return {n for n in nomi if norma(n) in miei}
+
+
+async def _beb_letto(tg_id: int, nome: str, fresco: bool) -> dict:
+    """La lettura del sito per questa persona: dalla memoria se e' dello
+    stesso sito e giovane (e non si chiede `fresco`), sennò dal sito."""
+    adesso = time.time()
+    for k in [k for k, v in _BEB_LETTI.items() if v[0] < adesso]:
+        _BEB_LETTI.pop(k, None)
+    v = _BEB_LETTI.get(tg_id)
+    if v and v[1] == nome and not fresco:
+        return v[2]
+    _frena("beb_sito", tg_id)
+    try:
+        dati = await asyncio.to_thread(
+            beb_leggi_pagina, await _beb_scarica(beb_url_sito(nome)))
+    except (ValueError, httpx.HTTPError, asyncio.TimeoutError, OSError) as e:
+        print(f"📥 beb.it: sito non letto ({nome[:40]}): "
+              f"{(str(e) or type(e).__name__)[:120]}", flush=True)
+        raise HTTPException(400, BEB_NON_LEGGO)
+    if not dati["camere"]:
+        raise HTTPException(400, BEB_NIENTE_CAMERE)
+    _BEB_LETTI[tg_id] = (adesso + BEB_MEMORIA_S, nome, dati)
+    return dati
+
+
+def _beb_porta() -> None:
+    if not BNB_IMPORTA_BEB_ATTIVO:
+        raise HTTPException(404, "Non disponibile")
+
+
+@app.post("/api/bnb-beb/leggi")
+async def beb_leggi(req: Request, x_tg_init_data: str = Header(""),
+                    barattolo_sessione: str = Cookie("")):
+    """«Leggi il sito»: le camere del mini sito, per la lista del foglio.
+    Senza foto (quelle arrivano con la camera scelta)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _beb_porta()
+    d = await leggi_json(req)
+    nome = beb_nome_sito(d.get("url"))
+    dati = await _beb_letto(user["id"], nome, fresco=True)
+    con = db()
+    try:
+        gia = _beb_gia_miei(con, user["id"], [c["nome"] for c in dati["camere"]])
+    finally:
+        con.close()
+    return {"sito": nome, "nome": dati["nome"],
+            "camere": [{"id": c["id"], "nome": c["nome"], "ospiti": c["ospiti"],
+                        "foto": len(c["foto"]), "gia": c["nome"] in gia}
+                       for c in dati["camere"]]}
+
+
+@app.post("/api/bnb-beb/camera")
+async def beb_camera(req: Request, x_tg_init_data: str = Header(""),
+                     barattolo_sessione: str = Cookie("")):
+    """«Usa questa»: la camera scelta pronta per il modulo, con le prime
+    cinque foto gia' passate dalla filiera (data: JPEG, come quelle
+    scelte dal telefono). Una foto che non arriva si salta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _beb_porta()
+    d = await leggi_json(req)
+    # il foglio rimanda il NOME che «Leggi il sito» gli ha dato
+    sito = str(d.get("sito") or "")
+    nome = (sito.lower() if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{1,79}", sito)
+            else beb_nome_sito(sito or d.get("url")))
+    try:
+        cid = int(d.get("id"))
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(400, BEB_NIENTE_CAMERE)
+    _frena("beb_camera", user["id"])
+    dati = await _beb_letto(user["id"], nome, fresco=False)
+    camera = next((c for c in dati["camere"] if c["id"] == cid), None)
+    if not camera:
+        raise HTTPException(404, BEB_NIENTE_CAMERE)
+
+    def prendi(u):
+        raw = scarica_foto_import(u) if beb_foto_ammessa(u) else None
+        jpeg = normalizza_foto_import(raw) if raw else None
+        return ("data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
+                if jpeg else "")
+
+    foto = await asyncio.gather(*[asyncio.to_thread(prendi, u)
+                                  for u in camera["foto"][:5]])
+    servizi = list(dati["servizi"])
+    if camera["bagno"] and "bagno" not in servizi:
+        servizi = [k for k in BNB_SERVIZI if k in set(servizi) | {"bagno"}]
+    return {"titolo": camera["nome"], "descrizione": camera["descrizione"],
+            "ospiti": camera["ospiti"], "camere": camera["camere"],
+            "zona": dati["zona"], "servizi": servizi,
+            "foto": [f for f in foto if f]}
 
 
 @app.post("/api/bnb/{annuncio_id}/richiesta")
@@ -78052,7 +78420,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["bnb_leve"] = {
         "attivo": bnb_aperte_per(user["id"]),
         "max_notti": BNB_MAX_NOTTI, "max_ospiti": BNB_MAX_OSPITI,
-        "giorni_avanti": BNB_GIORNI_AVANTI}
+        "giorni_avanti": BNB_GIORNI_AVANTI,
+        # (17 dic 2026) il tasto «📥 Importa da beb.it» in «Affittare»
+        "importa_beb": bool(BNB_IMPORTA_BEB_ATTIVO)}
     # ...e quella dello SWAP (16 ott 2026): decide il vestito della
     # quarta cella della nav (Aste o Swap) e se la pagina «Swap» si
     # raggiunge. Solo qui e non nella busta di vetrina: lo swap e' degli

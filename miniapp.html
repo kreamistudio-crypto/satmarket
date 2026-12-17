@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e386ede916';
+const LINGUA_VER = '23cf2807da';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '6a67c6eac6';
+const LINGUA_VER_ES = 'ea129cf9d3';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22136,6 +22136,14 @@ document.getElementById('cartello')?.remove();</script>
           <li><b>4</b>Pubblica</li>
         </ol>
         <div class="palio-come">Descrivi cosa regali: foto, titolo, descrizione e come arriva a chi vince. Poi scegli chi partecipa, quando si estrae e se il biglietto è gratis o a pagamento. Il vincitore lo sceglie un blocco Bitcoin: nessuno può truccarlo.</div>
+      </div>
+      <!-- L'IMPORT DAL MINI SITO beb.it (17 dic 2026, cantiere
+           importa-beb; testi approvati da Andrea): solo in «Affittare»,
+           mai in modifica, nel duplicato o nell'offerta. Lo mostra
+           vestiCosaVendi, lo apre apriImportaBeb. -->
+      <div id="bebImporta" hidden style="margin:2px 0 14px">
+        <button type="button" class="btn ghost" onclick="apriImportaBeb()">📥 Importa da beb.it</button>
+        <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Hai il mini sito di Bed-and-Breakfast.it? Incolla il link e le tue camere arrivano qui già scritte.</div>
       </div>
       <div id="editBanner" style="display:none;margin:2px 0 14px;padding:10px 14px;background:var(--sats-soft);border:1.5px solid #F7C87F;border-radius:14px;font-size:13px;font-weight:700;color:var(--sats-text)"></div>
       <div class="field field-foto">
@@ -25102,6 +25110,17 @@ document.getElementById('cartello')?.remove();</script>
     <div class="grab"></div>
     <h3 id="bnbTitolo">📅 Scegli le date</h3>
     <div id="bnbCorpo"></div>
+  </div>
+  <!-- IL FOGLIO DELL'IMPORT DA beb.it (17 dic 2026, cantiere
+       importa-beb): il link, poi la lista delle camere. Il corpo delle
+       camere lo scrive renderImportaBeb. -->
+  <div class="sheet" id="bebSheet">
+    <div class="grab"></div>
+    <h3>📥 Importa le tue camere</h3>
+    <input id="bebUrl" type="url" inputmode="url" maxlength="300" autocomplete="off" spellcheck="false" placeholder="https://beb.it/il-tuo-nome">
+    <button type="button" class="btn" id="bebLeggiBtn" style="margin-top:8px" onclick="leggiImportaBeb(this)">Leggi il sito</button>
+    <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Importa solo il tuo sito: foto e testi devono essere tuoi.</div>
+    <div id="bebCorpo" style="margin-top:10px"></div>
   </div>
   <!-- IL FOGLIO «QUANDO?» DELLA PAGINA B&B (14 dic 2026): le date della
        ricerca, due mesi alla volta. Il corpo lo scrive renderQuandoBnb. -->
@@ -52065,6 +52084,7 @@ function closeSheet(){
   el('rifornisciSheet').classList.remove('open');
   el('bnbSheet')?.classList.remove('open');
   el('bnbQuandoSheet')?.classList.remove('open');   /* le date della pagina B&B (14 dic 2026) */
+  el('bebSheet')?.classList.remove('open');          /* l'import da beb.it (17 dic 2026) */
   el('gruppoSheet')?.classList.remove('open');       /* gli ordini di gruppo (13 dic 2026) */
   el('gruppoNuovoSheet')?.classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
@@ -77748,6 +77768,8 @@ function vestiCosaVendi(){
   el('view-vendi')?.classList.toggle('palio-mode', palio);
   el('view-vendi')?.classList.toggle('affitta-mode', affitto);
   if (el('palioGuida')) el('palioGuida').hidden = !palio;
+  /* (17 dic 2026) «📥 Importa da beb.it»: solo in «Affittare» */
+  if (el('bebImporta')) el('bebImporta').hidden = !(affitto && importaBebAcceso());
   /* (14 dic 2026) la casa tiene il suo «a notte» anche qui, che passa
      per ultima */
   /* (15 dic 2026) e il libro in prestito il suo «Quanto vale il libro»:
@@ -82917,6 +82939,94 @@ async function copiaIcalBnb(){
   const link = (bnbIcal || {}).esporta; if (!link) return;
   try { await navigator.clipboard.writeText(link); toast('📋 Copiato', 3000); }
   catch(e) { toast('Tieni premuto sul testo e copialo'); }
+}
+/* L'IMPORT DAL MINI SITO beb.it (17 dic 2026, cantiere importa-beb;
+   testi approvati da Andrea). Il server legge la pagina e da' le camere;
+   «Usa questa» riempie il modulo con una camera (le foto arrivano gia'
+   JPEG dalla filiera del server). Il prezzo resta vuoto: lo scrive chi
+   affitta, poi «Pubblica» come sempre. `bebImp` = l'ultima lettura. */
+var bebImp = null;
+function importaBebAcceso(){
+  return !DEMO && !VETRINA && !!(bnbLeve && bnbLeve.importa_beb);
+}
+function apriImportaBeb(){
+  haptic();
+  if (!importaBebAcceso()) return;
+  renderImportaBeb();
+  el('sheetBg').classList.add('open');
+  el('bebSheet').classList.add('open');
+}
+async function bebChiedi(percorso, corpo){
+  const r = await fetch(`${API_BASE}/bnb-beb/${percorso}`, {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+    body: JSON.stringify(corpo)});
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.detail || 'Non è andata: riprova fra poco');
+  return d;
+}
+async function leggiImportaBeb(btn){
+  haptic();
+  const url = (el('bebUrl')?.value || '').trim();
+  if (!url) { toast('Non riesco a leggere il sito: controlla il link (es. beb.it/il-tuo-nome).'); return; }
+  btn.disabled = true;
+  try {
+    bebImp = await bebChiedi('leggi', {url});
+    renderImportaBeb();
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+}
+/* PURA: la riga di una camera (testo approvato «Fino a 2 ospiti · 7 foto») */
+function rigaCameraBeb(c){
+  const n = c.ospiti || 0, f = c.foto || 0;
+  return [n > 0 ? `Fino a ${fmt(n)} ${n === 1 ? 'ospite' : 'ospiti'}` : '',
+          `${fmt(f)} foto`].filter(Boolean).join(' · ');
+}
+function renderImportaBeb(){
+  const box = el('bebCorpo'); if (!box) return;
+  const d = bebImp;
+  if (!d || !Array.isArray(d.camere)) { box.innerHTML = ''; return; }
+  if (!d.camere.length) { box.innerHTML = `<div class="hint">In questo sito non trovo camere.</div>`; return; }
+  box.innerHTML = d.camere.map(c => `
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line, rgba(127,127,127,.2))">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:800">${esc(c.nome)}</div>
+        <div style="font-size:12px;color:var(--muted);font-weight:600">${esc(rigaCameraBeb(c))}</div>
+        ${c.gia ? `<div style="font-size:12px;font-weight:700;color:var(--green, #2e9e5b)">✓ Già nei tuoi annunci</div>` : ''}
+      </div>
+      <button type="button" class="btn ghost" style="width:auto;flex:none" onclick="usaCameraBeb(this, ${Number(c.id) || 0})">Usa questa</button>
+    </div>`).join('');
+}
+async function usaCameraBeb(btn, id){
+  haptic();
+  if (!bebImp) return;
+  btn.disabled = true;
+  try {
+    const c = await bebChiedi('camera', {sito: bebImp.sito, id});
+    riempiCameraBeb(c);
+    closeSheet();
+    toast('Camera pronta: scrivi il prezzo a notte e pubblica.', 4000);
+    el('sellPrice')?.scrollIntoView({block: 'center', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+}
+/* Il modulo dalla camera: i campi di una casa nuova, mai il prezzo */
+function riempiCameraBeb(c){
+  if (cosaVendi !== 'affitta') impostaCosaVendi('affitta');
+  if (el('sellTitle')) el('sellTitle').value = c.titolo || '';
+  if (el('sellDesc')) el('sellDesc').value = c.descrizione || '';
+  if (c.zona && el('sellZone')) el('sellZone').value = c.zona;
+  if (typeof bnbFormVisibile === 'function' && bnbFormVisibile()) {
+    const notti = parseInt(el('sellBnbNotti')?.value, 10) || 1;
+    impostaBnbForm(notti, c.ospiti || 0, !!el('sellBnbSubito')?.checked,
+                   {servizi: c.servizi || []}, c.camere || 1, null);
+  } else if (typeof impostaDettagliCasaForm === 'function') {
+    impostaDettagliCasaForm({servizi: c.servizi || []});
+  }
+  sellFoto = (c.foto || []).filter(f => typeof f === 'string' && f.startsWith('data:image/')).slice(0, 5);
+  didascaliaDi.clear(); fotoNomeDi.clear();
+  aggiornaConsegnaForm();
+  renderFotoPreview(); aggiornaFormVendi();
 }
 /* COM'E' FATTA LA CASA (14 dic 2026): il catalogo e' lo stesso del
    server (BNB_SERVIZI, BNB_VISTE: le chiavi sono il patto), le icone sono
