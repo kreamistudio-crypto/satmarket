@@ -10277,6 +10277,7 @@
   "Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.": "Barattolo se lo entrega a quien compra, y nadie lo ve antes de pagar.",
   "✍️ L'ho scritto io, o ho i diritti per venderlo": "✍️ Lo he escrito yo, o tengo los derechos para venderlo",
   "Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta e l'annuncio viene tolto.": "No se revenden ebooks comprados en otro sitio (Kindle, Amazon, librerías online): la ley de la UE lo prohíbe y el anuncio se retira.",
+  "⚠️ Chi compra riceve il file e potrebbe passarlo ad altri: Barattolo lo consegna solo a chi paga, ma non può impedire che venga copiato.": "⚠️ Quien compra recibe el archivo y podría pasárselo a otros: Barattolo lo entrega solo a quien paga, pero no puede impedir que se copie.",
   "Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.": "Cuánto vale lo que regalas, para que quien mira lo entienda. Nadie lo paga: se gana participando.",
   "🎨 Varianti": "🎨 Variantes",
   "Es. Colore": "Ej. Color",

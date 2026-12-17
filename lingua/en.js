@@ -10285,6 +10285,7 @@
   "Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.": "Barattolo delivers it to the buyer, and nobody sees it before paying.",
   "✍️ L'ho scritto io, o ho i diritti per venderlo": "✍️ I wrote it, or I own the rights to sell it",
   "Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta e l'annuncio viene tolto.": "Ebooks bought elsewhere (Kindle, Amazon, online bookstores) cannot be resold: EU law forbids it and the listing gets removed.",
+  "⚠️ Chi compra riceve il file e potrebbe passarlo ad altri: Barattolo lo consegna solo a chi paga, ma non può impedire che venga copiato.": "⚠️ Whoever buys gets the file and could pass it on to others: Barattolo delivers it only to those who pay, but can't stop it from being copied.",
   "Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.": "How much what you give away is worth, so viewers understand it. Nobody pays for it: you win by taking part.",
   "🎨 Varianti": "🎨 Variants",
   "Es. Colore": "E.g. Colour",

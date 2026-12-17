@@ -19766,14 +19766,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '23cf2807da';
+const LINGUA_VER = '83481f6010';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ea129cf9d3';
+const LINGUA_VER_ES = '006b8c2dc1';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22275,6 +22275,10 @@ document.getElementById('cartello')?.remove();</script>
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.</div>
         <label class="cons-riga" style="margin-top:10px"><input type="checkbox" id="sellEbookDiritti"> <span>✍️ L'ho scritto io, o ho i diritti per venderlo</span></label>
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta e l'annuncio viene tolto.</div>
+        <!-- L'AVVISO SULLE COPIE (17 dic 2026, Andrea dopo il dubbio di Alan):
+             niente DRM ne' filigrana, si vende lo stesso ma chi vende sa
+             che un file comprato si puo' girare. -->
+        <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">⚠️ Chi compra riceve il file e potrebbe passarlo ad altri: Barattolo lo consegna solo a chi paga, ma non può impedire che venga copiato.</div>
       </div>
       <div class="field"><label id="sellPrezzoLab">Prezzo</label>
         <div class="sats-input"><input id="sellPrice" type="number" inputmode="numeric" placeholder="80 000" oninput="scontoHintFraPoco()"><button type="button" class="suffix" id="sellCur" onclick="toggleSellCur()" title="Scegli la valuta del listino">sats ⇄</button></div>

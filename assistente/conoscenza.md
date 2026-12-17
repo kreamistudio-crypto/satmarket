@@ -574,7 +574,7 @@ I codici pronti (per gli annunci a codice online): nella scheda dell'annuncio, �
 <!-- pezzo libro-088 | libro -->
 ## Libro · Vendere nel mercatino (19/30)
 
-Vendere un ebook che hai scritto (dal 16 dicembre 2026, se nelle REGOLAZIONI del pannello «Ebook dell'autore» è accesa): su Barattolo un ebook lo vende SOLO chi l'ha scritto o ne ha i diritti per venderlo. Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta (sentenza Tom Kabinet del 2019) e l'annuncio viene tolto. Chi vende: nel modulo «Vendi» sceglie la categoria «Libri e media» e la sottocategoria «Ebook e PDF»; il modulo mette da solo «codice online» e un pezzo che non finisce mai (ogni ordine è una copia), e niente asta, varianti, estrazione o prestito. Carica il file con «📎 Il file dell'ebook (EPUB o PDF, fino a 20 MB)» («Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.») e tocca la spunta «✍️ L'ho scritto io, o ho i diritti per venderlo», obbligatoria: senza, il modulo dice «Su Barattolo un ebook lo vende solo chi l'ha scritto o ne ha i diritti: spunta la casella per pubblicarlo.». Valgono solo file EPUB o PDF veri (Barattolo guarda il file, non il nome: «Carica un file EPUB o PDF»); oltre il peso massimo dice «Il file è troppo grande: al massimo 20 MB» (il peso lo regola lo staff). Restano le regole di tutti i contenuti digitali: serve almeno una vendita conclusa (o lo sblocco dello staff) e il tetto al primo acquisto digitale di chi compra. Per una nuova edizione si apre l'annuncio, si tocca Modifica e si carica il file nuovo: chi compra da lì riceve quella, chi aveva già comprato tiene la sua copia; non si può finché sull'annuncio c'è un ordine in corso. Chi compra: l'annuncio ha la pillola «📖 Ebook»; se ne compra una copia per ordine (niente carrello). Appena il pagamento arriva, Barattolo consegna il file da solo, senza aspettare chi vende, e il bot scrive «📖 Il tuo ebook «titolo» è pronto: apri l'ordine e tocca «📥 Scarica l'ebook».». Nell'ordine c'è «📥 Scarica l'ebook» con sotto «Il file è solo per te. Se non si apre, hai 24 ore per aprire una disputa.»: il primo tocco vale come consegna (da lì partono le 24 ore, come la rivelazione di un codice), e il file si può riscaricare quando si vuole. A chi vende il bot scrive «📖 «titolo»: hai venduto una copia, l'ha consegnata Barattolo.». Gli ebook non si prestano con Prestolo.
+Vendere un ebook che hai scritto (dal 16 dicembre 2026, se nelle REGOLAZIONI del pannello «Ebook dell'autore» è accesa): su Barattolo un ebook lo vende SOLO chi l'ha scritto o ne ha i diritti per venderlo. Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta (sentenza Tom Kabinet del 2019) e l'annuncio viene tolto. Chi vende: nel modulo «Vendi» sceglie la categoria «Libri e media» e la sottocategoria «Ebook e PDF»; il modulo mette da solo «codice online» e un pezzo che non finisce mai (ogni ordine è una copia), e niente asta, varianti, estrazione o prestito. Carica il file con «📎 Il file dell'ebook (EPUB o PDF, fino a 20 MB)» («Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.») e tocca la spunta «✍️ L'ho scritto io, o ho i diritti per venderlo», obbligatoria: senza, il modulo dice «Su Barattolo un ebook lo vende solo chi l'ha scritto o ne ha i diritti: spunta la casella per pubblicarlo.». Sotto la spunta il modulo avvisa anche: «⚠️ Chi compra riceve il file e potrebbe passarlo ad altri: Barattolo lo consegna solo a chi paga, ma non può impedire che venga copiato.» (niente blocchi anti-copia né filigrane: deciso così il 17 dicembre 2026). Valgono solo file EPUB o PDF veri (Barattolo guarda il file, non il nome: «Carica un file EPUB o PDF»); oltre il peso massimo dice «Il file è troppo grande: al massimo 20 MB» (il peso lo regola lo staff). Restano le regole di tutti i contenuti digitali: serve almeno una vendita conclusa (o lo sblocco dello staff) e il tetto al primo acquisto digitale di chi compra. Per una nuova edizione si apre l'annuncio, si tocca Modifica e si carica il file nuovo: chi compra da lì riceve quella, chi aveva già comprato tiene la sua copia; non si può finché sull'annuncio c'è un ordine in corso. Chi compra: l'annuncio ha la pillola «📖 Ebook»; se ne compra una copia per ordine (niente carrello). Appena il pagamento arriva, Barattolo consegna il file da solo, senza aspettare chi vende, e il bot scrive «📖 Il tuo ebook «titolo» è pronto: apri l'ordine e tocca «📥 Scarica l'ebook».». Nell'ordine c'è «📥 Scarica l'ebook» con sotto «Il file è solo per te. Se non si apre, hai 24 ore per aprire una disputa.»: il primo tocco vale come consegna (da lì partono le 24 ore, come la rivelazione di un codice), e il file si può riscaricare quando si vuole. A chi vende il bot scrive «📖 «titolo»: hai venduto una copia, l'ha consegnata Barattolo.». Gli ebook non si prestano con Prestolo.
 
 <!-- pezzo libro-089 | libro -->
 ## Libro · Vendere nel mercatino (20/30)
@@ -1741,6 +1741,7 @@ Resta a te anche quando il libro torna. Vuoto = gratis.
 Lo consegna Barattolo a chi compra, e nessuno lo vede prima di pagare.
  ✍️ L'ho scritto io, o ho i diritti per venderlo
 Non si rivendono ebook comprati altrove (Kindle, Amazon, librerie online): la legge UE lo vieta e l'annuncio viene tolto.
+⚠️ Chi compra riceve il file e potrebbe passarlo ad altri: Barattolo lo consegna solo a chi paga, ma non può impedire che venga copiato.
 Prezzo
 sats ⇄
 Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.
@@ -1750,13 +1751,13 @@ Vendita
 Il prezzo qui sopra diventa la base d'asta (solo sats). Un pezzo solo; la consegna è senza costi extra — la spedizione, se la offri, è inclusa nel prezzo. Chi punta versa subito nel deposito di garanzia; chi non vince viene rimborsato.
 Quantità disponibile
 Quanti pezzi uguali hai? Vuoto o 1 = un pezzo solo. All'esaurimento l'annuncio si mette in pausa: lo ricarichi dai tuoi annunci.
-È esaurito: con 0 resta in pausa, con un numero torna in vendita.
-🎨 Varianti (facoltative)
- Prezzo o pezzi diversi per ogni variante
 
 <!-- pezzo schermata-037 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» (2/3)
 
+È esaurito: con 0 resta in pausa, con un numero torna in vendita.
+🎨 Varianti (facoltative)
+ Prezzo o pezzi diversi per ogni variante
 Chi compra sceglie prima di pagare e tu trovi la scelta nell'ordine.
 🛏️ Prenotazioni
  📅Si prenota a nottichi viene sceglie le date dal calendario
@@ -1813,11 +1814,11 @@ Facoltativo, spesso costa meno. Vuoto = come a casa; 0 = gratis al punto.
  🌍 Spedizione internazionale 
 Dogana ed eventuale IVA sono a carico di chi riceve: non le incassi tu e non le anticipa Barattolo.
  Non spedisco in Italia
-Lo paga chi compra, tu lo incassi per intero. Nel tuo paese vuoto o 0 = gratis. Nelle zone estere 0 = gratis e casella vuota = lì non spedisci. San Marino e Città del Vaticano contano come Italia.
 
 <!-- pezzo schermata-038 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» (3/3)
 
+Lo paga chi compra, tu lo incassi per intero. Nel tuo paese vuoto o 0 = gratis. Nelle zone estere 0 = gratis e casella vuota = lì non spedisci. San Marino e Città del Vaticano contano come Italia.
 💡 Indica nel Profilo (📦 Come spedisci) con quali corrieri spedisci: con Poste Italiane, SDA o InPost chi compra potrà scegliere anche un punto di ritiro.
 Ogni pezzo in più: +
 sats
