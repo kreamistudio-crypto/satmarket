@@ -20002,14 +20002,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '0896698609';
+const LINGUA_VER = '8b43159f87';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'd107b6f1c2';
+const LINGUA_VER_ES = '59ed80b163';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -157745,7 +157745,7 @@ function brumCorsaHTML(c){
       <span class="brum-guadagno">+${fmt(+c.premio_sats)}<small>sats</small></span></div>
     <b>${dove}</b>
     <div class="brum-chips">${+c.km ? `<span>~${fmt(+c.km)} km</span>` : ''}<span>${BRUM_MISURE_ICONA[c.misura] || ''} ${esc((BRUM_MISURE_TESTO[c.misura] || c.misura).split(' (')[0])}</span><span>🔒 cauzione ${fmt(+c.cauzione_sats)} sats</span><span>⏳ fino a ${esc(brumQuando(+c.scade_il))}</span></div>
-    <p class="hint">La prende il primo. Dove passare a prenderla lo vedi dopo la cauzione, l'indirizzo di consegna quando hai il pacco.</p>
+    <p class="hint">La prende il primo. Dopo la cauzione vedi la zona, la via quando premi «📍 Sto arrivando», l'indirizzo di consegna quando hai il pacco. Se la prendi e non passi a ritirarla, il 20% della cauzione va a chi vende.</p>
     <button type="button" class="btn orange" onclick="brumCittaPrendo(${+c.id}, this)">🙋 La prendo io</button></div>`;
 }
 
@@ -157925,7 +157925,14 @@ function brumIncaricoHTML(i){
       <div class="brum-tasti"><button type="button" class="btn ghost" onclick="brumCopia('${esc(i.cauzione_fattura)}')">📋 Copia la fattura</button>
       <button type="button" class="btn orange" onclick="brumCauzione(${i.id}, this)">Ho pagato</button></div>
       <button type="button" class="btn piano" onclick="brumRifiuta(${i.id}, this)">No grazie</button>`;
-  if (i.stato === 'garantito')
+  /* (17 dic 2026, revisione) in citta' prima la zona, la via solo con
+     «📍 Sto arrivando»: da li' chi lascia la corsa paga il disturbo */
+  if (i.stato === 'garantito' && i.citta && i.svelato === false)
+    h += `<p class="hint">📍 Zona: <b>${esc(brumCitta(i.da))}</b>. La via esatta di ${chi(i.prima)} la vedi quando stai arrivando.</p>
+      <button type="button" class="btn orange" onclick="brumCittaArrivo(${i.id}, this)">📍 Sto arrivando: mostrami la via</button>
+      <p class="hint">Se non passi a prenderlo entro un'ora, ${fmt(+i.trattenuta_sats)} sats della cauzione vanno a chi vende. Se non puoi andarci, premi «No grazie» adesso: la cauzione ti torna intera.</p>
+      <button type="button" class="btn piano" onclick="brumRifiuta(${i.id}, this)">No grazie</button>`;
+  else if (i.stato === 'garantito')
     h += `<p class="hint">Prendi il pacco da ${chi(i.prima)} a ${dove(i.prima)}. Quando ve lo passate ti mostra un codice di 6 segni:</p>
       ${i.ritiro ? `<div class="brum-indirizzo">📍 ${esc(i.ritiro)}</div>` : ''}
       ${brumCampoCodice('brumRic' + i.id)}
@@ -158038,11 +158045,25 @@ function brumCauzione(id, btn){
 }
 
 function brumRifiuta(id, btn){
+  /* (17 dic 2026) la corsa in citta' lasciata dopo aver visto la via:
+     una parte della cauzione va a chi vende, e lo si dice prima */
+  const inc = brumStato?.incarichi?.find(x => x.id === id);
   chiediConferma({
     titolo: 'Lasci questo pacco?',
-    corpo: 'Se avevi pagato la cauzione ti torna, e cerchiamo un altro driver.',
+    corpo: inc && inc.citta && inc.svelato
+      ? `Hai già visto dove passare: ${fmt(+inc.trattenuta_sats)} sats della cauzione vanno a chi vende, per il disturbo. Il resto ti torna.`
+      : 'Se avevi pagato la cauzione ti torna, e cerchiamo un altro driver.',
     etichetta: 'Sì, lo lascio',
     poi: () => brumGesto(btn, () => brumApi(`/brum/salti/${id}/rifiuta`, {}), renderBrum)});
+}
+
+function brumCittaArrivo(id, btn){
+  const inc = brumStato?.incarichi?.find(x => x.id === id);
+  chiediConferma({
+    titolo: 'Stai arrivando?',
+    corpo: `Ti mostriamo la via e avvisiamo chi vende. Da qui, se lasci la corsa, ${fmt(+(inc?.trattenuta_sats || 0))} sats della cauzione vanno a chi vende.`,
+    etichetta: '📍 Sì, mostrami la via', indietro: 'Indietro',
+    poi: () => brumGesto(btn, () => brumApi(`/brum/salti/${id}/arrivo`, {}), renderBrum)});
 }
 
 function brumRicevo(id, btn){
@@ -158134,18 +158155,18 @@ function brumCittaOrdineHTML(o, v){
   const testa = `<div class="brum-card"><div class="brum-strada piccola" aria-hidden="true"><span class="brum-auto">🚗</span></div>
     <div class="brum-testa"><b>🏙 ₿rum ₿rum in città</b></div>`;
   if (+c.stato === 2)
-    return o.state !== 'locked' ? '' : testa + `<p class="hint">🤝 Oggi nessuno di ₿rum ₿rum lo può portare: ${o.role === 'seller'
-      ? `accordati in chat con chi ha comprato, consegnaglielo a mano e premi «🤝 Consegna a mano». I ${corsa} sats della corsa tornano a chi ha comprato.`
-      : `chi vende si accorda con te in chat per consegnartelo a mano. I ${corsa} sats della corsa ti tornano quando l'ordine si chiude.`}</p></div>`;
+    return o.state !== 'locked' ? '' : testa + `<p class="hint">🤝 Niente corsa di ₿rum ₿rum: ${o.role === 'seller'
+      ? `accordati in chat con chi ha comprato. Se glielo consegni a mano premi «🤝 Consegna a mano»: i ${corsa} sats della corsa tornano a chi ha comprato. Se lo spedisci con un corriere, restano a te.`
+      : `chi vende si accorda con te in chat. Se te lo consegna a mano, i ${corsa} sats della corsa ti tornano quando l'ordine si chiude; se te lo spedisce, pagano il corriere.`}</p></div>`;
   if (o.state !== 'locked') return '';
   if (o.role !== 'seller')
     return testa + `<p class="hint">📦 Chi vende sta preparando il pacco. Quando è pronto lo passa a prendere qualcuno di ₿rum ₿rum e te lo porta oggi.</p></div>`;
   return testa + `<p class="hint">Chi ha comprato ha scelto la consegna di oggi (${corsa} sats, vanno a chi la porta). Prepara il pacco, scrivi dove passare a prenderlo e chiama ₿rum ₿rum: la corsa va a chi è in giro e la prende il primo.${+c.pronto_entro ? ` Entro ${esc(brumQuando(+c.pronto_entro))}.` : ''}</p>
     <label class="gc-campo">Dove passa a prenderlo<input id="brumCittaDove" maxlength="160" placeholder="via e numero, citofono" autocomplete="off"></label>
-    <p class="hint">Lo legge solo chi prende la corsa, dopo aver messo la cauzione.</p>
+    <p class="hint">Lo legge solo chi prende la corsa, quando sta arrivando da te.</p>
     <div class="gc-campo">Quanto è grande il pacco${brumMisureHTML('brumMisuraO')}</div>
     <button type="button" class="btn orange" onclick="brumCittaPronto(${o.id}, this)">📦 È pronto: chiama ₿rum ₿rum</button>
-    <button type="button" class="btn piano" onclick="brumCittaAMano(${o.id}, this)">🤝 Lo consegno io a mano</button></div>`;
+    <button type="button" class="btn piano" onclick="brumCittaAMano(${o.id}, this)">🤝 Lo consegno io</button></div>`;
 }
 
 function brumCittaPronto(oid, btn){
@@ -158162,8 +158183,8 @@ function brumCittaPronto(oid, btn){
 function brumCittaAMano(oid, btn){
   const o = currentOrder;
   chiediConferma({
-    titolo: 'Lo consegni tu a mano?',
-    corpo: 'Niente corsa: vi accordate in chat e i sats della corsa tornano a chi ha comprato.',
+    titolo: 'Lo consegni tu?',
+    corpo: 'Niente corsa: se lo consegni a mano i sats della corsa tornano a chi ha comprato, se lo spedisci con un corriere restano a te.',
     etichetta: 'Sì, lo consegno io', indietro: 'Indietro',
     poi: () => brumGesto(btn, () => brumApi(`/orders/${oid}/brum/citta/a_mano`, {}),
       async () => { if (o) await brumCaricaOrdine(o); })});
@@ -158232,7 +158253,7 @@ function brumCittaPaccoHTML(o, v){
         <button type="button" class="btn orange" onclick="brumConsegnoOrdine(this)">📤 Consegno il pacco</button>
         <div id="brumCodOrdine"></div>`;
     if (['cerca', 'partenza'].includes(p.stato))
-      h += `<button type="button" class="btn piano" onclick="brumCittaAMano(${o.id}, this)">🤝 Lo consegno io a mano</button>`;
+      h += `<button type="button" class="btn piano" onclick="brumCittaAMano(${o.id}, this)">🤝 Lo consegno io</button>`;
   }
   if (o.role === 'buyer') {
     if (p.stato === 'cerca')

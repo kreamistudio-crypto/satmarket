@@ -25,6 +25,12 @@ Le domande:
     allora i sats della corsa tornano a chi compra; un corriere no;
   · LA CORSA LASCIATA (cauzione non pagata) torna agli altri, e finiti
     i giri va a mano.
+  · LE CURE DELLA REVISIONE (17 dic 2026 sera): la via di chi vende solo
+    con «📍 Sto arrivando» (prima la zona); chi lascia la corsa dopo la
+    via, o non passa in un'ora, lascia il 20% della cauzione a chi vende
+    (decisione di Andrea), mezz'ora di grazia dal tasto; passata a mano,
+    il corriere si' (i sats della corsa restano a chi vende); l'avviso a
+    chi vende solo dalle 8 alle 20 di Roma.
 
 Riusa il banco di `collaudo_brum_brum` (config di cartone, fatture e
 pagamenti finti, relay simulati): NON TOCCA NIENTE DI VERO.
@@ -338,11 +344,24 @@ def corsa():
           any(a[0] == 222 for a in avvisi if isinstance(a[0], int)))
     come(301)
     inc = esegui(S().brum_stato)["incarichi"][0]
-    prova("Ada, con la cauzione pagata, legge dove passare",
-          (True, "Via Roma 10, citofono Rossi"),
-          (inc.get("citta"), inc.get("ritiro")))
-    prova("...ma non ancora l'indirizzo di chi compra", None,
-          inc.get("indirizzo"))
+    prova("Ada, con la cauzione pagata, vede la zona ma non ancora la via "
+          "(revisione)", (True, False, None, 20000),
+          (inc.get("citta"), inc.get("svelato"), inc.get("ritiro"),
+           inc.get("trattenuta_sats")))
+    B.DETTI.clear()
+    r = esegui(S().brum_citta_arrivo, s["id"])
+    prova("«📍 Sto arrivando»: Ada legge dove passare",
+          "Via Roma 10, citofono Rossi", r.get("ritiro"))
+    prova("...e chi vende sa che sta arrivando", True,
+          any(c == 222 and "sta arrivando" in t for c, t in B.DETTI))
+    B.DETTI.clear()
+    esegui(S().brum_citta_arrivo, s["id"])
+    prova("...premuto due volte, chi vende lo sa una volta", [],
+          [t for c, t in B.DETTI if c == 222])
+    inc = esegui(S().brum_stato)["incarichi"][0]
+    prova("...la via resta nel suo incarico, l'indirizzo di chi compra no",
+          (True, "Via Roma 10, citofono Rossi", None),
+          (inc.get("svelato"), inc.get("ritiro"), inc.get("indirizzo")))
     come(222)
     v = esegui(S().brum_ordine, oid)
     prova("chi vende vede la corsa presa nel suo ordine", True,
@@ -388,10 +407,6 @@ def a_mano():
           (r["a_mano"], _a_mano(oid)))
     prova("...e lo sanno tutti e due", {111, 222},
           {c for c, _t in B.DETTI})
-    come(222)
-    prova("a mano: un corriere no", 400,
-          rifiuto(S().segna_spedito, oid, None, corpo={
-              "corriere": "BRT", "tracking": "123456789012"})[0])
     o = dict(riga("SELECT * FROM ordini WHERE id=?", oid))
     o["corriere"] = S().CORRIERE_A_MANO
     o["stato"] = "confirmed"
@@ -488,10 +503,163 @@ def lasciata():
     prova("lasciata anche da Bea, nessun altro: a mano", 2, _a_mano(oid))
 
 
+def _prende_e_paga(tg, oid):
+    """`tg` prende la corsa dell'ordine e paga la cauzione: il salto."""
+    p = _pacco(oid)
+    come(tg)
+    esegui(S().brum_citta_prendo, p["id"], None)
+    s = riga("SELECT * FROM brum_salti WHERE pacco_id=? AND driver_id=?",
+             p["id"], tg)
+    B.FATTURE_PAGATE.add(s["cauz_hash"])
+    asyncio.run(S()._brum_guarda_cauzione(s["id"]))
+    return riga("SELECT * FROM brum_salti WHERE id=?", s["id"])
+
+
+def _tocca_salto(sid, **campi):
+    con = S().db()
+    for c, v in campi.items():
+        con.execute(f"UPDATE brum_salti SET {c}=? WHERE id=?", (v, sid))
+    con.commit()
+    con.close()
+
+
+def _ora_roma(ora):
+    """Il timestamp di oggi a quell'ora di Roma."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    oggi = datetime.now(ZoneInfo("Europe/Rome"))
+    return int(oggi.replace(hour=ora, minute=0, second=0,
+                            microsecond=0).timestamp())
+
+
+def cure():
+    """Le cure della revisione: il disturbo, la via, il corriere, la notte"""
+    prova("il disturbo e' il 20% della cauzione", (20000, 0, 99),
+          (S().brum_citta_trattenuta(100000), S().brum_citta_trattenuta(0),
+           S().brum_citta_trattenuta(499)))
+    prova("di giorno, a Roma, dalle 8 alle 20", (False, True, True, False),
+          tuple(DI_GIORNO(_ora_roma(h)) for h in (3, 8, 19, 20)))
+    S().brum_citta_di_giorno = DI_GIORNO
+    # LA NOTTE: chi vende non si avvisa (e le sue 2 ore non partono)
+    oid = _ordine_citta()
+    B.DETTI.clear()
+    con = S().db()
+    notte = [a for a in S()._brum_citta_ronda(con, _ora_roma(3))
+             if a[0] == 222]
+    con.commit()
+    con.close()
+    prova("di notte chi vende non si avvisa", ([], 0), (notte, riga(
+        "SELECT brum_citta_avvisato AS a FROM ordini WHERE id=?", oid)["a"]))
+    con = S().db()
+    giorno = [a for a in S()._brum_citta_ronda(con, _ora_roma(9))
+              if a[0] == 222 and a[2] == oid]
+    con.commit()
+    con.close()
+    prova("...alle 9 si'", 1, len(giorno))
+    S().brum_citta_di_giorno = lambda _adesso: True
+    # IL CORRIERE: finche' la corsa e' in piedi no, passata a mano si'
+    come(222)
+    prova("corsa in piedi: un corriere no", 400,
+          rifiuto(S().segna_spedito, oid, None, corpo={
+              "corriere": "BRT", "tracking": "123456789012"})[0])
+    esegui(S().brum_citta_lo_porto_io, oid, None)
+    come(222)
+    prova("passata a mano: il corriere si'", (None, ""),
+          rifiuto(S().segna_spedito, oid, None, corpo={
+              "corriere": "BRT", "tracking": "123456789012"}))
+    o = riga("SELECT * FROM ordini WHERE id=?", oid)
+    prova("...l'ordine e' spedito e i sats della corsa restano a chi vende",
+          ("shipped", 0), (o["stato"], S().spedizione_a_mano(o)))
+    # LASCIATA PRIMA DELLA VIA: la cauzione torna intera
+    _giro(301)
+    _giro(302)
+    oid = _ordine_citta()
+    _pronto(oid)
+    caz = (B._soldi("brum_cauzione", 301), B._soldi("brum_disturbo", 222))
+    s = _prende_e_paga(301, oid)
+    come(302)
+    prova("«Sto arrivando» lo preme solo chi l'ha presa", 400,
+          rifiuto(S().brum_citta_arrivo, s["id"])[0])
+    come(301)
+    esegui(S().brum_rifiuta, s["id"])
+    prova("lasciata prima della via: la cauzione torna intera, niente "
+          "disturbo", (100000, 0),
+          (B._soldi("brum_cauzione", 301) - caz[0],
+           B._soldi("brum_disturbo", 222) - caz[1]))
+    # LASCIATA DOPO LA VIA: il 20% a chi vende
+    caz = (B._soldi("brum_cauzione", 302), B._soldi("brum_disturbo", 222))
+    s = _prende_e_paga(302, oid)
+    prova("Bea la riprende e paga", "garantito", s["stato"])
+    esegui(S().brum_citta_arrivo, s["id"])
+    esegui(S().brum_rifiuta, s["id"])
+    prova("lasciata dopo la via: 80.000 a Bea, 20.000 a chi vende",
+          (80000, 20000),
+          (B._soldi("brum_cauzione", 302) - caz[0],
+           B._soldi("brum_disturbo", 222) - caz[1]))
+    con = S().db()
+    prova("...una volta sola (il CAS della cauzione)", [],
+          S()._brum_citta_trattieni(con, riga(
+              "SELECT * FROM brum_salti WHERE id=?", s["id"]),
+              int(time.time())))
+    con.rollback()
+    con.close()
+    # la via non si svela a chi non ha ancora pagato la cauzione
+    oid = _ordine_citta()
+    _pronto(oid)
+    come(301)
+    esegui(S().brum_citta_prendo, _pacco(oid)["id"], None)
+    s = riga("SELECT * FROM brum_salti WHERE pacco_id=? AND driver_id=301",
+             _pacco(oid)["id"])
+    prova("cauzione non pagata: «Sto arrivando» no", ("accettato", 400),
+          (s["stato"], rifiuto(S().brum_citta_arrivo, s["id"])[0]))
+    # NON PASSATA IN UN'ORA: il 20% a chi vende anche senza la via
+    oid = _ordine_citta()
+    _pronto(oid)
+    caz = (B._soldi("brum_cauzione", 301), B._soldi("brum_disturbo", 222))
+    s = _prende_e_paga(301, oid)
+    _tocca_salto(s["id"], cauz_pagata_il=int(time.time()) - 2 * 3600)
+    B.DETTI.clear()
+    asyncio.run(S()._brum_ronda())
+    prova("non passata in un'ora: 80.000 ad Ada, 20.000 a chi vende",
+          (80000, 20000, "scaduto"),
+          (B._soldi("brum_cauzione", 301) - caz[0],
+           B._soldi("brum_disturbo", 222) - caz[1],
+           riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"]))
+    prova("...e Ada sa perche'", True,
+          any(c == 301 and "vanno a chi vende" in t for c, t in B.DETTI))
+    # LA GRAZIA DI CHI STA ARRIVANDO: mezz'ora dal tasto
+    oid = _ordine_citta()
+    _pronto(oid)
+    s = _prende_e_paga(302, oid)
+    come(302)
+    esegui(S().brum_citta_arrivo, s["id"])
+    _tocca_salto(s["id"], cauz_pagata_il=int(time.time()) - 2 * 3600,
+                 citta_svelato_il=int(time.time()) - 10 * 60)
+    asyncio.run(S()._brum_ronda())
+    prova("sta arrivando da 10 minuti: la corsa resta sua", "garantito",
+          riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"])
+    caz = (B._soldi("brum_cauzione", 302), B._soldi("brum_disturbo", 222))
+    _tocca_salto(s["id"], citta_svelato_il=int(time.time()) - 40 * 60)
+    asyncio.run(S()._brum_ronda())
+    prova("...da 40 minuti e non e' passata: scaduta, il 20% a chi vende",
+          ("scaduto", 80000, 20000),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", s["id"])["stato"],
+           B._soldi("brum_cauzione", 302) - caz[0],
+           B._soldi("brum_disturbo", 222) - caz[1]))
+
+
+DI_GIORNO = None
+
+
 def main():
+    global DI_GIORNO
     B.avvio()
+    # il collaudo gira a ogni ora: la ronda avvisa chi vende come di
+    # giorno, e la sezione «cure» prova l'orologio vero di Roma
+    DI_GIORNO = S().brum_citta_di_giorno
+    S().brum_citta_di_giorno = lambda _adesso: True
     print("🏙 IL COLLAUDO DI ₿RUM ₿RUM IN CITTA'")
-    for f in (puri, cancello, zona, cassa, corsa, a_mano, lasciata):
+    for f in (puri, cancello, zona, cassa, corsa, a_mano, lasciata, cure):
         B.sezione(f)
     print(f"\n{B.PASSATE} passate, {B.FALLITE} fallite")
     sys.exit(1 if B.FALLITE else 0)

@@ -52080,8 +52080,9 @@ def prove_fogli_di_casa():
           "dal 14 dic «Liberi i pezzi messi da parte?» di chi vende, a negozio "
           "in ferie; dal 17 dic «Nascondere questo annuncio?» dell'occhio "
           "barrato; e di ₿rum ₿rum in città «Togli la zona?» di chi porta "
-          "e «Lo consegni tu a mano?» di chi vende)",
-          176, solo_codice(mini).count("chiediConferma({"))
+          "e «Lo consegni tu?» di chi vende; dalla revisione «Stai "
+          "arrivando?» di chi ha preso la corsa)",
+          177, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.

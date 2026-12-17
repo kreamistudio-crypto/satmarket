@@ -42288,20 +42288,35 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
     di sempre: `_brum_guarda_cauzione`, `brum_consegno`/`brum_ricevo`
     (il primo passaggio = shipped con CORRIERE_BRUM), `brum_sfida`/
     `brum_ritiro` (delivered, regola 5). `_brum_incarico` da' `ritiro`
-    (decifrato) solo al salto 0 garantito; l'indirizzo di chi compra come
-    sempre solo in mano all'ultimo. Scadenza del salto: +ORE_CONSEGNA.
+    (decifrato) solo al salto 0 garantito E «svelato»: dalla revisione
+    (17 dic sera) prima la sola zona (`da`), la via con `POST
+    /api/brum/salti/{id}/arrivo` («📍 Sto arrivando»: CAS su
+    `brum_salti.citta_svelato_il`, avviso a chi vende una volta);
+    l'incarico porta `svelato` e `trattenuta_sats`. L'indirizzo di chi
+    compra come sempre solo in mano all'ultimo. Scadenza: +ORE_CONSEGNA.
+  - IL DISTURBO (decisione di Andrea, 17 dic sera): `_brum_annulla_salto(
+    …, trattieni=True)` chiama `_brum_citta_trattieni`: CAS su `cauz_rid`
+    come `_brum_rendi_cauzione`, BRUM_CITTA_TRATTENUTA_PCT (20%) a chi
+    vende con MOTIVO_BRUM_DISTURBO, il resto al driver con
+    MOTIVO_BRUM_CAUZIONE (due righe, `ordine_id` 0; `cauz_rid` = la
+    prima). Lo usano `brum_rifiuta` (solo garantito e svelato) e la ronda
+    (garantito non passato). Il libro mastro le vede come ogni `brum_%`.
   - LA CONSEGNA A MANO (scelta A): `_brum_citta_a_mano` (CAS
     `brum_citta` 1 → 2 su ordine locked; annulla il pacco non partito;
-    avvisi a tutt'e due). Da li' `segna_spedito` accetta solo
-    CORRIERE_A_MANO, e `spedizione_a_mano` rende la corsa a chi compra
-    alla chiusura (strada gia' esistente). `POST …/citta/a_mano` = chi
+    avvisi a tutt'e due). `segna_spedito` rifiuta un corriere solo con
+    `brum_citta` 1 (la corsa in piedi); a 2 (revisione) chi vende sceglie:
+    CORRIERE_A_MANO e `spedizione_a_mano` rende la corsa a chi compra alla
+    chiusura, un corriere vero e la corsa resta a lui come ogni spedizione. `POST …/citta/a_mano` = chi
     vende sceglie da se', prima che la corsa parta; `brum_annulla` su un
     pacco in citta' fa lo stesso.
   - LA RONDA (`_brum_citta_ronda`, dentro `_brum_ronda`): avviso a chi
-    vende una volta (`brum_citta_avvisato`); niente «È pronto» in
+    vende una volta (`brum_citta_avvisato`), solo con
+    `brum_citta_di_giorno` (8-20 ora di Roma, BRUM_CITTA_ORE_GIORNO: le 2
+    ore partono da li'); niente «È pronto» in
     ORE_PRONTO → a mano; corsa non presa in MINUTI_PRESA → a mano;
     cauzione non pagata in MINUTI_CAUZIONE+2 o ritiro non fatto in
-    ORE_RITIRO (senza un codice vivo) → `_brum_citta_riapri`: la corsa
+    ORE_RITIRO (senza un codice vivo, ne' «Sto arrivando» da meno di
+    BRUM_MINUTI_CODICE; col disturbo) → `_brum_citta_riapri`: la corsa
     torna agli altri, senza chi l'ha lasciata, al piu' BRUM_CITTA_GIRI
     volte, poi a mano. `_brum_pianifica` su un pacco in citta' chiama
     `_brum_citta_riapri` (un «no» non cerca strade a tappe).
@@ -42311,11 +42326,12 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
     CANCELLA_TOGLI; unione account sposta zona e `citta_driver`.
   - CLIENT: alla cassa la via 'brum' («🚗 ₿rum ₿rum · oggi», cassetto
     indirizzo senza paese); nell'ordine `brumCittaOrdineHTML` (chi vende:
-    dove, misura, «📦 È pronto», «🤝 Lo consegno io a mano») e
+    dove, misura, «📦 È pronto», «🤝 Lo consegno io») e
     `brumCittaPaccoHTML`; nella pagina ₿rum la scheda «🏙 In città» del
     modulo (`brumParteCittaHTML`, `brumCittaSalva`) e la card
     `brumCittaHTML` (zona, «🟢 Sono in giro per» 1-4 ore, corse con «🙋 La
-    prendo io»). Il ponte verso la pagina Servizi verra' quando la pagina
+    prendo io»); nell'incarico `brumCittaArrivo` («📍 Sto arrivando»,
+    con conferma) e `brumRifiuta` che dice il disturbo dopo la via. Il ponte verso la pagina Servizi verra' quando la pagina
     si accende (promemoria di Andrea, 17 dic).
 
 IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin; tappa 1 di 3:
