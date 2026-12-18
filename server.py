@@ -11802,6 +11802,20 @@ def init_db():
         confermato_da INTEGER DEFAULT 0,
         confermato_il INTEGER DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS banditi(
+        -- IL BAN DEI MODERATORI (18 dic 2026, cantiere streak-ban,
+        -- Andrea: «ci vuole un tasto ban che automaticamente da
+        -- reputazione 1 e non può usare barattolo»). Una riga per persona
+        -- bandita: finche' c'e', `verifica_utente` le risponde 403 (niente
+        -- app, niente sito, niente login Nostr). `annunci` = la lista JSON
+        -- degli annunci che il ban ha messo in 'nascosto', gli UNICI che
+        -- «Togli il ban» rimette in vetrina. Il motivo resta qui.
+        tg_id INTEGER PRIMARY KEY,
+        motivo TEXT DEFAULT '',
+        da INTEGER DEFAULT 0,
+        il INTEGER DEFAULT 0,
+        annunci TEXT DEFAULT '[]'
+    );
     CREATE TABLE IF NOT EXISTS influencer(
         -- GLI INFLUENCER DEL P2P (30 nov 2026, cantiere jj-referral,
         -- accordo di Andrea e Alan con Jj): chi e' qui prende `percento`
@@ -17208,7 +17222,7 @@ def verifica_utente(init_data: str, sessione: str = "") -> dict:
     if not init_data:
         user = utente_da_sessione(sessione)
         if user:
-            return user
+            return _non_bandito(user)
         raise HTTPException(401, "Autenticazione Telegram non valida")
     # --- firma e freschezza: `_utente_da_initdata`, che non scrive ---
     user = _utente_da_initdata(init_data)
@@ -17218,7 +17232,7 @@ def verifica_utente(init_data: str, sessione: str = "") -> dict:
         _upsert_da_telegram(con, user["id"], user["first_name"], user["username"])
         con.commit()
         con.close()
-        return conto_scelto(user)
+        return _non_bandito(conto_scelto(user), user)
     try:
         con = db()
         _upsert_da_telegram(con, user["id"], user.get("first_name", ""),
@@ -17229,7 +17243,46 @@ def verifica_utente(init_data: str, sessione: str = "") -> dict:
         raise HTTPException(401, "Autenticazione Telegram non valida")
     # FUORI dal try, apposta: il suo 401 dice «l'account scelto non e'
     # piu' aperto», e l'except qui sopra lo riscriverebbe generico
-    return conto_scelto(user)
+    return _non_bandito(conto_scelto(user), user)
+
+
+# IL CANCELLO DEL BAN (18 dic 2026, cantiere streak-ban): l'ultimo passo
+# di `verifica_utente`. Si guarda l'account che fa la richiesta E il
+# Telegram che lo ospita: chi e' bandito non rientra passando da un
+# altro account del suo portachiavi. La lista sta in memoria per pochi
+# secondi (una lettura a ogni richiesta sarebbe troppo), e il gesto del
+# moderatore la svuota subito. Un database senza la tabella: nessuno.
+MSG_BANDITO = "⛔ Account sospeso dai moderatori di Barattolo"
+BANDITI_CACHE_S = 20
+_BANDITI = {"letti": 0.0, "ids": frozenset()}
+
+
+def ids_banditi() -> frozenset:
+    adesso = time.time()
+    if adesso - _BANDITI["letti"] > BANDITI_CACHE_S:
+        try:
+            con = db()
+            try:
+                ids = frozenset(int(r[0]) for r in con.execute(
+                    "SELECT tg_id FROM banditi"))
+            finally:
+                con.close()
+        except sqlite3.OperationalError:
+            ids = frozenset()
+        _BANDITI.update(letti=adesso, ids=ids)
+    return _BANDITI["ids"]
+
+
+def _non_bandito(user: dict, *altri) -> dict:
+    banditi = ids_banditi()
+    if banditi:
+        for u in (user,) + altri:
+            try:
+                if int((u or {}).get("id") or 0) in banditi:
+                    raise HTTPException(403, MSG_BANDITO)
+            except (TypeError, ValueError):
+                continue
+    return user
 
 
 def utente_se_autenticato(init_data: str, sessione: str = "") -> dict | None:
@@ -33737,6 +33790,27 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
             con.execute("UPDATE OR IGNORE segnalati SET tg_id=? WHERE tg_id=?",
                         (id_telegram, id_nostr))
             con.execute("DELETE FROM segnalati WHERE tg_id=?", (id_nostr,))
+        # IL BAN (18 dic 2026) segue la persona come il segno: unire un
+        # account bandito a uno pulito non lo fa rientrare. Se sono
+        # banditi tutti e due resta la riga di chi resta, con dentro
+        # anche gli annunci nascosti dell'altra meta' (togli li ritrova).
+        if _colonne_di(con, "banditi"):
+            due = {r[0]: r[1] for r in con.execute(
+                "SELECT tg_id, annunci FROM banditi WHERE tg_id IN (?,?)",
+                (id_telegram, id_nostr)).fetchall()}
+            if len(due) == 2:
+                try:
+                    tutti = sorted(set(json.loads(due[id_telegram] or "[]"))
+                                   | set(json.loads(due[id_nostr] or "[]")))
+                except Exception:
+                    tutti = None
+                if tutti is not None:
+                    con.execute("UPDATE banditi SET annunci=? WHERE tg_id=?",
+                                (json.dumps(tutti), id_telegram))
+            con.execute("UPDATE OR IGNORE banditi SET tg_id=? WHERE tg_id=?",
+                        (id_telegram, id_nostr))
+            con.execute("DELETE FROM banditi WHERE tg_id=?", (id_nostr,))
+            _BANDITI["letti"] = 0.0
         # Gli avvisi di ricerca seguono l'utente; il dedup delle
         # notifiche migra in unione come i distintivi (se entrambe le
         # meta' erano gia' state avvisate di un annuncio, una riga basta)
@@ -57458,6 +57532,12 @@ def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
         s = None
     segno = next((x for x in _segnalati_elenco(con, io)
                   if x["tg_id"] == t), None)
+    try:
+        b = con.execute("SELECT b.motivo, b.il, u.nome AS da_nome FROM banditi b "
+                        "LEFT JOIN utenti u ON u.tg_id=b.da WHERE b.tg_id=?",
+                        (t,)).fetchone()
+    except sqlite3.OperationalError:
+        b = None
     return {"id": str(t), "nome": u["nome"] or "", "username": u["username"] or "",
             "registrato": int(u["registrato"] or 0),
             "negozio": u["negozio"] or "",
@@ -57473,6 +57553,8 @@ def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
             "serie_giorni": int(s["giorni"]) if s else 0,
             "serie_record": int(s["record"]) if s else 0,
             "segno": segno,
+            "bandito": ({"motivo": b["motivo"] or "", "il": int(b["il"] or 0),
+                         "da_nome": b["da_nome"] or ""} if b else None),
             "segnalati_attivo": SEGNALATI_ATTIVO,
             "blocchi_min": SEGNALATI_BLOCCHI_MIN}
 
@@ -57493,6 +57575,144 @@ def scheda_utente_rotta(tg_id: int, x_tg_init_data: str = Header(""),
     if not d:
         raise HTTPException(404, "Utente non trovato")
     return dict(d, ok=True)
+
+
+# --- IL BAN: la rotta (18 dic 2026, cantiere streak-ban) --------------
+# Due gesti, SOLO dei moderatori, tutti a registro (strato «banditi»):
+#   banna — col motivo; da subito l'account non passa piu' da
+#           `verifica_utente` (403 «Account sospeso»), i suoi annunci
+#           attivi vanno in 'nascosto' (fuori da vetrina, ricerca,
+#           negozio, Nostr di Barattolo) e nasce anche il segno ⚠️
+#           (`BAN_SEGNO_SUBITO`: proposto, o subito attivo). Lo staff
+#           non si banna;
+#   togli — l'account rientra e tornano in vetrina SOLO gli annunci che
+#           il ban aveva nascosto (e che sono ancora nascosti). Il segno
+#           resta: si toglie a parte, col suo tasto.
+# Gli ordini gia' aperti non si toccano: li segue la moderazione, come
+# ogni ordine fermo (chi e' bandito non puo' piu' fare i suoi gesti).
+BAN_SEGNO_SUBITO = False
+
+
+def banna_utente(con, tg_id: int, io: int, motivo: str, adesso: int) -> dict:
+    """Il ban, in una transazione: la riga, gli annunci nascosti, il
+    segno. Torna {annunci, segno} (quanti nascosti, lo stato del segno
+    dopo). Chi chiama controlla prima staff, esistenza e doppioni."""
+    ids = [int(r[0]) for r in con.execute(
+        "SELECT id FROM annunci WHERE venditore_id=? AND stato='attivo'",
+        (tg_id,))]
+    if ids:
+        con.execute(f"UPDATE annunci SET stato='nascosto' WHERE id IN "
+                    f"({','.join('?' * len(ids))})", ids)
+    con.execute("INSERT INTO banditi(tg_id, motivo, da, il, annunci) "
+                "VALUES(?,?,?,?,?)", (tg_id, motivo, io, adesso, json.dumps(ids)))
+    riga = con.execute("SELECT stato FROM segnalati WHERE tg_id=?",
+                       (tg_id,)).fetchone()
+    if not riga:
+        stato = "attivo" if BAN_SEGNO_SUBITO else "proposto"
+        con.execute(
+            "INSERT INTO segnalati(tg_id, stato, motivo, blocchi, proposto_da, "
+            "proposto_il, confermato_da, confermato_il) VALUES(?,?,?,?,?,?,?,?)",
+            (tg_id, stato, motivo, blocchi_ricevuti_p2p(con).get(tg_id, 0), io,
+             adesso, io if BAN_SEGNO_SUBITO else 0, adesso if BAN_SEGNO_SUBITO else 0))
+    else:
+        stato = riga["stato"]
+    return {"annunci": len(ids), "segno": stato}
+
+
+def togli_ban(con, tg_id: int) -> int:
+    """Via la riga; tornano attivi gli annunci che il ban aveva nascosto e
+    che sono ancora nascosti. Torna quanti."""
+    r = con.execute("SELECT annunci FROM banditi WHERE tg_id=?",
+                    (tg_id,)).fetchone()
+    if not r:
+        return -1
+    try:
+        ids = [int(x) for x in json.loads(r["annunci"] or "[]")]
+    except (ValueError, TypeError):
+        ids = []
+    n = 0
+    if ids:
+        n = con.execute(f"UPDATE annunci SET stato='attivo' WHERE venditore_id=? "
+                        f"AND stato='nascosto' AND id IN ({','.join('?' * len(ids))})",
+                        [tg_id] + ids).rowcount
+    con.execute("DELETE FROM banditi WHERE tg_id=?", (tg_id,))
+    return n
+
+
+@app.post("/api/admin/banditi/{tg_id}")
+async def bandito_admin(tg_id: int, req: Request,
+                        x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: {azione: banna|togli, motivo}."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    tg_id = _conto_dal_numero_js(tg_id)
+    d = await leggi_json(req)
+    azione = str(d.get("azione") or "")
+    motivo = " ".join(str(d.get("motivo") or "").split())
+    io = int(user["id"])
+    adesso = int(time.time())
+    con = db()
+    try:
+        u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                        (tg_id,)).fetchone()
+        mio = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                          (io,)).fetchone()
+        gia = con.execute("SELECT motivo FROM banditi WHERE tg_id=?",
+                          (tg_id,)).fetchone()
+        if azione == "banna":
+            if not u:
+                raise HTTPException(404, "Utente non trovato")
+            if e_staff(tg_id):
+                raise HTTPException(400, "Lo staff non si banna")
+            if gia:
+                raise HTTPException(409, "È già bannato")
+            if len(motivo) < 10:
+                raise HTTPException(400, "Scrivi il motivo (almeno 10 caratteri)")
+            if len(motivo) > SEGNALATI_MOTIVO_MAX:
+                raise HTTPException(400, f"Massimo {SEGNALATI_MOTIVO_MAX} caratteri")
+            esito = banna_utente(con, tg_id, io, motivo, adesso)
+            con.commit()
+        elif azione == "togli":
+            if not gia:
+                raise HTTPException(409, "Non è bannato")
+            esito = {"annunci": togli_ban(con, tg_id)}
+            con.commit()
+        else:
+            raise HTTPException(400, "Azione sconosciuta")
+    finally:
+        con.close()
+    _BANDITI["letti"] = 0.0          # il cancello rilegge subito
+    nome = (u["nome"] if u else "") or f"#{tg_id}"
+    chi = (mio["nome"] if mio else "") or "Un moderatore"
+    registra_moderazione("banditi", azione,
+                         motivo if azione == "banna" else (gia["motivo"] or ""),
+                         nome, 0, tg_id, io)
+    try:
+        if azione == "banna":
+            await notifica_admin(
+                f"⛔ <b>{html.escape(chi)} ha bannato {html.escape(nome)}</b> "
+                f"(id {tg_id}): non entra più in Barattolo, "
+                f"{esito['annunci']} annunci tolti dalla vetrina.\n"
+                f"Motivo: «{html.escape(motivo)}»\n"
+                + ("La reputazione su Nostr è già 1." if esito["segno"] == "attivo"
+                   else "Per la reputazione 1 su Nostr serve la conferma del "
+                        "segno da un altro moderatore: Profilo → "
+                        "Amministrazione → ⚠️ Segnalati."),
+                argomento="moderazione")
+        else:
+            await notifica_admin(
+                f"↩️ <b>{html.escape(chi)} ha tolto il ban</b> a "
+                f"{html.escape(nome)} (id {tg_id}): rientra, e "
+                f"{esito['annunci']} annunci tornano in vetrina. Il segno ⚠️, "
+                f"se c'è, resta finché non lo togliete.",
+                argomento="moderazione")
+    except Exception as e:
+        print(f"⚠️ Avviso ban saltato: {e}")
+    if azione == "banna" and esito.get("segno") == "attivo":
+        await premia_reputazione_nostr(tg_id)
+    return dict(esito, ok=True)
 
 
 # ------------------------- API: LA RICERCA --------------------------

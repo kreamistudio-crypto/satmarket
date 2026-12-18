@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b8b12d5c96';
+const LINGUA_VER = '634c176bc1';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '573b09dc73';
+const LINGUA_VER_ES = '00236f0db3';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31405,11 +31405,14 @@ function schedaUtenteAdminHTML(d){
     + (/^[A-Za-z0-9_]{4,32}$/.test(String(d.username || ''))
       ? '<button type="button" class="btn ghost" style="margin:10px 0 0;width:100%" onclick="apriTelegramSchedaAdmin()">✈️ Apri su Telegram</button>'
       : '<div class="sub" style="margin-top:8px">Niente @username: Telegram non apre il suo profilo.</div>')
-    /* «🟣 Apri su Nostr» (18 dic 2026, Andrea: «C'è anche un tasto per
+    /* «Apri su Nostr» (18 dic 2026, Andrea: «C'è anche un tasto per
        Nostr che apre Nostr»): solo con la npub DIMOSTRATA che manda il
-       server; nell'onclick niente npub, la rilegge apriNostrSchedaAdmin. */
+       server; nell'onclick niente npub, la rilegge apriNostrSchedaAdmin.
+       Il segno viola e' quello disegnato di etichettaNostr, non il glifo
+       (il censimento dei bottoni Nostr, «Barattolo su Tor»). */
     + (/^npub1[02-9ac-hj-np-z]{58}$/.test(String(d.npub || ''))
-      ? '<button type="button" class="btn ghost" style="margin:8px 0 0;width:100%" onclick="apriNostrSchedaAdmin()">🟣 Apri su Nostr</button>' : '');
+      ? '<button type="button" class="btn ghost" style="margin:8px 0 0;width:100%" onclick="apriNostrSchedaAdmin()">'
+        + etichettaNostr('Apri su Nostr') + '</button>' : '');
   /* il segno: quel che c'e', o il modo di darlo */
   let segno = '';
   const s = d.segno;
@@ -31433,7 +31436,20 @@ function schedaUtenteAdminHTML(d){
         <textarea id="admSchedaMsg" maxlength="1500" placeholder="Il messaggio: arriva dal bot, firmato «moderatori di Barattolo»"></textarea>
       </div>
       <button type="button" class="btn ghost" style="margin:8px 0 0;width:100%" onclick="scriviSchedaAdmin('${id}')">📨 Invia dal bot</button>`;
+  /* IL BAN (18 dic 2026, cantiere streak-ban): chi e' bandito non entra
+     piu', i suoi annunci escono dalla vetrina, e nasce il segno ⚠️ */
+  const b = d.bandito;
+  const ban = d.staff ? ''
+    : b ? `<div class="sub">⛔ <b>Bannato</b> da ${esc(b.da_nome || '—')}${data(b.il) ? ' il ' + data(b.il) : ''}: non entra in Barattolo.</div>
+      <div class="sub" style="margin-top:2px">«${esc(b.motivo || '')}»</div>
+      <button type="button" class="btn ghost" style="margin:10px 0 0;width:100%" onclick="banSchedaAdmin('${id}','togli')">↩️ Togli il ban</button>`
+    : `<div class="field" style="margin:0">
+        <textarea id="admSchedaBan" maxlength="300" placeholder="Perché lo banni? Resta nel registro, non si pubblica"></textarea>
+      </div>
+      <button type="button" class="btn allarme" style="margin:8px 0 0;width:100%" onclick="banSchedaAdmin('${id}','banna')">⛔ Banna</button>
+      <div class="sub" style="margin-top:6px">Non entra più in Barattolo, i suoi annunci escono dalla vetrina e parte il segno ⚠️ (reputazione 1 su Nostr).</div>`;
   return torna + `<div style="background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px">${testa}${righe}</div>`
+    + (ban ? `<div class="section-label" style="margin-top:14px">⛔ Il ban</div>${ban}` : '')
     + (segno ? `<div class="section-label" style="margin-top:14px">⚠️ Il segno dei moderatori</div>${segno}` : '')
     + `<div class="section-label" style="margin-top:14px">📨 Scrivigli</div>${scrivi}`;
 }
@@ -31448,6 +31464,35 @@ function apriNostrSchedaAdmin(){
   if (!/^npub1[02-9ac-hj-np-z]{58}$/.test(n)) return;
   haptic();
   apriNostrProfilo(n);
+}
+function banSchedaAdmin(id, azione){
+  const d = admScheda;
+  if (!d || String(d.id) !== String(id)) return;
+  const chi = d.nome || '#' + id;
+  const motivo = (el('admSchedaBan')?.value || '').trim();
+  if (azione === 'banna' && motivo.length < 10) { toast('Scrivi il motivo (almeno 10 caratteri)'); return; }
+  const testi = {
+    banna: {titolo: `Banni ${chi}?`, etichetta: '⛔ Banna',
+      corpo: 'Da subito non entra più in Barattolo (app, sito e Nostr) e i suoi '
+           + 'annunci escono dalla vetrina. Parte anche il segno ⚠️: la reputazione '
+           + '1 su Nostr arriva quando un altro moderatore lo conferma. Gli ordini '
+           + 'già aperti restano: li seguite voi.'},
+    togli: {titolo: `Togli il ban a ${chi}?`, etichetta: '↩️ Togli il ban',
+      corpo: 'Rientra in Barattolo e i suoi annunci tornano in vetrina. '
+           + 'Il segno ⚠️, se c\'è, resta: si toglie a parte.'}}[azione];
+  if (!testi) return;
+  chiediConferma({titolo: testi.titolo, corpo: testi.corpo, etichetta: testi.etichetta, poi: async () => {
+    try {
+      const r = await fetch(`${API_BASE}/admin/banditi/${id}`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+        body: JSON.stringify({azione, motivo: azione === 'banna' ? motivo : ''})});
+      const j = await r.json().catch(()=>({}));
+      if (!r.ok) { toast(j.detail || 'Non è riuscito', 6000); return; }
+      toast(azione === 'banna' ? '⛔ Bannato' : '↩️ Ban tolto');
+      apriSchedaUtenteAdmin(id);
+    } catch(e) { toast('Rete assente: riprova'); }
+  }});
 }
 function segnoSchedaAdmin(id, azione){
   const d = admScheda;
@@ -158862,6 +158907,9 @@ async function avvia(){
        che manca o un server che si riavvia non sono un «no» — vedi
        sondaMe. Qui arriva solo una risposta VERA del server. */
     let {r, me} = await sondaMe(tg?.initData || '');
+    /* il ban prima della seconda sonda: il 401 delle identita' finte
+       coprirebbe il 403 «Account sospeso» di chi entra col cookie */
+    if (accountSospeso(r, me)) { mostraSospeso(); return; }
     WEB = !!(r.ok && !tg?.initData);
     /* (sul collaudo privato no: le identità finte non esistono, e il
        401 della seconda sonda coprirebbe il 403 «non sei in lista») */
@@ -158877,6 +158925,9 @@ async function avvia(){
        Telegram e la sessione è scaduta (24h). La vetrina resta —
        il mercatino si sfoglia lo stesso — ma il banner lo dice. */
     scaduta = (r.status === 401 && !!tg?.initData);
+    /* IL BAN (18 dic 2026, cantiere streak-ban): il server risponde 403
+       con la sua frase; qui la scheda ferma al centro, niente vetrina */
+    if (accountSospeso(r, me)) { mostraSospeso(); return; }
     /* sul collaudo privato chi non è ammesso si ferma qui, sotto la
        copertina: niente vetrina, niente tour, niente seme demo */
     if (ISTANZA_PRIVATA) {
@@ -159561,6 +159612,24 @@ function aspettaRiprovaAvvio(){
   });
 }
 
+/* L'ACCOUNT SOSPESO (18 dic 2026, cantiere streak-ban): la frase e'
+   quella del server (MSG_BANDITO), riconosciuta per testo. La scheda e'
+   quella dell'avvio che non parte, senza «Riprova»: c'e' solo la strada
+   per scriverci, se e' un errore. */
+function accountSospeso(r, me){
+  return !!(r && r.status === 403 && me && /sospeso dai moderatori/.test(String(me.detail || '')));
+}
+function mostraSospeso(){
+  const s = document.getElementById('avvioFermo');
+  if (!s) return;
+  el('avvioFermoIcona').textContent = '⛔';
+  el('avvioFermoTitolo').textContent = 'Account sospeso';
+  el('avvioFermoTesto').textContent = 'I moderatori di Barattolo hanno sospeso questo account. Se pensi che sia un errore, scrivici.';
+  el('avvioFermoRiprova').textContent = 'Scrivici';
+  el('avvioFermoRiprova').onclick = () => apriLinkTme(CONTATTO_DATI);
+  el('avvioFermoChiudi').style.display = 'none';
+  s.classList.add('on');
+}
 /* Le facce dell'avvio che non parte: '' (niente), 'cerca' (la sonda
    e' partita: la pastiglia, se il portinaio l'accende, dice
    «Riconnessione…»), 'riconnessione' (la pastiglia accesa), 'senza-rete'

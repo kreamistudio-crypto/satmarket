@@ -29,7 +29,8 @@ nell'header, e un orologio finto che il collaudo sposta:
      8b) (18 dic 2026, streak-moderatori) al moderatore le righe portano
      l'id; la scheda `GET /api/admin/utenti/{id}/scheda` e' solo sua; il
      segno ⚠️ si propone anche senza un blocco P2P e lo conferma un
-     SECONDO moderatore.
+     SECONDO moderatore. 8c) il ban: 403 «Account sospeso» da subito,
+     annunci fuori vetrina e di nuovo dentro col ban tolto.
 
 NON TOCCA NIENTE DI VERO: il `config` finto si installa PRIMA
 dell'import di server, il database e' usa-e-getta, nessuna rete.
@@ -312,6 +313,43 @@ def main():
                             sc(998, CARLA).json()["segno"]["stato"]))
     prova("togliendolo la scheda torna pulita", (200, None),
           (segna(999, "togli").status_code, sc(999, CARLA).json()["segno"]))
+    # 8c) IL BAN (18 dic 2026, cantiere streak-ban): Carla non entra piu',
+    # il suo annuncio esce dalla vetrina, nasce il segno; tolto il ban
+    # rientra e l'annuncio torna
+    con = SRV.db()
+    con.execute("INSERT INTO annunci(venditore_id, titolo, stato, creato) "
+                "VALUES(?, 'Lampada', 'attivo', 1)", (CARLA,))
+    con.commit()
+    stato_ann = lambda: con.execute("SELECT stato FROM annunci WHERE "
+                                    "venditore_id=?", (CARLA,)).fetchone()[0]
+    ban = lambda t, azione, motivo="": c.post(
+        f"/api/admin/banditi/{CARLA}", headers=chi(t),
+        json={"azione": azione, "motivo": motivo})
+    prova("il ban e' solo dei moderatori, e lo staff non si banna", (403, 400),
+          (ban(ANNA, "banna", "motivo abbastanza lungo").status_code,
+           c.post("/api/admin/banditi/998", headers=chi(999),
+                  json={"azione": "banna", "motivo": "motivo abbastanza lungo"}).status_code))
+    r = ban(999, "banna", "si spaccia per Alan, chiede sats in privato")
+    prova("il ban: 1 annuncio fuori vetrina, segno proposto", (200, 1, "proposto", "nascosto"),
+          (r.status_code, r.json().get("annunci"), r.json().get("segno"), stato_ann()))
+    r = c.get("/api/me", headers=chi(CARLA))
+    prova("...e da SUBITO Carla non entra: 403 con la frase del ban",
+          (403, "⛔ Account sospeso dai moderatori di Barattolo"),
+          (r.status_code, r.json().get("detail")))
+    prova("...nemmeno nelle altre rotte, mentre gli altri entrano", (403, 200),
+          (cl(CARLA).status_code, cl(ANNA).status_code))
+    prova("...la scheda lo dice, e un secondo ban e' un 409",
+          (True, 409), (sc(999, CARLA).json()["bandito"] is not None,
+                        ban(998, "banna", "un altro motivo lungo").status_code))
+    r = ban(998, "togli")
+    prova("«Togli il ban»: rientra, e l'annuncio torna in vetrina; il segno resta",
+          (200, 1, 200, "attivo", "proposto"),
+          (r.status_code, r.json().get("annunci"), cl(CARLA).status_code,
+           stato_ann(), sc(999, CARLA).json()["segno"]["stato"]))
+    segna(999, "togli")
+    con.execute("DELETE FROM annunci WHERE venditore_id=?", (CARLA,))
+    con.commit()
+    con.close()
     r = cl(DINO)
     prova("chi non ha ancora una serie guarda lo stesso, e guardare NON "
           "timbra: nessuna riga per lui, nessun timbro in piu', le altre ferme",
