@@ -1139,6 +1139,13 @@ BNB_ICAL_ATTIVO = True
 # «📥 Importa da beb.it» riempie il modulo con una camera del sito di
 # Bed-and-Breakfast.it. False = il tasto sparisce.
 BNB_IMPORTA_BEB_ATTIVO = True
+# I prezzi per persona del B&B (18 dic 2026, cantiere prezzi-persona):
+# chi affitta dice quante persone sono comprese nel prezzo a notte, il
+# prezzo per una persona sola, il letto aggiunto con gli sconti per età e
+# lo sconto lunghi soggiorni; chi prenota sceglie adulti, bambini e
+# neonati e vede il conto a righe. False = i campi spariscono e il
+# prezzo a notte torna uguale per tutti (i prezzi salvati restano).
+BNB_PREZZI_PERSONA_ATTIVO = True
 # Gli annunci da un altro store (17 dic 2026, cantiere import-store): il
 # CSV degli annunci di Etsy entra dall'«Importa in blocco», e il link di
 # un annuncio Vinted/Subito compila titolo, zona e categoria in Vendi

@@ -2122,3 +2122,9 @@ frase: Comprando con un locker InPost ora non lo scrivi più a mano: cerchi la c
 dove: alla cassa, nel passo «Dove?» quando il venditore spedisce con InPost; Vendi → Costo di spedizione.
 leva: INPOST_PUNTI_ATTIVO
 pubblico: no
+
+## 2026-12-18 · prezzi-persona
+frase: Affitti una camera? Ora il prezzo può seguire le persone, come su Bed-and-Breakfast.it: dici quante persone sono comprese nel prezzo a notte, quanto paga una persona sola, il letto aggiunto con lo sconto per neonati e bambini e lo sconto per i soggiorni lunghi. Chi prenota sceglie adulti, bambini e neonati e vede il conto a righe prima di chiedere.
+dove: Vendi → 🏡 Affittare → sotto «👥 Ospiti per camera»; il calendario della casa (contatori Adulti, Bambini, Neonati).
+leva: BNB_PREZZI_PERSONA_ATTIVO
+pubblico: no

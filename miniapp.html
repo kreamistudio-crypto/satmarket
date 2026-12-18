@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'af8bd126d1';
+const LINGUA_VER = '68041a232a';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '90e308acd5';
+const LINGUA_VER_ES = 'a67a4a1513';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22593,8 +22593,25 @@ document.getElementById('cartello')?.remove();</script>
           <label style="margin-top:12px">🛏 Camere da affittare</label>
           <div class="sats-input"><input id="sellBnbUnita" type="number" inputmode="numeric" min="1" max="20" placeholder="1" oninput="vestiCamereVendi()"><span class="suffix" style="pointer-events:none">camere</span></div>
           <label style="margin-top:12px" id="sellBnbOspitiLab">👥 Ospiti per camera</label>
-          <div class="sats-input"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2"><span class="suffix" id="sellBnbOspitiSuf" style="pointer-events:none">ospiti al massimo</span></div>
+          <div class="sats-input"><input id="sellBnbOspiti" type="number" inputmode="numeric" min="1" max="30" placeholder="2" oninput="vestiPrezziVendi()"><span class="suffix" id="sellBnbOspitiSuf" style="pointer-events:none">ospiti al massimo</span></div>
           <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Hai più camere uguali? Mettile in un annuncio solo: ogni notte si prenotano finché ne resta una libera.</div>
+          <!-- I PREZZI PER PERSONA (18 dic 2026, cantiere prezzi-persona;
+               una richiesta via Andrea, piano e testi approvati):
+               come su Bed-and-Breakfast.it. Tutto facoltativo: vuoto = il
+               prezzo a notte vale per tutti, come prima. Le cifre seguono
+               la valuta del prezzo (vestiPrezziVendi) -->
+          <div id="sellBnbPrezzi" style="display:none">
+            <label style="margin-top:12px">👥 Persone comprese nel prezzo</label>
+            <div class="sats-input"><input id="sellBnbCompresi" type="number" inputmode="numeric" min="1" max="30"><span class="suffix" style="pointer-events:none">persone</span></div>
+            <label style="margin-top:12px">Prezzo per una persona sola</label>
+            <div class="sats-input"><input id="sellBnbSingola" type="number" inputmode="numeric" min="0"><span class="suffix" id="sellBnbSingolaSuf" style="pointer-events:none">sats</span></div>
+            <label style="margin-top:12px">🛏 Letto aggiunto, a notte</label>
+            <div class="sats-input"><input id="sellBnbLetto" type="number" inputmode="numeric" min="0"><span class="suffix" id="sellBnbLettoSuf" style="pointer-events:none">sats</span></div>
+            <div class="bnb-ann">Neonati fino a <input id="sellBnbNeoAnni" type="number" inputmode="numeric" min="0" max="17" placeholder="3"> anni: sconto <input id="sellBnbNeoPct" type="number" inputmode="numeric" min="0" max="100" placeholder="100">%</div>
+            <div class="bnb-ann">Bambini fino a <input id="sellBnbBimAnni" type="number" inputmode="numeric" min="1" max="17" placeholder="10"> anni: sconto <input id="sellBnbBimPct" type="number" inputmode="numeric" min="0" max="100" placeholder="0">%</div>
+            <label style="margin-top:12px">Sconto lunghi soggiorni</label>
+            <div class="bnb-ann"><input id="sellBnbLungoPct" type="number" inputmode="numeric" min="1" max="90" placeholder="10">% da <input id="sellBnbLungoNotti" type="number" inputmode="numeric" min="2" max="90" placeholder="7"> notti in su</div>
+          </div>
           <label class="cons-riga" style="margin-top:8px"><input type="checkbox" id="sellBnbSubito"> <span><span class="cons-ico" aria-hidden="true">⚡</span>Prenoti subito<span class="cons-sub">chi sceglie date libere paga subito, senza aspettare il tuo sì</span></span></label>
           <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b id="sellBnbAPrezzo">a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza.</div>
           <!-- LA REGOLA DI ANNULLAMENTO (15 dic 2026, Andrea: «rimborso
@@ -27827,6 +27844,9 @@ function mapListing(a){
     bnbNottiMin:a.bnb_notti_min||0, bnbOspitiMax:a.bnb_ospiti_max||0, bnbSubito:a.bnb_subito==1,
     /* (15 dic 2026) le camere e la regola di annullamento della casa */
     bnbCamere:Math.max(1, a.bnb_camere||1), bnbAnnullo:a.bnb_annullo||'',
+    /* (18 dic 2026) i prezzi per persona (il server li pulisce) */
+    bnbPrezzi:(() => { try { const d = a.bnb_prezzi ? JSON.parse(a.bnb_prezzi) : {};
+      return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } })(),
     /* (14 dic 2026) com'e' fatta la casa: metri, camere, letti, bagni,
        servizi e vista (il server la pulisce, qui si legge e basta) */
     bnbDettagli:(() => { try { const d = a.bnb_dettagli ? JSON.parse(a.bnb_dettagli) : {};
@@ -46219,7 +46239,10 @@ async function caricaPreventivo(){
           : (offertaAccettataPer(id, true)?.id || 0)})),
        ...(d0.accordoId ? {offerta_carrello_id: d0.accordoId} : {})}
     : {annuncio_id: d0.annuncioId, quantita: d0.qta,
-       offerta_id: d0.offertaId};
+       offerta_id: d0.offertaId,
+       /* (18 dic 2026) la prenotazione: coi prezzi per persona il conto
+          e' quello del soggiorno, lo stesso della cassa */
+       ...(d0.prenotazioneId ? {prenotazione_id: d0.prenotazioneId} : {})};
   /* LA DESTINAZIONE va anche nel PREVENTIVO, o la pagina direbbe la
      tariffa italiana e la fattura ne chiederebbe un'altra: e' il
      patto «preventivo e invoice dicono la stessa cifra», che qui
@@ -54547,6 +54570,74 @@ function bnbCifra(valuta, sats, cifra, n){
 function bnbCifraListino(l, n){
   return bnbCifra(l.valuta, l.price, l.valuta === 'chf' ? l.priceChf : l.priceEur, n);
 }
+/* I PREZZI PER PERSONA (18 dic 2026, cantiere prezzi-persona): lo stesso
+   conto di bnb_conto_soggiorno sul server, in unita' intere (sats o
+   centesimi) e con le divisioni per difetto; una prova li confronta.
+   I posti compresi vanno prima agli adulti; il letto aggiunto lo paga
+   chi e' in piu', con lo sconto della sua eta'. PURE. */
+function bnbUnita(cifra, inSats){
+  const x = Number(cifra) || 0;
+  return Math.max(0, inSats ? Math.round(x) : Math.round(x * 100));
+}
+function bnbHaPrezzi(pr){
+  return !!(pr && (pr.compresi || pr.singola || pr.letto || pr.lungo_notti));
+}
+function bnbContoSoggiorno(pr, base, notti, camere, adulti, bambini, neonati, inSats){
+  notti = Math.max(1, notti | 0); camere = Math.max(1, camere | 0);
+  adulti = Math.max(0, adulti | 0); bambini = Math.max(0, bambini | 0); neonati = Math.max(0, neonati | 0);
+  if (adulti + bambini + neonati === 0) adulti = 1;
+  const persone = adulti + bambini + neonati, righe = [];
+  let baseN = Math.max(0, base | 0);
+  const singola = bnbUnita(pr.singola, inSats);
+  if (singola && camere === 1 && persone === 1 && singola < baseN) {
+    baseN = singola;
+    righe.push({voce: 'singola', volte: notti, cifra: baseN});
+  } else righe.push({voce: 'base', volte: notti * camere, cifra: baseN});
+  const compresi = (pr.compresi | 0);
+  const posti = compresi > 0 ? compresi * camere : persone;
+  const fila = [...Array(adulti).fill('adulto'), ...Array(bambini).fill('bambino'),
+                ...Array(neonati).fill('neonato')].slice(posti);
+  const letto = bnbUnita(pr.letto, inSats);
+  for (const [chi, pct] of [['adulto', 0], ['bambino', pr.bambino_sconto | 0],
+                            ['neonato', pr.neonato_sconto === undefined ? 100 : (pr.neonato_sconto | 0)]]) {
+    const k = fila.filter(x => x === chi).length;
+    if (k && letto) righe.push({voce: 'letto_' + chi, persone: k, volte: k * notti,
+                                cifra: Math.floor(letto * (100 - pct) / 100), sconto: pct});
+  }
+  const soggiorno = righe.reduce((t, x) => t + x.volte * x.cifra, 0);
+  const ln = pr.lungo_notti | 0, lp = pr.lungo_sconto | 0;
+  const sconto = (ln && lp && notti >= ln) ? Math.floor(soggiorno * lp / 100) : 0;
+  if (sconto) righe.push({voce: 'lungo', notti: ln, sconto: lp, volte: 1, cifra: -sconto});
+  return {righe, totale: soggiorno - sconto, scala: inSats ? 1 : 100};
+}
+/* una cifra in unita' intere, nella valuta dell'annuncio */
+function bnbCifraUnita(valuta, u){
+  if (valuta === 'eur') return fmtEur(u / 100) + ' €';
+  if (valuta === 'chf') return cifraChf(u / 100);
+  return fmt(u) + ' sats';
+}
+/* le righe del conto (testi approvati: «2 notti × 70 € + bambino 2 × 15 €») */
+function righeContoBnb(conto, valuta, notti, camere){
+  return conto.righe.map(x => {
+    if (x.voce === 'base') return `<div>${bnbNotteN(notti)}${camere > 1 ? ` × ${bnbCamereN(camere)}` : ''} × ${bnbCifraUnita(valuta, x.cifra)}</div>`;
+    if (x.voce === 'singola') return `<div>${bnbNotteN(notti)} × ${bnbCifraUnita(valuta, x.cifra)} · persona sola</div>`;
+    if (x.voce === 'lungo') return `<div>Sconto lunghi soggiorni −${fmt(x.sconto)}%: −${bnbCifraUnita(valuta, -x.cifra)}</div>`;
+    /* tre frasi intere, radice + desinenza: il dizionario le traduce
+       («{} bambin{}», vedi LE DESINENZE nel traduttore) */
+    const n = x.persone, o = n === 1 ? 'o' : 'i', per = `${fmt(x.volte)} × ${bnbCifraUnita(valuta, x.cifra)}`;
+    if (x.voce === 'letto_bambino') return `<div>🛏 Letto aggiunto, ${fmt(n)} bambin${o}: ${per}</div>`;
+    if (x.voce === 'letto_neonato') return `<div>🛏 Letto aggiunto, ${fmt(n)} neonat${o}: ${per}</div>`;
+    return `<div>🛏 Letto aggiunto, ${fmt(n)} adult${o}: ${per}</div>`;
+  }).join('');
+}
+/* il conto del foglio aperto, o null se la casa non ha prezzi per persona */
+function bnbContoCal(c, notti, camere){
+  const d = c.dati || {}, l = c.l || {};
+  if (!bnbHaPrezzi(d.prezzi)) return null;
+  const inSats = (l.valuta || 'sats') === 'sats';
+  const base = inSats ? (l.price | 0) : bnbUnita(l.valuta === 'chf' ? l.priceChf : l.priceEur, false);
+  return bnbContoSoggiorno(d.prezzi, base, notti, camere, c.adulti, c.bambini, c.neonati, inSats);
+}
 /* PURA: le notti fra arrivo (compreso) e partenza (esclusa) */
 function bnbNotti(arrivo, partenza){
   const a = bnbG(arrivo), p = bnbG(partenza), out = [];
@@ -54585,7 +54676,7 @@ async function apriCalendarioBnb(id){
     return;
   }
   bnbCal = {id, l, host, dati: null, mese: 0, arrivo: '', partenza: '',
-            ospiti: 1, nota: '', chiusi: new Set(), errore: ''};
+            ospiti: 1, adulti: 1, bambini: 0, neonati: 0, nota: '', chiusi: new Set(), errore: ''};
   el('bnbTitolo').textContent = host ? '📅 Il calendario della casa' : '📅 Scegli le date';
   el('bnbCorpo').innerHTML = '<div class="hint">Carico il calendario…</div>';
   el('sheetBg').classList.add('open');
@@ -54598,6 +54689,8 @@ async function apriCalendarioBnb(id){
     bnbCal.ospiti = Math.min(2, d.ospiti_max || 1);
     bnbCal.mese = 0;
     bnbDateDallaRicerca(bnbCal);
+    /* (18 dic 2026) chi viene: di serie tutti adulti */
+    bnbCal.adulti = bnbCal.ospiti; bnbCal.bambini = 0; bnbCal.neonati = 0;
   } catch (e) {
     if (bnbCal && bnbCal.id === id) bnbCal.errore = e.message;
   }
@@ -54676,10 +54769,16 @@ function bnbTocco(s){
   }
   renderCalendarioBnb();
 }
-function bnbOspitiPasso(p){
+function bnbOspitiPasso(p, chi){
   haptic();
   const c = bnbCal; if (!c || !c.dati) return;
-  c.ospiti = Math.max(1, Math.min(c.dati.ospiti_max || 1, c.ospiti + p));
+  if (chi) {
+    /* (18 dic 2026) adulti, bambini e neonati: almeno un adulto, e
+       tutti insieme non oltre gli ospiti della casa */
+    const altri = (c.adulti + c.bambini + c.neonati) - c[chi];
+    c[chi] = Math.max(chi === 'adulti' ? 1 : 0, Math.min((c.dati.ospiti_max || 1) - altri, c[chi] + p));
+    c.ospiti = c.adulti + c.bambini + c.neonati;
+  } else c.ospiti = Math.max(1, Math.min(c.dati.ospiti_max || 1, c.ospiti + p));
   /* (15 dic 2026) piu' ospiti, piu' camere: se le date scelte non hanno
      piu' posto si riparte dall'arrivo (o da capo) */
   if (c.arrivo && bnbStatoGiorno(c, c.arrivo) !== 'libera') { c.arrivo = ''; c.partenza = ''; }
@@ -54748,21 +54847,33 @@ function renderCalendarioBnb(){
     /* (15 dic 2026) il prezzo e' per camera a notte */
     const cam = (d.camere || 1) > 1 ? bnbCamereServono(c) : 1;
     pronto = !poche;
+    /* (18 dic 2026) coi prezzi per persona il conto e' a righe */
+    const conto = poche ? null : bnbContoCal(c, n, cam);
     riepilogo = `
       <div class="bnb-riep">
         <div><b>${esc(bnbQuando(c.arrivo))}</b> → <b>${esc(bnbQuando(c.partenza))}</b></div>
         <div class="sub">${bnbNotteN(n)}${(d.camere || 1) > 1 ? ` · ${bnbCamereN(cam)}` : ''} · arrivo dalle ${esc(d.ora_arrivo)}, partenza entro le ${esc(d.ora_partenza)}</div>
         ${poche ? `<div class="sub" style="color:var(--danger, #c0392b)">Questa casa si prenota per almeno ${bnbNotteN(d.notti_min)}.</div>`
+                : conto ? `<div class="bnb-tot">${righeContoBnb(conto, (c.l && c.l.valuta) || 'sats', n, cam)}<div>= <b>${bnbCifraUnita((c.l && c.l.valuta) || 'sats', conto.totale)}</b></div></div>`
                 : `<div class="bnb-tot">${bnbNotteN(n)}${cam > 1 ? ` × ${bnbCamereN(cam)}` : ''} × ${bnbCifraListino(c.l, 1)} = <b>${bnbCifraListino(c.l, n * cam)}</b></div>`}
       </div>`;
   }
   box.innerHTML = testa + `
     <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g presa">1</span> non disponibile${(d.camere || 1) > 1 ? ' <span class="bnb-g libera ultima">1</span> Ultima camera' : ''}</div>
     ${riepilogo}
-    <div class="qta-riga" style="margin-top:10px">
+    ${bnbHaPrezzi(d.prezzi) ? (() => {
+      /* (18 dic 2026) chi viene, per eta': le fasce le sceglie chi affitta */
+      const [na, ba] = d.eta || [3, 10], pieno = c.ospiti >= (d.ospiti_max || 1);
+      const riga = (lab, chi, min) => `<div class="qta-riga" style="margin-top:10px">
+        <span class="qta-lab">${lab}</span>
+        ${stepperMini(c[chi], `bnbOspitiPasso(-1,'${chi}')`, `bnbOspitiPasso(1,'${chi}')`, c[chi] <= min, pieno)}
+      </div>`;
+      return riga('Adulti', 'adulti', 1) + riga(`Bambini (fino a ${fmt(ba)} anni)`, 'bambini', 0)
+        + riga(`Neonati (fino a ${fmt(na)} anni)`, 'neonati', 0);
+    })() : `<div class="qta-riga" style="margin-top:10px">
       <span class="qta-lab">Ospiti</span>
       ${stepperMini(c.ospiti, 'bnbOspitiPasso(-1)', 'bnbOspitiPasso(1)', c.ospiti <= 1, c.ospiti >= (d.ospiti_max || 1))}
-    </div>
+    </div>`}
     <textarea id="bnbNota" rows="2" maxlength="300" placeholder="Due righe per chi affitta (facoltative)" oninput="bnbCal && (bnbCal.nota = this.value)" style="margin-top:10px;width:100%">${esc(c.nota)}</textarea>
     ${d.subito
       ? `<div class="hint">⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. ${esc(bnbFraseAnnullo(d.annullo, pronto ? c.arrivo : ''))}</div>
@@ -54780,6 +54891,8 @@ async function richiediBnb(btn){
        affitta l'ha cambiata intanto, il server si ferma */
     const r = await bnbChiedi(`${c.id}/richiesta`, {arrivo: c.arrivo, partenza: c.partenza,
       ospiti: c.ospiti, nota: (el('bnbNota')?.value || c.nota || '').trim().slice(0, 300),
+      /* (18 dic 2026) chi viene, quando la casa ha i prezzi per persona */
+      ...(bnbHaPrezzi(c.dati && c.dati.prezzi) ? {adulti: c.adulti, bambini: c.bambini, neonati: c.neonati} : {}),
       ...(c.dati && c.dati.annullo ? {annullo: c.dati.annullo} : {})});
     ripristina();
     closeSheet();
@@ -54827,7 +54940,8 @@ function rigaPrenotazioneBnb(p, sonoHost){
   let thumb = '';
   try { const nomi = p.foto ? JSON.parse(p.foto) : []; if (nomi[0]) thumb = fotoUrl(fotoMini(nomi[0])); } catch (e) {}
   /* (15 dic 2026) il prezzo e' per camera a notte */
-  const tot = bnbCifra(p.valuta, p.prezzo_notte_sats, p.prezzo_notte_valuta, p.notti * Math.max(1, p.camere || 1));
+  const tot = p.conto ? bnbCifraUnita(p.valuta, p.conto.totale)   /* (18 dic 2026) i prezzi per persona */
+    : bnbCifra(p.valuta, p.prezzo_notte_sats, p.prezzo_notte_valuta, p.notti * Math.max(1, p.camere || 1));
   let stato = esc(BNB_ETICHETTE[p.stato] || p.stato), azioni = '';
   if (p.stato === 'richiesta') {
     if (sonoHost) {
@@ -83467,7 +83581,7 @@ function cambiaValutaListino(a){
   const nostri = !posato ? [] : [['sellSped', 'sped'], ['sellSpedPunto', 'punto'],
     ['sellSpedExtra', 'extra']].filter(([id, k]) =>
       posato[k] && el(id) && el(id).value === posato[k]);
-  const esiti = [...convertiCampiValuta(['sellPrice'], sellValuta, a),
+  const esiti = [...convertiCampiValuta(['sellPrice', 'sellBnbSingola', 'sellBnbLetto'], sellValuta, a),
                  ...convertiCampiValuta(campiSpedValuta(), spedValuta,
                                         a === 'eur' ? 'eur' : 'sats')];
   if (nostri.length){
@@ -83502,6 +83616,8 @@ function impostaSellValuta(v){
     inp.inputMode = 'numeric'; inp.placeholder = '80 000';
     if (hint) hint.textContent = '';
   }
+  /* (18 dic 2026) le cifre dei prezzi per persona parlano la valuta del prezzo */
+  if (typeof vestiPrezziVendi === 'function') vestiPrezziVendi();
   /* il costo di spedizione segue il listino; cambiare listino
      riporta il campo alla sua valuta di default */
   spedValuta = v==='eur' ? 'eur' : 'sats';
@@ -83975,9 +84091,56 @@ function bnbCampi(){
              senza, restano quelli del calendario della scheda */
           ...(bnbChiusiVendi ? {bnb_chiusi: [...bnbChiusiVendi].sort()} : {}),
           bnb_dettagli: dettagliCasaForm(),
+          /* (18 dic 2026) i prezzi per persona, solo a leva accesa */
+          ...(bnbLeve && bnbLeve.prezzi_persona ? {bnb_prezzi: prezziVendi()} : {}),
           /* (15 dic 2026) le camere e la regola di annullamento */
           bnb_camere: camereVendi(),
           bnb_annullo: annulloVendi()};
+}
+/* I PREZZI PER PERSONA NEL VENDI (18 dic 2026, cantiere prezzi-persona):
+   le caselle come le scrive chi affitta (il server le lima:
+   bnb_prezzi_da_payload). Una casella vuota non si manda; i neonati
+   senza sconto scritto restano al 100% di serie. */
+function prezziVendi(){
+  const out = {};
+  const num = id => { const v = String(el(id)?.value ?? '').trim().replace(',', '.');
+                      return v === '' ? null : Number(v); };
+  for (const [k, id] of [['compresi', 'sellBnbCompresi'], ['singola', 'sellBnbSingola'],
+                         ['letto', 'sellBnbLetto'], ['neonato_anni', 'sellBnbNeoAnni'],
+                         ['neonato_sconto', 'sellBnbNeoPct'], ['bambino_anni', 'sellBnbBimAnni'],
+                         ['bambino_sconto', 'sellBnbBimPct'], ['lungo_sconto', 'sellBnbLungoPct'],
+                         ['lungo_notti', 'sellBnbLungoNotti']]) {
+    const v = num(id);
+    if (v !== null && isFinite(v)) out[k] = v;
+  }
+  /* lo sconto lungo senza le notti vale da 7, come dice il segnaposto */
+  if (out.lungo_sconto && !out.lungo_notti) out.lungo_notti = 7;
+  return out;
+}
+function impostaPrezziVendi(pr){
+  const p = pr || {};
+  const metti = (id, v) => { if (el(id)) el(id).value = (v === undefined || v === null) ? '' : v; };
+  metti('sellBnbCompresi', p.compresi); metti('sellBnbSingola', p.singola);
+  metti('sellBnbLetto', p.letto); metti('sellBnbNeoAnni', p.neonato_anni);
+  metti('sellBnbNeoPct', p.neonato_sconto); metti('sellBnbBimAnni', p.bambino_anni);
+  metti('sellBnbBimPct', p.bambino_sconto); metti('sellBnbLungoPct', p.lungo_sconto);
+  metti('sellBnbLungoNotti', p.lungo_notti);
+  vestiPrezziVendi();
+}
+/* la valuta delle due cifre e' quella del prezzo; le persone comprese,
+   vuote, sono tutte quelle della camera (il segnaposto lo dice) */
+function vestiPrezziVendi(){
+  const box = el('sellBnbPrezzi');
+  if (box) box.style.display = (bnbLeve && bnbLeve.prezzi_persona) ? '' : 'none';
+  const suf = (typeof sellValuta === 'undefined' || sellValuta === 'sats') ? 'sats'
+    : sellValuta === 'chf' ? 'CHF' : '€';
+  for (const id of ['sellBnbSingolaSuf', 'sellBnbLettoSuf']) if (el(id)) el(id).textContent = suf;
+  for (const id of ['sellBnbSingola', 'sellBnbLetto']) {
+    const inp = el(id); if (!inp) continue;
+    inp.step = suf === 'sats' ? '1' : '0.01';
+    inp.inputMode = suf === 'sats' ? 'numeric' : 'decimal';
+  }
+  if (el('sellBnbCompresi')) el('sellBnbCompresi').placeholder = String(parseInt(el('sellBnbOspiti')?.value, 10) || 2);
 }
 /* LE CAMERE NEL VENDI (15 dic 2026): quante, 1..20 (vuoto = una, la
    casa intera); con piu' di una gli ospiti sono «per camera» e il
@@ -83992,6 +84155,7 @@ function prezzoNotteVendi(){
   return camereVendi() > 1 ? 'Prezzo a notte per camera' : 'Prezzo a notte';
 }
 function vestiCamereVendi(){
+  if (typeof vestiPrezziVendi === 'function') vestiPrezziVendi();
   const piu = camereVendi() > 1;
   if (el('sellBnbOspitiSuf')) el('sellBnbOspitiSuf').textContent = piu ? 'per camera' : 'ospiti al massimo';
   if (el('sellBnbAPrezzo')) el('sellBnbAPrezzo').textContent = piu ? 'a notte per camera' : 'a notte';
@@ -84019,7 +84183,7 @@ function vestiAnnulloVendi(accendi){
   c.closest('.bnb-ann-parz')?.classList.toggle('spenta', !c.checked);
 }
 /* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
-function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo){
+function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo, prezzi){
   if (typeof impostaDettagliCasaForm === 'function') impostaDettagliCasaForm(dettagli || {});
   if (el('sellBnb')) el('sellBnb').checked = (notti || 0) > 0;
   if (el('sellBnbSubito')) el('sellBnbSubito').checked = !!subito;
@@ -84035,6 +84199,8 @@ function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo){
   if (el('sellBnbParzGiorni')) el('sellBnbParzGiorni').value = r.parziale || '';
   if (typeof vestiCamereVendi === 'function') vestiCamereVendi();
   if (typeof vestiAnnulloVendi === 'function') vestiAnnulloVendi();
+  /* (18 dic 2026) i prezzi per persona (vuoti = nessuno) */
+  if (typeof impostaPrezziVendi === 'function') impostaPrezziVendi(prezzi);
   bnbChiusiVendi = null; vestiChiusiVendi();
   caricaIcalBnb((notti || 0) > 0 ? editandoId : null);
 }
@@ -85507,7 +85673,7 @@ function aggiornaCondizioneForm(){
 function consegnaPayload(){
   const {consegna, anche_digitale, servizio_dove,
          durata_min, servizio_limite_ordine,
-         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi, bnb_dettagli,
+         bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi, bnb_dettagli, bnb_prezzi,
          bnb_camere, bnb_annullo} = consegnaForm();
   /* la casa porta le sue regole; la casella visibile e spenta dice
      0, cosi' in modifica una casa torna un servizio qualunque.
@@ -85522,6 +85688,9 @@ function consegnaPayload(){
             /* (15 dic 2026) le camere e la regola di annullamento: la
                lezione del 14 dic, ogni chiave della casa passa da qui */
             ...(bnb_camere ? {bnb_camere} : {}),
+            /* (18 dic 2026) i prezzi per persona: anche {} viaggia, e
+               in Modifica vuol dire «toglili» */
+            ...(bnb_prezzi ? {bnb_prezzi} : {}),
             ...(bnb_annullo ? {bnb_annullo} : {})};
   if (consegna==='servizio' && bnbFormVisibile())
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
@@ -85662,7 +85831,7 @@ function riempiFormDa(l){
   el('sellZone').value = (typeof l.zone === 'string' && l.zone !== '—')
     ? l.zone : '';
   el('sellDesc').value = l.desc==='—' ? '' : l.desc;
-  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli, l.bnbCamere, l.bnbAnnullo ? bnbAnnulloLetto(l.bnbAnnullo) : null);
+  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli, l.bnbCamere, l.bnbAnnullo ? bnbAnnulloLetto(l.bnbAnnullo) : null, l.bnbPrezzi);
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);

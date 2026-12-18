@@ -16091,6 +16091,15 @@ def init_db():
             ("bnb_prenotazioni", "camere INTEGER DEFAULT 1"),
             ("bnb_prenotazioni", "annullo TEXT DEFAULT ''"),
             ("bnb_prenotazioni", "trattenuto_sats INTEGER DEFAULT 0"),
+            # (18 dic 2026, cantiere prezzi-persona, Luca via Andrea) i
+            # prezzi per persona della casa (JSON, bnb_prezzi_da_payload)
+            # e, sulla prenotazione, chi viene e la FOTOGRAFIA dei prezzi
+            # del momento della richiesta
+            ("annunci", "bnb_prezzi TEXT DEFAULT ''"),
+            ("bnb_prenotazioni", "adulti INTEGER DEFAULT 0"),
+            ("bnb_prenotazioni", "bambini INTEGER DEFAULT 0"),
+            ("bnb_prenotazioni", "neonati INTEGER DEFAULT 0"),
+            ("bnb_prenotazioni", "prezzi TEXT DEFAULT ''"),
             ("ordini", "annullato_compratore_il INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
@@ -43115,6 +43124,8 @@ CAMPI_VETRINA = (
     # (15 dic 2026) le camere e la regola di annullamento: pubbliche come
     # il prezzo, la scheda le dice prima del calendario
     "a.bnb_camere, a.bnb_annullo, "
+    # (18 dic 2026) i prezzi per persona: pubblici come il prezzo
+    "a.bnb_prezzi, "
     # LA FAMIGLIA (set 2026): chiave, titolo della card e opzioni della
     # variante — pubbliche per natura, sono quel che la scheda mostra
     # nei bottoncini. I numeri della famiglia (quante, da quanto) li
@@ -45987,6 +45998,10 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
                     "WHERE id=?",
                     (bnb_camere_da_payload(d.get("bnb_camere")),
                      bnb_annullo_da_payload(d.get("bnb_annullo")),
+                     annuncio_id))
+        # (18 dic 2026) i prezzi per persona
+        con.execute("UPDATE annunci SET bnb_prezzi=? WHERE id=?",
+                    (bnb_prezzi_da_payload(d.get("bnb_prezzi"), ospiti_bnb),
                      annuncio_id))
     # le domande con un UPDATE a parte e non dentro l'INSERT da 36
     # colonne: stessa transazione (il commit e' sotto), diff piccolo
@@ -49408,6 +49423,12 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             con.execute("UPDATE annunci SET bnb_camere=? WHERE id=?",
                         (bnb_camere_da_payload(d.get("bnb_camere")),
                          annuncio_id))
+        # (18 dic 2026) i prezzi per persona: stesso patto. Le richieste
+        # gia' fatte tengono la loro fotografia
+        if bnb_ora[0] and "bnb_prezzi" in d:
+            con.execute("UPDATE annunci SET bnb_prezzi=? WHERE id=?",
+                        (bnb_prezzi_da_payload(d.get("bnb_prezzi"),
+                                               bnb_ora[1]), annuncio_id))
         if bnb_ora[0] and "bnb_annullo" in d:
             con.execute("UPDATE annunci SET bnb_annullo=? WHERE id=?",
                         (bnb_annullo_da_payload(d.get("bnb_annullo")),
@@ -54099,6 +54120,11 @@ def _leve_stato():
                   "INPOST_PUNTI_ATTIVO", bool(INPOST_PUNTI_ATTIVO),
                   spento="alla cassa il punto InPost torna un campo "
                          "libero, e nessuno controlla che esista"),
+            _leva("Prenotazioni del B&B: prezzi per persona",
+                  "BNB_PREZZI_PERSONA_ATTIVO", bool(BNB_PREZZI_PERSONA_ATTIVO),
+                  spento="le richieste nuove pagano il prezzo a notte e "
+                         "basta; i prezzi per persona restano salvati e "
+                         "le richieste già fatte tengono il loro conto"),
             _leva("Prenotazioni del B&B: importa da beb.it",
                   "BNB_IMPORTA_BEB_ATTIVO", bool(BNB_IMPORTA_BEB_ATTIVO),
                   spento="il tasto «Importa da beb.it» sparisce da "
@@ -66202,6 +66228,14 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
         richiesti = max(1, int(d.get("quantita") or 1))
     except (TypeError, ValueError):
         richiesti = 1
+    # (18 dic 2026) la prenotazione con i prezzi per persona: lo stesso
+    # conto della cassa, solo se la prenotazione e' mia e di questa casa
+    # (altrimenti il conto di sempre: la cassa rifiuta)
+    pren_p = bnb_per_preventivo(con, d, user, a)
+    if pren_p:
+        richiesti = (int(pren_p["notti"])
+                     * max(1, int(pren_p.get("camere") or 1)))
+        a = bnb_a_soggiorno(a, pren_p, richiesti)
     # Lo stesso tetto per-ordine di compra, stesso testo (il patto
     # «preventivo == compra al sat» vale anche sull'errore).
     if (a["consegna"] == "servizio" and a["servizio_limite_ordine"]
@@ -67328,6 +67362,17 @@ try:
     BNB_IMPORTA_BEB_ATTIVO = BNB_IMPORTA_BEB_ATTIVO is not False
 except ImportError:
     BNB_IMPORTA_BEB_ATTIVO = True
+# I PREZZI PER PERSONA (18 dic 2026, cantiere prezzi-persona; Luca «Un
+# tempo per te» via Andrea, piano e testi approvati alle 16:38): persone
+# comprese nel prezzo, prezzo per una persona sola, letto aggiunto con
+# lo sconto per neonati e bambini, sconto lunghi soggiorni, come su
+# Bed-and-Breakfast.it. Accesa di serie; False nel config = i prezzi
+# restano salvati ma le richieste nuove pagano il prezzo a notte e basta.
+try:
+    from config import BNB_PREZZI_PERSONA_ATTIVO
+    BNB_PREZZI_PERSONA_ATTIVO = BNB_PREZZI_PERSONA_ATTIVO is not False
+except ImportError:
+    BNB_PREZZI_PERSONA_ATTIVO = True
 
 
 def bnb_aperte_per(tg_id) -> bool:
@@ -67376,6 +67421,7 @@ def bnb_togli_se_chiuse(d: dict, tg_id) -> None:
         d.pop("bnb_dettagli", None)
         d.pop("bnb_camere", None)
         d.pop("bnb_annullo", None)
+        d.pop("bnb_prezzi", None)
 # L'AVVISO A CHI HA GIA' UNA CASA (13 dic 2026, Andrea: «mandare un
 # messaggio automatico dal bot a chi ha questi annunci»): UN messaggio,
 # una volta sola, a chi ha annunci attivi in «Case e soggiorni» (prima del
@@ -67621,6 +67667,258 @@ def bnb_camere(a) -> int:
         return max(1, int(_campo_annuncio(a, "bnb_camere", 0) or 0))
     except (TypeError, ValueError):
         return 1
+
+
+# I PREZZI PER PERSONA (18 dic 2026, cantiere prezzi-persona). Le
+# regole sono quelle di Bed-and-Breakfast.it, che Luca usa gia': il
+# prezzo a notte vale per `compresi` persone (per camera); chi viene in
+# piu' paga il `letto` aggiunto a notte, scontato del `neonato_sconto`%
+# fino a `neonato_anni` e del `bambino_sconto`% fino a `bambino_anni`;
+# una persona sola paga la `singola`; da `lungo_notti` notti in su tutto
+# il soggiorno ha lo `lungo_sconto`%. Di serie (chiave assente) i
+# neonati sono fino a 3 anni e non pagano il letto, i bambini fino a 10
+# e lo pagano intero: i valori di serie di Bed-and-Breakfast.it. I POSTI COMPRESI VANNO PRIMA AGLI
+# ADULTI (poi bambini, poi neonati): il supplemento lo paga chi e' in
+# piu', con lo sconto della sua eta'. I CONTI SONO IN UNITA' INTERE
+# (sats, o centesimi della valuta) e ogni divisione e' per difetto: la
+# pagina (`bnbContoSoggiorno`) rifa' lo stesso conto e una prova li
+# mette a confronto. Le cifre sono nella valuta dell'annuncio.
+BNB_PREZZI_TETTO = 1_000_000_000
+BNB_PREZZI_ANNI = 17
+BNB_LUNGO_MAX_PCT = 90
+
+
+def bnb_prezzi_da_payload(v, ospiti_max: int = BNB_MAX_OSPITI) -> str:
+    """Il JSON pulito dei prezzi per persona, '' se non dice niente.
+    PURA. Si lima, mai un 400 (il patto di `bnb_da_payload`): un numero
+    storto si lascia fuori, uno fuori tetto si porta dentro."""
+    if not isinstance(v, dict):
+        return ""
+
+    def numero(k, lo, hi, decimali=False):
+        x = v.get(k)
+        if isinstance(x, bool) or x in (None, ""):
+            return None
+        try:
+            x = float(str(x).replace(",", "."))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if x != x or x < lo:
+            return None
+        x = min(x, hi)
+        return round(x, 2) if decimali else int(x)
+
+    out = {}
+    comp = numero("compresi", 1, max(1, int(ospiti_max or 1)))
+    if comp:
+        out["compresi"] = comp
+    for k in ("singola", "letto"):
+        x = numero(k, 0, BNB_PREZZI_TETTO, True)
+        if x:
+            out[k] = x
+    na = numero("neonato_anni", 0, BNB_PREZZI_ANNI)
+    ns = numero("neonato_sconto", 0, 100)
+    ba = numero("bambino_anni", 0, BNB_PREZZI_ANNI)
+    bs = numero("bambino_sconto", 0, 100)
+    if na is not None:
+        out["neonato_anni"] = na
+    # lo sconto dei neonati si salva anche a zero: di serie e' il 100%
+    # (come su Bed-and-Breakfast.it), e chi scrive 0 vuole farli pagare
+    if ns is not None:
+        out["neonato_sconto"] = ns
+    if ba is not None:
+        # i bambini vengono dopo i neonati: un'eta' piu' bassa non ha senso
+        out["bambino_anni"] = max(ba, out.get("neonato_anni", -1) + 1)
+        out["bambino_anni"] = min(out["bambino_anni"], BNB_PREZZI_ANNI)
+    if bs:
+        out["bambino_sconto"] = bs
+    ln = numero("lungo_notti", 2, BNB_MAX_NOTTI)
+    lp = numero("lungo_sconto", 0, BNB_LUNGO_MAX_PCT)
+    if ln and lp:
+        out["lungo_notti"], out["lungo_sconto"] = ln, lp
+    # senza nessun prezzo vero (solo eta') non c'e' niente da salvare
+    if not any(k in out for k in ("compresi", "singola", "letto",
+                                  "lungo_notti")):
+        return ""
+    return json.dumps(out, separators=(",", ":"))
+
+
+def bnb_prezzi_letti(testo) -> dict:
+    """Il verso opposto: '' o un JSON storto = nessun prezzo per persona."""
+    try:
+        d = json.loads(str(testo or "") or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def bnb_prezzi_di(a) -> dict:
+    """I prezzi per persona di una casa, {} a leva spenta."""
+    if not BNB_PREZZI_PERSONA_ATTIVO:
+        return {}
+    return bnb_prezzi_letti(_campo_annuncio(a, "bnb_prezzi", ""))
+
+
+def bnb_eta_fasce(prezzi: dict) -> tuple:
+    """(neonati fino a, bambini fino a): quelle di chi affitta, o quelle
+    di serie di Bed-and-Breakfast.it (3 e 10 anni)."""
+    na = int(prezzi.get("neonato_anni", 3))
+    ba = int(prezzi.get("bambino_anni", 10))
+    return na, max(ba, na + 1)
+
+
+def bnb_unita(cifra, in_sats: bool) -> int:
+    """Una cifra della valuta in unita' intere: sats, o centesimi."""
+    try:
+        x = float(cifra or 0)
+    except (TypeError, ValueError):
+        return 0
+    if x != x or x in (float("inf"), float("-inf")):
+        return 0
+    # mezzo in su come Math.round della pagina (il round di Python va al
+    # pari: 1500,5 sats darebbe 1500 qui e 1501 la')
+    return max(0, math.floor((x if in_sats else x * 100) + 0.5))
+
+
+def bnb_conto_soggiorno(prezzi: dict, base: int, notti: int, camere: int,
+                        adulti: int, bambini: int, neonati: int,
+                        in_sats: bool) -> dict:
+    """IL CONTO DI UN SOGGIORNO, PURO, in unita' intere (`base` e' il
+    prezzo a notte per camera, gia' in unita'). Torna le righe (per la
+    pagina, che le scrive nella lingua di chi guarda) e il totale."""
+    notti, camere = max(1, int(notti)), max(1, int(camere))
+    adulti, bambini, neonati = (max(0, int(adulti)), max(0, int(bambini)),
+                                max(0, int(neonati)))
+    if adulti + bambini + neonati == 0:
+        adulti = 1
+    persone = adulti + bambini + neonati
+    righe = []
+    base_n = max(0, int(base))
+    singola = bnb_unita(prezzi.get("singola"), in_sats)
+    if singola and camere == 1 and persone == 1 and singola < base_n:
+        base_n = singola
+        righe.append({"voce": "singola", "volte": notti, "cifra": base_n})
+    else:
+        righe.append({"voce": "base", "volte": notti * camere,
+                      "cifra": base_n})
+    compresi = int(prezzi.get("compresi") or 0)
+    posti = compresi * camere if compresi > 0 else persone
+    fila = (["adulto"] * adulti + ["bambino"] * bambini
+            + ["neonato"] * neonati)[posti:]
+    letto = bnb_unita(prezzi.get("letto"), in_sats)
+    for chi, pct in (("adulto", 0),
+                     ("bambino", int(prezzi.get("bambino_sconto") or 0)),
+                     ("neonato", int(prezzi.get("neonato_sconto", 100)))):
+        k = fila.count(chi)
+        if k and letto:
+            cifra = letto * (100 - pct) // 100
+            righe.append({"voce": "letto_" + chi, "persone": k,
+                          "volte": k * notti, "cifra": cifra, "sconto": pct})
+    soggiorno = sum(x["volte"] * x["cifra"] for x in righe)
+    ln, lp = int(prezzi.get("lungo_notti") or 0), int(prezzi.get("lungo_sconto") or 0)
+    sconto = soggiorno * lp // 100 if ln and lp and notti >= ln else 0
+    if sconto:
+        righe.append({"voce": "lungo", "notti": ln, "sconto": lp,
+                      "volte": 1, "cifra": -sconto})
+    return {"righe": righe, "totale": soggiorno - sconto,
+            "scala": 1 if in_sats else 100}
+
+
+def bnb_ospiti_da_payload(d: dict, prezzi: dict) -> tuple:
+    """(adulti, bambini, neonati, ospiti) di una richiesta. Con i prezzi
+    per persona la pagina manda le tre righe; senza, «ospiti» e basta
+    (tutti adulti: il client di ieri). PURA, mai un 400 qui: il giudice
+    del numero resta `bnb_controlla_date`."""
+    def n(k):
+        x = d.get(k)
+        if isinstance(x, bool):
+            return 0
+        try:
+            return max(0, min(int(x or 0), BNB_MAX_OSPITI))
+        except (TypeError, ValueError, OverflowError):
+            return 0
+    if prezzi and any(k in d for k in ("adulti", "bambini", "neonati")):
+        a, b, ne = n("adulti"), n("bambini"), n("neonati")
+        return a, b, ne, a + b + ne
+    tot = n("ospiti")
+    return tot, 0, 0, tot
+
+
+def bnb_conto_di(p: dict, base: int | None = None) -> dict | None:
+    """Il conto di una prenotazione dalla sua fotografia, None se non ha
+    prezzi per persona (il conto di sempre: notti × camere × prezzo)."""
+    prezzi = bnb_prezzi_letti(p.get("prezzi"))
+    if not prezzi:
+        return None
+    in_sats = (p.get("valuta") or "sats") == "sats"
+    if base is None:
+        base = (int(p.get("prezzo_notte_sats") or 0) if in_sats
+                else bnb_unita(p.get("prezzo_notte_valuta"), False))
+    return bnb_conto_soggiorno(
+        prezzi, base, int(p.get("notti") or 1), int(p.get("camere") or 1),
+        int(p.get("adulti") or 0) or (0 if (p.get("bambini") or p.get("neonati"))
+                                      else int(p.get("ospiti") or 1)),
+        int(p.get("bambini") or 0), int(p.get("neonati") or 0), in_sats)
+
+
+def bnb_a_soggiorno(a, p: dict, richiesti: int):
+    """LA CASSA DI UNA PRENOTAZIONE CON I PREZZI PER PERSONA: l'annuncio
+    come lo legge la cassa, col prezzo del PEZZO (una notte di una
+    camera) rifatto perche' `pezzo × richiesti` sia il conto del
+    soggiorno. Il conto si fa col prezzo a notte di ADESSO (la cassa lo
+    ha gia' confrontato con quello della richiesta: mai piu' alto) e coi
+    supplementi FOTOGRAFATI alla richiesta. Per difetto: al piu'
+    `richiesti - 1` sats o centesimi in meno, a favore di chi paga, e la
+    divisione a ritroso dell'ordine resta esatta. Senza prezzi per
+    persona torna l'annuncio com'e'."""
+    if not p:
+        return a
+    valuta, sats, cifra = _bnb_prezzo(a)
+    in_sats = valuta == "sats"
+    base = sats if in_sats else bnb_unita(cifra, False)
+    conto = bnb_conto_di(p, base)
+    if not conto or base <= 0 or richiesti <= 0:
+        return a
+    a2 = dict(a)
+    pezzo = conto["totale"] // richiesti
+    if in_sats:
+        a2["prezzo_sats"] = max(1, pezzo)
+    else:
+        a2["prezzo_eur"] = max(0.01, pezzo / 100)
+        a2["prezzo_sats"] = max(1, int(int(a["prezzo_sats"] or 0) * pezzo
+                                       // max(1, base)))
+    return a2
+
+
+def bnb_prezzi_in_chiaro(a) -> str:
+    """La riga dei prezzi per persona per il content Nostr (che resta in
+    italiano, come il resto): '' se la casa non ne ha."""
+    pr = bnb_prezzi_di(a)
+    if not pr:
+        return ""
+    valuta = (_campo_annuncio(a, "valuta", "sats") or "sats")
+    def cifra(x):
+        if valuta == "sats":
+            return f"{_fmt_sats(int(x))} sats"
+        return f"{_fmt_eur(float(x))} {'CHF' if valuta == 'chf' else '€'}"
+    na, ba = bnb_eta_fasce(pr)
+    parti = []
+    if pr.get("compresi"):
+        n = int(pr["compresi"])
+        parti.append(f"prezzo per {n} person{'a' if n == 1 else 'e'}")
+    if pr.get("singola"):
+        parti.append(f"persona sola {cifra(pr['singola'])} a notte")
+    if pr.get("letto"):
+        sc = []
+        if pr.get("neonato_sconto", 100):
+            sc.append(f"neonati fino a {na} anni −{int(pr.get('neonato_sconto', 100))}%")
+        if pr.get("bambino_sconto"):
+            sc.append(f"bambini fino a {ba} anni −{int(pr['bambino_sconto'])}%")
+        parti.append(f"letto aggiunto {cifra(pr['letto'])} a notte"
+                     + (f" ({', '.join(sc)})" if sc else ""))
+    if pr.get("lungo_notti"):
+        parti.append(f"−{int(pr['lungo_sconto'])}% da {int(pr['lungo_notti'])} notti")
+    return ("👥 " + " · ".join(parti)) if parti else ""
 
 
 def bnb_camere_servono(ospiti, per_camera) -> int:
@@ -67989,6 +68287,12 @@ def _bnb_vista(p: dict, adesso: int, a=None) -> dict:
         "annullo": {"intero": regola[0], "pct": regola[1],
                     "parziale": regola[2]},
         "camere": max(1, int(p.get("camere") or 1)),
+        # (18 dic 2026) chi viene e il conto coi prezzi per persona (None
+        # = il conto di sempre, notti × camere × prezzo a notte)
+        "adulti": int(p.get("adulti") or 0),
+        "bambini": int(p.get("bambini") or 0),
+        "neonati": int(p.get("neonati") or 0),
+        "conto": bnb_conto_di(p),
         "trattenuto_sats": int(p.get("trattenuto_sats") or 0),
         "giorni_all_arrivo": giorni_all_arrivo,
     }
@@ -68096,7 +68400,11 @@ def bnb_calendario(annuncio_id: int, x_tg_init_data: str = Header(""),
             "annullo_giorni": regola[0],
             "annullo": {"intero": regola[0], "pct": regola[1],
                         "parziale": regola[2]},
-            "subito": bool(_campo_annuncio(a, "bnb_subito", 0))}
+            "subito": bool(_campo_annuncio(a, "bnb_subito", 0)),
+            # (18 dic 2026) i prezzi per persona e le eta' delle fasce:
+            # la pagina rifa' il conto mentre si scelgono gli ospiti
+            "prezzi": bnb_prezzi_di(a),
+            "eta": list(bnb_eta_fasce(bnb_prezzi_di(a)))}
 
 
 # (14 dic 2026, la ricerca come Booking) le date flessibili che la pagina
@@ -69194,10 +69502,17 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
         # (15 dic 2026) con le camere gli ospiti massimi sono di tutte, e
         # le camere da tenere si contano dagli ospiti
         per_camera, camere_tot = int(a["bnb_ospiti_max"] or 1), bnb_camere(a)
+        # (18 dic 2026) con i prezzi per persona chi viene e' diviso in
+        # adulti, bambini e neonati; gli ospiti sono la somma (i neonati
+        # contano: un posto e' un posto)
+        prezzi = bnb_prezzi_di(a)
+        adulti, bambini, neonati, ospiti = bnb_ospiti_da_payload(d, prezzi)
+        if prezzi and ospiti and not adulti:
+            raise HTTPException(400, "Serve almeno un adulto")
         notti = bnb_controlla_date(d.get("arrivo"), d.get("partenza"),
-                                   d.get("ospiti"), int(a["bnb_notti_min"]),
+                                   ospiti, int(a["bnb_notti_min"]),
                                    per_camera * camere_tot, adesso)
-        servono = bnb_camere_servono(d.get("ospiti"), per_camera)
+        servono = bnb_camere_servono(ospiti, per_camera)
         # (revisione 15 dic 2026) LA REGOLA CHE HA LETTO: si fotografa
         # quella di adesso, e se chi affitta l'ha cambiata mentre il
         # calendario era aperto chi prenota ne firmerebbe una mai vista.
@@ -69266,16 +69581,20 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
             "INSERT INTO bnb_prenotazioni(annuncio_id,ospite_id,host_id,"
             "arrivo,partenza,notti,ospiti,nota,valuta,prezzo_notte_sats,"
             "prezzo_notte_valuta,stato,creato,risposta_entro,deciso_il,"
-            "paga_entro,camere,annullo) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "paga_entro,camere,annullo,adulti,bambini,neonati,prezzi) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (annuncio_id, user["id"], a["venditore_id"], d["arrivo"],
-             d["partenza"], len(notti), int(d["ospiti"]), nota, valuta,
+             d["partenza"], len(notti), ospiti, nota, valuta,
              sats, cifra, "accettata" if subito else "richiesta", adesso,
              _bnb_entro(adesso, BNB_RISPOSTA_ORE, d["arrivo"]),
              adesso if subito else 0,
              _bnb_entro(adesso, BNB_PAGA_ORE, d["arrivo"]) if subito else 0,
              # la fotografia della regola: quella di oggi, scritta intera
-             servono, ",".join(str(x) for x in regola)))
+             servono, ",".join(str(x) for x in regola),
+             # (18 dic 2026) chi viene e la fotografia dei prezzi per
+             # persona: quelle fatte non cambiano se chi affitta li cambia
+             adulti, bambini, neonati,
+             json.dumps(prezzi, separators=(",", ":")) if prezzi else ""))
         pid = cur.lastrowid
         con.commit()
         p = _bnb_righe(con, "p.id=?", (pid,))[0]
@@ -69800,6 +70119,20 @@ def bnb_per_compra(con, d: dict, user: dict, a) -> dict | None:
                                  "richiesta: scrivi a chi affitta, o "
                                  "richiedi di nuovo")
     return p
+
+
+def bnb_per_preventivo(con, d: dict, user: dict, a):
+    """(18 dic 2026) La prenotazione del conto della pagina d'acquisto,
+    in sola lettura e senza rifiuti: la mia, su questa casa, o None."""
+    pid = d.get("prenotazione_id")
+    if not pid or isinstance(pid, bool) or not e_casa(a):
+        return None
+    try:
+        righe = _bnb_righe(con, "p.id=? AND p.ospite_id=? AND p.annuncio_id=?",
+                           (int(pid), user["id"], a["id"]))
+    except (TypeError, ValueError, OverflowError, sqlite3.Error):
+        return None
+    return righe[0] if righe else None
 
 
 def bnb_lega_ordine(con, p: dict, ordine_id: int):
@@ -70368,6 +70701,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # (15 dic 2026) il prezzo e' per camera a notte: notti × camere
         richiesti = int(pren["notti"]) * max(1, int(pren.get("camere") or 1))
         scelta = "servizio"
+        # (18 dic 2026) coi prezzi per persona il pezzo e' rifatto perche'
+        # pezzo × notti × camere sia il conto del soggiorno
+        a = bnb_a_soggiorno(a, pren, richiesti)
 
     # LA PORTA DELLA ZONA (set 2026): una zona lasciata vuota dal
     # venditore vuol dire «li' non spedisco», e chi ha la destinazione
@@ -80944,7 +81280,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         "max_notti": BNB_MAX_NOTTI, "max_ospiti": BNB_MAX_OSPITI,
         "giorni_avanti": BNB_GIORNI_AVANTI,
         # (17 dic 2026) il tasto «📥 Importa da beb.it» in «Affittare»
-        "importa_beb": bool(BNB_IMPORTA_BEB_ATTIVO)}
+        "importa_beb": bool(BNB_IMPORTA_BEB_ATTIVO),
+        # (18 dic 2026) i prezzi per persona nel modulo della casa
+        "prezzi_persona": bool(BNB_PREZZI_PERSONA_ATTIVO)}
     # (18 dic 2026) la ricerca dei punti InPost veri alla cassa e
     # nell'ordine: spenta, torna il campo libero di prima
     profilo["inpost_punti"] = bool(INPOST_PUNTI_ATTIVO)
@@ -116916,7 +117254,10 @@ def evento_annuncio(a: dict, status: str) -> dict:
                            if n_cam > 1 else
                            f", fino a {n_osp} person{'a' if n_osp == 1 else 'e'}")
                         + f"{bnb_dettagli_in_chiaro(a)}"
-                        f" — date libere e prenotazione: "
+                        # (18 dic 2026) i prezzi per persona, in chiaro
+                        + (f" — {bnb_prezzi_in_chiaro(a)}"
+                           if bnb_prezzi_in_chiaro(a) else "")
+                        + f" — date libere e prenotazione: "
                         f"{URL_PUBBLICO}/annuncio/{a['id']}")
     content = ((a["descrizione"] or a["titolo"]).strip() +
                f"\n\nPrezzo: {prezzo_txt} — zona: "
