@@ -247226,6 +247226,36 @@ console.log(JSON.stringify(r));
     if tocca is not None:
         prova("...e il passo: ogni 10 s i primi 5 minuti, poi ogni 30 s",
               [True, False, False, True, False], tocca)
+    # (18 dic 2026, prova 45 con Alan) «＋ Versa» on-chain aperto: il cassetto
+    # si rilegge da solo ogni 30 s, cosi' «In arrivo» compare senza riaprire
+    apri_oc = _fn_js(mini, "async function sdOcApri(passo){")
+    prova("prova 45: «＋ Versa» on-chain accende la rilettura del cassetto",
+          [True, True], ["sdOcSorvegliaVersa();\n}" in apri_oc,
+                         "const SD_OC_RILEGGI_MS = 30000, SD_OC_RILEGGI_PER_MS = 30 * 60000;" in mini])
+    banco_oc = ("let sdOcPasso = 'versa', sdOcIndirizzo = {indirizzo: 'bc1q'}, letture = 0, cb = null, spenti = 0, sdOcSorveglia = null;\n"
+                "const SD_OC_RILEGGI_MS = 30000, SD_OC_RILEGGI_PER_MS = 1800000;\n"
+                "const campo = {tagName: 'INPUT'}; const box = {offsetParent: {}, contains: x => x === campo};\n"
+                "const document = {hidden: false, activeElement: null};\n"
+                "const el = () => box; const caricaSalvadanaio = () => { letture++; };\n"
+                "const setInterval = f => { cb = f; return 1; }; const clearInterval = () => { spenti++; };\n"
+                "@@SORV@@\n"
+                "sdOcSorvegliaVersa(); const a = [];\n"
+                "cb(); a.push(letture);\n"
+                "document.hidden = true; cb(); a.push(letture); document.hidden = false;\n"
+                "document.activeElement = campo; cb(); a.push(letture); document.activeElement = null;\n"
+                "sdOcPasso = ''; cb(); cb(); a.push(letture, spenti > 0);\n"
+                "console.log(JSON.stringify(a));\n")
+    sorv = _fn_js(mini, "function sdOcSorvegliaVersa(){")
+    out_oc = _node_banco(banco_oc.replace("@@SORV@@", sorv))
+    out_oc_sordo = _node_banco(banco_oc.replace("@@SORV@@", sorv.replace("caricaSalvadanaio();", "")))
+    if out_oc is None:
+        salta("prova 45 in node", "node non c'e'")
+    else:
+        prova("...in node: rilegge a pagina visibile, mai a pagina nascosta ne' mentre si scrive "
+              "in un campo, e si spegne quando «Versa» si chiude",
+              [1, 1, 1, 1, True], out_oc)
+        prova("controprova: senza la lettura il cassetto restava fermo",
+              [0, 0, 0, 0, True], out_oc_sordo)
 
 
 def prove_sbaratto_usdt():
@@ -249281,6 +249311,8 @@ def prove_salvadanaio_onchain():
         # 2026: anche i 2 di 3, due firme buone nell'ordine delle chiavi)
         b.monete = {}                      # (txid, vout) -> {indirizzo, sats, conf}
         b.inviate, b.rifiuti, b.muta = [], [], [False]
+        # (18 dic 2026) la mempool che tace UNA volta e poi risponde
+        b.muta_una = [0]
         b.conferme = {}                    # txid -> True/False
 
         def versa(indirizzo, sats, conf=False):
@@ -249299,6 +249331,9 @@ def prove_salvadanaio_onchain():
         async def onchain_mempool_utxo(ind):
             if b.muta[0]:
                 raise RuntimeError("mempool muta")
+            if b.muta_una[0] > 0:
+                b.muta_una[0] -= 1
+                raise RuntimeError("mempool muta una volta")
             return [{"txid": t, "vout": v, "value": m["sats"],
                      "status": {"confirmed": m["conf"]}}
                     for (t, v), m in b.monete.items() if m["indirizzo"] == ind]
@@ -249473,6 +249508,7 @@ def prove_salvadanaio_onchain():
         # dopo il blocco: le sue leve di serie (dal config che qui non c'e')
         # e la mempool di cartone al posto di quella vera
         amb.update(SALVADANAIO_ONCHAIN=True, SALVADANAIO_ONCHAIN_TETTO_SATS=1_000_000,
+                   SALVADANAIO_OC_RIPROVA_S=0,
                    onchain_mempool_utxo=onchain_mempool_utxo,
                    onchain_mempool_tariffa=onchain_mempool_tariffa,
                    onchain_mempool_invia=onchain_mempool_invia,
@@ -249821,6 +249857,17 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     b.giro()
     b.muta[0] = False
     prova("mempool muta: niente cambia, niente si accredita alla cieca", 200_000, b.saldo())
+    # (18 dic 2026, prova 45 con Alan) mempool.space tace nel 4% dei giri:
+    # il secondo tentativo dello STESSO giro vede il versamento in arrivo
+    finto = b.versa(nuovo, 30_000)
+    b.muta_una[0] = 1
+    b.giro()
+    prova("mempool muta una volta: il secondo tentativo dello stesso giro vede «in arrivo»",
+          [30_000, 0], [amb["salvadanaio_oc_in_arrivo"](b.con, VEND), b.muta_una[0]])
+    del b.monete[(finto, 0)]
+    b.giro()
+    prova("...e il versamento finto sparito non resta in arrivo", [0, 200_000],
+          [amb["salvadanaio_oc_in_arrivo"](b.con, VEND), b.saldo()])
     amb["SALVADANAIO_ONCHAIN_TETTO_SATS"] = 205_000
     prova("il tetto: sotto il minimo di posto, «Versa» dice pieno",
           409, b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")[0])

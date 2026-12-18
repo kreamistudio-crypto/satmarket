@@ -112491,6 +112491,31 @@ async function sdOcApri(passo){
     sdOcIndirizzo = d;
   } catch(e) { sdOcPasso = ''; sdOcIndirizzo = null; toast((e && e.message) || 'errore', 7000); }
   renderSalvadanaio();
+  sdOcSorvegliaVersa();
+}
+/* IL VERSAMENTO SI VEDE ARRIVARE (18 dic 2026, prova 45 con Alan: «avrebbe
+   dovuto vedere subito la transazione»). Il server guarda mempool ogni due
+   minuti, ma la pagina restava com'era finche' non si riapriva. Con «＋ Versa»
+   aperto il cassetto si rilegge da solo ogni 30 secondi: «⏳ In arrivo» e
+   poi i sats liberi compaiono senza toccare niente. Mai mentre si scrive in
+   un campo del cassetto (il disegno nuovo lo cancellerebbe), mai a pagina
+   nascosta, e per mezz'ora al piu'. */
+const SD_OC_RILEGGI_MS = 30000, SD_OC_RILEGGI_PER_MS = 30 * 60000;
+let sdOcSorveglia = null;
+function sdOcSorvegliaVersa(){
+  if (sdOcSorveglia) { clearInterval(sdOcSorveglia); sdOcSorveglia = null; }
+  if (sdOcPasso !== 'versa' || !sdOcIndirizzo) return;
+  const fino = Date.now() + SD_OC_RILEGGI_PER_MS;
+  sdOcSorveglia = setInterval(() => {
+    if (sdOcPasso !== 'versa' || !sdOcIndirizzo || Date.now() > fino) {
+      clearInterval(sdOcSorveglia); sdOcSorveglia = null; return;
+    }
+    if (document.hidden) return;
+    const box = el('salvadanaioBlocco'), a = document.activeElement;
+    if (!box || !box.offsetParent) return;
+    if (a && box.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    caricaSalvadanaio();
+  }, SD_OC_RILEGGI_MS);
 }
 async function sdOcRitira(btn, tutto){
   haptic();

@@ -175208,6 +175208,22 @@ def _salvadanaio_oc_da_guardare(con, adesso: int) -> list:
         (adesso - SALVADANAIO_OC_GUARDA_S,))]
 
 
+# MEMPOOL CHE NON RISPONDE (18 dic 2026, prova 45 con Alan): mempool.space
+# tace (10 s senza risposta) o da' 502 nel 4% dei giri, e un versamento
+# visto nel mempool aspettava il giro dopo per comparire «⏳ In arrivo».
+# Un secondo tentativo SUBITO, dopo due secondi, prima di arrendersi al
+# giro dopo; e nel journal il tipo d'errore, che prima usciva vuoto.
+SALVADANAIO_OC_RIPROVA_S = 2
+
+
+async def _salvadanaio_oc_utxo(indirizzo: str) -> list:
+    try:
+        return await onchain_mempool_utxo(indirizzo)
+    except Exception:
+        await asyncio.sleep(SALVADANAIO_OC_RIPROVA_S)
+        return await onchain_mempool_utxo(indirizzo)
+
+
 async def _salvadanaio_oc_scansiona(adesso: int = None) -> None:
     """Chiede a mempool le monete degli indirizzi da guardare e le scrive.
     Rete muta: si riprova al giro dopo, niente si accredita alla cieca."""
@@ -175221,9 +175237,9 @@ async def _salvadanaio_oc_scansiona(adesso: int = None) -> None:
     arrivati = []
     for riga in righe:
         try:
-            utxo = await onchain_mempool_utxo(riga["indirizzo"])
+            utxo = await _salvadanaio_oc_utxo(riga["indirizzo"])
         except Exception as e:
-            print(f"⚠️ salvadanaio on-chain: mempool muto: {e}", flush=True)
+            print(f"⚠️ salvadanaio on-chain: mempool muto: {type(e).__name__} {e}", flush=True)
             break
         con = db()
         try:
