@@ -751,6 +751,43 @@ def main():
                       (pl["id"],)).fetchone()[0]))
     prova("...e le notti tornano libere", False,
           g(170) in SRV.bnb_calendario(lampo)["occupate"])
+    # (revisione della promozione, 18 dic 2026) gli euro di $₿aratto gia'
+    # per strada: il «no» di chi affitta non annulla l'ordine, e niente
+    # «Non hai pagato niente» a chi ha appena mandato gli euro
+    chi(557)
+    pe = richiedi(lampo, {"arrivo": g(175), "partenza": g(177), "ospiti": 1})["prenotazione"]
+    oe = compra({"annuncio_id": lampo, "prenotazione_id": pe["id"], "quantita": 1})
+    tab = SRV.db()
+    SRV._tabelle_salvadanaio(tab)       # il salvadanaio non nasce da solo qui
+    tab.commit()
+    tab.close()
+    vero.execute("INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, "
+                 "compratore_tg, sats, commissione, euro, metodo, recapito, "
+                 "stato, creato) VALUES(?, 333, 557, 1000, 0, 100, 'SEPA', "
+                 "'IT00', 'inviato', ?)", (oe["ordine_id"], int(time.time())))
+    vero.commit()
+    AVVISI.clear()
+    chi(222)
+    alza("audit: chi affitta non rifiuta mentre gli euro $₿aratto sono per strada",
+         lambda: esegui(SRV.bnb_rifiuta(pe["id"])), codici=(409,),
+         dentro="pagamento in euro")
+    prova("...l'ordine resta da pagare, la prenotazione accettata, nessun avviso",
+          ("creato", "accettata", False),
+          (vero.execute("SELECT stato FROM ordini WHERE id=?",
+                        (oe["ordine_id"],)).fetchone()[0],
+           vero.execute("SELECT stato FROM bnb_prenotazioni WHERE id=?",
+                        (pe["id"],)).fetchone()[0],
+           any(t == 557 for t, _x in AVVISI)))
+    vero.execute("UPDATE salvadanaio_impegni SET stato='attesa' WHERE ordine_id=?",
+                 (oe["ordine_id"],))
+    vero.commit()
+    esegui(SRV.bnb_rifiuta(pe["id"]))
+    prova("...prima di «Ho inviato» si': ordine annullato, i sats del "
+          "salvadanaio liberati", ("annullato", "liberato"),
+          (vero.execute("SELECT stato FROM ordini WHERE id=?",
+                        (oe["ordine_id"],)).fetchone()[0],
+           vero.execute("SELECT stato FROM salvadanaio_impegni WHERE ordine_id=?",
+                        (oe["ordine_id"],)).fetchone()[0]))
     # (audit 18 dic 2026) un'accettata lasciata scadere vale come un «no»:
     # niente giostra di notti tenute su una casa «⚡ Prenoti subito»
     chi(556)
