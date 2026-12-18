@@ -24197,6 +24197,17 @@ SALVADANAIO_VERSA_MIN_SATS = 1000
 SALVADANAIO_VERSA_SECONDI = 3600          # vita della fattura del versamento
 SALVADANAIO_UNO_ALLA_VOLTA = ("Hai già un acquisto con $₿aratto da pagare: "
                               "finiscilo o annullalo dai tuoi Ordini, poi riprova")
+# GLI ANNULLI DI CHI COMPRA (18 dic 2026, audit di sicurezza di $₿aratto
+# chiesto da Andrea): ogni acquisto dal salvadanaio mostra a chi compra i
+# dati di pagamento di chi vende (IBAN, telefono Satispay, indirizzo). Con
+# un acquisto vivo alla volta si poteva comunque comprare, leggere,
+# annullare (o rifare l'ordine) e ripartire su un altro salvadanaio, a
+# raffica: i dati di tutti in pochi minuti. Dal quarto acquisto lasciato
+# cadere prima di «Ho inviato» nelle ultime 24 ore (annullato, rifatto o
+# scaduto) non se ne apre un altro. 0 = nessun limite.
+SALVADANAIO_ANNULLI_24H = 3
+SALVADANAIO_TROPPI_ANNULLI = ("Hai annullato troppi acquisti con $₿aratto oggi: "
+                              "riprova domani")
 SALVADANAIO_INVIO_S = 3600                # chi paga ha un'ora per «Ho inviato»
 SALVADANAIO_CHIEDI_PRIMA_S = 600         # la domanda a chi vende, 10 min prima dell'annullo
 SALVADANAIO_PROMEMORIA_S = (600, 7200)    # i promemoria a chi vende i sats
@@ -26247,6 +26258,11 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     # piu', riprova» faceva riprovare all'infinito
     if salvadanaio_troppi_vivi(con, compratore):
         raise HTTPException(409, SALVADANAIO_UNO_ALLA_VOLTA)
+    # (18 dic 2026, audit) troppi acquisti lasciati cadere oggi: i dati di
+    # chi vende non si leggono a raffica (`salvadanaio_annulli_recenti`)
+    _annulli = globals().get("salvadanaio_troppi_annulli")
+    if _annulli and _annulli(con, compratore):
+        raise HTTPException(429, globals().get("SALVADANAIO_TROPPI_ANNULLI", SALVADANAIO_UNO_ALLA_VOLTA))
     if metodo not in c["pronti"]:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
@@ -26333,6 +26349,32 @@ def salvadanaio_vivi_di_compratore(con, compratore, tranne: int = 0) -> int:
     except sqlite3.OperationalError:
         return 0
     return int(r[0] or 0)
+
+
+def salvadanaio_annulli_recenti(con, compratore, adesso=None) -> int:
+    """Gli acquisti dal salvadanaio (Lightning e on-chain) che chi compra ha
+    lasciato cadere PRIMA di «Ho inviato» nelle ultime 24 ore: annullati,
+    rifatti o scaduti. Ognuno gli ha mostrato i dati di chi vende. Si
+    contano gli ordini (un acquisto diviso e' uno). Senza tabelle: 0."""
+    da = int(adesso or time.time()) - 86400
+    n = 0
+    for tab, col in (("salvadanaio_impegni", "ordine_id"),
+                     ("salvadanaio_oc_impegni", "oc_ordine")):
+        try:
+            r = con.execute(
+                f"SELECT COUNT(DISTINCT {col}) FROM {tab} WHERE compratore_tg=? "
+                "AND creato>? AND stato IN ('liberato','annullato') "
+                "AND COALESCE(inviato_il,0)=0", (int(compratore), da)).fetchone()
+            n += int((r and r[0]) or 0)
+        except sqlite3.OperationalError:
+            continue
+    return n
+
+
+def salvadanaio_troppi_annulli(con, compratore, adesso=None) -> bool:
+    """Chi compra ha gia' lasciato cadere SALVADANAIO_ANNULLI_24H acquisti oggi?"""
+    tetto = int(globals().get("SALVADANAIO_ANNULLI_24H", 0) or 0)
+    return tetto > 0 and salvadanaio_annulli_recenti(con, compratore, adesso) >= tetto
 
 
 def salvadanaio_troppi_vivi(con, compratore, tranne: int = 0) -> bool:
@@ -175618,6 +175660,11 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if salvadanaio_oc_troppi_vivi(con, compratore):
         raise HTTPException(409, SALVADANAIO_UNO_ALLA_VOLTA)
+    # (18 dic 2026, audit) troppi acquisti lasciati cadere oggi: i dati di
+    # chi vende non si leggono a raffica (`salvadanaio_annulli_recenti`)
+    _annulli = globals().get("salvadanaio_troppi_annulli")
+    if _annulli and _annulli(con, compratore):
+        raise HTTPException(429, globals().get("SALVADANAIO_TROPPI_ANNULLI", SALVADANAIO_UNO_ALLA_VOLTA))
     fiat = salvadanaio_fiat(metodo)
     if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")

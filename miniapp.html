@@ -111716,8 +111716,7 @@ const SD_SPUNTA_VERSA_MS = 2200;
 function sdVaiAlSaldo(){
   const e = typeof document !== 'undefined' && document.querySelector('#salvadanaioBlocco .sd-eroe');
   if (!e || !e.scrollIntoView) return;
-  const fermo = typeof effettiRidotti === 'function' && effettiRidotti();
-  try { e.scrollIntoView({behavior: fermo ? 'auto' : 'smooth', block: 'start'}); } catch(x) {}
+  try { e.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'}); } catch(x) {}
 }
 function sdArmaBattito(){
   sdFermaBattito();

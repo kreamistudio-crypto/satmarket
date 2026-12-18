@@ -246934,6 +246934,54 @@ console.log(JSON.stringify(r));
           [batt.index("sdSpunta('Versati") < batt.index("sdVaiAlSaldo();")
            < batt.index("await caricaSalvadanaio();") < batt.index("await spunta;"),
            "block: 'start'" in _fn_js(mini, "function sdVaiAlSaldo(){")])
+    prova("...e la scorsa al saldo chiede al giudice degli effetti ridotti", True,
+          "tourRidotto() ? 'auto' : 'smooth'" in _fn_js(mini, "function sdVaiAlSaldo(){"))
+    # (18 dic 2026, audit; card di Andrea 16:24 «Massimo 3 in 24 ore») chi
+    # compra e lascia cadere acquisti dal salvadanaio prima di «Ho inviato»
+    # ha letto i dati di chi vende: dal quarto in 24 ore non se ne apre un altro
+    amb = {"sqlite3": _sq, "time": time, "SALVADANAIO_ANNULLI_24H": 3}
+    exec(pezzo("salvadanaio_annulli_recenti"), amb)
+    exec(pezzo("salvadanaio_troppi_annulli"), amb)
+    con = _sq.connect(":memory:")
+    for tab, col in (("salvadanaio_impegni", "ordine_id"),
+                     ("salvadanaio_oc_impegni", "oc_ordine")):
+        con.execute(f"CREATE TABLE {tab}(id INTEGER PRIMARY KEY, {col} INTEGER,"
+                    " compratore_tg INTEGER, stato TEXT, creato INTEGER,"
+                    " inviato_il INTEGER DEFAULT 0)")
+    ora = 2_000_000_000
+    def _imp(tab, col, ordine, stato, fa, inviato=0, chi=5):
+        con.execute(f"INSERT INTO {tab}({col}, compratore_tg, stato, creato, inviato_il)"
+                    " VALUES (?,?,?,?,?)", (ordine, chi, stato, ora - fa, inviato))
+    _imp("salvadanaio_impegni", "ordine_id", 1, "liberato", 600)
+    _imp("salvadanaio_impegni", "ordine_id", 1, "liberato", 600)   # diviso: uno
+    _imp("salvadanaio_impegni", "ordine_id", 2, "liberato", 90000)  # ieri
+    _imp("salvadanaio_impegni", "ordine_id", 3, "liberato", 600, inviato=ora - 500)
+    _imp("salvadanaio_impegni", "ordine_id", 4, "pagato", 600)
+    _imp("salvadanaio_impegni", "ordine_id", 5, "attesa", 600)
+    _imp("salvadanaio_impegni", "ordine_id", 6, "liberato", 600, chi=9)
+    ann, troppi = amb["salvadanaio_annulli_recenti"], amb["salvadanaio_troppi_annulli"]
+    a = [ann(con, 5, ora), troppi(con, 5, ora)]
+    _imp("salvadanaio_oc_impegni", "oc_ordine", 1, "annullato", 600)
+    a += [ann(con, 5, ora), troppi(con, 5, ora)]
+    _imp("salvadanaio_impegni", "ordine_id", 7, "annullato", 3000)
+    a += [ann(con, 5, ora), troppi(con, 5, ora), troppi(con, 9, ora)]
+    amb["SALVADANAIO_ANNULLI_24H"] = 0
+    a.append(troppi(con, 5, ora))
+    prova("annulli: si contano solo quelli di oggi, prima di «Ho inviato», "
+          "di chi compra, LN + on-chain, un diviso e' uno; al terzo basta; 0 = spento",
+          [1, False, 2, False, 3, True, False, False], a)
+    prova("...e senza tabelle si conta 0 (non si ferma nessuno)", 0,
+          ann(_sq.connect(":memory:"), 5, ora))
+    srv_an = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
+    for nome in ("def salvadanaio_prepara(", "def salvadanaio_oc_prepara("):
+        corpo = srv_an[srv_an.index(nome):srv_an.index("\n\n\n", srv_an.index(nome))]
+        prova(f"...{nome[4:-1]} si ferma con 429 e il testo giusto, prima di "
+              "leggere i dati di chi vende", [True, True],
+              ['raise HTTPException(429, globals().get("SALVADANAIO_TROPPI_ANNULLI"' in corpo,
+               corpo.index("_annulli(con, compratore)") < corpo.index("fiat = salvadanaio_fiat(metodo)")])
+    prova("...il testo di Andrea, di serie 3", [3, True],
+          [int(re.search(r"\nSALVADANAIO_ANNULLI_24H = (\d+)", srv_an).group(1)),
+           "Hai annullato troppi acquisti con $₿aratto oggi: \"\n" in srv_an])
     ril = _fn_js(mini, "async function sdRileggiSeServe(){")
     prova("voce 5: la pagina si rilegge da sola, mai sotto le dita e solo se cambia",
           [True, True, True],
