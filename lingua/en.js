@@ -11018,6 +11018,11 @@
   "Invoice salvata. Il nostro nodo non risponde: il rimborso riparte da solo, non hai perso niente": "Invoice saved. Our node isn't responding: the refund will restart by itself, you haven't lost anything",
   "fino al {}": "until {}",
   "fino a {} prima dell'arrivo": "until {} before arrival",
+  /* (18 dic 2026 notte) la regola di annullamento intera, con le date o coi giorni: prima usciva mezza italiana */
+  "Annulli gratis fino al {}, con il {}% di rimborso fino al {}, poi niente rimborso.": "You cancel for free until {1}, with a {2}% refund until {3}, then no refund.",
+  "Annulli gratis fino al {}, poi niente rimborso.": "You cancel for free until {1}, then no refund.",
+  "Annulli gratis fino a {} giorn{} prima dell'arrivo, con il {}% di rimborso fino a {} giorn{} prima, poi niente rimborso.": "You cancel for free up to {1} day(s) before arrival, with a {3}% refund up to {4} day(s) before, then no refund.",
+  "Annulli gratis fino a {} giorn{} prima dell'arrivo, poi niente rimborso.": "You cancel for free up to {1} day(s) before arrival, then no refund.",
   "Annulli gratis {}{}, poi niente rimborso.": "You cancel for free {}{}, then no refund.",
   ", con il {}% di rimborso {}": ", with a {}% refund {}",
   "fino a {} prima": "until {} before",
@@ -11062,6 +11067,11 @@
   "Questa casa si prenota per almeno {}.": "This home is booked for at least {}.",
   "Due righe per chi affitta (facoltative)": "A couple of lines for the host (optional)",
   "non disponibile{}": "unavailable{}",
+  /* (18 dic 2026 notte) le frasi una per una: la regola di annullamento in coda e' una frase intera, e il buco {} non la ingoia */
+  "⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue.": "⚡ The host accepts right away: you pay now, in sats or in euros with $₿aratto, and the nights are yours.",
+  "Non paghi niente adesso.": "You pay nothing now.",
+  "Chi affitta ha {} ore per accettare;": "The host has {1} hours to accept;",
+  "poi hai {} ore per pagare, in sats o in euro con $₿aratto.": "then you have {1} hours to pay, in sats or in euros with $₿aratto.",
   "⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. {}": "⚡ The host accepts right away: you pay now, in sats or in euros with $₿aratto, and the nights are yours. {}",
   "⚡ Prenota e paga": "⚡ Book and pay",
   "Non paghi niente adesso. Chi affitta ha {} ore per accettare; poi hai {} ore per pagare, in sats o in euro con $₿aratto. {}": "You pay nothing now. The host has {} hours to accept; then you have {} hours to pay, in sats or in euros with $₿aratto. {}",

@@ -11010,6 +11010,11 @@
   "Invoice salvata. Il nostro nodo non risponde: il rimborso riparte da solo, non hai perso niente": "Factura guardada. Nuestro nodo no responde: el reembolso se reanuda solo, no has perdido nada",
   "fino al {}": "hasta el {}",
   "fino a {} prima dell'arrivo": "hasta {} antes de la llegada",
+  /* (18 dic 2026 notte) la regola di annullamento intera, con le date o coi giorni: prima usciva mezza italiana */
+  "Annulli gratis fino al {}, con il {}% di rimborso fino al {}, poi niente rimborso.": "Anulas gratis hasta el {1}, con un reembolso del {2}% hasta el {3}, luego sin reembolso.",
+  "Annulli gratis fino al {}, poi niente rimborso.": "Anulas gratis hasta el {1}, luego sin reembolso.",
+  "Annulli gratis fino a {} giorn{} prima dell'arrivo, con il {}% di rimborso fino a {} giorn{} prima, poi niente rimborso.": "Anulas gratis hasta {1} día(s) antes de la llegada, con un reembolso del {3}% hasta {4} día(s) antes, luego sin reembolso.",
+  "Annulli gratis fino a {} giorn{} prima dell'arrivo, poi niente rimborso.": "Anulas gratis hasta {1} día(s) antes de la llegada, luego sin reembolso.",
   "Annulli gratis {}{}, poi niente rimborso.": "Anulas gratis {}{}, luego sin reembolso.",
   ", con il {}% di rimborso {}": ", con el {}% de reembolso {}",
   "fino a {} prima": "hasta {} antes",
@@ -11054,6 +11059,11 @@
   "Questa casa si prenota per almeno {}.": "Esta casa se reserva por un mínimo de {}.",
   "Due righe per chi affitta (facoltative)": "Dos líneas para quien alquila (opcionales)",
   "non disponibile{}": "no disponible{}",
+  /* (18 dic 2026 notte) le frasi una per una: la regola di annullamento in coda e' una frase intera, e il buco {} non la ingoia */
+  "⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue.": "⚡ Quien alquila acepta al instante: pagas ahora, en sats o en euros con $₿aratto, y las noches son tuyas.",
+  "Non paghi niente adesso.": "No pagas nada ahora.",
+  "Chi affitta ha {} ore per accettare;": "Quien alquila tiene {1} horas para aceptar;",
+  "poi hai {} ore per pagare, in sats o in euro con $₿aratto.": "luego tienes {1} horas para pagar, en sats o en euros con $₿aratto.",
   "⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. {}": "⚡ Quien alquila acepta al instante: pagas ahora, en sats o en euros con $₿aratto, y las noches son tuyas. {}",
   "⚡ Prenota e paga": "⚡ Reserva y paga",
   "Non paghi niente adesso. Chi affitta ha {} ore per accettare; poi hai {} ore per pagare, in sats o in euro con $₿aratto. {}": "No pagas nada ahora. Quien alquila tiene {} horas para aceptar; luego tienes {} horas para pagar, en sats o en euros con $₿aratto. {}",

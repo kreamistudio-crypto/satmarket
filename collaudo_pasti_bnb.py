@@ -229,6 +229,40 @@ def pagina_gira(casi):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
+# (18 dic 2026 notte) LA REGOLA DI ANNULLAMENTO NELLE LINGUE: il traduttore
+# vero della pagina col dizionario vero; prima usciva mezza italiana
+BANCO_LINGUE = r"""
+const fs = require('fs');
+const [pagina, cartella, lang, dati] = process.argv.slice(2);
+const src = fs.readFileSync(pagina, 'utf8');
+require(cartella + '/lingua/' + lang + '.js');
+const da = src.indexOf("let LINGUA = (typeof linguaApp === 'function')"), a = src.indexOf('function diChi(nome){');
+globalThis.linguaApp = () => lang;
+(0, eval)(src.slice(da, a) + '\n;globalThis.__t = {traduci, caricaDizionario, arma(){ traduttoreArmato = true; }};');
+__t.caricaDizionario(BARATTOLO_LINGUE[lang]); __t.arma();
+console.log(JSON.stringify(JSON.parse(fs.readFileSync(dati, 'utf8')).map(f => __t.traduci(f))));
+"""
+
+
+def traduci_pagina(lang, frasi):
+    node = shutil.which("node")
+    if not node:
+        return None
+    cart = tempfile.mkdtemp(prefix="lingue_bnb_")
+    try:
+        p = os.path.join(cart, "banco.js")
+        d = os.path.join(cart, "dati.json")
+        open(p, "w", encoding="utf-8").write(BANCO_LINGUE)
+        open(d, "w", encoding="utf-8").write(json.dumps(frasi))
+        r = subprocess.run([node, p, os.path.join(QUI, "miniapp.html"), QUI, lang, d],
+                           capture_output=True, text=True, timeout=120, encoding="utf-8")
+    finally:
+        shutil.rmtree(cart, ignore_errors=True)
+    if r.returncode or not r.stdout.strip():
+        return {"ERRORE": (r.stderr or "")[-800:]}
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
 LUCA = {"compresi": 2, "singola": 106, "letto": 53, "neonato_anni": 3,
         "neonato_sconto": 100, "bambino_anni": 10, "bambino_sconto": 19,
         "lungo_notti": 7, "lungo_sconto": 10}
@@ -574,6 +608,31 @@ def main():
           (aid in r["liberi"], corta in r["liberi"], vicina in r["liberi"]))
     prova("la pagina: la ricerca arriva a 24 mesi (szMesiAvanti)", True,
           "function szMesiAvanti(){" in pagina and "szMesiAvanti() > 12 ? 731 : 365" in pagina)
+
+    # --- 6b. le frasi nelle lingue ---------------------------------------------
+    print("\n— 6b. la regola di annullamento in inglese e spagnolo")
+    frasi = ["Annulli gratis fino al 15 agosto 2027, con il 50% di rimborso fino al 20 agosto 2027, poi niente rimborso.",
+             "Annulli gratis fino al 3 gennaio, poi niente rimborso.",
+             "Annulli gratis fino a 1 giorno prima dell'arrivo, con il 50% di rimborso fino a 2 giorni prima, poi niente rimborso.",
+             "Non paghi niente adesso. Chi affitta ha 24 ore per accettare; poi hai 12 ore per pagare, "
+             "in sats o in euro con $₿aratto. Annulli gratis fino a 7 giorni prima dell'arrivo, poi niente rimborso."]
+    attese = {"en": ["You cancel for free until 15 August 2027, with a 50% refund until 20 August 2027, then no refund.",
+                     "You cancel for free until 3 January, then no refund.",
+                     "You cancel for free up to 1 day(s) before arrival, with a 50% refund up to 2 day(s) before, then no refund.",
+                     "You pay nothing now. The host has 24 hours to accept; then you have 12 hours to pay, "
+                     "in sats or in euros with $₿aratto. You cancel for free up to 7 day(s) before arrival, then no refund."],
+              "es": ["Anulas gratis hasta el 15 de agosto 2027, con un reembolso del 50% hasta el 20 de agosto 2027, luego sin reembolso.",
+                     "Anulas gratis hasta el 3 de enero, luego sin reembolso.",
+                     "Anulas gratis hasta 1 día(s) antes de la llegada, con un reembolso del 50% hasta 2 día(s) antes, luego sin reembolso.",
+                     "No pagas nada ahora. Quien alquila tiene 24 horas para aceptar; luego tienes 12 horas para pagar, "
+                     "en sats o en euros con $₿aratto. Anulas gratis hasta 7 día(s) antes de la llegada, luego sin reembolso."]}
+    for lang in ("en", "es"):
+        r = traduci_pagina(lang, frasi)
+        if r is None:
+            print(f"  (salto {lang}: node non c'e')")
+            continue
+        prova(f"la regola di annullamento intera in {lang} (date con l'anno, giorni, percentuale, "
+              f"e in coda al foglio del calendario)", attese[lang], r)
 
     # --- 7. Nostr e la leva spenta ------------------------------------------
     print("\n— 7. la riga per Nostr e la leva spenta")
