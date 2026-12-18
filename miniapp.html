@@ -110001,9 +110001,13 @@ function sdBozzaDaStato(){
           /* il paracadute (10 dic 2026) */
           para: typeof sdParaVersi === 'function' ? sdParaVersi(s.paracadute) : {su: 0, giu: 0}};
 }
+/* il cambio con cui il salvadanaio e' stato disegnato (0 = senza): la
+   rilettura ridisegna quando arriva o cambia (`sdRileggiSeServe`) */
+let sdCambioDisegnato = 0;
 function renderSalvadanaio(){
   const box = el('salvadanaioBlocco'), sez = el('accSalvadanaio');
   if (!box || !sez) return;
+  sdCambioDisegnato = (typeof cambioVivo !== 'undefined' && cambioVivo) ? eurPerSat : 0;
   const s = sdStato;
   const si = !!(s && s.attivo) && !DEMO && !VETRINA;
   sez.style.display = si ? '' : 'none';
@@ -111047,7 +111051,14 @@ async function sdRileggiSeServe(){
     const r = await fetch(`${API_BASE}/salvadanaio`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
     if (!r.ok) return;
     const nuovo = await r.json();
-    if (sdSottoLeDita() || JSON.stringify(nuovo) === JSON.stringify(sdStato)) return;
+    /* IL CAMBIO ARRIVATO DOPO (18 dic 2026, prove dal vivo prova 4: «circa
+       … € di oggi» non compariva mai). Il salvadanaio si disegna con /api/me,
+       spesso prima del cambio; e la rilettura ridisegnava solo coi dati
+       cambiati. Senza il cambio vero lo si chiede, e quando c'e' (o e'
+       cambiato) si ridisegna anche coi dati uguali, per le righe in euro */
+    if (typeof cambioVivo !== 'undefined' && !cambioVivo && typeof rileggiCambio === 'function') await rileggiCambio();
+    const euroNuovi = sdCambioDisegnato !== ((typeof cambioVivo !== 'undefined' && cambioVivo) ? eurPerSat : 0);
+    if (sdSottoLeDita() || (!euroNuovi && JSON.stringify(nuovo) === JSON.stringify(sdStato))) return;
     sdStato = nuovo;
     renderSalvadanaio();
   } catch(e) {}

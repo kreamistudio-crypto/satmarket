@@ -246469,6 +246469,40 @@ console.log(JSON.stringify(r));
           [True, True, True],
           ["sdSottoLeDita()" in ril, "JSON.stringify(nuovo) === JSON.stringify(sdStato)" in ril,
            "setInterval(sdRileggiSeServe, SD_RILETTURA_MS);" in mini])
+    # (18 dic 2026, prova 4 dal vivo) «circa … € di oggi» non compariva: il
+    # salvadanaio disegnato prima del cambio non si ridisegnava piu'
+    prova("prova 4: senza il cambio vero la rilettura lo chiede, e ridisegna quando "
+          "il cambio arriva anche coi dati uguali; il disegno ricorda il suo cambio",
+          [True, True, True],
+          ["await rileggiCambio();" in ril,
+           "(!euroNuovi && JSON.stringify(nuovo) === JSON.stringify(sdStato))" in ril,
+           "sdCambioDisegnato = (typeof cambioVivo !== 'undefined' && cambioVivo) ? eurPerSat : 0;"
+           in pezzo_js(mini, "function renderSalvadanaio(){", "\n}\n")])
+    banco_ril = ("let DEMO = false, VETRINA = false, cambioVivo = false, eurPerSat = 0.00092;\n"
+                 "let sdCambioDisegnato = 0, disegni = 0, chiesto = 0;\n"
+                 "const API_BASE = '/api'; const authHdr = () => '';\n"
+                 "let sdStato = {saldo: 1};\n"
+                 "const sdPaginaVista = () => true, sdSottoLeDita = () => false;\n"
+                 "const fetch = async () => ({ok: true, json: async () => ({saldo: 1})});\n"
+                 "const rileggiCambio = async () => { chiesto++; cambioVivo = true; eurPerSat = 0.0004; return true; };\n"
+                 "function renderSalvadanaio(){ disegni++; sdCambioDisegnato = cambioVivo ? eurPerSat : 0; }\n"
+                 "@@RIL@@\n"
+                 "(async () => { await sdRileggiSeServe(); const a = [chiesto, disegni];\n"
+                 "  await sdRileggiSeServe(); a.push(chiesto, disegni);\n"
+                 "  eurPerSat = 0.00041; await sdRileggiSeServe(); a.push(disegni);\n"
+                 "  console.log(JSON.stringify(a)); })();\n")
+    out_ril = _node_banco(banco_ril.replace("@@RIL@@", ril))
+    vecchia = ril.replace("(!euroNuovi && JSON.stringify(nuovo) === JSON.stringify(sdStato))",
+                          "JSON.stringify(nuovo) === JSON.stringify(sdStato)", 1)
+    out_vec = _node_banco(banco_ril.replace("@@RIL@@", vecchia)) if vecchia != ril else None
+    if out_ril is None:
+        salta("prova 4 in node", "node non c'e'")
+    else:
+        prova("...in node: coi dati uguali chiede il cambio e ridisegna una volta; poi "
+              "niente finche' il cambio non si muove, e allora ridisegna",
+              [1, 1, 1, 1, 2], out_ril)
+        prova("controprova: la rilettura di prima, coi dati uguali, non ridisegnava mai",
+              [1, 0, 1, 0, 0], out_vec)
     prova("voce 2: la pillola «da completare» va su due righe e non taglia il titolo",
           True, ".sd-cnt.da{flex:none;white-space:normal;" in mini)
 
