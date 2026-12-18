@@ -22,7 +22,13 @@ computer.
   5. «Paga»: il locker inventato non fa nascere l'ordine, quello vero
      nasce col testo e il tipo di InPost; Poste non si controlla; lo
      stesso dal carrello di un negozio (`_compra_set`);
-  6. «Salva il punto» dentro l'ordine: stesso giudice.
+  6. «Salva il punto» dentro l'ordine: stesso giudice, e se intanto
+     l'ordine e' partito il 409 (la condizione nella WHERE);
+  7. le proposte di chi vende («Questo punto non va bene»): stesso
+     giudice, ricomposte e senza doppioni, e lo stesso 409;
+  8. la revisione della promozione: l'ultimo guasto ricordato, la
+     domanda di prova senza codice, il tetto della memoria, il freno
+     dei controlli, «altri» quando l'elenco si ferma a 20.
 
 USO:  python collaudo_inpost_punti.py
 """
@@ -38,6 +44,7 @@ SRV = None
 CHIESTI = []        # (dove, params) di ogni domanda a InPost
 INVOICES = []
 GIU = {"si": False}
+DURANTE = []        # gesti da fare MENTRE si aspetta InPost (la corsa)
 UTENTE = {"id": 111, "nome": "Compra", "username": "compra", "admin": False}
 
 
@@ -118,6 +125,8 @@ def avvio():
 
     async def chiedi_finto(dove, params=None):
         CHIESTI.append((dove, dict(params or {})))
+        while DURANTE:
+            DURANTE.pop()()
         if GIU["si"]:
             raise server.InpostGiu("ConnectTimeout")
         if dove:
@@ -168,7 +177,9 @@ def chiama(fn, corpo, *args):
 def azzera():
     CHIESTI.clear()
     SRV._INPOST_LETTI.clear()
+    SRV._INPOST_GIU_FINO[0] = 0.0
     GIU["si"] = False
+    DURANTE.clear()
     SRV.INPOST_PUNTI_ATTIVO = True
 
 
@@ -203,18 +214,27 @@ def prove_pure():
 def prove_ricerca():
     print("\n── 2. LA RICERCA ──")
     azzera()
-    punti = esegui(SRV.inpost_cerca("27100"))
+    punti, altri = esegui(SRV.inpost_cerca("27100"))
     prova("cinque cifre: si cerca per CAP, solo i punti accesi",
           ("", {"status": "Operating", "per_page": SRV.INPOST_MAX_RISULTATI,
                 "post_code": "27100"}), CHIESTI[-1])
     prova("...e tornano i due accesi, il «Created» no",
           ["ITLPV01859P", "ITPAV17184"], [p["codice"] for p in punti])
+    prova("...e non ce ne sono altri oltre il tetto", False, altri)
+    tetto = SRV.INPOST_MAX_RISULTATI
+    SRV.INPOST_MAX_RISULTATI = 1
+    try:
+        punti, altri = esegui(SRV.inpost_cerca("Pavia"))
+    finally:
+        SRV.INPOST_MAX_RISULTATI = tetto
+    prova("oltre il tetto: si vede il tetto e si dice che ce ne sono "
+          "altri (il «count» di InPost)", (1, True), (len(punti), altri))
     esegui(SRV.inpost_cerca("  Pavia "))
     prova("una parola: si cerca per citta', spazi tolti",
           "Pavia", CHIESTI[-1][1].get("city"))
     n = len(CHIESTI)
     prova("meno di due lettere: niente domanda a InPost",
-          ([], n), (esegui(SRV.inpost_cerca("P")), len(CHIESTI)))
+          (([], False), n), (esegui(SRV.inpost_cerca("P")), len(CHIESTI)))
     GIU["si"] = True
     alza("InPost giu': la ricerca lo dice (InpostGiu)",
          lambda: esegui(SRV.inpost_cerca("Pavia")), codice=None)
@@ -224,7 +244,8 @@ def prove_rotta():
     print("\n── 3. LA ROTTA «🔎 Cerca» ──")
     azzera()
     r = chiama(SRV.cerca_punti_inpost, {"q": "Pavia"})
-    prova("risponde coi punti", 2, len(r["punti"]))
+    prova("risponde coi punti, e «altri» spento", (2, False),
+          (len(r["punti"]), r["altri"]))
     GIU["si"] = True
     alza("InPost giu': 503 col testo approvato",
          lambda: chiama(SRV.cerca_punti_inpost, {"q": "Pavia"}),
@@ -274,8 +295,6 @@ def prove_giudice():
     prova("InPost giu': il punto passa com'e' (la strada di ieri)",
           ("ITLPV01859P vicino casa", ""),
           esegui(SRV.inpost_punto_vero("ITLPV01859P vicino casa")))
-    alza("...ma senza nessun codice si rifiuta lo stesso",
-         lambda: esegui(SRV.inpost_punto_vero("Locker di via Roma")))
     GIU["si"] = False
     SRV.INPOST_PUNTI_ATTIVO = False
     CHIESTI.clear()
@@ -283,6 +302,68 @@ def prove_giudice():
           ("Locker di via Roma", "", 0),
           esegui(SRV.inpost_punto_vero("Locker di via Roma")) + (len(CHIESTI),))
     SRV.INPOST_PUNTI_ATTIVO = True
+
+
+def prove_guasto():
+    print("\n── 8. L'ULTIMO GUASTO E LA DOMANDA DI PROVA ──")
+    azzera()
+    alza("senza codice, InPost su: UNA domanda di prova e poi il 400",
+         lambda: esegui(SRV.inpost_punto_vero("Locker di via Roma")),
+         dentro=SRV.MSG_INPOST_NON_TROVATO)
+    prova("...la domanda e' quella piccola (un punto solo)",
+          [("", {"per_page": 1})], CHIESTI)
+    CHIESTI.clear()
+    GIU["si"] = True
+    prova("senza codice, InPost giu': passa com'e' (la vendita non si "
+          "ferma: il testo libero e' quel che la pagina ha appena chiesto)",
+          ("Locker di via Roma", ""),
+          esegui(SRV.inpost_punto_vero("Locker di via Roma")))
+    GIU["si"] = False
+    n = len(CHIESTI)
+    prova("il guasto si ricorda: subito dopo passa senza bussare",
+          (("Locker di via Po", ""), n),
+          (esegui(SRV.inpost_punto_vero("Locker di via Po")), len(CHIESTI)))
+    prova("...per cinque minuti, non di piu'", 300, SRV.INPOST_GUASTO_S)
+    esegui(SRV.inpost_punto_vero("ITLPV01859P"))
+    alza("una risposta di InPost spegne il ricordo: di nuovo il 400",
+         lambda: esegui(SRV.inpost_punto_vero("Locker di via Po")),
+         dentro=SRV.MSG_INPOST_NON_TROVATO)
+    azzera()
+    GIU["si"] = True
+    try:
+        esegui(SRV.inpost_cerca("Pavia"))
+    except SRV.InpostGiu:
+        pass
+    GIU["si"] = False
+    prova("anche la ricerca giu' accende il ricordo (la cassa mostra la "
+          "casella libera)", ("Locker di via Po", ""),
+          esegui(SRV.inpost_punto_vero("Locker di via Po")))
+    azzera()
+    adesso = SRV.time.time()
+    for k in range(SRV.INPOST_MEMORIA_MAX):
+        SRV._INPOST_LETTI[f"ZZ{k}"] = (adesso + 999, None)
+    esegui(SRV.inpost_punto_vero("ITLPV01859P"))
+    prova("il tetto della memoria: piena si svuota (resta solo l'ultimo)",
+          ["ITLPV01859P"], list(SRV._INPOST_LETTI))
+
+
+def prove_freno_controlli():
+    print("\n── 8b. IL FRENO DEI CONTROLLI ──")
+    azzera()
+    aid = semina("|InPost|")
+    UTENTE["id"] = 4343
+    tetto = SRV.FRENI["inpost_controlla"][0]
+    for _ in range(tetto):
+        try:
+            compra(aid, {"punto_ritiro": "Locker InPost di via Po"})
+        except Exception:
+            pass
+    n = len(CHIESTI)
+    alza(f"il controllo numero {tetto + 1} dell'ora a «Paga» e' 429",
+         lambda: compra(aid, {"punto_ritiro": "Locker InPost di via Po"}),
+         codice=429)
+    prova("...senza bussare a InPost", n, len(CHIESTI))
+    UTENTE["id"] = 111
 
 
 def semina(reti):
@@ -415,6 +496,61 @@ def prove_ordine():
     prova("...e in colonna",
           ("InPost Punto ITPAV17184 - Via Vigentina 29, 27100 Pavia", "banco"),
           (riga(oid)["punto_ritiro"], riga(oid)["tipo_punto"]))
+    # LA CORSA: mentre si aspetta InPost, chi vende segna «spedito»
+    SRV._INPOST_LETTI.clear()
+    DURANTE.append(lambda: stato(oid, "shipped"))
+    alza("se intanto l'ordine e' partito: 409, il punto non si cambia",
+         lambda: chiama(SRV.indica_punto_ritiro,
+                        {"punto_ritiro": "ITLPV01859P"}, oid),
+         codice=409, dentro="L'ordine è cambiato")
+    prova("...e in colonna resta quello di prima",
+          "InPost Punto ITPAV17184 - Via Vigentina 29, 27100 Pavia",
+          riga(oid)["punto_ritiro"])
+
+
+def stato(oid, s):
+    con = SRV.db()
+    con.execute("UPDATE ordini SET stato=? WHERE id=?", (s, oid))
+    con.commit()
+    con.close()
+
+
+def prove_proposte():
+    print("\n── 7. LE PROPOSTE DI CHI VENDE ──")
+    azzera()
+    aid = semina("|InPost|")
+    r = compra(aid, {"punto_ritiro": "ITPAV17184"})
+    oid = r["ordine_id"]
+    stato(oid, "locked")
+    UTENTE.update(id=222)
+    try:
+        def obietta(proposte):
+            return chiama(SRV.obietta_punto,
+                          {"motivo": "inesistente", "proposte": proposte},
+                          oid)
+        alza("una proposta inventata non passa",
+             lambda: obietta(["Locker di via Po"]),
+             dentro=SRV.MSG_INPOST_NON_TROVATO)
+        prova("...e l'obiezione non si scrive", 0,
+              riga(oid)["punto_obiettato_il"])
+        d = obietta(["itlpv01859p", "ITLPV01859P vicino al bar"])
+        vero = ("InPost Locker ITLPV01859P - Via Romualdo Ghisoni 3, "
+                "27100 Pavia")
+        prova("le proposte vere: ricomposte da InPost, senza doppioni",
+              [vero], d["proposte"])
+        prova("...e in colonna", [vero],
+              SRV.json.loads(riga(oid)["punto_proposte"]))
+        n = len(CHIESTI)
+        d = obietta([])
+        prova("senza proposte si segnala come sempre, senza bussare",
+              (0, []), (len(CHIESTI) - n, d["proposte"]))
+        SRV._INPOST_LETTI.clear()
+        DURANTE.append(lambda: stato(oid, "shipped"))
+        alza("se intanto l'ordine e' partito: 409",
+             lambda: obietta(["ITPAV17184"]), codice=409,
+             dentro="L'ordine è cambiato")
+    finally:
+        UTENTE.update(id=111)
 
 
 def main():
@@ -430,6 +566,9 @@ def main():
     prove_paga()
     prove_carrello()
     prove_ordine()
+    prove_proposte()
+    prove_guasto()
+    prove_freno_controlli()
     print("\n" + "=" * 66)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
     print("=" * 66)

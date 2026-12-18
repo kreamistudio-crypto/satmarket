@@ -400,6 +400,7 @@
   "🔎 Cerca": "🔎 Search",
   "Nessun punto InPost trovato qui: prova con il CAP o un'altra città.": "No InPost point found here: try the postcode or another city.",
   "Il controllo di InPost non risponde: scrivi il nome del punto come lo vedi sulla mappa.": "The InPost check isn't responding: write the point's name as you see it on the map.",
+  "Sono tanti: ne vedi 20. Scrivi il CAP per trovare il tuo.": "There are lots: you see 20. Type the postcode to find yours.",
   "Non troviamo questo punto InPost. Cercalo per città o CAP e toccalo nell'elenco.": "We can't find this InPost point. Search for it by city or postcode and tap it in the list.",
   "La tua email per il corriere (facoltativa)": "Your email for the courier (optional)",
   "Orari: {}": "Hours: {}",

@@ -392,6 +392,7 @@
   "🔎 Cerca": "🔎 Buscar",
   "Nessun punto InPost trovato qui: prova con il CAP o un'altra città.": "No hay puntos InPost aquí: prueba con el código postal u otra ciudad.",
   "Il controllo di InPost non risponde: scrivi il nome del punto come lo vedi sulla mappa.": "La comprobación de InPost no responde: escribe el nombre del punto como lo ves en el mapa.",
+  "Sono tanti: ne vedi 20. Scrivi il CAP per trovare il tuo.": "Hay muchos: ves 20. Escribe el código postal para encontrar el tuyo.",
   "Non troviamo questo punto InPost. Cercalo per città o CAP e toccalo nell'elenco.": "No encontramos este punto InPost. Búscalo por ciudad o código postal y tócalo en la lista.",
   "La tua email per il corriere (facoltativa)": "Tu email para la mensajería (opcional)",
   "Orari: {}": "Horario: {}",
