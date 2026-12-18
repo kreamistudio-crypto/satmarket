@@ -508,6 +508,57 @@ def lasciata():
     prova("lasciata anche da Bea, nessun altro: a mano", 2, _a_mano(oid))
 
 
+def presa_doppia():
+    """Audit 18 dic: «La prendo io» e «Accetto» insieme non riaprono la corsa"""
+    _giro(301)
+    _giro(302)
+    oid = _ordine_citta(sped=4000)
+    _pronto(oid)
+    p = _pacco(oid)
+    vero = S().brum_accetta
+
+    async def accetto_diretto_vince(salto_id, *a, **k):
+        # l'«Accetto» diretto dello stesso driver e' arrivato prima: il
+        # salto e' gia' accettato con la sua fattura, il «si'» interno
+        # di «La prendo io» trova il CAS perso
+        con = S().db()
+        con.execute("UPDATE brum_salti SET stato='accettato', "
+                    "cauz_hash='cauzdiretta', cauz_bolt11='lnbcdiretta' "
+                    "WHERE id=?", (salto_id,))
+        con.commit()
+        con.close()
+        raise S().HTTPException(400, "Operazione non permessa")
+    S().brum_accetta = accetto_diretto_vince
+    try:
+        come(301)
+        prova("il «si'» interno perde: «La prendo io» risponde 400", 400,
+              rifiuto(S().brum_citta_prendo, p["id"], None)[0])
+    finally:
+        S().brum_accetta = vero
+    p = riga("SELECT * FROM brum_pacchi WHERE id=?", p["id"])
+    prova("...ma la corsa resta di chi ha il salto accettato",
+          (301, "accettato"), (p["citta_driver"], riga(
+              "SELECT stato FROM brum_salti WHERE pacco_id=?",
+              p["id"])["stato"]))
+    con = S().db()
+    corse = S()._brum_citta_corse_per(con, 302)
+    con.close()
+    prova("...non e' offerta a un secondo corriere", False,
+          any(c["id"] == p["id"] for c in corse))
+    # anche se qualcuno la liberasse a mano, un salto vivo la tiene
+    con = S().db()
+    con.execute("UPDATE brum_pacchi SET citta_driver=0 WHERE id=?",
+                (p["id"],))
+    con.commit()
+    con.close()
+    come(302)
+    prova("...e nessun secondo salto ci si attacca", True,
+          rifiuto(S().brum_citta_prendo, p["id"], None)[0] in (400, 409))
+    prova("un salto solo sulla corsa", 1, riga(
+        "SELECT COUNT(*) AS n FROM brum_salti WHERE pacco_id=?",
+        p["id"])["n"])
+
+
 def _prende_e_paga(tg, oid):
     """`tg` prende la corsa dell'ordine e paga la cauzione: il salto."""
     p = _pacco(oid)
@@ -877,7 +928,8 @@ def main():
         return await admin_banco(testo, *a, **k)
     S().notifica_admin = admin_coi_tasti
     print("🏙 IL COLLAUDO DI ₿RUM ₿RUM IN CITTA'")
-    for f in (puri, cancello, zona, cassa, corsa, a_mano, lasciata, cure):
+    for f in (puri, cancello, zona, cassa, corsa, a_mano, lasciata, cure,
+              presa_doppia):
         B.sezione(f)
     print(f"\n{B.PASSATE} passate, {B.FALLITE} fallite")
     sys.exit(1 if B.FALLITE else 0)

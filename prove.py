@@ -3179,10 +3179,13 @@ def prove_disarmo():
     prova("sblocco automatico: due chiamanti, la scadenza e il prestito", True,
           _SORGENTE.count("automatico=True") == 2
           and corpo("giro_prestiti").count("automatico=True") == 1)
+    # (audit 18 dic 2026) il terzo e' il ritiro firmato di ₿rum ₿rum:
+    # anche quello e' il gesto di chi prende (scrive il codice e firma)
     prova("...e il prestito scade solo dal «ricevuto» di chi prende", True,
           "prestito_scade_il=?" in corpo("prestito_ricevuto")
-          and _SORGENTE.count("prestito_scade_il=?") == 2
-          and "prestito_scade_il=?" in corpo("prestito_risposta_proroga"))
+          and _SORGENTE.count("prestito_scade_il=?") == 3
+          and "prestito_scade_il=?" in corpo("prestito_risposta_proroga")
+          and "prestito_scade_il=?" in corpo("brum_ritiro"))
     for g in ("sollecita_incassi", "sollecita_ritiri_fermi",
               "sollecita_rimborsi_puntate"):
         prova(f"{g}: resta senza sblocchi", True,
@@ -245731,6 +245734,60 @@ console.log(JSON.stringify(r));
           ["liberato", 0, "disputa", 0, True],
           [x.imp(i2)["stato"], x.bloccati(TERZO), x.imp(i1)["stato"], len(x.uscite),
            any("è caduta" in t for t, _k in x.admin)])
+
+    # (audit 18 dic 2026) UN ACQUISTO DIVISO HA UNA MANO SOLA, sulla prima
+    # parte: se lei e' uscita, il deposito e' stato pagato coi sats di
+    # TUTTE, e nessuna parte torna al saldo (si sarebbero contati due volte)
+    def mano_uscita(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        a = x.amb
+        i1, i2 = diviso(x, 80)
+        x.come(COMP, a["salvadanaio_inviato"], 80, {}, "", "")
+        x.come(COMP, a["salvadanaio_inviato"], 80, {}, "", "", 2)
+        h = x.con.execute("SELECT payment_hash FROM ordini WHERE id=80").fetchone()[0]
+        x.con.execute("UPDATE salvadanaio_impegni SET stato='disputa', payout_stato="
+                      "'uscito', payout_hash=? WHERE id=?", (h, i1))
+        x.con.execute("UPDATE salvadanaio_impegni SET stato='disputa' WHERE id=?", (i2,))
+        x.con.commit()
+        prima = x.saldo(TERZO)
+        x.tocco(ADMIN, f"libera:{i2}")
+        return [x.imp(i2)["stato"], x.saldo(TERZO) == prima, x.bloccati(TERZO)]
+    prova("audit: la prima parte e' gia' uscita al deposito, un moderatore tocca "
+          "«annulla» sulla seconda: i suoi sats NON tornano al saldo",
+          ["disputa", True, 45_855], mano_uscita())
+    rotto = blocco.replace('"LIMIT 1", (int(imp["ordine_id"]),)).fetchone():',
+                           '"LIMIT 1", (int(imp["ordine_id"]),)).fetchone() and False:', 1)
+    prova("controprova: guardando solo la propria riga, la seconda parte "
+          "tornerebbe al saldo", "liberato",
+          mano_uscita(rotto)[0] if rotto != blocco
+          else "il pezzo da rompere non c'e' piu'")
+
+    # (audit 18 dic 2026) il deposito l'abbiamo pagato noi, l'ordine e' gia'
+    # incassato, ma la rilettura di LNbits dice «no» (un 5xx): non e' una
+    # disputa, tutte le parti sono pagate
+    def rilettura_muta(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        a = x.amb
+        i1, i2 = diviso(x, 81)
+        h = x.con.execute("SELECT payment_hash FROM ordini WHERE id=81").fetchone()[0]
+        x.con.execute("UPDATE salvadanaio_impegni SET stato='confermato', "
+                      "confermato_il=? WHERE ordine_id=81", (x.ora[0],))
+        x.con.execute("UPDATE salvadanaio_impegni SET payout_stato='uscito', "
+                      "payout_hash=? WHERE id=?", (h, i1))
+        x.con.execute("UPDATE ordini SET stato='locked' WHERE id=81")
+        x.con.commit()
+        esito = gira(a["_salvadanaio_paga"](i2))
+        return [esito, x.imp(i1)["stato"], x.imp(i2)["stato"], len(x.uscite),
+                any("non aspetta più" in t for t, _k in x.admin)]
+    prova("audit: deposito pagato dalla prima parte, ordine gia' incassato, "
+          "LNbits muto alla rilettura: tutte e due pagate, niente esce di nuovo, "
+          "niente ai moderatori", [True, "pagato", "pagato", 0, False], rilettura_muta())
+    rotto = blocco.replace(
+        '        elif (o["stato"] != "creato" and imp["payout_stato"] == "uscito"',
+        '        elif False and (o["stato"] != "creato" and imp["payout_stato"] == "uscito"', 1)
+    prova("controprova: senza guardare la mano uscita, finirebbe ai moderatori",
+          True, rilettura_muta(rotto)[4] if rotto != blocco
+          else "il pezzo da rompere non c'e' piu'")
 
     # nessuna delle due mandata entro l'ora: si annulla tutto, un avviso solo
     x = diviso_banco()

@@ -739,6 +739,34 @@ def main():
     sp = pubblica({**casa, "titolo": "Stanza lampo di un utente", "bnb_subito": True})["id"]
     prova("solo moderatori: chi non lo e' non accende Prenoti subito", 0, riga(sp))
     SRV.PRENOTAZIONI_BNB_SOLO_ADMIN = False
+    # (audit 18 dic 2026) un pagamento aperto e lasciato li' non toglie
+    # il «no» a chi affitta: l'ordine si annulla insieme al rifiuto
+    chi(222)
+    esegui(SRV.bnb_rifiuta(pl["id"]))
+    prova("audit: chi affitta rifiuta un'accettata col pagamento aperto", (
+        "annullato", "rifiutata"),
+        (vero.execute("SELECT stato FROM ordini WHERE id=?",
+                      (ol["ordine_id"],)).fetchone()[0],
+         vero.execute("SELECT stato FROM bnb_prenotazioni WHERE id=?",
+                      (pl["id"],)).fetchone()[0]))
+    prova("...e le notti tornano libere", False,
+          g(170) in SRV.bnb_calendario(lampo)["occupate"])
+    # (audit 18 dic 2026) un'accettata lasciata scadere vale come un «no»:
+    # niente giostra di notti tenute su una casa «⚡ Prenoti subito»
+    chi(556)
+    pz = richiedi(lampo, {"arrivo": g(180), "partenza": g(182), "ospiti": 1})["prenotazione"]
+    vero.execute("UPDATE bnb_prenotazioni SET paga_entro=? WHERE id=?",
+                 (int(time.time()) - 60, pz["id"]))
+    vero.commit()
+    alza("audit: l'accettata lasciata scadere non si richiede subito",
+         lambda: richiedi(lampo, {"arrivo": g(180), "partenza": g(182), "ospiti": 1}),
+         codici=(409,), dentro="appena chiesto")
+    vero.execute("UPDATE bnb_prenotazioni SET paga_entro=? WHERE id=?",
+                 (int(time.time()) - SRV.BNB_PAUSA_RIFIUTO_S - 60, pz["id"]))
+    vero.commit()
+    prova("...passate le 24 ore, si richiede di nuovo", "accettata",
+          richiedi(lampo, {"arrivo": g(180), "partenza": g(182),
+                           "ospiti": 1})["prenotazione"]["stato"])
 
     # --- 14. l'unione Telegram + Nostr porta prenotazioni e gruppi -------
     # (14 dic 2026, dalla revisione della promozione: restavano sull'id Nostr)
