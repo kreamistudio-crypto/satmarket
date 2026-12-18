@@ -270071,6 +270071,14 @@ def prove_streak_moderatori():
                      (asta, 9, 1300, 0)])
     e = amb2["banna_utente"](con, 3, 1, "si spaccia per Alan", 100)
     aste = e.pop("aste")
+    nasc_ids = e.pop("nascosti_ids")
+    riga_ban = _json.loads(con.execute("SELECT annunci FROM banditi WHERE "
+                                       "tg_id=3").fetchone()[0])
+    prova("il ban dice quali ha nascosto (per Nostr e il canale), e l'asta "
+          "sciolta NON entra nella riga: col ban tolto resta nascosta",
+          (4, True, False),
+          (len(nasc_ids), asta in nasc_ids,
+           asta in riga_ban["attivo"] + riga_ban["revisione"]))
     prova("il ban nasconde gli annunci attivi E quelli in revisione, scrive "
           "la riga e propone il segno (la conferma resta a un altro moderatore)",
           ({"annunci": 4, "segno": "proposto"},
@@ -270114,11 +270122,15 @@ def prove_streak_moderatori():
            amb2["_bandito_nel_db"](con, 3), amb2["_bandito_nel_db"](con, 2)))
     con.execute("UPDATE annunci SET stato='venduto' WHERE id=(SELECT MIN(id) FROM "
                 "annunci WHERE venditore_id=3 AND stato='nascosto')")
+    rimessi = []
     prova("«Togli il ban» rimette ognuno dov'era: in vetrina gli attivi, in "
-          "revisione chi ci stava; non chi nel frattempo e' cambiato",
-          (4, ["venduto", "attivo", "venduto", "revisione", "attivo", "attivo"], 0),
-          (amb2["togli_ban"](con, 3), stati(3),
+          "revisione chi ci stava; non chi nel frattempo e' cambiato, e "
+          "non l'asta sciolta",
+          (3, ["venduto", "attivo", "venduto", "revisione", "nascosto", "attivo"], 0),
+          (amb2["togli_ban"](con, 3, rimessi), stati(3),
            con.execute("SELECT COUNT(*) FROM banditi").fetchone()[0]))
+    prova("...e dice quali tornano in vetrina (per Nostr e il canale)",
+          2, len(rimessi))
     prova("...e il segno resta: si toglie a parte", "proposto",
           con.execute("SELECT stato FROM segnalati WHERE tg_id=3").fetchone()[0])
     prova("le righe del primo giorno (una lista) valgono tutte 'attivo'",
@@ -270149,8 +270161,52 @@ def prove_streak_moderatori():
     rb = codice(pezzo("bandito_admin"))
     prova("...e la rotta del ban paga i rimborsi delle aste DOPO il commit",
           True, rb.index("con.commit()") < rb.index("_rimborsa_asta_sciolta("))
+    prova("la rotta del ban: una transazione bloccata dall'inizio, annullata "
+          "a ogni errore", True,
+          'con.execute("BEGIN IMMEDIATE")' in rb
+          and rb.index('con.execute("BEGIN IMMEDIATE")') < rb.index("SELECT motivo FROM banditi")
+          and "except BaseException:\n        con.rollback()" in rb)
+    prova("...le piazze dopo il commit: «sold» e la spunta per i nascosti, "
+          "«active» e via la spunta per i rimessi; e il libro on-chain si rifa'",
+          True, rb.index("con.commit()") < rb.index('annuncio_su_nostr(aid, "sold"')
+          and "promo_venduto(aid, venduto=True)" in rb
+          and 'annuncio_su_nostr(aid, "active"' in rb
+          and "promo_venduto(aid, venduto=False)" in rb
+          and '_p2p_onchain_rifai_foto' in rb)
+    # gli ordini P2P di chi e' bandito: on-chain fuori dal libro e non si
+    # prendono; Lightning col volto «sospeso» che la pagina non mostra
+    cp = codice(pezzo("p2p_onchain_cancelli_presa"))
+    prova("la presa on-chain rifiuta l'ordine di un bandito, e la foto del "
+          "libro lo toglie; il volto Lightning porta «sospeso»", (True, True, True),
+          ('int(o["maker_id"] or 0) in globals().get("ids_banditi", frozenset)()' in cp,
+           'if int(o["maker_id"] or 0) not in banditi]' in codice(pezzo("_p2p_onchain_rifai_foto")),
+           'volto["sospeso"] = True' in codice(pezzo("_facce_ordini_p2p"))))
+    amb7 = {"p2p_onchain_ammesso": lambda t: True, "ids_banditi": lambda: frozenset({41}),
+            "bloccato_da_p2p": lambda a, b: False, "p2p_onchain_usdt": lambda o: False,
+            "p2p_onchain_chf": lambda o: False, "p2p_onchain_coin": lambda o: None,
+            "p2p_metodi_nuovi_spenti": lambda m: False, "_p2p_onchain_metodi": lambda o: []}
+    exec(pezzo("p2p_onchain_cancelli_presa"), amb7)
+    prova("...e davvero: l'ordine del bandito no, quello di un altro passa "
+          "il cancello del ban", (True, False),
+          (bool(amb7["p2p_onchain_cancelli_presa"]({"maker_id": 41}, 7)),
+           amb7["p2p_onchain_cancelli_presa"]({"maker_id": 42}, 7)
+           == "Chi ha pubblicato non può più scambiare on-chain adesso"))
+    libro = pezzo_js(mini, "function ordiniVetrinaP2P(libro, adesso, mio){", "\n}\n")
+    prova("la pagina non mostra gli ordini Lightning col volto «sospeso»: "
+          "fila e vetrina", True,
+          "typeof sospesoP2P === 'function' && sospesoP2P(o.id)" in libro
+          and "if (faccia && faccia.sospeso === true) return false;"
+          in pezzo_js(mini, "function passaRepP2P(f, faccia){", "\n}\n"))
     # la porta dei moderatori sugli ordini di chi e' bandito
     rd = codice(pezzo("bandito_disputa_admin"))
+    prova("«Metti in disputa» sui codici uno alla volta: il codice di turno "
+          "nella stessa transazione, e la nota coi contatori ai moderatori",
+          True, "UPDATE ordini SET codice_disputa=?" in rd
+          and rd.index("UPDATE ordini SET codice_disputa=?") < rd.index("con.commit()")
+          and 'o["stato"] == "delivered"' in rd
+          and "codice_k = int(o[\"codici_aperti\"] or 0)" in rd
+          and "_nota_codici_moderatore(o, codice_k)" in rd
+          and "{nota_codici}" in rd)
     prova("«Metti in disputa»: solo moderatori prima del database, solo su "
           "chi e' bandito, solo i suoi ordini pagati/spediti/consegnati e "
           "non in pagamento, gli avvisi dopo il commit", True,
@@ -270305,6 +270361,10 @@ out.disputa = [bd.includes("disputaSchedaAdmin('3',12)"), bd.includes('Ordine #1
   schedaUtenteAdminHTML(Object.assign({}, D, BAN, {bandito: null})).includes('disputaSchedaAdmin'),
   schedaUtenteAdminHTML(Object.assign({}, D, BAN, {staff: true})).includes('disputaSchedaAdmin'),
   schedaUtenteAdminHTML(Object.assign({}, D, {bandito: BAN.bandito, ordini_aperti: [], impegni: []})).includes('I suoi ordini aperti')];
+const bs = schedaUtenteAdminHTML(Object.assign({}, D, BAN, {ordini_aperti: [
+  {id: 21, stato: 'dispute', lato: 'acquisto'}, {id: 22, stato: 'confirmed', lato: 'vendita'}]}));
+out.altri = [bs.includes('Ordine #21 · acquisto · in disputa'), bs.includes('Ordine #22 · vendita · confermato, sats da pagare'),
+  bs.includes('disputaSchedaAdmin'), bs.includes('Niente «reso»'), bd.includes('Niente «reso»')];
 const nob = n => schedaUtenteAdminHTML(Object.assign({}, D, {npub: n}));
 out.nostr = [nob('npub1' + 'q'.repeat(58)).includes('onclick="apriNostrSchedaAdmin()"'),
              nob('').includes('apriNostrSchedaAdmin'), nob('npub1' + 'b'.repeat(58)).includes('apriNostrSchedaAdmin'),
@@ -270344,6 +270404,9 @@ console.log(JSON.stringify(out));
               "suo numero, la riga leggibile, un id storto fuori, gli impegni "
               "passati da esc; niente senza ban, per lo staff, o senza impegni",
               [True, True, False, True, False, False, False, False], o["disputa"])
+        prova("la scheda mostra anche gli ordini gia' avviati (disputa, "
+              "confermati, rimborsi, resi) senza il tasto, e sconsiglia il reso",
+              [True, True, False, True, True], o["altri"])
         prova("«Apri su Nostr» solo con una npub vera (18 dic); senza o "
               "storta, niente tasto", [True, False, False, False], o["nostr"])
     corpo = pezzo_js(mini, "async function apriSchedaUtenteAdmin(id){", "\n}\n")
