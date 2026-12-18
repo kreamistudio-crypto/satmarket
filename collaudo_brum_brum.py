@@ -3003,6 +3003,108 @@ def modifica():
                      "attiva=1", nv["id"]))))
 
 
+def audit_18_dic():
+    """Le cure dell'audit del 18 dic: «No grazie» dopo «Consegno», indirizzo, prestiti"""
+    # 1) fra citta', «No grazie» DOPO il «Consegno» di chi ha il pacco: la
+    #    cauzione non torna da sola, resta ferma per /brum
+    oid, p, s1, s2 = _due_salti("BRUM-AUD1-0222", consegna_fa_min=2)
+    PAGATI.clear()
+    ADMIN.clear()
+    prima = _soldi("brum_cauzione", 302)
+    come(302)
+    esegui(SRV.brum_rifiuta, s2)
+    prova("«No grazie» dopo «Consegno»: niente cauzione da sola, ferma (-3)",
+          ("rifiutato", -3, 0, 0),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", s2)["stato"],
+           riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"],
+           _soldi("brum_cauzione", 302) - prima, len(PAGATI)))
+    prova("...e i moderatori sanno come deciderla", True,
+          any(f"/brum {s2} venditore" in t and f"/brum {s2} driver" in t
+              for t in ADMIN))
+    detti = []
+
+    async def bot_finto(metodo, dati=None, *a, **k):
+        detti.append((metodo, (dati or {}).get("chat_id"),
+                      (dati or {}).get("text", "")))
+        return {"ok": True}
+    vero_bot = SRV.bot_api
+    SRV.bot_api = bot_finto
+    try:
+        asyncio.run(SRV.comando_brum({"id": 999}, "/brum"))
+        prova("/brum la elenca", True, f"#{s2}" in detti[-1][2])
+        asyncio.run(SRV.comando_brum({"id": 999}, f"/brum {s2} venditore"))
+        prova("/brum <salto> venditore: la cauzione a chi vende, una volta",
+              (222, "brum_cauzione_persa", 100000), tuple(riga(
+                  "SELECT tg_id, motivo, importo_sats FROM rimborsi_asta "
+                  "WHERE id=(SELECT cauz_rid FROM brum_salti WHERE id=?)",
+                  s2)))
+        asyncio.run(SRV.comando_brum({"id": 999}, f"/brum {s2} driver"))
+        prova("...la seconda decisione non muove niente", True,
+              "❌" in detti[-1][2])
+    finally:
+        SRV.bot_api = vero_bot
+    # senza «Consegno» il «No grazie» resta com'era: la cauzione torna
+    oid, p, s1, s2 = _due_salti("BRUM-AUD2-0222")
+    prima = _soldi("brum_cauzione", 302)
+    come(302)
+    esegui(SRV.brum_rifiuta, s2)
+    prova("«No grazie» prima di «Consegno»: la cauzione torna intera",
+          100000, _soldi("brum_cauzione", 302) - prima)
+    # chi consegna chiede «ha firmato?»: solo lui, e dice si' dopo la presa
+    oid, p, s1, s2 = _due_salti("BRUM-AUD3-0222", consegna_fa_min=1)
+    come(304)
+    prova("chi consegna chiede: non ancora firmato", {"preso": False},
+          esegui(SRV.brum_passaggio, s2))
+    come(303)
+    prova("un estraneo non lo chiede", 404,
+          rifiuto(SRV.brum_passaggio, s2)[0])
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET stato='in_mano' WHERE id=?", (s2,))
+    con.commit()
+    con.close()
+    come(222)
+    prova("chi vende lo chiede: firmato", {"preso": True},
+          esegui(SRV.brum_passaggio, s2))
+    # 2) l'indirizzo di casa solo a chi arriva davvero da chi compra
+    oid, p, s1, s2 = _due_salti("BRUM-AUD4-0222")
+    con = SRV.db()
+    con.execute("UPDATE brum_salti SET stato='rifiutato' WHERE id=?", (s2,))
+    con.commit()
+    s = con.execute("SELECT * FROM brum_salti WHERE id=?", (s1,)).fetchone()
+    vista = SRV._brum_incarico(con, s)
+    con.close()
+    prova("in coda a una strada crollata a Bologna: niente indirizzo di "
+          "chi compra a Roma", (True, None), (vista["ultimo"],
+                                              vista["indirizzo"]))
+    con = SRV.db()
+    pc = con.execute("SELECT * FROM brum_pacchi WHERE id=?", (p,)).fetchone()
+    s = con.execute("SELECT * FROM brum_salti WHERE id=?", (s1,)).fetchone()
+    con.close()
+    prova("il salto che arriva nel comune di chi compra: si'", (False, True),
+          (SRV._brum_salto_arriva(s, pc),
+           SRV._brum_salto_arriva({**dict(s), "a_comune": "Roma (RM)"}, pc)))
+    # 3) i prestiti non viaggiano con ₿rum ₿rum
+    prova("un prestito non viaggia con ₿rum ₿rum", True,
+          "prestiti" in SRV._brum_ordine_adatto(
+              {"consegna_scelta": "spedizione", "cassaforte": "nodo",
+               "spedizione_sats": 3000, "prezzo_sats": 50000,
+               "protezione_sats": 0, "via_punto": 0, "prestito": 1}))
+    prova("la quota di chi presta non riconta la spedizione dei driver",
+          (2000 + 1000, 0 + 1000), (
+              SRV.quota_prestito({"prestito": 1, "consegna_scelta":
+                                  "spedizione", "corriere": "₿rum ₿rum",
+                                  "spedizione_sats": 2000,
+                                  "brum_pagato_sats": 0,
+                                  "prestito_costo_sats": 1000,
+                                  "prezzo_sats": 50000}),
+              SRV.quota_prestito({"prestito": 1, "consegna_scelta":
+                                  "spedizione", "corriere": "₿rum ₿rum",
+                                  "spedizione_sats": 2000,
+                                  "brum_pagato_sats": 2000,
+                                  "prestito_costo_sats": 1000,
+                                  "prezzo_sats": 50000})))
+
+
 def _corpo_tratta(tg, da, a, cent=3):
     da_c, a_c = SRV.comune_da_zona(da), SRV.comune_da_zona(a)
     come(tg)
@@ -3021,7 +3123,7 @@ def main():
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
               viaggio_lungo, strade_mappa, viaggio_a_mano,
               ferie_col_viaggio,
-              fisso_a_pacco, in_mezzo, modifica):
+              fisso_a_pacco, in_mezzo, modifica, audit_18_dic):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

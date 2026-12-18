@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '925f80d2da';
+const LINGUA_VER = '4e560cfa42';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'd2ef30e9d4';
+const LINGUA_VER_ES = '6a41a21e6a';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -54719,8 +54719,13 @@ function rigaPrenotazioneBnb(p, sonoHost){
           <button class="btn allarme" style="margin:0;width:auto;padding:12px 18px" onclick="annullaBnb(${p.id},this)">Annulla</button></div>`;
     }
   } else if (p.stato === 'accettata') {
-    if (sonoHost) stato = `Accettata · aspetti il pagamento (${fra(p.paga_entro)})`;
-    else {
+    if (sonoHost) {
+      stato = `Accettata · aspetti il pagamento (${fra(p.paga_entro)})`;
+      /* (audit 18 dic 2026) anche un'accettata non pagata si rifiuta:
+         su «⚡ Prenoti subito» era l'unico modo di liberare le notti */
+      azioni = `<div style="display:flex;justify-content:flex-end;margin-top:10px">
+          <button class="btn allarme" style="margin:0;width:auto;padding:12px 18px" onclick="decidiBnb(${p.id},'rifiuta',this)">Rifiuta</button></div>`;
+    } else {
       stato = `✅ Accettata · paga entro ${fra(p.paga_entro)}`;
       azioni = `<div style="display:flex;gap:8px;margin-top:10px">
           <button class="btn orange" style="flex:1;margin:0" onclick="pagaPrenotazioneBnb(${p.id})">⚡ Paga ${tot}</button>
@@ -158389,11 +158394,37 @@ function brumMostraCodice(box, breve, frase, minuti){
   disegnaQr(el(box.id + 'Qr'), breve, 'Alphanumeric');
 }
 
+/* CHI CONSEGNA ASPETTA LA FIRMA (audit 18 dic 2026): il pacco si da'
+   solo quando il server dice che chi lo prende ha firmato; prima, chi
+   riceve poteva prenderlo senza firmare e dire «No grazie» */
+function brumFraseAttesa(nome){
+  return `Fallo scrivere (o inquadrare) a ${nome}. Aspetta che ${nome} scriva il codice: quando lo firma te lo diciamo qui, solo allora dagli il pacco.`;
+}
+function brumAspettaFirma(box, r, poi){
+  if (!box || !r || !r.salto_id) return;
+  const fine = Date.now() + (+r.minuti || 30) * 60000;
+  const giro = async () => {
+    if (!box.isConnected || Date.now() > fine) return;
+    let v = null;
+    try { v = await brumApi(`/brum/passaggio/${+r.salto_id}`); } catch (e) {}
+    if (!box.isConnected) return;
+    if (v && v.preso) {
+      box.innerHTML = `<p class="hint">✅ ${esc(r.a.nome || 'Chi lo prende')} ha firmato: ora dagli il pacco.</p>`;
+      haptic(); if (poi) poi();
+      return;
+    }
+    setTimeout(giro, 4000);
+  };
+  setTimeout(giro, 4000);
+}
+
 function brumConsegno(codice, id, btn){
   const inc = brumStato?.incarichi.find(x => x.id === id);
-  brumGesto(btn, () => brumConsegnoFirma(codice, inc?.n_dopo), r =>
-    brumMostraCodice(el('brumCod' + id), r.codice_passaggio,
-      `Fallo scrivere (o inquadrare) a ${esc(r.a.nome || 'chi lo prende')}: lo firma e il pacco passa a lui.`, r.minuti));
+  brumGesto(btn, () => brumConsegnoFirma(codice, inc?.n_dopo), r => {
+    const box = el('brumCod' + id);
+    brumMostraCodice(box, r.codice_passaggio, brumFraseAttesa(esc(r.a.nome || 'chi lo prende')), r.minuti);
+    brumAspettaFirma(box, r);
+  });
 }
 
 function brumSfida(codice, btn){
@@ -158622,8 +158653,11 @@ function brumAnnullaOrdine(oid, btn){
 function brumConsegnoOrdine(btn){
   const p = brumOrdineVista?.pacco;
   if (!p) return;
-  brumGesto(btn, () => brumConsegnoFirma(p.codice, p.n_primo), r => brumMostraCodice(el('brumCodOrdine'), r.codice_passaggio,
-    `Fallo scrivere (o inquadrare) a ${esc(r.a.nome || 'chi lo porta')}: lo firma e il pacco parte.`, r.minuti));
+  brumGesto(btn, () => brumConsegnoFirma(p.codice, p.n_primo), r => {
+    const box = el('brumCodOrdine');
+    brumMostraCodice(box, r.codice_passaggio, brumFraseAttesa(esc(r.a.nome || 'chi lo porta')), r.minuti);
+    brumAspettaFirma(box, r);
+  });
 }
 
 function brumRitira(btn){
