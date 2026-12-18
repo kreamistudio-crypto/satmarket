@@ -3016,9 +3016,15 @@ def audit_18_dic():
     oid, p, s1, s2 = _due_salti("BRUM-AUD1-0222", consegna_fa_min=2)
     PAGATI.clear()
     ADMIN.clear()
+    DETTI.clear()
     prima = _soldi("brum_cauzione", 302)
     come(302)
     esegui(SRV.brum_rifiuta, s2)
+    prova("...al driver arriva l'avviso dei sats fermi (solo quello)", (1, 0),
+          (sum(1 for chi, t in DETTI if chi == 302
+               and "resta ferma finché un moderatore controlla" in t),
+           sum(1 for chi, t in DETTI if chi == 302
+               and "resta ferma" not in t)))
     prova("«No grazie» dopo «Consegno»: niente cauzione da sola, ferma (-3)",
           ("rifiutato", -3, 0, 0),
           (riga("SELECT stato FROM brum_salti WHERE id=?", s2)["stato"],
@@ -3147,6 +3153,22 @@ def audit_18_dic():
                 "FROM brum_salti WHERE id=?)", s2)["tg_id"],
            sum(1 for a in av if a[0] == "paga"),
            sum(1 for a in av2 if a[0] == "paga")))
+    # ...ma non da un pacco ANNULLATO (l'ordine e' arrivato per un'altra
+    # strada): li' decide un moderatore
+    oid, p, s1, s2 = _due_salti("BRUM-AUDB-0222", consegna_fa_min=2)
+    come(302)
+    esegui(SRV.brum_rifiuta, s2)
+    con = SRV.db()
+    con.execute("UPDATE brum_pacchi SET stato='annullato' WHERE id=?", (p,))
+    con.commit()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    av = SRV._brum_alla_conferma(con, o, int(time.time()))
+    con.commit()
+    con.close()
+    prova("pacco annullato, ordine confermato: la cauzione resta ferma per "
+          "/brum", (-3, 0),
+          (riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"],
+           sum(1 for a in av if a[0] == "paga")))
     # senza «Consegno» il «No grazie» resta com'era: la cauzione torna
     oid, p, s1, s2 = _due_salti("BRUM-AUD2-0222")
     prima = _soldi("brum_cauzione", 302)

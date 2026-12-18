@@ -186775,8 +186775,12 @@ async def brum_rifiuta(salto_id: int, req: Request = None,
         avvisi = _brum_annulla_salto(con, s, adesso, "rifiutato",
                                      trattieni=trattieni)
         # via solo il «non passa più da te» al driver: e' lui che lascia.
-        # Restano i soldi e (17 dic 2026) gli avvisi del disturbo fermo
-        avvisi = [a for a in avvisi if a[0] != s["driver_id"]]
+        # Restano i soldi e (17 dic 2026) gli avvisi del disturbo fermo, e
+        # (revisione della promozione, 18 dic 2026) l'avviso della
+        # cauzione ferma dopo «Consegno»: i sats che non tornano si dicono
+        fermo = _brum_avviso_driver_fermo(s)
+        avvisi = [a for a in avvisi
+                  if a[0] != s["driver_id"] or tuple(a) == fermo]
         pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                             (s["pacco_id"],)).fetchone()
         if pacco["stato"] == "partenza":
@@ -187794,10 +187798,14 @@ def _brum_alla_conferma(con, o, adesso) -> list:
     # di sempre, CAS). PRIMA delle due uscite qui sotto: il pacco arrivato
     # col ritiro firmato e' gia' 'ritirato' (seconda rilettura della
     # promozione: prima restavano ferme proprio nel caso normale)
+    # NON DA UN PACCO ANNULLATO (revisione della promozione, 18 dic 2026):
+    # li' l'ordine e' arrivato per un'altra strada, e il ₿rum non dice
+    # niente su chi non ha firmato: decide un moderatore con `/brum`
     avvisi = []
     for s in con.execute("SELECT s.* FROM brum_salti s JOIN brum_pacchi p "
                          "ON p.id=s.pacco_id WHERE p.ordine_id=? AND "
-                         "s.cauz_rid=-3", (o["id"],)).fetchall():
+                         "p.stato<>'annullato' AND s.cauz_rid=-3",
+                         (o["id"],)).fetchall():
         if con.execute("UPDATE brum_salti SET cauz_rid=0 WHERE id=? AND "
                        "cauz_rid=-3", (s["id"],)).rowcount != 1:
             continue
@@ -187844,9 +187852,12 @@ async def comando_brum(mittente: dict, testo: str):
     if not e_admin_bot(mittente):
         return await _comando_sconosciuto(chat)
     pezzi = testo.split()[1:]
+    # (18 dic 2026, testi approvati da Andrea) anche il passaggio non
+    # firmato dopo «Consegno» (`cauz_rid` -3)
     aiuto = ("Per decidere: <code>/brum 12 venditore</code> (il pacco è "
-             "perso: la cauzione a chi vende) · <code>/brum 12 driver</code> "
-             "(il pacco è arrivato: torna al driver)")
+             "perso, o il driver l'ha preso senza firmare: la cauzione a chi "
+             "vende) · <code>/brum 12 driver</code> (il pacco è arrivato, o "
+             "il driver non l'ha preso: torna al driver)")
     con = _brum_db()
     try:
         if not pezzi:
@@ -187907,7 +187918,8 @@ async def comando_brum(mittente: dict, testo: str):
         if not s:
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": f"❌ Il salto #{sid} non ha una cauzione ferma: è già "
-                        f"decisa, o non è un pacco perso.\n\n{aiuto}",
+                        f"decisa, o non è un pacco perso né un passaggio non "
+                        f"firmato.\n\n{aiuto}",
                 "parse_mode": "HTML"})
         # (17 dic 2026, quarta revisione) chi e' parte non decide
         if _brum_parte_in_causa(con, s, chat):
