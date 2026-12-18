@@ -247256,6 +247256,38 @@ console.log(JSON.stringify(r));
               [1, 1, 1, 1, True], out_oc)
         prova("controprova: senza la lettura il cassetto restava fermo",
               [0, 0, 0, 0, True], out_oc_sordo)
+    # (18 dic 2026, prova 46 con Alan) fuori da Telegram, col wallet on-chain
+    # nato nella Mini App, «Continua» su un'offerta on-chain non chiede piu'
+    # le 12 parole: manda a completare l'acquisto in Telegram, stesso oggetto
+    for nome in ("async function viaEuroContinuaSo(s){", "async function viaEuroContinuaOc(s){"):
+        prova(f"prova 46: {nome.split('(')[0].split()[-1]} manda in Telegram invece del toast delle 12 parole",
+              True, "if (!viaEuroOcInTelegram(e)) toast((e && e.message) || 'errore', 8000);"
+              in _fn_js(mini, nome))
+    banco_tg = ("let conf = null, aperto = '', inTg = false; const tgMiniappLink = 'https://t.me/ilbarattolobot/app';\n"
+                "const currentListing = {id: 7}; const acqDati = {tipo: 'uno'};\n"
+                "const cloudTelegram = () => inTg; const chiediConferma = c => { conf = c; };\n"
+                "const window = {open: u => { aperto = u; }};\n"
+                "@@TG@@\n"
+                "const altrove = Object.assign(new Error('incolla le 12 parole'), {tipo: 'altrove'});\n"
+                "const a = [viaEuroOcInTelegram(altrove)]; conf.poi();\n"
+                "a.push(conf.titolo, conf.corpo, conf.etichetta, aperto);\n"
+                "conf = null; a.push(viaEuroOcInTelegram(new Error('errore')), conf === null);\n"
+                "inTg = true; a.push(viaEuroOcInTelegram(altrove));\n"
+                "console.log(JSON.stringify(a));\n")
+    tgf = _fn_js(mini, "function viaEuroOcInTelegram(e){")
+    out_tg = _node_banco(banco_tg.replace("@@TG@@", tgf))
+    out_tg_rotto = _node_banco(banco_tg.replace("@@TG@@", tgf.replace("e.tipo !== 'altrove'", "false")))
+    if out_tg is None:
+        salta("prova 46 in node", "node non c'e'")
+    else:
+        prova("...in node: fuori da Telegram il foglio col testo approvato apre lo stesso "
+              "oggetto nella Mini App; un altro errore resta un toast; dentro Telegram niente foglio",
+              [True, "Il tuo wallet on-chain è in Telegram",
+               "Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: "
+               "completa l'acquisto da @ilbarattolobot.", "Apri in Telegram",
+               "https://t.me/ilbarattolobot/app?startapp=annuncio_7", False, True, False], out_tg)
+        prova("controprova: senza guardare il tipo d'errore, ogni errore apriva il foglio",
+              False, out_tg_rotto == out_tg)
 
 
 def prove_sbaratto_usdt():

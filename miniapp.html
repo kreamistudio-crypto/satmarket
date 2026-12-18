@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7dea3e6aff';
+const LINGUA_VER = '20749b4800';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5899bedefa';
+const LINGUA_VER_ES = '5214a63ef2';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -112046,7 +112046,7 @@ async function viaEuroContinuaOc(s){
     rip();
     if (ordine) fetch(`${API_BASE}/onchain/ordini/${ordine.id}/annulla`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr()}}).catch(() => {});
-    toast((e && e.message) || 'errore', 8000);
+    if (!viaEuroOcInTelegram(e)) toast((e && e.message) || 'errore', 8000);
   }
 }
 /* PURA: a che punto e' lo scambio on-chain, per il foglio (gli stessi
@@ -112324,6 +112324,29 @@ function viaEuroSoDiOrdine(n){
   return tutti.length > 1 ? viaEuroSoRigaDiParti(tutti)
     : viaEuroSoRigaDi(tutti.find(x => x.stato !== 'liberato'));
 }
+/* IL WALLET ON-CHAIN STA IN TELEGRAM (18 dic 2026, prova 46 con Alan;
+   testo approvato da Andrea 18:19). Un oggetto pagato on-chain va su un
+   indirizzo a tre chiavi, e una e' di chi compra: fuori da Telegram, con
+   il wallet nato nella Mini App, le 12 parole qui non ci sono e
+   `onchainSemeAssicurato` diceva «incolla le sue 12 parole» a chi paga in
+   euro. Le offerte Lightning vengono gia' prima (`viaEuroOfferta`): qui
+   resta solo l'on-chain, e al posto delle parole si manda a completare
+   l'acquisto nella Mini App, sullo stesso oggetto. Torna true se ha
+   aperto il foglio (chi chiama non mostra piu' l'errore). */
+function viaEuroOcInTelegram(e){
+  if (!e || e.tipo !== 'altrove' || !tgMiniappLink) return false;
+  if (typeof cloudTelegram === 'function' && cloudTelegram()) return false;
+  const l = currentListing;
+  const set = typeof acqDati !== 'undefined' && acqDati && acqDati.tipo === 'set';
+  const link = l && l.id && !set ? `${tgMiniappLink}?startapp=annuncio_${Number(l.id)}` : tgMiniappLink;
+  chiediConferma({
+    titolo: 'Il tuo wallet on-chain è in Telegram',
+    corpo: 'Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l\'acquisto da @ilbarattolobot.',
+    etichetta: 'Apri in Telegram',
+    poi: () => { window.open(link, '_blank', 'noopener'); }
+  });
+  return true;
+}
 /* «CONTINUA» SU UN SALVADANAIO ON-CHAIN: l'ordine on-chain dell'oggetto
    (dal foglio del QR prima si chiude la fattura Lightning, come per il P2P
    on-chain), poi l'acquisto. Se l'acquisto non va, l'ordine si annulla. */
@@ -112364,7 +112387,7 @@ async function viaEuroContinuaSo(s){
     sdOfferteQuando = 0;
     if (ordine) fetch(`${API_BASE}/onchain/ordini/${ordine.id}/annulla`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr()}}).catch(() => {});
-    toast((e && e.message) || 'errore', 8000);
+    if (!viaEuroOcInTelegram(e)) toast((e && e.message) || 'errore', 8000);
   }
 }
 function renderViaEuroPassoSo(){

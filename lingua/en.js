@@ -17221,5 +17221,8 @@
   "reso in attesa": "return pending",
   "reso spedito": "return shipped",
   "in disputa": "in dispute",
+  "Il tuo wallet on-chain è in Telegram": "Your on-chain wallet is in Telegram",
+  "Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l'acquisto da @ilbarattolobot.": "This offer needs your on-chain wallet, which is in Telegram: complete the purchase from @ilbarattolobot.",
+  "Apri in Telegram": "Open in Telegram",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
