@@ -246781,7 +246781,7 @@ console.log(JSON.stringify(r));
     prova("prova 13: l'orologio dell'ordine rilegge il salvadanaio Lightning ogni "
           "SD_ORDINE_RILETTURA_S giri, e la pagina si riapre solo se l'ordine e' cambiato",
           [True, True, True],
-          ["if (sdOrdineDaRileggere(ve) && !document.hidden\n"
+          ["if (typeof sdOrdineDaRileggere === 'function' && sdOrdineDaRileggere(ve) && !document.hidden\n"
            "        && sdOrdineTocca(++sdOrdineGiri, (Date.now() - sdOrdineDa) / 1000)) sdOrdineRileggi(o);"
            in oro,
            "sdOrdineImpronta(nuovo) !== prima && currentOrder === o" in
