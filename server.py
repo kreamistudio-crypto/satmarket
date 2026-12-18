@@ -104600,10 +104600,16 @@ def _caption_canale_p2p(lato: str, euro: float, metodo: str, venditore: dict,
     # la Mini App (`_link_casa_telegram`), a leva spenta e' quello di ieri
     testo += f"\n\n<a href=\"{_link_casa_telegram()}\">🫙 Apri lo Scambio P2P su Barattolo</a>"
     testo += f"\n\n{_firma_venditore(venditore)}"
-    # #cerco o #vendo DAVANTI (18 dic 2026, Andrea): le parole del canale
-    # della vetrina — chi compra BTC li cerca, chi li vende li vende
-    testo += ("\n\n" + ("#cerco" if lato == "compro" else "#vendo")
-              + " #p2p #barattolo")
+    # #vendo DAVANTI (18 dic 2026, Andrea): le parole del canale della
+    # vetrina. Nel P2P si vende SEMPRE qualcosa: chi compra BTC «#vendo
+    # euro per Bitcoin», chi li vende «#vendo Bitcoin per euro» (in
+    # franchi «franchi», in moneta il suo simbolo, «ETH»)
+    soldi = ("franchi" if valuta == "CHF"
+             else html.escape(str(cifra_coin).split()[-1]) if str(cifra_coin).split()
+             else "euro")
+    scambio = (f"{soldi} per Bitcoin" if lato == "compro"
+               else f"Bitcoin per {soldi}")
+    testo += f"\n\n#vendo {scambio}\n#p2p #barattolo"
     return _rich_da_testo(testo) if come_rich else testo
 
 
