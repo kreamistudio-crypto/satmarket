@@ -247541,7 +247541,7 @@ console.log(JSON.stringify(r));
                 "console.log(JSON.stringify(a));\n")
     sorv = _fn_js(mini, "function sdOcSorvegliaVersa(){")
     out_oc = _node_banco(banco_oc.replace("@@SORV@@", sorv))
-    out_oc_sordo = _node_banco(banco_oc.replace("@@SORV@@", sorv.replace("caricaSalvadanaio();", "")))
+    out_oc_sordo = _node_banco(banco_oc.replace("@@SORV@@", sorv.replace("caricaSalvadanaio({tieni: true});", "")))
     if out_oc is None:
         salta("prova 45 in node", "node non c'e'")
     else:
@@ -247550,6 +247550,35 @@ console.log(JSON.stringify(r));
               [1, 1, 1, 1, True], out_oc)
         prova("controprova: senza la lettura il cassetto restava fermo",
               [0, 0, 0, 0, True], out_oc_sordo)
+    # (18 dic 2026, revisione della promozione) una rilettura andata male
+    # non deve buttare via lo stato: sdStato a null faceva sparire «Versa» col QR
+    prova("...la rilettura ogni 30 s chiede di tenere lo stato se la lettura fallisce",
+          True, "caricaSalvadanaio({tieni: true});" in sorv)
+    banco_tieni = ("const DEMO = false, VETRINA = false, API_BASE = '/api'; const authHdr = () => '';\n"
+                   "let sdStato = {oc: {indirizzo: 'bc1q'}}, disegni = 0, guasto = 'rete';\n"
+                   "const renderSalvadanaio = () => { disegni++; };\n"
+                   "const fetch = async () => { if (guasto === 'rete') throw new Error('rete');\n"
+                   "  if (guasto === '502') return {ok: false};\n"
+                   "  return {ok: true, json: async () => ({oc: {indirizzo: 'nuovo'}})}; };\n"
+                   "@@CARICA@@\n"
+                   "(async () => { const a = [];\n"
+                   "  await caricaSalvadanaio({tieni: true}); a.push(sdStato && sdStato.oc.indirizzo, disegni);\n"
+                   "  guasto = '502'; await caricaSalvadanaio({tieni: true}); a.push(sdStato && sdStato.oc.indirizzo, disegni);\n"
+                   "  guasto = ''; await caricaSalvadanaio({tieni: true}); a.push(sdStato && sdStato.oc.indirizzo, disegni);\n"
+                   "  guasto = 'rete'; await caricaSalvadanaio(); a.push(sdStato, disegni);\n"
+                   "  console.log(JSON.stringify(a)); })();\n")
+    carica = _fn_js(mini, "async function caricaSalvadanaio(opz){")
+    out_tieni = _node_banco(banco_tieni.replace("@@CARICA@@", carica))
+    out_tieni_rotto = _node_banco(banco_tieni.replace("@@CARICA@@", carica.replace(
+        "if (!nuovo && tieni && sdStato) return;", "")))
+    if out_tieni is None:
+        salta("rilettura che tiene lo stato in node", "node non c'e'")
+    else:
+        prova("...in node: rete giu' o 502 durante la rilettura lasciano lo stato di prima "
+              "(niente disegno), una lettura buona lo aggiorna, il caricamento normale resta com'era",
+              ["bc1q", 0, "bc1q", 0, "nuovo", 1, None, 2], out_tieni)
+        prova("controprova: senza la guardia una lettura fallita azzerava il cassetto (via il QR)",
+              [None, 1, None, 2, "nuovo", 3, None, 4], out_tieni_rotto)
     # (18 dic 2026, prova 46 con Alan) fuori da Telegram, col wallet on-chain
     # nato nella Mini App, «Continua» su un'offerta on-chain non chiede piu'
     # le 12 parole: manda a completare l'acquisto in Telegram, stesso oggetto

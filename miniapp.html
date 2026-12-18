@@ -111261,12 +111261,19 @@ function salvaDatiEuro(btn){
   toast('Salvato ✅');
 }
 /* ---------- IL CASSETTO 🐷 DEL PROFILO ---------- */
-async function caricaSalvadanaio(){
+async function caricaSalvadanaio(opz){
   if (DEMO || VETRINA) return;
+  /* (18 dic 2026, revisione della promozione) la rilettura ogni 30 s di
+     «＋ Versa» passa {tieni: true}: una lettura andata male (rete, 502)
+     lascia lo stato di prima, cosi' la pagina col QR non sparisce */
+  const tieni = !!(opz && opz.tieni);
+  let nuovo = null;
   try {
     const r = await fetch(`${API_BASE}/salvadanaio`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
-    sdStato = r.ok ? await r.json() : null;
-  } catch(e) { sdStato = null; }
+    nuovo = r.ok ? await r.json() : null;
+  } catch(e) { nuovo = null; }
+  if (!nuovo && tieni && sdStato) return;
+  sdStato = nuovo;
   renderSalvadanaio();
 }
 /* PURA: l'indirizzo dentro un recapito USDT del salvadanaio (la riga
@@ -113215,7 +113222,7 @@ function sdOcSorvegliaVersa(){
     const box = el('salvadanaioBlocco'), a = document.activeElement;
     if (!box || !box.offsetParent) return;
     if (a && box.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
-    caricaSalvadanaio();
+    caricaSalvadanaio({tieni: true});
   }, SD_OC_RILEGGI_MS);
 }
 async function sdOcRitira(btn, tutto){
