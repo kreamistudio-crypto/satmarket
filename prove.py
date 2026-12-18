@@ -3351,8 +3351,14 @@ def prove_niente_passo_intermedio():
               for _m in [_i for _i in range(len(_SORGENTE))
                          if _SORGENTE.startswith(
                              "'locked','shipped','delivered'", _i)]}
+    # (18 dic 2026, il ban) e due dei moderatori: la porta che mette in
+    # disputa l'ordine aperto di un bannato (`bandito_disputa_admin`), e
+    # la scheda che li elenca — in sola lettura; il censimento la chiama
+    # `conta` perche' la «def» piu' vicina e' l'aiutante dentro
+    # `scheda_utente_admin`
     prova("chi accetta 'delivered' e' dichiarato",
-          {"conferma_ricezione", "apri_disputa", "consegna_digitale"},
+          {"conferma_ricezione", "apri_disputa", "consegna_digitale",
+           "bandito_disputa_admin", "conta"},
           _porte)
     for f in ("conferma_ricezione", "apri_disputa"):
         prova(f"{f}: 'delivered' e' ancora nella WHERE", True,
@@ -52293,8 +52299,9 @@ def prove_fogli_di_casa():
           "arrivando?» di chi ha preso la corsa; dal 18 dic le due della "
           "scheda dalla Classifica Streak: il segno («Segnali/Confermi/Togli "
           "…?», una chiamata sola) e «Invii questo messaggio …?»; e il ban "
-          "(«Banni …?» e «Togli il ban a …?», una chiamata sola))",
-          180, solo_codice(mini).count("chiediConferma({"))
+          "(«Banni …?» e «Togli il ban a …?», una chiamata sola), e «Metti "
+          "in disputa l'ordine …?» sugli ordini di chi è bannato)",
+          181, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -165554,7 +165561,8 @@ def prove_annullo_venditore():
           '"annullato_venditore_il" in o.keys()' in rimb
           and "if not annullo:" in rimb
           and rimb.index("if not annullo:") < rimb.index("UPDATE annunci SET quantita=quantita+?")
-          and "for r in (righe if not annullo else []):" in rimb)
+          # (18 dic 2026) col ban: nemmeno se chi vende e' bandito
+          and "for r in (righe if not (annullo or bandito_v) else []):" in rimb)
     prova("...e le parole non parlano di disputa", True,
           "Rimborso dell'ordine annullato" in rimb
           and "annullato dal venditore e " in rimb
@@ -203003,9 +203011,11 @@ def prove_canale_admin():
           # (16 dic 2026, ebook-autore) uno nelle dispute: l'ebook pagato
           # il cui file manca sul disco (l'ordine resta da consegnare)
           # (18 dic 2026, streak-ban) due nella moderazione: il ban di un
-          # account dalla scheda dei moderatori, e il ban tolto
+          # account dalla scheda dei moderatori, e il ban tolto; e dalla
+          # revisione della promozione l'ordine di un bannato messo in
+          # disputa dai moderatori
           {"assistenza": 1, "dispute": 18, "dm": 1, "errori": 58,
-           "liquidita": 11, "moderazione": 44, "riepiloghi": 41}, per_stanza)
+           "liquidita": 11, "moderazione": 45, "riepiloghi": 41}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -203119,7 +203129,8 @@ def prove_canale_admin():
           "moderatori, l'avviso che non arriva al sito e il negozio "
           "fidato; dal 16 dic il pagamento riuscito della cassaforte, "
           "la quota arrivata su labs@ e l'ebook pagato senza il suo "
-          "file; dal 18 dic il ban di un account e il ban tolto)", 185,
+          "file; dal 18 dic il ban di un account e il ban tolto, e l'ordine "
+          "di un bannato messo in disputa)", 186,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -269973,38 +269984,91 @@ def prove_streak_moderatori():
           "moderatore", ("proposto", False, True),
           (scheda(con, 3, 1)["segno"]["stato"], scheda(con, 3, 1)["segno"]["posso_confermare"],
            scheda(con, 3, 2)["segno"]["posso_confermare"]))
-    # ---- il ban (18 dic, cantiere streak-ban) ----
-    i = src.index("    CREATE TABLE IF NOT EXISTS banditi(")
-    con.executescript(src[i:src.index(");", i) + 2])
-    con.execute("ALTER TABLE annunci ADD COLUMN nota TEXT DEFAULT ''")
+    # ---- il ban (18 dic, cantiere streak-ban; cure della revisione) ----
+    def _schema(nome):
+        i = src.index(f"    CREATE TABLE IF NOT EXISTS {nome}(")
+        return src[i:src.index("\n    );", i) + 7]
+    for _t in ("banditi", "puntate", "rimborsi_asta"):
+        con.executescript(_schema(_t))
+    for _c in ("nota TEXT DEFAULT ''", "titolo TEXT DEFAULT ''",
+               "asta_base_sats INTEGER DEFAULT 0", "asta_scadenza INTEGER DEFAULT 0",
+               "asta_creato INTEGER DEFAULT 0", "asta_avvisata_1h INTEGER DEFAULT 0"):
+        con.execute(f"ALTER TABLE annunci ADD COLUMN {_c}")
     con.execute("DELETE FROM segnalati")
     con.executemany("INSERT INTO annunci(venditore_id, stato) VALUES(?,?)",
                     [(1, "attivo"), (1, "nascosto"), (1, "venduto")])
     con.commit()
     amb2.update(json=_json, BAN_SEGNO_SUBITO=False)
-    for nome in ("banna_utente", "togli_ban"):
+    for nome in ("_sciogli_asta", "_ban_annunci", "_ban_ricorda_annuncio",
+                 "_bandito_nel_db", "banna_utente", "togli_ban"):
         exec(pezzo(nome), amb2)
     stati = lambda t: [r[0] for r in con.execute(
         "SELECT stato FROM annunci WHERE venditore_id=? ORDER BY id", (t,))]
+    # Bea (3) ha: due attivi, uno in revisione, un'asta viva con due
+    # puntate salde e una non salda (gli annunci di prima: 2 attivi)
+    con.execute("INSERT INTO annunci(venditore_id, stato) VALUES(3,'revisione')")
+    asta = con.execute("INSERT INTO annunci(venditore_id, stato, titolo, "
+                       "asta_base_sats, asta_scadenza) VALUES(3,'attivo','Orologio',"
+                       "1000, 9999999999)").lastrowid
+    con.executemany("INSERT INTO puntate(annuncio_id, tg_id, venditore_id, "
+                    "offerto_sats, versato_sats, stato, creato, aggiornato) "
+                    "VALUES(?,?,3,?,?,'attiva',1,1)",
+                    [(asta, 7, 1000, 1000), (asta, 8, 1200, 1500),
+                     (asta, 9, 1300, 0)])
     e = amb2["banna_utente"](con, 3, 1, "si spaccia per Alan", 100)
-    prova("il ban nasconde SOLO gli annunci attivi, scrive la riga e "
-          "propone il segno (la conferma resta a un altro moderatore)",
-          ({"annunci": 2, "segno": "proposto"}, ["nascosto", "nascosto", "venduto"],
+    aste = e.pop("aste")
+    prova("il ban nasconde gli annunci attivi E quelli in revisione, scrive "
+          "la riga e propone il segno (la conferma resta a un altro moderatore)",
+          ({"annunci": 4, "segno": "proposto"},
+           ["nascosto", "nascosto", "venduto", "nascosto", "nascosto"],
            ("proposto", 1, 0), 1),
           (e, stati(3), tuple(con.execute("SELECT stato, proposto_da, confermato_da "
                                           "FROM segnalati WHERE tg_id=3").fetchone()),
            con.execute("SELECT COUNT(*) FROM banditi WHERE tg_id=3").fetchone()[0]))
+    prova("L'ASTA SI SCIOGLIE PRIMA: le due puntate salde vanno in «Da "
+          "riscuotere» (da pagare dopo il commit), le puntate si chiudono, "
+          "l'annuncio torna a prezzo fisso",
+          ([("Orologio", [(7, 1000), (8, 1500)])], 3, (0, 0)),
+          ([(t, sorted((r["tg_id"], r["importo_sats"]) for r in rr)) for t, rr in aste],
+           con.execute("SELECT COUNT(*) FROM puntate WHERE stato='chiusa'").fetchone()[0],
+           tuple(con.execute("SELECT asta_base_sats, asta_scadenza FROM annunci "
+                             "WHERE id=?", (asta,)).fetchone())))
+    amb2["_impegni_cancellazione"] = lambda c, t: [
+        "ordine #2 (vendita): non è ancora concluso — va chiuso prima",
+        "hai 1.000 sats da riscuotere: riscuotili prima"]
     d = scheda(con, 3, 2)
     prova("la scheda dice il ban, con chi e il motivo", ("si spaccia per Alan", 100),
           (d["bandito"]["motivo"], d["bandito"]["il"]))
+    prova("...e i suoi impegni: gli ordini da mettere in disputa (solo "
+          "pagati, spediti, consegnati) e il resto senza le righe degli ordini",
+          ([{"id": 4, "stato": "locked", "lato": "vendita"}],
+           ["hai 1.000 sats da riscuotere: riscuotili prima"]),
+          (d["ordini_aperti"], d["impegni"]))
+    prova("chi non e' bandito non ha la lista (non la si calcola nemmeno)",
+          ([], []), (lambda x: (x["ordini_aperti"], x["impegni"]))(scheda(con, 1, 1)))
+    # il rimborso di un ordine di Bea mentre e' bandita: l'annuncio torna
+    # fra i suoi nascosti (e nella sua riga), non in vetrina
+    tornato = con.execute("INSERT INTO annunci(venditore_id, stato) "
+                          "VALUES(3,'venduto')").lastrowid
+    con.execute("UPDATE annunci SET stato='nascosto' WHERE id=?", (tornato,))
+    amb2["_ban_ricorda_annuncio"](con, 3, tornato)
+    amb2["_ban_ricorda_annuncio"](con, 3, tornato)
+    prova("un annuncio tornato nascosto dopo il ban entra nella riga, una "
+          "volta sola; chi non e' bandito non ha riga", (1, True, False),
+          (_json.loads(con.execute("SELECT annunci FROM banditi WHERE tg_id=3")
+                       .fetchone()[0])["attivo"].count(tornato),
+           amb2["_bandito_nel_db"](con, 3), amb2["_bandito_nel_db"](con, 2)))
     con.execute("UPDATE annunci SET stato='venduto' WHERE id=(SELECT MIN(id) FROM "
                 "annunci WHERE venditore_id=3 AND stato='nascosto')")
-    prova("«Togli il ban» rimette in vetrina solo quel che il ban aveva "
-          "nascosto ed e' ancora nascosto", (1, ["venduto", "attivo", "venduto"], 0),
+    prova("«Togli il ban» rimette ognuno dov'era: in vetrina gli attivi, in "
+          "revisione chi ci stava; non chi nel frattempo e' cambiato",
+          (4, ["venduto", "attivo", "venduto", "revisione", "attivo", "attivo"], 0),
           (amb2["togli_ban"](con, 3), stati(3),
            con.execute("SELECT COUNT(*) FROM banditi").fetchone()[0]))
     prova("...e il segno resta: si toglie a parte", "proposto",
           con.execute("SELECT stato FROM segnalati WHERE tg_id=3").fetchone()[0])
+    prova("le righe del primo giorno (una lista) valgono tutte 'attivo'",
+          {"attivo": [4, 5], "revisione": []}, amb2["_ban_annunci"]("[4, 5]"))
     amb2["banna_utente"](con, 1, 2, "prova del nascosto", 100)
     amb2["togli_ban"](con, 1)
     prova("un annuncio nascosto da chi vende PRIMA del ban, dopo il ban "
@@ -270019,34 +270083,63 @@ def prove_streak_moderatori():
     prova("con BAN_SEGNO_SUBITO il segno nasce gia' attivo", ("attivo", 1),
           tuple(con.execute("SELECT stato, confermato_da FROM segnalati "
                             "WHERE tg_id=3").fetchone()))
-    prova("di serie BAN_SEGNO_SUBITO e' spenta (scelta del 18 dic)", True,
+    prova("di serie BAN_SEGNO_SUBITO e' spenta (scelta di Andrea, 18 dic)", True,
           "\nBAN_SEGNO_SUBITO = False\n" in src)
-    # l'unione di due account: il ban segue la persona (il pezzo VERO
-    # della fusione, ritagliato e girato sul database di cartone)
-    fus = pezzo("esegui_fusione")
-    i = fus.index('        if _colonne_di(con, "banditi"):')
-    j = fus.index('_BANDITI["letti"] = 0.0', i) + len('_BANDITI["letti"] = 0.0')
-    blocco = textwrap.dedent(fus[i:j])
-    con.executemany("INSERT INTO banditi(tg_id, motivo, da, il, annunci) "
-                    "VALUES(?,?,?,?,?)", [(50, "uno", 1, 1, "[10]"),
-                                          (60, "due", 1, 1, "[11, 10]")])
-    amb5 = {"_colonne_di": lambda c, t: ["tg_id"], "json": _json,
-            "_BANDITI": {"letti": 9.0}, "con": con}
-    def unisci(tel, nos):
-        amb5.update(id_telegram=tel, id_nostr=nos)
-        exec(blocco, amb5)
-    unisci(50, 60)
-    prova("unire due account banditi: resta una riga, con gli annunci "
-          "nascosti di tutti e due", [(50, "[10, 11]")],
-          [tuple(r) for r in con.execute("SELECT tg_id, annunci FROM banditi "
-                                         "WHERE tg_id IN (50, 60)")])
-    unisci(70, 50)
-    prova("unire un bandito a un account pulito non lo lava: il ban passa "
-          "a chi resta, e la porta rilegge subito", ([(70, "[10, 11]")], 0.0),
-          ([tuple(r) for r in con.execute("SELECT tg_id, annunci FROM banditi "
-                                          "WHERE tg_id IN (50, 70)")],
-           amb5["_BANDITI"]["letti"]))
     con.close()
+    # l'annullo dei moderatori e il ban sciolgono l'asta con lo STESSO pezzo
+    aa = codice(pezzo("annulla_asta_admin"))
+    prova("l'annullo dei moderatori passa da _sciogli_asta e da "
+          "_rimborsa_asta_sciolta (un pezzo solo, due porte)", True,
+          "_sciogli_asta(con, annuncio_id, adesso)" in aa
+          and "_rimborsa_asta_sciolta(" in aa)
+    rb = codice(pezzo("bandito_admin"))
+    prova("...e la rotta del ban paga i rimborsi delle aste DOPO il commit",
+          True, rb.index("con.commit()") < rb.index("_rimborsa_asta_sciolta("))
+    # la porta dei moderatori sugli ordini di chi e' bandito
+    rd = codice(pezzo("bandito_disputa_admin"))
+    prova("«Metti in disputa»: solo moderatori prima del database, solo su "
+          "chi e' bandito, solo i suoi ordini pagati/spediti/consegnati e "
+          "non in pagamento, gli avvisi dopo il commit", True,
+          rd.index('e_admin(user["id"])') < rd.index("con = db()")
+          and "if not _bandito_nel_db(con, tg_id):" in rd
+          and "('locked','shipped','delivered') AND (compratore_id=? " in rd
+          and "if _in_pagamento(o):" in rd
+          and "SET stato='dispute', disputata=1" in rd
+          and rd.index("con.commit()") < rd.index("notifica_admin(")
+          and rd.index("con.commit()") < rd.index("notifica_ordine("))
+    gd = pezzo_js(mini, "function disputaSchedaAdmin(id, ordine){", "\n}\n")
+    prova("...il gesto chiede conferma e controlla i numeri prima", True,
+          "chiediConferma({" in gd and "/^\\d{1,12}$/.test(String(ordine))" in gd
+          and "fetch(`${API_BASE}/admin/banditi/${id}/disputa`" in gd)
+    # l'unione di due account con un bandito non si fa
+    fus = codice(pezzo("esegui_fusione"))
+    prova("l'unione di due account si rifiuta se una meta' e' bandita, "
+          "prima di spostare qualsiasi cosa", True,
+          "SELECT 1 FROM banditi WHERE tg_id IN (?,?)" in fus
+          and fus.index("FROM banditi") < fus.index("_unione_prepara(con)")
+          and "return MSG_BANDITO" in fus)
+    # il rimborso al compratore non rimette in vetrina l'annuncio di un bandito
+    rc = codice(pezzo("_rimborsa_compratore"))
+    prova("il rimborso: con chi vende bandito l'annuncio torna 'nascosto', "
+          "entra nella sua riga, e non va su Nostr ne' nel canale", True,
+          'globals().get("_bandito_nel_db", lambda *_: False)(' in rc
+          and '"nascosto" if bandito_v else "attivo"' in rc
+          and "_ban_ricorda_annuncio(con" in rc
+          and "for r in (righe if not (annullo or bandito_v) else []):" in rc)
+    # i giri che rimettono annunci in vetrina saltano i banditi, e il
+    # salvadanaio non vende per loro
+    prova("l'import Nostr, il giro dei negozi collegati e il salvadanaio "
+          "guardano la lista dei banditi", (True, True, True),
+          ('globals().get("ids_banditi", frozenset)()' in codice(pezzo("venditori_nostr_attivi")),
+           "not in banditi" in codice(pezzo("sincronizza_connettori")),
+           'globals().get("ids_banditi", frozenset)()' in codice(pezzo("salvadanaio_chi_vende"))))
+    amb6 = {"SALVADANAIO_SOLO_ADMIN": False, "e_admin": lambda t: False,
+            "salvadanaio_ammesso": lambda t: False,
+            "ids_banditi": lambda: frozenset({5})}
+    exec(pezzo("salvadanaio_chi_vende"), amb6)
+    prova("...il salvadanaio aperto a tutti non vende per chi e' bandito",
+          (False, True), (amb6["salvadanaio_chi_vende"](5),
+                          amb6["salvadanaio_chi_vende"](6)))
 
     # ---- il cancello: verifica_utente ----
     class _HE(Exception):
@@ -270149,6 +270242,15 @@ const bb = schedaUtenteAdminHTML(Object.assign({}, D, {bandito: {motivo: '<b>x</
 out.ban = [bn.includes("banSchedaAdmin('3','banna')"), bn.includes('Togli il ban'),
            bb.includes("banSchedaAdmin('3','togli')"), bb.includes("'banna'"), bb.includes('&lt;b&gt;x&lt;/b&gt;'),
            schedaUtenteAdminHTML(Object.assign({}, D, {staff: true})).includes('banSchedaAdmin')];
+const BAN = {bandito: {motivo: 'x', il: 1, da_nome: 'A'},
+  ordini_aperti: [{id: 12, stato: 'shipped', lato: 'vendita'}, {id: "1);alert(1", stato: 'locked', lato: 'acquisto'}],
+  impegni: ['hai <i>1.000</i> sats da riscuotere']};
+const bd = schedaUtenteAdminHTML(Object.assign({}, D, BAN));
+out.disputa = [bd.includes("disputaSchedaAdmin('3',12)"), bd.includes('Ordine #12 · vendita · spedito'),
+  bd.includes('alert(1'), bd.includes('&lt;i&gt;1.000&lt;/i&gt;'), bd.includes('<i>1.000'),
+  schedaUtenteAdminHTML(Object.assign({}, D, BAN, {bandito: null})).includes('disputaSchedaAdmin'),
+  schedaUtenteAdminHTML(Object.assign({}, D, BAN, {staff: true})).includes('disputaSchedaAdmin'),
+  schedaUtenteAdminHTML(Object.assign({}, D, {bandito: BAN.bandito, ordini_aperti: [], impegni: []})).includes('I suoi ordini aperti')];
 const nob = n => schedaUtenteAdminHTML(Object.assign({}, D, {npub: n}));
 out.nostr = [nob('npub1' + 'q'.repeat(58)).includes('onclick="apriNostrSchedaAdmin()"'),
              nob('').includes('apriNostrSchedaAdmin'), nob('npub1' + 'b'.repeat(58)).includes('apriNostrSchedaAdmin'),
@@ -270184,6 +270286,10 @@ console.log(JSON.stringify(out));
         prova("il ban nella scheda: «⛔ Banna» se non lo e', «Togli il ban» "
               "(col motivo passato da esc) se lo e', niente per lo staff",
               [True, False, True, False, True, False], o["ban"])
+        prova("gli ordini aperti di chi e' bandito: «⚖️ Metti in disputa» col "
+              "suo numero, la riga leggibile, un id storto fuori, gli impegni "
+              "passati da esc; niente senza ban, per lo staff, o senza impegni",
+              [True, True, False, True, False, False, False, False], o["disputa"])
         prova("«Apri su Nostr» solo con una npub vera (18 dic); senza o "
               "storta, niente tasto", [True, False, False, False], o["nostr"])
     corpo = pezzo_js(mini, "async function apriSchedaUtenteAdmin(id){", "\n}\n")

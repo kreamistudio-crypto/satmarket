@@ -24244,7 +24244,14 @@ def salvadanaio_chi_vende(tg_id) -> bool:
     (moderatori soli finche' SALVADANAIO_SOLO_ADMIN lo dice, piu' gli
     ammessi). Senza, un ex moderatore con dei sats dentro tornerebbe a
     vendere senza piu' vedere il cassetto, e potrebbe smettere solo
-    chiedendo un ritiro. Lo stesso vale per un ammesso tolto."""
+    chiedendo un ritiro. Lo stesso vale per un ammesso tolto.
+    CHI E' BANDITO NON VENDE (18 dic 2026, revisione della promozione):
+    i suoi sats restano li', fermi come lui."""
+    try:
+        if int(tg_id or 0) in globals().get("ids_banditi", frozenset)():
+            return False
+    except (TypeError, ValueError):
+        pass
     return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id) or salvadanaio_ammesso(tg_id)
 
 
@@ -33661,6 +33668,15 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         if errore:
             con.rollback()
             return errore
+        # IL BAN (18 dic 2026): se una delle due meta' e' bandita l'unione
+        # non si fa. Spostare il ban sull'altra meta' lo darebbe anche a
+        # un moderatore che unisce per sbaglio un account Nostr bandito;
+        # lasciarlo indietro laverebbe il bandito (revisione promozione)
+        if _colonne_di(con, "banditi") and con.execute(
+                "SELECT 1 FROM banditi WHERE tg_id IN (?,?)",
+                (id_telegram, id_nostr)).fetchone():
+            con.rollback()
+            return MSG_BANDITO
         _unione_prepara(con)
         adesso_unione = int(time.time())
         conflitti = _unione_conflitti(con, n, p)
@@ -33811,27 +33827,6 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
             con.execute("UPDATE OR IGNORE segnalati SET tg_id=? WHERE tg_id=?",
                         (id_telegram, id_nostr))
             con.execute("DELETE FROM segnalati WHERE tg_id=?", (id_nostr,))
-        # IL BAN (18 dic 2026) segue la persona come il segno: unire un
-        # account bandito a uno pulito non lo fa rientrare. Se sono
-        # banditi tutti e due resta la riga di chi resta, con dentro
-        # anche gli annunci nascosti dell'altra meta' (togli li ritrova).
-        if _colonne_di(con, "banditi"):
-            due = {r[0]: r[1] for r in con.execute(
-                "SELECT tg_id, annunci FROM banditi WHERE tg_id IN (?,?)",
-                (id_telegram, id_nostr)).fetchall()}
-            if len(due) == 2:
-                try:
-                    tutti = sorted(set(json.loads(due[id_telegram] or "[]"))
-                                   | set(json.loads(due[id_nostr] or "[]")))
-                except Exception:
-                    tutti = None
-                if tutti is not None:
-                    con.execute("UPDATE banditi SET annunci=? WHERE tg_id=?",
-                                (json.dumps(tutti), id_telegram))
-            con.execute("UPDATE OR IGNORE banditi SET tg_id=? WHERE tg_id=?",
-                        (id_telegram, id_nostr))
-            con.execute("DELETE FROM banditi WHERE tg_id=?", (id_nostr,))
-            _BANDITI["letti"] = 0.0
         # Gli avvisi di ricerca seguono l'utente; il dedup delle
         # notifiche migra in unione come i distintivi (se entrambe le
         # meta' erano gia' state avvisate di un annuncio, una riga basta)
@@ -57774,6 +57769,21 @@ def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
             "segno": segno,
             "bandito": ({"motivo": b["motivo"] or "", "il": int(b["il"] or 0),
                          "da_nome": b["da_nome"] or ""} if b else None),
+            # GLI IMPEGNI DI CHI E' BANDITO (18 dic 2026, revisione della
+            # promozione; Andrea: «Ci pensano i moderatori»): lui non entra
+            # piu', quindi i suoi ordini li chiudono i moderatori. Gli
+            # ordini che si possono mettere in disputa, e il resto come lo
+            # elenca la cancellazione dell'account
+            "ordini_aperti": [] if not b else [
+                {"id": int(o["id"]), "stato": o["stato"],
+                 "lato": "acquisto" if int(o["compratore_id"] or 0) == t else "vendita"}
+                for o in con.execute(
+                    "SELECT id, stato, compratore_id FROM ordini WHERE stato IN "
+                    "('locked','shipped','delivered') AND (compratore_id=? OR "
+                    "venditore_id=?) ORDER BY id", (t, t))],
+            "impegni": [] if not b else [
+                v for v in _impegni_cancellazione(con, t)
+                if not v.startswith("ordine #")],
             "segnalati_attivo": SEGNALATI_ATTIVO,
             "blocchi_min": SEGNALATI_BLOCCHI_MIN}
 
@@ -57816,14 +57826,29 @@ def banna_utente(con, tg_id: int, io: int, motivo: str, adesso: int) -> dict:
     """Il ban, in una transazione: la riga, gli annunci nascosti, il
     segno. Torna {annunci, segno} (quanti nascosti, lo stato del segno
     dopo). Chi chiama controlla prima staff, esistenza e doppioni."""
-    ids = [int(r[0]) for r in con.execute(
-        "SELECT id FROM annunci WHERE venditore_id=? AND stato='attivo'",
-        (tg_id,))]
+    # le aste vive con puntate salde si sciolgono PRIMA di nascondere:
+    # chiudi_aste guarda solo gli 'attivo', e un'asta nascosta terrebbe
+    # fermi i sats di chi ha puntato (revisione della promozione, 18 dic)
+    rimborsi = []
+    for r in con.execute(
+            "SELECT id, titolo FROM annunci WHERE venditore_id=? AND "
+            "stato IN ('attivo','revisione') AND asta_base_sats>0",
+            (tg_id,)).fetchall():
+        rimborsi.append((r["titolo"], _sciogli_asta(con, int(r["id"]), adesso)))
+    # anche gli annunci in revisione escono (se passassero la revisione
+    # dopo il ban tornerebbero in vetrina), e ognuno ricorda da dove
+    # veniva: «Togli il ban» rimette in revisione chi ci stava
+    nascosti = {"attivo": [], "revisione": []}
+    for r in con.execute(
+            "SELECT id, stato FROM annunci WHERE venditore_id=? AND "
+            "stato IN ('attivo','revisione')", (tg_id,)).fetchall():
+        nascosti[r["stato"]].append(int(r["id"]))
+    ids = nascosti["attivo"] + nascosti["revisione"]
     if ids:
         con.execute(f"UPDATE annunci SET stato='nascosto' WHERE id IN "
                     f"({','.join('?' * len(ids))})", ids)
     con.execute("INSERT INTO banditi(tg_id, motivo, da, il, annunci) "
-                "VALUES(?,?,?,?,?)", (tg_id, motivo, io, adesso, json.dumps(ids)))
+                "VALUES(?,?,?,?,?)", (tg_id, motivo, io, adesso, json.dumps(nascosti)))
     riga = con.execute("SELECT stato FROM segnalati WHERE tg_id=?",
                        (tg_id,)).fetchone()
     if not riga:
@@ -57835,7 +57860,45 @@ def banna_utente(con, tg_id: int, io: int, motivo: str, adesso: int) -> dict:
              adesso, io if BAN_SEGNO_SUBITO else 0, adesso if BAN_SEGNO_SUBITO else 0))
     else:
         stato = riga["stato"]
-    return {"annunci": len(ids), "segno": stato}
+    return {"annunci": len(ids), "segno": stato, "aste": rimborsi}
+
+
+def _bandito_nel_db(con, tg_id) -> bool:
+    """Il ban letto nella transazione di chi chiama (non dalla lista in
+    memoria del cancello, che puo' essere vecchia di 20 s)."""
+    try:
+        return bool(tg_id) and con.execute(
+            "SELECT 1 FROM banditi WHERE tg_id=?", (int(tg_id),)).fetchone() is not None
+    except sqlite3.OperationalError:
+        return False
+
+
+def _ban_annunci(testo) -> dict:
+    """Gli annunci che il ban ha nascosto, per stato di prima. Le righe
+    del primo giorno erano una lista: tutti 'attivo'."""
+    try:
+        d = json.loads(testo or "[]")
+        if isinstance(d, list):
+            d = {"attivo": d}
+        return {st: [int(x) for x in d.get(st) or []]
+                for st in ("attivo", "revisione")}
+    except (ValueError, TypeError, AttributeError):
+        return {"attivo": [], "revisione": []}
+
+
+def _ban_ricorda_annuncio(con, tg_id: int, annuncio_id: int):
+    """Un annuncio di un bandito tornato 'nascosto' dopo il ban (il
+    rimborso di un suo ordine): entra nella sua riga, cosi' «Togli il
+    ban» lo rimette in vetrina con gli altri."""
+    r = con.execute("SELECT annunci FROM banditi WHERE tg_id=?",
+                    (tg_id,)).fetchone()
+    if not r:
+        return
+    d = _ban_annunci(r[0])
+    if int(annuncio_id) not in d["attivo"] + d["revisione"]:
+        d["attivo"].append(int(annuncio_id))
+        con.execute("UPDATE banditi SET annunci=? WHERE tg_id=?",
+                    (json.dumps(d), tg_id))
 
 
 def togli_ban(con, tg_id: int) -> int:
@@ -57845,17 +57908,86 @@ def togli_ban(con, tg_id: int) -> int:
                     (tg_id,)).fetchone()
     if not r:
         return -1
-    try:
-        ids = [int(x) for x in json.loads(r["annunci"] or "[]")]
-    except (ValueError, TypeError):
-        ids = []
+    nascosti = _ban_annunci(r["annunci"])
     n = 0
-    if ids:
-        n = con.execute(f"UPDATE annunci SET stato='attivo' WHERE venditore_id=? "
-                        f"AND stato='nascosto' AND id IN ({','.join('?' * len(ids))})",
-                        [tg_id] + ids).rowcount
+    for stato, ids in nascosti.items():
+        if ids:
+            n += con.execute(
+                f"UPDATE annunci SET stato=? WHERE venditore_id=? AND "
+                f"stato='nascosto' AND id IN ({','.join('?' * len(ids))})",
+                [stato, tg_id] + ids).rowcount
     con.execute("DELETE FROM banditi WHERE tg_id=?", (tg_id,))
     return n
+
+
+@app.post("/api/admin/banditi/{tg_id}/disputa")
+async def bandito_disputa_admin(tg_id: int, req: Request,
+                                x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN (18 dic 2026, revisione della promozione; Andrea: «Ci
+    pensano i moderatori»): un ordine aperto di chi e' bandito passa in
+    disputa, e da li' lo decide la coda delle dispute di sempre. Chi e'
+    bandito non puo' piu' confermare ne' contestare, e lo sblocco
+    automatico e' spento: senza questa porta i sats restavano fermi.
+    {ordine}: un suo ordine pagato, spedito o consegnato, non in
+    pagamento. All'altra parte un avviso; ai moderatori la riga."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    tg_id = _conto_dal_numero_js(tg_id)
+    d = await leggi_json(req)
+    try:
+        ordine_id = int(d.get("ordine") or 0)
+    except (TypeError, ValueError):
+        ordine_id = 0
+    con = db()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if not _bandito_nel_db(con, tg_id):
+            raise HTTPException(409, "Non è bannato")
+        o = con.execute("SELECT * FROM ordini WHERE id=? AND stato IN "
+                        "('locked','shipped','delivered') AND (compratore_id=? "
+                        "OR venditore_id=?)", (ordine_id, tg_id, tg_id)).fetchone()
+        if not o:
+            raise HTTPException(400, "Operazione non permessa")
+        if _in_pagamento(o):
+            raise HTTPException(409, _rifiuto_in_pagamento(o, "disputa"))
+        # disputata=1 come la disputa del compratore: tiene l'ordine
+        # decidibile anche se il pagamento della decisione non riesce
+        con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
+                    "aggiornato=? WHERE id=?", (int(time.time()), ordine_id))
+        righe = _righe_ordine(con, o)
+        nomi = {int(r["tg_id"]): r["nome"] or "" for r in con.execute(
+            "SELECT tg_id, nome FROM utenti WHERE tg_id IN (?,?)",
+            (tg_id, int(user["id"])))}
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+    altro = int(o["venditore_id"] if int(o["compratore_id"] or 0) == tg_id
+                else o["compratore_id"])
+    titolo = html.escape(_titolo_ordine(righe)[:60])
+    nome = nomi.get(tg_id) or f"#{tg_id}"
+    registra_moderazione("banditi", "disputa", f"ordine #{ordine_id}",
+                         nome, 0, tg_id, int(user["id"]))
+    try:
+        await notifica_admin(
+            f"⚖️ <b>{html.escape(nomi.get(int(user['id'])) or 'Un moderatore')}"
+            f"</b> ha messo in disputa l'ordine #{ordine_id} «{titolo}» di "
+            f"{html.escape(nome)} (bannato): si decide dalla coda delle dispute.",
+            argomento="moderazione")
+    except Exception as e:
+        print(f"⚠️ Avviso disputa di un bandito saltato: {e}")
+    try:
+        await notifica_ordine(
+            altro, ordine_id,
+            f"⚖️ L'ordine «{titolo}» ora lo seguono i moderatori di "
+            f"Barattolo: decidono loro come chiuderlo, e ti avvisiamo.")
+    except Exception as e:
+        print(f"⚠️ Avviso all'altra parte saltato (ordine #{ordine_id}): {e}")
+    return {"ok": True}
 
 
 @app.post("/api/admin/banditi/{tg_id}")
@@ -57929,6 +58061,12 @@ async def bandito_admin(tg_id: int, req: Request,
                 argomento="moderazione")
     except Exception as e:
         print(f"⚠️ Avviso ban saltato: {e}")
+    # le aste sciolte dal ban: ogni puntatore riavuto il suo versato
+    for titolo, rimborsi in esito.pop("aste", None) or []:
+        try:
+            await _rimborsa_asta_sciolta(titolo, rimborsi)
+        except Exception as e:
+            print(f"⚠️ Rimborso asta di un bandito saltato: {e}")
     if azione == "banna" and esito.get("segno") == "attivo":
         await premia_reputazione_nostr(tg_id)
     return dict(esito, ok=True)
@@ -62502,6 +62640,29 @@ async def annulla_asta_admin(annuncio_id: int,
         con.rollback()
         con.close()
         raise HTTPException(400, "Asta non trovata (o già chiusa)")
+    rimborsi = _sciogli_asta(con, annuncio_id, adesso)
+    con.commit()
+    con.close()
+    registra_moderazione("admin", "asta_annullata", "", a["titolo"],
+                         annuncio_id, a["venditore_id"], user["id"])
+    titolo = html.escape(a["titolo"][:60])
+    await notifica(a["venditore_id"],
+                   f"🛡 <b>L'asta «{titolo}» è stata annullata dai "
+                   f"moderatori.</b> I puntatori vengono rimborsati; "
+                   f"l'annuncio resta a prezzo fisso.")
+    await _rimborsa_asta_sciolta(a["titolo"], rimborsi)
+    return {"ok": True, "rimborsati": len(rimborsi)}
+
+
+def _sciogli_asta(con, annuncio_id: int, adesso: int) -> list:
+    """Lo scioglimento di un'asta da parte dei moderatori, DENTRO la
+    transazione di chi chiama: ogni puntata salda va in «Da riscuotere»
+    (idempotente: la chiave del registro), le puntate si chiudono, le
+    colonne asta si azzerano. Torna i rimborsi da pagare DOPO il commit
+    (`_rimborsa_asta_sciolta`). Lo usano l'annullo dei moderatori e il
+    ban (18 dic 2026, revisione della promozione: un'asta nascosta dal
+    ban non la chiude piu' nessuno, e i sats dei puntatori restavano
+    fermi)."""
     salde = [dict(r) for r in con.execute(
         "SELECT id, tg_id, versato_sats FROM puntate WHERE annuncio_id=? "
         "AND stato='attiva' AND versato_sats>0", (annuncio_id,))]
@@ -62518,19 +62679,15 @@ async def annulla_asta_admin(annuncio_id: int,
     con.execute("UPDATE annunci SET asta_base_sats=0, asta_scadenza=0, "
                 "asta_creato=0, asta_avvisata_1h=0 WHERE id=?",
                 (annuncio_id,))
-    rimborsi = [dict(r) for r in con.execute(
+    return [dict(r) for r in con.execute(
         "SELECT id, tg_id, importo_sats FROM rimborsi_asta WHERE "
         "annuncio_id=? AND motivo='annullo_admin' AND "
         "stato='da_riscuotere'", (annuncio_id,))]
-    con.commit()
-    con.close()
-    registra_moderazione("admin", "asta_annullata", "", a["titolo"],
-                         annuncio_id, a["venditore_id"], user["id"])
-    titolo = html.escape(a["titolo"][:60])
-    await notifica(a["venditore_id"],
-                   f"🛡 <b>L'asta «{titolo}» è stata annullata dai "
-                   f"moderatori.</b> I puntatori vengono rimborsati; "
-                   f"l'annuncio resta a prezzo fisso.")
+
+
+async def _rimborsa_asta_sciolta(titolo: str, rimborsi: list):
+    """Dopo il commit: l'avviso a ogni puntatore e il suo rimborso."""
+    titolo = html.escape((titolo or "")[:60])
     for rmb in rimborsi:
         try:
             await notifica(rmb["tg_id"],
@@ -62539,7 +62696,6 @@ async def annulla_asta_admin(annuncio_id: int,
         except Exception:
             pass
         await _paga_rimborso(rmb["id"])
-    return {"ok": True, "rimborsati": len(rimborsi)}
 
 
 @app.post("/api/admin/aste/{annuncio_id}/chiudi-ora")
@@ -127827,14 +127983,24 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
             # gia' sistemata all'annullo — gli esauriti in pausa, il
             # resto in vetrina. Rimetterla qui, magari giorni dopo dalla
             # fattura incollata, la conterebbe due volte.
+            # IL BAN (18 dic 2026, revisione della promozione): se chi
+            # vende e' bandito l'annuncio torna fra i suoi nascosti, non
+            # in vetrina ne' su Nostr, e «Togli il ban» lo ritrovera'
+            bandito_v = globals().get("_bandito_nel_db", lambda *_: False)(
+                con, o["venditore_id"])
             if not annullo:
                 for r in righe:
                     # (l'ordine di gruppo resta 'gruppo': mai in vetrina)
                     con.execute("UPDATE annunci SET quantita=quantita+?, "
                                 "quantita_max=MAX(quantita_max,quantita+?), "
                                 "stato=CASE WHEN stato='gruppo' THEN "
-                                "'gruppo' ELSE 'attivo' END WHERE id=?",
-                                (r["quantita"], r["quantita"], r["annuncio_id"]))
+                                "'gruppo' ELSE ? END WHERE id=?",
+                                (r["quantita"], r["quantita"],
+                                 "nascosto" if bandito_v else "attivo",
+                                 r["annuncio_id"]))
+                    if bandito_v:
+                        _ban_ricorda_annuncio(con, o["venditore_id"],
+                                              r["annuncio_id"])
                 # IL REGISTRO VA RIMESSO IN PARI, o la vendita rimborsata
                 # continuerebbe a sottrarre un pezzo fantasma A OGNI GIRO,
                 # per sempre: il sync ricopre la giacenza dalla lettura
@@ -127864,7 +128030,7 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
             con.commit()
             titolo = html.escape(_titolo_ordine(righe)[:60])
             con.close()
-            for r in (righe if not annullo else []):
+            for r in (righe if not (annullo or bandito_v) else []):
                 # ...e torna disponibile anche sulla piazza Nostr
                 asyncio.create_task(annuncio_su_nostr(r["annuncio_id"],
                                                       "active",
@@ -139350,10 +139516,13 @@ def venditori_nostr_attivi() -> list:
     # UNA CHIAVE, UN VENDITORE (20 ott 2026, cantiere npub-una-casa): la
     # stessa chiave su due righe era due giri d'import, e il secondo si
     # prendeva gli annunci del primo. Decide `casa_della_chiave`.
+    # chi e' bandito non si importa (18 dic 2026, revisione della
+    # promozione): gli annunci nuovi rientrerebbero 'attivo' in vetrina
+    banditi = globals().get("ids_banditi", frozenset)()
     coppie = []
     for chiave, sue in per_chiave.items():
         tg_id = casa_della_chiave(sue, chiave)
-        if tg_id is not None:
+        if tg_id is not None and int(tg_id) not in banditi:
             coppie.append((chiave, tg_id))
     return coppie
 
@@ -140781,6 +140950,11 @@ async def sincronizza_connettori():
         "AND tariffe_da_dire=0 ORDER BY id",
         (int(time.time()) - CONNETTORI_RIPROVA_ERRORE_S,)).fetchall()
     con.close()
+    # il catalogo di chi e' bandito non si legge (18 dic 2026, revisione
+    # della promozione): il giro rimetterebbe i suoi prodotti in vetrina
+    banditi = globals().get("ids_banditi", frozenset)()
+    if banditi:
+        collegati = [c for c in collegati if int(c["tg_id"]) not in banditi]
     if collegati:
         # il cambio si legge UNA volta per giro e vale per tutti: la
         # lezione dell'import Nostr, dove dieci venditori erano dieci
