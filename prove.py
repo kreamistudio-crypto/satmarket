@@ -269703,6 +269703,11 @@ out.mio = schedaUtenteAdminHTML(Object.assign({}, P, {segno: Object.assign({}, P
   .includes("'conferma'");
 out.rotto = schedaUtenteAdminHTML(Object.assign({}, D, {id: "3');x('"})).includes('non risponde');
 out.vuoto = schedaUtenteAdminHTML(null).includes('non risponde');
+const tgb = u => schedaUtenteAdminHTML(Object.assign({}, D, {username: u}));
+out.telegram = [tgb('bea_crypto').includes('onclick="apriTelegramSchedaAdmin()"'),
+                tgb('').includes('apriTelegramSchedaAdmin'), tgb('').includes('Niente @username'),
+                tgb("x'><img src=x>").includes('apriTelegramSchedaAdmin'),
+                tgb('bea_crypto').includes('bea_crypto</span>')];
 console.log(JSON.stringify(out));
 """)
     o = _node_banco(banco)
@@ -269728,6 +269733,9 @@ console.log(JSON.stringify(out));
         prova("chi l'ha proposto non vede Conferma", False, o["mio"])
         prova("una risposta storta o assente non disegna gesti", [True, True],
               [o["rotto"], o["vuoto"]])
+        prova("«Apri su Telegram» solo con uno @username vero (18 dic); senza, "
+              "la riga che dice perche'; uno username storto non entra",
+              [True, False, True, False, True], o["telegram"])
     corpo = pezzo_js(mini, "async function apriSchedaUtenteAdmin(id){", "\n}\n")
     prova("la scheda si apre solo da moderatore e chiede la rotta coi soli "
           "moderatori", [True, True],
@@ -269739,6 +269747,10 @@ console.log(JSON.stringify(out));
           [True, True, True, True],
           ["chiediConferma(" in gesti, "fetch(`${API_BASE}/admin/segnalati/${id}`" in gesti,
            "chiediConferma(" in scrivi, "fetch(`${API_BASE}/admin/utenti/${id}/messaggio`" in scrivi])
+    tgf = pezzo_js(mini, "function apriTelegramSchedaAdmin(){", "\n}\n")
+    prova("il tasto rilegge lo username dalla scheda, lo controlla e apre "
+          "con apriChat (che in collaudo non esce)", [True, True],
+          ["if (!/^[A-Za-z0-9_]{4,32}$/.test(u)) return;" in tgf, "apriChat(u);" in tgf])
     apri = pezzo_js(mini, "async function apriSerieClassifica(){", "\n}\n")
     prova("la classifica si ricorda per il «‹ Classifica»", True,
           "serieClassificaUltima = d;" in apri)

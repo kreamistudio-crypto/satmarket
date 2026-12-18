@@ -20005,14 +20005,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'c465db2eff';
+const LINGUA_VER = 'b8b12d5c96';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '43c6c3d03f';
+const LINGUA_VER_ES = '573b09dc73';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31394,7 +31394,14 @@ function schedaUtenteAdminHTML(d){
     + (d.negozio ? riga('🏪', `Negozio ${esc(d.negozio)}`) : '');
   const testa = `<div style="font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis">${esc(d.nome || '—')}${
     d.username ? ` <span style="color:var(--muted);font-weight:700">@${esc(d.username)}</span>` : ''}</div>
-    <div class="mono" style="color:var(--muted);font-size:12px;margin-top:2px">#${esc(id)}</div>`;
+    <div class="mono" style="color:var(--muted);font-size:12px;margin-top:2px">#${esc(id)}</div>`
+    /* «Apri su Telegram» (18 dic 2026, Andrea: «mi porta direttamente anche
+       sull'account Telegram?» → «Sì, aggiungilo»): solo con uno @username
+       vero — col solo id Telegram non apre il profilo di uno sconosciuto.
+       Nell'onclick niente username: lo rilegge apriTelegramSchedaAdmin. */
+    + (/^[A-Za-z0-9_]{4,32}$/.test(String(d.username || ''))
+      ? '<button type="button" class="btn ghost" style="margin:10px 0 0;width:100%" onclick="apriTelegramSchedaAdmin()">✈️ Apri su Telegram</button>'
+      : '<div class="sub" style="margin-top:8px">Niente @username: Telegram non apre il suo profilo.</div>');
   /* il segno: quel che c'e', o il modo di darlo */
   let segno = '';
   const s = d.segno;
@@ -31421,6 +31428,12 @@ function schedaUtenteAdminHTML(d){
   return torna + `<div style="background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px">${testa}${righe}</div>`
     + (segno ? `<div class="section-label" style="margin-top:14px">⚠️ Il segno dei moderatori</div>${segno}` : '')
     + `<div class="section-label" style="margin-top:14px">📨 Scrivigli</div>${scrivi}`;
+}
+function apriTelegramSchedaAdmin(){
+  const u = String((admScheda && admScheda.username) || '');
+  if (!/^[A-Za-z0-9_]{4,32}$/.test(u)) return;
+  haptic();
+  apriChat(u);
 }
 function segnoSchedaAdmin(id, azione){
   const d = admScheda;

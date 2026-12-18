@@ -17138,5 +17138,6 @@
   "📨 Scrivigli": "📨 Message them",
   "⚠️ Il segno dei moderatori": "⚠️ The moderators' flag",
   "Da adesso il bollino si vede e la reputazione su Nostr diventa 1.": "From now on the badge shows and their Nostr reputation becomes 1.",
+  "Niente @username: Telegram non apre il suo profilo.": "No @username: Telegram won't open their profile.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
