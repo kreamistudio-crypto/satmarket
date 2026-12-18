@@ -16105,7 +16105,14 @@ def init_db():
             ("bnb_prenotazioni", "bambini INTEGER DEFAULT 0"),
             ("bnb_prenotazioni", "neonati INTEGER DEFAULT 0"),
             ("bnb_prenotazioni", "prezzi TEXT DEFAULT ''"),
-            ("ordini", "annullato_compratore_il INTEGER DEFAULT 0")):
+            ("ordini", "annullato_compratore_il INTEGER DEFAULT 0"),
+            # (18 dic 2026, cantiere mangiare-olistica) LE CENE E LE
+            # LEZIONI: sull'annuncio il calendario dei turni (JSON,
+            # `turni_da_payload`), sull'ordine il turno prenotato (l'ora
+            # d'inizio, Roma) e il timbro del promemoria del giorno prima
+            ("annunci", "turni TEXT DEFAULT ''"),
+            ("ordini", "turno_il INTEGER DEFAULT 0"),
+            ("ordini", "turno_ricordato_il INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -16147,6 +16154,30 @@ def init_db():
                   flush=True)
     except sqlite3.Error as e:
         print(f"⚠️  Case nella loro categoria non spostate ({e})", flush=True)
+    # LO YOGA NELLA SUA SEZIONE (18 dic 2026, cantiere mangiare-olistica,
+    # piano approvato da Andrea: «gli annunci di yoga che oggi stanno in
+    # Lezioni li sposto io, una volta sola»). Una volta, col timbro: chi
+    # poi rimette il suo annuncio in Lezioni non se lo vede spostare di
+    # nuovo. Solo parole che non sono altro, solo nel TITOLO, solo dalle
+    # due categorie delle prestazioni.
+    try:
+        if con.execute(
+                "INSERT OR IGNORE INTO impostazioni(chiave, valore) "
+                "VALUES('migra:yoga_olistica', ?)",
+                (str(int(time.time())),)).rowcount:
+            spostati = con.execute(
+                "UPDATE annunci SET categoria='Yoga e olistica', "
+                "sottocategoria='' WHERE categoria IN ('Lezioni e corsi', "
+                "'Lavoro e servizi') AND (LOWER(titolo) LIKE '%yoga%' "
+                "OR LOWER(titolo) LIKE '%qigong%' "
+                "OR LOWER(titolo) LIKE '%qi gong%' "
+                "OR LOWER(titolo) LIKE '%ayurved%' "
+                "OR LOWER(titolo) LIKE '%riflessologia%')").rowcount or 0
+            if spostati:
+                print(f"🧘 {spostati} annunci spostati in «Yoga e "
+                      f"olistica»", flush=True)
+    except sqlite3.Error as e:
+        print(f"⚠️  Yoga nella sua categoria non spostato ({e})", flush=True)
     for tabella in ("ordini", "rimborsi_asta", "pagamenti"):
         for colonna in ("payout_tentativi INTEGER DEFAULT 0",
                         "payout_ultimo INTEGER DEFAULT 0",
@@ -31434,7 +31465,8 @@ def _startapp_da_link(url) -> str:
     if u.startswith(testa):
         nome = u[len(testa):]
         return "sez_" + nome if nome in (
-            "bnb", "libri", "motori", "lavoro", "gift") else ""
+            "bnb", "libri", "motori", "lavoro", "gift",
+            "mangiare", "olistica") else ""
     base = URL_PUBBLICO + "/p2p"
     if u == base:
         return "p2p"
@@ -41200,6 +41232,12 @@ CATEGORIE = ("Elettronica", "Informatica", "Telefonia", "Audio e video",
              # e chi pubblicava una casa doveva cercarla fra le gift card.
              # Piatta: i paesaggi della sezione si trovano a parole.
              "Case e soggiorni",
+             # «Cene e ristoranti» e «Yoga e olistica», 18 dic 2026, le
+             # categorie delle due sezioni nuove, piatte come le case: le
+             # cene degli home restaurant, i corsi di cucina e i locali;
+             # yoga, qigong, meditazione e i trattamenti. Idea di Luca,
+             # piano approvato da Andrea il 18 dic.
+             "Cene e ristoranti", "Yoga e olistica",
              # LE DUE VOCI DELLE PRESTAZIONI, ago 2026. Qui c'era scritto
              # «I SERVIZI restano fuori come sempre: un buono per una
              # notte e' una cosa che esiste, una prestazione no» — ed e'
@@ -41239,6 +41277,8 @@ EMOJI_CATEGORIA = {
     "Arte e artigianato": "🎨", "Buoni ed esperienze": "🎟️",
     # il letto e non la casetta: 🏡 e' gia' di «Casa e giardino»
     "Case e soggiorni": "🛏️",
+    # (18 dic 2026) le due sezioni nuove
+    "Cene e ristoranti": "🍽️", "Yoga e olistica": "🧘",
     # il tocco col diploma e la valigetta sono ESATTAMENTE le due
     # illustrazioni: l'emoji e' il loro ripiego, e nella griglia del bot
     # e' l'unica cosa che si vede. Il 🎓 era l'icona della STRADA
@@ -41951,10 +41991,14 @@ def condizione_valida(c) -> str:
 # definizione — vale anche per la tessera fisica spedita, perche' un
 # buono usato non e' merce di seconda mano, e' carta.
 # «Case e soggiorni» (14 dic 2026): una casa non e' nuova ne' usata.
+# «Cene e ristoranti» e «Yoga e olistica» (18 dic 2026): una cena e una
+# lezione non sono ne' nuove ne' usate.
 CATEGORIE_SENZA_CONDIZIONE = frozenset({"Alimenti e bevande",
                                         "Bellezza e benessere",
                                         "Buoni ed esperienze",
-                                        "Case e soggiorni"})
+                                        "Case e soggiorni",
+                                        "Cene e ristoranti",
+                                        "Yoga e olistica"})
 
 
 def senza_condizione(categoria: str, consegna: str = "") -> bool:
@@ -43082,6 +43126,12 @@ SINONIMI_CATEGORIA = {
     "bnb": "Case e soggiorni", "casa vacanze": "Case e soggiorni",
     "case vacanza": "Case e soggiorni", "affitti": "Case e soggiorni",
     "alloggi": "Case e soggiorni",
+    # (18 dic 2026) le due sezioni nuove: solo parole che non possono
+    # essere altro («cucina» e' anche un mobile, «benessere» una crema)
+    "ristorante": "Cene e ristoranti", "ristoranti": "Cene e ristoranti",
+    "home restaurant": "Cene e ristoranti", "cene": "Cene e ristoranti",
+    "yoga": "Yoga e olistica", "olistica": "Yoga e olistica",
+    "discipline olistiche": "Yoga e olistica",
     # le prestazioni, ago 2026. Chi importa un catalogo scrive
     # «corsi» o «servizi» al singolare o al plurale, e la parola
     # «lezione» piu' spesso del nome del reparto.
@@ -43192,6 +43242,9 @@ CAMPI_VETRINA = (
     "a.bnb_camere, a.bnb_annullo, "
     # (18 dic 2026) i prezzi per persona: pubblici come il prezzo
     "a.bnb_prezzi, "
+    # (18 dic 2026) i turni di ₿anchetto e ₿enessere: pubblici come il
+    # prezzo (date, ore, posti); i posti liberi li dice /api/turni
+    "a.turni, "
     # LA FAMIGLIA (set 2026): chiave, titolo della card e opzioni della
     # variante — pubbliche per natura, sono quel che la scheda mostra
     # nei bottoncini. I numeri della famiglia (quante, da quanto) li
@@ -44341,9 +44394,54 @@ def macro_sezioni_per(tg_id) -> bool:
     return True
 
 
+# LE DUE SEZIONI NUOVE: DOVE MANGIARE E OLISTICA (18 dic 2026, cantiere
+# mangiare-olistica; idea di Luca «Un tempo per te», girata da Andrea,
+# piano e testi approvati il 18 dic: «ok»). ₿anchetto: le cene degli
+# home restaurant (menu' fisso, su prenotazione, con le date) e i locali;
+# ₿enessere: yoga, qigong e meditazione con l'orario della settimana.
+# Una leva per sezione, ACCESE di serie (la regola delle leve nuove):
+# solo un False nel config le spegne, e spente la linguetta sparisce, la
+# vetrina ignora la sezione e i loro annunci tornano dove stavano prima
+# (le cene e le lezioni sono servizi: la ₿ottega). PER TUTTI di serie
+# (18 dic 2026, Andrea: «devono essere per tutti, ogni cosa che mandiamo
+# in produzione deve essere accesa»): SEZIONI_NUOVE_SOLO_ADMIN = True nel
+# config o dal pannello le rimette solo ai moderatori.
+try:
+    from config import SEZIONE_MANGIARE
+    SEZIONE_MANGIARE = SEZIONE_MANGIARE is not False
+except ImportError:
+    SEZIONE_MANGIARE = True
+try:
+    from config import SEZIONE_OLISTICA
+    SEZIONE_OLISTICA = SEZIONE_OLISTICA is not False
+except ImportError:
+    SEZIONE_OLISTICA = True
+try:
+    from config import SEZIONI_NUOVE_SOLO_ADMIN
+    SEZIONI_NUOVE_SOLO_ADMIN = SEZIONI_NUOVE_SOLO_ADMIN is True
+except ImportError:
+    SEZIONI_NUOVE_SOLO_ADMIN = False
+
+
+def sezioni_nuove_per(tg_id) -> tuple:
+    """Il giudice unico delle due sezioni nuove: quali vede questa
+    persona (0 = anonimo). Vuota se non vede le sezioni del tutto."""
+    if not macro_sezioni_per(tg_id):
+        return ()
+    if SEZIONI_NUOVE_SOLO_ADMIN is True and not (
+            bool(tg_id) and e_admin(tg_id)):
+        return ()
+    return tuple(k for k, acceso in (("mangiare", SEZIONE_MANGIARE),
+                                     ("olistica", SEZIONE_OLISTICA))
+                 if acceso)
+
+
 # Le sezioni, nell'ordine delle linguette. 'market' e' tutto quello che
-# non ha una pagina sua.
-SEZIONI_MACRO = ("market", "bnb", "libri", "motori", "lavoro", "gift")
+# non ha una pagina sua. (18 dic 2026) Le ultime due solo a chi le vede:
+# `sezioni_nuove_per`.
+SEZIONI_MACRO = ("market", "bnb", "libri", "motori", "lavoro", "gift",
+                 "mangiare", "olistica")
+SEZIONI_NUOVE = ("mangiare", "olistica")
 # IL GIUDICE DELLA SEZIONE: una riga sola, in un CASE solo, cosi' ogni
 # annuncio cade in UNA sezione e mai in due. L'ordine conta: la casa
 # («Case e soggiorni» dal 14 dic 2026; prima era un «Buoni ed esperienze
@@ -44351,15 +44449,32 @@ SEZIONI_MACRO = ("market", "bnb", "libri", "motori", "lavoro", "gift")
 # categoria va in Lavoro (la stessa strada di Mercato|Lavoro: la consegna
 # 'servizio'), tranne quando e' gia' un soggiorno, un libro, un mezzo o
 # un buono. Il COALESCE perche' un NULL non cada nel Market per sbaglio.
-SQL_SEZIONE_MACRO = (
-    "(CASE"
-    " WHEN COALESCE(a.categoria,'')='Case e soggiorni' THEN 'bnb'"
-    " WHEN COALESCE(a.categoria,'')='Buoni ed esperienze' THEN 'gift'"
-    " WHEN COALESCE(a.categoria,'')='Libri e media' THEN 'libri'"
-    " WHEN COALESCE(a.categoria,'')='Motori' THEN 'motori'"
-    " WHEN COALESCE(a.categoria,'') IN ('Lavoro e servizi','Lezioni e corsi')"
-    " OR COALESCE(a.consegna,'')='servizio' THEN 'lavoro'"
-    " ELSE 'market' END)")
+# (18 dic 2026) Le cene e le lezioni hanno la loro sezione PRIMA della
+# ₿ottega (sono servizi), ma solo per chi la vede: per gli altri cadono
+# dove cadevano ieri. Il CASE si costruisce coi due rami accesi o no.
+def sql_sezione_macro(nuove=SEZIONI_NUOVE) -> str:
+    rami = ""
+    # a sezione spenta (o solo ai moderatori) cene e yoga stanno nel Lavoro,
+    # con gli altri servizi: lo yoga ci stava gia' prima della migrazione
+    # (`migra:yoga_olistica`), e cosi' la categoria toccata nel Market non
+    # chiede una vetrina in cui i suoi annunci non ci sono
+    rami += (" WHEN COALESCE(a.categoria,'')='Cene e ristoranti' THEN "
+             + ("'mangiare'" if "mangiare" in nuove else "'lavoro'"))
+    rami += (" WHEN COALESCE(a.categoria,'')='Yoga e olistica' THEN "
+             + ("'olistica'" if "olistica" in nuove else "'lavoro'"))
+    return (
+        "(CASE"
+        " WHEN COALESCE(a.categoria,'')='Case e soggiorni' THEN 'bnb'"
+        " WHEN COALESCE(a.categoria,'')='Buoni ed esperienze' THEN 'gift'"
+        " WHEN COALESCE(a.categoria,'')='Libri e media' THEN 'libri'"
+        " WHEN COALESCE(a.categoria,'')='Motori' THEN 'motori'"
+        + rami +
+        " WHEN COALESCE(a.categoria,'') IN ('Lavoro e servizi','Lezioni e corsi')"
+        " OR COALESCE(a.consegna,'')='servizio' THEN 'lavoro'"
+        " ELSE 'market' END)")
+
+
+SQL_SEZIONE_MACRO = sql_sezione_macro()
 
 # LA MAPPA DEL RITIRO A MANO, CON UNA LEVA PER SPEGNERLA (14 nov 2026,
 # cantiere mappa-mercatino, richiesta di Andrea): il tondo 🗺️ della
@@ -44582,13 +44697,19 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                    " OR COALESCE(a.categoria,'')='Lavoro e servizi')")
         dove += " AND " + ("" if sezione == "lavoro" else "NOT ") + _lavoro
     elif sezione in SEZIONI_MACRO and sezione != "market" \
-            and macro_sezioni_per(user["id"] if user else 0):
+            and macro_sezioni_per(user["id"] if user else 0) \
+            and (sezione not in SEZIONI_NUOVE
+                 or sezione in sezioni_nuove_per(user["id"] if user else 0)):
         # LE SEZIONI (13 dic 2026): la pagina di una sezione chiede la
         # sua. Valore sconosciuto o assente = nessun filtro, mai un 400.
         # IL MARKET MOSTRA TUTTO (14 dic 2026, Andrea: «nel market si deve
         # vedere tutto»): 'market' (un client di ieri) non filtra piu'
         # niente, come la vetrina senza sezione.
-        dove += " AND " + SQL_SEZIONE_MACRO + "=?"
+        # (18 dic 2026) Il CASE con le sezioni nuove che QUESTA persona
+        # vede: per chi non le vede le cene e le lezioni restano nella
+        # ₿ottega, come ieri.
+        dove += " AND " + sql_sezione_macro(
+            sezioni_nuove_per(user["id"] if user else 0)) + "=?"
         par.append(sezione)
     # PRESTOLO (13 dic 2026): «Compra | Prendi in prestito» nella pagina
     # dei libri. '1' = solo i libri da prendere in prestito, '0' = solo
@@ -45086,6 +45207,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # Market, per tutti, anche per chi non e' entrato
         # (a solo-moderatori acceso, solo a loro: `macro_sezioni_per`)
         risposta["macro_sezioni"] = macro_sezioni_per(user["id"] if user else 0)
+        # ...e le DUE SEZIONI NUOVE (18 dic 2026): quali linguette in piu'
+        # (₿anchetto, ₿enessere), dallo stesso giudice della vetrina
+        risposta["sezioni_nuove"] = list(
+            sezioni_nuove_per(user["id"] if user else 0))
         # ...e quella del PRESTITO DEI LIBRI (13 dic 2026, Prestolo): il
         # selettore «Compra | Prendi in prestito» di Li₿rattolo e la casella
         # del form Vendi. `globals()`: la leva nasce piu' giu' nel file
@@ -46053,6 +46178,14 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     if ebook_rel:
         registra_ebook(con, annuncio_id, ebook_rel, ebook["tipo"],
                        len(ebook["raw"]))
+    # I TURNI (18 dic 2026): una cena, un corso, le lezioni della
+    # settimana o gli orari di un locale. Stesso patto della casa: un
+    # UPDATE a parte, stessa transazione, solo se c'e' qualcosa
+    turni_n = turni_da_payload(d.get("turni"), categoria_valida(
+        d.get("categoria")), consegna, adesso)
+    if turni_n:
+        con.execute("UPDATE annunci SET turni=? WHERE id=?",
+                    (turni_n, annuncio_id))
     # LA CASA DEL B&B (13 dic 2026): notti minime e ospiti, stesso UPDATE
     # a parte e stessa transazione — solo per una casa che si prenota
     notti_bnb, ospiti_bnb = bnb_da_payload(
@@ -49503,6 +49636,14 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             con.execute("UPDATE annunci SET bnb_annullo=? WHERE id=?",
                         (bnb_annullo_da_payload(d.get("bnb_annullo")),
                          annuncio_id))
+    # I TURNI (18 dic 2026): si toccano solo se il form ne parla (un
+    # client di ieri non li cancella), e un annuncio che non e' piu' un
+    # servizio delle due categorie li perde
+    cat_m = categoria_valida(d.get("categoria"))
+    if "turni" in d or consegna != "servizio" or cat_m not in TURNI_CATEGORIE:
+        con.execute("UPDATE annunci SET turni=? WHERE id=?",
+                    (turni_da_payload(d.get("turni"), cat_m, consegna),
+                     annuncio_id))
     # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
     # parla (un client di ieri non lo cancella), e una consegna senza
     # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
@@ -54816,6 +54957,24 @@ def _leve_stato():
                          "guardarle prima del lancio; gli altri vedono il "
                          "Market di sempre",
                   spento="le sezioni le vedono tutti"),
+            # ₿ANCHETTO E ₿ENESSERE (18 dic 2026, idea di Luca): le due
+            # sezioni nuove, ognuna col suo interruttore
+            _leva("₿anchetto, la sezione del mangiare", "SEZIONE_MANGIARE",
+                  SEZIONE_MANGIARE,
+                  acceso="la linguetta «Mangiare»: cene in casa, corsi di "
+                         "cucina, ristoranti, pizzerie, bar e pub",
+                  spento="niente linguetta: cene e locali restano nel "
+                         "Market e nel Lavoro"),
+            _leva("₿enessere, la sezione olistica", "SEZIONE_OLISTICA",
+                  SEZIONE_OLISTICA,
+                  acceso="la linguetta «Olistica»: yoga, qigong, "
+                         "meditazione e trattamenti",
+                  spento="niente linguetta: le lezioni restano nel Lavoro"),
+            _leva("₿anchetto e ₿enessere: solo moderatori",
+                  "SEZIONI_NUOVE_SOLO_ADMIN", SEZIONI_NUOVE_SOLO_ADMIN,
+                  acceso="le due sezioni nuove le vedono solo i moderatori, "
+                         "per guardarle prima del lancio",
+                  spento="le due sezioni nuove le vedono tutti"),
             # GLI ORDINI DI GRUPPO (13 dic 2026): le prenotazioni
             # raccolte da un negozio abilitato con /gruppo
             _leva("Gli ordini di gruppo", "ORDINI_GRUPPO_ATTIVO",
@@ -70593,6 +70752,295 @@ async def _bnb_nostr_in_pari(p, a, vero: str):
 
 
 
+# ═══════════════════════════════════════════════════════════════════════
+# I TURNI DI ₿ANCHETTO E ₿ENESSERE (18 dic 2026, idea di Luca «Un tempo
+# per te» girata da Andrea). Una cena in casa, un corso di cucina o una
+# lezione di yoga NON sono una casa: non si prenotano a notti, si prende
+# il POSTO in un turno che ha un giorno, un'ora e dei posti contati.
+# Il turno e' scritto sull'annuncio (`annunci.turni`, un JSON), i posti
+# presi li contano gli ORDINI (`ordini.turno_il`), mai una tabella in
+# piu': un ordine annullato o rimborsato libera il posto da solo.
+# Tre modi:
+#   «date»      cena o corso: una lista di giorni e ore, posti per turno
+#   «settimana» lezioni: righe giorno·ora·durata·disciplina·posti che si
+#               ripetono ogni settimana (con le pause)
+#   «locale»    ristorante, pizzeria, bar: niente turni, solo gli orari
+#               scritti; si scrive a chi lo gestisce (Contatta)
+# Vedi Architettura, «I TURNI DI ₿ANCHETTO E ₿ENESSERE».
+# ═══════════════════════════════════════════════════════════════════════
+TURNI_CATEGORIE = ("Cene e ristoranti", "Yoga e olistica")
+TURNI_MAX_DATE = 60
+TURNI_MAX_RIGHE = 40
+TURNI_MAX_POSTI = 200
+TURNI_DURATA_MIN, TURNI_DURATA_MAX = 15, 720
+TURNI_ANNULLO_DI_SERIE, TURNI_ANNULLO_MAX = 24, 168
+TURNI_GIORNI_AVANTI = 365
+# quante settimane avanti si mostrano (e si prenotano) le lezioni
+TURNI_SETTIMANE = 8
+# l'ultimo momento per prendere un posto: un'ora prima che cominci
+TURNI_PREAVVISO_S = 3600
+# un ordine 'creato' tiene il posto finche' la sua fattura vive
+TURNI_CREATO_TIENE_S = 3600
+TURNI_GENERI = ("cena", "corso")
+TURNI_DISCIPLINE = {
+    "hatha": "Hatha yoga", "vinyasa": "Vinyasa yoga", "yin": "Yin yoga",
+    "qigong": "Qigong", "yoga-pilates": "Yoga & Pilates",
+    "meditazione": "Meditazione", "ayurveda": "Ayurveda",
+    "massaggi": "Massaggi", "altro": "Altro",
+}
+TURNI_ORARI_MAX = 200
+
+
+def _turni_ora(s) -> str:
+    """«HH:MM» pulita, o '' se storta."""
+    s = str(s or "").strip()
+    if len(s) != 5 or s[2] != ":":
+        return ""
+    try:
+        h, m = int(s[:2]), int(s[3:])
+    except ValueError:
+        return ""
+    return f"{h:02d}:{m:02d}" if 0 <= h < 24 and 0 <= m < 60 else ""
+
+
+def _turni_intero(v, lo: int, hi: int, di_serie: int = 0) -> int:
+    if isinstance(v, bool):
+        return di_serie
+    try:
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        return di_serie
+    return n if lo <= n <= hi else di_serie
+
+
+# LE CARATTERISTICHE (18 dic 2026, Andrea: «fammi le caratteristiche
+# come nel B&B»): caselle facoltative, una lista per categoria, nella
+# stessa colonna dei turni (chiave «carat»: ci stanno anche senza turni,
+# un trattamento o un annuncio senza date). Come i servizi della casa:
+# le chiavi sono il patto col client, i nomi si cambiano, le chiavi no;
+# l'ordine e' quello del catalogo.
+TURNI_CARATTERISTICHE = {
+    "Cene e ristoranti": {
+        "vegetariano": "Vegetariano", "vegano": "Vegano",
+        "senza_glutine": "Senza glutine", "km0": "Prodotti a km 0",
+        "bio": "Biologico", "vino": "Vino compreso",
+        "aperto": "All'aperto", "vista": "Con vista",
+        "parcheggio": "Parcheggio", "bambini": "Adatto ai bambini",
+        "animali": "Animali ammessi",
+        "accessibile": "Accessibile in sedia a rotelle",
+    },
+    "Yoga e olistica": {
+        "tappetino": "Tappetino fornito", "principianti": "Per principianti",
+        "tutti_livelli": "Tutti i livelli", "piccoli_gruppi": "Piccoli gruppi",
+        "aperto": "All'aperto", "certificato": "Insegnante certificato",
+        "gravidanza": "Adatto in gravidanza", "doccia": "Doccia",
+        "spogliatoio": "Spogliatoio", "tisana": "Tisana dopo la lezione",
+        "parcheggio": "Parcheggio",
+        "accessibile": "Accessibile in sedia a rotelle",
+    },
+}
+
+
+def turni_caratteristiche_da(v, categoria: str) -> list:
+    """Le chiavi scelte, pulite e nell'ordine del catalogo. PURA."""
+    cat = TURNI_CARATTERISTICHE.get(categoria) or {}
+    if not isinstance(v, list):
+        return []
+    scelte = {x for x in v if isinstance(x, str)}
+    return [k for k in cat if k in scelte]
+
+
+def turni_da_payload(v, categoria: str, consegna: str, adesso: int = 0) -> str:
+    """Il JSON pulito dei turni, '' se non c'e' niente da tenere. PURA,
+    salvo l'orologio. Come la casa: un pezzo storto si lascia fuori e
+    mai un 400 (i turni li guida il client); un turno nel passato o
+    troppo avanti pure. Solo un servizio delle due categorie ne ha.
+    Le caratteristiche viaggiano accanto, anche senza turni."""
+    if (consegna != "servizio" or categoria not in TURNI_CATEGORIE
+            or not isinstance(v, dict)):
+        return ""
+    s = _turni_del_modo(v, adesso)
+    d = json.loads(s) if s else {}
+    carat = turni_caratteristiche_da(v.get("carat"), categoria)
+    if carat:
+        d["carat"] = carat
+    return json.dumps(d, separators=(",", ":"), ensure_ascii=False) if d else ""
+
+
+def _turni_del_modo(v: dict, adesso: int) -> str:
+    """Il pezzo dei turni secondo il modo, '' se non c'e'."""
+    modo = v.get("modo")
+    annullo = _turni_intero(v.get("annullo"), 0, TURNI_ANNULLO_MAX,
+                            TURNI_ANNULLO_DI_SERIE)
+    if modo == "locale":
+        orari = " ".join(str(v.get("orari") or "").split())[:TURNI_ORARI_MAX]
+        return json.dumps({"modo": "locale", "orari": orari},
+                          separators=(",", ":"), ensure_ascii=False)
+    if modo == "date":
+        oggi = _bnb_oggi(adesso or int(time.time()))
+        visti, date_ok = set(), []
+        for x in (v.get("date") or [])[:TURNI_MAX_DATE * 2]:
+            if not isinstance(x, (list, tuple)) or len(x) != 2:
+                continue
+            g, h = _bnb_data(str(x[0])), _turni_ora(x[1])
+            if not g or not h or (g - oggi).days < 0 \
+                    or (g - oggi).days > TURNI_GIORNI_AVANTI:
+                continue
+            k = (g.isoformat(), h)
+            if k not in visti:
+                visti.add(k)
+                date_ok.append(list(k))
+        date_ok = sorted(date_ok)[:TURNI_MAX_DATE]
+        posti = _turni_intero(v.get("posti"), 1, TURNI_MAX_POSTI)
+        if not date_ok or not posti:
+            return ""
+        genere = v.get("genere") if v.get("genere") in TURNI_GENERI else "cena"
+        durata = _turni_intero(v.get("durata"), TURNI_DURATA_MIN,
+                               TURNI_DURATA_MAX, 0)
+        return json.dumps({"modo": "date", "genere": genere, "posti": posti,
+                           "durata": durata, "date": date_ok,
+                           "annullo": annullo}, separators=(",", ":"))
+    if modo == "settimana":
+        righe, visti = [], set()
+        for r in (v.get("righe") or [])[:TURNI_MAX_RIGHE * 2]:
+            if not isinstance(r, dict):
+                continue
+            g = _turni_intero(r.get("g"), 0, 6, -1)
+            h = _turni_ora(r.get("h"))
+            posti = _turni_intero(r.get("posti"), 1, TURNI_MAX_POSTI)
+            if g < 0 or not h or not posti or (g, h) in visti:
+                continue
+            visti.add((g, h))
+            tipo = r.get("tipo") if r.get("tipo") in TURNI_DISCIPLINE else "altro"
+            righe.append({"g": g, "h": h, "durata": _turni_intero(
+                r.get("durata"), TURNI_DURATA_MIN, TURNI_DURATA_MAX, 60),
+                "tipo": tipo, "posti": posti})
+        righe = sorted(righe, key=lambda r: (r["g"], r["h"]))[:TURNI_MAX_RIGHE]
+        if not righe:
+            return ""
+        pausa = sorted({d.isoformat() for d in
+                        (_bnb_data(str(x)) for x in (v.get("pausa") or [])[:400])
+                        if d})
+        return json.dumps({"modo": "settimana", "righe": righe,
+                           "annullo": annullo, "pausa": pausa},
+                          separators=(",", ":"))
+    return ""
+
+
+def turni_letti(a) -> dict:
+    """Il verso opposto: '' o un JSON storto = niente."""
+    try:
+        d = json.loads(str(_campo_annuncio(a, "turni", "") or "") or "{}")
+    except ValueError:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def turni_prossimi(t: dict, adesso: int) -> list:
+    """I turni ANCORA PRENDIBILI, in ordine di tempo: una lista di dict
+    {il (epoch), giorno, ora, durata, posti, tipo}. Le date passate o a
+    meno di un'ora sparite; le lezioni srotolate per TURNI_SETTIMANE
+    settimane, salvo i giorni di pausa."""
+    from datetime import timedelta
+    out = []
+    limite = adesso + TURNI_PREAVVISO_S
+    if t.get("modo") == "date":
+        for g, h in t.get("date") or []:
+            il = _bnb_ts(g, h)
+            if il > limite:
+                out.append({"il": il, "giorno": g, "ora": h,
+                            "durata": int(t.get("durata") or 0),
+                            "posti": int(t.get("posti") or 0),
+                            "tipo": t.get("genere") or "cena"})
+    elif t.get("modo") == "settimana":
+        oggi = _bnb_oggi(adesso)
+        pausa = set(t.get("pausa") or [])
+        for i in range(TURNI_SETTIMANE * 7):
+            g = oggi + timedelta(days=i)
+            if g.isoformat() in pausa:
+                continue
+            for r in t.get("righe") or []:
+                if int(r.get("g", -1)) != g.weekday():
+                    continue
+                il = _bnb_ts(g.isoformat(), r.get("h") or "")
+                if il > limite:
+                    out.append({"il": il, "giorno": g.isoformat(),
+                                "ora": r["h"], "durata": int(r.get("durata") or 0),
+                                "posti": int(r.get("posti") or 0),
+                                "tipo": r.get("tipo") or "altro"})
+    return sorted(out, key=lambda x: x["il"])
+
+
+def _turni_presi(con, annuncio_id: int, adesso: int) -> dict:
+    """{turno_il: persone} dei posti tenuti: gli ordini pagati e non
+    resi, e i 'creato' con la fattura ancora viva."""
+    seg = ",".join("?" * len(BNB_ORDINE_TIENE))
+    righe = con.execute(
+        f"SELECT turno_il, SUM(quantita) AS n FROM ordini "
+        f"WHERE annuncio_id=? AND turno_il>0 AND (stato IN ({seg}) "
+        f"OR (stato='creato' AND creato>=?)) GROUP BY turno_il",
+        (int(annuncio_id), *BNB_ORDINE_TIENE,
+         adesso - TURNI_CREATO_TIENE_S)).fetchall()
+    return {int(r["turno_il"]): int(r["n"] or 0) for r in righe}
+
+
+def turni_con_posti(con, a, adesso: int) -> list:
+    """I turni prendibili con i POSTI LIBERI (mai chi li ha presi)."""
+    t = turni_letti(a)
+    if t.get("modo") not in ("date", "settimana"):
+        return []
+    presi = _turni_presi(con, int(a["id"]), adesso)
+    out = []
+    for x in turni_prossimi(t, adesso):
+        x["liberi"] = max(0, x["posti"] - presi.get(x["il"], 0))
+        out.append(x)
+    return out
+
+
+@app.get("/api/turni")
+def turni_di_tanti(ids: str = ""):
+    """Le pagine di ₿anchetto e ₿enessere chiedono in una volta sola i
+    turni con i posti liberi di tutti gli annunci in lista (al piu' 60):
+    {id: [turni]}. Pubblico come /api/turni/{id}."""
+    scelti = []
+    for x in str(ids or "").split(",")[:60]:
+        if x.strip().isdigit() and len(x.strip()) <= 12:
+            scelti.append(int(x.strip()))
+    if not scelti:
+        return {"turni": {}}
+    con = db()
+    try:
+        seg = ",".join("?" * len(scelti))
+        righe = con.execute(f"SELECT * FROM annunci WHERE id IN ({seg}) "
+                            f"AND stato='attivo' AND turni!=''",
+                            tuple(scelti)).fetchall()
+        adesso = int(time.time())
+        return {"turni": {str(a["id"]): turni_con_posti(con, a, adesso)
+                          for a in righe}}
+    finally:
+        con.close()
+
+
+@app.get("/api/turni/{annuncio_id}")
+def turni_annuncio(annuncio_id: int):
+    """I turni con i posti liberi di una cena, un corso o una lezione:
+    pubblici come il prezzo (solo date, ore e posti, mai chi prenota)."""
+    con = db()
+    try:
+        a = con.execute("SELECT * FROM annunci WHERE id=? AND stato='attivo'",
+                        (int(annuncio_id),)).fetchone()
+        if not a:
+            raise HTTPException(404, "Annuncio non trovato")
+        t = turni_letti(a)
+        adesso = int(time.time())
+        return {"modo": t.get("modo") or "",
+                "orari": t.get("orari") or "",
+                "annullo": int(t.get("annullo") or 0),
+                "turni": turni_con_posti(con, a, adesso)}
+    finally:
+        con.close()
+
+
 @app.post("/api/orders")
 async def compra(req: Request, x_tg_init_data: str = Header(""),
                                barattolo_sessione: str = Cookie("")):
@@ -84329,6 +84777,7 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               # le sezioni sopra il Market, 13 dic 2026: il pallino «Nuovo»
               # di ogni linguetta (via al primo tocco) e il saltello, una volta
               "sez_bnb", "sez_libri", "sez_motori", "sez_lavoro", "sez_gift",
+              "sez_mangiare", "sez_olistica",
               "sez_saltello")
 
 
@@ -142899,6 +143348,12 @@ PAROLE_NOME_CATEGORIA = {
     "Case e soggiorni": frozenset({
         "bed and breakfast", "casa vacanze", "casa vacanza",
         "affittacamere"}),
+    # (18 dic 2026) le due sezioni nuove, solo nomi che non sono altro
+    "Cene e ristoranti": frozenset({
+        "home restaurant", "cena conviviale", "corso di cucina"}),
+    "Yoga e olistica": frozenset({
+        "yoga", "qigong", "qi gong", "ayurveda", "ayurvedico",
+        "ayurvedica", "riflessologia", "shirodhara"}),
     "Lezioni e corsi": frozenset({
         "lezione", "lezioni", "corso", "corsi", "ripetizioni",
         "workshop", "masterclass", "webinar"}),
@@ -151013,14 +151468,20 @@ TESTA_CONSIGLIATI = _testa_seo(TITOLO_CONSIGLIATI, META_TESTO_CONSIGLIATI,
 # (SEZ_PAGINE): /sezione/bnb, /sezione/libri, ...
 TITOLI_SEZIONE = {"bnb": "B&Barattolo", "libri": "Li₿rattolo",
                   "motori": "₿enzina", "lavoro": "₿ottega",
-                  "gift": "Gift₿ox"}
+                  "gift": "Gift₿ox",
+                  # (18 dic 2026) le due sezioni nuove
+                  "mangiare": "₿anchetto", "olistica": "₿enessere"}
 META_TESTO_SEZIONE = {
     "bnb": "Case e stanze da chi le abita. Paghi in sats o in euro.",
     "libri": "Gli scaffali di chi abita vicino a te.",
     "motori": "Auto, moto e ricambi da chi li ha guidati davvero.",
     "lavoro": "Chi sa fare le cose, vicino a te. Paghi in sats, col "
               "deposito di garanzia.",
-    "gift": "Buoni regalo pagati in sats."}
+    "gift": "Buoni regalo pagati in sats.",
+    "mangiare": "A tavola da chi cucina col cuore. Prenoti il posto, "
+                "paghi in sats.",
+    "olistica": "Yoga, qigong e meditazione vicino a te. Prenoti la "
+                "lezione, paghi in sats."}
 # L'ANTEPRIMA DI OGNI SEZIONE (14 dic 2026, Andrea: «al posto del disegno
 # del barattolo una foto personalizzata»): una foto Flow fatta apposta
 # col nome della sezione e barattolo.store, 1200x630 come i reparti, in
@@ -168110,7 +168571,14 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "lb-ic-cucina.webp", "lb-ic-scuola.webp", "lb-ic-ebook.webp",
                 "scena-libri.webp",
                 "scena-lavoro.webp", "motori-alta.webp",
-                "brum-eroe.webp")
+                "brum-eroe.webp",
+                # (18 dic 2026) ₿anchetto e ₿enessere: le teste e le icone
+                "mangiare.webp", "olistica.webp",
+                "mg-ic-cene.webp", "mg-ic-corsi.webp", "mg-ic-ristoranti.webp",
+                "mg-ic-pizzerie.webp", "mg-ic-bar.webp", "mg-ic-vegetariano.webp",
+                "ol-ic-hatha.webp", "ol-ic-vinyasa.webp", "ol-ic-yin.webp",
+                "ol-ic-qigong.webp", "ol-ic-pilates.webp", "ol-ic-meditazione.webp",
+                "ol-ic-ayurveda.webp", "ol-ic-massaggi.webp")
 
 
 @app.get("/assets/sezioni/{nome}")
@@ -180720,6 +181188,10 @@ GIOCO_TAPPO_SCAFFALI = (
     dict(n=6, emoji="🎟️", nome="Lo sportello",
          categorie=("Buoni ed esperienze", "Case e soggiorni",
                     "Lezioni e corsi", "Lavoro e servizi", "Altro")),
+    # (18 dic 2026) le due categorie di ₿anchetto e ₿enessere: lo
+    # sportello ne teneva gia' cinque, la riga della pagina non ne tiene di piu'
+    dict(n=7, emoji="🍽️", nome="La tavola",
+         categorie=("Cene e ristoranti", "Yoga e olistica")),
 )
 # I GRADI. `occhiate`: quante in un giorno; `tappe`: quante volte Tappo
 # scappa prima di farsi prendere; `indizi`: i tre, dal piu' vago al piu'

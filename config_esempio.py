@@ -528,6 +528,14 @@ MACRO_SEZIONI = True
 # ...ma all'inizio solo per i moderatori (13 dic 2026, Andrea): False = le
 # sezioni per tutti, quando Andrea le ha guardate e gli piacciono.
 MACRO_SEZIONI_SOLO_ADMIN = True
+# ₿ANCHETTO E ₿ENESSERE (18 dic 2026, idea di Luca «Un tempo per te»): le
+# linguette «Mangiare» (cene in casa, corsi di cucina, locali) e «Olistica»
+# (yoga, qigong, trattamenti). Accese di serie: False le spegne, e i loro
+# annunci tornano nel Market e nel Lavoro.
+SEZIONE_MANGIARE = True
+SEZIONE_OLISTICA = True
+# ...per tutti di serie (18 dic 2026, Andrea): True = solo i moderatori.
+SEZIONI_NUOVE_SOLO_ADMIN = False
 
 # PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, decisione di Andrea): in
 # «Libri e media» un libro si puo' prestare invece di venderlo. Chi lo

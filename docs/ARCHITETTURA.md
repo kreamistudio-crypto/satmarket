@@ -42015,6 +42015,55 @@ selettore di Li₿rattolo (`sezLibriModo`, `?prestito=1|0` a
 spenta, niente prestiti nuovi (quelli in corso finiscono da soli) e
 «Prendi in prestito» torna «In arrivo».
 
+## I TURNI DI ₿ANCHETTO E ₿ENESSERE (18 dic 2026, cantiere sezioni-mangiare-olistica)
+
+Due sezioni in piu' sopra il Market, idea di Luca («Un tempo per te», Dro)
+girata da Andrea: «Mangiare» (brand ₿anchetto, categoria «Cene e
+ristoranti») e «Olistica» (brand ₿enessere, categoria «Yoga e olistica»).
+Il giudice resta `SQL_SEZIONE_MACRO`: `sql_sezione_macro(nuove)` aggiunge
+i due rami SOLO per chi le vede (`sezioni_nuove_per(tg_id)`: leve
+`SEZIONE_MANGIARE`, `SEZIONE_OLISTICA`, e `SEZIONI_NUOVE_SOLO_ADMIN` che
+le tiene ai moderatori); per gli altri cene e yoga stanno nel Lavoro, coi
+servizi (anche nel client: `sezDiCat`, `sezioneMacroDi`), cosi' nessun
+annuncio sparisce prima del lancio e la categoria toccata nel Market non
+chiede una vetrina vuota. La
+busta di /api/listings porta `sezioni_nuove`, e il client (`sezioniVisibili`,
+`SEZIONI_NUOVE`) mostra le linguette solo a chi le ha.
+
+I TURNI. Un annuncio di quelle due categorie, venduto come servizio, porta
+la colonna `annunci.turni` (JSON, ripulito SOLO dal server in
+`turni_da_payload`), in tre forme:
+- `{"modo":"date","genere":"cena"|"corso","posti","durata","date":[[g,h]],"annullo"}`:
+  cene e corsi di cucina con le date (max 60, entro 365 giorni, posti 1-200);
+- `{"modo":"settimana","righe":[{g,h,durata,tipo,posti}],"annullo"}`: lezioni
+  che si ripetono ogni settimana (g 0 = lunedi'; max 40 righe; `tipo` da
+  `TURNI_DISCIPLINE`); `turni_prossimi` le srotola per `TURNI_SETTIMANE`;
+- `{"modo":"locale","orari"}`: ristoranti, pizzerie, bar, solo orari a parole.
+Giorni e ore sono di Roma (`_bnb_ts`, `_bnb_oggi`, come il B&B). I posti
+presi si contano da `ordini.turno_il` (gli stati che tengono del B&B, piu'
+'creato' per `TURNI_CREATO_TIENE_S`): `turni_con_posti`. Rotte:
+GET /api/turni?ids=… (le card delle liste, max 60) e GET /api/turni/{id}
+(la scheda). Il trattamento su appuntamento (₿enessere) NON ha turni: e'
+un servizio di sempre con la durata. Gli yoga di Luca stavano in «Lezioni e
+corsi»: spostati una volta all'avvio (timbro `migra:yoga_olistica`).
+
+LE PAGINE. `SEZ_PAGINE.mangiare` e `.olistica` (voci con `parole`, `turno`
+o `tipo`); ₿anchetto disegna «Le prossime cene» in ordine di data
+(`disegnaMangiare`, chip «📅 Quando?» e «👥 Quanti siete?») e sotto
+«Ristoranti e locali»; ₿enessere i sette giorni (`disegnaOlistica`, primo
+giorno con lezioni, «Tutte · Di persona · Online») e sotto «Trattamenti e
+consulenze». Foto e icone Flow in assets/sezioni (`FILE_SEZIONI`), le
+anteprime dei link in assets/og/sezione-mangiare.jpg e -olistica.jpg.
+Nel Vendi «🍽️ Organizza una cena» e «🧘 Insegna una disciplina» mettono
+categoria e servizio; il riquadro `#sellTurni` (`aggiornaTurniForm`,
+`turniPayload`, `turniRiempi`) scrive i turni.
+
+DA FARE (secondo push): la prenotazione di un turno (`turno_il` alla
+cassa, posti ricontati, persone), l'annullo di chi prenota con la regola
+`annullo`, l'annullo di una data da chi organizza (rimborso a tutti), il
+promemoria del giorno prima, Nostr NIP-52. Finche' non c'e', un turno si
+compra come un servizio e la data si conferma in chat.
+
 ## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
 Una CASA e' un annuncio servizio in «Case e soggiorni» (`BNB_CATEGORIA`,
 categoria piatta dal 14 dic 2026; prima «Buoni ed esperienze» ›

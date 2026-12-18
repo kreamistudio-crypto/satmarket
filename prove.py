@@ -47937,7 +47937,7 @@ def prove_sezione_link():
     print("\n[il link delle sezioni]")
     import json as _j
     BASE = "https://barattolo.store"
-    NOMI = ["bnb", "libri", "motori", "lavoro", "gift"]
+    NOMI = ["bnb", "libri", "motori", "lavoro", "gift", "mangiare", "olistica"]
     STORTI = ["market", "pippo", "BNB", "bnb/", "bnb?x=1", "", "gift/../p2p"]
     # --- il server: la parola, e la testa di ogni sezione -----------
     amb = {"re": re, "TELEGRAM_MINIAPP_LINK": "", "URL_PUBBLICO": BASE}
@@ -48024,7 +48024,7 @@ console.log(JSON.stringify(R));
     prova("l'arrivo apre la sezione da tutti e due gli avvii", 2,
           mini.count("    apriConsigliatiDaUrl();\n    apriSezioneDaUrl();\n"))
     prova("...solo coi nomi delle sezioni, e solo a leva accesa", True,
-          "/^\\/sezione\\/(bnb|libri|motori|lavoro|gift)\\/?$/" in mini
+          "/^\\/sezione\\/(bnb|libri|motori|lavoro|gift|mangiare|olistica)\\/?$/" in mini
           and "if (!macroSezioni || !SEZ_PAGINE[SEZIONE_URL[1]]) return;" in mini)
     prova("la pagina ha il tasto per condividerla", True,
           'onclick="condividiSezione()"' in mini
@@ -64834,6 +64834,9 @@ LEVE_NEL_LIBRO = {
     "MERCATINO_CHF_ATTIVO": "I prezzi in franchi svizzeri",
     # le sezioni sopra il Market (13 dic 2026, cantiere sezioni)
     "MACRO_SEZIONI": "Le sezioni sopra il Market",
+    # ₿anchetto e ₿enessere (18 dic 2026, cantiere sezioni-mangiare-olistica)
+    "SEZIONE_MANGIARE": "₿anchetto, la sezione del mangiare",
+    "SEZIONE_OLISTICA": "₿enessere, la sezione olistica",
     # il prestito dei libri (13 dic 2026, cantiere prestolo)
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
     # le prenotazioni per un ordine grosso (13 dic 2026, ordini-gruppo)
@@ -65110,6 +65113,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     SPED_GRATIS_SOGLIE_EUR SPED_GRATIS_SOGLIE_SATS
     SUGGERIMENTI_OGNI_GIORNI SWAP_ATTIVO SWAP_AUTO_FEE_PERCENTO
     MACRO_SEZIONI_SOLO_ADMIN PRENOTAZIONI_BNB_SOLO_ADMIN
+    SEZIONI_NUOVE_SOLO_ADMIN
     PRESTOLO_SOLO_ADMIN
     SWAP_AUTO_SOLO_ADMIN SWAP_FEE_PERCENTO SWAP_MAX_SATS
     SWAP_MAX_SATS_GIORNO SWAP_MAX_SATS_UTENTE_GIORNO SWAP_MIN_SATS
@@ -118920,7 +118924,7 @@ def prove_servizi():
           "|| consegna === 'servizio';" in mini)
     prova("il payload del servizio non porta tariffe ne' taglia", True,
           "return {consegna, servizio_dove, durata_min, "
-          "servizio_limite_ordine};" in mini)
+          "servizio_limite_ordine, ...turniPayload()};" in mini)
     # A leva SPENTA la casella non si disegna: un gesto che porta a un
     # annuncio senza modalita' e' peggio di un gesto che non c'e'
     prova("la casella e' gatata sulla leva", True,
@@ -226291,6 +226295,56 @@ def prove_richieste():
                '"%s"' % _f in srv[srv.index("FILE_SCOPRIRE = ("):][:900]))
 
 
+def prove_turni_caratteristiche():
+    """LE CARATTERISTICHE DI ₿ANCHETTO E ₿ENESSERE (18 dic 2026, Andrea:
+    «fammi le caratteristiche come nel B&B»). Il catalogo del server e
+    quello del client sono gemelli (le chiavi sono il patto); il server
+    tiene solo le chiavi della categoria, in ordine di catalogo, e le
+    tiene anche senza turni (un trattamento); il client le manda con
+    ogni modo e la scheda le mostra coi titoli suoi."""
+    print("\n[le caratteristiche di ₿anchetto e ₿enessere]")
+    import json as _js, time as _tm
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    amb = {"json": _js, "time": _tm}
+    exec(src[src.index("\nTURNI_CATEGORIE = (") + 1:src.index("\ndef turni_letti(")], amb)
+    cd = amb["turni_caratteristiche_da"]
+    prova("solo le chiavi della categoria, in ordine di catalogo, senza doppioni",
+          ["vegano", "vino", "accessibile"],
+          cd(["accessibile", "vino", "tappetino", "vegano", "vino", 3, None], "Cene e ristoranti"))
+    prova("...e niente fuori dalle due categorie o con una lista storta", ([], []),
+          (cd(["wifi"], "Case e soggiorni"), cd("vegano", "Cene e ristoranti")))
+    tp = amb["turni_da_payload"]
+    prova("un trattamento senza turni tiene le caratteristiche",
+          {"carat": ["tappetino", "doccia"]},
+          _js.loads(tp({"carat": ["doccia", "tappetino"]}, "Yoga e olistica", "servizio") or "{}"))
+    prova("...un locale le tiene accanto agli orari",
+          {"modo": "locale", "orari": "Mar–Dom 19–23", "carat": ["bio"]},
+          _js.loads(tp({"modo": "locale", "orari": "Mar–Dom 19–23", "carat": ["bio"]},
+                       "Cene e ristoranti", "servizio") or "{}"))
+    prova("...e niente caratteristiche e niente turni = niente", "",
+          tp({"carat": ["wifi"]}, "Yoga e olistica", "servizio"))
+    prova("...ne' su un annuncio che non e' un servizio", "",
+          tp({"carat": ["bio"]}, "Cene e ristoranti", "spedizione"))
+    # i gemelli: stesse chiavi, stesso ordine, stessi nomi
+    for cat, voci in amb["TURNI_CARATTERISTICHE"].items():
+        i = mini.index(f"  '{cat}': [[", mini.index("const TURNI_CARAT = {"))
+        f = mini.index("]],", i) + 2
+        cli = re.findall(r"\['([a-z0-9_]+)','((?:[^'\\]|\\.)*)'\]", mini[i:f])
+        prova(f"il catalogo del client e' gemello di quello del server ({cat})",
+              list(voci.items()), [(k, t.replace("\\'", "'")) for k, t in cli])
+    prova("ogni caratteristica ha la sua icona a linea (o quella della casa)", [],
+          [k for voci in amb["TURNI_CARATTERISTICHE"].values() for k in voci
+           if f"  {k}: '" not in mini[mini.index("const TURNI_CARAT_ICONE"):mini.index("const turniCaratIcona")]
+           and f"  {k}: '" not in mini[mini.index("const BNB_ICONE = {"):mini.index("const bnbIcona")]])
+    _tp = pezzo_js(mini, "function turniPayload(){", "\n}\n")
+    prova("il client manda le caratteristiche con ogni modo, anche il trattamento", 4,
+          _tp.count("carat}}"))
+    prova("la scheda le mostra coi titoli approvati", (True, True),
+          ("'Cosa trovi a lezione' : 'Cosa trovi a tavola'" in mini,
+           "${turniCaratScheda(l)}${casaDettagliScheda(l)}" in mini))
+
+
 def prove_premio_da_vendi():
     """IL PREMIO DA «VENDI» E L'ESTRAZIONE A N PARTECIPANTI (3 dic 2026;
     Jj via Andrea: «arrivati a 100 parte l'estrazione»; Andrea: «nel
@@ -226310,8 +226364,10 @@ def prove_premio_da_vendi():
           < vv.index('class="photo-drop"'))
     # (14 dic 2026) la sesta, «Affittare», dopo il servizio; (15 dic 2026)
     # la settima, «Prestare un libro», dopo l'affitto
-    prova("...con le sue sette scelte, «Vendere» accesa di serie",
-          ["vendi", "palio", "servizio", "affitta", "presta", "asta", "cerco"],
+    # (18 dic 2026) l'ottava e la nona, «Organizza una cena» e
+    # «Insegna una disciplina», dopo l'affitto: ₿anchetto e ₿enessere
+    prova("...con le sue nove scelte, «Vendere» accesa di serie",
+          ["vendi", "palio", "servizio", "affitta", "cena", "insegna", "presta", "asta", "cerco"],
           re.findall(r'data-cosa="([a-z]+)"', vv))
     prova("...e il piede ha sempre un bottone solo, quello che pubblica", 1,
           vv[vv.index('id="vendiPiede"'):].count("<button"))
@@ -267191,7 +267247,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -269118,7 +269174,7 @@ def prove_sezioni_solo_moderatori():
            "if (editandoId || duplicaDaId || offertaRichiesta) return;" in _vds,
            "impostaCosaVendi('affitta')" in _vds and "PICKER.sellCat.poi();" in _vds,
            "k === 'lavoro' && serviziAccesi() ? 'servizio' : 'vendi'" in _vds,
-           "const CAT_DA_SEZIONE = {libri: 'Libri e media', motori: 'Motori',\n  lavoro: 'Lavoro e servizi', gift: 'Buoni ed esperienze'};" in mini_sw])
+           "const CAT_DA_SEZIONE = {libri: 'Libri e media', motori: 'Motori',\n  lavoro: 'Lavoro e servizi', gift: 'Buoni ed esperienze',\n  mangiare: 'Cene e ristoranti', olistica: 'Yoga e olistica'};" in mini_sw])
     # LA CASELLA ACCESA DICE ANCHE LA SOTTOCATEGORIA (17 dic 2026, Andrea:
     # «quando sono su ebook e clicco sul tasto più, in automatico la
     # sottocategoria deve dire ebook»): banco node con la vendiDaSezione VERA
@@ -273544,6 +273600,7 @@ def main():
               prove_contatta,
               prove_in_palio,
               prove_premio_da_vendi,
+              prove_turni_caratteristiche,
               prove_cerco_canali,
               prove_canali_rich,
               prove_premi_fedelta,

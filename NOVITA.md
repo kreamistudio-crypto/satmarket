@@ -2134,3 +2134,9 @@ frase: La chat dei tuoi ordini ora è la stessa sul telefono e sul computer, con
 dove: La chat di un ordine, di uno scambio on-chain o di «💬 Contatta».
 leva: nessuna
 pubblico: no
+
+## 2026-12-18 · sezioni-mangiare-olistica
+frase: Due sezioni nuove sopra il Market. ₿anchetto: cene in casa, corsi di cucina, ristoranti, pizzerie, bar e pub, con le prossime cene in calendario, il prezzo a persona e i posti liberi. ₿enessere: yoga, qigong, meditazione e trattamenti, con l'orario della settimana giorno per giorno. Chi organizza o insegna le pubblica da «Vendi» in un minuto.
+dove: le linguette «Mangiare» e «Olistica» in home; Vendi → «🍽️ Organizza una cena» o «🧘 Insegna una disciplina».
+leva: SEZIONE_MANGIARE
+pubblico: sì

@@ -187,6 +187,7 @@ si dice connesso ma non risponde: lo richiudo
 Byte
 # (17 dic 2026) i giorni gia' tradotti delle date (T_DATE), che il lettore prende per italiani
 Tue
+Mar
 mié
 # (17 dic 2026) il blocco spagnolo dei testi dello Swap (SWAP_TESTI.es), che il lettore prende per italiano
 Cifras de ahora: se vuelven a comprobar cuando confirmas.
