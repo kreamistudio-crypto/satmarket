@@ -104600,7 +104600,10 @@ def _caption_canale_p2p(lato: str, euro: float, metodo: str, venditore: dict,
     # la Mini App (`_link_casa_telegram`), a leva spenta e' quello di ieri
     testo += f"\n\n<a href=\"{_link_casa_telegram()}\">🫙 Apri lo Scambio P2P su Barattolo</a>"
     testo += f"\n\n{_firma_venditore(venditore)}"
-    testo += "\n\n#p2p #barattolo"
+    # #cerco o #vendo DAVANTI (18 dic 2026, Andrea): le parole del canale
+    # della vetrina — chi compra BTC li cerca, chi li vende li vende
+    testo += ("\n\n" + ("#cerco" if lato == "compro" else "#vendo")
+              + " #p2p #barattolo")
     return _rich_da_testo(testo) if come_rich else testo
 
 
@@ -120323,11 +120326,17 @@ def _slug_categoria(a: dict) -> str:
     return (a.get("categoria") or "").lower().replace(" ", "")
 
 
-def _hashtag_promo(a: dict) -> str:
+def _hashtag_promo(a: dict, vetrina: bool = False) -> str:
     """Gli hashtag in coda al post: la categoria (se c'e') e sempre
-    #barattolo."""
+    #barattolo. IN VETRINA DAVANTI «#vendo» (18 dic 2026, Andrea: «quando
+    pubblichi nelle vetrine inserisci #cerco o #vendo, che e' piu' chiaro
+    e coerente col canale della vetrina gia' esistente»): un annuncio e'
+    sempre un «vendo», il «#cerco» lo porta la richiesta di Cerco
+    (`_caption_canale_cerco`). La nota Nostr e lo sfoglia del bot non sono
+    vetrina e restano come ieri."""
     slug = _slug_categoria(a)
-    return (f"#{slug} " if slug else "") + "#barattolo"
+    return (("#vendo " if vetrina else "") + (f"#{slug} " if slug else "")
+            + "#barattolo")
 
 
 def _nota_promo(a: dict, cambio: float) -> str:
@@ -120737,7 +120746,7 @@ def _caption_canale(a: dict, cambio: float, venduto: bool = False,
         testo += _vetrina_venditore(
             a, primi[:n], ce_altro=len(elenco) > n, come_rich=come_rich)
         testo += f"\n\n{_firma_venditore(a)}"
-        testo += f"\n\n{_hashtag_promo(a)}"
+        testo += f"\n\n{_hashtag_promo(a, vetrina=True)}"
         if venduto:
             testo += "\n\n✅ Venduto"
         return _rich_da_testo(testo) if come_rich else testo
@@ -121282,7 +121291,7 @@ async def promo_lampo(annuncio_id: int, percento: int, scadenza: int):
                  f"\n💰 {_riga_prezzo_lampo(a, percento, cambio)}"
                  f"\n⏳ solo fino {_quando_scade(scadenza)}"
                  f"\n\n{link_telegram('annuncio', a['id'])}"
-                 f"\n\n{_hashtag_promo(a)}")
+                 f"\n\n{_hashtag_promo(a, vetrina=True)}")
         r = await bot_api("sendMessage", {
             "chat_id": canale_id(), "text": testo,
             "parse_mode": "HTML", "disable_web_page_preview": True})
@@ -121350,7 +121359,7 @@ async def _posta_negozio(gruppo: list, giorni: int):
         righe.append(f"…e altri {restanti} nel suo negozio")
     chi = _firma_venditore(gruppo[0]).replace("Annuncio da ", "")
     testo = (f"🫙 <b>{len(gruppo)} nuovi annunci</b>\n\n"
-             + "\n".join(righe) + f"\n\n{chi}\n\n#barattolo")
+             + "\n".join(righe) + f"\n\n{chi}\n\n#vendo #barattolo")
     con = db()
     nome = _salva_figura_negozio(con, gruppo)
     con.close()
