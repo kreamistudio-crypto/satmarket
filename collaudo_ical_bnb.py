@@ -425,6 +425,33 @@ def main():
           corpo_ics.count("@barattolo.store"))
     prova("le notti di fuori NON tornano indietro", False,
           g(10).replace("-", "") in corpo_ics)
+    # (18 dic 2026, caso Luca) i giorni chiusi a mano vanno nel .ics: sono
+    # le prenotazioni dirette, e il suo sito importa il nostro calendario
+    T = SRV.bnb_chiusi_a_tratti
+    prova("giorni chiusi consecutivi: un tratto solo", [(g(70), g(73)), (g(75), g(76))],
+          T([g(72), g(70), g(71), g(75), "storto", g(71)]))
+    vero.execute("UPDATE annunci SET bnb_chiusi=? WHERE id IN (?,?)",
+                 (",".join([g(-3), g(70), g(71), g(72), g(75)]), aid, tre))
+    vero.commit()
+    corpo_ics = SRV.bnb_ical_esporta(link).body.decode()
+    prova("i giorni chiusi a mano escono nel .ics, a tratti", True,
+          f"DTSTART;VALUE=DATE:{g(70).replace('-', '')}\r\n"
+          f"DTEND;VALUE=DATE:{g(73).replace('-', '')}" in corpo_ics
+          and f"DTSTART;VALUE=DATE:{g(75).replace('-', '')}\r\n"
+          f"DTEND;VALUE=DATE:{g(76).replace('-', '')}" in corpo_ics)
+    prova("...col nostro UID: 1 prenotazione + 2 tratti", 3,
+          corpo_ics.count("@barattolo.store"))
+    prova("...non quelli gia' passati", False, g(-3).replace("-", "") in corpo_ics)
+    prova("...e riletti da noi sono il nostro eco: scartati", [], E(corpo_ics))
+    chi(222)
+    link3 = SRV.bnb_ical_stato(tre)["esporta"].rsplit("/", 1)[1]
+    corpo3 = SRV.bnb_ical_esporta(link3).body.decode()
+    prova("tre camere: un giorno chiuso le chiude tutte, 3 eventi per tratto", 6,
+          corpo3.count("UID:bnb-chiuso-"))
+    vero.execute("UPDATE annunci SET bnb_chiusi='' WHERE id IN (?,?)", (aid, tre))
+    vero.commit()
+    prova("riaperti: spariscono dal .ics", 0,
+          SRV.bnb_ical_esporta(link).body.decode().count("UID:bnb-chiuso-"))
 
     # --- 6. le riletture ---------------------------------------------------
     print("\n— 6. le riletture")
