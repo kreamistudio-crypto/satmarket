@@ -23950,6 +23950,29 @@
   «Paga», dove c'e'. Poste resta testo libero (nessun elenco
   pubblico). Leva di emergenza `INPOST_PUNTI_ATTIVO` (accesa di serie;
   `inpost_punti` in /api/me): spenta, il campo libero di prima.
+  LE CURE DELLA REVISIONE (18 dic 2026, prima della promozione):
+  1) L'ULTIMO GUASTO. Ogni domanda passa da `_inpost_domanda`, che a un
+  `InpostGiu` segna `_INPOST_GIU_FINO` per `INPOST_GUASTO_S` (5 min) e a
+  una risposta qualsiasi lo spegne. Un testo SENZA codice non si rifiuta
+  piu' alla cieca: guasto recente = passa; sennò UNA domanda di prova
+  (`per_page=1`), e se InPost non risponde passa com'e'. Prima, la
+  pagina con InPost giu' chiedeva «scrivi il nome del punto» e il
+  server rispondeva 400: si fermavano le vendite al locker.
+  2) LA CORSA. `indica_punto_ritiro` e `obietta_punto` aspettano InPost
+  fra la lettura e la scrittura, quindi la UPDATE porta `AND
+  stato='locked' AND via_punto=1` e a zero righe e' 409 («L'ordine è
+  cambiato mentre lo segnavi»): un «spedito» arrivato intanto vince.
+  3) LE PROPOSTE DI CHI VENDE sulla rete InPost passano dallo stesso
+  giudice (ricomposte, senza doppioni): diventano il punto dell'ordine
+  con un tocco, e una senza codice sarebbe stata un bottone col 400.
+  Nel modulo «Questo punto non va bene» c'e' «🔎 Cerca» (contesto
+  `obi`: il tocco riempie la prima proposta vuota, l'elenco resta).
+  4) Freno `inpost_controlla` (60/ora a persona) su «Paga», «Salva il
+  punto» e proposte; `_INPOST_LETTI` col tetto `INPOST_MEMORIA_MAX`
+  (piena si svuota). 5) La ricerca dice se ce n'erano ALTRI oltre i 20
+  (`altri`, dal `count` di InPost) e la pagina scrive «Sono tanti: ne
+  vedi 20. Scrivi il CAP per trovare il tuo.». 6) Alla cassa un punto
+  InPost salvato SENZA codice non si precompila (`inpostSalvatoBuono`).
   L'EMAIL PER IL CORRIERE (ago 2026, tappa B della busta diretta, e la
   QUARTA volta che lo stesso buco morde): spedendo a un locker il
   venditore può mettere i recapiti del COMPRATORE come destinatario —

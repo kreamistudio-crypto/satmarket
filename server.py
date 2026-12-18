@@ -3537,6 +3537,9 @@ FRENI = {
     # (18 dic 2026) cercare un punto InPost per citta' o CAP: il server
     # chiede all'elenco di InPost, una ricerca per tocco di «Cerca»
     "inpost_cerca": (60, 3600),
+    # ...e ricontrollare il punto scritto a «Paga», a «Salva il punto» e
+    # nelle proposte di chi vende (fino a tre domande a InPost l'una)
+    "inpost_controlla": (60, 3600),
     "anteprima": (60, 3600),    # l'anteprima della foto sul server, per persona
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
@@ -42286,6 +42289,14 @@ MSG_INPOST_GIU = ("Il controllo di InPost non risponde: scrivi il nome del "
 # le parole senza cifre («INPOST», «LOCKER», «ROMA») non passano mai.
 _INPOST_CODICE = re.compile(r"\b([A-Z]{2,}[A-Z0-9]*[0-9][A-Z0-9]*)\b")
 _INPOST_LETTI: dict = {}         # codice -> (scade, punto reso o None)
+INPOST_MEMORIA_MAX = 2000        # il tetto della memoria dei codici
+# L'ULTIMO GUASTO (18 dic 2026, revisione della promozione): fino a
+# quando si da' per scontato che InPost sia giu'. Senza, un testo
+# libero scritto PERCHE' la ricerca era giu' (senza codice, quindi senza
+# domande a InPost) si prendeva il 400 «cercalo nell'elenco» proprio
+# mentre l'elenco non c'era: le vendite al locker si fermavano.
+INPOST_GUASTO_S = 5 * 60
+_INPOST_GIU_FINO = [0.0]
 
 
 class InpostGiu(Exception):
@@ -42314,6 +42325,23 @@ async def _inpost_chiedi(dove: str, params: dict | None = None):
         raise InpostGiu("json")
 
 
+async def _inpost_domanda(dove: str, params: dict | None = None):
+    """`_inpost_chiedi` col segno dell'ultimo guasto: un InpostGiu lo
+    accende per `INPOST_GUASTO_S`, una risposta (anche un 404) lo
+    spegne. Tutte le domande passano di qui."""
+    try:
+        r = await _inpost_chiedi(dove, params)
+    except InpostGiu:
+        _INPOST_GIU_FINO[0] = time.time() + INPOST_GUASTO_S
+        raise
+    _INPOST_GIU_FINO[0] = 0.0
+    return r
+
+
+def inpost_giu_adesso() -> bool:
+    return time.time() < _INPOST_GIU_FINO[0]
+
+
 def inpost_punto_reso(p) -> dict:
     """Un punto dell'elenco nella forma nostra, o {} se non e' un punto
     da proporre (spento, senza codice, senza indirizzo). Il tipo segue
@@ -42335,18 +42363,26 @@ def inpost_punto_reso(p) -> dict:
             "punto": _testo_punto(f"InPost {nome} {codice} - {dove}")}
 
 
-async def inpost_cerca(q: str) -> list:
+async def inpost_cerca(q: str) -> tuple:
     """I punti accesi per citta' o CAP (cinque cifre = CAP), al piu'
-    `INPOST_MAX_RISULTATI`. InpostGiu se l'elenco non risponde."""
+    `INPOST_MAX_RISULTATI`, e se ce n'erano ALTRI (`count` di InPost
+    oltre il tetto: a Milano ce ne sono centinaia, e la pagina lo dice
+    invece di tacere). InpostGiu se l'elenco non risponde."""
     q = " ".join(str(q or "").split())[:60]
     if len(q) < 2:
-        return []
+        return [], False
     params = {"status": "Operating", "per_page": INPOST_MAX_RISULTATI}
     params["post_code" if re.fullmatch(r"\d{5}", q) else "city"] = q
-    dati = await _inpost_chiedi("", params)
-    righe = (dati or {}).get("items") if isinstance(dati, dict) else None
-    resi = [inpost_punto_reso(p) for p in (righe or [])]
-    return [p for p in resi if p][:INPOST_MAX_RISULTATI]
+    dati = await _inpost_domanda("", params)
+    dati = dati if isinstance(dati, dict) else {}
+    righe = dati.get("items") if isinstance(dati.get("items"), list) else []
+    resi = [inpost_punto_reso(p) for p in righe]
+    try:
+        totale = int(dati.get("count") or 0)
+    except (TypeError, ValueError):
+        totale = 0
+    return ([p for p in resi if p][:INPOST_MAX_RISULTATI],
+            totale > INPOST_MAX_RISULTATI)
 
 
 async def inpost_punto_vero(testo: str):
@@ -42362,13 +42398,29 @@ async def inpost_punto_vero(testo: str):
     adesso = time.time()
     for k in [k for k, v in _INPOST_LETTI.items() if v[0] < adesso]:
         _INPOST_LETTI.pop(k, None)
+    if len(_INPOST_LETTI) >= INPOST_MEMORIA_MAX:
+        _INPOST_LETTI.clear()
+    if not candidati:
+        # NIENTE CODICE: prima di dire «cercalo nell'elenco» si guarda
+        # che l'elenco ci sia. Guasto recente = passa senza domande;
+        # sennò UNA domanda di prova (un punto solo), e se InPost non
+        # risponde passa com'e' — la strada di ieri, che la pagina ha
+        # appena proposto con «scrivi il nome del punto».
+        if inpost_giu_adesso():
+            return testo, ""
+        try:
+            await _inpost_domanda("", {"per_page": 1})
+        except InpostGiu as e:
+            print(f"📮 InPost: elenco non letto (prova): {e}", flush=True)
+            return testo, ""
+        raise HTTPException(400, MSG_INPOST_NON_TROVATO)
     giu = False
     for codice in candidati:
         if codice in _INPOST_LETTI:
             reso = _INPOST_LETTI[codice][1]
         else:
             try:
-                reso = inpost_punto_reso(await _inpost_chiedi("/" + codice)) or None
+                reso = inpost_punto_reso(await _inpost_domanda("/" + codice)) or None
             except InpostGiu as e:
                 print(f"📮 InPost: elenco non letto per {codice}: {e}",
                       flush=True)
@@ -64606,6 +64658,7 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             # com'e', la strada di ieri). Si bussa fuori PRIMA di ogni
             # scrittura: qui sopra ci sono solo letture.
             try:
+                _frena("inpost_controlla", user["id"])
                 punto, tipo_vero = await inpost_punto_vero(punto)
             except HTTPException:
                 con.close()
@@ -70134,6 +70187,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             # com'e', la strada di ieri). Si bussa fuori PRIMA di ogni
             # scrittura: qui sopra ci sono solo letture.
             try:
+                _frena("inpost_controlla", user["id"])
                 punto, tipo_vero = await inpost_punto_vero(punto)
             except HTTPException:
                 con.close()
@@ -72417,6 +72471,7 @@ async def indica_punto_ritiro(ordine_id: int, req: Request,
     # #328 sarebbe rientrato. Qui sopra solo letture.
     if (o["rete_punto"] or "") == RETE_INPOST:
         try:
+            _frena("inpost_controlla", user["id"])
             punto, tipo_vero = await inpost_punto_vero(punto)
         except HTTPException:
             con.close()
@@ -72434,10 +72489,20 @@ async def indica_punto_ritiro(ordine_id: int, req: Request,
     # `punto_obiezioni` NON si azzera: e' la memoria che il moderatore
     # legge in disputa — il patto di `busta_correzioni`.
     apriva = bool(o["punto_obiettato_il"])
-    con.execute("UPDATE ordini SET punto_ritiro=?, tipo_punto=?, "
-                "punto_obiezione='', punto_obiezione_nota='', "
-                "punto_proposte='', punto_obiettato_il=0 WHERE id=?",
-                (punto, tipo, ordine_id))
+    # LA CONDIZIONE NELLA WHERE (18 dic 2026, revisione della
+    # promozione): fra la lettura qui sopra e questa riga c'e' la domanda
+    # a InPost, che puo' durare secondi — se intanto chi vende segna
+    # «spedito», il punto non si cambia piu'.
+    cur = con.execute("UPDATE ordini SET punto_ritiro=?, tipo_punto=?, "
+                      "punto_obiezione='', punto_obiezione_nota='', "
+                      "punto_proposte='', punto_obiettato_il=0 "
+                      "WHERE id=? AND stato='locked' AND via_punto=1",
+                      (punto, tipo, ordine_id))
+    if cur.rowcount != 1:
+        con.rollback()
+        con.close()
+        raise HTTPException(409, "L'ordine è cambiato mentre lo segnavi: "
+                                 "riaprilo e riprova")
     con.commit()
     con.close()
     if cambiato or apriva:
@@ -72566,14 +72631,38 @@ async def obietta_punto(ordine_id: int, req: Request,
         raise HTTPException(400, "L'acquirente non ha ancora indicato "
                                  "nessun punto: appena lo scrive potrai "
                                  "segnalargli un problema")
+    # I PUNTI INPOST VERI (18 dic 2026, revisione della promozione): le
+    # proposte di chi vende si toccano e diventano il punto dell'ordine
+    # (`indica_punto_ritiro`), quindi passano dallo STESSO giudice qui,
+    # prima: una proposta senza codice vero sarebbe un bottone che a chi
+    # compra risponde 400. Chi vende le cerca con «🔎 Cerca» nel modulo.
+    if proposte and (o["rete_punto"] or "") == RETE_INPOST:
+        try:
+            _frena("inpost_controlla", user["id"])
+            vere = []
+            for p in proposte:
+                v = (await inpost_punto_vero(p))[0]
+                if v not in vere:
+                    vere.append(v)
+            proposte = vere
+        except HTTPException:
+            con.close()
+            raise
     adesso = int(time.time())
-    con.execute("UPDATE ordini SET punto_obiezione=?, "
-                "punto_obiezione_nota=?, punto_proposte=?, "
-                "punto_obiettato_il=?, "
-                "punto_obiezioni=punto_obiezioni+1, aggiornato=? "
-                "WHERE id=?",
-                (motivo, nota, json.dumps(proposte, ensure_ascii=False)
-                 if proposte else "", adesso, adesso, ordine_id))
+    cur = con.execute("UPDATE ordini SET punto_obiezione=?, "
+                      "punto_obiezione_nota=?, punto_proposte=?, "
+                      "punto_obiettato_il=?, "
+                      "punto_obiezioni=punto_obiezioni+1, aggiornato=? "
+                      # (18 dic 2026) la domanda a InPost qui sopra puo'
+                      # durare: si scrive solo se l'ordine e' ancora fermo
+                      "WHERE id=? AND stato='locked' AND via_punto=1",
+                      (motivo, nota, json.dumps(proposte, ensure_ascii=False)
+                       if proposte else "", adesso, adesso, ordine_id))
+    if cur.rowcount != 1:
+        con.rollback()
+        con.close()
+        raise HTTPException(409, "L'ordine è cambiato mentre lo segnavi: "
+                                 "riaprilo e riprova")
     con.commit()
     con.close()
     etichetta = dict(MOTIVI_PUNTO)[motivo]
@@ -83351,11 +83440,11 @@ async def cerca_punti_inpost(req: Request, x_tg_init_data: str = Header(""),
     d = await leggi_json(req)
     _frena("inpost_cerca", user["id"])
     try:
-        punti = await inpost_cerca(d.get("q"))
+        punti, altri = await inpost_cerca(d.get("q"))
     except InpostGiu as e:
         print(f"📮 InPost: ricerca non riuscita: {e}", flush=True)
         raise HTTPException(503, MSG_INPOST_GIU)
-    return {"punti": punti}
+    return {"punti": punti, "altri": altri}
 
 
 @app.post("/api/me/punti-ritiro")

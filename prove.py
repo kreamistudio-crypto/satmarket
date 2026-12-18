@@ -32172,6 +32172,74 @@ process.stdout.write(JSON.stringify(out));
     prova("...ma solo quelli del SUO ordine", False,
           ha(o["risultatiAltrui"], "ITLPV01859P"))
 
+    # LE CURE DELLA REVISIONE (18 dic 2026): «Sono tanti» quando InPost
+    # ne ha piu' di 20, le proposte di chi vende cercate nell'elenco
+    # (contesto 'obi'), il punto salvato senza codice non precompilato
+    j = mini.index("let inpostPuntiOn = false;")
+    k = mini.index("\nasync function salvaPuntoRitiro(", j)
+    c0 = mini.index("const INPOST_CODICE")
+    c1 = mini.index("\n/* Mette (o toglie)", c0)
+    js2 = ("""
+let DEMO = false, acqDati = null, currentOrder = {id: 7};
+const caselle = {obiezioneProposta0: {value: ''}, obiezioneProposta1: {value: ''},
+                 obiezioneProposta2: {value: ''}};
+const el = id => caselle[id];
+const haptic = () => {};
+const esc = x => String(x);
+""" + mini[j:k] + mini[c0:c1] + r"""
+const out = {};
+const P = [{codice: 'ITLPV01859P', tipo: 'locker', dove: 'Via Ghisoni 3', punto: 'InPost Locker ITLPV01859P - Via Ghisoni 3'},
+           {codice: 'ITPAV17184', tipo: 'banco', dove: 'Via Vigentina 29', punto: 'InPost Punto ITPAV17184 - Via Vigentina 29'}];
+inpostRicerca = {ctx: 'ord', rif: 7, q: 'Milano', msg: '', giu: false, altri: true, punti: P};
+out.tanti = cercaInpostHTML('ord');
+inpostRicerca = {ctx: 'ord', rif: 7, q: 'Pavia', msg: '', giu: false, altri: false, punti: P};
+out.pochi = cercaInpostHTML('ord');
+inpostRicerca = {ctx: 'obi', rif: 7, q: 'Pavia', msg: '', giu: false, altri: false, punti: P};
+out.obiHtml = cercaInpostHTML('obi');
+scegliInpost('obi', 0);
+caselle.obiezioneProposta1.value = 'scritto a mano';
+scegliInpost('obi', 1);
+out.obi = [0, 1, 2].map(i => caselle['obiezioneProposta' + i].value);
+out.obiResta = !!(inpostRicerca.punti || []).length;
+inpostPuntiOn = true;
+out.salvati = [inpostSalvatoBuono({rete: 'InPost', punto: 'Locker di via Roma'}),
+               inpostSalvatoBuono({rete: 'InPost', punto: 'InPost Locker itlpv01859p - Pavia'}),
+               inpostSalvatoBuono({rete: 'Poste Italiane', punto: 'Via Roma 1'}),
+               inpostSalvatoBuono(null)];
+inpostPuntiOn = false;
+out.salvatiSpenta = inpostSalvatoBuono({rete: 'InPost', punto: 'Locker di via Roma'});
+process.stdout.write(JSON.stringify(out));
+""")
+    r = _sp.run([node, "-e", js2], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        prova("le cure InPost girano in node", "", r.stderr[-600:])
+        return
+    o = _json.loads(r.stdout)
+    prova("oltre i 20: la riga «Sono tanti» sopra l'elenco", (True, False),
+          ("Sono tanti: ne vedi 20. Scrivi il CAP per trovare il tuo."
+           in o["tanti"], "Sono tanti" in o["pochi"]))
+    prova("chi vende: i risultati toccano il SUO contesto", True,
+          "scegliInpost('obi', +this.dataset.i)" in o["obiHtml"])
+    prova("...il tocco riempie la prima proposta vuota, e l'elenco resta",
+          (["InPost Locker ITLPV01859P - Via Ghisoni 3", "scritto a mano",
+            "InPost Punto ITPAV17184 - Via Vigentina 29"], True),
+          (o["obi"], o["obiResta"]))
+    prova("il punto InPost salvato senza codice non si precompila "
+          "(con la leva accesa)", [False, True, True, True], o["salvati"])
+    prova("...a leva spenta si', come ieri", True, o["salvatiSpenta"])
+    def fetta_js(testo, firma):
+        i = testo.index(firma)
+        return testo[i:testo.index("\nfunction ", i + len(firma))]
+    obi = fetta_js(mini, "function obiezioneVenditore(o){")
+    prova("il modulo «Questo punto non va bene» ha la ricerca InPost, "
+          "prima delle proposte", True,
+          0 <= obi.find("cercaInpostAcceso(o.retePunto) ? "
+                        "cercaInpostHTML('obi')")
+          < obi.find('id="obiezioneProposta'))
+    prova("...e il punto salvato passa dal filtro in applicaPuntoSalvato",
+          True, "if (!inpostSalvatoBuono(sp)) sp = null;"
+          in fetta_js(mini, "function applicaPuntoSalvato(sp){"))
+
 
 def prove_punti_salvati():
     """I PUNTI DI RITIRO CHE CHI COMPRA SI TIENE (ago 2026).
@@ -53171,7 +53239,8 @@ def prove_obiezione_punto():
               punto_obiezione_nota TEXT DEFAULT '',
               punto_proposte TEXT DEFAULT '',
               punto_obiettato_il INT DEFAULT 0,
-              punto_obiezioni INT DEFAULT 0, aggiornato INT DEFAULT 0);
+              punto_obiezioni INT DEFAULT 0, aggiornato INT DEFAULT 0,
+              rete_punto TEXT DEFAULT '');
             INSERT INTO ordini(id,venditore_id,compratore_id,stato,
               via_punto,punto_ritiro) VALUES
               (1, 222, 111, 'locked', 1, 'Locker InPost Via Roma 1'),
@@ -53196,7 +53265,7 @@ def prove_obiezione_punto():
                    "verifica_utente": lambda *x: {"id": chi},
                    "leggi_json": json_finto, "notifica": notifica_finta,
                    "db": lambda: _SenzaClose(c), "json": _json,
-                   "html": _html,
+                   "html": _html, "RETE_INPOST": "InPost",
                    "time": type("t", (), {"time": staticmethod(lambda: 900)})})
         exec("async " + pezzo("obietta_punto"), a2)
         avvisi_ordine_nudi(a2)
@@ -168292,6 +168361,7 @@ def prove_freni():
            "beb_sito": (10, 3600), "beb_camera": (30, 3600),
            # (18 dic 2026, inpost-punti-veri) cercare un punto InPost
            "inpost_cerca": (60, 3600),
+           "inpost_controlla": (60, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),

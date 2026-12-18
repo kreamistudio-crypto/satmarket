@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '802ad9ac6f';
+const LINGUA_VER = 'e1b1d373fd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ea41f2da5f';
+const LINGUA_VER_ES = '8769a692b6';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -48053,11 +48053,22 @@ function puntoSalvatoPer(rete){
   return (acqDati?.preventivo?.punti_salvati || [])
     .find(p => p.rete === rete) || null;
 }
+/* (18 dic 2026, revisione della promozione) un punto InPost salvato
+   SENZA codice non si precompila piu': a «Paga» il server lo
+   rifiuterebbe («cercalo nell'elenco»), quindi meglio la casella vuota
+   con la ricerca sopra. Stessa forma di `_INPOST_CODICE` del server. */
+const INPOST_CODICE = /\b[A-Z]{2,}[A-Z0-9]*[0-9][A-Z0-9]*\b/;
+function inpostSalvatoBuono(p){
+  return !(p && p.rete === 'InPost'
+           && typeof inpostPuntiOn !== 'undefined' && inpostPuntiOn)
+    || INPOST_CODICE.test(String(p.punto || '').toUpperCase());
+}
 /* Mette (o toglie) un punto salvato. Non tocca `rete`: nello swap l'ha
    appena scelta chi compra, e nella precompilazione ha una regola sua
    — vedi qui sotto. */
 function applicaPuntoSalvato(sp){
   if (!acqDati) return;
+  if (!inpostSalvatoBuono(sp)) sp = null;
   acqDati.punto = sp ? sp.punto : '';
   acqDati.tipoPunto = sp ? sp.tipo : '';
 }
@@ -73055,6 +73066,9 @@ function obiezioneVenditore(o){
         placeholder="Es. quel locker è stato chiuso a maggio"></textarea>
       <div class="hint" style="margin-top:8px">Puoi proporgliene fino a
         ${MAX_PROPOSTE_PUNTO}: li sceglie con un tocco. (facoltativo)</div>
+      ${/* (18 dic 2026) sulla rete InPost le proposte si CERCANO: il
+          server le ricontrolla come il punto di chi compra */''}
+      ${cercaInpostAcceso(o.retePunto) ? cercaInpostHTML('obi') : ''}
       ${proposte.map(i => `<textarea id="obiezioneProposta${i}" style="min-height:38px"
         maxlength="120" placeholder="Punto alternativo ${i+1}"></textarea>`).join('')}
       <button class="btn orange" onclick="inviaObiezione(this)">Segnala il problema</button>
@@ -73126,9 +73140,11 @@ function setMotivoObiezione(id){
      che qualcuno stava componendo */
   const nota = el('obiezioneNota')?.value || '';
   const prop = [0,1,2].map(i => el('obiezioneProposta'+i)?.value || '');
+  const cerca = el('inpostQ_obi')?.value;
   obiezioneForm.motivo = id;
   ridisegnaObiezione();
   if (el('obiezioneNota')) el('obiezioneNota').value = nota;
+  if (cerca != null && el('inpostQ_obi')) el('inpostQ_obi').value = cerca;
   prop.forEach((v, i) => { const c = el('obiezioneProposta'+i); if (c) c.value = v; });
 }
 
@@ -73466,9 +73482,12 @@ function chiudiPuntoACasa(){
    un'altra cassa o un altro ordine non ereditano i risultati.
    InPost giu' (503) o leva spenta (404): la casella libera di ieri. */
 let inpostPuntiOn = false;
-let inpostRicerca = {ctx:'', rif:null, q:'', punti:null, msg:'', giu:false};
+let inpostRicerca = {ctx:'', rif:null, q:'', punti:null, msg:'', giu:false, altri:false};
 const INPOST_NIENTE = 'Nessun punto InPost trovato qui: prova con il CAP o un\'altra città.';
 const INPOST_GIU = 'Il controllo di InPost non risponde: scrivi il nome del punto come lo vedi sulla mappa.';
+/* (18 dic 2026) l'elenco si ferma a 20: a Milano i punti sono
+   centinaia, e il riquadro lo dice invece di tacere */
+const INPOST_TANTI = 'Sono tanti: ne vedi 20. Scrivi il CAP per trovare il tuo.';
 function cercaInpostAcceso(rete){
   return rete === 'InPost' && inpostPuntiOn && !DEMO;
 }
@@ -73478,7 +73497,7 @@ function inpostRif(ctx){
 function inpostStato(ctx){
   const s = inpostRicerca;
   return (s.ctx === ctx && s.rif === inpostRif(ctx) && s.rif != null)
-    ? s : {q:'', punti:null, msg:'', giu:false};
+    ? s : {q:'', punti:null, msg:'', giu:false, altri:false};
 }
 const inpostGiu = ctx => inpostStato(ctx).giu;
 function cercaInpostHTML(ctx){
@@ -73494,6 +73513,7 @@ function cercaInpostHTML(ctx){
           onkeydown="if(event.key==='Enter'){event.preventDefault();cercaInpost('${ctx}')}">
         <button type="button" class="btn mini" style="width:auto;margin:0" onclick="cercaInpost('${ctx}')">🔎 Cerca</button></div>
       ${s.msg ? `<div class="hint" style="margin-top:6px">${esc(s.msg)}</div>` : ''}
+      ${(s.altri && righe) ? `<div class="hint" style="margin-top:6px">${esc(INPOST_TANTI)}</div>` : ''}
       ${righe}</div>`;
 }
 async function cercaInpost(ctx){
@@ -73501,7 +73521,7 @@ async function cercaInpost(ctx){
   const q = (el('inpostQ_' + ctx)?.value || '').trim();
   const rif = inpostRif(ctx);
   if (q.length < 2 || rif == null) return;
-  let punti = null, msg = '', giu = false;
+  let punti = null, msg = '', giu = false, altri = false;
   try {
     const r = await fetch(`${API_BASE}/punti-inpost/cerca`, {method:'POST',
       headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
@@ -73509,13 +73529,14 @@ async function cercaInpost(ctx){
     const d = await r.json().catch(()=>({}));
     if (r.ok) {
       punti = d.punti || [];
+      altri = !!d.altri;
       if (!punti.length) msg = INPOST_NIENTE;
     } else if (r.status === 429) msg = d.detail || '';
     else { msg = INPOST_GIU; giu = true; }
   } catch (e) { msg = INPOST_GIU; giu = true; }
   /* nel frattempo si puo' aver chiuso la cassa o cambiato ordine */
   if (inpostRif(ctx) !== rif) return;
-  inpostRicerca = {ctx, rif, q, punti, msg, giu};
+  inpostRicerca = {ctx, rif, q, punti, msg, giu, altri};
   /* InPost giu' alla cassa: torna la casella libera, quindi si
      ridisegna la cassa intera; altrimenti il solo riquadro */
   if (ctx === 'acq' && giu) { renderAcquisto(); return; }
@@ -73526,7 +73547,16 @@ function scegliInpost(ctx, i){
   const s = inpostStato(ctx), p = (s.punti || [])[i];
   if (!p) return;
   haptic();
-  inpostRicerca = {ctx:'', rif:null, q:'', punti:null, msg:'', giu:false};
+  /* CHI VENDE, nel modulo «Questo punto non va bene»: il tocco riempie
+     la prima proposta vuota (l'ultima se sono piene) e l'elenco RESTA,
+     cosi' se ne possono toccare fino a tre di fila */
+  if (ctx === 'obi') {
+    const caselle = [0,1,2].map(k => el('obiezioneProposta'+k)).filter(Boolean);
+    const c = caselle.find(x => !x.value.trim()) || caselle[caselle.length-1];
+    if (c) c.value = p.punto;
+    return;
+  }
+  inpostRicerca = {ctx:'', rif:null, q:'', punti:null, msg:'', giu:false, altri:false};
   if (ctx === 'acq') {
     if (!acqDati) return;
     acqDati.punto = p.punto;
