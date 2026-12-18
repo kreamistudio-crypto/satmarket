@@ -1193,6 +1193,17 @@ def importa_venditore(npub_venditore: str, venditore_id: int,
     # il buco chiuso dal cantiere cancellazioni. Si vaglia dopo le
     # lapidi: sugli eventi gia' morti l'AI non si paga.
     if vaglio:
+        # IL LUCCHETTO SI POSA PRIMA DEL VAGLIO (18 dic 2026, dopo il
+        # fermo delle 17:45 UTC). Qui sopra si e' gia' scritto (colonne,
+        # venditore, lapidi, spenti), e la transazione aperta tiene il
+        # database chiuso a chiave per tutti. Il vaglio del server chiede
+        # la moderazione AL LOOP e l'aspetta fino a 120 s: col lucchetto
+        # in mano, ogni scrittura del loop restava ferma 15 s sull'import
+        # che a sua volta aspettava il loop. Cio' che e' scritto fin qui
+        # vale da solo (ogni passo si rifa' uguale al giro dopo): si
+        # chiude adesso, e il vaglio lavora a database libero.
+        con.commit()
+
         def e_venduto(e):
             st = tag(e, "status") if e["kind"] == 30402 else None
             return bool(st and st[1] == "sold")

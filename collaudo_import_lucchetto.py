@@ -22,7 +22,10 @@ Le domande:
     (asyncio.to_thread, eccezione presa e stampata), non lascia il
     database chiuso a chiave: subito dopo si scrive;
   · ...e non lascia mezze scritture: il venditore scritto prima
-    dell'errore non resta nel database.
+    dell'errore non resta nel database (errore PRIMA del vaglio);
+  · il vaglio del server (che aspetta la moderazione sul loop fino a
+    120 s) lavora a database libero: l'import ha gia' chiuso le sue
+    scritture.
 
 NESSUNA RETE.
 
@@ -158,16 +161,23 @@ def main():
     print("\n[un errore a meta' import, chiamato come fa il server]")
     pulisci()
 
-    def vaglio_rotto(prodotti):
+    # L'errore nasce DOPO le prime scritture e PRIMA del vaglio (che da
+    # solo chiude cio' che e' scritto): `id_riflesso` gira proprio li'
+    # in mezzo, su ogni evento col suo tag d.
+    vero_riflesso = IMP.id_riflesso
+
+    def riflesso_rotto(d):
         raise RuntimeError("errore a meta' import")
 
     async def giro():
+        IMP.id_riflesso = riflesso_rotto
         try:
-            await asyncio.to_thread(importa, [evento("x", "21000")],
-                                    vaglio_rotto)
+            await asyncio.to_thread(importa, [evento("x", "21000")])
             return "nessun errore"
         except Exception as e:
             print(f"    (stampato come dal server: {e})")
+        finally:
+            IMP.id_riflesso = vero_riflesso
         await asyncio.sleep(0.05)
         return si_scrive()
 
@@ -179,6 +189,24 @@ def main():
     con.close()
     prova("...e niente mezze scritture: il venditore scritto prima "
           "dell'errore non resta", 0, n)
+
+    print("\n[il vaglio lavora a database libero]")
+    # Il vaglio vero chiede la moderazione al loop e l'aspetta fino a
+    # 120 s: se l'import tiene il lucchetto, il loop resta fermo sulle
+    # sue scritture. Qui il vaglio guarda, da un'altra connessione,
+    # se il database si scrive MENTRE lui lavora.
+    pulisci()
+    visto = []
+
+    def vaglio_che_guarda(prodotti):
+        visto.append(si_scrive())
+        return prodotti
+
+    importa([evento("guardato", "21000")], vaglio_che_guarda)
+    prova("durante il vaglio un'altra connessione scrive (prima: il "
+          "lucchetto dell'import la fermava)", [True], visto)
+    prova("...e l'annuncio entra lo stesso", ["Annuncio guardato"],
+          titoli())
 
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
