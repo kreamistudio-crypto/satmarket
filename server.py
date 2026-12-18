@@ -178992,7 +178992,7 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
                 "SELECT da_comune, a_comune, stato FROM brum_salti WHERE "
                 "driver_id=? AND (stato IN ('accettato','garantito',"
                 "'in_mano') OR (stato='perso' AND cauz_pagata_il>0 AND "
-                "cauz_rid=0) OR (stato IN ('rifiutato','scaduto') AND cauz_rid=-3) OR "
+                "cauz_rid=0) OR (cauz_rid=-3) OR "
                 "(citta_fermo_sats>0 AND citta_fermo_rid=0)) "
                 "ORDER BY id", (tg,)).fetchall():
             rotta = f"{b['da_comune']} → {b['a_comune']}"
@@ -184210,7 +184210,8 @@ def _brum_paga_quota(con, s, o, adesso) -> int:
 
 
 def _brum_annulla_salto(con, s, adesso, stato="annullato",
-                        trattieni: bool = False) -> list:
+                        trattieni: bool = False,
+                        arrivato: bool = False) -> list:
     """Un salto che non serve piu': annullato, la cauzione (se pagata)
     torna, e il driver lo sa. MAI un salto che ha o ha avuto il pacco
     (13 dic 2026, dalla revisione): la cauzione di chi ce l'ha in mano e'
@@ -184220,17 +184221,46 @@ def _brum_annulla_salto(con, s, adesso, stato="annullato",
     parole le scrive chi chiama."""
     if s["stato"] in ("in_mano", "consegnato", "perso"):
         return []
+    # IL CODICE MOSTRATO E MAI FIRMATO, PER OGNI STRADA (audit 18 dic
+    # 2026, seconda rilettura della promozione): chi aveva il pacco ha
+    # premuto «Consegno» e mostrato il codice a questo driver, che non ha
+    # firmato. Puo' non essersi presentato o aver preso il pacco senza
+    # firmare: chi dei due dice il vero non si sa. Comunque il salto cada
+    # («No grazie», codice scaduto, giorno del viaggio passato, ordine
+    # annullato o rimborsato, strada ridisegnata) la sua cauzione (vale
+    # quanto la merce) non torna da sola: resta FERMA (cauz_rid -3) e la
+    # decide un moderatore con `/brum`. Unica eccezione, `arrivato`: la
+    # conferma dell'ordine (`_brum_alla_conferma`), il pacco e' arrivato.
+    # Fuori la citta': i suoi soldi hanno la loro strada (`trattieni`)
+    fermo = False
+    if (not arrivato and s["tipo"] == "driver" and s["stato"] == "garantito"
+            and int(s["consegna_chiesta_il"] or 0) > 0
+            and int(s["cauz_pagata_il"] or 0) > 0
+            and int(s["cauz_rid"] or 0) == 0):
+        pc = con.execute("SELECT citta FROM brum_pacchi WHERE id=?",
+                         (s["pacco_id"],)).fetchone()
+        if not (pc and int(_campo(pc, "citta", 0) or 0)):
+            fermo = con.execute(
+                "UPDATE brum_salti SET cauz_rid=-3 WHERE id=? AND "
+                "cauz_rid=0", (s["id"],)).rowcount == 1
     cur = con.execute("UPDATE brum_salti SET stato=?, codice_passaggio='', "
                       "aggiornato=? WHERE id=? AND stato NOT IN "
                       "('in_mano','consegnato','perso')",
                       (stato, adesso, s["id"]))
     if cur.rowcount != 1:
+        if fermo:
+            con.execute("UPDATE brum_salti SET cauz_rid=0 WHERE id=? AND "
+                        "cauz_rid=-3", (s["id"],))
         return []
-    if trattieni and s["tipo"] == "driver":
+    staff = [_brum_avviso_rifiuto_fermo(con, s, scaduto=stato != "rifiutato")
+             ] if fermo else []
+    if trattieni and s["tipo"] == "driver" and not fermo:
         return _brum_citta_trattieni(con, s, adesso)
-    rid = _brum_rendi_cauzione(con, s, adesso)
+    rid = None if fermo else _brum_rendi_cauzione(con, s, adesso)
     if s["tipo"] != "driver" or s["stato"] == "proposto":
         return [("paga", rid)] if rid else []
+    if fermo:
+        return [_brum_avviso_driver_fermo(s)] + staff
     avvisi = [(s["driver_id"],
                f"🚗 <b>₿rum ₿rum: il pacco {html.escape(s['da_comune'])} → "
                f"{html.escape(s['a_comune'])} non passa più da te.</b>"
@@ -184239,6 +184269,19 @@ def _brum_annulla_salto(con, s, adesso, stato="annullato",
     if rid:
         avvisi.append(("paga", rid))
     return avvisi
+
+
+def _brum_avviso_driver_fermo(s) -> tuple:
+    """Al driver il cui passaggio cade con la cauzione FERMA (audit 18
+    dic 2026; testo approvato da Andrea): chi aveva il pacco gli ha
+    mostrato il codice e nessuno ha firmato."""
+    return (s["driver_id"],
+            f"🚗 <b>₿rum ₿rum: il pacco {html.escape(s['da_comune'])} → "
+            f"{html.escape(s['a_comune'])} non passa più da te.</b> Chi lo "
+            f"aveva ti ha mostrato il codice, ma il passaggio non è stato "
+            f"firmato: la cauzione, {_fmt_sats(s['cauzione_sats'])} sats, "
+            f"resta ferma finché un moderatore controlla. Se il pacco non "
+            f"l'hai preso, ti torna.", None)
 
 
 async def _brum_manda(avvisi):
@@ -185053,6 +185096,15 @@ def _brum_incarico(con, s) -> dict:
             _campo(s, "citta_svelato_il", 0), s["consegna_chiesta_il"])
         if vista["svelato"] and pacco["citta_ritiro"]:
             vista["ritiro"] = _decifra_contenuto(pacco["citta_ritiro"])
+    # (audit 18 dic 2026) chi ha il pacco gli ha gia' mostrato il codice:
+    # se lascia adesso la cauzione resta ferma (`_brum_annulla_salto`), e
+    # il foglio «Lasci questo pacco?» lo dice prima
+    vista["ferma_se_lasci"] = bool(
+        not vista["citta"] and s["tipo"] == "driver"
+        and s["stato"] == "garantito"
+        and int(s["consegna_chiesta_il"] or 0) > 0
+        and int(s["cauz_pagata_il"] or 0) > 0
+        and int(s["cauz_rid"] or 0) == 0)
     vista["codice"] = pacco["codice"] if s["stato"] == "in_mano" else ""
     # quel che serve per FIRMARE nel telefono: il numero del proprio
     # salto, l'impronta dell'etichetta e (col pacco in mano) il numero
@@ -185973,19 +186025,9 @@ async def brum_rifiuta(salto_id: int, req: Request = None,
         # potrebbe averlo preso senza firmare. La cauzione (vale quanto la
         # merce) non torna da sola: resta FERMA (cauz_rid -3) finche' un
         # moderatore decide con `/brum` (a chi vende, o di nuovo a lui)
-        fermo = (not (pc and pc["citta"]) and s["tipo"] == "driver"
-                 and s["stato"] == "garantito"
-                 and int(s["consegna_chiesta_il"] or 0) > 0
-                 and int(s["cauz_pagata_il"] or 0) > 0
-                 and int(s["cauz_rid"] or 0) == 0)
-        if fermo:
-            fermo = con.execute(
-                "UPDATE brum_salti SET cauz_rid=-3 WHERE id=? AND "
-                "cauz_rid=0", (s["id"],)).rowcount == 1
+        # (la ferma vive in `_brum_annulla_salto`, per ogni strada)
         avvisi = _brum_annulla_salto(con, s, adesso, "rifiutato",
                                      trattieni=trattieni)
-        if fermo:
-            avvisi.append(_brum_avviso_rifiuto_fermo(con, s))
         # via solo il «non passa più da te» al driver: e' lui che lascia.
         # Restano i soldi e (17 dic 2026) gli avvisi del disturbo fermo
         avvisi = [a for a in avvisi if a[0] != s["driver_id"]]
@@ -186011,11 +186053,12 @@ def _brum_avviso_rifiuto_fermo(con, s, scaduto: bool = False) -> tuple:
     """Ai moderatori (solo italiano, come ogni avviso dello staff): la
     cauzione di chi ha detto «No grazie» dopo «Consegno» e' ferma, e
     come deciderla con `/brum` (audit 18 dic 2026). Con `scaduto` il
-    codice mostrato e' scaduto senza firma (`_brum_mancato`)."""
+    salto e' caduto per un'altra strada (codice scaduto, giorno passato,
+    ordine annullato) senza la firma (`_brum_annulla_salto`)."""
     pf = con.execute("SELECT ordine_id FROM brum_pacchi WHERE id=?",
                      (s["pacco_id"],)).fetchone()
-    fatto = ("non ha usato il codice che chi aveva il pacco gli ha "
-             "mostrato dopo «Consegno», e il codice è scaduto"
+    fatto = ("non ha firmato il passaggio dopo che chi aveva il pacco gli "
+             "ha mostrato il codice («Consegno»), e il suo salto è caduto"
              if scaduto else
              "ha detto «No grazie» dopo che chi aveva il pacco gli ha "
              "mostrato il codice, senza firmare")
@@ -186640,13 +186683,13 @@ async def brum_annulla(ordine_id: int, x_tg_init_data: str = Header(""),
     return {"ok": True}
 
 
-def _brum_annulla_pacco(con, pacco, adesso) -> list:
+def _brum_annulla_pacco(con, pacco, adesso, arrivato: bool = False) -> list:
     # un pacco partito non si annulla mai (13 dic 2026, dalla revisione)
     if pacco["partito_il"]:
         return []
     avvisi = []
     for s in _brum_catena(con, pacco["id"]):
-        avvisi += _brum_annulla_salto(con, s, adesso)
+        avvisi += _brum_annulla_salto(con, s, adesso, arrivato=arrivato)
     con.execute("UPDATE brum_pacchi SET stato='annullato', aggiornato=? "
                 "WHERE id=?", (adesso, pacco["id"]))
     return avvisi
@@ -186798,12 +186841,16 @@ def _brum_giorni_passati(con, adesso) -> list:
         pos = next((i for i, x in enumerate(catena) if x["id"] == s["id"]),
                    -1)
         tiene = catena[pos - 1] if pos > 0 else None
-        soldi = [a for a in _brum_annulla_salto(con, s, adesso, "scaduto")
-                 if a[0] == "paga"]
-        avvisi += soldi
+        via = _brum_annulla_salto(con, s, adesso, "scaduto")
+        soldi = [a for a in via if a[0] == "paga"]
+        ferma = [a for a in via if a[0] == "admin"]
+        avvisi += soldi + ferma
         cauzione = (f" La cauzione, {_fmt_sats(s['cauzione_sats'])} sats, "
                     f"torna nel tuo wallet." if soldi else "")
-        if pacco["partito_il"]:
+        if ferma:
+            # la cauzione ferma: l'avviso che lo dice (audit 18 dic 2026)
+            avvisi.append(_brum_avviso_driver_fermo(s))
+        elif pacco["partito_il"]:
             # il pacco e' in giro: il testo del viaggio («non è partito»)
             # sarebbe falso, vale quello di sempre
             avvisi.append((s["driver_id"],
@@ -186912,15 +186959,8 @@ def _brum_mancato(con, pacco, s, adesso):
     # sola ma resta FERMA (cauz_rid -3) come dopo un «No grazie», e la
     # decide un moderatore con `/brum`. Torna da sola se l'ordine si
     # conferma (`_brum_alla_conferma`: il pacco e' arrivato)
-    fermo = (not int(_campo(pacco, "citta", 0) or 0)
-             and int(dopo["cauz_pagata_il"] or 0) > 0
-             and int(dopo["cauz_rid"] or 0) == 0)
-    if fermo:
-        fermo = con.execute("UPDATE brum_salti SET cauz_rid=-3 WHERE id=? "
-                            "AND cauz_rid=0", (dopo["id"],)).rowcount == 1
+    # (la ferma vive in `_brum_annulla_salto`, per ogni strada)
     avvisi = [a for a in _brum_annulla_salto(con, dopo, adesso, "scaduto")]
-    if fermo:
-        avvisi.append(_brum_avviso_rifiuto_fermo(con, dopo, scaduto=True))
     pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                         (pacco["id"],)).fetchone()
     avvisi += _brum_pianifica(con, pacco, dopo["n"])
@@ -187002,11 +187042,28 @@ def _brum_alla_conferma(con, o, adesso) -> list:
                             (o["id"],)).fetchone()
     except sqlite3.Error:
         return []           # un database senza ₿rum (i banchi di prove.py)
-    if not pacco:
-        return []
-    if not pacco["partito_il"]:
-        return _brum_annulla_pacco(con, pacco, adesso)
+    # LE CAUZIONI FERME DOPO «CONSEGNO» (audit 18 dic 2026): l'ordine va
+    # a chi vende, quindi il pacco e' arrivato e chi non ha firmato non
+    # l'ha tenuto. Tornano a lui, una volta sola (-3 → 0 e l'uscita unica
+    # di sempre, CAS). PRIMA delle due uscite qui sotto: il pacco arrivato
+    # col ritiro firmato e' gia' 'ritirato' (seconda rilettura della
+    # promozione: prima restavano ferme proprio nel caso normale)
     avvisi = []
+    for s in con.execute("SELECT s.* FROM brum_salti s JOIN brum_pacchi p "
+                         "ON p.id=s.pacco_id WHERE p.ordine_id=? AND "
+                         "s.cauz_rid=-3", (o["id"],)).fetchall():
+        if con.execute("UPDATE brum_salti SET cauz_rid=0 WHERE id=? AND "
+                       "cauz_rid=-3", (s["id"],)).rowcount != 1:
+            continue
+        rid = _brum_rendi_cauzione(con, con.execute(
+            "SELECT * FROM brum_salti WHERE id=?", (s["id"],)).fetchone(),
+            adesso)
+        if rid:
+            avvisi.append(("paga", rid))
+    if not pacco:
+        return avvisi
+    if not pacco["partito_il"]:
+        return avvisi + _brum_annulla_pacco(con, pacco, adesso, arrivato=True)
     for s in _brum_catena(con, pacco["id"]) + [
             x for x in con.execute("SELECT * FROM brum_salti WHERE "
                                    "pacco_id=? AND stato='perso'",
@@ -187018,21 +187075,7 @@ def _brum_alla_conferma(con, o, adesso) -> list:
             if rid:
                 avvisi.append(("paga", rid))
         else:
-            avvisi += _brum_annulla_salto(con, s, adesso)
-    # LE CAUZIONI FERME DOPO «CONSEGNO» (revisione della promozione, 18
-    # dic 2026): il pacco e' arrivato, quindi chi ha detto «No grazie» o
-    # ha lasciato scadere il codice non l'ha tenuto. Tornano a lui, una
-    # volta sola: -3 → 0 e l'uscita unica di sempre (CAS)
-    for s in con.execute("SELECT * FROM brum_salti WHERE pacco_id=? AND "
-                         "cauz_rid=-3", (pacco["id"],)).fetchall():
-        if con.execute("UPDATE brum_salti SET cauz_rid=0 WHERE id=? AND "
-                       "cauz_rid=-3", (s["id"],)).rowcount != 1:
-            continue
-        rid = _brum_rendi_cauzione(con, con.execute(
-            "SELECT * FROM brum_salti WHERE id=?", (s["id"],)).fetchone(),
-            adesso)
-        if rid:
-            avvisi.append(("paga", rid))
+            avvisi += _brum_annulla_salto(con, s, adesso, arrivato=True)
     con.execute("UPDATE brum_pacchi SET stato='ritirato', ritirato_il=?, "
                 "sfida='', aggiornato=? WHERE id=?",
                 (adesso, adesso, pacco["id"]))
@@ -187073,7 +187116,7 @@ async def comando_brum(mittente: dict, testo: str):
                          "p.id=s.pacco_id LEFT JOIN ordini o ON "
                          "o.id=p.ordine_id WHERE (s.stato='perso' AND "
                          "s.cauz_pagata_il>0 AND s.cauz_rid=0) OR "
-                         "(s.stato IN ('rifiutato','scaduto') AND s.cauz_rid=-3) "
+                         "(s.cauz_rid=-3) "
                          "ORDER BY s.id"
                      ).fetchall()]
             # (17 dic 2026) e i disturbi fermi delle corse in citta'
@@ -187113,7 +187156,7 @@ async def comando_brum(mittente: dict, testo: str):
                 "parse_mode": "HTML"})
         s = con.execute("SELECT * FROM brum_salti WHERE id=? AND "
                         "((stato='perso' AND cauz_pagata_il>0 AND cauz_rid=0)"
-                        " OR (stato IN ('rifiutato','scaduto') AND cauz_rid=-3))",
+                        " OR (cauz_rid=-3))",
                         (sid,)).fetchone()
         if not s:
             return await bot_api("sendMessage", {"chat_id": chat,

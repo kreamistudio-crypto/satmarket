@@ -1179,7 +1179,7 @@ def quattro():
     prova("chi non viene: il suo salto cade, la sua cauzione resta ferma (-3)",
           ("scaduto", -3), (b["stato"], b["cauz_rid"]))
     prova("...e i moderatori sanno come deciderla", True,
-          any("non ha usato il codice" in t and f"/brum {s2} venditore" in t
+          any("non ha firmato il passaggio" in t and f"/brum {s2} venditore" in t
               for t in ADMIN))
     prova("...chi ha il pacco lo tiene, con le ore in piu'",
           ("in_mano", True, True, "in_viaggio"),
@@ -3079,6 +3079,73 @@ def audit_18_dic():
           (riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"] > 0,
            riga("SELECT tg_id FROM rimborsi_asta WHERE id=(SELECT cauz_rid "
                 "FROM brum_salti WHERE id=?)", s2)["tg_id"],
+           sum(1 for a in av2 if a[0] == "paga")))
+    # (seconda rilettura della promozione) LA FERMA IN UN POSTO SOLO: un
+    # ordine annullato o rimborsato prima della partenza, col codice gia'
+    # mostrato da chi vende, non rende la cauzione da sola
+    oid, p, s1, s2 = _due_salti("BRUM-AUD6-0222", consegna_fa_min=2)
+    con = SRV.db()
+    con.execute("UPDATE brum_pacchi SET partito_il=0, stato='partenza' "
+                "WHERE id=?", (p,))
+    con.execute("UPDATE brum_salti SET stato='annullato' WHERE id=?", (s1,))
+    con.commit()
+    pc = con.execute("SELECT * FROM brum_pacchi WHERE id=?", (p,)).fetchone()
+    av = SRV._brum_annulla_pacco(con, pc, int(time.time()))
+    con.commit()
+    con.close()
+    prova("ordine annullato col codice gia' mostrato: cauzione ferma, "
+          "nessun pagamento, i moderatori avvisati", ("annullato", -3, 0, True),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", s2)["stato"],
+           riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"],
+           sum(1 for a in av if a[0] == "paga"),
+           any(a[0] == "admin" and f"/brum {s2} venditore" in a[1] for a in av)))
+    prova("...e il driver lo sa, coi sats fermi (testo approvato)", True,
+          any(a[0] == 302 and "resta ferma finché un moderatore controlla"
+              in a[1] and "100.000 sats" in a[1] for a in av))
+    # il foglio «Lasci questo pacco?» sa prima se la cauzione si fermera'
+    oid, p, s1, s2 = _due_salti("BRUM-AUD9-0222", consegna_fa_min=2)
+    oid_b, p_b, s1_b, s2_b = _due_salti("BRUM-AUDA-0222")
+    con = SRV.db()
+    viste = [SRV._brum_incarico(con, con.execute(
+        "SELECT * FROM brum_salti WHERE id=?", (x,)).fetchone())
+        .get("ferma_se_lasci") for x in (s2, s2_b)]
+    con.close()
+    prova("la pagina sa se lasciando la cauzione si ferma: dopo «Consegno» "
+          "si', prima no", [True, False], viste)
+    # ...la conferma dell'ordine (il pacco e' arrivato) non la ferma
+    oid, p, s1, s2 = _due_salti("BRUM-AUD7-0222", consegna_fa_min=2)
+    con = SRV.db()
+    con.execute("UPDATE brum_pacchi SET partito_il=0, stato='partenza' "
+                "WHERE id=?", (p,))
+    con.execute("UPDATE brum_salti SET stato='annullato' WHERE id=?", (s1,))
+    con.commit()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    av = SRV._brum_alla_conferma(con, o, int(time.time()))
+    con.commit()
+    con.close()
+    prova("la conferma dell'ordine: la cauzione torna subito, niente ferma",
+          (True, 1), (riga("SELECT cauz_rid FROM brum_salti WHERE id=?",
+                           s2)["cauz_rid"] > 0,
+                      sum(1 for a in av if a[0] == "paga")))
+    # ...e la ferma torna da sola anche quando il pacco e' gia' 'ritirato'
+    # (il caso normale: chi compra ha firmato il ritiro, poi conferma)
+    oid, p, s1, s2 = _due_salti("BRUM-AUD8-0222", consegna_fa_min=2)
+    come(302)
+    esegui(SRV.brum_rifiuta, s2)
+    con = SRV.db()
+    con.execute("UPDATE brum_pacchi SET stato='ritirato' WHERE id=?", (p,))
+    con.commit()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    av = SRV._brum_alla_conferma(con, o, int(time.time()))
+    av2 = SRV._brum_alla_conferma(con, o, int(time.time()))
+    con.commit()
+    con.close()
+    prova("pacco gia' ritirato, ordine confermato: la cauzione ferma torna "
+          "al driver, una volta sola", (True, 302, 1, 0),
+          (riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"] > 0,
+           riga("SELECT tg_id FROM rimborsi_asta WHERE id=(SELECT cauz_rid "
+                "FROM brum_salti WHERE id=?)", s2)["tg_id"],
+           sum(1 for a in av if a[0] == "paga"),
            sum(1 for a in av2 if a[0] == "paga")))
     # senza «Consegno» il «No grazie» resta com'era: la cauzione torna
     oid, p, s1, s2 = _due_salti("BRUM-AUD2-0222")
