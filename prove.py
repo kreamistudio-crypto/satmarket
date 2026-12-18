@@ -424,6 +424,145 @@ def prove_filtro_italiano():
 
 
 # ====================================================================
+def prove_import_spagna():
+    """GLI ANNUNCI SPAGNOLI NELL'IMPORT APERTO (18 dic 2026, cantiere
+    import-spagna). I casi sono quelli VERI letti sui relay quel giorno:
+    Mercasats (zona a comarca, testo spagnolo o catalano, euro o sats),
+    l'Argentina in pesos (spagnolo, ma non Spagna), un italiano, un
+    tedesco. E le COPIE delle piattaforme: Mercasats firma con la sua
+    chiave un evento che dichiara un altro venditore (tag p «seller»)."""
+    print("\n[import dalla Spagna]")
+    import csv
+    import re
+    import unicodedata
+
+    amb = {"re": re, "unicodedata": unicodedata, "csv": csv, "os": os,
+           "COMUNI": {}, "COMUNI_LISTA": [],
+           "COMUNI_PAROLA": {"paese", "vita", "sale", "calcio", "none",
+                             "parete", "ora", "bella", "dolce"},
+           "PREPOSIZIONI_COMUNI": {
+               "di", "del", "della", "dell", "delle", "dei", "degli",
+               "nel", "nell", "nella", "nello", "sul", "sull", "sulla",
+               "sullo", "in", "al", "all", "allo", "alla", "agli",
+               "alle", "la", "lo", "l", "de", "d"},
+           "IMPORT_NOSTR_SPAGNA": True}
+    for f in ("normalizza", "carica_comuni", "_chiave_comune",
+              "coordinate_da_zona", "annuncio_italiano"):
+        exec(pezzo(f), amb)
+    i = _SORGENTE.index("PAROLE_FUNZIONE_IT = {")
+    exec(_SORGENTE[i:_SORGENTE.index("}", i) + 1], amb)
+    # le liste della Spagna e i tre giudici, come stanno nel sorgente
+    i = _SORGENTE.index("\nLUOGHI_SPAGNA = frozenset(") + 1
+    exec(_SORGENTE[i:_SORGENTE.index("\n\n\ndef annuncio_spagnolo(", i)], amb)
+    for f in ("annuncio_spagnolo", "paese_evento_nostr",
+              "copia_di_piattaforma"):
+        exec(pezzo(f), amb)
+    amb["carica_comuni"]()
+    paese = amb["paese_evento_nostr"]
+    copia = amb["copia_di_piattaforma"]
+
+    def ev(titolo="", contenuto="", zona="", prezzo=("10", "EUR"),
+           t=(), autore="a" * 64, venditore=""):
+        tags = [["title", titolo], ["price", *prezzo]]
+        if zona:
+            tags.append(["location", zona])
+        tags += [["t", x] for x in t]
+        if venditore:
+            tags.append(["p", venditore, "", "seller"])
+        return {"tags": tags, "content": contenuto, "kind": 30402,
+                "pubkey": autore}
+
+    # 1) LA ZONA SPAGNOLA, anche le comarche di Mercasats
+    prova("Mercasats, zona «valles»: Spagna", "ES",
+          paese(ev("Nintendo Switch OLED + Mario Kart 8 Deluxe",
+                   "Consola Nintendo Switch OLED en colores azul y rojo.",
+                   zona="valles", t=("mercasats", "gaming"))))
+    prova("«Xixona, Alicante, España»: Spagna", "ES",
+          paese(ev("Se busca: PC", "donación o trueque",
+                   zona="Xixona, Alicante, España")))
+    prova("«Gran Canaria» (due parole): Spagna", "ES",
+          paese(ev("Piso", zona="Las Palmas de Gran Canaria")))
+    # 2) LA LINGUA CON L'EURO, senza zona
+    prova("spagnolo in euro senza zona: Spagna", "ES",
+          paese(ev("Dell OptiPlex 9020",
+                   "Mini PC de Dell, muy compacto, silencioso y de bajo "
+                   "consumo, en perfecto estado y con envio incluido")))
+    # 3) LA LINGUA DA MERCASATS, anche in sats e in catalano
+    prova("catalano in sats da Mercasats: Spagna", "ES",
+          paese(ev("Rellotge BUW", "Bon estat, amb caixa. Molt bonic i "
+                   "nou, preu fins a dissabte", prezzo=("15000", "SAT"),
+                   t=("mercasats",))))
+    # ...e i NO
+    prova("Argentina in pesos: NON entra", "",
+          paese(ev("Mochila Matera Discovery",
+                   "Mochila con bolsillos y el cierre, muy comoda para "
+                   "el dia y tambien para viajar",
+                   zona="Argentina", prezzo=("35600", "ARS"))))
+    prova("spagnolo in sats senza indizi: NON entra", "",
+          paese(ev("Arreglo de HTML", "Arreglo de la web y el estilo "
+                   "para tu negocio, precio cerrado y muy rapido",
+                   prezzo=("21000", "SAT"))))
+    prova("Santo Domingo in sats: NON entra", "",
+          paese(ev("Bicicleta Mongoose", "Bicicleta fat bike",
+                   zona="Santo Domingo, Rep. Dominicana",
+                   prezzo=("450000", "SATS"))))
+    prova("tedesco in euro: NON entra", "",
+          paese(ev("Umbauset für Fritz!Box", "Umbauset für die Fritz!Box "
+                   "mit 3 Antennen", zona="Deutschland")))
+    # L'ITALIANO RESTA ITALIANO, anche con parole in comune
+    prova("italiano in euro: Italia, non Spagna", "IT",
+          paese(ev("Bici da corsa", "Vendo la bici che non uso piu, con "
+                   "freni nuovi e spedizione inclusa", zona="Brescia")))
+    # LA LEVA SPENTA: la Spagna non entra piu', l'Italia si'
+    amb["IMPORT_NOSTR_SPAGNA"] = False
+    prova("leva spenta: la Spagna resta fuori", "",
+          paese(ev("Switch", "Consola en perfecto estado y con caja",
+                   zona="valles", t=("mercasats",))))
+    prova("leva spenta: l'Italia entra come sempre", "IT",
+          paese(ev("Bici", zona="Brescia")))
+    amb["IMPORT_NOSTR_SPAGNA"] = True
+    # LE COPIE DELLE PIATTAFORME
+    prova("copia di Mercasats (p seller di un altro): copia", True,
+          copia(ev("Raspberry Pi 500+", autore="0" * 64,
+                   venditore="9a" * 32)))
+    prova("l'originale firmato dal venditore: non e' una copia", False,
+          copia(ev("Raspberry Pi 500+", autore="9a" * 32)))
+    prova("p seller uguale all'autore: non e' una copia", False,
+          copia(ev("x", autore="9a" * 32, venditore="9A" * 32)))
+    prova("un p qualunque (non seller): non e' una copia", False,
+          copia({"pubkey": "a" * 64, "tags": [["p", "b" * 64]]}))
+    # IL PAESE NELLA RIGA (importa_nostr.paese_di_casa)
+    src_imp = open(os.path.join(QUI, "importa_nostr.py"),
+                   encoding="utf-8").read()
+    i = src_imp.index("def paese_di_casa(")
+    exec(src_imp[i:src_imp.index("\n\n\n", i)], amb)
+    prova("paese di casa: ES, Italia vuota, senza marchio vuota",
+          ["ES", "", ""],
+          [amb["paese_di_casa"]({"_paese": "ES"}),
+           amb["paese_di_casa"]({"_paese": "IT"}),
+           amb["paese_di_casa"]({})])
+    # SENTINELLE: il vaglio e la scoperta passano dai giudici nuovi, e
+    # l'import scrive il paese nella riga nuova
+    prova("il vaglio scarta le copie e posa il paese", True,
+          "copia_di_piattaforma(e)" in pezzo("_vaglio_nostr")
+          and 'e["_paese"] = paese' in pezzo("_vaglio_nostr"))
+    prova("...e la chiave che ha copie non importa niente", True,
+          "nessun suo annuncio entra\")\n            return []"
+          in pezzo("_vaglio_nostr"))
+    prova("la scoperta scarta le copie e chiede il paese", True,
+          "copia_di_piattaforma(e)" in pezzo("scopri_venditori_nostr")
+          and "paese_evento_nostr(e)" in pezzo("scopri_venditori_nostr"))
+    prova("...e la piattaforma non diventa candidata", True,
+          "candidati.pop(pubkey, None)" in pezzo("scopri_venditori_nostr"))
+    prova("il benvenuto di uno spagnolo va in spagnolo", True,
+          'traduci_messaggio_en(benvenuto, "es")'
+          in pezzo("_accogli_venditore_nostr"))
+    prova("l'import scrive paese_domestico nella riga nuova", True,
+          "modificato,stato,paese_domestico)" in src_imp
+          and "paese_di_casa(e)))" in src_imp)
+
+
+# ====================================================================
 def prove_autocomplete_comuni():
     """La tendina dei comuni deve saper cercare il formato che
     PROPONE (ago 2026, caso dal campo su «Gubbio»): cercava sul solo
@@ -43039,9 +43178,12 @@ def prove_relay_leva():
     amb, _ = deriva(SERVER)
     prova("senza config il server ha i sei di serie, in ordine",
           SERIE, amb["RELAYS_VERIFICA"])
+    # EMENDATA (18 dic 2026, cantiere import-spagna): fra gli extra di
+    # serie c'e' anche il relay di Mercasats, il mercatino spagnolo
     amb, _ = deriva(IMPORT)
-    prova("senza config l'import ha i sei di serie piu' il venditore",
-          SERIE + [VENDITORE], amb["RELAYS"])
+    prova("senza config l'import ha i sei di serie piu' il venditore "
+          "e Mercasats",
+          SERIE + [VENDITORE, "wss://relay.kilombino.com"], amb["RELAYS"])
 
     # --- 2) LA LEVA COMANDA --------------------------------------
     amb, _ = deriva(SERVER, RELAY_NOSTR=["wss://relay.barattolo.store"])
@@ -43117,8 +43259,9 @@ def prove_relay_leva():
           (_SORGENTE.count("wss://relay.primal.net"),
            'AVVISO_DM_NOSTR_RELAY = ["wss://nos.lol", '
            '"wss://relay.primal.net"]' in _SORGENTE))
-    prova("in importa_nostr.py sono la lista piu' il venditore", 7,
-          _IMP.count("wss://"))
+    # EMENDATA (18 dic 2026, cantiere import-spagna): piu' Mercasats
+    prova("in importa_nostr.py sono la lista piu' il venditore e "
+          "Mercasats", 8, _IMP.count("wss://"))
 
     # --- 7) IL NOME NON SI RINOMINA ------------------------------
     # `RELAYS_VERIFICA` e' letto in una dozzina di punti e importato
@@ -64835,7 +64978,8 @@ LEVE_DAL_PANNELLO = frozenset("""
     ESTRAZIONI_BIGLIETTO_A_PAGAMENTO ETICHETTA_OBBLIGATORIA
     FEEDBACK_MODIFICA_GIORNI FEE_DINAMICA_TOTALE_PERCENTO FERIE_MAX_GIORNI
     FERIE_PREAVVISO_ORE FERIE_AVVISO_GIORNI FERIE_ORE_PAGARE FERIE_DA_PARTE_MAX GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
-    IMPORT_NOSTR_APERTO INVITO_CORRIERI_MAX LAMPO_MAX_PERCENTO
+    IMPORT_NOSTR_APERTO IMPORT_NOSTR_SPAGNA INVITO_CORRIERI_MAX
+    LAMPO_MAX_PERCENTO
     LAMPO_MIN_PERCENTO LAMPO_SCONTI LIQUIDITA_MARGINE_MIN_SATS
     LIQUIDITA_MARGINE_PERCENTO MANCIA_MAX_SATS MAX_ACCOUNT_BROWSER
     MAX_CONNETTORI_VENDITORE MAX_LAMPO_SETTIMANA MAX_LINK_NEGOZIO
@@ -266473,7 +266617,7 @@ CATEGORIE = {
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
-    filtro_italiano testo_evento tag_commercio tag_client
+    filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
     ricategorizza collaudo_ricategorizza categorie_una_volta asta proxy_asta annullo
@@ -272294,7 +272438,7 @@ def main():
     print("=" * 58)
     print("  LE PROVE DI BARATTOLO")
     print("=" * 58)
-    tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_indirizzo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
+    tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_indirizzo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_import_spagna, prove_autocomplete_comuni,
               prove_scambi_p2p_vecchi, prove_scambi_ovunque, prove_chiavi_parcheggiate, prove_disputa_per_sbaglio, prove_tor_chiavi_scambio, prove_chi_e_l_altro, prove_voto_dopo_concluso, prove_giro_nuovo_stesso_id, prove_ritocchi_flusso_p2p, prove_volto_card_ascolto, prove_volto_unico, prove_schermo_segue_mostro, prove_annulla_riallinea, prove_annullo_chiave_maker, prove_annullati_ritocchi, prove_orari_passi, prove_passi_dati_disputa, prove_card_annullati, prove_annullo_in_disputa, prove_dispute_p2p_moderatori, prove_moderazione_p2p, prove_chiave_moderatore_portatile, prove_chiave_moderatore_dal_conto, prove_tocco_scheda_p2p,
               prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_mai_rimetterci, prove_influencer_pannello, prove_fuori_da_subito,
               prove_tag_commercio, prove_tag_client,

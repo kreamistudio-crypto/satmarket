@@ -16903,6 +16903,7 @@
   "Barattolo è un mercatino italiano dove si compra e si vende solo in satoshi, con acquisto protetto: i sats restano in un deposito di garanzia finché il compratore non conferma di aver ricevuto.": "Barattolo is an Italian market where you buy and sell only in satoshi, with protected purchases: the sats stay in an escrow deposit until the buyer confirms they received it.",
   "Facciamo da vetrina a quello che pubblichi su Nostr.": "We act as a showcase for what you publish on Nostr.",
   "Entra su Barattolo con Nostr e aggiungi le informazioni che fanno vendere:": "Log in to Barattolo with Nostr and add the information that makes things sell:",
+  "⚡ offerte lampo a tempo": "⚡ flash deals with a timer",
   "📦 spedizione, col costo che decidi tu": "📦 shipping, at the cost you decide",
   "💾 buoni e codici consegnati online": "💾 vouchers and codes delivered online",
   "✨ condizioni, quantità e categoria giusta": "✨ condition, quantity and the right category",

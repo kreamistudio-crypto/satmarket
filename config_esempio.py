@@ -2405,6 +2405,7 @@ RELAY_NOSTR = [
 # doppione fra le due liste si toglie da solo.
 RELAY_NOSTR_IMPORT = [
     "wss://21milionidinostr.duckdns.org",   # il relay di un nostro venditore
+    "wss://relay.kilombino.com",            # Mercasats, il mercatino spagnolo
 ]
 
 # --- Il relay di Barattolo (chi ci puo' scrivere) --------------------
@@ -2562,6 +2563,15 @@ LABS_INDIRIZZO_MAX_SATS = 2_000_000
 # (l'import dell'unico venditore di ieri si lancia comunque a mano con
 # `python importa_nostr.py`, che usa NPUB_VENDITORE / VENDITORE_ID).
 IMPORT_NOSTR_APERTO = False
+
+# Con l'import aperto, entrano anche gli annunci SPAGNOLI (18 dic 2026):
+# zona spagnola, oppure testo in spagnolo o catalano con prezzo in euro o
+# da Mercasats. Nascono col paese di casa Spagna (vetrina «Solo Spagna»)
+# e il venditore nuovo riceve il benvenuto in spagnolo. Le copie che una
+# piattaforma pubblica per conto di un altro venditore non entrano mai.
+# Da sola non fa niente: lavora solo dentro IMPORT_NOSTR_APERTO.
+# False = l'import torna solo italiano.
+IMPORT_NOSTR_SPAGNA = True
 
 # --- Il trasloco degli annunci su Nostr -------------------------------
 # Un annuncio pubblicato da chi NON aveva ancora una chiave Nostr sua

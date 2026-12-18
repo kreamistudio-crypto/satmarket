@@ -1852,3 +1852,22 @@ leve» → «🎁 Gift card Bitpost» → «🔑»: incolla chiave e segreto (ma
 chat). Poi, col tuo via, accendi «Gift card Shoppy Code via Bitpost»
 lasciando acceso «Solo gli admin», e la prima prova vera con Alan, una
 carta piccola.
+
+## 50. Gli annunci della Spagna da Nostr: due righe da guardare dopo la promozione (18 dic 2026, cantiere import-spagna; Andrea: «si» all'import di tutta la Spagna)
+Il codice nuovo fa entrare nell'import aperto anche gli annunci spagnoli
+(quasi tutti da Mercasats) e legge il loro relay, `wss://relay.kilombino.com`.
+Due cose stanno solo nel config del VPS, e vanno GUARDATE (sola lettura):
+```
+grep -n "^IMPORT_NOSTR_APERTO\|^IMPORT_NOSTR_SPAGNA\|^RELAY_NOSTR_IMPORT" /srv/barattolo/config.py
+```
+- Se `IMPORT_NOSTR_APERTO` non c'è o è `False`: l'import aperto è spento,
+  e non entra niente, né dall'Italia né dalla Spagna. Accenderlo è una
+  scelta tua (apre account e manda un DM di benvenuto ai venditori).
+- Se c'è una riga `RELAY_NOSTR_IMPORT = [...]`: vince sul codice, quindi
+  il relay di Mercasats va AGGIUNTO a mano dentro la lista (nano), poi
+  `sudo systemctl restart barattolo`. Senza, la Spagna arriva lo stesso
+  ma solo dalle copie sugli altri relay (meno annunci).
+- `IMPORT_NOSTR_SPAGNA` non serve scriverla: di serie è accesa. Si spegne
+  dal pannello («⚙️ Stato delle leve» → «🟣 Nostr e canali»).
+Dopo il primo giro, nel journal: righe «🔎 Scoperta Nostr: N venditori
+nuovi (M dalla Spagna)» e «🪞 … chiave di una piattaforma».

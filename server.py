@@ -54536,6 +54536,12 @@ def _leve_stato():
                   acceso="il server apre account per venditori che non ci "
                          "conoscono e manda loro un DM di benvenuto. È "
                          "anche l'interruttore d'emergenza: False e riavvia"),
+            _leva("Import da Nostr anche dalla Spagna", "IMPORT_NOSTR_SPAGNA",
+                  bool(IMPORT_NOSTR_SPAGNA),
+                  acceso="con l'import aperto entrano anche gli annunci "
+                         "spagnoli (vetrina «Solo Spagna»), e i venditori "
+                         "nuovi ricevono il benvenuto in spagnolo",
+                  spento="l'import aperto prende solo gli annunci italiani"),
             # AMBER CHE SI APRE DA SOLO (18 nov 2026, cantiere
             # amber-da-solo): accesa di serie, nessun segreto
             _leva("Il login col telefono apre Amber da solo",
@@ -138756,6 +138762,20 @@ try:
 except ImportError:
     IMPORT_NOSTR_APERTO = False
 
+# GLI ANNUNCI DELLA SPAGNA NELL'IMPORT APERTO (18 dic 2026, cantiere
+# import-spagna; Andrea: «si», all'import di tutta la Spagna da Nostr per
+# riempire la vetrina «Solo Spagna»). Con la leva accesa il filtro lingua
+# lascia entrare, oltre agli italiani, gli annunci SPAGNOLI
+# (`annuncio_spagnolo`): nascono col paese di casa ES, e il venditore
+# nuovo riceve il benvenuto in spagnolo. Nasce ACCESA, al contrario di
+# IMPORT_NOSTR_APERTO, perche' da sola non fa niente: lavora solo DENTRO
+# l'import aperto, che e' gia' un gesto deliberato. False = l'import torna
+# solo italiano (gli spagnoli gia' entrati restano dove sono).
+try:
+    from config import IMPORT_NOSTR_SPAGNA
+except ImportError:
+    IMPORT_NOSTR_SPAGNA = True
+
 SECONDI_IMPORT_NOSTR = 3600
 _prossimo_import_nostr = 0.0     # 0 = primo giro subito all'avvio
 
@@ -138982,6 +139002,128 @@ PAROLE_FUNZIONE_IT = {
     "vendo", "vendesi", "prezzo", "trattabile", "occasione"}
 
 
+# ═══ GLI ANNUNCI SPAGNOLI (18 dic 2026, cantiere import-spagna) ═══
+# Il censimento del 18 dic (nostrolo.gy e i relay letti a mano): su Nostr
+# la Spagna ha ~200 annunci di ~26 venditori, quasi tutti da Mercasats
+# (mercasats.kilombino.com, relay wss://relay.kilombino.com), Catalogna e
+# Saragozza, in spagnolo e in catalano. Lo spagnolo pero' e' anche la
+# lingua dell'Argentina (un solo venditore con 167 annunci in ARS), del
+# Messico, del Cile: la LINGUA DA SOLA NON BASTA a dire Spagna. Per
+# questo le prove sono tre, e la lingua vale solo con un indizio di qui:
+#   1) la zona nomina un luogo spagnolo (`LUOGHI_SPAGNA`, a parole
+#      intere come per i comuni italiani);
+#   2) testo spagnolo o catalano E prezzo in euro: l'euro parlato in
+#      spagnolo e' la Spagna (l'America latina prezza in pesos o dollari);
+#   3) testo spagnolo o catalano E il tag `t` «mercasats», il mercatino
+#      Nostr spagnolo (e' da li' che viene quasi tutto).
+# SCARTATI: il geohash (il riquadro della Spagna prende anche il
+# Portogallo, e gli eventi che l'hanno portano quasi sempre anche la
+# zona), e una lista di parole sola senza indizio (prenderebbe Buenos
+# Aires).
+# I luoghi, GIA' normalizzati: comunita', province, citta' grandi, isole,
+# e le comarche che Mercasats scrive nella zona («valles», «penedes»...).
+LUOGHI_SPAGNA = frozenset("""
+    espana spain espanya espagne spanien
+    madrid barcelona valencia sevilla malaga bilbao zaragoza alicante
+    murcia granada cordoba valladolid vigo gijon coruna palma mallorca
+    ibiza eivissa menorca formentera tenerife canarias lanzarote
+    fuerteventura asturias cantabria navarra pamplona donostia catalunya
+    cataluna girona gerona tarragona lleida lerida castellon almeria cadiz
+    huelva jaen toledo salamanca burgos galicia andalucia extremadura
+    badajoz caceres marbella benidorm lugo ourense pontevedra santander
+    oviedo logrono vitoria gasteiz teruel huesca soria segovia avila
+    cuenca guadalajara albacete zamora palencia euskadi aragon rioja
+    valles penedes maresme baixllobregat garraf osona bages emporda
+    terrassa sabadell badalona hospitalet reus elche cartagena
+    torrevieja estepona fuengirola benalmadena xixona
+""".split())
+# ...e i luoghi di DUE parole, che a parole singole non si possono dire
+# («leon» o «real» da soli sono un nome qualunque)
+LUOGHI_SPAGNA_DOPPI = ("gran canaria", "las palmas", "san sebastian",
+                       "ciudad real", "baix llobregat", "costa brava",
+                       "costa del sol", "pais vasco", "castilla y leon",
+                       "castilla la mancha", "sant cugat", "la rioja")
+
+# Le parole funzione dello spagnolo e del catalano, gia' normalizzate.
+# SOLO quelle che l'italiano non usa: «con», «una», «la», «del», «al»,
+# «se», «per», «pero» (però), «poco», «uso» sono di tutte e due, e
+# qui farebbero passare un italiano per
+# spagnolo (che comunque l'italiano lo prende prima: `paese_evento_nostr`
+# chiede prima l'italiano).
+PAROLE_FUNZIONE_ES = frozenset("""
+    el los las para por muy tambien esta estado nuevo nueva envio
+    precio incluye sin como unidades tamano y perfecto disponible
+    gastos entrega talla caja usado
+    amb els molt tambe nou preu enviament condicions dels fins
+    estat perfectes inclou aquest aquesta venc
+""".split()) - PAROLE_FUNZIONE_IT
+
+
+def annuncio_spagnolo(evento) -> str:
+    """Il filtro della Spagna nell'import aperto: il motivo (testo non
+    vuoto) se l'annuncio sembra spagnolo DI SPAGNA, '' altrimenti. Le
+    tre prove e il loro perche' stanno sopra, a `LUOGHI_SPAGNA`."""
+    def tag_primo(nome, i=1):
+        for t in evento.get("tags", []):
+            if t and len(t) > i and t[0] == nome:
+                return str(t[i])
+        return ""
+
+    zona = normalizza(tag_primo("location"))
+    parole_zona = set(zona.split())
+    # 1) la zona e' un luogo spagnolo
+    luogo = parole_zona & LUOGHI_SPAGNA
+    if luogo:
+        return f"luogo «{sorted(luogo)[0]}»"
+    for doppio in LUOGHI_SPAGNA_DOPPI:
+        if f" {doppio} " in f" {zona} ":
+            return f"luogo «{doppio}»"
+    # 2) e 3) la lingua, ma solo con un indizio di qui
+    parole = set(normalizza(" ".join(
+        [evento.get("content", "") or "", tag_primo("title"),
+         tag_primo("summary")])).split())
+    quante = len(parole & PAROLE_FUNZIONE_ES)
+    if quante < 3:
+        return ""
+    if tag_primo("price", 2).strip().upper() in ("EUR", "€"):
+        return f"lingua ({quante} parole) e prezzo in euro"
+    if any(t and len(t) > 1 and t[0] == "t"
+           and str(t[1]).strip().lower() == "mercasats"
+           for t in evento.get("tags", [])):
+        return f"lingua ({quante} parole) da Mercasats"
+    return ""
+
+
+def paese_evento_nostr(evento) -> str:
+    """Il PAESE DI CASA di un annuncio dell'import aperto: 'IT' se e'
+    italiano, 'ES' se e' spagnolo e la leva della Spagna e' accesa, ''
+    se non entra. L'italiano si chiede PRIMA: un annuncio italiano non
+    diventa mai spagnolo per una parola in comune."""
+    if annuncio_italiano(evento):
+        return "IT"
+    if IMPORT_NOSTR_SPAGNA and annuncio_spagnolo(evento):
+        return "ES"
+    return ""
+
+
+def copia_di_piattaforma(evento) -> bool:
+    """Vero se l'evento dichiara come venditore (tag `p` con «seller»)
+    una chiave DIVERSA da quella che l'ha firmato: e' la copia che una
+    piattaforma pubblica per conto di un altro (Mercasats lo fa con la
+    sua chiave per ogni annuncio, e spesso il venditore pubblica anche la
+    sua). Non si importa MAI, per due ragioni: l'autore di un evento
+    decide a chi vanno i sats di chi compra, e qui l'autore e' la
+    piattaforma, non il venditore; e accanto c'e' spesso l'originale
+    firmato da lui, che entra per la sua strada — sarebbe un doppione."""
+    autore = (evento.get("pubkey") or "").lower()
+    for t in evento.get("tags", []):
+        if (t and len(t) > 3 and t[0] == "p"
+                and str(t[3]).strip().lower() == "seller"
+                and str(t[1]).strip().lower() != autore):
+            return True
+    return False
+
+
 def verifica_firma_nostr(evento) -> bool:
     """Vero se l'evento e' davvero firmato dalla chiave che dichiara.
 
@@ -139204,13 +139346,33 @@ def _vaglio_nostr(loop, npub: str, venditore_id: int):
         if len(firmati) < len(prodotti):
             print(f"  ✍️ {len(prodotti) - len(firmati)} eventi con firma "
                   f"non verificabile: ignorati")
-        italiani = []
+        # LA LINGUA E IL PAESE (18 dic 2026, cantiere import-spagna): entra
+        # chi e' italiano o, a leva accesa, spagnolo, e il paese si posa
+        # sull'evento (`_paese`, come il marchio `_revisione`) perche'
+        # l'import lo scriva nella riga. Le copie delle piattaforme
+        # (`copia_di_piattaforma`) restano fuori qualunque lingua parlino.
+        # Il nome `italiani` resta per non rimescolare il resto: vuol dire
+        # «passati dal filtro lingua».
+        italiani, copie = [], 0
         for e in firmati:
-            if annuncio_italiano(e):
+            if copia_di_piattaforma(e):
+                copie += 1
+                continue
+            paese = paese_evento_nostr(e)
+            if paese:
+                e["_paese"] = paese
                 italiani.append(e)
-        if len(italiani) < len(firmati):
-            print(f"  🌍 {len(firmati) - len(italiani)} eventi non "
-                  f"italiani: ignorati")
+        if copie:
+            # CHI FIRMA PER CONTO D'ALTRI E' UNA PIATTAFORMA, e non vende
+            # niente qui: nemmeno gli annunci che pubblica SENZA tag p
+            # (Mercasats lo fa per chi non ha una chiave e si contatta
+            # su Telegram) — i sats di chi compra andrebbero a lei.
+            print(f"  🪞 {copie} copie pubblicate per conto di un altro: "
+                  f"chiave di una piattaforma, nessun suo annuncio entra")
+            return []
+        if len(italiani) + copie < len(firmati):
+            print(f"  🌍 {len(firmati) - len(italiani) - copie} eventi né "
+                  f"italiani né spagnoli: ignorati")
         if not italiani:
             return []
         nuovi, noti = _da_giudicare(italiani, npub, venditore_id)
@@ -139508,7 +139670,8 @@ def casa_della_chiave(righe, npub: str):
     return None
 
 
-async def _accogli_venditore_nostr(hexkey: str) -> int | None:
+async def _accogli_venditore_nostr(hexkey: str,
+                                   lingua: str = "") -> int | None:
     """Da chiave Nostr a utente di Barattolo. Se e' gia' dei nostri
     ritorna il suo tg_id senza toccare nulla; se e' nuovo gli apre
     l'account nativo (la macchina del login Nostr: tg_id negativo,
@@ -139530,6 +139693,15 @@ async def _accogli_venditore_nostr(hexkey: str) -> int | None:
     if righe:
         return casa_della_chiave(righe, npub)
     tg_id = crea_utente_nostr(hexkey, npub)
+    # IL VENDITORE SPAGNOLO (18 dic 2026, cantiere import-spagna): la sua
+    # lingua si scrive subito, cosi' i messaggi dopo (il completamento, i
+    # consigli) gli arrivano in spagnolo il giorno che lo spagnolo e'
+    # aperto a tutti (`lingua_di`). Lista chiusa: solo 'es'.
+    if lingua == "es":
+        con = db()
+        con.execute("UPDATE utenti SET lingua='es' WHERE tg_id=?", (tg_id,))
+        con.commit()
+        con.close()
     # Nome e faccia dal suo kind-0, subito: gli annunci di questo giro
     # devono nascere gia' firmati da come si chiama, non dalla npub.
     # In sottofondo — se i relay tacciono ci ripassa rinfresca_profili_nostr.
@@ -139537,8 +139709,19 @@ async def _accogli_venditore_nostr(hexkey: str) -> int | None:
     # Il benvenuto e' fail-open: un DM che non parte (relay muti,
     # cryptography assente) non deve far saltare l'import.
     try:
-        await notifica(tg_id, BENVENUTO_NOSTR.format(
-            url=URL_PUBBLICO, giorni=SUGGERIMENTI_OGNI_GIORNI))
+        benvenuto = BENVENUTO_NOSTR.format(
+            url=URL_PUBBLICO, giorni=SUGGERIMENTI_OGNI_GIORNI)
+        # ...e il BENVENUTO va in spagnolo SEMPRE, anche con lo spagnolo
+        # dell'app ancora dei soli moderatori: e' la prima cosa che uno
+        # sconosciuto legge di noi, e in italiano non la capirebbe. Stesso
+        # dizionario dell'app (`lingua/es.js`); fail-open come tutto il
+        # benvenuto.
+        if lingua == "es":
+            try:
+                benvenuto = traduci_messaggio_en(benvenuto, "es")
+            except Exception as e:
+                print(f"⚠️ Benvenuto non tradotto ({e}): parte in italiano")
+        await notifica(tg_id, benvenuto)
     except Exception as e:
         print(f"⚠️ Benvenuto Nostr non consegnato a {npub[:16]}…: {e}")
     print(f"  🎉 Venditore nuovo accolto: {npub[:20]}… (id {tg_id})")
@@ -139574,7 +139757,7 @@ async def scopri_venditori_nostr():
         "SELECT DISTINCT contatto_nostr FROM annunci "
         "WHERE contatto_nostr != ''").fetchall()}
     con.close()
-    candidati = {}
+    candidati, spagnoli, piattaforme = {}, set(), set()
     for e in eventi:
         pubkey = e.get("pubkey", "")
         if not RE_HEX_64.fullmatch(pubkey or ""):
@@ -139590,21 +139773,37 @@ async def scopri_venditori_nostr():
                 continue
         except Exception:
             continue
-        if not annuncio_italiano(e):
+        # le copie delle piattaforme non fanno scoprire nessuno: la chiave
+        # che le firma e' della piattaforma, non di chi vende — e una
+        # piattaforma non diventa venditore nemmeno coi suoi annunci
+        # senza tag p (vedi il vaglio)
+        if copia_di_piattaforma(e):
+            piattaforme.add(pubkey)
+            continue
+        paese = paese_evento_nostr(e)
+        if not paese:
             continue
         if not verifica_firma_nostr(e):
             continue
         candidati.setdefault(pubkey, 0)
         candidati[pubkey] += 1
+        # IL PAESE DEL VENDITORE (18 dic 2026): spagnolo se ALMENO UN suo
+        # annuncio lo e' — serve solo alla lingua del benvenuto
+        if paese == "ES":
+            spagnoli.add(pubkey)
+    for pubkey in piattaforme:
+        candidati.pop(pubkey, None)
     if not candidati:
-        print("🔎 Scoperta Nostr: nessun venditore italiano nuovo")
+        print("🔎 Scoperta Nostr: nessun venditore nuovo")
         return
     # I piu' prolifici per primi: se il tetto taglia, taglia le code
     ordinati = sorted(candidati.items(), key=lambda x: -x[1])
-    print(f"🔎 Scoperta Nostr: {len(ordinati)} venditori italiani nuovi")
+    print(f"🔎 Scoperta Nostr: {len(ordinati)} venditori nuovi "
+          f"({len(spagnoli)} dalla Spagna)")
     for pubkey, quanti in ordinati[:MAX_VENDITORI_NUOVI_GIRO]:
         try:
-            await _accogli_venditore_nostr(pubkey)
+            await _accogli_venditore_nostr(
+                pubkey, "es" if pubkey in spagnoli else "")
         except Exception as e:
             print(f"⚠️ Venditore {pubkey[:16]}… non accolto: {e}")
 

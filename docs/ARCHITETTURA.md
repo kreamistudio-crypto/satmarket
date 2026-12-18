@@ -27816,6 +27816,21 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   Non si importa più UN venditore scelto a mano: si importa chiunque
   pubblichi annunci NIP-99 in italiano, e i filtri sono due — la
   lingua e la legge.
+  ANCHE LA SPAGNA (18 dic 2026, cantiere import-spagna): il filtro
+  lingua è `paese_evento_nostr` → 'IT' (`annuncio_italiano`, chiesto per
+  primo), 'ES' (`annuncio_spagnolo`, leva `IMPORT_NOSTR_SPAGNA`) o ''.
+  Lo spagnolo da solo non basta (è anche l'Argentina): serve la zona in
+  Spagna (`LUOGHI_SPAGNA`), oppure la lingua con l'euro o col tag
+  «mercasats». Il paese viaggia sull'evento come marchio `_paese` (il
+  gemello di `_revisione`) e l'import lo scrive in
+  `annunci.paese_domestico` (`importa_nostr.paese_di_casa`): è quel che
+  accende la vetrina «Solo Spagna». Il venditore spagnolo nasce con
+  `utenti.lingua='es'` e il benvenuto gli arriva tradotto SEMPRE (anche
+  con lo spagnolo dell'app solo ai moderatori). LE PIATTAFORME:
+  `copia_di_piattaforma` = un evento che dichiara un ALTRO venditore
+  (`p … seller`); chi firma anche solo una copia è una piattaforma e
+  nessun suo annuncio entra (né scoperta né import), perché i sats di
+  chi compra andrebbero a lei e non a chi vende.
   L'INTERRUTTORE `IMPORT_NOSTR_APERTO` nasce a FALSE nel codice e nel
   config d'esempio, al contrario di POST_AUTOMATICI e degli altri, ed
   è deliberato: il config del VPS non ha la chiave, quindi con un

@@ -22,8 +22,8 @@ manuale resta per il primo giro e per le prove.
 
 E DA LI' NON E' PIU' UN VENDITORE SOLO: col server, l'import gira su
 tutti i venditori Nostr conosciuti, e gli eventi passano prima dal
-VAGLIO (firma verificata davvero, lingua italiana, moderazione
-completa) — vedi `importa_venditore(..., vaglio)`. Lanciato a mano,
+VAGLIO (firma verificata davvero, lingua italiana — o spagnola, dal
+18 dic 2026 —, moderazione completa) — vedi `importa_venditore(..., vaglio)`. Lanciato a mano,
 questo file si comporta come e' sempre stato: nessun vaglio, e la
 fiducia sta tutta nella npub che scrivi nel config. Va bene per un
 amico, non per uno sconosciuto.
@@ -110,6 +110,9 @@ try:
 except ImportError:
     RELAY_NOSTR_IMPORT = [
         "wss://21milionidinostr.duckdns.org",   # il relay di un venditore
+        # il relay di Mercasats, il mercatino Nostr spagnolo (18 dic 2026,
+        # cantiere import-spagna): gli altri relay ne hanno copie a pezzi
+        "wss://relay.kilombino.com",
     ]
 
 # I doppioni si tolgono, e non e' cosmesi: interrogare due volte lo
@@ -733,6 +736,16 @@ def estrai_annuncio(e, valute_stall, cambio):
             "commercio": estrai_commercio(e) if e["kind"] == 30402 else {}}
 
 
+def paese_di_casa(e) -> str:
+    """Il valore di `annunci.paese_domestico` per un evento (18 dic 2026,
+    cantiere import-spagna): il marchio `_paese` che il vaglio del server
+    posa sull'evento, come `_revisione`. L'Italia e' '' (la colonna vuota
+    VALE Italia, vedi SQL_DOMESTICO in server.py), ed e' anche il valore
+    senza marchio: lo script a mano importa come ha sempre fatto."""
+    paese = str(e.get("_paese") or "").strip().upper()
+    return "" if paese in ("", "IT") else paese
+
+
 def scrivi_commercio(con, annuncio_id: int, dati: dict):
     """Scrive le SOLE colonne di commercio che l'evento dichiara.
     Colonne che potrebbero non esistere (database di un Barattolo piu'
@@ -1319,6 +1332,11 @@ def importa_venditore(npub_venditore: str, venditore_id: int,
             # venditore ha messo a mano su Barattolo non deve essere
             # ricoperto ogni ora dal silenzio dei relay.
             scrivi_commercio(con, gia[0], a["commercio"])
+            # IL PAESE, SOLO SE IL VAGLIO L'HA DETTO (18 dic 2026): senza
+            # marchio (script a mano) la riga resta com'era
+            if e.get("_paese"):
+                con.execute("UPDATE annunci SET paese_domestico=? "
+                            "WHERE id=?", (paese_di_casa(e), gia[0]))
             # Il marchio del vaglio (v. importa_venditore): un annuncio
             # gia' in vetrina il cui TESTO e' cambiato e che adesso il
             # moderatore automatico non sa piu' approvare torna in
@@ -1349,12 +1367,14 @@ def importa_venditore(npub_venditore: str, venditore_id: int,
             "INSERT INTO annunci(venditore_id,titolo,descrizione,categoria,"
             "prezzo_sats,zona,foto,contatto_nostr,valuta,prezzo_eur,"
             "nostr_origine_d,nostr_origine_foto,nostr_origine_id,creato,"
-            "modificato,stato) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "modificato,stato,paese_domestico) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (venditore_id, a["titolo"], a["descrizione"], a["categoria"],
              a["prezzo_sats"], a["zona"], a["foto"], npub, valuta,
              prezzo_eur, a["origine_d"], a["origine_foto"],
              a["origine_id"], int(time.time()), a["evento_ts"],
-             "revisione" if e.get("_revisione") else "attivo"))
+             "revisione" if e.get("_revisione") else "attivo",
+             paese_di_casa(e)))
         scrivi_commercio(con, cur.lastrowid, a["commercio"])
         # Le foto si scaricano DOPO l'insert: il nome file vuole l'id
         foto_loc = localizza_foto(cur.lastrowid, a["foto"], scarica, pulisci)

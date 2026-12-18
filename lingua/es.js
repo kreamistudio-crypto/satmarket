@@ -16895,6 +16895,7 @@
   "Barattolo è un mercatino italiano dove si compra e si vende solo in satoshi, con acquisto protetto: i sats restano in un deposito di garanzia finché il compratore non conferma di aver ricevuto.": "Barattolo es un mercadillo italiano donde se compra y se vende solo en satoshi, con compra protegida: los sats se quedan en un depósito de garantía hasta que el comprador confirma que ha recibido.",
   "Facciamo da vetrina a quello che pubblichi su Nostr.": "Hacemos de escaparate de lo que publicas en Nostr.",
   "Entra su Barattolo con Nostr e aggiungi le informazioni che fanno vendere:": "Entra en Barattolo con Nostr y añade la información que hace vender:",
+  "⚡ offerte lampo a tempo": "⚡ ofertas relámpago con tiempo",
   "📦 spedizione, col costo che decidi tu": "📦 envío, con el coste que decides tú",
   "💾 buoni e codici consegnati online": "💾 bonos y códigos entregados online",
   "✨ condizioni, quantità e categoria giusta": "✨ condiciones, cantidad y categoría correcta",
