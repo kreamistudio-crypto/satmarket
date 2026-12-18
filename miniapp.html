@@ -15002,9 +15002,9 @@
   html[data-tema="scuro"] .riac-nota{color:#E0F2FE;background:rgba(56,189,248,.16)}
   /* (17 dic 2026, prove dal vivo voci 6, 11, 14, 34) il totale coi bloccati
      in pillole, il lucchetto in vista, i numeri che scorrono, i Movimenti */
-  .sd-scorre{font-variant-numeric:tabular-nums;transition:color .4s}
-  .sd-scorre.su{color:#4ADE80}
-  .sd-scorre.giu{color:#FFB547}
+  /* (18 dic 2026, Andrea: «voglio che rimangano bianchi i numeri, sia se il
+     saldo aumenti, sia se scende») il numero scorre e basta, senza colori */
+  .sd-scorre{font-variant-numeric:tabular-nums}
   .sd-pillole{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0 0}
   .sd-pil{display:inline-flex;align-items:center;gap:6px;padding:6px 12px 5px;border-radius:999px;
     font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;line-height:1.1;color:#fff;background:rgba(255,255,255,.1)}
@@ -110348,7 +110348,7 @@ const SD_BLOCCATI_SPIEGA = 'I bloccati aspettano gli euro di chi compra: poi pas
 /* I NUMERI CHE SCORRONO (17 dic 2026, prove dal vivo voce 34, Andrea:
    «come Ledger»): un numero del salvadanaio porta la sua chiave e il suo
    valore; dopo il disegno, se dall'ultima volta e' cambiato, scorre dal
-   vecchio al nuovo in un secondo (verde se sale, arancio se scende). La
+   vecchio al nuovo in un secondo (senza colori: Andrea 18 dic). La
    prima volta si mostra fermo, e chi ha chiesto meno movimento lo vede
    fermo sempre. PURA la parte HTML. */
 function sdNumeroHTML(chiave, n, pre){
@@ -110373,14 +110373,12 @@ function sdScorriNumeri(radice){
     if (da === undefined || da === a || fermo) return;
     const pre = n.dataset.pre || '';
     n.textContent = pre + fmt(da);
-    n.classList.add(a > da ? 'su' : 'giu');
     const t0 = Date.now();
     const passo = () => {
       if (!n.isConnected) return;
       const t = (Date.now() - t0) / SD_SCORRE_MS;
       n.textContent = pre + fmt(sdNumeroAlTempo(da, a, t));
       if (t < 1) requestAnimationFrame(passo);
-      else setTimeout(() => n.classList.remove('su', 'giu'), 400);
     };
     requestAnimationFrame(passo);
   });
