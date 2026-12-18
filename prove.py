@@ -269426,6 +269426,21 @@ def prove_sezioni_pc():
     prova("...e gli sfondi dietro gli annunci (quaderno, lavagna) larghi quanto le card, "
           "non a tutto schermo", True,
           "#sezPagina > .sz-scena{margin-left:14px;margin-right:14px;border-radius:28px}" in pc)
+    # (18 dic 2026) ₿anchetto e ₿enessere, nate dopo il secondo giro: Andrea «devono essere
+    # uguali come struttura e stile alle altre sezioni»
+    prova("...₿anchetto e ₿enessere nello stesso riquadro, coi giorni e l'orario a riga intera",
+          [True] * 3,
+          [".sz-mangiare .sz-fondo,html.fuori-telegram .sz-olistica .sz-fondo{\n      left:var(--szcol);"
+           "right:var(--szcol);top:14px;border-radius:28px;overflow:hidden" in pc,
+           "#sezLista .sz-ol-giorni,html.fuori-telegram #sezLista .sz-ol-dove," in pc,
+           "#sezLista .sz-ol-orario,html.fuori-telegram #sezLista .sz-bt-griglia," in pc])
+    # ...e le foto di testa in 2K (Andrea: «sono sfocate»: erano a 864 px, il 1K di Flow)
+    try:
+        from PIL import Image as _Im
+        prova("...le foto di testa di ₿anchetto e ₿enessere in 2K, non il 1K di Flow", [True, True],
+              [_Im.open("assets/sezioni/%s.webp" % n).size[0] >= 1700 for n in ("mangiare", "olistica")])
+    except ImportError:
+        salta("foto di testa in 2K", "PIL non c'e'")
 
     # --- il banco: disegnaVicino vero, con un DOM di cartone ---------------
     corpo = pezzo_js(mini, "function disegnaVicino(items){", "\n}\n") + "\n}\n"
