@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '1500fcd152';
+const LINGUA_VER = '3cdb618af5';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b921504150';
+const LINGUA_VER_ES = '44b93c6654';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -158628,6 +158628,10 @@ async function brumRifiuta(id, btn){
     titolo: 'Lasci questo pacco?',
     corpo: disturbo
       ? `Chi vende ti aspetta col codice: ${fmt(+inc.trattenuta_sats)} sats della cauzione restano fermi e decide un moderatore. Il resto ti torna.`
+      /* (audit 18 dic 2026, testo approvato da Andrea) dopo «Consegno»
+         la cauzione non torna da sola: lo si dice prima */
+      : (inc && inc.ferma_se_lasci)
+      ? `Chi ha il pacco ti ha già mostrato il codice: la cauzione, ${fmt(+inc.cauzione_sats)} sats, resta ferma finché un moderatore controlla. Se il pacco non l'hai preso, ti torna.`
       : 'Se avevi pagato la cauzione ti torna, e cerchiamo un altro driver.',
     etichetta: 'Sì, lo lascio',
     poi: () => brumGesto(btn, () => brumApi(`/brum/salti/${id}/rifiuta`, citta ? {disturbo} : {}), renderBrum)});
