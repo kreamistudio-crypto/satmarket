@@ -51875,7 +51875,7 @@ function avviaOrologioOrdine(o){
       ? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;
     const ormaBox = (box.dataset && box.dataset.orma) || '';
     /* il salvadanaio Lightning: si rilegge dal server (18 dic 2026) */
-    if (sdOrdineDaRileggere(ve) && !document.hidden
+    if (typeof sdOrdineDaRileggere === 'function' && sdOrdineDaRileggere(ve) && !document.hidden
         && sdOrdineTocca(++sdOrdineGiri, (Date.now() - sdOrdineDa) / 1000)) sdOrdineRileggi(o);
     if (ve || ormaBox) {
       /* la ridata del deposito che si riprova da sola (5 dic 2026) */
