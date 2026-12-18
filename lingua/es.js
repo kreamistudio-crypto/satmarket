@@ -17216,5 +17216,20 @@
   "Il tuo wallet on-chain è in Telegram": "Tu wallet on-chain está en Telegram",
   "Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l'acquisto da @ilbarattolobot.": "Para esta oferta necesitas tu wallet on-chain, que está en Telegram: completa la compra desde @ilbarattolobot.",
   "Apri in Telegram": "Abrir en Telegram",
+  /* ---- el chat desde las 12 palabras, «Vincula este navegador» (18 dic 2026) ---- */
+  "🔗 Collega questo browser": "🔗 Vincula este navegador",
+  "Le chiavi di questa chat nascono dalle 12 parole del tuo wallet, che stanno nella Mini App di Telegram. Collega questo browser: riceve solo la chiave delle chat, le parole restano sul telefono.": "Las claves de este chat nacen de las 12 palabras de tu wallet, que están en la Mini App de Telegram. Vincula este navegador: solo recibe la clave de los chats, las palabras se quedan en el teléfono.",
+  "🔗 Collegare un browser?": "🔗 ¿Vincular un navegador?",
+  "✅ Browser collegato: le chat arrivano anche qui": "✅ Navegador vinculado: los chats llegan también aquí",
+  "✅ Fatto: torna nel browser, le chat arrivano lì": "✅ Hecho: vuelve al navegador, los chats llegan allí",
+  "Il collegamento non è stato confermato: se vuoi, chiedilo di nuovo": "El vínculo no se confirmó: si quieres, pídelo de nuevo",
+  "Qui non trovo le 12 parole del tuo wallet: la chiave delle chat nasce da loro": "Aquí no encuentro las 12 palabras de tu wallet: la clave de los chats nace de ellas",
+  "Apri Barattolo nella Mini App di Telegram: ti chiederà di confermare. Il codice deve essere lo stesso: {}": "Abre Barattolo en la Mini App de Telegram: te pedirá que confirmes. El código debe ser el mismo: {}",
+  "Aspetto la conferma dalla Mini App di Telegram. Il codice: {}": "Espero la confirmación desde la Mini App de Telegram. El código: {}",
+  "Un browser entrato col tuo account chiede la chiave delle chat, per aprirle anche lì. Le 12 parole restano qui: con questa chiave si leggono le chat, i sats no. Conferma solo se sei stato tu e se il codice è lo stesso: {}": "Un navegador que entró con tu cuenta pide la clave de los chats, para abrirlos también allí. Las 12 palabras se quedan aquí: con esta clave se leen los chats, los sats no. Confirma solo si fuiste tú y si el código es el mismo: {}",
+  "Sì, collega": "Sí, vincular",
+  "Non riesco a chiederlo adesso: riprova": "No puedo pedirlo ahora: inténtalo de nuevo",
+  "Non è partito: riprova": "No se ha enviado: inténtalo de nuevo",
+  "Il browser si collega solo dalla Mini App di Telegram": "El navegador solo se vincula desde la Mini App de Telegram",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

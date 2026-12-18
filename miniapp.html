@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '20749b4800';
+const LINGUA_VER = '9ce300344e';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5214a63ef2';
+const LINGUA_VER_ES = '665f51a25e';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -153890,6 +153890,314 @@ function chiaveOrdineMercatinoP2P(sk, id){
   }
   throw new Error('chiave d\'ordine non derivabile');
 }
+/* ---- LA CHIAVE DELLE CHAT DALLE 12 PAROLE (18 dic 2026, cantiere
+   chat-dalle-parole; Andrea: la chat negli ordini «deve essere
+   sincronizzata tra i dispositivi, deve derivare dalle solite parole che
+   dipendono dal proprio wallet») ----
+   Fino a ieri le chiavi delle chat che presenta il server — ordini del
+   mercatino, scambi on-chain, «💬 Contatta» — nascevano dal PROFILO DI
+   SCAMBIO: per un account nato con Telegram lo ricava il server dal seme
+   dell'account (quindi il server avrebbe potuto aprirle), per un nativo
+   Nostr viene dalla copia sui relay, e senza profilo nascevano a caso in
+   una memoria sola. Adesso nascono da una RADICE ricavata dalle 12
+   parole del wallet on-chain (HMAC-SHA256 col seme BIP-39, un'etichetta
+   tutta sua: non e' la strada delle chiavi Mostro, e non e' quella del
+   wallet). Ogni dispositivo che ha le parole ricalcola la stessa radice,
+   quindi le stesse chiavi d'ordine e gli stessi lucchetti: la chat e'
+   uguale ovunque, e le parole il server non le ha.
+   COSA NON CAMBIA. La chat dello scambio Lightning resta sulla chiave
+   dello scambio (le chiavi Mostro vengono dal conto, decisione del 19 nov
+   2026). Le chiavi di prima restano fra le candidate (`chatMercCandidateP2P`):
+   una chat gia' aperta col profilo si legge come ieri. Senza parole su
+   questo dispositivo vale la strada di ieri; un browser entrato col solo
+   login Telegram le prende dalla Mini App con «Collega questo browser».
+   QUANDO NASCONO. Cercandole (`chatRadiceP2P(false)`, a ogni apertura)
+   non nasce niente: qui, e nel cloud di Telegram. All'apertura di una
+   chat nuova (`chatMercDichiaraP2P`) le parole possono nascere
+   (`onchainSemeAssicurato`): e' la regola del wallet unico, uno per
+   account, e un wallet gia' nato altrove non ne fa nascere un secondo. */
+const CHAT_RADICE_ETICHETTA = 'barattolo/chat/radice/v1';
+let p2pChatRadice = null;        // {sk, pub}: trovata, vale per la pagina
+let p2pChatRadiceGiro = null;    // la ricerca in volo
+let p2pChatRadiceNo = 0;         // quando la ricerca senza nascita ha detto «non ci sono»
+const CHAT_RADICE_RIPROVA_MS = 5 * 60 * 1000;
+/* PURA (col bundle e le librerie in mano): la radice dalle parole, o
+   null se le parole sono storte. Un HMAC puo' non essere uno scalare
+   valido: si riprova, come le chiavi d'ordine. */
+function radiceChatDaParoleP2P(B, NT, parole){
+  const p = String(parole || '').trim();
+  if (!p || !B.validateMnemonic(p, B.wordlist)) return null;
+  const seme = B.mnemonicToSeedSync(p, '');
+  const enc = new TextEncoder();
+  for (let giro = 0; giro < 8; giro++) {
+    const cand = NT.hmac(NT.sha256, seme, enc.encode(CHAT_RADICE_ETICHETTA + (giro ? '/' + giro : '')));
+    try { return {sk: NT.utils.bytesToHex(cand), pub: NT.getPublicKey(cand)}; } catch(e) {}
+  }
+  return null;
+}
+/* le parole SENZA farle nascere e senza chiedere niente a nessuno: qui,
+   e dentro Telegram nel cloud. I relay no: col bunker o l'estensione
+   chiederebbero un ok a ogni apertura (li legge la nascita, che e' un
+   gesto) */
+async function paroleChatQuiP2P(){
+  const qui = typeof onchainSemeLocale === 'function' ? onchainSemeLocale() : '';
+  if (qui) return qui;
+  if (typeof cloudTelegram !== 'function' || !cloudTelegram() || typeof cloudLeggiEsito !== 'function') return '';
+  try {
+    const B = await caricaBitcoin();
+    const r = await cloudLeggiEsito(ONCHAIN_CLOUD);
+    if (!r.ok || !r.testo) return '';
+    let p = '';
+    try { p = String(JSON.parse(r.testo).parole || '').trim(); } catch(e){ p = ''; }
+    if (p && B.validateMnemonic(p, B.wordlist)) { onchainScriviLocale(p); return p; }
+  } catch(e){}
+  return '';
+}
+/* LA RADICE DELLE CHAT: {sk, pub} o null. `nasci`: all'apertura di una
+   chat le parole possono nascere (o arrivare dai relay e dalle
+   cassette); senza, si cercano e basta. Una per pagina; un «non ci sono»
+   senza nascita si ricorda qualche minuto, per non rileggere il cloud a
+   ogni battito. */
+function chatRadiceP2P(nasci){
+  if (p2pChatRadice) return Promise.resolve(p2pChatRadice);
+  if ((typeof DEMO !== 'undefined' && DEMO) || (typeof VETRINA !== 'undefined' && VETRINA) || !myTgId)
+    return Promise.resolve(null);
+  if (!nasci && p2pChatRadiceNo && Date.now() - p2pChatRadiceNo < CHAT_RADICE_RIPROVA_MS)
+    return Promise.resolve(null);
+  if (p2pChatRadiceGiro) return p2pChatRadiceGiro.then(r => r || (nasci ? chatRadiceP2P(true) : null));
+  p2pChatRadiceGiro = (async () => {
+    let parole = await paroleChatQuiP2P();
+    if (!parole && nasci && typeof onchainSemeAssicurato === 'function') {
+      try { parole = await onchainSemeAssicurato(); }
+      catch(e) {
+        /* il wallet e' nato altrove, il cloud non risponde, il server e'
+           muto: niente radice adesso, vale la strada di ieri */
+        console.log('🔑 [chat] chiave delle chat: ' + ((e && e.message) || e));
+        parole = '';
+      }
+    }
+    if (!parole) {
+      /* (18 dic 2026, Andrea: le parole non escono dal telefono) un
+         browser collegato ha la sola chiave delle chat, arrivata dalla
+         Mini App: vale finche' il wallet registrato e' quello */
+      const ric = chatRadiceRicevutaP2P();
+      if (ric) { p2pChatRadice = ric; p2pChatRadiceNo = 0; console.log('🔑 [chat] chiave delle chat: dal collegamento'); return ric; }
+      if (!nasci) p2pChatRadiceNo = Date.now();
+      return null;
+    }
+    await caricaNostrTools();
+    const r = radiceChatDaParoleP2P(await caricaBitcoin(), window.NostrTools, parole);
+    if (r) { p2pChatRadice = r; p2pChatRadiceNo = 0; console.log('🔑 [chat] chiave delle chat: dalle 12 parole'); }
+    return r;
+  })().catch(() => null).finally(() => { p2pChatRadiceGiro = null; });
+  return p2pChatRadiceGiro;
+}
+/* LA CHIAVE DELLE CHAT RICEVUTA («Collega questo browser»): sta in
+   questo browser con l'impronta del wallet da cui e' nata. Le 12 parole
+   qui non ci sono e non ci arrivano: con lei si aprono le chat, i sats
+   no, e dalle parole a lei non si torna indietro. */
+function chatRadiceRicevutaChiave(){ return `barattolo_chat_radice_${myTgId || 'x'}`; }
+function chatRadiceRicevutaP2P(){
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(chatRadiceRicevutaChiave()) || 'null'); } catch(e){ r = null; }
+  if (!r || !/^[0-9a-f]{64}$/.test(String(r.sk || '')) || !/^[0-9a-f]{64}$/.test(String(r.pub || ''))) return null;
+  const imp = (typeof walletUnicoStato !== 'undefined' && walletUnicoStato) ? walletUnicoStato.impronta : '';
+  /* un wallet sostituito ha un'altra chiave delle chat: questa non vale piu' */
+  if (imp && r.imp && imp !== r.imp) return null;
+  return {sk: r.sk, pub: r.pub};
+}
+function chatRadiceRicevutaScrivi(r, imp){
+  try { localStorage.setItem(chatRadiceRicevutaChiave(), JSON.stringify({sk: r.sk, pub: r.pub, imp: imp || ''})); return true; }
+  catch(e){ return false; }
+}
+/* PURA (sul momento): la radice, se questa pagina l'ha gia' trovata */
+function chatRadiceOraP2P(){ return p2pChatRadice; }
+/* ---- «COLLEGA QUESTO BROWSER» (18 dic 2026, stesso cantiere) ----
+   Un account Telegram che entra nel sito col solo login Telegram, col
+   wallet nato nella Mini App, le parole qui non le ha: il cloud di
+   Telegram c'e' solo dentro Telegram. Il browser fa nascere una chiave a
+   caso (la tiene in memoria, per questa pagina), ne dice al server la
+   pubblica, e mostra un CODICE ricavato da lei. La Mini App, alla
+   prossima apertura (o al ritorno in vista), vede la richiesta, mostra lo
+   STESSO codice e chiede a chi ha il telefono in mano se e' stato lui:
+   solo col suo si' chiude LA CHIAVE DELLE CHAT verso la chiave del
+   browser (NIP-44, con una chiave usa-e-getta) e la lascia sul server;
+   il browser la apre e la tiene con l'impronta del wallet
+   (`chatRadiceRicevutaScrivi`). LE 12 PAROLE NON ESCONO DAL TELEFONO,
+   nemmeno chiuse (Andrea, 18 dic 2026, card «Solo la chiave delle
+   chat»): con la chiave delle chat si leggono le chat, i sats no, e
+   dalle parole a lei non si torna indietro (HMAC sul seme). Per questo
+   il wallet e la cassa $₿aratto nel browser non ne guadagnano niente:
+   e' voluto. Il server porta una busta che non sa aprire,
+   come le altre cassette, e la consegna verso un browser la accetta solo
+   dalla Mini App (con l'initData). */
+const COLLEGA_TITOLO = '🔗 Collega questo browser';
+const COLLEGA_RIGA_CHAT = 'Le chiavi di questa chat nascono dalle 12 parole del tuo wallet, che stanno nella Mini App di Telegram. Collega questo browser: riceve solo la chiave delle chat, le parole restano sul telefono.';
+const COLLEGA_TASTO = '🔗 Collega questo browser';
+const COLLEGA_APRI = '✈️ Apri Telegram';
+const COLLEGA_MINIAPP_TITOLO = '🔗 Collegare un browser?';
+const COLLEGA_FATTO_SITO = '✅ Browser collegato: le chat arrivano anche qui';
+const COLLEGA_FATTO_MINIAPP = '✅ Fatto: torna nel browser, le chat arrivano lì';
+const COLLEGA_SCADUTA = 'Il collegamento non è stato confermato: se vuoi, chiedilo di nuovo';
+const COLLEGA_SENZA_PAROLE = 'Qui non trovo le 12 parole del tuo wallet: la chiave delle chat nasce da loro';
+function collegaCorpoSito(codice){
+  return 'Apri Barattolo nella Mini App di Telegram: ti chiederà di confermare. '
+    + 'Il codice deve essere lo stesso: ' + codice;
+}
+function collegaCorpoAttesa(codice){
+  return 'Aspetto la conferma dalla Mini App di Telegram. Il codice: ' + codice;
+}
+function collegaCorpoMiniApp(codice){
+  return 'Un browser entrato col tuo account chiede la chiave delle chat, per aprirle anche lì. '
+    + 'Le 12 parole restano qui: con questa chiave si leggono le chat, i sats no. '
+    + 'Conferma solo se sei stato tu e se il codice è lo stesso: ' + codice;
+}
+const COLLEGA_OGNI_MS = 3000;
+const COLLEGA_DURATA_MS = 10 * 60 * 1000;
+/* PURA: il codice di sei cifre che i due schermi ricavano dalla stessa
+   pubblica, «123 456» */
+function codiceCollegaP2P(pub){
+  const n = parseInt(String(pub || '').slice(0, 8), 16);
+  const s = String((Number.isFinite(n) ? n : 0) % 1000000).padStart(6, '0');
+  return s.slice(0, 3) + ' ' + s.slice(3);
+}
+/* PURA: questo browser si puo' collegare? Un account Telegram, fuori da
+   Telegram, senza le parole qui, con un wallet registrato altrove */
+function chatCollegabileP2P(){
+  return !(typeof cloudTelegram === 'function' && cloudTelegram())
+    && Number(myTgId) > 0
+    && !(typeof onchainSemeLocale === 'function' && onchainSemeLocale())
+    && !chatRadiceRicevutaP2P()
+    && !!(typeof walletUnicoStato !== 'undefined' && walletUnicoStato && walletUnicoStato.impronta);
+}
+let collegaInVolo = null;
+let collegaFermato = false;
+/* IL BROWSER CHIEDE: torna true quando la chiave delle chat e' arrivata
+   (false se non si puo', se scade o se la Mini App dice no). Una
+   richiesta alla volta. LE 12 PAROLE NON VIAGGIANO (Andrea, 18 dic
+   2026): nella busta c'e' solo la chiave delle chat. */
+function collegaQuestoBrowser(){
+  if (collegaInVolo) return collegaInVolo;
+  if ((typeof DEMO !== 'undefined' && DEMO) || (typeof VETRINA !== 'undefined' && VETRINA)
+      || (typeof cloudTelegram === 'function' && cloudTelegram()) || !(Number(myTgId) > 0))
+    return Promise.resolve(false);
+  if ((typeof onchainSemeLocale === 'function' && onchainSemeLocale()) || chatRadiceRicevutaP2P())
+    return Promise.resolve(true);
+  haptic();
+  collegaFermato = false;
+  collegaInVolo = (async () => {
+    await caricaNostrTools();
+    const NT = window.NostrTools;
+    const sk = NT.generateSecretKey();
+    const pub = NT.getPublicKey(sk);
+    const r = await cassettaApi('/collega', {pub: pub});
+    if (!r.ok) { toast((r.d && r.d.detail) || 'Non riesco a chiederlo adesso: riprova', 6000); return false; }
+    const codice = codiceCollegaP2P(pub);
+    const link = /^https:\/\/t\.me\//.test(tgMiniappLink || '') ? tgMiniappLink
+      : (typeof BOT_TG !== 'undefined' && BOT_TG ? 'https://t.me/' + BOT_TG : '');
+    /* «Apri Telegram» chiude il foglio: il codice resta davanti in un
+       secondo foglio, da confrontare con quello della Mini App */
+    chiediConferma({titolo: COLLEGA_TITOLO, corpo: collegaCorpoSito(codice), etichetta: COLLEGA_APRI,
+      poi: () => {
+        if (link) { try { window.open(link, '_blank', 'noopener'); } catch(e) {} }
+        if (!collegaFermato && collegaInVolo)
+          chiediConferma({titolo: COLLEGA_TITOLO, corpo: collegaCorpoAttesa(codice), etichetta: 'OK', avviso: true});
+      },
+      poiNo: () => { collegaFermato = true; }});
+    const fine = Date.now() + COLLEGA_DURATA_MS;
+    while (Date.now() < fine && !collegaFermato) {
+      await new Promise(ok => setTimeout(ok, COLLEGA_OGNI_MS));
+      const st = await cassettaApi('').catch(() => null);
+      const s = st && st.ok && st.d && st.d.sito;
+      if (!s) continue;
+      /* la richiesta non c'e' piu': la Mini App ha detto no, o un'altra
+         richiesta ha preso il suo posto */
+      if (s.pub !== pub) break;
+      const c = s.consegna;
+      if (!c || !FORMA_HEX64.test(String(c.da || ''))) continue;
+      const presa = await collegaApriBustaP2P(sk, c);
+      if (!presa) break;
+      cassettaApi('/ritirata', {verso: 'sito'}).catch(() => {});
+      return true;
+    }
+    if (!collegaFermato) toast(COLLEGA_SCADUTA, 6000);
+    return false;
+  })().then(presa => {
+    if (presa) collegaArrivateP2P();
+    return presa;
+  }).catch(() => false).finally(() => { collegaInVolo = null; });
+  return collegaInVolo;
+}
+/* il browser apre la busta: una chiave delle chat ben fatta (la
+   pubblica che dice e' la sua), per il wallet registrato. Si scrive
+   con l'impronta, e torna true; nient'altro si tocca */
+async function collegaApriBustaP2P(sk, c){
+  const NT = window.NostrTools;
+  let k = null;
+  try { k = JSON.parse(NT.nip44.decrypt(c.busta, NT.nip44.getConversationKey(sk, c.da))); } catch(e) { return false; }
+  const ksk = String((k && k.chat) || '');
+  if (!/^[0-9a-f]{64}$/.test(ksk)) return false;
+  let pub = '';
+  try { pub = NT.getPublicKey(NT.utils.hexToBytes(ksk)); } catch(e) { return false; }
+  if (String(k.pub || '') !== pub) return false;
+  const imp = (typeof walletUnicoStato !== 'undefined' && walletUnicoStato) ? walletUnicoStato.impronta : '';
+  if (imp && c.impronta !== imp) return false;
+  return chatRadiceRicevutaScrivi({sk: ksk, pub: pub}, c.impronta);
+}
+/* le parole sono arrivate: la radice si rifa', la scorta si rifa' dalle
+   parole e la chat davanti si rilegge */
+function collegaArrivateP2P(){
+  p2pChatRadice = null; p2pChatRadiceNo = 0;
+  /* il foglio col codice, se e' ancora davanti, ha finito il suo mestiere */
+  const fg = el('confermaSheet'), tit = el('confTit');
+  if (fg && tit && fg.classList.contains('open') && tit.textContent === COLLEGA_TITOLO) {
+    fg.classList.remove('open');
+    if (!document.querySelector('.sheet.open')) el('sheetBg').classList.remove('open');
+  }
+  toast(COLLEGA_FATTO_SITO, 6000);
+  chatRadiceP2P(false).then(() => {
+    if (typeof chatScortaP2P === 'function') chatScortaP2P(true);
+    const id = typeof chatScApertoP2P === 'function' ? chatScApertoP2P() : '';
+    if (id) { chatScRitiraP2P(id); chatScRidisegnaP2P(id); }
+  }).catch(() => {});
+}
+/* LA MINI APP GUARDA SE UN BROWSER CHIEDE: all'apertura e al ritorno in
+   vista, al piu' una volta ogni venti secondi; la stessa richiesta si
+   chiede una volta sola per pagina. */
+let collegaGuardato = 0;
+let collegaAscolta = false;
+let collegaChiesto = '';
+async function collegaGuardaP2P(){
+  if (!(typeof cloudTelegram === 'function' && cloudTelegram()) || !(Number(myTgId) > 0)
+      || (typeof DEMO !== 'undefined' && DEMO)) return;
+  if (Date.now() - collegaGuardato < 20000) return;
+  collegaGuardato = Date.now();
+  const st = await cassettaApi('').catch(() => null);
+  const s = st && st.ok && st.d && st.d.sito;
+  if (!s || !FORMA_HEX64.test(String(s.pub || '')) || s.consegna || collegaChiesto === s.pub) return;
+  collegaChiesto = s.pub;
+  chiediConferma({titolo: COLLEGA_MINIAPP_TITOLO, corpo: collegaCorpoMiniApp(codiceCollegaP2P(s.pub)),
+    etichetta: 'Sì, collega',
+    poi: () => collegaConsegnaP2P(s.pub),
+    poiNo: () => { cassettaApi('/ritirata', {verso: 'sito'}).catch(() => {}); }});
+}
+/* la Mini App consegna, col si' di chi ha il telefono in mano */
+async function collegaConsegnaP2P(pub){
+  let parole = '';
+  try { parole = await paroleChatQuiP2P(); } catch(e) { parole = ''; }
+  if (!parole) { toast(COLLEGA_SENZA_PAROLE, 6000); return false; }
+  await caricaNostrTools();
+  const NT = window.NostrTools;
+  /* nella busta SOLO la chiave delle chat: le parole restano qui */
+  const rad = radiceChatDaParoleP2P(await caricaBitcoin(), NT, parole);
+  if (!rad) { toast(COLLEGA_SENZA_PAROLE, 6000); return false; }
+  const usa = NT.generateSecretKey();
+  const busta = NT.nip44.encrypt(JSON.stringify({chat: rad.sk, pub: rad.pub}), NT.nip44.getConversationKey(usa, pub));
+  const r = await cassettaApi('/consegna', {verso: 'sito', da: NT.getPublicKey(usa), busta: busta,
+                                            impronta: await onchainImpronta(parole)});
+  toast(r.ok ? COLLEGA_FATTO_MINIAPP : ((r.d && r.d.detail) || 'Non è partito: riprova'), 6000);
+  return !!r.ok;
+}
 /* PURA (sul cassetto e sul mazzo): le chiavi d'ordine che QUESTO
    dispositivo ha in mano — quella nata qui a caso (`ordineSk`), e quella
    del profilo di scambio. */
@@ -153901,10 +154209,14 @@ function chatMercCandidateP2P(id){
     try { v.push({sk: c.ordineSk, pub: NT.getPublicKey(NT.utils.hexToBytes(c.ordineSk))}); } catch(e) {}
   const mz = (typeof mazzoMostro === 'function') ? mazzoMostro() : null;
   if (mz && mz.sk) try { v.push(chiaveOrdineMercatinoP2P(mz.sk, id)); } catch(e) {}
+  /* (18 dic 2026, chat-dalle-parole) ...e quella della CHIAVE DELLE CHAT,
+     dalle 12 parole: la stessa su ogni dispositivo che le ha */
+  const rad = chatRadiceOraP2P();
+  if (rad && rad.sk) try { v.push(chiaveOrdineMercatinoP2P(rad.sk, id)); } catch(e) {}
   /* ...e I LUCCHETTI DELLA SCORTA (20 ott 2026) che il server ha bruciato
      per questo ordine come MIEI: quelli nati qui a caso (la chiave
-     segreta e' in questa memoria) e quelli nati dal profilo (col seme
-     che il server ripete) */
+     segreta e' in questa memoria) e quelli nati da un seme (col seme che
+     il server ripete) — dal profilo, o dalla chiave delle chat */
   const info = p2pChatMercInfo[id] || {};
   const loc = chatScortaLocaleP2P();
   for (const pub of (info.mie || [])) {
@@ -153912,6 +154224,8 @@ function chatMercCandidateP2P(id){
     const seme = (info.semi || {})[pub];
     if (seme && mz && mz.sk)
       try { const k = chiaveScortaP2P(mz.sk, seme); if (k.pub === pub) v.push(k); } catch(e) {}
+    if (seme && rad && rad.sk)
+      try { const k = chiaveScortaP2P(rad.sk, seme); if (k.pub === pub) v.push(k); } catch(e) {}
   }
   return v;
 }
@@ -153989,21 +154303,37 @@ function chatScortaP2P(forza){
        lucchetto morto qui puo' essere vivo su un altro dispositivo. */
     const nude = Array.isArray(d.nude) ? d.nude.filter(p => /^[0-9a-f]{64}$/.test(p)) : [];
     const morti = nude.filter(p => !(p in loc));
-    if (((d.quante | 0) >= (d.ricarica | 0) || (d.piena | 0) <= (d.quante | 0)) && !morti.length) {
+    /* (18 dic 2026, chat-dalle-parole) LA CHIAVE DELLE CHAT, se qui ci
+       sono le 12 parole: i lucchetti nascono da lei, e quelli in scorta
+       nati da un'altra parte — a caso, o dal profilo di scambio, che per
+       un account Telegram il server sa ricavare — si ritirano e
+       rinascono dalle parole. Quelli gia' bruciati per un ordine restano:
+       sono la chiave di una chat aperta */
+    const rad = await chatRadiceP2P(false);
+    const semi = (d.semi && typeof d.semi === 'object') ? d.semi : {};
+    const altrui = (rad && rad.sk) ? Object.keys(semi).filter(p => {
+      if (!/^[0-9a-f]{64}$/.test(p)) return false;
+      try { return chiaveScortaP2P(rad.sk, String(semi[p])).pub !== p; } catch(e) { return true; }
+    }) : [];
+    if (((d.quante | 0) >= (d.ricarica | 0) || (d.piena | 0) <= (d.quante | 0))
+        && !morti.length && !altrui.length && !(rad && nude.length)) {
       if (cambiata) chatScortaScriviP2P(loc);
       return d;
     }
-    const mz = await chatMercProfiloP2P();
-    const ritira = (mz && mz.sk) ? nude : [];
-    const quante = (d.quante | 0) - ritira.length;
+    const mz = (rad && rad.sk) ? null : await chatMercProfiloP2P();
+    const ritira = ((rad && rad.sk) || (mz && mz.sk)) ? nude : [];
+    const quante = (d.quante | 0) - ritira.length - altrui.length;
     const manca = (d.piena | 0) - quante;
-    if (!ritira.length && (quante >= (d.ricarica | 0) || manca <= 0)) {
+    if (!ritira.length && !altrui.length && (quante >= (d.ricarica | 0) || manca <= 0)) {
       if (cambiata) chatScortaScriviP2P(loc);
       return d;
     }
     const lucchetti = [];
     for (let i = 0; i < manca; i++) {
-      if (mz && mz.sk) {
+      if (rad && rad.sk) {
+        const seme = NT.utils.bytesToHex(NT.generateSecretKey().slice(0, 16));
+        lucchetti.push({pub: chiaveScortaP2P(rad.sk, seme).pub, seme: seme});
+      } else if (mz && mz.sk) {
         /* 16 byte a caso: quelli del generatore di chiavi */
         const seme = NT.utils.bytesToHex(NT.generateSecretKey().slice(0, 16));
         lucchetti.push({pub: chiaveScortaP2P(mz.sk, seme).pub, seme: seme});
@@ -154015,7 +154345,7 @@ function chatScortaP2P(forza){
       }
     }
     chatScortaScriviP2P(loc);
-    d = await chatScFetch('scorta', {lucchetti: lucchetti, ritira: ritira});
+    d = await chatScFetch('scorta', {lucchetti: lucchetti, ritira: ritira, ritira_semi: altrui});
     /* i ritirati se ne vanno anche da qui: il server non li tiene piu' */
     if (ritira.length && Array.isArray(d && d.vivi)) {
       const ora = chatScortaLocaleP2P();
@@ -154063,6 +154393,14 @@ async function chatMercDichiaraP2P(id, forza){
   /* la chat ferma non accetta niente di nuovo, chiavi comprese */
   if (o.ferma) return null;
   if ((o.mie || []).length && !forza) {
+    /* (18 dic 2026, chat-dalle-parole) prima la CHIAVE DELLE CHAT: se le
+       12 parole sono qui (o nel cloud di Telegram), la chiave mia che il
+       server conosce si ricalcola da lei */
+    if (!chatRadiceOraP2P()) {
+      await chatRadiceP2P(false);
+      const ora = chatMercChiaveP2P(chatScRigaP2P(id));
+      if (ora) return ora;
+    }
     /* (20 ott 2026) il server conosce una chiave mia nata dal profilo —
        un lucchetto della scorta — e il profilo qui non e' ancora in
        mano: lo si ritrova, e si riguarda, prima di dire «altrove» */
@@ -154071,13 +154409,26 @@ async function chatMercDichiaraP2P(id, forza){
       const ora = chatMercChiaveP2P(chatScRigaP2P(id));
       if (ora) return ora;
     }
+    /* ...e se qui le parole mancano e si possono chiedere alla Mini App,
+       il piede lo dice («Collega questo browser»): serve sapere se un
+       wallet c'e' */
+    if (Number(myTgId) > 0 && !(typeof cloudTelegram === 'function' && cloudTelegram())
+        && !onchainSemeLocale() && !walletUnicoStato && typeof walletUnicoLeggi === 'function')
+      await walletUnicoLeggi().catch(() => null);
     return null;
   }
-  await chatMercProfiloP2P();
-  let k = chatMercCandidateP2P(id).slice(-1)[0] || null;
-  /* il profilo dice la sua per ultimo: se c'e', la chiave e' la sua */
-  const mz = (typeof mazzoMostro === 'function') ? mazzoMostro() : null;
-  if (mz && mz.sk) k = chiaveOrdineMercatinoP2P(mz.sk, id);
+  /* LA CHIAVE NUOVA: dalle 12 parole, che qui possono anche nascere (18
+     dic 2026); senza, la strada di ieri — il profilo, o a caso */
+  const rad = await chatRadiceP2P(true);
+  let k = null;
+  if (rad && rad.sk) k = chiaveOrdineMercatinoP2P(rad.sk, id);
+  else {
+    await chatMercProfiloP2P();
+    k = chatMercCandidateP2P(id).slice(-1)[0] || null;
+    /* il profilo dice la sua per ultimo: se c'e', la chiave e' la sua */
+    const mz = (typeof mazzoMostro === 'function') ? mazzoMostro() : null;
+    if (mz && mz.sk) k = chiaveOrdineMercatinoP2P(mz.sk, id);
+  }
   if (!k) {
     /* nessun profilo: la chiave nasce qui, e vive nel cassetto della
        chat — se ne va con lei, a ordine concluso */
@@ -156135,10 +156486,17 @@ function chatScPiedeP2P(o, c){
   /* nel mercatino: il server conosce chiavi d'ordine mie, e nessuna e'
      di questo dispositivo — la chat e' aperta altrove */
   const altroveOrdine = !!(o && o.mercatino && (o.mie || []).length && !chatScTradeP2P(o));
-  if (altroveOrdine || chatScAltroveP2P(c) || (c && !c.sk && c.mioUltimo))
-    return {modo: 'altrove', html:
-      '<div class="hint">Questa chat è aperta su un altro dispositivo o browser. Riaprila da lì e torna anche qui; se la continui qui, i messaggi di prima qui non si vedono.</div>'
+  if (altroveOrdine || chatScAltroveP2P(c) || (c && !c.sk && c.mioUltimo)) {
+    /* (18 dic 2026, chat-dalle-parole) in una chat che presenta il
+       server, un browser col solo login Telegram e senza le 12 parole le
+       puo' chiedere alla Mini App: e' la strada che non perde niente */
+    const collega = !!(o && o.mercatino && chatCollegabileP2P());
+    return {modo: collega ? 'collega' : 'altrove', html:
+      (collega ? '<div class="hint">' + esc(COLLEGA_RIGA_CHAT) + '</div>'
+         + '<button class="btn orange" onclick="collegaQuestoBrowser()">' + esc(COLLEGA_TASTO) + '</button>' : '')
+      + '<div class="hint">Questa chat è aperta su un altro dispositivo o browser. Riaprila da lì e torna anche qui; se la continui qui, i messaggi di prima qui non si vedono.</div>'
       + '<button class="btn ghost" onclick="continuaChatScambioP2P()">Continua la chat qui</button>'};
+  }
   /* L'ALTRA PARTE NON HA NESSUNA CHIAVE (20 ott 2026): non ha aperto
      Barattolo da quando c'e' la scorta. La si puo' chiamare: un avviso,
      col tasto che la porta dritta qui */
@@ -159812,6 +160170,17 @@ async function avvia(){
        prepara, e le parole nate sul sito arrivano: prima della ronda */
     if (cloudTelegram() && Number(myTgId) > 0) setTimeout(() => { walletDallaCassetta().catch(() => {}); }, 5500);
     else if (Number(myTgId) > 0 && myNpubAccesso && !onchainSemeLocale()) setTimeout(() => { walletDallaBustaNostr({silenzioso: true}).catch(() => {}); }, 5500);
+    /* (18 dic 2026, chat-dalle-parole) un browser che chiede di
+       collegarsi: all'apertura, e a ogni ritorno in vista */
+    if (cloudTelegram() && Number(myTgId) > 0) {
+      setTimeout(() => { collegaGuardaP2P().catch(() => {}); }, 7000);
+      if (!collegaAscolta) {
+        collegaAscolta = true;
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') collegaGuardaP2P().catch(() => {});
+        });
+      }
+    }
     setTimeout(() => { walletBackupRonda().catch(() => {}); }, 6000);
     allineaContoP2P();   // il P2P sul dispositivo si lega a QUESTO conto (vedi «IL CONTO SUL DISPOSITIVO»)
     aggiornaAdmDot(me.in_revisione || 0);   // il pallino dei moderatori

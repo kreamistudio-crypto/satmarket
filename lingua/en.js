@@ -17224,5 +17224,20 @@
   "Il tuo wallet on-chain è in Telegram": "Your on-chain wallet is in Telegram",
   "Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l'acquisto da @ilbarattolobot.": "This offer needs your on-chain wallet, which is in Telegram: complete the purchase from @ilbarattolobot.",
   "Apri in Telegram": "Open in Telegram",
+  /* ---- la chat dalle 12 parole, «Collega questo browser» (18 dic 2026) ---- */
+  "🔗 Collega questo browser": "🔗 Link this browser",
+  "Le chiavi di questa chat nascono dalle 12 parole del tuo wallet, che stanno nella Mini App di Telegram. Collega questo browser: riceve solo la chiave delle chat, le parole restano sul telefono.": "The keys of this chat come from the 12 words of your wallet, which are in the Telegram Mini App. Link this browser: it only gets the chat key, the words stay on your phone.",
+  "🔗 Collegare un browser?": "🔗 Link a browser?",
+  "✅ Browser collegato: le chat arrivano anche qui": "✅ Browser linked: your chats arrive here too",
+  "✅ Fatto: torna nel browser, le chat arrivano lì": "✅ Done: go back to the browser, your chats arrive there",
+  "Il collegamento non è stato confermato: se vuoi, chiedilo di nuovo": "The link was not confirmed: ask again if you want",
+  "Qui non trovo le 12 parole del tuo wallet: la chiave delle chat nasce da loro": "I can't find the 12 words of your wallet here: the chat key comes from them",
+  "Apri Barattolo nella Mini App di Telegram: ti chiederà di confermare. Il codice deve essere lo stesso: {}": "Open Barattolo in the Telegram Mini App: it will ask you to confirm. The code must be the same: {}",
+  "Aspetto la conferma dalla Mini App di Telegram. Il codice: {}": "Waiting for confirmation from the Telegram Mini App. The code: {}",
+  "Un browser entrato col tuo account chiede la chiave delle chat, per aprirle anche lì. Le 12 parole restano qui: con questa chiave si leggono le chat, i sats no. Conferma solo se sei stato tu e se il codice è lo stesso: {}": "A browser signed in with your account is asking for the chat key, to open your chats there too. The 12 words stay here: this key reads chats, not sats. Confirm only if it was you and the code is the same: {}",
+  "Sì, collega": "Yes, link it",
+  "Non riesco a chiederlo adesso: riprova": "I can't ask for it right now: try again",
+  "Non è partito: riprova": "It didn't go through: try again",
+  "Il browser si collega solo dalla Mini App di Telegram": "A browser can only be linked from the Telegram Mini App",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

@@ -52521,8 +52521,11 @@ def prove_fogli_di_casa():
           "scheda dalla Classifica Streak: il segno («Segnali/Confermi/Togli "
           "…?», una chiamata sola) e «Invii questo messaggio …?»; e il ban "
           "(«Banni …?» e «Togli il ban a …?», una chiamata sola), e «Metti "
-          "in disputa l'ordine …?» sugli ordini di chi è bannato)",
-          181, solo_codice(mini).count("chiediConferma({"))
+          "in disputa l'ordine …?» sugli ordini di chi è bannato; e le tre di «Collega "
+          "questo browser»: il codice nel browser, il codice dopo «Apri Telegram», e "
+          "«🔗 Collegare un browser?» nella Mini App; e «Il tuo wallet on-chain è in "
+          "Telegram» della cassa $₿aratto on-chain dalla web app)",
+          185, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -109587,7 +109590,9 @@ def prove_chat_scambio():
            ("novita", "ordini: ids"),
            # (20 ott 2026) la scorta: la domanda vuota, e i lucchetti (solo
            # parti pubbliche e semi: lo guarda `prove_chat_dalla_notifica`)
-           ("scorta", "lucchetti: []"), ("scorta", "lucchetti: lucchetti, ritira: ritira")],
+           # (18 dic 2026, chat-dalle-parole) ...e `ritira_semi`: pubbliche
+           # di lucchetti miei nati da un altro seme, da rifare dalle parole
+           ("scorta", "lucchetti: []"), ("scorta", "lucchetti: lucchetti, ritira: ritira, ritira_semi: altrui")],
           sorted((a, b.strip()) for a, b in chiamate))
     prova("...e nessuna porta una chiave segreta o un testo", [],
           [b for _, b in chiamate if re.search(r"\bsk\b|testo|\.msgs", b)])
@@ -175277,6 +175282,218 @@ def prove_cassetta_telegram():
     prova("un account Nostr nativo non usa la seconda cassetta", ["", False, 0], o["nNativo"])
     prova("NESSUNA FUGA nei log: ne' le parole ne' la chiave della cassetta", False, o["diario"])
 
+BANCO_CHAT_DALLE_PAROLE = r"""
+const fs = require('fs'), vm = require('vm');
+vm.runInThisContext(fs.readFileSync(process.argv[2], 'utf8'));
+const NT = NostrTools;
+const window = {NostrTools: NT};
+const B = new Function(fs.readFileSync(process.argv[3], 'utf8') + '; return BarattoloBTC;')();
+const V = JSON.parse(fs.readFileSync(process.argv[4], 'utf8'));
+const A = V.bip39_english[0].parole, C = V.bip39_english[1].parole;
+const diario = [];
+for (const m of ['log', 'warn', 'error', 'info']) console[m] = (...a) => diario.push(a.map(String).join(' '));
+const FORMA_HEX64 = /^[0-9a-f]{64}$/;
+const ONCHAIN_CLOUD = 'barattolo_onchain';
+let TG = false, myTgId = 5, CLOUD = {}, LS = '', MEM = {}, POSTE = [], TOAST = [], FOGLI = [];
+let walletUnicoStato = null, NASCE = '', NASCE_ERR = false;
+const localStorage = {getItem: k => (k in MEM ? MEM[k] : null), setItem: (k, v) => { MEM[k] = String(v); },
+                      removeItem: k => { delete MEM[k]; }};
+const cloudTelegram = () => (TG ? {} : null);
+const cloudLeggiEsito = async (k) => ({ok: true, testo: CLOUD[k] || ''});
+const caricaNostrTools = async () => {};
+const caricaBitcoin = async () => B;
+const onchainSemeLocale = () => LS;
+const onchainScriviLocale = (p) => { LS = p; return true; };
+const onchainSemeAssicurato = async () => { if (NASCE_ERR) throw new Error('altrove'); LS = NASCE; return NASCE; };
+const walletImpronte = new Map();
+const toast = (t) => TOAST.push(t);
+const haptic = () => {};
+const chiediConferma = (c) => FOGLI.push(c);
+const el = () => null;
+const tgMiniappLink = '', BOT_TG = 'ilbarattolobot';
+let RISPOSTA = null;
+const cassettaApi = async (via, corpo) => { POSTE.push([via, JSON.stringify(corpo || null)]); return RISPOSTA || {ok: true, d: {}}; };
+__PEZZI__
+const out = {};
+(async () => {
+  try {
+    const rA = radiceChatDaParoleP2P(B, NT, A), rA2 = radiceChatDaParoleP2P(B, NT, '  ' + A + ' '), rC = radiceChatDaParoleP2P(B, NT, C);
+    out.radice = [FORMA_HEX64.test(rA.sk), rA.sk === rA2.sk && rA.pub === rA2.pub, rA.sk !== rC.sk,
+                  radiceChatDaParoleP2P(B, NT, 'parole storte non valide'), radiceChatDaParoleP2P(B, NT, '')];
+    /* LA STRADA E' SUA: non e' la chiave del seme ne' quella senza etichetta */
+    const seme = B.mnemonicToSeedSync(A, '');
+    out.etichetta = [rA.sk !== NT.utils.bytesToHex(seme.slice(0, 32)),
+                     rA.sk !== NT.utils.bytesToHex(NT.hmac(NT.sha256, seme, new TextEncoder().encode('barattolo/mercatino/chat/v1')))];
+    /* due dispositivi con le stesse parole: stessa chiave d'ordine, stessi lucchetti */
+    out.dueDispositivi = [chiaveOrdineMercatinoP2P(rA.sk, 'm7').pub === chiaveOrdineMercatinoP2P(rA2.sk, 'm7').pub,
+                          chiaveOrdineMercatinoP2P(rA.sk, 'm7').pub !== chiaveOrdineMercatinoP2P(rA.sk, 'm8').pub,
+                          chiaveScortaP2P(rA.sk, 'ab12').pub === chiaveScortaP2P(rA2.sk, 'ab12').pub,
+                          chiaveOrdineMercatinoP2P(rA.sk, 'm7').pub !== chiaveOrdineMercatinoP2P(rC.sk, 'm7').pub];
+    out.codice = [codiceCollegaP2P('0000002a' + 'f'.repeat(56)), codiceCollegaP2P('ffffffff'), codiceCollegaP2P('zz'),
+                  codiceCollegaP2P(rA.pub) === codiceCollegaP2P(rA.pub)];
+    /* LA RICERCA SENZA NASCITA: parole qui, poi niente, poi nascita che fallisce */
+    LS = A; p2pChatRadice = null; p2pChatRadiceNo = 0;
+    out.cercaQui = (await chatRadiceP2P(false)).sk === rA.sk;
+    LS = ''; p2pChatRadice = null; p2pChatRadiceNo = 0;
+    const niente = await chatRadiceP2P(false);
+    out.cercaNiente = [niente, p2pChatRadiceNo > 0];
+    NASCE_ERR = true;
+    out.nasceAltrove = [await chatRadiceP2P(true), LS];
+    NASCE_ERR = false; NASCE = C; p2pChatRadiceNo = 0;
+    out.nasce = [(await chatRadiceP2P(true)).sk === rC.sk, LS === C];
+    /* nel cloud di Telegram, dentro la Mini App */
+    LS = ''; p2pChatRadice = null; p2pChatRadiceNo = 0; TG = true; CLOUD[ONCHAIN_CLOUD] = JSON.stringify({parole: A});
+    out.cloud = [(await chatRadiceP2P(false)).sk === rA.sk, LS === A];
+    /* ---- COLLEGA: la Mini App consegna, il browser apre ---- */
+    const imp = await onchainImpronta(A);
+    walletUnicoStato = {impronta: imp};
+    const skB = NT.generateSecretKey(), pubB = NT.getPublicKey(skB);
+    POSTE = []; TOAST = [];
+    const fatto = await collegaConsegnaP2P(pubB);
+    const posta = POSTE.find(x => x[0] === '/consegna');
+    const corpo = JSON.parse(posta[1]);
+    const dentro = JSON.parse(NT.nip44.decrypt(corpo.busta, NT.nip44.getConversationKey(skB, corpo.da)));
+    out.consegna = [fatto, corpo.verso, corpo.impronta === imp, Object.keys(dentro).sort(), dentro.chat === rA.sk,
+                    POSTE.some(x => x[1].indexOf(A.split(' ')[0] + ' ' + A.split(' ')[1]) >= 0)];
+    /* il browser: niente parole qui, wallet registrato */
+    TG = false; LS = ''; MEM = {}; p2pChatRadice = null; p2pChatRadiceNo = 0;
+    out.collegabilePrima = chatCollegabileP2P();
+    const c = {da: corpo.da, busta: corpo.busta, impronta: corpo.impronta};
+    out.altraChiave = await collegaApriBustaP2P(NT.generateSecretKey(), c);
+    out.apre = [await collegaApriBustaP2P(skB, c), LS, chatRadiceRicevutaP2P() && chatRadiceRicevutaP2P().sk === rA.sk];
+    out.salvato = [Object.keys(MEM), JSON.stringify(MEM).indexOf(A.split(' ').slice(0, 3).join(' ')) >= 0];
+    out.collegabileDopo = chatCollegabileP2P();
+    out.radiceDalCollegamento = (await chatRadiceP2P(false)).sk === rA.sk;
+    out.chiaveOrdineUguale = chiaveOrdineMercatinoP2P((await chatRadiceP2P(false)).sk, 'm7').pub
+                             === chiaveOrdineMercatinoP2P(rA.sk, 'm7').pub;
+    /* un wallet sostituito: la chiave ricevuta non vale piu' */
+    walletUnicoStato = {impronta: 'deadbeef'};
+    out.walletCambiato = [chatRadiceRicevutaP2P(), chatCollegabileP2P()];
+    walletUnicoStato = {impronta: imp};
+    /* buste storte */
+    MEM = {};
+    const busta = (o) => NT.nip44.encrypt(JSON.stringify(o), NT.nip44.getConversationKey(NT.utils.hexToBytes(corpo.da.length ? '1'.repeat(64) : ''), pubB));
+    const daUno = NT.getPublicKey(NT.utils.hexToBytes('1'.repeat(64)));
+    out.storte = [
+      await collegaApriBustaP2P(skB, {da: daUno, busta: busta({chat: rA.sk, pub: rC.pub}), impronta: imp}),
+      await collegaApriBustaP2P(skB, {da: daUno, busta: busta({chat: 'zz', pub: rA.pub}), impronta: imp}),
+      await collegaApriBustaP2P(skB, {da: daUno, busta: busta({parole: A}), impronta: imp}),
+      await collegaApriBustaP2P(skB, {da: daUno, busta: busta({chat: rA.sk, pub: rA.pub}), impronta: 'deadbeef'}),
+      Object.keys(MEM).length];
+    /* chi puo' collegarsi */
+    const giudica = (tg, id, ls, wu) => { TG = tg; myTgId = id; LS = ls; walletUnicoStato = wu; return chatCollegabileP2P(); };
+    out.collegabile = [giudica(false, 5, '', {impronta: imp}), giudica(true, 5, '', {impronta: imp}),
+                       giudica(false, -5, '', {impronta: imp}), giudica(false, 5, A, {impronta: imp}),
+                       giudica(false, 5, '', {impronta: ''}), giudica(false, 5, '', null)];
+    /* il browser che chiede: dentro Telegram o senza conto, niente richiesta */
+    TG = true; myTgId = 5; LS = ''; POSTE = [];
+    out.chiedeInTg = [await collegaQuestoBrowser(), POSTE.length];
+    TG = false; myTgId = -5;
+    out.chiedeNostr = [await collegaQuestoBrowser(), POSTE.length];
+    /* la Mini App senza parole non consegna */
+    TG = true; myTgId = 5; LS = ''; CLOUD = {}; POSTE = []; TOAST = [];
+    out.senzaParole = [await collegaConsegnaP2P(pubB), POSTE.length, TOAST];
+    out.diario = diario.some(r => r.indexOf(A.split(' ').slice(0, 3).join(' ')) >= 0 || r.indexOf(rA.sk) >= 0);
+  } catch (e) { out.errore = String(e && e.stack || e); }
+  process.stdout.write(JSON.stringify(out));
+})();
+"""
+
+
+def prove_chat_dalle_parole():
+    """LA CHIAVE DELLE CHAT DALLE 12 PAROLE (18 dic 2026, cantiere
+    chat-dalle-parole; Andrea: la chat negli ordini «deve essere
+    sincronizzata tra i dispositivi, deve derivare dalle solite parole che
+    dipendono dal proprio wallet»; card «Solo la chiave delle chat»: le
+    parole non escono MAI dal telefono). Il banco fa girare i pezzi VERI
+    col bundle vero: la radice (stessa sui due dispositivi, la sua
+    etichetta), la ricerca che non fa nascere niente, la consegna della
+    Mini App (nella busta SOLO la chiave delle chat), il browser che apre
+    e tiene la chiave con l'impronta del wallet, le buste storte, chi si
+    puo' collegare. Le porte del server le gira `collaudo_wallet_unico`
+    (5e)."""
+    import json as _json, shutil as _sh, subprocess as _sp, tempfile as _tf, os as _os
+    print("\n[la chiave delle chat dalle 12 parole, e «Collega questo browser»]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = _SORGENTE
+    i0 = mini.index("const CHAT_RADICE_ETICHETTA = ")
+    i1 = mini.index("/* PURA (sul cassetto e sul mazzo): le chiavi d'ordine che QUESTO", i0)
+    blocco = mini[i0:i1]
+    nudo = re.sub(r"/\*[\s\S]*?\*/", "", blocco)
+    prova("la busta verso il browser porta SOLO la chiave delle chat, mai le parole", (True, False),
+          ("NT.nip44.encrypt(JSON.stringify({chat: rad.sk, pub: rad.pub})" in nudo,
+           "JSON.stringify({parole" in nudo))
+    prova("...il browser non scrive mai le parole del wallet", 0, nudo.count("onchainScriviLocale(") - nudo.count(
+        "onchainScriviLocale(p); return p;"))
+    prova("verso il browser consegna solo la Mini App (con l'initData)", True,
+          'if verso == "sito" and not x_tg_init_data:\n        raise HTTPException(403' in src)
+    prova("il server ritira i lucchetti col seme SOLO miei e ancora in scorta", True,
+          "DELETE FROM scorta WHERE pub=? AND tg_id=? AND ordine='' AND seme<>''" in src)
+    prova("le candidate tengono anche le chiavi di ieri (profilo e a caso): le chat aperte si leggono",
+          (True, True, True),
+          ("chiaveOrdineMercatinoP2P(mz.sk, id)" in pezzo_js(mini, "function chatMercCandidateP2P(id){", "\n}\n"),
+           "chiaveOrdineMercatinoP2P(rad.sk, id)" in pezzo_js(mini, "function chatMercCandidateP2P(id){", "\n}\n"),
+           "c.ordineSk" in pezzo_js(mini, "function chatMercCandidateP2P(id){", "\n}\n")))
+    prova("al boot della Mini App si guarda se un browser chiede, e al ritorno in vista", (True, True),
+          ("setTimeout(() => { collegaGuardaP2P().catch(() => {}); }, 7000);" in mini,
+           "if (document.visibilityState === 'visible') collegaGuardaP2P().catch(() => {});" in mini))
+    prova("il piede «altrove» di una chat del mercatino offre il collegamento", True,
+          "o.mercatino && chatCollegabileP2P()" in pezzo_js(mini, "function chatScPiedeP2P(o, c){", "\n}\n"))
+    node = _sh.which("node")
+    if not node:
+        salta("il banco della chiave delle chat", "node non c'e'")
+        return
+    pezzi = (pezzo_js(mini, "async function onchainImpronta(parole){", "\n}\n") + "\n}\n"
+             + re.search(r"const CHATSC_MERC_ETICHETTA = [^\n]+", mini).group(0) + "\n"
+             + re.search(r"const CHATSC_SCORTA_ETICHETTA = [^\n]+", mini).group(0) + "\n"
+             + pezzo_js(mini, "function chiaveOrdineMercatinoP2P(sk, id){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function chiaveScortaP2P(sk, seme){", "\n}\n") + "\n}\n" + blocco)
+    cart = _tf.mkdtemp(prefix="chatparole_")
+    pb = _os.path.join(cart, "banco.js")
+    open(pb, "w", encoding="utf-8").write(BANCO_CHAT_DALLE_PAROLE.replace("__PEZZI__", pezzi))
+    r = _sp.run([node, pb, "vendor/nostr.bundle.js", _os.path.join(QUI, "vendor", "btc.bundle.js"),
+                 _os.path.join(QUI, "vendor", "vettori-bip.json")],
+                capture_output=True, text=True, timeout=120, encoding="utf-8")
+    _sh.rmtree(cart, ignore_errors=True)
+    prova("il banco della chiave delle chat gira", "", (r.stderr or "")[-900:])
+    if r.returncode or not r.stdout.strip():
+        return
+    o = _json.loads(r.stdout)
+    prova("banco: nessun errore", None, o.get("errore"))
+    if o.get("errore"):
+        return
+    prova("LA RADICE: una chiave vera, la stessa con le stesse parole, un'altra con altre; parole storte = null",
+          [True, True, True, None, None], o["radice"])
+    prova("...con la sua etichetta: non e' il seme nudo ne' la strada delle chiavi d'ordine", [True, True], o["etichetta"])
+    prova("DUE DISPOSITIVI con le stesse parole: stessa chiave d'ordine e stessi lucchetti; ordini e parole diverse no",
+          [True, True, True, True], o["dueDispositivi"])
+    prova("il codice di sei cifre: dalla pubblica, uguale sui due schermi", ["000 042", "967 295", "000 000", True], o["codice"])
+    prova("LA RICERCA: con le parole qui la radice e' loro", True, o["cercaQui"])
+    prova("...senza parole niente nasce, e il «no» si ricorda", [None, True], o["cercaNiente"])
+    prova("...la nascita che fallisce (wallet nato altrove) non inventa una chiave", [None, ""], o["nasceAltrove"])
+    prova("...la nascita riuscita da' la radice delle parole nuove", [True, True], o["nasce"])
+    prova("...dentro Telegram le parole arrivano dal cloud", [True, True], o["cloud"])
+    prova("LA MINI APP CONSEGNA verso il browser: busta chiusa con l'impronta, dentro SOLO chiave e pubblica, "
+          "nessuna parola nei corpi", [True, "sito", True, ["chat", "pub"], True, False], o["consegna"])
+    prova("il browser senza parole, col wallet registrato, si puo' collegare", True, o["collegabilePrima"])
+    prova("una busta chiusa verso un'altra chiave non apre niente", False, o["altraChiave"])
+    prova("IL BROWSER APRE: tiene la chiave delle chat, le parole NO", [True, "", True], o["apre"])
+    prova("...salvata solo la chiave delle chat, nessuna parola nella memoria", [["barattolo_chat_radice_5"], False], o["salvato"])
+    prova("...dopo, il collegamento non si offre piu'", False, o["collegabileDopo"])
+    prova("...e la radice del browser e' quella del telefono: stessa chiave d'ordine", [True, True],
+          [o["radiceDalCollegamento"], o["chiaveOrdineUguale"]])
+    prova("un wallet sostituito: la chiave ricevuta non vale piu', e il collegamento torna", [None, True], o["walletCambiato"])
+    prova("buste storte (pubblica che non e' sua, chiave storta, parole, impronta di un altro wallet) non scrivono niente",
+          [False, False, False, False, 0], o["storte"])
+    prova("chi si collega: solo un conto Telegram, fuori da Telegram, senza parole, con un wallet registrato",
+          [True, False, False, False, False, False], o["collegabile"])
+    prova("dentro Telegram, o con un conto Nostr, il browser non chiede niente", [[False, 0], [False, 0]],
+          [o["chiedeInTg"], o["chiedeNostr"]])
+    prova("la Mini App senza parole non consegna, e lo dice", [False, 0, ["Qui non trovo le 12 parole del tuo wallet: la chiave delle chat nasce da loro"]],
+          o["senzaParole"])
+    prova("NESSUNA FUGA nei log: ne' le parole ne' la chiave delle chat", False, o["diario"])
+
+
 def prove_banco_chiavi_onchain():
     """IL BANCO DELLE CHIAVI ON-CHAIN (16 ott 2026, cantiere
     pagamento-onchain tappa 1b, richiesta di Andrea: «vorrei vederlo
@@ -220731,7 +220948,9 @@ def prove_chat_mercatino():
           # profilo, se la chiave mia che il server conosce e' un lucchetto
           # nato da lui: ma il «no» resta, e nessuna chiave nasce
           True, 0 <= cod_a.find("if ((o.mie || []).length && !forza) {")
-          < cod_a.find("if (ora) return ora;") < cod_a.find("return null;\n  }\n  await chatMercProfiloP2P();"))
+          < cod_a.find("if (ora) return ora;")
+          # (18 dic 2026, chat-dalle-parole) la chiave nuova prima dalle parole
+          < cod_a.find("return null;\n  }\n  \n  const rad = await chatRadiceP2P(true);"))
     blocco_c = mini[mini.index("/* ═══ LA CHAT NELLO SCAMBIO (12 ott 2026, cantiere chat-nello-scambio,"):
                     mini.index("/* ═══ fine: la chat nello scambio ═══ */")]
     prova("GLI ELEMENTI della chat si cercano nella vista in primo piano: nessun `el('p2pChat` nel motore", 0,
@@ -221302,6 +221521,23 @@ def prove_chat_dalla_notifica():
           (rit[0], rit[1]["nude"], sorted(rit[1]["vivi"]),
            cc.execute("SELECT 1 FROM scorta WHERE pub=? AND tg_id=222", (K(3),)).fetchone() is not None))
     prova("...senza `ritira` la posa e' quella di ieri", 200, posa(cc, 777, [], 7)[0])
+    # (18 dic 2026, chat-dalle-parole) I SEMI E IL LORO RITIRO: chi ha la
+    # chiave delle chat dalle 12 parole ritira i lucchetti col seme nati
+    # dal profilo, e li rifa' dalle parole
+    cc.execute("DELETE FROM scorta WHERE tg_id=777")
+    posa(cc, 777, [{"pub": K(930), "seme": "d" * 32}, {"pub": K(931), "seme": "e" * 32}, {"pub": K(932)}], 8)
+    cc.execute("UPDATE scorta SET ordine='m78', giro=0 WHERE pub=?", (K(931),))
+    prova("LO STATO dice i semi dei lucchetti col seme ANCORA IN SCORTA (non i bruciati, non i nati a caso)",
+          {K(930): "d" * 32}, stz(cc, 777)["semi"])
+    prova("IL RITIRO DEI SEMI: storto = rifiutato intero", [400, 400, 400],
+          [posa(cc, 777, [], 9, [], "non una lista")[0], posa(cc, 777, [], 9, [], ["x" * 64])[0],
+           posa(cc, 777, [], 9, [], [K(i) for i in range(21)])[0]])
+    rs = posa(cc, 777, [{"pub": K(940), "seme": "f" * 32}], 10, [], [K(930), K(931), K(932), K(910), K(1)])
+    prova("...esce SOLO il lucchetto mio col seme ancora in scorta: quello bruciato per un ordine, quello "
+          "nato a caso e quelli di altri restano, e il nuovo entra",
+          (200, {K(940): "f" * 32}, sorted([K(931), K(932), K(940)]), True),
+          (rs[0], rs[1]["semi"], sorted(rs[1]["vivi"]),
+           cc.execute("SELECT 1 FROM scorta WHERE pub=? AND tg_id=222", (K(1),)).fetchone() is not None))
     cc.execute("DELETE FROM scorta WHERE tg_id=777")
     p1 = assegna(cc, "m1", 0, 222, 10)
     p2 = assegna(cc, "m2", 0, 222, 11)
@@ -221526,13 +221762,15 @@ console.log(JSON.stringify(c));
           [[[], [], 0], [[], [], 0], [["sheetBg.open", "trasportoSheet.open"], ["/api/me/avviso-trasporto"], 1]],
           [f["dallaChat"], f["ridisegno"], f["dopo"]] if f else None)
     sc = pezzo_js(mini, "function chatScortaP2P(forza){", "\n}\n")
+    # (18 dic 2026, chat-dalle-parole) tre nascite: dalla chiave delle
+    # chat, dal profilo, a caso
     prova("AL SERVER VA SOLO LA PARTE PUBBLICA: i lucchetti partono come {pub, seme}; la segreta nata a caso "
-          "resta in questa memoria, scritta PRIMA dell'invio", (2, 0, True),
+          "resta in questa memoria, scritta PRIMA dell'invio", (3, 0, True),
           (len(re.findall(r"lucchetti\.push\(\{pub: [^}]+, seme: [^}]+\}\)", sc)),
            # nessun oggetto spedito ha una chiave `sk:` (quella del profilo serve solo a ricavare)
            len(re.findall(r"lucchetti\.push\(\{[^\n]*\bsk:", sc)),
            # (27 nov 2026) il corpo porta anche `ritira`: solo parti pubbliche, quelle che il server ha detto
-           sc.find("chatScortaScriviP2P(loc);\n    d = await chatScFetch('scorta', {lucchetti: lucchetti, ritira: ritira});") > 0))
+           sc.find("chatScortaScriviP2P(loc);\n    d = await chatScFetch('scorta', {lucchetti: lucchetti, ritira: ritira, ritira_semi: altrui});") > 0))
 
     # --- 4) IL BANCO: il motore VERO, la scorta, due ordini, il moderatore ---
     i = mini.index("/* ═══ LA CHAT NELLO SCAMBIO (12 ott 2026, cantiere chat-nello-scambio,")
@@ -267018,7 +267256,7 @@ CATEGORIE = {
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
     annullata_pagata accordo_una_volta allegati_chat pdf_allegati
     modifica_massiva
-    venduto_canale esauriti_eliminabili nascondi_annuncio modifica_esauriti scorta_codici chat_mercatino chat_dalla_notifica profilo_chat_nostr
+    venduto_canale esauriti_eliminabili nascondi_annuncio modifica_esauriti scorta_codici chat_mercatino chat_dalla_notifica profilo_chat_nostr chat_dalle_parole
     modifica_massiva_foto miniature_leggere leva_mercato_lavoro
     allegati_da_telegram domande_compratore incasso_annuncio
     etichetta_alimenti fotografia_annuncio
@@ -273392,6 +273630,7 @@ def main():
               prove_cure_sbaratto_gruppo3,
               prove_cure_sbaratto_gruppo4,
               prove_nodo_pubblico,
+              prove_chat_dalle_parole,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

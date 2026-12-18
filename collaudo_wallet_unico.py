@@ -181,7 +181,8 @@ def main():
         "/api/wallet/cassetta/consegna", headers=h(tg),
         json=dict({"da": da, "busta": busta, "impronta": imp}, **({"verso": verso} if verso else {})))
     prova("all'inizio non c'e' cassetta", {"pub": "", "consegna": None,
-                                           "nostr": {"pub": "", "consegna": None}}, cas())
+                                           "nostr": {"pub": "", "consegna": None},
+                                           "sito": {"pub": "", "quando": 0, "consegna": None}}, cas())
     prova("senza identita' non si legge", True, c.get("/api/wallet/cassetta").status_code in (401, 403))
     prova("il sito consegna prima che la cassetta esista: 409 «nessuna»", (409, "nessuna"),
           (consegna().status_code, consegna().json().get("motivo")))
@@ -253,6 +254,71 @@ def main():
           [c.post("/api/wallet/cassetta/ritirata", headers=h(ALAN), json={"verso": "x"}).status_code,
            c.post("/api/wallet/cassetta/ritirata", headers=h(ALAN)).status_code])
     prova("l'altro account non vede la busta di Alan", {"pub": "", "consegna": None}, nb(ALTRO))
+
+    print("\n[5e. «Collega questo browser»: la terza cassetta, verso un browser (18 dic 2026, chat-dalle-parole)]")
+    S1, S2 = "d" * 64, "e" * 64
+    SRV._SECCHI.clear()   # le sezioni di sopra hanno speso il secchio della cassetta (30 l'ora)
+    sb = lambda tg=ALAN: cas(tg)["sito"]
+    collega = lambda pub, cl=None: (cl or sito).post("/api/wallet/cassetta/collega", json={"pub": pub})
+    prova("senza richiesta: niente da mostrare", {"pub": "", "quando": 0, "consegna": None}, sb())
+    prova("la Mini App non consegna verso un browser che non ha chiesto: 409 «nessuna»", (409, "nessuna"),
+          (consegna(verso="sito").status_code, consegna(verso="sito").json().get("motivo")))
+    r = collega(S1.upper())
+    prova("IL SITO chiede col solo cookie: 200, la pubblica (in minuscolo) e la durata", (200, 600, S1, True),
+          (r.status_code, r.json().get("durata"), sb()["pub"], sb()["quando"] > 0))
+    for pub in ("", "z" * 64, "a" * 63, None, ["a" * 64], 7):
+        prova(f"richiesta con {str(pub)[:12]!r}: 400", 400, collega(pub).status_code)
+    prova("senza identita': 401/403", True,
+          TestClient(SRV.app).post("/api/wallet/cassetta/collega", json={"pub": S1}).status_code in (401, 403))
+    sito_altro = TestClient(SRV.app)
+    sito_altro.cookies.set("barattolo_sessione", SRV.crea_sessione(ALTRO))
+    r = collega(S1, sito_altro)
+    prova("un account senza wallet non chiede: 409 «nessuno», e niente resta scritto", (409, "nessuno", ""),
+          (r.status_code, r.json().get("motivo"), sb(ALTRO)["pub"]))
+    try:
+        SRV._wallet_cassetta_collega(-7, S1, 1)
+        esito = None
+    except SRV.HTTPException as e:
+        esito = e.status_code
+    prova("un conto Nostr (id negativo) non usa la cassetta del browser: 403", 403, esito)
+    # LA PORTA: verso il browser consegna SOLO la Mini App
+    r = sito.post("/api/wallet/cassetta/consegna", json={"verso": "sito", "da": DA, "busta": BUSTA,
+                                                         "impronta": "73c5da0a"})
+    prova("il sito NON consegna verso un browser (nemmeno verso se stesso): 403, e niente busta",
+          (403, None), (r.status_code, sb()["consegna"]))
+    prova("...un'impronta che non e' il principale: 409", 409, consegna("deadbeef", verso="sito").status_code)
+    r = consegna(verso="sito")
+    st = sb()
+    prova("LA MINI APP consegna verso il browser: 200, la busta e' li' con l'impronta",
+          (200, S1, DA, BUSTA, "73c5da0a"),
+          (r.status_code, st["pub"], (st["consegna"] or {}).get("da"), (st["consegna"] or {}).get("busta"),
+           (st["consegna"] or {}).get("impronta")))
+    prova("...le altre due cassette non si toccano", (P2, None, None),
+          (cas()["pub"], cas()["consegna"], cas()["nostr"]["consegna"]))
+    prova("...il browser la legge col suo cookie", BUSTA, (sito.get("/api/wallet/cassetta").json()["sito"]["consegna"] or {}).get("busta"))
+    prova("...l'altro account non la vede", {"pub": "", "quando": 0, "consegna": None}, sb(ALTRO))
+    # la freschezza: richiesta e busta valgono 10 minuti dalla domanda
+    con2 = SRV._wallet_cassetta_db()
+    try:
+        quando = st["quando"]
+        prova("a 10 minuti dalla domanda c'e' ancora, un secondo dopo non si mostra piu'",
+              [S1, ""], [SRV._wallet_cassetta_stato(con2, ALAN, quando + 600)["sito"]["pub"],
+                         SRV._wallet_cassetta_stato(con2, ALAN, quando + 601)["sito"]["pub"]])
+        prova("...e scaduta la richiesta nemmeno la Mini App consegna: 409 «nessuna»", 409,
+              SRV._wallet_cassetta_consegna(ALAN, DA, BUSTA, "73c5da0a", quando + 601, "sito").status_code)
+    finally:
+        con2.close()
+    r = collega(S2)
+    prova("una richiesta NUOVA prende il posto della vecchia, busta compresa", (200, S2, None),
+          (r.status_code, sb()["pub"], sb()["consegna"]))
+    consegna(verso="sito")
+    r = sito.post("/api/wallet/cassetta/ritirata", json={"verso": "sito"})
+    prova("il browser ha le parole e ritira: via la busta E la richiesta", (200, {"pub": "", "quando": 0, "consegna": None}),
+          (r.status_code, sb()))
+    collega(S1)
+    r = c.post("/api/wallet/cassetta/ritirata", headers=h(ALAN), json={"verso": "sito"})
+    prova("la Mini App dice «No»: la richiesta se ne va", (200, ""), (r.status_code, sb()["pub"]))
+    prova("...e la cassetta della Mini App resta com'era", P2, cas()["pub"])
 
     print("\n[6. sostituire il principale non abbassa il pavimento]")
     r = c.post("/api/wallet/unico", headers=h(ALAN, "Alan"),

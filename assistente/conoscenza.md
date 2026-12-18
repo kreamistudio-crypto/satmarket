@@ -404,6 +404,8 @@ Gli articoli per adulti (il velo 18+) (dal 7 dicembre 2026; se nelle REGOLAZIONI
 
 La chat dell'ordine (se nelle REGOLAZIONI del pannello «Chat negli ordini del mercatino» è accesa): da quando chi compra ha pagato, chi compra e chi vende si scrivono dentro l'ordine, nella scheda «Ordini». La chat è cifrata e accetta foto e PDF; sotto i tuoi messaggi una ✓ vuol dire partito, due ✓✓ arrivato sul telefono dell'altra persona, e le due ✓✓ diventano arancioni quando l'ha letto. In una disputa il moderatore la può leggere. A ordine concluso la chat si cancella.
 
+La chat uguale su ogni dispositivo (dal 18 dicembre 2026): le chiavi delle chat degli ordini, degli scambi on-chain e di «💬 Contatta» nascono dalle 12 parole del wallet on-chain di Barattolo, quindi la stessa chat con tutti i messaggi si vede sul telefono e sul computer, e Barattolo non la può leggere. Chi non ha ancora il wallet se lo trova creato alla prima chat che apre (chi entra con Nostr tramite bunker può vedere una richiesta di firma in quel momento). Dentro la Mini App di Telegram e sul sito entrato con Nostr le parole ci sono già, e non serve niente. Sul sito entrato col solo login Telegram le parole non ci sono: nella chat compare «🔗 Collega questo browser». Lo si tocca, il sito mostra un codice di 6 cifre, si apre la Mini App sul telefono, che chiede «🔗 Collegare un browser?» con lo stesso codice, e si tocca «Sì, collega» solo se il codice è lo stesso e la richiesta è tua. Il browser riceve SOLO la chiave delle chat, cifrata: le 12 parole restano sul telefono, e con quella chiave si leggono le chat, mai i sats. Il collegamento si fa una volta per browser; la richiesta vale 10 minuti. Le chat aperte prima si leggono come prima, senza collegare niente. La chat degli scambi P2P Lightning resta legata alla chiave dello scambio, come sempre.
+
 Il feedback: ad affare concluso, dalla pagina dell'ordine, compratore e venditore si lasciano a vicenda un voto da 1 a 5 stelle con un commento breve (chi compra può aggiungere fino a 3 foto). Lo stesso vale per la recensione a fine scambio P2P, che va nella stessa media del profilo. Chi l'ha lasciato può modificarlo una volta sola (stelle e commento; le foto restano) oppure cancellarlo, entro 7 giorni da quando l'ha scritto: sotto il voto ci sono «✏️ Modifica» e «🗑 Cancella», con la data fino a cui valgono. Dopo diventa definitivo. Chi ha ricevuto il feedback viene avvisato del cambio, e sul profilo la riga porta la scritta «modificato». Cancellato è per sempre: su quell'affare non se ne può lasciare un altro. Il feedback lasciato da un altro non si può cambiare: se è offensivo o falso, lo può togliere solo un moderatore (scrivi allo staff). Nessuno può chiederti di cambiare un voto in cambio di qualcosa: se succede, segnalalo allo staff. Le recensioni che hai ricevuto le trovi tutte in un posto: Profilo → «Livello e recensioni» → «⭐ Recensioni ricevute» (oppure tocca le stelle sotto il tuo nome in cima al Profilo). Ci sono le ultime 50, del mercatino e degli scambi P2P insieme, come le vedono gli altri nel tuo negozio.
 
 <!-- pezzo libro-069 | libro -->
@@ -5255,4 +5257,12 @@ pubblico: no
 frase: Affitti una camera? Ora il prezzo può seguire le persone, come su Bed-and-Breakfast.it: dici quante persone sono comprese nel prezzo a notte, quanto paga una persona sola, il letto aggiunto con lo sconto per neonati e bambini e lo sconto per i soggiorni lunghi. Chi prenota sceglie adulti, bambini e neonati e vede il conto a righe prima di chiedere.
 dove: Vendi → 🏡 Affittare → sotto «👥 Ospiti per camera»; il calendario della casa (contatori Adulti, Bambini, Neonati).
 leva: BNB_PREZZI_PERSONA_ATTIVO
+pubblico: no
+
+<!-- pezzo novita-349 | novita -->
+## Novità · 2026-12-18 · chat-dalle-parole
+
+frase: La chat dei tuoi ordini ora è la stessa sul telefono e sul computer, con tutti i messaggi: le sue chiavi nascono dalle 12 parole del tuo wallet, e Barattolo non la può leggere. Se apri il sito dal computer col solo login Telegram, tocca una volta «🔗 Collega questo browser» e conferma dalla Mini App: il computer riceve solo la chiave delle chat, le 12 parole restano sul telefono.
+dove: La chat di un ordine, di uno scambio on-chain o di «💬 Contatta».
+leva: nessuna
 pubblico: no

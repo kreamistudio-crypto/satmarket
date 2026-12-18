@@ -199,3 +199,4 @@ Envías a la dirección
 Coste del swap, {f} ({p} %)
 Red bitcoin: llegada a ti (estimación)
 /brum/salti/{}/nessuno
+🔑 [chat] chiave delle chat:

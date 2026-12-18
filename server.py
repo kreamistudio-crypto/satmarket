@@ -102341,12 +102341,18 @@ def _chat_scorta_stato(cc, io: int) -> dict:
     # nati A CASO, senza seme. Un dispositivo col profilo di scambio li puo'
     # ritirare (`_chat_scorta_posa`, `ritira`): la loro chiave segreta vive
     # in una memoria sola, e Tor Browser la butta a ogni chiusura.
+    # `semi` (18 dic 2026, cantiere chat-dalle-parole): quelli in scorta
+    # nati da un seme, col seme. Il telefono che ha le 12 parole riconosce
+    # i suoi (nati dalla chiave delle chat) e ritira gli altri, nati dal
+    # profilo di scambio, con `ritira_semi`.
     return {"quante": sum(1 for r in righe if not r["ordine"]),
             "vivi": [r["pub"] for r in righe],
-            "nude": [r["pub"] for r in righe if not r["ordine"] and not r["seme"]]}
+            "nude": [r["pub"] for r in righe if not r["ordine"] and not r["seme"]],
+            "semi": {r["pub"]: r["seme"] for r in righe if not r["ordine"] and r["seme"]}}
 
 
-def _chat_scorta_posa(cc, io: int, lucchetti, adesso: int, ritira=None) -> tuple:
+def _chat_scorta_posa(cc, io: int, lucchetti, adesso: int, ritira=None,
+                     ritira_semi=None) -> tuple:
     """I LUCCHETTI ENTRANO IN SCORTA (20 ott 2026). Pura sulla connessione
     del cassetto. Torna `(200, stato)` o `(codice, perche')`. Solo parti
     pubbliche, nella loro forma; un lucchetto gia' visto (di chiunque, in
@@ -102357,13 +102363,21 @@ def _chat_scorta_posa(cc, io: int, lucchetti, adesso: int, ritira=None) -> tuple
     escono PRIMA che entrino i nuovi. Solo quelli: un lucchetto gia'
     bruciato per un ordine e' la chiave di una chat e non si tocca, uno
     col seme si ricalcola ovunque, uno di un altro non e' mio. Storto =
-    rifiutata intera, come i lucchetti."""
+    rifiutata intera, come i lucchetti.
+    `ritira_semi` (18 dic 2026, cantiere chat-dalle-parole): lo stesso,
+    per lucchetti MIEI ancora in scorta nati DA UN SEME. Li manda il
+    telefono che ha la chiave delle chat dalle 12 parole, per quelli nati
+    dal profilo di scambio (che per un account Telegram il server sa
+    ricavare): rinascono dalle parole. Un lucchetto gia' bruciato per un
+    ordine resta dov'e', come sopra."""
     if not isinstance(lucchetti, list) or len(lucchetti) > CHAT_SCORTA_PIENA:
         return (400, "Richiesta non valida")
     ritira = [] if ritira is None else ritira
-    if not isinstance(ritira, list) or len(ritira) > CHAT_SCORTA_PIENA \
-            or not all(isinstance(p, str) and FORMA_PUBKEY_P2P.fullmatch(p) for p in ritira):
-        return (400, "Richiesta non valida")
+    ritira_semi = [] if ritira_semi is None else ritira_semi
+    for lista in (ritira, ritira_semi):
+        if not isinstance(lista, list) or len(lista) > CHAT_SCORTA_PIENA \
+                or not all(isinstance(p, str) and FORMA_PUBKEY_P2P.fullmatch(p) for p in lista):
+            return (400, "Richiesta non valida")
     puliti = []
     for x in lucchetti:
         if not isinstance(x, dict):
@@ -102374,6 +102388,9 @@ def _chat_scorta_posa(cc, io: int, lucchetti, adesso: int, ritira=None) -> tuple
         puliti.append((pub, seme))
     for pub in ritira:
         cc.execute("DELETE FROM scorta WHERE pub=? AND tg_id=? AND ordine='' AND seme=''",
+                   (pub, int(io)))
+    for pub in ritira_semi:
+        cc.execute("DELETE FROM scorta WHERE pub=? AND tg_id=? AND ordine='' AND seme<>''",
                    (pub, int(io)))
     for pub, seme in puliti:
         quante = int(cc.execute("SELECT COUNT(*) FROM scorta WHERE tg_id=? AND ordine=''",
@@ -103374,7 +103391,8 @@ async def chat_scorta_p2p(req: Request, x_tg_init_data: str = Header(""),
     cc = db_chat()
     try:
         codice, corpo = _chat_scorta_posa(cc, user["id"], (d or {}).get("lucchetti") or [],
-                                          int(time.time()), (d or {}).get("ritira") or [])
+                                          int(time.time()), (d or {}).get("ritira") or [],
+                                          (d or {}).get("ritira_semi") or [])
     finally:
         cc.close()
     if codice != 200:
@@ -174315,7 +174333,24 @@ def _wallet_casa(tg_id: int, impronta: str, casa: str, adesso: int):
 # chiusa verso una npub che non e' piu' quella d'accesso non si mostra.
 _WALLET_CASSETTA_BUSTA = re.compile(r"^[A-Za-z0-9+/]{40,4000}={0,2}$")
 _WALLET_CASSETTA_CHIAVE = re.compile(r"^[0-9a-f]{64}$")
-_WALLET_CASSETTA_VERSI = ("tg", "nostr")
+_WALLET_CASSETTA_VERSI = ("tg", "nostr", "sito")
+# LA TERZA CASSETTA, VERSO UN BROWSER (18 dic 2026, cantiere
+# chat-dalle-parole; Andrea: la chat negli ordini «deve derivare dalle
+# solite parole che dipendono dal proprio wallet»). Le chiavi delle chat
+# nascono dalle 12 parole, e un browser entrato solo col login Telegram,
+# col wallet nato nella Mini App, le parole non le ha (il cloud di
+# Telegram c'e' solo dentro Telegram). «Collega questo browser»: il
+# browser fa nascere una chiave a caso che tiene lui e ne dice qui la
+# pubblica (anche col solo cookie); la Mini App la vede, chiede a chi ha
+# il telefono in mano se e' stato lui — col codice che i due schermi
+# ricavano dalla stessa pubblica — e solo col suo si' chiude verso di lei
+# LA SOLA CHIAVE DELLE CHAT (mai le 12 parole: Andrea, 18 dic 2026, card
+# «Solo la chiave delle chat»; l'impronta dice per quale wallet e'
+# nata). LA CONSEGNA VERSO IL BROWSER LA FA SOLO LA MINI APP (con
+# l'initData): una sessione del sito rubata puo' chiedere, ma la
+# risposta la decide il telefono. Richiesta e busta valgono
+# `_WALLET_COLLEGA_DURATA` secondi, poi non si mostrano piu'.
+_WALLET_COLLEGA_DURATA = 600
 
 
 def _wallet_cassetta_db():
@@ -174345,7 +174380,7 @@ def _wallet_cassetta_npub_hex(con, tg_id: int) -> str:
         return ""
 
 
-def _wallet_cassetta_stato(con, tg_id: int) -> dict:
+def _wallet_cassetta_stato(con, tg_id: int, adesso: int = None) -> dict:
     righe = {r["verso"]: r for r in con.execute(
         "SELECT * FROM wallet_cassetta WHERE tg_id=?", (int(tg_id),))}
 
@@ -174357,8 +174392,15 @@ def _wallet_cassetta_stato(con, tg_id: int) -> dict:
     tg = righe.get("tg")
     pub_tg = tg["pub"] if tg else ""
     pub_n = _wallet_cassetta_npub_hex(con, tg_id)
+    # il browser che chiede di collegarsi: solo se la richiesta e' fresca
+    sito = righe.get("sito")
+    fresca = bool(sito and sito["pub"] and int(sito["aggiornato"] or 0)
+                  >= int(time.time() if adesso is None else adesso) - _WALLET_COLLEGA_DURATA)
+    pub_s = sito["pub"] if fresca else ""
     return {"pub": pub_tg, "consegna": busta(tg, pub_tg),
-            "nostr": {"pub": pub_n, "consegna": busta(righe.get("nostr"), pub_n) if pub_n else None}}
+            "nostr": {"pub": pub_n, "consegna": busta(righe.get("nostr"), pub_n) if pub_n else None},
+            "sito": {"pub": pub_s, "quando": int(sito["aggiornato"] or 0) if pub_s else 0,
+                     "consegna": busta(sito, pub_s) if pub_s else None}}
 
 
 def _wallet_cassetta_verso(d) -> str:
@@ -174425,6 +174467,10 @@ async def wallet_cassetta_consegna(req: Request, x_tg_init_data: str = Header(""
     _frena("wallet_cassetta", user["id"])
     d = await leggi_json(req)
     verso = _wallet_cassetta_verso(d)
+    # verso un browser (18 dic 2026) consegna solo la Mini App, col si'
+    # di chi ha il telefono in mano: mai una sessione del sito
+    if verso == "sito" and not x_tg_init_data:
+        raise HTTPException(403, "Il browser si collega solo dalla Mini App di Telegram")
     async with _lucchetto_wallet:
         return _wallet_cassetta_consegna(int(user["id"]), d.get("da"), d.get("busta"),
                                   d.get("impronta"), int(time.time()), verso)
@@ -174439,14 +174485,22 @@ def _wallet_cassetta_consegna(tg_id: int, da, busta, impronta, adesso: int, vers
         raise HTTPException(400, "Richiesta non valida")
     con = _wallet_cassetta_db()
     try:
-        st = _wallet_cassetta_stato(con, tg_id)
-        pub = st["pub"] if verso == "tg" else st["nostr"]["pub"]
+        st = _wallet_cassetta_stato(con, tg_id, adesso)
+        pub = st["pub"] if verso == "tg" else st[verso]["pub"]
         if not pub:
             return JSONResponse(status_code=409, content={"ok": False, "motivo": "nessuna"})
         if _wallet_riga(con, tg_id)["impronta"] != impronta:
             return JSONResponse(status_code=409, content={"ok": False, "motivo": "altro"})
         # la busta ricorda verso QUALE pubblica e' chiusa: se la pubblica
         # cambia, `_wallet_cassetta_stato` non la mostra piu'
+        if verso == "sito":
+            # la busta verso il browser non allunga la richiesta: vale
+            # quanto lei, `_WALLET_COLLEGA_DURATA` dalla domanda
+            con.execute("UPDATE wallet_cassetta SET da=?, busta=?, impronta=?, consegnata=? "
+                        "WHERE tg_id=? AND verso='sito' AND pub=?",
+                        (da, busta, impronta, adesso, tg_id, pub))
+            con.commit()
+            return {"ok": True}
         con.execute("INSERT INTO wallet_cassetta(tg_id, verso, pub, da, busta, impronta, "
                     "consegnata, aggiornato) VALUES(?,?,?,?,?,?,?,?) "
                     "ON CONFLICT(tg_id, verso) DO UPDATE SET pub=excluded.pub, da=excluded.da, "
@@ -174469,11 +174523,51 @@ async def wallet_cassetta_ritirata(req: Request, x_tg_init_data: str = Header(""
     verso = _wallet_cassetta_verso(await leggi_json(req))
     con = _wallet_cassetta_db()
     try:
+        # verso un browser (18 dic 2026) se ne va anche la richiesta: il
+        # browser ha la chiave delle chat, o il telefono ha detto «No»
         con.execute("UPDATE wallet_cassetta SET da='', busta='', impronta='', consegnata=0, "
-                    "aggiornato=? WHERE tg_id=? AND verso=?",
+                    + ("pub='', " if verso == "sito" else "")
+                    + "aggiornato=? WHERE tg_id=? AND verso=?",
                     (int(time.time()), int(user["id"]), verso))
         con.commit()
         return {"ok": True}
+    finally:
+        con.close()
+
+
+@app.post("/api/wallet/cassetta/collega")
+async def wallet_cassetta_collega(req: Request, x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """«COLLEGA QUESTO BROWSER» (18 dic 2026, cantiere chat-dalle-parole):
+    il browser dice la pubblica della sua chiave a caso. Il giudice e'
+    `_wallet_cassetta_collega`."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("wallet_cassetta", user["id"])
+    d = await leggi_json(req)
+    async with _lucchetto_wallet:
+        return _wallet_cassetta_collega(int(user["id"]), d.get("pub"), int(time.time()))
+
+
+def _wallet_cassetta_collega(tg_id: int, pub, adesso: int):
+    """La richiesta del browser: solo per un conto Telegram (chi entra con
+    Nostr le parole le ha sui relay) e solo con un wallet registrato (se
+    non c'e', le parole nascono li' e la chiave delle chat con loro). Una
+    richiesta nuova prende il posto di quella di prima, busta compresa."""
+    pub = pub.strip().lower() if isinstance(pub, str) else ""
+    if tg_id <= 0:
+        raise HTTPException(403, "La cassetta è dei conti Telegram")
+    if not _WALLET_CASSETTA_CHIAVE.match(pub):
+        raise HTTPException(400, "Chiave non valida")
+    con = _wallet_cassetta_db()
+    try:
+        if not _wallet_riga(con, tg_id)["impronta"]:
+            return JSONResponse(status_code=409, content={"ok": False, "motivo": "nessuno"})
+        con.execute("INSERT INTO wallet_cassetta(tg_id, verso, pub, aggiornato) "
+                    "VALUES(?,'sito',?,?) ON CONFLICT(tg_id, verso) DO UPDATE SET "
+                    "pub=excluded.pub, da='', busta='', impronta='', consegnata=0, "
+                    "aggiornato=excluded.aggiornato", (tg_id, pub, adesso))
+        con.commit()
+        return {"ok": True, "durata": _WALLET_COLLEGA_DURATA}
     finally:
         con.close()
 

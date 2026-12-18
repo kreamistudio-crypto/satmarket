@@ -2128,3 +2128,9 @@ frase: Affitti una camera? Ora il prezzo può seguire le persone, come su Bed-an
 dove: Vendi → 🏡 Affittare → sotto «👥 Ospiti per camera»; il calendario della casa (contatori Adulti, Bambini, Neonati).
 leva: BNB_PREZZI_PERSONA_ATTIVO
 pubblico: no
+
+## 2026-12-18 · chat-dalle-parole
+frase: La chat dei tuoi ordini ora è la stessa sul telefono e sul computer, con tutti i messaggi: le sue chiavi nascono dalle 12 parole del tuo wallet, e Barattolo non la può leggere. Se apri il sito dal computer col solo login Telegram, tocca una volta «🔗 Collega questo browser» e conferma dalla Mini App: il computer riceve solo la chiave delle chat, le 12 parole restano sul telefono.
+dove: La chat di un ordine, di uno scambio on-chain o di «💬 Contatta».
+leva: nessuna
+pubblico: no
