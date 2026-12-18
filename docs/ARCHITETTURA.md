@@ -23973,6 +23973,15 @@
   (`altri`, dal `count` di InPost) e la pagina scrive «Sono tanti: ne
   vedi 20. Scrivi il CAP per trovare il tuo.». 6) Alla cassa un punto
   InPost salvato SENZA codice non si precompila (`inpostSalvatoBuono`).
+  7) (rilettura della promozione) QUALE RISPOSTA E' UN GUASTO:
+  `InpostGiu.guasto` e' vero solo per tempo scaduto o rete, 403, 429,
+  5xx e il 404 dell'ELENCO intero (`dove` vuoto: l'indirizzo non c'e'
+  piu'); il 404 sul singolo codice resta «non c'e'». Un 400 o un JSON
+  strano sono un no di quella domanda e non accendono il ricordo per
+  tutti. Durante il ricordo `inpost_punto_vero` non bussa nemmeno per i
+  codici (passano com'erano): tre proposte da tre codici erano nove
+  attese da 6 secondi. A spegnerlo e' la scadenza o una risposta vera
+  (la ricerca «🔎 Cerca» bussa sempre).
   L'EMAIL PER IL CORRIERE (ago 2026, tappa B della busta diretta, e la
   QUARTA volta che lo stesso buco morde): spedendo a un locker il
   venditore può mettere i recapiti del COMPRATORE come destinatario —
