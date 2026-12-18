@@ -17189,5 +17189,11 @@
   "Metti in disputa l'ordine #{}?": "Put order #{} in dispute?",
   "⚖️ In disputa": "⚖️ In dispute",
   "⚖️ L'ordine «{}» ora lo seguono i moderatori di Barattolo: decidono loro come chiuderlo, e ti avvisiamo.": "⚖️ The order «{}» is now handled by Barattolo's moderators: they decide how to close it, and we'll let you know.",
+  "Niente «reso»: chi è bannato non può rispedire né confermare.": "No «return»: a banned person can't ship back or confirm.",
+  "rimborso da pagare": "refund to pay",
+  "confermato, sats da pagare": "confirmed, sats to pay",
+  "reso in attesa": "return pending",
+  "reso spedito": "return shipped",
+  "in disputa": "in dispute",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

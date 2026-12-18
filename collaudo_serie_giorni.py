@@ -386,21 +386,38 @@ def main():
           (disp(ANNA, ordine).status_code, disp(999, ordine + 999).status_code,
            disp(999, ordine, ANNA).status_code))
     r = disp(998, ordine)
-    prova("...e l'ordine passa in disputa, decidibile dalla coda di sempre",
-          (200, "dispute", 1, []),
+    prova("...e l'ordine passa in disputa, decidibile dalla coda di sempre "
+          "(e resta nella scheda, come «in disputa»)",
+          (200, "dispute", 1, [{"id": ordine, "stato": "dispute", "lato": "vendita"}]),
           (r.status_code, *con.execute("SELECT stato, disputata FROM ordini WHERE "
                                        "id=?", (ordine,)).fetchone(),
            sc(999, CARLA).json()["ordini_aperti"]))
     prova("...una seconda volta no: non e' piu' aperto", 400,
           disp(999, ordine).status_code)
+    # (seconda rilettura) i codici uno alla volta: la disputa e' sul
+    # codice di turno, come quella del compratore
+    cod = con.execute("INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, "
+                      "prezzo_sats, stato, creato, aggiornato, codici_n, "
+                      "codici_aperti, codici_confermati, codice_aperto_il) "
+                      "VALUES(?,?,?,3000,'delivered',1,1,3,2,1,1)",
+                      (lampada, ANNA, CARLA)).lastrowid
+    con.commit()
+    prova("...sui codici uno alla volta la disputa e' sul codice di turno",
+          (200, "dispute", 2),
+          (disp(999, cod).status_code,
+           *con.execute("SELECT stato, codice_disputa FROM ordini WHERE id=?",
+                        (cod,)).fetchone()))
+    con.execute("DELETE FROM ordini WHERE id=?", (cod,))
     con.execute("DELETE FROM ordini WHERE id=?", (ordine,))
     con.commit()
     r = ban(998, "togli")
     prova("«Togli il ban»: rientra, gli annunci tornano dov'erano (in "
           "vetrina, e in revisione chi ci stava); il segno resta",
-          (200, 3, 200, "attivo", "revisione", "proposto"),
+          (200, 2, 200, "attivo", "revisione", "proposto"),
           (r.status_code, r.json().get("annunci"), cl(CARLA).status_code,
            stato_ann(), stato_ann(in_rev), sc(999, CARLA).json()["segno"]["stato"]))
+    prova("...ma l'asta sciolta dal ban resta nascosta: la rimette chi vende, "
+          "se vuole", "nascosto", stato_ann(asta))
     segna(999, "togli")
     con.execute("DELETE FROM annunci WHERE venditore_id=?", (CARLA,))
     con.commit()

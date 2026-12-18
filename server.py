@@ -57808,8 +57808,9 @@ def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
                  "lato": "acquisto" if int(o["compratore_id"] or 0) == t else "vendita"}
                 for o in con.execute(
                     "SELECT id, stato, compratore_id FROM ordini WHERE stato IN "
-                    "('locked','shipped','delivered') AND (compratore_id=? OR "
-                    "venditore_id=?) ORDER BY id", (t, t))],
+                    "('locked','shipped','delivered','confirmed','refund',"
+                    "'dispute','return_pending','return_shipped') AND "
+                    "(compratore_id=? OR venditore_id=?) ORDER BY id", (t, t))],
             "impegni": [] if not b else [
                 v for v in _impegni_cancellazione(con, t)
                 if not v.startswith("ordine #")],
@@ -57859,10 +57860,12 @@ def banna_utente(con, tg_id: int, io: int, motivo: str, adesso: int) -> dict:
     # chiudi_aste guarda solo gli 'attivo', e un'asta nascosta terrebbe
     # fermi i sats di chi ha puntato (revisione della promozione, 18 dic)
     rimborsi = []
+    aste = set()
     for r in con.execute(
             "SELECT id, titolo FROM annunci WHERE venditore_id=? AND "
             "stato IN ('attivo','revisione') AND asta_base_sats>0",
             (tg_id,)).fetchall():
+        aste.add(int(r["id"]))
         rimborsi.append((r["titolo"], _sciogli_asta(con, int(r["id"]), adesso)))
     # anche gli annunci in revisione escono (se passassero la revisione
     # dopo il ban tornerebbero in vetrina), e ognuno ricorda da dove
@@ -57873,6 +57876,12 @@ def banna_utente(con, tg_id: int, io: int, motivo: str, adesso: int) -> dict:
             "stato IN ('attivo','revisione')", (tg_id,)).fetchall():
         nascosti[r["stato"]].append(int(r["id"]))
     ids = nascosti["attivo"] + nascosti["revisione"]
+    # le aste sciolte restano nascoste anche col ban tolto (seconda
+    # rilettura): sciolte, tornerebbero in vetrina a prezzo fisso, al
+    # prezzo base, senza che chi vende l'abbia deciso. Le rimette lui
+    # dall'occhio, se vuole
+    for st in nascosti:
+        nascosti[st] = [i for i in nascosti[st] if i not in aste]
     if ids:
         con.execute(f"UPDATE annunci SET stato='nascosto' WHERE id IN "
                     f"({','.join('?' * len(ids))})", ids)
@@ -57889,7 +57898,8 @@ def banna_utente(con, tg_id: int, io: int, motivo: str, adesso: int) -> dict:
              adesso, io if BAN_SEGNO_SUBITO else 0, adesso if BAN_SEGNO_SUBITO else 0))
     else:
         stato = riga["stato"]
-    return {"annunci": len(ids), "segno": stato, "aste": rimborsi}
+    return {"annunci": len(ids), "segno": stato, "aste": rimborsi,
+            "nascosti_ids": ids}
 
 
 def _bandito_nel_db(con, tg_id) -> bool:
@@ -57930,7 +57940,7 @@ def _ban_ricorda_annuncio(con, tg_id: int, annuncio_id: int):
                     (json.dumps(d), tg_id))
 
 
-def togli_ban(con, tg_id: int) -> int:
+def togli_ban(con, tg_id: int, rimessi: list | None = None) -> int:
     """Via la riga; tornano attivi gli annunci che il ban aveva nascosto e
     che sono ancora nascosti. Torna quanti."""
     r = con.execute("SELECT annunci FROM banditi WHERE tg_id=?",
@@ -57941,6 +57951,13 @@ def togli_ban(con, tg_id: int) -> int:
     n = 0
     for stato, ids in nascosti.items():
         if ids:
+            if stato == "attivo" and rimessi is not None:
+                # quelli che tornano in vetrina, per le piazze (Nostr e
+                # canale) dopo il commit
+                rimessi.extend(int(r[0]) for r in con.execute(
+                    f"SELECT id FROM annunci WHERE venditore_id=? AND "
+                    f"stato='nascosto' AND id IN ({','.join('?' * len(ids))})",
+                    [tg_id] + ids))
             n += con.execute(
                 f"UPDATE annunci SET stato=? WHERE venditore_id=? AND "
                 f"stato='nascosto' AND id IN ({','.join('?' * len(ids))})",
@@ -57985,6 +58002,20 @@ async def bandito_disputa_admin(tg_id: int, req: Request,
         # decidibile anche se il pagamento della decisione non riesce
         con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
                     "aggiornato=? WHERE id=?", (int(time.time()), ordine_id))
+        # UN CODICE ALLA VOLTA (seconda rilettura, 18 dic): come in
+        # apri_disputa, a codici aperti la disputa e' sul codice DI
+        # TURNO, nella stessa transazione; senza, pezzi_al_venditore
+        # torna -1 e la decisione varrebbe per tutti i codici, anche
+        # quelli gia' confermati o mai aperti. Qui niente limite d'ore:
+        # chi e' bandito non poteva piu' contestare in tempo
+        codice_k = 0
+        if int(_campo(o, "codici_n", 0) or 0) > 0 and o["stato"] == "delivered":
+            codice_k = int(o["codici_aperti"] or 0)
+            if codice_k:
+                con.execute("UPDATE ordini SET codice_disputa=? WHERE id=?",
+                            (codice_k, ordine_id))
+        nota_codici = (_nota_codici_moderatore(o, codice_k)
+                       if int(_campo(o, "codici_n", 0) or 0) > 0 else "")
         righe = _righe_ordine(con, o)
         nomi = {int(r["tg_id"]): r["nome"] or "" for r in con.execute(
             "SELECT tg_id, nome FROM utenti WHERE tg_id IN (?,?)",
@@ -58005,7 +58036,9 @@ async def bandito_disputa_admin(tg_id: int, req: Request,
         await notifica_admin(
             f"⚖️ <b>{html.escape(nomi.get(int(user['id'])) or 'Un moderatore')}"
             f"</b> ha messo in disputa l'ordine #{ordine_id} «{titolo}» di "
-            f"{html.escape(nome)} (bannato): si decide dalla coda delle dispute.",
+            f"{html.escape(nome)} (bannato): si decide dalla coda delle dispute. "
+            f"Niente «reso»: chi è bannato non entra, quindi non può "
+            f"rispedire né confermare il ritorno.{nota_codici}",
             argomento="moderazione")
     except Exception as e:
         print(f"⚠️ Avviso disputa di un bandito saltato: {e}")
@@ -58035,6 +58068,10 @@ async def bandito_admin(tg_id: int, req: Request,
     adesso = int(time.time())
     con = db()
     try:
+        # una transazione bloccata dall'inizio, come l'annullo d'asta dei
+        # moderatori (seconda rilettura): il «gia' bannato» e le puntate
+        # lette qui non cambiano sotto i piedi fra la lettura e la scrittura
+        con.execute("BEGIN IMMEDIATE")
         u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
                         (tg_id,)).fetchone()
         mio = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
@@ -58057,13 +58094,25 @@ async def bandito_admin(tg_id: int, req: Request,
         elif azione == "togli":
             if not gia:
                 raise HTTPException(409, "Non è bannato")
-            esito = {"annunci": togli_ban(con, tg_id)}
+            rimessi = []
+            esito = {"annunci": togli_ban(con, tg_id, rimessi),
+                     "rimessi_ids": rimessi}
             con.commit()
         else:
             raise HTTPException(400, "Azione sconosciuta")
+    except BaseException:
+        con.rollback()
+        raise
     finally:
         con.close()
     _BANDITI["letti"] = 0.0          # il cancello rilegge subito
+    # ...e la fotografia del libro on-chain si rifa' senza i suoi ordini
+    _foto = globals().get("_p2p_onchain_rifai_foto")
+    if _foto:
+        try:
+            _foto()
+        except Exception as e:
+            print(f"⚠️ Libro on-chain non rifatto dopo il ban: {e}")
     nome = (u["nome"] if u else "") or f"#{tg_id}"
     chi = (mio["nome"] if mio else "") or "Un moderatore"
     registra_moderazione("banditi", azione,
@@ -58090,6 +58139,15 @@ async def bandito_admin(tg_id: int, req: Request,
                 argomento="moderazione")
     except Exception as e:
         print(f"⚠️ Avviso ban saltato: {e}")
+    # LE PIAZZE (seconda rilettura): il gesto dell'occhio barrato, per
+    # ogni annuncio che il ban nasconde o rimette — su Nostr «sold» o
+    # «active», e il post del canale con la spunta o senza
+    for aid in esito.pop("nascosti_ids", None) or []:
+        asyncio.create_task(annuncio_su_nostr(aid, "sold", solo_aggiornamento=True))
+        asyncio.create_task(promo_venduto(aid, venduto=True))
+    for aid in esito.pop("rimessi_ids", None) or []:
+        asyncio.create_task(annuncio_su_nostr(aid, "active", solo_aggiornamento=True))
+        asyncio.create_task(promo_venduto(aid, venduto=False))
     # le aste sciolte dal ban: ogni puntatore riavuto il suo versato
     for titolo, rimborsi in esito.pop("aste", None) or []:
         try:
@@ -98152,6 +98210,7 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
     # ...e il segno dei moderatori (11 dic 2026, segna-disputa)
     _sg = globals().get("segnalati_di")
     segnati = _sg(con, [r["autore"] for r in righe]) if _sg else set()
+    banditi = globals().get("ids_banditi", frozenset)()
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -98180,6 +98239,12 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
             volto["nome_doppio"] = True
         if int(r["autore"] or 0) in segnati:
             volto["segnalato"] = True
+        # ...e il ban (18 dic 2026, seconda rilettura): gli ordini
+        # Lightning di chi e' bandito stanno sui relay di Mostro e il
+        # server non li toglie; la chiave dice alla pagina di non
+        # mostrarli (fila, vetrina). Solo quando e' vera, come lo staff
+        if int(r["autore"] or 0) in banditi:
+            volto["sospeso"] = True
         iscritto = int(r["registrato"] or 0)
         if iscritto:
             volto["giorni"] = max(0, (adesso - iscritto) // 86400)
@@ -158667,8 +158732,11 @@ def _p2p_onchain_rifai_foto() -> None:
             righe = con.execute(
                 "SELECT * FROM p2p_onchain_ordini WHERE stato='pending' AND "
                 "scade>? ORDER BY id DESC LIMIT 200", (adesso,)).fetchall()
+            # (18 dic 2026, il ban) gli ordini di chi e' bandito escono dal
+            # libro: la presa li rifiuta comunque (p2p_onchain_cancelli_presa)
+            banditi = globals().get("ids_banditi", frozenset)()
             foto = [(dict(o), int(o["maker_id"]), _onchain_nome(con, o["maker_id"]))
-                    for o in righe]
+                    for o in righe if int(o["maker_id"] or 0) not in banditi]
             # LA PAUSA di chi pubblica (30 ott 2026): fino a quando la sua
             # card resta grigia. Letta qui, con la fotografia: la busta non
             # tocca il database, e la presa la rigiudica comunque
@@ -159366,6 +159434,13 @@ def p2p_onchain_cancelli_presa(o, tg_id: int) -> str:
     scambio che poi non si puo' prendere fermano sats e ordini per niente."""
     if not p2p_onchain_ammesso(o["maker_id"]):
         return "Chi ha pubblicato non può più scambiare on-chain adesso"
+    # (18 dic 2026, il ban) chi ha pubblicato e' bandito: il suo ordine
+    # non si prende, come quello di chi non e' piu' ammesso
+    try:
+        if int(o["maker_id"] or 0) in globals().get("ids_banditi", frozenset)():
+            return "Chi ha pubblicato non può più scambiare on-chain adesso"
+    except (TypeError, ValueError):
+        pass
     # (11 dic 2026, blocco-p2p) chi ha pubblicato ha bloccato chi prende:
     # la presa, la cauzione e «Fai un'offerta» passano tutte di qui
     _bl = globals().get("bloccato_da_p2p")

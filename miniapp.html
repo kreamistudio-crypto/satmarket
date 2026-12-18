@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '3cdb618af5';
+const LINGUA_VER = '35fa3ad789';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '44b93c6654';
+const LINGUA_VER_ES = 'ed35752267';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31461,14 +31461,21 @@ function schedaUtenteAdminHTML(d){
      moderatori»): lui non entra piu', quindi i suoi ordini pagati,
      spediti o consegnati si mettono in disputa da qui, e il resto in
      corso si legge come lo direbbe a lui la cancellazione dell'account */
-  const STATI_ORD = {locked: 'pagato', shipped: 'spedito', delivered: 'consegnato'};
+  /* (seconda rilettura) anche quelli gia' avviati: confermati o da
+     rimborsare coi sats ancora da far uscire, in disputa, in reso. Il
+     tasto solo sui tre da cui la disputa parte */
+  const STATI_ORD = {locked: 'pagato', shipped: 'spedito', delivered: 'consegnato',
+    confirmed: 'confermato, sats da pagare', refund: 'rimborso da pagare',
+    dispute: 'in disputa', return_pending: 'reso in attesa', return_shipped: 'reso spedito'};
+  const DISPUTABILI = ['locked', 'shipped', 'delivered'];
   const ordini = (b && !d.staff && Array.isArray(d.ordini_aperti)) ? d.ordini_aperti : [];
   const impegni = (b && !d.staff && Array.isArray(d.impegni)) ? d.impegni : [];
   const aperti = (ordini.length || impegni.length)
     ? ordini.filter(o => /^\d{1,12}$/.test(String(o.id))).map(o => `<div style="display:flex;align-items:center;gap:8px;margin-top:8px">
         <div class="sub" style="flex:1;margin:0">Ordine #${o.id} · ${o.lato === 'acquisto' ? 'acquisto' : 'vendita'} · ${STATI_ORD[o.stato] || esc(o.stato)}</div>
-        <button type="button" class="btn ghost" style="margin:0;width:auto;padding:6px 10px" onclick="disputaSchedaAdmin('${id}',${o.id})">⚖️ Metti in disputa</button>
+        ${DISPUTABILI.includes(o.stato) ? `<button type="button" class="btn ghost" style="margin:0;width:auto;padding:6px 10px" onclick="disputaSchedaAdmin('${id}',${o.id})">⚖️ Metti in disputa</button>` : ''}
       </div>`).join('')
+      + (ordini.length ? `<div class="sub" style="margin-top:8px">Niente «reso»: chi è bannato non può rispedire né confermare.</div>` : '')
       + (impegni.length ? `<div class="sub" style="margin-top:10px">Altri impegni aperti:</div>`
          + impegni.map(v => `<div class="sub" style="margin-top:2px">· ${esc(v)}</div>`).join('') : '')
     : '';
@@ -113501,6 +113508,9 @@ function passaFiltroP2P(o, f){
    ce l'ha ma non ha ancora voti: «non si sa» non e' una prova, e chi
    chiede almeno una stella sta chiedendo una prova. */
 function passaRepP2P(f, faccia){
+  /* (18 dic 2026, il ban) l'ordine di chi e' bandito non passa mai: lo
+     dice il suo volto (`sospeso`), il server non puo' toglierlo dai relay */
+  if (faccia && faccia.sospeso === true) return false;
   if (!f) return true;
   const vuoto = filtroVuotoP2P();
   if (!(f.repDa > vuoto.repDa || f.repA < vuoto.repA)) return true;
@@ -147611,6 +147621,8 @@ function ordiniVetrinaP2P(libro, adesso, mio){
   return base
     .filter(o => o && o.id && o.stato === 'pending'
                  && !(o.scade && o.scade <= adesso) && !lapidataP2P(o.id) && !mio(o.id, o))
+    /* ...e quelli di chi e' bandito (18 dic 2026): lo dice il volto */
+    .filter(o => !(typeof sospesoP2P === 'function' && sospesoP2P(o.id)))
     /* ...e gli ordini in pausa (12 ott 2026): la fila mostra solo quel
        che chi guarda puo' prendere */
     .filter(o => !(typeof nascostoPerPausaP2P === 'function' && nascostoPerPausaP2P(o)))
@@ -148763,6 +148775,12 @@ let p2pFacceGiro = null;               // la domanda in volo
    solo in ogni card, fila o riquadro gia' disegnati. Gli id CHIESTI che
    la risposta non porta sono ordini che il server non conosce: il «?»
    e' per loro, e un volto arrivato dopo lo sostituisce. */
+/* PURA sui volti in memoria: l'ordine Lightning e' di chi e' bandito (18
+   dic 2026). Il volto lo dice solo quando e' vero */
+function sospesoP2P(id){
+  const f = (typeof p2pFacce === 'object' && p2pFacce) ? p2pFacce[id] : null;
+  return !!(f && f.sospeso === true);
+}
 function prendiFacceP2P(facce, chiesti){
   let nuove = 0;
   for (const id in facce) {

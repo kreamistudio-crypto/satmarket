@@ -17181,5 +17181,11 @@
   "Metti in disputa l'ordine #{}?": "¿Abres una disputa sobre el pedido #{}?",
   "⚖️ In disputa": "⚖️ En disputa",
   "⚖️ L'ordine «{}» ora lo seguono i moderatori di Barattolo: decidono loro come chiuderlo, e ti avvisiamo.": "⚖️ El pedido «{}» ahora lo siguen los moderadores de Barattolo: deciden ellos cómo cerrarlo, y te avisamos.",
+  "Niente «reso»: chi è bannato non può rispedire né confermare.": "Nada de «devolución»: quien está bloqueado no puede reenviar ni confirmar.",
+  "rimborso da pagare": "reembolso por pagar",
+  "confermato, sats da pagare": "confirmado, sats por pagar",
+  "reso in attesa": "devolución pendiente",
+  "reso spedito": "devolución enviada",
+  "in disputa": "en disputa",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
