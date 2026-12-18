@@ -68223,11 +68223,28 @@ async def bnb_ical_collega(annuncio_id: int, req: Request,
     return _bnb_ical_vista(r, int(time.time()))
 
 
-def bnb_ical_testo(nostre: list, adesso: int) -> str:
+def bnb_chiusi_a_tratti(giorni) -> list:
+    """PURA: i giorni chiusi a mano («AAAA-MM-GG») come tratti di notti
+    consecutive [arrivo, partenza): 18, 19, 20 → [18, 21)."""
+    from datetime import timedelta
+    tratti = []
+    for g in sorted({d for d in (_bnb_data(x) for x in giorni or []) if d}):
+        if tratti and tratti[-1][1] == g:
+            tratti[-1][1] = g + timedelta(days=1)
+        else:
+            tratti.append([g, g + timedelta(days=1)])
+    return [(a.isoformat(), p.isoformat()) for a, p in tratti]
+
+
+def bnb_ical_testo(nostre: list, adesso: int, chiusi: list = (),
+                   casa: int = 0, camere: int = 1) -> str:
     """PURA: il file .ics di una casa, dalle prenotazioni di qui (terne
     id, arrivo, partenza, camere): un evento per camera tenuta, solo le
     date, nessun nome. L'UID finisce con BNB_ICAL_UID, ed e' cosi' che
-    la lettura riconosce l'eco."""
+    la lettura riconosce l'eco. (18 dic 2026) Anche i giorni CHIUSI A
+    MANO (`chiusi`: coppie arrivo, partenza da `bnb_chiusi_a_tratti`):
+    un giorno chiuso chiude tutte le `camere` della casa, quindi un
+    evento per camera, UID `bnb-chiuso-<casa>-<arrivo>-<n>`."""
     from datetime import datetime, timezone
     timbro = datetime.fromtimestamp(int(adesso), timezone.utc) \
         .strftime("%Y%m%dT%H%M%SZ")
@@ -68241,6 +68258,15 @@ def bnb_ical_testo(nostre: list, adesso: int) -> str:
                       f"DTSTART;VALUE=DATE:{str(arrivo).replace('-', '')}",
                       f"DTEND;VALUE=DATE:{str(partenza).replace('-', '')}",
                       "SUMMARY:Barattolo", "TRANSP:OPAQUE", "END:VEVENT"]
+    for arrivo, partenza in chiusi:
+        giorno = str(arrivo).replace("-", "")
+        for i in range(max(1, int(camere or 1))):
+            righe += ["BEGIN:VEVENT",
+                      f"UID:bnb-chiuso-{int(casa)}-{giorno}-{i + 1}{BNB_ICAL_UID}",
+                      f"DTSTAMP:{timbro}",
+                      f"DTSTART;VALUE=DATE:{giorno}",
+                      f"DTEND;VALUE=DATE:{str(partenza).replace('-', '')}",
+                      "SUMMARY:Barattolo", "TRANSP:OPAQUE", "END:VEVENT"]
     righe.append("END:VCALENDAR")
     return "\r\n".join(righe) + "\r\n"
 
@@ -68248,8 +68274,10 @@ def bnb_ical_testo(nostre: list, adesso: int) -> str:
 @app.get("/api/bnb-ical/{chiave}")
 def bnb_ical_esporta(chiave: str):
     """IL LINK .ics DI BARATTOLO di una casa, per il sito di chi affitta:
-    senza login (lo legge un altro server), protetto dal gettone. Solo
-    le prenotazioni di qui che tengono le notti, da ieri in poi."""
+    senza login (lo legge un altro server), protetto dal gettone. Le
+    prenotazioni di qui che tengono le notti e (18 dic 2026) i giorni
+    chiusi a mano, da ieri in poi. Le notti lette dal calendario di
+    fuori NON ci tornano: sono gia' la'."""
     m = re.fullmatch(r"(\d{1,10})-([0-9a-f]{32})\.ics", chiave or "")
     if not m or not BNB_ICAL_ATTIVO:
         raise HTTPException(404, "Calendario non trovato")
@@ -68272,9 +68300,16 @@ def bnb_ical_esporta(chiave: str):
                                       (aid, ieri))
                   if _bnb_tiene(p, p["ordine_stato"], p["ordine_creato"],
                                 adesso)]
+        # (18 dic 2026, caso Luca) le prenotazioni dirette chiuse a mano
+        # qui devono chiudersi anche sul suo sito: Bed-and-Breakfast.it
+        # importa il nostro .ics per camera, e le chiusure a mano sono
+        # l'unico modo di segnarle su Barattolo
+        chiusi = bnb_chiusi_a_tratti(
+            [g for g in _bnb_chiusi_letti(a) if g >= ieri])
+        camere = bnb_camere(a)
     finally:
         con.close()
-    return Response(bnb_ical_testo(nostre, adesso),
+    return Response(bnb_ical_testo(nostre, adesso, chiusi, aid, camere),
                     media_type="text/calendar; charset=utf-8",
                     headers={"Cache-Control": "no-store",
                              "X-Robots-Tag": "noindex"})
