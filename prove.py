@@ -34304,7 +34304,7 @@ def prove_libro_mastro():
           accordo_sats INT DEFAULT 0,
           sconto_percento INT DEFAULT 0, spedizione_sats INT DEFAULT 0,
           protezione_sats INT DEFAULT 0, quantita INT DEFAULT 1,
-          sped_gratis_sats INT DEFAULT 0,
+          sped_gratis_sats INT DEFAULT 0, fattura_scade INT DEFAULT 0,
           consegna_scelta TEXT DEFAULT 'spedizione',
           stato TEXT DEFAULT 'locked', payout_stato TEXT DEFAULT '',
           aggiornato INT DEFAULT 0, via_punto INT DEFAULT 0,
@@ -34452,6 +34452,11 @@ def prove_libro_mastro():
         INSERT INTO ordini(id,annuncio_id,prezzo_sats,sconto_sats,
           sconto_percento,spedizione_sats,quantita)
           VALUES(6, 9, 27500, 3000, 10, 500, 3);
+        -- UN MONO $₿ARATTO SANO (18 dic 2026, il #364 delle prove): il
+        -- prezzo e' il deposito di chi vende i sats, 9.222 per 4 pezzi,
+        -- e non si divide. La fattura lunga lo dice giroconto: silenzio.
+        INSERT INTO ordini(id,annuncio_id,prezzo_sats,quantita,fattura_scade)
+          VALUES(364, 9, 9222, 4, 1766000000);
         -- UN'ASTA CHIUSA SANA: entrati 140, vincitrice espone 100,
         -- registro 40 (un perdente rimborsato + l'eccedenza)
         INSERT INTO puntate(id,annuncio_id,tg_id,offerto_sats,versato_sats,stato)
@@ -34660,6 +34665,10 @@ def prove_libro_mastro():
         # (27500-500+2999) = 29999, che per 3 non si divide:
         ("UPDATE ordini SET sconto_sats=2999 WHERE id=6",
          "aritmetica del mono", "6"),
+        # ...e il $₿aratto tace SOLO per la fattura lunga: senza, lo
+        # stesso 9.222 per 4 torna un mono rotto (la controprova)
+        ("UPDATE ordini SET fattura_scade=0 WHERE id=364",
+         "aritmetica del mono", "364"),
         ("UPDATE ordini SET sconto_sats=99999 WHERE id=1",
          "sconto fuori scala", "1"),
         # prezzo 497 < sped 500: il netto e' negativo, cioe' lo sconto

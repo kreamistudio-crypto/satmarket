@@ -40,9 +40,12 @@ SELECT '2) ARITMETICA DEL MONO (deve essere vuoto)' AS controllo;
 -- dall'ago 2026 il mono sconta («2) MONO SCONTATI» è morto qui: sarebbe
 -- un falso allarme su ogni ordine legittimo). L'invariante vero è la
 -- divisione a ritroso di _righe_ordine, che riaggiunge sconto_sats:
--- (prezzo − spedizione − protezione + sconto) si divide esatta per i pezzi
+-- (prezzo − spedizione − protezione + sconto) si divide esatta per i pezzi.
+-- Tranne i mono pagati con $₿aratto (fattura_scade > 0, 18 dic 2026): lì
+-- il prezzo è il deposito di chi vende i sats e per i pezzi non si divide
 SELECT id, quantita, sconto_sats, prezzo_sats FROM ordini
  WHERE annuncio_id <> 0 AND quantita > 1
+   AND COALESCE(fattura_scade, 0) = 0
    AND (prezzo_sats - spedizione_sats - protezione_sats + sconto_sats)
        % quantita <> 0;
 

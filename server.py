@@ -147092,7 +147092,19 @@ CONTROLLI_LIBRO_MASTRO = (
      "la divisione a ritroso dell'unitario non torna: "
      "(prezzo - spedizione - protezione + sconto) deve dividersi "
      "esatta per i pezzi",
+     # ⚠️ TRANNE I MONO PAGATI CON $₿ARATTO (18 dic 2026, il #364 delle
+     # prove: 4 pezzi, 9.222 sats, la ronda suonava ogni notte). Li'
+     # `prezzo_sats` e' il DEPOSITO di chi vende i sats — la cifra che
+     # Mostro chiede per gli euro (fino al 3% in piu') o il totale meno
+     # lo sconto $₿aratto di chi vende, che sta in `sbaratto_ordini` e
+     # NON in `sconto_sats` — e per i pezzi non si divide: e' uno stato
+     # LEGITTIMO, e un allarme sul normale educa a ignorarlo. Li
+     # riconosce `fattura_scade` > 0, che scrive solo il giroconto.
+     # Costa poco: la divisione storta muove la RICEVUTA (l'unitario
+     # arrotondato di `_righe_ordine`), mai il pagamento, che va sul
+     # totale.
      "SELECT id FROM ordini WHERE annuncio_id<>0 AND quantita>1 "
+     "AND COALESCE(fattura_scade,0)=0 "
      "AND (prezzo_sats - spedizione_sats - protezione_sats "
      "+ sconto_sats) % quantita <> 0"),
     ("sconto fuori scala",
