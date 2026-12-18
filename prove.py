@@ -226510,16 +226510,18 @@ def prove_canali_rich():
     prova("...il resto del P2P in paragrafi, l'ancora e la firma comprese", True,
           all(x in p2p for x in ("<p>🔁 <b>Vende BTC su Barattolo</b></p>", "<p>💶 50,00 €</p>",
                                  "<p>🔒 Sats bloccati", "🫙 Apri lo Scambio P2P su Barattolo</a></p>",
-                                 "<p>#vendo #p2p #barattolo</p>")) and "blockquote" not in p2p)
+                                 "<p>#vendo Bitcoin per euro</p>", "<p>#p2p #barattolo</p>")) and "blockquote" not in p2p)
     prova("...e la caption P2P di ieri e' quella di ieri", True,
           "<blockquote expandable>💳 SEPA\n💳 Revolut\n💵 Contanti\n📍 Milano &lt;centro&gt;</blockquote>"
           in cap["_caption_canale_p2p"]("vendo", 50, "SEPA, Revolut, Contanti", rosina, None,
                                         "Milano <centro>"))
-    prova("il P2P: chi vende BTC #vendo, chi li compra #cerco", (True, True),
+    prova("il P2P: sempre #vendo, «Bitcoin per euro» o «euro per Bitcoin»", (True, True, True),
           (cap["_caption_canale_p2p"]("vendo", 50, "SEPA", rosina)
-           .endswith("#vendo #p2p #barattolo"),
+           .endswith("#vendo Bitcoin per euro\n#p2p #barattolo"),
            cap["_caption_canale_p2p"]("compro", 50, "SEPA", rosina)
-           .endswith("#cerco #p2p #barattolo")))
+           .endswith("#vendo euro per Bitcoin\n#p2p #barattolo"),
+           cap["_caption_canale_p2p"]("vendo", 50, "SEPA", rosina, cifra_coin="0,0153 ETH")
+           .endswith("#vendo Bitcoin per ETH\n#p2p #barattolo")))
     cerco = cap["_caption_canale_cerco"](
         {"id": 5, "testo": "Cerco <u>una</u> bici", "categoria": "Sport", "budget_sats": 0,
          "budget_eur": 0}, rosina, come_rich=True)
