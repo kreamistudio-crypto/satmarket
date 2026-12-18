@@ -246965,6 +246965,15 @@ console.log(JSON.stringify(r));
           ["await chiediScambiServerP2P()" in dal, "adottaScambiServerP2P(ordiniP2P())" in dal,
            "mostroRiascolta()" in dal, "VIA_EURO_ALTROVE_MS" in dal,
            ado.count("viaEuroDaServerP2P(")])
+    oro = _fn_js(mini, "function avviaOrologioOrdine(o){")
+    prova("18 dic, prova 20: arrivato lo scambio dall'altro dispositivo si ridisegna "
+          "l'ordine INTERO (mai solo il riquadro sotto i passi in sats), dall'archivio "
+          "e dall'orologio",
+          [True, False, True, True],
+          ["ridisegnaOrdine(o);" in dal, "box.outerHTML" in dal,
+           "if (ormaBox === 'altrove' && (ve || " in oro,
+           oro.index("if (ormaBox === 'altrove' && (ve || ")
+           < oro.index("box.outerHTML = pannelloDaPagare(o)")])
     prova("voce 4: accendere un metodo, scegliere la via o finire un campo salva da solo",
           [True, True, True],
           ["sdSalvaDaSolo();" in _fn_js(mini, "function sdMetodo(m, on){"),

@@ -51841,10 +51841,15 @@ function viaEuroDaAltrove(o){
     adottaScambiServerP2P(ordiniP2P());
     if (typeof mostroRiascolta === 'function') mostroRiascolta().catch(() => {});
     const box = el('ordDaPagare');
+    /* L'ORDINE INTERO, NON IL RIQUADRO (18 dic 2026, prova 20 dal vivo:
+       l'ordine #376 disegnato due volte, sopra «Paghi 23.917 sats · Con il
+       tuo wallet Lightning», sotto la pagina in euro). La pagina era nata
+       coi passi in sats perche' lo scambio qui non c'era; cambiare solo il
+       riquadro lasciava i passi di sopra. Si riapre l'ordine: ora lo
+       scambio c'e', e la pagina e' quella in euro e basta */
     if (box && currentOrder === o && box.dataset && box.dataset.orma === 'altrove'
         && (viaEuroScambioDellOrdine(n) || viaEuroFermoComeVivo(n) || viaEuroCadutoDellOrdine(n)))
-      box.outerHTML = pannelloDaPagare(o)
-        + (annullaOrdineConEuro(n, o) && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');
+      ridisegnaOrdine(o);
   })().catch(() => {});
   return true;
 }
@@ -51930,6 +51935,10 @@ function avviaOrologioOrdine(o){
       /* (17 dic 2026, voce 31) lo scambio e' su un altro dispositivo e non
          e' ancora arrivato: si richiede, con la sua pausa */
       if (!v && ormaBox === 'altrove' && o.viaEuroLibro) { viaEuroDaAltrove(o); return; }
+      /* ...e arrivato (dall'ascolto o dall'archivio): l'ordine intero, non il
+         riquadro, o i passi in sats restano sopra (18 dic 2026, prova 20) */
+      if (ormaBox === 'altrove' && (ve || (typeof viaEuroCadutoDellOrdine === 'function'
+          && viaEuroCadutoDellOrdine(o.id)))) { ridisegnaOrdine(o); return; }
       /* il tempo per pagare che scorre (17 dic 2026, voce 13) */
       if (v && v.orma === ormaBox && typeof viaEuroBattitoTempo === 'function') viaEuroBattitoTempo(box);
       if (!v || v.orma !== ormaBox) {
