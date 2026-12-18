@@ -108461,10 +108461,33 @@ function viaEuroMonetaSpenta(valuta){
   return '<button type="button" role="tab" aria-selected="false" aria-disabled="true" class="sb-ling-moneta spenta"'
     + ' onclick="viaEuroFiatVuota()">' + (chf ? '' : VIA_EURO_ICO_EUR) + '<b>' + (chf ? 'Franchi' : 'Euro') + '</b></button>';
 }
-function viaEuroFiatVuota(){
+/* IL LIBRO SI RILEGGE AL TOCCO (18 dic 2026, prova 20 dal vivo, Andrea:
+   «dovrebbe saltare fuori in automatico»): l'offerta in euro pubblicata
+   DOPO l'apertura della cassa non c'era, perche' il libro letto da meno
+   di un minuto vale fresco e la cassa non si ridisegna da sola. Al tocco
+   sull'euro spento il libro (e i salvadanai) si rileggono davvero, al piu'
+   una volta ogni 10 secondi; se l'euro si accende si sceglie, sennò il
+   messaggio di sempre. Senza il lettore del libro, il messaggio subito */
+const VIA_EURO_RILEGGI_MS = 10000;
+let viaEuroFiatRiletto = 0;
+async function viaEuroFiatVuota(){
   haptic();
   const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
-  toast('Al momento non ci sono offerte in ' + (chf ? 'franchi' : 'euro') + ': riprova più tardi.', 4000);
+  const niente = () => toast('Al momento non ci sono offerte in ' + (chf ? 'franchi' : 'euro') + ': riprova più tardi.', 4000);
+  if (typeof caricaLibroP2P !== 'function' || Date.now() - viaEuroFiatRiletto < VIA_EURO_RILEGGI_MS) { niente(); return; }
+  viaEuroFiatRiletto = Date.now();
+  if (typeof sdOfferteQuando !== 'undefined') sdOfferteQuando = 0;
+  const sd = new Promise(fatto => {
+    if (typeof caricaSdOfferte !== 'function' || sdOfferteInVolo) return fatto();
+    caricaSdOfferte(fatto);
+    if (!sdOfferteInVolo) return fatto();   // non e' partita (leva, demo)
+    setTimeout(fatto, 8000);
+  });
+  try { await Promise.all([caricaLibroP2P(true), sd]); } catch(e) {}
+  if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
+  const spenta = typeof document !== 'undefined' && document.querySelector('.sb-ling-moneta.spenta');
+  if (spenta || !acqDati) { niente(); return; }
+  viaEuroScegliMoneta('fiat');
 }
 /* IL FILO DI LUCE NELLA CASSA (9 dic 2026): nella cassa del carrello
    sempre; nella cassa di un articolo solo se il negozio ha altri pezzi

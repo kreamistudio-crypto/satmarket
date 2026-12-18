@@ -247211,7 +247211,7 @@ def prove_sbaratto_usdt():
             "function viaEuroFiat(o){", "function viaEuroSegno(o){", "function viaEuroLogo(){",
             "function viaEuroTasto(sats, dove){", "function viaEuroOfferta(sats){",
             "function viaEuroScegliMoneta(v){", "function viaEuroAccanto(paga, sats){",
-            "function viaEuroMonetaSpenta(valuta){", "function viaEuroFiatVuota(){"))
+            "function viaEuroMonetaSpenta(valuta){", "async function viaEuroFiatVuota(){"))
         + r"""
 const P = '<button id="acqCompra">Paga</button>';
 let avvisi = []; function toast(m){ avvisi.push(m); }
@@ -247278,6 +247278,32 @@ console.log(JSON.stringify(r));
                r.get("vuota"),
                r["niente"] == '<button id="acqCompra">Paga</button>',
                "sb-ling" in r["senzaUsdt"], "cifra-sb" in r["senzaUsdt"]])
+        # (18 dic 2026, prova 20 dal vivo) l'offerta in euro arrivata dopo
+        # l'apertura della cassa: al tocco sull'euro spento il libro si rilegge
+        banco_ril = ("let avvisi = [], scelte = [], letture = 0, disegni = 0, acqDati = {id: 1};\n"
+                     "let sdOfferteInVolo = false, sdOfferteQuando = 5, sdChiamate = 0;\n"
+                     "let spenta = true, tocchi = 0;\n"
+                     "function haptic(){}\nfunction toast(m){ avvisi.push(m); }\n"
+                     "const viaEuroValuta = () => 'EUR';\n"
+                     "function caricaSdOfferte(poi){ sdChiamate++; sdOfferteInVolo = true; "
+                     "setTimeout(() => { sdOfferteInVolo = false; poi(); }, 5); }\n"
+                     "async function caricaLibroP2P(forza){ letture += forza ? 1 : 0; spenta = tocchi > 1; }\n"
+                     "function renderAcquisto(){ disegni++; }\n"
+                     "function viaEuroScegliMoneta(v){ scelte.push(v); }\n"
+                     "const document = {querySelector: q => q === '.sb-ling-moneta.spenta' && spenta ? {} : null};\n"
+                     + "const VIA_EURO_RILEGGI_MS" + mini.split("const VIA_EURO_RILEGGI_MS", 1)[1].split("\n/* IL FILO DI LUCE", 1)[0]
+                     + "\n(async () => { const r = [];\n"
+                     "  tocchi = 1; await viaEuroFiatVuota(); r.push([letture, sdChiamate, scelte.slice(), avvisi.length, sdOfferteQuando]);\n"
+                     "  tocchi = 2; await viaEuroFiatVuota(); r.push([letture, scelte.length, avvisi.length]);\n"
+                     "  viaEuroFiatRiletto = 0; tocchi = 3; await viaEuroFiatVuota(); r.push([letture, scelte.length, avvisi.slice(-1)[0]]);\n"
+                     "  console.log(JSON.stringify(r)); })();\n")
+        rr = _node_banco(banco_ril)
+        if rr is not None:
+            prova("18 dic: tocco sull'euro spento = libro e salvadanai riletti davvero; "
+                  "l'offerta nuova accende l'euro e lo sceglie; entro 10 s niente seconda "
+                  "lettura; senza offerte il messaggio di sempre",
+                  [[1, 1, ["fiat"], 0, 0], [1, 1, 1],
+                   [2, 1, "Al momento non ci sono offerte in euro: riprova più tardi."]], rr)
         lu = r.get("lugano") or ["", ""]
         prova("...a Lugano la prima moneta dice «Franchi» (senza la moneta del €) "
               "anche con USDT acceso, e il tasto la cifra in USDT (revisione, 8 dic)",
