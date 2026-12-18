@@ -17130,5 +17130,6 @@
   "📨 Scrivigli": "📨 Escríbele",
   "⚠️ Il segno dei moderatori": "⚠️ La marca de los moderadores",
   "Da adesso il bollino si vede e la reputazione su Nostr diventa 1.": "Desde ahora la insignia se ve y la reputación en Nostr pasa a 1.",
+  "Niente @username: Telegram non apre il suo profilo.": "Sin @username: Telegram no abre su perfil.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
