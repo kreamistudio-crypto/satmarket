@@ -26,6 +26,10 @@ nell'header, e un orologio finto che il collaudo sposta:
      /api/serie/classifica` vuole l'identita', mette in fila le serie
      VIVE dal secondo giorno, non timbra, non manda id, e chi accende
      «Non mostrarmi in classifica» (la rotta vera) ne esce subito.
+     8b) (18 dic 2026, streak-moderatori) al moderatore le righe portano
+     l'id; la scheda `GET /api/admin/utenti/{id}/scheda` e' solo sua; il
+     segno ⚠️ si propone anche senza un blocco P2P e lo conferma un
+     SECONDO moderatore.
 
 NON TOCCA NIENTE DI VERO: il `config` finto si installa PRIMA
 dell'import di server, il database e' usa-e-getta, nessuna rete.
@@ -86,7 +90,7 @@ def avvio():
     cfg.LNBITS_URL = "http://127.0.0.1:1"
     cfg.LNBITS_INVOICE_KEY = "INCOLLA_QUI"
     cfg.LNBITS_ADMIN_KEY = "INCOLLA_QUI"
-    cfg.ADMIN_IDS = [999]
+    cfg.ADMIN_IDS = [999, 998]   # due moderatori: il segno vuole il secondo
     cfg.MODALITA_COLLAUDO = True
     cfg.COMMISSIONE_PERCENTO = 0
     cfg.PROTEZIONE_PERCENTO = 0
@@ -120,7 +124,8 @@ def avvio():
     server.timbra_serie = timbro_con_orologio
     # ...e la classifica guarda lo stesso orologio
     vera = server.serie_classifica
-    server.serie_classifica = lambda con, io, adesso=None: vera(con, io, OROLOGIO[0])
+    # (18 dic 2026, streak-moderatori) la rotta passa anche `moderatore`
+    server.serie_classifica = lambda con, io, adesso=None, **k: vera(con, io, OROLOGIO[0], **k)
     return db
 
 
@@ -277,6 +282,36 @@ def main():
           all(isinstance(v["nome"], str) and v["nome"] for v in d["voci"]))
     prova("senza identita' non si guarda", True,
           c.get("/api/serie/classifica").status_code in (401, 403))
+    # 8b) I MODERATORI (18 dic 2026, cantiere streak-moderatori): a loro
+    # la classifica porta l'id, e da li' la scheda e il segno ⚠️ — dal 18
+    # dic anche senza un blocco nel P2P, sempre con un SECONDO moderatore
+    d = cl(999).json()
+    prova("al moderatore ogni riga porta l'id, come testo",
+          [str(CARLA), str(ANNA)], [v.get("id") for v in d["voci"]])
+    prova("...a chi non lo e', mai", [False, False],
+          ["id" in v for v in cl(ANNA).json()["voci"]])
+    sc = lambda t, quale: c.get(f"/api/admin/utenti/{quale}/scheda", headers=chi(t))
+    prova("la scheda e' solo dei moderatori", (403, 404),
+          (sc(ANNA, CARLA).status_code, sc(999, 123456).status_code))
+    r = sc(999, CARLA)
+    d = r.json()
+    prova("la scheda dice chi e' e i suoi giorni di fila, senza segno e "
+          "senza blocchi", (200, str(CARLA), 8, 21, 0, None, 0),
+          (r.status_code, d["id"], d["serie_giorni"], d["serie_record"],
+           d["blocchi_p2p"], d["segno"], d["blocchi_min"]))
+    segna = lambda t, azione, motivo="": c.post(
+        f"/api/admin/segnalati/{CARLA}", headers=chi(t),
+        json={"azione": azione, "motivo": motivo})
+    r = segna(999, "proponi", "si spaccia per Alan, chiede sats in privato")
+    prova("il segno si propone anche a chi nessuno ha bloccato nel P2P",
+          (200, "proposto"), (r.status_code, sc(999, CARLA).json()["segno"]["stato"]))
+    prova("...ma chi l'ha proposto non lo conferma", 403,
+          segna(999, "conferma").status_code)
+    prova("...lo conferma un altro moderatore, e la scheda lo dice",
+          (200, "attivo"), (segna(998, "conferma").status_code,
+                            sc(998, CARLA).json()["segno"]["stato"]))
+    prova("togliendolo la scheda torna pulita", (200, None),
+          (segna(999, "togli").status_code, sc(999, CARLA).json()["segno"]))
     r = cl(DINO)
     prova("chi non ha ancora una serie guarda lo stesso, e guardare NON "
           "timbra: nessuna riga per lui, nessun timbro in piu', le altre ferme",
