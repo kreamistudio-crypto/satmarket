@@ -147081,10 +147081,38 @@ CONTROLLI_LIBRO_MASTRO = (
      "il totale in cassaforte non combacia con la merce dell'ordine",
      # dall'offerta sul carrello (ago 2026) la testata ha DUE voci
      # sottrattive: lo sconto e l'accordo. Le righe restano LORDE.
+     # IL CARRELLO PAGATO CON $₿ARATTO (18 dic 2026, gemello della cura
+     # del mono qui sotto): col giroconto `prezzo_sats` e' la cifra che
+     # Mostro chiede per gli euro INTERI, e copre il conto con un avanzo
+     # che va a chi vende (`giroconto_cifra_giusta`; nel carrello di piu'
+     # negozi ognuno ne ha la sua parte, `quote_negozi`). Li' l'uguale
+     # sarebbe un falso allarme a ogni carrello pagato dal libro P2P —
+     # ma qui una violazione COSTA SATS, quindi niente esclusione: la
+     # cifra resta inchiodata fra il conto (MAI MENO: il buco vero) e il
+     # conto piu' l'avanzo che la cassa ammette, il piu' largo fra il 3%
+     # e un euro e mezzo al cambio dell'ordine (10 sats al minimo), piu'
+     # 20 sats per i resti (il riparto fra negozi, il cambio che si muove
+     # di un soffio fra cassa e ordine). Il carrello di Barattolo non ha
+     # sconto $₿aratto di chi vende, quindi sotto non c'e' tolleranza.
+     # Il 3 e l'1,5 sono quelli di GIROCONTO_AVANZO_*: una prova li
+     # confronta, cosi' un ritocco di la' non lascia qui un allarme falso.
+     # Il riconoscimento e' `fattura_scade` > 0, che scrive solo il
+     # giroconto (vedi «aritmetica del mono»).
      "SELECT o.id FROM ordini o JOIN ordine_righe r ON r.ordine_id=o.id "
-     "GROUP BY o.id HAVING o.prezzo_sats <> "
+     "GROUP BY o.id HAVING "
+     "(COALESCE(o.fattura_scade,0)=0 AND o.prezzo_sats <> "
      "SUM(r.unitario_sats*r.quantita) - o.sconto_sats - o.accordo_sats "
-     "+ o.spedizione_sats + o.protezione_sats"),
+     "+ o.spedizione_sats + o.protezione_sats) "
+     "OR (COALESCE(o.fattura_scade,0)>0 AND (o.prezzo_sats < "
+     "SUM(r.unitario_sats*r.quantita) - o.sconto_sats - o.accordo_sats "
+     "+ o.spedizione_sats + o.protezione_sats "
+     "OR o.prezzo_sats - (SUM(r.unitario_sats*r.quantita) - o.sconto_sats "
+     "- o.accordo_sats + o.spedizione_sats + o.protezione_sats) > 20 + "
+     "MAX(10, (SUM(r.unitario_sats*r.quantita) - o.sconto_sats "
+     "- o.accordo_sats + o.spedizione_sats + o.protezione_sats) * 3 / 100, "
+     "CASE WHEN COALESCE(o.cambio_ordine,0)>0 "
+     "THEN CAST(1.5 * 100000000 / o.cambio_ordine AS INTEGER) + 1 "
+     "ELSE 0 END)))"),
     # «mono scontato» e' morto qui (ago 2026, il mono sconta): sarebbe
     # diventato un falso allarme permanente su ogni ordine legittimo.
     # Al suo posto l'invariante VERO che al mono mancava:

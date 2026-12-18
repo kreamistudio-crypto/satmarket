@@ -26,15 +26,36 @@ SELECT '1) ARITMETICA DELLA TESTATA (deve essere vuoto)' AS controllo;
 --             + spedizione + protezione
 -- (l'accordo sul carrello, ago 2026: la seconda voce sottrattiva di
 -- testata — le righe restano LORDE)
+-- Il carrello pagato con $₿aratto (fattura_scade > 0, 18 dic 2026): il
+-- prezzo è la cifra di Mostro, MAI sotto l'atteso e sopra al più
+-- dell'avanzo ammesso (il più largo fra 3% e 1,5 € al cambio
+-- dell'ordine, minimo 10) più 20 sats di resti
 SELECT o.id, o.prezzo_sats, SUM(r.unitario_sats*r.quantita) AS lordo,
        o.sconto_sats, o.accordo_sats, o.spedizione_sats, o.protezione_sats,
        SUM(r.unitario_sats*r.quantita) - o.sconto_sats - o.accordo_sats
-         + o.spedizione_sats + o.protezione_sats AS atteso
+         + o.spedizione_sats + o.protezione_sats AS atteso,
+       COALESCE(o.fattura_scade, 0) > 0 AS sbaratto
   FROM ordini o JOIN ordine_righe r ON r.ordine_id = o.id
  GROUP BY o.id
-HAVING o.prezzo_sats <> SUM(r.unitario_sats*r.quantita) - o.sconto_sats
-                        - o.accordo_sats
-                        + o.spedizione_sats + o.protezione_sats;
+HAVING (COALESCE(o.fattura_scade, 0) = 0
+        AND o.prezzo_sats <> SUM(r.unitario_sats*r.quantita) - o.sconto_sats
+                             - o.accordo_sats
+                             + o.spedizione_sats + o.protezione_sats)
+    OR (COALESCE(o.fattura_scade, 0) > 0
+        AND (o.prezzo_sats < SUM(r.unitario_sats*r.quantita) - o.sconto_sats
+                             - o.accordo_sats
+                             + o.spedizione_sats + o.protezione_sats
+             OR o.prezzo_sats - (SUM(r.unitario_sats*r.quantita)
+                                 - o.sconto_sats - o.accordo_sats
+                                 + o.spedizione_sats + o.protezione_sats)
+                > 20 + MAX(10,
+                           (SUM(r.unitario_sats*r.quantita) - o.sconto_sats
+                            - o.accordo_sats + o.spedizione_sats
+                            + o.protezione_sats) * 3 / 100,
+                           CASE WHEN COALESCE(o.cambio_ordine, 0) > 0
+                                THEN CAST(1.5 * 100000000 / o.cambio_ordine
+                                          AS INTEGER) + 1
+                                ELSE 0 END)));
 
 SELECT '2) ARITMETICA DEL MONO (deve essere vuoto)' AS controllo;
 -- dall'ago 2026 il mono sconta («2) MONO SCONTATI» è morto qui: sarebbe

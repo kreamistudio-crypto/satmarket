@@ -34285,6 +34285,20 @@ def prove_libro_mastro():
               for c in controlli))
     prova("i nomi sono unici", len(controlli),
           len({c[0] for c in controlli}))
+    # IL CARRELLO $₿ARATTO (18 dic 2026): l'avanzo che la testata ammette
+    # e' scritto a mano nell'SQL (il catalogo gira senza il server), quindi
+    # deve dire gli stessi numeri della cassa — o un ritocco di la' fa
+    # suonare la ronda su ogni carrello pagato dal libro P2P
+    import re as _re_av
+    _testata = [c[2] for c in controlli
+                if c[0] == "aritmetica della testata"][0]
+    prova("la testata ammette l'avanzo della cassa: 3% e 1,5 €",
+          [_re_av.search(r"^GIROCONTO_AVANZO_PERCENTO = (\S+)$", src,
+                         _re_av.M).group(1),
+           _re_av.search(r"^GIROCONTO_AVANZO_EURO = (\S+)$", src,
+                         _re_av.M).group(1)],
+          [_re_av.search(r"\* (\d+) / 100", _testata).group(1),
+           _re_av.search(r"CAST\(([\d.]+) \* 100000000", _testata).group(1)])
     # SOLA LETTURA: e' la regola del cantiere, e sparirebbe in
     # silenzio se qualcuno «riparasse» al volo una riga storta
     for nome, _, sql in controlli:
@@ -34305,6 +34319,7 @@ def prove_libro_mastro():
           sconto_percento INT DEFAULT 0, spedizione_sats INT DEFAULT 0,
           protezione_sats INT DEFAULT 0, quantita INT DEFAULT 1,
           sped_gratis_sats INT DEFAULT 0, fattura_scade INT DEFAULT 0,
+          cambio_ordine REAL DEFAULT 0,
           consegna_scelta TEXT DEFAULT 'spedizione',
           stato TEXT DEFAULT 'locked', payout_stato TEXT DEFAULT '',
           aggiornato INT DEFAULT 0, via_punto INT DEFAULT 0,
@@ -34443,6 +34458,18 @@ def prove_libro_mastro():
           VALUES(11, 0, 25500, 7000, 500, 3);
         INSERT INTO ordine_righe(ordine_id,annuncio_id,quantita,unitario_sats)
           VALUES(11, 7, 2, 10000), (11, 8, 1, 12000);
+        -- DUE CARRELLI $₿ARATTO SANI (18 dic 2026): lordo 32.000,
+        -- spedizione 500 -> atteso 32.500; Mostro ha chiesto di piu'
+        -- per gli euro interi. Al cambio 90.000 €/BTC l'euro e mezzo
+        -- vale 1.667 sats, il 3% 975: il 21 avanza 500 (dentro il 3%),
+        -- il 22 avanza 1.600 (sopra il 3%, dentro l'euro e mezzo).
+        INSERT INTO ordini(id,annuncio_id,prezzo_sats,spedizione_sats,
+          quantita,fattura_scade,cambio_ordine)
+          VALUES(21, 0, 33000, 500, 3, 1766000000, 90000),
+                (22, 0, 34100, 500, 3, 1766000000, 90000);
+        INSERT INTO ordine_righe(ordine_id,annuncio_id,quantita,unitario_sats)
+          VALUES(21, 7, 2, 10000), (21, 8, 1, 12000),
+                (22, 7, 2, 10000), (22, 8, 1, 12000);
         -- UN MONO SANO: nessuna riga, nessuno sconto
         INSERT INTO ordini(id,annuncio_id,prezzo_sats,quantita)
           VALUES(2, 9, 50000, 5);
@@ -34660,6 +34687,18 @@ def prove_libro_mastro():
     casi = [
         ("UPDATE ordini SET prezzo_sats=29299 WHERE id=1",
          "aritmetica della testata", "1"),
+        # il carrello $₿aratto: sotto il conto suona (il buco vero)...
+        ("UPDATE ordini SET prezzo_sats=32499 WHERE id=21",
+         "aritmetica della testata", "21"),
+        # ...oltre l'avanzo ammesso (1.667 + 20 di resti) suona...
+        ("UPDATE ordini SET prezzo_sats=34188 WHERE id=22",
+         "aritmetica della testata", "22"),
+        # ...e a cambio muto vale solo il 3%: 1.600 di avanzo e' troppo
+        ("UPDATE ordini SET cambio_ordine=0 WHERE id=22",
+         "aritmetica della testata", "22"),
+        # ...e senza la fattura lunga torna l'uguale secco (controprova)
+        ("UPDATE ordini SET fattura_scade=0 WHERE id=21",
+         "aritmetica della testata", "21"),
         # «mono scontato» e' morto col rovesciamento (ago 2026, il mono
         # sconta): al suo posto i due invarianti veri della testata.
         # (27500-500+2999) = 29999, che per 3 non si divide:
