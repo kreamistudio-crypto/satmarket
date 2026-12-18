@@ -57429,8 +57429,9 @@ def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
     """Quel che un moderatore legge di una persona, o {} se non esiste.
     Ogni tabella che puo' mancare (un database di ieri) vale zero."""
     u = con.execute(
-        "SELECT tg_id, nome, username, registrato, negozio, "
-        "npub_verificata FROM utenti WHERE tg_id=?", (int(tg_id),)).fetchone()
+        "SELECT tg_id, nome, username, registrato, negozio, npub, "
+        "npub_verificata, npub_accesso FROM utenti WHERE tg_id=?",
+        (int(tg_id),)).fetchone()
     if not u:
         return {}
 
@@ -57460,7 +57461,11 @@ def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
     return {"id": str(t), "nome": u["nome"] or "", "username": u["username"] or "",
             "registrato": int(u["registrato"] or 0),
             "negozio": u["negozio"] or "",
-            "su_nostr": bool(u["npub_verificata"]),
+            # la npub DIMOSTRATA (chiave d'accesso o badge verificato, lo
+            # stesso giudice degli avvisi): per «🟣 Apri su Nostr» (18 dic);
+            # una npub solo dichiarata non esce, potrebbe essere di altri
+            "npub": _npub_avvisi(u),
+            "su_nostr": bool(_npub_avvisi(u)),
             "staff": e_staff(t),
             "annunci_attivi": annunci, "affari_conclusi": affari,
             "p2p_completati": p2p_ok, "p2p_mancati": p2p_no,

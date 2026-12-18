@@ -31401,7 +31401,12 @@ function schedaUtenteAdminHTML(d){
        Nell'onclick niente username: lo rilegge apriTelegramSchedaAdmin. */
     + (/^[A-Za-z0-9_]{4,32}$/.test(String(d.username || ''))
       ? '<button type="button" class="btn ghost" style="margin:10px 0 0;width:100%" onclick="apriTelegramSchedaAdmin()">✈️ Apri su Telegram</button>'
-      : '<div class="sub" style="margin-top:8px">Niente @username: Telegram non apre il suo profilo.</div>');
+      : '<div class="sub" style="margin-top:8px">Niente @username: Telegram non apre il suo profilo.</div>')
+    /* «🟣 Apri su Nostr» (18 dic 2026, Andrea: «C'è anche un tasto per
+       Nostr che apre Nostr»): solo con la npub DIMOSTRATA che manda il
+       server; nell'onclick niente npub, la rilegge apriNostrSchedaAdmin. */
+    + (/^npub1[02-9ac-hj-np-z]{58}$/.test(String(d.npub || ''))
+      ? '<button type="button" class="btn ghost" style="margin:8px 0 0;width:100%" onclick="apriNostrSchedaAdmin()">🟣 Apri su Nostr</button>' : '');
   /* il segno: quel che c'e', o il modo di darlo */
   let segno = '';
   const s = d.segno;
@@ -31434,6 +31439,12 @@ function apriTelegramSchedaAdmin(){
   if (!/^[A-Za-z0-9_]{4,32}$/.test(u)) return;
   haptic();
   apriChat(u);
+}
+function apriNostrSchedaAdmin(){
+  const n = String((admScheda && admScheda.npub) || '');
+  if (!/^npub1[02-9ac-hj-np-z]{58}$/.test(n)) return;
+  haptic();
+  apriNostrProfilo(n);
 }
 function segnoSchedaAdmin(id, azione){
   const d = admScheda;

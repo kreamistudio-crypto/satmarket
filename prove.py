@@ -269583,6 +269583,7 @@ def prove_streak_moderatori():
     con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
                 "username TEXT DEFAULT '', registrato INTEGER DEFAULT 0, "
                 "negozio TEXT DEFAULT '', npub_verificata INTEGER DEFAULT 0, "
+                "npub TEXT DEFAULT '', npub_accesso TEXT DEFAULT '', "
                 "avatar TEXT DEFAULT '', avatar_scelta TEXT DEFAULT '', "
                 "classifica_nascosta INTEGER DEFAULT 0)")
     nostr = -1234567890123456789          # un nativo Nostr: 19 cifre
@@ -269627,7 +269628,7 @@ def prove_streak_moderatori():
     con.commit()
     amb2 = {"sqlite3": sqlite3, "SEGNALATI_ATTIVO": True,
             "SEGNALATI_BLOCCHI_MIN": 1, "e_staff": lambda t: t == 1}
-    for nome in ("blocchi_ricevuti_p2p", "_segnalati_elenco", "scheda_utente_admin"):
+    for nome in ("_npub_avvisi", "blocchi_ricevuti_p2p", "_segnalati_elenco", "scheda_utente_admin"):
         exec(pezzo(nome), amb2)
     scheda = amb2["scheda_utente_admin"]
     prima = con.total_changes
@@ -269644,6 +269645,17 @@ def prove_streak_moderatori():
     prova("lo staff si riconosce", True, scheda(con, 1, 1)["staff"])
     prova("l'id di 19 cifre esce intero, come testo", str(nostr),
           scheda(con, nostr, 1)["id"])
+    # «🟣 Apri su Nostr» (18 dic): solo la npub DIMOSTRATA
+    N1, N2 = "npub1" + "q" * 58, "npub1" + "p" * 58
+    con.execute("UPDATE utenti SET npub_accesso=? WHERE tg_id=?", (N1, nostr))
+    con.execute("UPDATE utenti SET npub=?, npub_verificata=0 WHERE tg_id=3", (N2,))
+    prova("la npub esce solo dimostrata: la chiave d'accesso si', una "
+          "dichiarata e non verificata no", [(N1, True), ("", False)],
+          [(lambda x: (x["npub"], x["su_nostr"]))(scheda(con, nostr, 1)),
+           (lambda x: (x["npub"], x["su_nostr"]))(scheda(con, 3, 1))])
+    con.execute("UPDATE utenti SET npub_verificata=1 WHERE tg_id=3")
+    prova("...e il badge verificato anche", N2, scheda(con, 3, 1)["npub"])
+    con.execute("UPDATE utenti SET npub='', npub_verificata=0 WHERE tg_id=3")
     con.execute("INSERT INTO segnalati(tg_id, stato, motivo, blocchi, proposto_da, "
                 "proposto_il) VALUES(3, 'proposto', 'prende ordini e sparisce', 2, 1, 1)")
     prova("il segno proposto si legge, e la conferma la da' solo un ALTRO "
@@ -269708,6 +269720,10 @@ out.telegram = [tgb('bea_crypto').includes('onclick="apriTelegramSchedaAdmin()"'
                 tgb('').includes('apriTelegramSchedaAdmin'), tgb('').includes('Niente @username'),
                 tgb("x'><img src=x>").includes('apriTelegramSchedaAdmin'),
                 tgb('bea_crypto').includes('bea_crypto</span>')];
+const nob = n => schedaUtenteAdminHTML(Object.assign({}, D, {npub: n}));
+out.nostr = [nob('npub1' + 'q'.repeat(58)).includes('onclick="apriNostrSchedaAdmin()"'),
+             nob('').includes('apriNostrSchedaAdmin'), nob('npub1' + 'b'.repeat(58)).includes('apriNostrSchedaAdmin'),
+             nob("npub1');alert(1)//").includes('apriNostrSchedaAdmin')];
 console.log(JSON.stringify(out));
 """)
     o = _node_banco(banco)
@@ -269736,6 +269752,8 @@ console.log(JSON.stringify(out));
         prova("«Apri su Telegram» solo con uno @username vero (18 dic); senza, "
               "la riga che dice perche'; uno username storto non entra",
               [True, False, True, False, True], o["telegram"])
+        prova("«🟣 Apri su Nostr» solo con una npub vera (18 dic); senza o "
+              "storta, niente tasto", [True, False, False, False], o["nostr"])
     corpo = pezzo_js(mini, "async function apriSchedaUtenteAdmin(id){", "\n}\n")
     prova("la scheda si apre solo da moderatore e chiede la rotta coi soli "
           "moderatori", [True, True],
@@ -269747,6 +269765,11 @@ console.log(JSON.stringify(out));
           [True, True, True, True],
           ["chiediConferma(" in gesti, "fetch(`${API_BASE}/admin/segnalati/${id}`" in gesti,
            "chiediConferma(" in scrivi, "fetch(`${API_BASE}/admin/utenti/${id}/messaggio`" in scrivi])
+    nof = pezzo_js(mini, "function apriNostrSchedaAdmin(){", "\n}\n")
+    prova("il tasto Nostr rilegge la npub dalla scheda, la controlla e apre "
+          "con apriNostrProfilo (che in collaudo non esce)", [True, True],
+          ["if (!/^npub1[02-9ac-hj-np-z]{58}$/.test(n)) return;" in nof,
+           "apriNostrProfilo(n);" in nof])
     tgf = pezzo_js(mini, "function apriTelegramSchedaAdmin(){", "\n}\n")
     prova("il tasto rilegge lo username dalla scheda, lo controlla e apre "
           "con apriChat (che in collaudo non esce)", [True, True],
