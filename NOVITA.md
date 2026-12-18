@@ -2140,3 +2140,9 @@ frase: Due sezioni nuove sopra il Market. ₿anchetto: cene in casa, corsi di cu
 dove: le linguette «Mangiare» e «Olistica» in home; Vendi → «🍽️ Organizza una cena» o «🧘 Insegna una disciplina».
 leva: SEZIONE_MANGIARE
 pubblico: sì
+
+## 2026-12-18 · prenoti-e-paghi-il-posto
+frase: Le cene di ₿anchetto e le lezioni di ₿enessere ora si prenotano davvero: tocchi una data, scegli quanti siete e paghi subito, in sats o in euro con $₿aratto. I posti sono contati e i sats restano nel deposito di garanzia finché, dopo, non confermi che è andato tutto bene. Puoi annullare con rimborso intero fino al termine scritto nella scheda; se la data salta, i soldi tornano a tutti.
+dove: la scheda di una cena o di una lezione → «📅 Le prossime date» → «Prenota»; Ordini → «📅 La tua prenotazione».
+leva: TURNI_PRENOTA_ATTIVO
+pubblico: sì

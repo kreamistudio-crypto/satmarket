@@ -42058,6 +42058,49 @@ Nel Vendi «🍽️ Organizza una cena» e «🧘 Insegna una disciplina» metto
 categoria e servizio; il riquadro `#sellTurni` (`aggiornaTurniForm`,
 `turniPayload`, `turniRiempi`) scrive i turni.
 
+PRENOTI E PAGHI IL POSTO (18 dic 2026, secondo push dello stesso cantiere;
+leva `TURNI_PRENOTA_ATTIVO`, accesa di serie). Una data di un turno `date`
+o `settimana` si compra come un servizio, ma con la data e le persone gia'
+dette: lo schema e' quello del B&B (vedi «LE PRENOTAZIONI DEL B&B»).
+- LA PORTA: `turni_per_compra(con, d, user, a)` in /api/orders, subito dopo
+  il gate della casa. Vuole `turno_il` (400 senza), rifiuta on-chain e
+  offerte, una data che non c'e' (anche fra i `tolti`) o che comincia fra
+  meno di un'ora (409), e conta i posti: `_turni_presi_di` (stati che
+  tengono + 'creato' giovani, escluso l'ordine ripreso dello stesso
+  compratore). Dopo l'await della fattura `turni_ricontrolla` riconta
+  dentro la transazione (409 «Nel frattempo…»); poi `turni_lega_ordine`
+  scrive `ordini.turno_il`, `turno_fine_il` (inizio + durata, almeno 60
+  min), `turno_annullo` (la regola fotografata all'ordine: le ore) e
+  l'appuntamento gia' concordato (`appuntamento_il` = inizio): lo
+  stepper e il «Tutto ok» del servizio funzionano da soli. La ripresa di
+  un ordine 'creato' vale solo con la stessa data.
+- I POSTI NON SI TRATTANO: offerta, carrello e offerta del carrello
+  rifiutano un annuncio con turni vivi (`e_turni_vivi`), e la proposta di
+  un altro appuntamento pure (la data la sceglie chi prenota).
+- ANNULLO DI CHI PRENOTA: POST /api/turni/ordine/{id}/annulla, solo
+  'locked', solo prima di `turno_il - turno_annullo*3600`; il CAS porta
+  l'ordine a 'refund' dentro `_lucchetti_ordine`, poi `_rimborsa_compratore`.
+- ANNULLO DI UNA DATA: POST /api/turni/{aid}/annulla-data {il} (chi
+  organizza): la data esce (dalle `date`, o in `turni.tolti` per la
+  settimana), i 'creato' diventano 'annullato', i 'locked' si
+  rimborsano. La Modifica non puo' togliere una data con prenotazioni
+  (`turni_spariti`, 409) e tiene i `tolti` (`turni_tieni_tolti`).
+- IL GIRO (`giro_turni`, nel giro dei solleciti): promemoria del giorno
+  prima a tutti e due (timbro `turno_ricordato_il`), «Com'e' andata?» dopo
+  `turno_fine_il` (timbro `turno_congedo_il`), rimborso degli ordini su una
+  data che non c'e' piu'. Una lapide (`_perche_niente_vendita`) non
+  riapre un ordine di un turno se i posti non ci sono.
+- NOSTR: `_turni_nostr_in_pari` pubblica le date dei prossimi
+  `TURNI_NOSTR_GIORNI` (max `TURNI_NOSTR_MAX`) come NIP-52 kind 31923
+  (d=`barattolo-turno-<annuncio>-<inizio>`, `a` verso il 30402
+  dell'annuncio), tiene gli d in `annunci.turni_nostr` e manda il kind 5
+  per le date tolte. Mai dati di chi prenota.
+- I SATS: nel deposito di garanzia (la cassaforte del mercatino) dal
+  pagamento al «Tutto ok» di chi prenota, come ogni servizio.
+Client: `turnoPrenotabile`, `turnoScelto` (scelto toccando una riga in
+`#szdTurni`), `etichettaAcquista` («📅 Scegli la data» / «Prenota»),
+`pannelloPosto` nell'ordine. Collaudo `collaudo_posti_turni`.
+
 DA FARE (secondo push): la prenotazione di un turno (`turno_il` alla
 cassa, posti ricontati, persone), l'annullo di chi prenota con la regola
 `annullo`, l'annullo di una data da chi organizza (rimborso a tutti), il

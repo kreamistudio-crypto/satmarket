@@ -15507,7 +15507,7 @@ def prove_dettaglio_ordine():
         prova(f"la riga in alto non ripete piu' «{detto}»", False,
               detto in det)
     prova("il conto dei pezzi resta: non lo dice nessun altro", True,
-          "pezzi × ${cifraOrdine(o, (o.listing.price" in det)
+          "${o.turnoIl ? \"persone\" : \"pezzi\"} × ${cifraOrdine(o, (o.listing.price" in det)
 
     # ---- 9-16: le terze persone, e la PARITA' fra i due lati ----
     # ogni voce: (nome, il testo girato a chi legge, quello che
@@ -16042,7 +16042,7 @@ def prove_righe_ordine():
     # con la divisione che riaggiunge lo sconto, contata dal censimento
     prova("l'ordine di un pezzo solo tiene la sua riga, identica", True,
           "(!vistaA && o.qta>1 && !o.righe.length) ? `<div class=\"eur-hint\" "
-          "style=\"margin-top:-6px\">${fmt(o.qta)} pezzi × ${cifraOrdine(o, "
+          "style=\"margin-top:-6px\">${fmt(o.qta)} ${o.turnoIl ? \"persone\" : \"pezzi\"} × ${cifraOrdine(o, "
           "(o.listing.price-(o.spedSats||0)-(o.protSats||0)"
           "+(o.scontoSats||0))/o.qta)}</div>` : ''" in det)
 
@@ -64837,6 +64837,7 @@ LEVE_NEL_LIBRO = {
     # ₿anchetto e ₿enessere (18 dic 2026, cantiere sezioni-mangiare-olistica)
     "SEZIONE_MANGIARE": "₿anchetto, la sezione del mangiare",
     "SEZIONE_OLISTICA": "₿enessere, la sezione olistica",
+    "TURNI_PRENOTA_ATTIVO": "Prenoti e paghi il posto",
     # il prestito dei libri (13 dic 2026, cantiere prestolo)
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
     # le prenotazioni per un ordine grosso (13 dic 2026, ordini-gruppo)
@@ -203734,8 +203735,9 @@ def prove_canale_admin():
           ("await notifica_admin(" in disputa,
            "ADMIN_IDS" in disputa,
            "decisione.\" + nota_digitale + nota_punto" in disputa))
-    prova("il polso degli ordini resta UNA funzione sola (sette chiamanti), "
-          "e va nei riepiloghi", (7, True),
+    prova("il polso degli ordini resta UNA funzione sola (otto chiamanti, "
+          "l'ottavo e' l'annullo di una data di ₿anchetto), "
+          "e va nei riepiloghi", (8, True),
           (len(chiamate("polso_ordini_admin")),
            'argomento="riepiloghi")' in pezzo("polso_ordini_admin")))
     nuovi = codice(pezzo("_giro_avvisi_nuovi_p2p"))
@@ -226508,7 +226510,8 @@ def prove_premio_da_vendi():
           "un pezzo, niente offerta ne' carrello", (True, True, True, True, True),
           ("if ((typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) return 1;" in _qm,
            ": casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">🏡 <span><b>Soggiorno:</b>" in mini
-           and "${stradeConsegna(l).includes('servizio') && !casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">📅" in mini,
+           # (18 dic 2026) davanti, la nota della prenotazione di ₿anchetto
+           and "stradeConsegna(l).includes('servizio') && !casaSenzaNotti(l) ? `<div class=\"trust-note\" id=\"notaServizio\">📅" in mini,
            "(offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : ''" in mini,
            "if (posto && promoOk && !l.prestito && !(typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)))" in mini,
            "const d = (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) ? '' : durataTesto(l.durataMin);" in mini))

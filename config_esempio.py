@@ -536,6 +536,10 @@ SEZIONE_MANGIARE = True
 SEZIONE_OLISTICA = True
 # ...per tutti di serie (18 dic 2026, Andrea): True = solo i moderatori.
 SEZIONI_NUOVE_SOLO_ADMIN = False
+# PRENOTI E PAGHI IL POSTO (18 dic 2026): la data scelta, il pagamento
+# subito nel deposito di garanzia, i posti contati. False = le date si
+# vedono e basta (si scrive a chi organizza).
+TURNI_PRENOTA_ATTIVO = True
 
 # PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, decisione di Andrea): in
 # «Libri e media» un libro si puo' prestare invece di venderlo. Chi lo

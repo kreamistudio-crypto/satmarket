@@ -16112,7 +16112,14 @@ def init_db():
             # d'inizio, Roma) e il timbro del promemoria del giorno prima
             ("annunci", "turni TEXT DEFAULT ''"),
             ("ordini", "turno_il INTEGER DEFAULT 0"),
-            ("ordini", "turno_ricordato_il INTEGER DEFAULT 0")):
+            ("ordini", "turno_ricordato_il INTEGER DEFAULT 0"),
+            # (push 2) la fine del turno (per il «Tutto ok?»), la regola
+            # d'annullo FOTOGRAFATA (ore, -1 = di serie) e il suo timbro;
+            # sull'annuncio le date gia' su Nostr {inizio: id evento}
+            ("ordini", "turno_fine_il INTEGER DEFAULT 0"),
+            ("ordini", "turno_annullo INTEGER DEFAULT -1"),
+            ("ordini", "turno_congedo_il INTEGER DEFAULT 0"),
+            ("annunci", "turni_nostr TEXT DEFAULT ''")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -49319,6 +49326,16 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         punto_sats, punto_eur, punto_dich = 0, 0.0, 0
     in_corso = _ordini_vivi_annuncio(
         con, annuncio_id, ("released", "refunded", "annullato"), esclusi=True)
+    # I POSTI GIA' PRESI NON FERMANO LA MODIFICA (18 dic 2026): chi
+    # organizza cene o lezioni ha sempre qualcuno prenotato, e aggiungere
+    # una data dev'essere possibile. Ogni posto ha il suo prezzo e il suo
+    # turno sull'ordine; i turni prenotati non possono sparire (sotto)
+    if in_corso and turni_letti(a).get("modo") in ("date", "settimana"):
+        in_corso = max(0, in_corso - con.execute(
+            "SELECT COUNT(*) AS n FROM ordini WHERE annuncio_id=? "
+            f"AND turno_il>0 AND {SQL_NON_ANNULLATA_PAGATA} AND stato "
+            "NOT IN ('released','refunded','annullato')",
+            (annuncio_id,)).fetchone()["n"])
     con.close()
     if in_corso:
         # Il ripiego che manca non e' al codice ma a chi legge: la
@@ -49641,9 +49658,24 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # servizio delle due categorie li perde
     cat_m = categoria_valida(d.get("categoria"))
     if "turni" in d or consegna != "servizio" or cat_m not in TURNI_CATEGORIE:
+        adesso_t = int(time.time())
+        turni_n = turni_tieni_tolti(
+            turni_da_payload(d.get("turni"), cat_m, consegna),
+            turni_letti(a), adesso_t)
+        spariti = turni_spariti(con, annuncio_id, turni_n, adesso_t)
+        if spariti:
+            # una data con posti pagati non sparisce in silenzio: si
+            # annulla dall'ordine, e i soldi tornano a chi l'aveva presa
+            con.rollback()
+            con.close()
+            _togli_foto_mai_entrate(nomi_nuovi)
+            raise HTTPException(409, f"Il {_turno_testo(spariti[0])} ha già "
+                                     f"delle prenotazioni: per toglierlo "
+                                     f"apri una delle prenotazioni e tocca "
+                                     f"«Annulla questa data» (i soldi "
+                                     f"tornano a tutti)")
         con.execute("UPDATE annunci SET turni=? WHERE id=?",
-                    (turni_da_payload(d.get("turni"), cat_m, consegna),
-                     annuncio_id))
+                    (turni_n, annuncio_id))
     # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
     # parla (un client di ieri non lo cancella), e una consegna senza
     # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
@@ -54975,6 +55007,12 @@ def _leve_stato():
                   acceso="le due sezioni nuove le vedono solo i moderatori, "
                          "per guardarle prima del lancio",
                   spento="le due sezioni nuove le vedono tutti"),
+            _leva("Cene e lezioni: prenoti e paghi il posto",
+                  "TURNI_PRENOTA_ATTIVO", TURNI_PRENOTA_ATTIVO,
+                  acceso="si sceglie la data, si paga subito nel deposito di "
+                         "garanzia e il posto è tuo",
+                  spento="le date si vedono ma non si prenotano: si scrive "
+                         "a chi organizza"),
             # GLI ORDINI DI GRUPPO (13 dic 2026): le prenotazioni
             # raccolte da un negozio abilitato con /gruppo
             _leva("Gli ordini di gruppo", "ORDINI_GRUPPO_ATTIVO",
@@ -63185,6 +63223,12 @@ async def fai_offerta(annuncio_id: int, req: Request,
         con.close()
         guardia_non_prestito(a, "tratta con un'offerta")
     guardia_estrazione(con, a["id"])
+    if e_turni_vivi(a):
+        # (18 dic 2026) il posto ha la sua data e i suoi posti: niente
+        # trattative e niente carrello
+        con.close()
+        raise HTTPException(400, "Una cena o una lezione non si tratta: "
+                                 "scegli la data e prenota il posto")
     if e_casa(a):
         # (13 dic 2026) le notti non si trattano: il prezzo a notte e'
         # quello del calendario, e la prenotazione lo tiene fermo
@@ -63419,6 +63463,12 @@ async def fai_offerta_carrello(req: Request,
         if e_prestito(a):          # (13 dic 2026) come in fai_offerta
             con.close()
             guardia_non_prestito(a, "tratta con un'offerta")
+        if e_turni_vivi(a):
+            # (18 dic 2026) il posto ha la sua data e i suoi posti: niente
+            # trattative e niente carrello
+            con.close()
+            raise HTTPException(400, f"«{a['titolo'][:40]}» non si tratta: "
+                                     f"scegli la data e prenota il posto")
         if e_casa(a):
             con.close()
             raise HTTPException(400, "Una casa del B&B non si tratta: "
@@ -64978,6 +65028,12 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             # guarda un ordine con un annuncio solo
             con.close()
             raise HTTPException(400, MSG_EBOOK_NEL_CARRELLO)
+        if e_turni_vivi(a):
+            # (18 dic 2026) il posto ha la sua data e i suoi posti: niente
+            # trattative e niente carrello
+            con.close()
+            raise HTTPException(400, "Una cena o una lezione si prenota da sola: "
+                                     "scegli la data nella scheda")
         if e_casa(a):
             # (13 dic 2026) una casa del B&B si paga solo dalla sua
             # prenotazione accettata: notti, date e prezzo fermi la'
@@ -67061,6 +67117,12 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
             # guarda un ordine con un annuncio solo
             con.close()
             raise HTTPException(400, MSG_EBOOK_NEL_CARRELLO)
+        if e_turni_vivi(a):
+            # (18 dic 2026) il posto ha la sua data e i suoi posti: niente
+            # trattative e niente carrello
+            con.close()
+            raise HTTPException(400, "Una cena o una lezione si prenota da sola: "
+                                     "scegli la data nella scheda")
         if e_casa(a):
             # (13 dic 2026) una casa del B&B si paga solo dalla sua
             # prenotazione accettata: notti, date e prezzo fermi la'
@@ -70789,6 +70851,13 @@ TURNI_DISCIPLINE = {
     "massaggi": "Massaggi", "altro": "Altro",
 }
 TURNI_ORARI_MAX = 200
+# (18 dic 2026, push 2) prenoti e paghi il posto: accesa di serie, si
+# spegne con una riga nel config (la scheda torna a «Contatta»)
+try:
+    from config import TURNI_PRENOTA_ATTIVO
+    TURNI_PRENOTA_ATTIVO = TURNI_PRENOTA_ATTIVO is not False
+except ImportError:
+    TURNI_PRENOTA_ATTIVO = True
 
 
 def _turni_ora(s) -> str:
@@ -70944,10 +71013,11 @@ def turni_prossimi(t: dict, adesso: int) -> list:
     from datetime import timedelta
     out = []
     limite = adesso + TURNI_PREAVVISO_S
+    tolti = set(t.get("tolti") or [])
     if t.get("modo") == "date":
         for g, h in t.get("date") or []:
             il = _bnb_ts(g, h)
-            if il > limite:
+            if il > limite and il not in tolti:
                 out.append({"il": il, "giorno": g, "ora": h,
                             "durata": int(t.get("durata") or 0),
                             "posti": int(t.get("posti") or 0),
@@ -70963,7 +71033,7 @@ def turni_prossimi(t: dict, adesso: int) -> list:
                 if int(r.get("g", -1)) != g.weekday():
                     continue
                 il = _bnb_ts(g.isoformat(), r.get("h") or "")
-                if il > limite:
+                if il > limite and il not in tolti:
                     out.append({"il": il, "giorno": g.isoformat(),
                                 "ora": r["h"], "durata": int(r.get("durata") or 0),
                                 "posti": int(r.get("posti") or 0),
@@ -71034,11 +71104,541 @@ def turni_annuncio(annuncio_id: int):
         t = turni_letti(a)
         adesso = int(time.time())
         return {"modo": t.get("modo") or "",
+                # (push 2) si prenota e si paga dalla scheda?
+                "prenota": bool(TURNI_PRENOTA_ATTIVO),
                 "orari": t.get("orari") or "",
                 "annullo": int(t.get("annullo") or 0),
                 "turni": turni_con_posti(con, a, adesso)}
     finally:
         con.close()
+
+
+# ═══════════════════════════════════════════════════════════════════════
+# PRENOTI E PAGHI IL POSTO (18 dic 2026, push 2 del cantiere): una cena,
+# un corso o una lezione si pagano SUBITO, come un servizio, ma col
+# giorno e l'ora gia' scelti da chi prenota e i POSTI contati. L'ordine
+# porta il turno (`turno_il`, l'inizio a Roma) e l'appuntamento gia'
+# CONCORDATO (chi organizza l'ha scritto nel calendario, chi prenota l'ha
+# scelto: e' il «sì» di tutti e due). Le persone sono la quantita'.
+# Annulla chi prenota: rimborso intero fino a N ore prima (la regola
+# FOTOGRAFATA sull'ordine), poi no. Annulla chi organizza una data:
+# rimborso a tutti. Il giorno prima il promemoria, dopo la fine il
+# «Tutto ok?». Vedi Architettura, «PRENOTI E PAGHI IL POSTO».
+# ═══════════════════════════════════════════════════════════════════════
+# quante date annullate a mano si ricordano (le lezioni della settimana)
+TURNI_TOLTI_MAX = 200
+
+
+def turno_esiste(t: dict, il: int) -> dict | None:
+    """Il turno che comincia a `il` c'e' nel calendario (date tolte e
+    pause escluse, il preavviso no)? Il turno come lo dice
+    `turni_prossimi`, o None. PURA."""
+    try:
+        il = int(il)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if il <= 0 or il in set(t.get("tolti") or []):
+        return None
+    if t.get("modo") == "date":
+        for g, h in t.get("date") or []:
+            if _bnb_ts(g, h) == il:
+                return {"il": il, "giorno": g, "ora": h,
+                        "durata": int(t.get("durata") or 0),
+                        "posti": int(t.get("posti") or 0),
+                        "tipo": t.get("genere") or "cena"}
+    elif t.get("modo") == "settimana":
+        g = _bnb_oggi(il)
+        if g.isoformat() in set(t.get("pausa") or []):
+            return None
+        for r in t.get("righe") or []:
+            if int(r.get("g", -1)) == g.weekday() \
+                    and _bnb_ts(g.isoformat(), r.get("h") or "") == il:
+                return {"il": il, "giorno": g.isoformat(), "ora": r["h"],
+                        "durata": int(r.get("durata") or 0),
+                        "posti": int(r.get("posti") or 0),
+                        "tipo": r.get("tipo") or "altro"}
+    return None
+
+
+def _turni_presi_di(con, annuncio_id: int, il: int, adesso: int,
+                    salvo_compratore: int = 0) -> int:
+    """Le persone che tengono il turno `il`, senza le fatture 'creato'
+    di `salvo_compratore` (chi ricompra rifa' la sua: la vecchia muore)."""
+    seg = ",".join("?" * len(BNB_ORDINE_TIENE))
+    r = con.execute(
+        f"SELECT COALESCE(SUM(quantita),0) AS n FROM ordini "
+        f"WHERE annuncio_id=? AND turno_il=? AND (stato IN ({seg}) "
+        f"OR (stato='creato' AND creato>=? AND compratore_id!=?))",
+        (int(annuncio_id), int(il), *BNB_ORDINE_TIENE,
+         adesso - TURNI_CREATO_TIENE_S, int(salvo_compratore))).fetchone()
+    return int(r["n"] or 0)
+
+
+def e_turni_vivi(a) -> bool:
+    """Un annuncio coi posti da prenotare (cena, corso, lezioni) e la
+    leva accesa: si paga solo dalla scheda, col turno. PURA."""
+    return bool(TURNI_PRENOTA_ATTIVO) \
+        and str(_campo_annuncio(a, "consegna", "")) == "servizio" \
+        and turni_letti(a).get("modo") in ("date", "settimana")
+
+
+def turni_per_compra(con, d: dict, user: dict, a) -> dict | None:
+    """LA PORTA DELLA CASSA PER UN POSTO, in `compra` (il calco di
+    `bnb_per_compra`). Un annuncio coi turni (date o settimana) si paga
+    SOLO scegliendo un turno ancora prendibile, coi posti che bastano;
+    torna il turno. Il resto (locale, trattamento, tutto il mercatino)
+    passa: None. Chiude la connessione sul rifiuto."""
+    t = turni_letti(a) if TURNI_PRENOTA_ATTIVO else {}
+    vivo = t.get("modo") in ("date", "settimana") \
+        and str(_campo_annuncio(a, "consegna", "")) == "servizio"
+    il = d.get("turno_il")
+    if not vivo:
+        if il:
+            con.close()
+            raise HTTPException(400, "Questo annuncio non ha date da "
+                                     "prenotare")
+        return None
+    if not il or isinstance(il, bool):
+        con.close()
+        raise HTTPException(400, "Scegli il giorno e l'ora nella scheda")
+    if d.get("metodo") == "onchain" or d.get("offerta_id"):
+        con.close()
+        raise HTTPException(400, "Un posto si paga in Lightning o in euro "
+                                 "con $₿aratto")
+    adesso = int(time.time())
+    x = turno_esiste(t, il)
+    if not x or x["il"] <= adesso + TURNI_PREAVVISO_S:
+        con.close()
+        raise HTTPException(409, "Questa data non si prenota più: scegline "
+                                 "un'altra")
+    try:
+        richiesti = max(1, int(d.get("quantita") or 1))
+    except (TypeError, ValueError):
+        richiesti = 1
+    liberi = x["posti"] - _turni_presi_di(con, int(a["id"]), x["il"],
+                                          adesso, user["id"])
+    if richiesti > liberi:
+        con.close()
+        raise HTTPException(409, "Per questa data non ci sono più posti"
+                            if liberi <= 0 else
+                            "Per questa data resta un posto solo"
+                            if liberi == 1 else
+                            f"Per questa data restano {liberi} posti")
+    x["annullo"] = int(t.get("annullo") if t.get("annullo") is not None
+                       else TURNI_ANNULLO_DI_SERIE)
+    return x
+
+
+def turni_ricontrolla(con, a, x: dict, richiesti: int, user_id: int) -> bool:
+    """Il ricontrollo nel blocco atomico di `compra`, dopo la fattura:
+    il turno c'e' ancora e i posti bastano. Sola lettura."""
+    fresco = con.execute("SELECT turni FROM annunci WHERE id=?",
+                         (a["id"],)).fetchone()
+    t = turni_letti(fresco) if fresco else {}
+    y = turno_esiste(t, x["il"])
+    return bool(y) and richiesti <= y["posti"] - _turni_presi_di(
+        con, int(a["id"]), x["il"], int(time.time()), user_id)
+
+
+def turni_lega_ordine(con, x: dict, ordine_id: int):
+    """L'ordine appena nato porta il turno e l'appuntamento GIA'
+    CONCORDATO all'inizio (da li' partono il «Tutto ok» e i solleciti dei
+    servizi), la fine e la regola d'annullo fotografata. Stessa
+    transazione di `compra`, niente await."""
+    adesso = int(time.time())
+    fine = x["il"] + max(int(x.get("durata") or 0), 60) * 60
+    con.execute("UPDATE ordini SET turno_il=?, turno_fine_il=?, "
+                "turno_annullo=?, appuntamento_il=?, "
+                "appuntamento_proposto_il=?, appuntamento_confermato_il=?, "
+                "appuntamento_proposte=1, appuntamento_mosso_il=? WHERE id=?",
+                (x["il"], fine, int(x.get("annullo") or 0), x["il"],
+                 adesso, adesso, adesso, ordine_id))
+
+
+def turni_lapide_vendibile(con, o, a) -> bool:
+    """Una fattura annullata e pagata tardi su un posto torna una vendita
+    SOLO se il turno c'e' ancora, non e' cominciato e i posti bastano.
+    Il resto si rimborsa (`_perche_niente_vendita`)."""
+    y = turno_esiste(turni_letti(a), int(_campo(o, "turno_il", 0) or 0))
+    if not y or y["il"] <= int(time.time()):
+        return False
+    return int(o["quantita"] or 1) <= y["posti"] - _turni_presi_di(
+        con, int(a["id"]), y["il"], int(time.time()))
+
+
+def turni_spariti(con, annuncio_id: int, nuovo: str, adesso: int) -> list:
+    """(Modifica) I turni futuri con prenotazioni vive che il calendario
+    nuovo non ha piu': la Modifica li rifiuta (si annullano dall'ordine,
+    coi soldi che tornano)."""
+    t = {}
+    try:
+        t = json.loads(nuovo or "{}") or {}
+    except ValueError:
+        t = {}
+    seg = ",".join("?" * len(BNB_ORDINE_TIENE))
+    righe = con.execute(
+        f"SELECT DISTINCT turno_il FROM ordini WHERE annuncio_id=? "
+        f"AND turno_il>? AND stato IN ({seg})",
+        (int(annuncio_id), adesso, *BNB_ORDINE_TIENE)).fetchall()
+    return sorted(int(r["turno_il"]) for r in righe
+                  if not turno_esiste(t, int(r["turno_il"])))
+
+
+def turni_tieni_tolti(nuovo: str, vecchio: dict, adesso: int) -> str:
+    """(Modifica) Le date annullate a mano restano annullate: il form non
+    le conosce, le porta il server. Solo quelle future."""
+    tolti = [x for x in (vecchio.get("tolti") or [])
+             if isinstance(x, int) and x > adesso][-TURNI_TOLTI_MAX:]
+    if not nuovo or not tolti:
+        return nuovo
+    try:
+        t = json.loads(nuovo)
+    except ValueError:
+        return nuovo
+    if t.get("modo") not in ("date", "settimana"):
+        return nuovo
+    t["tolti"] = tolti
+    return json.dumps(t, separators=(",", ":"), ensure_ascii=False)
+
+
+def _turno_testo(il: int) -> str:
+    """«venerdì 19 dicembre alle 20:00», a Roma."""
+    return _bnb_alle(int(il))
+
+
+@app.post("/api/turni/ordine/{ordine_id}/annulla")
+async def turni_annulla_posto(ordine_id: int, req: Request,
+                              x_tg_init_data: str = Header(""),
+                              barattolo_sessione: str = Cookie("")):
+    """Chi ha prenotato annulla il suo posto: rimborso intero fino a N
+    ore prima (la regola fotografata sull'ordine), poi niente — il no lo
+    dice il server, con l'orologio suo."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        o = con.execute("SELECT o.*, a.titolo FROM ordini o LEFT JOIN annunci "
+                        "a ON a.id=o.annuncio_id WHERE o.id=? AND "
+                        "o.compratore_id=? AND o.turno_il>0",
+                        (int(ordine_id), user["id"])).fetchone()
+    finally:
+        con.close()
+    if not o:
+        raise HTTPException(400, "Operazione non permessa")
+    if o["stato"] != "locked":
+        raise HTTPException(409, "Su questa prenotazione c'è una disputa o "
+                                 "un pagamento in corso: scrivi ai "
+                                 "moderatori")
+    ore = int(o["turno_annullo"]) if int(o["turno_annullo"]) >= 0 \
+        else TURNI_ANNULLO_DI_SERIE
+    if adesso > int(o["turno_il"]) - ore * 3600:
+        raise HTTPException(400, f"Mancano meno di {ore} ore: il rimborso "
+                                 "non c'è più. Scrivi a chi organizza nella "
+                                 "chat dell'ordine" if ore > 1 else
+                                 "Manca meno di un'ora: il rimborso non c'è "
+                                 "più. Scrivi a chi organizza nella chat "
+                                 "dell'ordine" if ore == 1 else
+                                 "Il rimborso non c'è più. Scrivi a chi "
+                                 "organizza nella chat dell'ordine")
+    if _in_pagamento(o) or o["payout_stato"]:
+        raise HTTPException(409, "Su questo ordine c'è già un pagamento in "
+                                 "corso: scrivi ai moderatori")
+    async with _lucchetti_ordine[o["id"]]:
+        con = db()
+        try:
+            cur = con.execute(
+                "UPDATE ordini SET stato='refund', annullato_compratore_il=?, "
+                "aggiornato=? WHERE id=? AND stato='locked' "
+                "AND COALESCE(payout_stato,'')=''", (adesso, adesso, o["id"]))
+            con.commit()
+        finally:
+            con.close()
+    if cur.rowcount != 1:
+        raise HTTPException(409, "L'ordine è cambiato proprio adesso: "
+                                 "ricarica e riprova")
+    titolo = html.escape((o["titolo"] or "")[:60])
+    quando = _turno_testo(o["turno_il"])
+    n = int(o["quantita"] or 1)
+    await notifica_ordine(
+        o["compratore_id"], o["id"],
+        f"✖️ <b>Hai annullato la prenotazione «{titolo}»</b> di {quando}. "
+        f"I tuoi <b>{_fmt_sats(o['prezzo_sats'])} sats</b> tornano per "
+        f"intero: se hai un Lightning address arrivano da soli, altrimenti "
+        f"apri l'ordine nella Mini App e scegli come riceverli.")
+    await notifica_ordine(
+        o["venditore_id"], o["id"],
+        f"✖️ <b>«{titolo}»: una prenotazione annullata</b> per {quando} "
+        f"({n} {'persona' if n == 1 else 'persone'}). Prima della scadenza "
+        f"della tua regola: i sats tornano a chi aveva prenotato e i posti "
+        f"sono di nuovo liberi.")
+    esito = await _rimborsa_compratore(o["id"])
+    return {"ok": True, "stato": esito.get("stato", "refund"),
+            "rimborso": esito}
+
+
+@app.post("/api/turni/{annuncio_id}/annulla-data")
+async def turni_annulla_data(annuncio_id: int, req: Request,
+                             x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """Chi organizza annulla UNA data (la cena salta, la lezione di
+    giovedi' no): la data esce dal calendario e chi l'aveva pagata riceve
+    tutto indietro. Le fatture non ancora pagate muoiono; se una arriva
+    pagata tardi, si rimborsa da sola (`annullato_venditore_il`)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    adesso = int(time.time())
+    try:
+        il = int(d.get("il") or 0)
+    except (TypeError, ValueError, OverflowError):
+        il = 0
+    con = db()
+    try:
+        a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=?",
+                        (int(annuncio_id), user["id"])).fetchone()
+        t = turni_letti(a) if a else {}
+        if not a or not turno_esiste(t, il):
+            raise HTTPException(400, "Questa data non c'è nel calendario")
+        if il <= adesso:
+            raise HTTPException(400, "Questa data è già cominciata: se c'è "
+                                     "un problema scrivi ai moderatori")
+        if t.get("modo") == "date":
+            t["date"] = [x for x in t.get("date") or []
+                         if _bnb_ts(x[0], x[1]) != il]
+        tolti = [x for x in (t.get("tolti") or []) if isinstance(x, int)
+                 and x > adesso]
+        t["tolti"] = (tolti + [il])[-TURNI_TOLTI_MAX:]
+        con.execute("UPDATE annunci SET turni=? WHERE id=?",
+                    (json.dumps(t, separators=(",", ":"), ensure_ascii=False),
+                     a["id"]))
+        con.execute("UPDATE ordini SET stato='annullato', "
+                    "annullato_venditore_il=?, motivo_annullo='altro', "
+                    "nota_annullo='Data annullata', aggiornato=? "
+                    "WHERE annuncio_id=? AND turno_il=? AND stato='creato'",
+                    (adesso, adesso, a["id"], il))
+        vivi = [dict(r) for r in con.execute(
+            "SELECT * FROM ordini WHERE annuncio_id=? AND turno_il=? "
+            "AND stato='locked'", (a["id"], il)).fetchall()]
+        con.commit()
+    except HTTPException:
+        con.close()
+        raise
+    con.close()
+    rimborsati = await _turni_rimborsa_data(vivi, a, il, adesso)
+    if rimborsati:
+        await polso_ordini_admin(
+            f"✖️ <b>Data annullata da chi organizza:</b> «"
+            f"{html.escape((a['titolo'] or '')[:60])}», "
+            f"{_turno_testo(il)} — {rimborsati} prenotazion"
+            f"{'e' if rimborsati == 1 else 'i'} rimborsat"
+            f"{'a' if rimborsati == 1 else 'e'}. Restano {{aperti}} "
+            f"ordini aperti.")
+    return {"ok": True, "rimborsati": rimborsati}
+
+
+async def _turni_rimborsa_data(vivi: list, a, il: int, adesso: int) -> int:
+    """Il rimborso intero di ogni posto pagato di una data annullata da
+    chi organizza: CAS a 'refund' nel lucchetto dell'ordine, l'avviso,
+    poi il rimborso di sempre. Uno che si inceppa non ferma gli altri
+    (lo riprende il giro dei rimborsi)."""
+    titolo = html.escape((a["titolo"] or "")[:60])
+    quando = _turno_testo(il)
+    fatti = 0
+    for o in vivi:
+        if _in_pagamento(o) or o.get("payout_stato"):
+            continue
+        async with _lucchetti_ordine[o["id"]]:
+            con = db()
+            try:
+                cur = con.execute(
+                    "UPDATE ordini SET stato='refund', "
+                    "annullato_venditore_il=?, motivo_annullo='altro', "
+                    "nota_annullo='Data annullata', aggiornato=? WHERE id=? "
+                    "AND stato='locked' AND COALESCE(payout_stato,'')=''",
+                    (adesso, adesso, o["id"]))
+                con.commit()
+            finally:
+                con.close()
+        if cur.rowcount != 1:
+            continue
+        fatti += 1
+        try:
+            await notifica_ordine(
+                o["compratore_id"], o["id"],
+                f"✖️ <b>«{titolo}» di {quando} è stata annullata</b> da "
+                f"chi organizza. I tuoi <b>{_fmt_sats(o['prezzo_sats'])} "
+                f"sats</b> tornano per intero: se hai un Lightning address "
+                f"arrivano da soli, altrimenti apri l'ordine nella Mini App "
+                f"e scegli come riceverli.")
+            await _rimborsa_compratore(o["id"])
+        except Exception as e:
+            print(f"⚠️ Ordine #{o['id']}, data annullata: rimborso da "
+                  f"riprendere ({type(e).__name__}: {e})", flush=True)
+    return fatti
+
+
+async def giro_turni():
+    """Il battito dei posti (ogni 10 minuti, nel giro dei solleciti):
+    il promemoria il giorno prima a chi ha prenotato e a chi organizza,
+    il «Tutto ok?» dopo la fine, il rimborso dei posti pagati su una data
+    che non c'e' piu', e le date su Nostr. Ogni avviso ha il suo timbro."""
+    if not TURNI_PRENOTA_ATTIVO:
+        return
+    adesso = int(time.time())
+    con = db()
+    try:
+        righe = [dict(r) for r in con.execute(
+            "SELECT o.*, a.titolo, a.turni AS a_turni FROM ordini o "
+            "LEFT JOIN annunci a ON a.id=o.annuncio_id "
+            "WHERE o.turno_il>0 AND o.stato='locked' AND ("
+            "(o.turno_ricordato_il=0 AND o.turno_il BETWEEN ? AND ?) "
+            "OR (o.turno_congedo_il=0 AND o.turno_fine_il>0 "
+            "AND o.turno_fine_il<=?) OR o.turno_il>?)",
+            (adesso, adesso + 86400, adesso, adesso)).fetchall()]
+    finally:
+        con.close()
+    sparite = {}
+    for o in righe:
+        titolo = html.escape((o["titolo"] or "")[:60])
+        quando = _turno_testo(o["turno_il"])
+        n = int(o["quantita"] or 1)
+        timbro = None
+        try:
+            t = {}
+            try:
+                t = json.loads(o["a_turni"] or "{}") or {}
+            except ValueError:
+                t = {}
+            if o["turno_il"] > adesso and not turno_esiste(t, o["turno_il"]):
+                # la data non c'e' piu' (una fattura pagata dopo
+                # l'annullo): si rimborsa come le altre di quella data
+                sparite.setdefault((o["annuncio_id"], o["turno_il"]),
+                                   []).append(o)
+                continue
+            if (not o["turno_ricordato_il"]
+                    and adesso <= o["turno_il"] <= adesso + 86400
+                    # chi prenota oggi per stasera non ha bisogno del
+                    # promemoria: lo stampo e basta
+                    and o["creato"] <= o["turno_il"] - 86400 - 3600):
+                timbro = "turno_ricordato_il"
+                for chi in (o["compratore_id"], o["venditore_id"]):
+                    await notifica_ordine(chi, o["id"],
+                        f"📅 <b>Domani: «{titolo}»</b>\n{quando}, "
+                        f"{n} {'persona' if n == 1 else 'persone'}. "
+                        f"Indicazioni e domande nella chat dell'ordine.")
+            elif (not o["turno_ricordato_il"]
+                  and adesso <= o["turno_il"] <= adesso + 86400):
+                timbro = "turno_ricordato_il"
+            elif (not o["turno_congedo_il"] and o["turno_fine_il"]
+                  and o["turno_fine_il"] <= adesso):
+                timbro = "turno_congedo_il"
+                await notifica_ordine(o["compratore_id"], o["id"],
+                    f"🍽️ <b>Com'è andata «{titolo}»?</b>\nSe è andato tutto "
+                    f"bene, apri l'ordine e tocca «Tutto ok»: i sats vanno "
+                    f"a chi ha organizzato. Se qualcosa non andava, "
+                    f"dall'ordine puoi aprire una disputa.")
+        except Exception as e:
+            print(f"⚠️ Avviso del posto #{o['id']} saltato: {e}")
+        if timbro:
+            con = db()
+            try:
+                con.execute(f"UPDATE ordini SET {timbro}=? WHERE id=?",
+                            (adesso, o["id"]))
+                con.commit()
+            finally:
+                con.close()
+    for (aid, il), vivi in sparite.items():
+        try:
+            a = {"titolo": vivi[0]["titolo"] or ""}
+            await _turni_rimborsa_data(vivi, a, il, adesso)
+        except Exception as e:
+            print(f"⚠️ Rimborso dei posti di una data sparita: {e}")
+    try:
+        await _turni_nostr_in_pari(adesso)
+    except Exception as e:
+        print(f"⚠️ Date dei turni su Nostr: {e}")
+
+
+# LE DATE SU NOSTR (NIP-52): ogni cena o corso a date, e le lezioni dei
+# prossimi TURNI_NOSTR_GIORNI giorni, sono un evento a orario (31923)
+# legato all'annuncio (30402). Solo date e ore, mai chi prenota. Una
+# data che sparisce prima di cominciare riceve la sua cancellazione.
+TURNI_NOSTR_GIORNI = 14
+TURNI_NOSTR_MAX = 30
+
+
+def evento_turno(a, x: dict) -> dict:
+    fine = x["il"] + max(int(x.get("durata") or 0), 60) * 60
+    nome = (TURNI_DISCIPLINE.get(x.get("tipo"), "")
+            if x.get("tipo") in TURNI_DISCIPLINE else "")
+    tags = [["d", f"barattolo-turno-{int(a['id'])}-{int(x['il'])}"],
+            ["title", (f"{nome} — " if nome else "")
+             + str(a["titolo"] or "")[:80]],
+            ["start", str(int(x["il"]))], ["end", str(fine)],
+            ["start_tzid", "Europe/Rome"],
+            ["a", f"30402:{_campo_annuncio(a, 'nostr_autore', '') or _NOSTR[1]}"
+                  f":barattolo-{int(a['id'])}"],
+            ["t", "barattolo"], tag_client()]
+    if a["zona"]:
+        tags.append(["location", a["zona"]])
+    return firma_evento(31923, tags,
+                        "Prenoti il posto e paghi in sats su Barattolo 🫙 "
+                        f"{URL_PUBBLICO}/annuncio/{int(a['id'])}")
+
+
+async def _turni_nostr_in_pari(adesso: int):
+    if not _NOSTR:
+        return
+    con = db()
+    try:
+        annunci = [dict(r) for r in con.execute(
+            "SELECT * FROM annunci WHERE turni!='' OR turni_nostr!=''"
+        ).fetchall()]
+    finally:
+        con.close()
+    for a in annunci:
+        try:
+            fatti = json.loads(a.get("turni_nostr") or "{}") or {}
+        except ValueError:
+            fatti = {}
+        deve = a["stato"] == "attivo" and not a["contatto_nostr"] \
+            and bool(a["nostr_event_id"])
+        voluti = {}
+        if deve:
+            t = turni_letti(a)
+            for x in turni_prossimi(t, adesso - TURNI_PREAVVISO_S):
+                if t.get("modo") == "settimana" \
+                        and x["il"] > adesso + TURNI_NOSTR_GIORNI * 86400:
+                    break
+                voluti[str(x["il"])] = x
+                if len(voluti) >= TURNI_NOSTR_MAX:
+                    break
+        nuovi = dict(fatti)
+        for k, x in voluti.items():
+            if k not in fatti:
+                ev = evento_turno(a, x)
+                if await _spedisci_ai_relay(ev):
+                    nuovi[k] = ev["id"]
+        for k, eid in fatti.items():
+            if k in voluti:
+                continue
+            if int(k) > adesso:
+                lapide = firma_evento(5, [
+                    ["e", eid],
+                    ["a", f"31923:{_NOSTR[1]}:barattolo-turno-"
+                          f"{int(a['id'])}-{int(k)}"],
+                    ["k", "31923"]], "Data annullata su Barattolo")
+                if not await _spedisci_ai_relay(lapide):
+                    continue
+            nuovi.pop(k, None)
+        if nuovi != fatti:
+            con = db()
+            try:
+                con.execute("UPDATE annunci SET turni_nostr=? WHERE id=?",
+                            (json.dumps(nuovi, separators=(",", ":"))
+                             if nuovi else "", a["id"]))
+                con.commit()
+            finally:
+                con.close()
 
 
 @app.post("/api/orders")
@@ -71250,6 +71850,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # (18 dic 2026) coi prezzi per persona il pezzo e' rifatto perche'
         # pezzo × notti × camere sia il conto del soggiorno
         a = bnb_a_soggiorno(a, pren, richiesti)
+    # IL POSTO DI ₿ANCHETTO E ₿ENESSERE (18 dic 2026): un annuncio coi
+    # turni si paga solo col turno scelto e i posti che bastano
+    turno = turni_per_compra(con, d, user, a)
+    if turno:
+        scelta = "servizio"
 
     # LA PORTA DELLA ZONA (set 2026): una zona lasciata vuota dal
     # venditore vuol dire «li' non spedisco», e chi ha la destinazione
@@ -71583,6 +72188,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # notti, direbbe un soggiorno che non e' piu' questo
         if pren:
             stessa = stessa and int(pren["ordine_id"] or 0) == mio["id"]
+        # ...e il posto solo per lo stesso turno
+        stessa = stessa and int(_campo(mio, "turno_il", 0) or 0) == (
+            turno["il"] if turno else 0)
         if stessa and viva and mio["invoice"]:
             # L'INDIRIZZO NON ENTRA NEL CONFRONTO QUI SOPRA, e non e'
             # una svista: Fernet non e' deterministico (IV casuale a
@@ -72243,6 +72851,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         con.close()
         raise HTTPException(409, "Qualcun altro ti ha preceduto su questo "
                                  "annuncio: riprova tra qualche minuto")
+    # i posti del turno, nello stesso blocco atomico (sola lettura)
+    if turno and not turni_ricontrolla(con, a, turno, richiesti, user["id"]):
+        con.close()
+        raise HTTPException(409, "Nel frattempo i posti di questa data sono "
+                                 "finiti: scegline un'altra")
     # E IL TETTO DEL CODICE SCONTO, nello stesso blocco atomico: due
     # compratori con lo stesso codice e l'ultimo uso libero sono la
     # corsa che questo cantiere deve chiudere. E' una LETTURA sulla
@@ -72358,6 +72971,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             con.rollback()
             con.close()
             raise
+    # il posto (18 dic 2026): turno e appuntamento concordato, stessa
+    # transazione, niente await
+    if turno:
+        turni_lega_ordine(con, turno, ordine_id)
     # il pagamento in sospeso (3 dic 2026): stessa transazione, niente await
     globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     # LA CONFERMA DELL'INDIRIZZO (13 ott 2026): un UPDATE sulla riga
@@ -73907,6 +74524,13 @@ async def proponi_appuntamento(ordine_id: int, req: Request,
         con.close()
         raise HTTPException(400, "Le date di un soggiorno non si spostano "
                                  "da qui: accordatevi in chat")
+    if int(_campo(o, "turno_il", 0) or 0) > 0:
+        # (18 dic 2026) il giorno e l'ora li ha scelti chi ha prenotato
+        # dal calendario: la data si annulla, non si sposta
+        con.close()
+        raise HTTPException(400, "Il giorno e l'ora li ha scelti chi ha "
+                                 "prenotato: se la data salta, annullala "
+                                 "e i soldi tornano a tutti")
     if o["appuntamento_il"] == quando:
         # niente da fare: non si conta una proposta che non cambia
         # niente, e non si azzera una conferma gia' data
@@ -134378,6 +135002,10 @@ def _perche_niente_vendita(con, o) -> str:
         if globals().get("e_casa", lambda _a: False)(a) \
                 and not bnb_lapide_vendibile(con, o, a):
             return "esaurito"
+        # (18 dic 2026) un posto: solo se il turno c'e' ancora coi posti
+        if int(_campo(o, "turno_il", 0) or 0) > 0 \
+                and not turni_lapide_vendibile(con, o, a):
+            return "esaurito"
         # i pezzi che chi paga aveva messo da parte sono suoi (revisione
         # 14 dic 2026): senza `per`, il saldo tardivo tornava rimborso
         liberi = int(a["quantita"] or 0) - _riservati(
@@ -148548,6 +149176,12 @@ async def orologio():
             await giro_prenotazioni_bnb()
         except Exception as e:
             print(f"⚠️ Giro prenotazioni B&B saltato: {e}")
+        try:
+            # (18 dic 2026) i posti di ₿anchetto e ₿enessere: promemoria,
+            # «Tutto ok?», date sparite, date su Nostr
+            await giro_turni()
+        except Exception as e:
+            print(f"⚠️ Giro dei posti saltato: {e}")
         # (17 dic 2026) i calendari dei siti di chi affitta: in un compito
         # a parte, perche' un sito lento non fermi i solleciti
         asyncio.create_task(giro_ical_bnb())

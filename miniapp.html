@@ -3433,6 +3433,15 @@
   .szd-turni .r span{flex:1}
   .szd-turni .r i{margin-left:auto;font-style:normal;font-weight:800;color:#2f9a55;white-space:nowrap}
   .szd-turni .ann{margin-top:8px;font:700 12px/1.35 'Nunito',sans-serif;color:var(--muted)}
+  /* (18 dic 2026) le date si toccano: la scelta e' la riga accesa */
+  .szd-turni .r.tsel{width:100%;box-sizing:border-box;margin:4px 0 0;padding:9px 10px;border:1.5px solid var(--line,rgba(0,0,0,.12));border-radius:12px;
+    background:none;color:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .szd-turni .r.tsel + .r.tsel{border-top:1.5px solid var(--line,rgba(0,0,0,.12))}
+  .szd-turni .r.tsel.on{border-color:#F7931A;background:rgba(247,147,26,.1);box-shadow:0 0 0 1px #F7931A inset}
+  .szd-turni .r.tsel.on b::before{content:'✓ ';color:#c2690c}
+  .szd-turni b.sotto{margin:12px 0 2px}
+  .acq-turno{margin-top:4px;font:700 13px/1.3 'Nunito',sans-serif;color:var(--muted)}
+  .acq-turno b{color:var(--text,inherit)}
   /* il modulo Vendi: le date, le lezioni, gli orari */
   .turni-box{margin-top:12px;padding:12px;border-radius:14px;background:rgba(247,147,26,.07);border:1px solid rgba(247,147,26,.22)}
   .turni-modi{display:flex;flex-wrap:wrap;gap:6px}
@@ -20118,14 +20127,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '09ec866f2b';
+const LINGUA_VER = '881986d5e4';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'c956c519db';
+const LINGUA_VER_ES = '5d1f8caac5';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -28364,6 +28373,10 @@ function mapOrder(o){
        si puo' ancora annullare (vista del server), o null */
     prenotazione: (typeof o.prenotazione === 'object' && o.prenotazione) || null,
     appuntamentoConfermatoIl:o.appuntamento_confermato_il||0,
+    /* (18 dic 2026) IL POSTO di ₿anchetto e ₿enessere: l'inizio, la fine
+       e le ore della regola d'annullo fotografate sull'ordine */
+    turnoIl:o.turno_il||0, turnoFineIl:o.turno_fine_il||0,
+    turnoAnnullo:(o.turno_annullo ?? -1),
     appuntamentoProposte:o.appuntamento_proposte||0,
     accessoIl:o.accesso_il||0,
     /* la rete scelta da chi compra ('' = non dichiarata: ordini
@@ -31468,19 +31481,51 @@ function sezOlGiorno(k){ haptic(); sezSt('olistica').giornoOl = k; disegnaListaS
 function sezOlDove(k){ haptic(); sezSt('olistica').dove = k; disegnaListaSezione(); }
 
 /* LA SCHEDA: le prossime date coi posti, l'orario della settimana o gli
-   orari del locale, e la regola se chi prenota annulla. */
+   orari del locale, e la regola se chi prenota annulla. Dal 18 dic 2026
+   (push 2) le date si TOCCANO: la scelta e' `turnoScelto`, e «Acquista»
+   diventa «Prenota» con le persone (fino ai posti liberi). */
+let turnoScelto = null;          /* {id, il, giorno, ora, liberi} */
+let turniPrenota = true;         /* la leva del server, da /api/turni/{id} */
+let turniSchedaLista = {};       /* id annuncio -> turni coi posti */
+const turnoPrenotabile = l => !!(l && turniPrenota && turniVivi(l) && l.consegna === 'servizio'
+  && !(myTgId && l.sellerId === myTgId));
 function turniScheda(l){
   const t = l.turni || {};
   if (t.modo === 'locale') return t.orari ? `<div class="szd-turni"><b>🕒 Orari</b><p>${esc(t.orari)}</p></div>` : '';
   if (!turniVivi(l)) return '';
+  if (turnoScelto && turnoScelto.id !== l.id) turnoScelto = null;
   const ann = +t.annullo > 0 ? `<div class="ann">↩️ Rimborso intero se annulli fino a ${+t.annullo} ore prima.</div>` : '';
-  if (t.modo === 'settimana') {
-    const r = (t.righe || []).map(x => `<div class="r"><b>${esc(TURNI_GIORNI[x.g] || '')}</b><span>${esc(x.h)} · ${esc(TURNI_DISC[x.tipo] || TURNI_DISC.altro)} · ${+x.durata} min</span><i>${+x.posti} posti</i></div>`).join('');
-    return `<div class="szd-turni"><b>🗓 Orario della settimana</b><div class="tl">${r}</div>${ann}</div>`;
-  }
   setTimeout(() => turniSchedaCarica(+l.id), 0);
-  return `<div class="szd-turni"><b>📅 Le prossime date</b><div class="tl" id="szdTurniDate">${(t.date || []).slice(0, 8).map(([g, h]) =>
-    `<div class="r"><b>${esc(turnoQuando({giorno: g, ora: h}))}</b><i></i></div>`).join('')}</div>${ann}</div>`;
+  const sett = t.modo === 'settimana' ? `<div class="tl">${(t.righe || []).map(x => `<div class="r"><b>${esc(TURNI_GIORNI[x.g] || '')}</b><span>${esc(x.h)} · ${esc(TURNI_DISC[x.tipo] || TURNI_DISC.altro)} · ${+x.durata} min</span><i>${+x.posti} posti</i></div>`).join('')}</div>
+    <b class="sotto">📅 Le prossime lezioni</b>` : '';
+  const prime = t.modo === 'date' ? (t.date || []).slice(0, 8).map(([g, h]) =>
+    `<div class="r"><b>${esc(turnoQuando({giorno: g, ora: h}))}</b><i></i></div>`).join('') : '';
+  return `<div class="szd-turni" id="szdTurni"><b>${t.modo === 'settimana' ? '🗓 Orario della settimana' : '📅 Le prossime date'}</b>${sett}
+    <div class="tl" id="szdTurniDate">${prime}</div>${ann}</div>`;
+}
+function turniSchedaRighe(id){
+  const l = currentListing, tt = (turniSchedaLista[id] || []).slice(0, 8);
+  if (!tt.length) return `<div class="r"><span>Nuove date in arrivo.</span></div>`;
+  const tocca = l && turnoPrenotabile(l);
+  return tt.map(t => {
+    const on = turnoScelto && turnoScelto.id === id && turnoScelto.il === t.il;
+    const disc = l && l.turni && l.turni.modo === 'settimana' ? ` · ${esc(TURNI_DISC[t.tipo] || TURNI_DISC.altro)}` : '';
+    const dentro = `<b>${esc(turnoQuando(t))}</b><span>${disc ? disc.slice(3) : ''}</span><i class="${t.liberi > 0 ? '' : 'pieno'}">${turnoPosti(t.liberi)}</i>`;
+    return tocca && t.liberi > 0
+      ? `<button type="button" class="r tsel${on ? ' on' : ''}" onclick="turnoScegli(${id}, ${t.il})">${dentro}</button>`
+      : `<div class="r">${dentro}</div>`;
+  }).join('');
+}
+function turnoScegli(id, il){
+  const l = currentListing; if (!l || +l.id !== id) return;
+  const t = (turniSchedaLista[id] || []).find(x => x.il === il); if (!t) return;
+  haptic();
+  turnoScelto = turnoScelto && turnoScelto.id === id && turnoScelto.il === il ? null
+    : {id, il, giorno: t.giorno, ora: t.ora, liberi: t.liberi};
+  qtaScelta = Math.max(1, Math.min(qtaScelta, qtaMassimaAnnuncio(l)));
+  const box = el('szdTurniDate'); if (box) box.innerHTML = turniSchedaRighe(id);
+  document.querySelectorAll('#detailContent .acquista-cta').forEach(b => b.innerHTML = etichettaAcquista(l));
+  if (el('view-dettaglio')?.classList.contains('active')) aggiornaBarraCompra('dettaglio');
 }
 /* LE CARATTERISTICHE NELLA SCHEDA, come i servizi della casa: le prime
    sei, poi «Vedi tutte le N caratteristiche» */
@@ -31508,9 +31553,81 @@ async function turniSchedaCarica(id){
   try { const r = await fetch(`${API_BASE}/turni/${id}`); j = r.ok ? await r.json() : null; } catch (e) {}
   const box = el('szdTurniDate');
   if (!j || !box || !currentListing || +currentListing.id !== id) return;
-  const tt = (j.turni || []).slice(0, 8);
-  box.innerHTML = tt.length ? tt.map(t => `<div class="r"><b>${esc(turnoQuando(t))}</b><i class="${t.liberi > 0 ? '' : 'pieno'}">${turnoPosti(t.liberi)}</i></div>`).join('')
-    : `<div class="r"><span>Nuove date in arrivo.</span></div>`;
+  if (typeof j.prenota === 'boolean' && j.prenota !== turniPrenota) {
+    turniPrenota = j.prenota;
+    document.querySelectorAll('#detailContent .acquista-cta').forEach(b => b.innerHTML = etichettaAcquista(currentListing));
+    if (el('view-dettaglio')?.classList.contains('active')) aggiornaBarraCompra('dettaglio');
+  }
+  turniSchedaLista[id] = j.turni || [];
+  /* il posto scelto prima si rilegge: i posti liberi cambiano */
+  if (turnoScelto && turnoScelto.id === id) {
+    const t = turniSchedaLista[id].find(x => x.il === turnoScelto.il);
+    turnoScelto = t && t.liberi > 0 ? {...turnoScelto, liberi: t.liberi} : null;
+  }
+  box.innerHTML = turniSchedaRighe(id);
+}
+
+/* IL POSTO NELL'ORDINE (18 dic 2026): la data e le persone, gia'
+   concordate. Chi ha prenotato puo' annullare fino a N ore prima (soldi
+   indietro per intero); chi organizza puo' annullare la data intera, e
+   i soldi tornano a tutti quelli che l'avevano presa. */
+function pannelloPosto(o){
+  const chi = o.role === 'buyer';
+  const n = o.qta || 1;
+  const quando = esc(dataAppuntamento(o.turnoIl));
+  const ore = o.turnoAnnullo >= 0 ? o.turnoAnnullo : 24;
+  const entro = o.turnoIl - ore * 3600, ora = Date.now() / 1000;
+  const persone = n === 1 ? '1 persona' : `${fmt(n)} persone`;
+  if (chi) return `
+    <div class="payout">
+      <h4>📅 La tua prenotazione</h4>
+      <div class="hint"><b>${quando}</b> · ${persone}. Indicazioni e domande nella chat dell'ordine. Dopo, conferma qui che è andato tutto bene: i sats vanno a chi organizza.</div>
+      ${o.state === 'locked' && ora < entro ? `<div class="hint">↩️ Puoi annullare con rimborso intero fino a ${esc(dataAppuntamento(entro))}.</div>
+      <button class="btn piano" onclick="turnoAnnullaPosto(this, ${o.id})">✖️ Annulla la prenotazione</button>`
+      : o.state === 'locked' && ora < o.turnoIl ? `<div class="hint">↩️ Il tempo per annullare con rimborso è passato: se non puoi venire, scrivi a chi organizza nella chat.</div>` : ''}
+    </div>`;
+  return `
+    <div class="payout">
+      <h4>📅 La prenotazione</h4>
+      <div class="hint"><b>${quando}</b> · ${persone}. I sats sono nel deposito di garanzia: arrivano a te quando chi ha prenotato conferma che è andato tutto bene.</div>
+      ${o.state === 'locked' && ora < o.turnoIl ? `<div class="hint">Se questa data salta, annullala: i soldi tornano a tutti quelli che l'avevano prenotata e la data esce dal calendario.</div>
+      <button class="btn piano" onclick="turnoAnnullaData(this, ${o.annuncioId || 0}, ${o.turnoIl})">✖️ Annulla questa data</button>` : ''}
+    </div>`;
+}
+async function turniChiedi(percorso, corpo){
+  const r = await fetch(`${API_BASE}/turni/${percorso}`, {method: 'POST', headers: {'Content-Type': 'application/json',
+    'X-Tg-Init-Data': authHdr()}, body: JSON.stringify(corpo || {})});
+  let d = {};
+  try { d = await r.json(); } catch (e) {}
+  if (!r.ok) throw new Error(d.detail || 'Non è andata: riprova fra poco');
+  return d;
+}
+async function turnoAnnullaPosto(btn, oid){
+  haptic();
+  if (!btn.dataset.sicuro) { btn.dataset.sicuro = '1'; btn.innerHTML = '✖️ Tocca di nuovo: annullo e rimborso intero'; return; }
+  const ripristina = bottoneInAttesa(btn, 'Annullo…');
+  try {
+    await turniChiedi(`ordine/${oid}/annulla`, {});
+    toast('✖️ Prenotazione annullata: i sats tornano a te', 5000);
+    try { await loadOrders(); } catch (e) {}
+    const o2 = orders.find(x => x.id === (currentOrder && currentOrder.id));
+    if (o2) ridisegnaOrdine(o2);
+  } catch (e) { toast(e.message, 6000); }
+  ripristina();
+}
+async function turnoAnnullaData(btn, aid, il){
+  haptic();
+  if (!aid) return;
+  if (!btn.dataset.sicuro) { btn.dataset.sicuro = '1'; btn.innerHTML = '✖️ Tocca di nuovo: annullo la data per tutti'; return; }
+  const ripristina = bottoneInAttesa(btn, 'Annullo…');
+  try {
+    const r = await turniChiedi(`${aid}/annulla-data`, {il});
+    toast(`✖️ Data annullata: ${r.rimborsati === 1 ? '1 prenotazione rimborsata' : `${r.rimborsati || 0} prenotazioni rimborsate`}`, 5000);
+    try { await loadOrders(); } catch (e) {}
+    const o2 = orders.find(x => x.id === (currentOrder && currentOrder.id));
+    if (o2) ridisegnaOrdine(o2);
+  } catch (e) { toast(e.message, 6000); }
+  ripristina();
 }
 
 /* IL MODULO VENDI: «🍽️ Organizza una cena» e «🧘 Insegna una disciplina»
@@ -42965,6 +43082,10 @@ function casaSenzaNotti(l){
 function qtaMassimaAnnuncio(l){
   if (l.abbonamento) return 1;   /* un mese per acquisto (20 nov 2026) */
   if ((typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) return 1;
+  /* (18 dic 2026) il posto: le persone fino ai posti liberi del turno scelto */
+  if (turnoPrenotabile(l))
+    return turnoScelto && turnoScelto.id === l.id
+      ? Math.max(1, Math.min(turnoScelto.liberi, l.servizioLimiteOrdine > 0 ? l.servizioLimiteOrdine : 20)) : 1;
   if (l.consegna === 'servizio')
     return l.servizioLimiteOrdine > 0 ? l.servizioLimiteOrdine : LIMITE_LIBERO_SERVIZIO;
   return l.quantita || 1;
@@ -42988,6 +43109,14 @@ function stepperMini(n, meno, piu, offMeno, offPiu, etMeno){
 /* Lo stepper DENTRO il bottone Acquista (lug 2026, deciso da Andrea):
    coi pezzi >1 accanto alla scritta compaiono − N + — in pagina e
    nella barra, due istanze gemelle aggiornate insieme per classe. */
+/* la scritta di Acquista, la stessa in pagina e nella barra (18 dic 2026:
+   la cena e la lezione dicono «Scegli la data» e poi «Prenota») */
+function etichettaAcquista(l){
+  if (l.prestito) return '📚 Prendi in prestito';
+  if (turnoPrenotabile(l))
+    return turnoScelto && turnoScelto.id === l.id ? `Prenota${stepperAcquista(l)}` : '📅 Scegli la data';
+  return `Acquista${stepperAcquista(l)}`;
+}
 function stepperAcquista(l){
   if (qtaMassimaAnnuncio(l) <= 1) return '';
   /* Con un accordo che dichiara i pezzi la quantita' non si sceglie
@@ -45588,6 +45717,13 @@ function compraDaBarra(){
   if (astaE(l)) { apriPunta(); return; }   /* l'asta si vince puntando */
   if (l.inPalio) { partecipaEstrazione(el('bcCompra'), l.id); return; }   /* il palio si vince entrando */
   if (l.bnbNottiMin > 0) { apriCalendarioBnb(l.id); return; }   /* la casa si prenota dalle date */
+  /* (18 dic 2026) la cena o la lezione: prima la data, dalla scheda */
+  if (turnoPrenotabile(l) && !(turnoScelto && turnoScelto.id === l.id)) {
+    haptic();
+    el('szdTurni')?.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'center'});
+    toast('📅 Scegli una data qui sopra');
+    return;
+  }
   apriAcquisto(l);
 }
 /* La regia, chiamata da go() a ogni cambio vista: la barra esiste solo
@@ -45646,11 +45782,11 @@ function aggiornaBarraCompra(view){
   }
   el('bcCompra').classList.add('orange');
   el('bcCompra').classList.remove('asta');
-  el('bcCompra').innerHTML = l.prestito ? '📚 Prendi in prestito' : `Acquista${stepperAcquista(l)}`;
+  el('bcCompra').innerHTML = etichettaAcquista(l);
   el('barraCompra').classList.toggle('con-qta', !l.prestito && qtaMassimaAnnuncio(l) > 1);
   /* con un accordo stretto l'offerta non si rifa': come in pagina; e un
      libro in prestito non si tratta (Prestolo, 13 dic 2026) */
-  el('bcOfferta').style.display = ferieAMano(l) || (offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : '';
+  el('bcOfferta').style.display = ferieAMano(l) || turnoPrenotabile(l) || (offertaAccettataPer(l.id) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l))) ? 'none' : '';
   el('bcOfferta').innerHTML = etichettaOfferta(l);
 }
 
@@ -45846,7 +45982,8 @@ async function sezioneAltriOggetti(l){
       ${largo ? `<div class="grid altri-griglia">${altri.map(cardHTML).join('')}</div>
       ${haAltri ? `<button class="btn ghost altri-tutto" onclick="apriNegozioDaAnnuncio()">Vedi tutto il negozio ›</button>` : ''}` : ''}
     </section>`);
-  const posto = el('escrowCarrello');
+  /* (18 dic 2026) una cena o una lezione non va nel carrello: si prenota la data */
+  const posto = (typeof turnoPrenotabile === 'function' && turnoPrenotabile(l)) ? null : el('escrowCarrello');
   /* il filo di luce della cassa consiglia il carrello solo qui (9 dic 2026) */
   carrelloAltriDi = promoOk && altri.length && !VETRINA && !DEMO ? l.id : 0;
   /* (13 dic 2026, prestolo) un libro in prestito si prende da solo */
@@ -45864,7 +46001,7 @@ async function sezioneAltriOggetti(l){
    niente ferie, e la spedizione (con piu' negozi si spedisce e basta). */
 function tastoCarrelloArticoloSolo(l){
   if (VETRINA || DEMO || !myCarrelloPiuNegozi) return;
-  if (astaE(l) || inFerie(l) || l.prestito || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) || !stradeFisiche(l).includes('spedizione')) return;
+  if (astaE(l) || inFerie(l) || l.prestito || (typeof turnoPrenotabile === 'function' && turnoPrenotabile(l)) || (typeof casaSenzaNotti === 'function' && casaSenzaNotti(l)) || !stradeFisiche(l).includes('spedizione')) return;
   const posto = el('escrowCarrello');
   if (posto && !posto.innerHTML)
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
@@ -46526,8 +46663,10 @@ function apriAcquisto(l, dopoComunita, pren){
              /* (15 dic 2026) il prezzo e' per camera a notte */
              qta: pren ? Math.max(1, pren.notti|0) * Math.max(1, pren.camere|0) : qtaScelta,
              camere: pren ? Math.max(1, pren.camere|0) : 0,
-             offertaId: pren ? 0 : (offertaAccettataPer(l.id, true)?.id || 0),
+             offertaId: pren || turnoPrenotabile(l) ? 0 : (offertaAccettataPer(l.id, true)?.id || 0),
              prenotazioneId: pren ? pren.id : 0,
+             /* (18 dic 2026) il posto scelto nella scheda, o null */
+             turno: turnoPrenotabile(l) && turnoScelto && turnoScelto.id === l.id ? {...turnoScelto} : null,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
              puntoAperto:false, rete:'',
              tipoPunto:'', puntoToccato:false, precompilato:false,
@@ -47588,7 +47727,7 @@ function renderAcquisto(){
        un line-clamp a DUE righe con overflow:hidden, e un titolo
        lungo spingeva stepper E «× N» dell'accordo sulla terza riga,
        tagliata — nel DOM ma invisibili, a 360px e non a 375. */
-    const stock = (x && x.quantita) || 1;
+    const stock = d.turno ? Math.max(1, d.turno.liberi) : ((x && x.quantita) || 1);
     /* ...e con la PRENOTAZIONE del B&B (13 dic 2026): le notti, pinnate */
     const qtaUi = d.prenotazioneId
       ? `<span class="mono">${d.camere > 1 ? `${bnbNotteN(d.qta / d.camere)} × ${bnbCamereN(d.camere)}` : `${fmt(d.qta)} ${d.qta === 1 ? 'notte' : 'notti'}`}</span>`
@@ -47619,7 +47758,7 @@ function renderAcquisto(){
       : `<span class="mono">${cifraPiena}</span>`;
     articoli = `<div class="acq-art">
       ${facciaMini(x, 0)}
-      <div class="acq-col"><div class="acq-tit">${esc(x ? x.title : '')}</div>${qtaUi}</div>
+      <div class="acq-col"><div class="acq-tit">${esc(x ? x.title : '')}</div>${qtaUi}${d.turno ? `<div class="acq-turno">📅 <b>${esc(turnoQuando(d.turno))}</b> · ${d.qta === 1 ? '1 persona' : fmt(d.qta) + ' persone'}</div>` : ''}</div>
       <span class="acq-prezzo">${prezzoArt}${scontoTag}</span>
     </div>`;
   }
@@ -49157,6 +49296,8 @@ function corpoConsegna(){
                  /* la prenotazione del B&B (13 dic 2026): su tutte le
                     uscite, come la nota — senza, il server non vende */
                  ...(acqDati?.prenotazioneId ? {prenotazione_id: acqDati.prenotazioneId} : {}),
+                 /* il posto (18 dic 2026): su tutte le uscite, come la nota */
+                 ...(acqDati?.turno ? {turno_il: acqDati.turno.il} : {}),
                  /* i premi tenuti per dopo (12 dic 2026): dell'ORDINE */
                  ...premiRinviatiCassa()};
   if (!v) return extra;
@@ -51111,7 +51252,8 @@ function openDetail(id){
              <div class="trust-note"><span>I tuoi sats restano nel <b>deposito di garanzia</b> finché non confermi di aver ricevuto <span class="fine-frase">l'oggetto. <button type="button" class="scopri-link" onclick="apriSicurezza()">Scopri di più</button></span></span></div>
              ${offAcc ? `<div class="trust-note">🤝 <span><b>Offerta accettata:</b> l'articolo per te costa <b>${cifraAccordo(offAcc)}</b>${offAcc.quantita > 1 ? ` — l'accordo è per ${fmt(offAcc.quantita)} pezzi` : ''} — completa il pagamento prima che l'accordo scada.</span></div>` : ''}
              ${notaPremioScheda(l)}
-             ${stradeConsegna(l).includes('servizio') && !casaSenzaNotti(l) ? `<div class="trust-note" id="notaServizio">📅 <span><b>Prestazione:</b> dopo il pagamento il venditore propone giorno e ora, e tu confermi — finché non confermi non parte nessun conto alla rovescia. I sats restano nel deposito di garanzia e <b>non si muovono da soli</b>: si sbloccano quando confermi tu che la prestazione c'è stata. ⚠️ Barattolo non può sapere se c'è stata davvero: se finite in disputa, un moderatore guarda se le <b>condizioni</b> c'erano — appuntamento concordato, collegamento lasciato in tempo.</span></div>`
+             ${turnoPrenotabile(l) ? `<div class="trust-note" id="notaServizio">📅 <span><b>Prenotazione:</b> scegli la data e quanti siete, paghi subito e il posto è tuo. I sats restano nel deposito di garanzia e arrivano a chi organizza solo quando, dopo, confermi che è andato tutto bene.</span></div>`
+               : stradeConsegna(l).includes('servizio') && !casaSenzaNotti(l) ? `<div class="trust-note" id="notaServizio">📅 <span><b>Prestazione:</b> dopo il pagamento il venditore propone giorno e ora, e tu confermi — finché non confermi non parte nessun conto alla rovescia. I sats restano nel deposito di garanzia e <b>non si muovono da soli</b>: si sbloccano quando confermi tu che la prestazione c'è stata. ⚠️ Barattolo non può sapere se c'è stata davvero: se finite in disputa, un moderatore guarda se le <b>condizioni</b> c'erano — appuntamento concordato, collegamento lasciato in tempo.</span></div>`
                : casaSenzaNotti(l) ? `<div class="trust-note" id="notaServizio">🏡 <span><b>Soggiorno:</b> dopo il pagamento vi accordate in chat su date e arrivo. I sats restano nel deposito di garanzia e arrivano a chi affitta solo quando confermi che il soggiorno c'è stato.</span></div>` : ''}
              ${/* L'AVVISO DEL RECUPERO WALLET (ago 2026, decisione di
                    Andrea): un AVVISO a chi COMPRA, mai un blocco a chi
@@ -51135,7 +51277,7 @@ function openDetail(id){
                   2026): l'ordine nasce SOLO dalla pagina d'acquisto,
                   e il wallet paga da la' -->
              ${l.prestito ? notaPrestitoScheda(l) : ''}
-             <button class="btn orange acquista-cta" onclick="compraDaBarra()">${l.prestito ? '📚 Prendi in prestito' : `Acquista${stepperAcquista(l)}`}</button>
+             <button class="btn orange acquista-cta" onclick="compraDaBarra()">${etichettaAcquista(l)}</button>
              <!-- «🛒 AGGIUNGI AL CARRELLO» SOTTO ACQUISTA (6 dic 2026,
                   Andrea): nasce vuoto e lo riempie sezioneAltriOggetti,
                   solo se il negozio ha altri articoli e il carrello per
@@ -51157,7 +51299,7 @@ function openDetail(id){
                 vanno dritti a chi vende, che conferma dal bot */
              (l.abbonamento && l.abbonamentoSatispay)
              ? `<button class="btn ghost" id="tastoSatispay" onclick="apriSatispay(${l.id})">${etichettaSatispay(l)}</button>` : ''}
-           ${(offAcc || l.prestito || casaSenzaNotti(l) || ferieAMano(l)) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
+           ${(offAcc || l.prestito || turnoPrenotabile(l) || casaSenzaNotti(l) || ferieAMano(l)) ? '' : `<button class="btn ghost offerta-pagina tasto-offerta" onclick="apriOfferta()">${etichettaOfferta(l)}</button>`}`}
       <!-- Il gemello del moderatore: fa la stessa cosa di «Elimina
            l'annuncio» su un annuncio altrui, quindi porta lo stesso
            vestito. I due non si vedono MAI insieme (uno e' del
@@ -58026,7 +58168,7 @@ function openOrder(id){
            mono sconta): price e' il totale gia' scontato, e l'unitario
            deve tornare al LORDO del listino — e' la copia n.3 della
            divisione, in pari con _righe_ordine per il censimento */
-        (!vistaA && o.qta>1 && !o.righe.length) ? `<div class="eur-hint" style="margin-top:-6px">${fmt(o.qta)} pezzi × ${cifraOrdine(o, (o.listing.price-(o.spedSats||0)-(o.protSats||0)+(o.scontoSats||0))/o.qta)}</div>` : ''}
+        (!vistaA && o.qta>1 && !o.righe.length) ? `<div class="eur-hint" style="margin-top:-6px">${fmt(o.qta)} ${o.turnoIl ? "persone" : "pezzi"} × ${cifraOrdine(o, (o.listing.price-(o.spedSats||0)-(o.protSats||0)+(o.scontoSats||0))/o.qta)}</div>` : ''}
       ${/* IL CODICE DI RITIRO STA IN CIMA (16 nov 2026, dal campo):
             in fondo, sotto il recinto e i pannelli dei pagamenti, chi
             sta davanti al locker non lo trovava. Quando c'e', per chi
@@ -58194,7 +58336,7 @@ function openOrder(id){
           <h4>🤝 Consegna in zona</h4>
           <div class="hint">L'acquirente ha scelto il <b>ritiro in zona</b>: i sats sono al sicuro in cassaforte. Accordatevi per l'incontro e, quando l'oggetto è passato di mano, segnalo qui — da lì l'acquirente conferma la ricezione, e se tace lo sollecitiamo noi.</div>
           <button class="btn orange" onclick="markConsegnaMano()">🤝 Ho consegnato l'oggetto a mano</button>
-        </div>` : o.prenotazione ? pannelloSoggiorno(o) : o.consegnaScelta==='servizio' ? pannelloServizioVenditore(o) : `
+        </div>` : o.prenotazione ? pannelloSoggiorno(o) : o.turnoIl ? pannelloPosto(o) : o.consegnaScelta==='servizio' ? pannelloServizioVenditore(o) : `
         <div class="payout">
           <h4>📦 Spedisci ${o.righe.length ? 'il set (un pacco solo)' : 'l\'oggetto'}</h4>
           ${/* «SPEDISCI ENTRO IL…» E «COME SI SPEDISCE?» (17 nov 2026,
@@ -75378,6 +75520,7 @@ function pannelloServizioCompratore(o){
   /* il soggiorno del B&B ha il suo pannello: date fisse, niente
      appuntamento da confermare ne' collegamento */
   if (o.prenotazione) return ['locked','dispute'].includes(o.state) ? pannelloSoggiorno(o) : '';
+  if (o.turnoIl) return ['locked','dispute'].includes(o.state) ? pannelloPosto(o) : '';
   if (!['locked','dispute'].includes(o.state)) return '';
   const quando = o.appuntamentoIl, conf = o.appuntamentoConfermatoIl;
   const testoData = !quando
