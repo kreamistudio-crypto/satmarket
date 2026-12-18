@@ -295,7 +295,16 @@ def main():
            (st["consegna"] or {}).get("impronta")))
     prova("...le altre due cassette non si toccano", (P2, None, None),
           (cas()["pub"], cas()["consegna"], cas()["nostr"]["consegna"]))
-    prova("...il browser la legge col suo cookie", BUSTA, (sito.get("/api/wallet/cassetta").json()["sito"]["consegna"] or {}).get("busta"))
+    # (revisione della promozione, 18 dic 2026) col solo cookie la richiesta
+    # la vede SOLO chi ne dice la pubblica: una sessione rubata non legge la
+    # pubblica del browser (e col codice in mano non se ne fa una gemella)
+    vista = lambda q="": sito.get("/api/wallet/cassetta" + q).json()["sito"]
+    prova("COL SOLO COOKIE la pubblica del browser NON si legge, ne' la busta",
+          {"pub": "", "quando": 0, "consegna": None}, vista())
+    prova("...nemmeno dicendo un'altra pubblica", {"pub": "", "quando": 0, "consegna": None}, vista("?sito=" + S2))
+    prova("...il browser che ne dice la pubblica la legge, con la busta", (S1, BUSTA),
+          (vista("?sito=" + S1.upper())["pub"], (vista("?sito=" + S1)["consegna"] or {}).get("busta")))
+    prova("...la Mini App (initData) la vede intera", S1, sb()["pub"])
     prova("...l'altro account non la vede", {"pub": "", "quando": 0, "consegna": None}, sb(ALTRO))
     # la freschezza: richiesta e busta valgono 10 minuti dalla domanda
     con2 = SRV._wallet_cassetta_db()
@@ -308,17 +317,40 @@ def main():
               SRV._wallet_cassetta_consegna(ALAN, DA, BUSTA, "73c5da0a", quando + 601, "sito").status_code)
     finally:
         con2.close()
+    # UNA RICHIESTA ALLA VOLTA: finche' e' fresca un'altra pubblica non le
+    # prende il posto (una sessione rubata la sostituirebbe)
     r = collega(S2)
-    prova("una richiesta NUOVA prende il posto della vecchia, busta compresa", (200, S2, None),
-          (r.status_code, sb()["pub"], sb()["consegna"]))
-    consegna(verso="sito")
+    prova("UN'ALTRA PUBBLICA mentre la richiesta e' fresca: 409 «occupata», e niente cambia",
+          (409, "occupata", S1, DA), (r.status_code, r.json().get("motivo"), sb()["pub"],
+                                      (sb()["consegna"] or {}).get("da")))
+    r = collega(S1)
+    prova("...la stessa pubblica si' (la pagina ricaricata), e non tocca la busta", (200, DA),
+          (r.status_code, (sb()["consegna"] or {}).get("da")))
     r = sito.post("/api/wallet/cassetta/ritirata", json={"verso": "sito"})
-    prova("il browser ha le parole e ritira: via la busta E la richiesta", (200, {"pub": "", "quando": 0, "consegna": None}),
-          (r.status_code, sb()))
-    collega(S1)
+    prova("RITIRATA COL SOLO COOKIE senza la pubblica: non sgombra niente", S1, sb()["pub"])
+    sito.post("/api/wallet/cassetta/ritirata", json={"verso": "sito", "pub": S2})
+    prova("...nemmeno con un'altra pubblica", S1, sb()["pub"])
+    prova("...e quindi la richiesta nuova resta rifiutata", 409, collega(S2).status_code)
+    r = sito.post("/api/wallet/cassetta/ritirata", json={"verso": "sito", "pub": S1})
+    prova("il browser ha la chiave e ritira con la SUA pubblica: via la busta E la richiesta",
+          (200, {"pub": "", "quando": 0, "consegna": None}), (r.status_code, sb()))
+    r = collega(S2)
+    prova("...dopo, una richiesta nuova si fa", (200, S2), (r.status_code, sb()["pub"]))
     r = c.post("/api/wallet/cassetta/ritirata", headers=h(ALAN), json={"verso": "sito"})
-    prova("la Mini App dice «No»: la richiesta se ne va", (200, ""), (r.status_code, sb()["pub"]))
+    prova("la Mini App dice «No» (con l'initData, senza pubblica): la richiesta se ne va", (200, ""),
+          (r.status_code, sb()["pub"]))
     prova("...e la cassetta della Mini App resta com'era", P2, cas()["pub"])
+    # scaduta, il posto si libera da solo
+    collega(S1)
+    con3 = SRV._wallet_cassetta_db()
+    try:
+        con3.execute("UPDATE wallet_cassetta SET aggiornato=aggiornato-601 WHERE tg_id=? AND verso='sito'", (ALAN,))
+        con3.commit()
+    finally:
+        con3.close()
+    r = collega(S2)
+    prova("passati i dieci minuti, un'altra pubblica prende il posto", (200, S2), (r.status_code, sb()["pub"]))
+    c.post("/api/wallet/cassetta/ritirata", headers=h(ALAN), json={"verso": "sito"})
 
     print("\n[6. sostituire il principale non abbassa il pavimento]")
     r = c.post("/api/wallet/unico", headers=h(ALAN, "Alan"),

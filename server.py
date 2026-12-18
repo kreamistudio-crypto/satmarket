@@ -174880,14 +174880,30 @@ def _wallet_cassetta_verso(d) -> str:
 
 @app.get("/api/wallet/cassetta")
 async def wallet_cassetta_leggi(x_tg_init_data: str = Header(""),
-                                barattolo_sessione: str = Cookie("")):
+                                barattolo_sessione: str = Cookie(""), sito: str = ""):
     """Le pubbliche delle due cassette e le buste che aspettano, se ci sono."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = _wallet_cassetta_db()
     try:
-        return _wallet_cassetta_stato(con, user["id"])
+        return _wallet_cassetta_vista(_wallet_cassetta_stato(con, user["id"]),
+                                      bool(x_tg_init_data), sito)
     finally:
         con.close()
+
+
+def _wallet_cassetta_vista(st: dict, mini_app: bool, sito) -> dict:
+    """QUEL CHE VEDE CHI CHIEDE (18 dic 2026, revisione della promozione:
+    una sessione del sito rubata leggeva la pubblica del browser che
+    chiede di collegarsi, e col codice in mano se ne faceva una con lo
+    stesso codice). La richiesta verso un browser la vede intera SOLO la
+    Mini App (initData); col solo cookie si sa solo se la richiesta e'
+    ancora quella della pubblica che si dice (`sito`), e la sua busta."""
+    if mini_app:
+        return st
+    s = st.get("sito") or {}
+    mia = isinstance(sito, str) and bool(s.get("pub")) and sito.strip().lower() == s["pub"]
+    return dict(st, sito={"pub": s["pub"] if mia else "", "quando": s.get("quando", 0) if mia else 0,
+                          "consegna": s.get("consegna") if mia else None})
 
 
 @app.post("/api/wallet/cassetta")
@@ -174988,11 +175004,22 @@ async def wallet_cassetta_ritirata(req: Request, x_tg_init_data: str = Header(""
     busta si butta."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _frena("wallet_cassetta", user["id"])
-    verso = _wallet_cassetta_verso(await leggi_json(req))
+    d = await leggi_json(req)
+    verso = _wallet_cassetta_verso(d)
     con = _wallet_cassetta_db()
     try:
         # verso un browser (18 dic 2026) se ne va anche la richiesta: il
-        # browser ha la chiave delle chat, o il telefono ha detto «No»
+        # browser ha la chiave delle chat, o il telefono ha detto «No».
+        # Col solo cookie la ritira SOLO chi la conosce (la sua pubblica):
+        # una sessione rubata non sgombra il posto a una richiesta sua
+        # (revisione della promozione, 18 dic 2026)
+        if verso == "sito" and not x_tg_init_data:
+            pub = d.get("pub") if isinstance(d, dict) else None
+            pub = pub.strip().lower() if isinstance(pub, str) else ""
+            riga = con.execute("SELECT pub FROM wallet_cassetta WHERE tg_id=? AND verso='sito'",
+                               (int(user["id"]),)).fetchone()
+            if not riga or not riga["pub"] or riga["pub"] != pub:
+                return {"ok": True}
         con.execute("UPDATE wallet_cassetta SET da='', busta='', impronta='', consegnata=0, "
                     + ("pub='', " if verso == "sito" else "")
                     + "aggiornato=? WHERE tg_id=? AND verso=?",
@@ -175030,6 +175057,18 @@ def _wallet_cassetta_collega(tg_id: int, pub, adesso: int):
     try:
         if not _wallet_riga(con, tg_id)["impronta"]:
             return JSONResponse(status_code=409, content={"ok": False, "motivo": "nessuno"})
+        # UNA RICHIESTA ALLA VOLTA (revisione della promozione, 18 dic
+        # 2026): finche' ce n'e' una fresca, un'altra pubblica non le
+        # prende il posto — se no una sessione rubata la sostituirebbe con
+        # una sua dallo stesso codice. La stessa pubblica si', e non
+        # allunga la scadenza. La sgombra solo il «No» della Mini App, la
+        # ritirata di chi la conosce, o i dieci minuti
+        riga = con.execute("SELECT pub, aggiornato FROM wallet_cassetta WHERE tg_id=? AND verso='sito'",
+                           (tg_id,)).fetchone()
+        if riga and riga["pub"] and int(riga["aggiornato"] or 0) >= adesso - _WALLET_COLLEGA_DURATA:
+            if riga["pub"] == pub:
+                return {"ok": True, "durata": _WALLET_COLLEGA_DURATA}
+            return JSONResponse(status_code=409, content={"ok": False, "motivo": "occupata"})
         con.execute("INSERT INTO wallet_cassetta(tg_id, verso, pub, aggiornato) "
                     "VALUES(?,'sito',?,?) ON CONFLICT(tg_id, verso) DO UPDATE SET "
                     "pub=excluded.pub, da='', busta='', impronta='', consegnata=0, "

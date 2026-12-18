@@ -17334,5 +17334,6 @@
   "Olistica": "Holistic",
   "Prenoti subito": "Instant booking",
   "⚡ Prenoti subito": "⚡ Instant booking",
+  "C'è già una richiesta di collegamento aperta: confermala o rifiutala nella Mini App di Telegram, poi riprova": "There's already a link request open: confirm or reject it in the Telegram Mini App, then try again",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

@@ -175301,7 +175301,15 @@ const ONCHAIN_CLOUD = 'barattolo_onchain';
 let TG = false, myTgId = 5, CLOUD = {}, LS = '', MEM = {}, POSTE = [], TOAST = [], FOGLI = [];
 let walletUnicoStato = null, NASCE = '', NASCE_ERR = false;
 const localStorage = {getItem: k => (k in MEM ? MEM[k] : null), setItem: (k, v) => { MEM[k] = String(v); },
-                      removeItem: k => { delete MEM[k]; }};
+                      removeItem: k => { delete MEM[k]; }, key: i => Object.keys(MEM)[i] || null,
+                      get length(){ return Object.keys(MEM).length; }};
+let SES = {}, FOGLIO_APERTO = false, PRIMA = [];
+const sessionStorage = {getItem: k => (k in SES ? SES[k] : null), setItem: (k, v) => { SES[k] = String(v); },
+                        removeItem: k => { delete SES[k]; }};
+const document = {querySelector: () => (FOGLIO_APERTO ? {} : null)};
+const walletParolePrima = () => PRIMA;
+let p2pChatMercInfo = {};
+const chatScDiP2P = () => null, mazzoMostro = () => null, chatScortaLocaleP2P = () => ({});
 const cloudTelegram = () => (TG ? {} : null);
 const cloudLeggiEsito = async (k) => ({ok: true, testo: CLOUD[k] || ''});
 const caricaNostrTools = async () => {};
@@ -175397,6 +175405,62 @@ const out = {};
     /* la Mini App senza parole non consegna */
     TG = true; myTgId = 5; LS = ''; CLOUD = {}; POSTE = []; TOAST = [];
     out.senzaParole = [await collegaConsegnaP2P(pubB), POSTE.length, TOAST];
+    /* ---- (revisione del 18 dic 2026) SOLO IL PRINCIPALE ---- */
+    const impA = await onchainImpronta(A), impC = await onchainImpronta(C);
+    /* qui le parole C, nel cloud A, principale A: la radice e' di A, C resta candidata */
+    TG = true; myTgId = 5; LS = C; CLOUD = {[ONCHAIN_CLOUD]: JSON.stringify({parole: A})}; walletUnicoStato = {impronta: impA};
+    p2pChatRadice = null; p2pChatRadiceNo = 0; p2pChatRadiciAltre = []; PRIMA = [];
+    const rP = await chatRadiceP2P(false);
+    out.principale = [rP && rP.sk === rA.sk, LS === C, p2pChatRadiciAltre.map(x => x.sk === rC.sk)];
+    /* le candidate leggono anche le chat aperte con le parole di qui */
+    p2pChatMercInfo = {};
+    const cand = chatMercCandidateP2P('m7').map(k => k.pub);
+    out.candidate = [cand.indexOf(chiaveOrdineMercatinoP2P(rA.sk, 'm7').pub) >= 0,
+                     cand.indexOf(chiaveOrdineMercatinoP2P(rC.sk, 'm7').pub) >= 0];
+    /* qui C, niente cloud, principale A: nessuna radice (le parole di qui non bastano) */
+    TG = false; CLOUD = {}; p2pChatRadice = null; p2pChatRadiceNo = 0;
+    out.soloAltre = [await chatRadiceP2P(false), p2pChatRadiciAltre.length];
+    /* senza principale (wallet non registrato) le parole di qui valgono */
+    walletUnicoStato = {impronta: ''}; p2pChatRadice = null; p2pChatRadiceNo = 0;
+    out.senzaPrincipale = (await chatRadiceP2P(false)).sk === rC.sk;
+    /* IL WALLET SOSTITUITO: la radice di prima si scorda e diventa candidata */
+    LS = A; walletUnicoStato = {impronta: impA}; p2pChatRadice = null; p2pChatRadiceNo = 0; p2pChatRadiciAltre = [];
+    await chatRadiceP2P(false);
+    walletUnicoStato = {impronta: impC};
+    out.sostituito = [chatRadiceOraP2P(), p2pChatRadiciAltre.some(x => x.sk === rA.sk)];
+    /* le parole sostituite (walletParolePrima) restano candidate */
+    LS = C; PRIMA = [{impronta: impA, parole: A}]; p2pChatRadice = null; p2pChatRadiceNo = 0; p2pChatRadiciAltre = [];
+    const rS = await chatRadiceP2P(false);
+    out.prima = [rS && rS.sk === rC.sk, p2pChatRadiciAltre.some(x => x.sk === rA.sk)];
+    PRIMA = [];
+    /* la Mini App con le sole parole di un altro wallet non consegna */
+    TG = true; LS = C; CLOUD = {}; walletUnicoStato = {impronta: impA}; POSTE = []; TOAST = [];
+    out.consegnaAltre = [await collegaConsegnaP2P(pubB), POSTE.filter(x => x[0] === '/consegna').length];
+    /* ---- IL FOGLIO NON COPRE UN ALTRO FOGLIO ---- */
+    const rispSito = {ok: true, d: {sito: {pub: pubB, consegna: null}}};
+    RISPOSTA = rispSito; FOGLI = []; collegaGuardato = 0; collegaChiesto = '';
+    FOGLIO_APERTO = true;
+    await collegaGuardaP2P();
+    const sopra = FOGLI.length;
+    FOGLIO_APERTO = false; collegaGuardato = 0;
+    await collegaGuardaP2P();
+    out.foglio = [sopra, FOGLI.length, (FOGLI[0] || {}).titolo];
+    RISPOSTA = null;
+    /* ---- LA CHIAVE DELLA RICHIESTA RESTA NELLA SCHEDA ---- */
+    myTgId = 5; SES = {};
+    const k1 = NT.utils.bytesToHex(collegaChiaveSchedaP2P(NT)), k2 = NT.utils.bytesToHex(collegaChiaveSchedaP2P(NT));
+    collegaChiaveSchedaViaP2P();
+    const k3 = NT.utils.bytesToHex(collegaChiaveSchedaP2P(NT));
+    SES[collegaChiaveSchedaChiave()] = JSON.stringify({sk: k3, quando: Date.now() - COLLEGA_DURATA_MS - 1});
+    const k4 = NT.utils.bytesToHex(collegaChiaveSchedaP2P(NT));
+    out.scheda = [k1 === k2, k1 !== k3, k3 !== k4, Object.keys(MEM).some(k => k.indexOf('barattolo_collega') === 0)];
+    /* ---- «ESCI» SI PORTA VIA LA CHIAVE RICEVUTA ---- */
+    MEM = {}; chatRadiceRicevutaScrivi({sk: rA.sk, pub: rA.pub}, impA);
+    myTgId = 6; chatRadiceRicevutaScrivi({sk: rC.sk, pub: rC.pub}, impC); MEM.altro = 'x';
+    myTgId = 5; scordaChatRadiceRicevutaP2P(false);
+    const dopoUno = Object.keys(MEM).sort();
+    scordaChatRadiceRicevutaP2P(true);
+    out.esci = [dopoUno, Object.keys(MEM)];
     out.diario = diario.some(r => r.indexOf(A.split(' ').slice(0, 3).join(' ')) >= 0 || r.indexOf(rA.sk) >= 0);
   } catch (e) { out.errore = String(e && e.stack || e); }
   process.stdout.write(JSON.stringify(out));
@@ -175441,6 +175505,15 @@ def prove_chat_dalle_parole():
     prova("al boot della Mini App si guarda se un browser chiede, e al ritorno in vista", (True, True),
           ("setTimeout(() => { collegaGuardaP2P().catch(() => {}); }, 7000);" in mini,
            "if (document.visibilityState === 'visible') collegaGuardaP2P().catch(() => {});" in mini))
+    dich = pezzo_js(mini, "async function chatMercDichiaraP2P(id, forza){", "\n}\n")
+    prova("«CONTINUA LA CHAT QUI»: dopo la nascita delle parole si riguarda la chiave che il server conosce, "
+          "PRIMA di farne una nuova", True,
+          0 < dich.find("const rad = await chatRadiceP2P(true);")
+          < dich.find("const ritrovata = chatMercChiaveP2P(chatScRigaP2P(id) || o);\n  if (ritrovata) return ritrovata;")
+          < dich.find("if (rad && rad.sk) k = chiaveOrdineMercatinoP2P(rad.sk, id);"))
+    prova("col solo cookie il browser legge la richiesta dicendo la sua pubblica, e ritira con lei",
+          (True, True), ("cassettaApi('?sito=' + pub)" in mini,
+                         mini.count("cassettaApi('/ritirata', {verso: 'sito', pub: pub})") == 2))
     prova("il piede «altrove» di una chat del mercatino offre il collegamento", True,
           "o.mercatino && chatCollegabileP2P()" in pezzo_js(mini, "function chatScPiedeP2P(o, c){", "\n}\n"))
     node = _sh.which("node")
@@ -175451,7 +175524,8 @@ def prove_chat_dalle_parole():
              + re.search(r"const CHATSC_MERC_ETICHETTA = [^\n]+", mini).group(0) + "\n"
              + re.search(r"const CHATSC_SCORTA_ETICHETTA = [^\n]+", mini).group(0) + "\n"
              + pezzo_js(mini, "function chiaveOrdineMercatinoP2P(sk, id){", "\n}\n") + "\n}\n"
-             + pezzo_js(mini, "function chiaveScortaP2P(sk, seme){", "\n}\n") + "\n}\n" + blocco)
+             + pezzo_js(mini, "function chiaveScortaP2P(sk, seme){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function chatMercCandidateP2P(id){", "\n}\n") + "\n}\n" + blocco)
     cart = _tf.mkdtemp(prefix="chatparole_")
     pb = _os.path.join(cart, "banco.js")
     open(pb, "w", encoding="utf-8").write(BANCO_CHAT_DALLE_PAROLE.replace("__PEZZI__", pezzi))
@@ -175495,6 +175569,21 @@ def prove_chat_dalle_parole():
           [o["chiedeInTg"], o["chiedeNostr"]])
     prova("la Mini App senza parole non consegna, e lo dice", [False, 0, ["Qui non trovo le 12 parole del tuo wallet: la chiave delle chat nasce da loro"]],
           o["senzaParole"])
+    print("  -- revisione della promozione (18 dic 2026) --")
+    prova("SOLO IL PRINCIPALE: le parole di qui non sono il principale, il cloud si': la radice e' del cloud, "
+          "quelle di qui non si sovrascrivono e restano candidate", [True, True, [True]], o["principale"])
+    prova("...le candidate leggono le chat aperte con l'una e con l'altra", [True, True], o["candidate"])
+    prova("...le sole parole di un altro wallet non fanno radice (restano candidate)", [None, 1], o["soloAltre"])
+    prova("...senza un wallet registrato le parole di qui valgono", True, o["senzaPrincipale"])
+    prova("IL WALLET SOSTITUITO: la radice di prima si scorda e resta candidata", [None, True], o["sostituito"])
+    prova("...e le parole sostituite (di prima) sono candidate", [True, True], o["prima"])
+    prova("la Mini App con le sole parole di un altro wallet non consegna", [False, 0], o["consegnaAltre"])
+    prova("LA DOMANDA DELLA MINI APP non copre un foglio gia' aperto: aspetta, poi si fa",
+          [0, 1, "🔗 Collegare un browser?"], o["foglio"])
+    prova("la chiave della richiesta resta nella scheda (pagina ricaricata = stessa richiesta), "
+          "rinasce tolta o scaduta, mai in localStorage", [True, True, True, False], o["scheda"])
+    prova("«ESCI» si porta via la chiave ricevuta: la propria, o (da tutti) tutte quelle del browser",
+          [["altro", "barattolo_chat_radice_6"], ["altro"]], o["esci"])
     prova("NESSUNA FUGA nei log: ne' le parole ne' la chiave delle chat", False, o["diario"])
 
 
