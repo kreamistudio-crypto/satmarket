@@ -20155,14 +20155,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'f189d0bad1';
+const LINGUA_VER = '0691d1d8bf';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '94c2dc912f';
+const LINGUA_VER_ES = 'b4de0fbbf8';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22920,6 +22920,12 @@ document.getElementById('cartello')?.remove();</script>
             <div id="sellTurniLocale" hidden>
               <div class="turni-lab">🕒 Orari</div>
               <input id="sellTurniOrari" type="text" maxlength="200" placeholder="Es. Mar–Dom 12–15 e 19–23">
+              <!-- I TAVOLI (18 dic 2026, scelta di Andrea: caparra in sats a
+                   persona): le fasce della settimana coi coperti, facoltative -->
+              <div class="turni-lab">🍴 Tavoli da prenotare</div>
+              <div class="turni-carat-sub">Facoltativo. Metti le fasce in cui si prenota: chi prenota paga subito la caparra a persona, e tu la scali dal conto.</div>
+              <div id="sellTurniTavoli"></div>
+              <button type="button" class="turni-piu" onclick="turniAggiungiTavolo()">＋ Aggiungi una fascia</button>
             </div>
             <div id="sellTurniAnnullo" hidden>
               <div class="turni-lab">↩️ Se chi prenota annulla</div>
@@ -31424,7 +31430,10 @@ const turniCaratIcona = k => TURNI_CARAT_ICONE[k]
 const turnoQuando = t => { const d = new Date(t.giorno + 'T12:00');
   return `${SZ_GG[d.getDay()]} ${d.getDate()} ${SZ_MESI[d.getMonth()]} · ${t.ora}`; };
 const turnoPosti = n => n <= 0 ? 'Al completo' : n === 1 ? '1 posto libero' : `${n} posti liberi`;
-const turniVivi = l => !!(l.turni && (l.turni.modo === 'date' || l.turni.modo === 'settimana'));
+/* (18 dic 2026) anche un locale con le fasce dei tavoli: gemello di
+   `turni_a_posti` del server */
+const turniTavoli = t => !!(t && t.modo === 'locale' && (t.righe || []).length);
+const turniVivi = l => !!(l.turni && (l.turni.modo === 'date' || l.turni.modo === 'settimana' || turniTavoli(l.turni)));
 async function szTurniCarica(k){
   const st = sezSt(k);
   const ids = st.items.filter(turniVivi).map(l => +l.id).slice(0, 60), chiave = ids.join(',');
@@ -31458,7 +31467,7 @@ function szCardTurno(l, t){
   return `<div class="sz-mg${loc ? ' loc' : ''}" role="button" tabindex="0" onclick="openDetail(${+l.id})">
     <div class="ft">${sezImg(sezFoto(l), l)}${d ? `<div class="data"><b>${d.getDate()}</b><span>${SZ_MESI[d.getMonth()]}</span></div>` : ''}</div>
     <div class="cp">${riga ? `<i>${riga}</i>` : ''}<h3>${esc(l.title)}</h3>
-      <div class="pz"><b>${p.big}${loc ? '' : '<small> a persona</small>'}</b>${t ? `<span class="posti${t.liberi > 0 ? '' : ' pieno'}">${turnoPosti(t.liberi)}</span>` : ''}</div>
+      <div class="pz"><b>${p.big}${loc ? (turniTavoli(l.turni) ? '<small> di caparra a persona</small>' : '') : '<small> a persona</small>'}</b>${t ? `<span class="posti${t.liberi > 0 ? '' : ' pieno'}">${turnoPosti(t.liberi)}</span>` : ''}</div>
       ${dove || szBandiera(l) ? `<div class="dove">${dove ? '📍 ' + esc(dove) : ''}${szBandiera(l)}</div>` : ''}</div></div>`;
 }
 /* ₿ANCHETTO: le prossime cene e i corsi (con il giorno e i posti cercati),
@@ -31473,7 +31482,11 @@ function disegnaMangiare(L, items0){
       const ok = (T[l.id] || []).filter(x => (!giorno || x.giorno === giorno) && x.liberi >= Math.max(1, persone));
       if (ok.length) date.push([l, ok[0]]);
       else if (!giorno && !persone) date.push([l, (T[l.id] || [])[0] || null]);
-    } else if (!giorno) locali.push(l);
+    } else if (turniTavoli(t) && (giorno || persone)) {
+      /* un locale coi tavoli resta se ha una fascia libera quel giorno */
+      const ok = (T[l.id] || []).filter(x => (!giorno || x.giorno === giorno) && x.liberi >= Math.max(1, persone));
+      if (ok.length) locali.push([l, ok[0]]);
+    } else if (!giorno && !persone) locali.push([l, null]);
   });
   date.sort((a, b) => (a[1] ? a[1].il : 9e12) - (b[1] ? b[1].il : 9e12));
   const filtro = !!(giorno || persone);
@@ -31482,7 +31495,7 @@ function disegnaMangiare(L, items0){
   let h = date.map(([l, t]) => szCardTurno(l, t)).join('');
   if (!date.length) h = `<div class="sz-vuoto">${filtro ? 'Niente in quel giorno, per ora.' : st.q || st.voce >= 0 ? 'Niente qui, per ora.' : 'Ancora nessuna cena in calendario.'}</div>`
     + (filtro ? `<button type="button" class="sz-altri" onclick="sezMgTogli()">Vedi tutte le date</button>` : '');
-  if (locali.length) h += `<h2 class="sz-h2">Ristoranti e locali</h2>` + locali.map(l => szCardTurno(l, null)).join('');
+  if (locali.length) h += `<h2 class="sz-h2">Ristoranti e locali</h2>` + locali.map(([l, t]) => szCardTurno(l, t)).join('');
   if (st.sceltaGiorno) {
     const oggi = new Date(), giorni = [];
     for (let i = 0; i < 21; i++) giorni.push(new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate() + i, 12));
@@ -31577,7 +31590,8 @@ const turnoPrenotabile = l => !!(l && turniPrenota && turniVivi(l) && l.consegna
   && !(myTgId && l.sellerId === myTgId));
 function turniScheda(l){
   const t = l.turni || {};
-  if (t.modo === 'locale') return t.orari ? `<div class="szd-turni"><b>🕒 Orari</b><p>${esc(t.orari)}</p></div>` : '';
+  const orari = t.modo === 'locale' && t.orari ? `<div class="szd-turni"><b>🕒 Orari</b><p>${esc(t.orari)}</p></div>` : '';
+  if (t.modo === 'locale' && !turniTavoli(t)) return orari;
   if (!turniVivi(l)) return '';
   if (turnoScelto && turnoScelto.id !== l.id) turnoScelto = null;
   const ann = +t.annullo > 0 ? `<div class="ann">↩️ Rimborso intero se annulli fino a ${+t.annullo} ore prima.</div>` : '';
@@ -31586,6 +31600,8 @@ function turniScheda(l){
     <b class="sotto">📅 Le prossime lezioni</b>` : '';
   const prime = t.modo === 'date' ? (t.date || []).slice(0, 8).map(([g, h]) =>
     `<div class="r"><b>${esc(turnoQuando({giorno: g, ora: h}))}</b><i></i></div>`).join('') : '';
+  if (turniTavoli(t)) return orari + `<div class="szd-turni" id="szdTurni"><b>🍴 Prenota un tavolo</b>
+    <div class="tl" id="szdTurniDate"></div><div class="ann">💰 Paghi ora la caparra a persona: il locale la scala dal conto.</div>${ann}</div>`;
   return `<div class="szd-turni" id="szdTurni"><b>${t.modo === 'settimana' ? '🗓 Orario della settimana' : '📅 Le prossime date'}</b>${sett}
     <div class="tl" id="szdTurniDate">${prime}</div>${ann}</div>`;
 }
@@ -31742,13 +31758,15 @@ function aggiornaTurniForm(){
   el('sellTurniDate').hidden = !date;
   el('sellTurniSett').hidden = turniModo !== 'settimana';
   el('sellTurniLocale').hidden = turniModo !== 'locale';
-  el('sellTurniAnnullo').hidden = !(date || turniModo === 'settimana');
+  const tavoli = turniModo === 'locale' && !!el('sellTurniTavoli')?.childElementCount;
+  el('sellTurniAnnullo').hidden = !(date || turniModo === 'settimana' || tavoli);
   /* con le date o l'orario il giorno e l'ora non si propongono dopo: la
      spiegazione di sempre del servizio direbbe il contrario */
   if (el('sellServSpiega')) el('sellServSpiega').hidden = date || turniModo === 'settimana';
   if (date && !el('sellTurniDateRighe').childElementCount) turniAggiungiData(true);
   if (turniModo === 'settimana' && !el('sellTurniRighe').childElementCount) turniAggiungiRiga(true);
   if (el('sellPrezzoLab') && (date || turniModo === 'settimana')) el('sellPrezzoLab').textContent = 'Prezzo a persona';
+  if (el('sellPrezzoLab') && turniModo === 'locale') el('sellPrezzoLab').textContent = tavoli ? 'Caparra a persona' : 'Prezzo';
   disegnaCaratForm();
 }
 function turniScegliModo(k){ haptic(); turniModo = k; aggiornaTurniForm(); }
@@ -31802,6 +31820,22 @@ function turniAggiungiRiga(zitto, r = {}){
     <button type="button" class="x" aria-label="Togli" onclick="this.parentNode.remove()">✕</button>`;
   w.appendChild(d);
 }
+/* LE FASCE DEI TAVOLI DI UN LOCALE: giorno, ora, coperti (la durata e'
+   quella fissa del tavolo, la mette il server) */
+function turniAggiungiTavolo(zitto, r = {}){
+  if (!zitto) haptic();
+  const w = el('sellTurniTavoli');
+  if (!w || w.childElementCount >= 40) return;
+  const d = document.createElement('div');
+  d.className = 'turni-riga sett tav';
+  const sel = (cl, op, v) => `<select class="${cl}">${op.map(([k, n]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
+  d.innerHTML = sel('tg', TURNI_GIORNI.map((n, i) => [i, n]), r.g ?? 4)
+    + sel('th', turniOre(r.h).map(o => [o, o]), r.h || '20:00')
+    + `<label class="tp"><input type="number" inputmode="numeric" min="1" max="200" value="${+r.posti || 20}"> coperti</label>
+    <button type="button" class="x" aria-label="Togli" onclick="this.parentNode.remove();aggiornaTurniForm()">✕</button>`;
+  w.appendChild(d);
+  if (!zitto) aggiornaTurniForm();
+}
 /* il pezzo del payload: {} = «togli i turni» (il trattamento, il servizio
    che cambia categoria); niente chiave fuori dalle due categorie */
 function turniPayload(){
@@ -31811,7 +31845,12 @@ function turniPayload(){
      trattamento che non ha turni */
   const carat = turniCaratScelte();
   const annullo = Math.max(0, Math.min(168, parseInt(el('sellTurniAnnOre')?.value, 10) || 0));
-  if (turniModo === 'locale') return {turni: {modo: 'locale', orari: (el('sellTurniOrari')?.value || '').trim(), carat}};
+  if (turniModo === 'locale') {
+    const righe = [...(el('sellTurniTavoli')?.children || [])].map(r => ({g: +r.querySelector('.tg').value,
+      h: r.querySelector('.th').value, posti: parseInt(r.querySelector('.tp input').value, 10) || 0}));
+    return {turni: {modo: 'locale', orari: (el('sellTurniOrari')?.value || '').trim(),
+      ...(righe.length ? {righe, annullo} : {}), carat}};
+  }
   if (turniModo === 'cena' || turniModo === 'corso') {
     const date = [...el('sellTurniDateRighe').children].map(r => (r.querySelector('.tg input[type=hidden]')?.value || '').split('T'))
       .filter(x => x[0] && x[1]);
@@ -31832,19 +31871,20 @@ function turniNonVa(){
   if (p.modo === 'date' && !(p.date || []).length) return 'Aggiungi almeno una data, col giorno e l\'ora';
   if (p.modo === 'date' && !(p.posti > 0)) return 'Scrivi quanti posti ci sono per ogni data';
   if (p.modo === 'settimana' && !(p.righe || []).some(r => r.h && r.posti > 0)) return 'Aggiungi almeno una lezione, con l\'ora e i posti';
+  if (p.modo === 'locale' && (p.righe || []).some(r => !(r.posti > 0))) return 'Scrivi quanti coperti ci sono in ogni fascia';
   return '';
 }
 /* Modifica: il modulo riparte dai turni dell'annuncio */
 function turniRiempi(l){
   const t = (l && l.turni) || {};
-  ['sellTurniDateRighe', 'sellTurniRighe'].forEach(i => { if (el(i)) el(i).innerHTML = ''; });
+  ['sellTurniDateRighe', 'sellTurniRighe', 'sellTurniTavoli'].forEach(i => { if (el(i)) el(i).innerHTML = ''; });
   if (el('sellTurniOrari')) el('sellTurniOrari').value = t.orari || '';
   if (el('sellTurniPosti')) el('sellTurniPosti').value = t.posti || '';
   if (el('sellTurniAnnOre')) el('sellTurniAnnOre').value = t.annullo ?? 24;
   turniModo = t.modo === 'date' ? (t.genere || 'cena') : t.modo === 'settimana' ? 'settimana'
     : t.modo === 'locale' ? 'locale' : (l && l.cat === 'Yoga e olistica' && l.consegna === 'servizio' ? 'trattamento' : '');
   (t.date || []).forEach(([g, h]) => turniAggiungiData(true, g, h));
-  (t.righe || []).forEach(r => turniAggiungiRiga(true, r));
+  (t.righe || []).forEach(r => t.modo === 'locale' ? turniAggiungiTavolo(true, r) : turniAggiungiRiga(true, r));
   turniCaratForm = new Set(Array.isArray(t.carat) ? t.carat : []);
   aggiornaTurniForm();
 }
@@ -80049,7 +80089,9 @@ function vestiCosaVendi(){
     : prestitoInVendi() ? 'Quanto vale il libro'
     : (typeof bnbAcceso === 'function' && bnbAcceso() ? prezzoNotteVendi()
       /* (18 dic 2026) la cena, il corso, la lezione: a persona */
-      : turniFormVisibile() && ['cena', 'corso', 'settimana'].includes(turniModo) ? 'Prezzo a persona' : 'Prezzo');
+      : turniFormVisibile() && ['cena', 'corso', 'settimana'].includes(turniModo) ? 'Prezzo a persona'
+      /* (18 dic 2026) il locale coi tavoli: il prezzo e' la caparra */
+      : turniFormVisibile() && turniModo === 'locale' && el('sellTurniTavoli')?.childElementCount ? 'Caparra a persona' : 'Prezzo');
   if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
   const presto = cosaVendi === 'presta' && !altrove;
   if (el('sellTitle')) el('sellTitle').placeholder = palio

@@ -42144,6 +42144,19 @@ dette: lo schema e' quello del B&B (vedi «LE PRENOTAZIONI DEL B&B»).
 Client: `turnoPrenotabile`, `turnoScelto` (scelto toccando una riga in
 `#szdTurni`), `etichettaAcquista` («📅 Scegli la data» / «Prenota»),
 `pannelloPosto` nell'ordine. Collaudo `collaudo_posti_turni`.
+- I TAVOLI DI UN LOCALE (18 dic 2026, scelta di Andrea: caparra in sats a
+  persona). Un turno `locale` puo' avere `righe` (giorno, ora, coperti;
+  `_turni_righe_da(..., tavolo=True)`: tipo «tavolo», durata fissa
+  `TURNI_TAVOLO_DURATA` 120) con `annullo` e `pausa`. I giudici sono
+  `turni_a_righe` (settimana, o locale con righe: si srotola) e
+  `turni_a_posti` (date o righe: ha posti), usati da ogni punto che prima
+  chiedeva `modo in ("date","settimana")`: porta, posti, Modifica, tolti,
+  `e_turni_vivi`. Il prezzo dell'annuncio e' la CAPARRA a persona: stesso
+  ordine 'servizio', stesso deposito di garanzia, stesso rilascio
+  («Tutto ok» o 3 giorni dopo la fine), stessa regola d'annullo. Su Nostr
+  niente 31923 per i tavoli (un ristorante aperto ogni sera riempirebbe i
+  calendari). Client: `turniTavoli`, `turniAggiungiTavolo`, scheda «🍴
+  Prenota un tavolo».
 
 ## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
 Una CASA e' un annuncio servizio in «Case e soggiorni» (`BNB_CATEGORIA`,

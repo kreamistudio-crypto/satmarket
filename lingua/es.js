@@ -17447,5 +17447,14 @@
   "da chi organizza.": "por quien organiza.",
   ": la fattura di questa prenotazione è chiusa.": ": la factura de esta reserva está cerrada.",
   "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "por quien organiza. Los euros que ya enviaste llegarán igual: en cuanto se cierre el intercambio, los sats vuelven a ti por completo.",
+  /* ---- i tavoli dei locali, caparra a persona (18 dic 2026) ---- */
+  "🍴 Tavoli da prenotare": "🍴 Mesas para reservar",
+  "Facoltativo. Metti le fasce in cui si prenota: chi prenota paga subito la caparra a persona, e tu la scali dal conto.": "Opcional. Pon las franjas en las que se reserva: quien reserva paga enseguida la señal por persona, y tú la descuentas de la cuenta.",
+  "Scrivi quanti coperti ci sono in ogni fascia": "Escribe cuántos cubiertos hay en cada franja",
+  "di caparra a persona": "de señal por persona",
+  "🍴 Prenota un tavolo": "🍴 Reserva una mesa",
+  "💰 Paghi ora la caparra a persona: il locale la scala dal conto.": "💰 Pagas ahora la señal por persona: el local la descuenta de la cuenta.",
+  "Caparra a persona": "Señal por persona",
+  "coperti": "cubiertos",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

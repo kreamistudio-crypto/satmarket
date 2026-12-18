@@ -17455,5 +17455,14 @@
   "da chi organizza.": "by the host.",
   ": la fattura di questa prenotazione è chiusa.": ": the invoice for this booking is closed.",
   "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "by the host. The euros you already sent will still arrive: as soon as the exchange closes, the sats come back to you in full.",
+  /* ---- i tavoli dei locali, caparra a persona (18 dic 2026) ---- */
+  "🍴 Tavoli da prenotare": "🍴 Tables to book",
+  "Facoltativo. Metti le fasce in cui si prenota: chi prenota paga subito la caparra a persona, e tu la scali dal conto.": "Optional. Add the time slots people can book: whoever books pays the deposit per person right away, and you take it off the bill.",
+  "Scrivi quanti coperti ci sono in ogni fascia": "Write how many seats there are in each slot",
+  "di caparra a persona": "deposit per person",
+  "🍴 Prenota un tavolo": "🍴 Book a table",
+  "💰 Paghi ora la caparra a persona: il locale la scala dal conto.": "💰 You pay the deposit per person now: the place takes it off the bill.",
+  "Caparra a persona": "Deposit per person",
+  "coperti": "seats",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

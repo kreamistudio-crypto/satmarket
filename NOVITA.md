@@ -2158,3 +2158,9 @@ frase: In ferie ma affitti una camera, fai cene o vendi servizi? Ora le ferie fe
 dove: Profilo → «🌴 Negozio in ferie»; ₿rum ₿rum → sotto il viaggio, «🤝 Cosa porti con te».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-18 · prenota-un-tavolo
+frase: In ₿anchetto ora si prenota anche il tavolo: ristoranti, pizzerie e bar mettono le loro fasce della settimana coi coperti, tu scegli giorno, ora e quanti siete e paghi subito una piccola caparra in sats, che il locale scala dal conto.
+dove: ₿anchetto → un ristorante → «🍴 Prenota un tavolo»; chi ha un locale: Vendi → «🍽️ Organizza una cena» → «🍴 Locale» → «🍴 Tavoli da prenotare».
+leva: TURNI_PRENOTA_ATTIVO
+pubblico: sì

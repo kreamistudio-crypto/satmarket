@@ -533,6 +533,7 @@ def main():
     vero.commit()
 
     cure(vero, riga, liberi, ts, g, adesso, cena)
+    tavoli(vero, riga, liberi, ts, g, adesso, cena)
 
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
@@ -799,6 +800,74 @@ def cure(vero, riga, liberi, ts, g, adesso, cena):
     prova("...e no con un pagamento gia' segnato", False,
           SRV._turno_rilasciabile({**dict(o_b), "stato": "locked",
                                    "payout_stato": "uscito"}))
+
+
+def tavoli(vero, riga, liberi, ts, g, adesso, cena):
+    """17. I TAVOLI DI UN LOCALE (18 dic 2026, scelta di Andrea: caparra in
+    sats a persona): le fasce della settimana coi coperti, si prenota la
+    fascia e si paga la caparra; niente eventi di calendario su Nostr."""
+    print("\n— 17. i tavoli di un locale, con la caparra")
+    oggi = SRV._bnb_oggi(adesso)
+    # il primo venerdi' fra almeno due giorni (lontano dal preavviso)
+    n = next(i for i in range(2, 9) if (oggi + timedelta(days=i)).weekday() == 4)
+    ven = ts(g(n), "20:00")
+    chi(222)
+    loc = {**cena, "titolo": "Trattoria al Lago", "prezzo_sats": 5000,
+           "turni": {"modo": "locale", "orari": "Mar-Dom 19-23", "annullo": 12,
+                     "righe": [{"g": 4, "h": "20:00", "posti": 10},
+                               {"g": 4, "h": "20:00", "posti": 3},
+                               {"g": 5, "h": "21:30", "posti": 0},
+                               {"g": 9, "h": "20:00", "posti": 5}]}}
+    lid = pubblica(loc)["id"]
+    t = json.loads(vero.execute("SELECT turni FROM annunci WHERE id=?",
+                                (lid,)).fetchone()[0])
+    prova("il locale tiene gli orari e le fasce pulite (doppione, zero coperti, "
+          "giorno 9 fuori), tavolo da 120 minuti", (
+              "locale", "Mar-Dom 19-23",
+              [{"g": 4, "h": "20:00", "durata": 120, "tipo": "tavolo", "posti": 10}], 12),
+          (t["modo"], t["orari"], t["righe"], t["annullo"]))
+    tt = SRV.turni_annuncio(lid)["turni"]
+    prova("la scheda srotola i venerdi' alle 20, 10 coperti liberi", (True, True, 10),
+          (len(tt) >= 7, all(SRV._bnb_oggi(x["il"]).weekday() == 4 for x in tt),
+           liberi(lid, ven)))
+    prova("...ed e' un annuncio coi posti (niente offerta ne' carrello)", True,
+          SRV.e_turni_vivi(SRV.db().execute("SELECT * FROM annunci WHERE id=?",
+                                            (lid,)).fetchone()))
+    chi(333)
+    alza("senza fascia no", lambda: compra({"annuncio_id": lid, "quantita": 2}),
+         dentro="Scegli il giorno")
+    alza("piu' persone dei coperti no", lambda: compra({"annuncio_id": lid,
+         "quantita": 11, "turno_il": ven}), codici=(409,))
+    r = compra({"annuncio_id": lid, "quantita": 4, "turno_il": ven})
+    o = riga(r.get("ordine_id", r.get("id")))
+    prova("4 persone: la caparra e' 4 x 5.000, il tavolo tiene due ore, regola di 12 ore",
+          (4, 20000, ven, ven + 7200, 12),
+          (o["quantita"], o["prezzo_sats"], o["turno_il"], o["turno_fine_il"], o["turno_annullo"]))
+    prova("...e i coperti liberi scendono a 6", 6, liberi(lid, ven))
+    # controprova: lo stesso locale senza fasce non si prenota
+    chi(222)
+    nudo = pubblica({**loc, "titolo": "Bar senza tavoli",
+                     "turni": {"modo": "locale", "orari": "Tutti i giorni"}})["id"]
+    chi(333)
+    alza("controprova: un locale senza fasce non ha turni da prenotare",
+         lambda: compra({"annuncio_id": nudo, "quantita": 1, "turno_il": ven}),
+         dentro="non ha date")
+    # Nostr: i tavoli non sono eventi da calendario
+    vero.execute("UPDATE annunci SET nostr_event_id='ev-loc', turni_nostr='' WHERE id=?",
+                 (lid,))
+    vero.commit()
+    EVENTI.clear()
+    esegui(SRV._turni_nostr_in_pari(int(time.time())))
+    mio = f"barattolo-turno-{lid}-"
+    prova("su Nostr nessun evento per i tavoli del locale", 0,
+          sum(1 for e in EVENTI if any(x[0] == "d" and x[1].startswith(mio) for x in e["tags"])))
+    t["modo"], t["righe"][0]["tipo"] = "settimana", "altro"
+    vero.execute("UPDATE annunci SET turni=?, turni_nostr='' WHERE id=?", (json.dumps(t), lid))
+    vero.commit()
+    EVENTI.clear()
+    esegui(SRV._turni_nostr_in_pari(int(time.time())))
+    prova("controprova: le stesse righe come lezioni escono su Nostr", True,
+          any(any(x[0] == "d" and x[1].startswith(mio) for x in e["tags"]) for e in EVENTI))
 
 
 if __name__ == "__main__":

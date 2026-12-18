@@ -49369,7 +49369,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # organizza cene o lezioni ha sempre qualcuno prenotato, e aggiungere
     # una data dev'essere possibile. Ogni posto ha il suo prezzo e il suo
     # turno sull'ordine; i turni prenotati non possono sparire (sotto)
-    if in_corso and turni_letti(a).get("modo") in ("date", "settimana"):
+    if in_corso and turni_a_posti(turni_letti(a)):
         in_corso = max(0, in_corso - con.execute(
             "SELECT COUNT(*) AS n FROM ordini WHERE annuncio_id=? "
             f"AND turno_il>0 AND {SQL_NON_ANNULLATA_PAGATA} AND stato "
@@ -71306,6 +71306,13 @@ TURNI_DISCIPLINE = {
     "massaggi": "Massaggi", "altro": "Altro",
 }
 TURNI_ORARI_MAX = 200
+# I TAVOLI DI UN LOCALE (18 dic 2026, scelta di Andrea sulla card: «Caparra
+# in sats a persona»): un ristorante, una pizzeria o un bar puo' mettere
+# le sue fasce della settimana (giorno, ora, coperti). Chi prenota sceglie
+# la fascia e le persone e paga la CAPARRA a persona (il prezzo
+# dell'annuncio), che resta nel deposito di garanzia come il posto di una
+# cena. Ogni fascia tiene il tavolo per TURNI_TAVOLO_DURATA minuti.
+TURNI_TAVOLO_DURATA = 120
 # (18 dic 2026, push 2) prenoti e paghi il posto: accesa di serie, si
 # spegne con una riga nel config (la scheda torna a «Contatta»)
 try:
@@ -71398,8 +71405,13 @@ def _turni_del_modo(v: dict, adesso: int) -> str:
                             TURNI_ANNULLO_DI_SERIE)
     if modo == "locale":
         orari = " ".join(str(v.get("orari") or "").split())[:TURNI_ORARI_MAX]
-        return json.dumps({"modo": "locale", "orari": orari},
-                          separators=(",", ":"), ensure_ascii=False)
+        d = {"modo": "locale", "orari": orari}
+        # ...e, se ci sono, le fasce coi coperti: si prenota il tavolo
+        righe = _turni_righe_da(v.get("righe"), tavolo=True)
+        if righe:
+            d.update({"righe": righe, "annullo": annullo,
+                      "pausa": _turni_pausa_da(v.get("pausa"))})
+        return json.dumps(d, separators=(",", ":"), ensure_ascii=False)
     if modo == "date":
         oggi = _bnb_oggi(adesso or int(time.time()))
         visti, date_ok = set(), []
@@ -71425,30 +71437,61 @@ def _turni_del_modo(v: dict, adesso: int) -> str:
                            "durata": durata, "date": date_ok,
                            "annullo": annullo}, separators=(",", ":"))
     if modo == "settimana":
-        righe, visti = [], set()
-        for r in (v.get("righe") or [])[:TURNI_MAX_RIGHE * 2]:
-            if not isinstance(r, dict):
-                continue
-            g = _turni_intero(r.get("g"), 0, 6, -1)
-            h = _turni_ora(r.get("h"))
-            posti = _turni_intero(r.get("posti"), 1, TURNI_MAX_POSTI)
-            if g < 0 or not h or not posti or (g, h) in visti:
-                continue
-            visti.add((g, h))
-            tipo = r.get("tipo") if r.get("tipo") in TURNI_DISCIPLINE else "altro"
-            righe.append({"g": g, "h": h, "durata": _turni_intero(
-                r.get("durata"), TURNI_DURATA_MIN, TURNI_DURATA_MAX, 60),
-                "tipo": tipo, "posti": posti})
-        righe = sorted(righe, key=lambda r: (r["g"], r["h"]))[:TURNI_MAX_RIGHE]
+        righe = _turni_righe_da(v.get("righe"))
         if not righe:
             return ""
-        pausa = sorted({d.isoformat() for d in
-                        (_bnb_data(str(x)) for x in (v.get("pausa") or [])[:400])
-                        if d})
         return json.dumps({"modo": "settimana", "righe": righe,
-                           "annullo": annullo, "pausa": pausa},
+                           "annullo": annullo,
+                           "pausa": _turni_pausa_da(v.get("pausa"))},
                           separators=(",", ":"))
     return ""
+
+
+def _turni_righe_da(v, tavolo: bool = False) -> list:
+    """Le righe della settimana pulite (giorno, ora, durata, tipo, posti),
+    in ordine. Per i TAVOLI di un locale il tipo e' «tavolo» e la durata
+    quella fissa del tavolo. PURA."""
+    righe, visti = [], set()
+    if not isinstance(v, list):
+        return []
+    for r in v[:TURNI_MAX_RIGHE * 2]:
+        if not isinstance(r, dict):
+            continue
+        g = _turni_intero(r.get("g"), 0, 6, -1)
+        h = _turni_ora(r.get("h"))
+        posti = _turni_intero(r.get("posti"), 1, TURNI_MAX_POSTI)
+        if g < 0 or not h or not posti or (g, h) in visti:
+            continue
+        visti.add((g, h))
+        if tavolo:
+            righe.append({"g": g, "h": h, "durata": TURNI_TAVOLO_DURATA,
+                          "tipo": "tavolo", "posti": posti})
+            continue
+        tipo = r.get("tipo") if r.get("tipo") in TURNI_DISCIPLINE else "altro"
+        righe.append({"g": g, "h": h, "durata": _turni_intero(
+            r.get("durata"), TURNI_DURATA_MIN, TURNI_DURATA_MAX, 60),
+            "tipo": tipo, "posti": posti})
+    return sorted(righe, key=lambda r: (r["g"], r["h"]))[:TURNI_MAX_RIGHE]
+
+
+def _turni_pausa_da(v) -> list:
+    """I giorni di pausa (AAAA-MM-GG), puliti e in ordine. PURA."""
+    return sorted({d.isoformat() for d in
+                   (_bnb_data(str(x)) for x in (v or [])[:400]) if d}) \
+        if isinstance(v, list) else []
+
+
+def turni_a_righe(t: dict) -> bool:
+    """Il calendario si srotola dalle righe della settimana: le lezioni,
+    e i tavoli di un locale che ha messo le fasce. PURA."""
+    return t.get("modo") == "settimana" \
+        or (t.get("modo") == "locale" and bool(t.get("righe")))
+
+
+def turni_a_posti(t: dict) -> bool:
+    """Ha posti da prenotare: le date di una cena o di un corso, le
+    lezioni, i tavoli di un locale. PURA."""
+    return t.get("modo") == "date" or turni_a_righe(t)
 
 
 def turni_letti(a) -> dict:
@@ -71482,7 +71525,7 @@ def turni_prossimi(t: dict, adesso: int) -> list:
                             "durata": int(t.get("durata") or 0),
                             "posti": int(t.get("posti") or 0),
                             "tipo": t.get("genere") or "cena"})
-    elif t.get("modo") == "settimana":
+    elif turni_a_righe(t):
         oggi = _bnb_oggi(adesso)
         pausa = set(t.get("pausa") or [])
         for i in range(TURNI_SETTIMANE * 7):
@@ -71521,7 +71564,7 @@ def _turni_presi(con, annuncio_id: int, adesso: int) -> dict:
 def turni_con_posti(con, a, adesso: int) -> list:
     """I turni prendibili con i POSTI LIBERI (mai chi li ha presi)."""
     t = turni_letti(a)
-    if t.get("modo") not in ("date", "settimana"):
+    if not turni_a_posti(t):
         return []
     presi = _turni_presi(con, int(a["id"]), adesso)
     out = []
@@ -71613,7 +71656,7 @@ def turno_esiste(t: dict, il: int) -> dict | None:
                         "durata": int(t.get("durata") or 0),
                         "posti": int(t.get("posti") or 0),
                         "tipo": t.get("genere") or "cena"}
-    elif t.get("modo") == "settimana":
+    elif turni_a_righe(t):
         g = _bnb_oggi(il)
         if g.isoformat() in set(t.get("pausa") or []):
             return None
@@ -71651,7 +71694,7 @@ def e_turni_vivi(a) -> bool:
     leva accesa: si paga solo dalla scheda, col turno. PURA."""
     return bool(TURNI_PRENOTA_ATTIVO) \
         and str(_campo_annuncio(a, "consegna", "")) == "servizio" \
-        and turni_letti(a).get("modo") in ("date", "settimana")
+        and turni_a_posti(turni_letti(a))
 
 
 def turni_per_compra(con, d: dict, user: dict, a) -> dict | None:
@@ -71661,7 +71704,7 @@ def turni_per_compra(con, d: dict, user: dict, a) -> dict | None:
     torna il turno. Il resto (locale, trattamento, tutto il mercatino)
     passa: None. Chiude la connessione sul rifiuto."""
     t = turni_letti(a) if TURNI_PRENOTA_ATTIVO else {}
-    vivo = t.get("modo") in ("date", "settimana") \
+    vivo = turni_a_posti(t) \
         and str(_campo_annuncio(a, "consegna", "")) == "servizio"
     il = d.get("turno_il")
     if not vivo:
@@ -71793,7 +71836,7 @@ def turni_tieni_tolti(nuovo: str, vecchio: dict, adesso: int) -> str:
         t = json.loads(nuovo)
     except ValueError:
         return nuovo
-    if t.get("modo") not in ("date", "settimana"):
+    if not turni_a_posti(t):
         return nuovo
     t["tolti"] = tolti
     return json.dumps(t, separators=(",", ":"), ensure_ascii=False)
@@ -72201,10 +72244,15 @@ async def _turni_nostr_in_pari(adesso: int, tetto: int = 0):
         deve = bool(TURNI_PRENOTA_ATTIVO) and a["stato"] == "attivo" \
             and not a["contatto_nostr"] and bool(a["nostr_event_id"])
         voluti = {}
-        if deve:
-            t = turni_letti(a)
+        # (18 dic 2026) i tavoli di un locale non sono eventi da
+        # calendario: un ristorante aperto tutte le sere riempirebbe
+        # i calendari di chi lo segue. Solo cene, corsi e lezioni
+        t = turni_letti(a) if deve else {}
+        if t.get("modo") == "locale":
+            t = {}
+        if t:
             for x in turni_prossimi(t, adesso - TURNI_PREAVVISO_S):
-                if t.get("modo") == "settimana" \
+                if turni_a_righe(t) \
                         and x["il"] > adesso + TURNI_NOSTR_GIORNI * 86400:
                     break
                 voluti[str(x["il"])] = x
