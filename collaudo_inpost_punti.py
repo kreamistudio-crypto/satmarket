@@ -43,7 +43,7 @@ PASSATE = FALLITE = 0
 SRV = None
 CHIESTI = []        # (dove, params) di ogni domanda a InPost
 INVOICES = []
-GIU = {"si": False}
+GIU = {"si": False, "guasto": True}
 DURANTE = []        # gesti da fare MENTRE si aspetta InPost (la corsa)
 UTENTE = {"id": 111, "nome": "Compra", "username": "compra", "admin": False}
 
@@ -128,7 +128,8 @@ def avvio():
         while DURANTE:
             DURANTE.pop()()
         if GIU["si"]:
-            raise server.InpostGiu("ConnectTimeout")
+            raise (server.InpostGiu("ConnectTimeout") if GIU["guasto"]
+                   else server.InpostGiu("http 400", False))
         if dove:
             return ELENCO.get(dove.lstrip("/"))
         p = params or {}
@@ -152,6 +153,8 @@ def avvio():
     async def mai_pagata(_hash, _cassaforte=""):
         return False
 
+    global CHIEDI_VERO
+    CHIEDI_VERO = server._inpost_chiedi
     server._inpost_chiedi = chiedi_finto
     server.crea_invoice_escrow = invoice_finta
     server.invoice_pagata = mai_pagata
@@ -179,6 +182,7 @@ def azzera():
     SRV._INPOST_LETTI.clear()
     SRV._INPOST_GIU_FINO[0] = 0.0
     GIU["si"] = False
+    GIU["guasto"] = True
     DURANTE.clear()
     SRV.INPOST_PUNTI_ATTIVO = True
 
@@ -324,8 +328,13 @@ def prove_guasto():
           (("Locker di via Po", ""), n),
           (esegui(SRV.inpost_punto_vero("Locker di via Po")), len(CHIESTI)))
     prova("...per cinque minuti, non di piu'", 300, SRV.INPOST_GUASTO_S)
-    esegui(SRV.inpost_punto_vero("ITLPV01859P"))
-    alza("una risposta di InPost spegne il ricordo: di nuovo il 400",
+    n = len(CHIESTI)
+    prova("durante il ricordo nemmeno i codici si chiedono: passano "
+          "com'erano", (("ITLPV01859P vicino", ""), n),
+          (esegui(SRV.inpost_punto_vero("ITLPV01859P vicino")), len(CHIESTI)))
+    esegui(SRV.inpost_cerca("Pavia"))
+    alza("una risposta di InPost (la ricerca) spegne il ricordo: di "
+         "nuovo il 400",
          lambda: esegui(SRV.inpost_punto_vero("Locker di via Po")),
          dentro=SRV.MSG_INPOST_NON_TROVATO)
     azzera()
@@ -345,6 +354,84 @@ def prove_guasto():
     esegui(SRV.inpost_punto_vero("ITLPV01859P"))
     prova("il tetto della memoria: piena si svuota (resta solo l'ultimo)",
           ["ITLPV01859P"], list(SRV._INPOST_LETTI))
+
+
+def prove_porta_vera():
+    print("\n── 8c. LA PORTA VERA: QUALI RISPOSTE SONO UN GUASTO ──")
+    import httpx
+    risposte = {}
+
+    def risponde(req):
+        cod, corpo = risposte[req.url.path.rsplit("/", 1)[-1]]
+        return httpx.Response(cod, content=corpo,
+                              headers={"Content-Type": "application/json"})
+
+    vero = httpx.AsyncClient
+
+    class Finto(vero):
+        def __init__(self, **k):
+            super().__init__(transport=httpx.MockTransport(risponde), **k)
+
+    def esito(dove, cod, corpo=b"{}"):
+        risposte[dove.lstrip("/") or "points"] = (cod, corpo)
+        try:
+            r = esegui(CHIEDI_VERO(dove))
+            return ("risposta", r)
+        except SRV.InpostGiu as e:
+            return ("giu", str(e), e.guasto)
+
+    SRV.httpx.AsyncClient = Finto
+    try:
+        prova("un codice che non c'e' (404 sul codice): None, nessun guasto",
+              ("risposta", None), esito("/ITNONC1", 404))
+        prova("l'ELENCO intero che risponde 404: guasto vero",
+              ("giu", "http 404", True), esito("", 404))
+        prova("un 400: un no di quella domanda, NON un guasto",
+              ("giu", "http 400", False), esito("/ITX400", 400))
+        prova("403, 429, 500, 503: guasti veri",
+              [True] * 4, [esito(f"/ITX{c}", c)[2]
+                           for c in (403, 429, 500, 503)])
+        prova("un JSON rotto: non un guasto",
+              ("giu", "json", False), esito("/ITXJ1", 200, b"<html>"))
+    finally:
+        SRV.httpx.AsyncClient = vero
+    azzera()
+    GIU.update(si=True, guasto=False)
+    try:
+        esegui(SRV.inpost_punto_vero("ITLPV01859P"))
+    except Exception:
+        pass
+    prova("un no che non e' un guasto non accende il ricordo per tutti",
+          False, SRV.inpost_giu_adesso())
+    GIU.update(si=True, guasto=True)
+    esegui(SRV.inpost_punto_vero("ITLPV01859P"))
+    prova("...un guasto vero si'", True, SRV.inpost_giu_adesso())
+    azzera()
+
+
+def prove_proposte_giu():
+    print("\n── 8d. «QUESTO PUNTO NON VA BENE» CON INPOST GIU' ──")
+    azzera()
+    aid = semina("|InPost|")
+    r = compra(aid, {"punto_ritiro": "ITPAV17184"})
+    oid = r["ordine_id"]
+    stato(oid, "locked")
+    SRV._INPOST_LETTI.clear()
+    CHIESTI.clear()
+    GIU["si"] = True
+    UTENTE.update(id=222)
+    try:
+        d = chiama(SRV.obietta_punto,
+                   {"motivo": "inesistente",
+                    "proposte": ["AA1 BB2 CC3", "DD4 EE5 FF6", "GG7 HH8 II9"]},
+                   oid)
+    finally:
+        UTENTE.update(id=111)
+    prova("tre proposte da tre codici: UNA domanda sola, poi il ricordo "
+          "del guasto (non nove attese da 6 secondi)", 1, len(CHIESTI))
+    prova("...e le proposte passano com'erano (la strada di ieri)",
+          ["AA1 BB2 CC3", "DD4 EE5 FF6", "GG7 HH8 II9"], d["proposte"])
+    azzera()
 
 
 def prove_freno_controlli():
@@ -568,6 +655,8 @@ def main():
     prove_ordine()
     prove_proposte()
     prove_guasto()
+    prove_porta_vera()
+    prove_proposte_giu()
     prove_freno_controlli()
     print("\n" + "=" * 66)
     print(f"  {PASSATE} passate, {FALLITE} fallite")

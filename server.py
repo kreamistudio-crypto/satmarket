@@ -42296,7 +42296,21 @@ _INPOST_GIU_FINO = [0.0]
 
 class InpostGiu(Exception):
     """L'elenco di InPost non ha risposto come doveva (rete, tempo,
-    risposta strana): chi chiama decide la strada di ieri."""
+    risposta strana): chi chiama decide la strada di ieri.
+    `guasto` dice se e' un GUASTO VERO (tempo scaduto o rete, 403, 429,
+    5xx, l'elenco intero che risponde 404), l'unico che accende il
+    ricordo di `_inpost_domanda` per tutti. Un 400 o un JSON strano
+    restano un no di QUELLA domanda (18 dic 2026, rilettura della
+    promozione): spegnere il controllo a tutti per cinque minuti per
+    una domanda storta sarebbe troppo."""
+
+    def __init__(self, motivo: str, guasto: bool = True):
+        super().__init__(motivo)
+        self.guasto = guasto
+
+
+def _inpost_codice_e_guasto(codice: int) -> bool:
+    return codice in (403, 429) or codice >= 500
 
 
 async def _inpost_chiedi(dove: str, params: dict | None = None):
@@ -42310,24 +42324,32 @@ async def _inpost_chiedi(dove: str, params: dict | None = None):
                             headers={"Accept": "application/json"})
     except (httpx.HTTPError, OSError, asyncio.TimeoutError) as e:
         raise InpostGiu(type(e).__name__)
-    if r.status_code == 404:
+    # Il 404 e' «questo punto non c'e'» solo sul SINGOLO codice: sull'
+    # elenco intero (`dove` vuoto, la ricerca e la domanda di prova)
+    # vuol dire che l'indirizzo non c'e' piu', cioe' un guasto — sennò
+    # ogni punto senza codice si rifiuterebbe col 400.
+    if r.status_code == 404 and dove:
         return None
+    if r.status_code == 404:
+        raise InpostGiu("http 404")
     if r.status_code != 200:
-        raise InpostGiu(f"http {r.status_code}")
+        raise InpostGiu(f"http {r.status_code}",
+                        _inpost_codice_e_guasto(r.status_code))
     try:
         return r.json()
     except ValueError:
-        raise InpostGiu("json")
+        raise InpostGiu("json", False)
 
 
 async def _inpost_domanda(dove: str, params: dict | None = None):
-    """`_inpost_chiedi` col segno dell'ultimo guasto: un InpostGiu lo
-    accende per `INPOST_GUASTO_S`, una risposta (anche un 404) lo
-    spegne. Tutte le domande passano di qui."""
+    """`_inpost_chiedi` col segno dell'ultimo guasto: un InpostGiu con
+    `guasto` lo accende per `INPOST_GUASTO_S`, una risposta (anche un
+    404 sul codice) lo spegne. Tutte le domande passano di qui."""
     try:
         r = await _inpost_chiedi(dove, params)
-    except InpostGiu:
-        _INPOST_GIU_FINO[0] = time.time() + INPOST_GUASTO_S
+    except InpostGiu as e:
+        if getattr(e, "guasto", True):
+            _INPOST_GIU_FINO[0] = time.time() + INPOST_GUASTO_S
         raise
     _INPOST_GIU_FINO[0] = 0.0
     return r
@@ -42413,6 +42435,13 @@ async def inpost_punto_vero(testo: str):
     for codice in candidati:
         if codice in _INPOST_LETTI:
             reso = _INPOST_LETTI[codice][1]
+        elif inpost_giu_adesso():
+            # GUASTO RECENTE: non si bussa di nuovo (18 dic 2026,
+            # rilettura della promozione). Senza, tre proposte di chi
+            # vende con tre codici l'una erano nove attese da 6 secondi:
+            # quasi un minuto davanti a «Questo punto non va bene».
+            giu = True
+            continue
         else:
             try:
                 reso = inpost_punto_reso(await _inpost_domanda("/" + codice)) or None
