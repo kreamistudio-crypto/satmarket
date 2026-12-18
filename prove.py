@@ -270166,13 +270166,40 @@ def prove_streak_moderatori():
           'con.execute("BEGIN IMMEDIATE")' in rb
           and rb.index('con.execute("BEGIN IMMEDIATE")') < rb.index("SELECT motivo FROM banditi")
           and "except BaseException:\n        con.rollback()" in rb)
-    prova("...le piazze dopo il commit: «sold» e la spunta per i nascosti, "
-          "«active» e via la spunta per i rimessi; e il libro on-chain si rifa'",
-          True, rb.index("con.commit()") < rb.index('annuncio_su_nostr(aid, "sold"')
-          and "promo_venduto(aid, venduto=True)" in rb
-          and 'annuncio_su_nostr(aid, "active"' in rb
-          and "promo_venduto(aid, venduto=False)" in rb
-          and '_p2p_onchain_rifai_foto' in rb)
+    prova("...le piazze dopo il commit, in UN'attivita' sola: «sold» e la "
+          "spunta per i nascosti, «active» e via la spunta per i rimessi; e "
+          "il libro on-chain si rifa'", (True, 1, 0, 0),
+          ("asyncio.create_task(_piazze_del_ban(piazze))" in rb
+           and rb.index("con.commit()") < rb.index("_piazze_del_ban(piazze)")
+           and '[(aid, "sold", True) for aid in' in rb
+           and '[(aid, "active", False) for aid in' in rb
+           and '_p2p_onchain_rifai_foto' in rb,
+           rb.count("asyncio.create_task("), rb.count("annuncio_su_nostr("),
+           rb.count("promo_venduto(")))
+    # ...e la fila va davvero uno alla volta, e un intoppo non la ferma
+    import asyncio as _aio
+    _visti, _in_volo = [], [0, 0]
+
+    async def _nostr_finto(aid, stato, solo_aggiornamento=False):
+        _in_volo[0] += 1
+        _in_volo[1] = max(_in_volo[1], _in_volo[0])
+        await _aio.sleep(0)
+        _in_volo[0] -= 1
+        if aid == 2:
+            raise RuntimeError("relay giu'")
+        _visti.append(("n", aid, stato))
+
+    async def _promo_finta(aid, venduto=True):
+        _visti.append(("c", aid, venduto))
+    amb8 = {"annuncio_su_nostr": _nostr_finto, "promo_venduto": _promo_finta}
+    _pz = pezzo("_piazze_del_ban")
+    exec(_pz if _pz.startswith("async ") else "async " + _pz, amb8)
+    _aio.run(amb8["_piazze_del_ban"]([(1, "sold", True), (2, "sold", True),
+                                      (3, "active", False)]))
+    prova("le piazze del ban: una alla volta, e il relay giu' su un annuncio "
+          "non ferma gli altri (il canale ci va lo stesso)",
+          (1, [("n", 1, "sold"), ("c", 1, True), ("c", 2, True),
+               ("n", 3, "active"), ("c", 3, False)]), (_in_volo[1], _visti))
     # gli ordini P2P di chi e' bandito: on-chain fuori dal libro e non si
     # prendono; Lightning col volto «sospeso» che la pagina non mostra
     cp = codice(pezzo("p2p_onchain_cancelli_presa"))
