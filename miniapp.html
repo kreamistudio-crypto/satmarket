@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '35fa3ad789';
+const LINGUA_VER = 'becddb08f2';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ed35752267';
+const LINGUA_VER_ES = 'faad75a2b6';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -107566,6 +107566,9 @@ function viaEuroOrdiniPrendibili(){
     if (typeof nascostoPerFotoDoppiaP2P === 'function' && nascostoPerFotoDoppiaP2P(o)) return false;
     /* (11 dic 2026, blocco-p2p) mai quello di chi mi ha bloccato */
     if (typeof nascostoPerBloccoP2P === 'function' && nascostoPerBloccoP2P(o)) return false;
+    /* (18 dic 2026, revisione del ban) mai l'ordine di chi e' sospeso: il
+       libro lo toglie gia' dalla lista, la cassa di $₿aratto no */
+    if (typeof sospesoP2P === 'function' && sospesoP2P(o.id)) return false;
     const filtro = typeof filtroOrdineP2P === 'function' ? filtroOrdineP2P(o) : 0;
     return !(filtro > 0) || !!(v && v.ok === true);
   });
@@ -108613,7 +108616,8 @@ function renderViaEuro(){
   const chiVende = esc((currentListing && currentListing.seller) || '');
   const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(viaEuroFiat(o)) : 0;
   const sotto = o.pieno
-    ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + (o.scontoSats > 0 ? ' · il cambio te lo offre ' + chiVende : ' · gratis')
+    ? (o.scontoSats > 0 ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' · il cambio te lo offre ' + chiVende
+                        : 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' · gratis')
     : !(o.scontoSats > 0)
     ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' + '
       + centesimi(cambio) + ' ' + segno + ' di cambio'
