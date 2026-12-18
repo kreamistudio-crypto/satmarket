@@ -16674,6 +16674,11 @@ def prove_initdata():
         # leva spenta — qui si prova la firma, e lui deve dire «ieri»
         amb["PIU_ACCOUNT_OVUNQUE"] = False
         exec(pezzo("conto_scelto"), amb)
+        # IL BAN (18 dic 2026): ogni uscita passa dalla porta _non_bandito,
+        # VERA; qui nessuno e' bandito (la porta la prova streak_moderatori)
+        amb["ids_banditi"] = lambda: frozenset()
+        amb["MSG_BANDITO"] = "sospeso"
+        exec(pezzo("_non_bandito"), amb)
         exec(pezzo("verifica_utente"), amb)
         return amb["verifica_utente"]
 
@@ -46486,8 +46491,12 @@ def prove_onion():
     # «Imposta per me» nel cartello 📭 e nella riga ferma del cassetto, e
     # «Mandami un DM di prova» — bottoni Nostr, dallo stesso giudice
     # (il glifo 🟣 nei bottoni il censimento qui sotto non lo vuole).
-    prova("...e le chiamate al giudice sono TREDICI", 13,
+    # ⚠️ E SONO QUATTORDICI (18 dic 2026, cantiere streak-ban): «Apri su
+    # Nostr» nella scheda dei moderatori dalla Classifica Streak.
+    prova("...e le chiamate al giudice sono QUATTORDICI", 14,
           mini.count("etichettaNostr("))
+    prova("...la quattordicesima e' «Apri su Nostr» della scheda dei moderatori",
+          1, mini.count("etichettaNostr('Apri su Nostr')"))
     prova("...le tre nuove sono i bottoni degli avvisi Nostr", (2, 1),
           (mini.count("etichettaNostr('Imposta per me')"),
            mini.count("etichettaNostr('Mandami un DM di prova')")))
@@ -52133,8 +52142,9 @@ def prove_fogli_di_casa():
           "e «Lo consegni tu?» di chi vende; dalla revisione «Stai "
           "arrivando?» di chi ha preso la corsa; dal 18 dic le due della "
           "scheda dalla Classifica Streak: il segno («Segnali/Confermi/Togli "
-          "…?», una chiamata sola) e «Invii questo messaggio …?»)",
-          179, solo_codice(mini).count("chiediConferma({"))
+          "…?», una chiamata sola) e «Invii questo messaggio …?»; e il ban "
+          "(«Banni …?» e «Togli il ban a …?», una chiamata sola))",
+          180, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -126063,7 +126073,10 @@ def prove_logout_apk():
         _riga_js(mini, "const ISTANZA_PRIVATA = "),   # (20 ott 2026) la produzione: false
         _riga_js(mini, "const SONDA_ME_TENTATIVO_MS = "), _riga_js(mini, "const SONDA_ME_ATTESE_MS = "),
         tm, _fn_js(mini, "async function sondaMe("), _riga_js(mini, "let riprovaAvvio = "),
-        _fn_js(mini, "function aspettaRiprovaAvvio(){"), _fn_js(mini, "function avvisoAvvio(cosa, errore){")))
+        _fn_js(mini, "function aspettaRiprovaAvvio(){"), _fn_js(mini, "function avvisoAvvio(cosa, errore){"),
+        # (18 dic 2026, il ban) il giudice del 403 «sospeso» e' VERO: uno
+        # stub tutto-fare direbbe «sospeso» a ogni risposta
+        _fn_js(mini, "function accountSospeso(r, me){")))
     banco = r"""
 'use strict';
 /* LO STUB UNIVERSALE: la vera avvia() chiama un centinaio di funzioni
@@ -126739,10 +126752,12 @@ def prove_piu_account_ovunque():
 
     # --- le righe che una svista toglierebbe, nel server ---
     vu = codice(pezzo("verifica_utente"))
+    # dal 18 dic 2026 (il ban) le uscite passano dalla porta _non_bandito
     prova("verifica_utente finisce DUE volte in conto_scelto", 2,
-          vu.count("return conto_scelto(user)"))
+          vu.count("return _non_bandito(conto_scelto(user), user)"))
     prova("...e la seconda FUORI dal try (il suo 401 non si riscrive)", True,
-          vu.rindex("except Exception:") < vu.rindex("return conto_scelto(user)"))
+          vu.rindex("except Exception:")
+          < vu.rindex("return _non_bandito(conto_scelto(user), user)"))
     cs = codice(pezzo("conto_scelto"))
     prova("conto_scelto chiude col 401, mai con la ricaduta", True,
           cs.rstrip().endswith("raise HTTPException(401, MSG_CONTO_CHIUSO)"))
@@ -202831,8 +202846,10 @@ def prove_canale_admin():
           # arrivata su labs@, come quella di swap@
           # (16 dic 2026, ebook-autore) uno nelle dispute: l'ebook pagato
           # il cui file manca sul disco (l'ordine resta da consegnare)
+          # (18 dic 2026, streak-ban) due nella moderazione: il ban di un
+          # account dalla scheda dei moderatori, e il ban tolto
           {"assistenza": 1, "dispute": 18, "dm": 1, "errori": 58,
-           "liquidita": 11, "moderazione": 42, "riepiloghi": 41}, per_stanza)
+           "liquidita": 11, "moderazione": 44, "riepiloghi": 41}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -202946,7 +202963,7 @@ def prove_canale_admin():
           "moderatori, l'avviso che non arriva al sito e il negozio "
           "fidato; dal 16 dic il pagamento riuscito della cassaforte, "
           "la quota arrivata su labs@ e l'ebook pagato senza il suo "
-          "file)", 183,
+          "file; dal 18 dic il ban di un account e il ban tolto)", 185,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -269697,7 +269714,119 @@ def prove_streak_moderatori():
           "moderatore", ("proposto", False, True),
           (scheda(con, 3, 1)["segno"]["stato"], scheda(con, 3, 1)["segno"]["posso_confermare"],
            scheda(con, 3, 2)["segno"]["posso_confermare"]))
+    # ---- il ban (18 dic, cantiere streak-ban) ----
+    i = src.index("    CREATE TABLE IF NOT EXISTS banditi(")
+    con.executescript(src[i:src.index(");", i) + 2])
+    con.execute("ALTER TABLE annunci ADD COLUMN nota TEXT DEFAULT ''")
+    con.execute("DELETE FROM segnalati")
+    con.executemany("INSERT INTO annunci(venditore_id, stato) VALUES(?,?)",
+                    [(1, "attivo"), (1, "nascosto"), (1, "venduto")])
+    con.commit()
+    amb2.update(json=_json, BAN_SEGNO_SUBITO=False)
+    for nome in ("banna_utente", "togli_ban"):
+        exec(pezzo(nome), amb2)
+    stati = lambda t: [r[0] for r in con.execute(
+        "SELECT stato FROM annunci WHERE venditore_id=? ORDER BY id", (t,))]
+    e = amb2["banna_utente"](con, 3, 1, "si spaccia per Alan", 100)
+    prova("il ban nasconde SOLO gli annunci attivi, scrive la riga e "
+          "propone il segno (la conferma resta a un altro moderatore)",
+          ({"annunci": 2, "segno": "proposto"}, ["nascosto", "nascosto", "venduto"],
+           ("proposto", 1, 0), 1),
+          (e, stati(3), tuple(con.execute("SELECT stato, proposto_da, confermato_da "
+                                          "FROM segnalati WHERE tg_id=3").fetchone()),
+           con.execute("SELECT COUNT(*) FROM banditi WHERE tg_id=3").fetchone()[0]))
+    d = scheda(con, 3, 2)
+    prova("la scheda dice il ban, con chi e il motivo", ("si spaccia per Alan", 100),
+          (d["bandito"]["motivo"], d["bandito"]["il"]))
+    con.execute("UPDATE annunci SET stato='venduto' WHERE id=(SELECT MIN(id) FROM "
+                "annunci WHERE venditore_id=3 AND stato='nascosto')")
+    prova("«Togli il ban» rimette in vetrina solo quel che il ban aveva "
+          "nascosto ed e' ancora nascosto", (1, ["venduto", "attivo", "venduto"], 0),
+          (amb2["togli_ban"](con, 3), stati(3),
+           con.execute("SELECT COUNT(*) FROM banditi").fetchone()[0]))
+    prova("...e il segno resta: si toglie a parte", "proposto",
+          con.execute("SELECT stato FROM segnalati WHERE tg_id=3").fetchone()[0])
+    amb2["banna_utente"](con, 1, 2, "prova del nascosto", 100)
+    amb2["togli_ban"](con, 1)
+    prova("un annuncio nascosto da chi vende PRIMA del ban, dopo il ban "
+          "tolto, resta nascosto", ["attivo", "nascosto", "venduto"],
+          stati(1))
+    prova("togliere il ban a chi non ce l'ha non fa niente", -1, amb2["togli_ban"](con, 77))
+    con.execute("DELETE FROM segnalati")
+    amb2["BAN_SEGNO_SUBITO"] = True
+    for nome in ("banna_utente",):
+        exec(pezzo(nome), amb2)
+    amb2["banna_utente"](con, 3, 1, "tutto subito", 100)
+    prova("con BAN_SEGNO_SUBITO il segno nasce gia' attivo", ("attivo", 1),
+          tuple(con.execute("SELECT stato, confermato_da FROM segnalati "
+                            "WHERE tg_id=3").fetchone()))
+    prova("di serie BAN_SEGNO_SUBITO e' spenta (scelta del 18 dic)", True,
+          "\nBAN_SEGNO_SUBITO = False\n" in src)
+    # l'unione di due account: il ban segue la persona (il pezzo VERO
+    # della fusione, ritagliato e girato sul database di cartone)
+    fus = pezzo("esegui_fusione")
+    i = fus.index('        if _colonne_di(con, "banditi"):')
+    j = fus.index('_BANDITI["letti"] = 0.0', i) + len('_BANDITI["letti"] = 0.0')
+    blocco = textwrap.dedent(fus[i:j])
+    con.executemany("INSERT INTO banditi(tg_id, motivo, da, il, annunci) "
+                    "VALUES(?,?,?,?,?)", [(50, "uno", 1, 1, "[10]"),
+                                          (60, "due", 1, 1, "[11, 10]")])
+    amb5 = {"_colonne_di": lambda c, t: ["tg_id"], "json": _json,
+            "_BANDITI": {"letti": 9.0}, "con": con}
+    def unisci(tel, nos):
+        amb5.update(id_telegram=tel, id_nostr=nos)
+        exec(blocco, amb5)
+    unisci(50, 60)
+    prova("unire due account banditi: resta una riga, con gli annunci "
+          "nascosti di tutti e due", [(50, "[10, 11]")],
+          [tuple(r) for r in con.execute("SELECT tg_id, annunci FROM banditi "
+                                         "WHERE tg_id IN (50, 60)")])
+    unisci(70, 50)
+    prova("unire un bandito a un account pulito non lo lava: il ban passa "
+          "a chi resta, e la porta rilegge subito", ([(70, "[10, 11]")], 0.0),
+          ([tuple(r) for r in con.execute("SELECT tg_id, annunci FROM banditi "
+                                          "WHERE tg_id IN (50, 70)")],
+           amb5["_BANDITI"]["letti"]))
     con.close()
+
+    # ---- il cancello: verifica_utente ----
+    class _HE(Exception):
+        def __init__(self, c, d=""):
+            super().__init__(d); self.status_code, self.detail = c, d
+    amb3 = {"HTTPException": _HE, "time": __import__("time"), "sqlite3": sqlite3}
+    exec("MSG_BANDITO = " + re.search(r"\nMSG_BANDITO = (.*)\n", src).group(1), amb3)
+    amb3.update(BANDITI_CACHE_S=20, _BANDITI={"letti": 0.0, "ids": frozenset()})
+    letture = []
+    class _Con:
+        def execute(self, q): letture.append(q); return [(42,)]
+        def close(self): pass
+    amb3["db"] = lambda: _Con()
+    for nome in ("ids_banditi", "_non_bandito"):
+        exec(pezzo(nome), amb3)
+    def passa(*u):
+        try:
+            return amb3["_non_bandito"](*u)["id"]
+        except _HE as e:
+            return (e.status_code, e.detail)
+    prova("il cancello: chi e' bandito prende 403 con la frase, anche se "
+          "bandito e' solo il Telegram che ospita l'account scelto; gli altri passano",
+          [(403, "⛔ Account sospeso dai moderatori di Barattolo")] * 2 + [7],
+          [passa({"id": 42}), passa({"id": 7}, {"id": 42}), passa({"id": 7}, {"id": 8})])
+    prova("...e la lista si rilegge al piu' ogni BANDITI_CACHE_S secondi", 1, len(letture))
+    vu = codice(pezzo("verifica_utente"))
+    prova("verifica_utente passa dal cancello a tutte e tre le uscite (cookie, "
+          "collaudo, Telegram)", [1, 2],
+          [vu.count("return _non_bandito(user)"),
+           vu.count("return _non_bandito(conto_scelto(user), user)")])
+    prova("...e non c'e' piu' un'uscita che lo salti", 0,
+          len(re.findall(r"return (?:user|conto_scelto\(user\))\s*$", vu, re.M)))
+    rb = codice(pezzo("bandito_admin"))
+    prova("la rotta del ban: solo moderatori prima del database, staff mai, "
+          "motivo, il cancello svuotato subito dopo il gesto", [True] * 4,
+          [-1 < rb.find("if not e_admin(user[\"id\"]):") < rb.find("con = db()"),
+           'raise HTTPException(400, "Lo staff non si banna")' in rb,
+           "if len(motivo) < 10:" in rb,
+           -1 < rb.find("con.commit()") < rb.find('_BANDITI["letti"] = 0.0')])
     rs = codice(pezzo("scheda_utente_rotta"))
     prova("la rotta della scheda e' GET, vuole l'identita' ed e' SOLO dei "
           "moderatori, prima del database", [True, True, True],
@@ -269715,6 +269844,7 @@ def prove_streak_moderatori():
     pezzi = mini[i:mini.index("\nfunction segnoSchedaAdmin(", i)]
     banco = (pezzo_js(mini, "const esc = s =>", "));") + "));\n"
              + "const SERIE_FIAMMA = '<svg></svg>';\n"
+             + "const etichettaNostr = t => '<svg></svg> ' + t;\n"
              + "function voltoHTML(p, cls){ return '<i></i>'; }\n"
              + "let isAdmin = false;\n"
              + pezzo_js(mini, "function serieClassificaRigaHTML(v, pari){", "\n}\n") + "\n}\n"
@@ -269755,6 +269885,11 @@ out.telegram = [tgb('bea_crypto').includes('onclick="apriTelegramSchedaAdmin()"'
                 tgb('').includes('apriTelegramSchedaAdmin'), tgb('').includes('Niente @username'),
                 tgb("x'><img src=x>").includes('apriTelegramSchedaAdmin'),
                 tgb('bea_crypto').includes('bea_crypto</span>')];
+const bn = schedaUtenteAdminHTML(D);
+const bb = schedaUtenteAdminHTML(Object.assign({}, D, {bandito: {motivo: '<b>x</b>', il: 1765000000, da_nome: 'Andrea'}}));
+out.ban = [bn.includes("banSchedaAdmin('3','banna')"), bn.includes('Togli il ban'),
+           bb.includes("banSchedaAdmin('3','togli')"), bb.includes("'banna'"), bb.includes('&lt;b&gt;x&lt;/b&gt;'),
+           schedaUtenteAdminHTML(Object.assign({}, D, {staff: true})).includes('banSchedaAdmin')];
 const nob = n => schedaUtenteAdminHTML(Object.assign({}, D, {npub: n}));
 out.nostr = [nob('npub1' + 'q'.repeat(58)).includes('onclick="apriNostrSchedaAdmin()"'),
              nob('').includes('apriNostrSchedaAdmin'), nob('npub1' + 'b'.repeat(58)).includes('apriNostrSchedaAdmin'),
@@ -269787,7 +269922,10 @@ console.log(JSON.stringify(out));
         prova("«Apri su Telegram» solo con uno @username vero (18 dic); senza, "
               "la riga che dice perche'; uno username storto non entra",
               [True, False, True, False, True], o["telegram"])
-        prova("«🟣 Apri su Nostr» solo con una npub vera (18 dic); senza o "
+        prova("il ban nella scheda: «⛔ Banna» se non lo e', «Togli il ban» "
+              "(col motivo passato da esc) se lo e', niente per lo staff",
+              [True, False, True, False, True, False], o["ban"])
+        prova("«Apri su Nostr» solo con una npub vera (18 dic); senza o "
               "storta, niente tasto", [True, False, False, False], o["nostr"])
     corpo = pezzo_js(mini, "async function apriSchedaUtenteAdmin(id){", "\n}\n")
     prova("la scheda si apre solo da moderatore e chiede la rotta coi soli "
@@ -269800,6 +269938,29 @@ console.log(JSON.stringify(out));
           [True, True, True, True],
           ["chiediConferma(" in gesti, "fetch(`${API_BASE}/admin/segnalati/${id}`" in gesti,
            "chiediConferma(" in scrivi, "fetch(`${API_BASE}/admin/utenti/${id}/messaggio`" in scrivi])
+    bsf = mini[mini.index("function banSchedaAdmin("):mini.index("function segnoSchedaAdmin(")]
+    prova("il gesto del ban chiede conferma, vuole il motivo e passa dalla "
+          "rotta solo-moderatori", [True, True, True],
+          ["chiediConferma({" in bsf, "motivo.length < 10" in bsf,
+           "fetch(`${API_BASE}/admin/banditi/${id}`" in bsf])
+    banco_s = (pezzo_js(mini, "function accountSospeso(r, me){", "\n}\n") + "\n}\n"
+               + "console.log(JSON.stringify([accountSospeso({status: 403}, {detail: '⛔ Account sospeso dai moderatori di Barattolo'}),"
+               + " accountSospeso({status: 403}, {detail: 'Riservato ai moderatori'}),"
+               + " accountSospeso({status: 401}, {detail: 'sospeso dai moderatori'}), accountSospeso(null, null)]));")
+    o2 = _node_banco(banco_s)
+    if o2 is None:
+        salta("accountSospeso in node", "node assente")
+    else:
+        prova("l'avvio riconosce il 403 del ban, e solo quello", [True, False, False, False], o2)
+    avv = mini[mini.index("let {r, me} = await sondaMe(tg?.initData || '');"):]
+    avv = avv[:avv.index("myTgId = me.tg_id;")]
+    prova("...e lo guarda PRIMA della seconda sonda (il 401 delle identita' "
+          "finte lo coprirebbe) e mostra la scheda «Account sospeso»", [True, True, True],
+          [-1 < avv.find("if (accountSospeso(r, me)) { mostraSospeso(); return; }")
+           < avv.find("({r, me} = await sondaMe(authHdr()));"),
+           "el('avvioFermoTitolo').textContent = 'Account sospeso';"
+           in pezzo_js(mini, "function mostraSospeso(){", "\n}\n"),
+           "MSG_BANDITO = \"⛔ Account sospeso dai moderatori di Barattolo\"" in src])
     nof = pezzo_js(mini, "function apriNostrSchedaAdmin(){", "\n}\n")
     prova("il tasto Nostr rilegge la npub dalla scheda, la controlla e apre "
           "con apriNostrProfilo (che in collaudo non esce)", [True, True],
