@@ -67799,7 +67799,7 @@ BNB_MAX_CAMERE = 20         # camere uguali in un annuncio solo
 BNB_GIORNI_AVANTI = 365     # si prenota fino a un anno avanti
 BNB_MAX_NOTTI = 90          # un soggiorno sta in tre mesi
 BNB_MAX_OSPITI = 30
-BNB_MAX_CHIUSI = 400        # i giorni chiusi a mano, tutti insieme
+BNB_MAX_CHIUSI = 800        # i giorni chiusi a mano, tutti insieme (24 mesi, rev. 18 dic sera)
 BNB_MAX_CASE_LIBERE = 500   # le case guardate da «libere», le piu' nuove
 BNB_MAX_NOTA = 300
 # LE RICHIESTE APERTE DI UNA PERSONA (la difesa del calendario): ogni
@@ -68179,16 +68179,20 @@ def bnb_conto_soggiorno(prezzi: dict, base: int, notti: int, camere: int,
                           "volte": paganti * notti, "cifra": cifra})
             pasti += paganti * notti * cifra
     # LA TASSA DI SOGGIORNO: sempre nel conto, FUORI dal totale (si paga
-    # sul posto). La pagano gli adulti e chi, fra bambini e neonati, ha
-    # l'eta' dell'esenzione o piu'; i ragazzi esistono solo sotto di lei
+    # sul posto). La pagano gli adulti e le fasce che hanno TUTTE l'eta'
+    # dell'esenzione: una fascia a cavallo (esenti sotto gli 8, bambini da
+    # 4 a 10) non si conta, perche' i suoi piccoli non pagano e il conto
+    # non sa l'eta' di ciascuno (revisione 18 dic 2026 sera; prima la si
+    # contava intera). I neonati partono da 0 anni: con un'esenzione non
+    # pagano mai. I ragazzi esistono solo sotto l'esenzione
     sul_posto = 0
     tassa = bnb_unita(extra.get("tassa"), in_sats)
     if tassa:
         te = int(extra.get("tassa_esenti") or 0)
-        na, ba = bnb_eta_fasce(prezzi)
+        na, _ba = bnb_eta_fasce(prezzi)
         k = adulti + (ragazzi if not te else 0) \
-            + (bambini if not te or ba >= te else 0) \
-            + (neonati if not te or na >= te else 0)
+            + (bambini if not te or na + 1 >= te else 0) \
+            + (neonati if not te else 0)
         tn = int(extra.get("tassa_notti") or 0)
         nt = min(notti, tn) if tn else notti
         if k:
@@ -68322,7 +68326,10 @@ def bnb_prezzi_in_chiaro(a) -> str:
 # SUL POSTO: e' del Comune, la registra la struttura, e non passa dal
 # deposito di garanzia (ne' commissioni ne' rimborsi la toccano). I
 # preavvisi si contano sull'ora italiana della struttura.
-BNB_PREAVVISI = (0, 3, 12, 24, 48, 72, 120, 168)
+# (revisione 18 dic 2026 sera) niente 3 e 12 ore: per oggi vale gia' la
+# regola di sempre, si chiede entro BNB_PREAVVISO_ORE prima delle
+# BNB_ORA_ARRIVO (le 12:00), e «fino alle 21:00» prometteva il falso
+BNB_PREAVVISI = (0, 24, 48, 72, 120, 168)
 BNB_MESI_MAX = 24
 BNB_MESI_DI_SERIE = 12
 BNB_GIORNI_AVANTI_MAX = 731      # 24 mesi: il tetto delle finestre
@@ -68374,7 +68381,9 @@ def bnb_extra_da_payload(v) -> str:
             t = testo(k, tetto)
             if t:
                 out[k] = t
-    tassa = numero("tassa", 0, 1000)
+    # (revisione 18 dic 2026 sera) il tetto di tutte le cifre della casa:
+    # in sats 1.000 era un taglio muto (2.500 sats diventavano 1.000)
+    tassa = numero("tassa", 0, BNB_PREZZI_TETTO)
     if tassa:
         out["tassa"] = tassa
         tn = numero("tassa_notti", 1, BNB_MAX_NOTTI, False)
@@ -68454,12 +68463,19 @@ def bnb_ultimo_giorno(oggi, extra: dict):
 def bnb_primo_arrivo(adesso: int, extra: dict):
     """Il primo arrivo che si puo' ancora chiedere col preavviso della casa:
     la scadenza e' la mezzanotte alla fine del giorno d'arrivo meno
-    `preavviso_ore`, sull'ora italiana (come Bed-and-Breakfast.it: 3 ore =
-    entro le 21:00 del giorno stesso, 2 giorni = entro le 23:59 di due
-    giorni prima)."""
+    `preavviso_ore`, sull'ora italiana (come Bed-and-Breakfast.it: 2 giorni
+    = entro le 23:59 di due giorni prima). Sotto un giorno, la regola di
+    sempre: oggi si chiede entro le 12:00."""
     from datetime import timedelta
     oggi = _bnb_oggi(adesso)
     ore = int((extra or {}).get("preavviso_ore") or 0)
+    if ore < 24:
+        # (revisione 18 dic 2026 sera) la regola di sempre per oggi: dopo
+        # le 12:00 il calendario parte da domani (bnb_controlla_date)
+        if _bnb_ts(oggi.isoformat(), BNB_ORA_ARRIVO) - adesso \
+                < BNB_PREAVVISO_ORE * 3600:
+            return oggi + timedelta(days=1)
+        return oggi
     for k in range(0, 10):
         g = oggi + timedelta(days=k)
         fine = _bnb_ts((g + timedelta(days=1)).isoformat(), "00:00")
@@ -68471,10 +68487,8 @@ def bnb_primo_arrivo(adesso: int, extra: dict):
 def bnb_preavviso_frase(ore: int) -> str:
     """«fino alle 23:59 di 2 giorni prima dell'arrivo» (testi approvati)."""
     ore = int(ore or 0)
-    if ore <= 0:
-        return "fino alle 23:59 del giorno di arrivo"
     if ore < 24:
-        return f"fino alle {24 - ore:02d}:00 del giorno di arrivo"
+        return "fino alle 12:00 del giorno di arrivo"
     g = ore // 24
     return f"fino alle 23:59 di {g} giorn{'o' if g == 1 else 'i'} prima dell'arrivo"
 
@@ -68595,7 +68609,9 @@ def bnb_frase_annullo(regola: tuple, arrivo) -> str:
     def quando(g):
         if arrivo:
             d = arrivo - timedelta(days=int(g))
-            return f"fino al {d.day} {MESI_IT[d.month - 1]}"
+            # (revisione 18 dic 2026 sera) con 24 mesi l'anno conta:
+            # si scrive quando non e' quello in corso
+            return f"fino al {d.day} {MESI_IT[d.month - 1]}{_bnb_anno(d)}"
         return f"fino a {g} giorn{'o' if g == 1 else 'i'} prima dell'arrivo"
     frase = f"Annulli gratis {quando(intero)}"
     if pct:
@@ -68702,11 +68718,8 @@ def bnb_controlla_date(arrivo, partenza, ospiti, notti_min: int,
     if (extra or {}).get("preavviso_ore") and a < bnb_primo_arrivo(adesso, extra):
         # le due frasi intere (non un pezzo incollato): il dizionario le
         # traduce cosi' come sono
-        ore = int(extra["preavviso_ore"])
-        if ore < 24:
-            raise HTTPException(400, f"Questa casa si prenota fino alle "
-                                     f"{24 - ore:02d}:00 del giorno di arrivo.")
-        g = ore // 24
+        # (per oggi c'e' gia' la regola di sempre, qui sopra)
+        g = int(extra["preavviso_ore"]) // 24
         raise HTTPException(400, f"Questa casa si prenota fino alle 23:59 di "
                                  f"{g} giorn{'o' if g == 1 else 'i'} prima "
                                  f"dell'arrivo.")
@@ -68731,7 +68744,7 @@ def bnb_controlla_date(arrivo, partenza, ospiti, notti_min: int,
 
 def bnb_chiusi_da_payload(giorni, adesso: int) -> str:
     """I giorni chiusi a mano: una lista di «AAAA-MM-GG», tenuti solo da
-    ieri a un anno avanti, senza doppioni e in ordine. 400 sopra il tetto
+    ieri a 24 mesi avanti, senza doppioni e in ordine. 400 sopra il tetto
     (e' un'azione dell'host, che deve sapere che non e' passata)."""
     if not isinstance(giorni, list):
         raise HTTPException(400, "Giorni non leggibili")
@@ -68945,8 +68958,17 @@ def _bnb_entro(adesso: int, ore: int, arrivo: str) -> int:
                _bnb_ts(arrivo, BNB_ORA_ARRIVO) or adesso + ore * 3600)
 
 
+def _bnb_anno(d) -> str:
+    """(revisione 18 dic 2026 sera, si prenota fino a 24 mesi) « 2028»
+    quando l'anno della data non e' quello in corso a Roma, sennò ''.
+    Chi affitta non deve accettare il 10 marzo del 2028 credendolo del
+    2027. Gemella di `bnbAnno` della pagina."""
+    return "" if d.year == _bnb_oggi(int(time.time())).year else f" {d.year}"
+
+
 def _bnb_quando(giorno: str) -> str:
-    """«sabato 3 gennaio» da «2027-01-03», per gli avvisi."""
+    """«sabato 3 gennaio» da «2027-01-03», per gli avvisi (con l'anno se
+    non e' quello in corso)."""
     d = _bnb_data(giorno)
     if not d:
         return giorno
@@ -68955,7 +68977,7 @@ def _bnb_quando(giorno: str) -> str:
     mesi = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
             "luglio", "agosto", "settembre", "ottobre", "novembre",
             "dicembre")
-    return f"{giorni[d.weekday()]} {d.day} {mesi[d.month - 1]}"
+    return f"{giorni[d.weekday()]} {d.day} {mesi[d.month - 1]}{_bnb_anno(d)}"
 
 
 def _bnb_chi_testo(p) -> str:
@@ -70213,6 +70235,22 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
             raise HTTPException(409, "Chi affitta ha appena cambiato la "
                                      "regola se annulli: ricontrollala e "
                                      "richiedi di nuovo")
+        # (revisione 18 dic 2026 sera) I PASTI CHE HA VISTO: se chi affitta
+        # li ha alzati mentre il calendario era aperto, chi prenota
+        # pagherebbe una cifra mai vista. Come la regola: si ferma e si
+        # rilegge (un ribasso passa)
+        visti = d.get("pasti_visti")
+        if isinstance(visti, dict):
+            for k, scelto in (("colazione_prezzo", colazione),
+                              ("cena_prezzo", cena)):
+                try:
+                    visto = float(visti.get(k) or 0)
+                except (TypeError, ValueError, OverflowError):
+                    visto = 0.0
+                if scelto and float(extra.get(k) or 0) > visto + 1e-9:
+                    raise HTTPException(409, "Chi affitta ha appena cambiato "
+                                             "i prezzi dei pasti: ricontrolla "
+                                             "il conto e richiedi di nuovo")
         # le richieste aperte di questa persona (la difesa del calendario)
         mie = [p for p in _bnb_righe(con, "p.ospite_id=? AND p.stato IN "
                                           "('richiesta','accettata')",

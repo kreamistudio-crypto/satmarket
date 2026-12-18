@@ -1189,9 +1189,11 @@ def main():
           [SRV.bnb_parte_trattenuta_ordine({"prezzo_sats": 1100, "protezione_sats": 100}, 50),
            SRV.bnb_parte_trattenuta_ordine({"prezzo_sats": 1, "protezione_sats": 0}, 50),
            SRV.bnb_parte_trattenuta_ordine({"prezzo_sats": 1001}, 50)])
+    # (revisione 18 dic 2026 sera) l'anno quando non e' quello in corso
+    a27 = "" if SRV._bnb_oggi(int(time.time())).year == 2027 else " 2027"
     prova("la frase della regola, gemella della pagina, con le date vere",
-          ["Annulli gratis fino al 15 agosto, con il 50% di rimborso fino al "
-           "22 agosto, poi niente rimborso.",
+          [f"Annulli gratis fino al 15 agosto{a27}, con il 50% di rimborso fino al "
+           f"22 agosto{a27}, poi niente rimborso.",
            "Annulli gratis fino a 7 giorni prima dell'arrivo, poi niente rimborso."],
           [SRV.bnb_frase_annullo((10, 50, 3), _d(2027, 8, 25)),
            SRV.bnb_frase_annullo((7, 0, 0), None)])

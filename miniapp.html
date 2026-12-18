@@ -20150,14 +20150,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'dae5289d9d';
+const LINGUA_VER = '370cb46b69';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '6acdd16de6';
+const LINGUA_VER_ES = '3b9d8c1896';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22798,9 +22798,7 @@ document.getElementById('cartello')?.remove();</script>
             <div class="bnb-ann"><input id="sellBnbTassa" type="number" inputmode="decimal" min="0" step="0.01"> <span id="sellBnbTassaSuf">sats</span> a persona a notte, per al massimo <input id="sellBnbTassaNotti" type="number" inputmode="numeric" min="1" max="90"> notti, esenti sotto i <input id="sellBnbTassaEsenti" type="number" inputmode="numeric" min="1" max="18"> anni</div>
             <label style="margin-top:12px">⏰ Con quanto anticipo accetti prenotazioni?</label>
             <select id="sellBnbPreavviso">
-              <option value="0">Fino alle 23:59 del giorno di arrivo</option>
-              <option value="3">Fino alle 21:00 del giorno di arrivo (3 ore prima)</option>
-              <option value="12">Fino alle 12:00 del giorno di arrivo (12 ore prima)</option>
+              <option value="0">Fino alle 12:00 del giorno di arrivo</option>
               <option value="24">Fino alle 23:59 di 1 giorno prima dell'arrivo</option>
               <option value="48">Fino alle 23:59 di 2 giorni prima dell'arrivo</option>
               <option value="72">Fino alle 23:59 di 3 giorni prima dell'arrivo</option>
@@ -55396,15 +55394,24 @@ function bnbG(s){
   return m ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5) : NaN;
 }
 function bnbS(g){ return new Date(g * 864e5).toISOString().slice(0, 10); }
+/* (revisione 18 dic 2026 sera, si prenota fino a 24 mesi) « 2028» quando
+   l'anno della data non e' quello in corso a Roma: chi affitta non deve
+   accettare il 10 marzo del 2028 credendolo del 2027. Gemella di _bnb_anno */
+function bnbAnno(d){
+  let ora = '';
+  try { ora = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Rome'}).format(new Date()).slice(0, 4); } catch (e) {}
+  const a = d.getUTCFullYear();
+  return String(a) === (ora || String(new Date().getFullYear())) ? '' : ` ${a}`;
+}
 function bnbQuando(s){
   const d = new Date(bnbG(s) * 864e5);
-  return `${BNB_GIORNI_LUNGHI[d.getUTCDay()]} ${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}`;
+  return `${BNB_GIORNI_LUNGHI[d.getUTCDay()]} ${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}${bnbAnno(d)}`;
 }
 function bnbNotteN(n){ return `${fmt(n)} ${n === 1 ? 'notte' : 'notti'}`; }
 /* «15 agosto», PURA (la frase dell'annullo) */
 function bnbGiornoMese(s){
   const d = new Date(bnbG(s) * 864e5);
-  return `${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}`;
+  return `${d.getUTCDate()} ${BNB_MESI[d.getUTCMonth()]}${bnbAnno(d)}`;
 }
 /* (15 dic 2026) LA REGOLA DI ANNULLAMENTO di una casa, dalla colonna
    «intero,percento,parziale» (vuota = quella di sempre: intero fino a
@@ -55519,14 +55526,15 @@ function bnbContoSoggiorno(pr, base, notti, camere, adulti, bambini, neonati, in
     }
   }
   /* LA TASSA DI SOGGIORNO: sempre nel conto, FUORI dal totale (si paga
-     sul posto). La pagano gli adulti e chi ha l'eta' dell'esenzione o piu' */
+     sul posto). La pagano gli adulti e le fasce che hanno TUTTE l'eta'
+     dell'esenzione: una fascia a cavallo non si conta (revisione 18 dic
+     2026 sera); i neonati partono da 0 anni */
   let sulPosto = 0;
   const tassa = bnbUnita(ex.tassa, inSats);
   if (tassa) {
     const te = ex.tassa_esenti | 0;
     const na = pr.neonato_anni === undefined ? 3 : (pr.neonato_anni | 0);
-    const ba = Math.max(pr.bambino_anni === undefined ? 10 : (pr.bambino_anni | 0), na + 1);
-    const k = adulti + (!te ? ragazzi : 0) + (!te || ba >= te ? bambini : 0) + (!te || na >= te ? neonati : 0);
+    const k = adulti + (!te ? ragazzi : 0) + (!te || na + 1 >= te ? bambini : 0) + (!te ? neonati : 0);
     const tn = ex.tassa_notti | 0, nt = tn ? Math.min(notti, tn) : notti;
     if (k) {
       sulPosto = k * nt * tassa;
@@ -55594,8 +55602,9 @@ function bnbMesiAvanti(d){
 /* la regola del preavviso in una frase intera (testi approvati) */
 function bnbPreavvisoFrase(ore){
   ore = ore | 0;
-  if (ore <= 0) return '';
-  if (ore < 24) return `Questa casa si prenota fino alle ${String(24 - ore).padStart(2, '0')}:00 del giorno di arrivo.`;
+  /* (revisione 18 dic 2026 sera) sotto un giorno vale la regola di
+     sempre (oggi si chiede entro le 12:00): niente frase */
+  if (ore < 24) return '';
   const g = Math.floor(ore / 24);
   return `Questa casa si prenota fino alle 23:59 di ${fmt(g)} giorn${g === 1 ? 'o' : 'i'} prima dell'arrivo.`;
 }
@@ -55885,6 +55894,10 @@ async function richiediBnb(btn){
                                ...((c.ragazzi | 0) ? {ragazzi: c.ragazzi} : {})} : {}),
       /* (18 dic 2026 sera) i pasti scelti (il server guarda la casa) */
       ...(c.colazione ? {colazione: true} : {}), ...(c.cena ? {cena: true} : {}),
+      /* (revisione 18 dic 2026 sera) i prezzi dei pasti che ha visto: se
+         chi affitta li alza intanto, il server si ferma (409) */
+      ...((c.colazione || c.cena) ? {pasti_visti: {colazione_prezzo: ((c.dati && c.dati.extra) || {}).colazione_prezzo || 0,
+                                                   cena_prezzo: ((c.dati && c.dati.extra) || {}).cena_prezzo || 0}} : {}),
       ...(c.dati && c.dati.annullo ? {annullo: c.dati.annullo} : {})});
     ripristina();
     closeSheet();
@@ -55900,7 +55913,7 @@ async function richiediBnb(btn){
     ripristina();
     toast(e.message, 6000);
     /* le notti possono essere cambiate: il calendario si rilegge */
-    if (/libere|prenotat|regola/i.test(e.message)) {
+    if (/libere|prenotat|regola|pasti/i.test(e.message)) {
       try { c.dati = await bnbChiedi(`${c.id}/calendario`); c.partenza = ''; renderCalendarioBnb(); } catch (_) {}
     }
   }
@@ -55972,6 +55985,7 @@ function rigaPrenotazioneBnb(p, sonoHost){
         <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbChiN(p)}${(p.camere || 1) > 1 ? ` · ${bnbCamereN(p.camere)}` : ''}</div>
         ${bnbPastiRiga(p) ? `<div class="sub">${bnbPastiRiga(p)}</div>` : ''}
         <div class="sub">${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))} · ${bnbNotteN(p.notti)} · ${tot}</div>
+        ${p.conto && bnbTassaRiga(p.conto, p.valuta) ? `<div class="sub">${bnbTassaRiga(p.conto, p.valuta)}</div>` : ''}
         ${sonoHost && p.nota ? `<div class="sub">💬 «${esc(p.nota)}»</div>` : ''}
         <div class="sub">${stato}</div>
       </div></div></div>${azioni}</div>`;

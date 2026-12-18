@@ -280,6 +280,10 @@ def main():
     prova("il preavviso solo fra quelli offerti, e quello di serie non si salva",
           ({"preavviso_ore": 48}, {}, {}),
           (X({"preavviso_ore": 48}), X({"preavviso_ore": 5}), X({"preavviso_ore": 0})))
+    prova("(revisione) niente piu' 3 e 12 ore: per oggi vale la regola delle 12:00",
+          ({}, {}), (X({"preavviso_ore": 3}), X({"preavviso_ore": 12})))
+    prova("(revisione) la tassa in sats non si taglia a 1.000: 2.500 sats restano 2.500",
+          2500, X({"tassa": 2500})["tassa"])
     prova("i mesi: 12 e' quello di serie, oltre 24 si limano a 24",
           ({}, {"mesi": 24}, {"mesi": 3}),
           (X({"mesi": 12}), X({"mesi": 99}), X({"mesi": "3"})))
@@ -326,9 +330,18 @@ def main():
     prova("senza eta' di esenzione la tassa la paga ogni ospite", 4,
           [x for x in C(LUCA, 10600, 2, 1, 2, 1, 1, False, senza_eta)["righe"]
            if x["voce"] == "tassa"][0]["persone"])
-    prova("esenti sotto i 4 anni: pagano anche i bambini (fino a 10), i neonati no", 3,
+    prova("esenti sotto i 4 anni: pagano anche i bambini (da 4 a 10), i neonati no", 3,
           [x for x in C(LUCA, 10600, 2, 1, 2, 1, 1, False, {**PASTI, "tassa_esenti": 4})["righe"]
            if x["voce"] == "tassa"][0]["persone"])
+    prova("(revisione) esenti sotto gli 8: i bambini da 4 a 10 sono a cavallo e non si contano", 2,
+          [x for x in C(LUCA, 10600, 2, 1, 2, 1, 1, False, {**PASTI, "tassa_esenti": 8})["righe"]
+           if x["voce"] == "tassa"][0]["persone"])
+    prova("...e coi neonati fino a 3 ed esenti sotto i 3, i neonati non pagano (partono da 0)", 3,
+          [x for x in C(LUCA, 10600, 2, 1, 2, 1, 1, False, {**PASTI, "tassa_esenti": 3})["righe"]
+           if x["voce"] == "tassa"][0]["persone"])
+    xs = json.loads(SRV.bnb_extra_da_payload({"tassa": 2500, "tassa_esenti": 14}))
+    prova("(revisione) la tassa di 2.500 sats dal payload al conto: 2 adulti × 2 notti = 10.000 sats",
+          10000, C({}, 50000, 2, 1, 2, 0, 0, True, xs)["sul_posto"])
     prova("in sats: le cifre sono sats", 2 * 50000 + 2 * 2 * 1000,
           C({}, 50000, 2, 1, 2, 0, 0, True, {"cena": True, "cena_prezzo": 1000}, False, True)["totale"])
     prova("la fascia dei ragazzi: bambini fino a 10, esenti sotto i 14 → 11-13",
@@ -353,6 +366,8 @@ def main():
         [{"compresi": 2, "letto": 12345}, 77777, 5, 1, 2, 1, 1, True,
          {**PASTI, "colazione_prezzo": 3333, "cena_prezzo": 9999, "tassa": 1500}, True, True, 1],
         [LUCA, 10600, 2, 1, 2, 1, 1, False, senza_eta, False, False, 0],
+        [LUCA, 10600, 3, 1, 2, 1, 1, False, {**PASTI, "tassa_esenti": 8}, False, False, 0],
+        [LUCA, 10600, 3, 1, 2, 1, 1, False, {**PASTI, "tassa_esenti": 3}, False, False, 0],
         [LUCA, 10600, 2, 1, 2, 1, 0, False, {}, False, False, 0],
     ]
     pag = pagina_gira(casi)
@@ -370,8 +385,7 @@ def main():
               "<div>🏛 Tassa di soggiorno, da pagare sul posto: 2 persone × 2 notti × 1,50 € = 6,00 €</div>",
               pag["tassa"])
         prova("le frasi del preavviso, gemelle degli errori del server",
-              ["", "Questa casa si prenota fino alle 21:00 del giorno di arrivo.",
-               "Questa casa si prenota fino alle 12:00 del giorno di arrivo.",
+              ["", "", "",
                "Questa casa si prenota fino alle 23:59 di 1 giorno prima dell'arrivo.",
                "Questa casa si prenota fino alle 23:59 di 2 giorni prima dell'arrivo.",
                "Questa casa si prenota fino alle 23:59 di 7 giorni prima dell'arrivo."],
@@ -393,11 +407,9 @@ def main():
     oggi_s = oggi.isoformat()
     ts = lambda giorno, ora: SRV._bnb_ts(giorno, ora)
     PR = SRV.bnb_primo_arrivo
-    prova("di serie: oggi stesso fino a mezzanotte", oggi, PR(ts(oggi_s, "20:00"), {}))
-    prova("3 ore: alle 20:00 si arriva ancora oggi, alle 22:00 da domani",
+    prova("(revisione) di serie: alle 11:00 si arriva ancora oggi, alle 12:30 da domani",
           (oggi, oggi + timedelta(days=1)),
-          (PR(ts(oggi_s, "20:00"), {"preavviso_ore": 3}),
-           PR(ts(oggi_s, "22:00"), {"preavviso_ore": 3})))
+          (PR(ts(oggi_s, "11:00"), {}), PR(ts(oggi_s, "12:30"), {})))
     prova("2 giorni: alle 23:30 di oggi si arriva dopodomani, alle 00:30 di domani no",
           (oggi + timedelta(days=2), oggi + timedelta(days=3)),
           (PR(ts(oggi_s, "23:30"), {"preavviso_ore": 48}),
@@ -416,13 +428,23 @@ def main():
     alza("2 giorni di preavviso: domani no, con la frase approvata",
          lambda: CD(g(1), g(3), {"preavviso_ore": 48}),
          dentro="Questa casa si prenota fino alle 23:59 di 2 giorni prima dell'arrivo.")
-    # per oggi vale anche il giudice di sempre (BNB_PREAVVISO_ORE prima
-    # dell'ora d'arrivo, le 12:00): 3 ore non lo allargano
-    prova("3 ore: alle 10:00 si arriva ancora oggi", 1,
-          len(CD(g(0), g(1), {"preavviso_ore": 3}, ts(oggi_s, "10:00"))))
+    # per oggi vale il giudice di sempre (BNB_PREAVVISO_ORE prima
+    # dell'ora d'arrivo, le 12:00)
+    prova("di serie: alle 10:00 si arriva ancora oggi", 1,
+          len(CD(g(0), g(1), {}, ts(oggi_s, "10:00"))))
     alza("...alle 13:00 no (il giudice di sempre)",
-         lambda: CD(g(0), g(1), {"preavviso_ore": 3}, ts(oggi_s, "13:00")),
+         lambda: CD(g(0), g(1), {}, ts(oggi_s, "13:00")),
          dentro="troppo tardi")
+    # (revisione) l'anno nelle date, quando non e' quello in corso
+    prova("(revisione) le date con l'anno solo se non e' quello in corso",
+          (False, True, True),
+          (str(oggi.year) in SRV._bnb_quando(f"{oggi.year}-06-15"),
+           SRV._bnb_quando(f"{oggi.year + 1}-06-15").endswith(f"giugno {oggi.year + 1}"),
+           f"fino al 15 giugno {oggi.year + 1}" in SRV.bnb_frase_annullo(
+               (10, 0, 0), _d(oggi.year + 1, 6, 25))))
+    prova("(revisione) i giorni chiusi fino a 800: 24 mesi si chiudono tutti", 700,
+          len(SRV.bnb_chiusi_da_payload([g(i) for i in range(700)], adesso).split(",")))
+    # (oltre 800 non si arriva: la finestra tiene al piu' 733 giorni)
     prova("...dopodomani si", 2, len(CD(g(2), g(4), {"preavviso_ore": 48})))
     alza("3 mesi: un arrivo fra 4 mesi no, con la frase",
          lambda: CD(g(125), g(127), {"mesi": 3}), dentro="fino a 3 mesi avanti")
@@ -474,7 +496,13 @@ def main():
 
     chi(111)
     p1 = richiedi(aid, {"arrivo": g(10), "partenza": g(12), "adulti": 2, "bambini": 1,
-                        "neonati": 0, "colazione": True, "cena": True})["prenotazione"]
+                        "neonati": 0, "colazione": True, "cena": True,
+                        "pasti_visti": {"colazione_prezzo": 8, "cena_prezzo": 25}})["prenotazione"]
+    alza("(revisione) i pasti piu' cari di quelli visti: 409, si rilegge",
+         lambda: richiedi(aid, {"arrivo": g(10), "partenza": g(12), "adulti": 2, "bambini": 1,
+                                "colazione": True, "cena": True,
+                                "pasti_visti": {"colazione_prezzo": 8, "cena_prezzo": 20}}),
+         codici=(409,), dentro="prezzi dei pasti")
     prova("la richiesta con colazione e cena: il conto 495,86 €, la tassa 6 € a parte",
           (True, True, 49586, 600),
           (p1.get("colazione"), p1.get("cena"), (p1.get("conto") or {}).get("totale"),

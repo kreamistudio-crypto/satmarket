@@ -226559,6 +226559,7 @@ def prove_premio_da_vendi():
               "'luglio','agosto','settembre','ottobre','novembre','dicembre'];\n"
               + pezzo_js(mini, "function bnbG(s){", "\n}\n") + "\n}\n"
               + pezzo_js(mini, "function bnbS(g){", "\n") + "\n"
+              + pezzo_js(mini, "function bnbAnno(d){", "\n}\n") + "\n}\n"
               + pezzo_js(mini, "function bnbGiornoMese(s){", "\n}\n") + "\n}\n"
               + pezzo_js(mini, "function bnbAnnulloLetto(t){", "\n}\n") + "\n}\n"
               + pezzo_js(mini, "function bnbGiorniN(n){", "\n") + "\n"
@@ -226572,13 +226573,17 @@ def prove_premio_da_vendi():
               "  bnbCamereServono({ospiti: 5, dati: {ospiti_camera: 2}}),\n"
               "  bnbCamereServono({ospiti: 2, dati: {ospiti_camera: 2}})]));\n")
     rr = _node_banco(js_reg)
+    # (revisione 18 dic 2026 sera) l'anno si scrive quando non e' quello in
+    # corso a Roma: qui il 2027, che dal 2027 non si scrive piu'
+    import datetime as _dt_anno
+    _a27 = "" if _dt_anno.datetime.now(_dt_anno.timezone(_dt_anno.timedelta(hours=1))).year == 2027 else " 2027"
     if rr is None:
         salta("la regola di annullamento in node", "node non c'e' o il banco e' esploso")
     else:
         prova("...la frase approvata, con le date vere o coi giorni; la regola letta "
               "come il server; le camere dagli ospiti",
-              ["Annulli gratis fino al 15 agosto, con il 50% di rimborso fino al "
-               "20 agosto, poi niente rimborso.",
+              [f"Annulli gratis fino al 15 agosto{_a27}, con il 50% di rimborso fino al "
+               f"20 agosto{_a27}, poi niente rimborso.",
                "Annulli gratis fino a 7 giorni prima dell'arrivo, poi niente rimborso.",
                "Annulli gratis fino a 1 giorno prima dell'arrivo, poi niente rimborso.",
                {"intero": 7, "pct": 0, "parziale": 0},
