@@ -57966,6 +57966,21 @@ def togli_ban(con, tg_id: int, rimessi: list | None = None) -> int:
     return n
 
 
+async def _piazze_del_ban(piazze: list):
+    """Le piazze del ban, una dopo l'altra: per ogni (annuncio, stato
+    Nostr, venduto) il «sold»/«active» su Nostr e la spunta nel canale.
+    Fail-open, annuncio per annuncio: un intoppo non ferma gli altri."""
+    for aid, stato, venduto in piazze:
+        try:
+            await annuncio_su_nostr(aid, stato, solo_aggiornamento=True)
+        except Exception as e:
+            print(f"⚠️ Ban: Nostr dell'annuncio #{aid} saltato: {e}")
+        try:
+            await promo_venduto(aid, venduto=venduto)
+        except Exception as e:
+            print(f"⚠️ Ban: canale dell'annuncio #{aid} saltato: {e}")
+
+
 @app.post("/api/admin/banditi/{tg_id}/disputa")
 async def bandito_disputa_admin(tg_id: int, req: Request,
                                 x_tg_init_data: str = Header(""),
@@ -58142,12 +58157,15 @@ async def bandito_admin(tg_id: int, req: Request,
     # LE PIAZZE (seconda rilettura): il gesto dell'occhio barrato, per
     # ogni annuncio che il ban nasconde o rimette — su Nostr «sold» o
     # «active», e il post del canale con la spunta o senza
-    for aid in esito.pop("nascosti_ids", None) or []:
-        asyncio.create_task(annuncio_su_nostr(aid, "sold", solo_aggiornamento=True))
-        asyncio.create_task(promo_venduto(aid, venduto=True))
-    for aid in esito.pop("rimessi_ids", None) or []:
-        asyncio.create_task(annuncio_su_nostr(aid, "active", solo_aggiornamento=True))
-        asyncio.create_task(promo_venduto(aid, venduto=False))
+    # IN FILA, IN UN'ATTIVITA' SOLA (terza rilettura): un negozio collegato
+    # grande sono migliaia di annunci, e due attivita' per annuncio
+    # partirebbero tutte insieme. Gli annunci dei negozi collegati restano
+    # nella fila: il giro orario dei negozi salta chi e' bandito, quindi
+    # non li sistemerebbe nessun altro
+    piazze = ([(aid, "sold", True) for aid in esito.pop("nascosti_ids", None) or []]
+              + [(aid, "active", False) for aid in esito.pop("rimessi_ids", None) or []])
+    if piazze:
+        asyncio.create_task(_piazze_del_ban(piazze))
     # le aste sciolte dal ban: ogni puntatore riavuto il suo versato
     for titolo, rimborsi in esito.pop("aste", None) or []:
         try:
