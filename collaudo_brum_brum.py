@@ -1173,8 +1173,14 @@ def quattro():
     ADMIN.clear()
     asyncio.run(SRV._brum_ronda())
     a, b = (riga("SELECT * FROM brum_salti WHERE id=?", x) for x in (s1, s2))
-    prova("chi non viene: il suo salto cade, la sua cauzione torna",
-          ("scaduto", True), (b["stato"], b["cauz_rid"] > 0))
+    # (revisione della promozione, 18 dic 2026) il codice era stato
+    # mostrato: chi non l'ha usato puo' anche aver preso il pacco senza
+    # firmare, e la sua cauzione resta ferma per i moderatori
+    prova("chi non viene: il suo salto cade, la sua cauzione resta ferma (-3)",
+          ("scaduto", -3), (b["stato"], b["cauz_rid"]))
+    prova("...e i moderatori sanno come deciderla", True,
+          any("non ha usato il codice" in t and f"/brum {s2} venditore" in t
+              for t in ADMIN))
     prova("...chi ha il pacco lo tiene, con le ore in piu'",
           ("in_mano", True, True, "in_viaggio"),
           (a["stato"], a["scade_il"] > time.time() + 70 * 3600,
@@ -3043,6 +3049,37 @@ def audit_18_dic():
               "❌" in detti[-1][2])
     finally:
         SRV.bot_api = vero_bot
+    # (revisione della promozione) il codice mostrato e scaduto senza
+    # firma: ferma come il «No grazie»; /brum la vede, e se l'ordine si
+    # conferma (il pacco e' arrivato) torna da sola, una volta
+    oid, p, s1, s2 = _due_salti("BRUM-AUD5-0222", consegna_fa_min=45)
+    PAGATI.clear()
+    ADMIN.clear()
+    asyncio.run(SRV._brum_ronda())
+    prova("codice scaduto senza firma: cauzione ferma, nessun pagamento",
+          ("scaduto", -3, 0),
+          (riga("SELECT stato FROM brum_salti WHERE id=?", s2)["stato"],
+           riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"],
+           len(PAGATI)))
+    detti.clear()
+    SRV.bot_api = bot_finto
+    try:
+        asyncio.run(SRV.comando_brum({"id": 999}, "/brum"))
+        prova(".../brum la elenca", True, f"#{s2}" in detti[-1][2])
+    finally:
+        SRV.bot_api = vero_bot
+    con = SRV.db()
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    av = SRV._brum_alla_conferma(con, o, int(time.time()))
+    av2 = SRV._brum_alla_conferma(con, o, int(time.time()))
+    con.commit()
+    con.close()
+    prova("...l'ordine confermato: torna al driver, una volta sola",
+          (True, 302, 0),
+          (riga("SELECT cauz_rid FROM brum_salti WHERE id=?", s2)["cauz_rid"] > 0,
+           riga("SELECT tg_id FROM rimborsi_asta WHERE id=(SELECT cauz_rid "
+                "FROM brum_salti WHERE id=?)", s2)["tg_id"],
+           sum(1 for a in av2 if a[0] == "paga")))
     # senza «Consegno» il «No grazie» resta com'era: la cauzione torna
     oid, p, s1, s2 = _due_salti("BRUM-AUD2-0222")
     prima = _soldi("brum_cauzione", 302)

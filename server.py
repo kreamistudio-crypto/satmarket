@@ -69184,8 +69184,8 @@ async def bnb_rifiuta(pid: int, x_tg_init_data: str = Header(""),
         vero = _bnb_stato(p, p["ordine_stato"], adesso)
         if vero not in ("richiesta", "accettata"):
             raise HTTPException(409, no_qui)
-        aperto = (con.execute("SELECT id, payment_hash, cassaforte FROM "
-                              "ordini WHERE id=?", (p["ordine_id"],))
+        aperto = (con.execute("SELECT * FROM ordini WHERE id=?",
+                              (p["ordine_id"],))
                   .fetchone() if p["ordine_stato"] == "creato" else None)
     finally:
         con.close()
@@ -69203,12 +69203,37 @@ async def bnb_rifiuta(pid: int, x_tg_init_data: str = Header(""),
                 and (not aperto or p["ordine_id"] != aperto["id"])):
             raise HTTPException(409, "La prenotazione è cambiata proprio "
                                      "adesso: ricarica")
+        # GLI EURO DI $₿ARATTO GIA' PER STRADA (revisione della
+        # promozione, 18 dic 2026): le due guardie di `annulla_ordine`,
+        # nello stesso tratto senza await dell'annullo. Chi prenota ha
+        # detto «Ho inviato gli euro», o uno scambio del libro P2P e'
+        # vivo: l'ordine non si annulla, e quindi niente «no» da qui
+        gruppo = (int(_campo(aperto, "carrello_gruppo", 0) or 0)
+                  if aperto else 0)
+        if aperto and (
+                salvadanaio_ferma_annullo(con, gruppo or aperto["id"])
+                or via_euro_ferma_annullo(con, gruppo or aperto["id"],
+                                          p["ospite_id"])):
+            raise HTTPException(409, VIA_EURO_NON_SI_ANNULLA)
         if aperto and con.execute(
                 "UPDATE ordini SET stato='annullato', aggiornato=? WHERE "
                 "id=? AND stato='creato'",
                 (adesso, aperto["id"])).rowcount != 1:
             raise HTTPException(409, "La prenotazione è cambiata proprio "
                                      "adesso: ricarica")
+        if aperto:
+            # come `annulla_ordine`: la fattura e' una, il carrello cade
+            # intero; e i sats che un salvadanaio teneva bloccati per
+            # questo ordine tornano liberi subito
+            if gruppo:
+                con.execute("UPDATE ordini SET stato='annullato', "
+                            "aggiornato=? WHERE carrello_gruppo=? AND "
+                            "stato='creato' AND payment_hash=?",
+                            (adesso, gruppo, aperto["payment_hash"]))
+                salvadanaio_libera_ordine(con, gruppo)
+            con.execute("UPDATE offerte SET ordine_id=0 WHERE ordine_id=?",
+                        (aperto["id"],))
+            salvadanaio_libera_ordine(con, aperto["id"])
         cur = con.execute(
             "UPDATE bnb_prenotazioni SET stato='rifiutata', deciso_il=?, "
             "avvisata_il=? WHERE id=? AND stato IN ('richiesta','accettata')",
@@ -178764,7 +178789,7 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
                 "SELECT da_comune, a_comune, stato FROM brum_salti WHERE "
                 "driver_id=? AND (stato IN ('accettato','garantito',"
                 "'in_mano') OR (stato='perso' AND cauz_pagata_il>0 AND "
-                "cauz_rid=0) OR (stato='rifiutato' AND cauz_rid=-3) OR "
+                "cauz_rid=0) OR (stato IN ('rifiutato','scaduto') AND cauz_rid=-3) OR "
                 "(citta_fermo_sats>0 AND citta_fermo_rid=0)) "
                 "ORDER BY id", (tg,)).fetchall():
             rotta = f"{b['da_comune']} → {b['a_comune']}"
@@ -185779,18 +185804,23 @@ async def brum_rifiuta(salto_id: int, req: Request = None,
     return {"ok": True}
 
 
-def _brum_avviso_rifiuto_fermo(con, s) -> tuple:
+def _brum_avviso_rifiuto_fermo(con, s, scaduto: bool = False) -> tuple:
     """Ai moderatori (solo italiano, come ogni avviso dello staff): la
     cauzione di chi ha detto «No grazie» dopo «Consegno» e' ferma, e
-    come deciderla con `/brum` (audit 18 dic 2026)."""
+    come deciderla con `/brum` (audit 18 dic 2026). Con `scaduto` il
+    codice mostrato e' scaduto senza firma (`_brum_mancato`)."""
     pf = con.execute("SELECT ordine_id FROM brum_pacchi WHERE id=?",
                      (s["pacco_id"],)).fetchone()
+    fatto = ("non ha usato il codice che chi aveva il pacco gli ha "
+             "mostrato dopo «Consegno», e il codice è scaduto"
+             if scaduto else
+             "ha detto «No grazie» dopo che chi aveva il pacco gli ha "
+             "mostrato il codice, senza firmare")
     return ("admin",
             f"🚗 <b>₿rum ₿rum: {_fmt_sats(s['cauzione_sats'])} sats di "
             f"cauzione fermi</b> (ordine #{pf['ordine_id'] if pf else 0}, "
-            f"salto #{s['id']}). Il driver (tg {s['driver_id']}) ha detto "
-            f"«No grazie» dopo che chi aveva il pacco gli ha mostrato il "
-            f"codice, senza firmare. Se il pacco l'ha preso lui: "
+            f"salto #{s['id']}). Il driver (tg {s['driver_id']}) {fatto}. "
+            f"Se il pacco l'ha preso lui: "
             f"<code>/brum {s['id']} venditore</code>; se non l'ha preso: "
             f"<code>/brum {s['id']} driver</code>.", "dispute")
 
@@ -186671,7 +186701,23 @@ def _brum_mancato(con, pacco, s, adesso):
                  f"il pacco (driver {s['driver_id']}) ha chiesto di "
                  f"lasciarlo; gli abbiamo dato {int(BRUM_ORE_TRATTA)} ore in "
                  f"più. Serve un occhio umano.", "errori")]
+    # IL CODICE MOSTRATO E MAI FIRMATO (revisione della promozione, 18
+    # dic 2026): chi aveva il pacco ha premuto «Consegno» e mostrato il
+    # codice, e il prossimo non l'ha usato. Puo' non essersi presentato,
+    # o aver preso il pacco senza firmare: chi dei due dice il vero non
+    # si sa, quindi la sua cauzione (vale quanto la merce) non torna da
+    # sola ma resta FERMA (cauz_rid -3) come dopo un «No grazie», e la
+    # decide un moderatore con `/brum`. Torna da sola se l'ordine si
+    # conferma (`_brum_alla_conferma`: il pacco e' arrivato)
+    fermo = (not int(_campo(pacco, "citta", 0) or 0)
+             and int(dopo["cauz_pagata_il"] or 0) > 0
+             and int(dopo["cauz_rid"] or 0) == 0)
+    if fermo:
+        fermo = con.execute("UPDATE brum_salti SET cauz_rid=-3 WHERE id=? "
+                            "AND cauz_rid=0", (dopo["id"],)).rowcount == 1
     avvisi = [a for a in _brum_annulla_salto(con, dopo, adesso, "scaduto")]
+    if fermo:
+        avvisi.append(_brum_avviso_rifiuto_fermo(con, dopo, scaduto=True))
     pacco = con.execute("SELECT * FROM brum_pacchi WHERE id=?",
                         (pacco["id"],)).fetchone()
     avvisi += _brum_pianifica(con, pacco, dopo["n"])
@@ -186770,6 +186816,20 @@ def _brum_alla_conferma(con, o, adesso) -> list:
                 avvisi.append(("paga", rid))
         else:
             avvisi += _brum_annulla_salto(con, s, adesso)
+    # LE CAUZIONI FERME DOPO «CONSEGNO» (revisione della promozione, 18
+    # dic 2026): il pacco e' arrivato, quindi chi ha detto «No grazie» o
+    # ha lasciato scadere il codice non l'ha tenuto. Tornano a lui, una
+    # volta sola: -3 → 0 e l'uscita unica di sempre (CAS)
+    for s in con.execute("SELECT * FROM brum_salti WHERE pacco_id=? AND "
+                         "cauz_rid=-3", (pacco["id"],)).fetchall():
+        if con.execute("UPDATE brum_salti SET cauz_rid=0 WHERE id=? AND "
+                       "cauz_rid=-3", (s["id"],)).rowcount != 1:
+            continue
+        rid = _brum_rendi_cauzione(con, con.execute(
+            "SELECT * FROM brum_salti WHERE id=?", (s["id"],)).fetchone(),
+            adesso)
+        if rid:
+            avvisi.append(("paga", rid))
     con.execute("UPDATE brum_pacchi SET stato='ritirato', ritirato_il=?, "
                 "sfida='', aggiornato=? WHERE id=?",
                 (adesso, adesso, pacco["id"]))
@@ -186810,7 +186870,7 @@ async def comando_brum(mittente: dict, testo: str):
                          "p.id=s.pacco_id LEFT JOIN ordini o ON "
                          "o.id=p.ordine_id WHERE (s.stato='perso' AND "
                          "s.cauz_pagata_il>0 AND s.cauz_rid=0) OR "
-                         "(s.stato='rifiutato' AND s.cauz_rid=-3) "
+                         "(s.stato IN ('rifiutato','scaduto') AND s.cauz_rid=-3) "
                          "ORDER BY s.id"
                      ).fetchall()]
             # (17 dic 2026) e i disturbi fermi delle corse in citta'
@@ -186850,7 +186910,7 @@ async def comando_brum(mittente: dict, testo: str):
                 "parse_mode": "HTML"})
         s = con.execute("SELECT * FROM brum_salti WHERE id=? AND "
                         "((stato='perso' AND cauz_pagata_il>0 AND cauz_rid=0)"
-                        " OR (stato='rifiutato' AND cauz_rid=-3))",
+                        " OR (stato IN ('rifiutato','scaduto') AND cauz_rid=-3))",
                         (sid,)).fetchone()
         if not s:
             return await bot_api("sendMessage", {"chat_id": chat,
