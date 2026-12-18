@@ -2655,6 +2655,12 @@ def ferie_col_viaggio():
         "annuncio_id": ids["entrambe"], "consegna": "ritiro"})
     prova("compra a mano: la guardia delle ferie non lo ferma", False,
           "in ferie" in r[1])
+    # (18 dic 2026, revisione) la via «🚗 ₿rum ₿rum · oggi» e' una
+    # spedizione anche se il corpo dice «ritiro»: in ferie no
+    prova("compra con la via ₿rum (corpo «ritiro»): il no di «solo a mano»",
+          (400, solo_mano), rifiuto(SRV.compra, None, "", "", corpo={
+              "annuncio_id": ids["entrambe"], "consegna": "ritiro",
+              "spedizione_via": "brum"}))
     SRV.BRUM_BRUM_SOLO_ADMIN = True
     prova("₿rum chiuso a tutti: torna in ferie", 400,
           guardia(ids["ritiro"], "ritiro")[0])

@@ -46978,7 +46978,7 @@ _SQL_RIGHE_AVVISI_BARATTOLO = (
     "SELECT p.tg_id, p.annuncio_id, p.avvisi, p.avvisi_foto, p.avvisato, "
     "a.titolo, a.venditore_id, a.stato, a.valuta, a.prezzo_sats, "
     "a.prezzo_eur, a.quantita, a.quantita_max, a.asta_base_sats, "
-    "u.ferie_fino, u.ferie_dal FROM preferiti p "
+    "a.consegna, u.ferie_fino, u.ferie_dal FROM preferiti p "
     "JOIN annunci a ON a.id = p.annuncio_id "
     "LEFT JOIN utenti u ON u.tg_id = a.venditore_id ")
 
@@ -46988,8 +46988,8 @@ def _foto_barattolo_ora(con, annuncio_id: int, adesso: int) -> str:
     che nasce e per chi accende gli avvisi su una riga di prima."""
     a = con.execute(
         "SELECT a.stato, a.valuta, a.prezzo_sats, a.prezzo_eur, a.quantita, "
-        "a.quantita_max, a.asta_base_sats, u.ferie_fino, u.ferie_dal "
-        "FROM annunci a "
+        "a.quantita_max, a.asta_base_sats, a.consegna, u.ferie_fino, "
+        "u.ferie_dal FROM annunci a "
         "LEFT JOIN utenti u ON u.tg_id = a.venditore_id WHERE a.id=?",
         (annuncio_id,)).fetchone()
     return json.dumps(foto_barattolo(a, adesso), separators=(",", ":")) \
@@ -64611,6 +64611,14 @@ def _impegni_aperti(con, tg_id: int) -> list:
     pagato che non blocca le ferie e' esattamente il buco che questa
     funzione esiste per chiudere. E' la lezione gia' pagata due volte
     (sollecita_incassi, sollecita_venditori_fermi), qui alla terza."""
+    # (18 dic 2026, revisione della promozione: «le ferie fermano solo
+    # la merce») una PRENOTAZIONE pagata non trattiene le ferie: le notti
+    # di una casa e il posto a una cena o a una lezione hanno la loro
+    # data, e le ferie non le fermano piu' (`ferie_ferma`). Chi affitta o
+    # organizza chiude il negozio e la prenotazione resta valida. Gli
+    # ordini senza annuncio (i set) restano dentro: LEFT JOIN, NULL -> 0.
+    _SQL_NON_PRENOTAZIONE = ("COALESCE(o.turno_il,0)=0 AND "
+                             "COALESCE(a.bnb_notti_min,0)=0")
     adesso = int(time.time())
     voci = []
     # 1) Merce pagata e mai partita: e' il caso piu' grave — i sats di
@@ -64619,8 +64627,8 @@ def _impegni_aperti(con, tg_id: int) -> list:
             "SELECT o.id, o.annuncio_id, o.consegna_scelta, a.titolo, "
             "a.asta_base_sats "
             "FROM ordini o LEFT JOIN annunci a ON a.id = o.annuncio_id "
-            "WHERE o.venditore_id=? AND o.stato='locked' ORDER BY o.id",
-            (tg_id,)):
+            f"WHERE o.venditore_id=? AND o.stato='locked' AND {_SQL_NON_PRENOTAZIONE} "
+            "ORDER BY o.id", (tg_id,)):
         titolo = o["titolo"]
         if not o["annuncio_id"]:      # un SET: il titolo lo sintetizziamo
             titolo = _titolo_ordine([dict(x) for x in con.execute(
@@ -64681,8 +64689,10 @@ def _impegni_aperti(con, tg_id: int) -> list:
     #    'locked' proprio durante le ferie. Dura al massimo mezz'ora
     #    (la soglia di _riservati: vita della invoice + reaper).
     n = con.execute(
-        "SELECT COUNT(*) AS n FROM ordini WHERE venditore_id=? AND "
-        "stato='creato' AND (creato>=? OR COALESCE(fattura_scade,0)>=?)",
+        "SELECT COUNT(*) AS n FROM ordini o LEFT JOIN annunci a ON "
+        "a.id = o.annuncio_id WHERE o.venditore_id=? AND "
+        "o.stato='creato' AND (o.creato>=? OR COALESCE(o.fattura_scade,0)>=?) "
+        f"AND {_SQL_NON_PRENOTAZIONE}",
         (tg_id, adesso - 1800, adesso - 900)).fetchone()["n"]
     if n:
         voci.append(f"{n} pagament{'o' if n == 1 else 'i'} in corso: "
@@ -72385,7 +72395,12 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # l'annuncio resta in vetrina, ma i sats non si muovono. (16 dic
     # 2026) Tranne a mano lungo il viaggio: per questo l'annuncio e la
     # strada chiesta.
-    guardia_ferie(con, a["venditore_id"], a, d.get("consegna", ""))
+    # (18 dic 2026, revisione) la via «🚗 ₿rum ₿rum · oggi» e' una
+    # SPEDIZIONE anche se il corpo dice «ritiro»: in ferie col viaggio si
+    # compra solo a mano, mai con un driver in citta'
+    guardia_ferie(con, a["venditore_id"], a,
+                  "spedizione" if str(d.get("spedizione_via") or "")
+                  .strip().lower() == "brum" else d.get("consegna", ""))
     if _asta(a):
         # Vale anche per la deserta (base>0, scadenza 0): finche' il
         # venditore non la converte a prezzo fisso, l'acquisto diretto
@@ -91645,7 +91660,7 @@ def _candidati_richiesta(con, rich: dict) -> list:
         (adesso - 86400, RICHIESTE_TETTO_GIORNO)).fetchall()}
     righe = con.execute(
         "SELECT a.venditore_id, a.titolo, a.descrizione, a.categoria, "
-        "u.ferie_fino, u.ferie_dal FROM annunci a JOIN utenti u ON u.tg_id=a.venditore_id "
+        "a.consegna, u.ferie_fino, u.ferie_dal FROM annunci a JOIN utenti u ON u.tg_id=a.venditore_id "
         "WHERE a.stato='attivo' AND a.venditore_id!=? "
         "ORDER BY a.id DESC LIMIT 5000", (rich["tg_id"],)).fetchall()
     punti: dict = {}
@@ -125202,7 +125217,7 @@ def _scarica_avvisi_mercatino(con, adesso: int) -> list:
         if adesso - int(g["ultimo"] or 0) < finestre.get(motivo, finestre["tutti"]):
             continue
         righe = con.execute(
-            "SELECT c.annuncio_id, c.titolo, a.stato, a.titolo AS titolo_vivo, u.ferie_fino, u.ferie_dal, "
+            "SELECT c.annuncio_id, c.titolo, a.stato, a.titolo AS titolo_vivo, a.consegna, u.ferie_fino, u.ferie_dal, "
             "a.titolo, a.descrizione, a.adulti_venditore, a.adulti_moderatore "
             "FROM mercatino_avvisi_coda c LEFT JOIN annunci a ON a.id=c.annuncio_id "
             "LEFT JOIN utenti u ON u.tg_id=a.venditore_id "

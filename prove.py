@@ -23205,6 +23205,8 @@ def prove_ferie():
     CREATE TABLE offerte(id INTEGER PRIMARY KEY, annuncio_id INT,
       venditore_id INT, stato TEXT, scadenza INT);
     """)
+    con.execute("ALTER TABLE ordini ADD COLUMN turno_il INT DEFAULT 0")
+    con.execute("ALTER TABLE annunci ADD COLUMN bnb_notti_min INT DEFAULT 0")
     import time as _t
     ora = int(_t.time())
     # un venditore pulito: niente lo trattiene
@@ -23212,7 +23214,29 @@ def prove_ferie():
           amb2["_impegni_aperti"](con, 7))
     # 1) un ordine pagato e mai spedito
     con.execute("INSERT INTO annunci VALUES(1,7,'Bici',"
-                "'attivo',0,0,0,0)")
+                "'attivo',0,0,0,0,0)")
+    # (18 dic 2026, revisione «le ferie fermano solo la merce») le
+    # PRENOTAZIONI pagate non trattengono: il posto a una cena ha il suo
+    # giorno (`turno_il`) e le notti di una casa le loro date, e le
+    # ferie non le fermano piu'
+    con.execute("INSERT INTO annunci(id,venditore_id,titolo,stato,bnb_notti_min) "
+                "VALUES(2,7,'Cena vegana','attivo',0),(3,7,'Camera doppia','attivo',2)")
+    con.execute("INSERT INTO ordini(id,annuncio_id,venditore_id,stato,consegna_scelta,creato,turno_il) VALUES(30,2,7,'locked',"
+                "'servizio',?,?)", (ora, ora + 86400))
+    con.execute("INSERT INTO ordini(id,annuncio_id,venditore_id,stato,consegna_scelta,creato) VALUES(31,3,7,'locked',"
+                "'servizio',?)", (ora,))
+    con.execute("INSERT INTO ordini(id,annuncio_id,venditore_id,stato,consegna_scelta,creato,turno_il) VALUES(32,2,7,'creato',"
+                "'',?,?)", (ora - 60, ora + 86400))
+    con.execute("INSERT INTO ordini(id,annuncio_id,venditore_id,stato,consegna_scelta,creato) VALUES(33,3,7,'creato',"
+                "'',?)", (ora - 60,))
+    prova("le prenotazioni pagate o in pagamento non trattengono le ferie",
+          [], amb2["_impegni_aperti"](con, 7))
+    # ...ma la stessa cena SENZA posto prenotato (un servizio qualunque) si'
+    con.execute("UPDATE ordini SET turno_il=0 WHERE id=30")
+    v = amb2["_impegni_aperti"](con, 7)
+    prova("...il servizio senza data trattiene ancora", True,
+          len(v) == 1 and "#30" in v[0])
+    con.execute("DELETE FROM ordini")
     con.execute("INSERT INTO ordini(id,annuncio_id,venditore_id,stato,consegna_scelta,creato) VALUES(10,1,7,'locked',"
                 "'spedizione',?)", (ora,))
     v = amb2["_impegni_aperti"](con, 7)
@@ -23280,6 +23304,18 @@ def prove_ferie():
           amb2["_impegni_aperti"](con, 999))
     con.close()
 
+    # (18 dic 2026, revisione) chi legge `ferie_ferma` deve avere la
+    # colonna `consegna` nella riga: senza, il servizio in ferie restava
+    # «fermo» negli avvisi dei preferiti, nella foto del barattolo, nelle
+    # richieste e negli avvisi del mercatino
+    i_sql = _SORGENTE.index("_SQL_RIGHE_AVVISI_BARATTOLO = (")
+    prova("ferie_ferma: la consegna c'e' in tutte le righe che la leggono",
+          [True] * 4,
+          ["a.consegna" in _SORGENTE[i_sql:_SORGENTE.index(")\n", i_sql)],
+           "a.consegna" in corpo("_foto_barattolo_ora"),
+           "a.consegna" in corpo("_candidati_richiesta"),
+           "a.consegna" in corpo("_scarica_avvisi_mercatino")])
+
     # 35-37: la superficie pubblica e il gemello client
     prova("il campo esce dalla vetrina (JOIN gia' presente)", True,
           "u.ferie_fino AS venditore_ferie" in _SORGENTE)
@@ -23288,6 +23324,15 @@ def prove_ferie():
           "ferie:a.venditore_ferie||0" in mini)
     prova("il client ha il suo giudice in lettura", True,
           "function inFerie(l){" in mini)
+    # (18 dic 2026, revisione) servizio e digitale si comprano in ferie,
+    # e la scheda avvisa che la risposta puo' tardare (non per le case e
+    # i posti con la data, che hanno gia' il loro giorno)
+    i_rt = mini.index("function ferieRispondeTardi(")
+    rt = mini[i_rt:mini.index("\n}", i_rt)]
+    prova("la scheda dice «potrebbe risponderti più tardi», non alle case né ai posti",
+          [True, True, True, True],
+          ["ferieFerma(l)" in rt, "bnbNottiMin" in rt, "turniVivi(l)" in rt,
+           "ferieRispondeTardi(l, mio, esa) ?" in mini])
 
     # 38-40: IL GRIGIO DEL CARTELLINO E' FISSO, mai var(--muted): la
     # carta chiara non cambia di notte e il token sparirebbe sopra.
@@ -23423,7 +23468,9 @@ def prove_ferie_programmate():
           a_mano("riapre il ${ferieData(l.ferie)}",
                  'f"fino al "\n f"{data_ferie(x)}" e il {data_ferie(y)}'))
     # (13 dic 2026: la settima e' il calendario del B&B, chi affitta in ferie)
-    prova("...e le frasi vecchie passano dall'articolo giusto", [7, 2, 2, 1],
+    # (18 dic 2026: il terzo «fino al» e' «Chi vende è in ferie fino al…:
+    # potrebbe risponderti più tardi», su servizi e digitale)
+    prova("...e le frasi vecchie passano dall'articolo giusto", [7, 3, 2, 1],
           [_mini_ap.count("riapre ${conArticolo('il', ferieData("),
            _mini_ap.count("fino ${conArticolo('al', ferieData(l.ferie))}"),
            _SORGENTE.count("si chiude \"\n                    f\"{con_articolo('il', "
@@ -64845,7 +64892,7 @@ LEVE_NEL_LIBRO = {
     # ₿anchetto e ₿enessere (18 dic 2026, cantiere sezioni-mangiare-olistica)
     "SEZIONE_MANGIARE": "₿anchetto, la sezione del mangiare",
     "SEZIONE_OLISTICA": "₿enessere, la sezione olistica",
-    "TURNI_PRENOTA_ATTIVO": "Prenoti e paghi il posto",
+    "TURNI_PRENOTA_ATTIVO": "₿anchetto e ₿enessere, prenoti e paghi il posto",
     # il prestito dei libri (13 dic 2026, cantiere prestolo)
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
     # le prenotazioni per un ordine grosso (13 dic 2026, ordini-gruppo)
@@ -132552,7 +132599,8 @@ def prove_avvisi_mercatino():
                "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, titolo TEXT, categoria TEXT, "
                "prezzo_sats INTEGER DEFAULT 0, prezzo_eur REAL DEFAULT 0, valuta TEXT DEFAULT 'sats', "
                "stato TEXT DEFAULT 'attivo', descrizione TEXT DEFAULT '', "
-               "adulti_venditore INTEGER DEFAULT 0, adulti_moderatore INTEGER DEFAULT -1);")
+               "adulti_venditore INTEGER DEFAULT 0, adulti_moderatore INTEGER DEFAULT -1, "
+               "consegna TEXT DEFAULT 'spedizione');")
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     con.executescript(schema)
@@ -205846,6 +205894,8 @@ console.log(JSON.stringify(c));
     con.execute("INSERT INTO annunci VALUES(1,7,'Lezione di inglese','venduto',0,0,0,0)")
     # un annuncio D'ASTA gia' chiusa (la base c'e', la scadenza e' passata)
     con.execute("INSERT INTO annunci VALUES(2,7,'Quadro a olio','venduto',1000,?,0,0)", (ora,))
+    con.execute("ALTER TABLE ordini ADD COLUMN turno_il INT DEFAULT 0")
+    con.execute("ALTER TABLE annunci ADD COLUMN bnb_notti_min INT DEFAULT 0")
     for oid, strada in ((10, "servizio"), (11, "digitale"), (12, "spedizione"), (13, "ritiro")):
         con.execute("INSERT INTO ordini(id,annuncio_id,venditore_id,stato,consegna_scelta,creato) VALUES(?,1,7,'locked',?,?)", (oid, strada, ora))
     # 14: l'asta vinta, la strada non ancora scelta; 15: asta, strada scelta;
@@ -225903,7 +225953,8 @@ def prove_richieste():
     con.executescript(
         "CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0);"
         "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INT, titolo TEXT,"
-        " descrizione TEXT, categoria TEXT, stato TEXT);"
+        " descrizione TEXT, categoria TEXT, stato TEXT,"
+        " consegna TEXT DEFAULT 'spedizione');"
         "CREATE TABLE richieste_muti(tg_id INTEGER PRIMARY KEY, creato INT);"
         "CREATE TABLE richieste_avvisati(richiesta_id INT, tg_id INT, creato INT,"
         " PRIMARY KEY(richiesta_id, tg_id));")
@@ -239987,7 +240038,10 @@ def prove_giroconto_interno():
     prova("ferie e chiusura dell'account vedono il deposito lungo in corso",
           2, _SORGENTE.count("stato='creato' AND (creato>=? OR "
                              "COALESCE(fattura_scade,0)>=?)")
-          + _SORGENTE.count("\"(creato>=? OR COALESCE(fattura_scade,0)>=?) \""))
+          + _SORGENTE.count("\"(creato>=? OR COALESCE(fattura_scade,0)>=?) \"")
+          # (18 dic 2026) le ferie col LEFT JOIN sugli annunci: alias o.
+          + _SORGENTE.count("o.stato='creato' AND (o.creato>=? OR "
+                            "COALESCE(o.fattura_scade,0)>=?)"))
 
     cmp = pezzo("compra")
     # (9 dic 2026, cantiere carrello-commissione) ...o per un carrello a
@@ -255879,13 +255933,14 @@ def prove_avvisi_barattolo():
           CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0);
           CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT, venditore_id INTEGER,
             stato TEXT, valuta TEXT, prezzo_sats INTEGER, prezzo_eur REAL,
-            quantita INTEGER, quantita_max INTEGER, asta_base_sats INTEGER DEFAULT 0);
+            quantita INTEGER, quantita_max INTEGER, asta_base_sats INTEGER DEFAULT 0,
+            consegna TEXT DEFAULT 'spedizione');
           CREATE TABLE preferiti(tg_id INTEGER, annuncio_id INTEGER, creato INTEGER,
             avvisi TEXT DEFAULT NULL, avvisi_foto TEXT DEFAULT '', avvisato INTEGER DEFAULT 0,
             PRIMARY KEY(tg_id, annuncio_id));
           INSERT INTO utenti(tg_id,ferie_fino) VALUES(222, 0);
-          INSERT INTO annunci VALUES(1,'Bici',222,'attivo','sats',100000,0,3,3,0);
-          INSERT INTO annunci VALUES(2,'Lampada',222,'attivo','sats',50000,0,1,1,0);
+          INSERT INTO annunci VALUES(1,'Bici',222,'attivo','sats',100000,0,3,3,0,'spedizione');
+          INSERT INTO annunci VALUES(2,'Lampada',222,'attivo','sats',50000,0,1,1,0,'spedizione');
         """)
         return con
     giro = amb["raccogli_avvisi_barattolo"]

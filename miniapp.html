@@ -20155,14 +20155,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '0691d1d8bf';
+const LINGUA_VER = 'f1353beae3';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b4de0fbbf8';
+const LINGUA_VER_ES = '7f1095373e';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -42808,6 +42808,15 @@ function inFerie(l){
 function ferieFerma(l){
   return inFerie(l) && !['servizio', 'digitale'].includes(l && l.consegna);
 }
+/* (18 dic 2026, revisione) un servizio o un digitale si compra anche in
+   ferie, ma chi vende e' via: chi compra lo sa prima, con la data. Non
+   sulle case del B&B ne' sui posti con data di ₿anchetto/₿enessere, che
+   hanno gia' il loro giorno. PURA. */
+function ferieRispondeTardi(l, mio, esa){
+  if (mio || esa || !inFerie(l) || ferieFerma(l)) return false;
+  if (l.bnbNottiMin > 0) return false;
+  return !(typeof turniVivi === 'function' && turniVivi(l));
+}
 /* L'AVVISO DELLE FERIE PROGRAMMATE (7 dic 2026, testo approvato da
    Andrea): nella scheda e in cima al negozio, a negozio ancora aperto,
    perche' chi passa faccia l'ordine prima della chiusura. `dal` e' la
@@ -51198,6 +51207,7 @@ function openDetail(id){
           ${!asta && fissoInSats(l) ? '<div class="fisso-sats-riga">🔒 <b>Prezzo fisso in sats</b>: in euro cambia col cambio del giorno.</div>' : ''}
           ${esa?`<div class="esaurito-riga"><b>Esaurito</b> — al momento non c'è nessun pezzo disponibile</div>`:''}
           ${ferie?`<div class="ferie-riga">🌴 <b>Il negozio è in ferie</b> — torna ${conArticolo('il', ferieData(l.ferie))}</div>`:''}
+          ${ferieRispondeTardi(l, mio, esa) ? `<div class="ferie-riga">🌴 <b>Chi vende è in ferie fino ${conArticolo('al', ferieData(l.ferie))}:</b> potrebbe risponderti più tardi.</div>` : ''}
           ${!mio && !esa && !ferie ? ferieAvvisoHTML(l.ferieAvviso, l.ferie) : ''}
           ${!ferie && asta?`<div class="asta-riga">🔨 <b>${l.astaTop>0?'puntata in testa':"base d'asta"}</b>${l.astaPuntate>0?` · ${l.astaPuntate} offerent${l.astaPuntate===1?'e':'i'}`:''} · ${astaViva(l)?`si chiude tra <b class="asta-count mono" data-fine="${l.astaFine}">${astaResta(l.astaFine)}</b>`:'asta chiusa'}</div>`:''}
           <!-- il countdown della lampo TACE su un esaurito: le colonne

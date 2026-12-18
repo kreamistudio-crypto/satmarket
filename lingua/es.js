@@ -17456,5 +17456,7 @@
   "💰 Paghi ora la caparra a persona: il locale la scala dal conto.": "💰 Pagas ahora la señal por persona: el local la descuenta de la cuenta.",
   "Caparra a persona": "Señal por persona",
   "coperti": "cubiertos",
+  "Chi vende è in ferie fino {}:": "Quien vende está de vacaciones hasta {}:",
+  "potrebbe risponderti più tardi.": "podría responderte más tarde.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

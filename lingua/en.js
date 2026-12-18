@@ -17464,5 +17464,7 @@
   "💰 Paghi ora la caparra a persona: il locale la scala dal conto.": "💰 You pay the deposit per person now: the place takes it off the bill.",
   "Caparra a persona": "Deposit per person",
   "coperti": "seats",
+  "Chi vende è in ferie fino {}:": "Whoever sells is on holiday until {}:",
+  "potrebbe risponderti più tardi.": "they might reply later.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
