@@ -676,13 +676,15 @@ def scena_rimborso(oid):
     m = re.search(r'"UPDATE annunci SET quantita=quantita\+\?, "\s*'
                   r'"quantita_max=MAX\(quantita_max,quantita\+\?\), "\s*'
                   r'"stato=CASE WHEN stato=\'gruppo\' THEN "\s*'
-                  r'"\'gruppo\' ELSE \'attivo\' END WHERE id=\?"', src)
+                  r'"\'gruppo\' ELSE \? END WHERE id=\?"', src)
     prova("il rimborso della disputa conosce lo stato 'gruppo'", True,
           bool(m))
+    # (18 dic 2026) lo stato fuori dal gruppo e' un parametro: 'attivo', o
+    # 'nascosto' se chi vende e' bannato. Nessuno dei due tocca il gruppo
     sql = ("UPDATE annunci SET quantita=quantita+?, quantita_max=MAX("
            "quantita_max,quantita+?), stato=CASE WHEN stato='gruppo' THEN "
-           "'gruppo' ELSE 'attivo' END WHERE id=?")
-    db_esegui(sql, 1, 1, aid)
+           "'gruppo' ELSE ? END WHERE id=?")
+    db_esegui(sql, 1, 1, "attivo", aid)
     prova("...e l'annuncio privato resta privato", "gruppo",
           db_uno("SELECT stato FROM annunci WHERE id=?", aid)[0])
 
