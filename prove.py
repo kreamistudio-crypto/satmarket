@@ -246093,6 +246093,10 @@ console.log(JSON.stringify([
               [True, True, True, True, True, True, True, True, True, "", True,
                [100, 200, 200, True], True, True, True, "", True, True, ""], out)
     rs = pezzo_js(mini, "function renderSalvadanaio(){", "\n}\n")
+    # (18 dic 2026, Andrea) il numero scorre restando del suo colore
+    prova("...il numero che scorre resta del suo colore, sia se sale sia se scende",
+          [0, 0], [mini.count(".sd-scorre.su{"), pezzo_js(mini, "function sdScorriNumeri(radice){",
+                                                         "\n}\n").count("classList")])
     prova("...il disegno fa scorrere i numeri (due uscite) e mette i Movimenti sotto le tasche",
           [2, True], [rs.count("sdScorriNumeri(box)"), "+ sdMovimentiHTML(s)" in rs])
     prova("...la riga piccola «🔒 Bloccati…: N sats» non c'e' piu', le tasche usano il riquadro",
