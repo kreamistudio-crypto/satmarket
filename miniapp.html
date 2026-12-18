@@ -12222,8 +12222,15 @@
     font:inherit;font-size:14px;font-weight:700;background:var(--card);color:inherit;padding:0}
   .bnb-g.vuoto{background:transparent}
   .bnb-g.fuori{opacity:.3}
-  .bnb-g.presa{background:transparent;color:var(--muted);text-decoration:line-through}
-  .bnb-g.chiusa{background:transparent;color:var(--muted);outline:1.5px dashed var(--line, #ccc)}
+  /* (18 dic 2026, Andrea: «si fa un po' fatica a distinguere i giorni
+     liberi da quelli chiusi o prenotati… un cerchio linea continua e
+     rosso») PRESA = righe diagonali e numero barrato (occupata, come sui
+     portali); CHIUSA (la vede solo chi affitta) = cerchio rosso pieno di
+     linea, numero rosso. Il cerchio e' un ::before, cosi' resta tondo
+     anche se la cella e' larga */
+  .bnb-g.presa{background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb, var(--muted) 30%, transparent) 5px 7px);color:var(--muted);text-decoration:line-through}
+  .bnb-g.chiusa{position:relative;background:transparent;color:#E5484D;font-weight:800}
+  .bnb-g.chiusa::before{content:'';position:absolute;left:50%;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border:2px solid #E5484D;border-radius:50%;box-sizing:border-box;pointer-events:none}
   .bnb-g.dentro{background:var(--sats-soft);color:var(--sats-text)}
   .bnb-g.arrivo,.bnb-g.partenza{background:linear-gradient(135deg,#FFB347,#F7931A);color:#211A10;font-weight:900;box-shadow:0 4px 12px rgba(247,147,26,.4)}
   /* COM'E' FATTA LA CASA (14 dic 2026): icone a linea di un colore solo,
@@ -12244,6 +12251,7 @@
   .casa-orari{margin-top:12px;font-size:14px;font-weight:600;color:var(--muted)}
   .bnb-legenda{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0}
   .bnb-legenda .bnb-g{width:22px;height:22px;font-size:10px}
+  .bnb-legenda .bnb-g.chiusa::before{width:20px;height:20px;margin:-10px 0 0 -10px;border-width:1.5px}
   .bnb-riep{background:var(--card);border-radius:14px;padding:10px 12px;margin-top:6px}
   .bnb-riep .sub{font-size:13px;color:var(--muted);font-weight:600;margin-top:2px}
   .bnb-tot{margin-top:6px;font-weight:700}
