@@ -40593,7 +40593,11 @@ mai il kind 0 di nessuno: regola ferrea 2).
   `blocchi`, `proposto_da/_il`, `confermato_da/_il`). Il giudice e'
   `segnalati_di` (solo `attivo`, a leva accesa). La prova e'
   `blocchi_ricevuti_p2p`: quante persone DIVERSE l'hanno bloccato in
-  `p2p_bloccati` (blocco personale P2P), almeno `SEGNALATI_BLOCCHI_MIN` = 1.
+  `p2p_bloccati` (blocco personale P2P), almeno `SEGNALATI_BLOCCHI_MIN`:
+  era 1, dal 18 dic 2026 e' 0 (scelta di Andrea, «Niente blocco, conferma
+  di Alan»: chi non ha mai fatto P2P non puo' essere bloccato). I blocchi
+  restano un indizio mostrato; la guardia e' il motivo e il secondo
+  moderatore.
   Rotte SOLO admin: GET `/api/admin/segnalati` (elenco + mappa dei
   blocchi, chiavi testo) e POST `/api/admin/segnalati/{tg_id}` con
   `azione` proponi (motivo 10-300, mai sullo staff) | conferma (un
@@ -40613,6 +40617,21 @@ mai il kind 0 di nessuno: regola ferrea 2).
   utente» (`rigaSegnaUtenteAdmin`, coi blocchi accanto) e la lista
   «⚠️ Segnalati» (`renderSegnalatiAdmin`). Leva `SEGNALATI_ATTIVO`
   (accesa di serie).
+- LA SCHEDA DI UNA PERSONA DALLA CLASSIFICA STREAK (18 dic 2026,
+  cantiere streak-moderatori): a un moderatore (`e_admin`) `GET
+  /api/serie/classifica` aggiunge l'`id` (testo) a ogni riga
+  (`serie_classifica(..., moderatore=True)`); a tutti gli altri resta
+  nome, foto, giorni. Il tocco sulla riga (`apriSchedaUtenteAdmin`, solo
+  con `isAdmin` e un id di sole cifre) chiede `GET
+  /api/admin/utenti/{tg_id}/scheda` (solo admin, sola lettura,
+  `scheda_utente_admin`: iscrizione, giorni di fila e record, affari
+  conclusi e annunci attivi, scambi P2P completati/mancati da
+  `p2p_esiti`, blocchi P2P, npub verificata, staff, segno) e la disegna
+  AL POSTO della lista nello stesso foglio, con «‹ Classifica» che
+  ridisegna l'ultima lista senza richiederla. Sotto, i gesti di sempre:
+  il segno (POST `/api/admin/segnalati/{id}`) e il messaggio dal bot
+  (POST `/api/admin/utenti/{id}/messaggio`), con chiediConferma. Per
+  questo `#serieClassificaSheet` sta PRIMA di `#confermaSheet` nel DOM.
 - «CERCO», LE RICHIESTE DI CHI CERCA (25 nov 2026, cantiere richieste):
   chi non trova una cosa la scrive (`testo` 4-140, categoria, budget
   facoltativo in UNA valuta: `budget_sats` oppure `budget_eur`, col

@@ -20005,14 +20005,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7210e78b9d';
+const LINGUA_VER = 'c465db2eff';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f43c875535';
+const LINGUA_VER_ES = '43c6c3d03f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -24591,6 +24591,22 @@ document.getElementById('cartello')?.remove();</script>
     <button class="btn ghost" onclick="navIndietro()">Indietro</button>
   </div>
 
+  <!-- ============ SHEET CLASSIFICA DELLA SERIE 🔥 (17 nov 2026) ======
+       Dal 18 dic 2026 (streak-moderatori) dentro si apre anche la
+       scheda di una persona per i moderatori, coi gesti che chiedono
+       conferma (chiediConferma): per questo sta PRIMA di #confermaSheet
+       nel DOM, come #annullaVenditaSheet (visto dal vivo: dopo, la
+       domanda restava nascosta sotto la scheda). -->
+  <div class="sheet" id="serieClassificaSheet">
+    <div class="grab"></div>
+    <h3><span id="serieClassificaFiamma"></span>Classifica Streak</h3>
+    <div style="font-size:13px;color:var(--muted);font-weight:600">
+      Chi apre Barattolo ogni giorno, senza saltarne uno. Non dà punti né premi.
+    </div>
+    <div id="serieClassificaCorpo" class="serie-cl-lista"></div>
+    <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
+  </div>
+
   <!-- ============ SHEET CONFERMA (ago 2026) ============
        LA DOMANDA, una volta sola. Nasce col ritiro dell'offerta e
        serve subito anche accetta e rifiuta: tre fogli quasi identici
@@ -25906,17 +25922,6 @@ document.getElementById('cartello')?.remove();</script>
       Si guadagnano usando Barattolo: affari conclusi, feedback, identità verificate.
     </div>
     <div id="distintiviSheetLista" style="max-height:60vh;overflow-y:auto"></div>
-    <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
-  </div>
-
-  <!-- ============ SHEET CLASSIFICA DELLA SERIE 🔥 (17 nov 2026) ====== -->
-  <div class="sheet" id="serieClassificaSheet">
-    <div class="grab"></div>
-    <h3><span id="serieClassificaFiamma"></span>Classifica Streak</h3>
-    <div style="font-size:13px;color:var(--muted);font-weight:600">
-      Chi apre Barattolo ogni giorno, senza saltarne uno. Non dà punti né premi.
-    </div>
-    <div id="serieClassificaCorpo" class="serie-cl-lista"></div>
     <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
   </div>
 
@@ -31273,7 +31278,15 @@ function serieClassificaRigaHTML(v, pari){
   if (g < 1 || pos < 1) return '';
   const quanti = Math.max(1, Math.floor(Number(pari)) || 1);
   const medaglia = (pos <= 3 && quanti <= 3) ? ['🥇','🥈','🥉'][pos - 1] : '';
-  return `<div class="serie-cl-riga${v.io ? ' io' : ''}">
+  /* IL TOCCO DEI MODERATORI (18 dic 2026, Andrea: «a noi moderatori devi
+     dare la possibilità di cliccare sopra gli utenti nella classifica
+     streak e vederne informazioni»): l'`id` lo manda il server SOLO a
+     chi e' moderatore; qui si guarda anche `isAdmin`, e l'id passa
+     nell'onclick solo se e' fatto di cifre (il patto anti-XSS). */
+  const id = String(v.id == null ? '' : v.id);
+  const tocca = (typeof isAdmin !== 'undefined' && isAdmin && /^-?\d{1,20}$/.test(id))
+    ? ` role="button" tabindex="0" style="cursor:pointer" onclick="apriSchedaUtenteAdmin('${id}')"` : '';
+  return `<div class="serie-cl-riga${v.io ? ' io' : ''}"${tocca}>
       <div class="cl-pos">${medaglia}<span class="cl-n">${pos}°</span></div>
       ${voltoHTML({nome: v.nome, avatar: v.avatar, ignoto: true}, 'avatar serie-cl-volto', {tag: 'div'})}
       <div class="serie-cl-nome">${esc(v.nome || '—')}${v.io ? '<small>tu</small>' : ''}</div>
@@ -31327,7 +31340,143 @@ async function apriSerieClassifica(){
     const r = await fetch(`${API_BASE}/serie/classifica`, {headers:{'X-Tg-Init-Data':authHdr()}});
     d = r.ok ? await r.json() : null;
   } catch(e){ d = null; }
+  serieClassificaUltima = d;
   box.innerHTML = serieClassificaHTML(d);
+}
+/* LA SCHEDA DI UNA PERSONA, PER I MODERATORI (18 dic 2026, cantiere
+   streak-moderatori). Si apre toccando una riga della Classifica Streak
+   e prende il posto della lista nello stesso foglio (un foglio sopra un
+   foglio non c'e' in questa pagina); «‹ Classifica» torna indietro
+   senza richiedere niente. I numeri li conta il server
+   (`GET /api/admin/utenti/{id}/scheda`); i due gesti sotto sono quelli
+   del pannello: scrivergli dal bot e il segno ⚠️, con le stesse rotte e
+   lo stesso registro. L'id viaggia sempre come TESTO: quello di un
+   nativo Nostr ha 19 cifre, e un numero JS lo arrotonderebbe. */
+let serieClassificaUltima = null, admScheda = null;
+async function apriSchedaUtenteAdmin(id){
+  if (typeof isAdmin === 'undefined' || !isAdmin || !/^-?\d{1,20}$/.test(String(id))) return;
+  haptic();
+  const box = el('serieClassificaCorpo');
+  if (!box) return;
+  box.innerHTML = '<div class="hint">Apro la scheda…</div>';
+  let d = null;
+  try {
+    const r = await fetch(`${API_BASE}/admin/utenti/${id}/scheda`, {headers:{'X-Tg-Init-Data':authHdr()}});
+    d = r.ok ? await r.json() : null;
+  } catch(e){ d = null; }
+  admScheda = d;
+  box.innerHTML = schedaUtenteAdminHTML(d);
+}
+function tornaClassificaStreak(){
+  haptic();
+  admScheda = null;
+  const box = el('serieClassificaCorpo');
+  if (box) box.innerHTML = serieClassificaHTML(serieClassificaUltima);
+}
+/* PURA: la scheda disegnata. Nomi, username e motivi passano da esc();
+   negli onclick c'e' solo l'id fatto di cifre. */
+function schedaUtenteAdminHTML(d){
+  const torna = '<button type="button" class="btn ghost" style="margin:0 0 10px;width:auto;padding:6px 12px" onclick="tornaClassificaStreak()">‹ Classifica</button>';
+  if (!d || !/^-?\d{1,20}$/.test(String(d.id || '')))
+    return torna + '<div class="hint">La scheda adesso non risponde: riprova fra poco.</div>';
+  const id = String(d.id);
+  const n = x => Math.max(0, Math.floor(Number(x)) || 0);
+  const data = t => n(t) ? new Date(n(t) * 1000).toLocaleDateString('it-IT', {day:'numeric', month:'short', year:'numeric'}) : '';
+  const riga = (icona, testo) => `<div class="sub" style="margin-top:6px">${icona} ${testo}</div>`;
+  const blocchi = n(d.blocchi_p2p);
+  let righe = ''
+    + (data(d.registrato) ? riga('📅', `Iscritto il ${data(d.registrato)}`) : '')
+    + riga(SERIE_FIAMMA, `${n(d.serie_giorni)} giorni di fila · record ${n(d.serie_record)}`)
+    + riga('🛒', `${n(d.affari_conclusi)} affari conclusi nel mercatino · ${n(d.annunci_attivi)} annunci attivi`)
+    + riga('⚡', `${n(d.p2p_completati)} scambi P2P conclusi · ${n(d.p2p_mancati)} mancati`)
+    + riga('🚫', blocchi ? `Bloccato da <b>${blocchi}</b> ${blocchi === 1 ? 'persona' : 'persone'} nel P2P` : 'Nessuno l\'ha bloccato nel P2P')
+    + riga(d.su_nostr ? '🟣' : '✈️', d.su_nostr ? 'Chiave Nostr verificata' : 'Solo Telegram, niente chiave Nostr')
+    + (d.negozio ? riga('🏪', `Negozio ${esc(d.negozio)}`) : '');
+  const testa = `<div style="font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis">${esc(d.nome || '—')}${
+    d.username ? ` <span style="color:var(--muted);font-weight:700">@${esc(d.username)}</span>` : ''}</div>
+    <div class="mono" style="color:var(--muted);font-size:12px;margin-top:2px">#${esc(id)}</div>`;
+  /* il segno: quel che c'e', o il modo di darlo */
+  let segno = '';
+  const s = d.segno;
+  if (!d.segnalati_attivo) segno = '';
+  else if (d.staff) segno = '<div class="sub">🛡️ È dello staff: lo staff non si segna.</div>';
+  else if (s) segno = `<div class="sub">${s.stato === 'attivo'
+        ? `⚠️ <b>Segnalato</b>, confermato da ${esc(s.confermato_nome || '—')}`
+        : `⏳ Segno proposto da ${esc(s.proposto_nome || '—')}: <b>aspetta la conferma</b> di un altro moderatore`}</div>
+      <div class="sub" style="margin-top:2px">«${esc(s.motivo || '')}»</div>
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+        ${s.posso_confermare ? `<button type="button" class="btn orange" style="margin:0" onclick="segnoSchedaAdmin('${id}','conferma')">✅ Conferma il segno</button>` : ''}
+        <button type="button" class="btn ghost" style="margin:0" onclick="segnoSchedaAdmin('${id}','togli')">↩️ Togli il segno</button>
+      </div>`;
+  else if (blocchi < (Number(d.blocchi_min) || 0))
+    segno = '<div class="sub">Senza un blocco nel P2P non si può segnare.</div>';
+  else segno = `<div class="field" style="margin:0">
+        <textarea id="admSchedaMotivo" maxlength="300" placeholder="Perché lo segni? Resta nel registro, non si pubblica"></textarea>
+      </div>
+      <button type="button" class="btn ghost" style="margin:8px 0 0;width:100%" onclick="segnoSchedaAdmin('${id}','proponi')">⚠️ Segnala (reputazione 1 su Nostr)</button>`;
+  const scrivi = `<div class="field" style="margin:0">
+        <textarea id="admSchedaMsg" maxlength="1500" placeholder="Il messaggio: arriva dal bot, firmato «moderatori di Barattolo»"></textarea>
+      </div>
+      <button type="button" class="btn ghost" style="margin:8px 0 0;width:100%" onclick="scriviSchedaAdmin('${id}')">📨 Invia dal bot</button>`;
+  return torna + `<div style="background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px">${testa}${righe}</div>`
+    + (segno ? `<div class="section-label" style="margin-top:14px">⚠️ Il segno dei moderatori</div>${segno}` : '')
+    + `<div class="section-label" style="margin-top:14px">📨 Scrivigli</div>${scrivi}`;
+}
+function segnoSchedaAdmin(id, azione){
+  const d = admScheda;
+  if (!d || String(d.id) !== String(id)) return;
+  const chi = d.nome || '#' + id;
+  const motivo = (el('admSchedaMotivo')?.value || '').trim();
+  if (azione === 'proponi' && motivo.length < 10) { toast('Scrivi il motivo (almeno 10 caratteri)'); return; }
+  const testi = {
+    proponi: {titolo: `Segnali ${chi}?`, etichetta: '⚠️ Proponi il segno',
+      corpo: 'Serve la conferma di un altro moderatore. Da lì sul suo profilo '
+           + 'compare «⚠️ Segnalato dai moderatori» e, se ha una chiave Nostr, '
+           + 'Barattolo pubblica su Nostr la sua reputazione a 1. Su Nostr resta: '
+           + 'togliendo il segno si può solo ripubblicare il voto giusto.'},
+    conferma: {titolo: `Confermi il segno a ${chi}?`, etichetta: '✅ Conferma',
+      corpo: 'Da adesso il bollino si vede e la reputazione su Nostr diventa 1.'},
+    togli: {titolo: `Togli il segno a ${chi}?`, etichetta: '↩️ Togli il segno',
+      corpo: d.segno && d.segno.stato === 'attivo'
+        ? 'Il bollino sparisce e Barattolo ripubblica su Nostr la sua reputazione vera.'
+        : 'La proposta si cancella.'}}[azione];
+  if (!testi) return;
+  chiediConferma({titolo: testi.titolo, corpo: testi.corpo, etichetta: testi.etichetta, poi: async () => {
+    try {
+      const r = await fetch(`${API_BASE}/admin/segnalati/${id}`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+        body: JSON.stringify({azione, motivo: azione === 'proponi' ? motivo : ''})});
+      const j = await r.json().catch(()=>({}));
+      if (!r.ok) { toast(j.detail || 'Non è riuscito', 6000); return; }
+      toast(azione === 'proponi' ? '⚠️ Proposto: ora serve un altro moderatore'
+          : azione === 'conferma' ? '⚠️ Segno confermato' : '↩️ Segno tolto');
+      apriSchedaUtenteAdmin(id);
+    } catch(e) { toast('Rete assente: riprova'); }
+  }});
+}
+function scriviSchedaAdmin(id){
+  const d = admScheda;
+  if (!d || String(d.id) !== String(id)) return;
+  const testo = (el('admSchedaMsg')?.value || '').trim();
+  if (!testo) { toast('Scrivi il messaggio'); return; }
+  chiediConferma({
+    titolo: `Invii questo messaggio a ${d.nome || '#' + id}?`,
+    corpo: 'Parte UNA volta, dal bot. È a senso unico: se risponde '
+         + 'al bot, la risposta non arriva a noi.',
+    etichetta: '📨 Invia',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/admin/utenti/${id}/messaggio`, {
+          method:'POST',
+          headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+          body: JSON.stringify({testo})});
+        const j = await r.json().catch(()=>({}));
+        if (!r.ok) { toast(j.detail || 'Non è partito'); return; }
+        toast('📨 Inviato');
+        if (el('admSchedaMsg')) el('admSchedaMsg').value = '';
+      } catch(e) { toast('Rete assente: riprova'); }
+    }});
 }
 /* Il nome di una tappa, o '' se il numero non e' una tappa. Le tappe le
    manda il server: qui ci sono solo le parole di quelle che conosciamo,

@@ -52131,8 +52131,10 @@ def prove_fogli_di_casa():
           "in ferie; dal 17 dic «Nascondere questo annuncio?» dell'occhio "
           "barrato; e di ₿rum ₿rum in città «Togli la zona?» di chi porta "
           "e «Lo consegni tu?» di chi vende; dalla revisione «Stai "
-          "arrivando?» di chi ha preso la corsa)",
-          177, solo_codice(mini).count("chiediConferma({"))
+          "arrivando?» di chi ha preso la corsa; dal 18 dic le due della "
+          "scheda dalla Classifica Streak: il segno («Segnali/Confermi/Togli "
+          "…?», una chiamata sola) e «Invii questo messaggio …?»)",
+          179, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -256252,9 +256254,12 @@ def prove_serie_classifica():
           [True, True],
           ["serie_podio(vive, nascosti, io)" in codice(pezzo("serie_classifica")),
            "u.classifica_nascosta" in pezzo("serie_classifica")])
+    # (18 dic 2026, streak-moderatori) la scheda dei moderatori legge i
+    # giorni di fila: la sua rotta e' solo loro (prove_streak_moderatori)
     prova("il profilo pubblico continua a non dire la serie: `serie_giorni` "
-          "si legge solo nel timbro, nella fusione, nella cancellazione e qui",
-          ["_serie_unisci", "serie_classifica", "timbra_serie"],
+          "si legge solo nel timbro, nella fusione, nella cancellazione, nella "
+          "scheda dei moderatori e qui",
+          ["_serie_unisci", "scheda_utente_admin", "serie_classifica", "timbra_serie"],
           sorted({nome for nome in re.findall(r"\ndef (\w+)\(", _SORGENTE)
                   if re.search(r"\b(FROM|INTO) serie_giorni\b", pezzo(nome))}))
 
@@ -265998,7 +266003,7 @@ console.log(JSON.stringify(out));
 
 CATEGORIE = {
     "p2p": """
-    foto_doppia nome_doppio blocco_p2p segnalati niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    foto_doppia nome_doppio blocco_p2p segnalati streak_moderatori niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p indirizzo_p2p nodo_pubblico dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -269552,6 +269557,202 @@ console.log(JSON.stringify({
 
 
 
+def prove_streak_moderatori():
+    """LA SCHEDA DI UNA PERSONA DALLA CLASSIFICA STREAK (18 dic 2026,
+    cantiere streak-moderatori; Andrea: «a noi moderatori devi dare la
+    possibilità di cliccare sopra gli utenti nella classifica streak e
+    vederne informazioni e poterli bannare»). L'id esce dalla classifica
+    SOLO a un moderatore; la scheda e' una rotta solo-moderatori che legge
+    e basta; il foglio la disegna al posto della lista, e i due gesti
+    sotto passano dalle rotte di sempre (messaggio e segno ⚠️). Ogni
+    giudice ha la sua controprova."""
+    print("\n[la Classifica Streak per i moderatori: l'id, la scheda, il foglio]")
+    import sqlite3, json as _json
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    # ---- 1) la classifica: l'id solo a un moderatore ----
+    amb = {"time": __import__("time"), "SERIE_CLASSIFICA_MIN": 2,
+           "SERIE_CLASSIFICA_TOP": 50}
+    for nome in ("_giorno_roma", "_giorno_prima", "serie_podio", "serie_classifica"):
+        exec(pezzo(nome), amb)
+    m = re.search(r"    CREATE TABLE IF NOT EXISTS serie_giorni\((?:.|\n)*?\n    \);\n", src)
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript(m.group(0))
+    con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
+                "username TEXT DEFAULT '', registrato INTEGER DEFAULT 0, "
+                "negozio TEXT DEFAULT '', npub_verificata INTEGER DEFAULT 0, "
+                "avatar TEXT DEFAULT '', avatar_scelta TEXT DEFAULT '', "
+                "classifica_nascosta INTEGER DEFAULT 0)")
+    nostr = -1234567890123456789          # un nativo Nostr: 19 cifre
+    for t, nome, g in ((1, "Ada", 9), (nostr, "Zeta", 5), (3, "Bea", 3)):
+        con.execute("INSERT INTO utenti(tg_id, nome, registrato) VALUES(?,?,?)",
+                    (t, nome, 1765000000))
+        con.execute("INSERT INTO serie_giorni VALUES(?,?,?,?)",
+                    (t, g, g + 2, "2026-12-18"))
+    con.commit()
+    ADESSO = __import__("calendar").timegm((2026, 12, 18, 9, 0, 0))
+    tutti = amb["serie_classifica"](con, 3, ADESSO)
+    mod = amb["serie_classifica"](con, 3, ADESSO, moderatore=True)
+    prova("a chi non e' moderatore la classifica resta nome, foto e giorni: "
+          "nessun id", [False, False, False], ["id" in v for v in tutti["voci"]])
+    prova("al moderatore ogni riga porta l'id, COME TESTO (le 19 cifre "
+          "intere)", ["1", str(nostr), "3"], [v.get("id") for v in mod["voci"]])
+    prova("...e il resto della riga non cambia", [
+        {k: v[k] for k in ("posizione", "nome", "giorni", "io")} for v in tutti["voci"]],
+        [{k: v[k] for k in ("posizione", "nome", "giorni", "io")} for v in mod["voci"]])
+    rotta = codice(pezzo("classifica_della_serie"))
+    prova("la rotta decide il moderatore con e_admin sull'identita' verificata",
+          True, 'moderatore=e_admin(user["id"])' in rotta)
+
+    # ---- 2) la scheda: chi e', cosa ha fatto, il segno ----
+    i = src.index("    CREATE TABLE IF NOT EXISTS segnalati(")
+    con.executescript(src[i:src.index(");", i) + 2])
+    con.executescript("""
+        CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, stato TEXT);
+        CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
+            compratore_id INTEGER, stato TEXT, pagata_da_annullata_il INTEGER DEFAULT 0);
+        CREATE TABLE p2p_bloccati(id INTEGER PRIMARY KEY AUTOINCREMENT,
+            chi INTEGER, bloccato INTEGER, creato INTEGER, UNIQUE(chi, bloccato));
+    """)
+    con.executemany("INSERT INTO annunci(venditore_id, stato) VALUES(?,?)",
+                    [(3, "attivo"), (3, "attivo"), (3, "venduto")])
+    con.executemany("INSERT INTO ordini(venditore_id, compratore_id, stato, "
+                    "pagata_da_annullata_il) VALUES(?,?,?,?)",
+                    [(3, 1, "released", 0), (1, 3, "refunded", 0),
+                     (3, 1, "released", 99), (3, 1, "locked", 0)])
+    con.executemany("INSERT INTO p2p_bloccati(chi, bloccato, creato) VALUES(?,?,0)",
+                    [(1, 3), (2, 3)])
+    con.commit()
+    amb2 = {"sqlite3": sqlite3, "SEGNALATI_ATTIVO": True,
+            "SEGNALATI_BLOCCHI_MIN": 1, "e_staff": lambda t: t == 1}
+    for nome in ("blocchi_ricevuti_p2p", "_segnalati_elenco", "scheda_utente_admin"):
+        exec(pezzo(nome), amb2)
+    scheda = amb2["scheda_utente_admin"]
+    prima = con.total_changes
+    d = scheda(con, 3, 1)
+    prova("la scheda conta: affari conclusi (non le annullate pagate, non i "
+          "locked), annunci attivi, blocchi P2P, giorni di fila",
+          ("3", "Bea", 2, 2, 2, 3, 5, False, None),
+          (d["id"], d["nome"], d["affari_conclusi"], d["annunci_attivi"],
+           d["blocchi_p2p"], d["serie_giorni"], d["serie_record"], d["staff"], d["segno"]))
+    prova("senza la tabella degli esiti P2P vale zero, mai un errore", (0, 0),
+          (d["p2p_completati"], d["p2p_mancati"]))
+    prova("LEGGE E BASTA: nessuna scrittura", prima, con.total_changes)
+    prova("una persona che non c'e' da' la scheda vuota", {}, scheda(con, 777, 1))
+    prova("lo staff si riconosce", True, scheda(con, 1, 1)["staff"])
+    prova("l'id di 19 cifre esce intero, come testo", str(nostr),
+          scheda(con, nostr, 1)["id"])
+    con.execute("INSERT INTO segnalati(tg_id, stato, motivo, blocchi, proposto_da, "
+                "proposto_il) VALUES(3, 'proposto', 'prende ordini e sparisce', 2, 1, 1)")
+    prova("il segno proposto si legge, e la conferma la da' solo un ALTRO "
+          "moderatore", ("proposto", False, True),
+          (scheda(con, 3, 1)["segno"]["stato"], scheda(con, 3, 1)["segno"]["posso_confermare"],
+           scheda(con, 3, 2)["segno"]["posso_confermare"]))
+    con.close()
+    rs = codice(pezzo("scheda_utente_rotta"))
+    prova("la rotta della scheda e' GET, vuole l'identita' ed e' SOLO dei "
+          "moderatori, prima del database", [True, True, True],
+          ['@app.get("/api/admin/utenti/{tg_id}/scheda")\ndef scheda_utente_rotta(' in src,
+           -1 < rs.find("verifica_utente(") < rs.find("if not e_admin(user[\"id\"]):")
+           < rs.find("con = db()"),
+           "_conto_dal_numero_js(tg_id)" in rs])
+
+    # ---- 3) il foglio ----
+    riga = pezzo_js(mini, "function serieClassificaRigaHTML(v, pari){", "\n}\n")
+    prova("la riga si tocca solo da moderatore e solo con un id fatto di cifre",
+          [True, True], ["typeof isAdmin !== 'undefined' && isAdmin && /^-?\\d{1,20}$/.test(id)" in riga,
+                         "onclick=\"apriSchedaUtenteAdmin('${id}')\"" in riga])
+    i = mini.index("let serieClassificaUltima = null, admScheda = null;")
+    pezzi = mini[i:mini.index("\nfunction segnoSchedaAdmin(", i)]
+    banco = (pezzo_js(mini, "const esc = s =>", "));") + "));\n"
+             + "const SERIE_FIAMMA = '<svg></svg>';\n"
+             + "function voltoHTML(p, cls){ return '<i></i>'; }\n"
+             + "let isAdmin = false;\n"
+             + pezzo_js(mini, "function serieClassificaRigaHTML(v, pari){", "\n}\n") + "\n}\n"
+             + pezzi + """
+const out = {};
+const V = {posizione: 1, nome: 'Zzap', avatar: '', giorni: 21, id: '-1234567890123456789'};
+out.utente = /onclick/.test(serieClassificaRigaHTML(V, 1));
+isAdmin = true;
+out.mod = /onclick="apriSchedaUtenteAdmin\\('-1234567890123456789'\\)"/.test(serieClassificaRigaHTML(V, 1));
+out.storto = /onclick/.test(serieClassificaRigaHTML(Object.assign({}, V, {id: "1');alert(1);('"}), 1));
+out.senza = /onclick/.test(serieClassificaRigaHTML(Object.assign({}, V, {id: undefined}), 1));
+const D = {id: '3', nome: '<b>Bea</b>', username: 'bea', registrato: 1765000000, negozio: '',
+  su_nostr: false, staff: false, annunci_attivi: 2, affari_conclusi: 2, p2p_completati: 1,
+  p2p_mancati: 4, blocchi_p2p: 2, serie_giorni: 3, serie_record: 5, segno: null,
+  segnalati_attivo: true, blocchi_min: 1};
+const h = schedaUtenteAdminHTML(D);
+out.esc = h.includes('&lt;b&gt;Bea&lt;/b&gt;') && !h.includes('<b>Bea</b>');
+out.numeri = ['2 affari conclusi', '2 annunci attivi', '1 scambi P2P conclusi', '4 mancati',
+              'Bloccato da <b>2</b> persone', '3 giorni di fila', 'record 5'].map(x => h.includes(x));
+out.gesti = [h.includes("segnoSchedaAdmin('3','proponi')"), h.includes("scriviSchedaAdmin('3')"),
+             h.includes('tornaClassificaStreak()')];
+out.senza_blocchi = schedaUtenteAdminHTML(Object.assign({}, D, {blocchi_p2p: 0}))
+  .includes("segnoSchedaAdmin('3','proponi')");
+out.soglia_zero = schedaUtenteAdminHTML(Object.assign({}, D, {blocchi_p2p: 0, blocchi_min: 0}))
+  .includes("segnoSchedaAdmin('3','proponi')");
+out.staff = schedaUtenteAdminHTML(Object.assign({}, D, {staff: true})).includes("'proponi'");
+out.leva = schedaUtenteAdminHTML(Object.assign({}, D, {segnalati_attivo: false})).includes('Il segno dei moderatori');
+const P = Object.assign({}, D, {segno: {stato: 'proposto', motivo: '<i>x</i>', proposto_nome: 'Andrea', posso_confermare: true}});
+const hp = schedaUtenteAdminHTML(P);
+out.proposto = [hp.includes("segnoSchedaAdmin('3','conferma')"), hp.includes("segnoSchedaAdmin('3','togli')"),
+                hp.includes('&lt;i&gt;x&lt;/i&gt;'), hp.includes("'proponi'")];
+out.mio = schedaUtenteAdminHTML(Object.assign({}, P, {segno: Object.assign({}, P.segno, {posso_confermare: false})}))
+  .includes("'conferma'");
+out.rotto = schedaUtenteAdminHTML(Object.assign({}, D, {id: "3');x('"})).includes('non risponde');
+out.vuoto = schedaUtenteAdminHTML(null).includes('non risponde');
+console.log(JSON.stringify(out));
+""")
+    o = _node_banco(banco)
+    if o is None:
+        salta("il foglio della scheda in node", "node assente")
+    else:
+        prova("a chi non e' moderatore la riga non si tocca, anche se un id "
+              "arrivasse", False, o["utente"])
+        prova("al moderatore si tocca, con l'id di 19 cifre intero", True, o["mod"])
+        prova("un id che non e' fatto di cifre non entra nell'onclick, e "
+              "senza id niente tocco", [False, False], [o["storto"], o["senza"]])
+        prova("nome e motivi passano da esc()", [True, True], [o["esc"], o["proposto"][2]])
+        prova("la scheda dice i numeri", [True] * 7, o["numeri"])
+        prova("sotto: Segnala, Scrivi e la strada per tornare alla classifica",
+              [True] * 3, o["gesti"])
+        prova("senza un blocco nel P2P il Segnala non c'e' (la regola dell'11 "
+              "dic), con la soglia a zero si'", [False, True],
+              [o["senza_blocchi"], o["soglia_zero"]])
+        prova("lo staff non si segna, e a leva spenta la sezione del segno "
+              "sparisce", [False, False], [o["staff"], o["leva"]])
+        prova("un segno proposto: Conferma (se tocca a me) e Togli, niente "
+              "seconda proposta", [True, True, False], [o["proposto"][0], o["proposto"][1], o["proposto"][3]])
+        prova("chi l'ha proposto non vede Conferma", False, o["mio"])
+        prova("una risposta storta o assente non disegna gesti", [True, True],
+              [o["rotto"], o["vuoto"]])
+    corpo = pezzo_js(mini, "async function apriSchedaUtenteAdmin(id){", "\n}\n")
+    prova("la scheda si apre solo da moderatore e chiede la rotta coi soli "
+          "moderatori", [True, True],
+          ["if (typeof isAdmin === 'undefined' || !isAdmin" in corpo,
+           "fetch(`${API_BASE}/admin/utenti/${id}/scheda`" in corpo])
+    gesti = mini[mini.index("function segnoSchedaAdmin("):mini.index("function scriviSchedaAdmin(")]
+    scrivi = pezzo_js(mini, "function scriviSchedaAdmin(id){", "\n}\n")
+    prova("i due gesti chiedono conferma e passano dalle rotte di sempre",
+          [True, True, True, True],
+          ["chiediConferma(" in gesti, "fetch(`${API_BASE}/admin/segnalati/${id}`" in gesti,
+           "chiediConferma(" in scrivi, "fetch(`${API_BASE}/admin/utenti/${id}/messaggio`" in scrivi])
+    apri = pezzo_js(mini, "async function apriSerieClassifica(){", "\n}\n")
+    prova("la classifica si ricorda per il «‹ Classifica»", True,
+          "serieClassificaUltima = d;" in apri)
+    # la scelta di Andrea (18 dic, «Niente blocco, conferma di Alan"): il
+    # blocco P2P non serve piu', la conferma di un secondo moderatore si'
+    prova("la soglia dei blocchi e' a zero, e il controllo della conferma "
+          "di un ALTRO moderatore e' ancora li'", [True, True, True],
+          ["\nSEGNALATI_BLOCCHI_MIN = 0\n" in src,
+           'if int(riga["proposto_da"] or 0) == io:' in pezzo("segnalato_admin"),
+           "AND proposto_da<>?" in pezzo("segnalato_admin")])
+    prova("l'avviso agli altri moderatori non dice «bloccato da 0 persone»",
+          True, 'if blocchi else "mai bloccato nel P2P.\\n")' in pezzo("segnalato_admin"))
+
+
 def prove_woo_plugin():
     """IL PLUGIN WOOCOMMERCE (14 dic 2026, cantiere woo-plugin, per i
     biglietti FooEvents di BitCare). Il blocco VERO del server, preso fra i
@@ -271935,6 +272136,7 @@ def main():
               prove_nome_doppio,
               prove_blocco_p2p,
               prove_segnalati,
+              prove_streak_moderatori,
               prove_woo_plugin,
               prove_woo_cassa,
               prove_cure_sbaratto_17dic,

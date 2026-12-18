@@ -8557,13 +8557,17 @@ def serie_podio(vive, nascosti=(), io=None, top=SERIE_CLASSIFICA_TOP) -> dict:
     return {"voci": righe[:max(0, int(top))], "totale": len(righe), "mia": mia}
 
 
-def serie_classifica(con, io: int, adesso=None) -> dict:
+def serie_classifica(con, io: int, adesso=None, moderatore=False) -> dict:
     """La classifica della serie di ADESSO, per chi guarda (`io`): una
     lettura sola, poi il giudice (`serie_podio`). LEGGE E BASTA. I campi
     in uscita si ELENCANO uno per uno (la regola di CAMPI_VETRINA):
     posizione, nome, foto, giorni, e `io` sulla riga di chi guarda. La
     foto esce con la stessa scelta dell'utente che vale nel mercatino
-    («nessuna» = niente foto)."""
+    («nessuna» = niente foto). L'`id` (come testo: i nativi Nostr hanno
+    19 cifre) esce SOLO a un moderatore (`moderatore`, lo decide la
+    rotta con `e_admin`): gli serve per aprire la scheda della persona
+    (18 dic 2026, cantiere streak-moderatori); a tutti gli altri la
+    classifica resta nome, foto e giorni."""
     oggi = _giorno_roma(time.time() if adesso is None else adesso)
     ana, vive, nascosti = {}, [], set()
     for r in con.execute(
@@ -8581,9 +8585,12 @@ def serie_classifica(con, io: int, adesso=None) -> dict:
 
     def voce(r):
         u = ana[r["id"]]
-        return {"posizione": r["posizione"], "nome": u["nome"] or "—",
-                "avatar": u["avatar"] or "", "giorni": r["giorni"],
-                "io": r["id"] == io}
+        v = {"posizione": r["posizione"], "nome": u["nome"] or "—",
+             "avatar": u["avatar"] or "", "giorni": r["giorni"],
+             "io": r["id"] == io}
+        if moderatore:
+            v["id"] = str(r["id"])
+        return v
     return {"voci": [voce(r) for r in esito["voci"]],
             "totale": esito["totale"],
             # la tua riga esce SOLO se sei in gara e fuori dalle prime:
@@ -57238,9 +57245,9 @@ async def messaggio_utente_admin(tg_id: int, req: Request,
 # Il giudice e' `segnalati_di`, la spiegazione sta accanto alla leva.
 # Qui i tre gesti, tutti SOLO dei moderatori e tutti a registro
 # (moderazione_log, strato «segnalati», con chi l'ha fatto):
-#   proponi  — un moderatore, col motivo, se almeno una persona l'ha
-#              bloccato nel P2P; avviso agli altri nella stanza
-#              «moderazione»;
+#   proponi  — un moderatore, col motivo (dal 18 dic anche senza un
+#              blocco nel P2P: `SEGNALATI_BLOCCHI_MIN`); avviso agli altri
+#              nella stanza «moderazione»;
 #   conferma — un moderatore DIVERSO da chi l'ha proposto: da qui il
 #              bollino e il rank 1 su Nostr;
 #   togli    — chiunque dei moderatori, in ogni momento (anche una
@@ -57377,8 +57384,10 @@ async def segnalato_admin(tg_id: int, req: Request,
                 f"⚠️ <b>Segnalazione da confermare</b>\n"
                 f"{html.escape((mio['nome'] if mio else '') or 'Un moderatore')} "
                 f"propone il segno per <b>{html.escape(nome)}</b> "
-                f"(id {tg_id}), bloccato da {blocchi} "
-                f"{'persona' if blocchi == 1 else 'persone'} nel P2P.\n"
+                f"(id {tg_id}), "
+                + (f"bloccato da {blocchi} "
+                   f"{'persona' if blocchi == 1 else 'persone'} nel P2P.\n"
+                   if blocchi else "mai bloccato nel P2P.\n") +
                 f"Motivo: «{html.escape(motivo)}»\n"
                 f"Serve la conferma di un altro moderatore: "
                 f"Profilo → Amministrazione → ⚠️ Segnalati.",
@@ -57404,6 +57413,81 @@ async def segnalato_admin(tg_id: int, req: Request,
         return {"ok": True, "segnalati": _segnalati_elenco(con, io)}
     finally:
         con.close()
+
+
+# --- LA SCHEDA DI UN UTENTE PER I MODERATORI (18 dic 2026, cantiere
+# streak-moderatori; Andrea, sulla Classifica Streak: «a noi moderatori
+# devi dare la possibilità di cliccare sopra gli utenti ... e vederne
+# informazioni e poterli bannare»). Il tocco su una riga della
+# classifica apre questa scheda: chi e', da quando, cosa ha fatto nel
+# mercatino e nel P2P, chi l'ha bloccato e se ha gia' il segno. I due
+# gesti sotto (scrivergli, segnarlo) sono quelli che il pannello ha
+# gia': le stesse rotte, lo stesso registro. SOLO LETTURA, solo
+# moderatori; i numeri si contano qui e non si salvano da nessuna parte.
+
+def scheda_utente_admin(con, tg_id: int, io: int) -> dict:
+    """Quel che un moderatore legge di una persona, o {} se non esiste.
+    Ogni tabella che puo' mancare (un database di ieri) vale zero."""
+    u = con.execute(
+        "SELECT tg_id, nome, username, registrato, negozio, "
+        "npub_verificata FROM utenti WHERE tg_id=?", (int(tg_id),)).fetchone()
+    if not u:
+        return {}
+
+    def conta(sql, *arg):
+        try:
+            return int(con.execute(sql, arg).fetchone()[0] or 0)
+        except sqlite3.OperationalError:
+            return 0
+    t = int(tg_id)
+    annunci = conta("SELECT COUNT(*) FROM annunci WHERE venditore_id=? "
+                    "AND stato='attivo'", t)
+    affari = conta("SELECT COUNT(*) FROM ordini WHERE stato IN "
+                   "('released','refunded') AND COALESCE("
+                   "pagata_da_annullata_il,0)=0 AND (venditore_id=? "
+                   "OR compratore_id=?)", t, t)
+    p2p_ok = conta("SELECT COUNT(DISTINCT ordine) FROM p2p_esiti WHERE "
+                   "tg_id=? AND esito='completato'", t)
+    p2p_no = conta("SELECT COUNT(DISTINCT ordine) FROM p2p_esiti WHERE "
+                   "tg_id=? AND esito='mancato'", t)
+    try:
+        s = con.execute("SELECT giorni, record FROM serie_giorni "
+                        "WHERE tg_id=?", (t,)).fetchone()
+    except sqlite3.OperationalError:
+        s = None
+    segno = next((x for x in _segnalati_elenco(con, io)
+                  if x["tg_id"] == t), None)
+    return {"id": str(t), "nome": u["nome"] or "", "username": u["username"] or "",
+            "registrato": int(u["registrato"] or 0),
+            "negozio": u["negozio"] or "",
+            "su_nostr": bool(u["npub_verificata"]),
+            "staff": e_staff(t),
+            "annunci_attivi": annunci, "affari_conclusi": affari,
+            "p2p_completati": p2p_ok, "p2p_mancati": p2p_no,
+            "blocchi_p2p": blocchi_ricevuti_p2p(con).get(t, 0),
+            "serie_giorni": int(s["giorni"]) if s else 0,
+            "serie_record": int(s["record"]) if s else 0,
+            "segno": segno,
+            "segnalati_attivo": SEGNALATI_ATTIVO,
+            "blocchi_min": SEGNALATI_BLOCCHI_MIN}
+
+
+@app.get("/api/admin/utenti/{tg_id}/scheda")
+def scheda_utente_rotta(tg_id: int, x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: la scheda di una persona (vedi `scheda_utente_admin`)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    tg_id = _conto_dal_numero_js(tg_id)   # l'id di 19 cifre arrotondato dal telefono
+    con = db()
+    try:
+        d = scheda_utente_admin(con, tg_id, user["id"])
+    finally:
+        con.close()
+    if not d:
+        raise HTTPException(404, "Utente non trovato")
+    return dict(d, ok=True)
 
 
 # ------------------------- API: LA RICERCA --------------------------
@@ -78572,7 +78656,13 @@ try:
 except ImportError:
     SEGNALATI_ATTIVO = True
 SEGNALATI_ATTIVO = bool(SEGNALATI_ATTIVO)
-SEGNALATI_BLOCCHI_MIN = 1        # la prova: almeno un blocco nel P2P
+# LA PROVA DEL BLOCCO TOLTA (18 dic 2026, Andrea, dalla Classifica Streak:
+# «Il numero 13 ... probabilmente uno scammer»; scelta «Niente blocco,
+# conferma di Alan»): chi non ha mai fatto uno scambio P2P non puo' essere
+# bloccato, e il segno serve anche a lui. Resta la guardia vera: il
+# motivo scritto e la conferma di un SECONDO moderatore. La soglia resta
+# un numero: a 1 torna la regola dell'11 dic.
+SEGNALATI_BLOCCHI_MIN = 0
 SEGNALATI_MOTIVO_MAX = 300
 
 
@@ -87890,7 +87980,8 @@ def classifica_della_serie(x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     try:
-        return dict(serie_classifica(con, user["id"]), ok=True)
+        return dict(serie_classifica(con, user["id"],
+                                     moderatore=e_admin(user["id"])), ok=True)
     finally:
         con.close()
 
