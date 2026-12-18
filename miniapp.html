@@ -51777,6 +51777,36 @@ function annullaOrdineConEuro(id, o){
       && !(typeof viaEuroCadutoDellOrdine === 'function' && viaEuroCadutoDellOrdine(id))) return false;
   return !v || (!!v.salvadanaio && v.stato === 'attivo');
 }
+/* L'ORDINE DEL SALVADANAIO SI AGGIORNA DA SOLO (18 dic 2026, Andrea dalla
+   prova 13: dopo «Li ho ricevuti» di chi vende, la pagina di chi compra
+   restava su «Stiamo controllando il pagamento» finche' non si usciva e
+   rientrava). Lo stato di un acquisto dal salvadanaio Lightning vive nel
+   campo `salvadanaio` dell'ordine, e l'orologio della pagina ridisegnava
+   solo da quel che sapeva gia': nessuno rileggeva. Ora, finche' l'acquisto
+   non e' concluso, ogni SD_ORDINE_RILETTURA_S secondi si rileggono gli
+   ordini e, se questo e' cambiato (stato o salvadanaio), la pagina si
+   riapre col nuovo. L'on-chain e il libro hanno gia' la loro rilettura. */
+const SD_ORDINE_RILETTURA_S = 10;
+let sdOrdineGiri = 0, sdOrdineLegge = false;
+/* PURA: l'impronta di quel che fa cambiare la pagina */
+function sdOrdineImpronta(o){
+  return o ? JSON.stringify([o.state, o.salvadanaio || null]) : '';
+}
+/* PURA: la riga e' un acquisto Lightning dal salvadanaio ancora aperto */
+function sdOrdineDaRileggere(ve){
+  return !!ve && /^sdo\d/.test(String(ve.id || '')) && ve.stato !== 'concluso';
+}
+async function sdOrdineRileggi(o){
+  if (sdOrdineLegge || DEMO || VETRINA) return;
+  sdOrdineLegge = true;
+  try {
+    const prima = sdOrdineImpronta(o);
+    await loadOrders();
+    const nuovo = orders.find(x => x.id === o.id);
+    if (nuovo && sdOrdineImpronta(nuovo) !== prima && currentOrder === o
+        && el('view-ordine').classList.contains('active')) openOrder(o.id);
+  } catch(e) {} finally { sdOrdineLegge = false; }
+}
 function avviaOrologioOrdine(o){
   if (orologioOrdine) { clearInterval(orologioOrdine); orologioOrdine = null; }
   if (!(o && o.role === 'buyer' && o.state === 'creato')) return;
@@ -51790,6 +51820,8 @@ function avviaOrologioOrdine(o){
     const ve = typeof viaEuroScambioDellOrdine === 'function'
       ? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;
     const ormaBox = (box.dataset && box.dataset.orma) || '';
+    /* il salvadanaio Lightning: si rilegge dal server (18 dic 2026) */
+    if (sdOrdineDaRileggere(ve) && ++sdOrdineGiri % SD_ORDINE_RILETTURA_S === 0) sdOrdineRileggi(o);
     if (ve || ormaBox) {
       /* la ridata del deposito che si riprova da sola (5 dic 2026) */
       if (ve && typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai();

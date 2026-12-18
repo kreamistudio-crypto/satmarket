@@ -246736,6 +246736,51 @@ console.log(JSON.stringify(r));
               [1, 0, 1, 0, 0], out_vec)
     prova("voce 2: la pillola «da completare» va su due righe e non taglia il titolo",
           True, ".sd-cnt.da{flex:none;white-space:normal;" in mini)
+    # (18 dic 2026, prova 13 dal vivo) dopo «Li ho ricevuti» di chi vende la
+    # pagina di chi compra restava su «Stiamo controllando»: nessuno rileggeva
+    oro = _fn_js(mini, "function avviaOrologioOrdine(o){")
+    prova("prova 13: l'orologio dell'ordine rilegge il salvadanaio Lightning ogni "
+          "SD_ORDINE_RILETTURA_S giri, e la pagina si riapre solo se l'ordine e' cambiato",
+          [True, True, True],
+          ["if (sdOrdineDaRileggere(ve) && ++sdOrdineGiri % SD_ORDINE_RILETTURA_S === 0) sdOrdineRileggi(o);"
+           in oro,
+           "sdOrdineImpronta(nuovo) !== prima && currentOrder === o" in
+           _fn_js(mini, "async function sdOrdineRileggi(o){"),
+           "const SD_ORDINE_RILETTURA_S = 10;" in mini])
+    banco_ord = ("let DEMO = false, VETRINA = false, sdOrdineLegge = false, aperti = [];\n"
+                 "const vista = {classList: {contains: () => true}}; const el = () => vista;\n"
+                 "let orders = [{id: 7, state: 'creato', salvadanaio: {stato: 'disputa'}}];\n"
+                 "let currentOrder = orders[0];\n"
+                 "let dopo = {id: 7, state: 'creato', salvadanaio: {stato: 'disputa'}};\n"
+                 "const loadOrders = async () => { orders = [dopo]; };\n"
+                 "const openOrder = id => { aperti.push(id); currentOrder = orders.find(x => x.id === id); };\n"
+                 "@@IMP@@\n@@DA@@\n@@RIL@@\n"
+                 "(async () => { const a = [sdOrdineDaRileggere({id: 'sdo7', stato: 'euro_inviati'}),\n"
+                 "  sdOrdineDaRileggere({id: 'sdo7', stato: 'concluso'}),\n"
+                 "  sdOrdineDaRileggere({id: 'soi7', stato: 'euro_inviati'})];\n"
+                 "  await sdOrdineRileggi(currentOrder); a.push(aperti.length);\n"
+                 "  dopo = {id: 7, state: 'locked', salvadanaio: {stato: 'pagato'}};\n"
+                 "  await sdOrdineRileggi(currentOrder); a.push(aperti.length);\n"
+                 "  console.log(JSON.stringify(a)); })();\n")
+    pezzi_ord = {"@@IMP@@": _fn_js(mini, "function sdOrdineImpronta(o){"),
+                 "@@DA@@": _fn_js(mini, "function sdOrdineDaRileggere(ve){"),
+                 "@@RIL@@": _fn_js(mini, "async function sdOrdineRileggi(o){")}
+    def _banco_ord(pz):
+        b = banco_ord
+        for k, v in pz.items():
+            b = b.replace(k, v)
+        return _node_banco(b)
+    out_ord = _banco_ord(pezzi_ord)
+    sorda = dict(pezzi_ord)
+    sorda["@@IMP@@"] = "function sdOrdineImpronta(o){ return ''; }"
+    out_sorda = _banco_ord(sorda)
+    if out_ord is None:
+        salta("prova 13 in node", "node non c'e'")
+    else:
+        prova("...in node: solo il Lightning non concluso si rilegge; coi dati uguali la "
+              "pagina resta, a ordine pagato si riapre", [True, False, False, 0, 1], out_ord)
+        prova("controprova: senza l'impronta la pagina non si riapriva mai",
+              [True, False, False, 0, 0], out_sorda)
 
 
 def prove_sbaratto_usdt():
