@@ -40049,6 +40049,12 @@ def prove_canale_bot():
           'suo negozio</a>' in t)
     prova("la categoria esce come hashtag", True,
           "#strumentimusicali" in t and "#barattolo" in t)
+    # #cerco E #vendo IN VETRINA (18 dic 2026, Andrea): le parole del canale
+    # della vetrina; la nota Nostr e lo sfoglia restano senza (il P2P
+    # sta in «P2P rich»)
+    prova("in vetrina l'annuncio porta #vendo davanti, fuori no", (True, False),
+          ("#vendo #strumentimusicali #barattolo" in t,
+           "#vendo" in cap["_hashtag_promo"]({"categoria": "Sport"})))
     prova("il ✅ Venduto si aggiunge in coda", True,
           cap["_caption_canale"](a, 0, venduto=True).endswith("✅ Venduto"))
 
@@ -226504,11 +226510,16 @@ def prove_canali_rich():
     prova("...il resto del P2P in paragrafi, l'ancora e la firma comprese", True,
           all(x in p2p for x in ("<p>🔁 <b>Vende BTC su Barattolo</b></p>", "<p>💶 50,00 €</p>",
                                  "<p>🔒 Sats bloccati", "🫙 Apri lo Scambio P2P su Barattolo</a></p>",
-                                 "<p>#p2p #barattolo</p>")) and "blockquote" not in p2p)
+                                 "<p>#vendo #p2p #barattolo</p>")) and "blockquote" not in p2p)
     prova("...e la caption P2P di ieri e' quella di ieri", True,
           "<blockquote expandable>💳 SEPA\n💳 Revolut\n💵 Contanti\n📍 Milano &lt;centro&gt;</blockquote>"
           in cap["_caption_canale_p2p"]("vendo", 50, "SEPA, Revolut, Contanti", rosina, None,
                                         "Milano <centro>"))
+    prova("il P2P: chi vende BTC #vendo, chi li compra #cerco", (True, True),
+          (cap["_caption_canale_p2p"]("vendo", 50, "SEPA", rosina)
+           .endswith("#vendo #p2p #barattolo"),
+           cap["_caption_canale_p2p"]("compro", 50, "SEPA", rosina)
+           .endswith("#cerco #p2p #barattolo")))
     cerco = cap["_caption_canale_cerco"](
         {"id": 5, "testo": "Cerco <u>una</u> bici", "categoria": "Sport", "budget_sats": 0,
          "budget_eur": 0}, rosina, come_rich=True)
