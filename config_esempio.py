@@ -2360,6 +2360,11 @@ NOME_DOPPIO_ATTIVO = True
 # conferma. Da lì il bollino «⚠️ Segnalato dai moderatori» e la reputazione
 # che Barattolo pubblica su Nostr (kind 30382) a 1. Accesa di serie.
 SEGNALATI_ATTIVO = True
+# I LOCKER INPOST VERI (18 dic 2026): alla cassa chi compra cerca il punto
+# per citta' o CAP nell'elenco di InPost, e a «Paga» il server ricontrolla
+# che esista. Se InPost non risponde torna il campo libero. Accesa di serie;
+# a False il punto si scrive a mano come prima.
+INPOST_PUNTI_ATTIVO = True
 
 # --- I relay Nostr ----------------------------------------------------
 # Dove Barattolo scrive e legge su Nostr. Erano cinque elenchi scritti
