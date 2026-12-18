@@ -1388,6 +1388,10 @@ def importa_venditore(npub_venditore: str, venditore_id: int,
             if a["origine_foto"] and a["origine_foto"] == gia[2]:
                 foto_loc = gia[1]      # stesse foto: niente ri-download
             else:
+                # Il download va in rete (un server foto lento ci mette
+                # anche minuti): MAI col lucchetto in mano. V. sotto,
+                # «LE FOTO SI SCARICANO A DATABASE LIBERO».
+                con.commit()
                 foto_loc = localizza_foto(gia[0], a["foto"], scarica, pulisci)
             con.execute(
                 "UPDATE annunci SET titolo=?, descrizione=?, zona=?, "
@@ -1450,6 +1454,13 @@ def importa_venditore(npub_venditore: str, venditore_id: int,
              paese_di_casa(e)))
         scrivi_commercio(con, cur.lastrowid, a["commercio"])
         # Le foto si scaricano DOPO l'insert: il nome file vuole l'id
+        # LE FOTO SI SCARICANO A DATABASE LIBERO (18 dic 2026, revisione
+        # dopo il fermo delle 17:45 UTC): il download va in rete, e con
+        # la transazione aperta ogni scrittura del server aspettava il
+        # server foto del venditore. Si chiude prima: per il tempo del
+        # download la riga ha gli URL d'origine, cioe' esattamente cio'
+        # che resta quando un download fallisce (v. `localizza_foto`).
+        con.commit()
         foto_loc = localizza_foto(cur.lastrowid, a["foto"], scarica, pulisci)
         if foto_loc != a["foto"]:
             con.execute("UPDATE annunci SET foto=? WHERE id=?",

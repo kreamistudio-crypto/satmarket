@@ -121,6 +121,15 @@ def titoli():
     return r
 
 
+def prezzi():
+    con = SRV.db()
+    r = sorted(tuple(x) for x in con.execute(
+        "SELECT titolo, prezzo_sats FROM annunci WHERE contatto_nostr=?",
+        (NPUB,)))
+    con.close()
+    return r
+
+
 def si_scrive():
     """Un'altra connessione, senza pazienza: il lucchetto e' libero?"""
     con = sqlite3.connect(SRV.DB, timeout=0)
@@ -207,6 +216,39 @@ def main():
           "lucchetto dell'import la fermava)", [True], visto)
     prova("...e l'annuncio entra lo stesso", ["Annuncio guardato"],
           titoli())
+
+    print("\n[le foto si scaricano a database libero]")
+    # Il download va in rete: un server foto lento non deve tenere il
+    # lucchetto. Lo scaricatore guarda, da un'altra connessione, se il
+    # database si scrive MENTRE scarica: alla nascita e all'aggiornamento.
+    pulisci()
+    durante = []
+
+    def scarica_che_guarda(url):
+        durante.append(si_scrive())
+        return None                    # download fallito: resta l'URL
+
+    def importa_guardando(eventi):
+        IMP.interroga = lambda relay, hexkey: list(eventi)
+        return IMP.importa_venditore(NPUB, VENDITORE, db=SRV.DB,
+                                     cambio={"EUR": 60_000.0},
+                                     scarica=scarica_che_guarda)
+
+    nuovo = evento("foto", "21000")
+    importa_guardando([nuovo])
+    prova("alla nascita: durante il download un'altra connessione scrive",
+          [True], durante)
+    durante.clear()
+    cambiato = evento("foto", "22000")
+    cambiato["id"] = "ef" * 32
+    cambiato["created_at"] = nuovo["created_at"] + 60
+    cambiato["tags"] = [t if t[0] != "image" else
+                        ["image", "https://foto.test/foto-2.jpg"]
+                        for t in cambiato["tags"]]
+    importa_guardando([cambiato])
+    prova("all'aggiornamento con foto nuove: idem", [True], durante)
+    prova("...e l'annuncio e' uno solo, aggiornato", [("Annuncio foto",
+          22000)], prezzi())
 
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
