@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '731c48a48c';
+const LINGUA_VER = '1500fcd152';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '96315f8201';
+const LINGUA_VER_ES = 'b921504150';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31457,8 +31457,24 @@ function schedaUtenteAdminHTML(d){
       </div>
       <button type="button" class="btn allarme" style="margin:8px 0 0;width:100%" onclick="banSchedaAdmin('${id}','banna')">⛔ Banna</button>
       <div class="sub" style="margin-top:6px">Non entra più in Barattolo, i suoi annunci escono dalla vetrina e parte il segno ⚠️ (reputazione 1 su Nostr).</div>`;
+  /* GLI IMPEGNI DI CHI E' BANDITO (18 dic 2026, Andrea: «Ci pensano i
+     moderatori»): lui non entra piu', quindi i suoi ordini pagati,
+     spediti o consegnati si mettono in disputa da qui, e il resto in
+     corso si legge come lo direbbe a lui la cancellazione dell'account */
+  const STATI_ORD = {locked: 'pagato', shipped: 'spedito', delivered: 'consegnato'};
+  const ordini = (b && !d.staff && Array.isArray(d.ordini_aperti)) ? d.ordini_aperti : [];
+  const impegni = (b && !d.staff && Array.isArray(d.impegni)) ? d.impegni : [];
+  const aperti = (ordini.length || impegni.length)
+    ? ordini.filter(o => /^\d{1,12}$/.test(String(o.id))).map(o => `<div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+        <div class="sub" style="flex:1;margin:0">Ordine #${o.id} · ${o.lato === 'acquisto' ? 'acquisto' : 'vendita'} · ${STATI_ORD[o.stato] || esc(o.stato)}</div>
+        <button type="button" class="btn ghost" style="margin:0;width:auto;padding:6px 10px" onclick="disputaSchedaAdmin('${id}',${o.id})">⚖️ Metti in disputa</button>
+      </div>`).join('')
+      + (impegni.length ? `<div class="sub" style="margin-top:10px">Altri impegni aperti:</div>`
+         + impegni.map(v => `<div class="sub" style="margin-top:2px">· ${esc(v)}</div>`).join('') : '')
+    : '';
   return torna + `<div style="background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px">${testa}${righe}</div>`
     + (ban ? `<div class="section-label" style="margin-top:14px">⛔ Il ban</div>${ban}` : '')
+    + (aperti ? `<div class="section-label" style="margin-top:14px">⚖️ I suoi ordini aperti</div>${aperti}` : '')
     + (segno ? `<div class="section-label" style="margin-top:14px">⚠️ Il segno dei moderatori</div>${segno}` : '')
     + `<div class="section-label" style="margin-top:14px">📨 Scrivigli</div>${scrivi}`;
 }
@@ -31473,6 +31489,24 @@ function apriNostrSchedaAdmin(){
   if (!/^npub1[02-9ac-hj-np-z]{58}$/.test(n)) return;
   haptic();
   apriNostrProfilo(n);
+}
+function disputaSchedaAdmin(id, ordine){
+  if (typeof isAdmin === 'undefined' || !isAdmin) return;
+  if (!/^-?\d{1,20}$/.test(String(id)) || !/^\d{1,12}$/.test(String(ordine))) return;
+  chiediConferma({titolo: `Metti in disputa l'ordine #${ordine}?`,
+    corpo: 'Lo decidete voi dalla coda delle dispute. All\'altra parte arriva un avviso.',
+    etichetta: '⚖️ Metti in disputa', poi: async () => {
+    try {
+      const r = await fetch(`${API_BASE}/admin/banditi/${id}/disputa`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+        body: JSON.stringify({ordine: Number(ordine)})});
+      const j = await r.json().catch(()=>({}));
+      if (!r.ok) { toast(j.detail || 'Non è riuscito', 6000); return; }
+      toast('⚖️ In disputa');
+      apriSchedaUtenteAdmin(id);
+    } catch(e) { toast('Rete assente: riprova'); }
+  }});
 }
 function banSchedaAdmin(id, azione){
   const d = admScheda;

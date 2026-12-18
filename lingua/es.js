@@ -17172,5 +17172,12 @@
   "⛔ Bannato": "⛔ Bloqueado",
   "Bannato": "Bloqueado",
   "Apri su Nostr": "Abrir en Nostr",
+  "Altri impegni aperti:": "Otros compromisos abiertos:",
+  "Lo decidete voi dalla coda delle dispute. All'altra parte arriva un avviso.": "Lo decidís vosotros desde la cola de disputas. La otra parte recibe un aviso.",
+  "⚖️ I suoi ordini aperti": "⚖️ Sus pedidos abiertos",
+  "⚖️ Metti in disputa": "⚖️ Abrir disputa",
+  "Metti in disputa l'ordine #{}?": "¿Abres una disputa sobre el pedido #{}?",
+  "⚖️ In disputa": "⚖️ En disputa",
+  "⚖️ L'ordine «{}» ora lo seguono i moderatori di Barattolo: decidono loro come chiuderlo, e ti avvisiamo.": "⚖️ El pedido «{}» ahora lo siguen los moderadores de Barattolo: deciden ellos cómo cerrarlo, y te avisamos.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

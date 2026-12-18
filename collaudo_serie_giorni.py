@@ -30,6 +30,7 @@ nell'header, e un orologio finto che il collaudo sposta:
      l'id; la scheda `GET /api/admin/utenti/{id}/scheda` e' solo sua; il
      segno ⚠️ si propone anche senza un blocco P2P e lo conferma un
      SECONDO moderatore. 8c) il ban: 403 «Account sospeso» da subito,
+     i suoi ordini aperti messi in disputa dai moderatori,
      annunci fuori vetrina e di nuovo dentro col ban tolto.
 
 NON TOCCA NIENTE DI VERO: il `config` finto si installa PRIMA
@@ -317,11 +318,27 @@ def main():
     # il suo annuncio esce dalla vetrina, nasce il segno; tolto il ban
     # rientra e l'annuncio torna
     con = SRV.db()
-    con.execute("INSERT INTO annunci(venditore_id, titolo, stato, creato) "
-                "VALUES(?, 'Lampada', 'attivo', 1)", (CARLA,))
+    lampada = con.execute("INSERT INTO annunci(venditore_id, titolo, stato, creato) "
+                          "VALUES(?, 'Lampada', 'attivo', 1)", (CARLA,)).lastrowid
+    # (cure della revisione) un annuncio in revisione e un'asta viva con
+    # la puntata salda di Anna: il ban scioglie l'asta e la rimborsa
+    in_rev = con.execute("INSERT INTO annunci(venditore_id, titolo, stato, creato) "
+                         "VALUES(?, 'Sedia', 'revisione', 1)", (CARLA,)).lastrowid
+    asta = con.execute("INSERT INTO annunci(venditore_id, titolo, stato, creato, "
+                       "asta_base_sats, asta_scadenza) VALUES(?, 'Orologio', "
+                       "'attivo', 1, 1000, 9999999999)", (CARLA,)).lastrowid
+    con.execute("INSERT INTO puntate(annuncio_id, tg_id, venditore_id, offerto_sats, "
+                "versato_sats, stato, creato, aggiornato) VALUES(?,?,?,1000,1000,"
+                "'attiva',1,1)", (asta, ANNA, CARLA))
     con.commit()
-    stato_ann = lambda: con.execute("SELECT stato FROM annunci WHERE "
-                                    "venditore_id=?", (CARLA,)).fetchone()[0]
+    pagati = []
+
+    async def _paga_finto(rid):
+        pagati.append(rid)
+        return {}
+    paga_vero, SRV._paga_rimborso = SRV._paga_rimborso, _paga_finto
+    stato_ann = lambda i=lampada: con.execute("SELECT stato FROM annunci WHERE "
+                                              "id=?", (i,)).fetchone()[0]
     ban = lambda t, azione, motivo="": c.post(
         f"/api/admin/banditi/{CARLA}", headers=chi(t),
         json={"azione": azione, "motivo": motivo})
@@ -330,8 +347,19 @@ def main():
            c.post("/api/admin/banditi/998", headers=chi(999),
                   json={"azione": "banna", "motivo": "motivo abbastanza lungo"}).status_code))
     r = ban(999, "banna", "si spaccia per Alan, chiede sats in privato")
-    prova("il ban: 1 annuncio fuori vetrina, segno proposto", (200, 1, "proposto", "nascosto"),
-          (r.status_code, r.json().get("annunci"), r.json().get("segno"), stato_ann()))
+    prova("il ban: 3 annunci fuori vetrina (anche quello in revisione e "
+          "l'asta), segno proposto", (200, 3, "proposto", "nascosto", "nascosto"),
+          (r.status_code, r.json().get("annunci"), r.json().get("segno"),
+           stato_ann(), stato_ann(in_rev)))
+    rmb = con.execute("SELECT id, tg_id, importo_sats, stato FROM rimborsi_asta "
+                      "WHERE annuncio_id=?", (asta,)).fetchall()
+    prova("...l'asta si e' sciolta: la puntata salda di Anna in «Da "
+          "riscuotere» e pagata dopo il commit, l'asta azzerata",
+          ([(ANNA, 1000, "da_riscuotere")], [rmb[0][0]] if rmb else None, 0, "chiusa"),
+          ([(x[1], x[2], x[3]) for x in rmb], pagati,
+           con.execute("SELECT asta_base_sats FROM annunci WHERE id=?", (asta,)).fetchone()[0],
+           con.execute("SELECT stato FROM puntate WHERE annuncio_id=?", (asta,)).fetchone()[0]))
+    SRV._paga_rimborso = paga_vero
     r = c.get("/api/me", headers=chi(CARLA))
     prova("...e da SUBITO Carla non entra: 403 con la frase del ban",
           (403, "⛔ Account sospeso dai moderatori di Barattolo"),
@@ -341,11 +369,38 @@ def main():
     prova("...la scheda lo dice, e un secondo ban e' un 409",
           (True, 409), (sc(999, CARLA).json()["bandito"] is not None,
                         ban(998, "banna", "un altro motivo lungo").status_code))
+    # «Ci pensano i moderatori» (scelta di Andrea, 18 dic): l'ordine
+    # spedito da Carla ad Anna si mette in disputa dalla scheda
+    ordine = con.execute("INSERT INTO ordini(annuncio_id, compratore_id, "
+                         "venditore_id, prezzo_sats, stato, creato, aggiornato) "
+                         "VALUES(?,?,?,1000,'shipped',1,1)",
+                         (lampada, ANNA, CARLA)).lastrowid
+    con.commit()
+    d = sc(999, CARLA).json()
+    prova("la scheda del bannato elenca il suo ordine spedito",
+          [{"id": ordine, "stato": "shipped", "lato": "vendita"}], d["ordini_aperti"])
+    disp = lambda t, o, chi_=CARLA: c.post(f"/api/admin/banditi/{chi_}/disputa",
+                                          headers=chi(t), json={"ordine": o})
+    prova("«Metti in disputa»: solo moderatori, solo ordini suoi, solo su "
+          "chi e' bannato", (403, 400, 409),
+          (disp(ANNA, ordine).status_code, disp(999, ordine + 999).status_code,
+           disp(999, ordine, ANNA).status_code))
+    r = disp(998, ordine)
+    prova("...e l'ordine passa in disputa, decidibile dalla coda di sempre",
+          (200, "dispute", 1, []),
+          (r.status_code, *con.execute("SELECT stato, disputata FROM ordini WHERE "
+                                       "id=?", (ordine,)).fetchone(),
+           sc(999, CARLA).json()["ordini_aperti"]))
+    prova("...una seconda volta no: non e' piu' aperto", 400,
+          disp(999, ordine).status_code)
+    con.execute("DELETE FROM ordini WHERE id=?", (ordine,))
+    con.commit()
     r = ban(998, "togli")
-    prova("«Togli il ban»: rientra, e l'annuncio torna in vetrina; il segno resta",
-          (200, 1, 200, "attivo", "proposto"),
+    prova("«Togli il ban»: rientra, gli annunci tornano dov'erano (in "
+          "vetrina, e in revisione chi ci stava); il segno resta",
+          (200, 3, 200, "attivo", "revisione", "proposto"),
           (r.status_code, r.json().get("annunci"), cl(CARLA).status_code,
-           stato_ann(), sc(999, CARLA).json()["segno"]["stato"]))
+           stato_ann(), stato_ann(in_rev), sc(999, CARLA).json()["segno"]["stato"]))
     segna(999, "togli")
     con.execute("DELETE FROM annunci WHERE venditore_id=?", (CARLA,))
     con.commit()

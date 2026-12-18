@@ -17180,5 +17180,12 @@
   "⛔ Bannato": "⛔ Banned",
   "Bannato": "Banned",
   "Apri su Nostr": "Open on Nostr",
+  "Altri impegni aperti:": "Other open commitments:",
+  "Lo decidete voi dalla coda delle dispute. All'altra parte arriva un avviso.": "You decide it from the disputes queue. The other party gets a notice.",
+  "⚖️ I suoi ordini aperti": "⚖️ Their open orders",
+  "⚖️ Metti in disputa": "⚖️ Put in dispute",
+  "Metti in disputa l'ordine #{}?": "Put order #{} in dispute?",
+  "⚖️ In disputa": "⚖️ In dispute",
+  "⚖️ L'ordine «{}» ora lo seguono i moderatori di Barattolo: decidono loro come chiuderlo, e ti avvisiamo.": "⚖️ The order «{}» is now handled by Barattolo's moderators: they decide how to close it, and we'll let you know.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
