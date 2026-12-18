@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '4e560cfa42';
+const LINGUA_VER = '802ad9ac6f';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '6a41a21e6a';
+const LINGUA_VER_ES = 'ea41f2da5f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22719,9 +22719,18 @@ document.getElementById('cartello')?.remove();</script>
              lo trovava staccato dal costo a cui si confronta. -->
         <div class="sped-punto" id="sellSpedPuntoField" style="display:none">
           <div id="sellSpedPuntoRiga">
-          <div class="sped-zona"><span class="sped-zona-nome">Locker / punto</span>
-            <div class="sats-input"><input id="sellSpedPunto" type="number" inputmode="numeric" placeholder="come a casa"><span class="suffix" id="sellSpedPuntoCur" style="pointer-events:none">sats</span></div></div>
-          <div class="sped-punto-nota">Facoltativo, spesso costa meno. Vuoto&nbsp;= come a casa; 0&nbsp;= gratis al punto.</div></div>
+          <!-- IL PREZZO DEL LOCKER SI FA NOTARE (18 dic 2026, caso
+               dell'ordine #328): la riga c'era da agosto, ma un
+               venditore l'ha lasciata vuota senza accorgersene e il
+               locker costava come l'indirizzo. Il nome prende la 📮
+               della riga sorella «📦 A un indirizzo», la nota perde
+               «casa» (regola del 13 ott) e, a riga vuota, una frase
+               dice ad alta voce QUANTO paghera' chi sceglie il locker
+               (`aggiornaPuntoCome`). -->
+          <div class="sped-zona"><span class="sped-zona-nome">📮 Locker / punto</span>
+            <div class="sats-input"><input id="sellSpedPunto" type="number" inputmode="numeric" placeholder="come a un indirizzo" oninput="aggiornaPuntoCome()"><span class="suffix" id="sellSpedPuntoCur" style="pointer-events:none">sats</span></div></div>
+          <div class="sped-punto-nota">Facoltativo, al locker spesso costa meno. Vuoto&nbsp;= come a un indirizzo; 0&nbsp;= gratis al locker.</div>
+          <div class="sped-punto-nota" id="sellSpedPuntoCome" style="display:none;font-weight:600"></div></div>
           <!-- «SOLO AL LOCKER» (8 dic 2026, cantiere solo-locker): la
                frase che il form non sapeva dire. Vive DENTRO il campo
                del punto, quindi la vede solo chi a una rete di punti
@@ -47081,10 +47090,19 @@ function renderAcquisto(){
   const scelteFatte = (!sceglieRete || !!d.rete) && (!!casa || !!d.tipoPunto);
   const reteDove = (!sceglieRete && reti.length) ? reti[0] : d.rete;
   const cosaDove = d.tipoPunto === 'locker' ? 'del locker' : 'del punto';
-  const campoDove = `${passo(nTipo + 1, `Dove? Nome o indirizzo ${cosaDove}${reteDove ? ' '+esc(reteDove) : ''}`)}
-    <input id="acqPunto" maxlength="120" value="${esc(d.punto)}"
+  /* I PUNTI INPOST VERI (18 dic 2026): sulla rete InPost il «dove» si
+     CERCA (`cercaInpostHTML`) e si tocca; la casella resta per il punto
+     scelto o salvato, e torna libera se InPost non risponde. */
+  const cercaIP = cercaInpostAcceso(reteDove);
+  const campoLibero = !cercaIP || !!(d.punto || '').trim() || inpostGiu('acq');
+  const campoDove = `${passo(nTipo + 1, cercaIP
+      ? (d.tipoPunto === 'banco' ? 'Dove? Cerca il punto InPost per città o CAP'
+                                 : 'Dove? Cerca il locker InPost per città o CAP')
+      : `Dove? Nome o indirizzo ${cosaDove}${reteDove ? ' '+esc(reteDove) : ''}`)}
+    ${cercaIP ? cercaInpostHTML('acq') : ''}
+    ${campoLibero ? `<input id="acqPunto" maxlength="120" value="${esc(d.punto)}"
       placeholder="Es. Via Roma 1, Pavia"
-      oninput="if(acqDati){acqDati.punto=this.value;acqDati.puntoToccato=true;aggiornaRigaRicorda()}">
+      oninput="if(acqDati){acqDati.punto=this.value;acqDati.puntoToccato=true;aggiornaRigaRicorda()}">` : ''}
     ${mappePunti(retiMappa, sceglieRete ? 'apriMappaCassa' : 'apriMappaPunti', false)}
     <div id="acqRicorda">${rigaRicordaPunto(d, retePerSalvare(d))}</div>
     ${notaOnionRecapito()}`;
@@ -73323,6 +73341,7 @@ function pannelloPuntoOrdine(o){
               chiedere davvero (per un anno qui arrivava un '' e si
               vedevano sempre tutte e due) */''}
         ${linkMappePunti(o.retePunto ? [o.retePunto] : [])}
+        ${cercaInpostAcceso(o.retePunto) ? cercaInpostHTML('ord') : ''}
         <textarea id="puntoRitiroInp" style="min-height:38px" maxlength="120"
           placeholder="Es. Locker InPost — Via Roma 1"
           oninput="puntoOrdineBozza={id:${o.id},testo:this.value}">${esc(bozza)}</textarea>
@@ -73435,6 +73454,94 @@ function chiudiPuntoACasa(){
    scrive quello degli ordini nati senza): solo il compratore, solo
    su 'locked' — il server e' il giudice, qui il gesto. Il testo
    viaggia nudo nel JSON e torna sotto esc(). */
+/* I PUNTI INPOST VERI (18 dic 2026, cantiere inpost-punti-veri, dal
+   caso dell'ordine #328: un locker scritto a mano che non esisteva).
+   La ricerca per citta' o CAP la fa il SERVER sull'elenco pubblico di
+   InPost (il telefono non bussa mai fuori: InPost non vede chi compra),
+   e tocca a un punto vero riempire la casella col testo che il server
+   ha composto — codice compreso, che e' quel che il server ricontrolla
+   a «Paga» e a «Salva il punto». Un solo componente per la cassa
+   ('acq') e per il pannello dell'ordine ('ord'): lo stato porta con se'
+   DI CHI e' (`rif`: l'oggetto della cassa o l'id dell'ordine), cosi'
+   un'altra cassa o un altro ordine non ereditano i risultati.
+   InPost giu' (503) o leva spenta (404): la casella libera di ieri. */
+let inpostPuntiOn = false;
+let inpostRicerca = {ctx:'', rif:null, q:'', punti:null, msg:'', giu:false};
+const INPOST_NIENTE = 'Nessun punto InPost trovato qui: prova con il CAP o un\'altra città.';
+const INPOST_GIU = 'Il controllo di InPost non risponde: scrivi il nome del punto come lo vedi sulla mappa.';
+function cercaInpostAcceso(rete){
+  return rete === 'InPost' && inpostPuntiOn && !DEMO;
+}
+function inpostRif(ctx){
+  return ctx === 'acq' ? acqDati : (currentOrder ? currentOrder.id : null);
+}
+function inpostStato(ctx){
+  const s = inpostRicerca;
+  return (s.ctx === ctx && s.rif === inpostRif(ctx) && s.rif != null)
+    ? s : {q:'', punti:null, msg:'', giu:false};
+}
+const inpostGiu = ctx => inpostStato(ctx).giu;
+function cercaInpostHTML(ctx){
+  const s = inpostStato(ctx);
+  const righe = (s.punti || []).map((p, i) =>
+    `<button type="button" class="btn ghost inpost-punto" data-i="${i}"
+       onclick="scegliInpost('${ctx}', +this.dataset.i)"
+       style="text-align:left;margin-top:6px">${p.tipo === 'locker' ? '📮' : '🏪'} ${esc(p.dove)} · ${esc(p.codice)}</button>`).join('');
+  return `<div class="inpost-cerca" id="inpostCerca_${ctx}" style="margin-top:6px">
+      <div style="display:flex;gap:6px;align-items:center">
+        <input id="inpostQ_${ctx}" maxlength="60" value="${esc(s.q)}" style="flex:1"
+          placeholder="Es. Pavia oppure 27100"
+          onkeydown="if(event.key==='Enter'){event.preventDefault();cercaInpost('${ctx}')}">
+        <button type="button" class="btn mini" style="width:auto;margin:0" onclick="cercaInpost('${ctx}')">🔎 Cerca</button></div>
+      ${s.msg ? `<div class="hint" style="margin-top:6px">${esc(s.msg)}</div>` : ''}
+      ${righe}</div>`;
+}
+async function cercaInpost(ctx){
+  haptic();
+  const q = (el('inpostQ_' + ctx)?.value || '').trim();
+  const rif = inpostRif(ctx);
+  if (q.length < 2 || rif == null) return;
+  let punti = null, msg = '', giu = false;
+  try {
+    const r = await fetch(`${API_BASE}/punti-inpost/cerca`, {method:'POST',
+      headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+      body: JSON.stringify({q})});
+    const d = await r.json().catch(()=>({}));
+    if (r.ok) {
+      punti = d.punti || [];
+      if (!punti.length) msg = INPOST_NIENTE;
+    } else if (r.status === 429) msg = d.detail || '';
+    else { msg = INPOST_GIU; giu = true; }
+  } catch (e) { msg = INPOST_GIU; giu = true; }
+  /* nel frattempo si puo' aver chiuso la cassa o cambiato ordine */
+  if (inpostRif(ctx) !== rif) return;
+  inpostRicerca = {ctx, rif, q, punti, msg, giu};
+  /* InPost giu' alla cassa: torna la casella libera, quindi si
+     ridisegna la cassa intera; altrimenti il solo riquadro */
+  if (ctx === 'acq' && giu) { renderAcquisto(); return; }
+  const box = el('inpostCerca_' + ctx);
+  if (box) box.outerHTML = cercaInpostHTML(ctx);
+}
+function scegliInpost(ctx, i){
+  const s = inpostStato(ctx), p = (s.punti || [])[i];
+  if (!p) return;
+  haptic();
+  inpostRicerca = {ctx:'', rif:null, q:'', punti:null, msg:'', giu:false};
+  if (ctx === 'acq') {
+    if (!acqDati) return;
+    acqDati.punto = p.punto;
+    acqDati.tipoPunto = p.tipo;
+    acqDati.puntoToccato = true;
+    renderAcquisto();
+    return;
+  }
+  const o = currentOrder; if (!o) return;
+  puntoOrdineBozza = {id:o.id, testo:p.punto};
+  o.tipoPunto = p.tipo;
+  const viva = orders.find(x => x.id === o.id);
+  if (viva) viva.tipoPunto = p.tipo;
+  ridisegnaPuntoOrdine();
+}
 async function salvaPuntoRitiro(){
   haptic();
   const o = currentOrder; if (!o) return;
@@ -83412,6 +83519,37 @@ function aggiornaSpedHint(){
     h.textContent = 'Chi compra potrà scegliere solo un locker o un punto '
       + 'di ritiro in Italia.' + (h.textContent ? ' ' + h.textContent : '');
   aggiornaSupplHint();
+  /* `typeof`: i banchi di prova ritagliano questa funzione da sola */
+  if (typeof aggiornaPuntoCome === 'function') aggiornaPuntoCome();
+}
+/* QUANTO PAGA CHI SCEGLIE IL LOCKER, A RIGA VUOTA (18 dic 2026, caso
+   dell'ordine #328): «vuoto = come a un indirizzo» e' una regola, e
+   una regola si legge e si scorda; la cifra accanto no. Parla solo
+   quando c'e' qualcosa da dire: riga del punto in vista (non «solo al
+   locker», che la nasconde), punto vuoto, indirizzo aperto e con un
+   costo vero — a costo zero «paga come a un indirizzo: gratis» non
+   insegnerebbe niente. */
+function aggiornaPuntoCome(){
+  const r = el('sellSpedPuntoCome');
+  if (!r) return;
+  const campo = el('sellSpedPuntoField'), riga = el('sellSpedPuntoRiga');
+  const vuoto = String(el('sellSpedPunto')?.value ?? '').trim() === '';
+  const casa = el('sellSped');
+  const vis = !!(campo && campo.style.display !== 'none'
+                 && (!riga || riga.style.display !== 'none'));
+  let cifra = '';
+  if (vis && vuoto && casa && !casa.disabled){
+    if (spedValuta === 'eur'){
+      const e = eurCampo('sellSped');
+      if (e > 0) cifra = `${fmtEur(e)} €`;
+    } else {
+      const n = parseInt(casa.value) || 0;
+      if (n > 0) cifra = `${fmt(n)} sats`;
+    }
+  }
+  r.textContent = cifra
+    ? `Ora chi sceglie il locker paga come a un indirizzo: ${cifra}.` : '';
+  r.style.display = cifra ? '' : 'none';
 }
 /* Il conto ad alta voce del supplemento, sotto il suo campo: e' la
    rete contro il refuso da ×1000 (5000 al posto di 5,00), che qui
@@ -85067,6 +85205,9 @@ function aggiornaConsegnaForm(){
     el('sellSpedPuntoField').style.display =
       (sped && !asta && !editandoNostr && (DEMO || offroPunti()))
         ? '' : 'none';
+  /* la riga del «quanto paga al locker» segue il campo (`typeof`: i
+     banchi ritagliano questa funzione da sola) */
+  if (typeof aggiornaPuntoCome === 'function') aggiornaPuntoCome();
   if (el('sellSpedExtraField'))
     el('sellSpedExtraField').style.display =
       (sped && !asta && !editandoNostr) ? '' : 'none';
@@ -159425,6 +159566,7 @@ async function avvia(){
     myBarattoloCond = me.barattolo_condiviso || null;
     servizioLeve = me.servizio_leve || null;
     bnbLeve = me.bnb_leve || null;
+    inpostPuntiOn = !!me.inpost_punti;
     aggiornaServizioVisibilita();
     lnAddrModifica = false;
     renderIdentita();

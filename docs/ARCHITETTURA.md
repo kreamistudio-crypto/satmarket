@@ -23927,6 +23927,29 @@
   stesse (`_punto_a_casa_chiuso`), e la spunta in pagina non c'è dove
   il server direbbe no. Col corriere compatibile l'accordo si ignora.
   La risposta porta `via_punto: false`, e la pagina lo segna sull'ordine.
+  I PUNTI INPOST VERI (18 dic 2026, cantiere inpost-punti-veri, dal
+  caso dell'ordine #328: un locker scritto a mano che non esisteva;
+  card di Andrea «Controllo vero con InPost»): sulla rete InPost il
+  punto non e' piu' testo libero. L'elenco pubblico di InPost Italia
+  (`INPOST_PUNTI_URL`, api-it-points.easypack24.net/v1/points: senza
+  account ne' chiave; `?city=`, `?post_code=`, `?status=Operating`,
+  `/CODICE` → 404 «point_not_found») lo legge SOLO il server, da una
+  porta sola (`_inpost_chiedi`, quella che il collaudo sostituisce):
+  il telefono chiede a `/api/punti-inpost/cerca` (freno `inpost_cerca`),
+  cosi' InPost non vede chi compra. `inpost_punto_reso` tiene i soli
+  punti «Operating» e compone NOI il testo («InPost Locker CODICE -
+  via, CAP citta'») e il tipo (`parcel_locker` = locker, il resto =
+  banco). Il giudice `inpost_punto_vero` cerca i codici nel testo (al
+  piu' tre, memoria di mezz'ora `_INPOST_LETTI`) e lo ricompone uguale,
+  cosi' il confronto della ripresa resta stabile; senza un codice
+  acceso e' 400 `MSG_INPOST_NON_TROVATO`; con InPost giu' passa com'e'
+  (la vendita non si ferma: resta «Questo punto non va bene»). Lo
+  chiamano `compra`, `_compra_set` e `indica_punto_ritiro`, sempre
+  prima di ogni scrittura. NON lo chiama `salva_punto_ritiro`: nel
+  Profilo la ricerca non c'e', e un punto salvato vecchio si ferma a
+  «Paga», dove c'e'. Poste resta testo libero (nessun elenco
+  pubblico). Leva di emergenza `INPOST_PUNTI_ATTIVO` (accesa di serie;
+  `inpost_punti` in /api/me): spenta, il campo libero di prima.
   L'EMAIL PER IL CORRIERE (ago 2026, tappa B della busta diretta, e la
   QUARTA volta che lo stesso buco morde): spedendo a un locker il
   venditore può mettere i recapiti del COMPRATORE come destinatario —

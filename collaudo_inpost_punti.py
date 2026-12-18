@@ -1,0 +1,444 @@
+"""I PUNTI INPOST VERI — il giro del server (cantiere inpost-punti-veri,
+18 dic 2026, dal caso dell'ordine #328: un locker scritto a mano che non
+esisteva; decisione di Andrea «Controllo vero con InPost», piano e testi
+approvati).
+
+Qui gira il SERVER VERO (`inpost_punto_reso`, `inpost_cerca`,
+`inpost_punto_vero`, la rotta /api/punti-inpost/cerca, `compra` e
+`indica_punto_ritiro`) su un database usa-e-getta. Finta e' solo la
+porta verso fuori, `_inpost_chiedi`: l'elenco finto ha la FORMA di
+quello vero (letto il 18 dic 2026 da api-it-points.easypack24.net:
+`items` coi punti, `name`, `status`, `type`, `address.line1/line2`;
+404 «point_not_found» per un codice che non c'e'). Niente esce dal
+computer.
+
+  1. le parti pure: il punto reso (solo «Operating», tipo dal `type`,
+     testo composto da noi), i codici trovati nel testo;
+  2. la ricerca: CAP o citta', solo punti accesi, il tetto, InPost giu';
+  3. la rotta: 404 a leva spenta, 503 col testo approvato, il freno;
+  4. il giudice: testo ricomposto, tipo vero, 400 per il punto che non
+     c'e' o e' spento, InPost giu' = passa com'e', la memoria, al piu'
+     tre codici, leva spenta = com'era;
+  5. «Paga»: il locker inventato non fa nascere l'ordine, quello vero
+     nasce col testo e il tipo di InPost; Poste non si controlla; lo
+     stesso dal carrello di un negozio (`_compra_set`);
+  6. «Salva il punto» dentro l'ordine: stesso giudice.
+
+USO:  python collaudo_inpost_punti.py
+"""
+import asyncio
+import os
+import sys
+import tempfile
+import types
+
+QUI = os.path.dirname(os.path.abspath(__file__))
+PASSATE = FALLITE = 0
+SRV = None
+CHIESTI = []        # (dove, params) di ogni domanda a InPost
+INVOICES = []
+GIU = {"si": False}
+UTENTE = {"id": 111, "nome": "Compra", "username": "compra", "admin": False}
+
+
+def punto(nome, *, status="Operating", tipo=("parcel_locker",),
+          line1="Via Romualdo Ghisoni 3", line2="27100 Pavia"):
+    return {"href": f"https://x/v1/points/{nome}", "country": "IT",
+            "name": nome, "display_name": f"InPost Locker {nome}",
+            "type": list(tipo), "status": status,
+            "address": {"line1": line1, "line2": line2},
+            "address_details": {"city": "Pavia", "post_code": "27100"}}
+
+
+ELENCO = {
+    "ITLPV01859P": punto("ITLPV01859P"),
+    "ITPAV17184": punto("ITPAV17184", tipo=("pok", "pop"),
+                        line1="Via Vigentina 29"),
+    "ITLPV04085P": punto("ITLPV04085P", status="Created",
+                         line1="Viale Cremona 185D"),
+}
+
+
+def prova(nome, atteso, avuto):
+    global PASSATE, FALLITE
+    if atteso == avuto:
+        PASSATE += 1
+        print(f"  ✓ {nome}")
+    else:
+        FALLITE += 1
+        print(f"  ✗ {nome}\n      atteso: {atteso!r}"
+              f"\n      avuto:  {avuto!r}")
+
+
+def alza(nome, fn, codice=400, dentro=""):
+    global PASSATE, FALLITE
+    try:
+        fn()
+    except Exception as e:
+        c = getattr(e, "status_code", None)
+        testo = str(getattr(e, "detail", e))
+        if c == codice and (not dentro or dentro.lower() in testo.lower()):
+            PASSATE += 1
+            print(f"  ✓ {nome}")
+            return
+        FALLITE += 1
+        print(f"  ✗ {nome}\n      atteso {codice} con {dentro!r}"
+              f"\n      avuto:  {c} {testo!r}")
+        return
+    FALLITE += 1
+    print(f"  ✗ {nome}\n      atteso un rifiuto, non e' arrivato")
+
+
+def avvio():
+    global SRV
+    if "server" in sys.modules:
+        raise SystemExit("⚠️  server e' gia' importato: questo "
+                         "script deve installare il suo config PRIMA.")
+    db = os.path.join(tempfile.mkdtemp(prefix="barattolo-inpost-"),
+                      "usa-e-getta.db")
+    cfg = types.ModuleType("config")
+    cfg.BOT_TOKEN = "0:collaudo"
+    cfg.ANTHROPIC_API_KEY = "INCOLLA_QUI"
+    cfg.LNBITS_URL = "http://127.0.0.1:1"
+    cfg.LNBITS_INVOICE_KEY = "INCOLLA_QUI"
+    cfg.LNBITS_ADMIN_KEY = "INCOLLA_QUI"
+    cfg.ADMIN_IDS = [999]
+    cfg.MODALITA_COLLAUDO = True
+    cfg.COMMISSIONE_PERCENTO = 0
+    cfg.ORE_CONFERMA = 72
+    cfg.GIORNI_AUTO_SBLOCCO = 10
+    cfg.MODELLO_RICERCA = "claude-haiku-4-5-20251001"
+    cfg.DB = db
+    cfg.PROTEZIONE_PERCENTO = 0
+    sys.modules["config"] = cfg
+    sys.path.insert(0, QUI)
+    os.chdir(QUI)
+    import server
+    SRV = server
+
+    async def chiedi_finto(dove, params=None):
+        CHIESTI.append((dove, dict(params or {})))
+        if GIU["si"]:
+            raise server.InpostGiu("ConnectTimeout")
+        if dove:
+            return ELENCO.get(dove.lstrip("/"))
+        p = params or {}
+        righe = [x for x in ELENCO.values()
+                 if (not p.get("status") or x["status"] == p["status"])
+                 and (p.get("post_code") in (None, "27100"))
+                 and (p.get("city") in (None, "Pavia"))]
+        return {"count": len(righe), "items": righe}
+
+    async def invoice_finta(sats, memo, expiry=None, cassaforte=""):
+        INVOICES.append(int(sats))
+        return {"payment_hash": f"hash{len(INVOICES)}",
+                "payment_request": f"lnbc{sats}collaudo{len(INVOICES)}"}
+
+    async def cambio_finto():
+        return 100_000.0
+
+    async def zitta(*a, **k):
+        return None
+
+    async def mai_pagata(_hash, _cassaforte=""):
+        return False
+
+    server._inpost_chiedi = chiedi_finto
+    server.crea_invoice_escrow = invoice_finta
+    server.invoice_pagata = mai_pagata
+    server.cambio_btc_eur = cambio_finto
+    server.notifica = zitta
+    server.notifica_ordine = zitta
+    server.polso_ordini_admin = lambda *a, **k: None
+    server.verifica_utente = lambda *a, **k: UTENTE
+    return db
+
+
+def esegui(x):
+    return asyncio.run(x) if asyncio.iscoroutine(x) else x
+
+
+def chiama(fn, corpo, *args):
+    async def leggi(_req):
+        return corpo
+    SRV.leggi_json = leggi
+    return asyncio.run(fn(*args, None) if args else fn(None))
+
+
+def azzera():
+    CHIESTI.clear()
+    SRV._INPOST_LETTI.clear()
+    GIU["si"] = False
+    SRV.INPOST_PUNTI_ATTIVO = True
+
+
+# ---------------------------------------------------------------
+def prove_pure():
+    print("\n── 1. LE PARTI PURE ──")
+    r = SRV.inpost_punto_reso(ELENCO["ITLPV01859P"])
+    prova("un locker acceso: codice, tipo, dove e testo composti da noi",
+          {"codice": "ITLPV01859P", "tipo": "locker",
+           "dove": "Via Romualdo Ghisoni 3, 27100 Pavia",
+           "punto": "InPost Locker ITLPV01859P - Via Romualdo Ghisoni 3, "
+                    "27100 Pavia"}, r)
+    prova("un negozio (pok/pop) e' un punto col banco",
+          ("banco", "InPost Punto ITPAV17184 - Via Vigentina 29, 27100 Pavia"),
+          (SRV.inpost_punto_reso(ELENCO["ITPAV17184"])["tipo"],
+           SRV.inpost_punto_reso(ELENCO["ITPAV17184"])["punto"]))
+    prova("un punto «Created» (non ancora acceso) non si propone",
+          {}, SRV.inpost_punto_reso(ELENCO["ITLPV04085P"]))
+    prova("...ne' uno «Disabled»", {},
+          SRV.inpost_punto_reso(punto("ITXX1", status="Disabled")))
+    prova("...ne' uno senza indirizzo", {},
+          SRV.inpost_punto_reso(punto("ITXX1", line1="", line2="")))
+    prova("...ne' uno col codice strano", {},
+          SRV.inpost_punto_reso(punto("<b>1</b>")))
+    prova("...ne' una risposta che non e' un punto", {},
+          SRV.inpost_punto_reso(["ITLPV01859P"]))
+    prova("i codici nel testo: solo parole con lettere E cifre",
+          ["ITLPV01859P"], SRV._INPOST_CODICE.findall(
+              "INPOST LOCKER ITLPV01859P - VIA ROMA 1, 27100 PAVIA"))
+
+
+def prove_ricerca():
+    print("\n── 2. LA RICERCA ──")
+    azzera()
+    punti = esegui(SRV.inpost_cerca("27100"))
+    prova("cinque cifre: si cerca per CAP, solo i punti accesi",
+          ("", {"status": "Operating", "per_page": SRV.INPOST_MAX_RISULTATI,
+                "post_code": "27100"}), CHIESTI[-1])
+    prova("...e tornano i due accesi, il «Created» no",
+          ["ITLPV01859P", "ITPAV17184"], [p["codice"] for p in punti])
+    esegui(SRV.inpost_cerca("  Pavia "))
+    prova("una parola: si cerca per citta', spazi tolti",
+          "Pavia", CHIESTI[-1][1].get("city"))
+    n = len(CHIESTI)
+    prova("meno di due lettere: niente domanda a InPost",
+          ([], n), (esegui(SRV.inpost_cerca("P")), len(CHIESTI)))
+    GIU["si"] = True
+    alza("InPost giu': la ricerca lo dice (InpostGiu)",
+         lambda: esegui(SRV.inpost_cerca("Pavia")), codice=None)
+
+
+def prove_rotta():
+    print("\n── 3. LA ROTTA «🔎 Cerca» ──")
+    azzera()
+    r = chiama(SRV.cerca_punti_inpost, {"q": "Pavia"})
+    prova("risponde coi punti", 2, len(r["punti"]))
+    GIU["si"] = True
+    alza("InPost giu': 503 col testo approvato",
+         lambda: chiama(SRV.cerca_punti_inpost, {"q": "Pavia"}),
+         codice=503, dentro=SRV.MSG_INPOST_GIU)
+    GIU["si"] = False
+    SRV.INPOST_PUNTI_ATTIVO = False
+    alza("leva spenta: 404",
+         lambda: chiama(SRV.cerca_punti_inpost, {"q": "Pavia"}), codice=404)
+    SRV.INPOST_PUNTI_ATTIVO = True
+    UTENTE["id"] = 4242
+    tetto = SRV.FRENI["inpost_cerca"][0]
+    for _ in range(tetto):
+        chiama(SRV.cerca_punti_inpost, {"q": "Pavia"})
+    alza(f"il freno: la ricerca numero {tetto + 1} dell'ora e' 429",
+         lambda: chiama(SRV.cerca_punti_inpost, {"q": "Pavia"}), codice=429)
+    UTENTE["id"] = 111
+
+
+def prove_giudice():
+    print("\n── 4. IL GIUDICE DEL PUNTO SCRITTO ──")
+    azzera()
+    vero = esegui(SRV.inpost_punto_vero("locker itlpv01859p, quello vicino"))
+    prova("il codice anche minuscolo: testo e tipo dall'elenco",
+          ("InPost Locker ITLPV01859P - Via Romualdo Ghisoni 3, 27100 Pavia",
+           "locker"), vero)
+    n = len(CHIESTI)
+    esegui(SRV.inpost_punto_vero(vero[0]))
+    prova("il testo ricomposto si ricontrolla dalla memoria, senza "
+          "bussare", n, len(CHIESTI))
+    prova("...e torna identico (la ripresa confronta il testo)",
+          vero, esegui(SRV.inpost_punto_vero(vero[0])))
+    alza("un locker senza codice (il caso #328) si rifiuta",
+         lambda: esegui(SRV.inpost_punto_vero("Locker InPost Via Roma 1")),
+         dentro=SRV.MSG_INPOST_NON_TROVATO)
+    alza("un codice che InPost non conosce si rifiuta",
+         lambda: esegui(SRV.inpost_punto_vero("ITNONC1")),
+         dentro="Non troviamo questo punto InPost")
+    alza("un punto non ancora acceso si rifiuta",
+         lambda: esegui(SRV.inpost_punto_vero("ITLPV04085P")),
+         dentro="Non troviamo")
+    CHIESTI.clear()
+    alza("al piu' tre codici provati per testo",
+         lambda: esegui(SRV.inpost_punto_vero("AA1 BB2 CC3 DD4 EE5")))
+    prova("...cioe' tre domande", 3, len(CHIESTI))
+    SRV._INPOST_LETTI.clear()
+    GIU["si"] = True
+    prova("InPost giu': il punto passa com'e' (la strada di ieri)",
+          ("ITLPV01859P vicino casa", ""),
+          esegui(SRV.inpost_punto_vero("ITLPV01859P vicino casa")))
+    alza("...ma senza nessun codice si rifiuta lo stesso",
+         lambda: esegui(SRV.inpost_punto_vero("Locker di via Roma")))
+    GIU["si"] = False
+    SRV.INPOST_PUNTI_ATTIVO = False
+    CHIESTI.clear()
+    prova("leva spenta: com'era, senza bussare",
+          ("Locker di via Roma", "", 0),
+          esegui(SRV.inpost_punto_vero("Locker di via Roma")) + (len(CHIESTI),))
+    SRV.INPOST_PUNTI_ATTIVO = True
+
+
+def semina(reti):
+    con = SRV.db()
+    for t in ("ordine_righe", "ordini", "annunci"):
+        con.execute(f"DELETE FROM {t}")
+    con.execute(
+        "INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,registrato,"
+        "spedizionieri,spedizioniere) VALUES(222,'Vende','neg22222',1,?,?)",
+        (reti, [s for s in reti.split("|") if s][0]))
+    con.execute("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,registrato)"
+                " VALUES(111,'Compra','neg11111',1)")
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+        "spedizione_sats) VALUES(222,'Cosa','desc',30000,'Altro',"
+        "'Torino (TO)','attivo',1,'spedizione',5,'sats','buono',1000)")
+    con.commit()
+    aid = cur.lastrowid
+    con.close()
+    return aid
+
+
+def compra(aid, extra):
+    corpo = {"annuncio_id": aid, "quantita": 1, "consegna": "spedizione",
+             "spedizione_via": "punto", "tipo_punto": "banco"}
+    corpo.update(extra)
+    return chiama(SRV.compra, corpo)
+
+
+def riga(oid):
+    con = SRV.db()
+    r = con.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+    con.close()
+    return r
+
+
+def ordini_nati():
+    con = SRV.db()
+    n = con.execute("SELECT COUNT(*) FROM ordini").fetchone()[0]
+    con.close()
+    return n
+
+
+def prove_paga():
+    print("\n── 5. «PAGA» ──")
+    azzera()
+    aid = semina("|InPost|")
+    alza("il locker inventato non passa",
+         lambda: compra(aid, {"punto_ritiro": "Locker InPost Via Roma 1"}),
+         dentro="Non troviamo questo punto InPost")
+    prova("...e non nasce nessun ordine", 0, ordini_nati())
+    r = compra(aid, {"punto_ritiro": "ITLPV01859P"})
+    o = riga(r["ordine_id"])
+    prova("il locker vero: l'ordine nasce col testo di InPost",
+          "InPost Locker ITLPV01859P - Via Romualdo Ghisoni 3, 27100 Pavia",
+          o["punto_ritiro"])
+    prova("...e col tipo vero (locker), non con quello mandato (banco)",
+          ("locker", "InPost"), (o["tipo_punto"], o["rete_punto"]))
+    GIU["si"] = True
+    SRV._INPOST_LETTI.clear()
+    aid = semina("|InPost|")
+    r = compra(aid, {"punto_ritiro": "ITLPV01859P accanto al bar"})
+    prova("InPost giu': l'ordine nasce col testo scritto",
+          ("ITLPV01859P accanto al bar", "banco"),
+          (riga(r["ordine_id"])["punto_ritiro"],
+           riga(r["ordine_id"])["tipo_punto"]))
+    GIU["si"] = False
+    CHIESTI.clear()
+    aid = semina("|Poste Italiane|")
+    r = compra(aid, {"punto_ritiro": "Ufficio postale di via Roma"})
+    prova("Poste non si controlla: nessuna domanda a InPost",
+          ("Ufficio postale di via Roma", 0),
+          (riga(r["ordine_id"])["punto_ritiro"], len(CHIESTI)))
+
+
+def prove_carrello():
+    print("\n── 5b. «PAGA» COL CARRELLO DI UN NEGOZIO ──")
+    azzera()
+    aid = semina("|InPost|")
+    con = SRV.db()
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+        "spedizione_sats) VALUES(222,'Altra','desc',20000,'Altro',"
+        "'Torino (TO)','attivo',1,'spedizione',5,'sats','buono',1000)")
+    con.commit()
+    aid2 = cur.lastrowid
+    con.close()
+    corpo = {"righe": [{"annuncio_id": aid, "quantita": 1},
+                       {"annuncio_id": aid2, "quantita": 1}],
+             "consegna": "spedizione", "spedizione_via": "punto",
+             "tipo_punto": "banco"}
+    alza("il locker inventato non passa nemmeno dal carrello",
+         lambda: chiama(SRV.compra, {**corpo,
+                                     "punto_ritiro": "Locker di via Po"}),
+         dentro="Non troviamo questo punto InPost")
+    prova("...e non nasce nessun ordine", 0, ordini_nati())
+    r = chiama(SRV.compra, {**corpo, "punto_ritiro": "itlpv01859p"})
+    o = riga(r["ordine_id"])
+    prova("il locker vero: l'ordine del carrello nasce col testo e il tipo "
+          "di InPost",
+          ("InPost Locker ITLPV01859P - Via Romualdo Ghisoni 3, 27100 Pavia",
+           "locker"), (o["punto_ritiro"], o["tipo_punto"]))
+
+
+def prove_ordine():
+    print("\n── 6. «SALVA IL PUNTO» DENTRO L'ORDINE ──")
+    azzera()
+    SRV.INPOST_PUNTI_ATTIVO = False
+    aid = semina("|InPost|")
+    r = compra(aid, {"punto_ritiro": "Un locker a caso"})
+    oid = r["ordine_id"]
+    con = SRV.db()
+    con.execute("UPDATE ordini SET stato='locked' WHERE id=?", (oid,))
+    con.commit()
+    con.close()
+    SRV.INPOST_PUNTI_ATTIVO = True
+    alza("correggere con un altro punto inventato non passa",
+         lambda: chiama(SRV.indica_punto_ritiro,
+                        {"punto_ritiro": "Locker InPost di via Po"}, oid),
+         dentro="Non troviamo questo punto InPost")
+    prova("...e il punto di prima resta", "Un locker a caso",
+          riga(oid)["punto_ritiro"])
+    d = chiama(SRV.indica_punto_ritiro,
+               {"punto_ritiro": "ITPAV17184", "tipo_punto": "locker"}, oid)
+    prova("un punto vero: testo e tipo di InPost nella risposta",
+          ("InPost Punto ITPAV17184 - Via Vigentina 29, 27100 Pavia", "banco"),
+          (d["punto_ritiro"], d["tipo_punto"]))
+    prova("...e in colonna",
+          ("InPost Punto ITPAV17184 - Via Vigentina 29, 27100 Pavia", "banco"),
+          (riga(oid)["punto_ritiro"], riga(oid)["tipo_punto"]))
+
+
+def main():
+    db = avvio()
+    print("=" * 66)
+    print("COLLAUDO DEI PUNTI INPOST VERI — database usa-e-getta, "
+          "InPost finto")
+    print("=" * 66)
+    prove_pure()
+    prove_ricerca()
+    prove_rotta()
+    prove_giudice()
+    prove_paga()
+    prove_carrello()
+    prove_ordine()
+    print("\n" + "=" * 66)
+    print(f"  {PASSATE} passate, {FALLITE} fallite")
+    print("=" * 66)
+    try:
+        os.remove(db)
+    except OSError:
+        pass
+    return 1 if FALLITE else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

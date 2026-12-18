@@ -246,6 +246,7 @@ collaudo_prestolo
 collaudo_prenotazioni_bnb
 collaudo_ical_bnb
 collaudo_importa_beb
+collaudo_inpost_punti
 collaudo_ordini_gruppo
 collaudo_brum_brum
 collaudo_brum_citta

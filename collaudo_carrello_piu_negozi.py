@@ -75,6 +75,9 @@ def avvio():
     cfg.LNBITS_ADMIN_KEY = "INCOLLA_QUI"
     cfg.ADMIN_IDS = [999]
     cfg.MODALITA_COLLAUDO = True
+    # (18 dic 2026) i punti di ritiro di qui sono testi di prova: il
+    # controllo dei punti InPost veri ha il suo (collaudo_inpost_punti)
+    cfg.INPOST_PUNTI_ATTIVO = False
     cfg.COMMISSIONE_PERCENTO = 0
     cfg.PROTEZIONE_PERCENTO = 0
     cfg.ORE_CONFERMA = 72

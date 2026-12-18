@@ -3534,6 +3534,9 @@ FRENI = {
     # (17 dic 2026) leggere il mini sito beb.it (una pagina) e prendere
     # le foto di una camera (fino a cinque): il server bussa fuori
     "beb_sito": (10, 3600), "beb_camera": (30, 3600),
+    # (18 dic 2026) cercare un punto InPost per citta' o CAP: il server
+    # chiede all'elenco di InPost, una ricerca per tocco di «Cerca»
+    "inpost_cerca": (60, 3600),
     "anteprima": (60, 3600),    # l'anteprima della foto sul server, per persona
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
@@ -42234,6 +42237,151 @@ def punto_barattolo_da_payload(grezzo: str, rete: str) -> tuple:
     return scelto, testo_punto_barattolo(vivi[scelto])
 
 
+# I PUNTI INPOST VERI (18 dic 2026, cantiere inpost-punti-veri, dal
+# caso dell'ordine #328): chi compra scriveva il locker a mano, nessuno
+# lo controllava, e un locker che non esiste ha fermato un ordine per
+# otto giorni — la segnalazione del venditore era arrivata, ma da li'
+# si poteva solo proporre un altro punto. InPost tiene un ELENCO
+# PUBBLICO dei suoi punti italiani (senza account e senza chiave, lo
+# stesso che usa la sua mappa): adesso alla cassa si CERCA per citta' o
+# CAP e si tocca un punto vero, e il server ricontrolla il codice a
+# ogni salvataggio. Decisione di Andrea (card del 18 dic, «Controllo
+# vero con InPost»), piano e testi approvati alle 11:37.
+#   1. LA RICERCA LA FA IL SERVER, MAI IL TELEFONO: InPost non vede chi
+#      compra (ne' l'IP ne' il telefono; chi viene dall'onion resta
+#      dov'e'), e una sola porta verso fuori (`_inpost_chiedi`) e' anche
+#      quella che il collaudo sostituisce.
+#   2. SOLO I PUNTI «Operating»: l'elenco tiene anche i «Created» (non
+#      ancora accesi), i «Disabled» e i «NonOperating» — un pacco
+#      spedito li' torna indietro.
+#   3. IL TESTO LO COMPONE IL SERVER dall'elenco («InPost Locker CODICE
+#      - via, CAP citta'»), come per i punti Barattolo: il codice dentro
+#      e' quello che il venditore scrive sull'etichetta, e ricomporlo
+#      uguale a ogni controllo tiene stabile il confronto della RIPRESA.
+#   4. INPOST GIU' = SI PASSA COME IERI: un elenco che non risponde non
+#      deve fermare una vendita. Il testo resta quello scritto, il
+#      journal lo dice, e c'e' sempre «Questo punto non va bene».
+#   5. POSTE RESTA COM'E': non ha un elenco pubblico.
+# Leva di emergenza accesa di serie: False nel config = si torna al
+# campo libero di prima, e la ricerca risponde 404.
+try:
+    from config import INPOST_PUNTI_ATTIVO
+    INPOST_PUNTI_ATTIVO = INPOST_PUNTI_ATTIVO is not False
+except ImportError:
+    INPOST_PUNTI_ATTIVO = True
+INPOST_PUNTI_URL = "https://api-it-points.easypack24.net/v1/points"
+INPOST_TEMPO_S = 6
+INPOST_MAX_RISULTATI = 20
+INPOST_MEMORIA_S = 30 * 60
+RETE_INPOST = "InPost"
+# i testi approvati da Andrea (18 dic 2026)
+MSG_INPOST_NON_TROVATO = ("Non troviamo questo punto InPost. Cercalo per "
+                          "città o CAP e toccalo nell'elenco.")
+MSG_INPOST_NIENTE = ("Nessun punto InPost trovato qui: prova con il CAP o "
+                     "un'altra città.")
+MSG_INPOST_GIU = ("Il controllo di InPost non risponde: scrivi il nome del "
+                  "punto come lo vedi sulla mappa.")
+# un codice InPost: lettere, poi lettere e cifre, almeno una cifra
+# (ITLPV01859P, ANCIEXPO26, KRA02APP). Si cerca nel testo MAIUSCOLO, e
+# le parole senza cifre («INPOST», «LOCKER», «ROMA») non passano mai.
+_INPOST_CODICE = re.compile(r"\b([A-Z]{2,}[A-Z0-9]*[0-9][A-Z0-9]*)\b")
+_INPOST_LETTI: dict = {}         # codice -> (scade, punto reso o None)
+
+
+class InpostGiu(Exception):
+    """L'elenco di InPost non ha risposto come doveva (rete, tempo,
+    risposta strana): chi chiama decide la strada di ieri."""
+
+
+async def _inpost_chiedi(dove: str, params: dict | None = None):
+    """La SOLA porta verso InPost: il JSON della risposta, None per un
+    punto che non esiste (404), InpostGiu per tutto il resto. Il
+    collaudo sostituisce questa funzione e nient'altro."""
+    try:
+        async with httpx.AsyncClient(timeout=INPOST_TEMPO_S,
+                                     follow_redirects=False) as c:
+            r = await c.get(INPOST_PUNTI_URL + dove, params=params or {},
+                            headers={"Accept": "application/json"})
+    except (httpx.HTTPError, OSError, asyncio.TimeoutError) as e:
+        raise InpostGiu(type(e).__name__)
+    if r.status_code == 404:
+        return None
+    if r.status_code != 200:
+        raise InpostGiu(f"http {r.status_code}")
+    try:
+        return r.json()
+    except ValueError:
+        raise InpostGiu("json")
+
+
+def inpost_punto_reso(p) -> dict:
+    """Un punto dell'elenco nella forma nostra, o {} se non e' un punto
+    da proporre (spento, senza codice, senza indirizzo). Il tipo segue
+    `TIPI_PUNTO`: il locker automatico e' «locker», tutto il resto
+    (negozi «pok/pop») e' un punto col banco."""
+    if not isinstance(p, dict) or p.get("status") != "Operating":
+        return {}
+    codice = str(p.get("name") or "").strip().upper()
+    ind = p.get("address") if isinstance(p.get("address"), dict) else {}
+    riga1 = " ".join(str(ind.get("line1") or "").split())
+    riga2 = " ".join(str(ind.get("line2") or "").split())
+    if not _INPOST_CODICE.fullmatch(codice) or not (riga1 or riga2):
+        return {}
+    tipi = p.get("type") if isinstance(p.get("type"), list) else []
+    tipo = "locker" if "parcel_locker" in tipi else "banco"
+    dove = ", ".join(x for x in (riga1, riga2) if x)
+    nome = "Locker" if tipo == "locker" else "Punto"
+    return {"codice": codice, "tipo": tipo, "dove": dove[:90],
+            "punto": _testo_punto(f"InPost {nome} {codice} - {dove}")}
+
+
+async def inpost_cerca(q: str) -> list:
+    """I punti accesi per citta' o CAP (cinque cifre = CAP), al piu'
+    `INPOST_MAX_RISULTATI`. InpostGiu se l'elenco non risponde."""
+    q = " ".join(str(q or "").split())[:60]
+    if len(q) < 2:
+        return []
+    params = {"status": "Operating", "per_page": INPOST_MAX_RISULTATI}
+    params["post_code" if re.fullmatch(r"\d{5}", q) else "city"] = q
+    dati = await _inpost_chiedi("", params)
+    righe = (dati or {}).get("items") if isinstance(dati, dict) else None
+    resi = [inpost_punto_reso(p) for p in (righe or [])]
+    return [p for p in resi if p][:INPOST_MAX_RISULTATI]
+
+
+async def inpost_punto_vero(testo: str):
+    """Il giudice del punto InPost scritto: `(testo, tipo)` col testo
+    ricomposto dall'elenco, `(testo, '')` invariato se l'elenco non
+    risponde (la strada di ieri), 400 se nel testo non c'e' un codice
+    di un punto acceso. Si provano al piu' tre parole-codice: il testo
+    lo scrive chi compra, e il server bussa fuori per ognuna."""
+    if not INPOST_PUNTI_ATTIVO:
+        return testo, ""
+    candidati = list(dict.fromkeys(_INPOST_CODICE.findall(
+        str(testo or "").upper())))[:3]
+    adesso = time.time()
+    for k in [k for k, v in _INPOST_LETTI.items() if v[0] < adesso]:
+        _INPOST_LETTI.pop(k, None)
+    giu = False
+    for codice in candidati:
+        if codice in _INPOST_LETTI:
+            reso = _INPOST_LETTI[codice][1]
+        else:
+            try:
+                reso = inpost_punto_reso(await _inpost_chiedi("/" + codice)) or None
+            except InpostGiu as e:
+                print(f"📮 InPost: elenco non letto per {codice}: {e}",
+                      flush=True)
+                giu = True
+                continue
+            _INPOST_LETTI[codice] = (adesso + INPOST_MEMORIA_S, reso)
+        if reso:
+            return reso["punto"], reso["tipo"]
+    if giu:
+        return testo, ""
+    raise HTTPException(400, MSG_INPOST_NON_TROVATO)
+
+
 # CHE TIPO DI PUNTO (ago 2026, la seconda meta' del cantiere dei
 # corrieri): un LOCKER automatico e un punto col banco non sono la
 # stessa consegna — il venditore compra un'etichetta DIVERSA, ed e' il
@@ -53871,6 +54019,10 @@ def _leve_stato():
                          "salvati ma non si leggono, le notti prese fuori "
                          "non chiudono piu' quelle di qui e il link .ics "
                          "di Barattolo risponde 404"),
+            _leva("Punti InPost controllati",
+                  "INPOST_PUNTI_ATTIVO", bool(INPOST_PUNTI_ATTIVO),
+                  spento="alla cassa il punto InPost torna un campo "
+                         "libero, e nessuno controlla che esista"),
             _leva("Prenotazioni del B&B: importa da beb.it",
                   "BNB_IMPORTA_BEB_ATTIVO", bool(BNB_IMPORTA_BEB_ATTIVO),
                   spento="il tasto «Importa da beb.it» sparisce da "
@@ -64447,6 +64599,18 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             con.close()
             raise HTTPException(400, "Indica il punto di ritiro (nome o "
                                      "indirizzo del punto)")
+        elif rete == RETE_INPOST:
+            # I PUNTI INPOST VERI (18 dic 2026): il codice dentro il
+            # testo dev'essere di un punto acceso nell'elenco di InPost;
+            # testo e tipo li ricompone il server (InPost giu' = passa
+            # com'e', la strada di ieri). Si bussa fuori PRIMA di ogni
+            # scrittura: qui sopra ci sono solo letture.
+            try:
+                punto, tipo_vero = await inpost_punto_vero(punto)
+            except HTTPException:
+                con.close()
+                raise
+            tipo = tipo_vero or tipo
     else:
         punto = ""
         rete = tipo = pid = ""
@@ -69963,6 +70127,18 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             con.close()
             raise HTTPException(400, "Indica il punto di ritiro (nome o "
                                      "indirizzo del punto)")
+        elif rete == RETE_INPOST:
+            # I PUNTI INPOST VERI (18 dic 2026): il codice dentro il
+            # testo dev'essere di un punto acceso nell'elenco di InPost;
+            # testo e tipo li ricompone il server (InPost giu' = passa
+            # com'e', la strada di ieri). Si bussa fuori PRIMA di ogni
+            # scrittura: qui sopra ci sono solo letture.
+            try:
+                punto, tipo_vero = await inpost_punto_vero(punto)
+            except HTTPException:
+                con.close()
+                raise
+            tipo = tipo_vero or tipo
     else:
         punto = ""
         rete = tipo = pid = ""
@@ -72236,6 +72412,16 @@ async def indica_punto_ritiro(ordine_id: int, req: Request,
     # cancellare un tipo che qualcuno aveva scelto.
     tipo = tipo_punto_da_payload(d.get("tipo_punto")) \
         if "tipo_punto" in d else (o["tipo_punto"] or "")
+    # I PUNTI INPOST VERI (18 dic 2026): anche la correzione passa dal
+    # giudice — e' la porta da cui il punto inesistente dell'ordine
+    # #328 sarebbe rientrato. Qui sopra solo letture.
+    if (o["rete_punto"] or "") == RETE_INPOST:
+        try:
+            punto, tipo_vero = await inpost_punto_vero(punto)
+        except HTTPException:
+            con.close()
+            raise
+        tipo = tipo_vero or tipo
     cambiato = ((o["punto_ritiro"] or "") != punto
                 or (o["tipo_punto"] or "") != tipo)
     # SCRIVERE IL PUNTO CHIUDE L'OBIEZIONE (ago 2026), ed e' cio' che
@@ -80378,6 +80564,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         "giorni_avanti": BNB_GIORNI_AVANTI,
         # (17 dic 2026) il tasto «📥 Importa da beb.it» in «Affittare»
         "importa_beb": bool(BNB_IMPORTA_BEB_ATTIVO)}
+    # (18 dic 2026) la ricerca dei punti InPost veri alla cassa e
+    # nell'ordine: spenta, torna il campo libero di prima
+    profilo["inpost_punti"] = bool(INPOST_PUNTI_ATTIVO)
     # ...e quella dello SWAP (16 ott 2026): decide il vestito della
     # quarta cella della nav (Aste o Swap) e se la pagina «Swap» si
     # raggiunge. Solo qui e non nella busta di vetrina: lo swap e' degli
@@ -83147,6 +83336,26 @@ async def mm_annulla(req: Request, x_tg_init_data: str = Header(""),
     _mm_dopo(user["id"], gesti, decadute)
     return {"ok": True, "azione": azione, "ripristinati": rimessi,
             "fuori": fuori}
+
+
+@app.post("/api/punti-inpost/cerca")
+async def cerca_punti_inpost(req: Request, x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """«🔎 Cerca» alla cassa e nell'ordine: i punti InPost accesi per
+    citta' o CAP, dall'elenco di InPost letto dal SERVER (i perche' in
+    «I PUNTI INPOST VERI»). 404 a leva spenta, 503 col testo approvato
+    se InPost non risponde: il client torna al campo libero."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not INPOST_PUNTI_ATTIVO:
+        raise HTTPException(404, "Non disponibile")
+    d = await leggi_json(req)
+    _frena("inpost_cerca", user["id"])
+    try:
+        punti = await inpost_cerca(d.get("q"))
+    except InpostGiu as e:
+        print(f"📮 InPost: ricerca non riuscita: {e}", flush=True)
+        raise HTTPException(503, MSG_INPOST_GIU)
+    return {"punti": punti}
 
 
 @app.post("/api/me/punti-ritiro")

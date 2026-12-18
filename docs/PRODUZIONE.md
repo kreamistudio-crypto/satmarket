@@ -6820,3 +6820,14 @@ IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
   (stesso pannello, portafoglio del salvadanaio → Ricevi): il nodo non può
   pagare LNbits. Quei sats sono commissioni di Barattolo che tornano
   dentro: nei conti del nodo non sono soldi di Andrea.
+
+- L'ELENCO DEI PUNTI INPOST (18 dic 2026, cantiere inpost-punti-veri):
+  il server bussa a `https://api-it-points.easypack24.net/v1/points`
+  (pubblico, senza chiave) per la ricerca dei locker alla cassa e per
+  ricontrollare il punto a «Paga» e a «Salva il punto». Se il VPS non lo
+  raggiunge niente si rompe (si torna al campo libero di prima), ma il
+  controllo non c'e': nel journal compare «📮 InPost: … non letto».
+  Prova dal VPS, in sola lettura: `curl -s -o /dev/null -w '%{http_code}\n'
+  "https://api-it-points.easypack24.net/v1/points/ITLPV01859P"` deve
+  dire 200. Interruttore d'emergenza: `INPOST_PUNTI_ATTIVO = False` nel
+  config (o dal pannello, «Punti InPost controllati»).
