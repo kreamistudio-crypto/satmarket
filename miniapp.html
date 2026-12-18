@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '9ce300344e';
+const LINGUA_VER = '6882cea8a9';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '665f51a25e';
+const LINGUA_VER_ES = '22d2fdcdd9';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -112341,7 +112341,7 @@ function viaEuroOcInTelegram(e){
   const link = l && l.id && !set ? `${tgMiniappLink}?startapp=annuncio_${Number(l.id)}` : tgMiniappLink;
   chiediConferma({
     titolo: 'Il tuo wallet on-chain è in Telegram',
-    corpo: 'Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l\'acquisto da @ilbarattolobot.',
+    corpo: `Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l'acquisto da @${BOT_TG}.`,
     etichetta: 'Apri in Telegram',
     poi: () => { window.open(link, '_blank', 'noopener'); }
   });

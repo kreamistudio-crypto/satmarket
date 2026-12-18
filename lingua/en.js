@@ -17222,7 +17222,7 @@
   "reso spedito": "return shipped",
   "in disputa": "in dispute",
   "Il tuo wallet on-chain è in Telegram": "Your on-chain wallet is in Telegram",
-  "Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l'acquisto da @ilbarattolobot.": "This offer needs your on-chain wallet, which is in Telegram: complete the purchase from @ilbarattolobot.",
+  "Per questa offerta serve il tuo wallet on-chain, che sta in Telegram: completa l'acquisto da @{}.": "This offer needs your on-chain wallet, which is in Telegram: complete the purchase from @{}.",
   "Apri in Telegram": "Open in Telegram",
   /* ---- la chat dalle 12 parole, «Collega questo browser» (18 dic 2026) ---- */
   "🔗 Collega questo browser": "🔗 Link this browser",

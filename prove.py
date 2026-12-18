@@ -247502,6 +247502,7 @@ console.log(JSON.stringify(r));
               True, "if (!viaEuroOcInTelegram(e)) toast((e && e.message) || 'errore', 8000);"
               in _fn_js(mini, nome))
     banco_tg = ("let conf = null, aperto = '', inTg = false; const tgMiniappLink = 'https://t.me/ilbarattolobot/app';\n"
+                "const BOT_TG = 'ilbarattolobot';\n"
                 "const currentListing = {id: 7}; const acqDati = {tipo: 'uno'};\n"
                 "const cloudTelegram = () => inTg; const chiediConferma = c => { conf = c; };\n"
                 "const window = {open: u => { aperto = u; }};\n"
