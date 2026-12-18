@@ -139478,19 +139478,72 @@ LUOGHI_SPAGNA_DOPPI = ("gran canaria", "las palmas", "san sebastian",
                        "costa del sol", "pais vasco", "castilla y leon",
                        "castilla la mancha", "sant cugat", "la rioja")
 
+# GLI ALTRI PAESI NELLA ZONA (18 dic 2026, revisione della promozione):
+# le citta' di `LUOGHI_SPAGNA` hanno gemelle oltreoceano — «Córdoba,
+# Argentina», «Guadalajara, México», «Cartagena, Colombia», «Valencia,
+# Venezuela», «Barcelona, Anzoátegui» — e la sola citta' le faceva
+# passare per Spagna: un account aperto e un benvenuto mandato a uno
+# sconosciuto che di qui non e'. Se la zona NOMINA un altro paese,
+# l'annuncio non e' spagnolo, qualunque citta' dica e qualunque lingua
+# parli. A parole intere, gia' normalizzate: i paesi di lingua spagnola
+# e portoghese, piu' i vicini e gli Stati Uniti (dove si scrive spesso
+# in spagnolo). «el salvador» e «costa rica» sono doppi come i luoghi.
+ALTRI_PAESI_ZONA = frozenset("""
+    argentina mexico colombia venezuela chile peru uruguay paraguay
+    bolivia ecuador cuba dominicana panama guatemala honduras nicaragua
+    brasil brazil portugal usa eeuu filipinas philippines andorra
+    francia france franca gibraltar
+""".split())
+ALTRI_PAESI_ZONA_DOPPI = ("el salvador", "costa rica", "puerto rico",
+                          "estados unidos", "united states",
+                          "republica dominicana", "guinea ecuatorial")
+# ...e le sigle, ma solo come ULTIMA parola della zona («Córdoba, AR»):
+# altrove due lettere sono troppo poco per dire un paese
+SIGLE_ALTRI_PAESI = frozenset("""
+    ar mx co ve cl pe uy py bo ec cu do pa gt hn sv ni cr pr br pt us
+""".split())
+
 # Le parole funzione dello spagnolo e del catalano, gia' normalizzate.
 # SOLO quelle che l'italiano non usa: «con», «una», «la», «del», «al»,
 # «se», «per», «pero» (però), «poco», «uso» sono di tutte e due, e
 # qui farebbero passare un italiano per
 # spagnolo (che comunque l'italiano lo prende prima: `paese_evento_nostr`
 # chiede prima l'italiano).
+# ...E SOLO QUELLE CHE IL PORTOGHESE NON HA (18 dic 2026, revisione della
+# promozione): «para», «por», «como», «estado», «entrega», «usado»,
+# «envio», «gastos» sono anche portoghesi, e un annuncio di Lisbona in
+# euro ne mette insieme tre senza fatica. Il Portogallo usa l'euro, quindi
+# la prova «lingua + euro» non lo ferma: lo devono fermare le parole.
+# Restano quelle che il portoghese scrive diverso («muy»/«muito»,
+# «precio»/«preço», «sin»/«sem», «y»/«e», «caja»/«caixa»). Il prezzo da
+# pagare: il galiziano, che e' di Spagna ma somiglia al portoghese, conta
+# meno parole — su Nostr il 18 dic non ce n'era.
+PAROLE_FUNZIONE_PT = frozenset("""
+    para por como esta estado entrega usado envio gastos unidades fins
+""".split())
 PAROLE_FUNZIONE_ES = frozenset("""
     el los las para por muy tambien esta estado nuevo nueva envio
     precio incluye sin como unidades tamano y perfecto disponible
     gastos entrega talla caja usado
     amb els molt tambe nou preu enviament condicions dels fins
     estat perfectes inclou aquest aquesta venc
-""".split()) - PAROLE_FUNZIONE_IT
+""".split()) - PAROLE_FUNZIONE_IT - PAROLE_FUNZIONE_PT
+
+
+def zona_altro_paese(zona: str) -> str:
+    """Il paese straniero (non Spagna) che la zona GIA' NORMALIZZATA
+    nomina, '' se non ne nomina. Il perche' sta sopra, a
+    `ALTRI_PAESI_ZONA`."""
+    parole = zona.split()
+    trovati = set(parole) & ALTRI_PAESI_ZONA
+    if trovati:
+        return sorted(trovati)[0]
+    for doppio in ALTRI_PAESI_ZONA_DOPPI:
+        if f" {doppio} " in f" {zona} ":
+            return doppio
+    if parole and parole[-1] in SIGLE_ALTRI_PAESI:
+        return parole[-1]
+    return ""
 
 
 def annuncio_spagnolo(evento) -> str:
@@ -139505,6 +139558,10 @@ def annuncio_spagnolo(evento) -> str:
 
     zona = normalizza(tag_primo("location"))
     parole_zona = set(zona.split())
+    # 0) la zona nomina un ALTRO paese: non e' Spagna, punto (la citta'
+    #    gemella e la lingua in comune non bastano a cambiarlo)
+    if zona_altro_paese(zona):
+        return ""
     # 1) la zona e' un luogo spagnolo
     luogo = parole_zona & LUOGHI_SPAGNA
     if luogo:
@@ -139763,6 +139820,24 @@ def _da_giudicare(prodotti: list, npub: str, venditore_id: int):
     return nuovi, noti
 
 
+def ha_annunci_qui(npub: str, venditore_id: int) -> bool:
+    """Vero se il venditore ha gia' almeno un annuncio qui (suo o
+    importato dalla sua chiave), che non sia stato rimosso. E' il confine
+    della regola delle piattaforme nel vaglio: chi non ha niente qui e
+    firma copie per conto d'altri resta fuori del tutto; chi ha gia'
+    annunci perde solo le copie, e i suoi continuano ad aggiornarsi.
+    Un rimosso non conta: e' una decisione, e non deve riaprire la porta
+    a una piattaforma."""
+    con = db()
+    try:
+        return con.execute(
+            "SELECT 1 FROM annunci WHERE (venditore_id=? OR "
+            "contatto_nostr=?) AND stato<>'rimosso' LIMIT 1",
+            (venditore_id, npub)).fetchone() is not None
+    finally:
+        con.close()
+
+
 def _vaglio_nostr(loop, npub: str, venditore_id: int):
     """Costruisce il filtro che `importa_venditore` chiama prima di
     scrivere: firma verificata, lingua italiana, moderazione piena.
@@ -139796,14 +139871,24 @@ def _vaglio_nostr(loop, npub: str, venditore_id: int):
             if paese:
                 e["_paese"] = paese
                 italiani.append(e)
-        if copie:
+        if copie and not ha_annunci_qui(npub, venditore_id):
             # CHI FIRMA PER CONTO D'ALTRI E' UNA PIATTAFORMA, e non vende
             # niente qui: nemmeno gli annunci che pubblica SENZA tag p
             # (Mercasats lo fa per chi non ha una chiave e si contatta
             # su Telegram) — i sats di chi compra andrebbero a lei.
+            # ...MA SOLO SE QUI NON HA GIA' ANNUNCI (18 dic 2026,
+            # revisione della promozione): il vaglio vuoto non spegne
+            # niente, CONGELA. Gli annunci gia' importati restavano in
+            # vetrina, comprabili al prezzo e coi pezzi di ieri, perche'
+            # nessun aggiornamento passava piu'. Uno dei nostri che una
+            # volta pubblica per conto di un amico perde la sola copia.
             print(f"  🪞 {copie} copie pubblicate per conto di un altro: "
                   f"chiave di una piattaforma, nessun suo annuncio entra")
             return []
+        if copie:
+            print(f"  🪞 {copie} copie pubblicate per conto di un altro: "
+                  f"ignorate (il venditore ha gia' annunci qui, i suoi "
+                  f"continuano ad aggiornarsi)")
         if len(italiani) + copie < len(firmati):
             print(f"  🌍 {len(firmati) - len(italiani) - copie} eventi né "
                   f"italiani né spagnoli: ignorati")

@@ -509,6 +509,39 @@ def prove_import_spagna():
     prova("tedesco in euro: NON entra", "",
           paese(ev("Umbauset für Fritz!Box", "Umbauset für die Fritz!Box "
                    "mit 3 Antennen", zona="Deutschland")))
+    # GLI ALTRI PAESI (18 dic 2026, revisione della promozione): la
+    # citta' gemella oltreoceano e la zona che nomina un altro paese
+    for zona in ("Córdoba, Argentina", "Guadalajara, México",
+                 "Cartagena, Colombia", "Valencia, Venezuela",
+                 "Barcelona, Anzoátegui, Venezuela", "Granada, Nicaragua",
+                 "Santander, Colombia", "Toledo, Ohio, USA",
+                 "Córdoba, AR", "San José, Costa Rica",
+                 "Lisboa, Portugal"):
+        prova(f"«{zona}»: NON entra", "",
+              paese(ev("Consola", "Consola en perfecto estado y con caja, "
+                       "muy bonita", zona=zona, t=("mercasats",))))
+    # ...ma la Spagna con la sigla o il nome resta Spagna, e una citta'
+    # che finisce con due lettere qualunque non e' una sigla straniera
+    prova("«Valencia, España»: Spagna", "ES",
+          paese(ev("Consola", zona="Valencia, España")))
+    prova("«Córdoba, ES»: Spagna", "ES", paese(ev("Consola",
+                                                     zona="Córdoba, ES")))
+    prova("una sigla straniera in mezzo alla zona non basta", "ES",
+          paese(ev("Consola", zona="Sabadell co Barcelona")))
+    # IL PORTOGHESE IN EURO, con le parole in comune: fuori
+    prova("portoghese in euro (para, por, como, estado, entrega, "
+          "usado): NON entra", "",
+          paese(ev("Bicicleta usada",
+                   "Bicicleta em bom estado, usado para passeios, como "
+                   "nova. Entrega por correio, gastos de envio incluidos",
+                   zona="Lisboa")))
+    prova("...nemmeno senza zona", "",
+          paese(ev("Telemóvel", "Vendo por motivo de mudança, como novo, "
+                   "estado impecável, entrega em mão, usado poucas vezes "
+                   "para chamadas")))
+    prova("le parole portoghesi non contano piu' per lo spagnolo", set(),
+          {"para", "por", "como", "estado", "entrega", "usado", "envio",
+           "gastos"} & amb["PAROLE_FUNZIONE_ES"])
     # L'ITALIANO RESTA ITALIANO, anche con parole in comune
     prova("italiano in euro: Italia, non Spagna", "IT",
           paese(ev("Bici da corsa", "Vendo la bici che non uso piu, con "
@@ -549,6 +582,45 @@ def prove_import_spagna():
     prova("...e la chiave che ha copie non importa niente", True,
           "nessun suo annuncio entra\")\n            return []"
           in pezzo("_vaglio_nostr"))
+    # IL VAGLIO DAVVERO (18 dic 2026, revisione della promozione): una
+    # copia scarta tutto SOLO a chi qui non ha ancora annunci; chi ne ha
+    # perde la copia e i suoi continuano ad aggiornarsi
+    import sqlite3
+    import tempfile
+    cartella = tempfile.mkdtemp()
+    percorso = os.path.join(cartella, "v.db")
+    c = sqlite3.connect(percorso)
+    c.execute("CREATE TABLE annunci (id INTEGER PRIMARY KEY, "
+              "venditore_id INT, contatto_nostr TEXT, stato TEXT)")
+    c.execute("INSERT INTO annunci (venditore_id, contatto_nostr, stato) "
+              "VALUES (-5, 'npub1nostro', 'attivo')")
+    c.execute("INSERT INTO annunci (venditore_id, contatto_nostr, stato) "
+              "VALUES (-7, 'npub1rimosso', 'rimosso')")
+    c.commit()
+    c.close()
+    amb.update({"db": lambda: sqlite3.connect(percorso),
+                "verifica_firma_nostr": lambda e: True,
+                "_da_giudicare": lambda ev_, n, v: ([], list(ev_)),
+                "asyncio": None, "_modera_eventi_nostr": None})
+    exec(pezzo("ha_annunci_qui"), amb)
+    exec(pezzo("_vaglio_nostr"), amb)
+    lotto = [ev("Bici", "Vendo la bici che non uso piu, con freni nuovi",
+                zona="Brescia", autore="9a" * 32),
+             ev("Bici dell'amico", "Vendo la bici di un amico, con freni "
+                "nuovi e senza graffi", zona="Brescia", autore="9a" * 32,
+                venditore="0" * 64)]
+    vaglio = amb["_vaglio_nostr"](None, "npub1nostro", -5)
+    prova("chi ha gia' annunci qui: entra il suo, la copia no",
+          ["Bici"], [e["tags"][0][1] for e in vaglio(list(lotto))])
+    vaglio = amb["_vaglio_nostr"](None, "npub1nuovo", -6)
+    prova("chi non ha niente qui e firma una copia: niente entra", [],
+          vaglio(list(lotto)))
+    vaglio = amb["_vaglio_nostr"](None, "npub1rimosso", -7)
+    prova("un annuncio rimosso non riapre la porta", [],
+          vaglio(list(lotto)))
+    vaglio = amb["_vaglio_nostr"](None, "npub1nuovo", -6)
+    prova("senza copie il venditore nuovo entra come sempre", ["Bici"],
+          [e["tags"][0][1] for e in vaglio(lotto[:1])])
     prova("la scoperta scarta le copie e chiede il paese", True,
           "copia_di_piattaforma(e)" in pezzo("scopri_venditori_nostr")
           and "paese_evento_nostr(e)" in pezzo("scopri_venditori_nostr"))

@@ -27821,7 +27821,11 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   primo), 'ES' (`annuncio_spagnolo`, leva `IMPORT_NOSTR_SPAGNA`) o ''.
   Lo spagnolo da solo non basta (è anche l'Argentina): serve la zona in
   Spagna (`LUOGHI_SPAGNA`), oppure la lingua con l'euro o col tag
-  «mercasats». Il paese viaggia sull'evento come marchio `_paese` (il
+  «mercasats». Una zona che nomina un ALTRO paese (`zona_altro_paese`:
+  «Córdoba, Argentina», «Valencia, Venezuela», «…, AR» come ultima
+  parola) non è mai Spagna, e le parole contate sono solo quelle che né
+  l'italiano né il portoghese hanno (`PAROLE_FUNZIONE_PT`: il Portogallo
+  usa l'euro, la prova «lingua + euro» non lo ferma). Il paese viaggia sull'evento come marchio `_paese` (il
   gemello di `_revisione`) e l'import lo scrive in
   `annunci.paese_domestico` (`importa_nostr.paese_di_casa`): è quel che
   accende la vetrina «Solo Spagna». Il venditore spagnolo nasce con
@@ -27830,7 +27834,10 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `copia_di_piattaforma` = un evento che dichiara un ALTRO venditore
   (`p … seller`); chi firma anche solo una copia è una piattaforma e
   nessun suo annuncio entra (né scoperta né import), perché i sats di
-  chi compra andrebbero a lei e non a chi vende.
+  chi compra andrebbero a lei e non a chi vende — SE qui non ha ancora
+  annunci (`ha_annunci_qui`, i rimossi non contano). Chi ne ha perde solo
+  le copie: il vaglio vuoto non spegne, CONGELA, e i suoi annunci
+  resterebbero comprabili coi prezzi di ieri.
   L'INTERRUTTORE `IMPORT_NOSTR_APERTO` nasce a FALSE nel codice e nel
   config d'esempio, al contrario di POST_AUTOMATICI e degli altri, ed
   è deliberato: il config del VPS non ha la chiave, quindi con un
