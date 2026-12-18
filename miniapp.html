@@ -107170,7 +107170,7 @@ function sbarattoConsiglio(sats, o, conSubito){
   const ora = sbarattoPctDi(o, sats);
   if (!ora || !(per > 0)) return null;
   if (conSubito) {
-    const x = viaEuroOfferte(sats);
+    const x = typeof viaEuroOffertePiene === 'function' ? viaEuroOffertePiene(sats) : viaEuroOfferte(sats);
     const tutte = Object.assign({}, x.crypto || {});
     if (x.fiat) tutte._fiat = x.fiat;
     let su = null;
@@ -107698,10 +107698,7 @@ function viaEuroCryptoInOrdine(crypto, sats){
    conveniente (11 dic 2026: non piu' gli USDT per primi) */
 function viaEuroOfferta(sats){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
-  const x0 = viaEuroOfferte(sats);
-  /* il prezzo pieno sotto l'1% (18 dic 2026, qui sotto) */
-  const x = (x0.fiat && typeof viaEuroAlPrezzoPieno === 'function' && typeof viaEuroPienoQui === 'function')
-    ? Object.assign({}, x0, {fiat: viaEuroAlPrezzoPieno(x0.fiat, sats, viaEuroPienoQui())}) : x0;
+  const x = typeof viaEuroOffertePiene === 'function' ? viaEuroOffertePiene(sats) : viaEuroOfferte(sats);
   const cr = x.crypto || (x.usdt ? {USDT: x.usdt} : {});
   const v = typeof viaEuroMonetaVoluta === 'function' ? viaEuroMonetaVoluta() : (viaEuroMoneta === 'USDT' ? 'USDT' : '');
   if (v && cr[v]) return cr[v];
@@ -107731,13 +107728,28 @@ function viaEuroPienoQui(){
   const l = typeof currentListing !== 'undefined' ? currentListing : null;
   return viaEuroPieno && l && viaEuroPieno.annuncio === l.id ? viaEuroPieno : null;
 }
-/* PURA: l'offerta `o` al prezzo pieno, o com'era */
+/* le offerte di `viaEuroOfferte` con quella in euro al prezzo pieno: la
+   leggono la cassa (`viaEuroOfferta`), la tendina delle monete e il
+   consiglio, cosi' la cifra e' la stessa dappertutto (revisione della
+   promozione, 18 dic 2026) */
+function viaEuroOffertePiene(sats){
+  const x0 = viaEuroOfferte(sats);
+  return (x0 && x0.fiat && typeof viaEuroAlPrezzoPieno === 'function' && typeof viaEuroPienoQui === 'function')
+    ? Object.assign({}, x0, {fiat: viaEuroAlPrezzoPieno(x0.fiat, sats, viaEuroPienoQui())}) : x0;
+}
+/* PURA: l'offerta `o` al prezzo pieno, o com'era. Lo sconto $₿aratto di
+   chi vende l'oggetto si ridimensiona sulla cifra nuova (revisione della
+   promozione): chi paga manda di piu', quindi chi vende l'oggetto toglie
+   meno sats, quanti ne servono perche' la cifra pagata li copra */
 function viaEuroAlPrezzoPieno(o, sats, pieno){
   if (!o || !pieno || o.diviso || Number(pieno.sats) !== Number(sats)) return o;
   if (String(o.fiat || 'EUR') !== 'EUR' || !viaEuroSdId(o.id) || (Number(o.premium) || 0) < 0) return o;
   const e = Number(o.euro) || 0, p = Number(pieno.euro) || 0;
   if (!(e > 0) || !(p > e) || e < p * (1 - VIA_EURO_PIENO_PCT / 100) - 1e-9) return o;
-  return Object.assign({}, o, {euro: p, pieno: true});
+  const s = Number(sats) || 0, sc = Math.max(0, Number(o.scontoSats) || 0);
+  const sconto = sc > 0 && s > sc ? s - Math.min(s, Math.floor((s - sc) * p / e)) : sc;
+  return Object.assign({}, o, {euro: p, pieno: true, scontoSats: sconto,
+                               coperto: sconto > 0 ? !!o.coperto : false});
 }
 /* I SEGNI DELLE DUE VALUTE (7 dic 2026, Andrea: «euro metti il simbolo
    dell'euro e USDT il simbolo originale di USDT»): la moneta col € e il
@@ -108417,7 +108429,7 @@ function renderSbCrypto(){
     box.innerHTML = tutte.map(c => riga(c, viaEuroMoneta === c, viaEuroRetiDette(viaEuroMetodiDi(c)), '')).join('');
     return true;
   }
-  const x = viaEuroOfferte(viaEuroSats);
+  const x = typeof viaEuroOffertePiene === 'function' ? viaEuroOffertePiene(viaEuroSats) : viaEuroOfferte(viaEuroSats);
   /* TUTTE LE MONETE IN ORDINE DI CONVENIENZA (11 dic 2026, card C e poi
      Andrea: «la tendina deve mostrare tutte le monete in ordine di
      convenienza»): in cassa la tendina e' «Con che moneta paghi?», e l'euro
@@ -108572,7 +108584,9 @@ function renderViaEuro(){
   if (o.metodi.indexOf(viaEuroScelto.metodo) < 0) viaEuroScelto.metodo = o.metodi[0];
   /* L'ACQUISTO DIVISO (12 dic 2026): il riquadro ✌️ e un metodo per parte */
   if (o.diviso) return renderViaEuroDiviso(box, o);
-  const prezzo = viaEuroSats * viaEuroPerSat(viaEuroFiat(o));
+  /* al prezzo pieno (18 dic 2026, revisione) il prezzo e' la cifra: niente
+     centesimo «di cambio» che la cassa ha detto gratis */
+  const prezzo = o.pieno ? o.euro : viaEuroSats * viaEuroPerSat(viaEuroFiat(o));
   const cambio = Math.max(0, o.euro - prezzo);
   const segno = viaEuroSegno(o);
   /* (10 dic 2026, sbaratto-crypto) in una moneta le cifre coi suoi decimali
@@ -108591,7 +108605,9 @@ function renderViaEuro(){
      piano): il cambio lo offre chi vende, tutto o fino al suo tetto */
   const chiVende = esc((currentListing && currentListing.seller) || '');
   const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(viaEuroFiat(o)) : 0;
-  const sotto = !(o.scontoSats > 0)
+  const sotto = o.pieno
+    ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + (o.scontoSats > 0 ? ' · il cambio te lo offre ' + chiVende : ' · gratis')
+    : !(o.scontoSats > 0)
     ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' + '
       + centesimi(cambio) + ' ' + segno + ' di cambio'
     : o.coperto

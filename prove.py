@@ -246754,6 +246754,14 @@ console.log(JSON.stringify(r));
           ["viaEuroPienoSegna(tot, (viaOk && !circa && stradaSel) ? (stradaSel.totale_eur||0) : 0" in mini,
            "{fiat: viaEuroAlPrezzoPieno(x0.fiat, sats, viaEuroPienoQui())}) : x0;" in mini,
            "if (o.pieno) return {pct: 0, euro: Number(o.euro)};" in _fn_js(mini, "function sbarattoPctDi(o, sats){")])
+    prova("prezzo pieno anche nel foglio (prezzo = cifra, «gratis») e nella tendina "
+          "delle monete e nel consiglio", [True, True, True, True],
+          ["const prezzo = o.pieno ? o.euro : viaEuroSats * viaEuroPerSat(viaEuroFiat(o));"
+           in _fn_js(mini, "function renderViaEuro(){"),
+           "? 'prezzo ' + centesimi(prezzo) + ' ' + segno + (o.scontoSats > 0 ? ' · il cambio te lo offre ' + chiVende : ' · gratis')"
+           in _fn_js(mini, "function renderViaEuro(){"),
+           "viaEuroOffertePiene(viaEuroSats)" in _fn_js(mini, "function renderSbCrypto(){"),
+           "viaEuroOffertePiene(sats)" in _fn_js(mini, "function sbarattoConsiglio(sats, o, conSubito){")])
     pieno_fn = _fn_js(mini, "function viaEuroAlPrezzoPieno(o, sats, pieno){")
     banco_pieno = ("const VIA_EURO_PIENO_PCT = 1;\n"
                    + _fn_js(mini, "function viaEuroSdId(id){") + "\n@@PIENO@@\n"
@@ -246761,7 +246769,8 @@ console.log(JSON.stringify(r));
                    "const o = x => Object.assign({id: 'sd3', fiat: 'EUR', euro: 1.99, premium: 0}, x);\n"
                    "const e = (x, s, p) => { const r = viaEuroAlPrezzoPieno(o(x), s || 4824, p === undefined ? P : p); return [r.euro, !!r.pieno]; };\n"
                    "console.log(JSON.stringify([e({}), e({premium: -0.5}), e({euro: 1.97}), e({fiat: 'USDT'}),\n"
-                   "  e({id: '7f3a'}), e({euro: 2.01}), e({}, 4800), e({}, 4824, null), e({diviso: true})]));\n")
+                   "  e({id: '7f3a'}), e({euro: 2.01}), e({}, 4800), e({}, 4824, null), e({diviso: true}),\n"
+                   "  (r => [r.scontoSats, r.coperto])(viaEuroAlPrezzoPieno(o({scontoSats: 36, coperto: true}), 4824, P))]));\n")
     out_pieno = _node_banco(banco_pieno.replace("@@PIENO@@", pieno_fn))
     senza = pieno_fn.replace(" || (Number(o.premium) || 0) < 0", "", 1)
     out_senza = _node_banco(banco_pieno.replace("@@PIENO@@", senza)) if senza != pieno_fn else None
@@ -246772,7 +246781,14 @@ console.log(JSON.stringify(r));
               "(premio sotto zero), oltre l'1%, gli USDT, il libro, la commissione, "
               "altri sats, senza prezzo esatto e il diviso restano com'erano",
               [[2, True], [1.99, False], [1.97, False], [1.99, False], [1.99, False],
-               [2.01, False], [1.99, False], [1.99, False], [1.99, False]], out_pieno)
+               [2.01, False], [1.99, False], [1.99, False], [1.99, False], [12, True]], out_pieno)
+        prova("...lo sconto di chi vende l'oggetto si ridimensiona sulla cifra pagata "
+              "(36 sats su 1,99 €, 12 su 2,00 €), e resta «te lo offre»", [12, True],
+              out_pieno[-1] if isinstance(out_pieno, list) else out_pieno)
+        senza_sc = pieno_fn.replace("scontoSats: sconto,", "scontoSats: sc,", 1)
+        out_ssc = _node_banco(banco_pieno.replace("@@PIENO@@", senza_sc)) if senza_sc != pieno_fn else None
+        prova("controprova: senza ridimensionare restavano 36 sats di sconto",
+              [36, True], out_ssc[-1] if isinstance(out_ssc, list) else out_ssc)
         prova("controprova: senza il premio guardato, lo sconto vero spariva",
               [2, True], out_senza[1] if isinstance(out_senza, list) else out_senza)
     # (18 dic 2026, prova 13 dal vivo) dopo «Li ho ricevuti» di chi vende la
