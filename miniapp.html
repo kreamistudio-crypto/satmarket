@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '634c176bc1';
+const LINGUA_VER = '925f80d2da';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '00236f0db3';
+const LINGUA_VER_ES = 'd2ef30e9d4';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -56133,7 +56133,7 @@ function righeOrdine(o){
       + `<span class="ord-riga-tit">${esc(r.titolo || '?')}</span>${cifra}</li>`;
   }).join('')}</ul>`;
 }
-function incisoConto(o){
+function incisoConto(o, netto){
   /* cifre NUDE: l'unita' e il «≈» li ha gia' detti il prezzo grande
      un centimetro sopra, e ripeterli qui farebbe «≈ 8,50 € · di cui
      ≈ 4,20 € di spedizione» — tre simboli per un dettaglio.
@@ -56144,9 +56144,16 @@ function incisoConto(o){
      ritiro a mano una zona non ce l'ha. */
   const zona = o.consegnaScelta === 'spedizione'
     ? ' ' + zonaOrdine(o) : '';
+  /* L'INCASSO DI CHI VENDE (18 dic 2026, dal caso dell'ordine #328):
+     accanto al NETTO l'inciso dice solo quel che il netto contiene. La
+     protezione non c'e' mai (e' della piattaforma, `nettoVenditore`
+     la toglie), e la spedizione non c'e' piu' quando con la consegna a
+     mano torna a chi compra: «incassi ≈ 8 €» con accanto i 6 € di
+     spedizione diceva a chi vende che la spedizione era sua, e non lo era. */
   const voci = [
-    o.spedSats>0 ? `${cifraOrdine(o, o.spedSats, 1)} di spedizione${zona}` : '',
-    o.protSats>0 ? `${cifraOrdine(o, o.protSats, 1)} di protezione` : ''
+    o.spedSats>0 && !(netto && spedAManoOrdine(o))
+      ? `${cifraOrdine(o, o.spedSats, 1)} di spedizione${zona}` : '',
+    o.protSats>0 && !netto ? `${cifraOrdine(o, o.protSats, 1)} di protezione` : ''
   ].filter(Boolean);
   return voci.length ? `<span class="eur-hint" style="margin:0 0 0 6px;font-family:'Nunito',sans-serif">· di cui ${voci.join(' e ')}</span>` : '';
 }
@@ -56620,7 +56627,7 @@ function testaPassiOrdineHTML(o){
   const sats = compro ? o.listing.price : nettoVenditore(o);
   const conto = (compro ? (o.state === 'creato' ? 'paghi ' : 'pagato ')
                         : (o.state === 'released' ? 'incassato ' : 'incassi '))
-    + (CONCLUSI.includes(o.state) ? cifraDoppiaOrdine(o, sats) : cifraOrdine(o, sats)) + incisoConto(o);
+    + (CONCLUSI.includes(o.state) ? cifraDoppiaOrdine(o, sats) : cifraOrdine(o, sats)) + incisoConto(o, !compro);
   return '<div class="pe-num">' + numeroOrdine(o) + '</div>'
     + '<div class="pe-ogg">' + fotoOrdine(o) + '<div><b>' + esc(o.listing.title) + '</b><small>'
     + (altro ? (compro ? 'da ' : 'a ') + esc(altro) + ' · ' : '') + conto + '</small></div></div>';
@@ -72639,7 +72646,11 @@ async function markShipped(){
     : (el('shipTracking')?.value.trim() || '');
   /* il corriere che a quel punto non consegna: ferma, e porta gli
      occhi sull'avviso con le due uscite (vedi htmlAvvisoCorriere) */
-  if (aggiornaAvvisoCorriere()) {
+  /* ...TRANNE con la spunta dell'accordo (18 dic 2026, ordine #328):
+     chi vende dichiara che il pacco non va al punto. Si legge PRIMA di
+     ridisegnare l'avviso, che la spunta la rimetterebbe a zero */
+  const accordo = !!el('shipAccordo')?.checked;
+  if (!accordo && aggiornaAvvisoCorriere()) {
     el('shipCorriereAvviso')?.scrollIntoView({block: 'center'});
     toast('⚠️ Con questo corriere il punto rifiuterà il pacco');
     return;
@@ -72649,7 +72660,7 @@ async function markShipped(){
   /* la busta diretta: la spunta esiste solo sulla via punto — il
      `?.checked` fa false dove il nodo non c'e', e il server fuori
      dalla via punto la ignora comunque */
-  const bustaDiretta = !!el('shipBustaDiretta')?.checked;
+  const bustaDiretta = !accordo && !!el('shipBustaDiretta')?.checked;
   /* IL TRACCIAMENTO E' FACOLTATIVO (9 ott 2026, decisione di Andrea):
      qui c'era un toast che BLOCCAVA («Inserisci il tracciamento (o
      scegli "Consegna a mano")»), e chi spediva una busta senza codice
@@ -72669,23 +72680,27 @@ async function markShipped(){
       corpo: 'Te lo consigliamo caldamente: in caso di disputa il tracciamento è la prova che il pacco è partito e dove si trova. Senza, i moderatori hanno solo la tua parola. Puoi aggiungerlo anche dopo, dall\'ordine.',
       etichetta: 'Spedisci senza codice',
       indietro: 'Lo inserisco',
-      poi: () => inviaSpedito(corriere, tracking, bustaDiretta)});
+      poi: () => inviaSpedito(corriere, tracking, bustaDiretta, accordo)});
     return;
   }
-  await inviaSpedito(corriere, tracking, bustaDiretta);
+  await inviaSpedito(corriere, tracking, bustaDiretta, accordo);
 }
 /* La spedizione che PARTE, col corriere e il codice gia' letti e
    controllati da markShipped: la meta' che la domanda unica chiama dopo
    il si', e che il percorso col codice chiama dritta. */
-async function inviaSpedito(corriere, tracking, bustaDiretta){
+async function inviaSpedito(corriere, tracking, bustaDiretta, accordo){
   const o = currentOrder;
   if (DEMO) { currentOrder.state='shipped'; currentOrder.corriere=corriere; currentOrder.tracking=tracking; if (bustaDiretta) currentOrder.bustaDirettaIl = Math.floor(Date.now()/1000); toast('📦 Segnato come spedito'); openOrder(currentOrder.id); return; }
   const r = await fetch(`${API_BASE}/orders/${o.id}/spedito`, {
     method:'POST',
     headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
-    body: JSON.stringify({corriere, tracking, busta_diretta: bustaDiretta})});
+    body: JSON.stringify({corriere, tracking, busta_diretta: bustaDiretta,
+                          ...(accordo ? {accordo_indirizzo: true} : {})})});
   if (!r.ok) { const d = await r.json().catch(()=>({})); toast(d.detail||'Operazione non riuscita'); return; }
-  segnaOrdine(o, {state:'shipped', corriere: corriere, tracking: tracking});
+  /* con l'accordo l'ordine non e' piu' via punto: lo dice il server */
+  const dr = await r.json().catch(()=>({}));
+  segnaOrdine(o, {state:'shipped', corriere: corriere, tracking: tracking,
+                  ...(dr.via_punto === false ? {viaPunto: false} : {})});
   /* anche sulla riga di orders, non solo su `o`: la lista
      puo' essersi ricaricata e `o` essere un detached */
   if (bustaDiretta && o.viaPunto) {
@@ -72719,7 +72734,15 @@ function htmlAvvisoCorriere(o, corriere){
             vende davanti a questo no non lo sapeva. Gemella della coda
             del server (FRASE_PUNTO_A_CASA_VENDITORE); col codice di
             ritiro gia' depositato il pacco e' al punto e tace. */
-        o.bustaIl ? '' : `<span style="display:block;margin-top:8px">${esc(FRASE_PUNTO_A_CASA_VENDITORE)}</span>`}</span></div>`;
+        o.bustaIl ? '' : `<span style="display:block;margin-top:8px">${esc(FRASE_PUNTO_A_CASA_VENDITORE)}</span>`}${
+        /* LA TERZA USCITA DI CHI VENDE (18 dic 2026, dal caso dell'ordine
+           #328, decisione di Andrea): chi compra non tocca «Preferisco
+           riceverlo a un indirizzo», e chi vende restava fermo. La spunta
+           dichiara l'accordo: il server lascia passare il corriere e
+           l'ordine smette di essere via punto (`segna_spedito`). Dove il
+           punto non si puo' lasciare (codice di ritiro gia' nell'ordine,
+           rete di casa) la spunta non c'e', come la frase qui sopra. */
+        o.bustaIl || o.puntoBarattolo ? '' : `<label style="display:flex;gap:8px;align-items:flex-start;margin-top:10px;color:var(--text)"><input type="checkbox" id="shipAccordo" style="margin-top:3px;flex:none"><span>Ci siamo accordati in chat: lo spedisco a un altro indirizzo, non al punto di ritiro</span></label>`}</span></div>`;
 }
 /* ridisegna il solo avviso (il selettore non si tocca, o perderebbe
    la scelta): torna vero se l'avviso c'e', cioe' se si deve fermare */

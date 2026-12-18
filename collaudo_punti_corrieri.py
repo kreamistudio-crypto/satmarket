@@ -427,6 +427,72 @@ def prove_segna_spedito():
           (riga(oid)["stato"], riga(oid)["corriere"]))
 
 
+def prove_accordo_altrove():
+    """L'ACCORDO PER UN ALTRO INDIRIZZO (18 dic 2026, dal caso dell'ordine
+    #328, decisione di Andrea): il locker non esisteva, le due parti si
+    erano accordate in chat per un altro indirizzo e un altro corriere, e
+    chi compra non ha toccato «Preferisco riceverlo a un indirizzo». Chi
+    vende dichiara l'accordo: il corriere passa, l'ordine lascia il
+    punto, chi compra lo sa dalla parola del venditore."""
+    print("\n── L'ACCORDO PER UN ALTRO INDIRIZZO: chi vende sblocca il locker ──")
+
+    def con_accordo(oid, corriere, accordo=True):
+        come(222)
+        return esegui(SRV.segna_spedito, oid, None, "", "",
+                      corpo={"corriere": corriere, "tracking": "GLS123456",
+                             "accordo_indirizzo": accordo})
+
+    aid, _ = semina(["InPost"])
+    oid = al_punto(aid, tipo_punto="locker",
+                   punto_ritiro="Locker InPost Via Verdi 3")["ordine_id"]
+    tocca(oid, stato="locked")
+    DETTI.clear()
+    alza("senza la spunta GLS verso un locker resta FERMATO",
+         lambda: con_accordo(oid, "GLS", accordo=False), "accetta solo InPost")
+    prova("...e l'ordine resta al punto, non spedito", ("locked", 1),
+          (riga(oid)["stato"], riga(oid)["via_punto"]))
+    r = con_accordo(oid, "GLS")
+    o = riga(oid)
+    prova("con la spunta parte: spedito con GLS e il suo codice",
+          ("shipped", "GLS", "GLS123456"),
+          (o["stato"], o["corriere"], o["tracking"]))
+    prova("...l'ordine non e' piu' via punto, e il quando e' scritto",
+          (0, True), (o["via_punto"], o["punto_a_casa_il"] > 0))
+    prova("...il punto resta scritto per il moderatore",
+          "Locker InPost Via Verdi 3", o["punto_ritiro"])
+    prova("...e la pagina sa che il punto non c'e' piu'", False,
+          r.get("via_punto"))
+    al_compratore = [t for chi, t in DETTI if chi == 111]
+    prova("chi compra legge che e' la parola del venditore, non il punto",
+          True, len(al_compratore) == 1
+          and "vi siete accordati per spedirlo a un altro indirizzo"
+          in al_compratore[0]
+          and "verso il punto" not in al_compratore[0])
+    prova("...e a chi vende NON si chiede il codice del locker", [],
+          [t for chi, t in DETTI if chi == 222])
+    prova("la spedizione resta a chi vende: nessuna consegna a mano",
+          0, SRV.spedizione_a_mano(o))
+
+    # LE PORTE CHIUSE: il codice di ritiro gia' depositato
+    aid, _ = semina(["InPost"])
+    oid = al_punto(aid, tipo_punto="locker",
+                   punto_ritiro="Locker InPost Via Verdi 3")["ordine_id"]
+    tocca(oid, stato="locked", busta_il=1)
+    alza("col codice di ritiro gia' nell'ordine la spunta non basta",
+         lambda: con_accordo(oid, "GLS"), "il pacco è al punto")
+    prova("...e l'ordine resta com'era", ("locked", 1, ""),
+          (riga(oid)["stato"], riga(oid)["via_punto"], riga(oid)["corriere"]))
+
+    # IL CORRIERE GIUSTO: la spunta non cambia niente
+    aid, _ = semina(["InPost"])
+    oid = al_punto(aid, tipo_punto="locker",
+                   punto_ritiro="Locker InPost Via Verdi 3")["ordine_id"]
+    tocca(oid, stato="locked")
+    con_accordo(oid, "InPost")
+    prova("con InPost la spunta si ignora: l'ordine resta al punto",
+          ("shipped", 1), (riga(oid)["stato"], riga(oid)["via_punto"]))
+
+
 def ordine_di_prima(aid, punto="Tabaccheria Rossi, Via Roma 1"):
     """Il 213 COM'ERA: un ordine nato quando la via punto si offriva
     senza rete. Oggi la rotta non lo farebbe piu' nascere, quindi lo si
@@ -668,6 +734,7 @@ def main():
     prove_corrieri_senza_mappa()
     prove_corrieri_giusti()
     prove_segna_spedito()
+    prove_accordo_altrove()
     prove_ordini_di_prima()
     prove_importati()
     prove_disputa()

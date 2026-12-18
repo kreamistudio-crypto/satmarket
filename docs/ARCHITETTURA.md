@@ -23911,6 +23911,22 @@
   ora disegna anche la via punto), e l'avviso del corriere sbagliato
   gli dice cosa chiedere (`FRASE_PUNTO_A_CASA_VENDITORE`, coda del no
   del server, gemella nella pagina). Il prezzo pagato non cambia.
+  L'ACCORDO DICHIARATO DA CHI VENDE (18 dic 2026, dal caso dell'ordine
+  #328; scelta di Andrea sulla card): la strada di sopra vuole il gesto
+  di chi compra, e se non arriva chi vende resta davanti al no e chi
+  compra senza il tasto per confermare (su 'locked' una spedizione non
+  si conferma). La terza uscita è di chi vende: sotto l'avviso del
+  corriere sbagliato la spunta `shipAccordo`, e `segna_spedito` con
+  `accordo_indirizzo` lascia passare il corriere fuori rete e in UN
+  UPDATE condizionato (`stato='locked'`, `via_punto=1`, `busta_il=0`,
+  `punto_barattolo=''`, sennò 409) scrive la spedizione e l'uscita dal
+  punto come il sì di `rispondi_cambio_indirizzo` (`via_punto=0`,
+  `punto_a_casa_il`, busta diretta, obiezione ed email a zero), ma
+  senza indirizzo: l'indirizzo sta nella chat, ed è la parola di chi
+  vende — l'avviso a chi compra lo dice così. Le porte chiuse sono le
+  stesse (`_punto_a_casa_chiuso`), e la spunta in pagina non c'è dove
+  il server direbbe no. Col corriere compatibile l'accordo si ignora.
+  La risposta porta `via_punto: false`, e la pagina lo segna sull'ordine.
   L'EMAIL PER IL CORRIERE (ago 2026, tappa B della busta diretta, e la
   QUARTA volta che lo stesso buco morde): spedendo a un locker il
   venditore può mettere i recapiti del COMPRATORE come destinatario —

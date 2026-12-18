@@ -2110,3 +2110,9 @@ frase: Per incassare da solo ora va bene anche un LNURL per ricevere (lnurl1…)
 dove: Profilo → Wallet e incassi → Lightning address.
 leva: nessuna
 pubblico: no
+
+## 2026-12-18 · accordo-altro-indirizzo
+frase: Hai venduto con consegna al locker ma vi siete accordati in chat per spedire a un altro indirizzo? Ora lo dici tu: quando segni la spedizione con un corriere che il locker non accetta, spunta «Ci siamo accordati in chat» e metti il corriere vero col suo codice. Chi compra viene avvisato e conferma quando arriva, e la spedizione resta tua.
+dove: Ordini → l'ordine col punto di ritiro → «Segna come spedito».
+leva: nessuna
+pubblico: no
