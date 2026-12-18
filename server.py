@@ -43324,6 +43324,10 @@ def arricchisci_righe_vetrina(righe):
             r["venditore_titolo"] = NOMI_TITOLI.get(
                 r["venditore_titolo"] or "", "")
         r["zona_comune"] = comune_da_zona(r.get("zona") or "")
+        # (18 dic 2026) i prezzi per persona a leva spenta non escono: la
+        # ricerca per date fa il conto di sempre, come il calendario
+        if r.get("bnb_prezzi") and not BNB_PREZZI_PERSONA_ATTIVO:
+            r["bnb_prezzi"] = ""
         # L'AVVISO DEL RECUPERO WALLET (ago 2026): un BOOL e non il
         # testo — le parole stanno nel client, come per ogni altra
         # trust-note, e qui esce solo il verdetto. Si calcola nel collo
@@ -68342,16 +68346,36 @@ def _bnb_quando(giorno: str) -> str:
     return f"{giorni[d.weekday()]} {d.day} {mesi[d.month - 1]}"
 
 
+def _bnb_chi_testo(p) -> str:
+    """(18 dic 2026, revisione dei prezzi per persona) Chi viene, per chi
+    affitta: con bambini o neonati «2 adulti, 1 neonato», sennò «3
+    persone». Gemella di `bnbChiN` della pagina."""
+    o = int(p["ospiti"])
+    try:
+        a, b, ne = (int(p["adulti"] or 0), int(p["bambini"] or 0),
+                    int(p["neonati"] or 0))
+    except (KeyError, IndexError, TypeError, ValueError):
+        a = b = ne = 0
+    if not a or not (b or ne):
+        return f"{o} person{'a' if o == 1 else 'e'}"
+    oa, ob, on = ("o" if a == 1 else "i"), ("o" if b == 1 else "i"), \
+        ("o" if ne == 1 else "i")
+    if b and ne:
+        return f"{a} adult{oa}, {b} bambin{ob}, {ne} neonat{on}"
+    if b:
+        return f"{a} adult{oa}, {b} bambin{ob}"
+    return f"{a} adult{oa}, {ne} neonat{on}"
+
+
 def _bnb_soggiorno_testo(p) -> str:
-    n, o = int(p["notti"]), int(p["ospiti"])
+    n = int(p["notti"])
     # (15 dic 2026) le camere, solo quando sono piu' di una
     try:
         c = max(1, int(p["camere"] or 1))
     except (KeyError, IndexError, TypeError, ValueError):
         c = 1
     return (f"dal {_bnb_quando(p['arrivo'])} al {_bnb_quando(p['partenza'])}"
-            f" ({n} nott{'e' if n == 1 else 'i'}, {o} "
-            f"person{'a' if o == 1 else 'e'}"
+            f" ({n} nott{'e' if n == 1 else 'i'}, {_bnb_chi_testo(p)}"
             f"{f', {c} camere' if c > 1 else ''})")
 
 

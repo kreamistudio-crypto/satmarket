@@ -191,7 +191,19 @@ const a = src.indexOf('/* una cifra in unita\' intere, nella valuta dell\'annunc
 if (da < 0 || a < da) { console.log(JSON.stringify({ERRORE: 'funzioni non trovate'})); process.exit(0); }
 (0, eval)(src.slice(da, a) + ';globalThis.__c = bnbContoSoggiorno;');
 const casi = JSON.parse(fs.readFileSync(dati, 'utf8'));
-console.log(JSON.stringify(casi.map(c => __c(...c))));
+const out = casi.map(c => __c(...c));
+// (revisione 18 dic) la ricerca per date: szTotaleCasa col conto della casa
+const z = src.indexOf('const szTotaleCasa = (l, notti, cam, ospiti) => {');
+const zf = src.indexOf('\n};', z);
+globalThis.fmt = n => String(n); globalThis.fmtEur = x => x.toFixed(2).replace('.', ',');
+globalThis.cifraChf = x => x.toFixed(2) + ' CHF';
+globalThis.szTotale = (l, n) => 'SEMPRE:' + n;
+(0, eval)(src.slice(da, src.indexOf('/* le righe del conto')) + src.slice(z, zf + 3) + ';globalThis.__z = szTotaleCasa;');
+const LUCA = casi[0][0];
+out.push({ricerca: [__z({valuta: 'eur', priceEur: 106, bnbPrezzi: LUCA}, 2, 1, 3),
+                    __z({valuta: 'eur', priceEur: 106, bnbPrezzi: {}}, 2, 1, 3),
+                    __z({valuta: 'sats', price: 50000, bnbPrezzi: {compresi: 2, letto: 10000}}, 2, 2, 5)]});
+console.log(JSON.stringify(out));
 """
 
 
@@ -323,6 +335,10 @@ def main():
         # le divisioni per difetto, dove il mezzo in su darebbe ununita
     ]
     pagina = conto_pagina(casi)
+    ricerca = pagina.pop()["ricerca"] if isinstance(pagina, list) else None
+    prova("la ricerca per date: 3 ospiti da Luca = il conto del calendario (318 €), "
+          "una casa senza prezzi = il conto di sempre, in sats coi sats",
+          ["318 €", "SEMPRE:2", "220000 sats"], ricerca)
     server = [C(*c) for c in casi]
     if isinstance(pagina, dict):
         prova("la pagina gira con node", "", pagina.get("ERRORE"))
@@ -348,6 +364,10 @@ def main():
     cal = SRV.bnb_calendario(aid)
     prova("il calendario porta i prezzi e le fasce d'eta'", (LUCA, [3, 10]),
           (cal.get("prezzi"), cal.get("eta")))
+    chi(111)
+    prova("la vetrina porta i prezzi (la ricerca per date fa il conto della casa)",
+          LUCA, json.loads(SRV.un_annuncio(aid).get("bnb_prezzi") or "{}"))
+    chi(222)
     vecchio = pubblica({**casa, "titolo": "Camera senza supplementi", "bnb_prezzi": None})["id"]
     prova("una casa senza prezzi per persona: colonna vuota, calendario {}", ("", {}),
           (vero.execute("SELECT bnb_prezzi FROM annunci WHERE id=?", (vecchio,)).fetchone()[0],
@@ -375,6 +395,10 @@ def main():
           ("...(bnbLeve && bnbLeve.prezzi_persona ? {bnb_prezzi: prezziVendi()} : {})," in pagina,
            "bnb_dettagli, bnb_prezzi,\n" in cpn,
            "...(bnb_prezzi ? {bnb_prezzi} : {})," in cpn))
+    prova("la pagina: il letto aggiunto senza persone comprese ha il suo avviso",
+          (True, True),
+          ("id=\"sellBnbPrezziAvviso\"" in pagina,
+           "&& !(parseInt(el('sellBnbCompresi')?.value, 10) > 0)) ? '' : 'none';" in pagina))
     c2 = {k: v for k, v in casa.items() if k != "bnb_prezzi"}
     modifica(aid, {**c2})
     prova("una modifica senza la chiave (client di ieri) non li tocca", LUCA,
@@ -407,6 +431,23 @@ def main():
           (3, 0, 0, 21200 + 2 * 5300),
           (p_ieri.get("adulti"), p_ieri.get("bambini"), p_ieri.get("neonati"),
            (p_ieri.get("conto") or {}).get("totale")))
+    # (revisione 18 dic) chi affitta vede chi viene davvero: un adulto
+    # dichiarato neonato paga meno, e lui deve poterlo vedere
+    prova("chi affitta legge «2 adulti, 1 bambino» negli avvisi",
+          True, "(2 notti, 2 adulti, 1 bambino)" in SRV._bnb_soggiorno_testo(p1))
+    prova("...«1 adulto, 2 bambini, 1 neonato» col singolare giusto", True,
+          "1 adulto, 2 bambini, 1 neonato" in SRV._bnb_soggiorno_testo(
+              {**p1, "adulti": 1, "bambini": 2, "neonati": 1, "ospiti": 4}))
+    prova("...«2 adulti, 1 neonato» senza bambini", True,
+          "2 adulti, 1 neonato)" in SRV._bnb_soggiorno_testo(
+              {**p1, "adulti": 2, "bambini": 0, "neonati": 1}))
+    prova("...solo adulti, o il client di ieri: «3 persone» come prima", (True, True),
+          ("3 persone" in SRV._bnb_soggiorno_testo(p_ieri),
+           "3 persone" in SRV._bnb_soggiorno_testo(
+               {k: v for k, v in p_ieri.items() if k not in ("adulti", "bambini", "neonati")})))
+    pag = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    prova("la pagina: Ordini, «Accetti la prenotazione?» e «Il soggiorno» dicono chi viene",
+          (3, 0), (pag.count("${bnbChiN(p)}"), pag.count("${bnbPersoneN(p.ospiti)}")))
     chi(444)
     p_v = richiedi(vecchio, {"arrivo": g(10), "partenza": g(12), "ospiti": 3})["prenotazione"]
     prova("una casa senza prezzi per persona: nessun conto, nessuna fotografia",
@@ -488,6 +529,9 @@ def main():
     try:
         prova("il calendario non porta i prezzi", {}, SRV.bnb_calendario(aid).get("prezzi"))
         prova("niente riga per Nostr", "", SRV.bnb_prezzi_in_chiaro(a))
+        chi(111)
+        prova("la vetrina non porta i prezzi (la ricerca per date fa il conto di sempre)",
+              "", (SRV.un_annuncio(aid) or {}).get("bnb_prezzi"))
         chi(555)
         pl = richiedi(aid, {"arrivo": g(40), "partenza": g(42), "ospiti": 3})["prenotazione"]
         prova("la richiesta senza fotografia e senza conto: il conto di sempre",

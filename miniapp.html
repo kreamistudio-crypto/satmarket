@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '62c885643c';
+const LINGUA_VER = '6ef3eb017f';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f5e9bce40c';
+const LINGUA_VER_ES = 'e5fffbcb17';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22602,11 +22602,12 @@ document.getElementById('cartello')?.remove();</script>
                la valuta del prezzo (vestiPrezziVendi) -->
           <div id="sellBnbPrezzi" style="display:none">
             <label style="margin-top:12px">👥 Persone comprese nel prezzo</label>
-            <div class="sats-input"><input id="sellBnbCompresi" type="number" inputmode="numeric" min="1" max="30"><span class="suffix" style="pointer-events:none">persone</span></div>
+            <div class="sats-input"><input id="sellBnbCompresi" type="number" inputmode="numeric" min="1" max="30" oninput="vestiPrezziVendi()"><span class="suffix" style="pointer-events:none">persone</span></div>
             <label style="margin-top:12px">Prezzo per una persona sola</label>
             <div class="sats-input"><input id="sellBnbSingola" type="number" inputmode="numeric" min="0"><span class="suffix" id="sellBnbSingolaSuf" style="pointer-events:none">sats</span></div>
             <label style="margin-top:12px">🛏 Letto aggiunto, a notte</label>
-            <div class="sats-input"><input id="sellBnbLetto" type="number" inputmode="numeric" min="0"><span class="suffix" id="sellBnbLettoSuf" style="pointer-events:none">sats</span></div>
+            <div class="sats-input"><input id="sellBnbLetto" type="number" inputmode="numeric" min="0" oninput="vestiPrezziVendi()"><span class="suffix" id="sellBnbLettoSuf" style="pointer-events:none">sats</span></div>
+            <div id="sellBnbPrezziAvviso" class="hint" style="display:none;margin-top:6px;color:var(--danger, #c0392b)">Scrivi quante persone sono comprese nel prezzo: senza, il letto aggiunto non si paga mai.</div>
             <div class="bnb-ann">Neonati fino a <input id="sellBnbNeoAnni" type="number" inputmode="numeric" min="0" max="17" placeholder="3"> anni: sconto <input id="sellBnbNeoPct" type="number" inputmode="numeric" min="0" max="100" placeholder="100">%</div>
             <div class="bnb-ann">Bambini fino a <input id="sellBnbBimAnni" type="number" inputmode="numeric" min="1" max="17" placeholder="10"> anni: sconto <input id="sellBnbBimPct" type="number" inputmode="numeric" min="0" max="100" placeholder="0">%</div>
             <label style="margin-top:12px">Sconto lunghi soggiorni</label>
@@ -30944,6 +30945,17 @@ function szCasaFoto(ev, cella, id, i){
 }
 /* il totale del soggiorno nella valuta del listino, senza i «,00» (100 €, 45,50 €) */
 const szTotale = (l, n) => bnbCifraListino(l, n).replace(/,00(?=\s)/, '');
+/* (18 dic 2026, revisione dei prezzi per persona) il totale della casa
+   per gli ospiti cercati: coi prezzi per persona lo stesso conto del
+   calendario (gli ospiti come adulti: bambini e neonati si scelgono la'),
+   sennò notti × camere × prezzo */
+const szTotaleCasa = (l, notti, cam, ospiti) => {
+  if (!bnbHaPrezzi(l.bnbPrezzi)) return szTotale(l, notti * cam);
+  const inSats = (l.valuta || 'sats') === 'sats';
+  const base = inSats ? (l.price | 0) : bnbUnita(l.valuta === 'chf' ? l.priceChf : l.priceEur, false);
+  const conto = bnbContoSoggiorno(l.bnbPrezzi, base, notti, cam, ospiti, 0, 0, inSats);
+  return bnbCifraUnita(l.valuta || 'sats', conto.totale).replace(/,00(?=\s)/, '');
+};
 /* la sigla nella fascia blu della targa (17 dic 2026, con la bandiera nelle sezioni): era
    sempre «I», e su un'auto spagnola accanto alla 🇪🇸 avrebbe detto il contrario. La sigla
    internazionale dei paesi del menu, il codice per gli altri */
@@ -30975,7 +30987,7 @@ const SZ_CARD = {
       <div class="corpo"><h3>${esc(l.title)}</h3>
         <div class="prezzo"><b>${p.big}${l.bnbNottiMin > 0 ? '<small> a notte</small>' : ''}</b><span>${posti > 0 ? `${posti} ${posti === 1 ? 'posto' : 'posti'}` : ''}</span></div>
         <div class="piccolo">${p.small}${sezStelle(l) ? ' · ' + sezStelle(l) : ''}</div>
-        ${notti ? `<div class="tot"><b>${szTotale(l, notti * cam)}</b> per ${bnbNotteN(notti)}${cam > 1 ? ` · ${bnbCamereN(cam)}` : ''}</div>` : ''}
+        ${notti ? `<div class="tot"><b>${szTotaleCasa(l, notti, cam, st.ospiti || 2)}</b> per ${bnbNotteN(notti)}${cam > 1 ? ` · ${bnbCamereN(cam)}` : ''}</div>` : ''}
         ${l.bnbNottiMin > 1 || lampo ? `<div class="chip">${lampo ? '<span class="lampo">⚡ Prenoti subito</span>' : ''}${l.bnbNottiMin > 1 ? `<span>${l.bnbNottiMin} notti minimo</span>` : ''}</div>` : ''}
         <p>${esc(String(l.desc || '').slice(0, 150))}${String(l.desc || '').length > 150 ? '…' : ''}</p>
         ${dove || szBandiera(l) ? `<div class="dove">${dove ? '📍 ' + esc(dove) : ''}${szBandiera(l)}</div>` : ''}</div></div>`;
@@ -54563,6 +54575,18 @@ function bnbFraseAnnullo(r, arrivo){
 }
 function bnbPersoneN(n){ return `${fmt(n)} ${n === 1 ? 'persona' : 'persone'}`; }
 function bnbCamereN(n){ return `${fmt(n)} ${n === 1 ? 'camera' : 'camere'}`; }
+/* (18 dic 2026, revisione dei prezzi per persona) chi viene, per chi
+   affitta: con bambini o neonati «2 adulti, 1 neonato», sennò «3 persone».
+   Chi affitta deve vederlo: il letto aggiunto costa meno per i piccoli */
+function bnbChiN(p){
+  const a = p.adulti | 0, b = p.bambini | 0, n = p.neonati | 0;
+  if (!a || !(b || n)) return bnbPersoneN(p.ospiti);
+  const A = fmt(a), B = fmt(b), N = fmt(n);
+  const oa = a === 1 ? 'o' : 'i', ob = b === 1 ? 'o' : 'i', on = n === 1 ? 'o' : 'i';
+  if (b && n) return `${A} adult${oa}, ${B} bambin${ob}, ${N} neonat${on}`;
+  if (b) return `${A} adult${oa}, ${B} bambin${ob}`;
+  return `${A} adult${oa}, ${N} neonat${on}`;
+}
 /* PURA: il totale di N notti al prezzo di una notte, nella valuta del
    listino (euro e franchi coi centesimi interi, contro la polvere) */
 function bnbCifra(valuta, sats, cifra, n){
@@ -54980,7 +55004,7 @@ function rigaPrenotazioneBnb(p, sonoHost){
       <span class="order-ic">${riquadroMini(thumb, '🛏️', 40)}</span>
       <div class="order-main">
         <b>${esc(p.titolo || '')}</b>
-        <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbPersoneN(p.ospiti)}${(p.camere || 1) > 1 ? ` · ${bnbCamereN(p.camere)}` : ''}</div>
+        <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbChiN(p)}${(p.camere || 1) > 1 ? ` · ${bnbCamereN(p.camere)}` : ''}</div>
         <div class="sub">${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))} · ${bnbNotteN(p.notti)} · ${tot}</div>
         ${sonoHost && p.nota ? `<div class="sub">💬 «${esc(p.nota)}»</div>` : ''}
         <div class="sub">${stato}</div>
@@ -55011,7 +55035,7 @@ async function decidiBnb(pid, azione, btn){
   };
   if (azione === 'rifiuta') { fai(); return; }
   chiediConferma({titolo: 'Accetti la prenotazione?',
-    corpo: `${bnbQuando(p.arrivo)} → ${bnbQuando(p.partenza)}, ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. `
+    corpo: `${bnbQuando(p.arrivo)} → ${bnbQuando(p.partenza)}, ${bnbNotteN(p.notti)}, ${bnbChiN(p)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. `
       + 'Quelle notti restano tenute per chi viene finché paga; se non paga in tempo tornano libere.',
     etichetta: '✓ Accetto', poi: fai});
 }
@@ -55061,7 +55085,7 @@ function pannelloSoggiorno(o){
   return `
     <div class="payout">
       <h4>🛏️ Il soggiorno</h4>
-      <div class="hint"><b>${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))}</b> · ${bnbNotteN(p.notti)}, ${bnbPersoneN(p.ospiti)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. Arrivo dalle ${esc(p.ora_arrivo)}, partenza entro le ${esc(p.ora_partenza)}.</div>
+      <div class="hint"><b>${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))}</b> · ${bnbNotteN(p.notti)}, ${bnbChiN(p)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. Arrivo dalle ${esc(p.ora_arrivo)}, partenza entro le ${esc(p.ora_partenza)}.</div>
       ${!ospite && p.nota ? `<div class="hint">💬 «${esc(p.nota)}»</div>` : ''}
       <div class="hint">${ospite
         ? 'Orari e indicazioni li concordate nella chat dell\'ordine. Dopo la partenza conferma qui che è andato tutto bene: i soldi vanno a chi ti ha ospitato.'
@@ -84147,6 +84171,11 @@ function vestiPrezziVendi(){
     inp.inputMode = suf === 'sats' ? 'numeric' : 'decimal';
   }
   if (el('sellBnbCompresi')) el('sellBnbCompresi').placeholder = String(parseInt(el('sellBnbOspiti')?.value, 10) || 2);
+  /* (18 dic 2026, revisione) il letto aggiunto senza le persone comprese
+     non si paga mai: tutti gli ospiti sono gia' nel prezzo */
+  const avv = el('sellBnbPrezziAvviso');
+  if (avv) avv.style.display = (parseFloat(String(el('sellBnbLetto')?.value || '').replace(',', '.')) > 0
+                                && !(parseInt(el('sellBnbCompresi')?.value, 10) > 0)) ? '' : 'none';
 }
 /* LE CAMERE NEL VENDI (15 dic 2026): quante, 1..20 (vuoto = una, la
    casa intera); con piu' di una gli ospiti sono «per camera» e il

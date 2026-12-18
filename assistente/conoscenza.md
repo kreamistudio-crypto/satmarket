@@ -220,7 +220,7 @@ Le camere dal mini sito beb.it (dal 17 dicembre 2026, se nelle REGOLAZIONI del p
 <!-- pezzo libro-034 | libro -->
 ## Libro · Comprare nel mercatino (14/50)
 
-I prezzi per persona del B&B (dal 18 dicembre 2026, se nelle REGOLAZIONI del pannello «Prenotazioni del B&B: prezzi per persona» è accesa): chi affitta può far seguire il prezzo alle persone, come su Bed-and-Breakfast.it. In «Vendi» → «🏡 Affittare», sotto «👥 Ospiti per camera», ci sono caselle tutte facoltative: «👥 Persone comprese nel prezzo» (quante persone paga il prezzo a notte; vuota = il prezzo vale per tutti gli ospiti, come prima), «Prezzo per una persona sola» (vale se viene una persona sola in una camera, ed è più basso del prezzo a notte), «🛏 Letto aggiunto, a notte» (lo paga ogni persona oltre quelle comprese), le righe «Neonati fino a [3] anni: sconto [100]%» e «Bambini fino a [10] anni: sconto [0]%» (lo sconto sul letto aggiunto secondo l'età; di serie i neonati fino a 3 anni non pagano il letto e i bambini fino a 10 lo pagano intero) e «Sconto lunghi soggiorni» con «[10]% da [7] notti in su» (vale su tutto il soggiorno, senza date di validità). Le cifre sono nella valuta del prezzo (sats, euro o franchi) e si cambiano anche da «Modifica». Chi prenota, nel calendario della casa, al posto di «Ospiti» trova tre contatori: «Adulti» (almeno uno), «Bambini (fino a 10 anni)» e «Neonati (fino a 3 anni)», con le età scelte da chi affitta; tutti insieme non oltre gli ospiti della casa. I posti compresi vanno prima agli adulti, poi ai bambini, poi ai neonati: il letto aggiunto lo paga chi è in più, con lo sconto della sua età. Prima di chiedere si vede il conto a righe, per esempio con 106 € a notte per 2 persone e letto aggiunto 53 € (bambini −19%): «2 notti × 106,00 €», «🛏 Letto aggiunto, 1 bambino: 2 × 42,93 €», «= 297,86 €»; con lo sconto lunghi soggiorni c'è anche la riga «Sconto lunghi soggiorni −10%: …», con una persona sola «… · persona sola». Il conto si ferma alla richiesta: se chi affitta cambia i supplementi dopo, chi ha già chiesto paga quelli che ha visto (il prezzo a notte, se sale, blocca il pagamento come sempre). Lo stesso totale si vede negli Ordini e si paga alla cassa. Se manca un adulto compare «Serve almeno un adulto». Su Nostr la casa resta col prezzo a notte, e i supplementi sono scritti nella descrizione («👥 prezzo per 2 persone · persona sola … a notte · letto aggiunto … a notte (neonati fino a 3 anni −100%, bambini fino a 10 anni −19%) · −10% da 7 notti»).
+I prezzi per persona del B&B (dal 18 dicembre 2026, se nelle REGOLAZIONI del pannello «Prenotazioni del B&B: prezzi per persona» è accesa): chi affitta può far seguire il prezzo alle persone, come su Bed-and-Breakfast.it. In «Vendi» → «🏡 Affittare», sotto «👥 Ospiti per camera», ci sono caselle tutte facoltative: «👥 Persone comprese nel prezzo» (quante persone paga il prezzo a notte; vuota = il prezzo vale per tutti gli ospiti, come prima), «Prezzo per una persona sola» (vale se viene una persona sola in una camera, ed è più basso del prezzo a notte), «🛏 Letto aggiunto, a notte» (lo paga ogni persona oltre quelle comprese), le righe «Neonati fino a [3] anni: sconto [100]%» e «Bambini fino a [10] anni: sconto [0]%» (lo sconto sul letto aggiunto secondo l'età; di serie i neonati fino a 3 anni non pagano il letto e i bambini fino a 10 lo pagano intero) e «Sconto lunghi soggiorni» con «[10]% da [7] notti in su» (vale su tutto il soggiorno, senza date di validità). Le cifre sono nella valuta del prezzo (sats, euro o franchi) e si cambiano anche da «Modifica». Chi prenota, nel calendario della casa, al posto di «Ospiti» trova tre contatori: «Adulti» (almeno uno), «Bambini (fino a 10 anni)» e «Neonati (fino a 3 anni)», con le età scelte da chi affitta; tutti insieme non oltre gli ospiti della casa. I posti compresi vanno prima agli adulti, poi ai bambini, poi ai neonati: il letto aggiunto lo paga chi è in più, con lo sconto della sua età. Prima di chiedere si vede il conto a righe, per esempio con 106 € a notte per 2 persone e letto aggiunto 53 € (bambini −19%): «2 notti × 106,00 €», «🛏 Letto aggiunto, 1 bambino: 2 × 42,93 €», «= 297,86 €»; con lo sconto lunghi soggiorni c'è anche la riga «Sconto lunghi soggiorni −10%: …», con una persona sola «… · persona sola». Il conto si ferma alla richiesta: se chi affitta cambia i supplementi dopo, chi ha già chiesto paga quelli che ha visto (il prezzo a notte, se sale, blocca il pagamento come sempre). Lo stesso totale si vede negli Ordini e si paga alla cassa. Se manca un adulto compare «Serve almeno un adulto». Chi affitta vede chi viene: nella richiesta, in «Accetti la prenotazione?», negli Ordini e negli avvisi c'è scritto per esempio «2 adulti, 1 bambino» (con solo adulti, «3 persone»). Se si mette il letto aggiunto senza scrivere le persone comprese, sotto compare «Scrivi quante persone sono comprese nel prezzo: senza, il letto aggiunto non si paga mai.». Nella ricerca per date delle «Case e soggiorni» il totale della casa tiene conto dei prezzi per persona per gli ospiti cercati (contati come adulti; bambini e neonati si scelgono poi nel calendario). Su Nostr la casa resta col prezzo a notte, e i supplementi sono scritti nella descrizione («👥 prezzo per 2 persone · persona sola … a notte · letto aggiunto … a notte (neonati fino a 3 anni −100%, bambini fino a 10 anni −19%) · −10% da 7 notti»).
 
 <!-- pezzo libro-035 | libro -->
 ## Libro · Comprare nel mercatino (15/50)
@@ -1835,6 +1835,7 @@ Prezzo per una persona sola
 sats
 🛏 Letto aggiunto, a notte
 sats
+Scrivi quante persone sono comprese nel prezzo: senza, il letto aggiunto non si paga mai.
 Neonati fino a anni: sconto %
 Bambini fino a anni: sconto %
 Sconto lunghi soggiorni
@@ -1878,13 +1879,13 @@ Quante unità accetti in UN ordine solo (es. 2 = un'ora, se l'unità è mezz'ora
 Costo di spedizione
 Paese di casa
 📦 A un indirizzo · Italia
-sats ⇄
-📮 Locker / punto
-sats
 
 <!-- pezzo schermata-039 | schermata -->
 ## Schermata «Vendi (pubblicare un annuncio)» · Metti in vendita (4/4)
 
+sats ⇄
+📮 Locker / punto
+sats
 Facoltativo, al locker spesso costa meno. Vuoto = come a un indirizzo; 0 = gratis al locker.
  Spedisco solo al locker / punto di ritiro
  🌍 Spedizione internazionale 

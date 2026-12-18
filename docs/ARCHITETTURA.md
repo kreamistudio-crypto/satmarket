@@ -42670,6 +42670,8 @@ LA FOTOGRAFIA: la richiesta salva `bnb_prenotazioni.adulti/bambini/neonati` e `p
 
 LA CASSA NON CAMBIA FORMA: l'ordine resta `quantita = notti × camere` e `articolo = pezzo × quantita`. `bnb_a_soggiorno` rifa' il PEZZO (`totale // richiesti`, per difetto: al piu' `richiesti − 1` unita' in meno, a favore di chi paga) cosi' la divisione a ritroso dell'ordine resta esatta; in euro/franchi `prezzo_eur` = pezzo in centesimi / 100 e `prezzo_sats` scalato. `preventivo_ordine` fa lo stesso con `prenotazione_id` (solo la mia, di questa casa; altrimenti il conto di sempre): preventivo == compra al sat. I posti compresi vanno prima agli adulti, poi ai bambini, poi ai neonati; il client di ieri (solo `ospiti`) vale tutti adulti.
 
+CHI AFFITTA VEDE CHI VIENE (revisione 18 dic): `_bnb_chi_testo` nel server e `bnbChiN` nella pagina, «2 adulti, 1 neonato» con bambini o neonati, sennò «N persone». LA RICERCA PER DATE: `szTotaleCasa` (ospiti cercati come adulti); a leva spenta `arricchisci_righe_vetrina` svuota `bnb_prezzi`.
+
 ## GLI ANNUNCI DA UN ALTRO STORE (17 dic 2026, cantiere import-store)
 
 Il perché e le strade scartate: CANTIERI, «Gli annunci da un altro store». Leva `IMPORTA_STORE` (accesa di serie; arriva al client in `_connettori_leve()["store"]`).
