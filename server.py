@@ -3592,6 +3592,11 @@ FRENI = {
     # (7 dic 2026 sera, ton-xrp-hype) la domanda alla rete XRP sul tag
     "p2p_xrp_conto": (60, 3600),
     "p2p_onchain_cauzione": (10, 3600),  # una cauzione chiesta (nasce una hold su LND), per persona
+    # (18 dic 2026, prova 46 con Alan) «Continua» su un salvadanaio on-chain:
+    # il freno c'era nella rotta dal 15 dic ma non qui, e FRENI[nome] dava
+    # KeyError, cioe' un 500 a OGNI acquisto dal salvadanaio on-chain.
+    # Dieci all'ora come una presa P2P on-chain (ognuno blocca sats di chi vende)
+    "salvadanaio_oc_compra": (10, 3600),
     # il battito della pagina di chi deposita (30 ott 2026): uno ogni 15
     # secondi mentre guarda lo scambio, piu' i tocchi di «controlla»
     "p2p_onchain_controlla": (300, 3600),  # mempool per uno scambio preso, per persona

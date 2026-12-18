@@ -168534,6 +168534,12 @@ def prove_freni():
     amb = {"time": time, "ipaddress": ipaddress, "HTTPException": _H}
     exec(_SORGENTE[i:j], amb)
     F = amb["FRENI"]
+    # (18 dic 2026, prova 46 con Alan) un _frena("x") senza "x" in FRENI e'
+    # un KeyError, cioe' un 500 a ogni chiamata: «salvadanaio_oc_compra»
+    # e' rimasto cosi' tre giorni in produzione. Ogni nome usato c'e'.
+    _usati = set(re.findall(r'_frena\("([a-z_0-9]+)"', _SORGENTE))
+    prova("ogni freno chiamato con _frena(\"nome\") sta in FRENI (sennò 500 a ogni chiamata)",
+          [], sorted(_usati - set(F)))
     prova("i numeri concordati: annunci 60/ora, anteprima 60/ora, pagamento e "
           "ln-address 30/min, login 30/min, canale 1 ogni 10 min, "
           "feedback con foto 20/ora, carrello salvato 120/min",
@@ -168579,6 +168585,8 @@ def prove_freni():
            # pagina di chi deposita (uno ogni 15 s) 300 all'ora
            "p2p_onchain_pubblica": (10, 3600), "p2p_onchain_prendi": (10, 3600),
            "p2p_onchain_cauzione": (10, 3600),
+           # (18 dic 2026) «Continua» sul salvadanaio on-chain
+           "salvadanaio_oc_compra": (10, 3600),
            "p2p_onchain_controlla": (300, 3600), "p2p_onchain_disputa": (5, 3600),
            # (3 dic 2026, fai-offerta-p2p) le offerte nel P2P e i loro gesti
            "p2p_offerta": (20, 3600), "p2p_offerta_gesto": (120, 3600),
