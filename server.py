@@ -27682,6 +27682,11 @@ def _tabelle_via_euro(con) -> None:
     con.execute(
         "CREATE TABLE IF NOT EXISTS via_euro_no("
         " ordine TEXT PRIMARY KEY, fino INTEGER NOT NULL)")
+    # (18 dic 2026, audit) a chi ha gia' chiesto QUESTO compratore, e quando
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS via_euro_chiesti("
+        " compratore INTEGER NOT NULL, venditore INTEGER NOT NULL,"
+        " quando INTEGER NOT NULL, PRIMARY KEY(compratore, venditore))")
 
 
 def _euro_fisso_libro(testo) -> int:
@@ -27721,7 +27726,8 @@ def _chiedibile_via_euro(con, oid: str, euro: int, compratore: int, adesso: int)
     """La riga del libro di un ordine a cui si puo' chiedere ADESSO, o
     None: in vendita, nel libro, pubblicato da un nostro iscritto che non
     e' chi compra, a cifra fissa piu' grande di quella chiesta, senza un
-    «No» nell'ultima ora, e col venditore libero da altre domande."""
+    «No» nell'ultima ora, non gia' chiesto da LUI nell'ultima ora, e col
+    venditore libero da altre domande."""
     r = con.execute(
         "SELECT ordine, tg_id, stato, lato, maker, euro FROM p2p_ordini "
         "WHERE ordine=?", (oid,)).fetchone()
@@ -27734,6 +27740,16 @@ def _chiedibile_via_euro(con, oid: str, euro: int, compratore: int, adesso: int)
         return None
     no = con.execute("SELECT fino FROM via_euro_no WHERE ordine=?", (oid,)).fetchone()
     if no and int(no["fino"]) > adesso:
+        return None
+    # (18 dic 2026, audit di $₿aratto) LO STESSO compratore non richiede
+    # allo stesso venditore prima di un'ora: «chiedi» annulla la ricerca
+    # vecchia e ne fa una nuova, e ogni giro mandava un avviso a Tizio
+    # (si poteva tempestarlo a raffica). Chi non ha risposto o ha detto no
+    # ha gia' avuto la sua domanda. Il ricordo sta in `via_euro_chiesti`
+    # (la riga della ricerca cambia venditore quando la fila avanza).
+    gia = con.execute("SELECT quando FROM via_euro_chiesti WHERE compratore=? "
+                      "AND venditore=?", (int(compratore), int(r["tg_id"]))).fetchone()
+    if gia and int(gia["quando"]) > adesso - VIA_EURO_NO_PAUSA_S:
         return None
     occupato = con.execute(
         "SELECT 1 FROM via_euro_richieste WHERE venditore=? AND stato IN (?, ?) "
@@ -27764,6 +27780,9 @@ def _avanza_via_euro(con, rid: int, adesso: int):
                 "UPDATE via_euro_richieste SET indice=?, ordine=?, venditore=?, euro=?, "
                 "chiesto=?, stato='chiedo', aggiornato=? WHERE id=?",
                 (i, oid, c["venditore"], euro, adesso, adesso, rid))
+            con.execute("INSERT OR REPLACE INTO via_euro_chiesti(compratore, "
+                        "venditore, quando) VALUES (?, ?, ?)",
+                        (int(r["compratore"]), int(c["venditore"]), adesso))
             con.commit()
             return ("chiedi", dict(c, richiesta=rid))
         i += 1

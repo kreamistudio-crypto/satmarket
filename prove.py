@@ -252061,6 +252061,29 @@ def prove_chiedi_al_venditore():
           av(con, r3, T + 600 + 5))
     r4 = nuova([[A, 50]], compratore=114)
     prova("...passata l'ora gli si puo' richiedere", "chiedi", av(con, r4, T + 3601)[0])
+    # (18 dic 2026, audit di $₿aratto) lo stesso compratore non tempesta
+    # lo stesso venditore: «chiedi» rifatto a raffica, o la fila finita e
+    # ripartita, non gli rimanda l'avviso prima di un'ora
+    con.execute("UPDATE via_euro_richieste SET stato='annullato' WHERE id=?", (r4,))
+    con.commit()
+    r5 = nuova([[A, 50]], compratore=114)
+    a5 = av(con, r5, T + 3700)
+    con.execute("UPDATE via_euro_richieste SET stato='annullato' WHERE id=?", (r2,))
+    con.commit()
+    r6 = nuova([[G, 40], [A, 40]], compratore=115)
+    a6 = av(con, r6, T + 3700)      # Caio, poi la fila va avanti a Tizio
+    a6b = av(con, r6, T + 3710)
+    con.execute("UPDATE via_euro_richieste SET stato='annullato' WHERE id=?", (r6,))
+    con.commit()
+    r7 = nuova([[A, 40]], compratore=115)
+    a7 = av(con, r7, T + 3720)
+    r8 = nuova([[A, 50]], compratore=114)
+    a8 = av(con, r8, T + 3601 + 3601)
+    prova("il freno: lo stesso compratore non richiede a Tizio prima di un'ora, "
+          "neanche dopo che la fila e' andata avanti; un altro compratore si'; "
+          "passata l'ora si'",
+          [("nessuno", 114, 7), "chiedi", "chiedi", ("nessuno", 115, 7), "chiedi"],
+          [a5, a6[0], a6b[0] if a6b else None, a7, a8[0] if a8 else None])
 
     prova("la rotta di Mario: la leva, la fila pulita sotto il tetto in euro, "
           "una ricerca viva per persona", True,
