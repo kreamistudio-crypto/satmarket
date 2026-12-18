@@ -10800,7 +10800,7 @@
   "Vendi anche a chi": "Sell also to people who",
   "non ha sats.": "don't have sats.",
   "Chi compra paga in {}, tu ricevi i tuoi sats come sempre.": "The buyer pays in {}, you receive your sats as always.",
-  "🏷️ Vuoi vendere prima? Offri tu la commissione: chi compra risparmia e sceglie te.": "🏷️ Want to sell sooner? Offer the fee yourself: the buyer saves and picks you.",
+  "🏷️ Vuoi vendere prima? Offri tu la commissione: così chi compra sceglie te.": "🏷️ Want to sell sooner? Offer the fee yourself: that way buyers pick you.",
   "SE HAI SATS": "IF YOU HAVE SATS",
   "Fai lavorare i tuoi sats.": "Put your sats to work.",
   "Mettili nel salvadanaio: chi paga in {} li compra da te, col premio che scegli tu.": "Put them in the piggy bank: whoever pays in {} buys them from you, with the premium you choose.",

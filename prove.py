@@ -267775,7 +267775,8 @@ console.log(JSON.stringify({
            and "🔒 Sei protetto dal deposito di garanzia di Barattolo." in t[0],
            "SE VENDI UN ARTICOLO|Vendi anche a chi<br>non ha sats.|" in t[1]
            and "Chi compra paga in euro, tu ricevi i tuoi sats come sempre." in t[1]
-           and "🏷️ Vuoi vendere prima? Offri tu la commissione: chi compra risparmia e sceglie te." in t[1],
+           and "🏷️ Vuoi vendere prima? Offri tu la commissione: così chi compra sceglie te." in t[1]
+           and "risparmia" not in t[1],
            "SE HAI SATS|Fai lavorare i tuoi sats.|" in t[2]
            and "Mettili nel salvadanaio: chi paga in euro li compra da te, col premio che scegli tu." in t[2]
            and "<b>0%</b>commissione" in t[2] and "<b>🔓</b>Ritiri quando vuoi" in t[2]

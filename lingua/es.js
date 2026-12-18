@@ -10792,7 +10792,7 @@
   "Vendi anche a chi": "Vende también a quien",
   "non ha sats.": "no tiene sats.",
   "Chi compra paga in {}, tu ricevi i tuoi sats come sempre.": "Quien compra paga en {}, tú recibes tus sats como siempre.",
-  "🏷️ Vuoi vendere prima? Offri tu la commissione: chi compra risparmia e sceglie te.": "🏷️ ¿Quieres vender antes? Ofrece tú la comisión: quien compra ahorra y te elige a ti.",
+  "🏷️ Vuoi vendere prima? Offri tu la commissione: così chi compra sceglie te.": "🏷️ ¿Quieres vender antes? Ofrece tú la comisión: así quien compra te elige a ti.",
   "SE HAI SATS": "SI TIENES SATS",
   "Fai lavorare i tuoi sats.": "Pon a trabajar tus sats.",
   "Mettili nel salvadanaio: chi paga in {} li compra da te, col premio che scegli tu.": "Ponlos en la hucha: quien paga en {} te los compra, con la prima que eliges tú.",

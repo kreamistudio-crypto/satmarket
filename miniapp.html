@@ -20005,14 +20005,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '43926bb0bb';
+const LINGUA_VER = '7210e78b9d';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'fc71e1f682';
+const LINGUA_VER_ES = 'f43c875535';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -43387,7 +43387,7 @@ function carteTourSb(o){
     {chi: 'vendi', fig: figVendeTourSb(), eti: 'SE VENDI UN ARTICOLO',
      tit: 'Vendi anche a chi<br>non ha sats.',
      corpo: '<p class="tsb-p">Chi compra paga in ' + soldi + ', tu ricevi i tuoi sats come sempre.</p>'
-       + '<p class="tsb-nota">🏷️ Vuoi vendere prima? Offri tu la commissione: chi compra risparmia e sceglie te.</p>'}];
+       + '<p class="tsb-nota">🏷️ Vuoi vendere prima? Offri tu la commissione: così chi compra sceglie te.</p>'}];
   if (o.salvadanaio) carte.push({chi: 'sats', fig: figSalvaTourSb(), eti: 'SE HAI SATS',
      tit: 'Fai lavorare i tuoi sats.',
      corpo: '<p class="tsb-p">Mettili nel salvadanaio: chi paga in ' + soldi + ' li compra da te, col premio che scegli tu.</p>'
