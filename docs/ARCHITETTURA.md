@@ -14732,6 +14732,16 @@
   Nostr. Più `proposte/nip99-commerce-metadata.md`, che in inglese ci
   descrive ancora come «second-hand marketplace»: non è deployato, ma
   il giorno che si manda ai NIP va corretto insieme.
+  (18 dic 2026: LE FERIE FERMANO SOLO LA MERCE. `ferie_ferma(a)`, PURA,
+  gemella client `ferieFerma`: si' per spedizione/ritiro/entrambe e per
+  la riga senza colonna; no per `consegna` servizio o digitale, cioe'
+  case del B&B, posti di ₿anchetto/₿enessere, servizi, digitale.
+  `guardia_ferie` CON l'annuncio li lascia passare — compra, preventivo,
+  nuova fattura, `bnb_richiedi`, `bnb_accetta`; senza annuncio (carrello,
+  offerte, aste) resta chiusa. Card, barra, scheda, JSON-LD, avvisi e
+  «Cerco» guardano `ferieFerma`/`ferie_ferma`; promozioni, lampo,
+  sconti e mensola restano su `in_ferie`. CANTIERI, «Le ferie fermano
+  solo la merce».)
   IL NEGOZIO IN FERIE 🌴 (ago 2026): il venditore che parte chiude la
   bottega con la data di rientro. Gli annunci RESTANO in vetrina —
   prezzo in grigio, badge «🌴 In ferie» sulla card, la data nella
@@ -42500,6 +42510,20 @@ proposte/nip-brum-brum.md; il perche' in CANTIERI, «₿RUM ₿RUM». I pezzi:
   (stessa domanda, mai sul proprio annuncio) toglie `ferie` dalla
   scheda, lascia solo 'ritiro' in `stradeConsegna`, toglie le offerte;
   `caricaViaggiMano` ridisegna la scheda quando il viaggio arriva.
+  «🤝 COSA PORTI CON TE» (18 dic 2026, cantiere ferie-prenotazioni-
+  tratte; CANTIERI, «Le ferie fermano solo la merce»): colonna
+  `brum_viaggi.porta`, lista JSON di id; NULL = tutti i suoi a mano (il
+  `sui_miei` di prima, i viaggi gia' accesi non cambiano), una colonna
+  rovinata = nessuno (`brum_porta_letta`, PURA). `POST
+  /api/brum/viaggi/{id}/annunci {annunci:[id]}` salva SOLO i suoi a mano
+  vivi (ritiro/entrambe, non prestito; al più `BRUM_PORTA_MAX`) e mette
+  `sui_miei` = almeno uno; `{si}` resta per i client vecchi. Una
+  variante spuntata vale per la famiglia (`brum_porta_ha`,
+  `_brum_porta_famiglie`). Lo leggono `brum_viaggi_a_mano(...,
+  annuncio_id)` (scheda e `ferie_a_mano`), `brum_venditori_della_strada`
+  (torna DUE liste: chi porta tutto, gli id spuntati) e il conto della
+  mappa. `brum_stato` da' `miei_a_mano`; «✏️ Modifica» tiene la lista.
+  Client: `brumPortaHTML` / `brumSalvaPorta` al posto di `brumSuiMiei`.
 · IN CITTA', LE CONSEGNE DI OGGI (17 dic 2026, idea di mauro P; CANTIERI,
   «₿rum ₿rum in città»). Leve BRUM_CITTA_ATTIVO e BRUM_CITTA_SOLO_ADMIN
   (di serie: accesa, e aperta a tutti dal 17 dic sera, «accendiamola a

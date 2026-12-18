@@ -2665,6 +2665,163 @@ def ferie_col_viaggio():
           guardia(ids["ritiro"], "ritiro")[0])
 
 
+def cosa_porti_con_te():
+    """«🤝 Cosa porti con te» e le ferie che fermano solo la merce
+    (18 dic 2026, Andrea: «ho con me KIMCHI e Vegembert ma non
+    topinambur e Veguefort, devo poterlo dire»; «le prenotazioni devo
+    poterle ricevere anche se il negozio è in ferie»)"""
+    _nuovo_driver(361, "Luca")
+    _nuovo_driver(362, "Compra")
+    _nuovo_driver(363, "Altro")
+    con = SRV.db()
+    con.execute("UPDATE utenti SET ferie_fino=?, ferie_dal=0 WHERE tg_id=361",
+                (int(time.time()) + 10 * 86400,))
+    lat, lon = SRV._punto_del_comune("Dro (TN)")
+    ids = {}
+    for nome, consegna in (("Kimchi", "ritiro"), ("Vegembert", "entrambe"),
+                           ("Topinambur", "ritiro"), ("Veguefort", "ritiro"),
+                           ("Sciroppo", "spedizione"), ("Yoga", "servizio"),
+                           ("Ebook", "digitale")):
+        cur = con.execute(
+            "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+            "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+            "spedizione_sats,lat,lon) VALUES(361,?,'desc',17900,"
+            "'Alimenti e bevande','Dro (TN)','attivo',?,?,1,'sats','nuovo',"
+            "0,?,?)", (nome, int(time.time()), consegna, lat, lon))
+        ids[nome] = cur.lastrowid
+    # un annuncio a mano di un altro: non si spunta mai
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione,"
+        "spedizione_sats) VALUES(363,'Di un altro','desc',100,'Altro',"
+        "'Dro (TN)','attivo',?,'ritiro',1,'sats','nuovo',0)",
+        (int(time.time()),))
+    altrui = cur.lastrowid
+    con.commit()
+    con.close()
+
+    def a_di(aid):
+        con = SRV.db()
+        r = con.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()
+        con.close()
+        return r
+
+    def guardia(aid, scelta, con_annuncio=True):
+        con = SRV.db()
+        try:
+            SRV.guardia_ferie(con, 361, a_di(aid) if con_annuncio else None,
+                              scelta)
+            con.close()
+            return None
+        except Exception as e:
+            return getattr(e, "status_code", None)
+
+    def scheda(aid):
+        return SRV.un_annuncio(aid, "", "").get("viaggi_mano")
+
+    def lista(strada):
+        r = asyncio.run(SRV.lista_annunci(
+            strada=strada, x_tg_init_data="", barattolo_sessione=""))
+        return {x["id"] for x in (r if isinstance(r, list)
+                                  else r["annunci"])}
+
+    # LE FERIE FERMANO SOLO LA MERCE
+    prova("ferie_ferma: la merce sì, servizio e digitale no, nel dubbio sì",
+          (True, True, True, False, False, True),
+          (SRV.ferie_ferma({"consegna": "spedizione"}),
+           SRV.ferie_ferma({"consegna": "ritiro"}),
+           SRV.ferie_ferma({"consegna": "entrambe"}),
+           SRV.ferie_ferma({"consegna": "servizio"}),
+           SRV.ferie_ferma({"consegna": "digitale"}),
+           SRV.ferie_ferma({})))
+    prova("in ferie un servizio e un digitale passano la guardia",
+          (None, None), (guardia(ids["Yoga"], "servizio"),
+                         guardia(ids["Ebook"], "digitale")))
+    prova("...la merce no, senza viaggio", (400, 400),
+          (guardia(ids["Sciroppo"], "spedizione"),
+           guardia(ids["Kimchi"], "ritiro")))
+    prova("...e senza annuncio (carrello, offerte, aste) resta tutto chiuso",
+          400, guardia(ids["Yoga"], "servizio", con_annuncio=False))
+    come(362)
+    r = rifiuto(SRV.compra, None, "", "", corpo={
+        "annuncio_id": ids["Ebook"], "consegna": "digitale"})
+    prova("compra un digitale col negozio in ferie: la guardia non lo "
+          "ferma", False, "in ferie" in str(r[1]))
+    r = rifiuto(SRV.compra, None, "", "", corpo={
+        "annuncio_id": ids["Sciroppo"], "consegna": "spedizione"})
+    prova("...lo sciroppo da spedire sì", (400, True),
+          (r[0], "in ferie" in str(r[1])))
+
+    # COSA PORTI CON TE
+    come(361)
+    v = esegui(SRV.brum_nuovo_viaggio, None, corpo=_viaggio(361, [
+        ("Trento", _giorno(6)), ("Verona", _giorno(6))]))["viaggio"]
+    st = esegui(SRV.brum_stato, "", "")
+    prova("la pagina elenca i suoi annunci a mano, non lo sciroppo, non il "
+          "servizio, non quelli degli altri",
+          {ids["Kimchi"], ids["Vegembert"], ids["Topinambur"],
+           ids["Veguefort"]},
+          {x["id"] for x in st["miei_a_mano"]})
+    prova("il viaggio nuovo non porta niente (porta = tutti, ma spento)",
+          (False, None), (v["sui_miei"], v["porta"]))
+    r = esegui(SRV.brum_viaggio_sui_miei, v["id"], None, corpo={
+        "annunci": [ids["Kimchi"], ids["Vegembert"], ids["Sciroppo"],
+                    altrui, "7", True, -3]})
+    prova("salva solo i suoi a mano: Kimchi e Vegembert (né lo sciroppo, né "
+          "l'altrui, né i valori storti)",
+          (True, sorted([ids["Kimchi"], ids["Vegembert"]])),
+          (r["sui_miei"], r["porta"]))
+    citta = [t["comune"] for t in v["tappe"]]
+    nomi = "|".join(citta)
+    prova("la scheda del Kimchi dice il viaggio, quella del topinambur no",
+          (1, []), (len(scheda(ids["Kimchi"]) or []),
+                    scheda(ids["Topinambur"])))
+    prova("«Annunci lungo questa strada»: Kimchi e Vegembert, non "
+          "topinambur e Veguefort",
+          {ids["Kimchi"], ids["Vegembert"]},
+          lista(nomi) & {ids[n] for n in ("Kimchi", "Vegembert",
+                                          "Topinambur", "Veguefort")})
+    # (sulla stessa strada c'e' anche il viaggio spento di Camper: 0)
+    prova("la mappa conta i due spuntati (non quattro)", 2, max(
+        x["annunci"] for x in esegui(SRV.brum_strade_mappa, "", "")["viaggi"]
+        if [t[2] for t in x["tappe"]] == citta))
+    prova("in ferie: il Kimchi si compra a mano, il topinambur no",
+          (None, 400), (guardia(ids["Kimchi"], "ritiro"),
+                        guardia(ids["Topinambur"], "ritiro")))
+    prova("la pagina ricorda le spunte", sorted([ids["Kimchi"],
+                                                ids["Vegembert"]]),
+          next(x for x in esegui(SRV.brum_stato, "", "")["viaggi"]
+               if x["id"] == v["id"])["porta"])
+    come(363)
+    prova("le spunte le salva solo chi fa il viaggio", 400,
+          rifiuto(SRV.brum_viaggio_sui_miei, v["id"], None,
+                  corpo={"annunci": [altrui]})[0])
+    come(361)
+    prova("una lista che non è una lista: 400", 400,
+          rifiuto(SRV.brum_viaggio_sui_miei, v["id"], None,
+                  corpo={"annunci": "tutti"})[0])
+    # il viaggio di prima (porta NULL, «sui miei» acceso): tutti
+    con = SRV.db()
+    con.execute("UPDATE brum_viaggi SET porta=NULL WHERE id=?", (v["id"],))
+    con.commit()
+    con.close()
+    prova("un viaggio acceso prima del 18 dic porta tutti i suoi a mano",
+          (None, None), (guardia(ids["Topinambur"], "ritiro"),
+                         next(x for x in esegui(SRV.brum_stato, "", "")
+                              ["viaggi"] if x["id"] == v["id"])["porta"]))
+    r = esegui(SRV.brum_viaggio_sui_miei, v["id"], None,
+               corpo={"annunci": []})
+    prova("nessuna spunta: il viaggio si spegne", (False, []),
+          (r["sui_miei"], r["porta"]))
+    prova("...e il Kimchi torna in ferie", 400,
+          guardia(ids["Kimchi"], "ritiro"))
+    # la colonna rovinata vale «nessuno», mai «tutti»
+    prova("porta letta: NULL tutti, lista, rovinata nessuno",
+          (None, {3, 5}, set(), set()),
+          (SRV.brum_porta_letta(None), SRV.brum_porta_letta("[3,5,true]"),
+           SRV.brum_porta_letta("{"), SRV.brum_porta_letta('{"a":1}')))
+
+
 def fisso_a_pacco():
     """Il fisso a pacco di Luca (15 dic 2026)"""
     # il minimo: fisso + km × cent/km, coi tre modi
@@ -3248,7 +3405,7 @@ def main():
               passaggi, ritiro, rilascio, ronda, revisione, punto, quattro, due,
               fusione, libro_mastro, richiesta, viaggi, viaggi_cure,
               viaggio_lungo, strade_mappa, viaggio_a_mano,
-              ferie_col_viaggio,
+              ferie_col_viaggio, cosa_porti_con_te,
               fisso_a_pacco, in_mezzo, modifica, audit_18_dic):
         sezione(f)
     print(f"\n{PASSATE} passate, {FALLITE} fallite")

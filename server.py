@@ -10397,6 +10397,14 @@ def _brum_prepara(con):
                     "INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # (18 dic 2026) «🤝 COSA PORTI CON TE»: quali annunci a mano ha con
+    # se' chi viaggia, lista JSON di id. NULL = tutti, il «sui miei» di
+    # prima (i viaggi gia' accesi non cambiano faccia da soli)
+    try:
+        con.execute("ALTER TABLE brum_viaggi ADD COLUMN porta "
+                    "TEXT DEFAULT NULL")
+    except sqlite3.OperationalError:
+        pass
     # (17 dic 2026) ₿RUM ₿RUM IN CITTA': la zona di chi porta in citta'
     # (una per persona) e «sono in giro fino alle…»; sul pacco, che e' una
     # corsa in citta', dove passare a prenderlo (cifrato, lo vede solo chi
@@ -31192,6 +31200,11 @@ def guardia_ferie(con, venditore_id: int, a=None, scelta=None):
     come fanno le guardie sorelle prima del loro raise: la richiesta
     finisce li' e nessun chiamante lo tocca piu' (e un close doppio,
     se un domani qualcuno ne aggiungesse uno dopo, e' innocuo)."""
+    # (18 dic 2026) le ferie fermano solo la merce: prenotazioni,
+    # posti, servizi e digitale passano (`ferie_ferma`). Solo dove la
+    # chiamata porta l'annuncio: carrello, offerte e aste restano chiusi
+    if a is not None and not ferie_ferma(a):
+        return
     r = con.execute("SELECT ferie_fino, ferie_dal FROM utenti WHERE tg_id=?",
                     (venditore_id,)).fetchone()
     if not r or not in_ferie(r["ferie_fino"], int(time.time()),
@@ -31239,7 +31252,8 @@ def ferie_a_mano(con, a, venditore_id: int) -> bool:
     if consegna not in ("ritiro", "entrambe") or _asta(a) \
             or e_prestito(a) or not brum_ammesso(0):
         return False
-    return bool(brum_viaggi_a_mano(con, venditore_id, brum_oggi()))
+    return bool(brum_viaggi_a_mano(con, venditore_id, brum_oggi(),
+                                   int(_campo_annuncio(a, "id", 0) or 0)))
 
 
 def guardia_ferie_venditore(con, tg_id: int, cosa: str):
@@ -35384,8 +35398,9 @@ async def mostra_categoria(chat: int, indice: int, pagina: int,
     con.close()
     righe = arricchisci_righe_vetrina(righe)
     adesso = int(time.time())
-    righe = [r for r in righe if not in_ferie(r.get("venditore_ferie"), adesso,
-                                              r.get("venditore_ferie_dal"))]
+    righe = [r for r in righe if not ferie_ferma(r)
+             or not in_ferie(r.get("venditore_ferie"), adesso,
+                             r.get("venditore_ferie_dal"))]
     ancora = len(righe) > SFOGLIA_PER_PAGINA
     righe = righe[:SFOGLIA_PER_PAGINA]
     icona = EMOJI_CATEGORIA.get(cat, "📦")
@@ -44892,13 +44907,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # l'ha acceso «sui miei annunci a mano»: li porta lui
         con_v = _brum_db()
         try:
-            chi = brum_venditori_della_strada(
+            chi, quali = brum_venditori_della_strada(
                 con_v, [n.strip() for n in
                         strada[:2000].split("|")[:BRUM_VIAGGIO_TAPPE]],
                 brum_oggi())
         finally:
             con_v.close()
-        if punti or chi:
+        if punti or chi or quali:
             pezzi = []
             if punti:
                 pezzi.append("(a.consegna IN ('spedizione','entrambe') AND ("
@@ -44911,6 +44926,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                              "a.venditore_id IN ("
                              + ",".join("?" * len(chi)) + "))")
                 par += chi
+            if quali:
+                # (18 dic 2026) solo quelli che ha con se'
+                pezzi.append("(a.consegna IN ('ritiro','entrambe') AND "
+                             "a.id IN (" + ",".join("?" * len(quali)) + "))")
+                par += quali
             dove += " AND (" + " OR ".join(pezzi) + ")"
         else:
             dove += " AND 0"
@@ -46664,8 +46684,8 @@ def un_annuncio(annuncio_id: int, x_tg_init_data: str = Header(""),
         try:
             v_id = con.execute("SELECT venditore_id FROM annunci WHERE id=?",
                                (annuncio_id,)).fetchone()
-            viaggi = brum_viaggi_a_mano(con, v_id[0], brum_oggi()) \
-                if v_id else []
+            viaggi = brum_viaggi_a_mano(con, v_id[0], brum_oggi(),
+                                        annuncio_id) if v_id else []
         finally:
             con.close()
         # sempre, anche vuota: la scheda la distingue dal «non lo so»
@@ -46892,8 +46912,9 @@ def foto_barattolo(a, adesso: int) -> dict:
             "u": bool(ultimo_pezzo(a["quantita"] or 0,
                                    a["quantita_max"] or 0)),
             "c": a["stato"] == "attivo"
-                 and not in_ferie(a["ferie_fino"] or 0, adesso,
-                                  a["ferie_dal"])}
+                 and not (ferie_ferma(a)
+                          and in_ferie(a["ferie_fino"] or 0, adesso,
+                                       a["ferie_dal"]))}
 
 
 def eventi_barattolo(vecchia: dict, nuova: dict, scelti) -> list:
@@ -61470,6 +61491,21 @@ def appuntamento_ammesso(quando: int, adesso: int,
     return quando <= adesso + max_giorni * 86400
 
 
+def ferie_ferma(a) -> bool:
+    """LE FERIE FERMANO SOLO LA MERCE (18 dic 2026, Andrea: «le
+    prenotazioni devo poterle ricevere anche se il negozio è in ferie;
+    in ferie si evitano solo gli ordini con ritiro a mano o
+    spedizione»). Le ferie fermano QUESTO annuncio? Si' se ha merce da
+    spedire o da consegnare a mano; no per le case del B&B, i posti di
+    ₿anchetto e ₿enessere, i servizi (l'orario lo propone chi vende,
+    dopo) e il digitale. La combo fisico + digitale resta ferma: ha
+    merce. Un annuncio senza la colonna (banco stretto, riga storica
+    senza modalita') resta fermo: nel dubbio, il comportamento di
+    sempre. PURA; gemella client `ferieFerma`."""
+    return str(_campo_annuncio(a, "consegna", "")) not in ("servizio",
+                                                            "digitale")
+
+
 def in_ferie(ferie_fino: int, adesso: int, ferie_dal: int = 0) -> bool:
     """IL NEGOZIO E' CHIUSO? (ago 2026) Gate in LETTURA sulla data di
     rientro — lo stesso patto di lampo e asta: alla scadenza il
@@ -70203,7 +70239,9 @@ async def bnb_richiedi(annuncio_id: int, req: Request,
             raise HTTPException(404, "Questa casa non si prenota più")
         if a["venditore_id"] == user["id"]:
             raise HTTPException(400, "Non puoi prenotare la tua stessa casa")
-        guardia_ferie(con, a["venditore_id"])
+        # (18 dic 2026) le ferie non fermano le prenotazioni: la casa e'
+        # un servizio, `guardia_ferie` con l'annuncio la lascia passare
+        guardia_ferie(con, a["venditore_id"], a)
         # (15 dic 2026) con le camere gli ospiti massimi sono di tutte, e
         # le camere da tenere si contano dagli ospiti
         per_camera, camere_tot = int(a["bnb_ospiti_max"] or 1), bnb_camere(a)
@@ -70445,7 +70483,7 @@ async def bnb_accetta(pid: int, x_tg_init_data: str = Header(""),
         if not a or not e_casa(a) or a["stato"] != "attivo":
             raise HTTPException(400, "La casa non è più in vetrina: "
                                      "rimettila prima di accettare")
-        guardia_ferie(con, user["id"])
+        guardia_ferie(con, user["id"], a)
         # (audit) chi ha ALZATO il prezzo dopo la richiesta non la accetta
         # per poi lasciarla morire alla cassa (che lo rifiuta): lo sa subito
         valuta, sats, cifra = _bnb_prezzo(a)
@@ -91566,8 +91604,8 @@ def _candidati_richiesta(con, rich: dict) -> list:
     titoli: dict = {}
     for a in righe:
         v = a["venditore_id"]
-        if v in muti or v in pieni or in_ferie(a["ferie_fino"] or 0, adesso,
-                                               a["ferie_dal"]):
+        if v in muti or v in pieni or (ferie_ferma(a) and in_ferie(
+                a["ferie_fino"] or 0, adesso, a["ferie_dal"])):
             continue
         token = normalizza(f"{a['titolo']} {a['descrizione'] or ''}").split()
         p = (2 if a["categoria"] == rich["categoria"] else 0) + sum(
@@ -124688,7 +124726,8 @@ async def _drena_match():
                             "JOIN utenti u ON u.tg_id=a.venditore_id "
                             "WHERE a.id=?", (i,)).fetchone()
             if not a or a["stato"] != "attivo" \
-                    or in_ferie(a["ferie_fino"], adesso_f, a["ferie_dal"]):
+                    or (ferie_ferma(a) and in_ferie(a["ferie_fino"], adesso_f,
+                                                    a["ferie_dal"])):
                 continue
             a = dict(a)
             in_vetrina.append(a)
@@ -125125,7 +125164,7 @@ def _scarica_avvisi_mercatino(con, adesso: int) -> list:
         vive = [{"annuncio_id": r["annuncio_id"],
                  "titolo": r["titolo_vivo"] or r["titolo"]}
                 for r in righe
-                if r["stato"] == "attivo" and not in_ferie(r["ferie_fino"] or 0, adesso, r["ferie_dal"])]
+                if r["stato"] == "attivo" and not (ferie_ferma(r) and in_ferie(r["ferie_fino"] or 0, adesso, r["ferie_dal"]))]
         if not vive:
             con.execute("UPDATE mercatino_avvisi_coda SET mandato=1 WHERE tg_id=? AND mandato=0 "
                         "AND motivo=? AND (?=0 OR venditore_id=?)", (tg, motivo, chi, chi))
@@ -152844,7 +152883,8 @@ def _disponibilita_ld(a: dict):
     if a.get("stato") == "venduto":
         return "SoldOut", ""
     ferie = int(a.get("venditore_ferie") or 0)
-    if in_ferie(ferie, int(time.time()), a.get("venditore_ferie_dal")):
+    if ferie_ferma(a) and in_ferie(ferie, int(time.time()),
+                                   a.get("venditore_ferie_dal")):
         return "OutOfStock", time.strftime("%Y-%m-%d", time.gmtime(ferie))
     if int(a.get("quantita") or 0) <= 0:
         return "OutOfStock", ""
@@ -187566,6 +187606,9 @@ async def brum_stato(x_tg_init_data: str = Header(""),
                 if brum_ammesso(user["id"]) else [],
                 "ln_address": bool(u and u["ln_address"]),
                 "tratte": tratte, "viaggi": viaggi, "incarichi": incarichi,
+                # (18 dic 2026) per «🤝 Cosa porti con te»
+                "miei_a_mano": brum_miei_a_mano(con, user["id"])
+                if viaggi else [],
                 # (17 dic 2026) il disturbo fermo di una corsa in citta':
                 # il driver puo' dire «non c'era nessuno»
                 "fermi": [{"id": r["id"], "da": r["da_comune"],
@@ -187637,23 +187680,27 @@ def brum_strade(con, oggi: str) -> dict:
         punti = {_punto_del_comune(n) for n in nomi} - {None}
         return sum(conti.get(p, 0) for p in punti)
 
-    def a_mano(tg_id, nomi):
+    def a_mano(tg_id, nomi, porta=None):
         # (16 dic 2026) gli annunci a mano di chi ha acceso il viaggio
         # «sui miei annunci a mano»: li porta lui lungo la strada. Uno
         # che si spedisce E sta gia' in una citta' della strada l'ha
-        # contato `quanti`: non due volte
+        # contato `quanti`: non due volte. (18 dic 2026) Con «🤝 Cosa
+        # porti con te», solo quelli spuntati (e le loro famiglie)
         punti = {_punto_del_comune(n) for n in nomi} - {None}
+        dentro = None if porta is None \
+            else _brum_porta_famiglie(con, tg_id, porta)
         return sum(1 for r in con.execute(
-            "SELECT a.lat, a.lon, a.consegna FROM annunci a WHERE "
+            "SELECT a.lat, a.lon, a.consegna, a.id FROM annunci a WHERE "
             f"a.venditore_id=? AND a.stato='attivo' AND {SQL_CAPOFILA} AND "
             "a.consegna IN ('ritiro','entrambe') AND "
             "COALESCE(a.prestito,0)=0", (tg_id,))
-            if not (r[2] == "entrambe" and (r[0], r[1]) in punti))
+            if not (r[2] == "entrambe" and (r[0], r[1]) in punti)
+            and (dentro is None or r[3] in dentro))
 
     viaggi = []
     for v in con.execute(
-            "SELECT tg_id, tappe, misura, COALESCE(sui_miei,0) AS sui_miei "
-            "FROM brum_viaggi WHERE attivo=1 AND "
+            "SELECT tg_id, tappe, misura, COALESCE(sui_miei,0) AS sui_miei, "
+            "porta FROM brum_viaggi WHERE attivo=1 AND "
             "ultimo_giorno>=? ORDER BY ultimo_giorno, id", (oggi,)):
         try:
             tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"] or "[]")]
@@ -187673,7 +187720,8 @@ def brum_strade(con, oggi: str) -> dict:
             else brum_giorni_viaggio(primo, ultimo),
             "misura": v["misura"] if v["misura"] in BRUM_MISURE else "medio",
             "annunci": quanti([c for c, _ in tappe])
-            + (a_mano(v["tg_id"], [c for c, _ in tappe])
+            + (a_mano(v["tg_id"], [c for c, _ in tappe],
+                      brum_porta_letta(v["porta"]))
                if v["sui_miei"] else 0)})
         if len(viaggi) >= BRUM_STRADE_MAX:
             break
@@ -187948,6 +187996,9 @@ def _brum_viaggio_vista(v) -> dict:
             "misura": v["misura"], "centesimi_km": v["centesimi_km"],
             "fisso_cent": v["fisso_cent"] or 0,
             "sui_miei": bool(_campo(v, "sui_miei", 0)),
+            # (18 dic 2026) «🤝 Cosa porti con te»: None = tutti
+            "porta": (lambda p: None if p is None else sorted(p))(
+                brum_porta_letta(_campo(v, "porta", None))),
             "cauzione_max_sats": v["cauzione_max_sats"] or 0}
 
 
@@ -187963,21 +188014,69 @@ def _brum_viaggio_vista(v) -> dict:
 BRUM_VIAGGI_SULLA_SCHEDA = 3
 
 
-def brum_viaggi_a_mano(con, venditore_id: int, oggi: str) -> list:
+BRUM_PORTA_MAX = 200
+
+
+def brum_porta_letta(grezzo):
+    """«🤝 Cosa porti con te» dalla colonna: None = tutti gli annunci a
+    mano (il «sui miei» di prima), sennò l'insieme degli id spuntati.
+    PURA; una colonna rovinata vale come «nessuno», mai come «tutti»."""
+    if grezzo is None:
+        return None
+    try:
+        ids = json.loads(grezzo)
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(ids, list):
+        return set()
+    return {int(x) for x in ids if isinstance(x, int)
+            and not isinstance(x, bool)}
+
+
+def brum_porta_ha(con, porta, annuncio_id: int) -> bool:
+    """Questo annuncio sta fra quelli che ha con se'? Una variante vale
+    per la sua famiglia: si spunta la card (il capofila), si compra la
+    taglia che serve."""
+    if porta is None:
+        return True
+    if annuncio_id in porta:
+        return True
+    if not porta:
+        return False
+    try:
+        r = con.execute("SELECT famiglia FROM annunci WHERE id=?",
+                        (annuncio_id,)).fetchone()
+        if not r or not r["famiglia"]:
+            return False
+        segni = ",".join("?" * len(porta))
+        return con.execute(
+            f"SELECT 1 FROM annunci WHERE famiglia=? AND id IN ({segni}) "
+            "LIMIT 1", (r["famiglia"], *sorted(porta))).fetchone() is not None
+    except sqlite3.Error:
+        return False
+
+
+def brum_viaggi_a_mano(con, venditore_id: int, oggi: str,
+                       annuncio_id: int = 0) -> list:
     """I viaggi che chi vende ha acceso sui suoi annunci a mano, dalla
     prossima tappa in poi: [{"giorni": «22 dic», "citta": [...]}]. Solo
     le citta', mai un indirizzo. [] se nessuno, o se le tabelle di
-    ₿rum ₿rum non ci sono ancora."""
+    ₿rum ₿rum non ci sono ancora. (18 dic 2026) Con `annuncio_id`,
+    solo i viaggi che quell'annuncio lo portano («🤝 Cosa porti con
+    te»)."""
     try:
         righe = con.execute(
-            "SELECT tappe FROM brum_viaggi WHERE tg_id=? AND attivo=1 AND "
-            "COALESCE(sui_miei,0)=1 AND ultimo_giorno>=? "
-            "ORDER BY ultimo_giorno, id LIMIT ?",
-            (venditore_id, oggi, BRUM_VIAGGI_SULLA_SCHEDA)).fetchall()
+            "SELECT tappe, porta FROM brum_viaggi WHERE tg_id=? AND "
+            "attivo=1 AND COALESCE(sui_miei,0)=1 AND ultimo_giorno>=? "
+            "ORDER BY ultimo_giorno, id",
+            (venditore_id, oggi)).fetchall()
     except sqlite3.Error:
         return []
+    if annuncio_id:
+        righe = [v for v in righe if brum_porta_ha(
+            con, brum_porta_letta(v["porta"]), int(annuncio_id))]
     fuori = []
-    for v in righe:
+    for v in righe[:BRUM_VIAGGI_SULLA_SCHEDA]:
         try:
             tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"]
                                                             or "[]")]
@@ -187997,21 +188096,23 @@ def brum_viaggi_a_mano(con, venditore_id: int, oggi: str) -> list:
     return fuori
 
 
-def brum_venditori_della_strada(con, nomi: list, oggi: str) -> list:
+def brum_venditori_della_strada(con, nomi: list, oggi: str) -> tuple:
     """Chi ha acceso «sui miei annunci a mano» su un viaggio che E' la
     strada scelta sulla mappa: le stesse citta' (i nomi che la mappa
     disegna, `_brum_posto`), dalla prossima tappa in poi. Il confronto
-    e' sull'insieme, come la mappa li mette insieme."""
+    e' sull'insieme, come la mappa li mette insieme.
+    (18 dic 2026) Torna (chi porta TUTTI i suoi annunci a mano, gli id
+    degli annunci spuntati in «🤝 Cosa porti con te»): due liste."""
     voluti = {str(n) for n in nomi if n}
     if not voluti:
-        return []
-    chi = set()
+        return [], []
+    chi, quali = set(), set()
     try:
         righe = con.execute(
-            "SELECT tg_id, tappe FROM brum_viaggi WHERE attivo=1 AND "
+            "SELECT tg_id, tappe, porta FROM brum_viaggi WHERE attivo=1 AND "
             "COALESCE(sui_miei,0)=1 AND ultimo_giorno>=?", (oggi,)).fetchall()
     except sqlite3.Error:
-        return []
+        return [], []
     for v in righe:
         try:
             tappe = [(str(c), str(g)) for c, g in json.loads(v["tappe"]
@@ -188020,33 +188121,103 @@ def brum_venditori_della_strada(con, nomi: list, oggi: str) -> list:
             continue
         posti = [_brum_posto(c) for c, g in tappe if g >= oggi]
         if posti and None not in posti and {p[2] for p in posti} == voluti:
-            chi.add(int(v["tg_id"]))
-    return sorted(chi)
+            porta = brum_porta_letta(v["porta"])
+            if porta is None:
+                chi.add(int(v["tg_id"]))
+            else:
+                # una variante spuntata porta la sua famiglia: la vetrina
+                # mostra il capofila, quindi si cerca per famiglia
+                quali |= _brum_porta_famiglie(con, int(v["tg_id"]), porta)
+    return sorted(chi), sorted(quali)
+
+
+def _brum_porta_famiglie(con, tg_id: int, porta: set) -> set:
+    """Gli id spuntati, piu' le sorelle di famiglia: cosi' il filtro per
+    id della vetrina trova il capofila, chiunque sia oggi."""
+    if not porta:
+        return set()
+    segni = ",".join("?" * len(porta))
+    try:
+        fam = {r[0] for r in con.execute(
+            f"SELECT famiglia FROM annunci WHERE venditore_id=? AND "
+            f"id IN ({segni}) AND famiglia<>''", (tg_id, *sorted(porta)))}
+        fuori = set(porta)
+        for f in fam:
+            fuori |= {r[0] for r in con.execute(
+                "SELECT id FROM annunci WHERE venditore_id=? AND famiglia=?",
+                (tg_id, f))}
+        return fuori
+    except sqlite3.Error:
+        return set(porta)
 
 
 @app.post("/api/brum/viaggi/{viaggio_id}/annunci")
 async def brum_viaggio_sui_miei(viaggio_id: int, req: Request,
                                 x_tg_init_data: str = Header(""),
                                 barattolo_sessione: str = Cookie("")):
-    """Accende o spegne «sui miei annunci a mano» su un viaggio suo."""
+    """Accende o spegne «sui miei annunci a mano» su un viaggio suo.
+    (18 dic 2026, Andrea: «ho con me Kimchi e Vegembert ma non
+    topinambur, devo poterlo dire») Con `annunci`, la lista di «🤝 Cosa
+    porti con te»: si salvano SOLO i suoi annunci a mano vivi, e il
+    viaggio e' acceso se ne resta almeno uno."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not brum_ammesso(user["id"]):
         raise HTTPException(404)
     _frena("brum", user["id"])
     d = await leggi_json(req)
     si = d.get("si") is True
+    voluti = d.get("annunci")
     con = _brum_db()
     try:
-        cur = con.execute("UPDATE brum_viaggi SET sui_miei=?, aggiornato=? "
-                          "WHERE id=? AND tg_id=? AND attivo=1",
-                          (1 if si else 0, int(time.time()), viaggio_id,
-                           user["id"]))
+        if voluti is None:
+            cur = con.execute(
+                "UPDATE brum_viaggi SET sui_miei=?, aggiornato=? "
+                "WHERE id=? AND tg_id=? AND attivo=1",
+                (1 if si else 0, int(time.time()), viaggio_id, user["id"]))
+            porta = None
+        else:
+            if not isinstance(voluti, list) or len(voluti) > BRUM_PORTA_MAX:
+                raise HTTPException(400, "Operazione non permessa")
+            chiesti = {int(x) for x in voluti if isinstance(x, int)
+                       and not isinstance(x, bool) and 0 < x < 2 ** 53}
+            buoni = set(r[0] for r in con.execute(
+                "SELECT id FROM annunci WHERE venditore_id=? AND "
+                "stato='attivo' AND consegna IN ('ritiro','entrambe') AND "
+                "COALESCE(prestito,0)=0", (user["id"],))) & chiesti
+            si = bool(buoni)
+            cur = con.execute(
+                "UPDATE brum_viaggi SET sui_miei=?, porta=?, aggiornato=? "
+                "WHERE id=? AND tg_id=? AND attivo=1",
+                (1 if si else 0, json.dumps(sorted(buoni)),
+                 int(time.time()), viaggio_id, user["id"]))
+            porta = sorted(buoni)
         if cur.rowcount != 1:
             raise HTTPException(400, "Operazione non permessa")
         con.commit()
-        return {"ok": True, "sui_miei": si}
+        if porta is None:
+            r = con.execute("SELECT porta FROM brum_viaggi WHERE id=?",
+                            (viaggio_id,)).fetchone()
+            p = brum_porta_letta(r["porta"] if r else None)
+            porta = None if p is None else sorted(p)
+        return {"ok": True, "sui_miei": si, "porta": porta}
     finally:
         con.close()
+
+
+def brum_miei_a_mano(con, tg_id: int) -> list:
+    """Gli annunci che chi viaggia puo' portare con se', per l'elenco
+    con le spunte di «🤝 Cosa porti con te»: i suoi a mano vivi, una
+    card per famiglia. Solo id e titolo: e' la sua pagina."""
+    try:
+        return [{"id": r["id"], "titolo": r["titolo"] or ""}
+                for r in con.execute(
+                    "SELECT a.id, a.titolo FROM annunci a WHERE "
+                    f"a.venditore_id=? AND a.stato='attivo' AND {SQL_CAPOFILA} "
+                    "AND a.consegna IN ('ritiro','entrambe') AND "
+                    "COALESCE(a.prestito,0)=0 ORDER BY a.titolo COLLATE "
+                    "NOCASE, a.id LIMIT ?", (tg_id, BRUM_PORTA_MAX))]
+    except sqlite3.Error:
+        return []
 
 
 # «✏️ MODIFICA» (16 dic 2026, Andrea: «manca pulsante modifica oltre che
@@ -188166,13 +188337,15 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
                                      "adesso: riprova più tardi")
         # (16 dic 2026) «✏️ Modifica»: il viaggio di prima si spegne qui,
         # cosi' non conta nei tetti; senza commit resta acceso
-        vecchio, sui_miei = brum_sostituisce(d), 0
+        vecchio, sui_miei, porta = brum_sostituisce(d), 0, None
         if vecchio:
-            # il «🤝 Mostralo sui miei annunci a mano» resta com'era
-            r = con.execute("SELECT COALESCE(sui_miei,0) AS s FROM "
+            # il «🤝 Mostralo sui miei annunci a mano» resta com'era, e
+            # (18 dic 2026) anche quel che porta con se'
+            r = con.execute("SELECT COALESCE(sui_miei,0) AS s, porta FROM "
                             "brum_viaggi WHERE id=? AND tg_id=?",
                             (vecchio, user["id"])).fetchone()
             sui_miei = 1 if r and r["s"] else 0
+            porta = r["porta"] if r else None
             _brum_togli_per_modifica(con, user["id"], viaggio_id=vecchio)
         n = _brum_quante_tratte(con, user["id"])
         if n >= int(BRUM_MAX_TRATTE):
@@ -188218,8 +188391,8 @@ async def brum_nuovo_viaggio(req: Request, x_tg_init_data: str = Header(""),
              adesso, adesso))
         vid = cur.lastrowid
         if sui_miei:
-            con.execute("UPDATE brum_viaggi SET sui_miei=1 WHERE id=?",
-                        (vid,))
+            con.execute("UPDATE brum_viaggi SET sui_miei=1, porta=? "
+                        "WHERE id=?", (porta, vid))
         coord = [coordinate_da_zona(c) for c, _ in tappe]
         for i in range(len(tappe)):
             for j in range(i + 1, len(tappe)):

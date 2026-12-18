@@ -6607,6 +6607,11 @@
   .brum-rotta>i::before{left:-4px}
   .brum-rotta>i::after{right:-4px;background:var(--sats)}
   .brum-chips{display:flex;flex-wrap:wrap;gap:6px}
+  /* «🤝 Cosa porti con te» (18 dic 2026): una riga per annuncio */
+  .brum-porta{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+  .brum-porta label{display:flex;align-items:center;gap:9px;font-size:13.5px;
+    font-weight:600;color:var(--ink);cursor:pointer}
+  .brum-porta input{width:18px;height:18px;accent-color:var(--orange);flex:none}
   .brum-chips span{padding:4px 10px;border-radius:999px;background:var(--bg);border:1px solid var(--line);
     font-size:12px;font-weight:600;color:var(--ink)}
   .brum-x{position:absolute;top:10px;right:10px;width:30px;height:30px;padding:0;border-radius:50%;
@@ -20150,14 +20155,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '5802d221c7';
+const LINGUA_VER = 'f189d0bad1';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '0ca1f060df';
+const LINGUA_VER_ES = '94c2dc912f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -31187,7 +31192,7 @@ function szPrezzo(l){
      la puntata, non un listino fisso (revisione della promozione, 17 dic) */
   if (astaE(l) || !fissoInSats(l)) return Object.assign(p, {nudo: p.big, fs: false});
   const sats = fmt(satsAnnuncio(v)) + '<span class="unit">sats</span>';
-  const fs = !esaurito(l) && !inFerie(l) && !giudizioPrezzo(l).motivo && !scontoQui(l, 1) && !l.inPalio;
+  const fs = !esaurito(l) && !ferieFerma(l) && !giudizioPrezzo(l).motivo && !scontoQui(l, 1) && !l.inPalio;
   return {big: fs ? `<span class="sz-fs">${sats}${SZ_FS_LUCCHETTO}</span>` : sats, small: '', nudo: sats, fs};
 }
 /* il toggle € / ₿ in fondo al campo di ricerca della sezione: gli stessi tasti di tutti gli
@@ -39543,7 +39548,7 @@ const cardHTML = l => {
      mai — l'esaurito arriva solo dallo scaffale del negozio e dal
      link condiviso — ma la card e' la stessa, e la regola vale li'. */
   const esa = esaurito(l);
-  const ferie = !esa && inFerie(l);
+  const ferie = !esa && ferieFerma(l);
   const asta = astaE(l);
   /* IL GIUDICE DEL PREZZO DICE ANCHE CHI HA VINTO (ago 2026): con un
      accordo accettato il cartellino parla la cifra pattuita, e lampo e
@@ -42754,6 +42759,15 @@ function inFerie(l){
   if (((l && l.ferieDal) || 0)*1000 > Date.now()) return false;
   return ((l && l.ferie) || 0)*1000 > Date.now();
 }
+/* LE FERIE FERMANO SOLO LA MERCE (18 dic 2026, Andrea: «le prenotazioni
+   devo poterle ricevere anche se il negozio è in ferie»). Le ferie
+   fermano QUESTO annuncio? Si' se ha merce da spedire o consegnare a
+   mano; no per le case del B&B, i posti di ₿anchetto e ₿enessere, i
+   servizi e il digitale. Gemella di `ferie_ferma` del server: carrello,
+   offerte e aste restano chiusi come prima (guardano inFerie). */
+function ferieFerma(l){
+  return inFerie(l) && !['servizio', 'digitale'].includes(l && l.consegna);
+}
 /* L'AVVISO DELLE FERIE PROGRAMMATE (7 dic 2026, testo approvato da
    Andrea): nella scheda e in cima al negozio, a negozio ancora aperto,
    perche' chi passa faccia l'ordine prima della chiusura. `dal` e' la
@@ -45823,7 +45837,7 @@ function aggiornaBarraCompra(view){
      dal 30 nov la barra c'e' solo se si puo' entrare nell'estrazione,
      e dice «Partecipo» (palioPartecipabile, riletta da caricaEstrazione) */
   const su = view==='dettaglio' && !!l && !mio
-             && (l.stato||'attivo')==='attivo' && (!inFerie(l) || ferieAMano(l))
+             && (l.stato||'attivo')==='attivo' && (!ferieFerma(l) || ferieAMano(l))
              /* (16 dic 2026) chi non spedisce nel tuo paese non si compra
                 da qui: la scheda dice perche', e resta «💬 Contatta» */
              && !nonSpedisceA(l)
@@ -46715,7 +46729,7 @@ function apriAcquisto(l, dopoComunita, pren){
      server rifiuterebbe comunque (guardia_ferie), questa e' la
      cortesia di dirlo prima e con la data in mano. Tranne col viaggio
      acceso (ferieAMano): li' si compra, solo a mano. */
-  if (inFerie(l) && !ferieAMano(l)) {
+  if (ferieFerma(l) && !ferieAMano(l)) {
     toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
     return;
   }
@@ -51023,7 +51037,7 @@ function openDetail(id){
      annuncio a essere finito. A cambiare col `mio` e' solo cosa c'e'
      al posto del recinto, piu' in basso. */
   const esa = esaurito(l);
-  const ferie = !mio && !esa && inFerie(l) && !ferieAMano(l);
+  const ferie = !mio && !esa && ferieFerma(l) && !ferieAMano(l);
   /* ogni dettaglio riparte dal default; in ferie col viaggio, a mano */
   consegnaScelta = ferieAMano(l) ? 'ritiro' : 'spedizione';
   /* I pezzi ripartono da uno — TRANNE con un accordo che li dichiara:
@@ -51242,7 +51256,7 @@ function openDetail(id){
         ? asta ? mioAstaBlocco
         : esa ? bloccoMioEsaurito(l)
         : `<div class="trust-note">🔒 <span>I sats dei tuoi acquirenti restano <b>bloccati nel deposito di garanzia</b> e ti vengono sbloccati solo quando confermano di aver ricevuto l'oggetto.</span></div>
-           ${inFerie(l) ? `<div class="trust-note">🌴 <span><b>Il tuo negozio è in ferie fino ${conArticolo('al', ferieData(l.ferie))}:</b> questo annuncio si vede ma non si compra. Rientri quando vuoi dal Profilo.</span></div>` : ''}
+           ${inFerie(l) ? `<div class="trust-note">🌴 <span><b>Il tuo negozio è in ferie fino ${conArticolo('al', ferieData(l.ferie))}:</b> ${ferieFerma(l) ? 'questo annuncio si vede ma non si compra. Rientri quando vuoi dal Profilo.' : 'questo annuncio si compra lo stesso. Le ferie fermano solo quello che va spedito o consegnato a mano.'}</span></div>` : ''}
            ${l.bnbNottiMin > 0 ? `<button class="btn ghost" onclick="apriCalendarioBnb(${l.id})">📅 Calendario: chiudi i giorni</button>` : ''}
            ${!(lampoLeve && lampoLeve.attive) || inFerie(l) ? '' : (lampoAttiva(l)
              ? `<button class="btn ghost" onclick="annullaLampo()">⚡ Offerta lampo attiva (−${l.lampoPct}%) — annullala</button>`
@@ -55647,7 +55661,7 @@ async function apriCalendarioBnb(id){
       'compra', id);
     return;
   }
-  if (!host && inFerie(l)) {
+  if (!host && ferieFerma(l)) {
     toast(`🌴 Chi affitta è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
     return;
   }
@@ -70795,10 +70809,11 @@ function renderFerie(){
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
       ${chiuso
         ? `Il tuo negozio è <b style="color:var(--ink)">chiuso fino
-           ${conArticolo('al', ferieData(myFerieFino))}</b>. I tuoi annunci si vedono ancora
-           in vetrina, col prezzo in grigio: nessuno può comprarli,
-           fare offerte o puntare. Al rientro tornano comprabili da
-           soli — non devi fare niente.`
+           ${conArticolo('al', ferieData(myFerieFino))}</b>. I tuoi annunci da spedire o da
+           consegnare a mano si vedono ancora in vetrina, col prezzo in
+           grigio: nessuno può comprarli, fare offerte o puntare. Al
+           rientro tornano comprabili da soli — non devi fare niente.
+           Prenotazioni, servizi e digitale si comprano come sempre.`
         : programmate
         ? `Le tue ferie sono programmate: <b style="color:var(--ink)">chiudi
            ${conArticolo('il', ferieData(myFerieDal))} e riapri ${conArticolo('il', ferieData(myFerieFino))}</b>.
@@ -70806,8 +70821,10 @@ function renderFerie(){
            e i tuoi annunci vede l'avviso. ${conArticolo('Il', ferieData(myFerieDal))} il
            negozio si chiude da solo.`
         : `Parti? Chiudi il negozio e dì quando torni. I tuoi annunci
-           <b style="color:var(--ink)">restano in vetrina</b> ma non si
-           comprano, e chi guarda vede la data del tuo rientro.
+           da spedire o da consegnare a mano <b style="color:var(--ink)">restano
+           in vetrina</b> ma non si comprano, e chi guarda vede la data del
+           tuo rientro. Prenotazioni, servizi e digitale si comprano come
+           sempre.
            Non si chiude con affari da spedire o aste in corso.
            ${conDal ? `<div style="margin-top:8px">Parti più avanti? Scegli
            anche il giorno in cui chiudi: fino ad allora si compra, e chi
@@ -79407,7 +79424,7 @@ function htmlEstrazione(e, id){
 let daParteDi = 0, daParteStato = null, daParteN = 1;
 function daParteServe(l, mio){
   if (DEMO || VETRINA || !myTgId || !l) return false;
-  return mio || inFerie(l) || (daParteMie || []).includes(l.id);
+  return mio || ferieFerma(l) || (daParteMie || []).includes(l.id);
 }
 async function caricaDaParte(id){
   const box = el('daParteBox');
@@ -160126,9 +160143,7 @@ function brumDisegna(){
       <b>🗓 ${v.tappe.map(t => esc(brumCitta(t.comune))).join(' → ')} · ${esc(v.giorni)}</b>
       <div class="brum-chips">${v.tappe.map(t => `<span>${esc(brumCitta(t.comune))} ${esc(t.breve)}</span>`).join('')}</div>
       <p class="hint">Finisce da solo il giorno dopo l'ultima tappa</p>
-      <div class="brum-chips"><button type="button" class="chip${v.sui_miei ? ' active' : ''}" aria-pressed="${!!v.sui_miei}"
-        onclick="brumSuiMiei(${v.id}, ${!v.sui_miei}, this)">🤝 Mostralo sui miei annunci a mano</button></div>
-      <p class="hint">Chi guarda i tuoi annunci a mano vede giorni e città del viaggio, e li trova in «Annunci lungo questa strada». Luogo e ora li decidete in chat. Vale anche col negozio in ferie: si compra solo a mano.</p>
+      ${brumPortaHTML(v, st.miei_a_mano || [])}
       <div class="brum-tasti"><button type="button" class="btn ghost" onclick="brumModifica('viaggio', ${v.id})">✏️ Modifica</button>
       <button type="button" class="btn piano" onclick="brumTogliViaggio(${v.id}, this)">🗑 Togli il viaggio</button></div></div>`;
   const g = st.guida || {ok: true};
@@ -160501,9 +160516,29 @@ function brumAggiungiViaggio(btn){
   }, async () => { toast(mod ? '✏️ Viaggio modificato' : '🗓 Viaggio pubblicato'); await renderBrum(); });
 }
 
-/* (16 dic 2026) «🤝 Mostralo sui miei annunci a mano», spento di serie */
-function brumSuiMiei(id, si, btn){
-  brumGesto(btn, () => brumApi(`/brum/viaggi/${id}/annunci`, {si}), renderBrum);
+/* «🤝 COSA PORTI CON TE» (18 dic 2026, Andrea: «ho con me Kimchi e
+   Vegembert ma non topinambur e Veguefort, devo poterlo dire»). Al
+   posto dell'interruttore unico, i tuoi annunci a mano con la spunta:
+   solo quelli spuntati si comprano a mano lungo il viaggio (anche col
+   negozio in ferie) ed escono in «Annunci lungo questa strada». Un
+   viaggio gia' acceso col «sui miei» di prima ha `porta` null = tutti
+   spuntati, finche' non salvi. Il giudice e' `brum_porta_ha` del
+   server. PURA (scrive solo HTML). */
+function brumPortaHTML(v, miei){
+  const spuntato = id => !!v.sui_miei && (v.porta == null || v.porta.includes(+id));
+  const lista = miei.length
+    ? `<div class="brum-porta">${miei.map(a => `<label><input type="checkbox" data-porta="${+a.id}"${spuntato(a.id) ? ' checked' : ''}> <span>${esc(a.titolo)}</span></label>`).join('')}</div>
+      <div class="brum-tasti"><button type="button" class="btn ghost" onclick="brumSalvaPorta(${+v.id}, this)">Salva</button></div>`
+    : `<p class="hint">Non hai annunci a mano: per portarne uno con te, in Vendi scegli «A mano».</p>`;
+  return `<div class="brum-tit">🤝 Cosa porti con te</div>
+      <p class="hint">Spunta gli annunci che hai con te: si comprano a mano lungo il viaggio, anche col negozio in ferie.</p>
+      ${lista}`;
+}
+function brumSalvaPorta(id, btn){
+  const box = btn.closest('.brum-card');
+  const annunci = [...box.querySelectorAll('input[data-porta]')]
+    .filter(c => c.checked).map(c => +c.dataset.porta);
+  brumGesto(btn, () => brumApi(`/brum/viaggi/${id}/annunci`, {annunci}), renderBrum);
 }
 
 function brumTogliViaggio(id, btn){

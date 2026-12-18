@@ -23316,7 +23316,7 @@ def prove_ferie():
     # 41: la barra d'acquisto non nasce a negozio chiuso (tranne col
     # viaggio acceso, sotto)
     prova("la barra d'acquisto tace in ferie", True,
-          "&& (l.stato||'attivo')==='attivo' && (!inFerie(l) || ferieAMano(l))"
+          "&& (l.stato||'attivo')==='attivo' && (!ferieFerma(l) || ferieAMano(l))"
           in mini)
 
     # 42: IN FERIE MA IN VIAGGIO (16 dic 2026, Luca col camper): con un
@@ -23360,7 +23360,7 @@ def prove_ferie():
           "pagina d'acquisto si apre e parte a mano", (True, True, True, True),
           ("el('bcOfferta').style.display = ferieAMano(l) ||" in mini,
            "casaSenzaNotti(l) || ferieAMano(l)) ? '' : `<button class=\"btn ghost offerta-pagina" in mini,
-           "if (inFerie(l) && !ferieAMano(l)) {" in pezzo_js(mini, "function apriAcquisto(l, dopoComunita, pren){", "\n}\n"),
+           "if (ferieFerma(l) && !ferieAMano(l)) {" in pezzo_js(mini, "function apriAcquisto(l, dopoComunita, pren){", "\n}\n"),
            "consegnaScelta = ferieAMano(l) ? 'ritiro' : 'spedizione';" in mini))
 
 
@@ -45964,7 +45964,7 @@ def _amb_seo():
     i = _SORGENTE.index("NOME_FOTO = re.compile(")
     exec(_SORGENTE[i:_SORGENTE.index("\nTIPI_FOTO", i)], amb)
     for f in ("normalizza", "slug_categoria", "senza_condizione",
-              "condizione_da_mostrare", "in_ferie", "_fmt_sats", "_fmt_eur",
+              "condizione_da_mostrare", "in_ferie", "ferie_ferma", "_campo_annuncio", "_fmt_sats", "_fmt_eur",
               "_prezzo_promo", "_pare_recapito", "_slug",
               "_id_da_percorso", "_chi_da_percorso",
               "_attr", "_testo", "_ld", "_meta_anteprima", "_taglia_meta",
@@ -61090,7 +61090,7 @@ console.log(JSON.stringify({
     prova("«Acquista» passa dal foglio della comunita' DOPO le guardie di "
           "vetrina e ferie e PRIMA di toccare l'acquisto, e lo salta "
           "solo chi arriva dal suo «Continua»", (True, True, True),
-          (_ap.index("if (inFerie(l) && !ferieAMano(l))") < _ap.index("apriComunitaPrimaDiComprare(l)")
+          (_ap.index("if (ferieFerma(l) && !ferieAMano(l))") < _ap.index("apriComunitaPrimaDiComprare(l)")
            < _ap.index("currentListing = l;"),
            "if (!dopoComunita && apriComunitaPrimaDiComprare(l)) return;" in _ap,
            "if (l) apriAcquisto(l, true);" in pezzo_js(mini, "function continuaDopoComunita(){", "\n}\n")))
@@ -132437,7 +132437,7 @@ def prove_avvisi_mercatino():
     gemelli_link_telegram(amb)      # a leva spenta: il link di sempre
     i = src.index("CATEGORIE = (")
     exec(src[i:src.index(")", i) + 1], amb)
-    for f in ("_campo_riga", "_fmt_eur", "_fmt_sats", "slug_categoria", "in_ferie",
+    for f in ("_campo_riga", "_fmt_eur", "_fmt_sats", "slug_categoria", "in_ferie", "ferie_ferma", "_campo_annuncio",
               "_leve_avvisi_mercatino", "_pref_avvisi_mercatino", "_passa_avviso_mercatino",
               "_link_annuncio_avviso", "_titoli_avviso_mercatino", "_link_esplora_avvisi",
               "_frase_filtro_avvisi_mercatino",
@@ -155973,7 +155973,7 @@ def prove_paga_ora():
         for nome in ("_BECH32_ALFABETO", "_BECH32_GEN", "INVOICE_EXPIRY"):
             exec(re.search(rf"^{nome} = .*$", _SORGENTE, re.M).group(0), amb)
         for nome in ("leggi_bolt11", "scadenza_fattura_ordine", "_campo",
-                     "_righe_ordine", "in_ferie", "con_articolo", "guardia_ferie",
+                     "_righe_ordine", "in_ferie", "ferie_ferma", "_campo_annuncio", "con_articolo", "guardia_ferie",
                      "_eur_interi", "_conto_fattura_ordine"):
             exec(pezzo(nome), amb)
         amb["_regola_sped_gratis"] = lambda s, e, v: (
@@ -180093,7 +180093,7 @@ def prove_prezzi_chf():
 
     # --- 4) dove i franchi si confrontano in franchi ---
     amb3 = {"html": _html, "time": time}
-    for nome in ("_fmt_sats", "_fmt_eur", "ultimo_pezzo", "in_ferie",
+    for nome in ("_fmt_sats", "_fmt_eur", "ultimo_pezzo", "in_ferie", "ferie_ferma", "_campo_annuncio",
                  "foto_barattolo", "testo_avviso_barattolo",
                  "_prezzo_carrello", "_righe_carrello", "_prezzo_promo",
                  "_prezzo_ld", "testo_prezzo"):
@@ -225880,6 +225880,8 @@ def prove_richieste():
            "e_admin": lambda t: t == 999}
     exec(pezzo("normalizza"), amb)
     exec(pezzo("in_ferie"), amb)
+    exec(pezzo("_campo_annuncio"), amb)
+    exec(pezzo("ferie_ferma"), amb)
     exec(srv[i:f], amb)
     prova("le parole che contano: niente «cerco», articoli, numeri, euro",
           ["buono", "amazon"], amb["_parole_richiesta"]("Cerco un buono Amazon da 50 €"))
@@ -255798,7 +255800,7 @@ def prove_avvisi_barattolo():
            "AVVISI_BARATTOLO_TIPI": ("prezzo", "lampo", "ultimo", "rientro"),
            "AVVISI_BARATTOLO_ORE": 24,
            "LINK_BOT": "https://t.me/ilbarattolobot"}
-    for nome in ("in_ferie", "ultimo_pezzo", "_fmt_sats", "_fmt_eur",
+    for nome in ("in_ferie", "ferie_ferma", "_campo_annuncio", "ultimo_pezzo", "_fmt_sats", "_fmt_eur",
                  "link_telegram", "avvisi_barattolo_leggi",
                  "avvisi_barattolo_scrivi", "vuole_avviso_lampo",
                  "foto_barattolo", "eventi_barattolo", "foto_barattolo_dopo",
@@ -269583,6 +269585,7 @@ const prezzoParte = l => ({big: 'EUR' + l.price, small: 'piccola'});
 const satsAnnuncio = l => l.price;
 const fissoInSats = l => l.valuta === 'sats';
 const esaurito = l => !!l.esa, inFerie = l => !!l.ferie, scontoQui = l => !!l.sconto;
+const ferieFerma = l => inFerie(l);
 const astaE = l => (l.astaBase || 0) > 0;
 const giudizioPrezzo = l => ({motivo: l.lampo ? 'lampo' : ''});
 """ + fn + r"""

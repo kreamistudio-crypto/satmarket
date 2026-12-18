@@ -2152,3 +2152,9 @@ frase: Chi affitta una camera ora dice se la colazione è inclusa o a parte, se 
 dove: Vendi → «🏡 Affittare» → «🍳 Pasti», «🏛 Tassa di soggiorno», «⏰ Con quanto anticipo…», «📆 Fin dove…»; il calendario della casa.
 leva: BNB_PASTI_ATTIVO
 pubblico: sì
+
+## 2026-12-18 · ferie-solo-merce
+frase: In ferie ma affitti una camera, fai cene o vendi servizi? Ora le ferie fermano solo gli articoli da spedire o da consegnare a mano: prenotazioni del B&B, posti di ₿anchetto e ₿enessere, servizi e digitale si comprano come sempre. E se viaggi con la merce, in «🤝 Cosa porti con te» spunti solo quello che hai con te: si compra a mano lungo la strada.
+dove: Profilo → «🌴 Negozio in ferie»; ₿rum ₿rum → sotto il viaggio, «🤝 Cosa porti con te».
+leva: nessuna
+pubblico: sì
