@@ -12476,6 +12476,7 @@
   "nessuna offerta adesso": "no offers right now",
   "prezzo {} {} + {} {} di cambio": "price {} {} + {} {} exchange",
   "prezzo {} {} · il cambio te lo offre {}": "price {} {} · the exchange is offered by {}",
+  "prezzo {} {} · gratis": "price {} {} · free",
   "prezzo {} {} + {} {} di cambio, {} {} te li offre {}": "price {} {} + {} {} exchange, {} {} offered by {}",
   "Se c'è un rimborso, ti arriva tutto in sats, non in {}.": "If there's a refund, you get it all in sats, not in {}.",
   "Parte {}{} di {}": "Part {}{} of {}",

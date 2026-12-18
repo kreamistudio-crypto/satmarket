@@ -246758,10 +246758,25 @@ console.log(JSON.stringify(r));
           "delle monete e nel consiglio", [True, True, True, True],
           ["const prezzo = o.pieno ? o.euro : viaEuroSats * viaEuroPerSat(viaEuroFiat(o));"
            in _fn_js(mini, "function renderViaEuro(){"),
-           "? 'prezzo ' + centesimi(prezzo) + ' ' + segno + (o.scontoSats > 0 ? ' · il cambio te lo offre ' + chiVende : ' · gratis')"
+           ": 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' · gratis')"
            in _fn_js(mini, "function renderViaEuro(){"),
            "viaEuroOffertePiene(viaEuroSats)" in _fn_js(mini, "function renderSbCrypto(){"),
            "viaEuroOffertePiene(sats)" in _fn_js(mini, "function sbarattoConsiglio(sats, o, conSubito){")])
+    # (18 dic 2026, revisione del ban) la cassa di $₿aratto non prende
+    # l'ordine del libro di chi e' sospeso
+    prend = _fn_js(mini, "function viaEuroOrdiniPrendibili(){")
+    banco_ban = ("let p2pLibro = {ordini: [{id: 'buono'}, {id: 'bannato'}]};\n"
+                 "const p2pFacce = {bannato: {sospeso: true}, buono: {sospeso: false}};\n"
+                 + _fn_js(mini, "function sospesoP2P(id){") + "\n@@P@@\n"
+                 "console.log(JSON.stringify(viaEuroOrdiniPrendibili().map(o => o.id)));\n")
+    out_ban = _node_banco(banco_ban.replace("@@P@@", prend))
+    senza_ban = prend.replace("if (typeof sospesoP2P === 'function' && sospesoP2P(o.id)) return false;", "", 1)
+    out_sban = _node_banco(banco_ban.replace("@@P@@", senza_ban)) if senza_ban != prend else None
+    if out_ban is None:
+        salta("ban in node", "node non c'e'")
+    else:
+        prova("ban: la cassa di $₿aratto salta l'ordine LN di chi e' sospeso", ["buono"], out_ban)
+        prova("controprova: senza la riga la cassa poteva sceglierlo", ["buono", "bannato"], out_sban)
     pieno_fn = _fn_js(mini, "function viaEuroAlPrezzoPieno(o, sats, pieno){")
     banco_pieno = ("const VIA_EURO_PIENO_PCT = 1;\n"
                    + _fn_js(mini, "function viaEuroSdId(id){") + "\n@@PIENO@@\n"

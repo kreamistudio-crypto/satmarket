@@ -12468,6 +12468,7 @@
   "nessuna offerta adesso": "ninguna oferta ahora",
   "prezzo {} {} + {} {} di cambio": "precio {} {} + {} {} de cambio",
   "prezzo {} {} · il cambio te lo offre {}": "precio {} {} · el cambio te lo ofrece {}",
+  "prezzo {} {} · gratis": "precio {} {} · gratis",
   "prezzo {} {} + {} {} di cambio, {} {} te li offre {}": "precio {} {} + {} {} de cambio, {} {} te los ofrece {}",
   "Se c'è un rimborso, ti arriva tutto in sats, non in {}.": "Si hay un reembolso, te llega todo en sats, no en {}.",
   "Parte {}{} di {}": "Parte {}{} de {}",
