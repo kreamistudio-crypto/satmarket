@@ -29,6 +29,7 @@ USO:  python collaudo_ical_bnb.py
 import asyncio
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -419,8 +420,11 @@ def main():
     corpo_ics = r.body.decode()
     prova("risponde text/calendar, mai in cache", (True, "no-store"),
           (r.media_type.startswith("text/calendar"), r.headers.get("cache-control")))
+    # (18 dic 2026) senza date e ore: il DTSTAMP delle 11:1x UTC contiene
+    # «111» come il chi(111) dell'ospite, e la prova era rossa a quell'ora
+    senza_date = re.sub(r"\b\d{8}(T\d{6}Z)?\b", "", corpo_ics)
     prova("solo date: niente nomi, note, ospiti, prezzi", True,
-          not any(x in corpo_ics for x in ("U111", "u111", "111", "50000", "Un tempo")))
+          not any(x in senza_date for x in ("U111", "u111", "111", "50000", "Un tempo")))
     prova("un evento per la prenotazione, con UID di Barattolo", 1,
           corpo_ics.count("@barattolo.store"))
     prova("le notti di fuori NON tornano indietro", False,
