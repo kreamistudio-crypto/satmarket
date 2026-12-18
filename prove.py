@@ -32045,7 +32045,8 @@ def prove_punto_ritiro_ui():
           "const nTipo = sceglieRete ? 2 : 1;" in ra
           and "${passo(1, 'Con quale corriere?')}" in ra
           and "${passo(nTipo, 'Che tipo di punto?')}" in ra
-          and "passo(nTipo + 1, `Dove? Nome o indirizzo ${cosaDove}" in ra)
+          and "passo(nTipo + 1, cercaIP" in ra
+          and "`Dove? Nome o indirizzo ${cosaDove}" in ra)
     prova("cassa: il consiglio del locker sta sotto le due opzioni e tace "
           "a locker scelto", True,
           "${d.tipoPunto !== 'locker' ? `<div class=\"acq-nota\" style=\"margin-top:2px\">${NOTA_LOCKER}</div>` : ''}" in ra)
@@ -32100,6 +32101,13 @@ def prove_punto_ritiro_ui():
         "function pannelloPuntoOrdine(o){"))
     i = mini.index("let puntoOrdineAperto = 0;")
     pezzi = mini[i:mini.index("\n", mini.index("let puntoOrdineBozza", i)) + 1] + pezzi
+    # I PUNTI INPOST VERI (18 dic 2026): la ricerca dentro il pannello,
+    # coi pezzi veri dalla leva a `cercaInpostHTML`
+    i = mini.index("let inpostPuntiOn = false;")
+    pezzi = ("let DEMO = false; let acqDati = null; "
+             "let currentOrder = {id: 7};\n"
+             + mini[i:mini.index("\nasync function cercaInpost(", i) + 1]
+             + pezzi)
     js = pezzi + r"""
 const base = {id: 7, puntoRitiro: 'Locker InPost Via Roma 12, Pavia',
               tipoPunto: 'locker', retePunto: 'InPost', puntoObiettatoIl: 0};
@@ -32115,6 +32123,16 @@ puntoOrdineAperto = 0; puntoOrdineBozza = null;
 out.senza = pannelloPuntoOrdine(Object.assign({}, base, {puntoRitiro: ''}));
 out.obiezione = pannelloPuntoOrdine(Object.assign({}, base, {puntoObiettatoIl: 123}));
 out.altroAperto = (puntoOrdineAperto = 9, pannelloPuntoOrdine(base));
+puntoOrdineAperto = 7;
+inpostPuntiOn = true;
+out.ricerca = pannelloPuntoOrdine(base);
+out.ricercaPoste = pannelloPuntoOrdine(Object.assign({}, base, {retePunto: 'Poste Italiane'}));
+inpostRicerca = {ctx: 'ord', rif: 7, q: 'Pavia', msg: '', giu: false,
+  punti: [{codice: 'ITLPV01859P', tipo: 'locker', dove: 'Via Ghisoni 3, 27100 Pavia',
+           punto: 'InPost Locker ITLPV01859P - Via Ghisoni 3, 27100 Pavia'}]};
+out.risultati = pannelloPuntoOrdine(base);
+currentOrder = {id: 8};
+out.risultatiAltrui = pannelloPuntoOrdine(base);
 process.stdout.write(JSON.stringify(out));
 """
     r = _sp.run([node, "-e", js], capture_output=True, text=True, timeout=30)
@@ -32141,6 +32159,18 @@ process.stdout.write(JSON.stringify(out));
           (ha(o["obiezione"], "puntoRitiroInp"), ha(o["obiezione"], "chiudiPuntoOrdine()")))
     prova("aperto un ALTRO ordine, questo resta chiuso", False,
           ha(o["altroAperto"], "puntoRitiroInp"))
+    prova("InPost a leva spenta: niente ricerca, il pannello di ieri", False,
+          ha(o["aperto"], "inpostQ_ord"))
+    prova("InPost a leva accesa: «🔎 Cerca» sopra la casella", (True, True, True),
+          (ha(o["ricerca"], 'id="inpostQ_ord"'), ha(o["ricerca"], "🔎 Cerca"),
+           0 <= o["ricerca"].find("inpostQ_ord") < o["ricerca"].find("puntoRitiroInp")))
+    prova("...ma non sui punti Poste (nessun elenco pubblico)", False,
+          ha(o["ricercaPoste"], "inpostQ_ord"))
+    prova("i risultati: un tocco per punto, con codice e indirizzo", (True, True),
+          (ha(o["risultati"], "scegliInpost('ord', +this.dataset.i)"),
+           ha(o["risultati"], "📮 Via Ghisoni 3, 27100 Pavia · ITLPV01859P")))
+    prova("...ma solo quelli del SUO ordine", False,
+          ha(o["risultatiAltrui"], "ITLPV01859P"))
 
 
 def prove_punti_salvati():
@@ -32195,8 +32225,9 @@ def prove_punti_salvati():
     # riga lo dice — prima non la contava nessuno.
     prova("il normalizzatore ha UN posto solo", 1,
           src.count("def _testo_punto("))
-    prova("...e CINQUE chiamanti (i due acquisti, la correzione, il "
-          "salvataggio, e le proposte dell'obiezione)", 5,
+    prova("...e SEI chiamanti (i due acquisti, la correzione, il "
+          "salvataggio, le proposte dell'obiezione e, dal 18 dic 2026, il "
+          "punto InPost composto dall'elenco)", 6,
           src.count("_testo_punto(") - src.count("def _testo_punto("))
     prova("...e nessuno se lo riscrive a mano", 0,
           codice(src).count('" ".join(str(d.get("punto_ritiro")'))
@@ -64597,6 +64628,8 @@ LEVE_NEL_LIBRO = {
     # il calendario del sito di chi affitta (17 dic 2026, cantiere ical-bnb)
     "BNB_ICAL_ATTIVO": "Il calendario del sito di chi affitta",
     "BNB_IMPORTA_BEB_ATTIVO": "Le camere dal mini sito beb.it",
+    # i punti InPost veri alla cassa (18 dic 2026, cantiere inpost-punti-veri)
+    "INPOST_PUNTI_ATTIVO": "I punti InPost controllati",
     # gli annunci da un altro store (17 dic 2026, cantiere import-store)
     "IMPORTA_STORE": "Gli annunci da un altro store",
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
@@ -168257,6 +168290,8 @@ def prove_freni():
            "bnb_ical": (20, 3600),
            # (17 dic 2026, importa-beb) leggere il mini sito e una camera
            "beb_sito": (10, 3600), "beb_camera": (30, 3600),
+           # (18 dic 2026, inpost-punti-veri) cercare un punto InPost
+           "inpost_cerca": (60, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),

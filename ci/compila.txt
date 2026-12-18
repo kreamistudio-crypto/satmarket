@@ -261,6 +261,7 @@ collaudo_prestolo.py
 collaudo_prenotazioni_bnb.py
 collaudo_ical_bnb.py
 collaudo_importa_beb.py
+collaudo_inpost_punti.py
 collaudo_ordini_gruppo.py
 collaudo_brum_brum.py
 collaudo_brum_citta.py

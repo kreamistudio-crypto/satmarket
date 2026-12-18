@@ -2116,3 +2116,9 @@ frase: Hai venduto con consegna al locker ma vi siete accordati in chat per sped
 dove: Ordini → l'ordine col punto di ritiro → «Segna come spedito».
 leva: nessuna
 pubblico: no
+
+## 2026-12-18 · inpost-punti-veri
+frase: Comprando con un locker InPost ora non lo scrivi più a mano: cerchi la città o il CAP, tocchi «🔎 Cerca» e scegli il locker vero dall'elenco di InPost. Così un locker che non esiste non passa più, e il pacco parte senza intoppi. E chi vende vede meglio la riga «📮 Locker / punto»: se la lascia vuota, il locker costa come l'indirizzo.
+dove: alla cassa, nel passo «Dove?» quando il venditore spedisce con InPost; Vendi → Costo di spedizione.
+leva: INPOST_PUNTI_ATTIVO
+pubblico: no

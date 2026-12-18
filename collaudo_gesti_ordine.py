@@ -109,6 +109,9 @@ def avvio():
     cfg.LNBITS_ADMIN_KEY = "INCOLLA_QUI"
     cfg.ADMIN_IDS = [ADMIN]
     cfg.MODALITA_COLLAUDO = True
+    # (18 dic 2026) i punti di ritiro di qui sono testi di prova: il
+    # controllo dei punti InPost veri ha il suo (collaudo_inpost_punti)
+    cfg.INPOST_PUNTI_ATTIVO = False
     cfg.COMMISSIONE_PERCENTO = 0
     cfg.PROTEZIONE_PERCENTO = 0
     cfg.ORE_CONFERMA = 72
@@ -274,7 +277,7 @@ def ordine(titolo, strada, stato, vende=VENDE, annuncio=None, **campi):
 
 GESTI = ("async function inviaFeedback(btn){", "async function saveLnAddress(btn){",
          "async function saveSellerInvoice(btn){", "async function confirmReceived(btn){",
-         "async function inviaSpedito(corriere, tracking, bustaDiretta){",
+         "async function inviaSpedito(corriere, tracking, bustaDiretta, accordo){",
          "async function markConsegnaMano(){", "async function depositaBusta(btn){",
          "async function resoSpedito(){", "async function resoRicevuto(btn){",
          "async function openDispute(){", "async function adminResolve(esito, btn){",
