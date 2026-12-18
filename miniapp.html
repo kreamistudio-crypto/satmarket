@@ -47743,6 +47743,8 @@ function renderAcquisto(){
      gli stessi */
   const prest = d.tipo==='mono' && !!primo && !!primo.prestito;
   const sbOk = !prest && (d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio));
+  /* il prezzo esatto in euro, per il prezzo pieno di $₿aratto (18 dic 2026) */
+  if (typeof viaEuroPienoSegna === 'function') viaEuroPienoSegna(tot, (viaOk && !circa && stradaSel) ? (stradaSel.totale_eur||0) : 0, currentListing && currentListing.id);
   const sbLegato = (!st.chiuso && viaOk && sbOk && tot > 0
                     && typeof viaEuroTasto==='function' && viaEuroTasto(tot, 'cassa'))
                    ? viaEuroOfferta(tot) : null;
@@ -51819,9 +51821,20 @@ function annullaOrdineConEuro(id, o){
    solo da quel che sapeva gia': nessuno rileggeva. Ora, finche' l'acquisto
    non e' concluso, ogni SD_ORDINE_RILETTURA_S secondi si rileggono gli
    ordini e, se questo e' cambiato (stato o salvadanaio), la pagina si
-   riapre col nuovo. L'on-chain e il libro hanno gia' la loro rilettura. */
+   riapre col nuovo. L'on-chain e il libro hanno gia' la loro rilettura.
+   (revisione della promozione, 18 dic 2026) mai con l'app nascosta, solo
+   la lista degli ordini (non la cassa, l'on-chain, le estrazioni di
+   `loadOrders`), e dopo SD_ORDINE_LENTO_S secondi sulla pagina ogni
+   SD_ORDINE_RILETTURA_LENTA_S: chi aspetta da tanto non ha fretta. */
 const SD_ORDINE_RILETTURA_S = 10;
-let sdOrdineGiri = 0, sdOrdineLegge = false;
+const SD_ORDINE_RILETTURA_LENTA_S = 30;
+const SD_ORDINE_LENTO_S = 300;
+let sdOrdineGiri = 0, sdOrdineLegge = false, sdOrdineDa = 0;
+/* PURA: tocca rileggere a questo giro (uno al secondo), da `eta` secondi sulla pagina? */
+function sdOrdineTocca(giri, eta){
+  const passo = eta >= SD_ORDINE_LENTO_S ? SD_ORDINE_RILETTURA_LENTA_S : SD_ORDINE_RILETTURA_S;
+  return giri > 0 && giri % passo === 0;
+}
 /* PURA: l'impronta di quel che fa cambiare la pagina */
 function sdOrdineImpronta(o){
   return o ? JSON.stringify([o.state, o.salvadanaio || null]) : '';
@@ -51835,15 +51848,22 @@ async function sdOrdineRileggi(o){
   sdOrdineLegge = true;
   try {
     const prima = sdOrdineImpronta(o);
-    await loadOrders();
-    const nuovo = orders.find(x => x.id === o.id);
+    /* una GET: la sentinella dei varchi conta le POST scritte cosi' */
+    const r = await fetch(API_BASE + '/orders', {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+    if (!r.ok) return;
+    const lista = (await r.json()).map(mapOrder);
+    const nuovo = lista.find(x => x.id === o.id);
     if (nuovo && sdOrdineImpronta(nuovo) !== prima && currentOrder === o
-        && el('view-ordine').classList.contains('active')) openOrder(o.id);
+        && el('view-ordine').classList.contains('active')) {
+      orders = lista;
+      openOrder(o.id);
+    }
   } catch(e) {} finally { sdOrdineLegge = false; }
 }
 function avviaOrologioOrdine(o){
   if (orologioOrdine) { clearInterval(orologioOrdine); orologioOrdine = null; }
   if (!(o && o.role === 'buyer' && o.state === 'creato')) return;
+  sdOrdineGiri = 0; sdOrdineDa = Date.now();
   orologioOrdine = setInterval(() => {
     const box = el('ordDaPagare');
     if (!box || currentOrder !== o
@@ -51855,7 +51875,8 @@ function avviaOrologioOrdine(o){
       ? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;
     const ormaBox = (box.dataset && box.dataset.orma) || '';
     /* il salvadanaio Lightning: si rilegge dal server (18 dic 2026) */
-    if (sdOrdineDaRileggere(ve) && ++sdOrdineGiri % SD_ORDINE_RILETTURA_S === 0) sdOrdineRileggi(o);
+    if (sdOrdineDaRileggere(ve) && !document.hidden
+        && sdOrdineTocca(++sdOrdineGiri, (Date.now() - sdOrdineDa) / 1000)) sdOrdineRileggi(o);
     if (ve || ormaBox) {
       /* la ridata del deposito che si riprova da sola (5 dic 2026) */
       if (ve && typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai();
@@ -107059,6 +107080,8 @@ const SBARATTO_CONSIGLIO_PASSI = 40;  // i gradini della prova (2,5% l'uno)
 /* {pct, euro} di un'offerta `o` per una spesa di `sats`, o null */
 function sbarattoPctDi(o, sats){
   if (!o || !(sats > 0) || !(Number(o.euro) > 0)) return null;
+  /* al prezzo pieno (18 dic 2026, `viaEuroAlPrezzoPieno`): gratis */
+  if (o.pieno) return {pct: 0, euro: Number(o.euro)};
   const per = viaEuroPerSat(viaEuroFiat(o));
   if (!(per > 0)) return null;
   return {pct: (Number(o.euro) / (sats * per) - 1) * 100, euro: Number(o.euro)};
@@ -107675,13 +107698,46 @@ function viaEuroCryptoInOrdine(crypto, sats){
    conveniente (11 dic 2026: non piu' gli USDT per primi) */
 function viaEuroOfferta(sats){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
-  const x = viaEuroOfferte(sats);
+  const x0 = viaEuroOfferte(sats);
+  /* il prezzo pieno sotto l'1% (18 dic 2026, qui sotto) */
+  const x = (x0.fiat && typeof viaEuroAlPrezzoPieno === 'function' && typeof viaEuroPienoQui === 'function')
+    ? Object.assign({}, x0, {fiat: viaEuroAlPrezzoPieno(x0.fiat, sats, viaEuroPienoQui())}) : x0;
   const cr = x.crypto || (x.usdt ? {USDT: x.usdt} : {});
   const v = typeof viaEuroMonetaVoluta === 'function' ? viaEuroMonetaVoluta() : (viaEuroMoneta === 'USDT' ? 'USDT' : '');
   if (v && cr[v]) return cr[v];
   if (x.fiat) return x.fiat;
   const prima = typeof viaEuroCryptoInOrdine === 'function' ? viaEuroCryptoInOrdine(cr, sats)[0] : Object.keys(cr)[0];
   return prima ? cr[prima] : null;
+}
+/* IL PREZZO PIENO SOTTO L'1% (18 dic 2026, Andrea dalle prove dal vivo:
+   Prova1 da 2,00 € diceva «Sconto $₿aratto −0,01 €» col bollino «−0,5%»,
+   e nessuno faceva uno sconto). Coi centesimi del salvadanaio (17 dic) la
+   cifra rifatta dai sats al cambio di adesso puo' cadere un centesimo sotto
+   il prezzo in euro dell'articolo: l'arrotondamento dei sats, lo sconto
+   $₿aratto di chi vende l'oggetto che toglie un filo di piu' del minimo.
+   Sotto l'1% non e' uno sconto: si paga il prezzo pieno e la cassa dice
+   «gratis» (scelta di Andrea). Lo sconto VERO, il premio sotto lo 0% di
+   chi vende i sats, resta com'e' e si vede (Andrea: «se c'è uno sconto
+   reale, quello lo mostri»). Solo il salvadanaio Lightning in euro, mai
+   l'acquisto diviso, mai il prezzo stimato: la cassa segna il prezzo
+   esatto (`viaEuroPienoSegna`), l'offerta lo legge. Il server accetta la
+   cifra (dentro la misura del salvadanaio, +10%). */
+const VIA_EURO_PIENO_PCT = 1;
+let viaEuroPieno = null;   // {sats, euro, annuncio}: il prezzo esatto della cassa
+function viaEuroPienoSegna(sats, euro, annuncio){
+  viaEuroPieno = (Number(sats) > 0 && Number(euro) > 0) ? {sats: Number(sats), euro: Number(euro), annuncio: annuncio} : null;
+}
+function viaEuroPienoQui(){
+  const l = typeof currentListing !== 'undefined' ? currentListing : null;
+  return viaEuroPieno && l && viaEuroPieno.annuncio === l.id ? viaEuroPieno : null;
+}
+/* PURA: l'offerta `o` al prezzo pieno, o com'era */
+function viaEuroAlPrezzoPieno(o, sats, pieno){
+  if (!o || !pieno || o.diviso || Number(pieno.sats) !== Number(sats)) return o;
+  if (String(o.fiat || 'EUR') !== 'EUR' || !viaEuroSdId(o.id) || (Number(o.premium) || 0) < 0) return o;
+  const e = Number(o.euro) || 0, p = Number(pieno.euro) || 0;
+  if (!(e > 0) || !(p > e) || e < p * (1 - VIA_EURO_PIENO_PCT / 100) - 1e-9) return o;
+  return Object.assign({}, o, {euro: p, pieno: true});
 }
 /* I SEGNI DELLE DUE VALUTE (7 dic 2026, Andrea: «euro metti il simbolo
    dell'euro e USDT il simbolo originale di USDT»): la moneta col € e il

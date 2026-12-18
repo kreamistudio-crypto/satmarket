@@ -246747,23 +246747,53 @@ console.log(JSON.stringify(r));
               [1, 0, 1, 0, 0], out_vec)
     prova("voce 2: la pillola «da completare» va su due righe e non taglia il titolo",
           True, ".sd-cnt.da{flex:none;white-space:normal;" in mini)
+    # (18 dic 2026, prove dal vivo) Prova1 da 2,00 € diceva «Sconto −0,01 €»
+    # e «−0,5%» senza sconto vero: sotto l'1% si paga il prezzo pieno
+    prova("prezzo pieno: la cassa segna il prezzo esatto, l'offerta in euro lo "
+          "applica, il bollino dice 0%", [True, True, True],
+          ["viaEuroPienoSegna(tot, (viaOk && !circa && stradaSel) ? (stradaSel.totale_eur||0) : 0" in mini,
+           "{fiat: viaEuroAlPrezzoPieno(x0.fiat, sats, viaEuroPienoQui())}) : x0;" in mini,
+           "if (o.pieno) return {pct: 0, euro: Number(o.euro)};" in _fn_js(mini, "function sbarattoPctDi(o, sats){")])
+    pieno_fn = _fn_js(mini, "function viaEuroAlPrezzoPieno(o, sats, pieno){")
+    banco_pieno = ("const VIA_EURO_PIENO_PCT = 1;\n"
+                   + _fn_js(mini, "function viaEuroSdId(id){") + "\n@@PIENO@@\n"
+                   "const P = {sats: 4824, euro: 2};\n"
+                   "const o = x => Object.assign({id: 'sd3', fiat: 'EUR', euro: 1.99, premium: 0}, x);\n"
+                   "const e = (x, s, p) => { const r = viaEuroAlPrezzoPieno(o(x), s || 4824, p === undefined ? P : p); return [r.euro, !!r.pieno]; };\n"
+                   "console.log(JSON.stringify([e({}), e({premium: -0.5}), e({euro: 1.97}), e({fiat: 'USDT'}),\n"
+                   "  e({id: '7f3a'}), e({euro: 2.01}), e({}, 4800), e({}, 4824, null), e({diviso: true})]));\n")
+    out_pieno = _node_banco(banco_pieno.replace("@@PIENO@@", pieno_fn))
+    senza = pieno_fn.replace(" || (Number(o.premium) || 0) < 0", "", 1)
+    out_senza = _node_banco(banco_pieno.replace("@@PIENO@@", senza)) if senza != pieno_fn else None
+    if out_pieno is None:
+        salta("prezzo pieno in node", "node non c'e'")
+    else:
+        prova("...in node: 1,99 su 2,00 dal salvadanaio diventa 2,00; lo sconto vero "
+              "(premio sotto zero), oltre l'1%, gli USDT, il libro, la commissione, "
+              "altri sats, senza prezzo esatto e il diviso restano com'erano",
+              [[2, True], [1.99, False], [1.97, False], [1.99, False], [1.99, False],
+               [2.01, False], [1.99, False], [1.99, False], [1.99, False]], out_pieno)
+        prova("controprova: senza il premio guardato, lo sconto vero spariva",
+              [2, True], out_senza[1] if isinstance(out_senza, list) else out_senza)
     # (18 dic 2026, prova 13 dal vivo) dopo «Li ho ricevuti» di chi vende la
     # pagina di chi compra restava su «Stiamo controllando»: nessuno rileggeva
     oro = _fn_js(mini, "function avviaOrologioOrdine(o){")
     prova("prova 13: l'orologio dell'ordine rilegge il salvadanaio Lightning ogni "
           "SD_ORDINE_RILETTURA_S giri, e la pagina si riapre solo se l'ordine e' cambiato",
           [True, True, True],
-          ["if (sdOrdineDaRileggere(ve) && ++sdOrdineGiri % SD_ORDINE_RILETTURA_S === 0) sdOrdineRileggi(o);"
+          ["if (sdOrdineDaRileggere(ve) && !document.hidden\n"
+           "        && sdOrdineTocca(++sdOrdineGiri, (Date.now() - sdOrdineDa) / 1000)) sdOrdineRileggi(o);"
            in oro,
            "sdOrdineImpronta(nuovo) !== prima && currentOrder === o" in
            _fn_js(mini, "async function sdOrdineRileggi(o){"),
            "const SD_ORDINE_RILETTURA_S = 10;" in mini])
-    banco_ord = ("let DEMO = false, VETRINA = false, sdOrdineLegge = false, aperti = [];\n"
+    banco_ord = ("let DEMO = false, VETRINA = false, sdOrdineLegge = false, aperti = [], chiamate = [];\n"
                  "const vista = {classList: {contains: () => true}}; const el = () => vista;\n"
+                 "const API_BASE = '/api', authHdr = () => '', mapOrder = x => x;\n"
                  "let orders = [{id: 7, state: 'creato', salvadanaio: {stato: 'disputa'}}];\n"
                  "let currentOrder = orders[0];\n"
                  "let dopo = {id: 7, state: 'creato', salvadanaio: {stato: 'disputa'}};\n"
-                 "const loadOrders = async () => { orders = [dopo]; };\n"
+                 "const fetch = async u => { chiamate.push(u); return {ok: true, json: async () => [dopo]}; };\n"
                  "const openOrder = id => { aperti.push(id); currentOrder = orders.find(x => x.id === id); };\n"
                  "@@IMP@@\n@@DA@@\n@@RIL@@\n"
                  "(async () => { const a = [sdOrdineDaRileggere({id: 'sdo7', stato: 'euro_inviati'}),\n"
@@ -246771,7 +246801,7 @@ console.log(JSON.stringify(r));
                  "  sdOrdineDaRileggere({id: 'soi7', stato: 'euro_inviati'})];\n"
                  "  await sdOrdineRileggi(currentOrder); a.push(aperti.length);\n"
                  "  dopo = {id: 7, state: 'locked', salvadanaio: {stato: 'pagato'}};\n"
-                 "  await sdOrdineRileggi(currentOrder); a.push(aperti.length);\n"
+                 "  await sdOrdineRileggi(currentOrder); a.push(aperti.length, orders[0].state, chiamate[0]);\n"
                  "  console.log(JSON.stringify(a)); })();\n")
     pezzi_ord = {"@@IMP@@": _fn_js(mini, "function sdOrdineImpronta(o){"),
                  "@@DA@@": _fn_js(mini, "function sdOrdineDaRileggere(ve){"),
@@ -246789,9 +246819,17 @@ console.log(JSON.stringify(r));
         salta("prova 13 in node", "node non c'e'")
     else:
         prova("...in node: solo il Lightning non concluso si rilegge; coi dati uguali la "
-              "pagina resta, a ordine pagato si riapre", [True, False, False, 0, 1], out_ord)
+              "pagina resta, a ordine pagato si riapre (letta solo la lista degli ordini)",
+              [True, False, False, 0, 1, "locked", "/api/orders"], out_ord)
         prova("controprova: senza l'impronta la pagina non si riapriva mai",
-              [True, False, False, 0, 0], out_sorda)
+              [True, False, False, 0, 0, "creato", "/api/orders"], out_sorda)
+    tocca = _node_banco("const SD_ORDINE_RILETTURA_S = 10, SD_ORDINE_RILETTURA_LENTA_S = 30, SD_ORDINE_LENTO_S = 300;\n"
+                        + _fn_js(mini, "function sdOrdineTocca(giri, eta){") + "\n"
+                        "console.log(JSON.stringify([sdOrdineTocca(10, 10), sdOrdineTocca(9, 9), "
+                        "sdOrdineTocca(310, 310), sdOrdineTocca(330, 330), sdOrdineTocca(0, 0)]));\n")
+    if tocca is not None:
+        prova("...e il passo: ogni 10 s i primi 5 minuti, poi ogni 30 s",
+              [True, False, False, True, False], tocca)
 
 
 def prove_sbaratto_usdt():
