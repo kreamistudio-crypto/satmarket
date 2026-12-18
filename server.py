@@ -66387,6 +66387,13 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
     # venditore». Solo lettura, come tutto il preventivo.
     _al_negozio = globals().get("woo_domande_al_negozio")
     al_negozio = bool(_al_negozio and _al_negozio(con, a))
+    # LO SCONTO $₿ARATTO DI QUESTO ARTICOLO, FRESCO (18 dic 2026, prove dal
+    # vivo: Alessia spegne «offri la commissione» e la cassa di chi compra
+    # continuava a toglierlo finche' non riapriva l'app, perche' lo leggeva
+    # solo da /api/me all'avvio). Lo stesso tetto che compra() usa, solo a
+    # chi vede $₿aratto (come `sbaratto_venditori` di /api/me).
+    sb_pct = (sbaratto_percento_annuncio(con, a)
+              if via_euro_ammesso(user["id"]) else None)
     con.close()
     # Il cambio, UNA volta: obbligatorio per il listino EUR (503 come
     # in compra), facoltativo per le sole tariffe ancorate (la strada
@@ -66567,6 +66574,7 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
     # non e' scattata (serve all'invito), con le coppie speculari che
     # si spengono a vicenda — la regola d'oro di _sconto_pubblico.
     risposta = {"set": False, "quantita": richiesti,
+            **({"sbaratto_percento": sb_pct} if sb_pct is not None else {}),
             # le domande del venditore (6 nov 2026): la cassa le chiede
             # sulla sola via digitale, e il giudice in compra() le esige
             "domande": domande_lette(a["domande"]),

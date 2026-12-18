@@ -246351,7 +246351,8 @@ console.log(JSON.stringify([
           [mini.count("toast('🐷 Versamento arrivato: '"), mini.count("'✅ Ritirati ' + fmt(d.sats)"),
            mini.count("toast('✅ Fatto');\n      } catch(e) { toast((e && e.message) || 'errore', 6000); }\n      await caricaSalvadanaio();"),
            mini.count("toast('🛟 Ci pensano i moderatori')"), mini.count("toast('✅ Firmato: i sats sono partiti', 6000)"),
-           mini.count("await sdSpunta(") >= 5, "spuntaAttesaP2P('Ritirati ' + fmt(d.sats) + ' sats'" in mini])
+           # (18 dic 2026) il versamento non la aspetta: dietro il saldo sale
+           mini.count("await sdSpunta(") + mini.count("const spunta = sdSpunta(") >= 5, "spuntaAttesaP2P('Ritirati ' + fmt(d.sats) + ' sats'" in mini])
 
 
 def prove_cure_sbaratto_gruppo4():
@@ -246754,7 +246755,10 @@ def prove_cure_sbaratto_17dic():
           + _fn_js(mini, "function eurCent(sats){")
           + _fn_js(mini, "function sdAtteseDaMostrare(lista){")
           + _fn_js(mini, "function sdFasciaCorpo(b){")
-          + _fn_js(mini, "function sdCorpoDaSolo(bozza, salvata){")
+          + "const SD_PARA_SOGLIE = [5, 10, 20];\n"
+          + _fn_js(mini, "function sdParaSoglia(n){")
+          + _fn_js(mini, "function sdParaVersi(v){")
+          + _fn_js(mini, "function sdCorpoDaSolo(bozza, salvata, conPara){")
           + "let P2P_SCAMBI_MAX = 3, p2pMieiQuanti = 0, p2pMieiAnnullatiAperti = false;\n"
           + "const gruppoScambioP2P = o => o.g;\n"
           + _fn_js(mini, "function paginaMieiP2P(mostrati, scheda){")
@@ -246789,6 +246793,14 @@ r.meta = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); }), base());
 r.storto = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); b.campi.Revolut = {no: 1}; }), base());
 r.premio = sdCorpoDaSolo(con(b => { b.metodi.push('Revolut'); b.campi.Revolut = {ok: 'iban'}; b.premio = 5; }), base());
 r.spento = sdCorpoDaSolo(con(b => { b.metodi = []; }), base());
+/* (18 dic 2026) premio, fascia e paracadute si salvano da soli */
+r.soloPremio = sdCorpoDaSolo(con(b => { b.premio = -3; }), base());
+r.premioMeta = sdCorpoDaSolo(con(b => { b.premio = 4; b.metodi.push('Revolut'); }), base());
+r.fasciaMeta = sdCorpoDaSolo(con(b => { b.premio = 4; b.fasce = true; b.soglia = '150'; }), base());
+r.fascia = sdCorpoDaSolo(con(b => { b.fasce = true; b.soglia = '150'; b.sopra = '1'; }), base());
+r.para = sdCorpoDaSolo(con(b => { b.para = {su: 0, giu: 10}; }), base(), true);
+r.paraSpenta = sdCorpoDaSolo(con(b => { b.para = {su: 0, giu: 10}; }), base(), false);
+r.paraUguale = sdCorpoDaSolo(base(), base(), true);
 r.togli = sdCorpoDaSolo(con(b => { b.metodi = ['Revolut']; b.campi.Revolut = {ok: 'iban'}; }),
                         con(b => { b.metodi = ['Satispay', 'Revolut']; b.campi.Revolut = {ok: 'iban'}; }));
 const sc = (n, g) => Array.from({length: n}, (_, i) => ({id: g + i, g: g}));
@@ -246822,16 +246834,30 @@ console.log(JSON.stringify(r));
           ["0,66", "17", "0", "1"], out["cent"])
     prova("voce 16: chi vende vede gli acquisti mandati E quelli dai moderatori",
           [2, 3], out["attese"])
-    prova("voce 4, «Salva da solo»: un metodo acceso coi dati buoni si salva coi "
-          "SOLI metodi (premio e fascia quelli gia' salvati); uguale, a meta', storto, "
-          "nessun metodo o premio in corso: niente",
+    prova("voce 4, «Salva da solo»: un metodo acceso coi dati buoni si salva (dal "
+          "18 dic insieme al premio nuovo); uguale, a meta', storto o nessun "
+          "metodo: niente",
           [None, {"premio": 2, "metodi": ["Satispay", "Revolut"],
                   "recapiti": {"Satispay": "tel 1", "Revolut": "iban"}, "memo": {},
                   "premio_soglia": 0, "premio_sopra": 0},
-           None, None, None, None],
+           None, None,
+           {"premio": 5, "metodi": ["Satispay", "Revolut"],
+            "recapiti": {"Satispay": "tel 1", "Revolut": "iban"}, "memo": {},
+            "premio_soglia": 0, "premio_sopra": 0}, None],
           [out["uguale"], out["acceso"], out["meta"], out["storto"], out["premio"], out["spento"]])
     prova("...e spegnerne uno si salva anche lui", ["Revolut"],
           (out["togli"] or {}).get("metodi"))
+    prova("18 dic, Andrea: premio, fascia e paracadute si salvano da soli; un "
+          "metodo a meta' non ferma il premio (vanno i metodi salvati), una "
+          "fascia a meta' si'; il paracadute solo a leva accesa",
+          [[-3, ["Satispay"], 0], [4, ["Satispay"]], None, [150, 1],
+           {"su": 0, "giu": 10}, None, None],
+          [[(out["soloPremio"] or {}).get("premio"), (out["soloPremio"] or {}).get("metodi"),
+            (out["soloPremio"] or {}).get("premio_soglia")],
+           [(out["premioMeta"] or {}).get("premio"), (out["premioMeta"] or {}).get("metodi")],
+           out["fasciaMeta"],
+           [(out["fascia"] or {}).get("premio_soglia"), (out["fascia"] or {}).get("premio_sopra")],
+           (out["para"] or {}).get("paracadute"), out["paraSpenta"], out["paraUguale"]])
     prova("voce 27: aperti, gli annullati stanno subito dopo i conclusi che si "
           "vedono (prima il taglio li buttava fuori)",
           [["fatti,fatti,fatti", 2], ["fatti,fatti,fatti,morti,morti", 2]],
@@ -246864,6 +246890,50 @@ console.log(JSON.stringify(r));
           ["sdSalvaDaSolo();" in _fn_js(mini, "function sdMetodo(m, on){"),
            "sdSalvaDaSolo();" in _fn_js(mini, "function sdSceltaVia(b){"),
            'oninput="sdCampo(this)" onchange="sdSalvaDaSolo()"' in mini])
+    prova("18 dic: la barra del premio al rilascio, i campi della fascia, la sua ✕ "
+          "e ogni tocco del paracadute salvano da soli",
+          [True, 2, True, 2],
+          ['oninput="sdPremioScorri(this.value, this)" onchange="sdSalvaDaSolo()"' in mini,
+           mini.count("this.value)\" onchange=\"sdSalvaDaSolo()\">"),
+           "if (!on) sdSalvaDaSolo();" in _fn_js(mini, "function sdFasce(on){"),
+           _fn_js(mini, "function sdParaScegli(verso, n){").count("sdSalvaDaSolo();")])
+    # (18 dic 2026) lo sconto di chi vende, fresco dalla cassa
+    srv_cs = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
+    prev = srv_cs[srv_cs.index("async def preventivo_ordine("):srv_cs.index("async def _preventivo_set(")]
+    prova("18 dic: il preventivo del singolo dice lo sconto $₿aratto di QUESTO "
+          "articolo (lo stesso giudice di compra), solo a chi vede $₿aratto",
+          [True, True, True],
+          ['sbaratto_percento_annuncio(con, a)\n              if via_euro_ammesso(user["id"]) else None' in prev,
+           '**({"sbaratto_percento": sb_pct} if sb_pct is not None else {})' in prev,
+           prev.index("sb_pct = (") < prev.index("    con.close()\n    # Il cambio, UNA volta")])
+    js_sb = ("let sbarattoVenditori = {'7': 5}, sbarattoAnnunci = {}, sbarattoFresco = {}, myTgId = 1;\n"
+             "const viaEuroPerMe = () => true;\n"
+             + _fn_js(mini, "function sbarattoChiave(l){")
+             + _fn_js(mini, "function sbarattoTettoDi(l, negozio){")
+             + _fn_js(mini, "function sbarattoPct(l){")
+             + "const l = {id: 41, sellerId: 7};\nconst r = [sbarattoPct(l)];\n"
+             + "sbarattoFresco['41'] = 0; r.push(sbarattoPct(l));\n"
+             + "sbarattoFresco['41'] = 3; r.push(sbarattoPct(l));\n"
+             + "r.push(sbarattoPct({id: 42, sellerId: 7}));\nconsole.log(JSON.stringify(r));\n")
+    out_sb = _node_banco(js_sb)
+    if out_sb is not None:
+        prova("18 dic: la cassa usa il tetto fresco del preventivo (Alessia spegne: "
+              "0 subito), gli altri articoli quello di /api/me",
+              [5, 0, 3, 5], out_sb)
+    cp = _fn_js(mini, "async function caricaPreventivo(){")
+    prova("...e caricaPreventivo lo ricorda per l'annuncio, solo sul singolo; "
+          "chi vende vede «Salvato» quando cambia lo sconto (negozio e articolo)",
+          [True, True, True],
+          ["sbarattoFresco[String(d0.annuncioId)] = " in cp and "d0.tipo !== 'set'" in cp,
+           "sdSpunta('Salvato', 1200);" in _fn_js(mini, "async function setSbaratto(v){"),
+           "sdSpunta('Salvato', 1200);" in _fn_js(mini, "async function setSbarattoArticolo(v){")])
+    batt = _fn_js(mini, "function sdArmaBattito(){")
+    prova("18 dic, Andrea: al versamento arrivato la pagina va al saldo mentre c'e' "
+          "la spunta, e la rilettura lo fa salire",
+          [True, True],
+          [batt.index("sdSpunta('Versati") < batt.index("sdVaiAlSaldo();")
+           < batt.index("await caricaSalvadanaio();") < batt.index("await spunta;"),
+           "block: 'start'" in _fn_js(mini, "function sdVaiAlSaldo(){")])
     ril = _fn_js(mini, "async function sdRileggiSeServe(){")
     prova("voce 5: la pagina si rilegge da sola, mai sotto le dita e solo se cambia",
           [True, True, True],
@@ -248492,7 +248562,7 @@ console.log(JSON.stringify(c));
           "niente a chi deve solo ritirare",
           ["", True, True, True, True, ""],
           [out[6] if out else None, "⏸️ Salvadanaio in pausa" in pausa, "BTC −12%" in pausa,
-           "BTC è sceso più del 10% da quando hai premuto Salva. Riparte da solo quando torna dentro." in pausa,
+           "BTC è sceso più del 10% da quando hai scelto la soglia. Riparte da solo quando torna dentro." in pausa,
            "▶️ Riparti dal prezzo di oggi" in pausa, out[8] if out else None])
     prova("IL SALVA manda le soglie solo dove il cassetto le mostra, e la pagina mette il "
           "pezzo sotto il premio e la pausa sotto i sats in vendita", [True, True, True],

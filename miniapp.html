@@ -20008,14 +20008,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '68041a232a';
+const LINGUA_VER = '62c885643c';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a67a4a1513';
+const LINGUA_VER_ES = 'f5e9bce40c';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -46268,6 +46268,9 @@ async function caricaPreventivo(){
       renderAcquisto(); return;
     }
     acqDati.preventivo = d;
+    /* (18 dic 2026) lo sconto $₿aratto di chi vende, fresco dal server */
+    if (d0.tipo !== 'set' && typeof d.sbaratto_percento === 'number' && typeof sbarattoFresco === 'object')
+      sbarattoFresco[String(d0.annuncioId)] = Math.max(0, Math.floor(d.sbaratto_percento));
     /* la firma segue il conto: dopo una potatura (rinfrescaSet) la
        composizione e' cambiata, e senza questa riga il rientro dal
        carrello rifarebbe un fetch che non serve.
@@ -69667,6 +69670,9 @@ async function setSbaratto(v){
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'errore');
     mySbaratto = Number(d.percento) || 0;
+    /* (18 dic 2026, Andrea alle prove: «non è uscita una roba tipo
+       salvato») la spunta in mezzo, come nel salvadanaio */
+    if (typeof sdSpunta === 'function') sdSpunta('Salvato', 1200);
   } catch(e) {
     mySbaratto = prima;
     toast('Non sono riuscito a salvare: riprova', 5000);
@@ -106800,6 +106806,9 @@ let sbarattoAgio = 0, sbarattoPremioMax = 0, sbarattoVenditori = {};
    anche 0 ({chiave: percento}): tutti a chi vede $₿aratto, i propri agli
    altri (vedi LO SCONTO PER ARTICOLO, piu' sotto) */
 let sbarattoAnnunci = {};
+/* (18 dic 2026) il tetto di chi vende letto dal preventivo della cassa, per
+   annuncio: vince su /api/me, che si legge solo all'avvio dell'app */
+let sbarattoFresco = {};
 let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
@@ -107634,6 +107643,9 @@ function sbarattoTettoDi(l, negozio){
 function sbarattoPct(l){
   if (!l || !viaEuroPerMe() || !sbarattoVenditori) return 0;
   if (myTgId && String(l.sellerId) === String(myTgId)) return 0;
+  /* (18 dic 2026) quello appena detto dal server nella cassa, se c'e' */
+  if (typeof sbarattoFresco === 'object' && sbarattoFresco && Object.prototype.hasOwnProperty.call(sbarattoFresco, String(l.id)))
+    return Math.max(0, Number(sbarattoFresco[String(l.id)]) || 0);
   /* (7 dic 2026) l'articolo prima, poi il negozio */
   const p = sbarattoTettoDi(l, sbarattoVenditori[String(l.sellerId)]);
   return p > 0 ? p : 0;
@@ -107711,6 +107723,8 @@ async function setSbarattoArticolo(v){
     mySbaratto = Math.max(0, Math.floor(Number(d.negozio) || 0));
     const p = Math.max(0, Math.floor(Number(d.percento) || 0));
     if (p === mySbaratto) delete sbarattoAnnunci[k]; else sbarattoAnnunci[k] = p;
+    /* (18 dic 2026) la spunta in mezzo, come in setSbaratto */
+    if (typeof sdSpunta === 'function') sdSpunta('Salvato', 1200);
   } catch(e) {
     if (giro !== sbarattoArtGiro) return;
     if (aveva) sbarattoAnnunci[k] = prima; else delete sbarattoAnnunci[k];
@@ -109904,7 +109918,7 @@ const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
    vende, e riparte da solo quando BTC torna dentro (card di Andrea) */
 const SD_PARA_SOGLIE = [5, 10, 20];   // come il server (SALVADANAIO_PARACADUTE_SOGLIE)
 const SD_PARA_SPENTO = 'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.';
-const SD_PARA_INFO = 'Il prezzo di partenza è quello di quando premi Salva. Se BTC si allontana oltre la soglia, il salvadanaio smette di vendere. Quando BTC torna dentro, riparte da solo. I sats restano lì e puoi ritirarli quando vuoi. Le vendite già partite vanno avanti. Con "Riparti dal prezzo di oggi" il prezzo di partenza diventa quello di oggi.';
+const SD_PARA_INFO = 'Il prezzo di partenza è quello di quando scegli la soglia. Se BTC si allontana oltre la soglia, il salvadanaio smette di vendere. Quando BTC torna dentro, riparte da solo. I sats restano lì e puoi ritirarli quando vuoi. Le vendite già partite vanno avanti. Con "Riparti dal prezzo di oggi" il prezzo di partenza diventa quello di oggi.';
 /* PURA: una soglia del catalogo, o 0 */
 function sdParaSoglia(n){ n = Number(n); return SD_PARA_SOGLIE.indexOf(n) >= 0 ? n : 0; }
 /* PURA: le due soglie, `{su, giu}`, da qualunque forma */
@@ -109955,6 +109969,7 @@ function sdParaScegli(verso, n){
   if (!bin || !frase) {
     const box = el('sdPara');
     if (box) box.outerHTML = sdParaHTML(sdStato, sdBozza);
+    sdSalvaDaSolo();
     return;
   }
   bin.querySelectorAll('.sd-para-v').forEach(t => {
@@ -109964,6 +109979,8 @@ function sdParaScegli(verso, n){
     t.setAttribute('aria-pressed', si ? 'true' : 'false');
   });
   frase.innerHTML = sdParaFrase(p);
+  /* (18 dic 2026) la scelta si salva da sola */
+  sdSalvaDaSolo();
 }
 function sdParaInfo(){
   chiediConferma({titolo: '🪂 Paracadute', corpo: SD_PARA_INFO, avviso: true, etichetta: 'Ho capito'});
@@ -109978,7 +109995,7 @@ function sdPausaHTML(s){
   const cifra = String(Math.round(Math.abs(sc))).replace('.', ',');
   return '<div class="sd-pausa"><div class="sd-pausa-t">⏸️ Salvadanaio in pausa'
     + (sc ? '<span class="sd-pausa-pill">BTC ' + segno + cifra + '%</span>' : '') + '</div>'
-    + '<p>BTC è ' + (sc > 0 ? 'salito' : 'sceso') + ' più del ' + soglia + '% da quando hai premuto Salva. Riparte da solo quando torna dentro.</p>'
+    + '<p>BTC è ' + (sc > 0 ? 'salito' : 'sceso') + ' più del ' + soglia + '% da quando hai scelto la soglia. Riparte da solo quando torna dentro.</p>'
     + '<button type="button" class="btn orange" onclick="sdParaRiparti(this)">▶️ Riparti dal prezzo di oggi</button></div>';
 }
 async function sdParaRiparti(btn){
@@ -110029,7 +110046,7 @@ function sdPremioBarraHTML(b, s){
     + '<div class="sd-premio-et"><span>🏃 Vendi prima</span><span>Guadagni 💰</span></div>'
     + '<div class="sd-premio-pista"><span class="sd-premio-zero" aria-hidden="true"></span>'
     + '<input type="range" id="sdPremioCursore" min="' + sc.lo + '" max="' + sc.hi + '" step="1" value="' + p
-    + '" style="' + stile + '" oninput="sdPremioScorri(this.value, this)" aria-label="Premio in percento"></div>'
+    + '" style="' + stile + '" oninput="sdPremioScorri(this.value, this)" onchange="sdSalvaDaSolo()" aria-label="Premio in percento"></div>'
     + '<div class="sd-premio-capi"><span>−' + Math.abs(sc.lo) + '%</span><span class="z">0</span>'
     + '<span>+' + sc.hi + '%</span></div></div>';
 }
@@ -110624,8 +110641,8 @@ function renderSalvadanaio(){
   const fasce = !b.fasce
     ? '<button type="button" class="sd-piu" onclick="sdFasce(true)">＋ Premio diverso sopra una cifra</button>'
     : '<div class="sd-fascia"><span class="sd-fa">Sopra <input class="sd-soglia" inputmode="numeric" autocomplete="off" placeholder="150" value="' + esc(b.soglia)
-      + '" oninput="sdFascia(\'soglia\', this.value)"> €</span><span class="sd-fa">il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
-      + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %</span>'
+      + '" oninput="sdFascia(\'soglia\', this.value)" onchange="sdSalvaDaSolo()"> €</span><span class="sd-fa">il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
+      + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)" onchange="sdSalvaDaSolo()"> %</span>'
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + sdPremioBarraHTML(b, s)
@@ -111090,7 +111107,14 @@ function sdApri(passo){
   else if (sdVersamento) sdArmaBattito();
   renderSalvadanaio();
 }
-function sdFasce(on){ haptic(); if (sdBozza) sdBozza.fasce = !!on; renderSalvadanaio(); }
+function sdFasce(on){
+  haptic();
+  if (sdBozza) sdBozza.fasce = !!on;
+  renderSalvadanaio();
+  /* (18 dic 2026) togliere la seconda fascia si salva da solo; aprirla no:
+     e' vuota finche' non si scrivono cifra e premio */
+  if (!on) sdSalvaDaSolo();
+}
 function sdFascia(campo, testo){ if (sdBozza) sdBozza[campo] = String(testo || ''); }
 /* PURA: la seconda fascia come la vuole il server, {premio_soglia,
    premio_sopra}; null se la cifra o il premio non sono numeri. Chiusa o
@@ -111326,48 +111350,76 @@ function sdMetodo(m, on){
    «Salva» il server non lo sapeva e chi compra non trovava offerte.
    Adesso accendere o spegnere un metodo coi dati giusti (o finire di
    scriverli: `onchange` del campo) lo salva subito, con la spunta
-   «Salvato». Va sul filo SOLO la parte dei metodi: premio, seconda fascia
-   e paracadute restano quelli gia' salvati (per quelli c'e' «Salva»). Un
-   metodo a meta' o storto non salva niente: lo dice la pillola «da
-   completare», e il giudice e' lo stesso del Salva. */
-let sdAutoInVolo = false;
+   «Salvato». Un metodo a meta' o storto non si salva: lo dice la pillola
+   «da completare», e il giudice e' lo stesso del Salva.
+   ANCHE PREMIO, SECONDA FASCIA E PARACADUTE (18 dic 2026, Andrea alle
+   prove: «quando uno muove l'asticella salva in automatico come tutto il
+   resto? Anche il paracadute?»): il premio quando si lascia la barra
+   (`onchange` del cursore, non a ogni passo del dito), la fascia quando si
+   finisce di scrivere o si toglie, il paracadute a ogni tocco. Un metodo a
+   meta' non ferma il premio: va sul filo coi metodi gia' salvati. Una
+   fascia a meta' (cifra senza premio) invece ferma tutto, come il Salva. */
+let sdAutoInVolo = false, sdAutoAncora = false;
 /* PURA: il corpo del salvataggio da solo, o null se non c'e' niente da
-   salvare (dati a meta', nessun metodo, o uguale a quel che il server sa) */
-function sdCorpoDaSolo(bozza, salvata){
+   salvare (fascia a meta', o tutto uguale a quel che il server sa).
+   `conPara`: il paracadute c'e' nel cassetto (leva accesa) */
+function sdCorpoDaSolo(bozza, salvata, conPara){
   if (!bozza || !salvata) return null;
-  /* premio, fascia o paracadute toccati e non salvati: e' un giro di
-     modifiche, e lo chiude «Salva» (salvare i soli metodi direbbe
-     «Salvato» lasciando indietro il premio) */
-  if (Number(bozza.premio) !== Number(salvata.premio)
-      || JSON.stringify(sdFasciaCorpo(bozza)) !== JSON.stringify(sdFasciaCorpo(salvata))
-      || JSON.stringify(bozza.para || null) !== JSON.stringify(salvata.para || null)) return null;
-  const rc = sdRecapitiDaCampi(bozza.metodi, bozza.campi);
-  if (rc.errore || !rc.recapiti) return null;
-  const metodi = bozza.metodi.slice();
-  if (!metodi.length || metodi.some(m => !rc.recapiti[m])) return null;
+  const fascia = sdFasciaCorpo(bozza);
+  if (!fascia) return null;
+  let metodi = (bozza.metodi || []).slice();
+  let rc = sdRecapitiDaCampi(metodi, bozza.campi);
+  /* i metodi a meta' (o nessuno acceso) restano quelli gia' salvati */
+  if (rc.errore || !rc.recapiti || !metodi.length || metodi.some(m => !rc.recapiti[m])) {
+    metodi = (salvata.metodi || []).slice();
+    rc = sdRecapitiDaCampi(metodi, salvata.campi);
+    if (rc.errore || !rc.recapiti) return null;
+  }
   const prima = sdRecapitiDaCampi(salvata.metodi, salvata.campi);
   const uguale = (a, b) => JSON.stringify(Object.keys(a).sort().map(k => [k, a[k]]))
     === JSON.stringify(Object.keys(b).sort().map(k => [k, b[k]]));
-  if (!prima.errore && metodi.slice().sort().join('|') === salvata.metodi.slice().sort().join('|')
-      && uguale(rc.recapiti, prima.recapiti || {}) && uguale(rc.memo || {}, prima.memo || {})) return null;
-  const fascia = sdFasciaCorpo(salvata) || {premio_soglia: 0, premio_sopra: 0};
-  return Object.assign({premio: salvata.premio, metodi: metodi, recapiti: rc.recapiti,
-                        memo: rc.memo || {}}, fascia);
+  const stessiMetodi = !prima.errore && metodi.slice().sort().join('|') === (salvata.metodi || []).slice().sort().join('|')
+    && uguale(rc.recapiti, prima.recapiti || {}) && uguale(rc.memo || {}, prima.memo || {});
+  const para = sdParaVersi(bozza.para);
+  const stessoPara = !conPara || JSON.stringify(para) === JSON.stringify(sdParaVersi(salvata.para));
+  if (stessiMetodi && stessoPara && Number(bozza.premio) === Number(salvata.premio)
+      && JSON.stringify(fascia) === JSON.stringify(sdFasciaCorpo(salvata) || {premio_soglia: 0, premio_sopra: 0})) return null;
+  const corpo = Object.assign({premio: Number(bozza.premio) || 0, metodi: metodi, recapiti: rc.recapiti,
+                               memo: rc.memo || {}}, fascia);
+  if (conPara) corpo.paracadute = para;
+  return corpo;
 }
 async function sdSalvaDaSolo(){
-  if (!sdBozza || sdAutoInVolo || !sdStato || sdStato.dall_ordine) return;
-  const corpo = sdCorpoDaSolo(sdBozza, sdBozzaDaStato());
+  if (!sdBozza || !sdStato || sdStato.dall_ordine) return;
+  /* un gesto arrivato mentre il primo e' sul filo si salva subito dopo */
+  if (sdAutoInVolo) { sdAutoAncora = true; return; }
+  const conPara = !!(sdStato.paracadute && sdStato.paracadute.attivo);
+  const corpo = sdCorpoDaSolo(sdBozza, sdBozzaDaStato(), conPara);
   if (!corpo) return;
   sdAutoInVolo = true;
+  const metodiPrima = (sdStato.metodi || []).join('|');
   const chiudi = attesaP2P('Salvo…');
+  let ok = false;
   try {
     const d = await sdChiama('impostazioni', corpo);
-    /* il server ora sa i metodi nuovi; la bozza resta (premio in corso) */
+    /* il server ora sa tutto; la bozza resta (un campo a meta' non si perde) */
     sdStato.metodi = d.metodi || corpo.metodi;
     sdStato.recapiti = d.recapiti || sdStato.recapiti;
+    sdStato.premio = typeof d.premio === 'number' ? d.premio : corpo.premio;
+    sdStato.premio_soglia = typeof d.premio_soglia === 'number' ? d.premio_soglia : corpo.premio_soglia;
+    sdStato.premio_sopra = typeof d.premio_sopra === 'number' ? d.premio_sopra : corpo.premio_sopra;
+    if (conPara && d.paracadute) sdStato.paracadute = d.paracadute;
+    ok = true;
     await spuntaAttesaP2P('Salvato', 1200);
   } catch(e) { sdDiErrore((e && e.message) || 'errore'); }
-  finally { chiudi(); sdAutoInVolo = false; renderSalvadanaio(); }
+  finally {
+    chiudi();
+    sdAutoInVolo = false;
+    /* si ridisegna solo se cambiano i metodi (le pillole «attivo»): la
+       barra e il cielo del paracadute restano dove sono */
+    if (ok && (sdStato.metodi || []).join('|') !== metodiPrima) renderSalvadanaio();
+    if (sdAutoAncora) { sdAutoAncora = false; sdSalvaDaSolo(); }
+  }
 }
 /* ---- LE CASELLE PER METODO (8 dic 2026) ----
    I campi di un metodo sono quelli del modulo del P2P (`formaRecapito`),
@@ -111628,6 +111680,16 @@ if (typeof document !== 'undefined' && typeof setInterval === 'function') {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sdRileggiSeServe(); });
 }
 function sdFermaBattito(){ if (sdBattito) { clearInterval(sdBattito); sdBattito = null; } }
+/* la spunta del versamento dura un filo di piu': dietro il numero sale */
+const SD_SPUNTA_VERSA_MS = 2200;
+/* la pagina va al riquadro del saldo, in cima allo schermo (al centro c'e'
+   la spunta sul velo) */
+function sdVaiAlSaldo(){
+  const e = typeof document !== 'undefined' && document.querySelector('#salvadanaioBlocco .sd-eroe');
+  if (!e || !e.scrollIntoView) return;
+  const fermo = typeof effettiRidotti === 'function' && effettiRidotti();
+  try { e.scrollIntoView({behavior: fermo ? 'auto' : 'smooth', block: 'start'}); } catch(x) {}
+}
 function sdArmaBattito(){
   sdFermaBattito();
   sdBattito = setInterval(async () => {
@@ -111639,8 +111701,16 @@ function sdArmaBattito(){
       if (d.stato === 'accreditato' && sdVersamento === v) {
         sdFermaBattito();
         sdVersamento = null; sdPasso = '';
-        await sdSpunta('Versati ' + fmt(v.sats) + ' sats');
-        caricaSalvadanaio();
+        /* IL SALDO CHE SALE (18 dic 2026, Andrea alle prove: «mentre il
+           toast dice ricaricati, la pagina dietro scorre verso il saldo,
+           così si vede che sale»): la spunta parte, dietro il cassetto si
+           chiude sul saldo di prima, la pagina va al riquadro in alto e
+           la rilettura fa scorrere il numero (`sdScorriNumeri`) */
+        const spunta = sdSpunta('Versati ' + fmt(v.sats) + ' sats', SD_SPUNTA_VERSA_MS);
+        renderSalvadanaio();
+        sdVaiAlSaldo();
+        await caricaSalvadanaio();
+        await spunta;
       }
     } catch(e) {}
   }, 4000);
