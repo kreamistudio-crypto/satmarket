@@ -5,7 +5,7 @@ gioco di barattolo con dentro Tappo... bello complesso, deve durare anche
 tra vent'anni... una mappa, un inventario»). Il SERVER VERO su un
 database usa-e-getta:
   · a leva spenta il gioco non esiste (404), e /api/me non accende la voce;
-  · la dispensa: sei scaffali, il corredo nello zaino, nessuna caccia
+  · la dispensa: sette scaffali, il corredo nello zaino, nessuna caccia
     finche' non si sceglie lo scaffale;
   · la caccia parte una volta al giorno, sullo scaffale e al grado scelti
     (un grado chiuso e uno scaffale vuoto sono un 400);
@@ -129,7 +129,7 @@ def main():
           c.get(B).status_code in (401, 403))
     st = c.get(B, headers=COMPRA).json()
     prova("nessuna caccia finche' non si sceglie lo scaffale", None, st["caccia"])
-    prova("sei scaffali, trenta barattoli, tutti spenti", (6, 30, 0),
+    prova("sette scaffali (il settimo, «La tavola», delle sezioni del 18 dic), trentadue barattoli, tutti spenti", (7, 32, 0),
           (len(st["scaffali"]), st["barattoli_totale"], st["barattoli_accesi"]))
     prova("lo scaffale 1 ha tre annunci (il suo non conta), il 3 uno, il 4 nessuno",
           (3, 1, 0), tuple(st["scaffali"][i]["annunci"] for i in (0, 2, 3)))

@@ -55212,7 +55212,7 @@ def _leve_stato():
             _leva("Caccia a Tappo (il gioco)", "GIOCO_TAPPO_ATTIVO",
                   bool(GIOCO_TAPPO_ATTIVO),
                   acceso="nel Profilo (Livello) c'è «🔩 Caccia a Tappo»: la "
-                         "dispensa a sei scaffali, un annuncio al giorno da "
+                         "dispensa a sette scaffali, un annuncio al giorno da "
                          "trovare, sei gradi, sfide e zaino; si vincono "
                          "bulloni (mai sats né XP)",
                   spento="la voce non c'è e le rotte rispondono 404; "
@@ -181698,7 +181698,7 @@ async def cancella_account(req: Request, response: Response,
 # IL GIOCO. Ogni giorno Tappo scappa dal barattolo e si nasconde in un
 # annuncio VERO della vetrina, diverso per ogni persona. Chi gioca apre
 # «🔩 Caccia a Tappo» (Profilo → Livello) e trova LA DISPENSA DI TAPPO:
-# sei scaffali (`GIOCO_TAPPO_SCAFFALI`), su ognuno i barattoli delle sue
+# sette scaffali (`GIOCO_TAPPO_SCAFFALI`), su ognuno i barattoli delle sue
 # categorie. Sceglie lo SCAFFALE dove cacciare e il GRADO della caccia,
 # legge gli indizi e va a cercarlo: in ogni annuncio c'e' il tasto
 # «Tappo è qui?», e il server risponde si' o no. Le occhiate del giorno
@@ -181837,7 +181837,7 @@ MISSIONI_TAPPO = (
 # il tempo minimo fra la partenza e la fine perche' una missione valga:
 # chi la gioca davvero ci mette di piu', uno script deve aspettare
 GIOCO_TAPPO_MISSIONE_SECONDI = 30
-# LA DISPENSA: sei scaffali, e su ognuno i barattoli delle sue categorie.
+# LA DISPENSA: sette scaffali, e su ognuno i barattoli delle sue categorie.
 # Ogni categoria di CATEGORIE sta su UNO scaffale e uno solo (una prova
 # lo guarda: una categoria nuova senza scaffale e' un barattolo che
 # nessuno puo' accendere). Una categoria che qui non c'e' — un annuncio
