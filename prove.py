@@ -15156,7 +15156,7 @@ def prove_dettaglio_ordine():
     mini = open("miniapp.html", encoding="utf-8").read()
     det = mini[mini.index("function openOrder(id){"):
                mini.index("function trasportoScopri()")]
-    ic = pezzo_js(mini, "function incisoConto(o){")
+    ic = pezzo_js(mini, "function incisoConto(o, netto){")
 
     # ---- 1-5: l'inciso ----
     # (dall'ago 2026 la cifra passa dal giudice del cambio congelato:
@@ -15172,7 +15172,7 @@ def prove_dettaglio_ordine():
           True, "di spedizione" in ic and "di protezione" in ic)
     prova("TACE se la spedizione non si e' pagata (promessa del "
           "negozio compresa: «di cui 0» sarebbe muto)", True,
-          "o.spedSats>0 ?" in ic and "spedGratis" not in ic)
+          "o.spedSats>0 &&" in ic and "spedGratis" not in ic)
     prova("la riga «Spedizione gratuita» resta a dirlo, con la cifra",
           True, "🚚 Spedizione <b>gratuita</b>" in det
           and "cifraOrdine(o, o.spedGratisSats)} di spedizione" in det)
@@ -20796,7 +20796,7 @@ def prove_tracking_facoltativo():
           "che riporta al campo", (1, True, True, True),
           (ms.count("chiediConferma({"),
            "titolo: 'Spedisci senza numero di tracciamento?'" in ms,
-           "poi: () => inviaSpedito(corriere, tracking, bustaDiretta)" in ms,
+           "poi: () => inviaSpedito(corriere, tracking, bustaDiretta, accordo)" in ms,
            "indietro: 'Lo inserisco'" in ms))
     prova("...che consiglia CALDAMENTE e nomina la disputa", True,
           "caldamente" in ms and "disputa" in ms)
@@ -30320,6 +30320,36 @@ console.log(JSON.stringify([
     prova("chi compra ha il suo pannello per ricevere la spedizione", True,
           "${pannelloSpedizioneAMano(o)}" in mini)
 
+    # --- 7) L'INCISO ACCANTO ALL'INCASSO (18 dic 2026, ordine #328) -----
+    # Chi vende leggeva «incassi ≈ 8 € · di cui 6 di spedizione» con la
+    # spedizione gia' tornata a chi compra. Accanto al NETTO l'inciso dice
+    # solo quel che c'e' dentro: niente spedizione resa, mai la protezione.
+    banco_ic = (js + "function cifraOrdine(o, s){ return String(s); }\n"
+                + "function zonaOrdine(o){ return 'in Italia'; }\n"
+                + _fn_js(mini, "function incisoConto(o, netto){") + r"""
+const m = {consegnaScelta:'spedizione', corriere:'Consegna a mano',
+  state:'confirmed', spedSats:14154, protSats:0, spedResaSats:14154,
+  listing:{price:33025}};
+const g = {...m, corriere:'GLS', spedResaSats:0, state:'shipped'};
+const conProt = {...g, protSats:500};
+const t = x => x.includes('di spedizione') ? 'S' : '-';
+const p = x => x.includes('di protezione') ? 'P' : '-';
+console.log(JSON.stringify([
+  t(incisoConto(m, true)), t(incisoConto(m)),
+  t(incisoConto(g, true)), t(incisoConto(g)),
+  p(incisoConto(conProt, true)), p(incisoConto(conProt))]));
+""")
+    out = _node_banco(banco_ic)
+    if out is None:
+        salta("l'inciso accanto all'incasso", "node non c'e'")
+    else:
+        prova("accanto all'incasso di chi vende la spedizione resa non c'e' "
+              "(chi compra la vede ancora; col corriere vero resta a tutti e "
+              "due) e la protezione nemmeno", ["-", "S", "S", "S", "-", "P"],
+              out)
+    prova("la testa dei passi passa il netto all'inciso solo a chi vende",
+          True, "cifraOrdine(o, sats)) + incisoConto(o, !compro);" in mini)
+
 
 def prove_rimborso_meno_spese():
     """IL RIMBORSO MENO LE SPESE DI SPEDIZIONE (13 ott 2026, cantiere
@@ -31781,6 +31811,8 @@ console.log(JSON.stringify({
                             viaPunto:false}), 'DHL'),
     htmlAvvisoCorriere(ord({role:'seller', state:'locked',
                             bustaIl:5}), 'DHL'),
+    htmlAvvisoCorriere(ord({role:'seller', state:'locked',
+                            puntoBarattolo:'p1'}), 'DHL'),
   ],
   aCasa: {
     vista: [vista({role:'buyer', state:'shipped', viaPunto:false}),
@@ -31895,9 +31927,25 @@ console.log(JSON.stringify({
           and ">Il punto non va bene</button>" in avv[0])
     prova("...e tace col corriere giusto, sugli ordini senza rete, "
           "di persona, fuori dalla via punto", ["", "", "", ""], avv[1:5])
+    # L'ACCORDO PER UN ALTRO INDIRIZZO (18 dic 2026, ordine #328): la
+    # spunta sta nell'avviso dove il punto si puo' ancora lasciare, e
+    # tace col codice di ritiro gia' depositato e sulla rete di casa
+    spunta = 'id="shipAccordo"'
+    prova("l'avviso offre la spunta dell'accordo, tranne col codice di "
+          "ritiro o sulla rete di casa", [True, False, False],
+          [spunta in avv[0], spunta in (avv[5] if len(avv) > 5 else ""),
+           spunta in (avv[6] if len(avv) > 6 else "x" + spunta)])
     ms = pezzo_js(mini, "async function markShipped(){", "\n}")
+    prova("la spunta si legge PRIMA di ridisegnare l'avviso, e con lei "
+          "la busta diretta non parte", [True, True],
+          [ms.index("const accordo = !!el('shipAccordo')?.checked;")
+           < ms.index("aggiornaAvvisoCorriere()"),
+           "const bustaDiretta = !accordo && " in ms])
+    inv_a = pezzo_js(mini, "async function inviaSpedito(", "\n}\n")
+    prova("...e la dice al server solo quando c'e'", True,
+          "...(accordo ? {accordo_indirizzo: true} : {})" in inv_a)
     prova("markShipped si ferma PRIMA di ogni altra domanda", True,
-          ms.index("if (aggiornaAvvisoCorriere()) {")
+          ms.index("if (!accordo && aggiornaAvvisoCorriere()) {")
           < ms.index("trackingDaControllare("))
     prova("la seconda uscita apre l'obiezione col motivo gia' scelto",
           True, "apriObiezione();\n  setMotivoObiezione('rete');"
@@ -205475,7 +205523,7 @@ def prove_gesti_ordine():
                     "async function depositaAccesso(btn){")
     GESTI = ("async function inviaFeedback(btn){", "async function saveLnAddress(btn){",
              "async function saveSellerInvoice(btn){", "async function confirmReceived(btn){",
-             "async function inviaSpedito(corriere, tracking, bustaDiretta){",
+             "async function inviaSpedito(corriere, tracking, bustaDiretta, accordo){",
              "async function markConsegnaMano(){", "async function depositaBusta(btn){",
              "async function resoSpedito(){", "async function resoRicevuto(btn){",
              "async function openDispute(){", "async function adminResolve(esito, btn){",
@@ -205518,7 +205566,7 @@ def prove_gesti_ordine():
     a_mano = {f: re.findall(r"\b(?:currentOrder|o)\.(\w+)\s*=[^=]", t) for f, t in veri.items()}
     prova("NESSUN gesto vero scrive piu' a mano sull'ordine: restano solo le due righe della "
           "busta diretta, che la riga viva la scrivono gia' da sole (cantiere busta-diretta)",
-          {"async function inviaSpedito(corriere, tracking, bustaDiretta){": ["bustaDirettaIl"],
+          {"async function inviaSpedito(corriere, tracking, bustaDiretta, accordo){": ["bustaDirettaIl"],
            "async function depositaBusta(btn){": ["bustaDirettaIl"]},
           {f: v for f, v in a_mano.items() if v})
     prova("...e ognuno passa dall'attrezzo, col SUO ordine per nome (l'indirizzo Lightning "

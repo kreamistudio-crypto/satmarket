@@ -74095,6 +74095,11 @@ async def segna_spedito(ordine_id: int, req: Request,
     # Vale solo sulla via punto (fuori non ha oggetto e si ignora);
     # chiave assente = 0, che su 'locked' e' la verita' di sempre.
     busta_diretta = bool(d.get("busta_diretta"))
+    # L'ACCORDO PER UN ALTRO INDIRIZZO (18 dic 2026, dal caso dell'ordine
+    # #328): chi vende dichiara che con chi compra si sono accordati in
+    # chat per spedire altrove, non al punto. Vale solo dove il freno del
+    # 213 fermerebbe il corriere (vedi sotto); altrove si ignora.
+    accordo = bool(d.get("accordo_indirizzo"))
     # 'Ritiro in zona' e' il gemello di 'Consegna a mano' per gli
     # ordini col ritiro scelto dal compratore: niente pacco, niente
     # tracciamento — ma il timer di sblocco d'ufficio parte uguale.
@@ -74204,9 +74209,30 @@ async def segna_spedito(ordine_id: int, req: Request,
         # gia' («Il punto non va bene», motivo «Non è della mia rete»).
         # Dove la rete non si sa (gli ordini di prima) il giudice
         # lascia passare: un ordine gia' aperto non si rompe.
-        rete_o = o["rete_punto"] or ""
-        con.close()
-        raise HTTPException(400, frase_corriere_sbagliato(rete_o, corriere))
+        # LA TERZA USCITA DI CHI VENDE (18 dic 2026, dal caso dell'ordine
+        # #328, decisione di Andrea): il locker non esisteva, le due parti
+        # si erano accordate in chat per un altro indirizzo e un altro
+        # corriere, e chi compra non ha mai toccato «📦 Preferisco
+        # riceverlo a un indirizzo». Chi vende restava davanti a questo
+        # no, chi compra senza il tasto per confermare (il pacco non
+        # risultava spedito), e l'unica porta aperta era «Consegna a
+        # mano» — che alla conferma ha reso la spedizione a chi compra,
+        # pagata invece davvero a un corriere. Adesso chi vende puo' DICHIARARE
+        # l'accordo: il pacco non va piu' al punto, e l'ordine smette di
+        # essere via punto come col si' al «Preferisco riceverlo a un
+        # indirizzo» (le stesse porte chiuse, `_punto_a_casa_chiuso`).
+        # E' una sua parola, e lo si dice a chi compra.
+        if not accordo:
+            rete_o = o["rete_punto"] or ""
+            con.close()
+            raise HTTPException(400, frase_corriere_sbagliato(rete_o, corriere))
+        chiuso = _punto_a_casa_chiuso(o)
+        if chiuso:
+            con.close()
+            raise HTTPException(400, chiuso)
+        altrove = True
+    else:
+        altrove = False
     # LA SPEDIZIONE CHIUDE L'OBIEZIONE (ago 2026): se il venditore
     # segnala che il punto non va bene e poi spedisce lo stesso — si
     # sono chiariti in chat, o ha cambiato idea — l'obiezione non deve
@@ -74260,14 +74286,38 @@ async def segna_spedito(ordine_id: int, req: Request,
                                  "arriverà a te. Togli la spunta, spedisci "
                                  "e poi incolla il codice nell'ordine")
     adesso = int(time.time())
-    diretta_ts = adesso if (busta_diretta and o["via_punto"]) else 0
-    con.execute("UPDATE ordini SET stato='shipped', corriere=?, tracking=?, "
-                "punto_obiezione='', punto_obiezione_nota='', "
-                "punto_proposte='', punto_obiettato_il=0, "
-                "busta_diretta_il=?, "
-                "spedito_il=?, aggiornato=? WHERE id=?",
-                (corriere, tracking, diretta_ts, adesso, adesso,
-                 ordine_id))
+    diretta_ts = adesso if (busta_diretta and o["via_punto"]
+                            and not altrove) else 0
+    if altrove:
+        # L'ACCORDO PER UN ALTRO INDIRIZZO: lo stesso UPDATE, piu' le
+        # colonne del «dal punto a un indirizzo» (`rispondi_cambio_
+        # indirizzo`): via_punto a 0, le cose che vivono solo sulla via
+        # punto a zero, il punto resta scritto per il moderatore e
+        # `punto_a_casa_il` dice quando. La WHERE ripete le porte chiuse:
+        # un codice di ritiro depositato nel frattempo vince.
+        cur = con.execute(
+            "UPDATE ordini SET stato='shipped', corriere=?, tracking=?, "
+            "punto_obiezione='', punto_obiezione_nota='', "
+            "punto_proposte='', punto_obiettato_il=0, "
+            "busta_diretta_il=0, via_punto=0, punto_a_casa_il=?, "
+            "email_corriere='', "
+            "spedito_il=?, aggiornato=? WHERE id=? AND stato='locked' "
+            "AND via_punto=1 AND busta_il=0 AND punto_barattolo=''",
+            (corriere, tracking, adesso, adesso, adesso, ordine_id))
+        if cur.rowcount != 1:
+            con.rollback()
+            con.close()
+            raise HTTPException(409, "L'ordine è cambiato mentre lo "
+                                     "segnavi: riaprilo e riprova")
+    else:
+        con.execute("UPDATE ordini SET stato='shipped', corriere=?, "
+                    "tracking=?, "
+                    "punto_obiezione='', punto_obiezione_nota='', "
+                    "punto_proposte='', punto_obiettato_il=0, "
+                    "busta_diretta_il=?, "
+                    "spedito_il=?, aggiornato=? WHERE id=?",
+                    (corriere, tracking, diretta_ts, adesso, adesso,
+                     ordine_id))
     con.commit()
     con.close()
     # Le notifiche sono HTML: corriere e tracciamento sono testo del
@@ -74305,6 +74355,14 @@ async def segna_spedito(ordine_id: int, req: Request,
                        f"Se hai ritirato l'oggetto, confermalo nella Mini App "
                        f"per sbloccare i sats al venditore.")
         return {"ok": True}
+    if altrove:
+        # chi compra sa da chi viene la parola: dal venditore, non da noi
+        await notifica_ordine(o["compratore_id"], ordine_id,
+            f"📦 <b>Il tuo oggetto è in viaggio</b>{viaggio}! Il "
+            f"venditore dice che vi siete accordati per spedirlo a un "
+            f"altro indirizzo, non al punto di ritiro. Quando arriva, "
+            f"conferma nella Mini App per sbloccare i sats al venditore.")
+        return {"ok": True, "via_punto": False}
     _a_mano = globals().get("spedizione_a_mano")
     if corriere == "Consegna a mano" and not o["via_punto"] and _a_mano:
         # LA CONSEGNA A MANO NON E' UN VIAGGIO (12 dic 2026, dal caso di
