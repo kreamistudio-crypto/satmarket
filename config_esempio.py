@@ -1158,6 +1158,14 @@ BNB_IMPORTA_BEB_ATTIVO = True
 # neonati e vede il conto a righe. False = i campi spariscono e il
 # prezzo a notte torna uguale per tutti (i prezzi salvati restano).
 BNB_PREZZI_PERSONA_ATTIVO = True
+# Colazione, cena, tassa di soggiorno e vincoli del B&B (18 dic 2026 sera,
+# cantiere bnb-pasti-vincoli): chi affitta dice se la colazione è inclusa
+# o a parte, se si prenota la cena, la tassa di soggiorno (si mostra nel
+# conto e si paga sul posto), con quanto anticipo e fin dove si prenota
+# (fino a 24 mesi). False = i campi spariscono, i pasti non si scelgono,
+# niente tassa nel conto e valgono i vincoli di sempre (i dati salvati
+# restano).
+BNB_PASTI_ATTIVO = True
 # Gli annunci da un altro store (17 dic 2026, cantiere import-store): il
 # CSV degli annunci di Etsy entra dall'«Importa in blocco», e il link di
 # un annuncio Vinted/Subito compila titolo, zona e categoria in Vendi

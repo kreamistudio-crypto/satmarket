@@ -2146,3 +2146,9 @@ frase: Le cene di ₿anchetto e le lezioni di ₿enessere ora si prenotano davve
 dove: la scheda di una cena o di una lezione → «📅 Le prossime date» → «Prenota»; Ordini → «📅 La tua prenotazione».
 leva: TURNI_PRENOTA_ATTIVO
 pubblico: sì
+
+## 2026-12-18 · bnb-pasti-vincoli
+frase: Chi affitta una camera ora dice se la colazione è inclusa o a parte, se si può prenotare la cena (prezzo, menu, cucina) e la tassa di soggiorno. Chi prenota spunta colazione e cena e le paga con la camera; la tassa la vede sempre nel conto e la paga sul posto. Si sceglie anche con quanto anticipo si accettano prenotazioni e fin dove, fino a 24 mesi.
+dove: Vendi → «🏡 Affittare» → «🍳 Pasti», «🏛 Tassa di soggiorno», «⏰ Con quanto anticipo…», «📆 Fin dove…»; il calendario della casa.
+leva: BNB_PASTI_ATTIVO
+pubblico: sì

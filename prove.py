@@ -64941,6 +64941,8 @@ LEVE_NEL_LIBRO = {
     "BNB_ICAL_ATTIVO": "Il calendario del sito di chi affitta",
     "BNB_IMPORTA_BEB_ATTIVO": "Le camere dal mini sito beb.it",
     "BNB_PREZZI_PERSONA_ATTIVO": "I prezzi per persona del B&B",
+    # pasti, tassa e vincoli del B&B (18 dic 2026 sera, cantiere bnb-pasti-vincoli)
+    "BNB_PASTI_ATTIVO": "Colazione, cena, tassa di soggiorno e vincoli del B&B",
     # i punti InPost veri alla cassa (18 dic 2026, cantiere inpost-punti-veri)
     "INPOST_PUNTI_ATTIVO": "I punti InPost controllati",
     # gli annunci da un altro store (17 dic 2026, cantiere import-store)

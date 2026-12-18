@@ -42799,6 +42799,12 @@ LA CASSA NON CAMBIA FORMA: l'ordine resta `quantita = notti × camere` e `artico
 
 CHI AFFITTA VEDE CHI VIENE (revisione 18 dic): `_bnb_chi_testo` nel server e `bnbChiN` nella pagina, «2 adulti, 1 neonato» con bambini o neonati, sennò «N persone». LA RICERCA PER DATE: `szTotaleCasa` (ospiti cercati come adulti); a leva spenta `arricchisci_righe_vetrina` svuota `bnb_prezzi`.
 
+## PASTI, TASSA DI SOGGIORNO E VINCOLI DEL B&B (18 dic 2026 sera, cantiere bnb-pasti-vincoli)
+
+Il perché: CANTIERI, «Colazione, cena, tassa di soggiorno e vincoli del B&B». `annunci.bnb_extra` (JSON, '' = niente): `colazione` inclusa|a_parte, `colazione_prezzo` (solo a parte), `colazione_tipo`, `cena`, `cena_prezzo`, `cena_menu` carta|fisso, `cena_cucina`, `cena_include`, `tassa`, `tassa_notti`, `tassa_esenti`, `preavviso_ore` (fra BNB_PREAVVISI, 0 non si salva), `mesi` (1..24, 12 non si salva). Il giudice: `bnb_extra_da_payload` (lima, mai un 400); `bnb_extra_di(a)` = {} a leva spenta (`BNB_PASTI_ATTIVO`); la vetrina svuota la colonna a leva spenta.
+IL CONTO: `bnb_conto_soggiorno(…, extra, colazione, cena, ragazzi)` (gemella `bnbContoSoggiorno`): righe `colazione`/`cena` (paganti = tutti tranne i neonati, a notte) dentro il `totale`; riga `tassa` con `sul_posto: True` e il campo `sul_posto` FUORI dal totale; `letto_ragazzo` a 0%. `bnb_extra_costi` dice se gli extra cambiano il conto (allora chi prenota dice chi viene, come coi prezzi per persona). La fotografia: `bnb_prenotazioni.ragazzi/colazione/cena/extra` (extra senza i vincoli, solo se ha costi); `bnb_conto_di` la usa, la cassa (`bnb_a_soggiorno`) non cambia forma. La tassa non entra mai nell'ordine.
+I VINCOLI: `bnb_ultimo_giorno(oggi, extra)` (365 giorni di serie, sennò mesi di calendario), `bnb_primo_arrivo(adesso, extra)` (mezzanotte di fine giorno meno le ore, ora italiana), giudicati in `bnb_controlla_date(…, extra)` e in `bnb_libere` (casa per casa; il giudice generico con 24 mesi). Il calendario dice `primo`, `ultimo`, `extra`, `ragazzi` ([da, a] o []). Le finestre di chiusi e iCal: BNB_GIORNI_AVANTI_MAX. Pagina: `extraVendi`/`impostaExtraVendi`/`vestiExtraVendi`, `casaExtraScheda`, `bnbPerEta`, `bnbTassaRiga`, `bnbPreavvisoFrase`, `bnbMesiAvanti`, `szMesiAvanti`. Prove: `collaudo_pasti_bnb`.
+
 ## GLI ANNUNCI DA UN ALTRO STORE (17 dic 2026, cantiere import-store)
 
 Il perché e le strade scartate: CANTIERI, «Gli annunci da un altro store». Leva `IMPORTA_STORE` (accesa di serie; arriva al client in `_connettori_leve()["store"]`).

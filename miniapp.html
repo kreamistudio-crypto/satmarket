@@ -20150,14 +20150,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e7e2017bcd';
+const LINGUA_VER = 'dae5289d9d';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '8eadb05ae6';
+const LINGUA_VER_ES = '6acdd16de6';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22758,6 +22758,57 @@ document.getElementById('cartello')?.remove();</script>
             <div class="bnb-ann">Bambini fino a <input id="sellBnbBimAnni" type="number" inputmode="numeric" min="1" max="17" placeholder="10"> anni: sconto <input id="sellBnbBimPct" type="number" inputmode="numeric" min="0" max="100" placeholder="0">%</div>
             <label style="margin-top:12px">Sconto lunghi soggiorni</label>
             <div class="bnb-ann"><input id="sellBnbLungoPct" type="number" inputmode="numeric" min="1" max="90" placeholder="10">% da <input id="sellBnbLungoNotti" type="number" inputmode="numeric" min="2" max="90" placeholder="7"> notti in su</div>
+          </div>
+          <!-- PASTI, TASSA DI SOGGIORNO E VINCOLI (18 dic 2026 sera, cantiere
+               bnb-pasti-vincoli; una richiesta via Andrea, piano e testi
+               approvati): tutto facoltativo, vuoto = come prima. I pasti si
+               scelgono alla richiesta e si pagano con la camera; la tassa si
+               mostra sempre e si paga sul posto. La veste: vestiExtraVendi -->
+          <div id="sellBnbExtra" style="display:none">
+            <label style="margin-top:12px">🍳 Pasti</label>
+            <label style="margin-top:8px">☕ Colazione</label>
+            <select id="sellBnbCol" onchange="vestiExtraVendi()">
+              <option value="">Non prevista</option>
+              <option value="inclusa">Inclusa nel prezzo</option>
+              <option value="a_parte">A parte, su richiesta</option>
+            </select>
+            <div id="sellBnbColPrezzoBox" style="display:none">
+              <label style="margin-top:8px">Prezzo a persona, a notte</label>
+              <div class="sats-input"><input id="sellBnbColPrezzo" type="number" inputmode="numeric" min="0"><span class="suffix" id="sellBnbColPrezzoSuf" style="pointer-events:none">sats</span></div>
+            </div>
+            <div id="sellBnbColTipoBox" style="display:none">
+              <label style="margin-top:8px">Tipo di colazione (facoltativo)</label>
+              <input id="sellBnbColTipo" maxlength="80" placeholder="Es. 100% vegetale, dolce; salata su richiesta">
+            </div>
+            <label class="cons-riga" style="margin-top:10px"><input type="checkbox" id="sellBnbCena" onchange="vestiExtraVendi()"> <span>🍽 Si può prenotare la cena</span></label>
+            <div id="sellBnbCenaBox" style="display:none">
+              <label style="margin-top:8px">Prezzo a persona</label>
+              <div class="sats-input"><input id="sellBnbCenaPrezzo" type="number" inputmode="numeric" min="0"><span class="suffix" id="sellBnbCenaPrezzoSuf" style="pointer-events:none">sats</span></div>
+              <label style="margin-top:8px">Menu</label>
+              <select id="sellBnbCenaMenu">
+                <option value="carta">Alla carta</option>
+                <option value="fisso">Menu fisso</option>
+              </select>
+              <label style="margin-top:8px">Tipo di cucina (facoltativo)</label>
+              <input id="sellBnbCenaCucina" maxlength="60" placeholder="Es. 100% vegetale">
+              <label style="margin-top:8px">Cosa include (facoltativo)</label>
+              <input id="sellBnbCenaInclude" maxlength="160" placeholder="Es. 3 portate con dolce, acqua, pane e coperto; bevande extra escluse">
+            </div>
+            <label style="margin-top:12px">🏛 Tassa di soggiorno</label>
+            <div class="bnb-ann"><input id="sellBnbTassa" type="number" inputmode="decimal" min="0" step="0.01"> <span id="sellBnbTassaSuf">sats</span> a persona a notte, per al massimo <input id="sellBnbTassaNotti" type="number" inputmode="numeric" min="1" max="90"> notti, esenti sotto i <input id="sellBnbTassaEsenti" type="number" inputmode="numeric" min="1" max="18"> anni</div>
+            <label style="margin-top:12px">⏰ Con quanto anticipo accetti prenotazioni?</label>
+            <select id="sellBnbPreavviso">
+              <option value="0">Fino alle 23:59 del giorno di arrivo</option>
+              <option value="3">Fino alle 21:00 del giorno di arrivo (3 ore prima)</option>
+              <option value="12">Fino alle 12:00 del giorno di arrivo (12 ore prima)</option>
+              <option value="24">Fino alle 23:59 di 1 giorno prima dell'arrivo</option>
+              <option value="48">Fino alle 23:59 di 2 giorni prima dell'arrivo</option>
+              <option value="72">Fino alle 23:59 di 3 giorni prima dell'arrivo</option>
+              <option value="120">Fino alle 23:59 di 5 giorni prima dell'arrivo</option>
+              <option value="168">Fino alle 23:59 di 7 giorni prima dell'arrivo</option>
+            </select>
+            <label style="margin-top:12px">📆 Fin dove si può prenotare?</label>
+            <div class="bnb-ann">Entro <input id="sellBnbMesi" type="number" inputmode="numeric" min="1" max="24" placeholder="12"> mesi da oggi</div>
           </div>
           <label class="cons-riga" style="margin-top:8px"><input type="checkbox" id="sellBnbSubito"> <span><span class="cons-ico" aria-hidden="true">⚡</span>Prenoti subito<span class="cons-sub">chi sceglie date libere paga subito, senza aspettare il tuo sì</span></span></label>
           <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il prezzo qui sopra è <b id="sellBnbAPrezzo">a notte</b>. Chi vuole venire ti chiede le date e hai 24 ore per accettare; poi paga nel deposito di garanzia e i sats arrivano a te quando conferma, dopo la partenza.</div>
@@ -28031,6 +28082,9 @@ function mapListing(a){
     /* (18 dic 2026) i prezzi per persona (il server li pulisce) */
     bnbPrezzi:(() => { try { const d = a.bnb_prezzi ? JSON.parse(a.bnb_prezzi) : {};
       return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } })(),
+    /* (18 dic 2026 sera) pasti, tassa e vincoli (il server li pulisce) */
+    bnbExtra:(() => { try { const d = a.bnb_extra ? JSON.parse(a.bnb_extra) : {};
+      return d && typeof d === 'object' ? d : {}; } catch (e) { return {}; } })(),
     /* (14 dic 2026) com'e' fatta la casa: metri, camere, letti, bagni,
        servizi e vista (il server la pulisce, qui si legge e basta) */
     bnbDettagli:(() => { try { const d = a.bnb_dettagli ? JSON.parse(a.bnb_dettagli) : {};
@@ -30519,7 +30573,13 @@ let szQ = null;   /* {a, p, flex, mese, n, errore} */
 const SZ_GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
 const szGiornoBreve = s => { const d = new Date(s + 'T12:00'); return `${SZ_GG[d.getDay()]} ${d.getDate()} ${SZ_MESI[d.getMonth()]}`; };
 function szOggi(){ return szData(new Date()); }
-function szUltimo(){ const d = new Date(); d.setDate(d.getDate() + 365); return szData(d); }
+function szUltimo(){ const d = new Date(); d.setDate(d.getDate() + (szMesiAvanti() > 12 ? 731 : 365)); return szData(d); }
+/* (18 dic 2026 sera, vincoli del B&B) la ricerca per date arriva fin
+   dove si puo' prenotare (24 mesi): ogni casa la giudica il server */
+function szMesiAvanti(){
+  try { if (bnbLeve && bnbLeve.pasti && bnbLeve.mesi_max) return bnbLeve.mesi_max | 0; } catch (e) {}
+  return 12;
+}
 function sezBnbQuando(){
   haptic();
   const st = sezSt('bnb');
@@ -30527,7 +30587,7 @@ function sezBnbQuando(){
          mese: 0, n: null, errore: ''};
   if (szQ.a) {
     const o = new Date(), a = new Date(szQ.a + 'T12:00');
-    szQ.mese = Math.max(0, Math.min(11, (a.getFullYear() - o.getFullYear()) * 12 + a.getMonth() - o.getMonth()));
+    szQ.mese = Math.max(0, Math.min(szMesiAvanti() - 1, (a.getFullYear() - o.getFullYear()) * 12 + a.getMonth() - o.getMonth()));
   }
   renderQuandoBnb();
   el('sheetBg').classList.add('open');
@@ -30574,7 +30634,7 @@ function renderQuandoBnb(){
     <div class="szq-testa">
       <button type="button" class="szq-freccia" onclick="szQMeseVai(-1)" ${q.mese <= 0 ? 'disabled' : ''} aria-label="Mesi prima">‹</button>
       <div class="szq-gs">${(typeof giorniCorti === 'function' ? giorniCorti(BNB_GIORNI_SETT) : BNB_GIORNI_SETT).map((x, i) => `<span${i >= 5 ? ' class="fs"' : ''}>${x}</span>`).join('')}</div>
-      <button type="button" class="szq-freccia" onclick="szQMeseVai(1)" ${q.mese >= 11 ? 'disabled' : ''} aria-label="Mesi dopo">›</button>
+      <button type="button" class="szq-freccia" onclick="szQMeseVai(1)" ${q.mese >= szMesiAvanti() - 1 ? 'disabled' : ''} aria-label="Mesi dopo">›</button>
     </div>
     ${szQMese(q.mese)}${szQMese(q.mese + 1)}
     <div class="szq-flex" role="group">${[[0, 'Date esatte'], [1, '± 1 giorno'], [3, '± 3 giorni']].map(([v, t]) =>
@@ -30588,7 +30648,7 @@ function renderQuandoBnb(){
 function szQMeseVai(passo){
   if (!szQ) return;
   haptic();
-  szQ.mese = Math.max(0, Math.min(11, szQ.mese + passo));
+  szQ.mese = Math.max(0, Math.min(szMesiAvanti() - 1, szQ.mese + passo));
   renderQuandoBnb();
 }
 function szQTocco(s){
@@ -55372,10 +55432,18 @@ function bnbCamereN(n){ return `${fmt(n)} ${n === 1 ? 'camera' : 'camere'}`; }
    affitta: con bambini o neonati «2 adulti, 1 neonato», sennò «3 persone».
    Chi affitta deve vederlo: il letto aggiunto costa meno per i piccoli */
 function bnbChiN(p){
-  const a = p.adulti | 0, b = p.bambini | 0, n = p.neonati | 0;
+  const a = p.adulti | 0, b = p.bambini | 0, n = p.neonati | 0, r = p.ragazzi | 0;
+  const A = fmt(a), B = fmt(b), N = fmt(n), R = fmt(r);
+  const oa = a === 1 ? 'o' : 'i', ob = b === 1 ? 'o' : 'i', on = n === 1 ? 'o' : 'i', or = r === 1 ? 'o' : 'i';
+  /* (18 dic 2026 sera) i ragazzi (esenti dalla tassa) si dicono a parte;
+     frasi intere, cosi' il dizionario le traduce. Gemella di _bnb_chi_testo */
+  if (r) {
+    if (b && n) return `${A} adult${oa}, ${R} ragazz${or}, ${B} bambin${ob}, ${N} neonat${on}`;
+    if (b) return `${A} adult${oa}, ${R} ragazz${or}, ${B} bambin${ob}`;
+    if (n) return `${A} adult${oa}, ${R} ragazz${or}, ${N} neonat${on}`;
+    return `${A} adult${oa}, ${R} ragazz${or}`;
+  }
   if (!a || !(b || n)) return bnbPersoneN(p.ospiti);
-  const A = fmt(a), B = fmt(b), N = fmt(n);
-  const oa = a === 1 ? 'o' : 'i', ob = b === 1 ? 'o' : 'i', on = n === 1 ? 'o' : 'i';
   if (b && n) return `${A} adult${oa}, ${B} bambin${ob}, ${N} neonat${on}`;
   if (b) return `${A} adult${oa}, ${B} bambin${ob}`;
   return `${A} adult${oa}, ${N} neonat${on}`;
@@ -55402,11 +55470,19 @@ function bnbUnita(cifra, inSats){
 function bnbHaPrezzi(pr){
   return !!(pr && (pr.compresi || pr.singola || pr.letto || pr.lungo_notti));
 }
-function bnbContoSoggiorno(pr, base, notti, camere, adulti, bambini, neonati, inSats){
+/* (18 dic 2026 sera) la casa ha qualcosa che cambia il conto (pasti a
+   pagamento o la tassa)? Gemella di bnb_extra_costi */
+function bnbExtraCosti(ex){
+  return !!(ex && ((ex.colazione === 'a_parte' && ex.colazione_prezzo)
+                   || (ex.cena && ex.cena_prezzo) || ex.tassa));
+}
+function bnbContoSoggiorno(pr, base, notti, camere, adulti, bambini, neonati, inSats, extra, colazione, cena, ragazzi){
   notti = Math.max(1, notti | 0); camere = Math.max(1, camere | 0);
   adulti = Math.max(0, adulti | 0); bambini = Math.max(0, bambini | 0); neonati = Math.max(0, neonati | 0);
-  if (adulti + bambini + neonati === 0) adulti = 1;
-  const persone = adulti + bambini + neonati, righe = [];
+  ragazzi = Math.max(0, ragazzi | 0); pr = pr || {};
+  const ex = extra || {};
+  if (adulti + ragazzi + bambini + neonati === 0) adulti = 1;
+  const persone = adulti + ragazzi + bambini + neonati, righe = [];
   let baseN = Math.max(0, base | 0);
   const singola = bnbUnita(pr.singola, inSats);
   if (singola && camere === 1 && persone === 1 && singola < baseN) {
@@ -55415,10 +55491,12 @@ function bnbContoSoggiorno(pr, base, notti, camere, adulti, bambini, neonati, in
   } else righe.push({voce: 'base', volte: notti * camere, cifra: baseN});
   const compresi = (pr.compresi | 0);
   const posti = compresi > 0 ? compresi * camere : persone;
-  const fila = [...Array(adulti).fill('adulto'), ...Array(bambini).fill('bambino'),
+  /* (18 dic 2026 sera) i ragazzi pagano il letto come gli adulti */
+  const fila = [...Array(adulti).fill('adulto'), ...Array(ragazzi).fill('ragazzo'),
+                ...Array(bambini).fill('bambino'),
                 ...Array(neonati).fill('neonato')].slice(posti);
   const letto = bnbUnita(pr.letto, inSats);
-  for (const [chi, pct] of [['adulto', 0], ['bambino', pr.bambino_sconto | 0],
+  for (const [chi, pct] of [['adulto', 0], ['ragazzo', 0], ['bambino', pr.bambino_sconto | 0],
                             ['neonato', pr.neonato_sconto === undefined ? 100 : (pr.neonato_sconto | 0)]]) {
     const k = fila.filter(x => x === chi).length;
     if (k && letto) righe.push({voce: 'letto_' + chi, persone: k, volte: k * notti,
@@ -55428,7 +55506,34 @@ function bnbContoSoggiorno(pr, base, notti, camere, adulti, bambini, neonati, in
   const ln = pr.lungo_notti | 0, lp = pr.lungo_sconto | 0;
   const sconto = (ln && lp && notti >= ln) ? Math.floor(soggiorno * lp / 100) : 0;
   if (sconto) righe.push({voce: 'lungo', notti: ln, sconto: lp, volte: 1, cifra: -sconto});
-  return {righe, totale: soggiorno - sconto, scala: inSats ? 1 : 100};
+  /* (18 dic 2026 sera) i pasti scelti: li paga chi non e' neonato, a
+     notte; lo sconto lunghi soggiorni resta sulla camera */
+  const paganti = persone - neonati;
+  let pasti = 0;
+  for (const [voce, scelto, prezzo] of [['colazione', colazione && ex.colazione === 'a_parte', ex.colazione_prezzo],
+                                        ['cena', cena && ex.cena, ex.cena_prezzo]]) {
+    const cifra = bnbUnita(prezzo, inSats);
+    if (scelto && cifra && paganti) {
+      righe.push({voce, persone: paganti, volte: paganti * notti, cifra});
+      pasti += paganti * notti * cifra;
+    }
+  }
+  /* LA TASSA DI SOGGIORNO: sempre nel conto, FUORI dal totale (si paga
+     sul posto). La pagano gli adulti e chi ha l'eta' dell'esenzione o piu' */
+  let sulPosto = 0;
+  const tassa = bnbUnita(ex.tassa, inSats);
+  if (tassa) {
+    const te = ex.tassa_esenti | 0;
+    const na = pr.neonato_anni === undefined ? 3 : (pr.neonato_anni | 0);
+    const ba = Math.max(pr.bambino_anni === undefined ? 10 : (pr.bambino_anni | 0), na + 1);
+    const k = adulti + (!te ? ragazzi : 0) + (!te || ba >= te ? bambini : 0) + (!te || na >= te ? neonati : 0);
+    const tn = ex.tassa_notti | 0, nt = tn ? Math.min(notti, tn) : notti;
+    if (k) {
+      sulPosto = k * nt * tassa;
+      righe.push({voce: 'tassa', persone: k, notti: nt, volte: k * nt, cifra: tassa, sul_posto: true});
+    }
+  }
+  return {righe, totale: soggiorno - sconto + pasti, sul_posto: sulPosto, scala: inSats ? 1 : 100};
 }
 /* una cifra in unita' intere, nella valuta dell'annuncio */
 function bnbCifraUnita(valuta, u){
@@ -55438,25 +55543,67 @@ function bnbCifraUnita(valuta, u){
 }
 /* le righe del conto (testi approvati: «2 notti × 70 € + bambino 2 × 15 €») */
 function righeContoBnb(conto, valuta, notti, camere){
-  return conto.righe.map(x => {
+  return conto.righe.filter(x => x.voce !== 'tassa').map(x => {
     if (x.voce === 'base') return `<div>${bnbNotteN(notti)}${camere > 1 ? ` × ${bnbCamereN(camere)}` : ''} × ${bnbCifraUnita(valuta, x.cifra)}</div>`;
     if (x.voce === 'singola') return `<div>${bnbNotteN(notti)} × ${bnbCifraUnita(valuta, x.cifra)} · persona sola</div>`;
     if (x.voce === 'lungo') return `<div>Sconto lunghi soggiorni −${fmt(x.sconto)}%: −${bnbCifraUnita(valuta, -x.cifra)}</div>`;
     /* tre frasi intere, radice + desinenza: il dizionario le traduce
        («{} bambin{}», vedi LE DESINENZE nel traduttore) */
     const n = x.persone, o = n === 1 ? 'o' : 'i', per = `${fmt(x.volte)} × ${bnbCifraUnita(valuta, x.cifra)}`;
+    /* (18 dic 2026 sera) i pasti, a persona a notte */
+    const ne = notti === 1 ? 'e' : 'i', pe = n === 1 ? 'a' : 'e', cif = bnbCifraUnita(valuta, x.cifra);
+    if (x.voce === 'colazione') return `<div>☕ Colazione: ${fmt(n)} person${pe} × ${fmt(notti)} nott${ne} × ${cif}</div>`;
+    if (x.voce === 'cena') return `<div>🍽 Cena: ${fmt(n)} person${pe} × ${fmt(notti)} nott${ne} × ${cif}</div>`;
+    if (x.voce === 'letto_ragazzo') return `<div>🛏 Letto aggiunto, ${fmt(n)} ragazz${o}: ${per}</div>`;
     if (x.voce === 'letto_bambino') return `<div>🛏 Letto aggiunto, ${fmt(n)} bambin${o}: ${per}</div>`;
     if (x.voce === 'letto_neonato') return `<div>🛏 Letto aggiunto, ${fmt(n)} neonat${o}: ${per}</div>`;
     return `<div>🛏 Letto aggiunto, ${fmt(n)} adult${o}: ${per}</div>`;
   }).join('');
 }
-/* il conto del foglio aperto, o null se la casa non ha prezzi per persona */
+/* (18 dic 2026 sera) LA TASSA DI SOGGIORNO, fuori dal totale: si paga
+   sul posto a chi affitta (testo approvato) */
+function bnbTassaRiga(conto, valuta){
+  const x = conto && (conto.righe || []).find(r => r.voce === 'tassa');
+  if (!x) return '';
+  const pe = x.persone === 1 ? 'a' : 'e', ne = x.notti === 1 ? 'e' : 'i';
+  return `<div>🏛 Tassa di soggiorno, da pagare sul posto: ${fmt(x.persone)} person${pe} × ${fmt(x.notti)} nott${ne} × ${bnbCifraUnita(valuta, x.cifra)} = ${bnbCifraUnita(valuta, x.volte * x.cifra)}</div>`;
+}
+/* i pasti scelti, sotto chi viene (come _bnb_soggiorno_testo) */
+function bnbPastiRiga(p){
+  return p.colazione && p.cena ? '☕ 🍽 Con colazione e cena' : p.colazione ? '☕ Con colazione' : p.cena ? '🍽 Con cena' : '';
+}
+/* il conto del foglio aperto, o null se la casa non ha prezzi per
+   persona ne' pasti o tassa */
 function bnbContoCal(c, notti, camere){
   const d = c.dati || {}, l = c.l || {};
-  if (!bnbHaPrezzi(d.prezzi)) return null;
+  if (!bnbHaPrezzi(d.prezzi) && !bnbExtraCosti(d.extra)) return null;
   const inSats = (l.valuta || 'sats') === 'sats';
   const base = inSats ? (l.price | 0) : bnbUnita(l.valuta === 'chf' ? l.priceChf : l.priceEur, false);
-  return bnbContoSoggiorno(d.prezzi, base, notti, camere, c.adulti, c.bambini, c.neonati, inSats);
+  return bnbContoSoggiorno(d.prezzi || {}, base, notti, camere, c.adulti, c.bambini, c.neonati, inSats,
+                           d.extra || {}, !!c.colazione, !!c.cena, c.ragazzi | 0);
+}
+/* (18 dic 2026 sera) chi viene si dice per eta' anche coi soli pasti o
+   la tassa */
+function bnbPerEta(d){ return !!d && (bnbHaPrezzi(d.prezzi) || bnbExtraCosti(d.extra)); }
+/* i mesi che il calendario mostra avanti: fino all'ultimo arrivo della
+   casa (di serie 12, fino a 24 coi vincoli) */
+function bnbMesiAvanti(d){
+  const o = new Date(bnbG(d.oggi) * 864e5), u = new Date(bnbG(d.ultimo || d.oggi) * 864e5);
+  return Math.max(0, (u.getUTCFullYear() - o.getUTCFullYear()) * 12 + u.getUTCMonth() - o.getUTCMonth());
+}
+/* la regola del preavviso in una frase intera (testi approvati) */
+function bnbPreavvisoFrase(ore){
+  ore = ore | 0;
+  if (ore <= 0) return '';
+  if (ore < 24) return `Questa casa si prenota fino alle ${String(24 - ore).padStart(2, '0')}:00 del giorno di arrivo.`;
+  const g = Math.floor(ore / 24);
+  return `Questa casa si prenota fino alle 23:59 di ${fmt(g)} giorn${g === 1 ? 'o' : 'i'} prima dell'arrivo.`;
+}
+function bnbPasto(chi, si){
+  haptic();
+  if (!bnbCal) return;
+  bnbCal[chi] = !!si;
+  renderCalendarioBnb();
 }
 /* PURA: le notti fra arrivo (compreso) e partenza (esclusa) */
 function bnbNotti(arrivo, partenza){
@@ -55496,7 +55643,8 @@ async function apriCalendarioBnb(id){
     return;
   }
   bnbCal = {id, l, host, dati: null, mese: 0, arrivo: '', partenza: '',
-            ospiti: 1, adulti: 1, bambini: 0, neonati: 0, nota: '', chiusi: new Set(), errore: ''};
+            ospiti: 1, adulti: 1, bambini: 0, neonati: 0, ragazzi: 0, colazione: false, cena: false,
+            nota: '', chiusi: new Set(), errore: ''};
   el('bnbTitolo').textContent = host ? '📅 Il calendario della casa' : '📅 Scegli le date';
   el('bnbCorpo').innerHTML = '<div class="hint">Carico il calendario…</div>';
   el('sheetBg').classList.add('open');
@@ -55510,7 +55658,7 @@ async function apriCalendarioBnb(id){
     bnbCal.mese = 0;
     bnbDateDallaRicerca(bnbCal);
     /* (18 dic 2026) chi viene: di serie tutti adulti */
-    bnbCal.adulti = bnbCal.ospiti; bnbCal.bambini = 0; bnbCal.neonati = 0;
+    bnbCal.adulti = bnbCal.ospiti; bnbCal.bambini = 0; bnbCal.neonati = 0; bnbCal.ragazzi = 0;
   } catch (e) {
     if (bnbCal && bnbCal.id === id) bnbCal.errore = e.message;
   }
@@ -55534,13 +55682,14 @@ function bnbDateDallaRicerca(c){
   if (bnbNotti(q.a, q.p).some(x => bnbStatoGiorno(c, x) !== 'libera')) { c.ospiti = prima; return; }
   c.arrivo = q.a; c.partenza = q.p;
   const o = new Date(bnbG(d.oggi) * 864e5), a = new Date(bnbG(q.a) * 864e5);
-  c.mese = Math.max(0, Math.min(12, (a.getUTCFullYear() - o.getUTCFullYear()) * 12 + a.getUTCMonth() - o.getUTCMonth()));
+  c.mese = Math.max(0, Math.min(bnbMesiAvanti(d), (a.getUTCFullYear() - o.getUTCFullYear()) * 12 + a.getUTCMonth() - o.getUTCMonth()));
 }
-/* Il mese mostrato: `mese` e' lo scarto da quello di oggi (0..12) */
+/* Il mese mostrato: `mese` e' lo scarto da quello di oggi (0..12, fino
+   a 24 coi vincoli della casa: bnbMesiAvanti) */
 function bnbMeseVai(passo){
   haptic();
   if (!bnbCal || !bnbCal.dati) return;
-  bnbCal.mese = Math.max(0, Math.min(12, bnbCal.mese + passo));
+  bnbCal.mese = Math.max(0, Math.min(bnbMesiAvanti(bnbCal.dati), bnbCal.mese + passo));
   renderCalendarioBnb();
 }
 /* Lo stato di un giorno nel calendario, PURO: la notte che comincia
@@ -55554,6 +55703,9 @@ function bnbCamereServono(c){
 function bnbStatoGiorno(c, s){
   const d = c.dati, g = bnbG(s);
   if (g < bnbG(d.oggi) || g > bnbG(d.ultimo)) return 'fuori';
+  /* (18 dic 2026 sera) il preavviso della casa: chi viene non chiede
+     un arrivo prima di `primo` (chi affitta le chiude lo stesso) */
+  if (!c.host && d.primo && g < bnbG(d.primo)) return 'fuori';
   if ((d.occupate || []).includes(s)) return 'presa';
   /* con piu' camere una notte a meta' e' presa per chi ne chiede piu'
      di quante ne restano; chi affitta la vede libera (la chiude lui) */
@@ -55595,9 +55747,9 @@ function bnbOspitiPasso(p, chi){
   if (chi) {
     /* (18 dic 2026) adulti, bambini e neonati: almeno un adulto, e
        tutti insieme non oltre gli ospiti della casa */
-    const altri = (c.adulti + c.bambini + c.neonati) - c[chi];
+    const altri = (c.adulti + (c.ragazzi | 0) + c.bambini + c.neonati) - c[chi];
     c[chi] = Math.max(chi === 'adulti' ? 1 : 0, Math.min((c.dati.ospiti_max || 1) - altri, c[chi] + p));
-    c.ospiti = c.adulti + c.bambini + c.neonati;
+    c.ospiti = c.adulti + (c.ragazzi | 0) + c.bambini + c.neonati;
   } else c.ospiti = Math.max(1, Math.min(c.dati.ospiti_max || 1, c.ospiti + p));
   /* (15 dic 2026) piu' ospiti, piu' camere: se le date scelte non hanno
      piu' posto si riparte dall'arrivo (o da capo) */
@@ -55643,7 +55795,7 @@ function renderCalendarioBnb(){
     <div class="bnb-mese">
       <button type="button" class="bnb-freccia" onclick="bnbMeseVai(-1)" ${c.mese <= 0 ? 'disabled' : ''} aria-label="Mese prima">‹</button>
       <b>${BNB_MESI[primo.getUTCMonth()]} ${primo.getUTCFullYear()}</b>
-      <button type="button" class="bnb-freccia" onclick="bnbMeseVai(1)" ${c.mese >= 12 ? 'disabled' : ''} aria-label="Mese dopo">›</button>
+      <button type="button" class="bnb-freccia" onclick="bnbMeseVai(1)" ${c.mese >= bnbMesiAvanti(d) ? 'disabled' : ''} aria-label="Mese dopo">›</button>
     </div>
     <div class="bnb-griglia">${(typeof giorniCorti === 'function' ? giorniCorti(BNB_GIORNI_SETT) : BNB_GIORNI_SETT).map(x => `<span class="bnb-gs">${x}</span>`).join('')}${celle}</div>`;
   if (c.host) {
@@ -55674,26 +55826,43 @@ function renderCalendarioBnb(){
         <div><b>${esc(bnbQuando(c.arrivo))}</b> → <b>${esc(bnbQuando(c.partenza))}</b></div>
         <div class="sub">${bnbNotteN(n)}${(d.camere || 1) > 1 ? ` · ${bnbCamereN(cam)}` : ''} · arrivo dalle ${esc(d.ora_arrivo)}, partenza entro le ${esc(d.ora_partenza)}</div>
         ${poche ? `<div class="sub" style="color:var(--danger, #c0392b)">Questa casa si prenota per almeno ${bnbNotteN(d.notti_min)}.</div>`
-                : conto ? `<div class="bnb-tot">${righeContoBnb(conto, (c.l && c.l.valuta) || 'sats', n, cam)}<div>= <b>${bnbCifraUnita((c.l && c.l.valuta) || 'sats', conto.totale)}</b></div></div>`
+                : conto ? `<div class="bnb-tot">${righeContoBnb(conto, (c.l && c.l.valuta) || 'sats', n, cam)}<div>= <b>${bnbCifraUnita((c.l && c.l.valuta) || 'sats', conto.totale)}</b></div>${bnbTassaRiga(conto, (c.l && c.l.valuta) || 'sats')}</div>`
                 : `<div class="bnb-tot">${bnbNotteN(n)}${cam > 1 ? ` × ${bnbCamereN(cam)}` : ''} × ${bnbCifraListino(c.l, 1)} = <b>${bnbCifraListino(c.l, n * cam)}</b></div>`}
       </div>`;
   }
   box.innerHTML = testa + `
     <div class="bnb-legenda"><span class="bnb-g libera">1</span> libera <span class="bnb-g presa">1</span> non disponibile${(d.camere || 1) > 1 ? ' <span class="bnb-g libera ultima">1</span> Ultima camera' : ''}</div>
     ${riepilogo}
-    ${bnbHaPrezzi(d.prezzi) ? (() => {
-      /* (18 dic 2026) chi viene, per eta': le fasce le sceglie chi affitta */
+    ${bnbPerEta(d) ? (() => {
+      /* (18 dic 2026) chi viene, per eta': le fasce le sceglie chi affitta;
+         (sera) i ragazzi quando l'esenzione dalla tassa va oltre i bambini */
       const [na, ba] = d.eta || [3, 10], pieno = c.ospiti >= (d.ospiti_max || 1);
+      const rg = (d.ragazzi || []).length === 2 ? d.ragazzi : null;
       const riga = (lab, chi, min) => `<div class="qta-riga" style="margin-top:10px">
         <span class="qta-lab">${lab}</span>
-        ${stepperMini(c[chi], `bnbOspitiPasso(-1,'${chi}')`, `bnbOspitiPasso(1,'${chi}')`, c[chi] <= min, pieno)}
+        ${stepperMini(c[chi] | 0, `bnbOspitiPasso(-1,'${chi}')`, `bnbOspitiPasso(1,'${chi}')`, (c[chi] | 0) <= min, pieno)}
       </div>`;
-      return riga('Adulti', 'adulti', 1) + riga(`Bambini (fino a ${fmt(ba)} anni)`, 'bambini', 0)
+      return riga('Adulti', 'adulti', 1)
+        + (rg ? riga(`Ragazzi (da ${fmt(rg[0])} a ${fmt(rg[1])} anni)`, 'ragazzi', 0) : '')
+        + riga(`Bambini (fino a ${fmt(ba)} anni)`, 'bambini', 0)
         + riga(`Neonati (fino a ${fmt(na)} anni)`, 'neonati', 0);
     })() : `<div class="qta-riga" style="margin-top:10px">
       <span class="qta-lab">Ospiti</span>
       ${stepperMini(c.ospiti, 'bnbOspitiPasso(-1)', 'bnbOspitiPasso(1)', c.ospiti <= 1, c.ospiti >= (d.ospiti_max || 1))}
     </div>`}
+    ${(() => {
+      /* (18 dic 2026 sera) i pasti a parte si scelgono qui ed entrano nel
+         conto; il preavviso della casa detto prima del tocco */
+      const ex = d.extra || {}, val = (c.l && c.l.valuta) || 'sats', inS = val === 'sats';
+      const cif = x => bnbCifraUnita(val, bnbUnita(x, inS));
+      let h = '';
+      if (ex.colazione === 'a_parte' && ex.colazione_prezzo)
+        h += `<label class="cons-riga" style="margin-top:10px"><input type="checkbox" ${c.colazione ? 'checked' : ''} onchange="bnbPasto('colazione', this.checked)"> <span>☕ Colazione (+${cif(ex.colazione_prezzo)} a persona a notte)</span></label>`;
+      if (ex.cena && ex.cena_prezzo)
+        h += `<label class="cons-riga" style="margin-top:10px"><input type="checkbox" ${c.cena ? 'checked' : ''} onchange="bnbPasto('cena', this.checked)"> <span>🍽 Cena (+${cif(ex.cena_prezzo)} a persona a notte)</span></label>`;
+      if (ex.preavviso_ore) h += `<div class="hint">⏰ ${esc(bnbPreavvisoFrase(ex.preavviso_ore))}</div>`;
+      return h;
+    })()}
     <textarea id="bnbNota" rows="2" maxlength="300" placeholder="Due righe per chi affitta (facoltative)" oninput="bnbCal && (bnbCal.nota = this.value)" style="margin-top:10px;width:100%">${esc(c.nota)}</textarea>
     ${d.subito
       ? `<div class="hint">⚡ Chi affitta accetta da subito: paghi adesso, in sats o in euro con $₿aratto, e le notti sono tue. ${esc(bnbFraseAnnullo(d.annullo, pronto ? c.arrivo : ''))}</div>
@@ -55712,7 +55881,10 @@ async function richiediBnb(btn){
     const r = await bnbChiedi(`${c.id}/richiesta`, {arrivo: c.arrivo, partenza: c.partenza,
       ospiti: c.ospiti, nota: (el('bnbNota')?.value || c.nota || '').trim().slice(0, 300),
       /* (18 dic 2026) chi viene, quando la casa ha i prezzi per persona */
-      ...(bnbHaPrezzi(c.dati && c.dati.prezzi) ? {adulti: c.adulti, bambini: c.bambini, neonati: c.neonati} : {}),
+      ...(bnbPerEta(c.dati) ? {adulti: c.adulti, bambini: c.bambini, neonati: c.neonati,
+                               ...((c.ragazzi | 0) ? {ragazzi: c.ragazzi} : {})} : {}),
+      /* (18 dic 2026 sera) i pasti scelti (il server guarda la casa) */
+      ...(c.colazione ? {colazione: true} : {}), ...(c.cena ? {cena: true} : {}),
       ...(c.dati && c.dati.annullo ? {annullo: c.dati.annullo} : {})});
     ripristina();
     closeSheet();
@@ -55798,6 +55970,7 @@ function rigaPrenotazioneBnb(p, sonoHost){
       <div class="order-main">
         <b>${esc(p.titolo || '')}</b>
         <div class="sub">${sonoHost ? 'Ospite' : 'Chi affitta'}: ${esc(p.chi || '—')} · ${bnbChiN(p)}${(p.camere || 1) > 1 ? ` · ${bnbCamereN(p.camere)}` : ''}</div>
+        ${bnbPastiRiga(p) ? `<div class="sub">${bnbPastiRiga(p)}</div>` : ''}
         <div class="sub">${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))} · ${bnbNotteN(p.notti)} · ${tot}</div>
         ${sonoHost && p.nota ? `<div class="sub">💬 «${esc(p.nota)}»</div>` : ''}
         <div class="sub">${stato}</div>
@@ -55880,6 +56053,8 @@ function pannelloSoggiorno(o){
       <h4>🛏️ Il soggiorno</h4>
       <div class="hint"><b>${esc(bnbQuando(p.arrivo))} → ${esc(bnbQuando(p.partenza))}</b> · ${bnbNotteN(p.notti)}, ${bnbChiN(p)}${(p.camere || 1) > 1 ? `, ${bnbCamereN(p.camere)}` : ''}. Arrivo dalle ${esc(p.ora_arrivo)}, partenza entro le ${esc(p.ora_partenza)}.</div>
       ${!ospite && p.nota ? `<div class="hint">💬 «${esc(p.nota)}»</div>` : ''}
+      ${bnbPastiRiga(p) ? `<div class="hint">${bnbPastiRiga(p)}</div>` : ''}
+      ${p.conto && bnbTassaRiga(p.conto, p.valuta) ? `<div class="hint">${bnbTassaRiga(p.conto, p.valuta)}</div>` : ''}
       <div class="hint">${ospite
         ? 'Orari e indicazioni li concordate nella chat dell\'ordine. Dopo la partenza conferma qui che è andato tutto bene: i soldi vanno a chi ti ha ospitato.'
         : 'Scrivi a chi viene orari e indicazioni nella chat dell\'ordine. I soldi arrivano a te quando conferma, dopo la partenza.'}</div>
@@ -84961,6 +85136,8 @@ function bnbCampi(){
           bnb_dettagli: dettagliCasaForm(),
           /* (18 dic 2026) i prezzi per persona, solo a leva accesa */
           ...(bnbLeve && bnbLeve.prezzi_persona ? {bnb_prezzi: prezziVendi()} : {}),
+          /* (18 dic 2026 sera) pasti, tassa e vincoli, solo a leva accesa */
+          ...(bnbLeve && bnbLeve.pasti ? {bnb_extra: extraVendi()} : {}),
           /* (15 dic 2026) le camere e la regola di annullamento */
           bnb_camere: camereVendi(),
           bnb_annullo: annulloVendi()};
@@ -85014,6 +85191,72 @@ function vestiPrezziVendi(){
   const avv = el('sellBnbPrezziAvviso');
   if (avv) avv.style.display = (parseFloat(String(el('sellBnbLetto')?.value || '').replace(',', '.')) > 0
                                 && !(parseInt(el('sellBnbCompresi')?.value, 10) > 0)) ? '' : 'none';
+  if (typeof vestiExtraVendi === 'function') vestiExtraVendi();
+}
+/* PASTI, TASSA E VINCOLI NEL VENDI (18 dic 2026 sera, cantiere
+   bnb-pasti-vincoli): le caselle come le scrive chi affitta (il server
+   le lima: bnb_extra_da_payload). Vuoto = niente; il preavviso di serie
+   (23:59 del giorno d'arrivo) e i 12 mesi non si mandano. */
+function extraVendi(){
+  const out = {};
+  const val = id => String(el(id)?.value ?? '').trim();
+  const num = id => { const v = val(id).replace(',', '.'); return v === '' ? null : Number(v); };
+  const col = val('sellBnbCol');
+  if (col === 'inclusa' || col === 'a_parte') {
+    out.colazione = col;
+    if (col === 'a_parte' && num('sellBnbColPrezzo') > 0) out.colazione_prezzo = num('sellBnbColPrezzo');
+    if (val('sellBnbColTipo')) out.colazione_tipo = val('sellBnbColTipo');
+  }
+  if (el('sellBnbCena')?.checked) {
+    out.cena = true;
+    if (num('sellBnbCenaPrezzo') > 0) out.cena_prezzo = num('sellBnbCenaPrezzo');
+    out.cena_menu = val('sellBnbCenaMenu') === 'fisso' ? 'fisso' : 'carta';
+    if (val('sellBnbCenaCucina')) out.cena_cucina = val('sellBnbCenaCucina');
+    if (val('sellBnbCenaInclude')) out.cena_include = val('sellBnbCenaInclude');
+  }
+  if (num('sellBnbTassa') > 0) {
+    out.tassa = num('sellBnbTassa');
+    if (num('sellBnbTassaNotti') > 0) out.tassa_notti = num('sellBnbTassaNotti');
+    if (num('sellBnbTassaEsenti') > 0) out.tassa_esenti = num('sellBnbTassaEsenti');
+  }
+  const pre = parseInt(val('sellBnbPreavviso'), 10) || 0;
+  if (pre) out.preavviso_ore = pre;
+  const mesi = parseInt(val('sellBnbMesi'), 10) || 0;
+  if (mesi && mesi !== 12) out.mesi = Math.max(1, Math.min(24, mesi));
+  return out;
+}
+function impostaExtraVendi(ex){
+  const x = ex || {};
+  const metti = (id, v) => { if (el(id)) el(id).value = (v === undefined || v === null) ? '' : v; };
+  metti('sellBnbCol', x.colazione === 'inclusa' || x.colazione === 'a_parte' ? x.colazione : '');
+  metti('sellBnbColPrezzo', x.colazione_prezzo); metti('sellBnbColTipo', x.colazione_tipo);
+  if (el('sellBnbCena')) el('sellBnbCena').checked = !!x.cena;
+  metti('sellBnbCenaPrezzo', x.cena_prezzo);
+  metti('sellBnbCenaMenu', x.cena_menu === 'fisso' ? 'fisso' : 'carta');
+  metti('sellBnbCenaCucina', x.cena_cucina); metti('sellBnbCenaInclude', x.cena_include);
+  metti('sellBnbTassa', x.tassa); metti('sellBnbTassaNotti', x.tassa_notti);
+  metti('sellBnbTassaEsenti', x.tassa_esenti);
+  metti('sellBnbPreavviso', String(x.preavviso_ore || 0));
+  metti('sellBnbMesi', x.mesi && x.mesi !== 12 ? x.mesi : '');
+  vestiExtraVendi();
+}
+/* le cifre seguono la valuta del prezzo, come i prezzi per persona; i
+   campi del prezzo e del tipo compaiono con la loro scelta */
+function vestiExtraVendi(){
+  const box = el('sellBnbExtra');
+  if (box) box.style.display = (bnbLeve && bnbLeve.pasti) ? '' : 'none';
+  const suf = (typeof sellValuta === 'undefined' || sellValuta === 'sats') ? 'sats'
+    : sellValuta === 'chf' ? 'CHF' : '€';
+  for (const id of ['sellBnbColPrezzoSuf', 'sellBnbCenaPrezzoSuf', 'sellBnbTassaSuf']) if (el(id)) el(id).textContent = suf;
+  for (const id of ['sellBnbColPrezzo', 'sellBnbCenaPrezzo', 'sellBnbTassa']) {
+    const inp = el(id); if (!inp) continue;
+    inp.step = suf === 'sats' ? '1' : '0.01';
+    inp.inputMode = suf === 'sats' ? 'numeric' : 'decimal';
+  }
+  const col = el('sellBnbCol')?.value || '';
+  if (el('sellBnbColPrezzoBox')) el('sellBnbColPrezzoBox').style.display = col === 'a_parte' ? '' : 'none';
+  if (el('sellBnbColTipoBox')) el('sellBnbColTipoBox').style.display = col ? '' : 'none';
+  if (el('sellBnbCenaBox')) el('sellBnbCenaBox').style.display = el('sellBnbCena')?.checked ? '' : 'none';
 }
 /* LE CAMERE NEL VENDI (15 dic 2026): quante, 1..20 (vuoto = una, la
    casa intera); con piu' di una gli ospiti sono «per camera» e il
@@ -85056,7 +85299,7 @@ function vestiAnnulloVendi(accendi){
   c.closest('.bnb-ann-parz')?.classList.toggle('spenta', !c.checked);
 }
 /* Il verso opposto: dall'annuncio alle caselle (modifica, reset). */
-function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo, prezzi){
+function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo, prezzi, extra){
   if (typeof impostaDettagliCasaForm === 'function') impostaDettagliCasaForm(dettagli || {});
   if (el('sellBnb')) el('sellBnb').checked = (notti || 0) > 0;
   if (el('sellBnbSubito')) el('sellBnbSubito').checked = !!subito;
@@ -85074,6 +85317,8 @@ function impostaBnbForm(notti, ospiti, subito, dettagli, camere, annullo, prezzi
   if (typeof vestiAnnulloVendi === 'function') vestiAnnulloVendi();
   /* (18 dic 2026) i prezzi per persona (vuoti = nessuno) */
   if (typeof impostaPrezziVendi === 'function') impostaPrezziVendi(prezzi);
+  /* (18 dic 2026 sera) pasti, tassa e vincoli (vuoti = nessuno) */
+  if (typeof impostaExtraVendi === 'function') impostaExtraVendi(extra);
   bnbChiusiVendi = null; vestiChiusiVendi();
   caricaIcalBnb((notti || 0) > 0 ? editandoId : null);
 }
@@ -85320,7 +85565,40 @@ function casaDettagliScheda(l){
         ${voci.length > 6 ? `<button type="button" class="casa-tutti" onclick="casaTuttiServizi(this, ${l.id})">Vedi tutti i ${fmt(voci.length)} servizi</button>` : ''}` : ''}
       <div class="casa-orari">Check-in dalle 15:00 · Check-out entro le 10:00</div>
       <div class="casa-orari">↩️ ${esc(bnbFraseAnnullo(bnbAnnulloLetto(l.bnbAnnullo)))}</div>
+      ${casaExtraScheda(l)}
     </div>`;
+}
+/* PASTI E TASSA NELLA SCHEDA (18 dic 2026 sera, cantiere bnb-pasti-vincoli;
+   testi approvati): un pezzo per testo, cosi' il dizionario traduce le
+   frasi e lascia come sono quelle scritte da chi affitta. Gemella di
+   bnb_extra_in_chiaro (il content Nostr) */
+function casaExtraScheda(l){
+  const ex = (l && l.bnbExtra) || {};
+  const val = l.valuta || 'sats', inS = val === 'sats';
+  const cif = x => bnbCifraUnita(val, bnbUnita(x, inS));
+  const pezzo = t => `<span>${t}</span>`;
+  const righe = [];
+  if (ex.colazione === 'inclusa' || ex.colazione === 'a_parte') {
+    const p = [ex.colazione === 'inclusa' ? pezzo('☕ Colazione inclusa')
+      : pezzo(ex.colazione_prezzo ? `☕ Colazione a parte, su richiesta: ${cif(ex.colazione_prezzo)} a persona`
+                                  : '☕ Colazione a parte, su richiesta')];
+    if (ex.colazione_tipo) p.push(pezzo(esc(ex.colazione_tipo)));
+    righe.push(p.join(' · '));
+  }
+  if (ex.cena) {
+    const p = [pezzo(ex.cena_prezzo ? `🍽 Cena su prenotazione: ${cif(ex.cena_prezzo)} a persona` : '🍽 Cena su prenotazione')];
+    if (ex.cena_menu) p.push(pezzo(ex.cena_menu === 'fisso' ? 'menu fisso' : 'alla carta'));
+    if (ex.cena_cucina) p.push(pezzo(esc(ex.cena_cucina)));
+    if (ex.cena_include) p.push(pezzo(esc(ex.cena_include)));
+    righe.push(p.join(' · '));
+  }
+  if (ex.tassa) {
+    const p = [pezzo(`🏛 Tassa di soggiorno: ${cif(ex.tassa)} a persona a notte, si paga sul posto`)];
+    if (ex.tassa_notti) p.push(pezzo(`al massimo ${fmt(ex.tassa_notti)} notti`));
+    if (ex.tassa_esenti) p.push(pezzo(`esenti sotto i ${fmt(ex.tassa_esenti)} anni`));
+    righe.push(p.join(' · '));
+  }
+  return righe.map(r => `<div class="casa-orari">${r}</div>`).join('');
 }
 function casaTuttiServizi(btn, id){
   haptic();
@@ -85348,7 +85626,9 @@ function vestiChiusiVendi(){
 async function apriChiusiVendi(){
   haptic();
   const oggi = new Intl.DateTimeFormat('en-CA', {timeZone: 'Europe/Rome'}).format(new Date());
-  const libero = {oggi, ultimo: bnbS(bnbG(oggi) + 365), occupate: [], chiusi: [], attivo: true};
+  /* (18 dic 2026 sera) fin dove arriva la casa: i mesi del modulo */
+  const mesiV = (bnbLeve && bnbLeve.pasti && extraVendi().mesi) || 0;
+  const libero = {oggi, ultimo: bnbS(bnbG(oggi) + (mesiV > 12 ? 731 : 365)), occupate: [], chiusi: [], attivo: true};
   bnbCal = {id: editandoId || 0, l: null, host: true, vendi: true, dati: null, mese: 0,
             arrivo: '', partenza: '', ospiti: 1, nota: '',
             chiusi: new Set(bnbChiusiVendi || []), errore: ''};
@@ -86549,7 +86829,7 @@ function consegnaPayload(){
   const {consegna, anche_digitale, servizio_dove,
          durata_min, servizio_limite_ordine,
          bnb_notti_min, bnb_ospiti_max, bnb_subito, bnb_chiusi, bnb_dettagli, bnb_prezzi,
-         bnb_camere, bnb_annullo} = consegnaForm();
+         bnb_extra, bnb_camere, bnb_annullo} = consegnaForm();
   /* la casa porta le sue regole; la casella visibile e spenta dice
      0, cosi' in modifica una casa torna un servizio qualunque.
      (14 dic 2026) Anche «⚡ Prenoti subito» e i giorni chiusi del
@@ -86566,6 +86846,9 @@ function consegnaPayload(){
             /* (18 dic 2026) i prezzi per persona: anche {} viaggia, e
                in Modifica vuol dire «toglili» */
             ...(bnb_prezzi ? {bnb_prezzi} : {}),
+            /* (18 dic 2026 sera) pasti, tassa e vincoli: come i prezzi,
+               anche {} viaggia */
+            ...(bnb_extra ? {bnb_extra} : {}),
             ...(bnb_annullo ? {bnb_annullo} : {})};
   if (consegna==='servizio' && bnbFormVisibile())
     return {consegna, servizio_dove, durata_min, servizio_limite_ordine,
@@ -86708,7 +86991,7 @@ function riempiFormDa(l){
   el('sellZone').value = (typeof l.zone === 'string' && l.zone !== '—')
     ? l.zone : '';
   el('sellDesc').value = l.desc==='—' ? '' : l.desc;
-  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli, l.bnbCamere, l.bnbAnnullo ? bnbAnnulloLetto(l.bnbAnnullo) : null, l.bnbPrezzi);
+  impostaBnbForm(l.bnbNottiMin, l.bnbOspitiMax, l.bnbSubito, l.bnbDettagli, l.bnbCamere, l.bnbAnnullo ? bnbAnnulloLetto(l.bnbAnnullo) : null, l.bnbPrezzi, l.bnbExtra);
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);

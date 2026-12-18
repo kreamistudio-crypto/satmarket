@@ -215,8 +215,10 @@ def main():
           E(ics((g(10), "", "DURATION:P4D"))))
     prova("partenza che non viene dopo l'arrivo: una notte", [[g(10), g(11)]],
           E(ics((g(10), g(10)))))
-    prova("il passato e il troppo avanti si tagliano", [[g(-1), g(2)], [g(365), g(366)]],
-          E(ics((g(-30), g(2)), (g(365), g(500)), (g(-30), g(-10)))))
+    # (18 dic 2026 sera, vincoli del B&B) la finestra e' di 24 mesi: una
+    # casa puo' prenotarsi fino a 24 mesi avanti (BNB_GIORNI_AVANTI_MAX)
+    prova("il passato e il troppo avanti si tagliano", [[g(-1), g(2)], [g(365), g(500)], [g(731), g(732)]],
+          E(ics((g(-30), g(2)), (g(365), g(500)), (g(731), g(900)), (g(-30), g(-10)))))
     # le ore: il giorno scritto, ma con la Z e' UTC e si guarda a Roma
     d10 = (oggi + timedelta(days=10))
     ora = f"{d10.strftime('%Y%m%d')}T230000Z"
@@ -233,7 +235,7 @@ def main():
     prova("...in ora UTC (a Roma sarebbe l'anno 10000)", [],
           E("BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:99991231T233000Z"
             "\nEND:VEVENT\nEND:VCALENDAR"))
-    prova("...e una partenza il 31/12/9999 si taglia a un anno", [[g(10), g(366)]],
+    prova("...e una partenza il 31/12/9999 si taglia a 24 mesi", [[g(10), g(732)]],
           E(ics((g(10), "9999-12-31"))))
     # (revisione 17 dic) l'iCal ostile: 2 MB di righe piegate « x». La
     # ricucitura di prima ricopiava la riga a ogni pezzo (minuti di CPU
