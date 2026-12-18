@@ -269,3 +269,4 @@ collaudo_brum_citta.py
 collaudo_ferie_da_parte.py
 collaudo_modifica_esauriti.py
 collaudo_import_store.py
+collaudo_import_lucchetto.py

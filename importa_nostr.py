@@ -31,11 +31,14 @@ amico, non per uno sconosciuto.
 REQUISITI: pip install websocket-client   (gia' installato)
 """
 
+import functools
 import ipaddress
 import json
+import math
 import os
 import sqlite3
 import ssl
+import threading
 import time
 import urllib.request
 from urllib.parse import urlparse
@@ -338,6 +341,22 @@ def cambio_btc():
         # o un 429 di CoinGecko, e sono due problemi diversi.
         print(f"{MSG_CAMBIO_MANCANTE} ({type(err).__name__}: {err})")
         return {}
+
+
+def importo_evento(grezzo):
+    """Il prezzo scritto in un evento, come numero; None se non lo e'.
+
+    IL PREZZO SU NOSTR LO SCRIVE CHIUNQUE (18 dic 2026, il fermo delle
+    17:45 UTC): un annuncio spagnolo diceva «A convenir» («da trattare»)
+    e il `float()` nudo faceva saltare l'import INTERO del venditore,
+    con il database gia' aperto in scrittura. Un prezzo che non e' un
+    numero finito salta solo quell'annuncio, come uno senza prezzo.
+    """
+    try:
+        n = float(grezzo)
+    except (TypeError, ValueError):
+        return None
+    return n if math.isfinite(n) else None
 
 
 def in_sats(importo: float, valuta: str, cambio: dict):
@@ -674,7 +693,9 @@ def estrai_annuncio(e, valute_stall, cambio):
         p = tag(e, "price")
         if not p or len(p) < 3:
             return None
-        importo, valuta = float(p[1]), p[2]
+        importo, valuta = importo_evento(p[1]), p[2]
+        if importo is None:
+            return None
         sats = in_sats(importo, valuta, cambio)
         foto = foto_evento(e)
         # Le coordinate dell'evento origine: il tag "d" (serve alla
@@ -693,7 +714,9 @@ def estrai_annuncio(e, valute_stall, cambio):
         valuta = c.get("currency") or valute_stall.get(c.get("stall_id"), "")
         if c.get("price") is None:
             return None
-        importo = float(c["price"])
+        importo = importo_evento(c["price"])
+        if importo is None:
+            return None
         sats = in_sats(importo, valuta, cambio)
         foto = foto_evento(e)
         origine_d, origine_foto = "", ""       # la modifica firmata (v1)
@@ -832,6 +855,45 @@ def e_riflesso(riga, pubkey: str) -> bool:
     return not contatto and bool(autore) and autore == (pubkey or "").lower()
 
 
+# LE CONNESSIONI DELL'IMPORT SI CHIUDONO SEMPRE (18 dic 2026, il fermo
+# delle 17:45 UTC). `importa_venditore` scrive gia' in cima (le colonne,
+# il venditore, le lapidi) e fa il commit solo in fondo: un errore a
+# meta' lasciava la connessione aperta CON LA SCRITTURA IN CORSO. Dal
+# server gira in asyncio.to_thread, e l'eccezione la teneva viva in un
+# ciclo di riferimenti fino al passaggio del gc: minuti di «database is
+# locked» per tutti, il loop fermo su ogni scrittura, la sentinella che
+# riavvia. Qui ogni connessione aperta dall'import si iscrive, e alla
+# fine — bene o male che sia andata — si chiude: chiudere senza commit
+# e' un rollback, quindi l'errore non lascia nemmeno mezze scritture.
+_CONNESSIONI = threading.local()
+
+
+def _apri_db(db: str):
+    con = sqlite3.connect(db, timeout=15)
+    aperte = getattr(_CONNESSIONI, "aperte", None)
+    if aperte is not None:
+        aperte.append(con)
+    return con
+
+
+def _chiude_sempre(funzione):
+    @functools.wraps(funzione)
+    def avvolta(*a, **k):
+        prima = getattr(_CONNESSIONI, "aperte", None)
+        _CONNESSIONI.aperte = []
+        try:
+            return funzione(*a, **k)
+        finally:
+            for con in _CONNESSIONI.aperte:
+                try:
+                    con.close()
+                except Exception:
+                    pass
+            _CONNESSIONI.aperte = prima
+    return avvolta
+
+
+@_chiude_sempre
 def importa_venditore(npub_venditore: str, venditore_id: int,
                       db: str = DB, vaglio=None, scarica=None,
                       cambio=None, pulisci=None, relays=None, firma=None):
@@ -985,7 +1047,7 @@ def importa_venditore(npub_venditore: str, venditore_id: int,
     elif not cambio:                # il server ce l'ha passato VUOTO:
         print(MSG_CAMBIO_MANCANTE)  # la stessa notizia, mai in silenzio
     # timeout generoso: quando gira dal server il database e' conteso
-    con = sqlite3.connect(db, timeout=15)
+    con = _apri_db(db)
     # Assicura che il database abbia le colonne nuove (foto, nostr).
     # Le due "origine" ricordano le coordinate dell'evento Nostr
     # (tag d e URL foto originali): servono alla modifica firmata.

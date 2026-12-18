@@ -254,3 +254,4 @@ collaudo_brum_citta
 collaudo_ferie_da_parte
 collaudo_modifica_esauriti
 collaudo_import_store
+collaudo_import_lucchetto
