@@ -15513,8 +15513,11 @@
     .btn.orange.in-evidenza{animation:none;
       box-shadow:var(--b-sh),0 0 0 4px rgba(247,147,26,.35)}
   }
+  /* (18 dic 2026, Andrea: «sia verde però, non arancione. Perché arancione
+     c'è già l'anello che gira») la spunta prende il verde (e la scritta) dei bottoni di
+     conferma: l'anello arancio dice «aspetta», la spunta verde «fatto» */
   .attesa-spunta{display:none;width:26px;height:26px;flex:none;border-radius:50%;
-    background:var(--sats);color:#fff;font-size:16px;font-weight:900;line-height:26px;
+    background:var(--b-ok-bg);color:var(--b-ok-fg);font-size:16px;font-weight:900;line-height:26px;
     text-align:center}
   #attesaOverlay.fatto .attesa-spunta{display:block}
   #attesaOverlay.fatto .attesa-anello{display:none}

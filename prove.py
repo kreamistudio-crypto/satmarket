@@ -92909,9 +92909,10 @@ def prove_p2p_velo_pubblica():
               "await spuntaAttesaP2P('Ordine pubblicato');"))
     prova("...e dura due secondi e mezzo", True, "\nlet P2P_SPUNTA_MS = 2500;" in mini)
     css = mini[:mini.index("</style>")]
-    prova("la spunta e' ferma e nell'arancio dei sats: l'attesa e' finita, non gira",
+    # (18 dic 2026, Andrea) verde di conferma: l'arancio e' dell'anello che gira
+    prova("la spunta e' ferma e nel verde dei bottoni di conferma: l'attesa e' finita, non gira",
           [True, False],
-          [".attesa-spunta{display:none;" in css and "background:var(--sats)" in
+          [".attesa-spunta{display:none;" in css and "background:var(--b-ok-bg)" in
            css[css.index(".attesa-spunta{"):css.index(".attesa-spunta{") + 260],
            "animation" in css[css.index(".attesa-spunta{"):css.index(".attesa-spunta{") + 260]])
     # (7 ott 2026) il barattolino e la clessidra non ci sono piu': resta l'anello
