@@ -3387,9 +3387,17 @@ def prove_disarmo():
     # vanno a chi l'ha prestato. Non nasce MAI sulla parola di chi
     # presta: il conto parte da «📚 L'ho ricevuto», gesto di chi prende
     # (regola 5), e senza quel gesto c'e' solo il sollecito.
-    prova("sblocco automatico: due chiamanti, la scadenza e il prestito", True,
-          _SORGENTE.count("automatico=True") == 2
-          and corpo("giro_prestiti").count("automatico=True") == 1)
+    # (18 dic 2026 sera, cure della revisione di «prenoti e paghi»,
+    # scelta A del coordinatore) il TERZO e' il posto di una cena o di
+    # una lezione: tre giorni dopo la FINE del turno, avvisato il giorno
+    # prima chi ha prenotato, mai con disputa, annullo o pagamento in
+    # volo; la domanda `_turno_rilasciabile` si fa sotto il lucchetto.
+    prova("sblocco automatico: tre chiamanti, la scadenza, il prestito e il "
+          "turno", True,
+          _SORGENTE.count("automatico=True") == 3
+          and corpo("giro_prestiti").count("automatico=True") == 1
+          and corpo("giro_turni").count("automatico=True") == 1
+          and "solo_se=_turno_rilasciabile" in corpo("giro_turni"))
     # (audit 18 dic 2026) il terzo e' il ritiro firmato di ₿rum ₿rum:
     # anche quello e' il gesto di chi prende (scrive il codice e firma)
     prova("...e il prestito scade solo dal «ricevuto» di chi prende", True,
@@ -241330,6 +241338,10 @@ def prove_sconto_sbaratto():
     ai = dict(amb, db=lambda: _Con(), _rimborsa_annullata_pagata=rimborsa,
               _righe_ordine=righe, ORDINE_FOTOGRAFIA_ATTIVA=False,
               print=lambda *a, **k: None)
+    # (18 dic 2026) _incassa_ordine legge `turno_il` con _campo: la riga
+    # del banco non ha la colonna, e _campo risponde 0 come per un ordine
+    # senza turno
+    exec(pezzo("_campo"), ai)
     exec("async " + pezzo("_incassa_ordine"), ai)
 
     def incassa(oid):

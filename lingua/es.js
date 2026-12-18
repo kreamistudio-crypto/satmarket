@@ -17369,6 +17369,13 @@
   "«{}» di {} è stata annullata": "«{1}» del {2} ha sido anulada",
   "{}, {}. Indicazioni e domande nella chat dell'ordine.": "{1}, {2}. Indicaciones y preguntas en el chat del pedido.",
   "Com'è andata «{}»?": "¿Qué tal fue «{1}»?",
-  "Se è andato tutto bene, apri l'ordine e tocca «Tutto ok»: i sats vanno a chi ha organizzato. Se qualcosa non andava, dall'ordine puoi aprire una disputa.": "Si todo fue bien, abre el pedido y toca «Todo ok»: los sats van a quien organizó. Si algo no fue bien, desde el pedido puedes abrir una disputa.",
+  "Se è andato tutto bene, apri l'ordine e tocca «Tutto ok»: i sats vanno a chi ha organizzato. Se qualcosa non andava, dall'ordine puoi aprire una disputa. Se non fai niente, fra {} giorni i sats vanno da soli a chi ha organizzato.": "Si todo fue bien, abre el pedido y toca «Todo ok»: los sats van a quien organizó. Si algo no fue bien, desde el pedido puedes abrir una disputa. Si no haces nada, en {1} días los sats van solos a quien organizó.",
+  /* ---- prenoti e paghi il posto, cure della revisione (18 dic 2026) ---- */
+  "Domani i sats di «{}» vanno a chi ha organizzato.": "Mañana los sats de «{1}» van a quien organizó.",
+  "Se qualcosa non andava, apri una disputa dall'ordine prima di allora. Se è andato tutto bene, puoi toccare «Tutto ok» anche adesso.": "Si algo no fue bien, abre una disputa desde el pedido antes de entonces. Si todo fue bien, puedes tocar «Todo ok» ya mismo.",
+  "Non pagare": "No pagues",
+  "da chi organizza.": "por quien organiza.",
+  ": la fattura di questa prenotazione è chiusa.": ": la factura de esta reserva está cerrada.",
+  "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "por quien organiza. Los euros que ya enviaste llegarán igual: en cuanto se cierre el intercambio, los sats vuelven a ti por completo.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

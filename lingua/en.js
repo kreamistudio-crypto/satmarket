@@ -17377,6 +17377,13 @@
   "«{}» di {} è stata annullata": "«{1}» on {2} has been cancelled",
   "{}, {}. Indicazioni e domande nella chat dell'ordine.": "{1}, {2}. Directions and questions in the order chat.",
   "Com'è andata «{}»?": "How did «{1}» go?",
-  "Se è andato tutto bene, apri l'ordine e tocca «Tutto ok»: i sats vanno a chi ha organizzato. Se qualcosa non andava, dall'ordine puoi aprire una disputa.": "If everything went well, open the order and tap «All good»: the sats go to the host. If something was wrong, you can open a dispute from the order.",
+  "Se è andato tutto bene, apri l'ordine e tocca «Tutto ok»: i sats vanno a chi ha organizzato. Se qualcosa non andava, dall'ordine puoi aprire una disputa. Se non fai niente, fra {} giorni i sats vanno da soli a chi ha organizzato.": "If everything went well, open the order and tap «All good»: the sats go to the host. If something was wrong, you can open a dispute from the order. If you do nothing, in {1} days the sats go to the host on their own.",
+  /* ---- prenoti e paghi il posto, cure della revisione (18 dic 2026) ---- */
+  "Domani i sats di «{}» vanno a chi ha organizzato.": "Tomorrow the sats for «{1}» go to the host.",
+  "Se qualcosa non andava, apri una disputa dall'ordine prima di allora. Se è andato tutto bene, puoi toccare «Tutto ok» anche adesso.": "If something was wrong, open a dispute from the order before then. If everything went well, you can tap «All good» right now.",
+  "Non pagare": "Don't pay",
+  "da chi organizza.": "by the host.",
+  ": la fattura di questa prenotazione è chiusa.": ": the invoice for this booking is closed.",
+  "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "by the host. The euros you already sent will still arrive: as soon as the exchange closes, the sats come back to you in full.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

@@ -673,17 +673,20 @@ def scena_rimborso(oid):
     # stessa UPDATE, letta dal sorgente (non ricopiata)
     import re
     src = open(SRV.__file__, encoding="utf-8").read()
+    # (18 dic 2026, revisione) il rimborso riaccende SOLO chi era in
+    # vetrina ('attivo' o 'venduto'): il gruppo, come la revisione o il
+    # rimosso, resta com'era
     m = re.search(r'"UPDATE annunci SET quantita=quantita\+\?, "\s*'
                   r'"quantita_max=MAX\(quantita_max,quantita\+\?\), "\s*'
-                  r'"stato=CASE WHEN stato=\'gruppo\' THEN "\s*'
-                  r'"\'gruppo\' ELSE \? END WHERE id=\?"', src)
+                  r'"stato=CASE WHEN stato IN \(\'attivo\',\'venduto\'\) "\s*'
+                  r'"THEN \? ELSE stato END WHERE id=\?"', src)
     prova("il rimborso della disputa conosce lo stato 'gruppo'", True,
           bool(m))
-    # (18 dic 2026) lo stato fuori dal gruppo e' un parametro: 'attivo', o
+    # lo stato di chi era in vetrina e' un parametro: 'attivo', o
     # 'nascosto' se chi vende e' bannato. Nessuno dei due tocca il gruppo
     sql = ("UPDATE annunci SET quantita=quantita+?, quantita_max=MAX("
-           "quantita_max,quantita+?), stato=CASE WHEN stato='gruppo' THEN "
-           "'gruppo' ELSE ? END WHERE id=?")
+           "quantita_max,quantita+?), stato=CASE WHEN stato IN ('attivo',"
+           "'venduto') THEN ? ELSE stato END WHERE id=?")
     db_esegui(sql, 1, 1, "attivo", aid)
     prova("...e l'annuncio privato resta privato", "gruppo",
           db_uno("SELECT stato FROM annunci WHERE id=?", aid)[0])

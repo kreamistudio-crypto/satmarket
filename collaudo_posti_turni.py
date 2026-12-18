@@ -27,7 +27,24 @@ finti; il pagamento si fa scrivendo 'locked', come negli altri collaudi.
   8. Nostr: le date sono eventi 31923, la data annullata ha la sua
      cancellazione;
   9. la fattura annullata e pagata tardi: vendita solo col turno vivo;
- 10. la leva spenta: le date si vedono, la cassa non le guarda.
+ 10. la leva spenta: le date si vedono, la cassa non le guarda; il giro
+     continua per chi ha gia' pagato.
+CURE DELLA REVISIONE DELLA PROMOZIONE (18 dic 2026), ognuna con la sua
+controprova:
+ 11. la fattura in euro lunga (giroconto, salvadanaio) tiene il posto
+     finche' vive; all'incasso, una data piena, sparita o cominciata
+     non diventa una vendita: rimborso;
+ 12. il rimborso riaccende solo l'annuncio che era in vetrina (non quello
+     in revisione o rimosso), e solo quello va su Nostr;
+ 13. la data annullata con chi sta pagando in euro: chi ha gia' mandato
+     gli euro resta, gli altri si chiudono con l'avviso «non pagare»;
+ 14. Nostr fuori dall'orologio: tetto di eventi per giro, un giro alla
+     volta;
+ 15. si prenota solo un turno che la scheda mostra (60 giorni avanti,
+     le settimane delle lezioni); il riconto non salva nessuno;
+ 16. i sats a chi organizza da soli: tre giorni dopo la FINE, con
+     l'avviso il giorno prima; mai con disputa, annullo o pagamento in
+     corso, mai senza turno; un pagamento solo con due giri insieme.
 
 USO:  python collaudo_posti_turni.py
 """
@@ -47,6 +64,8 @@ SRV = None
 AVVISI = []        # (tg_id, testo)
 RIMBORSI = []      # ordini passati da _rimborsa_compratore
 EVENTI = []        # eventi «spediti» ai relay finti
+NOSTR_ANNUNCI = [] # annunci rimandati su Nostr (annuncio_su_nostr finto)
+SBLOCCHI = []      # ordini pagati a chi organizza (_sblocca_sats finto)
 
 
 def prova(nome, atteso, avuto):
@@ -140,6 +159,18 @@ def avvio():
         return {"id": f"ev{len(EVENTI)}k{kind}", "kind": kind,
                 "tags": tags, "content": content}
 
+    server._rimborsa_compratore_vero = server._rimborsa_compratore
+    server._incassa_ordine_vero = server._incassa_ordine
+
+    async def annullata_pagata_finta(ordine_id):
+        RIMBORSI.append(("annullata", ordine_id))
+
+    async def su_nostr_finto(aid, *a, **k):
+        NOSTR_ANNUNCI.append(aid)
+
+    server._rimborsa_annullata_pagata = annullata_pagata_finta
+    server.annuncio_su_nostr = su_nostr_finto
+    server.promo_venduto = zitta
     server.moderazione_ai = zitta
     server.notifica = avviso
     server.notifica_ordine = avviso_ordine
@@ -474,13 +505,300 @@ def main():
         r = compra({"annuncio_id": aid, "quantita": 1})
         prova("la cassa non guarda i turni (servizio di sempre)", 0,
               riga(r.get("ordine_id", r.get("id")))["turno_il"])
+        # il giro continua per chi ha gia' pagato (cura 7)
+        chi(222)
+        d40 = ts(g(40), "20:00")
+        t40 = json.loads(vero.execute("SELECT turni FROM annunci WHERE id=?",
+                                      (aid,)).fetchone()[0])
+        t40["date"].append([g(40), "20:00"])
+        vero.execute("UPDATE annunci SET turni=? WHERE id=?", (json.dumps(t40), aid))
+        vero.execute("INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, "
+                     "prezzo_sats, stato, creato, quantita, turno_il, turno_fine_il) "
+                     "VALUES(?,?,?,?,?,?,1,?,?)",
+                     (aid, 777, 222, 1000, "locked", adesso - 86400 * 3, d40,
+                      d40 + 3 * 3600))
+        vero.commit()
+        AVVISI.clear()
+        vero_ora = time.time
+        SRV.time.time = lambda: d40 - 20 * 3600
+        try:
+            esegui(SRV.giro_turni())
+        finally:
+            SRV.time.time = vero_ora
+        prova("...ma il giro manda il promemoria a chi ha gia' pagato", True,
+              any(t == 777 and "Domani" in x for t, x in AVVISI))
     finally:
         SRV.TURNI_PRENOTA_ATTIVO = True
+    vero.execute("DELETE FROM ordini WHERE compratore_id=777")
+    vero.commit()
+
+    cure(vero, riga, liberi, ts, g, adesso, cena)
 
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
     print("=" * 58)
     return 1 if FALLITE else 0
+
+
+
+
+def cure(vero, riga, liberi, ts, g, adesso, cena):
+    """Le cure della revisione della promozione (18 dic 2026)."""
+    vero_ora = time.time
+    chi(222)
+    aid = pubblica({**cena, "titolo": "Cena delle cure",
+                    "turni": {**cena["turni"], "posti": 8,
+                              "date": [[g(5), "20:00"], [g(6), "20:00"],
+                                       [g(70), "20:00"]]}})["id"]
+    d5, d6, d70 = ts(g(5), "20:00"), ts(g(6), "20:00"), ts(g(70), "20:00")
+
+    # --- 11. la fattura lunga e l'incasso --------------------------------
+    print("\n— 11. la fattura in euro lunga tiene il posto")
+    chi(111)
+    oa = compra({"annuncio_id": aid, "quantita": 8, "turno_il": d5})
+    oa = oa.get("ordine_id", oa.get("id"))
+    # Anna paga in euro: la fattura vive 4 ore, e ne e' passata piu' di una
+    vero.execute("UPDATE ordini SET creato=?, fattura_scade=? WHERE id=?",
+                 (adesso - 2 * 3600, adesso + 2 * 3600, oa))
+    vero.commit()
+    prova("dopo un'ora la fattura in euro viva tiene ancora gli 8 posti", 0,
+          liberi(aid, d5))
+    chi(333)
+    alza("...e Bruno non li puo' prendere", lambda: compra({
+         "annuncio_id": aid, "quantita": 8, "turno_il": d5}),
+         codici=(409,), dentro="non ci sono più posti")
+    vero.execute("UPDATE ordini SET fattura_scade=0 WHERE id=?", (oa,))
+    vero.commit()
+    prova("controprova: senza fattura lunga, dopo un'ora i posti tornano", 8,
+          liberi(aid, d5))
+    vero.execute("UPDATE ordini SET fattura_scade=? WHERE id=?",
+                 (adesso + 2 * 3600, oa))
+    vero.commit()
+    # Bruno ha pagato gli 8 posti per altre vie (un ordine scritto a mano):
+    # all'incasso di Anna la data e' piena
+    vero.execute("INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, "
+                 "prezzo_sats, stato, creato, quantita, turno_il, turno_fine_il) "
+                 "VALUES(?,?,?,?,?,?,8,?,?)",
+                 (aid, 333, 222, 240000, "locked", adesso, d5, d5 + 3 * 3600))
+    vero.commit()
+    RIMBORSI.clear()
+    esegui(SRV._incassa_ordine_vero(oa))
+    prova("all'incasso la data e' piena: niente vendita, rimborso intero",
+          ("refund", [("annullata", oa)]), (riga(oa)["stato"], RIMBORSI))
+    vero.execute("DELETE FROM ordini WHERE compratore_id=333 AND annuncio_id=?",
+                 (aid,))
+    vero.commit()
+    chi(444)
+    ob = compra({"annuncio_id": aid, "quantita": 2, "turno_il": d6})
+    ob = ob.get("ordine_id", ob.get("id"))
+    RIMBORSI.clear()
+    esegui(SRV._incassa_ordine_vero(ob))
+    prova("controprova: coi posti liberi l'incasso e' una vendita", ("locked", []),
+          (riga(ob)["stato"], RIMBORSI))
+    chi(555)
+    oc = compra({"annuncio_id": aid, "quantita": 1, "turno_il": d6})
+    oc = oc.get("ordine_id", oc.get("id"))
+    t = json.loads(vero.execute("SELECT turni FROM annunci WHERE id=?", (aid,)).fetchone()[0])
+    t["tolti"] = [d6]
+    vero.execute("UPDATE annunci SET turni=? WHERE id=?", (json.dumps(t), aid))
+    vero.commit()
+    RIMBORSI.clear()
+    esegui(SRV._incassa_ordine_vero(oc))
+    prova("una data annullata nel frattempo: rimborso", ("refund", [("annullata", oc)]),
+          (riga(oc)["stato"], RIMBORSI))
+    t["tolti"] = []
+    vero.execute("UPDATE annunci SET turni=? WHERE id=?", (json.dumps(t), aid))
+    vero.execute("UPDATE ordini SET stato='creato' WHERE id=?", (oc,))
+    vero.commit()
+    SRV.time.time = lambda: d6 + 600
+    try:
+        RIMBORSI.clear()
+        esegui(SRV._incassa_ordine_vero(oc))
+    finally:
+        SRV.time.time = vero_ora
+    prova("una data gia' cominciata: rimborso", ("refund", [("annullata", oc)]),
+          (riga(oc)["stato"], RIMBORSI))
+
+    # --- 12. il rimborso non riaccende chi non era in vetrina -------------
+    print("\n— 12. il rimborso riaccende solo chi era in vetrina")
+    for stato_prima, atteso_stato, atteso_nostr in (
+            ("revisione", "revisione", []), ("rimosso", "rimosso", []),
+            ("venduto", "attivo", True)):
+        vero.execute("UPDATE annunci SET stato=? WHERE id=?", (stato_prima, aid))
+        vero.execute("UPDATE ordini SET stato='refund', payout_stato='uscito' "
+                     "WHERE id=?", (ob,))
+        vero.commit()
+        NOSTR_ANNUNCI.clear()
+
+        async def un_giro():
+            r = await SRV._rimborsa_compratore_vero(ob)
+            await asyncio.sleep(0.05)
+            return r
+        esegui(un_giro())
+        st = vero.execute("SELECT stato FROM annunci WHERE id=?", (aid,)).fetchone()[0]
+        prova(f"un annuncio «{stato_prima}» dopo il rimborso: {atteso_stato}"
+              + ("" if atteso_nostr is True else ", e niente Nostr"),
+              (atteso_stato, atteso_nostr if atteso_nostr is not True else [aid]),
+              (st, NOSTR_ANNUNCI))
+    vero.execute("UPDATE annunci SET stato='attivo' WHERE id=?", (aid,))
+    vero.commit()
+
+    # --- 13. la data annullata con chi sta pagando in euro -----------------
+    print("\n— 13. annullo di una data con chi paga in euro")
+    chi(111)
+    pe = compra({"annuncio_id": aid, "quantita": 1, "turno_il": d5})
+    pe = pe.get("ordine_id", pe.get("id"))
+    chi(666)
+    pf = compra({"annuncio_id": aid, "quantita": 1, "turno_il": d5})
+    pf = pf.get("ordine_id", pf.get("id"))
+    ferma = SRV.salvadanaio_ferma_annullo
+    SRV.salvadanaio_ferma_annullo = lambda con, oid: oid == pe
+    AVVISI.clear()
+    try:
+        chi(222)
+        corpo({"il": d5})
+        esegui(SRV.turni_annulla_data(aid, None))
+    finally:
+        SRV.salvadanaio_ferma_annullo = ferma
+    prova("chi ha gia' mandato gli euro resta in pagamento, avvisato",
+          ("creato", True), (riga(pe)["stato"], any(
+              t == 111 and "arrivano lo stesso" in x for t, x in AVVISI)))
+    prova("controprova: chi non li ha mandati si chiude, con «non pagare»",
+          ("annullato", True), (riga(pf)["stato"], any(
+              t == 666 and "Non pagare" in x for t, x in AVVISI)))
+    RIMBORSI.clear()
+    esegui(SRV._incassa_ordine_vero(pe))
+    prova("...e se i sats arrivano, si rimborsano", ("refund", [("annullata", pe)]),
+          (riga(pe)["stato"], RIMBORSI))
+
+    # --- 14. Nostr fuori dall'orologio --------------------------------------
+    print("\n— 14. Nostr: tetto e un giro alla volta")
+    vero.execute("UPDATE annunci SET nostr_event_id='ev-a', turni_nostr='' WHERE id=?",
+                 (aid,))
+    vero.execute("UPDATE annunci SET turni_nostr='' WHERE id!=?", (aid,))
+    vero.commit()
+    EVENTI.clear()
+    esegui(SRV._turni_nostr_in_pari(int(time.time()), tetto=1))
+    prova("col tetto a 1, un evento per giro", 1, len(EVENTI))
+    EVENTI.clear()
+    SRV._TURNI_NOSTR_GIRO["in_corso"] = True
+    try:
+        esegui(SRV._turni_nostr_giro(int(time.time())))
+    finally:
+        SRV._TURNI_NOSTR_GIRO["in_corso"] = False
+    prova("con un giro gia' in corso, il secondo non parte", 0, len(EVENTI))
+    esegui(SRV._turni_nostr_giro(int(time.time())))
+    prova("controprova: senza giro in corso, parte", True, len(EVENTI) > 0)
+
+    # --- 15. solo i turni che la scheda mostra; il riconto ------------------
+    print("\n— 15. solo i turni della scheda")
+    prova("una data fra 70 giorni non si vede ancora", False,
+          any(x["il"] == d70 for x in SRV.turni_annuncio(aid)["turni"]))
+    chi(444)
+    alza("...e non si prenota (60 giorni avanti, come i servizi)", lambda: compra({
+         "annuncio_id": aid, "quantita": 1, "turno_il": d70}), codici=(409,))
+    SRV.SERVIZIO_MAX_GIORNI = 90
+    try:
+        prova("controprova: con 90 giorni la data c'e'", True,
+              any(x["il"] == d70 for x in SRV.turni_annuncio(aid)["turni"]))
+    finally:
+        SRV.SERVIZIO_MAX_GIORNI = 60
+    chi(555)
+    pg = compra({"annuncio_id": aid, "quantita": 8, "turno_il": ts(g(5), "20:00")}) \
+        if False else None
+    # il riconto dopo la fattura non salva nessuno: la fattura viva dello
+    # stesso compratore conta
+    t = json.loads(vero.execute("SELECT turni FROM annunci WHERE id=?", (aid,)).fetchone()[0])
+    t["date"].append([g(8), "20:00"])
+    vero.execute("UPDATE annunci SET turni=? WHERE id=?", (json.dumps(t), aid))
+    vero.commit()
+    d8 = ts(g(8), "20:00")
+    chi(555)
+    ph = compra({"annuncio_id": aid, "quantita": 8, "turno_il": d8})
+    a_row = vero.execute("SELECT * FROM annunci WHERE id=?", (aid,)).fetchone()
+    x8 = SRV.turno_esiste(SRV.turni_letti(a_row), d8)
+    prova("il riconto conta anche la fattura viva di chi ricompra", False,
+          SRV.turni_ricontrolla(vero, a_row, x8, 1, 555))
+    prova("controprova: la porta di prima lo salva (la ripresa)", 8 - 0,
+          x8["posti"] - SRV._turni_presi_di(vero, aid, d8, int(time.time()), 555))
+
+    # --- 16. i sats a chi organizza da soli ---------------------------------
+    print("\n— 16. i sats a chi organizza, tre giorni dopo la fine")
+    blocchi = {}
+
+    async def sblocca_finto(oid, automatico=False, solo_se=None):
+        # il calco di _sblocca_sats: lucchetto dell'ordine, riga fresca, la
+        # domanda di chi chiama, poi il pagamento (con un await in mezzo)
+        async with SRV._lucchetti_ordine[oid]:
+            o = vero.execute("SELECT * FROM ordini WHERE id=?", (oid,)).fetchone()
+            if o["stato"] in ("released", "refunded", "refund"):
+                return {"ok": False}
+            if solo_se is not None and not solo_se(o):
+                return {"ok": False, "fermo": True}
+            await asyncio.sleep(0.01)
+            vero.execute("UPDATE ordini SET stato='released' WHERE id=?", (oid,))
+            vero.commit()
+            SBLOCCHI.append((oid, automatico))
+            return {"ok": True}
+    SRV._sblocca_sats = sblocca_finto
+    fine = adesso - 3 * 86400 - 3600      # finita tre giorni e un'ora fa
+
+    def ordine(**k):
+        v = dict(stato="locked", turno_il=fine - 3 * 3600, turno_fine_il=fine,
+                 turno_congedo_il=fine, payout_stato="", disputata=0)
+        v.update(k)
+        cur = vero.execute(
+            "INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, prezzo_sats, "
+            "stato, creato, quantita, turno_il, turno_fine_il, turno_congedo_il, "
+            "payout_stato, disputata, annullato_compratore_il) "
+            "VALUES(?,?,?,?,?,?,1,?,?,?,?,?,?)",
+            (aid, 444, 222, 30000, v["stato"], adesso - 10 * 86400, v["turno_il"],
+             v["turno_fine_il"], v["turno_congedo_il"], v["payout_stato"],
+             v["disputata"], v.get("annullato", 0)))
+        vero.commit()
+        return cur.lastrowid
+    buono = ordine()
+    disputa = ordine(stato="dispute", disputata=1)
+    in_volo = ordine(payout_stato="in_volo")
+    annullato = ordine(annullato=adesso)
+    senza_turno = ordine(turno_il=0)
+    presto = ordine(turno_fine_il=adesso - 86400, turno_il=adesso - 86400 - 3600)
+    AVVISI.clear()
+    SBLOCCHI.clear()
+    esegui(SRV.giro_turni())
+    prova("primo giro: l'avviso a chi ha prenotato, niente sats ancora",
+          (True, []), (any(t == 444 and "Domani i sats" in x for t, x in AVVISI),
+                       SBLOCCHI))
+    prova("...l'avviso solo a chi e' a un giorno dai sats (non a chi ha finito ieri)",
+          (True, 0), (riga(buono)["turno_avviso_rilascio_il"] > 0,
+                      riga(presto)["turno_avviso_rilascio_il"]))
+    SRV.time.time = lambda: adesso + 21 * 3600
+    try:
+        async def due_giri():
+            await asyncio.gather(SRV.giro_turni(), SRV.giro_turni())
+        esegui(due_giri())
+    finally:
+        SRV.time.time = vero_ora
+    prova("21 ore dopo l'avviso: i sats a chi organizza, UNA volta sola con due "
+          "giri insieme", [(buono, True)], [x for x in SBLOCCHI if x[0] == buono])
+    prova("mai con una disputa, un pagamento in volo, un annullo, senza turno",
+          [], [x for x in SBLOCCHI if x[0] in (disputa, in_volo, annullato, senza_turno)])
+    prova("...e chi ha finito ieri aspetta ancora", [],
+          [x for x in SBLOCCHI if x[0] == presto])
+    # controprove della domanda sotto il lucchetto
+    o_b = riga(buono)
+    prova("controprova: la domanda dice si' sulla riga buona di prima", True,
+          SRV._turno_rilasciabile({**dict(o_b), "stato": "locked"}))
+    prova("...e no se nel frattempo si e' aperta una disputa", False,
+          SRV._turno_rilasciabile({**dict(o_b), "stato": "dispute", "disputata": 1}))
+    prova("...e no senza l'avviso", False,
+          SRV._turno_rilasciabile({**dict(o_b), "stato": "locked",
+                                   "turno_avviso_rilascio_il": 0}))
+    prova("...e no su una disputa chiusa che ha rimesso l'ordine in «locked»", False,
+          SRV._turno_rilasciabile({**dict(o_b), "stato": "locked", "disputata": 1}))
+    prova("...e no con un pagamento gia' segnato", False,
+          SRV._turno_rilasciabile({**dict(o_b), "stato": "locked",
+                                   "payout_stato": "uscito"}))
 
 
 if __name__ == "__main__":

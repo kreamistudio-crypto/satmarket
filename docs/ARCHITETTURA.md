@@ -42083,7 +42083,7 @@ dette: lo schema e' quello del B&B (vedi «LE PRENOTAZIONI DEL B&B»).
 - ANNULLO DI UNA DATA: POST /api/turni/{aid}/annulla-data {il} (chi
   organizza): la data esce (dalle `date`, o in `turni.tolti` per la
   settimana), i 'creato' diventano 'annullato', i 'locked' si
-  rimborsano. La Modifica non puo' togliere una data con prenotazioni
+  rimborsano (dalla revisione: vedi le cure qui sotto). La Modifica non puo' togliere una data con prenotazioni
   (`turni_spariti`, 409) e tiene i `tolti` (`turni_tieni_tolti`).
 - IL GIRO (`giro_turni`, nel giro dei solleciti): promemoria del giorno
   prima a tutti e due (timbro `turno_ricordato_il`), «Com'e' andata?» dopo
@@ -42096,16 +42096,44 @@ dette: lo schema e' quello del B&B (vedi «LE PRENOTAZIONI DEL B&B»).
   dell'annuncio), tiene gli d in `annunci.turni_nostr` e manda il kind 5
   per le date tolte. Mai dati di chi prenota.
 - I SATS: nel deposito di garanzia (la cassaforte del mercatino) dal
-  pagamento al «Tutto ok» di chi prenota, come ogni servizio.
+  pagamento al «Tutto ok» di chi prenota, come ogni servizio. Se il
+  «Tutto ok» non arriva, vanno da soli a chi organizza
+  `TURNI_RILASCIO_GIORNI` (3) giorni dopo `turno_fine_il`: il giro manda
+  prima «⏳ Domani i sats…» (timbro `ordini.turno_avviso_rilascio_il`, a
+  fine + 2 giorni) e sblocca solo almeno 20 ore dopo l'avviso, con
+  `_sblocca_sats(automatico=True, solo_se=_turno_rilasciabile)`: la
+  domanda (pura) si fa sulla riga fresca SOTTO `_lucchetti_ordine`, cosi'
+  due giri insieme pagano una volta sola. Mai con disputa (anche chiusa:
+  `disputata`), annullo, `payout_stato` o pagamento in volo, mai senza
+  `turno_il`.
+- LE CURE DELLA REVISIONE (18 dic 2026, sera):
+  * la fattura in euro vive ore: un 'creato' tiene i posti anche oltre
+    `TURNI_CREATO_TIENE_S` finche' `fattura_scade` e' nel futuro
+    (`_turni_presi`, `_turni_presi_di`, che esclude anche l'ordine stesso
+    con `salvo_ordine`); `turni_ricontrolla` conta anche la fattura viva
+    dello stesso compratore (salvo_compratore=0);
+  * `_incassa_ordine`, prima del CAS a 'locked', chiede
+    `turni_incasso_ok`: data sparita, cominciata o piena (senza contare
+    l'ordine) = CAS a 'refund' come la fattura annullata pagata tardi e
+    `_rimborsa_annullata_pagata`, mai una vendita;
+  * `_rimborsa_compratore` riaccende annuncio, Nostr e canale SOLO se
+    l'annuncio era 'attivo' o 'venduto' (uno in revisione o rimosso
+    resta com'e': vale per TUTTI i rimborsi, non solo i turni);
+  * annullo di una data: i 'creato' di chi ha gia' mandato gli euro
+    (`salvadanaio_ferma_annullo` / `via_euro_ferma_annullo`) restano, e
+    se i sats arrivano li rimanda indietro l'incasso; gli altri si
+    chiudono e ricevono «Non pagare»;
+  * Nostr fuori dall'orologio: `_turni_nostr_giro` in `create_task`, un
+    giro alla volta (`_TURNI_NOSTR_GIRO`), al piu' `TURNI_NOSTR_PER_GIRO`
+    eventi per giro, e solo a leva accesa;
+  * si prenotano solo le date che `turni_prossimi` mostra, fino a
+    `SERVIZIO_MAX_GIORNI` (60) giorni avanti, come i servizi;
+  * a leva spenta il giro manda lo stesso promemoria, congedo, avviso e
+    rimborsi degli ordini gia' presi (spenta vuol dire niente prenotazioni
+    nuove, non abbandonare quelle vive).
 Client: `turnoPrenotabile`, `turnoScelto` (scelto toccando una riga in
 `#szdTurni`), `etichettaAcquista` («📅 Scegli la data» / «Prenota»),
 `pannelloPosto` nell'ordine. Collaudo `collaudo_posti_turni`.
-
-DA FARE (secondo push): la prenotazione di un turno (`turno_il` alla
-cassa, posti ricontati, persone), l'annullo di chi prenota con la regola
-`annullo`, l'annullo di una data da chi organizza (rimborso a tutti), il
-promemoria del giorno prima, Nostr NIP-52. Finche' non c'e', un turno si
-compra come un servizio e la data si conferma in chat.
 
 ## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
 Una CASA e' un annuncio servizio in «Case e soggiorni» (`BNB_CATEGORIA`,
