@@ -42157,6 +42157,19 @@ Client: `turnoPrenotabile`, `turnoScelto` (scelto toccando una riga in
   niente 31923 per i tavoli (un ristorante aperto ogni sera riempirebbe i
   calendari). Client: `turniTavoli`, `turniAggiungiTavolo`, scheda «🍴
   Prenota un tavolo».
+  IL TAVOLO TIENE DUE ORE (revisione della promozione, 18 dic sera): per
+  un turno di tipo «tavolo» i posti presi sono quelli con `turno_il` a
+  meno di `TURNI_TAVOLO_DURATA` minuti (`_turno_finestra`,
+  `_turni_presi_vicini` per la lista, `finestra=` in `_turni_presi_di`
+  per porta, ricontrollo, incasso e lapide): 20 coperti con fasce 20:00,
+  20:30 e 21:00 non sono 60 caparre. Finestra simmetrica e prudente: chi
+  arriva alle 21:00 toglie anche alle 20:00. La scheda va a GIORNI coi
+  bottoni (tavoli e lezioni; si parte dal giorno del filtro), le cene
+  mostrano 8 date e «Vedi altre date»; chi organizza ha «Chiudi» per
+  data (la rotta `annulla-data`). Negli Ordini `turno_tavolo` (dal
+  calendario dell'annuncio, che non esce) mette la riga della caparra.
+  La soglia «solo on-chain» di `compra` salta per i posti (`not turno`),
+  e la porta on-chain del client non si offre.
 
 ## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
 Una CASA e' un annuncio servizio in «Case e soggiorni» (`BNB_CATEGORIA`,

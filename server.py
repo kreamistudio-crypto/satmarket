@@ -71579,7 +71579,8 @@ def turni_con_posti(con, a, adesso: int) -> list:
     presi = _turni_presi(con, int(a["id"]), adesso)
     out = []
     for x in turni_prossimi(t, adesso):
-        x["liberi"] = max(0, x["posti"] - presi.get(x["il"], 0))
+        x["liberi"] = max(0, x["posti"] - _turni_presi_vicini(
+            presi, x["il"], _turno_finestra(x)))
         out.append(x)
     return out
 
@@ -71680,20 +71681,46 @@ def turno_esiste(t: dict, il: int) -> dict | None:
     return None
 
 
+def _turno_finestra(x) -> int:
+    """I secondi in cui un turno tiene i suoi posti attorno al suo inizio.
+    Un TAVOLO resta occupato TURNI_TAVOLO_DURATA minuti (revisione della
+    promozione del 18 dic): 20 coperti con fasce 20:00, 20:30 e 21:00 non
+    diventano 60 caparre, e chi siede alle 20:00 tiene il posto anche
+    alle 21:00, non alle 22:00. Le cene e le lezioni contano solo il
+    loro inizio: 0. PURA."""
+    return TURNI_TAVOLO_DURATA * 60 if (x or {}).get("tipo") == "tavolo" \
+        else 0
+
+
+def _turni_presi_vicini(presi: dict, il: int, finestra: int) -> int:
+    """Le persone di `presi` ({turno_il: persone}) che tengono il turno
+    `il`: quelle del suo inizio, o con la finestra (i tavoli) quelle
+    sedute a meno di `finestra` secondi. PURA."""
+    if finestra <= 0:
+        return int(presi.get(il, 0))
+    return sum(int(n) for j, n in presi.items() if abs(int(j) - il) < finestra)
+
+
 def _turni_presi_di(con, annuncio_id: int, il: int, adesso: int,
-                    salvo_compratore: int = 0, salvo_ordine: int = 0) -> int:
+                    salvo_compratore: int = 0, salvo_ordine: int = 0,
+                    finestra: int = 0) -> int:
     """Le persone che tengono il turno `il`, senza le fatture 'creato'
     di `salvo_compratore` (chi ricompra rifa' la sua: la vecchia muore)
     e senza l'ordine `salvo_ordine` (all'incasso: chi paga non si conta
     due volte). Un 'creato' tiene finche' la sua fattura vive, come in
-    `_turni_presi`."""
+    `_turni_presi`. Con la `finestra` (i tavoli, `_turno_finestra`)
+    contano anche i turni cominciati o da cominciare a meno di tanti
+    secondi."""
     seg = ",".join("?" * len(BNB_ORDINE_TIENE))
+    f = max(0, int(finestra or 0))
     r = con.execute(
         f"SELECT COALESCE(SUM(quantita),0) AS n FROM ordini "
-        f"WHERE annuncio_id=? AND turno_il=? AND id!=? AND (stato IN ({seg}) "
+        f"WHERE annuncio_id=? AND turno_il>? AND turno_il<? AND id!=? "
+        f"AND (stato IN ({seg}) "
         f"OR (stato='creato' AND (COALESCE(fattura_scade,0)>=? OR creato>=?) "
         f"AND compratore_id!=?))",
-        (int(annuncio_id), int(il), int(salvo_ordine), *BNB_ORDINE_TIENE,
+        (int(annuncio_id), int(il) - max(f, 1), int(il) + max(f, 1),
+         int(salvo_ordine), *BNB_ORDINE_TIENE,
          adesso, adesso - TURNI_CREATO_TIENE_S,
          int(salvo_compratore))).fetchone()
     return int(r["n"] or 0)
@@ -71745,7 +71772,8 @@ def turni_per_compra(con, d: dict, user: dict, a) -> dict | None:
     except (TypeError, ValueError):
         richiesti = 1
     liberi = x["posti"] - _turni_presi_di(con, int(a["id"]), x["il"],
-                                          adesso, user["id"])
+                                          adesso, user["id"],
+                                          finestra=_turno_finestra(x))
     if richiesti > liberi:
         con.close()
         raise HTTPException(409, "Per questa data non ci sono più posti"
@@ -71768,7 +71796,8 @@ def turni_ricontrolla(con, a, x: dict, richiesti: int, user_id: int) -> bool:
     # (revisione del 18 dic) qui nessuno e' salvo: la fattura vecchia di
     # chi ricompra e' ancora viva finche' questa non nasce
     return bool(y) and richiesti <= y["posti"] - _turni_presi_di(
-        con, int(a["id"]), x["il"], int(time.time()), 0)
+        con, int(a["id"]), x["il"], int(time.time()), 0,
+        finestra=_turno_finestra(y))
 
 
 def turni_lega_ordine(con, x: dict, ordine_id: int):
@@ -71803,7 +71832,8 @@ def turni_incasso_ok(con, o) -> bool:
     if not y or y["il"] <= adesso:
         return False
     return int(o["quantita"] or 1) <= y["posti"] - _turni_presi_di(
-        con, int(a["id"]), il, adesso, 0, salvo_ordine=int(o["id"]))
+        con, int(a["id"]), il, adesso, 0, salvo_ordine=int(o["id"]),
+        finestra=_turno_finestra(y))
 
 
 def turni_lapide_vendibile(con, o, a) -> bool:
@@ -71814,7 +71844,8 @@ def turni_lapide_vendibile(con, o, a) -> bool:
     if not y or y["il"] <= int(time.time()):
         return False
     return int(o["quantita"] or 1) <= y["posti"] - _turni_presi_di(
-        con, int(a["id"]), y["il"], int(time.time()))
+        con, int(a["id"]), y["il"], int(time.time()),
+        finestra=_turno_finestra(y))
 
 
 def turni_spariti(con, annuncio_id: int, nuovo: str, adesso: int) -> list:
@@ -73414,8 +73445,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # 2026 anche con l'offerta accettata e il codice sconto, che on-chain
     # ora si pagano (cantiere offerta-onchain): la cifra e' quella pattuita.
     # (13 dic 2026) Una PRENOTAZIONE no: si paga in Lightning o con
-    # $₿aratto (il 2-di-3 non sa tenere un soggiorno), anche sopra soglia
-    if onchain_ammesso(user["id"]) and not pren:
+    # $₿aratto (il 2-di-3 non sa tenere un soggiorno), anche sopra soglia.
+    # (18 dic 2026, revisione della promozione) Nemmeno un POSTO a una
+    # cena, una lezione o un tavolo: `turni_per_compra` rifiuta l'on-chain,
+    # e una tavolata sopra soglia restava senza nessuna strada per pagare
+    if onchain_ammesso(user["id"]) and not pren and not turno:
         cambio_ora = cambio_noto_ora()
         if (onchain_solo(totale, cambio_ora)
                 and not _onchain_porta_chiusa(user["id"], a["venditore_id"])[0]
@@ -136776,8 +136810,24 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
         righe = [r for r in righe
                  if not (r.get("pagata_da_annullata_il")
                          and r["compratore_id"] != user["id"])]
+    # (18 dic 2026, revisione della promozione) IL TAVOLO DI UN LOCALE:
+    # il calendario dell'annuncio (letto qui, mai mandato) dice se il
+    # posto prenotato e' un tavolo, e l'ordine porta la riga della
+    # caparra che si scala dal conto
+    tavoli_annuncio = {}
+    con_turno = {int(r["annuncio_id"]) for r in righe
+                 if r.get("turno_il") and r.get("annuncio_id")}
+    if con_turno:
+        seg_t = ",".join("?" * len(con_turno))
+        for x in con.execute(f"SELECT id, turni FROM annunci WHERE id IN "
+                             f"({seg_t})", tuple(con_turno)).fetchall():
+            t_ann = turni_letti(x)
+            tavoli_annuncio[int(x["id"])] = t_ann.get("modo") == "locale" \
+                and bool(turni_a_righe(t_ann))
     adesso_fb = int(time.time())
     for r in righe:
+        r["turno_tavolo"] = 1 if r.get("turno_il") and tavoli_annuncio.get(
+            int(r.get("annuncio_id") or 0)) else 0
         r["mio_foto"] = foto_recensione(r["mio_foto"])
         r["suo_foto"] = foto_recensione(r["suo_foto"])
         # i due gesti sul mio feedback li decide il GIUDICE, qui: il

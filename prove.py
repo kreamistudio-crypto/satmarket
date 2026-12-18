@@ -177141,7 +177141,7 @@ def prove_onchain_solo_sopra_soglia():
           (True, True, True, True),
           ('raise HTTPException(409, f"Sopra {onchain_solo_soglia()} € si "' in compra,
            compra.index("return await _onchain_compra(user, a, richiesti, totale")
-           < compra.index("    if onchain_ammesso(user[\"id\"]) and not pren:\n        cambio_ora = cambio_noto_ora()")
+           < compra.index("    if onchain_ammesso(user[\"id\"]) and not pren and not turno:\n        cambio_ora = cambio_noto_ora()")
            < compra.index("cf = cassaforte_nuova()"),
            "and not _onchain_porta_chiusa(user[\"id\"], a[\"venditore_id\"])[0]" in compra,
            "and not onchain_sopra_il_tetto(totale, cambio_ora)" in compra))

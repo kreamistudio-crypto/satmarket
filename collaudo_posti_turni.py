@@ -534,6 +534,7 @@ def main():
 
     cure(vero, riga, liberi, ts, g, adesso, cena)
     tavoli(vero, riga, liberi, ts, g, adesso, cena)
+    tavoli_due_ore(vero, liberi, ts, g, adesso, cena)
 
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
@@ -868,6 +869,83 @@ def tavoli(vero, riga, liberi, ts, g, adesso, cena):
     esegui(SRV._turni_nostr_in_pari(int(time.time())))
     prova("controprova: le stesse righe come lezioni escono su Nostr", True,
           any(any(x[0] == "d" and x[1].startswith(mio) for x in e["tags"]) for e in EVENTI))
+
+
+def tavoli_due_ore(vero, liberi, ts, g, adesso, cena):
+    """18. IL TAVOLO RESTA OCCUPATO DUE ORE (revisione della promozione del
+    18 dic): 20 coperti con fasce 20:00, 20:30 e 21:00 non diventano 60
+    caparre; il tavolo delle 22:00 resta libero. Piu' «Chiudi» di chi
+    organizza su una data senza prenotazioni, la riga della caparra
+    negli Ordini e il «solo on-chain» che non vale per i posti."""
+    print("\n— 18. il tavolo tiene due ore, «Chiudi», caparra negli Ordini")
+    oggi = SRV._bnb_oggi(adesso)
+    n = next(i for i in range(2, 9) if (oggi + timedelta(days=i)).weekday() == 5)
+    a20, a2030, a21, a22 = (ts(g(n), h) for h in ("20:00", "20:30", "21:00", "22:00"))
+    prova("pura: con la finestra contano le persone a meno di 2 ore, senza solo l'inizio",
+          (9, 4, 0), (SRV._turni_presi_vicini({a20: 4, a21: 5, a22 + 3600: 7}, a2030, 7200),
+                      SRV._turni_presi_vicini({a20: 4, a21: 5}, a20, 0),
+                      SRV._turni_presi_vicini({a20: 4}, a22, 7200)))
+    chi(222)
+    loc = {**cena, "titolo": "Pizzeria del Sabato", "prezzo_sats": 2000,
+           "turni": {"modo": "locale", "orari": "Sab 19-24", "annullo": 12,
+                     "righe": [{"g": 5, "h": h, "posti": 20}
+                               for h in ("20:00", "20:30", "21:00", "22:00")]}}
+    lid = pubblica(loc)["id"]
+    chi(444)
+    compra({"annuncio_id": lid, "quantita": 20, "turno_il": a20})
+    prova("20 persone alle 20:00: pieno alle 20:00, 20:30 e 21:00, libero alle 22:00",
+          (0, 0, 0, 20), tuple(liberi(lid, x) for x in (a20, a2030, a21, a22)))
+    chi(555)
+    alza("alle 21:00 non si vende un'altra caparra", lambda: compra(
+         {"annuncio_id": lid, "quantita": 1, "turno_il": a21}), codici=(409,))
+    r = compra({"annuncio_id": lid, "quantita": 2, "turno_il": a22})
+    prova("alle 22:00 si prenota", True, bool(r.get("ordine_id", r.get("id"))))
+    gia = SRV.TURNI_TAVOLO_DURATA
+    try:
+        SRV.TURNI_TAVOLO_DURATA = 0
+        prova("controprova: senza la finestra le 21:00 tornano libere", 20,
+              liberi(lid, a21))
+    finally:
+        SRV.TURNI_TAVOLO_DURATA = gia
+    # gli Ordini dicono che e' un tavolo (la caparra si scala dal conto)
+    chi(444)
+    mio = [o for o in SRV.miei_ordini(0, "", "") if o["annuncio_id"] == lid]
+    altri = [o for o in SRV.miei_ordini(0, "", "") if o.get("turno_il") and o["annuncio_id"] != lid]
+    prova("negli Ordini il posto al tavolo porta turno_tavolo, la cena no, "
+          "e il calendario dell'annuncio non esce", (True, 1, False, False),
+          (bool(mio), mio[0]["turno_tavolo"] if mio else None,
+           any(o["turno_tavolo"] for o in altri), any("turni" in o for o in mio)))
+    # «Chiudi» di chi organizza: una data senza prenotazioni esce dal calendario
+    chi(222)
+    altra = next(x["il"] for x in SRV.turni_annuncio(lid)["turni"] if x["il"] > a22)
+    corpo({"il": altra})
+    r = esegui(SRV.turni_annulla_data(lid, None))
+    prova("«Chiudi» una data vuota: nessun rimborso e la data sparisce", (0, False),
+          (r.get("rimborsati"), any(x["il"] == altra for x in SRV.turni_annuncio(lid)["turni"])))
+    # il «solo on-chain» sopra soglia non ferma un posto: si paga in Lightning
+    chi(222)
+    caro = pubblica({**loc, "titolo": "Cena di gala", "prezzo_sats": 900000})["id"]
+    chi(555)
+    vecchi = (SRV.onchain_ammesso, SRV.onchain_solo, SRV._onchain_porta_chiusa,
+              SRV.onchain_sopra_il_tetto)
+    try:
+        SRV.onchain_ammesso = lambda *a, **k: True
+        SRV.onchain_solo = lambda *a, **k: True
+        SRV._onchain_porta_chiusa = lambda *a, **k: (None, "")
+        SRV.onchain_sopra_il_tetto = lambda *a, **k: False
+        r = compra({"annuncio_id": caro, "quantita": 1, "turno_il": a22})
+        prova("sopra la soglia dell'on-chain un tavolo si paga lo stesso in Lightning",
+              True, bool(r.get("ordine_id", r.get("id"))))
+        chi(222)
+        nudo = pubblica({k: v for k, v in loc.items() if k != "turni"}
+                        | {"titolo": "Consulenza sul menu", "prezzo_sats": 900000})["id"]
+        chi(555)
+        alza("controprova: un servizio senza posti sopra soglia resta solo on-chain",
+             lambda: compra({"annuncio_id": nudo, "quantita": 1}),
+             codici=(409,), dentro="solo on-chain")
+    finally:
+        (SRV.onchain_ammesso, SRV.onchain_solo, SRV._onchain_porta_chiusa,
+         SRV.onchain_sopra_il_tetto) = vecchi
 
 
 if __name__ == "__main__":

@@ -3440,6 +3440,15 @@
   .szd-turni .r.tsel.on{border-color:#F7931A;background:rgba(247,147,26,.1);box-shadow:0 0 0 1px #F7931A inset}
   .szd-turni .r.tsel.on b::before{content:'✓ ';color:#c2690c}
   .szd-turni b.sotto{margin:12px 0 2px}
+  /* i giorni a bottoni dei tavoli e delle lezioni, «Vedi altre date», «Chiudi» */
+  .szd-turni .gg{display:flex;gap:6px;overflow-x:auto;margin:2px 0 6px;padding-bottom:2px;scrollbar-width:none}
+  .szd-turni .gg::-webkit-scrollbar{display:none}
+  .szd-turni .gg button{flex:0 0 46px;padding:6px 0;border:1.5px solid var(--line,rgba(0,0,0,.12));border-radius:12px;background:none;color:inherit;cursor:pointer}
+  .szd-turni .gg button span{display:block;font:800 10.5px/1 'Nunito',sans-serif;text-transform:capitalize;opacity:.7}
+  .szd-turni .gg button b{display:block;margin-top:3px;font:800 17px/1 'Baloo 2',sans-serif}
+  .szd-turni .gg button.on{border-color:#F7931A;background:rgba(247,147,26,.12)}
+  .szd-turni .altre{display:block;width:100%;margin-top:6px;padding:8px;border:0;border-radius:10px;background:rgba(0,0,0,.05);color:inherit;font:800 13px/1 'Nunito',sans-serif;cursor:pointer}
+  .szd-turni .r .chiudi{flex:none;margin-left:8px;padding:5px 9px;border:1px solid #c2410c;border-radius:9px;background:none;color:#c2410c;font:800 12px/1 'Nunito',sans-serif;cursor:pointer}
   .acq-turno{margin-top:4px;font:700 13px/1.3 'Nunito',sans-serif;color:var(--muted)}
   .acq-turno b{color:var(--text,inherit)}
   /* il modulo Vendi: le date, le lezioni, gli orari */
@@ -20155,14 +20164,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'f1353beae3';
+const LINGUA_VER = 'a84051a2de';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '7f1095373e';
+const LINGUA_VER_ES = '036ac59558';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -28463,6 +28472,8 @@ function mapOrder(o){
        e le ore della regola d'annullo fotografate sull'ordine */
     turnoIl:o.turno_il||0, turnoFineIl:o.turno_fine_il||0,
     turnoAnnullo:(o.turno_annullo ?? -1),
+    /* il tavolo di un locale: la caparra si scala dal conto */
+    turnoTavolo:!!o.turno_tavolo,
     appuntamentoProposte:o.appuntamento_proposte||0,
     accessoIl:o.accesso_il||0,
     /* la rete scelta da chi compra ('' = non dichiarata: ordini
@@ -31605,18 +31616,66 @@ function turniScheda(l){
   return `<div class="szd-turni" id="szdTurni"><b>${t.modo === 'settimana' ? '🗓 Orario della settimana' : '📅 Le prossime date'}</b>${sett}
     <div class="tl" id="szdTurniDate">${prime}</div>${ann}</div>`;
 }
+/* (revisione della promozione del 18 dic) un ristorante aperto tutte le
+   sere ha decine di fasce: i tavoli e le lezioni vanno a GIORNI coi
+   bottoni (si parte dal giorno scelto nel filtro della sezione), le cene
+   mostrano le prime otto date e «Vedi altre date». Chi organizza vede
+   accanto a ogni data «Chiudi»: la data esce dal calendario e chi
+   l'aveva pagata riceve tutto indietro (la stessa rotta dell'ordine). */
+let turniSchedaGiorno = {};      /* id annuncio -> giorno mostrato */
+let turniSchedaTutte = {};       /* id annuncio -> «Vedi altre date» aperto */
+const TURNI_SCHEDA_PRIME = 8;
 function turniSchedaRighe(id){
-  const l = currentListing, tt = (turniSchedaLista[id] || []).slice(0, 8);
-  if (!tt.length) return `<div class="r"><span>Nuove date in arrivo.</span></div>`;
+  const l = currentListing, tutti = turniSchedaLista[id] || [];
+  if (!tutti.length) return `<div class="r"><span>Nuove date in arrivo.</span></div>`;
   const tocca = l && turnoPrenotabile(l);
-  return tt.map(t => {
+  const mio = !!(l && myTgId && l.sellerId === myTgId && turniVivi(l));
+  const t0 = (l && l.turni) || {};
+  const giorni = [...new Set(tutti.map(x => x.giorno))];
+  let tt = tutti, testa = '', coda = '', perGiorno = false;
+  if ((t0.modo === 'settimana' || turniTavoli(t0)) && giorni.length > 1) {
+    perGiorno = true;
+    const filtro = l && l.cat === 'Yoga e olistica' ? sezSt('olistica').giornoOl : sezSt('mangiare').giorno;
+    let g = turniSchedaGiorno[id];
+    if (!giorni.includes(g)) g = giorni.includes(filtro) ? filtro : (tutti.find(x => x.liberi > 0) || tutti[0]).giorno;
+    turniSchedaGiorno[id] = g;
+    testa = `<div class="gg">${giorni.map(k => { const d = new Date(k + 'T12:00:00');
+      return `<button type="button"${k === g ? ' class="on"' : ''} onclick="turniSchedaDi(${id}, '${k}')"><span>${SZ_GG[d.getDay()]}</span><b>${d.getDate()}</b></button>`; }).join('')}</div>`;
+    tt = tutti.filter(x => x.giorno === g);
+  } else if (!turniSchedaTutte[id] && tutti.length > TURNI_SCHEDA_PRIME) {
+    tt = tutti.slice(0, TURNI_SCHEDA_PRIME);
+    coda = `<button type="button" class="altre" onclick="turniSchedaAltre(${id})">Vedi altre date</button>`;
+  }
+  return testa + tt.map(t => {
     const on = turnoScelto && turnoScelto.id === id && turnoScelto.il === t.il;
-    const disc = l && l.turni && l.turni.modo === 'settimana' ? ` · ${esc(TURNI_DISC[t.tipo] || TURNI_DISC.altro)}` : '';
-    const dentro = `<b>${esc(turnoQuando(t))}</b><span>${disc ? disc.slice(3) : ''}</span><i class="${t.liberi > 0 ? '' : 'pieno'}">${turnoPosti(t.liberi)}</i>`;
+    const disc = t0.modo === 'settimana' ? ` · ${esc(TURNI_DISC[t.tipo] || TURNI_DISC.altro)}` : '';
+    const quando = perGiorno ? esc(t.ora) : esc(turnoQuando(t));
+    const dentro = `<b>${quando}</b><span>${disc ? disc.slice(3) : ''}</span><i class="${t.liberi > 0 ? '' : 'pieno'}">${turnoPosti(t.liberi)}</i>`;
+    if (mio) return `<div class="r">${dentro}<button type="button" class="chiudi" onclick="turnoChiudiData(this, ${id}, ${t.il})">Chiudi</button></div>`;
     return tocca && t.liberi > 0
       ? `<button type="button" class="r tsel${on ? ' on' : ''}" onclick="turnoScegli(${id}, ${t.il})">${dentro}</button>`
       : `<div class="r">${dentro}</div>`;
-  }).join('');
+  }).join('') + coda;
+}
+function turniSchedaDi(id, g){
+  haptic();
+  turniSchedaGiorno[id] = g;
+  const box = el('szdTurniDate'); if (box) box.innerHTML = turniSchedaRighe(id);
+}
+function turniSchedaAltre(id){
+  haptic();
+  turniSchedaTutte[id] = true;
+  const box = el('szdTurniDate'); if (box) box.innerHTML = turniSchedaRighe(id);
+}
+async function turnoChiudiData(btn, id, il){
+  haptic();
+  if (!btn.dataset.sicuro) { btn.dataset.sicuro = '1'; btn.textContent = 'Tocca di nuovo: chiudo'; return; }
+  const ripristina = bottoneInAttesa(btn, 'Chiudo…');
+  try {
+    const r = await turniChiedi(`${id}/annulla-data`, {il});
+    toast(r.rimborsati ? `✖️ Data chiusa: ${r.rimborsati === 1 ? '1 prenotazione rimborsata' : `${r.rimborsati} prenotazioni rimborsate`}` : '✖️ Data chiusa', 5000);
+    await turniSchedaCarica(id);
+  } catch (e) { toast(e.message, 6000); ripristina(); }
 }
 function turnoScegli(id, il){
   const l = currentListing; if (!l || +l.id !== id) return;
@@ -31684,6 +31743,7 @@ function pannelloPosto(o){
     <div class="payout">
       <h4>📅 La tua prenotazione</h4>
       <div class="hint"><b>${quando}</b> · ${persone}. Indicazioni e domande nella chat dell'ordine. Dopo, conferma qui che è andato tutto bene: i sats vanno a chi organizza.</div>
+      ${o.turnoTavolo ? `<div class="hint">💰 Hai pagato la caparra: il locale la scala dal conto.</div>` : ''}
       ${o.state === 'locked' && ora < entro ? `<div class="hint">↩️ Puoi annullare con rimborso intero fino a ${esc(dataAppuntamento(entro))}.</div>
       <button class="btn piano" onclick="turnoAnnullaPosto(this, ${o.id})">✖️ Annulla la prenotazione</button>`
       : o.state === 'locked' && ora < o.turnoIl ? `<div class="hint">↩️ Il tempo per annullare con rimborso è passato: se non puoi venire, scrivi a chi organizza nella chat.</div>` : ''}
@@ -31692,6 +31752,7 @@ function pannelloPosto(o){
     <div class="payout">
       <h4>📅 La prenotazione</h4>
       <div class="hint"><b>${quando}</b> · ${persone}. I sats sono nel deposito di garanzia: arrivano a te quando chi ha prenotato conferma che è andato tutto bene.</div>
+      ${o.turnoTavolo ? `<div class="hint">💰 È la caparra: scalala dal conto.</div>` : ''}
       ${o.state === 'locked' && ora < o.turnoIl ? `<div class="hint">Se questa data salta, annullala: i soldi tornano a tutti quelli che l'avevano prenotata e la data esce dal calendario.</div>
       <button class="btn piano" onclick="turnoAnnullaData(this, ${o.annuncioId || 0}, ${o.turnoIl})">✖️ Annulla questa data</button>` : ''}
     </div>`;
@@ -47902,7 +47963,7 @@ function renderAcquisto(){
       : `<span class="mono">${cifraPiena}</span>`;
     articoli = `<div class="acq-art">
       ${facciaMini(x, 0)}
-      <div class="acq-col"><div class="acq-tit">${esc(x ? x.title : '')}</div>${qtaUi}${d.turno ? `<div class="acq-turno">📅 <b>${esc(turnoQuando(d.turno))}</b> · ${d.qta === 1 ? '1 persona' : fmt(d.qta) + ' persone'}</div>` : ''}</div>
+      <div class="acq-col"><div class="acq-tit">${esc(x ? x.title : '')}</div>${qtaUi}${d.turno ? `<div class="acq-turno">📅 <b>${esc(turnoQuando(d.turno))}</b> · ${d.qta === 1 ? '1 persona' : fmt(d.qta) + ' persone'}</div>${x && x.turni && turniTavoli(x.turni) ? `<div class="acq-turno">💰 Caparra: si scala dal conto.</div>` : ''}` : ''}</div>
       <span class="acq-prezzo">${prezzoArt}${scontoTag}</span>
     </div>`;
   }
@@ -97994,6 +98055,10 @@ function portaOnchainPossibile(l, offAcc){
      (o in euro con $₿aratto per la casa): il server l'on-chain lo
      rifiuta, la porta non si offre (revisione 13 dic) */
   if (l.bnbNottiMin > 0 || l.prestito) return false;
+  /* (18 dic 2026, revisione della promozione) nemmeno un posto a una
+     cena, una lezione o un tavolo: Lightning o $₿aratto, anche sopra la
+     soglia dell'on-chain (il server salta la regola per i posti) */
+  if (typeof turniVivi === 'function' && turniVivi(l) && l.consegna === 'servizio' && turniPrenota) return false;
   if (acqDati.tipo === 'mono') return true;
   /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-onchain, piano
      approvato da Andrea): con la leva, e mai con un accordo, sul carrello
