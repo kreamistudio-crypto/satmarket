@@ -20199,14 +20199,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '2561e17910';
+const LINGUA_VER = 'f7c19b5f58';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a6fcba4da0';
+const LINGUA_VER_ES = '9b94e2c29f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -85737,7 +85737,8 @@ function riempiCameraBeb(c){
 const BNB_SERVIZI = [['wifi','Wi-Fi'],['cucina','Cucina'],['clima','Aria condizionata'],
   ['riscaldamento','Riscaldamento'],['lavatrice','Lavatrice'],['tv','TV'],['bagno','Bagno privato'],
   ['parcheggio','Parcheggio'],['balcone','Balcone o terrazzo'],['giardino','Giardino'],
-  ['piscina','Piscina'],['ascensore','Ascensore'],['accessibile','Accessibile in sedia a rotelle'],
+  ['piscina','Piscina'],['sauna','Sauna'],['idromassaggio','Idromassaggio'],
+  ['sala_yoga','Sala yoga e meditazione'],['ascensore','Ascensore'],['accessibile','Accessibile in sedia a rotelle'],
   ['culla','Culla'],['animali','Animali ammessi'],['non_fumatori','Non fumatori']];
 const BNB_VISTE = [['mare','Vista mare'],['lago','Vista lago'],['montagna','Vista montagna'],
   ['citta','Vista città'],['campagna','Vista campagna']];
@@ -85753,6 +85754,9 @@ const BNB_ICONE = {
   balcone: '<path d="M8 13V6.5a4 4 0 0 1 8 0V13"/><path d="M3 13h18M3 21h18M5 13v8M9 13v8M12 13v8M15 13v8M19 13v8"/>',
   giardino: '<path d="M12 21v-6.5"/><path d="M12 14.5c-3 0-5-2-5-4.6 0-2.7 2.2-6.4 5-6.4s5 3.7 5 6.4c0 2.6-2 4.6-5 4.6z"/><path d="M8 21h8M12 17.5l-2.2-1.8"/>',
   piscina: '<path d="M8 16V5.5a2 2 0 0 1 4 0M14 16V5.5a2 2 0 0 1 4 0M8 9h6M8 12.5h6"/><path d="M2 19.5c2 0 2-1.4 4-1.4s2 1.4 4 1.4 2-1.4 4-1.4 2 1.4 4 1.4 2-1.4 4-1.4"/>',
+  sauna: '<path d="M8 2.5c-1 1.3 1 2.7 0 4M12 2.5c-1 1.3 1 2.7 0 4M16 2.5c-1 1.3 1 2.7 0 4"/><path d="M3 10.5h18M3 15.5h18M5 10.5V21M19 10.5V21M3 21h18"/>',
+  idromassaggio: '<path d="M3 13h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><circle cx="8" cy="9" r="1.3"/><circle cx="12.5" cy="5.5" r="1.7"/><circle cx="16.5" cy="9.5" r="1"/><path d="M6.5 20l-1 1.8M17.5 20l1 1.8"/>',
+  sala_yoga: '<circle cx="12" cy="4.3" r="1.9"/><path d="M12 7.6v6.4M4.5 11.8 8.3 13 12 9.8l3.7 3.2 3.8-1.2"/><path d="M4 19.2c2.6-2.4 5.3-3.6 8-3.6s5.4 1.2 8 3.6M8 17.4l4 2.3 4-2.3"/>',
   ascensore: '<rect x="5" y="2.5" width="14" height="19" rx="2"/><path d="M9 9.5l3-3 3 3M9 14.5l3 3 3-3"/>',
   accessibile: '<circle cx="11" cy="4" r="1.6"/><path d="M11 7.5v5.5h4.5l2 5"/><path d="M11 10h4"/><path d="M8 11.2a5.2 5.2 0 1 0 7.4 6.4"/>',
   culla: '<path d="M4 5v15M20 5v15M4 9.5h16M4 16.5h16M8 9.5v7M12 9.5v7M16 9.5v7"/>',

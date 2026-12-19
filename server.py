@@ -68030,10 +68030,14 @@ BNB_SERVIZI = {
     "riscaldamento": "Riscaldamento", "lavatrice": "Lavatrice", "tv": "TV",
     "bagno": "Bagno privato", "parcheggio": "Parcheggio",
     "balcone": "Balcone o terrazzo", "giardino": "Giardino",
-    "piscina": "Piscina", "ascensore": "Ascensore",
+    "piscina": "Piscina", "sauna": "Sauna", "idromassaggio": "Idromassaggio",
+    "sala_yoga": "Sala yoga e meditazione", "ascensore": "Ascensore",
     "accessibile": "Accessibile in sedia a rotelle", "culla": "Culla",
     "animali": "Animali ammessi", "non_fumatori": "Non fumatori",
 }
+# (19 dic 2026, Luca di «Un tempo per te»: «nei servizi del b&b metterei
+# anche sauna, idromassaggio, shala per yoga e meditazioni») tre voci in
+# piu', dopo la piscina: il benessere della casa sta insieme
 BNB_VISTE = {"mare": "Vista mare", "lago": "Vista lago",
              "montagna": "Vista montagna", "citta": "Vista città",
              "campagna": "Vista campagna"}

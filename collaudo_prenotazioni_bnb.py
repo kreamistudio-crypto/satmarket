@@ -974,7 +974,7 @@ def main():
                                               (i,)).fetchone()[0] or "{}")
     fatta = pubblica({**casa, "titolo": "Casa coi servizi",
                       "bnb_dettagli": {"mq": "65", "camere": 2, "letti": 3, "bagni": True,
-                                       "servizi": ["tv", "wifi", "wifi", "sauna", 7],
+                                       "servizi": ["tv", "wifi", "wifi", "eliporto", 7],
                                        "vista": "mare", "altro": "x"}})["id"]
     prova("i dettagli della casa nascono puliti: numeri nel tetto (un vero/falso no), "
           "servizi del catalogo in ordine e senza doppioni, la vista, niente chiavi in piu'",

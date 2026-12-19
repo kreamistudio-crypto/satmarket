@@ -2170,3 +2170,9 @@ frase: Vuoi togliere davvero un vecchio ordine dalla tua lista? Apri un ordine d
 dove: Ordini → «Conclusi» → apri l'ordine → in fondo «🗑 Cancella per sempre».
 leva: CANCELLA_CONCLUSI_ATTIVO
 pubblico: sì
+
+## 2026-12-19 · servizi-benessere-casa
+frase: Hai una casa o un B&B con sauna, idromassaggio o una sala per lo yoga? Ora li spunti tra i servizi, ognuno con la sua icona, e chi cerca li vede nella scheda.
+dove: Vendi → «Case e soggiorni» → «✨ Servizi»; lo stesso in «Modifica».
+leva: nessuna
+pubblico: sì

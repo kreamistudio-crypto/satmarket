@@ -226879,8 +226879,8 @@ def prove_premio_da_vendi():
     _cli_s = re.findall(r"\['([a-z_]+)','([^']+)'\]", mini[mini.index("const BNB_SERVIZI = ["):mini.index("];", mini.index("const BNB_SERVIZI = ["))])
     _cli_v = re.findall(r"\['([a-z_]+)','([^']+)'\]", mini[mini.index("const BNB_VISTE = ["):mini.index("];", mini.index("const BNB_VISTE = ["))])
     _ico = mini[mini.index("const BNB_ICONE = {"):mini.index("\n};", mini.index("const BNB_ICONE = {"))]
-    prova("com'e' fatta la casa: 16 servizi e 5 viste, uguali nei due lati, ognuno con la sua icona",
-          (16, 5, True, True, True),
+    prova("com'e' fatta la casa: 19 servizi e 5 viste, uguali nei due lati, ognuno con la sua icona",
+          (19, 5, True, True, True),
           (len(_srv_s), len(_srv_v), _srv_s == _cli_s, _srv_v == _cli_v,
            all(f"\n  {k}: '<" in _ico for k, _ in _srv_s + _srv_v)))
     prova("...la scheda la mostra sopra la descrizione, e parte col payload della casa",
