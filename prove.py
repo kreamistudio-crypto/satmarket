@@ -226741,6 +226741,48 @@ def prove_richieste():
                '"%s"' % _f in srv[srv.index("FILE_SCOPRIRE = ("):][:900]))
 
 
+def prove_turni_ora_fine():
+    """L'ORA DI FINE E LE ALTRE DATE SULLA CARD (19 dic 2026, Luca: «orario
+    inizio + orario fine» al posto dei minuti, e «vedere che le cene sono
+    su date multiple senza entrarci»). Il server tiene i minuti; il modulo
+    li calcola dall'ora di fine (passata la mezzanotte gira il giorno), la
+    scheda e le card mostrano «20:00–23:00», e la card di una cena con
+    altre date dice «+2 date» sotto il francobollo."""
+    print("\n[l'ora di fine e le altre date sulla card]")
+    import subprocess as _sp, json as _js
+    mini = open("miniapp.html", encoding="utf-8").read()
+    i = mini.index("const turnoMin = h =>")
+    f = mini.index("const turnoPosti = ", i)
+    js = ("const SZ_GG=['dom','lun','mar','mer','gio','ven','sab'];"
+          "const SZ_MESI=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];"
+          + mini[i:f] +
+          "console.log(JSON.stringify([turnoMinutiFra('17:00','21:00'), turnoMinutiFra('20:00','00:30'),"
+          "turnoMinutiFra(undefined,'21:00'), turnoMinutiFra('17:00',''), turnoOraFine('23:00',90),"
+          "turnoOrario('20:00',120,'tavolo'), turnoOrario('20:00',180), turnoOrario('20:00',0),"
+          "turnoQuandoFine({giorno:'2027-01-29',ora:'17:00',durata:240})]));")
+    r = _sp.run(["node", "-e", js], capture_output=True, text=True, timeout=60)
+    prova("i minuti dall'ora di fine, la mezzanotte, il vuoto, l'ora di fine, "
+          "il tavolo senza fine, la data col «–»",
+          [240, 270, 0, 0, "00:30", "20:00", "20:00–23:00", "20:00",
+           "ven 29 gen · 17:00–21:00"],
+          _js.loads(r.stdout or "null") if r.stdout else r.stderr[-300:])
+    # il modulo: l'ora di fine al posto dei minuti, e la cintura dei minuti
+    prova("il modulo ha «🕔 Finisce alle» e le lezioni l'ora di fine, "
+          "non piu' i minuti", (True, True, False),
+          ('<select id="sellTurniFine"' in mini, "sel('tf', turniOreFine(" in mini,
+           "sel('tm', [30, 45, 60" in mini))
+    prova("la durata del servizio e quella delle date vengono dall'ora di fine",
+          (True, True),
+          ("durata_min: (typeof turniDurataDaFine === 'function' && turniDurataDaFine())" in mini,
+           "durata: turniDurataDaFine() || parseInt(el('sellServDurata')" in mini))
+    prova("senza l'ora di fine una cena non si pubblica", True,
+          "if (p.modo === 'date' && !(turniDurataDaFine() > 0)) return 'Scegli a che ora finisce';" in mini)
+    # la card: «+N date» quando ci sono altre date libere
+    prova("la card conta le altre date libere e mostra «+N date»", (True, True),
+          ("(T[l.id] || []).filter(x => x.il !== t.il && x.liberi > 0).length" in mini,
+           "<div class=\"altre\">${altre === 1 ? '+1 data' : `+${altre} date`}</div>" in mini))
+
+
 def prove_turni_caratteristiche():
     """LE CARATTERISTICHE DI ₿ANCHETTO E ₿ENESSERE (18 dic 2026, Andrea:
     «fammi le caratteristiche come nel B&B»). Il catalogo del server e
@@ -274260,6 +274302,7 @@ def main():
               prove_in_palio,
               prove_premio_da_vendi,
               prove_turni_caratteristiche,
+              prove_turni_ora_fine,
               prove_cerco_canali,
               prove_canali_rich,
               prove_premi_fedelta,

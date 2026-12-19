@@ -2176,3 +2176,9 @@ frase: Hai una casa o un B&B con sauna, idromassaggio o una sala per lo yoga? Or
 dove: Vendi → «Case e soggiorni» → «✨ Servizi»; lo stesso in «Modifica».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-19 · ora-di-fine-e-altre-date
+frase: In ₿anchetto ora si vede subito se una cena o un corso ha più date: sotto il giorno, sulla card, c'è «+2 date». E chi organizza non scrive più i minuti: sceglie l'ora d'inizio e l'ora di fine, e la scheda dice «20:00–23:00». Lo stesso per le lezioni di ₿enessere.
+dove: ₿anchetto → «Le prossime cene»; Vendi → «🍽️ Organizza una cena» → «🕔 Finisce alle».
+leva: TURNI_PRENOTA_ATTIVO
+pubblico: sì

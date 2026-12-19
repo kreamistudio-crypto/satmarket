@@ -3368,6 +3368,10 @@
     text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.35)}
   .sz-mg .data b{display:block;font:800 22px/1 'Baloo 2',sans-serif}
   .sz-mg .data span{display:block;margin-top:2px;font:800 11px/1 'Nunito',sans-serif;text-transform:uppercase;letter-spacing:1px;color:#c2410c}
+  /* «+3 date» sotto il francobollo: la cena ha altre date (19 dic 2026) */
+  .sz-mg .altre{position:absolute;left:12px;top:68px;min-width:54px;box-sizing:border-box;padding:5px 7px;border-radius:9px;background:#F7931A;color:#fff;
+    text-align:center;font:800 11.5px/1 'Nunito',sans-serif;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap}
+  .sz-mg .altre b{font-weight:900}
   .sz-mg .cp{padding:12px 14px 14px}
   .sz-mg .cp i{display:block;font:800 12px/1.3 'Nunito',sans-serif;font-style:normal;color:#FFB15C}
   .sz-mg .cp h3{margin:5px 0 8px;font:800 19px/1.15 'Baloo 2',sans-serif;color:#fff}
@@ -3421,6 +3425,7 @@
   .sz-ol-r{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid rgba(36,51,38,.08);cursor:pointer}
   .sz-ol-r:first-child{border-top:0}
   .sz-ol-r .h{flex:none;width:50px;font:800 18px/1 'Baloo 2',sans-serif;color:#2f7a4a}
+  .sz-ol-r .h small{display:block;margin-top:3px;font:800 12px/1 'Nunito',sans-serif;opacity:.7}
   .sz-ol-r .c{flex:1;min-width:0}
   .sz-ol-r .c b{display:block;font:800 15px/1.15 'Nunito',sans-serif}
   .sz-ol-r .c span{display:block;margin-top:3px;font:700 12px/1.25 'Nunito',sans-serif;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3462,6 +3467,7 @@
   .turni-modi button.on{background:linear-gradient(135deg,#FFB347,#F7931A);border-color:transparent;color:#211A10}
   .turni-lab{margin:12px 0 6px;font:800 13px/1.2 'Nunito',sans-serif}
   #sellTurni .turni-riga{display:grid;grid-template-columns:1fr 104px 36px;align-items:center;gap:6px;margin-bottom:8px}
+  #sellTurni select.turni-fine{width:100%;box-sizing:border-box;margin:0;padding:11px 10px;border-radius:12px;border:1px solid var(--line,rgba(0,0,0,.12));background:var(--card,#fff);color:inherit;font:700 15px/1.2 'Nunito',sans-serif}
   #sellTurni .turni-riga.sett{grid-template-columns:1fr 104px;padding:8px;border-radius:12px;background:rgba(255,255,255,.55)}
   html[data-tema=scuro] #sellTurni .turni-riga.sett{background:rgba(255,255,255,.05)}
   #sellTurni .turni-riga input,#sellTurni .turni-riga select{width:100%;min-width:0;box-sizing:border-box;margin:0;padding:10px 8px;border-radius:10px;
@@ -20199,14 +20205,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'f7c19b5f58';
+const LINGUA_VER = '8fe1bbdeda';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9b94e2c29f';
+const LINGUA_VER_ES = 'b616a53e9c';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22955,6 +22961,9 @@ document.getElementById('cartello')?.remove();</script>
               <div class="turni-lab">📅 Le date</div>
               <div id="sellTurniDateRighe"></div>
               <button type="button" class="turni-piu" onclick="turniAggiungiData()">＋ Aggiungi una data</button>
+              <!-- (19 dic 2026, Luca) l'ora di fine al posto dei minuti -->
+              <div class="turni-lab">🕔 Finisce alle</div>
+              <select id="sellTurniFine" class="turni-fine"></select>
               <div class="turni-lab">👥 Posti per ogni data</div>
               <div class="sats-input"><input id="sellTurniPosti" type="number" inputmode="numeric" min="1" max="200" placeholder="8"><span class="suffix" style="pointer-events:none">posti</span></div>
             </div>
@@ -31490,6 +31499,20 @@ const turniCaratIcona = k => TURNI_CARAT_ICONE[k]
 /* «ven 19 dic · 20:00»: il giorno e l'ora sono gia' quelli di Roma */
 const turnoQuando = t => { const d = new Date(t.giorno + 'T12:00');
   return `${SZ_GG[d.getDay()]} ${d.getDate()} ${SZ_MESI[d.getMonth()]} · ${t.ora}`; };
+/* L'ORA DI FINE (19 dic 2026, richiesta di Luca: «orario inizio + orario
+   fine» al posto dei minuti). Il server tiene i minuti di sempre
+   (`durata`); il modulo chiede l'ora di fine e li calcola, la scheda e
+   le card mostrano «19:30–23:00». Passata la mezzanotte si gira il
+   giorno. Il tavolo no: le sue due ore sono una regola, non un orario. */
+const turnoMin = h => { if (!/^\d{1,2}:\d{2}$/.test(String(h || ''))) return NaN; const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
+const turnoOraFine = (h, durata) => { const a = turnoMin(h);
+  if (isNaN(a) || !(+durata > 0)) return '';
+  const m = (a + +durata) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+const turnoMinutiFra = (h, f) => { const a = turnoMin(h), b = turnoMin(f);
+  if (isNaN(a) || isNaN(b) || !f) return 0; const d = b - a; return d > 0 ? d : d + 1440; };
+const turnoOrario = (h, durata, tipo) => tipo !== 'tavolo' && +durata > 0 ? `${h}–${turnoOraFine(h, durata)}` : h;
+const turnoQuandoFine = t => { const d = new Date(t.giorno + 'T12:00');
+  return `${SZ_GG[d.getDay()]} ${d.getDate()} ${SZ_MESI[d.getMonth()]} · ${turnoOrario(t.ora, t.durata, t.tipo)}`; };
 const turnoPosti = n => n <= 0 ? 'Al completo' : n === 1 ? '1 posto libero' : `${n} posti liberi`;
 /* (18 dic 2026) anche un locale con le fasce dei tavoli: gemello di
    `turni_a_posti` del server */
@@ -31520,13 +31543,16 @@ function sezVoceTurni(l, v){
   return !!(v.parole && v.parole.test(sezNorm(l.title + ' ' + l.desc)));
 }
 /* la card di una cena o di un corso: la prossima data col suo francobollo */
-function szCardTurno(l, t){
+/* (19 dic 2026, Luca: «vedere che le cene sono su date multiple senza
+   entrarci») `altre` = quante date prenotabili oltre a questa: sotto il
+   francobollo della data esce «+3 date» */
+function szCardTurno(l, t, altre = 0){
   const p = szPrezzo(l), dove = sezDove(l), loc = l.turni && l.turni.modo === 'locale';
   const d = t ? new Date(t.giorno + 'T12:00') : null;
   const riga = loc ? (l.turni.orari ? '🕒 ' + esc(l.turni.orari) : '')
-    : t ? `${TURNI_GENERE[l.turni.genere] || TURNI_GENERE.cena} · ${esc(turnoQuando(t))}` : '';
+    : t ? `${TURNI_GENERE[l.turni.genere] || TURNI_GENERE.cena} · ${esc(turnoQuandoFine(t))}` : '';
   return `<div class="sz-mg${loc ? ' loc' : ''}" role="button" tabindex="0" onclick="openDetail(${+l.id})">
-    <div class="ft">${sezImg(sezFoto(l), l)}${d ? `<div class="data"><b>${d.getDate()}</b><span>${SZ_MESI[d.getMonth()]}</span></div>` : ''}</div>
+    <div class="ft">${sezImg(sezFoto(l), l)}${d ? `<div class="data"><b>${d.getDate()}</b><span>${SZ_MESI[d.getMonth()]}</span></div>${!loc && altre > 0 ? `<div class="altre">${altre === 1 ? '+1 data' : `+${altre} date`}</div>` : ''}` : ''}</div>
     <div class="cp">${riga ? `<i>${riga}</i>` : ''}<h3>${esc(l.title)}</h3>
       <div class="pz"><b>${p.big}${loc ? (turniTavoli(l.turni) ? '<small> di caparra a persona</small>' : '') : '<small> a persona</small>'}</b>${t ? `<span class="posti${t.liberi > 0 ? '' : ' pieno'}">${turnoPosti(t.liberi)}</span>` : ''}</div>
       ${dove || szBandiera(l) ? `<div class="dove">${dove ? '📍 ' + esc(dove) : ''}${szBandiera(l)}</div>` : ''}</div></div>`;
@@ -31553,7 +31579,9 @@ function disegnaMangiare(L, items0){
   const filtro = !!(giorno || persone);
   const nome = el('sezListaNome');
   if (nome) nome.textContent = SEZ_PAGINE.mangiare.lista;
-  let h = date.map(([l, t]) => szCardTurno(l, t)).join('');
+  /* le altre date della stessa cena (dopo quella mostrata) */
+  const altre = (l, t) => t ? (T[l.id] || []).filter(x => x.il !== t.il && x.liberi > 0).length : 0;
+  let h = date.map(([l, t]) => szCardTurno(l, t, altre(l, t))).join('');
   if (!date.length) h = `<div class="sz-vuoto">${filtro ? 'Niente in quel giorno, per ora.' : st.q || st.voce >= 0 ? 'Niente qui, per ora.' : 'Ancora nessuna cena in calendario.'}</div>`
     + (filtro ? `<button type="button" class="sz-altri" onclick="sezMgTogli()">Vedi tutte le date</button>` : '');
   if (locali.length) h += `<h2 class="sz-h2">Ristoranti e locali</h2>` + locali.map(([l, t]) => szCardTurno(l, t)).join('');
@@ -31630,8 +31658,8 @@ function disegnaOlistica(L, items0){
     <div class="sz-ol-dove">${[['', 'Tutte'], ['presenza', '📍 Di persona'], ['online', '💻 Online']].map(([k, n]) =>
       `<button type="button"${k === dove ? ' class="on"' : ''} onclick="sezOlDove('${k}')">${n}</button>`).join('')}</div>`;
   const orario = righe.length ? `<div class="sz-ol-orario">${righe.map(([l, t]) => `
-    <div class="sz-ol-r" role="button" tabindex="0" onclick="openDetail(${+l.id})"><b class="h">${esc(t.ora)}</b>
-      <div class="c"><b>${esc(TURNI_DISC[t.tipo] || TURNI_DISC.altro)}</b><span>${esc(l.title)}${t.durata ? ` · ${t.durata} min` : ''}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div>
+    <div class="sz-ol-r" role="button" tabindex="0" onclick="openDetail(${+l.id})"><b class="h">${esc(t.ora)}${t.durata > 0 ? `<small>–${esc(turnoOraFine(t.ora, t.durata))}</small>` : ''}</b>
+      <div class="c"><b>${esc(TURNI_DISC[t.tipo] || TURNI_DISC.altro)}</b><span>${esc(l.title)}${sezDove(l) ? ' · ' + esc(sezDove(l)) : ''}</span></div>
       <span class="p${t.liberi > 0 ? '' : ' pieno'}">${turnoPosti(t.liberi)}</span></div>`).join('')}</div>`
     : `<div class="sz-vuoto">Nessuna lezione questo giorno.</div>`;
   L.innerHTML = strip + orario + (tratt.length ? `<h2 class="sz-h2">Trattamenti e consulenze</h2>
@@ -31657,10 +31685,10 @@ function turniScheda(l){
   if (turnoScelto && turnoScelto.id !== l.id) turnoScelto = null;
   const ann = +t.annullo > 0 ? `<div class="ann">↩️ Rimborso intero se annulli fino a ${+t.annullo} ore prima.</div>` : '';
   setTimeout(() => turniSchedaCarica(+l.id), 0);
-  const sett = t.modo === 'settimana' ? `<div class="tl">${(t.righe || []).map(x => `<div class="r"><b>${esc(TURNI_GIORNI[x.g] || '')}</b><span>${esc(x.h)} · ${esc(TURNI_DISC[x.tipo] || TURNI_DISC.altro)} · ${+x.durata} min</span><i>${+x.posti} posti</i></div>`).join('')}</div>
+  const sett = t.modo === 'settimana' ? `<div class="tl">${(t.righe || []).map(x => `<div class="r"><b>${esc(TURNI_GIORNI[x.g] || '')}</b><span>${esc(turnoOrario(x.h, x.durata))} · ${esc(TURNI_DISC[x.tipo] || TURNI_DISC.altro)}</span><i>${+x.posti} posti</i></div>`).join('')}</div>
     <b class="sotto">📅 Le prossime lezioni</b>` : '';
   const prime = t.modo === 'date' ? (t.date || []).slice(0, 8).map(([g, h]) =>
-    `<div class="r"><b>${esc(turnoQuando({giorno: g, ora: h}))}</b><i></i></div>`).join('') : '';
+    `<div class="r"><b>${esc(turnoQuandoFine({giorno: g, ora: h, durata: t.durata}))}</b><i></i></div>`).join('') : '';
   if (turniTavoli(t)) return orari + `<div class="szd-turni" id="szdTurni"><b>🍴 Prenota un tavolo</b>
     <div class="tl" id="szdTurniDate"></div><div class="ann">💰 Paghi ora la caparra a persona: il locale la scala dal conto.</div>${ann}</div>`;
   return `<div class="szd-turni" id="szdTurni"><b>${t.modo === 'settimana' ? '🗓 Orario della settimana' : '📅 Le prossime date'}</b>${sett}
@@ -31699,7 +31727,7 @@ function turniSchedaRighe(id){
   return testa + tt.map(t => {
     const on = turnoScelto && turnoScelto.id === id && turnoScelto.il === t.il;
     const disc = t0.modo === 'settimana' ? ` · ${esc(TURNI_DISC[t.tipo] || TURNI_DISC.altro)}` : '';
-    const quando = perGiorno ? esc(t.ora) : esc(turnoQuando(t));
+    const quando = perGiorno ? esc(turnoOrario(t.ora, t.durata, t.tipo)) : esc(turnoQuandoFine(t));
     const dentro = `<b>${quando}</b><span>${disc ? disc.slice(3) : ''}</span><i class="${t.liberi > 0 ? '' : 'pieno'}">${turnoPosti(t.liberi)}</i>`;
     if (mio) return `<div class="r">${dentro}<button type="button" class="chiudi" onclick="turnoChiudiData(this, ${id}, ${t.il})">Chiudi</button></div>`;
     return tocca && t.liberi > 0
@@ -31861,6 +31889,10 @@ function aggiornaTurniForm(){
   if (!box) return;
   const on = turniFormVisibile(), modi = TURNI_MODI[turniCatVendi()] || [];
   box.hidden = !on;
+  /* (19 dic 2026) con le date o le lezioni la durata e' l'ora di fine:
+     il campo dei minuti si nasconde */
+  const minuti = el('sellServDurata')?.parentNode;
+  if (minuti) minuti.style.display = on && ['cena', 'corso', 'settimana'].includes(turniModo || (TURNI_MODI[turniCatVendi()] || [[]])[0][0]) ? 'none' : '';
   if (!on) { if (el('sellServSpiega')) el('sellServSpiega').hidden = false; return; }
   if (!modi.some(m => m[0] === turniModo)) turniModo = modi[0][0];
   el('sellTurniModi').innerHTML = modi.map(([k, n]) =>
@@ -31875,6 +31907,7 @@ function aggiornaTurniForm(){
      spiegazione di sempre del servizio direbbe il contrario */
   if (el('sellServSpiega')) el('sellServSpiega').hidden = date || turniModo === 'settimana';
   if (date && !el('sellTurniDateRighe').childElementCount) turniAggiungiData(true);
+  if (date && el('sellTurniFine') && !el('sellTurniFine').options.length) turniFineRiempi('');
   if (turniModo === 'settimana' && !el('sellTurniRighe').childElementCount) turniAggiungiRiga(true);
   if (el('sellPrezzoLab') && (date || turniModo === 'settimana')) el('sellPrezzoLab').textContent = 'Prezzo a persona';
   if (el('sellPrezzoLab') && turniModo === 'locale') el('sellPrezzoLab').textContent = tavoli ? 'Caparra a persona' : 'Prezzo';
@@ -31916,6 +31949,35 @@ function turniOre(v){
   if (v && !ore.includes(v)) ore.push(v);
   return ore.sort();
 }
+/* le ore di FINE (19 dic 2026): fino alle 2 di notte, in ordine di sera
+   (l'una viene dopo le 23:45), piu' l'ora salvata se e' un'altra */
+function turniOreFine(v){
+  const ore = [];
+  for (let h = 6; h < 26; h++) for (const q of [0, 15, 30, 45]) {
+    if (h === 25 && q > 0) break;
+    const hh = h % 24; ore.push((hh < 10 ? '0' : '') + hh + ':' + (q ? q : '00'));
+  }
+  if (v && !ore.includes(v)) ore.push(v);
+  return ore;
+}
+/* la durata in minuti del modulo, dall'ora di fine: date (la prima data)
+   o lezioni (la prima riga); 0 = nessuna fine scelta */
+function turniDurataDaFine(){
+  if (!turniFormVisibile()) return 0;
+  if (turniModo === 'cena' || turniModo === 'corso') {
+    const h = [...(el('sellTurniDateRighe')?.children || [])].map(r => (r.querySelector('.tg input[type=hidden]')?.value || '').split('T')[1]).find(Boolean);
+    return turnoMinutiFra(h, el('sellTurniFine')?.value || '');
+  }
+  if (turniModo === 'settimana') {
+    const r = el('sellTurniRighe')?.children[0];
+    return r ? turnoMinutiFra(r.querySelector('.th').value, r.querySelector('.tf').value) : 0;
+  }
+  return 0;
+}
+function turniFineRiempi(v){
+  const f = el('sellTurniFine'); if (!f) return;
+  f.innerHTML = `<option value="">Scegli l'ora</option>` + turniOreFine(v).map(o => `<option value="${o}"${o === v ? ' selected' : ''}>${o}</option>`).join('');
+}
 function turniAggiungiRiga(zitto, r = {}){
   if (!zitto) haptic();
   const w = el('sellTurniRighe');
@@ -31926,7 +31988,8 @@ function turniAggiungiRiga(zitto, r = {}){
   d.innerHTML = sel('tg', TURNI_GIORNI.map((n, i) => [i, n]), r.g ?? 0)
     + sel('th', turniOre(r.h).map(o => [o, o]), r.h || '18:30')
     + sel('td', Object.entries(TURNI_DISC), r.tipo || 'hatha')
-    + sel('tm', [30, 45, 60, 75, 90, 120].map(m => [m, m + ' min']), r.durata || 60)
+    /* (19 dic 2026) l'ora di fine al posto dei minuti */
+    + sel('tf', turniOreFine(turnoOraFine(r.h || '18:30', r.durata || 60)).map(o => [o, '– ' + o]), turnoOraFine(r.h || '18:30', r.durata || 60))
     + `<label class="tp"><input type="number" inputmode="numeric" min="1" max="200" value="${+r.posti || 12}"> posti</label>
     <button type="button" class="x" aria-label="Togli" onclick="this.parentNode.remove()">✕</button>`;
   w.appendChild(d);
@@ -31966,11 +32029,11 @@ function turniPayload(){
     const date = [...el('sellTurniDateRighe').children].map(r => (r.querySelector('.tg input[type=hidden]')?.value || '').split('T'))
       .filter(x => x[0] && x[1]);
     return {turni: {modo: 'date', genere: turniModo, posti: parseInt(el('sellTurniPosti')?.value, 10) || 0,
-      durata: parseInt(el('sellServDurata')?.value, 10) || 0, date, annullo, carat}};
+      durata: turniDurataDaFine() || parseInt(el('sellServDurata')?.value, 10) || 0, date, annullo, carat}};
   }
   if (turniModo === 'settimana') {
     const righe = [...el('sellTurniRighe').children].map(r => ({g: +r.querySelector('.tg').value, h: r.querySelector('.th').value,
-      tipo: r.querySelector('.td').value, durata: +r.querySelector('.tm').value, posti: parseInt(r.querySelector('.tp input').value, 10) || 0}));
+      tipo: r.querySelector('.td').value, durata: turnoMinutiFra(r.querySelector('.th').value, r.querySelector('.tf').value), posti: parseInt(r.querySelector('.tp input').value, 10) || 0}));
     return {turni: {modo: 'settimana', righe, annullo, carat}};
   }
   return {turni: {carat}};
@@ -31981,6 +32044,7 @@ function turniNonVa(){
   const p = turniPayload().turni || {};
   if (p.modo === 'date' && !(p.date || []).length) return 'Aggiungi almeno una data, col giorno e l\'ora';
   if (p.modo === 'date' && !(p.posti > 0)) return 'Scrivi quanti posti ci sono per ogni data';
+  if (p.modo === 'date' && !(turniDurataDaFine() > 0)) return 'Scegli a che ora finisce';
   if (p.modo === 'settimana' && !(p.righe || []).some(r => r.h && r.posti > 0)) return 'Aggiungi almeno una lezione, con l\'ora e i posti';
   if (p.modo === 'locale' && (p.righe || []).some(r => !(r.posti > 0))) return 'Scrivi quanti coperti ci sono in ogni fascia';
   return '';
@@ -31992,6 +32056,7 @@ function turniRiempi(l){
   if (el('sellTurniOrari')) el('sellTurniOrari').value = t.orari || '';
   if (el('sellTurniPosti')) el('sellTurniPosti').value = t.posti || '';
   if (el('sellTurniAnnOre')) el('sellTurniAnnOre').value = t.annullo ?? 24;
+  turniFineRiempi(t.modo === 'date' && (t.date || [])[0] ? turnoOraFine(t.date[0][1], t.durata) : '');
   turniModo = t.modo === 'date' ? (t.genere || 'cena') : t.modo === 'settimana' ? 'settimana'
     : t.modo === 'locale' ? 'locale' : (l && l.cat === 'Yoga e olistica' && l.consegna === 'servizio' ? 'trattamento' : '');
   (t.date || []).forEach(([g, h]) => turniAggiungiData(true, g, h));
@@ -85962,7 +86027,7 @@ function consegnaForm(){
   if (el('sellConsServ')?.checked)
     return {consegna: 'servizio', anche_digitale: 0,
             servizio_dove: servDove,
-            durata_min: parseInt(el('sellServDurata')?.value, 10) || 0,
+            durata_min: (typeof turniDurataDaFine === 'function' && turniDurataDaFine()) || parseInt(el('sellServDurata')?.value, 10) || 0,
             servizio_limite_ordine: parseInt(el('sellServLimite')?.value, 10) || 0};
   const sped = el('sellConsSped').checked,
         rit  = el('sellConsRitiro').checked,
@@ -88737,8 +88802,9 @@ async function publish(){
   if (mostraConsegna && el('sellConsServ')?.checked
       && el('sellCat').value !== BNB_CAT
       && !(parseInt(el('sellServDurata')?.value, 10) > 0)
-      /* (18 dic 2026) un locale ha gli orari, non una durata */
-      && !(turniFormVisibile() && turniModo === 'locale')) {
+      /* (18 dic 2026) un locale ha gli orari, non una durata; (19 dic)
+         le date e le lezioni hanno l'ora di fine (la chiede turniNonVa) */
+      && !(turniFormVisibile() && ['locale', 'cena', 'corso', 'settimana'].includes(turniModo))) {
     toast('Quanto dura? Scrivi i minuti: è quello che rende la prestazione una cosa precisa'); return;
   }
   /* LA TABELLA NUTRIZIONALE (18 nov 2026): con la leva accesa

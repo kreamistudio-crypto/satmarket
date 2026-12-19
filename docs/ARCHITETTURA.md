@@ -42190,6 +42190,14 @@ Client: `turnoPrenotabile`, `turnoScelto` (scelto toccando una riga in
   calendario dell'annuncio, che non esce) mette la riga della caparra.
   La soglia «solo on-chain» di `compra` salta per i posti (`not turno`),
   e la porta on-chain del client non si offre.
+- L'ORA DI FINE (19 dic 2026, richiesta di Luca): il modulo chiede
+  «🕔 Finisce alle» (date: una per tutte, calcolata dalla prima data;
+  lezioni: per riga, la select `tf`) e non piu' i minuti; il server tiene
+  `durata` in minuti come prima (`turnoMinutiFra`, mezzanotte = giorno
+  dopo; `turniDurataDaFine` riempie anche `durata_min` del servizio). La
+  scheda e le card mostrano «20:00–23:00» (`turnoOrario`,
+  `turnoQuandoFine`), il tavolo no. La card di una cena con altre date
+  libere porta «+N date» sotto il francobollo (`szCardTurno(l, t, altre)`).
 
 ## LE PRENOTAZIONI DEL B&B (13 dic 2026, cantiere prenotazioni-bnb)
 Una CASA e' un annuncio servizio in «Case e soggiorni» (`BNB_CATEGORIA`,

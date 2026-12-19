@@ -17465,6 +17465,12 @@
   "da chi organizza.": "by the host.",
   ": la fattura di questa prenotazione è chiusa.": ": the invoice for this booking is closed.",
   "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "by the host. The euros you already sent will still arrive: as soon as the exchange closes, the sats come back to you in full.",
+  /* ---- l'ora di fine e le altre date sulla card (19 dic 2026) ---- */
+  "🕔 Finisce alle": "🕔 Ends at",
+  "Scegli l'ora": "Choose the time",
+  "Scegli a che ora finisce": "Choose what time it ends",
+  "+1 data": "+1 date",
+  "+{} date": "+{} dates",
   /* ---- i tavoli dei locali, caparra a persona (18 dic 2026) ---- */
   "Vedi altre date": "See more dates",
   "Tocca di nuovo: chiudo": "Tap again: I'll close it",

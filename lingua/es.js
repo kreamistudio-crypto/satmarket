@@ -17457,6 +17457,12 @@
   "da chi organizza.": "por quien organiza.",
   ": la fattura di questa prenotazione è chiusa.": ": la factura de esta reserva está cerrada.",
   "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "por quien organiza. Los euros que ya enviaste llegarán igual: en cuanto se cierre el intercambio, los sats vuelven a ti por completo.",
+  /* ---- l'ora di fine e le altre date sulla card (19 dic 2026) ---- */
+  "🕔 Finisce alle": "🕔 Termina a las",
+  "Scegli l'ora": "Elige la hora",
+  "Scegli a che ora finisce": "Elige a qué hora termina",
+  "+1 data": "+1 fecha",
+  "+{} date": "+{} fechas",
   /* ---- i tavoli dei locali, caparra a persona (18 dic 2026) ---- */
   "Vedi altre date": "Ver más fechas",
   "Tocca di nuovo: chiudo": "Toca otra vez: la cierro",
