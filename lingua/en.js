@@ -9338,6 +9338,8 @@
   "Il denaro ha cambiato forma tante volte.": "Money has changed shape many times.",
   "Il denaro ha cambiato forma tante volte: baratto, conchiglie, monete, banconote. I sats sono l'ultima: cento milioni fanno un bitcoin, e arrivano nel tuo wallet in un attimo, anche di notte.": "Money has changed shape many times: barter, shells, coins, banknotes. Sats are the latest: one hundred million make a bitcoin, and they reach your wallet in an instant, even at night.",
   "Il filo": "The string",
+  "Il libro degli ordini non risponde.": "The order book is not answering.",
+  "Il libro degli ordini non risponde — quel che vedi potrebbe non essere aggiornato.": "The order book is not answering — what you see may not be up to date.",
   "Il libro degli ordini non risponde": "The order book is not answering",
   "Il libro degli ordini non risponde{}.": "The order book is not answering{}.",
   "Il libro degli ordini non risponde ({}).": "The order book is not answering ({}).",

@@ -9330,6 +9330,8 @@
   "Il denaro ha cambiato forma tante volte.": "El dinero ha cambiado de forma muchas veces.",
   "Il denaro ha cambiato forma tante volte: baratto, conchiglie, monete, banconote. I sats sono l'ultima: cento milioni fanno un bitcoin, e arrivano nel tuo wallet in un attimo, anche di notte.": "El dinero ha cambiado de forma muchas veces: trueque, conchas, monedas, billetes. Los sats son la última: cien millones hacen un bitcoin, y llegan a tu wallet en un instante, incluso de noche.",
   "Il filo": "El hilo",
+  "Il libro degli ordini non risponde.": "El libro de órdenes no responde.",
+  "Il libro degli ordini non risponde — quel che vedi potrebbe non essere aggiornato.": "El libro de órdenes no responde — lo que ves podría no estar actualizado.",
   "Il libro degli ordini non risponde": "El libro de órdenes no responde",
   "Il libro degli ordini non risponde{}.": "El libro de órdenes no responde{}.",
   "Il libro degli ordini non risponde ({}).": "El libro de órdenes no responde ({}).",
