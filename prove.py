@@ -55697,7 +55697,10 @@ def prove_verde_e_filtri():
     # tutte le card delle sezioni sopra il Market)
     # (16 dic 2026, vetrina-paesi: un sesto, la card a prezzo fisso in
     # sats, che mostra il prezzo SOLO in sats: soloSats(prezzoMostrato(l)))
-    prova("...e lo chiamano card, scheda e toggle valuta", 7,
+    # (19 dic 2026, mappa-sezioni: il settimo e l'ottavo, il cartellino
+    # della mappa coi prezzi di B&B e Lavoro e il suo «da», che scrivono
+    # e mettono in fila il prezzo della card)
+    prova("...e lo chiamano card, scheda e toggle valuta", 9,
           mini.count("prezzoMostrato(l)"))
     # LA LAMPO VINCE SULLO SCONTO, ed e' la regola del conto: artStima
     # applica la lampo e lo sconto misura QUEL prezzo.
@@ -65217,6 +65220,7 @@ LEVE_NEL_LIBRO = {
     "AVVISI_BARATTOLO_ATTIVI": "Gli avvisi del barattolo",
     "MERCATINO_AVVISI_NUOVI": "Gli avvisi dei nuovi annunci e dei venditori che segui",
     "MERCATINO_MAPPA_RITIRO": "La mappa del ritiro a mano",
+    "SEZIONI_MAPPA": "La mappa coi prezzi in B&Barattolo e ₿ottega",
     "SOTTOCATEGORIE_VETRINA": "«Sottocategoria (facoltativa)»",
     "RICHIESTE": "«Cerco», chiedere una cosa che non trovi",
     "RICHIESTE_SOLO_MODERATORI": "«Cerco», chiedere una cosa che non trovi",
@@ -191129,6 +191133,175 @@ console.log(JSON.stringify(out));
           and "aria-label=\"' + esc(titolo)" in merc)
 
 
+def prove_mappa_sezioni():
+    """LA MAPPA COI PREZZI DI B&B E LAVORO (19 dic 2026, cantiere
+    mappa-sezioni, Andrea: «una mappa nelle schede b&b e lavori, per
+    vedere gli annunci in una mappa, magari con anche il prezzo come nei
+    siti come booking o immobiliare.it»). La rotta vera la gira
+    collaudo_mappa_sezioni.py; qui i pezzi del client.
+
+    QUEL CHE SI ROMPE IN SILENZIO: il prezzo del cartellino che non segue
+    la valuta di chi guarda (o il prezzo fisso in sats che diventa euro);
+    il «Da concordare» che sparisce; un punto storto dal server che entra;
+    il tocco su una casa sola che non la apre (o apre una scheda di
+    Lavoro senza le date cercate del B&B); il grappolo che non si apre
+    allo zoom; il chip, la scatola o il ridisegno scuciti dalla pagina; il
+    prezzo o l'indirizzo che tornano nella busta del server."""
+    print("\n[mappa-sezioni: i prezzi sui pallini di B&B e Lavoro]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = open("server.py", encoding="utf-8").read()
+    es = open("config_esempio.py", encoding="utf-8").read()
+
+    # --- 1) LE CUCITURE -------------------------------------------------------
+    prova("il chip «🗺️ Mappa» sta nella riga di B&B (accanto a «Quando?» e agli "
+          "ospiti) e sotto la ricerca della ₿ottega, nascosto finche' non arrivano "
+          "i punti", [2, True],
+          [mini.count("${SZ_CHIP_MAPPA}"),
+           'id="sezMappaChip" class="sz-mappa-chip" style="display:none"' in mini])
+    prova("la scatola nasce solo nelle due sezioni, e il ridisegno dell'elenco "
+          "ridisegna anche lei (date, ricerca, € / ₿)", [True, True],
+          ["(SZ_CON_MAPPA.includes(k) ? '<div id=\"sezMappaBox\"></div>' : '')" in mini,
+           "if (SZ_CON_MAPPA.includes(k)) renderMappaSez();" in _fn_js(mini, "function disegnaListaSezione(){")])
+    carica = _fn_js(mini, "async function caricaSezione(altri){")
+    prova("i punti si leggono dalla PRIMA pagina, solo nelle due sezioni", True,
+          "if (!altri && giro === sezGiro && k === sezAperta)\n        st.mappa = SZ_CON_MAPPA.includes(k) ? prendiMappaSezione(j.mappa_sezione) : null;" in carica)
+    prova("la mappa usa il motore di tutte le mappe (due dita, rotellina)", True,
+          "armaMappaP2P(svg, MOTORE_MAPPA_SEZ)" in _fn_js(mini, "function disegnaMappaSez(){"))
+    prova("un dito di lato sulla mappa non cambia la foto del B&B", True,
+          "#sezMappaBox')" in _fn_js(mini, "function szBbSwipeInizio(e){"))
+    vis = _fn_js(mini, "function sezVisibili(senzaComune){")
+    prova("il comune scelto restringe l'elenco, e si dimentica se non c'e' piu' "
+          "niente da mostrare", [True, True],
+          ["if (!senzaComune && st.mappaComune && st.mappa)" in vis,
+           "if (dentro.length) items = dentro; else st.mappaComune = '';" in vis])
+    prova("la leva nasce accesa e solo False la spegne; il server manda i punti "
+          "solo quando la WHERE e' davvero quella della sezione",
+          [True, True, True, True],
+          ["except ImportError:\n    SEZIONI_MAPPA = True" in src,
+           "SEZIONI_MAPPA = SEZIONI_MAPPA is not False" in src,
+           "\nSEZIONI_MAPPA = True\n" in es,
+           "if SEZIONI_MAPPA and sez_filtrata in SEZIONI_CON_MAPPA:" in src])
+    corpo = pezzo("_mappa_sezione")
+    prova("la busta porta solo id e centro del comune: niente prezzi, niente "
+          "indirizzi, niente venditori", [True, False, False],
+          ["SELECT a.id, a.lat, a.lon FROM annunci a " in corpo,
+           "prezzo" in corpo.split('"""')[2], "venditore" in corpo.split('"""')[2]])
+    ci = open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read()
+    comp = open(os.path.join("ci", "compila.txt"), encoding="utf-8").read()
+    prova("il collaudo della rotta gira in CI", [True, True],
+          ["\ncollaudo_mappa_sezioni\n" in ci, "\ncollaudo_mappa_sezioni.py\n" in comp])
+
+    # --- 2) IL DIZIONARIO -----------------------------------------------------
+    voci = {}
+    for f in ("en", "es"):
+        testo = open(os.path.join("lingua", f + ".js"), encoding="utf-8").read()
+        voci[f] = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M))
+    prova("le frasi nuove ci sono in inglese e in spagnolo", [],
+          sorted(k + " (" + f + ")" for f in voci for k in (
+              "🗺️ Mappa", "Da concordare", "Mappa delle case coi prezzi",
+              "Mappa dei lavori coi prezzi") if k not in voci[f]))
+
+    # --- 3) IL BANCO: cartellini, punti, tocchi ---------------------------------
+    pure = (_riga_js(mini, "const MAPPA_P2P_PROIEZIONE = ")
+            + _riga_js(mini, "const MAPPA_P2P_ZOOM = ")
+            + _riga_js(mini, "const MAPPA_P2P_LARGO_MIN = ")
+            + _riga_js(mini, "const MAPPA_P2P_RAGGIO_PX = ")
+            + _riga_js(mini, "const MAPPA_SEZ_RAGGIO_PX = ")
+            + _riga_js(mini, "const inChf = ")
+            + _riga_js(mini, "const szCifraCorta = ")
+            + _riga_js(mini, "const szValoreMappa = ")
+            + _fn_js(mini, "function zonaPulitaP2P(t){")
+            + _fn_js(mini, "function postoPulitoP2P(p){")
+            + _fn_js(mini, "function proiettaMappaP2P(lat, lon){")
+            + _fn_js(mini, "function grappoliMappaP2P(comuni, upp, raggioPx){")
+            + _fn_js(mini, "function zoomVistaMappaP2P(v, cx, cy, f){")
+            + _fn_js(mini, "function prendiMappaSezione(m){")
+            + _fn_js(mini, "function szSatsCorti(n){")
+            + _fn_js(mini, "function szPrezzoMappa(l){")
+            + _fn_js(mini, "function toccaMappaSez(i){"))
+    banco_pre = r"""
+const P2P_ZONA_MAX = 60;
+const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const prezzoMostrato = l => l, satsAnnuncio = l => l.price, astaE = l => !!l.asta;
+const fissoInSats = l => (l.valuta || 'sats') === 'sats';
+let valutaVista = 'eur', eurPerSat = 0.00085;
+const fatti = [];
+const haptic = () => {}, szApriCasa = id => fatti.push('casa ' + id), openDetail = id => fatti.push('scheda ' + id);
+const sezMappaComune = n => fatti.push('comune ' + n), disegnaMappaSez = () => fatti.push('disegno');
+let sezAperta = 'bnb';
+const stati = {bnb: {}, lavoro: {}};
+const sezSt = k => stati[k];
+"""
+    banco = banco_pre + pure + r"""
+const out = {};
+const L = (price, valuta, eur, chf) => ({price, valuta, priceEur: eur || 0, priceChf: chf || 0});
+out.euro = [szPrezzoMappa(L(70000, 'eur', 60)), szPrezzoMappa(L(70000, 'eur', 4.5)),
+  szPrezzoMappa(L(2000000, 'eur', 1700)), szPrezzoMappa(L(95000, 'sats')),
+  szPrezzoMappa(L(0, 'sats')), szPrezzoMappa(L(50000, 'chf', 0, 45)),
+  szPrezzoMappa(Object.assign(L(95000, 'sats'), {asta: 1}))];
+valutaVista = 'sats';
+out.sats = [szPrezzoMappa(L(70000, 'eur', 60)), szPrezzoMappa(L(950, 'sats')),
+  szPrezzoMappa(L(1250000, 'sats')), szPrezzoMappa(L(9999, 'sats'))];
+valutaVista = 'eur';
+const m = prendiMappaSezione({punti: [[45.47, 9.19, 'Milano (MI)', [2, 3, -1, 'x']],
+  [45.81, 9.09, 'Como (CO)', [6]], [91, 9, 'Mare (XX)', [9]], [41.89, 12.48, '', [7]], 'storto',
+  [43.82, 7.77, 'Sanremo (IM)', 'non una lista']]});
+out.punti = Object.keys(m.dove).sort().map(id => [+id, m.dove[id].nome]);
+out.niente = [prendiMappaSezione(null), prendiMappaSezione({}), prendiMappaSezione({punti: 3})];
+// i tocchi
+const st = stati.bnb;
+st.items = [{id: 1}, {id: 2}, {id: 3}, {id: 6}];
+const [xm, ym] = proiettaMappaP2P(45.47, 9.19), [xc, yc] = proiettaMappaP2P(45.81, 9.09);
+st.mappaComuni = [{nome: 'Milano (MI)', x: xm, y: ym, ids: [2, 3]}, {nome: 'Como (CO)', x: xc, y: yc, ids: [6]}];
+st.mappaUpp = 2.7; st.mappaVista = {x: 0, y: 0, w: 970, h: 1250};
+st.mappaGrappoli = [{comuni: ['Sanremo (IM)'], ids: [1], x: 0, y: 0},
+  {comuni: ['Milano (MI)'], ids: [2, 3], x: xm, y: ym},
+  {comuni: ['Milano (MI)', 'Como (CO)'], ids: [2, 3, 6], x: (xm + xc) / 2, y: (ym + yc) / 2},
+  {comuni: ['Torino (TO)'], ids: [1, 99], x: 0, y: 0}];
+toccaMappaSez(0); toccaMappaSez(1);
+st.mappaComune = 'Milano (MI)'; toccaMappaSez(1); st.mappaComune = '';
+toccaMappaSez(3);
+toccaMappaSez(2);
+out.zoom = grappoliMappaP2P(st.mappaComuni, st.mappaUpp * st.mappaVista.w / 970, MAPPA_SEZ_RAGGIO_PX).length;
+toccaMappaSez(9);
+sezAperta = 'lavoro'; stati.lavoro = {items: [{id: 5}], mappaGrappoli: [{comuni: ['Napoli (NA)'], ids: [5]}]};
+toccaMappaSez(0);
+out.fatti = fatti;
+console.log(JSON.stringify(out));
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("mappa-sezioni: il banco del client", "node non c'e'")
+        return
+    prova("in euro: la cifra intera sopra i 10, coi centesimi sotto, coi punti "
+          "delle migliaia; il prezzo fisso in sats resta in sats; senza prezzo "
+          "«Da concordare»; i franchi restano franchi; l'asta in euro",
+          ["60 €", "4,50 €", "1.700 €", "95k sats", "Da concordare", "45 CHF", "81 €"],
+          r.get("euro"))
+    prova("in sats: corti col «k» e la «M», interi sotto i 10.000",
+          ["70k sats", "950 sats", "1,3M sats", "9.999 sats"], r.get("sats"))
+    prova("dal server entrano solo punti in Italia, col nome e con id interi",
+          [[2, "Milano (MI)"], [3, "Milano (MI)"], [6, "Como (CO)"]], r.get("punti"))
+    prova("una busta storta o assente = niente mappa", [None, None, None], r.get("niente"))
+    prova("i tocchi: una casa sola si apre con le date cercate (szApriCasa), un "
+          "comune con due case restringe l'elenco e il secondo tocco lo riallarga, "
+          "un annuncio che l'elenco non ha non conta, il grappolo avvicina e "
+          "ridisegna, nel Lavoro si apre la scheda",
+          ["casa 1", "comune Milano (MI)", "comune ", "casa 1", "disegno", "scheda 5"],
+          r.get("fatti"))
+    prova("...e lo zoom del grappolo avvicina finche' Milano e Como si separano", 2,
+          r.get("zoom"))
+    # CONTROPROVE: il banco deve accorgersi di un cartellino che ignora il
+    # prezzo fisso in sats, e di un tocco che non apre la casa sola
+    rotto = _node_banco(banco.replace("const fisso = !astaE(l) && fissoInSats(l);",
+                                      "const fisso = false;").replace(
+        "if (ids.length === 1) return k === 'bnb' ? szApriCasa(ids[0]) : openDetail(ids[0]);",
+        "if (ids.length === 0) return k === 'bnb' ? szApriCasa(ids[0]) : openDetail(ids[0]);"))
+    prova("controprova: col prezzo fisso in sats girato in euro e la casa sola che "
+          "non si apre, il banco e' rosso", [True, True],
+          [(rotto or {}).get("euro") != r.get("euro"), (rotto or {}).get("fatti") != r.get("fatti")])
+
+
 def prove_brum_mappa_utile():
     """LA MAPPA DELLE STRADE RESA UTILE (17 dic 2026, cantiere brum-mappa,
     Andrea: «quando swippo non riesco a scorrere bene la pagina», «non si
@@ -267950,7 +268123,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -269800,7 +269973,8 @@ def prove_sezioni_solo_moderatori():
           ["document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});" in mini_sw,
            "document.addEventListener('touchend', szBbSwipeFine, {passive: true});" in mini_sw,
            "preventDefault" in _ini + _fin,
-           "e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')" in _ini,
+           # (19 dic 2026) e mai dalla mappa coi prezzi: il dito di lato la' scorre la pagina
+           "e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista, #sezMappaBox')" in _ini,
            "Math.abs(dx) < 2 * Math.abs(dy)" in _fin and "giraPaesaggio(dx > 0 ? -1 : 1);" in _fin])
     # UN BUONO, UN TIPO (14 dic 2026, Andrea: il credito Nespresso fra i carburanti,
     # il voucher benessere fra i giochi): decide il titolo, poi la descrizione, una voce sola
@@ -274253,6 +274427,7 @@ def main():
               prove_mappa_ritiro,
               prove_mappa_ritocchi,
               prove_brum_mappa_utile,
+              prove_mappa_sezioni,
               prove_riquadro_contanti_sepa,
               prove_banner_ingresso, prove_tour_banner_p2p,
               prove_reputazione_p2p, prove_dati_reputazione_p2p,

@@ -200,6 +200,7 @@ fuori: collaudo_servizio_dove
 collaudo_widget_prova
 collaudo_eth_xmr
 collaudo_mappa_ritiro
+collaudo_mappa_sezioni
 collaudo_feedback_modificabile
 collaudo_mancia
 collaudo_premi_fedelta

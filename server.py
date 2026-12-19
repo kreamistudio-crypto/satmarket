@@ -44619,6 +44619,22 @@ try:
 except ImportError:
     MERCATINO_MAPPA_RITIRO = True
 
+# LA MAPPA COI PREZZI NELLE SEZIONI B&B E LAVORO (19 dic 2026, cantiere
+# mappa-sezioni, Andrea: «una mappa nelle schede b&b e lavori, per vedere
+# gli annunci in una mappa, magari con anche il prezzo come nei siti come
+# booking o immobiliare.it»). Il chip «🗺️ Mappa» della pagina apre
+# l'Italia coi prezzi sui pallini. ACCESA DI SERIE (regola delle leve nuove
+# del 14 nov 2026): la riga nel config serve per SPEGNERLA, e solo False
+# spegne — spenta, il server non manda `mappa_sezione` e il chip non nasce.
+try:
+    from config import SEZIONI_MAPPA
+    if not isinstance(SEZIONI_MAPPA, bool):
+        print("[vetrina] SEZIONI_MAPPA non e' True/False: la mappa delle "
+              "sezioni resta accesa")
+    SEZIONI_MAPPA = SEZIONI_MAPPA is not False
+except ImportError:
+    SEZIONI_MAPPA = True
+
 _NOME_DA_PUNTO = None
 MAPPA_RITIRO_IDS_MAX = 300   # gli id per il numerino del tondo, i piu' recenti
 
@@ -44685,6 +44701,41 @@ def _mappa_ritiro(con, dove: str, par: list) -> dict:
             if len(ids) >= MAPPA_RITIRO_IDS_MAX:
                 break
     return {"comuni": comuni, "senza": senza, "ids": ids}
+
+
+# LE SEZIONI CON LA MAPPA e quanti annunci al piu' ci vanno sopra (i piu'
+# recenti): la mappa e' una pagina di annunci, non un censimento
+SEZIONI_CON_MAPPA = ("bnb", "lavoro")
+MAPPA_SEZIONE_MAX = 600
+
+
+def _mappa_sezione(con, dove: str, par: list) -> dict:
+    """I PUNTI DELLA MAPPA DI UNA SEZIONE (19 dic 2026, cantiere
+    mappa-sezioni): sulla STESSA WHERE della pagina (sezione, voce,
+    ricerca), cosi' la mappa non dice mai piu' dell'elenco.
+    `{"punti": [[lat, lon, «Nome (SIGLA)», [id, ...]], ...], "senza": n}`.
+    IL PUNTO E' IL CENTRO DEL COMUNE della «Zona», per tutti: una casa, un
+    lavoro, un privato. Mai l'indirizzo, che Barattolo non ha e non
+    chiede; lat/lon vengono da coordinate_da_zona, cioe' dal dizionario
+    dei comuni, e il nome e' quello che la card mostra gia' col 📍.
+    Il PREZZO non viaggia qui: lo scrive il client dalla card che ha gia'
+    (sconti, € o sats, CHF), cosi' pallino e card non dicono mai due cifre
+    diverse. `senza` = gli annunci la cui zona non e' un comune
+    riconosciuto: restano nell'elenco, e la nota sotto la mappa lo dice."""
+    per_punto, senza = {}, 0
+    for r in con.execute(
+            "SELECT a.id, a.lat, a.lon FROM annunci a "
+            f"WHERE {dove} ORDER BY a.creato DESC, a.id DESC LIMIT ?",
+            list(par) + [MAPPA_SEZIONE_MAX]):
+        nome = (_nome_da_punto(r[1], r[2]) if (r[1] or r[2]) else "")
+        if not nome:
+            senza += 1
+            continue
+        per_punto.setdefault((r[1], r[2], nome), []).append(r[0])
+    punti = [[round(lat, 2), round(lon, 2), nome, ids]
+             for (lat, lon, nome), ids in per_punto.items()]
+    punti.sort(key=lambda p: (-len(p[3]), p[2]))
+    return {"punti": punti, "senza": senza}
 
 
 @app.get("/api/sottocategoria")
@@ -44809,6 +44860,9 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     # home e il titolo non deve essere coperto»): la vetrina di tutto li
     # mostra come gli altri, col titolo e la foto sfocata. Fuori restano
     # i canali, la sitemap e la mensola (non si promuovono).
+    # la sezione che la WHERE tiene davvero (19 dic 2026, la mappa delle
+    # sezioni): '' se il filtro non c'e' (leva spenta, chi non le vede)
+    sez_filtrata = ""
     if MERCATO_LAVORO and sezione in ("mercato", "lavoro"):
         # MERCATO E LAVORO (22 ott 2026, i due tasti in cima alla
         # vetrina, alla Subito.it): Lavoro tiene SOLO i servizi, Mercato
@@ -44821,6 +44875,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         _lavoro = ("(COALESCE(a.consegna,'')='servizio'"
                    " OR COALESCE(a.categoria,'')='Lavoro e servizi')")
         dove += " AND " + ("" if sezione == "lavoro" else "NOT ") + _lavoro
+        sez_filtrata = sezione
     elif sezione in SEZIONI_MACRO and sezione != "market" \
             and macro_sezioni_per(user["id"] if user else 0) \
             and (sezione not in SEZIONI_NUOVE
@@ -44836,6 +44891,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         dove += " AND " + sql_sezione_macro(
             sezioni_nuove_per(user["id"] if user else 0)) + "=?"
         par.append(sezione)
+        sez_filtrata = sezione
     # PRESTOLO (13 dic 2026): «Compra | Prendi in prestito» nella pagina
     # dei libri. '1' = solo i libri da prendere in prestito, '0' = solo
     # quelli da comprare; assente o altro = tutti (la vetrina di sempre,
@@ -45370,6 +45426,12 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # a leva accesa — chiave assente = niente tondo nel client
         if MERCATINO_MAPPA_RITIRO:
             risposta["mappa_ritiro"] = _mappa_ritiro(con, dove_mappa, par_mappa)
+        # ...e i punti della mappa coi prezzi di B&B e Lavoro (19 dic
+        # 2026): solo a leva accesa e solo se la WHERE e' davvero quella
+        # della sezione — chiave assente = niente chip «🗺️ Mappa»
+        if SEZIONI_MAPPA and sez_filtrata in SEZIONI_CON_MAPPA:
+            risposta["mappa_sezione"] = _mappa_sezione(
+                con, dove_mappa, par_mappa)
         # QUANTI ASPETTANO LE FUNZIONI IN ARRIVO (ago 2026): il
         # numero che le due pagine «Qualcosa di nuovo e' in arrivo»
         # mostrano sotto il bottone. Viaggia qui e non in /api/me per
@@ -55218,6 +55280,17 @@ def _leve_stato():
                          "la mappa dei comuni con annunci col ritiro a mano, "
                          "e un tocco su un comune mostra solo i suoi",
                   spento="niente tondo e niente mappa: la vetrina di sempre"),
+            # LA MAPPA COI PREZZI DI B&B E LAVORO (19 dic 2026): accesa
+            # di serie, la leva e' l'interruttore d'emergenza
+            _leva("Mappa coi prezzi in B&B e Lavoro", "SEZIONI_MAPPA",
+                  SEZIONI_MAPPA,
+                  acceso="nelle pagine B&Barattolo e ₿ottega il chip «🗺️ "
+                         "Mappa» apre l'Italia coi prezzi sui pallini, al "
+                         "centro del comune di ogni annuncio (mai "
+                         "l'indirizzo); un tocco apre l'annuncio o mostra "
+                         "solo quelli di quel comune",
+                  spento="niente chip e niente mappa: le due pagine di "
+                         "sempre"),
             # IL FEEDBACK SI MODIFICA E SI CANCELLA (14 nov 2026): acceso
             # di serie, la leva e' l'interruttore d'emergenza
             _leva("Modifica e cancellazione dei feedback",

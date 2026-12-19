@@ -583,6 +583,13 @@ GRUPPO_ORE_PAGARE = 48
 # di sempre.
 MERCATINO_MAPPA_RITIRO = True
 
+# LA MAPPA COI PREZZI IN B&B E LAVORO (19 dic 2026, decisione di Andrea):
+# nelle pagine B&Barattolo e ₿ottega il chip «🗺️ Mappa» apre l'Italia coi
+# prezzi sui pallini, come Booking. Il pallino sta al centro del comune
+# della «Zona», mai sull'indirizzo. Nasce ACCESA: la riga serve per
+# SPEGNERLA, e solo False spegne.
+SEZIONI_MAPPA = True
+
 # IL FEEDBACK SI MODIFICA E SI CANCELLA, PER UN PO' (14 nov 2026,
 # decisione di Andrea): chi ha lasciato un feedback (o una recensione di
 # uno scambio P2P) puo' modificarlo UNA volta o cancellarlo entro
