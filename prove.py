@@ -226777,6 +226777,27 @@ def prove_turni_ora_fine():
            "durata: turniDurataDaFine() || parseInt(el('sellServDurata')" in mini))
     prova("senza l'ora di fine una cena non si pubblica", True,
           "if (p.modo === 'date' && !(turniDurataDaFine() > 0)) return 'Scegli a che ora finisce';" in mini)
+    # (revisione della promozione del 19 dic) le ore di fine arrivano alle
+    # 2 comprese, la durata fuori dai limiti del server si ferma con la
+    # frase, e l'inizio che cambia sposta la fine della stessa durata
+    i2 = mini.index("function turniOreFine(v){")
+    f2 = mini.index("\n}\n", i2) + 3
+    r2 = _sp.run(["node", "-e", mini[i2:f2] + mini[i:f] +
+                  "const o = turniOreFine(''); console.log(JSON.stringify([o[0], o.slice(-2), o.length]));"],
+                 capture_output=True, text=True, timeout=60)
+    prova("le ore di fine vanno dalle 06:00 alle 02:00 comprese (cenone 20:00–02:00)",
+          ["06:00", ["01:45", "02:00"], 81], _js.loads(r2.stdout or "null") if r2.stdout else r2.stderr[-300:])
+    srv = _SORGENTE
+    prova("i limiti del client sono quelli del server",
+          True, "TURNI_DURATA_MIN, TURNI_DURATA_MAX = 15, 720" in srv
+          and "const TURNI_DURATA_LIMITI = [15, 720];" in mini)
+    prova("fuori dai limiti la cena e la lezione non si pubblicano", (True, True),
+          ("if (p.modo === 'date' && !turniDurataBuona(turniDurataDaFine())) return" in mini,
+           "if (p.modo === 'settimana' && (p.righe || []).some(r => !turniDurataBuona(r.durata))) return" in mini))
+    prova("l'inizio che cambia sposta la fine (date e lezioni)", (True, True, True),
+          ("dopo: turniInizioCambiato" in mini,
+           "addEventListener('change', e => turniRigaInizio(e.target))" in mini,
+           "if (turniDurataDate > 0) turniFineRiempi(turnoOraFine(h, turniDurataDate));" in mini))
     # la card: «+N date» quando ci sono altre date libere
     prova("la card conta le altre date libere e mostra «+N date»", (True, True),
           ("(T[l.id] || []).filter(x => x.il !== t.il && x.liberi > 0).length" in mini,

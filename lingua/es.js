@@ -17458,6 +17458,8 @@
   ": la fattura di questa prenotazione è chiusa.": ": la factura de esta reserva está cerrada.",
   "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "por quien organiza. Los euros que ya enviaste llegarán igual: en cuanto se cierre el intercambio, los sats vuelven a ti por completo.",
   /* ---- l'ora di fine e le altre date sulla card (19 dic 2026) ---- */
+  "Fra l'inizio e la fine ci vogliono almeno 15 minuti e al massimo 12 ore: controlla «Finisce alle»": "Entre el inicio y el final tiene que haber al menos 15 minutos y como máximo 12 horas: revisa «Termina a las»",
+  "Ogni lezione dura da 15 minuti a 12 ore: controlla l'ora di fine": "Cada clase dura de 15 minutos a 12 horas: revisa la hora de fin",
   "🕔 Finisce alle": "🕔 Termina a las",
   "Scegli l'ora": "Elige la hora",
   "Scegli a che ora finisce": "Elige a qué hora termina",

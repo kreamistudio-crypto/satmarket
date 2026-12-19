@@ -20205,14 +20205,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8fe1bbdeda';
+const LINGUA_VER = '97692f731b';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b616a53e9c';
+const LINGUA_VER_ES = '69f7f1283d';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22963,7 +22963,7 @@ document.getElementById('cartello')?.remove();</script>
               <button type="button" class="turni-piu" onclick="turniAggiungiData()">＋ Aggiungi una data</button>
               <!-- (19 dic 2026, Luca) l'ora di fine al posto dei minuti -->
               <div class="turni-lab">🕔 Finisce alle</div>
-              <select id="sellTurniFine" class="turni-fine"></select>
+              <select id="sellTurniFine" class="turni-fine" onchange="turniFineCambiata()"></select>
               <div class="turni-lab">👥 Posti per ogni data</div>
               <div class="sats-input"><input id="sellTurniPosti" type="number" inputmode="numeric" min="1" max="200" placeholder="8"><span class="suffix" style="pointer-events:none">posti</span></div>
             </div>
@@ -31936,7 +31936,7 @@ function turniAggiungiData(zitto, g = '', h = '20:00'){
   /* giorno e ora col selettore di casa, a tocchi (niente campo di sistema) */
   const id = 'turniData' + (++turniNumero);
   d.innerHTML = `<div class="tg">${selettoreCasaCampo(id, {valore: g && h ? g + 'T' + h : '',
-      vuoto: 'Scegli giorno e ora', min: a => a + 3600, max: a => a + 365 * 86400})}</div>
+      vuoto: 'Scegli giorno e ora', min: a => a + 3600, max: a => a + 365 * 86400, dopo: turniInizioCambiato})}</div>
     <button type="button" class="x" aria-label="Togli" onclick="this.parentNode.remove()">✕</button>`;
   w.appendChild(d);
 }
@@ -31949,12 +31949,12 @@ function turniOre(v){
   if (v && !ore.includes(v)) ore.push(v);
   return ore.sort();
 }
-/* le ore di FINE (19 dic 2026): fino alle 2 di notte, in ordine di sera
-   (l'una viene dopo le 23:45), piu' l'ora salvata se e' un'altra */
+/* le ore di FINE (19 dic 2026): fino alle 2 di notte comprese, in ordine
+   di sera (l'una viene dopo le 23:45), piu' l'ora salvata se e' un'altra */
 function turniOreFine(v){
   const ore = [];
-  for (let h = 6; h < 26; h++) for (const q of [0, 15, 30, 45]) {
-    if (h === 25 && q > 0) break;
+  for (let h = 6; h < 27; h++) for (const q of [0, 15, 30, 45]) {
+    if (h === 26 && q > 0) break;
     const hh = h % 24; ore.push((hh < 10 ? '0' : '') + hh + ':' + (q ? q : '00'));
   }
   if (v && !ore.includes(v)) ore.push(v);
@@ -31974,6 +31974,37 @@ function turniDurataDaFine(){
   }
   return 0;
 }
+/* I LIMITI DEL SERVER (TURNI_DURATA_MIN, TURNI_DURATA_MAX): fuori, il
+   server rimetterebbe la durata di serie in silenzio (revisione della
+   promozione del 19 dic) — qui si ferma prima, con la frase */
+const TURNI_DURATA_LIMITI = [15, 720];
+const turniDurataBuona = m => m >= TURNI_DURATA_LIMITI[0] && m <= TURNI_DURATA_LIMITI[1];
+/* L'INIZIO CHE CAMBIA SPOSTA LA FINE (revisione del 19 dic): la durata
+   scelta resta quella, cosi' 18:30–19:30 portato alle 09:00 diventa
+   09:00–10:00, non «09:00–19:30». Le date: la durata e' `turniDurataDate`
+   (dalla prima data); le lezioni: `data-durata` sulla riga. */
+let turniDurataDate = 0;
+const turniPrimaOra = () => [...(el('sellTurniDateRighe')?.children || [])].map(r => (r.querySelector('.tg input[type=hidden]')?.value || '').split('T')[1]).find(Boolean) || '';
+function turniFineCambiata(){
+  const m = turnoMinutiFra(turniPrimaOra(), el('sellTurniFine')?.value || '');
+  if (m > 0) turniDurataDate = m;
+}
+function turniInizioCambiato(){
+  const h = turniPrimaOra();
+  if (!h) return;
+  if (turniDurataDate > 0) turniFineRiempi(turnoOraFine(h, turniDurataDate));
+  else turniFineCambiata();
+}
+function turniRigaInizio(sel){
+  const r = sel.closest('.turni-riga'); if (!r) return;
+  const m = +r.dataset.durata || 60, f = turnoOraFine(sel.value, m), tf = r.querySelector('.tf');
+  tf.innerHTML = turniOreFine(f).map(o => `<option value="${o}"${o === f ? ' selected' : ''}>– ${o}</option>`).join('');
+}
+function turniRigaFine(sel){
+  const r = sel.closest('.turni-riga'); if (!r) return;
+  const m = turnoMinutiFra(r.querySelector('.th').value, sel.value);
+  if (m > 0) r.dataset.durata = m;
+}
 function turniFineRiempi(v){
   const f = el('sellTurniFine'); if (!f) return;
   f.innerHTML = `<option value="">Scegli l'ora</option>` + turniOreFine(v).map(o => `<option value="${o}"${o === v ? ' selected' : ''}>${o}</option>`).join('');
@@ -31992,6 +32023,9 @@ function turniAggiungiRiga(zitto, r = {}){
     + sel('tf', turniOreFine(turnoOraFine(r.h || '18:30', r.durata || 60)).map(o => [o, '– ' + o]), turnoOraFine(r.h || '18:30', r.durata || 60))
     + `<label class="tp"><input type="number" inputmode="numeric" min="1" max="200" value="${+r.posti || 12}"> posti</label>
     <button type="button" class="x" aria-label="Togli" onclick="this.parentNode.remove()">✕</button>`;
+  d.dataset.durata = +r.durata || 60;
+  d.querySelector('.th').addEventListener('change', e => turniRigaInizio(e.target));
+  d.querySelector('.tf').addEventListener('change', e => turniRigaFine(e.target));
   w.appendChild(d);
 }
 /* LE FASCE DEI TAVOLI DI UN LOCALE: giorno, ora, coperti (la durata e'
@@ -32045,6 +32079,8 @@ function turniNonVa(){
   if (p.modo === 'date' && !(p.date || []).length) return 'Aggiungi almeno una data, col giorno e l\'ora';
   if (p.modo === 'date' && !(p.posti > 0)) return 'Scrivi quanti posti ci sono per ogni data';
   if (p.modo === 'date' && !(turniDurataDaFine() > 0)) return 'Scegli a che ora finisce';
+  if (p.modo === 'date' && !turniDurataBuona(turniDurataDaFine())) return 'Fra l\'inizio e la fine ci vogliono almeno 15 minuti e al massimo 12 ore: controlla «Finisce alle»';
+  if (p.modo === 'settimana' && (p.righe || []).some(r => !turniDurataBuona(r.durata))) return 'Ogni lezione dura da 15 minuti a 12 ore: controlla l\'ora di fine';
   if (p.modo === 'settimana' && !(p.righe || []).some(r => r.h && r.posti > 0)) return 'Aggiungi almeno una lezione, con l\'ora e i posti';
   if (p.modo === 'locale' && (p.righe || []).some(r => !(r.posti > 0))) return 'Scrivi quanti coperti ci sono in ogni fascia';
   return '';
@@ -32057,6 +32093,7 @@ function turniRiempi(l){
   if (el('sellTurniPosti')) el('sellTurniPosti').value = t.posti || '';
   if (el('sellTurniAnnOre')) el('sellTurniAnnOre').value = t.annullo ?? 24;
   turniFineRiempi(t.modo === 'date' && (t.date || [])[0] ? turnoOraFine(t.date[0][1], t.durata) : '');
+  turniDurataDate = t.modo === 'date' ? (+t.durata || 0) : 0;
   turniModo = t.modo === 'date' ? (t.genere || 'cena') : t.modo === 'settimana' ? 'settimana'
     : t.modo === 'locale' ? 'locale' : (l && l.cat === 'Yoga e olistica' && l.consegna === 'servizio' ? 'trattamento' : '');
   (t.date || []).forEach(([g, h]) => turniAggiungiData(true, g, h));

@@ -17466,6 +17466,8 @@
   ": la fattura di questa prenotazione è chiusa.": ": the invoice for this booking is closed.",
   "da chi organizza. Gli euro che hai già mandato arrivano lo stesso: appena lo scambio si chiude, i sats tornano a te per intero.": "by the host. The euros you already sent will still arrive: as soon as the exchange closes, the sats come back to you in full.",
   /* ---- l'ora di fine e le altre date sulla card (19 dic 2026) ---- */
+  "Fra l'inizio e la fine ci vogliono almeno 15 minuti e al massimo 12 ore: controlla «Finisce alle»": "Between start and end there must be at least 15 minutes and at most 12 hours: check «Ends at»",
+  "Ogni lezione dura da 15 minuti a 12 ore: controlla l'ora di fine": "Each class lasts from 15 minutes to 12 hours: check the end time",
   "🕔 Finisce alle": "🕔 Ends at",
   "Scegli l'ora": "Choose the time",
   "Scegli a che ora finisce": "Choose what time it ends",
