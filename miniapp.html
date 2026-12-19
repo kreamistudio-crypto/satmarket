@@ -18286,8 +18286,14 @@
        telefono (right:26%, pensato per l'icona sopra la scritta) cadeva
        sulla «d» di «Ordini». In fila diventano l'ultimo pezzo della
        pillola: «Ordini ①». Il tappo del Profilo tiene il suo angolo. */
-    nav button:not(.avatar-btn)>.nav-conto,nav button:not(.avatar-btn)>.off-dot{
+    nav button:not(.avatar-btn)>.nav-conto,nav button:not(.avatar-btn):not(.strato-p2p)>.off-dot{
       position:static;order:1;flex:none;box-shadow:none}
+    /* ...ma sulle voci del P2P che si accendono con uno strato (LE VOCI SI
+       ACCENDONO CON UNO STRATO) la copia colorata e' assoluta e centrata su
+       tutto il tasto: un pallino in fila spostava la base di qualche px e la
+       copia accesa no. Li' il pallino resta fuori dal flusso, nell'angolo in
+       alto a destra della pillola, sopra la riga della scritta (revisione, 19 dic) */
+    nav button.strato-p2p>.off-dot{position:absolute;top:0;right:4px}
     /* «SWAP» GRANDE COME LE ALTRE VOCI (6 dic 2026, cantiere banner-pc):
        la cella si veste con .eti-ricevi, la classe dell'etichetta lunga
        «Ricevi in bitcoin» del telefono (9,5 px); qui in topbar c'e'
@@ -19173,8 +19179,9 @@
     nav button.sell{flex-direction:column;gap:3px}
     /* girato l'icona sta accanto alla scritta: numero e pallino dopo il
        nome, come nella topbar del computer (19 dic 2026) */
-    nav button:not(.avatar-btn):not(.sell)>.nav-conto,nav button:not(.avatar-btn):not(.sell)>.off-dot{
+    nav button:not(.avatar-btn):not(.sell)>.nav-conto,nav button:not(.avatar-btn):not(.sell):not(.strato-p2p)>.off-dot{
       position:static;order:1;flex:none;box-shadow:none}
+    nav button.strato-p2p>.off-dot{position:absolute;top:0;right:4px}
     #barraCompra{padding:6px var(--pad) calc(6px + env(safe-area-inset-bottom))}
   }
   /* SEMPRE IL TELEFONO, anche da 768 in su (4 dic 2026, cantiere
@@ -20192,14 +20199,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'bada5f7c0f';
+const LINGUA_VER = '2561e17910';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'eebf26c8f9';
+const LINGUA_VER_ES = 'a6fcba4da0';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -59411,7 +59418,9 @@ function sbarattoInfoHTML(){
   const vede = id => { const n = el(id); return !!n && n.style.display !== 'none'; };
   const chf = viaEuroValuta() === 'CHF';
   const soldi = chf ? 'franchi' : 'euro';
-  let h = '<p class="sb-info-intro">' + SB_INFO_INTRO.replace('$₿aratto', viaEuroLogo()) + '</p>';
+  /* (19 dic 2026, revisione) la frase si traduce INTERA e poi il logo va al suo
+     posto: col logo dentro, il traduttore vedeva tre pezzi e nessuno era una chiave */
+  let h = '<p class="sb-info-intro">' + (typeof t === 'function' ? t(SB_INFO_INTRO) : SB_INFO_INTRO).replace('$₿aratto', viaEuroLogo()) + '</p>';
   if (vede('accSalvadanaio')) h += sbInfoSalvadanaio(soldi);
   if (sbarattoRiquadroVivo()) h += sbInfoParte('Se compri', [
     'Scegli un articolo e tocca <b>Acquista</b>.',
@@ -59447,7 +59456,7 @@ function sbarattoPaginaSenzaCassetti(){
     !n.hidden && n.style.display !== 'none' && getComputedStyle(n).display !== 'none');
   g.style.display = pieno ? '' : 'none';
   fuori.hidden = pieno;
-  fuori.innerHTML = pieno ? '' : '<p class="sb-info-intro">' + SB_INFO_INTRO.replace('$₿aratto', viaEuroLogo()) + '</p>';
+  fuori.innerHTML = pieno ? '' : '<p class="sb-info-intro">' + t(SB_INFO_INTRO).replace('$₿aratto', viaEuroLogo()) + '</p>';
 }
 const inPalioRiquadro = () => `
     <div class="scoprire-card occ-palio${filtroPalio ? ' attiva' : ''}" role="button" tabindex="0"
@@ -63505,6 +63514,9 @@ function aggiornaPortaSbaratto(){
   const vivo = [...pag.querySelectorAll('.acc, .sb-pag-passi')].some(a => a.style.display !== 'none');
   const porta = el('sbPortaProfilo');
   if (porta) porta.style.display = vivo ? '' : 'none';
+  /* (19 dic 2026, revisione) i cassetti cambiano anche a pagina aperta (la
+     busta, la valuta): la cornice vuota si rilegge con loro */
+  if (pag.classList && pag.classList.contains('active') && typeof sbarattoPaginaSenzaCassetti === 'function') sbarattoPaginaSenzaCassetti();
 }
 
 /* ---- la testata della scheda Profilo: chi sei, come vai, il link
