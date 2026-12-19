@@ -224,10 +224,23 @@ def main():
           (200, 50000, 600, 51680),
           (r.status_code, o.get("prezzo_sats"), o.get("quota_sats"),
            o.get("importo_sats")))
+    # (19 dic 2026, audit 12, punto 10) la destinazione intera la vede solo
+    # chi l'ha scelta: il passo della xpub si legge con gli occhi di chi
+    # vende, e a chi compra arriva il solo tipo
+    def dest_di_chi_vende(oid):
+        come(888)
+        try:
+            return next((x.get("destinazione") or {} for x in
+                         c.get("/api/onchain/ordini").json()["ordini"]
+                         if x["id"] == oid), {})
+        finally:
+            come(999)
     prova("...l'incasso e' il primo indirizzo del wallet (/0/0)",
           (dal_wallet(0), "xpub", 0),
-          (o.get("incasso"), (o.get("destinazione") or {}).get("tipo"),
-           (o.get("destinazione") or {}).get("indice")))
+          (o.get("incasso"), dest_di_chi_vende(o.get("id")).get("tipo"),
+           dest_di_chi_vende(o.get("id")).get("indice")))
+    prova("...e a chi compra la destinazione dice solo il tipo, mai la xpub",
+          {"tipo": "xpub"}, o.get("destinazione"))
     xb = SRV.onchain_xpub_barattolo()[0]
     prova("...e la quota va a un indirizzo di Barattolo (/1/n della sua xpub)",
           True, o.get("quota_indirizzo", "").startswith("tb1q")
@@ -464,7 +477,7 @@ def main():
     o7 = compra(999, annunci[5]).json().get("onchain") or {}
     prova("...e la vendita dopo va a /0/7 o oltre, mai a uno usato",
           (True, True),
-          ((o7.get("destinazione") or {}).get("indice", -1) >= 7,
+          (dest_di_chi_vende(o7.get("id")).get("indice", -1) >= 7,
            o7.get("incasso") in [dal_wallet(i) for i in range(7, 40)]))
     # la rete muta non abbassa niente, e la base non scende mai
     SCHEDE.clear()
