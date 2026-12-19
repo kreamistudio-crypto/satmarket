@@ -9338,6 +9338,8 @@
   "Il denaro ha cambiato forma tante volte.": "Money has changed shape many times.",
   "Il denaro ha cambiato forma tante volte: baratto, conchiglie, monete, banconote. I sats sono l'ultima: cento milioni fanno un bitcoin, e arrivano nel tuo wallet in un attimo, anche di notte.": "Money has changed shape many times: barter, shells, coins, banknotes. Sats are the latest: one hundred million make a bitcoin, and they reach your wallet in an instant, even at night.",
   "Il filo": "The string",
+  "Il libro degli ordini non risponde": "The order book is not answering",
+  "Il libro degli ordini non risponde{}.": "The order book is not answering{}.",
   "Il libro degli ordini non risponde ({}).": "The order book is not answering ({}).",
   "Il mercatino": "The marketplace",
   "Il mio portafoglio nuovo mi ha dato 12 parole (queste sono finte, di prova). «Con queste rifai tutto, anche se perdi il telefono. Chi le ha, ha i tuoi bitcoin.»": "My new wallet gave me 12 words (these are fake, for practice). “With these you rebuild everything, even if you lose the phone. Whoever has them, has your bitcoin.”",

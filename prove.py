@@ -226586,11 +226586,11 @@ def prove_richieste():
               ["openDetail(9)" in _m, "<b>Buono</b>" in _m, "chiudiRichiesta(5)" in _m,
                "offriPerRichiesta" in _m, "2 offerte" in _m])
         prova("la card col budget in euro, senza cambio: niente sats", [True, False],
-              ["Ti paga <b class=\"mono\">50,00</b> €" in r.get("euro", "") and "fino a" not in r.get("euro", ""),
+              ["Ti paga <b class=\"mono\">50,00</b>\u00a0€" in r.get("euro", "") and "fino a" not in r.get("euro", ""),
                "sats" in r.get("euro", "")])
         prova("...e col cambio: «· circa N sats»; in sats: «· circa N €»", [True, True],
-              ["€ · circa <b class=\"mono\">50 000</b> sats" in r.get("euroCambio", ""),
-               "sats · circa <b class=\"mono\">50,00</b> €" in r.get("satsCambio", "")])
+              ["€ <span style=\"white-space:nowrap\">· circa <b class=\"mono\">50 000</b>\u00a0sats</span>" in r.get("euroCambio", ""),
+               "sats <span style=\"white-space:nowrap\">· circa <b class=\"mono\">50,00</b>\u00a0€</span>" in r.get("satsCambio", "")])
         prova("il budget letto: la virgola, il punto, le migliaia, i sats",
               [50.5, 50.5, 1500, 1500.25, 0, 55000, 0], r.get("leggi"))
     # l'etichetta del megafono esce SOLO sopra «Sconti»: da sola andrebbe
@@ -270021,8 +270021,10 @@ def prove_vendi_ordini_pc():
           "      grid-template-columns:minmax(300px,400px) minmax(0,1fr);column-gap:40px;align-items:start}" in pc)
     prova("...ogni campo nella colonna di destra, uno sotto l'altro", True,
           "html.fuori-telegram #view-vendi .form>*{grid-column:2}" in pc)
-    prova("...le scelte di «Cosa vuoi fare?» quattro in fila", True,
-          "html.fuori-telegram #view-vendi .vendi-cosa-scelte{grid-template-columns:repeat(4,minmax(0,1fr))}" in pc)
+    # (19 dic 2026, controllo grafico) sempre quattro, ma la riga che avanza al centro
+    prova("...le scelte di «Cosa vuoi fare?» quattro in fila, l'ultima riga al centro", True,
+          "html.fuori-telegram #view-vendi .vendi-cosa-scelte{display:flex;flex-wrap:wrap;justify-content:center}" in pc
+          and "html.fuori-telegram #view-vendi .vendi-cosa-scelte button{flex:0 0 calc((100% - 24px) / 4);min-width:0}" in pc)
     prova("...il bottone che pubblica della sua misura, al centro dei campi", True,
           "html.fuori-telegram #view-vendi .form>#vendiPiede{justify-self:center}" in pc)
     prova("MAI PIU' la griglia di carte da 440 (i campi a zig-zag)", False,

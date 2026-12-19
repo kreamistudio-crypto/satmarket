@@ -3251,6 +3251,9 @@
   .sz-auto .targa b{padding:0 9px;display:flex;align-items:center;font:800 13px/1 'Nunito',sans-serif;letter-spacing:1.5px;color:#111}
   .sz-auto .prezzo{position:absolute;left:12px;right:12px;bottom:10px;text-align:right;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.7)}
   .sz-auto .prezzo b{display:block;font:800 26px/1 'Baloo 2',sans-serif}
+  /* il € e il «sats» sulla foto (19 dic 2026, controllo grafico): col grigio
+     di casa (`.unit` muted) su una foto chiara il simbolo spariva */
+  .sz-auto .prezzo b .unit{color:inherit;opacity:.9}
   /* L'ALTRA VALUTA SOTTO, COME NEL MARKET (17 dic 2026, Andrea: «per gli annunci che non hanno
      il prezzo fisso in sats, sulla card deve essere mostrato sia il prezzo in euro che in sats,
      con la priorità che uno ha scelto»): qui la card diceva una cifra sola */
@@ -4208,7 +4211,7 @@
   .vendi-cosa-tit{display:block;font-size:14px;margin-bottom:6px}
   .vendi-cosa-scelte{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .vendi-cosa-scelte button{display:flex;align-items:center;gap:8px;text-align:left;
-    padding:10px 11px;border-radius:12px;font-weight:800;font-size:13.5px;
+    padding:10px 11px;border-radius:12px;font-weight:800;font-size:13.5px;font-family:inherit;
     border:1.5px solid var(--line, #ccc);background:var(--card);color:inherit;line-height:1.2}
   .vendi-cosa-scelte button[hidden]{display:none}
   .vendi-cosa-scelte button.on{border-color:var(--asta);outline:1.5px solid var(--asta)}
@@ -15040,6 +15043,9 @@
   .sb-info-intro{font-size:14.5px;line-height:1.45;margin:0 0 14px}
   .sb-info-intro .logo-sb{color:var(--ink);font-size:15px}
   .sb-info-parte{background:var(--chip-bg);border-radius:14px;padding:12px 12px 2px;margin:0 0 10px}
+  /* la pagina $₿aratto senza cassetti (19 dic 2026): la spiegazione sotto la scena */
+  .sb-pagina-fuori{margin:14px var(--pad,16px) 0}
+  .sb-pagina-fuori[hidden]{display:none}
   .sb-info-parte h4{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:16px;margin:0 0 8px}
   .sb-info-parte .logo-sb{color:var(--ink);font-size:15px}
   .sb-info-vantaggio{font-size:13.5px;line-height:1.4;color:var(--ink-soft);margin:2px 0 10px}
@@ -16667,7 +16673,13 @@
   .mio-pill .t{font-weight:700;opacity:.92}
   .mio-pill.vetrina{background:#FF8A00;color:#fff}
   .mio-pill.mensola{background:var(--chip-bg);color:var(--ink)}
-  .mio-carta-tasti{display:flex;gap:6px;margin-top:auto;padding:8px 10px 10px}
+  .mio-carta-tasti{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding:8px 10px 10px}
+  /* «🔄 Rifornisci» A RIGA INTERA (19 dic 2026, controllo grafico): fra
+     la matita e il 🗑 gli restavano ~50 px sul telefono e la parola
+     usciva dalla pastiglia. Sopra da solo, sotto i due tondi. Solo quando la
+     matita c'e' (non sugli importati da Nostr): col 🗑 solo ci sta gia'. */
+  .mio-tasto.mio-rifornisci.a-riga{flex:1 0 100%}
+  .mio-tasto.mio-rifornisci.a-riga~.mio-tasto{flex:1 1 0}
   .mio-tasto{flex:1;min-width:0;display:inline-flex;justify-content:center;align-items:center;
     min-height:36px;padding:4px 8px;border-radius:999px;text-align:center;line-height:1.15;
     font-size:12.5px;font-weight:800;white-space:normal;background:var(--chip-bg);color:var(--ink);cursor:pointer}
@@ -18269,6 +18281,13 @@
        bar da pollice ma una fila di linguette, e la pillola e' il suo
        idioma */
     nav button .nav-ico{width:22px;height:22px}
+    /* IL NUMERO E IL PALLINO DOPO IL NOME (19 dic 2026, controllo
+       grafico): qui l'icona sta ACCANTO alla scritta, e il posto del
+       telefono (right:26%, pensato per l'icona sopra la scritta) cadeva
+       sulla «d» di «Ordini». In fila diventano l'ultimo pezzo della
+       pillola: «Ordini ①». Il tappo del Profilo tiene il suo angolo. */
+    nav button:not(.avatar-btn)>.nav-conto,nav button:not(.avatar-btn)>.off-dot{
+      position:static;order:1;flex:none;box-shadow:none}
     /* «SWAP» GRANDE COME LE ALTRE VOCI (6 dic 2026, cantiere banner-pc):
        la cella si veste con .eti-ricevi, la classe dell'etichetta lunga
        «Ricevi in bitcoin» del telefono (9,5 px); qui in topbar c'e'
@@ -19152,6 +19171,10 @@
     nav{padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
     nav button{flex-direction:row;justify-content:center;gap:6px;font-size:12px}
     nav button.sell{flex-direction:column;gap:3px}
+    /* girato l'icona sta accanto alla scritta: numero e pallino dopo il
+       nome, come nella topbar del computer (19 dic 2026) */
+    nav button:not(.avatar-btn):not(.sell)>.nav-conto,nav button:not(.avatar-btn):not(.sell)>.off-dot{
+      position:static;order:1;flex:none;box-shadow:none}
     #barraCompra{padding:6px var(--pad) calc(6px + env(safe-area-inset-bottom))}
   }
   /* SEMPRE IL TELEFONO, anche da 768 in su (4 dic 2026, cantiere
@@ -19697,7 +19720,12 @@
     html.fuori-telegram #view-vendi .form>#cercoNotaVendi,html.fuori-telegram #view-vendi .form>#vendiCosa,
     html.fuori-telegram #view-vendi .form>#palioGuida,html.fuori-telegram #view-vendi .form>#bebImporta,
     html.fuori-telegram #view-vendi .form>#editBanner,html.fuori-telegram #view-vendi .form>#sellLinkStore{grid-column:1 / -1}
-    html.fuori-telegram #view-vendi .vendi-cosa-scelte{grid-template-columns:repeat(4,minmax(0,1fr))}
+    /* QUATTRO PER RIGA E L'ULTIMA AL CENTRO (19 dic 2026, controllo
+       grafico): con nove scelte la griglia lasciava «Cercare qualcosa» da
+       solo nell'angolo sinistro dell'ultima riga. Restano quattro in fila
+       (scelta B di Andrea, 17 dic); quel che avanza sta al centro. */
+    html.fuori-telegram #view-vendi .vendi-cosa-scelte{display:flex;flex-wrap:wrap;justify-content:center}
+    html.fuori-telegram #view-vendi .vendi-cosa-scelte button{flex:0 0 calc((100% - 24px) / 4);min-width:0}
     html.fuori-telegram #view-vendi .form>.field-foto{grid-column:1;grid-row:span 60;position:sticky;top:76px}
     html.fuori-telegram #view-vendi #photoPreview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     html.fuori-telegram #view-vendi #photoPreview .foto-card{width:auto;max-width:none}
@@ -20164,14 +20192,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7608a9b374';
+const LINGUA_VER = 'bada5f7c0f';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '323199b343';
+const LINGUA_VER_ES = 'eebf26c8f9';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22376,6 +22404,8 @@ document.getElementById('cartello')?.remove();</script>
       <h2 class="scena-tit"><span class="logo-sb">$<span class="b">B</span>aratto</span><button type="button" class="sb-info" onclick="apriSbarattoInfo()" aria-label="Come funziona $₿aratto">i</button></h2>
       <p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni a ogni vendita</p>
     </div>
+    <!-- senza cassetti (19 dic 2026): la spiegazione al posto della barra nera vuota -->
+    <div class="sb-pagina-fuori" id="sbPaginaFuori" hidden></div>
     <div class="sicu">
       <div class="grp grp-sb open sb-pagina" id="grpSbaratto">
         <div class="grp-b">
@@ -31229,6 +31259,16 @@ function szTimbro(l){
 }
 /* i 4 dati di un mezzo (anno, km, motore, cambio) letti dal testo: li usano la card di ₿enzina
    e il dettaglio dell'annuncio. Quel che il testo non dice lo riempiono stato e consegna */
+/* IL LUOGO SULLA TARGA (19 dic 2026, controllo grafico): il taglio secco a 14
+   lettere lasciava «CITTADELLA (PD» senza parentesi. Si accorcia la citta', mai
+   la provincia: «CASTELFRANCO VENE… (TV)». PURA. */
+function szTargaDove(dove){
+  const m = /^(.*?)\s*(\([^()]{1,4}\))$/.exec(String(dove || '').trim());
+  const citta = (m ? m[1] : String(dove || '').trim()).toUpperCase();
+  const prov = m ? ' ' + m[2].toUpperCase() : '';
+  const max = 18 - prov.length;
+  return (citta.length > max ? citta.slice(0, max - 1).trimEnd() + '…' : citta) + prov;
+}
 function szSpecMotori(l){
   const sa = szSpecAuto(l);
   const cond = CONDIZIONI[l.condizione]?.nome || '';
@@ -31364,7 +31404,7 @@ const SZ_CARD = {
     const spec = szSpecMotori(l);
     return `<div class="sz-auto" role="button" tabindex="0" onclick="openDetail(${+l.id})">
       <div class="foto">${sezImg(sezFoto(l), l)}<div class="vl"></div>
-        ${dove ? `<div class="targa"><i>${szSiglaTarga(l)}</i><b>${esc(dove.toUpperCase().slice(0, 14))}${szBandiera(l)}</b></div>` : ''}
+        ${dove ? `<div class="targa"><i>${szSiglaTarga(l)}</i><b>${esc(szTargaDove(dove))}${szBandiera(l)}</b></div>` : ''}
         <div class="prezzo"><b>${p.big}</b>${p.small ? `<span class="pz-sub">${p.small}</span>` : ''}</div></div>
       <div class="corpo"><b>${esc(l.title)}</b>${spec.length ? `<div class="spec" style="--n:${spec.length}">${spec.map(s =>
         `<div><b>${esc(s[0])}</b><span>${s[1]}</span></div>`).join('')}</div>` : ''}</div></div>`;
@@ -42536,8 +42576,16 @@ const VALUTA_CHIAVE = 'barattolo_valuta';
 let valutaVista = 'eur';   // default: l'euro parla a tutti; i sats si scelgono
 try { const v = localStorage.getItem(VALUTA_CHIAVE);
       if (v==='sats' || v==='eur') valutaVista = v; } catch(e){}
+/* IL PUNTO DELLE MIGLIAIA ANCHE SOTTO 10.000 (19 dic 2026, controllo
+   grafico): la regola italiana di Intl non raggruppa le cifre a quattro
+   («6500,00» accanto a «26.500,00» nella stessa fila). `always` lo mette
+   sempre; un motore vecchio che non lo conosce lo legge come `true`, cioe'
+   la forma di prima. */
 const fmtEur = e => e.toLocaleString('it-IT',
-  {minimumFractionDigits:2, maximumFractionDigits:2});
+  {minimumFractionDigits:2, maximumFractionDigits:2, useGrouping:'always'});
+/* gli euro interi di un listino in sats (≈ 2.000 €), stessa regola */
+const fmtEurTondo = sats => Number(eur(sats)).toLocaleString('it-IT',
+  {maximumFractionDigits:0, useGrouping:'always'});
 /* I FRANCHI DEL LISTINO (9 dic 2026, cantiere prezzi-chf): un annuncio
    pubblicato in CHF. Per i conti e' un annuncio in sats (l.price, fresco
    dal server); i franchi sono il suo cartellino, scritto davanti */
@@ -42619,7 +42667,7 @@ function satsAnnuncio(l){
 function prezzoParte(l){
   const inEur = l.valuta==='eur' && l.priceEur>0;
   const sats = satsAnnuncio(l);
-  const eurTesto = inEur ? fmtEur(l.priceEur) : eur(l.price);
+  const eurTesto = inEur ? fmtEur(l.priceEur) : fmtEurTondo(l.price);
   /* niente spazio nel markup: l'aria fra numero e unita' la da' il
      margine CSS, che per il simbolo € (classe `eur`) e' piu' stretto
      — un simbolo di valuta sta attaccato alla cifra, la parola
@@ -59385,6 +59433,21 @@ function apriSbarattoInfo(){
 function renderPaginaSbaratto(){
   renderViaEuroValutaProfilo();   // chiama aggiornaGruppiProfilo, che scrive i passi
   aggiornaGruppiProfilo();
+  sbarattoPaginaSenzaCassetti();
+}
+/* LA BARRA NERA VUOTA (19 dic 2026, controllo grafico): a chi non puo' usare
+   $₿aratto (il sito senza accesso, chi non paga in euro) tutti i cassetti del
+   gruppo nero restano spenti, e restava la sola cornice. Allora il gruppo
+   sparisce e al suo posto c'e' la prima frase della «i». */
+function sbarattoPaginaSenzaCassetti(){
+  const g = el('grpSbaratto'), fuori = el('sbPaginaFuori');
+  if (!g || !fuori) return;
+  g.style.display = '';
+  const pieno = [...g.querySelectorAll('.grp-b > *')].some(n =>
+    !n.hidden && n.style.display !== 'none' && getComputedStyle(n).display !== 'none');
+  g.style.display = pieno ? '' : 'none';
+  fuori.hidden = pieno;
+  fuori.innerHTML = pieno ? '' : '<p class="sb-info-intro">' + SB_INFO_INTRO.replace('$₿aratto', viaEuroLogo()) + '</p>';
 }
 const inPalioRiquadro = () => `
     <div class="scoprire-card occ-palio${filtroPalio ? ' attiva' : ''}" role="button" tabindex="0"
@@ -60134,10 +60197,10 @@ function cardRichiesta(r){
   const eur = Number(r.budget_eur) || 0, sats = Number(r.budget_sats) || 0;
   const apre = r.mia ? '' : 'Ti paga ';
   const budget = eur
-    ? `<div class="cerco-budget">${apre}<b class="mono">${fmtEur(eur)}</b> €${cambio
-        ? ` · circa <b class="mono">${fmt(Math.round(eur / cambio))}</b> sats` : ''}</div>`
-    : sats ? `<div class="cerco-budget">${apre}<b class="mono">${fmt(sats)}</b> sats${cambio
-        ? ` · circa <b class="mono">${fmtEur(sats * cambio)}</b> €` : ''}</div>` : '';
+    ? `<div class="cerco-budget">${apre}<b class="mono">${fmtEur(eur)}</b>\u00a0€${cambio
+        ? ` <span style="white-space:nowrap">· circa <b class="mono">${fmt(Math.round(eur / cambio))}</b>\u00a0sats</span>` : ''}</div>`
+    : sats ? `<div class="cerco-budget">${apre}<b class="mono">${fmt(sats)}</b>\u00a0sats${cambio
+        ? ` <span style="white-space:nowrap">· circa <b class="mono">${fmtEur(sats * cambio)}</b>\u00a0€</span>` : ''}</div>` : '';
   const conto = r.offerte ? ` · 📬 ${r.offerte} ${r.offerte === 1 ? 'offerta' : 'offerte'}` : '';
   let piede;
   if (r.mia) {
@@ -78803,7 +78866,7 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
       <div class="mio-carta-tasti">
         ${rev?'<span class="badge mio-tasto" title="Un moderatore lo sta controllando">⏳ In revisione</span>'
           :nasc?`<span class="badge mio-tasto" onclick="nascondiAnnuncio(${l.id}, false)" title="Nascosto: non si vede in vetrina">👁 Rimetti in vetrina</span>`
-          :esa?`<span class="badge mio-tasto" onclick="apriRifornisci(${l.id})" title="Hai altri pezzi? L'annuncio torna in vetrina">🔄 Rifornisci</span>${
+          :esa?`<span class="badge mio-tasto mio-rifornisci${l.nostr ? '' : ' a-riga'}" onclick="apriRifornisci(${l.id})" title="Hai altri pezzi? L'annuncio torna in vetrina">🔄 Rifornisci</span>${
             /* (16 dic 2026) la matita anche sull'esaurito, solo icona come
                il 🗑: la card e' larga meta'. Non sull'importato (v. azioniMie) */
             l.nostr ? '' : `<span class="badge mio-tasto mio-icona" onclick="editListing(${l.id})" title="Modifica" aria-label="Modifica">✏️</span>`}`
@@ -115652,6 +115715,13 @@ function prezzoMostroDaEvento(ev){
    butta: il patto di vetrinaGiro. LE LAPIDI si applicano QUI e non
    nel lettore puro: sono stato del dispositivo (localStorage), e il
    lettore deve restare da banco. */
+/* L'ERRORE DETTO IN ITALIANO (19 dic 2026, controllo grafico): il relay che
+   non risponde arrivava a schermo con la parola della libreria, «connection
+   failed — quel che vedi…» e «non risponde (connection failed)». Le frasi
+   tecniche (rete, relay, tempo scaduto) non si mostrano piu': resta la frase
+   di casa. Le nostre, gia' in italiano, passano come sono. PURE. */
+const erroreLibroTecnico = s => !s || /connection|failed|time ?out|closed|websocket|network|relay|abort/i.test(String(s));
+const erroreLibroDetto = s => erroreLibroTecnico(s) ? 'Il libro degli ordini non risponde' : String(s);
 function caricaLibroP2P(forza){
   if (p2pLettura && !forza) return p2pLettura;
   const giro = ++p2pGiro;
@@ -117386,7 +117456,8 @@ function renderP2P(){
        libro per la ragione di sempre (l'adozione ricostruisce solo
        cio' che il libro sa descrivere). */
     const attesa = p2pErrore
-      ? '<div class="hint">Il libro degli ordini non risponde (' + esc(p2pErrore) + ').'
+      ? '<div class="hint">Il libro degli ordini non risponde'
+        + (erroreLibroTecnico(p2pErrore) ? '' : ' (' + esc(p2pErrore) + ')') + '.'
         + '<button class="btn ghost" onclick="ricaricaP2P()">↻ Riprova</button></div>'
       : '';
     box.innerHTML = attesa || (typeof scheletroLibroP2P === 'function' ? scheletroLibroP2P() : '');
@@ -117519,7 +117590,7 @@ function renderP2P(){
       (p2pParziale ? `<div class="hint">⚠️ L'elenco potrebbe essere incompleto: la nostra `
         + `copia del libro degli ordini non risponde, quindi qui può mancare qualche ordine `
         + `o restarne uno già preso.</div>` : '')
-    + (p2pErrore ? `<div class="hint">${esc(p2pErrore)}${p2pLibro.copia
+    + (p2pErrore ? `<div class="hint">${esc(erroreLibroDetto(p2pErrore))}${p2pLibro.copia
         /* sulla COPIA l'errore dice anche cosa vuol dire per chi guarda,
            e offre il gesto: senza, la lista resterebbe li' con l'aria
            di essere vera */
