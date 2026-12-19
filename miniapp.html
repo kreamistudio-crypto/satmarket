@@ -7923,6 +7923,21 @@
     box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .p2p-mappa-nota{padding:8px 12px 10px;font-size:13px;color:var(--muted);
     border-top:1px solid var(--line)}
+  /* LA MAPPA COI PREZZI DI B&B E LAVORO (19 dic 2026, cantiere mappa-sezioni): il
+     cartellino bianco col prezzo e il filo arancio, come Booking; il comune scelto
+     pieno d'arancio; il numerino scuro sul bordo quando dentro ce n'e' piu' d'uno */
+  #sezMappaBox{margin:14px 14px 0}
+  #sezMappaBox:empty{display:none}
+  #sezMappaBox .p2p-mappa svg{height:min(48vh,360px)}
+  .sz-bb-chips button.sz-mappa-chip{flex:none;padding:10px 14px}
+  .p2p-mappa-pin.sz-pin rect{fill:var(--card);stroke:var(--sats)}
+  .p2p-mappa-pin.sz-pin text{fill:var(--ink)}
+  .p2p-mappa-pin.sz-pin.grappolo rect{fill:var(--sats-soft)}
+  .p2p-mappa-pin.sz-pin.scelto rect{fill:var(--sats)}
+  .p2p-mappa-pin.sz-pin.scelto text{fill:#FFFFFF}
+  .p2p-mappa-pin.sz-pin:focus-visible rect{stroke:var(--ink)}
+  .p2p-mappa-pin.sz-pin circle.sz-pin-n{fill:var(--ink);stroke:var(--card)}
+  .p2p-mappa-pin.sz-pin text.sz-pin-n{fill:var(--card)}
   /* LA REPUTAZIONE DEL P2P (10 ott 2026): il marchio «⚠️ N non
      completati» (arancio, in riga o nel suo riquadro), il segno piccolo
      del filtro sulla card, il veto sopra i bottoni del dettaglio e le
@@ -20205,14 +20220,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '97692f731b';
+const LINGUA_VER = 'e53d182654';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '69f7f1283d';
+const LINGUA_VER_ES = '3e32e54554';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -30392,7 +30407,7 @@ function szBbSwipeInizio(e){
   /* solo sulla pagina: con un foglio aperto sopra («Quando?») il tocco e' del foglio */
   if (!f || t.clientY > f.getBoundingClientRect().bottom || !el('sezPagina').contains(e.target)
       || el('sheetBg')?.classList.contains('open')
-      || e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista')) { szBbSwipe = null; return; }
+      || e.target.closest('.sz-esp, .sz-bb-chips, input, button, a, .sz-lista, #sezLista, #sezMappaBox')) { szBbSwipe = null; return; }
   szBbSwipe = {x: t.clientX, y: t.clientY};
 }
 function szBbSwipeFine(e){
@@ -30407,6 +30422,9 @@ function szBbSwipeFine(e){
 document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});
 document.addEventListener('touchend', szBbSwipeFine, {passive: true});
 
+/* (19 dic 2026) il chip della mappa coi prezzi: nasce nascosto, lo mostra renderMappaSez
+   quando il server ha mandato i punti (leva SEZIONI_MAPPA) */
+const SZ_CHIP_MAPPA = `<button type="button" id="sezMappaChip" class="sz-mappa-chip" style="display:none" aria-expanded="false" onclick="sezMappaApriChiudi()">🗺️ Mappa</button>`;
 function renderSezione(){
   const k = sezAperta, P = SEZ_PAGINE[k], st = sezSt(k);
   if (!P) return;
@@ -30425,10 +30443,10 @@ function renderSezione(){
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span><i>Gratis per chi affitta</i></div>
     <div class="sz-vetro">${cerca}<div class="sz-bb-chips">
       <button type="button" id="sezBnbQuando"${st.date ? ' class="on"' : ''} onclick="sezBnbQuando()">${szChipQuando(st)}</button>
-      <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button></div></div>`;
+      <button type="button" onclick="sezBnbOspiti()">👥 <span id="sezBnbOspitiT">${szOspiti(st)}</span></button>${SZ_CHIP_MAPPA}</div></div>`;
   if (k === 'lavoro') {
     testa = `<div class="sz-lv-testa"><div class="sz-lv-foglio">${P.titolo}<span>${P.sotto}</span></div></div>
-    <div class="sz-vetro sz-lv-cerca">${cerca}</div>`;
+    <div class="sz-vetro sz-lv-cerca">${cerca}<div class="sz-bb-chips" style="display:none">${SZ_CHIP_MAPPA}</div></div>`;
     coda = `<h2 class="sz-h2 sz-h2-riga">La bacheca<button type="button" onclick="apriCerco()">＋ Chiedi aiuto</button></h2>
     <div class="sz-sughero" id="sezBacheca" role="button" tabindex="0" onclick="apriCerco()">${SZ_BIGLIETTO_VUOTO}</div>`;
   }
@@ -30471,7 +30489,8 @@ function renderSezione(){
   el('view-sezione').dataset.sz = k;
   /* nella ₿ottega la lavagna parte SUBITO sotto la parete, con la sua parte alta illuminata (Andrea
      13 dic): la scena va fra la parete e la barra di ricerca, niente fascia chiara dietro la barra */
-  el('sezPagina').innerHTML = (k === 'lavoro' ? testa.replace('<div class="sz-vetro sz-lv-cerca">', scena + '<div class="sz-vetro sz-lv-cerca">') : testa + scena) + esplora
+  el('sezPagina').innerHTML = (k === 'lavoro' ? testa.replace('<div class="sz-vetro sz-lv-cerca">', scena + '<div class="sz-vetro sz-lv-cerca">') : testa + scena)
+    + (SZ_CON_MAPPA.includes(k) ? '<div id="sezMappaBox"></div>' : '') + esplora
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
     + (k === 'libri' && prestolo && st.modo === 'prestito' ? `<div class="sz-presta"><div><b>Hai un libro già letto?</b>
@@ -30974,6 +30993,10 @@ async function caricaSezione(altri){
       const j = leggiPagina(await r.json());
       nuovi = (j.annunci || []).map(mapListing);
       cursore = j.cursore || null;
+      /* (19 dic 2026) i punti della mappa coi prezzi: in prima pagina, solo a leva
+         accesa; chiave assente = niente chip */
+      if (!altri && giro === sezGiro && k === sezAperta)
+        st.mappa = SZ_CON_MAPPA.includes(k) ? prendiMappaSezione(j.mappa_sezione) : null;
     }
   } catch(e) {
     if (giro !== sezGiro) return;
@@ -30989,7 +31012,7 @@ async function caricaSezione(altri){
   /* (18 dic 2026) i posti liberi di cene e lezioni, in una domanda sola */
   if (k === 'mangiare' || k === 'olistica') szTurniCarica(k);
 }
-function sezVisibili(){
+function sezVisibili(senzaComune){
   const k = sezAperta, st = sezSt(k), v = SEZ_PAGINE[k]?.voci[st.voce];
   let items = (!v || !v.parole) ? st.items
     : k === 'gift' ? st.items.filter(l => sezVoceBuono(l) === v)
@@ -31002,6 +31025,13 @@ function sezVisibili(){
       const s = szSpecAuto(l);
       return (!pm || szEuro(l) <= pm) && (!km || (s.km && s.km <= km)) && (!an || (s.anno && s.anno >= an));
     });
+  }
+  /* (19 dic 2026) il comune toccato sulla mappa coi prezzi: restano i soli suoi. Se nella
+     lista non ce n'e' piu' nessuno (ricerca cambiata, voce dell'Esplora), il comune si
+     dimentica: mai un elenco vuoto per un filtro che non si vede */
+  if (!senzaComune && st.mappaComune && st.mappa) {
+    const dentro = items.filter(l => (st.mappa.dove[l.id] || {}).nome === st.mappaComune);
+    if (dentro.length) items = dentro; else st.mappaComune = '';
   }
   return items;
 }
@@ -31111,6 +31141,7 @@ function disegnaListaSezione(){
     }).join('');
     el('sezVentaglio').style.display = tre.length ? '' : 'none';
   }
+  if (SZ_CON_MAPPA.includes(k)) renderMappaSez();
 }
 /* la card a foglietto della ₿ottega: foto, cartellino del prezzo, titolo, dove e stelle */
 function szCardBottega(l){
@@ -31126,6 +31157,238 @@ const sezImg = (src, l) => (src && !l.adulti)
   ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`
   : `<span class="sz-emoji">${l.adulti ? '🔞' : (l.emoji || '📦')}</span>`;
 const sezStelle = l => l.rating ? `★ ${String(Math.round(l.rating * 10) / 10).replace('.', ',')}` : '';
+/* ═══ LA MAPPA COI PREZZI DI B&B E LAVORO (19 dic 2026, cantiere mappa-sezioni,
+   Andrea: «una mappa nelle schede b&b e lavori, per vedere gli annunci in una mappa,
+   magari con anche il prezzo come nei siti come booking o immobiliare.it»).
+   Il chip «🗺️ Mappa» accanto a «Quando?» (B&B) o sotto la ricerca (₿ottega) apre
+   l'Italia coi PREZZI SUI PALLINI. Il motore e' quello di sempre (`armaMappaP2P`: due
+   dita, rotellina, doppio tocco, ＋ − ⟲), la sagoma e la proiezione pure; cambiano il
+   pallino, che qui e' un cartellino col prezzo, e il tocco:
+   - un annuncio solo nel comune: si apre la sua scheda;
+   - piu' annunci nello stesso comune: «da 60 €» col numerino, e il tocco lascia
+     nell'elenco i soli suoi (la pillola «📍 Comune ✕» li rimette tutti);
+   - comuni vicini fusi insieme: il tocco avvicina.
+   IL PUNTO E' IL CENTRO DEL COMUNE, per tutti (case, lavori, privati): Barattolo
+   l'indirizzo non lo ha e non lo chiede. I punti li manda il server (`mappa_sezione`
+   nella busta di prima pagina, solo a leva SEZIONI_MAPPA accesa), il PREZZO lo scrive
+   la card che il client ha gia' (sconti, € o sats, franchi): pallino e card non
+   dicono mai due cifre diverse. La mappa mostra gli annunci dell'elenco (voce
+   dell'Esplora, ricerca, date libere del B&B), mai di piu'. */
+const SZ_CON_MAPPA = ['bnb', 'lavoro'];
+const MAPPA_SEZ_RAGGIO_PX = 28;    // i cartellini sono larghi: si fondono prima dei pallini
+const MAPPA_SEZ_PAGINE = 10;       // le pagine chieste in piu' all'apertura (10 × 30)
+/* PURA: dalla busta del server al dizionario id -> {nome, x, y}. Ogni voce e'
+   [lat, lon, «Nome (SIGLA)», [id, ...]], passata dal giudice dei punti del P2P: testo
+   che arriva da fuori, e un numero storto disegnerebbe un pallino nel mare */
+function prendiMappaSezione(m){
+  if (!m || typeof m !== 'object' || !Array.isArray(m.punti)) return null;
+  const dove = {};
+  for (const v of m.punti.slice(0, 2000)) {
+    const p = postoPulitoP2P(v);
+    if (!p || !Array.isArray(v[3])) continue;
+    const [x, y] = proiettaMappaP2P(p[0], p[1]);
+    const punto = {nome: p[2], x, y};
+    for (const id of v[3].slice(0, 600)) if (Number.isInteger(id) && id > 0) dove[id] = punto;
+  }
+  return {dove};
+}
+/* PURA: le cifre corte del cartellino. Sats: «950», «98k», «1,2M»; euro e franchi
+   interi sopra i 10 («85», «1.250»), coi centesimi sotto («4,50») */
+function szSatsCorti(n){
+  n = Math.round(+n || 0);
+  if (n < 10000) return fmt(n);
+  if (n < 1000000) return Math.round(n / 1000) + 'k';
+  return String(Math.round(n / 100000) / 10).replace('.', ',') + 'M';
+}
+const szCifraCorta = e => e >= 10 ? fmt(Math.round(e)) : (+e).toFixed(2).replace('.', ',');
+/* il valore per mettere in fila (il «da» e' il piu' basso): 0 = senza prezzo */
+const szValoreMappa = l => +satsAnnuncio(prezzoMostrato(l)) || 0;
+/* PURA (sulle leve di vista): il prezzo del cartellino, nella valuta di chi guarda come
+   la card: il prezzo fisso in sats resta in sats (come il cartellino col lucchetto), un
+   annuncio in franchi dice i franchi; senza prezzo «Da concordare» */
+function szPrezzoMappa(l){
+  const v = prezzoMostrato(l), sats = +satsAnnuncio(v) || 0;
+  if (!(sats > 0) && !(v.priceEur > 0) && !(v.priceChf > 0)) return 'Da concordare';
+  if (inChf(v)) return szCifraCorta(+v.priceChf) + ' CHF';
+  const fisso = !astaE(l) && fissoInSats(l);
+  if (valutaVista === 'eur' && !fisso) {
+    const e = (v.valuta === 'eur' && v.priceEur > 0) ? +v.priceEur : sats * eurPerSat;
+    if (e > 0) return szCifraCorta(e) + ' €';
+  }
+  return szSatsCorti(sats) + ' sats';
+}
+/* gli annunci che la mappa mostra: quelli dell'elenco senza il comune scelto (tocchi
+   un comune e gli altri cartellini restano, per cambiare idea). Nel B&B con le date,
+   le libere e quelle da chiedere: le occupate non stanno nell'elenco, e nemmeno qui */
+function szMappaElenco(){
+  const k = sezAperta, st = sezSt(k);
+  const items = sezVisibili(true);
+  if (k === 'bnb' && st.liberi && st.date) return items.filter(l => st.liberi.has(+l.id) || !(l.bnbNottiMin > 0));
+  return items;
+}
+/* IL MOTORE di questa mappa, per `armaMappaP2P`: la vista sta nello stato della sezione */
+const MOTORE_MAPPA_SEZ = {
+  vista: () => sezSt(sezAperta).mappaVista,
+  metti: v => { sezSt(sezAperta).mappaVista = v; },
+  ridisegna: () => disegnaMappaSez(),
+  tocca: i => toccaMappaSez(i),
+};
+/* il chip e la scatola: ridisegnati a ogni disegno dell'elenco (date, ricerca, € / ₿) */
+function renderMappaSez(){
+  const k = sezAperta, st = sezSt(k);
+  const c = !!(st.mappa && SZ_CON_MAPPA.includes(k));
+  if (!c) { st.mappaAperta = false; st.mappaComune = ''; }
+  const chip = el('sezMappaChip');
+  if (chip) {
+    chip.style.display = c ? '' : 'none';
+    if (k === 'lavoro' && chip.parentNode) chip.parentNode.style.display = c ? '' : 'none';
+    chip.classList.toggle('on', !!st.mappaAperta);
+    chip.setAttribute('aria-expanded', st.mappaAperta ? 'true' : 'false');
+  }
+  const box = el('sezMappaBox');
+  if (!box) return;
+  if (!st.mappaAperta) { box.innerHTML = ''; return; }
+  const elenco = szMappaElenco();
+  const sopra = elenco.filter(l => st.mappa.dove[l.id]).length, senza = elenco.length - sopra;
+  const casa = k === 'bnb';
+  /* una frase per <span>: il traduttore riscrive un testo intero o una frase alla volta,
+     e il numero sta nel suo, cosi' la frase resta la stessa chiave */
+  const frase = f => '<span>' + f + '</span> ';
+  const nota = (sopra ? '' : frase(casa ? 'Qui per ora non ci sono case sulla mappa.' : 'Qui per ora non ci sono annunci sulla mappa.'))
+    + (casa ? frase('Il prezzo è a notte.')
+        + frase('Il pallino sta al centro del comune scritto da chi affitta, mai sull\'indirizzo: dove si trova la casa te lo dice chi affitta.')
+      : frase('Il pallino sta al centro del comune scritto da chi offre il lavoro, mai sull\'indirizzo.'))
+    + (senza ? '<span>' + senza + '</span> ' + frase(senza === 1
+      ? 'annuncio ha una zona che la mappa non riconosce: lo trovi nell\'elenco.'
+      : 'annunci hanno una zona che la mappa non riconosce: li trovi nell\'elenco.') : '');
+  box.innerHTML = (st.mappaComune ? '<div class="p2p-mappa-testa"><button type="button" class="p2p-mappa-scelto"'
+      + ' onclick="sezMappaComune(\'\')" title="Mostra tutti">📍 ' + esc(st.mappaComune)
+      + ' <span aria-hidden="true">✕</span></button></div>' : '')
+    + '<div class="p2p-mappa sz-mappa"><svg id="sezMappaSvg" role="img" aria-label="'
+    + (casa ? 'Mappa delle case coi prezzi' : 'Mappa dei lavori coi prezzi') + '" preserveAspectRatio="xMidYMid meet"></svg>'
+    + '<div class="p2p-mappa-tasti">'
+    + '<button type="button" onclick="zoomMappaSez(1)" aria-label="Avvicina">＋</button>'
+    + '<button type="button" onclick="zoomMappaSez(-1)" aria-label="Allontana">−</button>'
+    + '<button type="button" onclick="zoomMappaSez(0)" aria-label="Tutta Italia">⟲</button></div>'
+    + '<div class="p2p-mappa-nota">' + nota + '</div></div>';
+  disegnaMappaSez();
+}
+/* IL DISEGNO: i comuni degli annunci dell'elenco, fusi come nel P2P (ma piu' larghi), e
+   su ognuno il cartellino del prezzo; col numerino se dentro ce n'e' piu' d'uno. Il
+   cartellino e' largo quanto il suo testo (stima: la misura vera arriverebbe solo dopo
+   il disegno). Nomi e cifre passano da esc() */
+function disegnaMappaSez(){
+  const k = sezAperta, st = sezSt(k), svg = el('sezMappaSvg');
+  if (!svg || !st.mappa) return;
+  const r = svg.getBoundingClientRect();
+  const W = r.width || 320, H = r.height || 360;
+  if (!st.mappaVista) st.mappaVista = vistaInteraMappaP2P(W, H);
+  const v = st.mappaVista, upp = Math.max(v.w / W, v.h / H);
+  const per = {}, perId = {};
+  for (const l of szMappaElenco()) {
+    const p = st.mappa.dove[l.id];
+    if (!p) continue;
+    perId[l.id] = l;
+    (per[p.nome] = per[p.nome] || {nome: p.nome, x: p.x, y: p.y, ids: []}).ids.push(+l.id);
+  }
+  st.mappaComuni = Object.values(per);
+  st.mappaUpp = upp;
+  st.mappaGrappoli = grappoliMappaP2P(st.mappaComuni, upp, MAPPA_SEZ_RAGGIO_PX);
+  const sagoma = sagomaMappaP2P();
+  if (!sagoma && (st.mappaRiprova || 0) < 20) { st.mappaRiprova = (st.mappaRiprova || 0) + 1; setTimeout(disegnaMappaSez, 250); }
+  let dentro = sagoma ? '<path class="p2p-mappa-sagoma" fill="none" stroke-linecap="round" stroke-width="'
+    + Math.min(6, 6 * upp).toFixed(2) + '" d="' + sagoma + '"/>' : '';
+  const casa = k === 'bnb';
+  st.mappaGrappoli.forEach((g, i) => {
+    const ls = g.ids.map(id => perId[id]).filter(Boolean);
+    const n = ls.length;
+    if (!n) return;
+    /* il piu' economico CON un prezzo; senza nessun prezzo, «Da concordare» */
+    const col = ls.filter(l => szValoreMappa(l) > 0).sort((a, b) => szValoreMappa(a) - szValoreMappa(b));
+    const testo = !col.length ? 'Da concordare'
+      : n > 1 ? t('da {prezzo}', {prezzo: szPrezzoMappa(col[0])}) : szPrezzoMappa(col[0]);
+    const scelto = g.comuni.length === 1 && g.comuni[0] === st.mappaComune;
+    const cosa = n === 1 ? (casa ? '1 casa' : '1 annuncio') : n + (casa ? ' case' : ' annunci');
+    const titolo = g.comuni.length === 1
+      ? g.comuni[0] + ': ' + cosa + ', ' + testo
+      : g.comuni.length + ' comuni, ' + cosa + ': tocca per avvicinarti';
+    const w = (testo.length * 6.9 + 18) * upp, h = 24 * upp;
+    dentro += '<g class="p2p-mappa-pin sz-pin' + (scelto ? ' scelto' : '') + (g.comuni.length > 1 ? ' grappolo' : '')
+      + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + esc(titolo) + '">'
+      + '<rect x="' + (g.x - w / 2).toFixed(1) + '" y="' + (g.y - h / 2).toFixed(1) + '" width="' + w.toFixed(2)
+      + '" height="' + h.toFixed(2) + '" rx="' + (h / 2).toFixed(2) + '" stroke-width="' + (1.5 * upp).toFixed(2) + '"/>'
+      + '<text x="' + g.x.toFixed(1) + '" y="' + g.y.toFixed(1) + '" font-size="' + (12 * upp).toFixed(2)
+      + '" dy=".35em">' + esc(testo) + '</text>'
+      + (n > 1 ? '<circle class="sz-pin-n" cx="' + (g.x + w / 2 - 2 * upp).toFixed(1) + '" cy="' + (g.y - h / 2).toFixed(1)
+        + '" r="' + (9 * upp).toFixed(2) + '" stroke-width="' + (1.5 * upp).toFixed(2) + '"/>'
+        + '<text class="sz-pin-n" x="' + (g.x + w / 2 - 2 * upp).toFixed(1) + '" y="' + (g.y - h / 2).toFixed(1)
+        + '" font-size="' + (10 * upp).toFixed(2) + '" dy=".35em">' + (n > 99 ? '99+' : n) + '</text>' : '')
+      + '</g>';
+  });
+  svg.setAttribute('viewBox', [v.x, v.y, v.w, v.h].map(n => n.toFixed(1)).join(' '));
+  svg.innerHTML = dentro;
+  if (!svg.dataset.armata) { svg.dataset.armata = '1'; armaMappaP2P(svg, MOTORE_MAPPA_SEZ); }
+}
+/* il tocco su un cartellino: i comuni fusi avvicinano, un annuncio solo si apre, piu'
+   annunci in un comune restringono l'elenco (il secondo tocco lo riallarga) */
+function toccaMappaSez(i){
+  const k = sezAperta, st = sezSt(k), g = (st.mappaGrappoli || [])[i];
+  if (!g) return;
+  haptic();
+  if (g.comuni.length > 1) {
+    /* i cartellini sono larghi e si fondono da lontano: si avvicina finche' il grappolo
+       non si apre (al piu' quattro passi, o fin dove la vista si stringe) */
+    const v0 = st.mappaVista, dentro = (st.mappaComuni || []).filter(c => g.comuni.includes(c.nome));
+    let v = v0;
+    for (let giro = 0; giro < 4; giro++) {
+      const nv = zoomVistaMappaP2P(v, g.x, g.y, MAPPA_P2P_ZOOM);
+      if (!nv || nv.w >= v.w) break;
+      v = nv;
+      if (grappoliMappaP2P(dentro, st.mappaUpp * v.w / v0.w, MAPPA_SEZ_RAGGIO_PX).length > 1) break;
+    }
+    st.mappaVista = v;
+    disegnaMappaSez();
+    return;
+  }
+  const ids = g.ids.filter(id => (st.items || []).some(l => +l.id === +id));
+  if (ids.length === 1) return k === 'bnb' ? szApriCasa(ids[0]) : openDetail(ids[0]);
+  sezMappaComune(g.comuni[0] === st.mappaComune ? '' : g.comuni[0]);
+}
+/* il comune scelto: l'elenco tiene i soli suoi, e la pagina scende fino a loro */
+function sezMappaComune(nome){
+  const st = sezSt(sezAperta);
+  st.mappaComune = nome || '';
+  disegnaListaSezione();
+  const h2 = st.mappaComune && el('sezListaNome');
+  if (h2) h2.scrollIntoView({block: 'start', behavior: tourRidotto() ? 'auto' : 'smooth'});
+}
+/* il chip: apre e chiude. All'apertura si chiedono le pagine che mancano (al piu'
+   MAPPA_SEZ_PAGINE), cosi' sulla mappa c'e' tutta la sezione e non la prima pagina */
+async function sezMappaApriChiudi(){
+  const k = sezAperta, st = sezSt(k);
+  if (!st.mappa) return;
+  haptic();
+  st.mappaAperta = !st.mappaAperta;
+  st.mappaComune = '';
+  st.mappaVista = null;
+  disegnaListaSezione();
+  if (!st.mappaAperta) return;
+  const svg = el('sezMappaSvg');
+  if (svg) svg.scrollIntoView({block: 'center', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  for (let i = 0; i < MAPPA_SEZ_PAGINE && st.cursore && st.mappaAperta && sezAperta === k; i++) {
+    const prima = st.cursore;
+    await caricaSezione(true);
+    if (st.cursore === prima) break;     // la pagina non e' arrivata: si resta con quel che c'e'
+  }
+}
+/* ＋ (1), − (-1), ⟲ (0): attorno al centro della vista */
+function zoomMappaSez(verso){
+  const st = sezSt(sezAperta), v = st.mappaVista;
+  if (!v || !verso) { st.mappaVista = null; disegnaMappaSez(); return; }
+  const f = verso > 0 ? MAPPA_P2P_ZOOM : 1 / MAPPA_P2P_ZOOM;
+  st.mappaVista = zoomVistaMappaP2P(v, v.x + v.w / 2, v.y + v.h / 2, f);
+  disegnaMappaSez();
+}
 const sezDove = l => l.comune || (l.zone && l.zone !== '—' ? l.zone : '');
 /* UN BUONO, UN TIPO (Andrea 14 dic: «perché un voucher benessere è sotto giochi? perché nei
    carburanti c'è un credito Nespresso?»): prima decide il TITOLO, la descrizione solo se il titolo

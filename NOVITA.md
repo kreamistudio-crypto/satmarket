@@ -2182,3 +2182,9 @@ frase: In ₿anchetto ora si vede subito se una cena o un corso ha più date: so
 dove: ₿anchetto → «Le prossime cene»; Vendi → «🍽️ Organizza una cena» → «🕔 Finisce alle».
 leva: TURNI_PRENOTA_ATTIVO
 pubblico: sì
+
+## 2026-12-19 · mappa-coi-prezzi
+frase: Cerchi una casa o qualcuno che lavori vicino a te? In B&Barattolo e nella ₿ottega ora c'è «🗺️ Mappa»: l'Italia coi prezzi sopra, come su Booking. Tocchi un prezzo e apri l'annuncio; dove ce ne sono tanti vedi «da 60 €» e il tocco ti mostra solo quelli. Il punto sta al centro del comune, mai sull'indirizzo.
+dove: B&Barattolo → accanto a «📅 Quando?» → «🗺️ Mappa»; ₿ottega → sotto il campo di ricerca → «🗺️ Mappa».
+leva: SEZIONI_MAPPA
+pubblico: sì
