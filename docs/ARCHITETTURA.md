@@ -24718,6 +24718,26 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   esiste transitorio legittimo) — anche in query_libro_mastro.sql
   (16d). Empty state SUO per i filtri a vuoto («Niente qui con questi
   filtri»), distinto dall'«Ancora nessun ordine».
+  IL CANCELLARE PER SEMPRE (19 dic 2026, cantiere cancella-conclusi):
+  il gesto senza ritorno accanto al nascondere. DUE colonne per-parte
+  col timbro dell'ora (`cancellato_compratore`/`cancellato_venditore`,
+  0 = mai), la riga resta nel database come per il nascondere.
+  `POST /api/orders/{id}/cancella`: le guardie tutte col 400
+  anti-oracolo — una delle due parti, released/refunded, non gia'
+  invisibile a lei (`_nascosto_a`), passati CANCELLA_CONCLUSI_GIORNI
+  (14, pannello) da `aggiornato` (giudice puro `_cancellabile_dal`), e
+  nessuna riga `rimborsi_asta` sua «da_riscuotere» su quell'ordine
+  (si incassa dalla pagina dell'ordine). UN UPDATE, mai `aggiornato`,
+  nessuna notifica. Da li' in poi `_nascosto_a` dice vero per quella
+  parte (`_cancellato_da`): ogni rotta per numero le risponde come a
+  un estraneo, la lista e la scheda widget non lo mandano piu'. Da
+  /api/orders esce solo `cancellabile_dal` (0 = no), mai i timbri. Il
+  tasto «🗑 Cancella per sempre» (rosso, `bottoneCancellaPerSempre`,
+  puro sull'orologio) sta in fondo alla pagina dell'ordine, SOPRA la
+  card dell'altra parte che resta l'ultima cosa; la conferma
+  `chiediConferma` col vestito `allarme`. Leva CANCELLA_CONCLUSI_ATTIVO
+  (accesa di serie). Libro mastro: «ordine cancellato su uno stato non
+  finale» (anche in query_libro_mastro.sql, 16d2).
   LE LAPIDI NON SI VEDONO (ago 2026, decisione di Andrea): gli ordini
   'annullato' spariscono dalla LISTA, e da nient'altro — il database
   e la scopa del reaper non si toccano, perché la lapide ha un

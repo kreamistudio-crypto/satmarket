@@ -15689,6 +15689,12 @@ def init_db():
                     "risposte_purgate_il INTEGER DEFAULT 0",
                     "nascosto_compratore INTEGER DEFAULT 0",
                     "nascosto_venditore INTEGER DEFAULT 0",
+                    # CANCELLATO PER SEMPRE (19 dic 2026): QUANDO quella
+                    # parte l'ha tolto dai suoi Ordini senza ritorno (0 =
+                    # mai). Per-parte come il nascosto: vedi
+                    # `cancella_ordine_per_sempre`.
+                    "cancellato_compratore INTEGER DEFAULT 0",
+                    "cancellato_venditore INTEGER DEFAULT 0",
                     # LA PORTA DEL TIMER (ago 2026): QUANDO uno sblocco
                     # AUTOMATICO e' passato di qui (0 = mai). Serve a
                     # distinguere le DUE storie che portano a
@@ -21948,8 +21954,37 @@ def _nascosto_a(o, tg_id: int) -> bool:
     leggono o scrivono un ordine per numero — indirizzo, email, busta,
     documento, collegamento, correzione del tracciamento — gli
     rispondono come a un estraneo: chi indovina il numero non impara
-    niente, nemmeno che l'ordine esiste."""
-    return _annullata_pagata(o) and tg_id != o["compratore_id"]
+    niente, nemmeno che l'ordine esiste.
+    E L'ORDINE CHE QUELLA PARTE HA CANCELLATO PER SEMPRE (19 dic 2026,
+    richiesta di Andrea): da quel momento per lei e' come un estraneo,
+    con le stesse risposte — lo stesso «per sempre» su ogni rotta."""
+    return ((_annullata_pagata(o) and tg_id != o["compratore_id"])
+            or _cancellato_da(o, tg_id))
+
+
+def _cancellato_da(o, tg_id: int) -> bool:
+    """PURA: questa parte ha cancellato per sempre l'ordine dai suoi
+    Ordini? Il timbro e' PER-PARTE (il compratore il suo, il venditore
+    il suo): all'altra parte e al moderatore l'ordine resta com'era.
+    Passa da `_campo`: nei banchi stretti la colonna non c'e' = «no»."""
+    return bool((tg_id == o["compratore_id"]
+                 and _campo(o, "cancellato_compratore", 0))
+                or (tg_id == o["venditore_id"]
+                    and _campo(o, "cancellato_venditore", 0)))
+
+
+def _cancellabile_dal(o, giorni: int) -> int:
+    """PURA: da quando (secondi) l'ordine si puo' cancellare per sempre;
+    0 = mai. Solo released/refunded, gli stati ASSORBENTI (gli stessi
+    del nascondere), e solo `giorni` dopo l'ultimo movimento: i 14
+    giorni di Andrea lasciano il tempo di una contestazione tardiva.
+    `aggiornato` e' l'ora dello stato finale (nascondere non lo tocca, e
+    cancellare nemmeno); se un giorno qualcosa lo spostasse, l'attesa
+    si allungherebbe soltanto, mai accorciata."""
+    if (o["stato"] not in ("released", "refunded")) or giorni < 0:
+        return 0
+    base = int(_campo(o, "aggiornato", 0) or _campo(o, "creato", 0) or 0)
+    return base + int(giorni) * 86400 if base else 0
 
 
 def _annullata_pagata(o) -> bool:
@@ -55142,6 +55177,18 @@ def _leve_stato():
             _leva("Giorni per modificare un feedback",
                   "FEEDBACK_MODIFICA_GIORNI", FEEDBACK_MODIFICA_GIORNI,
                   spento="nessuna finestra: i feedback sono definitivi"),
+            # CANCELLARE PER SEMPRE UN ORDINE CONCLUSO (19 dic 2026):
+            # acceso di serie, la leva e' l'interruttore d'emergenza
+            _leva("Cancellare per sempre gli ordini conclusi",
+                  "CANCELLA_CONCLUSI_ATTIVO", CANCELLA_CONCLUSI_ATTIVO,
+                  acceso=f"in fondo a un ordine concluso da almeno "
+                         f"{CANCELLA_CONCLUSI_GIORNI} giorni c'è «🗑 "
+                         f"Cancella per sempre»: sparisce dagli Ordini di "
+                         f"chi lo preme, all'altra parte resta",
+                  spento="niente tasto: resta solo la ✕ che nasconde (i "
+                         "già cancellati restano cancellati)"),
+            _leva("Giorni prima di poter cancellare un ordine",
+                  "CANCELLA_CONCLUSI_GIORNI", CANCELLA_CONCLUSI_GIORNI),
             # LA MODIFICA DI PIU' ANNUNCI INSIEME (16 ott 2026): spenta
             # di serie finche' Andrea non l'ha provata
             _leva("Modifica di più annunci insieme",
@@ -76866,6 +76913,79 @@ async def nascondi_ordine(ordine_id: int, req: Request,
     con.commit()
     con.close()
     return {"ok": True, "nascosto": valore}
+
+
+# CANCELLARE PER SEMPRE UN ORDINE CONCLUSO (19 dic 2026, richiesta di
+# Andrea: «possibilita' di cancellare per sempre ordini conclusi, dopo 14
+# giorni per evitare problemi con le dispute»). La ✕ qui sopra NASCONDE
+# e si annulla da «mostrali»; questo e' il gesto senza ritorno: l'ordine
+# sparisce dagli Ordini di chi lo chiede e da ogni rotta che lo legge per
+# numero (`_nascosto_a`). Come una chat cancellata dal proprio telefono:
+# la riga resta nel database (libro mastro, commissioni, feedback,
+# moderatori) e all'altra parte resta com'era. Acceso di serie (regola
+# delle leve del 14 nov); False = interruttore d'emergenza: il tasto non
+# c'e' piu' e la rotta risponde no (i cancellati restano cancellati).
+try:
+    from config import CANCELLA_CONCLUSI_ATTIVO
+    if not isinstance(CANCELLA_CONCLUSI_ATTIVO, bool):
+        print("[ordini] CANCELLA_CONCLUSI_ATTIVO non e' True/False: resta "
+              "acceso")
+        CANCELLA_CONCLUSI_ATTIVO = True
+except ImportError:
+    CANCELLA_CONCLUSI_ATTIVO = True
+# I GIORNI DI ATTESA dallo stato finale (sblocco o rimborso). Un valore
+# storto torna ai 14 di serie.
+try:
+    from config import CANCELLA_CONCLUSI_GIORNI
+    CANCELLA_CONCLUSI_GIORNI = int(CANCELLA_CONCLUSI_GIORNI)
+    if not 1 <= CANCELLA_CONCLUSI_GIORNI <= 365:
+        raise ValueError
+except ImportError:
+    CANCELLA_CONCLUSI_GIORNI = 14
+except (TypeError, ValueError):
+    print("[ordini] CANCELLA_CONCLUSI_GIORNI fuori da 1-365: torno a 14")
+    CANCELLA_CONCLUSI_GIORNI = 14
+
+
+@app.post("/api/orders/{ordine_id}/cancella")
+async def cancella_ordine_per_sempre(ordine_id: int,
+                                     x_tg_init_data: str = Header(""),
+                                     barattolo_sessione: str = Cookie("")):
+    """Cancella PER SEMPRE un affare concluso dagli Ordini di chi lo
+    chiede. Le guardie, tutte con la STESSA risposta (niente oracolo,
+    come il nascondere): una delle due parti; released/refunded; non
+    gia' invisibile a lei (`_nascosto_a`: fattura annullata e pagata a
+    chi vende, o gia' cancellato); passati CANCELLA_CONCLUSI_GIORNI
+    dallo stato finale; e nessuna riga da riscuotere sua su
+    quell'ordine (le spese del reso, la spedizione a mano), che si
+    incassa proprio dalla pagina dell'ordine. UNA colonna, il timbro
+    dell'ora, MAI `aggiornato` e nessuna notifica: e' un fatto privato
+    di una parte."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not CANCELLA_CONCLUSI_ATTIVO:
+        raise HTTPException(400, "Operazione non permessa")
+    adesso = int(time.time())
+    con = db()
+    try:
+        o = con.execute("SELECT * FROM ordini WHERE id=? AND "
+                        "(compratore_id=? OR venditore_id=?) AND "
+                        "stato IN ('released','refunded')",
+                        (ordine_id, user["id"], user["id"])).fetchone()
+        dal = _cancellabile_dal(o, CANCELLA_CONCLUSI_GIORNI) if o else 0
+        da_riscuotere = o and con.execute(
+            "SELECT 1 FROM rimborsi_asta WHERE ordine_id=? AND tg_id=? "
+            "AND stato='da_riscuotere'", (ordine_id, user["id"])).fetchone()
+        if (not o or _nascosto_a(o, user["id"]) or not dal or adesso < dal
+                or da_riscuotere):
+            raise HTTPException(400, "Operazione non permessa")
+        colonna = ("cancellato_compratore" if user["id"] == o["compratore_id"]
+                   else "cancellato_venditore")
+        con.execute(f"UPDATE ordini SET {colonna}=? WHERE id=? AND "
+                    f"{colonna}=0", (adesso, ordine_id))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True}
 
 
 # IL CODICE DI TRACCIAMENTO SI TOCCA ANCHE NEI MESSAGGI DEL BOT (25 set
@@ -136810,6 +136930,10 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
         righe = [r for r in righe
                  if not (r.get("pagata_da_annullata_il")
                          and r["compratore_id"] != user["id"])]
+    # CANCELLATI PER SEMPRE (19 dic 2026): l'ordine che QUESTA persona
+    # ha cancellato non esce piu' nella sua lista, nemmeno a un
+    # moderatore che ne era parte. Si toglie qui, come la riga sopra.
+    righe = [r for r in righe if not _cancellato_da(r, user["id"])]
     # (18 dic 2026, revisione della promozione) IL TAVOLO DI UN LOCALE:
     # il calendario dell'annuncio (letto qui, mai mandato) dice se il
     # posto prenotato e' un tavolo, e l'ordine porta la riga della
@@ -137082,6 +137206,17 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
             r.pop("mano_riga_id", None)
         mio_c = r.pop("nascosto_compratore", 0)
         mio_v = r.pop("nascosto_venditore", 0)
+        # i timbri del «cancellato per sempre» non escono mai (quello
+        # dell'altra parte e' un fatto suo); esce solo DA QUANDO questa
+        # parte potrebbe farlo, 0 = no (leva spenta, stato non finale,
+        # moderatore che guarda da fuori)
+        r.pop("cancellato_compratore", None)
+        r.pop("cancellato_venditore", None)
+        r["cancellabile_dal"] = (
+            _cancellabile_dal(r, CANCELLA_CONCLUSI_GIORNI)
+            if CANCELLA_CONCLUSI_ATTIVO
+            and user["id"] in (r["compratore_id"], r["venditore_id"])
+            else 0)
         r["nascosto"] = (mio_c if user["id"] == r["compratore_id"]
                          else mio_v if user["id"] == r["venditore_id"]
                          else 0)
@@ -151284,6 +151419,15 @@ CONTROLLI_LIBRO_MASTRO = (
      "e un ordine vivo che una parte non vede piu'",
      "SELECT id FROM ordini "
      "WHERE (nascosto_compratore=1 OR nascosto_venditore=1) "
+     "AND stato NOT IN ('released','refunded')"),
+    # (19 dic 2026) lo stesso per il CANCELLATO PER SEMPRE: la rotta lo
+    # ammette solo sugli stati assorbenti
+    ("ordine cancellato su uno stato non finale",
+     "la cancellazione per sempre e' ammessa solo sugli stati "
+     "assorbenti (released/refunded): un timbro altrove e' una guardia "
+     "caduta — e un ordine vivo che una parte non vede piu'",
+     "SELECT id FROM ordini "
+     "WHERE (cancellato_compratore>0 OR cancellato_venditore>0) "
      "AND stato NOT IN ('released','refunded')"),
     # I CODICI SCONTO (ago 2026). Le due colonne si scrivono nello
     # STESSO INSERT e si implicano per costruzione: l'id c'e' solo se

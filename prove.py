@@ -127,7 +127,8 @@ def giudice_nascosto(amb):
     chiedono `_nascosto_a` — la fattura annullata e pagata, che chi vende
     non vede nemmeno per numero. Un posto solo per tutti i banchi: lo
     stesso trio di funzioni, preso dal server vero."""
-    for nome in ("_campo", "_annullata_pagata", "_nascosto_a"):
+    for nome in ("_campo", "_annullata_pagata", "_nascosto_a",
+                 "_cancellato_da"):
         exec(pezzo(nome), amb)
     return amb
 
@@ -14900,6 +14901,12 @@ def prove_nascondi_ordine():
         exec(pezzo("_motivo_no_gesto_feedback"), amb)
         exec(pezzo("_gesti_feedback"), amb)
         exec(pezzo("_email_corriere_presente"), amb)   # il SE dell'email
+        # il cancellato per sempre (19 dic 2026): i giudici veri, la leva
+        # di serie; le sue prove sono `prove_cancella_conclusi`
+        exec(pezzo("_cancellato_da"), amb)
+        exec(pezzo("_cancellabile_dal"), amb)
+        amb["CANCELLA_CONCLUSI_ATTIVO"] = True
+        amb["CANCELLA_CONCLUSI_GIORNI"] = 14
         exec(pezzo("miei_ordini"), amb)
         return {r["id"]: r for r in amb["miei_ordini"](0, "", "")}
 
@@ -14923,6 +14930,253 @@ def prove_nascondi_ordine():
               "nascosto_venditore" not in r
               for r in list(lato_c.values()) + list(lato_v.values())))
     vero.close()
+
+
+def prove_cancella_conclusi():
+    """CANCELLARE PER SEMPRE UN ORDINE CONCLUSO (19 dic 2026, cantiere
+    cancella-conclusi, richiesta di Andrea: «dopo 14 giorni per evitare
+    problemi con le dispute»). I due giudici puri, la rotta vera su un
+    sqlite in memoria (le guardie, la colonna per-parte, i 14 giorni, la
+    riga da riscuotere, la leva), il «per sempre» su ogni rotta per
+    numero (`_nascosto_a`), la lista che non lo rimanda, il libro mastro,
+    il pannello, e il tasto del client in node."""
+    print("\n[cancellare per sempre un ordine concluso]")
+    import asyncio
+    import sqlite3
+    import subprocess
+
+    GIORNO = 86400
+    # --- i giudici puri --------------------------------------------
+    amb = {}
+    giudice_nascosto(amb)
+    exec(pezzo("_cancellabile_dal"), amb)
+    dal = amb["_cancellabile_dal"]
+    cancellato = amb["_cancellato_da"]
+    nascosto = amb["_nascosto_a"]
+    r = lambda stato, **k: {"stato": stato, "compratore_id": 111,
+                             "venditore_id": 222, "aggiornato": 1000,
+                             "creato": 7, **k}
+    prova("released: 14 giorni dopo l'ultimo movimento",
+          1000 + 14 * GIORNO, dal(r("released"), 14))
+    prova("refunded: lo stesso", 1000 + 3 * GIORNO, dal(r("refunded"), 3))
+    prova("ogni stato non finale: mai (0)", [0] * 10,
+          [dal(r(s), 14) for s in ("creato", "locked", "shipped",
+           "delivered", "confirmed", "dispute", "return_pending",
+           "return_shipped", "refund", "annullato")])
+    prova("senza `aggiornato` conta `creato`", 7 + GIORNO,
+          dal(r("released", aggiornato=0), 1))
+    prova("senza nessuna data: mai (un'attesa che non si sa contare)", 0,
+          dal(r("released", aggiornato=0, creato=0), 14))
+    prova("il timbro e' PER-PARTE", (True, False, False),
+          (cancellato(r("released", cancellato_compratore=5), 111),
+           cancellato(r("released", cancellato_compratore=5), 222),
+           cancellato(r("released", cancellato_compratore=5), 999)))
+    prova("...anche dal lato di chi vende", (False, True),
+          (cancellato(r("released", cancellato_venditore=5), 111),
+           cancellato(r("released", cancellato_venditore=5), 222)))
+    prova("una riga senza le colonne (i banchi stretti) = no", False,
+          cancellato(r("released"), 111))
+    prova("_nascosto_a: il cancellato e' un estraneo per chi l'ha "
+          "cancellato, e solo per lui", (True, False),
+          (nascosto(r("released", cancellato_compratore=5), 111),
+           nascosto(r("released", cancellato_compratore=5), 222)))
+    prova("_nascosto_a: la fattura annullata e pagata resta com'era",
+          (True, False),
+          (nascosto(r("refunded", pagata_da_annullata_il=9), 222),
+           nascosto(r("refunded", pagata_da_annullata_il=9), 111)))
+
+    # --- la rotta vera su sqlite in memoria ---------------------------
+    class _H(Exception):
+        def __init__(self, code, detail=""):
+            self.code, self.detail = code, detail
+
+    vero = sqlite3.connect(":memory:")
+    vero.row_factory = sqlite3.Row
+    adesso = 10_000_000
+    vecchio = adesso - 15 * GIORNO      # concluso da 15 giorni
+    fresco = adesso - 13 * GIORNO       # concluso da 13 giorni
+    vero.executescript(f"""
+      CREATE TABLE ordini(id INTEGER PRIMARY KEY, compratore_id INT,
+        venditore_id INT, stato TEXT, aggiornato INT, creato INT DEFAULT 1,
+        pagata_da_annullata_il INT DEFAULT 0,
+        nascosto_compratore INT DEFAULT 0, nascosto_venditore INT DEFAULT 0,
+        cancellato_compratore INT DEFAULT 0,
+        cancellato_venditore INT DEFAULT 0);
+      CREATE TABLE rimborsi_asta(id INTEGER PRIMARY KEY, ordine_id INT,
+        tg_id INT, motivo TEXT, stato TEXT);
+      INSERT INTO ordini(id, compratore_id, venditore_id, stato, aggiornato)
+        VALUES (1, 111, 222, 'released', {vecchio}),
+               (2, 111, 222, 'refunded', {vecchio}),
+               (3, 111, 222, 'released', {fresco}),
+               (4, 111, 222, 'confirmed', {vecchio}),
+               (5, 111, 222, 'dispute', {vecchio}),
+               (6, 111, 222, 'refunded', {vecchio}),
+               (7, 111, 222, 'released', {vecchio});
+      UPDATE ordini SET pagata_da_annullata_il=5 WHERE id=6;
+      INSERT INTO rimborsi_asta(ordine_id, tg_id, motivo, stato) VALUES
+        (7, 222, 'spese_spedizione', 'da_riscuotere'),
+        (7, 111, 'spedizione_mano', 'riscosso');
+    """)
+    vero.commit()
+
+    class Con:
+        def execute(self, *a):
+            return vero.execute(*a)
+
+        def commit(self):
+            vero.commit()
+
+        def close(self):
+            pass
+
+    class _T:
+        @staticmethod
+        def time():
+            return adesso
+
+    leva = {"on": True, "giorni": 14}
+
+    def cancella(chi, oid):
+        amb2 = {"db": Con, "HTTPException": _H,
+                "Header": lambda d="": d, "Cookie": lambda d="": d,
+                "verifica_utente": lambda h, s: {"id": chi}, "time": _T,
+                "CANCELLA_CONCLUSI_ATTIVO": leva["on"],
+                "CANCELLA_CONCLUSI_GIORNI": leva["giorni"],
+                "_cancellabile_dal": dal}
+        giudice_nascosto(amb2)
+        exec("async " + pezzo("cancella_ordine_per_sempre"), amb2)
+        try:
+            return asyncio.new_event_loop().run_until_complete(
+                amb2["cancella_ordine_per_sempre"](oid, "", ""))
+        except _H as e:
+            return f"{e.code} {e.detail}"
+
+    def colonne(oid):
+        return tuple(vero.execute(
+            "SELECT cancellato_compratore, cancellato_venditore, stato, "
+            "aggiornato, nascosto_compratore FROM ordini WHERE id=?",
+            (oid,)).fetchone())
+
+    NO = "400 Operazione non permessa"
+    dump = [tuple(x) for x in vero.execute("SELECT * FROM ordini")]
+    prova("confirmed (un limbo, non concluso): no", NO, cancella(111, 4))
+    prova("in disputa: no", NO, cancella(111, 5))
+    prova("concluso da 13 giorni: ancora no", NO, cancella(111, 3))
+    prova("un estraneo: la STESSA risposta", NO, cancella(999, 1))
+    prova("un numero che non esiste: la STESSA risposta", NO,
+          cancella(111, 404))
+    prova("chi vende la fattura annullata e pagata (che non vede): no",
+          NO, cancella(222, 6))
+    prova("chi vende con le spese del reso ancora da riscuotere: no", NO,
+          cancella(222, 7))
+    prova("...e otto rifiuti non hanno scritto NIENTE", dump,
+          [tuple(x) for x in vero.execute("SELECT * FROM ordini")])
+    prova("chi ha comprato lo stesso ordine 7 (la sua riga e' riscossa): si",
+          {"ok": True}, cancella(111, 7))
+    prova("il compratore cancella il released di 15 giorni fa",
+          {"ok": True}, cancella(111, 1))
+    prova("...sulla SUA colonna, col timbro dell'ora, senza toccare stato, "
+          "aggiornato e nascosto", (adesso, 0, "released", vecchio, 0),
+          colonne(1))
+    prova("una seconda volta: no (e' gia' come un estraneo)", NO,
+          cancella(111, 1))
+    prova("il venditore dello stesso ordine lo cancella dal suo lato",
+          {"ok": True}, cancella(222, 1))
+    prova("...e il timbro del compratore e' rimasto quello di prima",
+          (adesso, adesso), colonne(1)[:2])
+    prova("il venditore cancella il refunded", {"ok": True},
+          cancella(222, 2))
+    prova("...e al compratore resta com'era", (0, adesso), colonne(2)[:2])
+    prova("la cancellata a 6 e quella fallita restano intatte",
+          (0, 0), colonne(6)[:2])
+    leva["giorni"] = 13
+    prova("coi giorni del pannello a 13 il fresco passa", {"ok": True},
+          cancella(111, 3))
+    leva["on"] = False
+    prova("a leva spenta: no, anche su un ordine buono", NO,
+          cancella(222, 3))
+    leva["on"], leva["giorni"] = True, 14
+
+    # --- la forma della rotta e della lista -----------------------------
+    ro = pezzo("cancella_ordine_per_sempre").split('"""')[-1]
+    prova("rotta: UN solo UPDATE, mai `aggiornato` ne' lo stato", True,
+          ro.count("UPDATE") == 1 and "aggiornato=" not in ro
+          and "SET stato" not in ro and ", stato=" not in ro)
+    prova("rotta: nessuna notifica (e' un fatto privato)", False,
+          "notifica(" in ro)
+    prova("rotta: la colonna e' un ternario su due letterali NOSTRI", True,
+          '"cancellato_compratore" if' in ro
+          and '"cancellato_venditore")' in ro)
+    mo = pezzo("miei_ordini")
+    prova("/api/orders: il cancellato da me non esce piu'", True,
+          'righe = [r for r in righe if not _cancellato_da(r, user["id"])]'
+          in mo)
+    prova("/api/orders: i timbri non escono mai, esce solo "
+          "`cancellabile_dal`", True,
+          'r.pop("cancellato_compratore", None)' in mo
+          and 'r.pop("cancellato_venditore", None)' in mo
+          and 'r["cancellabile_dal"] = (' in mo)
+    prova("il libro mastro sorveglia il cancellato fuori posto", True,
+          "ordine cancellato su uno stato non finale" in _SORGENTE)
+    prova("la leva sta nel pannello, coi suoi giorni", True,
+          '"CANCELLA_CONCLUSI_ATTIVO", CANCELLA_CONCLUSI_ATTIVO,'
+          in _SORGENTE and '"CANCELLA_CONCLUSI_GIORNI", '
+          'CANCELLA_CONCLUSI_GIORNI)' in _SORGENTE)
+    prova("di serie: accesa e 14 giorni (codice ed esempio)", True,
+          "    CANCELLA_CONCLUSI_ATTIVO = True\n" in _SORGENTE
+          and "    CANCELLA_CONCLUSI_GIORNI = 14\n" in _SORGENTE
+          and "CANCELLA_CONCLUSI_ATTIVO = True\nCANCELLA_CONCLUSI_GIORNI = 14"
+          in open("config_esempio.py", encoding="utf-8").read())
+
+    # --- il client: il tasto c'e' solo quando il server lo firmerebbe ---
+    mini = open("miniapp.html", encoding="utf-8").read()
+    js = pezzo_js(mini, "function bottoneCancellaPerSempre(o, adesso){",
+                  "\n}\n") + "\n}\n"
+    prog = ("let DEMO=false, VETRINA=false;\n" + js + """
+const o = (role, dal) => ({id: 5, role, cancellabileDal: dal});
+const t = b => b ? 1 : 0;
+console.log(JSON.stringify([
+  t(bottoneCancellaPerSempre(o('buyer', 100), 100)),
+  t(bottoneCancellaPerSempre(o('seller', 100), 200)),
+  t(bottoneCancellaPerSempre(o('buyer', 100), 99)),
+  t(bottoneCancellaPerSempre(o('buyer', 0), 999)),
+  t(bottoneCancellaPerSempre(o('admin', 100), 200)),
+  bottoneCancellaPerSempre(o('buyer', 1), 2).includes('cancellaOrdinePerSempre(5)'),
+]));
+DEMO = true;
+console.log(t(bottoneCancellaPerSempre(o('buyer', 1), 2)));
+""")
+    try:
+        out = subprocess.run(["node", "-e", prog], capture_output=True,
+                             text=True, timeout=30).stdout.split("\n")
+        prova("client: il tasto dal momento giusto, a chi compra o vende, "
+              "mai al moderatore", [1, 1, 0, 0, 0, True],
+              json.loads(out[0]))
+        prova("client: in DEMO niente tasto", "0", out[1])
+    except FileNotFoundError:
+        salta("client in node", "node non c'e'")
+    oo = pezzo_js(mini, "function openOrder(id){", "\n}\n")
+    prova("client: il tasto sta nella pagina dell'ordine", True,
+          "${bottoneCancellaPerSempre(o)}" in oo)
+    prova("client: la mappatura porta cancellabileDal", True,
+          "cancellabileDal:Math.floor(Number(o.cancellabile_dal) || 0)," in mini)
+    az = pezzo_js(mini, "function cancellaOrdinePerSempre(id){", "\n}\n")
+    prova("client: chiede conferma, in rosso, e poi toglie l'ordine dalla "
+          "lista", True,
+          "chiediConferma({" in az and "vestito: 'allarme'" in az
+          and "/orders/${id}/cancella" in az
+          and "orders = orders.filter(x => x.id !== id)" in az)
+    # le quattro frasi nuove hanno inglese e spagnolo
+    # («🗑 Cancella per sempre» c'era gia', dalla cancellazione dell'account)
+    frasi = ("🗑 Cancella per sempre", "Cancellare per sempre questo ordine?",
+             "Sparisce dai tuoi Ordini e non potrai più ritrovarlo, nemmeno "
+             "da «mostrali». Per l'altra persona resta com'è.",
+             "Ordine cancellato")
+    for f in ("lingua/en.js", "lingua/es.js"):
+        testo = open(f, encoding="utf-8").read()
+        prova(f"{f}: le quattro frasi nuove ci sono", [True] * 4,
+              [json.dumps(x, ensure_ascii=False) + ":" in testo
+               for x in frasi])
 
 
 def prove_lista_ordini():
@@ -34764,6 +35018,8 @@ def prove_libro_mastro():
           email_corriere_purgata_il INT DEFAULT 0,
           nascosto_compratore INT DEFAULT 0,
           nascosto_venditore INT DEFAULT 0,
+          cancellato_compratore INT DEFAULT 0,
+          cancellato_venditore INT DEFAULT 0,
           codice_sconto TEXT DEFAULT '', codice_sconto_id INT DEFAULT 0,
           punto_obiezione TEXT DEFAULT '', punto_obiettato_il INT DEFAULT 0,
           punto_obiezioni INT DEFAULT 0,
@@ -35299,6 +35555,9 @@ def prove_libro_mastro():
         # che una parte non vede piu'
         ("UPDATE ordini SET nascosto_venditore=1 WHERE id=2",
          "ordine nascosto su uno stato non finale", "2"),
+        # ...e lo stesso per il cancellato per sempre (19 dic 2026)
+        ("UPDATE ordini SET cancellato_compratore=99 WHERE id=2",
+         "ordine cancellato su uno stato non finale", "2"),
         # I CODICI SCONTO. Le due colonne si scrivono nello STESSO
         # INSERT e si implicano: l'id c'e' solo se il codice ha VINTO,
         # e chi vince ha scontato qualcosa.
@@ -52515,6 +52774,8 @@ def prove_fogli_di_casa():
     # avvisano tutti quelli che hanno prenotato.
     # CENTOSETTANTATRE (14 dic 2026, cure della revisione di ferie-da-parte):
     # «Liberi i pezzi messi da parte?» (`liberaDaParte`) di chi vende.
+    # CENTOTTANTASEI (19 dic 2026, cantiere cancella-conclusi): «Cancellare
+    # per sempre questo ordine?» (`cancellaOrdinePerSempre`), in rosso.
     prova("i gesti che passano dalla domanda unica sono centoquarantotto (dal 30 ott "
           "2026 i sette degli scambi P2P on-chain: prendi, info, annulla, "
           "disputa, libera, rinuncia, decidi; «Togli» dove si riceve on-chain; "
@@ -52579,8 +52840,9 @@ def prove_fogli_di_casa():
           "in disputa l'ordine …?» sugli ordini di chi è bannato; e le tre di «Collega "
           "questo browser»: il codice nel browser, il codice dopo «Apri Telegram», e "
           "«🔗 Collegare un browser?» nella Mini App; e «Il tuo wallet on-chain è in "
-          "Telegram» della cassa $₿aratto on-chain dalla web app)",
-          185, solo_codice(mini).count("chiediConferma({"))
+          "Telegram» della cassa $₿aratto on-chain dalla web app; dal 19 dic "
+          "«Cancellare per sempre questo ordine?» in fondo all'ordine concluso)",
+          186, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -65082,11 +65344,13 @@ LEVE_NEL_LIBRO = {
     "P2P_ONCHAIN_RITORNO_DA_SOLO": "Barattolo firma da solo il rimborso verso l'indirizzo di ritorno",
     "P2P_ONCHAIN_CAUZIONE_META_AUTO": "parte da sola verso il suo indirizzo Lightning del Profilo",
     "P2P_CAUZIONE": "la stessa piccola cauzione del contanti di persona",
+    # (19 dic 2026, cantiere cancella-conclusi)
+    "CANCELLA_CONCLUSI_ATTIVO": "Cancellare per sempre un ordine concluso (dal 19 dicembre 2026",
 }
 # tarature e funzioni spente che il libro non racconta: il valore arriva a
 # Tappo dal pannello (devono stare nel censimento, fuori dai gruppi dello staff)
 LEVE_DAL_PANNELLO = frozenset("""
-    CARRELLO_MAX_NEGOZI
+    CARRELLO_MAX_NEGOZI CANCELLA_CONCLUSI_GIORNI
     PRESTITO_GIORNI PRESTITO_MAX_EURO PRESTITO_MAX_IN_CORSO
     EBOOK_MAX_MB
     GRUPPO_ORE_PAGARE
@@ -70767,7 +71031,11 @@ def prove_card_parte_ordine():
     # prova e' `prove_feedback_modificabile`; qui girano i giudici veri
     amb["FEEDBACK_MODIFICABILE"] = True
     amb["FEEDBACK_MODIFICA_GIORNI"] = 7
-    for f in ("_motivo_no_gesto_feedback", "_gesti_feedback",
+    # il cancellato per sempre (19 dic 2026): `prove_cancella_conclusi`
+    amb["CANCELLA_CONCLUSI_ATTIVO"] = True
+    amb["CANCELLA_CONCLUSI_GIORNI"] = 14
+    for f in ("_campo", "_cancellato_da", "_cancellabile_dal",
+              "_motivo_no_gesto_feedback", "_gesti_feedback",
               "livello_utente", "_volti_persone",
               "_email_corriere_presente", "miei_ordini"):
         exec(pezzo(f), amb)
@@ -211074,7 +211342,7 @@ def prove_annullata_pagata():
           "non vede l'ordine", [True] * 6,
           ['_nascosto_a(o, user["id"])' in codice(pezzo(n)) for n in rotte])
     prova("...e il giudice e' «col timbro, e non sei chi ha pagato»", True,
-          'return _annullata_pagata(o) and tg_id != o["compratore_id"]'
+          'return ((_annullata_pagata(o) and tg_id != o["compratore_id"])'
           in pezzo("_nascosto_a"))
     prova("la lista porta il perche' alla pagina, solo sulle righe col "
           "timbro", True,
@@ -237308,6 +237576,7 @@ def prove_widget_ordini():
     i = src.index("STATI_WIDGET_ORDINI = (")
     exec(src[i:src.index("\n\n\ndef _riga_widget_ordini", i)], amb)
     for nome in ("_campo", "_annullata_pagata", "_nascosto_a",
+                 "_cancellato_da",
                  "_riga_widget_ordini", "elenco_widget_ordini"):
         exec(pezzo(nome), amb)
     elenco = lambda righe, chi: json.loads(amb["elenco_widget_ordini"](righe, chi))
@@ -267458,7 +267727,7 @@ CATEGORIE = {
     orfani capitale_cassa disputa_incagliata disputa_cambia_strada
     chiusure_audit busta_ritiro
     contenuto_digitale_forma foto_contenuto indirizzo_casa
-    email_corriere nota_compratore nascondi_ordine lista_ordini
+    email_corriere nota_compratore nascondi_ordine cancella_conclusi lista_ordini
     dettaglio_ordine card_ordini righe_ordine niente_ai_nella_ricerca
     tracking_corretto tracking_venditore tracking_facoltativo
     posta_senza_traccia spedisci_entro
@@ -273317,6 +273586,7 @@ def main():
               prove_email_corriere,
               prove_nota_compratore,
               prove_nascondi_ordine,
+              prove_cancella_conclusi,
               prove_lista_ordini, prove_dettaglio_ordine, prove_card_ordini, prove_righe_ordine,
               prove_ssrf_redirect, prove_niente_ai_nella_ricerca,
               prove_tracking_corretto, prove_tracking_venditore,

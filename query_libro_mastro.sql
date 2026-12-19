@@ -283,6 +283,14 @@ SELECT id, stato, nascosto_compratore, nascosto_venditore
   FROM ordini WHERE (nascosto_compratore = 1 OR nascosto_venditore = 1)
    AND stato NOT IN ('released', 'refunded');
 
+SELECT '16d2) ORDINE CANCELLATO SU UNO STATO NON FINALE (vuoto)' AS controllo;
+-- il cancellare per sempre (19 dic 2026) è ammesso solo su
+-- released/refunded, come il nascondere: un timbro altrove è una
+-- guardia caduta
+SELECT id, stato, cancellato_compratore, cancellato_venditore
+  FROM ordini WHERE (cancellato_compratore > 0 OR cancellato_venditore > 0)
+   AND stato NOT IN ('released', 'refunded');
+
 SELECT '16e) INDIRIZZO FUORI CONTRATTO (vuoto)' AS controllo;
 -- l'indirizzo di casa (ago 2026) si scrive col suo timbro e solo sulla
 -- spedizione a casa. L'ultimo ramo è quello che conta davvero: se la

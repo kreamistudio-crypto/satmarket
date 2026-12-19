@@ -20164,14 +20164,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a84051a2de';
+const LINGUA_VER = '7608a9b374';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '036ac59558';
+const LINGUA_VER_ES = '323199b343';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -28321,6 +28321,9 @@ function mapOrder(o){
     /* il flag del nascondere, PER-PARTE: e' gia' il MIO (il server
        non fa mai uscire quello dell'altra parte) */
     nascosto:o.nascosto||0,
+    /* DA QUANDO si puo' cancellare per sempre (19 dic 2026), in secondi;
+       0 = no. Lo decide il server (stato finale + i giorni d'attesa) */
+    cancellabileDal:Math.floor(Number(o.cancellabile_dal) || 0),
     /* i pezzi dell'ordine: l'articolo unitario si ricava per divisione */
     qta:o.quantita||1,
     /* IL CAMBIO DEL GIORNO (ago 2026): quanto valeva un euro in BTC
@@ -57646,6 +57649,41 @@ async function nascondiOrdine(id, valore, ev){
     if (d.nascosto) toast('Nascosto — lo ritrovi da «mostrali»');
   } catch(e) { toast('Connessione assente, riprova'); }
 }
+/* CANCELLARE PER SEMPRE UN ORDINE CONCLUSO (19 dic 2026, richiesta di
+   Andrea: «dopo 14 giorni per evitare problemi con le dispute»). La ✕
+   qui sopra nasconde e si disfa da «mostrali»; questo no. Il tasto c'e'
+   solo quando il server lo firmerebbe: `cancellabileDal` (0 = mai) e
+   l'ora di adesso. Toglie l'ordine dai MIEI Ordini: all'altra persona
+   resta com'e', e nel database la riga resta per i conti e i moderatori.
+   PURA sul suo ordine (e sull'orologio): '' o il bottone. */
+function bottoneCancellaPerSempre(o, adesso){
+  if (DEMO || VETRINA || !o || (o.role !== 'buyer' && o.role !== 'seller')) return '';
+  const ora = adesso || Math.floor(Date.now() / 1000);
+  if (!o.cancellabileDal || ora < o.cancellabileDal) return '';
+  return `<button class="btn allarme" onclick="cancellaOrdinePerSempre(${Number(o.id)})">🗑 Cancella per sempre</button>`;
+}
+function cancellaOrdinePerSempre(id){
+  if (DEMO || VETRINA) return;
+  chiediConferma({
+    titolo: 'Cancellare per sempre questo ordine?',
+    corpo: 'Sparisce dai tuoi Ordini e non potrai più ritrovarlo, nemmeno '
+         + 'da «mostrali». Per l\'altra persona resta com\'è.',
+    etichetta: '🗑 Cancella per sempre', vestito: 'allarme',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/orders/${id}/cancella`, {
+          method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+        const d = await r.json().catch(()=>({}));
+        if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova'); return; }
+        /* via dalla lista che ho in mano: il server non lo rimandera' piu' */
+        orders = orders.filter(x => x.id !== id);
+        if (currentOrder && currentOrder.id === id) currentOrder = null;
+        go('affari');
+        renderOrders();
+        toast('Ordine cancellato');
+      } catch(e) { toast('Connessione assente, riprova'); }
+    }});
+}
 /* LA BARRA DEI PASSI NELLE CARD NON C'E' PIU' (7 dic 2026, Andrea sugli
    scatti di Ordini e «I miei scambi»: «Non mi piacciono ste linee
    confondono solo... levale»). Era nata il 6 dic (passi-ovunque): una
@@ -58845,6 +58883,11 @@ function openOrder(id){
            moderatore, in disputa, la chat delle parti */''}
       ${chatMercBloccoHTML(o)}
       ${chatMercModHTML(o)}
+      ${/* CANCELLA PER SEMPRE (19 dic 2026): in fondo, subito sopra la
+            card dell'altra parte (che resta l'ultima cosa della pagina,
+            decisione del 24 set), e solo quando il server dice che si
+            puo' (vedi `bottoneCancellaPerSempre`) */''}
+      ${bottoneCancellaPerSempre(o)}
       ${/* LA CARD DELL'ALTRA PARTE, IN FONDO ALLA PAGINA (24 set 2026,
             ritocco di Andrea): dove c'erano i due bottoni giganti fra
             il gesto principale e l'uscita di sicurezza. Non e' piu' una

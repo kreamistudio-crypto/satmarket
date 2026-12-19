@@ -594,6 +594,14 @@ MERCATINO_MAPPA_RITIRO = True
 # da 0 (nessuna finestra = definitivi) a 90.
 FEEDBACK_MODIFICABILE = True
 FEEDBACK_MODIFICA_GIORNI = 7
+# CANCELLARE PER SEMPRE UN ORDINE CONCLUSO (19 dic 2026): in fondo a un
+# ordine del mercatino sbloccato o rimborsato da almeno
+# CANCELLA_CONCLUSI_GIORNI giorni (1-365) c'e' «🗑 Cancella per sempre»:
+# sparisce dagli Ordini di chi lo preme, senza ritorno; all'altra parte
+# resta, e la riga resta nel database. Acceso di serie; False =
+# interruttore d'emergenza (i gia' cancellati restano cancellati).
+CANCELLA_CONCLUSI_ATTIVO = True
+CANCELLA_CONCLUSI_GIORNI = 14
 
 # --- L'etichetta degli alimenti (17 nov 2026) -------------------------
 # In «Alimenti e bevande» chi vende puo' scrivere ingredienti, i 14

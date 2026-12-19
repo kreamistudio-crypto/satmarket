@@ -2164,3 +2164,9 @@ frase: In ₿anchetto ora si prenota anche il tavolo: ristoranti, pizzerie e bar
 dove: ₿anchetto → un ristorante → «🍴 Prenota un tavolo»; chi ha un locale: Vendi → «🍽️ Organizza una cena» → «🍴 Locale» → «🍴 Tavoli da prenotare».
 leva: TURNI_PRENOTA_ATTIVO
 pubblico: sì
+
+## 2026-12-19 · cancella-ordini-conclusi
+frase: Vuoi togliere davvero un vecchio ordine dalla tua lista? Apri un ordine del mercatino concluso da almeno 14 giorni: in fondo c'è «🗑 Cancella per sempre». Sparisce dai tuoi Ordini e non torna più, nemmeno da «mostrali». Vale solo per te: per l'altra persona resta com'è. La ✕ sulla card continua a nasconderlo soltanto.
+dove: Ordini → «Conclusi» → apri l'ordine → in fondo «🗑 Cancella per sempre».
+leva: CANCELLA_CONCLUSI_ATTIVO
+pubblico: sì
