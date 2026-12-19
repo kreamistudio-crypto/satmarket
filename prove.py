@@ -14744,7 +14744,7 @@ def prove_nascondi_ordine():
         nascosto_venditore INT DEFAULT 0);
       CREATE TABLE rimborsi_asta(id INTEGER PRIMARY KEY,
         ordine_id INT DEFAULT 0, motivo TEXT DEFAULT '',
-        stato TEXT DEFAULT '');
+        stato TEXT DEFAULT '', tg_id INT DEFAULT 0);
       CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT,
         zona TEXT DEFAULT '', foto TEXT DEFAULT '',
         taglia_pacco TEXT DEFAULT '', asta_base_sats INT DEFAULT 0);
@@ -14929,6 +14929,25 @@ def prove_nascondi_ordine():
           all("nascosto_compratore" not in r and
               "nascosto_venditore" not in r
               for r in list(lato_c.values()) + list(lato_v.values())))
+    # IL TASTO «🗑 CANCELLA PER SEMPRE» DICE QUEL CHE LA ROTTA FAREBBE (19
+    # dic 2026, revisione della promozione): con una riga da riscuotere
+    # sull'ordine, a quella parte `cancellabile_dal` e' 0 — altrimenti il
+    # tasto si vede e la rotta risponde «Operazione non permessa». La
+    # rotta e le sue guardie sono in `prove_cancella_conclusi`.
+    quattordici = 42 + 14 * 86400
+    prova("cancellabile_dal: 14 giorni dopo, dalle due parti",
+          (quattordici, quattordici),
+          (miei(111)[12]["cancellabile_dal"], miei(222)[12]["cancellabile_dal"]))
+    prova("cancellabile_dal: 0 sugli stati non finali", [0] * 10,
+          [miei(111)[n]["cancellabile_dal"] for n in range(1, 11)])
+    vero.execute("INSERT INTO rimborsi_asta(ordine_id, motivo, stato, tg_id) "
+                 "VALUES (12, 'spese_spedizione', 'da_riscuotere', 222), "
+                 "(12, 'spedizione_mano', 'riscosso', 111)")
+    vero.commit()
+    prova("...con una riga da riscuotere sua, a chi vende 0 (niente tasto)",
+          0, miei(222)[12]["cancellabile_dal"])
+    prova("...e a chi compra (la sua e' riscossa) il tasto resta",
+          quattordici, miei(111)[12]["cancellabile_dal"])
     vero.close()
 
 
@@ -70930,7 +70949,7 @@ def prove_card_parte_ordine():
         " creato INTEGER, consegna_scelta TEXT DEFAULT '');"
         "CREATE TABLE rimborsi_asta(id INTEGER PRIMARY KEY,"
         " ordine_id INTEGER DEFAULT 0, motivo TEXT DEFAULT '',"
-        " stato TEXT DEFAULT '');"
+        " stato TEXT DEFAULT '', tg_id INTEGER DEFAULT 0);"
         "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT,"
         " zona TEXT DEFAULT '', foto TEXT DEFAULT '[]',"
         " asta_base_sats INTEGER DEFAULT 0);"

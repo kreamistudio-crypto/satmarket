@@ -137156,6 +137156,14 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     # si puo' ancora annullare, sull'ordine che le ha pagate
     # (le prove che ritagliano miei_ordini non hanno il B&B: fail-open)
     globals().get("bnb_di_ordini", lambda _c, _r: None)(con, righe)
+    # (19 dic 2026, revisione della promozione) GLI ORDINI DOVE HO ANCORA
+    # SATS DA RISCUOTERE (spese del reso, spedizione a mano): li' il tasto
+    # «🗑 Cancella per sempre» non deve comparire, perche' la rotta
+    # `cancella_ordine_per_sempre` li rifiuta. UNA query per tutta la
+    # lista, la stessa domanda della rotta.
+    da_riscuotere_miei = {int(x[0]) for x in con.execute(
+        "SELECT DISTINCT ordine_id FROM rimborsi_asta WHERE tg_id=? "
+        "AND stato='da_riscuotere' AND ordine_id>0", (user["id"],))}
     con.close()
     for r in righe:
         if r["id"] in stadi:
@@ -137301,6 +137309,7 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
             _cancellabile_dal(r, CANCELLA_CONCLUSI_GIORNI)
             if CANCELLA_CONCLUSI_ATTIVO
             and user["id"] in (r["compratore_id"], r["venditore_id"])
+            and int(r["id"]) not in da_riscuotere_miei
             else 0)
         r["nascosto"] = (mio_c if user["id"] == r["compratore_id"]
                          else mio_v if user["id"] == r["venditore_id"]
