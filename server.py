@@ -129410,8 +129410,16 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         # nati dopo (posti, digitale, prestiti) passavano di qui. L'ordine
         # resta com'e': lo decidono i moderatori («⚖️ Metti in disputa»).
         # `globals`: i banchi montano questa funzione senza il ban.
+        # MAI SUI SATS GIA' PARTITI (19 dic 2026, revisione della
+        # promozione): un pagamento `uscito` che `_riprendi_uscita` chiude
+        # con `automatico` va chiuso, se no l'ordine resta aperto coi sats
+        # gia' dal venditore (e un rimborso li darebbe per resi). Ne' sul
+        # 2-di-3: li' i sats escono solo con le due firme dei telefoni.
         _ban = globals().get("_bandito_nel_db")
-        if automatico and _ban and _ban(con, o["venditore_id"]):
+        if (automatico and _ban
+                and (_campo(o, "payout_stato") or "") != "uscito"
+                and (_campo(o, "cassaforte") or "") != "onchain"
+                and _ban(con, o["venditore_id"])):
             con.close()
             return {"ok": False, "stato": o["stato"], "fermo": True}
         # LA CINTURA DEL QUARTO ESITO (13 ott 2026): un ordine deciso

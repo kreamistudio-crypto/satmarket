@@ -254987,10 +254987,30 @@ def prove_audit_giro12():
           "lucchetto dello sblocco", [True, True],
           ["async with _lucchetti_ordine[ordine_id]:" in codice(pezzo(n))
            for n in ("apri_disputa", "bandito_disputa_admin")])
+    # (19 dic 2026, revisione della promozione) la guardia del ban non
+    # tocca i sats GIA' PARTITI: `_riprendi_uscita` chiude un `uscito` con
+    # `automatico`, e un ordine lasciato aperto li darebbe per resi
+    att = prove_pagamenti_in_volo(attrezzi=True)
+
+    def _scena_ban(payout, bannato=True):
+        m = att["mondo"]()
+        m.amb["_bandito_nel_db"] = lambda con, tg: bannato
+        m.vero.execute("UPDATE ordini SET payout_stato=?, payout_hash=?, "
+                       "sbloccato_auto_il=1", (payout, "hash-gia-partito" if payout else ""))
+        m.vero.commit()
+        att["gira"](m.amb["_sblocca_sats"](1, automatico=True))
+        return att["riga"](m)[:2], list(m.nodo.partiti)
+    prova("venditore bannato, sats gia' usciti, giro automatico: l'ordine si "
+          "chiude (released) senza chiamare il nodo",
+          (("released", "uscito"), []), _scena_ban("uscito"))
+    prova("...e un bannato coi sats ancora in cassaforte resta fermo, senza "
+          "pagamenti", (("delivered", ""), []), _scena_ban(""))
     sb = codice(pezzo("_sblocca_sats"))
     prova("lo sblocco a tempo non paga chi e' bannato", True,
           _in_ordine_g6(sb, "if solo_se is not None and not solo_se(o):",
-                        "if automatico and _ban and _ban(con, o[\"venditore_id\"]):",
+                        "if (automatico and _ban",
+                        "!= \"uscito\"",
+                        "and _ban(con, o[\"venditore_id\"])):",
                         '"fermo": True}'))
 
     # ---- 1. la polvere del salvadanaio on-chain -------------------------
