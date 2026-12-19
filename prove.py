@@ -8129,7 +8129,7 @@ def prove_in_pagamento():
     prova("un ordine in pagamento non e' piu' del timer: lo SALTA", True,
           "        if gia and _in_pagamento(gia):\n            continue\n"
           in scad and scad.index("_in_pagamento(gia)")
-          < scad.index("_sblocca_sats(oid, automatico=True)"))
+          < scad.index("_sblocca_sats(oid, automatico=True,"))
     prova("il sollecito degli incassi tace mentre la palla e' nostra", True,
           "AND COALESCE(o.payout_stato,'')='' "
           in codice(pezzo("sollecita_incassi")))
@@ -19709,6 +19709,8 @@ def prove_foto_spenta():
                "Header": lambda d="": d, "Cookie": lambda d="": d,
                "verifica_utente": lambda h, s: {"id": chi},
                "leggi_json": _leggi,
+               # (19 dic 2026, audit 12) il freno della scelta: qui non frena
+               "_frena": lambda *a, **k: None,
                "aggiorna_profilo_social": _rinfresca}
         exec(giu, amb)
         exec("async " + end, amb)
@@ -168923,6 +168925,9 @@ def prove_freni():
            "p2p_onchain_cauzione": (10, 3600),
            # (18 dic 2026) «Continua» sul salvadanaio on-chain
            "salvadanaio_oc_compra": (10, 3600),
+           # (19 dic 2026, audit 12, punto 14) l'import Nostr e la foto
+           # profilo da un URL: ognuno chiede al DNS fuori dal giro
+           "import_prepara": (20, 3600), "avatar_scelta": (30, 3600),
            "p2p_onchain_controlla": (300, 3600), "p2p_onchain_disputa": (5, 3600),
            # (3 dic 2026, fai-offerta-p2p) le offerte nel P2P e i loro gesti
            "p2p_offerta": (20, 3600), "p2p_offerta_gesto": (120, 3600),
@@ -175821,7 +175826,7 @@ def prove_chat_dalle_parole():
     prova("...il browser non scrive mai le parole del wallet", 0, nudo.count("onchainScriviLocale(") - nudo.count(
         "onchainScriviLocale(p); return p;"))
     prova("verso il browser consegna solo la Mini App (con l'initData)", True,
-          'if verso == "sito" and not x_tg_init_data:\n        raise HTTPException(403' in src)
+          'if verso == "sito" and not _wallet_mini_app_di(user, x_tg_init_data):\n        raise HTTPException(403' in src)
     prova("il server ritira i lucchetti col seme SOLO miei e ancora in scorta", True,
           "DELETE FROM scorta WHERE pub=? AND tg_id=? AND ordine='' AND seme<>''" in src)
     prova("le candidate tengono anche le chiavi di ieri (profilo e a caso): le chat aperte si leggono",
@@ -240320,7 +240325,7 @@ def prove_giroconto_interno():
           "o per un carrello (leva e porta di chi compra), salvadanaio compreso",
           True, 'giroconto = d.get("metodo") == "giroconto"' in cmp
           and 'if giroconto and (not giroconto_attivo() or not (\n'
-              '            d.get("annuncio_id")\n'
+              '            (d.get("annuncio_id") and via_euro_ammesso(user["id"]))\n'
               '            or (giroconto_set and globals().get("SBARATTO_CONSIGLIO", False)\n'
               '                and via_euro_ammesso(user["id"])))):' in cmp
           and 'if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user["id"])):' in cmp)
@@ -241334,8 +241339,12 @@ def prove_link_pagamento():
     # --- IL GIRO DELL'OROLOGIO E «⛔ FERMA» --------------------------------
     pagati = []
 
-    async def _sb(oid, automatico=False):
-        pagati.append(oid)
+    async def _sb(oid, automatico=False, solo_se=None):
+        # (19 dic 2026, audit 12) la domanda sulla riga fresca arriva fin
+        # qui: un «confermato» passa, una disputa no
+        if solo_se is None or (solo_se({"stato": "confirmed"})
+                               and not solo_se({"stato": "dispute"})):
+            pagati.append(oid)
     gir = {**amb, "_sblocca_sats": _sb, "print": lambda *a, **k: None}
     exec("async " + pezzo("paga_attese_link"), gir)
     con.execute("DELETE FROM link_attese")
@@ -252752,7 +252761,7 @@ console.log(JSON.stringify({
           "decisione di un moderatore), nella proposta e nel cambio in Lightning",
           [True, True, 2, True, True],
           ["if not o[\"rimborso\"] and not decisa and not senza_resto:" in giu,
-           "if (decisa or senza_resto) and verso == \"venditore\" and not o[\"rimborso\"]:" in giu,
+           "if (decisa or senza_resto) and verso == \"venditore\" and not rimborso_vero:" in giu,
            srv.count("senza_resto=_via_euro_oc_esito(con, o[\"id\"]) == \"vivo\""),
            '"via_euro_p2p": _via_euro_oc_esito(con, o["id"]) == "vivo",' in srv,
            "if (o[\"stato\"] != \"pagato\" or (o[\"incasso\"] and (o[\"rimborso\"] or via_p2p))" in srv])
@@ -254810,7 +254819,7 @@ def prove_audit_giro6():
           "tutto il versato in piu' alla rete, le altre restano sotto la polvere",
           True, _in_ordine_g6(gi, "in_piu = _onchain_sats_in_piu(o, monete)",
                               "tetto = int(o[\"margine_sats\"]) + min(in_piu, ONCHAIN_POLVERE - 1)",
-                              "if (decisa or senza_resto) and verso == \"venditore\" and not o[\"rimborso\"]:",
+                              "if (decisa or senza_resto) and verso == \"venditore\" and not rimborso_vero:",
                               "tetto = int(o[\"margine_sats\"]) + in_piu",
                               "if not 0 < rete_sats <= tetto:"))
     cf = pezzo_js(mini, "async function onchainCofirma(o, parole){", "\n}\n")
@@ -254913,6 +254922,132 @@ def _in_ordine_g6(testo, *pezzi):
             return False
         i = j + len(p)
     return True
+
+def prove_audit_giro12():
+    """IL DODICESIMO GIRO DELL'AUDIT, LE CURE INVISIBILI (19 dic 2026,
+    Andrea: «approvo tutti i piani consigliati … porta su develop»).
+    Porte chiuse dietro le quinte: la polvere del salvadanaio on-chain,
+    il giro che annulla dopo «Ho inviato», la moneta fantasma, il timer
+    con la disputa aperta, la xpub alla controparte, la cassetta della
+    Mini App del conto giusto, l'indirizzo del nodo fuori dal pannello."""
+    print("\n[dodicesimo audit: le cure invisibili]")
+    sc = _SORGENTE
+    srv = codice(sc)
+
+    # ---- 10. la xpub di una parte non arriva all'altra ------------------
+    amb = {}
+    exec(pezzo("onchain_destinazione_per"), amb)
+    dp = amb["onchain_destinazione_per"]
+    prova("la destinazione intera a chi l'ha scelta, solo il tipo alla "
+          "controparte", [{"tipo": "xpub", "valore": "xp", "firma": "f", "indice": 3},
+                          {"tipo": "xpub"}],
+          [dp("xpub", "xp", "f", 3, True), dp("xpub", "xp", "f", 3, False)])
+    for nome in ("_onchain_ordine_per", "_p2p_onchain_per", "_raccolta_deposito_vista"):
+        corpo = codice(pezzo(nome))
+        prova(f"...{nome} passa sempre dal giudice, mai la riga nuda", (2, 0),
+              (corpo.count("onchain_destinazione_per("),
+               len(re.findall(r'"valore": \w+\["(incasso|rimborso)_valore"\]', corpo))))
+
+    # ---- 15. la cassetta «solo Mini App» e' quella del conto giusto -----
+    amb = {"_utente_da_initdata": lambda d: {"id": int(d.split(":")[1])}}
+    exec(pezzo("_wallet_mini_app_di"), amb)
+    mi = amb["_wallet_mini_app_di"]
+
+    def _rotto(d):
+        raise ValueError("firma")
+    prova("l'initData vale solo se e' del conto servito: vuoto, di un altro "
+          "conto o illeggibile no", [True, False, False],
+          [mi({"id": 5}, "t:5"), mi({"id": 5}, ""), mi({"id": 5}, "t:7")])
+    amb["_utente_da_initdata"] = _rotto
+    prova("...e un initData che non si giudica non apre niente", False,
+          amb["_wallet_mini_app_di"]({"id": 5}, "t:5"))
+    porte = [codice(pezzo(n)) for n in ("wallet_cassetta_leggi", "wallet_cassetta_chiave",
+                                        "wallet_cassetta_consegna", "wallet_cassetta_ritirata")]
+    prova("le quattro porte della cassetta chiedono la Mini App DI QUESTO conto",
+          [True] * 4, ["_wallet_mini_app_di(user, x_tg_init_data)" in p for p in porte])
+    prova("...e nessuna si fida piu' della sola presenza dell'initData", [False] * 3,
+          ["bool(x_tg_init_data), sito)" in porte[0],
+           'verso == "sito" and not x_tg_init_data' in porte[2],
+           'verso == "sito" and not x_tg_init_data' in porte[3]])
+
+    # ---- 16. l'indirizzo del nodo non si cambia dal pannello -------------
+    mai = sc[sc.index("LEVE_MAI_DAL_PANNELLO = frozenset({"):]
+    mai = mai[:mai.index("})")]
+    prova("NODO_PUBBLICO_INDIRIZZO sta fra le «mai» e il pannello non lo apre",
+          (True, False), ('"NODO_PUBBLICO_INDIRIZZO"' in mai,
+                          _leva_apribile_di_nome_vera("NODO_PUBBLICO_INDIRIZZO")))
+
+    # ---- 9 e 13. il timer non paga a disputa aperta, ne' un bannato ------
+    cs = codice(pezzo("controlla_scadenze"))
+    prova("il timer chiede lo stato sulla riga fresca, sotto il lucchetto", True,
+          'solo_se=lambda r: r["stato"] in ("shipped", "delivered"))' in cs)
+    prova("...e il pagamento a link fa lo stesso sul «confermato»", True,
+          'solo_se=lambda r: r["stato"] == "confirmed")' in srv)
+    prova("la disputa (anche quella del bannato) si apre sotto lo stesso "
+          "lucchetto dello sblocco", [True, True],
+          ["async with _lucchetti_ordine[ordine_id]:" in codice(pezzo(n))
+           for n in ("apri_disputa", "bandito_disputa_admin")])
+    sb = codice(pezzo("_sblocca_sats"))
+    prova("lo sblocco a tempo non paga chi e' bannato", True,
+          _in_ordine_g6(sb, "if solo_se is not None and not solo_se(o):",
+                        "if automatico and _ban and _ban(con, o[\"venditore_id\"]):",
+                        '"fermo": True}'))
+
+    # ---- 1. la polvere del salvadanaio on-chain -------------------------
+    pg = codice(pezzo("_salvadanaio_oc_paga"))
+    prova("l'uscita conta il versato in piu' come perso, e al «pagato» la rete "
+          "oltre la quota la paga chi vende, non il salvadanaio di tutti",
+          True, _in_ordine_g6(pg, "UPDATE salvadanaio_oc_uscite SET perso=?",
+                              "if cur.rowcount and avanzo < 0:",
+                              '"rete_polvere"',
+                              "perso=MAX(0, perso-?)"))
+    prova("...e il movimento non compare nella lista di chi vende", True,
+          '"rete_polvere"' in pezzo("_salvadanaio_movimento_detto"))
+
+    # ---- 3 e 4. il giro, «Ho inviato», la moneta fantasma ---------------
+    for n in ("giro_salvadanaio", "giro_salvadanaio_oc"):
+        g = codice(pezzo(n))
+        prova(f"{n}: annulla solo cio' che e' ancora in attesa", True,
+              "solo_attesa=True" in g and "_annulla(i[\"id\"])" not in g)
+    prova("una moneta nostra non pre-registrata e senza versamento non si "
+          "accredita", True,
+          "if not m and not versamento and not conf:" in codice(pezzo("_salvadanaio_oc_registra")))
+
+    # ---- 2. le parti di un ordine diviso ----------------------------------
+    pd = codice(pezzo("salvadanaio_parti_di"))
+    prova("le parti si cercano su tutte le righe dello stesso ordine", True,
+          "SELECT venditore_tg, compratore_tg FROM {tab} WHERE {col}=?" in pd)
+
+    # ---- 5. l'unione degli account conosce il salvadanaio on-chain -------
+    gf = codice(pezzo("_guardie_fusione"))
+    prova("l'unione rifiuta un account Nostr col salvadanaio on-chain pieno "
+          "o in viaggio", True,
+          _in_ordine_g6(gf, 'if _colonne_di(con, "salvadanaio_oc_movimenti"):',
+                        "salvadanaio_oc_in_arrivo(con, t)",
+                        "stato IN ('da_firmare','firmata','trasmessa')",
+                        "salvadanaio_oc_vivi_di_compratore(con, t)"))
+    prova("...e il conto vuoto dell'account Nostr si spegne nell'unione", True,
+          "UPDATE salvadanaio_conti SET acceso=0 WHERE tg_id=?" in codice(pezzo("esegui_fusione")))
+
+    # ---- 7, 8, 11, 14 -------------------------------------------------------
+    prova("$₿aratto sull'oggetto singolo solo per chi e' ammesso", True,
+          '(d.get("annuncio_id") and via_euro_ammesso(user["id"]))' in srv)
+    wc = codice(pezzo("woo_cassa_crea"))
+    prova("la cassa Woo ha anche il tetto di scaduti nelle 24 ore", [True, True],
+          ["WOO_CASSA_SCADUTI_GIORNO" in wc, "\nWOO_CASSA_SCADUTI_GIORNO = " in sc])
+    prova("un rimborso uguale all'incasso o alla quota non si scrive e non "
+          "fa resto", [True, True, True],
+          ["AND COALESCE(incasso,'')<>? AND COALESCE(quota_indirizzo,'')<>?"
+           in codice(pezzo("_onchain_riempi_rimborsi")),
+           'oc["rimborso"] not in (oc["incasso"], oc["quota_indirizzo"] or "")'
+           in codice(pezzo("_onchain_psbt_barattolo")),
+           "not rimborso_vero:" in codice(pezzo("_onchain_psbt_giudica"))])
+    prova("il DNS delle foto da un URL gira fuori dal giro, col suo freno",
+          [True, True, True, True],
+          ["await asyncio.to_thread(url_foto_ammesso, v)" in srv,
+           "await asyncio.to_thread(url_foto_ammesso, url)" in srv,
+           '_frena("import_prepara", user["id"])' in srv,
+           '_frena("avatar_scelta", user["id"])' in srv])
 
 
 def prove_audit_tornata_tutto():
@@ -267783,7 +267918,7 @@ CATEGORIE = {
     modifica_massiva_foto miniature_leggere leva_mercato_lavoro
     allegati_da_telegram domande_compratore incasso_annuncio
     etichetta_alimenti fotografia_annuncio
-    audit_pagamenti_2 audit_pagamenti_3 audit_tornata_tutto audit_giro6
+    audit_pagamenti_2 audit_pagamenti_3 audit_tornata_tutto audit_giro6 audit_giro12
     """.split(),
     "infrastruttura": """
     categorie_delle_prove widget_prova widget_ordini quadro_servizi pannello_snello
@@ -273415,8 +273550,8 @@ def prove_woo_cassa():
     prova("controprova: senza il tetto in euro un ordine da 300 € blocca i sats",
           "attesa", chiama(amb, {"azione": "crea", "woo_ordine": "7001",
                                  "totale": "300"}).get("stato"))
-    rotto = b2.replace("if woo_cassa_scaduti_ora(con, c[\"id\"], adesso) >= "
-                       "WOO_CASSA_SCADUTI_ORA:", "if False:")
+    rotto = b2.replace("if (woo_cassa_scaduti_ora(con, c[\"id\"], adesso) >= "
+                       "WOO_CASSA_SCADUTI_ORA\n", "if (False\n")
     prova("controprova: il blocco rotto e' davvero diverso (scaduti)", True, rotto != b2)
     con, amb, detto = banco(rotto)
     for n in range(3):
@@ -274111,6 +274246,7 @@ def main():
               prove_audit_pagamenti_3,
               prove_audit_tornata_tutto,
               prove_audit_giro6,
+              prove_audit_giro12,
               prove_ripubblica_p2p,
               prove_connettori_categoria,
               prove_scelte_negozio,

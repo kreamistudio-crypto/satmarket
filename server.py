@@ -324,6 +324,9 @@ LEVE_MAI_DAL_PANNELLO = frozenset({
     "MODALITA_COLLAUDO", "URL_PUBBLICO", "LINK_BOT", "PROVA_SOLO_IDS",
     "PROVA_APERTA", "ORE_INITDATA", "PROTEGGI_IFRAME", "CSP_ATTIVA",
     "ONION_HOST", "ONION_SEGNALE", "CONNETTORI_NEGOZIO_APERTI",
+    # l'indirizzo del nodo che l'app mostra (audit 12, 19 dic 2026): dal
+    # pannello un moderatore lo cambierebbe con quello di un nodo suo
+    "NODO_PUBBLICO_INDIRIZZO",
     "CONNETTORI_NEGOZIO_PER_TUTTI", "TELEGRAM_WEBHOOK_SEGRETO",
     "RELAY_CHIAVI_TOKEN", "ADMIN_IDS", "ADMIN_CANALE_ID", "GRUPPO_ADMIN_CODA",
     # 🔒 le guardie dei soldi
@@ -3512,6 +3515,10 @@ async def csp_report(req: Request):
 # raffica, non un utente che sfoglia.
 FRENI = {
     "annunci": (60, 3600),      # pubblicare o modificare un annuncio, per persona
+    # (19 dic 2026, audit 12, punto 14) il CSV dell'import e la foto del
+    # profilo Nostr fanno risolvere al server indirizzi scritti da chi
+    # chiama: pochi all'ora, per persona
+    "import_prepara": (20, 3600), "avatar_scelta": (30, 3600),
     # (13 dic 2026) ₿rum ₿rum: tratte, chiave, passaggi di mano, ritiro
     "brum": (60, 3600),         # un gesto di ₿rum ₿rum, per persona
     # (14 nov 2026, terzo giro dell'audit) annullare la fattura di una
@@ -23540,7 +23547,10 @@ async def paga_attese_link() -> None:
         con.close()
     for oid in ids:
         try:
-            await _sblocca_sats(oid)
+            # (19 dic 2026, audit 12, punto 9) sulla riga fresca, sotto il
+            # lucchetto: un «⛔ Ferma» arrivato dopo la lettura porta
+            # l'ordine in disputa, e allora non si paga
+            await _sblocca_sats(oid, solo_se=lambda r: r["stato"] == "confirmed")
         except Exception as e:
             print(f"⚠️ Attesa del link, ordine #{oid}: {e}")
 
@@ -25645,7 +25655,9 @@ def _salvadanaio_movimento_detto(con, r, oc: bool):
     tipo, rif, sats = r["tipo"], str(r["rif"] or ""), int(r["sats"])
     m = {"id": int(r["id"]), "quando": int(r["creato"] or 0), "sats": sats,
          "rete": "oc" if oc else "ln", "cosa": "altro", "stato": "fatto"}
-    if tipo in ("sblocco", "ritiro_reso"):
+    # (19 dic 2026) «rete_polvere»: i pochi sats di resto andati alla rete
+    # in un pagamento on-chain (audit 12): non sono una vendita ne' un ritiro
+    if tipo in ("sblocco", "ritiro_reso", "rete_polvere"):
         return None
     if tipo == "versamento":
         m["cosa"] = "versati"
@@ -27182,14 +27194,17 @@ SALVADANAIO_NON_VISTI_DETTO = ("🔎 Abbiamo chiesto a chi compra di controllare
                                "i moderatori.")
 
 
-async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> bool:
+async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True,
+                              solo_attesa: bool = False) -> bool:
     """L'acquisto cade: i sats tornano liberi e l'ordine 'creato' diventa
-    la lapide 'annullato' (se intanto e' stato pagato da altri, resta)."""
+    la lapide 'annullato' (se intanto e' stato pagato da altri, resta).
+    `solo_attesa` (19 dic 2026, audit 12, punto 3): per il giro a tempo,
+    che decide su una fotografia vecchia di qualche secondo."""
     con = db()
     try:
         imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?",
                           (imp_id,)).fetchone()
-        if not imp or not _salvadanaio_libera(con, imp):
+        if not imp or not _salvadanaio_libera(con, imp, solo_attesa=solo_attesa):
             con.commit()
             return False
         cur = con.execute("UPDATE ordini SET stato='annullato', aggiornato=? WHERE id=? "
@@ -27231,6 +27246,17 @@ def salvadanaio_parti_di(con, imp_id: int, oc: bool = False) -> set:
     if not r:
         return set()
     parti = {int(r["venditore_tg"] or 0), int(r["compratore_tg"] or 0)}
+    # L'ACQUISTO DIVISO (19 dic 2026, audit 12, punto 2): chi vende i sats
+    # di UNA parte e' parte di tutto l'acquisto. Prima si guardava solo la
+    # riga toccata: il moderatore che vendeva la parte 1 poteva «liberare»
+    # la parte 2, far cadere l'acquisto e riprendersi i sats della sua con
+    # gli euro gia' in tasca
+    try:
+        for a in (con.execute(f"SELECT venditore_tg, compratore_tg FROM {tab} WHERE {col}=?",
+                              (int(r["ordine"]),)).fetchall() if int(r["ordine"] or 0) else []):
+            parti.update((int(a["venditore_tg"] or 0), int(a["compratore_tg"] or 0)))
+    except sqlite3.OperationalError:
+        pass
     try:
         o = con.execute(f"SELECT venditore_id FROM {ordini} WHERE id=?",
                         (int(r["ordine"] or 0),)).fetchone()
@@ -27638,7 +27664,7 @@ async def giro_salvadanaio(adesso=None) -> None:
                 # moderatori (gli euro possono essere per strada)
                 if i["stato"] == "attesa":
                     con = db()
-                    _salvadanaio_libera(con, i, adesso)
+                    _salvadanaio_libera(con, i, adesso, solo_attesa=True)
                     con.commit()
                     con.close()
                 else:
@@ -27659,7 +27685,11 @@ async def giro_salvadanaio(adesso=None) -> None:
             if await _salvadanaio_chiedi_se_serve(i, adesso):
                 continue
             if salvadanaio_da_annullare(i, adesso):
-                await _salvadanaio_annulla(i["id"])
+                # (19 dic 2026, audit 12, punto 3) la fotografia del giro e'
+                # di prima degli await: se intanto chi compra ha detto «Ho
+                # inviato», non si annulla (prima i sats tornavano a chi vende
+                # con gli euro gia' per strada)
+                await _salvadanaio_annulla(i["id"], solo_attesa=True)
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
@@ -33684,6 +33714,22 @@ def _guardie_fusione(con, n, p) -> str | None:
                         "di vendita (sats dentro, un acquisto in corso, un "
                         "ritiro o un versamento in viaggio): ritira i sats o "
                         "aspetta che si chiuda, poi unisci i due account.")
+    # ...e in quello ON-CHAIN (19 dic 2026, audit 12, punto 5): l'unione non
+    # sposta le sue tabelle, e il saldo restava su un account che non c'e'
+    # piu' (col conto ancora nella cassa di $₿aratto). Le stesse voci della
+    # cancellazione dell'account, con la stessa frase del Lightning.
+    if _colonne_di(con, "salvadanaio_oc_movimenti"):
+        t = int(n["tg_id"])
+        dentro = (salvadanaio_oc_saldo(con, t) + salvadanaio_oc_bloccati(con, t)
+                  + salvadanaio_oc_in_arrivo(con, t))
+        in_viaggio = con.execute(
+            "SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE tg_id=? AND "
+            "stato IN ('da_firmare','firmata','trasmessa')", (t,)).fetchone()[0]
+        if dentro or in_viaggio or salvadanaio_oc_vivi_di_compratore(con, t):
+            return ("🐷 L'account Nostr ha qualcosa nel salvadanaio "
+                    "di vendita (sats dentro, un acquisto in corso, un "
+                    "ritiro o un versamento in viaggio): ritira i sats o "
+                    "aspetta che si chiuda, poi unisci i due account.")
     return None
 
 
@@ -34655,6 +34701,13 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         # Telegram: l'indice unico su npub_accesso non ammette il
         # doppio valore nemmeno per un istante.
         con.execute("DELETE FROM utenti WHERE tg_id=?", (id_nostr,))
+        # (19 dic 2026, audit 12, punto 5) il salvadanaio della meta' Nostr
+        # e' vuoto (lo dice `_guardie_fusione`): il suo conto si spegne, cosi'
+        # non resta nella cassa di $₿aratto a nome di un account che non c'e'
+        try:
+            con.execute("UPDATE salvadanaio_conti SET acceso=0 WHERE tg_id=?", (id_nostr,))
+        except sqlite3.OperationalError:
+            pass
         # ...e gli altri badge verificati della stessa chiave si spengono
         # (una chiave, una casa: vedi `_spegni_badge_altrove`)
         _spegni_badge_altrove(con, n["npub_accesso"], id_telegram)
@@ -58396,46 +58449,49 @@ async def bandito_disputa_admin(tg_id: int, req: Request,
         ordine_id = int(d.get("ordine") or 0)
     except (TypeError, ValueError):
         ordine_id = 0
-    con = db()
-    try:
-        con.execute("BEGIN IMMEDIATE")
-        if not _bandito_nel_db(con, tg_id):
-            raise HTTPException(409, "Non è bannato")
-        o = con.execute("SELECT * FROM ordini WHERE id=? AND stato IN "
-                        "('locked','shipped','delivered') AND (compratore_id=? "
-                        "OR venditore_id=?)", (ordine_id, tg_id, tg_id)).fetchone()
-        if not o:
-            raise HTTPException(400, "Operazione non permessa")
-        if _in_pagamento(o):
-            raise HTTPException(409, _rifiuto_in_pagamento(o, "disputa"))
-        # disputata=1 come la disputa del compratore: tiene l'ordine
-        # decidibile anche se il pagamento della decisione non riesce
-        con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
-                    "aggiornato=? WHERE id=?", (int(time.time()), ordine_id))
-        # UN CODICE ALLA VOLTA (seconda rilettura, 18 dic): come in
-        # apri_disputa, a codici aperti la disputa e' sul codice DI
-        # TURNO, nella stessa transazione; senza, pezzi_al_venditore
-        # torna -1 e la decisione varrebbe per tutti i codici, anche
-        # quelli gia' confermati o mai aperti. Qui niente limite d'ore:
-        # chi e' bandito non poteva piu' contestare in tempo
-        codice_k = 0
-        if int(_campo(o, "codici_n", 0) or 0) > 0 and o["stato"] == "delivered":
-            codice_k = int(o["codici_aperti"] or 0)
-            if codice_k:
-                con.execute("UPDATE ordini SET codice_disputa=? WHERE id=?",
-                            (codice_k, ordine_id))
-        nota_codici = (_nota_codici_moderatore(o, codice_k)
-                       if int(_campo(o, "codici_n", 0) or 0) > 0 else "")
-        righe = _righe_ordine(con, o)
-        nomi = {int(r["tg_id"]): r["nome"] or "" for r in con.execute(
-            "SELECT tg_id, nome FROM utenti WHERE tg_id IN (?,?)",
-            (tg_id, int(user["id"])))}
-        con.commit()
-    except BaseException:
-        con.rollback()
-        raise
-    finally:
-        con.close()
+    # (19 dic 2026, audit 12, punto 9) sotto il lucchetto dell'ordine,
+    # come la disputa di chi compra: mai in mezzo a un pagamento del timer
+    async with _lucchetti_ordine[ordine_id]:
+        con = db()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            if not _bandito_nel_db(con, tg_id):
+                raise HTTPException(409, "Non è bannato")
+            o = con.execute("SELECT * FROM ordini WHERE id=? AND stato IN "
+                            "('locked','shipped','delivered') AND (compratore_id=? "
+                            "OR venditore_id=?)", (ordine_id, tg_id, tg_id)).fetchone()
+            if not o:
+                raise HTTPException(400, "Operazione non permessa")
+            if _in_pagamento(o):
+                raise HTTPException(409, _rifiuto_in_pagamento(o, "disputa"))
+            # disputata=1 come la disputa del compratore: tiene l'ordine
+            # decidibile anche se il pagamento della decisione non riesce
+            con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
+                        "aggiornato=? WHERE id=?", (int(time.time()), ordine_id))
+            # UN CODICE ALLA VOLTA (seconda rilettura, 18 dic): come in
+            # apri_disputa, a codici aperti la disputa e' sul codice DI
+            # TURNO, nella stessa transazione; senza, pezzi_al_venditore
+            # torna -1 e la decisione varrebbe per tutti i codici, anche
+            # quelli gia' confermati o mai aperti. Qui niente limite d'ore:
+            # chi e' bandito non poteva piu' contestare in tempo
+            codice_k = 0
+            if int(_campo(o, "codici_n", 0) or 0) > 0 and o["stato"] == "delivered":
+                codice_k = int(o["codici_aperti"] or 0)
+                if codice_k:
+                    con.execute("UPDATE ordini SET codice_disputa=? WHERE id=?",
+                                (codice_k, ordine_id))
+            nota_codici = (_nota_codici_moderatore(o, codice_k)
+                           if int(_campo(o, "codici_n", 0) or 0) > 0 else "")
+            righe = _righe_ordine(con, o)
+            nomi = {int(r["tg_id"]): r["nome"] or "" for r in con.execute(
+                "SELECT tg_id, nome FROM utenti WHERE tg_id IN (?,?)",
+                (tg_id, int(user["id"])))}
+            con.commit()
+        except BaseException:
+            con.rollback()
+            raise
+        finally:
+            con.close()
     altro = int(o["venditore_id"] if int(o["compratore_id"] or 0) == tg_id
                 else o["compratore_id"])
     titolo = html.escape(_titolo_ordine(righe)[:60])
@@ -72414,8 +72470,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # sconto di chi vende (e' di un articolo).
     giroconto_set = (giroconto and not d.get("annuncio_id")
                      and isinstance(d.get("righe"), list))
+    # (19 dic 2026, audit 12, punto 7) anche l'oggetto solo guarda chi e'
+    # ammesso a $₿aratto, come il carrello e il salvadanaio: prima bastava
+    # mandare `annuncio_id` a mano per saltare la fase «solo ammessi»
     if giroconto and (not giroconto_attivo() or not (
-            d.get("annuncio_id")
+            (d.get("annuncio_id") and via_euro_ammesso(user["id"]))
             or (giroconto_set and globals().get("SBARATTO_CONSIGLIO", False)
                 and via_euro_ammesso(user["id"])))):
         raise HTTPException(400, "Giroconto non disponibile")
@@ -82297,7 +82356,9 @@ async def _foto_profilo_nostr(profilo: dict) -> bytes | None:
     l'utente ha scritto, cioe' un fatto. None = lo scaricamento non e'
     riuscito, e allora non si sa — il patto di `_foto_profilo_telegram`."""
     url = (profilo.get("picture") or "").strip()
-    if not url or not url_foto_ammesso(url):
+    # (19 dic 2026, audit 12, punto 14) anche il guardiano in un thread:
+    # il suo DNS non ferma il server
+    if not url or not await asyncio.to_thread(url_foto_ammesso, url):
         return b""
     return await asyncio.to_thread(scarica_foto_import, url)
 
@@ -91346,6 +91407,7 @@ async def scegli_avatar(req: Request,
     solo con un cartellino approvato in mano, e rientrarci non chiede
     una nuova revisione; uscirne e' sempre libero e immediato."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("avatar_scelta", user["id"])
     d = await leggi_json(req)
     scelta = (d.get("scelta") or "").strip().lower()
     if scelta not in ("", "telegram", "nostr", "nessuna", "mia"):
@@ -129343,6 +129405,15 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         if solo_se is not None and not solo_se(o):
             con.close()
             return {"ok": False, "stato": o["stato"], "fermo": True}
+        # CHI E' BANNATO NON INCASSA DAI TIMER (19 dic 2026, audit 12, punto
+        # 13): il ban spegne lo sblocco automatico della merce, ma i giri
+        # nati dopo (posti, digitale, prestiti) passavano di qui. L'ordine
+        # resta com'e': lo decidono i moderatori («⚖️ Metti in disputa»).
+        # `globals`: i banchi montano questa funzione senza il ban.
+        _ban = globals().get("_bandito_nel_db")
+        if automatico and _ban and _ban(con, o["venditore_id"]):
+            con.close()
+            return {"ok": False, "stato": o["stato"], "fermo": True}
         # LA CINTURA DEL QUARTO ESITO (13 ott 2026): un ordine deciso
         # «rimborso meno le spese» ha gia' le sue DUE uscite — il
         # rimborso ridotto a chi compra e la riga di spese a chi vende —
@@ -134076,41 +134147,47 @@ async def conferma_ricezione(ordine_id: int, x_tg_init_data: str = Header(""),
 async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
                                        barattolo_sessione: str = Cookie("")):
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    con = db()
-    o = con.execute("SELECT * FROM ordini WHERE id=? AND compratore_id=? "
-                    "AND stato IN ('locked','shipped','delivered')",
-                    (ordine_id, user["id"])).fetchone()
-    if not o:
-        raise HTTPException(400, "Operazione non permessa")
-    # ...E NON SI ANNULLA: a payout sospeso lo stato era ancora
-    # 'shipped', quindi chi aveva confermato poteva aprire una disputa —
-    # e il giro dell'orologio, che segue `payout_verso`, pagava il
-    # venditore lo stesso, a disputa aperta.
-    if _in_pagamento(o):
-        con.close()
-        raise HTTPException(409, _rifiuto_in_pagamento(o, "disputa"))
-    # UN CODICE ALLA VOLTA (16 nov 2026): a codici aperti la disputa e'
-    # sul codice DI TURNO, e solo nelle sue ore — passate quelle conta
-    # come buono (punto 5 della proposta). Prima di aprire il primo
-    # (o su un ordine al campo unico) resta sull'ordine intero.
-    codice_k = 0
-    if int(_campo(o, "codici_n", 0) or 0) > 0 and o["stato"] == "delivered":
-        codice_k = int(o["codici_aperti"] or 0)
-        if (time.time() - int(o["codice_aperto_il"] or 0)
-                > ORE_CONFERMA_DIGITALE * 3600):
+    # IL LUCCHETTO DELL'ORDINE (19 dic 2026, audit 12, punto 9): lo stesso
+    # di `_sblocca_sats`. Il timer chiede il Lightning address di chi vende
+    # (fino a un minuto) con lo stato ancora 'delivered': senza il
+    # lucchetto la disputa si apriva li' in mezzo e i sats partivano lo
+    # stesso. Col lucchetto la disputa aspetta, e trova l'ordine com'e'.
+    async with _lucchetti_ordine[ordine_id]:
+        con = db()
+        o = con.execute("SELECT * FROM ordini WHERE id=? AND compratore_id=? "
+                        "AND stato IN ('locked','shipped','delivered')",
+                        (ordine_id, user["id"])).fetchone()
+        if not o:
+            raise HTTPException(400, "Operazione non permessa")
+        # ...E NON SI ANNULLA: a payout sospeso lo stato era ancora
+        # 'shipped', quindi chi aveva confermato poteva aprire una disputa —
+        # e il giro dell'orologio, che segue `payout_verso`, pagava il
+        # venditore lo stesso, a disputa aperta.
+        if _in_pagamento(o):
             con.close()
-            raise HTTPException(400, MSG_CODICE_SCADUTO.format(
-                ore=ORE_CONFERMA_DIGITALE, k=codice_k))
-    # disputata resta 1 per sempre, anche a disputa risolta: e' la
-    # memoria su cui si giudica il distintivo Specchiato
-    con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
-                "aggiornato=? WHERE id=?",
-                (int(time.time()), ordine_id))
-    if codice_k:
-        # nella stessa transazione: il moderatore decide QUEL codice
-        con.execute("UPDATE ordini SET codice_disputa=? WHERE id=?",
-                    (codice_k, ordine_id))
-    con.commit()
+            raise HTTPException(409, _rifiuto_in_pagamento(o, "disputa"))
+        # UN CODICE ALLA VOLTA (16 nov 2026): a codici aperti la disputa e'
+        # sul codice DI TURNO, e solo nelle sue ore — passate quelle conta
+        # come buono (punto 5 della proposta). Prima di aprire il primo
+        # (o su un ordine al campo unico) resta sull'ordine intero.
+        codice_k = 0
+        if int(_campo(o, "codici_n", 0) or 0) > 0 and o["stato"] == "delivered":
+            codice_k = int(o["codici_aperti"] or 0)
+            if (time.time() - int(o["codice_aperto_il"] or 0)
+                    > ORE_CONFERMA_DIGITALE * 3600):
+                con.close()
+                raise HTTPException(400, MSG_CODICE_SCADUTO.format(
+                    ore=ORE_CONFERMA_DIGITALE, k=codice_k))
+        # disputata resta 1 per sempre, anche a disputa risolta: e' la
+        # memoria su cui si giudica il distintivo Specchiato
+        con.execute("UPDATE ordini SET stato='dispute', disputata=1, "
+                    "aggiornato=? WHERE id=?",
+                    (int(time.time()), ordine_id))
+        if codice_k:
+            # nella stessa transazione: il moderatore decide QUEL codice
+            con.execute("UPDATE ordini SET codice_disputa=? WHERE id=?",
+                        (codice_k, ordine_id))
+        con.commit()
     # La memoria che scoraggia le dispute-fotocopia: sui beni digitali
     # il caso «riscattato e negato» e' irrisolvibile, quindi si rende
     # antieconomico — il moderatore vede subito quante dispute ha gia'
@@ -137838,6 +137915,7 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
     l'anteprima arriva in un paio di secondi. Nessun annuncio viene
     creato prima della conferma esplicita."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("import_prepara", user["id"])
     _purga_lavori()
     if any(l["stato"] == "in_corso" and l["tg_id"] == user["id"]
            for l in IMPORT_LAVORI.values()):
@@ -137936,7 +138014,10 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
             voci_foto = voci_foto[:5]
         for v in voci_foto:
             if v.lower().startswith(("http://", "https://")):
-                if url_foto_ammesso(v):
+                # (19 dic 2026, audit 12, punto 14) fuori dal giro
+                # principale: `getaddrinfo` aspetta il DNS dell'host, e un
+                # CSV di 2.500 foto su domini lenti fermava tutto il server
+                if await asyncio.to_thread(url_foto_ammesso, v):
                     foto.append(("url", v))
                 else:
                     avvisi.append({"riga": numero,
@@ -139326,7 +139407,13 @@ async def controlla_scadenze():
         if gia and _in_pagamento(gia):
             continue
         print(f"⏰ Sblocco automatico dell'ordine #{oid}")
-        await _sblocca_sats(oid, automatico=True)
+        # LA DOMANDA TORNA SOTTO IL LUCCHETTO (19 dic 2026, audit 12, punto
+        # 9): come per Prestolo e i posti, sulla riga fresca. Una disputa
+        # aperta (o un «⛔ Ferma») dopo le letture qui sopra cambia lo stato,
+        # e il timer non paga piu' chi vende a disputa aperta: paga solo
+        # dagli stati che le tre code scelgono (spedito, consegnato).
+        await _sblocca_sats(oid, automatico=True,
+                            solo_se=lambda r: r["stato"] in ("shipped", "delivered"))
 
 
 try:
@@ -155504,12 +155591,17 @@ def _onchain_riempi_rimborsi(con, tg_id: int) -> list:
                 con, tg_id, r["xpub"])
             if not ind:
                 break
+            # (19 dic 2026, audit 12, punto 11) MAI L'INDIRIZZO DELL'ALTRO:
+            # un rimborso uguale all'incasso (o alla quota) metteva due uscite
+            # sullo stesso indirizzo, e la decisione «a chi vende» non si
+            # poteva piu' firmare. Quella riga resta col rimborso vuoto.
             fatti += con.execute(
                 f"UPDATE {tab} SET rimborso=?, rimborso_tipo=?, "
                 "rimborso_valore=?, rimborso_firma=?, rimborso_indice=?, "
-                "aggiornato=? WHERE id=? AND rimborso='' AND proposta_psbt=''",
+                "aggiornato=? WHERE id=? AND rimborso='' AND proposta_psbt='' "
+                "AND COALESCE(incasso,'')<>? AND COALESCE(quota_indirizzo,'')<>?",
                 (ind, tipo, valore, firma, indice, int(time.time()),
-                 o["id"])).rowcount
+                 o["id"], ind, ind)).rowcount
     return fatti
 
 
@@ -156212,6 +156304,16 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
         con.close()
 
 
+def onchain_destinazione_per(tipo, valore, firma, indice, mia: bool) -> dict:
+    """PURA (19 dic 2026, audit 12, punto 10): una destinazione d'incasso o
+    di rimborso come la vede una parte. Intera a chi l'ha scelta (il suo
+    telefono rilegge valore e firma prima di firmare); alla controparte
+    solo il tipo."""
+    if mia:
+        return {"tipo": tipo, "valore": valore, "firma": firma, "indice": indice}
+    return {"tipo": tipo}
+
+
 def _onchain_ordine_per(con, o, tg_id: int) -> dict:
     """Un ordine on-chain come lo vede UNA delle due parti. L'indirizzo
     passa da `onchain_riga_per` (niente xpub), e la proposta c'e' intera:
@@ -156242,18 +156344,24 @@ def _onchain_ordine_per(con, o, tg_id: int) -> dict:
         # (10 nov 2026, rimborso-wallet) dove torna il rimborso di chi
         # mette i sats, con la firma del SUO seme: il suo telefono la
         # rilegge prima di firmare. None = vecchio /1/n o ancora vuoto
-        "destinazione_rimborso": ({"tipo": o["rimborso_tipo"],
-                                   "valore": o["rimborso_valore"],
-                                   "firma": o["rimborso_firma"],
-                                   "indice": o["rimborso_indice"]}
+        # LA DESTINAZIONE E' DI CHI L'HA SCELTA (19 dic 2026, audit 12,
+        # punto 10): intera solo al suo padrone, alla controparte solo il
+        # tipo (l'unica cosa che il suo telefono legge). Il `valore` puo'
+        # essere la chiave del CONTO del wallet personale: data all'altro,
+        # gli mostrava saldo e storico per sempre («le xpub delle persone
+        # non escono mai verso la controparte»)
+        "destinazione_rimborso": (onchain_destinazione_per(
+                                      o["rimborso_tipo"], o["rimborso_valore"],
+                                      o["rimborso_firma"], o["rimborso_indice"],
+                                      da_compratore)
                                   if _p2p_onchain_campo(o, "rimborso_tipo", "") else None),
         # la destinazione scelta da chi vende, con la firma del suo seme:
         # il suo telefono la rilegge prima della seconda firma. Vuota =
         # il conto di Barattolo (`/1/n`), che il seme rifa' da se'
-        "destinazione": ({"tipo": o["incasso_tipo"],
-                          "valore": o["incasso_valore"],
-                          "firma": o["incasso_firma"],
-                          "indice": o["incasso_indice"]}
+        "destinazione": (onchain_destinazione_per(
+                             o["incasso_tipo"], o["incasso_valore"],
+                             o["incasso_firma"], o["incasso_indice"],
+                             not da_compratore)
                          if o["incasso_tipo"] else None),
         "quota_sats": o["quota_sats"] or 0,
         "quota_indirizzo": o["quota_indirizzo"] or "",
@@ -156520,7 +156628,11 @@ def _onchain_psbt_giudica(o, verso: str, psbt_b64: str,
     # uscita verso il venditore, anche quella decisa da un moderatore
     in_piu = _onchain_sats_in_piu(o, monete)
     tetto = int(o["margine_sats"]) + min(in_piu, ONCHAIN_POLVERE - 1)
-    if (decisa or senza_resto) and verso == "venditore" and not o["rimborso"]:
+    # (19 dic 2026, audit 12, punto 11) un rimborso uguale all'incasso o
+    # alla quota vale come assente, come lo scrive `_onchain_psbt_barattolo`
+    rimborso_vero = (o["rimborso"] if o["rimborso"] not in (
+        o["incasso"], o["quota_indirizzo"] or "") else "")
+    if (decisa or senza_resto) and verso == "venditore" and not rimborso_vero:
         # (27 nov 2026, audit giro 6) l'uscita DECISA verso chi vende,
         # senza il wallet di rimborso, e' senza resto: tutto il versato
         # in piu' va in commissione, come la scrive `_onchain_psbt_barattolo`.
@@ -156625,7 +156737,12 @@ def _onchain_psbt_barattolo(con, oc, verso: str) -> str:
         if quota:
             uscite.append((oc["quota_indirizzo"], quota))
         resto = tot - _onchain_incasso_sats(oc) - quota - rete(3 if quota else 2)
-        if resto >= ONCHAIN_POLVERE and oc["rimborso"]:
+        # (19 dic 2026, audit 12, punto 11) un rimborso uguale all'incasso
+        # o alla quota vale come assente: il resto va alla rete (il caso
+        # «decisa senza rimborso» che il giudice gia' ammette), invece di
+        # due uscite sullo stesso indirizzo che il giudice rifiuta
+        if (resto >= ONCHAIN_POLVERE and oc["rimborso"]
+                and oc["rimborso"] not in (oc["incasso"], oc["quota_indirizzo"] or "")):
             uscite.append((oc["rimborso"], resto))
     else:
         if not oc["rimborso"]:
@@ -161839,16 +161956,23 @@ def _p2p_onchain_per(con, o, tg_id: int, admin: bool = False) -> dict:
         # (10 nov 2026, rimborso-wallet) dove torna il rimborso di chi
         # mette i sats, con la firma del SUO seme: il suo telefono la
         # rilegge prima di firmare. None = vecchio /1/n o ancora vuoto
-        "destinazione_rimborso": ({"tipo": o["rimborso_tipo"],
-                                   "valore": o["rimborso_valore"],
-                                   "firma": o["rimborso_firma"],
-                                   "indice": o["rimborso_indice"]}
+        # (19 dic 2026, audit 12, punto 10) intere solo al loro padrone
+        # (chi deposita il rimborso, chi riceve l'incasso; chi ha
+        # pubblicato finche' non c'e' l'altro), alla controparte e al
+        # moderatore solo il tipo: il valore puo' essere la chiave del
+        # conto del wallet personale (`onchain_destinazione_per`)
+        "destinazione_rimborso": (onchain_destinazione_per(
+                                      o["rimborso_tipo"], o["rimborso_valore"],
+                                      o["rimborso_firma"], o["rimborso_indice"],
+                                      ruolo in ("compratore", "maker"))
                                   if _p2p_onchain_campo(o, "rimborso_tipo", "") else None),
         # (27 nov 2026, via-euro-onchain) l'incasso deciso dal server per
         # «Non hai sats?» non e' una destinazione firmata: la prova la porta
         # `via_euro`, qui sotto
-        "destinazione": ({"tipo": o["incasso_tipo"], "valore": o["incasso_valore"],
-                          "firma": o["incasso_firma"], "indice": o["incasso_indice"]}
+        "destinazione": (onchain_destinazione_per(
+                             o["incasso_tipo"], o["incasso_valore"],
+                             o["incasso_firma"], o["incasso_indice"],
+                             ruolo in ("venditore", "maker"))
                          if o["incasso_tipo"] and o["incasso_tipo"] != "via_euro" else None),
         # «NON HAI SATS?» ON-CHAIN (27 nov 2026): l'ordine del mercatino che
         # questo scambio paga, e il SUO indirizzo come lo vede chi compra
@@ -173727,13 +173851,17 @@ def _raccolta_deposito_vista(con, dep, tg_id: int) -> dict:
         "ricevuti_sats": int(dep["ricevuti_sats"] or 0),
         "utxo": json.loads(dep["utxo"] or "[]"),
         "incasso": dep["incasso"] or "", "rimborso": dep["rimborso"] or "",
-        "destinazione": ({"tipo": dep["incasso_tipo"], "valore": dep["incasso_valore"],
-                          "firma": dep["incasso_firma"], "indice": dep["incasso_indice"]}
+        # (19 dic 2026, audit 12, punto 10) intere solo al loro padrone,
+        # alla controparte solo il tipo (`onchain_destinazione_per`)
+        "destinazione": (onchain_destinazione_per(
+                             dep["incasso_tipo"], dep["incasso_valore"],
+                             dep["incasso_firma"], dep["incasso_indice"],
+                             ruolo == "venditore")
                          if dep["incasso_tipo"] else None),
-        "destinazione_rimborso": ({"tipo": dep["rimborso_tipo"],
-                                   "valore": dep["rimborso_valore"],
-                                   "firma": dep["rimborso_firma"],
-                                   "indice": dep["rimborso_indice"]}
+        "destinazione_rimborso": (onchain_destinazione_per(
+                                      dep["rimborso_tipo"], dep["rimborso_valore"],
+                                      dep["rimborso_firma"], dep["rimborso_indice"],
+                                      ruolo == "compratore")
                                   if dep["rimborso_tipo"] else None),
         "quota_sats": 0, "quota_indirizzo": "", "quota_ricevente_sats": 0,
         "indirizzo": indirizzo, "proposta": proposta,
@@ -176411,6 +176539,20 @@ def _wallet_cassetta_verso(d) -> str:
     return v
 
 
+def _wallet_mini_app_di(user, x_tg_init_data) -> bool:
+    """È LA MINI APP DI QUESTO CONTO (19 dic 2026, audit 12, H12-1): la
+    porta «solo Mini App» guardava solo che l'initData ci fosse, ma con
+    più account il conto lo sceglie anche il cookie, e un initData valido
+    di un ALTRO conto apriva la cassetta di quello scelto. Vale solo se
+    l'initData giudicato è proprio dell'utente che la richiesta serve."""
+    if not x_tg_init_data:
+        return False
+    try:
+        return int(user["id"]) == int(_utente_da_initdata(x_tg_init_data)["id"])
+    except Exception:
+        return False
+
+
 @app.get("/api/wallet/cassetta")
 async def wallet_cassetta_leggi(x_tg_init_data: str = Header(""),
                                 barattolo_sessione: str = Cookie(""), sito: str = ""):
@@ -176419,7 +176561,7 @@ async def wallet_cassetta_leggi(x_tg_init_data: str = Header(""),
     con = _wallet_cassetta_db()
     try:
         return _wallet_cassetta_vista(_wallet_cassetta_stato(con, user["id"]),
-                                      bool(x_tg_init_data), sito)
+                                      _wallet_mini_app_di(user, x_tg_init_data), sito)
     finally:
         con.close()
 
@@ -176447,6 +176589,8 @@ async def wallet_cassetta_chiave(req: Request, x_tg_init_data: str = Header(""),
     if not x_tg_init_data:
         raise HTTPException(403, "La cassetta si prepara solo dalla Mini App di Telegram")
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not _wallet_mini_app_di(user, x_tg_init_data):
+        raise HTTPException(403, "La cassetta si prepara solo dalla Mini App di Telegram")
     _frena("wallet_cassetta", user["id"])
     d = await leggi_json(req)
     async with _lucchetto_wallet:
@@ -176486,7 +176630,7 @@ async def wallet_cassetta_consegna(req: Request, x_tg_init_data: str = Header(""
     verso = _wallet_cassetta_verso(d)
     # verso un browser (18 dic 2026) consegna solo la Mini App, col si'
     # di chi ha il telefono in mano: mai una sessione del sito
-    if verso == "sito" and not x_tg_init_data:
+    if verso == "sito" and not _wallet_mini_app_di(user, x_tg_init_data):
         raise HTTPException(403, "Il browser si collega solo dalla Mini App di Telegram")
     async with _lucchetto_wallet:
         return _wallet_cassetta_consegna(int(user["id"]), d.get("da"), d.get("busta"),
@@ -176546,7 +176690,7 @@ async def wallet_cassetta_ritirata(req: Request, x_tg_init_data: str = Header(""
         # Col solo cookie la ritira SOLO chi la conosce (la sua pubblica):
         # una sessione rubata non sgombra il posto a una richiesta sua
         # (revisione della promozione, 18 dic 2026)
-        if verso == "sito" and not x_tg_init_data:
+        if verso == "sito" and not _wallet_mini_app_di(user, x_tg_init_data):
             pub = d.get("pub") if isinstance(d, dict) else None
             pub = pub.strip().lower() if isinstance(pub, str) else ""
             riga = con.execute("SELECT pub FROM wallet_cassetta WHERE tg_id=? AND verso='sito'",
@@ -177300,6 +177444,14 @@ def _salvadanaio_oc_registra(con, riga, utxo, adesso: int) -> list:
         conf = bool((u.get("status") or {}).get("confirmed"))
         m = con.execute("SELECT * FROM salvadanaio_oc_monete WHERE txid=? AND vout=?",
                         (txid, vout)).fetchone()
+        if not m and not versamento and not conf:
+            # LA MONETA FANTASMA (19 dic 2026, audit 12, punto 4): il resto
+            # vero nasce gia' scritto quando si prepara l'uscita
+            # (`_salvadanaio_oc_prepara_uscita`). Una moneta sconosciuta e non
+            # confermata su un indirizzo di resto e' di qualcun altro, che puo'
+            # sostituirla (RBF): scritta «nostra» non spariva piu', restava
+            # spendibile e contata in cassa. Si scrive solo da confermata.
+            continue
         if not m:
             con.execute("INSERT INTO salvadanaio_oc_monete(txid, vout, sats, indirizzo, "
                         "tg_id, stato, nostra, creato) VALUES(?,?,?,?,?,?,?,?)",
@@ -178147,13 +178299,18 @@ async def _salvadanaio_oc_disputa(imp_id: int, perche: str,
     return bool(cur.rowcount)
 
 
-async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True) -> bool:
+async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True,
+                                 solo_attesa: bool = False) -> bool:
     """L'acquisto cade: i sats tornano liberi e l'ordine on-chain che
-    aspettava (e su cui non e' arrivato niente) si chiude."""
+    aspettava (e su cui non e' arrivato niente) si chiude.
+    `solo_attesa` (19 dic 2026, audit 12, punto 3): per il giro a tempo."""
     con = db()
     try:
         imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
                           (imp_id,)).fetchone()
+        if solo_attesa and (not imp or imp["stato"] != "attesa"):
+            # il giro arriva tardi: nemmeno il pagamento preparato si scioglie
+            return False
         # (10 dic 2026, 2 di 3) un pagamento PREPARATO e mai firmato si
         # scioglie prima: nessuno l'ha firmato, i sats non sono partiti
         if imp and int(imp["uscita_id"] or 0) and imp["stato"] in SALVADANAIO_VIVI:
@@ -178167,7 +178324,7 @@ async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True) -
                             (imp_id,))
                 imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
                                   (imp_id,)).fetchone()
-        if not imp or not _salvadanaio_oc_libera(con, imp):
+        if not imp or not _salvadanaio_oc_libera(con, imp, solo_attesa=solo_attesa):
             con.commit()
             return False
         adesso = int(time.time())
@@ -178254,6 +178411,18 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
                     if not cur.rowcount:
                         con.rollback()
                         return False
+                    # IL RESTO-POLVERE DEL PAGAMENTO (19 dic 2026, audit 12,
+                    # punto 1): quando l'uscita spende tutte le monete di chi
+                    # vende e il resto e' sotto la polvere, va alla rete e
+                    # l'uscita costa piu' di quel che era bloccato. Come nel
+                    # ritiro, la differenza si scrive in `perso`: senza, la
+                    # quadratura trovava il buco (anche di 1 sat) e fermava i
+                    # ritiri on-chain di tutti. Lo scioglimento la rimette a 0.
+                    eccesso = (int(u["sats"]) + int(u["quota_sats"] or 0) + int(u["rete"])
+                               - int(imp["sats"]) - int(imp["commissione"]) - int(imp["rete"]))
+                    if eccesso > 0:
+                        con.execute("UPDATE salvadanaio_oc_uscite SET perso=? WHERE id=?",
+                                    (eccesso, int(u["id"])))
                     con.commit()
                     uscita = int(u["id"])
                 except ValueError as e:
@@ -178282,6 +178451,16 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
             if cur.rowcount and avanzo > 0:
                 _salvadanaio_oc_movimento(con, imp["venditore_tg"], avanzo,
                                           "rete_avanzo", f"ra:{imp_id}")
+            # (19 dic 2026, audit 12, punto 1) la polvere andata alla rete
+            # esce dal saldo libero di chi vende, fino a quel saldo, come nel
+            # ritiro («la rete che costa davvero»): niente saldo senza monete
+            # dietro. Quel che il saldo non copre resta in `perso`.
+            if cur.rowcount and avanzo < 0:
+                preso = min(-avanzo, max(0, salvadanaio_oc_saldo(con, imp["venditore_tg"])))
+                if preso > 0 and _salvadanaio_oc_movimento(
+                        con, imp["venditore_tg"], -preso, "rete_polvere", f"rp:{imp_id}"):
+                    con.execute("UPDATE salvadanaio_oc_uscite SET perso=MAX(0, perso-?) "
+                                "WHERE id=?", (preso, uscita))
             # (12 dic 2026) di un acquisto diviso: le altre parti, e
             # l'avviso a chi compra solo quando sono pagate tutte
             altre = ([int(p["id"]) for p in salvadanaio_oc_parti_ordine(con, imp["oc_ordine"])
@@ -178982,7 +179161,7 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
                 # «Ho inviato» i sats tornano; dopo decidono i moderatori
                 if i["stato"] == "attesa":
                     con = db()
-                    _salvadanaio_oc_libera(con, i, adesso)
+                    _salvadanaio_oc_libera(con, i, adesso, solo_attesa=True)
                     con.commit()
                     con.close()
                 else:
@@ -179003,7 +179182,9 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
             if await _salvadanaio_chiedi_se_serve(i, adesso, oc=True):
                 continue
             if salvadanaio_da_annullare(i, adesso):
-                await _salvadanaio_oc_annulla(i["id"])
+                # (19 dic 2026, audit 12, punto 3) come nel Lightning: solo
+                # se e' ancora in attesa (la fotografia e' di prima di mempool)
+                await _salvadanaio_oc_annulla(i["id"], solo_attesa=True)
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
@@ -192569,6 +192750,11 @@ WOO_CASSA_PER_VENDITORE = 2    # pagamenti aperti per chi vende i sats: oltre,
                                # la cassa passa al conto dopo
 WOO_CASSA_SCADUTI_ORA = 3      # pagamenti scaduti in un'ora per negozio: al
                                # terzo la cassa di quel sito si ferma un'ora
+WOO_CASSA_SCADUTI_GIORNO = 6   # (19 dic 2026, audit 12, punto 8) e in un
+                               # giorno: al sesto si ferma fino al giorno dopo.
+                               # Sorella del «3 in 24 ore» della app: senza,
+                               # un visitatore anonimo pescava ~60 recapiti al
+                               # giorno (5 aperti, un'ora, pausa, di nuovo)
 WOO_CASSA_EURO_MIN_CENT = 100
 WOO_CASSA_CAUSALE = "Pagamento"   # la stessa di $₿aratto (12 dic 2026)
 WOO_CASSA_FINESTRA_S = 300
@@ -192671,14 +192857,15 @@ def woo_cassa_per(con, c) -> bool:
     return (not WOO_CASSA_SOLO_ADMIN) or e_admin(int(c["tg_id"]))
 
 
-def woo_cassa_scaduti_ora(con, connettore_id, adesso: int) -> int:
+def woo_cassa_scaduti_ora(con, connettore_id, adesso: int, finestra: int = 3600) -> int:
     """I pagamenti del negozio scaduti da soli nell'ultima ora (il giro li
-    chiude con `deciso_da` 0): tanti di fila sono ordini finti."""
+    chiude con `deciso_da` 0): tanti di fila sono ordini finti. `finestra`
+    (19 dic 2026): 86400 per il freno del giorno."""
     try:
         return int(con.execute(
             "SELECT COUNT(*) FROM woo_pagamenti WHERE connettore_id=? AND "
             "stato='annullato' AND deciso_da=0 AND chiuso_il>?",
-            (int(connettore_id), int(adesso) - 3600)).fetchone()[0])
+            (int(connettore_id), int(adesso) - int(finestra))).fetchone()[0])
     except sqlite3.OperationalError:
         return 0
 
@@ -192918,7 +193105,10 @@ def woo_cassa_crea(con, c, woo_ordine: str, cent: int, fee: float,
         raise HTTPException(409, "Importo non valido per $₿aratto")
     if cent > int(WOO_CASSA_MAX_EURO) * 100:
         raise HTTPException(409, f"il massimo è {int(WOO_CASSA_MAX_EURO)} € per ordine")
-    if woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA:
+    # (19 dic 2026, audit 12) il tetto del giorno dice la frase di sempre:
+    # niente testo nuovo
+    if (woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA
+            or woo_cassa_scaduti_ora(con, c["id"], adesso, 86400) >= WOO_CASSA_SCADUTI_GIORNO):
         raise HTTPException(429, "troppi pagamenti scaduti nell'ultima ora")
     scelta = woo_cassa_migliore(woo_cassa_proposte(con, sats, fee, cambio,
                                                    int(c["tg_id"])))
@@ -193026,7 +193216,8 @@ async def woo_cassa(req: Request):
             sats = salvadanaio_euro_in_sats(cent / 100, cambio) if cent else 0
             if fee <= 0 or cambio <= 0 or sats <= 0 or cent < WOO_CASSA_EURO_MIN_CENT \
                     or cent > int(WOO_CASSA_MAX_EURO) * 100 \
-                    or woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA:
+                    or woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA \
+                    or woo_cassa_scaduti_ora(con, c["id"], adesso, 86400) >= WOO_CASSA_SCADUTI_GIORNO:
                 return {"ok": True, "attiva": True, "disponibile": False}
             m = woo_cassa_migliore(woo_cassa_proposte(con, sats, fee, cambio, int(c["tg_id"])))
             return {"ok": True, "attiva": True, "disponibile": bool(m),
