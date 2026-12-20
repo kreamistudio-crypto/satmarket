@@ -158,6 +158,10 @@ LNBITS_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY"       # per pagare (SEGRETA!)
 # nasce il denaro NUOVO: ogni riga ricorda la sua cassaforte in colonna.
 # Con la leva False (o le tre righe assenti) tutto nasce sul SaaS come
 # sempre. Vedi docs/CANTIERI.md, «Il doppio wallet».
+# DAL 20 DIC 2026 le tre righe del SaaS qui sopra sono FACOLTATIVE (il
+# SaaS e' eliminato dal 29 ott): assenti, o col segnaposto, il denaro
+# nuovo nasce sul nodo anche a leva False. Cantieri, «Il SaaS esce dal
+# config».
 LNBITS_NODO_URL = "http://127.0.0.1:5001"
 LNBITS_NODO_INVOICE_KEY = "INCOLLA_QUI_LA_INVOICE_KEY_DEL_NODO"
 LNBITS_NODO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_NODO"  # SEGRETA!

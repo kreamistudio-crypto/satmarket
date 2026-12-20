@@ -4896,7 +4896,7 @@ def prove_doppio_wallet():
           re.findall(r"await _stato_pagamento\([^,()]*\)", cod))
 
     # 4) il risolutore: due nomi, la leva letta viva, il terzo alza
-    amb = {"LNBITS_URL": "u1", "LNBITS_INVOICE_KEY": "i1",
+    amb = {"LNBITS_URL": "http://u1", "LNBITS_INVOICE_KEY": "i1",
            "LNBITS_ADMIN_KEY": "a1", "LNBITS_NODO_URL": "http://n",
            "LNBITS_NODO_INVOICE_KEY": "i2", "LNBITS_NODO_ADMIN_KEY": "a2",
            "CASSAFORTE_NUOVA": False, "CASSAFORTE_SAAS": "saas",
@@ -4904,11 +4904,12 @@ def prove_doppio_wallet():
            "NamedTuple": __import__("typing").NamedTuple}
     i = src.index("class _Cassaforte(")
     exec(src[i:src.index("\n\n\n", i)], amb)
-    for f in ("_nodo_configurato", "cassaforte_nuova", "_chiavi_cassaforte"):
+    for f in ("_nodo_configurato", "_saas_configurato", "cassaforte_nuova",
+              "_chiavi_cassaforte"):
         exec(pezzo(f), amb)
     prova("leva spenta: il nuovo nasce sul SaaS", "saas",
           amb["cassaforte_nuova"]())
-    prova("'saas' -> le tre chiavi di ieri", ("u1", "i1", "a1"),
+    prova("'saas' -> le tre chiavi di ieri", ("http://u1", "i1", "a1"),
           tuple(amb["_chiavi_cassaforte"]("saas"))[1:])
     prova("'nodo' -> le tre chiavi del nodo", ("http://n", "i2", "a2"),
           tuple(amb["_chiavi_cassaforte"]("nodo"))[1:])
@@ -4918,8 +4919,29 @@ def prove_doppio_wallet():
     prova("leva accesa e nodo configurato: nodo", "nodo",
           amb["cassaforte_nuova"]())
     prova("...e il vuoto la segue", "nodo", amb["_chiavi_cassaforte"]("").nome)
-    prova("...mentre 'saas' resta il SaaS anche a leva accesa", "u1",
+    prova("...mentre 'saas' resta il SaaS anche a leva accesa", "http://u1",
           amb["_chiavi_cassaforte"]("saas").LNBITS_URL)
+    # IL SAAS FUORI DAL CONFIG (20 dic 2026, cantiere saas-facoltativo):
+    # l'istanza e' eliminata, e senza le sue tre righe il nodo e' l'unica
+    # cassaforte — ci nasce il denaro nuovo anche a leva spenta, invece
+    # di ripiegare su un URL vuoto.
+    amb["CASSAFORTE_NUOVA"] = False
+    for url, inv, adm, dice in (
+            ("", "", "", "righe assenti"),
+            ("https://TUA-ISTANZA-LNBITS.com", "INCOLLA_QUI_LA_INVOICE_KEY",
+             "INCOLLA_QUI_LA_ADMIN_KEY", "segnaposto di config_esempio")):
+        amb.update(LNBITS_URL=url, LNBITS_INVOICE_KEY=inv,
+                   LNBITS_ADMIN_KEY=adm)
+        prova(f"SaaS {dice}: non configurato", False,
+              amb["_saas_configurato"]())
+        prova(f"SaaS {dice}, leva spenta, nodo pronto: nodo", "nodo",
+              amb["cassaforte_nuova"]())
+    amb["LNBITS_NODO_ADMIN_KEY"] = ""
+    prova("...ma senza nodo ne' SaaS resta il nome di ieri (nessun terzo)",
+          "saas", amb["cassaforte_nuova"]())
+    amb.update(LNBITS_URL="http://u1", LNBITS_INVOICE_KEY="i1",
+               LNBITS_ADMIN_KEY="a1", LNBITS_NODO_ADMIN_KEY="a2",
+               CASSAFORTE_NUOVA=True)
     amb["LNBITS_NODO_ADMIN_KEY"] = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_NODO"
     prova("leva accesa col segnaposto: vale SPENTA", "saas",
           amb["cassaforte_nuova"]())
@@ -4932,6 +4954,16 @@ def prove_doppio_wallet():
     except ValueError:
         esito = "alza"
     prova("un terzo nome ALZA, non ripiega", "alza", esito)
+    # ...e le tre righe del SaaS non sono piu' nell'import obbligatorio:
+    # cancellarle dal config del VPS non deve fermare il server all'avvio
+    obblig = src[src.index("from config import (BOT_TOKEN"):]
+    obblig = obblig[:obblig.index("except ImportError")]
+    prova("le righe del SaaS fuori dall'import obbligatorio", [],
+          [n for n in ("LNBITS_URL", "LNBITS_INVOICE_KEY", "LNBITS_ADMIN_KEY")
+           if n in obblig])
+    prova("...e assenti valgono vuote", True,
+          'except ImportError:\n    LNBITS_URL = LNBITS_INVOICE_KEY = '
+          'LNBITS_ADMIN_KEY = ""' in src)
 
     # 5) la cassaforte della riga, su un database usa-e-getta
     import sqlite3
@@ -40347,7 +40379,7 @@ def _censimento(acceso, dopo=None):
               # il suo giudice, la trappola del 7 ancora una volta
               "finestra_p2p_attiva",
               "_prezzo_banner", "_p2p_leve", "_segreto_p2p_vivo",
-              "_nodo_configurato", "cassaforte_nuova",
+              "_nodo_configurato", "_saas_configurato", "cassaforte_nuova",
               # il guardiano del ponte (set 2026): la sua riga CHIAMA
               # questi tre, la stessa trappola di `cassaforte_nuova`
               "_guardiano_ponte_attivo", "_destinatari_ponte",

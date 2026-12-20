@@ -1982,6 +1982,13 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   discesa a zero (timbro `saas_senza_doveri` in `timbri`: si riarma da
   solo se un dovere ricompare, e nel dubbio — un conteggio che esplode
   — non dichiara zero). Parla solo col denaro nuovo sul nodo.
+  IL 🏁 E' SUONATO IL 20 DIC 2026 (il #131, l'ultimo) e l'istanza SaaS
+  e' eliminata dal 29 ott: le tre righe `LNBITS_URL`,
+  `LNBITS_INVOICE_KEY`, `LNBITS_ADMIN_KEY` del SaaS sono FACOLTATIVE dal
+  cantiere saas-facoltativo (Cantieri, «Il SaaS esce dal config»).
+  Toglierle e' pulizia, non un dovere: copia del config, poi le tre righe
+  via, riavvio, e nel journal «🔒 Cassaforte del denaro nuovo: nodo».
+  Senza di loro il nodo riceve il denaro nuovo anche a leva spenta.
   I PAGAMENTI DA VERIFICARE, il 🧊 (19 set 2026, dopo l'audit): un
   pagamento in USCITA di cui non si sa com'e' finito non lo decide
   piu' la parola di una persona. Prima di ogni decisione e di ogni
