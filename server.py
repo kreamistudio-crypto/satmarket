@@ -468,8 +468,7 @@ def _leve_pannello_sopra_il_config():
 _leve_pannello_sopra_il_config()
 
 try:
-    from config import (BOT_TOKEN, ANTHROPIC_API_KEY, LNBITS_URL,
-                        LNBITS_INVOICE_KEY, LNBITS_ADMIN_KEY,
+    from config import (BOT_TOKEN, ANTHROPIC_API_KEY,
                         ADMIN_IDS, MODALITA_COLLAUDO,
                         COMMISSIONE_PERCENTO, ORE_CONFERMA,
                         GIORNI_AUTO_SBLOCCO, MODELLO_RICERCA, DB)
@@ -478,6 +477,18 @@ except ImportError:
         "\n⚠️  Manca il file config.py!\n"
         "   Copia 'config_esempio.py', rinominalo in 'config.py' e\n"
         "   compila le chiavi al suo interno. Poi riavvia il server.\n")
+# LE TRE RIGHE DEL SAAS SONO FACOLTATIVE (20 dic 2026, cantiere
+# saas-facoltativo, Andrea: «Si ok fallo»): l'istanza LNbits ospitata e'
+# eliminata dal 29 ott e il 🏁 del 20 dic ha chiuso l'ultimo ordine nato
+# la'. Erano nell'import obbligatorio qui sopra, e cancellarle dal config
+# del VPS avrebbe fermato il server all'avvio. Assenti = cassaforte SaaS
+# non configurata: `cassaforte_nuova` non ci ripiega piu' e chi chiedesse
+# le sue chiavi trova stringhe vuote, che i controlli gia' leggono come
+# «non configurata». Vedi Cantieri, «Il SaaS esce dal config».
+try:
+    from config import LNBITS_URL, LNBITS_INVOICE_KEY, LNBITS_ADMIN_KEY
+except ImportError:
+    LNBITS_URL = LNBITS_INVOICE_KEY = LNBITS_ADMIN_KEY = ""
 
 # La chiave Nostr della piattaforma e' nata dopo: i config.py gia'
 # compilati possono non averla. Se manca (o resta il segnaposto) la
@@ -18936,13 +18947,26 @@ def _nodo_configurato() -> bool:
                 and "INCOLLA_QUI" not in LNBITS_NODO_ADMIN_KEY)
 
 
+def _saas_configurato() -> bool:
+    """Le tre righe del SaaS ci sono davvero (il calco di
+    `_nodo_configurato`). Dal 20 dic 2026 sono facoltative: l'istanza e'
+    eliminata, e chi le cancella dal config la dichiara sparita."""
+    return bool(LNBITS_URL and str(LNBITS_URL).startswith("http")
+                and LNBITS_INVOICE_KEY and LNBITS_ADMIN_KEY
+                and "INCOLLA_QUI" not in str(LNBITS_INVOICE_KEY)
+                and "INCOLLA_QUI" not in str(LNBITS_ADMIN_KEY))
+
+
 def cassaforte_nuova() -> str:
     """Dove nasce il denaro NUOVO, adesso. E' la leva letta VIVA —
     il pannello «Stato delle leve» chiede a questa funzione e non alla
     costante — e la leva accesa senza le tre chiavi del nodo vale
     SPENTA: meglio coniare sul SaaS di ieri che su un URL vuoto, e la
-    riga all'avvio lo dice (vedi `avvio`)."""
-    if CASSAFORTE_NUOVA and _nodo_configurato():
+    riga all'avvio lo dice (vedi `avvio`).
+    SENZA IL SAAS NEL CONFIG (20 dic 2026) il nodo e' l'unica cassaforte
+    che c'e', e ci nasce il denaro nuovo anche a leva spenta: il ripiego
+    su un SaaS che non esiste piu' avrebbe coniato su un URL vuoto."""
+    if _nodo_configurato() and (CASSAFORTE_NUOVA or not _saas_configurato()):
         return CASSAFORTE_NODO
     return CASSAFORTE_SAAS
 
