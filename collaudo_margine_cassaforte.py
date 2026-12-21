@@ -247,6 +247,11 @@ def main():
     # nodo, e il #4 nato sul saas spostato sul nodo col gesto vero
     # della riga (`cassaforte_payout`): il saas resta senza doveri.
     SRV.LIQUIDITA_MARGINE_PERCENTO, SRV.LIQUIDITA_MARGINE_MIN_SATS = 1, 10_000
+    # (21 dic 2026, «Il SaaS esce dal config») il saas e' configurato
+    # solo con TUTTE e tre le righe: senza la chiave per pagare (qui era
+    # il segnaposto del banco) il denaro nuovo nasce sul nodo anche a
+    # leva spenta, e l'ultima scena non si potrebbe piu' girare
+    SRV.LNBITS_ADMIN_KEY = "collaudo-usa-e-getta-saas-paga"
     SRV.LNBITS_NODO_URL = SRV.LNBITS_URL
     # le chiavi di cartone nella forma che il controllo dei segreti
     # riconosce («collaudo-usa-e-getta»): scritte «collaudo-nodo-…» la
