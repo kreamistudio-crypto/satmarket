@@ -50940,8 +50940,10 @@ def prove_ai_segnala():
     # resta i sei secondi di sempre, quindi gli errori corti non
     # si allungano di un millisecondo.
     _mini2 = open("miniapp.html", encoding="utf-8").read()
-    # il quarto (25 nov 2026) e' la richiesta di «Cerco» rifiutata
-    prova("i quattro rifiuti del client passano da tempoLettura", 4,
+    # il quarto (25 nov 2026) e' la richiesta di «Cerco» rifiutata;
+    # (21 dic 2026, magazzino) +4: i rifiuti del magazzino (Ricevuta,
+    # Restituiti, Riprendi la merce, abilita/togli)
+    prova("gli otto rifiuti del client passano da tempoLettura", 8,
           _mini2.count("toast(e, tempoLettura(e))"))
     prova("...e nessuno tiene piu' il tempo fisso", 0,
           _mini2.count("Errore nella pubblicazione', 6000)")
@@ -52909,8 +52911,10 @@ def prove_fogli_di_casa():
           "«Cancellare per sempre questo ordine?» in fondo all'ordine concluso; "
           "dal 21 dic «🔙 Riprendi la merce» di chi vende e l'avviso «🏬 …» "
           "di dove portare la merce al magazzino; e «Hai ritirato il pacco?» "
-          "della doppia conferma al punto Barattolo)",
-          189, solo_codice(mini).count("chiediConferma({"))
+          "della doppia conferma al punto Barattolo; e «🔒 Hai … per bloccare i "
+          "sats» di chi prende un ordine «Compra BTC»; e del prestito «Chiedi "
+          "di tenerlo?» di chi ha il libro e «Glielo vendi?» di chi presta)",
+          192, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -115824,7 +115828,8 @@ def prove_introduzioni_leggibili():
         "Nessun negozio collegato, per ora.",
         "Nessuna riga valida",
         "Non riesco a leggere i tuoi avvisi",   # uno stato d'errore
-        "Categorie (nessuna = tutte)")          # un'etichetta
+        "Categorie (nessuna = tutte)",          # un'etichetta
+        "${esc(x.venditore)}</span>")  # (21 dic 2026) chi manda la merce al magazzino: un dato
     prova("...e in linea: stati, righe vuote, etichette e dati", [],
           [x[:50] for x in linea
            if not any(x.startswith(r) for r in RESTANO_LINEA)])
@@ -127613,7 +127618,8 @@ def prove_piu_account_ovunque():
     # (20 nov 2026) +3: le gift card di Bitpost (chiedi, prendi, firma l'incasso)
     # (21 nov 2026) +2: l'annuncio «Vendi gift card» e il comprare da un annuncio
     # (23 nov 2026) +2: le promozioni a pagamento («🚀 Promuovi» e il negozio)
-    prova("i gesti coi soldi chiedono il volto (soldi: true)", 13,
+    # (21 dic 2026, Lo tengo) +1: «Glielo vendi?» di chi presta il libro
+    prova("i gesti coi soldi chiedono il volto (soldi: true)", 14,
           mini.count("soldi: true,"))
     prova("...e i due fogli di pagamento hanno il loro posto", 2,
           mini.count('<div class="conto-in-vista" data-conto-in-vista'))
@@ -136256,7 +136262,10 @@ def prove_profilo_elegante():
                        "accSlugNegozio", "accFerie", "vocCassa",
                        # (17 nov 2026) le raccolte fondi, subito dopo la cassa
                        "vocRaccolte", "vocWidgetNegozio",
-                       "accPunto"],
+                       "accPunto",
+                       # (21 dic 2026) «🏬 Il mio magazzino» di chi tiene
+                       # la merce degli altri
+                       "accMagazzino"],
         "grpCompri": ["accPreferiti", "accRicerche", "accPuntiRitiro"],
         # (26 nov 2026) la valuta di «Non hai sats?», sotto la Lightning address
         # (4 dic 2026) ...e il salvadanaio di vendita, subito dopo
