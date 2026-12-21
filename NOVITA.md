@@ -2200,3 +2200,9 @@ frase: I punti di ritiro di Barattolo sono più sicuri: il punto fotografa il pa
 dove: Ordini → l'ordine con un punto Barattolo; chi tiene un punto: Profilo → i pacchi in arrivo.
 leva: PUNTI_GIACENZA_ATTIVA
 pubblico: no
+
+## 2026-12-21 · garanzia-prima-di-prendere
+frase: Vuoi vendere i tuoi sats prendendo un ordine «Compra BTC» nel P2P? Prima di prenderlo ora Barattolo ti dice quanto tempo hai per bloccare i sats in garanzia (30 minuti) e cosa succede se non lo fai. Prendilo solo se hai già i sats nel wallet.
+dove: Scambi P2P → un ordine «Compra BTC» → «Vendi» → riquadro «🔒 Hai 30 minuti per bloccare i sats».
+leva: nessuna
+pubblico: sì

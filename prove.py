@@ -260563,6 +260563,109 @@ def prove_recapito_nel_tempo():
            "o.chiuso_perche !== 'tempo-scaduto' && o.chiuso_perche !== 'recapito-scaduto'" in mini])
 
 
+def prove_garanzia_prima_di_prendere():
+    """LA GARANZIA PRIMA DI PRENDERE (21 dic 2026, cantiere garanzia-prima-
+    di-prendere; Andrea: «fai pure tutto tu»). Il 21 dic sera lo stesso
+    ordine d'acquisto e' stato preso cinque volte e lasciato: chi prendeva
+    VENDENDO scopriva solo dopo la presa di dover pagare la garanzia entro
+    mezz'ora. Adesso, come il banner del tempo per pagare fa con chi
+    compra, `confermaDettaglioP2P` lo dice PRIMA, una volta per ordine:
+    1. IL TESTO (node, pezzo vero): solo su un ordine `buy`, coi minuti del
+       38385 (senza, niente banner), la cifra solo se il libro la sa, la
+       valuta passata dal traduttore delle parole;
+    2. IL GIRO: il banner sta in `confermaDettaglioP2P` PRIMA della presa,
+       con la sua chiave `g:` e il «Ho capito, prendo» che rifa' il giro;
+    3. LE LINGUE: il corpo vero passato al traduttore vero col dizionario
+       vero esce inglese, frase per frase."""
+    print("\n[la garanzia prima di prendere]")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    fmt_riga = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
+    fn = (_fn_js(mini, "function tempoParoleP2P(sec){")
+          + _fn_js(mini, "function bannerGaranziaPresaP2P(o, sec){"))
+    banco = fmt_riga + "\n" + r"""
+const paroleUsdtP2P = (o, t) => o && o.usdt ? t.split('gli euro').join('gli USDT') : t;
+""" + fn + r"""
+const b = bannerGaranziaPresaP2P({lato: 'buy', sats: 118142}, 1800);
+const out = {
+  titolo: b.titolo, corpo: b.corpo,
+  mercato: bannerGaranziaPresaP2P({lato: 'buy', sats: 0}, 1800).corpo,
+  vendita: bannerGaranziaPresaP2P({lato: 'sell', sats: 118142}, 1800),
+  senzaInfo: bannerGaranziaPresaP2P({lato: 'buy', sats: 118142}, 0),
+  usdt: bannerGaranziaPresaP2P({lato: 'buy', sats: 5000, usdt: true}, 1800).corpo,
+  nulla: bannerGaranziaPresaP2P(null, 1800)};
+console.log(JSON.stringify(out));
+"""
+    o = _node_banco(banco)
+    if o is None:
+        salta("il banner della garanzia in node", "node non c'e'")
+        o = {}
+    else:
+        prova("IL TESTO: su un ordine d'acquisto il titolo dice i minuti del 38385, il corpo "
+              "la cifra, il tempo, che la garanzia torna indietro e cosa succede a non pagarla",
+              ["🔒 Hai 30 minuti per bloccare i sats", True, True, True, True, True],
+              [o.get("titolo"), "118\u202f142 sats più la commissione." in (o.get("corpo") or ""),
+               "1) Pagala dal tuo wallet Lightning entro 30 minuti." in (o.get("corpo") or ""),
+               "Se lo scambio si annulla, tornano a te." in (o.get("corpo") or ""),
+               "l'ordine torna nel libro e può contarti come scambio non completato" in (o.get("corpo") or ""),
+               "Prendilo solo se hai già i sats nel wallet." in (o.get("corpo") or "")])
+        prova("...a prezzo di mercato niente cifra; su un ordine di vendita, senza 38385 o "
+              "senza ordine niente banner; in USDT la valuta giusta",
+              [True, False, None, None, None, True],
+              ["con dentro i sats che vendi più la commissione." in (o.get("mercato") or ""),
+               "0 sats" in (o.get("mercato") or ""),
+               o.get("vendita"), o.get("senzaInfo"), o.get("nulla"),
+               "ti manda gli USDT" in (o.get("usdt") or "")])
+
+    # --- 2. il giro ---
+    conf = _fn_js(mini, "function confermaDettaglioP2P(){")
+    i_g = conf.find("bannerGaranziaPresaP2P(o, typeof p2pInfo !== 'undefined' && p2pInfo ? p2pInfo.scadenzaSec : 0)")
+    i_presa = conf.find("eseguiPresaP2P(id,")
+    i_reset = conf.find("p2pBannerTempoVisto = '';")
+    prova("IL GIRO: il banner sta in confermaDettaglioP2P prima del reset e della presa, "
+          "con la sua chiave, e «Ho capito, prendo» rifa' il giro",
+          [True, True, True],
+          [0 < i_g < i_reset < i_presa,
+           "p2pBannerTempoVisto !== 'g:' + id" in conf,
+           "poi: () => { p2pBannerTempoVisto = 'g:' + id; confermaDettaglioP2P(); }" in conf])
+
+    # --- 3. le lingue ---
+    trad = pezzo_js(mini, "let LINGUA = (typeof linguaApp === 'function')",
+                    "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
+    lingua = pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
+    risultati = {}
+    for cod, attese in (("en", ("By taking this order", "within 30 minuti", "Only take it")),
+                        ("es", ("Al tomar esta orden", "en un plazo de 30 minuti", "Tómala solo"))):
+        diz = open(os.path.join("lingua", cod + ".js"), encoding="utf-8").read()
+        banco2 = r"""
+globalThis.self = globalThis;
+globalThis.location = {search: ''};
+globalThis.localStorage = {getItem: () => null, setItem: () => {}};
+globalThis.window = {};
+Object.defineProperty(globalThis, 'navigator', {value: {language: ''}, configurable: true, writable: true});
+""" + lingua + trad + "\n" + diz + "\n" + fmt_riga + "\n" + r"""
+const paroleUsdtP2P = (o, t) => t;
+""" + fn + r"""
+caricaDizionario(globalThis.BARATTOLO_LINGUE['__COD__']);
+traduttoreArmato = true;
+const b = bannerGaranziaPresaP2P({lato: 'buy', sats: 118142}, 1800);
+const m = bannerGaranziaPresaP2P({lato: 'buy', sats: 0}, 1800);
+console.log(JSON.stringify({t: traduci(b.titolo), c: traduci(b.corpo), m: traduci(m.corpo)}));
+""".replace("__COD__", cod)
+        risultati[cod] = (_node_banco(banco2), attese)
+    for cod, (r, attese) in risultati.items():
+        if r is None:
+            salta(f"il banner della garanzia in {cod}", "node non c'e'")
+            continue
+        italiane = [w for w in ("Prendendo", "Appena", "Pagala", "restano", "annulla", "paghi", "Prendilo")
+                    if w in (r.get("c") or "") + (r.get("m") or "")]
+        prova(f"LE LINGUE ({cod}): titolo e corpi tradotti frase per frase, nessuna "
+              "frase rimasta italiana (i minuti li traduce la pagina a parte)",
+              [True, True, True, True, []],
+              [bool(r.get("t")) and "bloccare" not in r.get("t"),
+               attese[0] in (r.get("c") or ""), attese[1] in (r.get("c") or ""),
+               attese[2] in (r.get("m") or ""), italiane])
+
+
 def prove_ritorno_da_solo_onchain():
     """I SATS ON-CHAIN TORNANO DA SOLI A TEMPO FINITO (20 nov 2026, cantiere
     ritorno-da-solo-oc; Andrea: «nell'on-chain deve succedere uguale al
@@ -268184,7 +268287,7 @@ CATEGORIE = {
     onchain_tempo_deposito
     recapito_nel_tempo
     riprendi_scaduto_onchain
-    ritorno_da_solo_onchain
+    ritorno_da_solo_onchain garanzia_prima_di_prendere
     conto_alla_rovescia_p2p conto_chi_aspetta
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
@@ -274635,6 +274738,7 @@ def main():
               prove_recapito_nel_tempo,
               prove_riprendi_scaduto_onchain,
               prove_ritorno_da_solo_onchain,
+              prove_garanzia_prima_di_prendere,
               prove_conto_alla_rovescia_p2p,
               prove_conto_chi_aspetta,
               prove_meta_cauzione_auto,
