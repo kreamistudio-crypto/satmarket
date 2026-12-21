@@ -3333,6 +3333,11 @@
   .szd-fascia.szd-libri{color:#2b1d0e;text-shadow:0 0 6px rgba(255,250,240,.95),0 0 14px rgba(255,250,240,.8)}
   .szd-fascia.szd-libri .v{color:#c25700}
   .szd-fascia.szd-gift{background:linear-gradient(90deg,#3a1d45,#1b1220)}
+  /* (21 dic 2026) ₿anchetto e ₿enessere: la striscia della loro foto di testa, con un velo del
+     colore della sezione (terracotta, salvia) che tiene leggibili il nome e «Vedi tutta…» */
+  .szd-fascia.szd-mangiare{background-position:center 55%;box-shadow:inset 0 0 0 100vmax rgba(52,24,8,.42)}
+  .szd-fascia.szd-olistica{background-position:center 40%;box-shadow:inset 0 0 0 100vmax rgba(20,44,28,.40)}
+  .szd-fascia.szd-olistica .v{color:#c8f0c4}
   .szd-auto{display:grid;grid-template-columns:repeat(var(--n,4),1fr);margin:12px 0 4px;padding:12px 4px;border-radius:14px;background:#1f2226}
   .szd-auto div{text-align:center;border-right:1px solid rgba(255,255,255,.1)}
   .szd-auto div:last-child{border:0}
@@ -31640,8 +31645,14 @@ function szDettaglioSezione(l){
   else if (k === 'gift' && l.sotto === undefined && l.bnbNottiMin > 0) k = 'bnb';
   if (!SZ_NOME[k]) return {k: '', fascia: '', blocco: ''};
   const pae = k === 'bnb' ? szPaesaggioDi(l) : null;
+  /* LO SFONDO DELLA FASCIA, scritto per nome (21 dic 2026, Andrea: «₿enessere e ₿anchetto non
+     sono personalizzati, c'e' solo uno sfondo nero»). Prima il nome era composto, «scena-» + k:
+     ₿anchetto e ₿enessere la scena non ce l'hanno (la pagina ha solo la foto di testa), il file
+     non c'era e restava il grigio scuro. Ora una striscia ritagliata dalla loro foto di testa
+     (la tavolata in giardino, lo yoga sul lago), e ogni nome sta scritto intero: la prova
+     «ogni SZ_IC ha il suo file e la sua rotta» lo vede */
   const fondo = k === 'motori' || k === 'gift' ? '' : k === 'bnb' ? SZ_IC('bnb-' + (pae && SZ_PAESAGGI.includes(szChiavePae(pae)) ? szChiavePae(pae) : SZ_PAESAGGI[0]))
-    : SZ_IC('scena-' + k);
+    : {libri: SZ_IC('scena-libri'), lavoro: SZ_IC('scena-lavoro'), mangiare: SZ_IC('fascia-mangiare'), olistica: SZ_IC('fascia-olistica')}[k] || '';
   const fascia = dentro ? '' : `<button type="button" class="szd-fascia szd-${k}" onclick="apriSezione('${k}')"${fondo ? ` style="background-image:url(${fondo})"` : ''}>
     <span class="n">${SZ_NOME[k]}</span><span class="v">Vedi tutta la sezione →</span></button>`;
   let blocco = '';

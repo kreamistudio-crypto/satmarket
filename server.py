@@ -171581,7 +171581,9 @@ FILE_SEZIONI = ("bnb-montagna.webp", "bnb-mare.webp", "bnb-lago.webp",
                 "mg-ic-pizzerie.webp", "mg-ic-bar.webp", "mg-ic-vegetariano.webp",
                 "ol-ic-hatha.webp", "ol-ic-vinyasa.webp", "ol-ic-yin.webp",
                 "ol-ic-qigong.webp", "ol-ic-pilates.webp", "ol-ic-meditazione.webp",
-                "ol-ic-ayurveda.webp", "ol-ic-massaggi.webp")
+                "ol-ic-ayurveda.webp", "ol-ic-massaggi.webp",
+                # (21 dic 2026) le fasce sotto la foto della scheda, dal Market
+                "fascia-mangiare.webp", "fascia-olistica.webp")
 
 
 @app.get("/assets/sezioni/{nome}")

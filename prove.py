@@ -270605,6 +270605,27 @@ def prove_tutorial_sezioni():
           ([], [], True),
           (sorted(n for n in tutte_ic if not os.path.exists(os.path.join("assets", "sezioni", n + ".webp"))),
            sorted(n for n in tutte_ic if ('"%s.webp"' % n) not in src), "lb-ic-ebook" in tutte_ic))
+    # LA FASCIA DELLA SCHEDA (21 dic 2026, Andrea: «₿anchetto e ₿enessere
+    # hanno solo uno sfondo nero»): era SZ_IC('scena-' + k), un nome
+    # composto che la prova qui sopra non vede, e le due sezioni nuove la
+    # scena non l'hanno. Ora ogni sezione ha il suo sfondo SCRITTO PER NOME
+    # (cosi' la prova sopra controlla file e rotta), e nessuna ricade nel
+    # grigio vuoto: B&B coi paesaggi, ₿enzina e Gift₿ox col CSS loro.
+    fascia = pezzo_js(mini, "function szDettaglioSezione(l){", "return {k, fascia, blocco};")
+    _nomi = mini[mini.find("const SZ_NOME = {"):mini.find("function szDettaglioSezione(l){")]
+    _sfondi = re.search(r"\{(libri: SZ_IC[^}]*)\}\[k\]", fascia)
+    prova("la fascia non compone piu' il nome dello sfondo ('scena-' + k)", False,
+          "SZ_IC('scena-' + k)" in fascia)
+    prova("...ogni sezione col nome ha uno sfondo: per nome, i paesaggi del B&B "
+          "o il CSS suo (₿enzina, Gift₿ox)", [],
+          sorted(k for k in re.findall(r"(\w+): '", _nomi)
+                 if k not in ("bnb", "motori", "gift")
+                 and not (_sfondi and re.search(r"\b%s: SZ_IC\('[a-z0-9-]+'\)" % k, _sfondi.group(1)))))
+    prova("...e ₿anchetto e ₿enessere hanno la striscia della loro foto, col velo loro",
+          [True, True, True, True],
+          ["mangiare: SZ_IC('fascia-mangiare')" in fascia,
+           "olistica: SZ_IC('fascia-olistica')" in fascia,
+           ".szd-fascia.szd-mangiare{" in mini, ".szd-fascia.szd-olistica{" in mini])
 
     # --- 4) IL VELO E' QUELLO DI $₿ARATTO, col suo tipo -------------------
     prova("montaTourSb sceglie card, apertura e tappe dal tipo, e il riflettore "
