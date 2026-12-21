@@ -104128,3 +104128,13 @@ Bitpost»).
 PROVATO. Rotta 200 sui due nomi e 404 fuori; schermate dal vivo col Bitpost
 finto (pagina, biglietto, scheda), nessun errore JS. Tavola per il partner in
 /mnt/project-files/gift-card/post/giftbox-bitpost-shoppy.png.
+
+## Bitpost più in risalto di Shoppy Code (21 dic 2026, cantiere bitpost-risalto; Andrea: «metti pure in maggiore risalto Bitpost piuttosto di shoppycode, shoppycode sarà già evidente quando si acquisterà la carta»)
+
+Loghi Bitpost più grandi (riga «con» 24 px, firma della pagina 34 px). La
+pagina GiftBox dice solo «in collaborazione con Bitpost» e la scheda «Si
+compra con Bitpost»: Shoppy Code resta sulla carta stessa (immagine e nome),
+dove chi compra lo vede già. Nessuna logica toccata.
+
+PROVATO. Schermate dal vivo col Bitpost finto (pagina, biglietto, scheda),
+nessun errore JS. Tavola in /mnt/project-files/gift-card/post/giftbox-bitpost.png.
