@@ -1078,6 +1078,17 @@ def prove_giacenza(ann, preso, mai):
     DETTI.clear()
     asyncio.run(SRV.giacenza_ai_punti())
     prova("il secondo giro non lo ripete", [], DETTI)
+    # il giro passato tardi (revisione della promozione): i giorni che
+    # restano sono quelli VERI, non 10 meno 7 scritti nel config
+    timbro = r["punto_giacenza_avviso_il"]
+    tocca(preso, punto_preso_il=ora - 9 * 86400 - 60,
+          punto_giacenza_avviso_il=0)
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    prova("avviso partito al 9° giorno: «hai ancora un giorno»", True,
+          "⏳ Il tuo pacco è al punto Bar Luna da 9 giorni: hai ancora un "
+          "giorno per ritirarlo." in (DETTI[0][1] if DETTI else ""))
+    tocca(preso, punto_giacenza_avviso_il=timbro)
 
     tocca(preso, punto_preso_il=ora - 10 * 86400 - 60)
     DETTI.clear()
@@ -1086,7 +1097,11 @@ def prove_giacenza(ann, preso, mai):
     r = riga_ordine(preso)
     prova("al 10° giorno l'ordine va ai moderatori", "dispute", r["stato"])
     prova("...col suo timbro", True, r["punto_giacenza_scaduta_il"] > 0)
-    prova("...senza il segno «disputata» (non e' colpa di chi vende)", 0,
+    # COL SEGNO «disputata» (revisione della promozione, 21 dic 2026):
+    # senza, chi compra leggeva «Hai confermato: i sats vanno al
+    # venditore» e il moderatore non poteva riaprirla. Le dispute perse
+    # di chi vende non la contano se si chiude «meno le spese»
+    prova("...col segno «disputata», come ogni disputa", 1,
           r["disputata"] or 0)
     a_chi = [c for c, _ in DETTI]
     prova("...e lo sanno chi compra, chi vende e i moderatori",

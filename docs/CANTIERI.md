@@ -104108,7 +104108,7 @@ RESTA DA GUARDARE: mai provato dal vivo ne' su un telefono. Limiti della prima t
 ## Le tre cure dei punti di Barattolo: foto alla presa, giacenza 10 giorni, doppia conferma (21 dic 2026, cantiere punti-cure, la tappa B del magazzino; Andrea: «Tutte e due», poi «Ok» ai testi 17-21)
 La seconda meta' della richiesta «stile Amazon Hub»: i punti di ritiro di casa (PUNTI_BARATTOLO) esistevano gia' con la presa in carico, ma il catalogo e' vuoto e prima di accenderli Andrea ha voluto tre cure. Le voci 17-20 di /mnt/project-files/magazzino/testi-da-approvare.md sono approvate; la 21 (ricontattare i quattro candidati di novembre e accenderli con /punti) e' sua.
 DECISO: 1) LA FOTO E' OBBLIGATORIA ALLA PRESA, ed e' chiesta dal SERVER, non solo dal client: un client in cache che non la manda si sente dire «📷 Foto del pacco (obbligatoria)». Si chiede DOPO le guardie (l'anti-oracolo resta: estraneo, titolare di un altro punto, venditore e ordine inesistente rispondono identico anche senza foto) e dopo il «gia' segnato» (il secondo tocco su rete lenta non deve rifare niente). L'UPDATE si e' preso anche `AND stato='shipped'`: fra la lettura e la scrittura ora c'e' il salvataggio della foto. 2) LA GIACENZA CONTA DALLA PRESA IN CARICO, non dalla spedizione: e' il giorno in cui il pacco e' davvero al banco. Al 7° l'avviso a chi compra (voce 18), al 10° la disputa. 3) LA DOPPIA CONFERMA e' una domanda in piu' davanti al confirm di sempre, solo sugli ordini a un punto Barattolo.
-LA SCELTA DI SICUREZZA, e la ragione per cui la voce 19 non e' un rimborso automatico: a giacenza scaduta l'ordine va in DISPUTA e decide un moderatore. Il caso che lo impone: chi compra ritira il pacco e non conferma; al 10° giorno un rimborso automatico gli ridarebbe i sats col pacco in tasca. Il moderatore sente il punto (il pacco c'e' ancora? allora «rimborso meno le spese» e il pacco torna a chi vende; l'ha consegnato? allora i sats a chi vende). `disputata` NON si accende: non e' una colpa di chi vende e non deve pesare sul distintivo. A giacenza scaduta il titolare vede ancora il pacco, segnato «torna a chi vende», e SENZA il codice: non va dato a chi si presenta.
+LA SCELTA DI SICUREZZA, e la ragione per cui la voce 19 non e' un rimborso automatico: a giacenza scaduta l'ordine va in DISPUTA e decide un moderatore. Il caso che lo impone: chi compra ritira il pacco e non conferma; al 10° giorno un rimborso automatico gli ridarebbe i sats col pacco in tasca. Il moderatore sente il punto (il pacco c'e' ancora? allora «rimborso meno le spese» e il pacco torna a chi vende; l'ha consegnato? allora i sats a chi vende). `disputata` SI ACCENDE (corretto lo stesso giorno dalla revisione della promozione: spenta, chi compra leggeva «Hai confermato: i sats vanno al venditore» e `risolvi_disputa` non la riapriva); sul distintivo di chi vende non pesa lo stesso, perche' `dispute_perse` non conta la chiusura «meno le spese». A giacenza scaduta il titolare vede ancora il pacco, segnato «torna a chi vende», e SENZA il codice: non va dato a chi si presenta.
 STRADE SCARTATE: il rimborso automatico al 10° giorno (sopra); contare la giacenza da `spedito_il` (il transito non e' giacenza, e il promemoria del ritiro ha gia' quell'ancora); la foto chiesta solo dal client; uno stato nuovo dell'ordine per «in giacenza» (regola ferrea 4: la disputa esiste ed e' gia' il posto dove un moderatore decide).
 PROVATO: collaudo_punti_barattolo 162/0 (due sezioni nuove — la foto obbligatoria, la foto rotta, l'anti-oracolo senza foto, il no-op senza foto, chi vede la foto e chi no, il nome fuori forma; la giacenza al 6°, 7°, 10° giorno, i timbri, il secondo giro muto, il pacco mai preso in carico fuori, la lista del banco con `da_rendere` senza codice ne' stato, la disputa normale fuori lista, la leva spenta). Controprove rosse: foto non richiesta (6 rosse), giacenza senza disputa (3), codice mostrato a giacenza scaduta (1), giacenza anche senza presa in carico (3). Prove mirate (PROVE_SEVERE=1) su questo albero: le 385 sezioni che toccano punti, busta, conferme, foto, leve e lingue, 23.943 verdi; dopo le traduzioni rigirate le 50 del magazzino e delle lingue (3.878/0) e le otto toccate (501/0); collaudo_magazzino 90/0. Curate anche due dimenticanze del cantiere magazzino (develop 3852bc30), che le sue prove mirate non avevano preso: MAGAZZINI_ATTIVO non era in config_esempio.py (prove_config_esempio e prove_novita_md rosse) e le sue frasi non avevano l'inglese ne' lo spagnolo (prove_lingua_inglese e prove_bot_inglese rosse). Le 59 frasi nuove dei due cantieri sono in lingua/en.js e lingua/es.js (LINGUA_VER e LINGUA_VER_ES rifatte); quattro frasi del server e due della pagina sono state riscritte come frasi intere («un pezzo»/«N pezzi», «un giorno»/«N giorni», «Spedisci entro» su una riga sua), perche' il traduttore lavora sulla frase e un «pezzi» dentro un buco sarebbe rimasto italiano.
 RESTA DA GUARDARE: mai provato dal vivo ne' su un telefono; il catalogo e' ancora vuoto (la voce 21 e' di Andrea). La foto la vedono i moderatori dalla rotta, non ancora dentro la nota della disputa. Il rimborso «meno le spese» lo calcola a mano il moderatore con gli strumenti di sempre.
@@ -104296,3 +104296,57 @@ DA GUARDARE. Mai visto sul telefono. Resta rossa su develop, NON di
 questo cantiere, `prove_disputa_incagliata`
 (estrae la WHERE di `risolvi_disputa` dalla prima `WHERE id=? AND (` del
 file, che ora è un'altra).
+
+## Le cure della revisione del magazzino e dei punti (21 dic 2026, cantiere cure-magazzino; Andrea 20:46 Roma: «appena è tutto su develop, mandiamo in produzione tutto»)
+
+La revisione della promozione sul lotto magazzino (3852bc30) + cure dei
+punti (23dc44b1) ha trovato quattro difetti importanti; curati con la
+scelta consigliata, la regola del 18 dic, perche' entrassero nella stessa
+promozione.
+
+1) LA GIACENZA SCADUTA ERA UNA DISPUTA A META': nasceva senza
+`disputata=1`, e chi compra leggeva «Hai confermato: i sats vanno al
+venditore» mentre `risolvi_disputa` non la riapriva. Ora il segno c'e'
+come in ogni disputa. Il timore che pesasse su chi vende non regge:
+`dispute_perse` non conta la chiusura «rimborso meno le spese». Insieme,
+l'avviso del 7° giorno ora dice i giorni che restano DAVVERO (prima 10-7
+dal config: un giro passato tardi prometteva 3 giorni al 9°).
+
+2) IL MAGAZZINO RICHIUSO CON LA MERCE IN CASA: i trigger scrivono
+`custode_id` sull'ordine leggendo l'annuncio, anche dopo `/magazzino
+togli` o a leva spenta, ma il cassetto spariva: «Da spedire» senza posto
+dove vederlo e i sats di chi compra fermi. SCELTA: il cassetto resta
+finche' c'e' lavoro (`custode_ha_lavoro`: movimenti aperti, pezzi in
+casa o da ridare, ordini 'locked'/'shipped'), senza il «dove»; la
+«Ricevuta» vale per chi ha il movimento aperto anche se richiuso (la
+merce spedita prima arriva lo stesso). SCARTATO: cambiare i trigger per
+non assegnare l'ordine — la merce e' fisicamente da lui, e un ordine
+senza chi spedisce sarebbe peggio. SCARTATO per ora: nascondere da soli
+gli annunci in casa al «togli» (e' un gesto sugli annunci di altri; la
+frase approvata dice gia' «resta sua da restituire»).
+
+3) L'ANNUNCIO TOLTO CON LA MERCE AL MAGAZZINO: eliminato da chi vende,
+rimosso o rifiutato dal moderatore, andava 'rimosso' e basta — merce in
+casa senza gesto per ridarla, deposito «In arrivo» aperto per sempre, e
+«Ricevuta» lo rimetteva 'in_casa'. Ora `magazzino_annuncio_tolto` fa
+quello che fa «🔙 Riprendi la merce»: in arrivo → deposito annullato;
+in casa → «Da restituire» con la voce 8 al magazzino. Vale anche per le
+varianti rifiutate insieme.
+
+4) IL RIMBORSO DOPO LA SPEDIZIONE DAL MAGAZZINO faceva +1 sui pezzi in
+casa: ma il pacco spedito, se torna, torna a chi vende. Ora il +1 solo
+prima della spedizione (`custode_id` e `spedito_il` sull'ordine).
+
+DETTAGLI: il magazzino non segna «Consegna a mano» ne' l'accordo per un
+altro indirizzo (sono patti di chi vende con chi compra: 400 opaco, e il
+selettore del cassetto non mostra «a mano»); inglese e spagnolo di «✅
+Restituiti», «📦 {} spedisce per te l'ordine #{}.» e dell'etichetta della
+tendina, che ora e' una frase intera («Da {} · {}» / «Da {}»). Nessun
+testo nuovo per l'utente: gli errori sono il 400 opaco di sempre e gli
+avvisi la voce 8 gia' approvata. Libro di Tappo aggiornato.
+
+PROVATO: `collaudo_magazzino` 112/0 (scena 13 nuova: tolto in arrivo, in
+casa, dal moderatore, rifiutato; rimborso prima e dopo; «a mano» e
+accordo; richiuso con lavoro), controprove rosse su ognuna delle cure;
+`collaudo_punti_barattolo` 163/0 con le controprove su `disputata` e
+sui giorni veri. Mai provato dal vivo.

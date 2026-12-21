@@ -32,7 +32,10 @@ Le domande a cui risponde:
  10. «🔙 Riprendi la merce»: con un ordine in corso no; in attesa
      annulla; in casa avvisa il magazzino (voce 8), «✅ Restituiti»;
  11. Modifica «Da me» → magazzino; la revisione che aspetta la merce;
- 12. la leva spenta.
+ 12. la leva spenta;
+ 13. le cure della revisione della promozione: l'annuncio tolto con la
+     merce al magazzino, il rimborso prima e dopo la spedizione, il
+     magazzino che non segna «a mano», il cassetto di chi e' richiuso.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server. Nessuna rete, nessuna chiave.
@@ -662,9 +665,149 @@ def scena_leva():
               (c, r))
         come(MAGAZZ)
         c, v = chiama(SRV.il_mio_magazzino, None, None, None)
-        prova("il cassetto sparisce", False, v["abilitato"])
+        prova("il cassetto non e' piu' «abilitato»", False, v["abilitato"])
+        prova("...ma la merce in arrivo resta da contare (revisione della "
+              "promozione)", True, len(v["in_arrivo"]) > 0)
     finally:
         SRV.MAGAZZINI_ATTIVO = True
+
+
+# ── 13 ────────────────────────────────────────────────────────────────
+def in_casa(pezzi=2):
+    """Un annuncio nuovo con la merce gia' contata dal magazzino."""
+    c, r = pubblica({"magazzino": "neg33300", "quantita": pezzi})
+    aid = r["id"]
+    come(MAGAZZ)
+    chiama(SRV.magazzino_ricevuta, {"pezzi": pezzi, "foto": FOTO},
+           mov_aperto(aid), None)
+    return aid
+
+
+def scena_cure_revisione():
+    print("\n── 13. LE CURE DELLA REVISIONE DELLA PROMOZIONE ──")
+    # a) l'annuncio eliminato con la merce IN ARRIVO: il deposito si chiude
+    c, r = pubblica({"magazzino": "neg33300"})
+    a1 = r["id"]
+    mid = mov_aperto(a1)
+    come(VENDE)
+    c, r = chiama(SRV.rimuovi_annuncio, None, a1, None, None)
+    a = riga(a1)
+    prova("eliminato con la merce in arrivo: deposito annullato, "
+          "l'annuncio lascia il magazzino",
+          (200, "rimosso", "", 0, "annullato"),
+          (c, a["stato"], a["custode_stato"], a["custode_id"],
+           uno("SELECT stato FROM custode_movimenti WHERE id=?",
+               mid)["stato"]))
+    come(MAGAZZ)
+    c, r = chiama(SRV.magazzino_ricevuta, {"pezzi": 2, "foto": FOTO},
+                  mid, None)
+    prova("...e «Ricevuta» non lo rimette in casa", (400, "rimosso", ""),
+          (c, riga(a1)["stato"], riga(a1)["custode_stato"]))
+    # b) eliminato da chi vende con la merce IN CASA: «Da restituire»
+    a2 = in_casa(2)
+    DETTI.clear()
+    come(VENDE)
+    c, r = chiama(SRV.rimuovi_annuncio, None, a2, None, None)
+    a = riga(a2)
+    prova("eliminato con la merce in casa: il magazzino la deve ridare",
+          (200, "rimosso", "ritiro", MAGAZZ),
+          (c, a["stato"], a["custode_stato"], a["custode_id"]))
+    m2 = mov_aperto(a2, "ritiro")
+    prova("...col movimento «Da restituire» coi pezzi che ha", 2,
+          (uno("SELECT pezzi FROM custode_movimenti WHERE id=?", m2)
+           or {"pezzi": 0})["pezzi"])
+    prova("...e la voce 8 al magazzino", True,
+          f"🔙 @u222 rivuole 2 pezzi di «{a['titolo']}»." in detti_a(MAGAZZ))
+    come(MAGAZZ)
+    c, r = chiama(SRV.magazzino_restituiti, None, m2, None, None)
+    prova("...«✅ Restituiti» chiude il giro, l'annuncio resta rimosso",
+          (200, "rimosso", "", 0),
+          (c, riga(a2)["stato"], riga(a2)["custode_stato"],
+           riga(a2)["custode_id"]))
+    # c) rimosso dal moderatore con la merce in casa
+    a3 = in_casa(1)
+    DETTI.clear()
+    come(ADMIN)
+    c, r = chiama(SRV.rimuovi_annuncio_admin, None, a3, None, None)
+    prova("rimosso dal moderatore: anche qui «Da restituire»",
+          (200, "ritiro", True),
+          (c, riga(a3)["custode_stato"], bool(mov_aperto(a3, "ritiro"))))
+    prova("...con la frase del pezzo solo", True,
+          "🔙 @u222 rivuole un pezzo di «" in detti_a(MAGAZZ))
+    # d) rifiutato in revisione con la merce in casa
+    a4 = in_casa(2)
+    esegui("UPDATE annunci SET stato='revisione' WHERE id=?", a4)
+    ok, _t = asyncio.run(SRV.decidi_revisione(a4, "rifiuta", ADMIN))
+    prova("rifiutato dal moderatore: «Da restituire»",
+          (True, "rimosso", "ritiro", True),
+          (ok, riga(a4)["stato"], riga(a4)["custode_stato"],
+           bool(mov_aperto(a4, "ritiro"))))
+    # e) il rimborso: prima della spedizione il pezzo torna sullo
+    # scaffale, dopo no (il pacco torna a chi vende)
+    a5 = in_casa(3)
+    c, r = compra_spedito(a5)
+    o1 = r["ordine_id"]
+    incassa(o1)
+    prova("venduto un pezzo: in casa ne restano 2", 2, riga(a5)["quantita"])
+    esegui("UPDATE ordini SET stato='dispute', payout_stato='uscito' "
+           "WHERE id=?", o1)
+    asyncio.run(SRV._rimborsa_compratore(o1))
+    prova("rimborsato PRIMA di spedire: il pezzo torna in casa (3)",
+          ("refunded", 3),
+          (uno("SELECT stato FROM ordini WHERE id=?", o1)["stato"],
+           riga(a5)["quantita"]))
+    c, r = compra_spedito(a5)
+    o2 = r["ordine_id"]
+    incassa(o2)
+    come(MAGAZZ)
+    c, r = chiama(SRV.segna_spedito, {"corriere": "Poste Italiane",
+                                      "tracking": "CD456"}, o2, None)
+    prova("spedito dal magazzino", (200, 2), (c, riga(a5)["quantita"]))
+    esegui("UPDATE ordini SET stato='dispute', payout_stato='uscito' "
+           "WHERE id=?", o2)
+    asyncio.run(SRV._rimborsa_compratore(o2))
+    prova("rimborsato DOPO la spedizione: in casa restano 2 (niente "
+          "pezzo fantasma)", ("refunded", 2),
+          (uno("SELECT stato FROM ordini WHERE id=?", o2)["stato"],
+           riga(a5)["quantita"]))
+    # f) il magazzino non segna «a mano» ne' l'accordo per un altro
+    # indirizzo: sono parole di chi vende
+    c, r = compra_spedito(a5)
+    o3 = r["ordine_id"]
+    incassa(o3)
+    come(MAGAZZ)
+    c, r = chiama(SRV.segna_spedito, {"corriere": "Consegna a mano"},
+                  o3, None)
+    prova("il magazzino non segna «Consegna a mano»", 400, c)
+    c, r = chiama(SRV.segna_spedito, {"corriere": "Poste Italiane",
+                                      "tracking": "EF7",
+                                      "accordo_indirizzo": True}, o3, None)
+    prova("...ne' l'accordo per un altro indirizzo", 400, c)
+    prova("...e l'ordine resta da spedire", "locked",
+          uno("SELECT stato FROM ordini WHERE id=?", o3)["stato"])
+    # g) il magazzino richiuso con lavoro in corso: il cassetto resta
+    c, r = pubblica({"magazzino": "neg33300", "quantita": 1})
+    a7 = r["id"]
+    bot("/magazzino togli @u333")
+    come(MAGAZZ)
+    c, v = chiama(SRV.il_mio_magazzino, None, None, None)
+    prova("richiuso con merce e ordini: il cassetto resta, senza "
+          "«abilitato»", (200, False, True, True),
+          (c, v["abilitato"], o3 in [x["id"] for x in v["da_spedire"]],
+           a7 in [x["annuncio_id"] for x in v["in_arrivo"]]))
+    c, r = chiama(SRV.magazzino_impostazioni, {"dove": "x"}, None)
+    prova("...ma il «dove» non si scrive piu'", 400, c)
+    c, r = chiama(SRV.magazzino_ricevuta, {"pezzi": 1, "foto": FOTO},
+                  mov_aperto(a7), None)
+    prova("...la merce spedita prima si conta lo stesso", 200, c)
+    c, r = chiama(SRV.segna_spedito, {"corriere": "Poste Italiane",
+                                      "tracking": "GH8"}, o3, None)
+    prova("...e l'ordine si spedisce: i sats non restano fermi", 200, c)
+    come(ALTRO)
+    c, v = chiama(SRV.il_mio_magazzino, None, None, None)
+    prova("chi non ha mai fatto da magazzino non vede niente",
+          (False, []), (v["abilitato"], v["da_spedire"]))
+    bot("/magazzino @u333")
 
 
 def main():
@@ -684,6 +827,7 @@ def main():
     scena_riprendi(aid, oid)
     scena_modifica_e_revisione()
     scena_leva()
+    scena_cure_revisione()
     print("\n" + "=" * 66)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
     print("=" * 66)

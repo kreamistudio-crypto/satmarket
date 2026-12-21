@@ -9968,7 +9968,11 @@ def prove_disputa_incagliata():
     con.commit()
 
     # la WHERE vera, estratta dal sorgente invece che riscritta a mano
-    i = _SORGENTE.index('o = con.execute("SELECT * FROM ordini WHERE id=? AND (')
+    # (dentro `risolvi_disputa`: dal 21 dic 2026 anche lo spedito del
+    # magazzino comincia con «WHERE id=? AND (», e il primo trovato nel
+    # file era il suo)
+    i = _SORGENTE.index('o = con.execute("SELECT * FROM ordini WHERE id=? AND (',
+                        _SORGENTE.index("async def risolvi_disputa("))
     where = _SORGENTE[i:_SORGENTE.index('(ordine_id,)', i)]
     where = where[where.index('"SELECT'):]
     sql = "".join(re.findall(r'"([^"]*)"', where))
@@ -192862,6 +192866,9 @@ def prove_esauriti_eliminabili():
         async def _ritira(aid, *a):
             ritirati.append(aid)
 
+        async def _zitto(*a):
+            return None
+
         amb = {"Header": lambda d: d, "Cookie": lambda d: d,
                "HTTPException": _Err, "db": lambda: _SenzaClose(c),
                "verifica_utente": lambda *a: {"id": chi},
@@ -192872,7 +192879,11 @@ def prove_esauriti_eliminabili():
                # (30 nov 2026) il biglietto a pagamento delle estrazioni ha
                # la sua guardia e le sue prove (`collaudo_estrazioni`): qui
                # nessun annuncio e' in palio
-               "guardia_estrazione_pagata": lambda *a: None}
+               "guardia_estrazione_pagata": lambda *a: None,
+               # (21 dic 2026) la merce al magazzino ha le sue prove
+               # (`collaudo_magazzino`, scena 13): qui non c'e'
+               "magazzino_annuncio_tolto": lambda *a: [],
+               "avvisa_custodi": _zitto}
         exec(pezzo("_ordini_vivi_annuncio"), amb)
         # (21 nov 2026) chi arriva da un negozio collegato si esclude
         exec(pezzo("dal_negozio_collegato"), amb)

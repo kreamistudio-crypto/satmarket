@@ -20239,14 +20239,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '963151fcb5';
+const LINGUA_VER = '591f3b94db';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '2aab4f315f';
+const LINGUA_VER_ES = 'd84fbc846c';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -70144,7 +70144,7 @@ const magazzinoDi = l => (l && l.custodeStato === 'in_casa' && l.custode
   && l.custode.nome) ? l.custode : null;
 const rigaParteDa = m => '📦 Parte da ' + esc(m.nome)
   + (m.comune ? ', ' + esc(m.comune) : '');
-const etichettaMagazzino = m => 'Da ' + m.nome + (m.comune ? ' · ' + m.comune : '');
+const etichettaMagazzino = m => m.comune ? `Da ${m.nome} · ${m.comune}` : `Da ${m.nome}`;
 const frasePortaAlMagazzino = m => `📦 Porta o spedisci la merce a ${m.nome}`
   + (m.dove ? ': ' + m.dove : '')
   + ". L'annuncio va in vendita appena conferma di averla ricevuta.";
@@ -70276,8 +70276,12 @@ async function renderMagazzino(){
     } catch(e) { mioMagazzino = null; }
   }
   const d = mioMagazzino || {};
-  /* chi non e' abilitato non vede niente: la domanda la fa il server */
-  if (!d.abilitato) {
+  /* chi non e' abilitato non vede niente: la domanda la fa il server.
+     Chi non lo e' PIU' ma ha ancora merce o ordini degli altri riceve
+     le sue liste: il cassetto resta, senza il «dove» (revisione della
+     promozione, 21 dic 2026) */
+  const conLavoro = MAG_SCHEDE.some(([k]) => (d[k] || []).length);
+  if (!d.abilitato && !conLavoro) {
     if (sez) sez.style.display = 'none';
     box.innerHTML = ''; return;
   }
@@ -70316,7 +70320,7 @@ async function renderMagazzino(){
         ${g ? `<div class="hint" style="margin-top:2px">Spedisci entro ${esc(g)}.</div>` : ''}
         ${x.indirizzo ? righeIndirizzo(x.indirizzo, false) : ''}
         ${x.punto ? `<div class="hint" style="margin-top:4px">📮 ${esc(x.punto)}</div>` : ''}
-        ${selettoreCorriere('magCorr' + Number(x.id), '', '', true)}
+        ${selettoreCorriere('magCorr' + Number(x.id), '', '', true, true)}
         <textarea id="magTrk${Number(x.id)}" style="min-height:38px" placeholder="Numero di tracciamento (consigliato)"></textarea>
         <button class="btn orange" style="margin-top:8px" onclick="spedisciDalMagazzino(this, ${Number(x.id)})">📦 Segna come spedito</button></div>`;
     }).join('');
@@ -70327,7 +70331,7 @@ async function renderMagazzino(){
     <div class="field"><label>Città</label>
       <input id="magComune" maxlength="60" value="${esc(d.comune || '')}"></div>
     <button class="btn ghost" style="width:auto" onclick="salvaDoveMagazzino(this)">Salva</button>`;
-  box.innerHTML = dove + schede + `<div style="margin-top:8px">${righe}</div>`;
+  box.innerHTML = (d.abilitato ? dove : '') + schede + `<div style="margin-top:8px">${righe}</div>`;
 }
 async function salvaDoveMagazzino(btn){
   const fine = bottoneInAttesa(btn, 'Salva');
