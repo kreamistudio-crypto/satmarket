@@ -16303,6 +16303,79 @@ def init_db():
                     "giorni_spedizione INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026, cantiere magazzino; la
+    # sezione «IL MAGAZZINO PER GLI ALTRI», piu' giu', dice il perche'):
+    # chi tiene la merce di un altro venditore e' il CUSTODE, ed e' il
+    # nome interno di tutte le colonne — «magazzino» e' gia' la parola
+    # del negozio collegato (la riga «Aggiorna il magazzino»), e due
+    # cose diverse con lo stesso nome in un file da 190.000 righe sono
+    # un errore che aspetta il suo giorno.
+    # - annunci.custode_id: il tg_id di chi tiene la merce (0 = «Da me»);
+    #   custode_stato: '' | 'attesa' (la merce deve ancora arrivare,
+    #   l'annuncio e' 'nascosto') | 'in_casa' (i pezzi sono li', la
+    #   quantita' e' quella contata dal custode) | 'ritiro' (chi vende
+    #   l'ha chiesta indietro, l'annuncio e' di nuovo 'nascosto').
+    # - ordini.custode_id: chi spedisce QUESTO ordine, scritto quando
+    #   l'ordine nasce dai due trigger qui sotto. Un trigger e non una
+    #   riga in ognuna delle strade che fanno nascere un ordine (oggi
+    #   quattro INSERT): la quinta, domani, non se ne dimentica.
+    # - utenti: quando lo staff l'ha abilitato (`/magazzino`), da chi,
+    #   dove si porta la merce (lo vede solo chi ce la lascia) e il comune
+    #   che legge chi compra.
+    for tabella, colonna in (("annunci", "custode_id INTEGER DEFAULT 0"),
+                             ("annunci", "custode_stato TEXT DEFAULT ''"),
+                             ("ordini", "custode_id INTEGER DEFAULT 0"),
+                             ("utenti", "custode_dal INTEGER DEFAULT 0"),
+                             ("utenti", "custode_da INTEGER DEFAULT 0"),
+                             ("utenti", "custode_dove TEXT DEFAULT ''"),
+                             ("utenti", "custode_comune TEXT DEFAULT ''")):
+        try:
+            con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
+        except sqlite3.OperationalError:
+            pass
+    # I MOVIMENTI: la merce che entra ('deposito': i pezzi annunciati da
+    # chi vende, poi quelli contati dal custode con la foto) e quella che
+    # esce ('ritiro': chi vende la rivuole). Sono la PROVA del patto fra
+    # i due — chi tiene la merce risponde a chi vende — quindi non si
+    # cancellano mai: si chiudono ('fatto') o si annullano.
+    con.execute("""CREATE TABLE IF NOT EXISTS custode_movimenti(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        annuncio_id INTEGER, custode_id INTEGER, venditore_id INTEGER,
+        tipo TEXT DEFAULT 'deposito',      -- deposito | ritiro
+        pezzi_attesi INTEGER DEFAULT 0,    -- quelli detti da chi vende
+        pezzi INTEGER DEFAULT 0,           -- quelli contati dal custode
+        foto TEXT DEFAULT '',              -- il file in buste/magazzino
+        stato TEXT DEFAULT 'aperto',       -- aperto | fatto | annullato
+        creato INTEGER DEFAULT 0, chiuso INTEGER DEFAULT 0)""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_custode_movimenti "
+                "ON custode_movimenti(custode_id, stato)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_custode_movimenti_annuncio "
+                "ON custode_movimenti(annuncio_id)")
+    # L'ordine nasce col suo custode: quello dell'annuncio se la merce
+    # e' gia' li' ('in_casa'), altrimenti 0 (spedisce chi vende). Per il
+    # carrello (annuncio_id=0, la merce nelle righe) decide l'insieme
+    # delle righe: un custode SOLO per tutte, o nessuno — il carrello
+    # misto lo ferma prima la cassa («partono da posti diversi»).
+    con.execute("""CREATE TRIGGER IF NOT EXISTS ordini_custode_nasce
+        AFTER INSERT ON ordini WHEN NEW.annuncio_id > 0
+        BEGIN
+            UPDATE ordini SET custode_id = COALESCE((
+                SELECT custode_id FROM annunci WHERE id = NEW.annuncio_id
+                AND custode_stato = 'in_casa'), 0)
+            WHERE id = NEW.id;
+        END""")
+    con.execute("""CREATE TRIGGER IF NOT EXISTS ordini_custode_righe
+        AFTER INSERT ON ordine_righe
+        BEGIN
+            UPDATE ordini SET custode_id = (
+                SELECT CASE WHEN COUNT(DISTINCT v) = 1 THEN MAX(v) ELSE 0 END
+                FROM (SELECT CASE WHEN a.custode_stato = 'in_casa'
+                                  THEN a.custode_id ELSE 0 END AS v
+                      FROM ordine_righe r JOIN annunci a
+                        ON a.id = r.annuncio_id
+                      WHERE r.ordine_id = NEW.ordine_id))
+            WHERE id = NEW.ordine_id;
+        END""")
     # PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, cantiere prestolo):
     # sull'annuncio il segno (1 = si presta, non si vende) e il costo del
     # prestito; sull'ordine la copia fatta quando nasce (segno, costo,
@@ -31562,6 +31635,10 @@ def _startapp_da_link(url) -> str:
     # `prenotazioni`, il tasto «🛏️ Apri le prenotazioni» dei loro avvisi
     if u == URL_PUBBLICO + "/?prenotazioni=1":
         return "prenotazioni"
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): `/?magazzino=1` →
+    # `magazzino`, il tasto «🏬 Il mio magazzino» dei suoi avvisi
+    if u == URL_PUBBLICO + "/?magazzino=1":
+        return "magazzino"
     # «💬 CONTATTA» (3 dic 2026): `/?contatta=<numero>` → `contatta_<numero>`,
     # il tasto dell'avviso di un messaggio nuovo, dritti alla conversazione
     testa = URL_PUBBLICO + "/?contatta="
@@ -37406,6 +37483,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/subito": comando_subito,
           "/digitale": comando_digitale,
           "/gruppo": comando_gruppo,
+          "/magazzino": comando_magazzino,
           "/woo": comando_woo,
           "/brum": comando_brum,
           "/salvadanaio": comando_salvadanaio,
@@ -38030,6 +38108,8 @@ async def gestisci_update(update: dict):
         return await comando_digitale(mittente, testo)
     if testo.split()[0] == "/gruppo":
         return await comando_gruppo(mittente, testo)
+    if testo.split()[0] == "/magazzino":
+        return await comando_magazzino(mittente, testo)
     if testo.split()[0] == "/woo":
         return await comando_woo(mittente, testo)
     if testo.split()[0] == "/brum":
@@ -43392,6 +43472,10 @@ CAMPI_VETRINA = (
     # (18 dic 2026) i turni di ₿anchetto e ₿enessere: pubblici come il
     # prezzo (date, ore, posti); i posti liberi li dice /api/turni
     "a.turni, "
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): chi tiene la merce e a
+    # che punto e' — `arricchisci_righe_vetrina` toglie il numero
+    # d'account e lascia il nome e il comune («📦 Parte da …»)
+    "a.custode_id, a.custode_stato, "
     # LA FAMIGLIA (set 2026): chiave, titolo della card e opzioni della
     # variante — pubbliche per natura, sono quel che la scheda mostra
     # nei bottoncini. I numeri della famiglia (quante, da quanto) li
@@ -43533,6 +43617,7 @@ def arricchisci_righe_vetrina(righe):
     # Fail-open: un errore vale lista vuota, cioe' niente riga «punto»,
     # mai una vetrina rotta. Il gate si legge UNA volta per pagina.
     _barattolo_viva = None
+    _custodi = {}       # 7) un custode letto una volta per pagina
     for r in righe:
         # il livello, dal giudice di sempre, e gli XP non escono mai
         if "venditore_xp_grezzo" in r:
@@ -43553,6 +43638,26 @@ def arricchisci_righe_vetrina(righe):
                     reti_venditore(sp1, sp2, _barattolo_viva))
             except Exception:
                 r["venditore_reti_punto"] = []
+        # 7) IL MAGAZZINO PER GLI ALTRI (21 dic 2026): il numero
+        # d'account del custode non esce MAI; esce chi e' (nome, comune,
+        # codice negozio) solo quando la merce e' davvero li' — oppure,
+        # a chi vende, anche mentre arriva o torna indietro (lo stato lo
+        # legge la sua lista, «I tuoi annunci»). Fail-open: un errore
+        # vale «niente magazzino», mai una vetrina rotta.
+        if "custode_id" in r:
+            _cid = r.pop("custode_id", 0) or 0
+            r["custode"] = None
+            if _cid and r.get("custode_stato"):
+                try:
+                    if _cid not in _custodi:
+                        _con_c = db()
+                        _rc = _custode_riga(_con_c, int(_cid))
+                        _con_c.close()
+                        _custodi[_cid] = custode_pubblico(_rc) if _rc \
+                            else None
+                    r["custode"] = _custodi[_cid]
+                except Exception:
+                    r["custode"] = None
         r["slug"] = _slug(r.get("titolo") or "")
         # 4) L'ABBONAMENTO A UN CANALE (20 nov 2026): il NOME del canale,
         # per la riga della scheda («Abbonamento di 30 giorni a «Bitcoin
@@ -46272,7 +46377,10 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     # server mono-processo il blocco resta atomico. ---
     gemello = con.execute(
         "SELECT id, stato FROM annunci WHERE venditore_id=? AND titolo=? "
-        "AND prezzo_sats=? AND stato IN ('attivo','revisione') "
+        "AND prezzo_sats=? AND (stato IN ('attivo','revisione') "
+        # (21 dic 2026) ...e quello appena mandato in magazzino, che
+        # nasce 'nascosto' in attesa della merce
+        "OR custode_stato='attesa') "
         "AND creato>=? ORDER BY id DESC LIMIT 1",
         (user["id"], d["titolo"], prezzo_sats,
          int(time.time()) - FINESTRA_ANTIDOPPIONE)).fetchone()
@@ -46330,6 +46438,23 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(400, "Una casa del B&B si prenota a notti: "
                                  "niente asta, varianti o estrazione. Per "
                                  "più stanze, un annuncio per stanza")
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): «🏬 Dove sta la merce» si
+    # giudica qui, prima della prima scrittura, come le altre scelte —
+    # un no non lascia un annuncio a meta'. Le varianti e l'estrazione
+    # restano «Da me»: le sorelle nascerebbero senza il loro deposito, e
+    # il premio di un'estrazione si consegna da chi lo regala.
+    try:
+        custode_scelto = custode_da_payload(con, d, user["id"]) or 0
+        if custode_scelto and annuncio_da_magazzino(
+                {"consegna": consegna, "asta_base_sats": asta_secondi,
+                 "prestito": 1 if prestito else 0,
+                 "abbonamento": 1 if abbonamento else 0}):
+            raise HTTPException(400, MSG_MAGAZZINO_COSA)
+        if custode_scelto and (varianti or palio):
+            raise HTTPException(400, MSG_MAGAZZINO_VARIANTI)
+    except HTTPException:
+        con.close()
+        raise
     # (14 dic 2026, Andrea: «se devo pubblicarlo non posso inserirle già
     # lì, la disponibilità?») i giorni chiusi scelti nel modulo Vendi
     # nascono con la casa: letti QUI, prima della prima scrittura, cosi'
@@ -46463,6 +46588,13 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
                     (annuncio_id,))
     if prestito:
         _salva_prestito_annuncio(con, annuncio_id, user["id"], prestito)
+    # il magazzino (21 dic 2026): fuori dalla vetrina finche' la merce
+    # non arriva, nella stessa transazione
+    porta_al_magazzino = {}
+    if custode_scelto:
+        manda_in_magazzino(con, annuncio_id, custode_scelto, user["id"],
+                           quantita)
+        porta_al_magazzino = frase_porta_al_magazzino(con, custode_scelto)
     ricalcola_adulti(con, [annuncio_id])
     con.commit()
     con.close()
@@ -46566,7 +46698,9 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
             con.close()
         return {"ok": True, "id": annuncio_id, "revisione": True,
                 "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto,
-                **({"palio": "in_attesa"} if palio else {})}
+                **({"palio": "in_attesa"} if palio else {}),
+                **({"magazzino": porta_al_magazzino}
+                   if porta_al_magazzino else {})}
     # il premio da «Vendi»: l'estrazione si apre adesso, sull'annuncio
     # appena nato e gia' in vetrina (prima dei canali e di Nostr, cosi'
     # nessuno lo trova «da comprare»)
@@ -46616,7 +46750,10 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     # piazza Nostr, dai post dei canali e dagli avvisi di ricerca, come
     # le aste: tutti e tre dicono un prezzo a cui si compra, e qui quel
     # prezzo e' una garanzia. Si trova in Li₿rattolo, «Prendi in prestito».
-    if not asta_secondi and not prestito:
+    # IL MAGAZZINO (21 dic 2026): la merce non e' ancora arrivata, quindi
+    # piazza, canali e avvisi di ricerca aspettano «✅ Ricevuta»
+    # (`magazzino_ricevuta` li fa partire allora)
+    if not asta_secondi and not prestito and not custode_scelto:
         # E parte anche verso la piazza Nostr, in sottofondo: se i
         # relay tacciono, chi pubblica non se ne accorge nemmeno.
         # Le ASTE restano fuori da tutti e tre i canali, per scelta:
@@ -46634,8 +46771,14 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     # «Offri» da una richiesta (25 nov 2026, cantiere richieste): chi
     # cerca riceve l'avviso adesso che l'annuncio e' in vetrina
     if d.get("richiesta_id"):
-        await collega_offerta_richiesta(d.get("richiesta_id"), annuncio_id,
-                                        user["id"], True)
+        if custode_scelto:
+            # (21 dic 2026) la merce va al magazzino: l'annuncio e' fuori
+            # dalla vetrina, si lega senza avviso come in revisione
+            await collega_offerta_richiesta(d.get("richiesta_id"),
+                                            annuncio_id, user["id"], False)
+        else:
+            await collega_offerta_richiesta(d.get("richiesta_id"),
+                                            annuncio_id, user["id"], True)
     # Il venditore irraggiungibile lo viene a sapere SUBITO, una volta
     # sola (timbro): la riga del form gliel'ha appena detto, questo e'
     # il richiamo in chat. Solo sul ramo attivo — il testo dice «in
@@ -46644,6 +46787,8 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     # prima pubblicazione diretta).
     await avvisa_contatto_mancante(user["id"])
     risposta = {"ok": True, "id": annuncio_id, **conto_foto}
+    if porta_al_magazzino:
+        risposta["magazzino"] = porta_al_magazzino
     if asta_secondi:
         risposta["asta_scadenza"] = adesso + asta_secondi
     if palio:
@@ -46778,7 +46923,8 @@ def miei_annunci(limit: int = 0, cursore: str = "",
             con, CAMPI_MIEI, dove, [user["id"]],
             min(limit, LIMITE_PAGINA_MAX), cursore)
         con.close()
-        return {"annunci": arricchisci_righe_vetrina(righe),
+        return {"annunci": con_il_dove_del_magazzino(
+                    arricchisci_righe_vetrina(righe)),
                 "cursore": prossimo}
     righe = [dict(r) for r in con.execute(
         f"SELECT {CAMPI_MIEI} FROM annunci a "
@@ -46786,7 +46932,7 @@ def miei_annunci(limit: int = 0, cursore: str = "",
         f"WHERE {dove} ORDER BY a.creato DESC, a.id DESC LIMIT ?",
         (user["id"], TETTO_LEGACY))]
     con.close()
-    return arricchisci_righe_vetrina(righe)
+    return con_il_dove_del_magazzino(arricchisci_righe_vetrina(righe))
 
 
 # ATTENZIONE all'ordine di registrazione: questa rotta col parametro
@@ -49059,6 +49205,12 @@ async def ricarica_quantita(annuncio_id: int, req: Request,
     if origine_annuncio(a):
         con.close()
         raise HTTPException(400, msg_stock_altrove(a))
+    # IL MAGAZZINO (21 dic 2026): i pezzi in magazzino li conta chi li
+    # tiene, e quel numero fa fede (la foto lo prova): da qui non si
+    # cambiano, ne' all'insu' ne' a zero
+    if _campo(a, "custode_stato"):
+        con.close()
+        raise HTTPException(400, MSG_MAGAZZINO_PEZZI)
     # I SERVIZI NON HANNO SCORTE (cantiere quantita-servizi): non c'e'
     # niente da ricaricare o mettere in pausa — la quantita' e' un
     # sentinel tecnico e non un numero del venditore. Chi vuole un
@@ -49237,6 +49389,14 @@ async def nascondi_annuncio(annuncio_id: int, req: Request,
     if gia:
         con.close()
         return {"ok": True, "nascosto": nascondi, "cambiato": False}
+    # IL MAGAZZINO (21 dic 2026): mentre la merce arriva o torna indietro
+    # l'annuncio e' fuori per un fatto, non per una scelta — in vetrina
+    # lo rimette «✅ Ricevuta» del magazzino, o chi vende quando la merce
+    # e' di nuovo sua
+    if not nascondi and _campo(a, "custode_stato") in ("attesa", "ritiro"):
+        con.close()
+        raise HTTPException(400, MSG_MAGAZZINO_IN_VIAGGIO[
+            _campo(a, "custode_stato")])
     if nascondi:
         if not NASCONDI_ANNUNCIO:
             con.close()
@@ -49537,6 +49697,32 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     if solo_punto:
         zone = tieni_solo_casa(zone)
         punto_sats, punto_eur, punto_dich = 0, 0.0, 0
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026). Qui arrivano solo annunci
+    # in vetrina o esauriti: quelli in attesa della merce o che tornano
+    # indietro sono 'nascosti', e la modifica non li apre. Con la merce
+    # gia' in magazzino i PEZZI non si scrivono da qui (li ha contati il
+    # custode, ed e' quel numero che fa fede) e il magazzino non si cambia
+    # — si passa da «🔙 Riprendi la merce». Dall'altra parte, «Da me» →
+    # un magazzino manda l'annuncio in attesa, come una pubblicazione.
+    try:
+        custode_nuovo = custode_da_payload(con, d, user["id"])
+        custode_prima = (int(_campo(a, "custode_id", 0) or 0)
+                         if _campo(a, "custode_stato") else 0)
+        if custode_prima:
+            if custode_nuovo not in (None, custode_prima):
+                raise HTTPException(400, MSG_MAGAZZINO_PEZZI)
+            quantita = int(a["quantita"] or 0)
+            custode_nuovo = None
+        if (custode_prima or custode_nuovo) and annuncio_da_magazzino(
+                {**dict(a), "consegna": consegna,
+                 "abbonamento": abbonamento,
+                 "prestito": 1 if (prestito_mod or e_prestito(a)) else 0}):
+            raise HTTPException(400, MSG_MAGAZZINO_COSA)
+        if custode_nuovo and _campo(a, "famiglia"):
+            raise HTTPException(400, MSG_MAGAZZINO_VARIANTI)
+    except HTTPException:
+        con.close()
+        raise
     in_corso = _ordini_vivi_annuncio(
         con, annuncio_id, ("released", "refunded", "annullato"), esclusi=True)
     # I POSTI GIA' PRESI NON FERMANO LA MODIFICA (18 dic 2026): chi
@@ -49772,6 +49958,13 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         _togli_file_ebook(ebook_rel)
         raise HTTPException(409, "Nel frattempo l'annuncio è cambiato: "
                                  "riaprilo e riprova")
+    # il magazzino scelto adesso (21 dic 2026): fuori dalla vetrina
+    # finche' la merce non arriva, nella stessa transazione
+    porta_al_magazzino = {}
+    if custode_nuovo:
+        manda_in_magazzino(con, annuncio_id, custode_nuovo, user["id"],
+                           quantita)
+        porta_al_magazzino = frase_porta_al_magazzino(con, custode_nuovo)
     # LE DOMANDE (6 nov 2026): chiave assente = si conservano, ma non
     # sopravvivono al digitale tolto — un annuncio che non offre piu'
     # il codice online non ha niente da chiedere alla cassa.
@@ -50051,7 +50244,9 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                              annuncio_id, user["id"])
         await avvisa_revisione(annuncio_id, motivo_dubbio)
         return {"ok": True, "id": annuncio_id, "revisione": True,
-                "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto}
+                "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto,
+                **({"magazzino": porta_al_magazzino}
+                   if porta_al_magazzino else {})}
     # NIENTE notifica ai moderatori sulla modifica APPROVATA (ago 2026,
     # decisione di Andrea): era rumore in un fiume gia' pieno, e non
     # chiedeva nessun gesto — i tre strati l'avevano appena promossa.
@@ -50096,6 +50291,14 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # la spunta, come dopo «Rifornisci»
     # (la modifica in revisione e' gia' uscita piu' su, senza toccare
     # canale ne' piazza: li aggiorna decidi_revisione all'approvazione)
+    if porta_al_magazzino:
+        # (21 dic 2026) in attesa della merce: in piazza e sul canale il
+        # gesto del «Nascondi»; tornera' tutto con «✅ Ricevuta»
+        if a["stato"] == "attivo":
+            _fuori_vetrina_per_magazzino(annuncio_id)
+        return {"ok": True, "id": annuncio_id, "esaurito": False,
+                "riattivato": False, "magazzino": porta_al_magazzino,
+                **conto_foto}
     asyncio.create_task(annuncio_su_nostr(
         annuncio_id,
         "sold" if (diventa_prestito or resta_esaurito) else "active",
@@ -50690,6 +50893,13 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
                       and int(a["quantita"] or 0) == 0)
     nuovo = ("venduto" if torna_esaurito else "attivo") \
         if esito == "pubblica" else "rimosso"
+    # IL MAGAZZINO (21 dic 2026): approvato mentre la merce deve ancora
+    # arrivare, l'annuncio aspetta fuori dalla vetrina — la vetrina la
+    # apre «✅ Ricevuta» del magazzino, coi pezzi contati
+    in_attesa_merce = (esito == "pubblica"
+                       and _campo(a, "custode_stato") == "attesa")
+    if in_attesa_merce:
+        nuovo = "nascosto"
     cur = con.execute(
         "UPDATE annunci SET stato=? WHERE id=? AND stato='revisione'",
         (nuovo, annuncio_id))
@@ -50734,6 +50944,13 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
                          "pubblicato" if esito == "pubblica" else "rifiutato",
                          "", a["titolo"], annuncio_id, a["venditore_id"],
                          admin_id)
+    if in_attesa_merce:
+        await notifica(a["venditore_id"],
+                       f"✅ <b>Il tuo annuncio «{a['titolo'][:60]}» è stato "
+                       f"approvato.</b> L'annuncio va in vendita appena il "
+                       f"magazzino conferma di aver ricevuto la merce.")
+        return True, (f"✅ Approvato (aspetta il magazzino): "
+                      f"«{html.escape(a['titolo'][:60])}»")
     if esito == "pubblica" and torna_esaurito:
         # niente vetrina, canale ne' avvisi di ricerca: in piazza il
         # testo nuovo esce come «sold», che e' quel che e'
@@ -55247,6 +55464,15 @@ def _leve_stato():
                          "quelli già partiti finiscono la loro strada"),
             _leva("Ore per pagare un ordine di gruppo", "GRUPPO_ORE_PAGARE",
                   GRUPPO_ORE_PAGARE),
+            # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): chi e' abilitato
+            # con /magazzino tiene la merce di altri venditori
+            _leva("Il magazzino per gli altri", "MAGAZZINI_ATTIVO",
+                  MAGAZZINI_ATTIVO,
+                  acceso="chi è abilitato con /magazzino tiene la merce di "
+                         "altri venditori e spedisce per loro",
+                  spento="niente merce nuova in magazzino; quella già "
+                         "depositata resta dov'è e gli ordini finiscono la "
+                         "loro strada"),
             # PRESTOLO (13 dic 2026): il prestito dei libri in sats
             _leva("Prestolo, il prestito dei libri", "PRESTOLO_ATTIVO",
                   PRESTOLO_ATTIVO,
@@ -65423,6 +65649,16 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
                     f"{frase_zona(zona, paese, _domestico(a))}: toglilo dal "
                     f"carrello, oppure scegli un'altra destinazione")
 
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): un pacco parte da UN
+    # posto — o tutto da chi vende, o tutto dallo stesso magazzino. Il
+    # trigger che scrive `ordini.custode_id` darebbe «nessuno» a un
+    # carrello misto, e chi vende si troverebbe a spedire merce che non
+    # ha in casa: si dice no qui, con la frase dei paesi diversi
+    if len({(_campo(a, "custode_id", 0) if _campo(a, "custode_stato")
+             == "in_casa" else 0) for a in tutti.values()}) > 1:
+        con.close()
+        raise HTTPException(400, MSG_MAGAZZINO_MISTO)
+
     # La VIA della spedizione, come nel mono (il venditore del set e'
     # UNO: una SELECT sola per lo spedizioniere). Lettura prima della
     # invoice: il patto del ricontrollo senza await non si tocca.
@@ -74912,6 +75148,15 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # vuota = la spedizione di sempre
     a_mano = globals().get("frase_hai_venduto_a_mano", lambda _c, _s: "")(
         o["consegna_scelta"], bool(e_set and len(righe) > 1))
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): se la merce sta da un
+    # magazzino, a chi vende non si dice «spedisci» ma chi spedisce per
+    # lui (voce 14 dei testi approvati); al magazzino va l'avviso suo,
+    # dopo «Hai venduto». Da `globals()` come i fratelli: un banco che
+    # ritaglia questa funzione da' il messaggio di sempre
+    spedisce_altri = globals().get("frase_spedisce_il_magazzino",
+                                   lambda _o: "")(o)
+    if spedisce_altri:
+        entro, riga_entro, a_mano = 0, "", spedisce_altri
     # (un negozio del carrello con piu' negozi puo' avere una riga sola:
     # allora la frase e' quella del pezzo singolo, 10 dic 2026)
     if e_set and len(righe) > 1:
@@ -75038,6 +75283,8 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         await notifica_ordine(o["venditore_id"], ordine_id, msg,
                        (BOTTONE_ORDINE_VENDUTO,
                         f"{URL_PUBBLICO}/?ordine={int(ordine_id)}"))
+    if spedisce_altri:
+        await avvisa_custode_ordine(ordine_id)
     # LA RICEVUTA DEL COMPRATORE, su OGNI strada dell'accredito: da qui
     # ci passano il poll della Mini App e le due funzioni dell'orologio,
     # e proprio in quelle lui non e' davanti allo schermo. Il titolo e'
@@ -77254,8 +77501,14 @@ async def segna_spedito(ordine_id: int, req: Request,
                                  "c'è un codice: se ce l'hai, scegli il "
                                  "corriere che l'ha stampato")
     con = db()
-    o = con.execute("SELECT * FROM ordini WHERE id=? AND venditore_id=? "
-                    "AND stato='locked'", (ordine_id, user["id"])).fetchone()
+    # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): lo spedito lo segna anche
+    # chi tiene la merce di QUESTO ordine (`ordini.custode_id`, scritto
+    # quando l'ordine nasce) — e' lui che fa il pacco. Tutto il resto
+    # della rotta resta di chi vende: gli avvisi, i soldi, la chat.
+    o = con.execute("SELECT * FROM ordini WHERE id=? AND (venditore_id=? "
+                    "OR (custode_id<>0 AND custode_id=?)) "
+                    "AND stato='locked'",
+                    (ordine_id, user["id"], user["id"])).fetchone()
     if not o:
         con.close()
         raise HTTPException(400, "Operazione non permessa")
@@ -134226,6 +134479,740 @@ async def comando_gruppo(mittente: dict, testo: str):
         "text": (f"✅ {nome} non apre più ordini di gruppo. Quelli in corso "
                  "finiscono la loro strada." if spegni else
                  f"✅ {nome} può aprire ordini di gruppo dal suo negozio."),
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+# ══ IL MAGAZZINO PER GLI ALTRI (21 dic 2026, cantiere magazzino) ═════════
+# Andrea, 21 dic: «possibilità di fare da magazzino/stoccaggio per prodotti
+# di altri. Stile Amazon Hub». Due letture sulla card, e lui ha scelto
+# «Tutte e due»: prima questa (la MERCE IN DEPOSITO presso un altro utente),
+# poi l'accensione dei punti di ritiro di casa (PUNTI_BARATTOLO, gia' nel
+# codice, zero accesi). Piano e testi approvati lo stesso giorno («Ok»):
+# /mnt/project-files/magazzino/testi-da-approvare.md, voci 1-16.
+#
+# LA STORIA, in quattro gesti:
+#   1. lo staff abilita un utente con `/magazzino @utente` (il calco di
+#      /gruppo): da li' nel suo Profilo c'e' «🏬 Il mio magazzino», dove
+#      scrive dove si porta la merce e il comune;
+#   2. chi vende, in Vendi o Modifica, sceglie «🏬 Dove sta la merce»:
+#      «Da me» o uno dei magazzini. L'annuncio NON va in vetrina: e'
+#      'nascosto' col bollino «⏳ Aspetta il magazzino», e chi vende legge
+#      l'indirizzo dove portarla;
+#   3. il custode conta i pezzi arrivati, con una FOTO obbligatoria:
+#      l'annuncio entra in vetrina e la quantita' e' quella contata — un
+#      fatto di chi tiene la merce, mai la parola di chi la vende;
+#   4. ogni ordine pagato arriva al custode («📦 Da spedire per …»), che
+#      segna lo spedito dalla rotta di sempre. I sats restano nel deposito
+#      di garanzia e vanno a CHI VENDE, come oggi: il custode non tocca un
+#      sat. «🔙 Riprendi la merce» chiude il giro all'indietro.
+#
+# LE TRE DECISIONI DI ANDREA (21 dic), che governano il cantiere:
+#   - IL COMPENSO se lo accordano fra loro: nessuna uscita di sats nuova
+#     verso un terzo (la stessa ragione dei punti di ritiro: il livello
+#     dell'incentivo fissa il livello della responsabilita', e un flusso
+#     nuovo sul percorso dei soldi e' un cantiere a se');
+#   - verso chi COMPRA risponde chi vende, come oggi; verso chi VENDE
+#     risponde il magazzino, e la foto coi pezzi contati e' la prova;
+#   - niente mappa e niente candidature aperte: si entra su invito.
+#
+# IL NOME INTERNO E' «CUSTODE»: «magazzino» nel codice e' gia' lo stock
+# del negozio collegato (`_coda_magazzino`). I testi per gli utenti dicono
+# «magazzino», le colonne e le funzioni «custode».
+#
+# LA LEVA NASCE ACCESA (regola di Andrea del 14 nov): spenta, nessun
+# annuncio nuovo va in magazzino e il cassetto sparisce; la merce gia'
+# depositata resta dov'e' e gli ordini nati finiscono la loro strada.
+try:
+    from config import MAGAZZINI_ATTIVO
+    MAGAZZINI_ATTIVO = MAGAZZINI_ATTIVO is not False
+except ImportError:
+    MAGAZZINI_ATTIVO = True
+
+MAGAZZINO_DOVE_MAX = 300           # indirizzo e orari, testo libero
+MAGAZZINO_COMUNE_MAX = 60
+MAGAZZINO_FOTO_BYTE_MAX = 15 * 1024 * 1024
+MAGAZZINO_PEZZI_MAX = 9999
+MAGAZZINO_CONSEGNE = ("spedizione", "ritiro", "entrambe")
+
+# LA FOTO DELLA MERCE CONTATA NON E' PUBBLICA: e' la prova fra due
+# persone, non una vetrina. Sta in buste/ (privata, gia' del servizio,
+# portata dal backup: la lezione degli screenshot dell'assistenza) e
+# si legge solo dalla sua rotta, che chiede chi sei. Il nome lo fa il
+# server, e la forma passa da una whitelist (regola ferrea 3).
+CUSTODE_FOTO_DIR = os.path.join(BUSTE_DIR, "magazzino")
+try:
+    os.makedirs(CUSTODE_FOTO_DIR, exist_ok=True)
+except OSError as e:
+    print(f"⚠️ Cartella delle foto del magazzino non creata: {e}")
+NOME_FOTO_CUSTODE = re.compile(r"^mg\d+_[0-9a-f]{16}\.jpg\Z")
+
+MSG_MAGAZZINO_SPENTO = "I magazzini sono in pausa: riprova più tardi"
+MSG_MAGAZZINO_NO = "Questo magazzino non è disponibile: scegline un altro"
+MSG_MAGAZZINO_COSA = ("In magazzino va solo la merce da spedire o "
+                      "consegnare a mano")
+MSG_MAGAZZINO_PEZZI = ("I pezzi li conta il magazzino: per cambiarli usa "
+                       "«🔙 Riprendi la merce»")
+MSG_MAGAZZINO_VARIANTI = ("Un annuncio con varianti o in palio non va in "
+                          "magazzino: pubblicalo «Da me»")
+MSG_MAGAZZINO_IN_VIAGGIO = {
+    "attesa": ("L'annuncio va in vendita appena il magazzino conferma di "
+               "aver ricevuto la merce"),
+    "ritiro": ("La merce sta tornando a te: lo rimetti in vetrina quando "
+               "il magazzino l'ha restituita")}
+MSG_MAGAZZINO_MISTO = ("Questi oggetti partono da posti diversi: si "
+                       "comprano uno per volta")
+
+
+def custode_abilitato(con, tg_id: int) -> bool:
+    """Chi puo' tenere la merce degli altri: gli abilitati con
+    `/magazzino`, e solo a leva accesa."""
+    if not MAGAZZINI_ATTIVO or not tg_id:
+        return False
+    r = con.execute("SELECT custode_dal FROM utenti WHERE tg_id=?",
+                    (tg_id,)).fetchone()
+    return bool(r and r["custode_dal"])
+
+
+def _custode_riga(con, tg_id: int):
+    return con.execute(
+        "SELECT tg_id, nome, username, negozio, custode_dal, custode_dove, "
+        "custode_comune FROM utenti WHERE tg_id=?", (tg_id,)).fetchone()
+
+
+def custode_pubblico(r) -> dict:
+    """Quel che di un magazzino legge CHIUNQUE: il nome, il comune e il
+    codice negozio (pubblico per costruzione: nessun tg_id esce). Il
+    «dove» no — lo legge solo chi ci lascia la merce."""
+    return {"codice": r["negozio"] or "",
+            "nome": (r["nome"] or "").strip() or "Magazzino",
+            "comune": (r["custode_comune"] or "").strip()}
+
+
+def magazzini_vivi(con, tranne: int = 0) -> list:
+    """I magazzini che la tendina di Vendi offre: abilitati, col «dove»
+    scritto (senza, chi vende non saprebbe dove portare la merce), mai
+    chi vende stesso."""
+    if not MAGAZZINI_ATTIVO:
+        return []
+    return [custode_pubblico(r) for r in con.execute(
+        "SELECT tg_id, nome, negozio, custode_comune FROM utenti "
+        "WHERE custode_dal>0 AND TRIM(custode_dove)<>'' AND negozio<>'' "
+        "AND tg_id<>? ORDER BY custode_dal", (int(tranne or 0),))]
+
+
+def _nome_per_avviso(r) -> str:
+    """«@utente» se c'e' lo username, il nome altrimenti: GREZZO, si
+    scappa all'assegnazione nell'HTML."""
+    if r and r["username"]:
+        return "@" + r["username"]
+    return ((r["nome"] if r else "") or "").strip() or "un venditore"
+
+
+def annuncio_da_magazzino(a) -> str:
+    """PURA: '' se l'annuncio puo' stare in un magazzino, il perche' se
+    no. Solo la merce che si tocca: niente digitale, servizi, case,
+    aste (vincolanti e a scadenza), prestiti, e niente annunci nati
+    fuori (Nostr, negozio collegato), il cui stock vive alla fonte."""
+    if (_campo(a, "consegna") not in MAGAZZINO_CONSEGNE
+            or _campo(a, "asta_base_sats", 0)
+            or _campo(a, "prestito", 0)
+            or _campo(a, "abbonamento", 0)
+            or _campo(a, "contatto_nostr") or _campo(a, "fonte")
+            or dal_negozio_collegato(a)):
+        return MSG_MAGAZZINO_COSA
+    return ""
+
+
+def custode_da_payload(con, d: dict, venditore_id: int):
+    """La scelta di «🏬 Dove sta la merce»: None = la chiave manca (il
+    client di ieri, o un form che non la mostra: si CONSERVA quel che
+    c'e'), 0 = «Da me», un tg_id = il magazzino scelto. Il client manda
+    il CODICE NEGOZIO, mai un numero d'account."""
+    if "magazzino" not in d:
+        return None
+    cod = str(d.get("magazzino") or "").strip()
+    if not cod:
+        return 0
+    if not MAGAZZINI_ATTIVO:
+        raise HTTPException(400, MSG_MAGAZZINO_SPENTO)
+    r = con.execute("SELECT tg_id, custode_dal, custode_dove FROM utenti "
+                    "WHERE negozio=? LIMIT 1", (cod[:40],)).fetchone()
+    if (not r or not r["custode_dal"]
+            or not (r["custode_dove"] or "").strip()
+            or int(r["tg_id"]) == int(venditore_id)):
+        raise HTTPException(400, MSG_MAGAZZINO_NO)
+    return int(r["tg_id"])
+
+
+def manda_in_magazzino(con, annuncio_id: int, custode_id: int,
+                       venditore_id: int, pezzi: int) -> None:
+    """L'annuncio va in attesa della merce: fuori dalla vetrina (lo stato
+    'nascosto', che ogni filtro di sempre lascia fuori da solo) e un
+    movimento 'deposito' aperto coi pezzi che chi vende dice di portare.
+    Le fatture mai pagate si chiudono, come nel «Nascondi». Nessun
+    commit: e' del chiamante, nella sua transazione."""
+    con.execute("UPDATE annunci SET custode_id=?, custode_stato='attesa', "
+                "stato=CASE WHEN stato='revisione' THEN 'revisione' "
+                "ELSE 'nascosto' END WHERE id=?", (custode_id, annuncio_id))
+    con.execute("UPDATE custode_movimenti SET stato='annullato', chiuso=? "
+                "WHERE annuncio_id=? AND stato='aperto'",
+                (int(time.time()), annuncio_id))
+    con.execute("INSERT INTO custode_movimenti(annuncio_id, custode_id, "
+                "venditore_id, tipo, pezzi_attesi, stato, creato) "
+                "VALUES(?,?,?,'deposito',?,'aperto',?)",
+                (annuncio_id, custode_id, venditore_id, max(int(pezzi or 0), 0),
+                 int(time.time())))
+    con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
+                "WHERE stato='creato' AND (annuncio_id=? OR id IN "
+                "(SELECT ordine_id FROM ordine_righe WHERE annuncio_id=?))",
+                (int(time.time()), annuncio_id, annuncio_id))
+
+
+def frase_porta_al_magazzino(con, custode_id: int) -> dict:
+    """La voce 11 dei testi approvati, coi pezzi per il client: il nome e
+    il «dove» del magazzino. Lo legge SOLO chi ci lascia la merce (la
+    rispondono pubblica, modifica e «I tuoi annunci»)."""
+    r = _custode_riga(con, custode_id)
+    if not r:
+        return {}
+    return {**custode_pubblico(r), "dove": (r["custode_dove"] or "").strip()}
+
+
+def con_il_dove_del_magazzino(righe: list) -> list:
+    """«I tuoi annunci» (21 dic 2026): sull'annuncio che aspetta la merce
+    chi vende rilegge dove portarla (la voce 11). Una copia per riga:
+    `arricchisci_righe_vetrina` condivide lo stesso custode fra le righe."""
+    for r in righe:
+        c = r.get("custode")
+        if c and r.get("custode_stato") == "attesa":
+            try:
+                con = db()
+                x = con.execute("SELECT custode_dove FROM utenti WHERE "
+                                "negozio=? LIMIT 1",
+                                (c.get("codice") or "",)).fetchone()
+                con.close()
+                r["custode"] = dict(c, dove=(x["custode_dove"] if x
+                                             else "") or "")
+            except Exception:
+                pass
+    return righe
+
+
+def _in_vetrina_dal_magazzino(a) -> None:
+    """I ganci di una pubblicazione, partiti quando la merce e' arrivata:
+    la stessa catena del ✅ del moderatore (`decidi_revisione`) — un
+    annuncio gia' stato in piazza si AGGIORNA, il nuovo esce per la
+    prima volta."""
+    annuncio_id = a["id"]
+    asyncio.create_task(annuncio_su_nostr(
+        annuncio_id, "active", solo_aggiornamento=bool(a["nostr_event_id"])))
+    if not a["post_canale_id"]:
+        accoda_promo(annuncio_id)
+    else:
+        asyncio.create_task(promo_venduto(annuncio_id, venduto=False))
+    accoda_match(annuncio_id)
+
+
+def _fuori_vetrina_per_magazzino(annuncio_id: int) -> None:
+    """Il gesto delle piazze del «Nascondi», parola per parola: su Nostr
+    «sold», sul canale la spunta."""
+    asyncio.create_task(annuncio_su_nostr(annuncio_id, "sold",
+                                          solo_aggiornamento=True))
+    asyncio.create_task(promo_venduto(annuncio_id, venduto=True))
+
+
+def _foto_custode_da_dataurl(dataurl) -> bytes:
+    """Dal data URL del telefono a un JPEG nudo, coi giudici delle foto
+    degli annunci (immagine vera, non anomala, senza metadati). Un 400
+    che dice cosa non va."""
+    m = re.match(r"^data:image/(jpeg|jpg|png|webp|heic|heif);base64,(.+)$",
+                 str(dataurl or ""), re.S)
+    if not m:
+        raise HTTPException(400, "📷 Serve una foto della merce")
+    try:
+        raw = base64.b64decode(m.group(2))
+    except Exception:
+        raise HTTPException(400, "La foto non si legge: riprova")
+    if not raw or len(raw) > MAGAZZINO_FOTO_BYTE_MAX:
+        raise HTTPException(400, "La foto è troppo pesante: riprova con "
+                                 "una più piccola")
+    if m.group(1) in ("heic", "heif"):
+        raw = converti_in_jpeg(raw) if (ImmaginePillow and pillow_heif) \
+            else None
+    elif not _e_immagine(raw):
+        raw = None
+    elif m.group(1) not in ("jpeg", "jpg") and ImmaginePillow:
+        raw = converti_in_jpeg(raw) or raw
+    if not raw or _foto_anomala(raw):
+        raise HTTPException(400, "La foto non si legge: riprova")
+    pulito = spoglia_metadati(raw) or converti_in_jpeg(raw)
+    if not pulito or not pulito.startswith(b"\xff\xd8\xff"):
+        raise HTTPException(400, "La foto non si legge: riprova")
+    return pulito
+
+
+def _magazzino_vista(con, custode_id: int) -> dict:
+    """«🏬 Il mio magazzino»: le quattro schede (voci 3-8 dei testi). Di
+    ogni ordine da spedire il custode vede QUEL CHE SERVE A SPEDIRE —
+    cosa, quanti, dove, entro quando — e niente prezzo: la
+    minimizzazione dei punti di ritiro, applicata a chi qui c'entra di
+    piu' (il pacco lo fa lui)."""
+    r = _custode_riga(con, custode_id)
+
+    def chi(vid):
+        return _nome_per_avviso(con.execute(
+            "SELECT nome, username FROM utenti WHERE tg_id=?",
+            (vid,)).fetchone())
+
+    def foto0(a):
+        try:
+            f = json.loads(a["foto"] or "[]")
+            return f[0] if f else ""
+        except (TypeError, ValueError):
+            return ""
+
+    in_arrivo, da_restituire = [], []
+    for m in con.execute(
+            "SELECT m.*, a.titolo, a.foto FROM custode_movimenti m "
+            "JOIN annunci a ON a.id=m.annuncio_id WHERE m.custode_id=? "
+            "AND m.stato='aperto' ORDER BY m.creato", (custode_id,)):
+        voce = {"id": m["id"], "annuncio_id": m["annuncio_id"],
+                "titolo": m["titolo"] or "", "foto": foto0(m),
+                "venditore": chi(m["venditore_id"]), "creato": m["creato"]}
+        if m["tipo"] == "deposito":
+            in_arrivo.append(dict(voce, pezzi_attesi=m["pezzi_attesi"]))
+        else:
+            da_restituire.append(dict(voce, pezzi=m["pezzi"]))
+    in_casa = [{"annuncio_id": a["id"], "titolo": a["titolo"] or "",
+                "foto": foto0(a), "venditore": chi(a["venditore_id"]),
+                "pezzi": int(a["quantita"] or 0)}
+               for a in con.execute(
+                   "SELECT id, titolo, foto, venditore_id, quantita "
+                   "FROM annunci WHERE custode_id=? AND custode_stato="
+                   "'in_casa' ORDER BY id", (custode_id,))]
+    da_spedire = []
+    for o in con.execute(
+            "SELECT * FROM ordini WHERE custode_id=? AND stato='locked' "
+            "ORDER BY pagato_il", (custode_id,)):
+        righe = [(x["titolo"] or "", int(x["quantita"] or 1))
+                 for x in con.execute(
+                     "SELECT titolo, quantita FROM ordine_righe "
+                     "WHERE ordine_id=? ORDER BY id", (o["id"],))]
+        if not righe:
+            a = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                            (o["annuncio_id"],)).fetchone()
+            righe = [((a["titolo"] if a else "") or "",
+                      int(_campo(o, "quantita", 1) or 1))]
+        voce = {"id": o["id"], "righe": [{"titolo": t, "quantita": q}
+                                         for t, q in righe],
+                "venditore": chi(o["venditore_id"]),
+                "consegna": o["consegna_scelta"] or "",
+                "punto": o["punto_ritiro"] or "",
+                "spedire_entro": spedire_entro(
+                    o["stato"], o["consegna_scelta"], o["pagato_il"],
+                    o["creato"], _campo(o, "punto_obiettato_il", 0),
+                    _campo(o, "giorni_spedizione", 0))}
+        if o["indirizzo"] and not o["indirizzo_purgato_il"]:
+            dati = _indirizzo_letto(o["indirizzo"]) or {}
+            voce["indirizzo"] = {c: dati.get(c, "")
+                                 for c, _e, _t, _s in CAMPI_INDIRIZZO}
+        da_spedire.append(voce)
+    return {"abilitato": bool(r and r["custode_dal"]) and MAGAZZINI_ATTIVO,
+            "dove": (r["custode_dove"] if r else "") or "",
+            "comune": (r["custode_comune"] if r else "") or "",
+            "in_arrivo": in_arrivo, "in_casa": in_casa,
+            "da_spedire": da_spedire, "da_restituire": da_restituire}
+
+
+@app.get("/api/magazzini")
+async def elenco_magazzini(x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """La tendina «🏬 Dove sta la merce» di Vendi: i magazzini aperti,
+    senza chi chiede. Vuota a leva spenta: allora la riga non c'e'."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        return {"magazzini": magazzini_vivi(con, user["id"])}
+    finally:
+        con.close()
+
+
+@app.get("/api/magazzino")
+async def il_mio_magazzino(x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """«🏬 Il mio magazzino». Chi non e' abilitato riceve `abilitato:
+    false` e liste vuote: il cassetto non si mostra (il patto dei pacchi
+    al punto: la domanda la fa il server)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        if not custode_abilitato(con, user["id"]):
+            return {"abilitato": False, "in_arrivo": [], "in_casa": [],
+                    "da_spedire": [], "da_restituire": []}
+        return _magazzino_vista(con, user["id"])
+    finally:
+        con.close()
+
+
+@app.post("/api/magazzino/impostazioni")
+async def magazzino_impostazioni(req: Request,
+                                 x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """«Dove si porta la merce» (indirizzo e orari) e il comune che legge
+    chi compra. Senza il «dove» il magazzino non compare in Vendi."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    dove = " ".join(str(d.get("dove") or "").split())[:MAGAZZINO_DOVE_MAX]
+    comune = " ".join(str(d.get("comune") or "").split())[
+        :MAGAZZINO_COMUNE_MAX]
+    con = db()
+    try:
+        if not custode_abilitato(con, user["id"]):
+            raise HTTPException(400, "Operazione non permessa")
+        con.execute("UPDATE utenti SET custode_dove=?, custode_comune=? "
+                    "WHERE tg_id=?", (dove, comune, user["id"]))
+        con.commit()
+        return {"ok": True, "dove": dove, "comune": comune}
+    finally:
+        con.close()
+
+
+@app.post("/api/magazzino/{mov_id}/ricevuta")
+async def magazzino_ricevuta(mov_id: int, req: Request,
+                             x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """«✅ Ricevuta»: il custode conta i pezzi arrivati e li fotografa.
+    Da qui l'annuncio e' in vetrina e la quantita' e' quella contata.
+
+    LA FOTO E' OBBLIGATORIA (voce 6 dei testi): e' la prova del patto —
+    verso chi vende risponde il magazzino, e senza un fatto con una data
+    quella frase non varrebbe niente.
+
+    IDEMPOTENTE: il movimento si chiude con un CAS su 'aperto', quindi il
+    secondo tocco su rete lenta trova 0 righe e risponde 409 senza
+    riscrivere la quantita'."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    try:
+        pezzi = int(d.get("pezzi"))
+    except (TypeError, ValueError):
+        pezzi = 0
+    if not 1 <= pezzi <= MAGAZZINO_PEZZI_MAX:
+        raise HTTPException(400, "Quanti pezzi sono arrivati? Scrivi un "
+                                 "numero da 1 in su")
+    con = db()
+    try:
+        m = con.execute("SELECT * FROM custode_movimenti WHERE id=? AND "
+                        "custode_id=? AND tipo='deposito' AND stato='aperto'",
+                        (mov_id, user["id"])).fetchone()
+        if not m or not custode_abilitato(con, user["id"]):
+            raise HTTPException(400, "Operazione non permessa")
+    finally:
+        con.close()
+    jpeg = await asyncio.to_thread(_foto_custode_da_dataurl, d.get("foto"))
+    nome = f"mg{int(mov_id)}_{secrets.token_hex(8)}.jpg"
+    try:
+        with open(os.path.join(CUSTODE_FOTO_DIR, nome), "wb") as f:
+            f.write(jpeg)
+    except OSError as e:
+        print(f"⚠️ Foto del magazzino non salvata ({e})")
+        raise HTTPException(503, "La foto non si salva adesso: riprova tra "
+                                 "poco")
+    adesso = int(time.time())
+    con = db()
+    try:
+        cur = con.execute("UPDATE custode_movimenti SET stato='fatto', "
+                          "pezzi=?, foto=?, chiuso=? WHERE id=? AND "
+                          "stato='aperto'", (pezzi, nome, adesso, mov_id))
+        if cur.rowcount != 1:
+            con.rollback()
+            raise HTTPException(409, "Già segnata: ricarica la pagina")
+        a = con.execute("SELECT * FROM annunci WHERE id=?",
+                        (m["annuncio_id"],)).fetchone()
+        # la merce arrivata va in vetrina; un annuncio ancora in
+        # revisione ci andra' col ✅ del moderatore (che ora la trova
+        # 'in_casa'), e quello che chi vende ha tolto nel frattempo
+        # resta dov'e'
+        in_vetrina = bool(a and a["stato"] == "nascosto"
+                          and a["custode_stato"] == "attesa")
+        con.execute("UPDATE annunci SET custode_stato='in_casa', quantita=?, "
+                    "quantita_max=MAX(quantita_max,?), stato=CASE WHEN "
+                    "stato='nascosto' THEN 'attivo' ELSE stato END "
+                    "WHERE id=? AND custode_id=? AND custode_stato='attesa'",
+                    (pezzi, pezzi, m["annuncio_id"], user["id"]))
+        con.commit()
+    finally:
+        con.close()
+    if in_vetrina:
+        _in_vetrina_dal_magazzino(a)
+    return {"ok": True, "pezzi": pezzi}
+
+
+@app.post("/api/magazzino/{mov_id}/restituiti")
+async def magazzino_restituiti(mov_id: int,
+                               x_tg_init_data: str = Header(""),
+                               barattolo_sessione: str = Cookie("")):
+    """«✅ Restituiti»: la merce e' tornata a chi vende. L'annuncio resta
+    fuori dalla vetrina, «Da me», coi pezzi tornati: chi vende lo rimette
+    in vetrina quando vuole (il «Nascondi» di sempre, all'indietro).
+    Vale anche a leva spenta e per chi non e' piu' abilitato: la merce
+    che ha in casa resta sua da restituire (voce 2 dei testi)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        m = con.execute("SELECT * FROM custode_movimenti WHERE id=? AND "
+                        "custode_id=? AND tipo='ritiro' AND stato='aperto'",
+                        (mov_id, user["id"])).fetchone()
+        if not m:
+            raise HTTPException(400, "Operazione non permessa")
+        cur = con.execute("UPDATE custode_movimenti SET stato='fatto', "
+                          "chiuso=? WHERE id=? AND stato='aperto'",
+                          (adesso, mov_id))
+        if cur.rowcount != 1:
+            con.rollback()
+            raise HTTPException(409, "Già segnata: ricarica la pagina")
+        con.execute("UPDATE annunci SET custode_id=0, custode_stato='' "
+                    "WHERE id=? AND custode_id=? AND custode_stato='ritiro'",
+                    (m["annuncio_id"], user["id"]))
+        con.commit()
+        return {"ok": True}
+    finally:
+        con.close()
+
+
+@app.post("/api/listings/{annuncio_id}/riprendi")
+async def riprendi_merce(annuncio_id: int,
+                         x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """«🔙 Riprendi la merce» (voce 13): chi vende chiede indietro i pezzi.
+
+    - merce ancora in arrivo ('attesa'): il deposito si annulla e
+      l'annuncio torna «Da me» e in vetrina, com'era prima della scelta;
+    - merce in casa: l'annuncio esce dalla vetrina e il custode riceve
+      «🔙 … rivuole N pezzi». Con zero pezzi non c'e' niente da ridare,
+      e l'annuncio torna «Da me» subito.
+    GLI ORDINI IN CORSO FERMANO IL GESTO, con la guardia larga del
+    «Nascondi»: un ordine pagato aspetta che il custode spedisca proprio
+    quella merce."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=? "
+                        "AND custode_id>0", (annuncio_id, user["id"])).fetchone()
+        if not a or a["custode_stato"] not in ("attesa", "in_casa"):
+            raise HTTPException(400, "Operazione non permessa")
+        if a["custode_stato"] == "in_casa":
+            if _ordini_vivi_annuncio(
+                    con, annuncio_id,
+                    ("released", "refunded", "annullato", "creato"),
+                    esclusi=True):
+                raise HTTPException(400, "C'è un ordine in corso su questo "
+                                         "annuncio: potrai riprendere la "
+                                         "merce quando è concluso")
+            if _riservati(con, annuncio_id):
+                raise HTTPException(400, "Qualcuno lo sta pagando proprio "
+                                         "ora: riprova tra qualche minuto")
+        custode = a["custode_id"]
+        pezzi = int(a["quantita"] or 0)
+        era_in_vetrina = a["stato"] == "attivo"
+        if a["custode_stato"] == "attesa":
+            con.execute("UPDATE custode_movimenti SET stato='annullato', "
+                        "chiuso=? WHERE annuncio_id=? AND stato='aperto'",
+                        (adesso, annuncio_id))
+            con.execute("UPDATE annunci SET custode_id=0, custode_stato='', "
+                        "stato=CASE WHEN stato='nascosto' THEN (CASE WHEN "
+                        "quantita>0 THEN 'attivo' ELSE 'venduto' END) "
+                        "ELSE stato END WHERE id=?", (annuncio_id,))
+            esito = "annullato"
+        elif pezzi <= 0:
+            con.execute("UPDATE annunci SET custode_id=0, custode_stato='' "
+                        "WHERE id=?", (annuncio_id,))
+            esito = "vuoto"
+        else:
+            con.execute("UPDATE annunci SET custode_stato='ritiro', "
+                        "stato=CASE WHEN stato='attivo' THEN 'nascosto' "
+                        "ELSE stato END WHERE id=?", (annuncio_id,))
+            con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
+                        "WHERE stato='creato' AND (annuncio_id=? OR id IN "
+                        "(SELECT ordine_id FROM ordine_righe WHERE "
+                        "annuncio_id=?))", (adesso, annuncio_id, annuncio_id))
+            con.execute("INSERT INTO custode_movimenti(annuncio_id, "
+                        "custode_id, venditore_id, tipo, pezzi, stato, "
+                        "creato) VALUES(?,?,?,'ritiro',?,'aperto',?)",
+                        (annuncio_id, custode, user["id"], pezzi, adesso))
+            esito = "ritiro"
+        dopo = con.execute("SELECT * FROM annunci WHERE id=?",
+                           (annuncio_id,)).fetchone()
+        venditore = con.execute("SELECT nome, username FROM utenti "
+                                "WHERE tg_id=?", (user["id"],)).fetchone()
+        con.commit()
+    finally:
+        con.close()
+    if esito == "annullato" and dopo["stato"] == "attivo":
+        _in_vetrina_dal_magazzino(dopo)
+    elif esito == "ritiro":
+        if era_in_vetrina:
+            _fuori_vetrina_per_magazzino(annuncio_id)
+        # voce 8 dei testi approvati
+        await notifica(custode,
+                       f"🔙 {html.escape(_nome_per_avviso(venditore))} "
+                       f"rivuole {pezzi} "
+                       f"{'pezzo' if pezzi == 1 else 'pezzi'} di "
+                       f"«{html.escape((a['titolo'] or '')[:60])}».",
+                       ("🏬 Il mio magazzino", f"{URL_PUBBLICO}/?magazzino=1"))
+    return {"ok": True, "esito": esito}
+
+
+@app.get("/api/magazzino/foto/{mov_id}")
+async def magazzino_foto(mov_id: int, x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """La foto della merce contata: la leggono il custode, chi vende e i
+    moderatori — le tre persone a cui serve come prova. Il 400 opaco
+    prima dell'esistenza."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    m = con.execute("SELECT * FROM custode_movimenti WHERE id=?",
+                    (mov_id,)).fetchone()
+    con.close()
+    if (not m or user["id"] not in (m["custode_id"], m["venditore_id"])
+            and not e_admin(user["id"])):
+        raise HTTPException(400, "Operazione non permessa")
+    nome = m["foto"] or ""
+    percorso = os.path.join(CUSTODE_FOTO_DIR, nome)
+    if not NOME_FOTO_CUSTODE.match(nome) or not os.path.exists(percorso):
+        raise HTTPException(404, "Nessuna foto")
+    return FileResponse(percorso, media_type="image/jpeg",
+                        headers={"Cache-Control": "private, no-store"})
+
+
+async def avvisa_custode_ordine(ordine_id: int) -> None:
+    """La voce 7 dei testi approvati: al custode, l'ordine pagato da
+    spedire. Fail-open: un guasto qui non ferma l'incasso, e l'ordine e'
+    comunque nella sua scheda «Da spedire»."""
+    try:
+        con = db()
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        if not o or not _campo(o, "custode_id", 0):
+            con.close()
+            return
+        venditore = con.execute("SELECT nome, username FROM utenti "
+                                "WHERE tg_id=?",
+                                (o["venditore_id"],)).fetchone()
+        righe = [(x["titolo"] or "", int(x["quantita"] or 1))
+                 for x in con.execute("SELECT titolo, quantita FROM "
+                                      "ordine_righe WHERE ordine_id=? "
+                                      "ORDER BY id", (ordine_id,))]
+        if not righe:
+            a = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                            (o["annuncio_id"],)).fetchone()
+            righe = [((a["titolo"] if a else "") or "",
+                      int(_campo(o, "quantita", 1) or 1))]
+        con.close()
+        cosa = ", ".join(f"{html.escape(t[:50])} ×{q}" for t, q in righe)
+        entro = spedire_entro(o["stato"], o["consegna_scelta"],
+                              o["pagato_il"], o["creato"], 0,
+                              _campo(o, "giorni_spedizione", 0))
+        testo = (f"📦 Da spedire per "
+                 f"{html.escape(_nome_per_avviso(venditore))}: ordine "
+                 f"#{int(ordine_id)}, {cosa}."
+                 + (f" Spedisci entro {giorno_entro(entro)}." if entro
+                    else ""))
+        await notifica(o["custode_id"], testo,
+                       ("🏬 Il mio magazzino", f"{URL_PUBBLICO}/?magazzino=1"))
+    except Exception as e:
+        print(f"⚠️ Avviso al magazzino per l'ordine {ordine_id} non "
+              f"partito ({e})")
+
+
+def frase_spedisce_il_magazzino(o) -> str:
+    """La voce 14 dei testi approvati, per «Hai venduto»: al posto di
+    «spedisci» chi vende legge chi spedisce per lui. '' senza custode."""
+    cid = _campo(o, "custode_id", 0)
+    if not cid:
+        return ""
+    try:
+        con = db()
+        r = _custode_riga(con, cid)
+        con.close()
+    except Exception:
+        r = None
+    nome = ((r["nome"] if r else "") or "").strip() or "Il magazzino"
+    return f"📦 {html.escape(nome)} spedisce per te l'ordine #{int(o['id'])}."
+
+
+# ── /magazzino: CHI PUO' TENERE LA MERCE DEGLI ALTRI (il calco di /gruppo)
+async def comando_magazzino(mittente: dict, testo: str):
+    """`/magazzino` — chi fa da magazzino per altri venditori (21 dic
+    2026). Solo admin. `/magazzino` elenca, `/magazzino @utente` abilita,
+    `/magazzino togli @utente` (o `/magazzino @utente spento`) richiude:
+    niente merce nuova, e quella che ha in casa resta sua da restituire."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("Per abilitare: <code>/magazzino @username</code> · per "
+             "richiudere: <code>/magazzino togli @username</code> (vanno "
+             "bene anche la npub, il numero dell'account o il codice del "
+             "negozio)")
+    spegni = False
+    if pezzi and pezzi[0].lower() in ("togli", "spegni"):
+        spegni, pezzi = True, pezzi[1:]
+    elif len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-"):
+        spegni, pezzi = True, pezzi[:1]
+
+    def chi(r) -> str:
+        return html.escape(_nome_per_avviso(r))
+
+    con = db()
+    try:
+        if not pezzi and not spegni:
+            righe = [f"• {chi(r)} (tg {int(r['tg_id'])}) — dal "
+                     f"{_data_sponsor(r['custode_dal'])}"
+                     + (f" · {html.escape(r['custode_comune'])}"
+                        if r["custode_comune"] else "")
+                     for r in con.execute(
+                         "SELECT tg_id, nome, username, custode_dal, "
+                         "custode_comune FROM utenti WHERE custode_dal>0 "
+                         "ORDER BY custode_dal").fetchall()]
+            testo_r = ("🏬 <b>Chi fa da magazzino</b>\n" + "\n".join(righe)
+                       if righe else "🏬 Nessuno fa da magazzino.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\n" + aiuto,
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        if len(pezzi) != 1:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": aiuto, "parse_mode": "HTML"})
+        r, perche = _trova_per_digitale(con, pezzi[0])
+        if r:
+            r = con.execute("SELECT tg_id, nome, username, custode_dal "
+                            "FROM utenti WHERE tg_id=?",
+                            (r["tg_id"],)).fetchone()
+        if not r:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "❌ " + html.escape(perche or "Account non trovato.")
+                        + "\n\n" + aiuto, "parse_mode": "HTML"})
+        nome = chi(r)
+        if spegni:
+            con.execute("UPDATE utenti SET custode_dal=0, custode_da=0 "
+                        "WHERE tg_id=?", (r["tg_id"],))
+        elif not r["custode_dal"]:
+            con.execute("UPDATE utenti SET custode_dal=?, custode_da=? "
+                        "WHERE tg_id=?", (int(time.time()), chat, r["tg_id"]))
+        con.commit()
+    finally:
+        con.close()
+    await notifica_admin(f"🏬 Magazzino: {nome} "
+                         f"{'richiuso' if spegni else 'abilitato'} "
+                         f"(da tg {chat})", argomento="riepiloghi")
+    # voci 1 e 2 dei testi approvati
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": (f"🚫 {nome} non fa più da magazzino. La merce che ha in "
+                 "casa resta sua da restituire." if spegni else
+                 f"✅ {nome} ora può fare da magazzino per altri "
+                 "venditori."),
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
 
 

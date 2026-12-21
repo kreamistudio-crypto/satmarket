@@ -2188,3 +2188,9 @@ frase: Cerchi una casa o qualcuno che lavori vicino a te? In B&Barattolo e nella
 dove: B&Barattolo → accanto a «📅 Quando?» → «🗺️ Mappa»; ₿ottega → sotto il campo di ricerca → «🗺️ Mappa».
 leva: SEZIONI_MAPPA
 pubblico: sì
+
+## 2026-12-21 · magazzino-per-gli-altri
+frase: Non hai spazio o tempo per spedire? Ora puoi lasciare la merce da un magazzino di Barattolo: in Vendi scegli «🏬 Dove sta la merce», porti i pezzi, e quando qualcuno compra la spedisce lui. Tu incassi come sempre.
+dove: Vendi → «🏬 Dove sta la merce»; chi tiene un magazzino: Profilo → «🏬 Il mio magazzino».
+leva: MAGAZZINI_ATTIVO
+pubblico: sì

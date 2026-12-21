@@ -23127,6 +23127,12 @@ document.getElementById('cartello')?.remove();</script>
           <option value="ingombrante">Ingombrante — serve un furgone</option>
         </select>
         <button type="button" class="campo-scelta" id="sellTagliaBtn" onclick="apriPicker('sellTaglia')" aria-haspopup="dialog"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
+      <!-- «🏬 DOVE STA LA MERCE» (21 dic 2026, cantiere magazzino): solo se
+           c'e' almeno un magazzino aperto e la merce si tocca (spedizione
+           o ritiro). La disegna aggiornaMagazzinoForm. -->
+      <div class="field" id="sellMagazzinoField" style="display:none"><label>🏬 Dove sta la merce</label>
+        <select id="sellMagazzino" onchange="aggiornaMagazzinoNota()"><option value="">Da me</option></select>
+        <div id="sellMagazzinoNota" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div></div>
       <div class="field"><label id="zonaLabel">Zona (facoltativa)</label>
         <input id="sellZone" list="zonaList" placeholder="Es. Pavia (PV)" oninput="suggerisciZona(this.value)" onblur="controllaZona()" autocomplete="off">
         <datalist id="zonaList"></datalist>
@@ -23751,6 +23757,15 @@ document.getElementById('cartello')?.remove();</script>
       <div class="acc" id="accPunto" style="display:none">
         <button class="acc-h" onclick="toggleAcc('accPunto')"><span class="em">🏪</span>Pacchi al tuo punto <span class="conta" id="puntoConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="puntoBlocco"></div></div>
+      </div>
+      <!-- IL MIO MAGAZZINO (21 dic 2026, cantiere magazzino): compare SOLO
+           a chi lo staff ha abilitato con /magazzino — la domanda la fa il
+           server, come per i pacchi al punto. E' una lista di LAVORO
+           (merce da ricevere, da spedire, da restituire), quindi sta qui
+           accanto ai pacchi, non fra le impostazioni. -->
+      <div class="acc" id="accMagazzino" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accMagazzino')"><span class="em">🏬</span>Il mio magazzino <span class="conta" id="magazzinoConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="magazzinoBlocco"></div></div>
       </div>
         </div>
       </div>
@@ -25776,6 +25791,22 @@ document.getElementById('cartello')?.remove();</script>
     <h3>🧺 Apri un ordine di gruppo</h3>
     <div id="gruppoNuovoCorpo"></div>
   </div>
+  <!-- «✅ RICEVUTA» (21 dic 2026, cantiere magazzino): il magazzino conta
+       i pezzi arrivati e li fotografa. La foto e' obbligatoria: e' la
+       prova del patto verso chi vende. Lo riempie apriRicevutaMagazzino. -->
+  <div class="sheet" id="magRicevutaSheet">
+    <div class="grab"></div>
+    <h3>✅ Ricevuta</h3>
+    <div id="magRicTestata" style="display:flex;align-items:center;gap:10px;margin-bottom:10px"></div>
+    <div class="field"><label>Quanti pezzi sono arrivati?</label>
+      <input id="magRicPezzi" type="number" inputmode="numeric" min="1" step="1" autocomplete="off"></div>
+    <div class="field">
+      <input id="magRicFoto" type="file" accept="image/*" hidden onchange="magRicevutaFoto(this)">
+      <button type="button" class="btn ghost" onclick="el('magRicFoto').click()">📷 Foto della merce (obbligatoria)</button>
+      <div id="magRicAnteprima" style="margin-top:8px"></div></div>
+    <button class="btn orange" id="magRicInvia" style="margin-top:12px" onclick="inviaRicevutaMagazzino(this)">Conferma</button>
+    <button class="btn ghost" onclick="navIndietro()">Annulla</button>
+  </div>
   <div class="sheet" id="rifornisciSheet">
     <div class="grab"></div>
     <!-- Titolo e verbo del bottone cambiano col numero: da un annuncio
@@ -26427,6 +26458,9 @@ function percorsoDaStartapp(p){
   /* le prenotazioni del B&B (13 dic 2026): il tasto «🛏️ Apri le
      prenotazioni» dei loro avvisi, che `apriPrenotazioniDaUrl` apre */
   if (p === 'prenotazioni') return '/?prenotazioni=1';
+  /* il magazzino per gli altri (21 dic 2026): «🏬 Il mio magazzino» dei
+     suoi avvisi, che `apriMagazzinoDaUrl` apre */
+  if (p === 'magazzino') return '/?magazzino=1';
   /* GLI ORDINI DI GRUPPO (13 dic 2026): `gruppo_<id>`, il tasto «Apri» /
      «Paga ora» dei loro avvisi. Si rilegge in `/?gruppo=<id>`, che
      `apriGruppoDaUrl` sa aprire */
@@ -26853,6 +26887,8 @@ function startappDaLink(link, base){
   if (u === base + '/?sbaratto=1') return 'sbaratto';
   /* le prenotazioni del B&B (13 dic 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?prenotazioni=1') return 'prenotazioni';
+  /* il magazzino per gli altri (21 dic 2026): il gemello di `_startapp_da_link` */
+  if (u === base + '/?magazzino=1') return 'magazzino';
   /* le sezioni sopra il Market (13 dic 2026): il gemello di `_startapp_da_link` */
   const sz = /^\/sezione\/(bnb|libri|motori|lavoro|gift|mangiare|olistica)$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
   if (sz) return 'sez_' + sz[1];
@@ -28122,6 +28158,11 @@ function mapListing(a){
     /* «⏳ Spedisco entro N giorni» (10 dic 2026, cantiere giorni-
        spedizione): 0 = di serie. Il server manda 0 a leva spenta. */
     giorniSped:Number(a.giorni_spedizione)||0,
+    /* IL MAGAZZINO PER GLI ALTRI (21 dic 2026): chi tiene la merce
+       ({codice, nome, comune}; a chi vende anche il «dove») e a che
+       punto e' ('' | 'attesa' | 'in_casa' | 'ritiro'). Mai un tg_id. */
+    custode:(a.custode && typeof a.custode === 'object') ? a.custode : null,
+    custodeStato:String(a.custode_stato || ''),
     /* le reti di locker/punti a cui il venditore consegna davvero (26 nov
        2026): le giudica il SERVER (`reti_punto`, il giudice della cassa)
        e qui si mostrano soltanto. Assente = server di ieri = nessuna
@@ -44094,6 +44135,10 @@ function righeInfoSpedizione(l){
      promessa di chi vende, letta PRIMA di pagare */
   if (spedisce(l) && l.giorniSped > 0)
     out.push(`<li>⏳ Spedisce entro ${l.giorniSped} giorni dal pagamento</li>`);
+  /* «📦 Parte da» (21 dic 2026, cantiere magazzino): la merce sta da un
+     altro, ed e' lui che spedisce o consegna */
+  const mag = magazzinoDi(l);
+  if (mag) out.push(`<li>${rigaParteDa(mag)}</li>`);
   return out;
 }
 /* IL VIAGGIO DI CHI VENDE (16 dic 2026, caso Luca): se l'ha acceso
@@ -48986,6 +49031,12 @@ function renderAcquisto(){
   const gSped = typeof giorniSpedCassa === 'function' ? giorniSpedCassa(d) : 0;
   if (gSped > 0 && (d.via==='casa' || d.via==='punto'))
     note += `<div class="acq-nota">⏳ Spedisce entro <b>${gSped} giorni</b> dal pagamento</div>`;
+  /* IL MAGAZZINO DI CHI VENDE (21 dic 2026): chi compra sa prima di
+     pagare che il suo indirizzo lo legge anche chi spedisce */
+  const magC = (d.via==='casa' || d.via==='punto') && typeof magazzinoCassa === 'function'
+    ? magazzinoCassa(d) : null;
+  if (magC)
+    note += `<div class="acq-nota">Lo spedisce ${esc(magC.nome)}, il magazzino di chi vende: il tuo indirizzo lo vede solo per spedire.</div>`;
   /* E CON LEI LA RIGA CHE SPIEGAVA LA CONVERSIONE (ago 2026, stessa
      decisione): era la didascalia di un segno che il ≈ dice gia' da
      se', accanto a ogni cifra che lo porta. IL ≈ NON SI TOCCA —
@@ -51816,7 +51867,8 @@ function openDetail(id){
                 quantita' vive sui relay) ne' sul servizio (non ha
                 scorte). LA SCORTA DI CODICI (24 nov 2026) solo sul
                 codice online puro (scortaPossibile). */''}${(() => {
-              const altro = ((l.nostr || l.consegna === 'servizio') ? '' : `<button onclick="apriRifornisci(${l.id})">🔄 Aggiorna i pezzi</button>`)
+              /* (21 dic 2026) la merce in un magazzino: i pezzi li conta lui */
+              const altro = (l.custodeStato ? '' : ((l.nostr || l.consegna === 'servizio') ? '' : `<button onclick="apriRifornisci(${l.id})">🔄 Aggiorna i pezzi</button>`))
                 + (scortaPossibile(l) ? `<button onclick="apriScorta(${l.id})">🔑 Codici pronti</button>` : '');
               return altro ? `<div class="mio-altro">${altro}</div>` : '';
             })()}
@@ -54413,6 +54465,7 @@ function closeSheet(){
   el('bzMiniSheet').classList.remove('open');
   el('sbarattoInfoSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
+  el('magRicevutaSheet')?.classList.remove('open');   /* il magazzino (21 dic 2026) */
   el('bnbSheet')?.classList.remove('open');
   el('bnbQuandoSheet')?.classList.remove('open');   /* le date della pagina B&B (14 dic 2026) */
   el('bebSheet')?.classList.remove('open');          /* l'import da beb.it (17 dic 2026) */
@@ -66836,6 +66889,7 @@ function renderIdentita(){
   renderSlugNegozio();
   renderRicerche();
   renderPuntoPacchi();
+  renderMagazzino();
   renderNumeriNegozio();
   /* L'ALTRA CATENA che decide la visibilita' dei cassetti: questa
      non e' nella lista del reload dati, quindi le sezioni si
@@ -70004,6 +70058,306 @@ async function segnaPaccoRicevuto(btn, id){
       finally { fine(); }
     }
   });
+}
+
+/* ══ IL MAGAZZINO PER GLI ALTRI (21 dic 2026, cantiere magazzino; la
+   richiesta di Andrea «stile Amazon Hub», testi approvati) ═══════════
+   Chi vende lascia la merce a un altro utente, abilitato dallo staff con
+   /magazzino: quando qualcuno compra la spedisce (o la consegna) lui, e i
+   sats vanno a chi vende come sempre. Le regole le tiene il server
+   (`/api/magazzin…`, «IL MAGAZZINO PER GLI ALTRI» in server.py); qui si
+   disegna e si chiede. Tre pezzi:
+   - in Vendi la tendina «🏬 Dove sta la merce» (aggiornaMagazzinoForm);
+   - in «I tuoi annunci» il bollino, il «dove» e «🔙 Riprendi la merce»;
+   - nel Profilo di chi tiene il magazzino «🏬 Il mio magazzino». */
+
+/* PURE */
+const magazzinoDi = l => (l && l.custodeStato === 'in_casa' && l.custode
+  && l.custode.nome) ? l.custode : null;
+const rigaParteDa = m => '📦 Parte da ' + esc(m.nome)
+  + (m.comune ? ', ' + esc(m.comune) : '');
+const etichettaMagazzino = m => 'Da ' + m.nome + (m.comune ? ' · ' + m.comune : '');
+const frasePortaAlMagazzino = m => `📦 Porta o spedisci la merce a ${m.nome}`
+  + (m.dove ? ': ' + m.dove : '')
+  + ". L'annuncio va in vendita appena conferma di averla ricevuta.";
+
+/* la cassa: il carrello parte tutto dallo stesso posto (il server rifiuta
+   i misti), quindi basta il primo pezzo */
+function magazzinoCassa(d){
+  if (!d) return null;
+  const trova = id => (typeof listings !== 'undefined' ? listings : [])
+      .find(x => x.id === id)
+    || (typeof myListings !== 'undefined' ? myListings : []).find(x => x.id === id);
+  const ids = d.tipo === 'set'
+    ? (typeof setScelte !== 'undefined' ? [...setScelte.keys()] : [])
+    : [d.annuncioId];
+  return ids.length ? magazzinoDi(trova(ids[0])) : null;
+}
+
+/* ---- in Vendi ---- */
+/* le due cache sono DI UN ACCOUNT (`...Per`): con piu' account aperti,
+   il cambio di account non deve mostrare la tendina o il cassetto
+   dell'altro */
+let magazziniVendi = null, magazziniInCarico = false, magazziniVendiPer = 0;
+/* in Modifica: il magazzino di adesso, e a che punto e' la merce. Con la
+   merce gia' affidata la tendina e' ferma: si cambia con «🔙 Riprendi la
+   merce» (il server direbbe di no comunque) */
+let magazzinoModifica = {codice: '', stato: ''};
+async function caricaMagazziniVendi(){
+  if (magazziniVendi || magazziniInCarico || DEMO || VETRINA || !myTgId) return;
+  magazziniInCarico = true;
+  try {
+    const r = await fetch(`${API_BASE}/magazzini`, {headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(()=>({}));
+    magazziniVendi = (r.ok && Array.isArray(d.magazzini)) ? d.magazzini : [];
+    magazziniVendiPer = myTgId;
+  } catch(e) { magazziniVendi = null; }
+  finally { magazziniInCarico = false; }
+  if (magazziniVendi) aggiornaMagazzinoForm();
+}
+function aggiornaMagazzinoForm(){
+  const f = el('sellMagazzinoField'), sel = el('sellMagazzino');
+  if (!f || !sel) return;
+  if (magazziniVendiPer !== myTgId) magazziniVendi = null;
+  if (magazziniVendi === null) caricaMagazziniVendi();
+  const mm = magazzinoModifica, lista = (magazziniVendi || []).slice();
+  /* il magazzino di prima resta in tendina anche se oggi non accetta
+     merce nuova: e' quello che ce l'ha */
+  if (mm.codice && mm.nome && !lista.some(m => m.codice === mm.codice)) lista.push(mm);
+  const sped = !!el('sellConsSped')?.checked, rit = !!el('sellConsRitiro')?.checked;
+  let palio = false;
+  try { palio = !!palioVendi; } catch(e) {}
+  const vis = !DEMO && !VETRINA && lista.length > 0 && (sped || rit)
+    && !astaAccesa() && !editandoNostr && !palio;
+  f.style.display = vis ? '' : 'none';
+  const prima = sel.value || mm.codice || '';
+  sel.innerHTML = '<option value="">Da me</option>' + lista.map(m =>
+    `<option value="${esc(m.codice)}">${esc(etichettaMagazzino(m))}</option>`).join('');
+  sel.value = lista.some(m => m.codice === prima) ? prima : '';
+  sel.disabled = !!mm.stato;
+  aggiornaMagazzinoNota();
+}
+function aggiornaMagazzinoNota(){
+  const n = el('sellMagazzinoNota'), sel = el('sellMagazzino');
+  if (!n || !sel) return;
+  const m = (magazziniVendi || []).concat([magazzinoModifica])
+    .find(x => x && x.codice && x.codice === sel.value);
+  n.style.display = m ? '' : 'none';
+  n.textContent = m ? `Quando qualcuno compra, la spedisce ${m.nome}. Tu incassi come sempre.` : '';
+}
+function svuotaMagazzinoForm(){
+  magazzinoModifica = {codice: '', stato: ''};
+  if (el('sellMagazzino')) el('sellMagazzino').value = '';
+  aggiornaMagazzinoForm();
+}
+/* dopo pubblica o modifica: dove portare la merce (il «dove» lo legge
+   solo chi ci lascia la merce, e qui e' lui) */
+function mostraPortaAlMagazzino(m){
+  if (!m || !m.nome) return;
+  chiediConferma({titolo: '🏬 ' + m.nome, corpo: frasePortaAlMagazzino(m),
+                  etichetta: 'Ho capito', avviso: true});
+}
+
+/* ---- «🔙 Riprendi la merce» (I tuoi annunci) ---- */
+function riprendiMerce(id){
+  haptic();
+  const l = myListings.find(x => x.id === id);
+  if (!l || !l.custode) return;
+  const n = Math.max(0, Number(l.quantita) || 0);
+  chiediConferma({
+    titolo: '🔙 Riprendi la merce',
+    corpo: `Chiedi a ${l.custode.nome} di ridarti ${fmt(n)} ${n === 1 ? 'pezzo' : 'pezzi'}? L'annuncio esce dalla vetrina.`,
+    etichetta: '🔙 Riprendi la merce',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/listings/${id}/riprendi`,
+          {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+           body: '{}'});
+        const d = await r.json().catch(()=>({}));
+        if (!r.ok) { const e = d.detail || 'Operazione non riuscita, riprova'; toast(e, tempoLettura(e)); return; }
+        await loadListings(); await loadMyListings(); renderMyListings();
+      } catch(e) { toast('Connessione assente'); }
+    }
+  });
+}
+
+/* ---- «🏬 Il mio magazzino» (Profilo) ----
+   La cache si azzera dopo ogni gesto: «Ricevuta», «Restituiti» e lo
+   spedito cambiano le righe sul server, e ridisegnare dalla copia in
+   memoria rimetterebbe il bottone su un lavoro gia' fatto. */
+let mioMagazzino = null, magScheda = '', mioMagazzinoPer = 0;
+const MAG_SCHEDE = [['in_arrivo', 'In arrivo'], ['in_casa', 'In casa'],
+                    ['da_spedire', 'Da spedire'], ['da_restituire', 'Da restituire']];
+async function renderMagazzino(){
+  const box = el('magazzinoBlocco'), sez = el('accMagazzino');
+  if (!box) return;
+  if (DEMO || VETRINA || !myTgId) {
+    if (sez) sez.style.display = 'none';
+    box.innerHTML = ''; return;
+  }
+  if (mioMagazzinoPer !== myTgId) { mioMagazzino = null; magScheda = ''; }
+  if (!mioMagazzino) {
+    try {
+      const r = await fetch(`${API_BASE}/magazzino`, {headers:{'X-Tg-Init-Data':authHdr()}});
+      mioMagazzino = r.ok ? await r.json() : {abilitato: false};
+      mioMagazzinoPer = myTgId;
+    } catch(e) { mioMagazzino = null; }
+  }
+  const d = mioMagazzino || {};
+  /* chi non e' abilitato non vede niente: la domanda la fa il server */
+  if (!d.abilitato) {
+    if (sez) sez.style.display = 'none';
+    box.innerHTML = ''; return;
+  }
+  if (sez) sez.style.display = '';
+  const daFare = (d.in_arrivo || []).length + (d.da_spedire || []).length
+    + (d.da_restituire || []).length;
+  el('magazzinoConta').textContent = daFare ? `(${fmt(daFare)})` : '';
+  if (!magScheda)
+    magScheda = (MAG_SCHEDE.find(([k]) => (d[k] || []).length) || MAG_SCHEDE[0])[0];
+  const schede = `<div class="chips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px">${
+    MAG_SCHEDE.map(([k, nome]) => `<button type="button" class="chip${k === magScheda ? ' active' : ''}" onclick="magScheda='${k}';renderMagazzino()">${nome}${(d[k] || []).length ? ' · ' + fmt(d[k].length) : ''}</button>`).join('')}</div>`;
+  const foto = x => riquadroMini(x.foto, '📦', 44);
+  const testa = (x, sotto) => `<div style="display:flex;align-items:center;gap:10px">${foto(x)}
+    <div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.titolo || '')}</b>
+    <span class="hint" style="margin:0">${sotto}</span></div></div>`;
+  const pz = n => `${fmt(n)} ${Number(n) === 1 ? 'pezzo' : 'pezzi'}`;
+  const lista = d[magScheda] || [];
+  let righe = '';
+  if (magScheda === 'in_arrivo')
+    righe = lista.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0">
+      ${testa(x, esc(x.venditore) + ' · ' + pz(x.pezzi_attesi))}
+      <button class="btn orange" style="margin-top:8px;width:auto" onclick="apriRicevutaMagazzino(${Number(x.id)})">✅ Ricevuta</button></div>`).join('');
+  else if (magScheda === 'in_casa')
+    righe = lista.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0">
+      ${testa(x, esc(x.venditore) + ' · ' + pz(x.pezzi))}</div>`).join('');
+  else if (magScheda === 'da_restituire')
+    righe = lista.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0">
+      ${testa(x, `🔙 ${esc(x.venditore)} rivuole ${pz(x.pezzi)}`)}
+      <button class="btn orange" style="margin-top:8px;width:auto" onclick="restituitiMagazzino(this, ${Number(x.id)})">✅ Restituiti</button></div>`).join('');
+  else
+    righe = lista.map(x => {
+      const cosa = (x.righe || []).map(r => `${esc(r.titolo)} ×${fmt(r.quantita)}`).join(', ');
+      const g = giornoEntro(x.spedire_entro);
+      return `<div style="border-top:1px solid var(--line);padding:10px 0">
+        <div style="font-weight:700;line-height:1.4">📦 Da spedire per ${esc(x.venditore)}: ordine #${Number(x.id)}, ${cosa}.${g ? ' Spedisci entro ' + esc(g) + '.' : ''}</div>
+        ${x.indirizzo ? righeIndirizzo(x.indirizzo, false) : ''}
+        ${x.punto ? `<div class="hint" style="margin-top:4px">📮 ${esc(x.punto)}</div>` : ''}
+        ${selettoreCorriere('magCorr' + Number(x.id), '', '', true)}
+        <textarea id="magTrk${Number(x.id)}" style="min-height:38px" placeholder="Numero di tracciamento (consigliato)"></textarea>
+        <button class="btn orange" style="margin-top:8px" onclick="spedisciDalMagazzino(this, ${Number(x.id)})">📦 Segna come spedito</button></div>`;
+    }).join('');
+  /* il «dove»: lo legge solo chi ci lascia la merce */
+  const dove = `<div class="field" style="margin-top:4px"><label>Dove si porta la merce</label>
+      <textarea id="magDove" maxlength="300" style="min-height:58px">${esc(d.dove || '')}</textarea>
+      <div class="hint" style="margin-top:4px">Lo vede solo chi ti lascia la merce.</div></div>
+    <div class="field"><label>Città</label>
+      <input id="magComune" maxlength="60" value="${esc(d.comune || '')}"></div>
+    <button class="btn ghost" style="width:auto" onclick="salvaDoveMagazzino(this)">Salva</button>`;
+  box.innerHTML = dove + schede + `<div style="margin-top:8px">${righe}</div>`;
+}
+async function salvaDoveMagazzino(btn){
+  const fine = bottoneInAttesa(btn, 'Salva');
+  try {
+    const r = await fetch(`${API_BASE}/magazzino/impostazioni`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({dove: el('magDove').value, comune: el('magComune').value})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Operazione non riuscita, riprova'); return; }
+    mioMagazzino = null; magazziniVendi = null;
+    toast('✅');
+    await renderMagazzino();
+  } catch(e) { toast('Connessione assente'); }
+  finally { fine(); }
+}
+/* il foglio «✅ Ricevuta» */
+let magRicId = 0, magRicFotoUri = '';
+function apriRicevutaMagazzino(id){
+  haptic();
+  const x = ((mioMagazzino || {}).in_arrivo || []).find(m => m.id === id);
+  if (!x) return;
+  magRicId = id; magRicFotoUri = '';
+  el('magRicTestata').innerHTML = `${riquadroMini(x.foto, '📦', 44)}
+    <div style="min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.titolo || '')}</b>
+    <span style="font-size:12.5px;color:var(--muted);font-weight:700">${esc(x.venditore)}</span></div>`;
+  el('magRicPezzi').value = x.pezzi_attesi > 0 ? String(x.pezzi_attesi) : '';
+  el('magRicFoto').value = '';
+  el('magRicAnteprima').innerHTML = '';
+  el('sheetBg').classList.add('open');
+  el('magRicevutaSheet').classList.add('open');
+}
+async function magRicevutaFoto(inp){
+  const f = inp.files && inp.files[0];
+  magRicFotoUri = '';
+  el('magRicAnteprima').innerHTML = '';
+  if (!f) return;
+  const esito = await ridimensiona(f);
+  if (!esito || !esito.foto) { toast((esito && esito.motivo) || 'La foto non si legge: riprova'); return; }
+  magRicFotoUri = esito.foto;
+  el('magRicAnteprima').innerHTML = `<img src="${magRicFotoUri}" alt="" style="max-width:120px;max-height:120px;border-radius:10px">`;
+}
+async function inviaRicevutaMagazzino(btn){
+  const pezzi = parseInt(el('magRicPezzi').value, 10);
+  if (!(pezzi >= 1)) { toast('Quanti pezzi sono arrivati? Scrivi un numero da 1 in su'); return; }
+  if (!magRicFotoUri) { toast('📷 Foto della merce (obbligatoria)'); return; }
+  const fine = bottoneInAttesa(btn, 'Conferma');
+  try {
+    const r = await fetch(`${API_BASE}/magazzino/${magRicId}/ricevuta`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({pezzi, foto: magRicFotoUri})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { const e = d.detail || 'Operazione non riuscita, riprova'; toast(e, tempoLettura(e)); return; }
+    closeSheet();
+    mioMagazzino = null; magScheda = 'in_casa';
+    await renderMagazzino();
+  } catch(e) { toast('Connessione assente'); }
+  finally { fine(); }
+}
+async function restituitiMagazzino(btn, id){
+  const fine = bottoneInAttesa(btn, '✅ Restituiti');
+  try {
+    const r = await fetch(`${API_BASE}/magazzino/${id}/restituiti`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: '{}'});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { const e = d.detail || 'Operazione non riuscita, riprova'; toast(e, tempoLettura(e)); return; }
+    mioMagazzino = null;
+    await renderMagazzino();
+  } catch(e) { toast('Connessione assente'); }
+  finally { fine(); }
+}
+/* lo spedito dal magazzino: la stessa rotta di chi vende (il server
+   ammette chi tiene la merce), col corriere e il codice */
+async function spedisciDalMagazzino(btn, id){
+  const corriere = el('magCorr' + id)?.value || '';
+  const tracking = (el('magTrk' + id)?.value || '').trim();
+  const fine = bottoneInAttesa(btn, '📦 Segna come spedito');
+  try {
+    const r = await fetch(`${API_BASE}/orders/${id}/spedito`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({corriere, tracking})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { const e = d.detail || 'Operazione non riuscita, riprova'; toast(e, tempoLettura(e)); return; }
+    toast('📦 Segnato come spedito');
+    mioMagazzino = null;
+    await renderMagazzino();
+  } catch(e) { toast('Connessione assente'); }
+  finally { fine(); }
+}
+/* IL TASTO DEGLI AVVISI: `/?magazzino=1` apre «🏬 Il mio magazzino». Una
+   volta sola, come gli altri. */
+const MAGAZZINO_URL = /^\/(miniapp\.html)?$/.test(location.pathname)
+  && /[?&]magazzino=1(?:&|$)/.test(location.search);
+let magazzinoUrlAperto = false;
+async function apriMagazzinoDaUrl(){
+  if (!MAGAZZINO_URL || magazzinoUrlAperto) return;
+  magazzinoUrlAperto = true;
+  if (DEMO || VETRINA) return;
+  mioMagazzino = null;
+  await renderMagazzino();
+  if (el('accMagazzino')?.style.display !== 'none') {
+    apriCassettoProfilo('accMagazzino');
+    if (!el('accMagazzino').classList.contains('open')) toggleAcc('accMagazzino');
+  }
 }
 
 let myConnettori = null;      /* cache, azzerata dopo ogni mutazione */
@@ -79213,7 +79567,11 @@ function tastoOrdiniInCorso(annuncioId, lista){
 }
 const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
   esa = l.stato==='venduto', nasc = l.stato==='nascosto',
-  spento = rev || nasc, apre = !rev && !nasc;
+  spento = rev || nasc, apre = !rev && !nasc,
+  /* IL MAGAZZINO (21 dic 2026): la merce in viaggio (verso il magazzino
+     o di ritorno) non si rimette in vetrina a mano, e quella in casa
+     sua non si rifornisce: i pezzi li conta lui */
+  mag = l.custodeStato, viaggio = mag === 'attesa' || mag === 'ritiro';
   let carta = cardHTML(l);
   if (lampoAttiva(l))
     carta = carta.replace(`<div class="card-lampo">⚡ −${l.lampoPct}%</div>`,
@@ -79226,7 +79584,8 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
   const fatti = (l.consegna === 'servizio'
       ? (l.servizioLimiteOrdine > 0 ? ` · max ${fmt(l.servizioLimiteOrdine)} a ordine` : '')
       : (!esa && (l.quantita||1) > 1 ? ` · ${fmt(l.quantita)} pezzi` : ''))
-    + (bottoneRifornisci(l) ? saversPunto(l) : '') + vistePunto(l);
+    + (bottoneRifornisci(l) ? saversPunto(l) : '') + vistePunto(l)
+    + (mag === 'in_casa' && l.custode ? ' · ' + rigaParteDa(l.custode) : '');
   /* l'etichetta intera e' «🗑 Elimina» o «🪑 Rimuovi da qui»: l'icona
      sul tasto, le parole nel title */
   const elimina = etichettaElimina(l, false),
@@ -79240,8 +79599,12 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
         l.nostr ? badgeNostr('Importato dal tuo client Nostr: il testo lo comandano i relay') : ''}${
         fatti ? `<span class="mio-fatti">${fatti.replace(/^ · /, '')}</span>` : ''}</div>` : ''}
       ${tastoOrdiniInCorso(l.id, orders)}
+      ${(mag === 'attesa' || mag === 'in_casa') && !rev
+        ? `<button type="button" class="btn ghost mio-ordini" onclick="riprendiMerce(${l.id})">🔙 Riprendi la merce</button>` : ''}
       <div class="mio-carta-tasti">
         ${rev?'<span class="badge mio-tasto" title="Un moderatore lo sta controllando">⏳ In revisione</span>'
+          :(nasc && viaggio)?'<span class="badge mio-tasto">⏳ Aspetta il magazzino</span>'
+          :(esa && mag)?`<span class="badge mio-tasto" onclick="editListing(${l.id})">✏️ Modifica</span>`
           :nasc?`<span class="badge mio-tasto" onclick="nascondiAnnuncio(${l.id}, false)" title="Nascosto: non si vede in vetrina">👁 Rimetti in vetrina</span>`
           :esa?`<span class="badge mio-tasto mio-rifornisci${l.nostr ? '' : ' a-riga'}" onclick="apriRifornisci(${l.id})" title="Hai altri pezzi? L'annuncio torna in vetrina">🔄 Rifornisci</span>${
             /* (16 dic 2026) la matita anche sull'esaurito, solo icona come
@@ -79253,6 +79616,8 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
       ${rev && l.consegna === 'servizio'
         ? `<div class="hint" style="margin:0 10px 10px">${SERVIZIO_DEFINITO}</div>`
         : ''}
+      ${mag === 'attesa' && l.custode
+        ? `<div class="hint" style="margin:0 10px 10px">${esc(frasePortaAlMagazzino(l.custode))}</div>` : ''}
     </div>`; };
 
 /* ---------------- il rifornimento (ago 2026) ----------------
@@ -81511,6 +81876,8 @@ function avvisoBarattoloMio(){
 function bottoneRifornisci(l){
   if (DEMO || VETRINA || !myTgId || l.sellerId !== myTgId) return '';
   if (!esaurito(l) || astaE(l) || l.nostr || l.consegna === 'servizio') return '';
+  /* (21 dic 2026) la merce in un magazzino: i pezzi li conta lui */
+  if (l.custodeStato) return '';
   return `<button class="card-rifornisci" onclick="event.stopPropagation();`
     + `apriRifornisci(${l.id})" title="Hai altri pezzi? L'annuncio torna `
     + `in vetrina" aria-label="Rifornisci">🔄 Rifornisci</button>`;
@@ -87294,6 +87661,8 @@ function aggiornaConsegnaForm(){
       (sped && !editandoNostr && giorniSpedAttiva) ? '' : 'none';
     aggiornaGiorniSped();
   }
+  /* «🏬 Dove sta la merce» (21 dic 2026): segue la consegna e l'asta */
+  if (typeof aggiornaMagazzinoForm === 'function') aggiornaMagazzinoForm();
   /* il promemoria dei corrieri: solo a chi spedisce e non li ha
      dichiarati (in DEMO il catalogo non arriva e la riga tace).
      E' la stessa condizione del foglio, meno il tetto: quando il
@@ -87578,6 +87947,11 @@ function consegnaPayload(){
   if (typeof giorniSpedAttiva !== 'undefined' && giorniSpedAttiva
       && el('sellGiorniSped'))
     out.giorni_spedizione = parseInt(el('sellGiorniSped').value) || 0;
+  /* «🏬 Dove sta la merce» (21 dic 2026): la chiave parte solo se la
+     tendina SI VEDE e si puo' toccare — assente, il server conserva */
+  const fMag = el('sellMagazzinoField'), sMag = el('sellMagazzino');
+  if (fMag && sMag && fMag.style.display !== 'none' && !sMag.disabled)
+    out.magazzino = sMag.value || '';
   return out;
 }
 
@@ -87699,6 +88073,12 @@ function riempiFormDa(l){
   /* i giorni di spedizione (10 dic 2026): '' = di serie */
   if (el('sellGiorniSped'))
     el('sellGiorniSped').value = l.giorniSped > 0 ? String(l.giorniSped) : '';
+  /* il magazzino (21 dic 2026): solo in Modifica — il duplicato nasce «Da
+     me», la merce di un deposito non si sdoppia */
+  magazzinoModifica = (editandoId && l.custode && l.custodeStato)
+    ? {...l.custode, stato: l.custodeStato} : {codice: '', stato: ''};
+  if (el('sellMagazzino')) el('sellMagazzino').value = magazzinoModifica.codice || '';
+  aggiornaMagazzinoForm();
   aggiornaSpedCampo();
   sellFoto = []; fotoAttuali = (l.photos||[]).slice();
   didascaliaDi.clear(); fotoNomeDi.clear();
@@ -87824,6 +88204,7 @@ function annullaModifica(){
   consegnaFirmata = false;
   ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
    'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
+  svuotaMagazzinoForm();
   svuotaZoneIntl();
   el('sellTaglia').value = '';
   el('sellCond').value = '';
@@ -89178,7 +89559,7 @@ async function publish(){
   /* il prezzo nel payload parla la valuta scelta dal venditore */
   const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p}
     : sellValuta==='chf' ? {valuta:'chf', prezzo_chf:p} : {prezzo_sats:p};
-  let nuovoId, inRevisione = false, attesaOre = 24, avvisoFotoTesto = '';
+  let nuovoId, inRevisione = false, attesaOre = 24, avvisoFotoTesto = '', portaMag = null;
   /* il premio: le scelte dell'estrazione viaggiano con l'annuncio, e la
      risposta dice se si e' aperta ('aperta'), se aspetta il moderatore
      ('in_attesa') o se no ('no') */
@@ -89249,6 +89630,7 @@ async function publish(){
     if (!r.ok) { const e = d.detail||'Errore nella pubblicazione';
                  toast(e, tempoLettura(e)); return; }
     nuovoId = d.id;
+    portaMag = d.magazzino || null;   /* (21 dic 2026) la merce va portata */
     esitoPalio = conPalio ? (d.palio || 'no') : '';
     inRevisione = !!d.revisione; attesaOre = d.attesa_ore || 24;
     avvisoFotoTesto = avvisoFoto(d, sellFoto.length);
@@ -89294,6 +89676,7 @@ async function publish(){
   }
   ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
    'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
+  svuotaMagazzinoForm();
   svuotaZoneIntl();
   el('sellTaglia').value = '';
   el('sellCond').value = '';
@@ -89331,6 +89714,17 @@ async function publish(){
   sellFoto = []; renderFotoPreview(); aggiornaFormVendi();
   precompilaSpedStd(true);   // il prossimo articolo nasce col costo standard
   precompilaZonaVendi(true); // ...e con la zona di quello appena pubblicato
+  /* IL MAGAZZINO (21 dic 2026): l'annuncio esce in vetrina solo quando
+     il magazzino conferma di aver ricevuto la merce — si dice subito
+     dove portarla, e si apre la lista dei tuoi annunci */
+  if (portaMag) {
+    if (inRevisione) loadMyListings().then(renderMyListings).catch(()=>{});
+    else await loadMyListings().then(renderMyListings).catch(()=>{});
+    setCat('Tutto');
+    apriCassettoProfilo('accAnnunci');
+    mostraPortaAlMagazzino(portaMag);
+    return;
+  }
   if (inRevisione) {
     /* La terza via: l'annuncio esiste ma aspetta un moderatore. La
        verità subito, e il badge ⏳ nel cassetto dei tuoi annunci. */
@@ -89438,6 +89832,16 @@ async function salvaModifica(t, p){
       toast(`⏳ Modifica salvata, ma l'annuncio è in revisione: un moderatore lo controllerà (di solito entro ${d.attesa_ore||24} ore).${avvisoFotoTesto}`, 6000);
       setCat('Tutto');
       apriCassettoProfilo('accAnnunci');
+      if (d.magazzino) mostraPortaAlMagazzino(d.magazzino);
+      return;
+    }
+    /* (21 dic 2026) «Da me» → un magazzino: la merce va portata */
+    if (d.magazzino) {
+      await loadListings(); await loadMyListings(); renderMyListings();
+      annullaModifica();
+      setCat('Tutto');
+      apriCassettoProfilo('accAnnunci');
+      mostraPortaAlMagazzino(d.magazzino);
       return;
     }
     await loadListings();
@@ -161736,6 +162140,7 @@ function spegniLinkDaUrl(){
   prenotazioniUrlAperto = true;   /* il B&B (13 dic 2026): «🛏️ Apri le prenotazioni» */
   gruppoUrlAperto = true;   /* gli ordini di gruppo (13 dic 2026): «Apri» / «Paga ora» */
   brumUrlAperto = true;   /* ₿rum ₿rum (13 dic 2026): «🚗 Apri ₿rum ₿rum» del bot */
+  magazzinoUrlAperto = true;   /* il magazzino (21 dic 2026): «🏬 Il mio magazzino» del bot */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();
@@ -161817,6 +162222,7 @@ async function avviaVetrina(){
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
     apriPrenotazioniDaUrl();
+    apriMagazzinoDaUrl();
     apriGruppoDaUrl();
     apriBrumDaUrl();
     apriContattaDaUrl();
@@ -162550,6 +162956,7 @@ async function avvia(){
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
     apriPrenotazioniDaUrl();
+    apriMagazzinoDaUrl();
     apriGruppoDaUrl();
     apriBrumDaUrl();
     apriContattaDaUrl();
