@@ -65809,7 +65809,9 @@ def _chiavi_ripetute_js(corpo):
     s = re.sub(r"\[[^\]\n]*\]", "[]", s)
     i = s.index("return {")
     prof, visti, doppi = 0, set(), []
-    for m in re.finditer(r"[{}()\[\]]|\b([A-Za-z_$][\w$]*)\s*:(?!:)",
+    # (21 dic 2026) un nome dopo il punto (`? a.custode : null`) e' un
+    # campo letto, mai una chiave del letterale: il lookbehind lo salta
+    for m in re.finditer(r"[{}()\[\]]|(?<![.\w$])([A-Za-z_$][\w$]*)\s*:(?!:)",
                          s[i + len("return "):]):
         t = m.group(0)
         if t in "{([":
@@ -221403,8 +221405,9 @@ def prove_chat_mercatino():
           "_chat_p2p_spazza(mercatino=True, conti=conti)" in pezzo("orologio_avvisi_mercatino")
           and "MERCATINO_CHAT_ORDINI" not in codice(pezzo("orologio_avvisi_mercatino")))
     # (13 dic 2026, prestolo) ...e il libro prestato tornato com'era
-    prova("I GESTI CHE CONCLUDONO chiamano la scopa SUBITO: la conferma, le tre decisioni, il reso ricevuto, il prestito tornato",
-          (6, True),
+    # (21 dic 2026, Lo tengo) ...e il sì di chi presta a «Chiedi di tenerlo»
+    prova("I GESTI CHE CONCLUDONO chiamano la scopa SUBITO: la conferma, le tre decisioni, il reso ricevuto, il prestito tornato, il sì a «Lo tengo»",
+          (7, True),
           (src.count("return await _poi_chat_mercatino(ordine_id, "),
            "finally:\n        _chat_mercatino_dopo_stato(ordine_id)" in pezzo("_poi_chat_mercatino")))
     invia = codice(pezzo("chat_invia_p2p"))
