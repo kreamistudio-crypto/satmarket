@@ -2206,3 +2206,9 @@ frase: Vuoi vendere i tuoi sats prendendo un ordine «Compra BTC» nel P2P? Prim
 dove: Scambi P2P → un ordine «Compra BTC» → «Vendi» → riquadro «🔒 Hai 30 minuti per bloccare i sats».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-21 · prestito-chiedi-tenerlo
+frase: Un libro prestato torna a casa: chi l'ha preso non può più tenerselo da solo. Ora può solo chiedere «🛒 Chiedi di tenerlo», e l'ultima parola è di chi l'ha prestato. E chi presta sceglie la «Cauzione», anche più alta di quanto vale il libro.
+dove: Ordini → il libro in prestito → «🛒 Chiedi di tenerlo»; Vendi → «📚 Prestare un libro» → «Cauzione».
+leva: PRESTOLO_ATTIVO
+pubblico: sì

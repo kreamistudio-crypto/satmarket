@@ -20239,14 +20239,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '68df43d29b';
+const LINGUA_VER = '963151fcb5';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f09e596a69';
+const LINGUA_VER_ES = '2aab4f315f';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -22775,6 +22775,11 @@ document.getElementById('cartello')?.remove();</script>
       <div class="field"><label id="sellPrezzoLab">Prezzo</label>
         <div class="sats-input"><input id="sellPrice" type="number" inputmode="numeric" placeholder="80 000" oninput="scontoHintFraPoco()"><button type="button" class="suffix" id="sellCur" onclick="toggleSellCur()" title="Scegli la valuta del listino">sats ⇄</button></div>
         <div id="sellCurHint" style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div>
+        <!-- LA CAUZIONE DEL PRESTITO (21 dic 2026, Andrea: «il senso di
+             prestare un libro e' che torni al mittente... la cauzione puo'
+             essere pure superiore al costo del libro»): la cifra la sceglie
+             chi presta, e il consiglio e' di tenerla alta -->
+        <div id="sellPrestitoCauzioneHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.</div>
         <div id="sellPalioPrezzoHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.</div>
         <!-- La promessa del carrello, DOVE il prezzo si scrive (ago
              2026, chiesto da Andrea): la cifra che il venditore sta
@@ -28684,6 +28689,10 @@ function mapOrder(o){
     prestitoRestituiscoIl:+o.prestito_restituisco_il||0,
     prestitoProrogaIl:+o.prestito_proroga_il||0,
     prestitoProrogaEsito:+o.prestito_proroga_esito||0,
+    /* «🛒 Chiedi di tenerlo» (21 dic 2026): chiesta, e la risposta di chi
+       presta (0 in attesa, 1 si', -1 no) */
+    prestitoTengoIl:+o.prestito_tengo_il||0,
+    prestitoTengoEsito:+o.prestito_tengo_esito||0,
     /* consegnato da solo dai CODICI PRONTI (24 nov 2026): qui un link
        a un bot di Telegram diventa toccabile (`linkBotToccabile`) */
     dallaScorta:o.dalla_scorta === true,
@@ -30889,7 +30898,7 @@ const SZ_CHIAVI = () => `<div class="sz-chiavi"><span>🔑</span><div><b>Le chia
     Vedi il mezzo di persona. Paghi in sats, o in euro con $${SZ_BM}aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
 const SZ_COME_PRESTITO = () => `<div class="sz-prestbox"><i>Come funziona il prestito</i>
     <b>Blocchi il valore, leggi, lo restituisci.</b>
-    <p>Blocchi il valore del libro nel deposito di garanzia, lo leggi, lo restituisci entro ${prestitoGiorniLeva} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, lo tieni: il valore diventa il prezzo.</p></div>`;
+    <p>Blocchi il valore del libro nel deposito di garanzia, lo leggi, lo restituisci entro ${prestitoGiorniLeva} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.</p></div>`;
 /* IL CRUSCOTTO DI ₿ENZINA: tre lancette che si toccano e girano sul
    valore dopo. Filtrano gli annunci gia' caricati: prezzo dal giudice
    dei prezzi, km e anno letti dal testo (szSpecAuto); un mezzo che non
@@ -73895,14 +73904,15 @@ async function confirmReceived(btn){
   const o = currentOrder;
   /* Il confirm del gesto piu' consequenziale dell'app dice il FATTO
      irreversibile, ed e' la regola: il corpo non si ammorbidisce. */
-  /* PRESTOLO (13 dic 2026): sul prestito lo stesso gesto e' «🛒 Lo tengo» */
-  const tengo = !!o.prestito;
+  /* PRESTOLO: dal 21 dic 2026 un prestito non passa piu' di qui. Il
+     vecchio «🛒 Lo tengo» e' diventato «🛒 Chiedi di tenerlo», e decide
+     chi presta (`prestitoChiediTengo`); il server rifiuta la conferma */
   /* LA DOPPIA CONFERMA AL PUNTO BARATTOLO (21 dic 2026, cure dei punti,
      testo 20 approvato da Andrea): al banco il pacco si prende in fretta,
      e il dito che sblocca i sats deve sapere che sono due fatti diversi.
      Prima «l'hai preso», poi «e' tutto a posto»: il secondo e' il confirm
      di sempre, col titolo del punto. */
-  if (o.puntoBarattolo && !tengo && !confirmReceived.ritirato) {
+  if (o.puntoBarattolo && !confirmReceived.ritirato) {
     chiediConferma({
       titolo: 'Hai ritirato il pacco?',
       corpo: `Il pacco dell'ordine #${o.id} è uscito dal punto ed è nelle tue mani.`,
@@ -73915,15 +73925,12 @@ async function confirmReceived(btn){
     return;
   }
   chiediConferma({
-    titolo: tengo ? 'Tieni il libro?'
-      : o.puntoBarattolo ? 'Tutto a posto? Sblocchi i sats a chi vende.'
+    titolo: o.puntoBarattolo ? 'Tutto a posto? Sblocchi i sats a chi vende.'
       : 'Confermi di aver ricevuto l\'oggetto?',
     soldi: true,
-    corpo: tengo ? 'Lo compri: i sats del deposito di garanzia vanno '
-         + 'DEFINITIVAMENTE a chi te l\'ha prestato, e non devi più restituirlo.'
-         : 'E che è tutto ok: i sats verranno sbloccati '
+    corpo: 'E che è tutto ok: i sats verranno sbloccati '
          + 'DEFINITIVAMENTE al venditore.',
-    etichetta: tengo ? '🛒 Sì, lo tengo' : 'Libera i sats',
+    etichetta: 'Libera i sats',
     poi: async () => {
       if (DEMO) {
         currentOrder.state='released'; toast('🔓 Sats sbloccati al venditore!'); openOrder(currentOrder.id); return;
@@ -79082,7 +79089,8 @@ async function openDispute(){
    quel giorno ha i giorni del prestito. «↩️ Restituisco» apre il reso di
    sempre e mostra dove rimandarlo; chi presta tocca «✅ Tornato com'era»
    e i sats tornano a chi l'ha preso, meno il costo del prestito e la
-   spedizione dell'andata. Se non torna (o «🛒 Lo tengo») i sats vanno a
+   spedizione dell'andata. Se non torna (o chi presta dice sì a «🛒 Chiedi
+   di tenerlo», dal 21 dic 2026) i sats vanno a
    chi presta. NESSUNO STATO NUOVO: locked → shipped → delivered →
    return_pending → return_shipped → refunded, oppure released. I giorni
    partono dal gesto di chi prende, mai dalla parola di chi presta
@@ -79151,9 +79159,10 @@ function aggiornaPrestitoForm(){
     el('sellPrestitoSub').hidden = !on;
   }
   if (!palio && el('sellPrezzoLab'))
-    el('sellPrezzoLab').textContent = on ? 'Quanto vale il libro'
+    el('sellPrezzoLab').textContent = on ? 'Cauzione'
       /* una casa del B&B tiene il suo «a notte» (revisione 13 dic) */
       : (bnbAcceso() ? prezzoNotteVendi() : 'Prezzo');
+  if (el('sellPrestitoCauzioneHint')) el('sellPrestitoCauzioneHint').style.display = on && !palio ? '' : 'none';
   /* un libro in prestito e' un libro solo: la quantita' sparisce (la
      rimette aggiornaConsegnaForm, che passa di qui, quando si spegne) */
   if (on && el('sellQtaField')) el('sellQtaField').style.display = 'none';
@@ -79336,7 +79345,7 @@ function notaPrestitoScheda(l){
   return `<div class="trust-note" id="notaPrestito">📚 <span><b>In prestito per ${g} giorni.</b> `
     + `Blocchi il valore del libro nel deposito di garanzia. Se lo restituisci entro ${g} giorni `
     + `da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata${costo}). `
-    + `Se lo tieni, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.</span></div>`;
+    + `Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.</span></div>`;
 }
 function notaPrestitoCassa(l){
   return `<div class="acq-nota">📚 Paghi il valore del libro: resta nel deposito di garanzia e ti `
@@ -79411,6 +79420,7 @@ function riquadroPrestito(o, s, testa){
   const scade = o.prestitoScadeIl ? ilGiorno(o.prestitoScadeIl) : '';
   const n = prestitoGiorniRestano(o);
   const proroga = o.prestitoProrogaIl && !o.prestitoProrogaEsito;
+  const tengo = o.prestitoTengoIl && !o.prestitoTengoEsito;
   if (compro) {
     if (s === 'locked' && !ritiro) return {cls: 'ok', h3: 'Bloccato ✓',
       p: Altro + ' ti spedisce il libro. Quando arriva, tocca «📚 L\'ho ricevuto»: da quel giorno hai ' + g + ' giorni.'};
@@ -79420,7 +79430,8 @@ function riquadroPrestito(o, s, testa){
     if (s === 'delivered') return n > 0
       ? {cls: 'vivo', h3: 'Restituiscilo entro ' + scade,
          p: (n === 1 ? 'Ti resta 1 giorno.' : 'Ti restano ' + n + ' giorni.')
-           + (proroga ? ' Hai chiesto altri ' + PRESTITO_PROROGA_GG + ' giorni: aspetti la risposta.' : '')}
+           + (proroga ? ' Hai chiesto altri ' + PRESTITO_PROROGA_GG + ' giorni: aspetti la risposta.' : '')
+           + (tengo ? ' Hai chiesto di tenerlo: decide ' + altro + '.' : '')}
       : {cls: '', h3: 'Il tempo è finito', p: 'Il libro è tuo: i sats vanno a ' + altro + '.'};
     if (s === 'return_pending') return {cls: 'vivo', h3: ritiro ? 'Riportalo a mano' : 'Rimandalo',
       p: ritiro ? 'Accordatevi nella chat. Quando ' + altro + ' l\'ha in mano, i sats tornano a te.'
@@ -79438,8 +79449,9 @@ function riquadroPrestito(o, s, testa){
     p: 'Quando ' + altro + ' tocca «📚 L\'ho ricevuto», partono i suoi ' + g + ' giorni.'};
   if (s === 'locked' && ritiro) return {cls: 'vivo', h3: 'Consegnalo a mano',
     p: 'Quando ' + altro + ' ha il libro, tocca «📚 L\'ho ricevuto» e partono i suoi ' + g + ' giorni.'};
-  if (s === 'delivered') return {cls: proroga ? 'vivo' : '', h3: (scade ? 'In prestito: torna entro ' + scade : 'In prestito'),
-    p: proroga ? Altro + ' ti chiede altri ' + PRESTITO_PROROGA_GG + ' giorni: rispondi qui sotto.'
+  if (s === 'delivered') return {cls: proroga || tengo ? 'vivo' : '', h3: (scade ? 'In prestito: torna entro ' + scade : 'In prestito'),
+    p: tengo ? Altro + ' vorrebbe tenerlo per ' + fmt(o.listing?.price || 0) + ' sats. Decidi tu qui sotto.'
+      : proroga ? Altro + ' ti chiede altri ' + PRESTITO_PROROGA_GG + ' giorni: rispondi qui sotto.'
       : 'Se non torna entro quel giorno, i sats del deposito vanno a te.'};
   if (s === 'return_pending') return {cls: '', h3: 'Sta tornando da te',
     p: ritiro ? 'Ve lo ridate a mano: accordatevi nella chat.' : Altro + ' ti scrive il tracciamento appena lo spedisce.'};
@@ -79460,7 +79472,7 @@ function pannelloPrestito(o, s){
       return `<button class="btn orange" onclick="prestitoRicevuto(this)">📚 L'ho ricevuto</button>`;
     if (s === 'delivered' && prestitoGiorniRestano(o) > 0) return `
       <button class="btn orange" onclick="prestitoRestituisco(this)">↩️ Restituisco</button>
-      <button class="btn ghost" onclick="confirmReceived(this)">🛒 Lo tengo</button>
+      ${o.prestitoTengoIl ? '' : `<button class="btn ghost" onclick="prestitoChiediTengo(this)">🛒 Chiedi di tenerlo</button>`}
       ${o.prestitoProrogaIl ? '' : `<button class="btn ghost" onclick="prestitoProroga(this)">⏳ Chiedi altri ${PRESTITO_PROROGA_GG} giorni</button>`}`;
     if (s === 'return_pending') {
       const entro = Math.max(o.prestitoScadeIl || 0, (o.prestitoRestituiscoIl || 0) + PRESTITO_GRAZIA_GG * 86400);
@@ -79477,6 +79489,10 @@ function pannelloPrestito(o, s){
     }
     return '';
   }
+  /* «🛒 Chiedi di tenerlo» (21 dic 2026): l'ultima parola e' di chi presta */
+  if (s === 'delivered' && o.prestitoTengoIl && !o.prestitoTengoEsito) return `
+    <button class="btn orange" onclick="prestitoRispondiTengo(this, false)">↩️ No, deve tornare</button>
+    <button class="btn ghost" onclick="prestitoRispondiTengo(this, true)">✅ Sì, te lo vendo</button>`;
   if (s === 'delivered' && o.prestitoProrogaIl && !o.prestitoProrogaEsito) return `
     <button class="btn orange" onclick="prestitoRispondiProroga(this, true)">⏳ Sì, altri ${PRESTITO_PROROGA_GG} giorni</button>
     <button class="btn ghost" onclick="prestitoRispondiProroga(this, false)">No, deve tornare</button>`;
@@ -79564,6 +79580,44 @@ async function prestitoRispondiProroga(btn, si){
                     : {prestitoProrogaEsito: -1});
   toast(si ? '⏳ Fatto: ' + PRESTITO_PROROGA_GG + ' giorni in più' : 'Va bene: la scadenza resta quella');
   ridisegnaOrdine(o);
+}
+/* «🛒 CHIEDI DI TENERLO» (21 dic 2026, testi approvati da Andrea): chi
+   ha il libro chiede, i sats restano fermi; decide chi presta */
+async function prestitoChiediTengo(btn){
+  haptic();
+  const o = currentOrder;
+  chiediConferma({
+    titolo: 'Chiedi di tenerlo?',
+    corpo: 'Decide chi te l\'ha prestato. Se dice sì, i sats del deposito di garanzia vanno a lui e il libro è tuo. '
+      + 'Se dice no, va restituito entro il ' + ilGiorno(o.prestitoScadeIl) + '.',
+    etichetta: '🛒 Chiedi di tenerlo',
+    poi: async () => {
+      if (DEMO) { segnaOrdine(o, {prestitoTengoIl: Date.now() / 1000}); ridisegnaOrdine(o); return; }
+      const d = await prestitoChiama(btn, 'tengo');
+      if (!d) return;
+      segnaOrdine(o, {prestitoTengoIl: d.prestito_tengo_il || Date.now() / 1000});
+      toast('🛒 Richiesta mandata: ti avvisiamo quando risponde');
+      ridisegnaOrdine(o);
+    }});
+}
+async function prestitoRispondiTengo(btn, si){
+  haptic();
+  const o = currentOrder;
+  const vai = async () => {
+    if (DEMO) { segnaOrdine(o, si ? {prestitoTengoEsito: 1, state: 'released'} : {prestitoTengoEsito: -1}); ridisegnaOrdine(o); return; }
+    const d = await prestitoChiama(btn, 'tengo/risposta', {si: si === true});
+    if (!d) return;
+    segnaOrdine(o, si ? {prestitoTengoEsito: 1, state: d.stato || o.state} : {prestitoTengoEsito: -1});
+    toast(si ? '📚 Fatto: i sats sono in arrivo' : '↩️ Va bene: il libro deve tornare');
+    if (si) openOrder(o.id); else ridisegnaOrdine(o);
+  };
+  if (!si) return vai();
+  chiediConferma({
+    titolo: 'Glielo vendi?',
+    soldi: true,
+    corpo: 'I sats del deposito di garanzia vanno a te e il libro non torna più.',
+    etichetta: '✅ Sì, te lo vendo',
+    poi: vai});
 }
 async function prestitoRovinato(btn){
   haptic();
@@ -81112,16 +81166,18 @@ function vestiCosaVendi(){
   if (el('bebImporta')) el('bebImporta').hidden = !(affitto && importaBebAcceso());
   /* (14 dic 2026) la casa tiene il suo «a notte» anche qui, che passa
      per ultima */
-  /* (15 dic 2026) e il libro in prestito il suo «Quanto vale il libro»:
+  /* (15 dic 2026) e il libro in prestito il suo «Cauzione» (fino al 21
+     dic 2026 «Quanto vale il libro»):
      prima qui tornava «Prezzo» a ogni giro del form */
   if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio'
-    : prestitoInVendi() ? 'Quanto vale il libro'
+    : prestitoInVendi() ? 'Cauzione'
     : (typeof bnbAcceso === 'function' && bnbAcceso() ? prezzoNotteVendi()
       /* (18 dic 2026) la cena, il corso, la lezione: a persona */
       : turniFormVisibile() && ['cena', 'corso', 'settimana'].includes(turniModo) ? 'Prezzo a persona'
       /* (18 dic 2026) il locale coi tavoli: il prezzo e' la caparra */
       : turniFormVisibile() && turniModo === 'locale' && el('sellTurniTavoli')?.childElementCount ? 'Caparra a persona' : 'Prezzo');
   if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
+  if (el('sellPrestitoCauzioneHint')) el('sellPrestitoCauzioneHint').style.display = !palio && prestitoInVendi() ? '' : 'none';
   const presto = cosaVendi === 'presta' && !altrove;
   if (el('sellTitle')) el('sellTitle').placeholder = palio
     ? 'Es. 100 € in sats, una PS4, un buono'

@@ -42006,7 +42006,15 @@ quota in `rimborsi_asta` col motivo delle spese), senza
 `_rimborsa_compratore`. LA QUOTA e' `quota_prestito`: spedizione
 dell'andata (solo se un corriere e' partito davvero) + costo, sempre
 meno del totale; `spese_trattenibili` la chiede li'.
-«🛒 Lo tengo» e' la `/conferma` di sempre. `/prestito/proroga` (una
+«🛒 Chiedi di tenerlo» (dal 21 dic 2026; prima «🛒 Lo tengo», che era la
+`/conferma` di sempre): la `/conferma` su un prestito risponde 400, e chi
+ha il libro chiede con `/prestito/tengo` (una volta, da delivered, prima
+della scadenza; timbro `prestito_tengo_il`, nessun sat si muove); chi
+presta risponde con `/prestito/tengo/risposta`: sì (`prestito_tengo_esito
+= 1`) chiama `_sblocca_sats` con `solo_se` che ridomanda delivered +
+prestito + esito sulla riga fresca, no (-1) avvisa e basta: il prestito
+va avanti e la scadenza resta il risarcimento automatico. Il prezzo
+dell'annuncio, nel modulo, si chiama «Cauzione». `/prestito/proroga` (una
 volta) e `/prestito/proroga/risposta` (chi presta, +20 giorni);
 `/prestito/rovinato` (chi presta, da return_shipped; col ritiro a mano
 anche da return_pending) apre la disputa. Col ritiro a mano anche
