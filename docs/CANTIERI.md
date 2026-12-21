@@ -104173,3 +104173,10 @@ rossa. Giro mirato: prove_tutorial_sezioni, prove_sezioni_pc,
 prove_dettaglio_cassetti, prove_sezioni_solo_moderatori, prove_sezione_link,
 prove_profilo_sezioni, prove_mappa_sezioni, 161/0. Da guardare sul telefono
 dopo la promozione.
+
+LA ₿ DI BARATTOLO (stesso giorno, Andrea: «la B deve essere come quella di
+Bed and Barattolo… in tutte le sezioni, nel banner piccolo»). Le sette fasce
+scrivevano il nome col carattere ₿ (`<i>₿</i>`), le pagine delle sezioni con
+la B coi due trattini (SZ_BM, `.bmark`). Ora SZ_NOME usa SZ_BM in tutte e
+sette, arancio #FF9F2E come nei titoli. Sentinella: sette nomi con SZ_BM,
+nessun carattere ₿ rimasto. Schermata delle sette fasce a 360 px.

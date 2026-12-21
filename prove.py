@@ -270618,7 +270618,7 @@ def prove_tutorial_sezioni():
           "SZ_IC('scena-' + k)" in fascia)
     prova("...ogni sezione col nome ha uno sfondo: per nome, i paesaggi del B&B "
           "o il CSS suo (₿enzina, Gift₿ox)", [],
-          sorted(k for k in re.findall(r"(\w+): '", _nomi)
+          sorted(k for k in re.findall(r"(\w+): `", _nomi)
                  if k not in ("bnb", "motori", "gift")
                  and not (_sfondi and re.search(r"\b%s: SZ_IC\('[a-z0-9-]+'\)" % k, _sfondi.group(1)))))
     prova("...e ₿anchetto e ₿enessere hanno la striscia della loro foto, col velo loro",
@@ -270626,6 +270626,13 @@ def prove_tutorial_sezioni():
           ["mangiare: SZ_IC('fascia-mangiare')" in fascia,
            "olistica: SZ_IC('fascia-olistica')" in fascia,
            ".szd-fascia.szd-mangiare{" in mini, ".szd-fascia.szd-olistica{" in mini])
+    # LA ₿ DI BARATTOLO nella fascia (21 dic 2026, Andrea: «la B deve essere
+    # come quella di Bed and Barattolo»): la B coi trattini (SZ_BM), mai il
+    # carattere ₿, in tutte e sette
+    prova("la fascia scrive i nomi con la ₿ di Barattolo (SZ_BM), mai col carattere ₿",
+          [7, False, True],
+          [len(re.findall(r"\w+: `[^`]*\$\{SZ_BM\}[^`]*`", _nomi)), "₿" in _nomi.split("const SZ_NOME = {", 1)[1],
+           ".szd-fascia .n .bmark{" in mini])
 
     # --- 4) IL VELO E' QUELLO DI $₿ARATTO, col suo tipo -------------------
     prova("montaTourSb sceglie card, apertura e tappe dal tipo, e il riflettore "
