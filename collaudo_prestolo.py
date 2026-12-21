@@ -9,8 +9,10 @@ nel deposito di garanzia, tocca «📚 L'ho ricevuto» e da quel giorno ha i
 giorni del prestito; «↩️ Restituisco» apre il reso di sempre, e quando
 chi presta tocca «✅ Tornato com'era» i sats tornano a chi l'ha preso,
 MENO la spedizione dell'andata e il costo del prestito (due pagamenti
-dallo stesso deposito, la strada del «meno spese»). Se non torna, o «🛒
-Lo tengo», i sats vanno a chi presta. Nessuno stato nuovo.
+dallo stesso deposito, la strada del «meno spese»). Se non torna, o se
+chi presta dice sì a «🛒 Chiedi di tenerlo» (dal 21 dic 2026: prima era
+«Lo tengo», senza chiedere), i sats vanno a chi presta. Nessuno stato
+nuovo.
 
 `prove.py` difende la forma; qui gira la STORIA sul SERVER VERO, con un
 database usa-e-getta e il nodo di cartone del banco di casa
@@ -31,7 +33,9 @@ Le domande a cui risponde:
   8. il libro mai segnato «ricevuto»: solleciti, poi i moderatori, e i
      sats fermi;
   9. «⚠️ Tornato rovinato»: la disputa, e nessun sat che si muove;
- 10. «🛒 Lo tengo»: i sats a chi presta, con le parole giuste;
+ 10. «🛒 Chiedi di tenerlo»: la conferma di sempre chiusa sul prestito,
+     la richiesta non muove niente, il no lascia il prestito com'era, il
+     sì manda i sats a chi presta, con le parole giuste;
  11. dove rimandarlo lo vede solo chi deve;
  12. solo i moderatori, finche' la leva e' accesa;
  13. le cure della revisione: il reso deciso in disputa non scade e si
@@ -349,8 +353,12 @@ def scena_scaffale():
     prova("fuori da «Prendi in prestito» non compare altrove", [],
           card(p, "0") + card(p, ""))
     banco.come(111)
-    banco.chiama(SRV.conferma_ricezione, oid, "", "")
-    prova("tenuto («Lo tengo»), esce dallo scaffale", [], card(p))
+    banco.chiama(SRV.prestito_chiedi_tengo, oid, "", "")
+    banco.come(222)
+    banco.chiama(SRV.prestito_risposta_tengo, oid, None, "", "",
+                 corpo={"si": True})
+    prova("tenuto (il sì a «Chiedi di tenerlo»), esce dallo scaffale", [],
+          card(p))
     # una fattura viva e' un posto preso: il «creato» conta fra i
     # prestiti in corso di chi prende (13 dic 2026: una seconda tupla
     # con lo stesso nome l'aveva tolto in silenzio)
@@ -650,19 +658,63 @@ def scena_rovinato():
 
 
 def scena_lo_tengo():
-    print("\n── 10. «🛒 LO TENGO» ──")
+    print("\n── 10. «🛒 CHIEDI DI TENERLO» ──")
     semina()
-    aid = libro("Il fu Mattia Pascal")
+
+    def chiedi(oid):
+        banco.come(111)
+        return banco.chiama(SRV.prestito_chiedi_tengo, oid, "", "")
+
+    def rispondi(oid, si, chi=222):
+        banco.come(chi)
+        return banco.chiama(SRV.prestito_risposta_tengo, oid, None, "", "",
+                            corpo={"si": si})
+
+    # IL NO: il libro deve tornare
+    aid = libro("Uno, nessuno e centomila")
     oid = prendi(aid)
     spedito(oid)
+    alza("prima del «ricevuto» non si chiede", lambda: chiedi(oid), 400,
+         "non permessa")
     ricevuto(oid)
     banco.DETTO.clear()
     CHIESTE.clear()
     banco.come(111)
-    banco.chiama(SRV.conferma_ricezione, oid, "", "")
-    prova("i sats tutti a chi presta", [("venditore", TOTALE)], uscite())
+    alza("la conferma di sempre e' chiusa sul prestito", lambda: banco.chiama(
+        SRV.conferma_ricezione, oid, "", ""), 400, "chiedilo a chi")
+    alza("chi presta non risponde a una richiesta che non c'e'",
+         lambda: rispondi(oid, True), 400, "non c'è una richiesta")
+    chiedi(oid)
+    prova("la richiesta non muove un sat", ("delivered", []),
+          (stato(oid), uscite()))
+    prova("...e chi presta lo sa, con la cifra",
+          True, "vorrebbe tenerlo per" in detti_a(222))
+    alza("si chiede una volta sola", lambda: chiedi(oid), 400, "già chiesto")
+    alza("risponde solo chi presta", lambda: rispondi(oid, True, chi=111),
+         400, "non permessa")
+    rispondi(oid, False)
+    prova("il no lascia il prestito com'era", ("delivered", [], -1),
+          (stato(oid), uscite(), banco.riga(oid)["prestito_tengo_esito"]))
+    prova("...e chi ha il libro sa che va restituito", True,
+          "lo rivuole" in detti_a(111))
+    alza("dopo il no, il si' non passa", lambda: rispondi(oid, True), 400,
+         "non c'è una richiesta")
+    restituisco(oid)
+    prova("...e «Restituisco» resta li'", "return_pending", stato(oid))
+
+    # IL SI': il libro e' venduto
+    aid = libro("Il fu Mattia Pascal")
+    oid = prendi(aid)
+    spedito(oid)
+    ricevuto(oid)
+    chiedi(oid)
+    banco.DETTO.clear()
+    CHIESTE.clear()
+    rispondi(oid, True)
+    prova("il si' manda i sats tutti a chi presta", [("venditore", TOTALE)],
+          uscite())
     prova("...con le parole giuste", (True, True),
-          ("ha deciso di tenerlo" in detti_a(222), "ora è tuo" in detti_a(111)))
+          ("Hai detto sì" in detti_a(222), "è tuo" in detti_a(111)))
     alza("dopo, «Restituisco» non c'e' piu'", lambda: restituisco(oid), 400,
          "non permessa")
 

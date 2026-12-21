@@ -104250,3 +104250,49 @@ la promozione si sarebbe fermata lì. Aggiunte in `lingua/en.js` («in
 partnership with», «Buy it with») e `lingua/es.js` («en colaboración con»,
 «Se compra con»), `LINGUA_VER` e `LINGUA_VER_ES` riallineati. PROVATO:
 `prove_lingua_inglese` 27/0 (prima 26/1 su quelle due frasi).
+
+## Prestolo, «🛒 Chiedi di tenerlo»: l'ultima parola a chi presta (21 dic 2026, cantiere prestito-chiedi-tenerlo; commento di un utente nel canale girato da Andrea)
+
+IL PERCHÉ. Un utente ha scritto nel canale: «se un libro è prestato DEVE
+tornare a casa, altrimenti sarebbe in vendita»; con «🛒 Lo tengo» chi aveva
+il libro se lo teneva con un tocco (la `/conferma` di sempre) e i sats
+andavano a chi l'aveva prestato senza chiedergli niente. Andrea: «il senso
+di prestare un libro è che torni al mittente… la cauzione sì, e magari
+anche superiore al costo del libro».
+
+COSA. «🛒 Lo tengo» diventa «🛒 Chiedi di tenerlo»: una richiesta sola per
+prestito (come i giorni in più), i sats restano fermi, chi presta riceve
+l'avviso e nell'ordine ha «↩️ No, deve tornare» e «✅ Sì, te lo vendo» (con
+conferma). Sì = `_sblocca_sats` come prima; no = niente si muove, la
+scadenza resta quella e il libro torna con «↩️ Restituisco». La
+`/conferma` su un prestito ora risponde 400 (anche dal browser vecchio).
+Due colonne nuove a 0 (`prestito_tengo_il`, `prestito_tengo_esito`),
+nessuno stato nuovo. Nel modulo Presta il prezzo si chiama «Cauzione» con
+la riga «È quello che va a te se il libro non torna. Mettila anche più alta
+di quanto vale il libro: così conviene restituirlo.»; il tetto resta 50 €
+(scelta di Andrea sulla card). Testi del promemoria e del «no» ai giorni in
+più senza più «tienilo, alla scadenza è tuo». Libro di Tappo, inglese e
+spagnolo allineati. Testi approvati da Andrea (21 dic, «ok si manda»); le
+due righe nuove non nel piano («Glielo vendi?» col suo corpo, e a chi
+presta «Hai detto sì: «…» resta a chi l'aveva preso») sono la conferma del
+gesto coi soldi e l'avviso del sì.
+
+SCARTATO. Togliere il risarcimento automatico alla scadenza: è l'unica
+leva su uno sconosciuto (un moderatore non può far tornare un libro);
+resta, e i testi lo chiamano col suo nome.
+
+PROVATO (albero del cantiere, su develop d046e34; dopo i rebase su
+6c86af7 e faaa90d, senza simboli in comune, giro mirato ripetuto; lingue
+ora 27/0). `collaudo_prestolo.py`
+137/0 nel venv con e SENZA coincurve, scena 10 riscritta (conferma chiusa,
+richiesta senza sats, una volta sola, risponde solo chi presta, no che
+lascia «Restituisco», sì che paga tutto a chi presta); controprova: guardia
+della conferma tolta e «no» registrato come sì → due rosse. Sezioni di
+prove.py vicine (in_pagamento, gesti_ordine, rimborso_meno_spese,
+modifica_esauriti, leve_nel_libro, conoscenza_tappo, bot_inglese…) verdi
+con PROVE_SEVERE=1.
+
+DA GUARDARE. Mai visto sul telefono. Resta rossa su develop, NON di
+questo cantiere, `prove_disputa_incagliata`
+(estrae la WHERE di `risolvi_disputa` dalla prima `WHERE id=? AND (` del
+file, che ora è un'altra).

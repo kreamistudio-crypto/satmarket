@@ -16412,7 +16412,8 @@ def init_db():
     # giorni) e i timbri del prestito — ricevuto, scadenza, «Restituisco»,
     # proroga (chiesta e risposta: 1 si', -1 no), quanti promemoria sono
     # partiti, i solleciti del «ricevuto» e l'avviso del ritorno mai
-    # confermato. Tutti a 0 su tutti, NESSUN TRAVASO: un ordine di ieri
+    # confermato; e (21 dic 2026) «🛒 Chiedi di tenerlo», chiesta e
+    # risposta di chi presta (1 si', -1 no). Tutti a 0 su tutti, NESSUN TRAVASO: un ordine di ieri
     # non e' un prestito. Dove rimandare il libro sta nella tabella
     # `prestito_ritorni`, mai fra le colonne dell'annuncio (vedi
     # `_tabella_prestito`).
@@ -16429,7 +16430,9 @@ def init_db():
                              ("ordini", "prestito_promemoria"),
                              ("ordini", "prestito_arrivo_solleciti"),
                              ("ordini", "prestito_arrivo_il"),
-                             ("ordini", "prestito_ritorno_avvisato")):
+                             ("ordini", "prestito_ritorno_avvisato"),
+                             ("ordini", "prestito_tengo_il"),
+                             ("ordini", "prestito_tengo_esito")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN "
                         f"{colonna} INTEGER DEFAULT 0")
@@ -130117,15 +130120,16 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
                 ordine_id, o["invoice_venditore"] or bolt11, invito)
             if int(_campo(o, "prestito", 0) or 0) == 1 and not o["disputata"]:
                 # PRESTOLO (13 dic 2026): il libro non e' tornato — per la
-                # scadenza (il timer) o per «🛒 Lo tengo» — e ora e' di chi
+                # scadenza (il timer) o, dal 21 dic 2026, per il «sì» di
+                # chi presta a «🛒 Chiedi di tenerlo» — e ora e' di chi
                 # l'ha preso. Non e' una conferma di ricezione, e le
                 # parole lo dicono
                 await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or
                                (f"📚 <b>«{titolo}» non è tornato:</b> il tempo "
                                 f"del prestito è finito e ora è di chi l'ha "
                                 f"preso. " if automatico else
-                                f"📚 <b>Chi ha preso «{titolo}» ha deciso di "
-                                f"tenerlo.</b> ")
+                                f"📚 <b>Hai detto sì: «{titolo}» resta a chi "
+                                f"l'aveva preso.</b> ")
                                + f"<b>{_fmt_sats(netto)} sats</b> sono in arrivo "
                                  f"nel tuo wallet. ⚡ {invito}")
                 await notifica_ordine(o["compratore_id"], ordine_id,
@@ -130133,7 +130137,7 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
                                 f"«{titolo}» ora è tuo, e i sats del deposito "
                                 f"di garanzia sono andati a chi te l'ha "
                                 f"prestato. " if automatico else
-                                f"📚 <b>«{titolo}» ora è tuo.</b> I sats sono "
+                                f"🛒 <b>Sì: «{titolo}» è tuo.</b> I sats sono "
                                 f"andati a chi te l'ha prestato. ")
                                + f"Buona lettura! {invito}")
             elif automatico:
@@ -132054,6 +132058,9 @@ MSG_PRESTITO_TROPPI = ("Hai già {n} libri in prestito: restituiscine uno "
 MSG_PRESTITO_COSA = "Un libro in prestito non si {cosa}"
 MSG_PRESTITO_RITORNO = ("Scrivi dove ti rimandano il libro: un locker o "
                         "un indirizzo")
+MSG_PRESTITO_NON_SI_CONFERMA = ("Un libro in prestito si restituisce: se "
+                                "vuoi tenerlo, chiedilo a chi te l'ha "
+                                "prestato")
 
 
 def e_prestito(riga) -> bool:
@@ -132456,6 +132463,8 @@ def info_prestito(ordine_id: int, x_tg_init_data: str = Header(""),
             "proroga_giorni": PRESTITO_PROROGA_GIORNI,
             "proroga_chiesta_il": int(o["prestito_proroga_il"] or 0),
             "proroga_esito": int(o["prestito_proroga_esito"] or 0),
+            "tengo_chiesto_il": int(o["prestito_tengo_il"] or 0),
+            "tengo_esito": int(o["prestito_tengo_esito"] or 0),
             "grazia_giorni": PRESTITO_GRAZIA_GIORNI,
             "ritorno": ritorno, "ritorno_visibile": bool(vede)}
 
@@ -132538,9 +132547,110 @@ async def prestito_risposta_proroga(ordine_id: int, req: Request,
          f"</b>.")
         if si else
         (f"⏳ <b>Chi ti ha prestato «{titolo}» non può darti altri "
-         f"giorni.</b> Va restituito entro <b>{_giorno_prestito(scade)}</b>, "
-         f"oppure tienilo: quel giorno è tuo."))
+         f"giorni.</b> Va restituito entro <b>{_giorno_prestito(scade)}</b>. "
+         f"Se non torna entro quel giorno, i sats del deposito vanno a chi "
+         f"te l'ha prestato."))
     return {"ok": True, "si": si, "prestito_scade_il": nuova}
+
+
+# «🛒 CHIEDI DI TENERLO» (21 dic 2026). Prima era «🛒 Lo tengo»: un
+# tocco di chi aveva il libro e i sats andavano a chi l'aveva prestato,
+# senza chiedergli niente. Un utente l'ha detto chiaro (commento nel
+# canale, girato da Andrea): «se un libro è prestato DEVE tornare a casa,
+# altrimenti sarebbe in vendita». Ora e' una RICHIESTA, una volta sola
+# come i giorni in piu': i sats restano fermi nel deposito, e decide chi
+# presta. Sì = il libro e' venduto (`_sblocca_sats`, come prima); no =
+# non si muove niente, la scadenza resta quella e il libro torna con
+# «↩️ Restituisco». La scadenza resta il risarcimento automatico: se il
+# libro non torna, i sats vanno a chi l'ha prestato (l'unica leva che
+# Barattolo ha su uno sconosciuto). Nessuno stato nuovo (regola 4).
+@app.post("/api/orders/{ordine_id}/prestito/tengo")
+async def prestito_chiedi_tengo(ordine_id: int,
+                                x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """Chi ha il libro chiede di tenerlo: una volta sola, prima della
+    scadenza, col libro in mano. Non si muove niente finche' chi presta
+    non risponde."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    o = _ordine_prestito(con, ordine_id, user["id"], "compratore",
+                         ("delivered",))
+    adesso = int(time.time())
+    if int(o["prestito_tengo_il"] or 0):
+        con.close()
+        raise HTTPException(400, "Hai già chiesto di tenere questo libro")
+    if adesso > int(o["prestito_scade_il"] or 0):
+        con.close()
+        raise HTTPException(400, "Il tempo del prestito è finito")
+    if _in_pagamento(o):
+        con.close()
+        raise HTTPException(409, _rifiuto_in_pagamento(o, "conferma"))
+    cur = con.execute("UPDATE ordini SET prestito_tengo_il=?, aggiornato=? "
+                      "WHERE id=? AND stato='delivered' "
+                      "AND COALESCE(prestito_tengo_il,0)=0",
+                      (adesso, adesso, ordine_id))
+    con.commit()
+    if cur.rowcount != 1:
+        con.close()
+        return {"ok": True, "gia": True}
+    titolo = html.escape(_titolo_prestito(con, o))
+    con.close()
+    await notifica_ordine(
+        o["venditore_id"], ordine_id,
+        f"🛒 <b>Chi ha «{titolo}» vorrebbe tenerlo per "
+        f"{_fmt_sats(int(o['prezzo_sats'] or 0))} sats.</b> Decidi tu: "
+        f"apri l'ordine e rispondi.")
+    return {"ok": True, "prestito_tengo_il": adesso}
+
+
+@app.post("/api/orders/{ordine_id}/prestito/tengo/risposta")
+async def prestito_risposta_tengo(ordine_id: int, req: Request,
+                                  x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """Chi presta risponde a «Chiedi di tenerlo». Sì: i sats del deposito
+    vanno a lui e il libro e' di chi l'ha preso (`_sblocca_sats`, che
+    ridomanda sotto il lucchetto che sia ancora un prestito in mano).
+    No: la risposta si timbra e basta, il prestito va avanti."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    si = d.get("si") is True
+    con = db()
+    o = _ordine_prestito(con, ordine_id, user["id"], "venditore",
+                         ("delivered",))
+    esito = int(o["prestito_tengo_esito"] or 0)
+    if not int(o["prestito_tengo_il"] or 0) or (esito and not (si and
+                                                              esito == 1)):
+        con.close()
+        raise HTTPException(400, "Non c'è una richiesta in attesa")
+    if _in_pagamento(o):
+        con.close()
+        raise HTTPException(409, _rifiuto_in_pagamento(o, "conferma"))
+    adesso = int(time.time())
+    if not esito:
+        cur = con.execute(
+            "UPDATE ordini SET prestito_tengo_esito=?, aggiornato=? "
+            "WHERE id=? AND stato='delivered' "
+            "AND COALESCE(prestito_tengo_esito,0)=0",
+            (1 if si else -1, adesso, ordine_id))
+        con.commit()
+        if cur.rowcount != 1:
+            con.close()
+            raise HTTPException(409, "Hai già risposto")
+    titolo = html.escape(_titolo_prestito(con, o))
+    scade = int(o["prestito_scade_il"] or 0)
+    con.close()
+    if si:
+        # (un «sì» gia' timbrato ma rimasto senza uscita — un pagamento
+        # fermo — si puo' ritoccare: rifa' solo lo sblocco)
+        return await _poi_chat_mercatino(ordine_id, _sblocca_sats(
+            ordine_id, solo_se=lambda r: (
+                r["stato"] == "delivered" and e_prestito(r)
+                and int(_campo(r, "prestito_tengo_esito", 0) or 0) == 1)))
+    await notifica_ordine(
+        o["compratore_id"], ordine_id,
+        f"↩️ <b>Chi ti ha prestato «{titolo}» lo rivuole.</b> Va restituito "
+        f"entro <b>{_giorno_prestito(scade)}</b>.")
+    return {"ok": True, "si": False}
 
 
 @app.post("/api/orders/{ordine_id}/prestito/rovinato")
@@ -132758,8 +132868,9 @@ async def giro_prestiti():
             + ("resta 1 giorno" if resta == 1 else f"restano {resta} giorni")
             + f"</b> per restituirlo (entro "
               f"{_giorno_prestito(int(r['prestito_scade_il']))}). Se lo "
-              f"rimandi, tocca «↩️ Restituisco» nell'ordine; se te lo tieni "
-              f"non devi fare niente: alla scadenza è tuo.")
+              f"rimandi, tocca «↩️ Restituisco» nell'ordine. Se non torna "
+              f"entro quel giorno, i sats del deposito vanno a chi te l'ha "
+              f"prestato.")
     for oid in scaduti:
         con = db()
         try:
@@ -135449,6 +135560,16 @@ async def conferma_ricezione(ordine_id: int, x_tg_init_data: str = Header(""),
     con.close()
     if not o:
         raise HTTPException(400, "Operazione non permessa")
+    # PRESTOLO (21 dic 2026, commento di un utente girato da Andrea: «se
+    # un libro è prestato DEVE tornare a casa»): un prestito non si
+    # conferma da qui, ne' si tiene. Chi ha il libro puo' solo CHIEDERE
+    # di tenerlo, e l'ultima parola e' di chi l'ha prestato
+    # (`prestito_chiedi_tengo` → `prestito_risposta_tengo`). Dai globali,
+    # come `quota_prestito` in `_sblocca_sats`: i banchi di prove.py
+    # montano questa funzione da sola
+    _ep = globals().get("e_prestito")
+    if _ep and _ep(o):
+        raise HTTPException(400, globals()["MSG_PRESTITO_NON_SI_CONFERMA"])
     # LA CONFERMA E' DEFINITIVA E NON SI RIPETE (set 2026): se il payout
     # e' in volo, in verifica o sospeso l'ordine e' ancora 'shipped', e
     # un secondo tocco ripasserebbe dall'uscita scavalcando l'orologio.
