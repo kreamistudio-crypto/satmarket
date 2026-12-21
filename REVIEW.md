@@ -13,7 +13,7 @@ revisione autonoma prima di main».
    il «ok push <sha> su main» fa partire UN revisore a mente fresca:
    un agente nuovo (strumento Agent, modello **Opus**) che non ha
    visto il lavoro. Gli si dà SOLO: il diff `origin/main..<punta>`,
-   questo file e `CLAUDE.md`. Mai la propria opinione sul codice.
+   questo file, `AGENTS.md` e `CLAUDE.md`. Mai la propria opinione sul codice.
    Un lotto sopra le ~3000 righe si spezza per zone (server, miniapp,
    resto), un revisore per zona, sempre Opus.
 2. Il revisore cerca SOLO bachi veri e falle: niente stile, niente
