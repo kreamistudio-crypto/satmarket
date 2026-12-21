@@ -1,0 +1,12 @@
+# Conoscenza durevole
+
+Quel che vale per OGNI compito e non sta nel codice: convenzioni, trappole,
+procedure brevi. Ci arriva dalla fase «Feed back» di una issue quando una
+lezione si ripete (la seconda volta che serve, si scrive qui). Non è un
+diario: il racconto va in `docs/CANTIERI.md`, le scelte in `docs/decisions/`.
+
+- `documenti.md`, `sessione.md`, `produzione.md`, `nodo-mostro.md`, `regole-ferree.md`,
+  `adesso.md`: il testo intero (coi perché) di quel che stava in CLAUDE.md
+  fino al 21 dic 2026 (#42). Il riassunto che rientra in ogni sessione sta in
+  `AGENTS.md`: chi cambia una regola cambia tutt'e due.
+- Un file per argomento, nomi minuscoli, corti; ogni regola con data e perché.
