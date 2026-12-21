@@ -104138,3 +104138,38 @@ dove chi compra lo vede già. Nessuna logica toccata.
 
 PROVATO. Schermate dal vivo col Bitpost finto (pagina, biglietto, scheda),
 nessun errore JS. Tavola in /mnt/project-files/gift-card/post/giftbox-bitpost.png.
+
+## La fascia di ₿anchetto e ₿enessere sotto la foto della scheda (21 dic 2026, cantiere fascia-banchetto; Andrea: «il banner sottile sotto gli annunci nel market che porta a benessere e banchetto non è personalizzato, c'è solo uno sfondo nero o blu scuro»)
+
+PERCHÉ ERA SCURA. La fascia «Vedi tutta la sezione →» (szDettaglioSezione)
+prendeva lo sfondo da un nome composto, `SZ_IC('scena-' + k)`: Libri e
+₿ottega la scena ce l'hanno (quaderno, lavagna), ₿anchetto e ₿enessere no
+(la loro pagina ha solo la foto di testa). Il file `scena-mangiare.webp` non
+c'era né c'era la rotta: 404, e sotto restava il grigio #16181b. La prova
+«ogni SZ_IC ha il suo file e la sua rotta» non lo vedeva, perché cerca i nomi
+scritti interi.
+
+COSA. Due strisce nuove ritagliate dalle foto di testa delle due sezioni,
+1440×208 (`fascia-mangiare.webp`: la tavolata coi piatti e il vino;
+`fascia-olistica.webp`: lo yoga sul lago fra i cipressi), in FILE_SEZIONI.
+Gli sfondi della fascia ora sono scritti per nome in una mappa (libri,
+lavoro, mangiare, olistica); B&B coi paesaggi, ₿enzina e Gift₿ox col CSS
+loro come prima. Un velo del colore della sezione (terracotta, salvia, con
+un'ombra interna che sta sotto le scritte) tiene leggibili nome e «Vedi
+tutta…»; su ₿enessere «Vedi tutta…» è salvia chiaro. Nessun testo nuovo.
+Libro di Tappo: una frase nel paragrafo delle due sezioni.
+
+SCARTATE. Usare tali e quali le foto di testa (700 e 530 KB per una
+striscia di 52 px, e il centro della foto è cielo e montagne); generare con
+Flow una «scena» nuova per sezione (le due pagine non hanno sfondo dietro, e
+la foto della sezione è quella che la gente riconosce).
+
+PROVATO. Schermata delle sette fasce a 360 e 680 px col CSS vero; il JS
+della fascia girato in node: mangiare/olistica danno le strisce nuove,
+libri/lavoro le scene di prima. Sentinelle nuove in prove_tutorial_sezioni
+(niente più nome composto; ogni sezione ha uno sfondo; le due strisce col
+velo), con controprove: tolto il file → rossa; tolta olistica dalla mappa →
+rossa. Giro mirato: prove_tutorial_sezioni, prove_sezioni_pc,
+prove_dettaglio_cassetti, prove_sezioni_solo_moderatori, prove_sezione_link,
+prove_profilo_sezioni, prove_mappa_sezioni, 161/0. Da guardare sul telefono
+dopo la promozione.
