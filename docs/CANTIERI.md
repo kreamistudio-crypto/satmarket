@@ -104112,3 +104112,19 @@ LA SCELTA DI SICUREZZA, e la ragione per cui la voce 19 non e' un rimborso autom
 STRADE SCARTATE: il rimborso automatico al 10° giorno (sopra); contare la giacenza da `spedito_il` (il transito non e' giacenza, e il promemoria del ritiro ha gia' quell'ancora); la foto chiesta solo dal client; uno stato nuovo dell'ordine per «in giacenza» (regola ferrea 4: la disputa esiste ed e' gia' il posto dove un moderatore decide).
 PROVATO: collaudo_punti_barattolo 162/0 (due sezioni nuove — la foto obbligatoria, la foto rotta, l'anti-oracolo senza foto, il no-op senza foto, chi vede la foto e chi no, il nome fuori forma; la giacenza al 6°, 7°, 10° giorno, i timbri, il secondo giro muto, il pacco mai preso in carico fuori, la lista del banco con `da_rendere` senza codice ne' stato, la disputa normale fuori lista, la leva spenta). Controprove rosse: foto non richiesta (6 rosse), giacenza senza disputa (3), codice mostrato a giacenza scaduta (1), giacenza anche senza presa in carico (3). Prove mirate (PROVE_SEVERE=1) su questo albero: le 385 sezioni che toccano punti, busta, conferme, foto, leve e lingue, 23.943 verdi; dopo le traduzioni rigirate le 50 del magazzino e delle lingue (3.878/0) e le otto toccate (501/0); collaudo_magazzino 90/0. Curate anche due dimenticanze del cantiere magazzino (develop 3852bc30), che le sue prove mirate non avevano preso: MAGAZZINI_ATTIVO non era in config_esempio.py (prove_config_esempio e prove_novita_md rosse) e le sue frasi non avevano l'inglese ne' lo spagnolo (prove_lingua_inglese e prove_bot_inglese rosse). Le 59 frasi nuove dei due cantieri sono in lingua/en.js e lingua/es.js (LINGUA_VER e LINGUA_VER_ES rifatte); quattro frasi del server e due della pagina sono state riscritte come frasi intere («un pezzo»/«N pezzi», «un giorno»/«N giorni», «Spedisci entro» su una riga sua), perche' il traduttore lavora sulla frase e un «pezzi» dentro un buco sarebbe rimasto italiano.
 RESTA DA GUARDARE: mai provato dal vivo ne' su un telefono; il catalogo e' ancora vuoto (la voce 21 e' di Andrea). La foto la vedono i moderatori dalla rotta, non ancora dentro la nota della disputa. Il rimborso «meno le spese» lo calcola a mano il moderatore con gli strumenti di sempre.
+
+## Il logo di Bitpost accanto a Shoppy Code (21 dic 2026, cantiere logo-bitpost; Andrea: «sulle gift card aggiungi il logo Bitpost affianco a shoppycode perchè si capisca che si acquista con Bitpost, e anche nella schermata principale»)
+
+COSA. Il logo vero di Bitpost, preso dal loro sito (beta.bitpost.shop,
+`logo-1.svg`), in due copie: `assets/bitpost-logo.svg` (scritte scure, per il
+crema) e `assets/bitpost-logo-bianco.svg` (scritte bianche, per il viola).
+Servite da `GET /assets/bitpost/{nome}` con la whitelist dei due nomi
+(regola 3) e una CSP che chiude gli script dentro l'SVG. Compare in tre
+posti, solo a chi vede le gift card: sotto il titolo della pagina Gift₿ox
+(«Shoppy Code × Bitpost»), in alto a destra del biglietto d'oro di THE GIFT
+CARD («con Bitpost») e nella scheda della carta («Shoppy Code · si compra con
+Bitpost»).
+
+PROVATO. Rotta 200 sui due nomi e 404 fuori; schermate dal vivo col Bitpost
+finto (pagina, biglietto, scheda), nessun errore JS. Tavola per il partner in
+/mnt/project-files/gift-card/post/giftbox-bitpost-shoppy.png.
