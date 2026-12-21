@@ -73,6 +73,7 @@ INVOICES = []
 DETTI = []          # (destinatario, testo) di ogni notifica
 ADMIN = []          # i testi arrivati dalla ronda del libro mastro
 CAMBIO = 100_000.0
+FOTO = ""           # un JPEG vero, coniato all'avvio (il server scarta le tinte unite)
 UTENTE = {"id": 111, "nome": "Compra", "username": "compra", "admin": False}
 
 # Il catalogo di collaudo. Nel repo `PUNTI_BARATTOLO` e' VUOTO ed e'
@@ -140,8 +141,25 @@ def alza(nome, fn, dentro=""):
     print(f"  ✗ {nome}\n      atteso un rifiuto, non e' arrivato")
 
 
+def jpeg_vero(seme=0):
+    """Una foto che non e' una tinta unita (il server scarta le vuote)."""
+    import base64
+    import io
+    from PIL import Image
+    img = Image.new("RGB", (240, 180))
+    px = img.load()
+    for y in range(180):
+        for x in range(240):
+            px[x, y] = ((x * 7 + seme) % 256, (y * 5) % 256,
+                        (x + y + seme) % 256)
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=90)
+    return "data:image/jpeg;base64," + base64.b64encode(
+        out.getvalue()).decode()
+
+
 def avvio():
-    global SRV
+    global SRV, FOTO
     if "server" in sys.modules:
         raise SystemExit("⚠️  server e' gia' importato: questo "
                          "script deve installare il suo config PRIMA.")
@@ -242,6 +260,10 @@ def avvio():
     # cosa che questo collaudo cambia del server: la cache si azzera a
     # mano perche' `_PUNTI` la riempie al primo giro e non tornerebbe
     # mai piu' a guardare la tupla.
+    # (21 dic 2026) le foto dei pacchi in una cartella usa e getta
+    server.PUNTO_FOTO_DIR = os.path.join(os.path.dirname(db), "punto")
+    os.makedirs(server.PUNTO_FOTO_DIR, exist_ok=True)
+    FOTO = jpeg_vero(3)
     server.PUNTI_BARATTOLO = FINTI
     server.ID_PUNTI_BARATTOLO = tuple(p["id"] for p in FINTI)
     server._PUNTI = None
@@ -406,8 +428,10 @@ def spedisci(oid, chi=222):
 
 
 def prendi(oid, chi=333):
+    # (21 dic 2026) la presa in carico vuole la FOTO del pacco
     come(chi)
-    return esegui(SRV.punto_preso_in_carico, oid)
+    return esegui(SRV.punto_preso_in_carico, oid, None,
+                  corpo={"foto": FOTO})
 
 
 # ---------------------------------------------------------------
@@ -720,13 +744,13 @@ def prove_lista_del_punto(ann):
 def prove_anti_oracolo(ann, aperto):
     print("\n\u2500\u2500 L'ANTI-ORACOLO, sul database VERO \u2500\u2500")
     come(777)
-    a = rifiuta(SRV.punto_preso_in_carico, aperto)
+    a = rifiuta(SRV.punto_preso_in_carico, aperto, None)
     come(222)          # il venditore, che e' titolare di un ALTRO punto
-    b = rifiuta(SRV.punto_preso_in_carico, aperto)
+    b = rifiuta(SRV.punto_preso_in_carico, aperto, None)
     come(111)          # chi ha comprato
-    c = rifiuta(SRV.punto_preso_in_carico, aperto)
+    c = rifiuta(SRV.punto_preso_in_carico, aperto, None)
     come(333)
-    d = rifiuta(SRV.punto_preso_in_carico, 999999)
+    d = rifiuta(SRV.punto_preso_in_carico, 999999, None)
     prova("l'estraneo si sente dire 400", 400, a[0])
     prova("...e il titolare di un altro punto risponde IDENTICO", a, b)
     prova("...e chi ha comprato pure", a, c)
@@ -738,12 +762,12 @@ def prove_anti_oracolo(ann, aperto):
     o3 = al_punto(ann[2])                       # ancora 'locked'
     come(333)
     prova("un ordine non ancora spedito risponde uguale", a,
-          rifiuta(SRV.punto_preso_in_carico, o3))
+          rifiuta(SRV.punto_preso_in_carico, o3, None))
     o4 = a_inpost(ann[3])
     spedisci(o4)
     come(333)
     prova("...e un ordine su una rete di terzi pure", a,
-          rifiuta(SRV.punto_preso_in_carico, o4))
+          rifiuta(SRV.punto_preso_in_carico, o4, None))
     # IL PUNTO SPENTO NON PRENDE PIU' IN CARICO NIENTE: e' la sola
     # sanzione che abbiamo, e la pagina pubblica la promette.
     o5 = al_punto(ann[4])
@@ -751,7 +775,7 @@ def prove_anti_oracolo(ann, aperto):
     accendi("da-mario")                         # bar-luna si spegne
     come(333)
     prova("e un punto TOLTO dalla rete non lavora piu'", a,
-          rifiuta(SRV.punto_preso_in_carico, o5))
+          rifiuta(SRV.punto_preso_in_carico, o5, None))
     accendi("da-mario", "bar-luna")
     return o4, o5
 
@@ -960,6 +984,171 @@ def prove_libro_mastro(sano, terzi):
           "punto di casa fuori contratto" in ronda())
 
 
+# --- le tre cure (21 dic 2026, cantiere punti-cure) -------------
+def prove_foto_alla_presa():
+    print("\n\u2500\u2500 LA FOTO DEL PACCO E' OBBLIGATORIA \u2500\u2500")
+    ann = semina_b()
+    oid = al_punto(ann[0])
+    spedisci(oid)
+    DETTI.clear()
+    come(333)
+    cod, msg = rifiuta(SRV.punto_preso_in_carico, oid, None, corpo={})
+    prova("senza foto il punto non segna", 400, cod)
+    prova("...e il rifiuto dice cosa serve", SRV.MSG_FOTO_PACCO, msg)
+    r = riga_ordine(oid)
+    prova("...e l'ordine resta com'era (niente timbro, niente codice)",
+          (0, "", ""), (r["punto_preso_il"], r["busta_codice"],
+                        r["punto_foto"]))
+    prova("...e non parte nessun avviso", [], DETTI)
+    cod, _ = rifiuta(SRV.punto_preso_in_carico, oid, None,
+                     corpo={"foto": "data:image/jpeg;base64,QUJD"})
+    prova("una foto che non e' una foto si rifiuta", 400, cod)
+    prova("...e il timbro non c'e' ancora", 0,
+          riga_ordine(oid)["punto_preso_il"])
+    # L'ANTI-ORACOLO NON SI ROMPE: la foto si chiede DOPO le guardie,
+    # quindi l'estraneo senza foto sente il 400 di sempre, non «serve
+    # una foto» — che gli direbbe che quell'ordine passa da un punto
+    come(777)
+    prova("l'estraneo senza foto sente il rifiuto opaco di sempre",
+          (400, "Operazione non permessa"),
+          rifiuta(SRV.punto_preso_in_carico, oid, None, corpo={}))
+
+    esito = prendi(oid)
+    r = riga_ordine(oid)
+    prova("con la foto il punto segna", True, bool(esito.get("ok")))
+    prova("...la foto ha un nome della sua forma", True,
+          bool(SRV.re.match(SRV.NOME_FOTO_PUNTO, r["punto_foto"] or "")))
+    percorso = os.path.join(SRV.PUNTO_FOTO_DIR, r["punto_foto"])
+    with open(percorso, "rb") as f:
+        dati = f.read()
+    prova("...ed e' un JPEG vero sul disco", b"\xff\xd8\xff", dati[:3])
+    # il secondo tocco non rifa' la foto e non chiede niente
+    prima = r["punto_foto"]
+    come(333)
+    esegui(SRV.punto_preso_in_carico, oid, None, corpo={})
+    prova("il secondo tocco, anche senza foto, e' il no-op di sempre",
+          prima, riga_ordine(oid)["punto_foto"])
+
+    print("\n\u2500\u2500 ...e la foto la vedono solo le parti \u2500\u2500")
+    for chi, admin, nome in ((111, False, "chi compra"),
+                             (222, False, "chi vende"),
+                             (333, False, "il titolare del punto"),
+                             (999, True, "il moderatore")):
+        come(chi, admin=admin)
+        fr = esegui(SRV.punto_foto_pacco, oid)
+        prova(f"{nome} la vede", percorso, getattr(fr, "path", None))
+    come(777)
+    prova("l'estraneo no, col rifiuto opaco", 400,
+          rifiuta(SRV.punto_foto_pacco, oid)[0])
+    o2 = al_punto(ann[1])
+    spedisci(o2)
+    come(111)
+    prova("un ordine senza foto risponde 404", 404,
+          rifiuta(SRV.punto_foto_pacco, o2)[0])
+    tocca(oid, punto_foto="../../config.py")
+    come(111)
+    prova("un nome fuori forma in colonna non esce dalla cartella", 404,
+          rifiuta(SRV.punto_foto_pacco, oid)[0])
+    tocca(oid, punto_foto=prima)
+    return ann, oid, o2
+
+
+def prove_giacenza(ann, preso, mai):
+    print("\n\u2500\u2500 LA GIACENZA: 7 giorni l'avviso, 10 il ritorno \u2500\u2500")
+    ora = int(time.time())
+    tocca(preso, punto_preso_il=ora - 6 * 86400)
+    tocca(mai, spedito_il=ora - 30 * 86400)   # mai preso: non e' giacenza
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    prova("al 6° giorno tace", [], DETTI)
+
+    tocca(preso, punto_preso_il=ora - 7 * 86400 - 60)
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    r = riga_ordine(preso)
+    prova("al 7° giorno parte l'avviso, a chi compra e basta", [111],
+          [c for c, _ in DETTI])
+    # (il titolo dell'ordine in testa lo mette `notifica_ordine`)
+    prova("...col testo approvato", True,
+          "⏳ Il tuo pacco è al punto Bar Luna da 7 giorni: hai ancora 3 "
+          "giorni per ritirarlo." in (DETTI[0][1] if DETTI else ""))
+    prova("...il timbro resta scritto", True,
+          r["punto_giacenza_avviso_il"] > 0)
+    prova("...e l'ordine e' ancora da ritirare", "shipped", r["stato"])
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    prova("il secondo giro non lo ripete", [], DETTI)
+
+    tocca(preso, punto_preso_il=ora - 10 * 86400 - 60)
+    DETTI.clear()
+    ADMIN.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    r = riga_ordine(preso)
+    prova("al 10° giorno l'ordine va ai moderatori", "dispute", r["stato"])
+    prova("...col suo timbro", True, r["punto_giacenza_scaduta_il"] > 0)
+    prova("...senza il segno «disputata» (non e' colpa di chi vende)", 0,
+          r["disputata"] or 0)
+    a_chi = [c for c, _ in DETTI]
+    prova("...e lo sanno chi compra, chi vende e i moderatori",
+          [111, 222, 999], sorted(set(a_chi)))
+    compra_t = " || ".join(t for c, t in DETTI if c == 111)
+    prova("...chi compra legge il testo approvato", True,
+          "Il pacco torna a chi vende. Ti rimborsiamo il prezzo, meno le "
+          "spese di spedizione." in compra_t)
+    nota = " || ".join(t for c, t in DETTI if c == 999)
+    prova("...la nota dice ai moderatori cosa decidere", True,
+          "rimborso meno le spese" in nota)
+    codice = SRV._decifra_contenuto(r["busta_codice"])
+    prova("...e il codice di ritiro non entra in nessun avviso", False,
+          codice in " || ".join(t for _, t in DETTI))
+    prova("I SATS NON SI MUOVONO DA SOLI: li muove il moderatore", "",
+          r["payout_stato"] or "")
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    prova("il secondo giro non rifa' niente", [], DETTI)
+    r2 = riga_ordine(mai)
+    prova("il pacco mai preso in carico non entra nella giacenza",
+          ("shipped", 0, 0), (r2["stato"], r2["punto_giacenza_avviso_il"],
+                              r2["punto_giacenza_scaduta_il"]))
+
+    print("\n\u2500\u2500 ...e al banco il codice sparisce \u2500\u2500")
+    come(333)
+    d = esegui(SRV.pacchi_del_punto)
+    p = [x for x in d["pacchi"] if x["id"] == preso]
+    prova("il titolare vede ancora il pacco", 1, len(p))
+    p = p[0] if p else {}
+    prova("...segnato «da rendere»", True, p.get("da_rendere"))
+    prova("...SENZA il codice: non va dato a chi viene", "",
+          p.get("codice"))
+    prova("...e lo stato e il timbro non escono dall'API", (False, False),
+          ("stato" in p, "punto_giacenza_scaduta_il" in p))
+    q = [x for x in d["pacchi"] if x["id"] == mai]
+    prova("l'altro pacco non e' da rendere", False,
+          q[0].get("da_rendere") if q else None)
+    # una disputa APERTA DA CHI COMPRA non e' una giacenza: non entra
+    o3 = al_punto(ann[2])
+    spedisci(o3)
+    prendi(o3)
+    come(111)
+    esegui(SRV.apri_disputa, o3)
+    come(333)
+    d = esegui(SRV.pacchi_del_punto)
+    prova("una disputa normale non finisce nella lista del banco", [],
+          [x for x in d["pacchi"] if x["id"] == o3])
+
+    print("\n\u2500\u2500 ...e la leva spenta ferma tutto \u2500\u2500")
+    o4 = al_punto(ann[3])
+    spedisci(o4)
+    prendi(o4)
+    tocca(o4, punto_preso_il=ora - 11 * 86400)
+    SRV.PUNTI_GIACENZA_ATTIVA = False
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    SRV.PUNTI_GIACENZA_ATTIVA = True
+    prova("a leva spenta non parte niente", ([], "shipped"),
+          (DETTI, riga_ordine(o4)["stato"]))
+
+
 def main():
     print("=" * 58)
     print("  IL COLLAUDO DEI PUNTI DI BARATTOLO")
@@ -982,6 +1171,9 @@ def main():
     sezione(prove_nota_moderatore, ann, terzi)
     sano, o7 = sezione(prove_giro_chiuso, ann) or (0, 0)
     sezione(prove_libro_mastro, sano, o7)
+    # --- le tre cure dei punti (21 dic 2026) ---
+    ann2, preso, mai = sezione(prove_foto_alla_presa) or ([], 0, 0)
+    sezione(prove_giacenza, ann2, preso, mai)
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
     print("=" * 58)

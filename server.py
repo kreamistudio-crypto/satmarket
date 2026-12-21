@@ -1853,6 +1853,29 @@ except ImportError:
                                        # e' ~3 giorni: al secondo si fa
                                        # ancora in tempo ad andare
 
+# LA GIACENZA AI PUNTI DI BARATTOLO (21 dic 2026, cantiere punti-cure;
+# Andrea: «giacenza 10 gg + reso meno spese», testi approvati). Un pacco
+# preso in carico da un punto nostro non aspetta per sempre sul banco di
+# un negozio: al 7° giorno chi compra riceve l'avviso, al 10° l'ordine
+# va ai moderatori come disputa («il pacco torna a chi vende»), che
+# decidono «rimborso meno le spese» dopo aver sentito il punto. NON
+# rimborsa da solo, ed e' la scelta che conta: dal banco alla mano di
+# chi ritira non c'e' niente che possiamo verificare, e un rimborso
+# automatico pagherebbe due volte chi il pacco l'ha preso e non ha
+# confermato. La leva e' l'interruttore d'emergenza.
+try:
+    from config import PUNTI_GIACENZA_ATTIVA
+except ImportError:
+    PUNTI_GIACENZA_ATTIVA = True
+try:
+    from config import PUNTI_GIACENZA_GIORNI
+except ImportError:
+    PUNTI_GIACENZA_GIORNI = 10
+try:
+    from config import PUNTI_GIACENZA_AVVISO_GIORNI
+except ImportError:
+    PUNTI_GIACENZA_AVVISO_GIORNI = 7
+
 # IL PUNTO CONTESTATO (ago 2026): quando il venditore segnala che il
 # punto di ritiro non va bene, la palla passa a chi compra — e da li'
 # il promemoria e' SUO. Questa e' la finestra del primo squillo;
@@ -16328,7 +16351,14 @@ def init_db():
                              ("utenti", "custode_dal INTEGER DEFAULT 0"),
                              ("utenti", "custode_da INTEGER DEFAULT 0"),
                              ("utenti", "custode_dove TEXT DEFAULT ''"),
-                             ("utenti", "custode_comune TEXT DEFAULT ''")):
+                             ("utenti", "custode_comune TEXT DEFAULT ''"),
+                             # LE TRE CURE DEI PUNTI DI BARATTOLO (21 dic
+                             # 2026): la foto del pacco alla presa in
+                             # carico, e i due timbri della giacenza (il
+                             # 7° giorno, l'avviso; il 10°, il ritorno)
+                             ("ordini", "punto_foto TEXT DEFAULT ''"),
+                             ("ordini", "punto_giacenza_avviso_il INTEGER DEFAULT 0"),
+                             ("ordini", "punto_giacenza_scaduta_il INTEGER DEFAULT 0")):
         try:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -55473,6 +55503,19 @@ def _leve_stato():
                   spento="niente merce nuova in magazzino; quella già "
                          "depositata resta dov'è e gli ordini finiscono la "
                          "loro strada"),
+            # LA GIACENZA AI PUNTI BARATTOLO (21 dic 2026, punti-cure)
+            _leva("La giacenza ai punti Barattolo", "PUNTI_GIACENZA_ATTIVA",
+                  PUNTI_GIACENZA_ATTIVA,
+                  acceso="un pacco fermo al punto riceve l'avviso a chi "
+                         "compra e, a giacenza finita, va ai moderatori "
+                         "(torna a chi vende, rimborso meno le spese)",
+                  spento="un pacco non ritirato resta al punto in silenzio: "
+                         "nessun avviso e nessuna disputa da sola"),
+            _leva("Giacenza al punto Barattolo (giorni)",
+                  "PUNTI_GIACENZA_GIORNI", PUNTI_GIACENZA_GIORNI),
+            _leva("Giacenza al punto: avviso a chi compra (giorno)",
+                  "PUNTI_GIACENZA_AVVISO_GIORNI",
+                  PUNTI_GIACENZA_AVVISO_GIORNI),
             # PRESTOLO (13 dic 2026): il prestito dei libri in sats
             _leva("Prestolo, il prestito dei libri", "PRESTOLO_ATTIVO",
                   PRESTOLO_ATTIVO,
@@ -76910,8 +76953,13 @@ async def pacchi_del_punto(x_tg_init_data: str = Header(""),
     con = db()
     righe = [dict(r) for r in con.execute(
         "SELECT id, punto_barattolo, spedito_il, corriere, tracking, "
-        "punto_preso_il, busta_codice FROM ordini "
-        "WHERE stato='shipped' AND via_punto=1 "
+        "punto_preso_il, busta_codice, punto_giacenza_scaduta_il, stato "
+        "FROM ordini "
+        # (21 dic 2026) ...e quelli a giacenza scaduta, finche' i
+        # moderatori non decidono: il pacco e' ancora sul banco, e il
+        # titolare deve sapere che non va piu' dato a chi ritira
+        "WHERE (stato='shipped' OR (stato='dispute' "
+        "AND punto_giacenza_scaduta_il>0)) AND via_punto=1 "
         "AND punto_barattolo IN (%s) ORDER BY spedito_il"
         % ",".join("?" * len(ids)), ids)]
     con.close()
@@ -76934,8 +76982,17 @@ async def pacchi_del_punto(x_tg_init_data: str = Header(""),
         # rilettura: la prova di prima girava su una colonna VUOTA,
         # dove non c'era niente da nascondere.
         cifrato = r.pop("busta_codice") or ""
+        # (21 dic 2026) a giacenza scaduta il codice non si mostra piu':
+        # il pacco torna a chi vende
+        # (i due `pop` FUORI dall'espressione, per la stessa ragione
+        # della colonna cifrata qui sopra: dentro un `and` il secondo
+        # girerebbe solo a volte, e lo stato uscirebbe dall'API)
+        stato = r.pop("stato", "")
+        scaduta = r.pop("punto_giacenza_scaduta_il", 0)
+        da_rendere = bool(scaduta) and stato == "dispute"
+        r["da_rendere"] = da_rendere
         r["codice"] = (_decifra_contenuto(cifrato)
-                       if r["punto_preso_il"] else "")
+                       if r["punto_preso_il"] and not da_rendere else "")
     return {"punti": [{"id": p["id"], "nome": p.get("nome", "")}
                       for p in miei],
             "pacchi": righe}
@@ -76987,7 +77044,7 @@ def codici_ritiro_attivi(con) -> set:
 
 
 @app.post("/api/orders/{ordine_id}/punto/preso")
-async def punto_preso_in_carico(ordine_id: int,
+async def punto_preso_in_carico(ordine_id: int, req: Request,
                                 x_tg_init_data: str = Header(""),
                                 barattolo_sessione: str = Cookie("")):
     """IL PUNTO SEGNA CHE IL PACCO E' ARRIVATO - la strada B.
@@ -77046,6 +77103,28 @@ async def punto_preso_in_carico(ordine_id: int,
     if o["punto_preso_il"]:
         con.close()
         return {"ok": True, "punto_preso_il": o["punto_preso_il"]}
+    con.close()
+    # LA FOTO DEL PACCO E' OBBLIGATORIA (21 dic 2026, cantiere punti-cure,
+    # voce 17 dei testi approvati): e' la prova che il pacco e' arrivato
+    # e COM'ERA — per chi vende e per i moderatori in disputa. Si chiede
+    # DOPO le guardie (il 400 opaco resta identico per chi enumera) e
+    # dopo il «gia' segnato» (il secondo tocco non deve rifare la foto).
+    # Il client di ieri non la manda: si sente dire cosa serve.
+    try:
+        d = await leggi_json(req)
+    except HTTPException:
+        d = {}
+    jpeg = await asyncio.to_thread(_foto_custode_da_dataurl, d.get("foto"),
+                                   MSG_FOTO_PACCO)
+    nome_foto = f"pt{int(ordine_id)}_{secrets.token_hex(8)}.jpg"
+    try:
+        with open(os.path.join(PUNTO_FOTO_DIR, nome_foto), "wb") as f:
+            f.write(jpeg)
+    except OSError as e:
+        print(f"⚠️ Foto del pacco al punto non salvata ({e})")
+        raise HTTPException(503, "La foto non si salva adesso: riprova tra "
+                                 "poco")
+    con = db()
     adesso = int(time.time())
     codice = conia_codice_ritiro(codici_ritiro_attivi(con))
     # LA BUSTA SI SCRIVE QUI, ed e' il ribaltamento del cantiere: su
@@ -77057,11 +77136,11 @@ async def punto_preso_in_carico(ordine_id: int,
     # della busta, che serve entrambe le parti.
     cur = con.execute(
         "UPDATE ordini SET punto_preso_il=?, punto_preso_da=?, "
-        "busta_nome=?, busta_codice=?, busta_il=? "
-        "WHERE id=? AND punto_preso_il=0",
+        "busta_nome=?, busta_codice=?, busta_il=?, punto_foto=? "
+        "WHERE id=? AND punto_preso_il=0 AND stato='shipped'",
         (adesso, pt.get("negozio", ""),
          _cifra_contenuto(pt.get("nome", "")),
-         _cifra_contenuto(codice), adesso, ordine_id))
+         _cifra_contenuto(codice), adesso, nome_foto, ordine_id))
     if cur.rowcount == 0:
         # La corsa fra due tocchi: il primo ha gia' scritto, e il
         # secondo non deve riconiare niente ne' avvisare due volte.
@@ -134721,14 +134800,14 @@ def _fuori_vetrina_per_magazzino(annuncio_id: int) -> None:
     asyncio.create_task(promo_venduto(annuncio_id, venduto=True))
 
 
-def _foto_custode_da_dataurl(dataurl) -> bytes:
+def _foto_custode_da_dataurl(dataurl, manca: str = "") -> bytes:
     """Dal data URL del telefono a un JPEG nudo, coi giudici delle foto
     degli annunci (immagine vera, non anomala, senza metadati). Un 400
     che dice cosa non va."""
     m = re.match(r"^data:image/(jpeg|jpg|png|webp|heic|heif);base64,(.+)$",
                  str(dataurl or ""), re.S)
     if not m:
-        raise HTTPException(400, "📷 Serve una foto della merce")
+        raise HTTPException(400, manca or "📷 Serve una foto della merce")
     try:
         raw = base64.b64decode(m.group(2))
     except Exception:
@@ -135056,11 +135135,14 @@ async def riprendi_merce(annuncio_id: int,
         if era_in_vetrina:
             _fuori_vetrina_per_magazzino(annuncio_id)
         # voce 8 dei testi approvati
+        # (frasi intere, non «pezzo/pezzi» in un buco: il traduttore del
+        # bot lavora sulla frase)
+        chi = html.escape(_nome_per_avviso(venditore))
+        cosa = html.escape((a['titolo'] or '')[:60])
         await notifica(custode,
-                       f"🔙 {html.escape(_nome_per_avviso(venditore))} "
-                       f"rivuole {pezzi} "
-                       f"{'pezzo' if pezzi == 1 else 'pezzi'} di "
-                       f"«{html.escape((a['titolo'] or '')[:60])}».",
+                       f"🔙 {chi} rivuole {pezzi} pezzi di «{cosa}»."
+                       if pezzi != 1 else
+                       f"🔙 {chi} rivuole un pezzo di «{cosa}».",
                        ("🏬 Il mio magazzino", f"{URL_PUBBLICO}/?magazzino=1"))
     return {"ok": True, "esito": esito}
 
@@ -135085,6 +135167,140 @@ async def magazzino_foto(mov_id: int, x_tg_init_data: str = Header(""),
         raise HTTPException(404, "Nessuna foto")
     return FileResponse(percorso, media_type="image/jpeg",
                         headers={"Cache-Control": "private, no-store"})
+
+
+# ══ LE TRE CURE DEI PUNTI DI BARATTOLO (21 dic 2026, cantiere punti-cure;
+# Andrea «Tutte e due» sulla card del magazzino, testi 17-20 approvati) ══
+# 1) la foto del pacco alla presa in carico (`punto_preso_in_carico`);
+# 2) la giacenza: al 7° giorno l'avviso a chi compra, al 10° il pacco
+#    torna a chi vende — l'ordine va ai moderatori come disputa, e loro
+#    decidono «rimborso meno le spese» dopo aver sentito il punto;
+# 3) la doppia conferma di chi compra («Hai ritirato il pacco?», poi
+#    «Tutto a posto?»): e' tutta nel client, `confermaRicevuto`.
+MSG_FOTO_PACCO = "📷 Foto del pacco (obbligatoria)"
+PUNTO_FOTO_DIR = os.path.join(BUSTE_DIR, "punto")
+try:
+    os.makedirs(PUNTO_FOTO_DIR, exist_ok=True)
+except OSError as e:
+    print(f"⚠️ Cartella delle foto dei pacchi al punto non creata: {e}")
+NOME_FOTO_PUNTO = re.compile(r"^pt\d+_[0-9a-f]{16}\.jpg\Z")
+
+
+@app.get("/api/orders/{ordine_id}/punto/foto")
+async def punto_foto_pacco(ordine_id: int, x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """La foto del pacco presa al banco: la leggono le due parti, il
+    titolare del punto e i moderatori. Il 400 opaco prima dell'esistenza,
+    come per la presa in carico."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    o = con.execute("SELECT * FROM ordini WHERE id=? AND via_punto=1 "
+                    "AND punto_barattolo<>''", (ordine_id,)).fetchone()
+    con.close()
+    titolare = 0
+    if o:
+        pt = punto_barattolo(o["punto_barattolo"]) or {}
+        titolare = titolare_punto(pt.get("negozio", "")) if pt else 0
+    if (not o or user["id"] not in (o["compratore_id"], o["venditore_id"],
+                                    titolare)
+            and not e_admin(user["id"])):
+        raise HTTPException(400, "Operazione non permessa")
+    nome = _campo(o, "punto_foto") or ""
+    percorso = os.path.join(PUNTO_FOTO_DIR, nome)
+    if not NOME_FOTO_PUNTO.match(nome) or not os.path.exists(percorso):
+        raise HTTPException(404, "Nessuna foto")
+    return FileResponse(percorso, media_type="image/jpeg",
+                        headers={"Cache-Control": "private, no-store"})
+
+
+def _nome_punto_per_avviso(o) -> str:
+    pt = punto_barattolo(o["punto_barattolo"]) or {}
+    return html.escape(pt.get("nome") or o["punto_barattolo"] or "")
+
+
+async def giacenza_ai_punti():
+    """LA RONDA DELLA GIACENZA. Due gesti, ognuno col suo timbro e un CAS
+    sullo stato, cosi' un secondo giro non ripete niente:
+    · al 7° giorno (voce 18) a chi compra: «hai ancora 3 giorni»;
+    · al 10° (voce 19): l'ordine passa da 'shipped' a 'dispute' (CAS),
+      chi compra legge «Il pacco torna a chi vende…», chi vende lo sa,
+      e i moderatori ricevono la nota per decidere.
+    Le parole partono DOPO il commit, ognuna nel suo try. I sats qui non
+    si muovono mai: li muove la decisione dei moderatori."""
+    if not PUNTI_GIACENZA_ATTIVA or PUNTI_GIACENZA_GIORNI <= 0:
+        return
+    adesso = int(time.time())
+    fine = PUNTI_GIACENZA_GIORNI * 86400
+    avviso = max(0, min(PUNTI_GIACENZA_AVVISO_GIORNI,
+                        PUNTI_GIACENZA_GIORNI - 1)) * 86400
+    con = db()
+    base = ("SELECT * FROM ordini WHERE stato='shipped' AND via_punto=1 "
+            "AND punto_barattolo<>'' AND punto_preso_il>0 ")
+    scadute = [dict(x) for x in con.execute(
+        base + "AND punto_giacenza_scaduta_il=0 AND punto_preso_il+?<=?",
+        (fine, adesso))]
+    passate = []
+    for o in scadute:
+        cur = con.execute(
+            "UPDATE ordini SET stato='dispute', aggiornato=?, "
+            "punto_giacenza_scaduta_il=? WHERE id=? AND stato='shipped' "
+            "AND punto_giacenza_scaduta_il=0", (adesso, adesso, o["id"]))
+        if cur.rowcount == 1:
+            passate.append(o)
+    avvisi = []
+    if avviso:
+        for o in [dict(x) for x in con.execute(
+                base + "AND punto_giacenza_avviso_il=0 "
+                "AND punto_giacenza_scaduta_il=0 AND punto_preso_il+?<=?",
+                (avviso, adesso))]:
+            cur = con.execute(
+                "UPDATE ordini SET punto_giacenza_avviso_il=? WHERE id=? "
+                "AND punto_giacenza_avviso_il=0 AND stato='shipped'",
+                (adesso, o["id"]))
+            if cur.rowcount == 1:
+                avvisi.append(o)
+    con.commit()
+    con.close()
+    resto = PUNTI_GIACENZA_GIORNI - PUNTI_GIACENZA_AVVISO_GIORNI
+    for o in avvisi:
+        try:
+            giorni = max(1, (adesso - int(o["punto_preso_il"])) // 86400)
+            # due frasi intere e non un «giorno/giorni» incollato: il
+            # traduttore del bot lavora sulla frase, e un pezzo italiano
+            # dentro un buco resterebbe italiano anche in inglese
+            nome = _nome_punto_per_avviso(o)
+            testo = (f"⏳ Il tuo pacco è al punto {nome} da {giorni} giorni: "
+                     f"hai ancora {resto} giorni per ritirarlo."
+                     if resto != 1 else
+                     f"⏳ Il tuo pacco è al punto {nome} da {giorni} giorni: "
+                     f"hai ancora un giorno per ritirarlo.")
+            await notifica_ordine(o["compratore_id"], o["id"], testo)
+        except Exception as e:
+            print(f"⚠️ Avviso di giacenza saltato (#{o['id']}): {e}")
+    for o in passate:
+        print(f"\U0001f3ea Ordine #{o['id']}: giacenza al punto scaduta, "
+              f"ai moderatori")
+        nome = _nome_punto_per_avviso(o)
+        try:
+            await notifica_ordine(
+                o["compratore_id"], o["id"],
+                "Il pacco torna a chi vende. Ti rimborsiamo il prezzo, meno "
+                "le spese di spedizione.")
+            await notifica_ordine(
+                o["venditore_id"], o["id"],
+                f"⏳ Il pacco dell'ordine #{int(o['id'])} è rimasto al punto "
+                f"{nome} per {PUNTI_GIACENZA_GIORNI} giorni senza che "
+                f"nessuno lo ritirasse: torna a te. Un moderatore ti "
+                f"scrive come riaverlo; le spese di spedizione restano a te.")
+            await notifica_admin(
+                f"⚖️ Ordine #{int(o['id'])}: GIACENZA SCADUTA al punto {nome} "
+                f"({PUNTI_GIACENZA_GIORNI} giorni senza ritiro). L'ordine è "
+                f"in disputa. Senti il punto: se il pacco è ancora lì, "
+                f"decidi «rimborso meno le spese» e accordati per farlo "
+                f"tornare a chi vende; se dice di averlo consegnato, i sats "
+                f"vanno a chi vende.", argomento="dispute")
+        except Exception as e:
+            print(f"⚠️ Avvisi della giacenza scaduta saltati (#{o['id']}): {e}")
 
 
 async def avvisa_custode_ordine(ordine_id: int) -> None:
@@ -135117,9 +135333,11 @@ async def avvisa_custode_ordine(ordine_id: int) -> None:
                               _campo(o, "giorni_spedizione", 0))
         testo = (f"📦 Da spedire per "
                  f"{html.escape(_nome_per_avviso(venditore))}: ordine "
-                 f"#{int(ordine_id)}, {cosa}."
-                 + (f" Spedisci entro {giorno_entro(entro)}." if entro
-                    else ""))
+                 f"#{int(ordine_id)}, {cosa}.")
+        # a capo: il traduttore del bot lavora riga per riga, e
+        # «Spedisci entro» e' una frase sua
+        if entro:
+            testo += f"\nSpedisci entro {giorno_entro(entro)}."
         await notifica(o["custode_id"], testo,
                        ("🏬 Il mio magazzino", f"{URL_PUBBLICO}/?magazzino=1"))
     except Exception as e:
@@ -151320,6 +151538,12 @@ async def orologio():
             await sollecita_ritiri_al_punto()
         except Exception as e:
             print(f"⚠️ Promemoria ritiri al punto saltati: {e}")
+        try:
+            # (21 dic 2026) la giacenza ai punti di Barattolo: al 7°
+            # giorno l'avviso, al 10° il pacco torna a chi vende
+            await giacenza_ai_punti()
+        except Exception as e:
+            print(f"⚠️ Giacenza ai punti saltata: {e}")
         try:
             # la TERZA della famiglia: il codice e' andato dritto al
             # compratore e da noi non passa. Anche questa DOPO il
