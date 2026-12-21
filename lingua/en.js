@@ -17576,5 +17576,7 @@
   "Prendilo solo se hai già i sats nel wallet.": "Only take it if you already have the sats in your wallet.",
   "🔒 Hai {} per bloccare i sats": "🔒 You have {} to lock the sats",
   "Prendendo quest'ordine vendi i tuoi sats. {} 1) Pagala dal tuo wallet Lightning entro {}. 2) I sats restano bloccati finché chi compra non ti manda gli euro. Se lo scambio si annulla, tornano a te. Se non la paghi in tempo, l'ordine torna nel libro e può contarti come scambio non completato. Prendilo solo se hai già i sats nel wallet.": "By taking this order you are selling your sats. {} 1) Pay it from your Lightning wallet within {}. 2) The sats stay locked until the buyer sends you the euros. If the trade is cancelled, they come back to you. If you don't pay it in time, the order goes back to the book and it can count against you as a trade not completed. Only take it if you already have the sats in your wallet.",
+  "in collaborazione con": "in partnership with",
+  "Si compra con": "Buy it with",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

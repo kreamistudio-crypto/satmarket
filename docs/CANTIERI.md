@@ -104240,3 +104240,13 @@ rossa su DUE frasi non mie arrivate oggi col cantiere bitpost-risalto
 («in collaborazione con», «Si compra con»): non toccate.
 DA GUARDARE: mai visto sul telefono; dopo la promozione, prendere un ordine
 «Compra BTC» e leggere il riquadro, in italiano e in inglese.
+
+## L'inglese delle due frasi di Bitpost (21 dic 2026, cantiere inglese-bitpost)
+
+Il cantiere bitpost-risalto (d046e34) aveva lasciato senza inglese e
+spagnolo «in collaborazione con» (firma della pagina Gift₿ox) e «Si compra
+con» (scheda della carta), e `prove_lingua_inglese` era rossa su develop:
+la promozione si sarebbe fermata lì. Aggiunte in `lingua/en.js` («in
+partnership with», «Buy it with») e `lingua/es.js` («en colaboración con»,
+«Se compra con»), `LINGUA_VER` e `LINGUA_VER_ES` riallineati. PROVATO:
+`prove_lingua_inglese` 27/0 (prima 26/1 su quelle due frasi).
