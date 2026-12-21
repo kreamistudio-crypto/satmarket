@@ -20239,14 +20239,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '10be5816bc';
+const LINGUA_VER = 'a73a12f262';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9fabf69763';
+const LINGUA_VER_ES = 'dde6bf389c';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -79510,6 +79510,11 @@ function pannelloPrestito(o, s){
   if (s === 'delivered' && o.prestitoTengoIl && !o.prestitoTengoEsito) return `
     <button class="btn orange" onclick="prestitoRispondiTengo(this, false)">↩️ No, deve tornare</button>
     <button class="btn ghost" onclick="prestitoRispondiTengo(this, true)">✅ Sì, te lo vendo</button>`;
+  /* (revisione della promozione, 21 dic 2026) il sì gia' dato ma coi sats
+     non partiti (un pagamento in volo, fermo): il libro e' ancora qui, e
+     chi presta riprova lo stesso sì — il server rifa' solo lo sblocco */
+  if (s === 'delivered' && o.prestitoTengoEsito === 1) return `
+    <button class="btn ghost" onclick="prestitoRispondiTengo(this, true)">✅ Sì, te lo vendo</button>`;
   if (s === 'delivered' && o.prestitoProrogaIl && !o.prestitoProrogaEsito) return `
     <button class="btn orange" onclick="prestitoRispondiProroga(this, true)">⏳ Sì, altri ${PRESTITO_PROROGA_GG} giorni</button>
     <button class="btn ghost" onclick="prestitoRispondiProroga(this, false)">No, deve tornare</button>`;
@@ -79624,6 +79629,13 @@ async function prestitoRispondiTengo(btn, si){
     if (DEMO) { segnaOrdine(o, si ? {prestitoTengoEsito: 1, state: 'released'} : {prestitoTengoEsito: -1}); ridisegnaOrdine(o); return; }
     const d = await prestitoChiama(btn, 'tengo/risposta', {si: si === true});
     if (!d) return;
+    /* il sì coi sats non partiti: niente «Fatto», il tasto resta */
+    if (si && d.ok === false && (!d.stato || d.stato === 'delivered')) {
+      segnaOrdine(o, {prestitoTengoEsito: 1});
+      toast('I sats non sono ancora partiti: riprova tra poco');
+      ridisegnaOrdine(o);
+      return;
+    }
     segnaOrdine(o, si ? {prestitoTengoEsito: 1, state: d.stato || o.state} : {prestitoTengoEsito: -1});
     toast(si ? '📚 Fatto: i sats sono in arrivo' : '↩️ Va bene: il libro deve tornare');
     if (si) openOrder(o.id); else ridisegnaOrdine(o);

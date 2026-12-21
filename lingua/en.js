@@ -17607,5 +17607,12 @@
   "per restituirlo (entro {}). Se lo rimandi, tocca «↩️ Restituisco» nell'ordine. Se non torna entro quel giorno, i sats del deposito vanno a chi te l'ha prestato.": "to return it (by {}). If you send it back, tap “↩️ I'm returning it” in the order. If it doesn't come back by that day, the sats in the deposit go to whoever lent it to you.",
   "Non pagato": "Not paid",
   "per pagare: il tempo parte quando tocchi «Continua».": "to pay: the time starts when you tap «Continue».",
+  "Hai detto sì: «{}» resta a chi l'aveva preso.": "You said yes: «{}» stays with the borrower.",
+  "Sì: «{}» è tuo.": "Yes: «{}» is yours.",
+  "«{}» non è tornato:": "«{}» did not come back:",
+  "il tempo del prestito è finito e ora è di chi l'ha preso.": "the loan time is over and it now belongs to the borrower.",
+  "Il tempo del prestito è finito:": "The loan time is over:",
+  "Va restituito entro": "It must be returned by",
+  "I sats non sono ancora partiti: riprova tra poco": "The sats haven't left yet: try again shortly",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

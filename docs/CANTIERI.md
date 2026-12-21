@@ -104375,3 +104375,24 @@ per USDT e franchi). Il libro P2P tiene la sua. Inglese, spagnolo e libro
 di Tappo aggiornati.
 PROVATO: `prove_cure_sbaratto_17dic` in node con due controprove rosse,
 più le sezioni vicine. Mai visto sul telefono.
+
+## Prestolo, le cure di «Chiedi di tenerlo» dalla revisione della promozione (21 dic 2026, cantiere prestito-tengo-cure)
+
+COSA. Quattro dettagli trovati dalla revisione della promozione 88a6dfa:
+1) in `_sblocca_sats` le parole del prestito le sceglie `prestito_tengo_esito
+== 1`, non `automatico`: una scadenza pagata a mano dopo (l'address salvato
+da chi presta, un moderatore) diceva «Sì: è tuo» a chi non aveva chiesto
+niente; 2) il sì coi sats fermi (`ok: false`, ordine ancora delivered):
+l'app non dice più «Fatto», tiene il solo «✅ Sì, te lo vendo» e il server
+rifà lo sblocco; 3) `/prestito/tengo` che non tocca righe risponde 409
+(«L'ordine è cambiato nel frattempo»), non ok: l'app non dice più
+«Richiesta mandata» a vuoto; 4) i pezzi degli avvisi del prestito che il
+lettore delle frasi non vedeva (zona `altro`, dentro `fine_swap or (…)`)
+hanno l'inglese e lo spagnolo, provati col traduttore vero.
+
+PROVATO. `collaudo_prestolo.py` 140/0 nel venv senza coincurve (scena 10:
+sì coi sats fermi poi ripetuto, scadenza pagata a mano senza «Hai detto
+sì»); controprova: `tengo_si = not automatico` → rossa. `prove_lingua_inglese`,
+`prove_bot_inglese`, `prove_in_pagamento`, `prove_gesti_ordine` verdi.
+Il 409 della richiesta a vuoto non ha una prova (serve una corsa fra due
+tocchi): letto a mano.
