@@ -170376,6 +170376,23 @@ def asset_barattozon():
                         headers={"Cache-Control": "public, max-age=86400"})
 
 
+# IL LOGO DI BITPOST (21 dic 2026, Andrea: «aggiungi il logo Bitpost
+# affianco a shoppycode perchè si capisca che si acquista con Bitpost»):
+# il logo vero dal loro sito, scuro per il crema e bianco per il viola.
+# Rotta esplicita con la whitelist dei due nomi (regola 3).
+BITPOST_LOGHI = {"logo.svg": "assets/bitpost-logo.svg",
+                 "logo-bianco.svg": "assets/bitpost-logo-bianco.svg"}
+
+
+@app.get("/assets/bitpost/{nome}")
+def asset_bitpost_logo(nome: str):
+    if nome not in BITPOST_LOGHI:
+        raise HTTPException(404, "Non esiste")
+    return FileResponse(BITPOST_LOGHI[nome], media_type="image/svg+xml",
+                        headers={"Cache-Control": "public, max-age=86400",
+                                 "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'"})
+
+
 @app.get("/assets/gift-card-shoppy.webp")
 def asset_gift_card_shoppy():
     """LA CARTA SHOPPY CODE (22 nov 2026, Andrea: «l'icona non dovrebbe

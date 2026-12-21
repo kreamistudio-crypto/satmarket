@@ -6517,6 +6517,18 @@
     display:flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:var(--shadow-card)}
   .gb-logo img{width:100%;height:100%;object-fit:contain;padding:6px}
   .gb-scheda b{font-size:16px}
+  /* LA PARTNERSHIP CON BITPOST (21 dic 2026, Andrea: «aggiungi il logo Bitpost affianco a shoppycode
+     perchè si capisca che si acquista con Bitpost, e anche nella schermata principale»): il logo
+     vero di Bitpost (bianco sul viola, scuro sul crema) accanto a Shoppy Code */
+  .bp-con{display:inline-flex;align-items:center;gap:6px;font:700 12px/1 'Nunito',sans-serif;white-space:nowrap}
+  .bp-con img{height:19px;width:auto;display:block}
+  .sz-bp-firma{position:relative;z-index:2;display:flex;align-items:center;gap:8px;margin:-4px 20px 10px;
+    font:800 14px/1 'Nunito',sans-serif;color:#f3e6f7}
+  .sz-bp-firma img{height:26px;width:auto;display:block}
+  .sz-bp-firma .x{opacity:.7}
+  .sz-gcoro .testa{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sz-gcoro .bp-con{color:#e9d6f0}
+  .gb-scheda .bp-con{margin:6px 0 2px;color:var(--ink-soft)}
   .gb-scheda p{margin:4px 0 6px;font-size:13.5px;color:var(--ink-soft);display:-webkit-box;
     -webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
   .gb-cambia,.gb-vai{background:none;border:0;padding:0;font:inherit;font-size:13.5px;
@@ -30508,6 +30520,7 @@ function renderSezione(){
   if (k === 'gift') {
     testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
+    ${giftVistoP2P() ? `<div class="sz-bp-firma">Shoppy Code <span class="x">×</span> <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="49" height="18"></div>` : ''}
     <div class="sz-gc-cerca">${cerca}</div><div class="sz-ventaglio" id="sezVentaglio"></div>`;
     coda = `<div class="sz-gratta"><div class="gr-strip"><div class="gr-sotto">₿ARATTOLO</div><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
@@ -163823,7 +163836,8 @@ async function disegnaGiftBoxSezione(){
     /* THE GIFT CARD e' la carta di Bitpost: il biglietto d'oro (17 dic 2026). La foto e' scritta qui per
        intero, cosi' la pagina le mette il timbro ?v= e chi aveva in cache quella piccola vede la nuova */
     if (c.id === 'gb-tgc') return `<div class="sz-gcoro gb-art" role="button" tabindex="0" data-id="${esc(c.id)}" onclick="apriGiftBox(this.dataset.id)">
-      <div class="in"><span class="pill">⭐ La carta ufficiale</span>
+      <div class="in"><div class="testa"><span class="pill">⭐ La carta ufficiale</span>
+        <span class="bp-con">con <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="41" height="15"></span></div>
         <span class="st" style="left:22px;top:66px">✦</span><span class="st" style="right:26px;top:96px;font-size:9px">✦</span><span class="st" style="left:30px;top:150px;font-size:9px">✦</span>
         <div class="carta" style="--foto:url('/assets/gift-card-shoppy.webp')"><img src="/assets/gift-card-shoppy.webp" alt="" decoding="async" onerror="this.remove()"><div class="olo"></div></div>
         <div class="ombra"></div>
@@ -164040,7 +164054,8 @@ function gcCarteHTML(massimo){
      qui resta quella delle carte Shoppy Code, i marchi stanno in GiftBox */
   const scheda = carta && carta.giftbox ? `<div class="gb-scheda">
       <div class="gb-logo"><img src="${esc(carta.immagine)}" alt=""></div>
-      <div><b>${esc(carta.titolo)}</b><p>${esc(carta.breve || '')}</p>
+      <div><b>${esc(carta.titolo)}</b>${carta.id === 'gb-tgc'
+        ? '<div class="bp-con">Shoppy Code · si compra con <img src="/assets/bitpost/logo.svg" alt="Bitpost" width="41" height="15"></div>' : ''}<p>${esc(carta.breve || '')}</p>
         <button type="button" class="gb-cambia" onclick="apriSezione('gift')">Cambia carta</button></div></div>
     ${carta.descrizione || carta.termini ? `<details class="gb-piu"><summary>Cos'è e come si usa</summary>
       ${carta.descrizione ? `<p>${esc(carta.descrizione)}</p>` : ''}${carta.termini ? `<p class="hint">${esc(carta.termini)}</p>` : ''}</details>` : ''}` : '';
