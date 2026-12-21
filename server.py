@@ -130154,11 +130154,16 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
                 # scadenza (il timer) o, dal 21 dic 2026, per il «sì» di
                 # chi presta a «🛒 Chiedi di tenerlo» — e ora e' di chi
                 # l'ha preso. Non e' una conferma di ricezione, e le
-                # parole lo dicono
+                # parole lo dicono. LE PAROLE LE SCEGLIE IL «SÌ», non
+                # `automatico` (revisione della promozione, 21 dic 2026):
+                # una scadenza pagata a mano dopo — l'address salvato da
+                # chi presta, un moderatore — non e' automatica, e non
+                # deve dire «Sì: è tuo» a chi non ha chiesto niente
+                tengo_si = int(_campo(o, "prestito_tengo_esito", 0) or 0) == 1
                 await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or
                                (f"📚 <b>«{titolo}» non è tornato:</b> il tempo "
                                 f"del prestito è finito e ora è di chi l'ha "
-                                f"preso. " if automatico else
+                                f"preso. " if not tengo_si else
                                 f"📚 <b>Hai detto sì: «{titolo}» resta a chi "
                                 f"l'aveva preso.</b> ")
                                + f"<b>{_fmt_sats(netto)} sats</b> sono in arrivo "
@@ -130167,7 +130172,7 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
                                (f"📚 <b>Il tempo del prestito è finito:</b> "
                                 f"«{titolo}» ora è tuo, e i sats del deposito "
                                 f"di garanzia sono andati a chi te l'ha "
-                                f"prestato. " if automatico else
+                                f"prestato. " if not tengo_si else
                                 f"🛒 <b>Sì: «{titolo}» è tuo.</b> I sats sono "
                                 f"andati a chi te l'ha prestato. ")
                                + f"Buona lettura! {invito}")
@@ -132635,8 +132640,12 @@ async def prestito_chiedi_tengo(ordine_id: int,
                       (adesso, adesso, ordine_id))
     con.commit()
     if cur.rowcount != 1:
+        # (revisione della promozione, 21 dic 2026) nessuna riga toccata
+        # = un altro tocco ha chiesto, o l'ordine e' cambiato: non si
+        # risponde «fatto», o l'app direbbe «Richiesta mandata» a vuoto
         con.close()
-        return {"ok": True, "gia": True}
+        raise HTTPException(409, "L'ordine è cambiato nel frattempo: "
+                                 "riaprilo e riprova")
     titolo = html.escape(_titolo_prestito(con, o))
     con.close()
     await notifica_ordine(

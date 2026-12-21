@@ -17599,5 +17599,12 @@
   "per restituirlo (entro {}). Se lo rimandi, tocca «↩️ Restituisco» nell'ordine. Se non torna entro quel giorno, i sats del deposito vanno a chi te l'ha prestato.": "para devolverlo (antes del {}). Si lo reenvías, toca «↩️ Devuelvo» en el pedido. Si no vuelve antes de ese día, los sats del depósito van a quien te lo prestó.",
   "Non pagato": "No pagado",
   "per pagare: il tempo parte quando tocchi «Continua».": "para pagar: el tiempo empieza cuando tocas «Continuar».",
+  "Hai detto sì: «{}» resta a chi l'aveva preso.": "Has dicho que sí: «{}» se queda con quien lo tomó prestado.",
+  "Sì: «{}» è tuo.": "Sí: «{}» es tuyo.",
+  "«{}» non è tornato:": "«{}» no ha vuelto:",
+  "il tempo del prestito è finito e ora è di chi l'ha preso.": "el tiempo del préstamo ha terminado y ahora es de quien lo tomó prestado.",
+  "Il tempo del prestito è finito:": "El tiempo del préstamo ha terminado:",
+  "Va restituito entro": "Hay que devolverlo antes del",
+  "I sats non sono ancora partiti: riprova tra poco": "Los sats aún no han salido: inténtalo de nuevo dentro de poco",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

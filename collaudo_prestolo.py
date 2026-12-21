@@ -718,6 +718,38 @@ def scena_lo_tengo():
     alza("dopo, «Restituisco» non c'e' piu'", lambda: restituisco(oid), 400,
          "non permessa")
 
+    # (revisione della promozione, 21 dic 2026) IL SÌ COI SATS FERMI: lo
+    # sblocco non paga (qui la cintura del «meno spese»), il libro resta
+    # in mano e chi presta riprova lo stesso sì
+    aid = libro("I Malavoglia")
+    oid = prendi(aid)
+    spedito(oid)
+    ricevuto(oid)
+    chiedi(oid)
+    db_esegui("UPDATE ordini SET spese_rese_sats=1 WHERE id=?", oid)
+    CHIESTE.clear()
+    d = rispondi(oid, True)
+    prova("il sì coi sats fermi non dice «fatto», e il libro resta li'",
+          (False, "delivered", 1, []),
+          (d.get("ok"), stato(oid), banco.riga(oid)["prestito_tengo_esito"],
+           uscite()))
+    db_esegui("UPDATE ordini SET spese_rese_sats=0 WHERE id=?", oid)
+    rispondi(oid, True)
+    prova("...e il sì ripetuto paga", [("venditore", TOTALE)], uscite())
+
+    # LE PAROLE LE SCEGLIE IL SÌ, non `automatico`: una scadenza pagata
+    # a mano (l'address salvato da chi presta) non dice «Sì: è tuo»
+    aid = libro("Il gattopardo")
+    oid = prendi(aid)
+    spedito(oid)
+    ricevuto(oid)
+    banco.DETTO.clear()
+    asyncio.run(SRV._sblocca_sats(oid))
+    prova("senza il sì, nessuno legge «Hai detto sì» né «Sì: è tuo»",
+          (False, False, True),
+          ("Hai detto sì" in detti_a(222), "Sì: «" in detti_a(111),
+           "non è tornato" in detti_a(222)))
+
 
 def scena_modifica():
     print("\n── 11. LA MODIFICA DI UN ANNUNCIO ──")
