@@ -540,8 +540,9 @@ async def giro():
               (bool(r.get("id")), dentro, segno in open(SRV.DB_CHAT, "rb").read()))
         prova("'annullato' (mai pagato) non ha mai avuto chat, e la riga non dice niente", "",
               chat_della_riga(C, nuovo_ordine("annullato")))
-        prova("I GESTI CHE CONCLUDONO chiamano la scopa: la conferma, la decisione, il reso ricevuto, il prestito tornato",
-              6, open(os.path.join(banco.QUI, "server.py"), encoding="utf-8").read()
+        # (21 dic 2026, Lo tengo) +1: il sì di chi presta a «Chiedi di tenerlo»
+        prova("I GESTI CHE CONCLUDONO chiamano la scopa: la conferma, la decisione, il reso ricevuto, il prestito tornato, il sì a «Lo tengo»",
+              7, open(os.path.join(banco.QUI, "server.py"), encoding="utf-8").read()
               .count("return await _poi_chat_mercatino(ordine_id, "))
 
     async def s8():
