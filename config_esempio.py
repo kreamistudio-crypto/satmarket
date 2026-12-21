@@ -578,6 +578,25 @@ AVVISO_PRESTOLO = True
 ORDINI_GRUPPO_ATTIVO = True
 GRUPPO_ORE_PAGARE = 48
 
+# IL MAGAZZINO PER GLI ALTRI (21 dic 2026, decisione di Andrea: «stile
+# Amazon Hub»): lo staff abilita un utente con /magazzino; chi vende gli
+# lascia la merce («🏬 Dove sta la merce» in Vendi) e lui spedisce per
+# conto suo. I sats vanno a chi vende come sempre. ACCESA DI SERIE: solo
+# False la spegne (niente merce nuova in magazzino; il resto finisce la
+# sua strada).
+MAGAZZINI_ATTIVO = True
+
+# LE CURE DEI PUNTI BARATTOLO (21 dic 2026, testi approvati da Andrea):
+# la foto del pacco alla presa in carico e' sempre obbligatoria; la
+# GIACENZA conta dalla presa: al giorno PUNTI_GIACENZA_AVVISO_GIORNI chi
+# compra riceve «hai ancora N giorni», a PUNTI_GIACENZA_GIORNI l'ordine
+# va ai moderatori (il pacco torna a chi vende, rimborso meno le spese:
+# lo decide una persona, i sats non si muovono da soli). ACCESA DI SERIE:
+# solo False la spegne.
+PUNTI_GIACENZA_ATTIVA = True
+PUNTI_GIACENZA_GIORNI = 10
+PUNTI_GIACENZA_AVVISO_GIORNI = 7
+
 # LA MAPPA DEL RITIRO A MANO (14 nov 2026, decisione di Andrea): in fondo
 # alla barra di ricerca un tondo 🗺️ apre la mappa dell'Italia coi comuni
 # degli annunci col ritiro a mano (il centro del comune della «Zona», mai

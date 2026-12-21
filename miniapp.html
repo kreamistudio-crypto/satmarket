@@ -20220,14 +20220,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e53d182654';
+const LINGUA_VER = 'fb34f2031c';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '3e32e54554';
+const LINGUA_VER_ES = 'ac5b1efbf8';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -28568,6 +28568,9 @@ function mapOrder(o){
        chi scrive la busta: su questa strada la conia il SERVER, e i
        testi di sempre direbbero il falso su chi ha fatto cosa. */
     puntoBarattolo:o.punto_barattolo||'', puntoPresoIl:o.punto_preso_il||0,
+    /* (21 dic 2026) c'e' la foto del pacco presa al banco: solo il SI'/NO,
+       la foto si legge da /orders/{id}/punto/foto con le sue guardie */
+    puntoFoto:!!o.punto_foto,
     appuntamentoIl:o.appuntamento_il||0,
     /* LA PRENOTAZIONE DEL B&B (13 dic 2026): le date del soggiorno e se
        si puo' ancora annullare (vista del server), o null */
@@ -70025,9 +70028,19 @@ async function renderPuntoPacchi(){
     /* IL CODICE SI VEDE SOLO DOPO, ed e' il gesto del banco: chi
        ritira lo dice e tu lo confronti. Prima non esiste proprio —
        lo conia il server in quell'istante. */
-    const fatto = x.punto_preso_il
+    /* (21 dic 2026, cure dei punti) LA FOTO PRIMA DEL GESTO: e' la
+       prova di com'era il pacco quando e' arrivato al banco, e senza il
+       server non segna. A GIACENZA SCADUTA (10 giorni) il codice sparisce:
+       il pacco torna a chi vende, e il moderatore dice come. */
+    const fotoGia = fotoPaccoPunto[x.id]
+      ? `<img src="${fotoPaccoPunto[x.id]}" alt="" style="max-width:120px;max-height:120px;border-radius:10px;margin-top:8px;display:block">` : '';
+    const fatto = x.da_rendere
+      ? `<div class="hint" style="margin-top:6px">⏳ Il pacco torna a chi vende. Non darlo a chi viene a ritirarlo: un moderatore ti scrive come restituirlo.</div>`
+      : x.punto_preso_il
       ? `<div class="hint" style="margin-top:6px">✓ Segnato ricevuto. Chi viene a ritirare deve dirti questo codice: <b class="mono" translate="no" style="user-select:all;font-size:16px">${esc(x.codice||'')}</b></div>`
-      : `<button class="btn orange" style="margin-top:8px;width:auto" onclick="segnaPaccoRicevuto(this, ${x.id})">📥 L'ho ricevuto</button>`;
+      : `<input id="puntoFoto${x.id}" type="file" accept="image/*" hidden onchange="fotoPaccoScelta(this, ${x.id})">
+         <button type="button" class="btn ghost" style="margin-top:8px;width:auto" onclick="el('puntoFoto${x.id}').click()">📷 Foto del pacco (obbligatoria)</button>${fotoGia}
+         <button class="btn orange" style="margin-top:8px;width:auto" onclick="segnaPaccoRicevuto(this, ${x.id})">📥 L'ho ricevuto</button>`;
     return `<div style="border-top:1px solid var(--line);padding:10px 0">
       <div style="font-weight:800">Ordine #${x.id} <span style="font-weight:600;color:var(--muted);font-size:12.5px">— ${da}</span></div>
       ${dove}${trk}${fatto}</div>`;
@@ -70035,7 +70048,22 @@ async function renderPuntoPacchi(){
   box.innerHTML = testa + `<div style="margin-top:8px">${righe}</div>`;
 }
 
+/* le foto scelte e non ancora mandate, per ordine: restano se il
+   cassetto si ridisegna, e muoiono con la pagina */
+const fotoPaccoPunto = {};
+async function fotoPaccoScelta(inp, id){
+  const f = inp.files && inp.files[0];
+  delete fotoPaccoPunto[id];
+  if (!f) { await renderPuntoPacchi(); return; }
+  const esito = await ridimensiona(f);
+  if (!esito || !esito.foto) { toast((esito && esito.motivo) || 'La foto non si legge: riprova'); return; }
+  fotoPaccoPunto[id] = esito.foto;
+  await renderPuntoPacchi();
+}
 async function segnaPaccoRicevuto(btn, id){
+  /* senza foto non si parte: il server la vuole, e chiederla qui
+     risparmia un giro a vuoto */
+  if (!fotoPaccoPunto[id]) { toast('📷 Foto del pacco (obbligatoria)'); return; }
   /* la domanda si fa PRIMA, e il testo dice il fatto irreversibile:
      da qui il codice parte a chi compra, e quel momento resta
      scritto. E' il registro di casa per i gesti che non tornano
@@ -70048,9 +70076,11 @@ async function segnaPaccoRicevuto(btn, id){
       const fine = bottoneInAttesa(btn, '📥 Segno il pacco…');
       try {
         const r = await fetch(`${API_BASE}/orders/${id}/punto/preso`,
-          {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+          {method:'POST', headers:{'Content-Type':'application/json', 'X-Tg-Init-Data':authHdr()},
+           body: JSON.stringify({foto: fotoPaccoPunto[id]})});
         const d = await r.json();
         if (!r.ok) { toast(d.detail || 'Non è stato possibile'); return; }
+        delete fotoPaccoPunto[id];
         myPacchiPunto = null;
         toast('📥 Segnato: il codice è partito');
         await renderPuntoPacchi();
@@ -70166,7 +70196,11 @@ function riprendiMerce(id){
   const n = Math.max(0, Number(l.quantita) || 0);
   chiediConferma({
     titolo: '🔙 Riprendi la merce',
-    corpo: `Chiedi a ${l.custode.nome} di ridarti ${fmt(n)} ${n === 1 ? 'pezzo' : 'pezzi'}? L'annuncio esce dalla vetrina.`,
+    /* frasi intere, non «pezzo/pezzi» in un buco: il traduttore lavora
+       sulla frase */
+    corpo: n === 1
+      ? `Chiedi a ${l.custode.nome} di ridarti un pezzo? L'annuncio esce dalla vetrina.`
+      : `Chiedi a ${l.custode.nome} di ridarti ${fmt(n)} pezzi? L'annuncio esce dalla vetrina.`,
     etichetta: '🔙 Riprendi la merce',
     poi: async () => {
       try {
@@ -70240,7 +70274,8 @@ async function renderMagazzino(){
       const cosa = (x.righe || []).map(r => `${esc(r.titolo)} ×${fmt(r.quantita)}`).join(', ');
       const g = giornoEntro(x.spedire_entro);
       return `<div style="border-top:1px solid var(--line);padding:10px 0">
-        <div style="font-weight:700;line-height:1.4">📦 Da spedire per ${esc(x.venditore)}: ordine #${Number(x.id)}, ${cosa}.${g ? ' Spedisci entro ' + esc(g) + '.' : ''}</div>
+        <div style="font-weight:700;line-height:1.4">📦 Da spedire per ${esc(x.venditore)}: ordine #${Number(x.id)}, ${cosa}.</div>
+        ${g ? `<div class="hint" style="margin-top:2px">Spedisci entro ${esc(g)}.</div>` : ''}
         ${x.indirizzo ? righeIndirizzo(x.indirizzo, false) : ''}
         ${x.punto ? `<div class="hint" style="margin-top:4px">📮 ${esc(x.punto)}</div>` : ''}
         ${selettoreCorriere('magCorr' + Number(x.id), '', '', true)}
@@ -73833,8 +73868,27 @@ async function confirmReceived(btn){
      irreversibile, ed e' la regola: il corpo non si ammorbidisce. */
   /* PRESTOLO (13 dic 2026): sul prestito lo stesso gesto e' «🛒 Lo tengo» */
   const tengo = !!o.prestito;
+  /* LA DOPPIA CONFERMA AL PUNTO BARATTOLO (21 dic 2026, cure dei punti,
+     testo 20 approvato da Andrea): al banco il pacco si prende in fretta,
+     e il dito che sblocca i sats deve sapere che sono due fatti diversi.
+     Prima «l'hai preso», poi «e' tutto a posto»: il secondo e' il confirm
+     di sempre, col titolo del punto. */
+  if (o.puntoBarattolo && !tengo && !confirmReceived.ritirato) {
+    chiediConferma({
+      titolo: 'Hai ritirato il pacco?',
+      corpo: `Il pacco dell'ordine #${o.id} è uscito dal punto ed è nelle tue mani.`,
+      etichetta: '📦 Sì, l\'ho ritirato',
+      poi: () => { setTimeout(() => {
+        confirmReceived.ritirato = true;
+        try { confirmReceived(btn); } finally { confirmReceived.ritirato = false; }
+      }, 250); }
+    });
+    return;
+  }
   chiediConferma({
-    titolo: tengo ? 'Tieni il libro?' : 'Confermi di aver ricevuto l\'oggetto?',
+    titolo: tengo ? 'Tieni il libro?'
+      : o.puntoBarattolo ? 'Tutto a posto? Sblocchi i sats a chi vende.'
+      : 'Confermi di aver ricevuto l\'oggetto?',
     soldi: true,
     corpo: tengo ? 'Lo compri: i sats del deposito di garanzia vanno '
          + 'DEFINITIVAMENTE a chi te l\'ha prestato, e non devi più restituirlo.'
@@ -76439,6 +76493,32 @@ async function allegatoDaTelegram(btn, rotta, nome){
   }
 }
 
+/* LA FOTO DEL PACCO AL PUNTO (21 dic 2026, cure dei punti): il titolare
+   la scatta quando segna «L'ho ricevuto», ed e' la prova di com'era il
+   pacco al banco. La vedono le due parti; la rotta ha le sue guardie e
+   vuole l'intestazione, quindi si legge in un blob e non da un <img src>. */
+const fotoPaccoVista = {};
+function bottoneFotoPacco(o){
+  if (!o || !o.puntoBarattolo || !o.puntoFoto) return '';
+  const u = fotoPaccoVista[o.id];
+  return u ? `<img src="${u}" alt="" style="max-width:100%;max-height:260px;border-radius:12px;margin-top:10px;display:block">`
+    : `<button type="button" class="btn ghost" style="margin-top:10px" onclick="vediFotoPacco(this)">📷 La foto del pacco al punto</button>`;
+}
+async function vediFotoPacco(btn){
+  haptic();
+  const o = currentOrder;
+  const ripristina = attesaRitardata(btn, 'Apro la foto…');
+  try {
+    const r = await fetch(`${API_BASE}/orders/${o.id}/punto/foto`,
+      {headers:{'X-Tg-Init-Data':authHdr()}});
+    if (!r.ok){ const d = await r.json().catch(()=>({}));
+      ripristina(); toast(d.detail || 'Non riesco ad aprire la foto'); return; }
+    fotoPaccoVista[o.id] = URL.createObjectURL(await r.blob());
+    ripristina();
+    ridisegnaOrdine(o);
+  } catch(e) { ripristina(); toast('Connessione assente'); }
+}
+
 async function apriFotoContenuto(btn){
   haptic();
   const o = currentOrder, c = digDati[o.id];
@@ -76926,6 +77006,7 @@ function pannelloBustaRitiro(o){
         <div class="hint">Depositate il ${quando}${corr}: il nome del destinatario e il codice per ritirare il pacco al punto. <b>Leggerle non conferma nulla</b> — i sats restano nel deposito di garanzia finché non confermi tu il ritiro. ⏳ Sono qui <b>${daQuando}</b>: la data esatta di scadenza è nell'avviso del corriere, dopo il pacco torna al venditore.</div>
         ${b ? piattoCodice(b, svelato)
             : `<button class="btn orange" style="margin-top:10px" onclick="mostraBusta(this)">👁 Mostra ${o.bustaDocumento?'le istruzioni':'il codice di ritiro'}</button>`}
+        ${bottoneFotoPacco(o)}
         ${b ? `<div class="hint" style="margin-top:10px">${o.puntoBarattolo ? 'Nome sul pacco (è quello del punto: sull\'etichetta c\'è il suo, non il tuo)' : 'Nome del destinatario sul pacco (lo ha scelto il venditore — se al banco te lo chiedono, è questo)'}: <b class="mono" style="user-select:all">${esc(b.nome)}</b></div>
         ${bloccoDocumentoBusta(o, b)}` : ''}
       </div>`;
@@ -76999,7 +77080,7 @@ function pannelloBustaRitiro(o){
      la data. Il server ha la sua guardia (400 col perche'): questa
      riga toglie il bottone, quella impedisce al codice di uscire. */
   if (o.role==='seller' && o.puntoBarattolo && o.puntoPresoIl) return `
-    <div class="trust-note">✅ <span><b>Il punto ha segnato di aver ricevuto il pacco</b> il ${new Date(o.puntoPresoIl*1000).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}. È la prova che la consegna è arrivata a destinazione. Il codice per ritirare è nell'ordine dell'acquirente: non passa da te.</span></div>`;
+    <div class="trust-note">✅ <span><b>Il punto ha segnato di aver ricevuto il pacco</b> il ${new Date(o.puntoPresoIl*1000).toLocaleString('it-IT',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}. È la prova che la consegna è arrivata a destinazione. Il codice per ritirare è nell'ordine dell'acquirente: non passa da te.</span></div>${bottoneFotoPacco(o)}`;
   if (o.role==='seller' && o.bustaIl) return `
     <div class="payout" id="bustaPannello">
       <h4>📦 Istruzioni di ritiro</h4>

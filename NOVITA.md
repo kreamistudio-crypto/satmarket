@@ -2194,3 +2194,9 @@ frase: Non hai spazio o tempo per spedire? Ora puoi lasciare la merce da un maga
 dove: Vendi → «🏬 Dove sta la merce»; chi tiene un magazzino: Profilo → «🏬 Il mio magazzino».
 leva: MAGAZZINI_ATTIVO
 pubblico: sì
+
+## 2026-12-21 · punti-barattolo-cure
+frase: I punti di ritiro di Barattolo sono più sicuri: il punto fotografa il pacco quando arriva, il pacco aspetta 10 giorni (al 7° ti ricordiamo di ritirarlo) e prima di sbloccare i sats ti chiediamo se l'hai ritirato e se è tutto a posto.
+dove: Ordini → l'ordine con un punto Barattolo; chi tiene un punto: Profilo → i pacchi in arrivo.
+leva: PUNTI_GIACENZA_ATTIVA
+pubblico: no

@@ -11305,7 +11305,10 @@ def prove_busta_ritiro():
     # SEDICI dal 4 dic 2026: `apriPuntoACasa` rilegge la richiesta di
     # spedizione a un indirizzo gia' mandata, per riaprire il modulo da
     # quella — una LETTURA da /indirizzo, come mostraCambioIndirizzo.
-    prova("l'attesa ritardata la chiamano solo le sedici LETTURE",
+    # DICIASSETTE dal 21 dic 2026: `vediFotoPacco` apre la foto del pacco
+    # presa al punto Barattolo — una LETTURA da /punto/foto, come
+    # apriFotoContenuto.
+    prova("l'attesa ritardata la chiamano solo le diciassette LETTURE",
           {"mostraBusta", "mostraContenuto", "mostraIndirizzo",
            "apriPuntoACasa",
            "apriDocBusta", "mostraAccesso", "passaAlContoDalFoglioP2P",
@@ -11327,7 +11330,9 @@ def prove_busta_ritiro():
            "mostraCodici", "apriCorrezioneCodici",
            # il cambio d'indirizzo chiesto (2 dic 2026): chi vende apre la
            # richiesta, la stessa LETTURA di mostraIndirizzo
-           "mostraCambioIndirizzo"},
+           "mostraCambioIndirizzo",
+           # la foto del pacco al punto (21 dic 2026)
+           "vediFotoPacco"},
           _chi_chiama("attesaRitardata(btn,"))
     # ⚠️ con find() e non index(): una prova che ESPLODE invece di
     # farsi rossa si porta dietro tutte le sorelle dopo di lei — la
@@ -17978,9 +17983,10 @@ def prove_foto_scarti():
     # (ott 2026: il quarto e' il modulo del feedback con le foto)
     # (17 nov 2026: il quinto e' il ripiego degli screenshot dell'assistenza)
     # (23 nov 2026: il sesto e' la foto scelta su Barattolo, profilo-mio)
-    # (21 dic 2026: il settimo e' la foto della merce al magazzino)
-    prova("sentinella: tutti e sette i chiamanti leggono l'esito",
-          (7, 7), (mini.count("await ridimensiona("),
+    # (21 dic 2026: il settimo e' la foto della merce al magazzino,
+    #  l'ottavo la foto del pacco al punto Barattolo)
+    prova("sentinella: tutti e otto i chiamanti leggono l'esito",
+          (8, 8), (mini.count("await ridimensiona("),
                    mini.count("esito = await ridimensiona(")))
 
     # ---- LA MINIATURA NON E' MAI NERA, E L'AVVISO DICE QUALE FOTO ----
@@ -52898,8 +52904,9 @@ def prove_fogli_di_casa():
           "Telegram» della cassa $₿aratto on-chain dalla web app; dal 19 dic "
           "«Cancellare per sempre questo ordine?» in fondo all'ordine concluso; "
           "dal 21 dic «🔙 Riprendi la merce» di chi vende e l'avviso «🏬 …» "
-          "di dove portare la merce al magazzino)",
-          188, solo_codice(mini).count("chiediConferma({"))
+          "di dove portare la merce al magazzino; e «Hai ritirato il pacco?» "
+          "della doppia conferma al punto Barattolo)",
+          189, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -65221,6 +65228,8 @@ LEVE_NEL_LIBRO = {
     "ORDINI_GRUPPO_ATTIVO": "Gli ordini di gruppo",
     # la merce in deposito da un altro (21 dic 2026, cantiere magazzino)
     "MAGAZZINI_ATTIVO": "Il magazzino per gli altri",
+    # le tre cure dei punti Barattolo (21 dic 2026, cantiere punti-cure)
+    "PUNTI_GIACENZA_ATTIVA": "Il pacco resta al punto 10 giorni",
     # ₿rum ₿rum, le spedizioni a tappe (13 dic 2026, cantiere brum-brum)
     "BRUM_BRUM_ATTIVO": "₿rum ₿rum, le spedizioni a tappe",
     # ₿rum ₿rum in citta' (17 dic 2026, cantiere brum-citta)
@@ -65477,6 +65486,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     PROFILO_MIO_GIORNI PROMEMORIA_BUSTA_GIORNI PROMEMORIA_CONFERMA_GIORNI
     PROMEMORIA_CONFERMA_MAX PROMEMORIA_DIGITALE_ORE
     PROMEMORIA_OBIEZIONE_GIORNI PROMEMORIA_RITIRO_GIORNI
+    PUNTI_GIACENZA_GIORNI PUNTI_GIACENZA_AVVISO_GIORNI
     PROMEMORIA_SPEDIZIONE_GIORNI PROMO_EVIDENZA_DURATE
     PROMO_EVIDENZA_POSTI PROMO_EVIDENZA_SCALINI PROMO_GIORNI_VENDITORE
     PROMO_IN_CIMA_ORE PROMO_IN_CIMA_SCALINI PROMO_SCOPRIRE_GIORNI
@@ -139399,7 +139409,15 @@ def prove_presa_in_carico():
     # IL CODICE ESCE SOLO DOPO, ed e' il gesto del banco: chi ritira
     # lo dice e il titolare lo confronta.
     prova("al titolare il codice esce solo dopo la presa in carico",
-          True, 'if r["punto_preso_il"] else ""' in lista)
+          True, 'if r["punto_preso_il"] and not da_rendere else ""' in lista)
+    # (21 dic 2026, cure dei punti) A GIACENZA SCADUTA il codice sparisce:
+    # il pacco torna a chi vende e non va dato a chi si presenta al banco.
+    # I due `pop` stanno fuori da ogni espressione, come quello qui sotto.
+    prova("...e sparisce a giacenza scaduta, con lo stato che non esce",
+          (True, True, True),
+          ('da_rendere = bool(scaduta) and stato == "dispute"' in lista,
+           'stato = r.pop("stato", "")' in lista,
+           'scaduta = r.pop("punto_giacenza_scaduta_il", 0)' in lista))
     # ⚠️ E IL `pop` STA FUORI DAL RAMO: dentro l'espressione
     # condizionale girerebbe SOLO quando la presa in carico c'e' —
     # cioe' proprio nel caso in cui il codice si nasconde la colonna
@@ -204121,7 +204139,9 @@ def prove_canale_admin():
           # disputa dai moderatori
           # (21 dic 2026, magazzino) uno nei riepiloghi: /magazzino che
           # abilita o richiude chi tiene la merce degli altri
-          {"assistenza": 1, "dispute": 18, "dm": 1, "errori": 58,
+          # (21 dic 2026, punti-cure) uno nelle dispute: la giacenza
+          # scaduta al punto Barattolo (10 giorni senza ritiro)
+          {"assistenza": 1, "dispute": 19, "dm": 1, "errori": 58,
            "liquidita": 11, "moderazione": 45, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -204238,7 +204258,8 @@ def prove_canale_admin():
           "la quota arrivata su labs@ e l'ebook pagato senza il suo "
           "file; dal 18 dic il ban di un account e il ban tolto, e l'ordine "
           "di un bannato messo in disputa; dal 21 dic /magazzino che "
-          "abilita o richiude un magazzino per gli altri)", 187,
+          "abilita o richiude un magazzino per gli altri; e la giacenza "
+          "scaduta al punto Barattolo)", 188,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
