@@ -3326,7 +3326,7 @@
   .szd-fascia{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin:0;padding:0 16px;border:0;
     background:#16181b center/cover no-repeat;color:#fff;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 10px rgba(0,0,0,.5)}
   .szd-fascia .n{font:800 22px/1 'Baloo 2',sans-serif}
-  .szd-fascia .n i{font-style:normal;color:#FF9F2E}
+  .szd-fascia .n .bmark{color:#FF9F2E}
   .szd-fascia .v{font:800 12.5px/1 'Nunito',sans-serif;color:#FFB15C}
   .szd-fascia.szd-motori{background-image:repeating-linear-gradient(90deg,#F4C430 0 26px,transparent 26px 44px);background-size:100% 4px;
     background-position:0 100%;background-repeat:no-repeat;background-color:#16181b}
@@ -31628,8 +31628,11 @@ function szSpecMotori(l){
    e il blocco tipico, sotto il luogo: i 4 dati del mezzo, il riquadro del prestito, notti e posti
    della casa, il codice coperto del buono, chi fa il lavoro. Il calendario delle prenotazioni del
    B&B NON si tocca qui (è del cantiere prenotazioni: bnbCal*, .bnb-riep). */
-const SZ_NOME = {bnb: 'B&amp;<i>₿</i>arattolo', libri: 'Li<i>₿</i>rattolo', motori: '<i>₿</i>enzina',
-  lavoro: '<i>₿</i>ottega', gift: 'Gift<i>₿</i>ox', mangiare: '<i>₿</i>anchetto', olistica: '<i>₿</i>enessere'};
+/* LA ₿ DI BARATTOLO anche nella fascia (21 dic 2026, Andrea: «la B deve essere così, guarda la
+   B di Bed and Barattolo… in tutte le sezioni, nel banner piccolo»): la B coi due trattini di
+   SZ_BM, come nei titoli delle pagine, al posto del carattere ₿ */
+const SZ_NOME = {bnb: `B&amp;${SZ_BM}arattolo`, libri: `Li${SZ_BM}rattolo`, motori: `${SZ_BM}enzina`,
+  lavoro: `${SZ_BM}ottega`, gift: `Gift${SZ_BM}ox`, mangiare: `${SZ_BM}anchetto`, olistica: `${SZ_BM}enessere`};
 function szDettaglioSezione(l){
   /* la vetrina pubblica non manda la sottocategoria: una casa e un buono stanno nella stessa
      categoria. Vince la sezione da cui si arriva (la card era nella sua lista), poi le notti */
