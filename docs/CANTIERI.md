@@ -104180,3 +104180,63 @@ scrivevano il nome col carattere ₿ (`<i>₿</i>`), le pagine delle sezioni con
 la B coi due trattini (SZ_BM, `.bmark`). Ora SZ_NOME usa SZ_BM in tutte e
 sette, arancio #FF9F2E come nei titoli. Sentinella: sette nomi con SZ_BM,
 nessun carattere ₿ rimasto. Schermata delle sette fasce a 360 px.
+
+## La garanzia detta prima di prendere (21 dic 2026, cantiere garanzia-prima-di-prendere; Andrea: «si», poi «fai pure tutto tu»)
+
+IL CASO. Alle 19:59 l'avviso «Pagamenti non arrivati, controllare la
+liquidità» con due garanzie dello scambio 6e662a6f (118.142 e 118.557 sats).
+Letto in sola lettura: era LO STESSO ordine d'acquisto preso cinque volte
+in un pomeriggio da chi vendeva (cronaca di `p2p_momenti`: giri 1 e 2
+ripubblicati dopo un minuto, giro 3 garanzia pagata e poi annullo a mano,
+giri 4 e 5 `taker-timeout` dopo trenta minuti). Sul nodo le due fatture
+(119.914 e 120.335 coi sats della commissione) CANCELED con ZERO HTLC,
+mentre l'entrata ACINQ era 409.996 e quella totale 4,5 milioni: nessun
+problema di liquidità, chi prendeva non pagava. Lo stesso schema del 15 dic
+(«Il cruscotto P2P coi numeri veri»): i «tornati in vetrina» li chiude
+quasi sempre chi prende, pochi minuti dopo la presa.
+
+LA CAUSA. Chi prende COMPRANDO un ordine col tempo ha dal 19 nov il banner
+«⏱ Hai … per pagare» prima della presa; chi prende VENDENDO (un ordine
+«Compra BTC», lato `buy`) non aveva niente: scopriva dopo la presa che deve
+pagare subito la garanzia dal suo wallet, entro `expiration_seconds`
+(mezz'ora sul nostro nodo).
+
+DECISO. `bannerGaranziaPresaP2P(o, sec)`, pura, accanto a
+`bannerTempoPagareP2P`: solo su `o.lato === 'buy'`, titolo «🔒 Hai 30 minuti
+per bloccare i sats», corpo coi passi (la cifra se il libro la sa, «i sats
+che vendi più la commissione» a prezzo di mercato), che i sats tornano se lo
+scambio si annulla, che a non pagarla l'ordine torna nel libro e può contare
+come non completato, e «Prendilo solo se hai già i sats nel wallet». La
+chiama `confermaDettaglioP2P` subito dopo il banner del tempo, con lo stesso
+giro («Ho capito, prendo» rifà la conferma, «Non ora» si ferma) e una chiave
+sua (`'g:' + id` in `p2pBannerTempoVisto`), una volta per ordine. I minuti
+vengono dal 38385 (`p2pInfo.scadenzaSec`): senza, niente banner, mai un
+tempo inventato. Testi senza approvazione per scelta di Andrea («non mi
+mandare i testi»). Inglese e spagnolo in `lingua/en.js` e `lingua/es.js`
+(frase per frase, più la forma intera che chiede la sentinella delle frasi
+nuove), `LINGUA_VER` e `LINGUA_VER_ES` riallineati.
+IL PROMEMORIA A CHI PUBBLICA, l'altra idea rimasta del 15 dic, NON si è
+fatto: c'era già (`_piano_promemoria_p2p`, «IL TEMPO DI CHI PUBBLICA»:
+subito, dopo dieci minuti, dopo un'ora e mezz'ora prima delle sue 3 ore).
+SCARTATO: contare due giri dello stesso ordine come una fattura sola
+nell'avviso dei pagamenti non arrivati (resta una riga nell'elenco delle
+cose notate, aspetta il sì); un banner anche per $₿aratto (la presa
+«dietro» non passa dalla conferma e la garanzia la paga il salvadanaio o
+il blocco automatico).
+
+PROVATO. `prove_garanzia_prima_di_prendere` 5/0 (categoria p2p): testo in
+node sul pezzo vero (buy sì, sell/senza 38385/null no, mercato senza cifra,
+USDT), il giro dentro `confermaDettaglioP2P` prima del reset e della presa,
+e il corpo vero nel traduttore vero coi dizionari veri (en ed es: nessuna
+frase rimasta italiana; i minuti restano «30 minuti» come nel banner del
+tempo, lo fa già oggi). Controprove rosse: lato rovesciato (4 rosse), giro
+tolto (1 rossa), una frase tolta da en.js (1 rossa). Vicine verdi:
+`prove_p2p_dettaglio` 216/0 (il suo banco ritaglia `confermaDettaglioP2P`
+senza giudice né `p2pInfo`: per questo i `typeof` vengono prima),
+`prove_prendi_metodo`, `prove_contanti_a_mano`, `prove_barattozon_in_compra`,
+`prove_libro_subito`, `prove_p2p_libro`, `prove_amazon_barattozon`,
+`prove_istanza_prova`, `prove_categorie_delle_prove`. `prove_lingua_inglese`
+rossa su DUE frasi non mie arrivate oggi col cantiere bitpost-risalto
+(«in collaborazione con», «Si compra con»): non toccate.
+DA GUARDARE: mai visto sul telefono; dopo la promozione, prendere un ordine
+«Compra BTC» e leggere il riquadro, in italiano e in inglese.

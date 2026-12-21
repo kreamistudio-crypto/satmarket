@@ -20239,14 +20239,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'fb34f2031c';
+const LINGUA_VER = '3683694f8e';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ac5b1efbf8';
+const LINGUA_VER_ES = '5daef2efca';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -128196,6 +128196,19 @@ function confermaDettaglioP2P(){
                     poi: () => { p2pBannerTempoVisto = id; confermaDettaglioP2P(); }});
     return;
   }
+  /* LA GARANZIA PRIMA DI PRENDERE (21 dic 2026): a chi prende VENDENDO,
+     un ordine di acquisto, lo stesso giro una volta per ordine, con la
+     sua chiave (`g:` + id) per non confondersi col banner di sopra.
+     I `typeof` prima di tutto: i banchi che ritagliano questa funzione
+     non portano ne' il giudice ne' `p2pInfo` */
+  const bannerG = typeof bannerGaranziaPresaP2P === 'function' && p2pBannerTempoVisto !== 'g:' + id
+    ? bannerGaranziaPresaP2P(o, typeof p2pInfo !== 'undefined' && p2pInfo ? p2pInfo.scadenzaSec : 0) : null;
+  if (bannerG) {
+    chiediConferma({titolo: bannerG.titolo, corpo: bannerG.corpo, etichetta: 'Ho capito, prendo',
+                    indietro: 'Non ora',
+                    poi: () => { p2pBannerTempoVisto = 'g:' + id; confermaDettaglioP2P(); }});
+    return;
+  }
   p2pBannerTempoVisto = '';
   haptic();
   chiudiFoglioP2P('p2pDettSheet');
@@ -135739,6 +135752,35 @@ function bannerTempoPagareP2P(min, oc, o){
   return {titolo: '⏱ Hai ' + dette + ' per pagare', corpo: parole ? parole(o, corpo) : corpo};
 }
 let p2pBannerTempoVisto = '';   // l'ordine del banner gia' letto, per UNA presa
+/* PURA: IL BANNER DELLA GARANZIA PRIMA DI PRENDERE (21 dic 2026, cantiere
+   garanzia-prima-di-prendere; Andrea: «fai pure tutto tu»). Chi prende un
+   ordine di ACQUISTO vende: appena lo prende, il coordinatore gli chiede
+   la garanzia, e ha `expiration_seconds` (mezz'ora sul nostro nodo) per
+   pagarla. Il 21 dic sera lo stesso ordine e' stato preso cinque volte e
+   lasciato: tre ritiri dopo un minuto, due garanzie mai pagate (zero
+   tentativi arrivati al nodo, liquidita' a posto) — chi prendeva lo
+   scopriva DOPO. Qui lo si dice PRIMA, una volta per ordine, come il
+   banner del tempo per pagare fa con chi compra.
+   `sec` e' la finestra del 38385; 0 (non arrivato) = niente banner: mai
+   promettere un tempo che non si sa. `o.sats` 0 (a prezzo di mercato il
+   libro non li sa fino alla presa) = la cifra non si dice. Testo nudo
+   (il foglio lo scrive col textContent). */
+function bannerGaranziaPresaP2P(o, sec){
+  if (!o || o.lato !== 'buy') return null;
+  const tempo = typeof tempoParoleP2P === 'function' ? tempoParoleP2P(sec) : '';
+  if (!tempo) return null;
+  const sats = Math.floor(Number(o.sats) || 0);
+  const quanto = sats > 0
+    ? 'Appena lo prendi ti arriva la richiesta di pagamento della garanzia: ' + fmt(sats) + ' sats più la commissione.'
+    : 'Appena lo prendi ti arriva la richiesta di pagamento della garanzia, con dentro i sats che vendi più la commissione.';
+  const corpo = 'Prendendo quest\'ordine vendi i tuoi sats. ' + quanto + '\n'
+    + '1) Pagala dal tuo wallet Lightning entro ' + tempo + '.\n'
+    + '2) I sats restano bloccati finché chi compra non ti manda gli euro. Se lo scambio si annulla, tornano a te.\n\n'
+    + 'Se non la paghi in tempo, l\'ordine torna nel libro e può contarti come scambio non completato. '
+    + 'Prendilo solo se hai già i sats nel wallet.';
+  return {titolo: '🔒 Hai ' + tempo + ' per bloccare i sats',
+          corpo: typeof paroleUsdtP2P === 'function' ? paroleUsdtP2P(o, corpo) : corpo};
+}
 /* PURA: la riga del tempo che resta nella pagina dello scambio, per chi
    compra e per chi vende. Solo a scambio attivo (garanzia bloccata, niente
    «pagato») e con un termine detto dal server; '' altrimenti. */

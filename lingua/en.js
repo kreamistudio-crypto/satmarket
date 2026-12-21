@@ -17566,5 +17566,15 @@
   "🔙 {} rivuole un pezzo di «{}».": "🔙 {} wants one piece of «{}» back.",
   "🔙 {} rivuole {} pezzi di «{}».": "🔙 {} wants {} pieces of «{}» back.",
   "🚫 {} non fa più da magazzino. La merce che ha in casa resta sua da restituire.": "🚫 {} no longer acts as a warehouse. The goods they hold are still theirs to return.",
+  "Prendendo quest'ordine vendi i tuoi sats.": "By taking this order you are selling your sats.",
+  "Appena lo prendi ti arriva la richiesta di pagamento della garanzia: {} sats più la commissione.": "As soon as you take it you get the payment request for the escrow: {} sats plus the fee.",
+  "Appena lo prendi ti arriva la richiesta di pagamento della garanzia, con dentro i sats che vendi più la commissione.": "As soon as you take it you get the payment request for the escrow, covering the sats you are selling plus the fee.",
+  "1) Pagala dal tuo wallet Lightning entro {}.": "1) Pay it from your Lightning wallet within {}.",
+  "2) I sats restano bloccati finché chi compra non ti manda gli euro.": "2) The sats stay locked until the buyer sends you the euros.",
+  "Se lo scambio si annulla, tornano a te.": "If the trade is cancelled, they come back to you.",
+  "Se non la paghi in tempo, l'ordine torna nel libro e può contarti come scambio non completato.": "If you don't pay it in time, the order goes back to the book and it can count against you as a trade not completed.",
+  "Prendilo solo se hai già i sats nel wallet.": "Only take it if you already have the sats in your wallet.",
+  "🔒 Hai {} per bloccare i sats": "🔒 You have {} to lock the sats",
+  "Prendendo quest'ordine vendi i tuoi sats. {} 1) Pagala dal tuo wallet Lightning entro {}. 2) I sats restano bloccati finché chi compra non ti manda gli euro. Se lo scambio si annulla, tornano a te. Se non la paghi in tempo, l'ordine torna nel libro e può contarti come scambio non completato. Prendilo solo se hai già i sats nel wallet.": "By taking this order you are selling your sats. {} 1) Pay it from your Lightning wallet within {}. 2) The sats stay locked until the buyer sends you the euros. If the trade is cancelled, they come back to you. If you don't pay it in time, the order goes back to the book and it can count against you as a trade not completed. Only take it if you already have the sats in your wallet.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

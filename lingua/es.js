@@ -17558,5 +17558,15 @@
   "🔙 {} rivuole un pezzo di «{}».": "🔙 {} quiere recuperar una pieza de «{}».",
   "🔙 {} rivuole {} pezzi di «{}».": "🔙 {} quiere recuperar {} piezas de «{}».",
   "🚫 {} non fa più da magazzino. La merce che ha in casa resta sua da restituire.": "🚫 {} ya no hace de almacén. La mercancía que tiene en casa sigue siendo suya para devolver.",
+  "Prendendo quest'ordine vendi i tuoi sats.": "Al tomar esta orden vendes tus sats.",
+  "Appena lo prendi ti arriva la richiesta di pagamento della garanzia: {} sats più la commissione.": "En cuanto la tomas te llega la solicitud de pago de la garantía: {} sats más la comisión.",
+  "Appena lo prendi ti arriva la richiesta di pagamento della garanzia, con dentro i sats che vendi più la commissione.": "En cuanto la tomas te llega la solicitud de pago de la garantía, con los sats que vendes más la comisión.",
+  "1) Pagala dal tuo wallet Lightning entro {}.": "1) Págala desde tu wallet Lightning en un plazo de {}.",
+  "2) I sats restano bloccati finché chi compra non ti manda gli euro.": "2) Los sats quedan bloqueados hasta que quien compra te envía los euros.",
+  "Se lo scambio si annulla, tornano a te.": "Si el intercambio se anula, vuelven a ti.",
+  "Se non la paghi in tempo, l'ordine torna nel libro e può contarti come scambio non completato.": "Si no la pagas a tiempo, la orden vuelve al libro y puede contarte como intercambio no completado.",
+  "Prendilo solo se hai già i sats nel wallet.": "Tómala solo si ya tienes los sats en el wallet.",
+  "🔒 Hai {} per bloccare i sats": "🔒 Tienes {} para bloquear los sats",
+  "Prendendo quest'ordine vendi i tuoi sats. {} 1) Pagala dal tuo wallet Lightning entro {}. 2) I sats restano bloccati finché chi compra non ti manda gli euro. Se lo scambio si annulla, tornano a te. Se non la paghi in tempo, l'ordine torna nel libro e può contarti come scambio non completato. Prendilo solo se hai già i sats nel wallet.": "Al tomar esta orden vendes tus sats. {} 1) Págala desde tu wallet Lightning en un plazo de {}. 2) Los sats quedan bloqueados hasta que quien compra te envía los euros. Si el intercambio se anula, vuelven a ti. Si no la pagas a tiempo, la orden vuelve al libro y puede contarte como intercambio no completado. Tómala solo si ya tienes los sats en el wallet.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
