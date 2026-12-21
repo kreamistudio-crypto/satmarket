@@ -11519,6 +11519,7 @@ def prove_busta_ritiro():
         punto_barattolo TEXT DEFAULT '', punto_preso_il INT DEFAULT 0, punto_preso_da TEXT DEFAULT '',
         indirizzo TEXT DEFAULT '', indirizzo_il INT DEFAULT 0,
         indirizzo_atteso INT DEFAULT 0,
+        custode_id INT DEFAULT 0,   -- (21 dic 2026) chi tiene la merce
         email_corriere TEXT DEFAULT '',
         email_corriere_purgata_il INT DEFAULT 0,
         sollecito_busta_il INT DEFAULT 0, solleciti_busta INT DEFAULT 0,
@@ -17977,8 +17978,9 @@ def prove_foto_scarti():
     # (ott 2026: il quarto e' il modulo del feedback con le foto)
     # (17 nov 2026: il quinto e' il ripiego degli screenshot dell'assistenza)
     # (23 nov 2026: il sesto e' la foto scelta su Barattolo, profilo-mio)
-    prova("sentinella: tutti e sei i chiamanti leggono l'esito",
-          (6, 6), (mini.count("await ridimensiona("),
+    # (21 dic 2026: il settimo e' la foto della merce al magazzino)
+    prova("sentinella: tutti e sette i chiamanti leggono l'esito",
+          (7, 7), (mini.count("await ridimensiona("),
                    mini.count("esito = await ridimensiona(")))
 
     # ---- LA MINIATURA NON E' MAI NERA, E L'AVVISO DICE QUALE FOTO ----
@@ -52894,8 +52896,10 @@ def prove_fogli_di_casa():
           "questo browser»: il codice nel browser, il codice dopo «Apri Telegram», e "
           "«🔗 Collegare un browser?» nella Mini App; e «Il tuo wallet on-chain è in "
           "Telegram» della cassa $₿aratto on-chain dalla web app; dal 19 dic "
-          "«Cancellare per sempre questo ordine?» in fondo all'ordine concluso)",
-          186, solo_codice(mini).count("chiediConferma({"))
+          "«Cancellare per sempre questo ordine?» in fondo all'ordine concluso; "
+          "dal 21 dic «🔙 Riprendi la merce» di chi vende e l'avviso «🏬 …» "
+          "di dove portare la merce al magazzino)",
+          188, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -65215,6 +65219,8 @@ LEVE_NEL_LIBRO = {
     "PRESTOLO_ATTIVO": "Prestolo, il prestito dei libri",
     # le prenotazioni per un ordine grosso (13 dic 2026, ordini-gruppo)
     "ORDINI_GRUPPO_ATTIVO": "Gli ordini di gruppo",
+    # la merce in deposito da un altro (21 dic 2026, cantiere magazzino)
+    "MAGAZZINI_ATTIVO": "Il magazzino per gli altri",
     # ₿rum ₿rum, le spedizioni a tappe (13 dic 2026, cantiere brum-brum)
     "BRUM_BRUM_ATTIVO": "₿rum ₿rum, le spedizioni a tappe",
     # ₿rum ₿rum in citta' (17 dic 2026, cantiere brum-citta)
@@ -107542,7 +107548,9 @@ def prove_ricarica_resta():
     # tasti «Apri» e «Paga ora» degli avvisi degli ordini di gruppo
     # (13 dic 2026, brum-brum) la ventitreesima: `apriBrumDaUrl`, il tasto
     # «🚗 Apri ₿rum ₿rum» della proposta a un driver (`/?brum=<salto>`)
-    prova("le porte dei link d'arrivo sono ventitre, ognuna con la sua bandierina", [23, []],
+    # (21 dic 2026, magazzino) la ventiquattresima: `apriMagazzinoDaUrl`, il
+    # tasto «🏬 Il mio magazzino» degli avvisi (`/?magazzino=1`)
+    prova("le porte dei link d'arrivo sono ventiquattro, ognuna con la sua bandierina", [24, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -204111,8 +204119,10 @@ def prove_canale_admin():
           # account dalla scheda dei moderatori, e il ban tolto; e dalla
           # revisione della promozione l'ordine di un bannato messo in
           # disputa dai moderatori
+          # (21 dic 2026, magazzino) uno nei riepiloghi: /magazzino che
+          # abilita o richiude chi tiene la merce degli altri
           {"assistenza": 1, "dispute": 18, "dm": 1, "errori": 58,
-           "liquidita": 11, "moderazione": 45, "riepiloghi": 41}, per_stanza)
+           "liquidita": 11, "moderazione": 45, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -204227,7 +204237,8 @@ def prove_canale_admin():
           "fidato; dal 16 dic il pagamento riuscito della cassaforte, "
           "la quota arrivata su labs@ e l'ebook pagato senza il suo "
           "file; dal 18 dic il ban di un account e il ban tolto, e l'ordine "
-          "di un bannato messo in disputa)", 186,
+          "di un bannato messo in disputa; dal 21 dic /magazzino che "
+          "abilita o richiude un magazzino per gli altri)", 187,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -204398,6 +204409,8 @@ def prove_canale_admin():
                  "comando_digitale",
                  # (13 dic 2026) e /gruppo, i negozi degli ordini di gruppo
                  "comando_gruppo",
+                 # (21 dic 2026) e /magazzino, chi tiene la merce degli altri
+                 "comando_magazzino",
                  # (14 dic 2026) e /brum, le cauzioni ₿rum ₿rum ferme
                  "comando_brum",
                  # (14 dic 2026) e /woo, la chiave del plugin WooCommerce
@@ -223591,7 +223604,7 @@ def prove_miniature_leggere():
 
     # --- 3) il riquadro delle liste piccole ---------------------------
     prova("nessun 💰 al posto della foto, nessuna foto piena nelle "
-          "liste piccole", (0, 10),   # la decima (13 dic 2026): la riga delle prenotazioni del B&B in «Ordini»   # l'ottava: la testata dei codici pronti (24 nov 2026); la nona: la scelta dell'annuncio da promuovere dal Profilo (26 nov 2026); «I tuoi annunci» e' uscita (4 dic 2026): e' la card della vetrina, vedi sotto; di nuovo nove (7 dic 2026): la testata del foglio «$₿aratto: offri la commissione»
+          "liste piccole", (0, 12),   # l'undicesima e la dodicesima (21 dic 2026): le righe di «🏬 Il mio magazzino» e la testata di «✅ Ricevuta»; la decima (13 dic 2026): la riga delle prenotazioni del B&B in «Ordini»   # l'ottava: la testata dei codici pronti (24 nov 2026); la nona: la scelta dell'annuncio da promuovere dal Profilo (26 nov 2026); «I tuoi annunci» e' uscita (4 dic 2026): e' la card della vetrina, vedi sotto; di nuovo nove (7 dic 2026): la testata del foglio «$₿aratto: offri la commissione»
           (mini.count("replaceWith('💰')"), mini.count("riquadroMini(")
            - 1))
     # fino alla funzione dopo: dentro ci sono funzioni annidate
@@ -226676,7 +226689,8 @@ def prove_richieste():
     _pub = srv[srv.index("async def pubblica("):]
     _pub = _pub[:_pub.index("\n@app.")]
     _lega = r'collega_offerta_richiesta\(d\.get\("richiesta_id"\),\s*annuncio_id,\s*user\["id"\], %s\)'
-    prova("la pubblicazione lega l'offerta: avviso solo se in vetrina", [1, 1],
+    # (21 dic 2026) il secondo senza avviso: la merce che va al magazzino
+    prova("la pubblicazione lega l'offerta: avviso solo se in vetrina", [1, 2],
           [len(_re.findall(_lega % "True", _pub)), len(_re.findall(_lega % "False", _pub))])
     _canc = srv[srv.index("CANCELLA_TOGLI"):]
     _canc = _canc[:_canc.index("\n)\n")]
@@ -226686,7 +226700,7 @@ def prove_richieste():
     prova("la porta del client la dice /api/me", True,
           'profilo["richieste"] = richieste_per(user["id"])' in srv)
     prova("il tasto del bot arriva come /?cerco=<id>", True,
-          "cerco_" in mini[mini.index("function percorsoDaStartapp("):][:5000])   # +sez_ (13 dic)
+          "cerco_" in mini[mini.index("function percorsoDaStartapp("):][:6000])   # +sez_ (13 dic), +magazzino (21 dic)
     prova("Vendi porta richiesta_id solo quando si offre, e uscendo si scorda",
           [True, True],
           ["...(offertaRichiesta ? {richiesta_id: offertaRichiesta.id} : {})" in mini,
