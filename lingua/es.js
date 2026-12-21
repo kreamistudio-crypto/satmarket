@@ -17568,5 +17568,7 @@
   "Prendilo solo se hai già i sats nel wallet.": "Tómala solo si ya tienes los sats en el wallet.",
   "🔒 Hai {} per bloccare i sats": "🔒 Tienes {} para bloquear los sats",
   "Prendendo quest'ordine vendi i tuoi sats. {} 1) Pagala dal tuo wallet Lightning entro {}. 2) I sats restano bloccati finché chi compra non ti manda gli euro. Se lo scambio si annulla, tornano a te. Se non la paghi in tempo, l'ordine torna nel libro e può contarti come scambio non completato. Prendilo solo se hai già i sats nel wallet.": "Al tomar esta orden vendes tus sats. {} 1) Págala desde tu wallet Lightning en un plazo de {}. 2) Los sats quedan bloqueados hasta que quien compra te envía los euros. Si el intercambio se anula, vuelven a ti. Si no la pagas a tiempo, la orden vuelve al libro y puede contarte como intercambio no completado. Tómala solo si ya tienes los sats en el wallet.",
+  "in collaborazione con": "en colaboración con",
+  "Si compra con": "Se compra con",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
