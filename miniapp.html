@@ -6521,10 +6521,12 @@
      perchè si capisca che si acquista con Bitpost, e anche nella schermata principale»): il logo
      vero di Bitpost (bianco sul viola, scuro sul crema) accanto a Shoppy Code */
   .bp-con{display:inline-flex;align-items:center;gap:6px;font:700 12px/1 'Nunito',sans-serif;white-space:nowrap}
-  .bp-con img{height:19px;width:auto;display:block}
+  .bp-con img{height:24px;width:auto;display:block}
+  /* (21 dic, Andrea: «metti pure in maggiore risalto Bitpost piuttosto di shoppycode»): il logo
+     pesa piu' del nome della carta; Shoppy Code si vede gia' sulla carta stessa */
   .sz-bp-firma{position:relative;z-index:2;display:flex;align-items:center;gap:8px;margin:-4px 20px 10px;
     font:800 14px/1 'Nunito',sans-serif;color:#f3e6f7}
-  .sz-bp-firma img{height:26px;width:auto;display:block}
+  .sz-bp-firma img{height:34px;width:auto;display:block}
   .sz-bp-firma .x{opacity:.7}
   .sz-gcoro .testa{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .sz-gcoro .bp-con{color:#e9d6f0}
@@ -30520,7 +30522,7 @@ function renderSezione(){
   if (k === 'gift') {
     testa = `<div class="sz-fondo"><div class="ft" style="background-image:url(${SZ_IC('gift')})"></div><div class="vl"></div></div>
     <div class="sz-tit">${P.titolo}<span>${P.sotto}</span></div>
-    ${giftVistoP2P() ? `<div class="sz-bp-firma">Shoppy Code <span class="x">×</span> <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="49" height="18"></div>` : ''}
+    ${giftVistoP2P() ? `<div class="sz-bp-firma"><span class="x">in collaborazione con</span> <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="94" height="34"></div>` : ''}
     <div class="sz-gc-cerca">${cerca}</div><div class="sz-ventaglio" id="sezVentaglio"></div>`;
     coda = `<div class="sz-gratta"><div class="gr-strip"><div class="gr-sotto">₿ARATTOLO</div><span>Gratta qui</span></div>
       <div><b>Il codice arriva coperto</b><span>Lo scopri tu, dentro l'ordine, solo dopo aver pagato.</span></div></div>`;
@@ -163837,7 +163839,7 @@ async function disegnaGiftBoxSezione(){
        intero, cosi' la pagina le mette il timbro ?v= e chi aveva in cache quella piccola vede la nuova */
     if (c.id === 'gb-tgc') return `<div class="sz-gcoro gb-art" role="button" tabindex="0" data-id="${esc(c.id)}" onclick="apriGiftBox(this.dataset.id)">
       <div class="in"><div class="testa"><span class="pill">⭐ La carta ufficiale</span>
-        <span class="bp-con">con <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="41" height="15"></span></div>
+        <span class="bp-con">con <img src="/assets/bitpost/logo-bianco.svg" alt="Bitpost" width="66" height="24"></span></div>
         <span class="st" style="left:22px;top:66px">✦</span><span class="st" style="right:26px;top:96px;font-size:9px">✦</span><span class="st" style="left:30px;top:150px;font-size:9px">✦</span>
         <div class="carta" style="--foto:url('/assets/gift-card-shoppy.webp')"><img src="/assets/gift-card-shoppy.webp" alt="" decoding="async" onerror="this.remove()"><div class="olo"></div></div>
         <div class="ombra"></div>
@@ -164055,7 +164057,7 @@ function gcCarteHTML(massimo){
   const scheda = carta && carta.giftbox ? `<div class="gb-scheda">
       <div class="gb-logo"><img src="${esc(carta.immagine)}" alt=""></div>
       <div><b>${esc(carta.titolo)}</b>${carta.id === 'gb-tgc'
-        ? '<div class="bp-con">Shoppy Code · si compra con <img src="/assets/bitpost/logo.svg" alt="Bitpost" width="41" height="15"></div>' : ''}<p>${esc(carta.breve || '')}</p>
+        ? '<div class="bp-con">Si compra con <img src="/assets/bitpost/logo.svg" alt="Bitpost" width="66" height="24"></div>' : ''}<p>${esc(carta.breve || '')}</p>
         <button type="button" class="gb-cambia" onclick="apriSezione('gift')">Cambia carta</button></div></div>
     ${carta.descrizione || carta.termini ? `<details class="gb-piu"><summary>Cos'è e come si usa</summary>
       ${carta.descrizione ? `<p>${esc(carta.descrizione)}</p>` : ''}${carta.termini ? `<p class="hint">${esc(carta.termini)}</p>` : ''}</details>` : ''}` : '';
