@@ -49118,8 +49118,12 @@ async def rimuovi_annuncio(annuncio_id: int, x_tg_init_data: str = Header(""),
                 "WHERE stato='creato' AND (annuncio_id=? OR id IN "
                 "(SELECT ordine_id FROM ordine_righe WHERE annuncio_id=?))",
                 (int(time.time()), annuncio_id, annuncio_id))
+    # la merce al magazzino torna a chi vende (21 dic 2026)
+    avvisi_magazzino = magazzino_annuncio_tolto(con, annuncio_id,
+                                                int(time.time()))
     con.commit()
     con.close()
+    await avvisa_custodi(avvisi_magazzino)
     # Se era in piazza su Nostr, si chiede ai relay di toglierlo
     asyncio.create_task(ritira_da_nostr(annuncio_id))
     # E anche i post automatici dei canali si ritirano da soli
@@ -50780,8 +50784,12 @@ async def rimuovi_annuncio_admin(annuncio_id: int,
                 "WHERE stato='creato' AND (annuncio_id=? OR id IN "
                 "(SELECT ordine_id FROM ordine_righe WHERE annuncio_id=?))",
                 (int(time.time()), annuncio_id, annuncio_id))
+    # la merce al magazzino torna a chi vende (21 dic 2026)
+    avvisi_magazzino = magazzino_annuncio_tolto(con, annuncio_id,
+                                                int(time.time()))
     con.commit()
     con.close()
+    await avvisa_custodi(avvisi_magazzino)
     # Se era in piazza su Nostr, si chiede ai relay di toglierlo
     asyncio.create_task(ritira_da_nostr(annuncio_id))
     # E anche i post automatici dei canali si ritirano da soli
@@ -50969,10 +50977,24 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
     elif deciso:
         con.execute("DELETE FROM estrazioni_attese WHERE annuncio_id=?",
                     (annuncio_id,))
+    # RIFIUTATO CON LA MERCE AL MAGAZZINO (21 dic 2026): torna a chi
+    # vende, anche per le varianti rifiutate insieme
+    avvisi_magazzino = []
+    if deciso and nuovo == "rimosso":
+        famiglia = a["famiglia"] or ""
+        for r in con.execute(
+                "SELECT id FROM annunci WHERE (id=? OR (?<>'' AND "
+                "famiglia=?)) AND stato='rimosso' AND custode_id>0 AND "
+                "custode_stato IN ('attesa','in_casa')",
+                (annuncio_id, famiglia if famiglia.startswith("u:") else "",
+                 famiglia)).fetchall():
+            avvisi_magazzino += magazzino_annuncio_tolto(
+                con, r["id"], int(time.time()))
     con.commit()
     con.close()
     if not deciso:
         return False, "⏳ Già deciso da un altro moderatore"
+    await avvisa_custodi(avvisi_magazzino)
     registra_moderazione("admin",
                          "pubblicato" if esito == "pubblica" else "rifiutato",
                          "", a["titolo"], annuncio_id, a["venditore_id"],
@@ -77592,6 +77614,15 @@ async def segna_spedito(ordine_id: int, req: Request,
                     "AND stato='locked'",
                     (ordine_id, user["id"], user["id"])).fetchone()
     if not o:
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    # IL MAGAZZINO FA IL PACCO, NON I PATTI (revisione della promozione,
+    # 21 dic 2026): «Consegna a mano» rende la spedizione a chi compra e
+    # l'accordo per un altro indirizzo e' una parola di chi vende verso
+    # chi compra — due gesti sui soldi e sul patto, non sul pacco. Il
+    # custode che non e' anche chi vende segna solo una spedizione vera.
+    if (o["venditore_id"] != user["id"]
+            and (accordo or corriere == CORRIERE_A_MANO)):
         con.close()
         raise HTTPException(400, "Operazione non permessa")
     if o["consegna_scelta"] == "digitale":
@@ -131018,8 +131049,21 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
             # rimosso, in pausa o di gruppo resta com'e', e niente Nostr
             # ne' canale per lui. Prima tornava 'attivo' da qualunque stato.
             riaccesi = set()
+            # IL PACCO PARTITO DAL MAGAZZINO (21 dic 2026, revisione della
+            # promozione): spedito dal custode, il pezzo non torna da lui
+            # — un reso o un pacco rimandato dal punto finisce a chi vende.
+            # Il +1 contava in casa del custode un pezzo che non c'e'.
+            # Il rimborso PRIMA della spedizione lo rimette come sempre:
+            # quel pezzo e' ancora sullo scaffale del magazzino.
+            dal_magazzino = bool(_campo(o, "custode_id", 0)
+                                 and _campo(o, "spedito_il", 0))
             if not annullo:
                 for r in righe:
+                    if dal_magazzino and con.execute(
+                            "SELECT 1 FROM annunci WHERE id=? AND "
+                            "custode_id=?", (r["annuncio_id"],
+                                             o["custode_id"])).fetchone():
+                        continue
                     prima = con.execute("SELECT stato FROM annunci WHERE id=?",
                                         (r["annuncio_id"],)).fetchone()
                     vetrina = bool(prima) and prima["stato"] in ("attivo",
@@ -134763,6 +134807,24 @@ def custode_abilitato(con, tg_id: int) -> bool:
     return bool(r and r["custode_dal"])
 
 
+def custode_ha_lavoro(con, tg_id: int) -> bool:
+    """La merce degli altri che chi fa da magazzino ha ancora fra le mani:
+    pezzi in arrivo o da restituire, pezzi in casa, ordini da spedire o
+    spediti. VALE ANCHE DOPO `/magazzino togli` E A LEVA SPENTA
+    (revisione della promozione, 21 dic 2026): la merce e' fisicamente
+    da lui, gli ordini gli arrivano lo stesso (i trigger leggono
+    l'annuncio) e senza il cassetto i sats di chi compra resterebbero
+    fermi. Chiuso il magazzino, il cassetto resta finche' c'e' lavoro."""
+    if not tg_id:
+        return False
+    return bool(con.execute(
+        "SELECT 1 FROM custode_movimenti WHERE custode_id=? AND "
+        "stato='aperto' UNION ALL SELECT 1 FROM annunci WHERE custode_id=? "
+        "AND custode_stato IN ('in_casa','ritiro') UNION ALL SELECT 1 FROM "
+        "ordini WHERE custode_id=? AND stato IN ('locked','shipped') "
+        "LIMIT 1", (tg_id, tg_id, tg_id)).fetchone())
+
+
 def _custode_riga(con, tg_id: int):
     return con.execute(
         "SELECT tg_id, nome, username, negozio, custode_dal, custode_dove, "
@@ -135032,11 +135094,15 @@ async def il_mio_magazzino(x_tg_init_data: str = Header(""),
                            barattolo_sessione: str = Cookie("")):
     """«🏬 Il mio magazzino». Chi non e' abilitato riceve `abilitato:
     false` e liste vuote: il cassetto non si mostra (il patto dei pacchi
-    al punto: la domanda la fa il server)."""
+    al punto: la domanda la fa il server). Chi non lo e' PIU' ma ha
+    ancora merce o ordini degli altri riceve le sue liste con
+    `abilitato: false`: il cassetto resta, senza il «dove»
+    (`custode_ha_lavoro`)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     try:
-        if not custode_abilitato(con, user["id"]):
+        if not (custode_abilitato(con, user["id"])
+                or custode_ha_lavoro(con, user["id"])):
             return {"abilitato": False, "in_arrivo": [], "in_casa": [],
                     "da_spedire": [], "da_restituire": []}
         return _magazzino_vista(con, user["id"])
@@ -135095,7 +135161,10 @@ async def magazzino_ricevuta(mov_id: int, req: Request,
         m = con.execute("SELECT * FROM custode_movimenti WHERE id=? AND "
                         "custode_id=? AND tipo='deposito' AND stato='aperto'",
                         (mov_id, user["id"])).fetchone()
-        if not m or not custode_abilitato(con, user["id"]):
+        # niente controllo su `custode_abilitato`: la merce spedita
+        # prima di `/magazzino togli` arriva lo stesso, e chi l'ha in
+        # mano deve poterla contare (revisione della promozione)
+        if not m:
             raise HTTPException(400, "Operazione non permessa")
     finally:
         con.close()
@@ -135169,6 +135238,60 @@ async def magazzino_restituiti(mov_id: int,
         return {"ok": True}
     finally:
         con.close()
+
+
+def magazzino_annuncio_tolto(con, annuncio_id: int, adesso: int) -> list:
+    """L'ANNUNCIO TOLTO CON LA MERCE AL MAGAZZINO (revisione della
+    promozione, 21 dic 2026). Chi vende lo elimina, il moderatore lo
+    rimuove o lo rifiuta: lo stato 'rimosso' da solo lasciava la merce in
+    casa del custode senza un gesto per ridarla, e un deposito «In
+    arrivo» aperto per sempre (con «Ricevuta» che rimetteva l'annuncio
+    'in_casa'). Qui lo stesso esito di «🔙 Riprendi la merce»:
+    - merce in arrivo: il deposito si annulla, l'annuncio lascia il
+      magazzino;
+    - merce in casa: il custode riceve «Da restituire» coi pezzi che ha;
+      con zero pezzi l'annuncio lascia il magazzino e basta.
+    Si chiama DENTRO la transazione di chi toglie (dopo lo stato
+    'rimosso'); restituisce gli avvisi da mandare dopo il commit
+    (`avvisa_custodi`)."""
+    a = con.execute("SELECT id, titolo, venditore_id, quantita, custode_id, "
+                    "custode_stato FROM annunci WHERE id=?",
+                    (annuncio_id,)).fetchone()
+    if not a or not a["custode_id"] \
+            or a["custode_stato"] not in ("attesa", "in_casa"):
+        return []
+    pezzi = int(a["quantita"] or 0)
+    if a["custode_stato"] == "attesa" or pezzi <= 0:
+        con.execute("UPDATE custode_movimenti SET stato='annullato', "
+                    "chiuso=? WHERE annuncio_id=? AND tipo='deposito' "
+                    "AND stato='aperto'", (adesso, annuncio_id))
+        con.execute("UPDATE annunci SET custode_id=0, custode_stato='' "
+                    "WHERE id=?", (annuncio_id,))
+        return []
+    con.execute("UPDATE annunci SET custode_stato='ritiro' WHERE id=?",
+                (annuncio_id,))
+    con.execute("INSERT INTO custode_movimenti(annuncio_id, custode_id, "
+                "venditore_id, tipo, pezzi, stato, creato) "
+                "VALUES(?,?,?,'ritiro',?,'aperto',?)",
+                (annuncio_id, a["custode_id"], a["venditore_id"], pezzi,
+                 adesso))
+    venditore = con.execute("SELECT nome, username FROM utenti "
+                            "WHERE tg_id=?", (a["venditore_id"],)).fetchone()
+    return [(a["custode_id"], _nome_per_avviso(venditore),
+             a["titolo"] or "", pezzi)]
+
+
+async def avvisa_custodi(avvisi: list) -> None:
+    """La voce 8 dei testi approvati per gli avvisi di
+    `magazzino_annuncio_tolto` (le stesse frasi di «Riprendi»)."""
+    for custode, nome, titolo, pezzi in avvisi:
+        chi = html.escape(nome)
+        cosa = html.escape(titolo[:60])
+        await notifica(custode,
+                       f"🔙 {chi} rivuole {pezzi} pezzi di «{cosa}»."
+                       if pezzi != 1 else
+                       f"🔙 {chi} rivuole un pezzo di «{cosa}».",
+                       ("🏬 Il mio magazzino", f"{URL_PUBBLICO}/?magazzino=1"))
 
 
 @app.post("/api/listings/{annuncio_id}/riprendi")
@@ -135353,7 +135476,12 @@ async def giacenza_ai_punti():
     passate = []
     for o in scadute:
         cur = con.execute(
-            "UPDATE ordini SET stato='dispute', aggiornato=?, "
+            # disputata=1 come ogni disputa (revisione della promozione, 21
+            # dic): senza, chi compra leggerebbe «Hai confermato…» alla
+            # decisione e `risolvi_disputa` non la riaprirebbe. Al conto
+            # delle «dispute perse» chi vende non perde niente: il
+            # «rimborso meno le spese» (spese_rese_sats>0) non si conta.
+            "UPDATE ordini SET stato='dispute', disputata=1, aggiornato=?, "
             "punto_giacenza_scaduta_il=? WHERE id=? AND stato='shipped' "
             "AND punto_giacenza_scaduta_il=0", (adesso, adesso, o["id"]))
         if cur.rowcount == 1:
@@ -135372,10 +135500,13 @@ async def giacenza_ai_punti():
                 avvisi.append(o)
     con.commit()
     con.close()
-    resto = PUNTI_GIACENZA_GIORNI - PUNTI_GIACENZA_AVVISO_GIORNI
     for o in avvisi:
         try:
             giorni = max(1, (adesso - int(o["punto_preso_il"])) // 86400)
+            # i giorni che restano DAVVERO (il giro puo' passare tardi, o
+            # la taratura cambiare nel frattempo), mai meno di uno: la
+            # disputa scatta al giro dopo, non prima
+            resto = max(1, PUNTI_GIACENZA_GIORNI - giorni)
             # due frasi intere e non un «giorno/giorni» incollato: il
             # traduttore del bot lavora sulla frase, e un pezzo italiano
             # dentro un buco resterebbe italiano anche in inglese
