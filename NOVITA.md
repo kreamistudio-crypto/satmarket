@@ -2248,3 +2248,9 @@ frase: Vuoi comprare in euro quando costa meno? Ora $₿aratto ti avvisa quando 
 dove: tasto nero «$₿aratto» → pagina $₿aratto → 🔔 «Avvisami quando scende», sotto la commissione di oggi. Anche in Profilo → Avvisi.
 leva: SBARATTO_AVVISO_COMMISSIONE accesa di serie
 pubblico: sì
+
+## 2026-12-22 · sbaratto-liquidita
+frase: Nel Salvadanaio $₿aratto una riga ti dice con che cosa adesso non si può pagare perché nessuno lo accetta, per esempio Monero o Revolut: se lo aggiungi, chi paga così compra da te.
+dove: Pagina $₿aratto, Salvadanaio, «2 Come ricevi euro o crypto», la riga «💡 Adesso mancano…».
+leva: nessuna
+pubblico: no

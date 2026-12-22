@@ -15492,6 +15492,7 @@
   .sd-fascia .sd-via{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px;
     font:inherit;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
   .sd-nota{font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.45;margin:0 0 10px}
+  .sd-mancano{color:var(--ink);font-weight:700}
   .sd-metodo{position:relative;display:flex;align-items:center;gap:10px;background:var(--chip-bg);border-radius:12px;
     padding:11px 12px;margin:0 0 8px;font-weight:800;font-size:14.5px;cursor:pointer}
   .sd-metodo.on{background:var(--trust-soft)}
@@ -20418,20 +20419,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '04ddade8e6';
+const LINGUA_VER = '784a745dc0';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a68dba2fcd';
+const LINGUA_VER_ES = '9670f9c25c';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '572b72f9ef';
-const LINGUA_VER_FR = '0fa05a39b9';
+const LINGUA_VER_DE = 'b6956803a0';
+const LINGUA_VER_FR = 'd9e0bdecd6';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -114616,6 +114617,29 @@ function sdFamiglie(ammessi, chf){
   monete.stab.sort((a, b) => SD_STABLE.indexOf(a) - SD_STABLE.indexOf(b));
   return {fiat: fiat, stab: monete.stab, alt: monete.alt, reti: reti};
 }
+/* «ADESSO MANCANO…» (22 dic 2026, cantiere sbaratto-liquidita; Andrea: «non
+   è che tutti devono accettare la Satispay, con più varietà c'è, meglio
+   è»). I modi di pagare che nessuno accetta adesso (`coperti`, dal server:
+   gli ordini «da… a…» e i salvadanai) e che chi guarda non ha gia' acceso.
+   Al piu' tre, uno per famiglia a giro: un'altcoin, un metodo, una
+   stablecoin. PURA: la frase, o '' (niente manca, o non si sa). */
+const SD_ALT_PRIMA = ['XMR', 'ETH', 'SOL', 'LTC'];
+function sdMancano(f, coperti, metodi){
+  if (!coperti || !coperti.metodi || !coperti.monete) return '';
+  const nomeC = c => (P2P_AVVISI_VALUTE.find(v => v[0] === c.toUpperCase()) || [c, c])[1];
+  const manca = c => coperti.monete.indexOf(c.toUpperCase()) < 0 && !f.reti[c].some(m => metodi.indexOf(m) >= 0);
+  const peso = c => (SD_ALT_PRIMA.indexOf(c) + 1) || 99;
+  const file = [f.alt.filter(manca).sort((a, b) => peso(a) - peso(b)).map(nomeC),
+    f.fiat.filter(m => coperti.metodi.indexOf(m) < 0 && metodi.indexOf(m) < 0).map(m => viaEuroNomeInFrase(VIA_EURO_NOMI[m] || m)),
+    f.stab.filter(manca).map(nomeC)];
+  const tre = [];
+  for (let i = 0; tre.length < 3 && file.some(x => x.length > i); i++)
+    for (const x of file) if (x.length > i && tre.length < 3) tre.push(x[i]);
+  if (!tre.length) return '';
+  if (tre.length === 1) return '💡 Adesso manca ' + tre[0] + ': se lo aggiungi, chi paga così compra da te.';
+  return '💡 Adesso mancano ' + tre.slice(0, -1).join(', ') + ' e ' + tre[tre.length - 1]
+    + ': se li aggiungi, chi paga così compra da te.';
+}
 function sdConta(n){ return n === 1 ? '1 attivo' : n > 1 ? n + ' attivi' : 'Nessuno'; }
 /* ---- «1 DA COMPLETARE» (11 dic 2026, Andrea: «se attivo usdt con tron
    ma poi non configuro correttamente il wallet non mostrarmi 1 attivo»;
@@ -114665,6 +114689,9 @@ function sdCassettiHTML(s, b){
   const titolo = !cri ? 'Come ricevi gli euro' : soloUsdt ? SD_METODI_TITOLO_USDT
     : chf ? SD_METODI_TITOLO_CRYPTO_CHF : SD_METODI_TITOLO_CRYPTO;
   if (!b.aperti) b.aperti = {};
+  /* TWINT manca solo a chi guarda in franchi */
+  const mancano = typeof sdMancano !== 'function' ? '' : sdMancano(
+    chf ? f : Object.assign({}, f, {fiat: f.fiat.filter(m => m !== 'TWINT')}), s.coperti, b.metodi);
   const on = m => b.metodi.indexOf(m) >= 0;
   const monetaOn = c => f.reti[c].some(on);
   const riga = (ico, nome, sotto, acceso, click, dentro) => '<div class="sd-rg' + (acceso ? ' on' : '') + '">'
@@ -114705,6 +114732,7 @@ function sdCassettiHTML(s, b){
   const altIco = ['ETH', 'SOL', 'XMR'].filter(c => f.alt.indexOf(c) >= 0);
   return '<div class="sd-sez"><h3><span class="n">2</span>' + esc(titolo) + '</h3>'
     + (cri ? '<div class="sd-nota">' + SD_METODI_SPIEGA + '</div>' : '')
+    + (mancano ? '<div class="sd-nota sd-mancano">' + esc(mancano) + '</div>' : '')
     + cass('euro', '<span class="sd-ico" style="width:30px;height:30px">' + viaEuroIcoValuta(chf ? 'CHF' : 'EUR') + '</span>',
       chf ? 'Franchi' : 'Euro', f.fiat.map(nomeFiat).join(', '), f.fiat.filter(on).length, fiat)
     + (f.stab.length ? cass('stab', pila(f.stab), 'Stablecoin', f.stab.join(', '), f.stab.filter(monetaOn).length,

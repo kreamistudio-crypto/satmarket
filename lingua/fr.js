@@ -12721,6 +12721,8 @@
   "Come ricevi euro o crypto": "Comment tu reçois des euros ou des cryptos",
   "Come ricevi franchi o crypto": "Comment tu reçois des francs ou des cryptos",
   "Scegli dove vuoi ricevere: più modi metti, prima vendi.": "Choisis où tu veux recevoir : plus tu ajoutes de moyens, plus vite tu vends.",
+  "💡 Adesso manca {}: se lo aggiungi, chi paga così compra da te.": "💡 En ce moment il manque {} : si tu l'ajoutes, ceux qui paient ainsi achètent chez toi.",
+  "💡 Adesso mancano {} e {}: se li aggiungi, chi paga così compra da te.": "💡 En ce moment il manque {} et {} : si tu les ajoutes, ceux qui paient ainsi achètent chez toi.",
   "{} da completare": "{} à compléter",
   "Come ricevi gli euro": "Comment tu reçois les euros",
   "Stablecoin": "Stablecoins",

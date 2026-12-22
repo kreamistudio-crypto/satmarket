@@ -12729,6 +12729,8 @@
   "Come ricevi euro o crypto": "How you receive euros or crypto",
   "Come ricevi franchi o crypto": "How you receive francs or crypto",
   "Scegli dove vuoi ricevere: più modi metti, prima vendi.": "Choose where you want to receive: the more ways you add, the sooner you sell.",
+  "💡 Adesso manca {}: se lo aggiungi, chi paga così compra da te.": "💡 Missing right now: {}. Add it and people who pay that way buy from you.",
+  "💡 Adesso mancano {} e {}: se li aggiungi, chi paga così compra da te.": "💡 Missing right now: {} and {}. Add them and people who pay that way buy from you.",
   "{} da completare": "{} to complete",
   "Come ricevi gli euro": "How you receive euros",
   "Stablecoin": "Stablecoin",

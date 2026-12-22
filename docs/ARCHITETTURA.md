@@ -41522,7 +41522,13 @@ il foglio `estrazioneSheet`).
   fotografia fresca del libro è «non si sa». GLI ACQUISTI: dalle quattro
   strade ($₿aratto coi due salvadanai, col libro Lightning, con l'on-chain
   del P2P); importi e tempi solo da `SBARATTO_POCHI` (5) conclusi in su, con
-  due cifre buone e fino a ieri.
+  due cifre buone e fino a ieri. L'AVVISO: `_avvisa_sbaratto_senza`, dopo la
+  scrittura al minuto, manda ai soli moderatori (stanza «liquidita») quante
+  persone oggi non hanno trovato un'offerta, da `SBARATTO_SENZA_AVVISO` (3)
+  in su e al più ogni 6 ore (timbro). LA RIGA «ADESSO MANCANO…» del
+  salvadanaio: `coperti` di `GET /api/salvadanaio` (`sbaratto_coperti`: solo
+  nomi, dalla stessa copertura, tenuti un minuto) e `sdMancano` (PURA) nel
+  telefono, che toglie quel che chi guarda accetta già.
 - LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
   di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
   riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2

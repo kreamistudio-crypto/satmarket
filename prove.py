@@ -134381,7 +134381,8 @@ def prove_salvadanai_cruscotto():
 def prove_sbaratto_liquidita():
     """📈 $₿ARATTO: LA LIQUIDITA' BASTA? (22 dic 2026, Andrea: «quanta
     liquidità è necessaria»): la cassa che si conta sul telefono — quando,
-    con che esito, una volta sola — la rotta e il cassetto di /admin. Il
+    con che esito, una volta sola — la riga «Adesso mancano…» del
+    salvadanaio, la rotta e il cassetto di /admin. Il
     giro col server vero sta in collaudo_sbaratto_liquidita."""
     print("\n📈 $₿aratto: le casse contate e il cassetto della liquidità")
     mini = open("miniapp.html", encoding="utf-8").read()
@@ -134464,6 +134465,33 @@ console.log(JSON.stringify(R));
     prova("la pagina Privacy dice che le casse si contano", True,
           "Una cosa la contiamo: quando apri la cassa, l'app dice al server se c'era "
           "un'offerta $₿aratto." in mini and "Niente analytics di terzi" in mini)
+    righe = _node_banco(
+        pezzo_js(mini, "const P2P_AVVISI_VALUTE = [", "];\n") + "];\n"
+        + _riga_js(mini, "const VIA_EURO_NOMI = ") + _riga_js(mini, "const SD_ALT_PRIMA = ")
+        + _fn_js(mini, "function viaEuroNomeInFrase(") + _fn_js(mini, "function sdMancano(") + """
+const f = {fiat: ['SEPA Instant', 'Satispay', 'Revolut'], stab: ['USDT', 'USDe'], alt: ['SOL', 'DOGE', 'XMR'],
+  reti: {USDT: ['USDT (Tron)'], USDe: ['USDe (Base)', 'USDe (Solana)'], SOL: ['SOL (Solana)'], DOGE: ['DOGE (Dogecoin)'], XMR: ['XMR (Monero)']}};
+const c = (metodi, monete) => ({metodi, monete});
+console.log(JSON.stringify([
+  sdMancano(f, c(['SEPA Instant', 'Satispay'], ['EUR', 'USDT']), []),
+  sdMancano(f, c(['SEPA Instant', 'Satispay'], ['EUR', 'USDT']), ['XMR (Monero)', 'Revolut', 'USDe (Solana)']),
+  sdMancano(f, c(['SEPA Instant', 'Satispay', 'Revolut'], ['EUR', 'USDT', 'USDE', 'SOL', 'DOGE']), []),
+  sdMancano(f, c(['SEPA Instant', 'Satispay', 'Revolut'], ['EUR', 'USDT', 'USDE', 'SOL', 'DOGE', 'XMR']), []),
+  sdMancano(f, c([], []), []), sdMancano(f, null, []), sdMancano(f, undefined, [])]));
+""")
+    if righe is None:
+        salta("la riga «Adesso mancano…»", "node non c'e'")
+    else:
+        prova("«Adesso mancano…»: una per famiglia, al più tre, mai quel che c'è "
+              "o che chi guarda accetta già; '' se non manca o non si sa",
+              ["💡 Adesso mancano Monero, Revolut e USDe: se li aggiungi, chi paga così compra da te.",
+               "💡 Adesso mancano Solana e Dogecoin: se li aggiungi, chi paga così compra da te.",
+               "💡 Adesso manca Monero: se lo aggiungi, chi paga così compra da te.", "",
+               "💡 Adesso mancano Monero, bonifico istantaneo e USDT: se li aggiungi, chi paga così compra da te.",
+               "", ""], righe)
+    prova("...e sta nel foglio dei metodi, passata da esc()", True,
+          "<div class=\"sd-nota sd-mancano\">' + esc(mancano)" in
+          _fn_js(mini, "function sdCassettiHTML(s, b){"))
     cassa = pezzo_js(mini, "function renderAcquisto(){", "\n}\n")
     prova("la cassa si conta dove $₿aratto si può usare, e solo lì", True,
           "if (viaOk && sbOk && !st.chiuso && typeof sbarattoContaCassa === 'function') "
@@ -204649,8 +204677,10 @@ def prove_canale_admin():
           # iscrive alla fase 2 del salvadanaio dalla pagina $₿aratto
           # (22 dic 2026, disco-vps) uno negli errori: il disco del
           # server oltre la soglia, una volta al giorno
+          # (22 dic 2026, sbaratto-liquidita) piu' persone senza un'offerta
+          # $₿aratto in un giorno: UNO, nella liquidita'
           {"assistenza": 1, "dispute": 19, "dm": 1, "errori": 59,
-           "liquidita": 11, "moderazione": 46, "riepiloghi": 42}, per_stanza)
+           "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -204769,7 +204799,7 @@ def prove_canale_admin():
           "abilita o richiude un magazzino per gli altri; e la giacenza "
           "scaduta al punto Barattolo; dal 22 dic chi si iscrive alla fase 2 "
           "del salvadanaio dall'app, e il disco del server oltre la "
-          "soglia)", 190,
+          "soglia, e piu' persone senza un'offerta $₿aratto)", 191,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
