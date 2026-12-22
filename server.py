@@ -184161,10 +184161,12 @@ def salvadanaio_riacquisto_stato(con, tg_id, adesso=None) -> dict:
 
 # ---- L'AVVISO DELLA DOMANDA ----
 def domanda_destinatari(con, chi_chiede, sats: int, adesso: int) -> list:
-    """Chi avvisare: chi ha un salvadanaio acceso con un posto dove ricevere gli
-    euro, puo' vendere, ha l'avviso acceso, non e' stato avvisato
-    nell'ultimo giorno, non e' chi paga (ne' un suo account collegato) e
-    di sats liberi ne ha meno di quanti ne servono."""
+    """Chi avvisare: chi ha un salvadanaio acceso, non in pausa per il
+    paracadute, con un metodo pronto in EURO (chi prende solo crypto o
+    franchi a chi paga in euro non vende), puo' vendere, ha l'avviso
+    acceso, non e' stato avvisato nell'ultimo giorno, non e' chi paga (ne'
+    un suo account collegato) e di sats liberi ne ha meno di quanti ne
+    servono."""
     try:
         righe = con.execute(
             "SELECT tg_id, COALESCE(domanda_ultimo,0) AS ultimo FROM salvadanaio_conti "
@@ -184180,6 +184182,10 @@ def domanda_destinatari(con, chi_chiede, sats: int, adesso: int) -> list:
         if not salvadanaio_chi_vende(tg) or riacquisto_collegati(con, tg, chi_chiede):
             continue
         if salvadanaio_saldo(con, tg) >= int(sats):
+            continue
+        c = _conto_salvadanaio(con, tg_id=tg)
+        if (not c or salvadanaio_paracadute_fermo(c)
+                or not any(salvadanaio_fiat(m) == "EUR" for m in c["pronti"])):
             continue
         fuori.append(tg)
     return fuori

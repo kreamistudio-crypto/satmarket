@@ -255,6 +255,13 @@ def main():
     cassa(708, fascia=100)
     prova("...chi l'ha spento non riceve niente", [222, 701], sorted(tg for tg, _t in vuoti))
     con.execute("UPDATE salvadanaio_conti SET acceso=1")
+    con.execute("UPDATE salvadanaio_conti SET para_fermo=1, para_su=5 WHERE tg_id=222")
+    con.execute("UPDATE salvadanaio_conti SET metodi='[\"TWINT\"]', "
+                "recapiti='{\"TWINT\": \"+41791234567\"}' WHERE tg_id=333")
+    riparti()
+    cassa(709, fascia=100)
+    prova("...ne' chi e' in pausa col paracadute, ne' chi prende solo franchi", [701],
+          sorted(tg for tg, _t in vuoti))
     riparti()
     SRV.SALVADANAIO_AVVISO_DOMANDA = False
     cassa(705, fascia=100)
