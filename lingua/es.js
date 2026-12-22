@@ -10926,6 +10926,7 @@
   "🐷 Se hai sats": "🐷 Si tienes sats",
   "👆 Lo trovi qui, in home. Tocca {LOGO}: vedi subito quanto costa oggi pagare in {SOLDI}.": "👆 Lo encuentras aquí, en la home. Toca {LOGO}: ves al instante cuánto cuesta hoy pagar en {SOLDI}.",
   "🐷 E qui in basso c'è sempre {LOGO}: il tuo salvadanaio e tutto quello che ti serve. Buoni affari!": "🐷 Y aquí abajo siempre está {LOGO}: tu hucha y todo lo que necesitas. ¡Buenos negocios!",
+  "🛍️ E qui in basso c'è sempre {LOGO}: quanto costa oggi e come compri o vendi. Buoni affari!": "🛍️ Y aquí abajo siempre está {LOGO}: cuánto cuesta hoy y cómo comprar o vender. ¡Buenos negocios!",
   "Case e soggiorni da chi accetta bitcoin.": "Casas y estancias de quien acepta bitcoin.",
   "Libri usati e rari, anche vicino a te. Presto anche in prestito.": "Libros usados y raros, también cerca de ti. Pronto también en préstamo.",
   "Auto, moto e ricambi. Le chiavi in mano, poi paghi.": "Coches, motos y recambios. Las llaves en mano, luego pagas.",

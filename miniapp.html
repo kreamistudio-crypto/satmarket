@@ -17583,7 +17583,8 @@
   /* ══ IL TUTORIAL DI $₿ARATTO (10 dic 2026, cantiere tutorial-sbaratto) ══
      Andrea: «scenografico, parti con "Da oggi c'è $₿aratto"», e una volta
      sola a chi apre l'app. Due vestiti nello stesso strato: l'APERTURA a
-     tutto schermo (il maialino della pagina con le monetine ₿ che
+     tutto schermo (il maialino della pagina, o le due monete a chi non ha
+     il salvadanaio dal 22 dic 2026, con le monetine ₿ che
      fluttuano, la bozza che gli era piaciuta) e le CARD a nastro, gemelle
      di quelle del P2P (stesse `.giro-*`). La figura delle card e' scura in
      tutt'e due i temi come il navy del P2P, ma col marrone della scena
@@ -17605,6 +17606,11 @@
     padding:7px 14px;font-size:13px;background:rgba(255,255,255,.14)}
   .tsb-maiale{width:178px;height:auto;margin:0 0 6px;transform:rotate(6deg);
     filter:drop-shadow(0 18px 26px rgba(0,0,0,.6)) drop-shadow(0 0 40px rgba(255,150,40,.5))}
+  .tsb-monete{position:relative;width:196px;height:158px;margin:0 0 10px}
+  .tsb-monete img{position:absolute;height:auto}
+  .tsb-monete .b{width:140px;right:0;top:0;transform:rotate(8deg);
+    filter:drop-shadow(0 18px 26px rgba(0,0,0,.6)) drop-shadow(0 0 40px rgba(255,150,40,.5))}
+  .tsb-monete .e{width:82px;left:0;bottom:0;transform:rotate(-12deg);filter:drop-shadow(0 10px 14px rgba(0,0,0,.55))}
   .tsb-moneta{position:absolute;width:26px;height:26px;border-radius:50%;
     display:flex;align-items:center;justify-content:center;
     background:radial-gradient(circle at 35% 30%,#FFE08A,#F7A21A 60%,#C66F06);
@@ -20393,20 +20399,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'fb23bc8d0d';
+const LINGUA_VER = '6126e6a1d5';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '4e8d26f9d8';
+const LINGUA_VER_ES = 'f8f0cfe927';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '7b58b88ac9';
-const LINGUA_VER_FR = 'f647fc7441';
+const LINGUA_VER_DE = 'ebe4615b59';
+const LINGUA_VER_FR = '177e6f280e';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -45641,12 +45647,15 @@ function figVendeTourSb(){
 function figSalvaTourSb(){
   return '<div class="giro-fig tsb-scena"><img src="/assets/sbaratto-intestazione.webp" alt="" onerror="this.remove()"></div>';
 }
-/* PURA: l'apertura. La pillola «Se hai sats» solo a chi ha la card */
+/* PURA: l'apertura. La pillola «Se hai sats» solo a chi ha la card, e cosi'
+   il maialino: gli altri vedono le due monete, come in cima alla pagina
+   $₿aratto (22 dic 2026) */
 function apreTourSbHTML(o){
   const monete = [[9, 14], [82, 11], [15, 39], [77, 36]].map(([x, y]) =>
     '<span class="tsb-moneta" style="left:' + x + '%;top:' + y + '%" aria-hidden="true">₿</span>').join('');
   return monete + '<button class="giro-salta" onclick="chiudiTourSb()">Salta</button>'
-    + '<img class="tsb-maiale" src="/assets/sbaratto-intestazione.webp" alt="" onerror="this.remove()">'
+    + (o.salvadanaio ? '<img class="tsb-maiale" src="/assets/sbaratto-intestazione.webp" alt="" onerror="this.remove()">'
+      : '<div class="tsb-monete" aria-hidden="true"><img class="b" src="/assets/tour-sbaratto-bitcoin.webp" alt="" onerror="this.remove()"><img class="e" src="/assets/tour-sbaratto-euro.webp" alt="" onerror="this.remove()"></div>')
     + '<div class="tsb-kick">NOVITÀ</div>'
     + '<h1>Da oggi c\'è' + viaEuroLogo() + '</h1>'
     + '<p>Su Barattolo compri anche senza sats.<br>E chi ha sats ci guadagna.</p>'
@@ -45667,12 +45676,15 @@ const TAPPE_TOUR_SB = [
   { trova: () => el('sbHome'),
     testo: '👆 Lo trovi qui, in home. Tocca {LOGO}: vedi subito quanto costa oggi pagare in {SOLDI}.' },
   { trova: () => { const b = el('nav-aste'); return b && b.dataset.vestito === 'sbaratto' ? b : null; },
-    testo: '🐷 E qui in basso c\'è sempre {LOGO}: il tuo salvadanaio e tutto quello che ti serve. Buoni affari!' },
+    testo: '🐷 E qui in basso c\'è sempre {LOGO}: il tuo salvadanaio e tutto quello che ti serve. Buoni affari!',
+    /* (22 dic 2026) il salvadanaio ce l'hanno in pochi: a tutti gli altri
+       si dice cosa c'e' nella loro pagina, il costo di oggi e le due tendine */
+    senza: '🛍️ E qui in basso c\'è sempre {LOGO}: quanto costa oggi e come compri o vendi. Buoni affari!' },
 ];
 function tappeTourSb(){
-  const soldi = chiTourSb().chf ? 'franchi' : 'euro';
+  const o = chiTourSb(), soldi = o.chf ? 'franchi' : 'euro';
   return TAPPE_TOUR_SB.map(t => Object.assign({}, t,
-    {testo: t.testo.replace('{LOGO}', viaEuroLogo()).replace('{SOLDI}', soldi)}));
+    {testo: (o.salvadanaio ? t.testo : t.senza || t.testo).replace('{LOGO}', viaEuroLogo()).replace('{SOLDI}', soldi)}));
 }
 /* ALL'APERTURA DELL'APP, dopo il cartello del rodaggio e il benvenuto:
    chi e' appena arrivato vede il benvenuto, e $₿aratto alla volta dopo

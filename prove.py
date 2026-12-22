@@ -271038,11 +271038,34 @@ console.log(JSON.stringify({
           [True, True, 4, True, True, False, True],
           ["NOVITÀ" in a and "<h1>Da oggi c\\'è<LOGO></h1>".replace("\\'", "'") in a
            and "Su Barattolo compri anche senza sats.<br>E chi ha sats ci guadagna." in a,
-           'src="/assets/sbaratto-intestazione.webp"' in a,
+           'src="/assets/sbaratto-intestazione.webp"' in asd,
            a.count('class="tsb-moneta"'),
            "Scopri come ›" in a and 'onclick="carteTourSbVia()"' in a,
            'onclick="chiudiTourSb()">Salta' in a,
            "🐷 Se hai sats" in a, "🐷 Se hai sats" in asd])
+    # (22 dic 2026) il maialino e «il tuo salvadanaio» solo a chi ce l'ha: gli
+    # altri vedono le due monete, come in cima alla pagina a due tendine
+    prova("...senza salvadanaio niente maialino: le due monete della pagina", [False, True, True, False],
+          ["sbaratto-intestazione" in a,
+           "tour-sbaratto-bitcoin.webp" in a and "tour-sbaratto-euro.webp" in a,
+           "sbaratto-intestazione" in asd, "tsb-monete" in asd])
+    banco_t = "\n".join([
+        "let CHI = {}; const viaEuroLogo = () => '<LOGO>', chiTourSb = () => CHI, el = () => null;",
+        pezzo_js(mini, "const TAPPE_TOUR_SB = [", "function tappeTourSb(){"),
+        _fn_js(mini, "function tappeTourSb(){"),
+    ]) + r"""
+const t = o => { CHI = o; return tappeTourSb().map(x => x.testo); };
+console.log(JSON.stringify([t({}), t({salvadanaio: true}), t({chf: true})]));
+"""
+    tt = _node_banco(banco_t)
+    casa = "👆 Lo trovi qui, in home. Tocca <LOGO>: vedi subito quanto costa oggi pagare in %s."
+    senza = "🛍️ E qui in basso c'è sempre <LOGO>: quanto costa oggi e come compri o vendi. Buoni affari!"
+    con = "🐷 E qui in basso c'è sempre <LOGO>: il tuo salvadanaio e tutto quello che ti serve. Buoni affari!"
+    prova("LE DUE TAPPE: «il tuo salvadanaio» solo a chi ce l'ha, in franchi «franchi»",
+          [[casa % "euro", senza], [casa % "euro", con], [casa % "franchi", senza]], tt)
+    prova("controprova: col testo di ieri per tutti il banco diventa rosso", False,
+          (_node_banco(banco_t.replace("o.salvadanaio ? t.testo : t.senza || t.testo", "t.testo", 1))
+           or [[None, senza]])[0][1] == senza)
 
     # --- 5) I FILI: apertura dell'app, navigazione, gli altri tour --------
     # (13 dic 2026) fra i due, il tutorial delle sezioni: parte solo se

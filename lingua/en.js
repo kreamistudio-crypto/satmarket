@@ -10934,6 +10934,7 @@
   "🐷 Se hai sats": "🐷 If you have sats",
   "👆 Lo trovi qui, in home. Tocca {LOGO}: vedi subito quanto costa oggi pagare in {SOLDI}.": "👆 You find it here, on the home page. Tap {LOGO}: you see right away how much paying in {SOLDI} costs today.",
   "🐷 E qui in basso c'è sempre {LOGO}: il tuo salvadanaio e tutto quello che ti serve. Buoni affari!": "🐷 And down here there's always {LOGO}: your piggy bank and everything you need. Happy deals!",
+  "🛍️ E qui in basso c'è sempre {LOGO}: quanto costa oggi e come compri o vendi. Buoni affari!": "🛍️ And down here there's always {LOGO}: what it costs today and how to buy or sell. Happy deals!",
   "Case e soggiorni da chi accetta bitcoin.": "Homes and stays from people who accept bitcoin.",
   "Libri usati e rari, anche vicino a te. Presto anche in prestito.": "Used and rare books, also near you. Soon also on loan.",
   "Auto, moto e ricambi. Le chiavi in mano, poi paghi.": "Cars, motorbikes and parts. Keys in hand, then you pay.",

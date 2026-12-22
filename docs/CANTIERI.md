@@ -104619,3 +104619,15 @@ PROVATO in locale, coi dati della demo: card, scheda, home e pagina a 360 (chiar
 SOLO DOVE LO SCONTO ARRIVA (22 dic 2026, revisione della promozione, col sì di Andrea). La targa e il filtro guardavano solo il tetto scelto da chi vende, ma lo sconto passa soltanto da Lightning: nel carrello, sopra il tetto del giroconto (`GIROCONTO_TETTO_SATS`) e sopra la soglia «solo on-chain» la cassa chiede la commissione piena, e la scheda diceva «Chi vende ti sconta la commissione». Ora `sbaratto_tetto_articolo` dà il prezzo oltre il quale lo sconto non arriva mai (il più basso fra quei due e `VIA_EURO_MAX_EURO`, se c'è); il filtro lo usa nel database, il telefono lo riceve da `/api/me` (`mySbarattoTetto`). Via anche gli articoli in palio, che non si comprano. Prudente di proposito: sopra 500 €, se chi vende non ha l'on-chain, lo sconto in Lightning ci sarebbe, e la targa tace lo stesso. Il confronto è col prezzo dell'articolo, senza spedizione: uno appena sotto il tetto può ancora superarlo in cassa.
 
 DA GUARDARE: dopo la promozione, il riquadro in home e la pagina con un account senza salvadanaio; su un articolo da pochi euro l'arrotondamento può mangiarsi lo sconto, e la targa c'è lo stesso.
+
+## Il tutorial $₿aratto torna con la pagina nuova: «il tuo salvadanaio» solo a chi ce l'ha (22 dic 2026, cantiere tutorial-sbaratto-frase; Andrea: «Sì, correggi il tutorial prima» di accenderlo)
+
+COM'ERA. L'ultima tappa del tutorial (10 dic, ancora spento) diceva a tutti «il tuo salvadanaio e tutto quello che ti serve», e l'apertura mostrava a tutti il maialino. Il salvadanaio però ce l'hanno moderatori e ammessi, e dal 22 dic la pagina $₿aratto mostra il maialino solo a loro. Il tutorial si vede UNA volta: andava corretto prima di accendere `SBARATTO_TUTORIAL_ATTIVO`.
+
+DECISO DA ANDREA (card, 22 dic 15:29 Roma). Senza salvadanaio l'ultima tappa è «🛍️ E qui in basso c'è sempre $₿aratto: quanto costa oggi e come compri o vendi. Buoni affari!» e l'apertura ha le due monete della testata nuova. Con il salvadanaio non cambia niente. Scartato: lasciare il maialino a tutti.
+
+COM'È FATTO. In `TAPPE_TOUR_SB` il campo `senza` accanto a `testo`, scelto da `tappeTourSb` con lo stesso `chiTourSb().salvadanaio` delle card; in `apreTourSbHTML` `.tsb-monete` al posto di `.tsb-maiale`. Riletto il resto con la pagina a due tendine: la prima tappa («vedi subito quanto costa oggi»), le card e «E chi ha sats ci guadagna» (vale anche per chi li vende nel P2P) restano. Frase nuova in en, es, de, fr.
+
+PROVATO. `prove_tutorial_sbaratto` esegue le tappe in node per i tre casi (senza, con, in franchi) e l'apertura nei due, con la controprova del testo di ieri. Apertura guardata a 390 nei due casi, su una pagina di prova col CSS vero. MAI visto su un telefono.
+
+DA GUARDARE: a promozione fatta, Andrea accende la leva dal pannello; meglio guardarlo anche con un account senza salvadanaio.
