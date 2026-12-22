@@ -104412,3 +104412,27 @@ fra il riquadro del tempo e «Continua». Strada scartata: una vista nuova
 per l'ordine on-chain in attesa (molto più codice per la stessa pagina).
 PROVATO: node (`prove_sbaratto_avvisi_venditore`), foto a 360 e 1100 px.
 Mai visto dentro Telegram.
+
+Secondo giro, stessa prova. (1) Dopo il «Li ho ricevuti» di chi vende i
+bitcoin il tocco sulla card «In arrivo» mostrava solo un messaggio: ora apre
+la stessa pagina intera, col riquadro «Pagato ✓ · Aspettiamo la conferma
+della rete», e ci resta finché l'ordine on-chain sta fra quelli da pagare
+(`viaEuroAspettaRete`); la rilettura dei dieci secondi in quel momento passa
+da `caricaOnchainDaPagare` (`viaEuroRileggiOc`), e quando l'ordine nasce si
+va agli Ordini. (2) La ricevuta del bot diceva «i sats sono nel deposito di
+garanzia» a chi aveva pagato in euro dal salvadanaio on-chain:
+`_pagato_in_euro` non guardava `salvadanaio_oc_impegni`. Ora sì (tutte le
+parti), e on-chain la frase è «Il tuo ordine è pronto», perché «Gli euro sono
+arrivati» gli è già stato detto alla conferma. Anche il polso dei moderatori
+dice «Nuovo ordine $₿aratto». Mai visto sul telefono: da guardare dopo la
+promozione.
+
+(3) Dopo «L'ho ritirato — sblocca il pagamento» il tasto restava uguale
+finché chi vende non sceglieva dove ricevere on-chain: ora al suo posto c'è
+il riquadro «Hai confermato ✓» che dice cosa si aspetta
+(`confermataAspettaDove`). Scelto il posto il tasto torna, per chi ha
+l'app già aperta: toccarlo firma, come prima.
+PROVATO: `prove_sbaratto_avvisi_venditore`, `prove_non_hai_sats_onchain`,
+`prove_bot_inglese`, `prove_lingua_inglese`, i fogli e le sezioni che leggono
+`_incassa_ordine`; `collaudo_onchain_ordine` in un venv; cinque rotture
+apposta, cinque rosse.

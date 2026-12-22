@@ -20249,14 +20249,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a73a12f262';
+const LINGUA_VER = 'db8cbcd652';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'dde6bf389c';
+const LINGUA_VER_ES = '2e941803c0';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -59376,7 +59376,7 @@ function openOrder(id){
             pannello dei codici, codice per codice: questa diceva
             «conferma qui sotto» a un bottone che li' non c'e' */''}
       ${o.role==='buyer' && s==='delivered' && !inPagamento(o) && !o.codiciN ? `<div class="trust-note" style="background:var(--sats-soft);color:var(--sats-text)">⏳ <span><b>${o.consegnaScelta==='digitale'?'Contenuto rivelato!':'Pacco consegnato!'}</b> ${o.consegnaScelta==='digitale'?'Provalo subito: conferma qui sotto, o apri una disputa se non funziona — poi l\'acquisto è definitivo. Allo scadere del tempo '+(pagEuro?'il pagamento si sblocca da solo':'i sats si sbloccano automaticamente')+' al venditore.':'Controlla l\'oggetto: conferma qui sotto, o apri una disputa se c\'è un problema. '+(pagEuro?'I soldi restano fermi':'I sats restano nel deposito')+' finché non decidi tu — nessuna fretta, ma non sparire: dopo un po\' di silenzio interviene un moderatore.'}</span></div>`:''}
-      ${o.role==='buyer' && s==='locked' && o.consegnaScelta==='ritiro' && !inPagamento(o) ? `<div class="trust-note">🤝 <span><b>Ritiro in zona.</b> Quando hai l'oggetto in mano, conferma qui sotto: non serve aspettare che il venditore segni nulla. Finché non confermi, ${pagEuro ? 'i soldi restano fermi' : 'i sats restano al sicuro nel deposito'}.</span></div>`:''}
+      ${o.role==='buyer' && s==='locked' && o.consegnaScelta==='ritiro' && !inPagamento(o) && !confermataAspettaDove(o) ? `<div class="trust-note">🤝 <span><b>Ritiro in zona.</b> Quando hai l'oggetto in mano, conferma qui sotto: non serve aspettare che il venditore segni nulla. Finché non confermi, ${pagEuro ? 'i soldi restano fermi' : 'i sats restano al sicuro nel deposito'}.</span></div>`:''}
       ${/* L'ORDINE DEI BOTTONI del compratore (ago 2026, decisione di
             Andrea): prima il gesto PRINCIPALE — libera i sats, che e'
             l'unico pieno e si legge per primo —, poi le strade per
@@ -59397,7 +59397,7 @@ function openOrder(id){
             comunque (409): qui semplicemente non si offrono. */''}
       ${notaPremioFedelta(o)}
       <!--riq:prestito-->${o.prestito ? pannelloPrestito(o, s) : ''}<!--/riq:prestito-->
-      <!--riq:conferma-->${!o.prestito && o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
+      <!--riq:conferma-->${confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML : !o.prestito && o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
       ${/* A 'confirmed' ci si arriva in TRE modi, e la riga ne
             raccontava uno solo: «Hai confermato… per te e' tutto
             fatto!», che a chi l'affare l'ha chiuso un TIMER dice
@@ -74008,6 +74008,19 @@ async function confirmReceived(btn){
    telefono dell'altra parte da solo, quando apre la Mini App
    (`onchainCofirmeInSottofondo`): Andrea, 27 ott, «dimostra che le
    chiavi stanno fisicamente sul dispositivo». */
+/* HA GIA' CONFERMATO, MANCA IL POSTO DOVE MANDARLI (22 dic 2026, prova 46,
+   Andrea: «c'e' ancora il tasto, ma l'avevo gia' schiacciato»): on-chain chi
+   vende puo' scegliere dove ricevere anche dopo. Finche' non l'ha fatto un
+   secondo tocco non serve, e al posto del tasto si dice cosa si aspetta;
+   scelto il posto il tasto torna, se il telefono non ha gia' firmato */
+function confermataAspettaDove(o){
+  const oc = o && o.role === 'buyer' ? o.onchain : null;
+  return !!(oc && oc.stato === 'pagato' && oc.rilascio_chiesto && !oc.incasso_scelto
+    && !oc.proposta && !oc.txid_uscita
+    && ['locked', 'shipped', 'delivered'].includes(o.state));
+}
+const CONFERMATA_ASPETTA_HTML = '<div class="pe-card ok" style="margin-top:14px"><h3>Hai confermato ✓</h3>'
+  + '<p>Chi vende deve ancora dire dove ricevere il pagamento: l\'abbiamo avvisato. Quando l\'ha fatto, riapri Barattolo e il pagamento si sblocca da solo.</p></div>';
 async function onchainLiberaDallOrdine(btn, o){
   const rip = onchainAttesa(btn, 'Firmo…');
   try {
@@ -111607,6 +111620,12 @@ function viaEuroPaginaIntera(si){
   const f = el('viaEuroSheet');
   if (f) f.classList.toggle('pieno', !!si);
 }
+/* la rilettura dei passi on-chain: con la pagina ferma su «Aspettiamo la
+   conferma della rete» si rileggono anche gli ordini da pagare (che
+   rileggono tutto), perche' e' li' che si vede nascere l'ordine */
+function viaEuroRileggiOc(leggi){
+  return viaEuroOrma.endsWith(':rete') ? caricaOnchainDaPagare() : leggi();
+}
 function viaEuroSegui(id){
   viaEuroSeguo = id;
   viaEuroOrma = '';
@@ -111626,10 +111645,10 @@ function viaEuroSegui(id){
     }
     /* lo scambio on-chain lo sa il server: si rilegge ogni dieci secondi */
     if (viaEuroOcId(viaEuroSeguo) && ++viaEuroOcGiri % 5 === 0)
-      leggiMieiOnchainP2P().then(renderViaEuroPasso).catch(() => {});
+      viaEuroRileggiOc(leggiMieiOnchainP2P).then(renderViaEuroPasso).catch(() => {});
     /* ...e l'acquisto dal salvadanaio on-chain (7 dic 2026) */
     if (viaEuroSoImp(viaEuroSeguo) && ++viaEuroOcGiri % 5 === 0)
-      caricaSdOcAcquisti().then(renderViaEuroPasso).catch(() => {});
+      viaEuroRileggiOc(caricaSdOcAcquisti).then(renderViaEuroPasso).catch(() => {});
     renderViaEuroPasso();
   }, 2000);
 }
@@ -114554,7 +114573,11 @@ function cardEuroOnchain(o, r, passo){
   const badge = passo === 'paga' ? '<span class="badge dapagare">Da pagare</span>'
     : '<span class="badge attesa">' + (passo === 'controllo' ? 'In controllo'
       : passo === 'attesa' ? 'In preparazione' : passo === 'fine' ? 'In arrivo' : 'In corso') + '</span>';
-  const tocco = r && ['attesa', 'paga', 'controllo'].indexOf(passo) >= 0
+  /* (22 dic 2026, prova 46: «clicco sull'annuncio e non mi fa entrare
+     dentro») pagato e in attesa della rete: anche qui si apre la pagina.
+     Il messaggio di prima resta solo a chi non ha lo scambio sbloccato */
+  const tocco = r && (['attesa', 'paga', 'controllo'].indexOf(passo) >= 0
+                      || (passo === 'fine' && r.stato === 'rilasciato'))
       ? (r.so ? `viaEuroSegui('soi${Number(r.so)}')` : `viaEuroSegui('oc${Number(r.id)}')`)
     : r && passo === 'pagina' ? `apriDettaglioOnchainP2P(${Number(r.id)})`
     : passo === 'fine' ? `toast('Pagato: aspettiamo la conferma della rete, di solito una decina di minuti.', 6000)`
@@ -114573,6 +114596,14 @@ function cardEuroOnchain(o, r, passo){
 }
 /* il foglio dello scambio on-chain: i tre passi e il riquadro della
    pagina A. PURA sul pezzo: (scambio on-chain) -> html */
+/* PAGATO, E LA RETE NON HA ANCORA CONFERMATO (22 dic 2026, prova 46):
+   finche' l'ordine on-chain sta fra quelli da pagare, l'ordine vero non
+   e' nato e la pagina resta aperta a dirlo; quando sparisce si va agli
+   Ordini, dove c'e' lui */
+function viaEuroAspettaRete(r){
+  return !!(r && r.stato === 'rilasciato' && r.via_euro && Array.isArray(ordiniOnchainDaPagare)
+    && ordiniOnchainDaPagare.some(x => Number(x.id) === Number(r.via_euro.ordine)));
+}
 function viaEuroFoglioOcHTML(r){
   const p = viaEuroOcComeLn(r);
   /* l'ordine on-chain del mercatino che lo scambio salda, vestito da ordine
@@ -114590,17 +114621,23 @@ function viaEuroFoglioOcHTML(r){
   const ogg = ocOrd && ocOrd.titolo ? '<div class="pe-ogg">' + fotoOrdine(ordine) + '<div><b>' + esc(ocOrd.titolo)
     + '</b><small>' + (chi ? 'da ' + esc(chi) + ' · ' : '') + 'paghi '
     + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(p) : String(p.euro))) + ' ' + viaEuroSegno(p) + ' con ' + viaEuroLogo() + '</small></div></div>' : '';
-  return '<div class="pe">' + ogg + '<ol class="pe-passi">' + passi + '</ol>' + viaEuroPassoOrdine(p).html + '</div>';
+  return '<div class="pe">' + ogg + '<ol class="pe-passi">' + passi + '</ol>'
+    /* i bitcoin sono partiti e l'ordine nasce alla prima conferma */
+    + (r && r.stato === 'rilasciato'
+       ? '<div class="pe-card ok"><h3>Pagato ✓</h3>'
+         + '<p>Aspettiamo la conferma della rete, di solito una decina di minuti. Poi l\'ordine compare in «Ordini».</p></div>'
+       : viaEuroPassoOrdine(p).html) + '</div>';
 }
 function renderViaEuroPassoOc(){
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
   const id = viaEuroOcId(viaEuroSeguo);
   const o = (p2pOnchainMiei || []).find(x => Number(x.id) === id) || null;
   const passo = viaEuroPassoOc(o);
-  const orma = 'oc:' + passo + ':' + (o ? o.stato + ':' + (o.recapito ? 1 : 0) : '');
+  const aspetta = viaEuroAspettaRete(o);
+  const orma = 'oc:' + passo + ':' + (o ? o.stato + ':' + (o.recapito ? 1 : 0) : '') + (aspetta ? ':rete' : '');
   if (!box || orma === viaEuroOrma) return;
   viaEuroOrma = orma;
-  if (passo === 'fine' || passo === 'pagina') {
+  if ((passo === 'fine' && !aspetta) || passo === 'pagina') {
     viaEuroSeguo = '';
     chiudiFoglioP2P('viaEuroSheet');
     /* sbloccato: i bitcoin vanno al deposito dell'ordine, e l'ordine
@@ -114806,10 +114843,11 @@ function renderViaEuroPassoSo(){
   const o = a ? viaEuroSoRigaDiParti(viaEuroSoAcquistiDi(a.oc_ordine)) : null;
   const passo = viaEuroPassoOc(o);
   const orma = 'so:' + passo + ':' + (o ? o.stato : '')
-    + (o && o.parti ? ':' + o.parti.map(q => q.stato).join(',') : '');
+    + (o && o.parti ? ':' + o.parti.map(q => q.stato).join(',') : '')
+    + (viaEuroAspettaRete(o) ? ':rete' : '');
   if (!box || orma === viaEuroOrma) return;
   viaEuroOrma = orma;
-  if (passo === 'fine') {
+  if (passo === 'fine' && !viaEuroAspettaRete(o)) {
     viaEuroSeguo = '';
     chiudiFoglioP2P('viaEuroSheet');
     /* partiti: i bitcoin vanno al deposito dell'ordine, che nasce alla
