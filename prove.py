@@ -251633,7 +251633,16 @@ console.log(JSON.stringify(out));
         "kind": 38383, "created_at": 1, "tags": [["d", ident], ["k", "sell"], ["f", f], ["s", "pending"], ["amt", "0"],
                                                  ["fa", "20", "300"], ["pm", *pm], ["premium", str(premio)]]}
     adesso = int(time.time())
-    stato = {"no": set(), "sd": [], "mandati": [], "onchain": False}
+    stato = {"no": set(), "sd": [], "mandati": [], "onchain": False, "banditi": set(), "durante": None,
+             "lucchetti": []}
+
+    def posso(con, tg, ids, a):
+        """Il giudice vero gira a meta' del giro: qui si guarda se il giro
+        tiene il lucchetto, e si puo' far cambiare idea a qualcuno."""
+        stato["lucchetti"].append(con.in_transaction)
+        if stato["durante"]:
+            stato["durante"]()
+        return {"ordini": {i: {"ok": (tg, i) not in stato["no"]} for i in ids}}
     foto = {"quando": adesso, "eventi": [ordine(5)], "autori": {"A": 104}, "prezzo": None}
 
     async def notifica(tg, testo_, bottone=None):
@@ -251653,7 +251662,7 @@ console.log(JSON.stringify(out));
                p2p_chf_ammesso=lambda tg: True, p2p_coin_ammesso=lambda tg: tg != 107,
                _codici_vietati_p2p=lambda m, z="": False,
                _p2p_onchain_libro=lambda tg: libro_oc,
-               _posso_prendere_p2p=lambda con, tg, ids, a: {"ordini": {i: {"ok": (tg, i) not in stato["no"]} for i in ids}},
+               _posso_prendere_p2p=posso, ids_banditi=lambda: frozenset(stato["banditi"]),
                _link_casa_telegram=lambda: "https://t.me/x?startapp=casa")
     # 101 euro, 102 solo USDT, 103 tutte, 104 e' chi vende, 105 ha il
     # salvadanaio 1, 106 non ha $₿aratto, 107 non vede le monete, 108 spento
@@ -251682,6 +251691,31 @@ console.log(JSON.stringify(out));
     stato["no"] = {(101, "A")}
     prova("il giorno dopo riparte, ma non a chi quell'ordine non lo puo' prendere", [103, 105], giro([ordine(1)]))
     stato["no"] = set()
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
+    # (22 dic 2026, revisione della 35ª)
+    stato["banditi"], stato["lucchetti"] = {101}, []
+    prova("chi e' bannato non riceve niente, e il suo passaggio non si segna", ([103, 105], (0, 0)),
+          (giro([ordine(1)]), tuple(con0.execute(
+              "SELECT sotto, mandato FROM sbaratto_avvisi WHERE tg_id=101").fetchone())))
+    prova("il giro legge e basta: mentre passa le persone il database non e' bloccato in scrittura",
+          (True, False), (len(stato["lucchetti"]) >= 2, any(stato["lucchetti"])))
+    stato["banditi"] = set()
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
+
+    def spegne_103():
+        c = db()                 # il giro sta in un altro thread
+        c.execute("UPDATE sbaratto_avvisi SET attivo=0, sotto=-1 WHERE tg_id=103")
+        c.commit()
+        c.close()
+    stato["durante"] = spegne_103
+    prova("chi lo spegne o lo cambia mentre il giro passa: niente messaggio, e la sua scelta resta",
+          ([101, 105], (0, -1, 0)),
+          (giro([ordine(1)]), tuple(con0.execute(
+              "SELECT attivo, sotto, mandato FROM sbaratto_avvisi WHERE tg_id=103").fetchone())))
+    stato["durante"] = None
+    con0.execute("UPDATE sbaratto_avvisi SET attivo=1 WHERE tg_id=103")
     con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
     con0.commit()
     prova("in pausa, col paracadute o di un sospeso: nessun avviso", [[], [], []],

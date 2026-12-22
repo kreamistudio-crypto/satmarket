@@ -114024,8 +114024,11 @@ def _libro_ln_sbaratto(F: dict, adesso: int) -> list:
 def _avvisi_sbaratto_da_mandare(adesso: int, fee: float, tariffa: float) -> list:
     """Il giro sulle persone, in un thread col suo database: per ognuna
     l'offerta piu' economica nelle sue valute, il passaggio di soglia, e —
-    timbrati PRIMA dell'invio, come le sorelle — i messaggi [(tg, testo)]."""
-    F = _P2P_FOTO
+    timbrati PRIMA dell'invio, come le sorelle — i messaggi [(tg, testo)].
+    Chi e' bannato si salta: dall'app non potrebbe nemmeno spegnerlo. Il
+    giro LEGGE e basta; i passaggi si scrivono insieme in fondo, che il
+    lucchetto di scrittura non duri quanto il giro."""
+    F, banditi = _P2P_FOTO, ids_banditi()
     nostro = {"EUR": cambio_noto_ora(), "CHF": cambio_noto_ora("chf"),
               "USDT": cambio_noto_ora("usd")}
     if not nostro["EUR"] > 0:
@@ -114043,10 +114046,10 @@ def _avvisi_sbaratto_da_mandare(adesso: int, fee: float, tariffa: float) -> list
             if salvadanaio_oc_attivo() else []
         di_chi = {int(r[0]): int(r[1]) for r in con.execute(
             "SELECT id, tg_id FROM salvadanaio_conti")} if sd or so else {}
-        fuori = []
+        passaggi = []
         for p in persone:
             tg, pref = int(p["tg_id"]), _pref_avviso_sbaratto(p)
-            if not via_euro_ammesso(tg):
+            if tg in banditi or not via_euro_ammesso(tg):
                 continue
             valute = _valute_sbaratto_di(tg, pref)
             coin = p2p_coin_ammesso(tg)
@@ -114070,14 +114073,18 @@ def _avvisi_sbaratto_da_mandare(adesso: int, fee: float, tariffa: float) -> list
             migliore = min(buone, key=lambda b: b[:3]) if buone else None
             sotto, manda = _passo_avviso_sbaratto(int(p["sotto"]), int(p["mandato"] or 0),
                                                   migliore is not None, adesso)
-            if manda:
-                c, _, fiat, da, a, _ = migliore
-                fuori.append((tg, _testo_avviso_sbaratto(c, fiat, da, a)))
+            testo = _testo_avviso_sbaratto(migliore[0], *migliore[2:5]) if manda else ""
             if manda or sotto != int(p["sotto"]):
-                # la scelta cambiata nel frattempo (`sotto` tornato a -1) vince
-                con.execute("UPDATE sbaratto_avvisi SET sotto=?, mandato=? "
-                            "WHERE tg_id=? AND sotto=?",
-                            (sotto, adesso if manda else int(p["mandato"] or 0), tg, int(p["sotto"])))
+                passaggi.append((testo, (sotto, adesso if manda else int(p["mandato"] or 0),
+                                         tg, int(p["sotto"]))))
+        fuori = []
+        for testo, valori in passaggi:
+            # la scelta cambiata durante il giro (`sotto` tornato a -1) vince:
+            # niente timbro e niente messaggio
+            preso = con.execute("UPDATE sbaratto_avvisi SET sotto=?, mandato=? "
+                                "WHERE tg_id=? AND sotto=?", valori).rowcount
+            if testo and preso:
+                fuori.append((valori[2], testo))
         con.commit()
         return fuori
     finally:

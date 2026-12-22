@@ -104702,6 +104702,8 @@ COM'È FATTO. La commissione la calcolava solo il telefono (`sbarattoCostoDi`). 
 
 QUANDO PARTE. Solo al passaggio da sopra a sotto. Appena scelto il server impara com'è e non scrive; se scende mentre le 24 ore non sono passate, l'avviso aspetta e parte dopo, se è ancora sotto. Fotografia più vecchia di 15 minuti, commissione P2P ignota o leva spenta: il giro non fa niente e non segna niente. Un messaggio che non parte per un inciampo conta come mandato: meglio saltarne uno che ripeterlo.
 
+DALLA REVISIONE DELLA 35ª. Chi è bannato si salta (dall'app non potrebbe nemmeno spegnerlo). Il giro sulle persone legge e basta, e i passaggi si scrivono insieme in fondo: con l'UPDATE nel ciclo il database restava bloccato in scrittura per tutto il giro. Chi cambia la scelta mentre il giro passa non riceve il messaggio.
+
 SCARTATO. Farlo calcolare al telefono (ad app chiusa non gira). Un avviso a ogni discesa (la commissione balla, sarebbero decine al giorno). Avvisare subito chi sceglie una soglia già superata: la cifra di adesso è scritta nel foglio.
 
 DA GUARDARE. MAI provato dal vivo: il primo messaggio vero, sul bot e su Nostr, e che la cifra del messaggio sia quella della pagina.
