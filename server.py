@@ -54316,6 +54316,141 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
     return JSONResponse(dati, headers={"Cache-Control": "no-store"})
 
 
+# ═══ 🐷 I SALVADANAI NEL CRUSCOTTO (22 dic 2026, Andrea: «c'è un pannello
+# dove si vede chi ha ricaricato il salvadanaio e quanto? [...] per capire
+# quanto è la liquidità generale nei vari salvadanai»). Il riquadro «Di
+# chi sono i sats» ne dice solo la somma Lightning; qui, solo per gli
+# amministratori, persona per persona: quanto ha dentro adesso (libero e
+# bloccato, Lightning e on-chain), quanto ha versato e ritirato da sempre,
+# e le ultime ricariche. I numeri sono quelli del cassetto di ognuno
+# (`salvadanaio_saldo`, `salvadanaio_bloccati` e i gemelli on-chain): il
+# pannello non rifà conti suoi. Sola lettura: nessun gesto da qui.
+SALVADANAI_ULTIME_N = 30
+
+
+def salvadanai_riepilogo(persone: list) -> dict:
+    """PURA: i totali del cassetto e le persone in fila, chi ha piu' sats
+    dentro prima. Una persona senza niente dentro, mai una ricarica e
+    nessuno stato di ammissione non si mostra (non e' un salvadanaio)."""
+    voci = ("ln_liberi", "ln_bloccati", "oc_liberi", "oc_bloccati",
+            "oc_in_arrivo", "versati_ln", "versati_oc",
+            "ritirati_ln", "ritirati_oc")
+    fila = []
+    for p in persone:
+        q = dict(p)
+        for v in voci:
+            q[v] = int(q.get(v) or 0)
+        q["ricariche"] = int(q.get("ricariche") or 0)
+        q["dentro"] = (q["ln_liberi"] + q["ln_bloccati"]
+                       + q["oc_liberi"] + q["oc_bloccati"])
+        if not (q["dentro"] or q["ricariche"] or q["oc_in_arrivo"]
+                or q.get("ammesso")):
+            continue
+        fila.append(q)
+    fila.sort(key=lambda q: (-q["dentro"], -int(q.get("ultima_ricarica") or 0),
+                             str(q.get("tg_id"))))
+    tot = {v: sum(q[v] for q in fila) for v in voci}
+    tot["dentro"] = sum(q["dentro"] for q in fila)
+    tot["ricariche"] = sum(q["ricariche"] for q in fila)
+    tot["con_sats"] = sum(1 for q in fila if q["dentro"] > 0)
+    tot["ammessi"] = sum(1 for q in fila if q.get("ammesso"))
+    return {"totali": tot, "persone": fila}
+
+
+def _salvadanai_persone(con) -> tuple:
+    """(persone, ultime ricariche) dal database. «In arrivo» e' solo
+    on-chain (monete viste in rete): una fattura Lightning chiesta e non
+    pagata non e' una ricarica. Le tabelle on-chain (e a
+    volte anche quelle Lightning) nascono col primo gesto: una tasca che
+    non c'e' vale zero, non un errore."""
+    def righe(q, args=()):
+        try:
+            return con.execute(q, args).fetchall()
+        except sqlite3.OperationalError:
+            return []
+    chi = {}
+    for tab in ("salvadanaio_movimenti", "salvadanaio_oc_movimenti"):
+        for r in righe(f"SELECT DISTINCT tg_id FROM {tab}"):
+            chi.setdefault(int(r[0]), "")
+    for tab, col in (("salvadanaio_impegni", "venditore_tg"),
+                     ("salvadanaio_oc_impegni", "venditore_tg"),
+                     ("salvadanaio_versamenti", "tg_id")):
+        for r in righe(f"SELECT DISTINCT {col} FROM {tab}"):
+            chi.setdefault(int(r[0]), "")
+    for r in righe("SELECT tg_id, stato FROM salvadanaio_ammessi"):
+        chi[int(r[0])] = str(r[1] or "")
+
+    def conto(tab, tg, tipi):
+        r = righe(f"SELECT COUNT(*), COALESCE(SUM(sats),0), MAX(creato) FROM {tab} "
+                  f"WHERE tg_id=? AND tipo IN ({','.join('?' * len(tipi))})",
+                  (tg,) + tipi)
+        return (int(r[0][0] or 0), int(r[0][1] or 0), int(r[0][2] or 0)) if r else (0, 0, 0)
+
+    def leggi(f, *a):
+        try:
+            return int(f(*a) or 0)
+        except sqlite3.OperationalError:
+            return 0
+    persone = []
+    for tg, stato in chi.items():
+        n_ln, v_ln, u_ln = conto("salvadanaio_movimenti", tg, ("versamento",))
+        n_oc, v_oc, u_oc = conto("salvadanaio_oc_movimenti", tg, ("versamento",))
+        # un ritiro e' una riga negativa; se non parte, «ritiro_reso» la
+        # rimette: la somma delle due e' quel che e' uscito davvero
+        _, r_ln, _ = conto("salvadanaio_movimenti", tg, ("ritiro", "ritiro_reso"))
+        _, r_oc, _ = conto("salvadanaio_oc_movimenti", tg, ("ritiro", "ritiro_reso"))
+        u = righe("SELECT nome, username, npub_accesso, npub, npub_verificata, "
+                  "tg_id FROM utenti WHERE tg_id=?", (tg,))
+        conto_di = (_account_influencer(u[0]) if u else
+                    {"tg_id": str(tg), "nome": "", "username": "", "npub": "",
+                     "npub_breve": ""})
+        persone.append({
+            **conto_di, "stato": stato, "ammesso": stato == "ammesso",
+            "ln_liberi": leggi(salvadanaio_saldo, con, tg),
+            "ln_bloccati": leggi(salvadanaio_bloccati, con, tg),
+            "oc_liberi": leggi(salvadanaio_oc_saldo, con, tg),
+            "oc_bloccati": leggi(salvadanaio_oc_bloccati, con, tg),
+            "oc_in_arrivo": leggi(salvadanaio_oc_in_arrivo, con, tg),
+            "versati_ln": v_ln, "versati_oc": v_oc,
+            "ritirati_ln": -r_ln, "ritirati_oc": -r_oc,
+            "ricariche": n_ln + n_oc, "ultima_ricarica": max(u_ln, u_oc)})
+    ultime = []
+    for rete, tab in (("ln", "salvadanaio_movimenti"), ("oc", "salvadanaio_oc_movimenti")):
+        for r in righe(f"SELECT m.id, m.tg_id, m.sats, m.creato, u.nome, u.username "
+                       f"FROM {tab} m LEFT JOIN utenti u ON u.tg_id=m.tg_id "
+                       "WHERE m.tipo='versamento' ORDER BY m.creato DESC, m.id DESC "
+                       "LIMIT ?", (SALVADANAI_ULTIME_N,)):
+            ultime.append({"tg_id": str(r[1]), "sats": int(r[2]),
+                           "quando": int(r[3] or 0), "rete": rete,
+                           "nome": r[4] or "", "username": r[5] or "",
+                           "_id": int(r[0])})
+    ultime.sort(key=lambda x: (x["quando"], x["_id"]), reverse=True)
+    for x in ultime:
+        x.pop("_id")
+    return persone, ultime[:SALVADANAI_ULTIME_N]
+
+
+@app.get("/api/admin/salvadanai")
+async def salvadanai_admin(x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: il cassetto «🐷 Salvadanai» di `/admin`. Il
+    controllo e' il primo gesto, prima del database."""
+    _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    try:
+        persone, ultime = _salvadanai_persone(con)
+    finally:
+        con.close()
+    dati = salvadanai_riepilogo(persone)
+    try:
+        eur = await cambio_btc_eur()
+    except Exception:
+        eur = cambio_noto_ora()
+    dati.update(ultime=ultime, eur_per_btc=eur, generato=adesso)
+    return JSONResponse(dati, headers={"Cache-Control": "no-store"})
+
+
 # ═══ GLI INFLUENCER DAL PANNELLO (2 dic 2026): le rotte della sezione
 # «🤝 Influencer del P2P» di `/admin`. Il giudice di chi e' chi e'
 # `trova_account_influencer`; i gesti sono quelli di `/influencer`

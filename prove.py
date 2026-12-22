@@ -134215,6 +134215,114 @@ def prove_cruscotto_guadagni():
           and "if (D.p2p_statistiche) caricaGuadagni();" in pagina)
 
 
+def prove_salvadanai_cruscotto():
+    """🐷 I SALVADANAI NEL CRUSCOTTO (22 dic 2026, Andrea: «un pannello nel
+    cruscotto per capire quanto è la liquidità generale nei vari
+    salvadanai», e chi ha ricaricato e quanto): il conto persona per
+    persona con le funzioni del cassetto di ognuno, le ricariche, la rotta
+    chiusa a chi non vede i conti e il cassetto chiuso nella pagina."""
+    print("\n🐷 Il cruscotto: i salvadanai")
+    import sqlite3 as _sq
+    amb = {"sqlite3": _sq, "SALVADANAIO_VIVI": ("attesa", "inviato", "disputa", "confermato"),
+           "SALVADANAI_ULTIME_N": 30}
+    for f in ("_npub_breve", "_account_influencer", "salvadanaio_saldo",
+              "salvadanaio_bloccati", "salvadanaio_oc_saldo", "salvadanaio_oc_bloccati",
+              "salvadanaio_oc_in_arrivo", "salvadanai_riepilogo", "_salvadanai_persone"):
+        exec(pezzo(f), amb)
+    persone_di, riepilogo = amb["_salvadanai_persone"], amb["salvadanai_riepilogo"]
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    prova("senza tabelle (salvadanaio mai nato): nessuno, niente errori",
+          ([], []), persone_di(con))
+    con.executescript("""
+      CREATE TABLE utenti(tg_id INTEGER, nome TEXT, username TEXT, npub_accesso TEXT,
+        npub TEXT, npub_verificata INTEGER);
+      CREATE TABLE salvadanaio_movimenti(id INTEGER PRIMARY KEY, tg_id INTEGER,
+        sats INTEGER, tipo TEXT, rif TEXT, creato INTEGER);
+      CREATE TABLE salvadanaio_impegni(id INTEGER PRIMARY KEY, venditore_tg INTEGER,
+        sats INTEGER, commissione INTEGER, stato TEXT);
+      CREATE TABLE salvadanaio_ammessi(tg_id INTEGER PRIMARY KEY, stato TEXT);
+      INSERT INTO utenti VALUES(7, 'Rudy', 'rudyisolabitcoin', '', '', 0);
+      INSERT INTO utenti VALUES(8, 'Andrea', 'andrea', '', '', 0);
+      INSERT INTO salvadanaio_ammessi VALUES(7, 'ammesso'), (9, 'ammesso'), (10, 'tolto');
+      -- Andrea: due ricariche, una vendita viva (bloccata), un ritiro uscito
+      -- e uno tornato indietro
+      INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif, creato) VALUES
+        (8, 100000, 'versamento', 'v:1', 100), (8, 50000, 'versamento', 'v:2', 300),
+        (8, -20000, 'blocco', 'b:1', 310), (8, -10000, 'ritiro', 'r:1', 320),
+        (8, -5000, 'ritiro', 'r:2', 330), (8, 5000, 'ritiro_reso', 'rr:2', 331),
+        (7, 30000, 'versamento', 'v:3', 200);
+      INSERT INTO salvadanaio_impegni(venditore_tg, sats, commissione, stato) VALUES
+        (8, 19800, 200, 'inviato'), (8, 999, 1, 'pagato');
+    """)
+    persone, ultime = persone_di(con)
+    d = riepilogo(persone)
+    p = {q["username"] or q["tg_id"]: q for q in d["persone"]}
+    prova("Andrea: liberi = somma del registro, bloccati = impegni vivi, "
+          "versati in 2 ricariche, ritirato solo quel che è uscito davvero",
+          (120000, 20000, 150000, 2, 300, 10000),
+          tuple(p["andrea"][k] for k in ("ln_liberi", "ln_bloccati", "versati_ln",
+                                         "ricariche", "ultima_ricarica", "ritirati_ln")))
+    prova("la fila: chi ha più sats prima; Rudy col nome; l'ammesso vuoto c'è, "
+          "il tolto senza niente no", ["andrea", "rudyisolabitcoin", "9"],
+          [q["username"] or q["tg_id"] for q in d["persone"]])
+    prova("i totali: dentro = liberi + bloccati di tutti, ammessi e con sats",
+          (170000, 2, 2, 3, 180000),
+          (d["totali"]["dentro"], d["totali"]["con_sats"], d["totali"]["ammessi"],
+           d["totali"]["ricariche"], d["totali"]["versati_ln"]))
+    prova("le ultime ricariche: solo i versamenti, dalla più recente, col nome",
+          [("8", 50000, "ln"), ("7", 30000, "ln"), ("8", 100000, "ln")],
+          [(u["tg_id"], u["sats"], u["rete"]) for u in ultime])
+    prova("...e il nome viaggia come testo (un id Nostr passa i 2^53)",
+          True, all(isinstance(q["tg_id"], str) for q in d["persone"]))
+    # la tasca on-chain
+    con.executescript("""
+      CREATE TABLE salvadanaio_oc_movimenti(id INTEGER PRIMARY KEY, tg_id INTEGER,
+        sats INTEGER, tipo TEXT, rif TEXT, creato INTEGER);
+      CREATE TABLE salvadanaio_oc_impegni(id INTEGER PRIMARY KEY, venditore_tg INTEGER,
+        sats INTEGER, commissione INTEGER, rete INTEGER, stato TEXT);
+      CREATE TABLE salvadanaio_oc_monete(tg_id INTEGER, sats INTEGER, nostra INTEGER,
+        accreditata INTEGER, stato TEXT);
+      INSERT INTO salvadanaio_oc_movimenti(tg_id, sats, tipo, rif, creato) VALUES
+        (7, 400000, 'versamento', 'm:1', 400), (7, -100000, 'blocco', 'b:o1', 410);
+      INSERT INTO salvadanaio_oc_impegni(venditore_tg, sats, commissione, rete, stato)
+        VALUES (7, 99000, 500, 500, 'attesa');
+      INSERT INTO salvadanaio_oc_monete VALUES (7, 25000, 0, 0, 'vista'),
+        (7, 1, 1, 0, 'vista');
+    """)
+    persone, ultime = persone_di(con)
+    d = riepilogo(persone)
+    r = d["persone"][0]
+    prova("on-chain: Rudy passa in testa; liberi, bloccati con la rete, in "
+          "arrivo le monete viste non nostre; le ricariche delle due tasche",
+          ("rudyisolabitcoin", 300000, 100000, 25000, 430000, 2, 400),
+          (r["username"], r["oc_liberi"], r["oc_bloccati"], r["oc_in_arrivo"],
+           r["dentro"], r["ricariche"], r["ultima_ricarica"]))
+    prova("...l'«in arrivo» NON entra nel totale", 570000, d["totali"]["dentro"])
+    prova("...e la ricarica on-chain è in cima alle ultime", ("7", 400000, "oc"),
+          (ultime[0]["tg_id"], ultime[0]["sats"], ultime[0]["rete"]))
+    rotta = pezzo("salvadanai_admin")
+    prova("la rotta: il controllo degli amministratori è il primo gesto, "
+          "ed è solo lettura (nessun commit)", True,
+          "_solo_amministratori(" in rotta
+          and rotta.index("_solo_amministratori(") < rotta.index("db()")
+          and "commit" not in rotta and "commit" not in pezzo("_salvadanai_persone")
+          and '@app.get("/api/admin/salvadanai")' in _SORGENTE)
+    pagina = open("admin.html", encoding="utf-8").read()
+    i = pagina.index("function sezioneSalvadanai(){")
+    js = pagina[i:pagina.index("/* ===== 🫙 DI CHI SONO I SATS", i)]
+    prova("la pagina: il cassetto nasce solo per chi vede i conti, sotto "
+          "«Di chi sono i sats», si carica con lui e resta aperto se lo era",
+          True, "if (!D || !D.p2p_statistiche) return '';" in js
+          and "if (D.p2p_statistiche) caricaSalvadanai();" in pagina
+          and pagina.index('<div id="sezDiChiSono">') < pagina.index('<div id="sezSalvadanai">')
+          < pagina.index('<div id="sezGuadagni">')
+          and "if (box) rimetti(box, sezioneSalvadanai());" in pagina
+          and "cassetto('grpSalvadanai'" in js)
+    prova("...i nomi passano da esc()", True,
+          "esc(p.nome || (p.username ? '@' + p.username : '') || p.npub_breve" in js)
+
+
 def prove_di_chi_sono():
     """🫙 DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono):
     il conto del 5 dic (totale = nodo + wallet delle quote; venditori,
@@ -268974,7 +269082,7 @@ CATEGORIE = {
     dettaglio_ordine card_ordini righe_ordine niente_ai_nella_ricerca
     tracking_corretto tracking_venditore tracking_facoltativo
     posta_senza_traccia spedisci_entro
-    vantaggi_livelli stradina cruscotto_admin cruscotto_semplice cruscotto_guadagni di_chi_sono buoni_cumulabili
+    vantaggi_livelli stradina cruscotto_admin cruscotto_semplice cruscotto_guadagni di_chi_sono salvadanai_cruscotto buoni_cumulabili
     barattolo savers_proprietario visualizzazioni barattolo_in_striscia
     interesse barattolo_filtra barattolo_condiviso notifica_fail_open
     messaggio_admin avviso_contatto forma_tracking bip353 conta_feedback
@@ -275342,6 +275450,7 @@ def main():
               prove_indirizzo_lightning, prove_grazie_zap,
               prove_cruscotto_guadagni,
               prove_di_chi_sono,
+              prove_salvadanai_cruscotto,
               prove_indirizzo_swap,
               prove_indirizzo_labs,
               prove_logo_compra_vendi,
