@@ -104721,3 +104721,17 @@ COM'È FATTO. Una riga in `sbarattoCostoDi` e la gemella in `_costo_sbaratto`, i
 LA CASSA NON CAMBIA: una cifra fissa che combacia col conto resta un'offerta buona, toglierla alzerebbe il prezzo a chi compra. Lì la commissione può quindi essere più bassa di quella in home.
 
 PROVATO. `prove_sbaratto_articolo` (il caso del Monero nel banco) e `prove_avviso_commissione` (i due gemelli su 400 ordini a caso). Controprove rosse: tolta la riga solo nel telefono, solo nel server, e con la fascia del cambio presa per intervallo. MAI visto dal vivo.
+
+## Il ramo delle Aste e il suo filtro vanno insieme (22 dic 2026, cantiere aste-home; Andrea: «Sì» ai due difetti della home trovati dalla revisione della 35ª)
+
+I DUE DIFETTI, riprodotti sulla pagina vera con un server finto prima di toccare. 1) Dalla pagina Aste, «In palio» o «$₿aratto scontato» spegnevano le aste ma `ramoVetrina` restava 'aste': tolto il filtro, la home era senza le sue file (`vetrinaNuda`) finché non si toccava «Esplora». 2) Tornando indietro dalle Aste a Esplora `navRendiVista` cambiava il ramo e lasciava `filtroAsta`: restavano solo le aste.
+
+LA CAUSA È UNA: ramo e filtro si scrivevano in posti diversi. Ora chi spegne le aste restando sulla pagina passa da `chiudiRamoAste` (ramo, spunta, voce accesa nella barra, cronologia), e la cronologia porta il filtro col ramo nei due versi: lasciando le Aste si spegne, tornandoci si riaccende. Se sotto c'è già la stessa vetrina il gradino si consuma (`navGiu`), così non nasce un indietro a vuoto.
+
+DALLA STESSA PORTA, perché davano lo stesso guasto: la spunta «All'asta» tolta dal foglio Filtri, «Azzera», e la card «Tutto» toccata dalle Aste (lì restavano solo le aste, e nemmeno il tasto Esplora le toglieva più). RESTA COM'ERA: la spunta «All'asta» messa a mano in Esplora regge all'indietro. La decisione «i filtri non toccano ramo né cronologia» di `toccaScoperta` vale ancora fuori dalle Aste: da Esplora non si scrive niente.
+
+INSIEME, solo estetico: `ridisegnaPrezziGriglia` porta anche la classe `con-sbs`, quando la riga «$₿aratto scontato» nasce o sparisce col cambio.
+
+PROVATO. `prove_ramo_aste` con le funzioni vere e due controprove, più il giro in Chromium (barra, cronologia, richieste al server) in nove strade. Mai visto su un telefono vero, e in produzione non si può ancora: le aste sono spente e «Aste» porta alla pagina «stanno arrivando».
+
+NOTATO, non toccato: cercando da un reparto dentro le Aste `spegniReparto` chiude il ramo ma lascia la spunta, quindi si cerca solo fra le aste.

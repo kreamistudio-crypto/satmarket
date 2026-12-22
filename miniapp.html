@@ -29449,6 +29449,7 @@ function applicaFiltri(){
   if (filtroSbaratto) filtroPalio = false;
   filtroCond = el('filtroCondSel').value;
   filtroReg = el('filtroRegSel').value;
+  if (!filtroAsta) chiudiRamoAste();   /* tolta dalla pagina delle Aste */
   el('filtriBtn').classList.toggle('attivo', filtriVivi());
   /* l'ordine puo' essere EREDITATO dalle spunte appena cambiate: il
      campo-bottone va riallineato qui, o direbbe «Piu' recenti» su una
@@ -29483,6 +29484,7 @@ function azzeraFiltri(zitto){
   filtroSpedGratis = false; filtroSconto = false; filtroPalio = false;
   filtroSbaratto = false; filtroSats = false;
   filtroCond = ''; filtroReg = '';
+  chiudiRamoAste();
   el('filtriBtn').classList.remove('attivo');
   aggiornaPicker('ordinaSel');   /* l'eredita' e' appena caduta */
   el('filtriBox').style.display = 'none';
@@ -35079,6 +35081,35 @@ function renderSwap(){
   if (el('swapVuoto')) el('swapVuoto').textContent = t.vuoto;
   if (typeof renderSwapTelefono === 'function') renderSwapTelefono();
 }
+/* LA SPUNTA «ALL'ASTA» SCRITTA DA CODICE: stato, casella, bottone «Filtri»
+   e il campo dell'ordine, che la eredita. Accesa spegne «In palio» e
+   $₿aratto: con le aste danno sempre la griglia vuota. */
+function scriviFiltroAsta(si){
+  filtroAsta = si;
+  if (si) { filtroPalio = false; filtroSbaratto = false; }
+  if (el('filtroAstaInp')) el('filtroAstaInp').checked = si;
+  el('filtriBtn').classList.toggle('attivo', filtriVivi());
+  aggiornaPicker('ordinaSel');
+}
+/* IL RAMO DELLE ASTE VIVE FINCHE' VIVE IL SUO FILTRO (22 dic 2026, sì di
+   Andrea): chi spegne le aste restando sulla pagina passa di qui («In
+   palio» e $₿aratto, il foglio Filtri, «Tutto»). Senza, il ramo restava
+   'aste' davanti a tutto il mercatino, e la home era senza le sue file
+   (`vetrinaNuda`) finche' non si toccava «Esplora». La griglia la
+   ricarica chi chiama. */
+function chiudiRamoAste(){
+  scriviFiltroAsta(false);
+  if (ramoVetrina !== 'aste') return;
+  ramoVetrina = 'esplora';
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  el('nav-' + voceNav('esplora'))?.classList.add('active');
+  /* se sotto c'e' gia' questa stessa vetrina il gradino si consuma:
+     sostituirlo lascerebbe due entry uguali, cioe' un indietro a vuoto */
+  const sotto = history.state?.sotto;
+  if (STORIA && history.state?.d && Array.isArray(sotto)
+      && navUguali(navPila(), sotto[sotto.length - 1])) navGiu();
+  else navRiflette();
+}
 function vaiAste(){
   haptic();
   /* A LEVA SPENTA IL TASTO NON MENTE: porta a una pagina che dice
@@ -36306,11 +36337,24 @@ function navRendiVista(b){
        L'ordine conta: setCat su «Tutto» spegne il ramo, quindi il ramo
        si scrive DOPO, e go() legge quello giusto per la nav. */
     const [ramo, cat] = String(b.k ?? '').split('|');
-    if (activeCat !== (cat || 'Tutto')) setCat(cat || 'Tutto');
+    /* IL FILTRO DELLE ASTE SEGUE IL SUO RAMO (22 dic 2026): lasciandolo si
+       spegne, tornandoci si riaccende. Senza, l'indietro dalle Aste dava
+       Esplora con le sole aste, e il ritorno alle Aste tutto il mercatino.
+       La spunta messa a mano in Esplora non si tocca: li' il ramo non
+       c'era. Prima di setCat, che chiede la griglia coi filtri di adesso. */
+    const lascia = ramo !== 'aste' && ramoVetrina === 'aste' && filtroAsta;
+    const ritrova = ramo === 'aste' && !filtroAsta && asteAccese();
+    if (lascia || ritrova) scriviFiltroAsta(ritrova);
+    const altraCat = activeCat !== (cat || 'Tutto');
+    if (altraCat) setCat(cat || 'Tutto');
     /* solo 'aste': una entry gia' scritta nella cronologia di
        qualcuno puo' ancora dire 'sfoglia|Casa e giardino', e ricade
        qui su 'esplora' — degradazione, non errore. */
     ramoVetrina = ramo === 'aste' ? ramo : 'esplora';
+    if ((lascia || ritrova) && !altraCat) {
+      if (DEMO) renderGrid();
+      else loadListings().then(()=>renderGrid()).catch(()=>renderGrid());
+    }
     return go('esplora');
   }
   /* una sezione (13 dic 2026): si riapre com'era, se la leva c'e' ancora */
@@ -39580,7 +39624,8 @@ function restoMorbido(sez){
    niente. NIENTE cronologia e NIENTE ramoVetrina nuovo: i filtri non
    sono mai stati in chiaveVetrina — un'entry che navApplica non sa
    ricostruire e' una bugia del motore — e il ramo resta alle sole
-   Aste. L'indietro si comporta come coi filtri dal pannello. */
+   Aste: chi le spegne lo chiude, e lo fa `chiudiRamoAste`. L'indietro
+   si comporta come coi filtri dal pannello. */
 function toccaScoperta(id, daQuadro){
   /* IL SECONDO TIPO DI TOCCO (ago 2026): una voce che dichiara un
      `tocca` NAVIGA, e se ne va di qui PRIMA di sfiorare i filtri —
@@ -39615,8 +39660,7 @@ function toccaScoperta(id, daQuadro){
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
     /* ...e le aste (22 dic 2026): un'asta non va in palio, e dalla pagina
        delle Aste la griglia usciva vuota */
-    filtroAsta = false;
-    if (el('filtroAstaInp')) el('filtroAstaInp').checked = false;
+    chiudiRamoAste();
   } else if (!acceso) filtroPalio = false;
   /* LO SCONTO $₿ARATTO STA DA SOLO (7 dic 2026, la striscia nera): acceso
      spegne «Offerte» e «Sconti» (e «In palio», qui sopra), e accendere una
@@ -39627,8 +39671,7 @@ function toccaScoperta(id, daQuadro){
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
     /* ...e le aste (22 dic 2026): un'asta non si paga con $₿aratto, e dalla
        pagina delle Aste la griglia usciva vuota */
-    filtroAsta = false;
-    if (el('filtroAstaInp')) el('filtroAstaInp').checked = false;
+    chiudiRamoAste();
   } else if (!acceso) filtroSbaratto = false;
   if (id === 'palio') {
     filtroPalio = !acceso;
@@ -39958,6 +40001,9 @@ function tornaATutto(){
     ? {top: r.top} : null;
   if (consumaGradinoReparto()) return true;
   striscaFerma = null;
+  /* (22 dic 2026) dalle Aste «Tutto» e' tutto il mercatino: la spunta delle
+     aste restava, e nemmeno il tasto Esplora la toglieva piu' */
+  if (ramoVetrina === 'aste') chiudiRamoAste();
   setCat('Tutto');
   return false;
 }
@@ -43422,6 +43468,7 @@ function ridisegnaPrezziGriglia(){
     const nuovo = stampo.content.querySelector('.tag-price');
     if (!nuovo || nuovo.innerHTML === vecchio.innerHTML) return;
     vecchio.innerHTML = nuovo.innerHTML;
+    vecchio.classList.toggle('con-sbs', nuovo.classList.contains('con-sbs'));
     mossi++;
   });
   return mossi;
