@@ -104767,3 +104767,15 @@ SCARTATO. Farlo calcolare al server a ogni cassa: rifare tre libri per ognuna, e
 PROVATO. `collaudo_sbaratto_liquidita` (server vero, nuovo nella CI) e `prove_sbaratto_liquidita` (il conto del telefono in node), con nove controprove rosse; il cassetto guardato in Chromium a 390 e 1200 px con dati finti. MAI visto dal vivo.
 
 TAPPO: la pagina Privacy entra da sola nel suo libro (`conoscenza.md`); il cassetto no, è di soli amministratori.
+
+## L'avviso ai moderatori quando manca un'offerta $₿aratto, e «Adesso mancano…» nel salvadanaio (22 dic 2026, cantiere sbaratto-liquidita, #59; Andrea: «non è che tutti devono accettare la Satispay, anzi, con più varietà c'è, meglio è»)
+
+L'AVVISO. Quando nello stesso giorno tre persone diverse aprono una cassa e non trovano un'offerta (nessuna, o solo per cifre più grandi), i moderatori ricevono un messaggio con quante sono, le monete e le fasce di prezzo. Mai chi né quale articolo. Al più uno ogni sei ore; il conto delle persone sta in memoria, quindi un riavvio lo azzera (al più l'avviso arriva più tardi). Tre e non una: una sola può essere un caso, o qualcuno che prova.
+
+LA RIGA. Dove il venditore sceglie come essere pagato: «💡 Adesso mancano Monero, Revolut e USDC: se li aggiungi, chi paga così compra da te.» Al più tre nomi, uno per famiglia a giro (un'altcoin, un metodo in euro, una stablecoin), o si leggerebbero sempre e solo i metodi in euro. TWINT solo a chi guarda in franchi. «Manca» vuol dire che nessun ordine «da… a…» e nessun salvadanaio lo accetta adesso, a nessuna cifra: una cifra fissa non basta, vale per un articolo solo. Col libro non letto la riga tace.
+
+NON CAMBIA niente per chi compra: pagare in Monero se qualcuno lo accetta in quel momento funzionava già così.
+
+APERTO, da decidere con Andrea: l'avviso «i salvadanai sono vuoti» ai venditori parte solo se in cassa un'offerta del P2P c'è; con nessuna offerta, il caso peggiore, non lo riceve nessuno. È un messaggio agli utenti: aspetta un sì.
+
+PROVATO. `collaudo_sbaratto_liquidita` (l'avviso, la pausa, la mezzanotte, i nomi per il salvadanaio) e `prove_sbaratto_liquidita`; la riga guardata in Chromium col server vero e dati finti, in italiano e in inglese. MAI visto dal vivo.
