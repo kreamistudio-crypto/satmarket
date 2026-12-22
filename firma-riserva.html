@@ -11366,15 +11366,31 @@ function sdOcPerRiserva(f, quale){
 /* ==== FINE DEL NUCLEO ==== */
 
 /* ---- LA PAGINA ---- */
+/* (22 dic 2026, prova 47) solo le lettere: la pagina mostra le parole
+   numerate («1. …»), e chi le ricopiava coi numeri, con le virgole o con
+   un carattere nascosto si sentiva dire che erano sbagliate */
 function parolePulite(t){
-  return String(t || '').trim().toLowerCase().split(/\s+/).join(' ');
+  return String(t || '').normalize('NFKD').toLowerCase()
+    .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '')
+    .replace(/[^a-z]+/g, ' ').trim();
+}
+/* parole giuste, o il perche': quante sono, quale POSTO non e' nella lista
+   (mai la parola: l'errore si fotografa), o l'ordine */
+function paroleControlla(B, p){
+  if (B.validateMnemonic(p, B.wordlist)) return;
+  const tutte = p ? p.split(' ') : [];
+  if (tutte.length !== 12) throw new Error('servono 12 parole, qui ce ne sono ' + tutte.length);
+  const male = tutte.map((w, i) => B.wordlist.includes(w) ? 0 : i + 1).filter(Boolean);
+  throw new Error(male.length
+    ? 'non esiste la parola numero ' + male.join(', ') + ': ricontrolla il foglio'
+    : 'le parole non sono giuste: ce n\'è una sbagliata o fuori posto, ricontrolla il foglio');
 }
 /* le parole → la riga pubblica da incollare nel pannello */
 async function riservaRiga(parole, rete){
   const B = await caricaBitcoin();
   onchainSrv = {rete};
   const p = parolePulite(parole);
-  if (!B.validateMnemonic(p, B.wordlist)) throw new Error('le parole non sono giuste: ricontrolla il foglio');
+  paroleControlla(B, p);
   const madre = B.HDKey.fromMasterSeed(B.mnemonicToSeedSync(p, ''), onchainRete().versioni);
   const impronta = (Number(madre.fingerprint) >>> 0).toString(16).padStart(8, '0');
   return 'riserva:' + impronta + ':' + madre.derive(onchainRete().strada).publicExtendedKey;
@@ -11432,7 +11448,7 @@ async function riservaFirma(richiesta, parole){
   onchainSrv = {rete: r.rete};
   const p = parolePulite(parole);
   const B = await caricaBitcoin();
-  if (!B.validateMnemonic(p, B.wordlist)) throw new Error('le parole non sono giuste: ricontrolla il foglio');
+  paroleControlla(B, p);
   let ultimo = null;
   const riepilogo = riservaRiepilogo(r);
   if (r.barattolo === 'firma-cassa') {

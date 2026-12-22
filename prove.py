@@ -251991,6 +251991,14 @@ console.log(JSON.stringify(fuori));
         ["firma", richiesta(f_ris2[0] if f_ris2 else {}), PV],
         ["firma", "un testo qualunque", PR],
         ["firma", richiesta(f_pag), PR],
+        # (22 dic 2026, prova 47) le parole ricopiate coi numeri, come le
+        # mostra la pagina, con le virgole o con un carattere nascosto
+        ["firma", richiesta(f_ris[0] if f_ris else {}),
+         "\n".join(f"{i}. {w}" for i, w in enumerate(PR.split(), 1))],
+        ["riga", "\ufeff" + ", ".join(w.capitalize() for w in PR.split()) + "\u200b"],
+        ["riga", " ".join(PR.split()[:11])],
+        ["riga", " ".join(PR.split()[:4] + ["barattolo"] + PR.split()[5:])],
+        ["riga", " ".join(["zoo"] * 12)],
     ]
     js_pag = """
     const fs = require('fs');
@@ -252037,6 +252045,17 @@ console.log(JSON.stringify(fuori));
            (op[0].get("letta") or {}).get("impronta") is not None,
            op[2].get("ok"), op[3].get("ok"), op[4].get("ok"), op[5].get("ok"),
            op[6].get("ok")])
+    prova("...le parole vanno anche coi numeri davanti, le virgole, le maiuscole e i "
+          "caratteri nascosti (prova 47: chi le ricopiava numerate si sentiva dire che "
+          "erano sbagliate)", [True, K["XR"]],
+          [op[7].get("ok"), (op[8].get("letta") or {}).get("xpub")])
+    prova("...e se non vanno dice perche': quante sono, quale POSTO non esiste (mai la "
+          "parola: l'errore si fotografa), o che una e' fuori posto",
+          [True, True, False, True],
+          ["ce ne sono 11" in str(op[9].get("errore")),
+           "la parola numero 5:" in str(op[10].get("errore")),
+           "barattolo" in str(op[10].get("errore")),
+           "fuori posto" in str(op[11].get("errore"))])
     prova("...e dice cosa firma: l'ordine e i sats al deposito", True,
           "Ordine #42: 30000 sats al deposito" in str(op[2].get("riepilogo")))
     dep42 = [x["indirizzo"] for x in (f_ris[0].get("uscite") or []) if x.get("cosa") == "deposito"]
