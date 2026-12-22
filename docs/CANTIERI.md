@@ -104396,3 +104396,19 @@ sì»); controprova: `tengo_si = not automatico` → rossa. `prove_lingua_ingles
 `prove_bot_inglese`, `prove_in_pagamento`, `prove_gesti_ordine` verdi.
 Il 409 della richiesta a vuoto non ha una prova (serve una corsa fra due
 tocchi): letto a mano.
+
+### $₿aratto on-chain: i tre passi a pagina intera (22 dic 2026, prova 46)
+
+Andrea dalla prova dal vivo: dopo «Continua» su un oggetto pagato on-chain i
+tre passi restavano in un foglio a metà, che un tocco fuori chiudeva (con
+Lightning si va invece alla pagina dell'ordine). On-chain l'ordine nasce
+solo a sats arrivati, quindi una pagina dell'ordine ancora non c'è: lo
+stesso foglio `viaEuroSheet` sale a pieno schermo con la freccia indietro
+(`viaEuroPaginaIntera`, il `.sheet.pieno` del P2P), sia appena comprato sia
+riaperto da «Ordini». Vale per il salvadanaio on-chain e per il P2P
+on-chain; da PC è il riquadro al centro di sempre. Il foglio del prezzo
+resta dal basso. Ritocchi dalla stessa schermata: metodi alti uguali, aria
+fra il riquadro del tempo e «Continua». Strada scartata: una vista nuova
+per l'ordine on-chain in attesa (molto più codice per la stessa pagina).
+PROVATO: node (`prove_sbaratto_avvisi_venditore`), foto a 360 e 1100 px.
+Mai visto dentro Telegram.
