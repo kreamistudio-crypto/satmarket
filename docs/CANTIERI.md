@@ -104709,3 +104709,15 @@ DALLA REVISIONE DELLA 35ª. Chi è bannato si salta (dall'app non potrebbe nemme
 SCARTATO. Farlo calcolare al telefono (ad app chiusa non gira). Un avviso a ogni discesa (la commissione balla, sarebbero decine al giorno). Avvisare subito chi sceglie una soglia già superata: la cifra di adesso è scritta nel foglio.
 
 DA GUARDARE. MAI provato dal vivo: il primo messaggio vero, sul bot e su Nostr, e che la cifra del messaggio sia quella della pagina.
+
+## La commissione di $₿aratto solo dagli ordini a intervallo (22 dic 2026, cantiere sbaratto-solo-intervallo; Andrea: «Deve mostrare solo la percentuale minima di un ordine ad intervallo»)
+
+IL CASO. In home «Da +2,0%», e nel P2P nessun ordine al 2%. Era un ordine fisso da 0,15 Monero a premio 0% (più metà commissione e margine): valeva solo pagando in Monero un articolo da circa 50 €. In euro si partiva da +20%. Prima di quell'ordine la pillola diceva +9,7% (USDT a intervallo, premio 7%).
+
+DECISO. La pillola in home, «a partire da» nella pagina $₿aratto e «Avvisami quando scende» contano solo gli ordini con un «da… a…» e i salvadanai. Rovescia la cura dell'11 dic sera (le cifre fisse contavano perché con un libro di sole cifre fisse la pillola spariva): dal 12 dic, senza un numero, resta l'ultimo visto (una settimana in home, un giorno nella pagina).
+
+COM'È FATTO. Una riga in `sbarattoCostoDi` e la gemella in `_costo_sbaratto`, insieme. Un ordine in moneta ha sempre due capi in euro sul filo (la fascia del cambio): l'intervallo è quello nella moneta, `intervallo` nella riga del server. La chiave del numero ricordato è nuova (`barattolo_sb_home_costo2`), o i telefoni avrebbero ripetuto il 2%.
+
+LA CASSA NON CAMBIA: una cifra fissa che combacia col conto resta un'offerta buona, toglierla alzerebbe il prezzo a chi compra. Lì la commissione può quindi essere più bassa di quella in home.
+
+PROVATO. `prove_sbaratto_articolo` (il caso del Monero nel banco) e `prove_avviso_commissione` (i due gemelli su 400 ordini a caso). Controprove rosse: tolta la riga solo nel telefono, solo nel server, e con la fascia del cambio presa per intervallo. MAI visto dal vivo.
