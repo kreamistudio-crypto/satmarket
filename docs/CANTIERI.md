@@ -104436,3 +104436,25 @@ PROVATO: `prove_sbaratto_avvisi_venditore`, `prove_non_hai_sats_onchain`,
 `prove_bot_inglese`, `prove_lingua_inglese`, i fogli e le sezioni che leggono
 `_incassa_ordine`; `collaudo_onchain_ordine` in un venv; cinque rotture
 apposta, cinque rosse.
+
+### Chi paga in euro non legge «sats» negli avvisi (22 dic 2026, prova 46)
+
+Ordine #382, pagato in euro dal salvadanaio on-chain: la ricevuta era già
+curata, ma «confermalo per sbloccare i sats al venditore» e «i sats partono»
+arrivavano lo stesso. Trenta avvisi parlano così: invece di due frasi per
+ognuno (e il doppio nel dizionario) la regola è una, in `notifica_ordine`
+(`_avviso_in_euro` → `senza_sats`): a chi ha comprato l'ordine e l'ha pagato
+in euro (`_pagato_in_euro`) «i sats» diventa «i soldi», la parola della
+pagina. Si fa sul testo già tradotto, per lingua («funds», «fondos»). MAI
+dove i sats arrivano a lui: un rimborso è in sats davvero
+(`SATS_CHE_TORNANO`). Una lingua nuova va aggiunta a `SATS_IN_SOLDI`,
+sennò resta «sats».
+
+Stessa prova, la firma fatta dal telefono da solo: «🔓 #27: firmato il
+rilascio che avevi confermato» non si capiva, e il 27 è il numero interno
+(l'ordine è il #382). Ora il titolo e cosa succede: «✅ «PROVA A»: pagamento
+sbloccato. Parte appena chi vende apre Barattolo.»; la seconda firma dice «i
+sats sono in arrivo» a chi li riceve, «il pagamento è partito» all'altro.
+Le frasi gemelle degli scambi P2P on-chain non sono state toccate.
+PROVATO in locale con le sezioni degli avvisi, del bot e delle lingue; mai
+visto sul telefono.

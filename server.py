@@ -32747,6 +32747,49 @@ def _titolo_per_avviso(ordine_id) -> str:
         con.close()
 
 
+# CHI HA PAGATO IN EURO NON LEGGE «SATS» (decisione del 4 dic 2026; 22 dic,
+# prova 46: la ricevuta era a posto, ma «per sbloccare i sats al venditore»
+# e «i sats partono» gli arrivavano lo stesso). Una regola sola qui, invece
+# di due frasi per ognuno dei trenta avvisi: «i sats» diventa «i soldi», la
+# parola della pagina dell'ordine, col verbo gia' al plurale. Per lingua,
+# sul testo tradotto: le frasi nuove non sarebbero nel dizionario.
+SATS_IN_SOLDI = {
+    "it": ((r"\b([Ii]|[Tt]uoi) sats\b", r"\1 soldi"),),
+    "en": ((r"\b([Tt]he|[Yy]our) sats\b", r"\1 funds"),),
+    "es": ((r"\b([Ll]os|[Tt]us) sats\b", r"\1 fondos"),)}
+# ...mai dove i sats arrivano a LUI: un rimborso e' in sats davvero, e
+# «i soldi tornano a te» gli prometterebbe degli euro
+SATS_CHE_TORNANO = re.compile(
+    r"\btorna(no)?\b|\ba tuo favore\b|\btuo wallet\b|\d[^A-Za-z]{0,8}sats\b")
+
+
+def senza_sats(testo: str, lingua: str = "it", italiano: str = "") -> str:
+    """PURA: l'avviso per chi ha pagato in euro. `italiano` e' la frase di
+    partenza quando `testo` e' gia' tradotto: il rimborso si riconosce li'."""
+    if SATS_CHE_TORNANO.search(italiano or testo):
+        return testo
+    for cerca, metti in SATS_IN_SOLDI.get(lingua, ()):
+        testo = re.sub(cerca, metti, testo)
+    return testo
+
+
+def _avviso_in_euro(tg_id: int, ordine_id: int, testo: str) -> str:
+    """Il testo da mandare a `tg_id`: senza sats se e' chi ha comprato
+    l'ordine e l'ha pagato in euro (`_pagato_in_euro`), com'era se no."""
+    if "sats" not in testo:
+        return testo
+    con = db()
+    try:
+        r = con.execute("SELECT compratore_id FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        if not r or int(r[0]) != int(tg_id) or not _pagato_in_euro(con, ordine_id):
+            return testo
+    finally:
+        con.close()
+    lingua = lingua_di(tg_id)
+    return senza_sats(in_lingua(tg_id, testo)[0], lingua, testo)
+
+
 async def notifica_ordine(tg_id: int, ordine_id, testo: str,
                           bottone: tuple = None):
     """`notifica` per un avviso che parla di UN ordine del mercatino: il
@@ -32762,6 +32805,11 @@ async def notifica_ordine(tg_id: int, ordine_id, testo: str,
         if bottone:
             return await notifica(tg_id, testo, bottone)
         return await notifica(tg_id, testo)
+    try:
+        testo = _avviso_in_euro(tg_id, oid, testo)
+    except Exception as e:
+        print(f"⚠️ Ordine {oid}: non so se e' pagato in euro ({e}), "
+              f"l'avviso parte com'era")
     try:
         testo = _testa_ordine(_titolo_per_avviso(oid), testo)
     except Exception as e:
