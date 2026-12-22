@@ -10,7 +10,10 @@ per HTTP (TestClient, la app vera):
 - una scrittura che non riesce non perde i colpi;
 - il cassetto si apre solo ad Andrea e Alan (non ai moderatori), e degli
   acquisti dice importi e tempi solo da cinque in su, arrotondati, fino a ieri;
-- la copertura di adesso: intervalli e salvadanai, cifra per cifra.
+- la copertura di adesso: intervalli e salvadanai, cifra per cifra, e i
+  nomi per la riga «Adesso mancano…» del salvadanaio;
+- l'avviso ai moderatori: da tre persone in su, una volta ogni sei ore,
+  senza dire chi.
 
 USO:  python collaudo_sbaratto_liquidita.py
 """
@@ -137,6 +140,44 @@ def main():
     prova("oltre il tetto di tutti insieme si tace", 0, len(SRV._sbaratto_casse["conti"]))
     SRV._SECCHI.pop("sbaratto_cassa:tutti")
 
+    print("\n[l'avviso ai moderatori]")
+    detti = []
+
+    async def ai_moderatori(testo, *a, **k):
+        detti.append((testo, k.get("argomento")))
+    SRV.notifica_admin = ai_moderatori
+
+    def giro(quando=None):
+        return asyncio.run(SRV._avvisa_sbaratto_senza(int(quando or time.time())))
+    SRV._sbaratto_casse["senza"] = set()
+    cassa(601), cassa(601), cassa(601, fascia=0)
+    cassa(602, fascia=10, esito="poco", moneta="XMR")
+    cassa(603, esito="si")
+    cassa(604, esito="altra")
+    prova("due persone senza offerta (e altre che l'hanno trovata): si tace",
+          (False, []), (giro(), detti))
+    cassa(605)
+    prova("la terza: un avviso, nella stanza della liquidità", (True, 1, "liquidita"),
+          (giro(), len(detti), detti[0][1] if detti else None))
+    testo = detti[0][0] if detti else ""
+    prova("...con quante persone, monete e cifre", True, all(x in testo for x in (
+        "oggi 3 persone", "euro, Monero", "fino a 10 €, 25–50 €, oltre 500 €")))
+    prova("...nemmeno in memoria", False, "605" in repr(SRV._sbaratto_casse))
+    prova("...e senza dire chi", [], [x for x in ("601", "602", "605") if x in testo])
+    for chi in (606, 607, 608):
+        cassa(chi)
+    prova("altre tre subito dopo: niente, per sei ore", (False, 1), (giro(), len(detti)))
+    fra_poco = time.time() + SRV.SBARATTO_SENZA_PAUSA_S + 1
+    vero = SRV._giorno
+    SRV._giorno = lambda *a: SRV._sbaratto_casse["giorno"]
+    prova("...passate le sei ore partono", (True, 2), (giro(fra_poco), len(detti)))
+    SRV._giorno = vero
+    for chi in (616, 617, 618):
+        cassa(chi)
+    prova("...ma non il giorno dopo: non sarebbe piu' «oggi»", (False, 2),
+          (giro(time.time() + 86400), len(detti)))
+    asyncio.run(SRV._giro_casse_sbaratto())
+
     # ---- 3) gli acquisti --------------------------------------------------
     print("\n[gli acquisti: somme, mai di uno solo]")
     ora = int(time.time())
@@ -225,7 +266,19 @@ def main():
            bool(cifre.get(250)), cifre.get(500)))
     prova("dove ci sono tutt'e due vince la piu' economica", True,
           cifre.get(100) == cifre.get(25) < cifre.get(250))
+    SRV._sbaratto_coperti["quando"] = 0
+    prova("per il salvadanaio: solo i nomi di quel che si accetta adesso",
+          {"metodi": ["SEPA Instant", "Satispay"], "monete": ["EUR"]},
+          asyncio.run(SRV.sbaratto_coperti(111)))
+    SRV._P2P_FOTO["eventi"] = []
+    prova("...tenuti un minuto", ["EUR"], asyncio.run(SRV.sbaratto_coperti(111))["monete"])
+    SRV._sbaratto_coperti["quando"] = 0
+    prova("...nessuna offerta e' una lista vuota (manca tutto), non «non si sa»",
+          {"metodi": [], "monete": []}, asyncio.run(SRV.sbaratto_coperti(111)))
     SRV._P2P_FOTO["quando"] = ora - SRV.SBARATTO_FOTO_VECCHIA_S - 60
+    SRV._sbaratto_coperti["quando"] = 0
+    prova("...col libro vecchio non si sa, e la riga non c'e'", None,
+          asyncio.run(SRV.sbaratto_coperti(111)))
     prova("un libro vecchio: meglio «non si sa»", None, leggi()[1]["copertura"])
     con.close()
 

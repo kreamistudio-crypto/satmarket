@@ -26401,7 +26401,11 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         normale = round(max(0.0, normale - float(sconto_fedelta.get("punti") or 0)), 2)
     tua = (round(max(0.0, salvadanaio_quota(fee) - fee / 2) * 100, 2)
            if fee > 0 else None)
+    # (22 dic 2026) con che si paga adesso: la riga «Adesso mancano…»
+    _cop = globals().get("sbaratto_coperti")
+    coperti = await _cop(uid) if _cop and (per_me or oc_per_me) else None
     return {"attivo": True, "solo_ritiro": not (per_me or oc_per_me),
+            "coperti": coperti,
             "saldo": saldo, "bloccati": bloccati,
             "tetto_euro": SALVADANAIO_TETTO_EURO,
             "tetto_sats": salvadanaio_tetto(cambio),
@@ -54750,7 +54754,11 @@ SBARATTO_CASSE_ESITI = ("si", "altra", "poco", "no")
 SBARATTO_CASSE_PERSONA = 20       # casse contate a persona, al giorno
 SBARATTO_CASSE_TUTTI = 3000       # ...e per tutti insieme, all'ora
 SBARATTO_POCHI = 5
-_sbaratto_casse = {"giorno": "", "sale": b"", "conti": {}}
+SBARATTO_SENZA_AVVISO = 3         # persone senza un'offerta: si dice ai moderatori
+SBARATTO_SENZA_PAUSA_S = 6 * 3600
+TIMBRO_SBARATTO_SENZA = "avviso_sbaratto_senza"
+# `senza`: (pseudonimo, fascia, moneta) di oggi non ancora dette ai moderatori
+_sbaratto_casse = {"giorno": "", "sale": b"", "conti": {}, "senza": set()}
 
 
 def _tabella_sbaratto_casse(con) -> None:
@@ -54765,7 +54773,7 @@ def _sbaratto_giorno(stato: dict, giorno: str) -> None:
     """Il giorno nuovo butta il sale di ieri: gli pseudonimi di prima non
     portano piu' a nessuno."""
     if stato["giorno"] != giorno:
-        stato["giorno"], stato["sale"] = giorno, os.urandom(16)
+        stato["giorno"], stato["sale"], stato["senza"] = giorno, os.urandom(16), set()
 
 
 def _sbaratto_chi(stato: dict, chi: int) -> str:
@@ -54814,6 +54822,47 @@ async def _giro_casse_sbaratto() -> None:
               f"({type(e).__name__}: {e})", flush=True)
 
 
+def _testo_sbaratto_senza(senza) -> str:
+    """PURA: l'avviso ai moderatori: quante persone, quali monete, quali
+    cifre. Mai chi, mai quale articolo."""
+    quanti = len({chi for chi, _f, _m in senza})
+    monete = sorted({m for _c, _f, m in senza}, key=lambda m: (m != "EUR", m))
+    fasce = {f for _c, f, _m in senza}
+    cifre, prima = [], 0
+    for f in (*SBARATTO_FASCE, 0):
+        if f in fasce:
+            cifre.append(f"oltre {prima} €" if not f else f"{prima}–{f} €" if prima
+                         else f"fino a {f} €")
+        prima = f
+    return (f"💧 <b>$₿aratto: oggi {quanti} persone non hanno trovato un'offerta.</b>\n\n"
+            f"Volevano pagare in {', '.join(NOMI_VALUTE_SBARATTO.get(m, m) for m in monete)}, "
+            f"per articoli da: {', '.join(cifre)}.\n\n"
+            f"Per coprirle serve chi vende sats a quelle cifre: un ordine «Vendi BTC» "
+            f"da… a… nel P2P, o un salvadanaio con abbastanza sats.\n\n"
+            f"<i>Questo avviso non si ripete prima di {SBARATTO_SENZA_PAUSA_S // 3600} ore.</i>")
+
+
+async def _avvisa_sbaratto_senza(adesso: int) -> bool:
+    """Ai SOLI moderatori, quando piu' persone in un giorno restano senza
+    un'offerta: al piu' un avviso ogni SBARATTO_SENZA_PAUSA_S. Il timbro
+    prima del messaggio, come `_avvisa_riserva_bassa`."""
+    senza = _sbaratto_casse["senza"]
+    if len({chi for chi, _f, _m in senza}) < SBARATTO_SENZA_AVVISO:
+        return False
+    if _sbaratto_casse["giorno"] != _giorno(adesso):
+        return False                    # e' passata la mezzanotte: non e' piu' «oggi»
+    try:
+        ultimo = int(float(timbro_letto(TIMBRO_SBARATTO_SENZA) or 0))
+    except (TypeError, ValueError):
+        ultimo = 0
+    if adesso - ultimo < SBARATTO_SENZA_PAUSA_S:
+        return False
+    timbro_scrivi(TIMBRO_SBARATTO_SENZA, str(adesso))
+    _sbaratto_casse["senza"] = set()
+    await notifica_admin(_testo_sbaratto_senza(senza), argomento="liquidita")
+    return True
+
+
 @app.post("/api/sbaratto/cassa")
 async def sbaratto_cassa(req: Request, x_tg_init_data: str = Header(""),
                          barattolo_sessione: str = Cookie("")):
@@ -54839,6 +54888,8 @@ async def sbaratto_cassa(req: Request, x_tg_init_data: str = Header(""),
             and _secchio_passa("sbaratto_cassa:tutti", SBARATTO_CASSE_TUTTI, 3600, adesso)):
         k = (S["giorno"], fascia, moneta, esito)
         S["conti"][k] = S["conti"].get(k, 0) + 1
+        if esito in ("poco", "no"):
+            S["senza"].add((_sbaratto_chi(S, uid), fascia, moneta))
     return {"ok": True}
 
 
@@ -54905,6 +54956,50 @@ def _sbaratto_offerte_ora(con, chi: int, adesso: int, fee: float, tariffa: float
     if VIA_EURO_ONCHAIN:
         righe += _righe_sbaratto_onchain(dict(_p2p_onchain_libro(chi) or {}, miei=[]))
     return righe
+
+
+def _sbaratto_copertura_ora(con, chi: int, adesso: int, fee: float, tariffa: float):
+    """`sbaratto_copertura` coi numeri di adesso; None se non si sa: manca il
+    cambio, la commissione o una fotografia fresca del libro."""
+    nostro = {"EUR": cambio_noto_ora(), "CHF": cambio_noto_ora("chf"),
+              "USDT": cambio_noto_ora("usd")}
+    if not (fee > 0 and nostro["EUR"] > 0) or \
+            adesso - int(_P2P_FOTO.get("quando") or 0) > SBARATTO_FOTO_VECCHIA_S:
+        return None
+    return sbaratto_copertura(
+        _sbaratto_offerte_ora(con, chi, adesso, fee, tariffa), fee, nostro,
+        _P2P_FOTO.get("prezzo"), adesso, sbaratto_tetto_articolo(nostro["EUR"]))
+
+
+_sbaratto_coperti = {"quando": 0, "dati": None}
+
+
+async def sbaratto_coperti(chi: int):
+    """Con che cosa si puo' pagare adesso con $₿aratto, per la riga «Adesso
+    mancano…» del salvadanaio (22 dic 2026, Andrea: «con più varietà c'è,
+    meglio è»): {metodi, monete}, o None se non si sa. Solo nomi, uguali per
+    tutti, tenuti un minuto. Un guasto non ferma il salvadanaio: None."""
+    adesso = int(time.time())
+    if adesso - _sbaratto_coperti["quando"] < 60:
+        return _sbaratto_coperti["dati"]
+    _sbaratto_coperti["quando"] = adesso
+
+    def conta():
+        con = db()
+        try:
+            return _sbaratto_copertura_ora(con, chi, adesso, _fee_p2p_ora(),
+                                           float(_ONCHAIN_TARIFFA["sat_vb"] or 2))
+        finally:
+            con.close()
+    try:
+        cop = await asyncio.to_thread(conta)
+    except Exception as e:
+        print(f"⚠️ $₿aratto, cosa manca: {type(e).__name__}: {e}", flush=True)
+        cop = None
+    _sbaratto_coperti["dati"] = None if cop is None else {
+        "metodi": sorted({m for x in cop for m in x["metodi"]}),
+        "monete": sorted({x["moneta"] for x in cop})}
+    return _sbaratto_coperti["dati"]
 
 
 def _sbaratto_acquisti(con, adesso: int) -> list:
@@ -54992,8 +55087,6 @@ def sbaratto_acquisti_di(acquisti, da: int, oggi: int) -> dict:
 
 def _sbaratto_admin_dati(chi: int, adesso: int, fee: float, tariffa: float) -> dict:
     """Il conto della rotta qui sotto, in un thread col suo database."""
-    nostro = {"EUR": cambio_noto_ora(), "CHF": cambio_noto_ora("chf"),
-              "USDT": cambio_noto_ora("usd")}
     con = db()
     try:
         try:
@@ -55002,13 +55095,7 @@ def _sbaratto_admin_dati(chi: int, adesso: int, fee: float, tariffa: float) -> d
         except sqlite3.OperationalError:
             casse = []
         acquisti = [a for a in _sbaratto_acquisti(con, adesso) if not e_admin(a["chi"])]
-        # senza una fotografia fresca del libro la copertura non si sa
-        copertura = None
-        if fee > 0 and nostro["EUR"] > 0 and \
-                adesso - int(_P2P_FOTO.get("quando") or 0) <= SBARATTO_FOTO_VECCHIA_S:
-            copertura = sbaratto_copertura(
-                _sbaratto_offerte_ora(con, chi, adesso, fee, tariffa), fee, nostro,
-                _P2P_FOTO.get("prezzo"), adesso, sbaratto_tetto_articolo(nostro["EUR"]))
+        copertura = _sbaratto_copertura_ora(con, chi, adesso, fee, tariffa)
     finally:
         con.close()
     # i periodi partono da una mezzanotte: o gli importi cambierebbero nel giorno
@@ -55019,7 +55106,7 @@ def _sbaratto_admin_dati(chi: int, adesso: int, fee: float, tariffa: float) -> d
         for g in (7, 30, 0)}
     return {"periodi": periodi, "copertura": copertura, "pochi": SBARATTO_POCHI,
             "cifre": list(SBARATTO_FASCE), "conta": SBARATTO_CONTA_CASSE, "dal": min((r[0] for r in casse), default=""),
-            "eur_per_btc": nostro["EUR"], "generato": adesso}
+            "eur_per_btc": cambio_noto_ora(), "generato": adesso}
 
 
 @app.get("/api/admin/sbaratto")
@@ -114633,6 +114720,7 @@ async def orologio_p2p():
             # LE CASSE DI $₿ARATTO contate in memoria (22 dic 2026)
             try:
                 await asyncio.wait_for(_giro_casse_sbaratto(), P2P_PASSATA_MAX_S)
+                await asyncio.wait_for(_avvisa_sbaratto_senza(int(time.time())), P2P_PASSATA_MAX_S)
             except Exception as e:
                 print(f"⚠️ Casse $₿aratto: battito saltato "
                       f"({type(e).__name__}: {e})", flush=True)
