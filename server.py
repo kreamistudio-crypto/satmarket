@@ -8040,6 +8040,24 @@ def spagnolo_ammesso(tg_id) -> bool:
     if g.get("LINGUA_SPAGNOLO") is not True:
         return False
     return g.get("LINGUA_SPAGNOLO_SOLO_ADMIN") is False or e_admin(tg_id)
+# IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese,
+# Andrea: «dobbiamo tradurre l'app similmente come abbiamo fatto con
+# l'inglese e lo spagnolo anche in tedesco e francese»): `lingua/de.js` e
+# `lingua/fr.js`, gemelli di en.js. UNA leva sola a testa, accesa di
+# serie e aperta a TUTTI: dal 18 dic una cosa che va in produzione e'
+# accesa per tutti, senza il giro «solo moderatori» delle prime due.
+# False nel config (o dal pannello) le spegne, e chi le leggeva torna
+# all'italiano.
+try:
+    from config import LINGUA_TEDESCO
+except ImportError:
+    LINGUA_TEDESCO = True
+LINGUA_TEDESCO = LINGUA_TEDESCO is True
+try:
+    from config import LINGUA_FRANCESE
+except ImportError:
+    LINGUA_FRANCESE = True
+LINGUA_FRANCESE = LINGUA_FRANCESE is True
 
 
 def lingua_ammessa(tg_id, lingua: str) -> bool:
@@ -8048,13 +8066,16 @@ def lingua_ammessa(tg_id, lingua: str) -> bool:
         return inglese_ammesso(tg_id)
     if lingua == "es":
         return spagnolo_ammesso(tg_id)
+    if lingua in ("de", "fr"):
+        return globals().get(LEVA_DEL_DIZIONARIO[lingua]) is True
     return lingua == "it"
 
 
 # la lista CHIUSA dei dizionari (regola ferrea 3: il nome arriva dal
 # client), con la leva che accende ciascuno
-LINGUE_FILE = ("en", "es")
-LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO"}
+LINGUE_FILE = ("en", "es", "de", "fr")
+LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO",
+                       "de": "LINGUA_TEDESCO", "fr": "LINGUA_FRANCESE"}
 
 
 # ═══ IL BOT E GLI AVVISI NELLA LINGUA DI CHI LI RICEVE (16 dic 2026) ═══
@@ -8079,7 +8100,7 @@ LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO"}
 # tramite `notifica`).
 # (16 dic 2026, cantiere spagnolo) un dizionario per lingua, stesse
 # regole: `traduci_en` e le sue sorelle prendono `lingua` ('en' di serie,
-# o 'es'); il nome resta quello di nascita.
+# o 'es', 'de', 'fr'); il nome resta quello di nascita.
 _DIZ_SERVER = {l: {"mtime": None, "secche": {}, "forme": {}} for l in LINGUE_FILE}
 _EN_SERVER = _DIZ_SERVER["en"]
 
@@ -8121,7 +8142,8 @@ def _carica_en_server(lingua: str = "en"):
             desin = tuple(bool(_RX_RADICE_DESINENZA.match(
                 (re.search(r"[A-Za-zÀ-ÿ]+$", prima_buco) or [""])[0]))
                 for prima_buco in k.split("{}")[:-1])
-            forme.setdefault(secchio, []).append((rx, v, pezzo, corta, desin))
+            forme.setdefault(secchio, []).append((rx, v, pezzo, corta, desin,
+                                                 len((re.match(r"((?:\{\})+) sats", k) or ["", ""])[1]) // 2))
     for lista in forme.values():
         lista.sort(key=lambda f: -len(f[2]))
     # LE RESE CHE SONO ANCHE CHIAVI (17 dic 2026, cantiere parole): «Sale»
@@ -8167,7 +8189,35 @@ _DATE_LINGUE = {
                     "septiembre", "octubre", "noviembre", "diciembre"),
            "corti": ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"),
            "giorni": ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"),
-           "gcorti": ("lun", "mar", "mié", "jue", "vie", "sáb", "dom"), "de": "de "}}
+           "gcorti": ("lun", "mar", "mié", "jue", "vie", "sáb", "dom"), "de": "de "},
+    # (22 dic 2026) il tedesco vuole il punto dopo il giorno («21. Dezember»)
+    "de": {"mesi": ("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August",
+                    "September", "Oktober", "November", "Dezember"),
+           "corti": ("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"),
+           "giorni": ("Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"),
+           "gcorti": ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"), "de": "", "punto": True},
+    "fr": {"mesi": ("janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+                    "septembre", "octobre", "novembre", "décembre"),
+           "corti": ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."),
+           "giorni": ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"),
+           "gcorti": ("lun", "mar", "mer", "jeu", "ven", "sam", "dim"), "de": ""}}
+# LE PAROLINE DAVANTI (22 dic 2026, cantiere tedesco-francese): «al 15
+# agosto», «a Luca», «di 12», «da 50 €» le compone il codice, e nessuna
+# voce le copre: la parolina restava italiana in tutte le lingue. Una
+# voce «da {}» ingoierebbe frasi intere, quindi e' una regola, stretta:
+# `_parolina_in_lingua`. Gemella di T_PAROLINE della pagina
+_PAROLINE = {
+    "en": {"il": "on ", "al": "", "dal": "from ", "entro": "by ", "a": "to ", "di": "of ", "da": "from "},
+    "es": {"il": "el ", "al": "el ", "dal": "desde el ", "entro": "antes del ", "a": "a ", "di": "de ", "da": "desde "},
+    "de": {"il": "am ", "al": "zum ", "dal": "ab dem ", "entro": "bis ", "a": "an ", "di": "von ", "da": "ab "},
+    "fr": {"il": "le ", "al": "au ", "dal": "à partir du ", "entro": "avant le ", "a": "à ", "di": "sur ", "da": "dès "}}
+# «alle 14:30»: dopo una data (o da sola), e dentro un buco («fino {}»)
+_ALLE = {"en": ("at ", ""), "es": ("a las ", "las "), "de": ("um ", ""), "fr": ("à ", "à ")}
+_RX_DATA_ALLE = re.compile(r"([\da-zà-ÿ]\.?) alle (\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)$", re.I)
+_RX_ALLE = re.compile(r"^alle (\d{1,2}[:.]\d{2}(?:[:.]\d{2})?)$", re.I)
+_RX_PAROLINA = re.compile(r"^(il |l'|al |all'|dal |dall'|entro il |entro l'|entro |ad? |di |da )(\S.*)$", re.I | re.S)
+_RX_DATA_CIFRE = re.compile(r"^\d{1,2}/\d{1,2}(/\d{2,4})?(,? \d{1,2}[:.]\d{2})?$")
+_RX_CIFRA_SOLA = re.compile(r"^\d[\d.,\u202f\xa0]*( ?(€|%|CHF|sats?))?$")
 _RX_DATA_MESE = re.compile(r"(^|[^A-Za-zÀ-ÿ])(\d{1,2}\s+)?(" + "|".join(_DATE_IT["mesi"]) + r")(?![A-Za-zÀ-ÿ])", re.I)
 _RX_DATA_MESE_CORTO = re.compile(r"(\d{1,2}\s+)(" + "|".join(_DATE_IT["corti"]) + r")(?![A-Za-zÀ-ÿ])", re.I)
 _RX_DATA_GIORNO = re.compile(r"(^|[^A-Za-zÀ-ÿ])(" + "|".join(_DATE_IT["giorni"]) + r")(?![A-Za-zÀ-ÿ])", re.I)
@@ -8181,7 +8231,7 @@ _RX_SEGNO = re.compile(r"^[^\w\s«“\"'(\[,.;:!?)\]]+\s+(?=[^\W\d_])")
 
 
 def data_in_lingua(s, lingua: str = "en", buco: bool = False):
-    """PURA: le parole della data nella lingua data ('en', 'es'); il resto
+    """PURA: le parole della data nella lingua data; il resto
     com'e'. Gemella di `dataInLingua` della pagina."""
     d = _DATE_LINGUE.get(lingua)
     if not d or not isinstance(s, str) or not re.search(r"[A-Za-zì]", s):
@@ -8189,17 +8239,20 @@ def data_in_lingua(s, lingua: str = "en", buco: bool = False):
 
     def maiu(it, x):
         return x[0].upper() + x[1:] if it[0] == it[0].upper() else x
+    def conta(n):
+        return n if not n or not d.get("punto") else n.rstrip() + ". "
     if buco and s.strip().lower() in _DATE_IT["corti"]:
         t = s.strip()
         return s.replace(t, maiu(t, d["corti"][_DATE_IT["corti"].index(t.lower())]))
-    s = _RX_DATA_MESE.sub(lambda m: m.group(1) + ((m.group(2) + d["de"]) if m.group(2) else "") + maiu(
+    s = _RX_DATA_MESE.sub(lambda m: m.group(1) + ((conta(m.group(2)) + d["de"]) if m.group(2) else "") + maiu(
         m.group(3), d["mesi"][_DATE_IT["mesi"].index(m.group(3).lower())]), s)
-    s = _RX_DATA_MESE_CORTO.sub(lambda m: m.group(1) + maiu(
+    s = _RX_DATA_MESE_CORTO.sub(lambda m: conta(m.group(1)) + maiu(
         m.group(2), d["corti"][_DATE_IT["corti"].index(m.group(2).lower())]), s)
     s = _RX_DATA_GIORNO.sub(lambda m: m.group(1) + maiu(
         m.group(2), d["giorni"][_DATE_IT["giorni"].index(m.group(2).lower())]), s)
-    return _RX_DATA_GIORNO_CORTO.sub(lambda m: m.group(1) + maiu(
+    s = _RX_DATA_GIORNO_CORTO.sub(lambda m: m.group(1) + maiu(
         m.group(2), d["gcorti"][_DATE_IT["gcorti"].index(m.group(2).lower())]) + m.group(3), s)
+    return _RX_DATA_ALLE.sub(lambda m: f"{m.group(1)} {_ALLE[lingua][0]}{m.group(2)}", s)
 
 
 def _solo_data(chiave: str, lingua: str, buco: bool = False):
@@ -8212,24 +8265,142 @@ def _solo_data(chiave: str, lingua: str, buco: bool = False):
     if buco and chiave.lower() in _DATE_IT["corti"]:
         return data
     resto = _RX_DATA_GIORNO.sub(r"\1", _RX_DATA_MESE_CORTO.sub(r"\1", _RX_DATA_MESE.sub(
-        r"\1\2", _RX_DATA_GIORNO_CORTO.sub(r"\1\3", chiave))))
+        r"\1\2", _RX_DATA_GIORNO_CORTO.sub(r"\1\3", _RX_DATA_ALLE.sub(r"\1 \2", chiave)))))
     return None if re.search(r"[A-Za-zÀ-ÿ]", resto) else data
 
 
+# «3 di 12», «(3 di 20)», «3 € di 5 €»: gemella di T_RX_CONTO della pagina
+_RX_CONTO = re.compile(r"^(\(?\d[\d.,]*(?: €)?) di (\d[\d.,]*(?: €)?\)?)$", re.ASCII)
+_CONTO = {"en": "of", "es": "de", "de": "von", "fr": "sur"}
+
+
+def _parolina_in_lingua(chiave: str, lingua: str, buco: bool):
+    """«al 15 agosto», «a Luca», «di 12», «da 50 €» nella lingua, o None.
+    Stretta apposta: «il/al/dal/entro» solo davanti a una data sola, «a» solo in
+    un buco e davanti a un nome (maiuscola o @), «di/da» solo quando il
+    testo intero e' la parolina e una cifra."""
+    conto = _RX_CONTO.match(chiave)
+    if conto and lingua in _CONTO:
+        return f"{conto.group(1)} {_CONTO[lingua]} {conto.group(2)}"
+    alle = _RX_ALLE.match(chiave)
+    if alle and lingua in _ALLE:
+        return _ALLE[lingua][1 if buco else 0] + alle.group(1)
+    m = _RX_PAROLINA.match(chiave)
+    tab, d = _PAROLINE.get(lingua), _DATE_LINGUE.get(lingua)
+    if not m or not tab or not d:
+        return None
+    parola, resto = m.group(1).strip().lower(), m.group(2)
+    parola = {"l'": "il", "all'": "al", "dall'": "dal", "ad": "a", "entro il": "entro", "entro l'": "entro"}.get(parola, parola)
+    # «fino a ven 12 dic, 14:30»: come «al»
+    if parola == "a" and buco and re.search(r"\d", resto) and not re.match(r"[@A-ZÀ-Þ]", resto):
+        parola = "al"
+    if parola in ("il", "al", "dal", "entro"):
+        data = data_in_lingua(resto, lingua)
+        note = {w.strip(".").lower() for k in ("mesi", "corti", "giorni", "gcorti") for w in d[k]} | {"de", *_ALLE[lingua][0].split()}
+        parole = re.findall(r"[A-Za-zÀ-ÿ]+", data)
+        if not (_RX_DATA_CIFRE.match(resto) or
+                (parole and all(w.lower() in note for w in parole))):
+            return None
+        resa = tab[parola] + data
+    elif parola == "a":
+        if not buco or not re.match(r"[@A-ZÀ-Þ]", resto) or len(resto.split()) > 3:
+            return None
+        resa = tab["a"] + resto
+    else:
+        if buco or not _RX_CIFRA_SOLA.match(resto):
+            return None
+        resa = tab[parola] + resto
+    return resa[0].upper() + resa[1:] if chiave[0].isupper() else resa
+
+
+# LE FRASI DETTE IN UN'ALTRA MONETA (22 dic 2026, cantiere
+# tedesco-francese): gemelle di `monetaAEuro`, `euroAMoneta` e
+# `traduciMoneta` della pagina, col perche' scritto la'. Gli avvisi girati
+# da `p2p_chf_frase`, `p2p_usdt_frase` e `p2p_coin_frase` non sono piu'
+# chiavi del dizionario: si torna agli euro, si cerca, si rimette la moneta
+_RX_MONETA = re.compile(r"\b(?:[Gg]li|degli|agli|tuoi|in) ([A-Z]{2}[A-Za-z]{1,3}|Dash)\b")
+_CONTI = {"en": ((r"\baccount\b", "wallet"),), "es": ((r"\b(la|tu) cuenta\b", r"\1 wallet"),),
+          "de": ((r"\bdeinem Konto\b", "deiner Wallet"), (r"\bdein Konto\b", "deine Wallet")),
+          "fr": ((r"\bcompte\b", "wallet"),)}
+
+
+def _moneta_a_euro(s: str):
+    """PURA: (testo in euro, sigla), o None se la frase non e' in
+    un'altra moneta o ha dentro anche euro veri."""
+    sigla = ""
+    if re.search(r"\bfranch?[io]\b|\dCHF|\d\sCHF\b", s, re.I):
+        sigla = "CHF"
+    elif re.search(r"\bUSDT\b", s):
+        sigla = "USDT"
+    else:
+        m = _RX_MONETA.search(s)
+        sigla = m.group(1) if m and m.group(1) not in ("EURO", "EUR") else ""
+    if not sigla:
+        return None
+    if sigla not in ("CHF", "USDT"):
+        s = s.replace("🪙", "💶").replace("€ in " + sigla, "€")
+        return re.sub(r"\b" + re.escape(sigla) + r"\b", "euro", s), sigla
+    if re.search(r"€|\beuro\b", s, re.I):
+        return None
+    if sigla == "CHF":
+        s = re.sub(r"(\d\s)CHF\b", r"\1€", s.replace("🇨🇭", "💶"))
+        for vecchio, nuovo in (("I franchi", "Gli euro"), ("i franchi", "gli euro"), ("dei franchi", "degli euro"),
+                               ("Un franco", "Un euro"), ("un franco", "un euro")):
+            s = re.sub(r"\b" + vecchio, nuovo, s)
+        s = re.sub(r"\bfranchi\b", "euro", re.sub(r"\bFranchi\b", "Euro", s))
+    else:
+        s = re.sub(r"\bUSDT\b", "euro", re.sub(r"(\d\s)USDT\b", r"\1€", s.replace("💵", "💶")))
+    return s, sigla
+
+
+def _euro_a_moneta(s: str, sigla: str, lingua: str, conti: bool = False) -> str:
+    """PURA: la resa scritta per gli euro, detta nella moneta."""
+    for r, n in _CONTI.get(lingua, ()) if conti else ():
+        s = re.sub(r, n, s)
+    if sigla == "CHF":
+        s = s.replace("💶", "🇨🇭").replace("€", "CHF")
+        if lingua == "de":
+            return re.sub(r"\bEuro\b", "Franken", s)
+        nome = "franco" if lingua == "es" else "franc"
+        if lingua == "fr":
+            s = re.sub(r"l'euro\b", "le franc", re.sub(r"d'euros\b", "de francs", s))
+        return re.sub(r"\bEuro(s?)\b", nome.capitalize() + r"\1", re.sub(r"\beuro(s?)\b", nome + r"\1", s))
+    if sigla == "USDT":
+        s = s.replace("💶", "💵").replace("€", "USDT")
+    else:
+        s = s.replace("💶", "🪙").replace("€", "€ in " + sigla)
+    return re.sub(r"\b[Ee]uros?\b", sigla, s)
+
+
+def _traduci_moneta(chiave: str, fondo: bool, lingua: str):
+    """La frase in franchi, USDT o in una moneta, tradotta passando dalla
+    sua voce in euro; None se non c'e'."""
+    m = _moneta_a_euro(chiave)
+    if not m or m[0] == chiave:
+        return None
+    conto = re.sub(r"\b([Cc])ontrolla il tuo conto\b", r"\1ontrolla il conto",
+                   re.sub(r"\b(sul|il) tuo wallet\b", r"\1 tuo conto", m[0]))
+    for t, conti in ((m[0], False), (conto, True)):
+        if (t != m[0] or not conti) and traduci_en(t, True, lingua) is not None:
+            return _euro_a_moneta(traduci_en(t, fondo, lingua), m[1], lingua, conti)
+    return None
+
+
 def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
-    """PURA (dato il dizionario): la frase inglese (o spagnola, con
-    `lingua="es"`), o None. La gemella di `traduci` della pagina, riga per
+    """PURA (dato il dizionario): la frase inglese (o nell'altra lingua
+    data con `lingua`), o None. La gemella di `traduci` della pagina, riga per
     riga: se cambia una, cambia l'altra (`prove_bot_inglese` le mette a
     confronto sugli stessi casi)."""
     d = _carica_en_server(lingua)
-    chiave = re.sub(r"\s+", " ", str(testo or "")).strip()
+    # lo spazio fine (U+202F) fra le migliaia non si ripiega: vedi T_SPAZI
+    chiave = re.sub(r"[^\S\u202f]+", " ", str(testo or "")).strip()
     if not chiave:
         return None
     if chiave in d["secche"]:
         return d["secche"][chiave]
     prima = chiave.split(" ", 1)[0]
     for forme in (d["forme"].get(prima), d["forme"].get("")):
-        for rx, resa, pezzo, corta, desin in forme or ():
+        for rx, resa, pezzo, corta, desin, sats in forme or ():
             if pezzo and pezzo not in chiave:
                 continue
             m = rx.match(chiave)
@@ -8238,9 +8409,12 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
             gruppi = m.groups()
             if any(_RX_FRASE_INGOIATA.search(g) for g in gruppi):
                 continue
-            if corta and len(gruppi[0].strip().split()) > 2:
+            if corta and len(re.split(r"[^\S\u202f]+", gruppi[0].strip())) > 2:
                 continue
             if any(dd and not _RX_CATTURA_DESINENZA.match(g or "") for dd, g in zip(desin, gruppi)):
+                continue
+            prime = "".join(g or "" for g in gruppi[:sats])
+            if re.search(r"[A-Za-zÀ-ÿ]", prime) and not re.search(r"\d", prime):
                 continue
             fila = iter(range(len(gruppi)))
 
@@ -8250,13 +8424,18 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
                 # una lettera sola non si traduce (16 dic 2026): due buchi
                 # attaccati («Lv. {} · {}{}») ne danno una al primo, e la
                 # «M» di «Maestro» diventava la «T» di martedi'
-                return g if fondo or len(g) < 2 else (traduci_en(g, True, lingua) or g)
+                r = None if fondo or len(g) < 2 else traduci_en(g, True, lingua)
+                # gli spazi ai bordi restano
+                return g if not r else re.match(r"\s*", g).group(0) + r.strip() + g[len(g.rstrip()):]
 
             def metti(mm):
                 n = mm.group(1)
                 i = int(n) - 1 if n else next(fila, len(gruppi))
                 return dentro(gruppi[i]) if 0 <= i < len(gruppi) else ""
-            return re.sub(r"\{(\d*)\}", metti, resa)
+            return re.sub(" {2,}", " ", re.sub(r"\{(\d*)\}", metti, resa))
+    moneta = _traduci_moneta(chiave, fondo, lingua)
+    if moneta is not None:
+        return moneta
     if not fondo:
         pezzi, da = [], 0
         for c in _RX_TAGLIO_FRASI.finditer(chiave):
@@ -8274,8 +8453,30 @@ def traduci_en(testo: str, fondo: bool = False, lingua: str = "en"):
         r = traduci_en(chiave[segno.end():], fondo, lingua)
         if r is not None:
             return segno.group(0) + r
-    # (17 dic 2026) nessuna voce, ma una data sola: «21 dicembre»
-    return _solo_data(chiave, lingua, fondo)
+    # (17 dic 2026) nessuna voce, ma una data sola: «21 dicembre»; e
+    # (22 dic 2026) una parolina davanti a una data, un nome o una cifra
+    data = _solo_data(chiave, lingua, fondo)
+    return data if data is not None else _parolina_in_lingua(chiave, lingua, fondo)
+
+
+def _bordi_resa(s: str, resa: str, lingua: str) -> tuple:
+    """(testa, coda): gli spazi ai bordi di un pezzo tradotto. Quelli
+    dell'italiano, piu' dove la resa si attaccherebbe al grassetto accanto
+    («l'» + ora → «theexact») e lo spazio francese prima di : ; ! ? » e
+    dopo «. Gemella di `bordiResa` della pagina."""
+    testa = re.match(r"\s*", s).group(0)
+    coda = s[len(s.rstrip()):]
+    if lingua == "fr" and re.match(r"[:;!?»]", resa):
+        testa = "\u00a0"
+    elif testa and re.match(r"[,.:;!?)]", resa) and not re.match(r"\s+[,.:;!?)]", s):
+        testa = ""
+    elif not testa and re.match(r"[,.;:)»…]", s) and re.match(r"[^\W_]|[«“„(]", resa):
+        testa = " "
+    if lingua == "fr" and resa.endswith("«"):
+        coda = "\u00a0"
+    elif not coda and s.endswith("'") and not re.search(r"['’\s-]$", resa):
+        coda = " "
+    return testa, coda
 
 
 def traduci_pezzo_en(testo: str, lingua: str = "en"):
@@ -8319,18 +8520,17 @@ def traduci_messaggio_en(testo: str, lingua: str = "en",
         if resa is None:
             out.append(pezzo)
             continue
-        testa = re.match(r"\s*", pezzo).group(0)
-        coda = pezzo[len(pezzo.rstrip()):]
+        testa, coda = _bordi_resa(html.unescape(pezzo), resa, lingua)
         # il pezzo arrivava scappato (HTML di Telegram): la resa pure
         out.append(testa + (html.escape(resa, quote=False) if pezzo != html.unescape(pezzo) or "<" in resa or ">" in resa or "&" in resa else resa) + coda)
     return "".join(out)
 
 
 def lingua_di(tg_id) -> str:
-    """'it', 'en' o 'es': la lingua in cui il server scrive a questa
+    """'it', 'en', 'es', 'de' o 'fr': la lingua in cui il server scrive a questa
     persona — quella che ha scelto, se le leve gliela concedono."""
     try:
-        if not (inglese_ammesso(tg_id) or spagnolo_ammesso(tg_id)):
+        if not any(lingua_ammessa(tg_id, l) for l in LINGUE_FILE):
             return "it"
         con = db()
         try:
@@ -8339,7 +8539,7 @@ def lingua_di(tg_id) -> str:
         finally:
             con.close()
         l = (r["lingua"] or "") if r else ""
-        return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"
+        return l if l in LINGUE_FILE and lingua_ammessa(tg_id, l) else "it"
     except Exception:
         return "it"
 
@@ -8403,17 +8603,17 @@ def _bot_api_in_lingua(metodo: str, dati: dict) -> dict:
 
 
 def lingua_valida(l) -> str:
-    """'it', 'en' o 'es' (la lista chiusa: arriva dal client), '' se non
-    vale."""
+    """'it' o una di LINGUE_FILE (la lista chiusa: arriva dal client),
+    '' se non vale."""
     l = str(l or "").strip().lower()
-    return l if l in ("it", "en", "es") else ""
+    return l if l == "it" or l in LINGUE_FILE else ""
 
 
 def ricorda_lingua_telegram(tg_id, codice) -> None:
     """Chi scrive al bot e non ha mai aperto l'app: la sua lingua e'
     quella del suo Telegram, con la stessa regola della pagina
-    (`linguaApp`: «it…» o niente → italiano, «es…» → spagnolo, il resto
-    → inglese).
+    (`linguaApp`: «it…» o niente → italiano, «es…» → spagnolo, «de…» →
+    tedesco, «fr…» → francese, il resto → inglese).
     Scrive SOLO se la lingua e' ancora vuota: quella detta dalla pagina
     (o scelta nel cassetto «🌐 Lingua») vince sempre."""
     codice = str(codice or "").strip().lower()
@@ -8424,8 +8624,8 @@ def ricorda_lingua_telegram(tg_id, codice) -> None:
         try:
             con.execute("UPDATE utenti SET lingua=? WHERE tg_id=? "
                         "AND COALESCE(lingua,'')=''",
-                        ("it" if codice.startswith("it") else
-                         "es" if codice.startswith("es") else "en", int(tg_id)))
+                        (codice[:2] if codice[:2] in ("it", "es", "de", "fr")
+                         else "en", int(tg_id)))
             con.commit()
         finally:
             con.close()
@@ -8437,7 +8637,7 @@ def ricorda_lingua_telegram(tg_id, codice) -> None:
 async def imposta_lingua(req: Request, x_tg_init_data: str = Header(""),
                          barattolo_sessione: str = Cookie("")):
     """La lingua in cui il server scrive a questa persona (bot, avvisi):
-    la manda la pagina, quella che l'app parla. `{lingua: 'it'|'en'|'es'}`.
+    la manda la pagina, quella che l'app parla. `{lingua: 'it'|'en'|'es'|'de'|'fr'}`.
     Salvarla e' sempre permesso; chi la riceve in inglese lo decide
     `lingua_di` (leva e solo-moderatori), al momento di scrivere."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
@@ -32756,7 +32956,12 @@ def _titolo_per_avviso(ordine_id) -> str:
 SATS_IN_SOLDI = {
     "it": ((r"\b([Ii]|[Tt]uoi) sats\b", r"\1 soldi"),),
     "en": ((r"\b([Tt]he|[Yy]our) sats\b", r"\1 funds"),),
-    "es": ((r"\b([Ll]os|[Tt]us) sats\b", r"\1 fondos"),)}
+    "es": ((r"\b([Ll]os|[Tt]us) sats\b", r"\1 fondos"),),
+    # (22 dic 2026, tedesco-francese) «die Gelder» e non «das Geld»: resta
+    # al plurale come «die sats», e il verbo della frase non cambia
+    "de": ((r"\b([Dd]en|[Dd]einen) sats\b", r"\1 Geldern"),
+           (r"\b([Dd]ie|[Dd]er|[Dd]eine|[Dd]einer) sats\b", r"\1 Gelder")),
+    "fr": ((r"\b([Ll]es|[Tt]es|[Dd]es|[Aa]ux) sats\b", r"\1 fonds"),)}
 # ...mai dove i sats arrivano a LUI: un rimborso e' in sats davvero, e
 # «i soldi tornano a te» gli prometterebbe degli euro
 SATS_CHE_TORNANO = re.compile(
@@ -45812,7 +46017,8 @@ TRADUZIONI_RIPROVA_DOPO_S = 6 * 3600
 # (le piu' lunghe dei 20 annunci veri stavano sotto i 2.000 caratteri)
 TRADUZIONI_MAX_CARATTERI = 8000
 _POOL_TRADUZIONI = None          # nasce al primo uso
-NOMI_LINGUE_TRADUZIONE = {"en": "inglese", "es": "spagnolo di Spagna"}
+NOMI_LINGUE_TRADUZIONE = {"en": "inglese", "es": "spagnolo di Spagna",
+                          "de": "tedesco", "fr": "francese"}
 
 _SISTEMA_TRADUZIONE = (
     "Traduci in {lingua} il testo di un annuncio di un mercatino dell'usato "
@@ -45870,7 +46076,7 @@ def _tabella_tradotti(con) -> None:
             -- testo e' stata fatta la traduzione: cambiato il testo,
             -- l'impronta non torna e la si rifa'.
             annuncio_id INTEGER NOT NULL,
-            lingua TEXT NOT NULL,             -- 'en' | 'es'
+            lingua TEXT NOT NULL,             -- 'en' | 'es' | 'de' | 'fr'
             h_titolo TEXT DEFAULT '',
             titolo TEXT DEFAULT '',
             h_scheda TEXT DEFAULT '',         -- impronta di titolo + descrizione
@@ -45943,8 +46149,8 @@ def traduzioni_possibili() -> bool:
 
 def lingue_da_tradurre() -> list:
     """Le lingue che qualcuno puo' leggere: quelle con la leva accesa."""
-    return [l for l in ("en", "es")
-            if (LINGUA_INGLESE if l == "en" else LINGUA_SPAGNOLO)]
+    return [l for l in LINGUE_FILE
+            if globals().get(LEVA_DEL_DIZIONARIO[l]) is True]
 
 
 def _chiedi_traduzione(sistema: str, contenuto: str, schema: dict,
@@ -57202,13 +57408,32 @@ def _leve_stato():
                          "gli altri leggono in italiano",
                   spento="lo spagnolo lo vede chi ha Telegram in spagnolo, "
                          "e chiunque lo sceglie dal Profilo"),
+            # IL TEDESCO E IL FRANCESE (22 dic 2026): una leva a testa,
+            # aperti a tutti
+            _leva("App in tedesco (dizionario lingua/de.js)",
+                  "LINGUA_TEDESCO", LINGUA_TEDESCO,
+                  acceso="l'app, il bot, gli avvisi e gli annunci sono "
+                         "tradotti in tedesco: li legge chi ha Telegram o "
+                         "il browser in tedesco, o sceglie Deutsch dal menu "
+                         "🌍 o da «🌐 Lingua» nel Profilo",
+                  spento="il dizionario tedesco risponde 404: chi l'aveva "
+                         "scelto legge in italiano"),
+            _leva("App in francese (dizionario lingua/fr.js)",
+                  "LINGUA_FRANCESE", LINGUA_FRANCESE,
+                  acceso="l'app, il bot, gli avvisi e gli annunci sono "
+                         "tradotti in francese: li legge chi ha Telegram o "
+                         "il browser in francese, o sceglie Français dal menu "
+                         "🌍 o da «🌐 Lingua» nel Profilo",
+                  spento="il dizionario francese risponde 404: chi l'aveva "
+                         "scelto legge in italiano"),
             # (16 dic 2026, cantiere vetrina-paesi) la pillola 🌍 in home
             _leva("Vetrina di tutti i paesi (pillola 🌍 in home)",
                   "VETRINA_PAESI", bool(VETRINA_PAESI),
                   acceso="in home c'è la pillola 🌍: la vetrina mostra prima "
                          "gli annunci del paese di chi guarda, poi quelli che "
                          "spediscono lì, poi il resto; dal menu si sceglie "
-                         "«Solo Italia/Spagna/Svizzera» e la lingua",
+                         "«Solo Italia/Spagna/Svizzera/Germania/Francia» "
+                         "e la lingua",
                   spento="la vetrina è quella di sempre, senza pillola e "
                          "senza filtro per paese"),
             # (17 dic 2026, cantiere annunci-tradotti) Sonnet traduce
@@ -83289,6 +83514,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # dizionario; la pagina se lo ricorda per la prossima apertura
     profilo["inglese"] = inglese_ammesso(user["id"])
     profilo["spagnolo"] = spagnolo_ammesso(user["id"])
+    profilo["tedesco"] = lingua_ammessa(user["id"], "de")
+    profilo["francese"] = lingua_ammessa(user["id"], "fr")
     # la lingua in cui il server gli scrive: la pagina la riallinea alla
     # sua se diverge (`POST /api/me/lingua`)
     profilo["lingua"] = profilo.get("lingua") or ""
@@ -170427,8 +170654,8 @@ def lingua_file(codice: str):
     dello sha256 del file (`LINGUA_VER`, provato in
     `prove_lingua_inglese`), quindi la cache di un giorno non trattiene
     mai una versione vecchia. Lista chiusa `LINGUE_FILE` (regola ferrea
-    3). A leva spenta (LINGUA_INGLESE per en, LINGUA_SPAGNOLO per es,
-    `LEVA_DEL_DIZIONARIO`) e' un 404 come un nome che non c'e': la pagina
+    3). A leva spenta (`LEVA_DEL_DIZIONARIO`: LINGUA_INGLESE per
+    en, LINGUA_SPAGNOLO per es, LINGUA_TEDESCO per de, LINGUA_FRANCESE per fr) e' un 404 come un nome che non c'e': la pagina
     resta in italiano, senza sapere perche'."""
     if codice not in LINGUE_FILE or globals().get(LEVA_DEL_DIZIONARIO[codice]) is not True:
         raise HTTPException(404, "Non trovato")

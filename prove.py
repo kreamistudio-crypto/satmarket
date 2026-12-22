@@ -21642,6 +21642,7 @@ def prove_spedisci_entro():
           "const rigaCorretto = () => '', filaTracking = () => '', "
           "copiaTracking = () => '';\n"
           "const inPagamento = () => false, dataAppuntamento = () => '';\n"
+          "const pagatoInEuroOrdine = () => null;\n"
           "const rigaPagato = () => '', rigaSpedito = () => '';\n"
           "const annulloVenditore = () => false, annullataPagata = () => false, annulloOspite = () => false;\n"
           "const TEMPI = {confermaDig: 72};\n"
@@ -47862,7 +47863,8 @@ def prove_anteprime():
     # li' dentro certifica una pulizia che non c'e'.
     cucito = _re.sub(r'"\s*\n\s*f?"', "", _SORGENTE)
     grezzi = [m for m in _re.findall(r"\{[^{}]*\} ?sats", cucito)
-              if "_fmt_sats" not in m]
+              # ("{0,8}sats" e' un'espressione regolare, `SATS_CHE_TORNANO`)
+              if "_fmt_sats" not in m and m != "{0,8}sats"]
     # I TRE superstiti, e nessuno di loro e' testo per una persona:
     # una riga di journal (log diagnostico, un lettore solo) e le due
     # righe di prosa del NIP-99 che ripetono i tag a parole. Erano
@@ -65275,6 +65277,8 @@ LEVE_NEL_LIBRO = {
     "LINGUA_INGLESE_SOLO_ADMIN": "«Inglese solo ai moderatori»",
     "LINGUA_SPAGNOLO": "Barattolo in spagnolo",
     "LINGUA_SPAGNOLO_SOLO_ADMIN": "«Spagnolo solo ai moderatori»",
+    "LINGUA_TEDESCO": "Barattolo in tedesco",
+    "LINGUA_FRANCESE": "Barattolo in francese",
     # la vetrina di tutti i paesi (16 dic 2026, cantiere vetrina-paesi)
     "VETRINA_PAESI": "La vetrina di tutti i paesi",
     # gli annunci tradotti da Sonnet (17 dic 2026, cantiere annunci-tradotti)
@@ -166913,6 +166917,7 @@ def prove_spunta_rimborso():
           "const dataAppuntamento = () => '';\n"
           # le righe piccole dei passi (17 nov 2026, spedisci-entro):
           # le prova la loro sezione, qui tacciono
+          "const pagatoInEuroOrdine = () => null;\n"
           "const rigaPagato = () => '';\n"
           "const rigaSpedito = () => '';\n"
           "const TEMPI = {confermaDig: 72};\n"
@@ -191282,10 +191287,10 @@ def prove_mappa_sezioni():
 
     # --- 2) IL DIZIONARIO -----------------------------------------------------
     voci = {}
-    for f in ("en", "es"):
+    for f in ("en", "es", "de", "fr"):
         testo = open(os.path.join("lingua", f + ".js"), encoding="utf-8").read()
         voci[f] = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M))
-    prova("le frasi nuove ci sono in inglese e in spagnolo", [],
+    prova("le frasi nuove ci sono in inglese, spagnolo, tedesco e francese", [],
           sorted(k + " (" + f + ")" for f in voci for k in (
               "🗺️ Mappa", "Da concordare", "Mappa delle case coi prezzi",
               "Mappa dei lavori coi prezzi") if k not in voci[f]))
@@ -191443,13 +191448,13 @@ def prove_brum_mappa_utile():
 
     # --- 2) IL DIZIONARIO -----------------------------------------------------
     voci = {}
-    for f in ("en", "es"):
+    for f in ("en", "es", "de", "fr"):
         testo = open(os.path.join("lingua", f + ".js"), encoding="utf-8").read()
         voci[f] = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M))
     prova("i giorni corti da soli e la «e» NON sono voci del dizionario "
           "(«mar» da solo e' anche marzo): li scrive la pagina nella lingua", [],
           sorted(k for f in voci for k in voci[f] & {"lun", "mar", "mer", "gio", "ven", "sab", "dom", "e"}))
-    prova("...le frasi nuove del foglio si', in inglese e in spagnolo", [],
+    prova("...le frasi nuove del foglio si', nelle quattro lingue", [],
           sorted(k + " (" + f + ")" for f in voci for k in (
               "✌️ Usa due dita per muovere la mappa", "Le strade dei prossimi 14 giorni",
               "Quando passa", "Cosa puoi fare", "{} città", "Ogni", "Tutti i giorni",
@@ -211689,6 +211694,7 @@ def prove_annullata_pagata():
           "const dataAppuntamento = () => '';\n"
           # le righe piccole dei passi (17 nov 2026, spedisci-entro):
           # le prova la loro sezione, qui tacciono
+          "const pagatoInEuroOrdine = () => null;\n"
           "const rigaPagato = () => '';\n"
           "const rigaSpedito = () => '';\n"
           "const TEMPI = {confermaDig: 72};\n"
@@ -230137,6 +230143,18 @@ def prove_annunci_tradotti():
                      "titoli_da_tradurre", "timbra_titoli_tradotti",
                      "_traduzione_permessa", "traduci_scheda"):
             exec(pezzo(nome), amb)
+        # (22 dic 2026, tedesco-francese) l'elenco delle lingue e le leve
+        # vengono da li': qui sono accese inglese e spagnolo, e basta
+        i = src.index("\nLINGUE_FILE = (") + 1
+        exec(src[i:src.index("}", i) + 1], amb)
+        due = amb["lingue_da_tradurre"]()
+        amb.update({"LINGUA_TEDESCO": True, "LINGUA_FRANCESE": True})
+        quattro = amb["lingue_da_tradurre"]()
+        amb.update({"LINGUA_TEDESCO": False, "LINGUA_FRANCESE": False})
+        prova("annunci tradotti: una lingua per ogni leva accesa, tedesco e francese compresi, "
+              "e ognuna ha il suo nome per chi traduce",
+              [["en", "es"], ["en", "es", "de", "fr"], []],
+              [due, quattro, [x for x in quattro if x not in amb["NOMI_LINGUE_TRADUZIONE"]]])
         exec("async " + pezzo("annuncio_tradotto"), amb)
         exec("async " + pezzo("_nel_recinto"), amb)
         exec("async " + pezzo("_giro_titoli_tradotti"), amb)
@@ -230222,7 +230240,7 @@ def prove_annunci_tradotti():
     prova("tradotti: mai a chi l'ha scritto, mai una lingua non concessa o "
           "inventata, mai un annuncio non in vendita senza traduzione",
           ({"tradotto": False},) * 4,
-          (chiedi(3, 7), chiedi(1, 8), chiedi(1, 7, "fr"), chiedi(4, 7)))
+          (chiedi(3, 7), chiedi(1, 8), chiedi(1, 7, "pt"), chiedi(4, 7)))
     prova("tradotti: un annuncio gia' nella lingua di chi legge = uguale, "
           "nessuna nota", {"tradotto": False, "uguale": True}, chiedi(2, 7))
     # due persone insieme sulla stessa scheda: una chiamata sola
@@ -230690,10 +230708,10 @@ def prove_bandiera_card():
           "${szBandiera(l)}" in pezzo_js(mini, "function szCardBottega(l){", "\n}"))
     prova("la targa non dice piu' sempre «I»", (False, True),
           ("<i>I</i>" in carte, "<i>${szSiglaTarga(l)}</i>" in carte))
-    prova("le frasi del titolo hanno inglese e spagnolo", [],
+    prova("le frasi del titolo ci sono nelle quattro lingue", [],
           [f for f in ("Parte dall'Italia", "Parte dalla Spagna",
                        "Parte dalla Svizzera", "Parte da: {}")
-           for d in ("en", "es")
+           for d in ("en", "es", "de", "fr")
            if f'"{f}": ' not in open(f"lingua/{d}.js", encoding="utf-8").read()])
 
 
@@ -230758,12 +230776,12 @@ def prove_bz_estero():
     prova("Pubblica: solo col tabacchino, col lato del libro, in cima al foglio", (True, True),
           ("const estero = tabMetodo && typeof notaBzEstero === 'function' ? notaBzEstero(compro ? 'compro' : 'vendo') : '';" in rend,
            "    estero + consiglio + valuta + metodi + zona + importo" in rend))
-    prova("le quattro frasi hanno inglese e spagnolo", [],
+    prova("le quattro frasi ci sono nelle quattro lingue", [],
           [f for f in ("Ordini su amazon.it",
                        "Prima di pagare, controlla che spedisca nel tuo paese e che ti lasci scegliere «Paga in contanti».",
                        "Si paga solo in Italia",
                        "Il PayCode di Amazon si paga in contanti nei tabacchini e nelle edicole in Italia.")
-           for d in ("en", "es")
+           for d in ("en", "es", "de", "fr")
            if f'"{f}": ' not in open(f"lingua/{d}.js", encoding="utf-8").read()])
 
 
@@ -230808,12 +230826,15 @@ def prove_lingua_inglese():
     prova("inglese: la pagina chiede il dizionario con quella versione, "
           "solo a chi legge in inglese ed e' ammesso (16 dic: /api/me "
           "«inglese», ricordato in barattolo_inglese)", (True, True, True),
-          ("s.src = '/lingua/' + l + '.js?v=' + (l === 'es' ? LINGUA_VER_ES : LINGUA_VER);" in mini,
+          ("s.src = '/lingua/' + l + '.js?v='\n    + ({es: LINGUA_VER_ES, de: LINGUA_VER_DE, "
+           "fr: LINGUA_VER_FR}[l] || LINGUA_VER);" in mini,
            mini.count("if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());") == 2
            and "return localStorage.getItem('barattolo_inglese') === '1';" in mini
-           and "return localStorage.getItem('barattolo_spagnolo') === '1';" in mini,
-           "\nlingua/en.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()
-           and "\nlingua/es.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()))
+           and "const ricordo = {es: 'barattolo_spagnolo', de: 'barattolo_tedesco', "
+               "fr: 'barattolo_francese'}[l];" in mini
+           and "try { return localStorage.getItem(ricordo) === '1'; }" in mini,
+           all(f"\nlingua/{l}.js text eol=lf" in open(".gitattributes", encoding="utf-8").read()
+               for l in ("en", "es", "de", "fr"))))
 
     # --- 1bis. LO SPAGNOLO, il gemello (16 dic 2026, cantiere spagnolo) ---
     # Le STESSE chiavi di en.js, nello stesso numero: una frase nuova
@@ -230829,6 +230850,28 @@ def prove_lingua_inglese():
     prova("spagnolo: lingua/es.js ha esattamente le chiavi di lingua/en.js "
           "(una frase nuova va in tutti e due)", ([], []),
           (sorted(set(chiavi_en) - set(chiavi_es))[:40], sorted(set(chiavi_es) - set(chiavi_en))[:40]))
+
+    # --- 1ter. IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere
+    # tedesco-francese), gli altri due gemelli: stesse chiavi e stesso
+    # patto. Da qui una frase nuova va in TUTTI E QUATTRO i file ---
+    altri = {}
+    for lingua, nome in (("de", "tedesco"), ("fr", "francese")):
+        g = open(os.path.join("lingua", lingua + ".js"), "rb").read()
+        altri[lingua] = g.decode("utf-8")
+        v = re.search(r"const LINGUA_VER_%s = '([0-9a-f]+)';" % lingua.upper(), mini)
+        prova(f"{nome}: LINGUA_VER_{lingua.upper()} e' l'inizio dello sha256 di lingua/{lingua}.js",
+              _hl.sha256(g).hexdigest()[:10], v and v.group(1))
+        chiavi_x = re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', altri[lingua], re.M)
+        prova(f"{nome}: lingua/{lingua}.js ha esattamente le chiavi di lingua/en.js, "
+              "nello stesso ordine e senza doppioni", ([], [], True),
+              (sorted(set(chiavi_en) - set(chiavi_x))[:40], sorted(set(chiavi_x) - set(chiavi_en))[:40],
+               chiavi_x == chiavi_es and len(chiavi_x) == len(set(chiavi_x))))
+    # il francese vuole lo spazio (che non va a capo) prima di : ; ! ? »
+    # e dopo «: uno spazio normale li' manda a capo il segno da solo
+    prova("francese: davanti a : ; ! ? e dentro « » lo spazio e' quello che "
+          "non va a capo (U+00A0)", [],
+          [r.strip()[:200] for r in altri["fr"].split("\n") if re.match(r'\s*"', r)
+           and re.search(r"« | »| [;!?](?=[ \"]|$)", r.split('": "', 1)[-1])][:20])
 
     # --- 2. il dizionario ---
     chiavi_testo = re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M)
@@ -230870,6 +230913,15 @@ console.log(JSON.stringify({quante: Object.keys(d).length, guai}));
         prova("spagnolo: il dizionario si carica, con le stesse voci "
               "dell'inglese, segnaposto in pari e rese piene",
               (len(set(chiavi_en)), []), (esito_es.get("quante"), esito_es.get("guai")))
+    for lingua, nome in (("de", "tedesco"), ("fr", "francese")):
+        esito_x = _node_banco(banco.replace(testo, altri[lingua]).replace(
+            "globalThis.BARATTOLO_LINGUE.en;", f"globalThis.BARATTOLO_LINGUE.{lingua};"))
+        if esito_x is None:
+            salta(f"il dizionario {nome} in node", "node non c'e'")
+        else:
+            prova(f"{nome}: il dizionario si carica, con le stesse voci "
+                  "dell'inglese, segnaposto in pari e rese piene",
+                  (len(set(chiavi_en)), []), (esito_x.get("quante"), esito_x.get("guai")))
 
     # --- 3. le chiavi stanno nella pagina ---
     import html as _html
@@ -230892,7 +230944,8 @@ console.log(JSON.stringify({quante: Object.keys(d).length, guai}));
     # --- 4. il traduttore ---
     trad = pezzo_js(mini, "let LINGUA = (typeof linguaApp === 'function')",
                     "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
-    lingua = pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
+    lingua = (pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
+              + pezzo_js(mini, "function linguaConcessa(", "\n}") + "\n}\n")
     fmt_riga = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
     banco = r"""
 globalThis.self = globalThis;
@@ -230923,8 +230976,20 @@ window.Telegram.WebApp.initDataUnsafe.user.language_code = 'es';
 out.tgEs = linguaApp();
 window.Telegram = undefined; navigator.language = 'es-ES'; out.browserEs = linguaApp();
 location.search = '?lingua=es'; out.paramEs = [linguaApp(), scatola.barattolo_lingua];
-location.search = '?lingua=fr'; out.paramFr = linguaApp();
+/* una lingua che non c'e' (il portoghese) non si sceglie dal link */
+location.search = '?lingua=pt'; out.paramPt = linguaApp();
 location.search = '';
+/* il tedesco e il francese (22 dic 2026), e chi legge in un'altra
+   lingua ancora: l'inglese */
+delete scatola.barattolo_lingua;
+navigator.language = 'de-AT'; out.browserDe = linguaApp();
+navigator.language = 'fr-CA'; out.browserFr = linguaApp();
+navigator.language = 'pt-PT'; out.browserPt = linguaApp();
+location.search = '?lingua=fr'; out.paramFr = [linguaApp(), scatola.barattolo_lingua];
+location.search = '';
+out.concessaDe = [linguaConcessa('de'), linguaConcessa('fr'), linguaConcessa('pt')];
+scatola.barattolo_tedesco = '1'; scatola.barattolo_francese = '1';
+out.concessaDopo = [linguaConcessa('de'), linguaConcessa('fr'), linguaConcessa('pt')];
 caricaDizionario({"Ciao": "Hello", "{} oggetti": "{} items", "da {} a {}": "from {2} to {1}",
                   "· {} offerenti · si chiude tra": "· {} bidders · closes in", "Nuovo": "New",
                   "{} annunci": "{} listings", "Casella {}: {}": "Square {}: {}",
@@ -230960,14 +231025,20 @@ console.log(JSON.stringify(out));
     else:
         prova("inglese: linguaApp — niente = it, browser en/it, Telegram "
               "de/it, ?lingua= vince e si ricorda, la scelta ricordata vince",
-              ["it", "en", "it", "en", "it", "it", ["it", "it"], "en"],
+              ["it", "en", "it", "de", "it", "it", ["it", "it"], "en"],
               [o.get("nulla"), o.get("browserEn"), o.get("browserIt"),
                o.get("tgDe"), o.get("tgIt"), o.get("paramIt"),
                o.get("ricordato"), o.get("ricordatoEn")])
         prova("spagnolo: linguaApp — Telegram «es» e browser «es-ES» danno "
-              "lo spagnolo, ?lingua=es vince e si ricorda, ?lingua=fr no",
+              "lo spagnolo, ?lingua=es vince e si ricorda, ?lingua=pt no",
               ["es", "es", ["es", "es"], "es"],
-              [o.get("tgEs"), o.get("browserEs"), o.get("paramEs"), o.get("paramFr")])
+              [o.get("tgEs"), o.get("browserEs"), o.get("paramEs"), o.get("paramPt")])
+        prova("tedesco e francese: linguaApp — il browser «de-AT» e «fr-CA» li "
+              "sceglie, il portoghese resta inglese, ?lingua=fr vince e si ricorda; "
+              "linguaConcessa li da' solo dopo /api/me",
+              ["de", "fr", "en", ["fr", "fr"], [False, False, False], [True, True, False]],
+              [o.get("browserDe"), o.get("browserFr"), o.get("browserPt"), o.get("paramFr"),
+               o.get("concessaDe"), o.get("concessaDopo")])
         prova("inglese: traduci — spento tace; la frase secca (spazi "
               "ripiegati), la forma, i pezzi riordinati, la forma con la "
               "punteggiatura, la frase che manca, la frase vuota",
@@ -231038,8 +231109,9 @@ console.log(JSON.stringify(out));
     prova("inglese: la rotta /lingua/{codice}.js con la lista chiusa e la "
           "leva, e nessun mount", (True, True, True, True),
           ('@app.get("/lingua/{codice}.js")' in src,
-           'LINGUE_FILE = ("en", "es")' in src
-           and 'LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO"}' in src,
+           'LINGUE_FILE = ("en", "es", "de", "fr")' in src
+           and 'LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO",\n'
+               '                       "de": "LINGUA_TEDESCO", "fr": "LINGUA_FRANCESE"}' in src,
            "if codice not in LINGUE_FILE or globals().get(LEVA_DEL_DIZIONARIO[codice]) is not True:" in src,
            'FileResponse(f"lingua/{codice}.js"' in src))
     # SPENTA di serie dal 17 nov 2026 sera (Andrea: «L'inglese della prima
@@ -231070,13 +231142,28 @@ console.log(JSON.stringify(out));
            "\nLINGUA_SPAGNOLO = True\nLINGUA_SPAGNOLO_SOLO_ADMIN = True\n" in esempio,
            'profilo["spagnolo"] = spagnolo_ammesso(user["id"])' in src
            and 'return g.get("LINGUA_SPAGNOLO_SOLO_ADMIN") is False or e_admin(tg_id)' in src,
-           "const dove = LINGUA === 'es' ? 'es-ES' : 'en-GB';" in mini))
+           "const dove = {es: 'es-ES', de: 'de-DE', fr: 'fr-FR'}[LINGUA] || 'en-GB';" in mini))
+    # (22 dic 2026) UNA leva a testa, accesa di serie e aperta a TUTTI: dal
+    # 18 dic quel che va in produzione e' acceso per tutti, senza il giro
+    # «solo moderatori»
+    for leva, chiave in (("LINGUA_TEDESCO", "tedesco"), ("LINGUA_FRANCESE", "francese")):
+        prova(f"{chiave}: {leva} nasce accesa (solo True accende), sta nel pannello "
+              f"e nel config d'esempio, /api/me dice «{chiave}», e nessuna leva la "
+              "tiene ai soli moderatori", (True, True, True, True, True),
+              (f"    from config import {leva}\nexcept ImportError:\n    {leva} = True\n"
+               f"{leva} = {leva} is True" in src,
+               f'"{leva}", {leva},' in src,
+               f"\n{leva} = True\n" in esempio,
+               f'profilo["{chiave}"] = lingua_ammessa(user["id"], "{"de" if chiave == "tedesco" else "fr"}")' in src,
+               f"{leva}_SOLO_ADMIN" not in src))
     prova("inglese: «🌐 Lingua» nel Profilo — cassetto nascosto finche' "
           "/api/me non dice «inglese», la scelta va in barattolo_lingua, "
           "toglie ?lingua= e ricarica", (True, True, True),
           ('<div class="acc" id="accLingua" style="display:none">' in mini
-           and "acc.style.display = (myInglese || mySpagnolo) ? '' : 'none';" in mini
-           and "el('linguaEs').style.display = mySpagnolo ? '' : 'none';" in mini,
+           and "acc.style.display = (myInglese || mySpagnolo || myTedesco || myFrancese) ? '' : 'none';" in mini
+           and "el('linguaEs').style.display = mySpagnolo ? '' : 'none';" in mini
+           and "el('linguaDe').style.display = myTedesco ? '' : 'none';" in mini
+           and "el('linguaFr').style.display = myFrancese ? '' : 'none';" in mini,
            "try { localStorage.setItem('barattolo_lingua', l); } catch(e){}" in mini
            and "u.searchParams.delete('lingua');" in mini,
            "if (u.href === location.href) location.reload(); else location.replace(u.href);" in mini))
@@ -231130,7 +231217,10 @@ def prove_bot_inglese():
        solo lettere (pagina e server gemelli).
     9. LE DATE E «CERCO» (17 dic 2026): un buco o un testo che e' solo una
        data esce nella lingua scelta («vuelve el 21 de diciembre»), un
-       titolo con una data dentro resta com'e'; «Cerco» si traduce."""
+       titolo con una data dentro resta com'e'; «Cerco» si traduce.
+   10. I MESSAGGI COMPOSTI E LE ALTRE MONETE (22 dic 2026): gli avvisi
+       del P2P scritti dai giudici veri hanno ogni frase tradotta, anche
+       girati in franchi e in USDT; pagina e server d'accordo."""
     print("\n[il bot in inglese]")
     import importlib.util as _iu
     import json as _js
@@ -231182,7 +231272,7 @@ def prove_bot_inglese():
 globalThis.self = globalThis;
 __TRAD__
 __EN__
-caricaDizionario(globalThis.BARATTOLO_LINGUE.en);
+LINGUA = 'en'; caricaDizionario(globalThis.BARATTOLO_LINGUE.en);
 traduttoreArmato = true;
 const casi = __CASI__;
 console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
@@ -231203,7 +231293,7 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
     # --- 3. il messaggio intero ---
     ns = {"traduci_en": traduci_en, "re": re, "html": __import__("html")}
     for n in ast.parse(src).body:
-        if isinstance(n, ast.FunctionDef) and n.name in ("traduci_messaggio_en", "traduci_pezzo_en"):
+        if isinstance(n, ast.FunctionDef) and n.name in ("traduci_messaggio_en", "traduci_pezzo_en", "_bordi_resa"):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
     tm = ns["traduci_messaggio_en"]
     tp = ns["traduci_pezzo_en"]
@@ -231235,13 +231325,13 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
           + src.count("resa = traduci_pezzo_en(html.unescape(pezzo), lingua)"))
     prova("bot inglese: in inglese (o spagnolo) solo chi l'ha scelto E ce "
           "l'ha concesso (la stessa porta dell'app: solo moderatori, poi tutti)",
-          True, '        if not (inglese_ammesso(tg_id) or spagnolo_ammesso(tg_id)):\n            return "it"\n' in src
-          and 'return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"' in src)
+          True, '        if not any(lingua_ammessa(tg_id, l) for l in LINGUE_FILE):\n            return "it"\n' in src
+          and 'return l if l in LINGUE_FILE and lingua_ammessa(tg_id, l) else "it"' in src)
     prova("bot inglese: la lingua si salva — colonna utenti.lingua, la "
           "rotta /api/me/lingua (lista chiusa), il Telegram di chi scrive "
           "al bot solo se vuota, /api/me la dice", (True, True, True, True),
           ("\"lingua TEXT DEFAULT ''\"" in src,
-           '@app.post("/api/me/lingua")' in src and 'return l if l in ("it", "en", "es") else ""' in src,
+           '@app.post("/api/me/lingua")' in src and 'return l if l == "it" or l in LINGUE_FILE else ""' in src,
            'ricorda_lingua_telegram(chat, mittente.get("language_code"))' in src
            and "\"AND COALESCE(lingua,'')=''\"" in src,
            'profilo["lingua"] = profilo.get("lingua") or ""' in src))
@@ -231266,8 +231356,8 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
           sorted(set(mancano_es) - {k for k, _ in mancano}))
     banco_es = banco.replace(open(os.path.join("lingua", "en.js"), encoding="utf-8").read(),
                              open(os.path.join("lingua", "es.js"), encoding="utf-8").read()) \
-                    .replace("caricaDizionario(globalThis.BARATTOLO_LINGUE.en);",
-                             "caricaDizionario(globalThis.BARATTOLO_LINGUE.es);")
+                    .replace("LINGUA = 'en'; caricaDizionario(globalThis.BARATTOLO_LINGUE.en);",
+                             "LINGUA = 'es'; caricaDizionario(globalThis.BARATTOLO_LINGUE.es);")
     esito_es = _node_banco(banco_es)
     if esito_es is None:
         salta("bot spagnolo: i gemelli", "node non c'e'")
@@ -231281,7 +231371,7 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
               (py_es[0], py_es[casi.index("Frase che nessuno ha mai scritto")]))
     ns_es = {"traduci_en": traduci_es, "re": re, "html": __import__("html")}
     for n in ast.parse(src).body:
-        if isinstance(n, ast.FunctionDef) and n.name in ("traduci_messaggio_en", "traduci_pezzo_en"):
+        if isinstance(n, ast.FunctionDef) and n.name in ("traduci_messaggio_en", "traduci_pezzo_en", "_bordi_resa"):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns_es)
     prova("bot spagnolo: il messaggio HTML e l'etichetta con l'icona in "
           "spagnolo, coi tag intatti",
@@ -231290,9 +231380,105 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
            ns_es["traduci_pezzo_en"]("🔌 Elettronica", "es")))
     prova("bot spagnolo: lingua_di sa lo spagnolo, la rotta lo accetta, "
           "Telegram in spagnolo dice «es»", (True, True, True),
-          ('return l if l in ("en", "es") and lingua_ammessa(tg_id, l) else "it"' in src,
-           'return l if l in ("it", "en", "es") else ""' in src,
-           '"es" if codice.startswith("es") else "en"' in src))
+          ('return l if l in LINGUE_FILE and lingua_ammessa(tg_id, l) else "it"' in src,
+           'return l if l == "it" or l in LINGUE_FILE else ""' in src,
+           '(codice[:2] if codice[:2] in ("it", "es", "de", "fr")\n' in src))
+
+    # --- 5bis. il tedesco e il francese (22 dic 2026, cantiere
+    # tedesco-francese): lo stesso, coi loro dizionari. In francese il
+    # messaggio porta anche lo spazio che non va a capo ai bordi dei tag ---
+    traduci_de = fs.traduttore(src, os.path.join("lingua", "de.js"))
+    traduci_fr = fs.traduttore(src, os.path.join("lingua", "fr.js"))
+    for lingua, nome, tr, non_trovato, elettronica in (
+            ("de", "tedesco", traduci_de, "Bestellung nicht gefunden", "🔌 Elektronik"),
+            ("fr", "francese", traduci_fr, "Commande introuvable", "🔌 Électronique")):
+        prova(f"bot {nome}: ogni frase del server che ha l'inglese ce l'ha anche in "
+              f"lingua/{lingua}.js", [],
+              sorted({k for k, (z, _r) in fs.raccogli(src).items()
+                      if z in fs.SORVEGLIATE and not fs.coperta(tr, k)} - {k for k, _ in mancano}))
+        o = _node_banco(banco.replace(open(os.path.join("lingua", "en.js"), encoding="utf-8").read(),
+                                      open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read())
+                        .replace("LINGUA = 'en'; caricaDizionario(globalThis.BARATTOLO_LINGUE.en);",
+                                 f"LINGUA = '{lingua}'; caricaDizionario(globalThis.BARATTOLO_LINGUE.{lingua});"))
+        if o is None:
+            salta(f"bot {nome}: i gemelli", "node non c'e'")
+        else:
+            py_x = [tr(c) for c in casi]
+            prova(f"bot {nome}: server e pagina danno la stessa resa su {len(casi)} testi", [],
+                  [(c, p, j) for c, p, j in zip(casi, py_x, o) if p != j])
+            prova(f"bot {nome}: ...e i casi di prova dicono quel che devono",
+                  (non_trovato, None),
+                  (py_x[0], py_x[casi.index("Frase che nessuno ha mai scritto")]))
+        ns_x = {"traduci_en": tr, "re": re, "html": __import__("html")}
+        for n in ast.parse(src).body:
+            if isinstance(n, ast.FunctionDef) and n.name in (
+                    "traduci_messaggio_en", "traduci_pezzo_en", "_bordi_resa"):
+                exec(compile(ast.Module([n], []), "server.py", "exec"), ns_x)
+        prova(f"bot {nome}: il messaggio HTML e l'etichetta con l'icona, coi tag intatti",
+              (f"<i>{non_trovato}</i> ", elettronica),
+              (ns_x["traduci_messaggio_en"]("<i>Ordine non trovato</i> ", lingua),
+               ns_x["traduci_pezzo_en"]("🔌 Elettronica", lingua)))
+    prova("bot tedesco e francese: Telegram in «de» e in «fr» dice la sua lingua, "
+          "e la lingua di chi legge si cerca fra tutte (LINGUE_FILE)", True,
+          '(codice[:2] if codice[:2] in ("it", "es", "de", "fr")\n' in src)
+
+    # --- 5ter. LE PAROLINE E I BORDI (22 dic 2026): «al 15 agosto», «a
+    # Luca», «alle 14:30» le compone il codice e nessuna voce le copre;
+    # e un pezzo accanto a un grassetto non deve attaccarsi («dieUhrzeit»).
+    # Le due copie (pagina e server) sugli stessi casi, nelle quattro
+    # lingue. (testo, dentro un buco?) ---
+    casi_p = [("al 15 agosto", True), ("dal 3 gen", True), ("il 21 dicembre", False),
+              ("entro il 15 agosto", False), ("a Luca", True), ("a @luca", True), ("a Luca", False),
+              ("a mano", True), ("di 12", False), ("da 50 €", False), ("alle 14:30", False),
+              ("alle 14:30", True), ("12 dic alle 14:30", False), ("12/12/2026 alle 14:30", False),
+              ("a ven 12 dic, 14:30", True), ("il gatto", False), ("dal vivo", True),
+              ("Vieni il 21 dicembre", False), ("1\u202f234 annunci", False)]
+    attesi_p = {
+        "en": ["15 August", "from 3 Jan", "on 21 December", "by 15 August", "to Luca", "to @luca", None,
+               None, "of 12", "from 50 €", "at 14:30", "14:30", "12 Dec at 14:30", "12/12/2026 at 14:30",
+               "Fri 12 Dec, 14:30", None, None, None, "1\u202f234 listings"],
+        "es": ["el 15 de agosto", "desde el 3 ene", "el 21 de diciembre", "antes del 15 de agosto",
+               "a Luca", "a @luca", None, None, "de 12", "desde 50 €", "a las 14:30", "las 14:30",
+               "12 dic a las 14:30", "12/12/2026 a las 14:30", "el vie 12 dic, 14:30", None, None, None,
+               "1\u202f234 anuncios"],
+        "de": ["zum 15. August", "ab dem 3. Jan", "am 21. Dezember", "bis zum 15. August", "an Luca",
+               "an @luca", None, None, "von 12", "ab 50 €", "um 14:30", "14:30", "12. Dez um 14:30",
+               "12/12/2026 um 14:30", "zum Fr 12. Dez, 14:30", None, None, None, "1\u202f234 Anzeigen"],
+        "fr": ["au 15 août", "à partir du 3 janv.", "le 21 décembre", "avant le 15 août", "à Luca",
+               "à @luca", None, None, "sur 12", "dès 50 €", "à 14:30", "à 14:30", "12 déc. à 14:30",
+               "12/12/2026 à 14:30", "au ven 12 déc., 14:30", None, None, None, "1\u202f234 annonces"]}
+    # (pezzo italiano, resa) → il pezzo coi suoi bordi
+    casi_b = [(" il ", "the"), ("l'", "the"), (", ma", "but"), (": ecco", ": voici"), ("» e", "» et"),
+              ("tocca «", "touche «"), (" adesso", ", now"), ("dell'", "de l'")]
+    attesi_b = {"en": [" the ", "the ", " but", ": voici", "» et", "touche «", ", now", "de l'"],
+                "fr": [" the ", "the ", " but", "\u00a0: voici", "\u00a0» et", "touche «\u00a0", ", now", "de l'"]}
+    ns_b = {"re": re}
+    for n in ast.parse(src).body:
+        if isinstance(n, ast.FunctionDef) and n.name == "_bordi_resa":
+            exec(compile(ast.Module([n], []), "server.py", "exec"), ns_b)
+    for lingua, tr in (("en", traduci_en), ("es", traduci_es), ("de", traduci_de), ("fr", traduci_fr)):
+        prova(f"paroline ({lingua}): il server rende «al 15 agosto», «a Luca», «alle 14:30», "
+              "e lascia stare «a mano», «dal vivo», la frase intera",
+              attesi_p[lingua], [tr(c, b) for c, b in casi_p])
+        attesi_bl = attesi_b["fr" if lingua == "fr" else "en"]
+        prova(f"bordi ({lingua}): il server non attacca le parole al grassetto, e il francese "
+              "ha il suo spazio", attesi_bl,
+              [ns_b["_bordi_resa"](a, r, lingua)[0] + r + ns_b["_bordi_resa"](a, r, lingua)[1] for a, r in casi_b])
+        o = _node_banco(r"""
+globalThis.self = globalThis;
+__TRAD__
+__DIZ__
+caricaDizionario(globalThis.BARATTOLO_LINGUE.__L__);
+traduttoreArmato = true; LINGUA = '__L__';
+console.log(JSON.stringify([__P__.map(([c, b]) => traduci(c, b) ?? null), __B__.map(([a, r]) => bordiResa(a, r))]));
+""".replace("__TRAD__", trad).replace("__L__", lingua)
+           .replace("__DIZ__", open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read())
+           .replace("__P__", _js.dumps(casi_p)).replace("__B__", _js.dumps(casi_b)))
+        if o is None:
+            salta(f"paroline e bordi ({lingua}) nella pagina", "node non c'e'")
+        else:
+            prova(f"paroline e bordi ({lingua}): la pagina dice le stesse cose",
+                  [attesi_p[lingua], attesi_bl], o)
 
     # --- 6. DISTINTIVI, TITOLI E LIVELLI (16 dic 2026, Andrea: «Anche i
     # distintivi e i livelli. Possiamo tradurli»). Arrivano all'app come
@@ -231311,17 +231497,17 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
     nomi_cat = ([x for d in cat["DISTINTIVI"] for x in (d["nome"], d["descrizione"])]
                 + [x for t in cat["TITOLI"] for x in (t["nome"], t["descrizione"])]
                 + [l[3] for l in cat["LIVELLI"]])
+    quattro = (traduci_en, traduci_es, traduci_de, traduci_fr)
     prova("distintivi e livelli: ogni nome e descrizione dei distintivi, dei "
-          "titoli e dei livelli ha l'inglese e lo spagnolo", ([], []),
-          ([x for x in nomi_cat if traduci_en(x) is None],
-           [x for x in nomi_cat if traduci_es(x) is None]))
+          "titoli e dei livelli c'e' nelle quattro lingue", ([], [], [], []),
+          tuple([x for x in nomi_cat if tr(x) is None] for tr in quattro))
     tit = {t["serve"][1]: t["nome"] for t in cat["TITOLI"] if t["serve"][0] == "livello"}
     nome_liv = {l[2]: l[3] for l in cat["LIVELLI"]}
     prova("distintivi e livelli: il titolo di un livello si chiama come il "
-          "livello, in ogni lingua («👑 Master of the stall», non due nomi)", ([], []),
+          "livello, in ogni lingua («👑 Master of the stall», non due nomi)", ([], [], [], []),
           tuple([t for k, t in tit.items()
                  if tr(t) != t.split(" ", 1)[0] + " " + (tr(nome_liv[k]) or "")]
-                for tr in (traduci_en, traduci_es)))
+                for tr in quattro))
     scala = [dict(numero=i + 1, xp=l[0], affari=l[1], nome=l[3], banner_sconto=10 * i,
                   link_negozio=i > 0, nip05=i > 0, titolo=tit.get(l[2], ""),
                   p2p_sconto=0.5 if i > 2 else 0, regalo="")
@@ -231331,7 +231517,7 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
         "function fraseManca(", "function vantaggiLivello(g){", "function anelloLivelloHTML(",
         "function sogliaLivelloTesto(", "function scalaLivelliHTML(scala, mio, xp, affari){",
         "function barraXpMiaHTML(", "function giorniCorti("))
-    for lingua in ("en", "es"):
+    for lingua in ("en", "es", "de", "fr"):
         bl = r"""
 globalThis.self = globalThis;
 __TRAD__
@@ -231375,14 +231561,16 @@ console.log(JSON.stringify({fuori, fulmine: f.nodeValue, giorni: giorniCorti(['L
               f"tendina degli XP escono tutte tradotte, nodo per nodo", [], italiani)
         prova(f"distintivi e livelli ({lingua}): il nome del livello e' un nodo "
               f"suo e si traduce intero (mai «Taestro del banco»)", (True, [], []),
-              (any(b == {"en": "Master of the stall", "es": "Maestro del puesto"}[lingua]
+              (any(b == {"en": "Master of the stall", "es": "Maestro del puesto",
+                         "de": "Standmeister", "fr": "Maître de l'étal"}[lingua]
                    for _a, b in o["fuori"]),
                [b for _a, b in o["fuori"] if "aestro" in b and b.startswith("T")],
                [b for _a, b in o["fuori"] if "Taestro" in b or "Tercante" in b]))
         prova(f"distintivi e livelli ({lingua}): il traduttore non ritraduce "
               f"quel che ha scritto lui («Fulmine» resta «Lightning», non "
               f"«Lightning network»), e le iniziali dei giorni sono per posizione",
-              {"en": ("Lightning", "MTWTFSS"), "es": ("Rayo", "LMXJVSD")}[lingua],
+              {"en": ("Lightning", "MTWTFSS"), "es": ("Rayo", "LMXJVSD"),
+               "de": ("Blitz", "MDMDFSS"), "fr": ("Éclair", "LMMJVSD")}[lingua],
               (o["fulmine"], o["giorni"]))
 
     # --- 7. LE PAROLE DEL BACKUP (17 dic 2026, cantiere parole). In
@@ -231401,10 +231589,9 @@ console.log(JSON.stringify({fuori, fulmine: f.nodeValue, giorni: giorniCorti(['L
     prova("parole: la lista BIP-39 si legge dal bundle (2048, da abandon a zoo)",
           (2048, "abandon", "zoo"), (len(bip39), bip39[:1] and bip39[0], bip39[-1:] and bip39[-1]))
     prova("parole: nessuna delle 2048 parole BIP-39 si traduce col traduttore "
-          "del server, in inglese e in spagnolo", ([], []),
-          ([w for w in bip39 if traduci_en(w) is not None],
-           [w for w in bip39 if traduci_es(w) is not None]))
-    for lingua in ("en", "es"):
+          "del server, in nessuna delle quattro lingue", ([], [], [], []),
+          tuple([w for w in bip39 if tr(w) is not None] for tr in quattro))
+    for lingua in ("en", "es", "de", "fr"):
         bp = r"""
 globalThis.self = globalThis;
 __TRAD__
@@ -231430,7 +231617,7 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
         if o is None:
             salta(f"parole ({lingua}): il traduttore della pagina in node", "node non c'e'")
             continue
-        vend = {"en": "Sale", "es": "Venta"}[lingua]
+        vend = {"en": "Sale", "es": "Venta", "de": "Verkauf", "fr": "Vente"}[lingua]
         prova(f"parole ({lingua}): nessuna parola BIP-39 si traduce nella pagina; "
               f"sotto translate=\"no\" testo e attributi restano, fuori si traducono",
               ([], "Vendita", vend, "Vendita", vend),
@@ -231456,10 +231643,12 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
                 "LINGUE_FILE", "_DIZ_SERVER", "_RX_FRASE_INGOIATA", "_RX_TAGLIO_FRASI",
                 "_RX_RADICE_DESINENZA", "_RX_CATTURA_DESINENZA", "_DATE_IT", "_DATE_LINGUE",
                 "_RX_DATA_MESE", "_RX_DATA_MESE_CORTO", "_RX_DATA_GIORNO", "_RX_DATA_GIORNO_CORTO", "_RX_SEGNO",
-                "_RISPOSTA_NEL_GRUPPO") for t in n.targets)) or (
+                "_PAROLINE", "_ALLE", "_RX_ALLE", "_RX_DATA_ALLE", "_RX_PAROLINA", "_RX_DATA_CIFRE",
+                "_RX_CIFRA_SOLA", "_RX_CONTO", "_CONTO", "_RX_MONETA", "_CONTI", "_RISPOSTA_NEL_GRUPPO") for t in n.targets)) or (
                 isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in (
                 "_carica_en_server", "traduci_en", "traduci_pezzo_en", "traduci_messaggio_en",
-                "data_in_lingua", "_solo_data",
+                "data_in_lingua", "_solo_data", "_parolina_in_lingua", "_bordi_resa",
+                "_moneta_a_euro", "_euro_a_moneta", "_traduci_moneta",
                 "_bot_api_in_lingua", "bot_api")):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
     ns["lingua_di"] = lambda t: {111: "en", 222: "es"}.get(int(t), "it")
@@ -231470,7 +231659,7 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
     prova("parole: il bot che rimette in un messaggio il testo gia' tradotto non "
           "lo ritraduce («Sale» resta «Sale», non «Salt»; «prima» resta, non «antes»); "
           "la riga nuova italiana si traduce",
-          ("Sale\n<b>Sale</b>", "Sale", "prima\nprima", sorted({"I", "Lightning", "Sale"})),
+          ("Sale\n<b>Sale</b>", "Sale", "prima\nprima", sorted({"I", "Lightning", "Sale", "dispute"})),
           (rifatto["text"], rifatto["reply_markup"]["inline_keyboard"][0][0]["text"],
            rifatto_es["text"], sorted(ns["_carica_en_server"]("en")["gia"])))
     import asyncio as _aio
@@ -231536,9 +231725,9 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
     prova("desinenze: le chiavi con una desinenza sono una quarantina (la regola "
           "non si e' spenta)", True, len(chiavi_d) >= 40)
     prova("desinenze: col traduttore del server ogni chiave con desinenza ha la "
-          "sua resa e la resa non si porta dietro la desinenza («3 itemi»)", ([], []),
+          "sua resa e la resa non si porta dietro la desinenza («3 itemi»)", ([], [], [], []),
           tuple([k for k in chiavi_d if (tr(_riempi(k)) is None or "qx" in tr(_riempi(k)))]
-                for tr in (traduci_en, traduci_es)))
+                for tr in quattro))
     casi_d = [
         ("Spedizione aggiornata su 3 articoli", "Shipping updated on 3 item(s)", "Envío actualizado en 3 artículo(s)"),
         ("Sei sotto di 2 livelli rispetto a", "You are 2 level(s) below", "Estás 2 nivel(es) por debajo de"),
@@ -231552,11 +231741,43 @@ console.log(JSON.stringify({tradotte, dentro: prova_t('Vendita', li), fuori: pro
          "2 intercambio(s) P2P on-chain aún abierto(s)"),
         ("Ciao Mario!", "Hi Mario!", "¡Hola Mario!"),
     ]
+    # (22 dic 2026) le stesse frasi in tedesco e in francese
+    altre_d = {
+        "Spedizione aggiornata su 3 articoli":
+            ("Versand für 3 Artikel aktualisiert",
+             "Livraison mise à jour sur 3 article(s)"),
+        "Sei sotto di 2 livelli rispetto a":
+            ("Du liegst 2 Level hinter",
+             "Tu es 2 niveau(x) en dessous de"),
+        "⏳ Si estrae il 20 dic · 4 partecipanti":
+            ("⏳ Ziehung am 20. Dez · 4 Teilnehmer",
+             "⏳ Tirage le 20 déc. · 4 participant(s)"),
+        "3 pezzi + importo":
+            ("3 Stück + Betrag",
+             "3 pièce(s) + montant"),
+        ", poi corretta 1 volta (ultima il 5 dic)":
+            (", dann 1-mal korrigiert (zuletzt am 5. Dez)",
+             ", puis 1 correction(s) (la dernière le 5 déc.)"),
+        "2 ordini nascosti — mostrali":
+            ("2 ausgeblendete Bestellung(en) — anzeigen",
+             "2 commande(s) masquée(s) — les afficher"),
+        "Annullata: 1 tornato com'era":
+            ("Rückgängig gemacht: 1 wieder wie vorher",
+             "Annulée\u00a0: 1 revenue comme avant"),
+        "2 scambi P2P on-chain ancora aperti":
+            ("2 On-chain-P2P-Trade(s) noch offen",
+             "2 échange(s) P2P on-chain encore ouvert(s)"),
+        "Ciao Mario!":
+            ("Hallo Mario!",
+             "Salut Mario\u00a0!"),
+    }
     prova("desinenze: le frasi vere escono senza desinenza, e un buco-desinenza "
           "non si mangia il resto («+ importo», «(ultima il …)»); i buchi dopo "
           "una parola straniera o intera restano buchi veri («Ciao Mario!»)",
           [(c, e, s_) for c, e, s_ in casi_d], [(c, traduci_en(c), traduci_es(c)) for c, _e, _s in casi_d])
-    for lingua in ("en", "es"):
+    prova("desinenze: ...e in tedesco e in francese", [(c, *altre_d[c]) for c, _e, _s in casi_d],
+          [(c, traduci_de(c), traduci_fr(c)) for c, _e, _s in casi_d])
+    for lingua in ("en", "es", "de", "fr"):
         bd = r"""
 globalThis.self = globalThis;
 __TRAD__
@@ -231576,7 +231797,7 @@ console.log(JSON.stringify({male, casi: casi.map(c => traduci(c)), rx: [T_RADICE
             continue
         prova(f"desinenze ({lingua}): anche la pagina rende ogni chiave con "
               f"desinenza senza la desinenza, e le frasi vere come il server",
-              ([], [e if lingua == "en" else s_ for _c, e, s_ in casi_d]), (o["male"], o["casi"]))
+              ([], [{"en": e, "es": s_, "de": altre_d[c][0], "fr": altre_d[c][1]}[lingua] for c, e, s_ in casi_d]), (o["male"], o["casi"]))
         prova(f"desinenze ({lingua}): le regole della pagina sono le gemelle del server",
               [rad.pattern, "i", ns_d["_RX_CATTURA_DESINENZA"].pattern], o["rx"])
     # ogni desinenza scritta nel sorgente ha la radice riconosciuta
@@ -231624,11 +231845,58 @@ console.log(JSON.stringify({male, casi: casi.map(c => traduci(c)), rx: [T_RADICE
          "The order book is not answering (trades are not set up).",
          "El libro de órdenes no responde (los intercambios no están configurados)."),
     ]
+    # (22 dic 2026) le stesse in tedesco («21. Dezember») e in francese
+    altre_t = {
+        "21 dicembre":
+            ("21. Dezember",
+             "21 décembre"),
+        "lun 21 dic":
+            ("Mo 21. Dez",
+             "lun 21 déc."),
+        "mer 3 gen":
+            ("Mi 3. Jan",
+             "mer 3 janv."),
+        "— torna il 21 dicembre":
+            ("— zurück am 21. Dezember",
+             "— de retour le 21 décembre"),
+        "dal 21 dic al 3 gen":
+            ("vom 21. Dez bis 3. Jan",
+             "du 21 déc. au 3 janv."),
+        "Torna il 21 dicembre":
+            (None,
+             None),
+        "Il mar è blu":
+            (None,
+             None),
+        "set di 3":
+            (None,
+             None),
+        "gen":
+            (None,
+             None),
+        "«Calendario 12 marzo» è troppo grande: il massimo è 15MB":
+            ("„Calendario 12 marzo“ ist zu groß: Erlaubt sind höchstens 15 MB",
+             "«\u00a0Calendario 12 marzo\u00a0» est trop lourde\u00a0: le maximum est de 15 Mo"),
+        "Cerco":
+            ("Suche",
+             "Je cherche"),
+        "⚠️ Non esiste":
+            ("⚠️ Gibt es nicht",
+             "⚠️ Ça n'existe pas"),
+        "ore":
+            ("Stunden",
+             "heures"),
+        "Il libro degli ordini non risponde (gli scambi non sono configurati).":
+            ("Das Orderbuch antwortet nicht (Trades sind nicht eingerichtet).",
+             "Le carnet d'ordres ne répond pas (les échanges ne sont pas configurés)."),
+    }
     prova("date: col traduttore del server un testo o un buco che e' solo una "
           "data esce nella lingua («vuelve el 21 de diciembre»), una frase o "
           "un titolo con una data dentro restano interi, «Cerco» si traduce",
           casi_t, [(c, traduci_en(c), traduci_es(c)) for c, _e, _s in casi_t])
-    for lingua in ("en", "es"):
+    prova("date: ...e in tedesco e in francese", [(c, *altre_t[c]) for c, _e, _s in casi_t],
+          [(c, traduci_de(c), traduci_fr(c)) for c, _e, _s in casi_t])
+    for lingua in ("en", "es", "de", "fr"):
         bt = r"""
 globalThis.self = globalThis;
 __TRAD__
@@ -231646,7 +231914,7 @@ console.log(JSON.stringify({casi: casi.map(c => traduci(c) ?? null),
             salta(f"date ({lingua}): il traduttore della pagina in node", "node non c'e'")
             continue
         prova(f"date ({lingua}): la pagina da' le stesse rese del server",
-              [e if lingua == "en" else s_ for _c, e, s_ in casi_t], o["casi"])
+              [{"en": e, "es": s_, "de": altre_t[c][0], "fr": altre_t[c][1]}[lingua] for c, e, s_ in casi_t], o["casi"])
         ns_t = {"re": re}
         for n in ast.parse(src).body:
             if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in (
@@ -231657,12 +231925,127 @@ console.log(JSON.stringify({casi: casi.map(c => traduci(c) ?? null),
             {k: (list(v) if isinstance(v, tuple) else v) for k, v in dl.items()}]
         prova(f"date ({lingua}): mesi e giorni della pagina sono i gemelli del server",
               fs_date, o["date"])
-    for lingua in ("en", "es"):
+    for lingua in ("en", "es", "de", "fr"):
         diz = _js.loads("{" + "".join(
             r for r in open(os.path.join("lingua", lingua + ".js"), encoding="utf-8")
             if re.match(r'^\s*"', r)).rstrip().rstrip(",") + "}")
         prova(f"cerco ({lingua}): nessuna resa lascia «Cerco» in italiano", [],
               [k for k, v in diz.items() if "Cerco" in k and "Cerco" in v])
+    # --- 10. I MESSAGGI COMPOSTI E LE ALTRE MONETE (22 dic 2026, cantiere
+    # tedesco-francese). Il lettore del punto 1 guarda i pezzi scritti nel
+    # sorgente UNO PER UNO, e una frase che il codice compone (testa +
+    # verbo + coda scelta) gli sembrava coperta anche quando a chi legge
+    # arrivava mezza italiana: «Il tuo scambio e' fermo da 2 giorni»,
+    # «I sats tornano a te». Qui i giudici veri compongono i loro testi e
+    # si guarda FRASE PER FRASE che ognuna abbia la resa. E gli avvisi
+    # girati in franchi, USDT o ETH (`p2p_chf_frase` e sorelle) non sono
+    # chiavi: `_traduci_moneta` passa dalla voce in euro. Chi scambia in
+    # franchi legge spesso proprio in tedesco o francese ---
+    casi_m = {
+        "🇨🇭 Promemoria: i sats sono in garanzia da un'ora e aspettano i tuoi franchi. Inviali al recapito che trovi "
+        "nella pagina dello scambio, poi tocca «Ho inviato i franchi». Se li hai già inviati, segnalo lì: chi vende "
+        "aspetta quel gesto.": ("your francs", "tus francos", "deine Franken", "tes francs"),
+        "Vendi 80.000 sats per 50,00 CHF.": ("50,00 CHF", "50,00 CHF", "50,00 CHF", "50,00 CHF"),
+        "Controlla il tuo wallet: se gli USDT ci sono libera i sats.":
+            ("wallet: if the USDT", "tu wallet: si los USDT", "deine Wallet: Wenn die USDT", "wallet\u00a0: si les USDT"),
+        "Promemoria: un'ora fa chi compra ha detto di aver inviato gli ETH.": ("the ETH", "los ETH", "die ETH", "les ETH"),
+        # euro veri accanto ai franchi: non si gira niente
+        "Servono i franchi, non 50 €": (None, None, None, None),
+        # gli articoli davanti a una parola qualunque non sono una moneta
+        "gli oggetti blu della nonna": (None, None, None, None),
+        # un verbo non e' un conto: «Compra sats in contanti» usciva «Compra
+        # satsin bar» dalla voce «{}{} sats{}» (visto sulla card nel P2P)
+        "Compra sats in contanti": ("Buy sats in cash", "Compra sats en efectivo", "Kaufe sats bar",
+                                    "Achète des sats en espèces"),
+        "Vendi sats di notte": (None, None, None, None),
+        # le frasi composte sul momento: erano coperte «a pezzi», cioe' mai
+        "⏱ Scade tra 2 ore": ("Expires in 2 hours", "Caduca en 2 horas", "Noch gültig: 2 Stunden",
+                              "Expire dans 2 heures"),
+        "Un PayCode Barattozon vale almeno 20 €: sotto non si pubblica":
+            ("worth at least 20 €", "vale al menos 20 €", "mindestens 20 € wert", "vaut au moins 20 €"),
+        "3 di 12": ("3 of 12", "3 de 12", "3 von 12", "3 sur 12"),
+        "(3 di 20)": ("(3 of 20)", "(3 de 20)", "(3 von 20)", "(3 sur 20)"),
+        "3 € di 5 €": ("3 € of 5 €", "3 € de 5 €", "3 € von 5 €", "3 € sur 5 €"),
+    }
+    quattro_l = (("en", traduci_en), ("es", traduci_es), ("de", traduci_de), ("fr", traduci_fr))
+    for i_l, (lingua, tr) in enumerate(quattro_l):
+        rese_m = [tr(c) for c in casi_m]
+        prova(f"monete ({lingua}): i franchi, gli USDT e gli ETH escono nella lingua con la LORO moneta "
+              "(mai «euro»), i conti «3 di 12» anche; con euro veri dentro non si gira niente", [],
+              [(c, r) for (c, v), r in zip(casi_m.items(), rese_m)
+               if (r is not None if v[i_l] is None else r is None or v[i_l] not in r
+                   or ("€" not in c and re.search("euro", r, re.I)))])
+        o = _node_banco(("globalThis.self = globalThis;\n" + trad + "\n"
+                         + open(os.path.join("lingua", lingua + ".js"), encoding="utf-8").read()
+                         + f"\ncaricaDizionario(globalThis.BARATTOLO_LINGUE.{lingua});\ntraduttoreArmato = true; "
+                         f"LINGUA = '{lingua}';\nconsole.log(JSON.stringify("
+                         + _js.dumps(list(casi_m), ensure_ascii=False) + ".map(c => traduci(c) ?? null)));\n"))
+        if o is None:
+            salta(f"monete ({lingua}): la pagina in node", "node non c'e'")
+        else:
+            prova(f"monete ({lingua}): la pagina da' le stesse rese del server", rese_m, o)
+    _con_p, amb_p = _banco_eventi_p2p()
+    _con_p.close()
+    for f in ("_testo_garanzia_parte_p2p", "_durata_detta_p2p", "testo_conto_p2p", "testo_conto_attesa_p2p",
+              "p2p_chf_frase", "p2p_usdt_frase"):
+        if f not in amb_p:
+            exec(pezzo(f), amb_p)
+    exec(re.search(r"^GESTO_PAGATO_P2P = \{.*?\}$", src, re.M | re.S).group(0), amb_p)
+    for nome_c in ("P2P_CHF_FRASI", "P2P_USDT_FRASI"):
+        j = src.index("\n" + nome_c + " = (") + 1
+        exec(src[j:src.index("\n)\n", j) + 3], amb_p)
+    composti, muti = [], []
+
+    def _componi(f, *aa, **kk):
+        try:
+            composti.append(amb_p[f](*aa, **kk))
+        except Exception as e:
+            muti.append((f, aa[:3], repr(e)))
+    pieni = {"sats": 80000, "euro": "50,00 €", "metodi": "SEPA", "netto": 79000, "totale": 81000,
+             "tempo_gesto": "10 minuti", "cauzione": 500, "cauzione_vende": 250, "cauzione_compra": 250}
+    for momento, dettagli in (
+            ("preso", ("", "hold-next")), ("garanzia_pagata", ("", "active")), ("fattura_data", ("", "active")),
+            ("fiat", ("",)), ("concluso", ("",)), ("rilasciato", ("",)), ("annullo_chiesto", ("",)),
+            ("annullato", ("", "cooperative", "maker-timeout", "escrow-deadline", "payment-window")),
+            ("tornato", ("", "payment-window-republished", "maker-republished")), ("scaduto", ("",)),
+            ("disputa", ("",)), ("payout_fallito", ("", "no_route", "timeout")), ("cauzione_persa", ("seller", "buyer"))):
+        for dett in dettagli:
+            for ruolo in ("vende", "compra"):
+                for dati_c in ({}, pieni, {"tabacchino": True, "euro": "50,00 €", "sats": 80000},
+                               {"contanti": True, "euro": "50,00 €"}):
+                    _componi("_testo_evento_p2p", momento, dett, ruolo, dict(dati_c, cauzione_di=ruolo),
+                             nome="Bruno", maker=ruolo == "vende")
+    for ruolo in ("vende", "compra"):
+        for pagato in (True, False):
+            for disputa in (True, False):
+                for modo in ("", "tabacchino", "contanti"):
+                    _componi("_testo_garanzia_parte_p2p", ruolo, pagato, disputa, "50,00 €", modo)
+    for stato in ("corre", "pagato", "scaduto", "chiuso"):
+        for resto in (0, 60, 130, 7300):
+            _componi("testo_conto_p2p", stato, resto)
+            _componi("testo_conto_attesa_p2p", stato, resto)
+    composti = [t for t in dict.fromkeys(composti) if t]
+    prova("messaggi composti: i giudici veri li hanno scritti (piu' di 60, nessun inciampo)",
+          (True, []), (len(composti) > 60, muti[:3]))
+
+    # una riga intera che e' una voce basta; sennò il traduttore la taglia
+    # in frasi, e allora ognuna deve avere la sua
+    ferme = re.compile(r"^(Bruno|SEPA|sats|[\d.,]+ (sats|€|CHF|USDT|minuti))[.:!]?$")
+
+    def _scoperte(tr, testo):
+        for pezzo_t in re.split(r"<[^>]*>|\n", testo):
+            riga_t = __import__("html").unescape(pezzo_t).strip()
+            if tr(riga_t, True) is not None:
+                continue
+            for f_t in re.split(r"(?<=[.!?;…])\s+", riga_t):
+                f_t = re.sub(r"^[^\w«(:,.]+", "", f_t).strip()
+                if re.search(r"[a-zà-ù]{3}", f_t) and not ferme.match(f_t) and tr(f_t) is None:
+                    yield f_t
+    girati = {giro(t) for giro in (lambda t: t, amb_p["p2p_chf_frase"], amb_p["p2p_usdt_frase"]) for t in composti}
+    prova("messaggi composti: ogni frase degli avvisi del P2P (in euro, in franchi e in USDT) ha la sua "
+          "resa in inglese, spagnolo, tedesco e francese", [],
+          sorted({(l, f_t) for l, tr in quattro_l for t in girati for f_t in _scoperte(tr, t)})[:12])
+
     # LO SWAP IN SPAGNOLO (17 dic 2026, il giro delle schermate): la
     # pagina Swap e le carte del telefono hanno testi propri per lingua
     # (SWAP_TESTI, SWAP_TESTI_T3), e lo spagnolo prendeva gli italiani —
@@ -231670,26 +232053,32 @@ console.log(JSON.stringify({casi: casi.map(c => traduci(c) ?? null),
     # ha il suo blocco). Ora c'e' il blocco «es», con la stessa forma
     # dell'italiano (stesse chiavi, stessi tipi), e linguaSwap() da' «es»
     js_sw = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read().replace("\r\n", "\n")
-    bs = r"""
+    for ls, nome, parole_tit, vuoto in (
+            ("es", "spagnolo", "Tus 12 palabras",
+             "Por ahora ningún swap y ningún cobro a tu dirección bitcoin."),
+            ("de", "tedesco", "Deine 12 Wörter",
+             "Noch kein Swap und keine Auszahlung an deine Bitcoin-Adresse."),
+            ("fr", "francese", "Tes 12 mots",
+             "Pour l'instant, aucun swap et aucun encaissement sur ton adresse bitcoin.")):
+        bs = r"""
 __T__
 __T3__
 __LS__
 const forma = o => Object.keys(o).sort().map(k => k + ':' + ((o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]))
   ? '{' + forma(o[k]) + '}' : typeof o[k] + (Array.isArray(o[k]) ? o[k].length : ''))).join(',');
-globalThis.linguaApp = () => 'es';
-console.log(JSON.stringify([forma(SWAP_TESTI.es) === forma(SWAP_TESTI.it), forma(SWAP_TESTI_T3.es) === forma(SWAP_TESTI_T3.it),
-  linguaSwap(), SWAP_TESTI_T3.es.paroleTit, SWAP_TESTI.es.vuoto]));
-""".replace("__T__", pezzo_js(mini, "const SWAP_TESTI = {", "function linguaSwap(){")) \
+globalThis.linguaApp = () => '__L__';
+console.log(JSON.stringify([forma(SWAP_TESTI.__L__) === forma(SWAP_TESTI.it), forma(SWAP_TESTI_T3.__L__) === forma(SWAP_TESTI_T3.it),
+  linguaSwap(), SWAP_TESTI_T3.__L__.paroleTit, SWAP_TESTI.__L__.vuoto]));
+""".replace("__L__", ls).replace("__T__", pezzo_js(mini, "const SWAP_TESTI = {", "function linguaSwap(){")) \
    .replace("__T3__", pezzo_js(js_sw, "const SWAP_TESTI_T3 = {", "function t3(){")) \
    .replace("__LS__", pezzo_js(mini, "function linguaSwap(){", "\n}") + "\n}\n")
-    o = _node_banco(bs)
-    if o is None:
-        salta("swap in spagnolo: i testi in node", "node non c'e'")
-    else:
-        prova("swap in spagnolo: la pagina e le carte del telefono hanno il blocco "
-              "«es» con la forma dell'italiano, e lo spagnolo lo usa",
-              [True, True, "es", "Tus 12 palabras",
-               "Por ahora ningún swap y ningún cobro a tu dirección bitcoin."], o)
+        o = _node_banco(bs)
+        if o is None:
+            salta(f"swap in {nome}: i testi in node", "node non c'e'")
+        else:
+            prova(f"swap in {nome}: la pagina e le carte del telefono hanno il blocco "
+                  f"«{ls}» con la forma dell'italiano, e il {nome} lo usa",
+                  [True, True, ls, parole_tit, vuoto], o)
 
 
 def prove_swap_fornitori():
@@ -234545,7 +234934,7 @@ def prove_nome_swap():
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     js = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read().replace("\r\n", "\n")
     prova("la scheda in basso e il titolo della pagina dicono «Swap», in "
-          "italiano, inglese e spagnolo", (1, 0, 1, 1, 1, 3, 1),
+          "italiano, inglese e spagnolo", (1, 0, 1, 1, 1, 5, 1),
           (mini.count("+ '<span class=\"eti-ricevi\">Swap</span>';"),
            mini.count("+ '<span class=\"eti-ricevi\">Cambio</span>';"),
            mini.count("it: {titolo: 'Swap',"), mini.count("en: {titolo: 'Swap',"), mini.count("es: {titolo: 'Swap',"),
@@ -234783,11 +235172,12 @@ def prove_cambio_libero():
                                                           # suo «non risponde» non c'e' piu')
     testi = pezzo_js(mini, "const SWAP_TESTI = {", "function linguaSwap(){")
     chiavi = ("SottoMinimo", "SopraTetto", "TettoGiorno", "Cifra", "NonRisponde", "Spento")
-    prova("i sei rifiuti del cambio nella pagina, in tre lingue, senza «incassa in Lightning»",
-          ([3] * 6, 0), ([testi.count(f"cambio{k}:") for k in chiavi],
+    # (22 dic 2026, tedesco-francese) le lingue della pagina sono cinque
+    prova("i sei rifiuti del cambio nella pagina, in cinque lingue, senza «incassa in Lightning»",
+          ([5] * 6, 0), ([testi.count(f"cambio{k}:") for k in chiavi],
                          sum("lightning" in r.lower() for r in testi.split("\n")
                              if any(f"cambio{k}:" in r for k in chiavi))))
-    prova("la cella in basso e la pagina: «Swap», in tre lingue (12 nov 2026)", (1, 3),
+    prova("la cella in basso e la pagina: «Swap», in cinque lingue (12 nov 2026)", (1, 5),
           (mini.count("""+ '<span class="eti-ricevi">Swap</span>';"""),
            testi.count("titolo: 'Swap',")))
     lista = open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read()
@@ -235392,7 +235782,9 @@ console.log(JSON.stringify(fuori));
     # «on-chain» dopo «bitcoin» nel sottotitolo della pagina «Cambio»
     ammesse = ("Sposta i tuoi sats fra Lightning e bitcoin on-chain.",
                "Move your sats between Lightning and on-chain bitcoin.",
-               "Mueve tus sats entre Lightning y bitcoin on-chain.")
+               "Mueve tus sats entre Lightning y bitcoin on-chain.",
+               "Verschiebe deine sats zwischen Lightning und Bitcoin on-chain.",
+               "Déplace tes sats entre Lightning et bitcoin on-chain.")
     # (il word joiner dopo il trattino tiene «on-chain» intero a 320 px:
     # le parole si guardano senza)
     frasi = [f.replace("\u2060", "") for f in frasi]
@@ -235446,12 +235838,19 @@ console.log(JSON.stringify(fuori));
            mini.count(".cambio-cifra-campo.btc{width:10ch}"),
            ".cambio-cifra{font-size:20px}" in mini[mini.index("@media (max-width:350px){\n    .cambio-lato{gap:8px"):][:200]))
     prova("...il sottotitolo del Cambio dice «bitcoin on-chain» (Andrea), mai spezzato",
-          [1, 1, 1, 3], [frasi.count(a) for a in ammesse] + [testi.count("on-\\u2060chain")])
+          [1, 1, 1, 1, 1, 5], [frasi.count(a) for a in ammesse] + [testi.count("on-\\u2060chain")])
     # (9 nov 2026, nome-onchain) «On-chain» fra virgolette e' il NOME della
     # voce del Profilo dove stanno le parole, non una parola tecnica della
-    # frase: si guarda il resto
+    # frase: si guarda il resto. (22 dic 2026, tedesco-francese) Ogni lingua
+    # ha le sue virgolette: „On-chain“ e « On-chain » con gli spazi che non si spezzano
+    nomi_voce = ("«On-chain»", "„On-chain“", "«\u00a0On-chain\u00a0»")
+
+    def senza_nome_voce(f):
+        for n in nomi_voce:
+            f = f.replace(n, "")
+        return f.lower()
     trovate = sorted({p for f in frasi if f not in ammesse for p in vietate
-                      if p in f.replace("«On-chain»", "").lower()})
+                      if p in senza_nome_voce(f)})
     prova("nelle frasi della pagina e del telefono nessuna parola tecnica "
           "(HTLC, RGB, fornitore, lockup, on-chain)", ([], True),
           (trovate, len(frasi) > 150))
@@ -235459,7 +235858,7 @@ console.log(JSON.stringify(fuori));
     # misura e stessi loghi e tendine») le pillole dei riquadri dicono le
     # sigle di SATS Routing, «LN» e «BTC»; l'«On-chain» del giro prima e' via
     prova("...e nelle pillole dei riquadri le sigle «LN» e «BTC»",
-          (3, 0), (testi.count("reti: {ln: 'LN', btc: 'BTC'}"), frasi.count("On-chain")))
+          (5, 0), (testi.count("reti: {ln: 'LN', btc: 'BTC'}"), frasi.count("On-chain")))
     # (28 ott 2026, cambio-euro, Andrea: «voglio vedere il controvalore in
     # euro sotto alla cifra») il «≈ €» sotto ogni cifra usa il cambio di
     # tutta l'app e tace senza un cambio vero; entrando nella pagina un
@@ -235477,7 +235876,7 @@ console.log(JSON.stringify(fuori));
     # un nome che valga per le due direzioni, chiesto da Andrea
     # (12 nov 2026, cantiere nome-swap, Andrea: «si») ora «Swap», it e en
     prova("il tasto in basso e la pagina si chiamano «Swap»",
-          (True, False, 3),
+          (True, False, 5),
           (cella.rstrip().endswith("+ '<span class=\"eti-ricevi\">Swap</span>';"),
            "Cambio" in cella, testi.count("titolo: 'Swap',")))
     # (28 ott 2026, costo-una-riga) in BTC la riga del costo andava a capo a
@@ -260851,8 +261250,8 @@ console.log(JSON.stringify(out));
                     "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
     lingua = pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
     risultati = {}
-    for cod, attese in (("en", ("By taking this order", "within 30 minuti", "Only take it")),
-                        ("es", ("Al tomar esta orden", "en un plazo de 30 minuti", "Tómala solo"))):
+    for cod, attese in (("en", ("By taking this order", "within 30 minutes", "Only take it")),
+                        ("es", ("Al tomar esta orden", "en un plazo de 30 minutos", "Tómala solo"))):
         diz = open(os.path.join("lingua", cod + ".js"), encoding="utf-8").read()
         banco2 = r"""
 globalThis.self = globalThis;
@@ -260877,7 +261276,7 @@ console.log(JSON.stringify({t: traduci(b.titolo), c: traduci(b.corpo), m: traduc
         italiane = [w for w in ("Prendendo", "Appena", "Pagala", "restano", "annulla", "paghi", "Prendilo")
                     if w in (r.get("c") or "") + (r.get("m") or "")]
         prova(f"LE LINGUE ({cod}): titolo e corpi tradotti frase per frase, nessuna "
-              "frase rimasta italiana (i minuti li traduce la pagina a parte)",
+              "frase rimasta italiana, minuti compresi",
               [True, True, True, True, []],
               [bool(r.get("t")) and "bloccare" not in r.get("t"),
                attese[0] in (r.get("c") or ""), attese[1] in (r.get("c") or ""),
@@ -264444,12 +264843,14 @@ def prove_avvisi_dicono_ordine():
           ["confermalo nella Mini App per sbloccare i soldi al venditore.",
            "che avevi confermato, e i soldi partono.",
            "I tuoi soldi restano nel deposito", "you had confirmed, and the funds leave.",
-           "y los fondos salen."],
+           "y los fondos salen.", "und die Gelder gehen raus.", "et les fonds partent."],
           [ss("confermalo nella Mini App per sbloccare i sats al venditore."),
            ss("che avevi confermato, e i sats partono."),
            ss("I tuoi sats restano nel deposito"),
            ss("you had confirmed, and the sats leave.", "en", "e i sats partono"),
-           ss("y los sats salen.", "es", "e i sats partono")])
+           ss("y los sats salen.", "es", "e i sats partono"),
+           ss("und die sats gehen raus.", "de", "e i sats partono"),
+           ss("et les sats partent.", "fr", "e i sats partono")])
     resi = ["i sats tornano a te", "<b>1.200 sats</b> in arrivo", "<b>1.200</b> sats",
             "Disputa decisa a tuo favore: poi i sats partono"]
     prova("...mai un rimborso: quelli gli arrivano in sats davvero", resi,

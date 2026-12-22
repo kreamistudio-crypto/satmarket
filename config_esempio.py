@@ -1767,6 +1767,14 @@ LINGUA_INGLESE_SOLO_ADMIN = True
 # dizionario: chi l'aveva scelto legge in italiano.
 LINGUA_SPAGNOLO = True
 LINGUA_SPAGNOLO_SOLO_ADMIN = True
+# IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese): i
+# gemelli `lingua/de.js` e `lingua/fr.js` (app, bot, avvisi, annunci). UNA
+# leva a testa, ACCESA di serie e aperta a tutti: li vede chi ha Telegram o
+# il browser in tedesco o in francese, e chiunque li sceglie dal menu 🌍 o
+# dal Profilo. False chiude il dizionario: chi l'aveva scelto legge in
+# italiano.
+LINGUA_TEDESCO = True
+LINGUA_FRANCESE = True
 # GLI AVVISI DEL MERCATINO (9 ott 2026): chi lo chiede dal cassetto Avvisi
 # del Profilo riceve un messaggio quando nel mercatino compaiono annunci
 # nuovi — TUTTI i nuovi, con un filtro facoltativo di categorie e prezzo

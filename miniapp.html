@@ -20275,19 +20275,26 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '654be183c7';
+const LINGUA_VER = 'f3e47f45dd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a931a0e133';
-const LINGUE_APP = ['it', 'en', 'es'];
+const LINGUA_VER_ES = 'e725b2384c';
+/* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
+   `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
+   la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
+   da soli; le altre lingue restano all'inglese */
+const LINGUA_VER_DE = '00f25497f1';
+const LINGUA_VER_FR = '7eb5951ec3';
+const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
     l = String(l || '').toLowerCase();
-    return (!l || l.startsWith('it')) ? 'it' : l.startsWith('es') ? 'es' : 'en';
+    return (!l || l.startsWith('it')) ? 'it' : l.startsWith('es') ? 'es'
+      : l.startsWith('de') ? 'de' : l.startsWith('fr') ? 'fr' : 'en';
   };
   let scelta = '';
   try {
@@ -20312,20 +20319,23 @@ function linguaApp(){
 function ingleseConcesso(){
   try { return localStorage.getItem('barattolo_inglese') === '1'; } catch(e){ return false; }
 }
-/* lo spagnolo ha il suo ricordo, `barattolo_spagnolo`, scritto come
-   quello dell'inglese dopo /api/me («spagnolo») */
+/* le altre lingue hanno il loro ricordo (`barattolo_spagnolo`,
+   `barattolo_tedesco`, `barattolo_francese`), scritto come quello
+   dell'inglese dopo /api/me («spagnolo», «tedesco», «francese») */
 function linguaConcessa(l){
   if (l === 'en') return ingleseConcesso();
-  if (l !== 'es') return false;
-  try { return localStorage.getItem('barattolo_spagnolo') === '1'; } catch(e){ return false; }
+  const ricordo = {es: 'barattolo_spagnolo', de: 'barattolo_tedesco', fr: 'barattolo_francese'}[l];
+  if (!ricordo) return false;
+  try { return localStorage.getItem(ricordo) === '1'; } catch(e){ return false; }
 }
 function caricaLingua(l){
-  if (l !== 'en' && l !== 'es') return;
+  if (l === 'it' || !LINGUE_APP.includes(l)) return;
   caricaLingua.fatte = caricaLingua.fatte || {};
   if (caricaLingua.fatte[l]) return;
   caricaLingua.fatte[l] = true;
   const s = document.createElement('script');
-  s.src = '/lingua/' + l + '.js?v=' + (l === 'es' ? LINGUA_VER_ES : LINGUA_VER);
+  s.src = '/lingua/' + l + '.js?v='
+    + ({es: LINGUA_VER_ES, de: LINGUA_VER_DE, fr: LINGUA_VER_FR}[l] || LINGUA_VER);
   document.head.appendChild(s);
 }
 function caricaInglese(){ caricaLingua('en'); }
@@ -23974,6 +23984,8 @@ document.getElementById('cartello')?.remove();</script>
             <button class="tema-pill" id="linguaIt" onclick="scegliLingua('it')">🇮🇹 Italiano</button>
             <button class="tema-pill" id="linguaEn" onclick="scegliLingua('en')">🇬🇧 English</button>
             <button class="tema-pill" id="linguaEs" onclick="scegliLingua('es')">🇪🇸 Español</button>
+            <button class="tema-pill" id="linguaDe" onclick="scegliLingua('de')">🇩🇪 Deutsch</button>
+            <button class="tema-pill" id="linguaFr" onclick="scegliLingua('fr')">🇫🇷 Français</button>
           </div>
         </div>
       </div>
@@ -27388,6 +27400,8 @@ let myBitpost = false;      // le gift card di Bitpost (20 nov 2026)
 let myBrum = false;         // ₿rum ₿rum, le spedizioni a tappe (13 dic 2026)
 let myInglese = false;      // l'app in inglese per me (16 dic 2026, inglese-in-pari)
 let mySpagnolo = false;     // ...e in spagnolo (16 dic 2026, cantiere spagnolo)
+let myTedesco = false;      // ...e in tedesco (22 dic 2026, cantiere tedesco-francese)
+let myFrancese = false;     // ...e in francese
 let myBrumPorta = false;    // ...e la porta del driver, anche per chi ha solo un pacco in corso (14 dic)
 /* (20 nov 2026) chi vede la casella «🔑 Abbonamento al mio canale» */
 let myAbboCanale = false;
@@ -32686,7 +32700,9 @@ function giorniCorti(it){
   const l = (typeof traduttoreArmato !== 'undefined' && traduttoreArmato
              && typeof LINGUA === 'string') ? LINGUA : 'it';
   return l === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S']
-    : l === 'es' ? ['L', 'M', 'X', 'J', 'V', 'S', 'D'] : it;
+    : l === 'es' ? ['L', 'M', 'X', 'J', 'V', 'S', 'D']
+    : l === 'de' ? ['M', 'D', 'M', 'D', 'F', 'S', 'S']
+    : l === 'fr' ? ['L', 'M', 'M', 'J', 'V', 'S', 'D'] : it;
 }
 /* La busta ripulita, o null se non c'e' niente da disegnare. I numeri
    si rifanno interi QUI, una volta: i pezzi sotto li scrivono nella
@@ -33422,7 +33438,7 @@ function apriSwapDopoEntra(){
    sempre. La versione e' l'inizio dello sha256 dei due file (righe LF):
    la controlla `prove_swap_telefono`, cosi' un file cambiato non resta
    nella cache vecchia di un giorno. */
-const SWAP_TELEFONO_VER = 'c3338a20c0';
+const SWAP_TELEFONO_VER = '73b1abf395';
 const swapTelefonoPronto = () => typeof pannelloSwapTelefono === 'function';
 const SWAP_TIPI_FILE = ['boltz'];   // la lista chiusa, come sul server
 let swapTelefonoPromessa = null;
@@ -33744,7 +33760,70 @@ const SWAP_TESTI = {
               ricevi_ln: 'Recibes en Lightning', rete_loro: 'Red bitcoin: el cobro de {f}', fee_barattolo: 'Comisión Barattolo ({p} %)',
               commissione: 'Coste del swap, {f} ({p} %)',
               rete_invio: 'Red bitcoin: salida',
-              rete_ritiro: 'Red bitcoin: llegada a ti (estimación)'}}};
+              rete_ritiro: 'Red bitcoin: llegada a ti (estimación)'}},
+  /* (22 dic 2026, cantiere tedesco-francese) */
+  de: {titolo: 'Swap',
+       testo: 'Verschiebe deine sats zwischen Lightning und Bitcoin on-\u2060chain.',
+       vuoto: 'Noch kein Swap und keine Auszahlung an deine Bitcoin-Adresse.',
+       scegli: 'Wie du die sats erhältst', onchain: 'An deine Bitcoin-Adresse',
+       carico: 'Ich berechne, wie viel du erhältst…',
+       titoloPrev: 'Was du an deiner Adresse erhältst', ricevi: 'Du erhältst etwa',
+       valgonoOra: 'Aktuelle Zahlen: Sie werden beim Bestätigen noch einmal geprüft.',
+       conferma: 'Bestätigen', tornaLn: 'Über Lightning auszahlen',
+       sottoMinimo: 'Unter {n} sats ist der Versand an eine Adresse zu teuer: Lass dir über Lightning auszahlen.',
+       sopraTetto: 'Über {n} sats geht es vorerst nur mit Lightning.',
+       cambiata: 'Die Zahlen haben sich geändert: Hier sind die neuen.',
+       nonRisponde: '{f} antwortet gerade nicht: Lass dir über Lightning auszahlen.',
+       spento: 'Auszahlungen an eine Bitcoin-Adresse gehen gerade nicht: Lass dir über Lightning auszahlen.',
+       eseguitoDa: 'Den Swap macht {n}',
+       ripiego: '{a} hat Zahlen geliefert, die nicht stimmen: Hier sind die von {b}.',
+       cambioSottoMinimo: 'Der Swap beginnt ab {n} {u} {l}.',
+       cambioSopraTetto: 'Vorerst höchstens {n} {u} {l} auf einmal.',
+       latoSoglia: {mandi: 'zum Senden', ricevi: 'zum Empfangen'},
+       cambioTettoGiorno: 'Du hast heute schon die {n} möglichen Swaps gemacht: Versuch es morgen wieder.',
+       cambioCifra: 'Gib ein, wie viele sats du tauschen willst.',
+       cambioNonRisponde: '{f} antwortet gerade nicht: Versuch es gleich noch einmal.',
+       cambioSpento: 'Swaps gehen gerade nicht.',
+       ricalcola: 'Neu berechnen',
+       reti: {ln: 'LN', btc: 'BTC'}, mandiBreve: 'Du sendest', riceviBreve: 'Du erhältst',
+       costo: 'Kosten', dettagli: 'Details', nascondiDettagli: 'Ausblenden',
+       titoloPrevSub: 'Was du in Bitcoin sendest', mandi: 'Du sendest an die Adresse',
+       voci: {dovuto: 'Dir stehen zu', cambi: 'Du tauschst',
+              ricevi_ln: 'Du erhältst über Lightning', rete_loro: 'Bitcoin-Netzwerk: Abholung durch {f}', fee_barattolo: 'Gebühr von Barattolo ({p} %)',
+              commissione: 'Kosten des Swaps, {f} ({p} %)',
+              rete_invio: 'Bitcoin-Netzwerk: Abgang',
+              rete_ritiro: 'Bitcoin-Netzwerk: Eingang bei dir (geschätzt)'}},
+  fr: {titolo: 'Swap',
+       testo: 'Déplace tes sats entre Lightning et bitcoin on-\u2060chain.',
+       vuoto: 'Pour l\'instant, aucun swap et aucun encaissement sur ton adresse bitcoin.',
+       scegli: 'Comment tu reçois les sats', onchain: 'Sur ton adresse bitcoin',
+       carico: 'Je calcule combien tu reçois…',
+       titoloPrev: 'Ce que tu reçois sur ton adresse', ricevi: 'Tu reçois environ',
+       valgonoOra: 'Chiffres du moment\u00a0: ils sont revérifiés quand tu confirmes.',
+       conferma: 'Confirmer', tornaLn: 'Encaisser en Lightning',
+       sottoMinimo: 'En dessous de {n} sats, les envoyer à une adresse coûte trop cher\u00a0: encaisse en Lightning.',
+       sopraTetto: 'Au-dessus de {n} sats, pour l\'instant, seulement en Lightning.',
+       cambiata: 'Les chiffres ont changé\u00a0: voici les nouveaux.',
+       nonRisponde: '{f} ne répond pas pour le moment\u00a0: encaisse en Lightning.',
+       spento: 'Impossible de recevoir sur une adresse bitcoin pour le moment\u00a0: encaisse en Lightning.',
+       eseguitoDa: 'Le swap est fait par {n}',
+       ripiego: '{a} a donné des chiffres incohérents\u00a0: voici ceux de {b}.',
+       cambioSottoMinimo: 'Le swap commence à {n} {u} {l}.',
+       cambioSopraTetto: 'Pour l\'instant, au maximum {n} {u} {l} à la fois.',
+       latoSoglia: {mandi: 'à envoyer', ricevi: 'à recevoir'},
+       cambioTettoGiorno: 'Tu as déjà fait les {n} swaps possibles aujourd\'hui\u00a0: réessaie demain.',
+       cambioCifra: 'Écris combien de sats tu veux échanger.',
+       cambioNonRisponde: '{f} ne répond pas pour le moment\u00a0: réessaie dans un instant.',
+       cambioSpento: 'Les swaps ne sont pas disponibles pour le moment.',
+       ricalcola: 'Recalculer',
+       reti: {ln: 'LN', btc: 'BTC'}, mandiBreve: 'Tu envoies', riceviBreve: 'Tu reçois',
+       costo: 'Coût', dettagli: 'Détails', nascondiDettagli: 'Masquer',
+       titoloPrevSub: 'Ce que tu envoies en bitcoin', mandi: 'Tu envoies à l\'adresse',
+       voci: {dovuto: 'Tu as droit à', cambi: 'Tu échanges',
+              ricevi_ln: 'Tu reçois en Lightning', rete_loro: 'Réseau bitcoin\u00a0: le retrait par {f}', fee_barattolo: 'Commission Barattolo ({p}\u00a0%)',
+              commissione: 'Coût du swap, {f} ({p}\u00a0%)',
+              rete_invio: 'Réseau bitcoin\u00a0: départ',
+              rete_ritiro: 'Réseau bitcoin\u00a0: arrivée chez toi (estimation)'}}};
 function linguaSwap(){
   /* (17 nov 2026, inglese-tappa-1) la lingua di tutta l'app, decisa
      in testa alla pagina; il ramo sotto resta per i banchi di prove.py,
@@ -33788,7 +33867,10 @@ let LINGUA = (typeof linguaApp === 'function') ? linguaApp() : 'it';
 const TRADUZIONI = new Map();          // frase italiana → inglese
 const TRADUZIONI_FORME = new Map();    // prima parola → [{re, resa}], le chiavi con {}
 const T_ATTRIBUTI = ['placeholder', 'title', 'aria-label', 'alt'];
-const T_SPAZI = /\s+/g;
+/* gli spazi si ripiegano, tranne lo spazio fine (U+202F) che `fmt` mette
+   fra le migliaia: ripiegato, «1 234 567 annunci» erano quattro parole e
+   la forma corta non valeva piu', e il numero poteva andare a capo */
+const T_SPAZI = /[^\S\u202f]+/g;
 let traduttoreArmato = false;
 /* LE DESINENZE (17 dic 2026, cantiere lingue-desinenze): «{} articol{}»
    ha due buchi, ma il secondo e' la fine della parola italiana («o», «i»),
@@ -33824,7 +33906,8 @@ function caricaDizionario(diz){
       T_RADICE_DESINENZA.test((/[A-Za-zÀ-ÿ]+$/.exec(prima) || [''])[0]));
     if (!TRADUZIONI_FORME.has(secchio)) TRADUZIONI_FORME.set(secchio, []);
     const forme = TRADUZIONI_FORME.get(secchio);
-    forme.push({re, resa: v, pezzo, corta, desin});
+    const sats = ((/^((?:\{\})+) sats/.exec(chiave) || ['', ''])[1].length) / 2;
+    forme.push({re, resa: v, pezzo, corta, desin, sats});
     forme.sort((a, b) => b.pezzo.length - a.pezzo.length);
   }
 }
@@ -33848,7 +33931,33 @@ const T_DATE = {
   es: {mesi: ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'],
        corti: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
        giorni: ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'],
-       gcorti: ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], de: 'de '}};
+       gcorti: ['lun', 'mar', 'mié', 'jue', 'vie', 'sáb', 'dom'], de: 'de '},
+  /* (22 dic 2026) il tedesco vuole il punto dopo il giorno («21. Dezember») */
+  de: {mesi: ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'],
+       corti: ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'],
+       giorni: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'],
+       gcorti: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], de: '', punto: true},
+  fr: {mesi: ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'],
+       corti: ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'],
+       giorni: ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'],
+       gcorti: ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'], de: ''}};
+/* LE PAROLINE DAVANTI (22 dic 2026, cantiere tedesco-francese): «al 15
+   agosto», «a Luca», «di 12», «da 50 €» le compone il codice, e nessuna
+   voce le copre: la parolina restava italiana in tutte le lingue. Una
+   voce «da {}» ingoierebbe frasi intere, quindi e' una regola, stretta:
+   `parolinaInLingua`. Gemella di _PAROLINE in server.py */
+const T_PAROLINE = {
+  en: {il: 'on ', al: '', dal: 'from ', entro: 'by ', a: 'to ', di: 'of ', da: 'from '},
+  es: {il: 'el ', al: 'el ', dal: 'desde el ', entro: 'antes del ', a: 'a ', di: 'de ', da: 'desde '},
+  de: {il: 'am ', al: 'zum ', dal: 'ab dem ', entro: 'bis ', a: 'an ', di: 'von ', da: 'ab '},
+  fr: {il: 'le ', al: 'au ', dal: 'à partir du ', entro: 'avant le ', a: 'à ', di: 'sur ', da: 'dès '}};
+/* «alle 14:30»: dopo una data (o da sola), e dentro un buco («fino {}») */
+const T_ALLE = {en: ['at ', ''], es: ['a las ', 'las '], de: ['um ', ''], fr: ['à ', 'à ']};
+const T_RX_DATA_ALLE = /([\da-zà-ÿ]\.?) alle (\d{1,2}[:.]\d{2}([:.]\d{2})?)$/i;
+const T_RX_ALLE = /^alle (\d{1,2}[:.]\d{2}([:.]\d{2})?)$/i;
+const T_RX_PAROLINA = /^(il |l'|al |all'|dal |dall'|entro il |entro l'|entro |ad? |di |da )(\S[\s\S]*)$/i;
+const T_RX_DATA_CIFRE = /^\d{1,2}\/\d{1,2}(\/\d{2,4})?(,? \d{1,2}[:.]\d{2})?$/;
+const T_RX_CIFRA_SOLA = /^\d[\d.,\u202f\xa0]*( ?(€|%|CHF|sats?))?$/;
 const T_RX_MESE = new RegExp('(^|[^A-Za-zÀ-ÿ])(\\d{1,2}\\s+)?(' + T_MESI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
 const T_RX_MESE_CORTO = new RegExp('(\\d{1,2}\\s+)(' + T_MESI_CORTI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
 const T_RX_GIORNO = new RegExp('(^|[^A-Za-zÀ-ÿ])(' + T_GIORNI.join('|') + ')(?![A-Za-zÀ-ÿ])', 'gi');
@@ -33861,14 +33970,104 @@ function dataInLingua(s, buco){
   const d = T_DATE[LINGUA];
   if (!d || typeof s !== 'string' || !/[A-Za-zì]/.test(s)) return s;
   const maiu = (it, x) => it[0] === it[0].toUpperCase() ? x[0].toUpperCase() + x.slice(1) : x;
+  const conta = n => (n && d.punto) ? n.trimEnd() + '. ' : (n || '');
   /* un buco che e' SOLO un mese corto («dal {}{} al {} {}» → «gen») */
   const solo = buco ? T_MESI_CORTI.indexOf(s.trim().toLowerCase()) : -1;
   if (solo >= 0) return s.replace(s.trim(), maiu(s.trim(), d.corti[solo]));
   return s
-    .replace(T_RX_MESE, (_, a, n, m) => a + (n ? n + d.de : '') + maiu(m, d.mesi[T_MESI.indexOf(m.toLowerCase())]))
-    .replace(T_RX_MESE_CORTO, (_, n, m) => n + maiu(m, d.corti[T_MESI_CORTI.indexOf(m.toLowerCase())]))
+    .replace(T_RX_MESE, (_, a, n, m) => a + (n ? conta(n) + d.de : '') + maiu(m, d.mesi[T_MESI.indexOf(m.toLowerCase())]))
+    .replace(T_RX_MESE_CORTO, (_, n, m) => conta(n) + maiu(m, d.corti[T_MESI_CORTI.indexOf(m.toLowerCase())]))
     .replace(T_RX_GIORNO, (_, a, g) => a + maiu(g, d.giorni[T_GIORNI.indexOf(g.toLowerCase())]))
-    .replace(T_RX_GIORNO_CORTO, (_, a, g, c) => a + maiu(g, d.gcorti[T_GIORNI_CORTI.indexOf(g.toLowerCase())]) + c);
+    .replace(T_RX_GIORNO_CORTO, (_, a, g, c) => a + maiu(g, d.gcorti[T_GIORNI_CORTI.indexOf(g.toLowerCase())]) + c)
+    .replace(T_RX_DATA_ALLE, (_, a, h) => a + ' ' + T_ALLE[LINGUA][0] + h);
+}
+/* «3 di 12», «(3 di 20)», «3 € di 5 €»: il conto che il codice compone.
+   Una voce «{} di {}» ingoierebbe «Miele di acacia». Gemella di _RX_CONTO */
+const T_RX_CONTO = /^(\(?\d[\d.,]*(?: €)?) di (\d[\d.,]*(?: €)?\)?)$/;
+const T_CONTO = {en: 'of', es: 'de', de: 'von', fr: 'sur'};
+/* «al 15 agosto», «a Luca», «di 12», «da 50 €» nella lingua, o null.
+   Stretta apposta: «il/al/dal/entro» solo davanti a una data sola, «a» solo in
+   un buco e davanti a un nome (maiuscola o @), «di/da» solo quando il
+   testo intero e' la parolina e una cifra. Gemella di
+   `_parolina_in_lingua` in server.py */
+function parolinaInLingua(chiave, buco){
+  const conto = T_RX_CONTO.exec(chiave);
+  if (conto && T_CONTO[LINGUA]) return conto[1] + ' ' + T_CONTO[LINGUA] + ' ' + conto[2];
+  const alle = T_RX_ALLE.exec(chiave);
+  if (alle && T_ALLE[LINGUA]) return T_ALLE[LINGUA][buco ? 1 : 0] + alle[1];
+  const m = T_RX_PAROLINA.exec(chiave), tab = T_PAROLINE[LINGUA], d = T_DATE[LINGUA];
+  if (!m || !tab || !d) return null;
+  let parola = m[1].trim().toLowerCase();
+  parola = {"l'": 'il', "all'": 'al', "dall'": 'dal', ad: 'a', 'entro il': 'entro', "entro l'": 'entro'}[parola] || parola;
+  const coda = m[2];
+  /* «fino a ven 12 dic, 14:30»: come «al» */
+  if (parola === 'a' && buco && /\d/.test(coda) && !/^[@A-ZÀ-Þ]/.test(coda)) parola = 'al';
+  let resa;
+  if (parola === 'il' || parola === 'al' || parola === 'dal' || parola === 'entro') {
+    const data = dataInLingua(coda);
+    const note = new Set([...d.mesi, ...d.corti, ...d.giorni, ...d.gcorti]
+      .map(x => x.replace('.', '').toLowerCase()).concat('de', T_ALLE[LINGUA][0].trim().split(' ')));
+    const parole = data.match(/[A-Za-zÀ-ÿ]+/g) || [];
+    if (!T_RX_DATA_CIFRE.test(coda) && !(parole.length && parole.every(x => note.has(x.toLowerCase())))) return null;
+    resa = tab[parola] + data;
+  } else if (parola === 'a') {
+    if (!buco || !/^[@A-ZÀ-Þ]/.test(coda) || coda.split(/\s+/).length > 3) return null;
+    resa = tab.a + coda;
+  } else {
+    if (buco || !T_RX_CIFRA_SOLA.test(coda)) return null;
+    resa = tab[parola] + coda;
+  }
+  return /^[A-ZÀ-Þ]/.test(chiave) ? resa[0].toUpperCase() + resa.slice(1) : resa;
+}
+/* LE FRASI DETTE IN UN'ALTRA MONETA (22 dic 2026, cantiere
+   tedesco-francese). I testi del P2P e di «Non hai sats?» nascono per gli
+   euro e un traduttore li gira in franchi, USDT o in una moneta quando
+   partono: cosi' girati non sono piu' chiavi del dizionario, e chi scambia
+   in franchi (la Svizzera, che legge proprio in tedesco e francese) li
+   vedeva in italiano. Qui si torna agli euro, si cerca la voce, e nella
+   resa si rimette la moneta. Solo quando la frase com'e' non ha voce, e mai
+   se dentro ci sono anche euro veri. Gemella di `_moneta_a_euro` e
+   `_euro_a_moneta` in server.py */
+const T_RX_MONETA = /\b(?:[Gg]li|degli|agli|tuoi|in) ([A-Z]{2}[A-Za-z]{1,3}|Dash)\b/;
+const T_CONTI = {en: [[/\baccount\b/g, 'wallet']], es: [[/\b(la|tu) cuenta\b/g, '$1 wallet']],
+  de: [[/\bdeinem Konto\b/g, 'deiner Wallet'], [/\bdein Konto\b/g, 'deine Wallet']], fr: [[/\bcompte\b/g, 'wallet']]};
+function monetaAEuro(s){
+  let sigla = '';
+  if (/\bfranch?[io]\b|\dCHF|\d\sCHF\b/i.test(s)) sigla = 'CHF';
+  else if (/\bUSDT\b/.test(s)) sigla = 'USDT';
+  else { const m = T_RX_MONETA.exec(s); if (m && m[1] !== 'EURO' && m[1] !== 'EUR') sigla = m[1]; }
+  if (!sigla) return null;
+  if (sigla !== 'CHF' && sigla !== 'USDT') {
+    s = s.replace(/🪙/g, '💶').split('€ in ' + sigla).join('€').replace(new RegExp('\\b' + sigla + '\\b', 'g'), 'euro');
+    return {sigla, testo: s};
+  }
+  if (/€|\beuro\b/i.test(s)) return null;
+  if (sigla === 'CHF') s = s.replace(/🇨🇭/g, '💶').replace(/(\d\s)CHF\b/g, '$1€').replace(/\bI franchi/g, 'Gli euro').replace(/\bi franchi/g, 'gli euro')
+    .replace(/\bdei franchi/g, 'degli euro').replace(/\bUn franco/g, 'Un euro').replace(/\bun franco/g, 'un euro')
+    .replace(/\bFranchi\b/g, 'Euro').replace(/\bfranchi\b/g, 'euro');
+  else s = s.replace(/💵/g, '💶').replace(/(\d\s)USDT\b/g, '$1€').replace(/\bUSDT\b/g, 'euro');
+  return {sigla, testo: s};
+}
+function euroAMoneta(s, sigla, conti){
+  if (conti) for (const [r, n] of T_CONTI[LINGUA] || []) s = s.replace(r, n);
+  if (sigla === 'CHF') {
+    s = s.replace(/💶/g, '🇨🇭').replace(/€/g, 'CHF');
+    if (LINGUA === 'de') return s.replace(/\bEuro\b/g, 'Franken');
+    if (LINGUA === 'es') return s.replace(/\beuro(s?)\b/g, 'franco$1').replace(/\bEuro(s?)\b/g, 'Franco$1');
+    if (LINGUA === 'fr') s = s.replace(/d'euros\b/g, 'de francs').replace(/l'euro\b/g, 'le franc');
+    return s.replace(/\beuro(s?)\b/g, 'franc$1').replace(/\bEuro(s?)\b/g, 'Franc$1');
+  }
+  if (sigla === 'USDT') s = s.replace(/💶/g, '💵').replace(/€/g, 'USDT');
+  else s = s.replace(/💶/g, '🪙').replace(/€/g, '€ in ' + sigla);
+  return s.replace(/\b[Ee]uros?\b/g, sigla);
+}
+function traduciMoneta(chiave, fondo){
+  const m = monetaAEuro(chiave);
+  if (!m || m.testo === chiave) return null;
+  const conto = m.testo.replace(/\b(sul|il) tuo wallet\b/g, '$1 tuo conto').replace(/\b([Cc])ontrolla il tuo conto\b/g, '$1ontrolla il conto');
+  for (const [t, conti] of [[m.testo, false], [conto, true]])
+    if ((t !== m.testo || !conti) && traduci(t, true) != null) return euroAMoneta(traduci(t, fondo), m.sigla, conti);
+  return null;
 }
 /* la frase inglese, o null se il dizionario non la sa (o non c'e') */
 function traduci(testo, fondo){
@@ -33889,8 +34088,11 @@ function traduci(testo, fondo){
          dentro quel che cattura — sennò una frase lunga che finisce con
          «annunci» passava per «{} annunci» e usciva mezza inglese */
       if (m.slice(1).some(g => /[.?!;](\s|$)|:\s/.test(g))) continue;
-      if (f.corta && m[1].trim().split(/\s+/).length > 2) continue;
+      if (f.corta && m[1].trim().split(/[^\S\u202f]+/).length > 2) continue;
       if (f.desin.some((d, j) => d && !T_CATTURA_DESINENZA.test(m[j + 1]))) continue;
+      /* (22 dic 2026) davanti a « sats» ci vuole una cifra: «{}{} sats{}»
+         prendeva «Compra sats in contanti» e lo lasciava mezzo italiano */
+      if (f.sats && /[A-Za-zÀ-ÿ]/.test(m.slice(1, f.sats + 1).join('')) && !/\d/.test(m.slice(1, f.sats + 1).join(''))) continue;
       let i = 0;
       /* quel che il buco cattura si prova a tradurre a sua volta, un
          livello solo: «Casella 7: Fai il primo acquisto» e' la forma
@@ -33898,10 +34100,15 @@ function traduci(testo, fondo){
       /* una lettera sola non si traduce (16 dic 2026): due buchi
          attaccati («Lv. {} · {}{}») ne danno una al primo, e la «M» di
          «Maestro» diventava la «T» di martedi' («Taestro del banco») */
-      const dentro = g => (g == null) ? '' : ((fondo || g.length < 2) ? g : (traduci(g, true) ?? g));
-      return f.resa.replace(/\{(\d*)\}/g, (_, n) => dentro(m[n ? +n : ++i]));
+      const dentro = g => {
+        const r = (g == null || fondo || g.length < 2) ? null : traduci(g, true);
+        return r == null ? (g ?? '') : /^\s*/.exec(g)[0] + r.trim() + /\s*$/.exec(g)[0];   // gli spazi ai bordi restano
+      };
+      return f.resa.replace(/\{(\d*)\}/g, (_, n) => dentro(m[n ? +n : ++i])).replace(/ {2,}/g, ' ');
     }
   }
+  const moneta = traduciMoneta(chiave, fondo);
+  if (moneta != null) return moneta;
   /* FRASE PER FRASE (17 nov 2026, tappa 2): un testo che il codice
      compone a pezzi — «Deposito confermato. Quando vi vedete, …» più
      la coda scelta da un ternario — non e' mai una chiave intera, e le
@@ -33933,11 +34140,26 @@ function traduci(testo, fondo){
      numeri e segni); una frase italiana con una data dentro resta intera.
      Dentro un buco (fondo) anche un mese corto da solo: «dal {}{} al {} {}» */
   const data = dataInLingua(chiave, fondo);
-  if (data === chiave) return null;
+  if (data === chiave) return parolinaInLingua(chiave, fondo);
   if (fondo && T_MESI_CORTI.includes(chiave.toLowerCase())) return data;
-  const resto = chiave.replace(T_RX_GIORNO_CORTO, '$1$3').replace(T_RX_MESE, '$1$2').replace(T_RX_MESE_CORTO, '$1')
+  const resto = chiave.replace(T_RX_DATA_ALLE, '$1 $2').replace(T_RX_GIORNO_CORTO, '$1$3').replace(T_RX_MESE, '$1$2').replace(T_RX_MESE_CORTO, '$1')
     .replace(T_RX_GIORNO, '$1');
-  return /[A-Za-zÀ-ÿ]/.test(resto) ? null : data;
+  return /[A-Za-zÀ-ÿ]/.test(resto) ? parolinaInLingua(chiave, fondo) : data;
+}
+/* GLI SPAZI AI BORDI (22 dic 2026, cantiere tedesco-francese). Un pezzo
+   di frase accanto a un grassetto porta lo spazio dell'italiano, e non
+   sempre basta: «l'» + <b>ora</b> diventava «theexact» e «dieUhrzeit»;
+   «</b>, l'ordine…» reso con una parola si attaccava al grassetto; e il
+   francese vuole uno spazio (che non va a capo) prima di : ; ! ? » e
+   dopo «. Gemella di `_bordi_resa` in server.py */
+function bordiResa(s, resa){
+  let testa = /^\s/.test(s) ? ' ' : '', coda = /\s$/.test(s) ? ' ' : '';
+  if (LINGUA === 'fr' && /^[:;!?»]/.test(resa)) testa = '\u00a0';
+  else if (testa && /^[,.:;!?)]/.test(resa) && !/^\s+[,.:;!?)]/.test(s)) testa = '';
+  else if (!testa && /^[,.;:)»…]/.test(s) && /^[\p{L}\p{N}«“„(]/u.test(resa)) testa = ' ';
+  if (LINGUA === 'fr' && /«$/.test(resa)) coda = '\u00a0';
+  else if (!coda && /'$/.test(s) && !/['’\s-]$/.test(resa)) coda = ' ';
+  return testa + resa + coda;
 }
 /* per i testi che non passano dal DOM (popup di Telegram, titolo
    della finestra): la frase inglese se c'e', sennò quella italiana,
@@ -33976,7 +34198,7 @@ function traduciTesto(nodo){
   if (daNonTradurre(p)) return;
   const resa = traduci(s);
   if (resa == null) return;
-  const nuovo = (/^\s/.test(s) ? ' ' : '') + resa + (/\s$/.test(s) ? ' ' : '');
+  const nuovo = bordiResa(s, resa);
   if (nuovo !== s) { T_SCRITTI.set(nodo, nuovo); nodo.nodeValue = nuovo; }
 }
 function traduciAttributo(e, nome){
@@ -34029,7 +34251,7 @@ function finestreInglesi(){
 function numeriInglesi(){
   /* (16 dic 2026, cantiere spagnolo) lo spagnolo scrive i numeri come
      l'italiano, ma i mesi e i giorni in spagnolo: 'es-ES' */
-  const dove = LINGUA === 'es' ? 'es-ES' : 'en-GB';
+  const dove = {es: 'es-ES', de: 'de-DE', fr: 'fr-FR'}[LINGUA] || 'en-GB';
   const mappa = f => function(loc, opt){ return f.call(this, loc === 'it-IT' ? dove : loc, opt); };
   Number.prototype.toLocaleString = mappa(Number.prototype.toLocaleString);
   for (const m of ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'])
@@ -44521,13 +44743,17 @@ function applicaNatale(acceso){
 function vestiLingua(){
   const acc = el('accLingua');
   if (!acc) return;
-  acc.style.display = (myInglese || mySpagnolo) ? '' : 'none';
+  acc.style.display = (myInglese || mySpagnolo || myTedesco || myFrancese) ? '' : 'none';
   el('linguaEn').style.display = myInglese ? '' : 'none';
   el('linguaEs').style.display = mySpagnolo ? '' : 'none';
+  el('linguaDe').style.display = myTedesco ? '' : 'none';
+  el('linguaFr').style.display = myFrancese ? '' : 'none';
   const l = linguaApp();
   el('linguaIt').classList.toggle('active', l === 'it');
   el('linguaEn').classList.toggle('active', l === 'en');
   el('linguaEs').classList.toggle('active', l === 'es');
+  el('linguaDe').classList.toggle('active', l === 'de');
+  el('linguaFr').classList.toggle('active', l === 'fr');
 }
 /* la lingua in cui il server scrive bot e avvisi a questa persona;
    fail-open: se non arriva, la ridice la pagina alla prossima apertura */
@@ -44574,8 +44800,9 @@ const PAESE_DA_FUSO = {
   'Europe/Warsaw': 'PL', 'Europe/Prague': 'CZ', 'Europe/Bratislava': 'SK',
   'Europe/Budapest': 'HU', 'Europe/Bucharest': 'RO', 'Europe/Sofia': 'BG'
 };
-/* i paesi del menu «Vedi annunci da», nell'ordine scelto da Andrea (bozza 8) */
-const PAESI_MENU = ['IT', 'ES', 'CH'];
+/* i paesi del menu «Vedi annunci da», nell'ordine scelto da Andrea (bozza
+   8); Germania e Francia dal 22 dic 2026, con le loro lingue */
+const PAESI_MENU = ['IT', 'ES', 'CH', 'DE', 'FR'];
 const VEDI_PAESE_CHIAVE = 'barattolo_vedi_paese';
 let vetrinaPaesi = false;       // la leva VETRINA_PAESI, dalla busta della vetrina
 let paesiConteggi = {};         // quanti annunci ha ogni paese di casa
@@ -44599,12 +44826,12 @@ function bandieraPaese(c){
 }
 /* le lingue che si possono scegliere da qui: l'italiano sempre, le altre
    quando il loro dizionario e' concesso a chi guarda (lo dice la lingua,
-   non questo menu: `linguaConcessa`, per l'inglese e per lo spagnolo). Con una lingua sola la parte «Lingua» del
+   non questo menu: `linguaConcessa`). Con una lingua sola la parte «Lingua» del
    menu non c'e'. */
 function lingueMenu(){
   return LINGUE_APP.filter(l => l === 'it' || linguaConcessa(l));
 }
-const LINGUA_ETICHETTA = {it: '🇮🇹 IT', en: '🇬🇧 EN', es: '🇪🇸 ES'};
+const LINGUA_ETICHETTA = {it: '🇮🇹 IT', en: '🇬🇧 EN', es: '🇪🇸 ES', de: '🇩🇪 DE', fr: '🇫🇷 FR'};
 /* la lingua che l'app PARLA adesso: quella desiderata, se il suo
    dizionario e' concesso; sennò l'italiano */
 function linguaParlata(){
@@ -70889,8 +71116,8 @@ function renderFiltroConnettore(){
       ${filtroPillola(!solo, 'Tutto, tranne…', "filtroModo('tutto')")}
       ${filtroPillola(solo, 'Solo questi…', "filtroModo('solo')")}</div>
     <div style="${st}">${solo
-      ? 'Entra <b style="color:var(--ink)">solo</b> quello che sta in una categoria o porta un tag che tocchi qui sotto.'
-      : 'Entra <b style="color:var(--ink)">tutto</b>, tranne le categorie e i tag che tocchi qui sotto.'}</div>`;
+      ? '<b style="color:var(--ink)">Entra solo</b> quello che sta in una categoria o porta un tag che tocchi qui sotto.'
+      : '<b style="color:var(--ink)">Entra tutto</b>, tranne le categorie e i tag che tocchi qui sotto.'}</div>`;
   const elenco = (voci, quale, scelti) => {
     const sc = new Set((scelti || []).map(chiaveFiltro));
     return voci.map(([nome, n], i) => filtroPillola(sc.has(chiaveFiltro(nome)),
@@ -87516,8 +87743,8 @@ function etichettaScheda(l){
   return `<div id="etichettaScheda">${e ? htmlEtichetta(e) : ''}</div>`;
 }
 /* ================ GLI ANNUNCI TRADOTTI (17 dic 2026) ================
-   Cantiere 2 della Spagna. Chi legge Barattolo in inglese o in spagnolo
-   (la lingua dell'app, se le leve gliela concedono) vede la scheda
+   Cantiere 2 della Spagna. Chi legge Barattolo in un'altra lingua
+   (quella dell'app, se le leve gliela concedono) vede la scheda
    tradotta da Sonnet: la pagina si apre SUBITO in originale e, appena
    il server risponde, titolo e descrizione cambiano, con sotto
    «Tradotto in automatico · Vedi l'originale». La traduzione la fa e la
@@ -87529,7 +87756,7 @@ function etichettaScheda(l){
 const tradotteNote = {};
 function linguaTradotta(){
   const l = linguaApp();
-  return (l === 'en' || l === 'es') && linguaConcessa(l) ? l : '';
+  return l !== 'it' && linguaConcessa(l) ? l : '';
 }
 async function traduciScheda(l){
   const lingua = linguaTradotta();
@@ -161077,7 +161304,7 @@ function giorniAbitualeBrum(giorni, lungo){
   const d = traduttoreArmato ? T_DATE[LINGUA] : null;
   const nomi = g.map(x => { const i = BRUM_GIORNI.indexOf(x);
     return '<span>' + (lungo ? (d ? d.giorni : T_GIORNI)[i] : (d ? d.gcorti[i] : x)) + '</span>'; });
-  const e = (d && ({en: 'and', es: 'y'})[LINGUA]) || 'e';
+  const e = (d && ({en: 'and', es: 'y', de: 'und', fr: 'et'})[LINGUA]) || 'e';
   return '<span>Ogni</span> ' + (nomi.length === 1 ? nomi[0]
     : nomi.slice(0, -1).join(', ') + ' <span>' + e + '</span> ' + nomi[nomi.length - 1]);
 }
@@ -162751,11 +162978,17 @@ async function avvia(){
        averlo; la pagina se lo ricorda per caricarlo subito la volta dopo */
     myInglese = me.inglese === true;
     mySpagnolo = me.spagnolo === true;
+    myTedesco = me.tedesco === true;
+    myFrancese = me.francese === true;
     try {
       if (myInglese) localStorage.setItem('barattolo_inglese', '1');
       else localStorage.removeItem('barattolo_inglese');
       if (mySpagnolo) localStorage.setItem('barattolo_spagnolo', '1');
       else localStorage.removeItem('barattolo_spagnolo');
+      if (myTedesco) localStorage.setItem('barattolo_tedesco', '1');
+      else localStorage.removeItem('barattolo_tedesco');
+      if (myFrancese) localStorage.setItem('barattolo_francese', '1');
+      else localStorage.removeItem('barattolo_francese');
     } catch(e){}
     if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());
     vestiLingua();

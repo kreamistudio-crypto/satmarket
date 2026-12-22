@@ -39861,6 +39861,25 @@ mai il kind 0 di nessuno: regola ferrea 2).
   `lingua_ammessa`, Telegram «es…» → 'es'. Leve `LINGUA_SPAGNOLO` e
   `LINGUA_SPAGNOLO_SOLO_ADMIN`, accese di serie (solo moderatori).
   Numeri e date in spagnolo: `es-ES` al posto di `it-IT`.
+  (22 dic 2026, cantiere tedesco-francese) IL TEDESCO E IL FRANCESE,
+  `lingua/de.js` e `lingua/fr.js`, stesse chiavi e stesso ordine: UNA
+  FRASE NUOVA VA IN QUATTRO FILE, e si aggiornano `LINGUA_VER`,
+  `LINGUA_VER_ES`, `LINGUA_VER_DE`, `LINGUA_VER_FR`. Leve `LINGUA_TEDESCO`
+  e `LINGUA_FRANCESE`, accese di serie e per tutti (niente «solo
+  moderatori»). Regole nuove del traduttore, tutte in coppia pagina e
+  server: `bordiResa` / `_bordi_resa` (gli spazi accanto a un grassetto,
+  lo spazio francese prima di «: ; ! ?»); `parolinaInLingua` /
+  `_parolina_in_lingua` («entro il 12 dic», «alle 14:30», «a Luca», «3 di
+  12»); `traduciMoneta` / `_traduci_moneta` (un avviso girato in franchi,
+  USDT o ETH non e' una chiave: si torna agli euro, si cerca, si rimette
+  la moneta). Una chiave che comincia con CHI («{} ha aperto una disputa»)
+  vuole anche le due voci intere «Chi vende…» e «Chi compra…»: in tedesco
+  «der Käufer» cambia caso. Annunci (`annunci_tradotti`) e menu 🌍 hanno
+  Germania e Francia. LA GUARDIA DEI COMPOSTI: `prove_bot_inglese`, 10.
+  DAVANTI A «sats» CI VUOLE UNA CIFRA: una voce che comincia per
+  «{}{} sats…» non prende «Compra sats in contanti» (usciva «Compra
+  satsin bar»). `SATS_IN_SOLDI` ha la sua riga per ogni lingua: in tedesco
+  «die Gelder», plurale come «die sats», così il verbo non cambia.
   (16 dic 2026, cantiere lingue-distintivi) TRE REGOLE DEL TRADUTTORE:
   una lettera sola dentro un buco non si ritraduce (nei due gemelli);
   quel che il traduttore ha scritto in un nodo non si ritraduce

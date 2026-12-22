@@ -2218,3 +2218,9 @@ frase: Le sezioni (B&Barattolo, Li₿rattolo, ₿enzina, ₿ottega, Gift₿ox, �
 dove: Esplora → una linguetta delle sezioni, dal browser del computer.
 leva: nessuna
 pubblico: no
+
+## 2026-12-22 · tedesco-francese
+frase: Barattolo ora parla anche tedesco e francese: tutta l'app, i messaggi del bot e gli avvisi, più i titoli e le descrizioni degli annunci tradotti in automatico. Tocca la 🌍 in home e scegli 🇩🇪 Deutsch o 🇫🇷 Français.
+dove: home → pillola 🌍 → «Lingua» e «Vedi annunci da»; oppure Profilo → «🌐 Lingua».
+leva: LINGUA_TEDESCO
+pubblico: sì

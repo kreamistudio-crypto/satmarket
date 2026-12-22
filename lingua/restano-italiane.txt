@@ -53,8 +53,6 @@ data:image/webp;base64,UklGRpIIAABXRUJQVlA4TIUIAAAvR8ARECo79f87kuU0Ddl5r/6/W73yD
 color-mix(in srgb, var(--barra-a) {}%, var(--barra-da))
 ; el('grChiude').textContent = 'Si chiude il ' + gruppoChiusura(this.value)
 \b(?:a\s+(?:mio|tuo|vostro|nostro)\s+favore|sconto|scontat[oaie]|budget|pago|pagherei|pagamento|prezzo|entro|urgente|possibilmente|preferibilmente|zona)\b
-e pronto
-i pronti
 e scartato
 i scartati
 linear-gradient(135deg,#E4E4E4,#9A9A9A)
@@ -201,3 +199,24 @@ Coste del swap, {f} ({p} %)
 Red bitcoin: llegada a ti (estimación)
 /brum/salti/{}/nessuno
 🔑 [chat] chiave delle chat:
+# (22 dic 2026) le date e le paroline gia' tradotte (T_DATE, T_PAROLINE) e i blocchi tedesco e francese dei testi dello Swap
+Mai
+Di
+Mi
+Sa
+antes del
+avant le
+Les chiffres ont changé : voici les nouveaux.
+{f} ne répond pas pour le moment : encaisse en Lightning.
+Impossible de recevoir sur une adresse bitcoin pour le moment : encaisse en Lightning.
+{a} a donné des chiffres incohérents : voici ceux de {b}.
+Le swap commence à {n} {u} {l}.
+Pour l'instant, au maximum {n} {u} {l} à la fois.
+Tu as déjà fait les {n} swaps possibles aujourd'hui : réessaie demain.
+{f} ne répond pas pour le moment : réessaie dans un instant.
+Les swaps ne sont pas disponibles pour le moment.
+# i pezzi del traduttore delle monete (22 dic 2026): non sono frasi
+$1ontrolla il conto
+Franco$1
+degli euro
+le franc

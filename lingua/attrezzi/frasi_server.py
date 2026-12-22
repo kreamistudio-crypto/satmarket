@@ -227,18 +227,20 @@ def raccogli(sorgente):
 
 def traduttore(sorgente_server, en_js):
     """`traduci_en` di server.py, a girare qui da solo sul dizionario dato
-    (la lingua viene dal nome del file: `en.js`, `es.js`)."""
+    (la lingua viene dal nome del file: `en.js`, `es.js`, `de.js`, `fr.js`)."""
     albero = ast.parse(sorgente_server)
     lingua = os.path.splitext(os.path.basename(en_js))[0]
     ns = {"os": os, "re": re, "json": json, "html": html,
           "_DIZ_SERVER": {l: {"mtime": None, "secche": {}, "forme": {}}
-                          for l in ("en", "es")}}
+                          for l in ("en", "es", "de", "fr")}}
     for n in albero.body:
         if isinstance(n, ast.FunctionDef) and n.name in (
-                "_carica_en_server", "traduci_en", "data_in_lingua", "_solo_data"):
+                "_carica_en_server", "traduci_en", "data_in_lingua", "_solo_data",
+                "_parolina_in_lingua", "_moneta_a_euro", "_euro_a_moneta", "_traduci_moneta"):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
         if isinstance(n, ast.Assign) and any(
-                isinstance(t, ast.Name) and t.id.startswith(("_RX_", "_DATE_")) for t in n.targets):
+                isinstance(t, ast.Name) and (t.id.startswith(("_RX_", "_DATE_", "_PAROLINE", "_ALLE"))
+                                            or t.id in ("_CONTO", "_CONTI")) for t in n.targets):
             exec(compile(ast.Module([n], []), "server.py", "exec"), ns)
     radice = os.path.dirname(os.path.dirname(os.path.abspath(en_js)))
     cartella = os.getcwd()
