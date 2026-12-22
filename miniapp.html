@@ -49889,6 +49889,8 @@ function renderAcquisto(){
                  : `<button class="btn orange" disabled>Paga</button>`)}
       ${secondari}
     </div>`;
+  /* la cassa si conta (22 dic 2026): ha trovato un'offerta $₿aratto? */
+  if (viaOk && sbOk && !st.chiuso && typeof sbarattoContaCassa === 'function') sbarattoContaCassa(tot);
   /* ...e il via: partenze e bersagli li mette barreCorri, il ferro
      condiviso — due fotogrammi, partenze riunite, lo scatto
      nell'acceso. La storia intera sta sul ferro. */
@@ -111721,6 +111723,47 @@ function viaEuroAccanto(paga, sats){
         + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
         + (soloSb ? '<div class="sb-dopo-negozi">Dopo il pagamento trovi un ordine per negozio in Ordini.</div>' : '')
       : paga);
+}
+/* LA CASSA SI CONTA (22 dic 2026, cantiere sbaratto-liquidita; Andrea:
+   «quanta liquidità è necessaria»): senza un'offerta il tasto $₿aratto non
+   c'e', e nessuno lo veniva a sapere. Tre secondi dopo che la cassa si e'
+   disegnata il telefono dice al server se l'offerta c'era: 'si' nella
+   moneta di chi compra, 'altra' solo in un'altra, 'poco' solo per una
+   cifra piu' grande, 'no' nessuna. Un «no» vale solo a libri letti: coi
+   relay muti si riprova, poi si tace. Una volta per articolo finche' l'app
+   e' aperta; il server tiene solo dei contatori, mai chi. */
+const sbCasseContate = new Set();
+let sbCassaConto = null;   // {chiave, sats, giri}: la cassa che aspetta il suo esito
+function sbarattoCassaChiave(){
+  return !acqDati ? '' : acqDati.annuncioId ? 'a' + acqDati.annuncioId : 'set';
+}
+function sbarattoContaCassa(sats){
+  if (!viaEuroPerMe() || !(sats > 0)) return;
+  const chiave = sbarattoCassaChiave();
+  if (!chiave || sbCasseContate.has(chiave)) return;
+  if (sbCassaConto && sbCassaConto.chiave === chiave) { sbCassaConto.sats = sats; return; }
+  const c = sbCassaConto = {chiave: chiave, sats: sats, giri: 0};
+  const giro = () => {
+    if (sbCassaConto !== c) return;
+    const e = sbarattoCassaChiave() === chiave ? sbarattoCassaEsito(c.sats) : null;
+    if (e === '' && ++c.giri < 5) { setTimeout(giro, 3000); return; }
+    sbCassaConto = null;
+    if (!e) return;
+    sbCasseContate.add(chiave);
+    fetch(`${API_BASE}/sbaratto/cassa`, {method: 'POST',
+      headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
+      body: JSON.stringify({annuncio: (acqDati && acqDati.annuncioId) || 0, sats: Math.round(c.sats),
+                            esito: e, moneta: viaEuroMonetaVoluta() || viaEuroValuta()})}).catch(() => {});
+  };
+  setTimeout(giro, 3000);
+}
+/* l'esito di adesso per `sats`; '' = i libri non sono ancora tutti letti */
+function sbarattoCassaEsito(sats){
+  const x = viaEuroOfferte(sats), v = viaEuroMonetaVoluta();
+  if (v ? x.crypto[v] : x.fiat) return 'si';
+  if (!sbarattoLibriLetti()) return '';
+  if (x.fiat || Object.keys(x.crypto).length) return 'altra';
+  return sbarattoMinimo(sats) ? 'poco' : 'no';
 }
 /* L'EURO SPENTO DELLA LINGUETTA (11 dic 2026, Andrea): sempre a sinistra,
    anche senza offerte; il tocco dice perche' non si puo'. PURA */

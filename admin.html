@@ -207,6 +207,11 @@
     .carta .n{font-size:30px}
     .grp-b{padding:0 10px 12px}
   }
+  /* le tabelle fitte del cassetto $₿aratto: sei colonne a 390 px */
+  .fitta { overflow-x: auto; }
+  .fitta th, .fitta td { padding-left: 4px; padding-right: 4px; font-size: 13px; }
+  .fitta th { font-size: 10.5px; letter-spacing: 0; }
+  .fitta td:first-child { white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -263,6 +268,7 @@ async function carica(){
   if (D.p2p_statistiche) caricaGuadagni();
   if (D.p2p_statistiche) caricaDiChiSono();
   if (D.p2p_statistiche) caricaSalvadanai();
+  if (D.p2p_statistiche) caricaSbaratto();
   caricaInfluencer();
 }
 function stato(t){ el('sub').textContent = ''; el('corpo').innerHTML = `<div class="stato">${esc(t)}</div>`; }
@@ -418,6 +424,7 @@ function disegna(){
   ${sezioneSettimana()}
   <div id="sezDiChiSono">${sezioneDiChiSono()}</div>
   <div id="sezSalvadanai">${sezioneSalvadanai()}</div>
+  <div id="sezSbaratto">${sezioneSbaratto()}</div>
   <div id="sezGuadagni">${sezioneGuadagni()}</div>
   <div id="sezInfluencer">${sezioneInfluencer()}</div>
 
@@ -1447,6 +1454,86 @@ function sezioneSalvadanai(){
     ${ultime ? `<details style="margin-top:10px"><summary class="nota" style="cursor:pointer">Le ultime ricariche</summary>${ultime}</details>` : ''}
     <div class="scelte" style="margin:8px 0 0"><button onclick="caricaSalvadanai()"${caricaSDN ? ' disabled' : ''}>↻ Aggiorna</button></div>
     <div class="nota" style="margin:6px 0 0">Conto delle ${ora}.</div>
+  </div>`);
+}
+/* ===== 📈 $₿ARATTO: LA LIQUIDITÀ BASTA? (22 dic 2026, Andrea: «avere
+   delle statistiche sull'utilizzo di sbaratto, cioè quanta liquidità è
+   necessaria»). Solo somme (`/api/admin/sbaratto`): quante casse hanno
+   trovato un'offerta e quante no, cosa si può pagare adesso, gli acquisti
+   fatti. Nessun nome, e niente importi quando gli acquisti sono pochi. ===== */
+let SBL = null, erroreSBL = '', caricaSBL = false, giorniSBL = '7';
+const NOMI_MONETE = {EUR: 'Euro', CHF: 'Franchi', XMR: 'Monero', ETH: 'Ethereum', SOL: 'Solana', USDE: 'USDe',
+  LTC: 'Litecoin', TRX: 'Tron', DOGE: 'Dogecoin', ZEC: 'Zcash', GRAM: 'Gram', DASH: 'Dash'};
+const nomeMoneta = m => esc(NOMI_MONETE[m] || m);
+async function caricaSbaratto(){
+  caricaSBL = true; erroreSBL = '';
+  ridisegnaSbaratto();
+  try {
+    const r = await fetch('/api/admin/sbaratto', {credentials: 'same-origin',
+      headers: {'X-Tg-Init-Data': intestazione()}});
+    if (r.status === 403 || r.status === 401) { SBL = null; caricaSBL = false; return ridisegnaSbaratto(); }
+    if (!r.ok) throw new Error(r.status);
+    SBL = await r.json();
+  } catch(e) { erroreSBL = 'Non riesco a leggere i numeri: riprova fra poco.'; }
+  caricaSBL = false;
+  ridisegnaSbaratto();
+}
+function ridisegnaSbaratto(){
+  const box = el('sezSbaratto');
+  if (box) rimetti(box, sezioneSbaratto());
+}
+function periodoSbaratto(g){ giorniSBL = g; ridisegnaSbaratto(); }
+function sezioneSbaratto(){
+  if (!D || !D.p2p_statistiche) return '';
+  const titolo = '📈 $₿aratto: la liquidità basta?';
+  const S = SBL;
+  if (!S) return cassetto('grpSbaratto', titolo, `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreSBL || 'Leggo i numeri…')}</div></div>`);
+  const P = S.periodi[giorniSBL], C = P.casse, A = P.acquisti, T = C.totale;
+  const casse = x => x.si + x.altra + x.poco + x.no;
+  const pct = c => (c < 0 ? '−' : '+') + Math.abs(c).toLocaleString('it-IT', {minimumFractionDigits: 1, maximumFractionDigits: 1}) + '%';
+  const tot = casse(T), senza = T.poco + T.no;
+  const eur = s => S.eur_per_btc > 0 ? ' ≈ ' + euro2(s / 1e8 * S.eur_per_btc) : '';
+  const fascia = f => { const i = S.cifre.indexOf(f);
+    return !f ? `oltre ${fmt(S.cifre[S.cifre.length - 1])} €` : i ? `${fmt(S.cifre[i - 1])}–${fmt(f)} €` : `fino a ${fmt(f)} €`; };
+  // «Niente» per primo: e' la colonna che conta, e a 390 px deve vedersi
+  const esiti = x => [fmt(casse(x)), x.no ? `<b style="color:var(--urgente)">${fmt(x.no)}</b>` : '0',
+    fmt(x.poco), fmt(x.altra), fmt(x.si)];
+  const testa = ['Casse', 'Niente', 'Bassa', 'Altra', 'Trovata'], n = new Set([1, 2, 3, 4, 5]);
+  const largo = t => `<div class="fitta">${t}</div>`;
+  const cop = S.copertura;
+  const tempo = s => s < 5400 ? `${fmt(Math.max(1, Math.round(s / 60)))} minuti` : `${fmt(Math.round(s / 3600))} ore`;
+  const ora = new Date(S.generato * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+  return cassetto('grpSbaratto', titolo, `
+  <div class="filtri" role="group" aria-label="Periodo di $₿aratto">
+    ${[['7', '7 giorni'], ['30', '30 giorni'], ['0', 'Da sempre']].map(([g, t]) =>
+      `<button aria-pressed="${g === giorniSBL}" onclick="periodoSbaratto('${g}')">${t}</button>`).join('')}
+  </div>
+  <div class="carte" style="grid-template-columns:1fr">
+    ${carta(tot ? `${fmt(senza)} su ${fmt(tot)}` : '—', tot
+      ? `${piu(senza, 'cassa', 'casse')} senza un'offerta (${Math.round(senza / tot * 100)}%)`
+      : 'nessuna cassa contata in questo periodo')}
+  </div>
+  <div class="riquadro" style="margin-top:10px">
+    <div style="font-weight:800">Cosa si può pagare adesso</div>
+    ${!cop ? '<div class="nota" style="margin:4px 0 0">Il libro degli ordini non è stato letto da poco: riprova fra qualche minuto.</div>'
+      : !cop.length ? '<div class="nota" style="margin:4px 0 0;color:var(--urgente)">Nessuna offerta a intervallo e nessun salvadanaio con sats: adesso $₿aratto non copre niente.</div>'
+      : largo(tabella(['€', ...S.cifre.map(f => fmt(f))],
+          cop.map(m => [`<b>${nomeMoneta(m.moneta)}</b><br><span class="sub">${fmt(m.offerte)} ${piu(m.offerte, 'offerta', 'offerte')}</span>`,
+            ...m.cifre.map(x => x.costo === null ? '<span style="color:var(--urgente)">—</span>' : pct(x.costo))]),
+          new Set(S.cifre.map((_, i) => i + 1))))
+        + `<div class="nota" style="margin:6px 0 0">La commissione più bassa per un articolo da quella cifra in euro; «—» = nessuno la copre. Contano gli ordini «da… a…» e i salvadanai. Metodi in euro: ${esc(((cop.find(m => m.moneta === 'EUR') || {}).metodi || []).join(', ') || 'nessuno')}.</div>`}
+    <div style="font-weight:800;margin-top:14px">Le casse aperte, per cifra</div>
+    ${tot ? largo(tabella(['Articolo da', ...testa], C.fasce.map(x => [fascia(x.fascia), ...esiti(x)]), n)) : '<div class="nota" style="margin:4px 0 0">Ancora niente.</div>'}
+    ${tot ? `<div style="font-weight:800;margin-top:14px">Le casse aperte, per moneta voluta</div>
+    ${largo(tabella(['Moneta', ...testa], C.monete.map(x => [nomeMoneta(x.moneta), ...esiti(x)]), n))}
+    <div class="nota" style="margin:6px 0 0">«Niente»: nessuna offerta, il tasto $₿aratto non c'era. «Bassa»: offerte solo per cifre più grandi. «Altra»: offerte solo in un'altra moneta.</div>` : ''}
+    <div class="nota" style="margin:6px 0 0">${S.dal ? `Si conta dal ${new Date(S.dal + 'T12:00').toLocaleDateString('it-IT', {day: 'numeric', month: 'long', year: 'numeric'})}. ` : 'Il conto parte dalla prima cassa aperta. '}Una cassa per persona e articolo al giorno; i moderatori non contano.</div>
+    <div style="font-weight:800;margin-top:14px">Gli acquisti con $₿aratto</div>
+    <div class="nota" style="margin:4px 0 0;font-weight:600">${fmt(A.conclusi)} ${piu(A.conclusi, 'concluso', 'conclusi')} · ${fmt(A.in_corso)} in corso · ${fmt(A.caduti)} non ${piu(A.caduti, 'concluso', 'conclusi')}${A.monete.length ? '<br>' + A.monete.map(m => `${nomeMoneta(m.moneta)} ${fmt(m.n)}`).join(' · ') : ''}</div>
+    ${A.sats === null ? `<div class="nota" style="margin:4px 0 0">Importi e tempi si vedono da ${fmt(S.pochi)} acquisti conclusi in su, così nessuno si riconosce.</div>`
+      : `<div class="nota" style="margin:4px 0 0">In tutto circa ${fmt(A.sats)} sats${eur(A.sats)}. Un acquisto tipico: ${fmt(A.sats_tipico)} sats${eur(A.sats_tipico)}${A.secondi_tipico === null ? '' : `, chiuso in ${tempo(A.secondi_tipico)}`}.</div>`}
+    <div class="scelte" style="margin:8px 0 0"><button onclick="caricaSbaratto()"${caricaSBL ? ' disabled' : ''}>↻ Aggiorna</button></div>
+    <div class="nota" style="margin:6px 0 0">Conto delle ${ora}. Gli acquisti di chi è moderatore sono esclusi.${erroreSBL ? ' ' + esc(erroreSBL) : ''}</div>
   </div>`);
 }
 /* ===== 🫙 DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono) =====
