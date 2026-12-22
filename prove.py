@@ -268555,7 +268555,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -270728,6 +270728,47 @@ def prove_vendi_ordini_pc():
           True, "html.fuori-telegram #ordersList .ord-annunci{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}" in pc)
     prova("...il telefono resta a due per riga", True,
           ".ord-annunci{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 var(--pad)}" in mini)
+
+
+def prove_sezioni_responsive():
+    """LE SEZIONI SU OGNI SCHERMO (22 dic 2026, cantiere 45 sezioni-responsive,
+    issue #45). Il blocco largo delle sezioni scatta da 768 col mouse, e non
+    piu' da 1024: la finestra stretta del PC vedeva la colonna da telefono
+    di 560 px. Le misure stanno in un posto solo (custom property
+    di `#view-sezione`), la Mini App resta fuori (`html.fuori-telegram` su
+    ogni regola), e al dito i tasti piccoli hanno 40 px di tocco senza
+    cambiare aspetto. Il giro dal vivo (7 sezioni x 9 schermi, al pixel
+    contro develop) sta nella issue #45 e in CANTIERI."""
+    print("\n[sezioni su ogni schermo: da 768, misure in un posto, tasti al dito]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    css = mini[mini.index("<style>"):mini.index("</style>")]
+    gettoni = "#view-sezione{--sz-colonna:1280px;--sz-leggibile:760px;--sz-card-min:340px}"
+    prova("le misure delle sezioni nascono una volta, su #view-sezione", 1, css.count(gettoni))
+    i = css.index("LE PAGINE DELLE SEZIONI A PIENO SCHERMO")
+    blocco = css[i:css.index("\n  }\n", i)]
+    prova("...il blocco largo scatta da 768, col mouse come tutto lo schermo largo", True,
+          "@media (min-width:768px) and (hover:hover) and (pointer:fine),(min-width:768px) and (any-pointer:none){" in blocco)
+    prova("...e non piu' solo da 1024 col mouse", False,
+          "@media (min-width:1024px) and (hover:hover)" in blocco)
+    nudo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
+    prova("...nessun numero suo: colonna, larghezza che si legge e scheda minima dai gettoni",
+          (False, False, False, True, True, True),
+          ("1280px" in nudo, "max-width:760px" in nudo, "minmax(340px" in nudo,
+           "var(--sz-colonna)" in nudo, "var(--sz-leggibile)" in nudo, "var(--sz-card-min)" in nudo))
+    prova("...due per riga anche fra 768 e 1023 (la scheda minima cede a meta' riga)", True,
+          "minmax(min(var(--sz-card-min),calc(50% - 9px)),1fr)" in nudo)
+    regole = [r.strip() for r in re.findall(r"([^{}]+)\{", nudo) if "@media" not in r]
+    prova("...e ogni regola porta html.fuori-telegram (la Mini App non lo vede)",
+          [], [r for r in regole for x in r.split(",") if x.strip() and "html.fuori-telegram" not in x])
+    j = css.index("I TASTI PICCOLI DELLE SEZIONI AL DITO")
+    dito = css[css.index("@media", j):css.index("\n  }\n", j)]
+    prova("i tasti piccoli al dito: solo col dito, solo dentro le sezioni", True,
+          dito.startswith("@media (pointer:coarse){")
+          and all(x.strip().startswith("#view-sezione ") for r in re.findall(r"([^{}]+)\{", dito)[1:]
+                  for x in r.split(",")))
+    prova("...e l'aspetto non cambia: solo cuscinetti, posizione e un ::after trasparente", [],
+          [d for d in re.findall(r"([a-z-]+):", re.sub(r"[^{}]+\{", "{", dito.split("{", 1)[1]))
+           if d not in ("padding", "margin", "position", "content", "inset")])
 
 
 def prove_sezioni_sats_toggle():
@@ -274700,7 +274741,7 @@ def main():
     prove_amazon_barattozon,
     prove_tutorial_sbaratto,
     prove_tutorial_sezioni, prove_sezioni_solo_moderatori, prove_quaderno_e_targa,
-    prove_sezioni_pc, prove_sezioni_sats_toggle, prove_vendi_ordini_pc,
+    prove_sezioni_pc, prove_sezioni_responsive, prove_sezioni_sats_toggle, prove_vendi_ordini_pc,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,

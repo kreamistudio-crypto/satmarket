@@ -2833,6 +2833,11 @@
   #view-esplora.sz-dietro{display:block;position:fixed;left:0;right:0;margin:0 auto;max-width:520px;
     z-index:0;pointer-events:none;filter:brightness(.7)}
   #view-sezione{position:relative;z-index:2;max-width:560px;margin:0 auto;min-height:100vh;background:var(--bg)}
+  /* LE MISURE DELLE SEZIONI IN UN POSTO SOLO (22 dic 2026, cantiere 45 sezioni-responsive): la
+     colonna del contenuto sullo schermo largo, la larghezza che si legge (ricerca, cruscotto,
+     foglietti) e la scheda piu' stretta della griglia. Le leggono il blocco «LE PAGINE DELLE
+     SEZIONI A PIENO SCHERMO» e le sue cure: una sezione nuova le eredita, niente numeri suoi */
+  #view-sezione{--sz-colonna:1280px;--sz-leggibile:760px;--sz-card-min:340px}
   /* COME SI APRE LA PAGINA. Di serie SALE DAL BASSO, dalla linguetta
      (Andrea, 13 dic 2026, 18:46: il cerchio alla Telegram provato e
      scartato). Gli altri stili esistono per fargli vedere le prove:
@@ -3425,6 +3430,18 @@
   .sz-ol-dove{display:flex;gap:7px;padding:0 16px 12px}
   .sz-ol-dove button{padding:8px 12px;border:1px solid rgba(47,122,74,.3);border-radius:20px;background:none;color:inherit;font:800 12.5px/1 'Nunito',sans-serif;cursor:pointer}
   .sz-ol-dove button.on{background:#2f7a4a;border-color:#2f7a4a;color:#fff}
+  /* ---- I TASTI PICCOLI DELLE SEZIONI AL DITO (22 dic 2026, cantiere 45 sezioni-responsive):
+     «Azzera» del cruscotto era 42x13 px, «Comprali nel P2P» alto 20, il −/+ di ₿anchetto 28x28,
+     le pillole di ₿enessere alte 31. Al dito (telefono, tablet, Mini App compresa) l'area di
+     tocco arriva ad almeno 40 px SENZA cambiare l'aspetto: i link di testo si prendono un
+     cuscinetto di padding mangiato da un margine uguale e contrario (la riga non si sposta), i
+     tasti disegnati un `::after` trasparente piu' largo di loro. Col mouse niente. ---- */
+  @media (pointer:coarse){
+    #view-sezione .sz-h2-riga button,#view-sezione .sz-sats button{padding:14px 8px;margin:-14px -8px}
+    #view-sezione .sz-mg-pers button,#view-sezione .sz-ol-dove button{position:relative}
+    #view-sezione .sz-mg-pers button::after{content:'';position:absolute;inset:-7px}
+    #view-sezione .sz-ol-dove button::after{content:'';position:absolute;inset:-5px -3px}
+  }
   .sz-ol-orario{margin:0 16px;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 6px 18px rgba(36,51,38,.08)}
   html[data-tema=scuro] .sz-ol-orario{background:#1d251e}
   .sz-ol-r{display:flex;align-items:center;gap:12px;padding:13px 14px;border-top:1px solid rgba(36,51,38,.08);cursor:pointer}
@@ -19903,17 +19920,26 @@
   /* ---- LE PAGINE DELLE SEZIONI A PIENO SCHERMO (14 dic 2026, Andrea: «le varie sezioni delle
      macro categorie non sono pieno schermo, anche quelle»): da 1024 la pagina e le sue foto
      prendono tutta la finestra, il contenuto sta in una colonna da 1280 centrata, le liste
-     diventano griglie, la ricerca e il cruscotto restano larghi quanto si legge (760) ---- */
-  @media (min-width:1024px) and (hover:hover) and (pointer:fine),(min-width:1024px) and (any-pointer:none){
-    html.fuori-telegram #view-sezione{max-width:none;--szpad:max(24px,calc((100vw - 1280px) / 2))}
+     diventano griglie, la ricerca e il cruscotto restano larghi quanto si legge (760).
+     ⚠️ DAL 22 DIC 2026 (cantiere 45 sezioni-responsive, issue #45) DA 768 E NON PIU' DA 1024,
+     la soglia dello schermo largo: fra 768 e 1023 la finestra del PC vedeva la colonna da
+     telefono di 560 px con 100-230 px vuoti per lato. Sempre col mouse (o senza puntatore),
+     come ogni soglia di questo blocco: telefono, tablet, APK e Mini App non vedono niente
+     (`prove_schermo_largo`). Le misure sono le custom property di `#view-sezione` («LE MISURE
+     DELLE SEZIONI IN UN POSTO SOLO») ---- */
+  @media (min-width:768px) and (hover:hover) and (pointer:fine),(min-width:768px) and (any-pointer:none){
+    html.fuori-telegram #view-sezione{max-width:none;--szpad:max(24px,calc((100vw - var(--sz-colonna)) / 2))}
     html.fuori-telegram #sezPagina{padding-inline:var(--szpad)}
     html.fuori-telegram #sezPagina > .sz-scena,html.fuori-telegram #sezPagina > .sz-lv-testa{margin-left:calc(-1 * var(--szpad));margin-right:calc(-1 * var(--szpad))}
     html.fuori-telegram #sezPagina > .sz-lv-testa{padding-inline:var(--szpad)}
     html.fuori-telegram #sezPagina .sz-vetro,html.fuori-telegram #sezPagina .sz-mt-cerca,html.fuori-telegram #sezPagina .sz-lb-cerca,
-    html.fuori-telegram #sezPagina .sz-gc-cerca,html.fuori-telegram #sezPagina .sz-lv-foglio,html.fuori-telegram #sezCruscotto{max-width:760px;margin-left:auto;margin-right:auto}
+    html.fuori-telegram #sezPagina .sz-gc-cerca,html.fuori-telegram #sezPagina .sz-lv-foglio,html.fuori-telegram #sezCruscotto{max-width:min(var(--sz-leggibile),100% - 28px);margin-left:auto;margin-right:auto}
+    /* (22 dic: sotto i 816 px la ricerca resta dentro i bordi del riquadro della foto, 14 px per lato) */
     html.fuori-telegram #sezPagina .sz-tit{text-align:center}
     html.fuori-telegram #sezPagina .sz-esp-riga{justify-content:center}
-    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila),html.fuori-telegram #sezShoppy.sz-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px;padding:0 14px}
+    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila),html.fuori-telegram #sezShoppy.sz-lista{display:grid;
+      /* due per riga anche quando 340 non ci stanno (768-1023: 337 l'una), poi auto-fill */
+      grid-template-columns:repeat(auto-fill,minmax(min(var(--sz-card-min),calc(50% - 9px)),1fr));gap:18px;padding:0 14px}
     html.fuori-telegram #sezLista.sz-lista:not(.sz-fila) > *,html.fuori-telegram #sezShoppy.sz-lista > *{margin:0}
     html.fuori-telegram #sezLista .sz-sats,html.fuori-telegram #sezLista .sz-prestbox,html.fuori-telegram #sezLista #sezVicino,
     html.fuori-telegram #sezLista .sz-bb-ord,html.fuori-telegram #sezLista .sz-bb-vuoto,html.fuori-telegram #sezLista h2.sz-h2,

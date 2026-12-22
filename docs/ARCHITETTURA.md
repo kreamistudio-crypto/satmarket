@@ -41952,6 +41952,23 @@ arriva con la vetrina) e la apre dal basso con la scritta che si
 trasforma. Dentro Telegram il link diventa `startapp=sez_<nome>`. Il
 tasto tondo in alto a destra della pagina la condivide
 (`condividiSezione`). Le icone delle «Esplora» sono `assets/sezioni/ic-*`.
+LE SEZIONI SU OGNI SCHERMO (22 dic 2026, cantiere 45 sezioni-responsive,
+issue #45). Le misure della pagina larga stanno in UN posto, tre custom
+property su `#view-sezione` accanto alla regola di base: `--sz-colonna`
+(1280, la colonna del contenuto), `--sz-leggibile` (760, ricerca,
+cruscotto, foglietti) e `--sz-card-min` (340, la scheda piu' stretta
+della griglia); il blocco «LE PAGINE DELLE SEZIONI A PIENO SCHERMO» le
+legge e non ha numeri suoi. Il blocco scatta da 768 col mouse (era 1024:
+la finestra stretta del PC vedeva la colonna da telefono di 560), e la
+griglia e' `minmax(min(var(--sz-card-min),calc(50% - 9px)),1fr)`: due
+per riga anche dove 340 non ci stanno. La ricerca sta dentro i bordi del
+riquadro della foto (`min(var(--sz-leggibile),100% - 28px)`). Tablet,
+telefono, APK e Mini App restano fuori, come tutto lo schermo largo.
+Al dito (`pointer:coarse`, Mini App compresa) i tasti piccoli delle
+sezioni hanno un'area di tocco di 40 px e passa senza cambiare aspetto:
+padding mangiato da un margine uguale e contrario per i link di testo,
+`::after` trasparente per i tasti disegnati. Sentinella
+`prove_sezioni_responsive`.
 
 ## PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, cantiere prestolo)
 Un libro si PRESTA come si vende, e nessuno stato nuovo nasce (regola 4).
