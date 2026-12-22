@@ -23066,6 +23066,22 @@ def sbaratto_annunci(con, venditore_id=None) -> dict:
     return {str(r[0]): sbaratto_percento_valido(r[1]) for r in righe}
 
 
+def sbaratto_tetto_articolo(cambio_eur: float) -> int:
+    """Il prezzo in sats oltre il quale lo sconto di chi vende NON arriva
+    mai in cassa, e la targa «$₿aratto scontato» non si mette (22 dic 2026,
+    revisione della promozione): lo sconto passa solo da Lightning, e sopra
+    il tetto del giroconto, o sopra la soglia «solo on-chain», resta
+    l'on-chain, senza sconto; sopra VIA_EURO_MAX_EURO (se c'e') $₿aratto
+    non si propone. Il piu' basso dei tre, 0 = nessun limite. Giudice unico:
+    il filtro lo usa qui, il telefono lo riceve da /api/me. Senza cambio
+    resta il tetto in sats."""
+    tetti = [int(GIROCONTO_TETTO_SATS or 0)]
+    if cambio_eur and cambio_eur > 0:
+        tetti += [int(e * 100_000_000 / cambio_eur) for e in
+                  (onchain_solo_soglia(), int(VIA_EURO_MAX_EURO or 0))]
+    return min([t for t in tetti if t > 0], default=0)
+
+
 def _where_sbaratto(adesso: int, escludi: int = 0):
     """IL FILTRO DELLA STRISCIA «Non hai sats? Usa $₿aratto» (7 dic 2026
     sera, card di Andrea): gli articoli dove chi vende offre lo sconto,
@@ -23073,15 +23089,21 @@ def _where_sbaratto(adesso: int, escludi: int = 0):
     bollino e' tolto, il filtro no, perche' non promette «gratis» (vedi
     NIENTE BOLLINO). Chi vende offre la commissione su quell'articolo o su
     tutto il negozio (l'articolo vince, anche col suo 0), e l'articolo si
-    compra adesso: niente aste, negozio non in ferie (lo stato 'attivo' la
-    vetrina lo chiede gia'), mai i miei (`escludi`). E' il gemello di
+    compra adesso: niente aste, niente estrazioni («Partecipo», non
+    «Compra»), negozio non in ferie (lo stato 'attivo' la vetrina lo chiede
+    gia'), mai i miei (`escludi`). E dove lo sconto arriva davvero: sotto
+    `sbaratto_tetto_articolo`, col prezzo di `satsAnnuncio`. E' il gemello di
     `sbarattoConSconto` nel telefono. In AND col resto. A leva spenta non
     da' niente. Le tabelle le crea l'avvio (`crea_tabelle_sbaratto`)."""
     tetti = [int(p) for p in SBARATTO_SCONTO_SCELTE if int(p) > 0]
     if not SBARATTO_SCONTO_ATTIVO or not tetti:
         return " AND 0", []
     chiave = _SBARATTO_CHIAVE_SQL
+    cambio = cambio_noto_ora()
+    tetto = sbaratto_tetto_articolo(cambio)
     sql = (" AND a.asta_base_sats=0"
+           " AND NOT EXISTS (SELECT 1 FROM estrazioni ep WHERE "
+           "ep.annuncio_id=a.id AND ep.stato IN ('aperta','attesa_blocco'))"
            " AND NOT EXISTS (SELECT 1 FROM utenti uf WHERE "
            "uf.tg_id=a.venditore_id AND uf.ferie_fino>? AND uf.ferie_dal<=?)"
            " AND COALESCE((SELECT sa.percento FROM sbaratto_annunci sa WHERE "
@@ -23090,6 +23112,13 @@ def _where_sbaratto(adesso: int, escludi: int = 0):
            "ss.tg_id=a.venditore_id), 0) IN ("
            + ",".join(str(p) for p in tetti) + ")")
     par = [adesso, adesso]
+    if tetto and cambio and cambio > 0:
+        sql += (" AND (CASE WHEN a.valuta='eur' AND a.prezzo_eur>0 THEN "
+                "a.prezzo_eur*100000000.0/? ELSE a.prezzo_sats END)<=?")
+        par += [cambio, tetto]
+    elif tetto:
+        sql += " AND a.prezzo_sats<=?"
+        par.append(tetto)
     if escludi:
         sql += " AND a.venditore_id!=?"
         par.append(int(escludi))
@@ -83779,6 +83808,10 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # il tetto in euro non c'e' (Andrea), ma oltre questo la riserva non
     # salda — il telefono non propone quel che il server rifiuterebbe
     profilo["via_euro_tetto_sats"] = int(GIROCONTO_TETTO_SATS or 0)
+    # ...e il prezzo oltre il quale lo sconto di chi vende non arriva mai:
+    # sopra, niente targa «$₿aratto scontato» (22 dic 2026)
+    profilo["sbaratto_tetto_articolo"] = sbaratto_tetto_articolo(
+        cambio_noto_ora())
     # ...e gli ordini P2P on-chain per «Non hai sats?» (27 nov 2026,
     # cantiere via-euro-onchain): i bitcoin vanno al deposito on-chain
     profilo["via_euro_onchain"] = via_euro_onchain_ammesso(user["id"])

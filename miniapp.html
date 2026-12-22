@@ -51251,7 +51251,7 @@ function cellaPacco(x, cassa){
   /* nel carrello la cella parla della SUA variante (titolo con la
      taglia, niente «129 varianti»): quel che si aggiunge e' lei */
   return `<div class="pacco-cella" data-id="${x.id}">
-    ${cardHTML(Object.assign({}, x, {famigliaN: 0}))}${segno}${comando}
+    ${cardHTML(Object.assign({}, x, {famigliaN: 0, nelPacco: true}))}${segno}${comando}
     ${dis ? `<div class="pacco-motivo">${esc(dis)}</div>` : ''}
   </div>`;
 }
@@ -59994,9 +59994,15 @@ function sbarattoRiquadroVivo(){
   return viaEuroPerMe() && !DEMO && !VETRINA;
 }
 /* chi vende offre lo sconto su questo articolo, e si compra adesso: il
-   gemello di `_where_sbaratto` (per la griglia della demo) */
+   gemello di `_where_sbaratto` (per la griglia della demo). SOLO DOVE LO
+   SCONTO ARRIVA (22 dic 2026, revisione della promozione): mai nel carrello
+   (`nelPacco`), mai su un articolo in palio, mai sopra il prezzo oltre il
+   quale $₿aratto passa dall'on-chain (`mySbarattoTetto`, da /api/me). La
+   targa prometteva uno sconto che la cassa non dava */
 function sbarattoConSconto(l){
-  return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l);
+  return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l)
+    && !l.inPalio && !l.nelPacco
+    && !(mySbarattoTetto > 0 && satsAnnuncio(l) > mySbarattoTetto);
 }
 /* ══ «$₿ARATTO SCONTATO» (22 dic 2026, cantiere sbaratto-scontato;
    Andrea: «c'è la possibilità di identificare chi offre la commissione di
@@ -109743,6 +109749,7 @@ let sbarattoAnnunci = {};
 let sbarattoFresco = {};
 let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
+let mySbarattoTetto = 0;    // sopra questo prezzo in sats lo sconto non arriva mai, da /api/me (0 = nessun limite)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
 let myViaEuroUsdt = false;  // anche in USDT (7 dic 2026, sbaratto-usdt), da /api/me
 let myViaEuroCrypto = false; // anche nelle monete del P2P (10 dic 2026, sbaratto-crypto), da /api/me
@@ -163276,6 +163283,7 @@ async function avvia(){
     myViaEuro = !!me.via_euro;
     myViaEuroMax = Math.max(0, Math.floor(Number(me.via_euro_max_euro) || 0));
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
+    mySbarattoTetto = Math.max(0, Math.floor(Number(me.sbaratto_tetto_articolo) || 0));
     myViaEuroOc = !!me.via_euro_onchain;
     myViaEuroUsdt = !!me.via_euro_usdt;
     myViaEuroCrypto = !!me.via_euro_crypto;

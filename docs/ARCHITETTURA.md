@@ -41044,7 +41044,9 @@ il foglio `estrazioneSheet`).
   sbaratto-scontato): `sbarattoConSconto(l)` (gemello di `_where_sbaratto`)
   mette `.card.sbs` e la targa `sbarattoTarga()` in fondo alla card, e la
   stessa più grande nella scheda; il contorno (`--sbs-bordo`) è nero, chiaro
-  di notte, e cede a promozione, lampo e sconto. Il filtro è il riquadro
+  di notte, e cede a promozione, lampo e sconto. Niente targa né filtro dove
+  lo sconto non arriva: carrello (`nelPacco`), in palio, e sopra
+  `sbaratto_tetto_articolo` (`mySbarattoTetto` da /api/me). Il filtro è il riquadro
   largo `sbarattoScontatoRiquadro` in fondo a `#occasioniBanner`
   (`toccaScoperta('sbaratto')` → `filtroSbaratto` → `solo_sbaratto`), che
   c'è con `occasioni.sbaratto`. Nella pagina $₿aratto `sbarattoTestata`

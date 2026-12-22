@@ -124004,8 +124004,9 @@ def prove_famiglie():
     prova("...per quelle nel carrello chiede la scheda vera", True,
           "fetch(`${API_BASE}/listings/${id}`" in rilegg
           and "rs.status === 404" in rilegg)
-    prova("nel carrello la cella parla della SUA variante", True,
-          "cardHTML(Object.assign({}, x, {famigliaN: 0}))" in mini)
+    prova("nel carrello la cella parla della SUA variante, e senza la targa "
+          "«$₿aratto scontato» (li' lo sconto non c'e')", True,
+          "cardHTML(Object.assign({}, x, {famigliaN: 0, nelPacco: true}))" in mini)
     pacco_fn = pezzo_js(mini, "function annunciPacco(){")
     js_pacco = "\n".join([
         "const componibileNatura = x => 1;",
@@ -243231,8 +243232,10 @@ def prove_sbaratto_articolo():
     import tempfile as _tf
     mini = open("miniapp.html", encoding="utf-8").read()
     amb = {"re": re, "time": time, "sqlite3": _sq,
-           "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10)}
-    nomi = ("sbaratto_percento_valido", "sbaratto_percento", "sbaratto_imposta",
+           "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10),
+           "GIROCONTO_TETTO_SATS": 0, "VIA_EURO_MAX_EURO": 0,
+           "onchain_solo_soglia": lambda: 0, "cambio_noto_ora": lambda: 0.0}
+    nomi = ("sbaratto_tetto_articolo", "sbaratto_percento_valido", "sbaratto_percento", "sbaratto_imposta",
             "_tabelle_sbaratto", "sbaratto_chiave", "_campo_annuncio",
             "sbaratto_percento_annuncio", "sbaratto_imposta_annuncio",
             "sbaratto_annunci", "_where_sbaratto")
@@ -243254,9 +243257,11 @@ def prove_sbaratto_articolo():
     def _banco(con):
         con.execute("CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id "
                     "INTEGER, famiglia TEXT DEFAULT '', stato TEXT DEFAULT 'attivo', "
-                    "asta_base_sats INTEGER DEFAULT 0)")
+                    "asta_base_sats INTEGER DEFAULT 0, valuta TEXT DEFAULT 'sats', "
+                    "prezzo_sats INTEGER DEFAULT 1000, prezzo_eur REAL DEFAULT 0)")
         con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino "
                     "INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0)")
+        con.execute("CREATE TABLE estrazioni(annuncio_id INTEGER, stato TEXT)")
         amb["_tabelle_sbaratto"](con)
         for tg, ferie in ((222, 0), (333, 0), (444, 0), (555, adesso + 3600)):
             con.execute("INSERT INTO utenti(tg_id,ferie_fino) VALUES(?,?)", (tg, ferie))
@@ -243267,7 +243272,8 @@ def prove_sbaratto_articolo():
                      (9, 333, "u:8", "attivo", 0), (10, 444, "u:10", "attivo", 0),
                      (11, 444, "u:10", "attivo", 0), (12, 333, "", "venduto", 0),
                      (13, 444, "", "attivo", 0)):
-            con.execute("INSERT INTO annunci VALUES(?,?,?,?,?)", riga)
+            con.execute("INSERT INTO annunci(id,venditore_id,famiglia,stato,"
+                        "asta_base_sats) VALUES(?,?,?,?,?)", riga)
         # i negozi: 333 e 222 al 5%, 555 al 10% (ma in ferie), 444 niente
         for tg, p in ((333, 5), (222, 5), (555, 10)):
             amb["sbaratto_imposta"](con, tg, p)
@@ -243361,7 +243367,8 @@ def prove_sbaratto_articolo():
     # 5%, la famiglia u:10 al 3%; una famiglia nuova di 444 al 10%
     amb["sbaratto_imposta"](con, 333, 10)
     for riga in ((14, 444, "u:14", "attivo", 0), (15, 444, "u:14", "attivo", 0)):
-        con.execute("INSERT INTO annunci VALUES(?,?,?,?,?)", riga)
+        con.execute("INSERT INTO annunci(id,venditore_id,famiglia,stato,"
+                    "asta_base_sats) VALUES(?,?,?,?,?)", riga)
     imp(con, _a(con, 15), 10)
     prova("il filtro: ogni tetto (il negozio al 10% e al 5%, la famiglia al "
           "3%, l'articolo al 10% di un negozio senza), mai il «Nessuno»; fuori "
@@ -243395,6 +243402,55 @@ def prove_sbaratto_articolo():
     exec(pezzo("_where_sbaratto").replace(" AND a.asta_base_sats=0", ""), amb, rotto)
     prova("controprova: senza la riga delle aste l'asta entra", True,
           5 in _filtro(rotto["_where_sbaratto"], 222))
+
+    # SOLO DOVE LO SCONTO ARRIVA (22 dic 2026, revisione della promozione):
+    # sopra il tetto del giroconto o la soglia «solo on-chain» la cassa passa
+    # dall'on-chain, senza sconto, e un articolo in palio non si compra
+    st = amb["sbaratto_tetto_articolo"]
+
+    def _tetti(giro, soglia, massimo, cambio):
+        amb.update({"GIROCONTO_TETTO_SATS": giro, "VIA_EURO_MAX_EURO": massimo,
+                    "onchain_solo_soglia": lambda: soglia,
+                    "cambio_noto_ora": lambda: cambio})
+        return st(cambio)
+
+    prova("il prezzo oltre il quale lo sconto non arriva: il piu' basso fra "
+          "tetto del giroconto, soglia «solo on-chain» e massimo in euro; "
+          "senza cambio il solo tetto in sats; 0 = nessun limite",
+          [0, 150_000, 500_000, 150_000, 100_000, 150_000, 0],
+          [_tetti(0, 0, 0, 100_000.0), _tetti(150_000, 0, 0, 100_000.0),
+           _tetti(0, 500, 0, 100_000.0), _tetti(150_000, 500, 0, 100_000.0),
+           _tetti(150_000, 500, 100, 100_000.0), _tetti(150_000, 500, 100, 0.0),
+           _tetti(0, 500, 100, 0.0)])
+    # 1 in sats sopra la soglia, 3 in sats giusto sulla soglia; 7 in euro
+    # sopra al cambio di oggi (coi sats della pubblicazione starebbe sotto),
+    # 10 in euro sotto (coi sats della pubblicazione starebbe sopra)
+    for i, val, ps, pe in ((1, "sats", 500_001, 0), (3, "sats", 500_000, 0),
+                           (7, "eur", 400_000, 600), (10, "eur", 900_000, 400)):
+        con.execute("UPDATE annunci SET valuta=?, prezzo_sats=?, prezzo_eur=? "
+                    "WHERE id=?", (val, ps, pe, i))
+    _tetti(0, 0, 0, 100_000.0)
+    libero = _filtro(ws)
+    _tetti(0, 500, 0, 100_000.0)
+    sopra = _filtro(ws)
+    _tetti(450_000, 500, 0, 0.0)
+    muto = _filtro(ws)
+    prova("il filtro: via gli articoli sopra quel prezzo, in sats e in euro al "
+          "cambio di oggi; a cambio muto decide il tetto in sats",
+          [[1, 3, 7, 10, 11, 14, 15], [3, 10, 11, 14, 15], [7, 11, 14, 15]],
+          [libero, sopra, muto])
+    _tetti(0, 0, 0, 0.0)
+    con.execute("INSERT INTO estrazioni VALUES(3,'aperta')")
+    con.execute("INSERT INTO estrazioni VALUES(10,'attesa_blocco')")
+    con.execute("INSERT INTO estrazioni VALUES(11,'chiusa')")
+    rotto = {}
+    exec(pezzo("_where_sbaratto").replace(
+        "ep.stato IN ('aperta','attesa_blocco')", "0"), amb, rotto)
+    prova("...e via gli articoli in palio (un'estrazione finita non conta); "
+          "controprova: senza quella riga ci tornano",
+          [[1, 7, 11, 14, 15], [1, 3, 7, 10, 11, 14, 15]],
+          [_filtro(ws), _filtro(rotto["_where_sbaratto"])])
+    con.execute("DELETE FROM estrazioni")
 
     # LA LEVA SPENTA: niente sconto, niente filtro, niente righe
     amb["SBARATTO_SCONTO_ATTIVO"] = False
@@ -243515,13 +243571,19 @@ def prove_sbaratto_articolo():
           "            con_sb, None if profilo[\"via_euro\"] else user[\"id\"])" in me
           and "sbaratto_bollino_da" not in me and "SBARATTO_BOLLINO_DA" not in _SORGENTE
           and "sbarattoBollinoDa" not in mini)
+    prova("...e il prezzo oltre il quale la targa non si mette, col giudice del "
+          "filtro", True,
+          "profilo[\"sbaratto_tetto_articolo\"] = sbaratto_tetto_articolo(\n"
+          "        cambio_noto_ora())" in me
+          and "mySbarattoTetto = Math.max(0, Math.floor(Number(me.sbaratto_tetto_articolo) || 0));" in mini)
 
     # --- il telefono ---------------------------------------------------
     banco_js = ("""
 let myTgId = 222, euroOk = true, valuta = 'EUR', DEMO = false, VETRINA = false, myViaEuroUsdt = false;
 function viaEuroPerMe(){ return euroOk; }
 function viaEuroValuta(){ return valuta; }
-let sbarattoVenditori = {}, sbarattoAnnunci = {};
+let sbarattoVenditori = {}, sbarattoAnnunci = {}, mySbarattoTetto = 0;
+function satsAnnuncio(l){ return l.price || 0; }
 let mySbaratto = 0, mySbarattoCassetto = true, mySbarattoScelte = [3, 5, 10];
 let filtroSbaratto = false, occasioniServer = null;
 function esaurito(l){ return !!l.esaurito; }
@@ -243581,6 +243643,11 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
                 sbarattoConSconto(L(3, 444, {esaurito: true})), sbarattoConSconto(L(3, 444, {ferie: true})),
                 sbarattoConSconto(L(2, 333)), sbarattoConSconto(L(1, 333)),
                 sbarattoConSconto(L(4, 444, {famiglia: 'u:9'}))];
+  /* (22 dic 2026) solo dove lo sconto arriva: in palio, nel carrello, sopra il tetto */
+  mySbarattoTetto = 500000;
+  out.conScontoVero = [sbarattoConSconto(L(3, 444, {price: 500000})), sbarattoConSconto(L(3, 444, {price: 500001})),
+                sbarattoConSconto(L(3, 444, {inPalio: true})), sbarattoConSconto(L(3, 444, {nelPacco: true}))];
+  mySbarattoTetto = 0; out.conScontoVero.push(sbarattoConSconto(L(3, 444, {price: 900000})));
   sbarattoAnnunci = {}; mySbaratto = 0;
   out.tasti = [sbarattoTastoTesto(L(5, 222))];
   mySbaratto = 5; out.tasti.push(sbarattoTastoTesto(L(5, 222)));
@@ -243675,6 +243742,9 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
               "al 5%, la famiglia al 3%, l'articolo al 10%); mai su aste, "
               "esauriti, ferie e sul «Nessuno»",
               [True, False, False, False, False, True, True], r.get("conSconto"))
+        prova("...e solo dove arriva davvero: sul filo del tetto si', un sats sopra "
+              "no, in palio no, nel carrello no; senza tetto a ogni prezzo",
+              [True, False, False, False, True], r.get("conScontoVero"))
 
         def _testo(h):
             h = h.replace("<span class=\"logo-sb\">$<span class=\"b\">B</span>aratto</span>",
