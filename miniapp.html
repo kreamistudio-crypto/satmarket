@@ -60194,7 +60194,7 @@ function vaiSbarattoScontati(){
    arrotondamenti: euro = sats × cambio × (1 + margine) / ((1 − premio) ×
    (1 − meta' commissione)). Concordato col cantiere del carrello (9 dic
    2026), che ci fa sopra `sbarattoCostoPct(sats, valuta)`. */
-function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
+function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){
   /* (il numero, non un null: `null >= 0` in JS e' vero) */
   if (typeof fee !== 'number' || !(fee >= 0) || fee >= 2 || !Array.isArray(ordini)) return null;
   const fiat = valuta || 'EUR';
@@ -60213,12 +60213,11 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
        solo la percentuale minima di un ordine ad intervallo»): un ordine
        fisso da 0,15 Monero senza premio faceva leggere «Da +2,0%» a tutti,
        e valeva solo per un articolo da circa 50 €. I salvadanai sono
-       intervalli. Rovescia l'11 dic sera (le cifre fisse contavano, che un
-       libro di sole cifre fisse spegneva la pillola): da allora resta
-       l'ultimo numero visto (`sbarattoCostoRicordato`). La cassa no: li'
-       una cifra fissa che combacia col conto resta un'offerta buona. Il
-       gemello sul server: `_costo_sbaratto` */
-    if (!(Number(o.euroMax) > Number(o.euro))) continue;
+       intervalli. Le cifre fisse contano solo con `fisse`, che accende
+       `sbarattoCostoFra` quando di intervalli non ce n'e' nessuno. La cassa
+       no: li' una cifra fissa che combacia col conto resta un'offerta
+       buona. Il gemello sul server: `_costo_sbaratto` */
+    if (!fisse && !(Number(o.euroMax) > Number(o.euro))) continue;
     if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
@@ -60228,7 +60227,7 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
   return min;
 }
 /* ...col libro e i salvadanai di adesso (quelli di `viaEuroOffertaIn`) */
-function sbarattoCostoMin(valuta){
+function sbarattoCostoMin(valuta, fisse){
   if (!viaEuroPerMe()) return null;
   const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, 1) : [];
   /* ...E L'ON-CHAIN (11 dic 2026 sera): la cassa prende anche gli ordini
@@ -60245,7 +60244,7 @@ function sbarattoCostoMin(valuta){
   if (fee === null && (sd.length || so.length) && sdFee > 0) fee = sdFee;
   if (fee === null) return null;
   return sbarattoCostoDi(viaEuroOrdiniPrendibili().concat(sd, oc, so), fee, viaEuroMieiVivi(ordiniP2P()),
-                         viaEuroNonHo, valuta, viaEuroMetodiDi(valuta));
+                         viaEuroNonHo, valuta, viaEuroMetodiDi(valuta), fisse);
 }
 /* il costo della home: nella moneta che la cassa userebbe (la scelta
    della linguetta, o l'altra se in quella non c'e' niente) */
@@ -60256,14 +60255,35 @@ function sbarattoCostoMin(valuta){
    gli USDT o la crypto del Profilo), e sotto c'era scritto «Paga in euro
    o crypto». Adesso il minimo fra la valuta (euro o franchi), gli USDT e
    ogni crypto che qui si puo' usare (`viaEuroMonete`). */
-function sbarattoCostoHome(){
-  let min = sbarattoCostoMin(viaEuroValuta());
-  const monete = typeof viaEuroMonete === 'function' ? viaEuroMonete() : [];
-  for (const m of monete) {
-    const c = sbarattoCostoMin(m);
+const sbarattoValuteHome = () => [viaEuroValuta()].concat(typeof viaEuroMonete === 'function' ? viaEuroMonete() : []);
+function sbarattoCostoHome(){ return sbarattoCostoFra(sbarattoValuteHome()); }
+function sbarattoMinFra(valute, fisse){
+  let min = null;
+  for (const v of valute) {
+    const c = sbarattoCostoMin(v, fisse);
     if (c !== null && (min === null || c < min)) min = c;
   }
   return min;
+}
+/* SENZA INTERVALLI, IL PIU' BASSO FRA I FISSI (22 dic 2026, Andrea sulla
+   card): se in tutto quel che la home guarda non c'e' ne' un ordine a
+   intervallo ne' un salvadanaio, conta il fisso piu' economico, cosi' il
+   numero e' di oggi e non l'ultimo ricordato. Solo a libri letti: prima,
+   gli intervalli potrebbero ancora arrivare. Un intervallo in un'altra
+   valuta basta a tenere fuori i fissi anche dalle valute scelte per
+   l'avviso. Il gemello sul server: `_avvisi_sbaratto_da_mandare` */
+function sbarattoCostoFra(valute){
+  const c = sbarattoMinFra(valute);
+  if (c !== null || !sbarattoLibriLetti() || sbarattoMinFra(sbarattoValuteHome()) !== null) return c;
+  return sbarattoMinFra(valute, true);
+}
+/* tutti e tre i libri sono arrivati davvero: quello di Mostro (intero, e
+   non la copia di ieri del telefono), i salvadanai, l'on-chain */
+function sbarattoLibriLetti(){
+  if (!p2pLibro || p2pLibro.copia === 'telefono' || (!p2pLibro.copia && p2pParziale)) return false;
+  if (p2pLibro.copia && Date.now() - p2pLibro.quando > 15 * 60000) return false;
+  if (mySalvadanaioOfferte && !sdOfferteLette) return false;
+  return !myViaEuroOc || p2pOnchainLibro.quando > 0;
 }
 /* PURA: la pillola, a un decimale; '' senza costo. Un decimale sotto
    lo zero e' gia' «Sconto»; lo zero tondo resta «Da +0,0%».
@@ -68599,13 +68619,7 @@ function nomiValuteAvvisoSbaratto(p){
 }
 /* la piu' bassa di adesso fra le valute scelte, o null */
 function costoAvvisoSbaratto(p){
-  if (!p.valute.length) return sbarattoCostoHome();
-  let min = null;
-  for (const v of p.valute) {
-    const c = sbarattoCostoMin(v);
-    if (c !== null && (min === null || c < min)) min = c;
-  }
-  return min;
+  return p.valute.length ? sbarattoCostoFra(p.valute) : sbarattoCostoHome();
 }
 /* chi non ha mai scelto parte da un po' sotto la commissione di oggi */
 function sogliaPropostaSbaratto(c){
@@ -68638,7 +68652,7 @@ function contenutoAvvisoSbaratto(titolo){
     + (adesso === null ? '' : `<div class="sba-oggi">${adessoAvvisoSbaratto(adesso)}</div>`)
     + '<div class="section-label">Con cosa paghi</div><div class="p2p-metodi sba-v">'
     + pill('', 'Tutte', !p.valute.length, null)
-    + valuteAvvisoSbaratto().map(v => pill(v[0], v[1], p.valute.indexOf(v[0]) >= 0, sbarattoCostoMin(v[0]))).join('')
+    + valuteAvvisoSbaratto().map(v => pill(v[0], v[1], p.valute.indexOf(v[0]) >= 0, sbarattoCostoFra([v[0]]))).join('')
     + '</div></div>'
     + '<div class="avn-dove">' + esc(`${doveArrivanoAvvisi()}, al massimo una volta al giorno`) + '</div>';
 }
@@ -113211,6 +113225,7 @@ let mySalvadanaioFase2 = '';        // 'aperta' | 'iscritto' | '' (niente tendin
 let sdOfferte = [];                 // le offerte dei salvadanai, dal server
 let sdFee = 0;                      // la commissione con cui il server fa il conto
 let sdOfferteQuando = 0, sdOfferteInVolo = false;
+let sdOfferteLette = false;         // l'ultima risposta era buona: vuote vuol dire nessuna
 let sdDiviso = false, sdParteMin = 10;  // l'acquisto diviso (12 dic 2026), dal server
 let sdStato = null;                 // /api/salvadanaio: il mio salvadanaio
 let sdBozza = null;                 // le impostazioni che sto cambiando
@@ -113415,11 +113430,12 @@ function caricaSdOfferte(poi){
   if (Date.now() - sdOfferteQuando < 30000) return;
   sdOfferteInVolo = true;
   fetch(`${API_BASE}/salvadanaio/offerte`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'})
-    .then(r => r.ok ? r.json() : {offerte: []})
-    .catch(() => ({offerte: []}))
+    .then(r => r.ok ? r.json() : {offerte: [], caduta: true})
+    .catch(() => ({offerte: [], caduta: true}))
     .then(d => {
       sdOfferteInVolo = false;
       sdOfferteQuando = Date.now();
+      sdOfferteLette = !!(d && !d.caduta);
       sdOfferte = Array.isArray(d && d.offerte) ? d.offerte : [];
       sdOcOfferte = Array.isArray(d && d.offerte_oc) ? d.offerte_oc : [];
       sdFee = Math.max(0, Number(d && d.fee) || 0);

@@ -243994,7 +243994,7 @@ async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); retu
         # «Esplora», col costo di adesso
         + _riga_js(mini, "const VIA_EURO_MARGINE = ")
         + _riga_js(mini, "const VIA_EURO_METODI = ")
-        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
+        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){")
         + _fn_js(mini, "function sbarattoCostoChip(c){")
         + _fn_js(mini, "function sbarattoHomeHTML(c){")
         # (8 dic 2026 sera) i tre passi stanno nella pagina $₿aratto
@@ -244496,6 +244496,7 @@ function viaEuroMieiVivi(){ return {}; }
 function ordiniP2P(){ return {}; }
 function viaEuroMetodiDi(v){ return v === 'USDT' ? ['USDT (Ethereum)'] : v === 'ETH' ? ['ETH (Ethereum)'] : VIA_EURO_METODI; }
 let viaEuroNonHo = [], sdOfferte = [], sdFee = 0, p2pLibro = {};
+let p2pParziale = false, mySalvadanaioOfferte = true, sdOfferteLette = true, myViaEuroOc = true, p2pOnchainLibro = {quando: 1};
 function viaEuroOrdiniSd(){ return []; }
 function commissioneVivaP2P(){ return 0.03; }
 let LIBRO = [
@@ -244516,9 +244517,11 @@ function viaEuroOrdiniSo(xs, sats){ return xs.filter(x => sats >= (x.sats_min ||
   fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: x.premio, euro: 1, euroMax: 1e9, salvadanaio: true})); }
 """ + _riga_js(mini, "const VIA_EURO_MARGINE = ")
         + _riga_js(mini, "const VIA_EURO_METODI = ")
-        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
-        + _fn_js(mini, "function sbarattoCostoMin(valuta){")
-        + _fn_js(mini, "function sbarattoCostoHome(){")
+        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){")
+        + _fn_js(mini, "function sbarattoCostoMin(valuta, fisse){")
+        + _riga_js(mini, "const sbarattoValuteHome = ") + _riga_js(mini, "function sbarattoCostoHome(){")
+        + _fn_js(mini, "function sbarattoMinFra(valute, fisse){")
+        + _fn_js(mini, "function sbarattoCostoFra(valute){") + _fn_js(mini, "function sbarattoLibriLetti(){")
         + """
 const r = x => x === null ? null : Math.round(x * 10) / 10;
 const out = {euro: r(sbarattoCostoHome())};
@@ -244531,6 +244534,27 @@ LIBRO = []; p2pLibro = null;
 OC = [{id: 'oc1', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4, euro: 100, euroMax: 900}];
 out.oc = r(sbarattoCostoHome());
 sdOcOfferte = [{id: 'so1', premio: -1, sats_min: 20000}]; out.so = r(sbarattoCostoHome());
+// SENZA INTERVALLI (22 dic 2026, Andrea sulla card: «Il più basso tra i
+// fissi»): un euro fisso al 10% e un Monero fisso allo 0%
+sdOcOfferte = []; OC = []; p2pLibro = {};
+const F10 = {id: 'f10', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 10, euro: 150, euroMax: 0};
+const X0 = {id: 'x0', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 0, euroNodo: 36,
+  euroNodoMax: 68, coinMercato: true, euro: 0.15, euroMax: 0};
+LIBRO = [F10]; out.unFisso = r(sbarattoCostoHome());
+LIBRO = [F10, X0]; out.fissi = r(sbarattoCostoHome());
+out.fissiEuro = r(sbarattoCostoFra(['EUR']));
+const giu = (si, no) => { si(); const v = r(sbarattoCostoHome()); no(); return v; };
+out.nonLetti = [giu(() => { sdOfferteLette = false; }, () => { sdOfferteLette = true; }),
+  giu(() => { p2pOnchainLibro = {quando: 0}; }, () => { p2pOnchainLibro = {quando: 1}; }),
+  giu(() => { p2pParziale = true; }, () => { p2pParziale = false; }),
+  giu(() => { p2pLibro = {copia: 'telefono', quando: Date.now()}; }, () => { p2pLibro = {}; }),
+  giu(() => { p2pLibro = {copia: 'server', quando: Date.now() - 16 * 60000}; }, () => { p2pLibro = {}; })];
+out.foto = giu(() => { p2pLibro = {copia: 'server', quando: Date.now() - 60000}; }, () => { p2pLibro = {}; });
+// un intervallo in USDT, caro: i fissi tornano fuori, anche dall'euro solo
+OC = [{id: 'oc2', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 20, euro: 100, euroMax: 900}];
+out.intervallo = [r(sbarattoCostoHome()), r(sbarattoCostoFra(['EUR']))];
+OC = []; sdOcOfferte = [{id: 'so1', premio: 20}]; out.salvadanaio = r(sbarattoCostoHome());
+sdOcOfferte = []; LIBRO = []; out.nessuno = sbarattoCostoHome();
 console.log(JSON.stringify(out));
 """)
     rm_ = _node_banco(banco_m)
@@ -244542,14 +244566,29 @@ console.log(JSON.stringify(out));
               "gli ordini a cifra fissa, in euro e in moneta, non contano (22 dic 2026); "
               "col libro Lightning vuoto contano l'on-chain (USDT al 4%: +6,3%) e il "
               "salvadanaio on-chain (−1%: +1,0%)",
-              {"euro": 6.3, "usdt": 6.3, "soloEuro": 21.5, "ethMercato": 3.1, "oc": 6.3, "so": 1.0}, rm_)
-        rm2 = _node_banco(banco_m.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
+              {"euro": 6.3, "usdt": 6.3, "soloEuro": 21.5, "ethMercato": 3.1, "oc": 6.3, "so": 1.0},
+              {k: rm_[k] for k in ("euro", "usdt", "soloEuro", "ethMercato", "oc", "so")})
+        prova("senza intervalli ne' salvadanai (22 dic 2026, Andrea: «Il più basso tra i fissi») la pillola "
+              "e' il fisso piu' economico, fra tutte le monete, anche dalla fotografia fresca del server",
+              [13.4, 2.0, 13.4, 2.0], [rm_[k] for k in ("unFisso", "fissi", "fissiEuro", "foto")])
+        prova("...solo a libri letti: salvadanai, on-chain o Mostro non ancora arrivati (o a meta', o la copia "
+              "di ieri) non danno un numero, e resta l'ultimo ricordato", [None] * 5, rm_["nonLetti"])
+        prova("...e un intervallo solo, anche caro e in un'altra moneta, o un salvadanaio, rimette fuori i fissi",
+              ([27.5, None], 27.5), (rm_["intervallo"], rm_["salvadanaio"]))
+        prova("...senza nessuna offerta nessun numero nuovo", None, rm_["nessuno"])
+        rm6 = _node_banco(banco_m.replace("!sbarattoLibriLetti() || ", ""))
+        prova("controprova: senza «a libri letti» i fissi comparirebbero prima degli intervalli",
+              [2.0] * 5, (rm6 or {}).get("nonLetti"))
+        rm7 = _node_banco(banco_m.replace(" || sbarattoMinFra(sbarattoValuteHome()) !== null) return c;", ") return c;"))
+        prova("controprova: guardando solo la valuta scelta, i fissi tornerebbero con un intervallo in USDT",
+              [27.5, 13.4], (rm7 or {}).get("intervallo"))
+        rm2 = _node_banco(banco_m.replace(".concat(typeof viaEuroMonete === 'function' ? viaEuroMonete() : [])", ""))
         prova("controprova: senza le crypto la pillola tornerebbe al +21,5% degli euro",
               21.5, (rm2 or {}).get("euro"))
         rm3 = _node_banco(banco_m.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
         prova("controprova: senza il filtro una riga ETH non a mercato abbasserebbe la pillola",
               3.1, (rm3 or {}).get("euro"))
-        rm4 = _node_banco(banco_m.replace("    if (!(Number(o.euroMax) > Number(o.euro))) continue;\n", ""))
+        rm4 = _node_banco(banco_m.replace("    if (!fisse && !(Number(o.euroMax) > Number(o.euro))) continue;\n", ""))
         prova("controprova: senza «solo a intervallo» tornerebbe il +2,0% dell'ordine "
               "fisso, in euro e in moneta", [2.0, 2.0],
               [(rm4 or {}).get("euro"), (rm4 or {}).get("soloEuro")])
@@ -244579,6 +244618,7 @@ function viaEuroMieiVivi(){ return {}; }
 function ordiniP2P(){ return {}; }
 function viaEuroMetodiDi(){ return VIA_EURO_METODI; }
 let viaEuroNonHo = [], sdOfferte = [], sdFee = 0;
+let p2pParziale = false, mySalvadanaioOfferte = false, sdOfferteLette = false, myViaEuroOc = false, p2pOnchainLibro = {quando: 0};
 function viaEuroOrdiniSd(){ return []; }
 function commissioneVivaP2P(){ return p2pInfo ? p2pInfo.fee : null; }
 function caricaLibroP2P(){ letture++; p2pLibro = libroNuovo; p2pInfo = {fee: 0.03};
@@ -244586,9 +244626,11 @@ function caricaLibroP2P(){ letture++; p2pLibro = libroNuovo; p2pInfo = {fee: 0.0
 const MEM = {}, localStorage = {getItem: k => (k in MEM ? MEM[k] : null), setItem: (k, v) => { MEM[k] = String(v); }};
 """ + _riga_js(mini, "const VIA_EURO_MARGINE = ")
         + _riga_js(mini, "const VIA_EURO_METODI = ")
-        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
-        + _fn_js(mini, "function sbarattoCostoMin(valuta){")
-        + _fn_js(mini, "function sbarattoCostoHome(){")
+        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){")
+        + _fn_js(mini, "function sbarattoCostoMin(valuta, fisse){")
+        + _riga_js(mini, "const sbarattoValuteHome = ") + _riga_js(mini, "function sbarattoCostoHome(){")
+        + _fn_js(mini, "function sbarattoMinFra(valute, fisse){")
+        + _fn_js(mini, "function sbarattoCostoFra(valute){") + _fn_js(mini, "function sbarattoLibriLetti(){")
         + _fn_js(mini, "function sbarattoCostoChip(c){")
         + _fn_js(mini, "function sbarattoHomeHTML(c){")
         + _fn_js(mini, "function renderSbarattoHome(){")
@@ -244668,13 +244710,16 @@ console.log(JSON.stringify(out));
     # (2) il libro on-chain si chiede anche dalla home, se i relay hanno
     # risposto prima. Ogni caso con la sua controprova
     banco_s = banco_h.split("/* la fotografia: ordini si', commissione no */")[0] + """
-var myViaEuroOc = false, p2pFotoChiesta = false, foto = 0;
-var p2pOnchainLibro = {eventi: [], quando: 0};
+var p2pFotoChiesta = false, foto = 0;
 /* 1) un numero, poi il libro si svuota: resta il numero */
 p2pLibro = {ordini: [O]}; p2pInfo = {fee: 0.03}; viaEuroLibroTentato = Date.now();
 renderSbarattoHome(); out.primo = el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0;
 p2pLibro = {ordini: []}; sbarattoHomeFirma = ''; renderSbarattoHome();
 out.vuoto = el('sbHome').innerHTML.indexOf('<small>Da</small><b>+3,3%</b>') >= 0;
+/* 1b) (22 dic 2026) l'intervallo e' stato preso e resta un fisso al 10%: il
+   numero e' il suo, non quello di prima, e la pagina dice lo stesso */
+p2pLibro = {ordini: [Object.assign({}, O, {euroMax: 0, premium: 10})]}; sbarattoHomeFirma = ''; renderSbarattoHome();
+out.fisso = [el('sbHome').innerHTML.indexOf('<b>+13,4%</b>') >= 0, Math.round(sbarattoCostoRicordato(null) * 10) / 10];
 /* 2) ...e anche senza commissione (la fotografia senza il 38385) */
 p2pLibro = {ordini: [O]}; p2pInfo = null; sbarattoHomeFirma = ''; renderSbarattoHome();
 out.senzaFee = el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0;
@@ -244706,6 +244751,8 @@ setTimeout(() => {
         prova("LA PILLOLA NON SPARISCE (12 dic 2026, Andrea, la quarta volta): col libro "
               "che si svuota resta l'ultimo numero, e anche senza commissione",
               [True, True, True], [rs_.get("primo"), rs_.get("vuoto"), rs_.get("senzaFee")])
+        prova("...ma se nel libro restano solo ordini fissi, il numero e' quello di oggi (+13,4%), non il "
+              "ricordato (22 dic 2026)", [True, 13.4], rs_.get("fisso"))
         prova("...il ricordo vale una settimana (6 giorni si', 8 no), un numero rotto non "
               "si scrive, uno buono si', e su un telefono nuovo non c'e'",
               [[4.5, None, 4.5, 3.1, 3.1], None], [rs_.get("ricordo"), rs_.get("mai")])
@@ -244719,6 +244766,23 @@ setTimeout(() => {
                                           "  if (false && typeof myViaEuroOc !== 'undefined' && myViaEuroOc && !p2pFotoChiesta"))
         prova("controprova: senza la domanda dalla home l'on-chain non arriverebbe e "
               "niente pillola", [0, False], (rs3 or {}).get("oc"))
+    # (22 dic 2026) una risposta caduta non vuol dire «nessun salvadanaio»
+    rl = _node_banco("""
+let mySalvadanaioOfferte = true, DEMO = false, VETRINA = false, sdOfferteInVolo = false, sdOfferteQuando = 0;
+let sdOfferteLette = false, sdOfferte = [], sdOcOfferte = [], sdFee = 0, sdDiviso = false, sdParteMin = 0, giro = 0;
+const API_BASE = '', authHdr = () => '', out = [];
+const R = [() => Promise.resolve({ok: true, json: async () => ({offerte: []})}), () => Promise.resolve({ok: false}),
+           () => Promise.resolve({ok: true, json: async () => ({offerte: [1]})}), () => Promise.reject(new Error('rete'))];
+function fetch(){ return R[giro++](); }
+""" + _fn_js(mini, "function caricaSdOfferte(poi){") + """
+const uno = () => new Promise(ok => { sdOfferteQuando = 0; caricaSdOfferte(ok); });
+(async () => { for (const x of R) { await uno(); out.push(sdOfferteLette); } console.log(JSON.stringify(out)); })();
+""")
+    if rl is None:
+        salta("i salvadanai letti o caduti", "node non c'e'")
+    else:
+        prova("i salvadanai sono «letti» solo con una risposta buona, anche vuota: un errore no",
+              [True, False, True, False], rl)
     prova("...e ridisegnano il tasto il libro vero, la fotografia e le offerte "
           "dei salvadanai", 3, sum(
               "if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca();" in _fn_js(mini, f)
@@ -251712,7 +251776,7 @@ function p2pCoord(){ return {mostro: 'm'.repeat(64)}; }
                   "function sdRigheFasce(riga, x){", "function viaEuroOrdiniSd(offerte, sats){",
                   "function fasceOcP2P(o){", "function pezziFasceP2P(riga, fasce){", "function viaEuroOrdiniOc(){",
                   "function viaEuroOrdiniSo(offerte, sats){",
-                  "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
+                  "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){")
              # l'orologio e' quello del banco
              + _fn_js(mini, "function viaEuroRicarico(o, adesso){").replace("viaEuroPrezzoMostro(fiat, adesso)",
                                                                            "viaEuroPrezzoMostro(fiat, D.ora)")
@@ -251722,21 +251786,23 @@ const libro = D.eventi.map(e => ordineDaEvento(e, D.ora)).filter(o => o && o.sta
 const so = D.sd.map(x => Object.assign({}, x, {id: x.id.replace('sd', 'so')}));
 const fonti = {ln: libro, sd: viaEuroOrdiniSd(D.sd, 1), oc: viaEuroOrdiniOc(),
   so: [].concat(...so.map(x => viaEuroOrdiniSo([x], Math.max(1, x.sats_min))))};
-const out = {prezzo: p2pPrezzoMostro};
+const out = {prezzo: p2pPrezzoMostro, fissi: []};
 for (const f in fonti) { out[f] = [];
   for (const o of fonti[f]) for (const v of D.valute) {
     const c = sbarattoCostoDi([o], D.fee, {}, [], v, viaEuroMetodiDi(v));
     if (c !== null) out[f].push([String(o.id).replace(/^(sd.*?)s$/, '$1'), v, Math.round(c * 1e6) / 1e6]);
+    const cf = sbarattoCostoDi([o], D.fee, {}, [], v, viaEuroMetodiDi(v), true);
+    if (cf !== null) out.fissi.push([f + String(o.id).replace(/^(sd.*?)s$/, '$1'), v, Math.round(cf * 1e6) / 1e6]);
   } }
 console.log(JSON.stringify(out));
 """)
     js = _node_banco(banco)
     prezzo = amb["_prezzo_mostro_evento"](ev_prezzo)
 
-    def costi(righe):
+    def costi(righe, fisse=False):
         fuori = []
         for r in righe:
-            c = amb["_costo_sbaratto"](r, fee, cambi, prezzo, ora)
+            c = amb["_costo_sbaratto"](r, fee, cambi, prezzo, ora, fisse)
             if c is not None and r["fiat"] in valute:
                 fuori.append([r["id"], r["fiat"], round(c, 6)])
         return fuori
@@ -251753,6 +251819,13 @@ console.log(JSON.stringify(out));
         for f, nome in (("ln", "il libro Lightning"), ("sd", "i salvadanai"),
                         ("oc", "il libro on-chain"), ("so", "i salvadanai on-chain")):
             prova(f"GEMELLI, {nome}: stessi ordini presi, stessa commissione", nudo(js[f]), nudo(py[f]))
+        # (22 dic 2026) e coi fissi, quando di intervalli non ce n'e'
+        fissi = [["ln" + a, b, c] for a, b, c in costi(
+            amb["_righe_sbaratto_libro"](eventi, ora, {"eth": 3000}), True)] \
+            + [["ococ" + a, b, c] for a, b, c in costi(amb["_righe_sbaratto_onchain"](libro_oc), True)] \
+            + [["sd" + a, b, c] for a, b, c in py["sd"]] + [["so" + a, b, c] for a, b, c in py["so"]]
+        prova("GEMELLI, coi fissi accesi: gli stessi, e sono di piu'", (nudo(js["fissi"]), True),
+              (nudo(fissi), len(fissi) > sum(len(v) for v in py.values()) + 10))
         prova("...e il banco non e' vuoto: ogni fonte ha i suoi, il libro in tutte le famiglie",
               (True, True, {"EUR", "CHF", "USDT", "ETH"}),
               (len(py["ln"]) > 40, all(len(py[f]) >= 3 for f in py),
@@ -251922,6 +251995,26 @@ console.log(JSON.stringify(out));
     con0.execute("UPDATE sbaratto_avvisi SET attivo=1 WHERE tg_id=103")
     con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
     con0.commit()
+    fisso = ordine(1, "F")
+    fisso["tags"] = [t[:2] if t[0] == "fa" else t for t in fisso["tags"]]
+    # 104 e' chi vende con l'intervallo: il suo non lo conta, come in home
+    prova("un fisso al 3,1% tace finche' c'e' un intervallo di un altro, anche caro, in pausa, che non si puo' "
+          "prendere o in un'altra moneta", [[104], [], [], []],
+          [giro([fisso, ordine(5)]), giro([fisso, ordine(5)], pause={"A": 9}),
+           giro([fisso, ordine(5, "U", ("USDT (Tron)",), "USDT")], pause={}),
+           (stato["no"].update((t, "A") for t in range(100, 109)), giro([fisso, ordine(5)]))[1]])
+    stato["no"] = set()
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
+    prova("...e con un salvadanaio, anche caro", [105], (stato["sd"].append(
+        {"id": "sd1", "conto": 1, "fiat": "EUR", "metodi": ["Revolut"], "premio": 9, "sats_max": 100000}), giro([fisso]))[1])
+    stato["sd"] = []
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
+    prova("senza intervalli ne' salvadanai il fisso piu' basso fa partire l'avviso (Andrea, 22 dic 2026)",
+          ([101, 103, 104, 105], True), (giro([fisso]), "acquisti di circa 19 €" in stato["mandati"][0][1]))
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
     prova("in pausa, col paracadute o di un sospeso: nessun avviso", [[], [], []],
           [giro([ordine(1)], pause={"A": 9}), giro([ordine(1)], pause={}, paracadute={"A": 1}),
            giro([ordine(1)], paracadute={}, facce={"A": {"sospeso": True}})])
@@ -251986,12 +252079,15 @@ function viaEuroPerMe(){ return true; } function viaEuroValuta(){ return 'EUR'; 
 function viaEuroMonete(){ return ['USDT', 'ETH']; } function valutaAvvisiVistaP2P(){ return false; }
 function sbarattoRiquadroVivo(){ return true; }
 function sbarattoCostoMin(v){ return v in COSTI ? COSTI[v] : null; }
-function sbarattoCostoHome(){ return Object.values(COSTI).length ? Math.min(...Object.values(COSTI)) : null; }
+function sbarattoLibriLetti(){ return true; }
 function iconaCampanellaP2P(p){ return p ? 'PIENA' : 'VUOTA'; }
 function doveArrivanoAvvisi(){ return 'Arriva nella chat del bot Telegram'; }
 async function fetch(u, o){ rete.push([u, JSON.parse(o.body)]); return {ok: risposta, json: async () => ({detail: 'No'})}; }
 """ + pz("const P2P_AVVISI_VALUTE = [", "]];\n")
                + mini[mini.index("const interruttoreAvm = "):mini.index("function contenutoAvvisiMercatino(){")]
+               + _riga_js(mini, "const sbarattoValuteHome = ") + _riga_js(mini, "function sbarattoCostoHome(){")
+               + _fn_js(mini, "function sbarattoMinFra(valute, fisse){")
+               + _fn_js(mini, "function sbarattoCostoFra(valute){")
                + blocco + """
 const nudo = h => h.replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|');
 const pausa = ms => new Promise(r => setTimeout(r, ms));
