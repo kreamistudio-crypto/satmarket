@@ -20418,20 +20418,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b69a229d30';
+const LINGUA_VER = '04ddade8e6';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e016be92b5';
+const LINGUA_VER_ES = 'a68dba2fcd';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '38b94bd398';
-const LINGUA_VER_FR = '7978da74e0';
+const LINGUA_VER_DE = '572b72f9ef';
+const LINGUA_VER_FR = '0fa05a39b9';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22443,12 +22443,13 @@ document.getElementById('cartello')?.remove();</script>
 
       <h3 id="priv-no">Cosa non facciamo</h3>
       <ul class="sicu-lista">
-        <li><b>Nessun tracciamento.</b> Niente analytics, niente pixel, niente cookie di terzi: nella pagina non c'è nessuno oltre a noi. Da agosto 2026 <b>nemmeno i caratteri</b> — prima li chiedevamo a Google, e a ogni apertura il tuo indirizzo IP arrivava a Google. Adesso stanno qui.</li>
+        <li><b>Nessun tracciamento.</b> Niente analytics di terzi, niente pixel, niente cookie di terzi: nella pagina non c'è nessuno oltre a noi. Da agosto 2026 <b>nemmeno i caratteri</b> — prima li chiedevamo a Google, e a ogni apertura il tuo indirizzo IP arrivava a Google. Adesso stanno qui.</li>
         <li><b>Un cookie solo</b>, e serve a tenerti dentro se entri dal browser: contiene un numero casuale, e nel database c'è soltanto la sua impronta.</li>
         <li><b>Non vendiamo niente a nessuno</b> e non ti profiliamo. Non c'è pubblicità, quindi non c'è nessuno a cui rivenderti.</li>
         <li><b>Non chiediamo email, password o numero di telefono</b> per iscriverti. Un'email puoi lasciarla quando compri, o dopo dall'ordine, se vuoi il codice del locker dal corriere; un numero puoi scriverlo nell'indirizzo di spedizione, se vuoi che il corriere ti chiami: sono facoltativi tutti e due e spariscono con l'ordine. <b>Un campo per il telefono, da solo, in Barattolo non esiste.</b></li>
         <li><b>La connessione al tuo wallet non passa da qui.</b> Se lo colleghi, resta sul tuo dispositivo e non arriva mai ai nostri server. Il <b>Lightning address</b> è un'altra cosa e ce l'abbiamo, se lo imposti: qui sopra c'è cos'è e per quanto.</li>
       </ul>
+      <p class="sicu-nota">Una cosa la contiamo: quando apri la cassa, l'app dice al server se c'era un'offerta $₿aratto. Nel database restano solo dei totali per giorno, fascia di prezzo e valuta: mai chi sei, né quale articolo.</p>
       <p class="sicu-nota">Una cosa che facciamo e va detta: il server, come ogni server del mondo, <b>vede l'indirizzo IP</b> di chi si collega mentre gli risponde. Finisce nel registro tecnico della macchina — non nel database, non in un profilo, e non lo incrociamo con niente.</p>
 
       <h3>Quello che resta sul tuo telefono</h3>
@@ -110100,6 +110101,7 @@ let mySbarattoTetto = 0;    // sopra questo prezzo in sats lo sconto non arriva 
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
 let myViaEuroUsdt = false;  // anche in USDT (7 dic 2026, sbaratto-usdt), da /api/me
 let myViaEuroCrypto = false; // anche nelle monete del P2P (10 dic 2026, sbaratto-crypto), da /api/me
+let mySbarattoConta = false;      // le casse contate (22 dic 2026), da /api/me
 let mySbarattoConsiglio = false;  // bollino, filo e carrello (9 dic 2026, carrello-commissione), da /api/me
 let viaEuroSats = 0;        // il totale dell'ordine dell'ultima porta accesa
 let viaEuroLibroTentato = 0;
@@ -111730,29 +111732,41 @@ function viaEuroAccanto(paga, sats){
    disegnata il telefono dice al server se l'offerta c'era: 'si' nella
    moneta di chi compra, 'altra' solo in un'altra, 'poco' solo per una
    cifra piu' grande, 'no' nessuna. Un «no» vale solo a libri letti: coi
-   relay muti si riprova, poi si tace. Una volta per articolo finche' l'app
-   e' aperta; il server tiene solo dei contatori, mai chi. */
-const sbCasseContate = new Set();
+   relay muti si riprova, poi si tace. PARTONO SOLO la fascia di prezzo, la
+   moneta e l'esito (la pagina Privacy lo dice): quale articolo resta qui,
+   nel telefono, solo per non contarlo due volte nello stesso giorno. */
+const SB_CASSE_FASCE = [10, 25, 50, 100, 250, 500];   // gemella di SBARATTO_FASCE
+const SB_CASSE_VISTE = 'barattolo_sb_casse';          // {g: giorno, v: [casse gia' contate]}
 let sbCassaConto = null;   // {chiave, sats, giri}: la cassa che aspetta il suo esito
+let sbCasseOggi = null;    // la copia di SB_CASSE_VISTE, anche dove il telefono non ricorda
 function sbarattoCassaChiave(){
   return !acqDati ? '' : acqDati.annuncioId ? 'a' + acqDati.annuncioId : 'set';
 }
+function sbarattoCasseViste(){
+  const g = new Date().toISOString().slice(0, 10);
+  if (!sbCasseOggi) try { sbCasseOggi = JSON.parse(localStorage.getItem(SB_CASSE_VISTE)); } catch(e) {}
+  if (!sbCasseOggi || sbCasseOggi.g !== g || !Array.isArray(sbCasseOggi.v)) sbCasseOggi = {g: g, v: []};
+  return sbCasseOggi.v;
+}
 function sbarattoContaCassa(sats){
-  if (!viaEuroPerMe() || !(sats > 0)) return;
+  if (!mySbarattoConta || !viaEuroPerMe() || !(sats > 0)) return;
   const chiave = sbarattoCassaChiave();
-  if (!chiave || sbCasseContate.has(chiave)) return;
+  if (!chiave || sbarattoCasseViste().indexOf(chiave) >= 0) return;
   if (sbCassaConto && sbCassaConto.chiave === chiave) { sbCassaConto.sats = sats; return; }
   const c = sbCassaConto = {chiave: chiave, sats: sats, giri: 0};
   const giro = () => {
     if (sbCassaConto !== c) return;
     const e = sbarattoCassaChiave() === chiave ? sbarattoCassaEsito(c.sats) : null;
-    if (e === '' && ++c.giri < 5) { setTimeout(giro, 3000); return; }
+    const euro = c.sats * viaEuroPerSat('EUR');
+    if ((e === '' || (e && !(euro > 0))) && ++c.giri < 5) { setTimeout(giro, 3000); return; }
     sbCassaConto = null;
-    if (!e) return;
-    sbCasseContate.add(chiave);
+    /* sopra il tetto in euro di $₿aratto l'offerta non c'e' per scelta nostra */
+    if (!e || !(euro > 0) || (myViaEuroMax > 0 && euro > myViaEuroMax)) return;
+    sbarattoCasseViste().push(chiave);
+    try { localStorage.setItem(SB_CASSE_VISTE, JSON.stringify(sbCasseOggi)); } catch(x) {}
     fetch(`${API_BASE}/sbaratto/cassa`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
-      body: JSON.stringify({annuncio: (acqDati && acqDati.annuncioId) || 0, sats: Math.round(c.sats),
+      body: JSON.stringify({fascia: SB_CASSE_FASCE.find(f => euro <= f) || 0,
                             esito: e, moneta: viaEuroMonetaVoluta() || viaEuroValuta()})}).catch(() => {});
   };
   setTimeout(giro, 3000);
@@ -163731,6 +163745,7 @@ async function avvia(){
     myViaEuroUsdt = !!me.via_euro_usdt;
     myViaEuroCrypto = !!me.via_euro_crypto;
     mySbarattoConsiglio = !!me.sbaratto_consiglio;
+    mySbarattoConta = !!me.sbaratto_conta_casse;
     myCarrelloOnchain = !!me.carrello_onchain;
     /* il carrello con piu' negozi (10 dic 2026) */
     myCarrelloPiuNegozi = !!me.carrello_piu_negozi;
