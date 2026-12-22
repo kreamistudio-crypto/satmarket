@@ -48110,6 +48110,8 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
                                             int(time.time())))
             con.commit()
             con.close()
+        if porta_al_magazzino:
+            await avvisa_custode_deposito(annuncio_id)
         return {"ok": True, "id": annuncio_id, "revisione": True,
                 "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto,
                 **({"palio": "in_attesa"} if palio else {}),
@@ -48203,6 +48205,7 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     risposta = {"ok": True, "id": annuncio_id, **conto_foto}
     if porta_al_magazzino:
         risposta["magazzino"] = porta_al_magazzino
+        await avvisa_custode_deposito(annuncio_id)
     if asta_secondi:
         risposta["asta_scadenza"] = adesso + asta_secondi
     if palio:
@@ -51661,6 +51664,8 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         registra_moderazione("ai", "dubbio", motivo_dubbio, d["titolo"],
                              annuncio_id, user["id"])
         await avvisa_revisione(annuncio_id, motivo_dubbio)
+        if porta_al_magazzino:
+            await avvisa_custode_deposito(annuncio_id)
         return {"ok": True, "id": annuncio_id, "revisione": True,
                 "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto,
                 **({"magazzino": porta_al_magazzino}
@@ -51714,6 +51719,7 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         # gesto del «Nascondi»; tornera' tutto con «✅ Ricevuta»
         if a["stato"] == "attivo":
             _fuori_vetrina_per_magazzino(annuncio_id)
+        await avvisa_custode_deposito(annuncio_id)
         return {"ok": True, "id": annuncio_id, "esaurito": False,
                 "riattivato": False, "magazzino": porta_al_magazzino,
                 **conto_foto}
@@ -83369,6 +83375,11 @@ async def sollecita_venditore(ordine_id: int, x_tg_init_data: str = Header(""),
                        "corta: senza le istruzioni il pacco torna "
                        "indietro, con le spese di reso. I sats sono già "
                        "nel deposito di garanzia e aspettano te.")
+        return {"ok": True}
+    if o["custode_id"] and not digitale and not servizio:
+        # (22 dic 2026, #54) il pacco lo fa il magazzino: bussa da lui,
+        # e chi vende ne riceve una copia
+        await sollecita_custode(ordine_id, a_mano=True)
         return {"ok": True}
     # UN PROMEMORIA, NON UN RIMPROVERO: nella maggior parte dei casi
     # chi non ha spedito ha solo avuto una giornata storta, e il testo
@@ -137842,6 +137853,7 @@ async def magazzino_ricevuta(mov_id: int, req: Request,
         con.close()
     if in_vetrina:
         _in_vetrina_dal_magazzino(a)
+    await avvisa_venditore_merce(mov_id)
     return {"ok": True, "pezzi": pezzi}
 
 
@@ -137873,9 +137885,10 @@ async def magazzino_restituiti(mov_id: int,
                     "WHERE id=? AND custode_id=? AND custode_stato='ritiro'",
                     (m["annuncio_id"], user["id"]))
         con.commit()
-        return {"ok": True}
     finally:
         con.close()
+    await avvisa_venditore_merce(mov_id)
+    return {"ok": True}
 
 
 def magazzino_annuncio_tolto(con, annuncio_id: int, adesso: int) -> list:
@@ -138223,6 +138236,155 @@ async def avvisa_custode_ordine(ordine_id: int) -> None:
     except Exception as e:
         print(f"⚠️ Avviso al magazzino per l'ordine {ordine_id} non "
               f"partito ({e})")
+
+
+# ── CHI HA LA MERCE IN MANO RICEVE GLI AVVISI (22 dic 2026, #54) ──────
+# docs/decisions/0002: il promemoria a spedire va al custode, con una
+# copia a chi vende, e ogni passaggio di merce avvisa l'altra parte. Si
+# chiamano DOPO il commit e sono FAIL-OPEN: un avviso che non parte non
+# disfa il gesto. Al custode mai il prezzo ne' l'indirizzo di chi compra.
+def _nome_custode(con, custode_id: int) -> str:
+    """Il nome del magazzino negli avvisi (quello della voce 14): GREZZO,
+    si scappa all'assegnazione nell'HTML."""
+    r = _custode_riga(con, custode_id)
+    return ((r["nome"] if r else "") or "").strip() or "Il magazzino"
+
+
+async def _notifica_custode(custode_id: int, testo: str) -> None:
+    """Un avviso al custode, col tasto che apre il suo magazzino."""
+    try:
+        await notifica(custode_id, testo,
+                       ("🏬 Il mio magazzino", f"{URL_PUBBLICO}/?magazzino=1"))
+    except Exception as e:
+        print(f"⚠️ Avviso al magazzino non partito ({e})")
+
+
+async def avvisa_custode_deposito(annuncio_id: int) -> None:
+    """Al custode: un venditore gli porta della merce."""
+    try:
+        con = db()
+        try:
+            m = con.execute(
+                "SELECT m.custode_id, m.pezzi_attesi, a.titolo, u.nome, "
+                "u.username FROM custode_movimenti m "
+                "JOIN annunci a ON a.id=m.annuncio_id "
+                "LEFT JOIN utenti u ON u.tg_id=m.venditore_id "
+                "WHERE m.annuncio_id=? AND m.tipo='deposito' AND "
+                "m.stato='aperto'", (annuncio_id,)).fetchone()
+        finally:
+            con.close()
+        if not m:
+            return
+        chi = html.escape(_nome_per_avviso(m))
+        cosa = html.escape((m["titolo"] or "")[:60])
+        pezzi = max(int(m["pezzi_attesi"] or 0), 1)
+        # frasi intere: il traduttore del bot lavora sulla frase
+        testo = (f"📥 {chi} ti affida {pezzi} pezzi di «{cosa}»."
+                 if pezzi != 1 else
+                 f"📥 {chi} ti affida un pezzo di «{cosa}».")
+        testo += ("\nQuando la merce arriva, contala, fotografala e tocca "
+                  "«✅ Ricevuta».")
+        await _notifica_custode(m["custode_id"], testo)
+    except Exception as e:
+        print(f"⚠️ Avviso del deposito {annuncio_id} non partito ({e})")
+
+
+async def avvisa_venditore_merce(mov_id: int) -> None:
+    """A chi vende: il custode ha chiuso un movimento, «✅ Ricevuta» (coi
+    pezzi CONTATI) o «✅ Restituiti»."""
+    try:
+        con = db()
+        try:
+            m = con.execute(
+                "SELECT m.*, a.titolo, a.stato AS stato_annuncio FROM "
+                "custode_movimenti m JOIN annunci a ON a.id=m.annuncio_id "
+                "WHERE m.id=? AND m.stato='fatto'", (mov_id,)).fetchone()
+            if not m:
+                return
+            nome = html.escape(_nome_custode(con, m["custode_id"]))
+        finally:
+            con.close()
+        cosa = html.escape((m["titolo"] or "")[:60])
+        pezzi = int(m["pezzi"] or 0)
+        if m["tipo"] == "deposito":
+            testo = (f"✅ {nome} ha ricevuto {pezzi} pezzi di «{cosa}»."
+                     if pezzi != 1 else
+                     f"✅ {nome} ha ricevuto un pezzo di «{cosa}».")
+            if m["stato_annuncio"] == "attivo":
+                testo += "\nL'annuncio adesso è in vendita."
+            elif m["stato_annuncio"] == "revisione":
+                testo += ("\nL'annuncio va in vendita appena un moderatore "
+                          "lo approva.")
+        else:
+            testo = (f"✅ {nome} ha segnato come restituiti {pezzi} pezzi "
+                     f"di «{cosa}»."
+                     if pezzi != 1 else
+                     f"✅ {nome} ha segnato come restituito un pezzo di "
+                     f"«{cosa}».")
+            if m["stato_annuncio"] == "nascosto":
+                testo += ("\nL'annuncio è nascosto: quando vuoi lo rimetti "
+                          "in vetrina.")
+        await notifica(m["venditore_id"], testo)
+    except Exception as e:
+        print(f"⚠️ Avviso a chi vende per il movimento {mov_id} non "
+              f"partito ({e})")
+
+
+async def sollecita_custode(ordine_id: int, a_mano: bool = False,
+                            fermo: bool = False) -> str:
+    """Il promemoria a spedire quando la merce sta dal custode: a lui il
+    gesto, a chi vende una copia. `a_mano`: ha bussato chi compra;
+    `fermo`: i promemoria sono finiti e il caso va ai moderatori, quindi
+    al custode non si scrive piu' e chi vende sa a che punto e'. Torna il
+    nome del custode (grezzo), per la nota ai moderatori, che deve
+    partire comunque: un guasto qui torna '' e non alza."""
+    try:
+        return await _sollecita_custode(ordine_id, a_mano, fermo)
+    except Exception as e:
+        print(f"⚠️ Promemoria al magazzino per l'ordine {ordine_id} non "
+              f"partito ({e})")
+        return ""
+
+
+async def _sollecita_custode(ordine_id: int, a_mano: bool,
+                             fermo: bool) -> str:
+    """I due messaggi di `sollecita_custode`."""
+    con = db()
+    try:
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        grezzo = _nome_custode(con, o["custode_id"])
+        venditore = html.escape(_nome_per_avviso(con.execute(
+            "SELECT nome, username FROM utenti WHERE tg_id=?",
+            (o["venditore_id"],)).fetchone()))
+    finally:
+        con.close()
+    nome = html.escape(grezzo)
+    n = int(ordine_id)
+    if fermo:
+        copia = (f"🧊 {nome} non ha ancora spedito l'ordine #{n}, nemmeno "
+                 f"dopo i nostri promemoria: abbiamo avvisato un moderatore.")
+    elif a_mano:
+        copia = (f"👋 Chi ha comprato chiede notizie dell'ordine #{n}: il "
+                 f"pacco deve ancora partire da {nome}. Gliel'abbiamo "
+                 f"ricordato adesso.")
+    else:
+        copia = (f"⏳ {nome} non ha ancora segnato la spedizione "
+                 f"dell'ordine #{n}. Gliel'abbiamo ricordato adesso.")
+    if not fermo:
+        testo = (f"👋 Un promemoria gentile per l'ordine #{n} di "
+                 f"{venditore}: chi ha comprato aspetta ancora il pacco."
+                 if a_mano else
+                 f"📦 L'ordine #{n} di {venditore} aspetta te: è pagato e "
+                 f"deve ancora partire.")
+        testo += ("\nQuando lo spedisci, segnalo in «🏬 Il mio magazzino» "
+                  "col tracciamento."
+                  f"\nSe non puoi spedirlo, scrivi subito a {venditore}.")
+        await _notifica_custode(o["custode_id"], testo)
+    copia += ("\nSe non può più spedirlo, annulla l'ordine dalla Mini App: "
+              "i sats tornano subito all'acquirente.")
+    await notifica_ordine(o["venditore_id"], n, copia)
+    return grezzo
 
 
 def frase_spedisce_il_magazzino(o) -> str:
@@ -144077,7 +144239,8 @@ async def sollecita_venditori_fermi():
             continue                 # quella popolazione e' spenta
         righe += [dict(r, strada=strada) for r in con.execute(
             "SELECT o.id, o.compratore_id, o.venditore_id, o.annuncio_id, "
-            "o.prezzo_sats, o.solleciti_venditore, a.titolo FROM ordini o "
+            "o.prezzo_sats, o.solleciti_venditore, o.custode_id, a.titolo "
+            "FROM ordini o "
             # LEFT: anche i SET (annuncio_id=0) meritano il promemoria
             "LEFT JOIN annunci a ON a.id = o.annuncio_id "
             "WHERE o.stato='locked' AND o.consegna_scelta=? "
@@ -144131,21 +144294,30 @@ async def sollecita_venditori_fermi():
         # fanno ancora: e' roba loro, non di questo cantiere.
         titolo = html.escape((r["titolo"] or "il tuo affare")[:60])
         digitale = r["strada"] == "digitale"
+        # LA MERCE STA DA UN MAGAZZINO (22 dic 2026, #54): il gesto e'
+        # suo, a chi vende va una copia. Stessa cadenza, stesso tetto.
+        dal_custode = bool(r["custode_id"]) and not digitale
+        nome = ""
         try:
+            if dal_custode:
+                nome = await sollecita_custode(
+                    r["id"], fermo=r["solleciti_venditore"]
+                    >= PROMEMORIA_CONFERMA_MAX)
             if r["solleciti_venditore"] < PROMEMORIA_CONFERMA_MAX:
-                await notifica_ordine(r["venditore_id"], r["id"],
-                    f"{'💾' if digitale else '📦'} <b>«{titolo}» aspetta "
-                    f"te.</b> L'acquirente ha pagato e i sats sono nel "
-                    f"deposito di garanzia: arrivano a te quando l'affare "
-                    f"si chiude. Apri l'ordine nella Mini App e "
-                    + ("<b>consegna il codice</b>."
-                       if digitale else
-                       "<b>segna la spedizione</b> col tracciamento.")
-                    # (1 ott 2026, da Alan) la via d'uscita e' SUA, non
-                    # piu' un messaggio al compratore: vedi annulla_vendita
-                    + " Se non puoi più portarlo a termine, annulla "
-                      "l'ordine dalla Mini App: i sats tornano subito "
-                      "all'acquirente.")
+                if not dal_custode:
+                    await notifica_ordine(r["venditore_id"], r["id"],
+                        f"{'💾' if digitale else '📦'} <b>«{titolo}» aspetta "
+                        f"te.</b> L'acquirente ha pagato e i sats sono nel "
+                        f"deposito di garanzia: arrivano a te quando l'affare "
+                        f"si chiude. Apri l'ordine nella Mini App e "
+                        + ("<b>consegna il codice</b>."
+                           if digitale else
+                           "<b>segna la spedizione</b> col tracciamento.")
+                        # (1 ott 2026, da Alan) la via d'uscita e' SUA, non
+                        # piu' un messaggio al compratore: vedi annulla_vendita
+                        + " Se non puoi più portarlo a termine, annulla "
+                          "l'ordine dalla Mini App: i sats tornano subito "
+                          "all'acquirente.")
                 if r["solleciti_venditore"] == 0:
                     # Una volta sola: al compratore non si chiede niente,
                     # gli si dice come stanno le cose e dov'e' la maniglia.
@@ -144168,7 +144340,10 @@ async def sollecita_venditori_fermi():
                     f"🧊 <b>Merce mai partita:</b> ordine #{r['id']} "
                     f"(«{titolo}», {r['strada']}), "
                     f"<b>{_fmt_sats(r['prezzo_sats'])} sats</b> in "
-                    f"cassaforte. Il venditore ha ignorato "
+                    f"cassaforte. "
+                    + (f"Il magazzino ({html.escape(nome)})"
+                       if dal_custode else "Il venditore")
+                    + f" ha ignorato "
                     f"{PROMEMORIA_CONFERMA_MAX} promemoria in "
                     f"~{PROMEMORIA_CONFERMA_MAX * PROMEMORIA_CONFERMA_GIORNI} "
                     f"giorni: serve un occhio umano.", argomento="errori")

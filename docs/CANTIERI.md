@@ -104977,3 +104977,31 @@ account restano possibili, e il danno massimo è il budget.
 PROVATO. `collaudo_cashback_sbaratto` (48 prove, server vero, LNbits di
 cartone) e `prove_cashback_sbaratto`. NON PROVATO: niente sats veri, e la
 pagina dentro Telegram su un telefono.
+
+## Chi ha la merce in mano riceve gli avvisi (22 dic 2026, cantiere 54-magazzino-hub, issue #54; il proprietario ha scelto l'opzione A)
+
+COSA. Il seguito de «Il magazzino per gli altri»: il promemoria a spedire
+va al magazzino con una copia a chi vende (l'automatico e quello mandato
+da chi compra); chi vende è avvisato su «✅ Ricevuta», coi pezzi contati, e
+su «✅ Restituiti»; il magazzino è avvisato di ogni deposito nuovo. Se il
+magazzino non spedisce la scala è quella di sempre: stessi giorni, stesso
+tetto, poi i moderatori, che leggono «Il magazzino (nome) ha ignorato…», e
+chi vende sa che il caso è in mano allo staff e che può annullare.
+DECISO: nessuna colonna nuova; i contatori sono quelli del promemoria di
+sempre, perché è lo stesso ordine fermo. Al magazzino mai il prezzo, i sats
+o l'indirizzo negli avvisi. Gli avvisi partono dopo il commit e un guasto
+non disfa il gesto, né toglie ai moderatori il 🧊. L'avviso del deposito
+parte anche se l'annuncio nasce in revisione: la merce si muove comunque.
+A chi compra si dice quel che si diceva: verso di lui risponde chi vende.
+STRADE SCARTATE: scrivere solo al magazzino (chi vende risponde a chi
+compra e deve sapere); a chi vende la frase di sempre, «segna la
+spedizione» (la merce non ce l'ha); far subentrare da solo chi vende o
+rimborsare da soli (soldi: fuori dal cantiere).
+FUORI, issue #56: i codici di busta e locker, la zona dell'annuncio, il
+ritiro a mano fermo, il deposito annullato prima dell'arrivo.
+PROVATO: `collaudo_magazzino` 137/0 (scena 14 nuova), cinque controprove
+rosse (destinatario, bussata a mano, tetto, «Ricevuta» muta, deposito da
+Modifica muto). Ritoccate due prove: la colonna `custode_id` nel banco del
+promemoria a comando, e gli spazi di una frase cercata nel sorgente.
+DA GUARDARE: mai provato dal vivo. I testi nuovi, nelle cinque lingue, sono
+dell'agente: Andrea li rilegge nella PR.

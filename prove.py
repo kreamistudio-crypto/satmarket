@@ -53102,6 +53102,8 @@ def prove_sollecito_a_comando():
             "busta_diretta_il INT DEFAULT 0, "
             "punto_barattolo TEXT DEFAULT '', "
             "punto_preso_il INT DEFAULT 0, "
+            # chi tiene la merce (#54): 0 = la spedisce chi vende
+            "custode_id INT DEFAULT 0, "
             # ...e i contatori dell'AUTOMATICO della busta, che il
             # bottone non deve toccare
             "sollecito_busta_il INT DEFAULT 0, "
@@ -166635,7 +166637,7 @@ def prove_annullo_venditore():
           True, 'endswith("/annulla-venditore")' in rotta
           and '"motivo": "altro" if len(testo) >= 3 else "spedizione"' in rotta)
     prova("fusione: il promemoria al venditore fermo rimanda all'annullo",
-          True, "annulla \"\n                      \"l'ordine dalla Mini App: i sats tornano subito" in _SORGENTE
+          True, "annulla \"\n                          \"l'ordine dalla Mini App: i sats tornano subito" in _SORGENTE
           and "dillo all'acquirente: potrà farsi rimborsare" not in _SORGENTE)
     prova("fusione: la colonna e' quella di Alan, gia' migrata sul VPS",
           (True, False), ("annullato_venditore_il INTEGER DEFAULT 0" in _SORGENTE,
