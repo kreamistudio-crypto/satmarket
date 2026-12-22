@@ -187400,8 +187400,16 @@ async def bitpost_webhook(req: Request):
         quando = str(ev.get("created_at") or "")[:40]
         dati = ev.get("data") or {}
         ordine = dati.get("order") or {}
+        if not isinstance(ordine, dict):
+            raise ValueError("order")
     except Exception:
         raise HTTPException(400, "Busta malformata")
+    # un id che non e' un numero e' un ordine non nostro: 200 e basta, non
+    # un 500 che Bitpost riproverebbe all'infinito (#44)
+    try:
+        oid_ev = int(ordine.get("id") or 0)
+    except (TypeError, ValueError):
+        oid_ev = 0
     avvisi = []
     con = _bitpost_db()
     try:
@@ -187410,9 +187418,9 @@ async def bitpost_webhook(req: Request):
             return {"ok": True, "gia": True}
         con.execute("INSERT INTO bitpost_eventi(id, tipo, ordine_id, ricevuto)"
                     " VALUES (?,?,?,?)",
-                    (eid, tipo, int(ordine.get("id") or 0), int(time.time())))
+                    (eid, tipo, oid_ev, int(time.time())))
         riga = con.execute("SELECT * FROM bitpost_ordini WHERE id=?",
-                           (int(ordine.get("id") or 0),)).fetchone()
+                           (oid_ev,)).fetchone()
         if riga:
             if tipo == "order.status_changed":
                 prima, dopo = _bitpost_applica(con, ordine, quando)

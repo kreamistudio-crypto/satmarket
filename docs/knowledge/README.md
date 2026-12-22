@@ -11,4 +11,6 @@ diario: il racconto va in `docs/CANTIERI.md`, le scelte in `docs/decisions/`.
   `AGENTS.md`: chi cambia una regola cambia tutt'e due.
 - `tappo.md` (22 dic 2026, #48): il sapere di Tappo in ogni cantiere,
   dove si scrive, come, quando non serve, cosa lo controlla.
+- `collaudo-gift-card.md`: i passi a mano per provare le gift card di
+  Bitpost sul collaudo, e quali vogliono soldi veri (#44).
 - Un file per argomento, nomi minuscoli, corti; ogni regola con data e perché.

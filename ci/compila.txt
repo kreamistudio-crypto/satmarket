@@ -185,6 +185,7 @@ collaudo_margine_cassaforte.py
 collaudo_onchain_indirizzo.py
 collaudo_onchain_prova_lucchetto.py
 collaudo_bitpost_gift_card.py
+collaudo_gift_card_casi_limite.py
 collaudo_onchain_ordine.py
 collaudo_onchain_incasso.py
 collaudo_onchain_verso_lightning.py
