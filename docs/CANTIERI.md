@@ -104537,3 +104537,31 @@ STRADE SCARTATE: misurare il contenuto con `cqw` (container query sulla vista) i
 PROVATO (collaudo usa-e-getta, Chrome senza testa; scatti e tabella sulla issue #45): 0 scorrimenti orizzontali e 0 immagini fuori dal contenitore in 7 sezioni × 12 schermi; tablet 768 dritto e 820×1180 → 2 per riga, 1024 girato → 2, 1180×820 girato → 3 (prima 560 e 1 per riga); PC 1440 → 3, 1920 → 4 (colonna 1600), 2560 → 5 (colonna 1920); Telegram Desktop simulato 1280 → 3, 2560 → 5 (prima 560); telefono 320, 390 e girato 844×390 e PC 1440 al pixel uguali al passo di prima (tolte le strisce che cambiano anche fra due scatti dello stesso codice). Prove mirate: vedi la issue.
 
 DA GUARDARE: Telegram Desktop VERO (qui e' simulato togliendo `fuori-telegram` dopo il caricamento) e un iPad vero; le foto larghe nuove per il monitor grande, che ora si vedono ingrandite.
+
+### Tappo sa sempre tutto: il suo sapere in ogni cantiere (22 dic 2026, #48)
+
+Andrea: ogni aggiornamento deve aggiornare anche la conoscenza di Tappo.
+La macchina c'era già (il libro `assistente/sapere.md` → `conoscenza.py` →
+`conoscenza.md`, letto da n8n su main; `prove_conoscenza_tappo`,
+`prove_leve_nel_libro`), la regola no: in AGENTS.md stava solo dentro
+«Feed back», e i template non lo chiedevano. Ora: una frase nell'Execute
+di AGENTS.md (NELLO STESSO cantiere), il dettaglio in
+`docs/knowledge/tappo.md` (dove, come si scrive, quando non serve, cosa
+lo controlla), la casella «Conoscenza di Tappo aggiornata (o: non serve,
+perché…)» nei template di PR, task e bug.
+
+Il giro degli ultimi 30 commit di develop: quasi tutti i cantieri visibili
+avevano ritoccato il libro. Due buchi, colmati: i limiti di ₿anchetto e
+₿enessere (`fac13613`: da 15 minuti a 12 ore, fine fino alle 02:00, la
+fine che segue l'inizio) e gli avvisi della firma fatta dal telefono da
+solo (`16d5a2da`). Non buchi: il logo Bitpost della Gift₿ox (gift card
+dietro `BITPOST_SOLO_ADMIN`, il libro di proposito non le racconta) e la
+pagina di firma della riserva (dello staff).
+
+La prova nuova, in `prove_conoscenza_tappo`: ogni nome di `SEZ_NOMI`
+(miniapp.html) sta nel libro, con controprova. STRADA SCARTATA: una
+sentinella «miniapp.html/server.py toccati senza sapere.md toccato». Le
+prove girano alla promozione, dove il diff main..develop contiene sempre
+il libro (sempre verde); in cantiere quasi ogni ritocco a miniapp.html è
+stile o fix senza niente da raccontare (sempre da zittire). Il controllo
+vero è la casella, letta dalla revisione della promozione.
