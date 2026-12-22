@@ -104776,6 +104776,8 @@ LA RIGA. Dove il venditore sceglie come essere pagato: «💡 Adesso mancano Mon
 
 NON CAMBIA niente per chi compra: pagare in Monero se qualcuno lo accetta in quel momento funzionava già così.
 
-APERTO, da decidere con Andrea: l'avviso «i salvadanai sono vuoti» ai venditori parte solo se in cassa un'offerta del P2P c'è; con nessuna offerta, il caso peggiore, non lo riceve nessuno. È un messaggio agli utenti: aspetta un sì.
+«I SALVADANAI SONO VUOTI» ANCHE SENZA NESSUNA OFFERTA (Andrea, 22 dic sera: «Sì, avvisali anche lì»). Prima il messaggio ai venditori partiva solo se in cassa un'offerta del P2P c'era: con nessuna, il caso peggiore, non lo sapeva nessuno. Ora lo fa partire il server quando la cassa dice «nessuna offerta», con lo stesso testo e gli stessi tetti (un giro ogni mezz'ora, uno al giorno a testa, mai a chi compra né a chi ha detto basta). Dal telefono non parte niente di nuovo: la cifra vera il server non la sa (la pagina Privacy promette solo la fascia), quindi conta il capo basso della fascia. IL PREZZO: chi ha 60 € nel salvadanaio non sa di un articolo da 90. SCARTATO il capo alto: avrebbe scritto «sono vuoti» a chi quella cifra la copriva. Sopra il tetto a persona del salvadanaio si tace. Con `SBARATTO_CONTA_CASSE` spenta questo pezzo non parte.
+
+TRE RITOCCHI DELLA RILETTURA DELLA 37ª. Gli importi di un periodo tacciono anche quando ha da uno a quattro acquisti più di quello più corto: per differenza si leggeva il singolo. La fascia di prezzo tollera l'1%, sennò 100 € col cambio che si muove finiva in «100-250». Il collaudo gira sempre da mezzogiorno finto: fra le 23:50 e mezzanotte UTC era rosso.
 
 PROVATO. `collaudo_sbaratto_liquidita` (l'avviso, la pausa, la mezzanotte, i nomi per il salvadanaio) e `prove_sbaratto_liquidita`; la riga guardata in Chromium col server vero e dati finti, in italiano e in inglese. MAI visto dal vivo.

@@ -41528,7 +41528,10 @@ il foglio `estrazioneSheet`).
   in su e al più ogni 6 ore (timbro). LA RIGA «ADESSO MANCANO…» del
   salvadanaio: `coperti` di `GET /api/salvadanaio` (`sbaratto_coperti`: solo
   nomi, dalla stessa copertura, tenuti un minuto) e `sdMancano` (PURA) nel
-  telefono, che toglie quel che chi guarda accetta già.
+  telefono, che toglie quel che chi guarda accetta già. «I SALVADANAI SONO
+  VUOTI» parte anche da qui quando l'esito è `no`: `_avvisa_domanda`, la
+  stessa di `POST /api/salvadanaio/domanda` coi suoi tetti, col capo basso
+  della fascia (`sbaratto_domanda_sats`).
 - LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
   di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
   riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2
