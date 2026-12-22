@@ -54790,6 +54790,14 @@ def sbaratto_fascia_buona(fascia, massimo: int = 0) -> bool:
     return not massimo or sotto < massimo
 
 
+def sbaratto_domanda_sats(fascia: int, eur: float) -> int:
+    """PURA: i sats che mancano di sicuro a chi compra in questa fascia: il
+    suo capo BASSO (la cifra vera qui non arriva), 10 € nella prima. Cosi'
+    non si scrive «sono vuoti» a chi quella cifra forse la copriva."""
+    sotto = max((f for f in SBARATTO_FASCE if not fascia or f < fascia), default=0)
+    return int((sotto or SBARATTO_FASCE[0]) / eur * 1e8) if eur > 0 else 0
+
+
 def _sbaratto_casse_scrivi(conti: dict) -> None:
     """I colpi `conti` nel database, in una transazione sola."""
     con = db()
@@ -54890,6 +54898,14 @@ async def sbaratto_cassa(req: Request, x_tg_init_data: str = Header(""),
         S["conti"][k] = S["conti"].get(k, 0) + 1
         if esito in ("poco", "no"):
             S["senza"].add((_sbaratto_chi(S, uid), fascia, moneta))
+        # nessuna offerta, nemmeno dal P2P: chi ha un salvadanaio vuoto lo sa
+        # (22 dic 2026, Andrea: «Sì, avvisali anche lì»), coi tetti di sempre
+        sats = sbaratto_domanda_sats(fascia, cambio_noto_ora()) if esito == "no" else 0
+        if 0 < sats <= salvadanaio_tetto(cambio_noto_ora()):
+            try:
+                await _avvisa_domanda(uid, sats)
+            except Exception as e:
+                print(f"⚠️ $₿aratto, avviso della domanda: {type(e).__name__}: {e}", flush=True)
     return {"ok": True}
 
 
@@ -55061,10 +55077,13 @@ def _tondo_sbaratto(n: int) -> int:
     return (int(n) + k // 2) // k * k
 
 
-def sbaratto_acquisti_di(acquisti, da: int, oggi: int) -> dict:
+def sbaratto_acquisti_di(acquisti, da: int, oggi: int, detti: int = 0) -> dict:
     """PURA: gli acquisti dal momento `da` in somme. Importi e tempi (la
     mediana) solo di quelli finiti prima di `oggi` (la mezzanotte) e da
-    SBARATTO_POCHI in su, sennò None; gli importi con due cifre buone."""
+    SBARATTO_POCHI in su, sennò None; gli importi con due cifre buone.
+    `detti`: quanti ne ha gia' sommati un periodo piu' corto; se questo ne
+    aggiunge pochi la differenza direbbe quelli, e gli importi tacciono.
+    `sommati`: quanti ne dicono questi importi (0 se tacciono)."""
     qui = [a for a in acquisti if a["quando"] >= da]
     fatti = [a for a in qui if a["esito"] == "concluso"]
     monete = {}
@@ -55074,12 +55093,15 @@ def sbaratto_acquisti_di(acquisti, da: int, oggi: int) -> dict:
         v = sorted(v)
         return _tondo_sbaratto((v[(len(v) - 1) // 2] + v[len(v) // 2]) // 2) if len(v) >= SBARATTO_POCHI else None
     ieri = [a for a in fatti if a["quando"] + a["secondi"] < oggi]
-    dico = len(ieri) >= SBARATTO_POCHI
+    dico = len(ieri) >= SBARATTO_POCHI and not 0 < len(ieri) - detti < SBARATTO_POCHI
+    if not dico:
+        ieri = []
     return {"conclusi": len(fatti),
             "caduti": sum(a["esito"] == "caduto" for a in qui),
             "in_corso": sum(a["esito"] == "corso" for a in qui),
             "monete": [{"moneta": m, "n": n} for m, n in
                        sorted(monete.items(), key=lambda x: (-x[1], x[0]))],
+            "sommati": len(ieri),
             "sats": _tondo_sbaratto(sum(a["sats"] for a in ieri)) if dico else None,
             "sats_tipico": mediana([a["sats"] for a in ieri]),
             "secondi_tipico": mediana([a["secondi"] for a in ieri if a["secondi"] > 0])}
@@ -55100,10 +55122,12 @@ def _sbaratto_admin_dati(chi: int, adesso: int, fee: float, tariffa: float) -> d
         con.close()
     # i periodi partono da una mezzanotte: o gli importi cambierebbero nel giorno
     oggi = adesso // 86400 * 86400
-    periodi = {str(g): {
-        "casse": sbaratto_casse_di(casse, _giorno(adesso - (g - 1) * 86400) if g else ""),
-        "acquisti": sbaratto_acquisti_di(acquisti, oggi - (g - 1) * 86400 if g else 0, oggi)}
-        for g in (7, 30, 0)}
+    periodi, detti = {}, 0
+    for g in (7, 30, 0):                # dal piu' corto: uno sta dentro l'altro
+        a = sbaratto_acquisti_di(acquisti, oggi - (g - 1) * 86400 if g else 0, oggi, detti)
+        detti = a["sommati"] or detti
+        periodi[str(g)] = {"acquisti": a, "casse": sbaratto_casse_di(
+            casse, _giorno(adesso - (g - 1) * 86400) if g else "")}
     return {"periodi": periodi, "copertura": copertura, "pochi": SBARATTO_POCHI,
             "cifre": list(SBARATTO_FASCE), "conta": SBARATTO_CONTA_CASSE, "dal": min((r[0] for r in casse), default=""),
             "eur_per_btc": cambio_noto_ora(), "generato": adesso}
@@ -184150,6 +184174,44 @@ def domanda_vera(offerte, sats: int) -> bool:
     return not any(int((o or {}).get("sats_max") or 0) >= int(sats) for o in offerte or ())
 
 
+async def _avvisa_domanda(chi_chiede, sats: int) -> int:
+    """`chi_chiede` vuole pagare `sats` e nessun salvadanaio li copre: avvisa
+    chi ne ha uno senza abbastanza sats. Torna quanti. Lo chiamano la rotta
+    qui sotto e la cassa senza nessuna offerta (`sbaratto_cassa`)."""
+    if not (SALVADANAIO_AVVISO_DOMANDA and salvadanaio_attivo()
+            and via_euro_ammesso(chi_chiede)):
+        return 0
+    if not (SALVADANAIO_DOMANDA_MIN_SATS <= sats <= 50_000_000):
+        return 0
+    adesso = int(time.time())
+    if adesso - _riacquisto_freno["domanda"] < SALVADANAIO_DOMANDA_GIRO_S:
+        return 0
+    fee = _fee_p2p_ora()
+    if fee <= 0:
+        return 0
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        if not domanda_vera(salvadanaio_offerte(con, chi_chiede, fee), sats):
+            return 0
+        chi = domanda_destinatari(con, chi_chiede, sats, adesso)
+        if chi:
+            con.execute(
+                f"UPDATE salvadanaio_conti SET domanda_ultimo=? WHERE tg_id IN "
+                f"({','.join('?' * len(chi))})", (adesso, *chi))
+            con.commit()
+    finally:
+        con.close()
+    if not chi:
+        return 0
+    _riacquisto_freno["domanda"] = adesso
+    versa = ("🐷 Versa ora", _link_dentro_telegram(URL_PUBBLICO + "/?sbaratto=1"))
+    for tg in chi:
+        await notifica(tg, TESTO_DOMANDA_SALVADANAIO, [versa, TASTO_DOMANDA_MUTO])
+    return len(chi)
+
+
 @app.post("/api/salvadanaio/domanda")
 async def salvadanaio_domanda(req: Request, x_tg_init_data: str = Header(""),
                               barattolo_sessione: str = Cookie("")):
@@ -184164,38 +184226,7 @@ async def salvadanaio_domanda(req: Request, x_tg_init_data: str = Header(""),
         sats = int((d or {}).get("sats") or 0)
     except (TypeError, ValueError):
         sats = 0
-    if not (SALVADANAIO_AVVISO_DOMANDA and salvadanaio_attivo()
-            and via_euro_ammesso(user["id"])):
-        return {"ok": True, "avvisati": 0}
-    if not (SALVADANAIO_DOMANDA_MIN_SATS <= sats <= 50_000_000):
-        return {"ok": True, "avvisati": 0}
-    adesso = int(time.time())
-    if adesso - _riacquisto_freno["domanda"] < SALVADANAIO_DOMANDA_GIRO_S:
-        return {"ok": True, "avvisati": 0}
-    fee = _fee_p2p_ora()
-    if fee <= 0:
-        return {"ok": True, "avvisati": 0}
-    con = db()
-    try:
-        _tabelle_salvadanaio(con)
-        _tabelle_riacquisto(con)
-        if not domanda_vera(salvadanaio_offerte(con, user["id"], fee), sats):
-            return {"ok": True, "avvisati": 0}
-        chi = domanda_destinatari(con, user["id"], sats, adesso)
-        if chi:
-            con.execute(
-                f"UPDATE salvadanaio_conti SET domanda_ultimo=? WHERE tg_id IN "
-                f"({','.join('?' * len(chi))})", (adesso, *chi))
-            con.commit()
-    finally:
-        con.close()
-    if not chi:
-        return {"ok": True, "avvisati": 0}
-    _riacquisto_freno["domanda"] = adesso
-    versa = ("🐷 Versa ora", _link_dentro_telegram(URL_PUBBLICO + "/?sbaratto=1"))
-    for tg in chi:
-        await notifica(tg, TESTO_DOMANDA_SALVADANAIO, [versa, TASTO_DOMANDA_MUTO])
-    return {"ok": True, "avvisati": len(chi)}
+    return {"ok": True, "avvisati": await _avvisa_domanda(user["id"], sats)}
 
 
 @app.post("/api/salvadanaio/avvisi")

@@ -134398,7 +134398,8 @@ const viaEuroPerSat = () => cambio;
 const memo = {}, localStorage = {getItem: k => memo[k] || null, setItem: (k, v) => { memo[k] = v; }};
 const viaEuroPerMe = () => mie, viaEuroOfferte = () => offerte, viaEuroMonetaVoluta = () => moneta;
 const viaEuroValuta = () => 'EUR', sbarattoLibriLetti = () => letti, sbarattoMinimo = () => minimo;
-""" + "".join(_riga_js(mini, r) for r in ("const SB_CASSE_FASCE", "const SB_CASSE_VISTE",
+""" + "".join(_riga_js(mini, r) for r in ("const SB_CASSE_FASCE", "const SB_CASSE_CAMBIO",
+                                              "const SB_CASSE_VISTE",
                                               "let sbCassaConto", "let sbCasseOggi"))
         + "".join(_fn_js(mini, f"function {f}(") for f in
                   ("sbarattoCassaChiave", "sbarattoCasseViste", "sbarattoContaCassa",
@@ -134419,7 +134420,7 @@ mie = true; acqDati = {}; moneta = 'XMR'; sbarattoContaCassa(900000); passa(3000
 R.giro = spediti.length; for (const a of [12, 13, 12]) { acqDati = {annuncioId: a}; sbarattoContaCassa(500); passa(1000); } passa(9000); R.giro = spediti.length - R.giro;
 const zitta = (a, sats) => { const n = spediti.length; acqDati = {annuncioId: a}; sbarattoContaCassa(sats); passa(20000); return spediti.length - n; };
 mySbarattoConta = false; R.leva = zitta(21, 5000); mySbarattoConta = true;
-myViaEuroMax = 100; R.tetto = [zitta(22, 100001), zitta(23, 100000)]; myViaEuroMax = 0;
+myViaEuroMax = 100; R.tetto = [zitta(22, 101100), zitta(23, 100010)]; myViaEuroMax = 0; R.cento = spediti[spediti.length - 1][1].fascia;
 cambio = 0; R.senzaCambio = zitta(24, 5000); cambio = 0.001;
 const ieri = JSON.parse(memo.barattolo_sb_casse); ieri.g = '2020-01-01'; memo.barattolo_sb_casse = JSON.stringify(ieri); sbCasseOggi = null; R.domani = zitta(7, 5000);
 R.campi = [...new Set(spediti.flatMap(x => Object.keys(x[1])))].sort();
@@ -134446,6 +134447,7 @@ console.log(JSON.stringify(R));
               {"fascia": 0, "esito": "no", "moneta": "XMR"}, g("carrello"))
         prova("a leva spenta non parte niente", 0, g("leva"))
         prova("sopra il tetto in euro di $₿aratto non si conta, sul tetto sì", [0, 1], g("tetto"))
+        prova("100 € che il cambio fa 100,01 restano nella fascia fino a 100", 100, g("cento"))
         prova("senza cambio la fascia non si sa: si tace", 0, g("senzaCambio"))
         prova("il giorno dopo la stessa cassa si conta di nuovo", 1, g("domani"))
         prova("avanti e indietro fra due articoli: conta solo dove ci si ferma", 1, g("giro"))
