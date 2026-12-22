@@ -250334,6 +250334,7 @@ def prove_incentivi_salvadanaio():
         b.saldo = [10_000_000]
         b.bot, b.admin, b.xp, b.premiati = [], [], [], []
         b.chi_vende = {VEND, ALTRO}
+        b.pronti, b.fermi = {}, set()
 
         def _salvadanaio_movimento(c, tg, sats, tipo, rif):
             try:
@@ -250385,6 +250386,11 @@ def prove_incentivi_salvadanaio():
                "xp_ordine": lambda sats, cambio, ruolo, pesi=None: 7,
                "XP_RUOLO": {"venditore": 1.0, "compratore": 0.6},
                "salvadanaio_chi_vende": lambda tg: tg in b.chi_vende,
+               # quel che `domanda_destinatari` legge del conto: `pronti`, `fermo`
+               "_conto_salvadanaio": lambda c, tg_id: {
+                   "pronti": b.pronti.get(tg_id, ["SEPA Instant"]), "fermo": tg_id in b.fermi},
+               "salvadanaio_paracadute_fermo": lambda c: c["fermo"],
+               "salvadanaio_fiat": lambda m: {"TWINT": "CHF", "USDT (Tron)": "USDT"}.get(m, "EUR"),
                "app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f),
                                             get=lambda *a, **k: (lambda f: f),
                                             on_event=lambda *a, **k: (lambda f: f))}
@@ -250527,7 +250533,15 @@ def prove_incentivi_salvadanaio():
           [VEND], A["domanda_destinatari"](b.con, AMICO, 100_000, T0))
     b.con.execute("UPDATE salvadanaio_conti SET acceso=0 WHERE tg_id=?", (VEND,))
     prova("...mai chi il salvadanaio l'ha spento", [], A["domanda_destinatari"](b.con, AMICO, 100_000, T0))
-    b.con.execute("UPDATE salvadanaio_conti SET acceso=1, domanda_ultimo=? WHERE tg_id=?", (T0, VEND))
+    b.con.execute("UPDATE salvadanaio_conti SET acceso=1 WHERE tg_id=?", (VEND,))
+    b.fermi = {VEND}
+    prova("...ne' chi l'ha in pausa per il paracadute", [], A["domanda_destinatari"](b.con, AMICO, 100_000, T0))
+    b.fermi = set()
+    esiti = []
+    for b.pronti[VEND] in ([], ["TWINT", "USDT (Tron)"], ["USDT (Tron)", "Satispay"]):
+        esiti.append(A["domanda_destinatari"](b.con, AMICO, 100_000, T0))
+    prova("...ne' chi prende solo crypto o franchi: serve un metodo in euro", [[], [], [VEND]], esiti)
+    b.con.execute("UPDATE salvadanaio_conti SET domanda_ultimo=? WHERE tg_id=?", (T0, VEND))
     prova("...non due volte nello stesso giorno", [], A["domanda_destinatari"](b.con, AMICO, 100_000, T0 + 3600))
     b.con.execute("UPDATE salvadanaio_conti SET avvisi_domanda=0 WHERE tg_id=?", (VEND,))
     prova("...ne' a chi ha detto «Non avvisarmi più»", [],
