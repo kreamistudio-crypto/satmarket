@@ -104939,3 +104939,41 @@ DECISO: la regola esclude anche gli strati, cioè `.sheet`, `.sheet-bg`, `.toast
 PROVATO: server vero in locale (config finto, `LOGIN_DAL_BOT` acceso, `/api/me` a 401 come in produzione, rete del browser chiusa a 127.0.0.1), Chrome headless a 390 e 1440: prima `botEntraSheet` e `nostrSheet` open ma display none, altezza 0; dopo display block (735/678 e 484/465 px), velo acceso, «Apri Telegram» nel foglio. La pagina d'accesso prima/dopo IDENTICA al pixel alle due misure. `prove.py --categoria=mercatino` verde; la sentinella nuova in `prove_app_negozio` rossa con la regola vecchia. Tappo: niente da cambiare (il suo libro dice già che si entra con lo stesso account).
 
 DA GUARDARE: sull'APK (TWA/WebView) dopo il deploy, il foglio del bot e il ritorno dopo «Avvia».
+
+## I primi sats di $₿aratto, il cashback che insegna il wallet (22 dic 2026, cantiere cashback-sbaratto, issue #55; Andrea: «1% di cashback, massimo 1.000 sats, una volta sola a persona, li paga Barattolo», al solo scopo di insegnare ad avere un wallet Lightning)
+
+COSA. Al primo acquisto concluso pagato con $₿aratto (euro, franchi, USDT,
+crypto; Lightning e on-chain) nasce una riga in `cashback_sbaratto`: l'1%
+del prezzo pagato, per difetto, mai più di 1.000 sats. Il bot lo dice, e
+nella pagina $₿aratto c'è il riquadro dove si dà un indirizzo Lightning o
+una fattura esatta, con la guida «Il tuo primo wallet». 30 giorni, poi i
+sats tornano nel budget. Dietro `CASHBACK_SBARATTO_ATTIVO`, SPENTA di serie.
+DA DOVE ESCONO. Da un portafoglio LNbits suo («cashback», cassaforte nodo,
+`LNBITS_CASHBACK_ADMIN_KEY`), con l'uscita unica `paga_venditore`: mai dai
+depositi, dalla riserva o dal salvadanaio. Senza chiave vera la funzione è
+spenta anche a leva accesa.
+LE DECISIONI. (1) Tabella sua e non «Da riscuotere» (`rimborsi_asta`): quello
+paga dalla cassaforte dei depositi e non scade mai. (2) La riga NON si
+cancella: scaduta o presa è lei che dice «l'hai già avuto» (`tg_id` UNIQUE);
+alla cancellazione dell'account resta la sua impronta. (3) Nasce da un giro
+al minuto e non dallo sblocco dell'ordine: prende anche l'on-chain e quel
+che è successo a server fermo. (4) Budget finito, portafoglio vuoto o tetto
+del giorno (`CASHBACK_AL_GIORNO`) RIMANDANO (fino a 30 giorni dalla chiusura),
+non tolgono; la riga in cassa si vede solo se c'è spazio per un cashback
+intero. (5) Contano solo gli acquisti conclusi dopo la prima accensione
+(timbro `cashback_sbaratto_dal`): chi aveva già comprato con $₿aratto non è
+al suo primo. (6) Contro i furbi: account collegati (`_stessa_persona`), chi
+vende l'oggetto o i sats collegato a chi compra, un indirizzo Lightning una
+volta sola, tetto del giorno, budget. (7) Un pagamento incerto non si ripaga
+e non scade: lo chiude il giro chiedendo la verità, come i ritiri del
+salvadanaio. (8) Il carrello con più negozi è UN acquisto: si aspetta che
+ogni ordine sia chiuso e si somma quel che è andato bene.
+SCARTATO (era nell'analisi, Andrea ha deciso la regola semplice): il cashback
+mai sopra la commissione incassata, e l'acquisto minimo da 20 €. I
+promemoria a 7 e 25 giorni non sono stati chiesti.
+QUEL CHE RESTA APERTO. Con una fattura incollata non si sa di chi è il
+wallet, quindi «un indirizzo una volta» non vale lì; più telefoni e più
+account restano possibili, e il danno massimo è il budget.
+PROVATO. `collaudo_cashback_sbaratto` (48 prove, server vero, LNbits di
+cartone) e `prove_cashback_sbaratto`. NON PROVATO: niente sats veri, e la
+pagina dentro Telegram su un telefono.

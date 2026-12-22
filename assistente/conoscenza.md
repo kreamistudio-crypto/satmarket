@@ -346,6 +346,8 @@ $₿aratto con tutte le crypto (dal 10 dicembre 2026; se nei NUMERI DI OGGI $₿
 
 Il conto delle casse di $₿aratto (dal 22 dicembre 2026; se nelle REGOLAZIONI del pannello «$₿aratto: contare le casse senza un'offerta» è accesa, ed è accesa di serie): quando qualcuno apre la cassa di un articolo, l'app dice al server se in quel momento c'era un'offerta $₿aratto, con la fascia di prezzo (per esempio 25–50 €) e la valuta. Serve a capire se c'è abbastanza gente che vende sats. Nel database restano solo dei totali per giorno, fascia di prezzo e valuta: mai chi sei, né quale articolo. Non cambia niente per chi compra e non c'è niente da toccare. È scritto anche nella pagina Privacy, sotto «Cosa non facciamo»: «Una cosa la contiamo: quando apri la cassa…». I totali li vedono solo Andrea e Alan: se qualcuno chiede quanti sono, non li sai. Quando nello stesso giorno almeno tre persone non trovano un'offerta, tutti i moderatori ricevono un avviso con quante sono, le valute e le fasce di prezzo, mai chi.
 
+I primi sats di $₿aratto (dal 22 dicembre 2026, se nelle REGOLAZIONI del pannello «$₿aratto: i primi sats a chi compra (cashback)» è accesa; spenta di serie; la vede solo chi vede $₿aratto). Al tuo primo acquisto pagato con $₿aratto, quando è concluso, Barattolo ti dà l'1% in sats, al massimo 1.000 sats. Li paga Barattolo, non chi vende, e servono a una cosa sola: farti aprire e provare il tuo primo wallet Lightning. Valgono una volta sola a persona, anche con più account, e finché dura il budget che Barattolo ha messo: in cassa, nel foglio di $₿aratto prima di «Continua», la riga «🎁 È il tuo primo acquisto con $₿aratto…» compare solo quando ci sono. Un acquisto annullato, rimborsato o finito in disputa non li dà, e nemmeno uno pagato in sats o fatto da un proprio account. Come si prendono: quando l'acquisto è concluso il bot scrive «🎁 I tuoi primi sats ti aspettano» col tasto «⚡ Prendi i tuoi sats»; si apre la pagina $₿aratto e in cima c'è il riquadro «🎁 I tuoi primi sats», dove si scrive il proprio indirizzo Lightning (tipo nome@walletofsatoshi.com) o si incolla una fattura della cifra esatta, poi «⚡ Prendi i tuoi sats». Chi non ha un wallet tocca «👛 Non hai un wallet? Ti spieghiamo come fare»: è la guida «Il tuo primo wallet». Ci sono 30 giorni di tempo, dopo non si possono più prendere. Un indirizzo Lightning li riceve una volta sola. Se il pagamento non parte, il riquadro resta lì e si riprova.
+
 <!-- pezzo libro-059 | libro -->
 ## Libro · Comprare nel mercatino (38/64)
 
@@ -5621,3 +5623,11 @@ frase: Se chi vende offre lo sconto con $₿aratto, adesso vale anche nel carrel
 dove: carrello → Acquista → «Non hai sats?» → il tasto «$₿aratto».
 leva: nessuna
 pubblico: sì
+
+<!-- pezzo novita-376 | novita -->
+## Novità · 2026-12-22 · cashback-sbaratto
+
+frase: Al tuo primo acquisto pagato in euro con $₿aratto Barattolo ti dà l'1% in sats, fino a 1.000, una volta sola: i tuoi primi sats. Per prenderli basta un indirizzo Lightning, e se non hai un wallet ti spieghiamo come aprirlo. Hai 30 giorni.
+dove: cassa → $₿aratto, la riga 🎁 prima di «Continua»; a ordine concluso, il messaggio del bot e il riquadro «🎁 I tuoi primi sats» in cima alla pagina $₿aratto.
+leva: CASHBACK_SBARATTO_ATTIVO spenta di serie
+pubblico: no

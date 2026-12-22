@@ -5414,10 +5414,11 @@ def prove_esito_pagamento():
     # (23 nov 2026) cinque dal giroconto interno (`_paga_dalla_riserva`)
     # (4 dic 2026) sette dal salvadanaio di vendita: il passaggio al
     # deposito (`_salvadanaio_paga`) e il ritiro (`_paga_ritiro_in_mano`)
-    prova("sentinella: tutt'e sette i rami riusciti timbrano 'uscito'",
-          7, _SORGENTE.count("payout_stato='uscito', "))
-    prova("sentinella: tutt'e sette le uscite scrivono il diario",
-          7, _SORGENTE.count('_timbra_pagamento(con, "'))
+    # (22 dic 2026) otto coi primi sats di $₿aratto (`_paga_cashback`)
+    prova("sentinella: tutt'e otto i rami riusciti timbrano 'uscito'",
+          8, _SORGENTE.count("payout_stato='uscito', "))
+    prova("sentinella: tutt'e otto le uscite scrivono il diario",
+          8, _SORGENTE.count('_timbra_pagamento(con, "'))
     # il diario dice cos'e' successo, lo stato dice cosa fare: se
     # questo timbro scrivesse anche lo stato, i suoi tre scrittori si
     # metterebbero a litigare. ⚠️ SENZA LA PROSA: la docstring nomina
@@ -6701,7 +6702,9 @@ def prove_pagamenti_in_volo(attrezzi=False):
     # (`_paga_dalla_riserva`): passa la sua riga come le altre
     # (4 dic 2026) la SESTA e la SETTIMA sono del salvadanaio di vendita:
     # il passaggio al deposito e il ritiro, ognuna con la sua riga
-    prova("le funzioni d'uscita sono sette", 7, len(chiamate))
+    # (22 dic 2026) l'OTTAVA sono i primi sats di $₿aratto, dal loro
+    # portafoglio
+    prova("le funzioni d'uscita sono otto", 8, len(chiamate))
     prova("...e tutte passano la RIGA a paga_venditore", [],
           [c for c in chiamate if "riga=(" not in c])
     pv = codice(pezzo("paga_venditore"))
@@ -9789,8 +9792,9 @@ def prove_pagamento_incerto():
     # tolto una guardia.
     # (23 nov 2026) cinque dal giroconto interno
     # (4 dic 2026) sette dal salvadanaio di vendita
-    prova("sentinella: tutt'e sette le uscite guardano l'INCERTO",
-          7, _SORGENTE.count("esito == INCERTO"))
+    # (22 dic 2026) otto coi primi sats di $₿aratto
+    prova("sentinella: tutt'e otto le uscite guardano l'INCERTO",
+          8, _SORGENTE.count("esito == INCERTO"))
     # dal set 2026 la guardia ferma DUE timbri: 'incerto' (decide una
     # persona) e 'in_volo' (decide il giro, chiedendo per hash). Da
     # nessuno dei due parte un pagamento, ed e' la proprieta' che il
@@ -9819,10 +9823,10 @@ def prove_pagamento_incerto():
                  and pv4.index("except LnbitsMuto")
                  < pv4.index("LNBITS_ADMIN_KEY")))
     # gemelle del conto a mano dell'INCERTO, stessa ragione
-    prova("sentinella: tutt'e sette le uscite guardano il NON_CHIESTO",
-          7, _SORGENTE.count("esito == NON_CHIESTO"))
-    prova("sentinella: tutt'e sette sanno prenderlo dall'eccezione",
-          7, _SORGENTE.count("esito = NON_CHIESTO"))
+    prova("sentinella: tutt'e otto le uscite guardano il NON_CHIESTO",
+          8, _SORGENTE.count("esito == NON_CHIESTO"))
+    prova("sentinella: tutt'e otto sanno prenderlo dall'eccezione",
+          8, _SORGENTE.count("esito = NON_CHIESTO"))
     # IL TIMBRO E' MITE: se un giorno tocca `aggiornato` fa ripartire da
     # capo l'attesa dei promemoria e della coda dei fermi, e se avvisa
     # qualcuno diventa il rumore che il quarto esito esiste per togliere
@@ -11354,9 +11358,11 @@ def prove_busta_ritiro():
     # (17 nov 2026, primo-wallet) il settimo e' la terza porta del
     # Lightning address, il campo della guida «Il tuo primo wallet»:
     # come le sue due sorelle puo' far partire gli incassi in attesa
-    prova("il default dei sats resta ai sette gesti che li muovono",
+    # (22 dic 2026, cashback-sbaratto) l'ottavo prende i primi sats
+    prova("il default dei sats resta agli otto gesti che li muovono",
           {"saveLnAddress", "salvaLnAddressProfilo", "salvaLnAddressGuida",
-           "adminResolve", "saveSellerInvoice", "confirmReceived", "resoRicevuto"},
+           "adminResolve", "saveSellerInvoice", "confirmReceived", "resoRicevuto",
+           "prendiCashback"},
           _chi_chiama("bottoneInAttesa(btn);"))
     # e l'etichetta del bottone e' la stessa frase del velo: due
     # posti da tenere in pari sono un posto che un giorno diverge
@@ -65262,6 +65268,8 @@ def prove_conoscenza_tappo():
 # spiegare, la si mette fra le tarature o le interne. Una leva tolta dal
 # codice si toglie anche da qui.
 LEVE_NEL_LIBRO = {
+    # i primi sats a chi compra con $₿aratto (22 dic 2026, cashback-sbaratto)
+    "CASHBACK_SBARATTO_ATTIVO": "I primi sats di $₿aratto (dal 22 dicembre 2026",
     # il video tutorial su YouTube nel riquadro delle notizie (14 dic 2026,
     # cantiere tutorial-youtube)
     "TUTORIAL_VIDEO_LINK": "Il video tutorial di Barattolo (dal 14 dicembre 2026)",
@@ -65536,6 +65544,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     SALVADANAIO_TETTO_EURO SALVADANAIO_TETTO_SATS SALVADANAIO_SCONTO_PERCENTO
     SALVADANAIO_ONCHAIN_TETTO_SATS
     SALVADANAIO_RITIRI_AL_GIORNO SALVADANAIO_RIACQUISTO_GIORNI
+    CASHBACK_BUDGET_SATS CASHBACK_AL_GIORNO
     P2P_FAI_OFFERTA_SOLO_ADMIN P2P_POSTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
     P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
@@ -67907,14 +67916,16 @@ def prove_link_dentro_telegram():
     # (15 dic 2026, avvisi-salvadanaio) il nono e' uscito: «Ho ricevuto gli
     # euro: apri e conferma» viaggia adesso con `notifica`, e la traduzione
     # gliela fa il ramo Telegram (il primo della lista)
-    prova("la traduzione ha NOVE chiamanti: il bottone del ramo Telegram (che "
+    # (22 dic 2026) il decimo: «⚡ Prendi i tuoi sats» dei primi sats
+    prova("la traduzione ha DIECI chiamanti: il bottone del ramo Telegram (che "
           "dal 15 dic 2026 traduce anche «Ho ricevuto gli euro: apri e conferma» "
           "del salvadanaio on-chain), lo stesso bottone nel gruppo degli admin "
           "(12 ott 2026), il link di testo dell'avviso dei nuovi ordini, il link "
           "di ogni suo ordine, il bottone di «chiedi al venditore», quello sotto "
           "lo screenshot dell'assistenza, quello del conto alla rovescia, «🐷 "
-          "Versa ora» del salvadanaio e «Apri» sotto la foto di una sezione",
-          [9, True, True, True, True, True, True],
+          "Versa ora» del salvadanaio, «Apri» sotto la foto di una sezione e «⚡ Prendi i "
+          "tuoi sats»",
+          [10, True, True, True, True, True, True],
           [codice(src).count("_link_dentro_telegram(") - 1,
            '"url": _link_dentro_telegram(bottone[1])' in pezzo("_conto_scrivi_p2p"),
            'return _link_dentro_telegram(f"{URL_PUBBLICO}/p2p?ordine={oid}")'
@@ -204692,7 +204703,7 @@ def prove_canale_admin():
           # $₿aratto in un giorno: UNO, nella liquidita'
           # (23 dic 2026, #69) uno nelle dispute: i bitcoin arrivati a uno
           # scambio P2P on-chain gia' annullato
-          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 59,
+          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 60,
            "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -204813,7 +204824,7 @@ def prove_canale_admin():
           "scaduta al punto Barattolo; dal 22 dic chi si iscrive alla fase 2 "
           "del salvadanaio dall'app, e il disco del server oltre la "
           "soglia, e piu' persone senza un'offerta $₿aratto, e i bitcoin "
-          "arrivati a uno scambio P2P on-chain gia' annullato)", 192,
+          "arrivati a uno scambio P2P on-chain gia' annullato)", 193,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -252796,6 +252807,138 @@ def prove_sbaratto_ammessi():
     loop.close()
 
 
+def prove_cashback_sbaratto():
+    """I PRIMI SATS DI $₿ARATTO (22 dic 2026, cantiere cashback-sbaratto,
+    #55; Andrea: 1%, massimo 1.000 sats, una volta sola a persona, li paga
+    Barattolo, per insegnare ad avere un wallet). Il giro intero lo fa
+    `collaudo_cashback_sbaratto` sul server vero. Qui: il conto, la porta
+    chiusa senza leva o senza chiave, il budget e il saldo, il portafoglio
+    da cui si paga, i fili nel server e la pagina."""
+    print("\n[i primi sats di $₿aratto]")
+    import sqlite3 as _sq
+    src = _SORGENTE
+    i0 = src.index("#  ============ I PRIMI SATS DI $₿ARATTO")
+    blocco = src[i0:src.index("#  ═══ fine dei primi sats di $₿aratto ═══", i0)]
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+
+    # 1) IL CONTO
+    amb = {"CASHBACK_PERCENTO": 1, "CASHBACK_MAX_SATS": 1000}
+    exec(pezzo("cashback_sats"), amb)
+    prova("l'1% per difetto, mai piu' di 1.000, mai sotto zero",
+          [0, 0, 1, 500, 1000, 1000, 0, 0],
+          [amb["cashback_sats"](n) for n in
+           (0, 99, 100, 50_000, 100_000, 9_000_000, -500, "x")])
+    prova("le cifre di Andrea: 1%, 1.000 sats, 30 giorni", True,
+          "CASHBACK_PERCENTO = 1\nCASHBACK_MAX_SATS = 1000\nCASHBACK_GIORNI = 30\n"
+          in blocco)
+
+    # 2) LA PORTA
+    def attivo(leva=True, chiave="vera", url="http://127.0.0.1:5001"):
+        a = {"CASHBACK_SBARATTO_ATTIVO": leva, "LNBITS_CASHBACK_ADMIN_KEY": chiave,
+             "LNBITS_NODO_URL": url}
+        exec(pezzo("_cashback_chiave"), a)
+        exec(pezzo("cashback_attivo"), a)
+        return a["cashback_attivo"]()
+    prova("acceso solo con la leva, la chiave vera e il nodo",
+          [True, False, False, False, False],
+          [attivo(), attivo(leva=False), attivo(chiave=""),
+           attivo(chiave="INCOLLA_QUI_LA_ADMIN_KEY_DEL_CASHBACK"), attivo(url="")])
+    es = open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()
+    prova("spento di serie, nel codice e nel config d'esempio", [True] * 4,
+          ["    CASHBACK_SBARATTO_ATTIVO = False\n" in blocco,
+           '    LNBITS_CASHBACK_ADMIN_KEY = ""\n' in blocco,
+           "\nCASHBACK_SBARATTO_ATTIVO = False\n" in es,
+           '\nLNBITS_CASHBACK_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_CASHBACK"\n' in es])
+
+    # 3) IL LIBERO: il minore fra budget e portafoglio, coi promessi tolti
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    a = {"CASHBACK_BUDGET_SATS": 5000, "CASHBACK_SALDO_VALE_S": 900,
+         "_cashback_saldo": {"sats": 100_000, "quando": 1000},
+         "RISERVA_LNBITS_PERCENTO": 1.0, "RISERVA_LNBITS_MIN_SATS": 2}
+    for nome in ("_riserva_lnbits", "_tabella_cashback", "cashback_libero"):
+        exec(pezzo(nome), a)
+    a["_tabella_cashback"](con)
+    for n, stato in enumerate(("preso", "da_prendere", "incerto", "scaduto"), 1):
+        con.execute("INSERT INTO cashback_sbaratto(tg_id, ordine_id, acquisto_sats, "
+                    "sats, stato, creato, scade) VALUES(?,?,100000,1000,?,1,2)",
+                    (n, n, stato))
+    libero = lambda t=1000: a["cashback_libero"](con, t)
+    prova("il budget conta presi e promessi, non gli scaduti", 2000, libero())
+    a["_cashback_saldo"]["sats"] = 2520
+    prova("il portafoglio conta i promessi, col margine di LNbits", 500, libero())
+    prova("un saldo vecchio o mai letto vale zero", (0, 0),
+          (libero(1901), (a["_cashback_saldo"].update(sats=None), libero())[1]))
+
+    # 4) DA DOVE ESCONO
+    pg = codice(pezzo("_paga_cashback"))
+    prova("si paga dall'uscita unica, dal portafoglio cashback e con la sua riga",
+          (1, True), (codice(blocco).count("await paga_venditore("),
+                      'cassaforte=CASSAFORTE_CASHBACK, riga=("cashback_sbaratto", cid, "cashback")' in pg))
+    cc = codice(pezzo("_chiavi_cassaforte"))
+    ramo = cc[cc.index('if nome == "cashback":'):]
+    prova("il portafoglio cashback ha SOLO la sua chiave", (True, False, False),
+          ('globals().get("LNBITS_CASHBACK_ADMIN_KEY")' in ramo[:260],
+           "LNBITS_NODO_ADMIN_KEY" in ramo[:260], "RISERVA" in ramo[:260]))
+    prova("la chiave non si scrive dal pannello", True,
+          '"LNBITS_CASHBACK_ADMIN_KEY",' in src[src.index("LEVE_MAI_DAL_PANNELLO"):][:6000])
+    prova("scade solo quel che nessuno ha chiesto", True,
+          "WHERE stato='da_prendere' AND scade<=?" in blocco)
+
+    # 5) I FILI
+    prova("/api/me, unione, cancellazione e avvisi lo conoscono", [True] * 6,
+          ['profilo["cashback_promesso"] = cashback_promesso(user["id"])' in src,
+           'globals().get("_cashback_in_viaggio")' in pezzo("_guardie_fusione"),
+           'globals().get("_cashback_unisci")' in pezzo("esegui_fusione"),
+           'globals().get("_cashback_in_viaggio")' in pezzo("_impegni_cancellazione"),
+           "UPDATE cashback_sbaratto SET bolt11='', impronta=?" in pezzo("esegui_cancellazione"),
+           '("cashback", "Primi sats $₿aratto")' in src])
+    elenchi = [open(os.path.join(QUI, "ci", f), encoding="utf-8").read().split()
+               for f in ("collaudi.txt", "compila.txt")]
+    prova("il collaudo e' negli elenchi della CI", (True, True),
+          ("collaudo_cashback_sbaratto" in elenchi[0],
+           "collaudo_cashback_sbaratto.py" in elenchi[1]))
+
+    # 6) LA PAGINA
+    js0 = mini.index("function cashbackRigaCassa(sats){")
+    # nei due fogli di sempre sopra la riga on-chain, che resta l'ultima (#63)
+    prova("la riga sta nei tre fogli della cassa, prima di «Continua»", [2, 1],
+          [mini.count("    + cashbackRigaCassa(viaEuroSats)\n    + viaEuroRigaTempo(o) "
+                      "+ viaEuroRigaOnchain(o)\n    + '<button type=\"button\" "
+                      "class=\"btn primary\""),
+           mini.count("    + cashbackRigaCassa(viaEuroSats)\n    + '<button type=\"button\" "
+                      "class=\"btn primary\"")])
+    testi = (mini[js0:mini.index("const inPalioRiquadro", js0)] + blocco).lower()
+    prova("mai «risparmi», «sconto», «assicurato»", [],
+          [p for p in ("risparmi", "assicurat", "sconto")
+           if p in re.sub(r"mai chiamarlo[^\n]*", "", testi)])
+    r = _node_banco("""
+const fmt = n => String(n), esc = s => String(s).replace(/</g, '&lt;').replace(/"/g, '&quot;');
+let myCashbackPromesso = false, myLnAddress = 'a"b@x.it';
+const rigaGuidaWallet = s => 'GUIDA-' + s;
+""" + pezzo_js(mini, "function cashbackRigaCassa(sats){", "\n}\n") + "\n}\n"
+        + pezzo_js(mini, "function cashbackHTML(c){", "\n}\n") + "\n}\n" + """
+const spenta = cashbackRigaCassa(50000); myCashbackPromesso = true;
+const c = s => cashbackHTML({stato: s, sats: 500, scade: 1800000000});
+console.log(JSON.stringify({spenta, conto: [50, 50000, 900000].map(n =>
+  (cashbackRigaCassa(n).match(/fino a (\\d+) sats/) || [])[1] || ''),
+  vuoti: ['nessuno', 'scaduto', 'preso'].map(c),
+  arrivati: cashbackHTML({stato: 'preso', sats: 500, adesso: true}).includes('500 sats'),
+  viaggio: ['in_corso', 'incerto'].map(s => c(s).includes('in viaggio') && !c(s).includes('<button')),
+  prendi: [c('da_prendere').includes('GUIDA-incassa'), c('da_prendere').includes('value="a&quot;b@x.it"')]}));
+""")
+    if r is None:
+        salta("la pagina dei primi sats", "node non c'e'")
+        return
+    prova("la riga in cassa: niente senza promessa o sotto i 100 sats, poi 1% fino a 1.000",
+          ("", ["", "500", "1000"]), (r.get("spenta"), r.get("conto")))
+    prova("la card: solo a chi ha da prendere, in viaggio o appena arrivati",
+          (["", "", ""], True, [True, True]),
+          (r.get("vuoti"), r.get("arrivati"), r.get("viaggio")))
+    prova("...con la guida al primo wallet e l'indirizzo del profilo gia' scritto",
+          [True, True], r.get("prendi"))
+
+
 def prove_salvadanaio_onchain():
     """IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain;
     piano in sette punti approvato da Andrea, tetto 1.000.000 sats a
@@ -255510,7 +255653,7 @@ def prove_metodi_in_cassa():
               "function viaEuroCryptoInOrdine(crypto, sats){", "function viaEuroTasto(sats, dove){", "function viaEuroAccanto(paga, sats){",
               "async function apriViaEuro(dove){", "function viaEuroPartiScelte(o){", "function renderViaEuro(){",
               "function renderViaEuroDiviso(box, o){", "function viaEuroMetodoParte(i, m){",
-              "function viaEuroRigaTempo(o){", "function viaEuroMetodo(m){", "function viaEuroOcId(id){",
+              "function viaEuroRigaTempo(o){", "function cashbackRigaCassa(sats){", "function viaEuroMetodo(m){", "function viaEuroOcId(id){",
               "async function viaEuroContinua(){", "function viaEuroChiOffre(){", "function sbarattoPctDi(o, sats){",
               "function sbarattoCostoPct(sats, valuta, ognuno){", "function paccoFilo(tot){",
               "function sbarattoScontoFette(fette, limite){", "function sbarattoPctFette(fette){"))
@@ -255518,6 +255661,7 @@ def prove_metodi_in_cassa():
 const P2P_RETI_USDT = [{nome: 'Tron', metodo: 'USDT (Tron)'}, {nome: 'Ethereum', metodo: 'USDT (Ethereum)'}];
 const metodiUsdtVistiP2P = () => P2P_RETI_USDT.map(x => x.metodo), VIA_EURO_ICO_EUR = '', VIA_EURO_ICO_USDT = '';
 const viaEuroIcoCrypto = () => '', viaEuroNomeCrypto = c => c, viaEuroMonetaSpenta = () => '';
+let myCashbackPromesso = false;
 let viaEuroMetodoQui = '', viaEuroScelto = null, viaEuroSats = 0, viaEuroDove = 'cassa', viaEuroSeguo = '';
 let viaEuroScelgoEuro = true, viaEuroCarrello = false, viaEuroInCorso = {}, qtaScelta = 1, sdDiviso = true, sdParteMin = 10;
 let monete = [], moneta = '';
@@ -271886,7 +272030,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -278171,6 +278315,7 @@ def main():
     prove_salvadanaio_ammessi,
     prove_sbaratto_ammessi,
     prove_avviso_commissione,
+    prove_cashback_sbaratto,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
     prove_barra_ferma,
