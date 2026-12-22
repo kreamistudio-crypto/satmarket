@@ -17,6 +17,8 @@ labels: enhancement
 - [ ] AC-1:
 - [ ] AC-2:
 
+- [ ] Conoscenza di Tappo aggiornata (o: non serve, perché…) — `docs/knowledge/tappo.md`
+
 ## Verification plan
 <!-- Per ogni AC il comando che lo prova (prove mirate: vedi AGENTS.md, «Le prove»). -->
 

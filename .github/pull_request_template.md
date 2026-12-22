@@ -8,6 +8,9 @@ Closes #<!-- n -->
 |----|-----------------------------|
 | AC-1 | |
 
+## Tappo
+- [ ] Conoscenza di Tappo aggiornata: `assistente/sapere.md` + `python3 assistente/conoscenza.py` (o: non serve, perché…) — `docs/knowledge/tappo.md`
+
 ## Prove girate
 <!-- Le righe del totale, non il log: es. `python prove.py --dai-file=origin/develop` → N passate, 0 fallite. -->
 

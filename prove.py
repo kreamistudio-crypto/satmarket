@@ -65196,6 +65196,24 @@ def prove_conoscenza_tappo():
               "Carica tanti annunci insieme" in atteso)
     prova("niente commenti del codice dalle schermate", True,
               "<script" not in atteso and "function " not in atteso)
+    # OGNI SEZIONE DELLA MINI APP HA IL SUO NOME NEL LIBRO (22 dic 2026,
+    # #48, Andrea: «ogni aggiornamento deve aggiornare anche Tappo»). Le
+    # schermate entrano da sole nei pezzi, ma il libro no: una sezione
+    # nuova in `SEZ_NOMI` senza una riga nel libro e' una porta che Tappo
+    # non sa spiegare. Il resto (testi, limiti, flussi) lo guarda la
+    # casella dei template, non una prova: docs/knowledge/tappo.md.
+    libro = open(os.path.join(QUI, "assistente", "sapere.md"),
+                 encoding="utf-8").read()
+    app = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    m = re.search(r"const SEZ_NOMI = \{(.*?)\};", app, re.S)
+    nomi = re.findall(r"\w+: '([^']+)'", m.group(1)) if m else []
+    prova("SEZ_NOMI si legge in miniapp.html (almeno sei sezioni)", True,
+              len(nomi) >= 6)
+    prova("ogni sezione di SEZ_NOMI ha il suo nome nel libro di Tappo", [],
+              [n for n in nomi if n not in libro])
+    # CONTROPROVA: una sezione inventata deve mancare
+    prova("controprova: una sezione nuova senza libro si vede", ["₿arattolino"],
+              [n for n in nomi + ["₿arattolino"] if n not in libro])
     # CONTROPROVA: una riga cambiata nel libro deve cambiare il file
     vero = cz._leggi
     try:
