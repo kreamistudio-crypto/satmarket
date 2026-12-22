@@ -338,6 +338,57 @@ def main():
     prova("...un `order` che e' una lista: 400, non 500", 400, cod)
     r = manda(c, "order.status_changed", "non un dizionario", "storto-2")
     prova("...`data` che non e' un dizionario: 400", 400, r.status_code)
+    # i campi della carta e della firma (22 dic 2026): un dato illeggibile su
+    # un ordine NOSTRO e' un 400 che non lascia niente, e la stessa busta
+    # corretta, con lo stesso id, passa
+    def righe():
+        con = sqlite3.connect(db)
+        try:
+            return [con.execute(q, (oid,)).fetchall() for q in (
+                "SELECT numero, importo FROM bitpost_carte WHERE ordine_id=? ORDER BY 1",
+                "SELECT sessione, importo FROM bitpost_firme WHERE ordine_id=? ORDER BY 1",
+                "SELECT stato, evento_at FROM bitpost_ordini WHERE id=?",
+                "SELECT id FROM bitpost_eventi WHERE ordine_id=? ORDER BY 1")]
+        finally:
+            con.close()
+
+    def codice(tipo, dati, eid):
+        try:
+            return manda(c, tipo, dati, eid).status_code
+        except Exception:      # il TestClient rilancia quel che sarebbe un 500
+            return 500
+    CARTA, FIRMA = "order.gift_card_delivered", "order.signature_requested"
+    adesso = dict(finto.ordini[oid])
+    def firma(**k):
+        return {"order": adesso, "party": "buyer", "psbt": "cHNidA==", "session_id": 7,
+                "recipient": {"address": "bc1qx", "amount_sats": 900}, **k}
+    prima = righe()
+    banco.DETTO.clear()
+    for nome, tipo, dati in (
+            ("`card` e' una lista", CARTA, {"order": adesso, "card": [1]}),
+            ("`card` e' un testo", CARTA, {"order": adesso, "card": "ciao"}),
+            ("`number` non e' un numero", CARTA, {"order": adesso, "card": {"number": "uno", "amount": 5000}}),
+            ("`amount` e' un testo", CARTA, {"order": adesso, "card": {"number": 1, "amount": "50,00"}}),
+            ("`amount` e' un dizionario", CARTA, {"order": adesso, "card": {"number": 1, "amount": {"v": 1}}}),
+            ("`amount` e' infinito", CARTA, {"order": adesso, "card": {"number": 1, "amount": float("inf")}}),
+            ("`amount` oltre i 64 bit", CARTA, {"order": adesso, "card": {"number": 1, "amount": 10 ** 30}}),
+            ("`session_id` e' un testo", FIRMA, firma(session_id="abc")),
+            ("`session_id` e' una lista", FIRMA, firma(session_id=[1])),
+            ("`recipient` e' un testo", FIRMA, firma(recipient="bc1qx")),
+            ("`amount_sats` e' un testo", FIRMA, firma(recipient={"amount_sats": "tanti"}))):
+        prova(f"...{nome}: 400, non 500", 400, codice(tipo, dati, "carta-storta"))
+    prova("...e di quelle buste non resta niente: ne' carte, ne' firme, ne' eventi, "
+          "ne' avvisi", (prima, []), (righe(), banco.DETTO))
+    prova("...un id d'ordine enorme o infinito: 200 e niente", (200, 200),
+          (codice("order.status_changed", {"order": {"id": 10 ** 30}}, "storto-4"),
+           codice("order.status_changed", {"order": {"id": float("inf")}}, "storto-5")))
+    prova("...uno `status` che e' un testo: 200, e lo stato resta quello che era",
+          (200, prima[2][0][0]),
+          (codice("order.status_changed", {"order": {**adesso, "status": "Paid"}}, "storto-6"),
+           stato_riga(db, oid)[0]))
+    prova("...la carta corretta e rimandata con lo STESSO id passa", (200, [(1, 5000)]),
+          (codice(CARTA, {"order": adesso, "card": {"number": "1", "amount": 5000}}, "carta-storta"),
+           righe()[0]))
     # l'evento non resta segnato se l'applicazione si rompe: Bitpost riprova
     vero = SRV._bitpost_applica
     def rotta(*a, **k):

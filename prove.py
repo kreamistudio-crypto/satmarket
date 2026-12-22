@@ -271820,6 +271820,21 @@ def prove_tutorial_sezioni():
     prova("cinque card, nell'ordine delle linguette", ["bnb", "libri", "motori", "lavoro", "gift"],
           re.findall(r"\{k: '([a-z]+)',", pezzo))
 
+    # LE ETICHETTE NELLE ALTRE LINGUE (22 dic 2026, revisione della
+    # promozione): scritte «LIBRI», «MOTORI», «LAVORO» non erano chiavi del
+    # dizionario e restavano italiane, e l'attrezzo delle frasi non le vede
+    # (una parola tutta maiuscola per lui e' un codice)
+    eti = re.findall(r"eti: '([^']+)'", pezzo)
+    prova("le etichette sono i nomi delle linguette, e il maiuscolo lo fa il CSS",
+          (["B&amp;B", "Libri", "Motori", "Lavoro", "Gift card"], True),
+          (eti, "#tourSb.tsz .tsb-eti{text-transform:uppercase}" in mini))
+    for lg in ("en", "es", "de", "fr"):
+        diz = open(f"lingua/{lg}.js", encoding="utf-8").read()
+        # B&B e Gift card restano uguali ovunque, come sulle linguette
+        prova(f"...e in {lg} hanno tutte la loro voce", [],
+              [e for e in eti if e not in ("B&amp;B", "Gift card")
+               and not re.search(r'^\s*"%s": "[^"]+"' % re.escape(e), diz, re.M)])
+
     # --- 3) LE IMMAGINI: quelle delle pagine, ognuna con la sua rotta ----
     usati = set(re.findall(r"SZ_IC\('([a-z-]+)'\)", pezzo)) | set(re.findall(r"'((?:bnb-ic|ic|gift-ic)-[a-z]+)'", pezzo))
     usati |= {"bnb-mare", "libri", "motori", "gift", "lavoro"}

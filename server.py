@@ -186749,14 +186749,27 @@ def _bitpost_ruolo(riga, tg_id) -> str:
     return ""
 
 
+def _bitpost_intero(v) -> int:
+    """PURA: un numero scritto da Bitpost, o ValueError. Un testo, una lista,
+    un Infinity e un numero che SQLite non tiene (oltre 64 bit) sono la
+    stessa cosa: un dato storto, non un guasto nostro."""
+    try:
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("numero")
+    if not -2**63 <= n < 2**63:
+        raise ValueError("numero")
+    return n
+
+
 def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
     """Scrive l'ordine che dice Bitpost sulla sua riga. `quando` e' il
     `created_at` dell'evento: uno piu' vecchio dell'ultimo applicato non
     riscrive niente (i webhook arrivano anche fuori ordine). Torna
     (stato_prima, stato_dopo), o (None, None) per un ordine non nostro."""
     try:
-        oid = int(ordine.get("id"))
-    except (TypeError, ValueError):
+        oid = _bitpost_intero(ordine.get("id"))
+    except ValueError:
         return None, None
     riga = con.execute("SELECT * FROM bitpost_ordini WHERE id=?",
                        (oid,)).fetchone()
@@ -186765,8 +186778,8 @@ def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
     if quando and riga["evento_at"] and quando < riga["evento_at"]:
         return riga["stato"], riga["stato"]
     try:
-        nuovo = int((ordine.get("status") or {}).get("id"))
-    except (TypeError, ValueError):
+        nuovo = _bitpost_intero((ordine.get("status") or {}).get("id"))
+    except (AttributeError, ValueError):
         nuovo = riga["stato"]
     con.execute("UPDATE bitpost_ordini SET stato=?, ordine=?, evento_at=?, "
                 "aggiornato=? WHERE id=?",
@@ -187419,6 +187432,15 @@ async def bitpost_segreti_admin(req: Request, x_tg_init_data: str = Header(""),
     return {"ok": True, "origine": origine}
 
 
+def _bitpost_storta(tipo: str) -> HTTPException:
+    """Un dato illeggibile su un ordine NOSTRO (22 dic 2026): 400, non un 500
+    e non un 200. La transazione cade intera, l'evento NON resta segnato, e
+    la stessa busta corretta e rimandata passa. Nel journal il tipo e basta:
+    il contenuto puo' avere il link della carta."""
+    print(f"[bitpost] webhook {tipo!r}: dato illeggibile, risposto 400", flush=True)
+    return HTTPException(400, "Busta malformata")
+
+
 @app.post("/api/bitpost/webhook")
 async def bitpost_webhook(req: Request):
     """IL WEBHOOK DI BITPOST: aperto a tutti (anche sulla prova privata,
@@ -187444,8 +187466,8 @@ async def bitpost_webhook(req: Request):
     # un id che non e' un numero e' un ordine non nostro: 200 e basta, non
     # un 500 che Bitpost riproverebbe all'infinito (#44)
     try:
-        oid_ev = int(ordine.get("id") or 0)
-    except (TypeError, ValueError):
+        oid_ev = _bitpost_intero(ordine.get("id") or 0)
+    except ValueError:
         oid_ev = 0
     avvisi = []
     con = _bitpost_db()
@@ -187464,13 +187486,17 @@ async def bitpost_webhook(req: Request):
                 if dopo is not None and dopo != prima:
                     avvisi.append(("stato", riga, dopo))
             elif tipo == "order.gift_card_delivered":
-                carta = dati.get("card") or {}
+                try:
+                    carta = dati.get("card") or {}
+                    numero = _bitpost_intero(carta.get("number") or 0)
+                    importo = _bitpost_intero(carta.get("amount") or 0)
+                except (AttributeError, ValueError):
+                    raise _bitpost_storta(tipo)
                 # SOLO I DATI, MAI IL LINK (la prima cosa ferma)
                 con.execute(
                     "INSERT OR REPLACE INTO bitpost_carte(ordine_id, numero, "
                     "importo, scade, ricevuta) VALUES (?,?,?,?,?)",
-                    (riga["id"], int(carta.get("number") or 0),
-                     int(carta.get("amount") or 0),
+                    (riga["id"], numero, importo,
                      str(carta.get("expires_on") or "")[:20],
                      str(carta.get("received_at") or "")[:40]))
                 _bitpost_applica(con, ordine, quando)
@@ -187487,13 +187513,17 @@ async def bitpost_webhook(req: Request):
                 psbt = str(dati.get("pset") or dati.get("psbt") or "")
                 dest = dati.get("recipient") or {}
                 if parte in ("buyer", "bitworker") and psbt:
+                    try:
+                        sessione = _bitpost_intero(dati.get("session_id") or 0)
+                        indirizzo = str(dest.get("address") or "")[:100]
+                        importo = _bitpost_intero(dest.get("amount_sats") or 0)
+                    except (AttributeError, ValueError):
+                        raise _bitpost_storta(tipo)
                     con.execute(
                         "INSERT OR REPLACE INTO bitpost_firme(ordine_id, "
                         "sessione, parte, psbt, indirizzo, importo, scade) "
                         "VALUES (?,?,?,?,?,?,?)",
-                        (riga["id"], int(dati.get("session_id") or 0), parte,
-                         psbt, str(dest.get("address") or "")[:100],
-                         int(dest.get("amount_sats") or 0),
+                        (riga["id"], sessione, parte, psbt, indirizzo, importo,
                          str(dati.get("expires_at") or "")[:40]))
                     chi = riga["compratore_id"] if parte == "buyer" else riga["bitworker_id"]
                     avvisi.append(("testo", chi, "🎁 Il tuo incasso della gift "

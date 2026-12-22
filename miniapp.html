@@ -17645,6 +17645,7 @@
     transform:translateX(-50%) rotate(6deg);filter:drop-shadow(0 12px 18px rgba(0,0,0,.5))}
   #tourSb .giro-testo{display:block;padding:14px 18px 6px}
   .tsb-eti{font-size:11.5px;font-weight:800;letter-spacing:.12em;color:var(--sats)}
+  #tourSb.tsz .tsb-eti{text-transform:uppercase}
   .tsb-tit{margin:4px 0 8px;font:800 19px/1.25 'Baloo 2',sans-serif;color:var(--ink)}
   .tsb-p{margin:0 0 8px;font-size:14px;line-height:1.5;color:var(--ink)}
   .tsb-nota{margin:0 0 8px;font-size:13px;line-height:1.5;color:var(--muted)}
@@ -45758,13 +45759,15 @@ function figTourSz(k){
   return '<div class="giro-fig tsz-fig tsz-' + k + '" style="background-image:url(' + SZ_IC(foto) + ')">' + nome + '</div>';
 }
 /* PURA: le cinque card, nell'ordine delle linguette. L'etichetta e' il
-   nome della linguetta, il titolo la frase approvata */
+   nome della linguetta, SCRITTO COME LI' (22 dic 2026): il maiuscolo lo fa
+   il CSS, perche' il dizionario conosce «Libri» e non «LIBRI», che restava
+   in italiano nelle altre lingue. Il titolo e' la frase approvata */
 const CARTE_TOUR_SZ = [
   {k: 'bnb',    eti: 'B&amp;B',     tit: 'Case e soggiorni da chi accetta bitcoin.'},
-  {k: 'libri',  eti: 'LIBRI',       tit: 'Libri usati e rari, anche vicino a te. Presto anche in prestito.'},
-  {k: 'motori', eti: 'MOTORI',      tit: 'Auto, moto e ricambi. Le chiavi in mano, poi paghi.'},
-  {k: 'lavoro', eti: 'LAVORO',      tit: 'Chi lavora in sats: lezioni, riparazioni, consulenze. E la bacheca di chi cerca.'},
-  {k: 'gift',   eti: 'GIFT CARD',   tit: 'Gift card dei tuoi negozi preferiti, pagate in sats.'}];
+  {k: 'libri',  eti: 'Libri',       tit: 'Libri usati e rari, anche vicino a te. Presto anche in prestito.'},
+  {k: 'motori', eti: 'Motori',      tit: 'Auto, moto e ricambi. Le chiavi in mano, poi paghi.'},
+  {k: 'lavoro', eti: 'Lavoro',      tit: 'Chi lavora in sats: lezioni, riparazioni, consulenze. E la bacheca di chi cerca.'},
+  {k: 'gift',   eti: 'Gift card',   tit: 'Gift card dei tuoi negozi preferiti, pagate in sats.'}];
 function carteTourSz(){
   return CARTE_TOUR_SZ.map(c => ({chi: c.k, fig: figTourSz(c.k), eti: c.eti, tit: c.tit, corpo: ''}));
 }
