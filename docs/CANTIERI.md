@@ -104735,3 +104735,15 @@ INSIEME, solo estetico: `ridisegnaPrezziGriglia` porta anche la classe `con-sbs`
 PROVATO. `prove_ramo_aste` con le funzioni vere e due controprove, più il giro in Chromium (barra, cronologia, richieste al server) in nove strade. Mai visto su un telefono vero, e in produzione non si può ancora: le aste sono spente e «Aste» porta alla pagina «stanno arrivando».
 
 NOTATO, non toccato: cercando da un reparto dentro le Aste `spegniReparto` chiude il ramo ma lascia la spunta, quindi si cerca solo fra le aste.
+
+## Senza ordini a intervallo, la commissione $₿aratto è il più basso tra i fissi (22 dic 2026, cantiere sbaratto-fissi-di-scorta; Andrea sulla card: «Il più basso tra i fissi»)
+
+IL CASO, dalla revisione della 36ª. Con la regola «solo intervalli», se l'ultimo intervallo viene preso la home ripeteva l'ultimo numero ricordato fino a una settimana: «Da +3,0%» quando in cassa restavano solo fissi a +10%.
+
+DECISO. Se in tutto quel che la home guarda (la valuta, gli USDT, le monete) non c'è né un intervallo né un salvadanaio, il numero è quello del fisso più economico. In ogni altro caso i fissi restano fuori, anche se l'intervallo è caro o in un'altra moneta. Vale per la pillola, per la pagina $₿aratto e per «Avvisami quando scende».
+
+COM'È FATTO. `sbarattoCostoFra` prova prima senza i fissi e poi, solo a libri letti (`sbarattoLibriLetti`), con i fissi (`fisse` in `sbarattoCostoDi`, gemello in `_costo_sbaratto`). «Letti» vuol dire Mostro intero o la fotografia del server di meno di 15 minuti, i salvadanai con una risposta buona (`sdOfferteLette`: un errore di rete lasciava la lista vuota, uguale a «nessuno»), l'on-chain arrivato. Prima di allora resta il ricordato, o all'apertura si vedrebbe un attimo il fisso al posto dell'intervallo che sta arrivando. Sul server un intervallo in pausa, o che quella persona non può prendere, basta a tacere: la home lo conta, e l'avviso avrebbe detto una cifra diversa.
+
+RESTA COM'ERA: se non c'è proprio nessuna offerta, nemmeno fissa, la pillola tiene l'ultimo numero (Andrea, 12 dic: non deve sparire). La cassa non è toccata.
+
+PROVATO. `prove_sbaratto_articolo` e `prove_avviso_commissione`: il caso, i cinque modi di «non ancora letto», i gemelli coi fissi accesi, il giro intero degli avvisi. Controprove rosse: senza «a libri letti», guardando solo la valuta scelta, e sul server fissi sempre, fissi mai, ordini in pausa tolti prima. MAI visto dal vivo.
