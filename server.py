@@ -44,6 +44,7 @@ import math
 import os
 import re
 import secrets
+import shutil
 import socket
 import sqlite3
 import ssl
@@ -20669,6 +20670,68 @@ SERVIZI_CERT_OGNI_S = 12 * 3600
 _CERTIFICATI = {}                # host -> {"giorni": int|None, "quando": t}
 _CERT_AVVISATI = {}              # host -> giorno dell'ultimo avviso
 
+# IL DISCO DEL SERVER (22 dic 2026, cantiere disco-vps, sì di Andrea).
+# Il 21 dic il disco della VM di collaudo si e' riempito al 100% senza
+# che nessuno lo sapesse: il seguace non scaricava piu', i timbri non si
+# scrivevano e un avviso del lunedi' e' partito 144 volte (COLLAUDO
+# §11). Sul VPS non c'era nessun allarme: adesso il giro del quadro
+# guarda il disco della cartella del database, e sopra la soglia manda
+# UNA riga ai moderatori al giorno, nella stanza degli errori. Solo
+# l'avviso: niente pulizie da sole in produzione.
+# IL GIORNO STA IN DUE POSTI, ed e' voluto: il timbro nel database regge
+# ai deploy (tre deploy in un giorno non fanno tre avvisi), ma a disco
+# PIENO proprio il timbro non si scrive — ed e' il caso per cui
+# l'allarme esiste. Li' tiene il globale: al piu' un avviso per avvio.
+try:
+    from config import DISCO_ALLARME_PERCENTO
+except ImportError:
+    DISCO_ALLARME_PERCENTO = 80      # sopra, un avviso al giorno (0 = mai)
+TIMBRO_DISCO = "disco_pieno"
+_DISCO_DETTO = ""                    # il giorno dell'ultimo avviso, in RAM
+
+
+def _disco_uso(cartella: str):
+    """(percento usato, byte liberi) come li dice `df`: usato su usato
+    piu' disponibile, per eccesso — i blocchi riservati a root non
+    contano, e 79,2 non deve sembrare «sotto l'80»."""
+    u = shutil.disk_usage(cartella)
+    pieno = u.used + u.free
+    return (-(-u.used * 100 // pieno) if pieno else 0), u.free
+
+
+def _disco_da_dire(uso: int, liberi: int, oggi: str, gia_detto: str):
+    """Il testo dell'avviso, o None se oggi non c'e' niente da dire."""
+    if not DISCO_ALLARME_PERCENTO or uso < DISCO_ALLARME_PERCENTO \
+            or gia_detto == oggi:
+        return None
+    return (f"💾 <b>Il disco del server è al {uso}%</b> (liberi "
+            f"{liberi / 1e9:.1f} GB). Pieno, il database non scrive più: "
+            f"ordini, timbri e avvisi si fermano. Sul VPS: "
+            f"<code>df -h /</code> e <code>du -xh --max-depth=2 /srv /var "
+            f"/root | sort -h | tail -15</code>.")
+
+
+async def _guarda_disco(adesso: float):
+    """Il passo del giro: legge, decide, timbra PRIMA di mandare."""
+    global _DISCO_DETTO
+    # sulla VM di collaudo il disco lo guarda gia' `pulizia.sh`, col bot
+    # di prova: due avvisi per lo stesso disco sarebbero rumore
+    if PROVA_SOLO_IDS or MODALITA_COLLAUDO:
+        return
+    oggi = time.strftime("%Y-%m-%d", time.gmtime(adesso))
+    if not DISCO_ALLARME_PERCENTO or _DISCO_DETTO == oggi:
+        return
+    uso, liberi = await asyncio.to_thread(
+        _disco_uso, os.path.dirname(os.path.abspath(DB)) or ".")
+    testo = _disco_da_dire(uso, liberi, oggi, timbro_letto(TIMBRO_DISCO))
+    if not testo:
+        return
+    _DISCO_DETTO = oggi
+    timbro_scrivi(TIMBRO_DISCO, oggi)
+    print(f"💾 Disco al {uso}% (liberi {liberi / 1e9:.1f} GB): avviso "
+          f"mandato", flush=True)
+    await notifica_admin(testo, argomento="errori")
+
 
 def battito_attivo() -> bool:
     """La porta dei battiti ESISTE? Il calco di `ronda_nodo_attiva`."""
@@ -20845,6 +20908,7 @@ async def orologio_servizi():
                 await notifica_admin(
                     _servizi_testo_avviso(chiave, nome, verso, minuti),
                     argomento="errori")
+            await _guarda_disco(adesso)
             if not MODALITA_COLLAUDO and \
                     adesso - ultimo_cert >= SERVIZI_CERT_OGNI_S:
                 ultimo_cert = adesso

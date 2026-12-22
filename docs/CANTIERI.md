@@ -104683,3 +104683,11 @@ INSIEME. La seconda tendina ora dice «Vendi un articolo? Offri la commissione»
 NIENTE LEVA: la tendina sparisce da sola quando il salvadanaio si apre a tutti (`SALVADANAIO_SOLO_ADMIN = False`) o si spegne.
 
 RESTA. Le due strade hanno due liste: chi si iscrive nell'app sta in `/salvadanaio`, chi lo chiede nei commenti nella tabella di Tappo su n8n (`salvadanaio_lista_attesa`). Per ammettere uno della seconda: `/salvadanaio ammetti @username`.
+
+## L'allarme del disco anche sul VPS di produzione (22 dic 2026, cantiere disco-vps; Andrea: «Sì, va bene» all'avviso del disco in produzione)
+
+PERCHÉ. Il disco del collaudo si è riempito senza che nessuno lo sapesse (la voce «Il disco del collaudo pieno», poco sopra). Il VPS è al 60% e nessuno lo guarda.
+
+COM'È FATTO. Dentro il giro del quadro dei servizi, ogni cinque minuti: `_disco_uso` legge la cartella del database come `df` (usato su usato più disponibile, per eccesso), `_disco_da_dire` decide, `_guarda_disco` timbra e manda. Sopra `DISCO_ALLARME_PERCENTO` (80, leva interna, 0 = mai) una riga ai moderatori al giorno nella stanza degli errori. Il giorno in due posti: il timbro `disco_pieno` regge ai deploy, il globale regge al disco pieno, quando il timbro non si scrive (il guaio esatto del collaudo, dove l'avviso del lunedì è partito 144 volte). Sull'istanza di prova e in collaudo tace, perché sulla VM c'è già `pulizia.sh`. SCARTATE: uno script con un timer sul VPS (va posato a mano e il VPS è fuori dal perimetro; questo arriva con la promozione); pulizie automatiche in produzione (non chieste: solo l'avviso).
+
+PROVATO. In `prove_quadro_servizi`: soglia, leva a 0, testo, il conto come `df` con un `shutil` di cartone, il giro intero (tre passate un avviso, riavvio col timbro zero avvisi, timbro che non si scrive un avviso), istanza di prova muta, la chiamata nel giro e il timbro prima dell'invio. Controprova: senza il giorno in RAM, a timbro rotto gli avvisi diventano cinque su cinque giri. MAI visto dal vivo: in produzione parla solo sopra l'80%.

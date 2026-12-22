@@ -65580,7 +65580,7 @@ LEVE_INTERNE = frozenset("""
     AVVISO_PRESTOLO
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
     P2P_BLOCCO_AUTO_MAX_EURO SALVADANAIO_ALLARME_USCITE_EURO
-    DB_BUSY_TIMEOUT DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
+    DB_BUSY_TIMEOUT DISCO_ALLARME_PERCENTO DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
     IMPARA_BITCOIN_LINK IMPARA_BITCOIN_NOME LINK_DESCRIZIONE_AMMESSI
     LINK_PAGAMENTO LINK_PAGAMENTO_ATTESA_ORE LINK_PAGAMENTO_VENDITE_FIDATE
     LIQUIDITA_ACINQ_TETTO LIQUIDITA_OGNI_S LIQUIDITA_PHOENIX_MIN
@@ -143548,6 +143548,89 @@ def prove_quadro_servizi():
           and "n8n senza database nell'archivio: mi fermo" in relay
           and "n8n-barattolo/.env" in relay)
 
+    # --- il disco del server (22 dic 2026, cantiere disco-vps) ----------
+    # Il collaudo si e' riempito al 100% senza dirlo a nessuno: qui il
+    # giudice della soglia, il conto alla `df`, e il giro intero con un
+    # timbro che NON si scrive (il caso del disco pieno vero).
+    import asyncio as _aio
+    import shutil as _shutil
+    from collections import namedtuple as _nt
+    dd = amb_con("")
+    dire = dd["_disco_da_dire"]
+    prova("disco: zitto sotto la soglia, parla alla soglia, una volta al "
+          "giorno, e il giorno dopo di nuovo", [False, True, False, True],
+          [dire(79, 9e9, "2026-12-22", "") is not None,
+           dire(80, 9e9, "2026-12-22", "") is not None,
+           dire(99, 1e9, "2026-12-22", "2026-12-22") is not None,
+           dire(99, 1e9, "2026-12-23", "2026-12-22") is not None])
+    prova("...il testo dice percento, liberi e i comandi per guardare", True,
+          all(t in dire(91, 3_400_000_000, "x", "") for t in
+              ("al 91%", "liberi 3.4 GB", "<code>df -h /</code>",
+               "du -xh --max-depth=2")))
+    dd["DISCO_ALLARME_PERCENTO"] = 0
+    prova("...e a leva 0 non parla mai, nemmeno al 100%", None,
+          dire(100, 0, "2026-12-22", ""))
+    _U = _nt("_U", "total used free")
+
+    class _Sh:
+        uso = _U(100, 50, 40)
+
+        @staticmethod
+        def disk_usage(c):
+            return _Sh.uso
+    dd["shutil"] = _Sh
+    uso_a = dd["_disco_uso"]("/x")
+    _Sh.uso = _U(1000, 792, 208)
+    uso_b = dd["_disco_uso"]("/x")
+    prova("il conto come `df`: i blocchi di root non contano, e si "
+          "arrotonda per eccesso (79,2 è 80)", [(56, 40), (80, 208)],
+          [uso_a, uso_b])
+
+    def giro(amb, volte, adesso=1_766_400_000):
+        mandati = []
+
+        async def notifica_admin(t, argomento=""):
+            mandati.append((t, argomento))
+
+        async def _to_thread(f, *a):
+            return f(*a)
+        amb.update(notifica_admin=notifica_admin,
+                   asyncio=type("A", (), {"to_thread": staticmethod(_to_thread)}),
+                   time=time, os=os, DB="/srv/dati/x.db")
+        for _ in range(volte):
+            _aio.run(amb["_guarda_disco"](adesso))
+        return mandati
+
+    def amb_giro(timbri, scrive=True, prova_ids=(), collaudo=False):
+        amb = amb_con("")
+        amb.update(PROVA_SOLO_IDS=set(prova_ids), MODALITA_COLLAUDO=collaudo,
+                   _disco_uso=lambda c: (91, 3_000_000_000),
+                   timbro_letto=lambda n: timbri.get(n, ""),
+                   timbro_scrivi=(lambda n, v: timbri.__setitem__(n, v))
+                   if scrive else (lambda n, v: None))
+        return amb
+    timbri = {}
+    m1 = giro(amb_giro(timbri), 3)
+    prova("il giro: tre passate in un giorno, UN avviso, nella stanza degli "
+          "errori, e il timbro scritto", (1, "errori", "2025-12-22"),
+          (len(m1), m1[0][1] if m1 else "", timbri.get("disco_pieno")))
+    m2 = giro(amb_giro(timbri), 2)
+    prova("...dopo un riavvio (RAM vuota) il timbro tiene: zero avvisi", 0, len(m2))
+    m3 = giro(amb_giro({}, scrive=False), 5)
+    prova("...a disco PIENO il timbro non si scrive: tiene la RAM, uno solo", 1, len(m3))
+    finto = amb_giro({}, scrive=False)
+    exec("async " + pezzo("_guarda_disco").replace("    _DISCO_DETTO = oggi\n", ""), finto)
+    prova("controprova: senza il giorno in RAM, a disco pieno ripartirebbe "
+          "a ogni giro (il caso del 21 dic)", 5, len(giro(finto, 5)))
+    prova("sull'istanza di prova e in collaudo tace (lì c'è pulizia.sh)", (0, 0),
+          (len(giro(amb_giro({}, prova_ids=[111]), 1)),
+           len(giro(amb_giro({}, collaudo=True), 1))))
+    prova("il giro del quadro lo chiama, e il timbro si scrive PRIMA di mandare",
+          (True, True),
+          ("            await _guarda_disco(adesso)\n" in pezzo("orologio_servizi"),
+           pezzo("_guarda_disco").index("timbro_scrivi(TIMBRO_DISCO")
+           < pezzo("_guarda_disco").index("await notifica_admin(")))
+
 
 def _ronda_nodo_modulo():
     """deploy/nodo/ronda-pagamenti.py caricato come modulo: e' solo
@@ -204352,7 +204435,9 @@ def prove_canale_admin():
           # scaduta al punto Barattolo (10 giorni senza ritiro)
           # (22 dic 2026, fase2-salvadanaio) uno in moderazione: chi si
           # iscrive alla fase 2 del salvadanaio dalla pagina $₿aratto
-          {"assistenza": 1, "dispute": 19, "dm": 1, "errori": 58,
+          # (22 dic 2026, disco-vps) uno negli errori: il disco del
+          # server oltre la soglia, una volta al giorno
+          {"assistenza": 1, "dispute": 19, "dm": 1, "errori": 59,
            "liquidita": 11, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -204471,7 +204556,8 @@ def prove_canale_admin():
           "di un bannato messo in disputa; dal 21 dic /magazzino che "
           "abilita o richiude un magazzino per gli altri; e la giacenza "
           "scaduta al punto Barattolo; dal 22 dic chi si iscrive alla fase 2 "
-          "del salvadanaio dall'app)", 189,
+          "del salvadanaio dall'app, e il disco del server oltre la "
+          "soglia)", 190,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})

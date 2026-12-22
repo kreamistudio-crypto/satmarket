@@ -469,6 +469,9 @@ TERMOMETRO_SOTTOCATEGORIE = True  # il lunedi' UNA notifica agli admin
                                   # (False = mai; tace comunque sotto il
                                   # minimo e a vetrina piena)
 TERMOMETRO_SOTTOCATEGORIE_MINIMO = 5  # sotto questi vuoti non si disturba
+DISCO_ALLARME_PERCENTO = 80  # disco del server oltre questa soglia: UNA
+                             # riga ai moderatori al giorno, stanza errori
+                             # (0 = mai; sull'istanza di prova tace)
 TETTO_SATS_ANNUNCIO = 0      # prezzo massimo per annuncio: 0 = nessun
                              # limite (default). Mettici es. 100_000 per
                              # accendere il tetto; per gli annunci in EUR

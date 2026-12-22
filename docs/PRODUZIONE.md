@@ -1742,6 +1742,16 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   in cp850. Rimesso con `iconv -f UTF-16 -t UTF-8` più un `sed` sui byte,
   e verificato con `sha256sum` contro il repo: per ogni file portato a
   mano, l'impronta.
+- IL DISCO DEL VPS (22 dic 2026, cantiere disco-vps, sì di Andrea): il
+  giro del quadro guarda ogni cinque minuti il disco della cartella del
+  database (`_guarda_disco`). Sopra `DISCO_ALLARME_PERCENTO` (80 di
+  serie, 0 = mai) UNA riga ai moderatori al giorno, stanza «errori», coi
+  comandi per guardare chi occupa. Solo l'avviso: niente pulizie da
+  sole. Il giorno sta nel timbro `disco_pieno` (regge ai deploy) e in
+  RAM (a disco pieno il timbro non si scrive). Sull'istanza di prova
+  tace: lì guarda `pulizia.sh` (COLLAUDO §11). Non serve posare niente:
+  arriva con la promozione. Il caso che l'ha chiesto: CANTIERI, «Il
+  disco del collaudo pieno».
 - IL COOKIE SUL TUNNEL (10 ott 2026, cantiere cookie-onion): dal `.onion`
   il login reggeva SOLO con Tor Browser, che tratta l'onion come contesto
   sicuro; Chrome, Brave e Vanadium con Orbot scartano un cookie «Secure»
