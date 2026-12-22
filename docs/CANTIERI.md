@@ -104458,3 +104458,15 @@ sats sono in arrivo» a chi li riceve, «il pagamento è partito» all'altro.
 Le frasi gemelle degli scambi P2P on-chain non sono state toccate.
 PROVATO in locale con le sezioni degli avvisi, del bot e delle lingue; mai
 visto sul telefono.
+
+### La pagina di firma accetta le parole coi numeri (22 dic 2026, prova 47)
+
+Alla firma della riserva la pagina rispondeva «le parole non sono giuste»
+a parole che il socio dava per buone. Provato in un browser: succede con
+parole GIUSTE ricopiate coi numeri davanti (è così che la pagina le
+mostra), con le virgole o con un carattere nascosto. Ora `parolePulite`
+tiene solo le lettere, e `paroleControlla` dice cosa non va: quante sono,
+quale posto non esiste nella lista, o che una è fuori posto. Mai la parola:
+l'errore finisce in una schermata. La causa del caso vero non è ancora
+confermata. Il file si dà a mano (Library, `salvadanaio/firma-riserva.html`):
+non passa dal VPS.
