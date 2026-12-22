@@ -2212,3 +2212,9 @@ frase: Un libro prestato torna a casa: chi l'ha preso non può più tenerselo da
 dove: Ordini → il libro in prestito → «🛒 Chiedi di tenerlo»; Vendi → «📚 Prestare un libro» → «Cauzione».
 leva: PRESTOLO_ATTIVO
 pubblico: sì
+
+## 2026-12-22 · sezioni-responsive
+frase: Le sezioni (B&Barattolo, Li₿rattolo, ₿enzina, ₿ottega, Gift₿ox, ₿anchetto, ₿enessere) dal computer usano tutta la finestra anche quando è stretta: due annunci per riga invece di una colonna da telefono. E sul telefono i tasti piccoli si prendono più facilmente.
+dove: Esplora → una linguetta delle sezioni, dal browser del computer.
+leva: nessuna
+pubblico: no
