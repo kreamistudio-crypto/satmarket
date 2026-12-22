@@ -104357,3 +104357,21 @@ CONVENZIONI TENUTE (adattate, non sostituite): i rami restano `cantiere/*`, col 
 STRADE SCARTATE: il controllo «Closes #» sul corpo della PR in CI (la CI parte solo sui push a main per decisione di Andrea, cantiere ci-solo-main: un `pull_request` la contraddirebbe); copiare tutte le regole in AGENTS.md (285 righe a ogni sessione, il contrario dei pochi token); lasciarle solo in docs/knowledge (le regole di sicurezza devono rientrare sempre).
 PROVATO: `python prove.py --categoria=swap` 602/0 (tetto e bussola verdi); `--categoria=infrastruttura` 4299 passate, 5 fallite, tutte nella semina della demo (l'insegna dal banner) perché in locale manca Pillow: su origin/develop la stessa categoria dà 4298 passate e 6 fallite, le stesse cinque più una delle lingue. Ogni riga di CLAUDE.md di prima sta in docs/knowledge/ (tre ritocchi voluti: il nome del ramo e «questo file» → CLAUDE.md/AGENTS.md).
 RESTA DA GUARDARE: le regole di sessione vivono in due forme (AGENTS.md corto, docs/knowledge lungo): chi ne cambia una cambia tutt'e due; Andrea decide se il ciclo con la issue diventa obbligatorio anche per il push diretto su develop.
+
+### $₿aratto: la card dell'ordine caduto e il tempo dal salvadanaio (22 dic 2026)
+
+Due difetti segnati da Andrea nelle prove dal vivo del 18 dic.
+1) Prova 21: chi vendeva i sats annulla prima di bloccarli, la pagina
+dell'ordine dice «Il pagamento in euro non è partito», ma la card in
+«Ordini» diceva ancora «👉 tocca a te · Paghi ≈ 10,17 € · Da pagare» (la
+cifra dei sats). Ora la card legge lo stesso giudice della pagina
+(`euroCadutoCard` → `viaEuroCadutoDellOrdine`): stessa frase, pillola
+neutra «Non pagato». 2) Prova 46: prima di «Continua» il foglio diceva «il
+tempo parte quando chi vende ti dice dove mandarli» anche col salvadanaio,
+dove i dati arrivano subito e l'ora parte dalla nascita dell'acquisto.
+Ora «Hai 1 ora per pagare: il tempo parte quando tocchi «Continua».»
+(Lightning, on-chain e diviso; la frase non nomina la moneta, vale anche
+per USDT e franchi). Il libro P2P tiene la sua. Inglese, spagnolo e libro
+di Tappo aggiornati.
+PROVATO: `prove_cure_sbaratto_17dic` in node con due controprove rosse,
+più le sezioni vicine. Mai visto sul telefono.

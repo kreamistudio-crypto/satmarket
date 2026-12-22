@@ -248418,6 +248418,50 @@ console.log(JSON.stringify(r));
                "https://t.me/ilbarattolobot/app?startapp=annuncio_7", False, True, False], out_tg)
         prova("controprova: senza guardare il tipo d'errore, ogni errore apriva il foglio",
               False, out_tg_rotto == out_tg)
+    # (22 dic 2026) i due difetti segnati nelle prove 21 e 46
+    nomi_card = ("function euroCadutoCard(o){", "function badgeOrdine(o){", "function passiCardOrdine(o){")
+    banco_card = ("const STATES = {creato: {badge: 'locked'}, locked: {badge: 'locked'}}; const inPagamento = () => false;\n"
+                  "const esc = x => x; const viaEuroDi = (p, t) => p.fiat === 'USDT' ? t.replace('euro', 'USDT') : t;\n"
+                  "const viaEuroPagatoOrdine = () => null; const viaEuroScambioDellOrdine = n => n === 3 ? {} : null;\n"
+                  "const viaEuroCadutoDellOrdine = n => n === 1 ? {fiat: 'EUR'} : n === 2 ? {fiat: 'USDT'} : null;\n"
+                  "const passiOrdineSemplici = () => ({progress: 0, steps: [{t: 'Paghi 24.252 sats'}]});\n"
+                  "const riquadroOrdineSemplice = () => null;\n@@CARD@@\n"
+                  "const c = (id, role, state) => { const o = {id: id, role: role, state: state};\n"
+                  "  return [badgeOrdine(o), passiCardOrdine(o).replace(/<[^>]+>/g, '')]; };\n"
+                  "console.log(JSON.stringify([c(1, 'buyer', 'creato'), c(2, 'buyer', 'creato'), c(3, 'buyer', 'creato'),\n"
+                  "  c(4, 'buyer', 'creato'), c(1, 'seller', 'creato'), c(1, 'buyer', 'locked')]));\n")
+    js_card = "\n".join(_fn_js(mini, n) for n in nomi_card)
+    out_card = _node_banco(banco_card.replace("@@CARD@@", js_card))
+    out_card_rotta = _node_banco(banco_card.replace("@@CARD@@", js_card.replace(
+        "? viaEuroCadutoDellOrdine(o.id) : null", "? null : null")))
+    if out_card is None:
+        salta("la card dell'ordine caduto in node", "node non c'e'")
+    else:
+        prova("prova 21: in «Ordini» il pagamento caduto dice «non è partito», mai «tocca a te»; "
+              "l'ordine vivo, quello in sats, chi vende e il pagato restano com'erano",
+              [["attesa", "Il pagamento in euro non è partito"], ["attesa", "Il pagamento in USDT non è partito"],
+               ["dapagare", ""], ["dapagare", "👉 tocca a te Paghi 24.252 sats"],
+               ["attesa", "Paghi 24.252 sats"], ["locked", "Paghi 24.252 sats"]], out_card)
+        prova("controprova: senza il giudice la card chiedeva ancora i sats",
+              ["dapagare", "👉 tocca a te Paghi 24.252 sats"], out_card_rotta[0])
+    prova("...e la pillola dice «Non pagato»", True,
+          "euroCadutoCard(o) ? 'Non pagato' :" in _fn_js(mini, "function renderOrders(){"))
+    rt = _fn_js(mini, "function viaEuroRigaTempo(o){")
+    banco_t = ("const rigaTempoPagareScambioP2P = () => 'LIBRO';\n"
+               + _fn_js(mini, "function minutiPagareDetteP2P(min){") + "\n"
+               + _fn_js(mini, "function viaEuroSdId(id){") + "\n" + _fn_js(mini, "function viaEuroSoId(id){") + "\n@@RT@@\n"
+               "console.log(JSON.stringify(['sd12', 'so12f', 'abc-1'].map(id => viaEuroRigaTempo({id: id, minuti: 60}))\n"
+               "  .concat([viaEuroRigaTempo({id: 'x', diviso: true, minuti: 60}), viaEuroRigaTempo({id: 'sd12', minuti: 0})])\n"
+               "  .map(h => h.replace(/<[^>]+>/g, ''))));\n")
+    out_t = _node_banco(banco_t.replace("@@RT@@", rt))
+    out_t_rotto = _node_banco(banco_t.replace("@@RT@@", rt.replace("viaEuroSdId(o.id) || viaEuroSoId(o.id)", "false")))
+    if out_t is None:
+        salta("il tempo prima di «Continua» in node", "node non c'e'")
+    else:
+        dal_sd = "⏱ Hai 1 ora per pagare: il tempo parte quando tocchi «Continua»."
+        prova("prova 46: dal salvadanaio (Lightning, on-chain, diviso) il tempo parte da «Continua»; "
+              "dal libro la frase di sempre", [dal_sd, dal_sd, "LIBRO", dal_sd, ""], out_t)
+        prova("controprova: senza guardare l'offerta, la frase era quella del libro", "LIBRO", out_t_rotto[0])
 
 
 def prove_sbaratto_usdt():

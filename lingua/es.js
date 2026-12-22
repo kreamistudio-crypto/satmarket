@@ -17597,5 +17597,7 @@
   "Non c'è una richiesta in attesa": "No hay ninguna solicitud pendiente",
   "Un libro in prestito si restituisce: se vuoi tenerlo, chiedilo a chi te l'ha prestato": "Un libro prestado se devuelve: si quieres quedártelo, pídeselo a quien te lo prestó",
   "per restituirlo (entro {}). Se lo rimandi, tocca «↩️ Restituisco» nell'ordine. Se non torna entro quel giorno, i sats del deposito vanno a chi te l'ha prestato.": "para devolverlo (antes del {}). Si lo reenvías, toca «↩️ Devuelvo» en el pedido. Si no vuelve antes de ese día, los sats del depósito van a quien te lo prestó.",
+  "Non pagato": "No pagado",
+  "per pagare: il tempo parte quando tocchi «Continua».": "para pagar: el tiempo empieza cuando tocas «Continuar».",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
