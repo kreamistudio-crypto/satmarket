@@ -386,6 +386,23 @@ def main():
           (200, prima[2][0][0]),
           (codice("order.status_changed", {"order": {**adesso, "status": "Paid"}}, "storto-6"),
            stato_riga(db, oid)[0]))
+    # (22 dic 2026, revisione della promozione) lo status storto restava
+    # nell'ordine salvato, e la pagina «Gift card» che lo rilegge faceva 500
+    def pagina():
+        try:
+            r = c.get("/api/bitpost/stato")
+            return r.status_code, [o["stato_testo"] for o in r.json()["miei"] if o["id"] == oid]
+        except Exception:
+            return 500, []
+    banco.come(111, admin=True)
+    detto = SRV.BITPOST_STATI[prima[2][0][0]]
+    prova("...e la pagina «Gift card» di chi compra si apre, con lo stato di prima",
+          (200, [detto]), pagina())
+    for i, storto in enumerate(([1], {"id": [1]}, {"id": "abc"}, None)):
+        codice("order.status_changed", {"order": {**adesso, "status": storto}}, f"storto-7-{i}")
+        prova(f"...anche con `status` {storto!r}", (200, [detto]), pagina())
+    prova("...e un ordine gia' salvato storto non rompe la lettura", "?",
+          SRV.bitpost_per_chi({"id": oid, "status": "Paid"}, "compratore")["stato_testo"])
     prova("...la carta corretta e rimandata con lo STESSO id passa", (200, [(1, 5000)]),
           (codice(CARTA, {"order": adesso, "card": {"number": "1", "amount": 5000}}, "carta-storta"),
            righe()[0]))

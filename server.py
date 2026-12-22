@@ -186762,8 +186762,10 @@ def bitpost_per_chi(ordine: dict, ruolo: str) -> dict:
         o.pop("purchase", None)
     if ruolo == "bacheca":
         o.pop("reference", None)
-    st = (o.get("status") or {}).get("id")
-    o["stato_testo"] = BITPOST_STATI.get(st, (o.get("status") or {}).get("name") or "?")
+    if not isinstance(o.get("status"), dict):
+        o["status"] = {}
+    o["stato_testo"] = BITPOST_STATI.get(_bitpost_stato_di(o),
+                                         str(o["status"].get("name") or "?"))
     return o
 
 
@@ -186872,6 +186874,15 @@ def _bitpost_intero(v) -> int:
     return n
 
 
+def _bitpost_stato_di(ordine: dict):
+    """PURA: il numero dello stato scritto da Bitpost, o None se manca o non
+    si legge (uno `status` che e' un testo, un id che non e' un numero)."""
+    try:
+        return _bitpost_intero(ordine.get("status").get("id"))
+    except (AttributeError, ValueError):
+        return None
+
+
 def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
     """Scrive l'ordine che dice Bitpost sulla sua riga. `quando` e' il
     `created_at` dell'evento: uno piu' vecchio dell'ultimo applicato non
@@ -186887,10 +186898,12 @@ def _bitpost_applica(con, ordine: dict, quando: str = "") -> tuple:
         return None, None
     if quando and riga["evento_at"] and quando < riga["evento_at"]:
         return riga["stato"], riga["stato"]
-    try:
-        nuovo = _bitpost_intero((ordine.get("status") or {}).get("id"))
-    except (AttributeError, ValueError):
+    nuovo = _bitpost_stato_di(ordine)
+    if nuovo is None:
+        # uno stato illeggibile non entra nemmeno nell'ordine salvato (22 dic
+        # 2026): la lista lo rilegge da li', e faceva 500 su tutta la pagina
         nuovo = riga["stato"]
+        ordine = {**ordine, "status": {"id": nuovo}}
     con.execute("UPDATE bitpost_ordini SET stato=?, ordine=?, evento_at=?, "
                 "aggiornato=? WHERE id=?",
                 (nuovo, json.dumps(ordine, ensure_ascii=False),
@@ -187238,7 +187251,7 @@ async def bitpost_ordine(oid: int, x_tg_init_data: str = Header(""),
             else riga["bitworker_indice"]
     finally:
         con.close()
-    st = int((o.get("status") or {}).get("id") or 0)
+    st = _bitpost_stato_di(o) or 0
     fuori = {"ordine": bitpost_per_chi(o, ruolo), "ruolo": ruolo,
              "indice": indice, "strada_base": BITPOST_STRADA_BASE,
              "firme": [dict(f) for f in firme]}
