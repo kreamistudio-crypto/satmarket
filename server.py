@@ -113920,32 +113920,31 @@ def _righe_sbaratto_salvadanai(offerte, fonte: str) -> list:
 def _righe_sbaratto_onchain(libro) -> list:
     """PURA: la busta di `_p2p_onchain_libro` di UNA persona → le offerte
     che $₿aratto prende on-chain: il gemello di `viaEuroOrdiniOc` (a
-    mercato, senza cauzione, senza filtro, non mie); `ferma` = in pausa."""
+    mercato, senza cauzione, senza filtro, non mie), meno chi e' in pausa."""
     libro = libro or {}
     miei = set(libro.get("miei") or [])
     fuori = []
     for r in libro.get("eventi") or []:
         if r.get("lato") != "sell" or r.get("mercato") is not True \
                 or r.get("cauzione_chiesta") is True or int(r.get("filtro") or 0) > 0 \
-                or r.get("ordine") in miei:
+                or r.get("ordine") in miei or r.get("pausa_fino"):
             continue
         hi, lo = float(r.get("euro") or 0), float(r.get("euro_min") or 0)
         riga = _riga_sbaratto("oc", r["id"], str(r.get("fiat") or "EUR"), r.get("metodi"),
-                              r.get("premio"), lo if 0 < lo < hi else hi, hi, ferma=bool(r.get("pausa_fino")))
+                              r.get("premio"), lo if 0 < lo < hi else hi, hi)
         fuori += _righe_sbaratto_fasce(riga, r.get("premio_soglia"), r.get("premio_sopra"), False)
     return fuori
 
 
-def _costo_sbaratto(riga: dict, fee: float, nostro: dict, prezzo, adesso: int, fisse: bool = False):
+def _costo_sbaratto(riga: dict, fee: float, nostro: dict, prezzo, adesso: int):
     """PURA: quanto costa in piu' pagare con questa offerta, in percento
     (sotto lo zero = sconto), o None se non e' prendibile. La ricetta di
     `sbarattoCostoDi`, col ricarico di `viaEuroRicarico`: su un ordine
     Lightning in euro o franchi il prezzo e' quello di Mostro, se e' fresco
     e vicino al `nostro` cambio ({'EUR': euro per bitcoin, …}).
     SOLO GLI ORDINI A INTERVALLO (22 dic 2026, Andrea), come nell'app: una
-    cifra fissa vale per un articolo solo, e non fa la percentuale. Con
-    `fisse` contano anche loro: serve quando di intervalli non ce n'e'."""
-    if not fisse and not riga.get("intervallo", riga["lo"] < riga["hi"]):
+    cifra fissa vale per un articolo solo, e non fa la percentuale."""
+    if not riga.get("intervallo", riga["lo"] < riga["hi"]):
         return None
     if not 0 <= fee < 2 or not any(m in _metodi_sbaratto(riga["fiat"]) for m in riga["metodi"]):
         return None
@@ -114042,22 +114041,21 @@ def _valute_sbaratto_di(tg_id: int, pref: dict) -> set:
 
 def _libro_ln_sbaratto(F: dict, adesso: int) -> list:
     """Le offerte del libro fotografato, meno quelle che l'app nasconde a
-    chiunque (codici, foto doppia oltre il tetto, sospesi); `ferma` quelle
-    che adesso non si prendono (pausa, paracadute). Le regole che dipendono da
+    chiunque (codici, foto doppia oltre il tetto, sospesi) e quelle che
+    adesso non si prendono (pausa, paracadute). Le regole che dipendono da
     chi guarda le mette `_posso_prendere_p2p`."""
     fuori = []
     facce, zone = F.get("facce") or {}, F.get("zone") or {}
     ferme = set(F.get("pause") or {}) | set(F.get("paracadute") or {})
     for r in _righe_sbaratto_libro(F.get("eventi"), adesso, cambio_coin_noto_ora()):
         volto = facce.get(r["id"]) or {}
-        if volto.get("sospeso") is True \
+        if r["id"] in ferme or volto.get("sospeso") is True \
                 or _codici_vietati_p2p(r["metodi"], zone.get(r["id"]) or ""):
             continue
         if (volto.get("foto_doppia") is True or volto.get("nome_doppio") is True) \
                 and abs(r["premio"]) > FOTO_DOPPIA_PREMIO_MAX:
             continue
         r["autore"] = int((F.get("autori") or {}).get(r["id"]) or 0)
-        r["ferma"] = r["id"] in ferme
         fuori.append(r)
     return fuori
 
@@ -114097,20 +114095,11 @@ def _avvisi_sbaratto_da_mandare(adesso: int, fee: float, tariffa: float) -> list
             righe = [r for r in libro if r["autore"] != tg and (coin or not r.get("mista"))] + sd
             if via_euro_onchain_ammesso(tg):
                 righe = righe + so + _righe_sbaratto_onchain(_p2p_onchain_libro(tg))
-            righe = [r for r in righe if di_chi.get(r.get("conto") or 0) != tg]
-            guarda = valute | _valute_sbaratto_di(tg, dict(pref, valute=()))
-            # SENZA INTERVALLI, IL PIU' BASSO FRA I FISSI (22 dic 2026,
-            # Andrea), il gemello di `sbarattoCostoFra`: i fissi contano solo
-            # se in quel che la home gli mostra non c'e' ne' un intervallo ne'
-            # un salvadanaio. Uno in pausa, o che lui non puo' prendere, la
-            # home lo conta: basta a tacere
-            fisse = not any(_costo_sbaratto(r, fee, nostro, F.get("prezzo"), adesso) is not None
-                            for r in righe if r["fiat"] in guarda)
             buone = []
             for r in righe:
-                if r["fiat"] not in valute or r.get("ferma"):
+                if r["fiat"] not in valute or di_chi.get(r.get("conto") or 0) == tg:
                     continue
-                c = _costo_sbaratto(r, fee, nostro, F.get("prezzo"), adesso, fisse)
+                c = _costo_sbaratto(r, fee, nostro, F.get("prezzo"), adesso)
                 if not _sotto_soglia_sbaratto(c, pref["soglia"]):
                     continue
                 da, a = _fascia_sbaratto(r, c, nostro, tetto_ln)

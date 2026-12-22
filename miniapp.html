@@ -60214,7 +60214,7 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){
        fisso da 0,15 Monero senza premio faceva leggere «Da +2,0%» a tutti,
        e valeva solo per un articolo da circa 50 €. I salvadanai sono
        intervalli. Le cifre fisse contano solo con `fisse`, che accende
-       `sbarattoCostoFra` quando di intervalli non ce n'e' nessuno. La cassa
+       `sbarattoCostoHome` quando di intervalli non ce n'e' nessuno. La cassa
        no: li' una cifra fissa che combacia col conto resta un'offerta
        buona. Il gemello sul server: `_costo_sbaratto` */
     if (!fisse && !(Number(o.euroMax) > Number(o.euro))) continue;
@@ -60256,7 +60256,6 @@ function sbarattoCostoMin(valuta, fisse){
    o crypto». Adesso il minimo fra la valuta (euro o franchi), gli USDT e
    ogni crypto che qui si puo' usare (`viaEuroMonete`). */
 const sbarattoValuteHome = () => [viaEuroValuta()].concat(typeof viaEuroMonete === 'function' ? viaEuroMonete() : []);
-function sbarattoCostoHome(){ return sbarattoCostoFra(sbarattoValuteHome()); }
 function sbarattoMinFra(valute, fisse){
   let min = null;
   for (const v of valute) {
@@ -60269,13 +60268,11 @@ function sbarattoMinFra(valute, fisse){
    card): se in tutto quel che la home guarda non c'e' ne' un ordine a
    intervallo ne' un salvadanaio, conta il fisso piu' economico, cosi' il
    numero e' di oggi e non l'ultimo ricordato. Solo a libri letti: prima,
-   gli intervalli potrebbero ancora arrivare. Un intervallo in un'altra
-   valuta basta a tenere fuori i fissi anche dalle valute scelte per
-   l'avviso. Il gemello sul server: `_avvisi_sbaratto_da_mandare` */
-function sbarattoCostoFra(valute){
-  const c = sbarattoMinFra(valute);
-  if (c !== null || !sbarattoLibriLetti() || sbarattoMinFra(sbarattoValuteHome()) !== null) return c;
-  return sbarattoMinFra(valute, true);
+   gli intervalli potrebbero ancora arrivare. Vale per il numero in home e
+   nella pagina; «Avvisami quando scende» no (`costoAvvisoSbaratto`) */
+function sbarattoCostoHome(){
+  const valute = sbarattoValuteHome(), c = sbarattoMinFra(valute);
+  return c !== null || !sbarattoLibriLetti() ? c : sbarattoMinFra(valute, true);
 }
 /* tutti e tre i libri sono arrivati davvero: quello di Mostro (intero, e
    non la copia di ieri del telefono), i salvadanai, l'on-chain */
@@ -60362,7 +60359,9 @@ function renderSbarattoHome(){
     if (copia) libroDaCopiaP2P(copia.eventi, copia.quando, 'telefono');
     else if (!p2pFotoChiesta && typeof chiediFotoLibroP2P === 'function') {
       p2pFotoChiesta = true;
-      chiediFotoLibroP2P().catch(() => {});
+      /* (22 dic 2026) ridisegna anche se un relay ha risposto prima: la
+         fotografia porta comunque il libro on-chain */
+      chiediFotoLibroP2P().then(() => sbarattoHomeRinfresca()).catch(() => {});
     }
   }
   /* IL LIBRO ON-CHAIN ANCHE IN HOME (12 dic 2026): arriva solo con la
@@ -68617,9 +68616,11 @@ function nomiValuteAvvisoSbaratto(p){
   if (n.length > 3) return n.length + ' valute';
   return n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + (linguaApp() === 'it' ? ' e ' : ', ') + n[n.length - 1];
 }
-/* la piu' bassa di adesso fra le valute scelte, o null */
+/* la piu' bassa di adesso fra le valute scelte, o null. MAI i fissi (22 dic
+   2026): il server avvisa solo per intervalli e salvadanai, e un fisso buono
+   per un articolo da 50 € si mangerebbe l'unico avviso del giorno */
 function costoAvvisoSbaratto(p){
-  return p.valute.length ? sbarattoCostoFra(p.valute) : sbarattoCostoHome();
+  return sbarattoMinFra(p.valute.length ? p.valute : sbarattoValuteHome());
 }
 /* chi non ha mai scelto parte da un po' sotto la commissione di oggi */
 function sogliaPropostaSbaratto(c){
@@ -68652,7 +68653,7 @@ function contenutoAvvisoSbaratto(titolo){
     + (adesso === null ? '' : `<div class="sba-oggi">${adessoAvvisoSbaratto(adesso)}</div>`)
     + '<div class="section-label">Con cosa paghi</div><div class="p2p-metodi sba-v">'
     + pill('', 'Tutte', !p.valute.length, null)
-    + valuteAvvisoSbaratto().map(v => pill(v[0], v[1], p.valute.indexOf(v[0]) >= 0, sbarattoCostoFra([v[0]]))).join('')
+    + valuteAvvisoSbaratto().map(v => pill(v[0], v[1], p.valute.indexOf(v[0]) >= 0, sbarattoCostoMin(v[0]))).join('')
     + '</div></div>'
     + '<div class="avn-dove">' + esc(`${doveArrivanoAvvisi()}, al massimo una volta al giorno`) + '</div>';
 }
@@ -113225,7 +113226,7 @@ let mySalvadanaioFase2 = '';        // 'aperta' | 'iscritto' | '' (niente tendin
 let sdOfferte = [];                 // le offerte dei salvadanai, dal server
 let sdFee = 0;                      // la commissione con cui il server fa il conto
 let sdOfferteQuando = 0, sdOfferteInVolo = false;
-let sdOfferteLette = false;         // l'ultima risposta era buona: vuote vuol dire nessuna
+let sdOfferteLette = false;         // l'ultima risposta era buona (con la commissione): vuote vuol dire nessuna
 let sdDiviso = false, sdParteMin = 10;  // l'acquisto diviso (12 dic 2026), dal server
 let sdStato = null;                 // /api/salvadanaio: il mio salvadanaio
 let sdBozza = null;                 // le impostazioni che sto cambiando
@@ -113430,12 +113431,14 @@ function caricaSdOfferte(poi){
   if (Date.now() - sdOfferteQuando < 30000) return;
   sdOfferteInVolo = true;
   fetch(`${API_BASE}/salvadanaio/offerte`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'})
-    .then(r => r.ok ? r.json() : {offerte: [], caduta: true})
-    .catch(() => ({offerte: [], caduta: true}))
+    .then(r => r.ok ? r.json() : {offerte: []})
+    .catch(() => ({offerte: []}))
     .then(d => {
       sdOfferteInVolo = false;
       sdOfferteQuando = Date.now();
-      sdOfferteLette = !!(d && !d.caduta);
+      /* il server appena riavviato non sa la commissione e risponde vuoto,
+         senza `fee`: non vuol dire «nessun salvadanaio» */
+      sdOfferteLette = Number(d && d.fee) > 0;
       sdOfferte = Array.isArray(d && d.offerte) ? d.offerte : [];
       sdOcOfferte = Array.isArray(d && d.offerte_oc) ? d.offerte_oc : [];
       sdFee = Math.max(0, Number(d && d.fee) || 0);
