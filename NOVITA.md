@@ -2224,3 +2224,9 @@ frase: Barattolo ora parla anche tedesco e francese: tutta l'app, i messaggi del
 dove: home → pillola 🌍 → «Lingua» e «Vedi annunci da»; oppure Profilo → «🌐 Lingua».
 leva: LINGUA_TEDESCO
 pubblico: sì
+
+## 2026-12-22 · sezioni-tablet-e-monitor
+frase: Le sezioni di Barattolo ora stanno larghe anche sul tablet (dritto o girato) e nella Mini App di Telegram Desktop, con due o tre annunci per riga; sui monitor grandi la pagina cresce fino a cinque annunci per riga.
+dove: Esplora → una linguetta delle sezioni (B&B, Libri, Motori, Lavoro, Gift card, Mangiare, Olistica), da tablet o computer.
+leva: nessuna
+pubblico: sì

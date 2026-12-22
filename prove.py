@@ -170667,7 +170667,17 @@ def prove_schermo_largo():
     che la segue per costruzione. Il giro dal vivo (scatti a 360, 1366,
     1920, 2560 e 3440, chiaro e scuro, la Mini App simulata uguale al
     pixel, nessuno scorrimento orizzontale) sta nel verbale in CANTIERI,
-    «Lo schermo largo»."""
+    «Lo schermo largo».
+    ⚠️ LA REGOLA, RISCRITTA IL 22 DIC 2026 (decisione del proprietario sulla
+    issue #45, docs/decisions/0001): NIENTE DI NUOVO arriva al TELEFONO
+    (dritto, girato, nell'APK o nella Mini App). Il tablet e Telegram Desktop
+    restano fuori dal blocco largo di sempre, TRANNE le pagine delle sezioni:
+    il loro pezzo in coda al foglio («LE PAGINE DELLE SEZIONI A PIENO
+    SCHERMO» … «FINE DELLE SEZIONI SU TABLET E PC») chiede la soglia di casa
+    di `#app`, che un telefono non raggiunge mai, e porta `html:root`
+    (stesso peso di `html.fuori-telegram`) perche' vale anche dentro
+    Telegram. Qui sotto le sentinelle di sempre girano sul resto del blocco,
+    e quelle nuove su quel pezzo."""
     print("\n[lo schermo largo]")
     mini = open("miniapp.html", encoding="utf-8").read()
     css = mini[mini.index("<style>"):mini.index("</style>")]
@@ -170676,6 +170686,26 @@ def prove_schermo_largo():
     prova("il blocco dello schermo largo c'e', una volta sola", [True, 1],
           [i >= 0, css.count(testa)])
     blocco = css[i:] if i >= 0 else ""
+    # (22 dic 2026, issue #45) il pezzo delle sezioni, l'unica eccezione:
+    # tablet e PC si', telefono mai. Si stacca e si giudica a parte
+    k = blocco.find("/* ---- LE PAGINE DELLE SEZIONI A PIENO SCHERMO")
+    fine = "/* ---- FINE DELLE SEZIONI SU TABLET E PC ---- */"
+    prova("il pezzo delle sezioni sta in coda al blocco, e finisce col suo segno",
+          [True, True], [k > 0, blocco.rstrip().endswith(fine)])
+    sezioni, blocco = (blocco[k:], blocco[:k]) if k > 0 else ("", blocco)
+    medie_sez = re.findall(r"@media ([^{]+)\{", sezioni)
+    prova("...ogni sua soglia e' quella di casa (da 768, alto piu' di 500 o col mouse): "
+          "il telefono dritto (<768) e girato (alto <=500, a dito) non la vede", [],
+          [m for m in medie_sez if not re.fullmatch(
+              r"\(min-width:(\d+)px\) and \(min-height:501px\),\(min-width:\1px\) and \(pointer:fine\)", m.strip())
+           or int(re.match(r"\(min-width:(\d+)", m).group(1)) < 768])
+    prova("...a partire da 768, e cresce a 1920 e 2400 (il monitor grande)", [768, 1920, 2400],
+          [int(re.match(r"\(min-width:(\d+)", m).group(1)) for m in medie_sez])
+    nudo_sez = re.sub(r"/\*.*?\*/", "", sezioni, flags=re.S)
+    sel_sez = [x.strip() for r in re.findall(r"([^{};]+)\{", nudo_sez) if "@media" not in r
+               for x in r.split(",") if x.strip()]
+    prova("...e ogni suo selettore parte da html:root (vale anche dentro Telegram, "
+          "stesso peso di prima)", [], [x for x in sel_sez if not x.startswith("html:root ")])
     # IN FONDO, dopo l'arrivo secco: e' l'ultima cosa del foglio, cosi'
     # vince per ordine sui blocchi desktop di sopra, che restano com'erano
     prova("...ed e' in fondo al foglio, dopo l'arrivo secco", True,
@@ -271094,7 +271124,7 @@ def prove_sezioni_pc():
           ["body.con-sezione nav button.sell .eti-pila>.eti:not(.eti-p2p){\n      opacity:1;visibility:visible" in desk,
            mini.find("opacity:1;visibility:visible;transition-delay:.1s,.1s,0s}", j0) > telefono])
     prova("...il quaderno dei Libri copre la finestra una volta sola, da PC", True,
-          "html.fuori-telegram .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}" in pc)
+          "html:root .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}" in pc)
     prova("...la griglia delle sezioni si riempie senza buchi", True,
           "grid-auto-flow:row dense" in pc)
     prova("...le foto in cima in un riquadro largo quanto gli annunci, angoli tondi "
@@ -271115,10 +271145,10 @@ def prove_sezioni_pc():
     # uguali come struttura e stile alle altre sezioni»
     prova("...₿anchetto e ₿enessere nello stesso riquadro, coi giorni e l'orario a riga intera",
           [True] * 3,
-          [".sz-mangiare .sz-fondo,html.fuori-telegram .sz-olistica .sz-fondo{\n      left:var(--szcol);"
+          [".sz-mangiare .sz-fondo,html:root .sz-olistica .sz-fondo{\n      left:var(--szcol);"
            "right:var(--szcol);top:14px;border-radius:28px;overflow:hidden" in pc,
-           "#sezLista .sz-ol-giorni,html.fuori-telegram #sezLista .sz-ol-dove," in pc,
-           "#sezLista .sz-ol-orario,html.fuori-telegram #sezLista .sz-bt-griglia," in pc])
+           "#sezLista .sz-ol-giorni,html:root #sezLista .sz-ol-dove," in pc,
+           "#sezLista .sz-ol-orario,html:root #sezLista .sz-bt-griglia," in pc])
     # ...e le foto di testa in 2K (Andrea: «sono sfocate»: erano a 864 px, il 1K di Flow)
     try:
         from PIL import Image as _Im
@@ -271241,24 +271271,32 @@ def prove_vendi_ordini_pc():
 
 def prove_sezioni_responsive():
     """LE SEZIONI SU OGNI SCHERMO (22 dic 2026, cantiere 45 sezioni-responsive,
-    issue #45). Il blocco largo delle sezioni scatta da 768 col mouse, e non
-    piu' da 1024: la finestra stretta del PC vedeva la colonna da telefono
-    di 560 px. Le misure stanno in un posto solo (custom property
-    di `#view-sezione`), la Mini App resta fuori (`html.fuori-telegram` su
-    ogni regola), e al dito i tasti piccoli hanno 40 px di tocco senza
+    issue #45). Il blocco largo delle sezioni scatta da 768 (era 1024 col
+    mouse) e, per decisione del proprietario (docs/decisions/0001), anche sul
+    tablet e in Telegram Desktop: la soglia di casa di `#app`, che il
+    telefono non raggiunge mai. Mentre una sezione e' aperta `#app` perde il
+    tetto; sul monitor grande la colonna cresce (1600 da 1920, 1920 da
+    2400). Le misure stanno in un posto solo (custom property di
+    `#view-sezione`), e al dito i tasti piccoli hanno 40 px di tocco senza
     cambiare aspetto. Il giro dal vivo (7 sezioni x 9 schermi, al pixel
     contro develop) sta nella issue #45 e in CANTIERI."""
-    print("\n[sezioni su ogni schermo: da 768, misure in un posto, tasti al dito]")
+    print("\n[sezioni su ogni schermo: tablet e PC da 768, misure in un posto, tasti al dito]")
     mini = open("miniapp.html", encoding="utf-8").read()
     css = mini[mini.index("<style>"):mini.index("</style>")]
     gettoni = "#view-sezione{--sz-colonna:1280px;--sz-leggibile:760px;--sz-card-min:340px}"
     prova("le misure delle sezioni nascono una volta, su #view-sezione", 1, css.count(gettoni))
     i = css.index("LE PAGINE DELLE SEZIONI A PIENO SCHERMO")
     blocco = css[i:css.index("\n  }\n", i)]
-    prova("...il blocco largo scatta da 768, col mouse come tutto lo schermo largo", True,
-          "@media (min-width:768px) and (hover:hover) and (pointer:fine),(min-width:768px) and (any-pointer:none){" in blocco)
-    prova("...e non piu' solo da 1024 col mouse", False,
-          "@media (min-width:1024px) and (hover:hover)" in blocco)
+    prova("...il blocco largo scatta alla soglia di casa da 768 (tablet e PC, mai il telefono)", True,
+          "@media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){" in blocco)
+    prova("...e non chiede piu' il mouse", False, "(hover:hover)" in blocco)
+    prova("...mentre la sezione e' aperta #app perde il tetto di casa (tablet, Telegram)", True,
+          "html:root body.con-sezione #app{max-width:none}" in blocco)
+    prova("...e sul monitor grande la colonna cresce: 1600 da 1920, 1920 da 2400", [True, True],
+          ["@media (min-width:1920px) and (min-height:501px),(min-width:1920px) and (pointer:fine){\n"
+           "    html:root #view-sezione{--sz-colonna:1600px}" in css,
+           "@media (min-width:2400px) and (min-height:501px),(min-width:2400px) and (pointer:fine){\n"
+           "    html:root #view-sezione{--sz-colonna:1920px}" in css])
     nudo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
     prova("...nessun numero suo: colonna, larghezza che si legge e scheda minima dai gettoni",
           (False, False, False, True, True, True),
@@ -271267,8 +271305,8 @@ def prove_sezioni_responsive():
     prova("...due per riga anche fra 768 e 1023 (la scheda minima cede a meta' riga)", True,
           "minmax(min(var(--sz-card-min),calc(50% - 9px)),1fr)" in nudo)
     regole = [r.strip() for r in re.findall(r"([^{}]+)\{", nudo) if "@media" not in r]
-    prova("...e ogni regola porta html.fuori-telegram (la Mini App non lo vede)",
-          [], [r for r in regole for x in r.split(",") if x.strip() and "html.fuori-telegram" not in x])
+    prova("...e ogni regola porta html:root (stesso peso di html.fuori-telegram: il PC resta al pixel)",
+          [], [r for r in regole for x in r.split(",") if x.strip() and not x.strip().startswith("html:root ")])
     j = css.index("I TASTI PICCOLI DELLE SEZIONI AL DITO")
     dito = css[css.index("@media", j):css.index("\n  }\n", j)]
     prova("i tasti piccoli al dito: solo col dito, solo dentro le sezioni", True,
