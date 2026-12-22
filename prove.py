@@ -244183,6 +244183,26 @@ def prove_sbaratto_avvisi_venditore():
     prova("pagato in euro anche on-chain: solo lo scambio legato, via_euro, di chi "
           "compra e rilasciato", [True, False, False, False, False],
           [pie(cr, n) for n in (20, 21, 22, 23, 24)])
+    # (22 dic 2026, prova 46) ...e dal SALVADANAIO on-chain: la ricevuta
+    # diceva «i sats sono nel deposito» a chi aveva pagato in euro
+    cr.execute("CREATE TABLE salvadanaio_oc_impegni(oc_ordine INTEGER, "
+               "compratore_tg INTEGER, stato TEXT)")
+    for oc, oid, righe in ((11, 30, [(5, "pagato")]), (12, 31, [(5, "confermato")]),
+                           (13, 32, [(5, "inviato")]), (14, 33, [(5, "liberato")]),
+                           (15, 34, [(6, "pagato")]),
+                           (16, 35, [(5, "pagato"), (5, "pagato")]),
+                           (17, 36, [(5, "pagato"), (5, "disputa")])):
+        cr.execute("INSERT INTO onchain_ordini VALUES(?,?,?)", (oc, oid, 5))
+        cr.executemany("INSERT INTO salvadanaio_oc_impegni VALUES(?,?,?)",
+                       [(oc, chi, st) for chi, st in righe])
+    prova("prova 46: pagato in euro anche dal salvadanaio on-chain, di chi compra "
+          "e con tutte le parti dentro",
+          [True, True, False, False, False, True, False],
+          [pie(cr, n) for n in range(30, 37)])
+    prova("...e on-chain la ricevuta parla dell'ordine: «gli euro sono arrivati» "
+          "gli e' gia' stato detto alla conferma", True,
+          '"✅ <b>Il tuo ordine è pronto:</b> «{titolo}» è "' in ric.replace('f"', '"')
+          and "if pagato_euro and in_catena else" in ric)
     # LE PAROLE A CHI PAGA IN EURO ON-CHAIN (7 dic 2026, prova F): le frasi
     # del Lightning, il silenzio, le tre nuove; ogni testa di sempre a chi
     # riceve deve avere la sua (una testa nuova resterebbe coi sats)
@@ -244294,6 +244314,25 @@ def prove_sbaratto_avvisi_venditore():
            "go('affari');\n    if (orders.find(x => x.id === d.ordine_id)) setTimeout(() => openOrder(d.ordine_id), 0);"
            in _fn_js(mini, "async function viaEuroContinuaSd(s){"),
            "openOrder(" in rvp])
+    # (22 dic 2026, prova 46) chi ha confermato e aspetta che chi vende dica
+    # dove ricevere non ritrova il tasto, ma il perche' si aspetta
+    cad = _node_banco(_fn_js(mini, "function confermataAspettaDove(o){") + r"""
+const oc = x => Object.assign({stato: 'pagato', rilascio_chiesto: true, incasso_scelto: false, proposta: null, txid_uscita: ''}, x);
+const o = (x, y) => Object.assign({role: 'buyer', state: 'locked', onchain: oc(x)}, y || {});
+console.log(JSON.stringify([o({}), o({rilascio_chiesto: false}), o({incasso_scelto: true}), o({proposta: {mia: true}}),
+  o({txid_uscita: 'ab'}), o({}, {role: 'seller'}), o({}, {state: 'dispute'}), {role: 'buyer', state: 'locked'}]
+  .map(confermataAspettaDove)));
+""")
+    if cad is None:
+        salta("la conferma on-chain in attesa", "node non installato")
+    else:
+        prova("prova 46: confermato e senza il posto dove ricevere, il tasto lascia il "
+              "riquadro; mai prima della conferma, a posto scelto, a firma messa, a chi "
+              "vende, in disputa o in Lightning",
+              [True, False, False, False, False, False, False, False], cad)
+    prova("...e la pagina dell'ordine lo usa per il tasto e per «conferma qui sotto»", [True, True],
+          ["<!--riq:conferma-->${confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML : " in mini,
+           "!inPagamento(o) && !confermataAspettaDove(o) ? `<div class=\"trust-note\">🤝" in mini])
     # SOLO IL CERCHIO CHE GIRA (6 dic 2026, Andrea dalla prova): finche'
     # l'ordine non c'e', il velo al centro e niente foglio dal basso
     prog_v = ("let viaEuroSeguo = '', viaEuroOrma = '', viaEuroBattito = 1;\n"
@@ -253024,8 +253063,14 @@ console.log(JSON.stringify(r));
                    "function viaEuroOcComeLn(r){", "function viaEuroOcDiOrdine(ocId){",
                    "function viaEuroPagatoOc(o){", "function viaEuroOcComeOrdine(oc){",
                    "function cardEuroOnchain(o, r, passo){", "function cardOnchainDaPagare(o){",
-                   "function viaEuroFoglioOcHTML(r){"))
+                   "function viaEuroFoglioOcHTML(r){", "function viaEuroAspettaRete(r){",
+                   "function viaEuroRileggiOc(leggi){", "function viaEuroSoImp(id){",
+                   "function viaEuroSoRigaDi(a){", "function viaEuroSoRigaDiParti(lista){",
+                   "function viaEuroSoAcquistiDi(n){", "function renderViaEuroPassoSo(){"))
                + r"""
+let viaEuroSeguo = '', viaEuroOrma = '', sdOcAcquisti = [], caricaOnchainDaPagare;
+const fatti = [], CORPO = {innerHTML: ''}, el = id => id === 'viaEuroCorpo' ? CORPO : {textContent: ''};
+const chiudiFoglioP2P = () => fatti.push('chiudi'), loadOrders = async () => {}, go = s => fatti.push(s);
 const S = (id, ord, stato, extra) => Object.assign({id, stato, euro: 42, fiat: 'EUR', metodi: ['SEPA Instant'],
   metodo: 'SEPA Instant', altro: 'Sam', via_euro: {ordine: ord, stato: 'attesa', importo_sats: 40910, annuncio: 5}}, extra || {});
 let p2pOnchainMiei = [S(11, 7, 'rilasciato'), S(12, 7, 'depositato', {recapito: 'Samuele Rossi\nIT60X054'}),
@@ -253035,7 +253080,7 @@ let ordiniOnchainDaPagare = [{id: 7, titolo: 'Felpa', creato: 1764842700, import
 const veste = r => { const p = viaEuroOcComeLn(r); return [p.id, p.oc, p.stato, viaEuroPasso(p)]; };
 const card = passo => cardEuroOnchain(ordiniOnchainDaPagare[0], p2pOnchainMiei[1], passo);
 const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {recapito: 'Samuele Rossi\nIT60X054'}));
-console.log(JSON.stringify({
+(async () => console.log(JSON.stringify({
   vesti: [S(1, 7, 'preso'), S(2, 7, 'depositato'), S(3, 7, 'depositato', {recapito: 'x'}),
           S(4, 7, 'euro_inviati'), S(5, 7, 'rilasciato'), S(6, 7, 'annullato')].map(veste),
   di: [(viaEuroOcDiOrdine(7) || {}).id, (viaEuroOcDiOrdine(9) || {}).id, viaEuroOcDiOrdine(8), viaEuroOcDiOrdine(0),
@@ -253045,6 +253090,25 @@ console.log(JSON.stringify({
   card: [card('paga'), card('controllo'), card('attesa')],
   foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')},
   vuoto: viaEuroOcComeOrdine(null),
+  rete: await (async () => {
+    const f = {}, tick = () => new Promise(r => setImmediate(r));
+    const compra = stato => ({id: 5, oc_ordine: 7, stato, euro: 42, fiat: 'EUR', metodo: 'Satispay', recapito: 'x'});
+    const letti = [], leggi = async () => { letti.push('acquisti'); };
+    caricaOnchainDaPagare = async () => { letti.push('ordini'); };
+    viaEuroSeguo = 'soi5';
+    sdOcAcquisti = [compra('inviato')]; renderViaEuroPassoSo();
+    await viaEuroRileggiOc(leggi); f.rilettiPrima = letti.splice(0);
+    sdOcAcquisti = [compra('pagato')]; renderViaEuroPassoSo(); await tick();
+    f.html = CORPO.innerHTML; f.prima = fatti.splice(0);
+    await viaEuroRileggiOc(leggi); f.riletti = letti.splice(0);
+    const salva = ordiniOnchainDaPagare;
+    ordiniOnchainDaPagare = []; renderViaEuroPassoSo(); await tick(); await tick();
+    f.seguo = viaEuroSeguo; f.dopo = fatti.splice(0);
+    ordiniOnchainDaPagare = salva; viaEuroSeguo = 'soi5';
+    sdOcAcquisti = [compra('annullato')]; renderViaEuroPassoSo(); await tick(); await tick();
+    f.caduto = fatti.splice(0); sdOcAcquisti = [];
+    return f;
+  })(),
   metodo: [viaEuroOcComeLn(S(1, 7, 'depositato', {metodo: undefined, metodo_scelto: 'Satispay'})).metodoScelto,
            viaEuroOcComeLn(S(1, 7, 'depositato', {metodo: undefined})).metodoScelto],
   /* (revisione del 4 dic) il doppio pagamento: il QR on-chain non torna
@@ -253065,7 +253129,7 @@ console.log(JSON.stringify({
     p2pOnchainMiei = salva;
     return fuori;
   })()
-}));
+})))();
 """)
     rOc = _node_banco(bancoOc)
     if rOc is None:
@@ -253124,10 +253188,23 @@ console.log(JSON.stringify({
               [True, True, False],
               ["<i>[foto:b2.jpg:₿]</i>" in q["conFoto"], "<i>[foto::₿]</i>" in q["normale"],
                '<span class="order-ic ord-foto">₿</span>' in q["conFoto"]])
+        # (22 dic 2026, prova 46, Andrea: «clicco sull'annuncio e mi esce quel
+        # messaggio, non mi fa entrare dentro») pagato, la rete deve confermare
+        at = rOc["rete"]
+        prova("pagato e in attesa della rete: la pagina resta aperta a dirlo, "
+              "coi passi al terzo e senza tasti; quando l'ordine nasce si va agli "
+              "Ordini una volta sola", [True, False, True, [], "", ["chiudi", "affari"]],
+              ["<h3>Pagato ✓</h3>" in at["html"] and "Aspettiamo la conferma della rete" in at["html"],
+               "<button" in at["html"], "<b>Hai mandato 42 €</b>" in at["html"],
+               at["prima"], at["seguo"], at["dopo"]])
+        prova("...intanto si rileggono gli ordini da pagare, non solo l'acquisto; "
+              "prima del pagamento solo l'acquisto; l'annullato chiude senza Ordini",
+              [["ordini"], ["acquisti"], ["chiudi"]], [at["riletti"], at["rilettiPrima"], at["caduto"]])
         prova("...e la card dice cosa succede: «In arrivo» allo sbloccato, la "
               "disputa e l'annullo aprono lo scambio, il non letto dice dove "
               "trovarlo", [True, True, True, True],
-              [">In arrivo<" in q["rilasciato"] and "aspettiamo la conferma della rete" in q["rilasciato"],
+              [">In arrivo<" in q["rilasciato"] and "viaEuroSegui('oc21')" in q["rilasciato"]
+               and "toast(" not in q["rilasciato"],
                "apriDettaglioOnchainP2P(22)" in q["disputa"], "apriDettaglioOnchainP2P(23)" in q["annullo"],
                "Paghi con " in q["nonLetto"] and "I miei scambi" in q["nonLetto"]])
         prova("...prima del recapito «Stiamo preparando il pagamento», dopo il "

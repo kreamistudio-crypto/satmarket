@@ -23543,7 +23543,15 @@ def _pagato_in_euro(con, ordine_id) -> bool:
                 "SELECT 1 FROM onchain_ordini c JOIN p2p_onchain_ordini p "
                 "ON p.via_euro_ordine=c.id AND p.incasso_tipo='via_euro' "
                 "AND p.ricevente_id=c.compratore_id AND p.stato='rilasciato' "
-                "WHERE c.ordine_id=?"):
+                "WHERE c.ordine_id=?",
+                # ...o dal SALVADANAIO ON-CHAIN (22 dic 2026, prova 46: a chi
+                # aveva pagato in euro la ricevuta diceva «i sats sono nel
+                # deposito»), tutte le parti di un acquisto diviso
+                "SELECT 1 FROM onchain_ordini c JOIN salvadanaio_oc_impegni a "
+                "ON a.oc_ordine=c.id AND a.compratore_tg=c.compratore_id "
+                "WHERE c.ordine_id=? AND a.stato IN ('confermato','pagato') "
+                "AND NOT EXISTS(SELECT 1 FROM salvadanaio_oc_impegni b "
+                "WHERE b.oc_ordine=c.id AND b.stato NOT IN ('confermato','pagato'))"):
         try:
             if con.execute(sql, (int(ordine_id),)).fetchone():
                 return True
@@ -75385,7 +75393,14 @@ async def _incassa_ordine(ordine_id: int) -> dict:
             "e i sats vanno a lui", "e il pagamento va a lui").replace(
             "i sats vanno a chi affitta", "il pagamento va a chi affitta")
     if not canale_abbo:
-        ricevuta = ((f"✅ <b>Gli euro sono arrivati:</b> «{titolo}» è "
+        # ON-CHAIN «gli euro sono arrivati» gliel'abbiamo gia' detto alla
+        # conferma di chi li ha ricevuti: qui, dieci minuti dopo, la novita'
+        # e' l'ordine (22 dic 2026, prova 46)
+        in_catena = (_campo(o, "cassaforte", "")
+                     == globals().get("CASSAFORTE_ONCHAIN", "onchain"))
+        ricevuta = ((f"✅ <b>Il tuo ordine è pronto:</b> «{titolo}» è "
+                     f"pagato. " if pagato_euro and in_catena else
+                     f"✅ <b>Gli euro sono arrivati:</b> «{titolo}» è "
                      f"pagato. " if pagato_euro else
                      f"🔒 <b>Ordine pagato!</b> «{titolo}» — i sats "
                      f"sono nel deposito di garanzia: ")
