@@ -54715,6 +54715,313 @@ async def salvadanai_admin(x_tg_init_data: str = Header(""),
     return JSONResponse(dati, headers={"Cache-Control": "no-store"})
 
 
+# ═══ 📈 $₿ARATTO: LA LIQUIDITA' BASTA? (22 dic 2026, cantiere
+# sbaratto-liquidita; Andrea: «avere delle statistiche sull'utilizzo di
+# sbaratto, cioè quanta liquidità è necessaria [...] per renderci conto che
+# deve sempre esserci liquidità sufficiente»). Tre domande, solo per gli
+# amministratori, e SOLO SOMME:
+# 1. LE CASSE: quante persone hanno aperto una cassa e hanno trovato
+#    un'offerta, per cifra e moneta. Fino a oggi chi non la trovava non
+#    lasciava traccia: il tasto semplicemente non c'e'. Lo dice il telefono
+#    (`sbarattoContaCassa`), una volta per persona, articolo e giorno.
+# 2. LA COPERTURA DI ADESSO: per ogni moneta, quali cifre si pagano e a
+#    quanto. La fanno le stesse righe di «Avvisami quando scende».
+# 3. GLI ACQUISTI fatti, dalle tabelle che c'erano gia'.
+# NIENTE CHE PORTI A UNA PERSONA: della cassa si tiene un CONTATORE per
+# giorno, fascia, moneta ed esito — mai chi, mai quale articolo, mai la cifra
+# esatta, mai l'ora. Chi ha gia' contato oggi sta solo in memoria, e si
+# scorda a mezzanotte. Degli acquisti importi e tempi si dicono solo da
+# SBARATTO_POCHI in su (la media di uno solo sarebbe quell'acquisto) e
+# arrotondati: fra due letture, o fra due periodi, la differenza esatta
+# sarebbe la cifra di un acquisto solo.
+# I MODERATORI NON CONTANO: sono prove, e all'inizio sarebbero quasi tutto.
+# IL PESO: i colpi si sommano in memoria e l'orologio del P2P li scrive
+# insieme, una volta al minuto; tetto a persona e tetto per tutti insieme.
+SBARATTO_FASCE = (10, 25, 50, 100, 250, 500)     # «fino a N €»; 0 = oltre
+SBARATTO_CASSE_ESITI = ("si", "altra", "poco", "no")
+SBARATTO_CASSE_PERSONA = 20       # casse contate a persona, al giorno
+SBARATTO_CASSE_TUTTI = 3000       # ...e per tutti insieme, all'ora
+SBARATTO_POCHI = 5
+_sbaratto_casse = {"giorno": "", "visti": set(), "conti": {}}
+
+
+def _tabella_sbaratto_casse(con) -> None:
+    con.execute("CREATE TABLE IF NOT EXISTS sbaratto_casse("
+                " giorno TEXT NOT NULL, fascia INTEGER NOT NULL,"
+                " moneta TEXT NOT NULL, esito TEXT NOT NULL,"
+                " n INTEGER NOT NULL DEFAULT 0,"
+                " PRIMARY KEY(giorno, fascia, moneta, esito))")
+
+
+def sbaratto_fascia(euro) -> int:
+    """PURA: la fascia di una cifra in euro (il suo «fino a»), 0 = oltre."""
+    return next((f for f in SBARATTO_FASCE if float(euro) <= f), 0)
+
+
+def sbaratto_cassa_conta(stato: dict, giorno: str, chi: int, annuncio: int,
+                         fascia: int, moneta: str, esito: str) -> bool:
+    """Un colpo nella memoria `stato`: True se contato. Lo stesso articolo
+    (o un carrello della stessa fascia) della stessa persona conta una volta
+    al giorno, col suo primo esito."""
+    if stato["giorno"] != giorno:
+        stato["giorno"], stato["visti"] = giorno, set()
+    chiave = (chi, annuncio or f"carrello{fascia}")
+    if chiave in stato["visti"]:
+        return False
+    stato["visti"].add(chiave)
+    k = (giorno, fascia, moneta, esito)
+    stato["conti"][k] = stato["conti"].get(k, 0) + 1
+    return True
+
+
+def _sbaratto_casse_scrivi(conti: dict) -> None:
+    """I colpi `conti` nel database, in una transazione sola."""
+    con = db()
+    try:
+        _tabella_sbaratto_casse(con)
+        con.executemany(
+            "INSERT INTO sbaratto_casse(giorno, fascia, moneta, esito, n) "
+            "VALUES(?,?,?,?,?) ON CONFLICT(giorno, fascia, moneta, esito) "
+            "DO UPDATE SET n=n+excluded.n", [(*k, n) for k, n in conti.items()])
+        con.commit()
+    finally:
+        con.close()
+
+
+async def _giro_casse_sbaratto() -> None:
+    """I colpi in memoria finiscono nel database. La memoria si stacca QUI,
+    nel giro degli eventi: il thread scrive un dizionario che nessuno tocca
+    piu'. Se la scrittura non riesce i colpi tornano in memoria, e si
+    riprova al battito dopo."""
+    conti, _sbaratto_casse["conti"] = _sbaratto_casse["conti"], {}
+    if not conti:
+        return
+    try:
+        await asyncio.to_thread(_sbaratto_casse_scrivi, conti)
+    except Exception as e:
+        for k, n in conti.items():
+            _sbaratto_casse["conti"][k] = _sbaratto_casse["conti"].get(k, 0) + n
+        print(f"⚠️ Casse $₿aratto non scritte, riprovo "
+              f"({type(e).__name__}: {e})", flush=True)
+
+
+@app.post("/api/sbaratto/cassa")
+async def sbaratto_cassa(req: Request, x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """La cassa dice se ha trovato un'offerta $₿aratto: 'si' nella moneta
+    di chi compra, 'altra' solo in un'altra, 'poco' solo per una cifra piu'
+    grande, 'no' nessuna. Oltre i tetti si risponde uguale e non si conta: e'
+    una statistica, non deve mai dare un errore a chi compra."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    d = d if isinstance(d, dict) else {}
+    uid, eur, adesso = int(user["id"]), cambio_noto_ora(), time.time()
+    try:
+        sats, annuncio = int(d.get("sats") or 0), int(d.get("annuncio") or 0)
+    except (TypeError, ValueError, OverflowError):
+        return {"ok": True}
+    esito, moneta = str(d.get("esito") or ""), str(d.get("moneta") or "").upper()
+    if (esito not in SBARATTO_CASSE_ESITI or not 0 < sats <= 1_000_000_000
+            or moneta not in {f for f, _c in SALVADANAIO_RIGHE_FIAT} or not eur > 0
+            or not via_euro_ammesso(uid) or e_admin(uid)
+            or not _secchio_passa(f"sbaratto_cassa:{uid}", SBARATTO_CASSE_PERSONA, 86400, adesso)
+            or not _secchio_passa("sbaratto_cassa:tutti", SBARATTO_CASSE_TUTTI, 3600, adesso)):
+        return {"ok": True}
+    sbaratto_cassa_conta(_sbaratto_casse, _giorno(adesso), uid, annuncio,
+                         sbaratto_fascia(sats * eur / 1e8), moneta, esito)
+    return {"ok": True}
+
+
+def sbaratto_casse_di(righe, da: str) -> dict:
+    """PURA: le casse dal giorno `da` ('' = da sempre): il totale per esito,
+    per fascia e per moneta voluta. `righe`: (giorno, fascia, moneta, esito, n)."""
+    vuoto = lambda: dict.fromkeys(SBARATTO_CASSE_ESITI, 0)
+    tot, fasce, monete = vuoto(), {}, {}
+    for giorno, fascia, moneta, esito, n in righe:
+        if giorno < da or esito not in tot:
+            continue
+        tot[esito] += n
+        fasce.setdefault(int(fascia), vuoto())[esito] += n
+        monete.setdefault(moneta, vuoto())[esito] += n
+    return {"totale": tot,
+            "fasce": [dict(fasce[f], fascia=f) for f in (*SBARATTO_FASCE, 0) if f in fasce],
+            "monete": [dict(v, moneta=m) for m, v in
+                       sorted(monete.items(), key=lambda x: (-sum(x[1].values()), x[0]))]}
+
+
+def sbaratto_copertura(righe, fee: float, nostro: dict, prezzo, adesso: int,
+                       tetto_ln: int = 0) -> list:
+    """PURA: per ogni moneta con un'offerta viva: quante offerte, il costo
+    piu' basso, i metodi, e per ogni cifra di SBARATTO_FASCE il costo piu'
+    basso con cui si paga un articolo da quella cifra (None = nessuno).
+    Solo intervalli e salvadanai: una cifra fissa paga un articolo solo."""
+    monete = {}
+    for r in righe:
+        c = _costo_sbaratto(r, fee, nostro, prezzo, adesso)
+        if c is None:
+            continue
+        da, a = _fascia_sbaratto(r, c, nostro, tetto_ln)
+        if a <= 0:
+            continue
+        m = monete.setdefault(r["fiat"], {"moneta": r["fiat"], "offerte": set(), "metodi": set(),
+                                          "costo": c, "cifre": dict.fromkeys(SBARATTO_FASCE)})
+        # un salvadanaio col premio a fasce fa due righe: e' un'offerta sola
+        m["offerte"].add((r["fonte"], r.get("conto") or r["id"]))
+        m["metodi"] |= set(r["metodi"]) & set(_metodi_sbaratto(r["fiat"]))
+        m["costo"] = min(m["costo"], c)
+        for f in SBARATTO_FASCE:
+            if da <= f <= a and (m["cifre"][f] is None or c < m["cifre"][f]):
+                m["cifre"][f] = c
+    fuori = [dict(m, offerte=len(m["offerte"]), metodi=sorted(m["metodi"]),
+                  costo=round(m["costo"], 1),
+                  cifre=[{"euro": f, "costo": None if c is None else round(c, 1)}
+                         for f, c in m["cifre"].items()])
+             for m in monete.values()]
+    # prima l'euro, poi chi copre piu' cifre, poi il piu' economico
+    return sorted(fuori, key=lambda m: (m["moneta"] != "EUR",
+                                        -sum(x["costo"] is not None for x in m["cifre"]),
+                                        m["costo"], m["moneta"]))
+
+
+def _sbaratto_offerte_ora(con, chi: int, adesso: int, fee: float, tariffa: float) -> list:
+    """Le offerte che $₿aratto puo' prendere adesso, dalle quattro fonti di
+    `_avvisi_sbaratto_da_mandare`, senza togliere quelle di chi guarda: la
+    copertura e' quella di chi compra."""
+    righe = _libro_ln_sbaratto(_P2P_FOTO, adesso)
+    if salvadanaio_attivo():
+        righe += _righe_sbaratto_salvadanai(salvadanaio_offerte(con, 0, fee), "sd")
+    if salvadanaio_oc_attivo():
+        righe += _righe_sbaratto_salvadanai(salvadanaio_oc_offerte(con, 0, fee, tariffa), "so")
+    if VIA_EURO_ONCHAIN:
+        righe += _righe_sbaratto_onchain(dict(_p2p_onchain_libro(chi) or {}, miei=[]))
+    return righe
+
+
+def _sbaratto_acquisti(con, adesso: int) -> list:
+    """Gli acquisti pagati (o provati) con $₿aratto, dalle quattro strade:
+    [{quando, esito: concluso | caduto | corso, sats, moneta, secondi, chi}].
+    `chi` serve solo a togliere i moderatori: da qui non esce."""
+    def righe(q, args=()):
+        try:
+            return con.execute(q, args).fetchall()
+        except sqlite3.OperationalError:
+            return []           # la tabella nasce col primo gesto
+    fuori = []
+    # i salvadanai: un ordine diviso ha due impegni, ma e' un acquisto solo
+    for tab, chiave in (("salvadanaio_impegni", "ordine_id"),
+                        ("salvadanaio_oc_impegni", "oc_ordine")):
+        gruppi = {}
+        for r in righe(f"SELECT {chiave} AS o, * FROM {tab}"):
+            gruppi.setdefault(r["o"], []).append(r)
+        for parti in gruppi.values():
+            stati = {str(p["stato"]) for p in parti}
+            nato = min(int(p["creato"] or 0) for p in parti)
+            fine = max(int(p["confermato_il"] or 0) or int(p["chiuso_il"] or 0) for p in parti)
+            fiat = str(parti[0]["fiat"] or "EUR")
+            fuori.append({"quando": nato, "sats": sum(int(p["sats"] or 0) for p in parti),
+                          "esito": "concluso" if stati == {"pagato"}
+                          else "caduto" if stati == {"liberato"} else "corso",
+                          "moneta": fiat.upper(), "secondi": fine - nato,
+                          "chi": int(parti[0]["compratore_tg"] or 0)})
+    # gli ordini del libro P2P Lightning legati a un ordine del mercatino
+    for r in righe("SELECT v.ordine_p2p, v.compratore, v.ordine, v.creato, o.stato, "
+                   "o.prezzo_sats, (SELECT MIN(e.quando) FROM p2p_esiti e WHERE "
+                   "e.ordine=v.ordine_p2p AND e.tg_id=v.compratore AND e.esito='completato' "
+                   "AND e.quando>=v.creato) AS fatto "
+                   "FROM via_euro_scambi v LEFT JOIN ordini o ON o.id=v.ordine"):
+        nato, fatto = int(r["creato"] or 0), int(r["fatto"] or 0)
+        fuori.append({"quando": nato, "sats": int(r["prezzo_sats"] or 0),
+                      "esito": "concluso" if fatto else "caduto"
+                      if str(r["stato"] or "annullato") == "annullato" or adesso - nato > 2 * 86400
+                      else "corso",
+                      "moneta": (moneta_pagata_in_euro(con, r["ordine"]) or "EUR").upper(),
+                      "secondi": fatto - nato, "chi": int(r["compratore"] or 0)})
+    # ...e quelli del P2P on-chain
+    for r in righe("SELECT * FROM p2p_onchain_ordini WHERE via_euro_ordine>0"):
+        nato, stato = int(r["preso_il"] or r["creato"] or 0), str(r["stato"] or "")
+        coin = p2p_onchain_coin(r)
+        fuori.append({"quando": nato, "sats": int(r["importo_sats"] or 0),
+                      "esito": "concluso" if stato == "rilasciato" else "corso"
+                      if stato in ("preso", "depositato", "euro_inviati", "disputa") else "caduto",
+                      "moneta": str(coin["moneta"]).upper() if coin else "USDT" if p2p_onchain_usdt(r)
+                      else "CHF" if p2p_onchain_chf(r) else "EUR",
+                      "secondi": int(r["chiuso_il"] or 0) - nato,
+                      "chi": int(r["ricevente_id"] or 0)})
+    return fuori
+
+
+def _tondo_sbaratto(n: int) -> int:
+    """PURA: il numero con due cifre buone (123.456 → 120.000)."""
+    k = 10 ** max(0, len(str(int(n))) - 2)
+    return (int(n) + k // 2) // k * k
+
+
+def sbaratto_acquisti_di(acquisti, da: int) -> dict:
+    """PURA: gli acquisti dal momento `da` in somme. Importo e tempo (la
+    mediana) solo da SBARATTO_POCHI conclusi in su, sennò None; gli importi
+    con due cifre buone."""
+    qui = [a for a in acquisti if a["quando"] >= da]
+    fatti = [a for a in qui if a["esito"] == "concluso"]
+    monete = {}
+    for a in fatti:
+        monete[a["moneta"]] = monete.get(a["moneta"], 0) + 1
+    def mediana(v):
+        v = sorted(v)
+        return _tondo_sbaratto((v[(len(v) - 1) // 2] + v[len(v) // 2]) // 2) if len(v) >= SBARATTO_POCHI else None
+    dico = len(fatti) >= SBARATTO_POCHI
+    return {"conclusi": len(fatti),
+            "caduti": sum(a["esito"] == "caduto" for a in qui),
+            "in_corso": sum(a["esito"] == "corso" for a in qui),
+            "monete": [{"moneta": m, "n": n} for m, n in
+                       sorted(monete.items(), key=lambda x: (-x[1], x[0]))],
+            "sats": _tondo_sbaratto(sum(a["sats"] for a in fatti)) if dico else None,
+            "sats_tipico": mediana([a["sats"] for a in fatti]),
+            "secondi_tipico": mediana([a["secondi"] for a in fatti if a["secondi"] > 0])}
+
+
+def _sbaratto_admin_dati(chi: int, adesso: int, fee: float, tariffa: float) -> dict:
+    """Il conto della rotta qui sotto, in un thread col suo database."""
+    nostro = {"EUR": cambio_noto_ora(), "CHF": cambio_noto_ora("chf"),
+              "USDT": cambio_noto_ora("usd")}
+    con = db()
+    try:
+        try:
+            casse = [tuple(r) for r in con.execute(
+                "SELECT giorno, fascia, moneta, esito, n FROM sbaratto_casse")]
+        except sqlite3.OperationalError:
+            casse = []
+        acquisti = [a for a in _sbaratto_acquisti(con, adesso) if not e_admin(a["chi"])]
+        # senza una fotografia fresca del libro la copertura non si sa
+        copertura = None
+        if fee > 0 and nostro["EUR"] > 0 and \
+                adesso - int(_P2P_FOTO.get("quando") or 0) <= SBARATTO_FOTO_VECCHIA_S:
+            copertura = sbaratto_copertura(
+                _sbaratto_offerte_ora(con, chi, adesso, fee, tariffa), fee, nostro,
+                _P2P_FOTO.get("prezzo"), adesso, sbaratto_tetto_articolo(nostro["EUR"]))
+    finally:
+        con.close()
+    periodi = {str(g): {
+        "casse": sbaratto_casse_di(casse, _giorno(adesso - (g - 1) * 86400) if g else ""),
+        "acquisti": sbaratto_acquisti_di(acquisti, adesso - g * 86400 if g else 0)}
+        for g in (7, 30, 0)}
+    return {"periodi": periodi, "copertura": copertura, "pochi": SBARATTO_POCHI,
+            "cifre": list(SBARATTO_FASCE), "dal": min((r[0] for r in casse), default=""),
+            "eur_per_btc": nostro["EUR"], "generato": adesso}
+
+
+@app.get("/api/admin/sbaratto")
+async def sbaratto_admin(x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: il cassetto «📈 $₿aratto: la liquidità basta?» di
+    `/admin`. Il controllo e' il primo gesto; escono solo somme."""
+    user = _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    tariffa = await onchain_mempool_tariffa() if salvadanaio_oc_attivo() else 0
+    await _giro_casse_sbaratto()        # anche i colpi dell'ultimo minuto
+    dati = await asyncio.to_thread(_sbaratto_admin_dati, int(user["id"]), int(time.time()),
+                                   _fee_p2p_ora(), tariffa)
+    return JSONResponse(dati, headers={"Cache-Control": "no-store"})
+
+
 # ═══ GLI INFLUENCER DAL PANNELLO (2 dic 2026): le rotte della sezione
 # «🤝 Influencer del P2P» di `/admin`. Il giudice di chi e' chi e'
 # `trova_account_influencer`; i gesti sono quelli di `/influencer`
@@ -114300,6 +114607,13 @@ async def orologio_p2p():
                 await asyncio.wait_for(_giro_avvisi_nuovi_p2p(), P2P_PASSATA_MAX_S)
             except Exception as e:
                 print(f"⚠️ Avvisi nuovi ordini P2P: battito saltato "
+                      f"({type(e).__name__}: {e})", flush=True)
+            _P2P_BATTITO["vivo"] = time.time()
+            # LE CASSE DI $₿ARATTO contate in memoria (22 dic 2026)
+            try:
+                await asyncio.wait_for(_giro_casse_sbaratto(), P2P_PASSATA_MAX_S)
+            except Exception as e:
+                print(f"⚠️ Casse $₿aratto: battito saltato "
                       f"({type(e).__name__}: {e})", flush=True)
             _P2P_BATTITO["vivo"] = time.time()
             # LA COMMISSIONE DI $₿ARATTO CHE SCENDE (22 dic 2026)

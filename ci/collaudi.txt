@@ -260,3 +260,4 @@ collaudo_modifica_esauriti
 collaudo_import_store
 collaudo_import_lucchetto
 collaudo_magazzino
+collaudo_sbaratto_liquidita

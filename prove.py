@@ -134373,6 +134373,76 @@ def prove_salvadanai_cruscotto():
           "esc(p.nome || (p.username ? '@' + p.username : '') || p.npub_breve" in js)
 
 
+def prove_sbaratto_liquidita():
+    """📈 $₿ARATTO: LA LIQUIDITA' BASTA? (22 dic 2026, Andrea: «quanta
+    liquidità è necessaria»): la cassa che si conta sul telefono — quando,
+    con che esito, una volta sola — la rotta e il cassetto di /admin. Il
+    giro col server vero sta in collaudo_sbaratto_liquidita."""
+    print("\n📈 $₿aratto: le casse contate e il cassetto della liquidità")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    banco = _node_banco("""
+let ora = 0, coda = [], spediti = [], letti = true, offerte = {fiat: null, crypto: {}}, minimo = null, mie = true, moneta = '';
+const setTimeout = (f, ms) => { coda.push([ora + ms, f]); };
+const passa = ms => { ora += ms; while (true) { const i = coda.findIndex(x => x[0] <= ora); if (i < 0) return; coda.splice(i, 1)[0][1](); } };
+let acqDati = {annuncioId: 7};
+const API_BASE = '/api', authHdr = () => 'io';
+const fetch = (u, o) => { spediti.push([u, JSON.parse(o.body)]); return Promise.reject(new Error('rete')); };
+const viaEuroPerMe = () => mie, viaEuroOfferte = () => offerte, viaEuroMonetaVoluta = () => moneta;
+const viaEuroValuta = () => 'EUR', sbarattoLibriLetti = () => letti, sbarattoMinimo = () => minimo;
+""" + _riga_js(mini, "const sbCasseContate") + _riga_js(mini, "let sbCassaConto")
+        + "".join(_fn_js(mini, f"function {f}(") for f in
+                  ("sbarattoCassaChiave", "sbarattoContaCassa", "sbarattoCassaEsito")) + """
+const R = {}, X = {euro: 1};
+R.esiti = [[X, {}, '', true], [null, {XMR: X}, '', true], [null, {XMR: X}, 'XMR', true], [X, {}, 'XMR', true],
+  [null, {}, '', true], [null, {}, '', false], [X, {}, '', false], [X, {}, 'XMR', false]].map(([f, c, v, l]) => {
+    offerte = {fiat: f, crypto: c}; moneta = v; letti = l; return sbarattoCassaEsito(1000); });
+minimo = {sats: 5}; offerte = {fiat: null, crypto: {}}; moneta = ''; letti = true; R.poco = sbarattoCassaEsito(1000); minimo = null;
+sbarattoContaCassa(1000.4); passa(1000); sbarattoContaCassa(1200.4); R.subito = spediti.length;
+passa(2000); R.prima = spediti.slice();
+sbarattoContaCassa(1200); passa(9000); R.ancora = spediti.length;
+acqDati = {annuncioId: 8}; sbarattoContaCassa(500); acqDati = null; passa(9000); R.uscito = spediti.length;
+acqDati = {annuncioId: 9}; letti = false; sbarattoContaCassa(500); passa(6000); letti = true; passa(3000); R.tardi = spediti.length;
+acqDati = {annuncioId: 10}; letti = false; sbarattoContaCassa(500); for (let i = 0; i < 20; i++) passa(3000); R.muti = [spediti.length, coda.length];
+letti = true; mie = false; acqDati = {annuncioId: 11}; sbarattoContaCassa(500); passa(9000); R.nonmio = spediti.length;
+mie = true; acqDati = {}; moneta = 'XMR'; sbarattoContaCassa(900); passa(3000); R.carrello = spediti[spediti.length - 1][1];
+R.giro = spediti.length; for (const a of [12, 13, 12]) { acqDati = {annuncioId: a}; sbarattoContaCassa(500); passa(1000); } passa(9000); R.giro = spediti.length - R.giro;
+console.log(JSON.stringify(R));
+""")
+    if banco is None:
+        salta("le casse contate dal telefono", "node non c'e'")
+    else:
+        g = banco.get
+        prova("l'esito: 'si' nella moneta di chi compra, 'altra' in un'altra, "
+              "'no' solo a libri letti (sennò si aspetta)",
+              ["si", "altra", "si", "altra", "no", "", "si", ""], g("esiti"))
+        prova("...'poco' se basta aggiungere qualcosa", "poco", g("poco"))
+        prova("parte dopo tre secondi, una volta, con la cifra dell'ultimo disegno",
+              (0, [["/api/sbaratto/cassa", {"annuncio": 7, "sats": 1200, "esito": "no",
+                                            "moneta": "EUR"}]]), (g("subito"), g("prima")))
+        prova("la stessa cassa ridisegnata non riparte", 1, g("ancora"))
+        prova("chi se ne va prima dei tre secondi non si conta", 1, g("uscito"))
+        prova("libri che arrivano tardi: si aspetta e si conta", 2, g("tardi"))
+        prova("libri mai arrivati: si smette e si tace", [2, 0], g("muti"))
+        prova("chi non ha $₿aratto non si conta", 2, g("nonmio"))
+        prova("il carrello viaggia senza articolo, con la moneta voluta",
+              {"annuncio": 0, "sats": 900, "esito": "no", "moneta": "XMR"}, g("carrello"))
+        prova("avanti e indietro fra due articoli: conta solo dove ci si ferma", 1, g("giro"))
+    cassa = pezzo_js(mini, "function renderAcquisto(){", "\n}\n")
+    prova("la cassa si conta dove $₿aratto si può usare, e solo lì", True,
+          "if (viaOk && sbOk && !st.chiuso && typeof sbarattoContaCassa === 'function') "
+          "sbarattoContaCassa(tot);" in cassa)
+    rotta = pezzo("sbaratto_admin")
+    prova("la rotta: il controllo degli amministratori è il primo gesto", True,
+          '@app.get("/api/admin/sbaratto")' in _SORGENTE
+          and rotta.index("_solo_amministratori(") < rotta.index("await"))
+    pagina = open("admin.html", encoding="utf-8").read()
+    js = pezzo_js(pagina, "function sezioneSbaratto(){", "\n}\n")
+    prova("la pagina: il cassetto nasce solo per chi vede i conti", True,
+          "if (!D || !D.p2p_statistiche) return '';" in js
+          and "if (D.p2p_statistiche) caricaSbaratto();" in pagina
+          and '<div id="sezSbaratto">' in pagina and "cassetto('grpSbaratto'" in js)
+
+
 def prove_di_chi_sono():
     """🫙 DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono):
     il conto del 5 dic (totale = nodo + wallet delle quote; venditori,
@@ -270427,7 +270497,7 @@ CATEGORIE = {
     dettaglio_ordine card_ordini righe_ordine niente_ai_nella_ricerca
     tracking_corretto tracking_venditore tracking_facoltativo
     posta_senza_traccia spedisci_entro
-    vantaggi_livelli stradina cruscotto_admin cruscotto_semplice cruscotto_guadagni di_chi_sono salvadanai_cruscotto buoni_cumulabili
+    vantaggi_livelli stradina cruscotto_admin cruscotto_semplice cruscotto_guadagni di_chi_sono salvadanai_cruscotto sbaratto_liquidita buoni_cumulabili
     barattolo savers_proprietario visualizzazioni barattolo_in_striscia
     interesse barattolo_filtra barattolo_condiviso notifica_fail_open
     messaggio_admin avviso_contatto forma_tracking bip353 conta_feedback
@@ -276870,6 +276940,7 @@ def main():
               prove_cruscotto_guadagni,
               prove_di_chi_sono,
               prove_salvadanai_cruscotto,
+              prove_sbaratto_liquidita,
               prove_indirizzo_swap,
               prove_indirizzo_labs,
               prove_logo_compra_vendi,

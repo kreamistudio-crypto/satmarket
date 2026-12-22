@@ -104747,3 +104747,21 @@ COM'È FATTO. `sbarattoCostoHome` prova prima senza i fissi e poi, solo a libri 
 RESTA COM'ERA: se non c'è proprio nessuna offerta, nemmeno fissa, la pillola tiene l'ultimo numero (Andrea, 12 dic: non deve sparire). La cassa non è toccata.
 
 PROVATO. `prove_sbaratto_articolo` e `prove_avviso_commissione`: il caso, i cinque modi di «non ancora letto», la risposta vuota senza commissione, la fotografia che arriva dopo il libro, il fisso che non fa partire l'avviso. Controprove rosse: senza «a libri letti» e senza il ridisegno. MAI visto dal vivo.
+
+## 📈 $₿aratto: la liquidità basta? Le casse contate e il cassetto (22 dic 2026, cantiere sbaratto-liquidita, #59; Andrea: «avere delle statistiche sull'utilizzo di sbaratto, cioè quanta liquidità è necessaria»)
+
+IL CASO. Chi apre una cassa e non trova nessuno che venda sats per quella cifra non vede il tasto $₿aratto, e non lo veniva a sapere nessuno. L'avviso «i salvadanai sono vuoti» parte solo se un'offerta del P2P c'è.
+
+DECISO. Si contano le casse, con e senza offerta, per cifra e per moneta; accanto, cosa si può pagare adesso e gli acquisti fatti. Primo di tre pezzi: seguono l'avviso ai soli moderatori e la riga «Adesso mancano…» nel salvadanaio. Doveva essere online prima del post del 23 dic alle 10, per contare chi arriva da lì.
+
+CHI LO VEDE. Solo chi vede già i conti in /admin: moderatore E in `P2P_STATISTICHE_IDS`. I moderatori semplici no.
+
+NIENTE CHE PORTI A UNA PERSONA. Nel database c'è solo un contatore per giorno, fascia, moneta ed esito. Degli acquisti importi e tempi si dicono da cinque in su e arrotondati a due cifre: con le somme esatte bastava aprire il cassetto prima e dopo un acquisto (o confrontare 7 e 30 giorni) per leggerne la cifra. I moderatori non contano: sono prove.
+
+IL PESO. Al più una scrittura al minuto. 20 casse a persona al giorno e 3.000 all'ora per tutti insieme; oltre si risponde uguale e non si conta, perché a chi compra non deve mai arrivare un errore da una statistica. Un telefono può mentire sul suo esito: sposta al più le sue 20.
+
+SCARTATO. Farlo calcolare al server a ogni cassa: rifare tre libri per ognuna, e non è detto che veda quello che vede il telefono.
+
+PROVATO. `collaudo_sbaratto_liquidita` (server vero, nuovo nella CI) e `prove_sbaratto_liquidita` (il conto del telefono in node), con nove controprove rosse; il cassetto guardato in Chromium a 390 e 1200 px con dati finti. MAI visto dal vivo.
+
+TAPPO: niente nel suo libro, è una pagina di soli amministratori.
