@@ -480,7 +480,12 @@ jobs:
       # banco `LNBITS_NODO_INVOICE_KEY="k"`, una lettera sola, entrata
       # su main con la promozione. Una lettera, con o senza cifra, non
       # e' la forma di nessuna chiave vera.
-      SEGNAPOSTI: INCOLLA_QUI|collaudo-usa-e-getta|KEY *= *"[a-z][0-9]?"|SEGRETO *= *"\.\.\."|"collaudo-nodo-lettura"|"collaudo-nodo-paga"
+      # Il sesto (22 dic 2026, promozione rossa): la chiave di cartone
+      # «chiave-dei-depositi» che a3dee684 (ramo cantiere/55,
+      # collaudo_cashback_sbaratto) assegna per esteso. Il passo della
+      # cronologia guarda TUTTI i rami: fermava main anche se quel
+      # commit su main non c'e'. Scritta INTERA, come il quinto.
+      SEGNAPOSTI: INCOLLA_QUI|collaudo-usa-e-getta|KEY *= *"[a-z][0-9]?"|SEGRETO *= *"\.\.\."|"collaudo-nodo-lettura"|"collaudo-nodo-paga"|"chiave-dei-depositi"
       # LE CHIAVI DI CARTONE IN ESADECIMALE: 64 volte LO STESSO
       # carattere (i test Rust della patch 0005 ne avevano due, e sono
       # nella cronologia). Si TOGLIE IL VALORE dalla riga prima di

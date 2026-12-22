@@ -88,6 +88,12 @@ def avvio():
                  ("ORE_CONFERMA", 72),
                  ("GIORNI_AUTO_SBLOCCO", 10),
                  ("MODELLO_RICERCA", "claude-haiku-4-5-20251001"),
+                 # (22 dic 2026) anche i relay di Barattolo a quello
+                 # morto: senza questa riga valgono i sei VERI di serie, e
+                 # nella scena «in produzione» la lettura del profilo della
+                 # chiave appena collegata, che parte in sottofondo, a volte
+                 # faceva in tempo a bussare fuori (CI rossa a caso)
+                 ("RELAY_NOSTR", ["ws://127.0.0.1:9"]),
                  ("MOSTRO_RELAY", "ws://127.0.0.1:9"),
                  ("MOSTRO_RELAY_SPECCHIO", "ws://127.0.0.1:9"),
                  ("DB", db)):
@@ -206,6 +212,9 @@ def main():
     # da qui il server si crede in PRODUZIONE, col suo nome vero: e' il
     # solo modo di provare la porta com'e' sul VPS. Si rimette a posto
     # in fondo alla scena.
+    prova("prima di credersi in produzione: nessun relay fuori da questa "
+          "macchina", [], [r for r in server.RELAYS_VERIFICA
+                           if not server.relay_di_casa(r)])
     server.MODALITA_COLLAUDO = False
     nome_prima = server.URL_PUBBLICO
     server.URL_PUBBLICO = "https://barattolo.store"
