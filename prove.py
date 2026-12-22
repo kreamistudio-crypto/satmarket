@@ -244299,8 +244299,10 @@ def prove_sbaratto_avvisi_venditore():
     prog_v = ("let viaEuroSeguo = '', viaEuroOrma = '', viaEuroBattito = 1;\n"
               "const F = {sheetBg: new Set(), viaEuroSheet: new Set()};\n"
               "const el = id => ({classList: {add: c => F[id].add(c), remove: c => F[id].delete(c),"
-              " contains: c => F[id].has(c)}});\n"
-              "let veli = 0; function attesaP2P(t){ veli++; return () => { veli--; }; }\n"
+              " contains: c => F[id].has(c), toggle: (c, si) => si ? F[id].add(c) : F[id].delete(c)}});\n"
+              + _fn_js(mini, "function viaEuroSoImp(id){") + "\n" + _fn_js(mini, "function viaEuroOcId(id){") + "\n"
+              + _fn_js(mini, "function viaEuroPaginaIntera(si){") + "\n"
+              + "let veli = 0; function attesaP2P(t){ veli++; return () => { veli--; }; }\n"
               "let ATTESA = true;\n"
               "function renderViaEuroPasso(){ if (ATTESA) viaEuroVeloSu(); else viaEuroVeloGiu(); }\n"
               + _fn_js(mini, "function viaEuroVeloSu(){") + "\n"
@@ -244316,6 +244318,7 @@ ATTESA = false; renderViaEuroPasso();
 r.giu = veli;
 viaEuroSegui('y');
 r.foglio = F.viaEuroSheet.has('open');
+r.intera = ['soi7', 'oc12', 'abc-1'].map(id => { viaEuroSegui(id); return F.viaEuroSheet.has('pieno'); });
 console.log(JSON.stringify(r));
 ''')
     rv = _node_banco(prog_v)
@@ -244326,6 +244329,14 @@ console.log(JSON.stringify(r));
               "solo) e il foglio NON sale; fuori dall'attesa il velo scende e il "
               "foglio torna", [[1, False], 1, 0, True],
               [rv.get("attesa"), rv.get("unSolo"), rv.get("giu"), rv.get("foglio")])
+        # (22 dic 2026, prova 46) on-chain i tre passi a pagina intera, non a meta'
+        prova("prova 46: on-chain (salvadanaio e P2P) dopo «Continua» la pagina e' intera, "
+              "Lightning no (va alla pagina dell'ordine)", [True, True, False], rv.get("intera"))
+        prova("...e il foglio del prezzo torna sempre un foglio dal basso, con la freccia nascosta",
+              [True, True, True],
+              ["viaEuroPaginaIntera(false);" in _fn_js(mini, "function renderViaEuro(){"),
+               "viaEuroPaginaIntera(false);" in _fn_js(mini, "function viaEuroAspetta(){"),
+               "#viaEuroSheet:not(.pieno) > .foglio-testa > .foglio-back{display:none}" in mini])
     prova("...il velo ha un tempo massimo (poi torna il foglio), il deposito non "
           "ne alza un secondo, e il foglio segue lo scambio PRIMA del deposito",
           [True, True, True, True],

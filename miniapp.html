@@ -17276,6 +17276,16 @@
   .pe .logo-sb{color:var(--ink);font-size:18px}
   .ord-verbo .logo-sb{color:var(--ink);font-size:15px}
   #viaEuroTit .logo-sb{color:var(--ink);font-size:24px}
+  /* il foglio prima di «Continua» resta un foglio dal basso: niente freccia,
+     titolo a sinistra, nessun rientro in piu' (22 dic 2026) */
+  #viaEuroSheet:not(.pieno) > .foglio-testa{display:block;padding:0;margin:0;border:0}
+  #viaEuroSheet:not(.pieno) > .foglio-testa > .foglio-back{display:none}
+  #viaEuroSheet:not(.pieno) > .foglio-testa > h3{text-align:left;white-space:normal;margin-bottom:4px}
+  #viaEuroSheet:not(.pieno) > .foglio-corpo{padding:0}
+  #viaEuroSheet.pieno > .foglio-corpo{padding-top:14px;padding-bottom:24px}
+  /* i metodi alti uguali, e aria fra il tempo e «Continua» */
+  #viaEuroCorpo .via-euro-metodi > .btn{margin:0}
+  #viaEuroCorpo .p2p-tempo-pagare + .btn{margin-top:14px}
   .pe-passi{list-style:none;padding:0;margin:0 0 6px}
   .pe-passi li{display:flex;gap:12px;padding:0 0 16px;position:relative}
   .pe-passi li:not(:last-child)::before{content:'';position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:var(--line)}
@@ -24478,8 +24488,15 @@ document.getElementById('cartello')?.remove();</script>
        Il prezzo in euro, tutto compreso, e «Continua». Lo apre apriViaEuro. -->
   <div class="sheet" id="viaEuroSheet" role="dialog" aria-modal="true" aria-labelledby="viaEuroTit">
     <div class="grab"></div>
-    <h3 id="viaEuroTit"><span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
-    <div id="viaEuroCorpo"></div>
+    <!-- (22 dic 2026, prova 46) la testata con la freccia si vede solo a
+         pagina intera (`viaEuroPaginaIntera`): prima di «Continua» resta
+         il titolo del foglio di sempre -->
+    <div class="foglio-testa">
+      <button type="button" class="foglio-back" onclick="navIndietro()" aria-label="Indietro">&#8592;</button>
+      <h3 id="viaEuroTit"><span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
+      <span class="foglio-back vuoto" aria-hidden="true">&#8592;</span>
+    </div>
+    <div class="foglio-corpo" id="viaEuroCorpo"></div>
   </div>
 
   <!-- ============ «CON CHE CRYPTO PAGHI?» (10 dic 2026, cantiere
@@ -111195,6 +111212,7 @@ function renderViaEuro(){
      foglio si chiama $₿aratto, non «Non hai sats?») */
   if (tit) tit.innerHTML = viaEuroLogo();
   viaEuroSeguo = '';
+  viaEuroPaginaIntera(false);
   const o = viaEuroOfferta(viaEuroSats);
   if (!box) return;
   if (!o || !viaEuroScelto) { chiudiFoglioP2P('viaEuroSheet'); return; }
@@ -111580,9 +111598,19 @@ function viaEuroVeloGiu(){
   viaEuroVeloDa = 0;
   rip();
 }
+/* LA PAGINA INTERA ANCHE ON-CHAIN (22 dic 2026, prova 46, Andrea: «è normale
+   che la pagina rimanga così a metà?»). Con Lightning dopo «Continua» si va
+   alla pagina dell'ordine; on-chain l'ordine nasce solo a sats arrivati, e
+   i tre passi stavano in un foglio a meta' che un tocco fuori chiudeva. Lo
+   stesso foglio, a pieno schermo e con la freccia (`.sheet.pieno`). */
+function viaEuroPaginaIntera(si){
+  const f = el('viaEuroSheet');
+  if (f) f.classList.toggle('pieno', !!si);
+}
 function viaEuroSegui(id){
   viaEuroSeguo = id;
   viaEuroOrma = '';
+  viaEuroPaginaIntera(viaEuroSoImp(id) || viaEuroOcId(id));
   renderViaEuroPasso();
   /* il foglio sale solo se serve ancora (non col velo, non se il passo
      ha gia' portato altrove) */
@@ -115192,6 +115220,7 @@ async function viaEuroChiedi(){
    (e allora torna il foglio del prezzo, col «Continua» di sempre); ogni 20
    rilegge il libro e chiede al server com'e' andata */
 function viaEuroAspetta(){
+  viaEuroPaginaIntera(false);
   renderViaEuroCerco();
   el('sheetBg').classList.add('open');
   el('viaEuroSheet').classList.add('open');
