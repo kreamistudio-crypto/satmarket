@@ -41459,6 +41459,24 @@ il foglio `estrazioneSheet`).
   non si muove. Il saldo della cassa (`_saldo_quote_onchain(..., "cassa")`)
   si mostra a parte, «—» se un indirizzo non risponde. Il perché in
   CANTIERI, «Il totale del cruscotto scende con «Sposta nella cassa»».
+- I SALVADANAI NEL CRUSCOTTO (22 dic 2026, cantiere salvadanai-cruscotto;
+  Andrea: «chi ha ricaricato il salvadanaio e quanto», «la liquidità
+  generale nei vari salvadanai»). Cassetto «🐷 Salvadanai» di `/admin`,
+  sotto «Di chi sono i sats», solo per chi vede i conti
+  (`D.p2p_statistiche`), dalla rotta `GET /api/admin/salvadanai`
+  (`_solo_amministratori` primo gesto, sola lettura, nessun commit).
+  `_salvadanai_persone` prende chi ha una riga nei due registri, negli
+  impegni, nei versamenti o in `salvadanaio_ammessi`, e per ognuno chiama
+  le funzioni del SUO cassetto (`salvadanaio_saldo`, `salvadanaio_bloccati`,
+  `salvadanaio_oc_saldo`, `salvadanaio_oc_bloccati`,
+  `salvadanaio_oc_in_arrivo`): il pannello non rifà conti suoi. Le
+  ricariche sono le righe `tipo='versamento'` delle due tasche; il
+  ritirato è `ritiro` + `ritiro_reso` (un ritiro non partito non conta).
+  `salvadanai_riepilogo` (PURA) fa i totali e la fila (chi ha più sats
+  prima; via chi è vuoto, mai ricaricato e non ammesso). L'«in arrivo»
+  on-chain (monete viste) si mostra ma sta fuori dal totale; una fattura
+  Lightning chiesta e non pagata non è una ricarica. Prova:
+  `prove_salvadanai_cruscotto`.
 - LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
   di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
   riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2

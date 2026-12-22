@@ -262,6 +262,7 @@ async function carica(){
   if (D.p2p_statistiche) caricaSettimanaP2P();
   if (D.p2p_statistiche) caricaGuadagni();
   if (D.p2p_statistiche) caricaDiChiSono();
+  if (D.p2p_statistiche) caricaSalvadanai();
   caricaInfluencer();
 }
 function stato(t){ el('sub').textContent = ''; el('corpo').innerHTML = `<div class="stato">${esc(t)}</div>`; }
@@ -416,6 +417,7 @@ function disegna(){
   <div id="sezServizi">${sezioneServizi()}</div>
   ${sezioneSettimana()}
   <div id="sezDiChiSono">${sezioneDiChiSono()}</div>
+  <div id="sezSalvadanai">${sezioneSalvadanai()}</div>
   <div id="sezGuadagni">${sezioneGuadagni()}</div>
   <div id="sezInfluencer">${sezioneInfluencer()}</div>
 
@@ -1381,6 +1383,72 @@ let ridisegno = 0;
    gesto lascia una riga nella storia, qui sotto. La rotta risponde solo
    agli amministratori: per gli altri la sezione non c'e'. */
 let INF = null, infTrovato = null, infEsito = '', infSicuro = '', infChi = '', infPerc = '0.5';
+/* ===== 🐷 I SALVADANAI (22 dic 2026, Andrea: «un pannello nel cruscotto
+   per capire quanto è la liquidità generale nei vari salvadanai», e chi
+   li ha ricaricati e quanto). Solo lettura: i numeri li fa il server
+   (`/api/admin/salvadanai`), gli stessi del cassetto di ognuno. ===== */
+let SDN = null, caricaSDN = false, erroreSDN = '';
+async function caricaSalvadanai(){
+  caricaSDN = true; erroreSDN = '';
+  ridisegnaSalvadanai();
+  try {
+    const r = await fetch('/api/admin/salvadanai', {credentials: 'same-origin',
+      headers: {'X-Tg-Init-Data': intestazione()}});
+    if (r.status === 403 || r.status === 401) { SDN = null; caricaSDN = false; return ridisegnaSalvadanai(); }
+    if (!r.ok) throw new Error(r.status);
+    SDN = await r.json();
+  } catch(e) { erroreSDN = 'Non riesco a leggere i salvadanai: riprova fra poco.'; }
+  caricaSDN = false;
+  ridisegnaSalvadanai();
+}
+function ridisegnaSalvadanai(){
+  const box = el('sezSalvadanai');
+  if (box) rimetti(box, sezioneSalvadanai());
+}
+function sezioneSalvadanai(){
+  if (!D || !D.p2p_statistiche) return '';
+  const titolo = '🐷 Salvadanai';
+  const S = SDN;
+  if (!S) return cassetto('grpSalvadanai', titolo, `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreSDN || 'Leggo i salvadanai…')}</div></div>`);
+  const T = S.totali || {};
+  const eur = s => S.eur_per_btc > 0 && s ? '≈ ' + euro2(s / 1e8 * S.eur_per_btc) : '';
+  const sats = s => fmt(s) + ' sats';
+  const giorno = q => q ? new Date(q * 1000).toLocaleString('it-IT', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}) : '';
+  const nome = p => `${esc(p.nome || (p.username ? '@' + p.username : '') || p.npub_breve || '#' + p.tg_id)}`
+    + (p.nome && p.username ? ` <small style="color:var(--muted)">@${esc(p.username)}</small>` : '');
+  const riga = (t, s, d) => `<div class="fonte"><span></span><b>${t}</b><span style="text-align:right">${sats(s)}<br><span class="sub">${eur(s)}</span></span>${d ? `<div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">${d}</div>` : ''}</div>`;
+  const tasche = p => [
+    p.ln_liberi || p.ln_bloccati ? `⚡ ${fmt(p.ln_liberi)} liberi${p.ln_bloccati ? ` · ${fmt(p.ln_bloccati)} bloccati` : ''}` : '',
+    p.oc_liberi || p.oc_bloccati ? `⛓️ ${fmt(p.oc_liberi)} liberi${p.oc_bloccati ? ` · ${fmt(p.oc_bloccati)} bloccati` : ''}` : '',
+    p.oc_in_arrivo ? `⏳ ${fmt(p.oc_in_arrivo)} in arrivo on-chain` : ''].filter(Boolean).join(' · ');
+  const persone = (S.persone || []).map(p => `<div class="fonte">
+      <span></span><b style="min-width:0">${nome(p)}${p.stato === 'tolto' ? ' <small style="color:var(--muted)">(tolto)</small>' : ''}</b>
+      <span style="text-align:right">${sats(p.dentro)}<br><span class="sub">${eur(p.dentro)}</span></span>
+      <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">${tasche(p) || 'vuoto'}</div>
+      <div class="nota" style="grid-column:1/-1;margin:0">${p.ricariche ? `ricaricato ${fmt(p.ricariche)} ${piu(p.ricariche, 'volta', 'volte')}: ${fmt(p.versati_ln + p.versati_oc)} sats, l'ultima il ${giorno(p.ultima_ricarica)}` : 'mai ricaricato'}${p.ritirati_ln + p.ritirati_oc > 0 ? ` · ritirati ${fmt(p.ritirati_ln + p.ritirati_oc)} sats` : ''}</div>
+    </div>`).join('');
+  const ultime = (S.ultime || []).map(u => `<div class="nota" style="margin:2px 0">${giorno(u.quando)} · ${u.rete === 'oc' ? '⛓️' : '⚡'} <b>${nome(u)}</b> +${fmt(u.sats)} sats</div>`).join('');
+  const ora = new Date(S.generato * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+  return cassetto('grpSalvadanai', titolo, `
+  <div class="carte" style="grid-template-columns:1fr">
+    ${carta(sats(T.dentro), `dentro i salvadanai${eur(T.dentro) ? ' · ' + eur(T.dentro) : ''} · ${fmt(T.con_sats)} ${piu(T.con_sats, 'persona', 'persone')} con sats, ${fmt(T.ammessi)} ${piu(T.ammessi, 'ammessa', 'ammesse')}`)}
+  </div>
+  <div class="riquadro" style="margin-top:10px">
+    <div class="fonti">
+      ${riga('⚡ Lightning, liberi', T.ln_liberi, 'si possono vendere o ritirare adesso')}
+      ${riga('⚡ Lightning, bloccati', T.ln_bloccati, 'impegnati in acquisti $₿aratto in corso')}
+      ${riga('⛓️ On-chain, liberi', T.oc_liberi, '')}
+      ${riga('⛓️ On-chain, bloccati', T.oc_bloccati, 'rete compresa')}
+      ${T.oc_in_arrivo ? riga('⏳ On-chain, in arrivo', T.oc_in_arrivo, 'visti in rete, non ancora confermati: non sono nel totale') : ''}
+    </div>
+    <div class="nota" style="margin:8px 0 0">Da sempre: versati ${sats(T.versati_ln + T.versati_oc)} in ${fmt(T.ricariche)} ${piu(T.ricariche, 'ricarica', 'ricariche')} (⚡ ${fmt(T.versati_ln)} · ⛓️ ${fmt(T.versati_oc)}), ritirati ${sats(T.ritirati_ln + T.ritirati_oc)}.</div>
+    <div style="font-weight:800;margin-top:12px">Chi ha il salvadanaio</div>
+    ${persone ? `<div class="fonti">${persone}</div>` : '<div class="nota" style="margin:4px 0 0">Ancora nessuno.</div>'}
+    ${ultime ? `<details style="margin-top:10px"><summary class="nota" style="cursor:pointer">Le ultime ricariche</summary>${ultime}</details>` : ''}
+    <div class="scelte" style="margin:8px 0 0"><button onclick="caricaSalvadanai()"${caricaSDN ? ' disabled' : ''}>↻ Aggiorna</button></div>
+    <div class="nota" style="margin:6px 0 0">Conto delle ${ora}.</div>
+  </div>`);
+}
 /* ===== 🫙 DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono) =====
    Andrea: «un pannello dove mostri questi dati in maniera aggiornata, con
    anche il totale complessivo». Il totale (nodo + wallet on-chain delle
