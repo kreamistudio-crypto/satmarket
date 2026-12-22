@@ -35894,7 +35894,13 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `avviaVetrina` chiama `accessoNegozio()`: il banner diventa la
   schermata d'accesso a tutta pagina (icona, «Barattolo Negozio», le
   porte Telegram e Nostr di sempre; `body.negozio-accesso` nasconde il
-  resto), senza l'invito a installare Barattolo. Le icone stanno in
+  resto), senza l'invito a installare Barattolo. IL RESTO NON SONO GLI
+  STRATI (22 dic 2026, #52): fogli (`.sheet`), velo (`#sheetBg`), toast,
+  `riprovo`, `avvioFermo` e `attesaOverlay` sono figli di `#app` come le
+  viste, e la regola li esclude coi `:not()`: spenti anche loro, «Entra
+  con Telegram» e «Entra con Nostr» aprivano un foglio a display:none.
+  Chiusi restano invisibili per il loro CSS, quindi la pagina d'accesso
+  non cambia (sentinella in `prove_app_negozio`). Le icone stanno in
   `assets/negozio-icona-*.png`, ognuna con la sua rotta.
   FUORI DALLA CASSA (23 nov 2026, Andrea: «non deve rimandare alla
   schermata di Barattolo»): l'unico gesto che porta via è «aggiungi il
