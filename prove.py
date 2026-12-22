@@ -244052,10 +244052,10 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         prova("il costo di $₿aratto: il piu' economico fra gli ordini che la "
               "cassa prenderebbe (premio negativo = sconto); fuori chi compra, "
               "l'altra valuta, chi non e' in attesa, il prezzo fisso, le monete, "
-              "i miei, i metodi che non ho; una cifra fissa CONTA (11 dic 2026 sera, Andrea: "
-              "la pillola spariva); niente ordini o niente commissione "
+              "i miei, i metodi che non ho, una cifra fissa (22 dic 2026, Andrea: «solo la "
+              "percentuale minima di un ordine ad intervallo»); niente ordini o niente commissione "
               "= niente costo; in franchi coi metodi dei franchi",
-              [_costo(1.2), _costo(-3.5), _costo(-9), None, None, _costo(1)],
+              [_costo(1.2), _costo(-3.5), _costo(2), None, None, _costo(1)],
               [None if x is None else round(x, 9) for x in cs])
         prova("...la pillola: «Da +3,3%» neutra (10 dic 2026, era «Oggi»), «Sconto 1,4%» verde, a un "
               "decimale; un decimale sotto zero e' gia' sconto; senza costo "
@@ -244382,8 +244382,10 @@ let LIBRO = [
   {id: 'u', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4, euro: 500, euroMax: 1085},
   {id: 'x', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 1, euroNodo: 50,
    euro: 0.01, euroMax: 0.05},
-  /* (11 dic 2026 sera) una cifra fissa in euro, la piu' economica: conta (la
-     regola «solo a intervallo» e' del filo, non della pillola) */
+  /* (22 dic 2026) le cifre fisse, le piu' economiche: non contano. Quella in
+     Monero e' l'ordine vero che faceva leggere «Da +2,0%» a tutti */
+  {id: 'm', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 0, euroNodo: 36,
+   euroNodoMax: 68, coinMercato: true, euro: 0.15, euroMax: 0},
   {id: 'f', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 0, euro: 150, euroMax: 0}];
 // (11 dic 2026 sera) l'on-chain: un ordine USDT e un salvadanaio on-chain in euro
 let OC = [], sdOcOfferte = [];
@@ -244415,23 +244417,21 @@ console.log(JSON.stringify(out));
         salta("la pillola della home: la piu' bassa di tutte", "node non c'e'")
     else:
         prova("la pillola della home e' la piu' bassa fra euro, USDT e crypto, con "
-              "la cassa in euro o in USDT; la riga ETH a cifra fissa non conta, "
-              "a mercato si'; un ordine in euro a cifra fissa conta (+2,0%, 11 dic sera); "
+              "la cassa in euro o in USDT; una riga ETH a intervallo conta solo a mercato; "
+              "gli ordini a cifra fissa, in euro e in moneta, non contano (22 dic 2026); "
               "col libro Lightning vuoto contano l'on-chain (USDT al 4%: +6,3%) e il "
               "salvadanaio on-chain (−1%: +1,0%)",
-              {"euro": 2.0, "usdt": 2.0, "soloEuro": 2.0, "ethMercato": 2.0, "oc": 6.3, "so": 1.0}, rm_)
-        bm_nf = banco_m.replace("premium: 0, euro: 150, euroMax: 0}];", "premium: 0, euro: 150, euroMax: 0, lato: 'buy'}];")
-        rm2 = _node_banco(bm_nf.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
+              {"euro": 6.3, "usdt": 6.3, "soloEuro": 21.5, "ethMercato": 3.1, "oc": 6.3, "so": 1.0}, rm_)
+        rm2 = _node_banco(banco_m.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
         prova("controprova: senza le crypto la pillola tornerebbe al +21,5% degli euro",
               21.5, (rm2 or {}).get("euro"))
-        rm3 = _node_banco(bm_nf.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
-        prova("controprova: senza il filtro la riga ETH a cifra fissa abbasserebbe la pillola",
+        rm3 = _node_banco(banco_m.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
+        prova("controprova: senza il filtro una riga ETH non a mercato abbasserebbe la pillola",
               3.1, (rm3 or {}).get("euro"))
-        rm4 = _node_banco(banco_m.replace("    if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;\n",
-                                          "    if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;\n"
-                                          "    if (!(Number(o.euroMax) > 0)) continue;\n"))
-        prova("controprova: con «solo a intervallo» anche qui la cifra fissa da 150 € "
-              "non conterebbe (la pillola sparita dell'11 dic sera)", 6.3, (rm4 or {}).get("euro"))
+        rm4 = _node_banco(banco_m.replace("    if (!(Number(o.euroMax) > Number(o.euro))) continue;\n", ""))
+        prova("controprova: senza «solo a intervallo» tornerebbe il +2,0% dell'ordine "
+              "fisso, in euro e in moneta", [2.0, 2.0],
+              [(rm4 or {}).get("euro"), (rm4 or {}).get("soloEuro")])
         rm5 = _node_banco(banco_m.replace(".concat(sd, oc, so)", ".concat(sd)"))
         prova("controprova: senza l'on-chain col libro Lightning vuoto niente pillola",
               [None, None], [(rm5 or {}).get("oc", 0), (rm5 or {}).get("so", 0)])
@@ -244559,14 +244559,14 @@ p2pLibro = {ordini: [O]}; p2pInfo = null; sbarattoHomeFirma = ''; renderSbaratto
 out.senzaFee = el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0;
 /* 3) le regole del ricordo: una settimana, mai un numero rotto */
 const T = 1e12;
-MEM.barattolo_sb_home_costo = JSON.stringify({c: 4.5, quando: T});
+MEM.barattolo_sb_home_costo2 = JSON.stringify({c: 4.5, quando: T});
 out.ricordo = [sbarattoCostoRicordato(null, T + 6 * 864e5), sbarattoCostoRicordato(null, T + 8 * 864e5),
                sbarattoCostoRicordato(NaN, T), sbarattoCostoRicordato(3.1, T + 1), sbarattoCostoRicordato(null, T + 2)];
-delete MEM.barattolo_sb_home_costo; out.mai = sbarattoCostoRicordato(null, T);
+delete MEM.barattolo_sb_home_costo2; out.mai = sbarattoCostoRicordato(null, T);
 /* 4) IL LIBRO ON-CHAIN IN HOME: i relay hanno risposto (libro Lightning
    vuoto, commissione nota), l'on-chain non e' mai arrivato: la home chiede
    la fotografia una volta, e la pillola compare dalle offerte on-chain */
-delete MEM.barattolo_sb_home_costo;
+delete MEM.barattolo_sb_home_costo2;
 myViaEuroOc = true;
 function viaEuroOrdiniOc(){ return p2pOnchainLibro.quando > 0 ? [Object.assign({}, O, {id: 'oc1'})] : []; }
 function chiediFotoLibroP2P(){ foto++; p2pOnchainLibro = {eventi: [1], quando: 5}; return Promise.resolve(true); }
@@ -251636,6 +251636,20 @@ console.log(JSON.stringify(out));
               (True, True, {"EUR", "CHF", "USDT", "ETH"}),
               (len(py["ln"]) > 40, all(len(py[f]) >= 3 for f in py),
                {b for _, b, _ in py["ln"]} & {"EUR", "CHF", "USDT", "ETH"}))
+        # (22 dic 2026) SOLO GLI ORDINI A INTERVALLO, nei due: un fisso in
+        # euro, uno in moneta (coi due capi del filo) e uno on-chain fuori
+        nomi = {a for a, _, _ in py["ln"]}
+        capi = {e["tags"][0][1]: (e["tags"][5], e["tags"][6]) for e in eventi}
+        prova("nessun ordine a cifra fissa nella commissione, ne' in euro ne' in moneta; "
+              "quelli a intervallo in moneta si'", (True, True, True, False),
+              (all(len(capi[i][0]) == 3 for i in nomi),
+               not any(str(m).endswith(") 0.5") for i in nomi for m in capi[i][1][1:]),
+               any(str(m).endswith(" 0.01-0.5") for i in nomi for m in capi[i][1][1:]),
+               "oc2" in {a for a, _, _ in py["oc"]}))
+        sbaglio = costi([dict(r, intervallo=True)
+                         for r in amb["_righe_sbaratto_libro"](eventi, ora, {"eth": 3000})])
+        prova("controprova: con le cifre fisse nel server i due non direbbero lo stesso", False,
+              nudo(js["ln"]) == nudo(sbaglio))
         vecchio = amb["SBARATTO_MARGINE_MOSTRO"]
         amb["SBARATTO_MARGINE_MOSTRO"] = 0.004
         storto = costi(amb["_righe_sbaratto_libro"](eventi, ora, {"eth": 3000}))

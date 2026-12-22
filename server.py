@@ -113849,13 +113849,16 @@ def _righe_sbaratto_libro(eventi, adesso: int, cambi_coin=None) -> list:
             fiat = str(moneta[0]).upper()
             r = float((cambi_coin or {}).get(fiat.lower(), 0) or 0)
             lo = hi = 0.0            # senza il cambio la cifra non si sa
+            coppie = [_coin_pm_libro(m, True) for m in metodi]
             if r > 0:
-                coppie = [_coin_pm_libro(m, True) for m in metodi]
                 q_lo, q_hi = coppie[0][1] / 1e6 * r, coppie[0][2] / 1e6 * r
                 if capi[0] <= q_hi and q_lo <= capi[1]:
                     lo, hi = max(q_lo, capi[0]), min(q_hi, capi[1])
             fuori.append(_riga_sbaratto("ln", o["id"], fiat, moneta[2], o["premio"], lo, hi,
-                                        unita="EUR", moneta=True))
+                                        unita="EUR", moneta=True,
+                                        # i due capi del filo sono la fascia del
+                                        # cambio: l'intervallo e' quello in moneta
+                                        intervallo=coppie[0][1] < coppie[0][2]))
             continue
         fiat = o["fiat"]
         if (fiat == "USDT" and not _usdt_visto_avviso_p2p(metodi)) \
@@ -113938,7 +113941,11 @@ def _costo_sbaratto(riga: dict, fee: float, nostro: dict, prezzo, adesso: int):
     (sotto lo zero = sconto), o None se non e' prendibile. La ricetta di
     `sbarattoCostoDi`, col ricarico di `viaEuroRicarico`: su un ordine
     Lightning in euro o franchi il prezzo e' quello di Mostro, se e' fresco
-    e vicino al `nostro` cambio ({'EUR': euro per bitcoin, …})."""
+    e vicino al `nostro` cambio ({'EUR': euro per bitcoin, …}).
+    SOLO GLI ORDINI A INTERVALLO (22 dic 2026, Andrea), come nell'app: una
+    cifra fissa vale per un articolo solo, e non fa la percentuale."""
+    if not riga.get("intervallo", riga["lo"] < riga["hi"]):
+        return None
     if not 0 <= fee < 2 or not any(m in _metodi_sbaratto(riga["fiat"]) for m in riga["metodi"]):
         return None
     quota = 1 - riga["premio"] / 100

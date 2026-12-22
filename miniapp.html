@@ -60162,12 +60162,16 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
     /* (11 dic 2026) una riga del libro in moneta a cifra fissa la cassa non
        la prende (`viaEuroRigheCoin`: solo `coinMercato`); i salvadanai si' */
     if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;
-    /* (11 dic 2026 sera, Andrea in produzione: «perché non vedo la
-       commissione di sbaratto sul tasto?») le cifre fisse CONTANO di nuovo:
-       la regola «solo a intervallo» e' del filo del carrello (non si
-       consiglia di riempirlo fino a una cifra esatta), non della pillola,
-       che dice la piu' bassa di tutte («Da»). Con la regola anche qui, un
-       libro di sole cifre fisse spegneva la pillola */
+    /* SOLO GLI ORDINI A INTERVALLO (22 dic 2026, Andrea: «Deve mostrare
+       solo la percentuale minima di un ordine ad intervallo»): un ordine
+       fisso da 0,15 Monero senza premio faceva leggere «Da +2,0%» a tutti,
+       e valeva solo per un articolo da circa 50 €. I salvadanai sono
+       intervalli. Rovescia l'11 dic sera (le cifre fisse contavano, che un
+       libro di sole cifre fisse spegneva la pillola): da allora resta
+       l'ultimo numero visto (`sbarattoCostoRicordato`). La cassa no: li'
+       una cifra fissa che combacia col conto resta un'offerta buona. Il
+       gemello sul server: `_costo_sbaratto` */
+    if (!(Number(o.euroMax) > Number(o.euro))) continue;
     if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
@@ -60308,7 +60312,8 @@ function renderSbarattoHome(){
 /* L'ULTIMO NUMERO DELLA PILLOLA (12 dic 2026): un numero buono si scrive
    sul telefono; senza numero si rilegge quello, se ha al piu' una
    settimana. PURA a parte il localStorage (che puo' mancare) */
-const SB_HOME_COSTO_CHIAVE = 'barattolo_sb_home_costo';
+/* (22 dic 2026) chiave nuova: i numeri di prima contavano le cifre fisse */
+const SB_HOME_COSTO_CHIAVE = 'barattolo_sb_home_costo2';
 const SB_HOME_COSTO_MAX_MS = 7 * 24 * 3600 * 1000;
 function sbarattoCostoRicordato(c, adesso, vale){
   const ora = adesso || Date.now();
