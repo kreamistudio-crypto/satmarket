@@ -264387,6 +264387,50 @@ def prove_avvisi_dicono_ordine():
     prova("senza numero d'ordine (on-chain vecchio): notifica nuda",
           (222, "ciao", None), mandati[-1])
 
+    # --- (22 dic 2026, prova 46) chi ha pagato in euro non legge «sats» --
+    i = _SORGENTE.index("\nSATS_IN_SOLDI = {") + 1
+    ae = {"re": re}
+    exec(_SORGENTE[i:_SORGENTE.index("\n\n\ndef senza_sats(", i)], ae)
+    exec(pezzo("senza_sats"), ae)
+    ss = ae["senza_sats"]
+    prova("pagato in euro: «i sats» diventa «i soldi», nella lingua di chi legge",
+          ["confermalo nella Mini App per sbloccare i soldi al venditore.",
+           "che avevi confermato, e i soldi partono.",
+           "I tuoi soldi restano nel deposito", "you had confirmed, and the funds leave.",
+           "y los fondos salen."],
+          [ss("confermalo nella Mini App per sbloccare i sats al venditore."),
+           ss("che avevi confermato, e i sats partono."),
+           ss("I tuoi sats restano nel deposito"),
+           ss("you had confirmed, and the sats leave.", "en", "e i sats partono"),
+           ss("y los sats salen.", "es", "e i sats partono")])
+    resi = ["i sats tornano a te", "<b>1.200 sats</b> in arrivo", "<b>1.200</b> sats",
+            "Disputa decisa a tuo favore: poi i sats partono"]
+    prova("...mai un rimborso: quelli gli arrivano in sats davvero", resi,
+          [ss(t) for t in resi])
+    prova("...e il rimborso si riconosce dalla frase italiana anche tradotto",
+          "the sats come back to you",
+          ss("the sats come back to you", "en", "i sats tornano a te"))
+    ce = __import__("sqlite3").connect(":memory:")
+    ce.execute("CREATE TABLE ordini(id INTEGER, compratore_id INTEGER)")
+    ce.executemany("INSERT INTO ordini VALUES(?,?)", [(1, 111), (2, 111)])
+
+    class _Ce:
+        def execute(self, *a):
+            return ce.execute(*a)
+
+        def close(self):
+            pass
+
+    ae.update({"db": _Ce, "_pagato_in_euro": lambda c, n: n == 1,
+               "lingua_di": lambda tg: "it", "in_lingua": lambda tg, t, b=None: (t, b)})
+    exec(pezzo("_avviso_in_euro"), ae)
+    prova("...solo a chi ha comprato quell'ordine, e solo se l'ha pagato in euro",
+          ["e i soldi partono", "e i sats partono", "e i sats partono"],
+          [ae["_avviso_in_euro"](tg, n, "e i sats partono")
+           for tg, n in ((111, 1), (222, 1), (111, 2))])
+    amb["_avviso_in_euro"] = ae["_avviso_in_euro"]
+    gira(no(111, 1, "e i sats partono"))
+    prova("...e `notifica_ordine` ci passa", "e i soldi partono", mandati[-1][1])
     # --- il titolo letto dall'ordine vero (mono e set) ----------------
     import sqlite3
     con = sqlite3.connect(":memory:")

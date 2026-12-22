@@ -20249,14 +20249,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'db8cbcd652';
+const LINGUA_VER = '5c1fe05eb4';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '2e941803c0';
+const LINGUA_VER_ES = '2e826b7116';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -74055,7 +74055,7 @@ async function onchainLiberaDallOrdine(btn, o){
     } else {
       await onchainFirmaProposta(o.onchain.id);
       toast(o.role === 'buyer'
-        ? '🔓 Hai firmato: i sats partono appena il venditore apre la Mini App'
+        ? '✅ Pagamento sbloccato: parte appena chi vende apre Barattolo.'
         : '↩️ Hai firmato il rimborso: parte appena l\'acquirente apre la Mini App', 7000);
     }
   } catch(e) { toast('₿ ' + (e.message || 'errore'), 7000); }
@@ -100106,8 +100106,11 @@ async function onchainCofirmeInAttesa(parole){
          P2P. Una riga scritta da un server manomesso non rilascia niente. */
       if (!(await onchainRicevutoMio(await caricaBitcoin(), parole, o))) continue;
       await onchainFirmaProposta(o.id);
-      fatte.push(`🔓 #${o.id}: firmato il rilascio che avevi confermato`);
-    } catch(e) { fatte.push(`⚠️ #${o.id}: ${e.message || 'errore'}`); }
+      /* (22 dic 2026, prova 46, Andrea: «questa frase non è molto chiara»:
+         diceva «🔓 #27: firmato il rilascio», e l'ordine era il #382) il
+         titolo dell'oggetto e cosa succede adesso, senza numeri interni */
+      fatte.push(`✅ «${o.titolo}»: pagamento sbloccato. Parte appena chi vende apre Barattolo.`);
+    } catch(e) { fatte.push(`⚠️ «${o.titolo}»: ${e.message || 'errore'}`); }
   }
   if (fatte.length) await onchainLeggiOrdini();
   for (const o of onchainOrdini) {
@@ -100119,9 +100122,10 @@ async function onchainCofirmeInAttesa(parole){
     if (o.proposta.verso !== o.ruolo && !onchainPrimaDiChiVende(o)) continue;
     try {
       const no = await onchainCofirma(o, parole);
-      fatte.push(no ? `⚠️ #${o.id}: non co-firmato — ${no}`
-                    : `✅ #${o.id}: co-firmato, i sats sono partiti`);
-    } catch(e) { fatte.push(`⚠️ #${o.id}: ${e.message || 'errore'}`); }
+      fatte.push(no ? `⚠️ «${o.titolo}»: il tuo telefono non ha firmato — ${no}`
+        : o.proposta.verso === o.ruolo ? `✅ «${o.titolo}»: fatto, i sats sono in arrivo.`
+        : `✅ «${o.titolo}»: fatto, il pagamento è partito.`);
+    } catch(e) { fatte.push(`⚠️ «${o.titolo}»: ${e.message || 'errore'}`); }
   }
   return fatte;
 }
@@ -100184,7 +100188,7 @@ async function onchainCofirmeInSottofondo(){
     if (typeof raccolteCofirmeInAttesa === 'function')
       fatte.push(...await raccolteCofirmeInAttesa(parole));
     if (fatte.length) {
-      toast('₿ ' + fatte.join(' · '), 7000);
+      toast(fatte.join(' · '), 7000);
       /* l'ordine di sempre si e' chiuso sul server: «Ordini» lo dice */
       try { await loadOrders(); renderOrders(); } catch(e) {}
     }
