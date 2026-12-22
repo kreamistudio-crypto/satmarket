@@ -13,7 +13,9 @@ per HTTP (TestClient, la app vera):
 - la copertura di adesso: intervalli e salvadanai, cifra per cifra, e i
   nomi per la riga «Adesso mancano…» del salvadanaio;
 - l'avviso ai moderatori: da tre persone in su, una volta ogni sei ore,
-  senza dire chi.
+  senza dire chi;
+- «i salvadanai sono vuoti» a chi vende anche quando in cassa non c'e'
+  nessuna offerta, coi tetti di sempre.
 
 USO:  python collaudo_sbaratto_liquidita.py
 """
@@ -25,10 +27,21 @@ import collaudo_lnbits_muto as banco
 from collaudo_lnbits_muto import come, prova
 
 
+def mezzogiorno():
+    """L'OROLOGIO FINTO: le prove girano sempre da mezzogiorno di oggi (UTC).
+    «Ieri» e «oggi» qui contano, e vicino a mezzanotte un acquisto di ieri
+    finirebbe oggi."""
+    vero = time.time
+    partenza = vero()
+    base = partenza // 86400 * 86400 + 43200
+    time.time = lambda: base + (vero() - partenza)
+
+
 def main():
     print("=" * 58)
     print("  $₿ARATTO: LA LIQUIDITA' BASTA? — il giro vero")
     print("=" * 58)
+    mezzogiorno()
     banco.avvio()
     SRV = banco.SRV
     from fastapi.testclient import TestClient
@@ -178,6 +191,67 @@ def main():
           (giro(time.time() + 86400), len(detti)))
     asyncio.run(SRV._giro_casse_sbaratto())
 
+    # ---- 2 bis) il messaggio a chi ha il salvadanaio -----------------------
+    print("\n[«i salvadanai sono vuoti» anche quando non c'e' nessuna offerta]")
+    prova("i sats che mancano di sicuro: il capo basso della fascia, 10 € nella prima",
+          [10_000, 10_000, 50_000, 500_000, 0],
+          [SRV.sbaratto_domanda_sats(f, e) for f, e in (
+              (10, 1e5), (25, 1e5), (100, 1e5), (0, 1e5), (50, 0))])
+    vuoti = []
+
+    async def a_chi_vende(tg, testo, *a, **k):
+        vuoti.append((tg, testo))
+    SRV.notifica, notifica_vera = a_chi_vende, SRV.notifica
+    SRV.salvadanaio_attivo = lambda: True
+    SRV.salvadanaio_chi_vende = lambda tg: True
+    SRV._P2P_INFO["fee"] = 0.006
+    SRV._tabelle_salvadanaio(con)
+    SRV._tabelle_riacquisto(con)
+    for tg in (222, 333, 701):
+        con.execute("INSERT INTO salvadanaio_conti(tg_id, acceso, metodi, recapiti) VALUES(?,1,?,?)",
+                    (tg, '["SEPA Instant"]', '{"SEPA Instant": "IT60X0542811101000000123456"}'))
+    con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) "
+                "VALUES(333, 40000, 'versato', 'v')")
+    con.commit()
+
+    def riparti():
+        SRV._riacquisto_freno["domanda"] = 0
+        con.execute("UPDATE salvadanaio_conti SET domanda_ultimo=0")
+        con.commit()
+        vuoti.clear()
+    riparti()
+    for esito in ("si", "altra", "poco"):
+        cassa(701, fascia=100, esito=esito)
+    cassa(999, fascia=100), cassa(702, fascia=0)
+    prova("trovata, in un'altra moneta, solo per cifre piu' grandi, un moderatore, "
+          "oltre il tetto del salvadanaio: nessuno riceve niente", [], vuoti)
+    cassa(701, fascia=50)
+    prova("un salvadanaio con 40.000 sats copre da 25 €: non si scrive «sono vuoti»", [], vuoti)
+    prova("nessuna offerta, da 50 €: lo sa chi ha il salvadanaio, non chi compra",
+          ((200, {"ok": True}), [222, 333], {SRV.TESTO_DOMANDA_SALVADANAIO}),
+          (cassa(701, fascia=100), sorted(tg for tg, _t in vuoti), {t for _tg, t in vuoti}))
+    cassa(703, fascia=100)
+    SRV._riacquisto_freno["domanda"] = 0
+    cassa(704, fascia=100)
+    prova("...una volta ogni mezz'ora, e una al giorno a testa: il secondo giro "
+          "raggiunge solo chi prima comprava", [222, 333, 701], sorted(tg for tg, _t in vuoti))
+    riparti()
+    SRV.SALVADANAIO_AVVISO_DOMANDA = False
+    cassa(705, fascia=100)
+    SRV.SALVADANAIO_AVVISO_DOMANDA = True
+    prova("...con la sua leva spenta, niente", [], vuoti)
+
+    async def rotta(*a, **k):
+        raise RuntimeError("telegram giu'")
+    SRV.notifica = rotta
+    prova("se il messaggio non parte, a chi compra non arriva un errore",
+          (200, {"ok": True}), cassa(706, fascia=100))
+    SRV.notifica = notifica_vera
+    con.execute("DELETE FROM salvadanaio_movimenti WHERE rif='v'")
+    con.execute("DELETE FROM salvadanaio_conti")
+    con.commit()
+    asyncio.run(SRV._giro_casse_sbaratto())
+
     # ---- 3) gli acquisti --------------------------------------------------
     print("\n[gli acquisti: somme, mai di uno solo]")
     ora = int(time.time())
@@ -229,6 +303,12 @@ def main():
     prova("...e da sempre c'e' anche quello vecchio, con la sua moneta",
           (7, [{"moneta": "EUR", "n": 6}, {"moneta": "USDT", "n": 1}]),
           (per["0"]["acquisti"]["conclusi"], per["0"]["acquisti"]["monete"]))
+    prova("...ma i suoi importi tacciono: uno in piu' si leggerebbe per differenza",
+          (None, None, None, 0), tuple(per["0"]["acquisti"][k] for k in
+                                       ("sats", "sats_tipico", "secondi_tipico", "sommati")))
+    tanti = [{"quando": 0, "secondi": 60, "sats": 1000, "esito": "concluso", "moneta": "EUR"}] * 10
+    prova("...con zero in piu', o almeno cinque, si dicono", [None, 5000, 10_000], [
+        SRV.sbaratto_acquisti_di(tanti[:n], 0, 86400, 5)["sats"] for n in (9, 5, 10)])
     testo = json.dumps(per)
     prova("nella risposta nessun id, nessun ordine, nessuna cifra esatta", [],
           [x for x in ("111", "222", "9001", "12345", "ord-1", "777777") if x in testo])

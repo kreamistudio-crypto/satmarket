@@ -111737,6 +111737,7 @@ function viaEuroAccanto(paga, sats){
    moneta e l'esito (la pagina Privacy lo dice): quale articolo resta qui,
    nel telefono, solo per non contarlo due volte nello stesso giorno. */
 const SB_CASSE_FASCE = [10, 25, 50, 100, 250, 500];   // gemella di SBARATTO_FASCE
+const SB_CASSE_CAMBIO = 1.01;   // 100 € rifatti dai sats possono dare 100,01
 const SB_CASSE_VISTE = 'barattolo_sb_casse';          // {g: giorno, v: [casse gia' contate]}
 let sbCassaConto = null;   // {chiave, sats, giri}: la cassa che aspetta il suo esito
 let sbCasseOggi = null;    // la copia di SB_CASSE_VISTE, anche dove il telefono non ricorda
@@ -111762,12 +111763,12 @@ function sbarattoContaCassa(sats){
     if ((e === '' || (e && !(euro > 0))) && ++c.giri < 5) { setTimeout(giro, 3000); return; }
     sbCassaConto = null;
     /* sopra il tetto in euro di $₿aratto l'offerta non c'e' per scelta nostra */
-    if (!e || !(euro > 0) || (myViaEuroMax > 0 && euro > myViaEuroMax)) return;
+    if (!e || !(euro > 0) || (myViaEuroMax > 0 && euro > myViaEuroMax * SB_CASSE_CAMBIO)) return;
     sbarattoCasseViste().push(chiave);
     try { localStorage.setItem(SB_CASSE_VISTE, JSON.stringify(sbCasseOggi)); } catch(x) {}
     fetch(`${API_BASE}/sbaratto/cassa`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
-      body: JSON.stringify({fascia: SB_CASSE_FASCE.find(f => euro <= f) || 0,
+      body: JSON.stringify({fascia: SB_CASSE_FASCE.find(f => euro <= f * SB_CASSE_CAMBIO) || 0,
                             esito: e, moneta: viaEuroMonetaVoluta() || viaEuroValuta()})}).catch(() => {});
   };
   setTimeout(giro, 3000);
