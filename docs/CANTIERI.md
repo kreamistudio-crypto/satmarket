@@ -104692,6 +104692,8 @@ COM'È FATTO. Dentro il giro del quadro dei servizi, ogni cinque minuti: `_disco
 
 PROVATO. In `prove_quadro_servizi`: soglia, leva a 0, testo, il conto come `df` con un `shutil` di cartone, il giro intero (tre passate un avviso, riavvio col timbro zero avvisi, timbro che non si scrive un avviso), istanza di prova muta, la chiamata nel giro e il timbro prima dell'invio. Controprova: senza il giorno in RAM, a timbro rotto gli avvisi diventano cinque su cinque giri. MAI visto dal vivo: in produzione parla solo sopra l'80%.
 
+LA REVISIONE DELLA 35ª (22 dic sera) ha trovato il buco più grosso: `_guarda_disco` stava DOPO `_servizi_giro` nello stesso try, e `_servizi_giro` scrive nel database. A disco pieno solleva, e l'allarme taceva proprio nel caso per cui esiste. Adesso il disco va per primo, con un try suo. Provato col giro del quadro intero: `_servizi_giro` che solleva come sqlite a disco pieno, il `timbro_scrivi` VERO su un database che non scrive, l'avviso parte una volta in tre giri. Controprova: rimesso dov'era, zero avvisi. LEZIONE: un allarme per un guasto non si appoggia a niente che quel guasto rompe.
+
 ## «Avvisami quando scende»: un messaggio quando la commissione $₿aratto va sotto la tua percentuale (22 dic 2026, cantiere avviso-commissione; Andrea: «voglio ricevere una notifica quando la commissione di sbaratto è inferiore ad un X percentuale», «filtrabile anche per le varie valute»)
 
 DECISO DA ANDREA (22 dic, sulle foto della bozza: «Perfetto, va bene»). La riga sotto la commissione di oggi e in Profilo → Avvisi, il foglio con − e +, le pillole delle valute con la commissione di adesso, i testi del messaggio, al massimo un avviso al giorno. Sotto lo zero la soglia è uno sconto.

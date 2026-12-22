@@ -20917,6 +20917,15 @@ async def orologio_servizi():
     dell'errore e lascia partire il prossimo."""
     ultimo_cert = 0.0
     while True:
+        # IL DISCO PER PRIMO, COL SUO TRY (22 dic 2026, revisione della
+        # 35ª): `_servizi_giro` scrive nel database, e a disco PIENO
+        # solleva — dentro lo stesso try l'allarme del disco tacerebbe
+        # proprio nel caso per cui esiste.
+        try:
+            await _guarda_disco(time.time())
+        except Exception as e:
+            print(f"⚠️ Disco: controllo saltato ({type(e).__name__}): il "
+                  "prossimo riparte da solo", flush=True)
         try:
             adesso = time.time()
             for chiave, nome, verso, minuti in await asyncio.to_thread(
@@ -20925,7 +20934,6 @@ async def orologio_servizi():
                 await notifica_admin(
                     _servizi_testo_avviso(chiave, nome, verso, minuti),
                     argomento="errori")
-            await _guarda_disco(adesso)
             if not MODALITA_COLLAUDO and \
                     adesso - ultimo_cert >= SERVIZI_CERT_OGNI_S:
                 ultimo_cert = adesso

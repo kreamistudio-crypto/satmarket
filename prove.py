@@ -143642,11 +143642,68 @@ def prove_quadro_servizi():
     prova("sull'istanza di prova e in collaudo tace (lì c'è pulizia.sh)", (0, 0),
           (len(giro(amb_giro({}, prova_ids=[111]), 1)),
            len(giro(amb_giro({}, collaudo=True), 1))))
-    prova("il giro del quadro lo chiama, e il timbro si scrive PRIMA di mandare",
-          (True, True),
-          ("            await _guarda_disco(adesso)\n" in pezzo("orologio_servizi"),
-           pezzo("_guarda_disco").index("timbro_scrivi(TIMBRO_DISCO")
-           < pezzo("_guarda_disco").index("await notifica_admin(")))
+    prova("il timbro si scrive PRIMA di mandare", True,
+          pezzo("_guarda_disco").index("timbro_scrivi(TIMBRO_DISCO")
+          < pezzo("_guarda_disco").index("await notifica_admin("))
+
+    # A DISCO PIENO, DAVVERO (22 dic 2026, revisione della 35ª): il giro
+    # del quadro intero, con `_servizi_giro` che solleva come fa sqlite
+    # a disco pieno e il timbro_scrivi VERO su un database che non
+    # scrive. L'avviso deve partire lo stesso, una volta sola.
+    class _Fermo(Exception):
+        pass
+
+    def giro_quadro(sorgente, giri=3):
+        amb = amb_giro({})
+        mandati, stampe = [], []
+
+        def _db():
+            raise _sq_pieno.OperationalError("database or disk is full")
+
+        async def notifica_admin(t, argomento=""):
+            mandati.append(argomento)
+
+        async def _to_thread(f, *a):
+            return f(*a)
+        conti = {"sonni": 0}
+
+        async def _dormi(s):
+            conti["sonni"] += 1
+            if conti["sonni"] >= giri:
+                raise _Fermo()
+
+        def _giro_rotto(adesso):
+            raise _sq_pieno.OperationalError("database or disk is full")
+        amb.update(notifica_admin=notifica_admin, db=_db, time=time, os=os,
+                   DB="/srv/dati/x.db", _servizi_giro=_giro_rotto,
+                   print=lambda *a, **k: stampe.append(" ".join(map(str, a))),
+                   asyncio=type("A", (), {"to_thread": staticmethod(_to_thread),
+                                          "sleep": staticmethod(_dormi)}))
+        amb.pop("timbro_scrivi")
+        exec(pezzo("timbro_scrivi"), amb)
+        exec("async " + sorgente, amb)
+        try:
+            _aio.run(amb["orologio_servizi"]())
+        except _Fermo:
+            pass
+        return mandati, stampe
+    import sqlite3 as _sq_pieno
+    mandati_q, stampe_q = giro_quadro(pezzo("orologio_servizi"))
+    prova("a disco PIENO (il giro dei servizi solleva, il timbro vero non "
+          "si scrive): l'avviso parte, una volta in tre giri, negli errori",
+          (["errori"], True, True),
+          (mandati_q, any("Timbro «disco_pieno» non scritto" in t for t in stampe_q),
+           any("Servizi: giro saltato" in t for t in stampe_q)))
+    vecchio = pezzo("orologio_servizi")
+    i = vecchio.index("        # IL DISCO PER PRIMO")
+    f = vecchio.index("        try:\n            adesso = time.time()")
+    vecchio = vecchio[:i] + vecchio[f:].replace(
+        '                    argomento="errori")\n',
+        '                    argomento="errori")\n'
+        '            await _guarda_disco(adesso)\n', 1)
+    prova("controprova: col disco DOPO il giro dei servizi, nello stesso try "
+          "(il 99e0fa90), a disco pieno l'allarme taceva", [],
+          giro_quadro(vecchio)[0])
 
 
 def _ronda_nodo_modulo():
