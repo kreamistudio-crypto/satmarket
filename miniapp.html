@@ -19383,7 +19383,12 @@
      specificita' (`html.fuori-telegram` davanti), mai con !important.
      SOLO IMPAGINAZIONE: niente JavaScript, niente testi, passi,
      bottoni o importi toccati. Il perche' di ogni misura sta in
-     CANTIERI, «Lo schermo largo». */
+     CANTIERI, «Lo schermo largo».
+     ⚠️ 22 DIC 2026, DECISIONE DEL PROPRIETARIO (issue #45, docs/decisions/0001): la
+     regola diventa «niente di nuovo al TELEFONO» (dritto, girato, APK, Mini App). Le
+     tre condizioni sopra valgono per tutto il blocco TRANNE le pagine delle sezioni,
+     in coda (dal blocco «le pagine delle sezioni a pieno schermo» a «FINE DELLE SEZIONI SU TABLET
+     E PC»), che stanno larghe anche sul tablet e in Telegram Desktop. */
 
   /* ---- sotto i 768, col mouse: la finestra stretta del computer ----
      L'impaginazione resta quella del telefono, ma senza il tetto dei
@@ -19921,35 +19926,43 @@
      macro categorie non sono pieno schermo, anche quelle»): da 1024 la pagina e le sue foto
      prendono tutta la finestra, il contenuto sta in una colonna da 1280 centrata, le liste
      diventano griglie, la ricerca e il cruscotto restano larghi quanto si legge (760).
-     ⚠️ DAL 22 DIC 2026 (cantiere 45 sezioni-responsive, issue #45) DA 768 E NON PIU' DA 1024,
-     la soglia dello schermo largo: fra 768 e 1023 la finestra del PC vedeva la colonna da
-     telefono di 560 px con 100-230 px vuoti per lato. Sempre col mouse (o senza puntatore),
-     come ogni soglia di questo blocco: telefono, tablet, APK e Mini App non vedono niente
-     (`prove_schermo_largo`). Le misure sono le custom property di `#view-sezione` («LE MISURE
-     DELLE SEZIONI IN UN POSTO SOLO») ---- */
-  @media (min-width:768px) and (hover:hover) and (pointer:fine),(min-width:768px) and (any-pointer:none){
-    html.fuori-telegram #view-sezione{max-width:none;--szpad:max(24px,calc((100vw - var(--sz-colonna)) / 2))}
-    html.fuori-telegram #sezPagina{padding-inline:var(--szpad)}
-    html.fuori-telegram #sezPagina > .sz-scena,html.fuori-telegram #sezPagina > .sz-lv-testa{margin-left:calc(-1 * var(--szpad));margin-right:calc(-1 * var(--szpad))}
-    html.fuori-telegram #sezPagina > .sz-lv-testa{padding-inline:var(--szpad)}
-    html.fuori-telegram #sezPagina .sz-vetro,html.fuori-telegram #sezPagina .sz-mt-cerca,html.fuori-telegram #sezPagina .sz-lb-cerca,
-    html.fuori-telegram #sezPagina .sz-gc-cerca,html.fuori-telegram #sezPagina .sz-lv-foglio,html.fuori-telegram #sezCruscotto{max-width:min(var(--sz-leggibile),100% - 28px);margin-left:auto;margin-right:auto}
+     ⚠️ DAL 22 DIC 2026 (cantiere 45 sezioni-responsive, issue #45) DA 768 E NON PIU' DA 1024.
+     ⚠️ E, STESSO GIORNO, DECISIONE DEL PROPRIETARIO SULLA ISSUE #45: le sezioni stanno larghe
+     anche sul TABLET (dritto e girato, a dito) e nella Mini App di TELEGRAM DESKTOP. E' l'unica
+     eccezione alla regola dello schermo largo «niente di nuovo al tablet e alla Mini App»
+     (Architettura, «LO SCHERMO LARGO»; docs/decisions/0001): vale SOLO per questo pezzo, dal
+     commento qui sopra a «FINE DELLE SEZIONI SU TABLET E PC». La soglia e' quella di casa di
+     `#app` (da 768, alto piu' di 500 o col mouse), che il telefono non vede mai: dritto e'
+     sotto i 768, girato e' alto 500 o meno e a dito (resta al suo blocco «di traverso»).
+     Le regole portano `html:root` al posto di `html.fuori-telegram`: stesso peso, cosi' sul
+     PC tutto resta al pixel com'era. Le misure sono le custom property di `#view-sezione`
+     («LE MISURE DELLE SEZIONI IN UN POSTO SOLO») ---- */
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){
+    /* sul tablet e dentro Telegram `#app` ha il tetto di casa (960, 1160 da 1024): mentre una
+       sezione e' aperta il tetto si toglie, come fa lo schermo largo col mouse */
+    html:root body.con-sezione #app{max-width:none}
+    html:root #view-sezione{max-width:none;--szpad:max(24px,calc((100vw - var(--sz-colonna)) / 2))}
+    html:root #sezPagina{padding-inline:var(--szpad)}
+    html:root #sezPagina > .sz-scena,html:root #sezPagina > .sz-lv-testa{margin-left:calc(-1 * var(--szpad));margin-right:calc(-1 * var(--szpad))}
+    html:root #sezPagina > .sz-lv-testa{padding-inline:var(--szpad)}
+    html:root #sezPagina .sz-vetro,html:root #sezPagina .sz-mt-cerca,html:root #sezPagina .sz-lb-cerca,
+    html:root #sezPagina .sz-gc-cerca,html:root #sezPagina .sz-lv-foglio,html:root #sezCruscotto{max-width:min(var(--sz-leggibile),100% - 28px);margin-left:auto;margin-right:auto}
     /* (22 dic: sotto i 816 px la ricerca resta dentro i bordi del riquadro della foto, 14 px per lato) */
-    html.fuori-telegram #sezPagina .sz-tit{text-align:center}
-    html.fuori-telegram #sezPagina .sz-esp-riga{justify-content:center}
-    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila),html.fuori-telegram #sezShoppy.sz-lista{display:grid;
+    html:root #sezPagina .sz-tit{text-align:center}
+    html:root #sezPagina .sz-esp-riga{justify-content:center}
+    html:root #sezLista.sz-lista:not(.sz-fila),html:root #sezShoppy.sz-lista{display:grid;
       /* due per riga anche quando 340 non ci stanno (768-1023: 337 l'una), poi auto-fill */
       grid-template-columns:repeat(auto-fill,minmax(min(var(--sz-card-min),calc(50% - 9px)),1fr));gap:18px;padding:0 14px}
-    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila) > *,html.fuori-telegram #sezShoppy.sz-lista > *{margin:0}
-    html.fuori-telegram #sezLista .sz-sats,html.fuori-telegram #sezLista .sz-prestbox,html.fuori-telegram #sezLista #sezVicino,
-    html.fuori-telegram #sezLista .sz-bb-ord,html.fuori-telegram #sezLista .sz-bb-vuoto,html.fuori-telegram #sezLista h2.sz-h2,
-    html.fuori-telegram #sezLista .sz-bb-sub,html.fuori-telegram #sezLista .sz-vuoto{grid-column:1 / -1}
+    html:root #sezLista.sz-lista:not(.sz-fila) > *,html:root #sezShoppy.sz-lista > *{margin:0}
+    html:root #sezLista .sz-sats,html:root #sezLista .sz-prestbox,html:root #sezLista #sezVicino,
+    html:root #sezLista .sz-bb-ord,html:root #sezLista .sz-bb-vuoto,html:root #sezLista h2.sz-h2,
+    html:root #sezLista .sz-bb-sub,html:root #sezLista .sz-vuoto{grid-column:1 / -1}
     /* ₿ENZINA DA PC: la foto e' verticale e a 1920 px verrebbe alta ~3.400 px, con la macchina dietro
        gli annunci; qui un riquadro fisso, e la macchina tagliata a meta' altezza resta sotto il titolo */
-    html.fuori-telegram .sz-motori .sz-fondo{aspect-ratio:auto;height:820px}
-    html.fuori-telegram .sz-motori .sz-fondo .ft{background-position:center 52%}
-    html.fuori-telegram #sezLista.sz-fila .sz-bv{flex:0 0 380px}
-    html.fuori-telegram #sezPagina .sz-bt-griglia{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:28px 22px}
+    html:root .sz-motori .sz-fondo{aspect-ratio:auto;height:820px}
+    html:root .sz-motori .sz-fondo .ft{background-position:center 52%}
+    html:root #sezLista.sz-fila .sz-bv{flex:0 0 380px}
+    html:root #sezPagina .sz-bt-griglia{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:28px 22px}
     /* ---- LE SEZIONI DA PC, SECONDO GIRO (17 dic 2026, cantiere sezioni-pc, Andrea: «le foto in
        alcune occasioni si ripetono, poi la foto principale è troppo allargata»). Il telefono non
        cambia: tutto qui dentro, sotto lo stesso giudice del primo giro. */
@@ -19957,10 +19970,10 @@
        stanno a un indice fisso, pensato per la colonna del telefono; a tre per riga lasciavano una
        scheda sola su una riga (₿enzina: il camper da solo). Con «dense» le schede dopo riempiono il
        buco, le strisce larghe restano dove sono */
-    html.fuori-telegram #sezLista.sz-lista:not(.sz-fila),html.fuori-telegram #sezShoppy.sz-lista{grid-auto-flow:row dense}
+    html:root #sezLista.sz-lista:not(.sz-fila),html:root #sezShoppy.sz-lista{grid-auto-flow:row dense}
     /* IL QUADERNO DEI LIBRI UNO SOLO: dietro i libri era alto il 122% della finestra e largo quanto
        ne veniva (~610 px), e da PC si ripeteva tre volte in fila. Qui copre la finestra, una volta */
-    html.fuori-telegram .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}
+    html:root .sz-libri .sz-scena .ft{background-size:cover;background-repeat:no-repeat}
     /* LE FOTO IN CIMA IN UN RIQUADRO (17 dic 2026, scelta B di Andrea): B&B, Libri, Gift₿ox e la
        parete della ₿ottega hanno foto fatte per il telefono (864-1100 px di larghezza), e a tutta
        finestra venivano ingrandite fino a quasi il doppio e tagliate sopra e sotto. Qui stanno in un
@@ -19970,42 +19983,54 @@
        e ai lati la stessa foto sfocata. Andrea: «non mi piace proprio per niente», e non si ripropone.
        Scartate con lei la A (i lati sfumati nel colore della pagina), la C (la foto a tutta larghezza
        di prima) e per ora la D (foto larghe nuove con Flow). */
-    html.fuori-telegram #sezPagina{--szcol:calc(var(--szpad) + 14px)}
-    html.fuori-telegram .sz-bnb .sz-bb-fondo,html.fuori-telegram .sz-libri .sz-fondo,html.fuori-telegram .sz-gift .sz-fondo{
+    html:root #sezPagina{--szcol:calc(var(--szpad) + 14px)}
+    html:root .sz-bnb .sz-bb-fondo,html:root .sz-libri .sz-fondo,html:root .sz-gift .sz-fondo{
       left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.25)}
     /* ...la ₿ottega ha la foto nel CSS della testa, che ha dentro il foglietto: la foto passa a
        uno strato sotto, col riquadro uguale; la testa resta larga e senza fondo */
-    html.fuori-telegram .sz-lavoro .sz-lv-testa{background:transparent;box-shadow:none;isolation:isolate}
-    html.fuori-telegram .sz-lavoro .sz-lv-testa::after{content:'';position:absolute;z-index:-1;
+    html:root .sz-lavoro .sz-lv-testa{background:transparent;box-shadow:none;isolation:isolate}
+    html:root .sz-lavoro .sz-lv-testa::after{content:'';position:absolute;z-index:-1;
       left:var(--szcol);right:var(--szcol);top:14px;bottom:0;border-radius:28px;box-shadow:0 18px 40px rgba(0,0,0,.25);
       background:#2d4a3a url('/assets/sezioni/lavoro.webp') 50% 67%/cover no-repeat}
     /* ...₿ENZINA COME LE ALTRE (17 dic 2026, Andrea: «perché nella parte benzina c'è l'immagine a
        pieno schermo? Dovrebbe essere come le altre»): la pista nello stesso riquadro, alta come
        prima (820) */
-    html.fuori-telegram .sz-motori .sz-fondo{left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden;
+    html:root .sz-motori .sz-fondo{left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden;
       box-shadow:0 18px 40px rgba(0,0,0,.35)}
     /* GLI SFONDI DIETRO GLI ANNUNCI LARGHI QUANTO LE CARD (17 dic 2026, Andrea: «nella sezione
        lavoro anche lo sfondo dei vari annunci deve essere largo quanto le card, non a pieno
        schermo. Stessa cosa anche nei libri»): la lavagna della ₿ottega e il quaderno dei Libri
        restano fermi dietro mentre si scorre, ma fra i bordi degli annunci, con gli angoli tondi;
        ai lati il colore della pagina */
-    html.fuori-telegram #sezPagina > .sz-scena{margin-left:14px;margin-right:14px;border-radius:28px}
+    html:root #sezPagina > .sz-scena{margin-left:14px;margin-right:14px;border-radius:28px}
     /* ₿ANCHETTO E ₿ENESSERE COME LE ALTRE (18 dic 2026, Andrea: «devono essere uguali come
        struttura e stile alle altre sezioni»): la foto di testa nello stesso riquadro largo quanto
        gli annunci, angoli tondi e ombra; nate dopo il secondo giro, a tutta finestra restavano */
-    html.fuori-telegram .sz-mangiare .sz-fondo,html.fuori-telegram .sz-olistica .sz-fondo{
+    html:root .sz-mangiare .sz-fondo,html:root .sz-olistica .sz-fondo{
       left:var(--szcol);right:var(--szcol);top:14px;border-radius:28px;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.25)}
     /* ...e sotto la foto le strisce a riga intera: i giorni, «Di persona/Online», l'orario del
        giorno e i trattamenti (nella griglia delle sezioni finivano a pezzi, uno per colonna) */
-    html.fuori-telegram #sezLista .sz-ol-giorni,html.fuori-telegram #sezLista .sz-ol-dove,
-    html.fuori-telegram #sezLista .sz-ol-orario,html.fuori-telegram #sezLista .sz-bt-griglia,
-    html.fuori-telegram #sezLista .sz-altri{grid-column:1 / -1}
-    html.fuori-telegram #sezLista .sz-ol-giorni,html.fuori-telegram #sezLista .sz-ol-dove{justify-content:center;padding-inline:0}
-    html.fuori-telegram #sezLista .sz-ol-orario{margin:0}
+    html:root #sezLista .sz-ol-giorni,html:root #sezLista .sz-ol-dove,
+    html:root #sezLista .sz-ol-orario,html:root #sezLista .sz-bt-griglia,
+    html:root #sezLista .sz-altri{grid-column:1 / -1}
+    html:root #sezLista .sz-ol-giorni,html:root #sezLista .sz-ol-dove{justify-content:center;padding-inline:0}
+    html:root #sezLista .sz-ol-orario{margin:0}
     /* ₿enessere non ha la riga «Quando? / Quanti siete?»: il riquadro piu' basso, cosi'
        «Questa settimana» sta sotto la foto come i titoli delle altre sezioni */
-    html.fuori-telegram .sz-olistica .sz-fondo{height:600px}
+    html:root .sz-olistica .sz-fondo{height:600px}
   }
+  /* IL MONITOR GRANDE (22 dic 2026, decisione del proprietario sulla issue #45): la colonna
+     delle sezioni cresce con lo schermo, e con lei il riquadro della foto di testa — 1600 da
+     1920 px (4 schede per riga), 1920 da 2400 (5 per riga). Le foto (864-2000 px) vengono
+     ingrandite: e' la scelta del proprietario, che rovescia per questo caso il «troppo
+     allargata» del 17 dic; foto larghe nuove resterebbero la cura migliore */
+  @media (min-width:1920px) and (min-height:501px),(min-width:1920px) and (pointer:fine){
+    html:root #view-sezione{--sz-colonna:1600px}
+  }
+  @media (min-width:2400px) and (min-height:501px),(min-width:2400px) and (pointer:fine){
+    html:root #view-sezione{--sz-colonna:1920px}
+  }
+  /* ---- FINE DELLE SEZIONI SU TABLET E PC ---- */
 </style>
 <script>
 /* Anti-flash: il tema giusto PRIMA del primo paint. La logica completa

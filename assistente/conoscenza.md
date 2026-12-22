@@ -195,7 +195,7 @@ Le sezioni sopra il Market (dal 13 dicembre 2026, se nelle REGOLAZIONI del panne
 <!-- pezzo libro-029 | libro -->
 ## Libro · Comprare nel mercatino (8/58)
 
-Le sezioni sul computer (il sito aperto nel browser, col mouse), dal 22 dicembre 2026: la pagina di una sezione usa tutta la larghezza già da una finestra larga 768 pixel (prima solo da 1024): gli annunci stanno in una griglia, due per riga nelle finestre strette e tre in quelle larghe, dentro una colonna al centro che non supera i 1280 pixel nemmeno sui monitor grandissimi; la ricerca e il cruscotto restano larghi quanto si legge comodo, e la foto in cima sta in un riquadro largo quanto gli annunci. Sul telefono, sul tablet e nella Mini App dentro Telegram la sezione resta una colonna come prima; col dito i tasti piccoli («Azzera» del cruscotto di ₿enzina, «Comprali nel P2P», il − e + di «Quanti siete?», le pillole «Di persona / Online») si prendono anche toccando un po' accanto.
+Le sezioni su computer e tablet, dal 22 dicembre 2026: la pagina di una sezione (B&Barattolo, Li₿rattolo, ₿enzina, ₿ottega, Gift₿ox, ₿anchetto, ₿enessere) usa tutta la larghezza da 768 pixel in su, sul computer (nel browser e anche nella Mini App di Telegram Desktop) e sul tablet, dritto o girato: gli annunci stanno in una griglia, due per riga su un tablet o una finestra stretta, tre su uno schermo da computer, quattro da 1920 pixel e cinque sui monitor grandissimi (da 2400), dentro una colonna al centro che cresce con lo schermo; la ricerca e il cruscotto restano larghi quanto si legge comodo, e la foto in cima sta in un riquadro largo quanto gli annunci. Sul telefono (anche girato, nell'app per Android o nella Mini App) la sezione resta una colonna come prima. Col dito i tasti piccoli («Azzera» del cruscotto di ₿enzina, «Comprali nel P2P», il − e + di «Quanti siete?», le pillole «Di persona / Online») si prendono anche toccando un po' accanto.
 
 <!-- pezzo libro-030 | libro -->
 ## Libro · Comprare nel mercatino (9/58)
@@ -5497,4 +5497,12 @@ pubblico: no
 frase: Barattolo ora parla anche tedesco e francese: tutta l'app, i messaggi del bot e gli avvisi, più i titoli e le descrizioni degli annunci tradotti in automatico. Tocca la 🌍 in home e scegli 🇩🇪 Deutsch o 🇫🇷 Français.
 dove: home → pillola 🌍 → «Lingua» e «Vedi annunci da»; oppure Profilo → «🌐 Lingua».
 leva: LINGUA_TEDESCO
+pubblico: sì
+
+<!-- pezzo novita-365 | novita -->
+## Novità · 2026-12-22 · sezioni-tablet-e-monitor
+
+frase: Le sezioni di Barattolo ora stanno larghe anche sul tablet (dritto o girato) e nella Mini App di Telegram Desktop, con due o tre annunci per riga; sui monitor grandi la pagina cresce fino a cinque annunci per riga.
+dove: Esplora → una linguetta delle sezioni (B&B, Libri, Motori, Lavoro, Gift card, Mangiare, Olistica), da tablet o computer.
+leva: nessuna
 pubblico: sì

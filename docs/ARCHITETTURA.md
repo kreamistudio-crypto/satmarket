@@ -3273,6 +3273,12 @@
   in ogni @media (telefoni, tablet e APK sono a dito e restano quelli
   di prima). I blocchi DESKTOP (≥768) e DESKTOP LARGO (≥1024) di sopra
   restano com'erano: valgono ancora dentro Telegram Desktop.
+  ⚠️ 22 DIC 2026, DECISIONE DEL PROPRIETARIO (issue #45,
+  docs/decisions/0001): la regola diventa «niente di nuovo al TELEFONO»
+  (dritto, girato, APK, Mini App). Le pagine delle sezioni, e solo loro,
+  stanno larghe anche sul tablet e in Telegram Desktop: il loro pezzo in
+  coda al blocco chiede la soglia di casa di `#app` e porta `html:root`
+  (vedi «LE SEZIONI SU OGNI SCHERMO», piu' sotto).
   Le soglie: da 768 niente tetto, e il menu' resta la topbar IN ALTO
   a ogni larghezza, larga quanto la finestra coi margini di `--pad` (16,
   24 da 1280, 32 da 1600): la colonna a sinistra dei primi giorni (88 px
@@ -41995,17 +42001,25 @@ property su `#view-sezione` accanto alla regola di base: `--sz-colonna`
 (1280, la colonna del contenuto), `--sz-leggibile` (760, ricerca,
 cruscotto, foglietti) e `--sz-card-min` (340, la scheda piu' stretta
 della griglia); il blocco «LE PAGINE DELLE SEZIONI A PIENO SCHERMO» le
-legge e non ha numeri suoi. Il blocco scatta da 768 col mouse (era 1024:
-la finestra stretta del PC vedeva la colonna da telefono di 560), e la
+legge e non ha numeri suoi. Il blocco scatta da 768 (era 1024 col mouse:
+la finestra stretta del PC vedeva la colonna da telefono di 560); dallo
+stesso giorno, per decisione del proprietario (docs/decisions/0001), alla
+soglia di casa di `#app` — `(min-width:768px) and (min-height:501px),
+(min-width:768px) and (pointer:fine)` — quindi anche sul tablet e nella
+Mini App di Telegram Desktop, mai sul telefono; i selettori portano
+`html:root` (stesso peso di `html.fuori-telegram`, il PC resta al pixel),
+`body.con-sezione #app` perde il tetto di casa (960/1160) finche' la
+sezione e' aperta, e `--sz-colonna` cresce a 1600 da 1920 e a 1920 da
+2400 (4 e 5 schede per riga). La
 griglia e' `minmax(min(var(--sz-card-min),calc(50% - 9px)),1fr)`: due
 per riga anche dove 340 non ci stanno. La ricerca sta dentro i bordi del
-riquadro della foto (`min(var(--sz-leggibile),100% - 28px)`). Tablet,
-telefono, APK e Mini App restano fuori, come tutto lo schermo largo.
+riquadro della foto (`min(var(--sz-leggibile),100% - 28px)`). Il
+telefono (anche girato, nell'APK o nella Mini App) resta fuori.
 Al dito (`pointer:coarse`, Mini App compresa) i tasti piccoli delle
 sezioni hanno un'area di tocco di 40 px e passa senza cambiare aspetto:
 padding mangiato da un margine uguale e contrario per i link di testo,
 `::after` trasparente per i tasti disegnati. Sentinella
-`prove_sezioni_responsive`.
+`prove_sezioni_responsive` (e il pezzo a parte di `prove_schermo_largo`).
 
 ## PRESTOLO, IL PRESTITO DEI LIBRI (13 dic 2026, cantiere prestolo)
 Un libro si PRESTA come si vende, e nessuno stato nuovo nasce (regola 4).
