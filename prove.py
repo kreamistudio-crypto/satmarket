@@ -115756,6 +115756,9 @@ filtroSbaratto = true; NODI.filtroLampoInp.checked = true; applicaFiltri();
 out.soli = [filtroSbaratto];
 NODI.filtroLampoInp.checked = false; filtroSbaratto = true; filtroPalio = true; applicaFiltri();
 out.soli.push(filtroSbaratto, filtroPalio);
+// (22 dic 2026) «All'asta» spegne $₿aratto: un'asta non si paga in euro
+NODI.filtroAstaInp.checked = true; filtroSbaratto = true; applicaFiltri();
+out.soli.push(filtroSbaratto);
 console.log(JSON.stringify(out));
 """
     f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
@@ -115772,7 +115775,7 @@ console.log(JSON.stringify(out));
         return
     prova("«Offerte» dal foglio spegne lo sconto $₿aratto, e $₿aratto spegne «In "
           "palio» (insieme davano la griglia vuota; 7 dic 2026, revisione della "
-          "promozione)", [False, True, False], o.get("soli"))
+          "promozione); «All'asta» spegne $₿aratto", [False, True, False, False], o.get("soli"))
     prova("a pannello aperto 50000 sats diventano 50,00 €, il vuoto resta "
           "vuoto", {"min": "50,00", "max": "", "ph": "Prezzo min (€)",
                     "riga": "Convertito al cambio di adesso"}, o["aperto_eur"])
@@ -243874,6 +243877,7 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
     j = ts.index("  el('filtriBtn').classList.toggle('attivo', filtriVivi());")
     banco_t = ("""
 let filtroLampo = false, filtroSconto = false, filtroPalio = false, filtroSbaratto = false;
+let filtroAsta = false;
 const caselle = {};
 function el(id){ return caselle[id] || (caselle[id] = {checked: false}); }
 function tocca(id){
@@ -243886,22 +243890,54 @@ tocca('sconto'); out.push(foto());
 tocca('sbaratto'); tocca('palio'); out.push(foto());
 tocca('sbaratto'); out.push(foto());
 tocca('sbaratto'); out.push(foto());
+/* dalla pagina delle Aste (22 dic 2026) */
+filtroAsta = true; el('filtroAstaInp').checked = true;
+tocca('sbaratto'); out.push([filtroSbaratto, filtroAsta, el('filtroAstaInp').checked]);
 console.log(JSON.stringify(out));
 """)
     rt = _node_banco(banco_t)
     atteso_t = [[False, False, False, True], [False, True, False, False],
                 [False, False, True, False], [False, False, False, True],
-                [False, False, False, False]]
+                [False, False, False, False],
+                [True, False, False]]
     if rt is None:
         salta("il tocco del riquadro $₿aratto", "node non c'e'")
     else:
         prova("il tocco: acceso spegne Offerte, Sconti e In palio; accendere una "
-              "di loro spegne lui; il ritocco spegne",
+              "di loro spegne lui; il ritocco spegne; dalle Aste spegne le aste",
               atteso_t, rt)
         rt2 = _node_banco(banco_t.replace(
             "  } else if (!acceso) filtroSbaratto = false;\n", "  }\n"))
         prova("controprova: senza il ramo che lo spegne, «Sconti» si somma a "
               "$₿aratto e la griglia si svuota", True, (rt2 or [[], []])[1][3:] == [True])
+        rt3 = _node_banco(banco_t.replace("    filtroAsta = false;\n", ""))
+        prova("controprova: senza spegnere le aste, dalle Aste i due filtri si "
+              "sommano e la griglia esce vuota", [True, True], (rt3 or [[]])[-1][:2])
+
+    # CHI E' NATO CON NOSTR (22 dic 2026, Andrea dal telefono: col filtro
+    # acceso «vedo anche lo scooter e la maglia che non hanno sbaratto
+    # scontato»): l'id e' lungo fino a 2^63, nell'annuncio JavaScript lo
+    # arrotonda e la chiave della mappa no
+    banco_n = (_fn_js(mini, "function sbarattoVenditoriDa(m){") + _fn_js(mini, "function sbarattoChiave(l){")
+               + _fn_js(mini, "function sbarattoTettoDi(l, negozio){") + _fn_js(mini, "function sbarattoPct(l){") + """
+let sbarattoAnnunci = {}, sbarattoFresco = {}, myTgId = 111;
+function viaEuroPerMe(){ return true; }
+const l = JSON.parse('{"id": 3545, "sellerId": -5256499917775210845}');
+let sbarattoVenditori = sbarattoVenditoriDa(JSON.parse('{"-5256499917775210845": 5, "222": 3}'));
+console.log(JSON.stringify([sbarattoPct(l), sbarattoPct({id: 1, sellerId: 222}), sbarattoPct({id: 2, sellerId: 333}),
+  sbarattoVenditoriDa(null), sbarattoVenditoriDa([5])]));
+""")
+    rn = _node_banco(banco_n)
+    if rn is None:
+        salta("lo sconto di chi vende con Nostr", "node non c'e'")
+    else:
+        prova("lo sconto si trova anche se chi vende e' nato con Nostr (id "
+              "arrotondato da JavaScript); gli altri come sempre", [5, 3, 0, {}, {}], rn)
+        rn2 = _node_banco(banco_n.replace("o[String(Number(k))] = m[k]", "o[k] = m[k]"))
+        prova("controprova: con la chiave a cifre piene lo sconto non si trova, "
+              "e la card resta senza targa", 0, (rn2 or [None])[0])
+    prova("...e /api/me passa di li'", True,
+          "sbarattoVenditori = sbarattoVenditoriDa(me.sbaratto_venditori);" in mini)
 
     # --- le cuciture del telefono --------------------------------------
     prova("il filtro: `solo_sbaratto` al server, e conta per «filtri vivi», "
@@ -243909,7 +243945,7 @@ console.log(JSON.stringify(out));
           "spunta nei Filtri non c'e' (il filtro e' della striscia)", True,
           "if (filtroSbaratto) p.set('solo_sbaratto', '1');" in _fn_js(mini, "function paramsVetrina(){")
           and "|| filtroSconto || filtroPalio || filtroSbaratto || !!filtroCond" in mini
-          and "filtroSbaratto = false;" in _fn_js(mini, "function azzeraFiltri(){")
+          and "filtroSbaratto = false;" in _fn_js(mini, "function azzeraFiltri(zitto){")
           and "|| filtroPalio || filtroSbaratto) return false;" in _fn_js(mini, "function vetrinaNuda(){")
           and "if (filtroSbaratto) data = data.filter(l => sbarattoConSconto(l));" in mini
           and "filtroSbarattoRiga" not in mini and "filtroSbarattoInp" not in mini)
@@ -243948,11 +243984,15 @@ console.log(JSON.stringify(out));
     banco_o = ("""
 let sdStato = null, mySalvadanaio = false, valuta = 'EUR', filtroSbaratto = false, passi = [];
 const classi = {}, frase = {dataset: {}, textContent: '', closest: () => ({classList: {toggle: (c, v) => { classi[c] = v; }}})};
-function el(id){ return id === 'sbScenaFrase' ? frase : {}; }
+const campoQ = {value: 'bici'};
+function el(id){ return id === 'sbScenaFrase' ? frase : id === 'q' ? campoQ : {}; }
 function viaEuroValuta(){ return valuta; }
 function haptic(){} function go(v){ passi.push('go ' + v); }
 function toccaScoperta(id){ passi.push('tocca ' + id); filtroSbaratto = !filtroSbaratto; }
-function scorriSottoHeader(){ passi.push('scorri'); }
+let activeCat = 'Libri e media', activeSotto = 'fumetti', ramoVetrina = 'aste', navGradinoReparto = 2;
+let mercMappaAperta = true, mercMappaComune = 'Verona', mercMappaStrada = ['Verona'], filtroAsta = true;
+function setSezione(s){ passi.push('sezione ' + s); }
+function azzeraFiltri(zitto){ passi.push('azzera ' + zitto); filtroAsta = false; filtroSbaratto = false; }
 const SB_FRASE_SALVADANAIO = 'Metti i sats e guadagni a ogni vendita';
 """ + "\n".join(_fn_js(mini, f) for f in (
         "function sbarattoTestata(){", "function sbarattoOggiHTML(c){",
@@ -243966,6 +244006,7 @@ mySalvadanaio = false; sdStato = {attivo: true}; out.stato = f();
 out.oggi = [3.24, -1.5, 0, -0.04, null, undefined, NaN].map(sbarattoOggiHTML).map(testo);
 out.verde = [3.24, -1.5].map(c => sbarattoOggiHTML(c).indexOf('sb-oggi sc') > 0);
 vaiSbarattoScontati(); vaiSbarattoScontati(); out.passi = passi; out.acceso = filtroSbaratto;
+out.pulita = [activeCat, activeSotto, ramoVetrina, navGradinoReparto, campoQ.value, mercMappaAperta, mercMappaComune, mercMappaStrada, filtroAsta];
 console.log(JSON.stringify(out));
 """)
     rq = _node_banco(banco_o)
@@ -243986,8 +244027,14 @@ console.log(JSON.stringify(out));
                "+0,0%" in rq["oggi"][2], "sconto" not in rq["oggi"][3],
                rq["oggi"][4:], rq["verde"]))
         prova("«Vedi gli articoli scontati» accende il filtro, e toccato due "
-              "volte non lo spegne", (["go esplora", "tocca sbaratto", "go esplora", "scorri"], True),
+              "volte non lo spegne",
+              (["sezione mercato", "azzera true", "go esplora", "tocca sbaratto"] * 2, True),
               (rq["passi"], rq["acceso"]))
+        prova("...e parte da una vetrina pulita: categoria, ricerca, aste, mappa e "
+              "filtri di prima spenti, o la griglia poteva uscire vuota",
+              ["Tutto", "", "esplora", 0, "", False, "", None, False], rq["pulita"])
+        prova("...l'azzera «zitto» spegne lo stato e non ricarica da se'", True,
+              "if (!cera || zitto === true) return;" in _fn_js(mini, "function azzeraFiltri(zitto){"))
         rq2 = _node_banco(banco_o.replace("return r < 0", "return r > 0"))
         prova("controprova: col segno rovesciato il verde andrebbe a chi paga di "
               "piu'", [True, False], (rq2 or {}).get("verde"))

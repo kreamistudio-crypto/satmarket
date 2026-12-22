@@ -29404,6 +29404,8 @@ function applicaFiltri(){
      toccaScoperta; 7 dic 2026, revisione della promozione: «Offerte» o
      «Sconti» dal foglio lasciavano acceso $₿aratto, e la griglia vuota) */
   if (filtroLampo || filtroSconto) { filtroPalio = false; filtroSbaratto = false; }
+  /* (22 dic 2026) un'asta non si paga con $₿aratto: insieme, griglia vuota */
+  if (filtroAsta) filtroSbaratto = false;
   if (filtroSbaratto) filtroPalio = false;
   filtroCond = el('filtroCondSel').value;
   filtroReg = el('filtroRegSel').value;
@@ -29420,7 +29422,8 @@ function applicaFiltri(){
   loadListings().then(()=>renderGrid()).catch(()=>renderGrid());
 }
 
-function azzeraFiltri(){
+/* `zitto` (22 dic 2026): solo lo stato, la vetrina la ricarica chi chiama */
+function azzeraFiltri(zitto){
   haptic();
   el('filtroMinInp').value = ''; el('filtroMaxInp').value = '';
   el('filtroRiceviSel').value = '';
@@ -29443,7 +29446,7 @@ function azzeraFiltri(){
   el('filtriBtn').classList.remove('attivo');
   aggiornaPicker('ordinaSel');   /* l'eredita' e' appena caduta */
   el('filtriBox').style.display = 'none';
-  if (!cera) return;
+  if (!cera || zitto === true) return;
   if (DEMO) { renderScoprire(); renderGrid(); return; }
   loadListings().then(()=>renderGrid()).catch(()=>renderGrid());
 }
@@ -39575,6 +39578,10 @@ function toccaScoperta(id, daQuadro){
     filtroLampo = false; filtroSconto = false;
     if (el('filtroLampoInp')) el('filtroLampoInp').checked = false;
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
+    /* ...e le aste (22 dic 2026): un'asta non si paga con $₿aratto, e dalla
+       pagina delle Aste la griglia usciva vuota */
+    filtroAsta = false;
+    if (el('filtroAstaInp')) el('filtroAstaInp').checked = false;
   } else if (!acceso) filtroSbaratto = false;
   if (id === 'palio') {
     filtroPalio = !acceso;
@@ -60052,11 +60059,21 @@ const sbarattoScontatoRiquadro = () => `
       <img class="bt" src="/assets/tour-sbaratto-bitcoin.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()">
       <span class="sb-tt" aria-hidden="true">${viaEuroLogo()}<i>scontato</i></span>
     </div>`;
-/* dalla pagina $₿aratto agli articoli: la home col filtro acceso */
+/* dalla pagina $₿aratto agli articoli: la home col filtro acceso, e TUTTI
+   gli articoli (22 dic 2026, sì di Andrea): categoria, ricerca, aste, mappa
+   e gli altri filtri rimasti dalla volta prima si spengono, o la griglia
+   poteva uscire vuota. Lo stato si scrive a mano PRIMA di go(), cosi' la
+   cronologia dice subito «esplora|Tutto»; a caricare e' solo il tocco. */
 function vaiSbarattoScontati(){
   haptic();
+  activeCat = 'Tutto'; activeSotto = '';
+  ramoVetrina = 'esplora';
+  navGradinoReparto = 0;
+  if (el('q')) el('q').value = '';
+  mercMappaAperta = false; mercMappaComune = ''; mercMappaStrada = null;
+  setSezione('mercato');
+  azzeraFiltri(true);   /* spegne anche il nostro: il tocco lo riaccende */
   go('esplora');
-  if (filtroSbaratto) { scorriSottoHeader(el('grid')); return; }
   toccaScoperta('sbaratto');
 }
 /* ══ IL TASTO FRA LA MENSOLA E «ESPLORA» (9 dic 2026, cantiere
@@ -110596,6 +110613,19 @@ function sbarattoTettoDi(l, negozio){
   if (sbarattoAnnunci && Object.prototype.hasOwnProperty.call(sbarattoAnnunci, k))
     return Math.max(0, Number(sbarattoAnnunci[k]) || 0);
   return Math.max(0, Number(negozio) || 0);
+}
+/* CHI E' NATO CON NOSTR HA UN ID CHE JAVASCRIPT ARROTONDA (22 dic 2026,
+   Andrea dal telefono: col filtro acceso lo scooter e la felpa erano senza
+   targa). L'id e' negativo e lungo fino a 2^63: nell'annuncio arriva come
+   numero, e il telefono lo arrotonda; qui la chiave arriva come testo, con
+   tutte le cifre, e i due non si trovavano. Il server li filtrava giusti, il
+   telefono non metteva la targa e in cassa non proponeva lo sconto. Le
+   chiavi passano dallo stesso arrotondamento. PURA. */
+function sbarattoVenditoriDa(m){
+  const o = {};
+  if (m && typeof m === 'object' && !Array.isArray(m))
+    for (const k of Object.keys(m)) o[String(Number(k))] = m[k];
+  return o;
 }
 /* chi vende l'annuncio offre lo sconto Sbaratto? Il suo tetto, o 0 (mai
    sui miei annunci, e solo a chi vede «Non hai sats?») */
@@ -163320,8 +163350,7 @@ async function avvia(){
       ? me.sbaratto_scelte.map(Number).filter(n => n > 0) : [];
     sbarattoAgio = Math.max(0, Number(me.sbaratto_agio) || 0);
     sbarattoPremioMax = Math.max(0, Number(me.sbaratto_premio_max) || 0);
-    sbarattoVenditori = (me.sbaratto_venditori && typeof me.sbaratto_venditori === 'object')
-      ? me.sbaratto_venditori : {};
+    sbarattoVenditori = sbarattoVenditoriDa(me.sbaratto_venditori);
     /* (7 dic 2026) ...e gli articoli col tetto loro (un server di ieri tace) */
     sbarattoAnnunci = (me.sbaratto_annunci && typeof me.sbaratto_annunci === 'object'
                        && !Array.isArray(me.sbaratto_annunci)) ? me.sbaratto_annunci : {};
