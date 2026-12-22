@@ -20419,20 +20419,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '784a745dc0';
+const LINGUA_VER = '7fcb22bc16';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9670f9c25c';
+const LINGUA_VER_ES = '5b257d0ca0';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'b6956803a0';
-const LINGUA_VER_FR = 'd9e0bdecd6';
+const LINGUA_VER_DE = '2f1f732932';
+const LINGUA_VER_FR = 'bada9761ed';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -114637,9 +114637,9 @@ function sdMancano(f, coperti, metodi){
   for (let i = 0; tre.length < 3 && file.some(x => x.length > i); i++)
     for (const x of file) if (x.length > i && tre.length < 3) tre.push(x[i]);
   if (!tre.length) return '';
-  if (tre.length === 1) return '💡 Adesso manca ' + tre[0] + ': se lo aggiungi, chi paga così compra da te.';
+  if (tre.length === 1) return '💡 Adesso manca ' + tre[0] + ': se lo aggiungi, chi vuole pagare così può comprare da te.';
   return '💡 Adesso mancano ' + tre.slice(0, -1).join(', ') + ' e ' + tre[tre.length - 1]
-    + ': se li aggiungi, chi paga così compra da te.';
+    + ': se li aggiungi, chi vuole pagare così può comprare da te.';
 }
 function sdConta(n){ return n === 1 ? '1 attivo' : n > 1 ? n + ' attivi' : 'Nessuno'; }
 /* ---- «1 DA COMPLETARE» (11 dic 2026, Andrea: «se attivo usdt con tron

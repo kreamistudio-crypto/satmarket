@@ -134486,10 +134486,10 @@ console.log(JSON.stringify([
     else:
         prova("«Adesso mancano…»: una per famiglia, al più tre, mai quel che c'è "
               "o che chi guarda accetta già; '' se non manca o non si sa",
-              ["💡 Adesso mancano Monero, Revolut e USDe: se li aggiungi, chi paga così compra da te.",
-               "💡 Adesso mancano Solana e Dogecoin: se li aggiungi, chi paga così compra da te.",
-               "💡 Adesso manca Monero: se lo aggiungi, chi paga così compra da te.", "",
-               "💡 Adesso mancano Monero, bonifico istantaneo e USDT: se li aggiungi, chi paga così compra da te.",
+              ["💡 Adesso mancano Monero, Revolut e USDe: se li aggiungi, chi vuole pagare così può comprare da te.",
+               "💡 Adesso mancano Solana e Dogecoin: se li aggiungi, chi vuole pagare così può comprare da te.",
+               "💡 Adesso manca Monero: se lo aggiungi, chi vuole pagare così può comprare da te.", "",
+               "💡 Adesso mancano Monero, bonifico istantaneo e USDT: se li aggiungi, chi vuole pagare così può comprare da te.",
                "", ""], righe)
     prova("...e sta nel foglio dei metodi, passata da esc()", True,
           "<div class=\"sd-nota sd-mancano\">' + esc(mancano)" in
@@ -250312,7 +250312,8 @@ def prove_incentivi_salvadanaio():
             con.execute(f"CREATE TABLE {t}(id INTEGER PRIMARY KEY, venditore_tg INTEGER, "
                         "compratore_tg INTEGER, sats INTEGER, stato TEXT, chiuso_il INTEGER, "
                         "guad_premio_sats INTEGER DEFAULT 0, guad_risparmio_sats INTEGER DEFAULT 0)")
-        con.execute("CREATE TABLE salvadanaio_conti(tg_id INTEGER PRIMARY KEY, recapiti TEXT)")
+        con.execute("CREATE TABLE salvadanaio_conti(tg_id INTEGER PRIMARY KEY, recapiti TEXT, "
+                    "acceso INTEGER DEFAULT 1)")
         con.execute("CREATE TABLE salvadanaio_movimenti(id INTEGER PRIMARY KEY, tg_id INTEGER, "
                     "sats INTEGER, tipo TEXT, rif TEXT UNIQUE)")
         con.execute("CREATE TABLE account_insieme(chi INTEGER, altro INTEGER)")
@@ -250524,7 +250525,9 @@ def prove_incentivi_salvadanaio():
     b.con.commit()
     prova("si avvisa chi ha un salvadanaio coi recapiti e meno sats di quelli chiesti",
           [VEND], A["domanda_destinatari"](b.con, AMICO, 100_000, T0))
-    b.con.execute("UPDATE salvadanaio_conti SET domanda_ultimo=? WHERE tg_id=?", (T0, VEND))
+    b.con.execute("UPDATE salvadanaio_conti SET acceso=0 WHERE tg_id=?", (VEND,))
+    prova("...mai chi il salvadanaio l'ha spento", [], A["domanda_destinatari"](b.con, AMICO, 100_000, T0))
+    b.con.execute("UPDATE salvadanaio_conti SET acceso=1, domanda_ultimo=? WHERE tg_id=?", (T0, VEND))
     prova("...non due volte nello stesso giorno", [], A["domanda_destinatari"](b.con, AMICO, 100_000, T0 + 3600))
     b.con.execute("UPDATE salvadanaio_conti SET avvisi_domanda=0 WHERE tg_id=?", (VEND,))
     prova("...ne' a chi ha detto «Non avvisarmi più»", [],

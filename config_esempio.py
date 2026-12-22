@@ -1924,7 +1924,8 @@ SBARATTO_CONSIGLIO = True
 # LE CASSE CONTATE (22 dic 2026): quando qualcuno apre una cassa l'app dice al
 # server se c'era un'offerta $₿aratto, e /admin mostra se la liquidita' basta.
 # Nel database solo totali per giorno, fascia di prezzo e valuta. False = il
-# telefono non manda niente e non si conta.
+# telefono non manda niente, non si conta, e si fermano anche l'avviso ai
+# moderatori e quello ai venditori quando in cassa non c'e' nessuna offerta.
 SBARATTO_CONTA_CASSE = True
 # IL CARRELLO DI UN NEGOZIO PAGATO ON-CHAIN (9 dic 2026): un deposito
 # 2-di-3 per tutti gli articoli del carrello, coi sats propri o con

@@ -183,7 +183,11 @@ def main():
     fra_poco = time.time() + SRV.SBARATTO_SENZA_PAUSA_S + 1
     vero = SRV._giorno
     SRV._giorno = lambda *a: SRV._sbaratto_casse["giorno"]
-    prova("...passate le sei ore partono", (True, 2), (giro(fra_poco), len(detti)))
+    prova("...passate le sei ore partono, e dicono tutti quelli di oggi", (True, 2, True),
+          (giro(fra_poco), len(detti), "oggi 6 persone" in detti[-1][0]))
+    cassa(609), cassa(610)
+    prova("...ma senza tre persone NUOVE non si ripete", (False, 2),
+          (giro(fra_poco + SRV.SBARATTO_SENZA_PAUSA_S + 1), len(detti)))
     SRV._giorno = vero
     for chi in (616, 617, 618):
         cassa(chi)
@@ -222,19 +226,35 @@ def main():
     riparti()
     for esito in ("si", "altra", "poco"):
         cassa(701, fascia=100, esito=esito)
-    cassa(999, fascia=100), cassa(702, fascia=0)
-    prova("trovata, in un'altra moneta, solo per cifre piu' grandi, un moderatore, "
+    cassa(999, fascia=100), cassa(702, fascia=0), cassa(702, fascia=100, moneta="XMR")
+    prova("trovata, in un'altra moneta, solo per cifre piu' grandi, un moderatore, chi paga in Monero, "
           "oltre il tetto del salvadanaio: nessuno riceve niente", [], vuoti)
     cassa(701, fascia=50)
     prova("un salvadanaio con 40.000 sats copre da 25 €: non si scrive «sono vuoti»", [], vuoti)
     prova("nessuna offerta, da 50 €: lo sa chi ha il salvadanaio, non chi compra",
-          ((200, {"ok": True}), [222, 333], {SRV.TESTO_DOMANDA_SALVADANAIO}),
+          ((200, {"ok": True}), [222, 333], {SRV.TESTO_DOMANDA_NESSUNA}),
           (cassa(701, fascia=100), sorted(tg for tg, _t in vuoti), {t for _tg, t in vuoti}))
     cassa(703, fascia=100)
     SRV._riacquisto_freno["domanda"] = 0
     cassa(704, fascia=100)
     prova("...una volta ogni mezz'ora, e una al giorno a testa: il secondo giro "
           "raggiunge solo chi prima comprava", [222, 333, 701], sorted(tg for tg, _t in vuoti))
+    riparti()
+    ora_vera = time.time
+    time.time = lambda: ora_vera() + 10 * 3600      # le 22 UTC: a Roma le 23, o mezzanotte
+    cassa(707, fascia=100)
+    time.time = ora_vera
+    prova("...di notte non parte, e non consuma ne' il giro ne' l'avviso del giorno", ([], 0, 0),
+          (vuoti, SRV._riacquisto_freno["domanda"],
+           con.execute("SELECT MAX(domanda_ultimo) FROM salvadanaio_conti").fetchone()[0]))
+    prova("...dalle 8 alle 23 di Roma, d'inverno e d'estate", [False, True, True, False, True],
+          [SRV.domanda_di_giorno(t) for t in (
+              1798095599, 1798095600, 1798149599, 1798149600, 1782885600)])
+    con.execute("UPDATE salvadanaio_conti SET acceso=0 WHERE tg_id=333")
+    con.commit()
+    cassa(708, fascia=100)
+    prova("...chi l'ha spento non riceve niente", [222, 701], sorted(tg for tg, _t in vuoti))
+    con.execute("UPDATE salvadanaio_conti SET acceso=1")
     riparti()
     SRV.SALVADANAIO_AVVISO_DOMANDA = False
     cassa(705, fascia=100)

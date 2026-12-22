@@ -41531,7 +41531,8 @@ il foglio `estrazioneSheet`).
   telefono, che toglie quel che chi guarda accetta già. «I SALVADANAI SONO
   VUOTI» parte anche da qui quando l'esito è `no`: `_avvisa_domanda`, la
   stessa di `POST /api/salvadanaio/domanda` coi suoi tetti, col capo basso
-  della fascia (`sbaratto_domanda_sats`).
+  della fascia (`sbaratto_domanda_sats`) e un testo suo; solo per chi paga
+  in euro e solo dalle 8 alle 23 di Roma (`domanda_di_giorno`).
 - LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
   di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
   riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2
