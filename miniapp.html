@@ -20249,14 +20249,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '5c1fe05eb4';
+const LINGUA_VER = '654be183c7';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '2e826b7116';
+const LINGUA_VER_ES = 'a931a0e133';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -58656,15 +58656,7 @@ function openOrder(id){
     ? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;
   const veCaduto = (s==='creato' && o.role==='buyer' && !veOrd && typeof viaEuroCadutoDellOrdine==='function')
     ? viaEuroCadutoDellOrdine(o.id) : null;
-  const pagEuro = (o.role==='buyer' && !['creato','annullato'].includes(s)
-                   && typeof viaEuroPagatoOrdine==='function')
-    /* (4 dic 2026) ...anche on-chain: lo scambio sbloccato che l'ha saldato */
-    ? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)
-       /* (4 dic 2026, prova dal vivo: Top34 leggeva «Ho ricevuto l'oggetto —
-          libera i sats») l'ordine e' gia' pagato, quindi lo scambio legato
-          ha gia' dato i sats anche se questo telefono non ha ancora visto
-          il «concluso»: basta che non sia caduto */
-       || (typeof viaEuroLegatoOrdine === 'function' ? viaEuroLegatoOrdine(o.id) : null)) : null;
+  const pagEuro = pagatoInEuroOrdine(o);
   const passoDeposito = pagEuro ? {
     t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' ' + viaEuroSegno(pagEuro) + ' con ' + viaEuroLogo(),
     d: 'I soldi restano fermi finché non dici che è tutto ok',
@@ -59049,7 +59041,12 @@ function openOrder(id){
       ${chatMercRichiamoHTML(o)}
       ${euroInCorsa ? pannelloDaPagare(o) : ''}
       ${euroPagataA ? paginaEuroHTML(o, pagEuro, viaEuroPaginaPagata(o, pagEuro, steps[1]),
-          `<div class="pe-card ok"><h3>${testa.b}</h3><p>${s==='locked'
+          /* (22 dic 2026, prova 47) chi ha gia' confermato non deve piu'
+             «dire che e' tutto ok» */
+          confermataAspettaVenditore(o)
+          ? `<div class="pe-card ok"><h3>Hai confermato ✓</h3><p>Il pagamento parte appena chi vende apre Barattolo. Non devi fare altro.</p></div>`
+          : confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML
+          : `<div class="pe-card ok"><h3>${testa.b}</h3><p>${s==='locked'
             ? 'Ora ' + esc(viaEuroChiConsegna(o)) + ' «' + esc(o.listing.title) + '». I soldi restano fermi finché non dici che è tutto ok.'
             : testa.d}</p></div>`
           + (['locked','shipped','delivered'].includes(s) ? `<div class="pe-info">🛟<span>Se qualcosa va storto non perdi niente: ti rimborsiamo nell'app.</span></div>` : ''),
@@ -59376,7 +59373,7 @@ function openOrder(id){
             pannello dei codici, codice per codice: questa diceva
             «conferma qui sotto» a un bottone che li' non c'e' */''}
       ${o.role==='buyer' && s==='delivered' && !inPagamento(o) && !o.codiciN ? `<div class="trust-note" style="background:var(--sats-soft);color:var(--sats-text)">⏳ <span><b>${o.consegnaScelta==='digitale'?'Contenuto rivelato!':'Pacco consegnato!'}</b> ${o.consegnaScelta==='digitale'?'Provalo subito: conferma qui sotto, o apri una disputa se non funziona — poi l\'acquisto è definitivo. Allo scadere del tempo '+(pagEuro?'il pagamento si sblocca da solo':'i sats si sbloccano automaticamente')+' al venditore.':'Controlla l\'oggetto: conferma qui sotto, o apri una disputa se c\'è un problema. '+(pagEuro?'I soldi restano fermi':'I sats restano nel deposito')+' finché non decidi tu — nessuna fretta, ma non sparire: dopo un po\' di silenzio interviene un moderatore.'}</span></div>`:''}
-      ${o.role==='buyer' && s==='locked' && o.consegnaScelta==='ritiro' && !inPagamento(o) && !confermataAspettaDove(o) ? `<div class="trust-note">🤝 <span><b>Ritiro in zona.</b> Quando hai l'oggetto in mano, conferma qui sotto: non serve aspettare che il venditore segni nulla. Finché non confermi, ${pagEuro ? 'i soldi restano fermi' : 'i sats restano al sicuro nel deposito'}.</span></div>`:''}
+      ${o.role==='buyer' && s==='locked' && o.consegnaScelta==='ritiro' && !inPagamento(o) && !confermataAspettaDove(o) && !confermataAspettaVenditore(o) ? `<div class="trust-note">🤝 <span><b>Ritiro in zona.</b> Quando hai l'oggetto in mano, conferma qui sotto: non serve aspettare che il venditore segni nulla. Finché non confermi, ${pagEuro ? 'i soldi restano fermi' : 'i sats restano al sicuro nel deposito'}.</span></div>`:''}
       ${/* L'ORDINE DEI BOTTONI del compratore (ago 2026, decisione di
             Andrea): prima il gesto PRINCIPALE — libera i sats, che e'
             l'unico pieno e si legge per primo —, poi le strade per
@@ -59397,7 +59394,7 @@ function openOrder(id){
             comunque (409): qui semplicemente non si offrono. */''}
       ${notaPremioFedelta(o)}
       <!--riq:prestito-->${o.prestito ? pannelloPrestito(o, s) : ''}<!--/riq:prestito-->
-      <!--riq:conferma-->${confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML : !o.prestito && o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
+      <!--riq:conferma-->${confermataAspettaDove(o) ? (euroPagataA ? '' : CONFERMATA_ASPETTA_HTML) : !o.prestito && o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
       ${/* A 'confirmed' ci si arriva in TRE modi, e la riga ne
             raccontava uno solo: «Hai confermato… per te e' tutto
             fatto!», che a chi l'affare l'ha chiuso un TIMER dice
@@ -73958,13 +73955,17 @@ async function confirmReceived(btn){
     });
     return;
   }
+  /* (22 dic 2026, prova 47) chi ha pagato in euro non legge «sats» */
+  const inEuro = pagatoInEuroOrdine(o);
   chiediConferma({
-    titolo: o.puntoBarattolo ? 'Tutto a posto? Sblocchi i sats a chi vende.'
+    titolo: o.puntoBarattolo
+      ? (inEuro ? 'Tutto a posto? Sblocchi il pagamento a chi vende.' : 'Tutto a posto? Sblocchi i sats a chi vende.')
       : 'Confermi di aver ricevuto l\'oggetto?',
     soldi: true,
-    corpo: 'E che è tutto ok: i sats verranno sbloccati '
+    corpo: inEuro ? 'E che è tutto ok: il pagamento verrà sbloccato DEFINITIVAMENTE al venditore.'
+         : 'E che è tutto ok: i sats verranno sbloccati '
          + 'DEFINITIVAMENTE al venditore.',
-    etichetta: 'Libera i sats',
+    etichetta: inEuro ? 'Sblocca il pagamento' : 'Libera i sats',
     poi: async () => {
       if (DEMO) {
         currentOrder.state='released'; toast('🔓 Sats sbloccati al venditore!'); openOrder(currentOrder.id); return;
@@ -74017,6 +74018,29 @@ function confermataAspettaDove(o){
   const oc = o && o.role === 'buyer' ? o.onchain : null;
   return !!(oc && oc.stato === 'pagato' && oc.rilascio_chiesto && !oc.incasso_scelto
     && !oc.proposta && !oc.txid_uscita
+    && ['locked', 'shipped', 'delivered'].includes(o.state));
+}
+/* Lo scambio che ha pagato quest'ordine in euro, o null: una regola sola,
+   per la pagina e per la conferma (22 dic 2026). Solo a chi compra. */
+function pagatoInEuroOrdine(o){
+  return (o && o.role==='buyer' && !['creato','annullato'].includes(o.state)
+          && typeof viaEuroPagatoOrdine==='function')
+    /* (4 dic 2026) ...anche on-chain: lo scambio sbloccato che l'ha saldato */
+    ? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)
+       /* (4 dic 2026, prova dal vivo: Top34 leggeva «Ho ricevuto l'oggetto —
+          libera i sats») l'ordine e' gia' pagato, quindi lo scambio legato
+          ha gia' dato i sats anche se questo telefono non ha ancora visto
+          il «concluso»: basta che non sia caduto */
+       || (typeof viaEuroLegatoOrdine === 'function' ? viaEuroLegatoOrdine(o.id) : null)) : null;
+}
+/* HA GIA' FIRMATO IL RILASCIO (22 dic 2026, prova 47): il tasto e' sparito
+   e manca la firma del telefono di chi vende. La pagina in euro diceva
+   ancora «i soldi restano fermi finche' non dici che e' tutto ok» a chi
+   l'aveva appena detto */
+function confermataAspettaVenditore(o){
+  const oc = o && o.role === 'buyer' ? o.onchain : null;
+  return !!(oc && oc.stato === 'pagato' && oc.proposta && oc.proposta.mia
+    && oc.proposta.verso === 'venditore' && !oc.txid_uscita
     && ['locked', 'shipped', 'delivered'].includes(o.state));
 }
 const CONFERMATA_ASPETTA_HTML = '<div class="pe-card ok" style="margin-top:14px"><h3>Hai confermato ✓</h3>'
@@ -84346,6 +84370,7 @@ function boxChiaveSdOc(){
   if (n && riserve.length >= servono) {
     dentro += `<div class="sub" style="margin-top:10px"><b>✍️ Firme della riserva</b>: pagamenti decisi dai moderatori che aspettano la firma.</div>`
       + (k.da_firmare || []).map(f => `<div class="hint" style="margin-top:8px">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats</div>
+          <div class="hint" style="word-break:break-all">Al deposito: <code>${esc((f.uscite || []).filter(u => u.cosa === 'deposito').map(u => u.indirizzo || '?').join(', '))}</code></div>
           <button class="btn ghost" style="margin-top:6px" onclick="copiaRichiestaSdOc(${Number(f.id)})">📋 Copia la richiesta di firma</button>
           <textarea id="admSdOcRichiesta${Number(f.id)}" rows="2" hidden readonly></textarea>
           <div class="field" style="margin-top:6px"><textarea id="admSdOcFirma${Number(f.id)}" rows="2" autocomplete="off" spellcheck="false" placeholder="Incolla qui la firma"></textarea></div>

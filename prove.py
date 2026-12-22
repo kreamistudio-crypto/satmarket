@@ -206941,7 +206941,7 @@ globalThis.fetch = async (url, opz) => {
   return RISPOSTA;
 };
 """ + _fn_js(m, "function segnaOrdine(o, campi){") \
-        + "".join(_fn_js(m, f) for f in ("function segnaOrdineAperto(campi){",
+        + "".join(_fn_js(m, f) for f in ("function pagatoInEuroOrdine(o){", "function segnaOrdineAperto(campi){",
                                          "function ridisegnaOrdine(o){",
                                          # il foglio della disputa su un
                                          # codice (16 nov 2026): qui
@@ -244331,8 +244331,31 @@ console.log(JSON.stringify([o({}), o({rilascio_chiesto: false}), o({incasso_scel
               "vende, in disputa o in Lightning",
               [True, False, False, False, False, False, False, False], cad)
     prova("...e la pagina dell'ordine lo usa per il tasto e per «conferma qui sotto»", [True, True],
-          ["<!--riq:conferma-->${confermataAspettaDove(o) ? CONFERMATA_ASPETTA_HTML : " in mini,
-           "!inPagamento(o) && !confermataAspettaDove(o) ? `<div class=\"trust-note\">🤝" in mini])
+          ["<!--riq:conferma-->${confermataAspettaDove(o) ? (euroPagataA ? '' : CONFERMATA_ASPETTA_HTML) : " in mini,
+           "!inPagamento(o) && !confermataAspettaDove(o) && !confermataAspettaVenditore(o) ? `<div class=\"trust-note\">🤝" in mini])
+    # (22 dic 2026, prova 47) il telefono ha firmato e manca chi vende: la
+    # pagina in euro non dice piu' «finche' non dici che e' tutto ok»
+    cav = _node_banco(_fn_js(mini, "function confermataAspettaVenditore(o){") + r"""
+const o = (p, x, y) => Object.assign({role: 'buyer', state: 'locked', onchain: Object.assign({stato: 'pagato', txid_uscita: '',
+  proposta: p}, x || {})}, y || {});
+const mia = {verso: 'venditore', mia: true};
+console.log(JSON.stringify([o(mia), o(null), o({verso: 'venditore', mia: false}), o({verso: 'compratore', mia: true}),
+  o(mia, {txid_uscita: 'ab'}), o(mia, {}, {role: 'seller'}), o(mia, {}, {state: 'dispute'}), {role: 'buyer', state: 'locked'}]
+  .map(confermataAspettaVenditore)));
+""")
+    if cav is None:
+        salta("la conferma on-chain firmata", "node non installato")
+    else:
+        prova("prova 47: firmato il rilascio, si aspetta il telefono di chi vende; mai "
+              "prima, su un rimborso, a sats partiti, a chi vende, in disputa o in Lightning",
+              [True, False, False, False, False, False, False, False], cav)
+    conf = _fn_js(mini, "async function confirmReceived(btn){")
+    prova("...il riquadro della pagina in euro lo dice, e la conferma di chi ha pagato in "
+          "euro non nomina i sats", [True, True, True],
+          ["confermataAspettaVenditore(o)\n          ? `<div class=\"pe-card ok\"><h3>Hai confermato ✓</h3>" in mini,
+           "const inEuro = pagatoInEuroOrdine(o);" in conf and "const pagEuro = pagatoInEuroOrdine(o);" in mini,
+           "corpo: inEuro ? 'E che è tutto ok: il pagamento verrà sbloccato" in conf
+           and "etichetta: inEuro ? 'Sblocca il pagamento' : 'Libera i sats'" in conf])
     # SOLO IL CERCHIO CHE GIRA (6 dic 2026, Andrea dalla prova): finche'
     # l'ordine non c'e', il velo al centro e niente foglio dal basso
     prog_v = ("let viaEuroSeguo = '', viaEuroOrma = '', viaEuroBattito = 1;\n"
@@ -252064,6 +252087,10 @@ console.log(JSON.stringify(fuori));
           bool(dep42) and dep42[0] in str(op[2].get("riepilogo")))
     pag_gen = open(os.path.join(QUI, "genera_firma_riserva.py"), encoding="utf-8").read()
     i_ctl = pag_gen.index('<div id="controllo" hidden>')
+    prova("...e il pannello l'indirizzo lo mostra (prova 47: la pagina diceva di "
+          "confrontarlo, ma nel pannello non c'era)", True,
+          "Al deposito: <code>${esc((f.uscite || []).filter(u => u.cosa === 'deposito')" in
+          pezzo_js(mini, "function boxChiaveSdOc(){", "\n}\n"))
     prova("LA PAGINA DI FIRMA IN DUE PASSI (audit M3): «Controlla» legge la richiesta e "
           "mostra cifra e indirizzo PRIMA delle parole; le parole e «Sì, firma» stanno "
           "dentro il riquadro che si apre solo dopo; una richiesta cambiata lo richiude; "
@@ -253266,7 +253293,8 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
     prova("la pagina dell'ordine pagato on-chain in euro dice gli euro (la "
           "gemella di `viaEuroPagatoOrdine`)", True,
           "? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)"
-          in _fn_js(mini, "function openOrder(id){"))
+          in _fn_js(mini, "function pagatoInEuroOrdine(o){")
+          and "const pagEuro = pagatoInEuroOrdine(o);" in _fn_js(mini, "function openOrder(id){"))
     giu = pezzo("_onchain_psbt_giudica")
     prova("il rilascio dell'ordine pagato da «Non hai sats?» non aspetta il wallet "
           "di chi compra: senza resto, il versato in piu' va alla rete (come la "

@@ -104470,3 +104470,19 @@ quale posto non esiste nella lista, o che una è fuori posto. Mai la parola:
 l'errore finisce in una schermata. La causa del caso vero non è ancora
 confermata. Il file si dà a mano (Library, `salvadanaio/firma-riserva.html`):
 non passa dal VPS.
+
+### Dopo «L'ho ritirato» la pagina in euro lo sa (22 dic 2026, prova 47)
+
+Ordine #383: firmato il rilascio, il tasto spariva ma il riquadro verde
+diceva ancora «I soldi restano fermi finché non dici che è tutto ok» a chi
+l'aveva appena detto, e «conferma qui sotto» restava. Ora
+`confermataAspettaVenditore` (firma mia verso chi vende, sats non ancora
+partiti) mette «Hai confermato ✓ · Il pagamento parte appena chi vende apre
+Barattolo». Anche `confermataAspettaDove` nella pagina in euro sta nel
+riquadro in alto, una volta sola. E il foglio della conferma, a chi ha
+pagato in euro, dice «il pagamento» e non «i sats»: la regola «ha pagato in
+euro» è una funzione sola, `pagatoInEuroOrdine`, per pagina e foglio.
+PROVATO in locale; mai visto sul telefono.
+Nello stesso giro, il pannello «🐷 Riserve» mostra l'indirizzo del deposito
+accanto alla richiesta: la pagina di firma chiede di confrontarlo, e prima
+nel pannello non c'era.
