@@ -62767,7 +62767,7 @@ def prove_elenco_dei_collaudi():
           [r.returncode, "::error::l'elenco dei collaudi non si legge" in r.stdout])
 
     # --- le istruzioni dicono dove si scrive ------------------------------
-    regole = open("CLAUDE.md", encoding="utf-8").read()
+    regole = _istruzioni_agenti()
     prova("CLAUDE.md dice dove si aggiunge un collaudo, e che il "
           "workflow non si tocca", True,
           "`ci/collaudi.txt`" in regole and "`ci/compila.txt`" in regole)
@@ -63095,7 +63095,7 @@ def prove_ci_solo_main():
            "vars." in prima_di_pronto])
     prova("il salto dei soli documenti resta, contro `pronto`", 1,
           senza_commenti.count("--salvo-solo-documenti-da pronto"))
-    claude = open("CLAUDE.md", encoding="utf-8").read().replace("\r\n", "\n")
+    claude = _istruzioni_agenti()
     # e dal 27 nov 2026 (regola di Andrea) nemmeno le sessioni girano la
     # suite prima di develop: le prove le fa la CI alla promozione
     prova("CLAUDE.md lo dice alle sessioni", True,
@@ -64955,7 +64955,12 @@ def prove_script_nel_workflow():
     prova("nessuna prova e' definita e mai eseguita", [], orfane)
 
 
-TETTO_CLAUDE_MD = 285   # misurato: 518 righe il giorno del taglio, piu' 20;
+TETTO_CLAUDE_MD = 170   # SCESO a 170 il 21 dic 2026 (#42, Issue-First
+                        # Development): il tetto conta CLAUDE.md + AGENTS.md,
+                        # che rientrano INSIEME (CLAUDE.md apre con
+                        # `@AGENTS.md`); 150 righe + 20. Il testo intero delle
+                        # regole sta in docs/knowledge/, che non rientra.
+                        # Prima: 285, misurato: 518 righe il giorno del taglio, piu' 20;
                         # 271 il 19 ott 2026: +8 per due regole nuove di
                         # Andrea (il backup prima di ogni deploy, il socket
                         # chiuso solo dal suo thread); 273 lo stesso giorno:
@@ -64978,6 +64983,16 @@ TETTO_CLAUDE_MD = 285   # misurato: 518 righe il giorno del taglio, piu' 20;
                         # SALITO a 263 il 15 ott 2026 per una regola nuova,
                         # la 10 (la tariffa delle commissioni mai al
                         # venditore): due righe, e la riga di margine era una.
+
+
+def _istruzioni_agenti():
+    """Le istruzioni che rientrano a ogni sessione (21 dic 2026, #42):
+    CLAUDE.md apre con `@AGENTS.md`, e il grosso delle regole sta in
+    AGENTS.md, letto da ogni agente. Le sentinelle che cercavano una
+    frase in CLAUDE.md la cercano nei due file insieme."""
+    return "\n".join(open(nome, encoding="utf-8").read().replace("\r\n", "\n")
+                     for nome in ("AGENTS.md", "CLAUDE.md")
+                     if os.path.exists(nome))
 
 
 def prove_bussola():
@@ -65010,7 +65025,7 @@ def prove_bussola():
     cura non e' escludere la prosa dal censimento — e' non scrivere
     l'indirizzo di un file che ancora non c'e'."""
     print("\n[la bussola verso docs/]")
-    claude = open("CLAUDE.md", encoding="utf-8").read()
+    claude = _istruzioni_agenti()
     nominati = set(re.findall(r"docs/([A-Z0-9-]+\.md)", claude))
     prova("CLAUDE.md nomina i documenti", True, len(nominati) >= 2)
 
@@ -65060,8 +65075,9 @@ def prove_tetto_claude_md():
     nessun altro strato; ma non e' un difetto silenzioso, perche' quel
     numero cambia in una riga di diff che si legge."""
     print("\n[il tetto di CLAUDE.md]")
-    righe = open("CLAUDE.md", encoding="utf-8").read().count(chr(10))
-    prova("CLAUDE.md sta sotto il suo tetto di %d righe (ne ha %d): la "
+    righe = sum(open(nome, encoding="utf-8").read().count(chr(10))
+                for nome in ("CLAUDE.md", "AGENTS.md") if os.path.exists(nome))
+    prova("CLAUDE.md + AGENTS.md stanno sotto il loro tetto di %d righe (ne ha %d): la "
           "voce del cantiere va in docs/CANTIERI.md"
           % (TETTO_CLAUDE_MD, righe), True, righe <= TETTO_CLAUDE_MD)
 
@@ -236225,7 +236241,7 @@ def prove_collaudo_segue_develop():
            "MAI la chiave del moderatore" in doc, "sudo collaudo azzera" in doc])
     prova("CLAUDE.md la nomina nella regola del perimetro, senza una riga in piu'", True,
           "La VM di collaudo no: un gesto alla volta, col suo ok (`docs/COLLAUDO.md`)."
-          in open(os.path.join(QUI, "CLAUDE.md"), encoding="utf-8").read())
+          in _istruzioni_agenti())
 
     # --- il seguace che GIRA, su un repo finto ---------------------------
     bash, git = shutil.which("bash"), shutil.which("git")
