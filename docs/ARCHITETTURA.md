@@ -41042,9 +41042,11 @@ il foglio `estrazioneSheet`).
   Il perché: CANTIERI, «Lo sconto $₿aratto per articolo».
   DAL 22 DIC 2026 SI VEDE E SI FILTRA («$₿ARATTO SCONTATO», cantiere
   sbaratto-scontato): `sbarattoConSconto(l)` (gemello di `_where_sbaratto`)
-  mette `.card.sbs` e la targa `sbarattoTarga()` in fondo alla card, e la
-  stessa più grande nella scheda; il contorno (`--sbs-bordo`) è nero, chiaro
-  di notte, e cede a promozione, lampo e sconto. Niente targa né filtro dove
+  mette `sbarattoRiga()` nel cartellino del prezzo (dal pomeriggio,
+  cantiere sbaratto-pulito; prima una targa scura col contorno) e la targa
+  `sbarattoTarga()` nella scheda. Chi vende si cerca in `sbarattoVenditori`,
+  riempito da `sbarattoVenditoriDa`: l'id di chi nasce con Nostr JavaScript
+  lo arrotonda, e le chiavi vanno arrotondate uguali. Niente targa né filtro dove
   lo sconto non arriva: carrello (`nelPacco`), in palio, e sopra
   `sbaratto_tetto_articolo` (`mySbarattoTetto` da /api/me). Il filtro è il riquadro
   largo `sbarattoScontatoRiquadro` in fondo a `#occasioniBanner`

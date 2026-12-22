@@ -243954,23 +243954,26 @@ console.log(JSON.stringify([sbarattoPct(l), sbarattoPct({id: 1, sellerId: 222}),
           "dice «scontato»", True,
           all(x not in mini for x in ("sbarattoGratis", "sbarattoBollino",
                                        "card-sbaratto", "pill-sbaratto"))
-          and "gratis" not in _fn_js(mini, "function sbarattoTarga(scheda){"))
+          and "gratis" not in _fn_js(mini, "function sbarattoTarga(){")
+          and "gratis" not in _fn_js(mini, "function sbarattoRiga(){"))
     # (22 dic 2026, cantiere sbaratto-scontato; Andrea: «identificare chi
     # offre la commissione di sbaratto [...] e filtrare») la targa e il filtro
     _card = mini[mini.index("const cardHTML ="):mini.index("function spegniReparto(){")]
-    prova("«$₿aratto scontato»: la targa sulla card e nella scheda, col giudice "
-          "del filtro (`sbarattoConSconto`)", (1, 1, True, True),
+    prova("«$₿aratto scontato»: la riga nel cartellino del prezzo (card 4 di "
+          "Andrea) e la targa nella scheda, col giudice del filtro "
+          "(`sbarattoConSconto`)", (1, 1, True),
           (_card.count("const sbs = sbarattoConSconto(l);"),
-           _card.count("</div>${sbs ? sbarattoTarga() : ''}\n      </a>"),
-           "${sbs?' sbs':''}" in _card,
-           "${sbarattoConSconto(l) ? sbarattoTarga(true) : ''}" in mini))
-    _css = mini[mini.index("  .card.sbs{"):mini.index("  .sbs-targa{")]
-    prova("...il contorno e' nero (chiaro di notte) e MAI arancio, che e' di chi "
-          "paga la promozione; promozione, lampo e sconto tengono il loro", True,
-          "--sbs-bordo:#1C1916}" in _css
-          and 'html[data-tema="scuro"] .card.sbs{--sbs-bordo:#F3E3C3}' in _css
-          and ".card.sbs:not(.sponsor):not(.in-lampo):not(.in-sconto){" in _css
-          and not re.search(r"#FF8A00|#F7931A|255,138,0", _css))
+           _card.count("${sbs ? sbarattoRiga() : ''}${fsVestito && !sconto ? '<span class"),
+           "${sbarattoConSconto(l) ? sbarattoTarga() : ''}" in mini))
+    prova("...sulla card niente monete, niente targa scura e niente contorno: "
+          "«troppo pasticciose» (22 dic)", (False, False, False),
+          ("sbarattoTarga" in _card, ".card.sbs" in mini,
+           "<img" in _fn_js(mini, "function sbarattoRiga(){")))
+    prova("...la parola va a capo intera se non ci sta (le altre lingue sui "
+          "telefoni stretti), e il lucchetto del prezzo fisso resta nella card", True,
+          ".tag-price:has(>.sbs-riga){max-width:calc(100% - 13px);box-sizing:border-box}" in mini
+          and ".sbs-riga i{display:inline-block;white-space:nowrap;" in mini
+          and ".tag-price.fisso-sats:has(>.sbs-riga) .fs-lucchetto{right:-1px}" in mini)
     ro2 = _fn_js(mini, "function renderOccasioni(){")
     prova("...e il riquadro largo della home e' l'ultimo, sotto «Aste» e «In "
           "palio»: c'e' se la busta dice che un articolo c'e', o se e' acceso; "
