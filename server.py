@@ -12180,6 +12180,23 @@ def init_db():
     );
     CREATE INDEX IF NOT EXISTS idx_p2p_avvisi_nuovi_coda
         ON p2p_avvisi_nuovi(tg_id, mandato);
+    CREATE TABLE IF NOT EXISTS sbaratto_avvisi(
+        -- «AVVISAMI QUANDO SCENDE» (22 dic 2026, cantiere
+        -- avviso-commissione): una riga per persona, spenta di serie (chi
+        -- non ha la riga non riceve niente). `soglia` in DECIMI di punto
+        -- (25 = 2,5%; sotto lo zero = uno sconto); `valute` fra le
+        -- stanghette («|EUR|ETH|», '' = tutte) e `base` la valuta di chi
+        -- paga ('EUR' o 'CHF'), che e' quella che «tutte» comprende.
+        -- `sotto`: com'era all'ultimo giro (-1 non ancora guardato, 0
+        -- sopra la soglia, 1 sotto); `mandato` l'ora dell'ultimo messaggio
+        tg_id INTEGER PRIMARY KEY,
+        attivo INTEGER DEFAULT 0,
+        soglia INTEGER DEFAULT 25,
+        valute TEXT DEFAULT '',
+        base TEXT DEFAULT 'EUR',
+        sotto INTEGER DEFAULT -1,
+        mandato INTEGER DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS p2p_avvisi(
         -- L'ANTI-DOPPIONE, ed e' UNO per tutte le strade (patch 0007):
         -- stesso ordine + stesso momento + stessa persona (+ stesso
@@ -34705,6 +34722,12 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM p2p_avvisi_nuovi WHERE tg_id=?",
                     (id_nostr,))
+        # ...e «Avvisami quando scende» la commissione di $₿aratto (22 dic
+        # 2026): se la meta' Telegram ha gia' la sua scelta, vale quella
+        con.execute("UPDATE OR IGNORE sbaratto_avvisi SET tg_id=? "
+                    "WHERE tg_id=?", (id_telegram, id_nostr))
+        con.execute("DELETE FROM sbaratto_avvisi WHERE tg_id=?",
+                    (id_nostr,))
         # ...e i post dei suoi ordini nei canali (18 nov 2026, vetrina-pulita):
         # passano alla meta' Telegram, cosi' quello col nome provvisorio si
         # collega ancora all'ordine dichiarato (che segue la stessa strada)
@@ -56993,6 +57016,15 @@ def _leve_stato():
                          "ordini nuovi; raggruppati, mai per i suoi",
                   spento="nessun avviso dei nuovi ordini per nessuno: il "
                          "bottone 🔔 e la riga del Profilo spariscono"),
+            # «AVVISAMI QUANDO SCENDE» (22 dic 2026): la commissione $₿aratto
+            _leva("Avviso commissione $₿aratto", "SBARATTO_AVVISO_COMMISSIONE",
+                  SBARATTO_AVVISO_COMMISSIONE,
+                  acceso="chi lo chiede (spento di serie, per persona) "
+                         "riceve un messaggio quando la commissione di "
+                         "$₿aratto scende sotto la sua percentuale, nelle "
+                         "valute che ha scelto; al più uno al giorno",
+                  spento="nessun avviso, e la riga «Avvisami quando scende» "
+                         "sparisce dalla pagina $₿aratto e dal Profilo"),
             _leva("Avvisi nuovi ordini — finestra (minuti)",
                   "P2P_AVVISI_NUOVI_MINUTI", P2P_AVVISI_NUOVI_MINUTI,
                   acceso="fra un messaggio e il successivo alla stessa "
@@ -84500,6 +84532,11 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # giudice e non dalle colonne grezze: '' nei tipi vale «tutti», e il
     # client non deve saperlo
     profilo["avvisi_nuovi_p2p"] = _pref_avvisi_nuovi_p2p(u)
+    # ...e «Avvisami quando scende» la commissione di $₿aratto (22 dic
+    # 2026): None = per lui non c'e' (leva spenta, o niente $₿aratto)
+    profilo["avviso_sbaratto"] = (
+        _pref_avviso_sbaratto(_riga_avviso_sbaratto(user["id"]))
+        if SBARATTO_AVVISO_COMMISSIONE and via_euro_ammesso(user["id"]) else None)
     # ...e gli avvisi del mercatino (9 ott 2026): le preferenze dal
     # giudice, i venditori seguiti, e le leve con le due finestre per la
     # riga «al massimo uno ogni N minuti» del cassetto
@@ -91677,6 +91714,53 @@ async def scegli_avvisi_offerte_p2p(req: Request, x_tg_init_data: str = Header("
     return {"ok": True, "attivi": bool(attivi)}
 
 
+@app.post("/api/me/avviso-sbaratto")
+async def scegli_avviso_sbaratto(req: Request, x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """«Avvisami quando scende» (22 dic 2026, cantiere avviso-commissione):
+    l'interruttore, la percentuale (`soglia`, a passi di mezzo punto; sotto
+    lo zero e' uno sconto), le valute ([] = tutte) e `base`, la valuta di
+    chi paga che «tutte» comprende (EUR o CHF). Chi manca di un campo tiene
+    quello scritto. Ogni scelta riparte da «non ancora guardato»: se la
+    commissione e' gia' sotto non parte niente, si aspetta la prossima
+    discesa. Il canale resta `canale_notifiche`."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not SBARATTO_AVVISO_COMMISSIONE:
+        raise HTTPException(409, "Gli avvisi della commissione sono spenti")
+    if not via_euro_ammesso(user["id"]):
+        raise HTTPException(409, "$₿aratto per te non è attivo")
+    d = await leggi_json(req)
+    con = db()
+    try:
+        r = con.execute("SELECT * FROM sbaratto_avvisi WHERE tg_id=?",
+                        (user["id"],)).fetchone()
+        p = _pref_avviso_sbaratto(r)
+        if "attivo" in d:
+            p["attivo"] = bool(d.get("attivo"))
+        if "soglia" in d:
+            decimi = _soglia_avviso_sbaratto(d.get("soglia"))
+            if decimi is None:
+                raise HTTPException(400, "Percentuale fuori misura: da -5 a 10, a passi di mezzo punto")
+            p["soglia"] = decimi / 10
+        if "valute" in d:
+            v = d.get("valute")
+            if not isinstance(v, list) or any(x not in VALUTE_AVVISI_NUOVI_P2P for x in v):
+                raise HTTPException(400, "Valuta sconosciuta")
+            p["valute"] = [x for x in VALUTE_AVVISI_NUOVI_P2P if x in v]
+        if "base" in d:
+            p["base"] = "CHF" if d.get("base") == "CHF" else "EUR"
+        con.execute(
+            "INSERT INTO sbaratto_avvisi(tg_id, attivo, soglia, valute, base, sotto) "
+            "VALUES(?,?,?,?,?,-1) ON CONFLICT(tg_id) DO UPDATE SET attivo=excluded.attivo, "
+            "soglia=excluded.soglia, valute=excluded.valute, base=excluded.base, sotto=-1",
+            (user["id"], int(p["attivo"]), round(p["soglia"] * 10),
+             "|" + "|".join(p["valute"]) + "|" if p["valute"] else "", p["base"]))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "avviso_sbaratto": p}
+
+
 @app.post("/api/me/avvisi-nuovi-p2p")
 async def scegli_avvisi_nuovi_p2p(req: Request, x_tg_init_data: str = Header(""),
                                   barattolo_sessione: str = Cookie("")):
@@ -95991,6 +96075,20 @@ except (TypeError, ValueError):
     P2P_AVVISI_NUOVI_MINUTI = 15
     print("[p2p] P2P_AVVISI_NUOVI_MINUTI non e' un numero intero: vale la "
           "finestra di serie, 15 minuti")
+# «AVVISAMI QUANDO SCENDE» (22 dic 2026, cantiere avviso-commissione,
+# Andrea: «voglio ricevere una notifica quando la commissione di sbaratto è
+# inferiore ad un X percentuale… filtrabile anche per le varie valute»). La
+# scelta e' PER PERSONA e nasce spenta (`sbaratto_avvisi`); questa e' la
+# leva globale, accesa di serie: a False la riga sparisce dall'app, la rotta
+# risponde 409 e non parte niente. Solo un booleano conta.
+try:
+    from config import SBARATTO_AVVISO_COMMISSIONE
+    if not isinstance(SBARATTO_AVVISO_COMMISSIONE, bool):
+        print("[sbaratto] SBARATTO_AVVISO_COMMISSIONE non e' True/False: "
+              "l'avviso della commissione resta ACCESO")
+        SBARATTO_AVVISO_COMMISSIONE = True
+except ImportError:
+    SBARATTO_AVVISO_COMMISSIONE = True
 # LO SCONTO FEDELTA' SUL P2P (set 2026, deciso con Alan): chi e'
 # PIONIERE oppure ha raggiunto il livello 5 paga mezzo punto in meno
 # sulla SUA meta' della commissione — 1% invece dell'1,5% della beta.
@@ -113596,6 +113694,410 @@ async def _giro_avvisi_nuovi_p2p():
         await asyncio.sleep(0.2)
 
 
+# ═══ «AVVISAMI QUANDO SCENDE»: LA COMMISSIONE DI $₿ARATTO (22 dic 2026,
+# cantiere avviso-commissione, Andrea: «voglio ricevere una notifica quando
+# la commissione di sbaratto è inferiore ad un X percentuale», «filtrabile
+# anche per le varie valute»). ════════════════════════════════════════════
+# LA CIFRA E' QUELLA DELL'APP. «A partire da +3,2%» lo calcola il telefono
+# (`sbarattoCostoDi`, con le righe di `sbarattoCostoMin`); qui c'e' il suo
+# gemello, sulle stesse quattro fonti: il libro fotografato (`_P2P_FOTO`),
+# i salvadanai, il libro on-chain, i salvadanai on-chain.
+# `prove_avviso_commissione` da' gli stessi ordini a tutt'e due e vuole lo
+# stesso numero. Dove il server sa di piu' (ordini in pausa, col paracadute,
+# riservati, il filtro degli scambi conclusi) TACE: l'avviso puo' mancare
+# un'offerta, mai promettere una cifra che in cassa non c'e'.
+# QUANDO PARTE: solo al passaggio da sopra a sotto la soglia, al piu' un
+# messaggio al giorno a persona; scesa mentre il giorno non e' passato,
+# parte appena passa, se e' ancora sotto. Appena scelto non parte niente
+# (`sotto` = -1): il primo giro impara com'e'.
+SBARATTO_MARGINE = 0.005          # gemella di VIA_EURO_MARGINE
+SBARATTO_MARGINE_MOSTRO = 0.002   # gemella di VIA_EURO_MARGINE_MOSTRO
+SBARATTO_MOSTRO_FRESCO_S = 600    # gemella di VIA_EURO_MOSTRO_FRESCO_S
+SBARATTO_MOSTRO_SCARTO = 0.10     # gemella di VIA_EURO_MOSTRO_SCARTO
+SBARATTO_METODI = {"EUR": ("SEPA Instant", "Satispay", "Revolut"),   # gemelle di VIA_EURO_METODI
+                   "CHF": ("TWINT", "Revolut")}                      # e di VIA_EURO_METODI_CHF
+SBARATTO_AVVISO_OGNI_S = 24 * 3600
+SBARATTO_AVVISO_SOGLIA_MIN, SBARATTO_AVVISO_SOGLIA_MAX = -50, 100    # decimi di punto
+SBARATTO_FOTO_VECCHIA_S = 15 * 60
+NOMI_VALUTE_SBARATTO = {"EUR": "euro", "CHF": "franchi", "ETH": "Ethereum", "XMR": "Monero",
+                        "USDE": "USDe", "SOL": "Solana", "LTC": "Litecoin", "TRX": "Tron",
+                        "DOGE": "Dogecoin", "ZEC": "Zcash", "GRAM": "Gram", "DASH": "Dash"}
+
+
+def _soglia_avviso_sbaratto(v):
+    """PURA: la percentuale scelta → decimi di punto, o None se non e' un
+    numero, non e' a passi di mezzo punto o esce dalla misura."""
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or abs(v) > 100:
+        return None
+    d = round(v * 10)
+    if abs(v * 10 - d) > 1e-6 or d % 5 \
+            or not SBARATTO_AVVISO_SOGLIA_MIN <= d <= SBARATTO_AVVISO_SOGLIA_MAX:
+        return None
+    return d
+
+
+def _pref_avviso_sbaratto(riga) -> dict:
+    """PURA: la riga di `sbaratto_avvisi` come la legge il telefono; senza
+    riga, spento."""
+    testo = str(_campo_riga(riga, "valute", "") or "") if riga else ""
+    return {"attivo": bool(_campo_riga(riga, "attivo", 0)) if riga else False,
+            "soglia": int(_campo_riga(riga, "soglia", 25)) / 10 if riga else 2.5,
+            "valute": _valute_avvisi_p2p(testo),
+            "base": "CHF" if riga and _campo_riga(riga, "base", "EUR") == "CHF" else "EUR",
+            # mai scelto: il telefono propone la soglia da quella di oggi
+            "scelto": bool(riga)}
+
+
+def _riga_avviso_sbaratto(tg_id):
+    con = db()
+    try:
+        return con.execute("SELECT * FROM sbaratto_avvisi WHERE tg_id=?",
+                           (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    finally:
+        con.close()
+
+
+def _metodi_sbaratto(fiat: str) -> tuple:
+    """I metodi con cui $₿aratto paga in questa valuta: il gemello di
+    `viaEuroMetodiDi`, le reti nuove con la loro leva."""
+    if fiat in SBARATTO_METODI:
+        return SBARATTO_METODI[fiat]
+    nomi = list(P2P_ONCHAIN_RETI_USDT) if fiat == "USDT" else \
+        [m for m, c in P2P_COIN_METODI.items() if c.upper() == fiat]
+    return tuple(m for m in nomi if not p2p_metodi_nuovi_spenti([m]))
+
+
+def _riga_sbaratto(fonte, ident, fiat, metodi, premio, lo, hi, **altro) -> dict:
+    """PURA: un'offerta vestita per il conto. `lo`/`hi`: quanto si puo'
+    pagare, nella valuta `unita` (di serie la sua; per una moneta l'euro)."""
+    return dict({"fonte": fonte, "id": str(ident), "fiat": fiat, "metodi": list(metodi or []),
+                 "premio": float(premio or 0), "lo": float(lo or 0), "hi": float(hi or 0),
+                 "sats_max": 0, "unita": fiat}, **altro)
+
+
+def _righe_sbaratto_libro(eventi, adesso: int, cambi_coin=None) -> list:
+    """PURA: i 38383 della fotografia → le offerte che $₿aratto puo'
+    prendere (chi vende sats, a prezzo di mercato, nelle nostre valute coi
+    nostri metodi). Un ordine in moneta conta solo a mercato
+    (`coinMercato`: due capi sul filo). Il gemello di `ordineDaEvento`."""
+    fuori = []
+    for ev in eventi or []:
+        o = _evento_libro_p2p(ev) if ev.get("kind") == 38383 else None
+        if not o or o["stato"] != "pending" or o["lato"] != "sell" or o["sats"] > 0:
+            continue
+        if o["scade"] and o["scade"] <= adesso:
+            continue
+        capi = []
+        for v in o["euro"]:
+            try:
+                n = float(v)
+            except (TypeError, ValueError):
+                continue
+            if 0 < n < float("inf"):
+                capi.append(n)
+        if len(capi) not in (1, 2) or (len(capi) == 2 and not capi[1] > capi[0]):
+            continue
+        metodi = [str(m).strip() for m in o["metodi"] if str(m).strip()]
+        if p2p_metodi_nuovi_spenti(metodi):
+            continue
+        moneta = _coin_ordine_libro(metodi)
+        if moneta:
+            if len(capi) != 2:
+                continue
+            fiat = str(moneta[0]).upper()
+            r = float((cambi_coin or {}).get(fiat.lower(), 0) or 0)
+            lo = hi = 0.0            # senza il cambio la cifra non si sa
+            if r > 0:
+                coppie = [_coin_pm_libro(m, True) for m in metodi]
+                q_lo, q_hi = coppie[0][1] / 1e6 * r, coppie[0][2] / 1e6 * r
+                if capi[0] <= q_hi and q_lo <= capi[1]:
+                    lo, hi = max(q_lo, capi[0]), min(q_hi, capi[1])
+            fuori.append(_riga_sbaratto("ln", o["id"], fiat, moneta[2], o["premio"], lo, hi,
+                                        unita="EUR", moneta=True))
+            continue
+        fiat = o["fiat"]
+        if (fiat == "USDT" and not _usdt_visto_avviso_p2p(metodi)) \
+                or (fiat == "CHF" and not _chf_visto_avviso_p2p(metodi)) \
+                or fiat not in ("EUR", "CHF", "USDT"):
+            continue
+        # un ordine in euro che accetta anche una moneta: a chi le vede
+        mista = any(m.lower() == n.lower() or m.lower().startswith(n.lower() + " ")
+                    for m in metodi for n in P2P_COIN_METODI)
+        fuori.append(_riga_sbaratto("ln", o["id"], fiat, metodi, o["premio"], capi[0], capi[-1],
+                                    mista=mista))
+    return fuori
+
+
+def _righe_sbaratto_fasce(riga: dict, soglia, sopra, cassetto: bool) -> list:
+    """PURA: il premio a fasce, una riga per fascia: il gemello di
+    `sdRigheFasce` (dal `cassetto`, dove la cifra e' libera) e di
+    `pezziFasceP2P` (un ordine coi suoi capi)."""
+    try:
+        s, p = float(soglia or 0), float(sopra or 0)
+    except (TypeError, ValueError):
+        return [riga]
+    if s <= 0:
+        return [riga]
+    if cassetto:
+        if p >= riga["premio"]:
+            return [riga]
+        da = max(1, int(s * (1 - riga["premio"] / 100) / (1 - p / 100)))
+        return [dict(riga, hi=s + 1), dict(riga, lo=da, premio=p)]
+    if not riga["lo"] < s < riga["hi"]:
+        return [riga]
+    return [dict(riga, hi=s), dict(riga, lo=int(s) + 1, premio=float(round(p)))]
+
+
+def _righe_sbaratto_salvadanai(offerte, fonte: str) -> list:
+    """PURA: le offerte di `salvadanaio_offerte` ('sd') e di
+    `salvadanaio_oc_offerte` ('so'): il gemello di `viaEuroOrdiniSd` e
+    `viaEuroOrdiniSo`. In moneta la cifra resta in euro."""
+    fuori = []
+    for x in offerte or []:
+        emax = float(x.get("euro_max") or 0)
+        fiat = str(x.get("fiat") or "EUR")
+        riga = _riga_sbaratto(fonte, x["id"], fiat, x.get("metodi"), x.get("premio"),
+                              float(x.get("euro_min") or 0) if emax > 0 else 1,
+                              emax if emax > 0 else 1e9,
+                              conto=int(x.get("conto") or 0),
+                              sats_max=int(x.get("sats_max") or 0),
+                              sats_min=int(x.get("sats_min") or 0),
+                              unita=fiat if fiat in ("EUR", "CHF", "USDT") else "EUR")
+        # su Lightning la versione di Alan non spezza le fasce, come l'app
+        if emax > 0 and fonte == "sd":
+            fuori.append(riga)
+        else:
+            fuori += _righe_sbaratto_fasce(riga, x.get("premio_soglia"), x.get("premio_sopra"),
+                                           emax <= 0)
+    return fuori
+
+
+def _righe_sbaratto_onchain(libro) -> list:
+    """PURA: la busta di `_p2p_onchain_libro` di UNA persona → le offerte
+    che $₿aratto prende on-chain: il gemello di `viaEuroOrdiniOc` (a
+    mercato, senza cauzione, senza filtro, non mie), meno chi e' in pausa."""
+    libro = libro or {}
+    miei = set(libro.get("miei") or [])
+    fuori = []
+    for r in libro.get("eventi") or []:
+        if r.get("lato") != "sell" or r.get("mercato") is not True \
+                or r.get("cauzione_chiesta") is True or int(r.get("filtro") or 0) > 0 \
+                or r.get("ordine") in miei or r.get("pausa_fino"):
+            continue
+        hi, lo = float(r.get("euro") or 0), float(r.get("euro_min") or 0)
+        riga = _riga_sbaratto("oc", r["id"], str(r.get("fiat") or "EUR"), r.get("metodi"),
+                              r.get("premio"), lo if 0 < lo < hi else hi, hi)
+        fuori += _righe_sbaratto_fasce(riga, r.get("premio_soglia"), r.get("premio_sopra"), False)
+    return fuori
+
+
+def _costo_sbaratto(riga: dict, fee: float, nostro: dict, prezzo, adesso: int):
+    """PURA: quanto costa in piu' pagare con questa offerta, in percento
+    (sotto lo zero = sconto), o None se non e' prendibile. La ricetta di
+    `sbarattoCostoDi`, col ricarico di `viaEuroRicarico`: su un ordine
+    Lightning in euro o franchi il prezzo e' quello di Mostro, se e' fresco
+    e vicino al `nostro` cambio ({'EUR': euro per bitcoin, …})."""
+    if not 0 <= fee < 2 or not any(m in _metodi_sbaratto(riga["fiat"]) for m in riga["metodi"]):
+        return None
+    quota = 1 - riga["premio"] / 100
+    if quota <= 0:
+        return None
+    ricarico = 1 + SBARATTO_MARGINE
+    if riga["fonte"] == "ln" and riga["fiat"] in ("EUR", "CHF"):
+        eta = adesso - int((prezzo or {}).get("quando") or 0)
+        pm = float(((prezzo or {}).get("valori") or {}).get(riga["fiat"]) or 0)
+        noi = float((nostro or {}).get(riga["fiat"]) or 0)
+        if pm > 0 and noi > 0 and -120 <= eta <= SBARATTO_MOSTRO_FRESCO_S \
+                and abs(pm / noi - 1) <= SBARATTO_MOSTRO_SCARTO:
+            ricarico = pm / noi * (1 + SBARATTO_MARGINE_MOSTRO)
+    return (ricarico / (quota * (1 - fee / 2)) - 1) * 100
+
+
+def _fascia_sbaratto(riga: dict, costo: float, nostro: dict, tetto_ln: int = 0) -> tuple:
+    """PURA: (da, a) in euro interi: il prezzo degli articoli per cui vale
+    quest'offerta. Quel che si paga comprende la commissione, quindi il
+    prezzo e' la cifra dell'ordine meno quella; e non oltre i sats del
+    salvadanaio, ne' il tetto di $₿aratto su Lightning. (0, 0) = non si sa."""
+    eur = float((nostro or {}).get("EUR") or 0)
+    noi = float((nostro or {}).get(riga["unita"]) or 0)
+    if eur <= 0 or noi <= 0 or riga["hi"] <= 0:
+        return 0, 0
+    k = eur / noi / (1 + costo / 100)
+    lo, hi = riga["lo"] * k, riga["hi"] * k
+    for sats in (riga.get("sats_max") or 0,
+                 tetto_ln if riga["fonte"] in ("ln", "sd") else 0):
+        if sats > 0:
+            hi = min(hi, sats * eur / 1e8)
+    lo = max(lo, (riga.get("sats_min") or 0) * eur / 1e8)
+    if hi < 1 or lo > hi:
+        return 0, 0
+    # l'intero dentro la fascia; una cifra sola resta una cifra sola
+    da, a = int(-(-(lo - 1e-9) // 1)), int(hi + 1e-9)
+    return (da, a) if da <= a else (round(hi), round(hi))
+
+
+def _pct_sbaratto(c: float) -> str:
+    """PURA: «+2,1%», «0,0%» no: «+0,0%», e uno sconto senza segno «1,5%»."""
+    r = round(c, 1)
+    return ("" if r < 0 else "+") + f"{abs(r):.1f}".replace(".", ",") + "%"
+
+
+def _sotto_soglia_sbaratto(costo, soglia: float) -> bool:
+    """PURA: «sotto il 2,5%» e' sotto, non uguale; «sconto di almeno 1%»
+    comprende l'1%. Sul numero a un decimale, quello che si legge."""
+    if costo is None:
+        return False
+    r = round(costo, 1)
+    return r <= soglia if soglia < 0 else r < soglia
+
+
+def _testo_avviso_sbaratto(costo: float, fiat: str, da: int, a: int) -> str:
+    """PURA: il messaggio (testi approvati da Andrea, 22 dic 2026)."""
+    pct = _pct_sbaratto(costo)
+    testa = (f"🔔 $₿aratto: adesso c'è uno sconto, {pct}" if round(costo, 1) < 0
+             else f"🔔 $₿aratto: la commissione è scesa a {pct}")
+    nome = NOMI_VALUTE_SBARATTO.get(fiat, fiat)
+    if da == a:
+        quanto = f"Pagando in {nome}, per acquisti di circa {a} €."
+    elif da <= 1:
+        quanto = f"Pagando in {nome}, per acquisti fino a {a} €."
+    else:
+        quanto = f"Pagando in {nome}, per acquisti da {da} a {a} €."
+    return f"{testa}\n{quanto}\nLa cifra esatta la vedi in cassa, prima di pagare."
+
+
+def _passo_avviso_sbaratto(prima: int, mandato: int, sotto: bool, adesso: int) -> tuple:
+    """PURA: (com'e' adesso, si manda?). Vedi QUANDO PARTE qui sopra."""
+    if not sotto:
+        return 0, False
+    if prima != 0:
+        return 1, False
+    if adesso - int(mandato or 0) < SBARATTO_AVVISO_OGNI_S:
+        return 0, False          # il giorno non e' passato: resta in attesa
+    return 1, True
+
+
+def _valute_sbaratto_di(tg_id: int, pref: dict) -> set:
+    """Le valute che l'avviso guarda per questa persona: le sue scelte, o
+    «tutte» (la sua, gli USDT, le monete), sempre fra quelle che vede."""
+    usdt, crypto = via_euro_usdt_ammesso(tg_id), via_euro_crypto_ammesso(tg_id)
+    vede = {"EUR"} | ({"CHF"} if p2p_chf_ammesso(tg_id) else set())
+    if not pref["valute"]:
+        vede &= {pref["base"]}
+    for v in VALUTE_AVVISI_NUOVI_P2P:
+        if (v == "USDT" and usdt) or (v not in ("EUR", "CHF", "USDT") and crypto):
+            vede.add(v)
+    return vede & set(pref["valute"]) if pref["valute"] else vede
+
+
+def _libro_ln_sbaratto(F: dict, adesso: int) -> list:
+    """Le offerte del libro fotografato, meno quelle che l'app nasconde a
+    chiunque (codici, foto doppia oltre il tetto, sospesi) e quelle che
+    adesso non si prendono (pausa, paracadute). Le regole che dipendono da
+    chi guarda le mette `_posso_prendere_p2p`."""
+    fuori = []
+    facce, zone = F.get("facce") or {}, F.get("zone") or {}
+    ferme = set(F.get("pause") or {}) | set(F.get("paracadute") or {})
+    for r in _righe_sbaratto_libro(F.get("eventi"), adesso, cambio_coin_noto_ora()):
+        volto = facce.get(r["id"]) or {}
+        if r["id"] in ferme or volto.get("sospeso") is True \
+                or _codici_vietati_p2p(r["metodi"], zone.get(r["id"]) or ""):
+            continue
+        if (volto.get("foto_doppia") is True or volto.get("nome_doppio") is True) \
+                and abs(r["premio"]) > FOTO_DOPPIA_PREMIO_MAX:
+            continue
+        r["autore"] = int((F.get("autori") or {}).get(r["id"]) or 0)
+        fuori.append(r)
+    return fuori
+
+
+def _avvisi_sbaratto_da_mandare(adesso: int, fee: float, tariffa: float) -> list:
+    """Il giro sulle persone, in un thread col suo database: per ognuna
+    l'offerta piu' economica nelle sue valute, il passaggio di soglia, e —
+    timbrati PRIMA dell'invio, come le sorelle — i messaggi [(tg, testo)]."""
+    F = _P2P_FOTO
+    nostro = {"EUR": cambio_noto_ora(), "CHF": cambio_noto_ora("chf"),
+              "USDT": cambio_noto_ora("usd")}
+    if not nostro["EUR"] > 0:
+        return []
+    tetto_ln = sbaratto_tetto_articolo(nostro["EUR"])
+    con = db()
+    try:
+        persone = con.execute("SELECT * FROM sbaratto_avvisi WHERE attivo=1").fetchall()
+        if not persone:
+            return []
+        libro = _libro_ln_sbaratto(F, adesso)
+        sd = _righe_sbaratto_salvadanai(salvadanaio_offerte(con, 0, fee), "sd") \
+            if salvadanaio_attivo() else []
+        so = _righe_sbaratto_salvadanai(salvadanaio_oc_offerte(con, 0, fee, tariffa), "so") \
+            if salvadanaio_oc_attivo() else []
+        di_chi = {int(r[0]): int(r[1]) for r in con.execute(
+            "SELECT id, tg_id FROM salvadanaio_conti")} if sd or so else {}
+        fuori = []
+        for p in persone:
+            tg, pref = int(p["tg_id"]), _pref_avviso_sbaratto(p)
+            if not via_euro_ammesso(tg):
+                continue
+            valute = _valute_sbaratto_di(tg, pref)
+            coin = p2p_coin_ammesso(tg)
+            righe = [r for r in libro if r["autore"] != tg and (coin or not r.get("mista"))] + sd
+            if via_euro_onchain_ammesso(tg):
+                righe = righe + so + _righe_sbaratto_onchain(_p2p_onchain_libro(tg))
+            buone = []
+            for r in righe:
+                if r["fiat"] not in valute or di_chi.get(r.get("conto") or 0) == tg:
+                    continue
+                c = _costo_sbaratto(r, fee, nostro, F.get("prezzo"), adesso)
+                if not _sotto_soglia_sbaratto(c, pref["soglia"]):
+                    continue
+                da, a = _fascia_sbaratto(r, c, nostro, tetto_ln)
+                if a > 0:
+                    buone.append((c, -a, r["fiat"], da, a, r))
+            ids = [b[5]["id"] for b in buone if b[5]["fonte"] == "ln"][:MAX_ORDINI_P2P]
+            prendo = _posso_prendere_p2p(con, tg, ids, adesso)["ordini"] if ids else {}
+            buone = [b for b in buone if b[5]["fonte"] != "ln"
+                     or (prendo.get(b[5]["id"]) or {}).get("ok") is True]
+            migliore = min(buone, key=lambda b: b[:3]) if buone else None
+            sotto, manda = _passo_avviso_sbaratto(int(p["sotto"]), int(p["mandato"] or 0),
+                                                  migliore is not None, adesso)
+            if manda:
+                c, _, fiat, da, a, _ = migliore
+                fuori.append((tg, _testo_avviso_sbaratto(c, fiat, da, a)))
+            if manda or sotto != int(p["sotto"]):
+                # la scelta cambiata nel frattempo (`sotto` tornato a -1) vince
+                con.execute("UPDATE sbaratto_avvisi SET sotto=?, mandato=? "
+                            "WHERE tg_id=? AND sotto=?",
+                            (sotto, adesso if manda else int(p["mandato"] or 0), tg, int(p["sotto"])))
+        con.commit()
+        return fuori
+    finally:
+        con.close()
+
+
+async def _giro_avviso_sbaratto():
+    """Un battito dell'avviso, dopo la fotografia. Senza fotografia fresca,
+    senza la commissione del coordinatore o a leva spenta non fa niente: un
+    libro che non si legge non e' una commissione che sale."""
+    if not SBARATTO_AVVISO_COMMISSIONE or not giroconto_attivo():
+        return
+    adesso, fee = int(time.time()), _fee_p2p_ora()
+    if fee <= 0 or adesso - int(_P2P_FOTO.get("quando") or 0) > SBARATTO_FOTO_VECCHIA_S:
+        return
+    tariffa = await onchain_mempool_tariffa() if salvadanaio_oc_attivo() else 0
+    avvisi = await asyncio.to_thread(_avvisi_sbaratto_da_mandare, adesso, fee, tariffa)
+    for tg_id, testo in avvisi:
+        dove = _link_casa_telegram() if tg_id > 0 else URL_PUBBLICO + "/"
+        try:
+            esito = await notifica(tg_id, testo, ("Vedi gli articoli", dove))
+            print(f"🔔 Commissione $₿aratto a {tg_id}: mandato ({esito})", flush=True)
+        except Exception as e:
+            print(f"⚠️ Commissione $₿aratto a {tg_id}: SALTATO "
+                  f"({type(e).__name__}: {e})", flush=True)
+        await asyncio.sleep(0.2)
+
+
 async def orologio_p2p():
     """Il giro del P2P, uno al minuto: il LIBRO (la rete di sicurezza
     degli avvisi) e le ATTESE (gli avvisi che aspettano il loro
@@ -113744,6 +114246,13 @@ async def orologio_p2p():
                 await asyncio.wait_for(_giro_avvisi_nuovi_p2p(), P2P_PASSATA_MAX_S)
             except Exception as e:
                 print(f"⚠️ Avvisi nuovi ordini P2P: battito saltato "
+                      f"({type(e).__name__}: {e})", flush=True)
+            _P2P_BATTITO["vivo"] = time.time()
+            # LA COMMISSIONE DI $₿ARATTO CHE SCENDE (22 dic 2026)
+            try:
+                await asyncio.wait_for(_giro_avviso_sbaratto(), P2P_PASSATA_MAX_S)
+            except Exception as e:
+                print(f"⚠️ Avviso commissione $₿aratto: battito saltato "
                       f"({type(e).__name__}: {e})", flush=True)
             _P2P_BATTITO["vivo"] = time.time()
         # LA SCOPA DELLA CHAT (12 ott 2026): nel battito pieno, col suo
@@ -114027,6 +114536,7 @@ P2P_FOTO_FINESTRA_S = 16 * 86400   # la finestra del client (P2P_LIBRO_FINESTRA_
 P2P_FOTO_INTERA_S = 3600           # ogni quanto si rilegge tutto da capo
 P2P_FOTO_MAX = 300                 # quante offerte si servono, al massimo
 P2P_FOTO_MAX_S = 60                # il tetto di una fotografia, relay compresi
+P2P_PREZZO_MOSTRO_D = "mostro-rates"   # il `d` dell'evento col prezzo di Mostro (gemella nel client)
 _CAMPI_EVENTO = ("id", "pubkey", "created_at", "kind", "tags", "content", "sig")
 _P2P_FOTO = {"ultimi": {}, "info": None, "quando": 0, "intera": 0,
              "visto": 0, "eventi": [], "facce": {}, "cambi": {}, "via": {},
@@ -114050,14 +114560,19 @@ def libro_intero_da_relay(relay: str, mostro: str, since: int):
                             {"kinds": [38383], "authors": [mostro],
                              "since": int(since)},
                             {"kinds": [38385], "authors": [mostro],
-                             "limit": 1}]))
+                             "limit": 1},
+                            # il prezzo con cui Mostro fa i conti (22 dic
+                            # 2026, avviso-commissione): lo legge gia' il
+                            # telefono (`prezzoMostroDaEvento`)
+                            {"kinds": [30078], "authors": [mostro],
+                             "#d": [P2P_PREZZO_MOSTRO_D], "limit": 1}]))
         inizio = time.time()
         fuori = []
         while time.time() - inizio < 8:
             msg = json.loads(ws.recv())
             if msg[0] == "EVENT" and msg[1] == "foto" and len(msg) > 2:
                 ev = msg[2]
-                if not isinstance(ev, dict) or ev.get("kind") not in (38383, 38385):
+                if not isinstance(ev, dict) or ev.get("kind") not in (38383, 38385, 30078):
                     continue
                 if not _firmato_dal_coordinatore(ev, mostro):
                     print(f"⛔ Libro P2P: un evento da {relay} non e' firmato "
@@ -114077,6 +114592,38 @@ def _tag_evento_p2p(ev: dict, nome: str) -> str:
         if isinstance(t, list) and len(t) > 1 and t[0] == nome:
             return str(t[1])
     return ""
+
+
+def _prezzo_mostro_evento(ev):
+    """PURA: il prezzo di UN bitcoin secondo Mostro, dall'evento 30078
+    «mostro-rates» (gia' firmato da lui: lo controlla chi legge il relay),
+    {"valori": {"EUR": 92000.0, …}, "quando": secondi}, o None. Il gemello
+    di `prezzoMostroDaEvento` del telefono (22 dic 2026)."""
+    if not isinstance(ev, dict) or ev.get("kind") != 30078 \
+            or _tag_evento_p2p(ev, "d") != P2P_PREZZO_MOSTRO_D:
+        return None
+    try:
+        x = json.loads(ev.get("content") or "")
+    except (TypeError, ValueError):
+        return None
+    if isinstance(x, dict) and isinstance(x.get("BTC"), dict):
+        x = x["BTC"]
+    if not isinstance(x, dict):
+        return None
+    valori = {}
+    for k in ("EUR", "CHF", "USD"):
+        try:
+            v = float(x.get(k) or 0)
+        except (TypeError, ValueError):
+            continue
+        if 0 < v < float("inf"):
+            valori[k] = v
+    try:
+        quando = int(float(_tag_evento_p2p(ev, "published_at") or 0))
+    except (ValueError, OverflowError):
+        quando = 0
+    quando = quando if quando > 0 else int(ev.get("created_at") or 0)
+    return {"valori": valori, "quando": quando} if valori and quando > 0 else None
 
 
 def _fondi_foto_p2p(ultimi: dict, info, eventi: list, adesso: int):
@@ -114142,6 +114689,12 @@ async def _fotografa_libro_p2p():
     if not any(r is not None for _, r in risposte):
         return
     eventi = _unisci_p2p(risposte, lambda e: e["id"], {})
+    # il prezzo di Mostro sta per conto suo: non e' un ordine del libro
+    for e in eventi:
+        x = _prezzo_mostro_evento(e)
+        if x and x["quando"] >= (F.get("prezzo") or {}).get("quando", 0):
+            F["prezzo"] = x
+    eventi = [e for e in eventi if e.get("kind") != 30078]
     ultimi, info = _fondi_foto_p2p({} if intera else F["ultimi"],
                                    None if intera else F["info"],
                                    eventi, adesso)
@@ -184674,6 +185227,7 @@ CANCELLA_TOGLI = (
     ("p2p_attese", "tg_id"), ("p2p_avvisi", "tg_id"),
     ("p2p_conto_rovescia", "tg_id"),
     ("p2p_avvisi_nuovi", "tg_id"), ("p2p_moderatori", "tg_id"),
+    ("sbaratto_avvisi", "tg_id"),
     ("p2p_paracadute", "tg_id"), ("p2p_pause", "tg_id"),
     ("p2p_ripubblica", "tg_id"),
     ("p2p_semi", "tg_id"), ("p2p_sveglie", "tg_id"),

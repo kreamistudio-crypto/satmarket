@@ -1705,6 +1705,12 @@ P2P_AVVISI_NUOVI_ORDINI = True
 # mezzo escono insieme nel prossimo (quanti per tipo, il piu' conveniente
 # per lei). Un intero da 1 in su; storto o sotto 1 vale 15.
 P2P_AVVISI_NUOVI_MINUTI = 15
+# «AVVISAMI QUANDO SCENDE» (22 dic 2026): dalla pagina $₿aratto (o dal
+# cassetto Avvisi del Profilo) ognuno sceglie una percentuale e le valute, e
+# riceve un messaggio quando la commissione di $₿aratto scende sotto, al piu'
+# uno al giorno. Per persona e' SPENTO di serie; questa e' la leva GLOBALE,
+# accesa di serie: a False la riga sparisce e non parte niente.
+SBARATTO_AVVISO_COMMISSIONE = True
 # GLI AVVISI DEL BARATTOLO (17 nov 2026): chi mette un articolo nel
 # barattolo 🫙 sceglie cosa farsi dire dal bot su quell'articolo (prezzo
 # sceso, sconto lampo, ne resta solo uno, di nuovo disponibile). Accesa di

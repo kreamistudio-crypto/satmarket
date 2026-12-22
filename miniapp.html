@@ -15138,6 +15138,26 @@
   .sb-oggi.sc em{opacity:.95}
   .sb-vedi-scontati{width:100%;margin-top:12px}
   /* le due tendine: piu' alte delle altre, che sono la domanda della pagina */
+  /* «Avvisami quando scende» (22 dic 2026, avviso-commissione): la riga
+     sotto la commissione di oggi, e i pezzi del suo foglio (`sba-`) */
+  .sb-avvisa{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 6px;padding:12px 14px;border-radius:16px;
+    border:1.5px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#fff;
+    font:800 15px/1.25 'Nunito',sans-serif;text-align:left;cursor:pointer}
+  .sb-avvisa .cam{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+    background:rgba(255,255,255,.1);color:#FFB03A}
+  .sb-avvisa .tx{flex:1;min-width:0}
+  .sb-avvisa small{display:block;margin-top:2px;font:600 12.5px/1.3 'Nunito',sans-serif;opacity:.8}
+  .sb-avvisa .fr{opacity:.6;font-size:18px}
+  .sb-avvisa.on{border-color:rgba(247,147,26,.7)}
+  .sb-avvisa.on .cam{background:#F7931A;color:#fff}
+  .sba-num{display:flex;align-items:center;justify-content:center;gap:22px;padding:4px 0 2px}
+  .sba-num button{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);background:transparent;
+    color:var(--ink);font:800 26px/1 'Nunito',sans-serif;cursor:pointer}
+  .sba-num button[disabled]{opacity:.4;cursor:default}
+  .sba-num b{min-width:132px;text-align:center;font:800 46px/1 'Baloo 2',sans-serif;color:var(--sats);letter-spacing:-1px}
+  .sba-num.sc b{color:#1FA862}
+  .sba-oggi{text-align:center;font-size:12.5px;font-weight:700;color:var(--ink-soft);margin-top:2px}
+  .sba-v .tema-pill em{font-style:normal;opacity:.7;margin-left:5px}
   .grp-sb .grp-b > .acc.sb-porta-acc{border-color:rgba(247,147,26,.45)}
   .sb-porta-acc>.acc-h{padding-top:16px;padding-bottom:16px}
   .sb-porta-acc>.acc-h .tit2{font-size:16.5px;line-height:1.2}
@@ -20406,20 +20426,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '290fb734f6';
+const LINGUA_VER = 'b69a229d30';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '664fef3b7e';
+const LINGUA_VER_ES = 'e016be92b5';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '08637f31f6';
-const LINGUA_VER_FR = '3862d4dd60';
+const LINGUA_VER_DE = '38b94bd398';
+const LINGUA_VER_FR = '7978da74e0';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22662,6 +22682,9 @@ document.getElementById('cartello')?.remove();</script>
            e «Vendi nel mercatino» (10 dic). Sopra, sempre in vista, quanto
            costa oggi (`aggiornaSbarattoOggi`). -->
       <div id="sbOggi" style="display:none"></div>
+      <!-- «Avvisami quando scende» (22 dic 2026): la riscrive
+           `aggiornaRigaAvvisoSbaratto`, a chi l'avviso puo' averlo -->
+      <button type="button" class="sb-avvisa" id="sbAvvisa" style="display:none" aria-haspopup="dialog" onclick="apriAvvisoSbaratto()"></button>
       <!-- i tre passi di chi paga in euro: li scrive `aggiornaPassiSbaratto`,
            solo a chi puo' pagare in euro (`viaEuroPerMe`) -->
       <div class="acc sb-porta-acc" id="accSbCompri" style="display:none">
@@ -24978,6 +25001,15 @@ document.getElementById('cartello')?.remove();</script>
   <div class="sheet" id="p2pAvvisiSheet" role="dialog" aria-modal="true" aria-label="Avvisi dei nuovi ordini P2P">
     <div class="grab"></div>
     <div id="p2pAvvisiCorpo"></div>
+  </div>
+
+  <!-- «AVVISAMI QUANDO SCENDE» (22 dic 2026, cantiere avviso-commissione):
+       il foglio della riga nella pagina $₿aratto. Dentro lo stesso
+       contenuto del cassetto Avvisi del Profilo (`contenutoAvvisoSbaratto`):
+       due porte, uno stato, come i nuovi ordini P2P qui sopra. -->
+  <div class="sheet" id="sbAvvisoSheet" role="dialog" aria-modal="true" aria-label="Avvisami quando la commissione scende">
+    <div class="grab"></div>
+    <div id="sbAvvisoCorpo"></div>
   </div>
 
   <!-- «📬 I TUOI AVVISI» (20 ott 2026, cantiere avvisi-nostr-arrivano):
@@ -60390,6 +60422,7 @@ function sbarattoOggiHTML(c){
 function aggiornaSbarattoOggi(){
   const box = el('sbOggi');
   if (!box) return;
+  if (typeof aggiornaRigaAvvisoSbaratto === 'function') aggiornaRigaAvvisoSbaratto();
   const html = sbarattoRiquadroVivo()
     ? sbarattoOggiHTML(sbarattoCostoRicordato(sbarattoCostoHome(), 0, 24 * 3600 * 1000)) : '';
   box.style.display = html ? '' : 'none';
@@ -67738,6 +67771,8 @@ function renderAvvisi(){
      nella riga delle sorelle qui sopra: quella riga ha la sua
      sentinella intera e non si tocca */
   box.insertAdjacentHTML('beforeend', rigaAvvisiMercatino());
+  /* ...e la commissione di $₿aratto che scende (22 dic 2026), accodata */
+  box.insertAdjacentHTML('beforeend', rigaAvvisoSbaratto());
   /* ...e «🎟️ Offerte dei negozi» (14 nov 2026), accodata allo stesso
      modo: la riga delle sorelle ha la sua sentinella e non si tocca */
   box.insertAdjacentHTML('beforeend', rigaOfferteNegozi());
@@ -68448,6 +68483,193 @@ function scegliMetodoAvvisiNuoviP2P(n){
 function scegliSogliaAvvisiNuoviP2P(s){
   if (!myAvvisiNuoviP2P.attivo) return;
   setAvvisiNuoviP2P({soglia: String(s == null ? '' : s)});
+}
+
+/* ---- «AVVISAMI QUANDO SCENDE»: LA COMMISSIONE DI $₿ARATTO (22 dic 2026,
+   cantiere avviso-commissione; Andrea: «voglio ricevere una notifica quando
+   la commissione di sbaratto è inferiore ad un X percentuale», «filtrabile
+   anche per le varie valute»; bozza e testi approvati da lui) ----
+   Una percentuale a passi di mezzo punto (sotto lo zero e' uno sconto) e
+   le valute con cui si paga, «Tutte» = lista vuota. Accanto a ogni valuta
+   quanto costa ADESSO, con lo stesso conto della pagina
+   (`sbarattoCostoMin`). Quando mandarlo lo decide il server
+   (`_giro_avviso_sbaratto`): solo quando scende sotto, al massimo una
+   volta al giorno. DUE PORTE, UNO STATO: la riga della pagina $₿aratto e
+   il cassetto Avvisi del Profilo. */
+const SB_AVVISO_MIN = -5, SB_AVVISO_MAX = 10;
+/* PURA: null se il server non la offre (leva spenta, niente $₿aratto) */
+function normalizzaAvvisoSbaratto(p){
+  if (!p || typeof p !== 'object') return null;
+  const n = Number(p.soglia);
+  const v = Array.isArray(p.valute) ? p.valute : [];
+  return {attivo: !!p.attivo, scelto: !!p.scelto,
+          soglia: isFinite(n) ? Math.min(SB_AVVISO_MAX, Math.max(SB_AVVISO_MIN, Math.round(n * 2) / 2)) : 2.5,
+          valute: P2P_AVVISI_VALUTE.map(x => x[0]).filter(x => x && v.indexOf(x) >= 0)};
+}
+let myAvvisoSbaratto = null;
+let avvisoSbarattoTimer = 0;
+const avvisoSbarattoInCasa = () => !!myAvvisoSbaratto && !DEMO && !!myTgId && viaEuroPerMe();
+/* le valute del foglio: l'euro, i franchi a chi li vede, e quelle che la
+   cassa di $₿aratto offre (`viaEuroMonete`) */
+function valuteAvvisoSbaratto(){
+  const monete = viaEuroMonete();
+  return P2P_AVVISI_VALUTE.filter(v => v[0] === 'EUR' || (v[0] === 'CHF' ? valutaAvvisiVistaP2P('CHF')
+    : monete.indexOf(v[0]) >= 0));
+}
+/* PURE: «2,5%», e quella di adesso col segno («+3,2%», «sconto 1,5%») */
+const pctAvvisoSbaratto = n => String(Math.abs(n)).replace('.', ',') + '%';
+function pctAdessoSbaratto(c){
+  const r = Math.round(c * 10) / 10;
+  return (r < 0 ? 'sconto ' : '+') + Math.abs(r).toFixed(1).replace('.', ',') + '%';
+}
+function adessoAvvisoSbaratto(c){
+  const r = Math.round(c * 10) / 10, n = Math.abs(r).toFixed(1).replace('.', ',') + '%';
+  return r < 0 ? `Adesso: sconto ${n}` : `Adesso parte da +${n}`;
+}
+/* PURA: l'articolo italiano davanti alla percentuale: lo 0,5, l'1, l'8 */
+function sottoIlSbaratto(n){
+  const i = Math.floor(Math.abs(n));
+  return i === 0 ? 'Sotto lo' : (i === 1 || i === 8) ? 'Sotto l\'' : 'Sotto il';
+}
+function titoloAvvisoSbaratto(p){
+  const n = pctAvvisoSbaratto(p.soglia);
+  if (p.soglia < 0) return `Ti avviso con uno sconto di almeno ${n}`;
+  /* tre frasi intere: il traduttore cerca la frase, non i pezzi */
+  const s = sottoIlSbaratto(p.soglia);
+  return s === 'Sotto lo' ? `Ti avviso sotto lo ${n}`
+    : s === 'Sotto il' ? `Ti avviso sotto il ${n}` : `Ti avviso sotto l'${n}`;
+}
+/* HTML: ogni nome in un pezzo suo, che il traduttore lo trovi da solo (e
+   fuori dall'italiano una virgola al posto della «e») */
+function nomiValuteAvvisoSbaratto(p){
+  const n = P2P_AVVISI_VALUTE.filter(v => v[0] && p.valute.indexOf(v[0]) >= 0).map(v => '<span>' + esc(v[1]) + '</span>');
+  if (!n.length) return 'Tutte le valute';
+  if (n.length > 3) return n.length + ' valute';
+  return n.length === 1 ? n[0] : n.slice(0, -1).join(', ') + (linguaApp() === 'it' ? ' e ' : ', ') + n[n.length - 1];
+}
+/* la piu' bassa di adesso fra le valute scelte, o null */
+function costoAvvisoSbaratto(p){
+  if (!p.valute.length) return sbarattoCostoHome();
+  let min = null;
+  for (const v of p.valute) {
+    const c = sbarattoCostoMin(v);
+    if (c !== null && (min === null || c < min)) min = c;
+  }
+  return min;
+}
+/* chi non ha mai scelto parte da un po' sotto la commissione di oggi */
+function sogliaPropostaSbaratto(c){
+  if (c === null || c === undefined || !isFinite(c)) return 2.5;
+  return Math.min(SB_AVVISO_MAX, Math.max(SB_AVVISO_MIN, Math.floor(c * 2) / 2 - 0.5));
+}
+function vistaAvvisoSbaratto(){
+  const p = myAvvisoSbaratto;
+  return p.scelto ? p : Object.assign({}, p, {soglia: sogliaPropostaSbaratto(costoAvvisoSbaratto(p))});
+}
+function contenutoAvvisoSbaratto(titolo){
+  const p = vistaAvvisoSbaratto(), on = p.attivo, no = on ? '' : ' disabled';
+  const adesso = costoAvvisoSbaratto(p);
+  const pill = (cod, nome, scelto, c) => '<button type="button" class="tema-pill' + (scelto ? ' active' : '')
+    + '" aria-pressed="' + (scelto ? 'true' : 'false') + '" onclick="scegliValutaAvvisoSbaratto(\'' + cod + '\')"' + no + '>'
+    + '<span>' + esc(nome) + '</span>' + (c === null ? '' : '<em>' + pctAdessoSbaratto(c) + '</em>') + '</button>';
+  /* «$₿aratto» non si spezza a fine riga: la frase si traduce INTERA e poi
+     entra il pezzo, come in `tappeTourSb` */
+  const frase = typeof globalThis.t === 'function' ? globalThis.t(titolo) : titolo;
+  return '<div class="avn-testa"><div class="avn-titolo">'
+    + esc(frase).replace('$₿aratto', () => '<span style="white-space:nowrap">$₿aratto</span>') + '</div>'
+    + interruttoreAvm(on, 'accendiAvvisoSbaratto(' + (on ? 'false' : 'true') + ')') + '</div>'
+    + '<div class="avn-corpo' + (on ? '' : ' avn-spento') + '"' + (on ? '' : ' aria-disabled="true"') + '>'
+    + '<div class="section-label">' + (p.soglia < 0 ? 'Con uno sconto di almeno' : sottoIlSbaratto(p.soglia)) + '</div>'
+    + '<div class="sba-num' + (p.soglia < 0 ? ' sc' : '') + '">'
+    + '<button type="button" aria-label="Abbassa la percentuale" onclick="passoAvvisoSbaratto(-1)"'
+    + (p.soglia <= SB_AVVISO_MIN ? ' disabled' : no) + '>−</button><b aria-live="polite">' + pctAvvisoSbaratto(p.soglia) + '</b>'
+    + '<button type="button" aria-label="Alza la percentuale" onclick="passoAvvisoSbaratto(1)"'
+    + (p.soglia >= SB_AVVISO_MAX ? ' disabled' : no) + '>+</button></div>'
+    + (adesso === null ? '' : `<div class="sba-oggi">${adessoAvvisoSbaratto(adesso)}</div>`)
+    + '<div class="section-label">Con cosa paghi</div><div class="p2p-metodi sba-v">'
+    + pill('', 'Tutte', !p.valute.length, null)
+    + valuteAvvisoSbaratto().map(v => pill(v[0], v[1], p.valute.indexOf(v[0]) >= 0, sbarattoCostoMin(v[0]))).join('')
+    + '</div></div>'
+    + '<div class="avn-dove">' + esc(`${doveArrivanoAvvisi()}, al massimo una volta al giorno`) + '</div>';
+}
+const rigaAvvisoSbaratto = () => !avvisoSbarattoInCasa() ? '' :
+  '<div id="avvisoSbarattoCassetto" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">'
+  + contenutoAvvisoSbaratto('🔔 Avvisami quando la commissione $₿aratto scende') + '</div>';
+/* la riga della pagina, e il foglio se e' aperto: le percentuali di adesso
+   cambiano quando arriva il libro */
+function aggiornaRigaAvvisoSbaratto(){
+  const riga = el('sbAvvisa');
+  if (!riga) return;
+  const si = avvisoSbarattoInCasa() && sbarattoRiquadroVivo();
+  riga.style.display = si ? '' : 'none';
+  if (!si) return;
+  const p = myAvvisoSbaratto;
+  const html = '<span class="cam">' + iconaCampanellaP2P(p.attivo) + '</span><span class="tx"><span>'
+    + (p.attivo ? titoloAvvisoSbaratto(p) + '</span><small>' + nomiValuteAvvisoSbaratto(p)
+                : 'Avvisami quando scende</span><small>Scegli tu la percentuale.')
+    + '</small></span><span class="fr" aria-hidden="true">›</span>';
+  if (riga.dataset.h !== html) { riga.dataset.h = html; riga.innerHTML = html; }
+  riga.classList.toggle('on', p.attivo);
+  if (el('sbAvvisoSheet').classList.contains('open')) scriviFoglioAvvisoSbaratto();
+}
+function scriviFoglioAvvisoSbaratto(){
+  const corpo = el('sbAvvisoCorpo');
+  if (corpo) corpo.innerHTML = contenutoAvvisoSbaratto('🔔 Avvisami quando la commissione scende');
+}
+function apriAvvisoSbaratto(){
+  if (!avvisoSbarattoInCasa()) return;
+  haptic();
+  scriviFoglioAvvisoSbaratto();
+  el('sheetBg').classList.add('open');
+  el('sbAvvisoSheet').classList.add('open');
+}
+function renderAvvisoSbaratto(){
+  scriviFoglioAvvisoSbaratto();
+  aggiornaRigaAvvisoSbaratto();
+  const cassetto = el('avvisoSbarattoCassetto');
+  if (cassetto) cassetto.outerHTML = rigaAvvisoSbaratto();
+}
+/* la scelta si vede subito e parte mezzo secondo dopo l'ultimo tocco: il
+   − e il + si premono in fila. Se il server dice no, torna com'era */
+function cambiaAvvisoSbaratto(patch){
+  haptic();
+  clearTimeout(avvisoSbarattoTimer);
+  if (!cambiaAvvisoSbaratto.prima) cambiaAvvisoSbaratto.prima = myAvvisoSbaratto;
+  myAvvisoSbaratto = Object.assign({}, vistaAvvisoSbaratto(), {scelto: true}, patch);
+  renderAvvisoSbaratto();
+  avvisoSbarattoTimer = setTimeout(salvaAvvisoSbaratto, 'attivo' in patch ? 0 : 500);
+}
+async function salvaAvvisoSbaratto(){
+  const p = myAvvisoSbaratto, prima = cambiaAvvisoSbaratto.prima;
+  cambiaAvvisoSbaratto.prima = null;
+  const indietro = frase => {
+    toast(frase, 6000);
+    /* un tocco arrivato nel frattempo salva lui, e la sua scelta resta */
+    if (myAvvisoSbaratto !== p) return;
+    myAvvisoSbaratto = prima; renderAvvisoSbaratto();
+  };
+  try {
+    const r = await fetch(`${API_BASE}/me/avviso-sbaratto`,
+      {method: 'POST', headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
+       body: JSON.stringify({attivo: p.attivo, soglia: p.soglia, valute: p.valute,
+                             base: viaEuroValuta() === 'CHF' ? 'CHF' : 'EUR'})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) indietro(d.detail || 'Non ci sono riuscito, riprova');
+  } catch(e) { indietro('Rete assente: riprova'); }
+}
+function accendiAvvisoSbaratto(si){
+  if (avvisoSbarattoInCasa()) cambiaAvvisoSbaratto({attivo: !!si});
+}
+function passoAvvisoSbaratto(verso){
+  if (!avvisoSbarattoInCasa() || !myAvvisoSbaratto.attivo) return;
+  const n = Math.min(SB_AVVISO_MAX, Math.max(SB_AVVISO_MIN, vistaAvvisoSbaratto().soglia + (verso > 0 ? 0.5 : -0.5)));
+  cambiaAvvisoSbaratto({soglia: n});
+}
+function scegliValutaAvvisoSbaratto(v){
+  if (!avvisoSbarattoInCasa() || !myAvvisoSbaratto.attivo) return;
+  const ora = myAvvisoSbaratto.valute;
+  const nuove = !v ? [] : ora.indexOf(v) >= 0 ? ora.filter(x => x !== v) : ora.concat(v);
+  cambiaAvvisoSbaratto({valute: P2P_AVVISI_VALUTE.map(x => x[0]).filter(x => x && nuove.indexOf(x) >= 0)});
 }
 
 /* ---- 🆕 GLI AVVISI DEL MERCATINO: i nuovi annunci e i venditori seguiti
@@ -163502,6 +163724,8 @@ async function avvia(){
     /* gli avvisi dei nuovi ordini (9 ott 2026): dal giudice del server;
        la chiave assente (un server di ieri) vale SPENTO, lo spento di serie */
     myAvvisiNuoviP2P = normalizzaAvvisiNuoviP2P(me.avvisi_nuovi_p2p);
+    /* «Avvisami quando scende» (22 dic 2026): null = per lui non c'e' */
+    myAvvisoSbaratto = normalizzaAvvisoSbaratto(me.avviso_sbaratto);
     /* gli avvisi del mercatino (9 ott 2026): preferenze, venditori
        seguiti e leve; chiavi assenti (un server di ieri) = spento,
        nessuno, niente in casa */

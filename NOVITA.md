@@ -2242,3 +2242,9 @@ frase: Hai sats da vendere? Dalla pagina $₿aratto ti iscrivi alla fase 2 del S
 dove: tasto nero «$₿aratto» → pagina $₿aratto → «🐷 Hai sats da vendere? Iscriviti alla fase 2» → «Iscriviti alla fase 2».
 leva: nessuna
 pubblico: no
+
+## 2026-12-22 · avviso-commissione-sbaratto
+frase: Vuoi comprare in euro quando costa meno? Ora $₿aratto ti avvisa quando la commissione scende sotto la percentuale che scegli tu. Puoi farlo per tutte le valute o solo per quelle che usi, per esempio solo euro o solo USDT. Al massimo un messaggio al giorno.
+dove: tasto nero «$₿aratto» → pagina $₿aratto → 🔔 «Avvisami quando scende», sotto la commissione di oggi. Anche in Profilo → Avvisi.
+leva: SBARATTO_AVVISO_COMMISSIONE accesa di serie
+pubblico: sì

@@ -65343,6 +65343,8 @@ LEVE_NEL_LIBRO = {
     "VIA_EURO_CRYPTO": "$₿aratto con tutte le crypto",
     # il bollino della commissione e il consiglio del carrello (9 dic 2026)
     "SBARATTO_CONSIGLIO": "La commissione di $₿aratto sul tasto e il consiglio del carrello",
+    # la notifica quando la commissione scende (22 dic 2026)
+    "SBARATTO_AVVISO_COMMISSIONE": "«Avvisami quando scende», la commissione di $₿aratto",
     # il carrello di un negozio pagato on-chain (9 dic 2026)
     "CARRELLO_ONCHAIN": "Il carrello di un negozio pagato on-chain",
     # il carrello con piu' negozi pagato con $₿aratto (10 dic 2026)
@@ -67938,14 +67940,17 @@ def prove_link_dentro_telegram():
     prova("...e la home del sito che ARRIVA non si traduce mai: gli avvisi del "
           "mercatino e i link condivisi restano com'erano", [BASE, BASE + "/"],
           [ld(BASE), ld(BASE + "/")])
-    prova("...la chiedono per nome in quattro: la riga delle tastiere, il post P2P nel "
-          "canale e i due «🫙 Sfoglia il mercatino» del riepilogo (il vero e la sua prova)",
-          [4, True, True, 2],
+    # (22 dic 2026) cinque: «Vedi gli articoli» dell'avviso della commissione
+    prova("...la chiedono per nome in cinque: la riga delle tastiere, il post P2P nel "
+          "canale, i due «🫙 Sfoglia il mercatino» del riepilogo (il vero e la sua prova) "
+          "e l'avviso della commissione $₿aratto",
+          [5, True, True, 2, True],
           [codice(src).count("_link_casa_telegram(") - 1,
            '"url": _link_casa_telegram()}' in pezzo("_riga_webapp"),
            'href=\\"{_link_casa_telegram()}\\">🫙 Apri lo Scambio P2P su Barattolo</a>'
            in pezzo("_caption_canale_p2p"),
-           src.count('<a href=\\"{_link_casa_telegram()}\\">🫙 Sfoglia il mercatino</a>')])
+           src.count('<a href=\\"{_link_casa_telegram()}\\">🫙 Sfoglia il mercatino</a>'),
+           "dove = _link_casa_telegram() if tg_id > 0 else" in pezzo("_giro_avviso_sbaratto")])
 
     # ---------------- 3ter) ESPLORA COI SUOI FILTRI (il terzo si') ---------
     # «🫙 Apri Esplora» degli avvisi del mercatino: il link della Mini App
@@ -85354,6 +85359,15 @@ def prove_p2p_chiavi():
     _pubblica = pezzo_js(mini, "async function pubblicaCopiaProfiloP2P(", "\n}\n")
     _dimentica = pezzo_js(mini, "async function dimenticaMazzoOra(", "\n}\n")
     _toglie = pezzo_js(mini, "function togliCopiaFuoriP2P(){", "\n}\n")
+    # EMENDATA (22 dic 2026, avviso-commissione): lo stesso kind porta anche
+    # il PREZZO di Mostro. Il server legge quello e basta: il numero sta solo
+    # nelle tre funzioni del prezzo, e chiede ai relay l'autore Mostro
+    _prezzo = [pezzo(n) for n in ("libro_intero_da_relay", "_prezzo_mostro_evento",
+                                  "_fotografa_libro_p2p")]
+    prova("il 30078 che il server legge e' solo il prezzo di Mostro: l'autore e il «d» stanno "
+          "nella domanda, e chi non e' Mostro non passa", (True, True, True),
+          ('{"kinds": [30078], "authors": [mostro],' in _prezzo[0],
+           "P2P_PREZZO_MOSTRO_D" in _prezzo[0], "P2P_PREZZO_MOSTRO_D" in _prezzo[1]))
     prova("...ed e' VERO pezzo per pezzo: cifrata verso la propria chiave (NIP-44) nel browser; sui "
           "relay dell'utente, su quelli pubblici di casa e sul nostro; sul server nessuna copia "
           "(il kind non ci compare); e «Dimentica il profilo» la toglie — la vuota, poi la richiesta "
@@ -85362,7 +85376,7 @@ def prove_p2p_chiavi():
           ("const cifrato = await auto.f.cifra44(pub, mazzoSerializza(m));" in _pubblica,
            "RELAYS_VERIFICA" in _relay and "MOSTRO_RELAY_SPECCHIO" in _relay,
            "relayScritturaDaEventoP2P(" in mini and "const P2P_COPIA_KIND = 30078;" in mini,
-           src.count("30078"),
+           src.count("30078") - sum(x.count("30078") for x in _prezzo),
            "togliCopiaFuoriP2P().catch(() => {});" in _dimentica,
            0 < _toglie.find("const relays = await relayPerCopiaP2P(pub);")
            < _toglie.find("await auto.f.firma(eventoCopiaProfiloP2P('', adesso));")
@@ -113754,8 +113768,11 @@ def prove_p2p_avvisi_libro():
     # EMENDATA (16 dic 2026, «il secondo promemoria della ripubblica»):
     # DODICI — il promemoria a chi non ha aperto l'app da 24 ore ha il
     # suo, dopo le offerte (prove_ripubblica_p2p guarda che ci sia)
+    # EMENDATA (22 dic 2026, «avvisami quando scende»): TREDICI — l'avviso
+    # della commissione $₿aratto ha il suo, dopo gli avvisi dei nuovi
+    # ordini (prove_avviso_commissione guarda che ci sia)
     prova("...e ognuno ha il suo try (un battito storto non ferma gli altri)",
-          12, codice(orologio).count("except Exception as e:"))
+          13, codice(orologio).count("except Exception as e:"))
     prova("le righe mai viste si chiedono senza segnalibro", True,
           "for ids, da in ((nuovi, 0), (vecchi, since - P2P_MARGINE_S)):" in giro)
     prova("...e solo per due ore: un id che il libro non mostra smette di farsi cercare",
@@ -153379,6 +153396,9 @@ def prove_cambio_converte():
         "premiFedeltaValuta": "converte",
         # la classifica dei clienti: la stessa fila letta in € o in sats
         "classificaClientiValuta": "vista",
+        # «Avvisami quando scende» (22 dic 2026): per quali valute si vuole
+        # l'avviso; la percentuale scritta e' la stessa in tutte
+        "scegliValutaAvvisoSbaratto": "fiat",
     }
     prova("il censimento dei bottoni di valuta e' completo (uno nuovo "
           "decide qui cosa fa ai numeri gia' scritti)", set(CENSIMENTO),
@@ -251316,6 +251336,418 @@ def prove_salvadanaio_ammessi():
     loop.close()
 
 
+def _ambiente_avviso_commissione():
+    """Il blocco VERO del server, dalla prima costante all'orologio, coi
+    giudici del libro che usa; di cartone il resto (persone, database)."""
+    src = _SORGENTE
+    amb = {"json": json, "re": re, "time": time, "sqlite3": __import__("sqlite3"),
+           "asyncio": __import__("asyncio"), "P2P_MONETE_NUOVE_ATTIVO": True,
+           "P2P_GRAM_XRP_HYPE_ATTIVO": True, "P2P_DASH_ATTIVO": True,
+           "MAX_ORDINI_P2P": 200, "FOTO_DOPPIA_PREMIO_MAX": 3.0,
+           "URL_PUBBLICO": "https://barattolo.store"}
+    for testa, coda in (("P2P_COIN_METODI = {", "\n}\n"), ("P2P_METODI_NUOVI = frozenset({", "\n})\n"),
+                        ("P2P_METODI_GXH = ", "\n"), ("P2P_METODI_DASH = ", "\n"),
+                        ("P2P_ONCHAIN_RETI_USDT = {", "\n}\n"), ("P2P_METODI_CHF_LIBRO = (", ")\n"),
+                        ("P2P_PREZZO_MOSTRO_D = ", "\n"), ("VALUTE_AVVISI_NUOVI_P2P = ", "\n")):
+        i = src.index("\n" + testa) + 1
+        exec(src[i:src.index(coda, i) + len(coda)], amb)
+    for f in ("p2p_metodi_nuovi_spenti", "_coin_pm_libro", "_coin_ordine_libro", "_evento_libro_p2p",
+              "_usdt_visto_avviso_p2p", "_chf_visto_avviso_p2p", "_tag_evento_p2p",
+              "_prezzo_mostro_evento", "_campo_riga", "_valute_avvisi_p2p"):
+        exec(pezzo(f), amb)
+    i = src.index("\nSBARATTO_MARGINE = 0.005") + 1
+    exec(src[i:src.index("\nasync def orologio_p2p():", i)], amb)
+    return amb
+
+
+def prove_avviso_commissione():
+    """«AVVISAMI QUANDO SCENDE» (22 dic 2026, cantiere avviso-commissione;
+    Andrea: «voglio ricevere una notifica quando la commissione di sbaratto
+    è inferiore ad un X percentuale», «filtrabile anche per le varie
+    valute»). Le regole:
+    1. LA CIFRA E' QUELLA DELL'APP: gli stessi ordini (centinaia, a caso
+       ma sempre gli stessi, delle quattro fonti) danno lo stesso numero
+       nel telefono (`sbarattoCostoDi` coi suoi vestiti) e nel server.
+    2. Parte solo scendendo sotto la soglia, al piu' uno al giorno, mai
+       appena scelto, e si riarma quando risale.
+    3. Mai per un'offerta che quella persona non puo' prendere: la sua,
+       quella che `_posso_prendere_p2p` rifiuta, una valuta che non vede.
+    4. Il messaggio dice la valuta e i prezzi per cui vale.
+    5. L'app: la riga, il foglio, il Profilo; il no del server torna com'era."""
+    print("\n[avvisami quando la commissione $₿aratto scende]")
+    import asyncio
+    import random
+    import sqlite3
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    src = _SORGENTE
+    amb = _ambiente_avviso_commissione()
+    ora = 1_800_000_000
+
+    # --- 1. I GEMELLI: gli stessi ordini, lo stesso numero --------------
+    dado = random.Random(20261222)
+    metodi_eur = ["SEPA", "SEPA Instant", "Revolut", "Satispay", "PayPal", "Contanti"]
+    metodi_chf = ["TWINT", "Revolut", "Contanti", "Postfinance"]
+    usdt = ["USDT (Tron)", "USDT (Ethereum)", "USDT (Solana)", "USDT (Polygon)"]
+    coin = ["ETH (Ethereum)", "XMR (Monero)", "USDe (Base)", "SOL (Solana)", "DASH (Dash)"]
+
+    def evento(n):
+        gen = dado.choice(["EUR"] * 4 + ["CHF", "USDT", "coin", "coin", "mista"])
+        lo = dado.choice([5, 20, 50, 100])
+        hi = lo * dado.choice([1, 2, 6])
+        pm = {"EUR": lambda: dado.sample(metodi_eur, 2), "CHF": lambda: dado.sample(metodi_chf, 1),
+              "USDT": lambda: dado.sample(usdt, 1),
+              "coin": lambda: [dado.choice(coin) + dado.choice([" 0.5", " 0.01-0.5", ""])],
+              "mista": lambda: ["SEPA Instant", dado.choice(coin)]}[gen]()
+        tags = [["d", f"o{n}"], ["k", dado.choice(["sell"] * 5 + ["buy"])],
+                ["f", gen if gen in ("CHF", "USDT") else "EUR"],
+                ["s", dado.choice(["pending"] * 6 + ["in-progress"])],
+                ["amt", dado.choice(["0"] * 5 + ["50000"])],
+                ["fa", str(lo)] + ([str(hi)] if hi > lo else []), ["pm"] + pm,
+                ["premium", str(dado.choice([-4, -1.5, 0, 1, 2.5, 7, 100]))],
+                ["expires_at", str(ora + dado.choice([-5, 3600, 3600, 3600]))]]
+        return {"kind": 38383, "created_at": ora - 60, "tags": tags}
+    eventi = [evento(n) for n in range(400)]
+    offerte = [{"id": f"sd{n}{c}", "conto": n, "fiat": f, "metodi": m, "premio": p, "sats_max": 400000,
+                "sats_min": 20000, **extra}
+               for n, (c, f, m) in enumerate([("", "EUR", ["Revolut"]), ("f", "CHF", ["TWINT"]),
+                                              ("u", "USDT", ["USDT (Tron)"]), ("xeth", "ETH", ["ETH (Ethereum)"])], 1)
+               for p, extra in ((3, {}), (4, {"premio_soglia": 150, "premio_sopra": 1}),
+                                (2, {"premio_soglia": 150, "premio_sopra": 2}),
+                                (2, {"euro_min": 20, "euro_max": 300}),
+                                (5, {"euro_min": 20, "euro_max": 300, "premio_soglia": 100, "premio_sopra": -1}))]
+    oc = [{"id": n, "ordine": f"oc-{n}", "lato": lato, "stato": "pending", "mercato": merc, "premio": pr,
+           "fiat": f, "metodi": m, "euro": 300, "euro_min": emin, "filtro": filtro, "cauzione_chiesta": cau, **extra}
+          for n, (lato, merc, pr, f, m, emin, filtro, cau, extra) in enumerate([
+              ("sell", True, 2, "EUR", ["SEPA Instant"], 50, 0, False, {}),
+              ("sell", True, 6, "EUR", ["Revolut"], 50, 0, False, {"premio_soglia": 100, "premio_sopra": 1}),
+              ("sell", True, 3, "USDT", ["USDT (Ethereum)"], 0, 0, False, {}),
+              ("sell", True, -9, "EUR", ["Revolut"], 0, 3, False, {}),
+              ("sell", True, -9, "EUR", ["Revolut"], 0, 0, True, {}),
+              ("sell", False, -9, "EUR", ["Revolut"], 0, 0, False, {}),
+              ("buy", True, -9, "EUR", ["Revolut"], 0, 0, False, {}),
+              ("sell", True, -9, "EUR", ["Revolut"], 0, 0, False, {})])]
+    libro_oc = {"eventi": oc, "miei": ["oc-7"]}
+    fee = 0.03
+    cambi = {"EUR": 90000.0, "CHF": 84000.0, "USDT": 100000.0}
+    ev_prezzo = {"kind": 30078, "created_at": ora - 400, "pubkey": "m" * 64,
+                 "tags": [["d", "mostro-rates"], ["published_at", str(ora - 300)]],
+                 "content": json.dumps({"BTC": {"EUR": 90900, "CHF": 70000, "USD": "x"}})}
+    valute = ["EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "DASH"]
+    fn = lambda *f: "".join(_fn_js(mini, x) for x in f)
+    riga = lambda *f: "".join(_riga_js(mini, x) for x in f)
+    pz = lambda testa, coda: mini[mini.index(testa):mini.index(coda, mini.index(testa)) + len(coda)]
+    banco = ("const D = " + json.dumps({"eventi": eventi, "sd": offerte, "oc": libro_oc, "fee": fee,
+                                        "ora": ora, "prezzo": ev_prezzo, "valute": valute}) + ";\n"
+             + """
+let myP2PCoin = true, myP2PUsdt = true, myViaEuroOc = true, myViaEuroCrypto = true, cambioCoinP2P = {eth: 3000};
+let p2pOnchainLibro = D.oc, p2pLibro = null, viaEuroNonHo = [];
+const coinNuoveVisteP2P = () => true, coinGxhVisteP2P = () => true, coinDashVisteP2P = () => true, chfVistoP2P = () => true;
+const P2P_LOGHI_COIN = {}, P2P_VALUTA = 'EUR';
+let cambioVivo = true, eurPerSat = 90000 / 1e8, chfPerSat = 84000 / 1e8, usdPerSat = 100000 / 1e8;
+function p2pCoord(){ return {mostro: 'm'.repeat(64)}; }
+""" + riga("const P2P_TABACCHINO = ", "const P2P_TABACCHINO_PM = ", "const VIA_EURO_METODI = ",
+                       "const VIA_EURO_METODI_CHF = ", "const VIA_EURO_MARGINE = ", "const VIA_EURO_MARGINE_MOSTRO = ",
+                       "const VIA_EURO_MOSTRO_FRESCO_S = ", "const VIA_EURO_MOSTRO_SCARTO = ",
+                       "const P2P_METODI_CHF = ", "const P2P_COIN_PM = ", "const P2P_PREZZO_MOSTRO_D = ")
+             + pz("const P2P_RETI_USDT = [", "\n];\n") + pz("const P2P_RETI_COIN = [", "\n];\n")
+             + pz("const P2P_VALUTE_COIN = [", "\n];\n")
+             + fn("function tagValore(ev, nome){", "function tagValori(ev, nome){",
+                  "function euroTabacchinoP2P(metodi){", "function combaciaEsattoP2P(esatto, intero){",
+                  "function reteNuovaSpentaP2P(r){", "function reteUsdtDaMetodoP2P(m){", "function usdtVistoP2P(){",
+                  "function metodiUsdtVistiP2P(){", "function reteCoinDaMetodoP2P(m){", "function coinVistoP2P(){",
+                  "function valutaCoinP2P(cod){", "function metodiCoinValutaP2P(cod){",
+                  "function metodiConCoinP2P(metodi){",
+                  "function pmCoinP2P(m){", "function ordineCoinDaPmP2P(metodi){", "function vestiCoinOrdineP2P(o){",
+                  "function ordineDaEvento(ev, adesso){", "function valutaVistaP2P(cod, metodi){",
+                  "function prezzoMostroDaEvento(ev){", "function viaEuroPerSat(valuta){",
+                  "function viaEuroMonetaCoin(cod){", "function viaEuroMetodiDi(valuta){",
+                  "function viaEuroPrezzoMostro(fiat, adesso){", "function viaEuroSdId(id){", "function viaEuroSoId(id){",
+                  "function sdRigheFasce(riga, x){", "function viaEuroOrdiniSd(offerte, sats){",
+                  "function fasceOcP2P(o){", "function pezziFasceP2P(riga, fasce){", "function viaEuroOrdiniOc(){",
+                  "function viaEuroOrdiniSo(offerte, sats){",
+                  "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
+             # l'orologio e' quello del banco
+             + _fn_js(mini, "function viaEuroRicarico(o, adesso){").replace("viaEuroPrezzoMostro(fiat, adesso)",
+                                                                           "viaEuroPrezzoMostro(fiat, D.ora)")
+             + """
+let p2pPrezzoMostro = prezzoMostroDaEvento(D.prezzo);
+const libro = D.eventi.map(e => ordineDaEvento(e, D.ora)).filter(o => o && o.stato === 'pending' && valutaVistaP2P(o.fiat, o.metodi));
+const so = D.sd.map(x => Object.assign({}, x, {id: x.id.replace('sd', 'so')}));
+const fonti = {ln: libro, sd: viaEuroOrdiniSd(D.sd, 1), oc: viaEuroOrdiniOc(),
+  so: [].concat(...so.map(x => viaEuroOrdiniSo([x], Math.max(1, x.sats_min))))};
+const out = {prezzo: p2pPrezzoMostro};
+for (const f in fonti) { out[f] = [];
+  for (const o of fonti[f]) for (const v of D.valute) {
+    const c = sbarattoCostoDi([o], D.fee, {}, [], v, viaEuroMetodiDi(v));
+    if (c !== null) out[f].push([String(o.id).replace(/^(sd.*?)s$/, '$1'), v, Math.round(c * 1e6) / 1e6]);
+  } }
+console.log(JSON.stringify(out));
+""")
+    js = _node_banco(banco)
+    prezzo = amb["_prezzo_mostro_evento"](ev_prezzo)
+
+    def costi(righe):
+        fuori = []
+        for r in righe:
+            c = amb["_costo_sbaratto"](r, fee, cambi, prezzo, ora)
+            if c is not None and r["fiat"] in valute:
+                fuori.append([r["id"], r["fiat"], round(c, 6)])
+        return fuori
+    so = [dict(x, id=x["id"].replace("sd", "so")) for x in offerte]
+    py = {"ln": costi(amb["_righe_sbaratto_libro"](eventi, ora, {"eth": 3000})),
+          "sd": costi(amb["_righe_sbaratto_salvadanai"](offerte, "sd")),
+          "oc": [["oc" + a, b, c] for a, b, c in costi(amb["_righe_sbaratto_onchain"](libro_oc))],
+          "so": costi(amb["_righe_sbaratto_salvadanai"](so, "so"))}
+    if js is None:
+        salta("la commissione del telefono e quella del server", "node non c'e'")
+    else:
+        prova("il prezzo di Mostro si legge uguale nei due", js["prezzo"], prezzo)
+        nudo = lambda righe: sorted([re.sub(r"s$", "", a), b, round(c, 4)] for a, b, c in righe)
+        for f, nome in (("ln", "il libro Lightning"), ("sd", "i salvadanai"),
+                        ("oc", "il libro on-chain"), ("so", "i salvadanai on-chain")):
+            prova(f"GEMELLI, {nome}: stessi ordini presi, stessa commissione", nudo(js[f]), nudo(py[f]))
+        prova("...e il banco non e' vuoto: ogni fonte ha i suoi, il libro in tutte le famiglie",
+              (True, True, {"EUR", "CHF", "USDT", "ETH"}),
+              (len(py["ln"]) > 40, all(len(py[f]) >= 3 for f in py),
+               {b for _, b, _ in py["ln"]} & {"EUR", "CHF", "USDT", "ETH"}))
+        vecchio = amb["SBARATTO_MARGINE_MOSTRO"]
+        amb["SBARATTO_MARGINE_MOSTRO"] = 0.004
+        storto = costi(amb["_righe_sbaratto_libro"](eventi, ora, {"eth": 3000}))
+        amb["SBARATTO_MARGINE_MOSTRO"] = vecchio
+        prova("controprova: un margine diverso nel server si vede", False, nudo(js["ln"]) == nudo(storto))
+    prova("le costanti gemelle: metodi e margini", (True,) * 5,
+          (json.loads(_riga_js(mini, "const VIA_EURO_METODI = ").split("=")[1].strip(" ;\n").replace("'", '"'))
+           == list(amb["SBARATTO_METODI"]["EUR"]),
+           json.loads(_riga_js(mini, "const VIA_EURO_METODI_CHF = ").split("=")[1].strip(" ;\n").replace("'", '"'))
+           == list(amb["SBARATTO_METODI"]["CHF"]),
+           f"const VIA_EURO_MARGINE = {amb['SBARATTO_MARGINE']};" in mini,
+           f"const VIA_EURO_MARGINE_MOSTRO = {amb['SBARATTO_MARGINE_MOSTRO']};" in mini,
+           f"const VIA_EURO_MOSTRO_FRESCO_S = {amb['SBARATTO_MOSTRO_FRESCO_S']};" in mini
+           and "const VIA_EURO_MOSTRO_SCARTO = 0.10;" in mini and amb["SBARATTO_MOSTRO_SCARTO"] == 0.10))
+
+    # --- 2. la soglia, il passaggio, il messaggio -------------------------
+    sotto = amb["_sotto_soglia_sbaratto"]
+    prova("«sotto il 2,5%» e' sotto e non uguale, sul numero che si legge; lo sconto dell'1% comprende l'1%",
+          [True, False, False, True, False, False],
+          [sotto(2.44, 2.5), sotto(2.46, 2.5), sotto(None, 2.5), sotto(-1.0, -1), sotto(-0.9, -1), sotto(0.0, 0)])
+    passo, G = amb["_passo_avviso_sbaratto"], 86400
+    prova("appena scelto impara e tace; scende: manda; resta sotto: tace; risale: si riarma; "
+          "di nuovo sotto nello stesso giorno aspetta, e parte quando il giorno e' passato",
+          [(1, False), (0, False), (1, True), (1, False), (0, False), (0, False), (1, True)],
+          [passo(-1, 0, True, ora), passo(-1, 0, False, ora), passo(0, 0, True, ora),
+           passo(1, ora, True, ora + 60), passo(1, ora, False, ora + 60),
+           passo(0, ora, True, ora + G - 1), passo(0, ora, True, ora + G)])
+    testo = amb["_testo_avviso_sbaratto"]
+    prova("il messaggio approvato da Andrea, alla lettera",
+          "🔔 $₿aratto: la commissione è scesa a +2,1%\nPagando in euro, per acquisti da 20 a 300 €.\n"
+          "La cifra esatta la vedi in cassa, prima di pagare.", testo(2.1, "EUR", 20, 300))
+    prova("...con lo sconto, una cifra sola, e senza minimo",
+          ["🔔 $₿aratto: adesso c'è uno sconto, 1,5%", "Pagando in Ethereum, per acquisti di circa 49 €.",
+           "Pagando in USDT, per acquisti fino a 80 €."],
+          [testo(-1.5, "ETH", 49, 49).split("\n")[0], testo(-1.5, "ETH", 49, 49).split("\n")[1],
+           testo(3, "USDT", 1, 80).split("\n")[1]])
+    fascia, R = amb["_fascia_sbaratto"], amb["_riga_sbaratto"]
+    prova("la fascia e' il PREZZO degli articoli: tolta la commissione, in euro anche dagli USDT, "
+          "entro i sats del salvadanaio e il tetto Lightning",
+          [(20, 100), (19, 294), (90, 90), (1, 90), (20, 45), (0, 0)],
+          [fascia(R("ln", "a", "EUR", [], 0, 20, 100), 0, cambi),
+           fascia(R("ln", "a", "EUR", [], 0, 19.1, 300), 2, cambi),
+           fascia(R("oc", "a", "USDT", [], 0, 100, 100), 0, cambi),
+           fascia(R("sd", "a", "EUR", [], 0, 1, 1e9, sats_max=100000), 0, cambi),
+           fascia(R("ln", "a", "EUR", [], 0, 20, 100), 0, cambi, 50000),
+           fascia(R("ln", "a", "ETH", [], 0, 0, 0, unita="EUR"), 0, cambi)])
+    prova("la percentuale: passi di mezzo punto fra -5 e 10, il resto non passa",
+          [25, -50, 100, 0, None, None, None, None, None],
+          [amb["_soglia_avviso_sbaratto"](v) for v in (2.5, -5, 10, 0, 2.3, 10.5, "2.5", True, float("nan"))])
+
+    # --- 3. il giro intero, col database vero e i messaggi di cartone ------
+    con0 = sqlite3.connect("file:avvcomm?mode=memory&cache=shared", uri=True)
+    schema = src[src.index("    CREATE TABLE IF NOT EXISTS sbaratto_avvisi("):]
+    con0.execute(schema[:schema.index("\n    );") + 6])
+
+    def db():
+        c = sqlite3.connect("file:avvcomm?mode=memory&cache=shared", uri=True)
+        c.row_factory = sqlite3.Row
+        return c
+    con0.execute("CREATE TABLE salvadanaio_conti(id INTEGER, tg_id INTEGER)")
+    con0.execute("INSERT INTO salvadanaio_conti VALUES(1, 105)")
+    con0.commit()
+    ordine = lambda premio, ident="A", pm=("SEPA Instant",), f="EUR": {
+        "kind": 38383, "created_at": 1, "tags": [["d", ident], ["k", "sell"], ["f", f], ["s", "pending"], ["amt", "0"],
+                                                 ["fa", "20", "300"], ["pm", *pm], ["premium", str(premio)]]}
+    adesso = int(time.time())
+    stato = {"no": set(), "sd": [], "mandati": [], "onchain": False}
+    foto = {"quando": adesso, "eventi": [ordine(5)], "autori": {"A": 104}, "prezzo": None}
+
+    async def notifica(tg, testo_, bottone=None):
+        stato["mandati"].append((tg, testo_, bottone))
+
+    async def tariffa():
+        return 2
+    amb.update(db=db, _P2P_FOTO=foto, notifica=notifica, onchain_mempool_tariffa=tariffa,
+               SBARATTO_AVVISO_COMMISSIONE=True, giroconto_attivo=lambda: True,
+               _fee_p2p_ora=lambda: fee, cambio_noto_ora=lambda v="eur": {"eur": 90000.0, "chf": 84000.0, "usd": 100000.0}[v],
+               cambio_coin_noto_ora=lambda: {"eth": 3000.0}, sbaratto_tetto_articolo=lambda c: 0,
+               salvadanaio_attivo=lambda: True, salvadanaio_oc_attivo=lambda: stato["onchain"],
+               salvadanaio_offerte=lambda con, tg, f: stato["sd"],
+               salvadanaio_oc_offerte=lambda con, tg, f, t: [],
+               via_euro_ammesso=lambda tg: tg != 106, via_euro_usdt_ammesso=lambda tg: True,
+               via_euro_crypto_ammesso=lambda tg: tg != 107, via_euro_onchain_ammesso=lambda tg: stato["onchain"],
+               p2p_chf_ammesso=lambda tg: True, p2p_coin_ammesso=lambda tg: tg != 107,
+               _codici_vietati_p2p=lambda m, z="": False,
+               _p2p_onchain_libro=lambda tg: libro_oc,
+               _posso_prendere_p2p=lambda con, tg, ids, a: {"ordini": {i: {"ok": (tg, i) not in stato["no"]} for i in ids}},
+               _link_casa_telegram=lambda: "https://t.me/x?startapp=casa")
+    # 101 euro, 102 solo USDT, 103 tutte, 104 e' chi vende, 105 ha il
+    # salvadanaio 1, 106 non ha $₿aratto, 107 non vede le monete, 108 spento
+    for tg, attivo, val in ((101, 1, "|EUR|"), (102, 1, "|USDT|"), (103, 1, ""), (104, 1, ""), (105, 1, ""),
+                            (106, 1, ""), (107, 1, "|ETH|"), (108, 0, "")):
+        con0.execute("INSERT INTO sbaratto_avvisi(tg_id, attivo, soglia, valute) VALUES(?,?,40,?)", (tg, attivo, val))
+    con0.commit()
+
+    def giro(eventi_, **altro):
+        foto.update(eventi=eventi_, quando=int(time.time()), **altro)
+        stato["mandati"] = []
+        asyncio.run(amb["_giro_avviso_sbaratto"]())
+        return sorted(t for t, _, _ in stato["mandati"])
+    prova("il primo giro impara e non manda (commissione a +7,4%, soglie al 4%)", [], giro([ordine(5)]))
+    prova("l'ordine scende: lo sa chi guarda l'euro, non chi ha scelto solo USDT o ETH, ne' chi lo vende, "
+          "ne' chi e' senza $₿aratto, ne' chi ha spento", [101, 103, 105], giro([ordine(1)]))
+    prova("...col testo, il tasto e la casa giusta",
+          ("🔔 $₿aratto: la commissione è scesa a +3,1%\nPagando in euro, per acquisti da 20 a 291 €.\n"
+           "La cifra esatta la vedi in cassa, prima di pagare.",
+           ("Vedi gli articoli", "https://t.me/x?startapp=casa")), stato["mandati"][0][1:])
+    prova("resta sotto: nessun altro messaggio", [], giro([ordine(1)]))
+    giro([ordine(5)])
+    prova("risale e riscende nello stesso giorno: niente", [], giro([ordine(1)]))
+    con0.execute("UPDATE sbaratto_avvisi SET mandato=mandato-86401 WHERE mandato>0")
+    con0.commit()
+    stato["no"] = {(101, "A")}
+    prova("il giorno dopo riparte, ma non a chi quell'ordine non lo puo' prendere", [103, 105], giro([ordine(1)]))
+    stato["no"] = set()
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
+    prova("in pausa, col paracadute o di un sospeso: nessun avviso", [[], [], []],
+          [giro([ordine(1)], pause={"A": 9}), giro([ordine(1)], pause={}, paracadute={"A": 1}),
+           giro([ordine(1)], paracadute={}, facce={"A": {"sospeso": True}})])
+    foto["facce"] = {}
+    prova("USDT ed ETH: ognuno la sua; le monete non a chi non le vede (107)", [102, 103, 104, 105],
+          giro([ordine(1, "U", ("USDT (Tron)",), "USDT"), ordine(0, "E", ("ETH (Ethereum) 0.01-0.1",))],
+               autori={}))
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0, mandato=0")
+    con0.commit()
+    stato["sd"] = [{"id": "sd1", "conto": 1, "fiat": "EUR", "metodi": ["Revolut"], "premio": 1, "sats_max": 100000}]
+    prova("un salvadanaio: a tutti meno che al suo padrone (105)", [101, 103, 104], giro([]))
+    prova("...fino ai sats che ha", True, "acquisti fino a 90 €" in stato["mandati"][0][1])
+    stato["sd"] = []
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=1, mandato=0")
+    con0.commit()
+    foto["quando"] = adesso - 3600
+    asyncio.run(amb["_giro_avviso_sbaratto"]())
+    prova("una fotografia vecchia non fa niente: non riarma nessuno", 8,
+          con0.execute("SELECT COUNT(*) FROM sbaratto_avvisi WHERE sotto=1").fetchone()[0])
+    amb["SBARATTO_AVVISO_COMMISSIONE"] = False
+    con0.execute("UPDATE sbaratto_avvisi SET sotto=0")
+    con0.commit()
+    prova("a leva spenta niente", [], giro([ordine(1)]))
+    amb["SBARATTO_AVVISO_COMMISSIONE"] = True
+    vero = amb["_passo_avviso_sbaratto"]
+    amb["_passo_avviso_sbaratto"] = lambda p, m, s, a: (1, s)
+    giro([ordine(1)], autori={"A": 104})
+    prova("controprova: senza il passaggio di soglia arriverebbe a ogni giro", [101, 103, 105], giro([ordine(1)]))
+    amb["_passo_avviso_sbaratto"] = vero
+
+    # --- 4. i ganci del server --------------------------------------------
+    oro = codice(pezzo("orologio_p2p"))
+    prova("l'orologio lo chiama dopo la fotografia, col suo tetto", True,
+          0 < oro.index("_fotografa_libro_p2p(), P2P_FOTO_MAX_S)")
+          < oro.index("await asyncio.wait_for(_giro_avviso_sbaratto(), P2P_PASSATA_MAX_S)"))
+    foto_src = codice(pezzo("_fotografa_libro_p2p"))
+    prova("il prezzo di Mostro non entra fra gli ordini", True,
+          foto_src.index('if e.get("kind") != 30078]') < foto_src.index("_fondi_foto_p2p("))
+    rotta = pezzo("scegli_avviso_sbaratto")
+    prova("la rotta: leva e $₿aratto prima di tutto, e ogni scelta riparte da «non guardato»", True,
+          rotta.index("if not SBARATTO_AVVISO_COMMISSIONE:") < rotta.index('if not via_euro_ammesso(user["id"]):')
+          < rotta.index("leggi_json(req)") and "base=excluded.base, sotto=-1" in rotta)
+    prova("account cancellato e account uniti portano via la riga", True,
+          '("sbaratto_avvisi", "tg_id"),' in src
+          and 'con.execute("DELETE FROM sbaratto_avvisi WHERE tg_id=?"' in pezzo("esegui_fusione"))
+    prova("la leva: accesa di serie, nel config d'esempio e nel pannello", True,
+          "except ImportError:\n    SBARATTO_AVVISO_COMMISSIONE = True\n" in src
+          and '"SBARATTO_AVVISO_COMMISSIONE",\n' in src
+          and "\nSBARATTO_AVVISO_COMMISSIONE = True\n" in open("config_esempio.py", encoding="utf-8").read())
+
+    # --- 5. l'app: la riga, il foglio, le scelte --------------------------
+    blocco = mini[mini.index("const SB_AVVISO_MIN = "):mini.index("/* ---- 🆕 GLI AVVISI DEL MERCATINO")]
+    banco_a = ("""
+let DEMO = false, myTgId = 5, rete = [], risposta = true, toasts = [], COSTI = {EUR: 3.2, USDT: 4.1};
+const API_BASE = '/api', elementi = {}, classi = {};
+function el(id){ if (id === 'avvisoSbarattoCassetto') return null;
+  return elementi[id] || (elementi[id] = {innerHTML: '', dataset: {}, style: {},
+  classList: {add: c => { classi[id + c] = 1; }, contains: c => !!classi[id + c], toggle: (c, si) => { classi[id + c] = si ? 1 : 0; }}}); }
+const esc = s => String(s), haptic = () => {}, authHdr = () => '', toast = t => toasts.push(t);
+let lingua = 'it'; const linguaApp = () => lingua;
+function viaEuroPerMe(){ return true; } function viaEuroValuta(){ return 'EUR'; }
+function viaEuroMonete(){ return ['USDT', 'ETH']; } function valutaAvvisiVistaP2P(){ return false; }
+function sbarattoRiquadroVivo(){ return true; }
+function sbarattoCostoMin(v){ return v in COSTI ? COSTI[v] : null; }
+function sbarattoCostoHome(){ return Object.values(COSTI).length ? Math.min(...Object.values(COSTI)) : null; }
+function iconaCampanellaP2P(p){ return p ? 'PIENA' : 'VUOTA'; }
+function doveArrivanoAvvisi(){ return 'Arriva nella chat del bot Telegram'; }
+async function fetch(u, o){ rete.push([u, JSON.parse(o.body)]); return {ok: risposta, json: async () => ({detail: 'No'})}; }
+""" + pz("const P2P_AVVISI_VALUTE = [", "]];\n")
+               + mini[mini.index("const interruttoreAvm = "):mini.index("function contenutoAvvisiMercatino(){")]
+               + blocco + """
+const nudo = h => h.replace(/<[^>]+>/g, '|').replace(/\\|+/g, '|');
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const out = {};
+  aggiornaRigaAvvisoSbaratto(); out.senza = [el('sbAvvisa').style.display, rigaAvvisoSbaratto()];
+  myAvvisoSbaratto = normalizzaAvvisoSbaratto({attivo: false, soglia: 2.5, valute: [], scelto: false});
+  aggiornaRigaAvvisoSbaratto(); out.spenta = nudo(el('sbAvvisa').innerHTML);
+  apriAvvisoSbaratto(); out.foglio = nudo(el('sbAvvisoCorpo').innerHTML);
+  passoAvvisoSbaratto(1); scegliValutaAvvisoSbaratto('EUR'); await pausa(600); out.fermo = rete.length;
+  accendiAvvisoSbaratto(true); await pausa(20); out.acceso = rete.slice(); rete = [];
+  scegliValutaAvvisoSbaratto('USDT'); scegliValutaAvvisoSbaratto('EUR'); passoAvvisoSbaratto(-1); passoAvvisoSbaratto(-1);
+  out.subito = [nudo(el('sbAvvisa').innerHTML), rete.length]; await pausa(600); out.uno = rete.slice(); rete = [];
+  risposta = false; passoAvvisoSbaratto(1); await pausa(600); out.no = [myAvvisoSbaratto.soglia, toasts.slice()]; risposta = true;
+  myAvvisoSbaratto = normalizzaAvvisoSbaratto({attivo: true, soglia: -1, valute: ['ETH'], scelto: true}); COSTI = {ETH: -1.5};
+  aggiornaRigaAvvisoSbaratto(); out.sconto = [nudo(el('sbAvvisa').innerHTML), nudo(el('sbAvvisoCorpo').innerHTML)];
+  out.articoli = [0, 0.5, 1, 1.5, 2, 8, 10].map(n => titoloAvvisoSbaratto({soglia: n}));
+  out.proposte = [3.2, 0.1, -9, 40, null].map(sogliaPropostaSbaratto);
+  out.nomi = [['EUR'], ['EUR', 'USDT', 'ETH'], ['EUR', 'USDT', 'ETH', 'XMR'], []].map(v => nudo(nomiValuteAvvisoSbaratto({valute: v})));
+  lingua = 'de'; out.nomi.push(nudo(nomiValuteAvvisoSbaratto({valute: ['EUR', 'CHF']})));
+  console.log(JSON.stringify(out));
+})();
+""")
+    a = _node_banco(banco_a)
+    if a is None:
+        salta("la riga e il foglio dell'avviso", "node non c'e'")
+        return
+    prova("senza il si' del server niente riga ne' cassetto", ["none", ""], a["senza"])
+    prova("la riga spenta, coi testi approvati", "|VUOTA|Avvisami quando scende|Scegli tu la percentuale.|›|", a["spenta"])
+    prova("il foglio: la proposta sotto la commissione di oggi, le percentuali di adesso",
+          "|🔔 Avvisami quando la commissione scende|Spenti|Sotto il|−|2,5%|+|Adesso parte da +3,2%|Con cosa paghi|"
+          "Tutte|Euro|+3,2%|USDT|+4,1%|Ethereum|Arriva nella chat del bot Telegram, al massimo una volta al giorno|",
+          a["foglio"])
+    prova("da spento le scelte non partono", 0, a["fermo"])
+    prova("acceso: parte subito, con la proposta", [["/api/me/avviso-sbaratto",
+          {"attivo": True, "soglia": 2.5, "valute": [], "base": "EUR"}]], a["acceso"])
+    prova("quattro tocchi in fila: la riga cambia subito, al server una volta sola",
+          (["|PIENA|Ti avviso sotto l'1,5%|Euro| e |USDT|›|", 0],
+           [["/api/me/avviso-sbaratto", {"attivo": True, "soglia": 1.5, "valute": ["EUR", "USDT"], "base": "EUR"}]]),
+          (a["subito"], a["uno"]))
+    prova("il server dice no: torna com'era, e si legge perche'", [1.5, ["No"]], a["no"])
+    prova("lo sconto", ["|PIENA|Ti avviso con uno sconto di almeno 1%|Ethereum|›|", True, True],
+          [a["sconto"][0], "|Con uno sconto di almeno|−|1%|+|Adesso: sconto 1,5%|" in a["sconto"][1],
+           "|Ethereum|sconto 1,5%|" in a["sconto"][1]])
+    prova("gli articoli italiani", ["Ti avviso sotto lo 0%", "Ti avviso sotto lo 0,5%", "Ti avviso sotto l'1%",
+                                    "Ti avviso sotto l'1,5%", "Ti avviso sotto il 2%", "Ti avviso sotto l'8%",
+                                    "Ti avviso sotto il 10%"], a["articoli"])
+    prova("la soglia proposta: un po' sotto, dentro i limiti", [2.5, -0.5, -5, 10, 2.5], a["proposte"])
+    prova("i nomi delle valute", ["|Euro|", "|Euro|, |USDT| e |Ethereum|", "4 valute", "Tutte le valute", "|Euro|, |Franchi|"], a["nomi"])
+
+
 def prove_sbaratto_ammessi():
     """GLI AMMESSI A $₿ARATTO (15 dic 2026, cantiere sbaratto-ammessi;
     Andrea: «come faccio ad attivare la schermata di sbaratto nella nav per
@@ -269589,7 +270021,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -275855,6 +276287,7 @@ def main():
     prove_cassa_comune,
     prove_salvadanaio_ammessi,
     prove_sbaratto_ammessi,
+    prove_avviso_commissione,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
     prove_salvadanaio_paracadute,
