@@ -17605,5 +17605,7 @@
   "Non c'è una richiesta in attesa": "There is no pending request",
   "Un libro in prestito si restituisce: se vuoi tenerlo, chiedilo a chi te l'ha prestato": "A borrowed book gets returned: if you want to keep it, ask whoever lent it to you",
   "per restituirlo (entro {}). Se lo rimandi, tocca «↩️ Restituisco» nell'ordine. Se non torna entro quel giorno, i sats del deposito vanno a chi te l'ha prestato.": "to return it (by {}). If you send it back, tap “↩️ I'm returning it” in the order. If it doesn't come back by that day, the sats in the deposit go to whoever lent it to you.",
+  "Non pagato": "Not paid",
+  "per pagare: il tempo parte quando tocchi «Continua».": "to pay: the time starts when you tap «Continue».",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

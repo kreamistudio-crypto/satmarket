@@ -20239,14 +20239,14 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '591f3b94db';
+const LINGUA_VER = '10be5816bc';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'd84fbc846c';
+const LINGUA_VER_ES = '9fabf69763';
 const LINGUE_APP = ['it', 'en', 'es'];
 function linguaApp(){
   const da = l => {
@@ -58125,6 +58125,15 @@ function verboOrdine(o){
    un giorno questa classe vestiva anche il fondo della card, con la
    regola di «I miei scambi». E' tornata la carta di sempre, e la
    tinta per stato resta del solo P2P. */
+/* L'ORDINE $₿ARATTO IL CUI PAGAMENTO E' CADUTO (22 dic 2026, prova 21 con
+   Alan): chi vendeva i sats ha annullato prima di bloccarli, e la card
+   diceva ancora «tocca a te · Paghi ≈ 10,17 € · Da pagare», in sats, a chi
+   aveva scelto gli euro. Le parole sono quelle della pagina dell'ordine
+   (`viaEuroCadutoDellOrdine`). PURA sui locali: lo scambio caduto, o null */
+function euroCadutoCard(o){
+  return o.role === 'buyer' && o.state === 'creato' && typeof viaEuroCadutoDellOrdine === 'function'
+    ? viaEuroCadutoDellOrdine(o.id) : null;
+}
 function badgeOrdine(o){
   /* DA PAGARE E' UN GESTO DI CHI COMPRA (24 set 2026, «Paga ora»): a
      lui il rettangolino si veste PIENO, perche' e' l'unico stato della
@@ -58138,6 +58147,7 @@ function badgeOrdine(o){
      velato arancio lo vestiva come «Sats depositati». Gli tocca il
      tono NEUTRO (`attesa`), e la parola la dice la card. */
   return inPagamento(o) ? 'confirmed'
+       : typeof euroCadutoCard === 'function' && euroCadutoCard(o) ? 'attesa'
        : (o.role === 'buyer' && o.state === 'creato') ? 'dapagare'
        : (o.role === 'seller' && o.state === 'creato') ? 'attesa'
        : STATES[o.state].badge;
@@ -58211,6 +58221,8 @@ function passiCardOrdine(o){
   if (o.role !== 'buyer' && o.role !== 'seller') return '';
   if (o.role === 'buyer' && typeof viaEuroScambioDellOrdine === 'function'
       && (viaEuroScambioDellOrdine(o.id) || viaEuroPagatoOrdine(o.id))) return '';
+  const vc = typeof euroCadutoCard === 'function' ? euroCadutoCard(o) : null;
+  if (vc) return '<div class="pr-frase">' + esc(viaEuroDi(vc, 'Il pagamento in euro non è partito')) + '</div>';
   const v = passiOrdineSemplici(o, o.state, null);
   if (!v) return '';
   const rq = riquadroOrdineSemplice(o, o.state, {b:'', d:''});
@@ -58375,6 +58387,7 @@ function renderOrders(){
           /* «Da pagare» e' la parola di chi compra: a chi vende lo
              stesso ordine si dice per quello che e' per lui */
           (o.role==='seller' && o.state==='creato') ? 'In attesa del pagamento' :
+          typeof euroCadutoCard === 'function' && euroCadutoCard(o) ? 'Non pagato' :
           /* ...e chi ha pagato in euro con $₿aratto non sa cosa sono i
              sats (5 dic 2026, Andrea dalla prova): «Pagato», la parola
              della sua pagina, al posto di «Sats depositati» */
@@ -111267,10 +111280,16 @@ function viaEuroMetodoParte(i, m){
    ore), e chi paga in euro e' un principiante. Il riquadro e la frase sono
    quelli dello scambio prima del recapito (`rigaTempoPagareScambioP2P`,
    «Avrai 15 minuti per inviare gli euro: il tempo parte quando chi vende
-   ti dice dove mandarli.»): nessuna scritta nuova. */
+   ti dice dove mandarli.»): nessuna scritta nuova.
+   DA UN SALVADANAIO (22 dic 2026, prova 46) i dati arrivano subito e il
+   tempo parte da «Continua» (`SALVADANAIO_INVIO_S` dalla nascita
+   dell'acquisto): quella frase li' non e' vera. */
 function viaEuroRigaTempo(o){
   const min = o && Number(o.minuti) > 0 ? Number(o.minuti) : 0;
   if (!min || typeof rigaTempoPagareScambioP2P !== 'function') return '';
+  if (o.diviso || viaEuroSdId(o.id) || viaEuroSoId(o.id))
+    return '<div class="p2p-box p2p-tempo-pagare fermo">⏱ <span>Hai <b>' + minutiPagareDetteP2P(min)
+      + '</b> per pagare: il tempo parte quando tocchi «Continua».</span></div>';
   return rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0,
                                     recapitoEntro: 0, minutiPagare: min});
 }
