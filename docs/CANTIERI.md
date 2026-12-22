@@ -104680,6 +104680,8 @@ COM'È FATTO. Una terza tendina, solo a chi vede $₿aratto e non ha il salvadan
 
 INSIEME. La seconda tendina ora dice «Vendi un articolo? Offri la commissione» (Andrea: «così si capisce bene chi vuole vendere un articolo o chi vuole vendere sats»). La lista di `/salvadanaio` esce in più messaggi quando passa il limite di Telegram. Cancellare l'account toglie l'iscrizione, unire i due account la porta con sé.
 
+IL FRENO (22 dic 2026, difetto trovato dalla revisione della 35ª). Il freno per persona non fermava chi si fa un account Nostr nuovo a ogni tocco: la Moderazione si riempiva di avvisi. Ora la rotta guarda `via_euro_ammesso` come la tendina, e gli avvisi hanno un tetto per tutti insieme (`FRENI["salvadanaio_fase2_avvisi"]`, 20 all'ora): sopra, una riga sola dice che gli avvisi si fermano, e le iscrizioni si scrivono lo stesso. `/salvadanaio` scrive i primi 200 che l'hanno chiesto e quanti altri ce ne sono. SCARTATO: rifiutare l'iscrizione oltre il tetto (il giorno dell'annuncio resterebbe fuori gente vera). RESTA: gli account finti entrano comunque in lista, a decidere è sempre un moderatore.
+
 NIENTE LEVA: la tendina sparisce da sola quando il salvadanaio si apre a tutti (`SALVADANAIO_SOLO_ADMIN = False`) o si spegne.
 
 RESTA. Le due strade hanno due liste: chi si iscrive nell'app sta in `/salvadanaio`, chi lo chiede nei commenti nella tabella di Tappo su n8n (`salvadanaio_lista_attesa`). Per ammettere uno della seconda: `/salvadanaio ammetti @username`.

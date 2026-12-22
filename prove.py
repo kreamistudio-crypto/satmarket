@@ -169340,6 +169340,8 @@ def prove_freni():
            "salvadanaio_oc_compra": (10, 3600),
            # (22 dic 2026) «Iscriviti alla fase 2» del salvadanaio
            "salvadanaio_fase2": (10, 3600),
+           # ...e i suoi avvisi in Moderazione, per tutti insieme
+           "salvadanaio_fase2_avvisi": (20, 3600),
            # (19 dic 2026, audit 12, punto 14) l'import Nostr e la foto
            # profilo da un URL: ognuno chiede al DNS fuori dal giro
            "import_prepara": (20, 3600), "avatar_scelta": (30, 3600),
@@ -251166,11 +251168,13 @@ def prove_salvadanaio_ammessi():
         class HTTPException(Exception):
             def __init__(self, stato, dettaglio=""):
                 self.status_code, self.detail = stato, dettaglio
-        b.frenati, b.porta_c_e = [], [True]
+        b.frenati, b.porta_c_e, b.vede = [], [True], [True]
         amb = {"app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f)),
                "Header": lambda x="": x, "Cookie": lambda x="": x,
                "HTTPException": HTTPException,
                "_frena": lambda nome, chi: b.frenati.append((nome, chi)),
+               "via_euro_ammesso": lambda t: b.vede[0],
+               "_SECCHI": {}, "FRENI": {"salvadanaio_fase2_avvisi": (3, 3600)},
                "verifica_utente": lambda dati, sess="": {"id": int(dati)},
                "salvadanaio_oc_attivo": lambda: False,
                "salvadanaio_oc_per": lambda t: False,
@@ -251186,6 +251190,7 @@ def prove_salvadanaio_ammessi():
                "tastiera_bot": lambda *a: {"tastiera": "bot"},
                "_link_dentro_telegram": lambda u: "tg:" + u,
                "URL_PUBBLICO": "https://barattolo.store"}
+        exec(pezzo("_secchio_passa"), amb)
         exec(blocco, amb)
         amb["_tabella_salvadanaio_ammessi"](con)
         b.amb = amb
@@ -251382,6 +251387,40 @@ def prove_salvadanaio_ammessi():
     b.amb["notifica_admin"] = _giu
     prova("...un avviso che non parte non disfa l'iscrizione", ("iscritto", "interessato"),
           (iscrivi(LUIGI), b.stato(LUIGI)))
+    # (22 dic 2026, revisione della 35ª) account usa e getta a raffica
+    b = banco()
+    b.vede[0] = False
+    prova("...chi non vede $₿aratto non si iscrive nemmeno chiamando la rotta a mano",
+          (409, "", 0), (iscrivi(LUIGI), b.stato(LUIGI), len(b.admin)))
+    b.vede[0] = True
+    esiti = [iscrivi(-7000 - k) for k in range(10)]
+    in_lista = lambda: b.con.execute("SELECT COUNT(*) FROM salvadanaio_ammessi "
+                                     "WHERE stato='interessato'").fetchone()[0]
+    prova("...dieci account nuovi col tetto a 3 avvisi: tutti iscritti, tre avvisi e "
+          "una riga sola che dice la pausa, senza il tasto per aprire",
+          (["iscritto"] * 10, 10, 4, [False, False, False, True], None, "moderazione"),
+          (esiti, in_lista(), len(b.admin),
+           ["gli avvisi si fermano" in t for t, _ in b.admin],
+           b.admin[-1][1]["tastiera"], b.admin[-1][1]["argomento"]))
+    b.ora[0] += 3601
+    iscrivi(LUIGI)
+    prova("...un'ora dopo gli avvisi riprendono, e il conto comprende chi e' entrato "
+          "in silenzio", (5, True, True),
+          (len(b.admin), "@luigi" in b.admin[-1][0], "In lista: 11." in b.admin[-1][0]))
+    prova("...il tetto vero e' per tutti insieme, venti all'ora", True,
+          '"salvadanaio_fase2_avvisi": (20, 3600),' in src)
+    b = banco()
+    for k in range(230):
+        b.con.execute("INSERT INTO salvadanaio_ammessi(tg_id, stato, risposto_il) "
+                      "VALUES(?, 'interessato', ?)", (-9000 - k, k))
+    b.con.execute("INSERT INTO salvadanaio_ammessi(tg_id, stato, risposto_il) "
+                  "VALUES(?, 'ammesso', 999)", (MARIO,))
+    b.cmd("/salvadanaio")
+    tutto = "\n".join(c["text"] for _, c in b.bot)
+    prova("...una lista gonfiata: i primi 200 che l'hanno chiesto, quanti altri, e gli "
+          "ammessi ci sono sempre", (200, True, True),
+          (len(re.findall(r"\(tg -9\d+\)", tutto)), "…e altri 30, arrivati dopo." in tutto,
+           "@mario (tg 111)" in tutto))
     b = banco()
     for k in range(150):
         b.con.execute("INSERT INTO utenti(tg_id, username) VALUES(?,?)",

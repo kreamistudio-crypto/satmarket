@@ -3640,6 +3640,10 @@ FRENI = {
     # Dieci all'ora come una presa P2P on-chain (ognuno blocca sats di chi vende)
     "salvadanaio_oc_compra": (10, 3600),
     "salvadanaio_fase2": (10, 3600),  # «Iscriviti alla fase 2» (22 dic 2026), per persona
+    # ...e gli avvisi in Moderazione, per TUTTI insieme: il freno per persona
+    # non ferma chi si fa un account Nostr nuovo a ogni tocco. Sopra il tetto
+    # l'iscrizione si scrive lo stesso, tace solo l'avviso
+    "salvadanaio_fase2_avvisi": (20, 3600),
     # il battito della pagina di chi deposita (30 ott 2026): uno ogni 15
     # secondi mentre guarda lo scambio, piu' i tocchi di «controlla»
     "p2p_onchain_controlla": (300, 3600),  # mempool per uno scambio preso, per persona
@@ -24980,6 +24984,11 @@ def _tasto_pronto_salvadanaio() -> tuple:
     return (SALVADANAIO_PRONTO_TASTO, URL_PUBBLICO + "/?sbaratto=1")
 
 
+# quanti «Vogliono entrare» scrive `/salvadanaio`: una lista riempita da
+# account finti non deve diventare centinaia di messaggi (22 dic 2026)
+SALVADANAIO_LISTA_MAX = 200
+
+
 def _salvadanaio_chi_detto(u, tg_id: int) -> str:
     """PURA, HTML: chi e', per i moderatori. Con Telegram l'@username; chi
     entra con Nostr non ce l'ha, e allora il nome e la npub (22 dic 2026)."""
@@ -25022,6 +25031,10 @@ async def salvadanaio_fase2_iscrivi(x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     uid = int(user["id"])
     _frena("salvadanaio_fase2", uid)
+    # la stessa porta della tendina in /api/me: chi non vede $₿aratto non
+    # si iscrive nemmeno chiamando la rotta a mano
+    if not via_euro_ammesso(uid):
+        raise HTTPException(409, "Non puoi iscriverti da questo account.")
     con = db()
     try:
         # il lock prima della lettura: due tocchi insieme, un avviso solo
@@ -25044,18 +25057,30 @@ async def salvadanaio_fase2_iscrivi(x_tg_init_data: str = Header(""),
             f"🐷 <b>Fase 2 del Salvadanaio $₿aratto</b>\n"
             f"Nuova iscrizione dall'app: {_salvadanaio_chi_detto(u, uid)} · "
             f"{vendite} vendite P2P concluse.\n"
-            f"In lista: {in_lista}. Tutti i nomi con <code>/salvadanaio</code>.", uid)
+            f"In lista: {in_lista}. Tutti i nomi con <code>/salvadanaio</code>.", uid,
+            in_lista)
     return {"fase2": "iscritto"}
 
 
-async def _salvadanaio_avvisa_iscritto(testo: str, tg_id: int) -> None:
+async def _salvadanaio_avvisa_iscritto(testo: str, tg_id: int, in_lista: int) -> None:
     """L'avviso della fase 2, nella stanza «🛡️ Moderazione» come quello di
     Tappo per chi lo chiede nei commenti. L'iscrizione e' gia' scritta: un
-    avviso che non parte non la disfa."""
+    avviso che non parte non la disfa. Sopra FRENI["salvadanaio_fase2_avvisi"]
+    si tace, dopo averlo detto UNA volta: i nomi sono tutti in lista."""
+    tastiera = {"inline_keyboard": [[{"text": "✅ Apri il salvadanaio",
+                                      "callback_data": f"sda:apri:{int(tg_id)}"}]]}
+    tetto, finestra = FRENI["salvadanaio_fase2_avvisi"]
+    adesso = time.time()
+    if not _secchio_passa("salvadanaio_fase2_avvisi:tutti", tetto, finestra, adesso):
+        if not _secchio_passa("salvadanaio_fase2_pausa:tutti", 1, finestra, adesso):
+            return
+        testo = (f"⏸ <b>Fase 2 del Salvadanaio $₿aratto</b>\n"
+                 f"Più di {tetto} iscrizioni in un'ora: gli avvisi si fermano "
+                 f"per un po', le iscrizioni no.\n"
+                 f"In lista: {in_lista}. Tutti i nomi con <code>/salvadanaio</code>.")
+        tastiera = None
     try:
-        await notifica_admin(testo, argomento="moderazione", tastiera={
-            "inline_keyboard": [[{"text": "✅ Apri il salvadanaio",
-                                  "callback_data": f"sda:apri:{int(tg_id)}"}]]})
+        await notifica_admin(testo, argomento="moderazione", tastiera=tastiera)
     except Exception as e:
         print(f"⚠️ Fase 2 del salvadanaio: avviso non partito ({e})", flush=True)
 
@@ -25105,14 +25130,21 @@ async def comando_salvadanaio(mittente: dict, testo: str):
         _tabella_salvadanaio_ammessi(con)
         if not pezzi:
             gruppi = {"interessato": [], "ammesso": [], "invitato": [], "tolto": []}
+            oltre = 0           # chi vuole entrare, dopo i primi SALVADANAIO_LISTA_MAX
             for r in con.execute(
                     "SELECT u.*, a.tg_id AS chi, a.stato AS stato_sd FROM "
                     "salvadanaio_ammessi a LEFT JOIN utenti u ON u.tg_id=a.tg_id "
                     # chi vuole entrare nell'ordine in cui l'ha chiesto
                     "ORDER BY a.risposto_il, a.tg_id").fetchall():
+                if (r["stato_sd"] == "interessato"
+                        and len(gruppi["interessato"]) >= SALVADANAIO_LISTA_MAX):
+                    oltre += 1
+                    continue
                 gruppi.setdefault(r["stato_sd"], []).append(
                     f"• {_salvadanaio_chi_detto(r, r['chi'])} · "
                     f"{_vendite_p2p(con, r['chi'])} vendite P2P")
+            if oltre:
+                gruppi["interessato"].append(f"…e altri {oltre}, arrivati dopo.")
             titoli = {"interessato": "🙋 Vogliono entrare",
                       "ammesso": "✅ Ammessi", "invitato": "✉️ Invitati, senza risposta",
                       "tolto": "🚪 Tolti"}
