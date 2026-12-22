@@ -57432,7 +57432,8 @@ def prove_scoprire():
     prova("il gesto non tocca mai la scelta dell'ordinamento", False,
           "ordinaVista" in _ts)
     # e NIENTE cronologia, NIENTE ramo: i filtri non sono mai stati
-    # in chiaveVetrina, e il ramo resta alle sole Aste
+    # in chiaveVetrina, e il ramo resta alle sole Aste (chi le spegne lo
+    # chiude con chiudiRamoAste, dal 22 dic 2026: prove_ramo_aste)
     prova("...ne' la cronologia o il ramo della vetrina", (False, False),
           ("ramoVetrina" in _ts, "navRiflette" in _ts))
 
@@ -115709,7 +115710,8 @@ def prove_filtri_prezzo_convertono():
         "function costoStdIn(", "function convertiCifraCampo(",
         "function convertiCampiValuta(", "function testoRigaCambio(",
         "function rigaCambio(", "function allineaFiltriValuta(",
-        "function toggleFiltri(", "function applicaFiltri("))
+        "function toggleFiltri(", "function applicaFiltri(",
+        "function scriviFiltroAsta(", "function chiudiRamoAste("))
     vere += pezzo_js(mini, "const numeroFiltro = v => {", "\n};\n") + "\n};\n"
     prog = r"""
 let valutaVista = 'sats', cambioVivo = true, eurPerSat = 0.001, DEMO = true;
@@ -115719,6 +115721,9 @@ let filtroPrezzo = null, filtroRicevi = '', filtroRitiro = false, filtroDig = fa
 /* «$₿aratto gratis» (7 dic 2026): la spunta c'e', chi guarda non vede $₿aratto */
 let filtroSbaratto = false;
 let filtroSats = false;   /* 16 dic 2026 */
+/* (22 dic 2026) il ramo delle aste: qui si e' sempre in Esplora, il suo
+   banco e' prove_ramo_aste */
+let ramoVetrina = 'esplora', filtroPalio = false;
 const viaEuroPerMe = () => false;
 let filtriValutaCampi = 'sats';
 const RIGA_CAMBIO_MS = 2600, ancoreCambio = {};
@@ -196608,6 +196613,23 @@ def prove_cambio_ovunque():
            "const stampo = document.createElement('template');" in gri,
            "if (!nuovo || nuovo.innerHTML === vecchio.innerHTML) return;" in gri,
            cod.count("renderGrid(")])
+    # (22 dic 2026) la riga «$₿aratto scontato» nasce o sparisce col cambio:
+    # il cartellino deve portare anche la sua classe, o la misura resta l'altra
+    banco_g = ("""
+const fai = si => ({si, _h: '', get innerHTML(){ return this._h; }, set innerHTML(v){ this._h = v; },
+  classList: {contains(){ return si; }, toggle(c, v){ classi.push([c, v]); }}});
+const classi = [], vecchi = [fai(false), fai(true)], nuovi = {1: true, 2: false};
+const el = () => ({querySelectorAll: () => vecchi.map((v, i) => ({dataset: {vid: String(i + 1)}, querySelector: () => v}))});
+const listings = [{id: 1}, {id: 2}], cardHTML = l => String(l.id);
+const document = {createElement: () => { const s = {innerHTML: '', content: {querySelector: () => {
+  const n = fai(nuovi[s.innerHTML]); n.innerHTML = 'nuovo'; return n; }}}; return s; }};
+""" + fn("function ridisegnaPrezziGriglia(){") + "\nridisegnaPrezziGriglia(); console.log(JSON.stringify(classi));")
+    rg = _node_banco(banco_g)
+    if rg is None:
+        salta("la classe del cartellino scontato", "node non c'e'")
+    else:
+        prova("il cartellino ridisegnato prende o lascia la classe della riga «$₿aratto scontato»",
+              [["con-sbs", True], ["con-sbs", False]], rg)
     i_ch = mini.find("const cardHTML = l => {")
     ch = mini[i_ch:mini.find("\n};\n", i_ch)]
     prova("...e la card ha ancora la forma che `ridisegnaPrezziGriglia` cerca: `data-vid`, il "
@@ -196662,7 +196684,9 @@ function vistaAttivaP2P(){ return VISTA; }
 /* la griglia: ogni card ha il suo cartellino, e conta le scritture */
 let scritture = 0;
 function carta(vid, html){
-  const tag = {_h: html, get innerHTML(){ return this._h; }, set innerHTML(v){ this._h = v; scritture++; }};
+  const tag = {_h: html, get innerHTML(){ return this._h; }, set innerHTML(v){ this._h = v; scritture++; },
+    /* (22 dic 2026) la riga «$₿aratto scontato» vuole la sua classe */
+    sbs: false, classList: {toggle(c, si){ if (c === 'con-sbs') tag.sbs = si; }}};
   return {dataset: {vid: String(vid)}, tag: tag, querySelector: s => s === '.tag-price' ? tag : null};
 }
 let CARTE = [];
@@ -196679,7 +196703,7 @@ const document = {visibilityState: 'visible', createElement: t => {
   const s = {_h: '', set innerHTML(v){ this._h = v; }, content: {querySelector: q => {
     if (q !== '.tag-price') return null;
     const m = /<div class="tag-price">([\s\S]*?)<\/div>/.exec(s._h);
-    return m ? {innerHTML: m[1]} : null;
+    return m ? {innerHTML: m[1], classList: {contains: c => c === 'con-sbs' && m[1].indexOf('sbs-riga') >= 0}} : null;
   }}};
   return s;
 }};
@@ -243466,6 +243490,101 @@ console.log(JSON.stringify({
           True, "return f && f.veloce === true ? 2 : 3;" in pri and "p2pFacce[o.id]" in pri)
 
 
+def prove_ramo_aste():
+    """IL RAMO DELLE ASTE E IL SUO FILTRO VANNO INSIEME (22 dic 2026, sì di
+    Andrea ai due difetti della home). Spegnere le aste restando sulla
+    pagina lasciava ramoVetrina su 'aste', e la home senza le sue file;
+    tornare indietro a Esplora lasciava il filtro, e solo le aste."""
+    print("\n[il ramo delle aste e il suo filtro vanno insieme]")
+    with open("miniapp.html", encoding="utf-8") as fh:
+        mini = fh.read()
+    vere = "".join(_fn_js(mini, f) for f in (
+        "function scriviFiltroAsta(si){", "function chiudiRamoAste(){",
+        "function navRendiVista(b){", "function tornaATutto(){"))
+    vere += _riga_js(mini, "const chiaveVetrina = ") + _riga_js(mini, "const navStesso = ")
+    i = mini.index("const navUguali = ")
+    vere += mini[i:mini.index("));", i) + 3] + "\n"
+    ts = _fn_js(mini, "function toccaScoperta(id, daQuadro){")
+    tocco = ts[ts.index("  const acceso = id === 'sconto' ? filtroSconto"):
+               ts.index("  el('filtriBtn').classList.toggle('attivo', filtriVivi());")]
+    banco = ("""
+let ramoVetrina, activeCat, filtroAsta, filtroPalio, filtroSbaratto, filtroLampo, filtroSconto;
+let striscaFerma = null, passi, chieste, ACCESE = true;
+const STORIA = true, DEMO = false, macroSezioni = false, SEZ_PAGINE = {};
+const caselle = {};
+function el(id){ return caselle[id] || (caselle[id] = {checked: false,
+  classList: {toggle(){}, contains(){ return false; }, add(){ passi.push(id); }}}); }
+const document = {querySelectorAll: () => [], querySelector: () => null};
+let history = {state: null};
+function filtriVivi(){ return filtroAsta; } function aggiornaPicker(){} function haptic(){}
+function asteAccese(){ return ACCESE; } function voceNav(v){ return ramoVetrina === 'aste' ? 'aste' : v; }
+function navPila(){ return [{t: 'v', v: 'esplora', k: chiaveVetrina()}]; }
+function navRiflette(){ passi.push('scrivi'); } function navGiu(){ passi.push('giu'); }
+function go(){} function renderGrid(){} function consumaGradinoReparto(){ return false; }
+const chiedi = () => chieste.push([activeCat, filtroAsta]);
+function loadListings(){ chiedi(); return Promise.resolve(); }
+function setCat(c){ activeCat = c; if (c === 'Tutto') ramoVetrina = 'esplora'; chiedi(); }
+""" + vere + "function tocca(id){\n" + tocco + "}\n" + r"""
+const V = k => [{t: 'v', v: 'esplora', k}];
+function da(ramo, cat, asta, sotto){
+  ramoVetrina = ramo; activeCat = cat; filtroAsta = asta; el('filtroAstaInp').checked = asta;
+  filtroPalio = filtroSbaratto = filtroLampo = filtroSconto = false; passi = []; chieste = [];
+  history.state = {d: sotto ? sotto.length : 0, sotto: sotto || []};
+}
+const foto = () => [ramoVetrina, activeCat, filtroAsta, el('filtroAstaInp').checked];
+const out = {};
+for (const id of ['palio', 'sbaratto']) {
+  da('aste', 'Tutto', true); tocca(id); out[id] = [foto(), passi];
+}
+da('aste', 'Tutto', true, [V('esplora|Tutto')]); tocca('palio'); out.sopraEsplora = passi;
+da('aste', 'Casa', true, [V('aste|Tutto')]); tocca('palio'); out.reparto = [foto(), passi];
+da('esplora', 'Tutto', true); tocca('palio'); out.daEsplora = [foto(), passi];
+/* l'indietro e l'avanti */
+da('aste', 'Tutto', true); navRendiVista(V('esplora|Tutto')[0]); out.indietro = [foto(), chieste];
+da('aste', 'Casa', true); navRendiVista(V('esplora|Tutto')[0]); out.indietroReparto = [foto(), chieste];
+da('esplora', 'Tutto', false); filtroPalio = true; navRendiVista(V('aste|Tutto')[0]);
+out.ritorno = [foto(), chieste, filtroPalio];
+da('esplora', 'Tutto', false); ACCESE = false; navRendiVista(V('aste|Tutto')[0]); ACCESE = true;
+out.levaSpenta = [foto(), chieste];
+da('esplora', 'Tutto', true); navRendiVista(V('esplora|Tutto')[0]); out.aMano = [foto(), chieste];
+da('aste', 'Tutto', true); tornaATutto(); out.tutto = [foto(), chieste];
+console.log(JSON.stringify(out));
+""")
+    r = _node_banco(banco)
+    if r is None:
+        salta("il ramo delle aste", "node non c'e'")
+        return
+    casa = ["esplora", "Tutto", False, False]
+    prova("dalle Aste «In palio» e $₿aratto chiudono anche il ramo: la home torna intera "
+          "quando il filtro si spegne, e la barra accende Esplora",
+          [[casa, ["nav-esplora", "scrivi"]]] * 2, [r.get("palio"), r.get("sbaratto")])
+    prova("...con Esplora gia' sotto il gradino si consuma (mai un indietro a vuoto)",
+          ["nav-esplora", "giu"], r.get("sopraEsplora"))
+    prova("...da un reparto delle Aste il reparto resta, e da Esplora la cronologia non si tocca",
+          [[["esplora", "Casa", False, False], ["nav-esplora", "scrivi"]], [casa, []]],
+          [r.get("reparto"), r.get("daEsplora")])
+    prova("l'indietro dalle Aste a Esplora spegne il filtro e richiede la griglia UNA volta, "
+          "anche da un reparto", [[casa, [["Tutto", False]]]] * 2,
+          [r.get("indietro"), r.get("indietroReparto")])
+    prova("tornando alle Aste il filtro si riaccende (e «In palio» si spegne); a leva spenta no",
+          [[["aste", "Tutto", True, True], [["Tutto", True]], False],
+           [["aste", "Tutto", False, False], []]], [r.get("ritorno"), r.get("levaSpenta")])
+    prova("la spunta «All'asta» messa a mano in Esplora regge all'indietro",
+          [["esplora", "Tutto", True, True], []], r.get("aMano"))
+    prova("la card «Tutto» dalle Aste mostra tutto il mercatino", [casa, [["Tutto", False]]],
+          r.get("tutto"))
+    c1 = _node_banco(banco.replace("    chiudiRamoAste();\n", "    scriviFiltroAsta(false);\n")) or {}
+    prova("controprova: senza chiudere il ramo la home resta 'aste' senza le aste",
+          ["aste", "Tutto", False, False], (c1.get("palio") or [None])[0])
+    c2 = _node_banco(banco.replace("if (lascia || ritrova) scriviFiltroAsta(ritrova);", "")) or {}
+    prova("controprova: senza il filtro che segue il ramo, l'indietro lascia solo le aste",
+          ["esplora", "Tutto", True, True], (c2.get("indietro") or [None])[0])
+    _az = _fn_js(mini, "function azzeraFiltri(zitto){")
+    prova("il foglio Filtri passa dalla stessa porta: tolta la spunta e «Azzera»", (True, True),
+          ("if (!filtroAsta) chiudiRamoAste();" in _fn_js(mini, "function applicaFiltri(){"),
+           0 < _az.find("chiudiRamoAste();") < _az.find("if (!cera || zitto === true) return;")))
+
+
 def prove_sbaratto_articolo():
     """LO SCONTO $₿ARATTO PER ARTICOLO (7 dic 2026, cantiere
     sbaratto-articolo; piano approvato da Andrea alle 19:12, «la A»). Chi
@@ -244131,7 +244250,9 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
 let filtroLampo = false, filtroSconto = false, filtroPalio = false, filtroSbaratto = false;
 let filtroAsta = false;
 const caselle = {};
-function el(id){ return caselle[id] || (caselle[id] = {checked: false}); }
+function el(id){ return caselle[id] || (caselle[id] = {checked: false, classList: {toggle(){}}}); }
+let ramoVetrina = 'esplora'; function filtriVivi(){ return false; } function aggiornaPicker(){}
+""" + _fn_js(mini, "function scriviFiltroAsta(si){") + _fn_js(mini, "function chiudiRamoAste(){") + """
 function tocca(id){
 """ + ts[i:j] + """}
 const foto = () => [filtroLampo, filtroSconto, filtroPalio, filtroSbaratto];
@@ -244164,7 +244285,7 @@ console.log(JSON.stringify(out));
             "  } else if (!acceso) filtroSbaratto = false;\n", "  }\n"))
         prova("controprova: senza il ramo che lo spegne, «Sconti» si somma a "
               "$₿aratto e la griglia si svuota", True, (rt2 or [[], []])[1][3:] == [True])
-        rt3 = _node_banco(banco_t.replace("    filtroAsta = false;\n", ""))
+        rt3 = _node_banco(banco_t.replace("    chiudiRamoAste();\n", ""))
         prova("controprova: senza spegnere le aste, dalle Aste i due filtri si "
               "sommano e la griglia esce vuota", [[True, True], [True, True]],
               [x[:2] for x in (rt3 or [[], []])[-2:]])
@@ -270195,7 +270316,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -276444,7 +276565,7 @@ def main():
     prove_giroconto_interno,
     prove_non_hai_sats,
     prove_sconto_sbaratto,
-    prove_sbaratto_articolo,
+    prove_sbaratto_articolo, prove_ramo_aste,
     prove_pagina_sbaratto,
     prove_conto_rete_onchain,
     prove_sbaratto_avvisi_venditore,
