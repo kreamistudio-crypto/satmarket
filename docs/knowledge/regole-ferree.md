@@ -46,8 +46,10 @@ Testo intero, coi perché, spostato da CLAUDE.md il 21 dic 2026 (#42). Il riassu
    L'architettura va in `docs/ARCHITETTURA.md`, le procedure di
    produzione in `docs/PRODUZIONE.md`, il nodo in `docs/NODO-MOSTRO.md`.
    Se l'utente vede o usa qualcosa di nuovo, anche una voce in fondo a
-   `NOVITA.md` (il post) e il ritocco di `assistente/sapere.md` (Tappo):
-   una leva nuova senza posto in `LEVE_NEL_LIBRO` (prove.py) è CI rossa.
+   `NOVITA.md` (il post) e il ritocco di `assistente/sapere.md` (Tappo),
+   NELLO STESSO cantiere (22 dic 2026, #48: come e quando no in
+   `tappo.md`, qui accanto): una leva nuova senza posto in
+   `LEVE_NEL_LIBRO` (prove.py) è CI rossa.
    AGENTS.md/CLAUDE.md si toccano SOLO se è cambiata una REGOLA di qui: rientra
    intero a ogni sessione e a ogni /compact, e ha un tetto provato
    (`TETTO_CLAUDE_MD` in prove.py). Proponilo come commit separato,

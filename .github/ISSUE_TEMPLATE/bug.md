@@ -25,6 +25,8 @@ labels: bug
 - [ ] AC-1: il passo del Repro non rompe più
 - [ ] AC-2: una prova o un collaudo che l'avrebbe visto
 
+- [ ] Conoscenza di Tappo aggiornata (o: non serve, perché…) — `docs/knowledge/tappo.md`
+
 ## Verification plan
 
 ## Execution record

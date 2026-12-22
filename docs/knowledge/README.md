@@ -9,4 +9,6 @@ diario: il racconto va in `docs/CANTIERI.md`, le scelte in `docs/decisions/`.
   `adesso.md`: il testo intero (coi perché) di quel che stava in CLAUDE.md
   fino al 21 dic 2026 (#42). Il riassunto che rientra in ogni sessione sta in
   `AGENTS.md`: chi cambia una regola cambia tutt'e due.
+- `tappo.md` (22 dic 2026, #48): il sapere di Tappo in ogni cantiere,
+  dove si scrive, come, quando non serve, cosa lo controlla.
 - Un file per argomento, nomi minuscoli, corti; ogni regola con data e perché.

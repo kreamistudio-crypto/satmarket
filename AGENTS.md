@@ -20,7 +20,11 @@ Collaboratore: Alan (25% ricavi netti, accordo scritto). Lingua: italiano.
    voce, e aspetta un sì. Unica eccezione: una regressione mia. Le
    decisioni prese si scrivono sulla issue («Execution record»). Diff
    piccoli, stile esistente (nomi e commenti in italiano), niente
-   refactoring non chiesti.
+   refactoring non chiesti. TAPPO SA TUTTO (Andrea, 22 dic 2026): ogni
+   cosa che un utente vede (funzione, testo, flusso, prezzo, limite,
+   sezione) entra NELLO STESSO cantiere in `assistente/sapere.md`, poi
+   `python3 assistente/conoscenza.py` e i due file nel commit; come e
+   quando no: `docs/knowledge/tappo.md`.
 4. **Verify.** Ogni AC ha la sua prova: comando + risultato in una riga.
    In cantiere al più le sezioni toccate (sotto, «Le prove»):
    LE PROVE SI FANNO SOLO ALLA PROMOZIONE (27 nov 2026), la CI su main.
@@ -37,7 +41,7 @@ Collaboratore: Alan (25% ricavi netti, accordo scritto). Lingua: italiano.
    procedure in `docs/PRODUZIONE.md`, nodo in `docs/NODO-MOSTRO.md`; una
    scelta che vincola il futuro in `docs/decisions/`, una convenzione nata
    da una issue in `docs/knowledge/`. Se l'utente vede qualcosa di nuovo:
-   voce in `NOVITA.md` e ritocco di `assistente/sapere.md` (una leva nuova
+   voce in `NOVITA.md` e il sapere di Tappo (sopra, Execute; una leva nuova
    senza posto in `LEVE_NEL_LIBRO` di prove.py è CI rossa). Poi pulizia:
    `git worktree remove --force <il mio>`, `git worktree prune`, via i
    `cantiere/*` già in develop (un worktree altrui sporco si lascia).
@@ -118,7 +122,7 @@ VINCE sul default) · `prove.py` (la suite, `CATEGORIE` in fondo) ·
 ## Dove sta il resto
 
 - Testo intero delle regole: `docs/knowledge/` (documenti, sessione, produzione,
-  nodo-mostro, regole-ferree, adesso = stato e backlog). Decisioni: `docs/decisions/`.
+  nodo-mostro, regole-ferree, tappo, adesso = stato e backlog). Decisioni: `docs/decisions/`.
 - Il perché di ogni cantiere: `docs/CANTIERI.md` (oltre 30 giorni:
   `docs/CANTIERI-ARCHIVIO-2026.md`). Il P2P per i video: `docs/GUIDA-P2P-PASSI.md`.
 - Audit: `docs/AUDIT-PAGAMENTI-2026-09-19.md`,
