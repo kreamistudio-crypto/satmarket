@@ -2250,7 +2250,7 @@ leva: SBARATTO_AVVISO_COMMISSIONE accesa di serie
 pubblico: sì
 
 ## 2026-12-22 · sbaratto-liquidita
-frase: Nel Salvadanaio $₿aratto una riga ti dice con che cosa adesso non si può pagare perché nessuno lo accetta, per esempio Monero o Revolut: se lo aggiungi, chi paga così compra da te. E il messaggio «i salvadanai sono vuoti» ora arriva anche quando chi vuole pagare non trova nessuna offerta.
+frase: Nel Salvadanaio $₿aratto una riga ti dice con che cosa adesso non si può pagare perché nessuno lo accetta, per esempio Monero o Revolut: se lo aggiungi, chi vuole pagare così può comprare da te. E il bot ti avvisa anche quando chi apre la cassa per pagare in euro non trova nessuna offerta.
 dove: Pagina $₿aratto, Salvadanaio, «2 Come ricevi euro o crypto», la riga «💡 Adesso mancano…».
 leva: nessuna
 pubblico: no

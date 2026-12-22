@@ -54757,8 +54757,9 @@ SBARATTO_POCHI = 5
 SBARATTO_SENZA_AVVISO = 3         # persone senza un'offerta: si dice ai moderatori
 SBARATTO_SENZA_PAUSA_S = 6 * 3600
 TIMBRO_SBARATTO_SENZA = "avviso_sbaratto_senza"
-# `senza`: (pseudonimo, fascia, moneta) di oggi non ancora dette ai moderatori
-_sbaratto_casse = {"giorno": "", "sale": b"", "conti": {}, "senza": set()}
+# `senza`: (pseudonimo, fascia, moneta) di oggi, fino a mezzanotte; `dette`:
+# gli pseudonimi gia' contati in un avviso ai moderatori
+_sbaratto_casse = {"giorno": "", "sale": b"", "conti": {}, "senza": set(), "dette": set()}
 
 
 def _tabella_sbaratto_casse(con) -> None:
@@ -54773,7 +54774,7 @@ def _sbaratto_giorno(stato: dict, giorno: str) -> None:
     """Il giorno nuovo butta il sale di ieri: gli pseudonimi di prima non
     portano piu' a nessuno."""
     if stato["giorno"] != giorno:
-        stato["giorno"], stato["sale"], stato["senza"] = giorno, os.urandom(16), set()
+        stato.update(giorno=giorno, sale=os.urandom(16), senza=set(), dette=set())
 
 
 def _sbaratto_chi(stato: dict, chi: int) -> str:
@@ -54852,10 +54853,12 @@ def _testo_sbaratto_senza(senza) -> str:
 
 async def _avvisa_sbaratto_senza(adesso: int) -> bool:
     """Ai SOLI moderatori, quando piu' persone in un giorno restano senza
-    un'offerta: al piu' un avviso ogni SBARATTO_SENZA_PAUSA_S. Il timbro
-    prima del messaggio, come `_avvisa_riserva_bassa`."""
+    un'offerta: al piu' un avviso ogni SBARATTO_SENZA_PAUSA_S, e solo con
+    abbastanza persone NUOVE; il testo le dice tutte, quelle di oggi. Il
+    timbro prima del messaggio, come `_avvisa_riserva_bassa`."""
     senza = _sbaratto_casse["senza"]
-    if len({chi for chi, _f, _m in senza}) < SBARATTO_SENZA_AVVISO:
+    persone = {chi for chi, _f, _m in senza}
+    if len(persone - _sbaratto_casse["dette"]) < SBARATTO_SENZA_AVVISO:
         return False
     if _sbaratto_casse["giorno"] != _giorno(adesso):
         return False                    # e' passata la mezzanotte: non e' piu' «oggi»
@@ -54866,7 +54869,7 @@ async def _avvisa_sbaratto_senza(adesso: int) -> bool:
     if adesso - ultimo < SBARATTO_SENZA_PAUSA_S:
         return False
     timbro_scrivi(TIMBRO_SBARATTO_SENZA, str(adesso))
-    _sbaratto_casse["senza"] = set()
+    _sbaratto_casse["dette"] = persone
     await notifica_admin(_testo_sbaratto_senza(senza), argomento="liquidita")
     return True
 
@@ -54899,11 +54902,14 @@ async def sbaratto_cassa(req: Request, x_tg_init_data: str = Header(""),
         if esito in ("poco", "no"):
             S["senza"].add((_sbaratto_chi(S, uid), fascia, moneta))
         # nessuna offerta, nemmeno dal P2P: chi ha un salvadanaio vuoto lo sa
-        # (22 dic 2026, Andrea: «Sì, avvisali anche lì»), coi tetti di sempre
-        sats = sbaratto_domanda_sats(fascia, cambio_noto_ora()) if esito == "no" else 0
+        # (22 dic 2026, Andrea: «Sì, avvisali anche lì»), coi tetti di sempre.
+        # Solo per chi paga in euro (il messaggio parla di euro) e mai di
+        # notte: li' si salta, e l'avviso del giorno resta da usare
+        sats = (sbaratto_domanda_sats(fascia, cambio_noto_ora())
+                if esito == "no" and moneta == "EUR" and domanda_di_giorno(adesso) else 0)
         if 0 < sats <= salvadanaio_tetto(cambio_noto_ora()):
             try:
-                await _avvisa_domanda(uid, sats)
+                await _avvisa_domanda(uid, sats, TESTO_DOMANDA_NESSUNA)
             except Exception as e:
                 print(f"⚠️ $₿aratto, avviso della domanda: {type(e).__name__}: {e}", flush=True)
     return {"ok": True}
@@ -57214,8 +57220,11 @@ def _leve_stato():
             _leva("$₿aratto: contare le casse senza un'offerta", "SBARATTO_CONTA_CASSE",
                   SBARATTO_CONTA_CASSE,
                   acceso="quando una cassa si apre, l'app dice se c'era un'offerta: "
-                         "solo totali per giorno, fascia di prezzo e valuta, in /admin",
-                  spento="l'app non dice niente e il conto resta fermo"),
+                         "solo totali per giorno, fascia di prezzo e valuta, in /admin. "
+                         "Da qui partono anche l'avviso ai moderatori e quello ai "
+                         "venditori col salvadanaio quando un'offerta non c'è",
+                  spento="l'app non dice niente, il conto resta fermo e quei due "
+                         "avvisi non partono"),
             # LA COMMISSIONE IN VISTA (9 dic 2026, cantiere carrello-commissione)
             _leva("$₿aratto: commissione sul tasto, consiglio del carrello e carrello",
                   "SBARATTO_CONSIGLIO", SBARATTO_CONSIGLIO,
@@ -183757,6 +183766,13 @@ TESTO_DOMANDA_SALVADANAIO = (
     "🐷 C'è chi vuole pagare in euro con $₿aratto, ma i salvadanai sono "
     "vuoti. Versa ora i sats: vendi subito, col premio che scegli tu e "
     "senza commissione.")
+# la cassa senza NESSUNA offerta (22 dic 2026): si sa solo che qualcuno ha
+# aperto la cassa, non che voglia comprare. Di notte non parte
+TESTO_DOMANDA_NESSUNA = (
+    "🐷 Qualcuno ha aperto la cassa e con $₿aratto in euro non c'era nessuna "
+    "offerta. Se versi sats nel salvadanaio, chi vuole pagare in euro può "
+    "comprare da te, col premio che scegli tu e senza commissione.")
+SALVADANAIO_DOMANDA_ORE = (8, 23)       # ora di Roma: dalle 8, prima delle 23
 TASTO_DOMANDA_MUTO = ("🔕 Non avvisarmi più", "cb:sdq:muto")
 TESTO_DOMANDA_ZITTITA = (
     "🔕 Fatto: non ti avviso più quando i salvadanai sono vuoti. Puoi "
@@ -184145,14 +184161,15 @@ def salvadanaio_riacquisto_stato(con, tg_id, adesso=None) -> dict:
 
 # ---- L'AVVISO DELLA DOMANDA ----
 def domanda_destinatari(con, chi_chiede, sats: int, adesso: int) -> list:
-    """Chi avvisare: chi ha un salvadanaio con un posto dove ricevere gli
+    """Chi avvisare: chi ha un salvadanaio acceso con un posto dove ricevere gli
     euro, puo' vendere, ha l'avviso acceso, non e' stato avvisato
     nell'ultimo giorno, non e' chi paga (ne' un suo account collegato) e
     di sats liberi ne ha meno di quanti ne servono."""
     try:
         righe = con.execute(
             "SELECT tg_id, COALESCE(domanda_ultimo,0) AS ultimo FROM salvadanaio_conti "
-            "WHERE recapiti NOT IN ('', '{}') AND COALESCE(avvisi_domanda,1)=1").fetchall()
+            "WHERE acceso=1 AND recapiti NOT IN ('', '{}') "
+            "AND COALESCE(avvisi_domanda,1)=1").fetchall()
     except sqlite3.OperationalError:
         return []
     fuori = []
@@ -184174,10 +184191,19 @@ def domanda_vera(offerte, sats: int) -> bool:
     return not any(int((o or {}).get("sats_max") or 0) >= int(sats) for o in offerte or ())
 
 
-async def _avvisa_domanda(chi_chiede, sats: int) -> int:
+def domanda_di_giorno(adesso) -> bool:
+    """PURA: a Roma e' un'ora in cui si puo' scrivere a chi vende?"""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    ora = datetime.fromtimestamp(int(adesso), ZoneInfo("Europe/Rome")).hour
+    return SALVADANAIO_DOMANDA_ORE[0] <= ora < SALVADANAIO_DOMANDA_ORE[1]
+
+
+async def _avvisa_domanda(chi_chiede, sats: int, testo: str = TESTO_DOMANDA_SALVADANAIO) -> int:
     """`chi_chiede` vuole pagare `sats` e nessun salvadanaio li copre: avvisa
-    chi ne ha uno senza abbastanza sats. Torna quanti. Lo chiamano la rotta
-    qui sotto e la cassa senza nessuna offerta (`sbaratto_cassa`)."""
+    con `testo` chi ne ha uno senza abbastanza sats. Torna quanti. Lo
+    chiamano la rotta qui sotto e la cassa senza nessuna offerta
+    (`sbaratto_cassa`): i tetti sono gli stessi, insieme."""
     if not (SALVADANAIO_AVVISO_DOMANDA and salvadanaio_attivo()
             and via_euro_ammesso(chi_chiede)):
         return 0
@@ -184208,7 +184234,7 @@ async def _avvisa_domanda(chi_chiede, sats: int) -> int:
     _riacquisto_freno["domanda"] = adesso
     versa = ("🐷 Versa ora", _link_dentro_telegram(URL_PUBBLICO + "/?sbaratto=1"))
     for tg in chi:
-        await notifica(tg, TESTO_DOMANDA_SALVADANAIO, [versa, TASTO_DOMANDA_MUTO])
+        await notifica(tg, testo, [versa, TASTO_DOMANDA_MUTO])
     return len(chi)
 
 
