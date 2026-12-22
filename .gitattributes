@@ -71,3 +71,5 @@ lingua/en.js text eol=lf
 # checkout (`git checkout -- deploy.sh`): gesto di chi ci lavora.
 *.sh text eol=lf
 lingua/es.js text eol=lf
+lingua/de.js text eol=lf
+lingua/fr.js text eol=lf

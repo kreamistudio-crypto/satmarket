@@ -12,6 +12,8 @@ versione del file servito, e per chi legge in italiano non cambia niente.
 moderatori finche' LINGUA_INGLESE_SOLO_ADMIN e' accesa, a tutti dopo.
 (16 dic 2026, cantiere spagnolo) lo stesso per lo spagnolo: `/lingua/es.js`,
 «spagnolo» in /api/me, il bot in spagnolo, le sue due leve.
+(22 dic 2026, cantiere tedesco-francese) e per tedesco e francese:
+`/lingua/de.js`, `/lingua/fr.js`, aperti a tutti dalla nascita.
 
 NON TOCCA NIENTE DI VERO: il `config` finto lo installa `avvio()` del
 banco, PRIMA dell'import di server. Nessuna rete.
@@ -69,7 +71,7 @@ def main():
           hashlib.sha256(r.content).hexdigest()[:10], m and m.group(1))
     prova("...e lo chiede solo a chi legge in un'altra lingua ed e' ammesso", True,
           "if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());" in g.text
-          and "(l === 'es' ? LINGUA_VER_ES : LINGUA_VER)" in g.text)
+          and "({es: LINGUA_VER_ES, de: LINGUA_VER_DE, fr: LINGUA_VER_FR}[l] || LINGUA_VER)" in g.text)
     prova("la pagina resta <html lang=\"it\">: l'inglese lo mette il "
           "traduttore quando il dizionario arriva", True,
           '<html lang="it">' in g.text)
@@ -223,6 +225,38 @@ def main():
     finally:
         srv.LINGUA_SPAGNOLO = True
     lingua_salvata(999, "Admin", "en")
+
+    # (22 dic 2026, cantiere tedesco-francese) una leva a testa, aperta a
+    # TUTTI: niente giro «solo moderatori»
+    for lingua, nome, leva, telegram, attesa in (
+            ("de", "tedesco", "LINGUA_TEDESCO", "de-AT", "Bestellung nicht gefunden"),
+            ("fr", "francese", "LINGUA_FRANCESE", "fr-CA", "Commande introuvable")):
+        print(f"\n[il {nome} (22 dic 2026)]")
+        setattr(srv, leva, True)
+        r = c.get(f"/lingua/{lingua}.js")
+        prova(f"il dizionario {nome} risponde 200, ed e' il file del repo",
+              (200, True), (r.status_code, r.content == open(f"lingua/{lingua}.js", "rb").read()))
+        m = re.search(r"const LINGUA_VER_%s = '([0-9a-f]+)'" % lingua.upper(), c.get("/").text)
+        prova("...e la pagina porta la sua versione", True,
+              bool(m) and hashlib.sha256(r.content).hexdigest().startswith(m.group(1)))
+        prova(f"di serie il {nome} e' di tutti, non dei soli moderatori", (True, True),
+              (me(111, "Compratore").get(nome), me(999, "Admin").get(nome)))
+        prova(f"chi compra sceglie '{lingua}', /api/me la dice e il bot gli scrive cosi'",
+              (200, lingua, attesa),
+              (lingua_salvata(111, "Compratore", lingua).status_code, me(111, "Compratore").get("lingua"),
+               bot({"chat_id": 111, "text": "Ordine non trovato"})["text"]))
+        prova(f"chi scrive al bot con Telegram in «{telegram}» prende '{lingua}'", lingua,
+              scrive_al_bot(424245 if lingua == "de" else 424246, telegram))
+        setattr(srv, leva, False)
+        try:
+            prova(f"a {leva} spenta: dizionario 404, /api/me senza {nome}, il bot in "
+                  "italiano (lo spagnolo non c'entra)", (404, False, "Ordine non trovato", 200),
+                  (c.get(f"/lingua/{lingua}.js").status_code, me(111, "Compratore").get(nome),
+                   bot({"chat_id": 111, "text": "Ordine non trovato"})["text"],
+                   c.get("/lingua/es.js").status_code))
+        finally:
+            setattr(srv, leva, True)
+            lingua_salvata(111, "Compratore", "it")
 
     print("\n[la leva spenta]")
     banco.SRV.LINGUA_INGLESE = False

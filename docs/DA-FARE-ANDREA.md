@@ -1828,6 +1828,16 @@ Nessuna riga: a posto. Prova sul telefono: Profilo → «🌐 Lingua» →
 🇪🇸 Español. «A tutti»: stesso gruppo «🌍 Lingua» → spegni «Spagnolo
 solo ai moderatori».
 
+**Il tedesco e il francese (22 dic 2026, cantiere tedesco-francese):**
+leve `LINGUA_TEDESCO` e `LINGUA_FRANCESE`, accese di serie e per TUTTI:
+con la promozione sono già attivi, nel config non serve niente. Sul
+telefono: home → 🌍 → 🇩🇪 Deutsch, poi 🇫🇷 Français. Dopo la promozione
+si guarda (VPS root, sola lettura) che i titoli degli annunci si
+traducano anche in quelle due lingue:
+```
+journalctl -u barattolo --since "1 hour ago" --no-pager | grep "🌐 \[traduzioni\]" | tail -5
+```
+
 
 ## 49. Le gift card di Bitpost: il collaudo resta su beta, la produzione va su www (17 dic 2026, cantiere bitpost-prod; Andrea: «Okay, sì, va bene» al piano)
 

@@ -610,7 +610,7 @@ def main():
           "function szMesiAvanti(){" in pagina and "szMesiAvanti() > 12 ? 731 : 365" in pagina)
 
     # --- 6b. le frasi nelle lingue ---------------------------------------------
-    print("\n— 6b. la regola di annullamento in inglese e spagnolo")
+    print("\n— 6b. la regola di annullamento nelle quattro lingue")
     frasi = ["Annulli gratis fino al 15 agosto 2027, con il 50% di rimborso fino al 20 agosto 2027, poi niente rimborso.",
              "Annulli gratis fino al 3 gennaio, poi niente rimborso.",
              "Annulli gratis fino a 1 giorno prima dell'arrivo, con il 50% di rimborso fino a 2 giorni prima, poi niente rimborso.",
@@ -625,8 +625,18 @@ def main():
                      "Anulas gratis hasta el 3 de enero, luego sin reembolso.",
                      "Anulas gratis hasta 1 día(s) antes de la llegada, con un reembolso del 50% hasta 2 día(s) antes, luego sin reembolso.",
                      "No pagas nada ahora. Quien alquila tiene 24 horas para aceptar; luego tienes 12 horas para pagar, "
-                     "en sats o en euros con $₿aratto. Anulas gratis hasta 7 día(s) antes de la llegada, luego sin reembolso."]}
-    for lang in ("en", "es"):
+                     "en sats o en euros con $₿aratto. Anulas gratis hasta 7 día(s) antes de la llegada, luego sin reembolso."],
+              "de": ["Kostenlose Stornierung bis zum 15. August 2027, mit 50 % Erstattung bis zum 20. August 2027, danach keine Erstattung.",
+                     "Kostenlose Stornierung bis zum 3. Januar, danach keine Erstattung.",
+                     "Kostenlose Stornierung bis 1 Tag(e) vor der Anreise, mit 50 % Erstattung bis 2 Tag(e) vorher, danach keine Erstattung.",
+                     "Jetzt zahlst du nichts. Der Gastgeber hat 24 Stunden Zeit zum Annehmen; danach hast du 12 Stunden Zeit zum Zahlen, "
+                     "in sats oder in Euro mit $₿aratto. Kostenlose Stornierung bis 7 Tag(e) vor der Anreise, danach keine Erstattung."],
+              "fr": ["Tu annules gratuitement jusqu'au 15 août 2027, avec 50\u00a0% de remboursement jusqu'au 20 août 2027, puis plus de remboursement.",
+                     "Tu annules gratuitement jusqu'au 3 janvier, puis plus de remboursement.",
+                     "Tu annules gratuitement jusqu'à 1 jour(s) avant l'arrivée, avec 50\u00a0% de remboursement jusqu'à 2 jour(s) avant, puis plus de remboursement.",
+                     "Tu ne paies rien maintenant. L'hôte a 24 heures pour accepter\u00a0; ensuite tu as 12 heures pour payer, "
+                     "en sats ou en euros avec $₿aratto. Tu annules gratuitement jusqu'à 7 jour(s) avant l'arrivée, puis plus de remboursement."]}
+    for lang in ("en", "es", "de", "fr"):
         r = traduci_pagina(lang, frasi)
         if r is None:
             print(f"  (salto {lang}: node non c'e')")
