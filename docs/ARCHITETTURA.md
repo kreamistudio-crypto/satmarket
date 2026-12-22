@@ -41043,8 +41043,8 @@ il foglio `estrazioneSheet`).
   DAL 22 DIC 2026 SI VEDE E SI FILTRA («$₿ARATTO SCONTATO», cantiere
   sbaratto-scontato): `sbarattoConSconto(l)` (gemello di `_where_sbaratto`)
   mette `sbarattoRiga()` nel cartellino del prezzo (dal pomeriggio,
-  cantiere sbaratto-pulito; prima una targa scura col contorno) e la targa
-  `sbarattoTarga()` nella scheda. Chi vende si cerca in `sbarattoVenditori`,
+  cantiere sbaratto-pulito; prima una targa scura col contorno) e la
+  scritta `sbarattoScheda()` nella scheda. Chi vende si cerca in `sbarattoVenditori`,
   riempito da `sbarattoVenditoriDa`: l'id di chi nasce con Nostr JavaScript
   lo arrotonda, e le chiavi vanno arrotondate uguali. Niente targa né filtro dove
   lo sconto non arriva: carrello (`nelPacco`), in palio, e sopra

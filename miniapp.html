@@ -1493,32 +1493,24 @@
      «Scontato», mai «gratis» (bocciato il 7 dic: col premio alto del P2P non
      era vero). Colori fissi, come il cartellino che e' di carta anche di
      notte. */
-  .tag-price:has(>.sbs-riga){max-width:calc(100% - 13px);box-sizing:border-box}
+  .tag-price.con-sbs{max-width:calc(100% - 13px);box-sizing:border-box}
   /* se non ci sta («con descuento» sui telefoni stretti) la parola va a capo intera */
   .tag-price .sbs-riga{display:block;margin-top:4px;padding-top:4px;
     border-top:1px dashed rgba(35,40,44,.3);font-size:13px;line-height:1.15}
   .sbs-riga .logo-sb{font-size:13px;color:#23282C;margin-right:4px}
   .sbs-riga i{display:inline-block;white-space:nowrap;font:800 10.5px/1 'Nunito',sans-serif;color:#A85400}
-  /* sul cartellino arancio del prezzo fisso in sats, tutto bianco; e il
-     lucchetto rientra, che il cartellino qui e' piu' largo e la card lo tagliava */
-  .tag-price.fisso-sats:has(>.sbs-riga) .fs-lucchetto{right:-1px}
+  /* sul cartellino arancio del prezzo fisso in sats tutto bianco (il logo
+     nero con la ₿ bianca provato e tolto da Andrea il 22 dic sera); e il
+     lucchetto rientra: il cartellino qui e' piu' largo e la card lo tagliava */
+  .tag-price.fisso-sats.con-sbs .fs-lucchetto{right:-1px}
   .tag-price.fisso-sats .sbs-riga{border-top-color:rgba(255,255,255,.5)}
   .tag-price.fisso-sats .sbs-riga :is(.logo-sb,.b,i){color:#fff}
-  /* nella scheda la targa, con la frase che la spiega */
-  .sbs-targa{position:relative;display:block;overflow:hidden;box-sizing:border-box;
-    min-height:88px;border-radius:16px;margin:10px 0 14px;padding:14px 112px 14px 16px;
-    background:linear-gradient(180deg,#3A2A19,#17110B 70%);
-    box-shadow:inset 0 10px 18px -8px rgba(255,180,80,.55)}
-  .sbs-targa .sbs-t{line-height:1}
-  .sbs-targa .logo-sb{display:inline-block;margin-right:7px;font-size:23px;
-    text-shadow:0 0 12px rgba(247,147,26,.6)}
-  .sbs-targa i{display:inline-block;vertical-align:3px;font:800 12.5px/1 'Nunito',sans-serif;
-    letter-spacing:.1em;text-transform:uppercase;color:#FFB03A;white-space:nowrap}
-  .sbs-targa small{display:block;margin-top:6px;font:700 13px/1.3 'Nunito',sans-serif;color:#FFE9CC}
-  .sbs-targa .sbs-e,.sbs-targa .sbs-b{position:absolute;height:auto;
-    filter:drop-shadow(0 3px 5px rgba(0,0,0,.6))}
-  .sbs-targa .sbs-e{width:36px;right:68px;bottom:10px;transform:rotate(-12deg)}
-  .sbs-targa .sbs-b{width:70px;right:8px;top:10px;transform:rotate(8deg)}
+  /* nella scheda la stessa scritta, con la frase che la spiega: anche qui
+     niente targa e niente monete (Andrea, 22 dic sera) */
+  .sbs-scheda{margin:10px 0 14px}
+  .sbs-scheda .logo-sb{font-size:19px;color:var(--ink);margin-right:6px}
+  .sbs-scheda i{display:inline-block;white-space:nowrap;font:800 15px/1 'Nunito',sans-serif;color:var(--sats-deep)}
+  .sbs-scheda small{display:block;margin-top:3px;font:600 13px/1.35 'Nunito',sans-serif;color:var(--muted)}
   /* Il cartellino resta di carta CHIARA anche col tema scuro (valori
      fissi, non token): e' un'etichetta vera attaccata sulla foto, e il
      prezzo deve staccare al primo sguardo — i cartellini non
@@ -29450,9 +29442,10 @@ function applicaFiltri(){
   /* «In palio» e lo sconto $₿aratto stanno da soli anche qui (vedi
      toccaScoperta; 7 dic 2026, revisione della promozione: «Offerte» o
      «Sconti» dal foglio lasciavano acceso $₿aratto, e la griglia vuota) */
+  /* (22 dic 2026) un'asta non va in palio e non si paga con $₿aratto:
+     insieme, griglia vuota */
+  if (filtroAsta) { filtroPalio = false; filtroSbaratto = false; }
   if (filtroLampo || filtroSconto) { filtroPalio = false; filtroSbaratto = false; }
-  /* (22 dic 2026) un'asta non si paga con $₿aratto: insieme, griglia vuota */
-  if (filtroAsta) filtroSbaratto = false;
   if (filtroSbaratto) filtroPalio = false;
   filtroCond = el('filtroCondSel').value;
   filtroReg = el('filtroRegSel').value;
@@ -35098,6 +35091,9 @@ function vaiAste(){
   ramoVetrina = 'aste';
   filtroAsta = true;
   if (el('filtroAstaInp')) el('filtroAstaInp').checked = true;
+  /* (22 dic 2026) «In palio» e $₿aratto rimasti accesi si spengono: con le
+     aste danno sempre la griglia vuota (vedi toccaScoperta) */
+  filtroPalio = false; filtroSbaratto = false;
   /* ...e la scelta esplicita di prima si azzera: nel giudice vince
      sempre lei, quindi un «prezzo dal piu' basso» rimasto in memoria
      terrebbe la pagina delle aste fuori dall'ordine per scadenza —
@@ -39617,6 +39613,10 @@ function toccaScoperta(id, daQuadro){
     filtroLampo = false; filtroSconto = false;
     if (el('filtroLampoInp')) el('filtroLampoInp').checked = false;
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
+    /* ...e le aste (22 dic 2026): un'asta non va in palio, e dalla pagina
+       delle Aste la griglia usciva vuota */
+    filtroAsta = false;
+    if (el('filtroAstaInp')) el('filtroAstaInp').checked = false;
   } else if (!acceso) filtroPalio = false;
   /* LO SCONTO $₿ARATTO STA DA SOLO (7 dic 2026, la striscia nera): acceso
      spegne «Offerte» e «Sconti» (e «In palio», qui sopra), e accendere una
@@ -40737,7 +40737,7 @@ const cardHTML = l => {
           ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
           : l.emoji}</div>
         ${v18 ? '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' : ''}
-        <div class="tag-price${esa?' esaurito':ferie?' ferie':asta?' asta':''}${fsVestito && !sconto?' fisso-sats':''}">${(lampo||sconto||(acc&&piuBasso(g.v,l)))?`<div class="price-was"><s>${fs ? soloSats(l) : prezzoParte(l).big}</s></div>`:''}<div class="price">${famigliaCard(l) && l.famigliaVaria ? '<span class="price-da">da </span>' : ''}${p.big}</div>${p.small ? `<div class="price-sub">${p.small}</div>` : ''}${sbs ? sbarattoRiga() : ''}${fsVestito && !sconto ? '<span class="fs-lucchetto" aria-hidden="true"><i>🔒</i></span>' : ''}</div>
+        <div class="tag-price${esa?' esaurito':ferie?' ferie':asta?' asta':''}${fsVestito && !sconto?' fisso-sats':''}${sbs?' con-sbs':''}">${(lampo||sconto||(acc&&piuBasso(g.v,l)))?`<div class="price-was"><s>${fs ? soloSats(l) : prezzoParte(l).big}</s></div>`:''}<div class="price">${famigliaCard(l) && l.famigliaVaria ? '<span class="price-da">da </span>' : ''}${p.big}</div>${p.small ? `<div class="price-sub">${p.small}</div>` : ''}${sbs ? sbarattoRiga() : ''}${fsVestito && !sconto ? '<span class="fs-lucchetto" aria-hidden="true"><i>🔒</i></span>' : ''}</div>
         ${flash}
       </div>
       <div class="info">
@@ -52295,7 +52295,7 @@ function openDetail(id){
           <button type="button" data-cur="sats" onclick="setValuta('sats')">₿</button>
         </div>
       </div>
-      ${sbarattoConSconto(l) ? sbarattoTarga() : ''}
+      ${sbarattoConSconto(l) ? sbarattoScheda() : ''}
       ${(p => p ? `<div class="pills">${p}</div>` : '')(
         spedBadge(l) + pilloleModalita(l)
         /* (2 nov 2026, swap-auto) come preferisce ricevere chi vende */
@@ -60083,18 +60083,16 @@ function sbarattoConSconto(l){
 /* ══ «$₿ARATTO SCONTATO» (22 dic 2026, cantiere sbaratto-scontato;
    Andrea: «c'è la possibilità di identificare chi offre la commissione di
    sbaratto, magari di filtrare quell'annuncio?») ══ Il filtro «ad hoc»
-   promesso l'8 dic: la riga sulla card, la targa nella scheda, e il riquadro largo
+   promesso l'8 dic: la riga sulla card, la scritta nella scheda, e il riquadro largo
    sotto «Aste» e «In palio». Le vede chi puo' pagare in euro, e il giudice
    e' uno solo (`sbarattoConSconto`, il gemello di `_where_sbaratto`). */
 function sbarattoRiga(){
   return '<span class="sbs-riga">' + viaEuroLogo() + '<i>scontato</i></span>';
 }
-function sbarattoTarga(){
-  return '<span class="sbs-targa"><span class="sbs-t">' + viaEuroLogo() + '<i>scontato</i>'
-    + '<small>' + (viaEuroValuta() === 'CHF' ? 'Paghi in franchi? Chi vende ti sconta la commissione.'
-        : 'Paghi in euro? Chi vende ti sconta la commissione.') + '</small></span>'
-    + '<img class="sbs-e" src="/assets/tour-sbaratto-euro.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()">'
-    + '<img class="sbs-b" src="/assets/tour-sbaratto-bitcoin.webp" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>';
+function sbarattoScheda(){
+  return '<div class="sbs-scheda">' + viaEuroLogo() + '<i>scontato</i><small>'
+    + (viaEuroValuta() === 'CHF' ? 'Paghi in franchi? Chi vende ti sconta la commissione.'
+        : 'Paghi in euro? Chi vende ti sconta la commissione.') + '</small></div>';
 }
 /* ce n'e' almeno uno da mostrare: lo dice la busta della vetrina, col
    predicato del filtro */

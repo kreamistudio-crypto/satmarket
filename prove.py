@@ -115776,6 +115776,8 @@ out.soli.push(filtroSbaratto, filtroPalio);
 // (22 dic 2026) «All'asta» spegne $₿aratto: un'asta non si paga in euro
 NODI.filtroAstaInp.checked = true; filtroSbaratto = true; applicaFiltri();
 out.soli.push(filtroSbaratto);
+// ...e «In palio»: un'asta non va in palio
+filtroPalio = true; applicaFiltri(); out.soli.push(filtroPalio);
 console.log(JSON.stringify(out));
 """
     f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
@@ -115792,7 +115794,7 @@ console.log(JSON.stringify(out));
         return
     prova("«Offerte» dal foglio spegne lo sconto $₿aratto, e $₿aratto spegne «In "
           "palio» (insieme davano la griglia vuota; 7 dic 2026, revisione della "
-          "promozione); «All'asta» spegne $₿aratto", [False, True, False, False], o.get("soli"))
+          "promozione); «All'asta» spegne $₿aratto e «In palio»", [False, True, False, False, False], o.get("soli"))
     prova("a pannello aperto 50000 sats diventano 50,00 €, il vuoto resta "
           "vuoto", {"min": "50,00", "max": "", "ph": "Prezzo min (€)",
                     "riga": "Convertito al cambio di adesso"}, o["aperto_eur"])
@@ -244141,18 +244143,20 @@ tocca('sbaratto'); out.push(foto());
 /* dalla pagina delle Aste (22 dic 2026) */
 filtroAsta = true; el('filtroAstaInp').checked = true;
 tocca('sbaratto'); out.push([filtroSbaratto, filtroAsta, el('filtroAstaInp').checked]);
+filtroAsta = true; el('filtroAstaInp').checked = true;
+tocca('palio'); out.push([filtroPalio, filtroAsta, el('filtroAstaInp').checked]);
 console.log(JSON.stringify(out));
 """)
     rt = _node_banco(banco_t)
     atteso_t = [[False, False, False, True], [False, True, False, False],
                 [False, False, True, False], [False, False, False, True],
                 [False, False, False, False],
-                [True, False, False]]
+                [True, False, False], [True, False, False]]
     if rt is None:
         salta("il tocco del riquadro $₿aratto", "node non c'e'")
     else:
         prova("il tocco: acceso spegne Offerte, Sconti e In palio; accendere una "
-              "di loro spegne lui; il ritocco spegne; dalle Aste spegne le aste",
+              "di loro spegne lui; il ritocco spegne; dalle Aste spegne le aste, e «In palio» pure",
               atteso_t, rt)
         rt2 = _node_banco(banco_t.replace(
             "  } else if (!acceso) filtroSbaratto = false;\n", "  }\n"))
@@ -244160,7 +244164,28 @@ console.log(JSON.stringify(out));
               "$₿aratto e la griglia si svuota", True, (rt2 or [[], []])[1][3:] == [True])
         rt3 = _node_banco(banco_t.replace("    filtroAsta = false;\n", ""))
         prova("controprova: senza spegnere le aste, dalle Aste i due filtri si "
-              "sommano e la griglia esce vuota", [True, True], (rt3 or [[]])[-1][:2])
+              "sommano e la griglia esce vuota", [[True, True], [True, True]],
+              [x[:2] for x in (rt3 or [[], []])[-2:]])
+
+    # ...e il verso opposto: il tasto «Aste» a filtro acceso (22 dic 2026)
+    banco_a = ("""
+let filtroAsta = false, filtroPalio = true, filtroSbaratto = true, ramoVetrina = 'esplora', ordinaVista = 'x', DEMO = true;
+let quando = null;
+const caselle = {};
+function el(id){ return caselle[id] || (caselle[id] = {checked: false, value: ''}); }
+function haptic(){} function go(){} function aggiornaPicker(){} function navRiflette(){}
+function asteAccese(){ return true; }
+function renderGrid(){ quando = [filtroAsta, filtroPalio, filtroSbaratto]; }
+""" + _fn_js(mini, "function vaiAste(){") + "\nvaiAste(); console.log(JSON.stringify(quando));")
+    ra = _node_banco(banco_a)
+    if ra is None:
+        salta("«Aste» a filtro acceso", "node non c'e'")
+    else:
+        prova("«Aste» toccato con «In palio» o $₿aratto accesi li spegne PRIMA di "
+              "chiedere la griglia", [True, False, False], ra)
+        prova("controprova: senza, i filtri si sommano e la griglia esce vuota",
+              [True, True, True],
+              _node_banco(banco_a.replace("filtroPalio = false; filtroSbaratto = false;", "")))
 
     # CHI E' NATO CON NOSTR (22 dic 2026, Andrea dal telefono: col filtro
     # acceso «vedo anche lo scooter e la maglia che non hanno sbaratto
@@ -244202,26 +244227,31 @@ console.log(JSON.stringify([sbarattoPct(l), sbarattoPct({id: 1, sellerId: 222}),
           "dice «scontato»", True,
           all(x not in mini for x in ("sbarattoGratis", "sbarattoBollino",
                                        "card-sbaratto", "pill-sbaratto"))
-          and "gratis" not in _fn_js(mini, "function sbarattoTarga(){")
+          and "gratis" not in _fn_js(mini, "function sbarattoScheda(){")
           and "gratis" not in _fn_js(mini, "function sbarattoRiga(){"))
     # (22 dic 2026, cantiere sbaratto-scontato; Andrea: «identificare chi
     # offre la commissione di sbaratto [...] e filtrare») la targa e il filtro
     _card = mini[mini.index("const cardHTML ="):mini.index("function spegniReparto(){")]
     prova("«$₿aratto scontato»: la riga nel cartellino del prezzo (card 4 di "
-          "Andrea) e la targa nella scheda, col giudice del filtro "
+          "Andrea) e la scritta nella scheda, col giudice del filtro "
           "(`sbarattoConSconto`)", (1, 1, True),
           (_card.count("const sbs = sbarattoConSconto(l);"),
            _card.count("${sbs ? sbarattoRiga() : ''}${fsVestito && !sconto ? '<span class"),
-           "${sbarattoConSconto(l) ? sbarattoTarga() : ''}" in mini))
-    prova("...sulla card niente monete, niente targa scura e niente contorno: "
+           "${sbarattoConSconto(l) ? sbarattoScheda() : ''}" in mini))
+    prova("...sulla card ne' nella scheda niente monete, niente targa scura e niente contorno: "
           "«troppo pasticciose» (22 dic)", (False, False, False),
-          ("sbarattoTarga" in _card, ".card.sbs" in mini,
-           "<img" in _fn_js(mini, "function sbarattoRiga(){")))
+          ("sbarattoTarga" in mini or "sbs-targa" in mini, ".card.sbs" in mini,
+           "<img" in _fn_js(mini, "function sbarattoRiga(){")
+           or "<img" in _fn_js(mini, "function sbarattoScheda(){")))
+    prova("...sul cartellino arancio e' tutta bianca (Andrea, 22 dic sera: "
+          "il logo nero provato e tolto)", True,
+          ".tag-price.fisso-sats .sbs-riga :is(.logo-sb,.b,i){color:#fff}" in mini)
     prova("...la parola va a capo intera se non ci sta (le altre lingue sui "
           "telefoni stretti), e il lucchetto del prezzo fisso resta nella card", True,
-          ".tag-price:has(>.sbs-riga){max-width:calc(100% - 13px);box-sizing:border-box}" in mini
+          ".tag-price.con-sbs{max-width:calc(100% - 13px);box-sizing:border-box}" in mini
           and ".sbs-riga i{display:inline-block;white-space:nowrap;" in mini
-          and ".tag-price.fisso-sats:has(>.sbs-riga) .fs-lucchetto{right:-1px}" in mini)
+          and ".tag-price.fisso-sats.con-sbs .fs-lucchetto{right:-1px}" in mini
+          and "${sbs?' con-sbs':''}" in _card)
     ro2 = _fn_js(mini, "function renderOccasioni(){")
     prova("...e il riquadro largo della home e' l'ultimo, sotto «Aste» e «In "
           "palio»: c'e' se la busta dice che un articolo c'e', o se e' acceso; "
