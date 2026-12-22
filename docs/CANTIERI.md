@@ -104565,3 +104565,41 @@ prove girano alla promozione, dove il diff main..develop contiene sempre
 il libro (sempre verde); in cantiere quasi ogni ritocco a miniapp.html è
 stile o fix senza niente da raccontare (sempre da zittire). Il controllo
 vero è la casella, letta dalla revisione della promozione.
+
+## Le gift card di Bitpost alla prova dei casi limite, e la lista a mano (22 dic 2026, cantiere 44-giftcard-collaudo, issue #44; richiesta del proprietario: «testare i flussi delle gift card di Bitpost e Shoppycode: prove automatiche, e una lista chiara di prove da fare a mano»)
+
+COSA. Un collaudo nuovo, `collaudo_gift_card_casi_limite.py` (51 prove), per
+le strade storte che `collaudo_bitpost_gift_card` (il giro dritto) non
+percorreva: il PONTE VERO `_bitpost_chiama` con un httpx finto (timeout,
+rete giù, 5xx con pagina HTML, 4xx col messaggio e il tipo di Bitpost, 409,
+4xx senza JSON, messaggio lunghissimo tagliato, base vera rifiutata in
+collaudo senza chiamare; la chiave API mai nel dettaglio); Bitpost muto
+alla pagina (si apre senza catalogo) e alla creazione (502/400, nessuna
+riga, numero di conto non bruciato); la rete Bitcoin in pausa, il minimo,
+il tetto, tagli e quantità storte (Bitpost non viene chiamato); il
+Bitworker che rinuncia (torna in bacheca, un altro lo prende) e chi compra
+che annulla DOPO il pagamento (Bitpost dice no, lo stato resta); il
+webhook con firma giusta e busta storta, l'evento che resta NON segnato se
+l'applicazione si rompe (Bitpost riprova e passa), il pagamento detto due
+volte con due eventi (un avviso solo), carta scartata, incasso fallito,
+rimborso 14 e 16, le carte rimborsate, Telegram giù mentre arriva una
+carta; la ronda delle scadute con Bitpost muto su una. E la lista a mano
+per Andrea: `docs/knowledge/collaudo-gift-card.md` (20 passi sul collaudo,
+soldi veri solo per una carta piccola, se la beta non ha carte di prova, e
+per la prima prova in produzione).
+LA CURA PICCOLA (server.py, `bitpost_webhook`): un webhook FIRMATO con l'id
+dell'ordine non numerico, o con `order` che non è un dizionario, faceva un
+500 (l'`int()` stava fuori dal `try`), e Bitpost lo avrebbe riprovato
+all'infinito. Ora: id storto = ordine non nostro (200 e basta), `order`
+storto = 400 «Busta malformata».
+TROVATO E NON CURATO (issue #46): sulla VM di collaudo l'incasso non
+si può chiudere, perché `bitpost_indirizzo_motivo` accetta solo mainnet e
+la beta di Bitpost è testnet; un 200 di Bitpost che non è JSON fa un 500
+alla creazione (e un ordine orfano da Bitpost); gli stati 11 (annullato da
+Bitpost), 12/13 (disputa decisa a favore di una parte) e 16 non mandano
+nessun avviso; un catalogo senza la rete Bitcoin lascia passare l'ordine
+col minimo a 0.
+PROVATO. `python collaudi_ci.py collaudo_gift_card_casi_limite
+collaudo_bitpost_gift_card`: 2 verdi. Controprova: tolta la cura del
+webhook, 2 rosse (49/2). NON PROVATO: niente contro Bitpost vero (né beta
+né www); il giro vero è la lista a mano.
