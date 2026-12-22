@@ -333,6 +333,9 @@ function trackingDaControllare(){ return true; }
 let stellaScelta = 0, fbFoto = [], myLnAddress = '', bustaDoc = null, bustaLetta = {}, bustaDocVisto = {};
 /* gli on-chain da pagare (27 ott 2026): qui l'on-chain e' spento */
 let myOnchain = false;
+/* (22 dic 2026) `confirmReceived` chiede a `pagatoInEuroOrdine` se
+   l'ordine e' stato pagato in euro con $₿aratto: qui $₿aratto non c'e',
+   e la sua regola viaggia con lei (con viaEuro* assenti dice null) */
 /* le vendite della cassa in negozio (15 nov 2026): qui la cassa e' spenta */
 let cassaAttiva = false;
 """ + js("function mapOrder(o){") + js("async function loadOrders(ordine){") \
@@ -346,6 +349,7 @@ let cassaAttiva = false;
         + js("function corpoCodiciAdmin(o, esito){") \
         + riga_js("let appuntamentoCambiato = ") + js("function dataAppuntamento(ts){") \
         + js("function pannelloServizioCompratore(o){") + "".join(js(f) for f in GESTI) \
+        + js("function pagatoInEuroOrdine(o){") \
         + js("function testoFinestraFeedback(giorni, genere){") \
         + js("function pulisciFattura(t){") \
         + "const GESTI = {" + ", ".join(nomi) + "};\n" + r"""
