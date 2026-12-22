@@ -2296,3 +2296,9 @@ frase: Al tuo primo acquisto pagato in euro con $₿aratto Barattolo ti dà l'1%
 dove: cassa → $₿aratto, la riga 🎁 prima di «Continua»; a ordine concluso, il messaggio del bot e il riquadro «🎁 I tuoi primi sats» in cima alla pagina $₿aratto.
 leva: CASHBACK_SBARATTO_ATTIVO spenta di serie
 pubblico: no
+
+## 2026-12-22 · magazzino-avvisi
+frase: Se la tua merce sta da un magazzino di Barattolo, adesso ti arriva un avviso quando la riceve, coi pezzi contati, e quando te la restituisce. E se un ordine non parte, il promemoria va a chi ha il pacco in mano, con una copia a te.
+dove: gli avvisi del bot; Profilo → «🏬 Il mio magazzino» per chi tiene la merce.
+leva: MAGAZZINI_ATTIVO
+pubblico: sì

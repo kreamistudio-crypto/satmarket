@@ -810,6 +810,169 @@ def scena_cure_revisione():
     bot("/magazzino @u333")
 
 
+def invecchia(oid, giorni=60):
+    """L'ordine pagato da `giorni`: il promemoria e' dovuto adesso."""
+    t = int(time.time()) - giorni * 86400
+    esegui("UPDATE ordini SET creato=?, pagato_il=?, sollecito_venditore_il=0 "
+           "WHERE id=?", t, t, oid)
+
+
+def scena_avvisi():
+    print("\n── 14. CHI HA LA MERCE IN MANO RICEVE GLI AVVISI (#54) ──")
+    max_ = SRV.PROMEMORIA_CONFERMA_MAX
+    # a) il deposito nuovo: uno al magazzino, dalle quattro porte
+    DETTI.clear()
+    c, r = pubblica({"magazzino": "neg33300", "quantita": 3})
+    a1 = r["id"]
+    t1 = riga(a1)["titolo"]
+    am = [t for chi, t, _b in DETTI if chi == MAGAZZ]
+    prova("deposito nuovo: un avviso al magazzino, coi pezzi",
+          (1, True), (len(am), f"📥 @u222 ti affida 3 pezzi di «{t1}»."
+                      in am[0] if am else None))
+    prova("...col tasto che apre il magazzino", "🏬 Il mio magazzino",
+          [b for chi, _t, b in DETTI if chi == MAGAZZ][0][0])
+    DETTI.clear()
+    c, r = pubblica({"quantita": 1})
+    a2 = r["id"]
+    prova("pubblicato «Da me»: nessun avviso al magazzino", "",
+          detti_a(MAGAZZ))
+    c, r = modifica(a2, {"magazzino": "neg33300", "quantita": 1})
+    prova("...da Modifica: un avviso, col pezzo solo", (200, 1, True),
+          (c, len([1 for chi, _t, _b in DETTI if chi == MAGAZZ]),
+           "ti affida un pezzo di «" in detti_a(MAGAZZ)))
+
+    async def dubbio(*a, **k):
+        return ("dubbio", "da guardare")
+    vera = SRV.moderazione_ai
+    SRV.moderazione_ai = dubbio
+    DETTI.clear()
+    c, r = pubblica({"magazzino": "neg33300", "quantita": 2})
+    SRV.moderazione_ai = vera
+    a3 = r["id"]
+    prova("...anche se l'annuncio nasce in revisione", ("revisione", 1),
+          (riga(a3)["stato"],
+           len([1 for chi, _t, _b in DETTI if chi == MAGAZZ])))
+    # b) «✅ Ricevuta»: a chi vende, coi pezzi CONTATI, una volta sola
+    DETTI.clear()
+    mid = mov_aperto(a1)
+    come(MAGAZZ)
+    chiama(SRV.magazzino_ricevuta, {"pezzi": 2, "foto": FOTO}, mid, None)
+    prova("«✅ Ricevuta» avvisa chi vende, coi pezzi contati", True,
+          f"✅ Bottega Rossi ha ricevuto 2 pezzi di «{t1}».\nL'annuncio "
+          f"adesso è in vendita." in detti_a(VENDE))
+    chiama(SRV.magazzino_ricevuta, {"pezzi": 2, "foto": FOTO}, mid, None)
+    prova("...e il secondo tocco non ne manda un altro", 1,
+          len([1 for chi, _t, _b in DETTI if chi == VENDE]))
+    DETTI.clear()
+    chiama(SRV.magazzino_ricevuta, {"pezzi": 1, "foto": FOTO},
+           mov_aperto(a3), None)
+    prova("...in revisione non promette la vendita", (True, False),
+          ("appena un moderatore lo approva" in detti_a(VENDE),
+           "adesso è in vendita" in detti_a(VENDE)))
+    # c) il promemoria automatico
+    c, r = compra_spedito(a1)
+    oid = r["ordine_id"]
+    incassa(oid)
+    c, r = pubblica({"quantita": 1})
+    c, r = compra_spedito(r["id"])
+    mio = r["ordine_id"]
+    incassa(mio)
+    ADMINO = []
+
+    async def allo_staff(testo, *a, **k):
+        ADMINO.append(testo)
+    zitto = SRV.notifica_admin
+    SRV.notifica_admin = allo_staff
+    invecchia(oid)
+    DETTI.clear()
+    asyncio.run(SRV.sollecita_venditori_fermi())
+    am, av = detti_a(MAGAZZ), detti_a(VENDE)
+    prova("il promemoria a spedire va al magazzino", True,
+          f"📦 L'ordine #{oid} di @u222 aspetta te" in am)
+    prova("...senza prezzo, sats ne' indirizzo", [],
+          [x for x in ("sats", "30.000", "32.000", "Via Roma", "Pavia",
+                       "Mario", "Marco") if x in am])
+    prova("...a chi vende la copia, non «segna la spedizione»",
+          (True, False),
+          (f"⏳ Bottega Rossi non ha ancora segnato la spedizione "
+           f"dell'ordine #{oid}." in av, "segna la spedizione" in av))
+    prova("...e chi compra lo sa, come sempre", True,
+          "non è ancora partito" in detti_a(COMPRA))
+    DETTI.clear()
+    asyncio.run(SRV.sollecita_venditori_fermi())
+    prova("...il giro dopo tace: la cadenza e' quella di sempre", [], DETTI)
+    # d) al tetto: i moderatori, e chi vende lo sa
+    esegui("UPDATE ordini SET solleciti_venditore=? WHERE id=?", max_, oid)
+    invecchia(oid)
+    DETTI.clear()
+    asyncio.run(SRV.sollecita_venditori_fermi())
+    prova("al tetto: i moderatori leggono che tace il magazzino", True,
+          len(ADMINO) == 1 and f"ordine #{oid}" in ADMINO[0]
+          and "Il magazzino (Bottega Rossi) ha ignorato" in ADMINO[0])
+    prova("...chi vende sa che il caso e' in mano allo staff", True,
+          "🧊 Bottega Rossi non ha ancora spedito" in detti_a(VENDE))
+    prova("...al magazzino non si scrive piu'", "", detti_a(MAGAZZ))
+    invecchia(oid)
+    DETTI.clear()
+    asyncio.run(SRV.sollecita_venditori_fermi())
+    prova("...poi silenzio per tutti", ([], 1), (DETTI, len(ADMINO)))
+    o = uno("SELECT stato, payout_stato FROM ordini WHERE id=?", oid)
+    prova("...e i sats non si muovono", "locked", o["stato"])
+    # e) senza magazzino e' il mondo di ieri
+    invecchia(mio)
+    DETTI.clear()
+    asyncio.run(SRV.sollecita_venditori_fermi())
+    prova("senza magazzino il promemoria resta di chi vende", (True, ""),
+          ("<b>segna la spedizione</b> col tracciamento" in detti_a(VENDE),
+           detti_a(MAGAZZ)))
+    # f) il promemoria a comando di chi compra
+    DETTI.clear()
+    come(COMPRA)
+    c, r = chiama(SRV.sollecita_venditore, None, oid)
+    prova("chi compra bussa: arriva al magazzino, copia a chi vende",
+          (200, True, True),
+          (c, f"👋 Un promemoria gentile per l'ordine #{oid} di @u222"
+           in detti_a(MAGAZZ), "chiede notizie" in detti_a(VENDE)))
+    c, r = chiama(SRV.sollecita_venditore, None, oid)
+    prova("...e il secondo tocco si ferma alla pausa", 400, c)
+    DETTI.clear()
+    c, r = chiama(SRV.sollecita_venditore, None, mio)
+    prova("...senza magazzino bussa solo a chi vende", (200, True, ""),
+          (c, "Un promemoria gentile" in detti_a(VENDE), detti_a(MAGAZZ)))
+    # g) «✅ Restituiti»: a chi vende; e un avviso rotto non disfa niente
+    a4 = in_casa(2)
+    come(VENDE)
+    chiama(SRV.riprendi_merce, None, a4, None, None)
+    mr = mov_aperto(a4, "ritiro")
+    DETTI.clear()
+    come(MAGAZZ)
+    chiama(SRV.magazzino_restituiti, None, mr, None, None)
+    chiama(SRV.magazzino_restituiti, None, mr, None, None)
+    av = [t for chi, t, _b in DETTI if chi == VENDE]
+    prova("«✅ Restituiti» avvisa chi vende, una volta", (1, True, True),
+          (len(av), "ha segnato come restituiti 2 pezzi di «" in av[0],
+           "quando vuoi lo rimetti in vetrina" in av[0]) if av else None)
+    detta = SRV.notifica
+
+    async def rotta(*a, **k):
+        raise RuntimeError("telegram giu'")
+    c, r = pubblica({"magazzino": "neg33300", "quantita": 1})
+    a5 = r["id"]
+    SRV.notifica = rotta
+    come(MAGAZZ)
+    c, r = chiama(SRV.magazzino_ricevuta, {"pezzi": 1, "foto": FOTO},
+                  mov_aperto(a5), None)
+    prova("un avviso che non parte non disfa «Ricevuta»",
+          (200, "in_casa"), (c, riga(a5)["custode_stato"]))
+    ADMINO.clear()
+    invecchia(oid)
+    esegui("UPDATE ordini SET solleciti_venditore=? WHERE id=?", max_, oid)
+    asyncio.run(SRV.sollecita_venditori_fermi())
+    prova("...e i moderatori sono avvisati lo stesso", 1, len(ADMINO))
+    SRV.notifica = detta
+    SRV.notifica_admin = zitto
+
+
 def main():
     print("=" * 66)
     print("  IL MAGAZZINO PER GLI ALTRI — il giro vero")
@@ -828,6 +991,7 @@ def main():
     scena_modifica_e_revisione()
     scena_leva()
     scena_cure_revisione()
+    scena_avvisi()
     print("\n" + "=" * 66)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
     print("=" * 66)
