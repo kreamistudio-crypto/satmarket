@@ -169176,6 +169176,8 @@ def prove_freni():
            "p2p_onchain_cauzione": (10, 3600),
            # (18 dic 2026) «Continua» sul salvadanaio on-chain
            "salvadanaio_oc_compra": (10, 3600),
+           # (22 dic 2026) «Iscriviti alla fase 2» del salvadanaio
+           "salvadanaio_fase2": (10, 3600),
            # (19 dic 2026, audit 12, punto 14) l'import Nostr e la foto
            # profilo da un URL: ognuno chiede al DNS fuori dal giro
            "import_prepara": (20, 3600), "avatar_scelta": (30, 3600),
@@ -204348,8 +204350,10 @@ def prove_canale_admin():
           # abilita o richiude chi tiene la merce degli altri
           # (21 dic 2026, punti-cure) uno nelle dispute: la giacenza
           # scaduta al punto Barattolo (10 giorni senza ritiro)
+          # (22 dic 2026, fase2-salvadanaio) uno in moderazione: chi si
+          # iscrive alla fase 2 del salvadanaio dalla pagina $₿aratto
           {"assistenza": 1, "dispute": 19, "dm": 1, "errori": 58,
-           "liquidita": 11, "moderazione": 45, "riepiloghi": 42}, per_stanza)
+           "liquidita": 11, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -204466,7 +204470,8 @@ def prove_canale_admin():
           "file; dal 18 dic il ban di un account e il ban tolto, e l'ordine "
           "di un bannato messo in disputa; dal 21 dic /magazzino che "
           "abilita o richiude un magazzino per gli altri; e la giacenza "
-          "scaduta al punto Barattolo)", 188,
+          "scaduta al punto Barattolo; dal 22 dic chi si iscrive alla fase 2 "
+          "del salvadanaio dall'app)", 189,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -242979,7 +242984,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           'id="accSbaratto"' in mini
           # (8 dic 2026, «un cassetto solo») il logo e' passato al gruppo
           # nero di $₿aratto: qui la riga con l'icona e la frase approvata
-          and ('<span class="em">🏷</span><span class="tit2"><span>Vendi? Offri la commissione '
+          and ('<span class="em">🏷</span><span class="tit2"><span>Vendi un articolo?<br>Offri la commissione '
                '<span class="conta" id="sbarattoConta"></span></span><small>La sconti tu a chi '
                'compra in euro: vendi prima.</small></span>') in mini
           and "Sbaratto gratis <span class=\"conta\"" not in mini
@@ -246750,11 +246755,14 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
     # comprare nel mercatino, oppure offri una commissione») le due sezioni
     # aperte sono diventate due tendine chiuse, con la domanda nel titolo
     prova("...nella pagina due tendine CHIUSE, «Vuoi comprare nel mercatino?» coi "
-          "tre passi dentro e «Vendi? Offri la commissione», senza etichette "
+          "tre passi dentro e «Vendi un articolo? Offri la commissione», senza etichette "
           "sopra; i titoli vecchi non ci sono", True,
           '<div class="acc sb-porta-acc" id="accSbCompri" style="display:none">' in _pag
           and '<div class="acc sb-porta-acc" id="accSbaratto" style="display:none">' in _pag
           and _pag.index('id="accSbCompri"') < _pag.index('id="sbPaginaPassi"') < _pag.index('id="accSbaratto"')
+          # (22 dic 2026, la fase 2) la terza, per chi vende sats
+          and '<div class="acc sb-porta-acc" id="accFase2" style="display:none">' in _pag
+          and _pag.index('id="accSbaratto"') < _pag.index('id="accFase2"')
           and _pag.count('class="grp-sez sb-sez-sd"') == 1
           and ">Quando compri<" not in _pag and ">Quando vendi<" not in _pag)
     prova("...e l'etichetta «Il tuo salvadanaio» finisce prima delle tendine: a "
@@ -250905,24 +250913,29 @@ def prove_salvadanaio_ammessi():
     import sqlite3 as _sq
     import types
     src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
     i0 = src.index("def salvadanaio_per(tg_id) -> bool:\n")
     f0 = src.index("# ═══ fine degli ammessi al salvadanaio ═══", i0)
     blocco = src[i0:f0]
     loop = asyncio.new_event_loop()
     gira = loop.run_until_complete
     ADMIN, MARIO, LUIGI, NOSTR, MAI = 999, 111, 222, -5, 333
+    NPUB = "npub1" + "q" * 58
 
     def banco(solo_admin=True):
         b = types.SimpleNamespace()
         b.ora = [1_800_000_000.0]
         con = _sq.connect(":memory:", check_same_thread=False)
         con.row_factory = _sq.Row
-        con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT)")
+        con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT, "
+                    "nome TEXT, npub_accesso TEXT, npub TEXT, npub_verificata INTEGER)")
         con.execute("CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER, "
                     "esito TEXT, ruolo TEXT, quando INTEGER, dettaglio TEXT)")
         for tg, u in ((ADMIN, "andrea"), (MARIO, "mario"), (LUIGI, "luigi"),
                       (NOSTR, None), (MAI, "mai")):
-            con.execute("INSERT INTO utenti VALUES(?,?)", (tg, u))
+            con.execute("INSERT INTO utenti(tg_id, username) VALUES(?,?)", (tg, u))
+        con.execute("UPDATE utenti SET nome='Gi<o', npub_accesso=? WHERE tg_id=?",
+                    (NPUB, NOSTR))
         for k in range(4):
             con.execute("INSERT INTO p2p_esiti VALUES(?,?,0,'completato','vende',0,'')",
                         (MARIO, f"o{k}"))
@@ -250957,10 +250970,21 @@ def prove_salvadanaio_ammessi():
 
         async def _comando_sconosciuto(chat):
             b.sconosciuti.append(chat)
-        amb = {"re": re, "html": _html, "sqlite3": _sq, "db": db,
+        class HTTPException(Exception):
+            def __init__(self, stato, dettaglio=""):
+                self.status_code, self.detail = stato, dettaglio
+        b.frenati, b.porta_c_e = [], [True]
+        amb = {"app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f)),
+               "Header": lambda x="": x, "Cookie": lambda x="": x,
+               "HTTPException": HTTPException,
+               "_frena": lambda nome, chi: b.frenati.append((nome, chi)),
+               "verifica_utente": lambda dati, sess="": {"id": int(dati)},
+               "salvadanaio_oc_attivo": lambda: False,
+               "salvadanaio_oc_per": lambda t: False,
+               "re": re, "html": _html, "sqlite3": _sq, "db": db,
                "time": types.SimpleNamespace(time=lambda: b.ora[0]),
                "SALVADANAIO_SOLO_ADMIN": solo_admin,
-               "salvadanaio_attivo": lambda: True,
+               "salvadanaio_attivo": lambda: b.porta_c_e[0],
                "e_admin": lambda t: int(t or 0) == ADMIN,
                "e_admin_bot": lambda m: int(m.get("id") or 0) == ADMIN,
                "bot_api": bot_api, "notifica": notifica,
@@ -251114,6 +251138,84 @@ def prove_salvadanaio_ammessi():
           ("🙋 Vogliono entrare</b>\n• @mario (tg 111) · 4 vendite P2P" in t,
            t.index("Vogliono entrare") < t.index("✅ Ammessi</b>") < t.index("Invitati"),
            "@luigi (tg 222) · 0 vendite P2P" in t, "@mai (tg 333)" in t))
+
+    # 5b) LA FASE 2 DALL'APP (22 dic 2026)
+    b = banco()
+
+    def iscrivi(tg):
+        try:
+            return gira(b.amb["salvadanaio_fase2_iscrivi"](str(tg), ""))["fase2"]
+        except Exception as e:
+            return getattr(e, "status_code", repr(e))
+    fase2 = lambda tg: b.amb["salvadanaio_fase2_di"](b.con, tg)
+    prova("fase 2: la tendina c'e' a chi non ha il salvadanaio, non al moderatore",
+          ("aperta", ""), (fase2(MARIO), fase2(ADMIN)))
+    prova("...il tocco iscrive ('interessato') e NON apre la porta",
+          ("iscritto", "interessato", "iscritto", (False, False)),
+          (iscrivi(MARIO), b.stato(MARIO), fase2(MARIO), b.porta(MARIO)))
+    prova("...ai moderatori UN avviso nella stanza della moderazione, con chi e', "
+          "le vendite P2P, quanti in lista e il tasto per aprire",
+          (1, "moderazione", "sda:apri:111", True, True, True),
+          (len(b.admin), b.admin[0][1]["argomento"],
+           b.admin[0][1]["tastiera"]["inline_keyboard"][0][0]["callback_data"],
+           "@mario (tg 111)" in b.admin[0][0], "4 vendite P2P" in b.admin[0][0],
+           "In lista: 1." in b.admin[0][0]))
+    prova("...un secondo tocco: gia' in lista, nessun secondo avviso",
+          ("iscritto", 1), (iscrivi(MARIO), len(b.admin)))
+    iscrivi(NOSTR)
+    prova("...chi entra con Nostr non ha @username: l'avviso dice nome (scappato) "
+          "e npub col link", (True, True, False),
+          ("Gi&lt;o · Nostr <a href=\"https://njump.me/" + NPUB + "\">" in b.admin[-1][0],
+           "In lista: 2." in b.admin[-1][0], "@?" in b.admin[-1][0]))
+    b.tocco("apri:-5", ADMIN, chat=-100)
+    prova("...«✅ Apri il salvadanaio» sotto quell'avviso lo ammette, e la tendina "
+          "sparisce", ("ammesso", ""), (b.stato(NOSTR), fase2(NOSTR)))
+    b.cmd("/salvadanaio togli -5")
+    prova("...chi e' stato tolto non rientra da se' (409), e nessun avviso",
+          ("", 409, "tolto", 2), (fase2(NOSTR), iscrivi(NOSTR), b.stato(NOSTR), len(b.admin)))
+    b.cmd("/salvadanaio invita @mai")
+    prova("...un invitato che si iscrive dall'app: 'interessato' come dal tasto",
+          ("iscritto", "interessato"), (iscrivi(MAI), b.stato(MAI)))
+    prova("...ogni tocco passa dal freno", ("salvadanaio_fase2", MARIO), b.frenati[0])
+    b.porta_c_e[0] = False
+    prova("...senza salvadanaio (leva o chiave) la tendina non c'e'", ("", 409),
+          (fase2(LUIGI), iscrivi(LUIGI)))
+    b = banco(solo_admin=False)
+    prova("...e nemmeno quando il salvadanaio e' aperto a tutti", "", fase2(LUIGI))
+    b = banco()
+
+    async def _giu(*a, **k):
+        raise RuntimeError("telegram giu'")
+    b.amb["notifica_admin"] = _giu
+    prova("...un avviso che non parte non disfa l'iscrizione", ("iscritto", "interessato"),
+          (iscrivi(LUIGI), b.stato(LUIGI)))
+    b = banco()
+    for k in range(150):
+        b.con.execute("INSERT INTO utenti(tg_id, username) VALUES(?,?)",
+                      (5000 + k, f"venditore_numero_{k}"))
+        b.con.execute("INSERT INTO salvadanaio_ammessi(tg_id, stato, risposto_il) "
+                      "VALUES(?, 'interessato', ?)", (5000 + k, 1000 - k))
+    b.cmd("/salvadanaio")
+    fogli = [c["text"] for _, c in b.bot]
+    tutto = "\n".join(fogli)
+    prova("...150 iscritti: la lista esce in piu' messaggi sotto i 4096 caratteri, "
+          "con tutti, dal primo che l'ha chiesto, e i tag chiusi in ognuno",
+          (True, True, 150, True, True),
+          (len(fogli) > 1, all(len(x) < 4096 for x in fogli),
+           len(re.findall(r"@venditore_numero_\d+ ", tutto)),
+           tutto.index("numero_149 ") < tutto.index("numero_0 "),
+           all(x.count("<b>") == x.count("</b>") and x.count("<code>") == x.count("</code>")
+               for x in fogli)))
+    prova("...la pagina: la tendina la decide /api/me, il testo cambia da iscritto, "
+          "e il tocco chiama la rotta", [True] * 5,
+          ['profilo["salvadanaio_fase2"] = (salvadanaio_fase2_di(con_sb, user["id"])' in src,
+           "me.salvadanaio_fase2" in mini,
+           "Sei in lista per la fase 2" in _fn_js(mini, "function renderSalvadanaioFase2(){"),
+           "`${API_BASE}/salvadanaio/fase2`" in _fn_js(mini, "async function iscriviFase2(btn){"),
+           "chi paga in franchi li compra" in _fn_js(mini, "function renderSalvadanaioFase2(){")])
+    prova("...cancellare l'account la toglie dalla lista, unirlo la porta con se'", (True, True),
+          ('("salvadanaio_ammessi", "tg_id")' in src[src.index("CANCELLA_TOGLI = ("):],
+           "UPDATE OR IGNORE salvadanaio_ammessi SET tg_id=?" in pezzo("esegui_fusione")))
 
     # 6) I FILI NEL SERVER
     prova("la porta on-chain (salvadanaio_oc_per) passa dagli ammessi come la Lightning",

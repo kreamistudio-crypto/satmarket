@@ -20034,6 +20034,16 @@
   "Vuoi comprare nel mercatino?": "¿Quieres comprar en el mercadillo?",
   "Paghi in euro, anche senza sats.": "Pagas en euros, aunque no tengas sats.",
   "Paghi in franchi, anche senza sats.": "Pagas en francos, aunque no tengas sats.",
-  "Vendi? Offri la commissione": "¿Vendes? Ofrece la comisión",
+  "Vendi un articolo?": "¿Vendes un artículo?",
+  "Hai sats da vendere?": "¿Tienes sats para vender?",
+  "Iscriviti alla fase 2": "Apúntate a la fase 2",
+  "Guadagni a ogni vendita.": "Ganas con cada venta.",
+  "✅ Sei in lista": "✅ Estás en la lista",
+  "Sei in lista per la fase 2. Ti avvisiamo quando tocca a te.": "Estás en la lista para la fase 2. Te avisamos cuando te toque.",
+  "Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in euro li compra da te, al premio che scegli tu.": "Mete tus sats en la Hucha $₿aratto: quien paga en euros te los compra a ti, con la prima que elijas.",
+  "Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in franchi li compra da te, al premio che scegli tu.": "Mete tus sats en la Hucha $₿aratto: quien paga en francos te los compra a ti, con la prima que elijas.",
+  "La fase 1 è al completo. Iscriviti alla fase 2 e ti avvisiamo quando tocca a te.": "La fase 1 está completa. Apúntate a la fase 2 y te avisamos cuando te toque.",
+  "Non sono riuscito a iscriverti: riprova": "No he podido apuntarte: inténtalo de nuevo",
+  "Non puoi iscriverti da questo account.": "No puedes apuntarte desde esta cuenta.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

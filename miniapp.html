@@ -15142,6 +15142,11 @@
   .sb-porta-acc>.acc-h{padding-top:16px;padding-bottom:16px}
   .sb-porta-acc>.acc-h .tit2{font-size:16.5px;line-height:1.2}
   .sb-porta-acc>.acc-h small{margin-top:3px}
+  /* la terza tendina, «Hai sats da vendere?» (22 dic 2026) */
+  .sb-porta-acc .fase2-testo{margin:0 2px 12px;color:#fff;font:600 14.5px/1.4 'Nunito',sans-serif}
+  .fase2-ok{display:flex;gap:10px;align-items:center;border-radius:14px;padding:13px 14px;color:#fff;
+    background:linear-gradient(160deg,#1FBF6E,#0B7A42);font:800 15px/1.3 'Nunito',sans-serif}
+  .fase2-ok b{font-size:22px;line-height:1}
   .sb-porta-acc .sb-pag-passi{background:none;border:0;margin:0;padding:2px 2px 4px}
   .sb-info{flex:none;width:24px;height:24px;border-radius:50%;padding:0;border:1.5px solid currentColor;
     background:none;color:#F2C892;font:inherit;font-family:Georgia,serif;font-style:italic;font-weight:700;
@@ -20401,20 +20406,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '6126e6a1d5';
+const LINGUA_VER = '290fb734f6';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'f8f0cfe927';
+const LINGUA_VER_ES = '664fef3b7e';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'ebe4615b59';
-const LINGUA_VER_FR = '177e6f280e';
+const LINGUA_VER_DE = '08637f31f6';
+const LINGUA_VER_FR = '3862d4dd60';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22669,8 +22674,16 @@ document.getElementById('cartello')?.remove();</script>
            una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
            la porta del giroconto esiste (`sbaratto_cassetto`). -->
       <div class="acc sb-porta-acc" id="accSbaratto" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Vendi? Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>La sconti tu a chi compra in euro: vendi prima.</small></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Vendi un articolo?<br>Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>La sconti tu a chi compra in euro: vendi prima.</small></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="sbarattoBlocco"></div></div>
+      </div>
+      <!-- HAI SATS DA VENDERE? (22 dic 2026, Andrea: «aggiungi un tasto [...]
+           hai sats da vendere? Iscriviti alla fase 2»): a chi non ha il
+           salvadanaio, terza tendina accanto a chi compra e a chi vende un
+           articolo (`renderSalvadanaioFase2`). -->
+      <div class="acc sb-porta-acc" id="accFase2" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accFase2')"><span class="em">🐷</span><span class="tit2"><span>Hai sats da vendere?<br>Iscriviti alla fase 2</span><small id="fase2Sotto">Guadagni a ogni vendita.</small></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="fase2Blocco"></div></div>
       </div>
       <!-- 💱 PAGA SENZA SATS (26 nov 2026, i franchi): la valuta di «Non hai
            sats?», automatica dal fuso del telefono o scelta a mano. Solo a
@@ -60441,6 +60454,7 @@ function apriSbarattoInfo(){
 function renderPaginaSbaratto(){
   renderViaEuroValutaProfilo();   // chiama aggiornaGruppiProfilo, che scrive i passi
   aggiornaGruppiProfilo();
+  if (typeof renderSalvadanaioFase2 === 'function') renderSalvadanaioFase2();
   sbarattoPaginaSenzaCassetti();
   sbarattoTestata();
   /* il libro, per chi entra dalla barra in basso senza passare dalla home */
@@ -112921,6 +112935,7 @@ function viaEuroRiprendiP2P(o){
    cassetto 🐷 del Profilo. ============ */
 let mySalvadanaio = false;          // il cassetto 🐷, da /api/me
 let mySalvadanaioOfferte = false;   // le offerte dentro $₿aratto, da /api/me
+let mySalvadanaioFase2 = '';        // 'aperta' | 'iscritto' | '' (niente tendina), da /api/me
 let sdOfferte = [];                 // le offerte dei salvadanai, dal server
 let sdFee = 0;                      // la commissione con cui il server fa il conto
 let sdOfferteQuando = 0, sdOfferteInVolo = false;
@@ -113564,6 +113579,43 @@ function salvaDatiEuro(btn){
   toast('Salvato ✅');
 }
 /* ---------- IL CASSETTO 🐷 DEL PROFILO ---------- */
+/* «HAI SATS DA VENDERE? ISCRIVITI ALLA FASE 2» (22 dic 2026, testi
+   approvati da Andrea sulla bozza): la terza tendina della pagina $₿aratto,
+   solo a chi non ha il salvadanaio (lo decide il server,
+   `salvadanaio_fase2_di`). Il tocco avvisa i moderatori e non apre niente. */
+function renderSalvadanaioFase2(){
+  const acc = el('accFase2'), box = el('fase2Blocco');
+  if (!acc || !box) return;
+  const st = DEMO || VETRINA ? '' : mySalvadanaioFase2;
+  acc.style.display = st ? '' : 'none';
+  if (st) {
+    const dentro = st === 'iscritto';
+    el('fase2Sotto').textContent = dentro ? '✅ Sei in lista' : 'Guadagni a ogni vendita.';
+    box.innerHTML = dentro
+      ? '<div class="fase2-ok"><b>✅</b><span>Sei in lista per la fase 2. Ti avvisiamo quando tocca a te.</span></div>'
+      : '<p class="fase2-testo">' + (viaEuroValuta() === 'CHF'
+          ? 'Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in franchi li compra da te, al premio che scegli tu.'
+          : 'Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in euro li compra da te, al premio che scegli tu.') + '</p>'
+        + '<p class="fase2-testo">La fase 1 è al completo. Iscriviti alla fase 2 e ti avvisiamo quando tocca a te.</p>'
+        + '<button type="button" class="btn orange" style="width:100%" onclick="iscriviFase2(this)">Iscriviti alla fase 2</button>';
+  } else box.innerHTML = '';
+  if (typeof aggiornaPortaSbaratto === 'function') aggiornaPortaSbaratto();
+}
+async function iscriviFase2(btn){
+  haptic();
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch(`${API_BASE}/salvadanaio/fase2`, {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { btn.disabled = false; toast(typeof d.detail === 'string' ? d.detail : 'Non sono riuscito a iscriverti: riprova', 5000); return; }
+    mySalvadanaioFase2 = 'iscritto';
+    renderSalvadanaioFase2();
+  } catch(e) {
+    btn.disabled = false;
+    toast('Non sono riuscito a iscriverti: riprova', 5000);
+  }
+}
 async function caricaSalvadanaio(opz){
   if (DEMO || VETRINA) return;
   /* (18 dic 2026, revisione della promozione) la rilettura ogni 30 s di
@@ -163366,6 +163418,9 @@ async function avvia(){
        offerte dentro $₿aratto */
     mySalvadanaio = !!me.salvadanaio;
     mySalvadanaioOfferte = !!me.salvadanaio_offerte;
+    mySalvadanaioFase2 = me.salvadanaio_fase2 === 'aperta' || me.salvadanaio_fase2 === 'iscritto'
+      ? me.salvadanaio_fase2 : '';
+    if (typeof renderSalvadanaioFase2 === 'function') renderSalvadanaioFase2();
     if (typeof caricaSalvadanaio === 'function') caricaSalvadanaio();
     /* ...e «💶 Dove ricevi gli euro» (7 dic 2026): sta su questo telefono */
     if (typeof renderDatiEuro === 'function') renderDatiEuro();

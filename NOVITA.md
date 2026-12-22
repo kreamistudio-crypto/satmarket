@@ -2232,7 +2232,13 @@ leva: nessuna
 pubblico: sì
 
 ## 2026-12-22 · sbaratto-scontato
-frase: Paghi in euro con $₿aratto? Ora vedi subito gli articoli dove chi vende ti sconta la commissione: hanno la scritta «$₿aratto scontato» sotto il prezzo, e in home c'è un tasto che mostra solo quelli. La pagina $₿aratto ora parte da due domande: «Vuoi comprare nel mercatino?» e «Vendi? Offri la commissione», e in alto dice quanto costa oggi.
-dove: home → riquadro «$₿aratto scontato», sotto «Aste» e «In palio»; tasto nero «$₿aratto» → pagina $₿aratto. Chi vende: pagina $₿aratto → «🏷 Vendi? Offri la commissione».
+frase: Paghi in euro con $₿aratto? Ora vedi subito gli articoli dove chi vende ti sconta la commissione: hanno la scritta «$₿aratto scontato» sotto il prezzo, e in home c'è un tasto che mostra solo quelli. La pagina $₿aratto ora parte da due domande: «Vuoi comprare nel mercatino?» e «Vendi un articolo? Offri la commissione», e in alto dice quanto costa oggi.
+dove: home → riquadro «$₿aratto scontato», sotto «Aste» e «In palio»; tasto nero «$₿aratto» → pagina $₿aratto. Chi vende: pagina $₿aratto → «🏷 Vendi un articolo? Offri la commissione».
 leva: SBARATTO_SCONTO_ATTIVO
 pubblico: sì
+
+## 2026-12-22 · fase2-salvadanaio
+frase: Hai sats da vendere? Dalla pagina $₿aratto ti iscrivi alla fase 2 del Salvadanaio $₿aratto: metti i tuoi sats, chi paga in euro li compra da te al premio che scegli tu. La fase 1 è al completo: ti avvisiamo quando tocca a te.
+dove: tasto nero «$₿aratto» → pagina $₿aratto → «🐷 Hai sats da vendere? Iscriviti alla fase 2» → «Iscriviti alla fase 2».
+leva: nessuna
+pubblico: no

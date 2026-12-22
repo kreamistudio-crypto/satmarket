@@ -20042,6 +20042,16 @@
   "Vuoi comprare nel mercatino?": "Want to buy at the market?",
   "Paghi in euro, anche senza sats.": "You pay in euros, even without sats.",
   "Paghi in franchi, anche senza sats.": "You pay in francs, even without sats.",
-  "Vendi? Offri la commissione": "Selling? Offer the fee",
+  "Vendi un articolo?": "Selling an item?",
+  "Hai sats da vendere?": "Got sats to sell?",
+  "Iscriviti alla fase 2": "Sign up for phase 2",
+  "Guadagni a ogni vendita.": "You earn on every sale.",
+  "✅ Sei in lista": "✅ You're on the list",
+  "Sei in lista per la fase 2. Ti avvisiamo quando tocca a te.": "You're on the list for phase 2. We'll let you know when it's your turn.",
+  "Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in euro li compra da te, al premio che scegli tu.": "Put your sats in the $₿aratto Piggy bank: people paying in euros buy them from you, at the premium you choose.",
+  "Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in franchi li compra da te, al premio che scegli tu.": "Put your sats in the $₿aratto Piggy bank: people paying in francs buy them from you, at the premium you choose.",
+  "La fase 1 è al completo. Iscriviti alla fase 2 e ti avvisiamo quando tocca a te.": "Phase 1 is full. Sign up for phase 2 and we'll let you know when it's your turn.",
+  "Non sono riuscito a iscriverti: riprova": "I couldn't sign you up: try again",
+  "Non puoi iscriverti da questo account.": "You can't sign up from this account.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

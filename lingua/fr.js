@@ -20034,6 +20034,16 @@
   "Vuoi comprare nel mercatino?": "Tu veux acheter sur le marché ?",
   "Paghi in euro, anche senza sats.": "Tu paies en euros, même sans sats.",
   "Paghi in franchi, anche senza sats.": "Tu paies en francs, même sans sats.",
-  "Vendi? Offri la commissione": "Tu vends ? Offre la commission",
+  "Vendi un articolo?": "Tu vends un article ?",
+  "Hai sats da vendere?": "Tu as des sats à vendre ?",
+  "Iscriviti alla fase 2": "Inscris-toi à la phase 2",
+  "Guadagni a ogni vendita.": "Tu gagnes à chaque vente.",
+  "✅ Sei in lista": "✅ Tu es sur la liste",
+  "Sei in lista per la fase 2. Ti avvisiamo quando tocca a te.": "Tu es sur la liste pour la phase 2. On te prévient quand c'est ton tour.",
+  "Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in euro li compra da te, al premio che scegli tu.": "Mets tes sats dans la Tirelire $₿aratto : ceux qui paient en euros te les achètent, à la prime que tu choisis.",
+  "Metti i tuoi sats nel Salvadanaio $₿aratto: chi paga in franchi li compra da te, al premio che scegli tu.": "Mets tes sats dans la Tirelire $₿aratto : ceux qui paient en francs te les achètent, à la prime que tu choisis.",
+  "La fase 1 è al completo. Iscriviti alla fase 2 e ti avvisiamo quando tocca a te.": "La phase 1 est complète. Inscris-toi à la phase 2 et on te prévient quand c'est ton tour.",
+  "Non sono riuscito a iscriverti: riprova": "L'inscription n'a pas marché : réessaie",
+  "Non puoi iscriverti da questo account.": "Tu ne peux pas t'inscrire depuis ce compte.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');

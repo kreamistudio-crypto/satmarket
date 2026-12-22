@@ -104671,3 +104671,15 @@ LA CURA. Il seguace spegne la manutenzione sul fetch (`-c gc.auto=0 -c maintenan
 PROVATO. `prove_collaudo_segue_develop` fa girare `pulizia.sh` sul repo finto: avviso e timbro sopra la soglia, niente doppione lo stesso giorno, zitto sotto la soglia, il lucchetto vecchio tolto e quello fresco lasciato, gli oggetti sciolti a zero, il gc rotto che esce 1 e non si riprova. Controprove: senza `-delete` sui lucchetti il gc fallisce (il lucchetto è `packed-refs.lock`) e quattro prove vanno rosse; con la soglia rotta due rosse. MAI girato sulla VM: si posa coi comandi di DA-FARE-ANDREA §51.
 
 RESTA. Il timbro dei promemoria è «fail-open» (un timbro illeggibile fa partire l'avviso): a disco pieno vuol dire un avviso a ogni giro anche in produzione. È voluto (meglio un doppione che un allarme muto) e il disco del VPS è al 60%, ma l'allarme sul disco del VPS non c'è: da decidere.
+
+## «Hai sats da vendere? Iscriviti alla fase 2» nella pagina $₿aratto (22 dic 2026, cantiere fase2-salvadanaio; Andrea: «aggiungi un tasto [...] e così ci arriva a noi un messaggio nel pannello di moderazione»)
+
+IL PROBLEMA. Chi non ha il Salvadanaio $₿aratto nella pagina $₿aratto non ne leggeva niente, e per chiedere un posto poteva solo scriverlo a Tappo nei commenti.
+
+COM'È FATTO. Una terza tendina, solo a chi vede $₿aratto e non ha il salvadanaio (`salvadanaio_fase2_di`, che `/api/me` porta come `salvadanaio_fase2`: 'aperta', 'iscritto' o vuoto). Il tocco (`POST /api/salvadanaio/fase2`) scrive in `salvadanaio_ammessi` lo stato 'interessato', lo stesso del «🙋 Mi interessa» sotto l'invito: una lista sola, che `/salvadanaio` mostra nell'ordine d'arrivo, e lo stesso tasto «✅ Apri il salvadanaio». Uno stato nuovo «fase2» avrebbe voluto un ramo in ogni gesto del comando, per niente. L'avviso va nella stanza «🛡️ Moderazione», dove Tappo avvisa già per chi lo chiede nei commenti (quello degli invitati resta in «💧 Liquidità»). Chi entra con Nostr non ha un @username: `_salvadanaio_chi_detto` dice nome e npub. Chi è stato tolto dai moderatori non rientra da sé.
+
+INSIEME. La seconda tendina ora dice «Vendi un articolo? Offri la commissione» (Andrea: «così si capisce bene chi vuole vendere un articolo o chi vuole vendere sats»). La lista di `/salvadanaio` esce in più messaggi quando passa il limite di Telegram. Cancellare l'account toglie l'iscrizione, unire i due account la porta con sé.
+
+NIENTE LEVA: la tendina sparisce da sola quando il salvadanaio si apre a tutti (`SALVADANAIO_SOLO_ADMIN = False`) o si spegne.
+
+RESTA. Le due strade hanno due liste: chi si iscrive nell'app sta in `/salvadanaio`, chi lo chiede nei commenti nella tabella di Tappo su n8n (`salvadanaio_lista_attesa`). Per ammettere uno della seconda: `/salvadanaio ammetti @username`.

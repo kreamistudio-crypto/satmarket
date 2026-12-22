@@ -3638,6 +3638,7 @@ FRENI = {
     # KeyError, cioe' un 500 a OGNI acquisto dal salvadanaio on-chain.
     # Dieci all'ora come una presa P2P on-chain (ognuno blocca sats di chi vende)
     "salvadanaio_oc_compra": (10, 3600),
+    "salvadanaio_fase2": (10, 3600),  # «Iscriviti alla fase 2» (22 dic 2026), per persona
     # il battito della pagina di chi deposita (30 ott 2026): uno ogni 15
     # secondi mentre guarda lo scambio, piu' i tocchi di «controlla»
     "p2p_onchain_controlla": (300, 3600),  # mempool per uno scambio preso, per persona
@@ -24771,6 +24772,12 @@ def salvadanaio_chi_vende(tg_id) -> bool:
 #    messaggio «il tuo salvadanaio e' pronto»;
 #  · `/salvadanaio togli <...>`: stato 'tolto'. Non vende piu', ma i sats
 #    che ha dentro li ritira sempre (il ritiro non passa dalla porta).
+# LA FASE 2 (22 dic 2026, Andrea: «aggiungi un tasto [...] hai sats da
+# vendere? Iscriviti alla fase 2 [...] e così ci arriva a noi un messaggio
+# nel pannello di moderazione»): chi non ha il salvadanaio si iscrive da se'
+# dalla pagina $₿aratto (`POST /api/salvadanaio/fase2`). E' lo stesso stato
+# 'interessato' del «🙋 Mi interessa»: una lista sola, lo stesso tasto per
+# aprire, e come quello NON apre niente.
 # La lista si legge a ogni porta (anche dentro i giri sul libro): per non
 # aprire il database ogni volta si tiene in memoria per
 # SALVADANAIO_AMMESSI_CACHE_S secondi, e ogni scrittura la dimentica. Un
@@ -24884,6 +24891,86 @@ def _tasto_pronto_salvadanaio() -> tuple:
     return (SALVADANAIO_PRONTO_TASTO, URL_PUBBLICO + "/?sbaratto=1")
 
 
+def _salvadanaio_chi_detto(u, tg_id: int) -> str:
+    """PURA, HTML: chi e', per i moderatori. Con Telegram l'@username; chi
+    entra con Nostr non ce l'ha, e allora il nome e la npub (22 dic 2026)."""
+    u = dict(u) if u else {}
+    coda = f"(tg {int(tg_id)})"
+    if u.get("username"):
+        return f"@{html.escape(str(u['username']))} {coda}"
+    nome = html.escape(str(u.get("nome") or "").strip()[:60]) or "@?"
+    npub = str(u.get("npub_accesso") or
+               (u.get("npub") if u.get("npub_verificata") else "") or "")
+    if re.fullmatch(r"npub1[0-9a-z]{20,80}", npub):
+        nome += (f" · Nostr <a href=\"https://njump.me/{npub}\">"
+                 f"{npub[:10]}…{npub[-4:]}</a>")
+    return f"{nome} {coda}"
+
+
+def salvadanaio_fase2_di(con, tg_id: int) -> str:
+    """La tendina «Hai sats da vendere?» della pagina $₿aratto: 'aperta'
+    (si puo' iscrivere), 'iscritto', o '' = non c'e' (il salvadanaio non
+    esiste, ce l'ha gia', o i moderatori gliel'hanno tolto)."""
+    if not (salvadanaio_attivo() or salvadanaio_oc_attivo()):
+        return ""
+    if salvadanaio_per(tg_id) or salvadanaio_oc_per(tg_id):
+        return ""
+    try:
+        r = con.execute("SELECT stato FROM salvadanaio_ammessi WHERE tg_id=?",
+                        (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        r = None            # la tabella nasce al primo gesto
+    stato = r[0] if r else ""
+    return {"interessato": "iscritto", "ammesso": "", "tolto": ""}.get(stato, "aperta")
+
+
+@app.post("/api/salvadanaio/fase2")
+async def salvadanaio_fase2_iscrivi(x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """«Iscriviti alla fase 2»: chi tocca finisce fra chi vuole il
+    salvadanaio, e ai moderatori arriva UN avviso col tasto per aprirlo.
+    Toccare due volte non avvisa due volte. NON apre niente."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    _frena("salvadanaio_fase2", uid)
+    con = db()
+    try:
+        # il lock prima della lettura: due tocchi insieme, un avviso solo
+        con.execute("BEGIN IMMEDIATE")
+        _tabella_salvadanaio_ammessi(con)
+        ora = salvadanaio_fase2_di(con, uid)
+        if not ora:
+            raise HTTPException(409, "Non puoi iscriverti da questo account.")
+        if ora == "aperta":
+            salvadanaio_ammessi_segna(con, uid, "interessato", 0)
+        u = con.execute("SELECT * FROM utenti WHERE tg_id=?", (uid,)).fetchone()
+        vendite = _vendite_p2p(con, uid)
+        in_lista = con.execute("SELECT COUNT(*) FROM salvadanaio_ammessi WHERE "
+                               "stato='interessato'").fetchone()[0]
+        con.commit()
+    finally:
+        con.close()
+    if ora == "aperta":
+        await _salvadanaio_avvisa_iscritto(
+            f"🐷 <b>Fase 2 del Salvadanaio $₿aratto</b>\n"
+            f"Nuova iscrizione dall'app: {_salvadanaio_chi_detto(u, uid)} · "
+            f"{vendite} vendite P2P concluse.\n"
+            f"In lista: {in_lista}. Tutti i nomi con <code>/salvadanaio</code>.", uid)
+    return {"fase2": "iscritto"}
+
+
+async def _salvadanaio_avvisa_iscritto(testo: str, tg_id: int) -> None:
+    """L'avviso della fase 2, nella stanza «🛡️ Moderazione» come quello di
+    Tappo per chi lo chiede nei commenti. L'iscrizione e' gia' scritta: un
+    avviso che non parte non la disfa."""
+    try:
+        await notifica_admin(testo, argomento="moderazione", tastiera={
+            "inline_keyboard": [[{"text": "✅ Apri il salvadanaio",
+                                  "callback_data": f"sda:apri:{int(tg_id)}"}]]})
+    except Exception as e:
+        print(f"⚠️ Fase 2 del salvadanaio: avviso non partito ({e})", flush=True)
+
+
 async def _salvadanaio_apri_a(tg_id: int, da: int) -> str:
     """Il gesto dei moderatori: ammesso, e a lui il messaggio. Torna lo
     stato di prima ('ammesso' = c'era gia', niente messaggio)."""
@@ -24918,8 +25005,6 @@ async def comando_salvadanaio(mittente: dict, testo: str):
                                        "parse_mode": "HTML",
                                        "reply_markup": tastiera_bot()})
 
-    def nome(username, tg_id):
-        return f"@{html.escape(username or '?')} (tg {int(tg_id)})"
     verbo = (pezzi[0].lower() if pezzi else "")
     if verbo == "prova":
         return await bot_api("sendMessage", {
@@ -24932,11 +25017,13 @@ async def comando_salvadanaio(mittente: dict, testo: str):
         if not pezzi:
             gruppi = {"interessato": [], "ammesso": [], "invitato": [], "tolto": []}
             for r in con.execute(
-                    "SELECT a.tg_id, a.stato, u.username FROM salvadanaio_ammessi a "
-                    "LEFT JOIN utenti u ON u.tg_id=a.tg_id ORDER BY a.tg_id").fetchall():
-                gruppi.setdefault(r["stato"], []).append(
-                    f"• {nome(r['username'], r['tg_id'])} · "
-                    f"{_vendite_p2p(con, r['tg_id'])} vendite P2P")
+                    "SELECT u.*, a.tg_id AS chi, a.stato AS stato_sd FROM "
+                    "salvadanaio_ammessi a LEFT JOIN utenti u ON u.tg_id=a.tg_id "
+                    # chi vuole entrare nell'ordine in cui l'ha chiesto
+                    "ORDER BY a.risposto_il, a.tg_id").fetchall():
+                gruppi.setdefault(r["stato_sd"], []).append(
+                    f"• {_salvadanaio_chi_detto(r, r['chi'])} · "
+                    f"{_vendite_p2p(con, r['chi'])} vendite P2P")
             titoli = {"interessato": "🙋 Vogliono entrare",
                       "ammesso": "✅ Ammessi", "invitato": "✉️ Invitati, senza risposta",
                       "tolto": "🚪 Tolti"}
@@ -24945,18 +25032,28 @@ async def comando_salvadanaio(mittente: dict, testo: str):
             porta = ("" if SALVADANAIO_SOLO_ADMIN else
                      "\n\n⚠️ Il salvadanaio è aperto a tutti "
                      "(SALVADANAIO_SOLO_ADMIN = False): la lista ora non conta.")
-            return await scrivi("🐷 <b>Ammessi al Salvadanaio $₿aratto</b>\n\n"
-                                + ("\n\n".join(righe) if righe else "Nessuno, per ora.")
-                                + porta + "\n\n" + aiuto)
+            # (22 dic 2026, la fase 2) la lista puo' passare i 4096 caratteri
+            # di un messaggio di Telegram: si spezza a fine riga (ogni riga ha
+            # i suoi tag chiusi), mai a meta'
+            fogli = [""]
+            for riga in ("🐷 <b>Ammessi al Salvadanaio $₿aratto</b>\n\n"
+                         + ("\n\n".join(righe) if righe else "Nessuno, per ora.")
+                         + porta + "\n\n" + aiuto).split("\n"):
+                if len(fogli[-1]) + len(riga) > 3500:
+                    fogli.append("")
+                fogli[-1] += riga + "\n"
+            for foglio in fogli[:-1]:
+                await scrivi(foglio.strip("\n"))
+            return await scrivi(fogli[-1].strip("\n"))
         if verbo not in ("invita", "ammetti", "togli") or len(pezzi) != 2:
             return await scrivi("Si scrive così: " + aiuto)
         arg = pezzi[1].lstrip("@")
         if re.fullmatch(r"-?[0-9]{1,19}", arg):
-            trovati = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id=?",
+            trovati = con.execute("SELECT * FROM utenti WHERE tg_id=?",
                                   (int(arg),)).fetchall()
         else:
             trovati = con.execute(
-                "SELECT tg_id, username FROM utenti WHERE tg_id > 0 AND "
+                "SELECT * FROM utenti WHERE tg_id > 0 AND "
                 "lower(username)=lower(?) ORDER BY tg_id", (arg,)).fetchall()
         if len(trovati) > 1:
             numeri = ", ".join(str(r["tg_id"]) for r in trovati)
@@ -24968,7 +25065,7 @@ async def comando_salvadanaio(mittente: dict, testo: str):
             return await scrivi("Non lo trovo: deve aver aperto Barattolo almeno "
                                 "una volta. " + aiuto)
         u = trovati[0]
-        tg, chi = int(u["tg_id"]), nome(u["username"], u["tg_id"])
+        tg, chi = int(u["tg_id"]), _salvadanaio_chi_detto(u, u["tg_id"])
         r = con.execute("SELECT stato FROM salvadanaio_ammessi WHERE tg_id=?",
                         (tg,)).fetchone()
         ora = r[0] if r else ""
@@ -34521,6 +34618,13 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         # senza Telegram; unito, gli avvisi arrivano nel suo bot e la chat
         # collegata a parte non riceve piu' niente da questa meta'
         con.execute("DELETE FROM avvisi_recapiti WHERE tg_id=?", (id_nostr,))
+        # ...e IL POSTO NELLA LISTA DEL SALVADANAIO (22 dic 2026, la fase 2):
+        # passa di qua, e se di qua ce n'e' gia' uno vale quello
+        if _colonne_di(con, "salvadanaio_ammessi"):
+            con.execute("UPDATE OR IGNORE salvadanaio_ammessi SET tg_id=? "
+                        "WHERE tg_id=?", (id_telegram, id_nostr))
+            con.execute("DELETE FROM salvadanaio_ammessi WHERE tg_id=?",
+                        (id_nostr,))
         # ...e L'ASSISTENZA IN APP (3 nov 2026): la conversazione della
         # meta' Nostr passa a quella Telegram (stessa persona, una
         # conversazione sola, in ordine di id); le righe che la meta'
@@ -83861,6 +83965,10 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         # $₿aratto (il conto della cassa), i propri agli altri (il tasto del foglio)
         profilo["sbaratto_annunci"] = sbaratto_annunci(
             con_sb, None if profilo["via_euro"] else user["id"])
+        # (22 dic 2026) la tendina «Hai sats da vendere? Iscriviti alla fase
+        # 2», a chi vede $₿aratto e non ha il salvadanaio
+        profilo["salvadanaio_fase2"] = (salvadanaio_fase2_di(con_sb, user["id"])
+                                        if profilo["via_euro"] else "")
     finally:
         con_sb.close()
     # dove ricevo on-chain quando vendo ('' = da nessuna parte, e quindi
@@ -184551,6 +184659,8 @@ CANCELLA_TOGLI = (
     # (14 dic 2026, dalla revisione) le sue prenotazioni «📌 Messo da
     # parte»: i pezzi tornano liberi per gli altri
     ("ferie_da_parte", "compratore_id"),
+    # (22 dic 2026) la sua iscrizione alla fase 2 del salvadanaio
+    ("salvadanaio_ammessi", "tg_id"),
 )
 # Le colonne personali di chi COMPRA, svuotate negli ordini chiusi che
 # restano: l'indirizzo, l'email per il corriere, la busta di ritiro, il
