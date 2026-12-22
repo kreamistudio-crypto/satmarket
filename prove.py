@@ -65344,6 +65344,8 @@ LEVE_NEL_LIBRO = {
     "VIA_EURO_CRYPTO": "$₿aratto con tutte le crypto",
     # il bollino della commissione e il consiglio del carrello (9 dic 2026)
     "SBARATTO_CONSIGLIO": "La commissione di $₿aratto sul tasto e il consiglio del carrello",
+    # le casse contate (22 dic 2026)
+    "SBARATTO_CONTA_CASSE": "Una cosa la contiamo: quando apri la cassa",
     # la notifica quando la commissione scende (22 dic 2026)
     "SBARATTO_AVVISO_COMMISSIONE": "«Avvisami quando scende», la commissione di $₿aratto",
     # il carrello di un negozio pagato on-chain (9 dic 2026)
@@ -113772,8 +113774,11 @@ def prove_p2p_avvisi_libro():
     # EMENDATA (22 dic 2026, «avvisami quando scende»): TREDICI — l'avviso
     # della commissione $₿aratto ha il suo, dopo gli avvisi dei nuovi
     # ordini (prove_avviso_commissione guarda che ci sia)
+    # EMENDATA (22 dic 2026, «le casse contate»): QUATTORDICI — la
+    # scrittura delle casse $₿aratto ha il suo, subito prima
+    # (prove_sbaratto_liquidita guarda che ci sia)
     prova("...e ognuno ha il suo try (un battito storto non ferma gli altri)",
-          13, codice(orologio).count("except Exception as e:"))
+          14, codice(orologio).count("except Exception as e:"))
     prova("le righe mai viste si chiedono senza segnalibro", True,
           "for ids, da in ((nuovi, 0), (vecchi, since - P2P_MARGINE_S)):" in giro)
     prova("...e solo per due ore: un id che il libro non mostra smette di farsi cercare",
@@ -134387,25 +134392,36 @@ const passa = ms => { ora += ms; while (true) { const i = coda.findIndex(x => x[
 let acqDati = {annuncioId: 7};
 const API_BASE = '/api', authHdr = () => 'io';
 const fetch = (u, o) => { spediti.push([u, JSON.parse(o.body)]); return Promise.reject(new Error('rete')); };
+let mySbarattoConta = true, myViaEuroMax = 0, cambio = 0.001;
+const viaEuroPerSat = () => cambio;
+const memo = {}, localStorage = {getItem: k => memo[k] || null, setItem: (k, v) => { memo[k] = v; }};
 const viaEuroPerMe = () => mie, viaEuroOfferte = () => offerte, viaEuroMonetaVoluta = () => moneta;
 const viaEuroValuta = () => 'EUR', sbarattoLibriLetti = () => letti, sbarattoMinimo = () => minimo;
-""" + _riga_js(mini, "const sbCasseContate") + _riga_js(mini, "let sbCassaConto")
+""" + "".join(_riga_js(mini, r) for r in ("const SB_CASSE_FASCE", "const SB_CASSE_VISTE",
+                                              "let sbCassaConto", "let sbCasseOggi"))
         + "".join(_fn_js(mini, f"function {f}(") for f in
-                  ("sbarattoCassaChiave", "sbarattoContaCassa", "sbarattoCassaEsito")) + """
+                  ("sbarattoCassaChiave", "sbarattoCasseViste", "sbarattoContaCassa",
+                   "sbarattoCassaEsito")) + """
 const R = {}, X = {euro: 1};
 R.esiti = [[X, {}, '', true], [null, {XMR: X}, '', true], [null, {XMR: X}, 'XMR', true], [X, {}, 'XMR', true],
   [null, {}, '', true], [null, {}, '', false], [X, {}, '', false], [X, {}, 'XMR', false]].map(([f, c, v, l]) => {
     offerte = {fiat: f, crypto: c}; moneta = v; letti = l; return sbarattoCassaEsito(1000); });
 minimo = {sats: 5}; offerte = {fiat: null, crypto: {}}; moneta = ''; letti = true; R.poco = sbarattoCassaEsito(1000); minimo = null;
-sbarattoContaCassa(1000.4); passa(1000); sbarattoContaCassa(1200.4); R.subito = spediti.length;
+sbarattoContaCassa(20000); passa(1000); sbarattoContaCassa(42000); R.subito = spediti.length;
 passa(2000); R.prima = spediti.slice();
-sbarattoContaCassa(1200); passa(9000); R.ancora = spediti.length;
+sbarattoContaCassa(42000); passa(9000); sbCasseOggi = null; sbarattoContaCassa(42000); passa(9000); R.ancora = spediti.length;
 acqDati = {annuncioId: 8}; sbarattoContaCassa(500); acqDati = null; passa(9000); R.uscito = spediti.length;
 acqDati = {annuncioId: 9}; letti = false; sbarattoContaCassa(500); passa(6000); letti = true; passa(3000); R.tardi = spediti.length;
 acqDati = {annuncioId: 10}; letti = false; sbarattoContaCassa(500); for (let i = 0; i < 20; i++) passa(3000); R.muti = [spediti.length, coda.length];
 letti = true; mie = false; acqDati = {annuncioId: 11}; sbarattoContaCassa(500); passa(9000); R.nonmio = spediti.length;
-mie = true; acqDati = {}; moneta = 'XMR'; sbarattoContaCassa(900); passa(3000); R.carrello = spediti[spediti.length - 1][1];
+mie = true; acqDati = {}; moneta = 'XMR'; sbarattoContaCassa(900000); passa(3000); R.carrello = spediti[spediti.length - 1][1];
 R.giro = spediti.length; for (const a of [12, 13, 12]) { acqDati = {annuncioId: a}; sbarattoContaCassa(500); passa(1000); } passa(9000); R.giro = spediti.length - R.giro;
+const zitta = (a, sats) => { const n = spediti.length; acqDati = {annuncioId: a}; sbarattoContaCassa(sats); passa(20000); return spediti.length - n; };
+mySbarattoConta = false; R.leva = zitta(21, 5000); mySbarattoConta = true;
+myViaEuroMax = 100; R.tetto = [zitta(22, 100001), zitta(23, 100000)]; myViaEuroMax = 0;
+cambio = 0; R.senzaCambio = zitta(24, 5000); cambio = 0.001;
+const ieri = JSON.parse(memo.barattolo_sb_casse); ieri.g = '2020-01-01'; memo.barattolo_sb_casse = JSON.stringify(ieri); sbCasseOggi = null; R.domani = zitta(7, 5000);
+R.campi = [...new Set(spediti.flatMap(x => Object.keys(x[1])))].sort();
 console.log(JSON.stringify(R));
 """)
     if banco is None:
@@ -134416,17 +134432,38 @@ console.log(JSON.stringify(R));
               "'no' solo a libri letti (sennò si aspetta)",
               ["si", "altra", "si", "altra", "no", "", "si", ""], g("esiti"))
         prova("...'poco' se basta aggiungere qualcosa", "poco", g("poco"))
-        prova("parte dopo tre secondi, una volta, con la cifra dell'ultimo disegno",
-              (0, [["/api/sbaratto/cassa", {"annuncio": 7, "sats": 1200, "esito": "no",
-                                            "moneta": "EUR"}]]), (g("subito"), g("prima")))
-        prova("la stessa cassa ridisegnata non riparte", 1, g("ancora"))
+        prova("parte dopo tre secondi, una volta, con la fascia dell'ultimo disegno",
+              (0, [["/api/sbaratto/cassa", {"fascia": 50, "esito": "no", "moneta": "EUR"}]]), (g("subito"), g("prima")))
+        prova("al server vanno SOLO fascia, moneta ed esito (la pagina Privacy lo promette)",
+              ["esito", "fascia", "moneta"], g("campi"))
+        prova("la stessa cassa ridisegnata, o ad app riaperta, non riparte", 1, g("ancora"))
         prova("chi se ne va prima dei tre secondi non si conta", 1, g("uscito"))
         prova("libri che arrivano tardi: si aspetta e si conta", 2, g("tardi"))
         prova("libri mai arrivati: si smette e si tace", [2, 0], g("muti"))
         prova("chi non ha $₿aratto non si conta", 2, g("nonmio"))
-        prova("il carrello viaggia senza articolo, con la moneta voluta",
-              {"annuncio": 0, "sats": 900, "esito": "no", "moneta": "XMR"}, g("carrello"))
+        prova("il carrello, oltre 500 €, con la moneta voluta",
+              {"fascia": 0, "esito": "no", "moneta": "XMR"}, g("carrello"))
+        prova("a leva spenta non parte niente", 0, g("leva"))
+        prova("sopra il tetto in euro di $₿aratto non si conta, sul tetto sì", [0, 1], g("tetto"))
+        prova("senza cambio la fascia non si sa: si tace", 0, g("senzaCambio"))
+        prova("il giorno dopo la stessa cassa si conta di nuovo", 1, g("domani"))
         prova("avanti e indietro fra due articoli: conta solo dove ci si ferma", 1, g("giro"))
+    prova("l'orologio del P2P scrive le casse al minuto, col suo tetto e il suo try", True,
+          "            try:\n                await asyncio.wait_for(_giro_casse_sbaratto(), P2P_PASSATA_MAX_S)"
+          in pezzo("orologio_p2p"))
+    prova("le fasce del telefono e del server sono le stesse", True,
+          "const SB_CASSE_FASCE = [10, 25, 50, 100, 250, 500];" in mini
+          and "\nSBARATTO_FASCE = (10, 25, 50, 100, 250, 500) " in _SORGENTE)
+    prova("la leva: di serie accesa, nel pannello, nel config d'esempio e nel telefono",
+          True, "except ImportError:\n    SBARATTO_CONTA_CASSE = True" in _SORGENTE
+          and '"SBARATTO_CONTA_CASSE",\n                  SBARATTO_CONTA_CASSE,' in _SORGENTE
+          and "\nSBARATTO_CONTA_CASSE = True\n" in open("config_esempio.py", encoding="utf-8").read()
+          and "mySbarattoConta = !!me.sbaratto_conta_casse;" in mini
+          and 'profilo["sbaratto_conta_casse"] = bool(SBARATTO_CONTA_CASSE and profilo["via_euro"])'
+          in _SORGENTE)
+    prova("la pagina Privacy dice che le casse si contano", True,
+          "Una cosa la contiamo: quando apri la cassa, l'app dice al server se c'era "
+          "un'offerta $₿aratto." in mini and "Niente analytics di terzi" in mini)
     cassa = pezzo_js(mini, "function renderAcquisto(){", "\n}\n")
     prova("la cassa si conta dove $₿aratto si può usare, e solo lì", True,
           "if (viaOk && sbOk && !st.chiuso && typeof sbarattoContaCassa === 'function') "

@@ -41507,18 +41507,22 @@ il foglio `estrazioneSheet`).
   (`e_admin` E in `P2P_STATISTICHE_IDS`: i moderatori semplici no), dalla
   rotta `GET /api/admin/sbaratto`. Tre cose, solo somme. LE CASSE:
   `renderAcquisto` chiama `sbarattoContaCassa`, che dopo 3 secondi manda a
-  `POST /api/sbaratto/cassa` l'esito (`si` | `altra` moneta | `poco`, solo
-  cifre più grandi | `no`); un «no» vale solo a `sbarattoLibriLetti`. Il
-  server tiene un CONTATORE per giorno, fascia, moneta ed esito
-  (`sbaratto_casse`), mai chi, cosa, quanto o a che ora; «già contato oggi»
-  sta in memoria. I colpi si sommano in memoria e `orologio_p2p` li scrive
+  `POST /api/sbaratto/cassa` SOLO fascia di prezzo, moneta ed esito (`si` |
+  `altra` moneta | `poco`, solo cifre più grandi | `no`); un «no» vale solo
+  a `sbarattoLibriLetti`, e sopra `VIA_EURO_MAX_EURO` non si conta. Una volta
+  per articolo e giorno: lo guarda il telefono (`barattolo_sb_casse`), quale
+  articolo non arriva mai al server. Il server tiene un CONTATORE per giorno,
+  fascia, moneta ed esito (`sbaratto_casse`); per il tetto a persona ha in
+  memoria uno pseudonimo il cui sale si butta a mezzanotte
+  (`_sbaratto_chi`). La pagina Privacy lo dice; `SBARATTO_CONTA_CASSE` lo
+  spegne. I colpi si sommano in memoria e `orologio_p2p` li scrive
   insieme al minuto (`_giro_casse_sbaratto`): un riavvio perde al più quel
   minuto. LA COPERTURA DI ADESSO: `sbaratto_copertura` (PURA) sulle stesse
   righe di «Avvisami quando scende», solo intervalli e salvadanai; senza una
   fotografia fresca del libro è «non si sa». GLI ACQUISTI: dalle quattro
   strade ($₿aratto coi due salvadanai, col libro Lightning, con l'on-chain
-  del P2P); importi e tempi solo da `SBARATTO_POCHI` (5) conclusi in su e
-  con due cifre buone.
+  del P2P); importi e tempi solo da `SBARATTO_POCHI` (5) conclusi in su, con
+  due cifre buone e fino a ieri.
 - LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
   di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
   riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2

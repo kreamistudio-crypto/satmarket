@@ -4,12 +4,12 @@ IL COLLAUDO DI «$₿ARATTO: LA LIQUIDITA' BASTA?» (22 dic 2026, cantiere
 sbaratto-liquidita, Andrea: «avere delle statistiche sull'utilizzo di
 sbaratto, cioè quanta liquidità è necessaria») — il giro col SERVER VERO,
 per HTTP (TestClient, la app vera):
-- la cassa si conta una volta per persona, articolo e giorno; i moderatori
-  no, le parole storte no, oltre i tetti si tace;
-- nel database restano solo contatori: ne' chi, ne' cosa, ne' la cifra;
+- della cassa arrivano solo fascia, moneta ed esito; i moderatori no, le
+  parole storte no, oltre i tetti si tace; con la leva spenta niente;
+- nel database restano solo contatori, in memoria solo pseudonimi del giorno;
 - una scrittura che non riesce non perde i colpi;
 - il cassetto si apre solo ad Andrea e Alan (non ai moderatori), e degli
-  acquisti dice importi e tempi solo da cinque in su, arrotondati;
+  acquisti dice importi e tempi solo da cinque in su, arrotondati, fino a ieri;
 - la copertura di adesso: intervalli e salvadanai, cifra per cifra.
 
 USO:  python collaudo_sbaratto_liquidita.py
@@ -41,7 +41,7 @@ def main():
 
     def cassa(chi, **corpo):
         come(chi, admin=chi in (999, 888))
-        d = dict({"annuncio": 1, "sats": 40_000, "esito": "no", "moneta": "EUR"}, **corpo)
+        d = dict({"fascia": 50, "esito": "no", "moneta": "EUR"}, **corpo)
         # a mano: `json=` di httpx rifiuta l'infinito, un telefono storto no
         r = c.post("/api/sbaratto/cassa", content=json.dumps(d))
         return r.status_code, r.json()
@@ -63,19 +63,28 @@ def main():
     prova("...e senza il libro degli ordini la copertura e' «non si sa»", None, d["copertura"])
 
     # ---- 2) le casse ------------------------------------------------------
-    print("\n[le casse: una volta a persona, articolo e giorno]")
+    print("\n[le casse: solo fascia, moneta ed esito]")
     prova("una cassa senza offerta si conta", (200, {"ok": True}), cassa(111))
-    cassa(111)                                          # la stessa, riaperta
-    cassa(111, esito="si")                              # ...e con un altro esito
-    cassa(222, annuncio=1)                              # un'altra persona
-    cassa(111, annuncio=2, sats=80_000, esito="si", moneta="xmr")
-    cassa(111, annuncio=0, sats=600_000, esito="altra")  # un carrello, oltre 500
+    cassa(222)
+    cassa(111, fascia=100, esito="si", moneta="xmr")
+    cassa(111, fascia=0, esito="altra")                 # oltre 500 euro
     cassa(999), cassa(888), cassa(555)                  # moderatori, e chi non ha $₿aratto
-    for storta in ({"esito": "forse"}, {"moneta": "<b>"}, {"sats": 0}, {"sats": -5},
-                   {"sats": float("inf")}, {"sats": float("nan")}, {"sats": [1]},
-                   {"annuncio": {"a": 1}}, {"sats": 10**15}):
+    for storta in ({"esito": "forse"}, {"moneta": "<b>"}, {"fascia": 30}, {"fascia": -5},
+                   {"fascia": float("inf")}, {"fascia": float("nan")}, {"fascia": [1]},
+                   {"fascia": "50"}, {"fascia": None}, {"fascia": False}):
         prova(f"una cassa storta ({storta}) risponde uguale", (200, {"ok": True}),
-              cassa(333, **dict({"annuncio": 77}, **storta)))
+              cassa(333, **storta))
+    SRV.SBARATTO_CONTA_CASSE = False
+    cassa(111)
+    SRV.SBARATTO_CONTA_CASSE = True
+    SRV.VIA_EURO_MAX_EURO = 100
+    cassa(111, fascia=250), cassa(111, fascia=0)
+    prova("col tetto a 100 € la fascia 50-100 vale, quelle sopra no", [True, False, False],
+          [SRV.sbaratto_fascia_buona(f, 100) for f in (100, 250, 0)])
+    SRV.VIA_EURO_MAX_EURO = 0
+    prova("in memoria nessun id: solo contatori e pseudonimi del giorno", [], [
+        x for x in ("111", "222") if x in repr(SRV._sbaratto_casse["conti"])
+        or f"sbaratto_cassa:{x}" in SRV._SECCHI])
     prova("fin qui il database non e' stato toccato", [], [
         r[0] for r in SRV.db().execute("SELECT name FROM sqlite_master WHERE name='sbaratto_casse'")])
     _, d = leggi()
@@ -94,15 +103,19 @@ def main():
           (leggi(), con.execute("SELECT SUM(n) FROM sbaratto_casse").fetchone()[0])[1])
 
     print("\n[il giorno dopo, i tetti, il disco che non scrive]")
-    vero = SRV._giorno
+    vero, ieri = SRV._giorno, SRV._sbaratto_chi(SRV._sbaratto_casse, 111)
     SRV._giorno = lambda *a: "2099-01-01"
+    asyncio.run(SRV._giro_casse_sbaratto())
+    prova("a mezzanotte, al primo battito, lo pseudonimo di ieri non vale piu'",
+          (True, "2099-01-01"),
+          (SRV._sbaratto_chi(SRV._sbaratto_casse, 111) != ieri, SRV._sbaratto_casse["giorno"]))
     cassa(111)
-    SRV._giorno = vero
-    prova("il giorno dopo la stessa cassa conta di nuovo", 1,
+    prova("...e il giorno nuovo ha i suoi contatori", 1,
           SRV._sbaratto_casse["conti"].get(("2099-01-01", 50, "EUR", "no")))
+    SRV._giorno = vero
     SRV._sbaratto_casse["conti"].clear()
     for i in range(60):
-        cassa(444, annuncio=1000 + i)
+        cassa(444)
     prova("una persona (o uno script) non passa il suo tetto del giorno",
           SRV.SBARATTO_CASSE_PERSONA, sum(SRV._sbaratto_casse["conti"].values()))
     scrive = SRV._sbaratto_casse_scrivi
@@ -147,19 +160,21 @@ def main():
     impegno(9010, 999, 777_777)                       # la prova di un moderatore
     impegno(9011, 111, 50_000, stato="liberato")
     impegno(9012, 111, 50_000, stato="inviato")
+    # il quinto, ma di oggi: gli importi restano muti fino a domani
+    impegno(9013, 111, 12_345, giorni=0)
     a = leggi()[1]["periodi"]["7"]["acquisti"]
-    prova("quattro conclusi: il numero si', importi e tempi no",
-          (4, 1, 1, None, None, None),
+    prova("cinque conclusi, uno oggi: il numero si', importi e tempi no",
+          (5, 1, 1, None, None, None),
           (a["conclusi"], a["caduti"], a["in_corso"], a["sats"], a["sats_tipico"],
            a["secondi_tipico"]))
     # il quinto arriva dal libro P2P, il sesto e' di un mese e mezzo fa
     annuncio = banco.semina()[0]
     come(111)
     oid = banco.ordine_pagato(annuncio)
-    con.execute("INSERT INTO via_euro_scambi VALUES('ord-1', 111, ?, ?)", (oid, ora - 5000))
+    con.execute("INSERT INTO via_euro_scambi VALUES('ord-1', 111, ?, ?)", (oid, ora - 87600))
     colonne = {r[1] for r in con.execute("PRAGMA table_info(p2p_esiti)")}
     riga = {"tg_id": 111, "ordine": "ord-1", "giro": 1, "esito": "completato",
-            "quando": ora - 3800, "ruolo": "compra", "dettaglio": ""}
+            "quando": ora - 86400, "ruolo": "compra", "dettaglio": ""}
     riga = {k: v for k, v in riga.items() if k in colonne}
     con.execute(f"INSERT INTO p2p_esiti({','.join(riga)}) VALUES({','.join('?' * len(riga))})",
                 tuple(riga.values()))
@@ -167,11 +182,11 @@ def main():
     impegno(9020, 111, 12_345, fiat="USDT", giorni=45)
     per = leggi()[1]["periodi"]
     a = per["7"]["acquisti"]
-    prova("dal quinto si vedono, con due cifre buone (99.380 → 99.000)",
-          (5, 99_000, 12_000, 600),
+    prova("dal quinto di ieri si vedono, e quello di oggi non li muove, con due cifre buone (99.380 → 99.000)",
+          (6, 99_000, 12_000, 600),
           (a["conclusi"], a["sats"], a["sats_tipico"], a["secondi_tipico"]))
     prova("...e da sempre c'e' anche quello vecchio, con la sua moneta",
-          (6, [{"moneta": "EUR", "n": 5}, {"moneta": "USDT", "n": 1}]),
+          (7, [{"moneta": "EUR", "n": 6}, {"moneta": "USDT", "n": 1}]),
           (per["0"]["acquisti"]["conclusi"], per["0"]["acquisti"]["monete"]))
     testo = json.dumps(per)
     prova("nella risposta nessun id, nessun ordine, nessuna cifra esatta", [],
@@ -181,7 +196,7 @@ def main():
                 " via_euro_ordine) VALUES('oc-1','sell',222,111,20000,20000,2000,'rilasciato',"
                 "?,?,?,?,?,9)", (ora - 3000, ora - 2400, ora, ora - 3000, ora))
     con.commit()
-    prova("un acquisto on-chain del P2P si conta anche lui", 6,
+    prova("un acquisto on-chain del P2P si conta anche lui", 7,
           leggi()[1]["periodi"]["7"]["acquisti"]["conclusi"])
 
     # ---- 4) la copertura --------------------------------------------------

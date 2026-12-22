@@ -104756,12 +104756,14 @@ DECISO. Si contano le casse, con e senza offerta, per cifra e per moneta; accant
 
 CHI LO VEDE. Solo chi vede già i conti in /admin: moderatore E in `P2P_STATISTICHE_IDS`. I moderatori semplici no.
 
-NIENTE CHE PORTI A UNA PERSONA. Nel database c'è solo un contatore per giorno, fascia, moneta ed esito. Degli acquisti importi e tempi si dicono da cinque in su e arrotondati a due cifre: con le somme esatte bastava aprire il cassetto prima e dopo un acquisto (o confrontare 7 e 30 giorni) per leggerne la cifra. I moderatori non contano: sono prove.
+NIENTE CHE PORTI A UNA PERSONA. Nel database c'è solo un contatore per giorno, fascia, moneta ed esito. Degli acquisti importi e tempi si dicono da cinque in su, arrotondati a due cifre e fino a ieri: sennò bastava aprire il cassetto prima e dopo un acquisto per stimarne la cifra. I moderatori non contano: sono prove.
 
 IL PESO. Al più una scrittura al minuto. 20 casse a persona al giorno e 3.000 all'ora per tutti insieme; oltre si risponde uguale e non si conta, perché a chi compra non deve mai arrivare un errore da una statistica. Un telefono può mentire sul suo esito: sposta al più le sue 20.
+
+LE CURE DELLA REVISIONE DELLA 37ª. La prima versione mandava articolo e cifra, e teneva in memoria fino al giorno dopo chi aveva aperto cosa, mentre la pagina Privacy diceva «Niente analytics». Ora partono solo fascia, moneta ed esito; il doppione lo evita il telefono; al server resta, per il tetto, uno pseudonimo che a mezzanotte non porta più a nessuno. La pagina Privacy lo dice nelle cinque lingue, la leva `SBARATTO_CONTA_CASSE` lo spegne (di serie accesa), le casse sopra `VIA_EURO_MAX_EURO` non contano, gli importi cambiano una volta al giorno. IL PREZZO: chi apre lo stesso articolo da due telefoni conta due volte.
 
 SCARTATO. Farlo calcolare al server a ogni cassa: rifare tre libri per ognuna, e non è detto che veda quello che vede il telefono.
 
 PROVATO. `collaudo_sbaratto_liquidita` (server vero, nuovo nella CI) e `prove_sbaratto_liquidita` (il conto del telefono in node), con nove controprove rosse; il cassetto guardato in Chromium a 390 e 1200 px con dati finti. MAI visto dal vivo.
 
-TAPPO: niente nel suo libro, è una pagina di soli amministratori.
+TAPPO: la pagina Privacy entra da sola nel suo libro (`conoscenza.md`); il cassetto no, è di soli amministratori.
