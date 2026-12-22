@@ -347,6 +347,7 @@ LEVE_MAI_DAL_PANNELLO = frozenset({
     "BATTITO_SEGRETO",
     "P2P_EVENTI_SEGRETO", "P2P_FINESTRA_SEGRETO", "SEGRETI_PROFILO_P2P",
     "P2P_GIROCONTO_SEGRETO", "LNBITS_RISERVA_ADMIN_KEY",
+    "LNBITS_CASHBACK_ADMIN_KEY",
     "SEGRETO_PROFILO_P2P_VIVA",
     "MOSTRO_RELAY_SPECCHIO", "MOSTRO_RELAY_CONFERMA",
     # ⛓️ 🪙 🔔 chiavi e liste di persone. ONCHAIN_RETE ne e' uscita il
@@ -19338,6 +19339,10 @@ def _chiavi_cassaforte(nome: str = "") -> _Cassaforte:
         # chiave, che legge e paga. Vedi «IL SALVADANAIO DI VENDITA».
         chiave = globals().get("LNBITS_SALVADANAIO_ADMIN_KEY") or ""
         return _Cassaforte(nome, LNBITS_NODO_URL, chiave, chiave)
+    if nome == "cashback":   # CASSAFORTE_CASHBACK (22 dic 2026): idem, coi
+        # soli sats che Barattolo regala. Vedi «I PRIMI SATS DI $₿ARATTO».
+        chiave = globals().get("LNBITS_CASHBACK_ADMIN_KEY") or ""
+        return _Cassaforte(nome, LNBITS_NODO_URL, chiave, chiave)
     raise ValueError(f"cassaforte sconosciuta: {nome!r}")
 
 
@@ -29733,6 +29738,595 @@ async def scalda_cambio():
     _TASK_CAMBIO = asyncio.create_task(orologio_cambio())
 
 
+#  ============ I PRIMI SATS DI $₿ARATTO (22 dic 2026, cantiere
+#  cashback-sbaratto, #55; Andrea: «1%, max 1000 sats, una volta sola a
+#  persona, li paga Barattolo», al solo scopo di insegnare ad avere un
+#  wallet Lightning) ============
+#  Al PRIMO acquisto concluso pagato con $₿aratto nasce una riga in
+#  `cashback_sbaratto`; chi ha comprato la prende dando un indirizzo
+#  Lightning (o una fattura esatta) entro 30 giorni, poi i sats tornano
+#  nel budget. I sats escono SOLO dal portafoglio «cashback» (la sua
+#  chiave, la cassaforte nodo), mai dai depositi, dal salvadanaio o dalla
+#  riserva. UNA RIGA PER PERSONA, PER SEMPRE: la riga scaduta resta, ed e'
+#  lei che dice «l'hai gia' avuto» (`tg_id` UNIQUE).
+#  IL TETTO E LA CASSA RIMANDANO, NON TOLGONO: a budget finito o col
+#  massimo del giorno raggiunto la riga non nasce e il giro riprova (fino a
+#  CASHBACK_GIORNI dalla chiusura dell'acquisto). La promessa in cassa si
+#  vede solo se il budget basta adesso per un cashback intero.
+try:
+    from config import CASHBACK_SBARATTO_ATTIVO
+except ImportError:
+    CASHBACK_SBARATTO_ATTIVO = False
+# La chiave ADMIN del portafoglio «cashback» sulla cassaforte nodo. SEGRETA:
+# paga. Vuota o segnaposto = niente cashback, anche a leva accesa.
+try:
+    from config import LNBITS_CASHBACK_ADMIN_KEY
+except ImportError:
+    LNBITS_CASHBACK_ADMIN_KEY = ""
+# i sats che Barattolo mette in tutto, per sempre: contano quelli presi e
+# quelli promessi, non quelli scaduti. 0 = niente cashback nuovi
+try:
+    from config import CASHBACK_BUDGET_SATS
+except ImportError:
+    CASHBACK_BUDGET_SATS = 100_000
+# quanti cashback nuovi nascono al massimo in 24 ore (un freno a chi apre
+# tanti account); 0 = senza limite
+try:
+    from config import CASHBACK_AL_GIORNO
+except ImportError:
+    CASHBACK_AL_GIORNO = 10
+# le tre cifre decise da Andrea (22 dic 2026)
+CASHBACK_PERCENTO = 1
+CASHBACK_MAX_SATS = 1000
+CASHBACK_GIORNI = 30
+CASSAFORTE_CASHBACK = "cashback"
+TIMBRO_CASHBACK_DAL = "cashback_sbaratto_dal"
+CASHBACK_ORFANO_S = 600
+CASHBACK_SALDO_VALE_S = 900
+_cashback_mani = defaultdict(asyncio.Lock)
+_cashback_saldo = {"sats": None, "quando": 0}
+# gli ordini conclusi gia' guardati e pagati in sats: non cambiano piu'
+_cashback_in_sats = set()
+_cashback_impronte = {}
+_TASK_CASHBACK = None
+
+
+def _cashback_chiave() -> bool:
+    """La chiave del portafoglio c'e' davvero (il calco di
+    `_salvadanaio_chiave`). Basta lei per pagare un cashback gia' nato."""
+    def vero(v):
+        v = str(v or "").strip()
+        return bool(v) and "INCOLLA" not in v
+    return bool(vero(LNBITS_CASHBACK_ADMIN_KEY) and vero(LNBITS_NODO_URL)
+                and str(LNBITS_NODO_URL).startswith("http"))
+
+
+def cashback_attivo() -> bool:
+    """Nascono cashback nuovi? Leva accesa e chiave vera."""
+    return bool(CASHBACK_SBARATTO_ATTIVO and _cashback_chiave())
+
+
+def cashback_sats(acquisto_sats) -> int:
+    """PURA: l'1% dell'acquisto, per difetto, mai piu' di 1.000 sats."""
+    try:
+        n = int(acquisto_sats or 0)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, min(n * CASHBACK_PERCENTO // 100, CASHBACK_MAX_SATS))
+
+
+def _tabella_cashback(con) -> None:
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS cashback_sbaratto("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tg_id INTEGER UNIQUE NOT NULL,"
+        " ordine_id INTEGER UNIQUE NOT NULL,"
+        " acquisto_sats INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"
+        # da_prendere | in_corso | incerto | preso | scaduto
+        " stato TEXT DEFAULT 'da_prendere',"
+        " creato INTEGER NOT NULL, scade INTEGER NOT NULL,"
+        " chiesto_il INTEGER DEFAULT 0, chiuso_il INTEGER DEFAULT 0,"
+        # l'impronta dell'indirizzo che incassa (uno solo, una volta) e
+        # quella dell'account, scritta quando si cancella
+        " ln_impronta TEXT DEFAULT '', impronta TEXT DEFAULT '',"
+        " bolt11 TEXT DEFAULT '', avvisato INTEGER DEFAULT 0,"
+        " payout_stato TEXT DEFAULT '', payout_hash TEXT DEFAULT '',"
+        " payout_verso TEXT DEFAULT '', payout_tentativi INTEGER DEFAULT 0,"
+        " payout_ultimo INTEGER DEFAULT 0, payout_verificato INTEGER DEFAULT 0,"
+        " payout_errore TEXT DEFAULT '')")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_cashback_ln ON "
+                "cashback_sbaratto(ln_impronta) WHERE ln_impronta<>''")
+
+
+def _cashback_in_euro(con, ordine_id: int) -> bool:
+    if ordine_id in _cashback_in_sats:
+        return False
+    if _pagato_in_euro(con, ordine_id):
+        return True
+    _cashback_in_sats.add(ordine_id)
+    return False
+
+
+def _cashback_primo(con, tg_id: int):
+    """Il primo acquisto $₿aratto concluso e pulito di una persona, o None.
+    «Quando» e' l'ora in cui e' uscito il pagamento a chi vende; senza
+    (l'on-chain) vale `aggiornato`."""
+    for o in con.execute(
+            "SELECT id, venditore_id, COALESCE(NULLIF(payout_ultimo,0), "
+            "aggiornato, 0) AS quando, COALESCE(carrello_gruppo,0) AS gruppo "
+            "FROM ordini WHERE compratore_id=? AND stato='released' AND "
+            "COALESCE(disputata,0)=0 AND COALESCE(prova,0)=0 "
+            "ORDER BY quando, id", (int(tg_id),)).fetchall():
+        if _cashback_in_euro(con, int(o["id"])):
+            return o
+    return None
+
+
+def _cashback_vende_sats(con, ordine_id: int) -> set:
+    """Chi ha venduto i sats di quest'acquisto (il capofila di un carrello),
+    per tutte le strade di `_pagato_in_euro`."""
+    chi = set()
+    for sql in ("SELECT venditore_tg FROM salvadanaio_impegni WHERE ordine_id=?",
+                "SELECT s.venditore FROM via_euro_scambi v JOIN p2p_scambi s "
+                "ON s.ordine=v.ordine_p2p WHERE v.ordine=?",
+                "SELECT p.tg_id FROM via_euro_scambi v JOIN p2p_ordini p "
+                "ON p.ordine=v.ordine_p2p AND p.lato='sell' WHERE v.ordine=?",
+                "SELECT p.depositante_id FROM onchain_ordini c JOIN "
+                "p2p_onchain_ordini p ON p.via_euro_ordine=c.id "
+                "WHERE c.ordine_id=?",
+                "SELECT a.venditore_tg FROM onchain_ordini c JOIN "
+                "salvadanaio_oc_impegni a ON a.oc_ordine=c.id "
+                "WHERE c.ordine_id=?"):
+        try:
+            chi.update(int(r[0]) for r in con.execute(sql, (int(ordine_id),))
+                       if r[0])
+        except sqlite3.OperationalError:
+            continue
+    return chi
+
+
+def _cashback_impronta(tg_id: int) -> str:
+    """`impronta_account` e' lenta apposta: una volta per persona."""
+    if tg_id not in _cashback_impronte:
+        _cashback_impronte[tg_id] = impronta_account(tg_id)
+    return _cashback_impronte[tg_id]
+
+
+def _cashback_gia_avuto(con, tg_id: int) -> bool:
+    """Lui, un suo account collegato, o lo stesso account prima di
+    cancellarsi: una persona, un cashback solo."""
+    if con.execute("SELECT 1 FROM cashback_sbaratto WHERE tg_id=?",
+                   (tg_id,)).fetchone():
+        return True
+    if con.execute("SELECT 1 FROM cashback_sbaratto WHERE impronta<>'' "
+                   "LIMIT 1").fetchone() and con.execute(
+            "SELECT 1 FROM cashback_sbaratto WHERE impronta=?",
+            (_cashback_impronta(tg_id),)).fetchone():
+        return True
+    return any(_stessa_persona(con, tg_id, r[0]) for r in con.execute(
+        "SELECT tg_id FROM cashback_sbaratto").fetchall())
+
+
+def _cashback_oggi_pieno(con, adesso: int) -> bool:
+    tetto = int(CASHBACK_AL_GIORNO or 0)
+    return tetto > 0 and con.execute(
+        "SELECT COUNT(*) FROM cashback_sbaratto WHERE creato>?",
+        (adesso - 86400,)).fetchone()[0] >= tetto
+
+
+def cashback_libero(con, adesso: int) -> int:
+    """I sats ancora da promettere: il minore fra il budget (meno presi e
+    promessi) e il saldo vero del portafoglio (meno i promessi, col margine
+    che LNbits vuole). Un saldo che non si legge vale zero."""
+    if (_cashback_saldo["sats"] is None
+            or adesso - _cashback_saldo["quando"] > CASHBACK_SALDO_VALE_S):
+        return 0
+    contati = con.execute("SELECT COALESCE(SUM(sats),0) FROM cashback_sbaratto "
+                          "WHERE stato<>'scaduto'").fetchone()[0]
+    promessi = sum(int(r[0]) + _riserva_lnbits(r[0]) for r in con.execute(
+        "SELECT sats FROM cashback_sbaratto WHERE stato IN "
+        "('da_prendere','in_corso','incerto')"))
+    return max(0, min(int(CASHBACK_BUDGET_SATS or 0) - int(contati),
+                      _cashback_saldo["sats"] - promessi))
+
+
+def cashback_promesso(tg_id) -> bool:
+    """La riga in cassa si mostra a questa persona ADESSO?"""
+    if not cashback_attivo() or not via_euro_ammesso(tg_id):
+        return False
+    con = db()
+    try:
+        adesso = int(time.time())
+        pieno = CASHBACK_MAX_SATS + _riserva_lnbits(CASHBACK_MAX_SATS)
+        return (cashback_libero(con, adesso) >= pieno
+                and not _cashback_oggi_pieno(con, adesso)
+                and not _cashback_gia_avuto(con, int(tg_id))
+                and _cashback_primo(con, int(tg_id)) is None)
+    except sqlite3.OperationalError as e:
+        print(f"⚠️ cashback: promessa non letta: {e}", flush=True)
+        return False
+    finally:
+        con.close()
+
+
+def _cashback_dal(con, adesso: int) -> int:
+    """Da quando vale: la prima volta che il giro gira acceso. Chi aveva
+    gia' concluso un acquisto $₿aratto prima non e' al suo primo."""
+    con.execute("INSERT OR IGNORE INTO timbri(nome, valore, quando) "
+                "VALUES(?,?,?)", (TIMBRO_CASHBACK_DAL, str(adesso), adesso))
+    r = con.execute("SELECT valore FROM timbri WHERE nome=?",
+                    (TIMBRO_CASHBACK_DAL,)).fetchone()
+    return int(r[0] or adesso)
+
+
+def _cashback_candidati(con, adesso: int) -> tuple:
+    """(da quando, chi ha concluso un acquisto da allora e $₿aratto lo
+    vede). Fuori dalla transazione: `via_euro_ammesso` apre la sua."""
+    dal = max(_cashback_dal(con, adesso), adesso - CASHBACK_GIORNI * 86400)
+    con.commit()
+    chi = [int(r[0] or 0) for r in con.execute(
+        "SELECT DISTINCT compratore_id FROM ordini WHERE stato='released' "
+        "AND COALESCE(disputata,0)=0 AND COALESCE(prova,0)=0 AND "
+        "aggiornato>=? AND compratore_id NOT IN (SELECT tg_id FROM "
+        "cashback_sbaratto) ORDER BY compratore_id", (dal,)).fetchall()]
+    return dal, [tg for tg in chi
+                 if tg and not e_fantasma(tg) and via_euro_ammesso(tg)]
+
+
+def _cashback_nascono(con, adesso: int, dal: int, chi: list) -> list:
+    """I cashback che nascono in questo giro, uno per persona. Rifarlo non
+    ne aggiunge: comanda la UNIQUE. Non committa. Torna [(tg, sats, scade)]."""
+    nati = []
+    for tg in chi:
+        o = _cashback_primo(con, tg)
+        if not o or int(o["quando"]) < dal:
+            continue
+        capo = int(o["gruppo"]) or int(o["id"])
+        righe = con.execute(
+            "SELECT venditore_id, prezzo_sats, stato, COALESCE(disputata,0) "
+            "AS disputata FROM ordini WHERE id=? OR carrello_gruppo=?",
+            (capo, capo)).fetchall()
+        # un carrello con piu' negozi e' UN acquisto: si aspetta che ogni
+        # suo ordine sia chiuso, e contano solo quelli arrivati in fondo
+        if any(r["stato"] not in ("released", "refunded", "annullato")
+               for r in righe):
+            continue
+        buone = [r for r in righe if r["stato"] == "released"
+                 and not r["disputata"]]
+        acquisto = sum(int(r["prezzo_sats"] or 0) for r in buone)
+        sats = cashback_sats(acquisto)
+        if sats <= 0 or _cashback_gia_avuto(con, tg):
+            continue
+        altri = {int(r["venditore_id"] or 0) for r in righe}
+        altri |= _cashback_vende_sats(con, capo)
+        if any(a and _stessa_persona(con, tg, a) for a in altri):
+            continue
+        if _cashback_oggi_pieno(con, adesso):
+            break
+        if cashback_libero(con, adesso) < sats + _riserva_lnbits(sats):
+            continue
+        scade = adesso + CASHBACK_GIORNI * 86400
+        cur = con.execute(
+            "INSERT OR IGNORE INTO cashback_sbaratto(tg_id, ordine_id, "
+            "acquisto_sats, sats, creato, scade) VALUES(?,?,?,?,?,?)",
+            (tg, capo, acquisto, sats, adesso, scade))
+        if cur.rowcount:
+            nati.append((tg, sats, scade))
+    return nati
+
+
+def _cashback_in_viaggio(con, tg_id) -> bool:
+    """Un pagamento verso il suo wallet non ancora deciso."""
+    return bool(_colonne_di(con, "cashback_sbaratto") and con.execute(
+        "SELECT 1 FROM cashback_sbaratto WHERE tg_id=? AND stato IN "
+        "('in_corso','incerto')", (int(tg_id),)).fetchone())
+
+
+def _cashback_unisci(con, resta: int, sparisce: int, adesso: int) -> None:
+    """L'unione di due account: una persona sola, un cashback solo. Se
+    chi resta ne ha gia' uno, quello non preso dell'altro torna nel budget."""
+    if not _colonne_di(con, "cashback_sbaratto"):
+        return
+    if con.execute("SELECT 1 FROM cashback_sbaratto WHERE tg_id=?",
+                   (resta,)).fetchone():
+        con.execute("UPDATE cashback_sbaratto SET stato='scaduto', chiuso_il=? "
+                    "WHERE tg_id=? AND stato='da_prendere'", (adesso, sparisce))
+    else:
+        con.execute("UPDATE cashback_sbaratto SET tg_id=? WHERE tg_id=?",
+                    (resta, sparisce))
+
+
+def _cashback_rendi(con, cid: int, adesso: int) -> bool:
+    """Il pagamento non e' partito: il cashback torna da prendere, con
+    almeno un giorno davanti. Non committa."""
+    return bool(con.execute(
+        "UPDATE cashback_sbaratto SET stato='da_prendere', ln_impronta='', "
+        "bolt11='', scade=MAX(scade, ?), payout_stato=CASE WHEN "
+        "payout_stato='in_volo' THEN 'da_riprovare' ELSE payout_stato END "
+        "WHERE id=? AND stato IN ('in_corso','incerto')",
+        (adesso + 86400, cid)).rowcount)
+
+
+async def _paga_cashback(cid: int) -> str:
+    """Il cashback passa dall'UNICA uscita, con la sua riga e la sua mano,
+    dal SUO portafoglio. Niente partito: torna da prendere. INCERTO: si
+    ferma e lo risolve il giro, mai un secondo tentativo alla cieca."""
+    async with _cashback_mani[cid]:
+        con = db()
+        r = con.execute("SELECT * FROM cashback_sbaratto WHERE id=?",
+                        (cid,)).fetchone()
+        con.close()
+        if not r or r["stato"] != "in_corso":
+            return r["stato"] if r else "ignoto"
+        taccuino = {"etichetta": f"Primi sats di $₿aratto #{cid}"}
+        try:
+            esito = await paga_venditore(
+                r["bolt11"], int(r["sats"]), taccuino,
+                cassaforte=CASSAFORTE_CASHBACK, riga=("cashback_sbaratto", cid, "cashback"))
+        except LnbitsMuto as e:
+            print(f"🔁 cashback #{cid}: {e}", flush=True)
+            esito = NON_CHIESTO
+        adesso = int(time.time())
+        con = db()
+        try:
+            _timbra_pagamento(con, "cashback_sbaratto", cid, taccuino)
+            if esito == PAGATO:
+                con.execute("UPDATE cashback_sbaratto SET payout_stato='uscito', "
+                            "stato='preso', bolt11='', chiuso_il=? WHERE id=?",
+                            (adesso, cid))
+                if _cashback_saldo["sats"] is not None:
+                    _cashback_saldo["sats"] -= int(r["sats"])
+                stato = "preso"
+            elif esito == NON_CHIESTO or esito == NON_PAGATO:
+                _cashback_rendi(con, cid, adesso)
+                stato = "da_prendere"
+            elif esito == INCERTO:
+                con.execute("UPDATE cashback_sbaratto SET stato='incerto' "
+                            "WHERE id=?", (cid,))
+                stato = "incerto"
+            else:
+                stato = "in_corso"
+            con.commit()
+        finally:
+            con.close()
+        return stato
+
+
+async def _cashback_incerti(adesso: int) -> None:
+    """I pagamenti fermi, sul calco di `_salvadanaio_ritiri_incerti`: si
+    chiede com'e' andata, e un 'in_corso' senza hash dopo dieci minuti non
+    e' mai partito."""
+    con = db()
+    try:
+        righe = [dict(r) for r in con.execute(
+            "SELECT * FROM cashback_sbaratto WHERE stato IN ('incerto',"
+            "'in_corso') AND payout_stato<>'' AND payout_hash<>'' AND "
+            "payout_ultimo>=chiesto_il AND payout_ultimo<?", (adesso - 120,))]
+        orfani = [r[0] for r in con.execute(
+            "SELECT id FROM cashback_sbaratto WHERE stato='in_corso' AND "
+            "payout_stato IN ('','da_riprovare') AND chiesto_il<?",
+            (adesso - CASHBACK_ORFANO_S,))]
+    finally:
+        con.close()
+    for cid in orfani:
+        async with _cashback_mani[cid]:
+            con = db()
+            try:
+                if con.execute("SELECT 1 FROM cashback_sbaratto WHERE id=? AND "
+                               "stato='in_corso' AND payout_stato IN "
+                               "('','da_riprovare')", (cid,)).fetchone():
+                    _cashback_rendi(con, cid, adesso)
+                con.commit()
+            finally:
+                con.close()
+    for r in righe:
+        eta = adesso - int(r["payout_ultimo"] or adesso)
+        v = await _verita_pagamento(r["payout_hash"], CASSAFORTE_CASHBACK, eta,
+                                    f"cashback_sbaratto#{r['id']}")
+        testo, avviso = "", False
+        con = db()
+        try:
+            if v["verdetto"] == USCITO:
+                if con.execute("UPDATE cashback_sbaratto SET stato='preso', "
+                               "payout_stato=?, bolt11='', chiuso_il=? WHERE id=? "
+                               "AND stato IN ('incerto','in_corso')",
+                               (USCITO, adesso, r["id"])).rowcount:
+                    testo = cashback_testo_preso(r["sats"])
+            elif v["verdetto"] in (FALLITO, MAI_PARTITO):
+                if _cashback_rendi(con, r["id"], adesso):
+                    testo = (f"↩️ I tuoi {_fmt_sats(r['sats'])} sats non sono "
+                             "partiti: riprova con un altro wallet.")
+            elif eta > IN_VOLO_LIMITE_S and not r["avvisato"]:
+                avviso = bool(con.execute(
+                    "UPDATE cashback_sbaratto SET avvisato=1 WHERE id=? AND "
+                    "avvisato=0", (r["id"],)).rowcount)
+            con.commit()
+        finally:
+            con.close()
+        if testo:
+            await notifica(int(r["tg_id"]), testo)
+        if avviso:
+            await notifica_admin(
+                f"🎁 Primi sats di $₿aratto #{r['id']} ({_fmt_sats(r['sats'])} "
+                f"sats): esito ancora sconosciuto (hash "
+                f"{r['payout_hash'][:16]}…). Non si ripaga da soli: guardate "
+                f"su LNbits, portafoglio cashback.", argomento="errori")
+
+
+def cashback_testo_nato(sats: int, scade: int) -> str:
+    """PURA: il messaggio del bot quando il cashback nasce."""
+    return (f"🎁 <b>I tuoi primi sats ti aspettano</b>: {_fmt_sats(sats)} sats, "
+            "da Barattolo, per il tuo primo acquisto con $₿aratto. Per "
+            "prenderli ti serve un wallet Lightning: ti spieghiamo come fare, "
+            f"passo passo. Hai tempo fino al {_quando_link(scade)[0]}.")
+
+
+def cashback_testo_preso(sats: int) -> str:
+    """PURA: i sats sono arrivati nel wallet."""
+    return (f"⚡ {_fmt_sats(sats)} sats sono nel tuo wallet: i tuoi primi sats "
+            "sono arrivati.")
+
+
+async def giro_cashback() -> None:
+    """Il giro: scadenze, pagamenti incerti e, a leva accesa, i nuovi."""
+    adesso = int(time.time())
+    await _cashback_incerti(adesso)
+    if cashback_attivo():
+        saldo = await _saldo_cassaforte(_chiavi_cassaforte(CASSAFORTE_CASHBACK))
+        _cashback_saldo.update(sats=saldo, quando=int(time.time()))
+    con = db()
+    try:
+        dal, chi = (_cashback_candidati(con, adesso) if cashback_attivo()
+                    else (0, []))
+        con.execute("BEGIN IMMEDIATE")
+        # MAI uno in viaggio: scade solo quel che nessuno ha chiesto
+        con.execute("UPDATE cashback_sbaratto SET stato='scaduto', chiuso_il=? "
+                    "WHERE stato='da_prendere' AND scade<=?", (adesso, adesso))
+        nati = _cashback_nascono(con, adesso, dal, chi)
+        con.commit()
+    finally:
+        con.close()
+    for tg, sats, scade in nati:
+        await notifica(tg, cashback_testo_nato(sats, scade),
+                       ("⚡ Prendi i tuoi sats",
+                        _link_dentro_telegram(f"{URL_PUBBLICO}/?sbaratto=1")))
+
+
+async def orologio_cashback():
+    """Ogni minuto. Gira anche a leva spenta se c'e' la chiave: un cashback
+    nato prima si puo' ancora prendere, e scade."""
+    giri = 0
+    while True:
+        await asyncio.sleep(60)
+        giri += 1
+        if giri % 60 == 0:
+            _cashback_in_sats.clear()   # una lettura andata male non resta
+        if not _cashback_chiave():
+            continue
+        try:
+            await giro_cashback()
+        except Exception as e:
+            print(f"⚠️ Cashback: giro saltato: {e}", flush=True)
+
+
+@app.on_event("startup")
+async def avvia_cashback():
+    global _TASK_CASHBACK
+    try:
+        con = db()
+        _tabella_cashback(con)
+        con.commit()
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Cashback: tabella non creata all'avvio: {e}", flush=True)
+    _TASK_CASHBACK = asyncio.create_task(orologio_cashback())
+
+
+@app.get("/api/sbaratto/cashback")
+async def cashback_mio(x_tg_init_data: str = Header(""),
+                       barattolo_sessione: str = Cookie("")):
+    """Il cashback di chi guarda: stato, sats, scadenza. Senza: «nessuno»."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        r = con.execute("SELECT stato, sats, scade FROM cashback_sbaratto "
+                        "WHERE tg_id=?", (int(user["id"]),)).fetchone()
+    finally:
+        con.close()
+    if not r or not _cashback_chiave():
+        return {"stato": "nessuno"}
+    stato = r["stato"]
+    if stato == "da_prendere" and int(r["scade"]) <= int(time.time()):
+        stato = "scaduto"
+    return {"stato": stato, "sats": int(r["sats"]), "scade": int(r["scade"])}
+
+
+@app.post("/api/sbaratto/cashback")
+async def cashback_prendi(req: Request, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """Prende i sats: `{ln_address}` o `{invoice}` della cifra esatta. Si
+    puo' anche a leva spenta: un cashback nato e' una promessa fatta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    if not _cashback_chiave():
+        raise HTTPException(404, "Non trovato")
+    _frena("ln_address", uid)
+    d = await leggi_json(req)
+    con = db()
+    r = con.execute("SELECT * FROM cashback_sbaratto WHERE tg_id=?",
+                    (uid,)).fetchone()
+    con.close()
+    if not r:
+        raise HTTPException(404, "Non trovato")
+    if r["stato"] != "da_prendere":
+        raise HTTPException(409, "Questi sats li hai già chiesti")
+    if int(r["scade"]) <= int(time.time()):
+        raise HTTPException(410, "Il tempo per prendere questi sats è finito")
+    sats, impronta = int(r["sats"]), ""
+    bolt11 = pulisci_fattura(d.get("invoice"))
+    if not bolt11:
+        addr = forma_incasso_ln(str(d.get("ln_address") or ""))
+        if not e_lnurl(addr) and (
+                "@" not in addr or "." not in addr.split("@")[-1]):
+            raise HTTPException(400, "Formato non valido: dev'essere tipo "
+                                     "nome@wallet.com, oppure un LNURL "
+                                     "(lnurl1…)")
+        impronta = hashlib.sha256(addr.encode()).hexdigest()
+        con = db()
+        usato = con.execute("SELECT 1 FROM cashback_sbaratto WHERE "
+                            "ln_impronta=? AND id<>?",
+                            (impronta, r["id"])).fetchone()
+        con.close()
+        if usato:
+            raise HTTPException(409, "Questo indirizzo ha già ricevuto i suoi "
+                                     "primi sats: usane uno tuo")
+        try:
+            bolt11 = await invoice_da_ln_address(addr, sats) or ""
+        except LnbitsMuto:
+            raise HTTPException(503, MSG_LNBITS_MUTO)
+        if not bolt11:
+            raise HTTPException(400, await _perche_ln_address_no(addr))
+    elif not bolt11.lower().startswith("ln"):
+        raise HTTPException(400, "Questa non sembra una invoice Lightning")
+    try:
+        chiesti = await importo_invoice(bolt11, cassaforte=CASSAFORTE_CASHBACK)
+    except LnbitsMuto:
+        raise HTTPException(503, MSG_LNBITS_MUTO)
+    if chiesti is None:
+        raise HTTPException(400, "Invoice non valida o illeggibile")
+    if chiesti == 0:
+        raise HTTPException(400, MSG_FATTURA_SENZA_IMPORTO.format(
+            cifra=_fmt_sats(sats) + " sats"))
+    if chiesti != sats:
+        raise HTTPException(400, f"Importo sbagliato: la invoice è di "
+                                 f"{_fmt_sats(chiesti)} sats, deve essere "
+                                 f"esattamente {_fmt_sats(sats)} sats")
+    no = rifiuto_scadenza(bolt11)   # qui si paga all'istante
+    if no:
+        raise HTTPException(400, no)
+    adesso = int(time.time())
+    con = db()
+    try:
+        # DUE TOCCHI INSIEME: ne passa uno solo, e un indirizzo vale una
+        # persona anche se due lo chiedono nello stesso istante (l'indice)
+        cur = con.execute(
+            "UPDATE cashback_sbaratto SET stato='in_corso', bolt11=?, "
+            "ln_impronta=?, chiesto_il=? WHERE id=? AND stato='da_prendere' "
+            "AND scade>?", (bolt11, impronta, adesso, r["id"], adesso))
+        con.commit()
+    except sqlite3.IntegrityError:
+        con.rollback()
+        raise HTTPException(409, "Questo indirizzo ha già ricevuto i suoi "
+                                 "primi sats: usane uno tuo")
+    finally:
+        con.close()
+    if not cur.rowcount:
+        raise HTTPException(409, "Questi sats li hai già chiesti")
+    return {"stato": await _paga_cashback(int(r["id"])), "sats": sats}
+#  ═══ fine dei primi sats di $₿aratto ═══
+
+
 # ============ L'ANDAMENTO DEL PREZZO (13 nov 2026, cantiere prezzo-btc-p2p) ============
 # Andrea: «aggiungimi una card in cima alle altre nel p2p: prezzo live di
 # btc», poi «se clicco sopra al banner cambia da 24 ore, 1 settimana e un
@@ -34611,6 +35205,13 @@ def _guardie_fusione(con, n, p) -> str | None:
                         "di vendita (sats dentro, un acquisto in corso, un "
                         "ritiro o un versamento in viaggio): ritira i sats o "
                         "aspetta che si chiuda, poi unisci i due account.")
+    # (22 dic 2026) i primi sats di $₿aratto che stanno partendo adesso
+    _cash = globals().get("_cashback_in_viaggio")
+    for chi in (n, p):
+        if _cash and _cash(con, chi["tg_id"]):
+            return ("🎁 I primi sats di $₿aratto di uno dei due account sono "
+                    "in viaggio: aspetta che arrivino, poi unisci i due "
+                    "account.")
     # ...e in quello ON-CHAIN (19 dic 2026, audit 12, punto 5): l'unione non
     # sposta le sue tabelle, e il saldo restava su un account che non c'e'
     # piu' (col conto ancora nella cassa di $₿aratto). Le stesse voci della
@@ -34798,6 +35399,9 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         adesso_unione = int(time.time())
         conflitti = _unione_conflitti(con, n, p)
         conflitti += _unione_semi(con, id_telegram, id_nostr, adesso_unione)
+        _cash = globals().get("_cashback_unisci")
+        if _cash:
+            _cash(con, id_telegram, id_nostr, adesso_unione)
         # GLI ORDINI ON-CHAIN E I CAMBI (5 nov 2026): prima non passavano,
         # e lo storico on-chain della meta' Nostr restava intestato a un
         # account che non c'e' piu'. Le guardie hanno gia' detto che
@@ -57547,6 +58151,20 @@ def _leve_stato():
             _leva("Salvadanaio di vendita: ritiri al giorno a persona",
                   "SALVADANAIO_RITIRI_AL_GIORNO", SALVADANAIO_RITIRI_AL_GIORNO,
                   spento="nessun limite ai ritiri"),
+            # I PRIMI SATS DI $₿ARATTO (22 dic 2026, cashback-sbaratto)
+            _leva("$₿aratto: i primi sats a chi compra (cashback)",
+                  "CASHBACK_SBARATTO_ATTIVO", CASHBACK_SBARATTO_ATTIVO,
+                  acceso="al primo acquisto concluso con $₿aratto Barattolo "
+                         "dà l'1% in sats (massimo 1.000), una volta a "
+                         "persona; serve la chiave del portafoglio cashback",
+                  spento="nessun cashback nuovo; chi ne ha già uno lo può "
+                         "ancora prendere"),
+            _leva("$₿aratto, primi sats: budget totale (sats)",
+                  "CASHBACK_BUDGET_SATS", CASHBACK_BUDGET_SATS,
+                  spento="a zero non ne nascono"),
+            _leva("$₿aratto, primi sats: quanti nuovi al giorno",
+                  "CASHBACK_AL_GIORNO", CASHBACK_AL_GIORNO,
+                  spento="nessun limite al giorno"),
             # GLI INCENTIVI DEL SALVADANAIO (9 dic 2026, incentivi-salvadanaio)
             _leva("Salvadanaio $₿aratto: riacquisto a 0% nel P2P",
                   "SALVADANAIO_RIACQUISTO", SALVADANAIO_RIACQUISTO,
@@ -84799,6 +85417,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # il tetto in euro; i tasti li accende il telefono solo a chi non ha
     # un wallet nel profilo e con un venditore di sats pronto nel libro
     profilo["via_euro"] = via_euro_ammesso(user["id"])
+    # ...e i primi sats di $₿aratto (22 dic 2026, cashback-sbaratto): la
+    # riga in cassa, solo se il budget basta adesso
+    profilo["cashback_promesso"] = cashback_promesso(user["id"])
     profilo["via_euro_max_euro"] = int(VIA_EURO_MAX_EURO or 0)
     # ...e il tetto in sats del giroconto (26 nov 2026, i franchi): in CHF
     # il tetto in euro non c'e' (Andrea), ma oltre questo la riserva non
@@ -139037,7 +139658,8 @@ TIMBRO_CASSAFORTE_AVVISI = "cassaforte_avvisi"
 # no: e' svuotato e chiuso (vedi «UNA CASSAFORTE SENZA DOVERI»).
 CASSAFORTE_AVVISI_NOMI = (("nodo", "Cassaforte"),
                           ("salvadanaio", "Salvadanaio"),
-                          ("riserva", "Riserva giroconti"))
+                          ("riserva", "Riserva giroconti"),
+                          ("cashback", "Primi sats $₿aratto"))
 # le uscite, per tabella della riga che ha pagato (`payout_tentati`)
 _USCITE_DETTE = {
     "rimborsi_asta": "↩️ Rimborso di una puntata d'asta",
@@ -139045,6 +139667,7 @@ _USCITE_DETTE = {
     "salvadanaio_impegni": "🐷 Dal salvadanaio al deposito di un ordine",
     "salvadanaio_ritiri": "🐷 Ritiro dal salvadanaio",
     "giroconti": "🔁 Giroconto della riserva",
+    "cashback_sbaratto": "🎁 Primi sats a chi ha comprato con $₿aratto",
 }
 _TASK_CASSAFORTE_AVVISI = None
 
@@ -186128,6 +186751,10 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
     if ritiri:
         voci.append("un ritiro dal salvadanaio è ancora in viaggio: "
                     "aspetta che arrivi")
+    _cash = globals().get("_cashback_in_viaggio")
+    if _cash and _cash(con, tg):
+        voci.append("i tuoi primi sats di $₿aratto sono in viaggio: "
+                    "aspetta che arrivino")
     # 7) (4 dic 2026, audit della sera, punto 5) un acquisto pagato in
     #    euro col salvadanaio di qualcuno, ancora aperto: i sats bloccati
     #    e gli euro per strada hanno bisogno di chi compra fino alla fine
@@ -186260,6 +186887,7 @@ def _foto_dell_annuncio(valore, annuncio_id: int = 0) -> list:
 # anonimizza).
 CANCELLA_ANONIMIZZA = (
     ("ordini", "compratore_id"), ("ordini", "venditore_id"),
+    ("cashback_sbaratto", "tg_id"),
     ("offerte", "compratore_id"), ("offerte", "venditore_id"),
     ("puntate", "tg_id"), ("puntate", "venditore_id"),
     ("rilanci", "tg_id"), ("rimborsi_asta", "tg_id"),
@@ -186563,6 +187191,15 @@ def esegui_cancellazione(tg_id: int) -> dict:
         if "nota" in _colonne_di(con, "bnb_prenotazioni"):
             con.execute("UPDATE bnb_prenotazioni SET nota='' WHERE "
                         "ospite_id=?", (tg,))
+        # (22 dic 2026) i primi sats di $₿aratto: quelli non presi tornano
+        # nel budget; resta l'impronta, perche' rientrando non se ne abbiano
+        # altri (una volta sola a persona)
+        if _colonne_di(con, "cashback_sbaratto"):
+            con.execute("UPDATE cashback_sbaratto SET bolt11='', impronta=?, "
+                        "chiuso_il=CASE WHEN stato='da_prendere' THEN ? ELSE "
+                        "chiuso_il END, stato=CASE WHEN stato='da_prendere' "
+                        "THEN 'scaduto' ELSE stato END WHERE tg_id=?",
+                        (impronta_account(tg), adesso, tg))
         # --- CIO' CHE RESTA passa al fantasma
         for tab, col in CANCELLA_ANONIMIZZA:
             if col in _colonne_di(con, tab):

@@ -20482,20 +20482,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a0c44844ec';
+const LINGUA_VER = '84147aa8eb';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '0993cb1c86';
+const LINGUA_VER_ES = 'c429480573';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'f06235cf6a';
-const LINGUA_VER_FR = '472769f4fd';
+const LINGUA_VER_DE = 'bc03649426';
+const LINGUA_VER_FR = '03b7baafe8';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22708,6 +22708,10 @@ document.getElementById('cartello')?.remove();</script>
     </div>
     <!-- senza cassetti (19 dic 2026): la spiegazione al posto della barra nera vuota -->
     <div class="sb-pagina-fuori" id="sbPaginaFuori" hidden></div>
+    <!-- I PRIMI SATS (22 dic 2026, cantiere cashback-sbaratto): li scrive
+         renderCashback, solo a chi ne ha da prendere. Fuori dal gruppo
+         nero, che a chi non paga in euro sparisce -->
+    <div id="sbCashback" style="padding:0 16px" hidden></div>
     <div class="sicu">
       <div class="grp grp-sb open sb-pagina" id="grpSbaratto">
         <div class="grp-b">
@@ -60639,6 +60643,85 @@ function renderPaginaSbaratto(){
   sbarattoTestata();
   /* il libro, per chi entra dalla barra in basso senza passare dalla home */
   if (sbarattoRiquadroVivo()) viaEuroLibro(aggiornaSbarattoOggi);
+  caricaCashback();
+}
+/* I PRIMI SATS DI $₿ARATTO (22 dic 2026, cantiere cashback-sbaratto,
+   Andrea: «1%, max 1000 sats, una volta sola a persona»): serve a far
+   aprire il primo wallet, quindi si prende solo con un indirizzo Lightning
+   (o una fattura). Mai chiamarlo sconto o risparmio. */
+let myCashbackPromesso = false;   // la riga in cassa, da /api/me
+let cashbackMio = null;           // {stato, sats, scade}, da /api/sbaratto/cashback
+let cashbackPortato = false;
+/* PURA: la riga prima di «Continua», coi sats di QUESTO acquisto */
+function cashbackRigaCassa(sats){
+  const n = Math.min(1000, Math.floor((Number(sats) || 0) / 100));
+  if (!myCashbackPromesso || n <= 0) return '';
+  return '<div class="via-euro-sotto">🎁 È il tuo primo acquisto con $₿aratto: quando è concluso, Barattolo ti dà fino a '
+    + fmt(n) + ' sats, i tuoi primi sats.</div>';
+}
+async function caricaCashback(){
+  if (DEMO || VETRINA) return;
+  try {
+    const r = await fetch(`${API_BASE}/sbaratto/cashback`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+    if (!r.ok) return;
+    cashbackMio = await r.json();
+  } catch(e) { return; }
+  renderCashback();
+}
+function cashbackHTML(c){
+  if (c.stato === 'in_corso' || c.stato === 'incerto')
+    return `<div class="guida-wallet-box"><div class="gwb-testo"><b>⏳ I tuoi primi sats sono in viaggio</b>
+      <span>Controlliamo che arrivino e ti avvisiamo noi.</span></div></div>`;
+  if (c.stato === 'preso' && c.adesso)
+    return `<div class="guida-wallet-box"><div class="gwb-testo"><b>⚡ I tuoi primi sats sono arrivati</b>
+      <span>Apri il tuo wallet: ci trovi ${fmt(c.sats)} sats.</span></div></div>`;
+  if (c.stato !== 'da_prendere') return '';
+  const giorno = new Date(c.scade * 1000).toLocaleDateString('it-IT', {day: 'numeric', month: 'long'});
+  return `<div class="guida-wallet-box">
+    <div class="gwb-testo"><b>🎁 I tuoi primi sats: ${fmt(c.sats)}</b>
+      <span>Te li dà Barattolo per il tuo primo acquisto con $₿aratto. Scrivi dove mandarli entro il ${esc(giorno)}.</span></div>
+    <div class="field" style="margin:0"><label for="cashbackDove">Il tuo indirizzo Lightning, o una fattura da ${fmt(c.sats)} sats</label>
+      <input id="cashbackDove" value="${esc(myLnAddress || '')}" placeholder="nome@walletofsatoshi.com"
+             autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+    <button type="button" class="btn primary" onclick="prendiCashback(this)">⚡ Prendi i tuoi sats</button>
+    ${rigaGuidaWallet('incassa')}
+  </div>`;
+}
+function renderCashback(){
+  const box = el('sbCashback');
+  if (!box) return;
+  /* chi sta scrivendo l'indirizzo non se lo vede cancellare */
+  const scritto = (el('cashbackDove')?.value || '').trim();
+  const h = cashbackMio ? cashbackHTML(cashbackMio) : '';
+  box.hidden = !h;
+  box.innerHTML = h;
+  if (scritto && el('cashbackDove')) el('cashbackDove').value = scritto;
+  /* dal tasto del bot (`/?sbaratto=1`) la pagina scende sul salvadanaio:
+     chi ha i primi sats da prendere deve vedere quelli */
+  if (h && SBARATTO_URL && !cashbackPortato) {
+    cashbackPortato = true;
+    setTimeout(() => box.scrollIntoView({behavior: 'auto', block: 'center'}), 160);
+  }
+}
+async function prendiCashback(btn){
+  haptic();
+  const dove = (el('cashbackDove')?.value || '').trim();
+  if (!dove) { toast('Scrivi il tuo indirizzo Lightning'); return; }
+  const fattura = /^(?:lightning:)?ln(?:bc|tb)/i.test(dove) && !dove.includes('@');
+  const ripristina = bottoneInAttesa(btn);
+  let r = null, d = {};
+  try {
+    r = await fetch(`${API_BASE}/sbaratto/cashback`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(fattura ? {invoice: dove} : {ln_address: dove})});
+    d = await r.json().catch(() => ({}));
+  } catch(e) { r = null; }
+  ripristina();
+  if (!r) { toast('Non è partito, riprova'); caricaCashback(); return; }
+  if (!r.ok) { toast(d.detail || 'Indirizzo non accettato, ricontrolla', 6000); return; }
+  if (d.stato === 'da_prendere') { toast('I sats non sono partiti: riprova fra poco, o usa un altro wallet', 6000); return; }
+  cashbackMio = Object.assign({}, cashbackMio, {stato: d.stato, adesso: true});
+  renderCashback();
 }
 /* LA BARRA NERA VUOTA (19 dic 2026, controllo grafico): a chi non puo' usare
    $₿aratto (il sito senza accesso, chi non paga in euro) tutti i cassetti del
@@ -112482,6 +112565,7 @@ function renderViaEuro(){
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : vcO ? esc(segno) : 'euro') + '.</div>'
     + viaEuroMetodoSparito(viaEuroSats) + metodi
+    + cashbackRigaCassa(viaEuroSats)
     + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
@@ -112513,6 +112597,7 @@ function renderViaEuroDiviso(box, o){
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
     + viaEuroMetodoSparito(viaEuroSats) + metodi
+    + cashbackRigaCassa(viaEuroSats)
     + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
@@ -116770,6 +116855,7 @@ function renderViaEuroChiedi(fissi){
     + '<div class="via-euro-sotto">prezzo ' + centesimiTestoP2P(prezzo) + ' € + '
     + centesimiTestoP2P(Math.max(0, c.euro - prezzo)) + ' € di cambio</div>'
     + '<div class="via-euro-sotto">Chiediamo a chi vende sats se te li vende: può volerci qualche minuto.</div>'
+    + cashbackRigaCassa(viaEuroSats)
     + '<button type="button" class="btn primary" onclick="viaEuroChiedi()">Continua</button>';
 }
 function renderViaEuroCerco(){
@@ -164401,6 +164487,7 @@ async function avvia(){
     myP2PBitcoinOnly = !!me.p2p_bitcoin_only;
     /* ...e «Non hai sats?» alla cassa (23 nov 2026, giroconto interno) */
     myViaEuro = !!me.via_euro;
+    myCashbackPromesso = !!me.cashback_promesso;
     myViaEuroMax = Math.max(0, Math.floor(Number(me.via_euro_max_euro) || 0));
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
     mySbarattoTetto = Math.max(0, Math.floor(Number(me.sbaratto_tetto_articolo) || 0));

@@ -1900,3 +1900,31 @@ sudo systemctl start barattolo-collaudo-pulizia.service && sudo journalctl -u ba
 ```
 L'ultimo deve dire «🧹 collaudo: repo compattato». Il disco oggi è al
 22%: l'avviso al bot arriva solo sopra l'80%.
+
+## 52. I primi sats di $₿aratto: il portafoglio e le leve (22 dic 2026, cantiere cashback-sbaratto, #55; dopo la promozione, quando vuoi accenderlo)
+È un salvadanaio a parte per i regali: finché non lo riempi, non regala niente.
+1. In LNbits del nodo crea un portafoglio nuovo, nome «Cashback». Mettici i
+   sats che vuoi regalare più un piccolo margine per la rete (per 100.000
+   sats di budget, circa 102.000: puoi anche cominciare con meno).
+2. Copia la sua **Admin key** (è segreta: mai in chat). Sul VPS, un comando
+   alla volta:
+```
+sudo cp -p /srv/barattolo/config.py /srv/barattolo/config.py.prima-cashback
+```
+```
+grep -n "CASHBACK" /srv/barattolo/config.py
+```
+   Se non esce niente, vai avanti (se esce qualcosa, fermati e chiedi).
+```
+read -s -p "Admin key del portafoglio Cashback: " K && printf '\nLNBITS_CASHBACK_ADMIN_KEY = "%s"\nCASHBACK_SBARATTO_ATTIVO = True\nCASHBACK_BUDGET_SATS = 100_000\nCASHBACK_AL_GIORNO = 10\n' "$K" | sudo tee -a /srv/barattolo/config.py > /dev/null; unset K
+```
+```
+sudo systemctl restart barattolo
+```
+3. Guarda «⚙️ Stato delle leve»: «$₿aratto: i primi sats a chi compra
+   (cashback)» accesa. Finché $₿aratto è solo per moderatori e ammessi, lo
+   vedono solo loro.
+4. La prova: con un account ammesso che NON ha mai concluso un acquisto con
+   $₿aratto (chi ne ha già uno, anche un moderatore, non è al suo primo).
+Per spegnere: la leva dal pannello. Chi ha già i sats da prendere li può
+ancora prendere: per fermare anche quelli, svuota il portafoglio.

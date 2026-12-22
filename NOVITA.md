@@ -2290,3 +2290,9 @@ frase: Se chi vende offre lo sconto con $₿aratto, adesso vale anche nel carrel
 dove: carrello → Acquista → «Non hai sats?» → il tasto «$₿aratto».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-22 · cashback-sbaratto
+frase: Al tuo primo acquisto pagato in euro con $₿aratto Barattolo ti dà l'1% in sats, fino a 1.000, una volta sola: i tuoi primi sats. Per prenderli basta un indirizzo Lightning, e se non hai un wallet ti spieghiamo come aprirlo. Hai 30 giorni.
+dove: cassa → $₿aratto, la riga 🎁 prima di «Continua»; a ordine concluso, il messaggio del bot e il riquadro «🎁 I tuoi primi sats» in cima alla pagina $₿aratto.
+leva: CASHBACK_SBARATTO_ATTIVO spenta di serie
+pubblico: no

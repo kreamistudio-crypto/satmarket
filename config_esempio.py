@@ -1995,6 +1995,21 @@ SALVADANAIO_DIVISO = True
 # quanti ritiri al giorno puo' fare una persona (le commissioni di rete
 # dei ritiri le paga il portafoglio); 0 = nessun limite
 SALVADANAIO_RITIRI_AL_GIORNO = 5
+# I PRIMI SATS DI $₿ARATTO (22 dic 2026, Andrea: «1%, max 1000 sats, una
+# volta sola a persona»): al primo acquisto concluso con $₿aratto Barattolo
+# regala l'1% in sats, che si prende dando un indirizzo Lightning entro 30
+# giorni. Serve a far aprire il primo wallet. False = niente cashback nuovi
+CASHBACK_SBARATTO_ATTIVO = False
+# La chiave ADMIN del portafoglio «cashback», sulla stessa cassaforte nodo
+# (LNBITS_NODO_URL) ma portafoglio DIVERSO da depositi, riserva e
+# salvadanaio: ci stanno SOLO i sats che Barattolo regala. SEGRETA. Vuota o
+# segnaposto = niente cashback, anche a leva accesa.
+LNBITS_CASHBACK_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_CASHBACK"
+# quanti sats si regalano IN TUTTO (presi e promessi; quelli scaduti
+# tornano liberi). A budget finito la riga in cassa sparisce. 0 = nessuno
+CASHBACK_BUDGET_SATS = 100_000
+# quanti cashback nuovi nascono al massimo in 24 ore; 0 = senza limite
+CASHBACK_AL_GIORNO = 10
 # GLI INCENTIVI DEL SALVADANAIO (9 dic 2026, Andrea e Alan): il RIACQUISTO
 # A 0% — chi ha venduto dal salvadanaio, quando ricompra BTC nel P2P si
 # ritrova nel salvadanaio la sua meta' della commissione, fino a quanti
