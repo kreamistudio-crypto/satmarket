@@ -41040,6 +41040,21 @@ il foglio `estrazioneSheet`).
   (`toccaSbarattoRiquadro`); la «i» riapre i passi. Niente spunta nei
   Filtri. La proposta del bot: `SBARATTO_SCONTO_PROPOSTA` = 10.
   Il perché: CANTIERI, «Lo sconto $₿aratto per articolo».
+  DAL 22 DIC 2026 SI VEDE E SI FILTRA («$₿ARATTO SCONTATO», cantiere
+  sbaratto-scontato): `sbarattoConSconto(l)` (gemello di `_where_sbaratto`)
+  mette `.card.sbs` e la targa `sbarattoTarga()` in fondo alla card, e la
+  stessa più grande nella scheda; il contorno (`--sbs-bordo`) è nero, chiaro
+  di notte, e cede a promozione, lampo e sconto. Il filtro è il riquadro
+  largo `sbarattoScontatoRiquadro` in fondo a `#occasioniBanner`
+  (`toccaScoperta('sbaratto')` → `filtroSbaratto` → `solo_sbaratto`), che
+  c'è con `occasioni.sbaratto`. Nella pagina $₿aratto `sbarattoTestata`
+  sceglie fra la testata del salvadanaio e quella di chi compra
+  (`.sb-scena.compra`), `aggiornaSbarattoOggi` scrive quanto costa oggi
+  (`sbarattoOggiHTML`, il numero della pillola in home, al più di un giorno
+  fa) e `vaiSbarattoScontati` porta in home col filtro acceso.
+  Sotto, due tendine (`.sb-porta-acc`: `#accSbCompri` coi tre passi,
+  `#accSbaratto`), senza etichetta sopra.
+  Il perché: CANTIERI, «$₿aratto scontato».
 
   «Non hai sats?». Solo Lightning. Il perché: CANTIERI, «Lo sconto
   Sbaratto offerto da chi vende».

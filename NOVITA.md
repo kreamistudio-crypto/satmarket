@@ -2230,3 +2230,9 @@ frase: Le sezioni di Barattolo ora stanno larghe anche sul tablet (dritto o gira
 dove: Esplora → una linguetta delle sezioni (B&B, Libri, Motori, Lavoro, Gift card, Mangiare, Olistica), da tablet o computer.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-22 · sbaratto-scontato
+frase: Paghi in euro con $₿aratto? Ora vedi subito gli articoli dove chi vende ti sconta la commissione: hanno la targa «$₿aratto scontato», e in home c'è un tasto che mostra solo quelli. La pagina $₿aratto ora parte da due domande: «Vuoi comprare nel mercatino?» e «Vendi? Offri la commissione», e in alto dice quanto costa oggi.
+dove: home → riquadro «$₿aratto scontato», sotto «Aste» e «In palio»; tasto nero «$₿aratto» → pagina $₿aratto. Chi vende: pagina $₿aratto → «🏷 Vendi? Offri la commissione».
+leva: SBARATTO_SCONTO_ATTIVO
+pubblico: sì

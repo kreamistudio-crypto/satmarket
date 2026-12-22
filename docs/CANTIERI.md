@@ -104603,3 +104603,17 @@ PROVATO. `python collaudi_ci.py collaudo_gift_card_casi_limite
 collaudo_bitpost_gift_card`: 2 verdi. Controprova: tolta la cura del
 webhook, 2 rosse (49/2). NON PROVATO: niente contro Bitpost vero (né beta
 né www); il giro vero è la lista a mano.
+
+## $₿aratto scontato: la targa sulla card, il filtro grosso in home e la pagina di chi compra (22 dic 2026, cantiere sbaratto-scontato; Andrea: «c'è la possibilità di etichettare o di identificare chi offre la commissione di sbaratto, magari di filtrare quell'annuncio?»)
+
+COM'ERA. Lo sconto di chi vende si vedeva solo in cassa: il bollino «$₿aratto gratis» era stato tolto il 7 dic («gratis» era falso coi premi alti del P2P) e il filtro, dall'8 dic, stava nel codice senza un tasto. Il tasto nero in alto portava tutti a una pagina che prometteva «Metti i sats e guadagni a ogni vendita», anche chi un salvadanaio non lo può aprire: dal 23 dic l'acquisto è di tutti, il salvadanaio di pochi.
+
+DECISO DA ANDREA, sulle bozze. (1) LA CARD: in fondo la targa scura «$₿aratto scontato» con le due monete (la A fra sei); la stessa, più grande, nella scheda. Si dice «scontato», che è vero a qualunque premio: chi vende sconta, quanto si paga lo dice la cassa. (2) IL CONTORNO NERO, chiaro col tema scuro: nella bozza era arancio, e Andrea l'ha fermato («c'è già chi paga la promozione che ha il bordo arancio»). Ogni colore ha già il suo padrone: arancio la promozione, rosso la lampo, verde lo sconto carrello, petrolio l'asta. Chi ha già uno di quei contorni lo tiene, e la targa resta. (3) IL FILTRO è un riquadro largo sotto «Aste» e «In palio», solo col titolo («senza il testo sotto»). C'è se almeno un articolo c'è (`occasioni.sbaratto`), come «In palio». (4) LA PAGINA: senza salvadanaio la testata è «Non hai sats? Compra in euro» con le monete; in alto, sempre in vista, quanto costa oggi, nero per la commissione, verde e più grande per lo sconto («lo metti più in evidenza»); sotto DUE TENDINE chiuse, «Vuoi comprare nel mercatino?» (i tre passi e «Vedi gli articoli scontati») e «Vendi? Offri la commissione» («escono fuori due tendine [...] qualcosa di chiaro che faccia capire che cosa stai facendo»), al posto delle due sezioni aperte del 10 dic. Chi ha il salvadanaio lo vede ancora sopra.
+
+SCARTATE: la spunta nei Filtri (troppo nascosta), le card B-F (monete accanto al prezzo, tutta nera, targa in alto, nastro, targa sul cartellino), il contorno blu, nessun contorno, il tasto in alto che filtra e basta (chi arriva la prima volta non saprebbe cos'è $₿aratto).
+
+IL NUMERO DI OGGI è quello della pillola in home, cioè il caso migliore: per questo «a partire da» e «sconto fino al», e sotto «La cifra esatta la vedi in cassa, prima di pagare.». La pillola tiene l'ultimo numero visto per una settimana; qui c'è scritto «oggi», e vale al più un giorno.
+
+PROVATO in locale, coi dati della demo: card, scheda, home e pagina a 360 (chiaro e scuro), home a 320 e a 1440. Prove nuove in `prove_sbaratto_articolo` con la controprova del segno; la vecchia «NIENTE BOLLINO» ora vieta «gratis», non la targa. MAI visto su un telefono vero né con articoli scontati veri.
+
+DA GUARDARE: dopo la promozione, il riquadro in home e la pagina con un account senza salvadanaio; su un articolo da pochi euro l'arrotondamento può mangiarsi lo sconto, e la targa c'è lo stesso.

@@ -22882,6 +22882,10 @@ SBARATTO_SCONTO_PREMIO_MAX = 5
 # sta sotto il tetto di chi vende. Col libro tutto a premi alti (20%) il
 # bollino diceva il falso. Lo sconto resta, e si vede solo in cassa, dove
 # la cifra si fa sul libro vero (CANTIERI, «VIA IL BOLLINO»).
+# E' TORNATO, MA DICE UN'ALTRA COSA (22 dic 2026, Andrea: «identificare chi
+# offre la commissione [...] e filtrare»): la targa «$₿aratto scontato»
+# promette solo quello che chi vende fa davvero, scontare, a qualunque
+# premio del libro; «gratis» resta fuori.
 
 
 def _tabelle_sbaratto(con) -> None:

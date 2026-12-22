@@ -58420,7 +58420,9 @@ def prove_scoprire_quadra():
           (True, True), ("const aste = !vistaBarattolo;" in mini,
                          # (7 dic 2026) ...e dopo tutti la striscia $₿aratto,
                          # salita fra la mensola ed «Esplora» il 9 dic
-                         "+ (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '');\n}" in mini))
+                         # e dal 22 dic 2026 «$₿aratto scontato», l'ultimo
+                         "+ (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '')\n"
+                         "    + (scontato ? sbarattoScontatoRiquadro() : '');\n}" in mini))
     prova("...nella colonna di SINISTRA, misura delle sorelle", True,
           bool(re.search(r"\.scoprire-card\.occ-aste\{grid-column:1;\s*"
                          r"aspect-ratio:160/68", mini)))
@@ -58559,6 +58561,8 @@ function inPalioAttivo(){ return false; }
 function inPalioRiquadro(){ return ''; }
 let filtroPalio = false;
 const ASTE_RIQUADRO = '';
+/* ...e «$₿aratto scontato» (22 dic 2026), col suo banco in prove_sbaratto_articolo */
+function sbarattoFiltroVivo(){ return false; }
 /* ...e la striscia «$₿aratto gratis» (7 dic 2026, cantiere
    sbaratto-articolo): ha il suo banco in prove_sbaratto_articolo; qui
    spenta, col suo filtro (dal 9 dic il tasto fra la mensola ed «Esplora») */
@@ -242891,7 +242895,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           'id="accSbaratto"' in mini
           # (8 dic 2026, «un cassetto solo») il logo e' passato al gruppo
           # nero di $₿aratto: qui la riga con l'icona e la frase approvata
-          and ('<span class="em">🏷</span><span class="tit2"><span>Offri la commissione '
+          and ('<span class="em">🏷</span><span class="tit2"><span>Vendi? Offri la commissione '
                '<span class="conta" id="sbarattoConta"></span></span><small>La sconti tu a chi '
                'compra in euro: vendi prima.</small></span>') in mini
           and "Sbaratto gratis <span class=\"conta\"" not in mini
@@ -243839,10 +243843,89 @@ console.log(JSON.stringify(out));
           and "|| filtroPalio || filtroSbaratto) return false;" in _fn_js(mini, "function vetrinaNuda(){")
           and "if (filtroSbaratto) data = data.filter(l => sbarattoConSconto(l));" in mini
           and "filtroSbarattoRiga" not in mini and "filtroSbarattoInp" not in mini)
-    prova("NIENTE BOLLINO (card di Andrea, 7 dic sera): ne' sulla card ne' "
-          "nella scheda, ne' le sue classi", True,
+    prova("IL BOLLINO «GRATIS» NON TORNA (card di Andrea, 7 dic sera): ne' "
+          "sulla card ne' nella scheda, ne' le sue classi; la targa del 22 dic "
+          "dice «scontato»", True,
           all(x not in mini for x in ("sbarattoGratis", "sbarattoBollino",
-                                       "card-sbaratto", "pill-sbaratto")))
+                                       "card-sbaratto", "pill-sbaratto"))
+          and "gratis" not in _fn_js(mini, "function sbarattoTarga(scheda){"))
+    # (22 dic 2026, cantiere sbaratto-scontato; Andrea: «identificare chi
+    # offre la commissione di sbaratto [...] e filtrare») la targa e il filtro
+    _card = mini[mini.index("const cardHTML ="):mini.index("function spegniReparto(){")]
+    prova("«$₿aratto scontato»: la targa sulla card e nella scheda, col giudice "
+          "del filtro (`sbarattoConSconto`)", (1, 1, True, True),
+          (_card.count("const sbs = sbarattoConSconto(l);"),
+           _card.count("</div>${sbs ? sbarattoTarga() : ''}\n      </a>"),
+           "${sbs?' sbs':''}" in _card,
+           "${sbarattoConSconto(l) ? sbarattoTarga(true) : ''}" in mini))
+    _css = mini[mini.index("  .card.sbs{"):mini.index("  .sbs-targa{")]
+    prova("...il contorno e' nero (chiaro di notte) e MAI arancio, che e' di chi "
+          "paga la promozione; promozione, lampo e sconto tengono il loro", True,
+          "--sbs-bordo:#1C1916}" in _css
+          and 'html[data-tema="scuro"] .card.sbs{--sbs-bordo:#F3E3C3}' in _css
+          and ".card.sbs:not(.sponsor):not(.in-lampo):not(.in-sconto){" in _css
+          and not re.search(r"#FF8A00|#F7931A|255,138,0", _css))
+    ro2 = _fn_js(mini, "function renderOccasioni(){")
+    prova("...e il riquadro largo della home e' l'ultimo, sotto «Aste» e «In "
+          "palio»: c'e' se la busta dice che un articolo c'e', o se e' acceso; "
+          "la firma sa quando ridisegnarlo", True,
+          "const scontato = !vistaBarattolo && (sbarattoFiltroVivo() || filtroSbaratto);" in ro2
+          and "+ (scontato ? '|sbaratto' + (filtroSbaratto ? '!' : '') : '')" in ro2
+          and ro2.index("inPalioRiquadro() : ''") < ro2.index("sbarattoScontatoRiquadro() : ''")
+          and "return sbarattoRiquadroVivo() && !!(occasioniServer && occasioniServer.sbaratto);"
+              in _fn_js(mini, "function sbarattoFiltroVivo(){")
+          and mini.count("onclick=\"toccaScoperta('sbaratto')\"") == 1)
+    banco_o = ("""
+let sdStato = null, mySalvadanaio = false, valuta = 'EUR', filtroSbaratto = false, passi = [];
+const classi = {}, frase = {dataset: {}, textContent: '', closest: () => ({classList: {toggle: (c, v) => { classi[c] = v; }}})};
+function el(id){ return id === 'sbScenaFrase' ? frase : {}; }
+function viaEuroValuta(){ return valuta; }
+function haptic(){} function go(v){ passi.push('go ' + v); }
+function toccaScoperta(id){ passi.push('tocca ' + id); filtroSbaratto = !filtroSbaratto; }
+function scorriSottoHeader(){ passi.push('scorri'); }
+const SB_FRASE_SALVADANAIO = 'Metti i sats e guadagni a ogni vendita';
+""" + "\n".join(_fn_js(mini, f) for f in (
+        "function sbarattoTestata(){", "function sbarattoOggiHTML(c){",
+        "function vaiSbarattoScontati(){")) + """
+const f = () => { sbarattoTestata(); return [frase.textContent, classi.compra]; };
+const testo = h => h.replace(/<[^>]+>/g, '|');
+const out = {senza: f()};
+valuta = 'CHF'; out.chf = f(); valuta = 'EUR';
+mySalvadanaio = true; out.mio = f();
+mySalvadanaio = false; sdStato = {attivo: true}; out.stato = f();
+out.oggi = [3.24, -1.5, 0, -0.04, null, undefined, NaN].map(sbarattoOggiHTML).map(testo);
+out.verde = [3.24, -1.5].map(c => sbarattoOggiHTML(c).indexOf('sb-oggi sc') > 0);
+vaiSbarattoScontati(); vaiSbarattoScontati(); out.passi = passi; out.acceso = filtroSbaratto;
+console.log(JSON.stringify(out));
+""")
+    rq = _node_banco(banco_o)
+    if rq is None:
+        salta("la pagina $₿aratto di chi compra", "node non c'e'")
+    else:
+        prova("la pagina: senza salvadanaio la testata parla a chi compra (in "
+              "franchi a chi paga in franchi), col salvadanaio e' quella di sempre",
+              [["Non hai sats? Compra in euro", True], ["Non hai sats? Compra in franchi", True],
+               ["Metti i sats e guadagni a ogni vendita", False],
+               ["Metti i sats e guadagni a ogni vendita", False]],
+              [rq["senza"], rq["chf"], rq["mio"], rq["stato"]])
+        prova("quanto costa oggi: «a partire da» per la commissione, «sconto fino "
+              "al» e verde quando si paga meno; senza un numero niente riquadro",
+              (True, True, True, True, ["", "", ""], [False, True]),
+              ("|a partire da|+3,2%|" in rq["oggi"][0],
+               "|sconto fino al|1,5%|" in rq["oggi"][1] and "paghi meno" in rq["oggi"][1],
+               "+0,0%" in rq["oggi"][2], "sconto" not in rq["oggi"][3],
+               rq["oggi"][4:], rq["verde"]))
+        prova("«Vedi gli articoli scontati» accende il filtro, e toccato due "
+              "volte non lo spegne", (["go esplora", "tocca sbaratto", "go esplora", "scorri"], True),
+              (rq["passi"], rq["acceso"]))
+        rq2 = _node_banco(banco_o.replace("return r < 0", "return r > 0"))
+        prova("controprova: col segno rovesciato il verde andrebbe a chi paga di "
+              "piu'", [True, False], (rq2 or {}).get("verde"))
+    prova("...il numero e' quello della pillola in home, e «oggi» vale al piu' "
+          "un giorno", True,
+          "sbarattoCostoRicordato(sbarattoCostoHome(), 0, 24 * 3600 * 1000)" in _fn_js(mini, "function aggiornaSbarattoOggi(){")
+          and "aggiornaSbarattoOggi();" in _fn_js(mini, "function sbarattoHomeRinfresca(){")
+          and "(vale || SB_HOME_COSTO_MAX_MS)" in _fn_js(mini, "function sbarattoCostoRicordato(c, adesso, vale){"))
     # (8 dic 2026 sera) il foglio dei passi e' caduto: i passi stanno
     # nella pagina $₿aratto, in «Quando compri», scritti a ogni ingresso
     prova("il foglio dei passi non c'e' piu': i passi stanno nella pagina "
@@ -243861,7 +243944,7 @@ console.log(JSON.stringify(out));
           True,
           '<div id="sbHome" style="display:none" role="button" tabindex="0"' in _home
           and not re.search(r"sbarattoRiquadro(?!Vivo)", mini) and "occ-sbaratto" not in mini
-          and "renderSbarattoHome();" in ro and "sbaratto" not in ro.split("renderSbarattoHome();")[1]
+          and "renderSbarattoHome();" in ro and "vaiSbaratto" not in ro.split("renderSbarattoHome();")[1]
           and "const si = !vistaBarattolo && sbarattoRiquadroVivo();" in rh
           and "box.style.display = si ? '' : 'none';" in rh
           and "viaEuroLibro(renderSbarattoHome);" in rh
@@ -243871,7 +243954,7 @@ console.log(JSON.stringify(out));
           # dall'inizio, senza scendere a «Quando compri»
           and "vaiSbaratto();\n}" in _fn_js(mini, "function vaiSbarattoCompri(){")
           and "scrollIntoView" not in _fn_js(mini, "function vaiSbarattoCompri(){")
-          and '<div class="grp-sez sb-sez-sd" id="sbSezCompri">Compri nel mercatino<small>Un articolo, pagando in euro.</small></div>' in mini)
+          and "Vuoi comprare nel mercatino?" in mini)
     prova("...con lo sconto si fa verde anche la luce della mensola, il foglio "
           "di «Esplora» no (Andrea: «deve rimanere come era prima»)", True,
           "mensola.classList.toggle('sb-sconto', sc);" in rh
@@ -243991,7 +244074,7 @@ const MEM = {}, localStorage = {getItem: k => (k in MEM ? MEM[k] : null), setIte
         + _fn_js(mini, "function sbarattoHomeRinfresca(){")
         + _riga_js(mini, "const SB_HOME_COSTO_CHIAVE = ")
         + _riga_js(mini, "const SB_HOME_COSTO_MAX_MS = ")
-        + _fn_js(mini, "function sbarattoCostoRicordato(c, adesso){")
+        + _fn_js(mini, "function sbarattoCostoRicordato(c, adesso, vale){")
         + """
 const O = {id: 'a', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2, euro: 10, euroMax: 500};
 const out = {};
@@ -246356,8 +246439,7 @@ console.log(JSON.stringify(r));
           "«Quando compri» e «Offri la commissione», e nasce nascosto", True,
           '<div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">' in _pag
           and _pag.index('id="grpSbaratto"') < _pag.index('id="accSalvadanaio"')
-          < _pag.index('<div class="grp-sez sb-sez-sd" id="sbSezCompri">Compri nel mercatino<small>Un articolo, pagando in euro.</small></div>')
-          < _pag.index('<div class="grp-sez sb-sez-sd">Vendi nel mercatino<small>I tuoi articoli, a chi paga in euro.</small></div>') < _pag.index('id="accSbaratto"')
+          < _pag.index('id="sbOggi"') < _pag.index('id="accSbCompri"') < _pag.index('id="accSbaratto"')
           and ".acc.sb-pag-sd>.acc-h{display:none}" in mini
           and ('<span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">'
                'Metti qui i sats: chi paga in euro li prende subito.</small></span>') in mini
@@ -246464,13 +246546,20 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
     # le due sezioni della pagina dicono il mercatino e l'oggetto, con la
     # riga sotto vestita come quella del salvadanaio; i titoli vecchi non
     # tornano nella pagina (nel Profilo i gruppi restano, e sono altro)
-    prova("...nella pagina le sezioni sono «Compri nel mercatino» e «Vendi nel "
-          "mercatino», con la riga dell'oggetto sotto, e i titoli vecchi non ci sono", True,
-          "Un articolo, pagando in euro.</small>" in _pag
-          and "I tuoi articoli, a chi paga in euro.</small>" in _pag
-          and _pag.count('class="grp-sez sb-sez-sd"') == 3
-          and ">Quando compri<" not in _pag and ">Quando vendi<" not in _pag
-          and '"Compri nel mercatino": "You buy at the market"' in open(os.path.join("lingua", "en.js"), encoding="utf-8").read())
+    # (22 dic 2026, Andrea: «escono fuori due tendine con scritto vuoi
+    # comprare nel mercatino, oppure offri una commissione») le due sezioni
+    # aperte sono diventate due tendine chiuse, con la domanda nel titolo
+    prova("...nella pagina due tendine CHIUSE, «Vuoi comprare nel mercatino?» coi "
+          "tre passi dentro e «Vendi? Offri la commissione», senza etichette "
+          "sopra; i titoli vecchi non ci sono", True,
+          '<div class="acc sb-porta-acc" id="accSbCompri" style="display:none">' in _pag
+          and '<div class="acc sb-porta-acc" id="accSbaratto" style="display:none">' in _pag
+          and _pag.index('id="accSbCompri"') < _pag.index('id="sbPaginaPassi"') < _pag.index('id="accSbaratto"')
+          and _pag.count('class="grp-sez sb-sez-sd"') == 1
+          and ">Quando compri<" not in _pag and ">Quando vendi<" not in _pag)
+    prova("...e l'etichetta «Il tuo salvadanaio» finisce prima delle tendine: a "
+          "chi non ce l'ha non resta in cima da sola", True,
+          "&& !n.classList.contains('sb-porta-acc'); n = n.nextElementSibling)" in _fn_js(mini, "function aggiornaGruppiProfilo(){"))
     # (8 dic 2026) la porta nera e' caduta: il gruppo $₿aratto E' la porta,
     # nello stesso punto, e lo stato scende nella riga del salvadanaio
     _rp = _fn_js(mini, "function renderPortaSalvadanaio(si){")
