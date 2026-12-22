@@ -104630,4 +104630,6 @@ COM'È FATTO. In `TAPPE_TOUR_SB` il campo `senza` accanto a `testo`, scelto da `
 
 PROVATO. `prove_tutorial_sbaratto` esegue le tappe in node per i tre casi (senza, con, in franchi) e l'apertura nei due, con la controprova del testo di ieri. Apertura guardata a 390 nei due casi, su una pagina di prova col CSS vero. MAI visto su un telefono.
 
+NELLE ALTRE LINGUE (22 dic 2026, revisione della promozione; Andrea: «Traducilo in tutte le altre lingue»). Le due tappe e la frase della card «Se compri» restavano in italiano in en, es, de e fr, dal 10 dic: il logo $₿aratto entrava nella frase prima della traduzione, e il traduttore vedeva due pezzi che non sono chiavi. Le traduzioni c'erano già. Ora `tappeTourSb` e `carteTourSb` traducono la frase intera e poi mettono logo e moneta. Una prova per lingua, rossa col codice di prima; tutte le schermate rilette nel browser nelle quattro lingue, in euro e in franchi, con e senza salvadanaio.
+
 DA GUARDARE: a promozione fatta, Andrea accende la leva dal pannello; meglio guardarlo anche con un account senza salvadanaio.

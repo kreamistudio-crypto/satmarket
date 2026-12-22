@@ -271064,8 +271064,35 @@ console.log(JSON.stringify([t({}), t({salvadanaio: true}), t({chf: true})]));
     prova("LE DUE TAPPE: «il tuo salvadanaio» solo a chi ce l'ha, in franchi «franchi»",
           [[casa % "euro", senza], [casa % "euro", con], [casa % "franchi", senza]], tt)
     prova("controprova: col testo di ieri per tutti il banco diventa rosso", False,
-          (_node_banco(banco_t.replace("o.salvadanaio ? t.testo : t.senza || t.testo", "t.testo", 1))
+          (_node_banco(banco_t.replace("o.salvadanaio ? x.testo : x.senza || x.testo", "x.testo", 1))
            or [[None, senza]])[0][1] == senza)
+    # (22 dic 2026, revisione della promozione) nelle altre lingue: la frase
+    # intera va al traduttore PRIMA del logo, sennò resta in italiano
+    chiavi_t = [x.replace("<LOGO>", "{LOGO}") for x in (casa % "{SOLDI}", senza, con)] + ["euro", "franchi"]
+    # la card «Se compri» ha lo stesso guaio: il logo in mezzo alla frase
+    compri_t = ("Scegli l'articolo e in cassa tocca {}. Paghi come fai sempre: bonifico "
+                "istantaneo, Satispay, Revolut… o la tua crypto.")
+    chiavi_t.append(compri_t)
+    for lg in ("en", "es", "de", "fr"):
+        diz = {}
+        for riga in open(f"lingua/{lg}.js", encoding="utf-8"):
+            m = re.match(r'\s*("(?:[^"\\]|\\.)*"):\s*("(?:[^"\\]|\\.)*"),?\s*$', riga)
+            if m and json.loads(m.group(1)) in chiavi_t:
+                diz[json.loads(m.group(1))] = json.loads(m.group(2))
+        reso = _node_banco("globalThis.t = s => (" + json.dumps(diz) + ")[s] || s;\n"
+                           + banco_t.replace("const t = o =>", "const tappe = o =>")
+                             .replace("[t({}), t({salvadanaio: true}), t({chf: true})]",
+                                      "[tappe({}), tappe({salvadanaio: true}), tappe({chf: true})]"))
+
+        def _r(k, soldi="euro"):
+            return diz.get(k, "manca " + k).replace("{LOGO}", "<LOGO>").replace("{SOLDI}", diz.get(soldi, "manca"))
+        prova(f"...e in {lg} le tappe escono tradotte, col logo e la moneta", (6, [
+            [_r(chiavi_t[0]), _r(chiavi_t[1])], [_r(chiavi_t[0]), _r(chiavi_t[2])],
+            [_r(chiavi_t[0], "franchi"), _r(chiavi_t[1])]]), (len(diz), reso))
+        card = _node_banco("globalThis.t = s => (" + json.dumps(diz) + ")[s] || s;\n" + banco_c)
+        prova(f"...e in {lg} anche la frase col logo della card «Se compri»", True,
+              '<p class="tsb-p">' + diz.get(compri_t, "manca").replace("{}", "<LOGO>") + "</p>"
+              in ((card or {}).get("testi") or [""])[0])
 
     # --- 5) I FILI: apertura dell'app, navigazione, gli altri tour --------
     # (13 dic 2026) fra i due, il tutorial delle sezioni: parte solo se

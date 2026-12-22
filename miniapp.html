@@ -45546,11 +45546,13 @@ let tourSbCarte = [];
    salvadanaio (lo dice il server in /api/me); in franchi «franchi» */
 function carteTourSb(o){
   const soldi = o.chf ? 'franchi' : 'euro';
-  const logo = viaEuroLogo();
+  /* tradotta intera, poi il logo: la ragione sta in `tappeTourSb` */
+  const compri = 'Scegli l\'articolo e in cassa tocca {}. Paghi come fai sempre: bonifico istantaneo, Satispay, Revolut… o la tua crypto.';
+  const comeCompri = (typeof globalThis.t === 'function' ? globalThis.t(compri) : compri).replace('{}', viaEuroLogo());
   const carte = [
     {chi: 'compri', fig: figCompraTourSb(), eti: 'SE COMPRI',
      tit: 'Non hai sats?<br>Paga in ' + soldi + ' o in crypto.',
-     corpo: '<p class="tsb-p">Scegli l\'articolo e in cassa tocca ' + logo + '. Paghi come fai sempre: bonifico istantaneo, Satispay, Revolut… o la tua crypto.</p>'
+     corpo: '<p class="tsb-p">' + comeCompri + '</p>'
        + '<p class="tsb-nota">🔒 Sei protetto dal deposito di garanzia di Barattolo.</p>'},
     {chi: 'vendi', fig: figVendeTourSb(), eti: 'SE VENDI UN ARTICOLO',
      tit: 'Vendi anche a chi<br>non ha sats.',
@@ -45682,9 +45684,15 @@ const TAPPE_TOUR_SB = [
     senza: '🛍️ E qui in basso c\'è sempre {LOGO}: quanto costa oggi e come compri o vendi. Buoni affari!' },
 ];
 function tappeTourSb(){
-  const o = chiTourSb(), soldi = o.chf ? 'franchi' : 'euro';
-  return TAPPE_TOUR_SB.map(t => Object.assign({}, t,
-    {testo: (o.salvadanaio ? t.testo : t.senza || t.testo).replace('{LOGO}', viaEuroLogo()).replace('{SOLDI}', soldi)}));
+  const o = chiTourSb();
+  /* la frase si traduce INTERA e coi segnaposto, poi entrano logo e moneta
+     (22 dic 2026): col logo gia' dentro il traduttore vedeva due pezzi che
+     non sono chiavi, e le tappe restavano in italiano. `globalThis.t` col
+     typeof come in `mostraTappa` */
+  const inLingua = s => typeof globalThis.t === 'function' ? globalThis.t(s) : s;
+  const soldi = inLingua(o.chf ? 'franchi' : 'euro');
+  return TAPPE_TOUR_SB.map(x => Object.assign({}, x,
+    {testo: inLingua(o.salvadanaio ? x.testo : x.senza || x.testo).replace('{LOGO}', viaEuroLogo()).replace('{SOLDI}', soldi)}));
 }
 /* ALL'APERTURA DELL'APP, dopo il cartello del rodaggio e il benvenuto:
    chi e' appena arrivato vede il benvenuto, e $₿aratto alla volta dopo
