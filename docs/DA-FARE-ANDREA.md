@@ -1881,3 +1881,22 @@ grep -n "^IMPORT_NOSTR_APERTO\|^IMPORT_NOSTR_SPAGNA\|^RELAY_NOSTR_IMPORT" /srv/b
   dal pannello («⚙️ Stato delle leve» → «🟣 Nostr e canali»).
 Dopo il primo giro, nel journal: righe «🔎 Scoperta Nostr: N venditori
 nuovi (M dalla Spagna)» e «🪞 … chiave di una piattaforma».
+
+## 51. Il collaudo: posare la pulizia del disco (22 dic 2026, cantiere collaudo-disco; Andrea: «Sì, fallo» alle tre proposte)
+Il disco della VM si era riempito (catena RGB e git mai compattato). Il
+codice nuovo è su develop, ma il seguace e la pulizia si posano a mano
+sulla VM, una volta (COLLAUDO §11). Dal PC:
+```
+ssh -i $env:USERPROFILE\.ssh\lnvps debian@vm-2050.lnvps.cloud
+```
+Poi sulla VM, uno alla volta, quando il collaudo è su un commit che ha
+`deploy/collaudo/pulizia.sh` (`ls /srv/collaudo/barattolo/deploy/collaudo/pulizia.sh`):
+```
+sudo install -m 755 /srv/collaudo/barattolo/deploy/collaudo/segui.sh /usr/local/sbin/collaudo-segui
+sudo install -m 755 /srv/collaudo/barattolo/deploy/collaudo/pulizia.sh /usr/local/sbin/collaudo-pulizia
+sudo install -m 644 /srv/collaudo/barattolo/deploy/collaudo/barattolo-collaudo-pulizia.service /srv/collaudo/barattolo/deploy/collaudo/barattolo-collaudo-pulizia.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now barattolo-collaudo-pulizia.timer
+sudo systemctl start barattolo-collaudo-pulizia.service && sudo journalctl -u barattolo-collaudo-pulizia -n 5 --no-pager
+```
+L'ultimo deve dire «🧹 collaudo: repo compattato». Il disco oggi è al
+22%: l'avviso al bot arriva solo sopra l'80%.

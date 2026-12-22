@@ -3171,6 +3171,11 @@ venv, i sei wallet, le fotografie), i volumi `rgb_bitcoind-dati`
 26 GB su 62: per il collaudo basta, niente swap. Liberare i 33 GB della
 catena e' un gesto a parte, che decide Andrea.
 
+**22 dic 2026, la catena cancellata:** col disco della VM pieno al 100%
+Andrea ha tolto i container `rgb-bitcoind-1` e `rgb-electrs-1` e i
+volumi `rgb_bitcoind-dati` e `rgb_electrs-db` (33 GB). `~/rgb`, i wallet,
+`rgb_proxy-dati` e gli archivi restano. Il racconto: COLLAUDO §9 e §11.
+
 **Cosa resta acceso o aperto:** l'utente `pull` della VM con la sua
 chiave vincolata a `internal-sftp -R` e la gamba `rgb/` di `pull.ps1`
 (non trovano archivi nuovi: innocue finche' non si decide); il ramo

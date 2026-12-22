@@ -1,0 +1,13 @@
+; ogni ora (22 dic 2026, cantiere collaudo-disco): il disco si guarda
+; ogni giro, la compattazione una volta al giorno (il timbro e' nello
+; script). Persistent: un'ora persa a VM spenta si recupera all'avvio.
+[Unit]
+Description=Il collaudo guarda il disco ogni ora
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

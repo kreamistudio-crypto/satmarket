@@ -118,6 +118,7 @@ Il journal: `journalctl -u barattolo-collaudo -n 50` (il server),
 | Il servizio | `barattolo-collaudo.service` su 127.0.0.1:8090 (`deploy/collaudo/`), tetto `MemoryMax=700M` |
 | Il seguace | `/usr/local/sbin/collaudo-segui` (copia di `deploy/collaudo/segui.sh`) + `barattolo-collaudo-segui.timer` ogni minuto |
 | Il comando | `/usr/local/bin/collaudo` (copia di `deploy/collaudo/collaudo.sh`) |
+| La pulizia | `/usr/local/sbin/collaudo-pulizia` (copia di `deploy/collaudo/pulizia.sh`) + `barattolo-collaudo-pulizia.timer` ogni ora: disco sopra l'80% → una riga al bot al giorno; git compattato una volta al giorno (§11) |
 | Il sito | Caddy 2.6 con `deploy/collaudo/Caddyfile` (HTTPS da solo, X-Robots-Tag noindex) |
 | I pagamenti | LNbits FakeWallet in Docker, `deploy/collaudo/compose-lnbits.yaml`, solo 127.0.0.1:5001, tetto 400 MB. Il super utente e' di Andrea (KeePass); i wallet «Negozio collaudo» (il server) e «Telefono collaudo» (paga le fatture finte). Il pannello dal PC sulla porta locale **5002**, mai la 5001 (che e' il tunnel verso il LNbits VERO del VPS): `ssh -i ~/.ssh/lnvps -N -L 5002:127.0.0.1:5001 debian@vm-2050.lnvps.cloud`, poi `http://127.0.0.1:5002` |
 | Il runner della CI | sulla stessa VM: `ci-runner-vm-2050` (utente `ci`, `MemoryMax` 2,5 GB). Il collaudo non tocca `/home/ci` ne' `/opt/hostedtoolcache` (`collaudo` non e' nel gruppo `ci`), e i suoi pezzi hanno un tetto di memoria apposta |
@@ -325,6 +326,12 @@ con la sua chiave vincolata a `internal-sftp -R`, gli archivi in
 `/var/backups/rgb`, e sul PC la gamba `rgb/` di `pull.ps1` (non trova
 archivi nuovi). Liberare i 33 GB è un gesto a parte, che decide Andrea.
 
+**22 dic 2026, fatto** (col disco pieno, §11): Andrea ha tolto i due
+container fermi (`docker compose rm -f bitcoind electrs` in `~/rgb`) e
+cancellato i volumi `rgb_bitcoind-dati` e `rgb_electrs-db`. Restano
+`~/rgb` coi wallet, il volume `rgb_proxy-dati` (153 kB), le immagini e
+gli archivi. La catena, se mai servisse, si riscarica da capo.
+
 ## 10. Passare alla strada A (il ref `produzione`), più avanti
 
 Oggi la produzione segue `pronto` su `main` e il collaudo `develop`
@@ -342,3 +349,46 @@ breve —
    `git fetch origin && git push origin origin/pronto:refs/heads/produzione`
    (in avanti veloce, mai `--force`). `deploy.sh` e il suo giudice non
    cambiano di una riga.
+
+## 11. Il disco: la pulizia ogni ora (22 dic 2026, cantiere collaudo-disco)
+
+IL CASO. Il 21 dic il disco della VM (62 GB) era pieno al 100%. Il
+collaudo era fermo al 16 dic («fetch non riuscito» a ogni giro) e il
+server non riusciva a scrivere i timbri: il termometro delle
+sottocategorie è arrivato al bot di prova 144 volte in un giorno, una
+ogni dieci minuti. Dentro c'erano la catena signet di RGB (31 GB, §9) e
+il `.git` del clone: 15,7 GB di oggetti sciolti e 2.435 `tmp_pack`.
+
+PERCHÉ GIT NON SI COMPATTAVA. Il fetch del seguace lancia la
+manutenzione automatica STACCATA, e il servizio oneshot, a fine giro,
+uccide tutto quel che resta nel suo gruppo: la compattazione partiva e
+moriva ogni minuto, lasciando un `tmp_pack` in più. I giri uccisi a disco
+pieno hanno lasciato anche tre lucchetti (`*.lock` nei reflog), che poi
+fermavano il `gc` a mano. Curato il 22 dic a mano: pausa, lucchetti
+tolti, `gc --prune=now` (16 GB → 469 MB, disco al 22%), riprendi.
+
+COSA FA ADESSO. Il seguace spegne la manutenzione sul suo fetch
+(`-c gc.auto=0 -c maintenance.auto=false`). `pulizia.sh` gira ogni ora
+dal suo timer, da root, git come `collaudo`:
+- il disco sopra l'80% (`DISCO_SOGLIA`): una riga al bot di prova, una
+  al giorno (`/srv/collaudo/stato/disco_avvisato`);
+- una volta al giorno (`/srv/collaudo/stato/compattato`, timbrato PRIMA
+  del gc: un gc rotto non si riprova ogni ora): via i lucchetti di git
+  più vecchi di un'ora, poi `gc` in primo piano, un filo solo, scadenza
+  di serie (due settimane: non toglie niente a un fetch in corso). Se non
+  riesce, una riga al bot.
+Il servizio ha un tetto suo (900 MB) e 30 minuti di tempo: un gc ucciso
+a metà è proprio il guaio da evitare.
+
+POSARLA (una volta, come il seguace: una versione nuova non entra da
+sola):
+
+```bash
+sudo install -m 755 /srv/collaudo/barattolo/deploy/collaudo/segui.sh /usr/local/sbin/collaudo-segui
+sudo install -m 755 /srv/collaudo/barattolo/deploy/collaudo/pulizia.sh /usr/local/sbin/collaudo-pulizia
+sudo install -m 644 /srv/collaudo/barattolo/deploy/collaudo/barattolo-collaudo-pulizia.service /srv/collaudo/barattolo/deploy/collaudo/barattolo-collaudo-pulizia.timer /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now barattolo-collaudo-pulizia.timer
+sudo systemctl start barattolo-collaudo-pulizia.service && sudo journalctl -u barattolo-collaudo-pulizia -n 5 --no-pager
+```
+
+Spegnerla: `sudo systemctl disable --now barattolo-collaudo-pulizia.timer`.

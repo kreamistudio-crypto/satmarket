@@ -82,7 +82,12 @@ if ! [[ "$RAMO" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$ ]] || [[ "$RAMO" == *..* ]
   dillo "in $STATO/ramo non c'e' un nome di ramo: resto fermo"
   exit 1
 fi
-git_ fetch -q --prune origin 2> /dev/null || { dillo "fetch non riuscito: riprovo al giro dopo"; exit 0; }
+# la compattazione automatica di git SPENTA sul fetch (22 dic 2026,
+# cantiere collaudo-disco): partiva staccata e systemd la uccideva a fine
+# giro, ogni minuto, e il .git e' arrivato a 16 GB col disco pieno. La fa
+# pulizia.sh, in primo piano, una volta al giorno.
+git_ -c gc.auto=0 -c maintenance.auto=false fetch -q --prune origin 2> /dev/null \
+  || { dillo "fetch non riuscito: riprovo al giro dopo"; exit 0; }
 LA="$(git_ rev-parse --verify -q "refs/remotes/origin/$RAMO^{commit}")" \
   || { dillo "il ramo $RAMO non c'e' su origin: resto dove sono"; exit 0; }
 QUI="$(git_ rev-parse HEAD)"

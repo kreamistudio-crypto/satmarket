@@ -1,0 +1,18 @@
+; LA PULIZIA DEL COLLAUDO (22 dic 2026, cantiere collaudo-disco): una
+; passata di pulizia.sh, dalla sua COPIA in /usr/local/sbin (come il
+; seguace). La chiama il timer ogni ora: guarda il disco (sopra l'80% una
+; riga al bot, una al giorno) e una volta al giorno compatta git.
+[Unit]
+Description=Il collaudo guarda il disco e compatta git (una passata)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/collaudo-pulizia
+; la prima compattazione del 22 dic ha preso ~4 minuti: largo, perche'
+; un gc ucciso a meta' lascia avanzi (proprio il guaio che si cura qui)
+TimeoutStartSec=1800
+; un filo solo (pack.threads=1 nello script) e un tetto suo: sulla VM
+; girano anche il collaudo (700M) e il runner della CI (2,5G)
+MemoryMax=900M
+Nice=10
+IOSchedulingClass=idle

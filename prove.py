@@ -236751,9 +236751,10 @@ def prove_collaudo_segue_develop():
     # le sole righe di codice di uno script o di una unit: via i commenti
     codice_sh = lambda t: "\n".join(r for r in t.splitlines()
                                     if not r.lstrip().startswith(("#", ";")))
-    attesi = ["Caddyfile", "barattolo-collaudo-segui.service",
+    attesi = ["Caddyfile", "barattolo-collaudo-pulizia.service",
+              "barattolo-collaudo-pulizia.timer", "barattolo-collaudo-segui.service",
               "barattolo-collaudo-segui.timer", "barattolo-collaudo.service",
-              "collaudo.sh", "compose-lnbits.yaml", "segui.sh"]
+              "collaudo.sh", "compose-lnbits.yaml", "pulizia.sh", "segui.sh"]
     prova("i file della VM ci sono tutti, e nient'altro", attesi, sorted(os.listdir(cart)))
     tutti = {f: leggi(f) for f in attesi}
     prova("in nessuno un relay, un esadecimale da chiave o un token", [],
@@ -236775,6 +236776,25 @@ def prove_collaudo_segue_develop():
           < seg.index('git_ checkout -q --force --detach "$LA"'))
     prova("...e il token del bot non va mai sulla riga di comando (curl lo legge dallo stdin)",
           True, "curl -s -m 10 -K -" in seg and "bot%s/sendMessage" in seg)
+    prova("...e il suo fetch non lancia la compattazione staccata, che systemd "
+          "uccideva a fine giro (22 dic 2026, il disco pieno)", True,
+          "git_ -c gc.auto=0 -c maintenance.auto=false fetch -q --prune origin" in seg)
+    pul = tutti["pulizia.sh"]
+    prova("la pulizia: non pusha, non fa checkout, il gc in primo piano con un "
+          "filo solo e la scadenza di serie (niente --prune=now)", [False, False, True, False],
+          ["push" in codice_sh(pul), "checkout" in codice_sh(pul),
+           "git_ -c pack.threads=1 -c gc.autoDetach=false gc --quiet" in pul,
+           "prune=now" in codice_sh(pul)])
+    prova("...il timbro del gc PRIMA del gc (un gc rotto non si riprova ogni "
+          "ora), e il token mai sulla riga di comando", (True, True),
+          (pul.index('echo "$OGGI" > "$STATO/compattato"') < pul.index("gc --quiet"),
+           "curl -s -m 10 -K -" in pul))
+    up, tp = tutti["barattolo-collaudo-pulizia.service"], tutti["barattolo-collaudo-pulizia.timer"]
+    prova("...gira dalla COPIA in /usr/local/sbin, ogni ora, col suo tetto e "
+          "tempo largo", True,
+          "ExecStart=/usr/local/sbin/collaudo-pulizia" in up and "MemoryMax=900M" in up
+          and "TimeoutStartSec=1800" in up and "OnCalendar=hourly" in tp
+          and "Persistent=true" in tp)
     u = tutti["barattolo-collaudo.service"]
     prova("il servizio: utente collaudo, solo loopback, mai root", True,
           "User=collaudo" in u and "--host 127.0.0.1 --port 8090" in u
@@ -237004,6 +237024,66 @@ def prove_collaudo_segue_develop():
               "una volta, e l'impronta si scrive", ((0, G), 1, True),
               (esito_spazio, len(pip_righe()) - prima_spazio,
                os.path.exists(os.path.join(stato, "requisiti"))))
+
+        # --- la pulizia: il disco e la compattazione (22 dic 2026) ------
+        # Il caso vero: disco pieno, 16 GB di oggetti sciolti e i
+        # lucchetti lasciati dai giri uccisi, che fermavano anche il gc.
+        # Qui il lucchetto vecchio e' proprio quello che lo ferma
+        # (packed-refs.lock): se la pulizia non lo togliesse, il gc
+        # fallirebbe e la prova «compattato» diventerebbe rossa.
+        import datetime as _dt
+        pulizia = os.path.join(casa, "pulizia.sh")
+        with open(pulizia, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(pul.replace("\r\n", "\n"))
+        gitdir = os.path.join(vm, ".git")
+        vecchio = os.path.join(gitdir, "packed-refs.lock")
+        fresco = os.path.join(gitdir, "fresco.lock")
+        for f in (vecchio, fresco):
+            open(f, "w").close()
+        due_ore_fa = time.time() - 7200
+        os.utime(vecchio, (due_ore_fa, due_ore_fa))
+        sciolti = lambda: int(re.search(r"^count: (\d+)$",
+                                        g(vm, "count-objects", "-v"), re.M).group(1))
+
+        def pulisci(soglia, dove=vm, st=stato):
+            env = dict(env_git, COLLAUDO_DIR=posix(dove), COLLAUDO_STATO=posix(st),
+                       COLLAUDO_COME="", COLLAUDO_DISCO_SOGLIA=str(soglia),
+                       COLLAUDO_SEGRETI=posix(os.path.join(casa, "nessuno")))
+            r = subprocess.run([bash, posix(pulizia)], env=env, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=120)
+            return r.returncode, r.stdout
+        oggi = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%d")
+        timbro = lambda n: (open(os.path.join(stato, n)).read().strip()
+                            if os.path.exists(os.path.join(stato, n)) else "")
+        sciolti_prima = sciolti()
+        p1 = pulisci(0)
+        sciolti_dopo = sciolti()
+        prova("pulizia, disco sopra la soglia: lo dice e timbra il giorno", (0, True, oggi),
+              (p1[0], "avviso mandato" in p1[1], timbro("disco_avvisato")))
+        prova("...toglie il lucchetto vecchio di due ore, lascia quello fresco",
+              (False, True, True),
+              (os.path.exists(vecchio), os.path.exists(fresco),
+               "tolto il lucchetto vecchio .git/packed-refs.lock" in p1[1]))
+        prova("...e compatta: gli oggetti sciolti finiscono in un pacchetto",
+              (True, True, 0, oggi),
+              (sciolti_prima > 0, "repo compattato" in p1[1], sciolti_dopo, timbro("compattato")))
+        p2 = pulisci(0)
+        prova("il giro dopo, lo stesso giorno: niente secondo avviso e niente "
+              "secondo gc", (0, True, False),
+              (p2[0], "avviso gia' mandato oggi" in p2[1], "compattato" in p2[1]))
+        os.remove(os.path.join(stato, "compattato"))
+        os.remove(os.path.join(stato, "disco_avvisato"))
+        p3 = pulisci(101)
+        prova("disco sotto la soglia: zitto sul disco, il gc del giorno si fa",
+              (0, False, True, ""),
+              (p3[0], "disco" in p3[1], "repo compattato" in p3[1], timbro("disco_avvisato")))
+        storto, stato_storto = os.path.join(casa, "non-un-repo"), os.path.join(casa, "stato2")
+        os.makedirs(storto)
+        p4 = pulisci(101, dove=storto, st=stato_storto)
+        p5 = pulisci(101, dove=storto, st=stato_storto)
+        prova("un gc che non riesce: esce 1, lo dice, e non riprova fino a domani",
+              ((1, True), (0, False)),
+              ((p4[0], "il gc non e' riuscito" in p4[1]), (p5[0], "gc" in p5[1])))
     finally:
         shutil.rmtree(casa, ignore_errors=True)
 
