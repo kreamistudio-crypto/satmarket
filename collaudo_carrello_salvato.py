@@ -423,6 +423,148 @@ def main():
           7, (pag.get("durate") or {}).get("carrello"))
 
     # ------------------------------------------------------------------
+    print("\n[8-bis) il carrello che un ordine $₿aratto sta gia' pagando (#74)]")
+    # Andrea, 23 dic 2026: pagato con $₿aratto, tornava sul carrello pieno
+    def legge(tg_id):
+        d = c.get("/api/me/carrello", headers=chi(tg_id)).json()
+        k = d.get("carrello")
+        return (sorted((x["annuncio_id"], x["quantita"]) for x in k["righe"])
+                if k else None, d.get("in_ordine"))
+
+    def tocca(sql, *par):
+        con = SRV.db()
+        con.execute(sql, par)
+        con.commit()
+        con.close()
+
+    def ordina(righe, n, tg_id=RIVALE):
+        """L'ordine vero, e lo scambio P2P che lo paga in euro."""
+        corpo = ({"annuncio_id": righe[0][0], "quantita": righe[0][1]}
+                 if len(righe) == 1 else
+                 {"righe": [{"annuncio_id": a, "quantita": q} for a, q in righe]})
+        oid = c.post("/api/orders", json=dict(corpo, consegna="ritiro"),
+                     headers=chi(tg_id)).json().get("ordine_id")
+        con = SRV.db()
+        legato = SRV._lega_via_euro(con, "00000000-0000-4000-8000-%012d" % n, tg_id, oid)
+        con.commit()
+        con.close()
+        return oid if legato else None
+
+    def incassa(oid, tg_id=RIVALE):
+        return c.post(f"/api/orders/{oid}/verifica-pagamento",
+                      headers=chi(tg_id)).json().get("stato")
+
+    def salta(oid):
+        # la fattura finta e' sempre «pagata», e l'annullo vero la guarda:
+        # qui conta solo lo stato in cui l'ordine finisce
+        tocca("UPDATE ordini SET stato='annullato' WHERE id=?", oid)
+
+    def prima_di(tg_id):
+        # il carrello e' di qualche minuto prima dell'ordine, come nella vita
+        tocca("UPDATE carrello_salvato SET aggiornato=aggiornato-300 WHERE tg_id=?", tg_id)
+
+    for t in ("tazza", "sedia", "vaso", "libro"):
+        tocca("UPDATE annunci SET stato='attivo', quantita=20 WHERE id=?", A[t])
+    pieno = [(A["tazza"], 2), (A["sedia"], 1)]
+    salva(RIVALE, pieno)
+    prima_di(RIVALE)
+    oid = c.post("/api/orders", json={"righe": [
+        {"annuncio_id": a, "quantita": q} for a, q in pieno], "consegna": "ritiro"},
+        headers=chi(RIVALE)).json().get("ordine_id")
+    prova("il QR in sats non pagato lascia il carrello dov'e', come sempre",
+          (sorted(pieno), 0), legge(RIVALE))
+    salta(oid)
+    oid = ordina(pieno, 1)
+    prova("nato l'ordine in euro il carrello non c'e' piu', anche riaprendo",
+          [(None, 1), (None, 1)], [legge(RIVALE), legge(RIVALE)])
+    prova("...e un telefono rimasto indietro non lo fa risorgere", (False, (None, 1)),
+          (salva(RIVALE, pieno).json().get("salvato"), legge(RIVALE)))
+    salta(oid)
+    prova("annullato senza pagare: gli articoli tornano nel carrello",
+          (sorted(pieno), 0), legge(RIVALE))
+    prima_di(RIVALE)
+    oid = ordina(pieno, 2)
+    legge(RIVALE)
+    salva(RIVALE, [(A["vaso"], 1)])
+    prova("un carrello NUOVO dello stesso negozio, mentre si aspetta, si vede",
+          ([(A["vaso"], 1)], 1), legge(RIVALE))
+    tocca("UPDATE carrello_salvato SET aggiornato=aggiornato+5 WHERE tg_id=?", RIVALE)
+    prova("...e il pagamento del primo non lo cancella", ("locked", ([(A["vaso"], 1)], 0)),
+          (incassa(oid), legge(RIVALE)))
+    # app chiusa: nessuno rilegge il carrello fra l'ordine e il pagamento
+    salva(RIVALE, pieno)
+    prima_di(RIVALE)
+    oid = ordina(pieno, 3)
+    prova("ad app chiusa il pagamento lo svuota lo stesso", ("locked", (None, 0)),
+          (incassa(oid), legge(RIVALE)))
+    # l'ordine salta mentre c'e' un carrello nuovo
+    salva(RIVALE, pieno)
+    prima_di(RIVALE)
+    oid = ordina(pieno, 4)
+    legge(RIVALE)
+    salva(RIVALE, [(A["tazza"], 1), (A["vaso"], 1)])
+    salta(oid)
+    prova("saltato con un carrello nuovo dello stesso negozio: si uniscono, senza doppioni",
+          (sorted([(A["tazza"], 1), (A["vaso"], 1), (A["sedia"], 1)]), 0), legge(RIVALE))
+    salva(RIVALE, pieno)
+    prima_di(RIVALE)
+    oid = ordina(pieno, 5)
+    legge(RIVALE)
+    salva(RIVALE, [(A["libro"], 1)])
+    salta(oid)
+    prova("...di un altro negozio: prima quello, e gli articoli tornano quando si svuota",
+          [([(A["libro"], 1)], 0), (sorted(pieno), 0)],
+          [legge(RIVALE), (salva(RIVALE, []), legge(RIVALE))[1]])
+    # un acquisto al volo che non e' il carrello
+    prima_di(RIVALE)
+    oid = ordina([(A["vaso"], 1)], 6)
+    prova("un altro articolo preso in euro non porta via il carrello",
+          (sorted(pieno), 0), legge(RIVALE))
+    salta(oid)
+    # ON-CHAIN: l'ordine di sempre non c'e' ancora, c'e' quello on-chain
+    adesso = int(time.time())
+    con = SRV._onchain_db_ordini()
+    SRV._tabelle_salvadanaio_oc(con)
+    oc = con.execute(
+        "INSERT INTO onchain_ordini(indirizzo_id,annuncio_id,compratore_id,"
+        "venditore_id,quantita,titolo,prezzo_sats,margine_sats,importo_sats,"
+        "incasso,rimborso,scade,creato,aggiornato,set_righe,dettagli) "
+        "VALUES(1,?,?,?,3,'Tazza + 1 altro',18000,0,18000,'','',?,?,?,?,?)",
+        (A["tazza"], RIVALE, VENDE, adesso + 9999, adesso, adesso,
+         json.dumps([{"annuncio_id": a, "quantita": q, "unitario_sats": 5000,
+                      "titolo": "T"} for a, q in pieno]), "{}")).lastrowid
+    con.execute("INSERT INTO salvadanaio_oc_impegni(oc_ordine,venditore_tg,"
+                "compratore_tg,sats,commissione,rete,euro,metodo,recapito,creato) "
+                "VALUES(?,?,?,18000,0,0,18,'Satispay','x',?)",
+                (oc, ALTRO, RIVALE, adesso))
+    con.commit()
+    vista = SRV._onchain_ordine_vetrina(con, con.execute(
+        "SELECT * FROM onchain_ordini WHERE id=?", (oc,)).fetchone())
+    con.close()
+    prova("on-chain (il caso di Andrea): il carrello esce finche' si aspetta la rete",
+          (None, 1), legge(RIVALE))
+    prova("...e la pagina ha l'elenco di quel che si e' comprato",
+          [(A["tazza"], 2, 5000), (A["sedia"], 1, 5000)],
+          [(x["annuncio_id"], x["quantita"], x["unitario_sats"]) for x in vista["righe"]])
+    tocca("UPDATE onchain_ordini SET stato='scaduto' WHERE id=?", oc)
+    prova("...e scaduto senza pagare torna", (sorted(pieno), 0), legge(RIVALE))
+    prima_di(RIVALE)
+    tocca("UPDATE onchain_ordini SET stato='attesa' WHERE id=?", oc)
+    legge(RIVALE)
+    tocca("UPDATE onchain_ordini SET stato='pagato' WHERE id=?", oc)
+    prova("...pagato non torna mai", [(None, 0), (None, 0)], [legge(RIVALE), legge(RIVALE)])
+    # la scopa e la fusione dei due account
+    tocca("INSERT INTO carrello_in_ordine VALUES(-77,'ln',900001,?,'[]',?)", VENDE, adesso)
+    tocca("INSERT INTO carrello_in_ordine VALUES(?,'ln',900002,?,'[]',?)",
+          RIVALE, VENDE, adesso - 8 * 86400)
+    SRV.pulisci_carrelli()
+    con = SRV.db()
+    resta = con.execute("SELECT COUNT(*) FROM carrello_in_ordine WHERE tg_id=?",
+                        (RIVALE,)).fetchone()[0]
+    con.close()
+    prova("dopo sette giorni la scopa toglie anche quello da parte", 0, resta)
+
+    # ------------------------------------------------------------------
     print("\n[9) la fusione dei due account: il carrello segue, ma resta UNO]")
     NOSTR = -77
     con = SRV.db()
@@ -438,6 +580,11 @@ def main():
     con.close()
     esito = SRV.esegui_fusione(COMPRA, NOSTR)
     prova("la fusione passa", True, not isinstance(esito, str))
+    con = SRV.db()
+    prova("...e quello che un ordine sta pagando segue la persona (#74)", 1,
+          con.execute("SELECT COUNT(*) FROM carrello_in_ordine WHERE tg_id=? AND "
+                      "ordine_id=900001", (COMPRA,)).fetchone()[0])
+    con.close()
     prova("...il carrello di Telegram resta quello (uno per persona), "
           "quello della meta' Nostr se ne va", (VENDE, None),
           (riga_db(COMPRA)["venditore_id"], riga_db(NOSTR)))

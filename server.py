@@ -11704,6 +11704,20 @@ def init_db():
         righe TEXT NOT NULL,
         aggiornato INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS carrello_in_ordine(
+        -- (23 dic 2026, #74) il carrello che un ordine $₿aratto sta
+        -- pagando: esce da `carrello_salvato` e aspetta qui la fine
+        -- dell'ordine. Pagato = la riga sparisce; annullato o scaduto =
+        -- gli articoli tornano nel carrello (`carrello_e_ordini`).
+        -- `tipo` 'ln' = ordini.id, 'oc' = onchain_ordini.id.
+        tg_id INTEGER NOT NULL,
+        tipo TEXT NOT NULL,
+        ordine_id INTEGER NOT NULL,
+        venditore_id INTEGER NOT NULL,
+        righe TEXT NOT NULL,
+        aggiornato INTEGER NOT NULL,
+        PRIMARY KEY(tg_id, tipo, ordine_id)
+    );
     CREATE TABLE IF NOT EXISTS barattoli_condivisi(
         -- il barattolo condiviso col link (ago 2026): la FOTOGRAFIA
         -- del barattolo che il proprietario ha scelto di pubblicare.
@@ -35820,6 +35834,10 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM carrello_salvato WHERE tg_id=?",
                     (id_nostr,))
+        # ...e quelli messi da parte per un ordine $₿aratto (#74): la PK
+        # porta l'ordine, che e' uno solo, quindi non si scontrano
+        con.execute("UPDATE carrello_in_ordine SET tg_id=? WHERE tg_id=?",
+                    (id_telegram, id_nostr))
         # I like sulle funzioni in arrivo seguono l'utente, e in
         # UNIONE come i preferiti: la PK contiene il tg_id, quindi le
         # due meta' possono aver votato tutt'e due la stessa funzione
@@ -49214,6 +49232,166 @@ def _righe_carrello(testo) -> list:
         return []
 
 
+# IL CARRELLO CHE UN ORDINE STA GIA' PAGANDO (23 dic 2026, #74; Andrea ha
+# pagato con $₿aratto e tornando indietro ha ritrovato il carrello pieno:
+# «ho fatto l'ordine di quel carrello lì, in automatico non c'è più»). Con
+# gli euro il pagamento dura da minuti a ore, e finche' `_incassa_ordine`
+# non passa il carrello restava li', pronto a essere pagato due volte.
+# Dalla nascita dell'ordine il carrello si mette da parte
+# (`carrello_in_ordine`), e a decidere la sua fine e' l'ORDINE: pagato = si
+# butta, annullato o scaduto = gli articoli tornano nel carrello. Si guarda
+# alla lettura e alla scrittura del carrello, e al pagamento: nessun
+# orologio, nessun gancio nelle quattro strade di $₿aratto.
+# Il QR in sats resta fuori: li' il carrello serve finche' non si paga.
+def _ordini_euro_vivi(con, tg_id: int) -> list:
+    """Gli ordini di `tg_id` che uno scambio o un salvadanaio $₿aratto sta
+    pagando: [(tipo, id, da quando, {annuncio: pezzi})]. Una tabella che
+    manca vale nessuno."""
+    fuori = []
+    vivi = {}
+    for sql in ("SELECT o.id, v.creato FROM via_euro_scambi v JOIN ordini o "
+                "ON o.id=v.ordine WHERE v.compratore=? AND "
+                "o.compratore_id=v.compratore AND o.stato='creato'",
+                "SELECT o.id, i.creato FROM salvadanaio_impegni i JOIN ordini o "
+                "ON o.id=i.ordine_id WHERE i.compratore_tg=? AND "
+                "o.compratore_id=i.compratore_tg AND o.stato='creato'"):
+        try:
+            for oid, quando in con.execute(sql, (int(tg_id),)).fetchall():
+                vivi[int(oid)] = max(vivi.get(int(oid), 0), int(quando or 0))
+        except sqlite3.OperationalError:
+            continue
+    for oid, quando in vivi.items():
+        # il carrello con piu' negozi: un pagamento, un ordine per negozio
+        pezzi = {}
+        for o in con.execute(
+                "SELECT id, annuncio_id, quantita FROM ordini WHERE id=? OR "
+                "(COALESCE(carrello_gruppo,0)=? AND compratore_id=?)",
+                (oid, oid, int(tg_id))).fetchall():
+            righe = ([(o["annuncio_id"], o["quantita"])] if o["annuncio_id"]
+                     else con.execute("SELECT annuncio_id, quantita FROM "
+                                      "ordine_righe WHERE ordine_id=?",
+                                      (o["id"],)).fetchall())
+            for aid, q in righe:
+                pezzi[int(aid)] = pezzi.get(int(aid), 0) + int(q or 1)
+        fuori.append(("ln", oid, quando, pezzi))
+    vivi = {}
+    for sql in ("SELECT o.id, p.preso_il FROM p2p_onchain_ordini p JOIN "
+                "onchain_ordini o ON o.id=p.via_euro_ordine WHERE "
+                "p.via_euro_ordine>0 AND o.compratore_id=? AND o.stato='attesa'",
+                "SELECT o.id, i.creato FROM salvadanaio_oc_impegni i JOIN "
+                "onchain_ordini o ON o.id=i.oc_ordine WHERE o.compratore_id=? "
+                "AND o.stato='attesa'"):
+        try:
+            for oid, quando in con.execute(sql, (int(tg_id),)).fetchall():
+                vivi[int(oid)] = max(vivi.get(int(oid), 0), int(quando or 0))
+        except sqlite3.OperationalError:
+            continue
+    for oid, quando in vivi.items():
+        o = con.execute("SELECT * FROM onchain_ordini WHERE id=?", (oid,)).fetchone()
+        righe = _onchain_righe_set(_campo(o, "set_righe", ""))
+        pezzi = {int(x.get("annuncio_id") or 0): int(x.get("quantita") or 1)
+                 for x in righe} or {int(o["annuncio_id"]): int(o["quantita"] or 1)}
+        fuori.append(("oc", oid, quando, pezzi))
+    return fuori
+
+
+def _fine_ordine_del_carrello(con, tipo: str, ordine_id: int) -> str:
+    """'vivo' (si paga ancora), 'morto' (annullato o scaduto senza pagare,
+    o sparito) o 'pagato'."""
+    try:
+        o = con.execute("SELECT stato FROM " + ("onchain_ordini" if tipo == "oc"
+                        else "ordini") + " WHERE id=?", (int(ordine_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return "vivo"
+    if not o or o["stato"] in ("annullato", "scaduto"):
+        return "morto"
+    return "vivo" if o["stato"] in ("creato", "attesa") else "pagato"
+
+
+def carrello_e_ordini(con, tg_id: int) -> int:
+    """Mette in pari il carrello di `tg_id` coi suoi ordini $₿aratto, e
+    committa se ha toccato qualcosa. Torna quanti carrelli aspettano ancora
+    la fine del loro ordine.
+    - DENTRO: il carrello salvato non dopo la nascita del pagamento, e che
+      l'ordine contiene tutto (gli stessi annunci, non piu' pezzi). Uno
+      cominciato dopo e' un carrello nuovo e resta dov'e'.
+    - FUORI: a ordine morto gli articoli tornano. Se intanto c'e' un
+      carrello nuovo dello stesso negozio si uniscono; di un altro negozio
+      aspettano che quello si svuoti. Mai persi, mai mescolati."""
+    adesso, toccato = int(time.time()), False
+    r = con.execute("SELECT * FROM carrello_salvato WHERE tg_id=?",
+                    (tg_id,)).fetchone()
+    if r:
+        mie = _righe_carrello(r["righe"])
+        for tipo, oid, quando, pezzi in _ordini_euro_vivi(con, tg_id):
+            if (mie and r["aggiornato"] <= quando
+                    and all(x["q"] <= pezzi.get(x["id"], 0) for x in mie)):
+                con.execute(
+                    "INSERT OR REPLACE INTO carrello_in_ordine(tg_id, tipo, "
+                    "ordine_id, venditore_id, righe, aggiornato) "
+                    "VALUES(?,?,?,?,?,?)", (tg_id, tipo, oid, r["venditore_id"],
+                                            r["righe"], adesso))
+                con.execute("DELETE FROM carrello_salvato WHERE tg_id=? AND "
+                            "aggiornato=?", (tg_id, r["aggiornato"]))
+                r, toccato = None, True
+                break
+    aspettano = 0
+    for p in con.execute("SELECT * FROM carrello_in_ordine WHERE tg_id=? "
+                         "ORDER BY aggiornato", (tg_id,)).fetchall():
+        fine = _fine_ordine_del_carrello(con, p["tipo"], p["ordine_id"])
+        if fine == "vivo":
+            aspettano += 1
+            continue
+        if fine == "morto":
+            r = con.execute("SELECT * FROM carrello_salvato WHERE tg_id=?",
+                            (tg_id,)).fetchone()
+            if r and r["venditore_id"] != p["venditore_id"]:
+                continue
+            righe = _righe_carrello(r["righe"]) if r else []
+            gia = {x["id"] for x in righe}
+            righe += [x for x in _righe_carrello(p["righe"]) if x["id"] not in gia]
+            con.execute(
+                "INSERT OR REPLACE INTO carrello_salvato(tg_id, venditore_id, "
+                "righe, aggiornato) VALUES(?,?,?,?)",
+                (tg_id, p["venditore_id"],
+                 json.dumps(righe[:MAX_RIGHE_SET], separators=(",", ":")), adesso))
+        con.execute("DELETE FROM carrello_in_ordine WHERE tg_id=? AND tipo=? "
+                    "AND ordine_id=?", (tg_id, p["tipo"], p["ordine_id"]))
+        toccato = True
+    if toccato:
+        con.commit()
+    return aspettano
+
+
+def _carrello_nato_dopo(con, o) -> bool:
+    """Il carrello salvato di chi ha pagato `o` e' un carrello NUOVO,
+    cominciato mentre $₿aratto finiva di pagare quello di prima? Allora
+    `_incassa_ordine` non lo tocca (#74). Lo dice l'ora: l'ultimo tocco sul
+    carrello dopo la nascita del pagamento in euro."""
+    try:
+        r = con.execute("SELECT aggiornato FROM carrello_salvato WHERE tg_id=?",
+                        (o["compratore_id"],)).fetchone()
+        if not r:
+            return False
+        capo = int(_campo(o, "carrello_gruppo", 0) or 0) or int(o["id"])
+        quando = 0
+        for sql, chi in (
+                ("SELECT creato FROM via_euro_scambi WHERE ordine=?", capo),
+                ("SELECT creato FROM salvadanaio_impegni WHERE ordine_id=?", capo),
+                ("SELECT p.preso_il FROM p2p_onchain_ordini p JOIN onchain_ordini "
+                 "x ON x.id=p.via_euro_ordine WHERE x.ordine_id=?", capo),
+                ("SELECT i.creato FROM salvadanaio_oc_impegni i JOIN "
+                 "onchain_ordini x ON x.id=i.oc_ordine WHERE x.ordine_id=?", capo)):
+            try:
+                for x in con.execute(sql, (chi,)).fetchall():
+                    quando = max(quando, int(x[0] or 0))
+            except sqlite3.OperationalError:
+                continue
+        return bool(quando and r["aggiornato"] > quando)
+    except (sqlite3.OperationalError, KeyError, IndexError, TypeError):
+        return False
+
+
 @app.get("/api/me/carrello")
 def mio_carrello(x_tg_init_data: str = Header(""),
                  barattolo_sessione: str = Cookie("")):
@@ -49229,18 +49407,21 @@ def mio_carrello(x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     try:
+        # quello che un ordine $₿aratto sta gia' pagando non si mostra
+        # (#74); `in_ordine` dice al telefono che puo' ancora tornare
+        in_ordine = carrello_e_ordini(con, user["id"])
         r = con.execute("SELECT venditore_id, righe, aggiornato "
                         "FROM carrello_salvato WHERE tg_id=?",
                         (user["id"],)).fetchone()
         if not r:
-            return {"carrello": None}
+            return {"carrello": None, "in_ordine": in_ordine}
         if r["aggiornato"] < int(time.time()) - GIORNI_CARRELLO_SALVATO * 86400:
             # l'`aggiornato` nella WHERE: un tocco arrivato nel frattempo
             # da un altro dispositivo non si cancella per sbaglio
             con.execute("DELETE FROM carrello_salvato WHERE tg_id=? "
                         "AND aggiornato=?", (user["id"], r["aggiornato"]))
             con.commit()
-            return {"carrello": None}
+            return {"carrello": None, "in_ordine": in_ordine}
         salvate = _righe_carrello(r["righe"])
         ids = [x["id"] for x in salvate]
         trovati = [dict(a) for a in con.execute(
@@ -49263,7 +49444,7 @@ def mio_carrello(x_tg_init_data: str = Header(""),
                       "titolo": a["titolo"] if a else "",
                       "annuncio": a if attivo else None,
                       "prezzo_prima": prima})
-    return {"carrello": {
+    return {"in_ordine": in_ordine, "carrello": {
         "venditore_id": r["venditore_id"],
         "venditore": (v["nome"] if v else "") or "",
         "aggiornato": r["aggiornato"],
@@ -49312,6 +49493,13 @@ async def salva_carrello(req: Request, x_tg_init_data: str = Header(""),
     adesso = int(time.time())
     con = db()
     try:
+        # (#74) la pagina rimasta aperta su un altro telefono riscrive il
+        # carrello che un ordine $₿aratto sta gia' pagando: non risorge
+        if carrello_e_ordini(con, user["id"]) and any(
+                {x["id"]: x["q"] for x in _righe_carrello(p["righe"])} == richieste
+                for p in con.execute("SELECT righe FROM carrello_in_ordine "
+                                     "WHERE tg_id=?", (user["id"],)).fetchall()):
+            return {"ok": True, "salvato": False}
         trovati = {}
         if richieste:
             trovati = {a["id"]: a for a in con.execute(
@@ -49384,6 +49572,9 @@ def pulisci_carrelli():
     con = db()
     try:
         con.execute("DELETE FROM carrello_salvato WHERE aggiornato < ?",
+                    (int(time.time()) - GIORNI_CARRELLO_SALVATO * 86400,))
+        # ...e quelli messi da parte per un ordine $₿aratto (#74)
+        con.execute("DELETE FROM carrello_in_ordine WHERE aggiornato < ?",
                     (int(time.time()) - GIORNI_CARRELLO_SALVATO * 86400,))
         con.commit()
     finally:
@@ -67182,6 +67373,14 @@ def _righe_ordine(con, o) -> list:
         (o["id"],)).fetchall()]
 
 
+def prima_foto(testo) -> str:
+    """PURA: il primo nome della colonna `foto` di un annuncio (JSON), o ''."""
+    try:
+        return str((json.loads(testo or "[]") or [""])[0] or "")
+    except (TypeError, ValueError, KeyError, IndexError):
+        return ""
+
+
 def _titolo_ordine(righe: list) -> str:
     """Il titolo di cortesia dell'ordine (notifiche, CSV, solleciti):
     quello dell'annuncio per i mono, «primo pezzo + N altri» per i
@@ -77369,11 +77568,16 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # il pagamento puo' arrivare con l'app chiusa (l'orologio), e al
     # rientro il carrello non deve risorgere. Stessa transazione dello
     # stock: sono lo stesso fatto.
-    con.execute("DELETE FROM carrello_salvato WHERE tg_id=? "
-                "AND venditore_id=?", (o["compratore_id"], o["venditore_id"]))
+    # (23 dic 2026, #74) tranne il carrello NUOVO, cominciato mentre
+    # $₿aratto finiva di pagare: quello di quest'ordine e' gia' da parte
+    # (i banchi delle prove che ritagliano la funzione non ce l'hanno)
+    nuovo = globals().get("_carrello_nato_dopo", lambda _c, _o: False)(con, o)
+    if not nuovo:
+        con.execute("DELETE FROM carrello_salvato WHERE tg_id=? "
+                    "AND venditore_id=?", (o["compratore_id"], o["venditore_id"]))
     # ...e il carrello con piu' negozi (10 dic 2026) si svuota intero: e'
     # stato pagato tutto in una volta
-    if _campo(o, "carrello_gruppo", 0):
+    if _campo(o, "carrello_gruppo", 0) and not nuovo:
         con.execute("DELETE FROM carrello_salvato WHERE tg_id=?",
                     (o["compratore_id"],))
     con.commit()
@@ -89827,6 +90031,30 @@ def premi_di_ordini(con, righe: list, user_id: int) -> None:
             # per i client in cache
             r["premi_fedelta_ordine"] = premi[r["id"]]
             r["premio_fedelta"] = premi[r["id"]][0]
+
+
+def premio_atteso(con, compratore_id: int, venditore_id: int, rinviati) -> list:
+    """Il premio che un ordine NON ANCORA pagato portera' nel pacco: il primo
+    dei liberi che chi compra non ha tenuto per dopo, come lo sceglie
+    `aggancia_premi_fedelta` al pagamento. Lista di zero o uno, mai un
+    guasto (23 dic 2026, #74: il premio si legge gia' nell'ordine)."""
+    try:
+        tenuti = premi_rinviati_dell_ordine(rinviati)
+        return [p for p in premi_da_riscuotere(con, compratore_id, venditore_id)
+                if int(p["soglia"]) not in tenuti][:1]
+    except Exception as e:
+        print(f"⚠️ Premi fedeltà: premio atteso non letto ({e})", flush=True)
+        return []
+
+
+def premi_attesi_di_ordini(con, righe: list, user_id: int) -> None:
+    """`premi_attesi` sulle righe ancora da pagare di chi COMPRA."""
+    for r in righe:
+        if r["stato"] == "creato" and r["compratore_id"] == user_id:
+            premi = premio_atteso(con, user_id, r["venditore_id"],
+                                  r.get("premi_rinviati"))
+            if premi:
+                r["premi_attesi"] = premi
 
 
 def premi_da_riscuotere(con, compratore_id: int,
@@ -141582,7 +141810,9 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
                 {"annuncio_id": x["annuncio_id"],
                  "quantita": x["quantita"],
                  "unitario_sats": x["unitario_sats"],
-                 "titolo": x["titolo"]})
+                 "titolo": x["titolo"],
+                 # (#74) la miniatura di ogni riga dell'elenco
+                 "foto0": prima_foto(x["foto"])})
             taglie_ordine.setdefault(x["ordine_id"], []).append(
                 (x["taglia"], x["quantita"]))
             # la miniatura del set e' quella del PRIMO pezzo (ORDER BY
@@ -141634,6 +141864,8 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     # I PREMI FEDELTA' DEL NEGOZIO (17 nov 2026): il regalo che chi vende
     # mette nel pacco, solo alle due parti
     premi_di_ordini(con, righe, user["id"])
+    # ...e, finche' non e' pagato, quello scelto alla cassa (#74)
+    globals().get("premi_attesi_di_ordini", lambda _c, _r, _u: None)(con, righe, user["id"])
     # IL LINK DI PAGAMENTO (29 nov 2026): l'ora in cui partono i sats di
     # un ordine nelle 72 ore
     link_di_ordini(con, righe, user["id"])
@@ -160958,7 +161190,30 @@ def _onchain_ordine_vetrina(con, o) -> dict:
             foto0 = ""
     u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
                     (int(o["venditore_id"] or 0),)).fetchone()
-    return {"foto0": str(foto0), "venditore_nome": (u["nome"] if u and u["nome"] else "") or ""}
+    # L'ELENCO DI QUEL CHE SI E' COMPRATO (23 dic 2026, #74): finche' i sats
+    # non arrivano l'ordine di sempre non c'e', e la pagina in euro diceva
+    # solo «Kimchi… +4». Le righe del carrello, o l'oggetto solo, con la
+    # miniatura; e il premio scelto alla cassa
+    d = json.loads(o["dettagli"] or "{}")
+    q = max(1, int(o["quantita"] or 1))
+    righe = _onchain_righe_set(_p2p_onchain_campo(o, "set_righe", "")) or [{
+        "annuncio_id": o["annuncio_id"], "quantita": q, "titolo": o["titolo"],
+        "unitario_sats": (int(d.get("articolo_sats") or 0)
+                          + int(d.get("sconto_sats") or 0)) // q}]
+    ids = [int(x.get("annuncio_id") or 0) for x in righe]
+    foto = {r["id"]: prima_foto(r["foto"]) for r in con.execute(
+        f"SELECT id, foto FROM annunci WHERE id IN ({','.join('?' * len(ids))})",
+        ids).fetchall()}
+    return {"foto0": str(foto0), "venditore_nome": (u["nome"] if u and u["nome"] else "") or "",
+            "righe": [{"annuncio_id": int(x.get("annuncio_id") or 0),
+                       "quantita": int(x.get("quantita") or 1),
+                       "unitario_sats": int(x.get("unitario_sats") or 0),
+                       "titolo": str(x.get("titolo") or ""),
+                       "foto0": foto.get(int(x.get("annuncio_id") or 0), "")}
+                      for x in righe],
+            "premi_attesi": premio_atteso(con, o["compratore_id"], o["venditore_id"],
+                                          d.get("premi_rinviati"))
+                            if o["stato"] == "attesa" else []}
 
 
 async def onchain_controlla(oid: int) -> str:
@@ -187359,6 +187614,7 @@ CANCELLA_TOGLI = (
     ("premi_fedelta_maturati", "venditore_id"),
     ("barattoli_condivisi", "tg_id"),
     ("carrello_salvato", "tg_id"), ("carrello_salvato", "venditore_id"),
+    ("carrello_in_ordine", "tg_id"), ("carrello_in_ordine", "venditore_id"),
     ("chiavi_p2p", "tg_id"), ("p2p_indice", "tg_id"),
     # (14 dic 2026) gli «avvisami» degli ordini di gruppo, dalle due parti
     ("gruppo_attese", "tg_id"), ("gruppo_attese", "venditore_id"),
