@@ -272678,6 +272678,23 @@ def prove_sezioni_pc():
     except ImportError:
         salta("foto di testa in 2K", "PIL non c'e'")
 
+    # (23 dic 2026, #60) LA SCHEDA DI UN ANNUNCIO DI SEZIONE APERTA DAL MARKET: la fascia
+    # «Vedi tutta la sezione» stava fra la foto e il testo, la griglia a due colonne le dava
+    # il posto del testo, e il testo scorreva sopra la foto ferma (Andrea: «non si riesce a
+    # leggere nulla»). In #detailContent solo due pezzi: la foto e .detail-body
+    def due_pezzi(testo):
+        k = testo.index("el('detailContent').innerHTML = `")
+        testa = testo[k:testo.index('<div class="detail-body">', k)]
+        return "".join(testa.split("`", 1)[1].split()) == "${foto}"
+    prova("la scheda ha due pezzi soli, la foto e il testo: la fascia della sezione sta "
+          "DENTRO il testo", [True, 1], [due_pezzi(mini), mini.count("${szd.fascia}")])
+    prova("...controprova: la fascia rimessa fra i due si vede", False,
+          due_pezzi(mini.replace("    ${foto}\n    <div", "    ${foto}${szd.fascia}\n    <div", 1)))
+    zero = ".detail-body{padding:0}\n    .szd-fascia{width:100%;margin:0 0 14px;border-radius:14px}"
+    prova("...e dove il testo perde il bordo (computer, telefono girato) la fascia perde i "
+          "margini negativi del telefono", [2, 2],
+          [mini.count("\n    .detail-body{padding:0}"), mini.count(zero)])
+
     # --- il banco: disegnaVicino vero, con un DOM di cartone ---------------
     corpo = pezzo_js(mini, "function disegnaVicino(items){", "\n}\n") + "\n}\n"
     def banco(fn, zona):

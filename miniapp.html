@@ -3373,7 +3373,10 @@
   .sz-prestbox b{display:block;margin-top:8px;font:700 19px/1.2 Georgia,serif;color:#fff}
   .sz-prestbox p{margin:7px 0 0;font:600 13px/1.45 'Nunito',sans-serif}
   /* ===== IL DETTAGLIO NELLO STILE DELLA SEZIONE (13 dic) ===== */
-  .szd-fascia{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;margin:0;padding:0 16px;border:0;
+  /* sta in cima a .detail-body (#60): i margini negativi ne mangiano il bordo, da bordo a bordo
+     sotto la foto; dove la scheda e' a due colonne il bordo non c'e' e si azzerano (piu' sotto) */
+  .szd-fascia{display:flex;align-items:center;justify-content:space-between;width:calc(100% + 2 * var(--pad));height:52px;
+    margin:-18px calc(-1 * var(--pad)) 18px;padding:0 16px;border:0;
     background:#16181b center/cover no-repeat;color:#fff;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.8),0 0 10px rgba(0,0,0,.5)}
   .szd-fascia .n{font:800 22px/1 'Baloo 2',sans-serif}
   .szd-fascia .n .bmark{color:#FF9F2E}
@@ -18619,6 +18622,7 @@
     }
     #detailContent > :first-child{border-radius:var(--radius);overflow:hidden}
     .detail-body{padding:0}
+    .szd-fascia{width:100%;margin:0 0 14px;border-radius:14px}
 
     /* le viste "di lettura" stanno meglio in colonna stretta */
     #view-vendi,#view-affari,#view-ordine,#view-profilo{max-width:680px;margin:0 auto}
@@ -19312,6 +19316,7 @@
     #detailContent>.detail-foto{position:sticky;top:12px;
       border-radius:var(--radius);overflow:hidden}
     .detail-body{padding:0}
+    .szd-fascia{width:100%;margin:0 0 14px;border-radius:14px}
     .detail-photos img,.detail-ph{aspect-ratio:auto;
       height:calc(100vh / var(--fs-zoom,1) - 100px);
       height:calc(100dvh / var(--fs-zoom,1) - 100px);object-fit:contain}
@@ -52285,8 +52290,10 @@ function openDetail(id){
   const szd = szDettaglioSezione(l);
   el('view-dettaglio').dataset.sz = szd.k;
   el('detailContent').innerHTML = `
-    ${foto}${szd.fascia}
-    <div class="detail-body">
+    ${foto}
+    <div class="detail-body">${/* LA FASCIA STA QUI DENTRO, mai fra la foto e il
+           testo (#60): la griglia da computer ha due posti, e un terzo pezzo
+           mandava il testo sotto la foto ferma, dove non si leggeva */''}${szd.fascia}
       ${/* «Promuovi» IN CIMA A TUTTO (23 nov 2026, Andrea: «appena apro un
            mio annuncio, fra la foto e il nome dell'oggetto»): prima stava
            nella colonna del proprietario accanto alla lampo, in fondo.
@@ -95542,7 +95549,9 @@ function cacciaNellaScheda(l){
   b.disabled = visto;
   b.addEventListener('click', () => cacciaGuarda(l.id));
   riga.appendChild(b);
-  corpo.insertBefore(riga, corpo.firstChild);
+  /* dopo la fascia della sezione, che sta in cima attaccata alla foto (#60) */
+  const fascia = corpo.querySelector('.szd-fascia');
+  corpo.insertBefore(riga, fascia ? fascia.nextSibling : corpo.firstChild);
 }
 /* PURA: la coppia [emoji, frase] di un calore, o null. Solo le voci
    PROPRIE della tabella: «__proto__» o «constructor» arrivati dalla
