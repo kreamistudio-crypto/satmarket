@@ -1612,7 +1612,7 @@ P2P_POSTA_SOLO_ADMIN = True
 # Solo True accende.
 P2P_TEMPO_DI_CHI_PUBBLICA = False
 # IL PARACADUTE DEGLI ORDINI P2P (13 ott 2026): SPENTO di serie. Acceso,
-# chi pubblica un ordine puo' scegliere una soglia (5, 10 o 20%): se il
+# chi pubblica un ordine puo' scegliere una soglia (5, 10, 15 o 20%): se il
 # prezzo di BTC sale o scende piu' di cosi' rispetto alla pubblicazione,
 # PRIMA che qualcuno lo prenda, l'ordine esce dal libro di Barattolo da
 # solo, senza penalita', e lui riceve un avviso col tasto per
@@ -2010,7 +2010,7 @@ SALVADANAIO_AVVISO_DOMANDA = True
 SALVADANAIO_RICARICA = True
 SALVADANAIO_RICARICA_MIN = 1
 # IL PARACADUTE DEL SALVADANAIO (10 dic 2026): nella pagina $₿aratto chi
-# vende sceglie «Se BTC sale» e «Se BTC scende» (5, 10, 20%); oltre la soglia
+# vende sceglie «Se BTC sale» e «Se BTC scende» (5, 10, 15, 20%); oltre la soglia
 # dal prezzo del Salva il salvadanaio non vende, e riparte da solo quando BTC
 # torna dentro. False = nessuna pausa
 SALVADANAIO_PARACADUTE = True

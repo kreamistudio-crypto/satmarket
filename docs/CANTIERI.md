@@ -104825,3 +104825,13 @@ IL CONTO. `sdIncasso`: prezzo / (1 − premio), quello del server: 456 € al 10
 SCARTATO. Una riga sola «(+51 €)»: Andrea ha scelto le tre righe. Una domanda di conferma sotto zero: proposta e rifiutata («basta la barra ferma»).
 
 PROVATO. `prove_incasso_premio` in node, col conto confrontato con `salvadanaio_euro` del server, e la pagina vera in Chromium nelle cinque lingue. MAI visto su un telefono vero.
+
+## 🪂 Il paracadute anche al 15% (23 dic 2026, cantiere paracadute-15, #62; Andrea: «Ok, sì, metti anche il 15%», idea di un utente)
+
+DECISO. Una soglia in più fra 10 e 20, nel Salvadanaio $₿aratto e nel P2P Lightning e on-chain, nei due versi. L'on-chain non ha un catalogo suo: passa da `_soglie_paracadute_p2p`, quindi segue il P2P. Le liste sono quattro e devono restare uguali: `P2P_PARACADUTE_SOGLIE` e `SALVADANAIO_PARACADUTE_SOGLIE`, nel server e nell'app (`SD_PARA_SOGLIE`). Nessuna leva nuova, nessuna migrazione: le soglie già scelte e il loro prezzo di partenza non si toccano.
+
+DA SAPERE. Un'app rimasta aperta da prima della promozione non conosce il 15 e lo mostra come «Nessuna»; se da lì si cambia altro nel salvadanaio, quel «Nessuna» si salva. Serve averla aperta su due dispositivi: si accetta.
+
+LE CINQUE SCELTE IN UNA RIGA. A 320 px «Nessuna» usciva dal suo tasto: ora prende la larghezza della parola e le percentuali si dividono il resto, qui e nel P2P; sotto i 345 px il carattere scende a 12.
+
+PROVATO. `prove_paracadute_p2p`, `prove_paracadute_app`, `prove_p2p_scena`, `prove_salvadanaio_paracadute` (undici rosse col catalogo vecchio) e le altre sezioni che leggono paracadute, documenti, lingue e Tappo; `collaudo_paracadute`, `collaudo_p2p_onchain` (col 15% che resta a +12% e si apre a −16%), `collaudo_sbaratto_liquidita`. Le due barre in Chromium a 320, 360 e 390 px, su una pagina di prova col CSS e le funzioni vere. MAI visto dal vivo.

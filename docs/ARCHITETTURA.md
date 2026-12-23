@@ -34980,7 +34980,7 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   del filtro (`POST /api/p2p/ordini`, chiave `paracadute: {ordine:
   soglia}`): solo sulla riga di chi l'ordine l'ha PUBBLICATO (`maker`),
   LA PRIMA RESTA, mai un ordine Barattozon, soglia solo dal catalogo
-  `P2P_PARACADUTE_SOGLIE` (5, 10, 20). LA PARTENZA LA SCRIVE IL SERVER
+  `P2P_PARACADUTE_SOGLIE` (5, 10, 15, 20). LA PARTENZA LA SCRIVE IL SERVER
   col suo cambio di quel momento (`cambio_noto_ora`), mai un numero
   detto dal telefono; se in quel momento non lo sa nasce a 0 e la
   riempie la prima lettura buona.
@@ -41644,7 +41644,7 @@ il foglio `estrazioneSheet`).
   perché: CANTIERI, «$₿aratto con tutte le crypto».
 - IL PARACADUTE DEL SALVADANAIO (10 dic 2026, cantiere salvadanaio-paracadute):
   leva `SALVADANAIO_PARACADUTE` (accesa di serie). Due soglie per conto
-  (`para_su`, `para_giu` in `salvadanaio_conti`, catalogo 5/10/20 come il
+  (`para_su`, `para_giu` in `salvadanaio_conti`, catalogo 5/10/15/20 come il
   P2P), partenza = cambio in euro del server al Salva che le cambia o a
   «Riparti dal prezzo di oggi». È una FASCIA: `salvadanaio_paracadute_passo`
   gira `para_fermo` dopo due letture di fila contro lo stato (fuori → fermo,
