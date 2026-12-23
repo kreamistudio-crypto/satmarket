@@ -252201,7 +252201,9 @@ def prove_avviso_commissione():
               ("buy", True, -9, "EUR", ["Revolut"], 0, 0, False, {}),
               ("sell", True, -9, "EUR", ["Revolut"], 0, 0, False, {}),
               # chi e' in pausa non si fa prendere (23 dic 2026, #61: anche il telefono)
-              ("sell", True, -9, "EUR", ["Revolut"], 50, 0, False, {"pausa_fino": 4102444800})])]
+              ("sell", True, -9, "EUR", ["Revolut"], 50, 0, False, {"pausa_fino": 4102444800}),
+              # ...ne' chi poche ore fa non ha depositato (23 dic 2026, #63)
+              ("sell", True, -8, "EUR", ["Revolut"], 50, 0, False, {"a_vuoto": True})])]
     libro_oc = {"eventi": oc, "miei": ["oc-7"]}
     fee = 0.03
     cambi = {"EUR": 90000.0, "CHF": 84000.0, "USDT": 100000.0}
@@ -255145,10 +255147,17 @@ def _lightning_o_onchain(mini):
     lighting o onchain»). La cassa VERA in node (`viaEuroOffertaIn` con
     `viaEuroScelta`, `viaEuroOffertaOc` e la via in moneta): anche l'1% in
     meno, la parita', chi l'on-chain non lo puo' chiudere qui, i due «no»,
-    la risposta scaduta di /onchain/pronto. Ogni regola con la controprova."""
+    la risposta scaduta di /onchain/pronto. Dalla rilettura della 39ª (#63):
+    chi non ha depositato, la chiave Nostr di un altro account, la rete che
+    cade, la riga prima di «Continua». Ogni regola con la controprova."""
+    npub = {"CHARSET_BECH32": "qpzry9x8gf2tvdw0s3jn54khce6mua7l"}
+    exec(pezzo("_bech32_polymod"), npub)
+    exec(pezzo("hex_to_npub"), npub)
     js = ("".join(_riga_js(mini, x) for x in (
               "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = ", "const VIA_EURO_MARGINE = ",
-              "const VIA_EURO_MINUTI_SERIE = ", "const ONCHAIN_POLVERE = ", "const VIA_EURO_PIENO_PCT = "))
+              "const VIA_EURO_MINUTI_SERIE = ", "const ONCHAIN_POLVERE = ", "const VIA_EURO_PIENO_PCT = ",
+              "const ALFABETO_B32_P2P = "))
+          + "const NPUB = " + json.dumps(npub["hex_to_npub"]("ab" * 32)) + ";\n"
           + "".join(_fn_js(mini, f) for f in (
               "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){",
               "function pausaOnchainP2P(o, adesso){", "function viaEuroOrdiniOc(){",
@@ -255158,6 +255167,7 @@ def _lightning_o_onchain(mini):
               "function viaEuroRigheCoin(righe, vc, r, onchain){", "function viaEuroCoinDaScelta(s, capi, vc, r){",
               "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){",
               "function viaEuroMenoCaro(ln, oc){", "function viaEuroOcQui(){", "function viaEuroOcNonVa(e){",
+              "function bech32P2P(testo){", "function npubInHex(npub){", "function viaEuroRigaOnchain(o){",
               "function viaEuroSdId(id){", "function viaEuroPienoQui(){",
               "function viaEuroAlPrezzoPieno(o, sats, pieno){",
               "function viaEuroOffertaCoin(sats, vc, carrello, ocOk, sd){",
@@ -255177,7 +255187,7 @@ const P2P_RETI_COIN = [{coin: 'ETH', metodo: 'ETH'}];
 const viaEuroMonetaCoin = v => v === 'ETH' ? {cod: 'ETH', coin: 'ETH', decimali: 6} : null, eurPerValutaCoinP2P = () => 2000;
 const ordineCoinDaPmP2P = m => m && m[0] === 'ETH' ? {cod: 'ETH', quantoMin: 0.001, quanto: 5, metodi: ['ETH']} : null;
 // dove si e': il cloud di Telegram, le parole nel browser, la chiave Nostr conservata
-let nuvola = {}, parole = '', copie = null, chiavi = {}, myNpubAccesso = '', myNpubVerified = false;
+let nuvola = {}, parole = '', copie = null, chiavi = {}, myNpub = '', myNpubAccesso = '', myNpubVerified = false;
 const cloudTelegram = () => nuvola, onchainSemeLocale = () => parole, nsecSalvate = () => chiavi;
 const walletCopieChiave = () => 'copie', localStorage = {getItem: () => copie && JSON.stringify(copie)};
 let giri = [];
@@ -255219,6 +255229,14 @@ const ora = Math.floor(Date.now() / 1000);
 banco([LN(15)], [OC(10, {pausa_fino: ora + 3600})]); r.pausa = [vince()];
 banco([LN(15)], [OC(10, {pausa_fino: ora - 5})]); r.pausa.push(vince());
 banco([LN(15, E)], [OC(10, {metodi: ['ETH'], pausa_fino: ora + 3600})]); r.pausa.push(vince(0, 'ETH'));
+// chi poche ore fa non ha depositato: in euro, in moneta, e con un altro on-chain dietro
+banco([LN(15)], [OC(10, {a_vuoto: true})]); r.vuoto = [vince()];
+banco([LN(15, E)], [OC(10, {metodi: ['ETH'], a_vuoto: true})]); r.vuoto.push(vince(0, 'ETH'));
+banco([LN(15)], [OC(10, {a_vuoto: true}), OC(12, {id: 2, ordine: 'bar-onchain-2'})]); r.vuoto.push(vince());
+// la riga prima di «Continua»
+const riga = (ln, oc, v) => { banco(ln, oc); return viaEuroRigaOnchain(viaEuroOffertaIn(100000, v || 'EUR')).replace(/<[^>]+>/g, ''); };
+r.riga = [riga([LN(15)], [OC(10)]), riga([LN(15, E)], [OC(10, {metodi: ['ETH']})], 'ETH'),
+          riga([], [OC(10)]), riga([LN(10)], [OC(15)])];
 // fuori da Telegram: senza parole, senza Lightning, con le parole, con la copia, con la chiave Nostr
 banco([LN(15)], [OC(10)]); nuvola = null;
 const chi = () => (vince() || [null])[0];
@@ -255227,9 +255245,16 @@ parole = 'dodici parole'; r.fuori.push(chi());
 copie = {impronta: 'x', nuvola: 1}; r.fuori.push(chi());
 copie = {impronta: 'x', relay: 1}; r.fuori.push(chi());
 copie = {impronta: 'x', provata: 1}; r.fuori.push(chi());
-parole = ''; copie = null; chiavi = {ab: 'cd'}; r.fuori.push(chi());
-myNpubAccesso = 'npub1x'; r.fuori.push(chi());
-myNpubAccesso = ''; chiavi = {}; nuvola = {};
+parole = ''; copie = null; chiavi = {['ab'.repeat(32)]: 'cd'}; r.fuori.push(chi());
+myNpubAccesso = NPUB; r.fuori.push(chi());
+// (#63) la chiave dev'essere quella dell'account aperto: di un altro account, npub
+// storta, npub scritta e mai provata, poi provata, e l'account in esadecimale
+chiavi = {['cd'.repeat(32)]: 'ef'}; r.chiave = [chi()];
+chiavi = {['ab'.repeat(32)]: 'cd'}; myNpubAccesso = 'npub1x'; r.chiave.push(chi());
+myNpubAccesso = ''; myNpub = NPUB; r.chiave.push(chi());
+myNpubVerified = true; r.chiave.push(chi());
+myNpubVerified = false; myNpubAccesso = 'AB'.repeat(32); r.chiave.push(chi());
+myNpubAccesso = myNpub = ''; chiavi = {}; nuvola = {};
 // /onchain/pronto scaduto: l'offerta resta, e intanto si richiede
 viaEuroOcPronto[222].quando = Date.now() - 11 * 60000; giri = [];
 r.scaduto = [chi(), giri.slice()];
@@ -255279,6 +255304,21 @@ viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
           "e la loro copia (relay o carta provata), o con la chiave Nostr conservata; "
           "senza Lightning si propone lo stesso",
           ["ln", "oc1", "ln", "ln", "oc1", "oc1", "ln", "oc1"], r.get("fuori"))
+    prova("...la chiave Nostr e' quella dell'account aperto (#63): di un altro account "
+          "dello stesso browser no, ne' con una npub storta o mai provata",
+          ["ln", "ln", "ln", "oc1", "oc1"], r.get("chiave"))
+    prova("chi poche ore fa non ha depositato non si ripropone (#63), in euro e in "
+          "moneta; l'on-chain dopo di lui si'", ["ln", "ln", "oc2"],
+          [x[0] for x in r.get("vuoto") or []])
+    prova("la riga prima di «Continua», i testi approvati da Andrea il 23 dic 2026: "
+          "«costa meno» solo se un'offerta Lightning c'era e costava di piu'",
+          ["₿ On-chain: costa meno, ma può volerci qualche ora."] * 2
+          + ["₿ Pagamento on-chain: può volerci qualche ora.", ""], r.get("riga"))
+    prova("...ed e' l'ultima cosa prima del tasto, nel foglio di sempre e in quello diviso",
+          [True, True],
+          ["    + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)\n    + '<button type=\"button\" "
+           "class=\"btn primary\" onclick=\"viaEuroContinua()\">Continua</button>';" in _fn_js(mini, f)
+           for f in ("function renderViaEuro(){", "function renderViaEuroDiviso(box, o){")])
     prova("la risposta scaduta di /onchain/pronto si richiede, e intanto l'offerta resta; "
           "mai chiesta, si chiede e va Lightning",
           [["oc1", ["pronto"]], ["ln", ["pronto"]]], [r.get("scaduto"), r.get("mai")])
@@ -255292,7 +255332,7 @@ viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
     def rotto(vecchio, nuovo):
         x = js.replace(vecchio, nuovo, 1)
         return (_node_banco(x) or {}) if x != js else {}
-    v = rotto("  return oc.euro < ln.euro - 1e-9 ? oc : ln;\n", "  return ln;\n")
+    v = rotto("  if (!(oc.euro < ln.euro - 1e-9)) return ln;\n", "  return ln;\n")
     prova("controprova: con la regola di prima («prima Lightning») vincerebbe il 15%",
           [["ln", 120, False], ["ln", False]], [v.get("meno"), [(v.get("moneta") or [[0, 0, 0]])[0][i] for i in (0, 2)]])
     v = rotto("viaEuroMenoCaro(paga, oOc) === oOc", "viaEuroMenoCaro(oLn, oOc) === oOc")
@@ -255304,9 +255344,67 @@ viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
     v = rotto("  if (viaEuroOcNo >= 2) return false;\n", "")
     prova("controprova: senza contare i «no» la cassa riproporrebbe sempre l'offerta "
           "che non si chiude", ["oc1", "oc1", "oc1", "oc1"], v.get("dopo"))
-    v = rotto("    if (pausaOnchainP2P(r)) continue;", "    if (false) continue;")
+    v = rotto("    if (pausaOnchainP2P(r) || r.a_vuoto === true) continue;", "    if (r.a_vuoto === true) continue;")
     prova("controprova: senza la pausa vincerebbe un ordine che non si prende",
           "oc1", ((v.get("pausa") or [[None]])[0] or [None])[0])
+    v = rotto("    if (pausaOnchainP2P(r) || r.a_vuoto === true) continue;", "    if (pausaOnchainP2P(r)) continue;")
+    prova("controprova: senza `a_vuoto` tornerebbe davanti chi non ha depositato",
+          "oc1", ((v.get("vuoto") or [[None]])[0] or [None])[0])
+    v = rotto("  if (npub && nsecSalvate()[npub.startsWith('npub1') ? npubInHex(npub) : npub.toLowerCase()]) return true;\n",
+              "  if (npub && Object.keys(nsecSalvate()).length) return true;\n")
+    prova("controprova: con una chiave qualsiasi si andrebbe on-chain con quella di un "
+          "altro account", "oc1", (v.get("chiave") or [None])[0])
+
+    # LA RETE CADE MENTRE SI RICHIEDE IL MARGINE (#63), con l'orologio finto:
+    # a ogni passo si guarda la cassa, arriva (o no) la risposta, si riguarda
+    rete = js[:js.index("const r = {};\n")].replace(
+        "const viaEuroOcChiediPronto = () => { giri.push('pronto'); }, viaEuroDopoLibro",
+        "const viaEuroDopoLibro", 1) + _fn_js(mini, "function viaEuroOcChiediPronto(l, sats){") + r"""
+const API_BASE = '', authHdr = () => '', SI = [200, {pronto: true, quota_sats: 0, margine_sats: 500}];
+let adesso = 1e12, risposta = null, chieste = 0, sveglie = [];
+Date.now = () => adesso;
+globalThis.setTimeout = (f, ms) => { sveglie.push([f, ms]); };
+const fetch = async () => { chieste++; if (!risposta) throw new Error('rete');
+  return {ok: risposta[0] === 200, status: risposta[0], json: async () => risposta[1]}; };
+const tick = () => new Promise(r => setImmediate(r));
+// → [chi vince dopo la risposta, quante domande, ridisegni subito, le sveglie, ridisegni dopo la sveglia]
+const passo = async (minuti, x) => {
+  adesso += minuti * 60000; risposta = x; giri = []; const prima = chieste;
+  viaEuroOffertaIn(100000, 'EUR'); await tick(); await tick();
+  const o = viaEuroOffertaIn(100000, 'EUR'), subito = giri.length;
+  const ms = sveglie.splice(0).map(s => { s[0](); return s[1]; });
+  return [o && o.id, chieste - prima, subito, ms, giri.length];
+};
+(async () => {
+  banco([LN(15)], [OC(10)]); viaEuroOcPronto = {};
+  const r = {prima: await passo(0, SI), fresca: await passo(5, null), cade: await passo(6, null),
+             subito: await passo(0.5, SI), errore: await passo(1, [503, {}]), torna: await passo(1.1, SI),
+             no: await passo(11, [200, {pronto: false}])};
+  viaEuroOcPronto = {};
+  r.mai = await passo(0, null); r.maiPoi = await passo(1.1, SI); r.ignoto = await passo(11, [404, {}]);
+  console.log(JSON.stringify(r));
+})();
+"""
+    x = _node_banco(rete) or {}
+    prova("la risposta buona vale dieci minuti; poi si richiede, e se la rete cade o il "
+          "server inciampa resta l'offerta di prima e si riprova dopo un minuto, non prima (#63)",
+          [["oc1", 1, 1, [], 1], ["oc1", 0, 0, [], 0], ["oc1", 1, 0, [61000], 1],
+           ["oc1", 0, 0, [], 0], ["oc1", 1, 0, [61000], 1], ["oc1", 1, 1, [], 1]],
+          [x.get(k) for k in ("prima", "fresca", "cade", "subito", "errore", "torna")])
+    prova("...un «no» vero (o il 404 di chi l'on-chain non ce l'ha) toglie l'offerta; la "
+          "prima domanda senza risposta si rifa' dopo un minuto",
+          [["ln", 1, 1, [], 1], ["ln", 1, 0, [61000], 1], ["oc1", 1, 1, [], 1], ["ln", 1, 1, [], 1]],
+          [x.get(k) for k in ("no", "mai", "maiPoi", "ignoto")])
+
+    def storta(vecchio, nuovo):
+        y = rete.replace(vecchio, nuovo, 1)
+        return (_node_banco(y) or {}) if y != rete else {}
+    prova("controprova: com'era, una rete caduta toglieva l'offerta piu' conveniente", "ln",
+          (storta("    .catch(() => null)", "    .catch(() => ({pronto: false}))").get("cade") or [None])[0])
+    prova("controprova: col confronto di prima, chi non ha mai avuto risposta non la "
+          "richiederebbe piu'", ["ln", 0],
+          (storta("!(Date.now() - pr.quando <= 10 * 60000)", "Date.now() - pr.quando > 10 * 60000")
+           .get("maiPoi") or [None, None])[:2])
 
     # LO SCONTO A FOGLIO APERTO: si tocca «Continua» su un salvadanaio con lo
     # sconto di chi vende l'oggetto, e intanto l'on-chain e' diventato il meno caro
@@ -255620,7 +255718,8 @@ console.log(JSON.stringify(r));
                    "function viaEuroFoglioOcHTML(r){", "function viaEuroAspettaRete(r){",
                    "function viaEuroRileggiOc(leggi){", "function viaEuroSoImp(id){",
                    "function viaEuroSoRigaDi(a){", "function viaEuroSoRigaDiParti(lista){",
-                   "function viaEuroSoAcquistiDi(n){", "function renderViaEuroPassoSo(){"))
+                   "function viaEuroSoAcquistiDi(n){", "function renderViaEuroPassoSo(){",
+                   "function viaEuroOcId(id){", "function renderViaEuroPassoOc(){"))
                + r"""
 let viaEuroSeguo = '', viaEuroOrma = '', sdOcAcquisti = [], caricaOnchainDaPagare;
 const fatti = [], CORPO = {innerHTML: ''}, el = id => id === 'viaEuroCorpo' ? CORPO : {textContent: ''};
@@ -255643,6 +255742,18 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
            viaEuroPagatoOc({onchain: {id: 7}}), viaEuroPagatoOc({}), viaEuroPagatoOc({onchain: {id: 8}})],
   card: [card('paga'), card('controllo'), card('attesa')],
   foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')},
+  /* (23 dic 2026, #63) l'attesa: bitcoin da inviare, visti in rete, confermati
+     senza i dati del bonifico; e il foglio aperto che cambia da solo */
+  attese: [foglio('preso'), viaEuroFoglioOcHTML(S(12, 7, 'preso', {visti_sats: 5})),
+           viaEuroFoglioOcHTML(S(12, 7, 'depositato'))].map(h => (h.match(/⏱<span>([^<]*)/) || [])[1]),
+  aperto: (() => {
+    const salva = p2pOnchainMiei, dice = () => CORPO.innerHTML.indexOf('al massimo 6 ore') >= 0;
+    viaEuroSeguo = 'oc12'; viaEuroOrma = '';
+    p2pOnchainMiei = [S(12, 7, 'preso')]; renderViaEuroPassoOc(); const prima = dice();
+    p2pOnchainMiei = [S(12, 7, 'preso', {visti_sats: 5})]; renderViaEuroPassoOc(); const poi = dice();
+    p2pOnchainMiei = salva; viaEuroSeguo = ''; viaEuroOrma = '';
+    return [prima, poi];
+  })(),
   vuoto: viaEuroOcComeOrdine(null),
   rete: await (async () => {
     const f = {}, tick = () => new Promise(r => setImmediate(r));
@@ -255718,6 +255829,15 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
                "[dati:Samuele Rossi\nIT60X054]" in fo["paga"],
                "onclick=\"eseguiGestoOnchainP2P(12, 'euro-inviati', {}, this)\"" in fo["paga"],
                "viaEuroHoPagato" in fo["paga"]])
+        prova("l'attesa on-chain (23 dic 2026, #63), il testo approvato da Andrea: le 6 ore "
+              "di chi vende finche' i bitcoin non sono partiti; poi quella frase non vale "
+              "piu', e le «3 ore» di Lightning qui non ci sono mai",
+              ["Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, "
+               "l'ordine si annulla e non hai pagato niente."]
+              + ["Di solito ci vogliono pochi minuti. Se non si parte, l'ordine si annulla "
+                 "e non hai pagato niente."] * 2, rOc["attese"])
+        prova("...e il foglio aperto cambia frase da solo quando i bitcoin si vedono in rete",
+              [True, False], rOc["aperto"])
         prova("...come la bozza A: il terzo passo nomina chi vende l'oggetto e "
               "la consegna scelta; senza ordine, 📦 e «Il venditore»",
               [True, True, {"foto0": "", "listing": {"emoji": "📦", "title": ""},
@@ -262892,7 +263012,7 @@ def prove_onchain_tempo_deposito():
         "except ImportError:\n    P2P_ONCHAIN_DEPOSITO_COL_TEMPO = True\n" in src
         and "P2P_ONCHAIN_DEPOSITO_COL_TEMPO = P2P_ONCHAIN_DEPOSITO_COL_TEMPO is not False" in src)
     for nome in ("P2P_ONCHAIN_ORE_DEPOSITO",
-                 "P2P_ONCHAIN_MINUTI_PAGARE_MIN", "P2P_ONCHAIN_INVIO_MARGINE_S",
+                 "P2P_ONCHAIN_MINUTI_PAGARE_MIN", "P2P_ONCHAIN_INVIO_MARGINE_S", "SBARATTO_OC_A_VUOTO_S",
                  "P2P_MINUTI_PAGARE_MIN", "P2P_MINUTI_PAGARE_MAX", "P2P_MINUTI_PAGARE_PASSO"):
         j = src.index(f"\n{nome} = ") + 1
         exec(src[j:src.index("\n", j)].split("  #")[0], amb)
@@ -262905,7 +263025,8 @@ def prove_onchain_tempo_deposito():
               "_metodi_veloci_p2p", "_minuti_coi_metodi_p2p", "p2p_onchain_ore_pagamento",
               "p2p_onchain_minuti_pagamento", "_p2p_onchain_minuti",
               "p2p_onchain_secondi_deposito", "_durata_detta_p2p",
-              "testo_tempo_deposito_onchain", "_p2p_onchain_invii_mancati"):
+              "p2p_onchain_invio_scade", "testo_tempo_deposito_onchain",
+              "_p2p_onchain_invii_mancati", "_p2p_onchain_a_vuoto"):
         exec(pezzo(f), amb)
     amb["_ordine_col_tempo_p2p"] = lambda lato, metodi: lato == "sell"
     amb["_p2p_onchain_metodi"] = lambda o: json.loads(o.get("metodi") or "[]")
@@ -262939,6 +263060,14 @@ def prove_onchain_tempo_deposito():
            "lo scambio si annulla" in t30,
            T({"preso_il": 1000, "deposito_entro": 1000 + 21600}, 111)
            == "\n\n⏳ <b>Hai 6 ore</b>, poi chi compra può rinunciare."])
+    sei = {"preso_il": 1000, "deposito_entro": 1000 + 21600, "via_euro_ordine": 7}
+    prova("...un acquisto $₿aratto (23 dic 2026, #63) si annulla da solo anche con le sei "
+          "ore: chi vende lo legge, senza «il tempo che hai scelto»; a leva spenta la frase di sempre",
+          ["\n\n⏳ <b>Hai 6 ore</b> per inviarlo: basta che la transazione parta, la conferma "
+           "può arrivare dopo. Se non la invii in tempo lo scambio si annulla.",
+           "\n\n⏳ <b>Hai 6 ore</b>, poi chi compra può rinunciare."],
+          [T(sei, 111), (amb.update(P2P_ONCHAIN_DEPOSITO_COL_TEMPO=False), T(sei, 111),
+                         amb.update(P2P_ONCHAIN_DEPOSITO_COL_TEMPO=True))[1]])
 
     # --- LA RONDA sul database ------------------------------------------------
     con = sqlite3.connect(":memory:")
@@ -262975,10 +263104,46 @@ def prove_onchain_tempo_deposito():
     prova("LA RONDA prende SOLO lo scambio dove deposita chi ha pubblicato col suo tempo, "
           "finito da piu' di cinque minuti, niente in rete, nessuna firma, niente PayCode",
           [ok], [r["id"] for r in amb["_p2p_onchain_invii_mancati"](con, adesso)])
+    # GLI ACQUISTI $₿ARATTO CON LE SEI ORE (23 dic 2026, #63; Andrea: «va bene
+    # come dici tu»): anche senza un tempo scelto, o con 14 ore per pagare
+    sbar = {"via_euro_ordine": 7, "deposito_entro": 10000 + 21600}
+    a, b = ordine(minuti_pagare=0, **sbar), ordine(minuti_pagare=840, **sbar)
+    ordine(minuti_pagare=0, visti_sats=5000, **sbar)          # i bitcoin sono in viaggio
+    ordine(minuti_pagare=0, ricevuti_sats=5000, **sbar)       # o gia' confermati, non tutti
+    ordine(minuti_pagare=0, stato="depositato", **sbar)
+    altro = ordine(minuti_pagare=840, deposito_entro=10000 + 21600)   # le sei ore del P2P di sempre
+    I = lambda quando: {r["id"] for r in amb["_p2p_onchain_invii_mancati"](con, quando)}
+    dopo = 10000 + 21600 + 5 * 60 + 10
+    prova("...e gli acquisti $₿aratto con le sei ore, passate quelle e i cinque minuti: mai "
+          "prima, mai coi bitcoin gia' in viaggio, mai uno scambio normale con le sei ore",
+          [set(), set(), {a, b}, False],
+          [I(dopo - 20) & {a, b}, I(adesso) & {a, b}, I(dopo) & {a, b, altro},
+           bool(I(dopo) & set(range(b + 1, altro + 1)))])
     amb["P2P_ONCHAIN_DEPOSITO_COL_TEMPO"] = False
     prova("a leva spenta la ronda non annulla niente", [],
-          amb["_p2p_onchain_invii_mancati"](con, adesso))
+          amb["_p2p_onchain_invii_mancati"](con, dopo))
     amb["P2P_ONCHAIN_DEPOSITO_COL_TEMPO"] = True
+
+    # --- CHI NON HA DEPOSITATO NON SI RIPROPONE (23 dic 2026, #63) -----------
+    N, sei_ore = 5_000_000, amb["SBARATTO_OC_A_VUOTO_S"]
+    fine = {"stato": "annullato", "deposito_entro": N - 1000}
+    for k in ({"maker_id": 501, "taker_id": 601, **fine, "chiuso_il": N - 3600},     # annullato in tempo
+              {"maker_id": 502, "taker_id": 602, **fine, "chiuso_il": N - 500},      # dopo il tempo
+              {"maker_id": 503, "taker_id": 603, **fine, "chiuso_il": N - sei_ore - 1},   # ore fa
+              {"maker_id": 504, "taker_id": 604, **fine, "chiuso_il": N - 500, "visti_sats": 9},
+              {"maker_id": 505, "taker_id": 605, "deposito_entro": N - 60},          # ancora aperto, tardi
+              {"maker_id": 506, "taker_id": 606, "deposito_entro": N + 60},          # ancora in tempo
+              {"maker_id": 507, "taker_id": 607, **fine, "chiuso_il": N - 500, "depositante_id": 607},
+              {"maker_id": 508, "taker_id": 608, **fine, "chiuso_il": N - 500, "stato": "rilasciato"},
+              {"maker_id": 509, "taker_id": 0, **fine, "chiuso_il": N - 500}):       # ritirato dal libro
+        ordine(**{"depositante_id": k["maker_id"], **k})
+    prova("CHI NON HA DEPOSITATO: annullato in tempo si salta solo per chi l'aveva preso (sennò "
+          "si toglierebbe un venditore agli altri prendendo e annullando); a tempo finito per "
+          "tutti, anche a scambio ancora aperto; coi sats visti, dopo sei ore, chi compra "
+          "bitcoin o chi ritira dal libro no",
+          {501: {601: N - 3600 + sei_ore}, 502: {602: N - 500 + sei_ore, 0: N - 500 + sei_ore},
+           505: {605: N + sei_ore, 0: N + sei_ore}},
+          {m: v for m, v in amb["_p2p_onchain_a_vuoto"](con, N).items() if m > 500})
     chiudi, ronda = pezzo("_p2p_onchain_chiudi_invii_mancati"), pezzo("_p2p_onchain_ronda")
     presa = pezzo("p2p_onchain_prendi") if "def p2p_onchain_prendi(" in src else src
     prova("I FILI: la ronda chiama la chiusura, che guarda la rete ADESSO e chiude solo "
@@ -263014,6 +263179,7 @@ def prove_onchain_tempo_deposito():
         " P2P_MINUTI_PAGARE_FERMI[fermoMinimoP2P(true)], fermoMinimoP2P(false),"
         " depositoColTempoOnchainP2P({preso_il: 1000, deposito_entro: 2800}),"
         " depositoColTempoOnchainP2P({preso_il: 1000, deposito_entro: 1000 + 21600}),"
+        " depositoColTempoOnchainP2P({preso_il: 1000, deposito_entro: 1000 + 21600, invio_scade: true}),"
         " depositoColTempoOnchainP2P({})]));"])
     r = subprocess.run(["node", "-e", js], capture_output=True, text=True)
     try:
@@ -263021,8 +263187,9 @@ def prove_onchain_tempo_deposito():
     except Exception:
         out = {"errore": r.stderr[-300:]}
     prova("L'APP: on-chain il foglio manda almeno 30 minuti (Lightning resta 15), il "
-          "cursore parte da 30; il foglio del deposito sa quando il tempo e' corto",
-          [30, 15, 45, 1440, 30, 0, True, False, False], out)
+          "cursore parte da 30; il foglio del deposito sa quando il tempo e' corto, o "
+          "quando con sei ore lo scambio si annulla da solo ($₿aratto, #63)",
+          [30, 15, 45, 1440, 30, 0, True, False, True, False], out)
     prova("i testi: la nota di «Pubblica» on-chain, la riga nel foglio del deposito, "
           "lo scambio annullato per l'invio mancato",
           [True, True, True],

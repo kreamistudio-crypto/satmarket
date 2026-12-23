@@ -104857,3 +104857,23 @@ PERCHÉ I DUE NUMERI NON SONO SEMPRE UGUALI. La home conta la ricetta pura (USDT
 SCARTATO. La home arrotondata in su («Da +10%»): Andrea preferisce il 9,7. Scrivere in cassa il 9,7 della home: non è quello che si paga.
 
 PROVATO. `prove_sbaratto_consiglio` in node: la scrittura, la riga della tendina, e home e cassa pari per lo stesso costo. MAI visto su un telefono.
+
+## $₿aratto on-chain: chi non deposita, la chiave giusta, la rete che cade, le sei ore (23 dic 2026, #63; dalla rilettura della 39ª; Andrea sulle sei ore: «Ah, ok, va bene, allora sì, va bene come dici tu»)
+
+PERCHÉ. Da stamattina (#61) un'offerta on-chain passa davanti ogni volta che costa meno: quello che prima capitava di rado adesso capita a tanti. Quattro cure.
+
+(1) CHI NON DEPOSITA. Chi pubblicava il prezzo più basso e poi non inviava i bitcoin tornava davanti subito: chi comprava annullava, l'ordine rinasceva nel libro, e la cassa riproponeva sempre lui. Ora $₿aratto lo salta per sei ore (`_p2p_onchain_a_vuoto`). Se lo scambio è stato annullato prima che il tempo del deposito finisse, lo salta solo per chi l'aveva preso: sennò basterebbe prendere e annullare per togliere un venditore a tutti gli altri. A tempo finito lo salta per tutti, anche a scambio ancora aperto. Nel P2P la sua card resta com'è, lì sceglie chi compra.
+
+(2) LA CHIAVE GIUSTA. Fuori da Telegram bastava una chiave Nostr qualsiasi salvata nel browser per dire «qui l'on-chain si chiude»: con quella di un altro account le 12 parole non si aprono, e l'acquisto si fermava dopo «Continua». Ora dev'essere quella dell'account aperto.
+
+(3) LA RETE CHE CADE. Una richiesta del margine senza risposta contava come «no» per dieci minuti, e tornava l'offerta Lightning più cara. Ora resta la risposta di prima e si richiede dopo un minuto. Un «no» vero, e il 404 di chi l'on-chain non ce l'ha, tolgono l'offerta come sempre.
+
+(4) LE SEI ORE. Chi paga un oggetto in euro non ha un «Annulla», e finché lo scambio era vivo il suo ordine non si poteva annullare: se chi vende non inviava i bitcoin restava appeso. Ora un acquisto $₿aratto on-chain senza deposito si annulla da solo sei ore dopo la presa, più i cinque minuti di margine; è la strada che c'era già per chi vende con un tempo suo più corto, sotto la stessa leva `P2P_ONCHAIN_DEPOSITO_COL_TEMPO`. Un deposito già partito, anche non confermato, ferma tutto: la rete si guarda un'ultima volta prima di chiudere, e se mempool non risponde non si chiude niente. L'ordine dell'oggetto si chiude al suo giro, pochi minuti dopo. Gli scambi P2P normali da sei ore restano com'erano. Chi vende lo legge nel messaggio della presa e nel foglio del deposito: sennò poteva inviare i bitcoin a uno scambio chiuso.
+
+I TESTI (tutti approvati da Andrea). Prima di «Continua»: «₿ On-chain: costa meno, ma può volerci qualche ora.»; senza un'offerta Lightning con cui confrontarsi «costa meno» non sarebbe vero, e la riga dice «₿ Pagamento on-chain: può volerci qualche ora.» Nell'attesa, solo quando vende una persona del P2P: «Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, l'ordine si annulla e non hai pagato niente.»; quando i bitcoin si vedono in rete «Di solito ci vogliono pochi minuti», senza le 6 ore. Nel codice sono frasi intere, non pezzi attaccati: così il dizionario le trova, e hanno la resa nelle quattro lingue.
+
+IL PREZZO. Chi non invia in tempo non ritrova l'ordine nel libro, lo ripubblica (regola del 19 nov). Al deploy gli acquisti $₿aratto già fermi da più di sei ore si chiudono al primo giro.
+
+SCARTATO. Un «Annulla» nel foglio di chi paga in euro: non chiesto. Togliere dal libro del P2P chi non deposita: sarebbe una punizione nuova, qui basta non sceglierlo al posto di chi compra.
+
+PROVATO. `prove_non_hai_sats_onchain` (la cassa vera in node, la rete che cade con l'orologio finto), `prove_onchain_tempo_deposito`, il conto gemello in `prove_avviso_commissione`, e `collaudo_p2p_onchain` col server vero e una mempool finta: i bitcoin partiti all'ultimo, mempool muta, l'ordine dell'oggetto che si chiude. Sedici rotture apposta, tutte rosse. I due testi guardati in Chromium col server vero e offerte finte. MAI visto dal vivo.

@@ -279,7 +279,8 @@ P2P_ONCHAIN_CAUZIONE_TETTO_SATS = 50000
 # Il deposito col tempo di chi pubblica (19 nov 2026, cantiere onchain-tempo-
 # deposito): chi vende on-chain col suo tempo per pagare deve INVIARE il
 # deposito entro quel tempo (al piu' sei ore), sennò la ronda annulla lo
-# scambio. Accesa di serie; False = sei ore come prima.
+# scambio. Dal 23 dic 2026 (#63) vale per tutti gli acquisti $₿aratto on-chain,
+# anche con le sei ore. Accesa di serie; False = sei ore come prima.
 P2P_ONCHAIN_DEPOSITO_COL_TEMPO = True
 # «↩️ Riprendi i sats» (19 nov 2026, cantiere regole-sulla-card): finito il
 # tempo per pagare senza «Ho inviato gli euro», chi ha depositato si

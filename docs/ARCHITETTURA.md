@@ -40174,7 +40174,11 @@ mai il kind 0 di nessuno: regola ferrea 2).
   rete che vede la transazione, `visti_sats`, non la conferma); passato,
   la ronda annulla lo scambio (`_p2p_onchain_chiudi_invii_mancati`,
   `chiuso_perche='invio-scaduto'`) e l'ordine non rinasce. Leva
-  `P2P_ONCHAIN_DEPOSITO_COL_TEMPO`. OGNI PASSO NEL TEMPO SCELTO (19 nov
+  `P2P_ONCHAIN_DEPOSITO_COL_TEMPO`. Dal 23 dic 2026 (#63) si chiudono
+  così anche gli acquisti $₿aratto con le sei ore di serie
+  (`via_euro_ordine`): il giudice è `p2p_onchain_invio_scade`, e
+  `invio_scade` nello scambio lo dice al foglio del deposito. Gli scambi
+  normali da sei ore restano a mano. OGNI PASSO NEL TEMPO SCELTO (19 nov
   2026 sera, cantiere recapito-nel-tempo): anche «dove vuoi gli euro» ha
   quel tempo, dall'attivo (Lightning) o dal deposito confermato (on-chain).
   Sul Lightning la risposta al nodo porta `senza_recapito`, `{id: true}`
@@ -40973,6 +40977,15 @@ il foglio `estrazioneSheet`).
   o le 12 parole nel browser con la loro copia); senza Lightning l'on-chain
   si propone comunque. `viaEuroOcNonVa`: dopo due «no» in una visita, o uno
   se le parole stanno su un altro dispositivo, torna davanti Lightning.
+  LE CURE (#63, stesso giorno): la chiave Nostr dev'essere quella
+  dell'account aperto (`npubInHex`); chi vende e non ha depositato si salta
+  per `SBARATTO_OC_A_VUOTO_S` (sei ore), con `a_vuoto` sulla riga della
+  busta `onchain` del libro: lo calcola `_p2p_onchain_a_vuoto`, lo leggono
+  `viaEuroOrdiniOc`, `viaEuroRigheCoin` e `_righe_sbaratto_onchain`, il P2P
+  no. Se `/onchain/pronto` non risponde vale la risposta di prima e si
+  richiede dopo un minuto (`viaEuroOcChiediPronto`). La riga prima di
+  «Continua» è `viaEuroRigaOnchain`: «costa meno» solo se un'offerta
+  Lightning c'era e costava di più (`menoCaro`).
 
 - LA SCOPA DEI RECAPITI ON-CHAIN (30 nov 2026, cantiere recapito-onchain):
   `pulisci_recapiti_onchain`, nell'orologio dei dieci minuti accanto a
