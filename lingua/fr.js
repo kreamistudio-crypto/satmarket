@@ -16421,6 +16421,7 @@
   "la cifra è sotto la polvere": "le montant est sous le seuil de poussière",
   "la rete costa più del tetto: riprova più tardi": "le réseau coûte plus que le plafond : réessaie plus tard",
   "mempool non risponde: riprova fra poco": "mempool ne répond pas : réessaie dans un instant",
+  "Stanno arrivando altri sats: aspetta la conferma della rete, poi riprova": "D'autres sats arrivent : attends la confirmation du réseau, puis réessaie",
   "non ci sono quote da spostare": "il n'y a pas de parts à déplacer",
   "le quote non bastano a pagare la rete": "les parts ne suffisent pas à payer le réseau",
   "taglio o quantità non validi": "valeur ou quantité non valides",

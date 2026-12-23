@@ -16429,6 +16429,7 @@
   "la cifra è sotto la polvere": "the amount is below dust",
   "la rete costa più del tetto: riprova più tardi": "the network costs more than the cap: try again later",
   "mempool non risponde: riprova fra poco": "mempool is not responding: try again shortly",
+  "Stanno arrivando altri sats: aspetta la conferma della rete, poi riprova": "More sats are arriving: wait for the network confirmation, then try again",
   "non ci sono quote da spostare": "there are no shares to move",
   "le quote non bastano a pagare la rete": "the shares are not enough to pay the network",
   "taglio o quantità non validi": "invalid denomination or quantity",

@@ -16421,6 +16421,7 @@
   "la cifra è sotto la polvere": "la cifra está por debajo del polvo",
   "la rete costa più del tetto: riprova più tardi": "la red cuesta más que el tope: vuelve a intentarlo más tarde",
   "mempool non risponde: riprova fra poco": "mempool no responde: vuelve a intentarlo en un momento",
+  "Stanno arrivando altri sats: aspetta la conferma della rete, poi riprova": "Están llegando más sats: espera la confirmación de la red y luego vuelve a intentarlo",
   "non ci sono quote da spostare": "no hay cuotas que mover",
   "le quote non bastano a pagare la rete": "las cuotas no bastan para pagar la red",
   "taglio o quantità non validi": "importe o cantidad no válidos",

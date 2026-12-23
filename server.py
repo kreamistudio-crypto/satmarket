@@ -171455,6 +171455,40 @@ async def p2p_onchain_moderazione(x_tg_init_data: str = Header(""),
         con.close()
 
 
+def _p2p_onchain_da_decidere(con, oid: int, tg_id):
+    """Lo scambio su cui il moderatore `tg_id` puo' decidere, o l'errore."""
+    o = _p2p_onchain_carica(con, oid)
+    if int(tg_id) in (int(o["depositante_id"] or 0), int(o["ricevente_id"] or 0)):
+        raise HTTPException(403, "Un moderatore non decide il proprio scambio")
+    if not (o["stato"] == "disputa" or (o["stato"] in ("annullato", "scaduto")
+                                        and int(o["ricevuti_sats"] or 0) > 0)):
+        raise HTTPException(409, "Su questo scambio non c'è niente da decidere")
+    if not int(o["ricevuti_sats"] or 0):
+        raise HTTPException(409, "Nel 2-di-3 non ci sono sats confermati")
+    return o
+
+
+def _p2p_onchain_proposta_corta_via(oid: int) -> bool:
+    """La proposta di una parte tiene ferme le SUE monete (`utxo`): se nel
+    frattempo ne sono arrivate altre, decade, e la decisione le prende
+    tutte. Torna se ne ha tolta una."""
+    con = _p2p_onchain_db()
+    try:
+        o = _p2p_onchain_carica(con, oid)
+        if (not o["proposta_psbt"] or o["stato"] in ("rilasciato", "rimborsato")
+                or int(o["ricevuti_sats"] or 0) <= sum(
+                    int(m["value"]) for m in json.loads(o["utxo"] or "[]"))):
+            return False
+        cur = con.execute("UPDATE p2p_onchain_ordini SET proposta_verso='',"
+                          " proposta_psbt='', proposta_da=0, proposta_il=0"
+                          " WHERE id=? AND decisione_da=0 AND proposta_psbt=?",
+                          (int(oid), o["proposta_psbt"]))
+        con.commit()
+        return cur.rowcount > 0
+    finally:
+        con.close()
+
+
 @app.post("/api/p2p/onchain/{oid}/decidi")
 async def p2p_onchain_decidi(oid: int, req: Request, x_tg_init_data: str = Header(""),
                              barattolo_sessione: str = Cookie("")):
@@ -171475,14 +171509,30 @@ async def p2p_onchain_decidi(oid: int, req: Request, x_tg_init_data: str = Heade
         raise HTTPException(400, "Di' a chi vanno i sats")
     con = _p2p_onchain_db()
     try:
-        o = _p2p_onchain_carica(con, oid)
-        if int(user["id"]) in (int(o["depositante_id"] or 0), int(o["ricevente_id"] or 0)):
-            raise HTTPException(403, "Un moderatore non decide il proprio scambio")
-        if not (o["stato"] == "disputa" or (o["stato"] in ("annullato", "scaduto")
-                                            and int(o["ricevuti_sats"] or 0) > 0)):
-            raise HTTPException(409, "Su questo scambio non c'è niente da decidere")
-        if not int(o["ricevuti_sats"] or 0):
-            raise HTTPException(409, "Nel 2-di-3 non ci sono sats confermati")
+        o = _p2p_onchain_da_decidere(con, oid, user["id"])
+        firmata = bool(o["decisione_da"])
+    finally:
+        con.close()
+    # LE MONETE DI ADESSO (23 dic 2026, dalla rilettura di #69): la firma vale
+    # solo per quelle che elenca. Un deposito arrivato in due pezzi, firmato
+    # dopo il primo, lasciava l'altro sull'indirizzo senza che nessuno lo
+    # vedesse. A rete muta non si firma: una firma data non si ritira
+    if not firmata:
+        try:
+            await _p2p_onchain_controlla(oid)
+            if _p2p_onchain_proposta_corta_via(oid):
+                await _p2p_onchain_controlla(oid)
+        except Exception:
+            raise HTTPException(503, "mempool non risponde: riprova fra poco")
+    con = _p2p_onchain_db()
+    try:
+        o = _p2p_onchain_da_decidere(con, oid, user["id"])
+        # solo a scambio chiuso: in una disputa pochi sats mandati apposta
+        # all'indirizzo terrebbero ferma la decisione
+        if (not o["decisione_da"] and o["stato"] in ("annullato", "scaduto")
+                and int(o["visti_sats"] or 0) > int(o["ricevuti_sats"] or 0)):
+            raise HTTPException(409, "Stanno arrivando altri sats: aspetta la "
+                                     "conferma della rete, poi riprova")
         if o["decisione_da"]:
             if o["proposta_verso"] == verso:
                 return {"ok": True, "gia_firmata": True, "attesa_firma": verso}

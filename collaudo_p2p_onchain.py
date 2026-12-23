@@ -855,6 +855,54 @@ def main():
     prova("Andrea co-firma: rimborsato, e la coda si svuota", ("rimborsato", 0),
           (gesto(999, oid5, "firma", tx=cofirma(999, uno(999, oid5))).json()["stato"],
            (come(777), len(c.get("/api/p2p/onchain/moderazione/aperte").json()["dispute"]))[1]))
+    # (23 dic 2026, rilettura di #69) IL RITARDATARIO IN DUE PEZZI: la firma di
+    # Barattolo vale per le monete che elenca, e il secondo restava la'
+    def in_due(confermato):
+        paga(oa, quanto=20000)
+        MONETE[oa["indirizzo"]["indirizzo"]].append({
+            "txid": "cd" * 32, "vout": 1, "value": 11080, "status": {"confirmed": confermato}})
+
+    def monete_firmate():
+        con = SRV.db()
+        r = con.execute("SELECT proposta_psbt, decisione_da FROM p2p_onchain_ordini WHERE id=?",
+                        (oid5b,)).fetchone()
+        con.close()
+        return (len(PSBT.from_string(r[0]).tx.vin) if r[0] else 0, r[1])
+    oid5b = pubblica(999, sats=30000, euro_cent=2700, metodi=["Bonifico"]).json()["id"]
+    gesto(888, oid5b, "prendi")
+    oa = uno(999, oid5b)
+    gesto(999, oid5b, "annulla")
+    paga(oa, quanto=20000)
+    asyncio.run(SRV._p2p_onchain_controlla(oid5b))
+    ob = uno(888, oid5b)
+    prova("il primo pezzo e' arrivato, e chi compra propone di rimandarlo", (200, (1, 0)),
+          (gesto(888, oid5b, "proposta", verso="compratore",
+                 psbt=psbt_di(ob, [(ob["rimborso"], 20000 - 300)], 888).to_string()).status_code,
+           monete_firmate()))
+    vera = SRV.onchain_mempool_utxo
+
+    async def muta(_indirizzo):
+        raise RuntimeError("muta")
+    SRV.onchain_mempool_utxo = muta
+    r = gesto(777, oid5b, "decidi", verso="compratore")
+    SRV.onchain_mempool_utxo = vera
+    prova("a rete muta il moderatore non firma niente", (503, (1, 0)), (r.status_code, monete_firmate()))
+    in_due(False)
+    r = gesto(777, oid5b, "decidi", verso="compratore")
+    prova("il secondo pezzo si vede ma non e' confermato: si aspetta, senza firmare",
+          (409, True, (1, 0)),
+          (r.status_code, "Stanno arrivando altri sats" in r.json().get("detail", ""), monete_firmate()))
+    in_due(True)
+    r = gesto(777, oid5b, "decidi", verso="compratore")
+    prova("confermato: Barattolo firma su tutti e due i pezzi, anche se la ronda non era "
+          "ancora passata e la proposta di chi compra ne aveva uno", (200, (2, 777)),
+          (r.status_code, monete_firmate()))
+    INVIATE.clear()
+    r = gesto(999, oid5b, "firma", tx=cofirma(999, uno(999, oid5b)))
+    tx = Transaction.from_string(INVIATE[0]) if INVIATE else None
+    prova("...e tornano tutti a chi li aveva mandati, meno la rete", ("rimborsato", 1, True),
+          (r.json().get("stato"), len(tx.vout) if tx else 0,
+           bool(tx) and 30000 < tx.vout[0].value < 31080))
     o6 = pubblica(999, sats=30000, euro_cent=2700, metodi=["Bonifico"]).json()
     gesto(888, o6["id"], "prendi")
     con = SRV.db()
