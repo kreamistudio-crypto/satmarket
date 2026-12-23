@@ -41717,7 +41717,11 @@ il foglio `estrazioneSheet`).
   usa la partenza, fuori = BTC sotto la cifra, e un Salva con BTC già sotto
   ferma subito. Il telefono manda `paracadute: {su, giu, prezzo}`; senza
   `prezzo` (un'app di prima) quello scritto resta. Il perché in CANTIERI, «Il
-  paracadute a prezzo».
+  paracadute a prezzo». IL PREZZO DI ADESSO (23 dic 2026, #72): offerte e
+  acquisti nuovi chiedono `salvadanaio_paracadute_ferma_ora`: no se in pausa O
+  se il cambio del server è già fuori, a prezzo e in percentuale. Le due
+  letture restano per lo stato, il bot e il ripartire. Un acquisto col blocco
+  già scritto non lo chiede più.
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

@@ -15,7 +15,9 @@ per HTTP (TestClient, la app vera):
 - l'avviso ai moderatori: da tre persone in su, una volta ogni sei ore,
   senza dire chi;
 - «i salvadanai sono vuoti» a chi vende anche quando in cassa non c'e'
-  nessuna offerta, coi tetti di sempre.
+  nessuna offerta, coi tetti di sempre;
+- il paracadute del salvadanaio guarda il prezzo di adesso (#72): sotto la
+  soglia niente offerte ne' acquisti nuovi, e chi sta gia' pagando finisce.
 
 USO:  python collaudo_sbaratto_liquidita.py
 """
@@ -283,6 +285,100 @@ def main():
     riparti()
     cassa(710, fascia=100)
     prova("...e chi e' fermo a prezzo non riceve «sono vuoti»", False, 222 in [tg for tg, _t in vuoti])
+    # (23 dic 2026, #72) IL PREZZO DI ADESSO, dalle rotte vere: con BTC che
+    # balla sulla soglia la pausa non arriva mai (`para_fermo` resta 0), ma
+    # sotto la cifra non si vende. Vende 333, compra 111
+    con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) "
+                "VALUES(333, 900000, 'versato', 'v72')")
+    con.execute("UPDATE salvadanaio_conti SET metodi='[\"SEPA Instant\"]', premio=0, "
+                "recapiti='{\"SEPA Instant\": \"IT60X0542811101000000123456\"}' WHERE tg_id=333")
+    con.commit()
+    conto = con.execute("SELECT id FROM salvadanaio_conti WHERE tg_id=333").fetchone()[0]
+    oggetto = banco.semina()[0]
+    veri = SRV.giroconto_attivo, SRV.cassaforte_nuova, SRV.crea_invoice_escrow, SRV.cambio_noto_ora
+    fatture = []
+
+    async def fattura(sats, memo, **k):
+        fatture.append(sats)
+        return {"payment_request": f"lnbc72n{len(fatture)}", "payment_hash": f"h72-{len(fatture)}"}
+    SRV.giroconto_attivo = lambda: True
+    SRV.cassaforte_nuova = lambda: SRV.CASSAFORTE_NODO
+    SRV.crea_invoice_escrow = fattura
+
+    def btc(euro):
+        SRV.cambio_noto_ora = lambda *a: float(euro)
+
+    def para(prezzo=0, giu=0):
+        con.execute("UPDATE salvadanaio_conti SET para_fermo=0, para_su=0, para_giu=?, para_prezzo=?, "
+                    "para_partenza=? WHERE id=?", (giu, prezzo, 100_000 if giu else 0, conto))
+        con.commit()
+
+    def in_vendita():
+        """Lightning e on-chain."""
+        return [conto in [o["conto"] for o in giro] for giro in (
+            SRV.salvadanaio_offerte(con, 111, 0.006), SRV.salvadanaio_oc_offerte(con, 111, 0.006, 2))]
+
+    def euro():
+        return SRV.salvadanaio_euro(50_000, 0.006, 0, SRV.cambio_noto_ora(), cent=True)
+
+    def compra():
+        come(111)
+        r = c.post("/api/orders", json={
+            "annuncio_id": oggetto, "quantita": 1, "consegna": "ritiro", "metodo": "giroconto",
+            "sats_giroconto": 50_000, "salvadanaio": conto, "metodo_euro": "SEPA Instant", "euro": euro()})
+        return r.status_code, r.json().get("detail", "")
+
+    def compra_oc():
+        try:
+            return 200, SRV.salvadanaio_oc_prepara(con, conto, 111, 50_000, euro(), "SEPA Instant",
+                                                   0.006, 500, SRV.cambio_noto_ora)["sats"]
+        except SRV.HTTPException as e:
+            return e.status_code, e.detail
+
+    def acquisti():
+        return [tuple(r) for r in con.execute(
+            "SELECT o.stato, i.stato FROM salvadanaio_impegni i JOIN ordini o ON o.id=i.ordine_id "
+            "WHERE i.venditore_tg=333 ORDER BY i.id")]
+    vendibili, SRV.salvadanaio_oc_vendibili = SRV.salvadanaio_oc_vendibili, lambda con, tg: 900_000
+    no = (409, "Questa offerta non c'è più: riprova")
+    para(prezzo=90_000)
+    prova("ADESSO: BTC sopra «Non vendere sotto 90.000 €»: e' in vendita e si compra, Lightning e on-chain",
+          ([True, True], (200, ""), (200, 50_000), [("creato", "attesa")]),
+          (in_vendita(), compra(), compra_oc(), acquisti()))
+    btc(89_999)
+    prova("...sotto, a pausa non ancora scattata: niente offerta e niente acquisto, da subito",
+          ([False, False], no, no, 0), (in_vendita(), compra(), compra_oc(), con.execute(
+              "SELECT para_fermo FROM salvadanaio_conti WHERE id=?", (conto,)).fetchone()[0]))
+    prova("...e chi aveva gia' un acquisto aperto se lo tiene, coi suoi sats bloccati e senza una "
+          "fattura nuova", ([("creato", "attesa")], 1), (acquisti(), len(fatture)))
+    btc(90_000)
+    prova("...al filo si vende di nuovo, e l'acquisto rifatto prende il posto di quello di prima",
+          ([True, True], (200, ""), [("annullato", "liberato"), ("creato", "attesa")]),
+          (in_vendita(), compra(), acquisti()))
+    btc(80_000)
+    pagati = []
+
+    async def paga(imp_id):
+        pagati.append(imp_id)
+        return True
+    paga_vera, SRV._salvadanaio_paga = SRV._salvadanaio_paga, paga
+    imp, oid = con.execute("SELECT id, ordine_id FROM salvadanaio_impegni WHERE stato='attesa'").fetchone()
+    come(111)
+    inviato = c.post(f"/api/salvadanaio/inviato/{oid}", json={}).status_code
+    come(333)
+    ricevuto = c.post(f"/api/salvadanaio/ricevuto/{imp}").status_code
+    prova("CHI STA GIA' PAGANDO finisce, con BTC molto sotto: «Ho inviato», «Ho ricevuto», i sats escono",
+          (200, 200, [imp]), (inviato, ricevuto, pagati))
+    para(giu=10)
+    btc(89_999)
+    sotto = in_vendita(), compra_oc()
+    btc(90_000)
+    prova("...lo stesso con la percentuale: oltre il 10% no, al filo si'",
+          (([False, False], no), [True, True]), (sotto, in_vendita()))
+    SRV._salvadanaio_paga, SRV.salvadanaio_oc_vendibili = paga_vera, vendibili
+    SRV.giroconto_attivo, SRV.cassaforte_nuova, SRV.crea_invoice_escrow, SRV.cambio_noto_ora = veri
+    con.execute("DELETE FROM salvadanaio_impegni")
+    con.commit()
     riparti()
     SRV.SALVADANAIO_AVVISO_DOMANDA = False
     cassa(705, fascia=100)
