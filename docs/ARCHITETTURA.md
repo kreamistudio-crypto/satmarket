@@ -41652,7 +41652,12 @@ il foglio `estrazioneSheet`).
   (`salvadanaio_offerte`, `salvadanaio_oc_offerte`) e non si compra
   (`salvadanaio_prepara`, `salvadanaio_oc_prepara`: 409). Orologio suo di un
   minuto; bot al più un messaggio ogni 6 ore (`para_avviso`). Il perché in
-  CANTIERI, «Il paracadute del salvadanaio».
+  CANTIERI, «Il paracadute del salvadanaio». A PREZZO (23 dic 2026, #64):
+  `para_prezzo`, gli euro sotto cui non si vende; esclude le due soglie, non
+  usa la partenza, fuori = BTC sotto la cifra, e un Salva con BTC già sotto
+  ferma subito. Il telefono manda `paracadute: {su, giu, prezzo}`; senza
+  `prezzo` (un'app di prima) quello scritto resta. Il perché in CANTIERI, «Il
+  paracadute a prezzo».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

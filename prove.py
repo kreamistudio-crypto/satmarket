@@ -210876,7 +210876,8 @@ let p2pNuovoMetodi = [], p2pNuovoEuro = '', p2pNuovoEuroMax = '', p2pNuovoDue = 
 function vaiP2P(){ ANDATO++; }
 function apriNuovoOrdineP2P(){ APERTO_FOGLIO++; p2pNuovoMetodi = []; p2pNuovoEuro = ''; p2pNuovoParacadute = {su: 0, giu: 0}; }
 """ + _fn_js(m, "function idMostroVero(id){") + _fn_js(m, "function scegliFiltroNuovoP2P(n){") \
-        + _fn_js(m, "function binarioNuovoP2P(o){") + blocco \
+        + _fn_js(m, "function binarioNuovoP2P(o){") + _fn_js(m, "function sdParaBtc(){") \
+        + _fn_js(m, "function cifraSogliaBtc(base, verso, n){") + blocco \
         + _fn_js(m, "function testoParacaduteInfoP2P(acceso, conTitolo){") + chiede + r"""
 (async () => {
 const c = {};
@@ -210886,6 +210887,7 @@ c.soglia = [5, '10', '15', 20, 7, 0, null, true, '5%'].map(sogliaParacaduteP2P);
 c.frasi = [fraseParacaduteP2P(5), fraseParacaduteP2P(20), fraseParacaduteP2P(0), fraseParacaduteP2P(7)];
 /* la sezione del foglio: DUE RIGHE, una per verso (17 nov 2026) */
 p2pNuovoParacadute = {su: 0, giu: 0};
+cambioVivo = false;                   /* senza cambio, niente cifre */
 const sez = sezioneParacaduteNuovoP2P(false);
 const accesi = h => (h.match(/class="p2p-bin-v(?: zero)? on" aria-pressed="true" data-verso="(su|giu)" data-n="(\d+)"/g) || [])
   .map(x => x.replace(/.*data-verso="(su|giu)" data-n="(\d+)"/, '$1$2'));
@@ -210898,6 +210900,11 @@ c.sezione = [sez.split('§')[0], (sez.match(/<button/g) || []).length,
 p2pNuovoParacadute = 10;              /* la forma di prima: un numero, nei due versi */
 const sez10 = sezioneParacaduteNuovoP2P(false);
 c.sezione10 = [accesi(sez10), (sez10.match(/aria-pressed="true"/g) || []).length, sez10.split('§')[2]];
+/* (23 dic 2026, #64) col cambio, il prezzo a cui scatta sotto le percentuali */
+c.cifre = (() => { const prima = [cambioVivo, eurPerSat]; cambioVivo = true; eurPerSat = 98450 / 1e8;
+  const h = sezioneParacaduteNuovoP2P(false); [cambioVivo, eurPerSat] = prima;
+  return [h.indexOf('BTC adesso: <b>98.450 €</b>') > 0, /5%<small class="lunga">103\.37\d<\/small>/.test(h),
+          h.indexOf('10%<small>88.605</small>') > 0, h.split('§')[2] === sez10.split('§')[2], sez10.indexOf('<small') < 0]; })();
 p2pNuovoParacadute = {su: 0, giu: 5};
 const sezGiu = sezioneParacaduteNuovoP2P(false);
 p2pNuovoParacadute = {su: 20, giu: 10};
@@ -210906,6 +210913,7 @@ c.sezioneVersi = [accesi(sezGiu), sezGiu.split('§')[2], accesi(sezDue), sezDue.
 c.sezioneNo = [sezioneParacaduteNuovoP2P(true), (LEVE = {paracadute: false}, sezioneParacaduteNuovoP2P(false)),
                (LEVE = {}, sezioneParacaduteNuovoP2P(false)), (LEVE = {paracadute: 'si'}, sezioneParacaduteNuovoP2P(false))];
 LEVE = {paracadute: true};
+cambioVivo = true;
 p2pNuovoParacadute = {su: 0, giu: 0};
 scegliParacaduteNuovoP2P('giu', 20); const s20 = Object.assign({}, p2pNuovoParacadute);
 scegliParacaduteNuovoP2P('su', 10); const s10 = Object.assign({}, p2pNuovoParacadute);
@@ -211138,6 +211146,9 @@ console.log(JSON.stringify(c));
            ["su20", "giu10"], 'Se BTC sale più del 20% o scende più del 10% da adesso, '
                               + _annulla + '. Senza penalità.'],
           c.get("sezioneVersi"))
+    prova("...LE CIFRE (23 dic 2026, #64): col cambio, «BTC adesso» e sotto ogni percentuale il "
+          "prezzo a cui scatta, coi numeri a sei cifre piu' stretti; la frase non cambia, e senza "
+          "cambio niente cifre", [True] * 5, c.get("cifre"))
     prova("...con BARATTOZON non c'e', e a leva spenta (o storta) nemmeno", ["", "", "", ""],
           c.get("sezioneNo"))
     prova("il tocco su una scelta la prende NEL SUO VERSO, lascia l'altro com'era, e "
@@ -249408,7 +249419,9 @@ def prove_cure_sbaratto_17dic():
           + _fn_js(mini, "function sdAtteseDaMostrare(lista){")
           + _fn_js(mini, "function sdFasciaCorpo(b){")
           + "const SD_PARA_SOGLIE = [5, 10, 15, 20];\n"
-          + _fn_js(mini, "function sdParaSoglia(n){")
+          + pezzo_js(mini, "function sdParaSoglia(n){", "\n") + "\n"
+          + _riga_js(mini, "const SD_PARA_PREZZO_MIN = ")
+          + _fn_js(mini, "function sdParaPrezzo(v){")
           + _fn_js(mini, "function sdParaVersi(v){")
           + _fn_js(mini, "function sdCorpoDaSolo(bozza, salvata, conPara){")
           + "let P2P_SCAMBI_MAX = 3, p2pMieiQuanti = 0, p2pMieiAnnullatiAperti = false;\n"
@@ -249451,6 +249464,7 @@ r.premioMeta = sdCorpoDaSolo(con(b => { b.premio = 4; b.metodi.push('Revolut'); 
 r.fasciaMeta = sdCorpoDaSolo(con(b => { b.premio = 4; b.fasce = true; b.soglia = '150'; }), base());
 r.fascia = sdCorpoDaSolo(con(b => { b.fasce = true; b.soglia = '150'; b.sopra = '1'; }), base());
 r.para = sdCorpoDaSolo(con(b => { b.para = {su: 0, giu: 10}; }), base(), true);
+r.paraPrezzo = sdCorpoDaSolo(con(b => { b.para = {su: 0, giu: 0, prezzo: 40000}; }), base(), true);
 r.paraSpenta = sdCorpoDaSolo(con(b => { b.para = {su: 0, giu: 10}; }), base(), false);
 r.paraUguale = sdCorpoDaSolo(base(), base(), true);
 r.togli = sdCorpoDaSolo(con(b => { b.metodi = ['Revolut']; b.campi.Revolut = {ok: 'iban'}; }),
@@ -249503,13 +249517,13 @@ console.log(JSON.stringify(r));
           "metodo a meta' non ferma il premio (vanno i metodi salvati), una "
           "fascia a meta' si'; il paracadute solo a leva accesa",
           [[-3, ["Satispay"], 0], [4, ["Satispay"]], None, [150, 1],
-           {"su": 0, "giu": 10}, None, None],
+           {"su": 0, "giu": 10, "prezzo": 0}, {"su": 0, "giu": 0, "prezzo": 40000}, None, None],
           [[(out["soloPremio"] or {}).get("premio"), (out["soloPremio"] or {}).get("metodi"),
             (out["soloPremio"] or {}).get("premio_soglia")],
            [(out["premioMeta"] or {}).get("premio"), (out["premioMeta"] or {}).get("metodi")],
            out["fasciaMeta"],
            [(out["fascia"] or {}).get("premio_soglia"), (out["fascia"] or {}).get("premio_sopra")],
-           (out["para"] or {}).get("paracadute"), out["paraSpenta"], out["paraUguale"]])
+           (out["para"] or {}).get("paracadute"), (out["paraPrezzo"] or {}).get("paracadute"), out["paraSpenta"], out["paraUguale"]])
     prova("voce 27: aperti, gli annullati stanno subito dopo i conclusi che si "
           "vedono (prima il taglio li buttava fuori)",
           [["fatti,fatti,fatti", 2], ["fatti,fatti,fatti,morti,morti", 2]],
@@ -249553,11 +249567,15 @@ console.log(JSON.stringify(r));
            'oninput="sdCampo(this)" onchange="sdSalvaDaSolo()"' in mini])
     prova("18 dic: la barra del premio al rilascio, i campi della fascia, la sua ✕ "
           "e ogni tocco del paracadute salvano da soli",
-          [True, 2, True, 2],
+          [True, 2, True, True, True, True],
           ['oninput="sdPremioScorri(this.value, this)" onchange="sdSalvaDaSolo()"' in mini,
            mini.count("this.value)\" onchange=\"sdSalvaDaSolo()\">"),
            "if (!on) sdSalvaDaSolo();" in _fn_js(mini, "function sdFasce(on){"),
-           _fn_js(mini, "function sdParaScegli(verso, n){").count("sdSalvaDaSolo();")])
+           # (23 dic 2026, #64) ...una percentuale, la cifra scritta, e i tasti − e +
+           # quando il dito si ferma
+           _fn_js(mini, "function sdParaScegli(verso, n){").endswith("  sdSalvaDaSolo();\n}\n"),
+           _fn_js(mini, "function sdParaScrivi(inp){").endswith("  sdSalvaDaSolo();\n}\n"),
+           "sdParaTimer = setTimeout(sdSalvaDaSolo, 900);" in _fn_js(mini, "function sdParaMuovi(segno){")])
     # (18 dic 2026) lo sconto di chi vende, fresco dalla cassa
     srv_cs = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
     prev = srv_cs[srv_cs.index("async def preventivo_ordine("):srv_cs.index("async def _preventivo_set(")]
@@ -251207,7 +251225,8 @@ console.log(JSON.stringify(c));
                     "para_su INTEGER DEFAULT 0, para_giu INTEGER DEFAULT 0, "
                     "para_partenza REAL DEFAULT 0, para_oltre INTEGER DEFAULT 0, "
                     "para_lettura INTEGER DEFAULT 0, para_fermo INTEGER DEFAULT 0, "
-                    "para_scarto REAL DEFAULT 0, para_avviso INTEGER DEFAULT 0)")
+                    "para_scarto REAL DEFAULT 0, para_avviso INTEGER DEFAULT 0, "
+                    "para_prezzo INTEGER DEFAULT 0)")
         b.con, b.bot = con, []
 
         class _Con:
@@ -251390,19 +251409,77 @@ console.log(JSON.stringify(c));
           "col cambio del server", [True, True, True],
           ['"paracadute": (_para(c) if _para else {"attivo": False})' in stato_src,
            'and "paracadute" in d:' in imposta_src,
-           "cambio_noto_ora())" in imposta_src])
+           "cambio_noto_ora(), _pz(d.get(\"paracadute\"))" in imposta_src])
     tab = pezzo("_tabelle_salvadanaio")
     prova("le colonne nascono in `salvadanaio_conti`",
           True, all(f'("{c}", ' in tab for c in ("para_su", "para_giu", "para_partenza",
                                                     "para_oltre", "para_lettura", "para_fermo",
-                                                    "para_scarto", "para_avviso")))
+                                                    "para_scarto", "para_avviso", "para_prezzo")))
+
+    # --- A PREZZO (23 dic 2026, #64) ---
+    rp = {"su": 0, "giu": 0, "limite": 40_000, "partenza": 0, "oltre": 0, "lettura": 0, "fermo": 0}
+    q1 = passo(rp, 39_999, T0, T0)
+    q2 = passo(dict(rp, oltre=1, lettura=T0), 39_999, T0 + 60, T0 + 60)
+    q3 = passo(dict(rp, oltre=1, lettura=T0), 40_000, T0 + 60, T0 + 60)
+    q4 = passo(dict(rp, fermo=1, oltre=1, lettura=T0), 40_000, T0 + 60, T0 + 60)
+    prova("A PREZZO: sotto i 40.000 € due letture di fila e si ferma; ai 40.000 esatti vende; torna "
+          "sopra e riparte; la partenza non serve; fonte muta, niente",
+          [(1, 0, ""), (0, 1, "ferma"), (0, 0, ""), (0, 0, "riparte"), 0.0, False],
+          [(q1["oltre"], q1["fermo"], q1["scatta"]), (q2["oltre"], q2["fermo"], q2["scatta"]),
+           (q3["oltre"], q3["fermo"], q3["scatta"]), (q4["oltre"], q4["fermo"], q4["scatta"]),
+           q1["partenza"], passo(rp, 0, T0, T0)["cambia"]])
+    prova("...la cifra dal telefono: intera e dentro i limiti, il resto vale 0; un'app di prima, "
+          "che non la manda, e' None", [40_000, 1_000, 0, 0, 0, 0, 0, None, None],
+          [A["salvadanaio_paracadute_prezzo_da"](v) for v in (
+              {"prezzo": 40_000}, {"prezzo": 1_000}, {"prezzo": 999}, {"prezzo": 10_000_001},
+              {"prezzo": True}, {"prezzo": "x"}, {"prezzo": float("inf")}, {"su": 5, "giu": 0}, 7)])
+
+    def riga(tg=333):
+        return tuple(con.execute("SELECT para_su, para_giu, para_prezzo, para_partenza, para_fermo "
+                                 "FROM salvadanaio_conti WHERE tg_id=?", (tg,)).fetchone())
+    giri = []
+    for arg in (((5, 10), 47_000, 40_000), ((0, 0), 47_000, None), ((0, 0), 39_000, 40_000),
+                ((0, 0), 47_000, 50_000), ((0, 15), 47_000, None), ((0, 0), 47_000, 40_000),
+                ((0, 0), 47_000, 0)):
+        imp(con, 333, *arg)
+        giri.append(riga())
+    prova("...IL SALVA: il prezzo spegne le percentuali; un'app di prima non lo cancella; lo stesso "
+          "prezzo non tocca niente; sopra il prezzo di adesso e' in pausa da SUBITO; una percentuale "
+          "lo spegne; 0 lo toglie",
+          [(0, 0, 40_000, 0.0, 0), (0, 0, 40_000, 0.0, 0), (0, 0, 40_000, 0.0, 0),
+           (0, 0, 50_000, 0.0, 1), (0, 15, 0, 47_000.0, 0), (0, 0, 40_000, 0.0, 0),
+           (0, 0, 0, 0.0, 0)], giri)
+    con.execute("UPDATE salvadanaio_conti SET para_avviso=0")
+    imp(con, 333, (0, 0), 47_000, 40_000)
+    con.commit()
+    b.bot.clear()
+    T1 = T0 + 30 * 3600
+    for k, prezzo in enumerate((39_000, 39_000, 41_000, 41_000)):
+        if k == 2:
+            con.execute("UPDATE salvadanaio_conti SET para_avviso=0")
+        leggi(prezzo, T1 + 60 * k)
+    prova("...LA PASSATA avvisa con la cifra, in pausa e quando riparte",
+          [333, "⏸️ Il tuo salvadanaio $₿aratto è in pausa: BTC è sceso sotto 40.000 €. I sats "
+                "restano tuoi e riparte da solo quando BTC torna sopra.",
+           333, "▶️ Il tuo salvadanaio $₿aratto è ripartito: BTC è tornato sopra 40.000 €."],
+          [x for tg, testo, _b in b.bot for x in (tg, testo)])
+    cp = {"para_fermo": 1, "para_su": 0, "para_giu": 0, "para_prezzo": 40_000}
+    prova("...un conto fermo a prezzo e' in pausa per tutti, e lo stato lo dice; «Riparti dal "
+          "prezzo di oggi» non lo tocca", [True, 40_000, True],
+          [fermo(cp), A["salvadanaio_paracadute_stato"](cp)["prezzo"],
+           "AND COALESCE(para_prezzo,0)=0" in blocco])
 
     # --- la pagina, in node ---
     m = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     pezzi = (_riga_js(m, "const SD_PARA_SOGLIE = ") + _riga_js(m, "const SD_PARA_SPENTO = ")
-             + pezzo_js(m, "function sdParaSoglia(n){", "\n") + "\n"
-             + _fn_js(m, "function sdParaVersi(v){") + _fn_js(m, "function sdParaFrase(v){")
-             + _fn_js(m, "function sdParaHTML(s, b){") + _fn_js(m, "function sdPausaHTML(s){"))
+             + _riga_js(m, "const SD_PARA_PREZZO_MIN = ") + _riga_js(m, "let sdParaVista = ")
+             + pezzo_js(m, "function sdParaSoglia(n){", "\n") + "\nlet cambioVivo = false, eurPerSat = 0;\n"
+             + "".join(_fn_js(m, f) for f in (
+                 "function sdParaPrezzo(v){", "function sdParaVersi(v){", "function sdParaBtc(){",
+                 "function sdParaConti(s, b){", "function sdParaIncasso(premio, btc, limite){",
+                 "function sdParaFrase(v, o){", "function cifraSogliaBtc(base, verso, n){",
+                 "function sdParaCorpoHTML(s, b){", "function sdParaHTML(s, b){",
+                 "function sdPausaHTML(s){", "function euroBtcP2P(v){")))
     banco_js = (pezzi + "\nconst out = [sdParaFrase({su: 0, giu: 0}), sdParaFrase({su: 0, giu: 10}),"
                 " sdParaFrase({su: 5, giu: 10}), sdParaFrase({su: 10, giu: 10}),"
                 " sdParaHTML({paracadute: {attivo: false}}, {para: {}}),"
@@ -251410,6 +251487,19 @@ console.log(JSON.stringify(c));
                 " sdPausaHTML({paracadute: {attivo: true, fermo: false}}),"
                 " sdPausaHTML({paracadute: {attivo: true, fermo: true, giu: 10, scarto: -12.3}}),"
                 " sdPausaHTML({solo_ritiro: true, paracadute: {attivo: true, fermo: true, giu: 10, scarto: -12.3}})];\n"
+                "cambioVivo = true; eurPerSat = 47000 / 1e8;\n"
+                "const s = p => ({paracadute: Object.assign({attivo: true}, p)});\n"
+                "const f = (p, premio, vista, sal) => { sdParaVista = vista || ''; const b = {premio: premio, para: p};"
+                " return sdParaFrase(p, sdParaConti(s(sal), b)); };\n"
+                "out.push([f({giu: 15}, 0), f({su: 5}, 0), f({su: 5, giu: 10}, 0), f({giu: 10}, 0, '', {giu: 10, partenza: 50000}),"
+                " f({prezzo: 40000}, 10), f({prezzo: 50000}, 0), f({}, -3), f({}, 0, 'prezzo'), f({su: 5}, 0, 'prezzo'),"
+                " f({prezzo: 40000}, 0, 'perc')]);\n"
+                "sdParaVista = '';\n"
+                "out.push([sdParaHTML(s({giu: 10, partenza: 50000}), {premio: 0, para: {giu: 10}}),"
+                " sdParaHTML(s({prezzo: 40000}), {premio: 10, para: {prezzo: 40000}}),"
+                " sdPausaHTML(s({fermo: true, prezzo: 40000, scarto: -3})),"
+                " (sdParaVista = 'perc', sdParaHTML(s({prezzo: 40000}), {premio: 10, para: {prezzo: 40000}}))]);\n"
+                "out.push(['40.000 €', '40,000', 40000, '39', '4e4', 'ciao', '', null, '40000,50'].map(sdParaPrezzo));\n"
                 "console.log(JSON.stringify(out));")
     out = _node_banco(banco_js)
     if out is None:
@@ -251429,7 +251519,7 @@ console.log(JSON.stringify(c));
            '<span class="sd-para-fr su" aria-hidden="true">▲</span>Se BTC sale' in html,
            '<span class="sd-para-fr giu" aria-hidden="true">▼</span>Se BTC scende' in html,
            'aria-pressed="true" onclick="sdParaScegli(\'giu\', 10)"' in html,
-           html.count('aria-pressed="true"'), 'class="sd-para-ico"' in html and "sdParaInfo()" in html])
+           html.split('class="sd-para-modo"')[1].split("</div>", 1)[1].count('aria-pressed="true"'), 'class="sd-para-ico"' in html and "sdParaInfo()" in html])
     # IL CIELO (11 dic 2026, bozza A di Andrea): nuvole e paracadute sono
     # disegno muto; i due binari portano il verso nel nome; la soglia
     # scelta in «sale» e' «Nessuna», piena d'inchiostro; la frase ha il suo
@@ -251439,9 +251529,11 @@ console.log(JSON.stringify(c));
           ['<div class="sd-para-cielo" aria-hidden="true">' in html,
            '<div class="sd-para-bin su" role="group" aria-label="Se BTC sale">' in html
            and '<div class="sd-para-bin giu" role="group" aria-label="Se BTC scende">' in html,
-           'class="sd-para-v zero on" data-soglia="0" aria-pressed="true" onclick="sdParaScegli(\'su\', 0)"' in html,
+           'class="sd-para-v zero on" data-soglia="0" data-f="su0" aria-pressed="true" onclick="sdParaScegli(\'su\', 0)"' in html,
            '<div id="sdParaFrase">Se BTC scende più del 10% da adesso,' in html,
-           "frase.innerHTML = sdParaFrase(p);" in _fn_js(m, "function sdParaScegli(verso, n){")])
+           "sdParaRidisegna(verso);" in _fn_js(m, "function sdParaScegli(verso, n){")
+           and "corpo = el('sdParaCorpo')" in _fn_js(m, "function sdParaRidisegna(tocco){")
+           and '</span></div><div id="sdParaCorpo">' in html])
     # UN PARACADUTE SOLO (11 dic 2026, Andrea: «lì non mi mettere l'icona
     # del paracadute perché c'è già in alto»): la nuvoletta della frase
     # parte dalla frase, il 🪂 resta solo quello grande del cielo
@@ -251455,6 +251547,39 @@ console.log(JSON.stringify(c));
           [out[6] if out else None, "⏸️ Salvadanaio in pausa" in pausa, "BTC −12%" in pausa,
            "BTC è sceso più del 10% da quando hai scelto la soglia. Riparte da solo quando torna dentro." in pausa,
            "▶️ Riparti dal prezzo di oggi" in pausa, out[8] if out else None])
+    # LE CIFRE E «A PREZZO» (23 dic 2026, #64, bozza approvata da Andrea)
+    si = ", <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna "
+    prova("COL CAMBIO la frase dice gli euro a cui scatta (dalla partenza se la scelta e' gia' "
+          "salvata) e a quanto si vende: prezzo / (1 − premio), 44.400 e non 44.000",
+          ["Se BTC scende sotto <b>39.950 €</b>" + si + "sopra.",
+           "Se BTC sale sopra <b>49.350 €</b>" + si + "sotto.",
+           "Se BTC sale sopra <b>49.350 €</b> o scende sotto <b>42.300 €</b>" + si + "dentro.",
+           "Se BTC scende sotto <b>45.000 €</b>" + si + "sopra.",
+           "Se BTC scende sotto <b>40.000 €</b>" + si + 'sopra.<div class="sd-para-inc">💰 Col tuo premio '
+           "del 10% vendi a circa <b>52.200 €</b> per BTC adesso, e a circa <b>44.400 €</b> quando BTC è al limite.</div>",
+           "BTC adesso è sotto <b>50.000 €</b>: <b>il salvadanaio resta fermo</b>. Riparte da solo quando BTC torna sopra.",
+           'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.<div class="sd-para-inc">'
+           "💰 Col tuo sconto del 3% vendi a circa <b>45.600 €</b> per BTC adesso.</div>",
+           "Scrivi il prezzo di BTC sotto cui non vuoi vendere.",
+           "Adesso vale il paracadute in percentuale. Scrivi un prezzo per cambiarlo.",
+           "Adesso vale il paracadute a prezzo: <b>40.000 €</b>. Scegli una percentuale per cambiarlo."],
+          out[9])
+    perc, prezzo, pausap, altra = out[10]
+    prova("...LE CIFRE sotto le percentuali partono dal prezzo di partenza", [True, True, True],
+          ['10%<small>45.000</small>' in perc, '5%<small>52.500</small>' in perc,
+           "Prezzo di partenza: <b>50.000 €</b>" in perc])
+    prova("...«A PREZZO»: la cifra, quanto e' lontana, niente percentuali; guardare l'altra faccia "
+          "non ne accende nessuna",
+          [True, True, True, False, 0],
+          ['value="40.000 €"' in prezzo, "È il 15% in meno del prezzo di adesso" in prezzo,
+           "BTC adesso: <b>47.000 €</b>" in prezzo, "sd-para-bin" in prezzo, altra.count("sd-para-v on")
+           + altra.count("sd-para-v zero on")])
+    prova("...LA PAUSA A PREZZO: la cifra e «✏️ Cambia il prezzo», niente «Riparti»",
+          [True, True, False],
+          ["BTC è sceso sotto 40.000 €. Riparte da solo quando torna sopra." in pausap,
+           'onclick="sdParaCambiaPrezzo()">✏️ Cambia il prezzo' in pausap, "Riparti dal prezzo" in pausap])
+    prova("...la cifra scritta a mano: punti, virgole, euro; una storta vale 0",
+          [40_000, 40_000, 40_000, 0, 0, 0, 0, 0, 40_000], out[11])
     prova("IL SALVA manda le soglie solo dove il cassetto le mostra, e la pagina mette il "
           "pezzo sotto il premio e la pausa sotto i sats in vendita", [True, True, True],
           ["if (sdStato && sdStato.paracadute && sdStato.paracadute.attivo) corpo.paracadute = sdParaVersi(sdBozza.para);" in m,
