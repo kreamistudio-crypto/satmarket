@@ -105140,3 +105140,28 @@ LA CURA. La commissione è quel che resta fra la cifra pagata e le righe scritte
 SCELTA. Lo sconto $₿aratto di chi vende non ha una riga «Sconto»: abbassa la commissione, come nel conto della cassa (`viaEuroContoEuro`). Due righe «Sconto» direbbero due cose diverse con la stessa parola.
 QUEL CHE RESTA. In un ordine Lightning di un articolo solo `prezzo_sats` ha dentro l'avanzo di Mostro (al massimo il 3%, o 1,50 €) e l'ordine non lo ricorda: il prezzo dell'articolo può leggersi più alto di quella cifra, e la commissione più bassa di altrettanto. Il totale è giusto. Per toglierlo serve una colonna nuova su `ordini`.
 PROVATO. `prove_ordine_carrello` (sconto del negozio, di chi vende, codice insieme a quello di chi vende, accordo, avanzo, articolo solo, due negozi, uno che manca), `collaudo_carrello_piu_negozi` sulla lista vera; controprove rosse. MAI visto su un telefono vero.
+
+## L'avviso «Pagamento in uscita FALLITO» parte solo dopo la verifica (23 dic 2026, cantiere avviso-fallito)
+
+IL DIFETTO, riprodotto: LNbits dice «failed», il nodo ha pagato, e ai
+moderatori arrivava subito «i sats non sono usciti … ne serve una nuova».
+Chi ci crede ripaga a mano. Era il «da guardare» della voce «L'esito
+certo dei pagamenti».
+COSA CAMBIA. I «no» di LNbits dopo un tentativo mettono l'avviso in coda
+(`avvisi_falliti`, sul database: un riavvio non lo perde); il battito dei
+pagamenti chiede a LNbits e a LND e lo manda, con lo STESSO testo, solo su
+'fallito' o 'mai_partito'. Uscito, riga già pagata o tentativo più nuovo: non
+parte. LND muto: si richiede ogni minuto, e dopo una settimana si lascia
+andare (journal). Anche la fattura già tentata da un'altra cassaforte si
+chiede a quella. Restano subito gli avvisi già certi: fattura scaduta non
+tentata, fattura bruciata che le due fonti hanno appena confermato.
+SCARTATO. Chiedere a LND dentro `paga_venditore`: è un giro su tor con
+una persona che guarda la rotella. Aspettare solo per ritiri e cashback: il
+testo falso arrivava anche per gli ordini.
+PROVATO. `collaudo_esito_certo` (ordini e ritiri, server vero, LNbits e LND
+di cartone), `prove_fatture_scadute`; i collaudi del 520 e dello swap ora
+fanno girare il battito. MAI contro LNbits e LND veri.
+DA GUARDARE. (1) «Rimborso … non riuscito … i sats non sono usciti» (rimborso
+di uno sblocco) parte ancora subito. (2) Col motivo «riserva» il testo dice
+«la darà per mai partita fra un quarto d'ora», ma ora arriva quando quel
+quarto d'ora è già passato.

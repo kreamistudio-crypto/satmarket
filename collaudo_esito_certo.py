@@ -15,7 +15,9 @@ NON essere d'accordo, che e' tutto il punto:
      quando LND torna la riga si chiude da sola;
   4. LND non configurato: decide LNbits, come ieri;
   5. la stessa fattura in due ritiri: esce una volta, si scala una volta;
-  6. i primi sats dopo un 502, e la riga che restava «in viaggio» per sempre.
+  6. i primi sats dopo un 502, e la riga che restava «in viaggio» per sempre;
+  7. l'avviso ai moderatori «Pagamento in uscita FALLITO … i sats non sono
+     usciti»: parte solo quando e' vero, per ordini e ritiri.
 
 IL CONTO CHE VALE PER TUTTI: saldo + sats usciti dal nodo = sats versati.
 
@@ -298,6 +300,7 @@ def main():
     prova("...arriva: scalata una volta sola", (100_000, 0), (saldo(510), conto(510)))
 
     primi_sats()
+    avviso_fallito()
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
@@ -405,6 +408,113 @@ def primi_sats():
     giro_cb()
     prova("una richiesta appena partita non si chiude con l'hash di prima",
           "in_corso", suo(607))
+
+
+# ── l'avviso «Pagamento in uscita FALLITO» ─────────────────────────────
+
+def falliti():
+    return sum("in uscita FALLITO" in a for a in banco.AVVISI)
+
+
+def battito(avanti=60):
+    ORA.avanti += avanti
+    asyncio.run(S._avvisi_falliti_giro())
+    return falliti()
+
+
+def in_coda():
+    return sql("SELECT COUNT(*) FROM avvisi_falliti")[0][0]
+
+
+def conferma(annuncio, cassaforte="nodo"):
+    """Un ordine confermato con la fattura del venditore in mano: il
+    pagamento parte da qui, com'e' messa la SCENA. Torna (ordine, hash)."""
+    b = fattura(50_000)
+    scena_ora = dict(SCENA)
+    scena()
+    oid = banco.ordine_pagato(annuncio)
+    sql("UPDATE ordini SET cassaforte=? WHERE id=?", cassaforte, oid)
+    banco.fattura_di_ieri(oid, b)
+    banco.AVVISI.clear()
+    SCENA.update(scena_ora)
+    banco.come(111)
+    banco.chiama(S.conferma_ricezione, oid, None)
+    return oid, hash_di(b)
+
+
+def avviso_fallito():
+    print("\n[l'avviso «FALLITO»: solo quando i sats non sono usciti davvero]")
+    sql("DELETE FROM avvisi_falliti")
+    cosa = banco.semina()[0]
+    for titolo, post in (("«failed»", (201, "failed", "SUCCEEDED")),
+                         ("un 502", (502, None, "SUCCEEDED"))):
+        scena(post)
+        oid, h = conferma(cosa)
+        prova(f"{titolo} di LNbits e il nodo ha pagato: l'avviso non parte mai",
+              (1, 0, 0, 0, 0),
+              (sum(x == h for x, _ in USCITI), falliti(), battito(), battito(2000),
+               in_coda()))
+    scena((201, "failed", "FAILED"))
+    oid, h = conferma(cosa)
+    prova("il nodo dice di no anche lui: parte al battito dopo, una volta sola",
+          (0, 1, 1, 0), (falliti(), battito(), battito(), in_coda()))
+    a = banco.AVVISI[-1]
+    prova("...con le parole di sempre: l'ordine, la cifra, l'hash", True,
+          all(x in a for x in (f"#{oid}", "50.000 sats", "I sats <b>non sono usciti</b>",
+                               h, "Ne serve una <b>nuova</b>")))
+    scena((201, "failed", "IN_FLIGHT"))
+    _, h = conferma(cosa)
+    prova("ancora per strada: si aspetta", (0, 0, 1), (battito(), battito(2000), in_coda()))
+    salda(h)
+    prova("...arriva: niente avviso", (0, 0), (battito(), in_coda()))
+    scena((502, None, None))
+    conferma(cosa)
+    prova("un 502 che nessuno ha visto: parte solo dopo il quarto d'ora",
+          (0, 0, 1), (battito(), battito(600), battito(300)))
+    scena((201, "failed", "FAILED"), lnd="muto")
+    conferma(cosa)
+    prova("LND muto: si aspetta", (0, 1), (battito(3000), in_coda()))
+    SCENA["lnd"] = "vivo"
+    prova("...LND torna e dice di no: parte", (1, 0), (battito(), in_coda()))
+    scena((201, "failed", "FAILED"), lnd="muto")
+    oid, _ = conferma(cosa)
+    SCENA["lnd"] = "vivo"
+    sql("UPDATE ordini SET payout_stato='uscito' WHERE id=?", oid)
+    prova("intanto l'ordine risulta pagato: niente avviso", (0, 0), (battito(), in_coda()))
+    scena((201, "failed", "FAILED"), lnd="muto")
+    oid, _ = conferma(cosa)
+    SCENA["lnd"] = "vivo"
+    ORA.avanti += 60
+    sql("INSERT INTO payout_tentati(tabella, riga_id, hash, quando) "
+        "VALUES('ordini',?,'piu-nuovo',?)", oid, int(ORA.time()))
+    prova("intanto c'e' un tentativo piu' nuovo: parla lui", (0, 0), (battito(), in_coda()))
+    scena((201, "failed", None))
+    conferma(cosa, "saas")
+    prova("la cassaforte senza un LND da sentire: vale LNbits, come ieri", 1, battito())
+    scena((201, "failed", "IN_FLIGHT"))
+    conferma(cosa)
+    prova("mai una risposta: dopo una settimana si lascia andare", (0, 0),
+          (battito(8 * 86_400), in_coda()))
+
+    print("\n[...e per i ritiri dal salvadanaio]")
+    persona(701)
+    scena((201, "failed", "SUCCEEDED"))
+    prova("LNbits dice no, il nodo ha pagato: nessun avviso", ("uscito", 0, 0),
+          (ritira(701, fattura(50_000)), battito(), battito(2000)))
+    scena((201, "failed", "FAILED"))
+    ritira(701, fattura(50_000))
+    # il battito vero: gira anche se non c'e' nessun ordine da guardare
+    S.BATTITO_PAGAMENTI_S, S._pagamenti_da_guardare = 0.01, lambda: False
+    S._swap_auto_da_guardare = lambda: False
+
+    async def poco():
+        try:
+            await asyncio.wait_for(S.orologio_pagamenti(), timeout=0.5)
+        except asyncio.TimeoutError:
+            pass
+    asyncio.run(poco())
+    prova("fallito davvero: lo manda l'orologio dei pagamenti, una volta", (1, 0),
+          (falliti(), in_coda()))
 
 
 if __name__ == "__main__":

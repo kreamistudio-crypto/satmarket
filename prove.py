@@ -3791,7 +3791,8 @@ def prove_importo_uscita():
         # prescindere
         exec(pezzo_async("_avvisa_payout_fallito"), amb)
         exec(pezzo_async("paga_venditore"), amb)
-        return gira(amb["paga_venditore"]("lnbc", dovuti, cassaforte="saas")), len(uscite), len(avvisi)
+        return (gira(amb["paga_venditore"]("lnbc", dovuti, cassaforte="saas")),
+                len(uscite), len(avvisi) + len(amb["coda_avvisi"]))
 
     # 1: il caso felice deve restare felice — e' meta' della prova
     prova("cintura: importo esatto, il pagamento parte", ("pagato", 1, 0),
@@ -5313,7 +5314,7 @@ def prove_esito_pagamento():
         exec(pezzo_async("_avvisa_payout_fallito"), amb)
         exec(pezzo_async("paga_venditore"), amb)
         esito = gira(amb["paga_venditore"]("lnbc1", 1000, taccuino, cassaforte="saas"))
-        return esito, len(uscite), len(avvisi), taccuino
+        return esito, len(uscite), len(avvisi) + len(amb["coda_avvisi"]), taccuino
 
     # IL CASO DEL 14 SETTEMBRE, rifatto al banco: HTTP 201, corpo che
     # dice «failed». Prima di oggi qui usciva «pagato».
@@ -5984,6 +5985,11 @@ def ambiente_scadenza():
     # monta `_sblocca_sats` ha bisogno di tutt'e due le famiglie
     amb.update(ambiente_in_pagamento())
     amb["CASSAFORTE_NODO"] = "nodo"
+    # l'avviso «FALLITO» si mette in coda e parte dopo la verifica (23 dic
+    # 2026): qui si vede CHE ci va, il giro lo prova `collaudo_esito_certo`
+    amb["coda_avvisi"] = []
+    amb["_avviso_fallito_in_coda"] = (
+        lambda taccuino, sats, *a: amb["coda_avvisi"].append((sats, *a)))
     return amb
 
 
@@ -6094,6 +6100,10 @@ def prove_pagamenti_in_volo(attrezzi=False):
                 vero.execute(eval("(" + _SORGENTE[i:j] + ")"))
             except ValueError:
                 pass          # il codice di PRIMA: vedi qui sopra
+            # ...e la coda degli avvisi «FALLITO» (23 dic 2026)
+            i = _SORGENTE.index('"CREATE TABLE IF NOT EXISTS avvisi_falliti("')
+            j = _SORGENTE.index('visto INTEGER NOT NULL DEFAULT 0)"', i)
+            vero.execute(eval("(" + _SORGENTE[i:_SORGENTE.index('")', j) + 2]))
             vero.commit()
             nodo = type("Nodo", (), {})()
             nodo.lnbits, nodo.lnd, nodo.partiti = {}, {}, []
@@ -6242,7 +6252,8 @@ def prove_pagamenti_in_volo(attrezzi=False):
             "OCCUPATO": "occupato", "LnbitsMuto": LnbitsMuto,
             "MAX_TENTATIVI_PAYOUT": 5, "IN_VOLO_LIMITE_S": 1800,
             "MAX_RIPRESE_GIRO": 20, "ATTESE_ESITO": 1,
-            "SECONDI_FRA_ATTESE": 0,
+            "SECONDI_FRA_ATTESE": 0, "AVVISI_FALLITI_PER_GIRO": 20,
+            "AVVISO_FALLITO_SCADE_S": 7 * 86_400,
             "verifica_utente": lambda *a: {"id": 999},
             "e_admin": lambda i: True, "leggi_json": _corpo,
             "HTTPException": Rifiuto, "Header": lambda *a: "",
@@ -6255,6 +6266,8 @@ def prove_pagamenti_in_volo(attrezzi=False):
         for nome, asincrona in (
                 ("_esito_lnbits", 0), ("_stato_pagamento", 1),
                 ("_avvisa_payout_fallito", 1), ("_lnd_ci_vede", 1),
+                ("_avviso_fallito_in_coda", 0), ("_avviso_fallito_superato", 0),
+                ("_avvisi_falliti_giro", 1),
                 ("_stato_lnd", 1), ("_voce_lnd", 0),
                 ("_verdetto_pagamento", 0),
                 ("_verita_pagamento", 1), ("_hash_tentati", 0),
@@ -7170,6 +7183,12 @@ def prove_fatture_scadute():
         m = orecchie(mondo(invoice=nuova, address=""))
         m.nodo.modi[nuova] = (520, detail)
         gira(m.sblocca())
+        prova(f"520 «{detail[:24]}»: prima della verifica non si dice che e' "
+              "fallito", False, any("FALLITO" in x for x in m.avvisi))
+        # un quarto d'ora dopo, LND (che vede) non l'ha mai visto
+        canarino(m)
+        m.vero.execute("UPDATE avvisi_falliti SET tentato_il=tentato_il-1000")
+        gira(m.amb["_avvisi_falliti_giro"]())
         avviso = " ".join(m.avvisi)
         al_venditore = " ".join(t for chi, t in m.sentite if chi == 222)
         prova(f"520 «{detail[:24]}»: ai moderatori il PERCHE' in parole",
@@ -9416,7 +9435,7 @@ def prove_pagamento_incerto():
         exec(pezzo_async("_avvisa_payout_fallito"), amb)
         exec(pezzo_async("paga_venditore"), amb)
         return (gira(amb["paga_venditore"]("lnbc1", 1000, cassaforte="saas")),
-                len(uscite), len(avvisi))
+                len(uscite), len(avvisi) + len(amb["coda_avvisi"]))
 
     prova("nodo che risponde ok: PAGATO", ("pagato", 1, 0), paga())
     # ...e dal set 2026 un no lo sanno anche i moderatori: prima un

@@ -2222,7 +2222,11 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   «Pagamento in uscita FALLITO» adesso dice il PERCHÉ in parole
   (fattura scaduta, nessuna strada, saldo NOSTRO insufficiente, ponte
   giù, tempo scaduto per strada, rifiutata da chi riceve, fattura già
-  bruciata) col testo grezzo di LNbits accanto. «Saldo nostro» e
+  bruciata) col testo grezzo di LNbits accanto. DAL 23 DIC 2026 arriva
+  dopo la verifica su LNbits e LND: di solito entro un minuto, un quarto
+  d'ora se il nodo non ne sa niente, più tardi se LND tace. Quelli in
+  attesa: `sqlite3 -readonly` su `avvisi_falliti` (`SELECT COUNT(*)`);
+  quelli non mandati e perché: `journalctl -u barattolo | grep "🔕 Avviso"`. «Saldo nostro» e
   «ponte giù» sono gli unici due che chiedono un gesto NOSTRO, subito.
   IL CENSIMENTO: `cd /srv/barattolo && python3 censimento_scadenze.py` —
   sola lettura, niente rete. Dice da dove veniva la fattura di ogni

@@ -16514,6 +16514,18 @@ def init_db():
         "scade INTEGER NOT NULL DEFAULT 0, "
         "verso TEXT NOT NULL DEFAULT '', "
         "PRIMARY KEY(tabella, riga_id, hash))")
+    # GLI AVVISI «FALLITO» CHE ASPETTANO LA VERIFICA (23 dic 2026, cantiere
+    # avviso-fallito): il «no» di LNbits non basta a dire ai moderatori «i
+    # sats non sono usciti». Uno per hash; li manda `_avvisi_falliti_giro`.
+    # Sul database e non in memoria: puo' volerci un quarto d'ora, e un
+    # riavvio nel mezzo non deve mangiarsi l'avviso.
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS avvisi_falliti("
+        "hash TEXT PRIMARY KEY, cassaforte TEXT NOT NULL, "
+        "tabella TEXT NOT NULL DEFAULT '', riga_id INTEGER NOT NULL DEFAULT 0, "
+        "sats INTEGER NOT NULL DEFAULT 0, taccuino TEXT NOT NULL DEFAULT '{}', "
+        "tentato_il INTEGER NOT NULL DEFAULT 0, creato INTEGER NOT NULL DEFAULT 0, "
+        "visto INTEGER NOT NULL DEFAULT 0)")
     # PAGA DA UN'ALTRA CASSAFORTE (21 set 2026, ordine #152). Un hash
     # vive nella LNbits che l'ha tentato, e da oggi una riga puo' averne
     # su DUE cassaforti: la memoria dice quale (vuoto = quella della
@@ -21263,6 +21275,111 @@ async def _avvisa_payout_fallito(taccuino: dict, sats: int):
         print(f"⚠️ Avviso ai moderatori non partito: {e}")
 
 
+# Dopo una settimana senza una risposta certa l'avviso si lascia andare (lo
+# dice il journal): di una riga ferma cosi' a lungo parlano gia' gli avvisi
+# «esito sconosciuto» e quelli del ponte.
+AVVISO_FALLITO_SCADE_S = 7 * 86_400
+AVVISI_FALLITI_PER_GIRO = 20
+
+
+def _avviso_fallito_in_coda(taccuino: dict, sats: int, phash: str,
+                            cassaforte: str, riga: tuple = (),
+                            tentato_il: int = 0) -> None:
+    """L'AVVISO «FALLITO» ASPETTA LA VERIFICA (23 dic 2026). Partiva al
+    primo «no» di LNbits, e diceva «i sats non sono usciti» anche quando il
+    nodo aveva pagato: chi modera poteva ripagare a mano. Qui si mette in
+    coda e basta; a chiedere alle due fonti e' `_avvisi_falliti_giro`, al
+    battito dopo. NON SI CHIEDE QUI: e' un giro su tor, e chi ha premuto il
+    bottone sta guardando una rotella.
+
+    Sotto try come l'avviso: non deve mai rompere l'esito che lo ha
+    generato."""
+    try:
+        adesso = int(time.time())
+        con = db()
+        try:
+            con.execute(
+                "INSERT OR REPLACE INTO avvisi_falliti(hash, cassaforte, "
+                "tabella, riga_id, sats, taccuino, tentato_il, creato, visto) "
+                "VALUES(?,?,?,?,?,?,?,?,0)",
+                (phash, cassaforte, riga[0] if riga else "",
+                 int(riga[1]) if riga else 0, int(sats),
+                 json.dumps({k: taccuino[k] for k in (
+                     "etichetta", "motivo", "scaduta", "errore", "hash")
+                     if taccuino.get(k)}),
+                 int(tentato_il or adesso), adesso))
+            con.commit()
+        finally:
+            con.close()
+    except Exception as e:
+        print(f"⚠️ Avviso ai moderatori non messo in coda ({phash[:16]}…): "
+              f"{e}", flush=True)
+
+
+def _avviso_fallito_superato(con, r) -> bool:
+    """La riga e' andata avanti mentre l'avviso aspettava: e' pagata, o ha
+    gia' un tentativo piu' nuovo (anche della stessa fattura), che ha il suo
+    esito e il suo avviso. Dire adesso «fallito» farebbe ripagare."""
+    if not r["tabella"]:
+        return False
+    if con.execute("SELECT 1 FROM payout_tentati WHERE tabella=? AND riga_id=? "
+                   "AND quando>?", (r["tabella"], r["riga_id"],
+                                    r["creato"])).fetchone():
+        return True
+    p = con.execute(f"SELECT payout_stato FROM {r['tabella']} WHERE id=?",
+                    (r["riga_id"],)).fetchone()
+    return bool(p and p[0] == USCITO)
+
+
+async def _avvisi_falliti_giro() -> None:
+    """Gli avvisi in coda, uno per uno: fallito o mai partito → l'avviso
+    parte, con le parole di sempre; uscito → non parte mai; ogni altra
+    risposta → si richiede al battito dopo. Si comincia da chi non si guarda
+    da piu' tempo e ci si ferma al primo silenzio, come gli altri giri."""
+    adesso = int(time.time())
+    con = db()
+    try:
+        righe = con.execute(
+            "SELECT * FROM avvisi_falliti ORDER BY visto, creato LIMIT ?",
+            (AVVISI_FALLITI_PER_GIRO,)).fetchall()
+    finally:
+        con.close()
+    for r in righe:
+        v = await _verita_pagamento(r["hash"], r["cassaforte"],
+                                    max(0, adesso - r["tentato_il"]),
+                                    f"avviso {r['tabella']}#{r['riga_id']}")
+        certo = v["verdetto"] in (FALLITO, MAI_PARTITO)
+        scaduto = adesso - r["creato"] > AVVISO_FALLITO_SCADE_S
+        con = db()
+        try:
+            con.execute("UPDATE avvisi_falliti SET visto=? WHERE hash=?",
+                        (adesso, r["hash"]))
+            con.commit()
+            manda = certo and not _avviso_fallito_superato(con, r)
+        finally:
+            con.close()
+        if manda:
+            await _avvisa_payout_fallito(json.loads(r["taccuino"]), r["sats"])
+        elif certo or v["verdetto"] == USCITO or scaduto:
+            print(f"🔕 Avviso «fallito» non mandato per {r['tabella']}#"
+                  f"{r['riga_id']} ({r['hash'][:16]}…): "
+                  + ("la riga e' andata avanti" if certo else
+                     "i sats sono usciti" if v["verdetto"] == USCITO else
+                     f"nessuna risposta certa ({v['verdetto']})"), flush=True)
+        if certo or v["verdetto"] == USCITO or scaduto:
+            # DOPO averlo mandato: un doppione e' meglio di un silenzio. Col
+            # suo `creato`: un tentativo nuovo della stessa fattura resta.
+            con = db()
+            try:
+                con.execute("DELETE FROM avvisi_falliti WHERE hash=? AND creato=?",
+                            (r["hash"], r["creato"]))
+                con.commit()
+            finally:
+                con.close()
+        elif "muto" in (v["lnbits"], v["lnd"]):
+            break
+
+
 # L'ATTESA DELL'ESITO (set 2026). Quattro domande a due secondi: otto
 # secondi, e il numero e' tarato su due misure vere dello stesso
 # giorno. Il pagamento RIUSCITO si e' saldato in nove secondi e lo
@@ -21643,7 +21760,9 @@ async def paga_venditore(invoice: str, atteso_sats: int,
             taccuino.pop("hash", None)
             print(f"⛔ {tabella}#{riga_id}: {taccuino['errore']} "
                   f"({phash[:16]}…). Niente e' partito.", flush=True)
-            await _avvisa_payout_fallito(taccuino, atteso_sats)
+            # di qua niente, ma di la' com'e' finita? Si chiede a quella
+            _avviso_fallito_in_coda(taccuino, atteso_sats, phash, altrove,
+                                    riga, miei.get(phash) or 0)
             return NON_PAGATO
         eta = (int(time.time()) - miei[phash]) if miei.get(phash) else None
         try:
@@ -21776,7 +21895,7 @@ async def paga_venditore(invoice: str, atteso_sats: int,
         _annota_motivo(taccuino, invoice)
         if taccuino["motivo"] == MOTIVO_IGNOTO:
             taccuino["motivo"] = MOTIVO_BRUCIATA
-        await _avvisa_payout_fallito(taccuino, atteso_sats)
+        _avviso_fallito_in_coda(taccuino, atteso_sats, phash, cf.nome)
         return NON_PAGATO
     try:
         taccuino["tentato"] = True
@@ -21800,7 +21919,7 @@ async def paga_venditore(invoice: str, atteso_sats: int,
                                   + (f": {detto[:140]}" if detto else ""))
             taccuino["ritentabile"] = True
             _annota_motivo(taccuino, invoice, detto)
-            await _avvisa_payout_fallito(taccuino, atteso_sats)
+            _avviso_fallito_in_coda(taccuino, atteso_sats, phash, cf.nome, riga)
             return NON_PAGATO
         try:
             verdetto = _esito_lnbits(r.json())
@@ -21830,7 +21949,7 @@ async def paga_venditore(invoice: str, atteso_sats: int,
               f"consegnato. I sats non sono usciti.")
         taccuino["ritentabile"] = True
         _annota_motivo(taccuino, invoice)
-        await _avvisa_payout_fallito(taccuino, atteso_sats)
+        _avviso_fallito_in_coda(taccuino, atteso_sats, phash, cf.nome, riga)
         return NON_PAGATO
     # Ancora in corso a budget scaduto: e' un «non lo so» a tutti gli
     # effetti — i sats POSSONO essere usciti — quindi vale la regola
@@ -145829,7 +145948,7 @@ async def riprova_pagamenti_sospesi():
 # a dieci minuti per battito non esiste. Questo gira ogni minuto e fa
 # SOLO i due giri dei pagamenti — e solo se c'e' qualcosa da guardare,
 # con una domanda che non tocca la rete: a mercatino tranquillo costa
-# tre SELECT al minuto e zero righe di journal.
+# quattro SELECT al minuto e zero righe di journal.
 # NON SOSTITUISCE l'orologio grande, che quei due giri continua a farli
 # (coi congelati, che qui non si guardano): se questo task morisse, il
 # comportamento di ieri resta intero. A non farli mai girare INSIEME e'
@@ -145888,6 +146007,12 @@ def _swap_auto_da_guardare() -> bool:
 async def orologio_pagamenti():
     while True:
         await asyncio.sleep(BATTITO_PAGAMENTI_S)
+        try:
+            # prima del «c'e' qualcosa da guardare?»: un avviso in coda puo'
+            # parlare di un ritiro, che quella domanda non vede
+            await _avvisi_falliti_giro()
+        except Exception as e:
+            print(f"⚠️ Avvisi dei pagamenti falliti saltati: {e}")
         try:
             if _giro_pagamenti.locked() or not (
                     _pagamenti_da_guardare() or _swap_auto_da_guardare()):

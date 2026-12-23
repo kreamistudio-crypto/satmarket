@@ -266,6 +266,13 @@ def _controllo(cosa, q):
             con.close()
         return {"mio": mio, "tutti": tutti}
     if cosa == "avviso":
+        # (23 dic 2026) il «FALLITO» parte a verifica fatta: LNbits non ha
+        # scritto niente, quindi dopo il quarto d'ora di «mai partito»
+        con = SRV.db()
+        con.execute("UPDATE avvisi_falliti SET tentato_il=tentato_il-1000")
+        con.commit()
+        con.close()
+        asyncio.run(SRV._avvisi_falliti_giro())
         return {"testo": banco.AVVISI[-1] if banco.AVVISI else ""}
     if cosa == "avvisi":
         return {"ghiaccio": sum("🧊" in t for t in banco.AVVISI)}
