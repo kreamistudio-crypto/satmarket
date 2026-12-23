@@ -104847,3 +104847,13 @@ IL CONTO DEL PREMIO. «Col tuo premio del 10%» a 40.000 € si vende a circa 44
 SCARTATO. «A prezzo» anche verso l'alto («non vendere sopra»): nessuno l'ha chiesto. `:has()` per i tasti con la cifra sotto: in miniapp.html non entra.
 
 PROVATO. `prove_salvadanaio_paracadute`, `prove_paracadute_app`, `prove_p2p_scena`, la prova di «Salva da solo», le lingue e le sezioni dei documenti; `collaudo_sbaratto_liquidita` con la rotta vera (il prezzo che resta con un'app di prima, la pausa subito, la percentuale che lo sostituisce), `collaudo_paracadute`, `collaudo_p2p_onchain`. Sei controprove rosse. L'app intera in Chromium sul server vero, db usa-e-getta e prezzo finto: percentuale, cifra scritta, − e +, schede guardate senza salvare, BTC che scende a 39.000, la pausa, il testo del bot, «Cambia il prezzo», cifra tolta. Le misure a 320, 360 e 390 px coi prezzi a cinque e a sei cifre. MAI visto dal vivo: una pausa vera col prezzo che scende, e il messaggio del bot su un telefono.
+
+## $₿aratto: in cassa la percentuale col decimale, come in home (23 dic 2026, cantiere home-come-cassa, #68; Andrea: «Dove c'è scritto più 10%, io metterei 9,7 lì», poi «ovviamente deve essere al 9,7. Se non lo è, metti 10»)
+
+COSA. `sbarattoPctTesto` scrive sempre un decimale: prima da 10 in su era intera. Vale per il bollino, la tendina «Con che moneta paghi?», il filo e i suoi fogli. Il conto non cambia.
+
+PERCHÉ I DUE NUMERI NON SONO SEMPRE UGUALI. La home conta la ricetta pura (USDT al 7%: 9,71%). La cassa conta i soldi veri: la cifra di un ordine del P2P sale all'intero e on-chain ci sono i 540 sats di rete. Misurato dal vivo sulla stessa offerta: 130 € → 153 USDT → 10,1%; fra 128 e 150 € da 9,9 a 10,6; fra 200 e 300 € da 9,8 a 10,3; sopra 500 € da 9,7 a 9,9.
+
+SCARTATO. La home arrotondata in su («Da +10%»): Andrea preferisce il 9,7. Scrivere in cassa il 9,7 della home: non è quello che si paga.
+
+PROVATO. `prove_sbaratto_consiglio` in node: la scrittura, la riga della tendina, e home e cassa pari per lo stesso costo. MAI visto su un telefono.

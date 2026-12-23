@@ -110609,10 +110609,12 @@ function sbarattoCostoPct(sats, valuta){
   if (!(sats > 0)) return null;
   return sbarattoPctDi(viaEuroOffertaIn(sats, valuta), sats);
 }
-/* «14%», «4,5%», «−0,8%», «0%»: interi da 10 in su, un decimale sotto */
+/* «14,2%», «4,5%», «−0,8%», «0%»: sempre un decimale, come la home (23 dic
+   2026, Andrea: «Da +9,7%» in home e «+10%» in cassa). Da 10 in su erano
+   interi, e un 10,1 vero sembrava un altro conto */
 function sbarattoPctTesto(p){
   const a = Math.abs(Number(p) || 0);
-  const r = a >= 10 ? Math.round(a) : Math.round(a * 10) / 10;
+  const r = Math.round(a * 10) / 10;
   if (!(r > 0)) return '0%';
   return (p < 0 ? '−' : '') + String(r).replace('.', ',') + '%';
 }

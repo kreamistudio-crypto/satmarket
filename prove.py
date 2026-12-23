@@ -269483,7 +269483,7 @@ console.log(JSON.stringify(out));
 def prove_sbaratto_consiglio():
     """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
     cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
-    fanno GIRARE in node le pure vere: il testo del bollino («14%»,
+    fanno GIRARE in node le pure vere: il testo del bollino («14,2%»,
     «4,5%», «−0,8%»), il consiglio (la spesa piu' piccola con la
     commissione piu' bassa, solo se scende di almeno 3 punti, contata con
     le regole del carrello), il bollino e il filo, i due fogli coi testi
@@ -269497,6 +269497,8 @@ def prove_sbaratto_consiglio():
     mini = open("miniapp.html", encoding="utf-8").read()
     blocco = pezzo_js(mini, "const SBARATTO_CONSIGLIO_PUNTI = ",
                       "/* LO SCONTO PER ARTICOLO (7 dic 2026")
+    blocco += (_fn_js(mini, "function sbCryptoComm(p){") + "\n"
+               + _fn_js(mini, "function sbarattoCostoChip(c){"))
     js = r"""
 const ELS = {};
 function el(id){ if (!ELS[id]) ELS[id] = {innerHTML: '', classList: {add(c){ this.c = c; }}}; return ELS[id]; }
@@ -269547,6 +269549,11 @@ __BLOCCO__
 const out = {};
 out.testi = [14.2, 4.46, -0.83, 0.02, -0.04, 10, 9.96].map(sbarattoPctTesto);
 out.neg = [-0.83, -0.04, 0.5].map(sbarattoPctNeg);
+// la riga di «Con che moneta paghi?» e la pillola della home: per lo stesso
+// costo lo stesso numero (Andrea: «Da +9,7%» in home, «+10%» in cassa)
+out.riga = [9.71, 10.13, 13.6, -0.83, 0].map(sbCryptoComm);
+out.pari = [9.71, 10.13, 13.6, 21.46, 3.2].map(c =>
+  sbarattoCostoChip(c).indexOf('<b>+' + sbarattoPctTesto(c) + '</b>') > 0);
 // A) 57 € nel carrello al 14%: si consiglia il 5% da 103 €, mancano 46 €
 viaEuroCarrello = true;
 const o57 = viaEuroOffertaIn(57000, 'EUR');
@@ -269693,9 +269700,15 @@ console.log(JSON.stringify(out));
     if r is None:
         salta("il banco del bollino e del consiglio", "node non c'e'")
     else:
-        prova("il bollino dice interi da 10 in su, un decimale sotto, il meno "
-              "vero, e lo zero senza segno",
-              ["14%", "4,5%", "−0,8%", "0%", "0%", "10%", "10%"], r.get("testi"))
+        prova("il bollino dice sempre un decimale, anche da 10 in su (23 dic "
+              "2026: la home diceva 9,7% e la cassa 10%), il meno vero, e lo "
+              "zero senza segno",
+              ["14,2%", "4,5%", "−0,8%", "0%", "0%", "10%", "10%"], r.get("testi"))
+        prova("...la tendina delle monete lo scrive uguale: «commissione +9,7%»",
+              ["commissione +9,7%", "commissione +10,1%", "commissione +13,6%",
+               "commissione −0,8%", "commissione 0%"], r.get("riga"))
+        prova("...e per lo stesso costo la home e la cassa dicono lo stesso numero",
+              [True] * 5, r.get("pari"))
         prova("...ed e' verde solo con un meno vero (non uno zero arrotondato)",
               [True, False, False], r.get("neg"))
         # la cifra in euro e' un intero all'insu' (Mostro), quindi a 103 €
