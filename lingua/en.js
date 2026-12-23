@@ -20093,5 +20093,9 @@
   "Gli avvisi della commissione sono spenti": "Fee alerts are off",
   "$₿aratto per te non è attivo": "$₿aratto is not active for you",
   "Percentuale fuori misura: da -5 a 10, a passi di mezzo punto": "Percentage out of range: from -5 to 10, in half-point steps",
+  "I tuoi sats oggi valgono": "Your sats are worth today",
+  "Il tuo sconto": "Your discount",
+  "Vendendo tutto incassi": "Selling it all, you get",
+  "Meno con acquisti grandi ({}), di più con quelli piccoli ({}).": "Less with large purchases ({}), more with small ones ({}).",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

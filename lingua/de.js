@@ -20084,5 +20084,9 @@
   "Gli avvisi della commissione sono spenti": "Die Gebühren-Benachrichtigungen sind aus",
   "$₿aratto per te non è attivo": "$₿aratto ist für dich nicht aktiv",
   "Percentuale fuori misura: da -5 a 10, a passi di mezzo punto": "Prozentsatz außerhalb des Bereichs: von -5 bis 10, in Schritten von einem halben Punkt",
+  "I tuoi sats oggi valgono": "Deine sats sind heute wert",
+  "Il tuo sconto": "Dein Rabatt",
+  "Vendendo tutto incassi": "Wenn du alles verkaufst, bekommst du",
+  "Meno con acquisti grandi ({}), di più con quelli piccoli ({}).": "Weniger bei großen Käufen ({}), mehr bei kleinen ({}).",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

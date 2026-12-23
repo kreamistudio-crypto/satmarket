@@ -246952,7 +246952,7 @@ console.log(JSON.stringify(r));
                out.get("bozza"), "--tinta:var(--rosso-p2p)" in out.get("stile", ""),
                out.get("tetto")])
     prova("...e al posto dei tasti: niente piu' fila di premi fissi", [False, True],
-          ["const SD_PREMI =" in mini, "+ sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA" in mini])
+          ["const SD_PREMI =" in mini, "+ sdPremioBarraHTML(b, s)\n    + (incasso ? '<div class=\"sd-incasso\" id=\"sdIncasso\">' + incasso + '</div>' : '')\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA" in mini])
     # LA BARRA SOTTILE (11 dic 2026, bozza C1 scelta da Andrea): i due lati
     # sopra, il premio in un fumetto che segue il pallino (--qui sul
     # riquadro, riscritto anche trascinando), la tacca dello zero, le
@@ -246968,7 +246968,7 @@ console.log(JSON.stringify(r));
                "const box = el('sdPremioBox');\n  if (box) box.setAttribute('style', sdPremioStile(p, sc));"
                in _fn_js(mini, "function sdPremioScorri(v, inp){"),
                # EMENDATA (11 dic 2026, frase che segue il premio)
-               "+ sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA + '<br><span id=\"sdPremioNota\">'" in mini
+               "+ sdPremioBarraHTML(b, s)\n    + (incasso ? '<div class=\"sd-incasso\" id=\"sdIncasso\">' + incasso + '</div>' : '')\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA + '<br><span id=\"sdPremioNota\">'" in mini
                and "</span></div>'\n    + fasce + sdParaHTML(s, b) + '</div>';" in mini,
                ".sd-piu{display:block;width:fit-content;margin:14px auto 2px;" in mini])
     amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = ""
@@ -248148,7 +248148,7 @@ console.log(JSON.stringify(r));
            # il peer-to-peer»): la seconda frase non e' piu' ferma, e' quella
            # del P2P che segue il premio (`sdPremioNota`, provata in node in
            # prove_salvadanaio_paracadute, «LA FRASE SEGUE IL PREMIO»)
-           "Il premio che vuoi</h3>'\n    + sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA"
+           "Il premio che vuoi</h3>'\n    + sdPremioBarraHTML(b, s)\n    + (incasso ? '<div class=\"sd-incasso\" id=\"sdIncasso\">' + incasso + '</div>' : '')\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA"
            " + '<br><span id=\"sdPremioNota\">'" in rs
            and "SD_PREMIO_VELOCE" not in mini,
            "Sopra quella cifra vale il secondo premio." in rs])
@@ -251231,6 +251231,69 @@ console.log(JSON.stringify(r));
           ["touch-action:pan-y" in m[m.index(k):m.index("}", m.index(k))]
            for k in ("  .sd-premio input[type=range]{", "  .p2p-premio input[type=range]{",
                      "  .p2p-doppio input[type=range]{", ".p2p-sottile input[type=range]{display:block")])
+
+
+def prove_incasso_premio():
+    """QUANTO INCASSI COL PREMIO (23 dic 2026, #66): il riquadro sotto la
+    barra del salvadanaio, dalle funzioni VERE della pagina in node. Il
+    totale si confronta con `salvadanaio_euro` del server: lo stesso
+    prezzo / (1 − premio), a meno del mezzo punto di margine."""
+    print("\n[quanto incassi col premio]")
+    m = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    r = _node_banco(r"""
+let cambioVivo = true, eurPerSat = 0.0005;
+const fmt = n => String(n);
+const box = {innerHTML: ''};
+const el = id => id === 'sdIncasso' ? box : null;
+let sdStato = {ln: true, saldo: 800000, bloccati: 500000, oc: {saldo: 212000, bloccati: 0, vendibili: 112000}, premio_min: -20, premio_max: 15};
+let sdBozza = {premio: 10};
+""" + "".join(_fn_js(m, f) for f in (
+        "function sdPremioScala(s){", "function sdIncasso(valore, premio){",
+        "function sdIncassoCifra(v, piccoli){", "function sdIncassoHTML(b, s, valore){",
+        "function sdValoreInVendita(s){", "function sdIncassoAggiorna(){", "function sdFascia(campo, testo){",
+        "function sdFasciaCorpo(b){", "function sdConti(s, lnSi, oc){")) + r"""
+const testo = h => h.replace(/<[^>]*>/g, ' ').replace(/ +/g, ' ').trim();
+const f = (b, v) => testo(sdIncassoHTML(b, sdStato, v));
+const r = {};
+r.piu = f({premio: 10}, 456); r.meno = f({premio: -18}, 456); r.zero = f({premio: 0}, 456);
+r.piccoli = f({premio: 10}, 9); r.niente = [f({premio: 10}, 0), f(null, 456)];
+r.fascia = f({premio: 10, fasce: true, soglia: '150', sopra: '5'}, 456);
+r.sotto = f({premio: 10, fasce: true, soglia: '600', sopra: '5'}, 456);
+r.ameta = f({premio: 10, fasce: true, soglia: '150', sopra: ''}, 456);
+r.valore = sdValoreInVendita(sdStato);
+cambioVivo = false; r.senzaCambio = sdValoreInVendita(sdStato); cambioVivo = true;
+sdBozza = {premio: 10, fasce: true, soglia: '150', sopra: ''};
+sdIncassoAggiorna(); r.prima = testo(box.innerHTML);
+sdFascia('sopra', '5'); r.dopo = testo(box.innerHTML);
+r.conti = [10, 15, -18].map(p => sdIncasso(456, p));
+console.log(JSON.stringify(r));
+""")
+    if r is None:
+        prova("quanto incassi: il banco gira in node", True, False)
+        return
+    prova("456 € al +10% sono 507 (+51), al −18% 386 (−70), a zero niente riga del premio",
+          ["I tuoi sats oggi valgono 456 € Il tuo premio +51 € Vendendo tutto incassi circa 507 €",
+           "I tuoi sats oggi valgono 456 € Il tuo sconto −70 € Vendendo tutto incassi circa 386 €",
+           "I tuoi sats oggi valgono 456 € Vendendo tutto incassi circa 456 €"], [r["piu"], r["meno"], r["zero"]])
+    prova("sotto i 20 € coi centesimi; senza sats niente riquadro",
+          ["I tuoi sats oggi valgono 9,00 € Il tuo premio +1,00 € Vendendo tutto incassi circa 10,00 €", ["", ""]],
+          [r["piccoli"], r["niente"]])
+    una = "I tuoi sats oggi valgono 456 € Il tuo premio +51 € Vendendo tutto incassi circa 507 €"
+    prova("con la seconda fascia «da … a …»; fascia che non si raggiunge o a meta': come senza",
+          ["I tuoi sats oggi valgono 456 € Vendendo tutto incassi da 480 a 507 € "
+           "Meno con acquisti grandi (5%), di più con quelli piccoli (10%).", una, una],
+          [r["fascia"], r["sotto"], r["ameta"]])
+    prova("contano solo i sats in vendita (non i bloccati, ne' l'on-chain oltre il tetto), e solo col cambio vero",
+          [456.0, 0], [round(r["valore"], 6), r["senzaCambio"]])
+    prova("scrivendo la seconda fascia il riquadro cambia subito", [una, r["fascia"]], [r["prima"], r["dopo"]])
+    amb = {"math": __import__("math"), "SALVADANAIO_MARGINE": 0.005}
+    exec(pezzo("salvadanaio_euro"), amb)
+    sats = 912_000          # 456 € a 50.000 € per bitcoin
+    prova("...ed e' il conto del server, a meno del mezzo punto di margine sul cambio", [True] * 3,
+          [abs(amb["salvadanaio_euro"](sats, 0.0, p, 50_000) / 1.005 - x) < 1.1
+           for p, x in zip((10, 15, -18), r["conti"])])
+    prova("la barra lo riscrive a ogni passo del dito", True,
+          "sdIncassoAggiorna();" in _fn_js(m, "function sdPremioScorri(v, inp){"))
 
 
 def prove_salvadanaio_paracadute():
@@ -270870,7 +270933,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -277157,6 +277220,7 @@ def main():
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
     prove_barra_ferma,
+    prove_incasso_premio,
     prove_salvadanaio_paracadute,
     prove_p2p_scena,
     prove_sbaratto_usdt,
