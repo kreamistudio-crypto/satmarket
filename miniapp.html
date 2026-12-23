@@ -15423,7 +15423,19 @@
   .sd-premio-capi span:first-child{left:0}
   .sd-premio-capi span:last-child{right:0}
   .sd-premio-capi .z{left:var(--zero,50%);transform:translateX(-50%)}
-  .sd-premio + .sd-nota{margin:14px 0 0}
+  .sd-premio + .sd-nota,.sd-incasso + .sd-nota{margin:14px 0 0}
+  /* QUANTO INCASSI (23 dic 2026, #66, bozza approvata da Andrea): sotto la
+     barra, bianco sull'avorio; colori fissi come la barra */
+  .sd-incasso{margin:14px 0 0;padding:11px 14px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px rgba(35,40,44,.08)}
+  .sd-inc-r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13.5px;font-weight:700;color:#5E584C}
+  .sd-inc-r + .sd-inc-r{margin-top:4px}
+  .sd-inc-r b{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:16px;line-height:1.2;color:#23282C;white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  .sd-inc-r b.su{color:#157347}
+  .sd-inc-r b.giu{color:#C2410C}
+  .sd-inc-r.tot{margin-top:8px;padding-top:8px;border-top:1px solid rgba(35,40,44,.1);color:#23282C}
+  .sd-inc-r.tot b{font-size:23px;line-height:1}
+  .sd-incasso small{display:block;margin-top:6px;font-size:11.5px;font-weight:700;line-height:1.35;color:#6F6858}
   /* «＋ Premio diverso sopra una cifra»: una pillola bianca al centro */
   .sd-piu{display:block;width:fit-content;margin:14px auto 2px;font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);
     background:#fff;border:1.5px solid #F3D9B1;border-radius:999px;padding:9px 16px;cursor:pointer}
@@ -20425,20 +20437,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7fcb22bc16';
+const LINGUA_VER = 'cec8c03fb9';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5b257d0ca0';
+const LINGUA_VER_ES = '7bcc3cea63';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '2f1f732932';
-const LINGUA_VER_FR = 'bada9761ed';
+const LINGUA_VER_DE = '36fbf579b2';
+const LINGUA_VER_FR = '4bdcb61cc3';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -113490,6 +113502,58 @@ function sdPremioBarraHTML(b, s){
     + '<div class="sd-premio-capi"><span>−' + Math.abs(sc.lo) + '%</span><span class="z">0</span>'
     + '<span>+' + sc.hi + '%</span></div></div>';
 }
+/* QUANTO INCASSI COL PREMIO (23 dic 2026, #66, idea di un beta tester:
+   «sarebbe carino che da qualche parte risulti anche il totale che potrei
+   andare a incassare grazie al mio premio»; bozza approvata da Andrea).
+   PURA: gli euro di `valore` venduti con quel premio: il conto dell'app,
+   prezzo / (1 − premio), lo stesso di `salvadanaio_euro` senza il mezzo
+   punto di margine sul cambio (per questo la riga dice «circa»). 456 € al
+   10% sono 507, non 502. */
+function sdIncasso(valore, premio){
+  const quota = 1 - (Number(premio) || 0) / 100;
+  return quota > 0 ? (Number(valore) || 0) / quota : 0;
+}
+/* PURA: gli euro come si leggono qui: interi, coi centesimi sotto i 20 */
+function sdIncassoCifra(v, piccoli){
+  return piccoli ? (Math.round(v * 100) / 100).toFixed(2).replace('.', ',') : fmt(Math.round(v));
+}
+/* PURA: il riquadro sotto la barra, '' senza sats o senza cambio. `valore`
+   = gli euro di oggi dei soli sats in vendita: i bloccati hanno gia' il
+   loro prezzo. Con la seconda fascia il totale dipende da quanto grandi
+   sono gli acquisti: dal premio di sopra a quello di base. La fascia
+   conta solo se un acquisto di tutto arriva alla sua soglia (la regola di
+   `sdRigheFasce`). */
+function sdIncassoHTML(b, s, valore){
+  if (!b || !(valore > 0)) return '';
+  const sc = sdPremioScala(s);
+  const p = Math.max(sc.lo, Math.min(sc.hi, Number(b.premio) || 0));
+  const f = sdFasciaCorpo(b) || {premio_soglia: 0, premio_sopra: 0};
+  const sopra = Number(f.premio_sopra) || 0, soglia = Number(f.premio_soglia) || 0;
+  const due = soglia > 0 && sopra < p && sopra >= sc.lo
+    && sdIncasso(valore, sopra) >= Math.max(1, Math.floor(soglia * (1 - p / 100) / (1 - sopra / 100)));
+  const pic = valore < 20, c = v => sdIncassoCifra(v, pic);
+  /* il premio e' la differenza fra le due cifre GIA' arrotondate: la somma
+     che si legge torna sempre */
+  const tondo = v => pic ? Math.round(v * 100) / 100 : Math.round(v);
+  const tot = sdIncasso(valore, p), diff = tondo(tot) - tondo(valore);
+  const riga = (testo, cifra, cls, tipo) => '<div class="sd-inc-r' + (tipo || '') + '"><span>' + testo + '</span><b'
+    + (cls ? ' class="' + cls + '"' : '') + '>' + cifra + '</b></div>';
+  const pct = v => String(v).replace('.', ',').replace('-', '−') + '%';
+  return riga('I tuoi sats oggi valgono', c(valore) + ' €')
+    + (due || !p ? '' : riga(p > 0 ? 'Il tuo premio' : 'Il tuo sconto', (p > 0 ? '+' : '−') + c(Math.abs(diff)) + ' €', p > 0 ? 'su' : 'giu'))
+    + riga('Vendendo tutto incassi', due ? 'da ' + c(sdIncasso(valore, sopra)) + ' a ' + c(tot) + ' €' : 'circa ' + c(tot) + ' €', '', ' tot')
+    + (due ? '<small>Meno con acquisti grandi (' + pct(sopra) + '), di più con quelli piccoli (' + pct(p) + ').</small>' : '');
+}
+/* gli euro di oggi dei sats in vendita (le due tasche), 0 senza cambio vero */
+function sdValoreInVendita(s){
+  if (!s || typeof cambioVivo === 'undefined' || !cambioVivo) return 0;
+  return sdConti(s, s.ln !== false, s.oc || null).liberi * eurPerSat;
+}
+/* mentre si muove la barra o si scrive la seconda fascia: solo il riquadro */
+function sdIncassoAggiorna(){
+  const box = el('sdIncasso');
+  if (box) box.innerHTML = sdIncassoHTML(sdBozza, sdStato, sdValoreInVendita(sdStato));
+}
 /* LA BARRA NON RIDISEGNA IL CASSETTO mentre si trascina (la lezione di
    `chiudiPremioManoP2P`: rifare il cursore lo toglie da sotto il dito):
    si riscrivono solo la pillola e i colori */
@@ -113506,6 +113570,7 @@ function sdPremioScorri(v, inp){
   /* (11 dic 2026) la frase sotto segue il premio, come nel P2P */
   const nota = el('sdPremioNota');
   if (nota) nota.innerHTML = sdPremioNota(p);
+  if (typeof sdIncassoAggiorna === 'function') sdIncassoAggiorna();
 }
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
@@ -114130,8 +114195,10 @@ function renderSalvadanaio(){
       + '" oninput="sdFascia(\'soglia\', this.value)" onchange="sdSalvaDaSolo()"> €</span><span class="sd-fa">il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
       + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)" onchange="sdSalvaDaSolo()"> %</span>'
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
+  const incasso = sdIncassoHTML(b, s, sdValoreInVendita(s));
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + sdPremioBarraHTML(b, s)
+    + (incasso ? '<div class="sd-incasso" id="sdIncasso">' + incasso + '</div>' : '')
     + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><span id="sdPremioNota">'
     + sdPremioNota(Math.max(sdPremioScala(s).lo, Math.min(sdPremioScala(s).hi, Number(b.premio) || 0))) + '</span></div>'
     + fasce + sdParaHTML(s, b) + '</div>';
@@ -114601,7 +114668,11 @@ function sdFasce(on){
      e' vuota finche' non si scrivono cifra e premio */
   if (!on) sdSalvaDaSolo();
 }
-function sdFascia(campo, testo){ if (sdBozza) sdBozza[campo] = String(testo || ''); }
+function sdFascia(campo, testo){
+  if (!sdBozza) return;
+  sdBozza[campo] = String(testo || '');
+  if (typeof sdIncassoAggiorna === 'function') sdIncassoAggiorna();
+}
 /* PURA: la seconda fascia come la vuole il server, {premio_soglia,
    premio_sopra}; null se la cifra o il premio non sono numeri. Chiusa o
    vuota = nessuna fascia (soglia 0) */

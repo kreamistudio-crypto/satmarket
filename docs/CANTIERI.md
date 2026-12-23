@@ -104815,3 +104815,13 @@ LA CURA. Col dito decide la pagina, in un posto solo per ogni `input[type=range]
 IL PREZZO. Toccare la linea col dito, senza trascinare, non sposta più il premio: un dito che ferma la pagina in corsa è un tocco identico, e lì salverebbe. SCARTATO: solo il CSS (non basta); far partire la barra solo dal pallino (si scorre anche col dito sul pallino, e trascinare dalla linea è comodo); togliere il salvataggio da solo (scelto da Andrea il 18 dic).
 
 PROVATO. Pagina vera in Chromium con un dito simulato, cinque barre per undici gesti, prima e dopo: prima 28 gesti su 55 spostavano la barra senza volerlo, dopo nessuno, e di lato si trascina e si salva una volta. `prove_barra_ferma` in node, con le controprove. MAI visto su un telefono vero, né su iPhone.
+
+## Quanto incassi col premio, sotto la barra del salvadanaio (23 dic 2026, #66; idea di un beta tester, bozza approvata da Andrea: «Sì, come nella bozza»)
+
+COSA. Sotto «Il premio che vuoi»: quanto valgono oggi i sats in vendita, il premio (o lo sconto, in rosso) in euro, e «Vendendo tutto incassi circa … €». Cambia mentre si muove la barra o si scrive la seconda fascia.
+
+IL CONTO. `sdIncasso`: prezzo / (1 − premio), quello del server: 456 € al 10% sono 507, non 502. Resta fuori il mezzo punto di margine sul cambio, quindi «circa». Contano solo i sats in vendita: i bloccati hanno già il loro prezzo. Con la seconda fascia il totale dipende da quanto sono grandi gli acquisti, quindi «da … a …»; se vendendo tutto insieme non si arriva alla soglia, la fascia non conta. Il paracadute a prezzo, se si farà, usi `sdIncasso`.
+
+SCARTATO. Una riga sola «(+51 €)»: Andrea ha scelto le tre righe. Una domanda di conferma sotto zero: proposta e rifiutata («basta la barra ferma»).
+
+PROVATO. `prove_incasso_premio` in node, col conto confrontato con `salvadanaio_euro` del server, e la pagina vera in Chromium nelle cinque lingue. MAI visto su un telefono vero.

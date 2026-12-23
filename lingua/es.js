@@ -20085,5 +20085,9 @@
   "Gli avvisi della commissione sono spenti": "Los avisos de la comisión están desactivados",
   "$₿aratto per te non è attivo": "$₿aratto no está activo para ti",
   "Percentuale fuori misura: da -5 a 10, a passi di mezzo punto": "Porcentaje fuera de rango: de -5 a 10, en pasos de medio punto",
+  "I tuoi sats oggi valgono": "Hoy tus sats valen",
+  "Il tuo sconto": "Tu descuento",
+  "Vendendo tutto incassi": "Vendiéndolo todo cobras",
+  "Meno con acquisti grandi ({}), di più con quelli piccoli ({}).": "Menos con compras grandes ({}), más con las pequeñas ({}).",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');
