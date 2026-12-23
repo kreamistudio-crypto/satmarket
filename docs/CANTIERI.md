@@ -105005,3 +105005,31 @@ Modifica muto). Ritoccate due prove: la colonna `custode_id` nel banco del
 promemoria a comando, e gli spazi di una frase cercata nel sorgente.
 DA GUARDARE: mai provato dal vivo. I testi nuovi, nelle cinque lingue, sono
 dell'agente: Andrea li rilegge nella PR.
+
+## Il paracadute guarda anche il prezzo di adesso (23 dic 2026, cantiere paracadute-acquisto, issue #72; Andrea: «Sì.» alle rifiniture della 40ª)
+
+IL DIFETTO. Il paracadute del salvadanaio si ferma dopo due letture di fila
+(circa due minuti). In quel tempo si comprava sotto «Non vendere sotto
+40.000 €», e con BTC che balla sulla cifra le due letture di fila non
+arrivano mai: la promessa non era tenuta.
+LA CURA. `salvadanaio_paracadute_ferma_ora(c, cambio)`: non si vende se il
+conto è in pausa O se il cambio del server, lo stesso con cui si fa il conto
+della vendita, è già fuori. La chiedono le due liste delle offerte, i due
+`prepara` (Lightning e on-chain) e chi avvisa «i salvadanai sono vuoti».
+Vale anche in percentuale: il conto di «fuori» è uno solo
+(`salvadanaio_paracadute_fuori`), lo stesso del giro al minuto.
+LE DECISIONI. (1) Le due letture restano per la pausa scritta nel cassetto,
+il messaggio del bot e il ripartire: lì servono a non riempire la chat; un
+no a chi compra invece costa solo un'altra offerta. (2) Il controllo anche
+sulle OFFERTE e non solo all'acquisto: sennò chi compra riproverebbe
+all'infinito un'offerta che dice no. (3) CHI STA GIÀ PAGANDO finisce: dopo il
+blocco dei sats nessuno riguarda il paracadute. (4) Chi ha un acquisto aperto
+e lo rifà col prezzo fuori riceve il no PRIMA che gli si annulli quello di
+prima (`compra`): sennò perdeva anche il buono. (5) Nessun testo nuovo: è il
+«Questa offerta non c'è più: riprova» di sempre.
+QUEL CHE RESTA. Il cambio del server si rinfresca ogni minuto: fra due
+rinfreschi il prezzo vero può essere già sotto. È però il prezzo con cui si
+fa il conto, quindi nessuno vende a una cifra sotto la soglia per il server.
+PROVATO. `prove_salvadanaio_paracadute` e, dalle rotte vere,
+`collaudo_sbaratto_liquidita` (compra, prezzo che scende, acquisto rifatto,
+«Ho inviato» e «Ho ricevuto» sotto la soglia). NON PROVATO dal vivo.

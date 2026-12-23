@@ -250462,7 +250462,7 @@ def prove_incentivi_salvadanaio():
                # quel che `domanda_destinatari` legge del conto: `pronti`, `fermo`
                "_conto_salvadanaio": lambda c, tg_id: {
                    "pronti": b.pronti.get(tg_id, ["SEPA Instant"]), "fermo": tg_id in b.fermi},
-               "salvadanaio_paracadute_fermo": lambda c: c["fermo"],
+               "salvadanaio_paracadute_ferma_ora": lambda c, cambio: c["fermo"],
                "salvadanaio_fiat": lambda m: {"TWINT": "CHF", "USDT (Tron)": "USDT"}.get(m, "EUR"),
                "app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f),
                                             get=lambda *a, **k: (lambda f: f),
@@ -251592,12 +251592,34 @@ console.log(JSON.stringify(c));
     offerte = pezzo("salvadanaio_offerte")
     offerte_oc = src[src.index("def salvadanaio_oc_offerte("):]
     offerte_oc = offerte_oc[:offerte_oc.index("\n\n\n")]
-    giudice = 'if _fermo and _fermo(c):'
-    prova("OFFERTE: in pausa niente offerta, Lightning e on-chain",
-          [True, True], [giudice in offerte, giudice in offerte_oc])
-    prova("ACQUISTI: un elenco vecchio non compra da chi e' in pausa (409), Lightning e "
-          "on-chain", [True, True],
-          [giudice in pezzo("salvadanaio_prepara"), giudice in pezzo("salvadanaio_oc_prepara")])
+    chiede = '_fermo = globals().get("salvadanaio_paracadute_ferma_ora")'
+    giudice = "if _fermo and _fermo(c, cambio_noto_ora()):"
+    prova("OFFERTE: in pausa, o col prezzo di adesso fuori, niente offerta, Lightning e on-chain",
+          [True, True], [giudice in x and chiede in x for x in (offerte, offerte_oc)])
+    giudice = 'if _fermo and _fermo(c, cambi("eur")):'
+    prova("ACQUISTI: un elenco vecchio non compra da chi e' in pausa o fuori adesso (409), "
+          "Lightning e on-chain", [True, True],
+          [giudice in x and chiede in x for x in (pezzo("salvadanaio_prepara"), pezzo("salvadanaio_oc_prepara"))])
+    # IL PREZZO DI ADESSO (23 dic 2026, #72): BTC che balla sulla soglia non
+    # arriva mai a due letture di fila, ma sotto la cifra non si vende
+    ora_no = A["salvadanaio_paracadute_ferma_ora"]
+    balla = {"para_fermo": 0, "para_prezzo": 40_000}
+    perc = {"para_fermo": 0, "para_su": 5, "para_giu": 10, "para_partenza": 100_000}
+    prova("ADESSO, senza pausa: a prezzo sotto la cifra no, al filo si'; in percentuale oltre la "
+          "soglia no, dentro e al filo si'",
+          [True, False, True, True, False, False],
+          [ora_no(balla, 39_999), ora_no(balla, 40_000), ora_no(perc, 89_999), ora_no(perc, 105_001),
+           ora_no(perc, 90_000), ora_no(perc, 105_000)])
+    prova("...in pausa mai, anche col prezzo gia' rientrato; senza cambio o senza partenza decide la "
+          "pausa; niente paracadute o leva spenta: si vende",
+          [True, False, False, False, False, False],
+          [ora_no(dict(balla, para_fermo=1), 41_000), ora_no(balla, 0), ora_no(dict(perc, para_partenza=0), 50_000),
+           ora_no({}, 50_000), ora_no({"para_fermo": 0}, 50_000),
+           banco(False).amb["salvadanaio_paracadute_ferma_ora"](balla, 1_000)])
+    comp = pezzo("compra")
+    prova("CHI STA GIA' COMPRANDO e rifa' l'acquisto col prezzo fuori: il no arriva prima di "
+          "annullargli quello aperto", True,
+          0 < comp.find("salvadanaio_paracadute_ferma_ora(") < comp.find("salvadanaio_libera_ordine(con, mio["))
     stato_src = src[src.index("async def salvadanaio_stato("):]
     stato_src = stato_src[:stato_src.index("\n\n\n")]
     imposta_src = src[src.index("async def salvadanaio_imposta("):]

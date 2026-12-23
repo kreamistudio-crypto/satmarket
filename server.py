@@ -27066,9 +27066,10 @@ def salvadanaio_offerte(con, tg_id, fee) -> list:
         c = _conto_salvadanaio(con, conto_id=r["id"])
         if not c or not c["pronti"]:
             continue
-        # IL PARACADUTE (10 dic 2026): in pausa il salvadanaio non vende
-        _fermo = globals().get("salvadanaio_paracadute_fermo")
-        if _fermo and _fermo(c):
+        # IL PARACADUTE (10 dic 2026): in pausa, o col prezzo di adesso
+        # fuori dalla soglia (23 dic 2026, #72), il salvadanaio non vende
+        _fermo = globals().get("salvadanaio_paracadute_ferma_ora")
+        if _fermo and _fermo(c, cambio_noto_ora()):
             continue
         smax = salvadanaio_sats_max(salvadanaio_saldo(con, c["tg_id"]), fee)
         if smax <= 0:
@@ -27198,9 +27199,10 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     if (not c or not c["acceso"] or not salvadanaio_chi_vende(c["tg_id"])
             or int(c["tg_id"]) == int(compratore)):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
-    # IL PARACADUTE (10 dic 2026): un elenco vecchio non compra da chi e' in pausa
-    _fermo = globals().get("salvadanaio_paracadute_fermo")
-    if _fermo and _fermo(c):
+    # IL PARACADUTE (10 dic 2026): un elenco vecchio non compra da chi e' in
+    # pausa, ne' (23 dic 2026, #72) col prezzo di adesso fuori dalla soglia
+    _fermo = globals().get("salvadanaio_paracadute_ferma_ora")
+    if _fermo and _fermo(c, cambi("eur")):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     # UN ACQUISTO VIVO ALLA VOLTA PER CHI COMPRA (4 dic 2026, audit della
     # sera, punto 1): senza, chi non paga apre acquisti su annunci diversi,
@@ -75356,6 +75358,15 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     if mio and salvadanaio_ferma_annullo(con, mio["id"]):
         con.close()
         raise HTTPException(409, SALVADANAIO_GIA_IN_CORSO)
+    # (23 dic 2026, #72) chi ha gia' un acquisto aperto e lo rifa' mentre il
+    # paracadute e' fuori: il no arriva PRIMA di togliergli quello che ha
+    if mio and salvadanaio:
+        for cid in (sd_conto, sd2.get("conto") if sd2 else None):
+            if (isinstance(cid, int) and not isinstance(cid, bool)
+                    and salvadanaio_paracadute_ferma_ora(
+                        _conto_salvadanaio(con, conto_id=cid), cambio_noto_ora())):
+                con.close()
+                raise HTTPException(409, "Questa offerta non c'è più: riprova")
     # la ripresa e' di una FATTURA: chi sceglie l'on-chain non ne vuole
     # una, e la sua di prima muore da sola fra pochi minuti
     if mio and not onchain:
@@ -182558,9 +182569,10 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
         c = _conto_salvadanaio(con, conto_id=r["id"])
         if not c:
             continue
-        # IL PARACADUTE (10 dic 2026): in pausa il salvadanaio non vende
-        _fermo = globals().get("salvadanaio_paracadute_fermo")
-        if _fermo and _fermo(c):
+        # IL PARACADUTE (10 dic 2026): in pausa, o col prezzo di adesso
+        # fuori dalla soglia (23 dic 2026, #72), il salvadanaio non vende
+        _fermo = globals().get("salvadanaio_paracadute_ferma_ora")
+        if _fermo and _fermo(c, cambio_noto_ora()):
             continue
         smax = salvadanaio_sats_max(salvadanaio_oc_vendibili(con, c["tg_id"]) - rete, fee)
         if smax < SALVADANAIO_OC_MIN_SATS:
@@ -182657,9 +182669,10 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     if (not c or not c["acceso"] or not salvadanaio_chi_vende(c["tg_id"])
             or int(c["tg_id"]) == int(compratore)):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
-    # IL PARACADUTE (10 dic 2026): un elenco vecchio non compra da chi e' in pausa
-    _fermo = globals().get("salvadanaio_paracadute_fermo")
-    if _fermo and _fermo(c):
+    # IL PARACADUTE (10 dic 2026): un elenco vecchio non compra da chi e' in
+    # pausa, ne' (23 dic 2026, #72) col prezzo di adesso fuori dalla soglia
+    _fermo = globals().get("salvadanaio_paracadute_ferma_ora")
+    if _fermo and _fermo(c, cambi("eur")):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     # (7 dic 2026, revisione della promozione) sotto il minimo la rete
     # costerebbe troppo: l'offerta non lo prende (`sats_min`), il server neanche
@@ -185494,7 +185507,7 @@ def domanda_destinatari(con, chi_chiede, sats: int, adesso: int) -> list:
         if salvadanaio_saldo(con, tg) >= int(sats):
             continue
         c = _conto_salvadanaio(con, tg_id=tg)
-        if (not c or salvadanaio_paracadute_fermo(c)
+        if (not c or salvadanaio_paracadute_ferma_ora(c, cambio_noto_ora())
                 or not any(salvadanaio_fiat(m) == "EUR" for m in c["pronti"])):
             continue
         fuori.append(tg)
@@ -186293,6 +186306,9 @@ async def avvia_riacquisto():
 # cifra, che non si sposta mai. Chi la scrive sopra il prezzo di adesso e'
 # in pausa da SUBITO, senza aspettare le due letture: ha detto lui che a
 # questo prezzo non vende.
+# (23 dic 2026, #72) le due letture valgono per la PAUSA (il cassetto, il
+# messaggio, il ripartire); per vendere si guarda anche il prezzo di adesso,
+# a ogni offerta e a ogni acquisto: `salvadanaio_paracadute_ferma_ora`.
 try:
     from config import SALVADANAIO_PARACADUTE
     SALVADANAIO_PARACADUTE = bool(SALVADANAIO_PARACADUTE)
@@ -186362,6 +186378,17 @@ def salvadanaio_paracadute_scarto(partenza, prezzo) -> float:
     return (b - a) / a * 100.0
 
 
+def salvadanaio_paracadute_fuori(limite, su, giu, partenza, prezzo) -> tuple:
+    """PURA: `(scarto, fuori)` col prezzo dato. A prezzo (`limite`) fuori
+    vuol dire sotto la cifra, senno' oltre la soglia del verso in cui BTC e'
+    andato dalla partenza; al filo esatto si e' dentro."""
+    if limite:
+        return salvadanaio_paracadute_scarto(limite, prezzo), 1 if prezzo < limite else 0
+    scarto = salvadanaio_paracadute_scarto(partenza, prezzo)
+    soglia = su if scarto > 0 else giu
+    return scarto, 1 if soglia and round(abs(scarto), 6) > soglia else 0
+
+
 def salvadanaio_paracadute_passo(riga: dict, prezzo, letto, adesso) -> dict:
     """PURA: UNA LETTURA DEL PREZZO su un salvadanaio col paracadute. `riga`
     porta `su`, `giu`, `partenza`, `oltre`, `lettura`, `fermo`; `prezzo` e'
@@ -186396,15 +186423,9 @@ def salvadanaio_paracadute_passo(riga: dict, prezzo, letto, adesso) -> dict:
     if not (su or giu or limite) or not prezzo > 0 or letto <= 0 \
             or int(adesso) - letto > SALVADANAIO_PARACADUTE_FRESCO_S or letto <= lettura:
         return resta
-    if limite:
-        scarto = salvadanaio_paracadute_scarto(limite, prezzo)
-        fuori = 1 if prezzo < limite else 0
-    else:
-        if not partenza > 0:
-            return dict(resta, partenza=prezzo, oltre=0, lettura=letto, cambia=True)
-        scarto = salvadanaio_paracadute_scarto(partenza, prezzo)
-        soglia = su if scarto > 0 else giu
-        fuori = 1 if soglia and round(abs(scarto), 6) > soglia else 0
+    if not limite and not partenza > 0:
+        return dict(resta, partenza=prezzo, oltre=0, lettura=letto, cambia=True)
+    scarto, fuori = salvadanaio_paracadute_fuori(limite, su, giu, partenza, prezzo)
     oltre = oltre + 1 if fuori != fermo else 0
     scatta = ""
     if oltre >= SALVADANAIO_PARACADUTE_LETTURE:
@@ -186414,9 +186435,34 @@ def salvadanaio_paracadute_passo(riga: dict, prezzo, letto, adesso) -> dict:
             "scarto": scarto, "cambia": True, "scatta": scatta}
 
 
+def salvadanaio_paracadute_ferma_ora(c, cambio) -> bool:
+    """SI VENDE ADESSO? (23 dic 2026, #72) Vero se il conto e' in pausa, O se
+    il prezzo di adesso (`cambio`, lo stesso con cui si fa il conto della
+    vendita) e' gia' fuori. La pausa arriva dopo due letture, e con BTC che
+    balla sulla soglia non arriva mai: intanto si comprava sotto «Non vendere
+    sotto 40.000 €». Lo chiedono le offerte e gli acquisti nuovi, Lightning e
+    on-chain; un acquisto gia' iniziato non passa di qui. La pausa, il
+    messaggio e il ripartire restano a due letture. Senza prezzo o senza
+    partenza decide solo la pausa."""
+    if not SALVADANAIO_PARACADUTE or not c:
+        return False
+    if salvadanaio_paracadute_fermo(c):
+        return True
+    try:
+        cambio, partenza = float(cambio or 0), float(c.get("para_partenza") or 0)
+    except (TypeError, ValueError):
+        return False
+    limite = salvadanaio_paracadute_prezzo(c.get("para_prezzo"))
+    if not cambio > 0 or not (limite or partenza > 0):
+        return False
+    return bool(salvadanaio_paracadute_fuori(
+        limite, salvadanaio_paracadute_soglia(c.get("para_su")),
+        salvadanaio_paracadute_soglia(c.get("para_giu")), partenza, cambio)[1])
+
+
 def salvadanaio_paracadute_fermo(c) -> bool:
     """Il salvadanaio di questo conto e' IN PAUSA? (leva spenta: mai). Lo
-    chiedono le offerte e gli acquisti, Lightning e on-chain."""
+    dice il cassetto; per vendere conta `salvadanaio_paracadute_ferma_ora`."""
     if not SALVADANAIO_PARACADUTE or not c:
         return False
     try:
