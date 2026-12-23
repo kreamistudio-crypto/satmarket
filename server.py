@@ -21259,9 +21259,9 @@ async def _avvisa_payout_fallito(taccuino: dict, sats: int):
             f"I sats <b>non sono usciti</b> e restano nel deposito di "
             f"garanzia. "
             + (f"LNbits si è fermata <b>prima</b> di pagare e non ha "
-               f"scritto niente per questa fattura: non è bruciata. La "
-               f"ronda dei pagamenti la darà per «mai partita» fra un "
-               f"quarto d'ora; prima, va rimesso margine nella cassaforte."
+               f"scritto niente per questa fattura: non è bruciata. "
+               f"Abbiamo controllato: il pagamento non è partito. Ora va "
+               f"rimesso margine nella cassaforte."
                if motivo == MOTIVO_RISERVA else
                f"Quella fattura non si può ripagare: LNbits tiene "
                f"una riga per payment hash e a una seconda richiesta "
@@ -21314,6 +21314,31 @@ def _avviso_fallito_in_coda(taccuino: dict, sats: int, phash: str,
     except Exception as e:
         print(f"⚠️ Avviso ai moderatori non messo in coda ({phash[:16]}…): "
               f"{e}", flush=True)
+    # chi ha chiamato sa che su QUESTO hash una verita' si aspetta ancora
+    taccuino["da_verificare"] = phash
+
+
+async def _avvisa_admin_quando_certo(taccuino: dict, testo: str) -> None:
+    """Un altro avviso ai moderatori che dice «i sats non sono usciti» (il
+    rimborso di uno sblocco, 23 dic 2026, cantiere avviso-rimborso). Se il
+    pagamento aspetta la verifica viaggia con il suo «FALLITO»: parte con lui
+    o non parte. Se non c'e' niente da verificare (nessun tentativo, o esito
+    gia' certo) parte subito, come prima."""
+    phash = taccuino.get("da_verificare")
+    if not phash:
+        await notifica_admin(testo, argomento="errori")
+        return
+    con = db()
+    try:
+        r = con.execute("SELECT taccuino FROM avvisi_falliti WHERE hash=?",
+                        (phash,)).fetchone()
+        if r:
+            con.execute("UPDATE avvisi_falliti SET taccuino=? WHERE hash=?",
+                        (json.dumps({**json.loads(r[0]), "insieme": testo}),
+                         phash))
+            con.commit()
+    finally:
+        con.close()
 
 
 def _avviso_fallito_superato(con, r) -> bool:
@@ -21359,7 +21384,13 @@ async def _avvisi_falliti_giro() -> None:
         finally:
             con.close()
         if manda:
-            await _avvisa_payout_fallito(json.loads(r["taccuino"]), r["sats"])
+            detto = json.loads(r["taccuino"])
+            await _avvisa_payout_fallito(detto, r["sats"])
+            if detto.get("insieme"):
+                try:
+                    await notifica_admin(detto["insieme"], argomento="errori")
+                except Exception as e:
+                    print(f"⚠️ Avviso ai moderatori non partito: {e}")
         elif certo or v["verdetto"] == USCITO or scaduto:
             print(f"🔕 Avviso «fallito» non mandato per {r['tabella']}#"
                   f"{r['riga_id']} ({r['hash'][:16]}…): "
@@ -91512,7 +91543,8 @@ async def _rimborsa_sblocco(pagamento_id: int,
             # «non è partito» diceva il falso quando il pagamento era
             # partito ed era FALLITO: sono due guasti diversi, e chi
             # modera deve poterli distinguere al primo sguardo.
-            await notifica_admin(
+            await _avvisa_admin_quando_certo(
+                taccuino,
                 f"⚠️ <b>Rimborso {nome} non riuscito</b> "
                 f"(pagamento #{pagamento_id}, "
                 f"{_fmt_sats(importo)} sats): il pagamento automatico "
@@ -91521,7 +91553,7 @@ async def _rimborsa_sblocco(pagamento_id: int,
                    if ritenta else
                    "Serve una invoice di esattamente quell'importo, "
                    "oppure il venditore deve mettere un Lightning "
-                   "address nel Profilo."), argomento="errori")
+                   "address nel Profilo."))
         except Exception as e:
             print(f"⚠️ Avviso del rimborso non partito: {e}")
         return {"ok": False, "stato": "pagato", "ritenta": ritenta}

@@ -105223,3 +105223,21 @@ LA TABELLINA. Al posto della frase «vendi a circa …» due righe, «Adesso» e
 Tre bozze sull'app vera (testo, corta, completa con −5/−10/−15/−20%): la
 completa allunga il riquadro di molto e i prezzi delle percentuali sono già
 scritti sotto le pillole.
+
+## Anche «Rimborso … non riuscito» aspetta la verifica (23 dic 2026, cantiere avviso-rimborso)
+
+IL DIFETTO, riprodotto: rimborsando uno sblocco (banner, link del negozio,
+promozioni), un «failed» o un 502 di LNbits faceva dire ai moderatori «i sats
+non sono usciti» e «serve una invoice», anche se il nodo aveva pagato.
+COSA CAMBIA. Se il pagamento aspetta la verifica, l'avviso si attacca al
+«Pagamento in uscita FALLITO» in coda (`_avvisa_admin_quando_certo`): partono
+insieme, col testo di sempre, o non parte nessuno dei due. Senza un tentativo
+(niente fattura) parte subito, come prima. Nessuna colonna nuova: il testo
+viaggia nel `taccuino` di `avvisi_falliti`. Cercati i gemelli fra gli avvisi
+ai moderatori: non ce ne sono altri.
+LA FRASE DEL MARGINE (sì di Andrea, 23 dic): al posto di «La ronda dei
+pagamenti la darà per mai partita fra un quarto d'ora…», ormai falso perché
+l'avviso arriva a verifica fatta, dice «Abbiamo controllato: il pagamento non
+è partito. Ora va rimesso margine nella cassaforte.»
+PROVATO. `collaudo_esito_certo`: LNbits e LND di cartone in disaccordo.
+MAI contro LNbits e LND veri.
