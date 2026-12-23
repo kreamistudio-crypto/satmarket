@@ -162456,6 +162456,7 @@ P2P_ONCHAIN_APERTI_MAX = 5      # ordini vivi per persona
 P2P_ONCHAIN_PREMIO_MAX = 20     # il premio a mercato, ±, come il cursore del foglio
 P2P_ONCHAIN_CAMBIO_FRESCO_S = 600   # alla presa a mercato: un cambio piu' vecchio non conta
 P2P_ONCHAIN_RITARDATARI_S = 7 * 24 * 3600   # per quanto si guarda un indirizzo di un ordine chiuso
+P2P_ONCHAIN_RITARDATARI_MIN = 10   # quanti se ne guardano a giro, anche coi posti pieni di scambi vivi
 STATI_P2P_ONCHAIN = ("pending", "preso", "depositato", "euro_inviati",
                      "rilasciato", "rimborsato", "disputa", "annullato",
                      "scaduto")
@@ -168542,7 +168543,8 @@ async def _p2p_onchain_controlla(oid: int) -> str:
     euro. Le monete non confermate si vedono ma non contano. Si rilegge
     anche su uno scambio gia' avanti o chiuso con l'indirizzo (la coda
     dei ritardatari: un deposito arrivato DOPO l'annullo si vede qui, e
-    un moderatore puo' rimandarlo indietro). Torna lo stato."""
+    un moderatore puo' rimandarlo indietro; dal 23 dic 2026, #69, lo si
+    dice a lui e a chi l'ha mandato). Torna lo stato."""
     con = _p2p_onchain_db()
     try:
         o = con.execute("SELECT o.*, i.indirizzo AS dove FROM p2p_onchain_ordini o"
@@ -168564,6 +168566,16 @@ async def _p2p_onchain_controlla(oid: int) -> str:
     avvisi = []
     con = _p2p_onchain_db()
     try:
+        # I BITCOIN ARRIVATI A SCAMBIO CHIUSO (23 dic 2026, #69): la prima
+        # volta che ne risultano di confermati lo si dice, una volta sola.
+        # La colonna fa da lucchetto, e lo stato e' quello di ADESSO: la
+        # ronda e il tocco «Controlla» possono passare insieme, e l'annullo
+        # puo' essere arrivato mentre si chiedeva a mempool. Con una firma
+        # gia' messa i sats stanno gia' tornando
+        tardi = ricevuti > 0 and con.execute(
+            "UPDATE p2p_onchain_ordini SET ricevuti_sats=? WHERE id=? AND"
+            " stato IN ('annullato','scaduto') AND COALESCE(ricevuti_sats,0)=0"
+            " AND COALESCE(proposta_psbt,'')=''", (ricevuti, o["id"])).rowcount > 0
         # le monete si riscrivono solo finche' nessuno ha firmato sopra:
         # una proposta e' fatta su QUELLE monete
         con.execute("UPDATE p2p_onchain_ordini SET visti_sats=?, ricevuti_sats=?,"
@@ -168631,9 +168643,19 @@ async def _p2p_onchain_controlla(oid: int) -> str:
                     avvisi = [(chi, testo + _p2p_onchain_testo_ammanco(ammanco)
                                if chi == o["depositante_id"] else testo)
                               for chi, testo in avvisi]
+        if tardi:
+            # il testo e' di Andrea, parola per parola (23 dic 2026)
+            avvisi = [(o["depositante_id"], f"{P2P_ONCHAIN_SEGNO} <b>I tuoi bitcoin sono "
+                       "arrivati, ma lo scambio era già annullato.</b> Sono al sicuro: un "
+                       "moderatore te li rimanda.")]
         con.commit()
     finally:
         con.close()
+    if tardi:
+        await notifica_admin(argomento="dispute", testo=
+            f"{P2P_ONCHAIN_SEGNO} <b>Bitcoin arrivati a scambio già annullato</b>: scambio P2P "
+            f"on-chain #{int(o['id'])}, {_fmt_sats(ricevuti)} sats, da rimandare a chi vende. "
+            "P2P → «⚖️ Moderazione P2P» → lo scambio → «⚖️ Rimborsa chi vende».")
     if stato == "depositato" and avvisi:
         asyncio.create_task(_p2p_onchain_pubblica(int(o["id"])))
     for chi, testo in avvisi:
@@ -171927,6 +171949,25 @@ async def _p2p_onchain_chiudi_recapiti_mancati(adesso: int) -> int:
     return fatti
 
 
+def _p2p_onchain_da_guardare(con, adesso: int) -> list:
+    """Gli indirizzi di questo giro, 50 (mempool e' di tutti). PRIMA GLI
+    SCAMBI VIVI (23 dic 2026, #69): i ritardatari si guardano per una
+    settimana, stavano nella stessa fila dal piu' vecchio, e in tanti la
+    riempivano. A loro i posti liberi, mai meno di
+    `P2P_ONCHAIN_RITARDATARI_MIN`. In tutte e due le file prima chi non si
+    guarda da piu' tempo (`aggiornato`, che ogni sguardo riscrive): cosi'
+    girano tutti."""
+    vivi = [r["id"] for r in con.execute(
+        "SELECT id FROM p2p_onchain_ordini WHERE indirizzo_id>0 AND stato='preso'"
+        " ORDER BY aggiornato, id LIMIT 50")]
+    return vivi + [r["id"] for r in con.execute(
+        "SELECT id FROM p2p_onchain_ordini WHERE indirizzo_id>0 AND"
+        " stato IN ('annullato','scaduto') AND ricevuti_sats=0 AND chiuso_il>?"
+        " ORDER BY aggiornato, id LIMIT ?",
+        (int(adesso) - P2P_ONCHAIN_RITARDATARI_S,
+         max(P2P_ONCHAIN_RITARDATARI_MIN, 50 - len(vivi))))]
+
+
 async def _p2p_onchain_ronda() -> None:
     """Il battito del libro on-chain, dentro `orologio_onchain` (ogni due
     minuti): gli scambi presi si guardano su mempool; gli ordini nel
@@ -171954,11 +171995,7 @@ async def _p2p_onchain_ronda() -> None:
         aperti = _p2p_onchain_passata_paracadute(
             con, cambio_noto_ora(), _cambio_cache["quando"], adesso)
         scaduti += [a["id"] for a in aperti]
-        da_guardare = [r["id"] for r in con.execute(
-            "SELECT id FROM p2p_onchain_ordini WHERE indirizzo_id>0 AND ("
-            "stato='preso' OR (stato IN ('annullato','scaduto') AND ricevuti_sats=0"
-            " AND chiuso_il>?)) ORDER BY id LIMIT 50",
-            (adesso - P2P_ONCHAIN_RITARDATARI_S,))]
+        da_guardare = _p2p_onchain_da_guardare(con, adesso)
         # IL TEMPO PER PAGARE (17 nov 2026)
         senza_pagamento = _p2p_onchain_passata_tempo_pagare(con, adesso)
         # IL TEMPO DEL BONIFICO (17 nov 2026 sera): 48 ore da «Ho inviato»

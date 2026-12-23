@@ -38543,7 +38543,13 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `p2p_onchain_disputa` 5/h, più quelli dell'on-chain per controlla e
   firme. La ronda `_p2p_onchain_ronda` batte dentro `orologio_onchain`
   (ogni 2 minuti): scadenze nel libro, mempool degli scambi presi, i
-  ritardatari (7 giorni). Su Nostr: `p2p_onchain_tags` (puro, NIP-69 +
+  ritardatari (7 giorni). Dal 23 dic 2026 (#69) i 50 indirizzi del giro
+  li sceglie `_p2p_onchain_da_guardare`: prima gli scambi vivi, poi i
+  ritardatari nei posti liberi (almeno `P2P_ONCHAIN_RITARDATARI_MIN`), a
+  rotazione su `aggiornato`. Un deposito confermato su uno scambio
+  annullato o scaduto lo dice `_p2p_onchain_controlla`, una volta sola
+  (il lucchetto è `ricevuti_sats` che passa da zero), ai moderatori
+  (argomento «dispute») e a chi l'ha mandato. Su Nostr: `p2p_onchain_tags` (puro, NIP-69 +
   `layer`/`network`/`y`/`z`), `p2p_onchain_evento` (38383 firmato con
   `firma_evento`), `_p2p_onchain_pubblica` (ai relay di sempre,
   fail-open, ricorda `evento_id` e `pubblicato_stato`). La busta
@@ -40985,7 +40991,9 @@ il foglio `estrazioneSheet`).
   no. Se `/onchain/pronto` non risponde vale la risposta di prima e si
   richiede dopo un minuto (`viaEuroOcChiediPronto`). La riga prima di
   «Continua» è `viaEuroRigaOnchain`: «costa meno» solo se un'offerta
-  Lightning c'era e costava di più (`menoCaro`).
+  Lightning c'era e costava di più (`menoCaro`). Nell'attesa la frase la
+  scelgono `daInviare`, `partiti` e `senzaFine` di `viaEuroOcComeLn`: a
+  bitcoin partiti, o a leva spenta, l'annullo non si promette (#69).
   I METODI IN CASSA (#67, stesso giorno): `viaEuroMetodoQui` è il metodo
   toccato, solo in memoria; '' = nessuno, e vince la meno cara in assoluto.
   Lo legge `viaEuroOfferte` (per euro, franchi e ogni crypto) e da lì la

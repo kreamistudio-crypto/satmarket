@@ -104893,3 +104893,19 @@ SCARTATO. La percentuale su ogni tasto: la bozza approvata ha i nomi soli, e il 
 LIMITI. Nel foglio dei due salvadanai uniti si sceglie parte per parte, come prima: per cambiare tutto si torna in cassa. Un salvadanaio portato al prezzo pieno (la regola del 18 dicembre, meno dell'1%) può costare un filo più di un ordine del P2P che prima dell'arrotondamento perdeva: la cassa sceglie ancora il salvadanaio. Era già così, può succedere solo sopra i 100 €, e col tasto dell'altro metodo ora si vede.
 
 PROVATO. Sezione nuova `prove_metodi_in_cassa`: la cassa e il foglio veri in node, l'esempio dei due venditori, cosa parte con «Continua», l'ordine dei tasti, le due reti, i due salvadanai, USDT, carrello, consiglio, QR; nove rotture apposta, tutte rosse. In Chromium col server vero e offerte finte: 320, 360 e 390 px, tema chiaro e scuro, italiano, tedesco e francese. MAI visto dal vivo, mai pagato con soldi veri.
+
+## P2P on-chain: i bitcoin arrivati a scambio annullato, e i testi dell'attesa (23 dic 2026, #69; dalla rilettura delle cure di #63; Andrea sui due testi: «si»)
+
+PERCHÉ. Con le sei ore di #63 gli scambi si annullano da soli più spesso, e può capitare che chi vende invii i bitcoin un attimo dopo. Prima di oggi non lo sapeva nessuno: lo scambio entrava nella coda dei moderatori, ma senza un avviso, nemmeno a chi li aveva mandati.
+
+(1) L'AVVISO. La prima volta che su uno scambio annullato o scaduto risultano bitcoin confermati, il bot scrive a chi li ha mandati «I tuoi bitcoin sono arrivati, ma lo scambio era già annullato. Sono al sicuro: un moderatore te li rimanda.», e ai moderatori, nella stanza delle dispute, il numero dello scambio, la cifra e dove si rimanda. Una volta sola: conta il passaggio da zero di `ricevuti_sats` scritto nel database, non letto prima, così la ronda e il tocco «Controlla» insieme non lo ripetono, e se l'annullo passa mentre mempool risponde l'avviso parte lo stesso. Con una firma già messa non si dice: i bitcoin stanno già tornando.
+
+(2) I BITCOIN PARTITI. Chi paga in euro, a bitcoin visti in rete, leggeva ancora «Di solito ci vogliono pochi minuti. Se non si parte, l'ordine si annulla…»: da lì non si annulla più da solo. Ora legge «I bitcoin sono partiti: aspettiamo la conferma della rete, può volerci qualche ora.» Finché si aspetta una persona del P2P il primo passo in cima non dice più «Di solito pochi minuti», che diceva il contrario della frase sotto.
+
+(3) LA LEVA SPENTA. Con `P2P_ONCHAIN_DEPOSITO_COL_TEMPO` spenta lo scambio non si annulla da solo, e la pagina non lo promette: dice «₿ Pagamento on-chain: può volerci qualche ora.», frase che c'era già.
+
+(4) LA RONDA. Guarda 50 indirizzi ogni due minuti, dal più vecchio, e gli annullati (una settimana a testa) stavano nella stessa fila degli scambi vivi: in tanti li facevano aspettare. Ora prima i vivi, poi gli annullati nei posti liberi, mai meno di dieci, a rotazione: nessuno resta fuori.
+
+SCARTATO. Dirlo già quando i bitcoin si vedono, prima della conferma: una transazione non confermata può ancora sparire. Un avviso anche a chi comprava: per lui lo scambio è finito, non deve fare niente. Alzare i 50 indirizzi: mempool è un servizio di tutti.
+
+PROVATO. `prove_onchain_tempo_deposito` (la funzione vera su sqlite, tre sguardi insieme, l'annullo in mezzo, la fila della ronda), `prove_non_hai_sats_onchain` (le quattro frasi in node), `collaudo_p2p_onchain` col server vero e una mempool finta: visti, confermati, la ronda e il tocco insieme, il rimborso del moderatore. Quattordici rotture apposta, tutte rosse. MAI visto dal vivo.

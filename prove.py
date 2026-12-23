@@ -204686,7 +204686,9 @@ def prove_canale_admin():
           # server oltre la soglia, una volta al giorno
           # (22 dic 2026, sbaratto-liquidita) piu' persone senza un'offerta
           # $₿aratto in un giorno: UNO, nella liquidita'
-          {"assistenza": 1, "dispute": 19, "dm": 1, "errori": 59,
+          # (23 dic 2026, #69) uno nelle dispute: i bitcoin arrivati a uno
+          # scambio P2P on-chain gia' annullato
+          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 59,
            "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -204806,7 +204808,8 @@ def prove_canale_admin():
           "abilita o richiude un magazzino per gli altri; e la giacenza "
           "scaduta al punto Barattolo; dal 22 dic chi si iscrive alla fase 2 "
           "del salvadanaio dall'app, e il disco del server oltre la "
-          "soglia, e piu' persone senza un'offerta $₿aratto)", 191,
+          "soglia, e piu' persone senza un'offerta $₿aratto, e i bitcoin "
+          "arrivati a uno scambio P2P on-chain gia' annullato)", 192,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -255977,8 +255980,9 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
   foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')},
   /* (23 dic 2026, #63) l'attesa: bitcoin da inviare, visti in rete, confermati
      senza i dati del bonifico; e il foglio aperto che cambia da solo */
-  attese: [foglio('preso'), viaEuroFoglioOcHTML(S(12, 7, 'preso', {visti_sats: 5})),
-           viaEuroFoglioOcHTML(S(12, 7, 'depositato'))].map(h => (h.match(/⏱<span>([^<]*)/) || [])[1]),
+  attese: [S(12, 7, 'preso', {invio_scade: true}), S(12, 7, 'preso', {invio_scade: false}),
+           S(12, 7, 'preso', {visti_sats: 5, invio_scade: true}), S(12, 7, 'depositato')].map(viaEuroFoglioOcHTML)
+    .map(h => [(h.match(/⏱<span>([^<]*)/) || [])[1], (h.match(/Ti prepariamo il pagamento<\/b>(?:<small>([^<]*))?/) || [])[1] || '']),
   aperto: (() => {
     const salva = p2pOnchainMiei, dice = () => CORPO.innerHTML.indexOf('al massimo 6 ore') >= 0;
     viaEuroSeguo = 'oc12'; viaEuroOrma = '';
@@ -256063,12 +256067,17 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
                "onclick=\"eseguiGestoOnchainP2P(12, 'euro-inviati', {}, this)\"" in fo["paga"],
                "viaEuroHoPagato" in fo["paga"]])
         prova("l'attesa on-chain (23 dic 2026, #63), il testo approvato da Andrea: le 6 ore "
-              "di chi vende finche' i bitcoin non sono partiti; poi quella frase non vale "
-              "piu', e le «3 ore» di Lightning qui non ci sono mai",
-              ["Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, "
-               "l'ordine si annulla e non hai pagato niente."]
-              + ["Di solito ci vogliono pochi minuti. Se non si parte, l'ordine si annulla "
-                 "e non hai pagato niente."] * 2, rOc["attese"])
+              "di chi vende finche' i bitcoin non sono partiti; a leva spenta l'annullo non "
+              "c'e' e non si promette (#69); partiti, si aspetta la rete e l'annullo non si "
+              "promette piu'; le «3 ore» di Lightning qui non ci sono mai, e i «pochi minuti» "
+              "del primo passo solo quando sono pochi minuti",
+              [["Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, "
+                "l'ordine si annulla e non hai pagato niente.", ""],
+               ["₿ Pagamento on-chain: può volerci qualche ora.", ""],
+               ["I bitcoin sono partiti: aspettiamo la conferma della rete, può volerci "
+                "qualche ora.", ""],
+               ["Di solito ci vogliono pochi minuti. Se non si parte, l'ordine si annulla "
+                "e non hai pagato niente.", "Di solito pochi minuti"]], rOc["attese"])
         prova("...e il foglio aperto cambia frase da solo quando i bitcoin si vedono in rete",
               [True, False], rOc["aperto"])
         prova("...come la bozza A: il terzo passo nomina chi vende l'oggetto e "
@@ -263377,13 +263386,98 @@ def prove_onchain_tempo_deposito():
           {501: {601: N - 3600 + sei_ore}, 502: {602: N - 500 + sei_ore, 0: N - 500 + sei_ore},
            505: {605: N + sei_ore, 0: N + sei_ore}},
           {m: v for m, v in amb["_p2p_onchain_a_vuoto"](con, N).items() if m > 500})
+    # --- I BITCOIN ARRIVATI A SCAMBIO ANNULLATO (23 dic 2026, #69) ----------
+    import asyncio
+    con.execute("CREATE TABLE onchain_indirizzi(id INTEGER PRIMARY KEY, indirizzo TEXT)")
+    con.execute("INSERT INTO onchain_indirizzi VALUES(1, 'bc1finto')")
+    detti = []
+
+    class Aperta:
+        """La connessione del banco: chi la chiude non la chiude davvero."""
+        close = staticmethod(lambda: None)
+        __getattr__ = staticmethod(lambda nome: getattr(con, nome))
+
+    async def dice(o, chi, testo, bottone=None):
+        detti.append((chi, re.sub("<[^>]+>", "", testo)))
+
+    async def dice_admin(testo, bottone=None, argomento="", **_k):
+        detti.append((argomento, re.sub("<[^>]+>", "", testo)))
+    amb.update(asyncio=asyncio, _p2p_onchain_db=Aperta, P2P_ONCHAIN_SEGNO="🟠",
+               p2p_onchain_ammanco_tollerato=lambda o: 0, _fmt_eur=str, _p2p_onchain_metodi=lambda o: [],
+               _fmt_sats=lambda n: f"{int(n):,}".replace(",", "."),
+               _p2p_onchain_testi_visto=lambda o, visti: [(o["ricevente_id"], "visto")],
+               _p2p_onchain_testi_deposito_tab=lambda o, euro: [(o["ricevente_id"], "depositato")],
+               _p2p_onchain_pubblica=lambda oid: asyncio.sleep(0), _p2p_onchain_bottone=lambda o: None,
+               _notifica_p2p_onchain=dice, notifica_admin=dice_admin)
+    exec("async " + pezzo("_p2p_onchain_controlla"), amb)
+
+    def guarda(confermata=True, durante="", **k):
+        """Uno scambio coi bitcoin in rete, guardato da tre insieme; `durante`:
+        lo stato che prende mentre la rete risponde. Torna gli avvisi."""
+        oid = ordine(**{"indirizzo_id": 1, "importo_sats": 120000, **k})
+        detti.clear()
+
+        async def rete(dove):
+            await asyncio.sleep(0)
+            if durante:
+                con.execute("UPDATE p2p_onchain_ordini SET stato=? WHERE id=?", (durante, oid))
+            return [{"txid": "ab", "vout": 0, "value": 120000, "status": {"confirmed": confermata}}]
+
+        async def tutti():
+            await asyncio.gather(*[amb["_p2p_onchain_controlla"](oid) for _ in range(3)])
+        amb["onchain_mempool_utxo"] = rete
+        asyncio.run(tutti())
+        return [(chi, t.replace(f"#{oid},", "#N,")) for chi, t in detti]
+    tardi = [("dispute", "🟠 Bitcoin arrivati a scambio già annullato: scambio P2P on-chain #N, "
+              "120.000 sats, da rimandare a chi vende. P2P → «⚖️ Moderazione P2P» → lo scambio → "
+              "«⚖️ Rimborsa chi vende»."),
+             (111, "🟠 I tuoi bitcoin sono arrivati, ma lo scambio era già annullato. Sono al "
+              "sicuro: un moderatore te li rimanda.")]
+    prova("I BITCOIN ARRIVATI A SCAMBIO ANNULLATO (o scaduto): alla conferma lo sanno i "
+          "moderatori e chi li ha mandati, col testo di Andrea, una volta sola anche in tre "
+          "insieme, e anche se l'annullo passa mentre la rete risponde", [tardi] * 3,
+          [guarda(stato="annullato"), guarda(stato="scaduto"), guarda(durante="annullato")])
+    prova("...non prima della conferma, non se si sapeva gia', non se una firma li sta gia' "
+          "rimandando, non a scambio finito", [[]] * 5,
+          [guarda(False, stato="annullato"), guarda(stato="annullato", ricevuti_sats=120000),
+           guarda(stato="annullato", proposta_psbt="cHNidP8"), guarda(stato="rimborsato"),
+           guarda(stato="rilasciato")])
+    prova("...e uno scambio vivo va avanti come sempre: visto, poi depositato",
+          [[(222, "visto")], [(222, "depositato")]], [guarda(False)[:1], guarda()])
+
+    # --- LA RONDA: PRIMA GLI SCAMBI VIVI (23 dic 2026, #69) -----------------
+    for nome in ("P2P_ONCHAIN_RITARDATARI_S", "P2P_ONCHAIN_RITARDATARI_MIN"):
+        j = src.index(f"\n{nome} = ") + 1
+        exec(src[j:src.index("\n", j)].split("  #")[0], amb)
+    exec(pezzo("_p2p_onchain_da_guardare"), amb)
+    con.execute("DELETE FROM p2p_onchain_ordini")
+    chiuso = {"stato": "annullato", "indirizzo_id": 1, "chiuso_il": N - 100}
+    vecchi = [ordine(**chiuso, aggiornato=i) for i in range(60)]
+    vivi = [ordine(indirizzo_id=1, aggiornato=1000 + i) for i in range(3)]
+    ordine(**{**chiuso, "chiuso_il": N - amb["P2P_ONCHAIN_RITARDATARI_S"] - 1})   # da piu' di una settimana
+    ordine(**chiuso, ricevuti_sats=5)                                 # gia' arrivati: li ha un moderatore
+    ordine()                                                          # preso, l'indirizzo non e' nato
+
+    def giro():
+        chi = amb["_p2p_onchain_da_guardare"](con, N)
+        con.executemany("UPDATE p2p_onchain_ordini SET aggiornato=? WHERE id=?", [(N, x) for x in chi])
+        return chi
+    primo, secondo = giro(), giro()
+    prova("LA RONDA guarda prima gli scambi vivi, anche i piu' nuovi, e nei posti che restano "
+          "gli annullati a rotazione: in due giri tutti",
+          [vivi + vecchi[:47], vivi + vecchi[47:] + vecchi[:34]], [primo, secondo])
+    vivi += [ordine(indirizzo_id=1, aggiornato=N + i) for i in range(1, 60)]
+    prova("...coi posti pieni di scambi vivi agli annullati ne restano dieci",
+          [50, 10], [len(set(giro()) & set(vivi)), len(set(giro()) & set(vecchi))])
+
     chiudi, ronda = pezzo("_p2p_onchain_chiudi_invii_mancati"), pezzo("_p2p_onchain_ronda")
     presa = pezzo("p2p_onchain_prendi") if "def p2p_onchain_prendi(" in src else src
     prova("I FILI: la ronda chiama la chiusura, che guarda la rete ADESSO e chiude solo "
           "senza sats; la presa scrive il tempo per inviare; la pubblicazione tiene i 30 "
           "minuti; l'ordine NON rinasce",
           [True, True, True, True, True, True],
-          ["await _p2p_onchain_chiudi_invii_mancati(adesso)" in ronda,
+          ["await _p2p_onchain_chiudi_invii_mancati(adesso)" in ronda
+           and "da_guardare = _p2p_onchain_da_guardare(con, adesso)" in ronda,
            'if await _p2p_onchain_controlla(int(o["id"])) != "preso":' in chiudi,
            "chiuso_perche='invio-scaduto'" in chiudi and "COALESCE(visti_sats,0)=0" in chiudi,
            "adesso + (p2p_onchain_secondi_deposito(o, dep)" in presa,
@@ -271477,7 +271571,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto

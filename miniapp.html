@@ -20473,20 +20473,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8b26b9e16d';
+const LINGUA_VER = 'd2119250e0';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'dd636b7d7b';
+const LINGUA_VER_ES = '22a4ed43ab';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '8c87a7d49c';
-const LINGUA_VER_FR = '86ece11533';
+const LINGUA_VER_DE = '86aea5269f';
+const LINGUA_VER_FR = '104eab7799';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -113051,7 +113051,7 @@ function viaEuroPaginaOrdine(o, p){
   const fino = entro > 0 && typeof quandoDettoEuro === 'function' ? quandoDettoEuro(entro) : '';
   const steps = [
     progress > 0 ? {t: 'Pagamento pronto', d: ''}
-             : {t: 'Ti prepariamo il pagamento', d: 'Di solito pochi minuti'},
+             : {t: 'Ti prepariamo il pagamento', d: p.daInviare || p.partiti ? '' : 'Di solito pochi minuti'},
     passo === 'fine' ? {t: 'Hai mandato ' + esc(euro) + ' ' + viaEuroSegno(p), d: ''} :
     {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + ((typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(p)) : viaEuroFiat(p) === 'USDT')
        /* (7 dic 2026) in USDT la rete: «Mandi 61 USDT su Tron» */
@@ -113137,11 +113137,14 @@ function viaEuroPassoOrdine(p){
       + '<p>Fra poco ti diciamo dove mandare i ' + euro + ' ' + viaEuroSegno(p) + '. Puoi chiudere l\'app: ti avvisiamo noi.</p></div>'
       /* ON-CHAIN DA UNA PERSONA DEL P2P (23 dic 2026, #63, testo approvato
          da Andrea): chi vende ha sei ore per inviare i bitcoin
-         (`P2P_ONCHAIN_ORE_DEPOSITO`), poi lo scambio si annulla da solo.
-         Inviati i bitcoin la frase non vale piu'; dal salvadanaio non si
-         aspetta nessuno */
+         (`P2P_ONCHAIN_ORE_DEPOSITO`), poi lo scambio si annulla da solo;
+         a leva spenta no, e non lo si promette (#69). Inviati i bitcoin
+         non si annulla piu': si aspetta la rete (#69, testo di Andrea).
+         Dal salvadanaio non si aspetta nessuno */
       + '<div class="pe-info">⏱<span>'
-      + (p.daInviare ? 'Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, l\'ordine si annulla e non hai pagato niente.'
+      + (p.partiti ? 'I bitcoin sono partiti: aspettiamo la conferma della rete, può volerci qualche ora.'
+         : p.daInviare && p.senzaFine ? '₿ Pagamento on-chain: può volerci qualche ora.'
+         : p.daInviare ? 'Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, l\'ordine si annulla e non hai pagato niente.'
          : p.oc ? 'Di solito ci vogliono pochi minuti. Se non si parte, l\'ordine si annulla e non hai pagato niente.'
          : 'Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.')
       + '</span></div>'};
@@ -115928,8 +115931,11 @@ function viaEuroOcComeLn(r){
           /* il server lo chiama `metodo_scelto` (revisione del 4 dic) */
           metodoScelto: (r && (r.metodo_scelto || r.metodo)) || '',
           campiLoro: r && r.recapito ? {euro: {testo: String(r.recapito)}} : {},
-          /* (23 dic 2026, #63) chi vende deve ancora inviare i bitcoin */
+          /* (23 dic 2026, #63) chi vende deve ancora inviare i bitcoin, o (#69)
+             sono partiti; `senzaFine`: a leva spenta non si annulla da solo */
           daInviare: !!r && r.stato === 'preso' && !(Number(r.visti_sats) > 0),
+          partiti: !!r && r.stato === 'preso' && Number(r.visti_sats) > 0,
+          senzaFine: !!r && r.invio_scade === false,
           pagaEntro: Number(r && r.paga_entro) || 0};
 }
 /* lo scambio on-chain di $₿aratto che salda l'ordine on-chain `ocId` del
