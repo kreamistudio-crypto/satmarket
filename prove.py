@@ -148680,9 +148680,11 @@ def prove_dati_spedizione_copia():
     # ma solo per due dita (Cantieri, «La mappa delle strade di ₿rum ₿rum
     # resa utile»): un dito solo resta del browser, e su una mappa non
     # c'e' niente da copiare
-    prova("...i touchstart sono quattro: la pagina, la cassa, le foto del B&B "
-          "e le mappe (che fermano solo due dita)",
-          (4, ["document", "corpo", "svg"], 1, True),
+    # IL QUINTO (23 dic 2026, barra-ferma): la guardia dei cursori, passiva,
+    # appesa al documento (`doc`): guarda solo le barre (`type=range`)
+    prova("...i touchstart sono cinque: la pagina, la cassa, le foto del B&B, "
+          "le mappe (che fermano solo due dita) e la guardia delle barre",
+          (5, ["document", "corpo", "doc", "svg"], 1, True),
           (mini.count("addEventListener('touchstart'"),
            re.findall(r"(\w+)\.addEventListener\('touchstart'", mini),
            mini.count("document.addEventListener('touchstart', szBbSwipeInizio, {passive: true});"),
@@ -251145,6 +251147,92 @@ console.log(JSON.stringify(c));
     prova("...e senza i pezzi a schermo ripiega sul ridisegno, con la scelta salvata",
           [1, '{"su":10,"giu":5}'], c["senza"])
 
+def prove_barra_ferma():
+    """LA BARRA NON SI MUOVE SCORRENDO (23 dic 2026, #65): il blocco VERO
+    della pagina in node, con un documento di cartone che manda gli eventi
+    nell'ordine di Chromium (il cursore salta al `touchstart`, poi `input`,
+    e alla fine `change`). Conta quel che arriva all'`oninput` e
+    all'`onchange` della barra: scorrendo, niente."""
+    print("\n[la barra del premio non si muove scorrendo]")
+    m = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    i = m.index("const CURSORE_SOGLIA = ")
+    fine = "guardiaCursori(document);\n"
+    blocco = m[i:m.index(fine, i) + len(fine)]
+    r = _node_banco(r"""
+const ascolti = {};
+let sentiti = [], orologio = 1000;
+Date.now = () => orologio;
+class Event { constructor(tipo){ this.type = tipo; } }
+const document = {addEventListener(t, f){ (ascolti[t] = ascolti[t] || []).push(f); }};
+function manda(tipo, bersaglio, altro){
+  const e = Object.assign({type: tipo, target: bersaglio, fermo: false,
+    stopImmediatePropagation(){ this.fermo = true; }}, altro || {});
+  for (const f of (ascolti[tipo] || [])) { f(e); if (e.fermo) return; }
+  if (bersaglio && bersaglio.sente && (tipo === 'input' || tipo === 'change')) sentiti.push(tipo[0] + bersaglio.value);
+}
+function barra(){
+  const b = {tagName: 'INPUT', type: 'range', value: '10', sente: true};
+  b.dispatchEvent = e => manda(e.type, b);
+  return b;
+}
+""" + blocco + r"""
+/* un gesto di Chromium: `salto` = dove porta il cursore il dito appoggiato,
+   `mosse` = [dx, dy, valore], `preso` = la pagina scorre (pointercancel) */
+function gesto(b, salto, mosse, preso){
+  const dito = (x, y) => ({changedTouches: [{identifier: 7, clientX: 100 + x, clientY: 300 + y}]});
+  manda('pointerdown', b, {pointerType: 'touch'});
+  manda('touchstart', b, dito(0, 0));
+  if (salto !== null) { b.value = salto; manda('input', b); }
+  let x = 0, y = 0;
+  for (const [dx, dy, v] of mosse) {
+    x = dx; y = dy;
+    manda('touchmove', b, dito(dx, dy));
+    if (v !== undefined) { b.value = v; manda('input', b); }
+  }
+  if (preso) manda('pointercancel', b, {pointerType: 'touch'});
+  manda('touchend', b, dito(x, y));
+  manda('change', b);
+}
+const r = {};
+function scena(nome, f){ sentiti = []; orologio += 5000; const b = barra(); f(b); r[nome] = [b.value, sentiti.join(' ')]; }
+scena('su', b => gesto(b, '-18', [[0, -12], [2, -60], [3, -150]], true));
+scena('obliquo', b => gesto(b, '-18', [[8, -10], [60, -80]], true));
+scena('fermo', b => gesto(b, '-18', [], false));
+scena('tremolio', b => gesto(b, '-18', [[2, -6]], false));
+scena('arco', b => gesto(b, '-18', [[12, -4, '-17'], [16, -40, '-16'], [12, -120, '-17']], false));
+scena('ripreso', b => gesto(b, '-18', [[12, -4, '-17'], [18, -20, '-16']], true));
+scena('lato', b => gesto(b, '11', [[-10, 1, '9'], [-40, 5, '4'], [-60, 30, '1']], false));
+scena('dopo', b => { gesto(b, '-18', [], false); gesto(b, '11', [[-12, 0, '8']], false); });
+scena('mouse', b => { gesto(b, '-18', [], false); manda('pointerdown', b, {pointerType: 'mouse'});
+  b.value = '3'; manda('input', b); manda('change', b); });
+scena('tasti', b => { gesto(b, '-18', [], false); manda('keydown', b); b.value = '9'; manda('input', b); manda('change', b); });
+scena('lettore', b => { gesto(b, '-18', [], false); orologio += 2000; b.value = '8'; manda('input', b); manda('change', b); });
+scena('altra', b => { gesto(b, '-18', [], false); const c = barra(); c.value = '4'; manda('input', c); manda('change', c); });
+r.verso = [[0, 0], [7, -7], [0, -8], [8, 0], [20, -20], [20, -16], [30, -10]].map(v => versoCursore(v[0], v[1]));
+console.log(JSON.stringify(r));
+""")
+    if r is None:
+        prova("la barra ferma: il banco gira in node", True, False)
+        return
+    prova("scorrendo in su, dritto o in obliquo, il premio resta 10 e non si salva niente",
+          [["10", ""], ["10", ""]], [r["su"], r["obliquo"]])
+    prova("un tocco fermo o che trema (chi ferma la pagina in corsa) non muove la barra",
+          [["10", ""], ["10", ""]], [r["fermo"], r["tremolio"]])
+    prova("partito appena di lato e poi in su: torna a 10, l'ultimo valore sentito e' 10, e non salva",
+          [["10", "i-17 i10"], ["10", "i-17 i-16 i10"]], [r["arco"], r["ripreso"]])
+    prova("di lato si trascina come sempre e si salva una volta, al rilascio",
+          [["1", "i9 i4 i1 c1"], ["8", "i8 c8"]], [r["lato"], r["dopo"]])
+    prova("mouse, tasti e lettori di schermo subito dopo un dito fermato: passano; le altre barre pure",
+          [["3", "i3 c3"], ["9", "i9 c9"], ["8", "i8 c8"], ["10", "i4 c4"]],
+          [r["mouse"], r["tasti"], r["lettore"], r["altra"]])
+    prova("il verso: fino a 7 px non si sa, in su o a 45 gradi scorre, di lato solo se e' chiaro",
+          ["", "", "scorre", "lato", "scorre", "", "lato"], r["verso"])
+    prova("...e tutte le barre lasciano scorrere la pagina (`touch-action:pan-y`)", [True] * 4,
+          ["touch-action:pan-y" in m[m.index(k):m.index("}", m.index(k))]
+           for k in ("  .sd-premio input[type=range]{", "  .p2p-premio input[type=range]{",
+                     "  .p2p-doppio input[type=range]{", ".p2p-sottile input[type=range]{display:block")])
+
+
 def prove_salvadanaio_paracadute():
     """IL PARACADUTE DEL SALVADANAIO (10 dic 2026, cantiere salvadanaio-
     paracadute; testi approvati da Andrea). Sul banco il blocco VERO dal
@@ -270782,7 +270870,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -277068,6 +277156,7 @@ def main():
     prove_avviso_commissione,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
+    prove_barra_ferma,
     prove_salvadanaio_paracadute,
     prove_p2p_scena,
     prove_sbaratto_usdt,
