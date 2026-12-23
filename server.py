@@ -39328,7 +39328,16 @@ def numeri_assistente() -> str:
         return "disponibile" if v else "SPENTO, oggi non disponibile"
     commissione = float(COMMISSIONE_PERCENTO or 0)
     protezione = float(PROTEZIONE_PERCENTO or 0)
+    # (23 dic 2026, #70) i tetti del P2P sono DUE, uno per rete: con la sola
+    # riga di P2P_MAX_EURO Tappo dava quello Lightning anche on-chain
+    def tetto(euro):
+        return f"massimo {euro} €" if euro else "nessun tetto in euro"
     p2p_max = int(P2P_MAX_EURO or 0)
+    p2p_max_oc = int(P2P_ONCHAIN_MAX_EURO or 0)
+    contanti_max = int(P2P_CONTANTI_MAX_EURO or 0)
+    swap_max = int(CAMBIO_LIBERO_MAX_SATS or 0)
+    swap_al_giorno = int(CAMBIO_LIBERO_MAX_AL_GIORNO or 0)
+    swap_fee = float(SWAP_FEE_PERCENTO or 0)
     righe = [
         "NUMERI DI OGGI (valgono più del libro, se i due non coincidono):",
         "- Commissione sulle vendite del mercatino: "
@@ -39372,14 +39381,29 @@ def numeri_assistente() -> str:
         "a chi vende, quelli mai aperti tornano a chi compra, e il moderatore "
         "decide solo sul codice contestato.",
         f"- Scambio P2P (bitcoin per euro con altre persone): "
-        f"{si(_p2p_leve()['attivo'])}."
-        + (f" Massimo {p2p_max} € per ordine durante la beta." if p2p_max
-           else ""),
-        f"- P2P in contanti di persona: massimo "
-        f"{int(P2P_CONTANTI_MAX_EURO or 0)} € per scambio.",
+        f"{si(_p2p_leve()['attivo'])}.",
+        f"- Tetto per ordine nel P2P in Lightning: {tetto(p2p_max)}.",
+        f"- Tetto per ordine nel P2P on-chain (a parte da quello Lightning): "
+        f"{tetto(p2p_max_oc)}.",
+        # nell'app valgono tutti e due, quello dei contanti e quello della
+        # rete: vince il piu' stretto
+        "- P2P in contanti di persona: "
+        + (f"massimo {contanti_max} € per scambio, e mai più del tetto della "
+           "rete dell'ordine (le due righe qui sopra)." if contanti_max else
+           "nessun tetto suo, vale quello della rete dell'ordine (le due "
+           "righe qui sopra)."),
         f"- Aste: {si(ASTA_ABILITATA)}.",
         f"- Pagina «Swap» (cambiare i propri sats fra Lightning e on-chain): "
         f"{si(cambio_libero_per(0))}.",
+        f"- Limiti della pagina «Swap»: da {_fmt_sats(int(SWAP_MIN_SATS or 0))} "
+        + (f"a {_fmt_sats(swap_max)} sats a swap" if swap_max
+           else "sats a swap in su")
+        + (f", al massimo {swap_al_giorno} swap al giorno a persona"
+           if swap_al_giorno else "")
+        + "; se il servizio che lo fa ha limiti più stretti valgono i suoi. "
+        "Commissione di Barattolo: "
+        + (f"{swap_fee:g}%" if swap_fee else "nessuna")
+        + " (restano quella del servizio e la rete).",
         f"- Swap degli incassi verso bitcoin on-chain: {si(swap_per(0))}.",
         f"- Pagare un ordine in bitcoin on-chain: {si(onchain_ammesso(0))}.",
         # (30 nov 2026, cantiere sapere-tappo) lo Sbaratto: la sua leva non
@@ -58455,7 +58479,7 @@ def _leve_stato():
                   acceso="istanza di prova: nessun ordine dal collaudo "
                          "oltre questi sats, nel pubblicare e nel prendere",
                   spento="non è un'istanza di prova: il tetto non c'è"),
-            _leva("Tetto ordini P2P (€)", "P2P_MAX_EURO", P2P_MAX_EURO,
+            _leva("Tetto ordini P2P Lightning (€)", "P2P_MAX_EURO", P2P_MAX_EURO,
                   acceso="il foglio Pubblica rifiuta gli importi sopra "
                          "questa cifra; il tetto in sats del "
                          "coordinatore resta valido sotto (gli scambi "

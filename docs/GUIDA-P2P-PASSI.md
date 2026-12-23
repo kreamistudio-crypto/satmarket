@@ -26,7 +26,8 @@ Come si legge:
 - Le cifre in sats l'app le scrive col mezzo spazio fra le migliaia
   («500 000 sats»); gli euro con la virgola («50,00 €»).
 
-Le leve che cambiano quel che si vede (valori al 7 ott 2026):
+Le leve che cambiano quel che si vede (valori al 7 ott 2026; i
+tetti in euro al 23 dic 2026):
 
 | Leva | Nel codice | In produzione |
 |---|---|---|
@@ -36,8 +37,9 @@ Le leve che cambiano quel che si vede (valori al 7 ott 2026):
 | `P2P_COMMISSIONE_PERCENTO` (listino) | 2 | 4 = 2% per parte (PRODUZIONE) |
 | `P2P_SCONTO_FEDELTA_PERCENTO` | 0 | 0,5 → 1% per parte a Pionieri e livello 5 (PRODUZIONE) |
 | `max_order_amount` del coordinatore | — | 1 300 000 sats dal 5 dic 2026, prima 500 000 (NODO-MOSTRO) |
-| `P2P_MAX_EURO` | 0 (spento) | da guardare nel pannello «⚙️ Stato delle leve» |
-| `P2P_CONTANTI_MAX_EURO` | 250 € | 1000 € nel config del VPS |
+| `P2P_MAX_EURO` (ordini Lightning) | 0 (spento) | 500 € dal 5 dic 2026, prima 250 € |
+| `P2P_ONCHAIN_MAX_EURO` (ordini on-chain) | 999 € | 999 € |
+| `P2P_CONTANTI_MAX_EURO` | 250 € | 1000 € nel config del VPS; vale anche il tetto della rete, quindi 500 € in Lightning e 999 € on-chain |
 | `BARATTOZON_MIN_EURO` | 25 € | 25 € se il config non dice altro |
 | `P2P_CAUZIONE` | False | da guardare nel pannello (il nodo -bar6 la chiede) |
 | `expiration_hours` (vita nel libro) | default client 168 h | 168 h = 7 giorni (NODO-MOSTRO) |
@@ -1975,8 +1977,9 @@ ancora fermo a quel punto; chi ha spento gli avvisi P2P non li riceve.
 |---|---|---|
 | Massimo del coordinatore | 1 300 000 sats per ordine (dal 5 dic 2026; prima 500 000) | «Troppi: il massimo è 1 300 000 sats»; nel foglio «Al momento si accettano ordini fino a 1 300 000 sats» |
 | Minimo del coordinatore | quello che dichiara | «Troppo pochi: il minimo è <x> sats» |
-| Tetto in euro di Barattolo (`P2P_MAX_EURO`) | spento nel codice, 500 € nel config del VPS (dal 5 dic 2026; prima 250 €) | se acceso: «Troppi: il massimo è <x> €» e «Fase beta: max <x> €» |
-| Contanti di persona | 1000 € per scambio (nel config del VPS; 250 € nel codice) | «In contanti di persona il massimo è 1000 € per scambio: sopra, si divide in più ordini» |
+| Tetto in euro di Barattolo, ordini Lightning (`P2P_MAX_EURO`) | spento nel codice, 500 € nel config del VPS (dal 5 dic 2026; prima 250 €) | se acceso: «Troppi: il massimo è <x> €» e «Fase beta: max <x> €» |
+| Tetto in euro di Barattolo, ordini on-chain (`P2P_ONCHAIN_MAX_EURO`) | 999 € per ordine (dal 16 nov 2026) | nel foglio «Pubblica», come sopra |
+| Contanti di persona | 1000 € per scambio (nel config del VPS; 250 € nel codice), ma mai più del tetto della rete: 500 € in Lightning, 999 € on-chain | «In contanti di persona il massimo è 1000 € per scambio: sopra, si divide in più ordini» |
 | Barattozon, minimo | 25 € | «Un PayCode Barattozon vale almeno 25 €: sotto non si pubblica» |
 | Barattozon, massimo | 999 € (Amazon) | «Amazon accetta il pagamento in contanti fino a 999 € per ordine» |
 | Cifre | euro interi; solo Barattozon coi centesimi | il campo non accetta la virgola |

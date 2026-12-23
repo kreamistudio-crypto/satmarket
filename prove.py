@@ -237915,6 +237915,10 @@ def _banco_assistente(**leve):
            "AUTO_SBLOCCO_ATTIVO": False, "ORE_CONFERMA_DIGITALE": 24,
            "ORE_SILENZIO_DIGITALE": 48, "P2P_MAX_EURO": 250,
            "P2P_CONTANTI_MAX_EURO": 250, "ASTA_ABILITATA": True,
+           # (23 dic 2026, #70) il tetto on-chain e i limiti dello Swap
+           "P2P_ONCHAIN_MAX_EURO": 999, "SWAP_MIN_SATS": 25_000,
+           "CAMBIO_LIBERO_MAX_SATS": 500_000,
+           "CAMBIO_LIBERO_MAX_AL_GIORNO": 5, "SWAP_FEE_PERCENTO": 0,
            "MERCATO_LAVORO": False, "ASSISTENZA_ATTIVA": False,
            "CONNETTORI_NEGOZIO_APERTI": False, "CONNETTORI_NEGOZIO_PER_TUTTI": False,
            "_p2p_leve": lambda: {"attivo": True},
@@ -238760,6 +238764,31 @@ def prove_assistente_bot():
           True, "72 ore" in n0 and "NON partono da soli" in n0)
     prova("le funzioni si guardano con gli occhi di chiunque (tg 0)", {0},
           {t for _, t in CHI_GUARDA})
+    # (23 dic 2026, #70) i tetti del P2P, uno per rete, e i limiti dello
+    # Swap: senza la riga on-chain Tappo dava a tutti quello Lightning.
+    # Valori apposta diversi da quelli di serie: devono venire dalle leve
+    amb.update(P2P_MAX_EURO=510, P2P_ONCHAIN_MAX_EURO=870,
+               P2P_CONTANTI_MAX_EURO=1010, CAMBIO_LIBERO_MAX_SATS=1_000_000,
+               CAMBIO_LIBERO_MAX_AL_GIORNO=4)
+    nt = amb["numeri_assistente"]().split("\n")
+    prova("il tetto P2P Lightning viene dalla sua leva, con la sua rete", True,
+          "- Tetto per ordine nel P2P in Lightning: massimo 510 €." in nt)
+    prova("...e quello on-chain dalla sua, a parte", True,
+          "- Tetto per ordine nel P2P on-chain (a parte da quello Lightning): "
+          "massimo 870 €." in nt)
+    prova("...il contanti dice il suo, e che non passa quello della rete", True,
+          any(r.startswith("- P2P in contanti di persona: massimo 1010 € per "
+                           "scambio, e mai più del tetto della rete") for r in nt))
+    prova("...e lo Swap i suoi limiti, senza commissione di Barattolo", True,
+          any(r.startswith("- Limiti della pagina «Swap»: da 25.000 a "
+                           "1.000.000 sats a swap, al massimo 4 swap al giorno")
+              and "Commissione di Barattolo: nessuna" in r for r in nt))
+    amb.update(P2P_MAX_EURO=0, P2P_ONCHAIN_MAX_EURO=0, P2P_CONTANTI_MAX_EURO=0)
+    nz = amb["numeri_assistente"]()
+    prova("...e un tetto a 0 e' «nessun tetto», mai «massimo 0 €»",
+          (2, True, False), (nz.count("nessun tetto in euro"),
+                             "contanti di persona: nessun tetto suo" in nz,
+                             "massimo 0 €" in nz))
     # (10 nov 2026, cantiere tappo-aggiornato) le funzioni nate dopo il 2
     # novembre stanno nei numeri anche loro, e Tappo li legge da una rotta
     prova("i numeri dicono anche assistenza, swap automatico, USDT e P2P "

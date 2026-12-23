@@ -105179,3 +105179,15 @@ NON FATTO: i negozi con Cassa. Un indirizzo non ce l'hanno da nessuna parte, qui
 PROVATO. `collaudo_mappa_unica` (rotte vere) e `prove_mappa_unica` (filtri insieme, raggio, tocco, privacy, con controprove). Pagina guardata in Chrome headless a 390, 820 e 1280 px, tema chiaro e scuro, server vero in locale e rete chiusa a 127.0.0.1. Il browser ha trovato quel che `node --check` non vede: `mappaU` dichiarata dopo `PICKER` fermava lo script intero.
 
 DA GUARDARE dal vivo: due dita e scheda dentro Telegram su un telefono vero.
+
+## Tappo: i tetti del P2P per rete e i limiti dello Swap (23 dic 2026, cantiere 70-tappo-p2p-swap, issue #70)
+
+IL CASO. Preparando un testo per Bitpost: i NUMERI DI OGGI (che per Tappo valgono più del libro) dicevano un tetto solo, «Massimo … € per ordine durante la beta», preso da `P2P_MAX_EURO` senza dire che è quello Lightning; il tetto on-chain compariva solo fra le righe del pannello, e il libro rimandava a una riga che non c'era. Quattro documenti erano fermi a ottobre.
+
+DECISO. (1) Due righe, una per rete, dalle due leve: «Tetto per ordine nel P2P in Lightning» e «Tetto per ordine nel P2P on-chain»; il libro le cita alla lettera. Un tetto a 0 è «nessun tetto in euro», mai «massimo 0 €». (2) Il contanti di persona (1000 €) sta SOPRA i tetti delle reti, e nell'app valgono tutti e due: la riga dice che non passa mai quello della rete (in pratica 500 € e 999 €). (3) I limiti dello Swap in una riga dalle leve (`SWAP_MIN_SATS`, `CAMBIO_LIBERO_MAX_SATS`, `CAMBIO_LIBERO_MAX_AL_GIORNO`, `SWAP_FEE_PERCENTO`); i 50.000 da bitcoin a Lightning restano solo nel libro, perché sono del servizio e nessuna leva li sa. (4) Nel pannello la voce di `P2P_MAX_EURO` si chiama «Tetto ordini P2P Lightning (€)»: quelle righe arrivano a Tappo senza le note. (5) In NOVITA la voce `p2p-onchain-500` resta, con «Tetti superati» in testa alla frase; intestazione uguale, quindi per n8n non è una voce nuova. (6) In PRODUZIONE le voci dello swap restano il diario di allora, con davanti «LO SWAP, STATO DI OGGI».
+
+PROVATO. `prove_assistente_bot`, coi valori delle leve diversi da quelli di serie: tolta la riga on-chain diventa rossa. Le prove mirate e `collaudo_assistente_bot` (server vero) verdi. Le righe nuove dei NUMERI restano in italiano (`lingua/restano-italiane-server.txt`): le legge Tappo, non una persona.
+
+SCARTATO. Togliere la voce vecchia da NOVITA (è lo storico dei post); saltarla in `conoscenza.py` (una lista di voci scadute da tenere a mano).
+
+NON VERIFICATO. I valori sul VPS sono quelli scritti nella issue e in queste pagine: il VPS non è stato letto. Nessuna leva e nessun comportamento del P2P o dello Swap è cambiato.
