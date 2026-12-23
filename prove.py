@@ -173258,10 +173258,13 @@ console.log(JSON.stringify(out));
            "Se annulla chi aveva preso, l'ordine torna subito nel libro" in _libro,
            "Solo dopo, coi sats in garanzia, annullare da soli non si può più" in _libro])
     # ...e la presa ON-CHAIN (lo screenshot dell'utente era proprio
-    # quella): l'annullo lo chiude, non lo rimette nel libro
-    prova("Tappo sa che un annullo on-chain non rimette l'ordine nel libro", True,
-          "Uno scambio on-chain annullato si chiude: a differenza di Lightning "
-          "non torna nel libro" in _libro)
+    # quella): dal 19 nov 2026 l'ordine rinasce se salta per colpa di chi
+    # l'ha preso, non se annulla o non deposita chi l'ha pubblicato (il
+    # libro lo dice dal 23 dic, #63: prima negava sempre)
+    prova("Tappo sa quando un annullo on-chain rimette l'ordine nel libro", True,
+          "L'ordine torna da solo nel libro se lo scambio salta per colpa di chi "
+          "l'ha preso (vedi «L'ordine on-chain che torna nel libro»); se invece "
+          "annulla o non deposita chi l'aveva pubblicato, non torna" in _libro)
     out = _node_banco(js)
     if out is None:
         salta("i testi del P2P girati in node", "node non c'e'")
