@@ -617,6 +617,13 @@ MERCATINO_MAPPA_RITIRO = True
 # SPEGNERLA, e solo False spegne.
 SEZIONI_MAPPA = True
 
+# LA MAPPA UNICA (23 dic 2026, issue #71): una pagina sola con servizi,
+# oggetti da ritirare a mano e P2P in contanti, coi filtri per tipo, comune,
+# raggio, mansione e testo. I segnaposto stanno al centro del comune, mai
+# sull'indirizzo. Nasce ACCESA: la riga serve per SPEGNERLA, e solo False
+# spegne; le tre mappe di prima restano.
+MAPPA_UNICA = True
+
 # IL FEEDBACK SI MODIFICA E SI CANCELLA, PER UN PO' (14 nov 2026,
 # decisione di Andrea): chi ha lasciato un feedback (o una recensione di
 # uno scambio P2P) puo' modificarlo UNA volta o cancellarlo entro

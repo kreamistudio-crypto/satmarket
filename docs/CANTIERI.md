@@ -105165,3 +105165,17 @@ DA GUARDARE. (1) «Rimborso … non riuscito … i sats non sono usciti» (rimbo
 di uno sblocco) parte ancora subito. (2) Col motivo «riserva» il testo dice
 «la darà per mai partita fra un quarto d'ora», ma ora arriva quando quel
 quarto d'ora è già passato.
+
+## La mappa unica con i filtri (23 dic 2026, cantiere 71-mappa-unica, issue #71; idea di Alan, stile btcmap)
+
+Una pagina sola con servizi, oggetti da ritirare a mano e P2P in contanti, coi filtri per tipo, comune, raggio, mansione e testo. Com'è fatta: Architettura, «LA MAPPA UNICA».
+
+DECISO. (1) Le tre mappe di prima restano com'erano, col solo tasto «🗺️ Tutto su una mappa sola»: un ingresso più in vista (in home o nel menu) è una scelta di Andrea, sta fra i seguiti. (2) Le case del B&B stanno fra i servizi, mansione «Case e soggiorni»; le altre mansioni sono le voci della ₿ottega (`sezVoceParole`), così la stessa cosa si chiama uguale nelle due pagine. (3) Tipo, raggio e mansione si filtrano sul telefono: dove uno guarda non arriva al server. (4) `/api/mappa/comuni` è una rotta nuova: `/api/comuni` vuole l'accesso per una decisione passata e resta così. (5) Il P2P viene dalla fotografia della fila di Esplora: stesse regole (pause, blocchi, i propri esclusi), nessuna lettura in più. (6) Al più 600 annunci, i più recenti, e la pagina lo dice.
+
+SCARTATO. OSM/Leaflet del mockup (tasselli da server altrui: vietato dalla issue); sostituire le tre mappe (hanno cose loro: prezzi sui cartellini, notifiche); il filtro del raggio sul server.
+
+NON FATTO: i negozi con Cassa. Un indirizzo non ce l'hanno da nessuna parte, quindi niente segnaposto e niente tasto finto.
+
+PROVATO. `collaudo_mappa_unica` (rotte vere) e `prove_mappa_unica` (filtri insieme, raggio, tocco, privacy, con controprove). Pagina guardata in Chrome headless a 390, 820 e 1280 px, tema chiaro e scuro, server vero in locale e rete chiusa a 127.0.0.1. Il browser ha trovato quel che `node --check` non vede: `mappaU` dichiarata dopo `PICKER` fermava lo script intero.
+
+DA GUARDARE dal vivo: due dita e scheda dentro Telegram su un telefono vero.

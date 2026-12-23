@@ -2314,3 +2314,9 @@ frase: Quando paghi un carrello con $₿aratto, il carrello si svuota da solo e 
 dove: carrello → $₿aratto → «Ho inviato gli euro»; poi Ordini → l'ordine.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-23 · mappa-unica
+frase: Una mappa sola per tutto quello che ha un luogo: servizi, oggetti da ritirare a mano e P2P in contanti. Scegli il tipo, il comune, il raggio e la mansione, tocca un segnaposto e apri l'annuncio. I segnaposto stanno al centro del comune, mai a casa di qualcuno.
+dove: una delle mappe di Barattolo (ritiro a mano, ₿ottega, contanti del P2P) → «🗺️ Tutto su una mappa sola».
+leva: MAPPA_UNICA accesa di serie
+pubblico: sì
