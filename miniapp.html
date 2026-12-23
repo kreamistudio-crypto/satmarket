@@ -8085,7 +8085,7 @@
   .mappau-prezzo{margin:10px 0 12px;color:var(--ink-soft)}
   .mappau-prezzo b,.mappau-riga .pr{font-family:'JetBrains Mono',monospace;font-weight:800;color:var(--sats-text)}
   .mappau-prezzo b{font-size:19px}
-  .mappau-scheda .btn{width:100%}
+  .mappau-scheda .btn{width:100%;scroll-margin:110px 0 calc(110px + env(safe-area-inset-bottom))}
   .mappau-qui{display:grid;gap:8px;max-height:230px;overflow:auto;margin-top:8px}
   .mappau-elenco h3{margin:14px 0 10px;font:800 17px/1.2 'Baloo 2',sans-serif}
   #mappaURighe{display:grid;gap:8px}
@@ -151139,8 +151139,14 @@ function mappaUTocca(i){
   f.aperti = [...g.ids];
   f.scheda = g.ids.length === 1 ? g.ids[0] : '';
   disegnaMappaUnica();
-  /* sul telefono la scheda nasce sotto la mappa: la si porta in vista */
-  el('mappaUScheda').scrollIntoView({block: 'nearest', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  mappaUInVista();
+}
+/* sul telefono la scheda nasce sotto la mappa: si porta in vista il suo TASTO
+   (#77), che con un titolo lungo a 320 px restava sotto la barra o il +; coi
+   risultati di un comune, che il tasto non ce l'hanno, la scheda */
+function mappaUInVista(){
+  const s = el('mappaUScheda');
+  (s.querySelector('.btn') || s).scrollIntoView({block: 'nearest', behavior: tourRidotto() ? 'auto' : 'smooth'});
 }
 /* dalla riga dell'elenco (o '' = torna a tutti quelli li') */
 function mappaUScegli(k){
@@ -151148,7 +151154,7 @@ function mappaUScegli(k){
   if (k && !mappaU.aperti.includes(k)) mappaU.aperti = [k];
   mappaU.scheda = k;
   disegnaMappaUnica();
-  if (k) el('mappaUBox').scrollIntoView({block: 'nearest', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  if (k) mappaUInVista();
 }
 function mappaUChiudi(){ mappaU.aperti = []; mappaU.scheda = ''; disegnaMappaUnica(); }
 function mappaUAltri(){ mappaU.righe += MAPPA_U_RIGHE; disegnaMappaUnica(); }
@@ -163071,9 +163077,11 @@ function apriSezioneDaUrl(){
   apriSezione(SEZIONE_URL[1], {da: {left: w / 2 - 40, right: w / 2 + 40, top: h - 60, bottom: h}});
 }
 
-/* `/?mappa=1` — la mappa unica (23 dic 2026, #71): in coda ai due avvii come le
-   sezioni, perche' la leva arriva con la busta della vetrina */
-const MAPPA_URL = new URLSearchParams(location.search).get('mappa') === '1';
+/* `/map` (#77), e `/?mappa=1` di prima — la mappa unica (23 dic 2026, #71): in
+   coda ai due avvii come le sezioni, perche' la leva arriva con la busta della
+   vetrina */
+const MAPPA_URL = /^\/map\/?$/.test(location.pathname)
+  || new URLSearchParams(location.search).get('mappa') === '1';
 let mappaApertaDaUrl = false;
 function apriMappaDaUrl(){
   if (!MAPPA_URL || mappaApertaDaUrl) return;
@@ -164965,7 +164973,7 @@ function spegniLinkDaUrl(){
   gruppoUrlAperto = true;   /* gli ordini di gruppo (13 dic 2026): «Apri» / «Paga ora» */
   brumUrlAperto = true;   /* ₿rum ₿rum (13 dic 2026): «🚗 Apri ₿rum ₿rum» del bot */
   magazzinoUrlAperto = true;   /* il magazzino (21 dic 2026): «🏬 Il mio magazzino» del bot */
-  mappaApertaDaUrl = true;   /* la mappa unica (23 dic 2026): /?mappa=1 */
+  mappaApertaDaUrl = true;   /* la mappa unica (23 dic 2026): /map e /?mappa=1 */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();

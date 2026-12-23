@@ -48299,6 +48299,7 @@ def prove_anteprime():
                     '@app.get("/privacy")',
                     '@app.get("/p2p")',
                     '@app.get("/consigliati")',
+                    '@app.get("/map")',
                     '@app.get("/sezione/{nome}")',
                     '@app.get("/offerta/{oid}")',
                     '@app.get("/barattolo/{token}")',
@@ -107683,7 +107684,7 @@ def prove_ricarica_resta():
     # (21 dic 2026, magazzino) la ventiquattresima: `apriMagazzinoDaUrl`, il
     # tasto «🏬 Il mio magazzino» degli avvisi (`/?magazzino=1`)
     # (23 dic 2026, mappa unica) la venticinquesima: `apriMappaDaUrl`,
-    # `/?mappa=1`
+    # `/?mappa=1` (e, dalla #77, `/map`)
     # (23 dic 2026, #83) la ventiseiesima: `apriOrdiniDaUrl`, il tasto del
     # promemoria a chi compra on-chain (`/?ordini=1`)
     prova("le porte dei link d'arrivo sono ventisei, ognuna con la sua bandierina", [26, []],
@@ -192075,10 +192076,14 @@ def prove_mappa_unica():
                 "function mappaUPassa(v, f, senzaTipo){",
                 "function mappaUElenco(voci){",
                 "function mappaURaggi(lat, km){",
-                "function mappaUTocca(i){")))
+                "function mappaUTocca(i){",
+                "function mappaUInVista(){",
+                "function mappaUScegli(k){")))
     banco = r"""
 const haptic = () => {}, tourRidotto = () => true, fatti = [];
-const el = () => ({scrollIntoView: () => {}});
+const visti = [];
+const cosa = n => ({scrollIntoView: o => visti.push(n + ' ' + o.block)});
+const el = id => ({...cosa(id), querySelector: () => mappaU.scheda ? cosa('tasto') : null});
 const disegnaMappaUnica = () => fatti.push(mappaU.aperti.join('+') + '|' + mappaU.scheda);
 const mappaU = {tipo: '', q: '', dove: null, raggio: 50, mansione: '', aperti: [], scheda: ''};
 """ + pure + r"""
@@ -192111,10 +192116,18 @@ Object.assign(mappaU, {upp: 2.7, vista: {x: 0, y: 0, w: 970, h: 1250},
   grappoli: [{comuni: [RM[2]], ids: ['a3'], x: 0, y: 0}, {comuni: [TO[2]], ids: ['a1', 'a2'], x: 0, y: 0},
     {comuni: [MI[2], CO[2]], ids: ['p1', 'a4'], x: (xm + xc) / 2, y: (ym + yc) / 2}]});
 mappaUTocca(0); mappaUTocca(1); mappaUTocca(2); mappaUTocca(9);
-out.fatti = fatti;
+out.fatti = fatti.slice();
 out.vicino = mappaU.vista.w < 970;
+mappaUScegli('a2'); mappaUScegli('');
+out.visti = visti;
+// gli indirizzi che aprono la mappa (#77)
+out.porte = [['/map', ''], ['/map/', ''], ['/', '?mappa=1'], ['/', ''], ['/mappa', ''], ['/map/x', '']]
+  .map(([pathname, search]) => mappaDaUrl({pathname, search}));
 console.log(JSON.stringify(out));
 """
+    k = mini.index("const MAPPA_URL = ")
+    banco = ("const mappaDaUrl = location => { " + mini[k:mini.index(";\n", k)]
+             + "; return MAPPA_URL; };\n") + banco
     r = _node_banco(banco)
     if r is None:
         salta("mappa-unica: il banco del client", "node non c'e'")
@@ -192132,6 +192145,25 @@ console.log(JSON.stringify(out));
     prova("i tocchi: una voce apre la scheda, piu' voci l'elenco, piu' comuni "
           "avvicinano la mappa", [["a3|a3", "a1+a2|", "|"], True],
           [r.get("fatti"), r.get("vicino")])
+    # --- 5) L'INDIRIZZO /map E IL TASTO MAI COPERTO (#77) ------------------------
+    prova("aprono la mappa /map, /map/ e /?mappa=1; la home e gli indirizzi "
+          "vicini no", [True, True, True, False, False, False], r.get("porte"))
+    prova("la rotta /map (con e senza barra) da' la pagina coi suoi meta, noindex", [True, True],
+          ['@app.get("/map")\n@app.get("/map/", include_in_schema=False)\ndef pagina_mappa():' in src
+           and "return _pagina_con_meta(TESTA_MAPPA, TITOLO_MAPPA)" in pezzo("pagina_mappa"),
+           bool(re.search(r"TESTA_MAPPA = _testa_seo\([^)]*indicizza=False\)", src))])
+    prova("aperta la scheda, dal segnaposto o dall'elenco, si porta in vista il "
+          "TASTO; con piu' risultati la scheda; tornando a tutti non si scorre",
+          ["tasto nearest", "mappaUScheda nearest", "tasto nearest"], r.get("visti"))
+    prova("...e il tasto tiene il margine della barra e del +", True,
+          ".mappau-scheda .btn{width:100%;scroll-margin:110px 0 calc(110px + "
+          "env(safe-area-inset-bottom))}" in mini)
+    for nome, prima, poi, chiave in (
+            ("/map", "/^\\/map\\/?$/.test(location.pathname)", "false", "porte"),
+            ("il tasto in vista", "(s.querySelector('.btn') || s)", "s", "visti")):
+        rotto = (_node_banco(banco.replace(prima, poi)) or {}).get(chiave)
+        prova(f"controprova: senza {nome} la prova e' rossa", [True, True],
+              [prima in banco, rotto is not None and rotto != r.get(chiave)])
     # CONTROPROVE: il banco si accorge di un filtro che non vale insieme agli altri
     for nome, prima, poi in (
             ("il raggio", "return !f.dove || !f.raggio ? v.punti", "return true ? v.punti"),

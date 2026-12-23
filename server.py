@@ -157741,6 +157741,12 @@ META_TESTO_CONSIGLIATI = (
     "I negozi che ci piacciono, raccontati da chi li fa: la loro storia "
     "e quello che vendono, in sats.")
 
+# La mappa unica (#77): l'indirizzo corto `/map`, da mandare a qualcuno.
+TITOLO_MAPPA = "Mappa — Barattolo"
+META_TESTO_MAPPA = (
+    "Servizi, oggetti da ritirare a mano e scambi P2P in contanti, su una "
+    "mappa sola: guarda cosa c'è vicino a te.")
+
 TITOLO_PRIVACY = "I tuoi dati — Barattolo"
 META_TESTO_PRIVACY = (
     "Cosa sappiamo di te, per quanto tempo e chi lo legge. E cosa non "
@@ -158462,6 +158468,11 @@ def _seo_ordine_p2p(oid: str):
 TESTA_CONSIGLIATI = _testa_seo(TITOLO_CONSIGLIATI, META_TESTO_CONSIGLIATI,
                                f"{URL_PUBBLICO}/consigliati",
                                indicizza=False)
+
+# LA MAPPA UNICA (#77): noindex come le sorelle — e' una pagina che vive di
+# quel che c'e' adesso, e a leva spenta e' la home.
+TESTA_MAPPA = _testa_seo(TITOLO_MAPPA, META_TESTO_MAPPA,
+                         f"{URL_PUBBLICO}/map", indicizza=False)
 
 # LE SEZIONI SOPRA IL MARKET (13 dic 2026): il nome di brand e la frase
 # della pagina, una testa costante per ciascuna. Le chiavi sono quelle
@@ -159646,6 +159657,17 @@ def pagina_consigliati():
     Nessun `{parametro}`: la pagina e' UNA, e la sua testa e' una
     costante. Che sia NOINDEX lo dice la voce di TESTA_CONSIGLIATI."""
     return _pagina_con_meta(TESTA_CONSIGLIATI, TITOLO_CONSIGLIATI)
+
+
+@app.get("/map")
+@app.get("/map/", include_in_schema=False)
+def pagina_mappa():
+    """L'INDIRIZZO CORTO DELLA MAPPA UNICA (#77), sorella di /consigliati:
+    stessa Mini App, il JS legge /map dall'URL e apre la vista; senza login,
+    come `/?mappa=1`, che resta. La barra finale ha la sua riga: la
+    pagina subito, senza il rimando di FastAPI. A leva MAPPA_UNICA spenta
+    il client resta sul Market."""
+    return _pagina_con_meta(TESTA_MAPPA, TITOLO_MAPPA)
 
 
 @app.get("/sezione/{nome}")
