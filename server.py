@@ -27952,6 +27952,151 @@ async def _avvisa_arrivo_salvadanaio(imp_id: int, promemoria: bool = False) -> N
                    _tastiera_salvadanaio(imp_id, imp["fiat"]))
 
 
+# $₿ARATTO IN ATTESA, AI MODERATORI (23 dic 2026, #78; Andrea ha fatto un
+# ordine e in admin non e' arrivato niente: «Nuovo ordine $₿aratto» parte a
+# pagamento confermato, e fra «Ho inviato» e la conferma di chi vende i sats
+# passano minuti od ore). Al tocco di «Ho inviato», UNA riga per ordine, dalle
+# quattro strade: i due salvadanai, lo scambio del libro (l'evento `fiat-sent`
+# di mostrod), lo scambio on-chain. Solo titolo, cifra e metodo: mai nomi ne'
+# recapiti. Testo approvato da Andrea.
+def _sbaratto_attesa_metodo(metodi) -> str:
+    """PURA: « con Satispay», « su Tron» (in USDT e nelle monete la cifra dice
+    gia' la moneta), « con SEPA o Revolut» se non si sa quale; '' senza."""
+    nomi = []
+    for m in metodi or []:
+        m = " ".join(str(m or "").split())[:40]
+        if m and m not in nomi:
+            nomi.append(m)
+    if not nomi:
+        return ""
+    if all(m in SALVADANAIO_METODI_USDT + SALVADANAIO_METODI_COIN for m in nomi):
+        return " su " + " o ".join(m[m.find("(") + 1:m.rfind(")")] for m in nomi)
+    return " con " + " o ".join(SALVADANAIO_NOMI.get(m, m) for m in nomi)
+
+
+def _sbaratto_attesa_testo(titolo: str, altri: int, soldi: str, metodi) -> str:
+    """PURA: la riga per i moderatori. Titolo e metodi sono testo di altri:
+    si scappano qui."""
+    quale = titolo[:60] + (f" +{altri}" if altri > 0 else "")
+    come = (soldi + _sbaratto_attesa_metodo(metodi)).strip()
+    return (f"💶 <b>$₿aratto in attesa:</b> «{html.escape(quale)}»"
+            + (f", {html.escape(come)}" if come else "")
+            + ". Manca la conferma di chi vende i sats.")
+
+
+def _sbaratto_attesa_impegni(parti) -> tuple:
+    """PURA: (cifra, metodi) di un acquisto dal salvadanaio, sommando le sue
+    parti vive (al piu' due, sempre nella stessa moneta)."""
+    vive = [p for p in parti if p["stato"] != "liberato"]
+    if not vive:
+        return "", []
+    fiat = vive[0]["fiat"]
+    tot = sum(float(str(_sd_cifra(p) or 0).replace(",", ".")) for p in vive)
+    if salvadanaio_coin_di(fiat):
+        tot = f"{tot:.8f}".rstrip("0").rstrip(".")
+    return salvadanaio_soldi(tot, fiat), [p["metodo"] for p in vive]
+
+
+def _sbaratto_attesa_libro(con, scambio: str) -> tuple:
+    """(ordine del mercatino, cifra, metodi) dello scambio Lightning del
+    libro che lo sta pagando, o (0, '', []): il legame lo porta il client,
+    quindi vale solo se lo scambio l'ha preso chi compra quell'ordine."""
+    r = con.execute(
+        "SELECT v.ordine, p.euro, p.metodi FROM via_euro_scambi v "
+        "JOIN p2p_ordini p ON p.ordine=v.ordine_p2p AND p.preso_da=v.compratore "
+        "AND p.lato='sell' JOIN ordini o ON o.id=v.ordine "
+        "AND o.compratore_id=v.compratore WHERE v.ordine_p2p=?",
+        (str(scambio),)).fetchone()
+    if not r:
+        return 0, "", []
+    grezzi = _metodi_lista_p2p(r["metodi"])
+    s = con.execute("SELECT metodo FROM p2p_metodi_scelti WHERE ordine=? AND giro=?",
+                    (str(scambio), int(_parti_scambio_p2p(con, str(scambio))["giro"] or 0))
+                    ).fetchone()
+    in_moneta = _coin_ordine_libro(grezzi) if p2p_coin_ordine(con, scambio) else None
+    if in_moneta:
+        cifra = f"{in_moneta[1]} {in_moneta[0]}"
+    else:
+        # un intervallo non ancora scelto non e' una cifra
+        cifra = "" if str(r["euro"] or "").startswith("da ") else str(r["euro"] or "")
+        for moneta, giudice in (("USDT", p2p_usdt_ordine), ("CHF", p2p_chf_ordine)):
+            if giudice(con, scambio):
+                cifra = cifra.replace("€", moneta)
+    return int(r["ordine"]), cifra, [s["metodo"]] if s else _metodi_libro(grezzi)
+
+
+def _sbaratto_attesa_dati(con, strada: str, ident):
+    """(rete, ordine, testo) dell'acquisto $₿aratto dove chi compra ha detto
+    «Ho inviato», o None: uno scambio che non paga un ordine del mercatino, o
+    un ordine gia' pagato. `strada`: 'salvadanaio' (l'ordine),
+    'salvadanaio_oc' (l'ordine on-chain), 'libro' (lo scambio Lightning),
+    'libro_oc' (lo scambio on-chain)."""
+    if strada in ("salvadanaio", "libro"):
+        rete = "ln"
+        if strada == "libro":
+            ordine, soldi, metodi = _sbaratto_attesa_libro(con, ident)
+        else:
+            ordine = int(ident)
+            soldi, metodi = _sbaratto_attesa_impegni(salvadanaio_parti_ordine(con, ordine))
+        # il carrello con piu' negozi: un pagamento, un ordine per negozio
+        righe = [x for o in con.execute(
+            "SELECT * FROM ordini WHERE id=? OR (COALESCE(carrello_gruppo,0)=? AND "
+            "compratore_id=(SELECT compratore_id FROM ordini WHERE id=?)) ORDER BY id",
+            (ordine, ordine, ordine)).fetchall() for x in _righe_ordine(con, o)]
+        titolo, altri = (righe[0]["titolo"] or "" if righe else ""), len(righe) - 1
+    else:
+        rete = "oc"
+        if strada == "libro_oc":
+            p = con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?",
+                            (int(ident),)).fetchone()
+            ordine = int(_campo_riga(p, "via_euro_ordine", 0) or 0) if p else 0
+            soldi = p2p_onchain_cifra(p) if ordine else ""
+            scelto = str(_campo_riga(p, "metodo_scelto", "") or "") if ordine else ""
+            metodi = [scelto] if scelto else _metodi_libro(_p2p_onchain_metodi(p)) if ordine else []
+        else:
+            ordine = int(ident)
+            soldi, metodi = _sbaratto_attesa_impegni(con.execute(
+                "SELECT * FROM salvadanaio_oc_impegni WHERE oc_ordine=? ORDER BY id",
+                (ordine,)).fetchall())
+        o = con.execute("SELECT * FROM onchain_ordini WHERE id=?",
+                        (ordine,)).fetchone() if ordine else None
+        # il titolo di un carrello on-chain finisce gia' con « +N»
+        altri = max(0, len(_onchain_righe_set(_campo_riga(o, "set_righe", ""))) - 1) if o else 0
+        titolo = str(o["titolo"] or "").removesuffix(f" +{altri}") if o else ""
+    if not ordine or not titolo or _fine_ordine_del_carrello(con, rete, ordine) == "pagato":
+        return None
+    return rete, ordine, _sbaratto_attesa_testo(titolo, altri, soldi, metodi)
+
+
+async def sbaratto_avvisa_attesa(strada: str, ident) -> None:
+    """L'avviso ai moderatori al tocco di «Ho inviato», UNA volta per ordine
+    (un acquisto diviso ne tocca due, uno scambio puo' essere ripreso): la
+    riga si scrive PRIMA dell'invio. Stessa leva e stessa stanza del polso
+    degli ordini. Fail-open totale: e' in coda al gesto di chi ha pagato."""
+    try:
+        if not AVVISI_ORDINI_ADMIN:
+            return
+        con = db()
+        try:
+            dati = _sbaratto_attesa_dati(con, strada, ident)
+            if not dati:
+                return
+            con.execute("CREATE TABLE IF NOT EXISTS sbaratto_attese_dette("
+                        " rete TEXT NOT NULL, ordine INTEGER NOT NULL, quando INTEGER,"
+                        " PRIMARY KEY(rete, ordine))")
+            nuovo = con.execute("INSERT OR IGNORE INTO sbaratto_attese_dette(rete, ordine, "
+                                "quando) VALUES(?,?,?)",
+                                (dati[0], dati[1], int(time.time()))).rowcount
+            con.commit()
+        finally:
+            con.close()
+        if nuovo:
+            await polso_ordini_admin(dati[2])
+    except Exception as e:
+        print(f"⚠️ $₿aratto in attesa ({strada}): avviso ai moderatori saltato "
+              f"({type(e).__name__}: {e})", flush=True)
+
+
 @app.post("/api/salvadanaio/inviato/{ordine_id}")
 async def salvadanaio_inviato(ordine_id: int, req: Request, x_tg_init_data: str = Header(""),
                               barattolo_sessione: str = Cookie(""), parte: int = 1):
@@ -27981,6 +28126,7 @@ async def salvadanaio_inviato(ordine_id: int, req: Request, x_tg_init_data: str 
         con.close()
     if cur.rowcount:
         await _avvisa_arrivo_salvadanaio(int(imp["id"]))
+        await sbaratto_avvisa_attesa("salvadanaio", int(imp["ordine_id"]))
     return {"ok": True, "stato": "inviato"}
 
 
@@ -120544,6 +120690,10 @@ async def _manda_evento_p2p(ev: dict, fatto: dict):
     except Exception as e:
         print(f"⚠️ Evento P2P {ev.get('ordine', '')[:8]} «{ev.get('azione')}»: "
               f"invio saltato ({type(e).__name__}: {e})", flush=True)
+    # «Ho inviato» su uno scambio che paga un ordine del mercatino: ai
+    # moderatori (#78). Dopo le parti, e si guarda da se'
+    if fatto["momento"] == "fiat" and globals().get("sbaratto_avvisa_attesa"):
+        await sbaratto_avvisa_attesa("libro", ev["ordine"])
 
 
 def _porta_eventi_p2p(autorizzazione: str) -> None:
@@ -170707,6 +170857,8 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
                     "sono arrivati, apri una disputa." if ore_b
                     else "Se non arrivano, apri una disputa."))
     await _notifica_p2p_onchain(o, o["depositante_id"], testo, _p2p_onchain_bottone(o))
+    # ...e se quello scambio paga un ordine del mercatino, ai moderatori
+    await sbaratto_avvisa_attesa("libro_oc", oid)
     return {"ok": True}
 
 
@@ -184275,6 +184427,7 @@ async def salvadanaio_oc_inviato(imp_id: int, req: Request, x_tg_init_data: str 
         con.close()
     if cur.rowcount:
         await _avvisa_arrivo_salvadanaio_oc(int(imp["id"]))
+        await sbaratto_avvisa_attesa("salvadanaio_oc", int(imp["oc_ordine"]))
     return {"ok": True, "stato": "inviato"}
 
 

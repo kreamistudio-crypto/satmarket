@@ -3042,6 +3042,7 @@ AVVISI_ISCRITTI_MAX_ORA = 6
 # Il polso degli ordini: una riga ai moderatori quando un ordine nasce
 # (sats in cassaforte) o si chiude (released/rimborso/disputa), col
 # conto di quelli ancora aperti. Solo titolo e importi, mai nomi.
+# Anche «$₿aratto in attesa», quando chi compra tocca «Ho inviato».
 AVVISI_ORDINI_ADMIN = True
 
 # IL GRUPPO DEGLI ADMIN (12 ott 2026): gli avvisi DA ADMIN — dispute,

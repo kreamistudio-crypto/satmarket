@@ -205144,9 +205144,9 @@ def prove_canale_admin():
           ("await notifica_admin(" in disputa,
            "ADMIN_IDS" in disputa,
            "decisione.\" + nota_digitale + nota_punto" in disputa))
-    prova("il polso degli ordini resta UNA funzione sola (otto chiamanti, "
-          "l'ottavo e' l'annullo di una data di ₿anchetto), "
-          "e va nei riepiloghi", (8, True),
+    prova("il polso degli ordini resta UNA funzione sola (nove chiamanti, "
+          "l'ottavo e' l'annullo di una data di ₿anchetto, il nono «$₿aratto "
+          "in attesa»), e va nei riepiloghi", (9, True),
           (len(chiamate("polso_ordini_admin")),
            'argomento="riepiloghi")' in pezzo("polso_ordini_admin")))
     nuovi = codice(pezzo("_giro_avvisi_nuovi_p2p"))
@@ -245855,6 +245855,14 @@ def prove_sbaratto_avvisi_venditore():
     prova("il polso dei moderatori: «Nuovo ordine $₿aratto» se pagato in euro",
           [True, True], ['f"🛒 <b>Nuovo ordine $₿aratto:</b> «{titolo}» — " if pagato_euro else' in ric,
                          'f"🛒 <b>Nuovo ordine:</b> «{titolo}» — ")' in ric])
+    # (23 dic 2026, #78) «$₿aratto in attesa» al tocco di «Ho inviato», dalle
+    # quattro strade: il giro vero sta in collaudo_sbaratto_attesa
+    prova("«$₿aratto in attesa»: le quattro strade di «Ho inviato» lo chiamano",
+          [True] * 4, [f'await sbaratto_avvisa_attesa("{s}"' in pezzo(f) for f, s in (
+              ("salvadanaio_inviato", "salvadanaio"),
+              ("salvadanaio_oc_inviato", "salvadanaio_oc"),
+              ("_manda_evento_p2p", "libro"),
+              ("p2p_onchain_euro_inviati", "libro_oc"))])
     # (revisione della promozione, 4 dic 2026) CHI HA PAGATO IN EURO lo
     # dicono le righe del server, mai il legame che porta il client: un
     # ordine legato ma pagato col wallet ha la ricevuta di sempre

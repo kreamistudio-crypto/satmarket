@@ -20452,6 +20452,15 @@
   Solo titolo e importi, mai nomi. Interruttore AVVISI_ORDINI_ADMIN,
   fail-open totale; a ~60 utenti il tempo reale basta, col volume si
   aggreghera' (pattern del drenatore promo).
+  $₿ARATTO IN ATTESA (23 dic 2026, #78): al tocco di «Ho inviato»
+  `sbaratto_avvisa_attesa(strada, ident)` manda per la stessa via «💶
+  $₿aratto in attesa: «titolo +N», cifra con metodo. Manca la conferma
+  di chi vende i sats.». Quattro ganci: `/api/salvadanaio/inviato`,
+  `/api/salvadanaio/onchain/inviato`, l'evento `fiat-sent` di mostrod
+  (`_manda_evento_p2p`), `/api/p2p/onchain/{oid}/euro-inviati`. Una
+  volta per ordine: `sbaratto_attese_dette(rete, ordine)`, scritta
+  prima dell'invio. Tace se lo scambio non paga un ordine del
+  mercatino o se l'ordine è già pagato.
   Redesign «mercatino di paese» (lug 2026, da Claude Design, solo
   CSS/markup): palette in `:root` — crema #FAF4E4, inchiostro #23282C,
   arancio ₿ #F7931A con i toni `--sats-deep/-text`, verde escrow
