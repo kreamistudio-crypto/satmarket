@@ -30270,9 +30270,10 @@ def prove_interesse():
         fetta = mini[i2:mini.index("============", i2)]
         prova("la vista %s non ha piu' un'uscita sua" % vista, 0,
               fetta.count("vaiEsplora()"))
-        prova("...e il like e' il suo unico bottone" if vista == "p2ppresto"
-              else "...e il like e' il suo unico bottone (aste)", 1,
-              fetta.count("<button"))
+        # la mappa (#84) non e' un'uscita: la barra non la rifa'
+        prova("...e il like e' il suo unico bottone, mappa a parte" if vista == "p2ppresto"
+              else "...e il like e' il suo unico bottone, mappa a parte (aste)", [2, 1],
+              [fetta.count("<button"), fetta.count('class="mappa-porta"')])
 
     prove_interesse_gira()
 
@@ -175046,7 +175047,8 @@ console.log(JSON.stringify(out));
            _vaff.index('id="ordiniScena"') < _vaff.index('id="contattaRiga"') < _vaff.index('id="messaggiLista"'),
            ".scena{position:relative;margin:26px var(--pad) 0;" in mini,
            'data-cur="eur"' in _vaff,
-           '<div class="scena-riga"><div class="scena-sotto" id="ordiniSotto"></div><div id="ordiniMsgBox"></div></div>' in _vaff))
+           '<div class="scena-riga"><div class="scena-sotto" id="ordiniSotto"></div><div id="ordiniMsgBox"></div>'
+           '<button type="button" class="mappa-porta"' in _vaff))
     prova("la vetrina anche in «I miei scambi», e in tutte e due la barra appesa e la card che scorre",
           (True, True, True, True, True),
           ('<span class="scena-tit">I miei <em>scambi</em></span>' in mini,
@@ -191778,7 +191780,7 @@ def prove_mappa_ritiro():
         + _fn_js(mini, "function zonaOrdineP2P(o){")
         + "function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')"
           ".replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;'); }\n"
-        + "function renderP2P(){}\nfunction haptic(){}\nlet DEMO = false;\n"
+        + "function renderP2P(){}\nfunction haptic(){}\nlet DEMO = false;\nconst mappaUnicaLeva = false;\n"
         + "let caricate = 0, griglie = 0;\n"
         + "function loadListings(){ caricate++; return Promise.resolve(); }\n"
         + "function renderGrid(){ griglie++; }\n"
@@ -191857,7 +191859,7 @@ console.log(JSON.stringify(out));
           [True, True, True],
           ["if (filtroRitiro || (mercMappaAperta && !_strade)) p.set('solo_ritiro', '1');" in mini,
            "if (mercMappaAperta && !_strade && mercMappaComune) p.set('comune', mercMappaComune);" in mini,
-           "if (_strade && mercMappaStrada) p.set('strada', mercMappaStrada.join('|'));" in mini])
+           "if ((_strade || mappaUnicaLeva) && mercMappaStrada) p.set('strada', mercMappaStrada.join('|'));" in mini])
     prova("la busta di prima pagina accende la mappa (chiave assente = spenta)", True,
           "mercMappaDati = prendiMappaRitiro(j.mappa_ritiro);" in mini)
     prova("il tondo sta in fondo alla barra di ricerca (scelta di Andrea), non in testata",
@@ -192066,8 +192068,28 @@ def prove_mappa_unica():
           ["except ImportError:\n    MAPPA_UNICA = True" in src,
            "MAPPA_UNICA = MAPPA_UNICA is not False" in src,
            "\nMAPPA_UNICA = True\n" in es])
-    prova("ci si arriva dalle tre mappe di sempre, che restano", [1, 1, 1],
-          [mini.count("tastoMappaUnica('" + t + "')") for t in ("", "servizi", "p2p")])
+    # --- 1b) UNA SOLA, DA OGNI PAGINA (#84) -----------------------------------
+    def vista(testo, v):
+        k = testo.index('id="view-' + v + '"')
+        return testo[k:testo.find('<div class="view', k + 9)]
+    porta = 'onclick="apriMappaUnica(' + "''" + ')"'
+    pagine = ("affari", "sbaratto", "profilo", "p2pmiei", "astepresto", "p2ppresto")
+    ingressi = lambda testo: [porta in vista(testo, v) and "mappa-porta" in vista(testo, v)
+                              for v in pagine]
+    prova("ogni pagina principale ha il suo «🗺️ Mappa»", [True] * len(pagine), ingressi(mini))
+    prova("...e la barra in basso non ha una sesta voce: sul PC un tondo, sul telefono "
+          "niente", [0, 1, True],
+          [mini.count('data-v="mappa"'),
+           mini[mini.index("<nav"):mini.index("</nav>")].count(porta),
+           "\n  nav .tema-btn{display:none}" in mini])
+    prova("controprova: tolto l'ingresso di Ordini la prova e' rossa", False,
+          ingressi(mini.replace(vista(mini, "affari"),
+                                vista(mini, "affari").replace(porta, "")))[0])
+    prova("a leva spenta gli ingressi nuovi non si vedono, e la classe la mette solo la "
+          "busta", [True, True, 1],
+          ["html:not(.con-mappa-unica) nav .mappa-tondo{display:none}" in mini,
+           bool(re.search(r"\.mappa-porta\{display:none", mini)),
+           mini.count("classList.toggle('con-mappa-unica'")])
     prova("lo stato nasce PRIMA dei menu a tendina (che lo leggono mentre la "
           "pagina nasce: dopo, lo script intero si fermava)", True,
           0 < mini.index("\nconst mappaU = {") < mini.index("\nconst PICKER = {"))
@@ -192104,7 +192126,9 @@ def prove_mappa_unica():
     prova("le frasi nuove ci sono in inglese, spagnolo, tedesco e francese", [],
           sorted(k + " (" + f + ")" for f in voci for k in (
               "Mappa", "Cerca sulla mappa…", "Dove", "Mansione", "Oggetti",
-              "P2P contanti", "Tutto su una mappa sola",
+              "P2P contanti", "Con i filtri del Market",
+              "Con i filtri della sezione", "Con i filtri del P2P",
+              "Tutti i lavori", "Scambio",
               "{} risultati entro {} km da {}",
               "📍 I segnaposto stanno al centro del comune, mai a casa di qualcuno.")
               if k not in voci[f]))
@@ -192115,13 +192139,17 @@ def prove_mappa_unica():
             + _riga_js(mini, "const MAPPA_P2P_LARGO_MIN = ")
             + _riga_js(mini, "const MAPPA_P2P_RAGGIO_PX = ")
             + _riga_js(mini, "const MAPPA_U_RAGGIO_PX = ")
+            + _riga_js(mini, "const MAPPA_SEZ_RAGGIO_PX = ")
+            + _riga_js(mini, "const MAPPA_U_LAVORI = ")
+            + _riga_js(mini, "const mappaULargo = ")
             + "".join(_fn_js(mini, f) for f in (
                 "function proiettaMappaP2P(lat, lon){",
                 "function grappoliMappaP2P(comuni, upp, raggioPx){",
                 "function zoomVistaMappaP2P(v, cx, cy, f){",
                 "function mappaUKm(a, b){",
                 "function mappaUPunti(v, f){",
-                "function mappaUPassa(v, f, senzaTipo){",
+                "function mappaUConTipo(f, k){",
+                "function mappaUPassa(v, f){",
                 "function mappaUElenco(voci){",
                 "function mappaURaggi(lat, km){",
                 "function mappaUTocca(i){",
@@ -192139,18 +192167,24 @@ const out = {};
 const TO = [45.07, 7.69, 'Torino (TO)'], MI = [45.47, 9.19, 'Milano (MI)'], CO = [45.81, 9.09, 'Como (CO)'],
   RM = [41.89, 12.48, 'Roma (RM)'];
 const V = [
-  {k: 'a1', tipo: 'servizi', mansione: 'Riparazioni', punti: [TO]},
+  {k: 'a1', tipo: 'servizi', mansione: 'Riparazioni', lavoro: true, punti: [TO]},
   {k: 'a2', tipo: 'servizi', mansione: 'Lezioni', punti: [TO]},
   {k: 'a3', tipo: 'servizi', mansione: 'Riparazioni', punti: [RM]},
   {k: 'a4', tipo: 'oggetti', mansione: '', punti: [CO]},
-  {k: 'p1', tipo: 'p2p', mansione: '', punti: [MI, RM], testo: 'compra btc p2p contanti di persona milano roma'}];
-const giro = f => { Object.assign(mappaU, {tipo: '', q: '', dove: null, raggio: 50, mansione: ''}, f); return mappaUElenco(V).map(v => v.k).join(); };
+  {k: 'p1', tipo: 'p2p', mansione: '', o: {lato: 'sell'}, punti: [MI, RM], testo: 'compra btc p2p contanti di persona milano roma'}];
+const giro = f => { Object.assign(mappaU, {tipo: '', q: '', dove: null, raggio: 50, mansione: '', lato: '', solo: null}, f); return mappaUElenco(V).map(v => v.k).join(); };
 out.km = [Math.round(mappaUKm(MI, TO)), Math.round(mappaUKm(MI, MI))];
 out.filtri = [giro({}), giro({tipo: 'servizi'}), giro({mansione: 'Riparazioni'}),
   giro({dove: MI, raggio: 50}), giro({dove: MI, raggio: 200}),
   giro({tipo: 'servizi', mansione: 'Riparazioni', dove: MI, raggio: 200}),
   giro({tipo: 'p2p', q: 'Roma contanti'}), giro({tipo: 'p2p', q: 'napoli'}),
   giro({tipo: 'p2p', q: 'roma', dove: TO, raggio: 25})];
+// #84: i lavori, il lato, il filtro della pagina; e cosa cade cambiando tipo
+const solo = {tipo: 'servizi', passa: v => v.k === 'a3'};
+out.arrivo = [giro({tipo: 'servizi', mansione: MAPPA_U_LAVORI}), giro({tipo: 'p2p', lato: 'sell'}),
+  giro({tipo: 'p2p', lato: 'buy'}), giro({tipo: 'servizi', solo}),
+  ...['servizi', 'p2p', ''].map(k => { const g = mappaUConTipo({tipo: 'servizi', mansione: 'Lezioni', lato: 'sell', solo, dove: MI}, k);
+    return [g.tipo, g.mansione, g.lato, !!g.solo, g.dove[2]].join('|'); })];
 // un'offerta con due comuni: nella zona scelta resta solo il suo punto vicino
 out.punti = mappaUPunti(V[4], {dove: MI, raggio: 50}).map(p => p[2]);
 // il cerchio del raggio: un punto a R km a nord e uno a est cadono sul bordo
@@ -192186,6 +192220,10 @@ console.log(JSON.stringify(out));
              "p1", "", ""]
     prova("i filtri valgono INSIEME: tipo, mansione, zona col raggio (i piu' "
           "vicini prima) e testo", buoni, r.get("filtri"))
+    arrivo = ["a1", "p1", "", "a3", "servizi|Lezioni||true|Milano (MI)",
+              "p2p||sell|false|Milano (MI)", "|||false|Milano (MI)"]
+    prova("si arriva gia' filtrati (lavori, lato, filtro della pagina), e «Tutto» "
+          "toglie i filtri ma non il comune", arrivo, r.get("arrivo"))
     prova("di un'offerta con due comuni resta il punto nella zona scelta",
           ["Milano (MI)"], r.get("punti"))
     prova("il cerchio disegnato e' il raggio vero, a nord come a est", [True, True],
@@ -192215,14 +192253,59 @@ console.log(JSON.stringify(out));
     # CONTROPROVE: il banco si accorge di un filtro che non vale insieme agli altri
     for nome, prima, poi in (
             ("il raggio", "return !f.dove || !f.raggio ? v.punti", "return true ? v.punti"),
-            ("la mansione", "if (f.mansione && v.mansione !== f.mansione) return false;", ""),
-            ("il tipo", "if (!senzaTipo && f.tipo && v.tipo !== f.tipo) return false;", "")):
+            ("la mansione", "if (f.mansione && (f.mansione === MAPPA_U_LAVORI ? !v.lavoro : v.mansione !== f.mansione)) return false;", ""),
+            ("il tipo", "if (f.tipo && v.tipo !== f.tipo) return false;", "")):
         if prima not in banco:
             prova(f"controprova: {nome} si trova nel codice", True, False)
             continue
         rotto = _node_banco(banco.replace(prima, poi)) or {}
         prova(f"controprova: senza {nome} la prova dei filtri e' rossa", True,
               rotto.get("filtri") is not None and rotto.get("filtri") != buoni)
+    rotto = (_node_banco(banco.replace("solo: f.solo && f.solo.tipo === k ? f.solo : null", "solo: f.solo")) or {})
+    prova("controprova: se il filtro della pagina non cade cambiando tipo la prova e' rossa",
+          True, rotto.get("arrivo") is not None and rotto.get("arrivo") != arrivo)
+    # --- 6) LE TRE PORTE DI PRIMA, A LEVA ACCESA E SPENTA (#84) ------------------
+    porte = (("async function sezMappaApriChiudi(", "apriMappaSezione"),
+             ("function apriChiudiMappaMerc(", "apriMappaMercato"),
+             ("function apriChiudiMappaP2P(", "apriMappaP2P"))
+    def giro_porte(testo):
+        fuori = []
+        for firma, nuova in porte:
+            k = testo.index(firma)
+            fn = testo[k:testo.index("{", k) + 1]
+            corpo_fn = _fn_js(testo, fn)
+            nome = firma[firma.index("function ") + 9:-1]
+            for leva in ("true", "false"):
+                # dopo il bivio c'e' la mappa di prima: il primo nome che non
+                # e' del bivio la ferma, e vuol dire che ci si e' arrivati
+                x = _node_banco("const mappaUnicaLeva = " + leva + ", fatti = [], haptic = () => {}, "
+                                "sezAperta = 'bnb', sezSt = () => ({});\n"
+                                "const " + nuova + " = () => fatti.push('unica');\n" + corpo_fn
+                                + "\ntry { " + nome + "(); if (!fatti.length) fatti.push('di prima'); }"
+                                " catch (e) { fatti.push('di prima'); }\n"
+                                "console.log(JSON.stringify(fatti));")
+                fuori.append((x or ["?"])[0] if len(x or []) == 1 else x)
+        return fuori
+    attese = ["unica", "di prima"] * 3
+    prova("ritiro a mano, sezioni e P2P: a leva accesa aprono la mappa unica, a leva "
+          "spenta la loro", attese, giro_porte(mini))
+    senza_bivio = mini
+    for _, nuova in porte:
+        senza_bivio = re.sub(r"if \(mappaUnicaLeva\)(\s*\{?\s*(?:return )?" + nuova + ")", r"if (true)\1", senza_bivio)
+    prova("controprova: senza il bivio della leva la prova e' rossa", True,
+          giro_porte(senza_bivio) != attese)
+    # /p2p?mappa=1 alla prima volta: il tour sotto la mappa rompeva l'indietro
+    tour = _fn_js(mini, "function apriTourP2PSePrimaVolta(){")
+    arrivo_js = (_riga_js(mini, "let mappaP2PPartita = ")
+                 + _riga_js(mini, "const mappaInArrivoP2P = "))
+    def tour_fermo(leva, dopo):
+        return _node_banco("const P2P_MAPPA_URL = true, mappaUnicaLeva = " + leva + ";\n" + arrivo_js
+                           + ("mappaP2PPartita = true;\n" if dopo else "")
+                           + "console.log(JSON.stringify(mappaInArrivoP2P()));")
+    prova("da /p2p?mappa=1 il tour della prima volta aspetta la mappa, poi riparte; a leva "
+          "spenta non aspetta", [True, True, False, False],
+          ["mappaInArrivoP2P()) return;" in tour, tour_fermo("true", False),
+           tour_fermo("true", True), tour_fermo("false", False)])
 
 
 def prove_brum_mappa_utile():
