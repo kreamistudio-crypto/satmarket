@@ -20469,20 +20469,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '1a4e34bad0';
+const LINGUA_VER = 'de1d8e7d61';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '91f8266697';
+const LINGUA_VER_ES = 'e75b7eed34';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '2545c8d961';
-const LINGUA_VER_FR = 'cfd6b0de89';
+const LINGUA_VER_DE = '8123a6bfe9';
+const LINGUA_VER_FR = '916c8c1aab';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -106001,7 +106001,7 @@ function schedaOnchainP2P(o){
         /* (19 nov 2026, onchain-tempo-deposito) chi vende non l'ha inviato
            nel tempo per pagare che aveva scelto */
         : o.chiuso_perche === 'invio-scaduto'
-        ? (o.ruolo === 'compratore' ? 'Annullato: non hai inviato il deposito nel tempo che avevi scelto.'
+        ? (o.ruolo === 'compratore' ? (o.invio_scade ? 'Annullato: non hai inviato il deposito in tempo.' : 'Annullato: non hai inviato il deposito nel tempo che avevi scelto.')
            : 'Annullato: chi vende non ha inviato il deposito in tempo. Nessun sats si è mosso.')
         /* (19 nov 2026, recapito-nel-tempo) chi vende non ha scritto dove
            vuole gli euro nel tempo scelto: Barattolo ha firmato il rimborso */
@@ -107021,10 +107021,12 @@ function copiaOnchainP2P(testo){
    visto lo chiude chi se ne accorge (`chiudiFoglioP2P`). */
 let p2pOcDeposito = null, p2pOcDepositoOrologio = null;
 const p2pOcDepositoVisti = new Set();   // gli scambi a cui il foglio si e' gia' aperto da solo
-/* PURA: il deposito ha il tempo corto di chi vende (meno delle sei ore)? */
+/* PURA: passato il tempo del deposito lo scambio si annulla da solo? Col
+   tempo corto di chi vende (meno delle sei ore), e negli acquisti di
+   $₿aratto (`invio_scade`, 23 dic 2026, #63) */
 function depositoColTempoOnchainP2P(o){
   const p = Number(o && o.preso_il) || 0, e = Number(o && o.deposito_entro) || 0;
-  return p > 0 && e > p && e - p < 6 * 3600;
+  return p > 0 && e > p && (e - p < 6 * 3600 || o.invio_scade === true);
 }
 /* PURA: tocca a me depositare? */
 function depositoDaFareOnchainP2P(o){
@@ -109739,6 +109741,19 @@ async function pubAccount(){
   try { await caricaNostrTools(); return String(window.NostrTools.nip19.decode(npub).data).toLowerCase(); }
   catch(e){ return ''; }
 }
+/* PURA: la chiave (hex) di una npub, subito e senza la libreria Nostr: per
+   chi disegna e non puo' aspettare `pubAccount`. '' se non e' una npub */
+function npubInHex(npub){
+  const x = bech32P2P(npub);
+  if (!x || x.hrp !== 'npub' || x.m || x.dati.length !== 52) return '';
+  let hex = '', acc = 0, bit = 0;
+  for (const v of x.dati) {
+    acc = ((acc << 5) | v) & 0xfff;
+    bit += 5;
+    if (bit >= 8) { bit -= 8; hex += ((acc >> bit) & 255).toString(16).padStart(2, '0'); }
+  }
+  return hex;
+}
 async function firmatarioNsecSalvata(){
   const pub = await pubAccount();
   const sk = pub ? nsecSalvate()[pub] : '';
@@ -111329,15 +111344,19 @@ function viaEuroPagaIn(){
    lighting o onchain»). Dal 27 nov l'on-chain era solo la riserva, perche'
    aspetta una conferma: finche' in Lightning c'era qualcosa, un'offerta
    on-chain piu' economica non si vedeva. A parita' di cifra Lightning, piu'
-   veloce. Le due cifre sono nella stessa moneta, coi costi della rete dentro. */
+   veloce. Le due cifre sono nella stessa moneta, coi costi della rete dentro.
+   L'on-chain che vince porta il segno `menoCaro` (`viaEuroRigaOnchain`). */
 function viaEuroMenoCaro(ln, oc){
   if (!ln || !oc) return ln || oc || null;
-  return oc.euro < ln.euro - 1e-9 ? oc : ln;
+  if (!(oc.euro < ln.euro - 1e-9)) return ln;
+  oc.menoCaro = true;
+  return oc;
 }
 /* L'ACQUISTO ON-CHAIN QUI SI CHIUDE? I bitcoin vanno a un indirizzo a tre
    chiavi, e una e' di chi compra. Le 12 parole arrivano (o nascono) da sole
    dentro Telegram, e fuori con la chiave Nostr conservata, che le tiene sui
-   relay; sennò devono stare in questo browser, con la copia che
+   relay (quella dell'account aperto: la chiave di un altro account dello
+   stesso browser non le apre); sennò devono stare in questo browser, con la copia che
    `onchainBackupObbligatorio` pretende, o si chiederebbero a chi paga in
    euro. Dove non si chiude, o dopo due «no» in questa visita
    (`viaEuroOcNonVa`), davanti resta Lightning; senza Lightning l'on-chain si
@@ -111346,7 +111365,8 @@ let viaEuroOcNo = 0;
 function viaEuroOcQui(){
   if (viaEuroOcNo >= 2) return false;
   if (cloudTelegram()) return true;
-  if ((myNpubAccesso || myNpubVerified) && Object.keys(nsecSalvate()).length) return true;
+  const npub = myNpubAccesso || (myNpubVerified ? myNpub : '');   // la stessa di `pubAccount`
+  if (npub && nsecSalvate()[npub.startsWith('npub1') ? npubInHex(npub) : npub.toLowerCase()]) return true;
   let copie = null;
   try { copie = JSON.parse(localStorage.getItem(walletCopieChiave())); } catch(e) {}
   return !!(onchainSemeLocale() && copie && (copie.relay || copie.provata));
@@ -111494,7 +111514,7 @@ function viaEuroRigheCoin(righe, vc, r, onchain){
   const miei = p2pOnchainLibro && Array.isArray(p2pOnchainLibro.miei) ? p2pOnchainLibro.miei : [];
   for (const x of righe || []) {
     if (!x || x.lato !== 'sell' || x.mercato !== true || x.cauzione_chiesta === true) continue;
-    if (miei.indexOf(String(x.ordine)) >= 0 || Number(x.filtro) > 0 || pausaOnchainP2P(x)) continue;
+    if (miei.indexOf(String(x.ordine)) >= 0 || Number(x.filtro) > 0 || pausaOnchainP2P(x) || x.a_vuoto === true) continue;
     if (typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(x)) continue;
     const c = typeof ordineCoinDaPmP2P === 'function' ? ordineCoinDaPmP2P(x.metodi) : null;
     if (!c || c.cod !== vc.cod) continue;
@@ -112281,7 +112301,7 @@ function renderViaEuro(){
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : vcO ? esc(segno) : 'euro') + '.</div>'
     + metodi
-    + viaEuroRigaTempo(o)
+    + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
 /* il foglio di un acquisto diviso: la cifra, il prezzo e il cambio, il
@@ -112312,7 +112332,7 @@ function renderViaEuroDiviso(box, o){
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
     + metodi
-    + viaEuroRigaTempo(o)
+    + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
 function viaEuroMetodoParte(i, m){
@@ -112338,6 +112358,14 @@ function viaEuroRigaTempo(o){
       + '</b> per pagare: il tempo parte quando tocchi «Continua».</span></div>';
   return rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0,
                                     recapitoEntro: 0, minutiPagare: min});
+}
+/* PURA: ON-CHAIN SI ASPETTA DI PIU' (23 dic 2026, #63, testi approvati da
+   Andrea), la riga prima di «Continua». «Costa meno» si dice solo quando
+   un'offerta Lightning c'era e costava di piu': da sola, l'on-chain non ha
+   con chi confrontarsi */
+function viaEuroRigaOnchain(o){
+  return o && o.onchain ? '<div class="via-euro-sotto">'
+    + (o.menoCaro ? '₿ On-chain: costa meno, ma può volerci qualche ora.' : '₿ Pagamento on-chain: può volerci qualche ora.') + '</div>' : '';
 }
 /* «NON HO REVOLUT» E' TOLTO (4 dic 2026, Andrea dalla prova: «ognuno
    sceglie in base a quello che ha»): chi non ha nessuno dei metodi torna
@@ -113029,7 +113057,16 @@ function viaEuroPassoOrdine(p){
   if (passo === 'attesa')
     return {orma, html: '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3>'
       + '<p>Fra poco ti diciamo dove mandare i ' + euro + ' ' + viaEuroSegno(p) + '. Puoi chiudere l\'app: ti avvisiamo noi.</p></div>'
-      + '<div class="pe-info">⏱<span>Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.</span></div>'};
+      /* ON-CHAIN DA UNA PERSONA DEL P2P (23 dic 2026, #63, testo approvato
+         da Andrea): chi vende ha sei ore per inviare i bitcoin
+         (`P2P_ONCHAIN_ORE_DEPOSITO`), poi lo scambio si annulla da solo.
+         Inviati i bitcoin la frase non vale piu'; dal salvadanaio non si
+         aspetta nessuno */
+      + '<div class="pe-info">⏱<span>'
+      + (p.daInviare ? 'Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, l\'ordine si annulla e non hai pagato niente.'
+         : p.oc ? 'Di solito ci vogliono pochi minuti. Se non si parte, l\'ordine si annulla e non hai pagato niente.'
+         : 'Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.')
+      + '</span></div>'};
   /* IN USDT (7 dic 2026, cantiere sbaratto-usdt): la rete nel titolo, il
      riquadro dell'indirizzo col QR, i due avvisi, l'id della transazione
      e il gesto della sua strada (`viaEuroUsdtPaga`) */
@@ -115593,7 +115630,9 @@ function viaEuroOcId(id){
 /* GLI ORDINI ON-CHAIN DEL LIBRO, vestiti come quelli di Lightning per
    `viaEuroScelta`: chi vende bitcoin a prezzo di mercato, senza cauzione
    (chi paga in euro sats non ne ha), senza filtro, non miei, non in pausa,
-   non Barattozon. L'intervallo: `euro_min` e' il «Da», `euro` il «Fino a». */
+   non Barattozon, non di chi poche ore fa non ha depositato (`a_vuoto`, dal
+   server: 23 dic 2026, #63). L'intervallo: `euro_min` e' il «Da», `euro` il
+   «Fino a». */
 function viaEuroOrdiniOc(){
   if (!myViaEuroOc || !p2pOnchainLibro || !Array.isArray(p2pOnchainLibro.eventi)) return [];
   const miei = Array.isArray(p2pOnchainLibro.miei) ? p2pOnchainLibro.miei : [];
@@ -115601,7 +115640,7 @@ function viaEuroOrdiniOc(){
   for (const r of p2pOnchainLibro.eventi) {
     if (!r || r.lato !== 'sell' || r.mercato !== true || r.cauzione_chiesta === true) continue;
     if (miei.indexOf(String(r.ordine)) >= 0 || Number(r.filtro) > 0 || r.coin) continue;
-    if (pausaOnchainP2P(r)) continue;   // il server non lo fa prendere (23 dic 2026)
+    if (pausaOnchainP2P(r) || r.a_vuoto === true) continue;   // il server non lo fa prendere, o non ha depositato (23 dic 2026)
     if (typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(r)) continue;
     const inter = Number(r.euro_min) > 0 && Number(r.euro) > Number(r.euro_min);
     /* col premio a fasce (7 dic 2026) una riga per fascia (`pezziFasceP2P`) */
@@ -115664,7 +115703,7 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   /* scaduto si richiede, e intanto vale quello di prima (23 dic 2026, #61):
      sennò al tocco tornerebbe per un attimo l'offerta Lightning piu' cara */
   const pr = viaEuroOcPronto[venditore];
-  if (!pr || Date.now() - pr.quando > 10 * 60000) viaEuroOcChiediPronto({sellerId: venditore}, sats);
+  if (!pr || !(Date.now() - pr.quando <= 10 * 60000)) viaEuroOcChiediPronto({sellerId: venditore}, sats);
   if (!pr || !pr.pronto) return null;
   const chiesti = sats + (Number(pr.quota_sats) || 0) + (Number(pr.margine_sats) || 0);
   const minimo = Number(p2pOnchainLibro.minSats) || 10000;
@@ -115695,7 +115734,11 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   return meglio;
 }
 /* /onchain/pronto di questo venditore, al piu' una volta al minuto: a
-   risposta arrivata si ridisegnano la cassa e il foglio della fattura */
+   risposta arrivata si ridisegnano la cassa e il foglio della fattura.
+   SENZA UNA RISPOSTA (la rete che cade, un errore del server) vale quella
+   di prima e si richiede dopo un minuto (23 dic 2026, #63): contava come
+   «no» per dieci minuti, e tornava l'offerta Lightning piu' cara. Il 404
+   invece e' una risposta: a chi guarda l'on-chain non c'e'. */
 function viaEuroOcChiediPronto(l, sats){
   const v = l && l.sellerId;
   if (!v) return;
@@ -115704,11 +115747,12 @@ function viaEuroOcChiediPronto(l, sats){
   viaEuroOcPronto[v] = Object.assign({}, prima || {}, {inVolo: true, tentato: Date.now()});
   fetch(`${API_BASE}/onchain/pronto/${v}?sats=${Math.max(0, Math.floor(Number(sats) || 0))}`,
         {headers: {'X-Tg-Init-Data': authHdr()}})
-    .then(r => r.ok ? r.json() : {pronto: false})
-    .catch(() => ({pronto: false}))
+    .then(r => r.ok ? r.json() : r.status === 404 ? {pronto: false} : null)
+    .catch(() => null)
     .then(x => {
-      viaEuroOcPronto[v] = Object.assign({}, x || {}, {quando: Date.now(), tentato: Date.now()});
-      viaEuroDopoLibro();
+      viaEuroOcPronto[v] = Object.assign({}, x || prima || {}, {tentato: Date.now()}, x ? {quando: Date.now()} : {});
+      if (x) viaEuroDopoLibro();
+      else setTimeout(viaEuroDopoLibro, 61000);
     });
 }
 /* «CONTINUA» SU UN ORDINE ON-CHAIN: l'ordine on-chain dell'oggetto (dal
@@ -115806,6 +115850,8 @@ function viaEuroOcComeLn(r){
           /* il server lo chiama `metodo_scelto` (revisione del 4 dic) */
           metodoScelto: (r && (r.metodo_scelto || r.metodo)) || '',
           campiLoro: r && r.recapito ? {euro: {testo: String(r.recapito)}} : {},
+          /* (23 dic 2026, #63) chi vende deve ancora inviare i bitcoin */
+          daInviare: !!r && r.stato === 'preso' && !(Number(r.visti_sats) > 0),
           pagaEntro: Number(r && r.paga_entro) || 0};
 }
 /* lo scambio on-chain di $₿aratto che salda l'ordine on-chain `ocId` del
@@ -115917,7 +115963,7 @@ function renderViaEuroPassoOc(){
   const o = (p2pOnchainMiei || []).find(x => Number(x.id) === id) || null;
   const passo = viaEuroPassoOc(o);
   const aspetta = viaEuroAspettaRete(o);
-  const orma = 'oc:' + passo + ':' + (o ? o.stato + ':' + (o.recapito ? 1 : 0) : '') + (aspetta ? ':rete' : '');
+  const orma = 'oc:' + passo + ':' + (o ? o.stato + ':' + (o.recapito ? 1 : 0) + (Number(o.visti_sats) > 0 ? ':visti' : '') : '') + (aspetta ? ':rete' : '');
   if (!box || orma === viaEuroOrma) return;
   viaEuroOrma = orma;
   if ((passo === 'fine' && !aspetta) || passo === 'pagina') {

@@ -57118,9 +57118,10 @@ def _leve_stato():
                   globals().get("P2P_ONCHAIN_DEPOSITO_COL_TEMPO", True),
                   acceso="chi vende on-chain col suo tempo per pagare deve "
                          "inviare il deposito entro quel tempo, sennò lo "
-                         "scambio si annulla da solo",
+                         "scambio si annulla da solo; negli acquisti "
+                         "$₿aratto anche con le sei ore di serie",
                   spento="chi vende on-chain ha sempre sei ore per il "
-                         "deposito"),
+                         "deposito, e lo scambio non si annulla da solo"),
             # LA CAUZIONE A SCELTA DI CHI PUBBLICA (18 nov 2026)
             _leva("Cauzione on-chain a scelta di chi pubblica",
                   "P2P_ONCHAIN_CAUZIONE_A_SCELTA", P2P_ONCHAIN_CAUZIONE_A_SCELTA,
@@ -114373,14 +114374,15 @@ def _righe_sbaratto_salvadanai(offerte, fonte: str) -> list:
 def _righe_sbaratto_onchain(libro) -> list:
     """PURA: la busta di `_p2p_onchain_libro` di UNA persona → le offerte
     che $₿aratto prende on-chain: il gemello di `viaEuroOrdiniOc` (a
-    mercato, senza cauzione, senza filtro, non mie), meno chi e' in pausa."""
+    mercato, senza cauzione, senza filtro, non mie), meno chi e' in pausa e
+    chi non ha depositato (`_p2p_onchain_a_vuoto`)."""
     libro = libro or {}
     miei = set(libro.get("miei") or [])
     fuori = []
     for r in libro.get("eventi") or []:
         if r.get("lato") != "sell" or r.get("mercato") is not True \
                 or r.get("cauzione_chiesta") is True or int(r.get("filtro") or 0) > 0 \
-                or r.get("ordine") in miei or r.get("pausa_fino"):
+                or r.get("ordine") in miei or r.get("pausa_fino") or r.get("a_vuoto"):
             continue
         hi, lo = float(r.get("euro") or 0), float(r.get("euro_min") or 0)
         riga = _riga_sbaratto("oc", r["id"], str(r.get("fiat") or "EUR"), r.get("metodi"),
@@ -162372,6 +162374,7 @@ P2P_ONCHAIN_PREFISSO = "bar-onchain-"   # il `d` del 38383: nostro, riconoscibil
 # 2-di-3 nasce alla presa
 P2P_ONCHAIN_ORE_LIBRO = 168
 P2P_ONCHAIN_ORE_DEPOSITO = 6    # dalla presa: entro quando il deposito va confermato
+SBARATTO_OC_A_VUOTO_S = 6 * 3600   # per quanto $₿aratto non ripropone chi non ha depositato
 # IL DEPOSITO COL TEMPO DI CHI PUBBLICA (19 nov 2026, cantiere onchain-tempo-
 # deposito; Andrea, scheda «Sì, deve inviarlo entro quel tempo», e «per
 # l'onchain il tempo minimo [...] per entrambi le parti è 30 minuti»): chi
@@ -162379,7 +162382,8 @@ P2P_ONCHAIN_ORE_DEPOSITO = 6    # dalla presa: entro quando il deposito va confe
 # il deposito entro quel tempo (basta vederlo in rete: la conferma arriva
 # quando arriva), non piu' entro sei ore; e on-chain il tempo per pagare
 # non scende sotto i 30 minuti, per tutti e due. Passato il tempo senza un
-# sats in rete, la ronda annulla lo scambio (`_p2p_onchain_chiudi_invii_mancati`).
+# sats in rete, la ronda annulla lo scambio (`_p2p_onchain_chiudi_invii_mancati`);
+# un acquisto di $₿aratto anche con le sei ore di sempre (23 dic 2026, #63).
 try:
     from config import P2P_ONCHAIN_DEPOSITO_COL_TEMPO   # la leva: False = sei ore come prima
     P2P_ONCHAIN_DEPOSITO_COL_TEMPO = P2P_ONCHAIN_DEPOSITO_COL_TEMPO is not False
@@ -163392,6 +163396,15 @@ def p2p_onchain_secondi_deposito(o, depositante: int) -> int:
         return ore
     minuti = int(_p2p_onchain_minuti(o) or 0)
     return min(ore, minuti * 60) if minuti > 0 else ore
+
+
+def p2p_onchain_invio_scade(o) -> bool:
+    """PURA: un acquisto di $₿aratto? Allora, passato `deposito_entro` senza
+    sats in rete, lo scambio si annulla da solo anche con le sei ore di
+    sempre (23 dic 2026, #63): chi paga in euro non ha un «Annulla», e il
+    suo ordine restava appeso. Sotto la leva del deposito col tempo."""
+    return (bool(globals().get("P2P_ONCHAIN_DEPOSITO_COL_TEMPO", False))
+            and int(_p2p_onchain_campo(o, "via_euro_ordine", 0) or 0) > 0)
 
 
 def _p2p_onchain_minuti(o) -> int:
@@ -164607,12 +164620,18 @@ def testo_tempo_deposito_onchain(o, dep: int) -> str:
     ore: «poi chi compra può rinunciare», come sempre. Il tempo scelto da
     chi pubblica (19 nov 2026, `p2p_onchain_secondi_deposito`): basta
     INVIARLO entro quel tempo, la conferma arriva dopo; sennò lo scambio si
-    annulla da solo."""
+    annulla da solo. Un acquisto di $₿aratto si annulla da solo anche con le
+    sei ore (23 dic 2026, #63), e chi vende lo deve sapere."""
     sec = int(_p2p_onchain_campo(o, "deposito_entro", 0) or 0) \
         - int(_p2p_onchain_campo(o, "preso_il", 0) or 0)
-    if sec <= 0 or sec >= int(P2P_ONCHAIN_ORE_DEPOSITO) * 3600:
+    corto = 0 < sec < int(P2P_ONCHAIN_ORE_DEPOSITO) * 3600
+    if not corto and not (sec > 0 and p2p_onchain_invio_scade(o)):
         return (f"\n\n⏳ <b>Hai {P2P_ONCHAIN_ORE_DEPOSITO} ore</b>, "
                 "poi chi compra può rinunciare.")
+    if not corto:
+        return (f"\n\n⏳ <b>Hai {_durata_detta_p2p(sec)}</b> per inviarlo: basta "
+                "che la transazione parta, la conferma può arrivare dopo. Se non "
+                "la invii in tempo lo scambio si annulla.")
     return (f"\n\n⏳ <b>Hai {_durata_detta_p2p(sec)}</b> per inviarlo, il tempo "
             "per pagare che hai scelto: basta che la transazione parta, la conferma "
             "può arrivare dopo. Se non la invii in tempo lo scambio si annulla.")
@@ -164899,6 +164918,32 @@ def oltre_foto_doppia_oc(o) -> bool:
         _p2p_onchain_cambio(o))
 
 
+def _p2p_onchain_a_vuoto(con, adesso: int) -> dict:
+    """Chi vende bitcoin on-chain e ha lasciato uno scambio senza deposito:
+    {chi vende: {chi aveva preso: fino a quando}}, con la chiave 0 = tutti.
+    $₿ARATTO NON LO RIPROPONE (23 dic 2026, #63): sceglie sempre l'offerta
+    che costa meno, e chi pubblica il prezzo piu' basso e poi non deposita
+    tornava davanti subito (chi compra annulla, e il suo ordine rinasce nel
+    libro). Annullato prima del tempo vale solo per chi aveva preso, sennò
+    basterebbe prendere e annullare per togliere un venditore agli altri; col
+    tempo del deposito finito vale per tutti, anche a scambio ancora aperto.
+    Nel P2P non cambia niente: la card si vede e si prende come prima."""
+    fuori = {}
+    for r in con.execute(
+            "SELECT maker_id, taker_id, chiuso_il, deposito_entro FROM p2p_onchain_ordini"
+            " WHERE depositante_id=maker_id AND COALESCE(taker_id,0)<>0"
+            " AND COALESCE(visti_sats,0)=0 AND COALESCE(ricevuti_sats,0)=0"
+            " AND ((stato='annullato' AND chiuso_il>?)"
+            " OR (stato='preso' AND deposito_entro>0 AND deposito_entro<=?))",
+            (int(adesso) - SBARATTO_OC_A_VUOTO_S, int(adesso))).fetchall():
+        fine = int(r["chiuso_il"] or 0) or int(adesso)
+        di = fuori.setdefault(int(r["maker_id"]), {})
+        scaduto = 0 < int(r["deposito_entro"] or 0) <= fine
+        for chi in (int(r["taker_id"]), 0) if scaduto else (int(r["taker_id"]),):
+            di[chi] = max(di.get(chi, 0), fine + SBARATTO_OC_A_VUOTO_S)
+    return fuori
+
+
 def _p2p_onchain_rifai_foto() -> None:
     """Gli ordini DA PRENDERE adesso, con chi li ha pubblicati (resta in
     memoria, non esce mai intero: la rotta ne da' a ciascuno i suoi)."""
@@ -164926,6 +164971,10 @@ def _p2p_onchain_rifai_foto() -> None:
                         pause[maker] = 0
             for o, maker, _ in foto:
                 o["_pausa_fino"] = pause.get(maker, 0)
+            # ...e chi ha lasciato uno scambio senza deposito (23 dic 2026)
+            vuoti = _p2p_onchain_a_vuoto(con, adesso)
+            for o, maker, _ in foto:
+                o["_a_vuoto"] = vuoti.get(maker) or {}
             # IL NEGOZIO di chi pubblica (12 nov 2026, Andrea sul collaudo:
             # «quando clicco sulla faccia si apre l'ordine e non l'utente»):
             # il volto della card on-chain e' una porta come quello di
@@ -165056,6 +165105,10 @@ def _p2p_onchain_libro(chi: int) -> dict:
         if int(o.get("_pausa_fino") or 0) > adesso and not p2p_onchain_tab_scade(o) \
                 and not p2p_onchain_tab_compra(o):
             riga["pausa_fino"] = int(o["_pausa_fino"])
+        # non ha depositato: lo salta $₿aratto (23 dic 2026, #63), il P2P no
+        vuoto = o.get("_a_vuoto") or {}
+        if chi and max(vuoto.get(0, 0), vuoto.get(int(chi), 0)) > adesso:
+            riga["a_vuoto"] = True
         eventi.append(riga)
         if chi and maker == int(chi):
             miei.append(o["ordine"])
@@ -165284,6 +165337,9 @@ def _p2p_onchain_per(con, o, tg_id: int, admin: bool = False) -> dict:
         # di «Rispetto al mercato della presa» negli ordini a prezzo fisso
         "cambio_presa": float(_p2p_onchain_campo(o, "cambio_presa", 0) or 0),
         "deposito_entro": int(o["deposito_entro"] or 0),
+        # (23 dic 2026, #63) ...e dopo si annulla da solo, anche con le sei
+        # ore di sempre: il foglio del deposito lo dice a chi vende
+        "invio_scade": globals().get("p2p_onchain_invio_scade", lambda x: False)(o),
         "depositato_il": int(o["depositato_il"] or 0),
         # (17 nov 2026) il tempo per pagare: la card e la pagina lo contano
         "paga_entro": p2p_onchain_paga_entro(o),
@@ -171652,17 +171708,23 @@ async def _p2p_onchain_chiudi_depositi_mancati(adesso: int) -> int:
 # preso torna col giro delle cauzioni (lo scambio e' chiuso senza
 # deposito: non si perde). Solo le vendite col tempo scelto: le sei ore di
 # sempre restano a «Rinuncia: il deposito non è arrivato», a mano.
+# E GLI ACQUISTI DI $₿ARATTO, SEMPRE (23 dic 2026, #63; Andrea: «va bene come
+# dici tu»): chi paga un oggetto in euro quel tasto non lo vede, e finche' lo
+# scambio era vivo il suo ordine non si poteva annullare. Passate le sei ore
+# lo scambio si chiude qui, e l'ordine dell'oggetto al giro di
+# `onchain_controlla`. Un deposito gia' partito ferma tutto, come sopra.
 def _p2p_onchain_invii_mancati(con, adesso: int) -> list:
     """Gli scambi dove deposita chi ha pubblicato, col tempo per inviare
-    finito (piu' `P2P_ONCHAIN_INVIO_MARGINE_S`) e niente in rete: le righe,
-    senza toccarle."""
+    finito (piu' `P2P_ONCHAIN_INVIO_MARGINE_S`) e niente in rete: quelli col
+    tempo scelto e gli acquisti di $₿aratto. Le righe, senza toccarle."""
     if not globals().get("P2P_ONCHAIN_DEPOSITO_COL_TEMPO", False):
         return []
     return [dict(o) for o in con.execute(
         "SELECT * FROM p2p_onchain_ordini WHERE stato='preso' AND deposito_entro>0"
-        " AND deposito_entro<=? AND deposito_entro-preso_il<?"
+        " AND deposito_entro<=? AND (COALESCE(via_euro_ordine,0)>0"
+        " OR (deposito_entro-preso_il<? AND COALESCE(minuti_pagare,0)>0))"
         " AND COALESCE(visti_sats,0)=0 AND COALESCE(ricevuti_sats,0)=0"
-        " AND depositante_id=maker_id AND COALESCE(minuti_pagare,0)>0"
+        " AND depositante_id=maker_id"
         " AND COALESCE(paycode,'')='' AND COALESCE(tab_min_cent,0)=0"
         " AND COALESCE(proposta_psbt,'')='' AND COALESCE(decisione_da,0)=0"
         " ORDER BY id LIMIT 20",

@@ -2272,3 +2272,9 @@ frase: Nel 🪂 Paracadute del Salvadanaio $₿aratto ora puoi scegliere «A pre
 dove: Pagina $₿aratto → Salvadanaio → «Paracadute» → «A prezzo».
 leva: SALVADANAIO_PARACADUTE
 pubblico: sì
+
+## 2026-12-23 · sbaratto-onchain-sei-ore
+frase: Paghi in euro e vince un'offerta on-chain? Una riga prima di «Continua» ti dice che costa meno, ma può volerci qualche ora. Chi ti vende i bitcoin ha al massimo 6 ore per inviarli: se non lo fa l'ordine si annulla da solo, non hai pagato niente, e per qualche ora la cassa ti propone altri.
+dove: un articolo → la cassa → «Non hai sats?» → il tasto «$₿aratto» → la riga sopra «Continua»; poi la pagina del pagamento, sotto «Stiamo preparando il pagamento».
+leva: P2P_ONCHAIN_DEPOSITO_COL_TEMPO accesa di serie
+pubblico: no

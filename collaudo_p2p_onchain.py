@@ -883,6 +883,102 @@ def main():
           (ob6["stato"], ob6.get("chiuso_perche"),
            detto_a(999, "Il tempo per inviare il deposito è finito"),
            detto_a(888, "Chi vende non ha inviato il deposito"), rinato6))
+
+    # $₿ARATTO E CHI NON DEPOSITA (23 dic 2026, #63). Chi compra col $₿aratto
+    # sceglie sempre l'offerta meno cara: chi non deposita non gli torna
+    # davanti, e un acquisto senza deposito si annulla da solo a sei ore
+    print("\n[$₿aratto: chi vende non deposita]")
+
+    def sql(q, *v):
+        con = SRV.db()
+        try:
+            righe = con.execute(q, v).fetchall()
+            con.commit()
+            return righe
+        finally:
+            con.close()
+
+    def a_vuoto():
+        """Chi vede il segno sugli ordini di Andrea: chi aveva preso (888),
+        un altro (777), chi non e' entrato (0)."""
+        SRV._p2p_onchain_rifai_foto()
+        return [[e.get("a_vuoto", False) for e in libro(tg)["onchain"]["eventi"]]
+                for tg in (888, 777, 0)]
+    prova("chi ha lasciato scadere il tempo del deposito non si ripropone a nessuno (gli "
+          "scambi qui sopra)", [[True], [True], [False]],
+          (pubblica(999, metodi=["Revolut"]), a_vuoto())[1])
+    sql("UPDATE p2p_onchain_ordini SET chiuso_il=chiuso_il-6*3600-1 WHERE chiuso_il>0")
+    prova("...e sei ore dopo torna per tutti", [[False]] * 3, a_vuoto())
+    o8 = libro(888)["onchain"]["eventi"][0]
+    gesto(888, o8["id"], "prendi")
+    gesto(888, o8["id"], "annulla")
+    prova("preso e annullato prima del tempo: l'ordine rinasce nel libro, e il segno lo vede "
+          "solo chi l'aveva preso", [[True], [False], [False]], a_vuoto())
+    gesto(999, libro(999)["onchain"]["eventi"][0]["id"], "annulla")
+
+    def acquisto(passate, **k):
+        """Una vendita con 14 ore per pagare (il deposito ne ha 6), presa da
+        chi compra col $₿aratto `passate` secondi oltre le sei ore."""
+        o = pubblica(999, sats=30000, euro_cent=2700, metodi=["Revolut"], minuti_pagare=840).json()
+        gesto(888, o["id"], "prendi")
+        x = uno(999, o["id"])
+        assert x["deposito_entro"] - x["preso_il"] == 21600
+        ora = int(time.time())
+        sql("UPDATE p2p_onchain_ordini SET preso_il=?, deposito_entro=?, via_euro_ordine=?, incasso_tipo=?"
+            " WHERE id=?", ora - 21600 - passate, ora - passate, k.get("ve", 0),
+            "via_euro" if k.get("ve") else "", o["id"])
+        return x
+
+    # l'ordine dell'oggetto, che aspetta quei bitcoin su un indirizzo suo
+    ind = sql("SELECT id FROM onchain_indirizzi WHERE id NOT IN (SELECT indirizzo_id FROM onchain_ordini)"
+              " ORDER BY id LIMIT 1")[0][0]
+    MONETE.pop(sql("SELECT indirizzo FROM onchain_indirizzi WHERE id=?", ind)[0][0], None)
+    ora = int(time.time())
+    con = SRV._onchain_db_ordini()
+    ve = con.execute(
+        "INSERT INTO onchain_ordini(indirizzo_id,annuncio_id,compratore_id,venditore_id,prezzo_sats,"
+        "margine_sats,importo_sats,incasso,rimborso,scade,creato,aggiornato) VALUES(?,1,888,777,29000,500,"
+        "29500,'','',?,?,?)", (ind, ora + 3600, ora - 21600, ora)).lastrowid
+    con.commit()
+    con.close()
+    normale, compra, ultimo = acquisto(360), acquisto(360, ve=ve), acquisto(360, ve=ve + 1)
+    presto = acquisto(120, ve=ve + 2)
+    paga(ultimo, confermata=False)      # i bitcoin sono partiti a ridosso delle sei ore
+    stati = lambda: [uno(999, x["id"])["stato"] for x in (normale, compra, ultimo, presto)]
+
+    async def muta(indirizzo):
+        raise RuntimeError("mempool non risponde")
+    SRV.onchain_mempool_utxo = muta
+    asyncio.run(SRV._p2p_onchain_ronda())
+    prova("sei ore passate ma mempool non risponde: non si annulla alla cieca", ["preso"] * 4, stati())
+    SRV.onchain_mempool_utxo = utxo_finte
+    banco.DETTO.clear()
+    # solo la chiusura, non la ronda intera: li' i bitcoin partiti all'ultimo
+    # li avrebbe gia' visti il giro di prima, e la sua guardia non si proverebbe
+    prova("la chiusura annulla da sola l'acquisto $₿aratto senza deposito; non quello coi "
+          "bitcoin partiti un attimo fa, non prima dei cinque minuti di margine, non uno "
+          "scambio normale", (1, ["preso", "annullato", "preso", "preso"]),
+          (asyncio.run(SRV._p2p_onchain_chiudi_invii_mancati(int(time.time()))), stati()))
+    prova("...chi vende sa di non inviare piu', chi paga in euro lo legge con le parole sue, "
+          "senza sats", ("invio-scaduto", True, True, False),
+          (uno(999, compra["id"]).get("chiuso_perche"),
+           detto_a(999, "Il tempo per inviare il deposito è finito"),
+           detto_a(888, "Il pagamento in euro è stato annullato"), detto_a(888, "sats")))
+    prova("...il foglio del deposito di chi vende lo sa da prima (`invio_scade`), lo scambio "
+          "normale no", [True, False],
+          [uno(999, x["id"])["invio_scade"] for x in (ultimo, normale)])
+    prova("...e l'ordine dell'oggetto si chiude al suo giro: chi compra non resta appeso",
+          "annullato", asyncio.run(SRV.onchain_controlla(ve)))
+    paga(ultimo)
+    asyncio.run(SRV._p2p_onchain_ronda())
+    prova("...i bitcoin arrivati all'ultimo si confermano, e quell'acquisto va avanti",
+          "depositato", uno(999, ultimo["id"])["stato"])
+    sql("UPDATE p2p_onchain_ordini SET stato='annullato', chiuso_il=? WHERE id IN (?,?,?)",
+        ora - 7 * 3600, normale["id"], ultimo["id"], presto["id"])
+    sql("UPDATE p2p_onchain_ordini SET chiuso_il=chiuso_il-6*3600-1 WHERE id=?", compra["id"])
+    sql("DELETE FROM onchain_ordini WHERE id=?", ve)
+    MONETE.pop(ultimo["indirizzo"]["indirizzo"], None)
+    SRV._p2p_onchain_rifai_foto()
     SRV.P2P_TEMPO_PER_PAGARE = prima_tempo
 
     # ---- 9) la scadenza nel libro e la ronda ------------------------------
