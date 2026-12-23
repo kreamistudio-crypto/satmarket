@@ -18,8 +18,12 @@ NUMERI DI OGGI (valgono più del libro, se i due non coincidono):
 - Codici e buoni digitali al primo acquisto (chi non ha ancora concluso nessun acquisto): {}
 - Vendere codici e buoni con la consegna digitale: {}
 - Più codici nello stesso ordine (es. 10 buoni), un codice alla volta: {}. Chi vende scrive un codice per riquadro; chi compra apre il primo, lo prova e tocca «Funziona» per vedere il successivo. Ogni codice ha {} ore per una disputa; passate quelle conta come buono, e se il successivo non si apre entro altre {} ore i sats vanno a chi vende. In disputa i codici confermati sono pagati a chi vende, quelli mai aperti tornano a chi compra, e il moderatore decide solo sul codice contestato.
-- Scambio P2P (bitcoin per euro con altre persone): {}.{}
-- P2P in contanti di persona: massimo {} € per scambio.
+- Scambio P2P (bitcoin per euro con altre persone): {}.
+- Tetto per ordine nel P2P in Lightning: {}.
+- Tetto per ordine nel P2P on-chain (a parte da quello Lightning): {}.
+nessun tetto in euro
+- P2P in contanti di persona: {}
+- Limiti della pagina «Swap»: da {}; se il servizio che lo fa ha limiti più stretti valgono i suoi. Commissione di Barattolo: {} (restano quella del servizio e la rete).
 - Pagina «Swap» (cambiare i propri sats fra Lightning e on-chain): {}.
 - Swap degli incassi verso bitcoin on-chain: {}.
 - Pagare un ordine in bitcoin on-chain: {}.

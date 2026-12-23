@@ -1009,7 +1009,7 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   `LIQUIDITA_USCITA_MIN = 400000`
   `LIQUIDITA_USCITA_CANALE = True`
   e `sudo systemctl restart barattolo`. La quarta domanda vuole
-  `P2P_MAX_EURO` scritto (250); gli avvisi partono solo a guardia
+  `P2P_MAX_EURO` scritto (500 dal 5 dic 2026, prima 250); gli avvisi partono solo a guardia
   accesa (`GUARDIA_LIQUIDITA = True`), e `/canali` nel bot mostra le
   due voci anche a guardia spenta. RITORNO: via le due righe e
   riavvio.
@@ -3837,9 +3837,11 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   disputa vera resta l'accordo fra le parti.
 
 - IL CONTANTI DI PERSONA (30 set 2026; perché in CANTIERI, «Il contanti
-  di persona nel P2P»). IL TETTO è `P2P_CONTANTI_MAX_EURO` e vale **250
-  anche senza la riga nel config del VPS**: non serve aggiungere niente
-  per il lancio. Per cambiarlo, la riga nel config (`P2P_CONTANTI_MAX_
+  di persona nel P2P»). IL TETTO è `P2P_CONTANTI_MAX_EURO`: **1000 €
+  nel config del VPS** (al 23 dic 2026), 250 nel codice se la riga manca.
+  Vale insieme al tetto della rete, vince il più stretto: oggi 500 € in
+  Lightning (`P2P_MAX_EURO`) e 999 € on-chain (`P2P_ONCHAIN_MAX_EURO`).
+  Per cambiarlo, la riga nel config (`P2P_CONTANTI_MAX_
   EURO = 200`, o `0` per spegnerlo) e `sudo systemctl restart barattolo`;
   il pannello «⚙️ Stato delle leve» dice il valore VIVO («Tetto contanti
   di persona (€)»). Sta SOTTO `P2P_MAX_EURO` quando quello è acceso.
@@ -5403,10 +5405,24 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   LNbits. Lo stato VIVO sta nel pannello «⚙️ Stato delle leve», gruppo
   «⚡ Indirizzo Lightning di casa».
 
+- LO SWAP, STATO DI OGGI (23 dic 2026, #70): le voci qui sotto, fino a «IL
+  P2P SULL'ALTRA RETE» compresa, sono il diario di quando sono nate, a
+  leve spente: dove dicono «resta spenta», «oggi spenta», «non cambia
+  niente» o «atteso oggi: niente» valgono per quel giorno. DALL'11 NOV
+  2026 LO SWAP È APERTO A TUTTI: sul VPS `SWAP_ATTIVO = True`,
+  `SWAP_SOLO_MODERATORI = False`, `CAMBIO_LIBERO_ATTIVO = True`,
+  `CAMBIO_LIBERO_SOLO_MODERATORI = False`, nelle due direzioni
+  (`CAMBIO_BTC_LN_ATTIVO`), da 25.000 a 1.000.000 sats a swap
+  (`CAMBIO_LIBERO_MAX_SATS`; 500.000 nel codice), 5 al giorno a persona,
+  `SWAP_FEE_PERCENTO` 0. L'altra rete nel P2P è aperta a tutti dal 16 nov
+  (`P2P_ALTRA_RETE_SOLO_MODERATORI = False`, tetto 999 € con
+  `P2P_ALTRA_RETE_MAX_EURO`). Il valore VIVO è sempre quello del pannello
+  «⚙️ Stato delle leve».
+
 - LO SWAP DAL TELEFONO: LE LEVE (20 ott 2026, tappa 3; perché in
   CANTIERI, «Lo swap dal telefono, tappa 3»; com'è fatto in
-  ARCHITETTURA, «LO SWAP, TAPPA 3»). SUL VPS NON CAMBIA NIENTE:
-  `SWAP_ATTIVO` resta spenta, e a leva spenta la CSP è quella di
+  ARCHITETTURA, «LO SWAP, TAPPA 3»). SUL VPS NON CAMBIAVA NIENTE:
+  `SWAP_ATTIVO` allora era spenta (accesa dall'11 nov), e a leva spenta la CSP è quella di
   sempre e la pagina non scarica né i file di `/swap/` né
   `/vendor/swap.js`. La leva nuova `SWAP_RETE` NON si aggiunge al config
   del VPS: il default del codice è `bitcoin`. Le rotte nuove sono due
@@ -5444,8 +5460,8 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
 
 - LO SWAP, TAPPA 4: LE LEVE (24 ott 2026; perché in CANTIERI, «Lo
   swap, tappa 4»; com'è fatto in ARCHITETTURA, «LO SWAP, TAPPA 4»). SUL
-  VPS NON CAMBIA NIENTE: `SWAP_ATTIVO` resta spenta, e a leva spenta la
-  rotta che paga risponde 403 prima di leggere il corpo. Le due leve
+  VPS NON CAMBIAVA NIENTE: `SWAP_ATTIVO` allora era spenta (accesa dall'11
+  nov), e a leva spenta la rotta che paga risponde 403 prima di leggere il corpo. Le due leve
   nuove, `SWAP_MAX_SATS_UTENTE_GIORNO` (100.000) e `SWAP_MAX_SATS_GIORNO`
   (200.000), NON si aggiungono al config del VPS: valgono i default del
   codice, e il pannello «⚙️ Stato delle leve» le dice. La tabella
@@ -5469,8 +5485,8 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   500.000, `CAMBIO_LIBERO_MAX_AL_GIORNO` 5, `CAMBIO_BTC_LN_ATTIVO`
   False); a `CAMBIO_LIBERO_ATTIVO` spenta la pagina «Cambio» non ha il
   tasto, e le rotte `/api/swap/cambio/*` rispondono 403. Il cancello sta
-  SOPRA quello dello swap: senza `SWAP_ATTIVO` (oggi spenta in
-  produzione) il cambio non c'è comunque, e a `SWAP_SOLO_MODERATORI =
+  SOPRA quello dello swap: senza `SWAP_ATTIVO` (accesa in
+  produzione dall'11 nov) il cambio non c'è comunque, e a `SWAP_SOLO_MODERATORI =
   True` lo vedono solo i moderatori anche con
   `CAMBIO_LIBERO_SOLO_MODERATORI = False`. La tabella `cambi_liberi`
   nasce da sola alla prima chiamata. I file del telefono sono quelli
@@ -5510,7 +5526,7 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   tre leve sono spente di serie e non compaiono da sole nel config
   (`P2P_ALTRA_RETE_ATTIVO` False, `P2P_ALTRA_RETE_SOLO_MODERATORI` True,
   `P2P_ALTRA_RETE_MAX_SATS` 500.000). Il cancello sta SOPRA quello dello
-  swap: senza `SWAP_ATTIVO` (oggi spenta) la scelta «₿ On-chain» non
+  swap: senza `SWAP_ATTIVO` (accesa dall'11 nov) la scelta «₿ On-chain» non
   compare comunque. La tabella `cambi_p2p` nasce da sola. PER ACCENDERE
   (decisione di Andrea, in quest'ordine): `SWAP_ATTIVO = True` con le sue
   regole, poi `P2P_ALTRA_RETE_ATTIVO = True` e riavvio, lasciando
