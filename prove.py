@@ -65636,7 +65636,7 @@ LEVE_INTERNE = frozenset("""
     AVVISO_ESTERO_MIGRATO AVVISO_BNB_PRENOTAZIONI
     AVVISO_PRESTOLO
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
-    P2P_BLOCCO_AUTO_MAX_EURO SALVADANAIO_ALLARME_USCITE_EURO
+    P2P_BLOCCO_AUTO_MAX_EURO SALVADANAIO_ALLARME_USCITE_EURO SALVADANAIO_RITIRI_CARI_SATS
     DB_BUSY_TIMEOUT DISCO_ALLARME_PERCENTO DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
     IMPARA_BITCOIN_LINK IMPARA_BITCOIN_NOME LINK_DESCRIZIONE_AMMESSI
     LINK_PAGAMENTO LINK_PAGAMENTO_ATTESA_ORE LINK_PAGAMENTO_VENDITE_FIDATE
@@ -204997,7 +204997,9 @@ def prove_canale_admin():
           # scambio P2P on-chain gia' annullato
           # (23 dic 2026, avviso-rimborso) «Rimborso … non riuscito» ha due
           # porte: subito, o a verifica fatta (`_avvisi_falliti_giro`)
-          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 61,
+          # (23 dic 2026, #88) uno negli errori: i ritiri dal salvadanaio
+          # che costano di rete piu' del solito
+          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 62,
            "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -205119,7 +205121,8 @@ def prove_canale_admin():
           "del salvadanaio dall'app, e il disco del server oltre la "
           "soglia, e piu' persone senza un'offerta $₿aratto, e i bitcoin "
           "arrivati a uno scambio P2P on-chain gia' annullato; dal 23 dic il "
-          "rimborso di uno sblocco non riuscito detto a verifica fatta)", 194,
+          "rimborso di uno sblocco non riuscito detto a verifica fatta, e i "
+          "ritiri dal salvadanaio che costano di rete piu' del solito)", 195,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})

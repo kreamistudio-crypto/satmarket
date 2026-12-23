@@ -25160,6 +25160,20 @@ try:
 except ImportError:
     SALVADANAIO_ALLARME_USCITE_EURO = 500
 SALVADANAIO_ALLARME_USCITE_SATS = 500_000
+# I RITIRI CARI (23 dic 2026, #88). Le commissioni di rete di un ritiro le
+# paga il portafoglio di tutti, e il loro tetto e' quello di LNbits, uguale
+# per ogni pagamento: `POST /api/v1/payments` non ne prende uno nostro
+# (provato su LNbits 1.6.1: un campo in piu' viene ignorato). Quel che si
+# puo' fare da qui e' SAPERLO: se in 24 ore i ritiri di un account sono
+# costati di rete almeno questi sats E almeno SALVADANAIO_RITIRI_CARI_PER_MILLE
+# di quel che ha ritirato, i moderatori lo sanno (al piu' un avviso al
+# giorno per account). Avvisa e basta: non ferma niente. 0 = spento.
+try:
+    from config import SALVADANAIO_RITIRI_CARI_SATS
+except ImportError:
+    SALVADANAIO_RITIRI_CARI_SATS = 1000
+SALVADANAIO_RITIRI_CARI_PER_MILLE = 5
+SALVADANAIO_RITIRI_CARI_FINESTRA_S = 86_400
 # lo sconto sulla commissione, in punti percentuali (Andrea: 0,1% il 4 dic;
 # dal 7 dic 0,5%, l'idea di Alan per chi tiene i sats nel salvadanaio e copre
 # gli acquisti $₿aratto: SOSTITUISCE lo 0,1%, non si somma — card di Andrea)
@@ -28879,6 +28893,118 @@ async def _salvadanaio_allarme_uscite(adesso=None) -> bool:
     return True
 
 
+async def _costo_rete_lnbits(payment_hash: str, cassaforte: str) -> int | None:
+    """Quanti msat di commissioni di rete e' costato un pagamento RIUSCITO,
+    chiesto a LNbits con la sola chiave di lettura (`details.fee`, che a
+    pagamento riuscito e' la commissione vera e non piu' la riserva). None
+    = non si sa (LNbits tace, il pagamento non risulta riuscito, il corpo
+    non ha la cifra): NON ALZA MAI, e' una lettura per un avviso."""
+    try:
+        cf = _chiavi_cassaforte(cassaforte)
+        async with httpx.AsyncClient(timeout=8) as c:
+            r = await c.get(f"{cf.LNBITS_URL}/api/v1/payments/{payment_hash}",
+                            headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY})
+        if r.status_code != 200:
+            return None
+        dati = r.json()
+        if _esito_lnbits(dati) != "success":
+            return None
+        return abs(int(dati["details"]["fee"]))
+    except Exception:
+        return None
+
+
+def salvadanaio_ritiri_cari(righe, rete: dict) -> list:
+    """PURA. `righe`: (tg_id, sats, hash) dei ritiri usciti nella finestra;
+    `rete`: hash → msat di commissioni di rete, per quelli di cui si sa.
+    Torna [(tg_id, sats ritirati, sats di rete)] degli account sopra le DUE
+    soglie insieme: la cifra (un ritiro piccolo e caro non e' una notizia)
+    e la parte di quel che e' stato ritirato. Un ritiro di cui non si sa
+    il costo non entra nel conto, ne' di qua ne' di la'."""
+    if SALVADANAIO_RITIRI_CARI_SATS <= 0:
+        return []
+    conti = {}
+    for tg, sats, h in righe:
+        if h in rete:
+            c = conti.setdefault(int(tg), [0, 0])
+            c[0] += int(sats)
+            c[1] += int(rete[h])
+    return [(tg, sats, msat // 1000) for tg, (sats, msat) in sorted(conti.items())
+            if msat >= SALVADANAIO_RITIRI_CARI_SATS * 1000
+            and msat >= sats * SALVADANAIO_RITIRI_CARI_PER_MILLE]
+
+
+# hash del ritiro → msat di rete (letti da LNbits), e quando lo si e'
+# chiesto l'ultima volta senza saperlo. In memoria: dopo un riavvio si
+# richiede, e sono al piu' i ritiri di un giorno. Chi ha gia' avuto il suo
+# avviso sta invece nei timbri, che il riavvio non lo perdono.
+_salvadanaio_rete_msat = {}
+_salvadanaio_rete_chiesto = {}
+SALVADANAIO_RETE_PER_GIRO = 10
+SALVADANAIO_RETE_RICHIEDI_S = 600
+
+
+async def _salvadanaio_avviso_ritiri_cari(adesso=None) -> int:
+    """I RITIRI CARI (23 dic 2026, #88): vedi le soglie. Legge il costo di
+    rete dei ritiri usciti nella finestra (pochi per giro, e uno che non
+    si sa lo si richiede dopo un po') e avvisa i moderatori, al piu' una
+    volta per account nella finestra. Torna quanti avvisi ha mandato.
+    NON TOCCA NESSUN RITIRO: legge righe gia' chiuse."""
+    if SALVADANAIO_RITIRI_CARI_SATS <= 0:
+        return 0
+    adesso = int(adesso or time.time())
+    con = db()
+    try:
+        righe = [(int(r[0]), int(r[1]), str(r[2]).lower()) for r in con.execute(
+            "SELECT tg_id, sats, payout_hash FROM salvadanaio_ritiri WHERE "
+            "stato='uscito' AND chiuso_il>=? AND COALESCE(payout_hash,'')!=''",
+            (adesso - SALVADANAIO_RITIRI_CARI_FINESTRA_S,))]
+    finally:
+        con.close()
+    vivi = {h for _, _, h in righe}
+    for memoria in (_salvadanaio_rete_msat, _salvadanaio_rete_chiesto):
+        for h in [h for h in memoria if h not in vivi]:
+            del memoria[h]
+    chiesti = 0
+    for h in sorted(vivi):
+        if h in _salvadanaio_rete_msat or chiesti >= SALVADANAIO_RETE_PER_GIRO:
+            continue
+        if adesso - _salvadanaio_rete_chiesto.get(h, 0) < SALVADANAIO_RETE_RICHIEDI_S:
+            continue
+        chiesti += 1
+        _salvadanaio_rete_chiesto[h] = adesso
+        costo = await _costo_rete_lnbits(h, CASSAFORTE_SALVADANAIO)
+        if costo is not None:
+            _salvadanaio_rete_msat[h] = costo
+    mandati = 0
+    for tg, sats, rete in salvadanaio_ritiri_cari(righe, _salvadanaio_rete_msat):
+        nome = f"salvadanaio_ritiri_cari_{tg}"
+        try:
+            ultimo = int(float(timbro_letto(nome) or 0))
+        except (TypeError, ValueError):
+            ultimo = 0
+        if ultimo and adesso - ultimo < SALVADANAIO_RITIRI_CARI_FINESTRA_S:
+            continue
+        timbro_scrivi(nome, str(adesso))
+        con = db()
+        try:
+            u = con.execute("SELECT * FROM utenti WHERE tg_id=?", (tg,)).fetchone()
+        finally:
+            con.close()
+        parte = f"{rete * 100 / sats:.1f}".replace(".", ",")
+        solito = f"{SALVADANAIO_RITIRI_CARI_PER_MILLE / 10:.1f}".replace(".", ",")
+        await notifica_admin(
+            f"🐷 <b>Ritiri cari dal salvadanaio:</b> in 24 ore "
+            f"{_salvadanaio_chi_detto(u, tg)} ci è costato "
+            f"<b>{_fmt_sats(rete)} sats</b> di commissioni di rete su "
+            f"{_fmt_sats(sats)} ritirati ({parte}%). Di solito è meno dello "
+            f"{solito}%. Non è stato fermato niente. Per toglierlo: "
+            f"<code>/salvadanaio togli {tg}</code> (non versa e non vende "
+            f"più, i suoi sats li ritira sempre).", argomento="errori")
+        mandati += 1
+    return mandati
+
+
 async def salvadanaio_saldo_portafoglio():
     """Il saldo del portafoglio LNbits del salvadanaio, None se non si
     legge. Lo chiede il giro del riacquisto a 0% (9 dic 2026, cantiere
@@ -29094,6 +29220,10 @@ async def giro_salvadanaio(adesso=None) -> None:
         await _salvadanaio_allarme_uscite(adesso)
     except Exception as e:
         print(f"⚠️ salvadanaio: allarme delle uscite: {e}", flush=True)
+    try:
+        await _salvadanaio_avviso_ritiri_cari(adesso)
+    except Exception as e:
+        print(f"⚠️ salvadanaio: ritiri cari: {e}", flush=True)
 
 
 _TASK_SALVADANAIO = None   # stesso patto di _TASK_CAMBI_P2P: il riferimento tiene vivo il task

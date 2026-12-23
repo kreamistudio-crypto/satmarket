@@ -41231,7 +41231,14 @@ il foglio `estrazioneSheet`).
   CANTIERI, «Gli ammessi al Salvadanaio $₿aratto»), il tetto a persona `SALVADANAIO_TETTO_EURO`
   (300), lo sconto `SALVADANAIO_SCONTO_PERCENTO` (0,1 punti), i ritiri al
   giorno `SALVADANAIO_RITIRI_AL_GIORNO` (5) e l'allarme delle uscite
-  `SALVADANAIO_ALLARME_USCITE_EURO` (500 all'ora). INERTE senza
+  `SALVADANAIO_ALLARME_USCITE_EURO` (500 all'ora). I RITIRI CARI (23 dic
+  2026, #88; Cantieri, «Ai moderatori il costo di rete dei ritiri»): nel
+  giro, `_salvadanaio_avviso_ritiri_cari` legge da LNbits il costo di rete
+  dei ritiri usciti nelle 24 ore (`_costo_rete_lnbits`, `details.fee`, in
+  memoria) e avvisa i moderatori se un account supera
+  `SALVADANAIO_RITIRI_CARI_SATS` (1.000) e lo 0,5% insieme
+  (`salvadanaio_ritiri_cari`, pura), al più una volta al giorno per account
+  (timbro `salvadanaio_ritiri_cari_<tg>`). Avvisa e basta. INERTE senza
   `LNBITS_SALVADANAIO_ADMIN_KEY` (`_salvadanaio_chiave`): è la chiave del
   portafoglio «salvadanaio» sulla cassaforte nodo, la terza voce di
   `_chiavi_cassaforte` dopo depositi e riserva (`CASSAFORTE_SALVADANAIO`).

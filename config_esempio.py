@@ -1986,6 +1986,10 @@ SALVADANAIO_ONCHAIN_TETTO_SATS = 1_000_000
 # l'allarme ai moderatori se in un'ora dal salvadanaio esce piu' di questa
 # cifra (ritiri e acquisti insieme); 0 = allarme spento
 SALVADANAIO_ALLARME_USCITE_EURO = 500
+# l'avviso ai moderatori se in 24 ore i ritiri Lightning di un account sono
+# costati di commissioni di rete almeno questi sats (e almeno lo 0,5% di
+# quel che ha ritirato); avvisa e basta; 0 = avviso spento
+SALVADANAIO_RITIRI_CARI_SATS = 1000
 # lo sconto sulla commissione P2P per chi vende dal salvadanaio, in punti
 # percentuali (conta solo con SALVADANAIO_VENDE_GRATIS spenta)
 SALVADANAIO_SCONTO_PERCENTO = 0.5

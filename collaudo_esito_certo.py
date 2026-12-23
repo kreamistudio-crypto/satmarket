@@ -41,6 +41,7 @@ LNBITS = {}          # hash → stato, quel che LNbits ha scritto
 LND = {}             # hash → stato, quel che il nodo sa
 USCITI = []          # (hash, sats) dei pagamenti saldati DAL NODO
 CIFRE = {}           # hash → sats
+RETE = {}            # hash → msat di commissioni di rete che LNbits riporta
 # come finisce la prossima POST che paga: (codice HTTP, stato che LNbits
 # scrive o None, stato che LND conosce o None)
 SCENA = {"post": (201, "success", "SUCCEEDED"), "lnd": "vivo", "lnbits": "vivo"}
@@ -91,8 +92,14 @@ class Httpx:
             h = url.rsplit("/", 1)[-1]
             if h not in LNBITS:
                 return banco._Risposta(404, {})
-            return banco._Risposta(200, {"status": LNBITS[h],
-                                         "paid": LNBITS[h] == "success"})
+            # come LNbits 1.6.1: `details.fee` in msat col segno meno. A
+            # pagamento riuscito e' la commissione vera; prima, o se e'
+            # fallito, e' la riserva — una cifra che non e' un costo
+            rete = RETE.get(h, 0)
+            return banco._Risposta(200, {
+                "status": LNBITS[h], "paid": LNBITS[h] == "success",
+                "details": {"status": LNBITS[h],
+                            "fee": -rete if isinstance(rete, int) else rete}})
 
 
 async def lnd_finto(h):
@@ -301,6 +308,7 @@ def main():
 
     primi_sats()
     avviso_fallito()
+    ritiri_cari()
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
@@ -614,6 +622,89 @@ def avviso_fallito():
     asyncio.run(poco())
     prova("fallito davvero: lo manda l'orologio dei pagamenti, una volta", (1, 0),
           (falliti(), in_coda()))
+
+
+# ── i ritiri cari: ai moderatori il costo di rete (#88) ─────────────
+
+def caro(tg, sats, rete_sats, post=TUTTO_BENE):
+    """Un ritiro di `sats` che alla rete e' costato `rete_sats`."""
+    b = fattura(sats)
+    RETE[hash_di(b)] = (rete_sats * 1000 if isinstance(rete_sats, int)
+                        else rete_sats)
+    scena(post)
+    esito = ritira(tg, b)
+    scena()
+    return esito
+
+
+def cari(avanti=0, riavvio=False):
+    """Un giro dell'avviso: torna quanti «Ritiri cari» sono arrivati IN
+    TUTTO ai moderatori da quando e' nata la persona."""
+    ORA.avanti += avanti
+    if riavvio:
+        S._salvadanaio_rete_msat.clear()
+        S._salvadanaio_rete_chiesto.clear()
+    asyncio.run(S._salvadanaio_avviso_ritiri_cari())
+    return sum("Ritiri cari" in a for a in banco.AVVISI)
+
+
+def ritiri_cari():
+    print("\n[i ritiri cari: i moderatori sanno quanto costano di rete]")
+    persona(801)
+    caro(801, 100_000, 100)
+    prova("un ritiro che costa lo 0,1%: nessun avviso", 0, cari())
+    persona(802)
+    caro(802, 20_000, 200)
+    prova("piccolo e caro (20.000 sats, 200 di rete): nessun avviso", 0, cari())
+    persona(803)
+    prova("150.000 sats con 1.500 di rete: UN avviso, e il ritiro e' uscito",
+          ("uscito", 1, 50_000, 0),
+          (caro(803, 150_000, 1_500), cari(), saldo(803), conto(803)))
+    prova("...col testo approvato, intero", [
+        "🐷 <b>Ritiri cari dal salvadanaio:</b> in 24 ore U803 (tg 803) ci è "
+        "costato <b>1.500 sats</b> di commissioni di rete su 150.000 ritirati "
+        "(1,0%). Di solito è meno dello 0,5%. Non è stato fermato niente. Per "
+        "toglierlo: <code>/salvadanaio togli 803</code> (non versa e non vende "
+        "più, i suoi sats li ritira sempre)."],
+        [a for a in banco.AVVISI if "Ritiri cari" in a])
+    prova("il giro dopo non lo ripete, nemmeno dopo un riavvio", (1, 1),
+          (cari(60), cari(60, riavvio=True)))
+    persona(804)
+    caro(804, 100_000, 1_000)
+    prova("il giorno dopo, un altro ritiro caro: un avviso nuovo", (1, 2),
+          (cari(), (cari(25 * 3600), caro(804, 100_000, 1_000), cari())[2]))
+    persona(805)
+    caro(805, 60_000, 400)
+    caro(805, 60_000, 400)
+    prova("tre ritiri da 400 sats di rete: l'avviso al terzo", (0, 1),
+          (cari(), (caro(805, 60_000, 400), cari())[1]))
+    persona(806)
+    caro(806, 150_000, 1_500)
+    scena(lnbits="muto")
+    muto = (cari(), cari(60))
+    scena()
+    prova("LNbits non risponde: niente avviso e niente guasto; poi si richiede",
+          ((0, 0), 0, 1), (muto, cari(60), cari(700)))
+    persona(807)
+    prova("LNbits dice «failed» e il nodo ha pagato: il costo non si sa, si tace",
+          ("uscito", 0), (caro(807, 150_000, 1_500, (201, "failed", "SUCCEEDED")),
+                          cari()))
+    persona(809)
+    con = S.db()
+    S._salvadanaio_movimento(con, 809, 200_000, "versamento", "v2:809")
+    con.commit()
+    con.close()
+    prova("tanti sats di rete ma su un ritiro grosso (0,4%): nessun avviso", 0,
+          (caro(809, 300_000, 1_200), cari())[1])
+    persona(810)
+    prova("LNbits risponde con una cifra che non si legge: si tace, senza guasti",
+          0, (caro(810, 150_000, "boh"), cari())[1])
+    persona(808)
+    caro(808, 150_000, 1_500)
+    S.SALVADANAIO_RITIRI_CARI_SATS = 0
+    spento = cari()
+    S.SALVADANAIO_RITIRI_CARI_SATS = 1000
+    prova("la soglia a 0 spegne l'avviso; riaccesa, parte", (0, 1), (spento, cari()))
 
 
 if __name__ == "__main__":
