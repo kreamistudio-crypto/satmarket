@@ -20087,7 +20087,7 @@
   "Percentuale fuori misura: da -5 a 10, a passi di mezzo punto": "Pourcentage hors limites : de -5 à 10, par pas d'un demi-point",
   "I tuoi sats oggi valgono": "Tes sats valent aujourd'hui",
   "Il tuo sconto": "Ta remise",
-  "Vendendo tutto incassi": "En vendant tout, tu reçois",
+  "Vendendo tutto incassi": "En tout, tu reçois",
   "Meno con acquisti grandi ({}), di più con quelli piccoli ({}).": "Moins avec les gros achats ({}), plus avec les petits ({}).",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');
