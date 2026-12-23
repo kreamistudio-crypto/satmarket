@@ -105108,3 +105108,17 @@ PROVATO. Sette prove in `prove_sbaratto_avvisi_venditore` (la foto di Andrea al
 centesimo, 1.600 conti che sommano in EUR, CHF, USDT, ETH), tre controprove
 rosse, e la cassa in Chromium a 360 e 320 px con un preventivo finto. NON
 PROVATO: un acquisto vero, e il telefono di Andrea.
+
+## Il cambio che scende fra la cassa e «Continua» (23 dic 2026, cantiere cambio-scende; dalla rilettura dello sconto nel carrello)
+
+PERCHÉ. Chi pagava un prezzo in euro dal salvadanaio Lightning, se bitcoin scendeva anche dello 0,05% fra il conto della cassa e «Continua», leggeva «Giroconto: cifra fuori misura»: lo stesso prezzo valeva più sats di quelli mandati dal telefono. C'era dal 4 dicembre, con e senza lo sconto di chi vende, su un articolo e nel carrello. Rifatto col server vero prima di toccare qualcosa.
+
+COSA. Dal salvadanaio i sats li mette Barattolo dal conto di chi li vende, non li decide Mostro: quindi il deposito sale da solo al minimo che va bene a chi vende l'oggetto (il totale di adesso, meno lo sconto che copre), se manca al più il 2%, lo scarto già ammesso sugli euro. Chi compra paga gli stessi euro che ha visto. Chi vende i sats ne manda un po' di più, ma valgono gli stessi euro. Gli euro si giudicano dopo, sul deposito nuovo. Vale per un articolo, il carrello, più negozi e l'acquisto diviso (lì cresce la prima parte). Oltre il 2% resta un no.
+
+IL LIBRO P2P NO. Lì i sats li dice Mostro dagli euro, col cambio suo e il margine che il telefono ha già messo: si muovono insieme al prezzo. Provato fino allo 0,3% in su e in giù, un articolo e carrello, uno e due negozi, con lo sconto al tetto.
+
+SCARTATO. Tenere fermo il cambio del preventivo: chi vende l'oggetto riceverebbe meno del suo prezzo. Far rifare il conto al telefono e riprovare: due giri per arrivare alla stessa cifra in euro.
+
+COL PARACADUTE (#72). Il deposito sale prima, il paracadute di chi vende i sats si guarda dopo, al cambio di adesso: sopra la sua cifra si compra, sotto resta «Questa offerta non c'è più: riprova» e non nasce niente.
+
+PROVATO. `collaudo_cambio_in_cassa` (nuovo) col server vero e il cambio mosso fino all'1,2%: fattura, somma degli ordini e sats bloccati sono la stessa cifra, chi vende non copre più del suo tetto, il libro mastro torna; con controprova. MAI visto dal vivo.
