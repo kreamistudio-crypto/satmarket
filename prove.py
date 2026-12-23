@@ -34478,7 +34478,7 @@ console.log(JSON.stringify(r));
           "in USDT di $₿aratto", True,
           # (10 dic 2026, sbaratto-crypto) ...e in una moneta del P2P
           "(((unit === 'USDT' || vcC) && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro, viaEuroFiat(o)))"
-          in _fn_js(mini3, "function viaEuroContoEuro(tot, sped, gratis, esatti){"))
+          in _fn_js(mini3, "function viaEuroContoEuro(tot, sped, gratis, esatti, tagli){"))
     prova("...e la riga c'e' solo su ₿ con $₿aratto proposto, dentro la scatola "
           "del Totale", [True, True],
           ["euroSotto: (sbLegato && !viaEuroInEuro())" in mini3,
@@ -55169,8 +55169,9 @@ def prove_promesse_badge():
     # la barra del carrello, la RIGA DEL CONTO e quella del paySheet —
     # le ultime due si sono riprese la percentuale quando l'etichetta
     # e' passata a «Sconto» secco. Sempre con la stessa classe, mai un
-    # verde nuovo da spiegare.
-    prova("...con la classe di Paga, nelle quattro sole superfici", 4,
+    # verde nuovo da spiegare. Dal 23 dic 2026 CINQUE: la riga dello
+    # sconto c'e' anche nel conto in euro di $₿aratto.
+    prova("...con la classe di Paga, nelle cinque sole superfici", 5,
           mini.count('class="sconto-tag"'))
     prova("...e la regola CSS del tag resta una", 1,
           mini.count(".sconto-tag{"))
@@ -245917,10 +245918,11 @@ console.log(JSON.stringify(r));
     prova("il conto della cassa in euro dice la cifra del tasto, e l'interruttore "
           "parte su euro per tutti (5 dic 2026; prima su sats per chi aveva un wallet)", [True, True, True],
           ["viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),\n"
-           "                          stradaSel && {tot: stradaSel.totale_eur||0, sped: stradaSel.spedizione_eur||0})) || conto}" in mini,
+           "                          stradaSel && {tot: stradaSel.totale_eur||0, sped: stradaSel.spedizione_eur||0},\n"
+           "                          {sconto: p.sconto_sats||0, scontoEur: p.sconto_eur||0,\n" in mini,
            "let viaEuroScelgoEuro = null;" in mini,
            "function viaEuroEuroDiSerie(){\n  return true;\n}" in mini])
-    ce = _fn_js(mini, "function viaEuroContoEuro(tot, sped, gratis, esatti){")
+    ce = _fn_js(mini, "function viaEuroContoEuro(tot, sped, gratis, esatti, tagli){")
     prova("il conto in euro: il prezzo e' quello dell'annuncio quando il server "
           "ha l'euro esatto (10,00 e non 10,01), e la riga sopra il prezzo si "
           "chiama «Commissione $₿aratto», o «Sconto $₿aratto» quando si paga meno (5 dic 2026)",
@@ -245928,11 +245930,107 @@ console.log(JSON.stringify(r));
           ["Number(esatti.tot) > 0) ? Number(esatti.tot) : 0;" in ce,
            "const cambio = o.euro - (totE > 0 ? totE : tot * per);" in ce,
            "r('Commissione $₿aratto', c(cambio))" in ce,
-           "cambio <= -0.005 ? r('Sconto $₿aratto', '<span class=\"via-gratis\">−' + c(-cambio) + '</span>')" in ce,
+           "cambio <= -zero ? r('Sconto $₿aratto', '<span class=\"via-gratis\">−' + c(-cambio) + '</span>')" in ce,
            "r('Cambio'" in ce])
     prova("...e a zero la riga resta, «Commissione $₿aratto: gratis» (6 dic 2026, "
           "Andrea dalla prova dello Sbaratto gratis)", True,
           ": r('Commissione $₿aratto', '<span class=\"via-gratis\">gratis</span>'))" in ce)
+    # LO SCONTO NEL CONTO IN EURO (23 dic 2026, Andrea: «c'e' lo sconto del
+    # 5%, pero' nel dettaglio del conto non si vede»): le funzioni vere, i
+    # casi del preventivo, e le righe che sommano come si leggono
+    banco_sc = (mini[mini.index("const fmtEur = e =>"):mini.index("const fmtEurTondo")].split("/*")[0] + r"""
+let valutaVista = 'eur', eurPerSat = 0.0006, cambioVivo = true, OFF = null;
+const MONETE = {ETH: {cod: 'ETH', segno: 'ETH', decimali: 6}};
+const fmt = n => String(n);
+const el = () => null;
+function viaEuroInEuro(){ return true; }
+function viaEuroTasto(){ return '<b>'; }
+function viaEuroOfferta(){ return OFF; }
+function viaEuroFiat(o){ return o.fiat; }
+function viaEuroSegno(o){ return o.fiat === 'EUR' ? '€' : o.fiat; }
+function viaEuroPerSat(v){ return {EUR: 0.0006, CHF: 0.00055, USDT: 0.0007, ETH: 0.0000002}[v]; }
+function viaEuroMonetaCoin(v){ return MONETE[v] || null; }
+function viaEuroUsdtSotto(){ return ''; }
+function fmtQuantoCoinP2P(n){ return n.toLocaleString('it-IT', {minimumFractionDigits: 0, maximumFractionDigits: 6}); }
+""" + _fn_js(mini, "function cifraCtrl(")
+      + _fn_js(mini, "function contoRighe(c){")
+      + _fn_js(mini, "function viaEuroContoEuro(tot, sped, gratis, esatti, tagli){") + r"""
+const righe = h => [...h.matchAll(/<div class="ctrl-riga([^"]*)"><span>(.*?)<\/span><span class="mono">(.*?)<\/span><\/div>/g)]
+  .map(m => [m[2].replace(/<[^>]*>/g, ''), m[3].replace(/<span class="unit.*$/, '').replace(/<[^>]*>/g, ''), m[1].trim(), m[2]]);
+const num = t => t === 'gratis' || t === 'gratuita' ? 0
+  : Number(t.replace(/\./g, '').replace(',', '.').replace('−', '-'));
+const fai = (off, tot, sped, gratis, esatti, tagli) => { OFF = off;
+  const x = righe(viaEuroContoEuro(tot, sped, gratis, esatti, tagli));
+  const somma = x.slice(0, -1).reduce((s, y) => s + num(y[1]), 0);
+  return {righe: x.map(y => y[0] + ' ' + y[1]), somma: Math.abs(somma - num(x[x.length - 1][1])) < 1e-7, x}; };
+const r = {};
+/* la foto di Andrea: 48,28 − 5% + 3,09 + 7,26 = 56,22 */
+const foto = {sconto: 4017, scontoEur: 2.41, scontoPct: 5, scontoOrigine: 'negozio'};
+const eur = e => ({fiat: 'EUR', euro: e});
+const f1 = fai(eur(56.22), 88550, 12100, false, {tot: 53.13, sped: 7.26}, foto);
+r.foto = [f1.righe, f1.somma];
+r.senza = fai(eur(56.22), 88550, 12100, false, {tot: 53.13, sped: 7.26}, {sconto: 0}).righe;
+r.codice = fai(eur(56.22), 88550, 12100, false, {tot: 53.13, sped: 7.26},
+  Object.assign({}, foto, {scontoOrigine: 'codice'})).righe[1];
+const f2 = fai(eur(56.22), 88550, 12100, false, {tot: 53.13, sped: 7.26},
+  Object.assign({}, foto, {accordo: 5000, accordoEur: 3}));
+r.accordo = [f2.righe.slice(0, 3), f2.somma];
+/* piu' negozi: la percentuale non e' una sola */
+r.negozi = fai(eur(56.22), 88550, 12100, false, {tot: 53.13, sped: 7.26}, {sconto: 4017, scontoEur: 2.41, scontoPct: 0}).righe[1];
+/* le stesse parole e la stessa classe del conto in sats */
+const cs = c => righe(contoRighe(Object.assign({art: 9, artEur: 9, sped: 1, tot: 9, totEur: 9}, c)));
+r.gemelle = [['negozio', 5], ['codice', 10], ['', 0]].map(([o, p]) => {
+  const a = fai(eur(56.22), 88550, 12100, false, {tot: 53.13, sped: 7.26},
+    {sconto: 4017, scontoEur: 2.41, scontoPct: p, scontoOrigine: o, accordo: 5000, accordoEur: 3}).x;
+  const b = cs({sconto: 4017, scontoEur: 2.41, scontoPct: p, scontoOrigine: o, accordo: 5000, accordoEur: 3});
+  return [1, 2].every(i => a[i][1] === b[i][1] && a[i][2] === b[i][2] && a[i][3] === b[i][3]); });
+/* nato in sats, franchi, USDT, ETH: sommano sempre, e la cifra e' del tasto */
+r.altre = [];
+let storte = 0;
+for (const [fiat, dec] of [['EUR', 2], ['CHF', 2], ['USDT', 2], ['ETH', 6]])
+  for (let i = 1; i <= 400; i++) {
+    const tot = 20000 + i * 377, sped = (i % 3) * 4111, k = Math.pow(10, dec);
+    const euro = Math.round(tot * viaEuroPerSat(fiat) * (0.97 + (i % 9) / 100) * k) / k;
+    const q = fai({fiat, euro}, tot, sped, !sped, {tot: 0, sped: 0},
+      {sconto: i * 13, scontoEur: 0, scontoPct: 5, accordo: (i % 4) * 700});
+    if (!q.somma) storte++;
+  }
+r.storte = storte;
+r.sats = fai(eur(35), 50000, 10000, false, {tot: 0, sped: 0}, {sconto: 5000, scontoPct: 10}).righe;
+r.eth = fai({fiat: 'ETH', euro: 0.011}, 50000, 0, true, {tot: 0, sped: 0}, {sconto: 5000, scontoPct: 10}).righe;
+r.gratis = fai(eur(53.13), 88550, 12100, false, {tot: 53.13, sped: 7.26}, foto).righe[2];
+console.log(JSON.stringify(r));
+""")
+    sc = _node_banco(banco_sc)
+    if sc is None:
+        salta("lo sconto nel conto in euro", "node non installato")
+        return
+    prova("il conto in euro mostra lo sconto: prezzo pieno, −5%, e le righe fanno "
+          "la cifra del tasto (la foto di Andrea)",
+          [["Prezzo 48,28", "Sconto −5% −2,41", "Commissione $₿aratto 3,09",
+            "Spedizione 7,26", "Totale da pagare 56,22"], True], sc.get("foto"))
+    prova("...senza sconto il conto e' quello di sempre",
+          ["Prezzo 45,87", "Commissione $₿aratto 3,09", "Spedizione 7,26",
+           "Totale da pagare 56,22"], sc.get("senza"))
+    prova("...da codice, con un accordo, e nel carrello di piu' negozi (senza una "
+          "percentuale sola)",
+          ["Sconto codice −5% −2,41",
+           [["Prezzo 51,28", "Sconto −5% −2,41", "🤝 Accordo −3,00"], True],
+           "Sconto −2,41"],
+          [sc.get("codice"), sc.get("accordo"), sc.get("negozi")])
+    prova("...con le stesse parole, cifre e classe del conto in sats", [True] * 3,
+          sc.get("gemelle"))
+    prova("nato in sats, in franchi, USDT ed ETH: 1.600 conti, e le righe sommano "
+          "sempre come si leggono", 0, sc.get("storte"))
+    prova("...in sats: prezzo pieno e sconto al cambio di adesso; in ETH la "
+          "commissione piccola si vede (prima «gratis» sotto 0,005 ETH)",
+          [["Prezzo 27,00", "Sconto −10% −3,00", "Commissione $₿aratto 5,00",
+            "Spedizione 6,00", "Totale da pagare 35,00"],
+           ["Prezzo 0,011", "Sconto −10% −0,001", "Commissione $₿aratto 0,001",
+            "Spedizione gratuita", "Totale da pagare 0,011"]],
+          [sc.get("sats"), sc.get("eth")])
+    prova("...e a commissione zero resta «gratis»", "Commissione $₿aratto gratis",
+          sc.get("gratis"))
 
 
 def prove_blocco_automatico():

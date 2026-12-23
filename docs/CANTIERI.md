@@ -105084,3 +105084,27 @@ spesso LNbits dica «failed» su un pagamento saldato non si sa.
 DA GUARDARE. L'avviso ai moderatori «Pagamento in uscita FALLITO … i sats
 non sono usciti» parte ancora al primo «no» di LNbits, prima della verifica:
 se poi il pagamento risulta uscito, quell'avviso era sbagliato.
+
+## Lo sconto si vede anche nel conto in euro (23 dic 2026, cantiere sconto-conto-euro, issue #73; Andrea: «c'è lo sconto del 5%, però nel dettaglio del conto non si vede»)
+
+IL DIFETTO. Pagando con $₿aratto «Prezzo» era già il netto e la riga dello
+sconto non c'era: lo sconto era applicato, ma sembrava di no. Il conto in
+sats (`contoRighe`) la riga l'ha sempre avuta; quello in euro
+(`viaEuroContoEuro`) lo sconto non lo riceveva.
+LA CURA. Prezzo pieno, poi «Sconto −5%» (anche «Sconto codice») e «🤝
+Accordo», con le parole e la classe di `contoRighe`: una prova li confronta,
+perché le etichette stanno in due posti. Nessun testo nuovo, niente sul
+server. Totale e cifra del tasto sono quelli di prima.
+LE DECISIONI. (1) Gli euro nativi dello sconto si usano solo quando è nativo
+anche il totale; se no tutto al cambio di adesso. (2) LE RIGHE SOMMANO
+SEMPRE come si leggono: comandano il Totale e le righe sotto, arrotondate, e
+«Prezzo» è quel che resta. Col prezzo nato in sats, in franchi o in moneta
+«Prezzo» può spostarsi di un centesimo; col prezzo in euro resta esatto. (3)
+Più negozi: «Sconto» senza percentuale, perché non è una sola.
+TROVATO LÌ E CURATO, perché le righe non avrebbero sommato: la commissione
+diventava «gratis» sotto 0,005 in ogni moneta, e 0,005 ETH sono una decina di
+euro. Adesso la soglia è mezza unità dell'ultimo decimale che si legge.
+PROVATO. Sette prove in `prove_sbaratto_avvisi_venditore` (la foto di Andrea al
+centesimo, 1.600 conti che sommano in EUR, CHF, USDT, ETH), tre controprove
+rosse, e la cassa in Chromium a 360 e 320 px con un preventivo finto. NON
+PROVATO: un acquisto vero, e il telefono di Andrea.

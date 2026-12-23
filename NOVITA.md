@@ -2302,3 +2302,9 @@ frase: Se la tua merce sta da un magazzino di Barattolo, adesso ti arriva un avv
 dove: gli avvisi del bot; Profilo → «🏬 Il mio magazzino» per chi tiene la merce.
 leva: MAGAZZINI_ATTIVO
 pubblico: sì
+
+## 2026-12-23 · sconto-conto-euro
+frase: Quando paghi in euro con $₿aratto, adesso il conto ti mostra anche lo sconto del negozio: il prezzo pieno, quanto ti viene tolto e il totale. Il totale è lo stesso di prima.
+dove: cassa → «Non hai sats?» → «Il conto», riga «Sconto».
+leva: nessuna
+pubblico: no
