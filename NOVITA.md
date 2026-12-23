@@ -2266,3 +2266,9 @@ frase: Il 🪂 Paracadute ha una scelta in più: 15%, fra 10% e 20%. C'è nel Sa
 dove: Pagina $₿aratto → Salvadanaio → «Paracadute»; P2P, foglio «Pubblica» → «Paracadute».
 leva: nessuna
 pubblico: no
+
+## 2026-12-23 · paracadute-prezzo
+frase: Nel 🪂 Paracadute del Salvadanaio $₿aratto ora puoi scegliere «A prezzo»: scrivi la cifra sotto cui non vuoi vendere, per esempio 40.000 €, e il salvadanaio si ferma e riparte da solo. Sotto ogni percentuale vedi il prezzo di BTC a cui scatta, e in fondo a quanto vendi col tuo premio.
+dove: Pagina $₿aratto → Salvadanaio → «Paracadute» → «A prezzo».
+leva: SALVADANAIO_PARACADUTE
+pubblico: sì

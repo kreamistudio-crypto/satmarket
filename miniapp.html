@@ -15487,6 +15487,32 @@
      parti uguali (23 dic 2026, #62: col 15% le scelte sono cinque) */
   .sd-para-v.zero{flex:0 0 auto;padding-inline:7px}
   @media (max-width:345px){.sd-para-v{font-size:12px}}
+  /* LE CIFRE E «A PREZZO» (23 dic 2026, #64, bozza approvata da Andrea):
+     sotto ogni percentuale il prezzo di BTC a cui scatta, la scelta
+     «In percentuale / A prezzo», la cifra coi tasti − e +, e in fondo a
+     quanto si vende col premio messo. Le cifre sotto valgono anche nel P2P */
+  .sd-para-v small,.p2p-bin-v small{display:block;font-size:10.5px;font-weight:700;line-height:1.1;margin:-1px 0 -2px;opacity:.75;letter-spacing:-.01em}
+  .sd-para-v.on small,.p2p-bin-v.on small{opacity:.95}
+  .sd-para-v small.lunga,.p2p-bin-v small.lunga{font-size:9.5px;letter-spacing:-.03em}
+  @media (max-width:345px){.sd-para-v small,.p2p-bin-v small{font-size:9.5px;letter-spacing:-.03em}
+    .sd-para-v small.lunga,.p2p-bin-v small.lunga{font-size:8px}}
+  .sd-para-part{position:relative;font-size:12.5px;font-weight:700;color:#5B5648;margin:3px 0 0}
+  .sd-para-part b{color:#23282C}
+  .p2p-scena-part{position:relative;font-size:12.5px;font-weight:700;color:var(--sc-soft);margin:3px 0 0}
+  .p2p-scena-part b{color:var(--sc-ink)}
+  .sd-para-modo{position:relative;display:flex;gap:2px;background:rgba(35,40,44,.09);border-radius:12px;padding:3px;margin:13px 0 0}
+  .sd-para-modo button{flex:1 1 0;min-width:0;min-height:38px;border:0;border-radius:9px;background:none;font:inherit;
+    font-weight:800;font-size:13.5px;color:#5B5648;cursor:pointer}
+  .sd-para-modo button.on{background:#fff;color:#23282C;box-shadow:0 1px 4px rgba(35,40,44,.18)}
+  .sd-para-campo{position:relative;display:flex;align-items:center;gap:8px}
+  .sd-para-campo button{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:rgba(255,255,255,.8);
+    color:#23282C;font:900 22px/1 Nunito,sans-serif;padding:0;cursor:pointer}
+  .sd-para-campo input{flex:1 1 0;min-width:0;width:100%;box-sizing:border-box;background:#fff;color:#23282C;border:2px solid #C2410C;
+    border-radius:14px;text-align:center;font:800 24px/1.2 'Baloo 2',sans-serif;padding:7px 6px 4px;margin:0}
+  .sd-para-campo input::placeholder{color:#A49C8B;opacity:1}
+  .sd-para-dista{position:relative;text-align:center;font-size:12.5px;font-weight:700;color:#5B5648;margin:7px 0 0}
+  .sd-para-inc{border-top:1px solid rgba(35,40,44,.12);margin-top:9px;padding-top:9px}
+  .sd-para-inc b{color:#157347;white-space:nowrap}
   .sd-para-bin.su .sd-para-v.on{background:#1B8B54;color:#fff;box-shadow:0 3px 8px rgba(27,139,84,.35)}
   .sd-para-bin.giu .sd-para-v.on{background:#C2410C;color:#fff;box-shadow:0 3px 8px rgba(194,65,12,.35)}
   .sd-para-bin .sd-para-v.on.zero{background:#23282C;color:#fff;box-shadow:0 3px 8px rgba(35,40,44,.3)}
@@ -20443,20 +20469,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'cec8c03fb9';
+const LINGUA_VER = '1a4e34bad0';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '7bcc3cea63';
+const LINGUA_VER_ES = '91f8266697';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'e6414cdb24';
-const LINGUA_VER_FR = '650c1a4240';
+const LINGUA_VER_DE = '2545c8d961';
+const LINGUA_VER_FR = 'cfd6b0de89';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -113376,69 +113402,204 @@ const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
    vende, e riparte da solo quando BTC torna dentro (card di Andrea) */
 const SD_PARA_SOGLIE = [5, 10, 15, 20];   // come il server (SALVADANAIO_PARACADUTE_SOGLIE)
 const SD_PARA_SPENTO = 'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.';
-const SD_PARA_INFO = 'Il prezzo di partenza è quello di quando scegli la soglia. Se BTC si allontana oltre la soglia, il salvadanaio smette di vendere. Quando BTC torna dentro, riparte da solo. I sats restano lì e puoi ritirarli quando vuoi. Le vendite già partite vanno avanti. Con "Riparti dal prezzo di oggi" il prezzo di partenza diventa quello di oggi.';
+const SD_PARA_INFO = 'Il prezzo di partenza è quello di quando scegli la soglia. Se BTC si allontana oltre la soglia, il salvadanaio smette di vendere. Quando BTC torna dentro, riparte da solo. I sats restano lì e puoi ritirarli quando vuoi. Le vendite già partite vanno avanti. Con "Riparti dal prezzo di oggi" il prezzo di partenza diventa quello di oggi. Se scegli "A prezzo", il salvadanaio non vende quando BTC è sotto la cifra che hai scritto.';
 /* PURA: una soglia del catalogo, o 0 */
 function sdParaSoglia(n){ n = Number(n); return SD_PARA_SOGLIE.indexOf(n) >= 0 ? n : 0; }
-/* PURA: le due soglie, `{su, giu}`, da qualunque forma */
-function sdParaVersi(v){
-  return {su: sdParaSoglia(v && v.su), giu: sdParaSoglia(v && v.giu)};
+/* A PREZZO (23 dic 2026, #64): gli euro sotto cui non si vende, coi limiti
+   del server (SALVADANAIO_PARACADUTE_PREZZO_MIN e _MAX) */
+const SD_PARA_PREZZO_MIN = 1000, SD_PARA_PREZZO_MAX = 10000000, SD_PARA_PASSO = 500;
+/* quale faccia del riquadro si guarda: 'perc', 'prezzo', o '' = quella del
+   paracadute che vale. Guardare l'altra non cambia niente: conta il tocco */
+let sdParaVista = '';
+/* PURA: la cifra da un numero o da quel che uno scrive («40.000 €»,
+   «40,000», «40000»); 0 se non e' un prezzo buono */
+function sdParaPrezzo(v){
+  const t = String(v === null || v === undefined ? '' : v).replace(/[\s€]/g, '').replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.');
+  const n = /^\d+(\.\d+)?$/.test(t) ? Math.floor(Number(t)) : 0;
+  return n >= SD_PARA_PREZZO_MIN && n <= SD_PARA_PREZZO_MAX ? n : 0;
 }
-/* PURA: la frase sotto le scelte («scende più del 10%», «sale più del 5% o
-   scende più del 10%», con la stessa soglia «sale o scende più del 10%») */
-function sdParaFrase(v){
-  const p = sdParaVersi(v);
-  if (!p.su && !p.giu) return SD_PARA_SPENTO;
-  const versi = p.su && p.su === p.giu ? 'sale o scende più del ' + p.su + '%'
-    : [p.su ? 'sale più del ' + p.su + '%' : '', p.giu ? 'scende più del ' + p.giu + '%' : ''].filter(Boolean).join(' o ');
-  return 'Se BTC ' + versi + ' da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.';
+/* PURA: il paracadute, `{su, giu, prezzo}`, da qualunque forma: o le due
+   soglie o il prezzo, mai insieme */
+function sdParaVersi(v){
+  const prezzo = sdParaPrezzo(v && v.prezzo);
+  return {su: prezzo ? 0 : sdParaSoglia(v && v.su), giu: prezzo ? 0 : sdParaSoglia(v && v.giu), prezzo: prezzo};
+}
+/* il prezzo di BTC di adesso in euro, 0 se non c'e' */
+function sdParaBtc(){
+  return (typeof cambioVivo !== 'undefined' && cambioVivo && eurPerSat > 0) ? eurPerSat * 1e8 : 0;
+}
+/* PURA sui suoi argomenti: quel che serve a scrivere il riquadro. `base` e'
+   il prezzo da cui si contano le percentuali: la partenza del server per una
+   scelta gia' salvata, il prezzo di adesso per una nuova */
+function sdParaConti(s, b){
+  const pc = (s && s.paracadute) || {}, v = sdParaVersi(b && b.para), btc = sdParaBtc();
+  const ferma = !!(v.su || v.giu) && Number(pc.partenza) > 0 && JSON.stringify(v) === JSON.stringify(sdParaVersi(pc));
+  return {v: v, btc: btc, base: ferma ? Number(pc.partenza) : btc, ferma: ferma,
+          premio: Math.round(Number(b && b.premio) || 0), vista: sdParaVista || (v.prezzo ? 'prezzo' : 'perc')};
+}
+/* PURA: a quanto si vende col premio messo. Chi compra manda prezzo diviso
+   (1 − premio), lo stesso conto del server (`salvadanaio_euro`): a 40.000 €
+   col 10% fa 44.400, non 44.000 */
+function sdParaIncasso(premio, btc, limite){
+  if (!premio || premio >= 100) return '';
+  const e = x => euroBtcP2P(Math.round(x / (1 - premio / 100) / 100) * 100), n = Math.abs(premio);
+  const adesso = btc > 0 && !(limite && btc < limite);
+  if (!adesso && !limite) return '';
+  return '<div class="sd-para-inc">'
+    + (premio > 0 ? '💰 Col tuo premio del ' + n + '% vendi a circa <b>' : '💰 Col tuo sconto del ' + n + '% vendi a circa <b>')
+    + (!adesso ? e(limite) + '</b> quando BTC è al limite.'
+      : limite ? e(btc) + '</b> per BTC adesso, e a circa <b>' + e(limite) + '</b> quando BTC è al limite.'
+      : e(btc) + '</b> per BTC adesso.') + '</div>';
+}
+/* PURA: la frase sotto le scelte. Con i prezzi (`o`, da `sdParaConti`) dice
+   gli euro a cui scatta; senza cambio resta quella in percento («scende più
+   del 10%», «sale più del 5% o scende più del 10%», con la stessa soglia
+   «sale o scende più del 10%») */
+function sdParaFrase(v, o){
+  const p = sdParaVersi(v), c = o || {}, vista = c.vista || (p.prezzo ? 'prezzo' : 'perc');
+  if (vista === 'prezzo' && !p.prezzo)
+    return p.su || p.giu ? 'Adesso vale il paracadute in percentuale. Scrivi un prezzo per cambiarlo.'
+      : 'Scrivi il prezzo di BTC sotto cui non vuoi vendere.';
+  if (vista === 'perc' && p.prezzo)
+    return 'Adesso vale il paracadute a prezzo: <b>' + euroBtcP2P(p.prezzo) + '</b>. Scegli una percentuale per cambiarlo.';
+  if (!p.su && !p.giu && !p.prezzo) return SD_PARA_SPENTO + sdParaIncasso(c.premio, c.btc, 0);
+  if (!p.prezzo && !(c.base > 0)) {
+    const versi = p.su && p.su === p.giu ? 'sale o scende più del ' + p.su + '%'
+      : [p.su ? 'sale più del ' + p.su + '%' : '', p.giu ? 'scende più del ' + p.giu + '%' : ''].filter(Boolean).join(' o ');
+    return 'Se BTC ' + versi + ' da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.';
+  }
+  const giu = p.prezzo || (p.giu ? c.base * (1 - p.giu / 100) : 0), su = p.su ? c.base * (1 + p.su / 100) : 0;
+  const e = euroBtcP2P, inc = sdParaIncasso(c.premio, c.btc, giu);
+  if (p.prezzo && c.btc > 0 && c.btc < p.prezzo)
+    return 'BTC adesso è sotto <b>' + e(giu) + '</b>: <b>il salvadanaio resta fermo</b>. Riparte da solo quando BTC torna sopra.' + inc;
+  if (su && giu)
+    return 'Se BTC sale sopra <b>' + e(su) + '</b> o scende sotto <b>' + e(giu) + '</b>, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.' + inc;
+  if (su) return 'Se BTC sale sopra <b>' + e(su) + '</b>, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna sotto.' + inc;
+  return 'Se BTC scende sotto <b>' + e(giu) + '</b>, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna sopra.' + inc;
+}
+/* PURA: il prezzo a cui scatta una percentuale, in piccolo sotto; '' senza
+   cambio. La usa anche il foglio «Pubblica» del P2P */
+function cifraSogliaBtc(base, verso, n){
+  if (!(base > 0) || !n) return '';
+  const x = Math.round(base * (1 + (verso === 'su' ? n : -n) / 100));
+  return '<small' + (x >= 100000 ? ' class="lunga"' : '') + '>' + x.toLocaleString('it-IT') + '</small>';
 }
 /* il pezzo del cassetto, sotto la barra del premio; a leva spenta niente.
    A CIELO dall'11 dic 2026 (bozza A scelta da Andrea): nuvole e paracadute
-   sono solo disegno (aria-hidden), le scelte due binari ▲ verde e ▼ rosso */
+   sono solo disegno (aria-hidden), le scelte due binari ▲ verde e ▼ rosso.
+   Il cielo sta fuori da `sdParaCorpo`: a ogni tocco si riscrive solo il
+   corpo, e il paracadute non ricomincia a dondolare da capo */
 function sdParaHTML(s, b){
   const pc = (s && s.paracadute) || {};
   if (!pc.attivo) return '';
-  const scelta = sdParaVersi(b.para);
-  const voce = (verso, n, testo) => '<button type="button" class="sd-para-v' + (n ? '' : ' zero') + (scelta[verso] === n ? ' on' : '')
-    + '" data-soglia="' + n + '" aria-pressed="' + (scelta[verso] === n ? 'true' : 'false') + '" onclick="sdParaScegli(\'' + verso + '\', ' + n + ')">' + testo + '</button>';
-  const riga = (verso, freccia, titolo) => '<div class="sd-para-r"><span class="sd-para-fr ' + verso + '" aria-hidden="true">' + freccia + '</span>' + titolo + '</div>'
-    + '<div class="sd-para-bin ' + verso + '" role="group" aria-label="' + titolo + '">'
-    + voce(verso, 0, 'Nessuna') + SD_PARA_SOGLIE.map(n => voce(verso, n, n + '%')).join('') + '</div>';
   return '<div class="sd-para" id="sdPara"><div class="sd-para-cielo" aria-hidden="true"><span class="sd-para-nuv n1"></span>'
     + '<span class="sd-para-nuv n2"></span><span class="sd-para-scia"></span><span class="sd-para-ico">🪂</span></div>'
-    + '<div class="sd-para-t">Paracadute'
-    + '<button type="button" class="sd-para-i" onclick="sdParaInfo()" aria-label="Come funziona il paracadute">i</button></div>'
-    + riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende')
+    + '<div id="sdParaCorpo">' + sdParaCorpoHTML(s, b) + '</div></div>';
+}
+function sdParaCorpoHTML(s, b){
+  const c = sdParaConti(s, b), scelta = c.v, aPrezzo = c.vista === 'prezzo';
+  const voce = (verso, n, testo) => {
+    /* col paracadute a prezzo qui non e' accesa nemmeno «Nessuna» */
+    const on = !scelta.prezzo && scelta[verso] === n;
+    return '<button type="button" class="sd-para-v' + (n ? '' : ' zero') + (on ? ' on' : '')
+      + '" data-soglia="' + n + '" data-f="' + verso + n + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="sdParaScegli(\'' + verso + '\', ' + n + ')">'
+      + testo + cifraSogliaBtc(c.base, verso, n) + '</button>';
+  };
+  const titolo = (verso, freccia, t) => '<div class="sd-para-r"><span class="sd-para-fr ' + verso + '" aria-hidden="true">' + freccia + '</span>' + t + '</div>';
+  const riga = (verso, freccia, t) => titolo(verso, freccia, t)
+    + '<div class="sd-para-bin ' + verso + '" role="group" aria-label="' + t + '">'
+    + voce(verso, 0, 'Nessuna') + SD_PARA_SOGLIE.map(n => voce(verso, n, n + '%')).join('') + '</div>';
+  const modo = (vista, testo) => '<button type="button" data-f="' + vista + '"' + (c.vista === vista ? ' class="on"' : '')
+    + ' aria-pressed="' + (c.vista === vista ? 'true' : 'false') + '" onclick="sdParaGuarda(\'' + vista + '\')">' + testo + '</button>';
+  const partenza = !aPrezzo && c.ferma ? c.base : c.btc;
+  const dista = scelta.prezzo && c.btc > 0 ? Math.round((scelta.prezzo - c.btc) / c.btc * 100) : null;
+  return '<div class="sd-para-t">Paracadute'
+    + '<button type="button" class="sd-para-i" data-f="info" onclick="sdParaInfo()" aria-label="Come funziona il paracadute">i</button></div>'
+    + (partenza > 0 ? '<div class="sd-para-part">' + (!aPrezzo && c.ferma ? 'Prezzo di partenza: <b>' : 'BTC adesso: <b>') + euroBtcP2P(partenza) + '</b></div>' : '')
+    + '<div class="sd-para-modo" role="group" aria-label="Paracadute">' + modo('perc', 'In percentuale') + modo('prezzo', 'A prezzo') + '</div>'
+    + (aPrezzo
+      ? titolo('giu', '▼', 'Non vendere sotto')
+        + '<div class="sd-para-campo"><button type="button" data-f="meno" onclick="sdParaMuovi(-1)" aria-label="Meno">−</button>'
+        + '<input id="sdParaPrezzo" inputmode="numeric" autocomplete="off" placeholder="40.000 €" aria-label="Non vendere sotto" value="'
+        + (scelta.prezzo ? euroBtcP2P(scelta.prezzo) : '') + '" onfocus="this.select()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="sdParaScrivi(this)">'
+        + '<button type="button" data-f="piu" onclick="sdParaMuovi(1)" aria-label="Più">+</button></div>'
+        + (dista === null ? '' : '<div class="sd-para-dista">' + (dista < 0 ? 'È il ' + (-dista) + '% in meno del prezzo di adesso'
+          : dista ? 'È il ' + dista + '% in più del prezzo di adesso' : 'È il prezzo di adesso') + '</div>')
+      : riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende'))
     + '<div class="sd-para-esito"><div id="sdParaFrase">'
-    + sdParaFrase(scelta) + '</div></div></div>';
+    + sdParaFrase(scelta, c) + '</div></div>';
 }
 /* LA SCELTA NON RIDISEGNA IL CASSETTO, e dall'11 dic nemmeno il cielo:
-   si girano solo i tasti del binario e la frase, cosi' il paracadute non
-   ricomincia a dondolare da capo a ogni tocco (un ridisegno intero
-   toglierebbe anche i campi scritti a metà) */
+   si riscrive il corpo del riquadro (un ridisegno intero toglierebbe anche i
+   campi scritti a metà). `tocco` e' la scelta appena fatta, che si anima. Con
+   le dita nella cifra si aggiorna solo la frase */
+function sdParaRidisegna(tocco){
+  const corpo = el('sdParaCorpo'), a = document.activeElement;
+  if (!corpo || !sdStato || !sdBozza) return;
+  if (a && a.id === 'sdParaPrezzo') { sdParaFraseAggiorna(); return; }
+  const f = a && corpo.contains(a) && a.dataset ? a.dataset.f : '';
+  corpo.innerHTML = sdParaCorpoHTML(sdStato, sdBozza);
+  if (tocco) corpo.querySelectorAll('.sd-para-bin.' + tocco + ' .sd-para-v.on').forEach(t => t.classList.add('scelto'));
+  const di = f && corpo.querySelector('[data-f="' + f + '"]');
+  if (di) try { di.focus({preventScroll: true}); } catch(e) {}
+}
+/* la frase da sola: la riscrive anche la barra del premio, a ogni passo */
+function sdParaFraseAggiorna(){
+  const frase = el('sdParaFrase');
+  if (!frase || !sdBozza) return;
+  const c = sdParaConti(sdStato, sdBozza);
+  frase.innerHTML = sdParaFrase(c.v, c);
+}
 function sdParaScegli(verso, n){
   if (!sdBozza || (verso !== 'su' && verso !== 'giu')) return;
   haptic();
   const p = sdParaVersi(sdBozza.para);
   p[verso] = sdParaSoglia(n);
+  /* una percentuale (o «Nessuna») prende il posto del prezzo */
+  p.prezzo = 0;
   sdBozza.para = p;
-  const bin = document.querySelector('#sdPara .sd-para-bin.' + verso);
-  const frase = el('sdParaFrase');
-  if (!bin || !frase) {
-    const box = el('sdPara');
-    if (box) box.outerHTML = sdParaHTML(sdStato, sdBozza);
-    sdSalvaDaSolo();
-    return;
-  }
-  bin.querySelectorAll('.sd-para-v').forEach(t => {
-    const si = Number(t.dataset.soglia) === p[verso];
-    t.classList.toggle('on', si);
-    t.classList.toggle('scelto', si);
-    t.setAttribute('aria-pressed', si ? 'true' : 'false');
-  });
-  frase.innerHTML = sdParaFrase(p);
+  sdParaRidisegna(verso);
   /* (18 dic 2026) la scelta si salva da sola */
   sdSalvaDaSolo();
+}
+/* «In percentuale» / «A prezzo»: solo quale faccia si guarda */
+function sdParaGuarda(vista){
+  haptic();
+  sdParaVista = vista === 'prezzo' ? 'prezzo' : 'perc';
+  sdParaRidisegna();
+}
+/* la cifra scritta: vuota spegne il paracadute a prezzo (e non tocca una
+   percentuale che vale), storta lo dice e rimette quella di prima */
+function sdParaScrivi(inp){
+  if (!sdBozza || !inp) return;
+  const testo = String(inp.value || '').trim(), n = sdParaPrezzo(testo), v = sdParaVersi(sdBozza.para);
+  try { inp.blur(); } catch(e) {}
+  if (testo && !n) toast('Scrivi un prezzo di BTC in euro, per esempio 40.000', 5000);
+  else if (n || v.prezzo) sdBozza.para = {su: 0, giu: 0, prezzo: n};
+  sdParaRidisegna();
+  sdSalvaDaSolo();
+}
+/* i tasti − e +: a 500 € per volta, sui numeri tondi; senza cifra partono
+   dal 10% sotto il prezzo di adesso. Si salva quando il dito si ferma */
+let sdParaTimer = null;
+function sdParaMuovi(segno){
+  if (!sdBozza) return;
+  const v = sdParaVersi(sdBozza.para), btc = sdParaBtc(), P = SD_PARA_PASSO;
+  if (!v.prezzo && !(btc > 0)) return;
+  haptic();
+  const n = !v.prezzo ? Math.round(btc * 0.9 / P) * P
+    : segno > 0 ? Math.floor(v.prezzo / P) * P + P : Math.ceil(v.prezzo / P) * P - P;
+  sdBozza.para = {su: 0, giu: 0, prezzo: Math.max(SD_PARA_PREZZO_MIN, Math.min(SD_PARA_PREZZO_MAX, n))};
+  sdParaRidisegna();
+  clearTimeout(sdParaTimer);
+  sdParaTimer = setTimeout(sdSalvaDaSolo, 900);
+}
+/* dal riquadro della pausa: apre la cifra, pronta da riscrivere */
+function sdParaCambiaPrezzo(){
+  sdParaGuarda('prezzo');
+  const box = el('sdPara'), inp = el('sdParaPrezzo');
+  if (box) try { box.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'center'}); } catch(e) {}
+  if (inp) try { inp.focus({preventScroll: true}); } catch(e) {}
 }
 function sdParaInfo(){
   chiediConferma({titolo: '🪂 Paracadute', corpo: SD_PARA_INFO, avviso: true, etichetta: 'Ho capito'});
@@ -113447,6 +113608,11 @@ function sdParaInfo(){
 function sdPausaHTML(s){
   const pc = (s && s.paracadute) || {};
   if (!pc.attivo || !pc.fermo || (s && s.solo_ritiro)) return '';
+  /* a prezzo (23 dic 2026, #64): la cifra non si sposta, si cambia */
+  if (sdParaPrezzo(pc.prezzo))
+    return '<div class="sd-pausa"><div class="sd-pausa-t">⏸️ Salvadanaio in pausa</div>'
+      + '<p>BTC è sceso sotto ' + euroBtcP2P(pc.prezzo) + '. Riparte da solo quando torna sopra.</p>'
+      + '<button type="button" class="btn orange" onclick="sdParaCambiaPrezzo()">✏️ Cambia il prezzo</button></div>';
   const sc = Number(pc.scarto) || 0;
   const soglia = sc > 0 ? sdParaSoglia(pc.su) : sdParaSoglia(pc.giu);
   const segno = sc > 0 ? '+' : '−';
@@ -113577,6 +113743,8 @@ function sdPremioScorri(v, inp){
   const nota = el('sdPremioNota');
   if (nota) nota.innerHTML = sdPremioNota(p);
   if (typeof sdIncassoAggiorna === 'function') sdIncassoAggiorna();
+  /* (23 dic 2026, #64) e nel paracadute a quanto si vende con quel premio */
+  if (typeof sdParaFraseAggiorna === 'function') sdParaFraseAggiorna();
 }
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
@@ -114085,6 +114253,10 @@ async function caricaSalvadanaio(opz){
   if (!nuovo && tieni && sdStato) return;
   sdStato = nuovo;
   renderSalvadanaio();
+  /* (23 dic 2026, #64) all'apertura il cambio spesso non c'e' ancora: le
+     cifre del paracadute compaiono appena arriva, non al giro dei 15 s */
+  if (nuovo && typeof cambioVivo !== 'undefined' && !cambioVivo && typeof rileggiCambio === 'function')
+    rileggiCambio().then(mosso => { if (mosso) sdParaRidisegna(); }).catch(() => {});
 }
 /* PURA: l'indirizzo dentro un recapito USDT del salvadanaio (la riga
    «Indirizzo:» del testo composto, o il testo intero) — il gemello di
@@ -114134,7 +114306,7 @@ function sdBozzaDaStato(){
           soglia: soglia > 0 ? String(soglia) : '',
           sopra: soglia > 0 ? String(tra(s.premio_sopra)).replace('.', ',') : '',
           /* il paracadute (10 dic 2026) */
-          para: typeof sdParaVersi === 'function' ? sdParaVersi(s.paracadute) : {su: 0, giu: 0}};
+          para: typeof sdParaVersi === 'function' ? sdParaVersi(s.paracadute) : {su: 0, giu: 0, prezzo: 0}};
 }
 /* il cambio con cui il salvadanaio e' stato disegnato (0 = senza): la
    rilettura ridisegna quando arriva o cambia (`sdRileggiSeServe`) */
@@ -114153,7 +114325,7 @@ function renderSalvadanaio(){
      dove c'e' (9 dic 2026, Andrea: «completa quella scritta lì, falne una
      sola»): niente banner «Novità» a parte */
   if (!si) { box.innerHTML = ''; return; }
-  if (!sdBozza) sdBozza = sdBozzaDaStato();
+  if (!sdBozza) { sdBozza = sdBozzaDaStato(); sdParaVista = ''; }
   /* (7 dic 2026) la parte on-chain conta anche lei; senza Lightning (`ln`
      falso) restano solo lei e le impostazioni (premio e metodi dal
      cassetto, o la riga della versione di Alan) */
@@ -114987,7 +115159,7 @@ async function sdSalvaDaSolo(){
   const corpo = sdCorpoDaSolo(sdBozza, sdBozzaDaStato(), conPara);
   if (!corpo) return;
   sdAutoInVolo = true;
-  const metodiPrima = (sdStato.metodi || []).join('|');
+  const metodiPrima = (sdStato.metodi || []).join('|'), fermoPrima = !!(sdStato.paracadute || {}).fermo;
   const chiudi = attesaP2P('Salvo…');
   let ok = false;
   try {
@@ -115007,7 +115179,11 @@ async function sdSalvaDaSolo(){
     sdAutoInVolo = false;
     /* si ridisegna solo se cambiano i metodi (le pillole «attivo»): la
        barra e il cielo del paracadute restano dove sono */
-    if (ok && (sdStato.metodi || []).join('|') !== metodiPrima) renderSalvadanaio();
+    /* (23 dic 2026, #64) ...o se il paracadute va in pausa o ne esce: il
+       riquadro della pausa sta in cima. Sennò si riscrivono solo le cifre,
+       che partono dal prezzo appena scritto dal server */
+    if (ok && ((sdStato.metodi || []).join('|') !== metodiPrima || !!(sdStato.paracadute || {}).fermo !== fermoPrima)) renderSalvadanaio();
+    else if (ok && conPara) sdParaRidisegna();
     if (sdAutoAncora) { sdAutoAncora = false; sdSalvaDaSolo(); }
   }
 }
@@ -137942,11 +138118,13 @@ function sezioneParacaduteNuovoP2P(tab){
      paracadute muti, le righe col tondo ▲ verde e ▼ rosso, i binari, la
      frase nella nuvoletta. Il 🪂 e' uno solo, quello grande */
   const scelta = versiParacaduteP2P(p2pNuovoParacadute);
+  const btc = typeof sdParaBtc === 'function' ? sdParaBtc() : 0;
   const voci = verso => [0].concat(P2P_PARACADUTE_SOGLIE).map(n => ({
     on: scelta[verso] === n, zero: !n,
     attr: 'data-verso="' + verso + '" data-n="' + n
       + '" onclick="scegliParacaduteNuovoP2P(this.dataset.verso, Number(this.dataset.n))"',
-    testo: n ? n + '%' : 'Nessuna'}));
+    /* (23 dic 2026, #64) sotto, il prezzo di BTC a cui scatta */
+    testo: n ? n + '%' + (typeof cifraSogliaBtc === 'function' ? cifraSogliaBtc(btc, verso, n) : '') : 'Nessuna'}));
   const riga = (verso, freccia, titolo) =>
     '<div class="p2p-scena-r"><span class="p2p-scena-fr ' + verso + '" aria-hidden="true">' + freccia + '</span>'
     + titolo + '</div>'
@@ -137956,7 +138134,8 @@ function sezioneParacaduteNuovoP2P(tab){
     tipo: 'cielo', titolo: 'Paracadute',
     deco: '<span class="p2p-scena-nuv n1"></span><span class="p2p-scena-nuv n2"></span>'
       + '<span class="p2p-scena-scia"></span><span class="p2p-scena-ico">🪂</span>',
-    corpo: riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende'),
+    corpo: (btc > 0 ? '<div class="p2p-scena-part">BTC adesso: <b>' + euroBtcP2P(btc) + '</b></div>' : '')
+      + riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende'),
     esito: fraseParacaduteScenaP2P(scelta), esitoId: 'p2pNuovoParacaduteFrase'
   });
 }

@@ -2010,8 +2010,9 @@ SALVADANAIO_AVVISO_DOMANDA = True
 SALVADANAIO_RICARICA = True
 SALVADANAIO_RICARICA_MIN = 1
 # IL PARACADUTE DEL SALVADANAIO (10 dic 2026): nella pagina $₿aratto chi
-# vende sceglie «Se BTC sale» e «Se BTC scende» (5, 10, 15, 20%); oltre la soglia
-# dal prezzo del Salva il salvadanaio non vende, e riparte da solo quando BTC
+# vende sceglie «Se BTC sale» e «Se BTC scende» (5, 10, 15, 20%), o il prezzo
+# sotto cui non vendere (23 dic 2026); oltre la soglia dal prezzo del Salva, o
+# sotto quel prezzo, il salvadanaio non vende, e riparte da solo quando BTC
 # torna dentro. False = nessuna pausa
 SALVADANAIO_PARACADUTE = True
 # LA VERSIONE DI ALAN (7 dic 2026): il salvadanaio vende col premio, i

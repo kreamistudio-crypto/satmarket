@@ -262,6 +262,27 @@ def main():
     cassa(709, fascia=100)
     prova("...ne' chi e' in pausa col paracadute, ne' chi prende solo franchi", [701],
           sorted(tg for tg, _t in vuoti))
+    # (23 dic 2026, #64) IL PARACADUTE A PREZZO, dalla rotta vera
+    SRV.salvadanaio_per = lambda tg: True
+    SRV.salvadanaio_metodi_ammessi = lambda tg=0: ["SEPA Instant"]
+
+    def salva(para):
+        come(222)
+        r = c.post("/api/salvadanaio/impostazioni", json=dict(
+            {"premio": 10, "metodi": ["SEPA Instant"],
+             "recapiti": {"SEPA Instant": "IT60X0542811101000000123456"}}, paracadute=para))
+        p = r.json().get("paracadute") or {}
+        return r.status_code, p.get("prezzo"), p.get("su"), p.get("giu"), p.get("fermo")
+    prova("a prezzo: «Non vendere sotto 90.000 €» con BTC a 100.000 vende, e un'app di prima "
+          "non lo cancella", [(200, 90_000, 0, 0, False)] * 2,
+          [salva({"su": 0, "giu": 0, "prezzo": 90_000}), salva({"su": 0, "giu": 0})])
+    prova("...sopra il prezzo di adesso e' fermo da subito; una percentuale lo sostituisce",
+          [(200, 110_000, 0, 0, True), (200, 0, 0, 15, False)],
+          [salva({"su": 0, "giu": 0, "prezzo": 110_000}), salva({"su": 0, "giu": 15})])
+    salva({"su": 0, "giu": 0, "prezzo": 110_000})
+    riparti()
+    cassa(710, fascia=100)
+    prova("...e chi e' fermo a prezzo non riceve «sono vuoti»", False, 222 in [tg for tg, _t in vuoti])
     riparti()
     SRV.SALVADANAIO_AVVISO_DOMANDA = False
     cassa(705, fascia=100)
