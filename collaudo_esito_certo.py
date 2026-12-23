@@ -42,6 +42,7 @@ LND = {}             # hash → stato, quel che il nodo sa
 USCITI = []          # (hash, sats) dei pagamenti saldati DAL NODO
 CIFRE = {}           # hash → sats
 RETE = {}            # hash → msat di commissioni di rete che LNbits riporta
+CHIESTE = [0]        # quante volte si e' chiesto a LNbits lo stato di un hash
 # come finisce la prossima POST che paga: (codice HTTP, stato che LNbits
 # scrive o None, stato che LND conosce o None)
 SCENA = {"post": (201, "success", "SUCCEEDED"), "lnd": "vivo", "lnbits": "vivo"}
@@ -87,6 +88,7 @@ class Httpx:
         async def get(self, url, **kw):
             if url.endswith("/api/v1/wallet"):
                 return banco._Risposta(200, {"balance": 100_000_000_000})
+            CHIESTE[0] += 1
             if SCENA["lnbits"] == "muto":
                 return banco._Risposta(502, {})
             h = url.rsplit("/", 1)[-1]
@@ -682,9 +684,15 @@ def ritiri_cari():
     caro(806, 150_000, 1_500)
     scena(lnbits="muto")
     muto = (cari(), cari(60))
+    # dopo un riavvio i ritiri da chiedere sono tanti: a LNbits muta se ne
+    # chiede UNO per giro, che il giro del salvadanaio non aspetta dieci volte
+    prima = CHIESTE[0]
+    cari(60, riavvio=True)
+    una = CHIESTE[0] - prima
     scena()
-    prova("LNbits non risponde: niente avviso e niente guasto; poi si richiede",
-          ((0, 0), 0, 1), (muto, cari(60), cari(700)))
+    prova("LNbits non risponde: niente avviso e niente guasto; appena torna, parte",
+          ((0, 0), 1), (muto, cari(60)))
+    prova("...e a LNbits muta si fa una domanda sola per giro", 1, una)
     persona(807)
     prova("LNbits dice «failed» e il nodo ha pagato: il costo non si sa, si tace",
           ("uscito", 0), (caro(807, 150_000, 1_500, (201, "failed", "SUCCEEDED")),

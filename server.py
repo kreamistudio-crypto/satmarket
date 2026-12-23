@@ -28897,13 +28897,20 @@ async def _costo_rete_lnbits(payment_hash: str, cassaforte: str) -> int | None:
     """Quanti msat di commissioni di rete e' costato un pagamento RIUSCITO,
     chiesto a LNbits con la sola chiave di lettura (`details.fee`, che a
     pagamento riuscito e' la commissione vera e non piu' la riserva). None
-    = non si sa (LNbits tace, il pagamento non risulta riuscito, il corpo
-    non ha la cifra): NON ALZA MAI, e' una lettura per un avviso."""
+    = non si sa (LNbits non lo conosce, il pagamento non risulta riuscito,
+    il corpo non ha la cifra). Un guasto del CANALE alza LnbitsMuto, come
+    `_stato_pagamento`: chi chiama smette di chiedere per quel giro, che
+    dieci domande a una LNbits muta sono dieci attese."""
     try:
         cf = _chiavi_cassaforte(cassaforte)
         async with httpx.AsyncClient(timeout=8) as c:
             r = await c.get(f"{cf.LNBITS_URL}/api/v1/payments/{payment_hash}",
                             headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY})
+    except Exception as e:
+        raise LnbitsMuto(f"costo di rete non chiesto ({type(e).__name__}: {e})")
+    if r.status_code not in (200, 404):
+        raise LnbitsMuto(f"costo di rete: LNbits ha risposto {r.status_code}")
+    try:
         if r.status_code != 200:
             return None
         dati = r.json()
@@ -28946,8 +28953,9 @@ SALVADANAIO_RETE_RICHIEDI_S = 600
 
 async def _salvadanaio_avviso_ritiri_cari(adesso=None) -> int:
     """I RITIRI CARI (23 dic 2026, #88): vedi le soglie. Legge il costo di
-    rete dei ritiri usciti nella finestra (pochi per giro, e uno che non
-    si sa lo si richiede dopo un po') e avvisa i moderatori, al piu' una
+    rete dei ritiri usciti nella finestra (pochi per giro; uno che non si
+    sa lo si richiede dopo un po'; se LNbits tace ci si ferma alla prima
+    domanda) e avvisa i moderatori, al piu' una
     volta per account nella finestra. Torna quanti avvisi ha mandato.
     NON TOCCA NESSUN RITIRO: legge righe gia' chiuse."""
     if SALVADANAIO_RITIRI_CARI_SATS <= 0:
@@ -28972,8 +28980,14 @@ async def _salvadanaio_avviso_ritiri_cari(adesso=None) -> int:
         if adesso - _salvadanaio_rete_chiesto.get(h, 0) < SALVADANAIO_RETE_RICHIEDI_S:
             continue
         chiesti += 1
+        try:
+            costo = await _costo_rete_lnbits(h, CASSAFORTE_SALVADANAIO)
+        except LnbitsMuto:
+            # AL PRIMO SILENZIO SI SMETTE (23 dic 2026, rilettura della
+            # promozione): il giro del salvadanaio non aspetta LNbits dieci
+            # volte. Senza timbro: appena risponde, si richiede.
+            break
         _salvadanaio_rete_chiesto[h] = adesso
-        costo = await _costo_rete_lnbits(h, CASSAFORTE_SALVADANAIO)
         if costo is not None:
             _salvadanaio_rete_msat[h] = costo
     mandati = 0

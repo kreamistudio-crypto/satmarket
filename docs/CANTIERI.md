@@ -105356,3 +105356,5 @@ SCARTATO. (1) Abbassare la riserva di LNbits dal pannello: vale per tutti i payo
 LIMITE. «Togli» ferma i versamenti finché il salvadanaio è dei soli ammessi (`SALVADANAIO_SOLO_ADMIN`). Il giorno che si apre a tutti la lista non conta più: va deciso allora cosa prende il suo posto.
 
 PROVATO. `collaudo_esito_certo` (79 passate; undici casi nuovi, cinque controprove rosse: senza soglia in sats, senza percentuale, senza timbro, costo creduto senza «success», lettura che alza). Il lettore e la ronda anche contro l'LNbits 1.6.1 vero in locale (5 passate). Mai visto dal vivo: il primo avviso vero dirà se la soglia è giusta.
+
+DOPO LA RILETTURA DELLA PROMOZIONE (23 dic 2026). A LNbits muta il giro del salvadanaio poteva aspettare dieci domande di fila (fino a 80 secondi). Ora `_costo_rete_lnbits` alza `LnbitsMuto` sul guasto del canale, come `_stato_pagamento`, e la ronda si ferma alla prima: una domanda sola per giro, senza timbro, così appena LNbits torna si richiede subito. PROVATO: `collaudo_esito_certo` (80 passate, controprova rossa: senza fermarsi le domande sono 5), e con la rete vera verso una LNbits spenta.
