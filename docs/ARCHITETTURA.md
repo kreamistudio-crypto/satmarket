@@ -41110,8 +41110,10 @@ il foglio `estrazioneSheet`).
   `onchain_controlla` abbassa `prezzo_sats` e `importo_sats` nello stesso
   CAS di 'pagato'. Dal salvadanaio lo sconto chiesto è del preventivo e
   l'ordine del cambio di adesso: `sbaratto_deposito_al_massimo` porta il
-  deposito al minimo coperto se lo passa di un soffio. Il libro mastro riaggiunge `sbaratto_ordini` alle due
-  aritmetiche (testata e mono). Il perché: CANTIERI, «Lo sconto $₿aratto
+  deposito al minimo coperto se lo passa di un soffio. In Lightning, pagando dal
+  salvadanaio, lo stesso fa `salvadanaio_deposito_di_adesso` sul totale di
+  adesso (CANTIERI, «Il cambio che scende fra la cassa e «Continua»»).
+  Il libro mastro riaggiunge `sbaratto_ordini` alle due aritmetiche (testata e mono). Il perché: CANTIERI, «Lo sconto $₿aratto
   nel carrello e on-chain».
   DAL 22 DIC 2026 SI VEDE E SI FILTRA («$₿ARATTO SCONTATO», cantiere
   sbaratto-scontato): `sbarattoConSconto(l)` (gemello di `_where_sbaratto`)

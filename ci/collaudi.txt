@@ -245,6 +245,7 @@ collaudo_ferie_programmate
 collaudo_solo_locker
 collaudo_carrello_piu_negozi
 collaudo_sconto_onchain
+collaudo_cambio_in_cassa
 collaudo_prestolo
 collaudo_prenotazioni_bnb
 collaudo_ical_bnb

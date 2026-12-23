@@ -23442,6 +23442,25 @@ def sbaratto_deposito_al_massimo(totale: int, sats: int, sb_max: int) -> int:
     return minimo if minimo - soffio <= sats < minimo else sats
 
 
+def salvadanaio_deposito_di_adesso(totale: int, sats: int, sb_max: int = 0) -> int:
+    """PURA: il deposito Lightning pagato da un SALVADANAIO, col totale di
+    adesso (23 dic 2026, cantiere cambio-scende). Il telefono manda i sats
+    del preventivo: se bitcoin e' sceso un attimo prima di «Continua», un
+    prezzo in euro vale piu' sats e i suoi non bastano. Qui i sats li mette
+    il salvadanaio, non Mostro, quindi il deposito sale al minimo che va bene
+    a chi vende l'oggetto (il totale, meno lo sconto che copre: `sb_max`), se
+    manca al piu' lo scarto gia' ammesso sugli euro (SALVADANAIO_TOLLERANZA).
+    Gli euro si giudicano DOPO, sul deposito nuovo (`salvadanaio_prepara`).
+    Fuori misura, o sopra il tetto del giroconto, tornano i sats chiesti."""
+    if isinstance(sats, bool) or not isinstance(sats, int) or totale <= 0:
+        return sats
+    minimo = totale - max(0, int(sb_max))
+    if (0 < GIROCONTO_TETTO_SATS < minimo
+            or not minimo - int(minimo * SALVADANAIO_TOLLERANZA) <= sats < minimo):
+        return sats
+    return minimo
+
+
 # LO SCONTO SI MISURA SOLO SU UNO SCAMBIO CHE VALE (3 dic 2026, revisione
 # della promozione): l'ordine che manda il telefono deve essere una VENDITA
 # di sats, nel libro o gia' presa, in euro o franchi (le valute di «Non hai
@@ -68380,14 +68399,15 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
                 sbaratto_percenti(con, tutti.values()), righe)
             premio_sb = (await _sbaratto_premio_carrello(con, d, sats_g)
                          if tetti_sb else None)
-            sconto_sb = sconto_sbaratto_del_deposito(
-                totale, sats_g, 0 if premio_sb is None else
-                sbaratto_sconto_massimo_righe(totale, totale - prot, tetti_sb,
-                                              premio_sb, _fee_p2p_ora()))
-            if sconto_sb <= 0:
+            sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo_righe(
+                totale, totale - prot, tetti_sb, premio_sb, _fee_p2p_ora()))
+            if d.get("salvadanaio") is not None:
+                sats_g = salvadanaio_deposito_di_adesso(totale, sats_g, sb_max)
+            sconto_sb = sconto_sbaratto_del_deposito(totale, sats_g, sb_max)
+            if sconto_sb <= 0 and sats_g != totale:
                 con.close()
                 raise HTTPException(409, "Giroconto: cifra fuori misura")
-            pct_sb = sbaratto_percento_medio(tetti_sb)
+            pct_sb = sbaratto_percento_medio(tetti_sb) if sconto_sb else 0
         totale = sats_g
     # IL SALVADANAIO $₿ARATTO anche sul carrello (9 dic 2026, sera): le
     # letture qui, prima della fattura; il blocco dei sats dopo l'INSERT,
@@ -69095,8 +69115,10 @@ async def _compra_negozi(user: dict, d: dict, gruppi: dict) -> dict:
         massimi = [0 if premio_sb is None else sbaratto_sconto_massimo_righe(
             t, t - int(p.get("protezione_sats") or 0), p.get("sbaratto_tetti"),
             premio_sb, _fee_p2p_ora()) for _v, _r, t, p in parti]
+        if d.get("salvadanaio") is not None:
+            sats_g = salvadanaio_deposito_di_adesso(sum(totali), sats_g, sum(massimi))
         manca = sconto_sbaratto_del_deposito(sum(totali), sats_g, sum(massimi))
-        if manca <= 0:
+        if manca <= 0 and sats_g != sum(totali):
             raise HTTPException(409, "Giroconto: cifra fuori misura")
         sconti = sconti_negozi(massimi, manca)
     quote = quote_negozi([t - s for t, s in zip(totali, sconti)], sats_g)
@@ -76163,8 +76185,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                     d.get("euro"))
             sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(
                 totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))
+            if salvadanaio:
+                sats_giroconto = salvadanaio_deposito_di_adesso(
+                    totale, sats_giroconto, sb_max)
             sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)
-            if sconto_sb <= 0:
+            if sconto_sb <= 0 and sats_giroconto != totale:
                 con.close()
                 raise HTTPException(409, "Giroconto: cifra fuori misura")
         totale = sats_giroconto
