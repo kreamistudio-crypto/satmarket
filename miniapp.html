@@ -15548,7 +15548,9 @@
   .sd-inc-r b.giu{color:#C2410C}
   .sd-inc-r.tot{margin-top:8px;padding-top:8px;border-top:1px solid rgba(35,40,44,.1);color:#23282C}
   .sd-inc-r.tot b{font-size:23px;line-height:1}
+  @media (max-width:345px){.sd-inc-r.tot b{font-size:18px}}
   .sd-incasso small{display:block;margin-top:6px;font-size:11.5px;font-weight:700;line-height:1.35;color:#6F6858}
+  .sd-incasso small.cima{margin:0 0 5px}
   /* «＋ Premio diverso sopra una cifra»: una pillola bianca al centro */
   .sd-piu{display:block;width:fit-content;margin:14px auto 2px;font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);
     background:#fff;border:1.5px solid #F3D9B1;border-radius:999px;padding:9px 16px;cursor:pointer}
@@ -20597,20 +20599,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '4bfa4ca6e5';
+const LINGUA_VER = 'a960142d92';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '1b329ff654';
+const LINGUA_VER_ES = 'e21b0c3b4e';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '035dca6aa9';
-const LINGUA_VER_FR = 'd1447fbcb6';
+const LINGUA_VER_DE = '102f80ada9';
+const LINGUA_VER_FR = 'c616752e43';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -114395,9 +114397,14 @@ function sdIncassoHTML(b, s, valore){
   const riga = (testo, cifra, cls, tipo) => '<div class="sd-inc-r' + (tipo || '') + '"><span>' + testo + '</span><b'
     + (cls ? ' class="' + cls + '"' : '') + '>' + cifra + '</b></div>';
   const pct = v => String(v).replace('.', ',').replace('-', '−') + '%';
-  return riga('I tuoi sats oggi valgono', c(valore) + ' €')
+  /* CHI HA GIA' VENDUTO (23 dic 2026, #82, un tester alla prima vendita:
+     «non sei sicuro che siano i sats rimasti al netto»; testi approvati da
+     Andrea) lo legge scritto; prima della prima vendita resta com'era */
+  const resto = Number(s && s.guadagno && s.guadagno.vendite) > 0;
+  return (resto ? '<small class="cima">Le vendite già fatte sono escluse.</small>' : '')
+    + riga(resto ? 'I sats che ti restano oggi valgono' : 'I tuoi sats oggi valgono', c(valore) + ' €')
     + (due || !p ? '' : riga(p > 0 ? 'Il tuo premio' : 'Il tuo sconto', (p > 0 ? '+' : '−') + c(Math.abs(diff)) + ' €', p > 0 ? 'su' : 'giu'))
-    + riga('Vendendo tutto incassi', due ? 'da ' + c(sdIncasso(valore, sopra)) + ' a ' + c(tot) + ' €' : 'circa ' + c(tot) + ' €', '', ' tot')
+    + riga(resto ? 'Vendendo anche questi incassi' : 'Vendendo tutto incassi', due ? 'da ' + c(sdIncasso(valore, sopra)) + ' a ' + c(tot) + ' €' : 'circa ' + c(tot) + ' €', '', ' tot')
     + (due ? '<small>Meno con acquisti grandi (' + pct(sopra) + '), di più con quelli piccoli (' + pct(p) + ').</small>' : '');
 }
 /* gli euro di oggi dei sats in vendita (le due tasche), 0 senza cambio vero */
