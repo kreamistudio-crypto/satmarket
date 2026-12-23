@@ -218037,6 +218037,7 @@ def prove_premio_fasce():
             "function quantoSegnoP2P(){ return '€'; }\n"
             + aiuti + "\n"
             + pezzo_js(mini, "function pezziFasceP2P(riga, fasce){", "\n}\n") + "\n}\n"
+            + pezzo_js(mini, "function pausaOnchainP2P(o, adesso){", "\n}\n") + "\n}\n"
             + pezzo_js(mini, "function viaEuroOrdiniOc(){", "\n}\n") + "\n}\n"
             + blocco_oc + "\n"
             + pezzo_js(mini, "function rigaLibroP2P(id){", "\n}\n") + "\n}\n"
@@ -241867,9 +241868,6 @@ console.log(JSON.stringify([7, 8, 9, 10, 0, 11].map(n => (viaEuroScambioDellOrdi
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + r"""
 const O = (id, extra) => Object.assign({id, lato: 'sell', fiat: 'EUR', stato: 'pending',
@@ -241895,15 +241893,16 @@ const CHF = ['TWINT', 'Revolut'];
 r.chf = viaEuroScelta([O('a', {metodi: ['TWINT']}), O('b', {fiat: 'CHF', metodi: ['Bonifico CH', 'Wise']}),
   O('c', {fiat: 'CHF', metodi: ['Bonifico CH', 'TWINT', 'Revolut'], premium: 3})], 40000, per, 0.02, {}, [], 'CHF', CHF);
 r.chfNoEuro = viaEuroScelta([O('a', {metodi: ['SEPA Instant']})], 40000, per, 0.02, {}, [], 'CHF', CHF);
-// (27 nov 2026) piu' tempo prima: 'a' costa meno ma da' 15 minuti, 'b' le 24 ore
+// (27 nov 2026) piu' tempo prima, dal 23 dic 2026 solo a parita' di cifra: 'a'
+// da' 15 minuti, 'b' le 24 ore
 const MIN = {a: 15, c: 60, d: 30};
 const md = o => MIN[o.id] || 0;
 r.tempo = viaEuroScelta([O('a'), O('b', {premium: 5})], 40000, per, 0.02, {}, [], 'EUR', null, md);
-r.tempoCorti = viaEuroScelta([O('a'), O('c', {premium: 3}), O('d', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, md);
+r.tempoCorti = viaEuroScelta([O('a', {creato: 9}), O('c'), O('d')], 40000, per, 0.02, {}, [], 'EUR', null, md);
 r.senzaMinuti = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {});
-// (4 dic 2026) ...ma solo dentro la soglia (3%, almeno un euro): con un euro
-// in piu' vince il tempo, con due no
-r.tempoPari = viaEuroScelta([O('a', {creato: 9}), O('b', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, md);
+// (23 dic 2026, #61) con un euro in piu' vince chi costa meno, anche con 15 minuti
+r.tempoPari = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null, md);
+r.tempoUnEuro = viaEuroScelta([O('a'), O('b', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, md);
 // (4 dic 2026) LE PRIORITA': rango 2 = chi blocca in fretta, 3 gli altri
 const RANGO = {b: 2, f: 2, g: 2};
 const pr = o => RANGO[o.id] !== undefined ? RANGO[o.id] : 3;
@@ -241912,9 +241911,11 @@ r.rangoCaro = viaEuroScelta([O('a'), O('b', {premium: 5})], 40000, per, 0.02, {}
 r.rangoUnEuro = viaEuroScelta([O('a'), O('b', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
 r.rangoTempo = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null,
                              o => o.id === 'b' ? 15 : 0, null, pr);
-// la soglia minima di un euro, su una cifra piccola (5 €): 5,90 dentro, 6,20 fuori
+// (23 dic 2026, #61) 90 centesimi in piu' su 5 € non passano; alla stessa cifra si'
 r.dieci = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('f', {euro: 5.9, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
-r.undici = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('g', {euro: 6.2, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.undici = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('g', {euro: 5, euroMax: 0, creato: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+// ...e l'1% in piu' nemmeno (Andrea: «anche se costa 1% in meno»): 204 contro 206 €
+r.unPerCento = viaEuroScelta([O('a', {euroMax: 500}), O('b', {euroMax: 500, premium: 1})], 200000, per, 0.02, {}, [], 'EUR', null, md, null, pr);
 r.chiavi = Object.keys(r.rango).sort();
 console.log(JSON.stringify(r));
 """)
@@ -241953,20 +241954,28 @@ console.log(JSON.stringify(r));
           ["c", ["TWINT", "Revolut"], "CHF", None],
           [r["chf"]["id"], r["chf"]["metodi"], r["chf"]["fiat"], r["chfNoEuro"]])
     prova("...e in euro l'offerta lo dice", "EUR", r["base"]["fiat"])
-    prova("piu' tempo prima (27 nov 2026), ma dal 4 dic 2026 solo dentro la "
-          "soglia del prezzo (3%, almeno un euro; Andrea: «la fee deve essere "
-          "sempre piu' conveniente per chi compra»): con un euro in piu' le 24 "
-          "ore battono i 15 minuti; costando due euro in piu' no; fra tre dentro la soglia il piu' lungo; l'offerta "
-          "porta i minuti (0 = 24 ore)",
-          [["b", 0], ["a", 15], "c", "a"],
-          [[r["tempoPari"]["id"], r["tempoPari"]["minuti"]], [r["tempo"]["id"], r["tempo"]["minuti"]],
-           r["tempoCorti"]["id"], r["senzaMinuti"]["id"]])
-    prova("le priorita' (4 dic 2026): allo stesso prezzo passa davanti chi di "
+    prova("piu' tempo prima (27 nov 2026), dal 23 dic 2026 solo a parita' di "
+          "cifra (#61, Andrea: «deve scegliere quello più conveniente»): alla "
+          "stessa cifra le 24 ore battono i 15 minuti, e fra tre vince il piu' "
+          "lungo; con uno o due euro in piu' no; l'offerta porta i minuti "
+          "(0 = 24 ore)",
+          [["b", 0], ["a", 15], ["a", 15], "c", "a"],
+          [[r["tempoPari"]["id"], r["tempoPari"]["minuti"]], [r["tempoUnEuro"]["id"], r["tempoUnEuro"]["minuti"]],
+           [r["tempo"]["id"], r["tempo"]["minuti"]], r["tempoCorti"]["id"], r["senzaMinuti"]["id"]])
+    prova("le priorita' (4 dic 2026): alla stessa cifra passa davanti chi di "
           "solito blocca in fretta, anche contro il piu' nuovo e contro piu' "
-          "tempo per pagare; con un euro in piu' si', costando di piu' della soglia no",
-          ["b", "b", "a", "b"], [r["rango"]["id"], r["rangoUnEuro"]["id"], r["rangoCaro"]["id"], r["rangoTempo"]["id"]])
-    prova("...la soglia minima di un euro: 5,90 € contro 5 € passa, 6,20 € "
-          "no", ["f", "a"], [r["dieci"]["id"], r["undici"]["id"]])
+          "tempo per pagare; con un euro in piu' no (23 dic 2026, #61)",
+          ["b", "a", "a", "b"], [r["rango"]["id"], r["rangoUnEuro"]["id"], r["rangoCaro"]["id"], r["rangoTempo"]["id"]])
+    prova("...nemmeno con 90 centesimi in piu' su 5 €, ne' con l'1% in piu' su "
+          "204 €; alla stessa cifra si'", ["a", "a", 204, "g"],
+          [r["dieci"]["id"], r["unPerCento"]["id"], r["unPerCento"]["euro"], r["undici"]["id"]])
+    # controprova: con la soglia di prima (3%, minimo un euro) il piu' caro passa
+    minimo_solo = "    if (x.euro > minimo + 1e-9) continue;\n"
+    con_soglia = prog.replace(minimo_solo, "    if (x.euro > minimo + Math.max(minimo * 3 / 100, 1) + 1e-9) continue;\n", 1)
+    rs = _node_banco(con_soglia) if con_soglia != prog else None
+    prova("controprova: con la soglia di prima passerebbe davanti chi costa di "
+          "piu'", ["b", "b", "f", "b"],
+          [((rs or {}).get(k) or {}).get("id") for k in ("tempoUnEuro", "rangoUnEuro", "dieci", "unPerCento")])
     prova("...e l'offerta resta la stessa di prima, senza campi nuovi",
           ["alTetto", "coperto", "creato", "euro", "fiat", "id", "intervallo",
            "metodi", "minuti", "premium", "scontoSats", "tempo"], r["chiavi"])
@@ -243188,9 +243197,6 @@ def prove_sconto_sbaratto():
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + r"""
 const O = (id, premium) => ({id, lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 10,
@@ -247357,7 +247363,6 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
         "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){"))
     testa = ("".join(_riga_js(mini, x) for x in (
         "const VIA_EURO_MARGINE = ", "const VIA_EURO_MINUTI_SERIE = ",
-        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ", "const VIA_EURO_SOGLIA_SD = ",
         "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = "))
         + "const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];\n"
         # il rango 1 vale solo entro il tetto del blocco automatico (4 dic
@@ -247386,9 +247391,9 @@ const sc = (ordini, premio, valuta) => {
     viaEuroPriorita);
   return s ? [s.id, s.euro, s.metodi] : null;
 };
-r.entroSoglia = sc(libro, 2);
-r.entroSd = sc(libro, 4);
-r.fuoriSoglia = sc(libro, 7);
+r.pari = sc(libro, 0);
+r.unEuro = sc(libro, 1);
+r.menoCaro = sc(libro.map(o => Object.assign({}, o, {premium: 5})), 2);
 r.soloSalvadanaio = sc([], 2);
 r.franchi = sc(libro, 2, 'CHF');
 r.euro = [];
@@ -247430,12 +247435,11 @@ console.log(JSON.stringify(r));
         prova("le offerte si vestono da ordini del libro solo se il saldo copre "
               "l'acquisto (e un id storto non entra)",
               [["sd1", "sell", True, 2], ["sd1f", "sell", True, 2]], out.get("vestiti"))
-        prova("la scelta: entro la soglia del prezzo vince il "
-              "salvadanaio anche se costa un po' di piu'",
-              ["sd1", 104, ["SEPA Instant"]], out.get("entroSoglia"))
-        prova("...anche a +4%: la forbice del salvadanaio e' il 5%, almeno 2 € (card di "
-              "Andrea 7 dic 2026 sera; gli altri restano al 3%)", "sd1", (out.get("entroSd") or [None])[0])
-        prova("...fuori soglia vince il prezzo, sempre", "L0", (out.get("fuoriSoglia") or [None])[0])
+        prova("la scelta: alla stessa cifra vince il salvadanaio, che ha i sats "
+              "gia' pronti", ["sd1", 102, ["SEPA Instant"]], out.get("pari"))
+        prova("...ma con un euro in piu' vince il libro (23 dic 2026, #61: prima "
+              "passava fino al 5%, minimo 2 €)", ["L0", 102, ["Satispay"]], out.get("unEuro"))
+        prova("...e se il libro costa di piu', il salvadanaio", "sd1", (out.get("menoCaro") or [None])[0])
         prova("...a libro vuoto basta il salvadanaio, e in franchi esce la riga TWINT",
               ["sd1", "sd1f"], [(out.get("soloSalvadanaio") or [None])[0],
                                (out.get("franchi") or [None])[0]])
@@ -247474,7 +247478,7 @@ console.log(JSON.stringify(r));
         out2 = _node_banco(testa + senza_rango + prove_js) if senza_rango != pezzi else {}
         prova("controprova: senza la riga del rango 0 il salvadanaio non passa davanti",
               [[3, 1, 1, 3, 3], "L0"],
-              [(out2 or {}).get("rango"), ((out2 or {}).get("entroSoglia") or [None])[0]])
+              [(out2 or {}).get("rango"), ((out2 or {}).get("pari") or [None])[0]])
 
     # --- 12) LA VERSIONE DI ALAN (7 dic 2026, leva SALVADANAIO_DALL_ORDINE) --
     # il premio, i metodi e la cifra vengono dal proprio ordine «Vendi BTC»
@@ -248084,7 +248088,6 @@ console.log(JSON.stringify(r));
     # premio del server per ogni cifra
     testa = ("".join(_riga_js(mini, x) for x in (
         "const VIA_EURO_MARGINE = ", "const VIA_EURO_MINUTI_SERIE = ",
-        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ", "const VIA_EURO_SOGLIA_SD = ",
         "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = "))
         + "let p2pFacce = {};\nlet myBloccoAutoMax = 100;\n")
     pz = "\n".join(_fn_js(mini, f) for f in (
@@ -248768,7 +248771,6 @@ console.log(JSON.stringify(r));
           "const viaEuroMonetaCoin = f => f === 'ETH' ? {decimali: 6} : null;\n"
           "const sdRigheFasce = (riga, x) => [riga];\n"
           "const viaEuroScelta = (righe, s, perSat, fee) => ({euro: Math.ceil(s * perSat * (1 + fee / 2 + righe[0].premium / 100))});\n"
-          + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
           + _fn_js(mini, "function viaEuroSdId(id){") + _fn_js(mini, "function viaEuroSoId(id){")
           + _fn_js(mini, "function viaEuroSdDiviso(offerte, sats, perSat, fee, valuta, metodiOk, oc){")
           + _fn_js(mini, "function viaEuroConDiviso(o, d){")
@@ -248798,7 +248800,8 @@ sdDiviso = true;
 const libro = {id: 'p9', euro: 90, salvadanaio: false};
 r.con = [viaEuroConDiviso({id: 'sd7', euro: 140, salvadanaio: true}, d).id,
          viaEuroConDiviso(libro, d).id, viaEuroConDiviso({id: 'p9', euro: 110}, d).id,
-         viaEuroConDiviso(null, d).id, viaEuroConDiviso(libro, null).id];
+         viaEuroConDiviso(null, d).id, viaEuroConDiviso(libro, null).id,
+         viaEuroConDiviso({id: 'p9', euro: 102}, d).id, viaEuroConDiviso({id: 'p9', euro: 103}, d).id];
 r.box = viaEuroDivisoBox(d).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 r.stati = [['pagato', 'pagato'], ['liberato', 'liberato'], ['inviato', 'attesa'],
            ['confermato', 'inviato'], ['pagato', 'disputa']].map(viaEuroStatoParti);
@@ -248824,9 +248827,10 @@ console.log(JSON.stringify(r));
               [True, None, "sod5x4"],
               [bool(out.get("minimo")) and all(p >= 10 for p in [
                   out["minimo"]["euro"]]) , out.get("piccolo"), out.get("oc")])
-        prova("contro il libro: un salvadanaio intero vince sempre, il diviso vince "
-              "entro la soglia dei salvadanai (5%, minimo 2 €), oltre vince il libro",
-              ["sd7", "p9", "sdd2x1", "sdd2x1", "p9"], out.get("con"))
+        prova("contro il libro: un salvadanaio intero vince sempre (il diviso con lui "
+              "non nasce), sennò vince chi costa meno anche di un euro, e alla stessa "
+              "cifra il diviso, che ha i sats gia' pronti (23 dic 2026, #61)",
+              ["sd7", "p9", "sdd2x1", "sdd2x1", "p9", "p9", "sdd2x1"], out.get("con"))
         rotto_js = js.replace("    if (smax >= sats) return null;\n", "", 1)
         o2 = _node_banco(rotto_js) if rotto_js != js else None
         prova("controprova: senza «uno basta» la cassa dividerebbe anche quando un "
@@ -251913,7 +251917,9 @@ def prove_avviso_commissione():
               ("sell", True, -9, "EUR", ["Revolut"], 0, 0, True, {}),
               ("sell", False, -9, "EUR", ["Revolut"], 0, 0, False, {}),
               ("buy", True, -9, "EUR", ["Revolut"], 0, 0, False, {}),
-              ("sell", True, -9, "EUR", ["Revolut"], 0, 0, False, {})])]
+              ("sell", True, -9, "EUR", ["Revolut"], 0, 0, False, {}),
+              # chi e' in pausa non si fa prendere (23 dic 2026, #61: anche il telefono)
+              ("sell", True, -9, "EUR", ["Revolut"], 50, 0, False, {"pausa_fino": 4102444800})])]
     libro_oc = {"eventi": oc, "miei": ["oc-7"]}
     fee = 0.03
     cambi = {"EUR": 90000.0, "CHF": 84000.0, "USDT": 100000.0}
@@ -251951,7 +251957,8 @@ function p2pCoord(){ return {mostro: 'm'.repeat(64)}; }
                   "function viaEuroMonetaCoin(cod){", "function viaEuroMetodiDi(valuta){",
                   "function viaEuroPrezzoMostro(fiat, adesso){", "function viaEuroSdId(id){", "function viaEuroSoId(id){",
                   "function sdRigheFasce(riga, x){", "function viaEuroOrdiniSd(offerte, sats){",
-                  "function fasceOcP2P(o){", "function pezziFasceP2P(riga, fasce){", "function viaEuroOrdiniOc(){",
+                  "function fasceOcP2P(o){", "function pezziFasceP2P(riga, fasce){",
+                  "function pausaOnchainP2P(o, adesso){", "function viaEuroOrdiniOc(){",
                   "function viaEuroOrdiniSo(offerte, sats){",
                   "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk, fisse){")
              # l'orologio e' quello del banco
@@ -253856,7 +253863,7 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     pezzi = "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
         "function viaEuroSoId(", "function viaEuroSoImp(", "function sdRigheFasce(", "function viaEuroOrdiniSo(",
         "function viaEuroSoMeglio(", "function viaEuroSoRigaDi("))
-    js = ("const VIA_EURO_SOGLIA_PCT = 3, VIA_EURO_SOGLIA_MIN = 1, VIA_EURO_SOGLIA_SD = [5, 2];\n" + pezzi + """
+    js = (pezzi + """
 const fuori = {
   id: [viaEuroSoId('so12'), viaEuroSoId('so12f'), viaEuroSoId('sd12'), viaEuroSoId('soi3')],
   imp: [viaEuroSoImp('soi7'), viaEuroSoImp('so7')],
@@ -253868,8 +253875,8 @@ const fuori = {
     {id: 'so8', sats_max: 100000, euro_min: 20, euro_max: 20}], 50000).map(o => [o.id, o.euro, o.euroMax, o.salvadanaio]),
   minimo: [viaEuroOrdiniSo([{id: 'so9', sats_max: 100000, sats_min: 10000, metodi: ['Satispay']}], 5000).length,
            viaEuroOrdiniSo([{id: 'so9', sats_max: 100000, sats_min: 10000, metodi: ['Satispay']}], 10000).length],
-  meglio: [viaEuroSoMeglio({euro: 105}, {euro: 100}).euro, viaEuroSoMeglio({euro: 106}, {euro: 100}).euro,
-           viaEuroSoMeglio({euro: 22}, {euro: 20}).euro, viaEuroSoMeglio({euro: 23}, {euro: 20}).euro,
+  meglio: [viaEuroSoMeglio({euro: 101}, {euro: 100}).euro, viaEuroSoMeglio({euro: 99}, {euro: 100}).euro,
+           viaEuroSoMeglio({euro: 20, so: 1}, {euro: 20}).so,
            viaEuroSoMeglio(null, {euro: 100}).euro, viaEuroSoMeglio({euro: 9}, null).euro],
   righe: ['attesa', 'inviato', 'disputa', 'confermato', 'pagato', 'liberato'].map(s =>
       viaEuroSoRigaDi({id: 3, stato: s, euro: 12, oc_ordine: 7, metodo: 'Satispay'}).stato),
@@ -253890,9 +253897,9 @@ console.log(JSON.stringify(fuori));
           out.get("ordini"))
     prova("pagina: sotto il minimo del server (`sats_min`) il salvadanaio non si "
           "propone (7 dic 2026, revisione della promozione)", [0, 1], out.get("minimo"))
-    prova("pagina: il salvadanaio vince entro la SUA soglia (5%, minimo 2 €: card di "
-          "Andrea 7 dic 2026 sera), non oltre",
-          [105, 100, 22, 20, 100, 9], out.get("meglio"))
+    prova("pagina: fra il salvadanaio e il P2P on-chain vince chi costa meno, anche "
+          "di un euro; alla stessa cifra il salvadanaio (23 dic 2026, #61)",
+          [100, 99, 1, 100, 9], out.get("meglio"))
     prova("pagina: gli stati dell'acquisto come quelli di uno scambio",
           ["depositato", "euro_inviati", "euro_inviati", "euro_inviati", "rilasciato",
            "annullato"], out.get("righe"))
@@ -254850,6 +254857,208 @@ def prove_cassa_comune():
     pulisci()
 
 
+def _lightning_o_onchain(mini):
+    """VINCE CHI COSTA MENO, LIGHTNING O ON-CHAIN (23 dic 2026, #61; Andrea:
+    «Sbaratto deve scegliere dove costa meno indipendentemente che sia
+    lighting o onchain»). La cassa VERA in node (`viaEuroOffertaIn` con
+    `viaEuroScelta`, `viaEuroOffertaOc` e la via in moneta): anche l'1% in
+    meno, la parita', chi l'on-chain non lo puo' chiudere qui, i due «no»,
+    la risposta scaduta di /onchain/pronto. Ogni regola con la controprova."""
+    js = ("".join(_riga_js(mini, x) for x in (
+              "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = ", "const VIA_EURO_MARGINE = ",
+              "const VIA_EURO_MINUTI_SERIE = ", "const ONCHAIN_POLVERE = ", "const VIA_EURO_PIENO_PCT = "))
+          + "".join(_fn_js(mini, f) for f in (
+              "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){",
+              "function pausaOnchainP2P(o, adesso){", "function viaEuroOrdiniOc(){",
+              "function viaEuroMetodiDi(valuta){", "function viaEuroSoId(id){",
+              "function sdRigheFasce(riga, x){", "function viaEuroOrdiniSo(offerte, sats){",
+              "function viaEuroSoMeglio(so, p2p){", "function viaEuroSdInMoneta(righe, vc){",
+              "function viaEuroRigheCoin(righe, vc, r, onchain){", "function viaEuroCoinDaScelta(s, capi, vc, r){",
+              "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){",
+              "function viaEuroMenoCaro(ln, oc){", "function viaEuroOcQui(){", "function viaEuroOcNonVa(e){",
+              "function viaEuroSdId(id){", "function viaEuroPienoQui(){",
+              "function viaEuroAlPrezzoPieno(o, sats, pieno){",
+              "function viaEuroOffertaCoin(sats, vc, carrello, ocOk, sd){",
+              "function viaEuroOffertaIn(sats, valuta){"))
+          + r"""
+let myViaEuroOc = true, DEMO = false, VETRINA = false, viaEuroNonHo = [], mySbarattoConsiglio = true;
+let myCarrelloOnchain = true, myViaEuroTettoSats = 0, myViaEuroMax = 0, sdFee = 0, sdOfferte = [], sdOcOfferte = [];
+let currentListing = {id: 5, sellerId: 222}, acqDati = null, inCarrello = false, viaEuroOcNo = 0, sdOfferteQuando = 9;
+let viaEuroPieno = null;
+const viaEuroPerMe = () => true, viaEuroNelCarrello = () => inCarrello, setVenditoreCassa = () => 222;
+const viaEuroPerSat = () => 0.001, commissioneVivaP2P = () => 0.02, ordiniP2P = () => ({});
+const viaEuroMieiVivi = () => ({}), viaEuroSconto = () => null, viaEuroPriorita = () => 3;
+const viaEuroOrdiniPrendibili = () => p2pLibro ? p2pLibro.ordini : [];
+const portaOnchainPossibile = () => true, offertaAccettataPer = () => null, pezziFasceP2P = x => [x];
+// una moneta: 1 ETH = 2.000 €, sulla sua rete
+const P2P_RETI_COIN = [{coin: 'ETH', metodo: 'ETH'}];
+const viaEuroMonetaCoin = v => v === 'ETH' ? {cod: 'ETH', coin: 'ETH', decimali: 6} : null, eurPerValutaCoinP2P = () => 2000;
+const ordineCoinDaPmP2P = m => m && m[0] === 'ETH' ? {cod: 'ETH', quantoMin: 0.001, quanto: 5, metodi: ['ETH']} : null;
+// dove si e': il cloud di Telegram, le parole nel browser, la chiave Nostr conservata
+let nuvola = {}, parole = '', copie = null, chiavi = {}, myNpubAccesso = '', myNpubVerified = false;
+const cloudTelegram = () => nuvola, onchainSemeLocale = () => parole, nsecSalvate = () => chiavi;
+const walletCopieChiave = () => 'copie', localStorage = {getItem: () => copie && JSON.stringify(copie)};
+let giri = [];
+const viaEuroOcChiediPronto = () => { giri.push('pronto'); }, viaEuroDopoLibro = () => { giri.push('ridisegna'); };
+const caricaSdOfferte = () => { giri.push('salvadanai'); }, rinfrescaOnchainP2P = async s => { giri.push('libro ' + s); };
+const LN = (premium, extra) => Object.assign({id: 'ln', lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 10,
+  euroMax: 9000, sats: 0, premium, metodi: ['SEPA Instant'], creato: 1}, extra || {});
+const OC = (premio, extra) => Object.assign({id: 1, ordine: 'bar-onchain-1', lato: 'sell', mercato: true,
+  stato: 'pending', fiat: 'EUR', euro: 9000, euro_min: 10, metodi: ['SEPA Instant'], premio, creato: 1,
+  minuti_pagamento: 0, filtro: 0}, extra || {});
+let p2pLibro, p2pOnchainLibro, viaEuroOcPronto;
+const banco = (ln, oc, rete) => {
+  p2pLibro = {ordini: ln}; p2pOnchainLibro = {eventi: oc, miei: [], minSats: 10000};
+  viaEuroOcPronto = {222: {pronto: true, quota_sats: 0, margine_sats: rete === undefined ? 500 : rete, quando: Date.now()}};
+};
+const vince = (sats, valuta) => { const o = viaEuroOffertaIn(sats || 100000, valuta || 'EUR'); return o && [o.id, o.euro, !!o.onchain]; };
+const r = {};
+banco([LN(15)], [OC(10)]); r.meno = vince();
+banco([LN(5)], [OC(4)]); r.unPerCento = vince(1000000);
+banco([LN(5)], [OC(5)], 0); r.pari = vince(1000000);
+banco([LN(5)], [OC(5)]); r.rete = vince(1000000);
+banco([LN(10)], [OC(15)]); r.piuCaro = vince();
+// un salvadanaio Lightning che la cassa porta da 1069 ai 1075 € del prezzo pieno
+viaEuroPieno = {sats: 1000000, euro: 1075, annuncio: 5};
+banco([LN(5, {id: 'sd7'})], [OC(5, {})], 1500); r.pieno = [vince(1000000)];
+banco([LN(5, {id: 'sd7'})], [OC(5, {})], 6500); r.pieno.push(vince(1000000)); viaEuroPieno = null;
+banco([], [OC(10)]); r.soloOc = vince();
+banco([LN(15)], []); r.soloLn = vince();
+sdOcOfferte = [{id: 'so4', sats_max: 900000, metodi: ['Satispay'], premio: 10, fiat: 'EUR'}];
+r.salvadanaio = vince(); sdOcOfferte = [];
+banco([LN(15)], [OC(10)]); inCarrello = true; acqDati = {tipo: 'set'};
+r.carrello = [vince()]; myCarrelloOnchain = false; r.carrello.push(vince());
+myCarrelloOnchain = true; inCarrello = false; acqDati = null;
+const E = {lato: 'sell', fiat: 'ETH', coinMercato: true, coinIntervallo: true, euro: 0.001, euroMax: 5,
+  euroNodo: 1, euroNodoMax: 10000, metodi: ['ETH']};
+banco([LN(15, E)], [OC(10, {metodi: ['ETH']})]); r.moneta = [vince(0, 'ETH')];
+banco([LN(10, E)], [OC(15, {metodi: ['ETH']})]); r.moneta.push(vince(0, 'ETH'));
+const ora = Math.floor(Date.now() / 1000);
+banco([LN(15)], [OC(10, {pausa_fino: ora + 3600})]); r.pausa = [vince()];
+banco([LN(15)], [OC(10, {pausa_fino: ora - 5})]); r.pausa.push(vince());
+banco([LN(15, E)], [OC(10, {metodi: ['ETH'], pausa_fino: ora + 3600})]); r.pausa.push(vince(0, 'ETH'));
+// fuori da Telegram: senza parole, senza Lightning, con le parole, con la copia, con la chiave Nostr
+banco([LN(15)], [OC(10)]); nuvola = null;
+const chi = () => (vince() || [null])[0];
+r.fuori = [chi()]; p2pLibro.ordini = []; r.fuori.push(chi()); p2pLibro.ordini = [LN(15)];
+parole = 'dodici parole'; r.fuori.push(chi());
+copie = {impronta: 'x', nuvola: 1}; r.fuori.push(chi());
+copie = {impronta: 'x', relay: 1}; r.fuori.push(chi());
+copie = {impronta: 'x', provata: 1}; r.fuori.push(chi());
+parole = ''; copie = null; chiavi = {ab: 'cd'}; r.fuori.push(chi());
+myNpubAccesso = 'npub1x'; r.fuori.push(chi());
+myNpubAccesso = ''; chiavi = {}; nuvola = {};
+// /onchain/pronto scaduto: l'offerta resta, e intanto si richiede
+viaEuroOcPronto[222].quando = Date.now() - 11 * 60000; giri = [];
+r.scaduto = [chi(), giri.slice()];
+viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
+(async () => {
+  // i «no» dell'on-chain: al secondo Lightning, subito se le parole stanno altrove
+  banco([LN(15)], [OC(10)]); giri = [];
+  viaEuroOcNonVa(new Error('preso da un altro')); await null; await null;
+  r.no = [viaEuroOcNo, sdOfferteQuando, Object.keys(viaEuroOcPronto).length, giri.slice()];
+  banco([LN(15)], [OC(10)]); r.dopo = [chi()];
+  viaEuroOcNonVa(new Error('x')); banco([LN(15)], [OC(10)]); r.dopo.push(chi());
+  p2pLibro.ordini = []; r.dopo.push(chi());
+  viaEuroOcNo = 0; viaEuroOcNonVa(Object.assign(new Error('x'), {tipo: 'altrove'}));
+  banco([LN(15)], [OC(10)]); r.dopo.push(chi());
+  console.log(JSON.stringify(r));
+})();
+""")
+    r = _node_banco(js)
+    if r is None:
+        salta("Lightning o on-chain, il meno caro", "node non c'e'")
+        return
+    # a mano: lordo = sats / 0,99, x0,001 x1,005, diviso (1 - premio). 100.000 al
+    # 15% = 119,43 -> 120 €; on-chain 100.500 (500 di rete) al 10% = 113,36 -> 114 €
+    prova("la cassa: Lightning al 15% e on-chain al 10%, vince l'on-chain (il caso "
+          "visto da Andrea il 23 dic 2026)", ["oc1", 114, True], r.get("meno"))
+    prova("...anche con l'1% in meno («Anche se costa 1% in meno deve scegliere quello "
+          "più conveniente»)", ["oc1", 1058, True], r.get("unPerCento"))
+    prova("...alla stessa cifra Lightning, piu' veloce; e il costo della rete on-chain "
+          "conta: allo stesso premio costa un euro in piu', e vince Lightning",
+          [["ln", 1069, False], ["ln", 1069, False]], [r.get("pari"), r.get("rete")])
+    prova("...se costa di piu' l'on-chain, Lightning; e chi c'e' da solo vince da solo",
+          [["ln", 113, False], ["oc1", 114, True], ["ln", 120, False]],
+          [r.get("piuCaro"), r.get("soloOc"), r.get("soloLn")])
+    prova("...un salvadanaio Lightning al prezzo pieno conta per quel che si paga (1075 €, "
+          "non 1069): vince l'on-chain da 1071, non quello da 1076",
+          [["oc1", 1071, True], ["sd7", 1069, False]], r.get("pieno"))
+    prova("...anche un salvadanaio solo on-chain, meno caro degli ordini Lightning",
+          ["so4", 114, True], r.get("salvadanaio"))
+    prova("...nel carrello di un negozio lo stesso, con la sua leva",
+          [["oc1", 114, True], ["ln", 120, False]], r.get("carrello"))
+    prova("...e nelle monete lo stesso, contando in euro",
+          [["oc1", True], ["ln", False]], [[x[0], x[2]] for x in r.get("moneta") or []])
+    prova("un ordine on-chain di chi e' in pausa non si sceglie, in euro e in moneta: "
+          "il server non lo farebbe prendere", ["ln", "oc1", "ln"],
+          [x[0] for x in r.get("pausa") or []])
+    prova("fuori da Telegram l'on-chain passa davanti solo dove si chiude: con le parole "
+          "e la loro copia (relay o carta provata), o con la chiave Nostr conservata; "
+          "senza Lightning si propone lo stesso",
+          ["ln", "oc1", "ln", "ln", "oc1", "oc1", "ln", "oc1"], r.get("fuori"))
+    prova("la risposta scaduta di /onchain/pronto si richiede, e intanto l'offerta resta; "
+          "mai chiesta, si chiede e va Lightning",
+          [["oc1", ["pronto"]], ["ln", ["pronto"]]], [r.get("scaduto"), r.get("mai")])
+    prova("un acquisto on-chain che non riesce: si rileggono salvadanai, libro e margine "
+          "della rete, poi la cassa si ridisegna",
+          [1, 0, 0, ["salvadanai", "libro true", "ridisegna"]], r.get("no"))
+    prova("...dopo un «no» resta l'on-chain, dopo due torna Lightning (senza Lightning "
+          "resta l'on-chain), e subito Lightning se le parole stanno altrove",
+          ["oc1", "ln", "oc1", "ln"], r.get("dopo"))
+
+    def rotto(vecchio, nuovo):
+        x = js.replace(vecchio, nuovo, 1)
+        return (_node_banco(x) or {}) if x != js else {}
+    v = rotto("  return oc.euro < ln.euro - 1e-9 ? oc : ln;\n", "  return ln;\n")
+    prova("controprova: con la regola di prima («prima Lightning») vincerebbe il 15%",
+          [["ln", 120, False], ["ln", False]], [v.get("meno"), [(v.get("moneta") or [[0, 0, 0]])[0][i] for i in (0, 2)]])
+    v = rotto("viaEuroMenoCaro(paga, oOc) === oOc", "viaEuroMenoCaro(oLn, oOc) === oOc")
+    prova("controprova: con la cifra di prima dell'arrotondamento si pagherebbero 1075 € "
+          "con l'on-chain a 1071", "sd7", ((v.get("pieno") or [[None]])[0] or [None])[0])
+    v = rotto("(!oLn || viaEuroOcQui())", "true")
+    prova("controprova: senza guardare dove si e', chi non ha le parole finirebbe "
+          "sull'on-chain", "oc1", (v.get("fuori") or [None])[0])
+    v = rotto("  if (viaEuroOcNo >= 2) return false;\n", "")
+    prova("controprova: senza contare i «no» la cassa riproporrebbe sempre l'offerta "
+          "che non si chiude", ["oc1", "oc1", "oc1", "oc1"], v.get("dopo"))
+    v = rotto("    if (pausaOnchainP2P(r)) continue;", "    if (false) continue;")
+    prova("controprova: senza la pausa vincerebbe un ordine che non si prende",
+          "oc1", ((v.get("pausa") or [[None]])[0] or [None])[0])
+
+    # LO SCONTO A FOGLIO APERTO: si tocca «Continua» su un salvadanaio con lo
+    # sconto di chi vende l'oggetto, e intanto l'on-chain e' diventato il meno caro
+    sd = _fn_js(mini, "async function viaEuroContinuaSd(s){")
+    banco = r"""
+let currentListing = {id: 5}, acqDati = null, qtaScelta = 1, viaEuroSats = 1000, viaEuroDove = 'cassa';
+let pollTimer = null, sdOfferteQuando = 0, orders = [], off = null, corpo = {};
+const API_BASE = '', authHdr = () => '', viaEuroNelCarrello = () => false, offertaAccettataPer = () => null;
+const corpoConsegna = () => ({}), corpoCodiceSconto = () => ({}), viaEuroSdId = () => 7, viaEuroSdCifre = s => ({euro: s.euro});
+const chiudiFoglioP2P = () => {}, attesaP2P = () => () => {}, loadOrders = async () => {}, go = () => {}, toast = () => {};
+const viaEuroOfferta = () => off;
+const fetch = async (u, o) => { corpo = JSON.parse(o.body); return {ok: true, json: async () => ({ordine_id: 1})}; };
+""" + sd + r"""
+(async () => {
+  const a = [];
+  for (const o of [{id: 'sd7', scontoSats: 30}, {id: 'oc1', scontoSats: 0}, null]) {
+    off = o;
+    await viaEuroContinuaSd({id: 'sd7', euro: 10, metodo: 'Satispay', scontoSats: 20});
+    a.push(corpo.sats_giroconto);
+  }
+  console.log(JSON.stringify(a));
+})();
+"""
+    prova("lo sconto di chi vende l'oggetto parte con la cifra mostrata anche se "
+          "intanto un'altra offerta e' diventata la meno cara", [970, 980, 980], _node_banco(banco))
+    prova("...e la scelta mostrata lo porta con se', nei due punti dove nasce", [True, True],
+          ["fiat: o.fiat, euroNodo: o.euroNodo,\n      scontoSats: o.scontoSats," in _fn_js(mini, f)
+           for f in ("async function apriViaEuro(dove){", "function renderViaEuro(){")])
+    senza = banco.replace("off && off.id === s.id ? off.scontoSats : s.scontoSats",
+                          "off && off.id === s.id ? off.scontoSats : 0", 1)
+    prova("controprova: con lo sconto della sola offerta di adesso il conto cambierebbe "
+          "sotto il dito", [970, 1000, 1000], _node_banco(senza) if senza != banco else None)
+
+
 def prove_non_hai_sats_onchain():
     """«NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere via-euro-onchain;
     Andrea: «Abbiamo detto anche quelli on-chain», poi «il deposito del
@@ -254860,7 +255069,8 @@ def prove_non_hai_sats_onchain():
     database), l'esito degli scambi legati (l'ordine si chiude se lo scambio
     salta, non scade finche' e' vivo, il «Annulla» non lo chiude sotto uno
     scambio vivo), la vista di chi riceve. Il telefono: gli ordini on-chain
-    vestiti per la scelta, Lightning prima, i passi del foglio, la presa
+    vestiti per la scelta, fra Lightning e on-chain il meno caro (23 dic
+    2026, #61), i passi del foglio, la presa
     legata e la seconda firma che rifa' l'indirizzo con la propria chiave."""
     print("\n[non hai sats? anche on-chain]")
     import json as _js, subprocess as _sp, tempfile as _tf, sqlite3 as _sq
@@ -254995,11 +255205,9 @@ def prove_non_hai_sats_onchain():
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
             + _riga_js(mini, "const ONCHAIN_POLVERE = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
-            + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + _fn_js(mini, "function viaEuroOcId(id){")
+            + _fn_js(mini, "function pausaOnchainP2P(o, adesso){")
             + _fn_js(mini, "function viaEuroOrdiniOc(){")
             # (7 dic 2026, sbaratto-usdt) i metodi della valuta
             + _fn_js(mini, "function viaEuroMetodiDi(valuta){")
@@ -255021,7 +255229,8 @@ const R = (id, extra) => Object.assign({id, ordine: 'bar-onchain-' + id, lato: '
   stato: 'pending', fiat: 'EUR', euro: 100, euro_min: 10, metodi: ['SEPA Instant'], premio: 0,
   creato: 1, minuti_pagamento: 0, filtro: 0}, extra || {});
 let p2pOnchainLibro = {eventi: [R(1), R(2, {lato: 'buy'}), R(3, {mercato: false}), R(4, {cauzione_chiesta: true}),
-  R(5, {filtro: 3}), R(6), R(7, {coin: {moneta: 'XMR'}}), R(8, {euro_min: 0, euro: 45})],
+  R(5, {filtro: 3}), R(6), R(7, {coin: {moneta: 'XMR'}}), R(8, {euro_min: 0, euro: 45}),
+  R(9, {pausa_fino: Math.floor(Date.now() / 1000) + 3600})],
   miei: ['bar-onchain-6'], minSats: 10000};
 const r = {};
 r.id = [viaEuroOcId('oc12'), viaEuroOcId('a1b2'), viaEuroOcId(''), viaEuroOcId('oc')];
@@ -255054,7 +255263,8 @@ console.log(JSON.stringify(r));
     prova("l'id del foglio: 'oc12' e' lo scambio on-chain 12, il resto e' Lightning",
           [12, 0, 0, 0], r["id"])
     prova("gli ordini on-chain buoni: chi vende bitcoin a mercato, senza "
-          "cauzione, senza filtro, non miei, non in moneta; l'intervallo col "
+          "cauzione, senza filtro, non miei, non in moneta, non in pausa (il "
+          "server non li fa prendere, 23 dic 2026); l'intervallo col "
           "«Da» e il «Fino a», la cifra unica senza",
           [["oc1", 10, 100], ["oc8", 45, 0]], r["righe"])
     prova("senza /onchain/pronto di questo venditore nessuna offerta, e lo si "
@@ -255073,13 +255283,21 @@ console.log(JSON.stringify(r));
           r["passi"])
 
     off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")   # (7 dic 2026, sbaratto-usdt)
-    prova("Lightning prima, l'on-chain solo se Lightning non c'e'", True,
+    prova("l'on-chain si cerca sempre, non piu' solo senza Lightning (23 dic "
+          "2026, #61), e fra i due vince il meno caro", [True, True],
           # (4 dic 2026) ...e solo col libro letto: coi soli salvadanai l'on-chain non si cerca
           # (7 dic 2026) ...o coi soli salvadanai on-chain
           # (9 dic 2026) ...e nel carrello di un negozio solo con la sua
           # leva (carrello-onchain)
-          "|| (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
+          ["const oOc = ocOk && (p2pLibro || so) && (!oLn || viaEuroOcQui())\n"
+           "    ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null;" in off,
+           "const o = viaEuroMenoCaro(paga, oOc) === oOc ? oOc : oLn;" in off])
+    _lightning_o_onchain(mini)
     cont = _fn_js(mini, "async function viaEuroContinuaOc(s){")
+    prova("un «no» dell'on-chain passa da `viaEuroOcNonVa` nei due acquisti (23 dic "
+          "2026, #61)", [True, True],
+          ["    rip();\n    viaEuroOcNonVa(e);\n" in _fn_js(mini, "async function viaEuroContinua%s(s){" % x)
+           for x in ("Oc", "So")])
     prova("la presa legata: prima l'ordine on-chain dell'oggetto, poi la presa "
           "con `via_euro`; se non va, l'ordine si annulla; dal QR si chiude "
           "prima la fattura Lightning", [True, True, True, True],
@@ -255639,6 +255857,8 @@ def prove_chiedi_al_venditore():
           # (4 dic 2026) la cassa in euro non ha «Paga»: conta anche il tasto «$₿aratto»
           and "if (acqDati && cassaAccesaViaEuro()) renderAcquisto();" in dl
           and "payViaEuroVista(viaEuroSatsQr)" in dl
+          # (23 dic 2026, #61) ...e il filo del carrello: l'on-chain puo' costare meno
+          and "if (el('view-pacco')?.classList.contains('active')) aggiornaBarraPacco();" in dl
           and "viaEuroSatsQr = sats > 0 ? sats : 0;" in mini)
     inc_v = pezzo("_incassa_ordine")
     prova("«Hai venduto» porta SEMPRE «📦 Apri l'ordine», anche a mano e "
@@ -268876,9 +269096,6 @@ def prove_sbaratto_prezzo_mostro():
     tag = _fn_js(mini, "function tagValore(ev, nome){")
     scelta = (_riga_js(mini, "const VIA_EURO_METODI = ")
               + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
-              + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
-              + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
-              + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
               + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){"))
     banco = r"""
 const MOSTRO = 'ab'.repeat(32);
@@ -269311,7 +269528,7 @@ console.log(JSON.stringify(out));
           and "const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain" in oi
           and "const so = ocOk && " in oi
           and "carrello ? null : viaEuroSconto()" in oi
-          and "|| (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(" in oi
+          and "const oOc = ocOk && (p2pLibro || so) && " in oi
           and "if (carrello && !mySbarattoConsiglio) return null;" in oi)
     acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
     prova("il bollino sta sul tasto nero, il filo sotto la nota", True,

@@ -2254,3 +2254,9 @@ frase: Nel Salvadanaio $₿aratto una riga ti dice con che cosa adesso non si pu
 dove: Pagina $₿aratto, Salvadanaio, «2 Come ricevi euro o crypto», la riga «💡 Adesso mancano…».
 leva: nessuna
 pubblico: no
+
+## 2026-12-23 · sbaratto-costa-meno
+frase: Paghi in euro con $₿aratto? Adesso Barattolo ti propone sempre l'offerta che costa meno, anche di poco: guarda insieme quelle Lightning e quelle on-chain. Se vince l'on-chain spendi meno ma aspetti un po' di più, perché serve la conferma della rete.
+dove: un articolo → la cassa → «Non hai sats?» → il tasto «$₿aratto» col bollino della commissione.
+leva: nessuna
+pubblico: sì
