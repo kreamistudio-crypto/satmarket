@@ -6137,7 +6137,7 @@
     background-repeat:no-repeat}
   .p2p-doppio input[type=range]{position:absolute;left:0;right:0;top:0;
     width:100%;height:26px;margin:0;padding:0;background:none;pointer-events:none;
-    -webkit-appearance:none;appearance:none}
+    -webkit-appearance:none;appearance:none;touch-action:pan-y}
   .p2p-doppio input[type=range]:focus{outline:none}
   .p2p-doppio input[type=range]::-webkit-slider-runnable-track{
     height:10px;background:none;border:0}
@@ -10404,7 +10404,7 @@
      possono raggruppare (una regola sconosciuta fa cadere l'intera
      dichiarazione). */
   .p2p-premio input[type=range]{flex:1 1 auto;min-width:0;padding:0;margin:0;
-    height:22px;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+    height:22px;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
   .p2p-premio input[type=range]:focus{outline:none}
   .p2p-premio input[type=range]::-webkit-slider-runnable-track{
     height:10px;border-radius:999px;
@@ -15405,7 +15405,8 @@
   .sd-premio-cifra::after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;
     border:5px solid transparent;border-bottom:0;border-top-color:#23282C}
   .sd-premio input[type=range]{display:block;width:100%;height:28px;padding:0;margin:0;background:none;
-    -webkit-appearance:none;appearance:none;cursor:pointer;position:relative}
+    -webkit-appearance:none;appearance:none;cursor:pointer;position:relative;
+    -webkit-tap-highlight-color:transparent;touch-action:pan-y}
   .sd-premio input[type=range]:focus{outline:none}
   .sd-premio input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;
     background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
@@ -144473,6 +144474,84 @@ function fasciaPremioP2P(premio, lato){
     giudizio: affare === null ? '' : affare ? 'affare' : 'avviso'
   };
 }
+/* ══ LA BARRA NON SI MUOVE SCORRENDO (23 dic 2026, #65, cantiere barra-
+   ferma; un beta tester del salvadanaio: «mentre scrollavo [...] mi si
+   era spostata almeno 18%», da premio 10% a sconto, e salvato) ══
+   Chromium sposta il cursore gia' al `touchstart`, dove sta il dito, e
+   quando il gesto diventa uno scorrimento NON torna indietro: manda
+   `input` e poi `change`, che nel salvadanaio salva. `touch-action:pan-y`
+   da solo non lo impedisce (provato). Quindi col DITO decide la pagina,
+   per ogni `input[type=range]`: finche' il gesto non va chiaramente di
+   LATO la barra torna al valore di prima e i suoi `input`/`change` non
+   arrivano a nessuno. Neanche il tocco fermo la muove: un dito che ferma
+   la pagina in corsa e' un tocco fermo. Mouse, tastiera e lettori di
+   schermo non passano di qui. */
+const CURSORE_SOGLIA = 8;     // px: sotto, il gesto non ha ancora un verso
+const CURSORE_PRESA = 24;     // px di lato oltre i quali la presa e' sicura
+const CURSORE_CODA_MS = 700;  // il `change` arriva dopo che il dito e' salito
+let ditoCursore = null;       // {inp, id, x, y, v0, verso, largo, passato, fine}
+/* PURA: il verso del gesto: '' (non si sa ancora), 'lato' o 'scorre' */
+function versoCursore(dx, dy){
+  const x = Math.abs(dx), y = Math.abs(dy);
+  if (Math.max(x, y) < CURSORE_SOGLIA) return '';
+  return y >= x ? 'scorre' : x >= y * 1.5 ? 'lato' : '';
+}
+/* il gesto era uno scorrimento: la barra torna dov'era, e se intanto
+   qualcuno aveva sentito il valore nuovo gli si dice quello di prima */
+function rimettiCursore(g){
+  g.verso = 'scorre';
+  if (g.inp.value !== g.v0) g.inp.value = g.v0;
+  if (!g.passato) return;
+  g.passato = false;
+  g.nostro = true;
+  try { g.inp.dispatchEvent(new Event('input', {bubbles: true})); }
+  finally { g.nostro = false; }
+}
+function guardiaCursori(doc){
+  const cattura = {capture: true, passive: true};
+  const mio = e => (e.changedTouches && ditoCursore)
+    ? [...e.changedTouches].find(t => t.identifier === ditoCursore.id) : null;
+  doc.addEventListener('touchstart', e => {
+    const inp = e.target, t = e.changedTouches && e.changedTouches[0];
+    if (!t || !inp || inp.tagName !== 'INPUT' || inp.type !== 'range') return;
+    /* un secondo dito sulla stessa barra: vale il valore del primo */
+    const prima = ditoCursore && ditoCursore.inp === inp && !ditoCursore.fine ? ditoCursore.v0 : inp.value;
+    ditoCursore = {inp: inp, id: t.identifier, x: t.clientX, y: t.clientY, v0: prima,
+                   verso: '', largo: 0, passato: false, nostro: false, fine: 0};
+  }, cattura);
+  doc.addEventListener('touchmove', e => {
+    const g = ditoCursore, t = mio(e);
+    if (!t || g.fine || g.verso === 'scorre') return;
+    const dx = t.clientX - g.x, dy = t.clientY - g.y;
+    g.largo = Math.max(g.largo, Math.abs(dx));
+    if (!g.verso) g.verso = versoCursore(dx, dy);
+    /* partito appena di lato e poi in su: il pollice che scorre fa un arco */
+    else if (g.largo < CURSORE_PRESA && Math.abs(dy) > CURSORE_PRESA) rimettiCursore(g);
+  }, cattura);
+  /* il browser si e' preso il gesto per scorrere la pagina */
+  const preso = e => {
+    const g = ditoCursore;
+    if (g && !g.fine && e.target === g.inp) rimettiCursore(g);
+  };
+  doc.addEventListener('pointercancel', preso, cattura);
+  doc.addEventListener('touchcancel', e => { preso(e); if (mio(e)) ditoCursore.fine = Date.now(); }, cattura);
+  doc.addEventListener('touchend', e => { if (mio(e)) ditoCursore.fine = Date.now(); }, cattura);
+  /* un mouse o un tasto dopo il dito: la barra e' loro */
+  doc.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') ditoCursore = null; }, cattura);
+  doc.addEventListener('keydown', () => { ditoCursore = null; }, cattura);
+  /* in CATTURA sul documento, cioe' prima dell'`oninput` della barra */
+  const filtro = e => {
+    const g = ditoCursore;
+    if (!g || e.target !== g.inp || g.nostro) return;
+    if (g.fine && Date.now() - g.fine > CURSORE_CODA_MS) { ditoCursore = null; return; }
+    if (g.verso === 'lato') { g.passato = true; return; }
+    e.stopImmediatePropagation();
+    if (g.inp.value !== g.v0) g.inp.value = g.v0;
+  };
+  doc.addEventListener('input', filtro, true);
+  doc.addEventListener('change', filtro, true);
+}
+if (typeof document !== 'undefined' && document.addEventListener) guardiaCursori(document);
 /* le tre variabili che il CSS legge, in una stringa sola: chi le
    scrive (il render e ogni movimento) non deve ricordarsene i nomi */
 function stilePremioP2P(premio, lato){

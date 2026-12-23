@@ -104805,3 +104805,13 @@ IL PREZZO. Chi compra può aspettare di più: una conferma, e se vende una perso
 SCARTATO. L'on-chain solo da un certo risparmio in su: proposto, e Andrea ha detto no. Dividere fra due salvadanai anche quando uno basta da solo: resta la regola del server.
 
 PROVATO. `prove_non_hai_sats_onchain` fa girare in node la cassa vera con le due reti insieme (`_lightning_o_onchain`), più le sezioni di $₿aratto e del salvadanaio; controprove rosse rimettendo la regola di prima, le soglie, e togliendo una per una le guardie. Guardata anche la cassa vera in un Chrome senza rete, col server vero e offerte finte, 14 scene: le cifre dell'esempio qui sopra, prima e dopo, e il ritorno di Lightning dopo due acquisti on-chain rifiutati dal server. MAI visto dal vivo: un acquisto on-chain con soldi veri arrivato in fondo da questa strada.
+
+## La barra del premio che si spostava scorrendo la pagina (23 dic 2026, #65; un beta tester del salvadanaio: «mentre scrollavo […] mi si era spostata almeno 18%»)
+
+LA CAUSA. Chromium (Android, e la WebView di Telegram) sposta un cursore già quando il dito si appoggia, nel punto dove sta il dito; se poi il gesto diventa uno scorrimento non torna indietro, e alla fine manda pure il `change`. Nel salvadanaio il `change` salva da solo dal 18 dic: da +10% a −14% con uno scorrimento, salvato, senza toccare «Salva». Sulle barre del P2P c'era già `touch-action:pan-y`: non basta, provato, saltavano uguale (lì però il premio parte solo con «Pubblica»).
+
+LA CURA. Col dito decide la pagina, in un posto solo per ogni `input[type=range]` (`guardiaCursori`): finché il gesto non va chiaramente di lato, la barra torna al valore di prima e i suoi eventi non arrivano a nessuno. Vale per salvadanaio, P2P Lightning e on-chain, tempo per pagare, Barattozon, filtri, gift card. «Fai un'offerta» non ha una barra (pillole e campo). Mouse, tastiera e lettori di schermo come prima.
+
+IL PREZZO. Toccare la linea col dito, senza trascinare, non sposta più il premio: un dito che ferma la pagina in corsa è un tocco identico, e lì salverebbe. SCARTATO: solo il CSS (non basta); far partire la barra solo dal pallino (si scorre anche col dito sul pallino, e trascinare dalla linea è comodo); togliere il salvataggio da solo (scelto da Andrea il 18 dic).
+
+PROVATO. Pagina vera in Chromium con un dito simulato, cinque barre per undici gesti, prima e dopo: prima 28 gesti su 55 spostavano la barra senza volerlo, dopo nessuno, e di lato si trascina e si salva una volta. `prove_barra_ferma` in node, con le controprove. MAI visto su un telefono vero, né su iPhone.
