@@ -251816,7 +251816,7 @@ r.fascia = f({premio: 10, fasce: true, soglia: '150', sopra: '5'}, 456);
 r.sotto = f({premio: 10, fasce: true, soglia: '600', sopra: '5'}, 456);
 r.ameta = f({premio: 10, fasce: true, soglia: '150', sopra: ''}, 456);
 r.valore = sdValoreInVendita(sdStato);
-r.venduto = [1, 0].map(n => { sdStato.guadagno = {vendite: n}; return f({premio: 10}, 391); }); delete sdStato.guadagno;
+r.venduto = [true, false].map(v => { sdStato.ha_venduto = v; return f({premio: 10}, 391); }); delete sdStato.ha_venduto;
 cambioVivo = false; r.senzaCambio = sdValoreInVendita(sdStato); cambioVivo = true;
 sdBozza = {premio: 10, fasce: true, soglia: '150', sopra: ''};
 sdIncassoAggiorna(); r.prima = testo(box.innerHTML);
@@ -252185,7 +252185,8 @@ console.log(JSON.stringify(c));
     m = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     pezzi = (_riga_js(m, "const SD_PARA_SOGLIE = ") + _riga_js(m, "const SD_PARA_SPENTO = ")
              + _riga_js(m, "const SD_PARA_PREZZO_MIN = ") + _riga_js(m, "let sdParaVista = ")
-             + pezzo_js(m, "function sdParaSoglia(n){", "\n") + "\nlet cambioVivo = false, eurPerSat = 0;\n"
+             + pezzo_js(m, "function sdParaSoglia(n){", "\n") + "\n"
+             + _fn_js(m, "function sdParaDista(d){") + "\nlet cambioVivo = false, eurPerSat = 0;\n"
              + "".join(_fn_js(m, f) for f in (
                  "function sdParaPrezzo(v){", "function sdParaVersi(v){", "function sdParaBtc(){",
                  "function sdParaConti(s, b){", "function sdParaIncasso(premio, btc, limite){",
@@ -252212,6 +252213,7 @@ console.log(JSON.stringify(c));
                 " sdPausaHTML(s({fermo: true, prezzo: 40000, scarto: -3})),"
                 " (sdParaVista = 'perc', sdParaHTML(s({prezzo: 40000}), {premio: 10, para: {prezzo: 40000}}))]);\n"
                 "out.push(['40.000 €', '40,000', 40000, '39', '4e4', 'ciao', '', null, '40000,50'].map(sdParaPrezzo));\n"
+                "out.push([-1, -7, 8, 10, -11, 18, -80, 85, 100, 110, 800, 1100, 11000].map(n => sdParaDista(n).split('%')[0]).concat(sdParaDista(-11), sdParaDista(0)));\n"
                 "console.log(JSON.stringify(out));")
     out = _node_banco(banco_js)
     if out is None:
@@ -252297,6 +252299,10 @@ console.log(JSON.stringify(c));
           [True, True, False],
           ["BTC è sceso sotto 40.000 €. Riparte da solo quando torna sopra." in pausap,
            'onclick="sdParaCambiaPrezzo()">✏️ Cambia il prezzo' in pausap, "Riparti dal prezzo" in pausap])
+    prova("...l'apostrofo giusto: «È l'8%», «È l'11%», «È il 18%»",
+          ["È l'1", "È il 7", "È l'8", "È il 10", "È l'11", "È il 18", "È l'80", "È l'85", "È il 100",
+           "È il 110", "È l'800", "È il 1100", "È l'11000", "È l'11% in meno del prezzo di adesso",
+           "È il prezzo di adesso"], out[12])
     prova("...la cifra scritta a mano: punti, virgole, euro; una storta vale 0",
           [40_000, 40_000, 40_000, 0, 0, 0, 0, 0, 40_000], out[11])
     # (23 dic 2026, #81, due pareri di un tester) i prezzi che incassi anche
@@ -278134,6 +278140,16 @@ def prove_woo_cassa():
               ).fetchone()[0]))
     prova("...il negozio lo sa", True,
           any(t == 222 and "deposito di garanzia" in s for t, s in detto["notifiche"]))
+    # (23 dic 2026, #82) «I sats che ti restano» anche a chi vende solo da qui
+    vendute = [amb["woo_cassa_vendite_di"](con, tg) for tg in (333, 222)]
+    con.execute("UPDATE woo_pagamenti SET stato='rilasciato'")
+    vendute.append(amb["woo_cassa_vendite_di"](con, 333))
+    con.execute("UPDATE woo_pagamenti SET stato='inviato'")
+    vendute.append(amb["woo_cassa_vendite_di"](con, 333))
+    con.execute("UPDATE woo_pagamenti SET stato='garanzia'")
+    prova("...chi ha venduto i sats dalla cassa «ha gia' venduto» da quando conferma, non prima; il negozio no",
+          ([1, 0, 1, 0], True), (vendute, all(x in pezzo("salvadanaio_stato") for x in (
+              'globals().get("woo_cassa_vendite_di")', '"ha_venduto": ha_venduto'))))
     prova("...la commissione e' di Barattolo: il portafoglio deve 500 sats in meno",
           prima - 500, tutti(con, amb))
     prova("il messaggio «pagato» porta il pagamento e l'ordine del sito",

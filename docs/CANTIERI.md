@@ -105251,8 +105251,10 @@ numero di «Quanto hai guadagnato») il riquadro lo scrive in cima e cambia
 due etichette. Prima della prima vendita resta com'era. La cifra non cambia:
 era già al netto, anche dei sats impegnati in una vendita in corso, che
 escono dal saldo quando parte l'acquisto (`salvadanaio_blocca`).
-LIMITE. Le vendite dalla cassa WooCommerce e quelle nate prima dell'8 dic
-2026 non stanno in quel numero: chi ha solo quelle vede i testi di prima.
+ANCHE DALLA CASSA WOOCOMMERCE (stesso giorno): lo dice il server in
+`ha_venduto`, il numero di qui sopra o una vendita della cassa coi soldi
+arrivati (`woo_cassa_vendite_di`). LIMITE: chi ha solo vendite nate prima
+dell'8 dic 2026, senza cifre scritte, vede i testi di prima.
 PROVATO. `prove_incasso_premio`, e la pagina vera in Chromium.
 
 ## «$₿aratto in attesa» ai moderatori (23 dic 2026, cantiere sbaratto-attesa, issue #78)
