@@ -105263,3 +105263,25 @@ UNA VOLTA PER ORDINE, con una riga su `sbaratto_attese_dette` scritta prima dell
 SCARTATO. Una leva nuova: è lo stesso polso, si spegne con `AVVISI_ORDINI_ADMIN`. Un secondo avviso quando i soldi non arrivano: ci sono già i solleciti e «Non li vedo».
 FUORI. La cassa $₿aratto dei siti WooCommerce (`woo_pagamenti`): non è un ordine del mercatino e non ha nemmeno l'avviso a pagamento confermato.
 PROVATO. `collaudo_sbaratto_attesa` (rotte vere, Telegram di cartone), con cinque controprove rosse: senza l'una volta sola, senza il controllo di chi ha preso lo scambio, senza quello dell'ordine già pagato, su ogni momento dello scambio, senza l'escape del titolo. MAI visto nel canale vero.
+
+## $₿aratto ricorda «Ho inviato» anche a chi compra (23 dic 2026, cantiere promemoria-sbaratto, issue #83)
+
+IL CASO. Un acquisto on-chain nato a mezzanotte da un salvadanaio: «Ho
+inviato» mai toccato, a 51 minuti la domanda a chi vende (che dormiva), a 61
+l'annullo. A chi compra non lo ricordava nessuno: chi manda gli euro e
+dimentica il tasto resta senza ordine.
+LA CURA. A 30 minuti un promemoria a chi compra (`salvadanaio_da_ricordare`,
+segno `ricordato_il` sulle due tabelle), a 50 il secondo, insieme alla domanda
+a chi vende. Lightning e on-chain, in tutte le monete, quattro lingue. Tempi e
+annullo com'erano. `SALVADANAIO_RICORDA_S = 0` spegne il primo.
+IL TASTO. L'acquisto on-chain non ha ancora un ordine numerato: il tasto apre
+«Ordini» (`/?ordini=1`, `startapp=ordini`, porta nuova `apriOrdiniDaUrl`).
+SCARTATO (Andrea ha scelto i promemoria). La conferma automatica: di bonifici,
+Satispay e Revolut il server non ha prova, e on-chain serve la firma di chi
+vende. La pausa notturna del salvadanaio: dopo «Ho inviato» chi vende ha già
+24 ore, e di notte non venderebbe.
+TACE di un acquisto diviso con l'altra parte già mandata (lì decidono i
+moderatori, non si annulla niente). FUORI la cassa dei siti WooCommerce: di
+chi compra non c'è un recapito.
+PROVATO. I banchi dei due salvadanai, con la controprova del segno. MAI visto
+dal vivo: si guarda al primo acquisto lasciato a metà.
