@@ -2320,3 +2320,9 @@ frase: Una mappa sola per tutto quello che ha un luogo: servizi, oggetti da riti
 dove: una delle mappe di Barattolo (ritiro a mano, ₿ottega, contanti del P2P) → «🗺️ Tutto su una mappa sola», oppure barattolo.store/map.
 leva: MAPPA_UNICA accesa di serie
 pubblico: sì
+
+## 2026-12-23 · mappa-ovunque
+frase: La mappa adesso è una sola e la trovi in ogni pagina: tocca «🗺️ Mappa» in Esplora, P2P, Aste, Ordini, $₿aratto, B&Barattolo o ₿ottega. Si apre già su quello che stavi guardando, e con «Tutto» vedi il resto. Poi torni indietro da dove eri partito.
+dove: il tondo 🗺️ in Esplora e nel P2P, il tasto «🗺️ Mappa» nelle altre pagine; sul computer anche in alto.
+leva: MAPPA_UNICA accesa di serie
+pubblico: sì
