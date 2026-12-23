@@ -2284,3 +2284,9 @@ frase: Paghi in euro con $₿aratto? Sotto il tasto nero ora trovi un tasto per 
 dove: un articolo → la cassa → «Non hai sats?» → i tasti sotto «$₿aratto»; gli stessi nel foglio che si apre dopo.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-23 · sconto-carrello
+frase: Se chi vende offre lo sconto con $₿aratto, adesso vale anche nel carrello, con uno o più negozi, e quando si paga on-chain. In cassa, pagando in euro, vedi già la cifra scontata. Ogni negozio sconta solo sui suoi articoli e mai più di quanto ha scelto.
+dove: carrello → Acquista → «Non hai sats?» → il tasto «$₿aratto».
+leva: nessuna
+pubblico: sì

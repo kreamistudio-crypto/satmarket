@@ -259,6 +259,7 @@ collaudo_hold_mercatino.py
 collaudo_ferie_programmate.py
 collaudo_solo_locker.py
 collaudo_carrello_piu_negozi.py
+collaudo_sconto_onchain.py
 collaudo_prestolo.py
 collaudo_prenotazioni_bnb.py
 collaudo_ical_bnb.py

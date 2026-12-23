@@ -104909,3 +104909,21 @@ PERCHÉ. Con le sei ore di #63 gli scambi si annullano da soli più spesso, e pu
 SCARTATO. Dirlo già quando i bitcoin si vedono, prima della conferma: una transazione non confermata può ancora sparire. Un avviso anche a chi comprava: per lui lo scambio è finito, non deve fare niente. Alzare i 50 indirizzi: mempool è un servizio di tutti.
 
 PROVATO. `prove_onchain_tempo_deposito` (la funzione vera su sqlite, tre sguardi insieme, l'annullo in mezzo, la fila della ronda), `prove_non_hai_sats_onchain` (le quattro frasi in node), `collaudo_p2p_onchain` col server vero e una mempool finta: visti, confermati, la ronda e il tocco insieme, il rimborso del moderatore. Quattordici rotture apposta, tutte rosse. MAI visto dal vivo.
+
+## Lo sconto $₿aratto nel carrello e on-chain (23 dic 2026, cantiere sconto-carrello; Andrea dal carrello di «Un tempo per te»: «lui offre uno sconto per chi usa sbaratto. Però perché io non lo vedo questo sconto?»)
+
+PERCHÉ. Non era un difetto ma un limite scritto: lo sconto di chi vende (3 e 7 dicembre) valeva solo su un articolo comprato da solo in Lightning. Nel carrello di Luca, sette articoli che lo offrono, la cassa mostrava la commissione intera. Andrea ha detto sì a farlo valere anche nel carrello e on-chain, nella promozione di oggi.
+
+LA REGOLA. Sono soldi di chi vende. Ogni articolo sconta al massimo il SUO tetto sulla SUA parte, chi non offre niente non paga niente, con più negozi ognuno copre solo i suoi articoli. Restano le due di prima: si sconta solo la commissione vera (del premio conta al più il 5%), e a chi vende si toglie il minimo che serve.
+
+IL CARRELLO. Il lordo si divide per tetto e ogni tetto pesa quanto i suoi articoli; il telefono e il server fanno le stesse operazioni nello stesso ordine, e il telefono non chiede mai un sat più di quanto il server ammette. Con più negozi lo sconto si divide in proporzione a quanto ognuno può, i sats dell'arrotondamento vanno a chi ha ancora posto. La fattura è una sola: il giroconto sta sul capofila e i fratelli lo cercano sul gruppo. Se qualcuno paga la fattura scontata da un wallet, chi scontava si rimborsa e gli altri negozi incassano come sempre.
+
+L'ON-CHAIN. Qui la cifra scontata non si può scrivere sull'ordine alla presa: basterebbe avviare uno scambio, annullarlo e mandare la cifra bassa dal proprio wallet. Quindi l'ordine resta a prezzo intero, lo sconto misurato alla presa sta in una tabella accanto (`sbaratto_oc`), e il dovuto scende solo quando lo scambio ha sbloccato i bitcoin. Se cade non c'è niente da rimettere a posto; se arriva il prezzo intero lo sconto non si prende. Lo sconto si conta sul prezzo, mai sul margine per la rete. Vale per il P2P on-chain a prezzo di mercato e per il salvadanaio on-chain.
+
+IL LIBRO MASTRO. Le due aritmetiche (testata del carrello e mono) riaggiungono lo sconto scritto in `sbaratto_ordini`: senza, il primo carrello scontato avrebbe suonato l'allarme. Con un sat di troppo suonano ancora, provato.
+
+SCARTATO. Una percentuale media del carrello: chi offre il 10% avrebbe pagato anche per chi offre zero. Scrivere il prezzo scontato sull'ordine on-chain alla presa (il wallet furbo qui sopra).
+
+LIMITI. L'acquisto diviso fra due salvadanai non sconta, come prima. A prezzo fisso on-chain non c'è un premio da leggere: niente sconto. Vicino al minimo on-chain nemmeno, o il deposito scontato ci finirebbe sotto. Il cartellino «$₿aratto scontato» resta fuori dalla pagina del carrello e dagli articoli sopra il tetto Lightning: scritte e card non cambiano. Nessun testo nuovo nell'app; nel foglio, col carrello, «te lo offre» porta il nome dei negozi che scontano.
+
+PROVATO. `prove_sconto_carrello`: 600 carrelli in node contro il conto del server, 400 divisioni fra negozi, da dove il telefono prende i tetti, la riga on-chain. `collaudo_carrello_piu_negozi` [9] e [10] e `collaudo_sconto_onchain` (nuovo), col server vero: un sat sotto il massimo è un no, il wallet furbo non passa, le due firme sul prezzo scontato, tre pezzi, carrello misto, scambio caduto, libro mastro. `prove_metodi_in_cassa`: ogni tasto dei metodi (#67) conta lo sconto, nel carrello e fra le due reti. La cassa e il foglio guardati in Chromium col server vero e offerte finte, un negozio e due (45 € col premio al 12%: 49 € invece di 53). MAI visto su un telefono, mai pagato con soldi veri.

@@ -35060,6 +35060,8 @@ def prove_libro_mastro():
     def db_sano():
         con = sqlite3.connect(":memory:")
         con.executescript("""
+        CREATE TABLE sbaratto_ordini(ordine_id INTEGER PRIMARY KEY,
+          sconto_sats INT);
         CREATE TABLE ordini(id INTEGER PRIMARY KEY, annuncio_id INT,
           prezzo_sats INT, sconto_sats INT DEFAULT 0,
           accordo_sats INT DEFAULT 0,
@@ -183032,9 +183034,11 @@ def prove_p2p_onchain_valute():
            and 'if p2p_onchain_chf(o) and not p2p_chf_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
            and 'perche = p2p_onchain_cancelli_presa(o, user["id"])' in pre,
            # (7 dic 2026, premio-fasce) col premio della fascia della cifra
-           "prezzo = p2p_onchain_sats_mercato(\n"
-           "                cent, p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
-           "                else p2p_onchain_premio_per(o, cent), cambio_presa)" in pre,
+           # (23 dic 2026, sconto-carrello) il premio della presa ha un nome:
+           # serve anche allo sconto di chi vende l'oggetto
+           "premio_presa = (p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
+           "                            else p2p_onchain_premio_per(o, cent))\n"
+           "            prezzo = p2p_onchain_sats_mercato(cent, premio_presa, cambio_presa)" in pre,
            "if (p2p_onchain_chf(o) and not chf_si) or (p2p_onchain_coin(o) and not coin_si):"
            in pezzo("_p2p_onchain_libro"),
            "if (chf and not p2p_chf_ammesso(tg)) or (coin and not p2p_coin_ammesso(tg)):"
@@ -217919,8 +217923,10 @@ def prove_premio_fasce():
            # (7 dic 2026, range-monete) ...e le tre colonne in milionesimi
            "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro, memo)\"" in pub
            and "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0, memo))" in pub,
-           "cent, p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
-           "                else p2p_onchain_premio_per(o, cent), cambio_presa)" in pre,
+           # (23 dic 2026) il premio ha un nome: serve anche allo sconto $₿aratto
+           "premio_presa = (p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
+           "                            else p2p_onchain_premio_per(o, cent))\n"
+           "            prezzo = p2p_onchain_sats_mercato(cent, premio_presa, cambio_presa)" in pre,
            'd["premio_soglia"] = fasce[0] / 100\n        d["premio_sopra"] = fasce[1]' in fog,
            "else p2p_onchain_premio_per(o, cent_max))" in fog
            and "p2p_onchain_sats_mercato(cent_max, premio_max, _p2p_onchain_cambio(o))" in fog
@@ -241555,7 +241561,7 @@ def prove_giroconto_interno():
     amb["sqlite3"] = _sq
     # (10 dic 2026) l'ordine della fattura lo dice `_ordine_della_fattura`
     # (il carrello con piu' negozi), che legge `_campo`
-    for nome in ("_ordine_via_euro", "_sbaratto_scambio_giusto",
+    for nome in ("_ordine_via_euro", "_sbaratto_ordini_uniti", "_sbaratto_scambio_giusto",
                  "_verdetto_sbaratto_giroconto", "_campo",
                  "_ordine_della_fattura"):
         exec(pezzo(nome), amb)
@@ -242008,7 +242014,7 @@ console.log(JSON.stringify(r));
           rv.index("+ viaEuroRigaTempo(o)") < rv.index("onclick=\"viaEuroContinua()\"")
           and "rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0," in rt
           and "if (!min || typeof rigaTempoPagareScambioP2P !== 'function') return '';" in rt
-          and "minutiPagareOrdineP2P : null,\n                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;" in mini
+          and "minutiPagareOrdineP2P : null,\n                          viaEuroSconto(), viaEuroPriorita) : null;" in mini
           and "'Avrai <b>' + minutiPagareDetteP2P(min) + '</b> per inviare gli euro: il tempo parte quando chi vende ti dice dove mandarli.'" in mini)
 
     # --- i franchi: la valuta dal fuso, la scelta a mano, le parole ---------
@@ -242856,7 +242862,8 @@ def prove_sconto_sbaratto():
                  "sbaratto_sconto_massimo", "sconto_sbaratto_del_deposito",
                  "_tabelle_sbaratto", "_sbaratto_senza_scambio",
                  "_premio_ordine_p2p", "sbaratto_valute", "_fee_p2p_ora", "_ordine_via_euro",
-                 "_tabella_via_euro", "_sbaratto_scambio_giusto"):
+                 "_tabella_via_euro", "_sbaratto_ordini_uniti", "_campo",
+                 "_sbaratto_scambio_giusto"):
         exec(pezzo(nome), amb)
     exec("async " + pezzo("_premio_ordine_p2p_fresco"), amb)
 
@@ -243325,11 +243332,13 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           "li offre <nome>» oltre il tetto (scritte approvate)", True,
           "' · il cambio te lo offre ' + chiVende" in rv
           and "' te li offre ' + chiVende" in rv and "' di cambio, '" in rv)
-    prova("lo sconto passa solo da Lightning: l'on-chain dello Sbaratto non lo "
-          "riceve", True,
+    oc_js = _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){")
+    prova("lo sconto passa da Lightning e, dal 23 dic 2026, anche dall'on-chain: li' "
+          "si conta sul prezzo (`base`) e vale per il P2P e per il salvadanaio", True,
           # (7 dic 2026, sbaratto-usdt) il corpo e' in `viaEuroOffertaIn`
           "viaEuroSconto(), viaEuroPriorita) : null;" in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
-          and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){"))
+          and "Object.assign({}, sc0, {base: sats})" in oc_js
+          and oc_js.count("x => Number(x && x.minuti) || 0, sc) : null;") == 2)
     sp = _fn_js(mini, "function sbarattoPct(l){")
     prova("lo sconto solo a chi vede «Non hai sats?», mai sui miei annunci; il "
           "filtro della striscia non su esauriti, ferie e aste", True,
@@ -247361,8 +247370,8 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
           "e apre la pagina dell'ordine", True,
           "if (viaEuroSdId(s.id)) return viaEuroContinuaSd(s);"
           in _fn_js(mini, "async function viaEuroContinua(){")
-          # (9 dic 2026, sera) nel carrello senza lo sconto di chi vende
-          and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont
+          # (23 dic 2026) ...lo sconto di chi vende anche nel carrello
+          and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - sconto," in cont
           # (10 dic 2026) in moneta gli euro interi e la cifra in moneta
           and "salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s)," in cont
           and "eseguiPresaP2P" not in cont and "openOrder(d.ordine_id)" in cont)
@@ -253077,6 +253086,8 @@ def prove_salvadanaio_onchain():
         for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare",
                      "_onchain_rete", "_onchain_rete_di_prova", "_onchain_prefisso",
                      "_onchain_serve_embit", "_via_euro_oc_esito",
+                     # (23 dic 2026, sconto-carrello) lo sconto on-chain
+                     "_tabelle_sbaratto", "_sbaratto_oc_scrivi",
                      # (7 dic 2026, premio-fasce) le fasce dell'ordine nella voce
                      "p2p_onchain_fasce",
                      # (10 dic 2026, 2 di 3) gli indirizzi d'ordine VERI: le
@@ -255177,9 +255188,10 @@ let myViaEuroOc = true, DEMO = false, VETRINA = false, viaEuroNonHo = [], mySbar
 let myCarrelloOnchain = true, myViaEuroTettoSats = 0, myViaEuroMax = 0, sdFee = 0, sdOfferte = [], sdOcOfferte = [];
 let currentListing = {id: 5, sellerId: 222}, acqDati = null, inCarrello = false, viaEuroOcNo = 0, sdOfferteQuando = 9;
 let viaEuroPieno = null;
+let SCONTO = null;   // lo sconto di chi vende l'oggetto (23 dic 2026)
 const viaEuroPerMe = () => true, viaEuroNelCarrello = () => inCarrello, setVenditoreCassa = () => 222;
 const viaEuroPerSat = () => 0.001, commissioneVivaP2P = () => 0.02, ordiniP2P = () => ({});
-const viaEuroMieiVivi = () => ({}), viaEuroSconto = () => null, viaEuroPriorita = () => 3;
+const viaEuroMieiVivi = () => ({}), viaEuroSconto = () => SCONTO, viaEuroPriorita = () => 3;
 const viaEuroOrdiniPrendibili = () => p2pLibro ? p2pLibro.ordini : [];
 const portaOnchainPossibile = () => true, offertaAccettataPer = () => null, pezziFasceP2P = x => [x];
 // una moneta: 1 ETH = 2.000 €, sulla sua rete
@@ -255481,8 +255493,9 @@ def prove_metodi_in_cassa():
               "async function apriViaEuro(dove){", "function viaEuroPartiScelte(o){", "function renderViaEuro(){",
               "function renderViaEuroDiviso(box, o){", "function viaEuroMetodoParte(i, m){",
               "function viaEuroRigaTempo(o){", "function viaEuroMetodo(m){", "function viaEuroOcId(id){",
-              "async function viaEuroContinua(){", "function sbarattoPctDi(o, sats){",
-              "function sbarattoCostoPct(sats, valuta, ognuno){", "function paccoFilo(tot){"))
+              "async function viaEuroContinua(){", "function viaEuroChiOffre(){", "function sbarattoPctDi(o, sats){",
+              "function sbarattoCostoPct(sats, valuta, ognuno){", "function paccoFilo(tot){",
+              "function sbarattoScontoFette(fette, limite){", "function sbarattoPctFette(fette){"))
           + r"""
 const P2P_RETI_USDT = [{nome: 'Tron', metodo: 'USDT (Tron)'}, {nome: 'Ethereum', metodo: 'USDT (Ethereum)'}];
 const metodiUsdtVistiP2P = () => P2P_RETI_USDT.map(x => x.metodo), VIA_EURO_ICO_EUR = '', VIA_EURO_ICO_USDT = '';
@@ -255576,6 +255589,15 @@ const r = {};
   // nel carrello di un negozio lo stesso
   inCarrello = true; acqDati = {tipo: 'set'}; banco([SARA, MARCO], []); viaEuroMetodoQui = ''; renderAcquisto();
   r.carrello = [vede(), tocca('Satispay')]; inCarrello = false;
+  // LO SCONTO DI CHI VENDE (sconto-carrello): ogni tasto conta il suo, nel
+  // carrello e fra le due reti; a meta' carrello senza sconto, la meta'
+  const conSconto = (fette, ln, oc) => { SCONTO = fette && {fette: fette, agio: 1.5, premioMax: 5};
+    inCarrello = true; acqDati = {tipo: 'set'}; banco(ln, oc); viaEuroMetodoQui = ''; renderAcquisto();
+    const x = [cifra(), tasti(CASSA), (viaEuroOfferta(SATS) || {}).scontoSats > 0];
+    viaEuroMetodo('Satispay'); x.push(cifra(), (viaEuroOfferta(SATS) || {}).scontoSats); inCarrello = false; SCONTO = null; return x; };
+  const F = t => [{tot: SATS, tetti: t, chi: 222}];
+  r.sconto = [null, F({5: 1}), F({0: 1, 5: 1})].map(f => conSconto(f, [SARA, MARCO], []));
+  r.scontoOc = [null, F({5: 1})].map(f => conSconto(f, [LN(15, {metodi: ['Revolut']})], [OC(10, {metodi: ['Satispay']})]));
   // il consiglio: col metodo toccato solo chi lo accetta; la cifra minima chiunque
   const pct = (...x) => { const c = sbarattoCostoPct(...x); return c && Math.round(c.pct); };
   nuova([SARA, MARCO]); r.consiglio = [pct(SATS, 'EUR')]; tocca('Satispay');
@@ -255656,6 +255678,14 @@ const r = {};
            ["116 USDT", ["Tron", "✓Ethereum"], "Chi vende riceve sats"], "marco"], r.get("usdt"))
     prova("nel carrello di un negozio lo stesso", [["113 €", su("Revolut")], ["116 €", su("Satispay")]],
           [x[:2] for x in r.get("carrello") or []])
+    sc, so = r.get("sconto") or [[0] * 5] * 3, r.get("scontoOc") or [[0] * 5] * 2
+    prova("lo sconto di chi vende nel carrello: scende la cifra di OGNI metodo, i tasti restano "
+          "quelli; con meta' carrello senza sconto scende la meta'",
+          [["113 €", "116 €"], ["108 €", "110 €"], ["110 €", "113 €"], [su("Revolut")] * 3, True],
+          [[x[0], x[3]] for x in sc] + [[x[1] for x in sc], 0 < sc[2][4] <= 2_500 < sc[1][4] <= 5_000])
+    prova("...e fra le due reti: scontano il tasto Lightning e quello on-chain",
+          [["114 €", "✓Satispay"], ["108 €", "✓Satispay"], True],
+          [[x[0], (x[1] or [0])[0]] for x in so] + [0 < so[1][4] <= 5_000])
     prova("il consiglio del carrello, col metodo toccato, conta solo chi lo accetta (e niente "
           "se non c'e' nessuno); la cifra minima conta chiunque", [13, 16, 13, None], r.get("consiglio"))
     prova("nella pagina del carrello il tocco dell'ultima cassa non conta, e non si perde",
@@ -269030,7 +269060,7 @@ console.log(JSON.stringify(out));
     prova("il set del gruppo usa la fattura e la cassaforte del carrello, mai "
           "sopra la sua quota", True,
           'cf = gruppo["cf"] if gruppo else cassaforte_nuova()' in cset
-          and 'if totale > gruppo["quota"]:' in cset
+          and 'if totale - int(gruppo.get("sconto") or 0) > gruppo["quota"]:' in cset
           and "UPDATE ordini SET carrello_gruppo=? WHERE id=?" in cset)
     prova("l'incasso e l'annullo passano ai fratelli, il giroconto vede il "
           "capofila col totale", True,
@@ -270006,6 +270036,228 @@ console.log(JSON.stringify(out));
           True, (rotto.get("ricarico") or [0, 0])[1] != 1.005)
 
 
+def prove_sconto_carrello():
+    """LO SCONTO $₿ARATTO NEL CARRELLO (23 dic 2026, cantiere
+    sconto-carrello; Andrea dal carrello di Luca: «lui offre uno sconto per
+    chi usa sbaratto. Però perché io non lo vedo?»). Sono soldi di chi
+    vende, quindi prima di tutto il conto: ognuno sconta al massimo il suo
+    tetto sulla sua parte, chi non offre niente non paga niente, il
+    telefono non chiede mai piu' di quanto il server ammette. Poi da dove
+    il telefono prende i tetti, e la riga di `sbaratto_oc`. Il giro intero
+    per HTTP: collaudo_carrello_piu_negozi e collaudo_sconto_onchain."""
+    print("\n[lo sconto $₿aratto nel carrello]")
+    import random
+    import sqlite3 as _sq
+    mini = open("miniapp.html", encoding="utf-8").read()
+    amb = {"time": time, "sqlite3": _sq, "re": re,
+           "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10),
+           "SBARATTO_SCONTO_AGIO_PERCENTO": 1.5, "SBARATTO_SCONTO_PREMIO_MAX": 5}
+    for nome in ("sbaratto_percento_valido", "sbaratto_sconto_massimo",
+                 "sbaratto_tetti_righe", "sbaratto_sconto_massimo_righe",
+                 "sbaratto_percento_medio", "sconti_negozi",
+                 "sconto_sbaratto_del_deposito"):
+        exec(pezzo(nome), amb)
+    tr, sr = amb["sbaratto_tetti_righe"], amb["sbaratto_sconto_massimo_righe"]
+    sm, sn = amb["sbaratto_sconto_massimo"], amb["sconti_negozi"]
+
+    # --- i tetti e il conto ------------------------------------------
+    righe = [{"annuncio_id": 1, "quantita": 2, "unitario_sats": 10_000},
+             {"annuncio_id": 2, "quantita": 1, "unitario_sats": 30_000},
+             {"annuncio_id": 3, "quantita": 1, "unitario_sats": 50_000}]
+    tetti = tr({1: 3, 2: 10}, righe)
+    prova("i tetti di un carrello: i sats di lordo di ogni percento, e a zero quelli "
+          "di chi non offre", {0: 50_000, 3: 20_000, 10: 30_000}, tetti)
+    prova("...nessuno offre: niente", [{}, {}], [tr({}, righe), tr({1: 0}, righe)])
+    # premio 12 (conta 5), commissione 3%: il cambio vale l'8%
+    prova("il conto: il 3% dei 20.000 e l'8% (il cambio, sotto il suo 10%) dei 30.000; "
+          "sui 50.000 di chi non offre niente",
+          600 + 2_400, sr(100_000, 100_000, tetti, 12, 0.03))
+    prova("...sul totale vero (con lo sconto quantita' i pezzi pesano uguale), e mai "
+          "oltre la quota di chi vende", [1_500, 700],
+          [sr(50_000, 50_000, tetti, 12, 0.03), sr(100_000, 700, tetti, 12, 0.03)])
+    prova("...storto o vuoto: zero", [0, 0, 0, 0, 0],
+          [sr(100_000, 100_000, {}, 12, 0.03), sr(0, 0, tetti, 12, 0.03),
+           sr(100_000, 100_000, {0: 5_000}, 12, 0.03),
+           sr(100_000, 100_000, {7: 5_000}, 12, 0.03),
+           sr(100_000, 100_000, tetti, "x", 0.03)])
+    prova("un articolo solo nel carrello vale come comprato da solo", [],
+          [(t, p, pr) for t in (12_345, 99_999, 1_000_003) for p in (3, 5, 10)
+           for pr in (-1, 0, 2.5, 5, 12)
+           if abs(sr(t, t, {p: 777}, pr, 0.03) - sm(t, t, p, pr, 0.03)) > 1])
+
+    # --- i sats divisi fra i negozi ------------------------------------
+    dado = random.Random(23)
+    storti = []
+    for _ in range(400):
+        mas = [dado.choice([0, dado.randint(1, 9), dado.randint(10, 9_000)])
+               for _i in range(dado.randint(1, 5))]
+        s_ = dado.randint(0, sum(mas))
+        f = sn(mas, s_)
+        if sum(f) != s_ or any(x < 0 or x > m for x, m in zip(f, mas)):
+            storti.append((mas, s_, f))
+    prova("lo sconto diviso fra i negozi: 400 casi, la somma torna al sat, nessuno "
+          "oltre il suo massimo, chi non offre niente mai", [], storti[:2])
+    def _troppo(mas, s_):
+        try:
+            sn(mas, s_)
+            return False
+        except ValueError:
+            return True
+    prova("...un sat piu' della somma dei massimi non si divide", [True, True, False],
+          [_troppo([100, 50], 151), _troppo([100], -1), _troppo([100, 50], 150)])
+
+    # --- il telefono: mai piu' del server -------------------------------
+    prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
+            + _riga_js(mini, "const VIA_EURO_MARGINE = ")
+            + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
+            + _fn_js(mini, "function sbarattoScontoFette(fette, limite){") + "\n"
+            + _fn_js(mini, "function sbarattoPctFette(fette){") + "\n"
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
+            + r"""
+const O = premium => ({id: 'a', lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 5,
+  euroMax: 9000, sats: 0, premium, metodi: ['SEPA Instant'], creato: 1});
+const CARRELLI = [
+  [{0: 50000, 5: 50000}], [{3: 20000, 10: 30000}], [{0: 90000, 3: 5000, 5: 1234, 10: 777}],
+  [{5: 40000}, {0: 10000, 10: 30000}], [{3: 9999}, {5: 20001}, {10: 33333}]];
+const casi = [];
+for (const c of CARRELLI) for (const volte of [1, 0.37, 11]) for (const prem of [-1, 0, 2.5, 5, 12])
+  for (const fee of [0.006, 0.03]) for (const giu of [1, 0.9]) for (const extra of [0, 4000]) {
+    /* `tot`: il lordo, meno uno sconto quantita' (giu); `extra`: i sats che
+       stanno nella cifra e non si scontano (un negozio che non offre, o il
+       margine della rete on-chain con `base`) */
+    const fette = c.map(t => ({tot: Math.floor(Object.values(t).reduce((a, b) => a + b, 0) * volte * giu), tetti: t}));
+    const base = fette.reduce((a, f) => a + f.tot, 0), sats = base + extra;
+    const o = viaEuroScelta([O(prem)], sats, 0.00085, fee, null, [], 'EUR', null, null,
+                            {fette, agio: 1.5, premioMax: 5, base});
+    const nudo = viaEuroScelta([O(prem)], sats, 0.00085, fee, null, [], 'EUR', null, null);
+    casi.push({fette, sats, prem, fee, sconto: o.scontoSats, euro: o.euro, nudo: nudo.euro});
+  }
+console.log(JSON.stringify(casi));
+""")
+    def _oltre(casi):
+        return [c for c in casi if c["sconto"] > sum(
+            sr(f["tot"], f["tot"], {int(k): v for k, v in f["tetti"].items()},
+               c["prem"], c["fee"]) for f in c["fette"])]
+    casi = _node_banco(prog)
+    if casi is None:
+        salta("il telefono contro il conto del server, nel carrello", "node non installato")
+    else:
+        prova("il telefono sul carrello: 600 casi, mai un sat piu' di quanto il server "
+              "ammette, sommando i negozi", (600, []), (len(casi), _oltre(casi)[:2]))
+        prova("...lo sconto c'e' davvero, e chi compra non paga mai piu' di prima",
+              (True, []), (sum(1 for c in casi if c["sconto"] and c["euro"] < c["nudo"]) > 200,
+                           [c for c in casi if c["euro"] > c["nudo"]][:2]))
+        riga = "      peso += v * Math.min(p / 100, limite);"
+        rotto = _node_banco(prog.replace("lordo += v;", "if (p > 0) lordo += v;"))
+        prova("CONTROPROVA: contando solo gli articoli scontati nel lordo, chi non offre "
+              "pagherebbe anche lui", (True, True),
+              (riga in prog, bool(rotto) and len(_oltre(rotto)) > 0))
+
+    # --- da dove prende i tetti -----------------------------------------
+    prog2 = (_fn_js(mini, "function sbarattoPctFette(fette){") + "\n"
+             + _fn_js(mini, "function viaEuroScontoCarrello(){") + "\n"
+             + _fn_js(mini, "function viaEuroChiOffre(){") + "\n"
+             + _fn_js(mini, "function viaEuroSconto(){") + r"""
+let VISTA = '', nel = true, acqDati = null;
+function el(id){ return {classList: {contains: () => id === VISTA}}; }
+function viaEuroNelCarrello(){ return nel; }
+function setVenditoreCassa(){ return 7; }
+function statoCassa(p, via){ return {tot: p.tot + (via === 'locker' ? 5000 : 0)}; }
+function nomeNegozio(v){ return {7: 'Luca', 8: 'Anna', 9: 'Bea'}[v]; }
+const sbarattoAgio = 1.5, sbarattoPremioMax = 5;
+let currentListing = {id: 1, seller: 'Vecchio', pct: 10};
+let listings = [{id: 1, prezzo: 100, pct: 5, neg: 7}, {id: 2, prezzo: 300, pct: 0, neg: 7},
+                {id: 3, prezzo: 600, pct: 10, neg: 8}, {id: 4, prezzo: 50, pct: 0, neg: 9}];
+let setScelte = new Map([[1, 2], [2, 1], [3, 1], [4, 1]]);
+const artStima = x => x.prezzo, sbarattoPct = x => x.pct;
+const negozioDi = id => listings.find(l => l.id === id).neg;
+const totaleSet = () => ({art: 1150, tot: 2300});
+const out = {};
+VISTA = 'view-acquisto';
+acqDati = {tipo: 'set', via: 'locker', preventivo: {tot: 90000, sbaratto_tetti: {0: 40000, 5: 60000}}};
+out.uno = viaEuroSconto(); out.nomeUno = viaEuroChiOffre();
+acqDati.preventivo = {tot: 90000};
+out.nessuno = viaEuroSconto(); out.nomeNessuno = viaEuroChiOffre();
+acqDati.preventivo = {carrello_negozi: true, negozi: [
+  {venditore_id: 7, totale_sats: 1000, sbaratto_tetti: {5: 900}},
+  {venditore_id: 9, totale_sats: 4000}, {venditore_id: 8, totale_sats: 3000, sbaratto_tetti: {10: 2900}}]};
+out.piu = viaEuroSconto(); out.nomePiu = viaEuroChiOffre();
+acqDati = null; VISTA = 'view-pacco';
+out.pagina = viaEuroSconto();
+VISTA = 'view-detail';
+out.altrove = viaEuroSconto();
+nel = false;
+out.solo = viaEuroSconto(); out.nomeSolo = viaEuroChiOffre();
+console.log(JSON.stringify(out));
+""")
+    r = _node_banco(prog2)
+    if r is None:
+        salta("da dove il telefono prende i tetti", "node non installato")
+    else:
+        prova("la cassa di un negozio: i tetti freschi del server, sul totale della "
+              "strada scelta, col nome del negozio", [
+                  [{"tot": 95000, "tetti": {"0": 40000, "5": 60000}, "chi": 7}], "Luca"],
+              [r["uno"]["fette"], r["nomeUno"]])
+        prova("...se nessuno offre, nessuno sconto: l'articolo aperto prima (che offre "
+              "il 10%) non conta", [None, "Vecchio"], [r["nessuno"], r["nomeNessuno"]])
+        prova("piu' negozi: una fetta per ognuno che offre, e i loro nomi",
+              [[{"tot": 1000, "tetti": {"5": 900}, "chi": 7},
+                {"tot": 3000, "tetti": {"10": 2900}, "chi": 8}], "Luca, Anna"],
+              [r["piu"]["fette"], r["nomePiu"]])
+        prova("la pagina del carrello: ogni negozio coi suoi pezzi, la sua parte del "
+              "totale, e fuori chi non offre",
+              [{"tot": 1000, "tetti": {"5": 200, "0": 300}, "chi": 7},
+               {"tot": 1200, "tetti": {"10": 600}, "chi": 8}], r["pagina"]["fette"])
+        prova("...dalla scheda di un articolo il consiglio del carrello non sconta; "
+              "l'articolo comprato da solo come sempre",
+              [None, {"pct": 10, "agio": 1.5, "premioMax": 5}, "Vecchio"],
+              [r["altrove"], r["solo"], r["nomeSolo"]])
+
+    # --- le cuciture -----------------------------------------------------
+    prova("il preventivo porta i tetti a chi puo' usare $₿aratto, per il carrello e per "
+          "ogni negozio", [True, True, True],
+          ["if via_euro_ammesso(user[\"id\"]) else {})" in pezzo("_preventivo_set"),
+           "{\"sbaratto_tetti\": sb_tetti} if sb_tetti" in pezzo("_preventivo_set"),
+           "{\"sbaratto_tetti\": p[\"sbaratto_tetti\"]}" in pezzo("_preventivo_negozi")])
+    prova("la cifra mandata scende dello sconto: nel carrello in Lightning e nel "
+          "salvadanaio on-chain", [True, True, True],
+          ["{sats: Number(ordine.importo_sats) - sconto}" in _fn_js(mini, "async function viaEuroContinuaSo(s){"),
+           "carrello ? null" not in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){"),
+           "esc(viaEuroChiOffre())" in _fn_js(mini, "function renderViaEuro(){")])
+
+    # --- la riga dell'on-chain -------------------------------------------
+    oc = {"sqlite3": _sq, "time": time}
+    for nome in ("_tabelle_sbaratto", "_sbaratto_oc_scrivi", "_sbaratto_oc_sconto",
+                 "_via_euro_oc_sbloccato"):
+        exec(pezzo(nome), oc)
+    con = _sq.connect(":memory:")
+    leggi = lambda: tuple(oc["_sbaratto_oc_sconto"](con, 4))
+    fuori = [leggi()]
+    con.execute("CREATE TABLE p2p_onchain_ordini(via_euro_ordine INTEGER, "
+                "incasso_tipo TEXT, stato TEXT)")
+    con.execute("INSERT INTO p2p_onchain_ordini VALUES(4,'via_euro','euro_inviati')")
+    oc["_sbaratto_oc_scrivi"](con, 4, 1_000, 5)
+    fuori.append(leggi())
+    con.execute("UPDATE p2p_onchain_ordini SET stato='rilasciato'")
+    fuori.append(leggi())
+    oc["_sbaratto_oc_scrivi"](con, 4, 0, 0)
+    fuori.append(leggi())
+    prova("on-chain: lo sconto vale solo a scambio sbloccato; senza tabelle, prima "
+          "dello sblocco e tolto dalla presa di dopo e' zero",
+          [(0, 0), (0, 0), (1_000, 5), (0, 0)], fuori)
+    con.execute("DELETE FROM p2p_onchain_ordini")
+    oc["_sbaratto_oc_scrivi"](con, 4, 900, 3)
+    con.execute("CREATE TABLE salvadanaio_oc_impegni(oc_ordine INTEGER, stato TEXT)")
+    con.execute("INSERT INTO salvadanaio_oc_impegni VALUES(4,'liberato')")
+    fuori = [leggi()]
+    con.execute("INSERT INTO salvadanaio_oc_impegni VALUES(4,'pagato')")
+    fuori.append(leggi())
+    con.execute("INSERT INTO salvadanaio_oc_impegni VALUES(4,'impegnato')")
+    fuori.append(leggi())
+    prova("...dal salvadanaio on-chain: solo quando ha mandato tutte le sue parti",
+          [(0, 0), (900, 3), (0, 0)], fuori)
+
+
 def prove_sbaratto_consiglio():
     """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
     cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
@@ -270342,13 +270594,14 @@ console.log(JSON.stringify(out));
 
     # --- le cuciture nella app ---------------------------------------------
     oi = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
-    prova("nel carrello niente sconto di chi vende, e solo con la leva; i "
+    prova("nel carrello solo con la leva (lo sconto di chi vende dal 23 dic "
+          "2026, `prove_sconto_carrello`); i "
           "salvadanai si' (9 dic 2026, sera), l'on-chain con la sua leva "
           "(carrello-onchain)", True,
           "const sd = !carrello && " not in oi
           and "const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain" in oi
           and "const so = ocOk && " in oi
-          and "carrello ? null : viaEuroSconto()" in oi
+          and "viaEuroSconto(), viaEuroPriorita)" in oi
           and "const oOc = ocOk && (p2pLibro || so) && " in oi
           and "if (carrello && !mySbarattoConsiglio) return null;" in oi)
     acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
@@ -270422,9 +270675,9 @@ console.log(JSON.stringify(out));
           and 'testo_sd = salvadanaio_frase_valuta(testo_sd, sd_prep["fiat"])' in cset)
     cont_sd = _fn_js(mini, "async function viaEuroContinuaSd(s){")
     prova("...e dalla app «Continua» sul salvadanaio manda le righe del "
-          "carrello, senza lo sconto di chi vende", True,
+          "carrello, con lo sconto di chi vende", True,
           "const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();" in cont_sd
-          and "sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont_sd
+          and "sats_giroconto: viaEuroSats - sconto," in cont_sd
           and "{righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta," in cont_sd)
     # IL CARRELLO DI UN NEGOZIO ON-CHAIN (9 dic 2026, cantiere
     # carrello-onchain): il giro vero sta in collaudo_onchain_ordine (6b);
@@ -271603,7 +271856,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -277869,6 +278122,7 @@ def main():
     prove_giroconto_interno,
     prove_non_hai_sats,
     prove_sconto_sbaratto,
+    prove_sconto_carrello,
     prove_sbaratto_articolo, prove_ramo_aste,
     prove_pagina_sbaratto,
     prove_conto_rete_onchain,
