@@ -538,7 +538,10 @@ def main():
     # PRIMA DI OGGI QUESTO NON ARRIVAVA A NESSUNO DI NOI: l'unico
     # avviso che c'era parlava di importi storti, mai di sats che non
     # raggiungono chi li aspetta.
-    prova("...e i moderatori lo vengono a sapere", 1, len(AVVISI))
+    # (23 dic 2026) al battito dopo, quando le due fonti hanno confermato
+    prova("...ai moderatori non si dice prima della verifica", 0, len(AVVISI))
+    asyncio.run(SRV._avvisi_falliti_giro())
+    prova("...e poi lo vengono a sapere", 1, len(AVVISI))
     prova("...con le parole giuste", True, "FALLITO" in " ".join(AVVISI))
 
     # Il venditore ci riprova con LA STESSA fattura — il gesto piu'

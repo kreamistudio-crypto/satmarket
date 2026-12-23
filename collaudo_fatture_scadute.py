@@ -168,6 +168,8 @@ def main():
     banco.come(111)
     banco.chiama(SRV.conferma_ricezione, oid2, None)
     banco._FintoHttpx.AsyncClient.post = post_vero
+    # (23 dic 2026) l'avviso parte al battito dopo, a verifica fatta
+    asyncio.run(SRV._avvisi_falliti_giro())
     avviso = " ".join(banco.AVVISI)
     prova("ai moderatori: FALLITO, e il perche' in parole", True,
           "FALLITO" in avviso and "Perché:" in avviso

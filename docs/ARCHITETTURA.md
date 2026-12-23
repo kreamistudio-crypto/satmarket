@@ -163,8 +163,13 @@
   dice cos'è successo, lo stato dice cosa fare**; il timbro non scrive
   `payout_stato`, non tocca `aggiornato`, non committa e non chiude, e
   se non sa niente non scrive niente. `_avvisa_payout_fallito` dice ai
-  moderatori ogni fallimento dichiarato, con hash e motivo: prima un
-  payout senza rotta non lo sapeva nessuno di noi. Il taccuino è un
+  moderatori ogni fallimento, con hash e motivo: prima un
+  payout senza rotta non lo sapeva nessuno di noi. Dal 23 dic 2026 il
+  «no» di LNbits non basta: `paga_venditore` mette l'avviso in
+  `avvisi_falliti` e `_avvisi_falliti_giro` (battito dei pagamenti, ogni
+  minuto) lo manda solo su 'fallito' o 'mai_partito' di
+  `_verita_pagamento`; mai se è uscito, se la riga risulta pagata o se ha
+  già un tentativo più nuovo. Il taccuino è un
   dizionario che va e viene perché `paga_venditore` non sa in che
   TABELLA vive la riga che aspetta i sats. I verbi restano QUATTRO, e
   le sentinelle nuove sorvegliano che `r.status_code < 300` non torni a
