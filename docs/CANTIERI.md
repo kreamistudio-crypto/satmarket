@@ -105033,3 +105033,15 @@ fa il conto, quindi nessuno vende a una cifra sotto la soglia per il server.
 PROVATO. `prove_salvadanaio_paracadute` e, dalle rotte vere,
 `collaudo_sbaratto_liquidita` (compra, prezzo che scende, acquisto rifatto,
 «Ho inviato» e «Ho ricevuto» sotto la soglia). NON PROVATO dal vivo.
+
+## P2P on-chain: il deposito tardivo in due pezzi, e i «pochi minuti» (23 dic 2026, #69; dalla rilettura della 40ª; Andrea: «Sì»)
+
+PERCHÉ. (1) La firma di Barattolo vale solo per le monete che elenca, e quelle le scriveva la ronda. Se i bitcoin arrivati a scambio annullato erano in due pezzi e il moderatore firmava dopo il primo, il secondo restava sull'indirizzo e non lo vedeva nessuno. (2) A deposito confermato, con chi vende che deve ancora dire dove vuole gli euro, la pagina diceva ancora «Di solito pochi minuti».
+
+COSA. (1) `p2p_onchain_decidi` guarda l'indirizzo prima di firmare. Se mempool non risponde non firma («mempool non risponde: riprova fra poco»): una firma data non si ritira, aspettare non costa niente. Se su uno scambio annullato o scaduto si vedono altri sats non confermati, chiede di aspettare. Se una parte aveva già proposto il rimborso del solo primo pezzo, la proposta decade e Barattolo firma su tutti. (2) Quando i bitcoin li manda una persona del P2P la pagina non dice più «pochi minuti» in nessun passo dell'attesa, né nel primo passo né nella frase sotto: lì dice «₿ Pagamento on-chain: può volerci qualche ora.», frase che c'era già.
+
+SCARTATO. Aspettare i sats non confermati anche in una disputa aperta: chiunque potrebbe tenerla ferma mandando pochi sats all'indirizzo.
+
+LIMITI. Un pezzo che parte DOPO la firma del moderatore resta ancora sull'indirizzo senza un avviso. Lo stesso se le due parti chiudono da sole, senza moderatore, con la proposta di una e la firma dell'altra.
+
+PROVATO. `collaudo_p2p_onchain` col server vero e una mempool finta: rete muta, secondo pezzo visto e poi confermato, la proposta corta, i sats che tornano tutti; quattro rotture apposta, tutte rosse. `prove_non_hai_sats_onchain` per le frasi. MAI visto dal vivo.

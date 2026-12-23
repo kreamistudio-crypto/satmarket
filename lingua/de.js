@@ -16420,6 +16420,7 @@
   "la cifra è sotto la polvere": "der Betrag liegt unter der Dust-Grenze",
   "la rete costa più del tetto: riprova più tardi": "das Netzwerk kostet mehr als das Limit: Versuch es später erneut",
   "mempool non risponde: riprova fra poco": "mempool antwortet nicht: Versuch es gleich erneut",
+  "Stanno arrivando altri sats: aspetta la conferma della rete, poi riprova": "Es kommen noch weitere sats an: Warte auf die Bestätigung des Netzwerks und versuch es dann erneut",
   "non ci sono quote da spostare": "es gibt keine Anteile zu verschieben",
   "le quote non bastano a pagare la rete": "die Anteile reichen nicht für die Netzwerkkosten",
   "taglio o quantità non validi": "Betrag oder Anzahl ungültig",

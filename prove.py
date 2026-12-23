@@ -181560,9 +181560,10 @@ def prove_p2p_onchain():
           '_onchain_psbt_giudica(o, verso, psbt_b64, ind["chiave_" + ruolo])'
           in pezzo("p2p_onchain_proposta"))
     prova("...e la decisione del moderatore la firma Barattolo con la terza "
-          "chiave, mai una parte del proprio scambio", (True, True),
+          "chiave, mai una parte del proprio scambio (lo guarda prima e dopo la rete)", (True, 2, True),
           ("psbt = _onchain_psbt_barattolo(con, o, verso)" in pezzo("p2p_onchain_decidi"),
-           "Un moderatore non decide il proprio scambio" in pezzo("p2p_onchain_decidi")))
+           pezzo("p2p_onchain_decidi").count('o = _p2p_onchain_da_decidere(con, oid, user["id"])'),
+           "Un moderatore non decide il proprio scambio" in pezzo("_p2p_onchain_da_decidere")))
     prova("la seconda firma: mai chi ha proposto, solo chi riceve quell'uscita, "
           "stesso txid", (True, True, True),
           ('if int(o["proposta_da"] or 0) == int(user["id"]):' in pezzo("p2p_onchain_firma"),
@@ -256318,14 +256319,14 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
               "di chi vende finche' i bitcoin non sono partiti; a leva spenta l'annullo non "
               "c'e' e non si promette (#69); partiti, si aspetta la rete e l'annullo non si "
               "promette piu'; le «3 ore» di Lightning qui non ci sono mai, e i «pochi minuti» "
-              "del primo passo solo quando sono pochi minuti",
+              "qui nemmeno: anche a bitcoin confermati chi vende deve ancora dire dove "
+              "vuole gli euro",
               [["Chi vende ha al massimo 6 ore per inviare i bitcoin. Se non si parte, "
                 "l'ordine si annulla e non hai pagato niente.", ""],
                ["₿ Pagamento on-chain: può volerci qualche ora.", ""],
                ["I bitcoin sono partiti: aspettiamo la conferma della rete, può volerci "
                 "qualche ora.", ""],
-               ["Di solito ci vogliono pochi minuti. Se non si parte, l'ordine si annulla "
-                "e non hai pagato niente.", "Di solito pochi minuti"]], rOc["attese"])
+               ["₿ Pagamento on-chain: può volerci qualche ora.", ""]], rOc["attese"])
         prova("...e il foglio aperto cambia frase da solo quando i bitcoin si vedono in rete",
               [True, False], rOc["aperto"])
         prova("...come la bozza A: il terzo passo nomina chi vende l'oggetto e "
