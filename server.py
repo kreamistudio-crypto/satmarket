@@ -46429,6 +46429,21 @@ try:
 except ImportError:
     SEZIONI_MAPPA = True
 
+# LA MAPPA UNICA (23 dic 2026, issue #71): una pagina sola con quel che ha
+# un luogo — i servizi, gli oggetti da ritirare a mano, il P2P in contanti —
+# e i filtri per tipo, zona, mansione e testo. ACCESA DI SERIE (regola delle
+# leve nuove del 14 nov 2026): solo un False nel config la spegne — spenta,
+# le due rotte danno 404, la busta della vetrina non manda `mappa_unica` e i
+# bottoni che ci portano non nascono; le tre mappe di prima restano.
+try:
+    from config import MAPPA_UNICA
+    if not isinstance(MAPPA_UNICA, bool):
+        print("[vetrina] MAPPA_UNICA non e' True/False: la mappa unica "
+              "resta accesa")
+    MAPPA_UNICA = MAPPA_UNICA is not False
+except ImportError:
+    MAPPA_UNICA = True
+
 _NOME_DA_PUNTO = None
 MAPPA_RITIRO_IDS_MAX = 300   # gli id per il numerino del tondo, i piu' recenti
 
@@ -46530,6 +46545,109 @@ def _mappa_sezione(con, dove: str, par: list) -> dict:
              for (lat, lon, nome), ids in per_punto.items()]
     punti.sort(key=lambda p: (-len(p[3]), p[2]))
     return {"punti": punti, "senza": senza}
+
+
+# LA MAPPA UNICA (23 dic 2026, issue #71): quanti annunci al piu', i piu'
+# recenti, e quanto della descrizione di un servizio parte (serve al client
+# per riconoscere la mansione, come nella ₿ottega)
+MAPPA_UNICA_MAX = 600
+MAPPA_UNICA_DESC = 400
+SQL_MAPPA_SERVIZIO = ("(COALESCE(a.consegna,'')='servizio' OR "
+                      "COALESCE(a.categoria,'') IN "
+                      "('Lavoro e servizi','Lezioni e corsi'))")
+# quel che la scheda breve non mostra: resta alla pagina dell'annuncio. La
+# `zona` e' testo libero (puo' dire una via): sulla mappa va solo il comune
+_MAPPA_UNICA_VIA = ("zona", "lat", "lon", "bnb_dettagli", "bnb_camere",
+                    "bnb_prezzi", "bnb_extra", "bnb_annullo", "turni",
+                    "spedizione_zone", "custode", "custode_stato", "scelte",
+                    "opzioni")
+
+
+@app.get("/api/mappa")
+def mappa_unica(q: str = "", lingua: str = "",
+                x_tg_init_data: str = Header(""),
+                barattolo_sessione: str = Cookie("")):
+    """GLI ANNUNCI DELLA MAPPA UNICA (issue #71): i servizi e gli oggetti
+    col ritiro a mano, con le regole della vetrina (attivi, una card per
+    famiglia, Prestolo solo a chi lo vede). Il testo lo cerca l'indice della
+    vetrina, gli altri filtri (tipo, zona, raggio, mansione) li fa il client
+    sui punti: DOVE SI GUARDA NON ARRIVA MAI QUI.
+    `{"annunci": [...], "senza": n, "tagliata": bool}`; ogni annuncio porta
+    `mappa_tipo` ('servizi' | 'oggetti') e `posto` = [lat, lon, «Nome
+    (SIGLA)»], il CENTRO DEL COMUNE a due decimali, mai la zona scritta a
+    mano. `senza` = quelli la cui zona non e' un comune riconosciuto."""
+    if not MAPPA_UNICA:
+        raise HTTPException(404, "La mappa non è attiva")
+    user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    chi = user["id"] if user else 0
+    dove = (f"a.stato='attivo' AND {SQL_CAPOFILA} AND ({SQL_MAPPA_SERVIZIO} "
+            "OR a.consegna IN ('ritiro','entrambe'))")
+    par: list = []
+    if not prestolo_per(chi):
+        dove += " AND COALESCE(a.prestito,0)=0"
+    q = q.strip()[:120]
+    con = db()
+    try:
+        if q:
+            riallinea_ricerca(con, 300)
+            ids_q = cerca_ids(con, q)
+            if ids_q is None:
+                dove += (" AND (a.titolo LIKE ? OR a.descrizione LIKE ? "
+                         "OR a.zona LIKE ?)")
+                par += [f"%{q}%"] * 3
+            else:
+                dove += f" AND a.id IN ({','.join('?' * len(ids_q)) or 'NULL'})"
+                par += ids_q
+        posti, tipi, senza, tagliata = {}, {}, 0, False
+        for r in con.execute(
+                f"SELECT a.id, a.lat, a.lon, {SQL_MAPPA_SERVIZIO} FROM annunci a "
+                f"WHERE {dove} ORDER BY a.creato DESC, a.id DESC", par):
+            nome = _nome_da_punto(r[1], r[2]) if (r[1] or r[2]) else ""
+            if not nome:
+                senza += 1
+                continue
+            if len(posti) >= MAPPA_UNICA_MAX:
+                tagliata = True
+                continue
+            posti[r[0]] = [round(r[1], 2), round(r[2], 2), nome]
+            tipi[r[0]] = "servizi" if r[3] else "oggetti"
+        righe = _righe_per_id(con, CAMPI_VETRINA, list(posti))
+        if lingua in NOMI_LINGUE_TRADUZIONE and lingua_ammessa(chi, lingua):
+            timbra_titoli_tradotti(con, righe, lingua, chi)
+    finally:
+        con.close()
+    for r in righe:
+        r["posto"], r["mappa_tipo"] = posti[r["id"]], tipi[r["id"]]
+        r["descrizione"] = ((r.get("descrizione") or "")[:MAPPA_UNICA_DESC]
+                            if r["mappa_tipo"] == "servizi" else "")
+        for k in _MAPPA_UNICA_VIA:
+            r.pop(k, None)
+    return {"annunci": righe, "senza": senza, "tagliata": tagliata}
+
+
+@app.post("/api/mappa/comuni")
+def mappa_unica_comuni(d: dict):
+    """Il campo «Dove» della mappa unica: al piu' 10 comuni per prefisso, le
+    stesse chiavi di /api/comuni, col centro a due decimali per il raggio.
+    PUBBLICA (la mappa si guarda anche senza entrare) e senza utente: e'
+    l'elenco ISTAT. E' UN POST APPOSTA: con un GET il comune cercato starebbe
+    nell'indirizzo, e l'indirizzo finisce nel registro del server."""
+    if not MAPPA_UNICA:
+        raise HTTPException(404, "La mappa non è attiva")
+    prefisso, trovati = normalizza(str(d.get("q") or "")[:80]), []
+    if len(prefisso) < 2:
+        return {"comuni": []}
+    for nome, con_sigla, senza_prep, voce in _comuni_prefisso():
+        if not (nome.startswith(prefisso) or con_sigla.startswith(prefisso)
+                or senza_prep.startswith(prefisso)):
+            continue
+        testo = f"{voce['nome']} ({voce['provincia']})"
+        punto = _punto_del_comune(testo)
+        if punto:
+            trovati.append([round(punto[0], 2), round(punto[1], 2), testo])
+            if len(trovati) == 10:
+                break
+    return {"comuni": trovati}
 
 
 @app.get("/api/sottocategoria")
@@ -47220,6 +47338,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # a leva accesa — chiave assente = niente tondo nel client
         if MERCATINO_MAPPA_RITIRO:
             risposta["mappa_ritiro"] = _mappa_ritiro(con, dove_mappa, par_mappa)
+        # ...e la mappa unica (23 dic 2026, #71): chiave assente = niente
+        # bottoni che ci portano
+        if MAPPA_UNICA:
+            risposta["mappa_unica"] = True
         # ...e i punti della mappa coi prezzi di B&B e Lavoro (19 dic
         # 2026): solo a leva accesa e solo se la WHERE e' davvero quella
         # della sezione — chiave assente = niente chip «🗺️ Mappa»
@@ -57989,6 +58111,17 @@ def _leve_stato():
                          "solo quelli di quel comune",
                   spento="niente chip e niente mappa: le due pagine di "
                          "sempre"),
+            # LA MAPPA UNICA (23 dic 2026, #71): accesa di serie
+            _leva("Mappa unica di Barattolo", "MAPPA_UNICA",
+                  MAPPA_UNICA,
+                  acceso="dentro le tre mappe (ritiro a mano, ₿ottega e "
+                         "B&B, contanti del P2P) il tasto «🗺️ Tutto su una "
+                         "mappa sola» apre una pagina con servizi, oggetti e "
+                         "P2P in contanti insieme, coi filtri per tipo, "
+                         "comune, raggio, mansione e testo; i segnaposto "
+                         "stanno al centro del comune",
+                  spento="niente tasto e niente pagina: restano le tre "
+                         "mappe di sempre"),
             # IL FEEDBACK SI MODIFICA E SI CANCELLA (14 nov 2026): acceso
             # di serie, la leva e' l'interruttore d'emergenza
             _leva("Modifica e cancellazione dei feedback",

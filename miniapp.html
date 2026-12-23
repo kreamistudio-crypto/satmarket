@@ -8022,6 +8022,95 @@
   .p2p-mappa-pin.sz-pin:focus-visible rect{stroke:var(--ink)}
   .p2p-mappa-pin.sz-pin circle.sz-pin-n{fill:var(--ink);stroke:var(--card)}
   .p2p-mappa-pin.sz-pin text.sz-pin-n{fill:var(--card)}
+  /* LA MAPPA UNICA (23 dic 2026, #71). Telefono: filtri, mappa, elenco. Da 900 px
+     due colonne: filtri ed elenco a sinistra, la mappa ferma a destra. I colori dei
+     tipi sono tre variabili: --mu-* per segnaposto, pallini e figure */
+  #view-mappa{--mu-servizi:var(--sats);--mu-oggetti:#1B8B54;--mu-p2p:#23282C;max-width:680px;margin:0 auto}
+  html[data-tema="scuro"] #view-mappa{--mu-oggetti:#34B47A;--mu-p2p:#8E9AA5}
+  .mappau{padding:0 14px 24px}
+  .mappau-filtri h2{margin:4px 0 10px;font:800 22px/1.1 'Baloo 2',sans-serif}
+  .mappau-q{position:relative}
+  .mappau-q input{width:100%;height:47px;padding:0 100px 0 18px;border:1.5px solid var(--sats);border-radius:99px;
+    background:var(--card);color:var(--ink);font:inherit;font-size:16px;outline:0}
+  .mappau-q input:focus{box-shadow:0 0 0 3px var(--sats-soft)}
+  .mappau-tipi{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .mappau-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 12px;border-radius:99px;
+    border:1.5px solid var(--field-line);background:var(--card);color:var(--ink);font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+  .mappau-chip small{font:700 12px 'JetBrains Mono',monospace;opacity:.7}
+  .mappau-chip.on{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
+  #view-mappa i[class^="mu-"]{flex:none;display:inline-block;width:11px;height:11px;border-radius:50%}
+  #view-mappa i.mu-servizi{background:var(--mu-servizi)}
+  #view-mappa i.mu-oggetti{background:var(--mu-oggetti)}
+  #view-mappa i.mu-p2p{background:var(--mu-p2p);box-shadow:0 0 0 1px var(--card)}
+  .mappau-campi{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .mappau-campi>*{min-width:0}
+  .mappau-dove{grid-column:1/-1}
+  .mappau-campi>*>span{display:block;margin:0 0 3px 4px;font-size:12px;font-weight:800;color:var(--muted)}
+  .mappau-dove input{width:100%;min-height:47px;padding:8px 14px;border:1.5px solid var(--field-line);border-radius:14px;
+    background:var(--card);color:var(--ink);font:inherit;font-size:16px;font-weight:600;outline:0}
+  .mappau-dove input:focus{border-color:var(--ink)}
+  .mappau-campi .campo-scelta:disabled{opacity:.5;cursor:default}
+  .mappau-campi .campo-scelta.attivo{border-color:var(--sats);background:var(--sats-soft)}
+  .mappau-box svg{height:min(58vh,460px)}
+  .mappau-zona{fill:var(--sats);fill-opacity:.06;stroke:var(--sats-deep);pointer-events:none}
+  .mappau-pin path{stroke:var(--card)}
+  .mappau-pin path.mu-servizi{fill:var(--mu-servizi)}
+  .mappau-pin path.mu-oggetti{fill:var(--mu-oggetti)}
+  .mappau-pin path.mu-p2p{fill:var(--mu-p2p)}
+  .p2p-mappa-pin.mappau-pin circle.mappau-tondo{fill:var(--card);stroke:none}
+  .p2p-mappa-pin.mappau-pin circle.mappau-fetta{fill:none}
+  .p2p-mappa-pin.mappau-pin circle.mu-s-servizi{stroke:var(--mu-servizi)}
+  .p2p-mappa-pin.mappau-pin circle.mu-s-oggetti{stroke:var(--mu-oggetti)}
+  .p2p-mappa-pin.mappau-pin circle.mu-s-p2p{stroke:var(--mu-p2p)}
+  .p2p-mappa-pin.mappau-pin text{fill:var(--ink)}
+  .p2p-mappa-pin.mappau-pin text.mu-t-p2p{fill:var(--sats-text)}
+  .mappau-pin.scelto path,.mappau-pin:focus-visible path{stroke:var(--ink)}
+  .p2p-mappa-pin.mappau-pin.scelto circle.mappau-tondo,
+  .p2p-mappa-pin.mappau-pin:focus-visible circle.mappau-tondo{fill:var(--sats-soft)}
+  .mappau-scheda{scroll-margin:110px 0 calc(110px + env(safe-area-inset-bottom));margin:0 8px 8px;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--card);
+    position:relative;box-shadow:var(--shadow)}
+  .mappau-scheda h3{margin:1px 0 2px;font:800 18px/1.2 'Baloo 2',sans-serif;overflow-wrap:anywhere}
+  .mappau-x{position:absolute;right:10px;top:10px;z-index:1;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;
+    background:var(--card);color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+  .mappau-torna{padding:6px 0 10px;border:0;background:none;color:var(--sats-text);font:inherit;font-weight:800;cursor:pointer}
+  .mappau-testa{display:flex;gap:12px;align-items:flex-start;padding-right:44px}
+  .mappau-testa>div{min-width:0}
+  .mappau-testa .lu{color:var(--ink-soft);font-size:13.5px}
+  .mappau-tipo{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:800;color:var(--ink-soft)}
+  .mappau-fig{position:relative;flex:none;display:grid;place-items:center;width:58px;height:58px;border-radius:13px;overflow:hidden;
+    background:var(--chip-bg);font-size:27px}
+  .mappau-testa .mappau-fig{width:76px;height:76px}
+  .mappau-fig img{width:100%;height:100%;object-fit:cover}
+  .mappau-fig.mu-p2p{background:#23282C;color:#F7931A;font-weight:800}
+  .mappau-prezzo{margin:10px 0 12px;color:var(--ink-soft)}
+  .mappau-prezzo b,.mappau-riga .pr{font-family:'JetBrains Mono',monospace;font-weight:800;color:var(--sats-text)}
+  .mappau-prezzo b{font-size:19px}
+  .mappau-scheda .btn{width:100%}
+  .mappau-qui{display:grid;gap:8px;max-height:230px;overflow:auto;margin-top:8px}
+  .mappau-elenco h3{margin:14px 0 10px;font:800 17px/1.2 'Baloo 2',sans-serif}
+  #mappaURighe{display:grid;gap:8px}
+  .mappau-riga{display:flex;gap:10px;align-items:center;width:100%;min-width:0;padding:8px;text-align:left;border:1px solid var(--line);
+    border-radius:15px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+  .mappau-riga.sel{border-color:var(--sats);background:var(--sats-soft)}
+  .mappau-riga .tx{flex:1;min-width:0;display:grid;gap:1px}
+  .mappau-riga b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 15px/1.25 'Baloo 2',sans-serif}
+  .mappau-riga em{display:flex;align-items:center;gap:5px;font-style:normal;font-size:12.5px;color:var(--ink-soft)}
+  .mappau-riga .pr{font-size:13.5px}
+  .mappau-vuoto{margin:0;color:var(--ink-soft)}
+  .mappau-vuoto button,.mappau-altri{min-height:44px;padding:8px 16px;border:1.5px solid var(--field-line);border-radius:14px;
+    background:var(--card);color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+  /* il tasto che ci porta, dentro le altre mappe */
+  .mappau-porta{display:block;width:100%;min-height:44px;margin:0 0 10px;padding:8px 14px;border:1.5px solid var(--sats);border-radius:14px;
+    background:var(--sats-soft);color:var(--ink);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+  @media (min-width:900px) and (min-height:501px),(min-width:900px) and (pointer:fine){
+    #view-mappa{max-width:1280px}
+    .mappau{display:grid;grid-template:auto 1fr/minmax(320px,380px) minmax(0,1fr);gap:0 22px;padding:0 24px 32px}
+    .mappau-filtri{grid-area:1/1}
+    .mappau-elenco{grid-area:2/1}
+    .mappau-box{grid-area:1/2/3/3;position:sticky;top:76px;align-self:start}
+    .mappau-box svg{height:calc(100vh / var(--fs-zoom,1) - 170px);min-height:420px}
+    .mappau-scheda{position:absolute;right:14px;bottom:54px;width:360px;margin:0}
+  }
   /* LA REPUTAZIONE DEL P2P (10 ott 2026): il marchio «⚠️ N non
      completati» (arancio, in riga o nel suo riquadro), il segno piccolo
      del filtro sulla card, il veto sopra i bottoni del dettaglio e le
@@ -20496,20 +20585,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'c4b26feb5b';
+const LINGUA_VER = 'e1fecafbcd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '06fe819d14';
+const LINGUA_VER_ES = 'e1fd96418e';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '52bad93d27';
-const LINGUA_VER_FR = '09a51df181';
+const LINGUA_VER_DE = '72a1998387';
+const LINGUA_VER_FR = 'f3656d8eed';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22811,6 +22900,31 @@ document.getElementById('cartello')?.remove();</script>
   <div class="view" id="view-sezione">
     <div class="sz-su"><button type="button" class="sz-torna" onclick="tornaDaSezione()"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><span>Market</span></button><button type="button" class="sz-condividi" onclick="condividiSezione()" aria-label="Condividi la sezione"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></button></div>
     <div id="sezPagina" class="sz-pagina"></div>
+  </div>
+
+  <!-- LA MAPPA UNICA (23 dic 2026, #71): servizi, oggetti e P2P in contanti
+       insieme. La disegna renderMappaUnica(), chiamata da go() -->
+  <div class="view" id="view-mappa">
+    <button class="back" onclick="navIndietro()">← Torna</button>
+    <div class="mappau">
+      <section class="mappau-filtri" aria-label="Filtri della mappa">
+        <h2>Mappa</h2>
+        <div class="mappau-q"><input id="mappaUQ" type="search" placeholder="Cerca sulla mappa…" aria-label="Cerca sulla mappa" autocomplete="off" oninput="mappaUCerca(this.value)"><span id="mappaUCur"></span></div>
+        <div class="mappau-tipi" id="mappaUTipi"></div>
+        <div class="mappau-campi">
+          <label class="mappau-dove"><span>Dove</span><input id="mappaUDove" list="mappaUDoveList" placeholder="Tutta Italia" autocomplete="off" oninput="mappaUDoveScrive(this.value)" onchange="mappaUDoveLascia(this.value)"><datalist id="mappaUDoveList"></datalist></label>
+          <div><span>Raggio</span><select id="mappaURaggioSel" hidden><option value="10">10 km</option><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option></select><button type="button" class="campo-scelta" id="mappaURaggioSelBtn" onclick="apriPicker('mappaURaggioSel')" aria-haspopup="dialog" aria-label="Raggio"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
+          <div><span>Mansione</span><select id="mappaUMansSel" hidden><option value="">Tutte</option></select><button type="button" class="campo-scelta" id="mappaUMansSelBtn" onclick="apriPicker('mappaUMansSel')" aria-haspopup="dialog" aria-label="Mansione"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
+        </div>
+      </section>
+      <div class="p2p-mappa mappau-box" id="mappaUBox">
+        <svg id="mappaUSvg" role="img" aria-label="Mappa di Barattolo" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="p2p-mappa-tasti"><button type="button" onclick="zoomMappaU(1)" aria-label="Avvicina">＋</button><button type="button" onclick="zoomMappaU(-1)" aria-label="Allontana">−</button><button type="button" onclick="zoomMappaU(0)" aria-label="Rimetti la mappa com'era">⟲</button></div>
+        <section class="mappau-scheda" id="mappaUScheda" aria-live="polite" style="display:none"></section>
+        <div class="p2p-mappa-nota" id="mappaUNota"></div>
+      </div>
+      <section class="mappau-elenco"><h3 id="mappaUConto"></h3><div id="mappaURighe"></div></section>
+    </div>
   </div>
 
   <div class="view" id="view-consigliati">
@@ -29273,6 +29387,7 @@ const LISTE_RITORNO = {
     ? `${el('paccoGrid').children.length}|${paccoDati.origineId}` : '',
   classifica: () => `${el('classificaCorpo').children.length}|${classificaFiltro}`,
   consigliati: () => `${el('consigliatiLista').children.length}`,
+  mappa: () => `${el('mappaURighe').children.length}|${mappaU.tipo}|${mappaU.mansione}|${mappaU.q}|${mappaU.dove}`,
   sezione: () => sezAperta ? `${el('sezLista')?.children.length || 0}|${sezAperta}|${sezSt(sezAperta).voce}|${sezSt(sezAperta).q}` : '',
 };
 let listePos = {};          // {vista: {y, firma}}
@@ -29769,6 +29884,8 @@ async function loadListings(anonimo){
     if (!mercMappaDati) { mercMappaAperta = false; mercMappaComune = ''; }
     renderMappaMerc();
   }
+  /* ...e la mappa unica (23 dic 2026, #71): chiave assente = leva spenta */
+  mappaUnicaLeva = j.mappa_unica === true;
   ultimaRicercaAI = false;
   renderChips();   // le pillole seguono i dati: conteggi e ordine freschi
 }
@@ -31656,6 +31773,7 @@ function renderMappaSez(){
   box.innerHTML = (st.mappaComune ? '<div class="p2p-mappa-testa"><button type="button" class="p2p-mappa-scelto"'
       + ' onclick="sezMappaComune(\'\')" title="Mostra tutti">📍 ' + esc(st.mappaComune)
       + ' <span aria-hidden="true">✕</span></button></div>' : '')
+    + (typeof tastoMappaUnica === 'function' ? tastoMappaUnica('servizi') : '')
     + '<div class="p2p-mappa sz-mappa"><svg id="sezMappaSvg" role="img" aria-label="'
     + (casa ? 'Mappa delle case coi prezzi' : 'Mappa dei lavori coi prezzi') + '" preserveAspectRatio="xMidYMid meet"></svg>'
     + '<div class="p2p-mappa-tasti">'
@@ -33607,6 +33725,8 @@ function voceNav(view){
   else if (view === 'giftcard') view = 'p2p';
   // le raccolte si aprono dalla tessera della vetrina (17 nov 2026)
   else if (view === 'raccolte') view = 'esplora';
+  // ...e la mappa unica, dal tondo 🗺️ (23 dic 2026)
+  else if (view === 'mappa') view = 'esplora';
   // ...e «Cerco», dal suo riquadro in home (25 nov 2026)
   else if (view === 'cerco') view = 'esplora';
   // ...e la pagina $₿aratto, dal tasto nero della home (8 dic 2026); dal
@@ -35581,6 +35701,8 @@ function go(view){
      arriva dalla card, dall'indirizzo, dal gesto indietro e dalla
      cronologia, e l'elenco lo dice la busta dell'ultimo giro */
   if (view==='consigliati') renderConsigliati();
+  /* la mappa unica (23 dic 2026, #71) */
+  if (view==='mappa') renderMappaUnica();
   /* la pagina $₿aratto (8 dic 2026 sera): la valuta e i passi si
      rileggono a ogni ingresso, anche dal gesto indietro */
   if (view==='sbaratto') renderPaginaSbaratto();
@@ -36514,6 +36636,8 @@ function navRendiVista(b){
      dell'offerta sul carrello e' morto col foglio vero, ma una entry
      gia' scritta puo' ancora nominarlo — stessa degradazione. */
   if (b.v === 'offertapresto') return go('esplora');
+  /* la mappa unica (23 dic 2026) a leva spenta non si riapre */
+  if (b.v === 'mappa' && !mappaUnicaLeva) return go('esplora');
   /* ...e la pagina «Swap» con la leva spenta nel frattempo: una entry
      della cronologia non riapre una porta che il server ha chiuso. Solo
      se lo SAPPIAMO: una entry si puo' rileggere prima che /api/me porti
@@ -43681,6 +43805,8 @@ function setValuta(v){
   if (el('view-affari')?.classList.contains('active')) renderOrders();
   /* e la pagina della sezione (17 dic 2026): il toggle sta anche nel suo campo di ricerca */
   if (el('view-sezione')?.classList.contains('active')) disegnaListaSezione();
+  /* ...e la mappa unica (23 dic 2026) */
+  if (el('view-mappa')?.classList.contains('active')) disegnaMappaUnica();
   aggiornaCifreOrdine();
 }
 /* I toggle valuta sono due (searchbar e dettaglio) e vanno accesi
@@ -55198,6 +55324,12 @@ function closeSheet(){
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
 }
 
+/* lo stato della MAPPA UNICA (#71) sta qui, prima dei menu a tendina che lo
+   leggono gia' mentre la pagina nasce; il resto e' in «LA MAPPA UNICA» */
+const MAPPA_U_RIGHE = 40;            // le righe dell'elenco a ogni «Mostra altri»
+const mappaU = {tipo: '', q: '', dove: null, raggio: 50, mansione: '', annunci: [], senza: 0,
+  tagliata: false, stato: '', giro: 0, vista: null, comuni: [], grappoli: [], upp: 1,
+  aperti: [], scheda: '', righe: MAPPA_U_RIGHE, riprova: 0, proposte: [], timer: 0};
 /* ---------------- foglio-picker: le tendine vestite da Barattolo ----------------
    La <select> del sistema operativo non si puo' stilare, quindi resta
    in pagina come DEPOSITO del valore (hidden) e a parlare col dito e'
@@ -55249,6 +55381,16 @@ const PICKER = {
     campo: v => v ? `<span>${esc([...el('filtroRiceviSel').options]
       .find(o => o.value === v)?.text || '')}</span>`
       : '<span class="cs-vuoto">Come lo ricevi</span>'},
+  /* la mappa unica (23 dic 2026, #71) */
+  mappaURaggioSel: {titolo: 'Raggio',
+    voci: () => [...el('mappaURaggioSel').options].map(o => ({val: o.value, resa: `<span>${esc(o.text)}</span>`})),
+    campo: v => mappaU.dove ? `<span>${esc(v)} km</span>` : '<span class="cs-vuoto">Scegli dove</span>',
+    poi: v => { mappaU.raggio = +v; mappaUFiltra(true); }},
+  mappaUMansSel: {titolo: 'Mansione',
+    voci: () => [...el('mappaUMansSel').options].map(o => ({val: o.value, resa: `<span>${esc(o.text)}</span>`})),
+    campo: v => `<span>${v ? esc(v) : 'Tutte'}</span>`,
+    attivo: () => mappaU.mansione !== '',
+    poi: v => { mappaU.mansione = v; if (v) mappaU.tipo = 'servizi'; mappaUFiltra(); }},
   filtroCondSel: {titolo:'Condizioni dell\'oggetto',
     voci: () => [{val:'', resa:'<span>Qualsiasi condizione</span>'}].concat(
       Object.keys(CONDIZIONI).map(id => ({val:id, resa:condPill(id)}))),
@@ -150613,6 +150755,381 @@ function haOrdiniViviP2P(){
 }
 /* ============ fine del motore dello scambio ============ */
 
+/* ═══ LA MAPPA UNICA (23 dic 2026, issue #71): una pagina sola con quel che ha
+   un luogo — servizi della ₿ottega (e case), oggetti da ritirare a mano, P2P in
+   contanti — e i filtri per tipo, comune, raggio, mansione e testo, che valgono
+   INSIEME. Le tre mappe di prima restano: da li' si arriva qui.
+   IL MOTORE E' QUELLO DI TUTTE (`armaMappaP2P`, sagoma, proiezione, grappoli):
+   niente tasselli, niente server di mappe altrui.
+   I DATI: gli annunci da `/api/mappa` (il server cerca il testo e da' il punto,
+   il centro del comune); il P2P dalla fotografia della fila di Esplora, con le
+   stesse regole di chi si vede (`ordiniVetrinaP2P`).
+   DOVE GUARDI NON SI SALVA: comune e raggio stanno solo in questa variabile, e
+   il conto delle distanze si fa qui, mai sul server. I negozi con Cassa non ci
+   sono: non hanno un indirizzo (seguito sulla #71). */
+let mappaUnicaLeva = false;          // dalla busta della vetrina (`mappa_unica`)
+const MAPPA_U_TIPI = {
+  servizi: {n: 'Servizi', uno: 'Servizio', e: '🛠️'},
+  oggetti: {n: 'Oggetti', uno: 'Oggetto, ritiro a mano', e: '📦'},
+  p2p: {n: 'P2P contanti', uno: 'P2P, contanti di persona', e: '₿'}};
+const MAPPA_U_RAGGIO_PX = 21;        // il segnaposto, in pixel
+/* il tasto che ci porta, dentro le altre mappe; `tipo` e' il filtro di partenza */
+function tastoMappaUnica(tipo){
+  return mappaUnicaLeva ? '<button type="button" class="mappau-porta" onclick="apriMappaUnica(\'' + tipo
+    + '\')"><span aria-hidden="true">🗺️</span> <span>Tutto su una mappa sola</span></button>' : '';
+}
+function apriMappaUnica(tipo){
+  if (!mappaUnicaLeva) return;
+  mappaU.tipo = MAPPA_U_TIPI[tipo] ? tipo : '';
+  if (mappaU.tipo && mappaU.tipo !== 'servizi') mappaU.mansione = '';
+  mappaU.vista = null; mappaU.aperti = []; mappaU.scheda = '';
+  go('mappa');
+}
+/* PURA: i chilometri fra due punti [lat, lon] (emisenoverso) */
+function mappaUKm(a, b){
+  const r = Math.PI / 180, dl = (b[0] - a[0]) * r, dn = (b[1] - a[1]) * r;
+  const h = Math.sin(dl / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(dn / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+/* PURA: i punti di una voce che stanno nella zona scelta (tutti, senza zona) */
+function mappaUPunti(v, f){
+  return !f.dove || !f.raggio ? v.punti : v.punti.filter(p => mappaUKm(p, f.dove) <= f.raggio);
+}
+/* PURA: I FILTRI, tutti insieme. Il testo degli annunci l'ha gia' cercato il
+   server; qui si cerca nelle offerte P2P. `senzaTipo`: per i numeri delle pillole */
+function mappaUPassa(v, f, senzaTipo){
+  if (!senzaTipo && f.tipo && v.tipo !== f.tipo) return false;
+  if (f.mansione && v.mansione !== f.mansione) return false;
+  if (f.q && v.tipo === 'p2p'
+      && !f.q.toLowerCase().split(/\s+/).filter(Boolean).every(p => v.testo.includes(p))) return false;
+  return mappaUPunti(v, f).length > 0;
+}
+/* la mansione di un servizio, col giudice della ₿ottega (`sezVoceParole`) */
+function mappaUMansione(l){
+  if (l.cat === 'Case e soggiorni') return 'Case e soggiorni';
+  const v = sezVoceParole('lavoro', l);
+  return v ? v.n : 'Altri servizi';
+}
+/* PURA: dalla riga del server alla voce, '' se il punto e' storto */
+function mappaUVoce(a){
+  const p = postoPulitoP2P(a && a.posto);
+  if (!p || (a.mappa_tipo !== 'servizi' && a.mappa_tipo !== 'oggetti')) return null;
+  const l = mapListing(a);
+  l.comune = p[2];
+  return {k: 'a' + (+l.id), tipo: a.mappa_tipo, punti: [p], l,
+    mansione: a.mappa_tipo === 'servizi' ? mappaUMansione(l) : ''};
+}
+/* le offerte P2P in contanti: quelle della fila di Esplora (vive, non mie, non di
+   chi mi ha bloccato...), tutte e non le prime dieci, Lightning e on-chain */
+function mappaUScambi(){
+  if (!p2pInVetrina || DEMO) return [];
+  const f = p2pVetrinaFoto;
+  const base = f && Array.isArray(f.eventi) && f.eventi.length ? libroDaEventi(f.eventi).ordini : (f && f.ordini) || [];
+  const ln = ordiniVetrinaP2P({ordini: base, tutti: true}, 0, mioInVetrinaP2P);
+  const oc = (typeof p2pOnchainLibro !== 'undefined' ? ordiniOnchainVetrinaP2P(p2pOnchainLibro) : [])
+    .map(o => Object.assign({}, o, {id: 'oc-' + Number(o.id), oc: o, premium: Number(o.premio) || 0, euroMax: 0}));
+  return ln.concat(oc).map(o => {
+    const punti = postiOrdineP2P(o);
+    return punti.length ? {k: 'p' + o.id, tipo: 'p2p', punti, o, mansione: '',
+      testo: [mappaULato(o), MAPPA_U_TIPI.p2p.uno, 'sats', 'bitcoin', (o.metodi || []).join(' '), zonaOrdineP2P(o),
+        punti.map(p => p[2]).join(' ')].join(' ').toLowerCase()} : null;
+  }).filter(Boolean);
+}
+/* chi guarda compra quando chi pubblica vende, come nella fila */
+const mappaULato = o => o.lato === 'sell' ? 'Compra BTC' : 'Vendi BTC';
+function mappaUSoldi(o){
+  const c = typeof coinP2P === 'function' ? coinP2P(o) : null;
+  if (c) return fmtQuantoCoinP2P(o.euro, c.cod);
+  const k = coppiaVetrinaP2P(o);
+  return capiP2P(euroCartaP2P(o.euro), o.euroMax ? euroCartaP2P(o.euroMax) : '')
+    + (k === 'usdt' ? ' USDT' : k === 'chf' ? ' CHF' : ' €');
+}
+const mappaUVoci = () => mappaU.annunci.concat(mappaUScambi());
+/* le voci che passano i filtri; con un comune scelto, le piu' vicine prima */
+function mappaUElenco(voci){
+  const r = voci.filter(v => mappaUPassa(v, mappaU));
+  if (!mappaU.dove) return r;
+  const km = v => Math.min(...v.punti.map(p => mappaUKm(p, mappaU.dove)));
+  return r.map(v => [km(v), v]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+/* gli annunci dal server; una risposta superata da un'altra domanda si butta */
+async function mappaUCarica(){
+  if (DEMO) { mappaU.stato = 'errore'; disegnaMappaUnica(); return; }
+  const giro = ++mappaU.giro;
+  mappaU.stato = 'carica';
+  try {
+    const l = typeof linguaApp === 'function' && linguaApp() !== 'it' ? '&lingua=' + linguaApp() : '';
+    const r = await fetch(`${API_BASE}/mappa?q=${encodeURIComponent(mappaU.q)}${l}`,
+      myTgId && !VETRINA ? {headers: {'X-Tg-Init-Data': authHdr()}} : {});
+    if (!r.ok) throw new Error('mappa ' + r.status);
+    const j = await r.json();
+    if (giro !== mappaU.giro) return;
+    mappaU.annunci = (j.annunci || []).map(mappaUVoce).filter(Boolean);
+    mappaU.senza = +j.senza || 0;
+    mappaU.tagliata = j.tagliata === true;
+    mappaU.stato = 'ok';
+  } catch (e) {
+    if (giro !== mappaU.giro) return;
+    mappaU.annunci = []; mappaU.senza = 0; mappaU.tagliata = false;
+    mappaU.stato = 'errore';
+  }
+  disegnaMappaUnica();
+}
+/* la pagina: la chiama go() a ogni ingresso (anche dall'indietro) */
+function renderMappaUnica(){
+  el('mappaUQ').value = mappaU.q;
+  el('mappaUDove').value = mappaU.dove ? mappaU.dove[2] : '';
+  el('mappaUCur').innerHTML = szCurToggle();
+  disegnaMappaUnica();
+  mappaUCarica();
+  if (p2pInVetrina && !DEMO) chiediFotoVetrinaP2P().then(ok => { if (ok) disegnaMappaUnica(); }).catch(() => {});
+}
+/* tutto tranne i campi di testo, che si riscriverebbero sotto le dita */
+function disegnaMappaUnica(){
+  if (!el('view-mappa').classList.contains('active')) return;
+  const voci = mappaUVoci(), f = mappaU;
+  const base = voci.filter(v => mappaUPassa(v, f, true)), elenco = mappaUElenco(voci);
+  el('mappaUTipi').innerHTML = [['', 'Tutto']].concat(Object.entries(MAPPA_U_TIPI).map(([k, t]) => [k, t.n]))
+    .filter(([k]) => k !== 'p2p' || p2pInVetrina)
+    .map(([k, n]) => `<button type="button" class="mappau-chip${f.tipo === k ? ' on' : ''}" aria-pressed="${f.tipo === k}"
+      onclick="mappaUTipo('${k}')">${k ? `<i class="mu-${k}"></i>` : ''}<span>${n}</span> <small>${k ? base.filter(v => v.tipo === k).length : base.length}</small></button>`).join('');
+  /* le mansioni che ci sono davvero, piu' quella scelta */
+  const m = [...new Set(voci.map(v => v.mansione).concat(f.mansione).filter(Boolean))].sort();
+  el('mappaUMansSel').innerHTML = '<option value="">Tutte</option>' + m.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('');
+  el('mappaUMansSel').value = f.mansione;
+  el('mappaURaggioSel').value = String(f.raggio);
+  aggiornaPicker('mappaUMansSel'); aggiornaPicker('mappaURaggioSel');
+  el('mappaURaggioSelBtn').disabled = !f.dove;
+  /* una voce che i filtri hanno tolto non resta aperta */
+  const vive = new Set(elenco.map(v => v.k));
+  f.aperti = f.aperti.filter(k => vive.has(k));
+  if (!f.aperti.includes(f.scheda)) f.scheda = f.aperti.length === 1 ? f.aperti[0] : '';
+  const n = elenco.length;
+  el('mappaUConto').textContent = f.stato === 'carica' && !n ? 'Un attimo…'
+    : f.dove && f.raggio
+      ? (n === 1 ? `1 risultato entro ${f.raggio} km da ${f.dove[2]}` : `${n} risultati entro ${f.raggio} km da ${f.dove[2]}`)
+      : (n === 1 ? '1 risultato in tutta la mappa' : `${n} risultati in tutta la mappa`);
+  el('mappaURighe').innerHTML = (f.stato === 'errore'
+      ? '<p class="mappau-vuoto"><span>Gli annunci non si caricano.</span> <button type="button" onclick="mappaUCarica()">Riprova</button></p>' : '')
+    + (!n && f.stato === 'ok' ? '<p class="mappau-vuoto">Qui non c\'è niente. Allarga il raggio o togli un filtro.</p>' : '')
+    + elenco.slice(0, f.righe).map(mappaURiga).join('')
+    + (n > f.righe ? '<button type="button" class="mappau-altri" onclick="mappaUAltri()">Mostra altri</button>' : '');
+  el('mappaUNota').innerHTML = '<span>📍 I segnaposto stanno al centro del comune, mai a casa di qualcuno.</span>'
+    + (f.senza ? ' <span>' + (f.senza === 1 ? '1 annuncio ha una zona che la mappa non riconosce.'
+      : f.senza + ' annunci hanno una zona che la mappa non riconosce.') + '</span>' : '')
+    + (f.tagliata ? ' <span>Sono gli annunci più recenti: per trovarne altri scrivi cosa cerchi.</span>' : '');
+  disegnaMappaUSvg(elenco);
+  disegnaMappaUScheda(voci);
+}
+/* figura, titolo, luogo e prezzo di una voce: li usano la riga e la scheda */
+function mappaUPezzi(v){
+  if (v.tipo === 'p2p') return {fig: '<span class="mappau-fig mu-p2p">₿</span>', titolo: mappaULato(v.o),
+    sotto: MAPPA_U_TIPI.p2p.uno, dove: v.punti.map(p => p[2]).join(', '), stelle: '',
+    prezzo: '<span>' + esc(mappaUSoldi(v.o)) + '</span>'};
+  const p = szPrezzo(v.l);
+  return {fig: `<span class="mappau-fig">${sezImg(sezFoto(v.l, true), v.l)}</span>`, titolo: v.l.title,
+    sotto: v.mansione || MAPPA_U_TIPI[v.tipo].uno, dove: v.punti[0][2], stelle: sezStelle(v.l),
+    prezzo: satsAnnuncio(prezzoMostrato(v.l)) > 0 ? p.nudo + (v.l.bnbNottiMin > 0 ? ' <small>a notte</small>' : '')
+      : '<span>Da concordare</span>'};
+}
+function mappaURiga(v){
+  const p = mappaUPezzi(v);
+  return `<button type="button" class="mappau-riga${v.k === mappaU.scheda ? ' sel' : ''}" data-k="${esc(v.k)}" onclick="mappaUScegli(this.dataset.k)">${p.fig}
+    <span class="tx"><b>${esc(p.titolo)}</b><em><i class="mu-${v.tipo}"></i><span>${esc(p.sotto)}</span></em>
+    <em>📍 ${esc(p.dove)}${p.stelle ? ' · ' + p.stelle : ''}</em><span class="pr">${p.prezzo}</span></span></button>`;
+}
+/* LA SCHEDA BREVE sopra la mappa: una voce, o l'elenco di un comune con piu' voci */
+function disegnaMappaUScheda(voci){
+  const box = el('mappaUScheda'), f = mappaU;
+  const chi = f.aperti.map(k => voci.find(v => v.k === k)).filter(Boolean);
+  box.style.display = chi.length ? '' : 'none';
+  if (!chi.length) { box.innerHTML = ''; return; }
+  const x = '<button type="button" class="mappau-x" onclick="mappaUChiudi()" aria-label="Chiudi">✕</button>';
+  const v = chi.find(c => c.k === f.scheda);
+  if (!v) {
+    box.innerHTML = x + `<h3>${chi.length + ' risultati qui'}</h3><div class="mappau-qui">${chi.map(mappaURiga).join('')}</div>`;
+    return;
+  }
+  const p = mappaUPezzi(v);
+  box.innerHTML = x + (chi.length > 1 ? '<button type="button" class="mappau-torna" onclick="mappaUScegli(\'\')">← Tutti quelli qui</button>' : '')
+    + `<div class="mappau-testa">${p.fig}<div><span class="mappau-tipo"><i class="mu-${v.tipo}"></i><span>${MAPPA_U_TIPI[v.tipo].uno}</span></span>
+      <h3>${esc(p.titolo)}</h3><span class="lu">📍 ${esc(p.dove)}${p.stelle ? ' · ' + p.stelle : ''}</span></div></div>
+    <div class="mappau-prezzo"><b>${p.prezzo}</b>${v.tipo === 'p2p' ? ' ' + badgePremioP2P(v.o) : v.mansione ? ` <span>${esc(v.mansione)}</span>` : ''}</div>
+    <button type="button" class="btn orange" data-k="${esc(v.k)}" onclick="mappaUApri(this.dataset.k)">${v.tipo === 'p2p' ? 'Apri l\'offerta' : 'Apri l\'annuncio'}</button>`;
+}
+/* IL DISEGNO: la goccia col colore e il segno del tipo; piu' voci insieme, la
+   goccia col numero (un tipo solo) o la ciambella coi colori dei tipi che ha */
+function disegnaMappaUSvg(elenco){
+  const svg = el('mappaUSvg'), f = mappaU, r = svg.getBoundingClientRect();
+  const W = r.width || 320, H = r.height || 360;
+  if (!f.vista) f.vista = mappaUVista(W, H);
+  const v = f.vista, upp = f.upp = Math.max(v.w / W, v.h / H), per = new Map(), tipo = {};
+  for (const c of elenco) {
+    tipo[c.k] = c.tipo;
+    for (const p of mappaUPunti(c, f)) {
+      if (!per.has(p[2])) { const [x, y] = proiettaMappaP2P(p[0], p[1]); per.set(p[2], {nome: p[2], x, y, ids: []}); }
+      per.get(p[2]).ids.push(c.k);
+    }
+  }
+  f.comuni = [...per.values()];
+  f.grappoli = grappoliMappaP2P(f.comuni, upp, MAPPA_U_RAGGIO_PX);
+  const sagoma = sagomaMappaP2P(), u = n => (n * upp).toFixed(2);
+  if (!sagoma && f.riprova < 20) { f.riprova++; setTimeout(disegnaMappaUnica, 250); }
+  let h = sagoma ? '<path class="p2p-mappa-sagoma" fill="none" stroke-linecap="round" stroke-width="'
+    + Math.min(6, 6 * upp).toFixed(2) + '" d="' + sagoma + '"/>' : '';
+  if (f.dove && f.raggio) {
+    const [x, y] = proiettaMappaP2P(f.dove[0], f.dove[1]), [rx, ry] = mappaURaggi(f.dove[0], f.raggio);
+    h += `<ellipse class="mappau-zona" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" stroke-width="${u(2)}" stroke-dasharray="${u(7)} ${u(6)}"/>`;
+  }
+  f.grappoli.forEach((g, i) => {
+    const n = g.ids.length, tipi = Object.keys(MAPPA_U_TIPI).filter(k => g.ids.some(id => tipo[id] === k));
+    const scelto = g.ids.some(id => f.aperti.includes(id)), x = g.x, y = g.y;
+    const dove = g.comuni.length === 1 ? g.comuni[0] : g.comuni.length + ' comuni';
+    h += `<g class="p2p-mappa-pin mappau-pin${scelto ? ' scelto' : ''}" data-i="${i}" role="button" tabindex="0" aria-label="${esc(dove + ': ' + n + (n === 1 ? ' risultato' : ' risultati'))}">`;
+    if (tipi.length === 1) {
+      const k = tipi[0], cy = y - 23 * upp;
+      h += `<path class="mu-${k}" stroke-width="${u(2)}" d="M${x.toFixed(2)} ${y.toFixed(2)}C${(x - 6 * upp).toFixed(2)} ${(y - 8 * upp).toFixed(2)} ${(x - 17 * upp).toFixed(2)} ${(y - 12 * upp).toFixed(2)} ${(x - 17 * upp).toFixed(2)} ${cy.toFixed(2)}A${u(17)} ${u(17)} 0 1 1 ${(x + 17 * upp).toFixed(2)} ${cy.toFixed(2)}C${(x + 17 * upp).toFixed(2)} ${(y - 12 * upp).toFixed(2)} ${(x + 6 * upp).toFixed(2)} ${(y - 8 * upp).toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)}Z"/>`
+        + `<circle class="mappau-tondo" cx="${x.toFixed(2)}" cy="${cy.toFixed(2)}" r="${u(12)}"/>`
+        + `<text class="mappau-segno mu-t-${k}" x="${x.toFixed(2)}" y="${cy.toFixed(2)}" font-size="${u(n > 1 ? 13 : 14)}" dy=".35em">${n > 1 ? (n > 99 ? '99+' : n) : MAPPA_U_TIPI[k].e}</text>`;
+    } else {
+      const R = 19, giro = 2 * Math.PI * R * upp;
+      let gia = 0;
+      h += `<circle class="mappau-tondo" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${u(22)}"/>` + tipi.map(k => {
+        const parte = giro * g.ids.filter(id => tipo[id] === k).length / n;
+        const c = `<circle class="mappau-fetta mu-s-${k}" cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${u(R)}" stroke-width="${u(6)}" stroke-dasharray="${parte.toFixed(3)} ${(giro - parte).toFixed(3)}" stroke-dashoffset="${(-gia).toFixed(3)}"/>`;
+        gia += parte;
+        return c;
+      }).join('') + `<text class="mappau-segno" x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${u(14)}" dy=".35em">${n > 99 ? '99+' : n}</text>`;
+    }
+    if (g.comuni.length === 1 && v.w < MAPPA_P2P_PROIEZIONE.largo / 3)
+      h += `<text class="p2p-mappa-nome" x="${x.toFixed(2)}" y="${(y + (tipi.length === 1 ? 13 : 35) * upp).toFixed(2)}" font-size="${u(12)}" stroke-width="${u(3)}">${esc(nomeCortoMappaP2P(g.comuni[0]))}</text>`;
+    h += '</g>';
+  });
+  svg.setAttribute('viewBox', [v.x, v.y, v.w, v.h].map(n => n.toFixed(1)).join(' '));
+  svg.innerHTML = h;
+  if (!svg.dataset.armata) { svg.dataset.armata = '1'; armaMappaP2P(svg, MOTORE_MAPPA_U); }
+}
+/* PURA: il raggio in chilometri nelle unita' del disegno (la proiezione stringe
+   l'est-ovest con un coseno solo, quindi al Nord il cerchio e' un'ellisse) */
+function mappaURaggi(lat, km){
+  const P = MAPPA_P2P_PROIEZIONE, ry = km / 111.19 * P.k;
+  return [ry * P.cos / Math.cos(lat * Math.PI / 180), ry];
+}
+/* la vista di partenza: la zona scelta col suo cerchio, o l'Italia intera */
+function mappaUVista(W, H){
+  if (!mappaU.dove || !mappaU.raggio) return vistaInteraMappaP2P(W, H);
+  const [x, y] = proiettaMappaP2P(mappaU.dove[0], mappaU.dove[1]), [rx, ry] = mappaURaggi(mappaU.dove[0], mappaU.raggio);
+  const upp = Math.max(2.3 * rx / W, 2.3 * ry / H, MAPPA_P2P_LARGO_MIN / W);
+  return {x: x - W * upp / 2, y: y - H * upp / 2, w: W * upp, h: H * upp};
+}
+const MOTORE_MAPPA_U = {
+  vista: () => mappaU.vista,
+  metti: v => { mappaU.vista = v; },
+  ridisegna: () => disegnaMappaUSvg(mappaUElenco(mappaUVoci())),
+  tocca: i => mappaUTocca(i),
+};
+/* il tocco: piu' comuni insieme avvicinano finche' si separano; un comune (o comuni
+   che non si separano) apre la scheda, o l'elenco di chi sta li' */
+function mappaUTocca(i){
+  const f = mappaU, g = f.grappoli[i];
+  if (!g) return;
+  haptic();
+  if (g.comuni.length > 1) {
+    const dentro = f.comuni.filter(c => g.comuni.includes(c.nome)), v0 = f.vista;
+    for (let v = v0, giro = 0; giro < 5; giro++) {
+      const nv = zoomVistaMappaP2P(v, g.x, g.y, MAPPA_P2P_ZOOM);
+      if (!nv || nv.w >= v.w) break;
+      v = nv;
+      if (grappoliMappaP2P(dentro, f.upp * v.w / v0.w, MAPPA_U_RAGGIO_PX).length > 1) {
+        f.vista = v; f.aperti = []; f.scheda = '';
+        disegnaMappaUnica();
+        return;
+      }
+    }
+  }
+  f.aperti = [...g.ids];
+  f.scheda = g.ids.length === 1 ? g.ids[0] : '';
+  disegnaMappaUnica();
+  /* sul telefono la scheda nasce sotto la mappa: la si porta in vista */
+  el('mappaUScheda').scrollIntoView({block: 'nearest', behavior: tourRidotto() ? 'auto' : 'smooth'});
+}
+/* dalla riga dell'elenco (o '' = torna a tutti quelli li') */
+function mappaUScegli(k){
+  haptic();
+  if (k && !mappaU.aperti.includes(k)) mappaU.aperti = [k];
+  mappaU.scheda = k;
+  disegnaMappaUnica();
+  if (k) el('mappaUBox').scrollIntoView({block: 'nearest', behavior: tourRidotto() ? 'auto' : 'smooth'});
+}
+function mappaUChiudi(){ mappaU.aperti = []; mappaU.scheda = ''; disegnaMappaUnica(); }
+function mappaUAltri(){ mappaU.righe += MAPPA_U_RIGHE; disegnaMappaUnica(); }
+/* la scheda porta alla cosa vera. L'annuncio si rilegge intero: la riga della
+   mappa e' tagliata e non deve entrare nel catalogo */
+async function mappaUApri(k){
+  if (k[0] === 'p') { apriCardP2P(k.slice(1)); return; }
+  await apriAnnuncioPuntata(+k.slice(1));
+}
+/* un filtro cambiato: la scheda si chiude; con la zona si rifa' anche la vista */
+function mappaUFiltra(rifaiVista){
+  const f = mappaU;
+  f.aperti = []; f.scheda = ''; f.righe = MAPPA_U_RIGHE;
+  if (rifaiVista) f.vista = null;
+  disegnaMappaUnica();
+}
+function mappaUTipo(k){
+  haptic();
+  mappaU.tipo = k;
+  if (k && k !== 'servizi') mappaU.mansione = '';   // la mansione e' solo dei servizi
+  mappaUFiltra();
+}
+function mappaUCerca(q){
+  clearTimeout(mappaU.timer);
+  mappaU.timer = setTimeout(() => { mappaU.q = q.trim(); mappaUFiltra(); mappaUCarica(); }, 350);
+}
+/* «Dove»: i comuni li propone il server mentre si scrive; vale quello scelto, o il
+   primo della lista quando si lascia il campo */
+async function mappaUComuni(q){
+  if (q.trim().length < 2) return [];
+  try {
+    const r = await fetch(`${API_BASE}/mappa/comuni`, {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({q: q.trim()})});
+    return r.ok ? ((await r.json()).comuni || []).map(postoPulitoP2P).filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+let mappaUDoveTimer = 0;
+function mappaUDoveScrive(q){
+  clearTimeout(mappaUDoveTimer);
+  const gia = mappaU.proposte.find(p => p[2] === q.trim());
+  if (gia || !q.trim()) { mappaUMettiDove(gia || null); return; }
+  mappaUDoveTimer = setTimeout(async () => {
+    const c = await mappaUComuni(q);
+    if (el('mappaUDove').value !== q) return;
+    mappaU.proposte = c;
+    el('mappaUDoveList').innerHTML = c.map(p => `<option value="${esc(p[2])}"></option>`).join('');
+  }, 250);
+}
+async function mappaUDoveLascia(q){
+  clearTimeout(mappaUDoveTimer);
+  if (!q.trim()) { mappaUMettiDove(null); return; }
+  if (mappaU.dove && mappaU.dove[2] === q.trim()) return;
+  const c = await mappaUComuni(q);
+  if (el('mappaUDove').value !== q) return;
+  if (!c.length) toast('Non trovo questo comune: scrivi il nome, per esempio Milano');
+  mappaUMettiDove(c[0] || null);
+  if (c[0]) el('mappaUDove').value = c[0][2];
+}
+function mappaUMettiDove(p){
+  if (String(p) === String(mappaU.dove)) return;
+  mappaU.dove = p;
+  mappaUFiltra(true);
+}
+/* ＋ (1), − (-1), ⟲ (0): attorno al centro della vista */
+function zoomMappaU(verso){
+  const v = mappaU.vista;
+  mappaU.vista = !v || !verso ? null
+    : zoomVistaMappaP2P(v, v.x + v.w / 2, v.y + v.h / 2, verso > 0 ? MAPPA_P2P_ZOOM : 1 / MAPPA_P2P_ZOOM);
+  MOTORE_MAPPA_U.ridisegna();
+}
 /* LA MAPPA DEL CONTANTI DI PERSONA (31 ott 2026, cantiere mappa-contanti,
    richiesta di Andrea: «vorrei poter visualizzare nel p2p una mappa
    geografica per chi vende in contanti, quindi in presenza»).
@@ -150937,6 +151454,7 @@ function sezioneMappaP2P(mostrati){
     + ' title="Mostra tutte le offerte">📍 ' + esc(p2pMappaComune) + ' <span aria-hidden="true">✕</span></button>'
     + '</div>';
   if (p2pMappaAperta) {
+    if (typeof tastoMappaUnica === 'function') h += tastoMappaUnica('p2p');
     h += '<div class="p2p-mappa" id="p2pMappa">'
       + '<svg id="p2pMappaSvg" role="img" aria-label="Mappa delle offerte in contanti di persona"'
       + ' preserveAspectRatio="xMidYMid meet"></svg>'
@@ -151373,6 +151891,7 @@ function renderMappaMerc(){
   if (mercMappaComune) h += '<div class="p2p-mappa-testa"><button type="button" class="p2p-mappa-scelto"'
     + ' onclick="sceltaMappaMerc(\'\')" title="Mostra tutti">📍 ' + esc(mercMappaComune)
     + ' <span aria-hidden="true">✕</span></button></div>';
+  if (typeof tastoMappaUnica === 'function') h += tastoMappaUnica('');
   h += '<div class="p2p-mappa">'
     + '<svg id="mercMappaSvg" role="img" aria-label="Mappa degli annunci col ritiro a mano"'
     + ' preserveAspectRatio="xMidYMid meet"></svg>'
@@ -152380,7 +152899,8 @@ function ordiniVetrinaP2P(libro, adesso, mio){
        PRIMA del taglio: i posti vanno a chi resta */
     .filter(o => !(typeof nascostoBitcoinOnlyP2P === 'function' && nascostoBitcoinOnlyP2P(o)))
     .sort((a, b) => (b.creato || 0) - (a.creato || 0))
-    .slice(0, P2P_VETRINA_MAX);
+    /* (23 dic 2026) la mappa unica le vuole tutte: `tutti` */
+    .slice(0, libro && libro.tutti ? undefined : P2P_VETRINA_MAX);
 }
 /* L'euro della card: intero senza decimali («50 €»), coi centesimi
    quando ci sono (Barattozon: «23,47 €») — il cartellino e' stretto, e
@@ -162462,6 +162982,16 @@ function apriSezioneDaUrl(){
   apriSezione(SEZIONE_URL[1], {da: {left: w / 2 - 40, right: w / 2 + 40, top: h - 60, bottom: h}});
 }
 
+/* `/?mappa=1` — la mappa unica (23 dic 2026, #71): in coda ai due avvii come le
+   sezioni, perche' la leva arriva con la busta della vetrina */
+const MAPPA_URL = new URLSearchParams(location.search).get('mappa') === '1';
+let mappaApertaDaUrl = false;
+function apriMappaDaUrl(){
+  if (!MAPPA_URL || mappaApertaDaUrl) return;
+  mappaApertaDaUrl = true;
+  apriMappaUnica('');
+}
+
 const CATEGORIA_URL = location.pathname.match(/^\/categoria\/([a-z0-9-]+)\/?$/);
 const CATEGORIA_DA_URL = CATEGORIA_URL
   && CATS.find(c => slugCat(c) === CATEGORIA_URL[1]);
@@ -164345,6 +164875,7 @@ function spegniLinkDaUrl(){
   gruppoUrlAperto = true;   /* gli ordini di gruppo (13 dic 2026): «Apri» / «Paga ora» */
   brumUrlAperto = true;   /* ₿rum ₿rum (13 dic 2026): «🚗 Apri ₿rum ₿rum» del bot */
   magazzinoUrlAperto = true;   /* il magazzino (21 dic 2026): «🏬 Il mio magazzino» del bot */
+  mappaApertaDaUrl = true;   /* la mappa unica (23 dic 2026): /?mappa=1 */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();
@@ -164420,6 +164951,7 @@ async function avviaVetrina(){
     apriP2PDaUrl();
     apriConsigliatiDaUrl();
     apriSezioneDaUrl();
+    apriMappaDaUrl();
     apriOffertaDaUrl();
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
@@ -165167,6 +165699,7 @@ async function avvia(){
     apriP2PDaUrl();
     apriConsigliatiDaUrl();
     apriSezioneDaUrl();
+    apriMappaDaUrl();
     apriOffertaDaUrl();
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
