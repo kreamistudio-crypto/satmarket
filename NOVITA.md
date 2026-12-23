@@ -94,7 +94,7 @@ leva: CAMBIO_LIBERO_ATTIVO (nessuna leva nuova)
 pubblico: sì
 
 ## 2026-11-12 · p2p-onchain-500
-frase: Negli scambi P2P on-chain ora si arriva fino a 500 € per ordine (prima 250 €), lo stesso tetto degli acquisti on-chain del mercatino. Gli scambi P2P in Lightning restano fino a 250 € durante la beta. E nelle card del libro, anche in quelle on-chain, toccando la faccia di chi ha pubblicato si apre il suo negozio, mai l'ordine.
+frase: (Tetti superati: dal 16 novembre 999 € on-chain, dal 5 dicembre 500 € in Lightning.) Quel giorno il P2P on-chain passò da 250 a 500 € per ordine, come allora gli acquisti on-chain del mercatino, e il Lightning restò a 250 €. E nelle card del libro, anche in quelle on-chain, toccando la faccia di chi ha pubblicato si apre il suo negozio, mai l'ordine.
 dove: la scheda «P2P», il foglio «Pubblica» a rete on-chain e le card del libro.
 leva: ONCHAIN_MAX_EURO (nessuna leva nuova; il P2P on-chain resta dietro ONCHAIN_SOLO_ADMIN)
 pubblico: no
