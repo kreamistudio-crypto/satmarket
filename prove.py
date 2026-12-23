@@ -44388,9 +44388,10 @@ def prove_liste_ritorno():
     chiavi = re.findall(r"^  (\w+): \(\) =>",
                         pezzo_js(mini, "const LISTE_RITORNO = {", "\n};\n"),
                         re.M)
-    # (dal 13 dic 2026 cinque: la pagina di una sezione sopra il Market)
-    prova("le liste sorelle sono cinque, e Ordini e Profilo no",
-          ["negozio", "pacco", "classifica", "consigliati", "sezione"], chiavi)
+    # (dal 13 dic 2026 cinque: la pagina di una sezione sopra il Market;
+    # dal 23 dic 2026 sei: la mappa unica, #71)
+    prova("le liste sorelle sono sei, e Ordini e Profilo no",
+          ["negozio", "pacco", "classifica", "consigliati", "mappa", "sezione"], chiavi)
     rendi = pezzo_js(mini, "function navRendiVista(b){", "\n}\n")
     ramo = rendi[rendi.index("if (b.v === 'negozio')"):]
     prova("il negozio ancora lui si riaccende SENZA ridisegno", True,
@@ -65366,6 +65367,7 @@ LEVE_NEL_LIBRO = {
     "MERCATINO_AVVISI_NUOVI": "Gli avvisi dei nuovi annunci e dei venditori che segui",
     "MERCATINO_MAPPA_RITIRO": "La mappa del ritiro a mano",
     "SEZIONI_MAPPA": "La mappa coi prezzi in B&Barattolo e ₿ottega",
+    "MAPPA_UNICA": "La mappa unica di Barattolo",
     "SOTTOCATEGORIE_VETRINA": "«Sottocategoria (facoltativa)»",
     "RICHIESTE": "«Cerco», chiedere una cosa che non trovi",
     "RICHIESTE_SOLO_MODERATORI": "«Cerco», chiedere una cosa che non trovi",
@@ -107679,7 +107681,9 @@ def prove_ricarica_resta():
     # «🚗 Apri ₿rum ₿rum» della proposta a un driver (`/?brum=<salto>`)
     # (21 dic 2026, magazzino) la ventiquattresima: `apriMagazzinoDaUrl`, il
     # tasto «🏬 Il mio magazzino» degli avvisi (`/?magazzino=1`)
-    prova("le porte dei link d'arrivo sono ventiquattro, ognuna con la sua bandierina", [24, []],
+    # (23 dic 2026, mappa unica) la venticinquesima: `apriMappaDaUrl`,
+    # `/?mappa=1`
+    prova("le porte dei link d'arrivo sono venticinque, ognuna con la sua bandierina", [25, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -191960,6 +191964,155 @@ console.log(JSON.stringify(out));
           [(rotto or {}).get("euro") != r.get("euro"), (rotto or {}).get("fatti") != r.get("fatti")])
 
 
+def prove_mappa_unica():
+    """LA MAPPA UNICA (23 dic 2026, issue #71): servizi, oggetti da ritirare e
+    P2P in contanti in una pagina sola. Le rotte vere le gira
+    collaudo_mappa_unica.py; qui il client.
+
+    QUEL CHE SI ROMPE IN SILENZIO: un filtro che vale da solo ma non insieme
+    agli altri; il raggio che non taglia o si misura male; la zona guardata che
+    finisce al server o nel telefono; un segnaposto piu' preciso del comune; una
+    mappa altrui (tasselli) che entra dalla porta di servizio."""
+    print("\n[mappa-unica: servizi, oggetti e P2P insieme]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = open("server.py", encoding="utf-8").read()
+    es = open("config_esempio.py", encoding="utf-8").read()
+    i = mini.index("/* ═══ LA MAPPA UNICA (23 dic 2026")
+    js = mini[i:mini.index("LA MAPPA DEL CONTANTI DI PERSONA", i)]
+
+    # --- 1) LE CUCITURE -------------------------------------------------------
+    prova("la leva nasce accesa e solo False la spegne", [True, True, True],
+          ["except ImportError:\n    MAPPA_UNICA = True" in src,
+           "MAPPA_UNICA = MAPPA_UNICA is not False" in src,
+           "\nMAPPA_UNICA = True\n" in es])
+    prova("ci si arriva dalle tre mappe di sempre, che restano", [1, 1, 1],
+          [mini.count("tastoMappaUnica('" + t + "')") for t in ("", "servizi", "p2p")])
+    prova("lo stato nasce PRIMA dei menu a tendina (che lo leggono mentre la "
+          "pagina nasce: dopo, lo script intero si fermava)", True,
+          0 < mini.index("\nconst mappaU = {") < mini.index("\nconst PICKER = {"))
+    prova("il motore e' quello di tutte le mappe", True,
+          "armaMappaP2P(svg, MOTORE_MAPPA_U)" in js)
+    ci = open(os.path.join("ci", "collaudi.txt"), encoding="utf-8").read()
+    comp = open(os.path.join("ci", "compila.txt"), encoding="utf-8").read()
+    prova("il collaudo delle rotte gira in CI", [True, True],
+          ["\ncollaudo_mappa_unica\n" in ci, "\ncollaudo_mappa_unica.py\n" in comp])
+
+    # --- 2) LA PRIVACY (AC-4) -------------------------------------------------
+    prova("le sole richieste della mappa vanno alle due rotte di casa; "
+          "nell'indirizzo solo il testo e la lingua, il comune sta nel corpo",
+          ["${API_BASE}/mappa/comuni",
+           "${API_BASE}/mappa?q=${encodeURIComponent(mappaU.q)}${l}"],
+          sorted(re.findall(r"fetch\(`([^`]*)`", js)))
+    prova("...nessun altro indirizzo, nessuna posizione del telefono, niente "
+          "salvato", [],
+          [k for k in ("http:", "https:", "tiles", "leaflet", "geolocation",
+                       "localStorage", "sessionStorage", "document.cookie")
+           if k in js.lower() or k in js])
+    corpo = pezzo("mappa_unica")
+    prova("dal server il punto e' quello del comune a due decimali, e la zona "
+          "scritta a mano si toglie", [True, True, True],
+          ["[round(r[1], 2), round(r[2], 2), nome]" in corpo,
+           "for k in _MAPPA_UNICA_VIA:" in corpo,
+           '_MAPPA_UNICA_VIA = ("zona", "lat", "lon",' in src])
+
+    # --- 3) IL DIZIONARIO -----------------------------------------------------
+    voci = {}
+    for f in ("en", "es", "de", "fr"):
+        testo = open(os.path.join("lingua", f + ".js"), encoding="utf-8").read()
+        voci[f] = set(re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', testo, re.M))
+    prova("le frasi nuove ci sono in inglese, spagnolo, tedesco e francese", [],
+          sorted(k + " (" + f + ")" for f in voci for k in (
+              "Mappa", "Cerca sulla mappa…", "Dove", "Mansione", "Oggetti",
+              "P2P contanti", "Tutto su una mappa sola",
+              "{} risultati entro {} km da {}",
+              "📍 I segnaposto stanno al centro del comune, mai a casa di qualcuno.")
+              if k not in voci[f]))
+
+    # --- 4) IL BANCO: i filtri insieme, il raggio, il tocco ----------------------
+    pure = (_riga_js(mini, "const MAPPA_P2P_PROIEZIONE = ")
+            + _riga_js(mini, "const MAPPA_P2P_ZOOM = ")
+            + _riga_js(mini, "const MAPPA_P2P_LARGO_MIN = ")
+            + _riga_js(mini, "const MAPPA_P2P_RAGGIO_PX = ")
+            + _riga_js(mini, "const MAPPA_U_RAGGIO_PX = ")
+            + "".join(_fn_js(mini, f) for f in (
+                "function proiettaMappaP2P(lat, lon){",
+                "function grappoliMappaP2P(comuni, upp, raggioPx){",
+                "function zoomVistaMappaP2P(v, cx, cy, f){",
+                "function mappaUKm(a, b){",
+                "function mappaUPunti(v, f){",
+                "function mappaUPassa(v, f, senzaTipo){",
+                "function mappaUElenco(voci){",
+                "function mappaURaggi(lat, km){",
+                "function mappaUTocca(i){")))
+    banco = r"""
+const haptic = () => {}, tourRidotto = () => true, fatti = [];
+const el = () => ({scrollIntoView: () => {}});
+const disegnaMappaUnica = () => fatti.push(mappaU.aperti.join('+') + '|' + mappaU.scheda);
+const mappaU = {tipo: '', q: '', dove: null, raggio: 50, mansione: '', aperti: [], scheda: ''};
+""" + pure + r"""
+const out = {};
+const TO = [45.07, 7.69, 'Torino (TO)'], MI = [45.47, 9.19, 'Milano (MI)'], CO = [45.81, 9.09, 'Como (CO)'],
+  RM = [41.89, 12.48, 'Roma (RM)'];
+const V = [
+  {k: 'a1', tipo: 'servizi', mansione: 'Riparazioni', punti: [TO]},
+  {k: 'a2', tipo: 'servizi', mansione: 'Lezioni', punti: [TO]},
+  {k: 'a3', tipo: 'servizi', mansione: 'Riparazioni', punti: [RM]},
+  {k: 'a4', tipo: 'oggetti', mansione: '', punti: [CO]},
+  {k: 'p1', tipo: 'p2p', mansione: '', punti: [MI, RM], testo: 'compra btc p2p contanti di persona milano roma'}];
+const giro = f => { Object.assign(mappaU, {tipo: '', q: '', dove: null, raggio: 50, mansione: ''}, f); return mappaUElenco(V).map(v => v.k).join(); };
+out.km = [Math.round(mappaUKm(MI, TO)), Math.round(mappaUKm(MI, MI))];
+out.filtri = [giro({}), giro({tipo: 'servizi'}), giro({mansione: 'Riparazioni'}),
+  giro({dove: MI, raggio: 50}), giro({dove: MI, raggio: 200}),
+  giro({tipo: 'servizi', mansione: 'Riparazioni', dove: MI, raggio: 200}),
+  giro({tipo: 'p2p', q: 'Roma contanti'}), giro({tipo: 'p2p', q: 'napoli'}),
+  giro({tipo: 'p2p', q: 'roma', dove: TO, raggio: 25})];
+// un'offerta con due comuni: nella zona scelta resta solo il suo punto vicino
+out.punti = mappaUPunti(V[4], {dove: MI, raggio: 50}).map(p => p[2]);
+// il cerchio del raggio: un punto a R km a nord e uno a est cadono sul bordo
+const [rx, ry] = mappaURaggi(45, 100), [x0, y0] = proiettaMappaP2P(45, 9);
+const [, yn] = proiettaMappaP2P(45 + 100 / 111.19, 9), [xe] = proiettaMappaP2P(45, 9 + 100 / (111.19 * Math.cos(45 * Math.PI / 180)));
+out.cerchio = [Math.abs((y0 - yn) / ry - 1) < .02, Math.abs((xe - x0) / rx - 1) < .02];
+// i tocchi: uno solo apre la scheda, piu' voci l'elenco, piu' comuni avvicinano
+const [xm, ym] = proiettaMappaP2P(MI[0], MI[1]), [xc, yc] = proiettaMappaP2P(CO[0], CO[1]);
+Object.assign(mappaU, {upp: 2.7, vista: {x: 0, y: 0, w: 970, h: 1250},
+  comuni: [{nome: MI[2], x: xm, y: ym, ids: ['p1']}, {nome: CO[2], x: xc, y: yc, ids: ['a4']}],
+  grappoli: [{comuni: [RM[2]], ids: ['a3'], x: 0, y: 0}, {comuni: [TO[2]], ids: ['a1', 'a2'], x: 0, y: 0},
+    {comuni: [MI[2], CO[2]], ids: ['p1', 'a4'], x: (xm + xc) / 2, y: (ym + yc) / 2}]});
+mappaUTocca(0); mappaUTocca(1); mappaUTocca(2); mappaUTocca(9);
+out.fatti = fatti;
+out.vicino = mappaU.vista.w < 970;
+console.log(JSON.stringify(out));
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("mappa-unica: il banco del client", "node non c'e'")
+        return
+    prova("Milano-Torino sono 125 km circa, e un punto da se stesso zero", [True, 0],
+          [abs(r["km"][0] - 125) <= 3, r["km"][1]])
+    buoni = ["a1,a2,a3,a4,p1", "a1,a2,a3", "a1,a3", "p1,a4", "p1,a4,a1,a2", "a1",
+             "p1", "", ""]
+    prova("i filtri valgono INSIEME: tipo, mansione, zona col raggio (i piu' "
+          "vicini prima) e testo", buoni, r.get("filtri"))
+    prova("di un'offerta con due comuni resta il punto nella zona scelta",
+          ["Milano (MI)"], r.get("punti"))
+    prova("il cerchio disegnato e' il raggio vero, a nord come a est", [True, True],
+          r.get("cerchio"))
+    prova("i tocchi: una voce apre la scheda, piu' voci l'elenco, piu' comuni "
+          "avvicinano la mappa", [["a3|a3", "a1+a2|", "|"], True],
+          [r.get("fatti"), r.get("vicino")])
+    # CONTROPROVE: il banco si accorge di un filtro che non vale insieme agli altri
+    for nome, prima, poi in (
+            ("il raggio", "return !f.dove || !f.raggio ? v.punti", "return true ? v.punti"),
+            ("la mansione", "if (f.mansione && v.mansione !== f.mansione) return false;", ""),
+            ("il tipo", "if (!senzaTipo && f.tipo && v.tipo !== f.tipo) return false;", "")):
+        if prima not in banco:
+            prova(f"controprova: {nome} si trova nel codice", True, False)
+            continue
+        rotto = _node_banco(banco.replace(prima, poi)) or {}
+        prova(f"controprova: senza {nome} la prova dei filtri e' rossa", True,
+              rotto.get("filtri") is not None and rotto.get("filtri") != buoni)
+
+
 def prove_brum_mappa_utile():
     """LA MAPPA DELLE STRADE RESA UTILE (17 dic 2026, cantiere brum-mappa,
     Andrea: «quando swippo non riesco a scorrere bene la pagina», «non si
@@ -272412,7 +272565,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -278882,6 +279035,7 @@ def main():
               prove_mappa_ritocchi,
               prove_brum_mappa_utile,
               prove_mappa_sezioni,
+              prove_mappa_unica,
               prove_riquadro_contanti_sepa,
               prove_banner_ingresso, prove_tour_banner_p2p,
               prove_reputazione_p2p, prove_dati_reputazione_p2p,
