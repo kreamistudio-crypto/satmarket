@@ -20599,20 +20599,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a960142d92';
+const LINGUA_VER = '2d2ad6f918';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e21b0c3b4e';
+const LINGUA_VER_ES = '8f5876090e';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '102f80ada9';
-const LINGUA_VER_FR = 'c616752e43';
+const LINGUA_VER_DE = 'ec82942621';
+const LINGUA_VER_FR = '5a0d90ba06';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -26916,6 +26916,9 @@ function percorsoDaStartapp(p){
   /* il magazzino per gli altri (21 dic 2026): «🏬 Il mio magazzino» dei
      suoi avvisi, che `apriMagazzinoDaUrl` apre */
   if (p === 'magazzino') return '/?magazzino=1';
+  /* la pagina «Ordini» (23 dic 2026, #83): il tasto dei promemoria di un
+     acquisto on-chain, che `apriOrdiniDaUrl` apre */
+  if (p === 'ordini') return '/?ordini=1';
   /* GLI ORDINI DI GRUPPO (13 dic 2026): `gruppo_<id>`, il tasto «Apri» /
      «Paga ora» dei loro avvisi. Si rilegge in `/?gruppo=<id>`, che
      `apriGruppoDaUrl` sa aprire */
@@ -27344,6 +27347,8 @@ function startappDaLink(link, base){
   if (u === base + '/?prenotazioni=1') return 'prenotazioni';
   /* il magazzino per gli altri (21 dic 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?magazzino=1') return 'magazzino';
+  /* la pagina «Ordini» (23 dic 2026): il gemello di `_startapp_da_link` */
+  if (u === base + '/?ordini=1') return 'ordini';
   /* le sezioni sopra il Market (13 dic 2026): il gemello di `_startapp_da_link` */
   const sz = /^\/sezione\/(bnb|libri|motori|lavoro|gift|mangiare|olistica)$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
   if (sz) return 'sez_' + sz[1];
@@ -57554,6 +57559,18 @@ function apriPrenotazioniDaUrl(){
   prenotazioniUrlAperto = true;
   if (DEMO || VETRINA) return;
   apriPrenotazioniBnb();
+}
+/* «ORDINI» E BASTA (23 dic 2026, #83): `/?ordini=1`, il tasto del promemoria
+   «Hai già mandato…» di un acquisto on-chain, che non ha ancora un ordine
+   numerato. Una volta sola, come gli altri. */
+const ORDINI_URL = /^\/(miniapp\.html)?$/.test(location.pathname)
+  && /[?&]ordini=1(?:&|$)/.test(location.search);
+let ordiniUrlAperto = false;
+function apriOrdiniDaUrl(){
+  if (!ORDINI_URL || ordiniUrlAperto) return;
+  ordiniUrlAperto = true;
+  if (DEMO || VETRINA) return;
+  go('affari');
 }
 async function apriPrenotazioniBnb(){
   go('affari');
@@ -164936,6 +164953,7 @@ function spegniLinkDaUrl(){
   sbarattoUrlAperto = true;   /* il salvadanaio (9 dic 2026): «🐷 Versa ora» del bot */
   sezioneApertaDaUrl = true;   /* le sezioni (13 dic 2026): /sezione/<nome> */
   prenotazioniUrlAperto = true;   /* il B&B (13 dic 2026): «🛏️ Apri le prenotazioni» */
+  ordiniUrlAperto = true;   /* «Ordini» (23 dic 2026): il promemoria di un acquisto on-chain */
   gruppoUrlAperto = true;   /* gli ordini di gruppo (13 dic 2026): «Apri» / «Paga ora» */
   brumUrlAperto = true;   /* ₿rum ₿rum (13 dic 2026): «🚗 Apri ₿rum ₿rum» del bot */
   magazzinoUrlAperto = true;   /* il magazzino (21 dic 2026): «🏬 Il mio magazzino» del bot */
@@ -165022,6 +165040,7 @@ async function avviaVetrina(){
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
     apriPrenotazioniDaUrl();
+    apriOrdiniDaUrl();
     apriMagazzinoDaUrl();
     apriGruppoDaUrl();
     apriBrumDaUrl();
@@ -165771,6 +165790,7 @@ async function avvia(){
     apriCorrieriDaUrl();
     apriSbarattoDaUrl();
     apriPrenotazioniDaUrl();
+    apriOrdiniDaUrl();
     apriMagazzinoDaUrl();
     apriGruppoDaUrl();
     apriBrumDaUrl();

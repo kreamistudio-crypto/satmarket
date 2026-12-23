@@ -25277,6 +25277,7 @@ SALVADANAIO_TROPPI_ANNULLI = ("Hai annullato troppi acquisti con $₿aratto oggi
                               "riprova domani")
 SALVADANAIO_INVIO_S = 3600                # chi paga ha un'ora per «Ho inviato»
 SALVADANAIO_CHIEDI_PRIMA_S = 600         # la domanda a chi vende, 10 min prima dell'annullo
+SALVADANAIO_RICORDA_S = 1800              # il primo promemoria a chi compra (0 = niente)
 SALVADANAIO_PROMEMORIA_S = (600, 7200)    # i promemoria a chi vende i sats
 SALVADANAIO_MODERATORI_S = 86400          # poi decidono i moderatori
 # la fattura del deposito: vive abbastanza da coprire l'ora di chi paga,
@@ -25812,6 +25813,10 @@ def _colonna_txid_usdt(con, tabella: str) -> None:
     # euro sono arrivati, prima dell'annullo dell'ora (`salvadanaio_da_chiedere`)
     if "chiesto_il" not in gia:
         con.execute(f"ALTER TABLE {tabella} ADD COLUMN chiesto_il INTEGER DEFAULT 0")
+    # ...e (23 dic 2026, #83) quando lo si e' ricordato a chi compra
+    # (`salvadanaio_da_ricordare`)
+    if "ricordato_il" not in gia:
+        con.execute(f"ALTER TABLE {tabella} ADD COLUMN ricordato_il INTEGER DEFAULT 0")
     # ...e (17 dic 2026, voce 17, idea di Alan) quante volte chi vende ha
     # detto «Non li vedo» (`_salvadanaio_non_visti`)
     if "non_visti" not in gia:
@@ -27899,7 +27904,81 @@ async def _salvadanaio_chiedi_se_serve(i: dict, adesso: int, oc: bool = False) -
         con.close()
     if cur.rowcount:
         await _chiedi_arrivo_salvadanaio(int(i["id"]), oc)
+        await _ricorda_a_chi_compra(int(i["id"]), 0, oc)
     return bool(cur.rowcount)
+
+
+# ...E A CHI COMPRA (23 dic 2026, #83, sì di Andrea). Un acquisto nato a
+# mezzanotte: a chi vende la domanda e' arrivata mentre dormiva, e a chi
+# compra non lo diceva nessuno. Chi manda gli euro e dimentica «Ho inviato»
+# resta senza ordine: glielo si ricorda a meta' dell'ora e di nuovo insieme
+# alla domanda a chi vende. Testi approvati da Andrea.
+def salvadanaio_da_ricordare(i: dict, adesso: int) -> bool:
+    """PURA: e' ora del primo promemoria a chi compra? Solo su 'attesa', una
+    volta, e mai quando tocca gia' al secondo (il server era fermo)."""
+    passati = adesso - int(i.get("creato") or 0)
+    return (SALVADANAIO_RICORDA_S > 0 and i.get("stato") == "attesa"
+            and not int(i.get("ricordato_il") or 0) and not int(i.get("chiesto_il") or 0)
+            and SALVADANAIO_RICORDA_S <= passati
+            <= SALVADANAIO_INVIO_S - SALVADANAIO_CHIEDI_PRIMA_S)
+
+
+def salvadanaio_testo_ricorda(euro, fiat: str = "EUR", minuti: int = 0) -> str:
+    """PURA: il promemoria a chi compra. `minuti` = quanti ne restano, il
+    primo; 0 = l'ultimo, dieci minuti prima dell'annullo."""
+    soldi = salvadanaio_soldi(euro, fiat)
+    parola = salvadanaio_parola(fiat)
+    if minuti > 0:
+        return (f"⏳ Hai già mandato i {soldi} del tuo acquisto? Se sì, tocca «Ho inviato "
+                f"{parola}» nell'ordine. Hai ancora {minuti} minuti, poi l'acquisto si "
+                f"annulla.")
+    ultimi = max(1, SALVADANAIO_CHIEDI_PRIMA_S // 60)
+    return (f"⚠️ Mancano {ultimi} minuti, poi l'acquisto si annulla. Se hai già mandato i "
+            f"{soldi}, tocca subito «Ho inviato {parola}» nell'ordine. Se non li hai "
+            f"mandati, non devi fare niente.")
+
+
+async def _ricorda_a_chi_compra(imp_id: int, minuti: int, oc: bool = False) -> None:
+    """Il promemoria, col titolo in testa e il tasto. Un acquisto on-chain
+    non ha ancora un ordine numerato: il tasto apre «Ordini». Di un acquisto
+    diviso con l'altra parte gia' mandata si tace: li' non si annulla
+    niente, decidono i moderatori."""
+    tabella = "salvadanaio_oc_impegni" if oc else "salvadanaio_impegni"
+    con = db()
+    try:
+        imp = con.execute(f"SELECT * FROM {tabella} WHERE id=?", (int(imp_id),)).fetchone()
+        o = (con.execute("SELECT * FROM onchain_ordini WHERE id=?",
+                         (imp["oc_ordine"],)).fetchone() if imp and oc else None)
+    finally:
+        con.close()
+    if not imp or imp["stato"] != "attesa":
+        return
+    if (_salvadanaio_oc_altra_mandata if oc else _salvadanaio_altra_mandata)(imp):
+        return
+    testo = salvadanaio_testo_ricorda(_sd_cifra(imp), imp["fiat"], minuti)
+    if oc:
+        titolo = _campo_riga(o, "titolo", "") if o else ""
+        await notifica(int(imp["compratore_tg"]), _testa_ordine(titolo, testo),
+                       (BOTTONE_ORDINE_VENDUTO, URL_PUBBLICO + "/?ordini=1"))
+    else:
+        await notifica_ordine(int(imp["compratore_tg"]), int(imp["ordine_id"]), testo)
+
+
+async def _salvadanaio_ricorda_se_serve(i: dict, adesso: int, oc: bool = False) -> None:
+    """Nel giro: il primo promemoria, scritto prima e mandato dopo."""
+    if not salvadanaio_da_ricordare(i, adesso):
+        return
+    tabella = "salvadanaio_oc_impegni" if oc else "salvadanaio_impegni"
+    con = db()
+    try:
+        cur = con.execute(f"UPDATE {tabella} SET ricordato_il=? WHERE id=? AND "
+                          "stato='attesa' AND COALESCE(ricordato_il, 0)=0", (adesso, i["id"]))
+        con.commit()
+    finally:
+        con.close()
+    if cur.rowcount:
+        restano = SALVADANAIO_INVIO_S - (adesso - int(i["creato"] or 0))
+        await _ricorda_a_chi_compra(int(i["id"]), max(1, -(-restano // 60)), oc)
 
 
 def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> list:
@@ -28937,6 +29016,7 @@ async def giro_salvadanaio(adesso=None) -> None:
             # l'annullo aspetta dieci minuti dalla domanda
             if await _salvadanaio_chiedi_se_serve(i, adesso):
                 continue
+            await _salvadanaio_ricorda_se_serve(i, adesso)
             if salvadanaio_da_annullare(i, adesso):
                 # (19 dic 2026, audit 12, punto 3) la fotografia del giro e'
                 # di prima degli await: se intanto chi compra ha detto «Ho
@@ -33397,6 +33477,11 @@ def _startapp_da_link(url) -> str:
     # `prenotazioni`, il tasto «🛏️ Apri le prenotazioni» dei loro avvisi
     if u == URL_PUBBLICO + "/?prenotazioni=1":
         return "prenotazioni"
+    # LA PAGINA «ORDINI» (23 dic 2026, #83): `/?ordini=1` → `ordini`, il
+    # tasto dei promemoria di un acquisto on-chain, che non ha ancora un
+    # ordine numerato da aprire
+    if u == URL_PUBBLICO + "/?ordini=1":
+        return "ordini"
     # IL MAGAZZINO PER GLI ALTRI (21 dic 2026): `/?magazzino=1` →
     # `magazzino`, il tasto «🏬 Il mio magazzino» dei suoi avvisi
     if u == URL_PUBBLICO + "/?magazzino=1":
@@ -184723,6 +184808,7 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
             # l'annullo aspetta dieci minuti dalla domanda
             if await _salvadanaio_chiedi_se_serve(i, adesso, oc=True):
                 continue
+            await _salvadanaio_ricorda_se_serve(i, adesso, oc=True)
             if salvadanaio_da_annullare(i, adesso):
                 # (19 dic 2026, audit 12, punto 3) come nel Lightning: solo
                 # se e' ancora in attesa (la fotografia e' di prima di mempool)

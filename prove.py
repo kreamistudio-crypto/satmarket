@@ -107683,7 +107683,9 @@ def prove_ricarica_resta():
     # tasto «🏬 Il mio magazzino» degli avvisi (`/?magazzino=1`)
     # (23 dic 2026, mappa unica) la venticinquesima: `apriMappaDaUrl`,
     # `/?mappa=1`
-    prova("le porte dei link d'arrivo sono venticinque, ognuna con la sua bandierina", [25, []],
+    # (23 dic 2026, #83) la ventiseiesima: `apriOrdiniDaUrl`, il tasto del
+    # promemoria a chi compra on-chain (`/?ordini=1`)
+    prova("le porte dei link d'arrivo sono ventisei, ognuna con la sua bandierina", [26, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -247127,6 +247129,58 @@ def prove_salvadanaio():
           [("attesa", "creato"), True, "attesa", "liberato", "annullato", 98_100,
            (COMP, "via-euro:annullato")],
           [prima, chiesto, dopo_ora, b.imp(2)["stato"], b.ord(8), b.saldo(), b.avvisi[-1]])
+    # (23 dic 2026, #83) ...e lo si ricorda anche a chi compra
+    def _ricordi(q=b):
+        return [a[1] for a in q.tasti if a[0] == COMP and "l'acquisto si annulla." in a[1]]
+    prova("chi compra lo sa due volte: a meta' dell'ora e dieci minuti prima "
+          "(qui il server era fermo a trenta minuti: solo la seconda)",
+          [1, True], [len(_ricordi()), "Mancano 10 minuti" in _ricordi()[-1]])
+    bq = banco()
+    bq.imposta()
+    bq.versa(200_000)
+    bq.ordine(80, deposito=50_000)
+    quanti = []
+    for passo in (1799, 1, 60, 1141, 60, 600):
+        bq.ora[0] += passo
+        bq.giro()
+        quanti.append(len(_ricordi(bq)))
+    prova("...30 minuti il primo, 50 il secondo, mai doppi, niente dopo l'annullo",
+          [[0, 1, 1, 2, 2, 2], "liberato"],
+          [quanti, bq.con.execute("SELECT stato FROM salvadanaio_impegni WHERE "
+                                 "ordine_id=80").fetchone()[0]])
+    prova("...coi minuti veri, la cifra e il nome del tasto", [True, True],
+          ["Hai ancora 30 minuti" in _ricordi(bq)[0], "€ del tuo acquisto? Se sì, tocca «Ho "
+           "inviato gli euro»" in _ricordi(bq)[0]])
+    bq.tasti.clear()
+    bq.ordine(81, deposito=50_000)
+    bq.come(COMP, bq.amb["salvadanaio_inviato"], 81, "", "")
+    bq.ora[0] += 1900
+    bq.giro()
+    bq.ora[0] += 1300
+    bq.giro()
+    prova("...e chi ha toccato «Ho inviato» non riceve niente", [], _ricordi(bq))
+    dr = amb["salvadanaio_da_ricordare"]
+    base = {"stato": "attesa", "creato": 1000}
+    prova("il giudice: solo in attesa, una volta, mai dopo la domanda dei 50 minuti",
+          [True, False, False, False, False],
+          [dr(base, 2800), dr(dict(base, stato="inviato"), 2800),
+           dr(dict(base, ricordato_il=5), 2800), dr(dict(base, chiesto_il=5), 2800),
+           dr(base, 4001)])
+    tr = amb["salvadanaio_testo_ricorda"]
+    prova("...in franchi e in USDT cambiano cifra e tasto", [True, True],
+          ["i 12 CHF" in tr(12, "CHF", 30) and "«Ho inviato i franchi»" in tr(12, "CHF", 30),
+           "i 12 USDT" in tr(12, "USDT") and "«Ho inviato gli USDT»" in tr(12, "USDT")])
+    rotto = blocco.replace("AND COALESCE(ricordato_il, 0)=0", "", 1).replace(
+        "and not int(i.get(\"ricordato_il\") or 0) and", "and", 1)
+    br = banco(rotto)
+    br.imposta()
+    br.versa(200_000)
+    br.ordine(80, deposito=50_000)
+    for passo in (1800, 60):
+        br.ora[0] += passo
+        br.giro()
+    prova("controprova: senza il segno il primo promemoria partirebbe a ogni giro", 2,
+          sum(1 for a in br.tasti if a[0] == COMP and "Hai già mandato" in a[1]))
     # i promemoria e il giorno dei moderatori
     b.ordine(9, deposito=50_000)
     b.come(COMP, amb["salvadanaio_inviato"], 9, "", "")
@@ -251074,6 +251128,14 @@ def prove_incentivi_salvadanaio():
            "if (p === 'sbaratto') return '/?sbaratto=1';" in mini,
            mini.count("    apriCorrieriDaUrl();\n    apriSbarattoDaUrl();\n")))
 
+    # (23 dic 2026, #83) il gemello per il promemoria a chi compra on-chain
+    prova("/?ordini=1 → ordini, nel server e nella pagina, coi due rami dell'avvio",
+          (["ordini", "", ""], True, True, 2),
+          ([L["_startapp_da_link"](BASE + u) for u in ("/?ordini=1", "/?ordini=2", "/ordini")],
+           "if (u === base + '/?ordini=1') return 'ordini';" in mini,
+           "if (p === 'ordini') return '/?ordini=1';" in mini,
+           mini.count("    apriPrenotazioniDaUrl();\n    apriOrdiniDaUrl();\n")))
+
     # --- la pagina: le funzioni pure in node -----------------------------
     js = "\n".join(pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
         "function conArticolo(", "function sdGiornoMese(",
@@ -253736,6 +253798,7 @@ def prove_salvadanaio_onchain():
             "onchain_xpub_barattolo": lambda: (XB, False),
             "_onchain_privata_barattolo": privata_barattolo,
             "URL_PUBBLICO": "https://barattolo.prova",
+            "BOTTONE_ORDINE_VENDUTO": "📦 Apri l'ordine",
             "_link_dentro_telegram": lambda u: u,
             "db": lambda: _Con(), "e_admin": lambda t: int(t) in (ADMIN, ADMIN2),
             "verifica_utente": lambda *a: {"id": b.chi[0]},
@@ -253769,7 +253832,8 @@ def prove_salvadanaio_onchain():
                      "_onchain_prepara_tabelle", "_onchain_prossimo",
                      "_onchain_prossimo_barattolo", "onchain_chiave",
                      "onchain_descrittore", "onchain_indirizzo_da", "onchain_riga_per",
-                     "onchain_xpub_motivo", "_onchain_sembra_privata", "onchain_incasso"):
+                     "onchain_xpub_motivo", "_onchain_sembra_privata", "onchain_incasso",
+                     "_testa_ordine"):
             exec(pezzo(nome), amb)
         exec(reti, amb)
         exec(blocco_ln, amb)
@@ -254448,7 +254512,13 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     b.ora[0] += amb["SALVADANAIO_INVIO_S"] + 1
     b.giro()
     # (17 dic 2026, voce 18) prima la domanda a chi vende, poi dieci minuti
-    chiesto = (b.tasti[-1][0], "non ha ancora detto" in b.tasti[-1][1])
+    chiesto = (b.tasti[-2][0], "non ha ancora detto" in b.tasti[-2][1])
+    # (23 dic 2026, #83) ...e subito dopo il promemoria a chi compra, col
+    # tasto che apre «Ordini»: l'ordine non ha ancora un numero
+    prova("chi compra on-chain riceve «Mancano 10 minuti», e il tasto apre «Ordini»",
+          [COMP, True, True],
+          [b.tasti[-1][0], "Mancano 10 minuti" in b.tasti[-1][1],
+           str(b.tasti[-1][2][1]).endswith("/?ordini=1")])
     b.ora[0] += 600
     b.giro()
     prova("chi compra non manda gli euro entro l'ora: chi vende riceve la domanda, "
