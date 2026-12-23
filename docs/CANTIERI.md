@@ -105254,3 +105254,12 @@ escono dal saldo quando parte l'acquisto (`salvadanaio_blocca`).
 LIMITE. Le vendite dalla cassa WooCommerce e quelle nate prima dell'8 dic
 2026 non stanno in quel numero: chi ha solo quelle vede i testi di prima.
 PROVATO. `prove_incasso_premio`, e la pagina vera in Chromium.
+
+## «$₿aratto in attesa» ai moderatori (23 dic 2026, cantiere sbaratto-attesa, issue #78)
+
+Andrea: «ho fatto un ordine con sbaratto, ma non mi è arrivata nessuna notifica nel canale admin. Come mai?». Non era un guasto: «🛒 Nuovo ordine $₿aratto» parte in `_incassa_ordine`, cioè a pagamento confermato, e fra «Ho inviato» e la conferma di chi vende i sats passano minuti od ore.
+DECISO (testo approvato da Andrea). Al tocco di «Ho inviato» una riga ai moderatori, stanza e leva del polso degli ordini: «💶 $₿aratto in attesa: «Kimchi Artigianale +4», 51,19 € con Satispay. Manca la conferma di chi vende i sats.». Vale sulle quattro strade (i due salvadanai, scambio Lightning, scambio on-chain) e nella moneta vera. L'avviso a pagamento confermato resta com'è.
+UNA VOLTA PER ORDINE, con una riga su `sbaratto_attese_dette` scritta prima dell'invio: un acquisto diviso ha due «Ho inviato», uno scambio può tornare nel libro ed essere ripreso. Di un acquisto diviso l'avviso parte al primo tocco e dice la cifra intera. Se il server cade fra la riga e l'invio l'avviso si perde: è una cortesia, meglio perso che doppio.
+SCARTATO. Una leva nuova: è lo stesso polso, si spegne con `AVVISI_ORDINI_ADMIN`. Un secondo avviso quando i soldi non arrivano: ci sono già i solleciti e «Non li vedo».
+FUORI. La cassa $₿aratto dei siti WooCommerce (`woo_pagamenti`): non è un ordine del mercatino e non ha nemmeno l'avviso a pagamento confermato.
+PROVATO. `collaudo_sbaratto_attesa` (rotte vere, Telegram di cartone), con cinque controprove rosse: senza l'una volta sola, senza il controllo di chi ha preso lo scambio, senza quello dell'ordine già pagato, su ogni momento dello scambio, senza l'escape del titolo. MAI visto nel canale vero.
