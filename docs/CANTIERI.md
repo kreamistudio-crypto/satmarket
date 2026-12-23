@@ -105191,3 +105191,11 @@ PROVATO. `prove_assistente_bot`, coi valori delle leve diversi da quelli di seri
 SCARTATO. Togliere la voce vecchia da NOVITA (è lo storico dei post); saltarla in `conoscenza.py` (una lista di voci scadute da tenere a mano).
 
 NON VERIFICATO. I valori sul VPS sono quelli scritti nella issue e in queste pagine: il VPS non è stato letto. Nessuna leva e nessun comportamento del P2P o dello Swap è cambiato.
+
+## Il campo del link Vinted/Subito si vede appena si entra in Vendi (23 dic 2026, cantiere vinted-subito, issue #79)
+
+IL DIFETTO, riprodotto in Chromium: «Vendere» è già scelto, ma il campo «🔗 Incolla il link…» compariva solo dopo aver toccato un'altra scelta. `aggiornaLinkStore` girava solo da `aggiornaFormVendi`; l'ingresso (`go('vendi')`) chiama solo `vestiCosaVendi`.
+
+LA CURA. La chiama `vestiCosaVendi`, da cui passano l'ingresso e ogni cambio di faccia del form, e la chiama `/api/me` quando porta le leve: chi apre Vendi prima che siano arrivate vede comparire il campo da solo. Testi, leva e regole di visibilità uguali. Tappo: il libro dice già che il campo è in cima a «Vendi», niente da cambiare.
+
+PROVATO. `prove_import_store` (con controprova) e server vero in locale con Chromium a 390 px, pagina di prima e di dopo. MAI visto su un telefono vero.
