@@ -105218,3 +105218,8 @@ faccia del riquadro, col limite del paracadute che vale. Stessi testi.
 PROVATO. `prove_salvadanaio_paracadute` e il giro vero in Chromium (scrivo e
 aspetto = niente; ✓, Invio, tastiera giù, «−», «In percentuale» = salvata;
 «41» = l'avviso di sempre). NON PROVATO: la tastiera vera di un telefono.
+LA TABELLINA. Al posto della frase «vendi a circa …» due righe, «Adesso» e
+«Al limite», con BTC e il prezzo a cui si vende, quella del limite accesa.
+Tre bozze sull'app vera (testo, corta, completa con −5/−10/−15/−20%): la
+completa allunga il riquadro di molto e i prezzi delle percentuali sono già
+scritti sotto le pillole.

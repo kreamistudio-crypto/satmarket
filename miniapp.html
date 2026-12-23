@@ -15624,6 +15624,17 @@
   .sd-para-dista{position:relative;text-align:center;font-size:12.5px;font-weight:700;color:#5B5648;margin:7px 0 0}
   .sd-para-inc{border-top:1px solid rgba(35,40,44,.12);margin-top:9px;padding-top:9px}
   .sd-para-inc b{color:#157347;white-space:nowrap}
+  .sd-para-inc-t{font-weight:800;color:#23282C;margin-bottom:5px}
+  .sd-para-tab{width:100%;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums;color:#23282C;white-space:nowrap}
+  .sd-para-tab th,.sd-para-tab td{padding:6px;text-align:right;font-size:13.5px;font-weight:700;border-top:1px solid rgba(35,40,44,.08)}
+  .sd-para-tab th[scope=col],.sd-para-tab tr:first-child td{border:0;padding-top:0;padding-bottom:4px;font-size:11.5px;color:#5B5648}
+  .sd-para-tab th[scope=row]{text-align:left}
+  .sd-para-esito .sd-para-tab b{font-weight:900;color:#157347}
+  .sd-para-tab .mio th,.sd-para-tab .mio td{background:#FBE3D6;border-top-color:transparent}
+  .sd-para-tab .mio th{border-radius:9px 0 0 9px;color:#A8380A;font-weight:900}
+  .sd-para-tab .mio td:last-child{border-radius:0 9px 9px 0}
+  @media (max-width:345px){.sd-para-tab th,.sd-para-tab td{font-size:12px;padding-inline:4px}
+    .sd-para-tab th[scope=col]{font-size:10px;padding-inline:3px}}
   .sd-para-bin.su .sd-para-v.on{background:#1B8B54;color:#fff;box-shadow:0 3px 8px rgba(27,139,84,.35)}
   .sd-para-bin.giu .sd-para-v.on{background:#C2410C;color:#fff;box-shadow:0 3px 8px rgba(194,65,12,.35)}
   .sd-para-bin .sd-para-v.on.zero{background:#23282C;color:#fff;box-shadow:0 3px 8px rgba(35,40,44,.3)}
@@ -20586,20 +20597,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e1fecafbcd';
+const LINGUA_VER = '4bfa4ca6e5';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e1fd96418e';
+const LINGUA_VER_ES = '1b329ff654';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '72a1998387';
-const LINGUA_VER_FR = 'f3656d8eed';
+const LINGUA_VER_DE = '035dca6aa9';
+const LINGUA_VER_FR = 'd1447fbcb6';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -114076,11 +114087,13 @@ function sdParaIncasso(premio, btc, limite){
   const e = x => euroBtcP2P(Math.round(x / (1 - premio / 100) / 100) * 100), n = Math.abs(premio);
   const adesso = btc > 0 && !(limite && btc < limite);
   if (!adesso && !limite) return '';
-  return '<div class="sd-para-inc">'
-    + (premio > 0 ? '💰 Col tuo premio del ' + n + '% vendi a circa <b>' : '💰 Col tuo sconto del ' + n + '% vendi a circa <b>')
-    + (!adesso ? e(limite) + '</b> quando BTC è al limite.'
-      : limite ? e(btc) + '</b> per BTC adesso, e a circa <b>' + e(limite) + '</b> quando BTC è al limite.'
-      : e(btc) + '</b> per BTC adesso.') + '</div>';
+  /* A TABELLINA (23 dic 2026, #81): due righe che si leggono a colpo
+     d'occhio, quella del limite accesa */
+  const riga = (nome, x, mia) => '<tr' + (mia ? ' class="mio"' : '') + '><th scope="row">' + nome + '</th><td>' + euroBtcP2P(x) + '</td><td><b>' + e(x) + '</b></td></tr>';
+  return '<div class="sd-para-inc"><div class="sd-para-inc-t">'
+    + (premio > 0 ? '💰 Col tuo premio del ' + n + '%' : '💰 Col tuo sconto del ' + n + '%') + '</div>'
+    + '<table class="sd-para-tab"><tr><td></td><th scope="col">se BTC è a</th><th scope="col">vendi a circa</th></tr>'
+    + (adesso ? riga('Adesso', btc) : '') + (limite ? riga('Al limite', limite, true) : '') + '</table></div>';
 }
 /* PURA: la frase sotto le scelte. Con i prezzi (`o`, da `sdParaConti`) dice
    gli euro a cui scatta; senza cambio resta quella in percento («scende più
