@@ -225778,6 +225778,24 @@ def prove_app_negozio():
     avs = pezzo_js(mini, "async function avviaVetrina(){", "\n}\n")
     prova("da non entrati: la schermata d'accesso del Negozio, e niente invito a installare Barattolo", True,
           "if (negozioSola()) accessoNegozio();" in avs and "if (!negozioSola()) modaleTest(bannerInstallaPwa);" in avs)
+    # (22 dic 2026, #52) la regola che spegne il resto della pagina
+    # spegneva anche i fogli delle porte: il tocco su «Entra con Telegram»
+    # apriva un foglio a display:none. Si guarda che ogni strato delle
+    # porte (foglio del bot, foglio Nostr e la sua guida, il velo, il
+    # toast degli errori) cada in un :not() del selettore.
+    import re as _re
+    m_acc = _re.search(r"body\.negozio-accesso #app > \*((?::not\([^)]*\))+)", mini)
+    esenti = _re.findall(r":not\(([^)]*)\)", m_acc.group(1)) if m_acc else []
+    def _esente(id_, classe):
+        return any(e == "#" + id_ or e == "." + classe for e in esenti)
+    prova("da non entrati i fogli delle porte (Telegram, Nostr) si vedono: "
+          "la regola di negozio-accesso li lascia accesi",
+          [True] * 5,
+          [_esente("botEntraSheet", "sheet"), _esente("nostrSheet", "sheet"),
+           _esente("nostrGuidaSheet", "sheet"), _esente("sheetBg", "sheet-bg"),
+           _esente("toast", "toast")])
+    prova("...e il resto della pagina resta spento (le viste e la barra)", [False, True],
+          [_esente("view-esplora", "view"), "body.negozio-accesso nav" in mini])
     # (23 nov 2026, Andrea: «non deve rimandare alla schermata di Barattolo»)
     prova("fuori dalla cassa (il Lightning address nel Profilo) niente barra di Barattolo: "
           "solo «🏪 Torna alla cassa»", True,

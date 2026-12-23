@@ -13829,8 +13829,15 @@
   body.negozio-sola-fuori #negozioRientra{display:flex;position:fixed;z-index:39;left:16px;right:16px;
     bottom:calc(14px + env(safe-area-inset-bottom));justify-content:center}
   body.negozio-sola #view-negozio .negozio-distintivi,body.negozio-sola [onclick^="apriDistintiviSheet"]{pointer-events:none}
-  /* ...e senza account la pagina e' solo l'accesso */
-  body.negozio-accesso #app > *:not(#demoBanner),body.negozio-accesso nav{display:none!important}
+  /* ...e senza account la pagina e' solo l'accesso.
+     GLI STRATI RESTANO ACCESI (22 dic 2026, #52): i fogli, il velo e gli
+     avvisi sono figli di #app come le viste, e spegnendo tutto si
+     spegnevano anche le porte — «Entra con Telegram» apriva
+     #botEntraSheet a display:none, e cosi' il foglio Nostr. Chiusi non si
+     vedono da se' (visibility, opacity, display del loro CSS), quindi la
+     pagina d'accesso resta il banner e basta. */
+  body.negozio-accesso #app > *:not(#demoBanner):not(.sheet):not(.sheet-bg):not(.toast):not(.riprovo):not(#avvioFermo):not(#attesaOverlay),
+  body.negozio-accesso nav{display:none!important}
   body.negozio-accesso #demoBanner{display:flex!important;flex-direction:column;align-items:stretch;
     justify-content:center;gap:12px;min-height:100vh;margin:0;border-radius:0;padding:24px 16px;text-align:center}
   body.negozio-accesso #demoBanner a.demo-cta[href^="https://t.me/"]{display:none!important}
