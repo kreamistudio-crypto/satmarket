@@ -105328,3 +105328,13 @@ DECISO. Il lucchetto non si aspetta, si guarda (`locked()`): la ronda è un time
 Chi usa l'app non vede niente: nessun testo, stato o tempo nuovo. Tappo non serve.
 
 PROVATO. `collaudo_punti_barattolo` (168 passate): lucchetto preso, uscita in_volo / incerto / da_riprovare, e a ordine libero il giro dopo lo passa; tre controprove rosse (senza lucchetto, senza `_in_pagamento`, guardia solo sulla disputa). `prove.py --dai-file=origin/develop`: 23.492 passate, 0 fallite, 1 saltata. Suite severa e venv senza coincurve NON girati. Mai visto dal vivo: i punti di ritiro non hanno ancora avuto una giacenza scaduta.
+
+## Tappo sa dove si ricevono euro, stablecoin e altcoin (23 dic 2026, cantiere 87-tappo-soldi, issue #87)
+
+IL DIFETTO. Un utente ha chiesto a Tappo «Dove ricevo gli euro?»: per il Salvadanaio $₿aratto ha detto di non saperlo, e delle crypto niente. I fatti nel libro c'erano, ma sparsi in paragrafi lunghissimi, e la scelta dei pezzi di n8n non li prendeva.
+
+COSA CAMBIA. Solo `assistente/sapere.md` (e `conoscenza.md` rifatto): un paragrafo corto che risponde alla domanda (salvadanaio, P2P Lightning, P2P on-chain, e chi vende un oggetto riceve sempre bitcoin), con le monete e le reti di `SALVADANAIO_METODI`, `P2P_RETI_USDT` e `P2P_RETI_COIN`. Nel paragrafo del salvadanaio il punto 2 ha il nome di oggi, «Come ricevi euro o crypto».
+
+DECISO. Il paragrafo è breve e ha la domanda come titolo: con BM25 un pezzo lungo perde anche quando ha la risposta.
+
+PROVATO. La funzione di scelta presa dal flusso vero, su `conoscenza.md` prima e dopo: per «Dove ricevo gli euro?» il pezzo nuovo è il primo. Mai provato con una risposta vera di Tappo: legge da main, quindi dopo la promozione.
