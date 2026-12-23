@@ -15618,6 +15618,7 @@
      non ci stanno (le reti, le altre lingue), mai nascosti */
   .via-euro-metodi.sb-metodi{flex-wrap:wrap;gap:6px;margin:10px 0 0;overflow:visible}
   .via-euro-metodi.sb-metodi > .btn{margin:0;padding:11px 10px}
+  .sb-sparito{font-size:13px;font-weight:800;color:var(--ink);text-align:center;text-wrap:balance;margin:12px 0 0}
   /* coi quattro tasti della valuta nel Profilo (8 dic 2026, + «USDT») a
      360 px non ci stanno su una riga: due per riga, larghi uguali */
   .via-euro-metodi.quattro{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
@@ -17458,6 +17459,7 @@
   #viaEuroSheet.pieno > .foglio-corpo{padding-top:14px;padding-bottom:24px}
   /* i metodi alti uguali, e aria fra il tempo e «Continua» */
   #viaEuroCorpo .via-euro-metodi > .btn{margin:0}
+  #viaEuroCorpo .sb-sparito{margin:0 0 14px}
   #viaEuroCorpo .p2p-tempo-pagare + .btn{margin-top:14px}
   .pe-passi{list-style:none;padding:0;margin:0 0 6px}
   .pe-passi li{display:flex;gap:12px;padding:0 0 16px;position:relative}
@@ -20473,20 +20475,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'd2119250e0';
+const LINGUA_VER = 'a0c44844ec';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '22a4ed43ab';
+const LINGUA_VER_ES = '0993cb1c86';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '86aea5269f';
-const LINGUA_VER_FR = '104eab7799';
+const LINGUA_VER_DE = 'f06235cf6a';
+const LINGUA_VER_FR = '472769f4fd';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -110408,6 +110410,16 @@ function viaEuroMetodiTasti(sats, o){
     + '" aria-pressed="' + (x.m === su) + '" onclick="viaEuroMetodo(\'' + esc(x.m) + '\')">'
     + esc(x.nome) + '</button>').join('');
 }
+/* IL METODO TOCCATO NON HA PIU' OFFERTE (23 dic 2026, #67, testo di Andrea):
+   chi lo accettava se n'e' andato, o la cifra e' cambiata, e la cassa e'
+   gia' passata alla meno cara. Qui lo si dice. Se un'offerta torna, torna
+   acceso il suo tasto e la riga sparisce */
+function viaEuroMetodoSparito(sats){
+  const v = viaEuroMonetaVoluta() || viaEuroValuta(), m = viaEuroMetodoDi(v);
+  return !m || viaEuroOffertaCol(sats, v, m) ? '' : '<div class="sb-sparito">Con '
+    + esc(viaEuroNomeInFrase(viaEuroRetiDette([m]) || VIA_EURO_NOMI[m] || m))
+    + ' adesso non c\'è più un\'offerta per questa cifra.</div>';
+}
 /* il margine sul cambio: il prezzo di Mostro puo' scostarsi un poco dal
    nostro, e con un sat in meno il deposito non si salda (il server ne
    ammette in piu' fino al 3% o a un euro e mezzo, l'euro intero compreso) */
@@ -111808,6 +111820,7 @@ function viaEuroAccanto(paga, sats){
     : coin ? esc(segno) + ' su ' + esc(viaEuroRetiDette(o.metodi)) : nomi.join(' o ');
   /* (23 dic 2026, #67) con piu' modi di pagare, al posto della riga i tasti */
   const tasti = euro && typeof viaEuroMetodiTasti === 'function' ? viaEuroMetodiTasti(sats, o) : '';
+  const sparito = euro && typeof viaEuroMetodoSparito === 'function' ? viaEuroMetodoSparito(sats) : '';
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, Andrea: «un'etichetta
      lampeggiante che esce fuori»): sul tab euro quando si e' in sats e
      $₿aratto costa almeno un euro in meno del prezzo in sats */
@@ -111888,6 +111901,7 @@ function viaEuroAccanto(paga, sats){
         + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
         + '<span class="cifra-sb">' + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '</span></button></div>'
         + (linguetta ? '</div>' : '')
+        + sparito
         + (tasti ? '<div class="via-euro-metodi sb-metodi">' + tasti + '</div><div class="sb-nota">Chi vende riceve sats</div>'
            : '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>')
         + (typeof viaEuroDivisoBox === 'function' ? viaEuroDivisoBox(o) : '')
@@ -112374,7 +112388,7 @@ function renderViaEuro(){
        pagamento in euro» */
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : vcO ? esc(segno) : 'euro') + '.</div>'
-    + metodi
+    + viaEuroMetodoSparito(viaEuroSats) + metodi
     + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
@@ -112405,7 +112419,7 @@ function renderViaEuroDiviso(box, o){
     + viaEuroDivisoBox(o)
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
-    + metodi
+    + viaEuroMetodoSparito(viaEuroSats) + metodi
     + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }

@@ -255475,8 +255475,9 @@ def prove_metodi_in_cassa():
               "function viaEuroConDiviso(o, d){", "function viaEuroPartiTesto(o){", "function viaEuroDivisoBox(o){",
               "function viaEuroMetodoDi(valuta){", "function viaEuroOffertaCol(sats, valuta, metodo){",
               "function viaEuroMetodoUnico(o){", "function viaEuroMetodiTasti(sats, o){",
+              "function viaEuroMetodoSparito(sats){", "function viaEuroNomeInFrase(nome){",
               "function viaEuroOfferte(sats){", "function viaEuroOffertePiene(sats){", "function viaEuroOfferta(sats){",
-              "function viaEuroTasto(sats, dove){", "function viaEuroAccanto(paga, sats){",
+              "function viaEuroCryptoInOrdine(crypto, sats){", "function viaEuroTasto(sats, dove){", "function viaEuroAccanto(paga, sats){",
               "async function apriViaEuro(dove){", "function viaEuroPartiScelte(o){", "function renderViaEuro(){",
               "function renderViaEuroDiviso(box, o){", "function viaEuroMetodoParte(i, m){",
               "function viaEuroRigaTempo(o){", "function viaEuroMetodo(m){", "function viaEuroOcId(id){",
@@ -255485,7 +255486,7 @@ def prove_metodi_in_cassa():
           + r"""
 const P2P_RETI_USDT = [{nome: 'Tron', metodo: 'USDT (Tron)'}, {nome: 'Ethereum', metodo: 'USDT (Ethereum)'}];
 const metodiUsdtVistiP2P = () => P2P_RETI_USDT.map(x => x.metodo), VIA_EURO_ICO_EUR = '', VIA_EURO_ICO_USDT = '';
-const viaEuroIcoCrypto = () => '', viaEuroNomeCrypto = c => c;
+const viaEuroIcoCrypto = () => '', viaEuroNomeCrypto = c => c, viaEuroMonetaSpenta = () => '';
 let viaEuroMetodoQui = '', viaEuroScelto = null, viaEuroSats = 0, viaEuroDove = 'cassa', viaEuroSeguo = '';
 let viaEuroScelgoEuro = true, viaEuroCarrello = false, viaEuroInCorso = {}, qtaScelta = 1, sdDiviso = true, sdParteMin = 10;
 let monete = [], moneta = '';
@@ -255529,6 +255530,15 @@ const r = {};
   // il metodo toccato non ha piu' offerte
   nuova([SARA, MARCO]); tocca('Satispay');
   p2pLibro.ordini = [MARCO, LN(20, {id: 'altro', metodi: ['SEPA Instant']})]; renderAcquisto(); r.sparito = vede();
+  // ...e la cassa lo dice, in tutti e due i fogli; cambiato metodo, o tornata l'offerta, no
+  const avviso = h => pezzo(h, /class="sb-sparito">([^<]*)</), cifra = () => pezzo(CASSA, /class="cifra-sb">([^<]*)</);
+  const libro = ln => { p2pLibro.ordini = ln; renderAcquisto(); return avviso(CASSA); };
+  await apriViaEuro('cassa'); r.avviso = [avviso(CASSA), avviso(foglio())];
+  viaEuroMetodo('Revolut'); r.avviso.push(avviso(CASSA) + avviso(foglio()));
+  nuova([SARA, MARCO]); tocca('Satispay'); r.torna = [avviso(CASSA), !!libro([MARCO]), vede()[2], libro([SARA, MARCO]), vede()[1]];
+  tocca('SEPA Instant'); r.bonifico = libro([MARCO]);
+  nuova([MARCO, LN(12, {metodi: ['Satispay'], euroMax: 150})]); tocca('Satispay');
+  SATS = 200000; renderAcquisto(); r.cresce = [cifra(), avviso(CASSA)]; SATS = 100000;
   // l'ordine dei tasti, prima e dopo il tocco
   const TRE = [LN(10, {id: 'a', metodi: ['Revolut']}), LN(15, {id: 'b', metodi: ['Satispay']}), LN(12, {id: 'c', metodi: ['SEPA Instant']})];
   r.ordine = [nuova(TRE), tocca('Satispay')];
@@ -255550,6 +255560,7 @@ const r = {};
   sdOfferte = [S('sd1', ['Satispay']), S('sd2', ['Revolut'])];
   r.uniti = [nuova([LN(15)]), tocca('SEPA Instant'), tocca('')];
   await apriViaEuro('cassa'); await viaEuroContinua(); r.unitiParte = presi.splice(0);
+  tocca('SEPA Instant'); libro([]); await apriViaEuro('cassa'); r.unitiAvviso = [avviso(CASSA), avviso(foglio())];
   sdOfferte = [S('sd1', ['Satispay', 'Revolut']), S('sd2', ['Revolut'])];
   r.comune = nuova([LN(15)])[1]; await apriViaEuro('cassa'); await viaEuroContinua(); r.comuneParte = presi.splice(0);
   await apriViaEuro('cassa'); viaEuroMetodoParte(0, 'Satispay'); await viaEuroContinua(); r.aMano = presi.splice(0);
@@ -255558,6 +255569,9 @@ const r = {};
   const U = (p, id, rete) => LN(p, {id: id, fiat: 'USDT', metodi: ['USDT (' + rete + ')']});
   monete = ['USDT']; moneta = 'USDT';
   r.usdt = [nuova([SARA, MARCO, U(10, 't', 'Tron'), U(12, 'e', 'Ethereum')]), tocca('USDT (Ethereum)'), viaEuroOfferte(SATS).fiat.id];
+  // sparita la rete, sparito l'euro intero, e la crypto scelta apposta
+  r.moneta = [libro([U(10, 't', 'Tron')])]; moneta = ''; nuova([SARA, U(10, 't', 'Tron')]); tocca('Satispay');
+  r.moneta.push(libro([U(10, 't', 'Tron')]), cifra()); moneta = 'USDT'; renderAcquisto(); r.moneta.push(avviso(CASSA));
   monete = []; moneta = '';
   // nel carrello di un negozio lo stesso
   inCarrello = true; acqDati = {tipo: 'set'}; banco([SARA, MARCO], []); viaEuroMetodoQui = ''; renderAcquisto();
@@ -255599,6 +255613,19 @@ const r = {};
           [["113 €", [], "Revolut · chi vende riceve sats"], [[], "Revolut"]], [r.get("uno"), r.get("unoFoglio")])
     prova("il metodo toccato non ha piu' offerte: torna la meno cara, col suo tasto acceso",
           ["113 €", ["✓Revolut", "Bonifico istantaneo"], "Chi vende riceve sats"], r.get("sparito"))
+    manca = lambda m: f"Con {m} adesso non c'è più un'offerta per questa cifra."
+    prova("...e lo dice (testo di Andrea), in cassa e nel foglio; toccato un altro metodo non piu'",
+          [manca("Satispay")] * 2 + [""], r.get("avviso"))
+    prova("...finche' l'offerta c'e' niente avviso; sparita, anche con un modo solo rimasto; "
+          "tornata, torna il tasto acceso", ["", True, "Revolut · chi vende riceve sats", "", su("Satispay")],
+          r.get("torna"))
+    prova("...il bonifico in minuscolo; e lo stesso se e' la cifra a crescere oltre quel che "
+          "quella persona vende", [manca("bonifico istantaneo"), "226 €", manca("Satispay")],
+          [r.get("bonifico")] + (r.get("cresce") or []))
+    prova("...nell'acquisto diviso fra due salvadanai, in cassa e nel suo foglio",
+          [manca("bonifico istantaneo")] * 2, r.get("unitiAvviso"))
+    prova("...in USDT il nome della rete; sparito l'euro intero lo dice accanto alla cifra in "
+          "crypto; a chi la crypto l'ha scelta no", [manca("Ethereum"), manca("Satispay"), "113 USDT", ""], r.get("moneta"))
     prova("i tasti vanno dal piu' economico al piu' caro, e al tocco non si muovono",
           [["113 €", su("Revolut", ["Revolut", "Bonifico istantaneo", "Satispay"])],
            ["120 €", su("Satispay", ["Revolut", "Bonifico istantaneo", "Satispay"])]],
@@ -255652,6 +255679,11 @@ const r = {};
               "m ? viaEuroOffertaCol(sats, v, m) : viaEuroOffertaIn(sats, v)")
     prova("controprova: senza il ripiego, sparite le offerte di quel metodo sparirebbe il "
           "tasto nero", "", (v.get("sparito") or [None])[0])
+    v = rotto("return !m || viaEuroOffertaCol(sats, v, m) ? '' :", "return !m ? '' :")
+    prova("controprova: senza guardare le offerte lo direbbe a ogni tocco", manca("Satispay"), (v.get("torna") or [None])[0])
+    v = rotto("const v = viaEuroMonetaVoluta() || viaEuroValuta(), m", "const v = 'EUR', m")
+    prova("controprova: guardando sempre l'euro, a chi paga in USDT parlerebbe di Satispay "
+          "e non della sua rete", ["", manca("Satispay")], [(v.get("moneta") or [0])[0], (v.get("moneta") or [0])[-1]])
     v = rotto("(b.m === primo) - (a.m === primo) || ", "")
     prova("controprova: ordinati solo per prezzo, dove l'on-chain non si chiude il metodo "
           "scelto non sarebbe il primo", ["Satispay", "✓Revolut"], ((v.get("fuori") or [[0, 0]])[0])[1])

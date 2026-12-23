@@ -40999,8 +40999,10 @@ il foglio `estrazioneSheet`).
   Lo legge `viaEuroOfferte` (per euro, franchi e ogni crypto) e da lì la
   cassa, il foglio e «Continua»; `viaEuroOffertaCol` è la stessa scelta di
   sempre con gli altri metodi messi in `viaEuroNonHo` per quel conto solo.
-  Se il metodo toccato non ha più offerte torna la meno cara. I tasti li
-  disegna `viaEuroMetodiTasti`, uguali in cassa e nel foglio. Le tre
+  Se il metodo toccato non ha più offerte torna la meno cara, e
+  `viaEuroMetodoSparito` lo dice in cassa e nei due fogli; guarda la moneta
+  che chi compra vuole, così chi passa alla crypto apposta non lo legge.
+  I tasti li disegna `viaEuroMetodiTasti`, uguali in cassa e nel foglio. Le tre
   aperture della cassa lo azzerano; `sbarattoCostoPct` (il consiglio) lo
   segue, la cifra minima e la pagina del carrello no. Il server non cambia.
 

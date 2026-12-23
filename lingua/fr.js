@@ -14802,6 +14802,7 @@
   "Importo non valido per $₿aratto": "Montant non valide pour $₿aratto",
   "il massimo è {} € per ordine": "le maximum est de {} € par commande",
   "Adesso nessuno vende sats per questa cifra: scegli un altro metodo": "Pour l'instant, personne ne vend de sats pour ce montant : choisis un autre moyen de paiement",
+  "Con {} adesso non c'è più un'offerta per questa cifra.": "Il n'y a plus d'offre avec {} pour ce montant en ce moment.",
   "Influencer del P2P": "Influenceurs du P2P",
   "🤝 Nessun influencer.": "🤝 Aucun influenceur.",
   "✅ @{} è influencer: {}% per ogni parte invitata, sugli scambi P2P conclusi. Il suo link:": "✅ @{} fait partie des influenceurs : {} % pour chaque partie invitée, sur les échanges P2P terminés. Son lien :",
