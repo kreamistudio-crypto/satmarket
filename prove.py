@@ -252210,6 +252210,47 @@ console.log(JSON.stringify(c));
            'onclick="sdParaCambiaPrezzo()">✏️ Cambia il prezzo' in pausap, "Riparti dal prezzo" in pausap])
     prova("...la cifra scritta a mano: punti, virgole, euro; una storta vale 0",
           [40_000, 40_000, 40_000, 0, 0, 0, 0, 0, 40_000], out[11])
+    # (23 dic 2026, #81, due pareri di un tester) i prezzi che incassi anche
+    # sull'altra faccia; la cifra scritta a mano restava li' senza salvarsi
+    inc = "💰 Col tuo premio del 10% vendi a circa <b>52.200 €</b> per BTC adesso, e a circa <b>"
+    prova("A QUANTO VENDI si legge anche in «In percentuale» quando vale il prezzo, col suo limite",
+          True, inc + "44.400 €</b> quando BTC è al limite." in altra)
+    prova("«Nessuna» piu' stretta: lo spazio va alle percentuali", True,
+          ".sd-para-v.zero{flex:0 0 auto;padding-inline:5px;font-size:11.5px;" in m)
+    scrive = _node_banco(
+        "const ev = {}, diario = [];\n"
+        "const vv = {width: 390, height: 800, addEventListener: (n, f) => { ev[n] = f; },"
+        " removeEventListener: (n, f) => { if (ev[n] === f) delete ev[n]; }};\n"
+        "const window = {visualViewport: vv}, piu = {textContent: '+', cl: '', lab: 'Più', classList: {toggle: (c, si) => {"
+        " piu.cl = si ? c : ''; }}, setAttribute: (k, v) => { piu.lab = v; }};\n"
+        "const document = {activeElement: null};\n"
+        "const campo = {parentNode: {querySelector: () => piu}, blur(){ if (document.activeElement !== campo) return;"
+        " document.activeElement = null; diario.push('salva'); sdParaScrive(campo, false); }};\n"
+        "const el = () => campo, haptic = () => {}, sdParaBtc = () => 47000, sdParaRidisegna = () => {}, sdSalvaDaSolo = () => {};\n"
+        "let sdBozza = {para: {prezzo: 41000}}, sdParaTimer = null;\n"
+        + _riga_js(m, "const SD_PARA_SOGLIE = ") + _riga_js(m, "const SD_PARA_PREZZO_MIN = ")
+        + _riga_js(m, "let sdParaTastiera = ") + pezzo_js(m, "function sdParaSoglia(n){", "\n") + "\n"
+        + "".join(_fn_js(m, f) for f in ("function sdParaPrezzo(v){", "function sdParaVersi(v){",
+                                         "function sdParaScrive(inp, si){", "function sdParaConferma(){",
+                                         "function sdParaMuovi(segno){"))
+        + "const apri = () => { document.activeElement = campo; sdParaScrive(campo, true); };\n"
+          "const com = () => [piu.textContent, piu.cl, piu.lab, diario.splice(0).length, sdBozza.para.prezzo, !!ev.resize];\n"
+          "const alta = (w, h) => { vv.width = w; vv.height = h; if (ev.resize) ev.resize(); };\n"
+          "const out = []; apri(); out.push(com()); sdParaMuovi(1); out.push(com()); sdParaMuovi(1); out.push(com());\n"
+          "apri(); alta(390, 450); out.push(com()); alta(390, 800); out.push(com());\n"
+          "apri(); alta(390, 450); alta(800, 200); alta(390, 450); out.push(com()); sdParaMuovi(-1); out.push(com());\n"
+          "clearTimeout(sdParaTimer); console.log(JSON.stringify(out));")
+    prova("LA CIFRA A MANO: mentre si scrive «+» e' «✓» e conferma senza aggiungere 500; poi torna «+»; "
+          "la tastiera che scende conferma, girare il telefono no; «−» conferma e poi toglie",
+          [["✓", "ok", "Conferma", 0, 41_000, True], ["+", "", "Più", 1, 41_000, False],
+           ["+", "", "Più", 0, 41_500, False], ["✓", "ok", "Conferma", 0, 41_500, True],
+           ["+", "", "Più", 1, 41_500, False], ["✓", "ok", "Conferma", 0, 41_500, True],
+           ["+", "", "Più", 1, 41_000, False]], scrive)
+    prova("...il tocco su un tasto non si perde col campo che esce, e «In percentuale» conferma prima",
+          [True, True, True],
+          ["onmousedown=\"if(event.target.closest(\\'button\\'))event.preventDefault()\"" in m,
+           'onfocus="this.select();sdParaScrive(this, true)" onblur="sdParaScrive(this, false)"' in prezzo,
+           "sdParaConferma();\n  sdParaVista = " in _fn_js(m, "function sdParaGuarda(vista){")])
     prova("IL SALVA manda le soglie solo dove il cassetto le mostra, e la pagina mette il "
           "pezzo sotto il premio e la pausa sotto i sats in vendita", [True, True, True],
           ["if (sdStato && sdStato.paracadute && sdStato.paracadute.attivo) corpo.paracadute = sdParaVersi(sdBozza.para);" in m,
