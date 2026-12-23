@@ -22941,8 +22941,11 @@ except ImportError:
 # giroconto (chi i sats li ha e vuole lo sconto senza pagare il cambio)
 # non diventa una vendita: rimborso intero a chi ha pagato, la strada
 # della fattura annullata e pagata (`_incassa_ordine`).
-# SOLO LIGHTNING in questa prima versione: la riserva on-chain dello
-# Sbaratto (`viaEuroOffertaOc`) paga come prima.
+# DAL 23 DIC 2026 ANCHE NEL CARRELLO E ON-CHAIN (cantiere sconto-carrello;
+# Andrea, dal carrello di Luca: «lui offre uno sconto per chi usa sbaratto.
+# Però perché io non lo vedo?»): vedi «LO SCONTO NEL CARRELLO» e «LO SCONTO
+# ON-CHAIN» piu' sotto. Fino a quel giorno valeva solo su un articolo
+# comprato da solo in Lightning.
 try:
     from config import SBARATTO_SCONTO_ATTIVO
 except ImportError:
@@ -22994,6 +22997,13 @@ def _tabelle_sbaratto(con) -> None:
         "CREATE TABLE IF NOT EXISTS sbaratto_ordini("
         " ordine_id INTEGER PRIMARY KEY, sconto_sats INTEGER NOT NULL,"
         " percento INTEGER DEFAULT 0, creato INTEGER DEFAULT 0)")
+    # (23 dic 2026, cantiere sconto-carrello) lo sconto MISURATO su un
+    # ordine on-chain del mercatino alla presa dello scambio che lo paga:
+    # vedi «LO SCONTO ON-CHAIN»
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS sbaratto_oc("
+        " oc_ordine INTEGER PRIMARY KEY, sconto_sats INTEGER NOT NULL,"
+        " percento INTEGER DEFAULT 0, creato INTEGER DEFAULT 0)")
     con.execute(
         "CREATE TABLE IF NOT EXISTS sbaratto_proposte("
         " tg_id INTEGER PRIMARY KEY, inviata INTEGER DEFAULT 0,"
@@ -23007,6 +23017,21 @@ def _tabelle_sbaratto(con) -> None:
         " chiave TEXT NOT NULL, venditore_id INTEGER NOT NULL,"
         " percento INTEGER NOT NULL, aggiornato INTEGER DEFAULT 0,"
         " PRIMARY KEY(chiave, venditore_id))")
+
+
+def _sbaratto_tabelle_subito() -> None:
+    """Le tabelle con lo schema, come `init_db` (23 dic 2026, cantiere
+    sconto-carrello): il libro mastro legge `sbaratto_ordini`, e senza la
+    tabella la sua ronda si fermerebbe intera."""
+    con = db()
+    try:
+        _tabelle_sbaratto(con)
+        con.commit()
+    finally:
+        con.close()
+
+
+_sbaratto_tabelle_subito()
 
 
 def sbaratto_percento_valido(p) -> int:
@@ -23161,12 +23186,13 @@ def sbaratto_annunci(con, venditore_id=None) -> dict:
 
 
 def sbaratto_tetto_articolo(cambio_eur: float) -> int:
-    """Il prezzo in sats oltre il quale lo sconto di chi vende NON arriva
-    mai in cassa, e la targa «$₿aratto scontato» non si mette (22 dic 2026,
-    revisione della promozione): lo sconto passa solo da Lightning, e sopra
-    il tetto del giroconto, o sopra la soglia «solo on-chain», resta
-    l'on-chain, senza sconto; sopra VIA_EURO_MAX_EURO (se c'e') $₿aratto
-    non si propone. Il piu' basso dei tre, 0 = nessun limite. Giudice unico:
+    """Il prezzo in sats oltre il quale la targa «$₿aratto scontato» non si
+    mette (22 dic 2026, revisione della promozione): sopra il tetto del
+    giroconto, o sopra la soglia «solo on-chain», $₿aratto passa solo
+    dall'on-chain. Dal 23 dic 2026 lo sconto vale anche li', ma l'on-chain
+    c'e' solo se chi vende ha la sua chiave, e la targa non lo sa: resta
+    prudente (meno di quel che la cassa da', mai di piu'). Sopra
+    VIA_EURO_MAX_EURO (se c'e') $₿aratto non si propone. Il piu' basso dei tre, 0 = nessun limite. Giudice unico:
     il filtro lo usa qui, il telefono lo riceve da /api/me. Senza cambio
     resta il tetto in sats."""
     tetti = [int(GIROCONTO_TETTO_SATS or 0)]
@@ -23243,6 +23269,84 @@ def sbaratto_sconto_massimo(totale: int, quota_venditore: int, percento: int,
     return max(0, min(quota, int(totale * frazione)))
 
 
+# LO SCONTO NEL CARRELLO (23 dic 2026, cantiere sconto-carrello). Un
+# carrello ha articoli con tetti diversi, e qualcuno senza sconto: OGNUNO
+# SCONTA AL MASSIMO IL SUO TETTO SULLA SUA PARTE, e chi non offre niente non
+# paga niente. La parte di un articolo e' il suo lordo sul lordo del
+# carrello; la spedizione, lo sconto del negozio e l'accordo si spalmano in
+# proporzione, come sull'articolo comprato da solo (dove il tetto vale gia'
+# su tutto il totale). Il resto non cambia: mai oltre il cambio vero, mai
+# oltre la quota di chi vende, e il telefono toglie solo il minimo che
+# serve. Con PIU' NEGOZI ogni negozio ha il suo massimo sui suoi articoli, e
+# lo sconto che serve si divide in proporzione ai massimi (`sconti_negozi`).
+# `tetti` e' {percento: sats di lordo}, coi percento crescenti, zero
+# compreso: lo STESSO conto, nello stesso ordine, di `sbarattoScontoFette`
+# nel telefono.
+def sbaratto_tetti_righe(percenti: dict, righe: list) -> dict:
+    """PURA: {percento: sats di lordo} delle righe di un carrello
+    (`annuncio_id`, `quantita`, `unitario_sats`), coi tetti di ogni articolo
+    (`percenti`, da `sbaratto_percenti`). {} se nessuno offre lo sconto."""
+    tetti: dict = {}
+    for x in righe or []:
+        p = int(percenti.get(int(x["annuncio_id"])) or 0)
+        tetti[p] = tetti.get(p, 0) + int(x["unitario_sats"]) * int(x["quantita"])
+    return dict(sorted(tetti.items())) if any(tetti) else {}
+
+
+def sbaratto_percenti(con, annunci) -> dict:
+    """{id: tetto dello sconto} degli annunci dati."""
+    return {int(a["id"]): sbaratto_percento_annuncio(con, a) for a in annunci}
+
+
+def sbaratto_sconto_massimo_righe(totale: int, quota_venditore: int, tetti: dict,
+                                  premio, fee) -> int:
+    """PURA: `sbaratto_sconto_massimo` per un carrello: il tetto di ogni
+    articolo pesa quanto il suo lordo."""
+    try:
+        totale, quota = int(totale), int(quota_venditore)
+        fette = sorted((sbaratto_percento_valido(int(p)), int(v))
+                       for p, v in (tetti or {}).items() if int(v) > 0)
+        premio = max(0.0, float(premio or 0))
+        fee = max(0.0, float(fee or 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0
+    lordo = sum(v for _p, v in fette)
+    if totale <= 0 or quota <= 0 or lordo <= 0 or fee >= 1:
+        return 0
+    premio = min(premio, SBARATTO_SCONTO_PREMIO_MAX)
+    cambio = premio / 100 + fee / 2 + SBARATTO_SCONTO_AGIO_PERCENTO / 100
+    peso = 0.0
+    for p, v in fette:
+        peso += v * min(p / 100, cambio)
+    return max(0, min(quota, int(totale * (peso / lordo))))
+
+
+def sbaratto_percento_medio(tetti: dict) -> int:
+    """PURA: il percento da scrivere accanto allo sconto di un carrello
+    (`sbaratto_ordini.percento`): il tetto piu' alto fra i suoi articoli."""
+    return max((int(p) for p in (tetti or {})), default=0)
+
+
+def sconti_negozi(massimi: list, sconto: int) -> list:
+    """PURA: lo `sconto` che serve a un carrello di piu' negozi, diviso in
+    proporzione a quanto ognuno puo' (`massimi`), mai oltre. I sats che
+    restano dall'arrotondamento vanno a chi ha ancora posto, dal massimo
+    piu' grande. La somma e' sempre `sconto`; se non ci sta, ValueError."""
+    massimi = [max(0, int(m)) for m in massimi]
+    tot, sconto = sum(massimi), int(sconto)
+    if sconto < 0 or sconto > tot:
+        raise ValueError("sconto oltre i massimi")
+    if not sconto:
+        return [0] * len(massimi)
+    fatti = [sconto * m // tot for m in massimi]
+    resto = sconto - sum(fatti)
+    for i in sorted(range(len(massimi)), key=lambda i: (-massimi[i], i)):
+        piu = min(resto, massimi[i] - fatti[i])
+        fatti[i] += piu
+        resto -= piu
+    return fatti
+
+
 def sconto_sbaratto_del_deposito(totale: int, sats: int, sb_max: int) -> int:
     """PURA: lo sconto che porta un deposito di `sats` su un ordine da
     `totale`, se sta fra `totale - sb_max` e `totale` (escluso); 0 = fuori
@@ -23306,20 +23410,52 @@ async def _premio_ordine_p2p_fresco(ordine_p2p):
     return _premio_ordine_p2p(ordine_p2p)
 
 
+async def _sbaratto_premio_carrello(con, d: dict, sats: int):
+    """Il premio su cui si misura lo sconto di un carrello: quello
+    dell'ordine P2P che lo paga, o del salvadanaio (con la fascia della sua
+    cifra), come sull'articolo solo in `compra`. None = niente sconto (un
+    ordine che non vale, un conto che non c'e', un acquisto diviso)."""
+    if d.get("salvadanaio") is None:
+        return await _premio_ordine_p2p_fresco(d.get("p2p_ordine"))
+    if d.get("salvadanaio2") is not None:
+        return None
+    metodo = str(d.get("metodo_euro") or "")
+    return salvadanaio_premio(
+        con, d.get("salvadanaio"), metodo, sats, _fee_p2p_ora(),
+        cambio_noto_ora(salvadanaio_cambio_di(salvadanaio_fiat(metodo))) or 0,
+        d.get("euro"))
+
+
+def _sbaratto_ordini_uniti(con, o) -> list:
+    """Gli id degli ordini che la fattura di `o` paga insieme: lui solo, o i
+    fratelli del carrello con piu' negozi (`carrello_gruppo`)."""
+    gruppo = int(_campo(o, "carrello_gruppo", 0) or 0)
+    if not gruppo:
+        return [int(o["id"])]
+    return [int(r[0]) for r in con.execute(
+        "SELECT id FROM ordini WHERE carrello_gruppo=? ORDER BY id",
+        (gruppo,)).fetchall()] or [int(o["id"])]
+
+
 def _sbaratto_scambio_giusto(con, o, ordine_p2p) -> bool:
     """Un ordine con lo sconto Sbaratto si salda (e la sua fattura si
     ripresenta) SOLO con lo scambio su cui lo sconto e' stato misurato:
     quello legato all'ordine in `via_euro_scambi` quando e' nato. Un ordine
-    senza sconto passa sempre; un database senza tabelle vale «senza»."""
+    senza sconto passa sempre; un database senza tabelle vale «senza».
+    Nel carrello con piu' negozi (23 dic 2026) basta UN negozio con lo
+    sconto, e lo scambio e' legato al capofila."""
     try:
-        r = con.execute("SELECT sconto_sats FROM sbaratto_ordini WHERE ordine_id=?",
-                        (int(o["id"]),)).fetchone()
+        uniti = _sbaratto_ordini_uniti(con, o)
+        r = con.execute("SELECT MAX(sconto_sats) FROM sbaratto_ordini WHERE "
+                        "ordine_id IN (" + ",".join("?" * len(uniti)) + ")",
+                        uniti).fetchone()
     except sqlite3.OperationalError:
         return True
     if not r or int(r[0] or 0) <= 0:
         return True
     return _ordine_via_euro(con, str(ordine_p2p or ""),
-                            int(o["compratore_id"] or 0)) == int(o["id"])
+                            int(o["compratore_id"] or 0)) == (
+        int(_campo(o, "carrello_gruppo", 0) or 0) or int(o["id"]))
 
 
 def _fee_p2p_ora() -> float:
@@ -23338,7 +23474,13 @@ def _sbaratto_senza_scambio(con, o) -> bool:
     """Un deposito con lo sconto Sbaratto che NON l'ha saldato il
     giroconto? La riga di `giroconti` nasce PRIMA che la riserva paghi
     (vedi giroconto_p2p), quindi se il deposito risulta pagato e la
-    riga non c'e', l'ha pagato qualcun altro."""
+    riga non c'e', l'ha pagato qualcun altro. Nel carrello con piu' negozi
+    (23 dic 2026) la riga parla del capofila, e torna indietro solo la parte
+    dei negozi che scontavano: gli altri hanno avuto il loro prezzo intero.
+    Un ordine on-chain passa: li' lo sconto si applica solo a scambio
+    sbloccato, prima che l'ordine nasca (`_sbaratto_oc_sconto`)."""
+    if str(_campo(o, "cassaforte") or "") == "onchain":
+        return False
     try:
         r = con.execute("SELECT sconto_sats FROM sbaratto_ordini WHERE "
                         "ordine_id=?", (int(o["id"]),)).fetchone()
@@ -23346,9 +23488,10 @@ def _sbaratto_senza_scambio(con, o) -> bool:
         return False
     if not r or int(r[0] or 0) <= 0:
         return False
+    capo = int(_campo(o, "carrello_gruppo", 0) or 0) or int(o["id"])
     try:
         g = con.execute("SELECT 1 FROM giroconti WHERE ordine_id=?",
-                        (int(o["id"]),)).fetchone()
+                        (capo,)).fetchone()
     except sqlite3.OperationalError:
         g = None
     if not g:
@@ -23357,10 +23500,94 @@ def _sbaratto_senza_scambio(con, o) -> bool:
         try:
             g = con.execute("SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
                             "AND stato IN ('confermato','pagato')",
-                            (int(o["id"]),)).fetchone()
+                            (capo,)).fetchone()
         except sqlite3.OperationalError:
             g = None
     return not g
+
+
+def _sbaratto_scrivi_ordine(con, ordine_id: int, sconto: int, percento: int) -> None:
+    """Lo sconto che chi vende ha messo su QUESTO ordine (nella transazione
+    in cui nasce): lo leggono le due difese qui sopra e il libro mastro."""
+    _tabelle_sbaratto(con)
+    con.execute("INSERT OR REPLACE INTO sbaratto_ordini(ordine_id, "
+                "sconto_sats, percento, creato) VALUES(?,?,?,?)",
+                (int(ordine_id), int(sconto), int(percento), int(time.time())))
+
+
+# LO SCONTO ON-CHAIN (23 dic 2026, cantiere sconto-carrello). In Lightning
+# il deposito nasce DOPO la presa, gia' piu' piccolo. On-chain nasce PRIMA
+# (l'indirizzo serve allo scambio), a prezzo intero: se nascesse scontato,
+# chi i bitcoin li ha gia' pagherebbe meno dal suo wallet, senza nessun
+# cambio. Quindi la riga di `onchain_ordini` resta A PREZZO INTERO, e alla
+# presa (o al blocco del salvadanaio) si scrive accanto, in `sbaratto_oc`,
+# quanto manca: mai oltre il massimo di chi vende col premio di QUELLO
+# scambio. Lo sconto si applica quando i sats sono confermati, e solo se lo
+# scambio li ha davvero sbloccati (`_sbaratto_oc_sconto`): solo allora il
+# prezzo dell'ordine scende, e nasce l'ordine di sempre. Un wallet che manda
+# la cifra scontata ha pagato meno del dovuto, come chi sbaglia importo; uno
+# scambio che cade non lascia niente da rimettere a posto.
+def _sbaratto_oc_tetti(con, r) -> dict:
+    """{percento: sats di lordo} di un ordine on-chain del mercatino: le
+    righe del carrello, o l'articolo solo."""
+    try:
+        righe = _onchain_righe_set(r["set_righe"])
+    except (IndexError, KeyError):
+        righe = []
+    if not righe:
+        righe = [{"annuncio_id": r["annuncio_id"], "quantita": 1,
+                  "unitario_sats": r["prezzo_sats"]}]
+    ids = [int(x["annuncio_id"]) for x in righe]
+    return sbaratto_tetti_righe(sbaratto_percenti(con, con.execute(
+        "SELECT * FROM annunci WHERE id IN (" + ",".join("?" * len(ids)) + ")",
+        ids).fetchall()), righe)
+
+
+def sbaratto_oc_massimo(con, oc_ordine, premio, fee) -> tuple:
+    """(sats, percento): quanto al massimo chi vende copre sull'ordine
+    on-chain `oc_ordine` pagato da uno scambio col `premio` (None = uno
+    scambio che non vale per lo sconto). Sul PREZZO, mai sulla quota di
+    Barattolo ne' sul margine della rete. (0, 0) = niente."""
+    if premio is None or isinstance(oc_ordine, bool):
+        return 0, 0
+    try:
+        r = con.execute("SELECT * FROM onchain_ordini WHERE id=?",
+                        (int(oc_ordine),)).fetchone()
+        if not r:
+            return 0, 0
+        prot = int((json.loads(r["dettagli"] or "{}") or {}).get("protezione_sats") or 0)
+        prezzo = int(r["prezzo_sats"] or 0)
+        tetti = _sbaratto_oc_tetti(con, r)
+    except (sqlite3.OperationalError, TypeError, ValueError):
+        return 0, 0
+    return (sbaratto_sconto_massimo_righe(prezzo, prezzo - prot, tetti, premio, fee),
+            sbaratto_percento_medio(tetti))
+
+
+def _sbaratto_oc_scrivi(con, oc_ordine: int, sconto: int, percento: int) -> None:
+    """Lo sconto misurato alla presa, legato all'ordine on-chain: una riga
+    per ordine, e una presa senza sconto toglie quella di prima. Stessa
+    transazione della presa."""
+    _tabelle_sbaratto(con)
+    con.execute("DELETE FROM sbaratto_oc WHERE oc_ordine=?", (int(oc_ordine),))
+    if int(sconto) > 0:
+        con.execute("INSERT INTO sbaratto_oc(oc_ordine, sconto_sats, percento, "
+                    "creato) VALUES(?,?,?,?)",
+                    (int(oc_ordine), int(sconto), int(percento), int(time.time())))
+
+
+def _sbaratto_oc_sconto(con, oc_ordine: int) -> tuple:
+    """(sats, percento) dello sconto che vale ADESSO su un ordine on-chain:
+    solo se lo scambio che lo paga ha sbloccato i sats verso il deposito.
+    (0, 0) sennò, e su un database senza le tabelle."""
+    try:
+        r = con.execute("SELECT sconto_sats, percento FROM sbaratto_oc WHERE "
+                        "oc_ordine=?", (int(oc_ordine),)).fetchone()
+    except sqlite3.OperationalError:
+        return 0, 0
+    if not r or int(r[0] or 0) <= 0 or not _via_euro_oc_sbloccato(con, oc_ordine):
+        return 0, 0
+    return int(r[0]), int(r[1] or 0)
 
 
 @app.post("/api/me/sbaratto")
@@ -67384,20 +67611,26 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     # le stesse cinture del mono — cassaforte nodo, tetto in sats, la
     # cifra di Mostro che copre il totale (l'avanzo entra e va a chi
     # vende) — e la fattura lunga quanto serve a Mostro, senza hold.
-    # Niente sconto di chi vende: la cifra o copre, o e' fuori misura.
+    # (23 dic 2026) Con lo sconto di chi vende, articolo per articolo
+    # («LO SCONTO NEL CARRELLO»): la cifra puo' stare sotto il totale, al
+    # massimo di quel che offre.
     # (compra() ha gia' lasciato passare solo un giroconto a righe con la
     # leva accesa e la porta aperta per chi compra.)
     giroconto = d.get("metodo") == "giroconto"
+    sconto_sb, pct_sb = 0, 0
     if gruppo:
         # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): la cifra di Mostro e
         # la fattura sono del carrello intero, le ha gia' giudicate
         # _compra_negozi. Qui il conto di QUESTO negozio dev'essere quello
         # che ha sommato lui, o almeno coperto dalla sua quota (il cambio
         # puo' essersi mosso di un soffio fra i due conti); la sua parte e'
-        # la quota, col suo avanzo.
-        if totale > gruppo["quota"]:
+        # la quota, col suo avanzo — o meno lo sconto di QUESTO negozio,
+        # che `_compra_negozi` ha gia' misurato (23 dic 2026).
+        if totale - int(gruppo.get("sconto") or 0) > gruppo["quota"]:
             con.close()
             raise HTTPException(409, MSG_NEGOZI_CONTO_CAMBIATO)
+        sconto_sb = max(0, totale - gruppo["quota"])
+        pct_sb = int(gruppo.get("percento") or 0)
         totale = gruppo["quota"]
     elif giroconto:
         sats_g = d.get("sats_giroconto")
@@ -67407,8 +67640,18 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             con.close()
             raise HTTPException(400, "Giroconto non disponibile")
         if not giroconto_cifra_giusta(totale, sats_g, cambio_noto_ora()):
-            con.close()
-            raise HTTPException(409, "Giroconto: cifra fuori misura")
+            tetti_sb = sbaratto_tetti_righe(
+                sbaratto_percenti(con, tutti.values()), righe)
+            premio_sb = (await _sbaratto_premio_carrello(con, d, sats_g)
+                         if tetti_sb else None)
+            sconto_sb = sconto_sbaratto_del_deposito(
+                totale, sats_g, 0 if premio_sb is None else
+                sbaratto_sconto_massimo_righe(totale, totale - prot, tetti_sb,
+                                              premio_sb, _fee_p2p_ora()))
+            if sconto_sb <= 0:
+                con.close()
+                raise HTTPException(409, "Giroconto: cifra fuori misura")
+            pct_sb = sbaratto_percento_medio(tetti_sb)
         totale = sats_g
     # IL SALVADANAIO $₿ARATTO anche sul carrello (9 dic 2026, sera): le
     # letture qui, prima della fattura; il blocco dei sats dopo l'INSERT,
@@ -67545,6 +67788,9 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             con.close()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
         _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
+        # ...e lo sconto di chi vende, come nel mono (23 dic 2026)
+        if sconto_sb > 0:
+            _sbaratto_scrivi_ordine(con, ordine_id, sconto_sb, pct_sb)
     if gruppo:
         # il legame coi fratelli: il primo negozio e' il capofila (il suo
         # id), gli altri lo nominano. Stessa transazione, niente await.
@@ -68069,7 +68315,10 @@ async def _preventivo_negozi(user: dict, d: dict, gruppi: dict) -> dict:
                         "sconto_percento": p.get("sconto_percento") or 0,
                         "spedizione_sats": c.get("spedizione_sats") or 0,
                         "sped_gratis_sats": c.get("sped_gratis_sats") or 0,
-                        "totale_sats": c.get("totale_sats") or 0}
+                        "totale_sats": c.get("totale_sats") or 0,
+                        # (23 dic 2026) lo sconto $₿aratto di QUESTO negozio
+                        **({"sbaratto_tetti": p["sbaratto_tetti"]}
+                           if p.get("sbaratto_tetti") else {})}
                        for vid, righe, p, c in parti]}
 
 
@@ -68095,9 +68344,26 @@ async def _compra_negozi(user: dict, d: dict, gruppi: dict) -> dict:
         casa = _strada_casa(p, conto=True)
         parti.append((vid, righe, int(casa["totale_sats"]), p))
     totali = [t for _v, _r, t, _p in parti]
+    # LO SCONTO DI CHI VENDE (23 dic 2026, «LO SCONTO NEL CARRELLO»): ogni
+    # negozio al massimo il suo, sui suoi articoli; quel che manca si divide
+    # in proporzione, e la quota di ognuno e' il suo totale meno il suo
+    sconti = [0] * len(parti)
     if not giroconto_cifra_giusta(sum(totali), sats_g, cambio_noto_ora()):
-        raise HTTPException(409, "Giroconto: cifra fuori misura")
-    quote = quote_negozi(totali, sats_g)
+        premio_sb = None
+        if any(p.get("sbaratto_tetti") for _v, _r, _t, p in parti):
+            con = db()
+            try:
+                premio_sb = await _sbaratto_premio_carrello(con, d, sats_g)
+            finally:
+                con.close()
+        massimi = [0 if premio_sb is None else sbaratto_sconto_massimo_righe(
+            t, t - int(p.get("protezione_sats") or 0), p.get("sbaratto_tetti"),
+            premio_sb, _fee_p2p_ora()) for _v, _r, t, p in parti]
+        manca = sconto_sbaratto_del_deposito(sum(totali), sats_g, sum(massimi))
+        if manca <= 0:
+            raise HTTPException(409, "Giroconto: cifra fuori misura")
+        sconti = sconti_negozi(massimi, manca)
+    quote = quote_negozi([t - s for t, s in zip(totali, sconti)], sats_g)
     # il Salvadanaio $₿aratto: le letture prima della fattura, sul totale;
     # il blocco dei sats sul capofila, alla fine (salvadanaio_blocca rilegge
     # il saldo: se nel frattempo non basta piu', il carrello non nasce)
@@ -68135,9 +68401,10 @@ async def _compra_negozi(user: dict, d: dict, gruppi: dict) -> dict:
         finally:
             c2.close()
     try:
-        for (vid, righe, _t, _p), quota in zip(parti, quote):
+        for (vid, righe, _t, _p), quota, sconto in zip(parti, quote, sconti):
             gruppo = {"inv": inv, "vita": vita, "cf": CASSAFORTE_NODO,
-                      "quota": quota, "capofila": capofila}
+                      "quota": quota, "capofila": capofila, "sconto": sconto,
+                      "percento": sbaratto_percento_medio(_p.get("sbaratto_tetti"))}
             r = await _compra_set(user, {**_d_negozio(d, righe),
                                          "metodo": "giroconto"}, gruppo)
             nati.append(r)
@@ -69025,6 +69292,10 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
         sp["sped_gratis_soglia"] if sp else 0,
         sp["sped_gratis_soglia_eur"] if sp else 0,
         sp["sped_gratis_valuta"] if sp else "")
+    # LO SCONTO $₿ARATTO, ARTICOLO PER ARTICOLO (23 dic 2026, cantiere
+    # sconto-carrello): fresco e solo a chi vede $₿aratto, come nel mono
+    sb_percenti = (sbaratto_percenti(con, tutti.values())
+                   if via_euro_ammesso(user["id"]) else {})
     con.close()
     listino_eur = any(a["valuta"] == "eur" and a["prezzo_eur"] > 0
                       for a in tutti.values())
@@ -69141,7 +69412,9 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
     # gli manca solo la riga del risparmio (un'assenza, non una bugia).
     # Il lordo e lo sconto sono chiavi IN PIU', e le tre si sommano da
     # sole: lordo − sconto = netto, senza fidarsi di nessuno.
+    sb_tetti = sbaratto_tetti_righe(sb_percenti, righe)
     return {"set": True, "quantita": pezzi,
+            **({"sbaratto_tetti": sb_tetti} if sb_tetti else {}),
             # le scelte «Qualsiasi» delle righe che ne hanno (19 nov
             # 2026), per id: la cassa del carrello le chiede pezzo per
             # pezzo, e _compra_set le esige
@@ -76152,6 +76425,12 @@ async def _incassa_ordine(ordine_id: int) -> dict:
             print(f"⛔ Ordine #{ordine_id}: deposito con lo sconto Sbaratto "
                   f"pagato fuori dallo scambio, si rimborsa", flush=True)
             await _rimborsa_annullata_pagata(ordine_id)
+            # nel carrello con piu' negozi (23 dic 2026) torna indietro solo
+            # la parte di chi scontava: gli altri hanno avuto il loro prezzo,
+            # e i loro ordini si incassano come sempre
+            for f in globals().get("_fratelli_da_incassare",
+                                   lambda *_a: [])(o, ordine_id):
+                await _incassa_ordine(f)
         return {"stato": "refund"}
     # IL POSTO CHE NON C'E' PIU' (18 dic 2026, revisione della
     # promozione): una cena o una lezione pagata quando la data e' gia'
@@ -76593,15 +76872,24 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # passa dal suo incasso (il CAS su 'creato' regge le chiamate doppie:
     # il poll di un fratello, l'orologio).
     if _campo(o, "carrello_gruppo", 0):
-        con = db()
-        fratelli = [r["id"] for r in con.execute(
+        for f in _fratelli_da_incassare(o, ordine_id):
+            await _incassa_ordine(f)
+    return {"stato": "locked"}
+
+
+def _fratelli_da_incassare(o, ordine_id: int) -> list:
+    """Gli altri ordini del carrello con piu' negozi, pagati dalla stessa
+    fattura e ancora da incassare. [] per un ordine solo."""
+    if not _campo(o, "carrello_gruppo", 0):
+        return []
+    con = db()
+    try:
+        return [r["id"] for r in con.execute(
             "SELECT id FROM ordini WHERE carrello_gruppo=? AND id!=? AND "
             "stato='creato' AND payment_hash=? ORDER BY id",
             (int(o["carrello_gruppo"]), ordine_id, o["payment_hash"])).fetchall()]
+    finally:
         con.close()
-        for f in fratelli:
-            await _incassa_ordine(f)
-    return {"stato": "locked"}
 
 
 @app.post("/api/orders/{ordine_id}/punto-ritiro")
@@ -154288,21 +154576,27 @@ CONTROLLI_LIBRO_MASTRO = (
      # conto piu' l'avanzo che la cassa ammette, il piu' largo fra il 3%
      # e un euro e mezzo al cambio dell'ordine (10 sats al minimo), piu'
      # 20 sats per i resti (il riparto fra negozi, il cambio che si muove
-     # di un soffio fra cassa e ordine). Il carrello di Barattolo non ha
-     # sconto $₿aratto di chi vende, quindi sotto non c'e' tolleranza.
+     # di un soffio fra cassa e ordine). LO SCONTO $₿ARATTO DI CHI VENDE
+     # (23 dic 2026, cantiere sconto-carrello) si riaggiunge al sat, da
+     # `sbaratto_ordini`: sotto il conto si puo' stare solo di quello che
+     # la cassa ha scritto, e anche l'on-chain (`fattura_scade` = 0) torna
+     # uguale.
      # Il 3 e l'1,5 sono quelli di GIROCONTO_AVANZO_*: una prova li
      # confronta, cosi' un ritocco di la' non lascia qui un allarme falso.
      # Il riconoscimento e' `fattura_scade` > 0, che scrive solo il
      # giroconto (vedi «aritmetica del mono»).
      "SELECT o.id FROM ordini o JOIN ordine_righe r ON r.ordine_id=o.id "
      "GROUP BY o.id HAVING "
-     "(COALESCE(o.fattura_scade,0)=0 AND o.prezzo_sats <> "
+     "(COALESCE(o.fattura_scade,0)=0 AND o.prezzo_sats + COALESCE((SELECT s.sconto_sats FROM "
+     "sbaratto_ordini s WHERE s.ordine_id=o.id),0) <> "
      "SUM(r.unitario_sats*r.quantita) - o.sconto_sats - o.accordo_sats "
      "+ o.spedizione_sats + o.protezione_sats) "
-     "OR (COALESCE(o.fattura_scade,0)>0 AND (o.prezzo_sats < "
+     "OR (COALESCE(o.fattura_scade,0)>0 AND (o.prezzo_sats + COALESCE((SELECT s.sconto_sats FROM "
+     "sbaratto_ordini s WHERE s.ordine_id=o.id),0) < "
      "SUM(r.unitario_sats*r.quantita) - o.sconto_sats - o.accordo_sats "
      "+ o.spedizione_sats + o.protezione_sats "
-     "OR o.prezzo_sats - (SUM(r.unitario_sats*r.quantita) - o.sconto_sats "
+     "OR o.prezzo_sats + COALESCE((SELECT s.sconto_sats FROM "
+     "sbaratto_ordini s WHERE s.ordine_id=o.id),0) - (SUM(r.unitario_sats*r.quantita) - o.sconto_sats "
      "- o.accordo_sats + o.spedizione_sats + o.protezione_sats) > 20 + "
      "MAX(10, (SUM(r.unitario_sats*r.quantita) - o.sconto_sats "
      "- o.accordo_sats + o.spedizione_sats + o.protezione_sats) * 3 / 100, "
@@ -154327,10 +154621,13 @@ CONTROLLI_LIBRO_MASTRO = (
      # Costa poco: la divisione storta muove la RICEVUTA (l'unitario
      # arrotondato di `_righe_ordine`), mai il pagamento, che va sul
      # totale.
+     # Un mono ON-CHAIN con lo sconto $₿aratto (23 dic 2026) ce l'ha a
+     # zero: li' lo sconto si riaggiunge, e la divisione torna esatta.
      "SELECT id FROM ordini WHERE annuncio_id<>0 AND quantita>1 "
      "AND COALESCE(fattura_scade,0)=0 "
      "AND (prezzo_sats - spedizione_sats - protezione_sats "
-     "+ sconto_sats) % quantita <> 0"),
+     "+ sconto_sats + COALESCE((SELECT s.sconto_sats FROM sbaratto_ordini s "
+     "WHERE s.ordine_id=ordini.id),0)) % quantita <> 0"),
     ("sconto fuori scala",
      "sconto negativo, o piu' grande della merce che sconta",
      "SELECT o.id FROM ordini o JOIN ordine_righe r ON r.ordine_id=o.id "
@@ -159626,12 +159923,16 @@ def _onchain_ordine_per(con, o, tg_id: int) -> dict:
                     # 'reso' ('' = la proposta di una delle due parti)
                     "barattolo": (o["decisione_perche"] or "disputa")
                                  if o["decisione_da"] else ""}
+    # (23 dic 2026, «LO SCONTO ON-CHAIN») sbloccato lo scambio e non ancora
+    # confermato: la cifra attesa e' gia' quella scontata, sennò la pagina
+    # direbbe «ne mancano» di sats che nessuno deve mandare
+    sconto_sb = _sbaratto_oc_sconto(con, o["id"])[0] if o["stato"] == "attesa" else 0
     return {
         "id": o["id"], "annuncio_id": o["annuncio_id"], "titolo": o["titolo"],
         "ruolo": "compratore" if da_compratore else "venditore",
         "stato": o["stato"], "quantita": o["quantita"],
-        "prezzo_sats": o["prezzo_sats"], "margine_sats": o["margine_sats"],
-        "importo_sats": o["importo_sats"],
+        "prezzo_sats": o["prezzo_sats"] - sconto_sb, "margine_sats": o["margine_sats"],
+        "importo_sats": o["importo_sats"] - sconto_sb,
         "visti_sats": o["visti_sats"], "ricevuti_sats": o["ricevuti_sats"],
         "utxo": json.loads(o["utxo"] or "[]"),
         "incasso": o["incasso"], "rimborso": o["rimborso"],
@@ -159749,6 +160050,10 @@ async def onchain_controlla(oid: int) -> str:
                     " utxo=?, aggiornato=? WHERE id=? AND stato='attesa'",
                     (visti, ricevuti, json.dumps(buone), adesso, o["id"]))
         stato = "attesa"
+        # LO SCONTO $₿ARATTO DI CHI VENDE (23 dic 2026, «LO SCONTO
+        # ON-CHAIN»): il dovuto scende solo a scambio sbloccato
+        sconto_sb, pct_sb = _sbaratto_oc_sconto(con, o["id"])
+        dovuto = int(o["importo_sats"]) - sconto_sb
         # IL PAGAMENTO IN ARRIVO (9 nov 2026, Andrea nella prova da 5 €:
         # «servirebbe una notifica subito dove almeno si avvisa che
         # l'ordine e' stato preso»). L'ordine di sempre nasce solo alla
@@ -159757,17 +160062,29 @@ async def onchain_controlla(oid: int) -> str:
         # UNA volta (la colonna e' il lucchetto, la ronda e il tocco
         # «Controlla» possono passare insieme). Non e' un «venduto»:
         # in mempool un pagamento si puo' ancora sostituire.
-        if visti >= o["importo_sats"] and ricevuti < o["importo_sats"]:
+        if visti >= dovuto and ricevuti < dovuto:
             in_arrivo = bool(con.execute(
                 "UPDATE onchain_ordini SET visto_avvisato=1 WHERE id=? AND"
                 " stato='attesa' AND COALESCE(visto_avvisato,0)=0",
                 (o["id"],)).rowcount)
-        if ricevuti >= o["importo_sats"]:
+        if ricevuti >= dovuto:
+            # arrivato tutto il prezzo intero lo stesso: niente sconto
+            if ricevuti >= int(o["importo_sats"]):
+                sconto_sb = 0
             cur = con.execute("UPDATE onchain_ordini SET stato='pagato',"
                               " pagato_il=? WHERE id=? AND stato='attesa'",
                               (adesso, o["id"]))
             if cur.rowcount:
                 stato = "pagato"
+                if sconto_sb:
+                    # da qui il prezzo E' quello scontato, per tutti: le
+                    # firme, l'incasso, la ricevuta
+                    con.execute("UPDATE onchain_ordini SET prezzo_sats=prezzo_sats-?,"
+                                " importo_sats=importo_sats-? WHERE id=?",
+                                (sconto_sb, sconto_sb, o["id"]))
+                    o = con.execute("SELECT o.*, i.indirizzo AS dove FROM onchain_ordini o"
+                                    " JOIN onchain_indirizzi i ON i.id=o.indirizzo_id"
+                                    " WHERE o.id=?", (o["id"],)).fetchone()
                 # (14 nov 2026, audit) pagato DOPO la scadenza del prezzo:
                 # si accetta come prima (i sats sono gia' nel 2-di-3), ma i
                 # moderatori lo sanno — il cambio e' quello dell'acquisto
@@ -159778,6 +160095,8 @@ async def onchain_controlla(oid: int) -> str:
                 # stock scalato qui e i due avvisi «⛓️ Venduto on-chain»
                 # di prima sono morti con lui: sarebbero stati doppi.
                 nuovo_ordine = _onchain_nasce_ordine(con, o)
+                if sconto_sb:
+                    _sbaratto_scrivi_ordine(con, nuovo_ordine, sconto_sb, pct_sb)
         elif not utxo and _via_euro_oc_esito(con, o["id"]) == "fallito":
             # «NON HAI SATS?» ON-CHAIN (27 nov 2026): lo scambio P2P che
             # doveva pagare quest'ordine e' finito senza sbloccare, e qui
@@ -168137,11 +168456,34 @@ def _via_euro_oc_esito(con, ordine_id: int) -> str:
     return "fallito"
 
 
+def _via_euro_oc_sbloccato(con, ordine_id: int) -> bool:
+    """Lo scambio P2P on-chain legato a quest'ordine ha SBLOCCATO i sats
+    verso il deposito (o il salvadanaio on-chain li ha mandati, tutte le sue
+    parti)? E' quel che serve allo sconto di chi vende (`_sbaratto_oc_sconto`):
+    'vivo' non basta, chi compra puo' ancora annullare."""
+    try:
+        if con.execute("SELECT 1 FROM p2p_onchain_ordini WHERE via_euro_ordine=? "
+                       "AND incasso_tipo='via_euro' AND stato='rilasciato'",
+                       (int(ordine_id),)).fetchone():
+            return True
+    except sqlite3.OperationalError:
+        pass
+    try:
+        stati = [str(r[0] or "") for r in con.execute(
+            "SELECT stato FROM salvadanaio_oc_impegni WHERE oc_ordine=? "
+            "AND stato<>'liberato'", (int(ordine_id),)).fetchall()]
+    except sqlite3.OperationalError:
+        return False
+    return bool(stati) and all(s == "pagato" for s in stati)
+
+
 def _via_euro_oc_giudica(con, ve, o, tg_id: int, arrivano: int,
-                         eur_btc: float, adesso: int) -> tuple:
+                         eur_btc: float, adesso: int, sb_max: int = 0) -> tuple:
     """Il legame fra lo scambio P2P on-chain `o` che `tg_id` sta prendendo
     e l'ordine on-chain del mercatino `ve`. ('', id, indirizzo) se va,
-    (il perche', 0, '') se no. Sulla connessione della presa."""
+    (il perche', 0, '') se no. Sulla connessione della presa. `sb_max`
+    (23 dic 2026): di quanto la cifra puo' stare sotto quella chiesta,
+    perche' lo copre chi vende l'oggetto (`sbaratto_oc_massimo`)."""
     try:
         oid = int(ve)
     except (TypeError, ValueError):
@@ -168173,7 +168515,7 @@ def _via_euro_oc_giudica(con, ve, o, tg_id: int, arrivano: int,
     if _via_euro_oc_esito(con, oid) == "vivo":
         return "Questo ordine lo paga già un altro scambio", 0, ""
     chiesto = int(r["importo_sats"] or 0)
-    if not chiesto or int(arrivano) < chiesto \
+    if not chiesto or int(arrivano) < chiesto - max(0, int(sb_max)) \
             or int(arrivano) > chiesto + via_euro_oc_avanzo_max(chiesto, eur_btc):
         return "Il prezzo è cambiato: riprova", 0, ""
     return "", oid, str(r["dove"] or "")
@@ -168297,6 +168639,7 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
                 raise HTTPException(409, p2p_onchain_testo_oltre_cauzione_moneta(
                     o, int(base["base_micro"])))
         prezzo, cambio_presa = int(o["prezzo_sats"]), 0.0
+        premio_presa = None     # il premio dello scambio; None a prezzo fisso
         if not _p2p_onchain_mercato(o):
             # A PREZZO FISSO IL CAMBIO DELLA PRESA SI TIMBRA LO STESSO (18 nov
             # 2026, cantiere mercato-onchain): e' il metro fermo di «Rispetto
@@ -168328,9 +168671,9 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
             # IL PREMIO A FASCE (7 dic 2026): quello della fascia della cifra
             # scelta, sopra la soglia il secondo (`p2p_onchain_premio_per`);
             # nelle monete la soglia e la cifra sono nella moneta
-            prezzo = p2p_onchain_sats_mercato(
-                cent, p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m
-                else p2p_onchain_premio_per(o, cent), cambio_presa)
+            premio_presa = (p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m
+                            else p2p_onchain_premio_per(o, cent))
+            prezzo = p2p_onchain_sats_mercato(cent, premio_presa, cambio_presa)
             if prezzo < P2P_ONCHAIN_MIN_SATS:
                 raise HTTPException(409, f"Al cambio di adesso sarebbero "
                                          f"{_fmt_sats(prezzo)} sats: sotto il minimo "
@@ -168418,16 +168761,23 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         # «NON HAI SATS?» ON-CHAIN (27 nov 2026): l'incasso e' l'indirizzo
         # del deposito on-chain dell'ordine del mercatino, deciso qui dal
         # server sul legame giudicato — mai un indirizzo scritto dal telefono
-        ve_id = 0
+        ve_id, sb_oc, sb_pct = 0, 0, 0
         if d.get("via_euro"):
+            # LO SCONTO DI CHI VENDE L'OGGETTO (23 dic 2026): col premio di
+            # QUESTA presa, sul prezzo dell'ordine del mercatino
+            sb_max, sb_pct = sbaratto_oc_massimo(con, d.get("via_euro"),
+                                                 premio_presa, _fee_p2p_ora())
             perche, ve_id, ve_dove = _via_euro_oc_giudica(
                 con, d.get("via_euro"), o, user["id"], prezzo - q_ric,
                 # in USDT il cambio della presa e' in dollari: l'avanzo
                 # si misura in euro, col cambio dell'euro (sbaratto-usdt)
                 cambio_noto_ora() if usdt else (cambio_presa or cambio_noto_ora()),
-                adesso)
+                adesso, sb_max)
             if perche:
                 raise HTTPException(409, perche)
+            sb_oc = max(0, int(con.execute(
+                "SELECT importo_sats FROM onchain_ordini WHERE id=?",
+                (int(ve_id),)).fetchone()[0]) - (prezzo - q_ric))
             incasso, i_tipo, i_val, i_firma, i_ind = ve_dove, "via_euro", ve_dove, "", 0
         # `prezzo_sats` si scrive QUI, nella stessa riga dell'importo: a
         # mercato e' nato adesso, e da qui in poi ronda, avvisi e giudice
@@ -168478,6 +168828,7 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         if cur.rowcount and ve_id:
             con.execute("UPDATE p2p_onchain_ordini SET via_euro_ordine=? WHERE id=?",
                         (int(ve_id), oid))
+            _sbaratto_oc_scrivi(con, ve_id, sb_oc, sb_pct)
         con.commit()
         if not cur.rowcount:
             raise HTTPException(409, "Qualcun altro l'ha preso un attimo fa")
@@ -181334,6 +181685,27 @@ def salvadanaio_oc_premio_per(o, euro) -> float:
     return float(o.get("premio") or 0)
 
 
+def salvadanaio_oc_premio(con, conto_id, metodo: str, deposito: int, fee, euro):
+    """Il premio di un salvadanaio on-chain per lo sconto $₿aratto di chi
+    vende l'oggetto (23 dic 2026): dal cassetto quello di Lightning
+    (`salvadanaio_premio`), con la versione di Alan quello del suo ordine
+    ON-CHAIN nel libro, con la fascia della cifra. None = non c'e'."""
+    if not SALVADANAIO_DALL_ORDINE:
+        return salvadanaio_premio(
+            con, conto_id, metodo, deposito, fee,
+            cambio_noto_ora(salvadanaio_cambio_di(salvadanaio_fiat(metodo))) or 0, euro)
+    try:
+        c = (_conto_salvadanaio(con, conto_id=conto_id)
+             if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
+    except sqlite3.OperationalError:
+        c = None
+    if not c or not c["acceso"]:
+        return None
+    o = salvadanaio_oc_ordine_per(salvadanaio_oc_ordini_vivi(con, c["tg_id"]),
+                                  salvadanaio_fiat(metodo), c["pronti"], metodo)
+    return salvadanaio_oc_premio_per(o, euro) if o else None
+
+
 def salvadanaio_oc_ordine_per(ordini, fiat: str, pronti, metodo: str = "") -> dict:
     """PURA: fra gli ordini on-chain vivi di chi vende, quello con cui il
     salvadanaio on-chain vende in `fiat`. Un metodo e' buono se l'ordine
@@ -182239,6 +182611,22 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
         if sd2 is not None and (not SALVADANAIO_DIVISO or not isinstance(sd2, dict)):
             raise HTTPException(400, "Ordine non valido")
         totale = int(r["importo_sats"])
+        # LO SCONTO DI CHI VENDE L'OGGETTO (23 dic 2026, «LO SCONTO
+        # ON-CHAIN»): `sats` e' la cifra scontata, mai sotto quel che copre
+        # col premio di questo conto. Un acquisto diviso non ce l'ha, come
+        # in Lightning
+        sconto_sb, pct_sb = 0, 0
+        chiesti = d.get("sats")
+        if chiesti is not None and sd2 is None and chiesti != totale:
+            premio_sb = (None if isinstance(chiesti, bool) or not isinstance(chiesti, int)
+                         or chiesti <= 0 else salvadanaio_oc_premio(
+                             con, d.get("conto"), str(d.get("metodo") or ""),
+                             chiesti, fee, d.get("euro")))
+            sb_max, pct_sb = sbaratto_oc_massimo(con, oc_id, premio_sb, fee)
+            sconto_sb = sconto_sbaratto_del_deposito(totale, chiesti, sb_max)
+            if sconto_sb <= 0:
+                raise HTTPException(409, "Il prezzo è cambiato: riprova")
+            totale = chiesti
         try:
             sats2 = salvadanaio_sats_seconda(sd2, totale)
         except ValueError:
@@ -182257,6 +182645,7 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
         if not salvadanaio_oc_blocca_tutte(con, [p, p2], oc_id, uid):
             con.rollback()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        _sbaratto_oc_scrivi(con, oc_id, sconto_sb, pct_sb)
         imp = con.execute("SELECT id FROM salvadanaio_oc_impegni WHERE oc_ordine=? "
                           "ORDER BY parte, id LIMIT 1", (oc_id,)).fetchone()
         con.commit()

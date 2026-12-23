@@ -19,7 +19,12 @@ tetti, e chi compra con la porta di $₿aratto aperta. Le domande:
   · un negozio che cade a meta' annulla quelli gia' nati;
   · il giroconto vede il carrello intero sul capofila; l'incasso porta
     con se' i fratelli; l'annullo di uno annulla i fratelli;
-  · il carrello salvato con piu' negozi, solo a chi lo puo' pagare.
+  · il carrello salvato con piu' negozi, solo a chi lo puo' pagare;
+  · (23 dic 2026, sconto-carrello) lo sconto $₿aratto di chi vende, in un
+    negozio e con piu' negozi: ognuno paga al massimo il suo tetto sui
+    suoi articoli, chi non offre niente riceve il suo prezzo intero, e il
+    deposito scontato pagato da un wallet torna indietro solo per chi
+    scontava.
 
 NON TOCCA NIENTE DI VERO: il config si sostituisce PRIMA dell'import di
 server, LNbits e' finto (le fatture si contano), le notifiche si
@@ -440,6 +445,163 @@ def prove_salvato():
     prova("il tetto delle righe e' tecnico: 100", 100, SRV.MAX_RIGHE_SET)
 
 
+PREMIO, FEE = 12.0, 0.03    # il cambio: min(12, 5)% + 1,5% + 1,5% = 8%
+
+
+def offre(ids, **tetti):
+    """I tetti dello sconto $₿aratto, articolo per articolo, scritti dove li
+    scrive il foglio dell'articolo."""
+    con = SRV.db()
+    SRV._tabelle_sbaratto(con)
+    con.execute("DELETE FROM sbaratto_annunci")
+    con.execute("DELETE FROM sbaratto_ordini")
+    for titolo, p in tetti.items():
+        a = con.execute("SELECT * FROM annunci WHERE id=?", (ids[titolo],)).fetchone()
+        SRV.sbaratto_imposta_annuncio(con, a, p)
+    con.commit()
+    con.close()
+
+
+def sconti():
+    """{venditore: (prezzo dell'ordine, sconto scritto, percento)}"""
+    con = SRV.db()
+    r = {x[0]: tuple(x[1:]) for x in con.execute(
+        "SELECT o.venditore_id, o.prezzo_sats, COALESCE(s.sconto_sats,0), "
+        "COALESCE(s.percento,0) FROM ordini o LEFT JOIN sbaratto_ordini s "
+        "ON s.ordine_id=o.id ORDER BY o.id")}
+    con.close()
+    return r
+
+
+def libro_mastro():
+    """Gli ordini su cui la ronda griderebbe, per le due aritmetiche."""
+    con = SRV.db()
+    r = [x[0] for nome, _p, sql in SRV.CONTROLLI_LIBRO_MASTRO
+         if nome.startswith("aritmetica") for x in con.execute(sql)]
+    con.close()
+    return r
+
+
+def prove_sconto():
+    print("\n[9] LO SCONTO DI CHI VENDE nel carrello di UN negozio")
+
+    async def premio(_oid):
+        return PREMIO
+    SRV._premio_ordine_p2p_fresco = premio
+    SRV._fee_p2p_ora = lambda: FEE
+    ids = semina()
+    offre(ids, Maglietta=5)
+    due = ("Maglietta", "Monstera")
+    p = chiama(SRV.preventivo_ordine, {"righe": righe(ids, *due)})
+    prova("il preventivo dice i tetti riga per riga: 20.000 al 5%, 20.000 a zero",
+          {0: 20_000, 5: 20_000}, p.get("sbaratto_tetti"))
+    # totale 45.000: la Maglietta e' mezzo carrello, quindi il 5% di 22.500
+    prova("sotto il massimo di Anna (43.875) no: 1 sat in meno e' fuori misura",
+          (409, "Giroconto: cifra fuori misura"),
+          errore(SRV.compra, corpo(ids, *due, sats=43_874)))
+    prova("...e niente ordini ne' fatture", (0, 0), (len(ordini()), len(INVOICES)))
+    chiama(SRV.compra, corpo(ids, *due, sats=43_875))
+    prova("al massimo si': la fattura e l'ordine nascono a 43.875, lo sconto "
+          "(1.125) e' scritto accanto", ([43_875], {ANNA: (43_875, 1_125, 5)}),
+          ([x[0] for x in INVOICES], sconti()))
+    prova("...il libro mastro torna", [], libro_mastro())
+    con = SRV.db()
+    con.execute("UPDATE sbaratto_ordini SET sconto_sats=sconto_sats-1")
+    con.commit()
+    con.close()
+    prova("CONTROPROVA: un sat di sconto non scritto e la ronda grida", 1,
+          len(libro_mastro()))
+    ids = semina()
+    offre(ids)
+    prova("nessuno sconto offerto: sotto il totale non si compra", 409,
+          errore(SRV.compra, corpo(ids, *due, sats=44_999))[0])
+    prova("...e il preventivo non nomina i tetti", None, chiama(
+        SRV.preventivo_ordine, {"righe": righe(ids, *due)}).get("sbaratto_tetti"))
+    ids = semina()
+    offre(ids, Maglietta=10, Monstera=3)
+    # il 10% si ferma al cambio vero (8%): 45.000 * (0,08 + 0,03) / 2 = 2.475
+    prova("tetti diversi: il 10% si ferma al cambio vero (8%), il 3% resta 3%",
+          [409, "OK"], [errore(SRV.compra, corpo(ids, *due, sats=x))[0]
+                        for x in (42_524, 42_525)])
+
+    print("\n[10] ...CON PIU' NEGOZI: ognuno il suo, chi non offre non paga")
+    tre = ("Maglietta", "Monstera", "Vinile")
+    ids = semina()
+    offre(ids, Maglietta=5)
+    p = chiama(SRV.preventivo_ordine, {"righe": righe(ids, *tre)})
+    prova("i tetti stanno nel blocco del negozio che offre, e solo li'",
+          [{0: 20_000, 5: 20_000}, None],
+          [n.get("sbaratto_tetti") for n in p["negozi"]])
+    prova("sotto il massimo di Anna no (56.874)", 409,
+          errore(SRV.compra, corpo(ids, *tre, sats=56_874))[0])
+    chiama(SRV.compra, corpo(ids, *tre, sats=57_000))
+    prova("ne servono 1.000: li paga tutti Anna, a Bruno il suo prezzo intero",
+          {ANNA: (44_000, 1_000, 5), BRUNO: (13_000, 0, 0)}, sconti())
+    prova("...la somma e' la fattura, e il libro mastro torna",
+          (57_000, []), (sum(x["prezzo_sats"] for x in ordini()), libro_mastro()))
+    con = SRV.db()
+    con.row_factory = sqlite3.Row
+    capo = con.execute("SELECT * FROM ordini ORDER BY id LIMIT 1").fetchone()
+    bruno = con.execute("SELECT * FROM ordini ORDER BY id DESC LIMIT 1").fetchone()
+    prova("lo scambio giusto si guarda dal capofila, qualunque negozio sconti",
+          [True, False, True, False],
+          [SRV._sbaratto_scambio_giusto(con, o, x) for o in (capo, bruno)
+           for x in ("scambio-abc-123", "un-altro-456")])
+    con.close()
+    # LO PAGA UN WALLET: niente giroconto sul capofila
+    rimborsati = []
+
+    async def rimborsa(oid):
+        rimborsati.append(oid)
+    vero = SRV._rimborsa_annullata_pagata
+    SRV._rimborsa_annullata_pagata = rimborsa
+    try:
+        asyncio.run(SRV._incassa_ordine(capo["id"]))
+    finally:
+        SRV._rimborsa_annullata_pagata = vero
+    prova("pagato da un wallet: ad Anna, che scontava, niente vendita e il suo "
+          "pezzo torna a chi ha pagato; Bruno ha venduto",
+          (["refund", "locked"], [capo["id"]]),
+          ([x["stato"] for x in ordini()], rimborsati))
+
+    ids = semina()
+    offre(ids, Maglietta=5, Vinile=10)
+    chiama(SRV.compra, corpo(ids, *tre, sats=56_500))
+    # massimi: Anna 1.125, Bruno 8% di 13.000 = 1.040; ne servono 1.500
+    s = sconti()
+    prova("offrono in due: si divide in proporzione ai massimi (1.125 e 1.040), "
+          "nessuno oltre il suo", {ANNA: (44_220, 780, 5), BRUNO: (12_280, 720, 10)}, s)
+    prova("...somma e libro mastro", (56_500, []),
+          (sum(x["prezzo_sats"] for x in ordini()), libro_mastro()))
+    capo = ordini()[0]["id"]
+    con = SRV.db()
+    SRV._tabella_giroconti(con)
+    con.execute(SRV_GIROCONTO, (capo,))
+    con.commit()
+    con.close()
+    asyncio.run(SRV._incassa_ordine(capo))
+    prova("saldato dallo scambio (il giroconto sta sul capofila): venduti tutti e "
+          "due", ["locked", "locked"], [x["stato"] for x in ordini()])
+    ids = semina()
+    offre(ids, Maglietta=5, Vinile=10)
+    prova("sotto la somma dei massimi no, alla somma si'", [409, "OK"],
+          [errore(SRV.compra, corpo(ids, *tre, sats=x))[0]
+           for x in (58_000 - 2_166, 58_000 - 2_165)])
+    ids = semina()
+    offre(ids, Maglietta=5)
+
+    async def senza_premio(_oid):
+        return None
+    SRV._premio_ordine_p2p_fresco = senza_premio
+    prova("uno scambio che il libro non conosce: niente sconto", [409, 409],
+          [errore(SRV.compra, corpo(ids, *due, sats=44_500))[0],
+           errore(SRV.compra, corpo(ids, *tre, sats=57_500))[0]])
+
+
+SRV_GIROCONTO = ("INSERT INTO giroconti(ordine_id, fattura, garanzia, sats, creato) "
+                 "VALUES(?, 'f', 'g', 56500, 1)")
+
+
 def main():
     db = avvio()
     print(__doc__.strip().splitlines()[0])
@@ -450,6 +612,7 @@ def main():
     prove_cinture()
     prove_annullo()
     prove_salvato()
+    prove_sconto()
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)
 

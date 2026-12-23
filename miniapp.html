@@ -51600,8 +51600,8 @@ function aggiornaBarraPacco(){
   paccoFilo(tot);
 }
 /* IL FILO DI LUCE NEL CARRELLO (9 dic 2026): con le regole del carrello
-   (libro o salvadanai, on-chain con la sua leva, niente sconto), a chi
-   paga in euro o in USDT.
+   (libro o salvadanai, on-chain con la sua leva, lo sconto di chi vende
+   articolo per articolo), a chi paga in euro o in USDT.
    Senza il libro lo si legge e si ridisegna. */
 function paccoFilo(tot){
   const box = el('paccoFilo');
@@ -60190,7 +60190,9 @@ function sbarattoRiquadroVivo(){
    SCONTO ARRIVA (22 dic 2026, revisione della promozione): mai nel carrello
    (`nelPacco`), mai su un articolo in palio, mai sopra il prezzo oltre il
    quale $₿aratto passa dall'on-chain (`mySbarattoTetto`, da /api/me). La
-   targa prometteva uno sconto che la cassa non dava */
+   targa prometteva uno sconto che la cassa non dava. Dal 23 dic 2026 (cantiere
+   sconto-carrello) la cassa lo da' anche nel carrello e on-chain: la targa
+   resta com'era, prudente */
 function sbarattoConSconto(l){
   return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l)
     && !l.inPalio && !l.nelPacco
@@ -110192,9 +110194,9 @@ let viaEuroLibroTentato = 0;
    acceso mentre la cassa e' quella del carrello. Il carrello paga con un
    ordine Lightning del libro o (9 dic 2026, sera) con un Salvadanaio
    $₿aratto, in euro o in USDT; dal 9 dic 2026 (cantiere carrello-onchain)
-   anche on-chain, con la leva CARRELLO_ONCHAIN e senza accordi. Niente
-   sconto di chi vende (lo sconto e' di un articolo, il carrello ne ha
-   tanti) — il server fa lo stesso conto. */
+   anche on-chain, con la leva CARRELLO_ONCHAIN e senza accordi. Dal 23
+   dic 2026 con lo sconto di chi vende, articolo per articolo
+   (`viaEuroScontoCarrello`) — il server fa lo stesso conto. */
 let viaEuroCarrello = false;
 /* SOLO GLI ORDINI A INTERVALLO (11 dic 2026, Andrea: «sbaratto deve
    considerare esclusivamente solo gli ordini ad intervallo... l'utente non
@@ -110526,6 +110528,38 @@ function viaEuroAlCentesimo(x){
 function viaEuroCentesimi(o, fiat){
   return !!(o && o.salvadanaio) && !(typeof viaEuroMonetaCoin === 'function' && viaEuroMonetaCoin(fiat));
 }
+/* LO SCONTO DEL CARRELLO (23 dic 2026, cantiere sconto-carrello; Andrea dal
+   carrello di Luca: «lui offre uno sconto per chi usa sbaratto. Però perché
+   io non lo vedo?»). Un carrello ha articoli con tetti diversi: ognuno
+   sconta al massimo il SUO tetto sulla SUA parte (il suo lordo sul lordo),
+   chi non offre niente non paga niente, e con piu' negozi ogni negozio
+   sconta sul suo totale. `fette` = [{tot, tetti: {percento: sats}}], una per
+   negozio. Il gemello di `sbaratto_sconto_massimo_righe`: le stesse
+   operazioni nello stesso ordine. `limite` = quanto costa davvero il
+   cambio. PURA → i sats di sconto, al piu'. */
+function sbarattoScontoFette(fette, limite){
+  let fuori = 0;
+  for (const f of (Array.isArray(fette) ? fette : [])) {
+    const tot = Number(f && f.tot) || 0, tetti = (f && f.tetti) || {};
+    let peso = 0, lordo = 0;
+    for (const p of Object.keys(tetti).map(Number).sort((a, b) => a - b)) {
+      const v = Number(tetti[p]) || 0;
+      if (!(v > 0)) continue;
+      lordo += v;
+      peso += v * Math.min(p / 100, limite);
+    }
+    if (tot > 0 && lordo > 0) fuori += Math.max(0, Math.floor(tot * (peso / lordo)));
+  }
+  return fuori;
+}
+/* PURA: il tetto piu' alto fra le fette, 0 = nessuno offre */
+function sbarattoPctFette(fette){
+  let m = 0;
+  for (const f of (Array.isArray(fette) ? fette : []))
+    for (const p of Object.keys((f && f.tetti) || {}))
+      if (Number(f.tetti[p]) > 0 && Number(p) > m) m = Number(p);
+  return m;
+}
 function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){
   const no = Array.isArray(nonHo) ? nonHo : [];
   /* (26 nov 2026) anche in franchi: la valuta dell'ordine e i suoi metodi */
@@ -110533,7 +110567,14 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
   const ok = Array.isArray(metodiOk) ? metodiOk : VIA_EURO_METODI;
   if (!(sats > 0) || !(perSat > 0) || !(fee >= 0) || fee >= 2 || !Array.isArray(ordini)) return null;
   const lordoDi = s => Math.ceil(s / (1 - fee / 2)) + 1;
-  const pct = sconto && Number(sconto.pct) > 0 ? Number(sconto.pct) : 0;
+  /* (23 dic 2026) `sconto` e' di un articolo ({pct}) o di un carrello
+     ({fette}). `base`: i sats su cui si sconta quando `sats` e' di piu' (il
+     deposito on-chain ha dentro il margine per la rete, e il server sconta
+     solo il prezzo) */
+  const fette = sconto && Array.isArray(sconto.fette) ? sconto.fette : null;
+  const pct = fette ? sbarattoPctFette(fette)
+    : sconto && Number(sconto.pct) > 0 ? Number(sconto.pct) : 0;
+  const base = sconto && Number(sconto.base) > 0 ? Math.min(Number(sconto.base), sats) : sats;
   const agio = sconto ? Math.max(0, Number(sconto.agio) || 0) : 0;
   /* (cure della promozione, 3 dic 2026) del premio conta al piu' quello
      del mercato, lo stesso numero del server (SBARATTO_SCONTO_PREMIO_MAX):
@@ -110566,7 +110607,9 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
       const cambio = Math.max(0, 1 - sats * perSat / pieno);
       const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) / 100 + fee / 2 + agio / 100;
       const fraz = Math.min(pct / 100, cambio, tetto);
-      scontoSats = Math.max(0, Math.floor(sats * fraz));
+      scontoSats = Math.max(0, fette
+        ? Math.min(sbarattoScontoFette(fette, Math.min(cambio, tetto)), Math.floor(base * fraz))
+        : Math.floor(base * fraz));
       chiesti = sats - scontoSats;
       alTetto = scontoSats > 0 && fraz >= pct / 100;
       /* SOLO IL MINIMO (6 dic 2026, Andrea sulla card dopo la prova E):
@@ -110591,7 +110634,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     const euro = tondo(lordoDi(chiesti) * perSat * ricarico / quota);
     /* «il cambio te lo offre» si dice solo se chi compra manda il prezzo,
        al piu' arrotondato all'euro intero: si giudica dalla cifra vera */
-    const coperto = scontoSats > 0 && euro <= tondo(sats * perSat - 1e-9);
+    const coperto = scontoSats > 0 && euro <= tondo(base * perSat - 1e-9);
     const dentro = o.euroMax > 0 ? (euro >= o.euro && euro <= o.euroMax)
                                  : (o.euro >= euro && o.euro <= euro + 1);
     if (!dentro) continue;
@@ -110671,7 +110714,8 @@ function viaEuroPriorita(o){
    quanto» senza una cifra, questo il costo vero di QUESTA cifra.
    IL CONSIGLIO prova cifre piu' grandi, fino al doppio di adesso, col
    libro che c'e' e SOLO dove il carrello paga (Lightning, niente
-   salvadanai, niente sconto: `viaEuroCarrello`), e propone la cifra
+   salvadanai: `viaEuroCarrello`; lo sconto di chi vende solo su quello che
+   c'e' gia' nel carrello), e propone la cifra
    piu' piccola con la commissione piu' bassa — solo se scende di almeno
    tre punti. PURE sul libro letto (nessuna richiesta parte da qui). */
 const SBARATTO_CONSIGLIO_PUNTI = 3;   // la commissione scende almeno di tanto
@@ -111084,7 +111128,49 @@ function sbarattoPct(l){
   const p = sbarattoTettoDi(l, sbarattoVenditori[String(l.sellerId)]);
   return p > 0 ? p : 0;
 }
+/* LO SCONTO DEL CARRELLO DI ADESSO (23 dic 2026), per `viaEuroScelta`: in
+   cassa coi tetti freschi del server (`sbaratto_tetti` del preventivo, uno
+   per negozio se sono piu' d'uno), nella pagina del carrello coi prezzi e
+   gli sconti che il telefono conosce gia'. Fuori di li' (il consiglio
+   aperto dalla scheda di un articolo solo) niente. null = nessuno sconto. */
+function viaEuroScontoCarrello(){
+  const attiva = v => !!(el(v) && el(v).classList.contains('active'));
+  let fette = [];
+  if (typeof acqDati !== 'undefined' && acqDati && acqDati.tipo === 'set' && attiva('view-acquisto')) {
+    const p = acqDati.preventivo;
+    if (p && p.carrello_negozi)
+      fette = (Array.isArray(p.negozi) ? p.negozi : []).filter(n => n && n.sbaratto_tetti)
+        .map(n => ({tot: Number(n.totale_sats) || 0, tetti: n.sbaratto_tetti, chi: n.venditore_id}));
+    else if (p && p.sbaratto_tetti)
+      fette = [{tot: statoCassa(p, acqDati.via).tot, tetti: p.sbaratto_tetti, chi: setVenditoreCassa()}];
+  } else if (attiva('view-pacco')) {
+    const t = totaleSet(), per = new Map();
+    for (const [id, qta] of setScelte) {
+      const x = listings.find(l => l.id === id);
+      if (!x) continue;
+      const v = negozioDi(id), lordo = artStima(x) * qta, pct = sbarattoPct(x);
+      if (!per.has(v)) per.set(v, {lordo: 0, tetti: {}});
+      const f = per.get(v);
+      f.lordo += lordo;
+      f.tetti[pct] = (f.tetti[pct] || 0) + lordo;
+    }
+    per.forEach((f, v) => fette.push({tot: t.art > 0 ? Math.floor(t.tot * f.lordo / t.art) : 0, tetti: f.tetti, chi: v}));
+  }
+  fette = fette.filter(f => sbarattoPctFette([f]) > 0);
+  return fette.length ? {fette: fette, agio: sbarattoAgio, premioMax: sbarattoPremioMax} : null;
+}
+/* chi offre il cambio, per il foglio del prezzo: chi vende l'articolo, o i
+   negozi del carrello che hanno lo sconto */
+function viaEuroChiOffre(){
+  const l = currentListing;
+  const uno = (l && l.seller) || '';
+  if (typeof viaEuroNelCarrello !== 'function' || !viaEuroNelCarrello()) return uno;
+  const s = viaEuroScontoCarrello();
+  const nomi = s ? s.fette.map(f => nomeNegozio(f.chi)) : [];
+  return nomi.length ? nomi.join(', ') : uno;
+}
 function viaEuroSconto(){
+  if (typeof viaEuroNelCarrello === 'function' && viaEuroNelCarrello()) return viaEuroScontoCarrello();
   const p = sbarattoPct(currentListing);
   return p > 0 ? {pct: p, agio: sbarattoAgio, premioMax: sbarattoPremioMax} : null;
 }
@@ -111485,7 +111571,7 @@ function viaEuroOffertaIn(sats, valuta){
   let oLn = lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
                           valuta, viaEuroMetodiDi(valuta),
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
-                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;
+                          viaEuroSconto(), viaEuroPriorita) : null;
   /* L'ACQUISTO DIVISO (12 dic 2026): nessun salvadanaio basta da solo, due
      insieme si'. Per un oggetto solo: il carrello non si divide */
   if (lnOk && !carrello && typeof viaEuroSdDiviso === 'function') oLn = viaEuroConDiviso(oLn, viaEuroSdDiviso(sdOfferte, sats, perSat, fee, valuta, viaEuroMetodiDi(valuta), false));
@@ -111547,7 +111633,7 @@ function viaEuroOffertaCoin(sats, vc, carrello, ocOk, sd){
     const s = x.righe.length ? viaEuroScelta(x.righe, sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
                        'EUR', viaEuroMetodiDi(vc.cod),
                        typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
-                       carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;
+                       viaEuroSconto(), viaEuroPriorita) : null;
     o = s ? viaEuroCoinDaScelta(s, x.capi[s.id], vc, r) : null;
   }
   if (ocOk && (!o || viaEuroOcQui())) o = viaEuroMenoCaro(o, viaEuroOffertaOc(sats, vc.cod, perSat, fee, vc));
@@ -112366,7 +112452,7 @@ function renderViaEuro(){
     : '<div class="via-euro-sotto">' + esc(nomeM(o.metodi[0])) + '</div>';
   /* LO SCONTO SBARATTO (3 dic 2026, scritte approvate da Andrea col
      piano): il cambio lo offre chi vende, tutto o fino al suo tetto */
-  const chiVende = esc((currentListing && currentListing.seller) || '');
+  const chiVende = esc(viaEuroChiOffre());
   const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(viaEuroFiat(o)) : 0;
   const sotto = o.pieno
     ? (o.scontoSats > 0 ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' · il cambio te lo offre ' + chiVende
@@ -114060,7 +114146,7 @@ async function viaEuroContinuaSd(s){
   const off = viaEuroOfferta(viaEuroSats);
   const sconto = Math.max(0, Number(off && off.id === s.id ? off.scontoSats : s.scontoSats) || 0);
   /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, sera): le righe come
-     startBuySet, accordo o codice compresi (lo sconto non c'e') */
+     startBuySet, accordo o codice compresi */
   const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();
   const offAcc = set ? null : offertaAccettataPer(l.id, true);
   const accId = set ? (acqDati.accordoId || 0) : 0;
@@ -114072,7 +114158,7 @@ async function viaEuroContinuaSd(s){
                                offerta_id: offAcc ? offAcc.id : 0},
                               corpoConsegna(),
                               accId ? {offerta_carrello_id: accId} : corpoCodiceSconto(),
-                              {metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto),
+                              {metodo: 'giroconto', sats_giroconto: viaEuroSats - sconto,
                                salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s),
                               /* L'ACQUISTO DIVISO (12 dic 2026): la prima parte al
                                  posto della scelta, la seconda in `salvadanaio2`; il
@@ -115802,11 +115888,17 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   if (!pr || !pr.pronto) return null;
   const chiesti = sats + (Number(pr.quota_sats) || 0) + (Number(pr.margine_sats) || 0);
   const minimo = Number(p2pOnchainLibro.minSats) || 10000;
-  const polvere = Math.max(0, Math.ceil(ONCHAIN_POLVERE / 2) - Math.floor(chiesti * fee / 2));
   if (chiesti < minimo) return null;
+  /* LO SCONTO DI CHI VENDE ANCHE QUI (23 dic 2026, cantiere sconto-carrello):
+     sul prezzo (`base`), mai sulla quota e sul margine della rete. Vicino al
+     minimo dell'on-chain no, o il deposito scontato ci finirebbe sotto. Il
+     server lo toglie solo a scambio sbloccato (`_sbaratto_oc_sconto`) */
+  const sc0 = typeof viaEuroSconto === 'function' ? viaEuroSconto() : null;
+  const sc = sc0 && chiesti * 0.9 >= minimo ? Object.assign({}, sc0, {base: sats}) : null;
+  const polvere = Math.max(0, Math.ceil(ONCHAIN_POLVERE / 2) - Math.floor(chiesti * (sc ? 0.9 : 1) * fee / 2));
   const o0 = righe.length ? viaEuroScelta(righe, chiesti + polvere, perSat, fee, null, viaEuroNonHo,
                           vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
-                          x => Number(x && x.minuti) || 0) : null;
+                          x => Number(x && x.minuti) || 0, sc) : null;
   const o = o0;
   /* IL SALVADANAIO ON-CHAIN (7 dic 2026): i bitcoin sono gia' versati, e a
      parita' di cifra vince lui sul P2P on-chain. Lo stesso conto degli euro
@@ -115816,7 +115908,7 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   const sd = so ? so.righe : sd0;
   const s0 = sd.length ? viaEuroScelta(sd, chiesti, perSat, fee, null, viaEuroNonHo,
                           vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
-                          x => Number(x && x.minuti) || 0) : null;
+                          x => Number(x && x.minuti) || 0, sc) : null;
   /* (12 dic 2026) nessun salvadanaio on-chain basta da solo: due insieme,
      con la stessa regola contro il P2P on-chain. Un oggetto solo, mai in moneta */
   const s1 = !s0 && !vc && !nelSet && conSo && typeof viaEuroSdDiviso === 'function'
@@ -116235,6 +116327,10 @@ function viaEuroOcNonVa(e){
    (dal foglio del QR prima si chiude la fattura Lightning, come per il P2P
    on-chain), poi l'acquisto. Se l'acquisto non va, l'ordine si annulla. */
 async function viaEuroContinuaSo(s){
+  /* lo sconto $₿aratto di chi vende (23 dic 2026): quello dell'offerta di
+     adesso, o della scelta mostrata, come `viaEuroContinuaSd` */
+  const off = viaEuroOfferta(viaEuroSats);
+  const sconto = s.parti ? 0 : Math.max(0, Number(off && off.id === s.id ? off.scontoSats : s.scontoSats) || 0);
   chiudiFoglioP2P('viaEuroSheet');
   const rip = attesaP2P('Sto preparando il pagamento…');
   let ordine = null;
@@ -116255,6 +116351,8 @@ async function viaEuroContinuaSo(s){
     const r = await fetch(`${API_BASE}/salvadanaio/onchain/compra`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
       body: JSON.stringify(Object.assign({ordine: ordine.id, conto: viaEuroSoId(s.id), metodo: s.metodo}, viaEuroSdCifre(s),
+        /* il deposito scontato: il server lo accetta fin dove copre chi vende */
+        sconto > 0 ? {sats: Number(ordine.importo_sats) - sconto} : {},
         /* l'acquisto diviso (12 dic 2026): la prima parte e la seconda */
         s.parti ? {conto: s.parti[0].conto, metodo: s.parti[0].metodo, euro: s.parti[0].euro,
                    salvadanaio2: {conto: s.parti[1].conto, sats: s.parti[1].sats,

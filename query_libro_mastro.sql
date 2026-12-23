@@ -29,7 +29,9 @@ SELECT '1) ARITMETICA DELLA TESTATA (deve essere vuoto)' AS controllo;
 -- Il carrello pagato con $₿aratto (fattura_scade > 0, 18 dic 2026): il
 -- prezzo è la cifra di Mostro, MAI sotto l'atteso e sopra al più
 -- dell'avanzo ammesso (il più largo fra 3% e 1,5 € al cambio
--- dell'ordine, minimo 10) più 20 sats di resti
+-- dell'ordine, minimo 10) più 20 sats di resti.
+-- Lo sconto $₿aratto di chi vende (23 dic 2026) si riaggiunge al sat,
+-- da `sbaratto_ordini`, nel carrello e on-chain
 SELECT o.id, o.prezzo_sats, SUM(r.unitario_sats*r.quantita) AS lordo,
        o.sconto_sats, o.accordo_sats, o.spedizione_sats, o.protezione_sats,
        SUM(r.unitario_sats*r.quantita) - o.sconto_sats - o.accordo_sats
@@ -38,14 +40,17 @@ SELECT o.id, o.prezzo_sats, SUM(r.unitario_sats*r.quantita) AS lordo,
   FROM ordini o JOIN ordine_righe r ON r.ordine_id = o.id
  GROUP BY o.id
 HAVING (COALESCE(o.fattura_scade, 0) = 0
-        AND o.prezzo_sats <> SUM(r.unitario_sats*r.quantita) - o.sconto_sats
+        AND o.prezzo_sats + COALESCE((SELECT s.sconto_sats FROM sbaratto_ordini s
+                                       WHERE s.ordine_id = o.id), 0) <> SUM(r.unitario_sats*r.quantita) - o.sconto_sats
                              - o.accordo_sats
                              + o.spedizione_sats + o.protezione_sats)
     OR (COALESCE(o.fattura_scade, 0) > 0
-        AND (o.prezzo_sats < SUM(r.unitario_sats*r.quantita) - o.sconto_sats
+        AND (o.prezzo_sats + COALESCE((SELECT s.sconto_sats FROM sbaratto_ordini s
+                                       WHERE s.ordine_id = o.id), 0) < SUM(r.unitario_sats*r.quantita) - o.sconto_sats
                              - o.accordo_sats
                              + o.spedizione_sats + o.protezione_sats
-             OR o.prezzo_sats - (SUM(r.unitario_sats*r.quantita)
+             OR o.prezzo_sats + COALESCE((SELECT s.sconto_sats FROM sbaratto_ordini s
+                                       WHERE s.ordine_id = o.id), 0) - (SUM(r.unitario_sats*r.quantita)
                                  - o.sconto_sats - o.accordo_sats
                                  + o.spedizione_sats + o.protezione_sats)
                 > 20 + MAX(10,
@@ -63,11 +68,14 @@ SELECT '2) ARITMETICA DEL MONO (deve essere vuoto)' AS controllo;
 -- divisione a ritroso di _righe_ordine, che riaggiunge sconto_sats:
 -- (prezzo − spedizione − protezione + sconto) si divide esatta per i pezzi.
 -- Tranne i mono pagati con $₿aratto (fattura_scade > 0, 18 dic 2026): lì
--- il prezzo è il deposito di chi vende i sats e per i pezzi non si divide
+-- il prezzo è il deposito di chi vende i sats e per i pezzi non si divide.
+-- On-chain (fattura_scade = 0) lo sconto $₿aratto si riaggiunge
 SELECT id, quantita, sconto_sats, prezzo_sats FROM ordini
  WHERE annuncio_id <> 0 AND quantita > 1
    AND COALESCE(fattura_scade, 0) = 0
-   AND (prezzo_sats - spedizione_sats - protezione_sats + sconto_sats)
+   AND (prezzo_sats - spedizione_sats - protezione_sats + sconto_sats
+        + COALESCE((SELECT s.sconto_sats FROM sbaratto_ordini s
+                     WHERE s.ordine_id = ordini.id), 0))
        % quantita <> 0;
 
 SELECT '3) SCONTI FUORI SCALA (deve essere vuoto)' AS controllo;

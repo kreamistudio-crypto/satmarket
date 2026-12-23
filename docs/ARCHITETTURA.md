@@ -41044,7 +41044,8 @@ il foglio `estrazioneSheet`).
   annullata e pagata, perché `sbaratto`) un deposito scontato pagato senza
   riga in `giroconti`. Il telefono: `viaEuroScelta(..., sconto)` fa lo
   stesso conto; `sbarattoGratis` accende il bollino solo a chi vede
-  «Non hai sats?». Solo Lightning. LO SCAMBIO GIUSTO (3 dic 2026, revisione):
+  «Non hai sats?». Fino al 23 dic 2026 solo Lightning e un articolo alla
+  volta (vedi sotto, «ANCHE NEL CARRELLO E ON-CHAIN»). LO SCAMBIO GIUSTO (3 dic 2026, revisione):
   il premio vale solo da una vendita `pending` o presa, in EUR o CHF
   (`_premio_ordine_p2p`, None = niente sconto; un ordine che la fotografia
   non ha si aspetta 8 s con `_premio_ordine_p2p_fresco`), e un deposito
@@ -41080,6 +41081,25 @@ il foglio `estrazioneSheet`).
   (`toccaSbarattoRiquadro`); la «i» riapre i passi. Niente spunta nei
   Filtri. La proposta del bot: `SBARATTO_SCONTO_PROPOSTA` = 10.
   Il perché: CANTIERI, «Lo sconto $₿aratto per articolo».
+  ANCHE NEL CARRELLO E ON-CHAIN (23 dic 2026, cantiere sconto-carrello).
+  Carrello: `sbaratto_tetti_righe` divide il lordo per tetto ({percento:
+  sats}, 0 = chi non offre), `sbaratto_sconto_massimo_righe` pesa ogni
+  tetto sulla sua parte; il preventivo porta `sbaratto_tetti` (per negozio
+  se sono più d'uno) e il telefono ne fa le `fette` di `viaEuroScelta`
+  (`viaEuroScontoCarrello`, `sbarattoScontoFette`: stesse operazioni nello
+  stesso ordine). Con più negozi lo sconto si divide con `sconti_negozi`
+  in proporzione ai massimi e ogni ordine ha la sua riga in
+  `sbaratto_ordini`; una fattura sola, quindi giroconto e scambio si
+  cercano sul gruppo (`_sbaratto_ordini_uniti`), e il deposito scontato
+  pagato da un wallet incassa anche i fratelli e rimborsa chi scontava.
+  On-chain: `onchain_ordini` resta a prezzo INTERO e lo sconto misurato
+  alla presa (`p2p_onchain_prendi` o `/api/salvadanaio/onchain/compra` con
+  `sats`) sta in `sbaratto_oc`; `_sbaratto_oc_sconto` lo dà solo quando lo
+  scambio ha sbloccato i sats (`_via_euro_oc_sbloccato`), e lì
+  `onchain_controlla` abbassa `prezzo_sats` e `importo_sats` nello stesso
+  CAS di 'pagato'. Il libro mastro riaggiunge `sbaratto_ordini` alle due
+  aritmetiche (testata e mono). Il perché: CANTIERI, «Lo sconto $₿aratto
+  nel carrello e on-chain».
   DAL 22 DIC 2026 SI VEDE E SI FILTRA («$₿ARATTO SCONTATO», cantiere
   sbaratto-scontato): `sbarattoConSconto(l)` (gemello di `_where_sbaratto`)
   mette `sbarattoRiga()` nel cartellino del prezzo (dal pomeriggio,
