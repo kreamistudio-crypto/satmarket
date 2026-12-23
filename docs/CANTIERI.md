@@ -105338,3 +105338,9 @@ COSA CAMBIA. Solo `assistente/sapere.md` (e `conoscenza.md` rifatto): un paragra
 DECISO. Il paragrafo è breve e ha la domanda come titolo: con BM25 un pezzo lungo perde anche quando ha la risposta.
 
 PROVATO. La funzione di scelta presa dal flusso vero, su `conoscenza.md` prima e dopo: per «Dove ricevo gli euro?» il pezzo nuovo è il primo. Mai provato con una risposta vera di Tappo: legge da main, quindi dopo la promozione.
+
+## L'elenco dell'ordine si apre dal riquadro in cima (23 dic 2026, cantiere ordine-chiuso, issue #74; Andrea: «il dettaglio di ogni prodotto lo devi far vedere solamente quando io clicco in alto sulla foto […] non mi devi mostrare il muro di testo lì sotto»)
+
+DECISO. `riquadroOggettoHTML`: il riquadro con foto e titolo è il `<summary>` di un `<details>` chiuso, con la freccetta «›» degli altri cassetti e nessun testo nuovo. L'elenco esce lì sotto, prima dei passi. Vale per la pagina in euro (Lightning, on-chain, salvadanaio), per chi compra in sats e per chi vende. Con niente da elencare (un articolo solo in sats) il riquadro resta quello di prima, senza freccetta. Il moderatore tiene l'elenco aperto: in disputa gli serve.
+APERTO O CHIUSO. `elencoOrdineAperto` ricorda la pagina aperta, perché l'orologio e i gesti la ridisegnano da soli; rientrando nell'ordine è chiuso di nuovo.
+PROVATO. `prove_ordine_carrello`; nel browser vero tocco, ridisegno e rientro nelle quattro pagine. MAI visto su un telefono vero.

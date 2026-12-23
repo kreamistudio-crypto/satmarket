@@ -13729,7 +13729,6 @@
     font-size:13px;font-weight:600;color:var(--ink-soft)}
   .ord-conto div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
   .ord-conto .tot{font-weight:800;color:var(--ink)}
-  .pe .ord-righe{margin-top:18px}
   .ord-negozio{margin:18px 0 -8px;font-size:13px;font-weight:800;color:var(--ink)}
   /* Il nuovo ordine del dettaglio (lug 2026): data discreta sotto la
      foto, titolo con la condizione accanto, luogo come testo nudo,
@@ -17571,6 +17570,13 @@
   .pe-ogg .ord-foto{width:52px;height:52px;flex:none;border-radius:10px;font-size:28px}
   .pe-ogg b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15.5px;line-height:1.25}
   .pe-ogg small{color:var(--muted);font-weight:600;font-size:13px}
+  /* il riquadro che apre l'elenco (23 dic 2026, #74): vedi `riquadroOggettoHTML` */
+  .pe-apri{margin:0 0 16px}
+  .pe-apri > summary{list-style:none;cursor:pointer;margin:0;-webkit-tap-highlight-color:transparent}
+  .pe-apri > summary::-webkit-details-marker{display:none}
+  .pe-apri > summary > div{flex:1;min-width:0}
+  .pe-apri .pe-fr{flex:none;color:var(--muted);font-size:24px;line-height:1;padding:0 4px;transition:transform .15s}
+  .pe-apri[open] > summary .pe-fr{transform:rotate(90deg)}
   .pe .logo-sb{color:var(--ink);font-size:18px}
   .ord-verbo .logo-sb{color:var(--ink);font-size:15px}
   #viaEuroTit .logo-sb{color:var(--ink);font-size:24px}
@@ -58838,6 +58844,22 @@ function zonaOrdine(o){
   const dove = 'in ' + (etichettaZona(z, o.domesticoSped) || '');
   return dove + (nome ? ` (${esc(nome)})` : '');
 }
+/* IL RIQUADRO DELL'OGGETTO, CHE APRE L'ELENCO (23 dic 2026, #74; Andrea: «il
+   dettaglio di ogni prodotto lo devi far vedere solamente quando io clicco in
+   alto sulla foto […] non mi devi mostrare il muro di testo lì sotto»). In
+   cima alla pagina di un ordine: foto, titolo, «da chi · quanto» (`testo`).
+   Con un elenco (`dentro`) e' un cassetto chiuso, con la freccetta; senza e'
+   il riquadro di sempre. `chiave` = quale pagina: chi l'ha aperto lo ritrova
+   aperto quando la pagina si ridisegna da sola (l'orologio, un gesto), e
+   rientrando nell'ordine e' chiuso di nuovo. */
+let elencoOrdineAperto = '';
+function riquadroOggettoHTML(foto, testo, dentro, chiave){
+  if (!dentro) return '<div class="pe-ogg">' + foto + '<div>' + testo + '</div></div>';
+  return '<details class="pe-apri"' + (elencoOrdineAperto === String(chiave) ? ' open' : '')
+    + ` ontoggle="elencoOrdineAperto = this.open ? '${esc(String(chiave))}' : ''">`
+    + '<summary class="pe-ogg">' + foto + '<div>' + testo + '</div><span class="pe-fr" aria-hidden="true">›</span></summary>'
+    + dentro + '</details>';
+}
 /* I PEZZI DI UN ORDINE A RIGHE, in elenco (23 set 2026, ritocco di
    Andrea): «2 × Titolo» — la quantita' in testa SEMPRE, anche 1 (24 set
    2026, al posto del puntino) — e il prezzo del pezzo a destra.
@@ -59481,8 +59503,8 @@ function testaPassiOrdineHTML(o){
                         : (o.state === 'released' ? 'incassato ' : 'incassi '))
     + (CONCLUSI.includes(o.state) ? cifraDoppiaOrdine(o, sats) : cifraOrdine(o, sats)) + incisoConto(o, !compro);
   return '<div class="pe-num">' + numeroOrdine(o) + '</div>'
-    + '<div class="pe-ogg">' + fotoOrdine(o) + '<div><b>' + esc(o.listing.title) + '</b><small>'
-    + (altro ? (compro ? 'da ' : 'a ') + esc(altro) + ' · ' : '') + conto + '</small></div></div>';
+    + riquadroOggettoHTML(fotoOrdine(o), '<b>' + esc(o.listing.title) + '</b><small>'
+      + (altro ? (compro ? 'da ' : 'a ') + esc(altro) + ' · ' : '') + conto + '</small>', righeOrdine(o), o.id);
 }
 function passiOrdineHTML(vista){
   return '<ol class="pe-passi">' + vista.steps.map((st, i) => {
@@ -59522,6 +59544,9 @@ function openOrder(id){
     digDoc = null;
     digCorreggo = 0;
   }
+  /* si ENTRA (un altro ordine, o dalla lista): l'elenco e' chiuso */
+  if (!currentOrder || currentOrder.id !== id
+      || document.querySelector('.view.active')?.id !== 'view-ordine') elencoOrdineAperto = '';
   currentOrder = orders.find(o=>o.id===id);
   const o = currentOrder, s = o.state;
   stellaScelta = 0;   // il voto non inviato non sopravvive al cambio d'ordine
@@ -59961,8 +59986,10 @@ function openOrder(id){
       ${/* il SET: l'elenco dei pezzi con gli unitari fotografati —
            qui la media «pezzi × unitario» mentirebbe. Dal 23 set 2026
            e' un elenco staccato dal prezzo, la quantita' in testa a
-           ogni riga (24 set): `righeOrdine` */''}
-      ${vistaA ? '' : righeOrdine(o)}
+           ogni riga (24 set): `righeOrdine`. Chi compra e chi vende
+           lo aprono dal riquadro in cima (23 dic); qui resta al
+           moderatore */''}
+      ${vistaA || vistaPassi ? '' : righeOrdine(o)}
       ${!vistaA && o.scontoSats>0 ? `<div class="eur-hint" style="margin-top:-6px">🎁 Sconto sugli articoli${o.scontoPct?` −${o.scontoPct}%`:''}: <b>−${cifraOrdine(o, o.scontoSats)}</b> sul prezzo qui sopra</div>` : ''}
       ${/* la tariffa che il negozio ha offerto: il conto quadra anche
             senza dirlo (la riga qui sotto non nomina nessuna
@@ -113266,6 +113293,7 @@ function viaEuroRileggiOc(leggi){
   return viaEuroOrma.endsWith(':rete') ? caricaOnchainDaPagare() : leggi();
 }
 function viaEuroSegui(id){
+  elencoOrdineAperto = '';
   viaEuroSeguo = id;
   viaEuroOrma = '';
   viaEuroPaginaIntera(viaEuroSoImp(id) || viaEuroOcId(id));
@@ -113994,11 +114022,11 @@ function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){
   }).join('');
   return '<div class="pe"' + (id ? ' id="' + id + '"' : '') + (orma ? ' data-orma="' + esc(orma) + '"' : '') + '>'
     + '<div class="pe-num">' + numeroOrdine(o) + '</div>'
-    + '<div class="pe-ogg">' + fotoOrdine(o) + '<div><b>' + esc(o.listing.title) + '</b><small>'
+    + riquadroOggettoHTML(fotoOrdine(o), '<b>' + esc(o.listing.title) + '</b><small>'
     + (chi ? 'da ' + esc(chi) + ' · ' : '') + (pagato ? 'pagato ' : 'paghi ') + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(p) : String(p.euro))) + ' ' + viaEuroSegno(p) + ' con '
-    + viaEuroLogo() + '</small></div></div>'
+    + viaEuroLogo() + '</small>', elencoEuroHTML(o, p), o.id)
     + '<ol class="pe-passi">' + passi + '</ol>'
-    + riquadro + elencoEuroHTML(o, p) + '</div>';
+    + riquadro + '</div>';
 }
 function viaEuroRiprendiP2P(o){
   if (!o || !o.viaEuro || o.lato !== 'compro') return '';
@@ -116643,15 +116671,16 @@ function viaEuroFoglioOcHTML(r){
       + st.t + '</b>' + (st.d ? '<small>' + st.d + '</small>' : '') + '</div></li>';
   }).join('');
   const chi = ordine.voltoVenditore.nome ? String(ordine.voltoVenditore.nome).trim() : '';
-  const ogg = ocOrd && ocOrd.titolo ? '<div class="pe-ogg">' + fotoOrdine(ordine) + '<div><b>' + esc(ocOrd.titolo)
+  const ogg = ocOrd && ocOrd.titolo ? riquadroOggettoHTML(fotoOrdine(ordine), '<b>' + esc(ocOrd.titolo)
     + '</b><small>' + (chi ? 'da ' + esc(chi) + ' · ' : '') + 'paghi '
-    + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(p) : String(p.euro))) + ' ' + viaEuroSegno(p) + ' con ' + viaEuroLogo() + '</small></div></div>' : '';
+    + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(p) : String(p.euro))) + ' ' + viaEuroSegno(p) + ' con ' + viaEuroLogo() + '</small>',
+    elencoEuroHTML(ordine, p), 'oc' + r.id) : '';
   return '<div class="pe">' + ogg + '<ol class="pe-passi">' + passi + '</ol>'
     /* i bitcoin sono partiti e l'ordine nasce alla prima conferma */
     + (r && r.stato === 'rilasciato'
        ? '<div class="pe-card ok"><h3>Pagato ✓</h3>'
          + '<p>Aspettiamo la conferma della rete, di solito una decina di minuti. Poi l\'ordine compare in «Ordini».</p></div>'
-       : viaEuroPassoOrdine(p).html) + (ocOrd ? elencoEuroHTML(ordine, p) : '') + '</div>';
+       : viaEuroPassoOrdine(p).html) + '</div>';
 }
 function renderViaEuroPassoOc(){
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');

@@ -314,7 +314,7 @@ Lo sconto del negozio nel conto in euro di $₿aratto (dal 23 dicembre 2026): se
 <!-- pezzo libro-052 | libro -->
 ## Libro · Comprare nel mercatino (31/67)
 
-Il carrello pagato con $₿aratto e l'elenco nell'ordine. Dal 23 dicembre 2026, dopo «Ho inviato gli euro» il riquadro dice «Fatto, ordine in elaborazione» («Stiamo controllando il pagamento. Puoi chiudere l'app, ti avvisiamo noi.») e tornando indietro si arriva a «Ordini», non più al carrello. Il carrello pagato con $₿aratto si svuota da solo appena nasce l'ordine, su tutti i telefoni della persona: non bisogna svuotarlo a mano e non si rischia di pagarlo due volte. Se quell'ordine si annulla o scade senza essere pagato, gli articoli tornano nel carrello da soli; se intanto si è cominciato un carrello in un altro negozio, tornano quando quello si svuota. Un carrello nuovo fatto mentre si aspetta resta dov'è. Con la fattura in sats non cambia niente: il carrello resta finché non si paga. Nella stessa pagina c'è l'elenco di tutto quello che si è comprato: ogni articolo con la foto, la quantità e il prezzo in euro, il premio fedeltà se c'è, e il conto (sconto, accordo, spedizione, commissione $₿aratto, totale). Se il carrello aveva più negozi, l'elenco è diviso negozio per negozio, perché il pagamento è uno solo per tutti. L'elenco con le foto lo vedono anche chi compra in sats e chi vende.
+Il carrello pagato con $₿aratto e l'elenco nell'ordine. Dal 23 dicembre 2026, dopo «Ho inviato gli euro» il riquadro dice «Fatto, ordine in elaborazione» («Stiamo controllando il pagamento. Puoi chiudere l'app, ti avvisiamo noi.») e tornando indietro si arriva a «Ordini», non più al carrello. Il carrello pagato con $₿aratto si svuota da solo appena nasce l'ordine, su tutti i telefoni della persona: non bisogna svuotarlo a mano e non si rischia di pagarlo due volte. Se quell'ordine si annulla o scade senza essere pagato, gli articoli tornano nel carrello da soli; se intanto si è cominciato un carrello in un altro negozio, tornano quando quello si svuota. Un carrello nuovo fatto mentre si aspetta resta dov'è. Con la fattura in sats non cambia niente: il carrello resta finché non si paga. Toccando il riquadro in alto, quello con la foto e il titolo (ha una freccetta), si apre l'elenco di tutto quello che si è comprato: ogni articolo con la foto, la quantità e il prezzo in euro, il premio fedeltà se c'è, e il conto (sconto, accordo, spedizione, commissione $₿aratto, totale). Se il carrello aveva più negozi, l'elenco è diviso negozio per negozio, perché il pagamento è uno solo per tutti. L'elenco è chiuso finché non si tocca il riquadro. Con più articoli funziona allo stesso modo anche per chi compra in sats e per chi vende.
 
 <!-- pezzo libro-053 | libro -->
 ## Libro · Comprare nel mercatino (32/67)
@@ -5679,7 +5679,7 @@ pubblico: no
 ## Novità · 2026-12-23 · ordine-carrello
 
 frase: Quando paghi un carrello con $₿aratto, il carrello si svuota da solo e torni nei tuoi ordini. E nell'ordine trovi l'elenco di tutto quello che hai comprato: foto, quantità, prezzi e premio fedeltà. Se il pagamento salta, gli articoli tornano nel carrello.
-dove: carrello → $₿aratto → «Ho inviato gli euro»; poi Ordini → l'ordine.
+dove: carrello → $₿aratto → «Ho inviato gli euro»; poi Ordini → l'ordine → tocca il riquadro in alto.
 leva: nessuna
 pubblico: sì
 

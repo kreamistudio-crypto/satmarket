@@ -16393,7 +16393,7 @@ def prove_righe_ordine():
     prova("il dettaglio disegna i pezzi dalla fabbrica, una volta sola",
           # (4 dic 2026) nella pagina di chi paga in euro (bozza A) il
           # conto in sats tace
-          (1, 1), (det.count("${vistaA ? '' : righeOrdine(o)}"),
+          (1, 1), (det.count("${vistaA || vistaPassi ? '' : righeOrdine(o)}"),
                    mini.count("righeOrdine(o)}")))
     prova("...e la prosa attaccata di prima non c'e' piu'", [],
           [x for x in ("join('<br>')", "o.righe.map(")
@@ -157497,6 +157497,8 @@ const P = new Proxy({}, {
 // LA PAGINA A PASSI (6 dic 2026, passi-ovunque): i suoi giudici veri,
 // chiusi nello stesso Proxy (quel che non e' loro risponde vuoto)
 globalThis.RIQ_QUI = '<!--riq-qui-->';
+globalThis.righeOrdine = () => ""; // un articolo solo: niente elenco (#74)
+globalThis.document = {querySelector: () => null};   // chi entra nell'ordine (#74)
 globalThis.RIQ_ORDINE = ['vendita', 'conferma', 'disputa', 'voto'];
 globalThis.P2P_MESI_BREVI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
 globalThis.cifraOrdine = (o, s) => fmt(s) + ' sats';
@@ -157552,7 +157554,8 @@ console.log(JSON.stringify(esiti));
                   # (12 dic 2026) i giudici della consegna a mano
                   "function consegnatoAMano(o){", "function spedAManoOrdine(o){",
                   "function giornoCorto(ts){", "function ilGiorno(ts){",
-                  "function riquadroOrdineSemplice(o, s, testa){", "function testaPassiOrdineHTML(o){",
+                  "function riquadroOrdineSemplice(o, s, testa){", "function riquadroOggettoHTML(foto, testo, dentro, chiave){",
+                  "function testaPassiOrdineHTML(o){",
                   # (16 dic 2026) il concluso dice euro e sats insieme
                   "function cifraDoppiaOrdine(o, sats){",
                   "function passiOrdineHTML(vista){", "function riquadroPassiOrdineHTML(rq){",
@@ -243916,6 +243919,7 @@ console.log(JSON.stringify({
                   "function viaEuroPaginaPagata(o, p, base){", "function consegnaEuroDetta(o){",
                   "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){",
                   "function viaEuroFiat(o){", "function viaEuroSegno(o){",
+                  "function riquadroOggettoHTML(foto, testo, dentro, chiave){",
                   "function elencoEuroHTML(o, p){"))
               + r"""
 const righe = h => (h.match(/<r>[^<]*<\/r>/g) || []).map(x => x.slice(3, -4));
@@ -256799,7 +256803,8 @@ console.log(JSON.stringify(r));
                    "function viaEuroOcComeLn(r){", "function viaEuroOcDiOrdine(ocId){",
                    "function viaEuroPagatoOc(o){", "function viaEuroOcComeOrdine(oc){",
                    "function cardEuroOnchain(o, r, passo){", "function cardOnchainDaPagare(o){",
-                   "function viaEuroFoglioOcHTML(r){", "function viaEuroAspettaRete(r){",
+                   "function riquadroOggettoHTML(foto, testo, dentro, chiave){",
+                  "function viaEuroFoglioOcHTML(r){", "function viaEuroAspettaRete(r){",
                    "function viaEuroRileggiOc(leggi){", "function viaEuroSoImp(id){",
                    "function viaEuroSoRigaDi(a){", "function viaEuroSoRigaDiParti(lista){",
                    "function viaEuroSoAcquistiDi(n){", "function renderViaEuroPassoSo(){",
@@ -269604,6 +269609,7 @@ def prove_ordine_carrello():
     funzioni = ("function cifraOrdine(o, sats, nuda){", "function righeOrdine(o){",
                 "function elencoRigheOrdine(o, righe, cifra){", "function rigaPremioOrdine(o){",
                 "function elencoEuroHTML(o, p){", "function viaEuroOcComeOrdine(oc){",
+                "function riquadroOggettoHTML(foto, testo, dentro, chiave){",
                 "function primoNomeParte(o, lato){", "function viaEuroChiConsegna(o){",
                 "function viaEuroFiat(o){", "function viaEuroSegno(o){",
                 "function elencoPremi(premi, fa){", "function _resaCifraOrdine(o, sats, nuda){",
@@ -269628,7 +269634,7 @@ const ln = {id: 9, foto0: 'v.jpg', qta: 3, righe: [], cambioOrdine: 100000, list
 const p = {euro: 51.19, fiat: 'EUR'};
 /* LE RIGHE SOMMANO (rilettura della promozione): quel che si legge sopra il
    totale, sommato, e' il totale. `lista` = gli ordini in memoria */
-let orders = [];
+let orders = [], elencoOrdineAperto = '';
 const somma = (o, p, lista) => { orders = lista || [];
   const v = nudo(elencoEuroHTML(o, p));
   const n = v.map(x => { const m = x.match(/(−?)([\d.]+),(\d\d) €$/); return m ? (m[1] ? -1 : 1) * Number(m[2].replace(/\./g, '') + m[3]) : 0; });
@@ -269660,6 +269666,9 @@ console.log(JSON.stringify({
   muto: elencoEuroHTML(Object.assign({}, oc, {cambioOrdine: 0}), p).replace(/<[^>]*>/g, ' '),
   vecchio: elencoEuroHTML(viaEuroOcComeOrdine(null), p),
   pagina: paginaEuroHTML(ln, p, {steps: [], progress: 0}, '[riquadro]', false, '', ''),
+  aperta: (elencoOrdineAperto = '9', [ln, Object.assign({}, ln, {id: 90})].map(x =>
+    /<details class="pe-apri" open/.test(paginaEuroHTML(x, p, {steps: [], progress: 0}, '', false, '', '')))),
+  senza: riquadroOggettoHTML('F', 'T', '', 9),
   sats: righeOrdine({righe: oc.righe, premiFedelta: [{premio: 'Borsa'}]}),
   nomi: [primoNomeParte(ln, 'venditore'), primoNomeParte(ln, 'compratore'), viaEuroChiConsegna(ln)]
 }));
@@ -269700,8 +269709,28 @@ console.log(JSON.stringify({
     prova("...un articolo solo in tre pezzi ha la sua riga",
           ["[foto:v.jpg] 3 × Vaso 30,00 €", "Commissione $₿aratto 0,00 €"][:1], b["solo"][:1])
     prova("...un ordine on-chain di ieri, senza righe, resta senza elenco", "", b["vecchio"])
-    prova("la pagina in euro lo porta sotto il riquadro del passo", True,
-          0 < b["pagina"].index("[riquadro]") < b["pagina"].index('<ul class="ord-righe'))
+    # CHIUSO, NEL RIQUADRO IN CIMA (23 dic 2026, Andrea: «solamente quando io
+    # clicco in alto sulla foto […] non mi devi mostrare il muro di testo»)
+    pg = b["pagina"]
+    prova("l'elenco sta nel riquadro in cima, chiuso, con la freccetta, e sotto "
+          "il passo non c'e' piu' niente", [True, True, True, True],
+          ['<details class="pe-apri" ontoggle=' in pg,
+           pg.index('<summary class="pe-ogg">') < pg.index("[foto:v.jpg]")
+           < pg.index('class="pe-fr"') < pg.index("</summary>") < pg.index('<ul class="ord-righe')
+           < pg.index("</details>") < pg.index("[riquadro]"),
+           pg.count('<ul class="ord-righe') == 1, pg.endswith("[riquadro]</div>")])
+    prova("...aperto resta aperto se la pagina si ridisegna, solo quell'ordine",
+          [True, False], b["aperta"])
+    prova("...senza niente da aprire e' il riquadro di sempre, senza freccetta",
+          '<div class="pe-ogg">F<div>T</div></div>', b["senza"])
+    prova("...e chi rientra lo ritrova chiuso", [True, True],
+          ["?.id !== 'view-ordine') elencoOrdineAperto = '';" in _fn_js(mini, "function openOrder(id){"),
+           "elencoOrdineAperto = '';" in _fn_js(mini, "function viaEuroSegui(id){")])
+    prova("lo stesso riquadro on-chain, in sats e per chi vende; l'elenco sempre "
+          "aperto resta solo al moderatore", [True, True, True],
+          ["elencoEuroHTML(ordine, p), 'oc' + r.id)" in _fn_js(mini, "function viaEuroFoglioOcHTML(r){"),
+           "righeOrdine(o), o.id);" in _fn_js(mini, "function testaPassiOrdineHTML(o){"),
+           "${vistaA || vistaPassi ? '' : righeOrdine(o)}" in mini])
     prova("chi compra in sats e chi vende: lo stesso elenco con le foto e il premio",
           [True, True, True], ["[foto:k.jpg]" in b["sats"], "sats</span>" in b["sats"],
                                "<b>Borsa</b>" in b["sats"]])
