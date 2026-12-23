@@ -252177,7 +252177,14 @@ console.log(JSON.stringify(c));
           [out[6] if out else None, "⏸️ Salvadanaio in pausa" in pausa, "BTC −12%" in pausa,
            "BTC è sceso più del 10% da quando hai scelto la soglia. Riparte da solo quando torna dentro." in pausa,
            "▶️ Riparti dal prezzo di oggi" in pausa, out[8] if out else None])
-    # LE CIFRE E «A PREZZO» (23 dic 2026, #64, bozza approvata da Andrea)
+    # LE CIFRE E «A PREZZO» (23 dic 2026, #64, bozza approvata da Andrea); a
+    # quanto si vende e' a tabellina (#81)
+    def tab(titolo, adesso, limite=None):
+        riga = lambda c, n, x: (f'<tr{c}><th scope="row">{n}</th><td>{x[0]} €</td><td><b>{x[1]} €</b></td></tr>')
+        return (f'<div class="sd-para-inc"><div class="sd-para-inc-t">💰 {titolo}</div><table class="sd-para-tab"><tr><td></td>'
+                '<th scope="col">se BTC è a</th><th scope="col">vendi a circa</th></tr>'
+                + (riga("", "Adesso", adesso) if adesso else "")
+                + (riga(' class="mio"', "Al limite", limite) if limite else "") + "</table></div>")
     si = ", <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna "
     prova("COL CAMBIO la frase dice gli euro a cui scatta (dalla partenza se la scelta e' gia' "
           "salvata) e a quanto si vende: prezzo / (1 − premio), 44.400 e non 44.000",
@@ -252185,11 +252192,11 @@ console.log(JSON.stringify(c));
            "Se BTC sale sopra <b>49.350 €</b>" + si + "sotto.",
            "Se BTC sale sopra <b>49.350 €</b> o scende sotto <b>42.300 €</b>" + si + "dentro.",
            "Se BTC scende sotto <b>45.000 €</b>" + si + "sopra.",
-           "Se BTC scende sotto <b>40.000 €</b>" + si + 'sopra.<div class="sd-para-inc">💰 Col tuo premio '
-           "del 10% vendi a circa <b>52.200 €</b> per BTC adesso, e a circa <b>44.400 €</b> quando BTC è al limite.</div>",
+           "Se BTC scende sotto <b>40.000 €</b>" + si + 'sopra.'
+           + tab("Col tuo premio del 10%", ("47.000", "52.200"), ("40.000", "44.400")),
            "BTC adesso è sotto <b>50.000 €</b>: <b>il salvadanaio resta fermo</b>. Riparte da solo quando BTC torna sopra.",
-           'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.<div class="sd-para-inc">'
-           "💰 Col tuo sconto del 3% vendi a circa <b>45.600 €</b> per BTC adesso.</div>",
+           'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.'
+           + tab("Col tuo sconto del 3%", ("47.000", "45.600")),
            "Scrivi il prezzo di BTC sotto cui non vuoi vendere.",
            "Adesso vale il paracadute in percentuale. Scrivi un prezzo per cambiarlo.",
            "Adesso vale il paracadute a prezzo: <b>40.000 €</b>. Scegli una percentuale per cambiarlo."],
@@ -252212,9 +252219,8 @@ console.log(JSON.stringify(c));
           [40_000, 40_000, 40_000, 0, 0, 0, 0, 0, 40_000], out[11])
     # (23 dic 2026, #81, due pareri di un tester) i prezzi che incassi anche
     # sull'altra faccia; la cifra scritta a mano restava li' senza salvarsi
-    inc = "💰 Col tuo premio del 10% vendi a circa <b>52.200 €</b> per BTC adesso, e a circa <b>"
     prova("A QUANTO VENDI si legge anche in «In percentuale» quando vale il prezzo, col suo limite",
-          True, inc + "44.400 €</b> quando BTC è al limite." in altra)
+          True, tab("Col tuo premio del 10%", ("47.000", "52.200"), ("40.000", "44.400")) in altra)
     prova("«Nessuna» piu' stretta: lo spazio va alle percentuali", True,
           ".sd-para-v.zero{flex:0 0 auto;padding-inline:5px;font-size:11.5px;" in m)
     scrive = _node_banco(
