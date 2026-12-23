@@ -25649,7 +25649,10 @@ def _tabelle_salvadanaio(con) -> None:
                       ("para_su", "INTEGER DEFAULT 0"), ("para_giu", "INTEGER DEFAULT 0"),
                       ("para_partenza", "REAL DEFAULT 0"), ("para_oltre", "INTEGER DEFAULT 0"),
                       ("para_lettura", "INTEGER DEFAULT 0"), ("para_fermo", "INTEGER DEFAULT 0"),
-                      ("para_scarto", "REAL DEFAULT 0"), ("para_avviso", "INTEGER DEFAULT 0")):
+                      ("para_scarto", "REAL DEFAULT 0"), ("para_avviso", "INTEGER DEFAULT 0"),
+                      # (23 dic 2026, #64) «A prezzo»: gli euro sotto cui non
+                      # si vende; 0 = il paracadute e' in percentuale
+                      ("para_prezzo", "INTEGER DEFAULT 0")):
         if col not in gia:
             con.execute(f"ALTER TABLE salvadanaio_conti ADD COLUMN {col} {tipo}")
     con.execute(
@@ -26486,8 +26489,9 @@ async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
         # cambio del server di adesso, e si rifa' solo se le soglie cambiano
         _imp = globals().get("salvadanaio_paracadute_imposta")
         if _imp and globals().get("SALVADANAIO_PARACADUTE") and "paracadute" in d:
+            _pz = globals().get("salvadanaio_paracadute_prezzo_da")
             _imp(con, int(user["id"]), salvadanaio_paracadute_soglie(d.get("paracadute")),
-                 cambio_noto_ora())
+                 cambio_noto_ora(), _pz(d.get("paracadute")) if _pz else 0)
         con.commit()
         _para = globals().get("salvadanaio_paracadute_stato")
         para = _para(_conto_salvadanaio(con, int(user["id"]))) if _para else {"attivo": False}
@@ -57331,7 +57335,8 @@ def _leve_stato():
             _leva("Salvadanaio $₿aratto: paracadute se BTC sale o scende",
                   "SALVADANAIO_PARACADUTE", SALVADANAIO_PARACADUTE,
                   acceso="nella pagina $₿aratto chi vende sceglie «Se BTC sale» e "
-                         "«Se BTC scende» (5, 10, 15, 20%): oltre la soglia il "
+                         "«Se BTC scende» (5, 10, 15, 20%), o il prezzo sotto cui "
+                         "non vendere: fuori dalla soglia il "
                          "salvadanaio non vende, e riparte da solo quando BTC "
                          "torna dentro",
                   spento="nessuna pausa: tutti i salvadanai vendono, le soglie "
@@ -184972,7 +184977,17 @@ async def avvia_riacquisto():
 #   a persona (BTC che balla sulla soglia non deve riempire la chat).
 # Le colonne stanno in `salvadanaio_conti` (le aggiunge `_tabelle_salvadanaio`):
 # para_su, para_giu, para_partenza, para_oltre, para_lettura, para_fermo,
-# para_scarto, para_avviso.
+# para_scarto, para_avviso, para_prezzo.
+#
+# A PREZZO (23 dic 2026, #64, idea di Rudy che ha comprato i suoi sats a
+# 40.000 €; bozza approvata da Andrea: «Sì, prezzo solo nel salvadanaio»):
+# al posto delle percentuali una cifra in euro, «Non vendere sotto …». O
+# l'una o l'altra: con `para_prezzo` le due soglie sono a zero. Il motore e'
+# lo stesso (due letture di fila, fonte muta = niente, riparte da solo, un
+# messaggio ogni sei ore); cambia solo cosa vuol dire «fuori»: BTC sotto la
+# cifra, che non si sposta mai. Chi la scrive sopra il prezzo di adesso e'
+# in pausa da SUBITO, senza aspettare le due letture: ha detto lui che a
+# questo prezzo non vende.
 try:
     from config import SALVADANAIO_PARACADUTE
     SALVADANAIO_PARACADUTE = bool(SALVADANAIO_PARACADUTE)
@@ -184982,6 +184997,8 @@ SALVADANAIO_PARACADUTE_SOGLIE = (5, 10, 15, 20)   # come il P2P e come il telefo
 SALVADANAIO_PARACADUTE_LETTURE = 2            # letture di fila per cambiare stato
 SALVADANAIO_PARACADUTE_FRESCO_S = 300         # una lettura piu' vecchia non si conta
 SALVADANAIO_PARACADUTE_AVVISO_S = 6 * 3600    # al piu' un messaggio ogni 6 ore
+SALVADANAIO_PARACADUTE_PREZZO_MIN = 1_000        # euro per BTC: sotto e' un errore di dito
+SALVADANAIO_PARACADUTE_PREZZO_MAX = 10_000_000
 SALVADANAIO_PARACADUTE_RIPARTITO = ("▶️ Il tuo salvadanaio $₿aratto è ripartito: "
                                     "BTC è tornato dentro la soglia.")
 
@@ -185005,6 +185022,27 @@ def salvadanaio_paracadute_soglie(v) -> tuple:
         return (0, 0)
     return (salvadanaio_paracadute_soglia(v.get("su")),
             salvadanaio_paracadute_soglia(v.get("giu")))
+
+
+def salvadanaio_paracadute_prezzo(v) -> int:
+    """PURA: gli euro di «Non vendere sotto …», interi e dentro i limiti;
+    tutto il resto vale 0 (niente paracadute a prezzo)."""
+    if isinstance(v, bool):
+        return 0
+    try:
+        n = int(v)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+    return n if (SALVADANAIO_PARACADUTE_PREZZO_MIN <= n
+                 <= SALVADANAIO_PARACADUTE_PREZZO_MAX) else 0
+
+
+def salvadanaio_paracadute_prezzo_da(v):
+    """PURA: il prezzo da quel che manda il telefono, `{"prezzo": 40000}`.
+    None = non l'ha detto (un'app di prima, che non lo conosce)."""
+    if not isinstance(v, dict) or "prezzo" not in v:
+        return None
+    return salvadanaio_paracadute_prezzo(v.get("prezzo"))
 
 
 def salvadanaio_paracadute_scarto(partenza, prezzo) -> float:
@@ -185032,7 +185070,10 @@ def salvadanaio_paracadute_passo(riga: dict, prezzo, letto, adesso) -> dict:
     • quando la lettura dice il contrario dello stato (fuori e il salvadanaio
       vende, o dentro ed e' fermo) `oltre` sale, e a
       SALVADANAIO_PARACADUTE_LETTURE lo stato si gira; una lettura che
-      conferma lo stato riporta `oltre` a zero."""
+      conferma lo stato riporta `oltre` a zero;
+    • A PREZZO (`limite`, 23 dic 2026): fuori vuol dire sotto la cifra, le
+      soglie e la partenza non contano, e `scarto` e' dalla cifra."""
+    limite = salvadanaio_paracadute_prezzo(riga.get("limite"))
     su = salvadanaio_paracadute_soglia(riga.get("su"))
     giu = salvadanaio_paracadute_soglia(riga.get("giu"))
     try:
@@ -185047,14 +185088,18 @@ def salvadanaio_paracadute_passo(riga: dict, prezzo, letto, adesso) -> dict:
         prezzo, letto = float(prezzo or 0), int(float(letto or 0))
     except (TypeError, ValueError):
         return resta
-    if not (su or giu) or not prezzo > 0 or letto <= 0 \
+    if not (su or giu or limite) or not prezzo > 0 or letto <= 0 \
             or int(adesso) - letto > SALVADANAIO_PARACADUTE_FRESCO_S or letto <= lettura:
         return resta
-    if not partenza > 0:
-        return dict(resta, partenza=prezzo, oltre=0, lettura=letto, cambia=True)
-    scarto = salvadanaio_paracadute_scarto(partenza, prezzo)
-    soglia = su if scarto > 0 else giu
-    fuori = 1 if soglia and round(abs(scarto), 6) > soglia else 0
+    if limite:
+        scarto = salvadanaio_paracadute_scarto(limite, prezzo)
+        fuori = 1 if prezzo < limite else 0
+    else:
+        if not partenza > 0:
+            return dict(resta, partenza=prezzo, oltre=0, lettura=letto, cambia=True)
+        scarto = salvadanaio_paracadute_scarto(partenza, prezzo)
+        soglia = su if scarto > 0 else giu
+        fuori = 1 if soglia and round(abs(scarto), 6) > soglia else 0
     oltre = oltre + 1 if fuori != fermo else 0
     scatta = ""
     if oltre >= SALVADANAIO_PARACADUTE_LETTURE:
@@ -185072,7 +185117,8 @@ def salvadanaio_paracadute_fermo(c) -> bool:
     try:
         return bool(int(c.get("para_fermo") or 0)) and bool(
             salvadanaio_paracadute_soglia(c.get("para_su"))
-            or salvadanaio_paracadute_soglia(c.get("para_giu")))
+            or salvadanaio_paracadute_soglia(c.get("para_giu"))
+            or salvadanaio_paracadute_prezzo(c.get("para_prezzo")))
     except (TypeError, ValueError, AttributeError):
         return False
 
@@ -185090,30 +185136,59 @@ def salvadanaio_paracadute_stato(c) -> dict:
             "soglie": list(SALVADANAIO_PARACADUTE_SOGLIE),
             "su": salvadanaio_paracadute_soglia(c.get("para_su")),
             "giu": salvadanaio_paracadute_soglia(c.get("para_giu")),
+            "prezzo": salvadanaio_paracadute_prezzo(c.get("para_prezzo")),
             "partenza": partenza, "fermo": salvadanaio_paracadute_fermo(c),
             "scarto": scarto}
 
 
-def salvadanaio_paracadute_imposta(con, tg_id: int, soglie, cambio) -> None:
-    """Al Salva: scrive le due soglie. LA PARTENZA SI RIFA' SOLO SE LE SOGLIE
-    CAMBIANO (o non c'era): un Salva per un metodo non sposta il prezzo e
-    non toglie una pausa. La partenza e' il cambio del server di adesso
-    (`cambio`, 0 = non lo sa: la prende la prima lettura). NON committa."""
+def salvadanaio_paracadute_imposta(con, tg_id: int, soglie, cambio, prezzo=0) -> None:
+    """Al Salva: scrive le due soglie, o il prezzo sotto cui non si vende.
+    LA PARTENZA SI RIFA' SOLO SE LA SCELTA CAMBIA (o non c'era): un Salva
+    per un metodo non sposta il prezzo e non toglie una pausa. La partenza
+    e' il cambio del server di adesso (`cambio`, 0 = non lo sa: la prende la
+    prima lettura). A PREZZO le soglie vanno a zero, e se BTC e' gia' sotto
+    la cifra la pausa comincia da qui. `prezzo` None = un'app di prima, che
+    il prezzo non lo conosce: se non manda soglie, quello scritto resta.
+    NON committa."""
     su, giu = soglie
-    r = con.execute("SELECT para_su, para_giu, para_partenza FROM salvadanaio_conti "
-                    "WHERE tg_id=?", (int(tg_id),)).fetchone()
+    r = con.execute("SELECT para_su, para_giu, para_partenza, para_prezzo "
+                    "FROM salvadanaio_conti WHERE tg_id=?", (int(tg_id),)).fetchone()
     if not r:
         return
-    prima = (salvadanaio_paracadute_soglia(r[0]), salvadanaio_paracadute_soglia(r[1]))
-    if prima == (su, giu) and (float(r[2] or 0) > 0 or not (su or giu)):
+    prima = (salvadanaio_paracadute_soglia(r[0]), salvadanaio_paracadute_soglia(r[1]),
+             salvadanaio_paracadute_prezzo(r[3]))
+    if prezzo is None:
+        prezzo = 0 if (su or giu) else prima[2]
+    prezzo = salvadanaio_paracadute_prezzo(prezzo)
+    if prezzo:
+        su = giu = 0
+    if prima == (su, giu, prezzo) and (float(r[2] or 0) > 0 or not (su or giu)):
         return
     try:
         cambio = float(cambio or 0)
     except (TypeError, ValueError):
         cambio = 0.0
-    con.execute("UPDATE salvadanaio_conti SET para_su=?, para_giu=?, para_partenza=?, "
-                "para_oltre=0, para_lettura=0, para_fermo=0, para_scarto=0 WHERE tg_id=?",
-                (su, giu, cambio if (su or giu) and cambio > 0 else 0, int(tg_id)))
+    con.execute("UPDATE salvadanaio_conti SET para_su=?, para_giu=?, para_prezzo=?, "
+                "para_partenza=?, para_oltre=0, para_lettura=0, para_fermo=?, para_scarto=? "
+                "WHERE tg_id=?",
+                (su, giu, prezzo, cambio if (su or giu) and cambio > 0 else 0,
+                 1 if prezzo and 0 < cambio < prezzo else 0,
+                 round(salvadanaio_paracadute_scarto(prezzo, cambio), 3) if prezzo else 0,
+                 int(tg_id)))
+
+
+def salvadanaio_paracadute_euro(prezzo) -> str:
+    """PURA: «40.000 €»."""
+    return f"{salvadanaio_paracadute_prezzo(prezzo):,}".replace(",", ".") + " €"
+
+
+def salvadanaio_paracadute_testo_prezzo(scatta: str, prezzo) -> str:
+    """PURA: i due messaggi del paracadute a prezzo."""
+    cifra = salvadanaio_paracadute_euro(prezzo)
+    if scatta == "ferma":
+        return (f"⏸️ Il tuo salvadanaio $₿aratto è in pausa: BTC è sceso sotto {cifra}. "
+                "I sats restano tuoi e riparte da solo quando BTC torna sopra.")
+    return f"▶️ Il tuo salvadanaio $₿aratto è ripartito: BTC è tornato sopra {cifra}."
 
 
 def salvadanaio_paracadute_testo(scarto, soglia) -> str:
@@ -185127,7 +185202,7 @@ def salvadanaio_paracadute_testo(scarto, soglia) -> str:
 def salvadanaio_paracadute_passata(con, prezzo, letto, adesso: int) -> list:
     """UNA PASSATA DELL'OROLOGIO: una lettura del prezzo su ogni conto con
     almeno una soglia. Torna chi CAMBIA STATO adesso e va avvisato —
-    `[{tg_id, scatta, soglia, scarto}]` — rispettando un messaggio ogni
+    `[{tg_id, scatta, soglia, scarto, prezzo}]` — rispettando un messaggio ogni
     SALVADANAIO_PARACADUTE_AVVISO_S (lo stato cambia lo stesso, il
     messaggio si salta). Pura sulla connessione; COMMITTA. A leva spenta
     non fa niente."""
@@ -185136,15 +185211,16 @@ def salvadanaio_paracadute_passata(con, prezzo, letto, adesso: int) -> list:
     try:
         righe = con.execute(
             "SELECT tg_id, para_su, para_giu, para_partenza, para_oltre, para_lettura, "
-            "para_fermo, COALESCE(para_avviso,0) FROM salvadanaio_conti "
-            "WHERE COALESCE(para_su,0)>0 OR COALESCE(para_giu,0)>0").fetchall()
+            "para_fermo, COALESCE(para_avviso,0), COALESCE(para_prezzo,0) FROM salvadanaio_conti "
+            "WHERE COALESCE(para_su,0)>0 OR COALESCE(para_giu,0)>0 "
+            "OR COALESCE(para_prezzo,0)>0").fetchall()
     except sqlite3.OperationalError:
         return []
     avvisi, toccati = [], 0
     for r in righe:
         p = salvadanaio_paracadute_passo(
             {"su": r[1], "giu": r[2], "partenza": r[3], "oltre": r[4],
-             "lettura": r[5], "fermo": r[6]}, prezzo, letto, adesso)
+             "lettura": r[5], "fermo": r[6], "limite": r[8]}, prezzo, letto, adesso)
         if not p["cambia"]:
             continue
         manda = bool(p["scatta"]) and int(adesso) - int(r[7] or 0) >= SALVADANAIO_PARACADUTE_AVVISO_S
@@ -185158,12 +185234,13 @@ def salvadanaio_paracadute_passata(con, prezzo, letto, adesso: int) -> list:
             giu = salvadanaio_paracadute_soglia(r[2])
             print(f"🪂 Paracadute salvadanaio: {r[0]} "
                   f"{'in pausa' if p['scatta'] == 'ferma' else 'ripartito'} "
-                  f"(BTC {p['scarto']:+.1f}% dalla partenza"
+                  f"(BTC {p['scarto']:+.1f}% {'dal prezzo scelto' if r[8] else 'dalla partenza'}"
                   f"{'' if manda else ', messaggio saltato: uno ogni 6 ore'})", flush=True)
             if manda:
                 avvisi.append({"tg_id": int(r[0]), "scatta": p["scatta"],
                                "soglia": su if p["scarto"] > 0 else giu,
-                               "scarto": p["scarto"]})
+                               "scarto": p["scarto"],
+                               "prezzo": salvadanaio_paracadute_prezzo(r[8])})
     if toccati:
         con.commit()
     return avvisi
@@ -185182,7 +185259,8 @@ async def giro_paracadute_salvadanaio(adesso=None) -> None:
     finally:
         con.close()
     for a in avvisi:
-        testo = (salvadanaio_paracadute_testo(a["scarto"], a["soglia"])
+        testo = (salvadanaio_paracadute_testo_prezzo(a["scatta"], a["prezzo"]) if a["prezzo"]
+                 else salvadanaio_paracadute_testo(a["scarto"], a["soglia"])
                  if a["scatta"] == "ferma" else SALVADANAIO_PARACADUTE_RIPARTITO)
         try:
             await notifica(a["tg_id"], testo, _tasto_pronto_salvadanaio())
@@ -185208,8 +185286,10 @@ async def salvadanaio_paracadute_riparti(x_tg_init_data: str = Header(""),
     con = db()
     try:
         _tabelle_salvadanaio(con)
+        # a prezzo la cifra non si sposta: si cambia scrivendone un'altra
         con.execute("UPDATE salvadanaio_conti SET para_partenza=?, para_oltre=0, "
-                    "para_lettura=?, para_fermo=0, para_scarto=0 WHERE tg_id=?",
+                    "para_lettura=?, para_fermo=0, para_scarto=0 WHERE tg_id=? "
+                    "AND COALESCE(para_prezzo,0)=0",
                     (cambio, int(float(_cambio_cache["quando"] or 0)), int(user["id"])))
         con.commit()
         c = _conto_salvadanaio(con, int(user["id"]))
