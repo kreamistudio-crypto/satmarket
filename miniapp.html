@@ -15595,7 +15595,7 @@
     transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
   /* «Nessuna» e' la parola lunga: prende il suo posto, il resto si divide in
      parti uguali (23 dic 2026, #62: col 15% le scelte sono cinque) */
-  .sd-para-v.zero{flex:0 0 auto;padding-inline:7px}
+  .sd-para-v.zero{flex:0 0 auto;padding-inline:5px;font-size:11.5px;letter-spacing:-.01em}
   @media (max-width:345px){.sd-para-v{font-size:12px}}
   /* LE CIFRE E «A PREZZO» (23 dic 2026, #64, bozza approvata da Andrea):
      sotto ogni percentuale il prezzo di BTC a cui scatta, la scelta
@@ -15617,6 +15617,7 @@
   .sd-para-campo{position:relative;display:flex;align-items:center;gap:8px}
   .sd-para-campo button{width:44px;height:44px;flex:none;border:0;border-radius:50%;background:rgba(255,255,255,.8);
     color:#23282C;font:900 22px/1 Nunito,sans-serif;padding:0;cursor:pointer}
+  .sd-para-campo button.ok{background:#1B8B54;color:#fff}
   .sd-para-campo input{flex:1 1 0;min-width:0;width:100%;box-sizing:border-box;background:#fff;color:#23282C;border:2px solid #C2410C;
     border-radius:14px;text-align:center;font:800 24px/1.2 'Baloo 2',sans-serif;padding:7px 6px 4px;margin:0}
   .sd-para-campo input::placeholder{color:#A49C8B;opacity:1}
@@ -114087,19 +114088,21 @@ function sdParaIncasso(premio, btc, limite){
    «sale o scende più del 10%») */
 function sdParaFrase(v, o){
   const p = sdParaVersi(v), c = o || {}, vista = c.vista || (p.prezzo ? 'prezzo' : 'perc');
+  /* a quanto si vende si legge su tutte e due le facce, col limite del
+     paracadute che vale (parere di un tester, 23 dic 2026) */
+  const giu = p.prezzo || (p.giu && c.base > 0 ? c.base * (1 - p.giu / 100) : 0), inc = sdParaIncasso(c.premio, c.btc, giu);
   if (vista === 'prezzo' && !p.prezzo)
-    return p.su || p.giu ? 'Adesso vale il paracadute in percentuale. Scrivi un prezzo per cambiarlo.'
-      : 'Scrivi il prezzo di BTC sotto cui non vuoi vendere.';
+    return (p.su || p.giu ? 'Adesso vale il paracadute in percentuale. Scrivi un prezzo per cambiarlo.'
+      : 'Scrivi il prezzo di BTC sotto cui non vuoi vendere.') + inc;
   if (vista === 'perc' && p.prezzo)
-    return 'Adesso vale il paracadute a prezzo: <b>' + euroBtcP2P(p.prezzo) + '</b>. Scegli una percentuale per cambiarlo.';
-  if (!p.su && !p.giu && !p.prezzo) return SD_PARA_SPENTO + sdParaIncasso(c.premio, c.btc, 0);
+    return 'Adesso vale il paracadute a prezzo: <b>' + euroBtcP2P(p.prezzo) + '</b>. Scegli una percentuale per cambiarlo.' + inc;
+  if (!p.su && !p.giu && !p.prezzo) return SD_PARA_SPENTO + inc;
   if (!p.prezzo && !(c.base > 0)) {
     const versi = p.su && p.su === p.giu ? 'sale o scende più del ' + p.su + '%'
       : [p.su ? 'sale più del ' + p.su + '%' : '', p.giu ? 'scende più del ' + p.giu + '%' : ''].filter(Boolean).join(' o ');
     return 'Se BTC ' + versi + ' da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.';
   }
-  const giu = p.prezzo || (p.giu ? c.base * (1 - p.giu / 100) : 0), su = p.su ? c.base * (1 + p.su / 100) : 0;
-  const e = euroBtcP2P, inc = sdParaIncasso(c.premio, c.btc, giu);
+  const su = p.su ? c.base * (1 + p.su / 100) : 0, e = euroBtcP2P;
   if (p.prezzo && c.btc > 0 && c.btc < p.prezzo)
     return 'BTC adesso è sotto <b>' + e(giu) + '</b>: <b>il salvadanaio resta fermo</b>. Riparte da solo quando BTC torna sopra.' + inc;
   if (su && giu)
@@ -114122,7 +114125,9 @@ function cifraSogliaBtc(base, verso, n){
 function sdParaHTML(s, b){
   const pc = (s && s.paracadute) || {};
   if (!pc.attivo) return '';
-  return '<div class="sd-para" id="sdPara"><div class="sd-para-cielo" aria-hidden="true"><span class="sd-para-nuv n1"></span>'
+  /* un tasto toccato mentre si scrive la cifra non le toglie il fuoco: il
+     campo che esce si salva e riscrive il corpo, e il tocco andava perso */
+  return '<div class="sd-para" id="sdPara" onmousedown="if(event.target.closest(\'button\'))event.preventDefault()"><div class="sd-para-cielo" aria-hidden="true"><span class="sd-para-nuv n1"></span>'
     + '<span class="sd-para-nuv n2"></span><span class="sd-para-scia"></span><span class="sd-para-ico">🪂</span></div>'
     + '<div id="sdParaCorpo">' + sdParaCorpoHTML(s, b) + '</div></div>';
 }
@@ -114150,8 +114155,8 @@ function sdParaCorpoHTML(s, b){
     + (aPrezzo
       ? titolo('giu', '▼', 'Non vendere sotto')
         + '<div class="sd-para-campo"><button type="button" data-f="meno" onclick="sdParaMuovi(-1)" aria-label="Meno">−</button>'
-        + '<input id="sdParaPrezzo" inputmode="numeric" autocomplete="off" placeholder="40.000 €" aria-label="Non vendere sotto" value="'
-        + (scelta.prezzo ? euroBtcP2P(scelta.prezzo) : '') + '" onfocus="this.select()" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="sdParaScrivi(this)">'
+        + '<input id="sdParaPrezzo" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="40.000 €" aria-label="Non vendere sotto" value="'
+        + (scelta.prezzo ? euroBtcP2P(scelta.prezzo) : '') + '" onfocus="this.select();sdParaScrive(this, true)" onblur="sdParaScrive(this, false)" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="sdParaScrivi(this)">'
         + '<button type="button" data-f="piu" onclick="sdParaMuovi(1)" aria-label="Più">+</button></div>'
         + (dista === null ? '' : '<div class="sd-para-dista">' + (dista < 0 ? 'È il ' + (-dista) + '% in meno del prezzo di adesso'
           : dista ? 'È il ' + dista + '% in più del prezzo di adesso' : 'È il prezzo di adesso') + '</div>')
@@ -114195,6 +114200,7 @@ function sdParaScegli(verso, n){
 /* «In percentuale» / «A prezzo»: solo quale faccia si guarda */
 function sdParaGuarda(vista){
   haptic();
+  sdParaConferma();
   sdParaVista = vista === 'prezzo' ? 'prezzo' : 'perc';
   sdParaRidisegna();
 }
@@ -114209,11 +114215,46 @@ function sdParaScrivi(inp){
   sdParaRidisegna();
   sdSalvaDaSolo();
 }
+/* MENTRE SI SCRIVE «+» E' «✓» (23 dic 2026, #81; un tester: «ho scritto
+   41.000, mi rimane lì ma non me lo accetta»). La cifra si salva quando il
+   campo perde il fuoco, e su Android chiudere la tastiera non glielo toglie:
+   restava scritta e mai salvata. Valgono da conferma ✓, Invio, un tocco
+   altrove e la tastiera che scende (la finestra visibile ricresce, a schermo
+   non girato). Mai a tempo: «4.100» e' un prezzo buono, ed e' 41.000 a metà */
+let sdParaTastiera = null;
+function sdParaScrive(inp, si){
+  const piu = inp.parentNode && inp.parentNode.querySelector('[data-f="piu"]');
+  if (piu) {
+    piu.classList.toggle('ok', si);
+    piu.textContent = si ? '✓' : '+';
+    piu.setAttribute('aria-label', si ? 'Conferma' : 'Più');
+  }
+  const vv = window.visualViewport;
+  if (!vv) return;
+  if (sdParaTastiera) { vv.removeEventListener('resize', sdParaTastiera); sdParaTastiera = null; }
+  if (!si) return;
+  let largo = vv.width, basso = vv.height;
+  sdParaTastiera = () => {
+    if (Math.abs(vv.width - largo) > 1) { largo = vv.width; basso = vv.height; return; }
+    basso = Math.min(basso, vv.height);
+    if (vv.height - basso > 120) sdParaConferma();
+  };
+  vv.addEventListener('resize', sdParaTastiera);
+}
+/* chiude la cifra che si sta scrivendo (`change` la salva); vero se c'era */
+function sdParaConferma(){
+  const inp = el('sdParaPrezzo');
+  if (!inp || document.activeElement !== inp) return false;
+  inp.blur();
+  return true;
+}
 /* i tasti − e +: a 500 € per volta, sui numeri tondi; senza cifra partono
    dal 10% sotto il prezzo di adesso. Si salva quando il dito si ferma */
 let sdParaTimer = null;
 function sdParaMuovi(segno){
   if (!sdBozza) return;
+  /* mentre si scrive «+» e' «✓»; «−» conferma e poi toglie */
+  if (sdParaConferma() && segno > 0) { haptic(); return; }
   const v = sdParaVersi(sdBozza.para), btc = sdParaBtc(), P = SD_PARA_PASSO;
   if (!v.prezzo && !(btc > 0)) return;
   haptic();

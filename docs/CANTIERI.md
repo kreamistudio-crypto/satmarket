@@ -105199,3 +105199,22 @@ IL DIFETTO, riprodotto in Chromium: «Vendere» è già scelto, ma il campo «�
 LA CURA. La chiama `vestiCosaVendi`, da cui passano l'ingresso e ogni cambio di faccia del form, e la chiama `/api/me` quando porta le leve: chi apre Vendi prima che siano arrivate vede comparire il campo da solo. Testi, leva e regole di visibilità uguali. Tappo: il libro dice già che il campo è in cima a «Vendi», niente da cambiare.
 
 PROVATO. `prove_import_store` (con controprova) e server vero in locale con Chromium a 390 px, pagina di prima e di dopo. MAI visto su un telefono vero.
+
+## Il paracadute dopo il primo giro di un tester (23 dic 2026, cantiere paracadute-tabella, issue #81; pareri inoltrati da Andrea con le schermate)
+
+IL DIFETTO. La cifra scritta a mano in «Non vendere sotto» restava scritta e
+non si salvava. Si salvava quando il campo perdeva il fuoco (`change`), ma su
+Android chiudere la tastiera non glielo toglie; e un tocco su «+» faceva
+uscire il campo, che riscriveva il riquadro e perdeva il tocco.
+LA CURA. Mentre si scrive «+» è «✓» (idea sua): conferma e torna «+».
+Confermano anche Invio, un tocco altrove, «In percentuale» e la tastiera che
+scende (la finestra visibile ricresce di più di 120 px a parità di
+larghezza: girare il telefono no).
+SCARTATO: salvare da solo dopo un attimo che non si scrive. «4.100» è un
+prezzo buono, ed è 41.000 scritto a metà.
+E POI. «Nessuna» più stretto (da 11,5 px): le percentuali passano da circa 46
+a 51 px a 390. «Col tuo premio … vendi a circa …» si legge anche sull'altra
+faccia del riquadro, col limite del paracadute che vale. Stessi testi.
+PROVATO. `prove_salvadanaio_paracadute` e il giro vero in Chromium (scrivo e
+aspetto = niente; ✓, Invio, tastiera giù, «−», «In percentuale» = salvata;
+«41» = l'avviso di sempre). NON PROVATO: la tastiera vera di un telefono.
