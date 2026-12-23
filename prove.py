@@ -5806,7 +5806,7 @@ def costanti_verita():
     amb = {}
     for inizio in ("LND_SUCCEEDED, LND_IN_FLIGHT, LND_FAILED = ",
                    "LND_ASSENTE, LND_MUTO, LND_SPENTO = ",
-                   "LND_NA = ", "LND_SENZA_VOCE = ",
+                   "LND_NA = ", "LND_SENZA_VOCE = ", "CASSAFORTI_SUL_NODO = ",
                    "MAI_PARTITO_DOPO_S = ", "LND_CANARINO_VALE_S = ",
                    "TIMBRO_CANARINO = ",
                    "USCITO, IN_VOLO, FALLITO, MAI_PARTITO, IGNOTO = ("):
@@ -6432,6 +6432,14 @@ def prove_pagamenti_in_volo(attrezzi=False):
           gira(m.amb["_stato_lnd"]("hash-mai-visto", "saas")))
     prova("...e una senza hash nemmeno", "n/a",
           gira(m.amb["_stato_lnd"]("", "nodo")))
+    # (23 dic 2026, cantiere esito-certo) due portafogli dello stesso LNbits
+    # pagano dallo stesso nodo: per loro LND parla. La riserva fa giroconti
+    # interni, che dal nodo non passano
+    m.nodo.lnd["hash-di-un-ritiro"] = "SUCCEEDED"
+    prova("salvadanaio e cashback si chiedono a LND come il nodo; la riserva no",
+          ["SUCCEEDED", "SUCCEEDED", "n/a"],
+          [gira(m.amb["_stato_lnd"]("hash-di-un-ritiro", c))
+           for c in ("salvadanaio", "cashback", "riserva")])
     _amb_chiedi = {**K, "_lnd_configurato": lambda: False}
     exec("async " + pezzo("_chiedi_lnd"), _amb_chiedi)
     _chiedi_vero = _amb_chiedi["_chiedi_lnd"]
@@ -9825,8 +9833,11 @@ def prove_pagamento_incerto():
     # gemelle del conto a mano dell'INCERTO, stessa ragione
     prova("sentinella: tutt'e otto le uscite guardano il NON_CHIESTO",
           8, _SORGENTE.count("esito == NON_CHIESTO"))
-    prova("sentinella: tutt'e otto sanno prenderlo dall'eccezione",
-          8, _SORGENTE.count("esito = NON_CHIESTO"))
+    # (23 dic 2026, esito-certo) dieci: il ritiro e i primi sats lo dicono
+    # anche, prima di chiamare l'uscita, a una fattura gia' di un'altra riga
+    prova("sentinella: tutt'e otto sanno prenderlo dall'eccezione, e in due "
+          "anche dalla fattura gia' usata",
+          10, _SORGENTE.count("esito = NON_CHIESTO"))
     # IL TIMBRO E' MITE: se un giorno tocca `aggiornato` fa ripartire da
     # capo l'attesa dei promemoria e della coda dei fermi, e se avvisa
     # qualcuno diventa il rumore che il quarto esito esiste per togliere
@@ -246212,6 +246223,7 @@ def prove_salvadanaio():
         b.fatture, b.pagate = {}, set()      # bolt11 -> (hash, sats); gli hash pagati
         b.uscite, b.esiti = [], []           # le chiamate all'uscita; gli esiti a venire
         b.verita, b.chiesti = {}, []         # hash -> verdetto; gli hash chiesti
+        b.falliti = set()                    # gli hash dei «non_pagato»
         b.bot, b.avvisi, b.admin, b.incassati = [], [], [], []
         # (15 dic 2026, avvisi-salvadanaio) gli avvisi coi loro tasti
         b.tasti = []
@@ -246265,11 +246277,16 @@ def prove_salvadanaio():
             diario["hash"], diario["tentato"] = h, True
             if esito == amb["PAGATO"]:
                 b.pagate.add(h)
+            if esito == amb["NON_PAGATO"]:
+                b.falliti.add(h)
             return esito
 
         async def _verita_pagamento(h, cassaforte, eta, etichetta):
             b.chiesti.append(h)
-            return {"verdetto": b.verita.get(h, "in_volo")}
+            # (23 dic 2026, esito-certo) un «non_pagato» del banco e' un
+            # fallito vero, se la prova non dice altro
+            return {"verdetto": b.verita.get(
+                h, "fallito" if h in b.falliti else "in_volo")}
 
         async def notifica(tg, testo, bottone=None):
             b.avvisi.append((tg, testo))
@@ -246353,8 +246370,12 @@ def prove_salvadanaio():
         }
         avvisi_ordine_nudi(amb)
         _usdt_nel_banco_salvadanaio(amb)
+        # la stessa fattura in due righe la prova `collaudo_esito_certo`,
+        # con le bolt11 vere: queste di cartone un hash non ce l'hanno
+        amb["_fattura_di_un_altro"] = lambda *a: False
         for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare"):
             exec(pezzo(nome), amb)
+        exec("async " + pezzo("_esito_certo"), amb)
         exec(sorgente, amb)
         amb["_tabelle_salvadanaio"](con)
         b.amb = amb
@@ -246882,6 +246903,27 @@ def prove_salvadanaio():
           ["fallito", 68_100, 1],
           [r["stato"], b.saldo(), b.con.execute(
               "SELECT COUNT(*) FROM salvadanaio_movimenti WHERE tipo='ritiro_reso'").fetchone()[0]])
+    # IL «NO» DI LNBITS NON BASTA (23 dic 2026, cantiere esito-certo): il
+    # saldo torna solo se il giudice conferma. Il giro vero, con LNbits e LND
+    # in disaccordo, lo fa `collaudo_esito_certo`
+    def no_di_lnbits(verdetto, sorgente=blocco, credulone=False):
+        x = banco(sorgente)
+        x.versa(50_000)
+        if credulone:
+            async def ieri(esito, *a):
+                return esito
+            x.amb["_esito_certo"] = ieri
+        bolt = x.fattura(8_000)
+        x.verita[x.fatture[bolt][0]] = verdetto
+        x.esiti.append("non_pagato")
+        q = x.come(VEND, x.amb["salvadanaio_ritira"], {"invoice": bolt}, "", "")
+        return q["stato"], x.saldo()
+    prova("il «no» di LNbits su un ritiro: reso solo se il giudice dice fallito o mai "
+          "partito; uscito e' uscito; in volo o ignoto resta fermo",
+          [("fallito", 50_000)] * 2 + [("uscito", 42_000)] + [("incerto", 42_000)] * 2,
+          [no_di_lnbits(v) for v in ("fallito", "mai_partito", "uscito", "in_volo", "ignoto")])
+    prova("controprova: credendo a LNbits sulla parola, un ritiro uscito renderebbe il saldo",
+          ("fallito", 50_000), no_di_lnbits("uscito", credulone=True))
     b.esiti.append("incerto")
     r = b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(8_000)}, "", "")
     n_usc = len(b.uscite)
@@ -247037,8 +247079,9 @@ console.log(JSON.stringify(r));
           b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")[0])
     amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = "chiave-vera"
     rotto = blocco.replace("        elif esito == INCERTO:\n"
-                           "            con.execute(\"UPDATE salvadanaio_ritiri SET stato='incerto' WHERE id=?\",\n"
-                           "                        (rid,))\n"
+                           "            # solo se il giro non l'ha gia' chiuso nel frattempo\n"
+                           "            con.execute(\"UPDATE salvadanaio_ritiri SET stato='incerto' WHERE id=? \"\n"
+                           "                        \"AND stato='in_corso'\", (rid,))\n"
                            "            stato = \"incerto\"\n",
                            "        elif esito == INCERTO:\n"
                            "            _salvadanaio_rendi_ritiro(con, r, adesso)\n"
@@ -252909,6 +252952,17 @@ def prove_cashback_sbaratto():
           '"LNBITS_CASHBACK_ADMIN_KEY",' in src[src.index("LEVE_MAI_DAL_PANNELLO"):][:6000])
     prova("scade solo quel che nessuno ha chiesto", True,
           "WHERE stato='da_prendere' AND scade<=?" in blocco)
+    # (23 dic 2026, cantiere esito-certo; il giro vero: collaudo_esito_certo)
+    prova("un «incerto» il giro lo guarda sempre, anche fermo sull'hash di prima", True,
+          "(stato='incerto' OR payout_ultimo>=chiesto_il)" in blocco)
+    usc = {n: codice(pezzo(n)) for n in ("_paga_cashback", "_paga_ritiro_in_mano")}
+    prova("chi rende il saldo passa dall'esito certo, DOPO l'uscita e PRIMA di rendere",
+          [True, True],
+          [0 < c.index("await paga_venditore(") < c.index("await _esito_certo(")
+           < c.index("_rendi") for c in usc.values()])
+    prova("LND si sente per nodo, salvadanaio e cashback, che stanno sullo stesso LNbits",
+          (True, 4), ('CASSAFORTI_SUL_NODO = ("nodo", "salvadanaio", "cashback")\n' in src,
+                      cc.count("_Cassaforte(nome, LNBITS_NODO_URL,")))
 
     # 5) I FILI
     prova("/api/me, unione, cancellazione e avvisi lo conoscono", [True] * 6,
@@ -252920,9 +252974,9 @@ def prove_cashback_sbaratto():
            '("cashback", "Primi sats $₿aratto")' in src])
     elenchi = [open(os.path.join(QUI, "ci", f), encoding="utf-8").read().split()
                for f in ("collaudi.txt", "compila.txt")]
-    prova("il collaudo e' negli elenchi della CI", (True, True),
-          ("collaudo_cashback_sbaratto" in elenchi[0],
-           "collaudo_cashback_sbaratto.py" in elenchi[1]))
+    prova("i collaudi sono negli elenchi della CI", [True] * 4,
+          [n + e in elenchi[i] for n in ("collaudo_cashback_sbaratto", "collaudo_esito_certo")
+           for i, e in enumerate(("", ".py"))])
 
     # 6) LA PAGINA
     js0 = mini.index("function cashbackRigaCassa(sats){")

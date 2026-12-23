@@ -2055,8 +2055,9 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   ma con le regole nuove (pending = fermo, e i 15 minuti).
   ⚠️ «LND=n/a» NON è «LND=spento» (dal 22 set 2026): nelle righe 🔎 del
   journal e nel pannello 🧊, «n/a» vuol dire che quel pagamento è della
-  cassaforte SaaS, dove un LND nostro non c'è — nessun guasto, niente
-  da fare. «spento» su una riga del NODO vuol dire invece che il
+  cassaforte SaaS (o un giroconto dalla riserva, che resta dentro LNbits),
+  dove un LND nostro non c'è — nessun guasto, niente da fare. I ritiri dal
+  salvadanaio e i primi sats, dal 23 dic 2026, LND ce l'hanno. «spento» su una riga del NODO vuol dire invece che il
   macaroon di lettura manca: quello sì si guarda. Il 20 set, sull'ordine
   #152, le due cose si scrivevano uguali e hanno fatto cercare un
   guasto che non c'era.
@@ -6806,9 +6807,13 @@ IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
   `sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti), (SELECT COALESCE(SUM(sats+commissione),0) FROM salvadanaio_impegni WHERE stato IN ('attesa','inviato','disputa','confermato')), (SELECT COUNT(*) FROM salvadanaio_ritiri WHERE stato='incerto');"`
   (liberi di tutti, bloccati di tutti, ritiri incerti). I primi due
   sommati devono stare SOTTO il saldo del portafoglio su LNbits.
-  UN RITIRO INCERTO non si ripaga a mano: lo chiude il giro quando il
-  portafoglio dice la verità (uscito, o reso al saldo), e chi ritira
-  riceve il bot. Regola di sempre: prima di ripagare si guarda sul nodo
+  UN RITIRO INCERTO non si ripaga a mano: lo chiude il giro quando LNbits
+  e il nodo dicono la verità (uscito, o reso al saldo), e chi ritira
+  riceve il bot. Dal 23 dic 2026 è incerto anche un ritiro a cui LNbits ha
+  detto «no» e il nodo non ha confermato: se non è mai partito il saldo
+  torna dopo un quarto d'ora; se LND tace resta fermo, e dopo mezz'ora
+  arriva l'avviso «esito ancora sconosciuto» (una volta). Lì si guarda il
+  ponte verso LND, non il ritiro: quando LND torna si chiude da solo. Regola di sempre: prima di ripagare si guarda sul nodo
   che non esista già un pagamento riuscito (caso #241).
 
 - LA RISERVA DEI GIROCONTI (5 dic 2026): il portafoglio LNbits «Riserva

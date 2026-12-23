@@ -263,3 +263,4 @@ collaudo_import_lucchetto
 collaudo_magazzino
 collaudo_sbaratto_liquidita
 collaudo_cashback_sbaratto
+collaudo_esito_certo

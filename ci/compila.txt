@@ -278,3 +278,4 @@ collaudo_import_lucchetto.py
 collaudo_magazzino.py
 collaudo_sbaratto_liquidita.py
 collaudo_cashback_sbaratto.py
+collaudo_esito_certo.py
