@@ -13641,6 +13641,7 @@
   .ord-conto div{display:flex;justify-content:space-between;gap:12px;padding:2px 0}
   .ord-conto .tot{font-weight:800;color:var(--ink)}
   .pe .ord-righe{margin-top:18px}
+  .ord-negozio{margin:18px 0 -8px;font-size:13px;font-weight:800;color:var(--ink)}
   /* Il nuovo ordine del dettaglio (lug 2026): data discreta sotto la
      foto, titolo con la condizione accanto, luogo come testo nudo,
      prezzo col badge spedizione evidenziato di fianco. */
@@ -28737,6 +28738,8 @@ function mapOrder(o){
     /* il carrello con piu' negozi (10 dic 2026): l'id del primo ordine
        dello stesso pagamento, 0 per un ordine da solo */
     carrelloGruppo: Math.floor(Number(o.carrello_gruppo) || 0),
+    /* ...e quanti ordini paga insieme (23 dic 2026, #74) */
+    carrelloGruppoN: Math.floor(Number(o.carrello_gruppo_n) || 0),
     /* LA CHAT DELL'ORDINE (16 ott 2026, cantiere chat-mercatino): la dice
        il server — 'aperta', 'chiusa', 'moderazione' o '' (vedi
        `_chat_mercatino_vista`) */
@@ -28879,6 +28882,9 @@ function mapOrder(o){
        farebbe la somma a mano e concluderebbe di essere stato
        derubato. Dall'ago 2026 anche sui mono: il mono sconta. */
     scontoSats:o.sconto_sats||0, scontoPct:o.sconto_percento||0,
+    /* l'accordo sul carrello e lo sconto $₿aratto di chi vende: anche loro
+       gia' tolti dal prezzo, per il conto in euro (23 dic 2026, #74) */
+    accordoSats:o.accordo_sats||0, sbarattoSats:o.sbaratto_sats||0,
     /* la tariffa di spedizione che il negozio ha offerto (ago 2026):
        qui l'aritmetica quadrerebbe anche senza — spedizione 0 e' tutta
        la verita' del conto — ma chi confronta la scheda e la ricevuta
@@ -58706,31 +58712,54 @@ function rigaPremioOrdine(o){
    dell'ordine e mai in sats, e il conto fino alla cifra che si paga. `p` e'
    lo scambio; in una moneta diversa dall'euro il conto si ferma prima
    della commissione, che sarebbe una somma fra due monete. Un ordine
-   dell'on-chain di ieri, senza righe, resta senza elenco. */
+   dell'on-chain di ieri, senza righe, resta senza elenco.
+   LE RIGHE SOMMANO SEMPRE: comanda la cifra pagata, e «Commissione» e' quel
+   che resta tolte le righe scritte sopra, arrotondate come si leggono. Mai
+   da `prezzo_sats`, che e' gia' senza lo sconto $₿aratto di chi vende e
+   puo' avere dentro l'avanzo di Mostro. Quello sconto non ha una riga: come
+   in cassa, abbassa la commissione.
+   IL CARRELLO CON PIU' NEGOZI si paga insieme: la cifra e' di tutti, quindi
+   qui ci sono gli articoli di tutti, negozio per negozio. Se in lista ne
+   manca uno il conto si ferma prima della commissione. */
 function elencoEuroHTML(o, p){
-  const art = (Number(o.listing && o.listing.price) || 0) - (o.spedSats || 0) - (o.protSats || 0) + (o.scontoSats || 0);
-  const righe = (o.righe && o.righe.length) ? o.righe
-    : art > 0 ? [{quantita: o.qta || 1, unitario_sats: art / (o.qta || 1), titolo: o.listing.title,
-                  foto0: o.foto0 || ''}] : [];
-  if (!righe.length) return '';
-  const cambio = Number(o.cambioOrdine) || 0;
-  const euro = sats => sats * cambio / 100000000;
+  const fratelli = o.carrelloGruppo && Array.isArray(orders)
+    ? orders.filter(x => x.carrelloGruppo === o.carrelloGruppo && x.role === 'buyer').sort((a, b) => a.id - b.id) : [];
+  const tutti = !o.carrelloGruppo || (o.carrelloGruppoN > 0 && fratelli.length === o.carrelloGruppoN);
+  const parti = tutti && fratelli.length > 1 ? fratelli : [o];
+  const cambio = parti.every(x => Number(x.cambioOrdine) > 0);
+  const euro = (x, sats) => Math.round((Number(sats) || 0) * Number(x.cambioOrdine) / 1000000) / 100;
   const c = n => fmtEur(n) + '<span class="unit eur">€</span>';
   const r = (t, v, cls) => `<div${cls ? ` class="${cls}"` : ''}><span>${t}</span><span class="mono">${v}</span></div>`;
-  let conto = '';
-  if (cambio > 0) {
-    const tot = Number(p && p.euro) || 0;
-    const inEuro = tot > 0 && viaEuroSegno(p) === '€';
-    const comm = inEuro ? tot - euro(Number(o.listing.price) || 0) : 0;
-    conto = (o.scontoSats > 0 ? r('Sconto' + (o.scontoPct ? ` <span class="sconto-tag">−${o.scontoPct}%</span>` : ''), '−' + c(euro(o.scontoSats))) : '')
-      + (o.spedSats > 0 ? r('Spedizione', c(euro(o.spedSats))) : '')
-      + (o.protSats > 0 ? r('Protezione acquisti', c(euro(o.protSats))) : '')
-      + (comm >= 0.005 ? r('Commissione $₿aratto', c(comm))
-         : comm <= -0.005 ? r('Sconto $₿aratto', '−' + c(-comm)) : '')
-      + (inEuro ? r('Totale', c(tot), 'tot') : '');
+  let resto = Number(p && p.euro) || 0;
+  let html = '';
+  for (const x of parti) {
+    const art = (Number(x.listing && x.listing.price) || 0) - (x.spedSats || 0) - (x.protSats || 0)
+      + (x.scontoSats || 0) + (x.accordoSats || 0) + (x.sbarattoSats || 0);
+    const righe = (x.righe && x.righe.length) ? x.righe
+      : art > 0 ? [{quantita: x.qta || 1, unitario_sats: art / (x.qta || 1), titolo: x.listing.title,
+                    foto0: x.foto0 || ''}] : [];
+    if (!righe.length) return '';
+    const chi = parti.length > 1 && x.voltoVenditore && x.voltoVenditore.nome;
+    html += (chi ? `<div class="ord-negozio">🏪 ${esc(String(chi).trim())}</div>` : '')
+      + elencoRigheOrdine(x, righe, sats => {
+        if (!cambio) return '';
+        resto -= euro(x, sats);
+        return c(euro(x, sats));
+      });
   }
-  return elencoRigheOrdine(o, righe, sats => cambio > 0 ? c(euro(sats)) : '')
-    + (conto ? `<div class="ord-conto">${conto}</div>` : '');
+  if (!cambio) return html;
+  const voce = campo => parti.reduce((t, x) => t + euro(x, x[campo]), 0);
+  const sconto = voce('scontoSats'), accordo = voce('accordoSats'), sped = voce('spedSats'), prot = voce('protSats');
+  const comm = Math.round((resto + sconto + accordo - sped - prot) * 100) / 100;
+  const inEuro = tutti && Number(p && p.euro) > 0 && viaEuroSegno(p) === '€';
+  const conto = (sconto > 0 ? r('Sconto' + (parti.length === 1 && o.scontoPct ? ` <span class="sconto-tag">−${o.scontoPct}%</span>` : ''), '−' + c(sconto)) : '')
+    + (accordo > 0 ? r('🤝 Accordo', '−' + c(accordo)) : '')
+    + (sped > 0 ? r('Spedizione', c(sped)) : '')
+    + (prot > 0 ? r('Protezione acquisti', c(prot)) : '')
+    + (inEuro && comm > 0 ? r('Commissione $₿aratto', c(comm))
+       : inEuro && comm < 0 ? r('Sconto $₿aratto', '−' + c(-comm)) : '')
+    + (inEuro ? r('Totale', c(Number(p.euro)), 'tot') : '');
+  return html + (conto ? `<div class="ord-conto">${conto}</div>` : '');
 }
 function incisoConto(o, netto){
   /* cifre NUDE: l'unita' e il «≈» li ha gia' detti il prezzo grande

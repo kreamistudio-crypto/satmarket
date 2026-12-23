@@ -539,6 +539,24 @@ def prove_sconto():
           {ANNA: (44_000, 1_000, 5), BRUNO: (13_000, 0, 0)}, sconti())
     prova("...la somma e' la fattura, e il libro mastro torna",
           (57_000, []), (sum(x["prezzo_sats"] for x in ordini()), libro_mastro()))
+    # IL CONTO IN EURO DELL'ORDINE (#74, rilettura della promozione): con quel
+    # che la lista manda a chi compra le righe tornano al prezzo, e il
+    # telefono sa quanti ordini paga insieme il carrello
+    miei = SRV.miei_ordini(0, "", "")
+    prova("la lista di chi compra: righe meno sconti piu' spedizione = prezzo, "
+          "e i due ordini si sanno insieme", ([True, True], [2, 2], [0, 1_000]),
+          ([sum(r["unitario_sats"] * r["quantita"] for r in x["righe"])
+            - x["sconto_sats"] - x["accordo_sats"] - x.get("sbaratto_sats", 0)
+            + x["spedizione_sats"] + x["protezione_sats"] == x["prezzo_sats"]
+            for x in miei], [x.get("carrello_gruppo_n") for x in miei],
+           sorted(x.get("sbaratto_sats", 0) for x in miei)))
+    CHI[0] = {"id": ANNA, "nome": "Anna", "username": "anna", "admin": False}
+    try:
+        prova("...a chi vende le due cifre non escono", [(None, None)],
+              [(x.get("sbaratto_sats"), x.get("carrello_gruppo_n"))
+               for x in SRV.miei_ordini(0, "", "")])
+    finally:
+        CHI[0] = COMPRA
     con = SRV.db()
     con.row_factory = sqlite3.Row
     capo = con.execute("SELECT * FROM ordini ORDER BY id LIMIT 1").fetchone()

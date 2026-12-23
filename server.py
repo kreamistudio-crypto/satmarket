@@ -90057,6 +90057,27 @@ def premi_attesi_di_ordini(con, righe: list, user_id: int) -> None:
                 r["premi_attesi"] = premi
 
 
+def conto_euro_di_ordini(con, righe: list, user_id: int) -> None:
+    """Quel che serve a chi COMPRA per rifare il conto in euro del suo
+    ordine (23 dic 2026, #74, rilettura della promozione): `sbaratto_sats`,
+    lo sconto $₿aratto di chi vende gia' tolto da `prezzo_sats`, e
+    `carrello_gruppo_n`, quanti ordini paga insieme il carrello con piu'
+    negozi (se la lista non li ha tutti, il totale non si scrive).
+    Fail-open: senza le tabelle le chiavi non escono."""
+    for r in righe:
+        if r["compratore_id"] != user_id:
+            continue
+        try:
+            s = con.execute("SELECT sconto_sats FROM sbaratto_ordini WHERE "
+                            "ordine_id=?", (r["id"],)).fetchone()
+            if s and int(s[0] or 0) > 0:
+                r["sbaratto_sats"] = int(s[0])
+        except sqlite3.OperationalError:
+            pass
+        if int(r.get("carrello_gruppo") or 0) > 0:
+            r["carrello_gruppo_n"] = len(_sbaratto_ordini_uniti(con, r))
+
+
 def premi_da_riscuotere(con, compratore_id: int,
                         venditore_id: int = None) -> list:
     """I PREMI DA RISCUOTERE (18 nov 2026; Andrea: «avvisi automatici
@@ -141866,6 +141887,7 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     premi_di_ordini(con, righe, user["id"])
     # ...e, finche' non e' pagato, quello scelto alla cassa (#74)
     globals().get("premi_attesi_di_ordini", lambda _c, _r, _u: None)(con, righe, user["id"])
+    globals().get("conto_euro_di_ordini", lambda _c, _r, _u: None)(con, righe, user["id"])
     # IL LINK DI PAGAMENTO (29 nov 2026): l'ora in cui partono i sats di
     # un ordine nelle 72 ore
     link_di_ordini(con, righe, user["id"])
