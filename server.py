@@ -139077,9 +139077,19 @@ async def giacenza_ai_punti():
       chi compra legge «Il pacco torna a chi vende…», chi vende lo sa,
       e i moderatori ricevono la nota per decidere.
     Le parole partono DOPO il commit, ognuna nel suo try. I sats qui non
-    si muovono mai: li muove la decisione dei moderatori."""
+    si muovono mai: li muove la decisione dei moderatori.
+    UN ORDINE CHE STA PAGANDO SI SALTA (23 dic 2026, #86), nei due gesti:
+    col lucchetto dell'ordine preso (qualcuno ci sta lavorando sopra,
+    con lo stato ancora 'shipped') o con l'uscita verso chi vende in
+    volo o in verifica (`_in_pagamento`). Chi ha ritirato e confermato
+    leggerebbe «Ti rimborsiamo…» su un affare che si sta chiudendo bene.
+    Non si aspetta il lucchetto: il giro dopo ritrova l'ordine com'e'.
+    Dalla lettura al commit qui non c'e' un await: la riga e' fresca."""
     if not PUNTI_GIACENZA_ATTIVA or PUNTI_GIACENZA_GIORNI <= 0:
         return
+
+    def _sta_pagando(o) -> bool:
+        return _lucchetti_ordine[o["id"]].locked() or _in_pagamento(o)
     adesso = int(time.time())
     fine = PUNTI_GIACENZA_GIORNI * 86400
     avviso = max(0, min(PUNTI_GIACENZA_AVVISO_GIORNI,
@@ -139092,6 +139102,8 @@ async def giacenza_ai_punti():
         (fine, adesso))]
     passate = []
     for o in scadute:
+        if _sta_pagando(o):
+            continue
         cur = con.execute(
             # disputata=1 come ogni disputa (revisione della promozione, 21
             # dic): senza, chi compra leggerebbe «Hai confermato…» alla
@@ -139109,6 +139121,8 @@ async def giacenza_ai_punti():
                 base + "AND punto_giacenza_avviso_il=0 "
                 "AND punto_giacenza_scaduta_il=0 AND punto_preso_il+?<=?",
                 (avviso, adesso))]:
+            if _sta_pagando(o):
+                continue
             cur = con.execute(
                 "UPDATE ordini SET punto_giacenza_avviso_il=? WHERE id=? "
                 "AND punto_giacenza_avviso_il=0 AND stato='shipped'",

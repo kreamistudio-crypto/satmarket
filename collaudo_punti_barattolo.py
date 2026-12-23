@@ -1163,6 +1163,39 @@ def prove_giacenza(ann, preso, mai):
     prova("a leva spenta non parte niente", ([], "shipped"),
           (DETTI, riga_ordine(o4)["stato"]))
 
+    print("\n\u2500\u2500 ...e un ordine che sta pagando si salta (#86) \u2500\u2500")
+    # o4 e' all'11° giorno, senza timbri: il giro lo manderebbe in disputa
+
+    async def col_lucchetto_preso():
+        async with SRV._lucchetti_ordine[o4]:
+            await SRV.giacenza_ai_punti()
+    DETTI.clear()
+    ADMIN.clear()
+    asyncio.run(col_lucchetto_preso())
+    r = riga_ordine(o4)
+    prova("col lucchetto dell'ordine preso resta da ritirare, e si tace",
+          ("shipped", 0, 0, [], []),
+          (r["stato"], r["punto_giacenza_scaduta_il"],
+           r["punto_giacenza_avviso_il"], DETTI, ADMIN))
+    for stato_uscita in ("in_volo", "incerto", "da_riprovare"):
+        tocca(o4, payout_verso="venditore", payout_stato=stato_uscita)
+        DETTI.clear()
+        ADMIN.clear()
+        asyncio.run(SRV.giacenza_ai_punti())
+        r = riga_ordine(o4)
+        prova(f"con l'uscita a chi vende «{stato_uscita}» lo stesso",
+              ("shipped", 0, 0, [], []),
+              (r["stato"], r["punto_giacenza_scaduta_il"],
+               r["punto_giacenza_avviso_il"], DETTI, ADMIN))
+    tocca(o4, payout_verso="", payout_stato="")
+    DETTI.clear()
+    asyncio.run(SRV.giacenza_ai_punti())
+    r = riga_ordine(o4)
+    prova("a lucchetto libero e niente in uscita, il giro dopo lo passa",
+          ("dispute", True, [111, 222, 999]),
+          (r["stato"], r["punto_giacenza_scaduta_il"] > 0,
+           sorted(set(c for c, _ in DETTI))))
+
 
 def main():
     print("=" * 58)

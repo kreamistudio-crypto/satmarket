@@ -105318,3 +105318,13 @@ PROVATO. `prove_mappa_unica` e `collaudo_mappa_unica`, con controprove. In Chrom
 SUL VPS non serve niente oltre al deploy: Caddy passa ogni indirizzo al server, e `sw.js` le pagine le prende sempre dalla rete.
 
 DA GUARDARE dal vivo: la scheda dentro Telegram su un telefono vero.
+
+## La giacenza ai punti salta un ordine che sta pagando; il readme del plugin alla versione giusta (23 dic 2026, cantiere 86-giacenza-lucchetto, issue #86; dall'audit, giro 13)
+
+COSA CAMBIA. (1) `giacenza_ai_punti` salta, nei due gesti (l'avviso del 7° giorno e il passaggio a disputa del 10°), un ordine col lucchetto dell'ordine preso o con l'uscita verso chi vende in volo, in verifica o sospesa (`_in_pagamento`): lo ritrova al giro dopo. Prima guardava solo lo stato: su un ordine ancora 'shipped' con la conferma di chi compra già arrivata potevano partire «Ti rimborsiamo…» e la nota ai moderatori mentre i sats andavano a chi vende. I sats non uscivano due volte: erano parole sbagliate. (2) `readme.txt` del plugin WooCommerce: «Stable tag» da 1.0.1 a 1.1.2, come il plugin; una prova tiene in pari le tre scritte.
+
+DECISO. Il lucchetto non si aspetta, si guarda (`locked()`): la ronda è un timer, e chi lo tiene può stare un minuto a chiedere un Lightning address. Dalla lettura al commit nella ronda non c'è un await, quindi la riga letta è fresca e la guardia basta lì. La guardia sta anche sull'avviso: saltando solo la disputa, l'ordine sarebbe rientrato nell'avviso («hai ancora un giorno») nello stesso giro.
+
+Chi usa l'app non vede niente: nessun testo, stato o tempo nuovo. Tappo non serve.
+
+PROVATO. `collaudo_punti_barattolo` (168 passate): lucchetto preso, uscita in_volo / incerto / da_riprovare, e a ordine libero il giro dopo lo passa; tre controprove rosse (senza lucchetto, senza `_in_pagamento`, guardia solo sulla disputa). `prove.py --dai-file=origin/develop`: 23.492 passate, 0 fallite, 1 saltata. Suite severa e venv senza coincurve NON girati. Mai visto dal vivo: i punti di ritiro non hanno ancora avuto una giacenza scaduta.

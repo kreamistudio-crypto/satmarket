@@ -278794,6 +278794,19 @@ def prove_woo_cassa():
     prova("PHP (1.1.1): la cassa aspetta Barattolo al piu' 4 secondi", True,
           "array('azione' => 'preventivo', 'totale' => $totale), 4)" in php
           and "'timeout' => $attesa," in php)
+    # IL README IN PARI (23 dic 2026, #86): diceva 1.0.1 col plugin a
+    # 1.1.2. «Stable tag» e' la versione che WordPress crede buona: le tre
+    # scritte camminano insieme, e la prossima versione lo ricorda da sola
+    leggimi = open(os.path.join(QUI, "plugin-woocommerce",
+                                "barattolo-woocommerce", "readme.txt"),
+                   encoding="utf-8").read()
+    versioni = (re.findall(r"(?m)^Stable tag: (\S+)$", leggimi),
+                re.findall(r"(?m)^ \* Version: (\S+)$", php),
+                re.findall(r"define\('BARATTOLO_WOO_VERSIONE', '([^']+)'\)",
+                           php))
+    prova("il readme del plugin porta la versione del plugin", True,
+          all(len(v) == 1 for v in versioni)
+          and len({v[0] for v in versioni}) == 1)
 
 
 def _esce_errore(f):
