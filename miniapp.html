@@ -20599,20 +20599,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '2d2ad6f918';
+const LINGUA_VER = 'acb14f37a9';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '8f5876090e';
+const LINGUA_VER_ES = 'fc6160b96a';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'ec82942621';
-const LINGUA_VER_FR = '5a0d90ba06';
+const LINGUA_VER_DE = '62511faa62';
+const LINGUA_VER_FR = '841fab5a76';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -114163,6 +114163,15 @@ function sdParaHTML(s, b){
     + '<span class="sd-para-nuv n2"></span><span class="sd-para-scia"></span><span class="sd-para-ico">🪂</span></div>'
     + '<div id="sdParaCorpo">' + sdParaCorpoHTML(s, b) + '</div></div>';
 }
+/* PURA: quanto e' lontana la cifra da BTC adesso. «È il 7%», «È l'8%», «È
+   l'11%», «È l'85%»: l'apostrofo davanti a uno, undici, e a tutto quel che
+   comincia per otto. Frasi intere: cosi' le traduce il dizionario */
+function sdParaDista(d){
+  const n = Math.abs(d), apostrofo = /^(1|11|11\d{3}|8\d*)$/.test(n);
+  if (!d) return 'È il prezzo di adesso';
+  if (d < 0) return apostrofo ? "È l'" + n + '% in meno del prezzo di adesso' : 'È il ' + n + '% in meno del prezzo di adesso';
+  return apostrofo ? "È l'" + n + '% in più del prezzo di adesso' : 'È il ' + n + '% in più del prezzo di adesso';
+}
 function sdParaCorpoHTML(s, b){
   const c = sdParaConti(s, b), scelta = c.v, aPrezzo = c.vista === 'prezzo';
   const voce = (verso, n, testo) => {
@@ -114190,8 +114199,7 @@ function sdParaCorpoHTML(s, b){
         + '<input id="sdParaPrezzo" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="40.000 €" aria-label="Non vendere sotto" value="'
         + (scelta.prezzo ? euroBtcP2P(scelta.prezzo) : '') + '" onfocus="this.select();sdParaScrive(this, true)" onblur="sdParaScrive(this, false)" onkeydown="if(event.key===\'Enter\')this.blur()" onchange="sdParaScrivi(this)">'
         + '<button type="button" data-f="piu" onclick="sdParaMuovi(1)" aria-label="Più">+</button></div>'
-        + (dista === null ? '' : '<div class="sd-para-dista">' + (dista < 0 ? 'È il ' + (-dista) + '% in meno del prezzo di adesso'
-          : dista ? 'È il ' + dista + '% in più del prezzo di adesso' : 'È il prezzo di adesso') + '</div>')
+        + (dista === null ? '' : '<div class="sd-para-dista">' + sdParaDista(dista) + '</div>')
       : riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende'))
     + '<div class="sd-para-esito"><div id="sdParaFrase">'
     + sdParaFrase(scelta, c) + '</div></div>';
@@ -114417,7 +114425,7 @@ function sdIncassoHTML(b, s, valore){
   /* CHI HA GIA' VENDUTO (23 dic 2026, #82, un tester alla prima vendita:
      «non sei sicuro che siano i sats rimasti al netto»; testi approvati da
      Andrea) lo legge scritto; prima della prima vendita resta com'era */
-  const resto = Number(s && s.guadagno && s.guadagno.vendite) > 0;
+  const resto = !!(s && s.ha_venduto);
   return (resto ? '<small class="cima">Le vendite già fatte sono escluse.</small>' : '')
     + riga(resto ? 'I sats che ti restano oggi valgono' : 'I tuoi sats oggi valgono', c(valore) + ' €')
     + (due || !p ? '' : riga(p > 0 ? 'Il tuo premio' : 'Il tuo sconto', (p > 0 ? '+' : '−') + c(Math.abs(diff)) + ' €', p > 0 ? 'su' : 'giu'))

@@ -26870,6 +26870,10 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         vivi = salvadanaio_ordini_vivi(con, uid) if SALVADANAIO_DALL_ORDINE else []
         # «Quanto hai guadagnato» (8 dic 2026): le vendite concluse
         guadagno = salvadanaio_guadagno_di(con, uid)
+        # (23 dic 2026, #82) ha gia' venduto, anche solo dalla cassa
+        # WooCommerce (che nel guadagno non sta): «I sats che ti restano»
+        _wv = globals().get("woo_cassa_vendite_di")
+        ha_venduto = bool(guadagno["vendite"] or (_wv(con, uid) if _wv else 0))
         # GLI INCENTIVI (9 dic 2026): il riacquisto a 0%, il guadagno del
         # mese e l'avviso della domanda. Dal `globals()`: i banchi che
         # montano il solo blocco del salvadanaio non li portano
@@ -26929,6 +26933,7 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "ordine_premio": ordine_premio,
             "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc,
             "guadagno": guadagno, "riacquisto": riacquisto,
+            "ha_venduto": ha_venduto,
             "movimenti": movimenti,
             "avvisi_domanda": bool(avvisi_domanda),
             "avviso_domanda_c_e": bool(globals().get("SALVADANAIO_AVVISO_DOMANDA")),
@@ -198801,6 +198806,18 @@ def woo_cassa_bloccati_di(con, tg_id) -> int:
             "SELECT COALESCE(SUM(sats+commissione),0) FROM woo_pagamenti "
             "WHERE venditore_tg=? AND stato IN (?,?,?)",
             (int(tg_id),) + WOO_CASSA_VIVI).fetchone()[0] or 0)
+    except sqlite3.OperationalError:
+        return 0
+
+
+def woo_cassa_vendite_di(con, tg_id) -> int:
+    """Quante vendite di sats `tg_id` ha concluso dalla cassa: gli euro gli
+    sono arrivati (23 dic 2026, #82: il riquadro «I sats che ti restano»)."""
+    stati = WOO_CASSA_IN_GARANZIA + ("rilasciato",)
+    try:
+        return int(con.execute(
+            "SELECT COUNT(*) FROM woo_pagamenti WHERE venditore_tg=? AND stato IN "
+            f"({','.join('?' * len(stati))})", (int(tg_id),) + stati).fetchone()[0])
     except sqlite3.OperationalError:
         return 0
 
