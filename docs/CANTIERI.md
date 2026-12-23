@@ -104783,3 +104783,11 @@ LE CURE DELLA REVISIONE DELLA 38ª. (1) Il messaggio parte solo se chi compra pa
 TRE RITOCCHI DELLA RILETTURA DELLA 37ª. Gli importi di un periodo tacciono anche quando ha da uno a quattro acquisti più di quello più corto: per differenza si leggeva il singolo. La fascia di prezzo tollera l'1%, sennò 100 € col cambio che si muove finiva in «100-250». Il collaudo gira sempre da mezzogiorno finto: fra le 23:50 e mezzanotte UTC era rosso.
 
 PROVATO. `collaudo_sbaratto_liquidita` (l'avviso, la pausa, la mezzanotte, i nomi per il salvadanaio) e `prove_sbaratto_liquidita`; la riga guardata in Chromium col server vero e dati finti, in italiano e in inglese. MAI visto dal vivo.
+
+## La scheda di un annuncio di sezione che sul computer finiva sulla foto (23 dic 2026, #60; Andrea, da Tor Browser sul PC: «alcune volte non si riesce a leggere nulla»)
+
+LA CAUSA. La fascia «Vedi tutta la sezione →» (14 dic) stava fra la foto e il testo, terzo pezzo di `#detailContent`. Da 768 px, e col telefono girato, lì c'è una griglia a due colonne: la fascia prendeva il posto del testo, e il testo andava a capo sotto la foto. Da 1280 la foto è anche ferma, e il testo le scorreva sotto e sopra. «Alcune volte» perché la fascia c'è solo per case, libri, lavori e simili aperti dal Market o da un link: dalla pagina della sezione no.
+
+LA CURA. La fascia sta in cima a `.detail-body`: i pezzi tornano due a ogni larghezza. Sul telefono i margini negativi la tengono da bordo a bordo sotto la foto, come prima; a due colonne è una striscia con gli angoli tondi sopra il titolo. SCARTATO: darle una riga sua nella griglia col CSS, che chiede `:has()` e si rompe al prossimo pezzo aggiunto lì.
+
+PROVATO. Server vero con db usa-e-getta e Chromium, prima e dopo, a 390, 844×390, 820, 1024, 1280, 1366 e 1920 px, sei annunci per larghezza: prima il testo finiva fino a 390 px sulla foto, dopo mai, e sta sempre a destra. Sentinella in `prove_sezioni_pc`, con la controprova. MAI visto su Tor Browser dal vivo.
