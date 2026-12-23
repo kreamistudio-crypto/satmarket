@@ -6253,7 +6253,7 @@ def prove_pagamenti_in_volo(attrezzi=False):
             "MAX_TENTATIVI_PAYOUT": 5, "IN_VOLO_LIMITE_S": 1800,
             "MAX_RIPRESE_GIRO": 20, "ATTESE_ESITO": 1,
             "SECONDI_FRA_ATTESE": 0, "AVVISI_FALLITI_PER_GIRO": 20,
-            "AVVISO_FALLITO_SCADE_S": 7 * 86_400,
+            "AVVISO_FALLITO_SCADE_S": 7 * 86_400, "_avvisi_non_scritti": {},
             "verifica_utente": lambda *a: {"id": 999},
             "e_admin": lambda i: True, "leggi_json": _corpo,
             "HTTPException": Rifiuto, "Header": lambda *a: "",
@@ -6266,6 +6266,7 @@ def prove_pagamenti_in_volo(attrezzi=False):
         for nome, asincrona in (
                 ("_esito_lnbits", 0), ("_stato_pagamento", 1),
                 ("_avvisa_payout_fallito", 1), ("_lnd_ci_vede", 1),
+                ("_scrivi_avviso_fallito", 0),
                 ("_avviso_fallito_in_coda", 0), ("_avviso_fallito_superato", 0),
                 ("_avvisi_falliti_giro", 1),
                 ("_stato_lnd", 1), ("_voce_lnd", 0),

@@ -458,6 +458,58 @@ def sblocco(bolt11):
     return sql("SELECT MAX(id) FROM pagamenti")[0][0]
 
 
+def coda_che_non_scrive():
+    """Il testo del rimborso non si perde se la riga in coda manca."""
+    import contextlib
+    import io
+    print("\n[la riga in coda manca: il testo del rimborso non si perde]")
+    for titolo, nodo, attesi in (
+            ("i sats non sono usciti: arrivano tutti e due", "FAILED", (1, 1)),
+            ("il nodo ha pagato: non arriva niente", "SUCCEEDED", (0, 0))):
+        pid = sblocco(fattura(7_000))
+        scena((201, "failed", nodo))
+        sql("CREATE TRIGGER disco BEFORE INSERT ON avvisi_falliti BEGIN "
+            "SELECT RAISE(ABORT, 'disco pieno'); END")
+        detto = io.StringIO()
+        with contextlib.redirect_stdout(detto):
+            asyncio.run(S._rimborsa_sblocco(pid, 999))
+            battito()
+        prova("il database non prende la riga: resta scritto nel journal, e "
+              "nessuno dice che i sats non sono usciti", (True, 0, 0),
+              (f"non scritto in coda per pagamenti#{pid} " in detto.getvalue(),
+               falliti(), rimborsi()))
+        sql("DROP TRIGGER disco")
+        prova(f"...il battito dopo la scrive; {titolo}", attesi,
+              (battito(), rimborsi()))
+        prova("...una volta sola", (attesi, 0), ((battito(), rimborsi()), in_coda()))
+    # il giro e' gia' passato quando arriva il secondo testo
+    for nodo, attesi in (("FAILED", (1, 1)), ("SUCCEEDED", (0, 0))):
+        banco.AVVISI.clear()
+        h = hash_di(fattura(7_000))
+        LNBITS[h], LND[h] = "failed", nodo
+        t = {"etichetta": "una prova", "hash": h}
+        S._avviso_fallito_in_coda(t, 7_000, h, "nodo")
+        battito()
+        asyncio.run(S._avvisa_admin_quando_certo(t, "non riuscito</b> (pagamento #0)"))
+        prova(f"il giro era gia' passato (nodo {nodo}): si riverifica, e il "
+              "«FALLITO» non si ripete", (attesi, 0), ((battito(), rimborsi()), in_coda()))
+    # il secondo testo arriva MENTRE il giro chiede al nodo
+    banco.AVVISI.clear()
+    h = hash_di(fattura(7_000))
+    LNBITS[h], LND[h] = "failed", "FAILED"
+    t = {"etichetta": "una prova", "hash": h}
+    S._avviso_fallito_in_coda(t, 7_000, h, "nodo")
+
+    async def lento(x):
+        S._chiedi_lnd = lnd_finto
+        await S._avvisa_admin_quando_certo(t, "non riuscito</b> (pagamento #0)")
+        return await lnd_finto(x)
+    S._chiedi_lnd = lento
+    prova("arriva mentre il giro chiede al nodo: parte anche lui", (1, 1, 0),
+          (battito(), rimborsi(), in_coda()))
+    S._chiedi_lnd = lnd_finto
+
+
 def avviso_fallito():
     print("\n[l'avviso «FALLITO»: solo quando i sats non sono usciti davvero]")
     sql("DELETE FROM avvisi_falliti")
@@ -540,6 +592,8 @@ def avviso_fallito():
     battito(300)
     prova("un 502 che nessuno ha visto: dopo il quarto d'ora", (0, 1),
           (rimborsi(), (battito(700), rimborsi())[1]))
+
+    coda_che_non_scrive()
 
     print("\n[...e per i ritiri dal salvadanaio]")
     persona(701)
