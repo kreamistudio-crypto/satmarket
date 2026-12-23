@@ -40965,6 +40965,14 @@ il foglio `estrazioneSheet`).
   vivo o annulla l'ordine del mercatino; il rilascio verso il venditore
   è `senza_resto` e il resto va al venditore (`resto_al_venditore`, solo
   nella proposta, mai nel cambio in Lightning). Leva `VIA_EURO_ONCHAIN`.
+  Dal 23 dic 2026 (#61) non è più la riserva di Lightning: la cassa trova
+  la migliore su Lightning e la migliore on-chain e vince la meno cara, a
+  parità Lightning (`viaEuroMenoCaro`, in `viaEuroOffertaIn` e, nelle
+  monete, in `viaEuroOffertaCoin`). Il confronto si fa solo dove l'acquisto
+  on-chain si chiude (`viaEuroOcQui`: Telegram, la chiave Nostr conservata,
+  o le 12 parole nel browser con la loro copia); senza Lightning l'on-chain
+  si propone comunque. `viaEuroOcNonVa`: dopo due «no» in una visita, o uno
+  se le parole stanno su un altro dispositivo, torna davanti Lightning.
 
 - LA SCOPA DEI RECAPITI ON-CHAIN (30 nov 2026, cantiere recapito-onchain):
   `pulisci_recapiti_onchain`, nell'orologio dei dieci minuti accanto a
@@ -41334,8 +41342,8 @@ il foglio `estrazioneSheet`).
   promemoria, i moderatori a 24 ore), l'allarme delle uscite; ogni ora la
   QUADRATURA (monete + perso >= saldi + bloccati di tutti, sennò ritiri
   fermi e moderatori avvisati). La pagina: `viaEuroOffertaOc` sceglie fra
-  il salvadanaio (`viaEuroOrdiniSo`, `viaEuroSoMeglio`: entro la soglia di
-  `viaEuroScelta`; un'offerta senza `euro_max`, dal cassetto, vale
+  il salvadanaio (`viaEuroOrdiniSo`, `viaEuroSoMeglio`: vince il meno caro,
+  a parità il salvadanaio; un'offerta senza `euro_max`, dal cassetto, vale
   qualunque cifra) e il P2P on-chain; l'acquisto e' una riga finta 'soi<id>'
   (`viaEuroSoRigaDi`) per la pagina A; il cassetto «₿ On-chain» in
   `renderSalvadanaio` (`sdOcHTML`); il riquadro della chiave nel pannello
@@ -41346,9 +41354,9 @@ il foglio `estrazioneSheet`).
   `.chiavi-nel-backup` con l'ora della copia di `chiavi/`, solo a copia e
   invio riusciti, e deve venire dopo la nascita); un impegno con l'uscita già firmata conta nel dovuto
   solo commissione e avanzo di rete; si vende al più il tetto
-  (`salvadanaio_oc_vendibili`), l'eccedenza si ritira e basta; la
-  soglia del salvadanaio in `viaEuroScelta`/`viaEuroSoMeglio` è sua
-  (`VIA_EURO_SOGLIA_SD`, 5%, minimo 2 €).
+  (`salvadanaio_oc_vendibili`), l'eccedenza si ritira e basta; le
+  precedenze di `viaEuroScelta`/`viaEuroSoMeglio` valgono solo a parità di
+  cifra (dal 23 dic 2026, #61: prima il salvadanaio passava fino al 5%).
   IL 2 DI 3 (10 dic 2026, cantiere salvadanaio-2di3; Andrea: «facciamolo»,
   «la scelta che rimane tutto immediato»). SUPERA quel che sopra dice della
   chiave calda, di Sparrow, del backup prima dei versamenti e di

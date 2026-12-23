@@ -110357,9 +110357,9 @@ function viaEuroPerMe(){
 /* PIU' TEMPO PRIMA (27 nov 2026, Andrea: «stare attenti a quegli ordini
    peer to peer che hanno un tempo veloce tipo 15 minuti»; card «Riquadro ⏱
    + ordine con piu' tempo»): `minutiDi(o)` dice i minuti per pagare di un
-   ordine, 0 = le 24 ore di serie. Fra quelli che vanno bene vince chi da'
-   PIU' TEMPO, poi la cifra piu' bassa, poi il piu' recente. Senza
-   `minutiDi` tutti contano 24 ore, e la scelta e' quella di prima. */
+   ordine, 0 = le 24 ore di serie. Fra quelli che costano uguale vince chi
+   da' PIU' TEMPO, poi il piu' recente. Senza `minutiDi` tutti contano 24
+   ore, e la scelta e' quella di prima. */
 const VIA_EURO_MINUTI_SERIE = 1440;
 /* LO SCONTO SBARATTO (3 dic 2026): `sconto` = {pct, agio} se chi vende
    l'oggetto offre il cambio. Per ogni ordine il deposito scende del cambio
@@ -110368,18 +110368,12 @@ const VIA_EURO_MINUTI_SERIE = 1440;
    stesso conto, nello stesso ordine, di `sbaratto_sconto_massimo` del
    server, che lo rifa' col premio letto dal libro. `scontoSats` e'
    quanto paga chi vende; `coperto` = il cambio lo copre tutto lui. */
-/* LA SOGLIA DEL PREZZO (4 dic 2026, priorita' di Andrea: «la fee deve
-   essere sempre piu' conveniente per chi compra»): un venditore che
-   blocca in fretta, o che da' piu' tempo per pagare, passa davanti al piu'
-   economico solo se costa al piu' il 3% in piu', e mai meno di un euro
-   (era l'1% o 10 centesimi; Andrea: «troppo ristretta», e le cifre degli
-   ordini a intervallo sono euro interi) */
-const VIA_EURO_SOGLIA_PCT = 3;
-const VIA_EURO_SOGLIA_MIN = 1;
-/* ...e per il salvadanaio di vendita (rango 0) la forbice e' piu' larga
-   (7 dic 2026 sera, card di Andrea «5%, minimo 2 €»): i sats ci sono gia',
-   chi paga non aspetta nessuno; gli altri restano al 3% */
-const VIA_EURO_SOGLIA_SD = [5, 2];
+/* VINCE SEMPRE CHI COSTA MENO (23 dic 2026, #61, Andrea: «Anche se costa 1%
+   in meno deve scegliere quello più conveniente»). Dal 4 dic un'offerta piu'
+   cara passava davanti se chi vende blocca in fretta o da' piu' tempo (fino
+   al 3%, minimo 1 €), dal 7 dic se era un salvadanaio (5%, minimo 2 €):
+   adesso quelle precedenze contano solo a parita' di cifra. Fra Lightning e
+   on-chain decide `viaEuroMenoCaro`, con la stessa regola. */
 /* IL MINIMO SU ETHEREUM (17 dic 2026, prove dal vivo voce 35: 3 USDT
    mandati su Ethereum per un oggetto da 2 €, e la rete costa qualche euro):
    USDT, USDC e USDe su Ethereum si usano da VIA_EURO_MIN_ETHEREUM in su, il
@@ -110487,24 +110481,20 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
                 scontoSats: scontoSats, coperto: coperto, alTetto: alTetto}});
   }
   if (!tutti.length) return null;
-  /* LE PRIORITA' (4 dic 2026, Andrea): fra chi costa al piu' la soglia in
-     piu' del piu' economico, prima chi ha i sats gia' pronti (0: il
-     salvadanaio di vendita, 1: il blocco automatico — `prioritaDi`), poi
-     chi di solito blocca in fretta (2), poi gli altri (3); a pari rango
-     il piu' tempo per pagare (27 nov 2026), poi il prezzo, poi il piu'
-     nuovo. Fuori soglia vince il prezzo, sempre. */
+  /* LE PRIORITA' (4 dic 2026, Andrea; dal 23 dic solo a parita' di cifra):
+     prima chi ha i sats gia' pronti (0: il salvadanaio di vendita, 1: il
+     blocco automatico — `prioritaDi`), poi chi di solito blocca in fretta
+     (2), poi gli altri (3); a pari rango il piu' tempo per pagare (27 nov
+     2026), poi il piu' nuovo. */
   const minimo = Math.min.apply(null, tutti.map(c => c.scelta.euro));
-  const soglia = Math.max(minimo * VIA_EURO_SOGLIA_PCT / 100, VIA_EURO_SOGLIA_MIN);
-  const sogliaSd = Math.max(minimo * VIA_EURO_SOGLIA_SD[0] / 100, VIA_EURO_SOGLIA_SD[1]);
   let meglio = null;
   for (const c of tutti) {
     const x = c.scelta;
-    if (x.euro > minimo + (c.rango === 0 ? sogliaSd : soglia) + 1e-9) continue;
+    if (x.euro > minimo + 1e-9) continue;
     const m = meglio && meglio.scelta;
     if (!meglio || c.rango < meglio.rango
         || (c.rango === meglio.rango && (x.tempo > m.tempo
-            || (x.tempo === m.tempo && (x.euro < m.euro
-                || (x.euro === m.euro && x.creato > m.creato))))))
+            || (x.tempo === m.tempo && x.creato > m.creato))))
       meglio = c;
   }
   return meglio.scelta;
@@ -111287,6 +111277,33 @@ function viaEuroPagaIn(){
   const cry = typeof myViaEuroCrypto !== 'undefined' && !!myViaEuroCrypto && viaEuroMonete().length > 0;
   return (chf ? 'Paga in franchi' : 'Paga in euro') + (cry ? ' o crypto' : usdt ? ' o USDT' : '');
 }
+/* PURA: FRA LIGHTNING E ON-CHAIN VINCE CHI COSTA MENO (23 dic 2026, #61;
+   Andrea: «Sbaratto deve scegliere dove costa meno indipendentemente che sia
+   lighting o onchain»). Dal 27 nov l'on-chain era solo la riserva, perche'
+   aspetta una conferma: finche' in Lightning c'era qualcosa, un'offerta
+   on-chain piu' economica non si vedeva. A parita' di cifra Lightning, piu'
+   veloce. Le due cifre sono nella stessa moneta, coi costi della rete dentro. */
+function viaEuroMenoCaro(ln, oc){
+  if (!ln || !oc) return ln || oc || null;
+  return oc.euro < ln.euro - 1e-9 ? oc : ln;
+}
+/* L'ACQUISTO ON-CHAIN QUI SI CHIUDE? I bitcoin vanno a un indirizzo a tre
+   chiavi, e una e' di chi compra. Le 12 parole arrivano (o nascono) da sole
+   dentro Telegram, e fuori con la chiave Nostr conservata, che le tiene sui
+   relay; sennò devono stare in questo browser, con la copia che
+   `onchainBackupObbligatorio` pretende, o si chiederebbero a chi paga in
+   euro. Dove non si chiude, o dopo due «no» in questa visita
+   (`viaEuroOcNonVa`), davanti resta Lightning; senza Lightning l'on-chain si
+   propone lo stesso, come prima. */
+let viaEuroOcNo = 0;
+function viaEuroOcQui(){
+  if (viaEuroOcNo >= 2) return false;
+  if (cloudTelegram()) return true;
+  if ((myNpubAccesso || myNpubVerified) && Object.keys(nsecSalvate()).length) return true;
+  let copie = null;
+  try { copie = JSON.parse(localStorage.getItem(walletCopieChiave())); } catch(e) {}
+  return !!(onchainSemeLocale() && copie && (copie.relay || copie.provata));
+}
 function viaEuroOffertaIn(sats, valuta){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
   const carrello = typeof viaEuroNelCarrello === 'function' && viaEuroNelCarrello();
@@ -111319,9 +111336,8 @@ function viaEuroOffertaIn(sats, valuta){
   if (fee === null) return null;
   /* oltre il tetto del giroconto la riserva non salda: Lightning no (resta l'on-chain) */
   const lnOk = !(myViaEuroTettoSats > 0 && sats > myViaEuroTettoSats);
-  /* PRIMA LIGHTNING, POI ON-CHAIN (27 nov 2026, cantiere via-euro-onchain):
-     un ordine Lightning salda il deposito subito, l'on-chain aspetta una
-     conferma; se nel libro c'e' solo l'on-chain, va quello */
+  /* la migliore su Lightning, la migliore on-chain, e fra le due la meno
+     cara (23 dic 2026, #61: prima l'on-chain solo senza Lightning) */
   let oLn = lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
                           valuta, viaEuroMetodiDi(valuta),
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
@@ -111329,8 +111345,13 @@ function viaEuroOffertaIn(sats, valuta){
   /* L'ACQUISTO DIVISO (12 dic 2026): nessun salvadanaio basta da solo, due
      insieme si'. Per un oggetto solo: il carrello non si divide */
   if (lnOk && !carrello && typeof viaEuroSdDiviso === 'function') oLn = viaEuroConDiviso(oLn, viaEuroSdDiviso(sdOfferte, sats, perSat, fee, valuta, viaEuroMetodiDi(valuta), false));
-  const o = oLn
-    || (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
+  const oOc = ocOk && (p2pLibro || so) && (!oLn || viaEuroOcQui())
+    ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null;
+  /* un salvadanaio al prezzo pieno (`viaEuroAlPrezzoPieno`) conta per quel
+     che si paga davvero, non per la cifra di prima dell'arrotondamento */
+  const paga = oLn && oOc && typeof viaEuroAlPrezzoPieno === 'function' && typeof viaEuroPienoQui === 'function'
+    ? viaEuroAlPrezzoPieno(oLn, sats, viaEuroPienoQui()) : oLn;
+  const o = viaEuroMenoCaro(paga, oOc) === oOc ? oOc : oLn;
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
   /* ...e dal 27 nov 2026 il tetto in euro e' tolto di serie (Andrea: «leviamo
@@ -111348,12 +111369,12 @@ function viaEuroOffertaIn(sats, valuta){
 /* L'OFFERTA IN UNA MONETA (10 dic 2026, cantiere sbaratto-crypto). Gli
    ordini in moneta a mercato del libro si guardano IN EURO, il controvalore
    al cambio di adesso (`viaEuroRigheCoin`), e passano dalla stessa scelta
-   degli euro (`viaEuroScelta`: margine, sconto, priorita', soglia): la
+   degli euro (`viaEuroScelta`: margine, sconto, priorita'): la
    cifra intera in euro che ne esce e' quella che va sul filo (Lightning)
    o su cui il server conta i sats (on-chain). Poi la cifra nella moneta
    (`viaEuroCoinDaScelta`): all'insu' coi decimali della moneta, dentro i
-   capi dell'ordine. Prima Lightning, poi on-chain, come in euro. Il tetto
-   in euro vale sul controvalore. */
+   capi dell'ordine. Fra Lightning e on-chain la meno cara, come in euro.
+   Il tetto in euro vale sul controvalore. */
 /* PURA: le righe dei salvadanai che ricevono nella moneta `vc`, vestite in
    euro (il salvadanaio conta in euro interi, la moneta e' solo come si
    paga): {righe, capi}, i capi aperti (la cifra in moneta la fa il conto) */
@@ -111385,7 +111406,7 @@ function viaEuroOffertaCoin(sats, vc, carrello, ocOk, sd){
                        carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;
     o = s ? viaEuroCoinDaScelta(s, x.capi[s.id], vc, r) : null;
   }
-  if (!o && ocOk) o = viaEuroOffertaOc(sats, vc.cod, perSat, fee, vc);
+  if (ocOk && (!o || viaEuroOcQui())) o = viaEuroMenoCaro(o, viaEuroOffertaOc(sats, vc.cod, perSat, fee, vc));
   if (!o) return null;
   if (myViaEuroMax > 0 && Number(o.euroNodo) > myViaEuroMax) return null;
   return o;
@@ -111426,7 +111447,7 @@ function viaEuroRigheCoin(righe, vc, r, onchain){
   const miei = p2pOnchainLibro && Array.isArray(p2pOnchainLibro.miei) ? p2pOnchainLibro.miei : [];
   for (const x of righe || []) {
     if (!x || x.lato !== 'sell' || x.mercato !== true || x.cauzione_chiesta === true) continue;
-    if (miei.indexOf(String(x.ordine)) >= 0 || Number(x.filtro) > 0) continue;
+    if (miei.indexOf(String(x.ordine)) >= 0 || Number(x.filtro) > 0 || pausaOnchainP2P(x)) continue;
     if (typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(x)) continue;
     const c = typeof ordineCoinDaPmP2P === 'function' ? ordineCoinDaPmP2P(x.metodi) : null;
     if (!c || c.cod !== vc.cod) continue;
@@ -111487,6 +111508,9 @@ function viaEuroDopoLibro(){
   if (acqDati && cassaAccesaViaEuro()) renderAcquisto();
   const f = el('paySheet');
   if (viaEuroSatsQr > 0 && f && f.classList.contains('open')) payViaEuroVista(viaEuroSatsQr);
+  /* ...e il filo del carrello: la risposta dell'on-chain puo' abbassare la
+     commissione (23 dic 2026, #61) */
+  if (el('view-pacco')?.classList.contains('active')) aggiornaBarraPacco();
 }
 function viaEuroTasto(sats, dove){
   /* SOLO CON UN MATCH VERO (26 nov 2026, Andrea: «se non li trova non
@@ -112128,6 +112152,7 @@ async function apriViaEuro(dove){
   if (dove === 'qr') closeSheet();
   viaEuroDove = dove === 'qr' ? 'qr' : 'cassa';
   viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo,
+      scontoSats: o.scontoSats,
       /* (12 dic 2026) di un acquisto diviso anche le parti, ognuna col suo metodo */
       onchain: !!o.onchain, parti: o.diviso ? o.parti.map(p => Object.assign({}, p, {metodo: p.metodi[0]})) : null};
   /* LA DOMANDA SENZA SALVADANAIO (9 dic 2026, cantiere
@@ -112161,6 +112186,7 @@ function renderViaEuro(){
   if (!o || !viaEuroScelto) { chiudiFoglioP2P('viaEuroSheet'); return; }
   if (o.id !== viaEuroScelto.id || o.euro !== viaEuroScelto.euro)
     viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo,
+      scontoSats: o.scontoSats,
       /* (12 dic 2026) di un acquisto diviso anche le parti, ognuna col suo metodo */
       onchain: !!o.onchain, parti: o.diviso ? o.parti.map(p => Object.assign({}, p, {metodo: p.metodi[0]})) : null};
   if (o.metodi.indexOf(viaEuroScelto.metodo) < 0) viaEuroScelto.metodo = o.metodi[0];
@@ -113620,16 +113646,13 @@ function viaEuroSdDiviso(offerte, sats, perSat, fee, valuta, metodiOk, oc){
 }
 /* PURA: fra la scelta di Lightning di sempre (`o`, un ordine del libro o un
    salvadanaio) e quella divisa (`d`): un salvadanaio intero vince sempre (con
-   lui `d` non nasce nemmeno); contro il libro vince `d` se costa al piu' la
-   soglia dei salvadanai in piu' (`VIA_EURO_SOGLIA_SD`), come vince un
-   salvadanaio intero */
+   lui `d` non nasce nemmeno); contro il libro vince chi costa meno, e a
+   parita' `d`, che ha i sats gia' pronti (23 dic 2026, #61) */
 function viaEuroConDiviso(o, d){
   if (!d) return o || null;
   if (!o) return d;
   if (o.salvadanaio) return o;
-  const minimo = Math.min(o.euro, d.euro);
-  const soglia = Math.max(minimo * VIA_EURO_SOGLIA_SD[0] / 100, VIA_EURO_SOGLIA_SD[1]);
-  return d.euro <= minimo + soglia + 1e-9 ? d : o;
+  return d.euro <= o.euro + 1e-9 ? d : o;
 }
 /* PURA: «93 € + 48 €», le cifre delle parti */
 function viaEuroPartiTesto(o){
@@ -113657,10 +113680,11 @@ function viaEuroSdCifre(s){
 async function viaEuroContinuaSd(s){
   const l = currentListing;
   if (!s || !l) return;
-  /* lo sconto Sbaratto di chi vende l'oggetto sta nell'offerta, non nella
-     scelta mostrata (`viaEuroScelto` porta solo id, cifra e metodo) */
+  /* lo sconto Sbaratto di chi vende l'oggetto: quello dell'offerta di adesso,
+     o della scelta mostrata se intanto un'altra costa meno (23 dic 2026, #61:
+     la risposta dell'on-chain puo' arrivare a foglio aperto) */
   const off = viaEuroOfferta(viaEuroSats);
-  const sconto = off && off.id === s.id ? Math.max(0, Number(off.scontoSats) || 0) : 0;
+  const sconto = Math.max(0, Number(off && off.id === s.id ? off.scontoSats : s.scontoSats) || 0);
   /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, sera): le righe come
      startBuySet, accordo o codice compresi (lo sconto non c'e') */
   const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();
@@ -115312,8 +115336,8 @@ function viaEuroOcId(id){
 }
 /* GLI ORDINI ON-CHAIN DEL LIBRO, vestiti come quelli di Lightning per
    `viaEuroScelta`: chi vende bitcoin a prezzo di mercato, senza cauzione
-   (chi paga in euro sats non ne ha), senza filtro, non miei, non
-   Barattozon. L'intervallo: `euro_min` e' il «Da», `euro` il «Fino a». */
+   (chi paga in euro sats non ne ha), senza filtro, non miei, non in pausa,
+   non Barattozon. L'intervallo: `euro_min` e' il «Da», `euro` il «Fino a». */
 function viaEuroOrdiniOc(){
   if (!myViaEuroOc || !p2pOnchainLibro || !Array.isArray(p2pOnchainLibro.eventi)) return [];
   const miei = Array.isArray(p2pOnchainLibro.miei) ? p2pOnchainLibro.miei : [];
@@ -115321,6 +115345,7 @@ function viaEuroOrdiniOc(){
   for (const r of p2pOnchainLibro.eventi) {
     if (!r || r.lato !== 'sell' || r.mercato !== true || r.cauzione_chiesta === true) continue;
     if (miei.indexOf(String(r.ordine)) >= 0 || Number(r.filtro) > 0 || r.coin) continue;
+    if (pausaOnchainP2P(r)) continue;   // il server non lo fa prendere (23 dic 2026)
     if (typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(r)) continue;
     const inter = Number(r.euro_min) > 0 && Number(r.euro) > Number(r.euro_min);
     /* col premio a fasce (7 dic 2026) una riga per fascia (`pezziFasceP2P`) */
@@ -115380,9 +115405,11 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   /* (10 dic 2026) in moneta anche i salvadanai on-chain che la ricevono */
   const conSo = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) && sdOcOfferte.length > 0;
   if (!righe.length && !conSo) return null;
+  /* scaduto si richiede, e intanto vale quello di prima (23 dic 2026, #61):
+     sennò al tocco tornerebbe per un attimo l'offerta Lightning piu' cara */
   const pr = viaEuroOcPronto[venditore];
-  if (!pr || Date.now() - pr.quando > 10 * 60000) { viaEuroOcChiediPronto({sellerId: venditore}, sats); return null; }
-  if (!pr.pronto) return null;
+  if (!pr || Date.now() - pr.quando > 10 * 60000) viaEuroOcChiediPronto({sellerId: venditore}, sats);
+  if (!pr || !pr.pronto) return null;
   const chiesti = sats + (Number(pr.quota_sats) || 0) + (Number(pr.margine_sats) || 0);
   const minimo = Number(p2pOnchainLibro.minSats) || 10000;
   const polvere = Math.max(0, Math.ceil(ONCHAIN_POLVERE / 2) - Math.floor(chiesti * fee / 2));
@@ -115391,9 +115418,8 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
                           vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
   const o = o0;
-  /* IL SALVADANAIO ON-CHAIN (7 dic 2026): i bitcoin sono gia' versati, e
-     vince lui se costa al piu' la soglia di sempre in piu' (3%, minimo un
-     euro) del P2P on-chain piu' economico. Lo stesso conto degli euro
+  /* IL SALVADANAIO ON-CHAIN (7 dic 2026): i bitcoin sono gia' versati, e a
+     parita' di cifra vince lui sul P2P on-chain. Lo stesso conto degli euro
      (`chiesti`, senza la polvere del P2P: qui non c'e' la sua commissione) */
   const sd0 = conSo ? viaEuroOrdiniSo(sdOcOfferte, chiesti) : [];
   const so = vc ? viaEuroSdInMoneta(sd0, vc) : null;
@@ -115402,7 +115428,7 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
                           vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
   /* (12 dic 2026) nessun salvadanaio on-chain basta da solo: due insieme,
-     con la stessa soglia contro il P2P on-chain. Un oggetto solo, mai in moneta */
+     con la stessa regola contro il P2P on-chain. Un oggetto solo, mai in moneta */
   const s1 = !s0 && !vc && !nelSet && conSo && typeof viaEuroSdDiviso === 'function'
     ? viaEuroSdDiviso(sdOcOfferte, chiesti, perSat, fee, valuta, viaEuroMetodiDi(valuta), true) : null;
   /* in moneta il confronto si fa in euro, e la vincente si porta nella
@@ -115471,6 +115497,7 @@ async function viaEuroContinuaOc(s){
     viaEuroSegui(s.id);
   } catch(e) {
     rip();
+    viaEuroOcNonVa(e);
     if (ordine) fetch(`${API_BASE}/onchain/ordini/${ordine.id}/annulla`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr()}}).catch(() => {});
     if (!viaEuroOcInTelegram(e)) toast((e && e.message) || 'errore', 8000);
@@ -115660,8 +115687,8 @@ function renderViaEuroPassoOc(){
    Barattolo (il cassetto 🐷, parte «₿ On-chain»). Alla cassa, per un
    oggetto pagato on-chain, le sue offerte entrano accanto agli ordini P2P
    on-chain (id 'so<conto>', 'so<conto>f' in franchi), col premio, i metodi
-   e la cifra del suo ordine «Vendi BTC» on-chain, e vincono se costano al
-   piu' la soglia in piu' (`viaEuroSoMeglio`). «Continua» fa nascere
+   e la cifra del suo ordine «Vendi BTC» on-chain, e vincono se non costano
+   di piu' (`viaEuroSoMeglio`). «Continua» fa nascere
    l'ordine on-chain dell'oggetto e blocca i sats sul server: niente presa,
    niente attesa. Chi paga vede i passi della pagina A (la riga finta
    `viaEuroSoRigaDi`, letta come uno scambio on-chain); dopo «Ho ricevuto
@@ -115708,14 +115735,13 @@ function viaEuroOrdiniSo(offerte, sats){
   }
   return fuori;
 }
-/* PURA: fra la scelta del salvadanaio on-chain e quella del P2P on-chain,
-   la prima vince se costa al piu' la soglia del salvadanaio in piu' (le
-   regole di `viaEuroScelta`: 5%, minimo due euro, dal 7 dic 2026 sera) */
+/* PURA: fra la scelta del salvadanaio on-chain e quella del P2P on-chain
+   vince chi costa meno, e a parita' il salvadanaio, che ha i bitcoin gia'
+   versati (23 dic 2026, #61) */
 function viaEuroSoMeglio(so, p2p){
   if (!so) return p2p || null;
   if (!p2p) return so;
-  const soglia = Math.max(p2p.euro * VIA_EURO_SOGLIA_SD[0] / 100, VIA_EURO_SOGLIA_SD[1]);
-  return so.euro <= p2p.euro + soglia + 1e-9 ? so : p2p;
+  return so.euro <= p2p.euro + 1e-9 ? so : p2p;
 }
 async function caricaSdOcAcquisti(){
   if (!myViaEuroOc || DEMO || VETRINA) { sdOcAcquisti = []; return; }
@@ -115774,8 +115800,8 @@ function viaEuroSoDiOrdine(n){
    indirizzo a tre chiavi, e una e' di chi compra: fuori da Telegram, con
    il wallet nato nella Mini App, le 12 parole qui non ci sono e
    `onchainSemeAssicurato` diceva «incolla le sue 12 parole» a chi paga in
-   euro. Le offerte Lightning vengono gia' prima (`viaEuroOfferta`): qui
-   resta solo l'on-chain, e al posto delle parole si manda a completare
+   euro. Li' un'offerta Lightning passa comunque davanti (`viaEuroOcQui`):
+   qui resta solo l'on-chain, e al posto delle parole si manda a completare
    l'acquisto nella Mini App, sullo stesso oggetto. Torna true se ha
    aperto il foglio (chi chiama non mostra piu' l'errore). */
 function viaEuroOcInTelegram(e){
@@ -115791,6 +115817,19 @@ function viaEuroOcInTelegram(e){
     poi: () => { window.open(link, '_blank', 'noopener'); }
   });
   return true;
+}
+/* L'ON-CHAIN QUI NON E' RIUSCITO (23 dic 2026, #61): adesso passa davanti a
+   Lightning quando costa meno, e una cassa che ripropone sempre un'offerta
+   che non si chiude lascerebbe chi compra senza $₿aratto. Libri e margine
+   della rete si rileggono (l'offerta presa da un altro sparisce, la cifra
+   torna giusta) e la cassa si ridisegna; al secondo no torna davanti
+   Lightning, subito se le 12 parole stanno su un altro dispositivo. */
+function viaEuroOcNonVa(e){
+  viaEuroOcNo += e && e.tipo === 'altrove' ? 2 : 1;
+  sdOfferteQuando = 0;
+  viaEuroOcPronto = {};
+  caricaSdOfferte(viaEuroDopoLibro);
+  rinfrescaOnchainP2P(true).then(viaEuroDopoLibro);
 }
 /* «CONTINUA» SU UN SALVADANAIO ON-CHAIN: l'ordine on-chain dell'oggetto
    (dal foglio del QR prima si chiude la fattura Lightning, come per il P2P
@@ -115829,7 +115868,7 @@ async function viaEuroContinuaSo(s){
     viaEuroSegui('soi' + Number(d.impegno));
   } catch(e) {
     rip();
-    sdOfferteQuando = 0;
+    viaEuroOcNonVa(e);
     if (ordine) fetch(`${API_BASE}/onchain/ordini/${ordine.id}/annulla`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr()}}).catch(() => {});
     if (!viaEuroOcInTelegram(e)) toast((e && e.message) || 'errore', 8000);
