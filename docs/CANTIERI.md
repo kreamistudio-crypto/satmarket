@@ -104877,3 +104877,19 @@ IL PREZZO. Chi non invia in tempo non ritrova l'ordine nel libro, lo ripubblica 
 SCARTATO. Un «Annulla» nel foglio di chi paga in euro: non chiesto. Togliere dal libro del P2P chi non deposita: sarebbe una punizione nuova, qui basta non sceglierlo al posto di chi compra.
 
 PROVATO. `prove_non_hai_sats_onchain` (la cassa vera in node, la rete che cade con l'orologio finto), `prove_onchain_tempo_deposito`, il conto gemello in `prove_avviso_commissione`, e `collaudo_p2p_onchain` col server vero e una mempool finta: i bitcoin partiti all'ultimo, mempool muta, l'ordine dell'oggetto che si chiude. Sedici rotture apposta, tutte rosse. I due testi guardati in Chromium col server vero e offerte finte. MAI visto dal vivo.
+
+## $₿aratto: i metodi in cassa (23 dic 2026, cantiere metodi-in-cassa, #67; Andrea sulla bozza: «ok si va bene», poi «non ce bisogno che mi mandi la bozza procedi pure»)
+
+PERCHÉ. La cassa mostrava una sola offerta, la meno cara, coi suoi metodi. Chi ha solo Satispay, se la meno cara accetta solo Revolut, non poteva pagare in euro: un'offerta con Satispay, un po' più cara, c'era e non si vedeva. Dal 4 dicembre non c'è più nemmeno il tasto «Non ho Revolut» che faceva passare alla prossima.
+
+COSA. Sotto il tasto nero, al posto della riga col metodo già deciso, un tasto per ogni metodo che ha un'offerta per quella cifra. Il primo è quello della meno cara in assoluto, già acceso: chi non tocca niente paga come prima. Toccato un altro, il Totale, il tasto nero e il foglio passano alla meno cara fra chi lo accetta. I tasti vanno dal più economico al più caro e al tocco non si muovono. Con un metodo solo resta la riga di sempre. Vale per euro, franchi e USDT e crypto (lì i tasti sono le reti), per l'oggetto e per il carrello, per Lightning e per l'on-chain. L'unica scritta nuova è «Chi vende riceve sats», in cinque lingue.
+
+COME. Nessuna regola nuova: è la scelta di sempre, a cui per un momento si dice che gli altri metodi chi compra non li ha. Per questo i centesimi, il prezzo pieno, lo sconto, i due salvadanai uniti e l'on-chain contano come prima. Il server non cambia.
+
+DETTAGLI. Ogni cassa nuova riparte dalla meno cara. Se il metodo toccato resta senza offerte torna la meno cara, e il suo tasto sparisce. Il filo del carrello, col metodo toccato, promette solo commissioni di chi lo accetta. Due salvadanai uniti senza un metodo in comune hanno un primo tasto coi due nomi («Bonifico istantaneo e Satispay»); se ne hanno uno in comune il tasto è quello, e vale per le due parti.
+
+SCARTATO. La percentuale su ogni tasto: la bozza approvata ha i nomi soli, e il bollino la dice già. Ricordare il metodo sul telefono: chi compra col suo solito metodo non si accorgerebbe più che un altro costa meno.
+
+LIMITI. Nel foglio dei due salvadanai uniti si sceglie parte per parte, come prima: per cambiare tutto si torna in cassa. Un salvadanaio portato al prezzo pieno (la regola del 18 dicembre, meno dell'1%) può costare un filo più di un ordine del P2P che prima dell'arrotondamento perdeva: la cassa sceglie ancora il salvadanaio. Era già così, può succedere solo sopra i 100 €, e col tasto dell'altro metodo ora si vede.
+
+PROVATO. Sezione nuova `prove_metodi_in_cassa`: la cassa e il foglio veri in node, l'esempio dei due venditori, cosa parte con «Continua», l'ordine dei tasti, le due reti, i due salvadanai, USDT, carrello, consiglio, QR; nove rotture apposta, tutte rosse. In Chromium col server vero e offerte finte: 320, 360 e 390 px, tema chiaro e scuro, italiano, tedesco e francese. MAI visto dal vivo, mai pagato con soldi veri.

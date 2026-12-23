@@ -12577,6 +12577,7 @@
   "Paghi in": "Tu paies en",
   "Non hai sats?{}": "Pas de sats ?{}",
   "{} · chi vende riceve sats": "{} · le vendeur reçoit des sats",
+  "Chi vende riceve sats": "Le vendeur reçoit des sats",
   "₿ On-chain: costa meno, ma può volerci qualche ora.": "₿ On-chain : ça coûte moins cher, mais ça peut prendre quelques heures.",
   "₿ Pagamento on-chain: può volerci qualche ora.": "₿ Paiement on-chain : ça peut prendre quelques heures.",
   "Dopo il pagamento trovi un ordine per negozio in Ordini.": "Après le paiement, tu trouves une commande par boutique dans Commandes.",

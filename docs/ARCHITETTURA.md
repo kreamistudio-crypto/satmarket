@@ -40986,6 +40986,15 @@ il foglio `estrazioneSheet`).
   richiede dopo un minuto (`viaEuroOcChiediPronto`). La riga prima di
   «Continua» è `viaEuroRigaOnchain`: «costa meno» solo se un'offerta
   Lightning c'era e costava di più (`menoCaro`).
+  I METODI IN CASSA (#67, stesso giorno): `viaEuroMetodoQui` è il metodo
+  toccato, solo in memoria; '' = nessuno, e vince la meno cara in assoluto.
+  Lo legge `viaEuroOfferte` (per euro, franchi e ogni crypto) e da lì la
+  cassa, il foglio e «Continua»; `viaEuroOffertaCol` è la stessa scelta di
+  sempre con gli altri metodi messi in `viaEuroNonHo` per quel conto solo.
+  Se il metodo toccato non ha più offerte torna la meno cara. I tasti li
+  disegna `viaEuroMetodiTasti`, uguali in cassa e nel foglio. Le tre
+  aperture della cassa lo azzerano; `sbarattoCostoPct` (il consiglio) lo
+  segue, la cifra minima e la pagina del carrello no. Il server non cambia.
 
 - LA SCOPA DEI RECAPITI ON-CHAIN (30 nov 2026, cantiere recapito-onchain):
   `pulisci_recapiti_onchain`, nell'orologio dei dieci minuti accanto a
