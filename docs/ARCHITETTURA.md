@@ -41252,7 +41252,11 @@ il foglio `estrazioneSheet`).
   (`SALVADANAIO_PROMEMORIA_S`, 10 minuti e 2 ore), i moderatori a 24 ore
   (`SALVADANAIO_MODERATORI_S`), gli acquisti caduti, i passaggi da
   riprovare (`BACKOFF_PAYOUT`, `MAX_TENTATIVI_PAYOUT`), i ritiri incerti
-  (`_salvadanaio_ritiri_incerti`, la verità da `_verita_pagamento`),
+  (`_salvadanaio_ritiri_incerti`, la verità da `_verita_pagamento`; IL
+  SALDO TORNA SOLO SE È CERTO, 23 dic 2026: LND si sente anche per i
+  portafogli «salvadanaio» e «cashback», `CASSAFORTI_SUL_NODO`, il «no» di
+  LNbits passa da `_esito_certo` prima di rendere, e una fattura già di
+  un'altra nostra riga non parte, `_fattura_di_un_altro`),
   l'allarme delle uscite; ogni ora la quadratura (`_salvadanaio_quadratura`:
   portafoglio ≥ saldi + bloccati, sennò i ritiri si fermano). GLI AGGANCI:
   `annulla_ordine` (`salvadanaio_ferma_annullo` dopo «Ho inviato»,

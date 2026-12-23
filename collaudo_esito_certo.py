@@ -1,0 +1,411 @@
+# -*- coding: utf-8 -*-
+"""
+L'ESITO CERTO DEI PAGAMENTI: I RITIRI DAL SALVADANAIO E I PRIMI SATS
+(23 dic 2026, cantiere esito-certo).
+
+Due portafogli dello stesso LNbits e dello stesso nodo, «salvadanaio» e
+«cashback», credevano al solo LNbits: un suo «failed» o un suo errore HTTP
+rendeva SUBITO il saldo, e il ritiro dopo pagava una seconda volta anche se
+il nodo il primo l'aveva saldato. Qui LNbits e LND sono di cartone e possono
+NON essere d'accordo, che e' tutto il punto:
+
+  1. il doppio pagamento: LNbits dice no (failed, 502), il nodo ha pagato;
+  2. il pagamento ancora per strada, e quello mai partito;
+  3. LND muto: niente si rende, si ricontrolla, i moderatori lo sanno, e
+     quando LND torna la riga si chiude da sola;
+  4. LND non configurato: decide LNbits, come ieri;
+  5. la stessa fattura in due ritiri: esce una volta, si scala una volta;
+  6. i primi sats dopo un 502, e la riga che restava «in viaggio» per sempre.
+
+IL CONTO CHE VALE PER TUTTI: saldo + sats usciti dal nodo = sats versati.
+
+NON TOCCA NIENTE DI VERO: config di cartone, database usa-e-getta, nessuna
+rete, nessuna chiave.
+
+USO:  python collaudo_esito_certo.py
+"""
+import asyncio
+import sys
+
+import collaudo_lnbits_muto as banco
+from collaudo_altra_cassaforte import Orologio, hash_di
+from prove import bolt11_finta
+
+prova = banco.prova
+VERSATI = 200_000
+S = None
+ORA = Orologio()
+LNBITS = {}          # hash → stato, quel che LNbits ha scritto
+LND = {}             # hash → stato, quel che il nodo sa
+USCITI = []          # (hash, sats) dei pagamenti saldati DAL NODO
+CIFRE = {}           # hash → sats
+# come finisce la prossima POST che paga: (codice HTTP, stato che LNbits
+# scrive o None, stato che LND conosce o None)
+SCENA = {"post": (201, "success", "SUCCEEDED"), "lnd": "vivo", "lnbits": "vivo"}
+TUTTO_BENE = (201, "success", "SUCCEEDED")
+NUMERO = [0]
+
+
+class Httpx:
+    class AsyncClient:
+        def __init__(self, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, url, **kw):
+            corpo = kw.get("json") or {}
+            if "decode" in url:
+                h = hash_di(corpo.get("data", ""))
+                return banco._Risposta(200, {"amount_msat": CIFRE[h] * 1000,
+                                             "payment_hash": h})
+            h = hash_di(corpo.get("bolt11", ""))
+            if h in LNBITS:                       # l'eco: una riga per hash
+                return banco._Risposta(201, {"status": LNBITS[h]})
+            if LND.get(h) in ("SUCCEEDED", "IN_FLIGHT"):
+                # LND non paga due volte lo stesso hash
+                LNBITS[h] = "failed"
+                return banco._Risposta(201, {"status": "failed"})
+            codice, scritto, nodo = SCENA["post"]
+            if scritto:
+                LNBITS[h] = scritto
+            if nodo:
+                LND[h] = nodo
+            if nodo == "SUCCEEDED":
+                USCITI.append((h, CIFRE[h]))
+            if codice >= 300:
+                return banco._Risposta(codice, {"detail": "guasto"})
+            return banco._Risposta(codice, {"payment_hash": h, "status": scritto})
+
+        async def get(self, url, **kw):
+            if url.endswith("/api/v1/wallet"):
+                return banco._Risposta(200, {"balance": 100_000_000_000})
+            if SCENA["lnbits"] == "muto":
+                return banco._Risposta(502, {})
+            h = url.rsplit("/", 1)[-1]
+            if h not in LNBITS:
+                return banco._Risposta(404, {})
+            return banco._Risposta(200, {"status": LNBITS[h],
+                                         "paid": LNBITS[h] == "success"})
+
+
+async def lnd_finto(h):
+    if SCENA["lnd"] != "vivo":
+        return S.LND_SPENTO if SCENA["lnd"] == "spento" else S.LND_MUTO
+    return LND.get(h, S.LND_ASSENTE)
+
+
+def sql(q, *v):
+    con = S.db()
+    try:
+        r = [tuple(x) for x in con.execute(q, v).fetchall()]
+        con.commit()
+        return r
+    finally:
+        con.close()
+
+
+def fattura(sats):
+    NUMERO[0] += 1
+    b = bolt11_finta(sats, 86_400, int(ORA.time()), phash=NUMERO[0])
+    CIFRE[hash_di(b)] = sats
+    return b
+
+
+def salda(h):
+    """Il nodo salda ADESSO un pagamento che era per strada."""
+    LND[h] = "SUCCEEDED"
+    USCITI.append((h, CIFRE[h]))
+
+
+def scena(post=TUTTO_BENE, lnd="vivo", lnbits="vivo"):
+    SCENA.update(post=post, lnd=lnd, lnbits=lnbits)
+
+
+def persona(tg):
+    """Una persona nuova con VERSATI sats nel salvadanaio."""
+    sql("INSERT OR IGNORE INTO utenti(tg_id, nome) VALUES(?,?)", tg, f"U{tg}")
+    con = S.db()
+    S._tabelle_salvadanaio(con)
+    S._salvadanaio_movimento(con, tg, VERSATI, "versamento", f"v:{tg}")
+    con.commit()
+    con.close()
+    USCITI.clear()
+    banco.AVVISI.clear()
+    banco.DETTO.clear()
+    scena()
+    return tg
+
+
+def saldo(tg):
+    con = S.db()
+    try:
+        return S.salvadanaio_saldo(con, tg)
+    finally:
+        con.close()
+
+
+def conto(tg):
+    """Quanto manca (o avanza) al portafoglio: zero = i conti tornano."""
+    return saldo(tg) + sum(s for _, s in USCITI) - VERSATI
+
+
+def ritira(tg, bolt):
+    from fastapi import HTTPException
+    banco.come(tg)
+    try:
+        return banco.chiama(S.salvadanaio_ritira, None, corpo={"invoice": bolt})["stato"]
+    except HTTPException as e:
+        return e.status_code
+
+
+def giro(avanti=0):
+    ORA.avanti += avanti
+    asyncio.run(S._salvadanaio_ritiri_incerti())
+
+
+def ritiri(tg):
+    return [r[0] for r in sql(
+        "SELECT stato FROM salvadanaio_ritiri WHERE tg_id=? ORDER BY id", tg)]
+
+
+def main():
+    global S
+    print("=" * 58 + "\n  L'ESITO CERTO DEI PAGAMENTI\n" + "=" * 58)
+    banco.avvio()
+    S = banco.SRV
+    S.httpx, S.time, S._chiedi_lnd = Httpx, ORA, lnd_finto
+    S.SECONDI_FRA_ATTESE = 0
+    for nome, valore in {"LNBITS_NODO_URL": "http://nodo.finto",
+                         "LNBITS_NODO_INVOICE_KEY": "lettura-nodo",
+                         "LNBITS_NODO_ADMIN_KEY": "paga-nodo",
+                         "LNBITS_SALVADANAIO_ADMIN_KEY": "paga-salvadanaio",
+                         "LNBITS_CASHBACK_ADMIN_KEY": "paga-cashback",
+                         "SALVADANAIO_RITIRI_AL_GIORNO": 0}.items():
+        setattr(S, nome, valore)
+    # il canarino: un hash che LND conosce, o un «assente» non si crede
+    LND["ca" * 32] = "SUCCEEDED"
+    S.timbro_scrivi(S.TIMBRO_CANARINO, "ca" * 32)
+
+    print("\n[i tre portafogli stanno sullo stesso LNbits, e quindi sullo stesso nodo]")
+    prova("nodo, salvadanaio e cashback: un indirizzo solo", {"http://nodo.finto"},
+          {S._chiavi_cassaforte(n).LNBITS_URL for n in ("nodo", "salvadanaio", "cashback")})
+
+    print("\n[LNbits dice no, il nodo ha pagato: mai due volte]")
+    for tg, titolo, post in (
+            (501, "«failed»", (201, "failed", "SUCCEEDED")),
+            (502, "un 502 senza traccia", (502, None, "SUCCEEDED")),
+            (503, "un 520 con la riga «failed»", (520, "failed", "SUCCEEDED"))):
+        persona(tg)
+        scena(post)
+        primo = ritira(tg, fattura(150_000))
+        scena()
+        secondo = ritira(tg, fattura(150_000))
+        giro(1000)
+        prova(f"{titolo}: il ritiro e' uscito, il secondo non ha saldo",
+              ("uscito", 409, 50_000, 0), (primo, secondo, saldo(tg), conto(tg)))
+
+    print("\n[il nodo dice di no anche lui: il saldo torna subito, una volta]")
+    persona(504)
+    scena((201, "failed", "FAILED"))
+    prova("fallito davvero", ("fallito", VERSATI, 0),
+          (ritira(504, fattura(150_000)), saldo(504), conto(504)))
+    giro(1000)
+    scena()
+    prova("...e il ritiro dopo, con una fattura nuova, esce", ("uscito", 50_000, 0),
+          (ritira(504, fattura(150_000)), saldo(504), conto(504)))
+
+    print("\n[ancora per strada, o mai partito: si aspetta]")
+    persona(505)
+    scena((201, "failed", "IN_FLIGHT"))
+    b = fattura(150_000)
+    prova("LNbits dice «failed», il nodo lo tiene in volo: i sats restano scalati",
+          ("incerto", 50_000, 409),
+          (ritira(505, b), saldo(505), ritira(505, fattura(150_000))))
+    giro(300)
+    prova("...al giro e' ancora in volo", ["incerto"], ritiri(505))
+    salda(hash_di(b))
+    giro(300)
+    prova("...arriva: chiuso, e chi l'ha chiesto lo sa", (["uscito"], 0, True),
+          (ritiri(505), conto(505), "arrivato" in banco.DETTO[-1][1]))
+    persona(506)
+    scena((502, None, None))
+    b = fattura(150_000)
+    prova("502 e nessuno l'ha visto: nel primo quarto d'ora non si rende",
+          ("incerto", 50_000), (ritira(506, b), saldo(506)))
+    giro(300)
+    prova("...dopo cinque minuti nemmeno", (["incerto"], 50_000), (ritiri(506), saldo(506)))
+    giro(700)
+    prova("...dopo un quarto d'ora non e' mai partito: il saldo torna",
+          (["fallito"], VERSATI, 0), (ritiri(506), saldo(506), conto(506)))
+    giro(100)
+    prova("...una volta sola", VERSATI, saldo(506))
+    scena()
+    prova("...e la STESSA fattura si puo' riusare", ("uscito", 0),
+          (ritira(506, b), conto(506)))
+
+    print("\n[LND muto: niente si rende, si ricontrolla, i moderatori lo sanno]")
+    persona(507)
+    scena((201, "failed", "SUCCEEDED"), lnd="muto")
+    prova("LNbits dice «failed» e LND tace: i sats restano scalati", ("incerto", 50_000),
+          (ritira(507, fattura(150_000)), saldo(507)))
+    banco.AVVISI.clear()
+    giro(1000)
+    prova("...prima di mezz'ora nessun avviso", (["incerto"], 0), (ritiri(507), len(banco.AVVISI)))
+    giro(1000)
+    giro(1000)
+    prova("...dopo mezz'ora i moderatori lo sanno, una volta, e non si rende niente",
+          (["incerto"], 1, 50_000), (ritiri(507), len(banco.AVVISI), saldo(507)))
+    SCENA["lnd"] = "vivo"
+    giro(100_000)
+    prova("...LND torna, anche il giorno dopo: si chiude da solo, e giusto",
+          (["uscito"], 50_000, 0), (ritiri(507), saldo(507), conto(507)))
+    persona(508)
+    scena((201, "failed", "FAILED"), lnd="muto")
+    ritira(508, fattura(150_000))
+    SCENA["lnd"] = "vivo"
+    giro(200)
+    prova("...e se era fallito davvero il saldo torna", (["fallito"], VERSATI),
+          (ritiri(508), saldo(508)))
+
+    print("\n[senza il macaroon di lettura decide LNbits, come ieri]")
+    persona(509)
+    scena((201, "failed", None), lnd="spento")
+    prova("«failed» di LNbits: il saldo torna subito", ("fallito", VERSATI),
+          (ritira(509, fattura(150_000)), saldo(509)))
+    scena((502, None, None), lnd="spento")
+    prova("un 502 invece aspetta il quarto d'ora", ("incerto", 50_000),
+          (ritira(509, fattura(150_000)), saldo(509)))
+    giro(1000)
+    prova("...e poi torna", (["fallito", "fallito"], VERSATI), (ritiri(509), saldo(509)))
+
+    print("\n[la stessa fattura due volte: esce una volta, si scala una volta]")
+    persona(510)
+    b = fattura(50_000)
+    prova("gia' pagata: il secondo ritiro non parte e il saldo resta",
+          ("uscito", "fallito", 150_000, 0),
+          (ritira(510, b), ritira(510, b), saldo(510), conto(510)))
+    scena((502, None, "IN_FLIGHT"))
+    b = fattura(50_000)
+    prova("ancora in viaggio: idem", ("incerto", "fallito", 100_000),
+          (ritira(510, b), ritira(510, b), saldo(510)))
+    salda(hash_di(b))
+    giro(300)
+    prova("...arriva: scalata una volta sola", (100_000, 0), (saldo(510), conto(510)))
+
+    primi_sats()
+    print("\n" + "=" * 58)
+    print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
+    print("=" * 58)
+    return 1 if banco.FALLITE else 0
+
+
+# ── i primi sats di $₿aratto (#55) ─────────────────────────────────────
+
+def nasce(tg):
+    ora = int(ORA.time())
+    sql("INSERT OR IGNORE INTO utenti(tg_id, nome) VALUES(?,?)", tg, f"U{tg}")
+    sql("INSERT INTO cashback_sbaratto(tg_id, ordine_id, acquisto_sats, sats, "
+        "stato, creato, scade) VALUES(?,?,100000,1000,'da_prendere',?,?)",
+        tg, tg, ora, ora + 30 * 86_400)
+    USCITI.clear()
+    banco.AVVISI.clear()
+    banco.DETTO.clear()
+    scena()
+
+
+def prendi(tg, bolt=None):
+    from fastapi import HTTPException
+    banco.come(tg)
+    try:
+        return banco.chiama(S.cashback_prendi, None,
+                            corpo={"invoice": bolt or fattura(1000)})["stato"]
+    except HTTPException as e:
+        return e.status_code
+
+
+def giro_cb(avanti=0):
+    ORA.avanti += avanti
+    asyncio.run(S._cashback_incerti(int(ORA.time())))
+
+
+def suo(tg):
+    return sql("SELECT stato FROM cashback_sbaratto WHERE tg_id=?", tg)[0][0]
+
+
+def primi_sats():
+    con = S.db()
+    S._tabella_cashback(con)
+    con.commit()
+    con.close()
+    print("\n[i primi sats dopo un errore di LNbits]")
+    nasce(601)
+    scena((502, None, None))
+    prova("502 senza traccia: in viaggio, non si richiede", ("incerto", 409),
+          (prendi(601), prendi(601)))
+    giro_cb(300)
+    prova("...dopo cinque minuti ancora", "incerto", suo(601))
+    giro_cb(700)
+    prova("...dopo un quarto d'ora torna da prendere, e lo si dice",
+          ("da_prendere", 1), (suo(601), len(banco.DETTO)))
+    scena()
+    prova("...e il secondo tentativo arriva, uno solo", ("preso", 1),
+          (prendi(601), len(USCITI)))
+    nasce(602)
+    scena((201, "failed", "SUCCEEDED"))
+    primo = prendi(602)
+    scena()
+    prova("LNbits dice «failed», il nodo ha pagato: preso, e mai due volte",
+          ("preso", 409, 1), (primo, prendi(602), len(USCITI)))
+    nasce(603)
+    scena((201, "failed", "FAILED"))
+    prova("fallito davvero: torna subito da prendere", "da_prendere", prendi(603))
+
+    print("\n[la riga che restava «in viaggio» per sempre]")
+    # La riga com'e' OGGI sul database: il primo tentativo ha preso un
+    # errore ed e' tornato da prendere; il secondo, entro il quarto d'ora,
+    # si e' fermato sull'hash del primo. `payout_ultimo` e' del PRIMO,
+    # `chiesto_il` del secondo.
+    for tg, nodo, atteso in ((604, None, "da_prendere"), (605, "SUCCEEDED", "preso")):
+        nasce(tg)
+        b = fattura(1000)
+        h, ora = hash_di(b), int(ORA.time())
+        if nodo:
+            salda(h)
+        sql("UPDATE cashback_sbaratto SET stato='incerto', payout_hash=?, "
+            "payout_stato='da_riprovare', payout_ultimo=?, chiesto_il=? WHERE tg_id=?",
+            h, ora, ora + 300, tg)
+        giro_cb(1300)
+        prova(f"il giro la guarda e la chiude: {atteso}", atteso, suo(tg))
+    nasce(606)
+    b = fattura(1000)
+    h, ora = hash_di(b), int(ORA.time())
+    sql("UPDATE cashback_sbaratto SET stato='incerto', payout_hash=?, "
+        "payout_stato='da_riprovare', payout_ultimo=?, chiesto_il=? WHERE tg_id=606",
+        h, ora, ora + 300)
+    SCENA["lnd"] = "muto"
+    giro_cb(2000)
+    giro_cb(100)
+    prova("...e con LND muto i moderatori lo sanno, una volta", ("incerto", 1),
+          (suo(606), len(banco.AVVISI)))
+    SCENA["lnd"] = "vivo"
+    giro_cb(100)
+    prova("...LND torna: si chiude", "da_prendere", suo(606))
+    # il contrario: una richiesta appena fatta, con l'hash del tentativo di
+    # prima ancora in colonna, il giro NON la tocca (sta per pagare)
+    nasce(607)
+    ora = int(ORA.time())
+    sql("UPDATE cashback_sbaratto SET stato='in_corso', payout_hash=?, "
+        "payout_stato='da_riprovare', payout_ultimo=?, chiesto_il=? WHERE tg_id=607",
+        hash_di(fattura(1000)), ora - 2000, ora)
+    giro_cb()
+    prova("una richiesta appena partita non si chiude con l'hash di prima",
+          "in_corso", suo(607))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

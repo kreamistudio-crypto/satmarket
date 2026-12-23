@@ -20078,9 +20078,11 @@ async def _stato_pagamento(payment_hash: str, cassaforte: str) -> str:
 # contro il `tls.cert` di LND, lo stesso file di cui si fida LNbits: un
 # macaroon non si manda a un certificato che non si e' guardato.
 #
-# SOLO LA CASSAFORTE «nodo» HA UN LND NOSTRO. Per il SaaS LND vale
-# «n/a», e finche' il macaroon non e' nel config «spento»: nei due casi
-# decide LNbits da sola
+# HANNO UN LND NOSTRO la cassaforte «nodo» e i due portafogli che stanno
+# sul suo stesso LNbits e pagano fuori, «salvadanaio» e «cashback» (23 dic
+# 2026: vedi `CASSAFORTI_SUL_NODO`). Per il SaaS LND vale «n/a», e finche'
+# il macaroon non e' nel config «spento»: nei due casi decide LNbits da
+# sola
 # — con la regola che c'era gia' (pending = fermo) e una in piu': la
 # traccia che manca non vale «mai partito» prima di
 # `MAI_PARTITO_DOPO_S`.
@@ -20110,6 +20112,15 @@ LND_ASSENTE, LND_MUTO, LND_SPENTO = "assente", "muto", "spento"
 LND_NA = "n/a"
 LND_SENZA_VOCE = (LND_SPENTO, LND_NA)
 LND_ATTESA_S = 30
+# CHI PAGA DAL NOSTRO LND (23 dic 2026, cantiere esito-certo). I portafogli
+# «salvadanaio» e «cashback» sono wallet dello STESSO LNbits della
+# cassaforte nodo (`_chiavi_cassaforte`: stesso LNBITS_NODO_URL, solo la
+# chiave e' loro), e un LNbits ha un nodo solo: i loro pagamenti escono da
+# questo LND e LND li conosce. Finche' per loro valeva «n/a» decideva LNbits
+# da sola, e un suo «failed» su un pagamento saldato dal nodo lo faceva
+# rifare. LA RISERVA RESTA FUORI: i giroconti sono interni a LNbits, LND non
+# li vede mai e sentirlo non aggiungerebbe niente.
+CASSAFORTI_SUL_NODO = ("nodo", "salvadanaio", "cashback")
 
 # N = 15 MINUTI, e il numero ha una ragione. Fra la nostra richiesta a
 # LNbits e il momento in cui LND la VEDE c'e' un solo tratto lento: la
@@ -20259,7 +20270,7 @@ async def _stato_lnd(payment_hash: str, cassaforte: str) -> str:
     a canarino vivo), 'muto' (non si e' potuto sapere), 'n/a' (non e' una
     riga del nodo: li' un LND nostro non c'e', e non e' un guasto) e
     'spento' (e' del nodo, ma il macaroon di lettura non c'e')."""
-    if cassaforte != CASSAFORTE_NODO or not payment_hash:
+    if cassaforte not in CASSAFORTI_SUL_NODO or not payment_hash:
         return LND_NA
     stato = await _chiedi_lnd(payment_hash)
     if stato == LND_SUCCEEDED:
@@ -20529,6 +20540,31 @@ def _prendi_la_mano(tabella: str, riga_id: int, verso: str,
     con.commit()
     con.close()
     return bool(cur.rowcount)
+
+
+def _fattura_di_un_altro(con, tabella: str, riga_id: int, bolt11: str) -> bool:
+    """Questa fattura l'ha gia' pagata, o la sta pagando, UN'ALTRA nostra
+    riga? (23 dic 2026, cantiere esito-certo). Un hash si paga una volta
+    sola, e LND a chi chiede risponde «SUCCEEDED» senza dire per chi: la
+    seconda riga con la stessa fattura si crederebbe pagata, e chi l'ha
+    chiesta si vedrebbe scalare due volte i sats usciti una volta. Chi
+    chiama non paga e rende: per QUESTA riga non e' partito niente, ed e'
+    certo. Un tentativo morto (fallito, mai partito, o un ritiro reso) non
+    conta: quella fattura si puo' riusare."""
+    h = str((leggi_bolt11(bolt11, con_hash=True) or {}).get("hash") or "")
+    if not h:
+        return False
+    if con.execute(
+            "SELECT 1 FROM payout_tentati t LEFT JOIN salvadanaio_ritiri r ON "
+            "t.tabella='salvadanaio_ritiri' AND r.id=t.riga_id WHERE t.hash=? "
+            "AND NOT (t.tabella=? AND t.riga_id=?) AND COALESCE(t.esito,'') "
+            "NOT IN (?,?) AND COALESCE(r.stato,'')<>'fallito'",
+            (h, tabella, riga_id, FALLITO, MAI_PARTITO)).fetchone():
+        return True
+    # due ritiri nello stesso istante: il primo non ha ancora preso la mano
+    return tabella == "salvadanaio_ritiri" and con.execute(
+        "SELECT 1 FROM salvadanaio_ritiri WHERE bolt11=? AND id<? AND "
+        "stato<>'fallito'", (bolt11, riga_id)).fetchone() is not None
 
 
 # LA PORTA DELLA RONDA DEL NODO (28 set 2026): ogni ora la ronda del
@@ -21790,6 +21826,34 @@ async def paga_venditore(invoice: str, atteso_sats: int,
           f"{ATTESE_ESITO * SECONDI_FRA_ATTESE}s ({phash[:16]}): non si "
           f"ritenta, decide una persona.")
     return INCERTO
+
+
+async def _esito_certo(esito: str, taccuino: dict, cassaforte: str, da: int,
+                       etichetta: str) -> str:
+    """UN «NON PAGATO» A CUI SI PUO' CREDERE (23 dic 2026, cantiere
+    esito-certo). `paga_venditore` dice NON_PAGATO appena LNbits risponde
+    con un errore HTTP o con «failed»: per un ordine basta, che prima di
+    ripagare guarda da se' tutti gli hash di quella riga. Un ritiro dal
+    salvadanaio invece RENDE IL SALDO, e il ritiro dopo e' una riga nuova
+    che di quell'hash non sa niente; il cashback torna da prendere. Li' un
+    no sbagliato e' un secondo pagamento: LNbits diceva «failed» (o un 502
+    del proxy) e il nodo aveva pagato.
+
+    Quindi si chiede la verita' alle due fonti: NON_PAGATO resta tale solo
+    se il giudice dice 'fallito' o 'mai partito'; se i sats sono usciti e'
+    PAGATO; in tutti gli altri casi e' INCERTO — i sats restano fermi, il
+    giro ricontrolla, e oltre mezz'ora lo sanno i moderatori. `da` e'
+    quando si e' cominciato a pagare. Senza tentativo non c'e' niente da
+    chiedere: il no di prima della chiamata e' gia' certo."""
+    phash = taccuino.get("hash")
+    if esito != NON_PAGATO or not taccuino.get("tentato") or not phash:
+        return esito
+    v = await _verita_pagamento(phash, cassaforte,
+                                max(0, int(time.time()) - da), etichetta)
+    if v["verdetto"] == USCITO:
+        taccuino["errore"] = ""
+        return PAGATO
+    return NON_PAGATO if v["verdetto"] in (FALLITO, MAI_PARTITO) else INCERTO
 
 
 def _msg_ritentiamo(sats: int, taccuino: dict | None = None) -> str:
@@ -26856,8 +26920,10 @@ async def _paga_ritiro(rid: int) -> str:
     """Il ritiro passa dall'UNICA uscita, con la sua riga e la sua mano.
     PAGATO: uscito. NON_PAGATO e NON_CHIESTO: niente e' partito, il saldo
     torna (riga `rr:`). INCERTO: si ferma, i sats restano scalati, e lo
-    risolve il giro (`_salvadanaio_ritiri_incerti`) chiedendo a LNbits;
-    mai un secondo tentativo alla cieca."""
+    risolve il giro (`_salvadanaio_ritiri_incerti`) chiedendo a LNbits e a
+    LND; mai un secondo tentativo alla cieca. IL SALDO TORNA SOLO SE E'
+    CERTO che i sats non sono usciti (23 dic 2026): il «no» di LNbits passa
+    da `_esito_certo`."""
     async with _salvadanaio_mani[("ritiro", rid)]:
         return await _paga_ritiro_in_mano(rid)
 
@@ -26865,17 +26931,27 @@ async def _paga_ritiro(rid: int) -> str:
 async def _paga_ritiro_in_mano(rid: int) -> str:
     con = db()
     r = con.execute("SELECT * FROM salvadanaio_ritiri WHERE id=?", (rid,)).fetchone()
+    doppia = bool(r and r["stato"] == "in_corso" and _fattura_di_un_altro(
+        con, "salvadanaio_ritiri", rid, r["bolt11"]))
     con.close()
     if not r or r["stato"] != "in_corso":
         return r["stato"] if r else "ignoto"
     taccuino = {"etichetta": f"Ritiro dal salvadanaio #{rid}"}
-    try:
-        esito = await paga_venditore(
-            r["bolt11"], int(r["sats"]), taccuino,
-            cassaforte=CASSAFORTE_SALVADANAIO, riga=("salvadanaio_ritiri", rid, "salvadanaio"))
-    except LnbitsMuto as e:
-        print(f"🔁 ritiro dal salvadanaio #{rid}: {e}", flush=True)
+    da = int(time.time())
+    if doppia:
+        print(f"✋ ritiro dal salvadanaio #{rid}: questa fattura e' gia' di un "
+              f"altro pagamento. Non parte niente, il saldo torna.", flush=True)
         esito = NON_CHIESTO
+    else:
+        try:
+            esito = await paga_venditore(
+                r["bolt11"], int(r["sats"]), taccuino,
+                cassaforte=CASSAFORTE_SALVADANAIO, riga=("salvadanaio_ritiri", rid, "salvadanaio"))
+        except LnbitsMuto as e:
+            print(f"🔁 ritiro dal salvadanaio #{rid}: {e}", flush=True)
+            esito = NON_CHIESTO
+    esito = await _esito_certo(esito, taccuino, CASSAFORTE_SALVADANAIO, da,
+                               f"salvadanaio_ritiri#{rid}")
     adesso = int(time.time())
     con = db()
     try:
@@ -26888,8 +26964,9 @@ async def _paga_ritiro_in_mano(rid: int) -> str:
             _salvadanaio_rendi_ritiro(con, r, adesso)
             stato = "fallito"
         elif esito == INCERTO:
-            con.execute("UPDATE salvadanaio_ritiri SET stato='incerto' WHERE id=?",
-                        (rid,))
+            # solo se il giro non l'ha gia' chiuso nel frattempo
+            con.execute("UPDATE salvadanaio_ritiri SET stato='incerto' WHERE id=? "
+                        "AND stato='in_corso'", (rid,))
             stato = "incerto"
         else:
             stato = "in_corso"
@@ -28236,7 +28313,7 @@ def salvadanaio_testo_ritiro(esito: str, sats: int) -> str:
 
 
 async def _salvadanaio_ritiri_incerti() -> None:
-    """I ritiri fermi: si chiede a LNbits com'e' andata. Uscito = chiuso;
+    """I ritiri fermi: si chiede a LNbits e a LND com'e' andata. Uscito = chiuso;
     fallito o mai partito = il saldo torna; ancora in corso = si aspetta,
     e oltre IN_VOLO_LIMITE_S lo si dice ai moderatori, una volta. Mai un
     secondo tentativo alla cieca (la regola del caso #241).
@@ -30041,10 +30118,11 @@ def _cashback_unisci(con, resta: int, sparisce: int, adesso: int) -> None:
 
 def _cashback_rendi(con, cid: int, adesso: int) -> bool:
     """Il pagamento non e' partito: il cashback torna da prendere, con
-    almeno un giorno davanti. Non committa."""
+    almeno un giorno davanti, e il prossimo che si ferma si avvisa da capo.
+    Non committa."""
     return bool(con.execute(
         "UPDATE cashback_sbaratto SET stato='da_prendere', ln_impronta='', "
-        "bolt11='', scade=MAX(scade, ?), payout_stato=CASE WHEN "
+        "avvisato=0, bolt11='', scade=MAX(scade, ?), payout_stato=CASE WHEN "
         "payout_stato='in_volo' THEN 'da_riprovare' ELSE payout_stato END "
         "WHERE id=? AND stato IN ('in_corso','incerto')",
         (adesso + 86400, cid)).rowcount)
@@ -30052,23 +30130,34 @@ def _cashback_rendi(con, cid: int, adesso: int) -> bool:
 
 async def _paga_cashback(cid: int) -> str:
     """Il cashback passa dall'UNICA uscita, con la sua riga e la sua mano,
-    dal SUO portafoglio. Niente partito: torna da prendere. INCERTO: si
-    ferma e lo risolve il giro, mai un secondo tentativo alla cieca."""
+    dal SUO portafoglio. Niente partito, ed e' certo (`_esito_certo`):
+    torna da prendere. INCERTO: si ferma e lo risolve il giro, mai un
+    secondo tentativo alla cieca."""
     async with _cashback_mani[cid]:
         con = db()
         r = con.execute("SELECT * FROM cashback_sbaratto WHERE id=?",
                         (cid,)).fetchone()
+        doppia = bool(r and r["stato"] == "in_corso" and _fattura_di_un_altro(
+            con, "cashback_sbaratto", cid, r["bolt11"]))
         con.close()
         if not r or r["stato"] != "in_corso":
             return r["stato"] if r else "ignoto"
         taccuino = {"etichetta": f"Primi sats di $₿aratto #{cid}"}
-        try:
-            esito = await paga_venditore(
-                r["bolt11"], int(r["sats"]), taccuino,
-                cassaforte=CASSAFORTE_CASHBACK, riga=("cashback_sbaratto", cid, "cashback"))
-        except LnbitsMuto as e:
-            print(f"🔁 cashback #{cid}: {e}", flush=True)
+        da = int(time.time())
+        if doppia:
+            print(f"✋ cashback #{cid}: questa fattura e' gia' di un altro "
+                  f"pagamento. Non parte niente.", flush=True)
             esito = NON_CHIESTO
+        else:
+            try:
+                esito = await paga_venditore(
+                    r["bolt11"], int(r["sats"]), taccuino,
+                    cassaforte=CASSAFORTE_CASHBACK, riga=("cashback_sbaratto", cid, "cashback"))
+            except LnbitsMuto as e:
+                print(f"🔁 cashback #{cid}: {e}", flush=True)
+                esito = NON_CHIESTO
+        esito = await _esito_certo(esito, taccuino, CASSAFORTE_CASHBACK, da,
+                                   f"cashback_sbaratto#{cid}")
         adesso = int(time.time())
         con = db()
         try:
@@ -30085,7 +30174,7 @@ async def _paga_cashback(cid: int) -> str:
                 stato = "da_prendere"
             elif esito == INCERTO:
                 con.execute("UPDATE cashback_sbaratto SET stato='incerto' "
-                            "WHERE id=?", (cid,))
+                            "WHERE id=? AND stato='in_corso'", (cid,))
                 stato = "incerto"
             else:
                 stato = "in_corso"
@@ -30098,13 +30187,18 @@ async def _paga_cashback(cid: int) -> str:
 async def _cashback_incerti(adesso: int) -> None:
     """I pagamenti fermi, sul calco di `_salvadanaio_ritiri_incerti`: si
     chiede com'e' andata, e un 'in_corso' senza hash dopo dieci minuti non
-    e' mai partito."""
+    e' mai partito. UN 'incerto' SI GUARDA SEMPRE (23 dic 2026): puo'
+    essersi fermato sull'hash di un tentativo di prima, e li'
+    `payout_ultimo` e' piu' vecchio di `chiesto_il`. Quel confronto serve
+    a chi e' 'in_corso', che l'hash di prima ce l'ha in colonna finche' non
+    prende la mano."""
     con = db()
     try:
         righe = [dict(r) for r in con.execute(
             "SELECT * FROM cashback_sbaratto WHERE stato IN ('incerto',"
             "'in_corso') AND payout_stato<>'' AND payout_hash<>'' AND "
-            "payout_ultimo>=chiesto_il AND payout_ultimo<?", (adesso - 120,))]
+            "(stato='incerto' OR payout_ultimo>=chiesto_il) AND "
+            "payout_ultimo<?", (adesso - 120,))]
         orfani = [r[0] for r in con.execute(
             "SELECT id FROM cashback_sbaratto WHERE stato='in_corso' AND "
             "payout_stato IN ('','da_riprovare') AND chiesto_il<?",

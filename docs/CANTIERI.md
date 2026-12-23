@@ -105045,3 +105045,42 @@ SCARTATO. Aspettare i sats non confermati anche in una disputa aperta: chiunque 
 LIMITI. Un pezzo che parte DOPO la firma del moderatore resta ancora sull'indirizzo senza un avviso. Lo stesso se le due parti chiudono da sole, senza moderatore, con la proposta di una e la firma dell'altra.
 
 PROVATO. `collaudo_p2p_onchain` col server vero e una mempool finta: rete muta, secondo pezzo visto e poi confermato, la proposta corta, i sats che tornano tutti; quattro rotture apposta, tutte rosse. `prove_non_hai_sats_onchain` per le frasi. MAI visto dal vivo.
+
+## L'esito certo dei pagamenti: ritiri dal salvadanaio e primi sats (23 dic 2026, cantiere esito-certo)
+
+IL DIFETTO, riprodotto con LNbits e LND di cartone. (1) RITIRI: con un
+«failed» o un errore HTTP di LNbits il saldo tornava SUBITO, senza chiedere
+al nodo. Se il nodo aveva pagato, il ritiro dopo pagava di nuovo: con 200.000
+sats versati ne uscivano 300.000. Un ritiro è una riga nuova, e la guardia
+degli hash di `paga_venditore` guarda solo quelli della sua. (2) PRIMI SATS
+(#55): lo stesso, e per di più `_stato_lnd` rispondeva «n/a» per ogni
+cassaforte che non fosse «nodo», quindi anche la guardia sulla stessa riga
+credeva a LNbits. (3) PRIMI SATS: dopo un 502, il secondo tentativo entro il
+quarto d'ora si fermava 'incerto' sull'hash del primo, con `payout_ultimo`
+più vecchio di `chiesto_il`, e `_cashback_incerti` non lo guardava mai più.
+COSA CAMBIA. LND si sente per nodo, salvadanaio e cashback
+(`CASSAFORTI_SUL_NODO`): sono wallet dello stesso LNbits (stesso
+`LNBITS_NODO_URL`), che ha un nodo solo. Il NON_PAGATO di chi rende il saldo
+passa da `_esito_certo`: reso solo su 'fallito' o 'mai_partito', PAGATO se è
+uscito, INCERTO in ogni altro caso. Un 'incerto' del cashback il giro lo
+guarda sempre, e l'avviso ai moderatori si riarma a ogni tentativo nuovo.
+LND MUTO NON BLOCCA PER SEMPRE: la riga resta incerta, il giro richiede ogni
+minuto, dopo mezz'ora lo sanno i moderatori (una volta), e quando LND torna
+si chiude da sola. SENZA MACAROON («spento») decide LNbits, come prima; un
+errore HTTP senza traccia aspetta il quarto d'ora anche lì.
+LA STESSA FATTURA IN DUE RIGHE (`_fattura_di_un_altro`): LND dice «pagato»
+senza dire per chi, e un secondo ritiro con la fattura del primo si sarebbe
+creduto uscito, scalando due volte sats usciti una. Non parte, e si rende.
+QUEL CHE SI PAGA. Un ritiro a cui LNbits dice no senza che il nodo l'abbia
+visto resta «in viaggio» un quarto d'ora, prima tornava subito.
+STRADE SCARTATE. Cambiare il NON_PAGATO dentro `paga_venditore`: gli ordini
+ci appoggiano i ritentativi, e prima di ripagare guardano già gli hash della
+riga. Sentire LND per la riserva: i giroconti sono interni a LNbits.
+PROVATO. `collaudo_esito_certo` (server vero, LNbits e LND di cartone in
+disaccordo: failed, 502, 520, in volo, mai partito, LND muto, spento, stessa
+fattura due volte) e le prove in `prove_salvadanaio` e
+`prove_cashback_sbaratto`. NON PROVATO: contro LNbits e LND veri; quanto
+spesso LNbits dica «failed» su un pagamento saldato non si sa.
+DA GUARDARE. L'avviso ai moderatori «Pagamento in uscita FALLITO … i sats
+non sono usciti» parte ancora al primo «no» di LNbits, prima della verifica:
+se poi il pagamento risulta uscito, quell'avviso era sbagliato.
