@@ -810,16 +810,38 @@ def main():
     oid5 = o5["id"]
     gesto(888, oid5, "prendi")
     oa = uno(999, oid5)
-    banco.DETTO.clear()
+    banco.DETTO.clear(), banco.AVVISI.clear()
     prova("preso, senza un sats: chi deve depositare annulla quando vuole, "
           "e l'altro lo sa", (200, "annullato", True),
           (gesto(999, oid5, "annulla").status_code, uno(888, oid5)["stato"],
            detto_a(888, "annullato")))
-    paga(oa)   # i sats arrivano DOPO l'annullo: il ritardatario
-    asyncio.run(SRV._p2p_onchain_controlla(oid5))
+    # i sats arrivano DOPO l'annullo: il ritardatario. (23 dic 2026, #69) lo
+    # sanno chi li ha mandati e i moderatori, alla conferma e una volta sola,
+    # anche se la ronda e il tocco «Controlla» passano insieme
+
+    def avvisi_tardi():
+        fuori = [[chi for chi, t in banco.DETTO if "<b>I tuoi bitcoin sono arrivati, ma lo "
+                  "scambio era già annullato.</b> Sono al sicuro: un moderatore te li rimanda." in t],
+                 sum(f"scambio P2P on-chain #{oid5}, 31.080 sats, da rimandare a chi vende" in str(t)
+                     for t in banco.AVVISI)]
+        banco.DETTO.clear(), banco.AVVISI.clear()
+        return fuori
+
+    async def insieme():
+        await asyncio.gather(SRV._p2p_onchain_ronda(), SRV._p2p_onchain_controlla(oid5))
+    paga(oa, confermata=False)
+    asyncio.run(insieme())
+    prova("i sats mandati dopo l'annullo, visti e non ancora confermati: nessun avviso",
+          [[], 0], avvisi_tardi())
+    paga(oa)
+    asyncio.run(insieme())
     oa = uno(999, oid5)
     prova("i sats arrivati dopo si vedono, lo stato resta annullato",
           ("annullato", 31080), (oa["stato"], oa["ricevuti_sats"]))
+    prova("...lo sanno chi li ha mandati e i moderatori, una volta sola",
+          [[999], 1], avvisi_tardi())
+    asyncio.run(insieme())
+    prova("...e ai giri dopo non si ripete", [[], 0], avvisi_tardi())
     come(777)
     ap = c.get("/api/p2p/onchain/moderazione/aperte").json()["dispute"]
     prova("...e il moderatore lo trova nella coda", [oid5], [x["id"] for x in ap])
