@@ -41097,7 +41097,9 @@ il foglio `estrazioneSheet`).
   `sats`) sta in `sbaratto_oc`; `_sbaratto_oc_sconto` lo dà solo quando lo
   scambio ha sbloccato i sats (`_via_euro_oc_sbloccato`), e lì
   `onchain_controlla` abbassa `prezzo_sats` e `importo_sats` nello stesso
-  CAS di 'pagato'. Il libro mastro riaggiunge `sbaratto_ordini` alle due
+  CAS di 'pagato'. Dal salvadanaio lo sconto chiesto è del preventivo e
+  l'ordine del cambio di adesso: `sbaratto_deposito_al_massimo` porta il
+  deposito al minimo coperto se lo passa di un soffio. Il libro mastro riaggiunge `sbaratto_ordini` alle due
   aritmetiche (testata e mono). Il perché: CANTIERI, «Lo sconto $₿aratto
   nel carrello e on-chain».
   DAL 22 DIC 2026 SI VEDE E SI FILTRA («$₿ARATTO SCONTATO», cantiere

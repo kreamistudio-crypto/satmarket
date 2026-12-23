@@ -270106,6 +270106,18 @@ def prove_sconto_carrello():
     prova("...un sat piu' della somma dei massimi non si divide", [True, True, False],
           [_troppo([100, 50], 151), _troppo([100], -1), _troppo([100, 50], 150)])
 
+    # (23 dic 2026, sconto-cambio) il preventivo era di un attimo fa
+    amb["SALVADANAIO_TOLLERANZA"] = 0.02
+    exec(pezzo("sbaratto_deposito_al_massimo"), amb)
+    am = amb["sbaratto_deposito_al_massimo"]
+    prova("on-chain, il cambio salito fra il preventivo e l'ordine: il deposito chiesto che "
+          "passa il massimo di un soffio (2% piu' 10 sats) sale al minimo coperto; dentro il "
+          "massimo, a prezzo intero, molto oltre, senza sconto o storto resta com'e'",
+          [97_000, 97_000, 97_000, 96_929, 98_000, 100_000, 99_999, "97000", True],
+          [am(100_000, 96_998, 3_000), am(100_000, 96_930, 3_000), am(100_000, 97_000, 3_000),
+           am(100_000, 96_929, 3_000), am(100_000, 98_000, 3_000), am(100_000, 100_000, 3_000),
+           am(100_000, 99_999, 0), am(100_000, "97000", 3_000), am(100_000, True, 3_000)])
+
     # --- il telefono: mai piu' del server -------------------------------
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
