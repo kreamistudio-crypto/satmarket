@@ -21282,6 +21282,36 @@ AVVISO_FALLITO_SCADE_S = 7 * 86_400
 AVVISI_FALLITI_PER_GIRO = 20
 
 
+# Le righe che il database non ha voluto (occupato, disco): si riprova a
+# scriverle a ogni battito. hash → la riga intera. Le perde solo un riavvio,
+# e il journal le ha gia' nominate.
+_avvisi_non_scritti = {}
+
+
+def _scrivi_avviso_fallito(v: dict) -> None:
+    """Una riga in coda; se il database non la prende, da parte in memoria e
+    una riga nel journal. NON ALZA: un avviso non rompe l'esito che lo ha
+    generato."""
+    try:
+        con = db()
+        try:
+            con.execute(
+                "INSERT OR REPLACE INTO avvisi_falliti(hash, cassaforte, "
+                "tabella, riga_id, sats, taccuino, tentato_il, creato, visto) "
+                "VALUES(?,?,?,?,?,?,?,?,0)",
+                (v["hash"], v["cassaforte"], v["tabella"], v["riga_id"],
+                 v["sats"], json.dumps(v["detto"]), v["tentato_il"], v["creato"]))
+            con.commit()
+        finally:
+            con.close()
+        _avvisi_non_scritti.pop(v["hash"], None)
+    except Exception as e:
+        _avvisi_non_scritti[v["hash"]] = v
+        print(f"⚠️ Avviso ai moderatori non scritto in coda per {v['tabella']}#"
+              f"{v['riga_id']} ({v['hash'][:16]}…): {e}. Si riprova al "
+              f"battito dopo.", flush=True)
+
+
 def _avviso_fallito_in_coda(taccuino: dict, sats: int, phash: str,
                             cassaforte: str, riga: tuple = (),
                             tentato_il: int = 0) -> None:
@@ -21290,32 +21320,18 @@ def _avviso_fallito_in_coda(taccuino: dict, sats: int, phash: str,
     nodo aveva pagato: chi modera poteva ripagare a mano. Qui si mette in
     coda e basta; a chiedere alle due fonti e' `_avvisi_falliti_giro`, al
     battito dopo. NON SI CHIEDE QUI: e' un giro su tor, e chi ha premuto il
-    bottone sta guardando una rotella.
-
-    Sotto try come l'avviso: non deve mai rompere l'esito che lo ha
-    generato."""
-    try:
-        adesso = int(time.time())
-        con = db()
-        try:
-            con.execute(
-                "INSERT OR REPLACE INTO avvisi_falliti(hash, cassaforte, "
-                "tabella, riga_id, sats, taccuino, tentato_il, creato, visto) "
-                "VALUES(?,?,?,?,?,?,?,?,0)",
-                (phash, cassaforte, riga[0] if riga else "",
-                 int(riga[1]) if riga else 0, int(sats),
-                 json.dumps({k: taccuino[k] for k in (
-                     "etichetta", "motivo", "scaduta", "errore", "hash")
-                     if taccuino.get(k)}),
-                 int(tentato_il or adesso), adesso))
-            con.commit()
-        finally:
-            con.close()
-    except Exception as e:
-        print(f"⚠️ Avviso ai moderatori non messo in coda ({phash[:16]}…): "
-              f"{e}", flush=True)
+    bottone sta guardando una rotella."""
+    adesso = int(time.time())
+    v = {"hash": phash, "cassaforte": cassaforte,
+         "tabella": riga[0] if riga else "",
+         "riga_id": int(riga[1]) if riga else 0, "sats": int(sats),
+         "detto": {k: taccuino[k] for k in (
+             "etichetta", "motivo", "scaduta", "errore", "hash")
+             if taccuino.get(k)},
+         "tentato_il": int(tentato_il or adesso), "creato": adesso}
+    _scrivi_avviso_fallito(v)
     # chi ha chiamato sa che su QUESTO hash una verita' si aspetta ancora
-    taccuino["da_verificare"] = phash
+    taccuino["da_verificare"] = v
 
 
 async def _avvisa_admin_quando_certo(taccuino: dict, testo: str) -> None:
@@ -21323,22 +21339,37 @@ async def _avvisa_admin_quando_certo(taccuino: dict, testo: str) -> None:
     rimborso di uno sblocco, 23 dic 2026, cantiere avviso-rimborso). Se il
     pagamento aspetta la verifica viaggia con il suo «FALLITO»: parte con lui
     o non parte. Se non c'e' niente da verificare (nessun tentativo, o esito
-    gia' certo) parte subito, come prima."""
-    phash = taccuino.get("da_verificare")
-    if not phash:
+    gia' certo) parte subito, come prima.
+
+    IL TESTO NON SI PERDE (cantiere coda-avvisi): se la riga in coda non c'e'
+    la scrive lui, e la verifica si rifa'. Mancava perche' il database non
+    l'aveva presa (e allora parte anche il «FALLITO»), o perche' il giro era
+    gia' passato (e allora il «FALLITO» e' gia' andato: parte questo solo)."""
+    v = taccuino.get("da_verificare")
+    if not v:
         await notifica_admin(testo, argomento="errori")
         return
-    con = db()
-    try:
-        r = con.execute("SELECT taccuino FROM avvisi_falliti WHERE hash=?",
-                        (phash,)).fetchone()
-        if r:
-            con.execute("UPDATE avvisi_falliti SET taccuino=? WHERE hash=?",
-                        (json.dumps({**json.loads(r[0]), "insieme": testo}),
-                         phash))
-            con.commit()
-    finally:
-        con.close()
+    v["detto"]["insieme"] = testo
+    if v["hash"] not in _avvisi_non_scritti:
+        try:
+            con = db()
+            try:
+                c_e = con.execute(
+                    "UPDATE avvisi_falliti SET taccuino=? WHERE hash=? AND creato=?",
+                    (json.dumps(v["detto"]), v["hash"], v["creato"])).rowcount
+                con.commit()
+            finally:
+                con.close()
+            if c_e:
+                return
+            v["detto"]["solo_insieme"] = True
+            print(f"↩️ Avviso per {v['tabella']}#{v['riga_id']} "
+                  f"({v['hash'][:16]}…): il giro era gia' passato, si rimette "
+                  f"in coda.", flush=True)
+        except Exception as e:
+            print(f"⚠️ Coda degli avvisi non letta ({v['hash'][:16]}…): {e}",
+                  flush=True)
+    _scrivi_avviso_fallito(v)
 
 
 def _avviso_fallito_superato(con, r) -> bool:
@@ -21361,6 +21392,8 @@ async def _avvisi_falliti_giro() -> None:
     parte, con le parole di sempre; uscito → non parte mai; ogni altra
     risposta → si richiede al battito dopo. Si comincia da chi non si guarda
     da piu' tempo e ci si ferma al primo silenzio, come gli altri giri."""
+    for v in list(_avvisi_non_scritti.values()):
+        _scrivi_avviso_fallito(v)
     adesso = int(time.time())
     con = db()
     try:
@@ -21381,11 +21414,17 @@ async def _avvisi_falliti_giro() -> None:
                         (adesso, r["hash"]))
             con.commit()
             manda = certo and not _avviso_fallito_superato(con, r)
+            # riletto ADESSO: mentre si chiedeva alle due fonti si puo' essere
+            # attaccato un altro testo (`_avvisa_admin_quando_certo`)
+            fresco = con.execute("SELECT taccuino FROM avvisi_falliti WHERE "
+                                 "hash=? AND creato=?",
+                                 (r["hash"], r["creato"])).fetchone()
         finally:
             con.close()
         if manda:
-            detto = json.loads(r["taccuino"])
-            await _avvisa_payout_fallito(detto, r["sats"])
+            detto = json.loads(fresco[0] if fresco else r["taccuino"])
+            if not detto.get("solo_insieme"):
+                await _avvisa_payout_fallito(detto, r["sats"])
             if detto.get("insieme"):
                 try:
                     await notifica_admin(detto["insieme"], argomento="errori")

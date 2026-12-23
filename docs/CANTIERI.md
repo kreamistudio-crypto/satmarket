@@ -105287,3 +105287,22 @@ moderatori, non si annulla niente). FUORI la cassa dei siti WooCommerce: di
 chi compra non c'è un recapito.
 PROVATO. I banchi dei due salvadanai, con la controprova del segno. MAI visto
 dal vivo: si guarda al primo acquisto lasciato a metà.
+
+## La coda degli avvisi non perde testi (23 dic 2026, cantiere coda-avvisi; dalla rilettura della 42ª)
+
+IL DIFETTO, riprodotto. Se la riga in `avvisi_falliti` mancava quando
+«Rimborso … non riuscito» la cercava, il testo si perdeva senza traccia. (1)
+Database che non prende la riga: si perdeva anche il «FALLITO», nominato solo
+nel journal. (2) Giro già passato, o che stava chiedendo al nodo: oggi non può
+capitare (fra la coda e il secondo testo non c'è nessun await), ma basta un
+chiamante nuovo.
+COSA CAMBIA. La riga non scritta resta in memoria (`_avvisi_non_scritti`),
+con una riga nel journal, e si riscrive al battito dopo. Se il giro era già
+passato il testo si rimette in coda da solo e si riverifica: il «FALLITO» non
+si ripete. Il giro rilegge il testo prima di mandare. Nessun testo nuovo, e
+niente parte senza verifica.
+SCARTATO. Mandare subito un avviso neutro: è un testo nuovo, e aspettare un
+minuto basta.
+RESTA. Un riavvio mentre il database non scrive perde l'avviso: ne resta la
+riga nel journal («non scritto in coda»).
+PROVATO. `collaudo_esito_certo`, con un database che rifiuta la riga.

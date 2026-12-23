@@ -170,7 +170,9 @@
   minuto) lo manda solo su 'fallito' o 'mai_partito' di
   `_verita_pagamento`; mai se è uscito, se la riga risulta pagata o se ha
   già un tentativo più nuovo. «Rimborso … non riuscito» (sblocchi) viaggia
-  con lui (`_avvisa_admin_quando_certo`): insieme o nessuno dei due. Il taccuino è un
+  con lui (`_avvisa_admin_quando_certo`): insieme o nessuno dei due. Una riga che
+  il database non prende resta in `_avvisi_non_scritti` e si riscrive al
+  battito dopo. Il taccuino è un
   dizionario che va e viene perché `paga_venditore` non sa in che
   TABELLA vive la riga che aspetta i sats. I verbi restano QUATTRO, e
   le sentinelle nuove sorvegliano che `r.status_code < 300` non torni a
