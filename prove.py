@@ -122090,6 +122090,35 @@ def prove_import_store():
           ("voce('store', '🔁', 'Porta i tuoi annunci da un altro store'" in mini,
            "|| !!editandoId || cosaVendi !== 'vendi';" in mini,
            "const fZip = daStore ? null : el('importZip').files[0];" in mini))
+    # (23 dic 2026, #79) il campo compariva solo dopo aver toccato un'altra
+    # scelta: si guarda all'ingresso in Vendi e all'arrivo delle leve
+    vesti = pezzo_js(mini, "function vestiCosaVendi(){", "\n}\n")
+    leve = mini[mini.index("    connettoriLeve = me.connettori_leve\n"):][:400]
+    prova("pagina: il campo del link si guarda entrando in Vendi (prima di "
+          "ogni uscita anticipata) e quando arrivano le leve",
+          (True, True, True),
+          ("if (view === 'vendi') vestiCosaVendi();" in mini,
+           "  aggiornaLinkStore();\n" in vesti[:vesti.index("if (affitto) {")],
+           "    aggiornaLinkStore();" in leve))
+    js = (pezzo_js(mini, "function aggiornaLinkStore(){", "\n}\n") + "\n}\n"
+          "const campo = {hidden: true}, el = () => campo;\n"
+          "let DEMO = false, VETRINA = false, connettoriLeve = {store: true},"
+          " editandoId = 0, cosaVendi = 'vendi';\n"
+          "const v = () => { aggiornaLinkStore(); return !campo.hidden; };\n"
+          "const r = [v()];\n"
+          "cosaVendi = 'affitta'; r.push(v()); cosaVendi = 'vendi';\n"
+          "editandoId = 7; r.push(v()); editandoId = 0;\n"
+          "connettoriLeve = {store: false}; r.push(v());\n"
+          "connettoriLeve = null; r.push(v());\n"
+          "connettoriLeve = {store: true}; r.push(v());\n"
+          "console.log(JSON.stringify(r));")
+    r = _node_banco(js)
+    if r is None:
+        salta("il campo del link in node", "node non c'e'")
+    else:
+        prova("...e si vede in «Vendere» e basta: non in «Affittare», in "
+              "modifica, a leva spenta o prima delle leve",
+              [True, False, False, False, False, True], r)
 
 
 def prove_connettori_woo():

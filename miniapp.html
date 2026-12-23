@@ -82484,6 +82484,10 @@ function vestiCosaVendi(){
   const altrove = !!(editandoId || duplicaDaId || offertaRichiesta);
   if (altrove && !copiaPalio && cosaVendi !== 'vendi') { cosaVendi = 'vendi'; palioVendi = false; }
   box.hidden = altrove;
+  /* (23 dic 2026, #79) il campo del link sta QUI e non in
+     aggiornaFormVendi: da qui passa anche `go('vendi')`, e all'ingresso
+     «Vendere» e' gia' scelto senza che nessuno tocchi niente */
+  aggiornaLinkStore();
   let casaAperta = false;
   try { casaAperta = !!(bnbLeve && bnbLeve.attivo); } catch (e) {}
   const c = {vendi: true, palio: !DEMO,
@@ -89902,7 +89906,6 @@ function aggiornaFormVendi(){
     el('sellAsta').checked = false; aggiornaAstaForm();
   }
   aggiornaAstaVisibilita();
-  aggiornaLinkStore();
   const drop = document.querySelector('#view-vendi .photo-drop');
   if (editandoId){
     b.style.display = 'block';
@@ -165417,6 +165420,7 @@ async function avvia(){
        manda: vale «no», che e' anche il verso prudente. */
     connettoriLeve = me.connettori_leve
       ? {...me.connettori_leve, visibile: !!me.connettori_visibile} : null;
+    aggiornaLinkStore();    // (#79) chi e' gia' in Vendi lo vede comparire
     /* PORTA SU BARATTOLO (17 dic 2026): l'annuncio dell'estensione
        aspettava di sapere chi sei e le leve; adesso si apre */
     if (annuncioPortato) setTimeout(apriAnnuncioPortato, 0);
