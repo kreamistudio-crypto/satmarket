@@ -209282,17 +209282,17 @@ def prove_paracadute_p2p():
               "_riga_paracadute_presa_p2p"):
         exec(_senza_prosa(pezzo(f)), amb)
     amb["P2P_PARACADUTE"] = True
-    prova("le soglie sono tre, e i motivi della presa sette: l'ultimo e' il paracadute",
-          [(5, 10, 20), "paracadute", 7],
+    prova("le soglie sono quattro (il 15% dal 23 dic 2026, #62), e i motivi della presa sette: l'ultimo e' il paracadute",
+          [(5, 10, 15, 20), "paracadute", 7],
           [amb["P2P_PARACADUTE_SOGLIE"], amb["P2P_MOTIVI_PRESA"][-1],
            len(amb["P2P_MOTIVI_PRESA"])])
     mini = open("miniapp.html", encoding="utf-8").read()
-    prova("...le stesse tre dell'app, che non ne ha di sue", True,
-          "const P2P_PARACADUTE_SOGLIE = [5, 10, 20];" in mini)
+    prova("...le stesse quattro dell'app, che non ne ha di sue", True,
+          "const P2P_PARACADUTE_SOGLIE = [5, 10, 15, 20];" in mini)
     soglia = amb["_soglia_paracadute_p2p"]
     prova("la soglia: solo quelle del catalogo; una storta, un booleano, un testo valgono 0",
-          [5, 10, 20, 0, 0, 0, 0, 0, 10],
-          [soglia(5), soglia(10), soglia(20), soglia(7), soglia(True), soglia("x"),
+          [5, 10, 15, 20, 0, 0, 0, 0, 0, 10],
+          [soglia(5), soglia(10), soglia(15), soglia(20), soglia(7), soglia(True), soglia("x"),
            soglia(None), soglia(-5), soglia("10")])
     scarto = amb["_scarto_paracadute_p2p"]
     prova("lo scarto ha il segno: + salito, − sceso; e un prezzo che manca non e' un movimento",
@@ -209356,9 +209356,12 @@ def prove_paracadute_p2p():
           [((p := passo(riga(partenza=0), 98000, ORA, ORA))["partenza"], p["oltre"], p["apre"],
             p["cambia"]),
            giri([(60000, 5), (60000, 5)], partenza=0)])
-    prova("le tre soglie: −12% apre il 5 e il 10, non il 20",
-          [(2, 2), (2, 2), (0, 0)],
-          [giri([(88000, 5), (88000, 5)], s) for s in (5, 10, 20)])
+    prova("le quattro soglie: −12% apre il 5 e il 10, non il 15 né il 20",
+          [(2, 2), (2, 2), (0, 0), (0, 0)],
+          [giri([(88000, 5), (88000, 5)], s) for s in (5, 10, 15, 20)])
+    prova("...e il 15% (#62): al filo no, −16% e +16% sì",
+          [(0, 0), (2, 2), (2, 2)],
+          [giri([(p, 5), (p, 5)], 15) for p in (85000, 84000, 116000)])
     prova("una soglia fuori catalogo non guarda niente", (0, 0),
           giri([(50000, 5), (50000, 5)], 7))
 
@@ -210298,7 +210301,7 @@ function segnoValutaP2P(c){ return {EUR: '€', CHF: 'CHF', USDT: 'USDT'}[String
 let VALUTA_FOGLIO = 'EUR';
 function valutaFoglioP2P(){ return VALUTA_FOGLIO; }
 function valutaOrdineP2P(o){ return (o && o.fiat) || 'EUR'; }
-const P2P_PARACADUTE_SOGLIE = [5, 10, 20];
+const P2P_PARACADUTE_SOGLIE = [5, 10, 15, 20];
 """ + _fn_js(m, "function sogliaParacaduteP2P(n){") + _fn_js(m, "function versiParacaduteP2P(v){") \
         + _fn_js(m, "function haParacaduteP2P(v){") + _fn_js(m, "function versiDaServerParacaduteP2P(v){") + r"""
 let LEVE = {ripubblica: true};
@@ -210686,8 +210689,8 @@ def prove_paracadute_app():
            if re.search(r"coordinator|mostro", x, re.I)])
     prova("le soglie sono quelle del server, e la leva arriva in busta",
           [True, True, True],
-          ["const P2P_PARACADUTE_SOGLIE = [5, 10, 20];" in blocco,
-           "P2P_PARACADUTE_SOGLIE = (5, 10, 20)\n" in src,
+          ["const P2P_PARACADUTE_SOGLIE = [5, 10, 15, 20];" in blocco,
+           "P2P_PARACADUTE_SOGLIE = (5, 10, 15, 20)\n" in src,
            "return !!(c && c.paracadute === true);" in fn("function paracaduteAttivoP2P(){")])
     foglio = fn("function renderNuovoOrdineP2P(){")
     prova("nel foglio che pubblica la sezione sta DOPO la pausa e prima dei limiti",
@@ -210879,7 +210882,7 @@ function apriNuovoOrdineP2P(){ APERTO_FOGLIO++; p2pNuovoMetodi = []; p2pNuovoEur
 const c = {};
 const ID = '0199b7c1-2d3e-4f50-a1b2-c3d4e5f60001', ID2 = '0199b7c1-2d3e-4f50-a1b2-c3d4e5f60002',
       ID3 = '0199b7c1-2d3e-4f50-a1b2-c3d4e5f60003';
-c.soglia = [5, '10', 20, 7, 0, null, true, '5%'].map(sogliaParacaduteP2P);
+c.soglia = [5, '10', '15', 20, 7, 0, null, true, '5%'].map(sogliaParacaduteP2P);
 c.frasi = [fraseParacaduteP2P(5), fraseParacaduteP2P(20), fraseParacaduteP2P(0), fraseParacaduteP2P(7)];
 /* la sezione del foglio: DUE RIGHE, una per verso (17 nov 2026) */
 p2pNuovoParacadute = {su: 0, giu: 0};
@@ -210888,7 +210891,7 @@ const accesi = h => (h.match(/class="p2p-bin-v(?: zero)? on" aria-pressed="true"
   .map(x => x.replace(/.*data-verso="(su|giu)" data-n="(\d+)"/, '$1$2'));
 c.sezione = [sez.split('§')[0], (sez.match(/<button/g) || []).length,
              (sez.match(/data-n="0"[^>]*>Nessuna</g) || []).length,
-             ['5%', '10%', '20%'].every(x => sez.split('>' + x + '<').length === 3),
+             ['5%', '10%', '15%', '20%'].every(x => sez.split('>' + x + '<').length === 3),
              accesi(sez), sez.split('§')[2],
              sez.indexOf('▲</span>Se BTC sale') > 0 && sez.indexOf('▲</span>Se BTC sale') < sez.indexOf('▼</span>Se BTC scende'),
              sez.indexOf('id="p2pNuovoParacaduteSu"') > 0 && sez.indexOf('id="p2pNuovoParacaduteGiu"') > 0];
@@ -211095,7 +211098,7 @@ c.fuoriLibro = [altrove, spenta, primo, dopoPrimo, secondo, tirata, [FOTO, FERMO
 /* «Info P2P» */
 const inf = testoParacaduteInfoP2P(true, false);
 c.info = [testoParacaduteInfoP2P(false, true), inf.indexOf('<h3') < 0, testoParacaduteInfoP2P(true, true).indexOf('<h3 id="p2pinfo-pubblica">Se pubblichi un ordine</h3>') === 0,
-          ['5%, 10%, 20%', 'senza penalità', 'due letture di fila', 'il tuo telefono', 'Barattozon',
+          ['5%, 10%, 15%, 20%', 'senza penalità', 'due letture di fila', 'il tuo telefono', 'Barattozon',
            'se BTC sale', 'se BTC scende'].every(x => inf.indexOf(x) > 0)];
 console.log(JSON.stringify(c));
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
@@ -211105,8 +211108,8 @@ console.log(JSON.stringify(c));
         salta("il paracadute, nell'app", "node non c'e'")
         return
     ID, ID2, ID3 = ("0199b7c1-2d3e-4f50-a1b2-c3d4e5f6000" + n for n in "123")
-    prova("la soglia: solo le tre del catalogo, anche scritte come testo; il resto vale 0",
-          [5, 10, 20, 0, 0, 0, 0, 0], c.get("soglia"))
+    prova("la soglia: solo le quattro del catalogo, anche scritte come testo; il resto vale 0",
+          [5, 10, 15, 20, 0, 0, 0, 0, 0], c.get("soglia"))
     spento = ("Scegli se togliere l'ordine quando BTC sale, quando scende, o tutte e due. "
               "Senza penalità.")
     prova("la riga sotto le scelte: una frase sola, con la soglia (un numero solo vale nei "
@@ -211121,9 +211124,9 @@ console.log(JSON.stringify(c));
     # binari, e la frase nella nuvoletta col pezzo che conta in grassetto
     _annulla = "<b>l'ordine si annulla da solo</b>"
     prova("LA SEZIONE: «Paracadute» con DUE RIGHE, «▲ Se BTC sale» sopra e «▼ Se BTC "
-          "scende» sotto, ognuna Nessuna · 5% · 10% · 20% — e di serie e' accesa «Nessuna» "
+          "scende» sotto, ognuna Nessuna · 5% · 10% · 15% · 20% — e di serie e' accesa «Nessuna» "
           "in tutte e due",
-          ["Paracadute", 8, 2, True, ["su0", "giu0"], spento, True, True], c.get("sezione"))
+          ["Paracadute", 10, 2, True, ["su0", "giu0"], spento, True, True], c.get("sezione"))
     prova("...un numero solo (la forma di prima) accende il 10% nelle due righe, e la frase "
           "lo dice",
           [["su10", "giu10"], 2, 'Se BTC sale o scende più del 10% da adesso, ' + _annulla
@@ -249404,7 +249407,7 @@ def prove_cure_sbaratto_17dic():
           + _fn_js(mini, "function eurCent(sats){")
           + _fn_js(mini, "function sdAtteseDaMostrare(lista){")
           + _fn_js(mini, "function sdFasciaCorpo(b){")
-          + "const SD_PARA_SOGLIE = [5, 10, 20];\n"
+          + "const SD_PARA_SOGLIE = [5, 10, 15, 20];\n"
           + _fn_js(mini, "function sdParaSoglia(n){")
           + _fn_js(mini, "function sdParaVersi(v){")
           + _fn_js(mini, "function sdCorpoDaSolo(bozza, salvata, conPara){")
@@ -251088,7 +251091,7 @@ const performance = {now: () => 1e9};
 function bottone(n){ const cl = new Set(); return {dataset: {n: String(n)}, aria: '',
   classList: {toggle: (c, on) => on ? cl.add(c) : cl.delete(c), has: c => cl.has(c)},
   setAttribute(k, v){ this.aria = v; }}; }
-const BOT = [0, 5, 10, 20].map(bottone);
+const BOT = [0, 5, 10, 15, 20].map(bottone);
 let DOM = {p2pNuovoParacaduteSu: {querySelectorAll: () => BOT}, p2pNuovoParacaduteFrase: {innerHTML: ''}};
 function el(id){ return DOM[id] || null; }
 """ + _riga_js(mini, "const P2P_PARACADUTE_SOGLIE = ") + _riga_js(mini, "const P2P_PARACADUTE_SPENTO = ") \
@@ -251139,7 +251142,7 @@ console.log(JSON.stringify(c));
           [True, True, True, True], c["qui"])
     prova("IL TOCCO DEL PARACADUTE NON RIDISEGNA IL FOGLIO (come il salvadanaio): gira il "
           "tasto, il lettore vocale lo sa, la frase si riscrive col grassetto",
-          [0, [False, False, True, False], ["false", "false", "true", "false"],
+          [0, [False, False, True, False, False], ["false", "false", "true", "false", "false"],
            "Se BTC sale più del 10% da adesso, <b>l'ordine si annulla da solo</b>. Senza penalità.",
            '{"su":10,"giu":0}'], c["tocco"])
     prova("...e senza i pezzi a schermo ripiega sul ridisegno, con la scelta salvata",
@@ -251238,13 +251241,14 @@ console.log(JSON.stringify(c));
     A = b.amb
     passo = A["salvadanaio_paracadute_passo"]
     prova("la leva e' accesa di serie e le soglie sono quelle del P2P (e dell'app)",
-          [True, (5, 10, 20), True],
+          [True, (5, 10, 15, 20), True],
           ["SALVADANAIO_PARACADUTE = True   # leva nuova" in blocco,
            A["SALVADANAIO_PARACADUTE_SOGLIE"],
-           "const SD_PARA_SOGLIE = [5, 10, 20];" in open("miniapp.html", encoding="utf-8").read()])
+           "const SD_PARA_SOGLIE = [5, 10, 15, 20];" in open("miniapp.html", encoding="utf-8").read()])
     prova("le soglie dal telefono: solo il catalogo, un booleano o una storta valgono 0",
-          [(10, 5), (0, 0), (0, 20), (0, 0)],
+          [(10, 5), (15, 15), (0, 0), (0, 20), (0, 0)],
           [A["salvadanaio_paracadute_soglie"]({"su": 10, "giu": 5}),
+           A["salvadanaio_paracadute_soglie"]({"su": 15, "giu": "15"}),
            A["salvadanaio_paracadute_soglie"]({"su": True, "giu": 7}),
            A["salvadanaio_paracadute_soglie"]({"su": "x", "giu": "20"}),
            A["salvadanaio_paracadute_soglie"](10)])
@@ -251284,6 +251288,8 @@ console.log(JSON.stringify(c));
     s2 = passo(dict(r0, su=5, giu=0, oltre=1, lettura=T0), 106_000, T0 + 60, T0 + 60)
     prova("SALE oltre il 5% con «Se BTC sale»: si ferma anche in su", [1, "ferma"],
           [s1["oltre"], s2["scatta"]])
+    prova("IL 15% (23 dic 2026, #62): −12% e il filo no, −16% sì", [0, 0, 1],
+          [passo(dict(r0, giu=15), p, T0, T0)["oltre"] for p in (88_000, 85_000, 84_000)])
 
     # --- la passata ---
     con = b.con

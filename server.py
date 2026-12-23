@@ -57331,7 +57331,7 @@ def _leve_stato():
             _leva("Salvadanaio $₿aratto: paracadute se BTC sale o scende",
                   "SALVADANAIO_PARACADUTE", SALVADANAIO_PARACADUTE,
                   acceso="nella pagina $₿aratto chi vende sceglie «Se BTC sale» e "
-                         "«Se BTC scende» (5, 10, 20%): oltre la soglia il "
+                         "«Se BTC scende» (5, 10, 15, 20%): oltre la soglia il "
                          "salvadanaio non vende, e riparte da solo quando BTC "
                          "torna dentro",
                   spento="nessuna pausa: tutti i salvadanai vendono, le soglie "
@@ -57411,7 +57411,7 @@ def _leve_stato():
                          "viene mai contato"),
             # IL PARACADUTE (13 ott 2026): spento di serie
             _leva("Paracadute degli ordini P2P", "P2P_PARACADUTE", P2P_PARACADUTE,
-                  acceso="chi pubblica può scegliere una soglia (5, 10, "
+                  acceso="chi pubblica può scegliere una soglia (5, 10, 15, "
                          "20%): se BTC si muove oltre, l'ordine esce dal "
                          "libro e il suo telefono lo annulla alla prima "
                          "apertura; mai Barattozon",
@@ -99161,7 +99161,7 @@ def _presa_in_pausa_p2p(con, tg_id, quando: int) -> bool:
 # prima, con la soglia unica, restano com'erano: vale nei due versi
 # (`_versi_riga_paracadute_p2p`), e un'app rimasta nella cache che manda
 # un numero solo dice lo stesso (`_soglie_paracadute_p2p`).
-P2P_PARACADUTE_SOGLIE = (5, 10, 20)
+P2P_PARACADUTE_SOGLIE = (5, 10, 15, 20)
 P2P_PARACADUTE_LETTURE = 2        # letture di fila oltre la soglia
 P2P_PARACADUTE_FRESCO_S = 300     # una lettura piu' vecchia non si conta
 P2P_BOTTONE_PARACADUTE = "🔁 Ripubblica al prezzo nuovo"
@@ -165968,7 +165968,7 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     """PUBBLICA: `{lato, sats, euro_cent, metodi, recapito}`, e dal 30 ott
     2026 (il foglio di Lightning) `tipo` ('fisso' | 'mercato', di serie
     fisso), `premio` (a mercato), `filtro` (1, 3, 5: chi puo' prendere) e
-    `paracadute` (`{su, giu}`, ognuna 5, 10, 20 o 0, solo a leva accesa;
+    `paracadute` (`{su, giu}`, ognuna 5, 10, 15, 20 o 0, solo a leva accesa;
     un numero solo vale nei due versi), e dal 27 nov 2026 `euro_min_cent`
     (a mercato il primo capo dell'intervallo, `euro_cent` il massimo:
     `p2p_onchain_giudica_intervallo`). Chi pubblica
@@ -184957,7 +184957,7 @@ async def avvia_riacquisto():
 # approvati da Andrea il 10 dic («Sì, va benissimo così»).
 # LE REGOLE:
 # • due soglie come il paracadute del P2P (`P2P_PARACADUTE_SOGLIE`): «Se BTC
-#   sale» e «Se BTC scende», ognuna Nessuna · 5% · 10% · 20%;
+#   sale» e «Se BTC scende», ognuna Nessuna · 5% · 10% · 15% · 20%;
 # • IL PREZZO DI PARTENZA LO SCRIVE IL SERVER, col suo cambio in euro nel
 #   momento del Salva che cambia le soglie (o del «▶️ Riparti dal prezzo di
 #   oggi»): mai un numero detto dal telefono;
@@ -184978,7 +184978,7 @@ try:
     SALVADANAIO_PARACADUTE = bool(SALVADANAIO_PARACADUTE)
 except ImportError:
     SALVADANAIO_PARACADUTE = True   # leva nuova, accesa di serie (regola del 14 nov)
-SALVADANAIO_PARACADUTE_SOGLIE = (5, 10, 20)   # come il P2P e come il telefono
+SALVADANAIO_PARACADUTE_SOGLIE = (5, 10, 15, 20)   # come il P2P e come il telefono
 SALVADANAIO_PARACADUTE_LETTURE = 2            # letture di fila per cambiare stato
 SALVADANAIO_PARACADUTE_FRESCO_S = 300         # una lettura piu' vecchia non si conta
 SALVADANAIO_PARACADUTE_AVVISO_S = 6 * 3600    # al piu' un messaggio ogni 6 ore

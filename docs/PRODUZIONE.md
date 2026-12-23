@@ -4139,7 +4139,7 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
 - IL PARACADUTE, SUL VPS: LA LEVA E LE LETTURE (13 ott 2026, cantiere
   `paracadute`; il perché in CANTIERI, «Il paracadute»). La leva è
   `P2P_PARACADUTE`, nel codice `False`. ACCESA: nel foglio che pubblica
-  un ordine P2P compare «🪂 Paracadute» (Spento · 5% · 10% · 20%); se il
+  un ordine P2P compare «🪂 Paracadute» (Spento · 5% · 10% · 15% · 20%); se il
   prezzo di BTC si muove oltre la soglia prima che l'ordine venga preso,
   il server lo toglie dal libro di Barattolo, avvisa chi l'aveva
   pubblicato, e il SUO telefono lo annulla alla prima apertura. Mai sugli

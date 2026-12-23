@@ -10063,6 +10063,9 @@
     min-height:40px;border:0;border-radius:999px;background:none;color:var(--sc-soft);cursor:pointer;white-space:nowrap;
     -webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
   .p2p-bin-v.zero{flex-grow:1.35}
+  /* il paracadute ha cinque scelte (23 dic 2026, #62): come nel salvadanaio */
+  .p2p-bin.su .p2p-bin-v.zero,.p2p-bin.giu .p2p-bin-v.zero{flex:0 0 auto;padding-inline:7px}
+  @media (max-width:345px){.p2p-bin.su .p2p-bin-v,.p2p-bin.giu .p2p-bin-v{font-size:12px}}
   .p2p-bin-v.on{background:var(--sc-on);color:var(--card);box-shadow:0 3px 8px var(--sc-on-ombra)}
   .p2p-bin-v:focus-visible{outline:2px solid var(--sats);outline-offset:2px}
   .p2p-bin.su .p2p-bin-v.on:not(.zero),.p2p-bin.verde .p2p-bin-v.on:not(.zero){background:#1B8B54;color:#fff;
@@ -15467,7 +15470,10 @@
   .sd-para-v{flex:1 1 0;min-width:0;font:inherit;font-weight:800;font-size:14px;text-align:center;padding:9px 0;min-height:40px;
     border:0;border-radius:999px;background:none;color:#3A3C42;cursor:pointer;
     transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
-  .sd-para-v.zero{flex-grow:1.35}   /* «Nessuna» e' la parola lunga: a 360 px toccava i bordi */
+  /* «Nessuna» e' la parola lunga: prende il suo posto, il resto si divide in
+     parti uguali (23 dic 2026, #62: col 15% le scelte sono cinque) */
+  .sd-para-v.zero{flex:0 0 auto;padding-inline:7px}
+  @media (max-width:345px){.sd-para-v{font-size:12px}}
   .sd-para-bin.su .sd-para-v.on{background:#1B8B54;color:#fff;box-shadow:0 3px 8px rgba(27,139,84,.35)}
   .sd-para-bin.giu .sd-para-v.on{background:#C2410C;color:#fff;box-shadow:0 3px 8px rgba(194,65,12,.35)}
   .sd-para-bin .sd-para-v.on.zero{background:#23282C;color:#fff;box-shadow:0 3px 8px rgba(35,40,44,.3)}
@@ -113355,7 +113361,7 @@ const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
    adesso nel peer to peer»; testi approvati il 10 dic, «Sì, va benissimo
    così»). Le soglie come il P2P; fuori dalla soglia il salvadanaio non
    vende, e riparte da solo quando BTC torna dentro (card di Andrea) */
-const SD_PARA_SOGLIE = [5, 10, 20];   // come il server (SALVADANAIO_PARACADUTE_SOGLIE)
+const SD_PARA_SOGLIE = [5, 10, 15, 20];   // come il server (SALVADANAIO_PARACADUTE_SOGLIE)
 const SD_PARA_SPENTO = 'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.';
 const SD_PARA_INFO = 'Il prezzo di partenza è quello di quando scegli la soglia. Se BTC si allontana oltre la soglia, il salvadanaio smette di vendere. Quando BTC torna dentro, riparte da solo. I sats restano lì e puoi ritirarli quando vuoi. Le vendite già partite vanno avanti. Con "Riparti dal prezzo di oggi" il prezzo di partenza diventa quello di oggi.';
 /* PURA: una soglia del catalogo, o 0 */
@@ -137792,7 +137798,7 @@ function fermaPerPausaP2P(){
    QUI DENTRO, NEL MOTORE, ZERO `fetch`: le due che parlano col server
    (`chiediMieiParacaduteP2P`, `battitoParacaduteP2P`) stanno fuori,
    accanto a quelle della pausa. */
-const P2P_PARACADUTE_SOGLIE = [5, 10, 20];    // come il server (P2P_PARACADUTE_SOGLIE)
+const P2P_PARACADUTE_SOGLIE = [5, 10, 15, 20];    // come il server (P2P_PARACADUTE_SOGLIE)
 const P2P_PARACADUTE_SPENTO = 'Scegli se togliere l\'ordine quando BTC sale, quando scende, o tutte e due. Senza penalità.';
 let p2pNuovoParacadute = {su: 0, giu: 0};   // la scelta nel foglio «Pubblica»: 0 = in quel verso niente
 let p2pParacaduteAperti = {};         // ordine -> true: il paracadute di chi l'ha pubblicato si e' aperto
@@ -137858,7 +137864,7 @@ function sezioneParacaduteNuovoP2P(tab){
   /* a leva spenta non c'e'; e con Barattozon nemmeno (decisione di Andrea) */
   if (!paracaduteAttivoP2P() || tab) return '';
   /* DUE RIGHE, UNA PER VERSO (17 nov 2026): «Se BTC sale» e «Se BTC
-     scende», ognuna «Nessuna · 5% · 10% · 20%», e tutte e due partono da
+     scende», ognuna «Nessuna · 5% · 10% · 15% · 20%», e tutte e due partono da
      «Nessuna» */
   /* A CIELO (11 dic 2026, p2p-scena): come il salvadanaio — nuvole e
      paracadute muti, le righe col tondo ▲ verde e ▼ rosso, i binari, la

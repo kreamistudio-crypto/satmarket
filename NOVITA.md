@@ -2260,3 +2260,9 @@ frase: Paghi in euro con $₿aratto? Adesso Barattolo ti propone sempre l'offert
 dove: un articolo → la cassa → «Non hai sats?» → il tasto «$₿aratto» col bollino della commissione.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-23 · paracadute-15
+frase: Il 🪂 Paracadute ha una scelta in più: 15%, fra 10% e 20%. C'è nel Salvadanaio $₿aratto e negli ordini P2P, sia per «Se BTC sale» sia per «Se BTC scende». Le soglie che hai già scelto restano come sono.
+dove: Pagina $₿aratto → Salvadanaio → «Paracadute»; P2P, foglio «Pubblica» → «Paracadute».
+leva: nessuna
+pubblico: no

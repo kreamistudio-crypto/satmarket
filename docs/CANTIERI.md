@@ -104805,3 +104805,13 @@ IL PREZZO. Chi compra può aspettare di più: una conferma, e se vende una perso
 SCARTATO. L'on-chain solo da un certo risparmio in su: proposto, e Andrea ha detto no. Dividere fra due salvadanai anche quando uno basta da solo: resta la regola del server.
 
 PROVATO. `prove_non_hai_sats_onchain` fa girare in node la cassa vera con le due reti insieme (`_lightning_o_onchain`), più le sezioni di $₿aratto e del salvadanaio; controprove rosse rimettendo la regola di prima, le soglie, e togliendo una per una le guardie. Guardata anche la cassa vera in un Chrome senza rete, col server vero e offerte finte, 14 scene: le cifre dell'esempio qui sopra, prima e dopo, e il ritorno di Lightning dopo due acquisti on-chain rifiutati dal server. MAI visto dal vivo: un acquisto on-chain con soldi veri arrivato in fondo da questa strada.
+
+## 🪂 Il paracadute anche al 15% (23 dic 2026, cantiere paracadute-15, #62; Andrea: «Ok, sì, metti anche il 15%», idea di un utente)
+
+DECISO. Una soglia in più fra 10 e 20, nel Salvadanaio $₿aratto e nel P2P Lightning e on-chain, nei due versi. L'on-chain non ha un catalogo suo: passa da `_soglie_paracadute_p2p`, quindi segue il P2P. Le liste sono quattro e devono restare uguali: `P2P_PARACADUTE_SOGLIE` e `SALVADANAIO_PARACADUTE_SOGLIE`, nel server e nell'app (`SD_PARA_SOGLIE`). Nessuna leva nuova, nessuna migrazione: le soglie già scelte e il loro prezzo di partenza non si toccano.
+
+DA SAPERE. Un'app rimasta aperta da prima della promozione non conosce il 15 e lo mostra come «Nessuna»; se da lì si cambia altro nel salvadanaio, quel «Nessuna» si salva. Serve averla aperta su due dispositivi: si accetta.
+
+LE CINQUE SCELTE IN UNA RIGA. A 320 px «Nessuna» usciva dal suo tasto: ora prende la larghezza della parola e le percentuali si dividono il resto, qui e nel P2P; sotto i 345 px il carattere scende a 12.
+
+PROVATO. `prove_paracadute_p2p`, `prove_paracadute_app`, `prove_p2p_scena`, `prove_salvadanaio_paracadute` (undici rosse col catalogo vecchio) e le altre sezioni che leggono paracadute, documenti, lingue e Tappo; `collaudo_paracadute`, `collaudo_p2p_onchain` (col 15% che resta a +12% e si apre a −16%), `collaudo_sbaratto_liquidita`. Le due barre in Chromium a 320, 360 e 390 px, su una pagina di prova col CSS e le funzioni vere. MAI visto dal vivo.
