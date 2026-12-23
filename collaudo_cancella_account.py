@@ -157,6 +157,10 @@ def semina(srv):
              "aggiornato) VALUES(?,?,?,?)", (VENDE, ALTRO, "[]", adesso)),
             ("INSERT INTO carrello_salvato(tg_id, venditore_id, righe, "
              "aggiornato) VALUES(?,?,?,?)", (COMPRA, VENDE, "[]", adesso)),
+            ("INSERT INTO carrello_in_ordine VALUES(?,'ln',1,?,'[]',?)",
+             (VENDE, ALTRO, adesso)),
+            ("INSERT INTO carrello_in_ordine VALUES(?,'ln',2,?,'[]',?)",
+             (COMPRA, VENDE, adesso)),
             ("INSERT INTO xp_eventi(tg_id, tipo, punti, riferimento, creato) "
              "VALUES(?,?,?,?,?)", (VENDE, "vendita", 40, "o:1", adesso)),
             ("INSERT INTO badge_utente(tg_id, badge_id, ottenuto_il) "

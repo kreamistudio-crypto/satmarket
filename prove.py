@@ -14956,6 +14956,7 @@ def prove_nascondi_ordine():
                "EBOOK_PREFISSO": "ebook/",
                "time": __import__("time"),
                "json": __import__("json"), **ambiente_in_pagamento()}
+        exec(pezzo("prima_foto"), amb)      # la miniatura delle righe (#74)
         exec(pezzo("_titolo_ordine"), amb)
         exec(pezzo("_motivo_no_gesto_feedback"), amb)
         exec(pezzo("_gesti_feedback"), amb)
@@ -16433,7 +16434,10 @@ def prove_righe_ordine():
         return
     pezzi = [pezzo_js(mini, "const fmt = n =>", "\n"),
              pezzo_js(mini, "const esc = s =>", "));") + "));",
-             pezzo_js(mini, "function righeOrdine(o){", "\n}\n") + "\n}"]
+             pezzo_js(mini, "function righeOrdine(o){", "\n}\n") + "\n}",
+             # (#74) l'elenco in se' e la riga del premio
+             pezzo_js(mini, "function elencoRigheOrdine(o, righe, cifra){", "\n}\n") + "\n}",
+             pezzo_js(mini, "function rigaPremioOrdine(o){", "\n}\n") + "\n}"]
     banco = "\n".join(pezzi) + r"""
 // la cifra vera la scrive _resaCifraOrdine, che qui non serve: il
 // banco guarda QUALI sats arrivano e in che posto, non come si leggono
@@ -55171,7 +55175,7 @@ def prove_promesse_badge():
     # e' passata a «Sconto» secco. Sempre con la stessa classe, mai un
     # verde nuovo da spiegare. Dal 23 dic 2026 CINQUE: la riga dello
     # sconto c'e' anche nel conto in euro di $₿aratto.
-    prova("...con la classe di Paga, nelle cinque sole superfici", 5,
+    prova("...con la classe di Paga, nelle sei sole superfici (#74: il conto dell'ordine)", 6,
           mini.count('class="sconto-tag"'))
     prova("...e la regola CSS del tag resta una", 1,
           mini.count(".sconto-tag{"))
@@ -71330,8 +71334,8 @@ out.treTondi = tondi(c1).join(',');
 out.azioni = c1.indexOf(`onclick="apriChat('dario_v')"`) >= 0
   && c1.indexOf(`onclick="apriNostrProfilo('npub1dario')"`) >= 0
   && c1.indexOf(`onclick="apriNegozio('dv12ab34')"`) >= 0;
-out.etichette = c1.indexOf('aria-label="Scrivi a Dario su Telegram"') >= 0
-  && c1.indexOf('aria-label="Scrivi a Dario su Nostr"') >= 0
+out.etichette = c1.indexOf('aria-label="Scrivi a Dario Verdi su Telegram"') >= 0
+  && c1.indexOf('aria-label="Scrivi a Dario Verdi su Nostr"') >= 0
   && c1.indexOf('aria-label="Apri il suo negozio"') >= 0;
 /* la porta resta ferma: il negozio lo apre il tondo, un tocco una cosa */
 out.portaFerma = c1.indexOf('role="button"') < 0
@@ -172004,8 +172008,9 @@ globalThis.fetch = (url, opt = {}) => {
   }
   if (url.includes('/negozio/'))
     return Promise.resolve({ok: true, json: async () => ({annunci: negozio})});
-  return Promise.resolve({ok: true, json: async () => ({carrello: rispostaGet})});
+  return Promise.resolve({ok: true, json: async () => ({carrello: rispostaGet, in_ordine: inOrdine})});
 };
+let inOrdine = 0;   /* i carrelli che un ordine $₿aratto sta pagando (#74) */
 const attesa = () => new Promise(r => setTimeout(r, 0));
 const ultima = () => (scritte[scritte.length - 1] || {}).corpo;
 """
@@ -172088,6 +172093,30 @@ const out = {};
   await caricaCarrelloSalvato(); await attesa();
   out.sparito = [toasts[toasts.length - 1], scritte.length - n, ultima(),
                  icona()];
+  // H2) L'ORDINE NATO CON $₿ARATTO (#74): il carrello esce subito dalla
+  //     memoria senza che la pagina scriva niente; finche' l'ordine aspetta
+  //     si rilegge a ogni giro degli ordini, e se salta il carrello torna
+  setScelte = new Map([[2, 2]]); paccoDati = {sellerId: 222, origineId: 2};
+  acqDati = {tipo: 'set'}; rispostaGet = null; inOrdine = 1; n = scritte.length;
+  carrelloAllOrdine();
+  out.allOrdine = [[...setScelte], paccoDati, acqDati, icona()];
+  await attesa(); await attesa();
+  out.allOrdine.push(scritte.length - n, carrelloInOrdine);
+  setScelte = new Map([[2, 1]]); paccoDati = {sellerId: 222, origineId: 2};
+  rispostaGet = {venditore_id: 222, venditore: 'Anna', righe: [
+    {annuncio_id: 2, quantita: 1, titolo: 'Tazza', annuncio: carta(2, 'Tazza'), prezzo_prima: null}]};
+  orders = [{id: 60, sellerId: 222}];
+  carrelloDopoPagamento(60, 0); await attesa(); await attesa();
+  out.nuovoResta = [[...setScelte], scritte.length - n];
+  azzeraCarrello(); inOrdine = 0; carrelloInOrdine = 1;
+  rispostaGet = {venditore_id: 222, venditore: 'Anna', righe: [
+    {annuncio_id: 2, quantita: 2, titolo: 'Tazza', annuncio: carta(2, 'Tazza'), prezzo_prima: null}]};
+  carrelloDallOrdine(); await attesa(); await attesa();
+  out.tornato = [[...setScelte], toasts[toasts.length - 1], carrelloInOrdine];
+  azzeraCarrello(); let letture = 0; const veraFetch = globalThis.fetch;
+  globalThis.fetch = (...a) => { letture++; return veraFetch(...a); };
+  carrelloDallOrdine(); await attesa(); globalThis.fetch = veraFetch;
+  out.nienteDaAspettare = letture;
   // I) la domanda ASPETTA la lettura in volo (il tocco nel primo istante)
   azzeraCarrello(); carrelloDi = null; conferme.length = 0;
   rispostaGet = {venditore_id: 222, venditore: 'Anna', righe: [
@@ -172242,6 +172271,15 @@ const out = {};
           ["Il carrello da Anna si è svuotato: gli oggetti non sono più "
            "disponibili", 1, {"tg_id": 111, "righe": []}, None],
           out.get("sparito"))
+    prova("nato l'ordine $₿aratto il carrello esce SUBITO, con la cassa, e la "
+          "pagina non scrive niente: decide il server (#74)",
+          [[], None, None, None, 0, 1], out.get("allOrdine"))
+    prova("...al pagamento un carrello nuovo in memoria non si cancella: si rilegge",
+          [[[2, 1]], 0], out.get("nuovoResta"))
+    prova("...saltato l'ordine gli articoli tornano da soli, e lo si dice",
+          [[[2, 2]], "Carrello salvato: lo ritrovi in Esplora", 0], out.get("tornato"))
+    prova("...senza un ordine che aspetta non si rilegge niente", 0,
+          out.get("nienteDaAspettare"))
     prova("la domanda aspetta la lettura in volo: anche nel primo istante "
           "si chiede", ["Hai già un carrello da Anna: vuoi sostituirlo?"],
           out.get("aspetta"))
@@ -228071,7 +228109,7 @@ def prove_in_palio():
           ["if (ordiniRuolo === 'estrazioni') {" in mini,
            'onclick="apriAnnuncioPuntata(${Number(x.annuncio_id)})"' in mini])
     prova("si caricano con gli ordini", True,
-          "  await caricaCassaOrdini();\n  await caricaEstrazioniMie();\n}" in mini)
+          "  await caricaCassaOrdini();\n  await caricaEstrazioniMie();\n" in mini)
     # LA LUCE NON SI STACCA NELLO ZOOM (30 nov 2026, Andrea: «quando
     # zoomano la linea che le unisce si disallinea»): le due card (e
     # l'alone, e l'etichetta che esce) respirano attorno allo STESSO punto
@@ -241910,7 +241948,7 @@ def prove_non_hai_sats():
           and "'<div class=\"pe-card vivo\"><h3>Stiamo preparando il pagamento</h3>'" in pvo
           and "viaEuroDatiOrdine(p, true)" in pvo and "viaEuroSeguo=\\'' + esc(p.id) + '\\';viaEuroHoPagato()" in pvo
           and "'Ho inviato gli euro'" in pvo
-          and "'<div class=\"pe-card vivo\"><h3>Stiamo controllando il pagamento</h3>'" in pvo and "verificaDaOrdine(this)" in pvo
+          and "'<div class=\"pe-card vivo\"><h3>Fatto, ordine in elaborazione</h3>'" in pvo and "verificaDaOrdine(this)" in pvo
           and "(viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''" in mini
           and "if (!v || v.orma !== ormaBox) {\n        /* lo scambio e' appena caduto" in mini
           and "box.outerHTML = pannelloDaPagare(o)\n" in mini)
@@ -243605,7 +243643,8 @@ console.log(JSON.stringify({
                   "function quandoDettoEuro(ts, adesso){", "function viaEuroDatiOrdine(p, conCausale){",
                   "function viaEuroPaginaPagata(o, p, base){", "function consegnaEuroDetta(o){",
                   "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){",
-                  "function viaEuroFiat(o){", "function viaEuroSegno(o){"))
+                  "function viaEuroFiat(o){", "function viaEuroSegno(o){",
+                  "function elencoEuroHTML(o, p){"))
               + r"""
 const righe = h => (h.match(/<r>[^<]*<\/r>/g) || []).map(x => x.slice(3, -4));
 const dati = t => righe(viaEuroDatiOrdine({euro: 12, metodi: ['SEPA Instant'], campiLoro: {euro: {testo: t}}}));
@@ -243633,7 +243672,7 @@ console.log(JSON.stringify({
         consegnaEuroDetta(alan), consegnaEuroDetta({consegnaScelta: 'digitale'})],
   classi: [classi(0), classi(1), classi(2), classi(-1)],
   testa: [/id="ordDaPagare" data-orma="paga:attivo:1"/.test(paginaEuroHTML(alan, {euro: 12}, {steps: [], progress: 0}, '', false, 'ordDaPagare', 'paga:attivo:1')),
-          tutto.indexOf('da Alan · pagato 12 € con ') >= 0, tutto.indexOf('Felpa') >= 0],
+          tutto.indexOf('da Alan Bimbati · pagato 12 € con ') >= 0, tutto.indexOf('Felpa') >= 0],
   tutto: tutto
 }));
 """)
@@ -243675,7 +243714,7 @@ console.log(JSON.stringify({
               [[2, "Ti spedisce il pacco"], [2, "Spedito con BRT"], [3, "Spedito con BRT"],
                [3, "Spedito con BRT"]], r2["pag"])
         prova("...«Alan ti spedisce» / «ti consegna» dalla strada",
-              ["Alan ti spedisce", "Alan ti consegna", "Ti spedisce il pacco",
+              ["Alan Bimbati ti spedisce", "Alan Bimbati ti consegna", "Ti spedisce il pacco",
                "Il codice arriva qui"], r2["chi"])
         prova("...e «Ricevuti» dice il giorno", True, r2["ric"].startswith("Ricevuti ")
               and r2["ric"].endswith("alle 10:05"))
@@ -256343,6 +256382,8 @@ console.log(JSON.stringify(r));
                + "function fotoOrdine(o){ return '<i>[foto:' + o.foto0 + ':' + o.listing.emoji + ']</i>'; }\n"
                + "const P2P_OC_MONETA = '₿', STATES = {creato: {label: 'Da pagare'}};\n"
                + "function fmt(x){ return String(x); }\nfunction pagamentoVistoOnchain(o){ return false; }\n"
+               + "const fotoCardOrdine = o => fotoOrdine(o), titoloCardOrdine = o => '<b>' + o.listing.title + '</b>';\n"
+               + "const elencoEuroHTML = () => '';\n"      # ha le sue prove in `prove_ordine_carrello`
                + "".join(_fn_js(mini, f) + "\n" for f in (
                    "function viaEuroLogo(){", "function recapitoEuroArrivatoP2P(o){",
                    "function viaEuroPasso(o){", "function viaEuroPassoOc(o){",
@@ -256461,7 +256502,7 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
         prova("il foglio on-chain: la riga dell'oggetto, i passi coi numeri, i "
               "dati del bonifico di chi vende e il tasto del gesto on-chain",
               [True, True, True, True, False],
-              ["<i>[foto:a1.jpg:📦]</i><div><b>Felpa</b><small>da Alan · paghi 42 € con " in fo["paga"],
+              ["<i>[foto:a1.jpg:📦]</i><div><b>Felpa</b><small>da Alan Bimbati · paghi 42 € con " in fo["paga"],
                '<li class="fatto"><span class="n">✓</span><div><b>Pagamento pronto</b>' in fo["paga"]
                and '<li class="ora"><span class="n">2</span><div><b>Mandi 42 € con bonifico istantaneo</b>' in fo["paga"],
                "[dati:Samuele Rossi\nIT60X054]" in fo["paga"],
@@ -256485,8 +256526,12 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
               "la consegna scelta; senza ordine, 📦 e «Il venditore»",
               [True, True, {"foto0": "", "listing": {"emoji": "📦", "title": ""},
                             "voltoVenditore": {"nome": ""}, "consegnaScelta": ""}],
-              ["<b>Alan ti consegna</b><small>Il codice arriva qui</small>" in fo["paga"],
-               all("[foto:a1.jpg:📦]" in x for x in c), rOc["vuoto"]])
+              ["<b>Alan Bimbati ti consegna</b><small>Il codice arriva qui</small>" in fo["paga"],
+               all("[foto:a1.jpg:📦]" in x for x in c),
+               {"foto0": rOc["vuoto"]["foto0"],
+                "listing": {k: rOc["vuoto"]["listing"][k] for k in ("emoji", "title")},
+                "voltoVenditore": rOc["vuoto"]["voltoVenditore"],
+                "consegnaScelta": rOc["vuoto"]["consegnaScelta"]}])
         prova("il metodo dello scambio on-chain si chiama `metodo_scelto` sul server",
               ["Satispay", ""], rOc["metodo"])
         q = rOc["qr"]
@@ -256525,9 +256570,9 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
                "apriDettaglioOnchainP2P(22)" in q["disputa"], "apriDettaglioOnchainP2P(23)" in q["annullo"],
                "Paghi con " in q["nonLetto"] and "I miei scambi" in q["nonLetto"]])
         prova("...prima del recapito «Stiamo preparando il pagamento», dopo il "
-              "tasto «Stiamo controllando il pagamento»", [True, True],
+              "tasto «Fatto, ordine in elaborazione» (#74)", [True, True],
               ["<h3>Stiamo preparando il pagamento</h3>" in fo["attesa"],
-               "<h3>Stiamo controllando il pagamento</h3>" in fo["controllo"]])
+               "<h3>Fatto, ordine in elaborazione</h3><p>Stiamo controllando il pagamento." in fo["controllo"]])
         prova("...e in nessun passo sats, garanzia, deposito, 2-di-3 ne' il nome "
               "di chi vende i sats", [],
               [k + ":" + w for k in fo for w in ("sats", "garanzia", "deposit", "2-di-3", "Sam ")
@@ -256538,16 +256583,20 @@ const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {rec
     cv.execute("CREATE TABLE utenti(tg_id INTEGER, nome TEXT)")
     cv.execute("INSERT INTO annunci VALUES (5, '[\"a1.jpg\", \"a2.jpg\"]'), (6, 'rotto')")
     cv.execute("INSERT INTO utenti VALUES (222, 'Alan Bimbati')")
-    ns = {"json": _js}
-    exec(pezzo("_onchain_ordine_vetrina"), ns)
+    ns = {"json": _js, "premio_atteso": lambda *_a: []}
+    for nome in ("prima_foto", "_onchain_righe_set", "_p2p_onchain_campo",
+                 "_onchain_ordine_vetrina"):
+        exec(pezzo(nome), ns)
     V = ns["_onchain_ordine_vetrina"]
     prova("il server da' alla pagina on-chain la prima foto dell'annuncio e il "
           "nome di chi vende; annuncio tolto, foto rotte o nome mancante: vuoti, "
           "mai «utente N»",
           [{"foto0": "a1.jpg", "venditore_nome": "Alan Bimbati"},
            {"foto0": "", "venditore_nome": ""}, {"foto0": "", "venditore_nome": ""}],
-          [V(cv, {"annuncio_id": 5, "venditore_id": 222}), V(cv, {"annuncio_id": 6, "venditore_id": 333}),
-           V(cv, {"annuncio_id": 9, "venditore_id": 0})])
+          [{k: v for k, v in V(cv, dict(
+              annuncio_id=a, venditore_id=v, compratore_id=1, quantita=1, titolo="x",
+              stato="attesa", dettagli="{}")).items() if k in ("foto0", "venditore_nome")}
+           for a, v in ((5, 222), (6, 333), (9, 0))])
     cv.close()
     prova("...e la vista dell'ordine on-chain le porta", True,
           "**_onchain_ordine_vetrina(con, o)," in pezzo("_onchain_ordine_per"))
@@ -269120,6 +269169,100 @@ def prove_id_nostr_arrotondato():
            "#${u.tg_id}" in cerca, "#${u.tg_id}" in scegli))
 
 
+def prove_ordine_carrello():
+    """L'ORDINE $₿ARATTO DEL CARRELLO, CHIUSO BENE (23 dic 2026, #74; un
+    ordine vero di Andrea: cinque articoli, 51,19 €). Tre cose: finito di
+    pagare si va a «Ordini» e il carrello non torna (il server lo prova
+    `collaudo_carrello_salvato`, la memoria `prove_carrello_salvato`);
+    l'elenco di quel che si e' comprato, SEMPRE in euro a chi paga in euro;
+    il nome intero di chi vende."""
+    print("\n[l'ordine $₿aratto del carrello]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    seg = _fn_js(mini, "function viaEuroSeguiSuOrdini(id){")
+    oc = _fn_js(mini, "async function viaEuroContinuaOc(s){")
+    so = _fn_js(mini, "async function viaEuroContinuaSo(s){")
+    prova("on-chain il foglio dei passi si apre SOPRA «Ordini», al giro dopo: "
+          "chiuderlo lascia li', mai in cassa", [True, True, True, [], []],
+          [seg.index("go('affari');") < seg.index("setTimeout(() => viaEuroSegui(id), 0);"),
+           "viaEuroSeguiSuOrdini(s.id);" in oc,
+           "viaEuroSeguiSuOrdini('soi' + Number(d.impegno));" in so,
+           re.findall(r"\bviaEuroSegui\(", oc), re.findall(r"\bviaEuroSegui\(", so)])
+    prova("...il carrello esce solo a ordine riuscito: dopo la risposta buona, "
+          "mai nel ramo dell'errore", [True, True, True],
+          [seg.index("go('affari');") < seg.index("carrelloAllOrdine();"),
+           *[0 < f.index("if (!r.ok") < f.index("carrelloAllOrdine();") < f.index("} catch(e) {")
+             for f in (_fn_js(mini, "async function viaEuroDeposito(id){"),
+                       _fn_js(mini, "async function viaEuroContinuaSd(s){"))]])
+    prova("ogni lettura degli ordini guarda se un carrello deve tornare", True,
+          "carrelloDallOrdine();" in _fn_js(mini, "async function loadOrders(ordine){"))
+    funzioni = ("function cifraOrdine(o, sats, nuda){", "function righeOrdine(o){",
+                "function elencoRigheOrdine(o, righe, cifra){", "function rigaPremioOrdine(o){",
+                "function elencoEuroHTML(o, p){", "function viaEuroOcComeOrdine(oc){",
+                "function primoNomeParte(o, lato){", "function viaEuroChiConsegna(o){",
+                "function viaEuroFiat(o){", "function viaEuroSegno(o){",
+                "function elencoPremi(premi, fa){", "function _resaCifraOrdine(o, sats, nuda){",
+                "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){",
+                "function viaEuroLogo(){")
+    b = _node_banco(_riga_js(mini, "const fmt = n =>") + "\n"
+                    + "const esc = x => String(x).replace(/</g, '&lt;');\n"
+                    "const fmtEur = n => Number(n).toFixed(2).replace('.', ',');\n"
+                    "let valutaVista = 'sats';\n"      # chi guarda in sats: in euro lo stesso
+                    "const fotoOrdine = o => '[foto:' + o.foto0 + ']', numeroOrdine = o => '#' + o.id;\n"
+                    + "\n".join(_fn_js(mini, f) for f in funzioni) + r"""
+const nudo = h => h.replace(/<li/g, '\n<li').replace(/<div/g, '\n<div').replace(/<[^>]*>/g, ' ')
+  .replace(/[\u00a0\u202f]/g, ' ').replace(/ +/g, ' ').split('\n').map(x => x.trim()).filter(Boolean);
+/* 1 BTC = 100.000 €: mille sats = un euro */
+const oc = viaEuroOcComeOrdine({titolo: 'Kimchi + 1 altro', prezzo_sats: 48400, quantita: 3, foto0: 'k.jpg',
+  venditore_nome: 'Un tempo per te', premi_attesi: [{soglia: 50, premio: 'Tazza <b>', valuta: 'eur'}],
+  righe: [{titolo: 'Kimchi', quantita: 2, unitario_sats: 15000, foto0: 'k.jpg'},
+          {titolo: 'Miso <i>', quantita: 1, unitario_sats: 16000, foto0: ''}],
+  dettagli: {consegna: 'spedizione', cambio_ordine: 100000, sconto_sats: 2300, sconto_percento: 5, spedizione_sats: 4700}});
+const ln = {id: 9, foto0: 'v.jpg', qta: 3, righe: [], cambioOrdine: 100000, listing: {title: 'Vaso', price: 30000},
+            voltoVenditore: {nome: 'Un tempo per te'}, voltoCompratore: {nome: 'Mario Rossi'}, consegnaScelta: 'spedizione'};
+const p = {euro: 51.19, fiat: 'EUR'};
+console.log(JSON.stringify({
+  oc: nudo(elencoEuroHTML(oc, p)),
+  html: elencoEuroHTML(oc, p),
+  usdt: nudo(elencoEuroHTML(oc, {euro: 55, fiat: 'USDT'})),
+  sconto: nudo(elencoEuroHTML(oc, {euro: 47, fiat: 'EUR'})).slice(-2),
+  solo: nudo(elencoEuroHTML(ln, {euro: 30, fiat: 'EUR'})),
+  muto: elencoEuroHTML(Object.assign({}, oc, {cambioOrdine: 0}), p).replace(/<[^>]*>/g, ' '),
+  vecchio: elencoEuroHTML(viaEuroOcComeOrdine(null), p),
+  pagina: paginaEuroHTML(ln, p, {steps: [], progress: 0}, '[riquadro]', false, '', ''),
+  sats: righeOrdine({righe: oc.righe, premiFedelta: [{premio: 'Borsa'}]}),
+  nomi: [primoNomeParte(ln, 'venditore'), primoNomeParte(ln, 'compratore'), viaEuroChiConsegna(ln)]
+}));
+""")
+    if b is None:
+        salta("l'elenco dell'ordine in euro", "node non c'e'")
+        return
+    prova("l'elenco di chi paga in euro: ogni articolo con foto, quantita', prezzo, "
+          "il premio, e il conto che arriva alla cifra pagata",
+          ["[foto:k.jpg] 2 × Kimchi 30,00 €", "[foto:] 1 × Miso &lt;i> 16,00 €",
+           "🎀 Premio fedeltà: Tazza &lt;b>", "Sconto −5% −2,30 €", "Spedizione 4,70 €",
+           "Commissione $₿aratto 2,79 €", "Totale 51,19 €"], b["oc"])
+    prova("...mai una parola sui sats, anche se l'app e' in sats, anche senza il "
+          "cambio di quel giorno", [False, False],
+          ["sats" in b["html"], "sats" in b["muto"] or "NaN" in b["muto"]])
+    prova("...in USDT il conto si ferma prima di sommare due monete",
+          ["Spedizione 4,70 €"], b["usdt"][-1:])
+    prova("...se il cambio lo offre chi vende la riga e' uno sconto, e torna",
+          ["Sconto $₿aratto −1,40 €", "Totale 47,00 €"], b["sconto"])
+    prova("...un articolo solo in tre pezzi ha la sua riga",
+          ["[foto:v.jpg] 3 × Vaso 30,00 €", "Commissione $₿aratto 0,00 €"][:1], b["solo"][:1])
+    prova("...un ordine on-chain di ieri, senza righe, resta senza elenco", "", b["vecchio"])
+    prova("la pagina in euro lo porta sotto il riquadro del passo", True,
+          0 < b["pagina"].index("[riquadro]") < b["pagina"].index('<ul class="ord-righe'))
+    prova("chi compra in sats e chi vende: lo stesso elenco con le foto e il premio",
+          [True, True, True], ["[foto:k.jpg]" in b["sats"], "sats</span>" in b["sats"],
+                               "<b>Borsa</b>" in b["sats"]])
+    prova("il negozio si chiama col nome INTERO («Un tempo per te», non «Un»); chi "
+          "compra resta col nome di battesimo",
+          ["Un tempo per te", "Mario", "Un tempo per te ti spedisce"], b["nomi"])
+    prova("...e nella pagina «da Un tempo per te»", True,
+          "da Un tempo per te · paghi " in b["pagina"])
+
+
 def prove_carrello_chiaro():
     """IL CARRELLO CON PIU' NEGOZI CHE SI FA TROVARE (12 dic 2026, cantiere
     carrello-chiaro; testi approvati da Andrea, «Ok»): col primo negozio il
@@ -272207,7 +272350,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -275424,7 +275567,7 @@ console.log(JSON.stringify({
           "conferma con l'oggetto in mano); fuori dalla strada normale null",
           [0, 1, 2, 3, 2, 1, 1, 3, None, None], r.get("prog"))
     prova("...le parole girate a chi legge, il giorno della spedizione e «ad Alan»",
-          ["Paghi 1000 sats", "Entro l'8 dic", "I sats sono andati ad Alan", "Top ha pagato 1000 sats"],
+          ["Paghi 1000 sats", "Entro l'8 dic", "I sats sono andati ad Alan Bimbati", "Top ha pagato 1000 sats"],
           r.get("testi"))
     prova("il giorno detto: «il 7 dic», «l'8 dic», «l'11 dic», niente senza timbro",
           ["il 7 dic", "l'8 dic", "l'11 dic", ""], r.get("giorni"))
@@ -278826,6 +278969,7 @@ def main():
               prove_salvadanaio_tendina_rete,
               prove_carrello_piu_negozi,
               prove_carrello_chiaro,
+              prove_ordine_carrello,
               prove_id_nostr_arrotondato,
               prove_foto_doppia,
               prove_nome_doppio,

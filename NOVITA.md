@@ -2308,3 +2308,9 @@ frase: Quando paghi in euro con $₿aratto, adesso il conto ti mostra anche lo s
 dove: cassa → «Non hai sats?» → «Il conto», riga «Sconto».
 leva: nessuna
 pubblico: no
+
+## 2026-12-23 · ordine-carrello
+frase: Quando paghi un carrello con $₿aratto, il carrello si svuota da solo e torni nei tuoi ordini. E nell'ordine trovi l'elenco di tutto quello che hai comprato: foto, quantità, prezzi e premio fedeltà. Se il pagamento salta, gli articoli tornano nel carrello.
+dove: carrello → $₿aratto → «Ho inviato gli euro»; poi Ordini → l'ordine.
+leva: nessuna
+pubblico: sì

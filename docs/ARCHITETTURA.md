@@ -19091,7 +19091,15 @@
   7). Si svuota in tre modi: «Svuota il carrello» nel foglio della ✕, il
   pagamento di un ordine dello STESSO venditore (`_incassa_ordine`,
   nella transazione dello stock; un altro venditore non lo tocca), la
-  scopa dell'orologio (`pulisci_carrelli`). Nel client `salvaCarrello`
+  scopa dell'orologio (`pulisci_carrelli`). E dal 23 dic 2026 (#74) SI
+  METTE DA PARTE mentre un ordine $₿aratto lo paga: `carrello_e_ordini`,
+  chiamata a ogni lettura e scrittura del carrello, sposta la riga in
+  `carrello_in_ordine` (l'ordine contiene tutto il carrello, e il
+  pagamento in euro è nato dopo l'ultimo tocco) e ne decide la fine
+  dallo stato dell'ordine: pagato = via, annullato o scaduto = gli
+  articoli tornano. `in_ordine` nella risposta dice al telefono che ne
+  aspetta uno; `_incassa_ordine` non tocca un carrello cominciato dopo
+  (`_carrello_nato_dopo`). Nel client `salvaCarrello`
   è la penna (subito, una alla volta, `keepalive`, col `tg_id` di chi
   ce l'ha in memoria), `caricaCarrelloSalvato` la lettura dell'apertura
   (dopo la prima pagina, segue l'identità, non scrive, non scavalca un
