@@ -105241,3 +105241,16 @@ l'avviso arriva a verifica fatta, dice «Abbiamo controllato: il pagamento non
 è partito. Ora va rimesso margine nella cassaforte.»
 PROVATO. `collaudo_esito_certo`: LNbits e LND di cartone in disaccordo.
 MAI contro LNbits e LND veri.
+
+## «I sats che ti restano» (23 dic 2026, cantiere sats-restanti, issue #82; un tester alla prima vendita, testi approvati da Andrea)
+
+IL CASO. Dopo la prima vendita il riquadro sotto la barra del premio diceva
+«I tuoi sats oggi valgono 391 €», e non si capiva se era al netto.
+LA CURA. Con almeno una vendita conclusa (`guadagno.vendite`, lo stesso
+numero di «Quanto hai guadagnato») il riquadro lo scrive in cima e cambia
+due etichette. Prima della prima vendita resta com'era. La cifra non cambia:
+era già al netto, anche dei sats impegnati in una vendita in corso, che
+escono dal saldo quando parte l'acquisto (`salvadanaio_blocca`).
+LIMITE. Le vendite dalla cassa WooCommerce e quelle nate prima dell'8 dic
+2026 non stanno in quel numero: chi ha solo quelle vede i testi di prima.
+PROVATO. `prove_incasso_premio`, e la pagina vera in Chromium.

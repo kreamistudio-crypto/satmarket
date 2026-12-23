@@ -251746,6 +251746,7 @@ r.fascia = f({premio: 10, fasce: true, soglia: '150', sopra: '5'}, 456);
 r.sotto = f({premio: 10, fasce: true, soglia: '600', sopra: '5'}, 456);
 r.ameta = f({premio: 10, fasce: true, soglia: '150', sopra: ''}, 456);
 r.valore = sdValoreInVendita(sdStato);
+r.venduto = [1, 0].map(n => { sdStato.guadagno = {vendite: n}; return f({premio: 10}, 391); }); delete sdStato.guadagno;
 cambioVivo = false; r.senzaCambio = sdValoreInVendita(sdStato); cambioVivo = true;
 sdBozza = {premio: 10, fasce: true, soglia: '150', sopra: ''};
 sdIncassoAggiorna(); r.prima = testo(box.innerHTML);
@@ -251768,6 +251769,10 @@ console.log(JSON.stringify(r));
           ["I tuoi sats oggi valgono 456 € Vendendo tutto incassi da 480 a 507 € "
            "Meno con acquisti grandi (5%), di più con quelli piccoli (10%).", una, una],
           [r["fascia"], r["sotto"], r["ameta"]])
+    prova("CHI HA GIA' VENDUTO legge che sono i sats che restano (#82, testi approvati); a zero vendite come prima",
+          ["Le vendite già fatte sono escluse. I sats che ti restano oggi valgono 391 € Il tuo premio +43 € "
+           "Vendendo anche questi incassi circa 434 €",
+           "I tuoi sats oggi valgono 391 € Il tuo premio +43 € Vendendo tutto incassi circa 434 €"], r["venduto"])
     prova("contano solo i sats in vendita (non i bloccati, ne' l'on-chain oltre il tetto), e solo col cambio vero",
           [456.0, 0], [round(r["valore"], 6), r["senzaCambio"]])
     prova("scrivendo la seconda fascia il riquadro cambia subito", [una, r["fascia"]], [r["prima"], r["dopo"]])
