@@ -105380,3 +105380,15 @@ GLI ALTRI PERCORSI. Il carrello pagato con $₿aratto passa da `_compra_set`, qu
 DECISO. Una funzione comune al posto di due copie. Se nel carrello ci sono più offerte e una non è libera, le altre restano libere: si annulla tutta la transazione.
 
 PROVATO. `collaudo_offerta_carrello` (sezione 8, una scena per caso) e `collaudo_onchain_ordine`, con le controprove rosse; più `collaudo_accordo_una_volta` e `collaudo_carrello_piu_negozi`. Mai visto dal vivo.
+
+## Una mappa sola, da ogni pagina (23 dic 2026, cantiere 84-mappa-ovunque, issue #84)
+
+Alan: «La mappa è sempre unica ed è visibile da qualunque parte». Prima erano quattro: le tre di sempre, e quella unica nascosta dentro di loro.
+
+DECISO. (1) Il tasto «🗺️ Mappa» sta in ogni pagina principale, in testa alla pagina: niente sesta voce nella barra in basso. Sul PC c'è anche il tondo in topbar. (2) I tre ingressi di prima aprono la mappa unica già filtrata; quel che la pagina filtrava e la mappa non sa dire (categoria, prezzo, date del B&B, filtro del libro) arriva in una pillola con la ✕. (3) Nella mappa unica sono entrati i cartellini col prezzo, il lato Compra/Vendi, i due interruttori delle notifiche e le strade di ₿rum: nessuna funzione persa (elenco sulla issue). (4) `MAPPA_UNICA = False` riporta le tre mappe com'erano: il loro codice resta.
+
+SCARTATO. Togliere il codice delle tre mappe: senza, la leva spenta non avrebbe dove tornare. Un tasto che galleggia su tutte le pagine: a 320 px copre altri tasti.
+
+PROVATO. `prove_mappa_unica` con controprove (ingressi e leva spenta). In Chrome headless col server vero in locale, senza rete: tredici pagine per tre misure (320, 390, PC), ogni ingresso toccato davvero, niente sotto e niente sopra, ritorno alla pagina di partenza; a leva spenta le tre mappe di prima e nessun ingresso nuovo.
+
+DA GUARDARE dal vivo: dentro Telegram su un telefono vero.

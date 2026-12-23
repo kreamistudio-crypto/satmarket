@@ -621,7 +621,7 @@ SEZIONI_MAPPA = True
 # oggetti da ritirare a mano e P2P in contanti, coi filtri per tipo, comune,
 # raggio, mansione e testo. I segnaposto stanno al centro del comune, mai
 # sull'indirizzo. Nasce ACCESA: la riga serve per SPEGNERLA, e solo False
-# spegne; le tre mappe di prima restano.
+# spegne: tornano le tre mappe di prima (ritiro a mano, ₿ottega e B&B, P2P).
 MAPPA_UNICA = True
 
 # IL FEEDBACK SI MODIFICA E SI CANCELLA, PER UN PO' (14 nov 2026,

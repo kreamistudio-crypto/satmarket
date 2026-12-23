@@ -47314,7 +47314,8 @@ except ImportError:
 # e i filtri per tipo, zona, mansione e testo. ACCESA DI SERIE (regola delle
 # leve nuove del 14 nov 2026): solo un False nel config la spegne — spenta,
 # le due rotte danno 404, la busta della vetrina non manda `mappa_unica` e i
-# bottoni che ci portano non nascono; le tre mappe di prima restano.
+# bottoni che ci portano non nascono, e tornano le tre mappe di prima (dal
+# #84 a leva accesa i loro tasti aprono questa, gia' filtrata).
 try:
     from config import MAPPA_UNICA
     if not isinstance(MAPPA_UNICA, bool):
@@ -58994,10 +58995,10 @@ def _leve_stato():
             # LA MAPPA UNICA (23 dic 2026, #71): accesa di serie
             _leva("Mappa unica di Barattolo", "MAPPA_UNICA",
                   MAPPA_UNICA,
-                  acceso="dentro le tre mappe (ritiro a mano, ₿ottega e "
-                         "B&B, contanti del P2P) il tasto «🗺️ Tutto su una "
-                         "mappa sola» apre una pagina con servizi, oggetti e "
-                         "P2P in contanti insieme, coi filtri per tipo, "
+                  acceso="una mappa sola in tutta l'app: «🗺️ Mappa» c'e' in "
+                         "ogni pagina principale e apre servizi, oggetti e "
+                         "P2P in contanti insieme (da Esplora, ₿ottega, B&B "
+                         "e P2P gia' filtrata), coi filtri per tipo, "
                          "comune, raggio, mansione e testo; i segnaposto "
                          "stanno al centro del comune",
                   spento="niente tasto e niente pagina: restano le tre "
