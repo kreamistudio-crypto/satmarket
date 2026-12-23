@@ -204957,7 +204957,9 @@ def prove_canale_admin():
           # $₿aratto in un giorno: UNO, nella liquidita'
           # (23 dic 2026, #69) uno nelle dispute: i bitcoin arrivati a uno
           # scambio P2P on-chain gia' annullato
-          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 60,
+          # (23 dic 2026, avviso-rimborso) «Rimborso … non riuscito» ha due
+          # porte: subito, o a verifica fatta (`_avvisi_falliti_giro`)
+          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 61,
            "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -205078,7 +205080,8 @@ def prove_canale_admin():
           "scaduta al punto Barattolo; dal 22 dic chi si iscrive alla fase 2 "
           "del salvadanaio dall'app, e il disco del server oltre la "
           "soglia, e piu' persone senza un'offerta $₿aratto, e i bitcoin "
-          "arrivati a uno scambio P2P on-chain gia' annullato)", 193,
+          "arrivati a uno scambio P2P on-chain gia' annullato; dal 23 dic il "
+          "rimborso di uno sblocco non riuscito detto a verifica fatta)", 194,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -233299,6 +233302,10 @@ def prove_swap_pagamento():
           [(True, True, False), (False, False, True)],
           [("manca il margine" in t, "non è bruciata" in t,
             "non si può ripagare" in t) for t in detti])
+    prova("...e parla a verifica fatta (23 dic 2026, frase di Andrea)",
+          [(True, False), (False, False)],
+          [("Abbiamo controllato: il pagamento non è partito. Ora va rimesso "
+            "margine nella cassaforte." in t, "quarto d'ora" in t) for t in detti])
     prova("...e la pagina ha la parola del motivo nuovo", True,
           "  riserva:        'un problema del nostro nodo'," in mini)
     # 3. il messaggio di fine swap: l'importo on-chain vero e le conferme

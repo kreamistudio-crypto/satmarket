@@ -442,6 +442,22 @@ def conferma(annuncio, cassaforte="nodo"):
     return oid, hash_di(b)
 
 
+def rimborsi():
+    return sum("non riuscito</b> (pagamento #" in a for a in banco.AVVISI)
+
+
+def sblocco(bolt11):
+    """Lo sblocco di un banner pagato da chi non ha un Lightning address,
+    con la fattura del rimborso in mano."""
+    sql("INSERT OR IGNORE INTO utenti(tg_id, nome) VALUES(801,'U801')")
+    sql("UPDATE utenti SET ln_address='' WHERE tg_id=801")
+    sql("INSERT INTO pagamenti(tg_id, motivo, riferimento, importo_sats, "
+        "stato, cassaforte, invoice_rimborso, creato) "
+        "VALUES(801,'banner','',7000,'pagato','nodo',?,?)", bolt11, int(ORA.time()))
+    banco.AVVISI.clear()
+    return sql("SELECT MAX(id) FROM pagamenti")[0][0]
+
+
 def avviso_fallito():
     print("\n[l'avviso «FALLITO»: solo quando i sats non sono usciti davvero]")
     sql("DELETE FROM avvisi_falliti")
@@ -495,6 +511,35 @@ def avviso_fallito():
     conferma(cosa)
     prova("mai una risposta: dopo una settimana si lascia andare", (0, 0),
           (battito(8 * 86_400), in_coda()))
+
+    print("\n[...e il «Rimborso … non riuscito» di uno sblocco]")
+    for titolo, post, attesi in (
+            ("LNbits dice no, il nodo ha pagato: nessuno dei due avvisi",
+             (201, "failed", "SUCCEEDED"), ((0, 0), (0, 0))),
+            ("il nodo dice di no anche lui: partono insieme, a verifica fatta",
+             (201, "failed", "FAILED"), ((0, 0), (1, 1)))):
+        pid = sblocco(fattura(7_000))
+        scena(post)
+        asyncio.run(S._rimborsa_sblocco(pid, 999))
+        prima = (falliti(), rimborsi())
+        battito()
+        prova(titolo, attesi, (prima, (falliti(), rimborsi())))
+        prova("...una volta sola", (attesi[1], 0),
+              ((battito(), rimborsi()), in_coda()))
+    a = banco.AVVISI[-1]
+    prova("...con le parole di sempre", True,
+          all(x in a for x in (f"(pagamento #{pid}, 7.000 sats)",
+                               "i sats non sono usciti", "Serve una invoice")))
+    pid = sblocco("")
+    asyncio.run(S._rimborsa_sblocco(pid, 999))
+    prova("niente e' stato tentato: non c'e' da verificare, si dice subito",
+          (0, 1, 0), (falliti(), rimborsi(), in_coda()))
+    pid = sblocco(fattura(7_000))
+    scena((502, None, None))
+    asyncio.run(S._rimborsa_sblocco(pid, 999))
+    battito(300)
+    prova("un 502 che nessuno ha visto: dopo il quarto d'ora", (0, 1),
+          (rimborsi(), (battito(700), rimborsi())[1]))
 
     print("\n[...e per i ritiri dal salvadanaio]")
     persona(701)
