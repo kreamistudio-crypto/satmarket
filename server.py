@@ -23357,6 +23357,22 @@ def sconto_sbaratto_del_deposito(totale: int, sats: int, sb_max: int) -> int:
     return totale - sats if totale - sb_max <= sats < totale else 0
 
 
+def sbaratto_deposito_al_massimo(totale: int, sats: int, sb_max: int) -> int:
+    """PURA: il deposito scontato chiesto dal telefono, portato al minimo che
+    chi vende copre quando lo passa di un soffio (23 dic 2026, cantiere
+    sconto-cambio). Lo sconto viene dal preventivo, l'ordine on-chain nasce
+    col cambio di adesso: se bitcoin e' salito il prezzo in sats e' sceso, e
+    il massimo di chi vende con lui. Il soffio e' lo scarto del cambio gia'
+    ammesso sugli euro (SALVADANAIO_TOLLERANZA) piu' gli arrotondamenti;
+    oltre, i sats restano quelli chiesti e il giudice dice no."""
+    if (isinstance(sats, bool) or not isinstance(sats, int)
+            or not isinstance(sb_max, int) or sb_max <= 0):
+        return sats
+    minimo = totale - sb_max
+    soffio = 10 + int(sb_max * SALVADANAIO_TOLLERANZA)
+    return minimo if minimo - soffio <= sats < minimo else sats
+
+
 # LO SCONTO SI MISURA SOLO SU UNO SCAMBIO CHE VALE (3 dic 2026, revisione
 # della promozione): l'ordine che manda il telefono deve essere una VENDITA
 # di sats, nel libro o gia' presa, in euro o franchi (le valute di «Non hai
@@ -182614,7 +182630,9 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
         # LO SCONTO DI CHI VENDE L'OGGETTO (23 dic 2026, «LO SCONTO
         # ON-CHAIN»): `sats` e' la cifra scontata, mai sotto quel che copre
         # col premio di questo conto. Un acquisto diviso non ce l'ha, come
-        # in Lightning
+        # in Lightning. Se il cambio si e' mosso fra il preventivo e
+        # l'ordine, il deposito sale al minimo coperto e gli euro si
+        # giudicano su quello (`salvadanaio_oc_prepara`)
         sconto_sb, pct_sb = 0, 0
         chiesti = d.get("sats")
         if chiesti is not None and sd2 is None and chiesti != totale:
@@ -182623,6 +182641,7 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
                              con, d.get("conto"), str(d.get("metodo") or ""),
                              chiesti, fee, d.get("euro")))
             sb_max, pct_sb = sbaratto_oc_massimo(con, oc_id, premio_sb, fee)
+            chiesti = sbaratto_deposito_al_massimo(totale, chiesti, sb_max)
             sconto_sb = sconto_sbaratto_del_deposito(totale, chiesti, sb_max)
             if sconto_sb <= 0:
                 raise HTTPException(409, "Il prezzo è cambiato: riprova")

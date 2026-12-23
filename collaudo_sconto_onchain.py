@@ -14,7 +14,10 @@ l'oggetto in euro. Le domande:
     scontato, chi vende li incassa con le due firme, e il libro mastro
     torna (un oggetto, tre pezzi, un carrello con tetti diversi);
   · lo scambio che cade chiude l'ordine e non lascia sconti in giro; una
-    seconda presa senza sconto toglie quello della prima.
+    seconda presa senza sconto toglie quello della prima;
+  · il cambio che si muove fra il preventivo e l'ordine, in su e in giu',
+    non fa dire di no: dal salvadanaio on-chain e dal libro P2P, con un
+    oggetto e col carrello, e chi vende non copre mai piu' del suo tetto.
 
 MEMPOOL E' DI CARTONE e i relay sono muti. Lo sblocco dello scambio P2P si
 scrive a mano (lo stato «rilasciato»): le sue firme hanno il loro collaudo
@@ -110,7 +113,8 @@ def main():
     # la porta di $₿aratto aperta (i segreti veri qui non ci sono)
     SRV.via_euro_ammesso = lambda tg: True
     for nome in ("p2p_onchain_pubblica", "p2p_onchain_prendi", "onchain_firma",
-                 "onchain_controlla", "p2p_onchain_controlla", "ordine", "ordini"):
+                 "onchain_controlla", "p2p_onchain_controlla", "ordine", "ordini",
+                 "salvadanaio_oc_compra"):
         SRV.FRENI[nome] = (1000, 3600)
     SRV._cambio_cache["valori"]["eur"] = CAMBIO
     SRV._cambio_cache["quando"] = time.time()
@@ -378,6 +382,127 @@ def main():
           (nato(o["id"]), sql("SELECT r.unitario_sats FROM ordine_righe r JOIN "
                               "onchain_ordini c ON c.ordine_id=r.ordine_id WHERE c.id=? "
                               "ORDER BY r.annuncio_id", o["id"]), ronda()))
+
+    # ---- 8) il cambio che si muove ---------------------------------------------
+    print("\n[8] IL CAMBIO SI MUOVE fra il preventivo e l'ordine")
+    SRV._salvadanaio_oc_chiave = lambda: True
+    SRV.SALVADANAIO_ATTIVO = SRV.SALVADANAIO_ONCHAIN = True
+    SRV.SALVADANAIO_DALL_ORDINE = False
+    SRV.salvadanaio_troppi_annulli = lambda *a: False
+    SRV.salvadanaio_oc_troppi_vivi = lambda *a, **k: False
+
+    async def cambio_vivo():
+        return SRV._cambio_cache["valori"]["eur"]
+    SRV.cambio_btc_eur = cambio_vivo
+    con = SRV.db()
+    SRV._tabelle_salvadanaio(con)
+    SRV._tabelle_salvadanaio_oc(con)
+    conto_sd = con.execute(
+        "INSERT INTO salvadanaio_conti(tg_id,premio,metodi,recapiti,acceso,creato) "
+        "VALUES(888,?,'[\"Revolut\"]','{\"Revolut\":\"@alan\"}',1,1)", (PREMIO,)).lastrowid
+    SRV._salvadanaio_oc_movimento(con, 888, 5_000_000, "versamento", "prova")
+    con.commit()
+    con.close()
+
+    def cambio(quanto):
+        SRV._cambio_cache["valori"]["eur"] = quanto
+        SRV._cambio_cache["quando"] = time.time()
+
+    def in_euro(titolo, euro, pct):
+        """Un annuncio col prezzo in euro: i suoi sats seguono il cambio."""
+        aid = annuncio(titolo, 1, pct)
+        sql("UPDATE annunci SET valuta='eur', prezzo_eur=? WHERE id=?", euro, aid)
+        return aid
+
+    def cassa(corpo):
+        """Quello che il telefono ha in mano al preventivo, al tetto di
+        Luca: lo sconto e gli euro."""
+        cambio(CAMBIO)
+        o = compra(**corpo)
+        con = SRV.db()
+        try:
+            sconto = SRV.sbaratto_oc_massimo(con, o["id"], PREMIO, FEE)[0]
+        finally:
+            con.close()
+        libera(o["id"])
+        return sconto, SRV.salvadanaio_euro(o["importo_sats"] - sconto, FEE, PREMIO,
+                                            CAMBIO, cent=True)
+
+    def dal_salvadanaio(corpo, mossa, in_piu=0):
+        """(risposta, sconto scritto, massimo di Luca) con l'ordine nato al
+        cambio mosso di `mossa`; `in_piu` = sats di sconto chiesti oltre."""
+        sconto, euro = cassa(corpo)
+        cambio(CAMBIO * (1 + mossa))
+        o = compra(**corpo)
+        r = c.post("/api/salvadanaio/onchain/compra", json={
+            "ordine": o["id"], "conto": conto_sd, "metodo": "Revolut", "euro": euro,
+            "sats": o["importo_sats"] - sconto - in_piu})
+        con = SRV.db()
+        try:
+            massimo = SRV.sbaratto_oc_massimo(con, o["id"], PREMIO, FEE)[0]
+        finally:
+            con.close()
+        scritto = (sconto_scritto(o["id"]) or [(0, 0)])[0][0]
+        deposito = sql("SELECT sats FROM salvadanaio_oc_impegni WHERE oc_ordine=?", o["id"])
+        if r.status_code == 200:
+            prova(f"   il deposito bloccato e' il prezzo meno lo sconto ({mossa:+.2%})",
+                  [(o["importo_sats"] - scritto,)], deposito)
+        libera(o["id"])
+        # i sats bloccati tornano ad Alan: ogni caso parte dallo stesso saldo
+        sql("DELETE FROM salvadanaio_oc_impegni")
+        sql("DELETE FROM salvadanaio_oc_movimenti WHERE rif<>'prova'")
+        cambio(CAMBIO)
+        return r.status_code, scritto, massimo, r.json().get("detail", "")
+
+    uno = {"annuncio_id": in_euro("Chitarra", 100, 3)}
+    misto = {"righe": [{"annuncio_id": in_euro("Tavolo", 60, 5), "quantita": 1},
+                       {"annuncio_id": annuncio("Sedia", 80_000), "quantita": 1}]}
+    MOSSE = (0, 0.0005, 0.003, 0.012, -0.0005, -0.003, -0.012)
+    for nome, corpo in (("un oggetto da 100 € al 3%", uno),
+                        ("un carrello con un pezzo in euro al 5% e uno in sats senza sconto", misto)):
+        esiti = [(m, dal_salvadanaio(corpo, m)) for m in MOSSE]
+        prova(f"salvadanaio, {nome}: il cambio sale o scende fino all'1,2% e si compra lo stesso",
+              [], [(m, e) for m, e in esiti if e[0] != 200])
+        prova("...con lo sconto scritto, mai oltre il massimo di Luca", [],
+              [(m, e) for m, e in esiti if not 0 < e[1] <= e[2]])
+    prova("chiedere molto piu' del massimo resta un no", (409, "Il prezzo è cambiato: riprova"),
+          dal_salvadanaio(uno, 0, 500)[::3])
+    vero = SRV.sbaratto_deposito_al_massimo
+    SRV.sbaratto_deposito_al_massimo = lambda t, s, m: s
+    prova("CONTROPROVA: senza la cura, bitcoin su dello 0,05% e il server dice no",
+          [(409, "Il prezzo è cambiato: riprova")] * 2, [dal_salvadanaio(x, 0.0005)[::3] for x in (uno, misto)])
+    SRV.sbaratto_deposito_al_massimo = vero
+
+    # dal libro P2P il telefono manda solo gli euro (col suo mezzo punto di
+    # margine): prezzo, deposito e massimo si muovono insieme
+    def dal_libro(corpo, mossa):
+        cambio(CAMBIO)
+        o = compra(**corpo)
+        con = SRV.db()
+        try:
+            sconto = SRV.sbaratto_oc_massimo(con, o["id"], PREMIO, FEE)[0]
+        finally:
+            con.close()
+        libera(o["id"])
+        cent = centesimi(int((o["importo_sats"] - sconto) * 1.005) + 1)
+        p = vendita()
+        cambio(CAMBIO * (1 + mossa))
+        o = compra(**corpo)
+        r = prendi(p, o["id"], cent)
+        con = SRV.db()
+        try:
+            massimo = SRV.sbaratto_oc_massimo(con, o["id"], PREMIO, FEE)[0]
+        finally:
+            con.close()
+        scritto = (sconto_scritto(o["id"]) or [(0, 0)])[0][0]
+        libera(o["id"])
+        sql("UPDATE p2p_onchain_ordini SET stato='annullato' WHERE id=?", p)
+        cambio(CAMBIO)
+        return r.status_code, scritto, massimo
+    for nome, corpo in (("un oggetto", uno), ("il carrello misto", misto)):
+        esiti = [(m, dal_libro(corpo, m)) for m in (0, 0.0005, 0.003, -0.0005, -0.003)]
+        prova(f"libro P2P, {nome}: il cambio si muove dello 0,3% e la presa va, dentro il massimo",
+              [], [(m, e) for m, e in esiti if e[0] != 200 or not 0 < e[1] <= e[2]])
 
     print(f"\n{banco.PASSATE} passate, {banco.FALLITE} fallite")
     sys.exit(1 if banco.FALLITE else 0)
