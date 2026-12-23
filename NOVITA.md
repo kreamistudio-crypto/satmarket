@@ -2278,3 +2278,9 @@ frase: Paghi in euro e vince un'offerta on-chain? Una riga prima di «Continua»
 dove: un articolo → la cassa → «Non hai sats?» → il tasto «$₿aratto» → la riga sopra «Continua»; poi la pagina del pagamento, sotto «Stiamo preparando il pagamento».
 leva: P2P_ONCHAIN_DEPOSITO_COL_TEMPO accesa di serie
 pubblico: no
+
+## 2026-12-23 · metodi-in-cassa
+frase: Paghi in euro con $₿aratto? Sotto il tasto nero ora trovi un tasto per ogni metodo che ha un'offerta per quella cifra: Revolut, Satispay, bonifico istantaneo. Il più economico è già scelto. Se non ce l'hai tocca il tuo, e il totale si aggiorna.
+dove: un articolo → la cassa → «Non hai sats?» → i tasti sotto «$₿aratto»; gli stessi nel foglio che si apre dopo.
+leva: nessuna
+pubblico: sì

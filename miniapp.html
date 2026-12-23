@@ -15614,6 +15614,10 @@
   .via-euro-metodi::-webkit-scrollbar{display:none}
   .via-euro-metodi > .btn{flex:1 0 auto;width:auto;min-width:0;min-height:0;
     white-space:nowrap;padding:11px 12px;font-size:13.5px}
+  /* i metodi in cassa, sotto il tasto nero (23 dic 2026, #67): a capo se
+     non ci stanno (le reti, le altre lingue), mai nascosti */
+  .via-euro-metodi.sb-metodi{flex-wrap:wrap;gap:6px;margin:10px 0 0;overflow:visible}
+  .via-euro-metodi.sb-metodi > .btn{margin:0;padding:11px 10px}
   /* coi quattro tasti della valuta nel Profilo (8 dic 2026, + «USDT») a
      360 px non ci stanno su una riga: due per riga, larghi uguali */
   .via-euro-metodi.quattro{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
@@ -20469,20 +20473,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'de1d8e7d61';
+const LINGUA_VER = '8b26b9e16d';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'e75b7eed34';
+const LINGUA_VER_ES = 'dd636b7d7b';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '8123a6bfe9';
-const LINGUA_VER_FR = '916c8c1aab';
+const LINGUA_VER_DE = '8c87a7d49c';
+const LINGUA_VER_FR = '86ece11533';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -47944,6 +47948,7 @@ function apriAcquisto(l, dopoComunita, pren){
   if (typeof viaEuroScelgoEuro !== 'undefined') viaEuroScelgoEuro = null;
   /* ...e la crypto toccata nella linguetta vale solo per quella (10 dic 2026) */
   if (typeof viaEuroMonetaQui !== 'undefined') viaEuroMonetaQui = '';
+  if (typeof viaEuroMetodoQui !== 'undefined') viaEuroMetodoQui = '';
   premiUsati = {};   /* i premi ripartono dalla scelta di serie (12 dic 2026) */
   acqDati = {tipo:'mono', annuncioId:l.id,
              /* (15 dic 2026) il prezzo e' per camera a notte */
@@ -48042,6 +48047,7 @@ function apriAcquistoSet(){
     return;
   }
   premiUsati = {};   /* i premi ripartono dalla scelta di serie (12 dic 2026) */
+  viaEuroMetodoQui = '';
   acqDati = {tipo:'set', annuncioId:0, qta:pezziSet(), offertaId:0, firma:f,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
              puntoAperto:false, rete:'',
@@ -51602,12 +51608,16 @@ function paccoFilo(tot){
   /* (con piu' negozi si paga solo con $₿aratto: il filo c'e' sempre) */
   if (!mySbarattoConsiglio || !(tot > 0) || typeof viaEuroInEuro !== 'function'
       || !(viaEuroInEuro() || (typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi()))) return;
-  const prima = viaEuroCarrello;
-  viaEuroCarrello = true;
-  let o = null;
-  try { o = viaEuroOfferta(tot); } finally { viaEuroCarrello = prima; }
-  if (!o) { viaEuroLibro(() => { if (el('view-pacco')?.classList.contains('active')) aggiornaBarraPacco(); }); return; }
-  box.innerHTML = sbarattoFilo(tot, o, 'pacco');
+  /* il metodo toccato nell'ultima cassa qui non conta (23 dic 2026, #67) */
+  const prima = viaEuroCarrello, primaM = viaEuroMetodoQui;
+  viaEuroMetodoQui = '';
+  try {
+    viaEuroCarrello = true;
+    let o = null;
+    try { o = viaEuroOfferta(tot); } finally { viaEuroCarrello = prima; }
+    if (!o) { viaEuroLibro(() => { if (el('view-pacco')?.classList.contains('active')) aggiornaBarraPacco(); }); return; }
+    box.innerHTML = sbarattoFilo(tot, o, 'pacco');
+  } finally { viaEuroMetodoQui = primaM; }
 }
 /* ---- LA REGOLA DELLO SCONTO, GIUDICE UNICO DEL CLIENT (ago 2026) ----
    Il criterio arriva dal server insieme alle due soglie, che si
@@ -56240,6 +56250,7 @@ async function pagaOffertaCarrello(id){
     paccoDati = {sellerId: primo.sellerId, origineId: primo.id};
   }
   premiUsati = {};
+  viaEuroMetodoQui = '';
   acqDati = {tipo:'set', annuncioId:0, qta:pezziSet(), offertaId:0,
              accordoId:o.id,
              /* la firma INCLUDE l'accordo, o la cassa normale aperta
@@ -110349,9 +110360,54 @@ function viaEuroReteUsdt(metodo){
   const r = typeof reteUsdtDaMetodoP2P === 'function' ? reteUsdtDaMetodoP2P(metodo) : null;
   return r ? r.nome : '';
 }
-/* i metodi che chi compra ha detto di NON avere («Non ho Revolut»): solo
-   in memoria, finche' l'app resta aperta */
+/* i metodi che chi compra NON ha: solo in memoria. Il tasto «Non ho
+   Revolut» e' tolto; lo riempie `viaEuroOffertaCol` per il suo conto */
 let viaEuroNonHo = [];
+/* I METODI IN CASSA (23 dic 2026, #67; Andrea: «ok si va bene» all'esempio
+   di chi ha solo Satispay, mentre la meno cara accetta solo Revolut): un
+   tasto per ogni metodo che ha un'offerta per quella cifra, il piu'
+   economico gia' scelto; toccato un altro, la cassa passa alla meno cara
+   fra chi lo accetta. IL METODO TOCCATO vale per QUESTO acquisto: '' =
+   nessuno, e vince la meno cara in assoluto (#61). Ogni cassa nuova
+   riparte da '' */
+let viaEuroMetodoQui = '';
+/* il metodo toccato, se e' di questa valuta */
+function viaEuroMetodoDi(valuta){
+  return viaEuroMetodoQui && viaEuroMetodiDi(valuta).indexOf(viaEuroMetodoQui) >= 0 ? viaEuroMetodoQui : '';
+}
+/* la meno cara fra chi accetta `metodo`: per questo conto gli altri metodi
+   chi compra «non li ha» */
+function viaEuroOffertaCol(sats, valuta, metodo){
+  const prima = viaEuroNonHo;
+  viaEuroNonHo = viaEuroMetodiDi(valuta).filter(m => m !== metodo);
+  try { return viaEuroOffertaIn(sats, valuta); } finally { viaEuroNonHo = prima; }
+}
+/* PURA: il metodo con cui si paga tutta l'offerta; '' = divisa fra due
+   salvadanai che non ne hanno uno in comune */
+function viaEuroMetodoUnico(o){
+  if (!o.diviso) return o.metodi[0] || '';
+  return o.metodi.find(m => o.parti.every(p => p.metodi.indexOf(m) >= 0)) || '';
+}
+/* i tasti, gli stessi in cassa e nel foglio: prima il metodo della meno
+   cara in assoluto, poi gli altri dal piu' economico (al prezzo pieno, se
+   c'e'; alla pari il bonifico in fondo, come nella bozza). Al tocco non
+   cambiano posto. Con un modo solo torna '' e resta la riga di sempre */
+function viaEuroMetodiTasti(sats, o){
+  const v = viaEuroFiat(o), meno = viaEuroOffertaIn(sats, v);
+  if (!meno) return '';
+  const nome = m => viaEuroRetiDette([m]) || VIA_EURO_NOMI[m] || m;
+  const euro = x => Number(viaEuroAlPrezzoPieno(x, sats, viaEuroPienoQui()).euro);
+  const primo = viaEuroMetodoUnico(meno);
+  const tasti = meno.metodi.concat(viaEuroMetodiDi(v).filter(m => meno.metodi.indexOf(m) < 0).reverse())
+    .map(m => ({m: m, nome: nome(m), o: viaEuroOffertaCol(sats, v, m)})).filter(x => x.o)
+    .sort((a, b) => (b.m === primo) - (a.m === primo) || euro(a.o) - euro(b.o));
+  if (!primo) tasti.unshift({m: '', nome: meno.parti.map(p => p.metodi.map(nome).join(' o ')).join(' e ')});
+  if (tasti.length < 2) return '';
+  const su = viaEuroMetodoUnico(o);
+  return tasti.map(x => '<button type="button" class="btn ' + (x.m === su ? 'orange' : 'ghost')
+    + '" aria-pressed="' + (x.m === su) + '" onclick="viaEuroMetodo(\'' + esc(x.m) + '\')">'
+    + esc(x.nome) + '</button>').join('');
+}
 /* il margine sul cambio: il prezzo di Mostro puo' scostarsi un poco dal
    nostro, e con un sat in meno il deposito non si salda (il server ne
    ammette in piu' fino al 3% o a un euro e mezzo, l'euro intero compreso) */
@@ -110620,9 +110676,12 @@ function sbarattoPctDi(o, sats){
   return {pct: (Number(o.euro) / (sats * per) - 1) * 100, euro: Number(o.euro)};
 }
 /* la commissione per una spesa di `sats` in `valuta`, col libro di adesso */
-function sbarattoCostoPct(sats, valuta){
+function sbarattoCostoPct(sats, valuta, ognuno){
   if (!(sats > 0)) return null;
-  return sbarattoPctDi(viaEuroOffertaIn(sats, valuta), sats);
+  /* col metodo toccato in cassa solo chi lo accetta (23 dic 2026, #67);
+     `ognuno`: la cifra minima, dove va bene chiunque */
+  const m = !ognuno && typeof viaEuroMetodoDi === 'function' ? viaEuroMetodoDi(valuta) : '';
+  return sbarattoPctDi(m ? viaEuroOffertaCol(sats, valuta, m) : viaEuroOffertaIn(sats, valuta), sats);
 }
 /* «14,2%», «4,5%», «−0,8%», «0%»: sempre un decimale, come la home (23 dic
    2026, Andrea: «Da +9,7%» in home e «+10%» in cassa). Da 10 in su erano
@@ -111233,12 +111292,18 @@ function viaEuroMonetaVoluta(){
   return viaEuroMoneta && viaEuroMoneta !== 'fiat' && viaEuroECrypto(viaEuroMoneta) ? viaEuroMoneta : '';
 }
 /* le offerte di adesso: nella valuta di chi paga, e in ogni crypto
-   ({cod: offerta}); `usdt` resta per chi la chiede per nome */
+   ({cod: offerta}); `usdt` resta per chi la chiede per nome. Col metodo
+   toccato la meno cara fra chi lo accetta; se non c'e' piu', quella di
+   sempre (23 dic 2026, #67) */
 function viaEuroOfferte(sats){
-  const fiat = viaEuroOffertaIn(sats, viaEuroValuta());
+  const di = v => {
+    const m = typeof viaEuroMetodoDi === 'function' ? viaEuroMetodoDi(v) : '';
+    return (m && viaEuroOffertaCol(sats, v, m)) || viaEuroOffertaIn(sats, v);
+  };
+  const fiat = di(viaEuroValuta());
   const crypto = {};
   for (const c of viaEuroMonete()) {
-    const o = viaEuroOffertaIn(sats, c);
+    const o = di(c);
     if (o) crypto[c] = o;
   }
   return {fiat, usdt: crypto.USDT || null, crypto};
@@ -111741,6 +111806,8 @@ function viaEuroAccanto(paga, sats){
     : usdt && typeof elencoRetiUsdtP2P === 'function'
     ? 'USDT su ' + esc(elencoRetiUsdtP2P(o.metodi))
     : coin ? esc(segno) + ' su ' + esc(viaEuroRetiDette(o.metodi)) : nomi.join(' o ');
+  /* (23 dic 2026, #67) con piu' modi di pagare, al posto della riga i tasti */
+  const tasti = euro && typeof viaEuroMetodiTasti === 'function' ? viaEuroMetodiTasti(sats, o) : '';
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, Andrea: «un'etichetta
      lampeggiante che esce fuori»): sul tab euro quando si e' in sats e
      $₿aratto costa almeno un euro in meno del prezzo in sats */
@@ -111821,7 +111888,8 @@ function viaEuroAccanto(paga, sats){
         + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
         + '<span class="cifra-sb">' + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '</span></button></div>'
         + (linguetta ? '</div>' : '')
-        + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
+        + (tasti ? '<div class="via-euro-metodi sb-metodi">' + tasti + '</div><div class="sb-nota">Chi vende riceve sats</div>'
+           : '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>')
         + (typeof viaEuroDivisoBox === 'function' ? viaEuroDivisoBox(o) : '')
         + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
         + (soloSb ? '<div class="sb-dopo-negozi">Dopo il pagamento trovi un ordine per negozio in Ordini.</div>' : '')
@@ -111961,7 +112029,7 @@ function sbarattoMinimo(sats){
     const prove = sbarattoConsiglioCifre(sats, valuta);
     let giu = sats, trovata = null;
     for (const p of prove) {
-      const c = sbarattoCostoPct(p.s, p.v);
+      const c = sbarattoCostoPct(p.s, p.v, true);
       if (c) { trovata = {s: p.s, v: p.v, c: c}; break; }
       giu = Math.max(giu, p.s);
     }
@@ -111970,7 +112038,7 @@ function sbarattoMinimo(sats){
     let su = trovata.s, c = trovata.c;
     while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
       const mezzo = Math.floor((giu + su) / 2);
-      const m = sbarattoCostoPct(mezzo, trovata.v);
+      const m = sbarattoCostoPct(mezzo, trovata.v, true);
       if (m) { su = mezzo; c = m; } else giu = mezzo;
     }
     return {sats: su, valuta: trovata.v, pct: c.pct,
@@ -112221,7 +112289,7 @@ async function apriViaEuro(dove){
   viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo,
       scontoSats: o.scontoSats,
       /* (12 dic 2026) di un acquisto diviso anche le parti, ognuna col suo metodo */
-      onchain: !!o.onchain, parti: o.diviso ? o.parti.map(p => Object.assign({}, p, {metodo: p.metodi[0]})) : null};
+      onchain: !!o.onchain, parti: viaEuroPartiScelte(o)};
   /* LA DOMANDA SENZA SALVADANAIO (9 dic 2026, cantiere
      incentivi-salvadanaio): la cassa ha scelto un ordine del libro, non
      un salvadanaio. Il server rifa' il conto e, se davvero nessun
@@ -112230,6 +112298,13 @@ async function apriViaEuro(dove){
   renderViaEuro();
   el('sheetBg').classList.add('open');
   el('viaEuroSheet').classList.add('open');
+}
+/* PURA: le parti di un acquisto diviso col metodo di serie: quello in
+   comune, come il tasto acceso in cassa (23 dic 2026, #67), sennò il primo */
+function viaEuroPartiScelte(o){
+  if (!o.diviso) return null;
+  const m = viaEuroMetodoUnico(o);
+  return o.parti.map(p => Object.assign({}, p, {metodo: m || p.metodi[0]}));
 }
 let sdDomandaUltima = 0;
 function sdDomanda(sats){
@@ -112255,8 +112330,9 @@ function renderViaEuro(){
     viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo,
       scontoSats: o.scontoSats,
       /* (12 dic 2026) di un acquisto diviso anche le parti, ognuna col suo metodo */
-      onchain: !!o.onchain, parti: o.diviso ? o.parti.map(p => Object.assign({}, p, {metodo: p.metodi[0]})) : null};
-  if (o.metodi.indexOf(viaEuroScelto.metodo) < 0) viaEuroScelto.metodo = o.metodi[0];
+      onchain: !!o.onchain, parti: viaEuroPartiScelte(o)};
+  /* parte il metodo del tasto acceso (`viaEuroMetodiTasti`) */
+  viaEuroScelto.metodo = o.metodi[0];
   /* L'ACQUISTO DIVISO (12 dic 2026): il riquadro ✌️ e un metodo per parte */
   if (o.diviso) return renderViaEuroDiviso(box, o);
   /* al prezzo pieno (18 dic 2026, revisione) il prezzo e' la cifra: niente
@@ -112270,11 +112346,9 @@ function renderViaEuro(){
   const nomeM = m => { const r = vcO && typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(m) : null;
     return r ? r.nome : (VIA_EURO_NOMI[m] || m); };
   const centesimi = n => vcO ? fmtQuantoCoinP2P(n, vcO.cod) : centesimiTestoP2P(n);
-  const metodi = o.metodi.length > 1
-    ? '<div class="via-euro-metodi">' + o.metodi.map(m =>
-        '<button type="button" class="btn ' + (m === viaEuroScelto.metodo ? 'orange' : 'ghost')
-        + '" onclick="viaEuroMetodo(\'' + esc(m) + '\')">' + esc(nomeM(m)) + '</button>').join('')
-      + '</div>'
+  /* gli stessi tasti della cassa (23 dic 2026, #67) */
+  const tasti = viaEuroMetodiTasti(viaEuroSats, o);
+  const metodi = tasti ? '<div class="via-euro-metodi">' + tasti + '</div>'
     : '<div class="via-euro-sotto">' + esc(nomeM(o.metodi[0])) + '</div>';
   /* LO SCONTO SBARATTO (3 dic 2026, scritte approvate da Andrea col
      piano): il cambio lo offre chi vende, tutto o fino al suo tetto */
@@ -112369,12 +112443,16 @@ function viaEuroRigaOnchain(o){
 }
 /* «NON HO REVOLUT» E' TOLTO (4 dic 2026, Andrea dalla prova: «ognuno
    sceglie in base a quello che ha»): chi non ha nessuno dei metodi torna
-   indietro. `viaEuroNonHo` resta vuoto, le pure lo accettano ancora. */
+   indietro. `viaEuroNonHo` si riempie solo dentro `viaEuroOffertaCol`.
+   UN METODO TOCCATO (23 dic 2026, #67), in cassa o nel foglio: cambiano
+   tutti e due. Dal foglio del QR la cassa sotto non si ridisegna:
+   metterebbe il suo totale al posto di quello della fattura */
 function viaEuroMetodo(m){
-  if (!viaEuroScelto) return;
   haptic();
-  viaEuroScelto.metodo = m;
-  renderViaEuro();
+  viaEuroMetodoQui = m;
+  const foglio = !!el('viaEuroSheet')?.classList.contains('open');
+  if (acqDati && !(foglio && viaEuroDove === 'qr')) renderAcquisto();
+  if (foglio) renderViaEuro();
 }
 /* «CONTINUA»: si prende l'ordine di chi vende sats con la cifra e il
    metodo mostrati. Il corpo dell'acquisto (consegna, indirizzo, codice)
