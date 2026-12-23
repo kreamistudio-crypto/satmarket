@@ -269220,7 +269220,32 @@ const oc = viaEuroOcComeOrdine({titolo: 'Kimchi + 1 altro', prezzo_sats: 48400, 
 const ln = {id: 9, foto0: 'v.jpg', qta: 3, righe: [], cambioOrdine: 100000, listing: {title: 'Vaso', price: 30000},
             voltoVenditore: {nome: 'Un tempo per te'}, voltoCompratore: {nome: 'Mario Rossi'}, consegnaScelta: 'spedizione'};
 const p = {euro: 51.19, fiat: 'EUR'};
+/* LE RIGHE SOMMANO (rilettura della promozione): quel che si legge sopra il
+   totale, sommato, e' il totale. `lista` = gli ordini in memoria */
+let orders = [];
+const somma = (o, p, lista) => { orders = lista || [];
+  const v = nudo(elencoEuroHTML(o, p));
+  const n = v.map(x => { const m = x.match(/(−?)([\d.]+),(\d\d) €$/); return m ? (m[1] ? -1 : 1) * Number(m[2].replace(/\./g, '') + m[3]) : 0; });
+  return [n.slice(0, -1).reduce((a, b) => a + b, 0) === n[n.length - 1] && /^Totale /.test(v[v.length - 1]),
+          v.filter(x => /^(Sconto|🤝|Commissione|Totale)/.test(x))]; };
+const set = d => Object.assign({id: 1, role: 'buyer', cambioOrdine: 100000, listing: {price: 1, title: 'x'}, premiAttesi: [],
+  righe: [{titolo: 'A', quantita: 3, unitario_sats: 13333, foto0: ''}, {titolo: 'B', quantita: 1, unitario_sats: 60001, foto0: ''}]}, d);
+const primo = set({id: 5, carrelloGruppo: 5, carrelloGruppoN: 2, listing: {price: 40000}, voltoVenditore: {nome: 'Un tempo per te'},
+  righe: [{titolo: 'A', quantita: 1, unitario_sats: 40000, foto0: ''}]});
+const secondo = set({id: 6, carrelloGruppo: 5, carrelloGruppoN: 2, listing: {price: 60000}, voltoVenditore: {nome: 'Lola'}, scontoSats: 5000, spedSats: 5000,
+  righe: [{titolo: 'B', quantita: 2, unitario_sats: 30000, foto0: ''}]});
+const altro = set({id: 7});
 console.log(JSON.stringify({
+  conti: {
+    negozio: somma(set({scontoSats: 5000, scontoPct: 5, spedSats: 1650, listing: {price: 96650}}), {euro: 101.65, fiat: 'EUR'}),
+    chiVende: somma(set({sbarattoSats: 5000, spedSats: 1650, listing: {price: 96650}}), {euro: 103.3, fiat: 'EUR'}),
+    codiceEVende: somma(set({scontoSats: 10000, sbarattoSats: 4500, listing: {price: 85500}}), {euro: 91.02, fiat: 'EUR'}),
+    accordo: somma(set({accordoSats: 20000, protSats: 700, listing: {price: 80700}}), {euro: 86.1, fiat: 'EUR'}),
+    avanzo: somma(set({listing: {price: 101500}}), {euro: 105, fiat: 'EUR'}),
+    mono: somma(set({righe: [], qta: 3, scontoSats: 1000, accordoSats: 2000, sbarattoSats: 3000, listing: {price: 94000, title: 'Vaso'}}), {euro: 101, fiat: 'EUR'}),
+    dueNegozi: somma(primo, {euro: 107, fiat: 'EUR'}, [secondo, altro, primo])},
+  due: nudo(elencoEuroHTML(primo, {euro: 107, fiat: 'EUR'})),
+  manca: (orders = [primo, altro], nudo(elencoEuroHTML(primo, {euro: 107, fiat: 'EUR'}))),
   oc: nudo(elencoEuroHTML(oc, p)),
   html: elencoEuroHTML(oc, p),
   usdt: nudo(elencoEuroHTML(oc, {euro: 55, fiat: 'USDT'})),
@@ -269248,6 +269273,24 @@ console.log(JSON.stringify({
           ["Spedizione 4,70 €"], b["usdt"][-1:])
     prova("...se il cambio lo offre chi vende la riga e' uno sconto, e torna",
           ["Sconto $₿aratto −1,40 €", "Totale 47,00 €"], b["sconto"])
+    # I TRE CONTI SBAGLIATI trovati dalla rilettura della promozione: la
+    # cifra pagata e' di tutto il carrello, e lo sconto $₿aratto di chi vende
+    # e l'accordo sono gia' tolti da `prezzo_sats`
+    att = {"negozio": ["Sconto −5% −5,00 €", "Commissione $₿aratto 5,00 €", "Totale 101,65 €"],
+           "chiVende": ["Commissione $₿aratto 1,65 €", "Totale 103,30 €"],
+           "codiceEVende": ["Sconto −10,00 €", "Commissione $₿aratto 1,02 €", "Totale 91,02 €"],
+           "accordo": ["🤝 Accordo −20,00 €", "Commissione $₿aratto 5,40 €", "Totale 86,10 €"],
+           "avanzo": ["Commissione $₿aratto 5,00 €", "Totale 105,00 €"],
+           "mono": ["Sconto −1,00 €", "🤝 Accordo −2,00 €", "Commissione $₿aratto 4,00 €", "Totale 101,00 €"],
+           "dueNegozi": ["Sconto −5,00 €", "Commissione $₿aratto 7,00 €", "Totale 107,00 €"]}
+    for nome, voci in att.items():
+        prova(f"le righe sommano al totale, e le voci sono giuste: {nome}",
+              [True, voci], b["conti"][nome])
+    prova("il carrello con piu' negozi: gli articoli di tutti, negozio per negozio",
+          ["🏪 Un tempo per te", "[foto:] 1 × A 40,00 €", "🏪 Lola", "[foto:] 2 × B 60,00 €",
+           "Sconto −5,00 €", "Spedizione 5,00 €", "Commissione $₿aratto 7,00 €", "Totale 107,00 €"], b["due"])
+    prova("...se in lista ne manca uno, solo i suoi e nessun totale",
+          ["[foto:] 1 × A 40,00 €"], b["manca"])
     prova("...un articolo solo in tre pezzi ha la sua riga",
           ["[foto:v.jpg] 3 × Vaso 30,00 €", "Commissione $₿aratto 0,00 €"][:1], b["solo"][:1])
     prova("...un ordine on-chain di ieri, senza righe, resta senza elenco", "", b["vecchio"])
