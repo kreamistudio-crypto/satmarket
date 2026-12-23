@@ -13,6 +13,8 @@ database usa-e-getta:
   · la zona senza comune non diventa un punto: si conta in `senza`;
   · il testo filtra, il tetto taglia e lo dice, il Prestolo segue le sue regole;
   · i comuni si cercano da anonimi, al piu' dieci, col loro centro;
+  · `/map` e `/map/` (#77) danno la Mini App coi meta della mappa, da anonimi e
+    senza rimando;
   · a leva spenta le rotte danno 404 e la busta della vetrina e' quella di ieri.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
@@ -207,6 +209,20 @@ def main():
           "finisce nel registro del server", [{"POST"}],
           [r.methods for r in SRV.app.routes
            if getattr(r, "path", "") == "/api/mappa/comuni"])
+
+    print("\n[l'indirizzo corto /map (#77)]")
+    from fastapi.testclient import TestClient
+    c = TestClient(SRV.app)   # senza `with`: i giri di fondo non partono
+
+    def pagina(via):
+        r = c.get(via, follow_redirects=False)
+        return [r.status_code, "<title>Mappa — Barattolo</title>" in r.text,
+                'content="noindex' in r.text, "id=\"view-mappa\"" in r.text]
+    prova("/map e /map/ da anonimi: la Mini App col titolo della mappa, noindex",
+          [[200, True, True, True]] * 2, [pagina("/map"), pagina("/map/")])
+    prova("la home resta la home, e /?mappa=1 apre la stessa pagina di ieri",
+          [[200, False, False, True]] * 2, [pagina("/"), pagina("/?mappa=1")])
+    prova("controprova: un indirizzo vicino non esiste", 404, pagina("/mapp")[0])
 
     print("\n[la leva]")
 

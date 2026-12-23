@@ -105306,3 +105306,15 @@ minuto basta.
 RESTA. Un riavvio mentre il database non scrive perde l'avviso: ne resta la
 riga nel journal («non scritto in coda»).
 PROVATO. `collaudo_esito_certo`, con un database che rifiuta la riga.
+
+## La mappa all'indirizzo /map, e il tasto della scheda mai coperto (23 dic 2026, cantiere 77-mappa-indirizzo, issue #77)
+
+`barattolo.store/map` apre la mappa unica: un link corto da mandare. `/?mappa=1` resta.
+
+DECISO. (1) `/map` è una rotta sorella di `/consigliati`: stessa Mini App, coi suoi meta, e il client legge l'indirizzo. Niente rimando a `/?mappa=1`: l'indirizzo che si condivide resta quello corto. (2) `/map/` ha la sua riga, senza il rimando di FastAPI. (3) Noindex, come le sorelle: metterla sui motori è una scelta di Andrea. (4) Aperta la scheda si porta in vista il suo TASTO (`mappaUInVista`), non più la scheda (dal segnaposto) né la mappa (dall'elenco): a 320 px con un titolo lungo il tasto restava sotto la barra, sotto il + o fuori schermo. Il titolo resta intero.
+
+PROVATO. `prove_mappa_unica` e `collaudo_mappa_unica`, con controprove. In Chrome headless col server vero in locale e senza rete: apertura, ricarica, indietro; tasto toccabile a 320×568, 390×664 e 390×844, anche col carattere più grande a 320.
+
+SUL VPS non serve niente oltre al deploy: Caddy passa ogni indirizzo al server, e `sw.js` le pagine le prende sempre dalla rete.
+
+DA GUARDARE dal vivo: la scheda dentro Telegram su un telefono vero.
