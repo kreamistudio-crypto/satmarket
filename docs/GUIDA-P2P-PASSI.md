@@ -1635,7 +1635,7 @@ un minuto l'una dall'altra, e solo se nessuno l'ha ancora preso).
   prima che si aprisse. Lo scambio va avanti come sempre.»
 
 **La regola, in «Info P2P» → «Se pubblichi un ordine».** «🪂 Il
-paracadute. Pubblicando puoi scegliere una soglia — 5%, 10%, 20% — e se
+paracadute. Pubblicando puoi scegliere una soglia — 5%, 10%, 15%, 20% — e se
 il prezzo di BTC sale o scende più di così rispetto a quel momento,
 l'ordine esce dal libro da solo, senza penalità, e ti avvisiamo. …»
 
