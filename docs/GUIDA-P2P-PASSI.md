@@ -546,12 +546,13 @@ SEPA, 3% più conveniente / 🫙 Apri il libro ordini».
   garanzia: l'ordine è tornato nel libro», e sotto, se ti è stato
   contato, la stessa riga del messaggio in un riquadro «⚠️».
 - Il pagamento dei sats non passa: ✈️ «⚠️ **Il pagamento dei sats non è
-  passato** (<motivo>): apri «Dove ricevere i sats» e dai una fattura
+  passato** (<motivo>): apri lo scambio e dai una fattura
   nuova. *I sats restano fermi per te finché il pagamento non passa.*»
-  (motivi: «non si è trovata una strada fino al tuo wallet», «il tempo è
-  scaduto», «sul nodo mancava liquidità in quel momento», «la fattura non
-  è più valida»). 📱 Toast «⚠️ Il pagamento dei tuoi sats non è riuscito:
-  serve una fattura nuova», stato «**Serve una fattura nuova**», bottone
+  (motivi: «non si è trovata una strada fino al tuo wallet», «non è
+  arrivato in tempo al tuo wallet», «sul nodo mancava liquidità in quel
+  momento», «la fattura non è più valida», «la fattura è scaduta»). 📱
+  Toast «⚠️ Il pagamento dei tuoi sats non è riuscito: sono al sicuro,
+  apri lo scambio», stato «**Serve una fattura nuova**», bottone
   «⚡ Dai una fattura nuova», foglio «⚡ Una fattura nuova» con «⚠️ Il
   pagamento dei tuoi sats non è riuscito.» e la causa («**la fattura che
   avevi dato è scaduta**…» oppure «…di solito vuol dire che il pagamento
@@ -562,6 +563,19 @@ SEPA, 3% più conveniente / 🫙 Apri il libro ordini».
   liberati» c'è anche «⚡ I sats non arrivano? Dai una fattura nuova»:
   stesso foglio, con in cima «Se i sats non ti sono arrivati, qui puoi
   dare una richiesta di pagamento nuova.»
+- Il wallet di chi compra non risponde (l'indirizzo Lightning non dà una
+  fattura): ✈️ «⚠️ **Il tuo wallet non ha risposto:** non siamo riusciti a
+  mandarti i sats. Apri lo scambio: puoi riprovare con lo stesso indirizzo
+  o incollare una fattura. *I sats sono al sicuro e restano tuoi.*» 📱
+  Stato «**Il tuo wallet non ha risposto**», bottone «⚡ Riprova o dai una
+  fattura», foglio «⚡ Ricevi i tuoi sats» col bottone «🔁 Riprova con
+  <indirizzo>» (c'è anche quando non si è trovata la strada). Se tace
+  ancora: «Il tuo wallet non risponde ancora: riprova fra qualche minuto,
+  oppure incolla una fattura.»
+- In tutti e due i casi il foglio spiega «**🧾 Come si fa la fattura** / Nel
+  tuo wallet tocca «Ricevi», scegli Lightning e scrivi <N> sats. / Copia il
+  testo che inizia con lnbc e incollalo qui sotto. / Se vedi solo il QR,
+  cerca «Copia» o «Condividi».»
 - Pagamento che si ritenta: «**Pagamento non riuscito**» «L'invio dei
   sats si riprova da solo. Se non riesce potrai indicare un altro
   indirizzo.»

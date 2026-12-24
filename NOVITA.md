@@ -2338,3 +2338,9 @@ frase: Quando presti un libro la cauzione la scegli tu, fino al doppio di quanto
 dove: Vendi → «Libri e media» → sotto il prezzo «Vuoi rivederlo? Puoi prestarlo…» col tasto «📚 Lo presto».
 leva: PRESTOLO_SOLO_ADMIN accesa di serie
 pubblico: no
+
+## 2026-12-24 · wallet-non-risponde
+frase: Nel P2P, se il tuo wallet non risponde quando ti mandiamo i sats, adesso te lo diciamo chiaramente: i sats sono al sicuro e restano tuoi. Puoi riprovare con lo stesso indirizzo in un tocco, e se preferisci una fattura ti spieghiamo come farla.
+dove: P2P → I miei scambi → lo scambio, bottone «⚡ Riprova o dai una fattura».
+leva: nessuna
+pubblico: sì

@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '923d5b554b';
+const LINGUA_VER = '5728100ebb';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '72a8d5ad92';
+const LINGUA_VER_ES = '59711e90ca';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'd7549f3382';
-const LINGUA_VER_FR = '2f05d18d7c';
+const LINGUA_VER_DE = '5bcbe76b02';
+const LINGUA_VER_FR = '2da71e3cc2';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -126562,6 +126562,16 @@ function applicaPagamentoP2P(o, esito){
   if (fallito) r.payoutFallito = true; else delete r.payoutFallito;
   return r;
 }
+/* PURA: la riga di chi COMPRA col motivo vero del pagamento caduto (24 dic
+   2026, #98), o null se non cambia niente. E' la stessa risposta di sopra:
+   al solo compratore il server aggiunge `motivo`, la parola con cui il
+   nodo ha raccontato l'ultimo tentativo. Copia, non muta. */
+function applicaMotivoPayoutP2P(o, esito){
+  if (!o || o.lato !== 'compro' || o.stato !== 'fattura_nuova') return null;
+  const m = esito && esito.stato === 'fallito' ? String(esito.motivo || '').slice(0, 40) : '';
+  if (!m || o.payoutMotivo === m) return null;
+  return Object.assign({}, o, {payoutMotivo: m});
+}
 /* PURA: copia, non muta. Cosi' si prova senza un browser e senza un
    coordinatore, ed e' l'unica cosa che decide cosa si vede. */
 function avanzaOrdineP2P(ordine, azione, payload){
@@ -126842,6 +126852,16 @@ function avanzaOrdineP2P(ordine, azione, payload){
                && (nuovo === 'concluso' || nuovo === 'annullato' || nuovo === 'pubblicato'))
         o.cauzione = Object.assign({}, o.cauzione, {stato: 'restituita'});
     }
+    /* L'INDIRIZZO SU CUI IL PAGAMENTO E' CADUTO (24 dic 2026, #98): la
+       richiesta di una fattura nuova porta quella vecchia come
+       promemoria (`buyer_invoice`), e se era un indirizzo si puo'
+       riprovare — vedi `indirizzoRiprovaP2P`. Il motivo, che lo dice il
+       server, vale per QUESTO fallimento: uscendo di qui si butta. */
+    if (nuovo === 'fattura_nuova') {
+      const data = String((ord && ord.buyer_invoice) || '').trim();
+      if (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(data)) o.incassoInd = data;
+      else delete o.incassoInd;
+    } else { delete o.incassoInd; delete o.payoutMotivo; }
     o.stato = nuovo;
     o.aggiornato = Math.floor(Date.now() / 1000);
     o.cantDo = '';
@@ -127125,7 +127145,7 @@ function testoCauzioneInfoP2P(info, leva, sulMetodo){
 
 const P2P_TOAST_HOLD = '⚡ Tocca a te: blocca i sats in garanzia';
 const P2P_TOAST_CAUZIONE = '🔐 Tocca a te: blocca la cauzione';
-const P2P_TOAST_FATTURA_NUOVA = '⚠️ Il pagamento dei tuoi sats non è riuscito: serve una fattura nuova';
+const P2P_TOAST_FATTURA_NUOVA = '⚠️ Il pagamento dei tuoi sats non è riuscito: sono al sicuro, apri lo scambio';
 const P2P_TOAST_GIRO_MORTO = {
   pubblicato: 'Il giro si è chiuso senza garanzia: l\'ordine è tornato nel libro',
   annullato: 'Scambio annullato prima della garanzia: nessun sat si è mosso'
@@ -127703,10 +127723,25 @@ function statoTestoP2P(o){
      il motivo non lo dice — ma se la fattura che avevamo dato e' morta
      lo sappiamo noi (`percheFallitoP2P`), e il foglio dice lo stesso */
   if (o && o.stato === 'fattura_nuova' && o.lato === 'compro'
-      && percheFallitoP2P(o, Math.floor(Date.now() / 1000)) === 'scaduta')
+      && classeFallitoP2P(o, Math.floor(Date.now() / 1000)) === 'scaduta')
     return {t: s.t, d: 'La fattura che avevi dato è scaduta prima che i sats venissero liberati, '
       + 'quindi il pagamento non è riuscito. I sats non sono persi: sono fermi al sicuro e restano tuoi. '
       + 'Dai una fattura nuova e ripartono.'};
+  /* ...e quando il motivo lo dice il server, o si sa che era un indirizzo
+     (che non scade mai), la frase e' la sua (24 dic 2026, #98) */
+  if (o && o.stato === 'fattura_nuova' && o.lato === 'compro') {
+    const classe = classeFallitoP2P(o, Math.floor(Date.now() / 1000));
+    const fine = indirizzoRiprovaP2P(o)
+      ? ' I sats sono al sicuro e restano tuoi: riprova, oppure dai una fattura.'
+      : ' I sats sono al sicuro e restano tuoi: dai una fattura nuova e ripartono.';
+    if (classe === 'muto')
+      return {t: 'Il tuo wallet non ha risposto',
+              d: 'Abbiamo provato a mandarti i sats, ma il tuo wallet non ha risposto.' + fine};
+    if (classe === 'strada')
+      return {t: s.t, d: 'Il pagamento non è riuscito: sulla rete Lightning non si è trovata in tempo una strada fino al tuo wallet.' + fine};
+    if (classe === 'indirizzo')
+      return {t: s.t, d: 'Il pagamento non è riuscito: il tuo wallet non ha risposto, oppure non si è trovata una strada per raggiungerlo.' + fine};
+  }
   /* A DISPUTA PRESA lo si dice (28 set 2026): la frase di prima
      prometteva un moderatore, questa dice che c'e' */
   if (o && o.stato === 'in_disputa' && o.moderatore && !o.annulloDisputa)
@@ -132368,7 +132403,7 @@ function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){
             : (prog === 2 && !recapitoEuroArrivatoP2P(o)) ? 'Aspetti che ' + altro + ' ti dica dove'
             : prog === 2 ? (tempo || 'I dati sono qui sotto') : 'I dati arrivano qui'},
       st === 'concluso' ? {t: 'Hai ricevuto ' + sats, d: '', ora: ore[3]}
-        : {t: 'Ricevi ' + sats, d: st === 'fattura_nuova' ? 'Serve una fattura nuova'
+        : {t: 'Ricevi ' + sats, d: st === 'fattura_nuova' ? (indirizzoRiprovaP2P(o) ? 'Riprova o dai una fattura' : 'Serve una fattura nuova')
             : libero ? 'Stanno arrivando' : 'Appena ' + altro + ' vede ' + (contanti ? 'i contanti' : 'il pagamento')}];
     fatti = [s0f, prog >= 2, prog >= 3, st === 'concluso'];
   } else {
@@ -132644,7 +132679,8 @@ function renderOrdineP2P(){
     && !(typeof reteCoinScambioP2P === 'function' && reteCoinScambioP2P(o));
   const bottoni = {
     fattura: '<button class="btn orange" onclick="apriIncassoP2P()">💸 Dove ricevere i sats</button>',
-    'fattura-nuova': '<button class="btn orange" onclick="apriIncassoP2P()">⚡ Dai una fattura nuova</button>',
+    'fattura-nuova': '<button class="btn orange" onclick="apriIncassoP2P()">'
+      + (indirizzoRiprovaP2P(o) ? '⚡ Riprova o dai una fattura' : '⚡ Dai una fattura nuova') + '</button>',
     hold: '<button class="btn orange" onclick="apriHoldP2P()">🔒 Blocca i sats</button>',
     /* la cauzione di chi prende (1 ott 2026) */
     cauzione: '<button class="btn orange" onclick="apriCauzioneP2P()">🔐 Blocca la cauzione</button>',
@@ -132698,6 +132734,9 @@ function renderOrdineP2P(){
      quando la risposta muove la riga la pagina si ridisegna da se'. Il
      freno sta dentro `chiediPagamentiP2P`, non qui. */
   if (o.lato === 'vendo' && o.stato === 'rilasciato' && typeof chiediPagamentiP2P === 'function')
+    chiediPagamentiP2P([o.id]);
+  /* ...e a chi compra, col pagamento caduto: perche'? (24 dic 2026, #98) */
+  if (o.lato === 'compro' && o.stato === 'fattura_nuova' && typeof chiediPagamentiP2P === 'function')
     chiediPagamentiP2P([o.id]);
   const rec = p2pRecensioni[o.id];
   /* la disputa col PayCode a «pagato» sta gia' nel riquadro del
@@ -133754,6 +133793,97 @@ function percheFallitoP2P(o, adesso){
   if (!(s > 0)) return '';
   return s <= adesso ? 'scaduta' : 'viva';
 }
+/* ---- IL WALLET NON HA RISPOSTO (24 dic 2026, issue #98; scambi 42537a07
+   e f578e125) ----
+   Al rilascio il coordinatore chiede una fattura all'indirizzo di chi
+   compra, passando da Tor. Se il wallet tace per tre volte ne vuole una
+   nuova: ma niente e' scaduto e nessun pagamento e' partito, e il foglio
+   dava la colpa a quelle due cose. Il motivo vero lo sa il server (la
+   cronaca del nodo, `applicaMotivoPayoutP2P`).
+   PURA: 'muto' (l'indirizzo non ha dato una fattura) | 'strada' (il
+   pagamento non e' arrivato) | 'scaduta' | 'viva' (la fattura valeva
+   ancora, il motivo non si sa) | 'indirizzo' (era un indirizzo, il motivo
+   non si sa: scaduto non puo' essere) | '' (non si sa niente).
+   Il motivo del server vince sulla scadenza che sappiamo noi: una fattura
+   caduta per strada un'ora fa oggi e' anche scaduta. */
+const P2P_CLASSI_PAYOUT = {ADDRESS_UNRESOLVED: 'muto', NO_ROUTE: 'strada', TIMEOUT: 'strada',
+  INSUFFICIENT_BALANCE: 'strada', INVOICE_EXPIRED: 'scaduta'};
+function classeFallitoP2P(o, adesso){
+  const m = String((o && o.payoutMotivo) || '');
+  if (Object.prototype.hasOwnProperty.call(P2P_CLASSI_PAYOUT, m)) return P2P_CLASSI_PAYOUT[m];
+  return percheFallitoP2P(o, adesso) || (o && o.incassoInd ? 'indirizzo' : '');
+}
+/* L'INDIRIZZO CON CUI RIPROVARE, o ''. Solo a chi compra e solo quando il
+   coordinatore ha finito i suoi tentativi (`fattura_nuova`): prima riprova
+   da solo.
+   ⚠️ NON PUO' PAGARE DUE VOLTE, letto su mostrod v0.20.2: il gesto e' lo
+   stesso `add-invoice` di una fattura nuova, e `pay_new_invoice` lo accetta
+   solo con `payout_payment_hash IS NULL`, cioe' senza un pagamento in volo
+   (sennò risponde `not-allowed-by-status`); il pagamento che riparte prende
+   poi quel segno per se' (`claim_order_payout`), e un secondo non parte. */
+function indirizzoRiprovaP2P(o){
+  if (!o || o.lato !== 'compro' || o.stato !== 'fattura_nuova' || !o.incassoInd) return '';
+  return walletNonPassaP2P(o.incassoInd) ? '' : String(o.incassoInd);
+}
+/* due righe su come si fa la fattura: chi incassa sempre con l'indirizzo
+   non ne ha mai fatta una */
+function guidaFatturaP2P(netto){
+  return '<div class="hint" style="margin-top:12px"><b>🧾 Come si fa la fattura</b><br>'
+    + (netto > 0 ? 'Nel tuo wallet tocca «Ricevi», scegli Lightning e scrivi ' + esc(fmt(netto)) + ' sats.'
+                 : 'Nel tuo wallet tocca «Ricevi» e scegli Lightning, senza scrivere l\'importo.')
+    + '<br>Copia il testo che inizia con lnbc e incollalo qui sotto.'
+    + '<br>Se vedi solo il QR, cerca «Copia» o «Condividi».</div>';
+}
+/* cosa e' successo, in cima al foglio dopo un pagamento caduto, e — se la
+   strada e' Lightning — il tasto per riprovare. L'indirizzo e' testo
+   dell'utente: a schermo passa da esc(), e nell'onclick non ci entra */
+function percheIncassoP2P(o, oc){
+  const classe = classeFallitoP2P(o, Math.floor(Date.now() / 1000));
+  const ind = indirizzoRiprovaP2P(o);
+  const titolo = t => '<div class="hint" style="color:var(--rosso-p2p-testo);font-weight:800">' + t + '</div>';
+  const tasto = ind && !oc
+    ? '<button class="btn orange" type="button" style="margin:8px 0 4px" onclick="riprovaIndirizzoP2P()">🔁 Riprova con ' + esc(ind) + '</button>' : '';
+  if (classe === 'muto')
+    return titolo('⚠️ Il tuo wallet non ha risposto.')
+      + '<div class="hint">Chi vende ha liberato i sats e abbiamo provato a mandarteli, ma il tuo wallet non ha risposto. '
+      + 'I sats sono al sicuro e restano tuoi. '
+      + (tasto ? 'Riprova: a volte basta aspettare qualche minuto. Se non va, incolla una fattura.' : 'Incolla qui una fattura e ripartono.')
+      + '</div>' + tasto;
+  /* IL PERCHE' SI AFFERMA SOLO QUANDO E' UN FATTO (21 set 2026): senza,
+     resta la frase a due cause del 17 set */
+  const causa = classe === 'scaduta'
+    ? '<b>la fattura che avevi dato è scaduta</b> prima che chi vende liberasse i sats (una fattura Lightning vale per un tempo limitato). '
+    : classe === 'strada'
+    ? '<b>sulla rete Lightning non si è trovata in tempo una strada fino al tuo wallet</b>. '
+    : classe === 'viva'
+    ? 'la fattura era ancora valida, quindi non è la scadenza: di solito vuol dire che il pagamento non ha trovato una strada fino al tuo wallet. '
+    : classe === 'indirizzo'
+    ? 'il tuo wallet non ha risposto, oppure non si è trovata una strada per raggiungerlo. '
+    : 'può essere scaduta, oppure il pagamento non ha trovato una strada fino al tuo wallet. ';
+  return titolo('⚠️ Il pagamento dei tuoi sats non è riuscito.')
+    + '<div class="hint">Chi vende li ha liberati, ma il pagamento verso la richiesta che avevi dato non è andato a buon fine: '
+    + causa
+    + 'I sats non sono persi — sono fermi al sicuro e restano tuoi: dai qui una richiesta nuova e ripartono. '
+    + 'Se con lo stesso wallet fallisce ancora, prova con un altro.</div>' + tasto;
+}
+/* il motivo arrivato a foglio gia' aperto: cambia la cima e basta, il campo
+   resta com'e' (chi sta incollando non perde niente) */
+function ridisegnaPercheIncassoP2P(id){
+  const o = ordiniP2P()[id], cima = el('p2pIncassoPerche');
+  if (!o || !cima || p2pIncassoOrdine !== id || o.stato !== 'fattura_nuova') return;
+  cima.innerHTML = percheIncassoP2P(o, p2pIncassoRete[id] === 'oc');
+}
+/* «RIPROVA»: lo stesso indirizzo per la strada di sempre, col suo
+   controllo, i suoi «no» e il suo avviso, che sta sotto il campo: ci si va */
+async function riprovaIndirizzoP2P(){
+  const ind = indirizzoRiprovaP2P(ordiniP2P()[p2pIncassoOrdine]);
+  const c = el('p2pIncassoInp');
+  if (!ind || !c) return;
+  c.value = ind;
+  await inviaIncassoP2P();
+  const av = el('p2pIncassoAvviso');
+  if (av && av.style.display !== 'none' && av.scrollIntoView) av.scrollIntoView({block: 'center'});
+}
 /* la scadenza della fattura appena PARTITA resta sulla riga (0 = era
    un indirizzo): serve solo a `percheFallitoP2P`. Si rilegge la riga,
    che nel frattempo la risposta del coordinatore ha gia' riscritto. */
@@ -133824,18 +133954,9 @@ function renderIncassoP2P(){
   const fallito = o.stato === 'fattura_nuova';
   const riserva = o.stato === 'rilasciato' || o.stato === 'pagamento_ritentato';
   const tit = el('p2pIncassoTit');
-  if (tit) tit.textContent = (fallito || riserva) ? '⚡ Una fattura nuova' : '💸 Dove ricevere i sats';
-  /* IL PERCHE' SI AFFERMA SOLO QUANDO E' UN FATTO (21 set 2026). Il
-     coordinatore il motivo non lo dice, ma la scadenza della fattura
-     che avevamo dato la sappiamo NOI: se e' passata, «scaduta» non e'
-     piu' un'ipotesi; se era viva, la scadenza si ESCLUDE. Senza quel
-     dato resta la frase a due cause del 17 set. */
-  const perche = fallito ? percheFallitoP2P(o, Math.floor(Date.now() / 1000)) : '';
-  const causa = perche === 'scaduta'
-    ? '<b>la fattura che avevi dato è scaduta</b> prima che chi vende liberasse i sats (una fattura Lightning vale per un tempo limitato). '
-    : perche === 'viva'
-    ? 'la fattura era ancora valida, quindi non è la scadenza: di solito vuol dire che il pagamento non ha trovato una strada fino al tuo wallet. '
-    : 'può essere scaduta, oppure il pagamento non ha trovato una strada fino al tuo wallet. ';
+  const riprova = indirizzoRiprovaP2P(o);
+  if (tit) tit.textContent = riprova ? '⚡ Ricevi i tuoi sats'
+    : (fallito || riserva) ? '⚡ Una fattura nuova' : '💸 Dove ricevere i sats';
   /* LE DUE VIE, E QUALE PRIMA (21 set 2026, deciso con Alan — rovescia
      l'ordine del 17 set, e il perche' va scritto). Il 17 la fattura era
      passata davanti perche' l'indirizzo era «la via che si rompeva»; ma
@@ -133894,6 +134015,10 @@ function renderIncassoP2P(){
       '<div class="hint"' + (quanti ? ' style="margin-top:12px"' : '') + '><b>⚡ Indirizzo Lightning (consigliato)</b><br>' +
       'Quello che finisce per @qualcosa. Non scade mai.' +
       (wosSalvato ? '' : '<br>⚠️ Wallet of Satoshi non funziona qui: con quello incolla una fattura.') + '</div>';
+  /* ...e come si fa la fattura: dopo il rilascio sempre, prima solo a chi
+     si e' appena visto rifiutare un indirizzo (24 dic 2026, #98) */
+  const guida = dopo || (Array.isArray(o.indirizziRifiutati) && o.indirizziRifiutati.length)
+    ? guidaFatturaP2P(netto) : '';
   const fattura = dopo
     ? ''
     : '<div class="hint" style="margin-top:12px"><b>🧾 Oppure una fattura dal tuo wallet</b><br>' +
@@ -133908,11 +134033,7 @@ function renderIncassoP2P(){
   const sceltaRete = conCambio ? sceltaReteIncassoP2P(p2pIncassoRete[o.id] === 'oc') : '';
   const intro =
     (fallito
-      ? '<div class="hint" style="color:var(--rosso-p2p-testo);font-weight:800">⚠️ Il pagamento dei tuoi sats non è riuscito.</div>'
-        + '<div class="hint">Chi vende li ha liberati, ma il pagamento verso la richiesta che avevi dato non è andato a buon fine: '
-        + causa
-        + 'I sats non sono persi — sono fermi al sicuro e restano tuoi: dai qui una richiesta nuova e ripartono. '
-        + 'Se con lo stesso wallet fallisce ancora, prova con un altro.</div>'
+      ? '<div id="p2pIncassoPerche">' + percheIncassoP2P(o, conCambio && p2pIncassoRete[o.id] === 'oc') + '</div>'
       : riserva
       ? '<div class="hint">Se i sats non ti sono arrivati, qui puoi dare una richiesta di pagamento nuova. '
         + 'Se il pagamento è ancora in corso ti viene risposto di no, e non cambia niente.</div>'
@@ -133935,6 +134056,9 @@ function renderIncassoP2P(){
     (indirizzoIncassiP2P() && walletNonPassaP2P(indirizzoIncassiP2P())
       ? '<div class="hint p2p-wallet-no">⚠️ Il tuo indirizzo ' + esc(walletNonPassaP2P(indirizzoIncassiP2P()))
         + ' qui non funziona: incolla una fattura dal tuo wallet.</div>'
+      /* lo stesso indirizzo ha gia' il suo «Riprova» in cima */
+      : riprova && riprova.toLowerCase() === indirizzoIncassiP2P().toLowerCase()
+      ? ''
       : salvatoRifiutato
       ? '<div class="hint p2p-wallet-no">⚠️ Il tuo indirizzo ' + esc(indirizzoIncassiP2P())
         + ' qui non è passato: incolla una fattura dal tuo wallet.</div>'
@@ -133942,7 +134066,7 @@ function renderIncassoP2P(){
       ? '<button class="btn ghost" type="button" onclick="usaIndirizzoSalvatoP2P()">⚡ Usa l\'indirizzo dei tuoi incassi: '
         + esc(indirizzoIncassiP2P()) + '</button>'
       : '') +
-    fattura +
+    fattura + guida +
     /* ⚠️ UN BOTTONE CHE SPARISCE SENZA UN PERCHE' SI LEGGE COME UN
        GUASTO (17 set 2026, dal campo): a cifra ignota — un ordine a
        prezzo di mercato ripreso dalla restore, che la cifra non ce
@@ -134190,6 +134314,9 @@ function usaIndirizzoSalvatoP2P(){
    sbagliato (`not-allowed-by-status`) tiene la sua ragione vera, e il
    messaggio mai partito pure. */
 const P2P_INDIRIZZO_RIFIUTATO = 'Non sono riuscito a verificare questo indirizzo: usa una fattura del tuo wallet.';
+/* ...e su «Riprova»: quell'indirizzo alla presa era passato, quindi il
+   wallet esiste e tace (24 dic 2026, #98) */
+const P2P_INDIRIZZO_MUTO = 'Il tuo wallet non risponde ancora: riprova fra qualche minuto, oppure incolla una fattura.';
 function ragioneIncassoP2P(e, testo){
   if (e && e.cantDo && e.motivo === 'invalid-invoice' && String(testo || '').indexOf('@') >= 0)
     return P2P_INDIRIZZO_RIFIUTATO;
@@ -134369,6 +134496,14 @@ async function inviaIncassoP2P(){
       if (segnaIndirizzoRifiutatoP2P(o.id, testo)) {
         const avviso = el('p2pIncassoAvviso');
         if (avviso) { avviso.textContent = perche; avviso.style.display = ''; }
+      }
+      const riga = ordiniP2P()[o.id];
+      if (testo.toLowerCase() === indirizzoRiprovaP2P(riga).toLowerCase()) {
+        riga.cantDo = P2P_INDIRIZZO_MUTO;
+        scriviOrdineP2P(riga);
+        if (p2pOrdineAperto === o.id) renderOrdineP2P();
+        const avviso = el('p2pIncassoAvviso');
+        if (avviso) { avviso.textContent = P2P_INDIRIZZO_MUTO; avviso.style.display = ''; }
       }
     }
   } finally {
@@ -150006,6 +150141,7 @@ const P2P_DELLA_PRESA = ['peer', 'hold', 'satsMiei', 'satsNetti', 'importoScelto
      suo moderatore, la chat, i recapiti e la scadenza della fattura */
   'cauzione', 'incasso', 'moderatore', 'disputaId', 'annulloDisputa', 'chatMod',
   'chatModNuovi', 'campiNuovi', 'recapitoFermo', 'recapitoAltrove', 'fatturaScade',
+  'incassoInd', 'payoutMotivo',
   /* ...e l'avviso del metodo scelto (13 nov 2026, cantiere rete-scelta) */
   'metodoAvvisato',
   /* ...e la cifra nella moneta scelta alla presa (7 dic 2026 sera,
@@ -150721,6 +150857,7 @@ function adottaScambiServerP2P(locali){
           else if (s.stato === 'in_disputa' && gia.stato === 'annullo_proposto') gia.annulloDisputa = 'proposto';
           else if (s.stato !== 'in_disputa') delete gia.annulloDisputa;
           gia.stato = s.stato; gia.aggiornato = adesso;
+          if (s.stato !== 'fattura_nuova') { delete gia.incassoInd; delete gia.payoutMotivo; }
           gia.cantDo = ''; gia.errore = ''; gia.nonPartito = false;
           delete gia.giroMorto; delete gia.statoGrezzo;
           if (q > (Number(gia.ultimaMossa) || 0)) gia.ultimaMossa = q;
@@ -155141,11 +155278,13 @@ async function chiediPagamentiP2P(ids){
       const esiti = (d && d.pagamenti) || {};
       let mossi = 0, conclusi = 0;
       for (const id of lista) {
-        const nuova = applicaPagamentoP2P(ordiniP2P()[id], esiti[id]);
+        const nuova = applicaPagamentoP2P(ordiniP2P()[id], esiti[id])
+          || applicaMotivoPayoutP2P(ordiniP2P()[id], esiti[id]);
         if (!nuova) continue;
         scriviOrdineP2P(nuova);
         mossi++;
         if (nuova.stato === 'concluso') conclusi++;
+        if (nuova.stato === 'fattura_nuova') ridisegnaPercheIncassoP2P(id);
       }
       if (!mossi) return false;
       /* la festa del messaggio che conclude (vedi applicaMessaggioP2P):
@@ -155179,7 +155318,10 @@ function battitoPagamentiP2P(){
   try { tutti = ordiniP2P(); } catch(e) { return; }
   const ids = Object.keys(tutti).filter(id => {
     const o = tutti[id];
-    return !!o && o.lato === 'vendo' && o.stato === 'rilasciato';
+    /* ...e chi compra finche' non sa perche' il pagamento e' caduto (#98):
+       la richiesta del coordinatore puo' arrivare prima della sua cronaca */
+    return !!o && ((o.lato === 'vendo' && o.stato === 'rilasciato')
+      || (o.lato === 'compro' && o.stato === 'fattura_nuova' && !o.payoutMotivo && !o.viaEuro));
   });
   if (ids.length) chiediPagamentiP2P(ids);
 }

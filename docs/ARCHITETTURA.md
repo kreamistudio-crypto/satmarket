@@ -106,7 +106,8 @@
   chiede di durare un giorno (`vitaMinimaFatturaP2P`, 23 ore di
   soglia; dopo il rilascio basta la finestra del coordinatore), e il
   motivo di un payout fallito si dice come un fatto solo quando la
-  scadenza della fattura data si sa (`percheFallitoP2P`). La cintura sta
+  scadenza della fattura data si sa (`percheFallitoP2P`) o quando lo
+  dice il server (`classeFallitoP2P`, 24 dic 2026). La cintura sta
   DOPO quella dell'importo (un importo storto è un allarme, e vince) e
   vale solo per una fattura che NOI non abbiamo mai tentato: se
   l'abbiamo già provata, a dire com'è finita sono le fonti
@@ -32994,7 +32995,16 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   la conseguenza di un tentativo). Dal 19 nov 2026 'fallito' solo a
   tentativi finiti (`_payout_definitivo_p2p`): un tentativo caduto
   mentre il nodo ritenta è ancora 'in_corso', e nell'archivio di chi
-  compra è `pagamento_ritentato`, non `fattura_nuova`. Chi non è della partita e lo scambio
+  compra è `pagamento_ritentato`, non `fattura_nuova`. IL PERCHÉ (24 dic
+  2026, #98): col 'fallito' chi COMPRA, e solo lui, riceve anche
+  `motivo`, la parola dell'ultimo tentativo (`_motivo_payout_p2p`). Il
+  client la scrive in `payoutMotivo` (`applicaMotivoPayoutP2P`) e ne fa
+  tre casi: il wallet non ha risposto (ADDRESS_UNRESOLVED: nessun
+  pagamento è partito), la strada non trovata in tempo, la fattura
+  scaduta. Se il pagamento era verso un indirizzo, che torna nel
+  `buyer_invoice` della richiesta (`incassoInd`), c'è «Riprova con»: è
+  lo stesso `add-invoice`, e mostrod lo accetta solo senza un pagamento
+  in volo (`payout_payment_hash IS NULL`), quindi non paga due volte. Chi non è della partita e lo scambio
   di cui il server non ha sentito niente dopo il rilascio non ricevono
   la riga: «non lo so» non si serve come «in corso».
   NEL CLIENT la domanda sta in un BLOCCO SUO dopo quello delle parti

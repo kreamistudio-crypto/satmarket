@@ -105476,3 +105476,19 @@ SCARTATO. Dire «Hai venduto» solo a hold saldata: chi vende aspetterebbe sei o
 LIQUIDITÀ. I sats in sospeso occupano per ore il canale da cui arrivano. Da Phoenix passano da ACINQ, che ne lascia in volo 450.000: con più di 150.000 sats sospesi da lì può suonare «Tetto di ACINQ» (soglia 300.000), e sarebbe vero, un pagamento grosso da Phoenix non entrerebbe. Il margine della cassaforte non ne risente. L'avviso «📥 Cassaforte: entrati» arriva al saldo.
 
 PROVATO. `collaudo_hold_mercatino`: la fattura finta ora vive quanto il server chiede (prima un giorno fisso, e nascondeva il difetto); durata, ora di Roma, spedito, server riavviato, saldo lasciato a metà, hold caduta, LNbits vecchio. Controprove rosse una per una. Mai visto dal vivo.
+
+## Il wallet non ha risposto (24 dic 2026, cantiere 98-wallet-non-risponde, issue #98)
+
+DAL CAMPO. Due scambi P2P Lightning dello stesso giorno (42537a07 e f578e125). Al rilascio il coordinatore, che esce da Tor, chiede una fattura all'indirizzo di chi compra: per tre volte nessuna risposta. L'app diceva che la richiesta «può essere scaduta» o che mancava la strada: un indirizzo non scade, e nessun pagamento era partito. Poi chiedeva una fattura a chi non ne aveva mai fatta una. Il nostro controllo passa dalla rete aperta, per questo dava l'indirizzo per buono.
+
+COSA CAMBIA. (1) Tre casi, tre frasi, in app e nel bot: il wallet non ha risposto, la strada non trovata in tempo, la fattura scaduta. Il motivo il server lo aveva già (patch 0007): `/api/p2p/pagamenti` lo dà, solo a chi compra. (2) «🔁 Riprova con <indirizzo>». (3) Tre righe su come si fa la fattura, con l'importo esatto. «Il tempo è scaduto» diventa «non è arrivato in tempo al tuo wallet»: si leggeva come una fattura scaduta.
+
+RIPROVARE SI PUÒ, letto sul sorgente di mostrod v0.20.2. In `settled-hold-invoice` un `add-invoice` con lo stesso indirizzo rimette a zero i tentativi, e il giro dei pagamenti riparte entro un minuto. Non paga due volte: `pay_new_invoice` scrive solo con `payout_payment_hash IS NULL`, chi paga prende quel segno per sé (`claim_order_payout`), e con un pagamento in volo la risposta è `not-allowed-by-status`. Il server Mostro non si è toccato. Nel caso 42537a07 l'indirizzo ridato quattro minuti dopo aveva risposto.
+
+DECISO. L'indirizzo da riprovare arriva col messaggio del coordinatore (`buyer_invoice`), non da una memoria nostra: è quello su cui il pagamento è caduto davvero. Il motivo del server vince sulla scadenza che sappiamo noi. Il tasto c'è anche quando manca la strada, mai mentre il nodo ritenta da solo. A chi vende il motivo non arriva: parla del wallet dell'altro.
+
+SCARTATO. Riprovare da soli all'infinito: il giro è del nodo, e chi compra deve poter scegliere la fattura. Provare gli indirizzi via Tor dal nostro server prima della presa: è un altro cantiere.
+
+PROVATO. `prove_wallet_non_risponde`, il motore 4-sexies, `prove_ritocchi_scambio` e `prove_p2p_eventi`, con le controprove; il foglio e la pagina visti in Chromium a 390 px, nelle altre quattro lingue nessuna frase resta in italiano. Mai provato dal vivo con un wallet che tace.
+
+DA SAPERE. Su un dispositivo che lo stato l'ha preso solo dall'archivio del server (senza il messaggio del coordinatore) il motivo si legge, ma «Riprova» non c'è: resta «Usa l'indirizzo dei tuoi incassi».

@@ -119334,9 +119334,11 @@ def _destinatari_evento_p2p(momento: str, attore: str, dettaglio: str,
 # codice grezzo in faccia a chi compra.
 MOTIVI_PAYOUT_P2P = {
     "NO_ROUTE": "non si è trovata una strada fino al tuo wallet",
-    "TIMEOUT": "il tempo è scaduto",
+    # «il tempo è scaduto» si leggeva come una fattura scaduta (#98)
+    "TIMEOUT": "non è arrivato in tempo al tuo wallet",
     "INSUFFICIENT_BALANCE": "sul nodo mancava liquidità in quel momento",
     "INCORRECT_PAYMENT_DETAILS": "la fattura non è più valida",
+    "INVOICE_EXPIRED": "la fattura è scaduta",
 }
 
 
@@ -119742,11 +119744,19 @@ def _testo_evento_p2p(momento: str, dettaglio: str, ruolo: str, dati: dict,
                 + ":</b> i moderatori vi contatteranno."
                 + ("\n\nSe il pagamento ti è arrivato, puoi rilasciare i sats da "
                    "Barattolo e la disputa si chiude." if vende else ""))
+    if momento == "payout_fallito" and dettaglio == "ADDRESS_UNRESOLVED":
+        # IL WALLET NON HA RISPOSTO (24 dic 2026, #98): nessun pagamento e'
+        # partito e niente e' scaduto. Si puo' riprovare con lo stesso
+        # indirizzo, e una fattura nuova non e' l'unica strada
+        return ("⚠️ <b>Il tuo wallet non ha risposto:</b> non siamo riusciti "
+                "a mandarti i sats. Apri lo scambio: puoi riprovare con lo "
+                "stesso indirizzo o incollare una fattura."
+                "\n\n<i>I sats sono al sicuro e restano tuoi.</i>")
     if momento == "payout_fallito":
         motivo = MOTIVI_PAYOUT_P2P.get(dettaglio, "")
         return ("⚠️ <b>Il pagamento dei sats non è passato"
                 + (f" ({motivo})" if motivo else "")
-                + ":</b> apri «Dove ricevere i sats» e dai una fattura nuova."
+                + ":</b> apri lo scambio e dai una fattura nuova."
                 "\n\n<i>I sats restano fermi per te finché il pagamento non "
                 "passa.</i>")
     if momento == "cauzione_persa":
@@ -122607,16 +122617,37 @@ def _pagamenti_p2p(con, ordini, io: int) -> dict:
     if not io:
         return {}
     segni = ",".join("?" * len(pulite))
-    miei = [r["ordine"] for r in con.execute(
+    righe = con.execute(
         f"SELECT ordine, compratore, venditore FROM p2p_scambi "
         f"WHERE ordine IN ({segni})", pulite).fetchall()
-        if io in (int(r["compratore"] or 0), int(r["venditore"] or 0))]
+    miei = [r["ordine"] for r in righe
+            if io in (int(r["compratore"] or 0), int(r["venditore"] or 0))]
+    compro = {r["ordine"] for r in righe if io == int(r["compratore"] or 0)}
     fuori = {}
     for ordine in miei:
         esito = _pagamento_ordine_p2p(con, ordine)
-        if esito:
-            fuori[ordine] = esito
+        if not esito:
+            continue
+        # IL MOTIVO SOLO A CHI COMPRA (24 dic 2026, #98): parla del SUO
+        # wallet, e a chi vende non serve
+        if esito["stato"] == "fallito" and ordine in compro:
+            esito["motivo"] = _motivo_payout_p2p(con, ordine)
+        fuori[ordine] = esito
     return fuori
+
+
+def _motivo_payout_p2p(con, ordine: str) -> str:
+    """PURA sulla connessione: la parola con cui mostrod ha raccontato
+    l'ultimo pagamento caduto (`ADDRESS_UNRESOLVED`, `NO_ROUTE`…, patch
+    0007), senza i guasti nostri che lui non conta. Le parole per chi
+    legge le mette il client; 'UNKNOWN' se il nodo non l'ha detta."""
+    segni = ",".join("?" * len(P2P_PAYOUT_NON_CONTATI))
+    r = con.execute(
+        "SELECT dettaglio FROM p2p_momenti WHERE ordine=? AND "
+        f"momento='payout_fallito' AND COALESCE(dettaglio,'') NOT IN ({segni}) "
+        "ORDER BY quando DESC LIMIT 1",
+        (ordine, *P2P_PAYOUT_NON_CONTATI)).fetchone()
+    return str((r["dettaglio"] if r else "") or "UNKNOWN")
 
 
 def _pagamento_ordine_p2p(con, ordine: str) -> dict:
