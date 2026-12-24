@@ -266,6 +266,8 @@ Finché i sats sono nel deposito puoi aprire una disputa dalla pagina del tuo or
 Se l'oggetto va restituito, il rimborso parte dopo che è tornato indietro.
 Il reso a spese del venditore (dal 18 novembre 2026): se l'oggetto è arrivato rotto, bloccato o diverso dall'annuncio, il moderatore può decidere che a pagare la spedizione di ritorno sia il venditore. Il venditore crea un'etichetta di reso prepagata e la manda nella chat dell'ordine entro 3 giorni; chi ha comprato non paga niente, usa quell'etichetta, rispedisce e scrive il tracciamento nell'ordine. Il rimborso parte quando il venditore riceve l'oggetto. Se in 3 giorni l'etichetta non arriva, chi ha comprato tocca «⏰ Il venditore non ha mandato l'etichetta» nella pagina dell'ordine: avvisa i moderatori, che guardano la chat e possono rimborsarlo subito. Barattolo non paga e non vende etichette.
 
+Un ordine in disputa ha una decisione sola alla volta (dal 24 dicembre 2026): quando il moderatore decide il reso, i sats restano nel deposito di garanzia e nessun pagamento parte, né a chi vende né a chi compra, finché il reso non arriva a chi vende o il moderatore non decide diversamente. Se invece un pagamento è già partito, il reso non si può più decidere finché non si sa com'è finito. Se tocchi qualcosa sull'ordine mentre il moderatore decide puoi leggere «L'ordine è cambiato nel frattempo: riaprilo e riprova»: non è partito niente, basta riaprire l'ordine e leggere cosa è stato deciso.
+
 Aprire una disputa non è un'accusa: spesso è un malinteso che si chiarisce in mezza giornata. Prima di aprirla conviene scrivere all'altra persona.
 
 Dove il deposito non può proteggerti, ed è meglio saperlo prima:

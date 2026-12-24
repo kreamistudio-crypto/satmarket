@@ -105418,3 +105418,15 @@ SCARTATO. Una richiesta sotto il minimo pubblicata solo da noi: nessuno potrebbe
 PROVATO. `prove_bitpost_gift_card` 6-bis (i gruppi stato per stato, fuori dal motore di Mostro, senza cancello niente) e `collaudo_bitpost_gift_card` (una carta da 10 €, sotto e sopra il minimo). A schermo in Chrome headless con ordini finti: il libro con 10 €, col filtro «Gift card», col filtro SEPA (non c'è), a relay giù; «I miei scambi» a 500 e 320 px.
 
 DA GUARDARE. Con un ordine vero di Bitpost. La commissione letta da Bitpost alla creazione, al posto della leva `BITPOST_QUOTA_TOTALE`: chiesta dal proprietario, va in una PR a parte.
+
+## Decisione del moderatore e pagamento, uno alla volta (24 dic 2026, cantiere reso-pagamento; manutenzione, senza issue)
+
+LA REGOLA. Su un ordine passa una cosa sola: o la decisione o il pagamento. Un pagamento già partito ferma il reso (409, come prima); un reso deciso ferma ogni pagamento deciso prima. Chi paga ridomanda, sulla riga fresca e sotto il lucchetto dell'ordine, se la strada è ancora la sua.
+
+COME. `solo_se`, che `_sblocca_sats` aveva già per i timer, ora c'è anche in `_rimborsa_compratore` e in `_rimborsa_meno_spese`, e lo passa chi paga dopo aver letto l'ordine. Se la risposta è no torna `cambiato`: chi ha premuto riceve un 409, i giri dei pagamenti passano oltre senza spegnere il timbro, che è della decisione nuova.
+
+DECISO. (1) I giri guardano `payout_verso`, non lo stato: un pagamento da riprovare può stare in 'dispute' o in 'return_shipped' ed essere giusto; il reso toglie il verso, le altre decisioni lo cambiano. (2) Un pagamento già `uscito` si chiude sempre. (3) Due moderatori insieme: vale il primo in fila; chi decide DA un reso in corso lo sta cambiando apposta, e può. (4) Una porta nuova che paga passa il suo `solo_se`.
+
+SCARTATO. Vietare 'return_pending' dentro le due uscite: da lì si paga davvero, quando il moderatore cambia idea o il prestito torna a mano.
+
+PROVATO. `collaudo_disputa_cambia_strada` (decisione e pagamento insieme, decisione normale, pagamento normale, nuovo tentativo dopo un errore), con la controprova rossa, e `prove_disputa_cambia_strada`. Mai visto dal vivo.
