@@ -17661,7 +17661,7 @@
   "Hai chiesto di tenerlo: decide {}.": "You asked to keep it: {} decides.",
   "I sats del deposito di garanzia vanno a te e il libro non torna più.": "The sats in the escrow deposit go to you and the book won't come back.",
   "{} vorrebbe tenerlo per {} sats. Decidi tu qui sotto.": "{} would like to keep it for {} sats. You decide below.",
-  "È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.": "It's what goes to you if the book doesn't come back. You can set it higher than the book is worth: that way returning it pays off.",
+  "È quello che va a te se il libro non torna. Mettila più alta di quanto vale il libro, fino al doppio: così conviene restituirlo.": "It's what goes to you if the book doesn't come back. Set it higher than the book is worth, up to double: that way returning it pays off.",
   "↩️ Va bene: il libro deve tornare": "↩️ All right: the book must come back",
   "✅ Sì, te lo vendo": "✅ Yes, I'll sell it to you",
   "📚 Fatto: i sats sono in arrivo": "📚 Done: the sats are on their way",
@@ -20238,7 +20238,7 @@
   "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "You've already used this offer for another order: you find it in “Orders”",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce": "whoever takes it locks the deposit in escrow and gives the book back to you",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce entro {} giorni": "whoever takes it locks the deposit in escrow and gives the book back within {} days",
-  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione più alta del prezzo: se non torna, la cauzione va a te.": "Want it back? You can lend it instead of selling it, with a deposit higher than the price: if it doesn't come back, the deposit goes to you.",
+  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione fino al doppio del prezzo: se non torna, la cauzione va a te.": "Want it back? You can lend it instead of selling it, with a deposit of up to double the price: if it doesn't come back, the deposit goes to you.",
   "Prestalo: chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni.": "Lend it: whoever takes it locks the deposit in escrow and gives it back within {} days.",
   "Blocchi la cauzione, leggi, lo restituisci.": "You lock the deposit, read, give it back.",
   "Blocchi la cauzione nel deposito di garanzia, lo leggi, lo restituisci entro {} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.": "You lock the deposit in escrow, read the book, and give it back within {} days. When it comes back, the sats return to you (minus the outbound shipping and any loan cost; you pay for the return, always tracked). If you like it too much, you can ask to keep it: the lender decides.",
@@ -20251,5 +20251,10 @@
   "Chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni. Prestare non costa nulla.": "Whoever takes it locks the deposit in escrow and gives the book back within {} days. Lending costs nothing.",
   "Scrivi la cauzione: è quello che va a te se il libro non torna": "Write the deposit: it's what goes to you if the book doesn't come back",
   "La cauzione può essere al massimo {} €": "The deposit can be at most {} €",
+  "Scrivi quanto vale il libro": "Write what the book is worth",
+  "La cauzione può essere al massimo il doppio di quanto vale il libro": "The deposit can be at most double what the book is worth",
+  "Al massimo {}, il doppio di quanto vale il libro.": "At most {}, double what the book is worth.",
+  "Chi lo presta dice che vale {}.": "The lender says it's worth {}.",
+  "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "You lock the deposit in escrow. If you return the book within {} days of receiving it, the sats come back to you (minus any outbound shipping). If it doesn't come back, they go to whoever lent it to you. You pay for the return, always tracked.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

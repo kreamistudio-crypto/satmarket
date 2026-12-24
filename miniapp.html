@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '98278a5f15';
+const LINGUA_VER = '02c8d9a018';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'dc2bf183fb';
+const LINGUA_VER_ES = '818673d186';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'f9c08309f6';
-const LINGUA_VER_FR = '47f1f52950';
+const LINGUA_VER_DE = '51b44f71e0';
+const LINGUA_VER_FR = '61b968b49f';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -23239,17 +23239,25 @@ document.getElementById('cartello')?.remove();</script>
              che un file comprato si puo' girare. -->
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">⚠️ Chi compra riceve il file e potrebbe passarlo ad altri: Barattolo lo consegna solo a chi paga, ma non può impedire che venga copiato.</div>
       </div>
+      <!-- QUANTO VALE IL LIBRO (24 dic 2026, #92): solo nel prestito, subito
+           sopra la cauzione, che non ne supera il doppio. Stessa valuta del
+           prezzo. Lo accende aggiornaPrestitoForm. -->
+      <div class="field" id="sellPrestitoValoreField" style="display:none"><label for="sellPrestitoValore">Quanto vale il libro</label>
+        <div class="sats-input"><input id="sellPrestitoValore" type="number" inputmode="numeric" min="0" oninput="aggiornaTettoCauzione()"><span class="suffix" id="sellPrestitoValoreCur" style="pointer-events:none">sats</span></div>
+      </div>
       <div class="field"><label id="sellPrezzoLab">Prezzo</label>
         <div class="sats-input"><input id="sellPrice" type="number" inputmode="numeric" placeholder="80 000" oninput="scontoHintFraPoco()"><button type="button" class="suffix" id="sellCur" onclick="toggleSellCur()" title="Scegli la valuta del listino">sats ⇄</button></div>
         <div id="sellCurHint" style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div>
         <!-- LA CAUZIONE DEL PRESTITO (21 dic 2026, Andrea: «il senso di
              prestare un libro e' che torni al mittente... la cauzione puo'
              essere pure superiore al costo del libro»): la cifra la sceglie
-             chi presta, e il consiglio e' di tenerla alta -->
-        <div id="sellPrestitoCauzioneHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.</div>
+             chi presta, e il consiglio e' di tenerla alta; dal 24 dic (#92)
+             fino al doppio di quanto vale il libro, e il tetto si legge -->
+        <div id="sellPrestitoCauzioneHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">È quello che va a te se il libro non torna. Mettila più alta di quanto vale il libro, fino al doppio: così conviene restituirlo.</div>
+        <div id="sellPrestitoTetto" role="status" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div>
         <!-- PRESTALO INVECE (24 dic 2026, #92): un consiglio facoltativo a
              chi vende un libro. Lo accende aggiornaPrestaInvece. -->
-        <div id="sellPrestaInvece" style="display:none;margin-top:8px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"><span>Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione più alta del prezzo: se non torna, la cauzione va a te.</span>
+        <div id="sellPrestaInvece" style="display:none;margin-top:8px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"><span>Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione fino al doppio del prezzo: se non torna, la cauzione va a te.</span>
           <button type="button" class="btn ghost mini" style="margin-top:6px" onclick="prestaInvece()">📚 Lo presto</button></div>
         <div id="sellPalioPrezzoHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.</div>
         <!-- La promessa del carrello, DOVE il prezzo si scrive (ago
@@ -28743,11 +28751,13 @@ function mapListing(a){
        dice il server (link_satispay_di), vero booleano */
     abbonamentoSatispay:a.abbonamento_satispay === true,
     abbonamentoGiorni:a.abbonamento_giorni||30,
-    /* PRESTOLO (13 dic 2026): un libro in prestito. Il prezzo e' il
-       VALORE del libro (quel che paga chi non lo restituisce); il costo
+    /* PRESTOLO (13 dic 2026): un libro in prestito. Il prezzo e' la
+       CAUZIONE (quel che perde chi non lo restituisce); quanto vale il
+       libro lo dice chi presta (24 dic 2026, #92; 0 = mai detto); il costo
        del prestito resta a chi presta. Dove rimandarlo arriva solo a chi
        presta, dalla scheda (per la modifica). */
     prestito:a.prestito == 1, prestitoCosto:+a.prestito_costo_sats||0,
+    prestitoValore:+a.prestito_valore||0,
     prestitoRitorno:a.prestito_ritorno||'',
     /* il libro e' da qualcuno adesso, e quando torna (0 = non ancora
        ricevuto: i giorni partono da «L'ho ricevuto»); per i timbri di Li₿rattolo */
@@ -80587,7 +80597,7 @@ function aggiornaPrestitoForm(){
   const ok = el('sellCat').value === 'Libri e media' && !palio
     && !el('sellAsta')?.checked && !el('sellConsServ')?.checked && !editandoNostr
     && (prestolo || prestitoBloccato === 'si');
-  if (!ok) box.checked = false;
+  if (!ok && box.checked) { box.checked = false; prezzoDallaCauzione(); }
   box.disabled = false;
   /* «PRESTARE UN LIBRO» CHE NON PUO' PIU' PRESTARE (revisione 15 dic
      2026): l'asta accesa, la leva che si spegne a meta', la categoria
@@ -80625,6 +80635,7 @@ function aggiornaPrestitoForm(){
     el('sellPrezzoLab').textContent = on ? 'Cauzione'
       /* una casa del B&B tiene il suo «a notte» (revisione 13 dic) */
       : (bnbAcceso() ? prezzoNotteVendi() : 'Prezzo');
+  if (el('sellPrestitoValoreField')) el('sellPrestitoValoreField').style.display = on ? '' : 'none';
   if (el('sellPrestitoCauzioneHint')) el('sellPrestitoCauzioneHint').style.display = on && !palio ? '' : 'none';
   /* un libro in prestito e' un libro solo: la quantita' sparisce (la
      rimette aggiornaConsegnaForm, che passa di qui, quando si spegne) */
@@ -80642,6 +80653,7 @@ function aggiornaPrestitoForm(){
    il prezzo. Facoltativo: chi non lo tocca vende come prima. Con un tetto
    della cauzione tace quando una cauzione piu' alta non ci starebbe. */
 function aggiornaPrestaInvece(){
+  aggiornaTettoCauzione();
   const c = el('sellPrestaInvece'); if (!c) return;
   const sf = el('sellPrestaSceltaField');
   const inVendita = prestolo && !!sf && sf.style.display !== 'none'
@@ -80649,10 +80661,49 @@ function aggiornaPrestaInvece(){
   const euro = prestitoMaxEuro > 0 ? prezzoFormSats() * eurPerSat : 0;
   c.style.display = inVendita && !(prestitoMaxEuro > 0 && euro >= prestitoMaxEuro) ? '' : 'none';
 }
-/* la cifra resta quella scritta: quanto alzarla lo decide chi presta */
+/* La proposta: il libro vale il prezzo scritto e la cauzione e' il doppio,
+   il massimo che il server accetta (o il tetto in euro, se la leva ce
+   l'ha). Resta da ritoccare: quanto alzarla lo decide chi presta. */
 function prestaInvece(){
   sceltaPrestito(true);
+  const v = prestitoValoreForm();
+  if (el('sellPrestito').checked && v > 0) {
+    const tetto = prestitoMaxEuro > 0 ? costoStdIn(prestitoMaxEuro, 'eur', sellValuta) : null;
+    el('sellPrice').value = String(tetto > 0 ? Math.min(doppioDi(v), tetto) : doppioDi(v));
+    aggiornaHintPolitiche();
+  }
   el('sellPrice').focus();
+}
+/* QUANTO VALE IL LIBRO (24 dic 2026, #92). La cauzione sta nella casella
+   del prezzo, il valore nella sua, e tutt'e due nella valuta del listino:
+   il doppio si confronta senza cambi, come fa il server. */
+const prestitoValoreForm = () => sellValuta === 'sats'
+  ? (parseInt(el('sellPrestitoValore')?.value, 10) || 0) : eurCampo('sellPrestitoValore');
+const doppioDi = v => Math.round(v * 200) / 100;
+const cauzioneForm = () => sellValuta === 'sats'
+  ? (parseInt(el('sellPrice').value, 10) || 0) : prezzoEurForm();
+const cauzioneOltre = () => prestitoValoreForm() > 0 && cauzioneForm() > doppioDi(prestitoValoreForm());
+const testoNelListino = (v, valuta) => valuta === 'eur' ? fmtEur(v) + ' €'
+  : valuta === 'chf' ? cifraChf(v) : fmt(v) + ' sats';
+/* si passa da «Lo vendo» a «Lo presto»: il prezzo scritto e' quanto vale
+   il libro. Al ritorno il prezzo e' il valore, non la cauzione alzata. */
+function valoreDalPrezzo(){
+  const v = el('sellPrestitoValore');
+  if (v && !v.value) v.value = el('sellPrice').value;
+}
+function prezzoDallaCauzione(){
+  const v = el('sellPrestitoValore');
+  if (!v || !v.value) return;
+  el('sellPrice').value = v.value; v.value = '';
+}
+/* la riga del tetto sotto la cauzione, mentre si scrive */
+function aggiornaTettoCauzione(){
+  const r = el('sellPrestitoTetto'); if (!r) return;
+  const v = prestitoInVendi() ? prestitoValoreForm() : 0;
+  r.style.display = v > 0 ? '' : 'none';
+  r.style.color = v > 0 && cauzioneOltre() ? 'var(--danger)' : 'var(--muted)';
+  r.textContent = v > 0
+    ? `Al massimo ${testoNelListino(doppioDi(v), sellValuta)}, il doppio di quanto vale il libro.` : '';
 }
 /* «Lo vendo | Lo presto» (15 dic 2026): dove c'e' il banner «Cosa vuoi
    fare?» la scelta passa di li' (Prestare un libro / Vendere), cosi' il
@@ -80671,6 +80722,7 @@ function sceltaPrestito(on){
   const serv = el('sellConsServ');
   if (on && serv && serv.checked) serv.checked = false;
   box.checked = !!on;
+  if (on) valoreDalPrezzo(); else prezzoDallaCauzione();
   prestitoCambiato();
 }
 /* la spunta: si ridisegna la consegna, che ripassa di qui */
@@ -80685,6 +80737,7 @@ function impostaPrestitoForm(l){
   el('sellPrestito').checked = !!(l && l.prestito);
   el('sellPrestitoCosto').value = l && l.prestitoCosto > 0 ? l.prestitoCosto : '';
   el('sellPrestitoRitorno').value = (l && l.prestitoRitorno) || '';
+  el('sellPrestitoValore').value = l && l.prestito && l.prestitoValore > 0 ? l.prestitoValore : '';
   aggiornaPrestitoForm();
   /* dove rimandarlo lo sa solo la scheda, e solo a chi presta: in
      modifica e nel duplicato si chiede, e si scrive se il campo e'
@@ -80700,12 +80753,19 @@ function impostaPrestitoForm(l){
 }
 function prestitoPayload(){
   if (!prestitoInVendi()) return {};
-  const out = {prestito: true,
+  const out = {prestito: true, prestito_valore: prestitoValoreForm(),
     prestito_costo_sats: Math.max(0, Math.floor(+el('sellPrestitoCosto').value || 0))};
   /* in modifica il campo vuoto non si manda: il server tiene quel che c'era */
   const r = el('sellPrestitoRitorno').value.trim();
   if (r || !editandoId) out.prestito_ritorno = r;
   return out;
+}
+/* PURA sul form: il no sul valore del libro, o '' (24 dic 2026, #92) */
+function prestitoValoreNonVa(){
+  if (!prestitoInVendi()) return '';
+  if (!(prestitoValoreForm() > 0)) return 'Scrivi quanto vale il libro';
+  if (cauzioneOltre()) return 'La cauzione può essere al massimo il doppio di quanto vale il libro';
+  return '';
 }
 /* PURA sul form: il primo no del prestito, o '' */
 function prestitoMancante(){
@@ -80821,11 +80881,14 @@ function ebookMancante(){
 /* --- la scheda e la cassa --- */
 function notaPrestitoScheda(l){
   const g = prestitoGiorniLeva;
+  /* (24 dic 2026, #92) quanto vale lo dichiara chi presta, e si dice */
+  const vale = l.prestitoValore > 0
+    ? `Chi lo presta dice che vale ${testoNelListino(l.prestitoValore, l.valuta)}.` : '';
   const costo = l.prestitoCosto > 0 ? ` e i ${fmt(l.prestitoCosto)} sats del prestito` : '';
   return `<div class="trust-note" id="notaPrestito">📚 <span><b>In prestito per ${g} giorni.</b> `
     + `Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro ${g} giorni `
     + `da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata${costo}). `
-    + `Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.</span></div>`;
+    + `Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.<span id="valorePrestito" style="display:block">${vale}</span></span></div>`;
 }
 function notaPrestitoCassa(l){
   return `<div class="acq-nota">📚 Paghi la cauzione: resta nel deposito di garanzia e ti `
@@ -82572,8 +82635,10 @@ function prestaForm(on){
     /* (15 dic 2026) ne' un servizio: il prestito si spedisce o va a mano */
     const serv = el('sellConsServ');
     if (serv && serv.checked) serv.checked = false;
+    if (!box.checked) valoreDalPrezzo();
     box.checked = true;
   } else {
+    if (box.checked) prezzoDallaCauzione();
     box.checked = false;
   }
   aggiornaConsegnaForm();
@@ -82673,6 +82738,7 @@ function vestiCosaVendi(){
       /* (18 dic 2026) il locale coi tavoli: il prezzo e' la caparra */
       : turniFormVisibile() && turniModo === 'locale' && el('sellTurniTavoli')?.childElementCount ? 'Caparra a persona' : 'Prezzo');
   if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
+  if (el('sellPrestitoValoreField')) el('sellPrestitoValoreField').style.display = !palio && prestitoInVendi() ? '' : 'none';
   if (el('sellPrestitoCauzioneHint')) el('sellPrestitoCauzioneHint').style.display = !palio && prestitoInVendi() ? '' : 'none';
   const presto = cosaVendi === 'presta' && !altrove;
   if (el('sellTitle')) el('sellTitle').placeholder = palio
@@ -87281,7 +87347,8 @@ function cambiaValutaListino(a){
   const nostri = !posato ? [] : [['sellSped', 'sped'], ['sellSpedPunto', 'punto'],
     ['sellSpedExtra', 'extra']].filter(([id, k]) =>
       posato[k] && el(id) && el(id).value === posato[k]);
-  const esiti = [...convertiCampiValuta(['sellPrice', 'sellBnbSingola', 'sellBnbLetto'], sellValuta, a),
+  const entroPrima = prestitoInVendi() && !cauzioneOltre();
+  const esiti = [...convertiCampiValuta(['sellPrice', 'sellPrestitoValore', 'sellBnbSingola', 'sellBnbLetto'], sellValuta, a),
                  ...convertiCampiValuta(campiSpedValuta(), spedValuta,
                                         a === 'eur' ? 'eur' : 'sats')];
   if (nostri.length){
@@ -87289,8 +87356,14 @@ function cambiaValutaListino(a){
     for (const [id, k] of nostri) spedStdPosato[k] = el(id).value;
   }
   impostaSellValuta(a);
+  /* (24 dic 2026, #92) valore e cauzione si arrotondano ognuno per conto
+     suo: il doppio esatto non deve diventare «oltre» per un sat */
+  if (entroPrima && cauzioneOltre()) {
+    el('sellPrice').value = String(doppioDi(prestitoValoreForm()));
+    aggiornaTettoCauzione();
+  }
   rigaCambio('rigaCambioPrezzo', el('sellCur')?.closest('.sats-input'),
-             ['sellPrice', ...campiSpedValuta()].map(el), esiti, a);
+             ['sellPrice', 'sellPrestitoValore', ...campiSpedValuta()].map(el), esiti, a);
 }
 function impostaSellValuta(v){
   sellValuta = v;
@@ -87315,6 +87388,12 @@ function impostaSellValuta(v){
     btn.textContent = 'sats ⇄'; inp.step = '1';
     inp.inputMode = 'numeric'; inp.placeholder = '80 000';
     if (hint) hint.textContent = '';
+  }
+  /* (24 dic 2026, #92) quanto vale il libro: la valuta del prezzo */
+  const val = el('sellPrestitoValore');
+  if (val) {
+    val.step = inp.step; val.inputMode = inp.inputMode; val.placeholder = inp.placeholder;
+    el('sellPrestitoValoreCur').textContent = v==='eur' ? '€' : v==='chf' ? 'CHF' : 'sats';
   }
   /* (18 dic 2026) le cifre dei prezzi per persona parlano la valuta del prezzo */
   if (typeof vestiPrezziVendi === 'function') vestiPrezziVendi();
@@ -89648,6 +89727,7 @@ function qtaEsauritoForm(){
    il chiamante PRIMA di chiamare, perche' aggiornaFormVendi e
    renderFotoPreview le leggono. */
 function riempiFormDa(l){
+  if (el('sellPrestitoValore')) el('sellPrestitoValore').value = '';   /* (24 dic 2026, #92) quello del giro prima */
   el('sellTitle').value = l.title;
   sellChfDiPartenza = inChf(l);
   impostaSellValuta(l.valuta==='eur' && l.priceEur>0 ? 'eur' : inChf(l) ? 'chf' : 'sats');
@@ -89866,7 +89946,7 @@ function annullaModifica(){
   duplicaDaId = null; duplicaTitolo = '';
   editandoNostr = false;
   consegnaFirmata = false;
-  ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
+  ['sellTitle','sellPrice','sellPrestitoValore','sellZone','sellDesc','sellSped',
    'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
   svuotaMagazzinoForm();
   svuotaZoneIntl();
@@ -91170,6 +91250,12 @@ async function publish(){
     toast(mancaTurni); return;
   }
   /* PRESTOLO (13 dic 2026): con la spedizione serve dove rimandarlo */
+  const mancaValore = prestitoValoreNonVa();
+  if (mancaValore) {
+    el('sellPrestitoValoreField').scrollIntoView({block:'center',
+      behavior: tourRidotto() ? 'auto' : 'smooth'});
+    toast(mancaValore); return;
+  }
   const mancaPrestito = prestitoMancante();
   if (mancaPrestito) {
     el('sellPrestitoField').scrollIntoView({block:'center',
@@ -91339,7 +91425,7 @@ async function publish(){
     cosaVendi = 'vendi';
     el('view-vendi')?.classList.remove('affitta-mode');
   }
-  ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
+  ['sellTitle','sellPrice','sellPrestitoValore','sellZone','sellDesc','sellSped',
    'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
   svuotaMagazzinoForm();
   svuotaZoneIntl();

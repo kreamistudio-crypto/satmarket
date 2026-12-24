@@ -42208,8 +42208,13 @@ dell'annuncio, solo al proprietario (per la modifica).
 IL GIUDICE della pubblicazione e' `prestito_da_payload` (prima di ogni
 scrittura, come gli altri di `pubblica`): solo «Libri e media», solo
 spedizione/ritiro (niente digitale), niente asta/palio/varianti/
-abbonamento, cauzione SEMPRE (zero = 400) ed entro `PRESTITO_MAX_EURO`
-(0 di serie dal 24 dic 2026, #92: nessun tetto; prima 50), costo entro
+abbonamento, cauzione SEMPRE (zero = 400) e MAI OLTRE IL DOPPIO DI
+QUANTO VALE IL LIBRO (24 dic 2026, #92): il valore lo dichiara chi presta
+(`prestito_valore`, colonna di `annunci`, nella valuta del listino, cosi'
+il confronto non passa dal cambio; `prestito_valore_da_payload`, il doppio
+esatto passa). Un prestito nato prima ha valore 0: si prende come sempre,
+e il valore si chiede solo al primo salvataggio da Modifica. In piu' il
+tetto in euro `PRESTITO_MAX_EURO` (0 di serie: spento; prima 50), costo entro
 `PRESTITO_COSTO_MAX_SATS` e meta' del valore, dove rimandarlo
 obbligatorio con la spedizione. In MODIFICA lo stesso giudice, e la
 spunta accende o spegne il prestito (13 dic 2026, scelta di Andrea):
@@ -42218,7 +42223,8 @@ toglie la pubblicazione Nostr ancora da firmare e manda «sold» al suo
 evento (`annuncio_su_nostr` lascia passare solo quello su un prestito);
 `torna_vendita` toglie segno, costo e «dove». La storia la protegge la
 guardia «affare in corso» della modifica: col libro in un ordine aperto
-non si cambia niente. «Dove» non rimandato dal form = quello di prima.
+non si cambia niente. «Dove» e il valore non rimandati dal form = quelli di prima (il valore
+solo se la valuta e' la stessa).
 Fuori da Nostr, dai canali, dagli avvisi di ricerca. LO SCAFFALE: con
 `prestito=1` la vetrina tiene anche il libro preso (esaurito, 'venduto')
 finche' ha un prestito vivo (`SQL_PRESTITO_IN_VISTA`), e

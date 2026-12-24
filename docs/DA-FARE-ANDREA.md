@@ -1931,7 +1931,8 @@ ancora prendere: per fermare anche quelli, svuota il portafoglio.
 
 ## 53. Il tetto della cauzione dei libri in prestito (24 dic 2026, cantiere 92-prestito-libri, issue #92; il committente: «la cauzione può essere più alta di 50 euro»)
 
-**Perché.** Nel codice il tetto di serie adesso è 0, cioè nessuno. Il
+**Perché.** Nel codice il tetto fisso di serie adesso è 0, cioè nessuno:
+resta solo il limite del doppio di quanto vale il libro. Il
 config del VPS però vince: se lì c'è scritto 50, la cauzione resta al
 massimo 50 €. Dopo la promozione su main.
 
