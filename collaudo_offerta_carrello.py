@@ -24,6 +24,8 @@ domande che si fanno insieme:
     modifica() sulle pendenti, pausa dello stock, orologio, ferie);
   · l'ESCLUSIONE RECIPROCA nei due versi;
   · la FUSIONE senza figlie orfane;
+  · UN'OFFERTA ACCETTATA VALE PER UN ORDINE SOLO, da ogni cassa e anche
+    con piu' richieste insieme; torna libera se l'ordine scade;
   · la ronda del libro mastro, che su tutto questo deve TACERE.
 
 NON TOCCA NIENTE DI VERO: il config si sostituisce PRIMA dell'import
@@ -674,6 +676,253 @@ def prove_fusione():
     prova("...e le sue figlie con lei: zero orfane", 0, orfane)
 
 
+def insieme(*corpi):
+    """Piu' acquisti di chi compra, partiti INSIEME: la fattura finta
+    aspetta che le abbiano chieste tutti, come fa la rete quando e'
+    lenta. Tornano gli esiti, (200, ordine) o (status, motivo)."""
+    CHI[0] = COMPRA
+    vera, leggi_prima = SRV.crea_invoice_escrow, SRV.leggi_json
+    arrivati = []
+
+    async def fattura_lenta(*a, **k):
+        inv = await vera(*a, **k)
+        arrivati.append(inv)
+        for _ in range(200):          # un secondo al massimo
+            if len(arrivati) >= len(corpi):
+                break
+            await asyncio.sleep(0.005)
+        return inv
+
+    async def leggi(req):
+        return req
+
+    async def una(corpo):
+        try:
+            return 200, (await SRV.compra(corpo))["ordine_id"]
+        except SRV.HTTPException as e:
+            return e.status_code, e.detail
+
+    async def tutte():
+        return await asyncio.gather(*(una(dict(c)) for c in corpi))
+
+    SRV.crea_invoice_escrow, SRV.leggi_json = fattura_lenta, leggi
+    try:
+        esiti = asyncio.run(tutte())
+    finally:
+        SRV.crea_invoice_escrow, SRV.leggi_json = vera, leggi_prima
+    prova("  (le fatture chieste insieme)", len(corpi), len(arrivati))
+    return esiti
+
+
+def ordini():
+    con = SRV.db()
+    con.row_factory = sqlite3.Row
+    r = con.execute("SELECT * FROM ordini ORDER BY id").fetchall()
+    con.close()
+    return r
+
+
+def singola(annuncio_id, importo):
+    off = chiama(SRV.fai_offerta, {"importo": str(importo)}, COMPRA,
+                 annuncio_id)["offerta_id"]
+    chiama(SRV.rispondi_offerta, {"azione": "accetta"}, VENDE, off)
+    return off
+
+
+def uno_solo(nome, off_id, esiti, prezzo=None):
+    """Il giudizio comune: un ordine nato, gli altri col loro motivo, e
+    l'offerta legata a quell'ordine."""
+    buoni = [e[1] for e in esiti if e[0] == 200]
+    prova(f"{nome}: nasce un ordine solo", (1, 1),
+          (len(buoni), len(ordini())))
+    prova("...gli altri leggono che l'offerta e' gia' usata",
+          [(409, SRV.MSG_OFFERTA_USATA)] * (len(esiti) - 1),
+          [e for e in esiti if e[0] != 200])
+    nato = ordini()[0]
+    prova("...e offerta e ordine si nominano a vicenda",
+          (nato["id"], str(off_id)),
+          (leggi_off(off_id)[0]["ordine_id"], nato["da_offerte"]))
+    if prezzo:
+        prova("...alla cifra pattuita, protezione compresa", prezzo,
+              nato["prezzo_sats"])
+    return nato["id"]
+
+
+# [8] UN'OFFERTA ACCETTATA VALE PER UN ORDINE SOLO: una scena per caso
+MAI_VALIDA = (404, "Offerta non trovata o non più valida")
+
+
+def volta_accordo():
+    """L'accordo su tutto il carrello, l'ordine scaduto e il riuso."""
+    a, b = semina(quantita=9)
+    off = accordo([(a, 1), (b, 1)], 31_000)
+    corpo = {"righe": corpo_righe([(a, 1), (b, 1)]),
+             "offerta_carrello_id": off, "consegna": "ritiro"}
+    oid = uno_solo("accordo sul carrello, tre richieste", off,
+                   insieme(corpo, corpo, corpo), 32_550)
+    st, det = errore(SRV.compra, corpo)
+    prova("con l'ordine da pagare, un altro dice di pagare quello",
+          (400, True), (st, "C'è già una invoice in corso" in det))
+    # l'ordine scade: la scopa lo chiude e l'accordo torna buono
+    con = SRV.db()
+    con.execute("UPDATE ordini SET creato=creato-90000, "
+                "aggiornato=aggiornato-90000 WHERE id=?", (oid,))
+    con.commit()
+    con.close()
+    pagata = SRV.invoice_pagata
+
+    async def non_pagata(*_a, **_k):
+        return False
+    SRV.invoice_pagata = non_pagata
+    try:
+        asyncio.run(SRV.controlla_abbandonati())
+    finally:
+        SRV.invoice_pagata = pagata
+    prova("l'ordine non pagato scade", "annullato", ordini()[0]["stato"])
+    c = chiama(SRV.compra, corpo)
+    prova("...e l'accordo si riusa, alla stessa cifra", 32_550,
+          c["prezzo_sats"])
+    chiama(SRV.verifica_pagamento, {}, COMPRA, c["ordine_id"])
+    prova("pagato: l'accordo e' concluso", ("conclusa", c["ordine_id"]),
+          tuple(leggi_off(off)[0][k] for k in ("stato", "ordine_id")))
+    prova("...e non compra una seconda volta", MAI_VALIDA,
+          errore(SRV.compra, corpo))
+
+
+def volta_singola():
+    """L'offerta singola dentro un carrello."""
+    a, b = semina(quantita=9)
+    off = singola(a, 16_000)
+    righe = [{"annuncio_id": a, "quantita": 1, "offerta_id": off},
+             {"annuncio_id": b, "quantita": 1}]
+    corpo = {"righe": righe, "consegna": "ritiro"}
+    oid = uno_solo("offerta singola nel carrello, tre richieste", off,
+                   insieme(corpo, corpo, corpo), 48_300)
+    chiama(SRV.verifica_pagamento, {}, COMPRA, oid)
+    prova("...pagata, non compra una seconda volta", MAI_VALIDA,
+          errore(SRV.compra, corpo))
+
+
+def volta_due_carrelli():
+    """Due offerte nello stesso carrello, una sola contesa."""
+    a, b, c3 = semina(quantita=9, n=3)
+    off_a, off_b = singola(a, 16_000), singola(b, 17_000)
+    due = {"consegna": "ritiro",
+           "righe": [{"annuncio_id": a, "quantita": 1, "offerta_id": off_a},
+                     {"annuncio_id": b, "quantita": 1, "offerta_id": off_b}]}
+    una = {"consegna": "ritiro",
+           "righe": [{"annuncio_id": c3, "quantita": 1},
+                     {"annuncio_id": b, "quantita": 1, "offerta_id": off_b}]}
+    # l'ultima ad arrivare riparte per prima: vince `una`, e `due` cade
+    # sulla seconda offerta, a prima gia' legata
+    esiti = insieme(due, una)
+    prova("due carrelli con un'offerta in comune: ne passa uno",
+          [409, 200], [e[0] for e in esiti])
+    libera = leggi_off(off_a)[0]
+    prova("...e l'offerta del carrello rifiutato resta libera",
+          ("accettata", 0), (libera["stato"], libera["ordine_id"]))
+
+
+def volta_scheda():
+    """La stessa offerta dal carrello e dalla scheda, poi solo dalla scheda."""
+    a, b = semina(quantita=9)
+    off = singola(a, 16_000)
+    nel_carrello = {"consegna": "ritiro",
+                    "righe": [{"annuncio_id": a, "quantita": 1,
+                               "offerta_id": off},
+                              {"annuncio_id": b, "quantita": 1}]}
+    da_sola = {"annuncio_id": a, "offerta_id": off, "consegna": "ritiro"}
+    uno_solo("carrello e scheda insieme", off,
+             insieme(nel_carrello, da_sola))
+    a, _b = semina(quantita=9)
+    off = singola(a, 16_000)
+    da_sola = {"annuncio_id": a, "offerta_id": off, "consegna": "ritiro"}
+    uno_solo("acquisto singolo, tre richieste", off,
+             insieme(da_sola, da_sola, da_sola), 16_800)
+
+
+def volta_ritirata():
+    """L'offerta ritirata mentre nasce la fattura."""
+    a, b = semina(quantita=9)
+    off = accordo([(a, 1), (b, 1)], 31_000)
+    corpo = {"righe": corpo_righe([(a, 1), (b, 1)]),
+             "offerta_carrello_id": off, "consegna": "ritiro"}
+    vera = SRV.crea_invoice_escrow
+
+    async def e_intanto_si_ritira(*x, **k):
+        con = SRV.db()
+        con.execute("UPDATE offerte SET stato='ritirata' WHERE id=?", (off,))
+        con.commit()
+        con.close()
+        return await vera(*x, **k)
+    SRV.crea_invoice_escrow = e_intanto_si_ritira
+    try:
+        prova("ritirata mentre nasce la fattura: nessun ordine",
+              (MAI_VALIDA, 0), (errore(SRV.compra, corpo), len(ordini())))
+    finally:
+        SRV.crea_invoice_escrow = vera
+
+
+def volta_sbaratto():
+    """Il carrello pagato con $₿aratto, e quello con piu' negozi."""
+    a, b = semina(quantita=9)
+    off = accordo([(a, 1), (b, 1)], 31_000)
+    corpo = {"righe": corpo_righe([(a, 1), (b, 1)]), "metodo": "giroconto",
+             "offerta_carrello_id": off, "consegna": "ritiro",
+             "sats_giroconto": 32_550}
+    porte = {"giroconto_attivo": lambda *a: True,
+             "via_euro_ammesso": lambda *a: True,
+             "SBARATTO_CONSIGLIO": True, "CARRELLO_PIU_NEGOZI": True,
+             "cassaforte_nuova": lambda: SRV.CASSAFORTE_NODO}
+    prima = {k: getattr(SRV, k) for k in porte}
+    for k, v in porte.items():
+        setattr(SRV, k, v)
+    try:
+        uno_solo("carrello con $₿aratto, tre richieste", off,
+                 insieme(corpo, corpo, corpo), 32_550)
+        # piu' negozi: le offerte non entrano proprio
+        a, b = semina(quantita=9)
+        off = singola(a, 16_000)
+        con = SRV.db()
+        con.execute("UPDATE annunci SET venditore_id=333 WHERE id=?", (b,))
+        con.commit()
+        con.close()
+        prova("carrello con piu' negozi: niente offerte, nessun ordine",
+              ((400, SRV.MSG_NEGOZI_SOLO_SBARATTO), 0),
+              (errore(SRV.compra, {
+                  "metodo": "giroconto", "sats_giroconto": 48_300,
+                  "righe": [{"annuncio_id": a, "quantita": 1,
+                             "offerta_id": off},
+                            {"annuncio_id": b, "quantita": 1}]}),
+               len(ordini())))
+    finally:
+        for k, v in prima.items():
+            setattr(SRV, k, v)
+
+
+def volta_senza_offerte():
+    """Il carrello senza offerte resta quello di sempre."""
+    a, b = semina(quantita=9)
+    corpo = {"righe": corpo_righe([(a, 1), (b, 1)]), "consegna": "ritiro"}
+    esiti = insieme(corpo, corpo)
+    prova("carrello senza offerte: due richieste, due ordini al listino",
+          ([200, 200], [63_000, 63_000], ["", ""]),
+          ([e[0] for e in esiti], [o["prezzo_sats"] for o in ordini()],
+           [o["da_offerte"] or "" for o in ordini()]))
+
+
+def prove_una_volta():
+    print("\n[8] UN'OFFERTA ACCETTATA VALE PER UN ORDINE SOLO")
+    for scena in (volta_accordo, volta_singola, volta_due_carrelli,
+                  volta_scheda, volta_ritirata, volta_sbaratto,
+                  volta_senza_offerte):
+        try:
+            scena()
+        except Exception as e:      # una scena che esplode e' rossa
+            prova(f"{scena.__name__} arriva in fondo", "",
+                  f"{type(e).__name__}: {getattr(e, 'detail', e)}")
+
+
 def prove_ronda():
     """[7] LA RONDA TACE: dopo tutto questo — accordi pagati, decadute,
     fusioni — il libro mastro non deve avere niente da dire. Un
@@ -693,6 +942,7 @@ def main():
     prove_sped_gratis()
     prove_decadenze()
     prove_fusione()
+    prove_una_volta()
     prove_ronda()
     print(f"\n{PASSATE} passate, {FALLITE} fallite")
     sys.exit(1 if FALLITE else 0)

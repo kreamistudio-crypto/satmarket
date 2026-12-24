@@ -20215,5 +20215,6 @@
   "Sono gli annunci più recenti: per trovarne altri scrivi cosa cerchi.": "Ce sont les annonces les plus récentes : pour en trouver d'autres, écris ce que tu cherches.",
   "Non trovo questo comune: scrivi il nome, per esempio Milano": "Je ne trouve pas cette commune : écris le nom, par exemple Milano",
   "La mappa non è attiva": "La carte n'est pas active",
+  "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "Tu as déjà utilisé cette offre pour une autre commande : tu la retrouves dans « Commandes »",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');

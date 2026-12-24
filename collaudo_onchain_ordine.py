@@ -853,6 +853,35 @@ def main():
         (adesso,)).lastrowid
     con.commit()
     con.close()
+    # un'offerta vale per un ordine solo, anche se l'indirizzo on-chain
+    # nasce mentre la fattura Lightning della stessa offerta e' in arrivo
+    vera_fattura, nati = SRV.crea_invoice_escrow, []
+
+    async def fattura_e_intanto_onchain(*x, **k):
+        nati.append(await SRV.compra({"annuncio_id": nuovi[0],
+                                      "consegna": "ritiro",
+                                      "metodo": "onchain",
+                                      "offerta_id": off_id}))
+        return await vera_fattura(*x, **k)
+
+    async def leggi_dict(req):
+        return req if isinstance(req, dict) else await vero_leggi(req)
+    vero_leggi = SRV.leggi_json
+    SRV.crea_invoice_escrow = fattura_e_intanto_onchain
+    SRV.leggi_json = leggi_dict
+    prima = SRV.db().execute("SELECT COUNT(*) FROM ordini").fetchone()[0]
+    r = compra(999, nuovi[0], offerta_id=off_id)
+    SRV.crea_invoice_escrow, SRV.leggi_json = vera_fattura, vero_leggi
+    prova("fattura e indirizzo on-chain chiesti insieme sulla stessa offerta: "
+          "resta l'indirizzo, la fattura non diventa un ordine",
+          (409, SRV.MSG_OFFERTA_ONCHAIN_IN_CORSO, 1, 0),
+          (r.status_code, r.json().get("detail"), len(nati),
+           SRV.db().execute("SELECT COUNT(*) FROM ordini").fetchone()[0] - prima))
+    con = SRV.db()
+    con.execute("UPDATE onchain_ordini SET stato='annullato' WHERE id=?",
+                (nati[0]["onchain"]["id"],))
+    con.commit()
+    con.close()
     r = compra(999, nuovi[0], metodo="onchain", offerta_id=off_id)
     oo = r.json().get("onchain") or {}
     prova("con l'offerta accettata nasce l'ordine on-chain, alla cifra pattuita "

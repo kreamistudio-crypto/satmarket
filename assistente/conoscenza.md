@@ -289,7 +289,7 @@ Gli avvisi dei nuovi annunci e dei venditori che segui (se nelle REGOLAZIONI del
 <!-- pezzo libro-047 | libro -->
 ## Libro · Comprare nel mercatino (26/67)
 
-Si può anche fare un'offerta più bassa con «Fai un'offerta»: il venditore la accetta o la rifiuta, e se la accetta hai un tempo per pagare, scritto nell'ordine. Un'offerta senza risposta scade da sola. L'offerta accettata si paga in Lightning oppure on-chain, col tasto «On-chain» in cima al foglio del pagamento, se chi vende riceve on-chain (dal 9 dicembre 2026; prima solo in Lightning). Se paghi on-chain, l'offerta resta valida finché l'indirizzo aspetta i bitcoin, anche oltre il tempo per pagare.
+Si può anche fare un'offerta più bassa con «Fai un'offerta»: il venditore la accetta o la rifiuta, e se la accetta hai un tempo per pagare, scritto nell'ordine. Un'offerta senza risposta scade da sola. Un'offerta accettata, su un articolo o su tutto il carrello, vale per un ordine solo: se l'hai già usata, l'app ti dice che trovi quell'ordine in «Ordini». Se quell'ordine scade o lo annulli prima di pagare, puoi usarla di nuovo finché dura il tempo per pagare. L'offerta accettata si paga in Lightning oppure on-chain, col tasto «On-chain» in cima al foglio del pagamento, se chi vende riceve on-chain (dal 9 dicembre 2026; prima solo in Lightning). Se paghi on-chain, l'offerta resta valida finché l'indirizzo aspetta i bitcoin, anche oltre il tempo per pagare.
 
 <!-- pezzo libro-048 | libro -->
 ## Libro · Comprare nel mercatino (27/67)
