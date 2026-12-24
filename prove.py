@@ -267170,9 +267170,9 @@ console.log(JSON.stringify(fuori));
           ["(typeof voceGiftNuovoP2P === 'function' ? voceGiftNuovoP2P() : '')" in mini,
            "gcModo = p2pLato === 'vendo' ? 'chiedi' : 'offri';" in mini])
     sl = pezzo_js(mini, "function gcSliderHTML(altro){", "\n}\n")
-    prova("...lo slider col vestito del Premio, e il conto «Tu paghi / Ricevi»",
+    prova("...lo slider e' la barra del premio P2P (#93), e il conto «Tu paghi / Ricevi»",
           [True, True, True, True],
-          ["'<div class=\"p2p-premio\">'" in sl, "p2p-premio-capi" in sl,
+          ["p2p-premio-scena compro gc-scena" in sl, "Guadagni 💰</span><span class=\"r\">🏃 Lo prendono prima" in sl,
            "r('Tu paghi', esc(n(totale)), 'tot sats') + r('Ricevi', esc(euro), 'tot euro')" in mini,
            "{taglio, quanti, xpub, indice, quota, durata_ore, carta: gcCartaDaMandare()}" in mini])
     gb = mini[mini.index("let gcStato = null;"):]

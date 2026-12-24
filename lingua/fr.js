@@ -13455,7 +13455,6 @@
   "Conviene a te, ma è meno appetibile: potrebbe volerci di più perché qualcuno la prenda.": "Plus avantageux pour toi, mais moins attractif : il faudra peut-être plus de temps pour que quelqu'un la prenne.",
   "Più appetibile per {}: la prendono prima.": "Plus attractif pour {} : elle est prise plus vite.",
   "La tua parte della commissione": "Ta part de la commission",
-  "tua parte": "ta part",
   "niente": "rien",
   "meno di metà": "moins de la moitié",
   "metà": "la moitié",

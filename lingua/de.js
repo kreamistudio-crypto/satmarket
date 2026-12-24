@@ -13454,7 +13454,6 @@
   "Conviene a te, ma è meno appetibile: potrebbe volerci di più perché qualcuno la prenda.": "Besser für dich, aber weniger attraktiv: Es kann länger dauern, bis jemand sie annimmt.",
   "Più appetibile per {}: la prendono prima.": "Attraktiver für die Gegenseite ({}): Sie wird schneller angenommen.",
   "La tua parte della commissione": "Dein Anteil an der Gebühr",
-  "tua parte": "dein Anteil",
   "niente": "nichts",
   "meno di metà": "weniger als die Hälfte",
   "metà": "die Hälfte",
