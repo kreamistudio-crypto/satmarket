@@ -55704,8 +55704,8 @@ def prove_promesse_raggiungibili():
     prova("...e non guarda la strada: lo sconto vale su ogni via",
           False, "spedisce(" in _sc)
     # in ferie e sull'esaurito nessun verdetto: li' non si compra
-    prova("in ferie, sull'esaurito e in asta nessun verdetto", True,
-          "if (inFerie(l) || esaurito(l) || astaE(l)) return false;"
+    prova("in ferie, sull'esaurito, in asta e su un prestito nessun verdetto", True,
+          "if (inFerie(l) || esaurito(l) || astaE(l) || l.prestito) return false;"
           in _sc)
     # la regola arriva dal giudice unico, mai letta a mano dai campi —
     # e dall'ago 2026 le gambe possono essere due: basta che ne scatti
@@ -178207,7 +178207,7 @@ def prove_onchain_solo_sopra_soglia():
           (True, True, True, True),
           ('raise HTTPException(409, f"Sopra {onchain_solo_soglia()} € si "' in compra,
            compra.index("return await _onchain_compra(user, a, richiesti, totale")
-           < compra.index("    if onchain_ammesso(user[\"id\"]) and not pren and not turno:\n        cambio_ora = cambio_noto_ora()")
+           < compra.index("    if (onchain_ammesso(user[\"id\"]) and not pren and not turno\n            and not e_prestito(a)):\n        cambio_ora = cambio_noto_ora()")
            < compra.index("cf = cassaforte_nuova()"),
            "and not _onchain_porta_chiusa(user[\"id\"], a[\"venditore_id\"])[0]" in compra,
            "and not onchain_sopra_il_tetto(totale, cambio_ora)" in compra))
@@ -244345,7 +244345,8 @@ def prove_sbaratto_articolo():
         con.execute("CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id "
                     "INTEGER, famiglia TEXT DEFAULT '', stato TEXT DEFAULT 'attivo', "
                     "asta_base_sats INTEGER DEFAULT 0, valuta TEXT DEFAULT 'sats', "
-                    "prezzo_sats INTEGER DEFAULT 1000, prezzo_eur REAL DEFAULT 0)")
+                    "prezzo_sats INTEGER DEFAULT 1000, prezzo_eur REAL DEFAULT 0, "
+                    "prestito INTEGER DEFAULT 0)")
         con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino "
                     "INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0)")
         con.execute("CREATE TABLE estrazioni(annuncio_id INTEGER, stato TEXT)")
@@ -244489,6 +244490,15 @@ def prove_sbaratto_articolo():
     exec(pezzo("_where_sbaratto").replace(" AND a.asta_base_sats=0", ""), amb, rotto)
     prova("controprova: senza la riga delle aste l'asta entra", True,
           5 in _filtro(rotto["_where_sbaratto"], 222))
+    # (24 dic 2026, #92) un libro in prestito non si paga con $₿aratto
+    con.execute("UPDATE annunci SET prestito=1 WHERE id=1")
+    rotto = {}
+    exec(pezzo("_where_sbaratto").replace(
+        " AND COALESCE(a.prestito,0)=0", ""), amb, rotto)
+    prova("il filtro lascia fuori il libro in prestito (controprova: senza "
+          "la riga ci entra)", [False, True],
+          [1 in _filtro(ws), 1 in _filtro(rotto["_where_sbaratto"])])
+    con.execute("UPDATE annunci SET prestito=0 WHERE id=1")
 
     # SOLO DOVE LO SCONTO ARRIVA (22 dic 2026, revisione della promozione):
     # sopra il tetto del giroconto o la soglia «solo on-chain» la cassa passa
@@ -244577,6 +244587,9 @@ def prove_sbaratto_articolo():
                    "verifica_utente": lambda *_a: dict(chi),
                    "leggi_json": _leggi, "db": _db,
                    "giroconto_attivo": lambda: stato["giro"]})
+        for nome in ("_campo", "e_prestito", "guardia_non_prestito"):
+            exec(pezzo(nome), ae)
+        ae["MSG_PRESTITO_COSA"] = "Un libro in prestito non si {cosa}"
         exec("async " + sorgente, ae)
         return ae, ae["imposta_sbaratto_annuncio"]
 
@@ -244623,6 +244636,18 @@ def prove_sbaratto_articolo():
     prova("...accendere solo dove c'e' il cassetto (giroconto e leva), "
           "spegnere sempre", [403, {"ok": True, "percento": 0, "negozio": 5}, 403],
           spento)
+    # (24 dic 2026, #92) il libro in prestito: accendere no, spegnere si'
+    c0 = _db()
+    c0.execute("UPDATE annunci SET prestito=1 WHERE id=9")
+    c0.commit()
+    c0.close()
+    _ae3, f3 = _rotta(pezzo("imposta_sbaratto_annuncio").replace(
+        "            guardia_non_prestito(", "            (lambda *_a: None)("))
+    prova("...un libro in prestito non offre la commissione (400), spegnerla "
+          "si' (controprova: senza la guardia passa)", [400, True, True],
+          [_chiama(f, 9, 333, {"percento": 10}),
+           isinstance(_chiama(f, 9, 333, {"percento": 0}), dict),
+           isinstance(_chiama(f3, 9, 333, {"percento": 10}), dict)])
     _ae2, f2 = _rotta(pezzo("imposta_sbaratto_annuncio").replace(
         "        if a[\"venditore_id\"] != user[\"id\"]:\n", "        if False:\n"))
     prova("controprova: senza il controllo di chi vende un altro scrive lo "
@@ -244726,6 +244751,9 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
              sbarattoPct(L(4, 444, {famiglia: 'u:9'})), sbarattoPct(L(5, 222)),
              sbarattoPct(L(6, 444))];
   euroOk = false; out.pctSenzaEuro = sbarattoPct(L(1, 333)); euroOk = true;
+  /* (24 dic 2026, #92) il libro in prestito: ne' sconto ne' tasto */
+  out.prestito = [sbarattoPct(L(3, 444)), sbarattoPct(L(3, 444, {prestito: true})),
+                  !!sbarattoTastoMio(L(5, 222)), !!sbarattoTastoMio(L(5, 222, {prestito: true}))];
   out.conSconto = [sbarattoConSconto(L(3, 444)), sbarattoConSconto(L(3, 444, {asta: true})),
                 sbarattoConSconto(L(3, 444, {esaurito: true})), sbarattoConSconto(L(3, 444, {ferie: true})),
                 sbarattoConSconto(L(2, 333)), sbarattoConSconto(L(1, 333)),
@@ -244847,6 +244875,9 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
               [_testo(x) for x in r.get("tasti", [])])
         prova("...e il tasto c'e' solo col cassetto, fuori da aste e demo",
               [True, False, False, False], r.get("mio"))
+        prova("un libro in prestito non mostra ne' lo sconto $₿aratto ne' il "
+              "tasto della commissione (lo stesso annuncio in vendita sì)",
+              [10, 0, True, False], r.get("prestito"))
         prova("il riquadro: a chi vede $₿aratto, anche se nessuno offre lo "
               "sconto; in demo no",
               [True, True, True, False, False], r.get("vivo"))

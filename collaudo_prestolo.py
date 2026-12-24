@@ -41,7 +41,10 @@ Le domande a cui risponde:
  13. le cure della revisione: il reso deciso in disputa non scade e si
      rimborsa intero, la restituzione a mano la conferma chi presta, una
      disputa arrivata all'ultimo ferma il pagamento, niente offerte sul
-     carrello ne' pezzi rimessi a un libro fuori.
+     carrello ne' pezzi rimessi a un libro fuori;
+ 14. (24 dic 2026, #92) la cauzione piu' alta del prezzo: rimborso e
+     trattenuta al sat, anche sopra la soglia dell'on-chain, senza lo
+     sconto del negozio e senza $₿aratto.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server (lo fa `avvio()` del banco). Nessuna rete,
@@ -149,7 +152,7 @@ def db_uno(sql, *args):
 
 
 def libro(titolo, consegna="spedizione", ritorno=RITORNO, costo=COSTO,
-          prestito=True, categoria="Libri e media"):
+          prestito=True, categoria="Libri e media", prezzo=PREZZO):
     """Un annuncio del prestito, scritto come lo scrive `pubblica`: la
     riga e poi `_salva_prestito_annuncio` (il giudice si prova a parte,
     nella scena 1)."""
@@ -159,7 +162,7 @@ def libro(titolo, consegna="spedizione", ritorno=RITORNO, costo=COSTO,
         "categoria,zona,stato,creato,consegna,quantita,quantita_max,"
         "valuta,condizione,spedizione_sats) VALUES(222,?,'desc',?,?,"
         "'Bologna (BO)','attivo',?,?,1,1,'sats','buono',?)",
-        (titolo, PREZZO, categoria, int(time.time()), consegna,
+        (titolo, prezzo, categoria, int(time.time()), consegna,
          SPED if consegna != "ritiro" else 0))
     aid = cur.lastrowid
     if prestito:
@@ -288,8 +291,18 @@ def scena_giudice():
     prova("...col solo ritiro a mano no", {"costo": 0, "ritorno": ""},
           giudica({"prestito": True}, consegna="ritiro"))
     # il cambio del banco: 100.000 €/BTC, quindi 1.000 sats = 1 €
-    alza("sopra i 50 € di valore no", lambda: giudica(dict(ok), prezzo=60_000),
-         400, "50")
+    # (24 dic 2026, #92) LA CAUZIONE: ci vuole sempre, e di serie non ha tetto
+    alza("senza cauzione no", lambda: giudica(dict(ok), prezzo=0), 400,
+         "cauzione")
+    prova("di serie nessun tetto: 60 € e 5.000 € passano", (0, True, True),
+          (SRV.PRESTITO_MAX_EURO, bool(giudica(dict(ok), prezzo=60_000)),
+           bool(giudica(dict(ok), prezzo=5_000_000))))
+    SRV.PRESTITO_MAX_EURO = 50
+    try:
+        alza("con la leva a 50 il tetto torna", lambda: giudica(
+            dict(ok), prezzo=60_000), 400, "50")
+    finally:
+        SRV.PRESTITO_MAX_EURO = 0
     alza("il costo del prestito mai sopra meta' del valore", lambda: giudica(
         dict(ok, prestito_costo_sats=PREZZO // 2 + 1)), 400, "massimo")
     alza("...e mai sopra il tetto fisso", lambda: giudica(
@@ -1067,8 +1080,139 @@ def scena_revisione():
                        aid)))
 
 
+def scena_cauzione():
+    print("\n── 14. LA CAUZIONE PIÙ ALTA DEL PREZZO, E NIENTE $₿ARATTO (#92) ──")
+    alta = 800_000                       # 800 €: sopra la soglia on-chain
+    veri = {k: getattr(SRV, k) for k in (
+        "onchain_ammesso", "_onchain_porta_chiusa", "onchain_sopra_il_tetto",
+        "via_euro_ammesso", "giroconto_attivo", "cambio_noto_ora",
+        "ONCHAIN_CONSIGLIATO_SOPRA_EURO", "ONCHAIN_SOLO_SOPRA_SOGLIA")}
+    SRV.cambio_noto_ora = lambda *_a, **_k: 100_000.0
+    SRV.ONCHAIN_CONSIGLIATO_SOPRA_EURO = 500
+    SRV.ONCHAIN_SOLO_SOPRA_SOGLIA = True
+    SRV.onchain_ammesso = lambda *_a, **_k: True
+    SRV._onchain_porta_chiusa = lambda *_a, **_k: (False, "")
+    SRV.onchain_sopra_il_tetto = lambda *_a, **_k: ""
+    try:
+        # il libro era in vendita a 30 €, e da Modifica diventa un prestito
+        # con una cauzione ben piu' alta
+        semina()
+        v = libro("Il Maestro e Margherita · Bulgakov", prestito=False)
+        db_esegui("UPDATE annunci SET foto=? WHERE id=?",
+                  json.dumps(["prestolo-prova.jpg"]), v)
+        base = {"titolo": "Il Maestro e Margherita · Bulgakov",
+                "categoria": "Libri e media", "zona": "Bologna (BO)",
+                "descrizione": "desc", "consegna": "spedizione",
+                "spedizione_sats": SPED, "quantita": 1, "condizione": "buono",
+                "prestito": True, "prestito_ritorno": RITORNO,
+                "prestito_costo_sats": COSTO}
+        banco.come(222)
+        alza("da Modifica, senza cauzione non diventa prestito",
+             lambda: banco.chiama(SRV.modifica_annuncio, v, None,
+                                  corpo=dict(base, prezzo_sats=0)), 400, "")
+        prova("...e resta una vendita", (0, PREZZO), tuple(db_uno(
+            "SELECT prestito, prezzo_sats FROM annunci WHERE id=?", v)))
+        banco.come(222)
+        banco.chiama(SRV.modifica_annuncio, v, None,
+                     corpo=dict(base, prezzo_sats=alta))
+        prova("con la cauzione a 800 € (il prezzo era 30 €) si'", (1, alta),
+              tuple(db_uno("SELECT prestito, prezzo_sats FROM annunci "
+                           "WHERE id=?", v)))
+
+        # IL RIMBORSO: la cauzione torna, meno andata e costo
+        oid = prendi(v)
+        prova("sopra la soglia dell'on-chain un prestito si blocca lo "
+              "stesso in Lightning, per intero", ("locked", alta + SPED),
+              (stato(oid), banco.riga(oid)["prezzo_sats"]))
+        spedito(oid)
+        ricevuto(oid)
+        restituisco(oid)
+        banco.come(111)
+        banco.chiama(SRV.reso_spedito, oid, None, "", "",
+                     corpo={"corriere": "InPost", "tracking": "IP888888888IT"})
+        CHIESTE.clear()
+        banco.come(222)
+        banco.chiama(SRV.reso_ricevuto, oid, "", "")
+        prova("tornato: a chi l'ha preso la cauzione meno il costo, a chi "
+              "presta andata e costo", [("compratore", alta - COSTO),
+                                        ("venditore", SPED + COSTO)],
+              sorted(uscite()))
+        prova("...e sommate fanno il deposito", alta + SPED,
+              sum(s for _, s in uscite()))
+
+        # LA TRATTENUTA: il libro non torna, la cauzione va tutta a chi presta
+        aid = libro("Guerra e pace", prezzo=alta)
+        oid = prendi(aid)
+        spedito(oid)
+        ricevuto(oid)
+        db_esegui("UPDATE ordini SET prestito_scade_il=? WHERE id=?",
+                  int(time.time()) - 60, oid)
+        CHIESTE.clear()
+        giro()
+        prova("non tornato: a chi presta va tutta la cauzione",
+              [("venditore", alta + SPED)], uscite())
+        giro()
+        prova("...una volta sola", [("venditore", alta + SPED)], uscite())
+
+        # la controprova: la stessa cifra in VENDITA resta solo on-chain
+        aid = libro("Un incunabolo", prestito=False, prezzo=alta)
+        alza("controprova: una vendita da 800 € in Lightning no",
+             lambda: prendi(aid), 409, "on-chain")
+
+        # LO SCONTO DEL NEGOZIO non tocca la cauzione
+        db_esegui("UPDATE utenti SET sconto_pacco_criterio='valore', "
+                  "sconto_pacco_valore_valuta='eur', "
+                  "sconto_pacco_valore_eur=10, sconto_pacco_percento=20 "
+                  "WHERE tg_id=222")
+        for nome, prestito, atteso in (
+                ("il prestito blocca la cauzione intera", True, TOTALE),
+                ("controprova: la vendita ha il suo −20%", False,
+                 TOTALE - PREZZO // 5)):
+            aid = libro("Lo sconto " + str(prestito), prestito=prestito)
+            corpo = {"annuncio_id": aid, "quantita": 1,
+                     "consegna": "spedizione", "spedizione_via": "casa",
+                     "indirizzo": dict(CASA), "indirizzo_confermato": True}
+            banco.come(111)
+            p = banco.chiama(SRV.preventivo_ordine, None, "", "",
+                             corpo=dict(corpo))
+            oid = prendi(aid)
+            prova(nome + ", in cassa e nel preventivo", (atteso, True),
+                  (banco.riga(oid)["prezzo_sats"],
+                   atteso in _numeri(p)))
+
+        # $₿ARATTO: chi presta non lo offre, chi prende non lo chiede
+        SRV.via_euro_ammesso = lambda *_a, **_k: True
+        SRV.giroconto_attivo = lambda *_a, **_k: True
+        aid = libro("Le notti bianche")
+        banco.come(222)
+        alza("$₿aratto: la commissione su un prestito no", lambda: banco.chiama(
+            SRV.imposta_sbaratto_annuncio, aid, None, "", "",
+            corpo={"percento": 5}), 400, "$₿aratto")
+        banco.come(111)
+
+        class _Req:
+            async def json(self):
+                return {"annuncio_id": aid,
+                        "candidati": [{"id": "0" * 8 + "-0000-4000-8000-"
+                                       + "0" * 12, "euro": 30}]}
+        alza("$₿aratto: cercare chi vende sats per un prestito no",
+             lambda: asyncio.run(SRV.chiedi_via_euro(_Req(), "", "")), 400,
+             "$₿aratto")
+    finally:
+        for k, x in veri.items():
+            setattr(SRV, k, x)
+
+
+def _numeri(x):
+    if isinstance(x, dict):
+        return [n for v in x.values() for n in _numeri(v)]
+    if isinstance(x, (list, tuple)):
+        return [n for v in x for n in _numeri(v)]
+    return [x]
+
+
 def scena_regole():
-    print("\n── 14. LE REGOLE FERREE ──")
+    print("\n── 15. LE REGOLE FERREE ──")
     validi = {"creato", "locked", "shipped", "delivered", "confirmed",
               "released", "dispute", "return_pending", "return_shipped",
               "refund", "refunded", "annullato"}
@@ -1098,6 +1242,7 @@ def main():
     scena_modifica()
     scena_solo_moderatori()
     scena_revisione()
+    scena_cauzione()
     scena_regole()
     print("\n" + "=" * 66)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")

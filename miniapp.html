@@ -4316,7 +4316,9 @@
   /* (15 dic 2026) e niente servizio ne' incasso on-chain: il prestito si
      paga e si riceve solo in Lightning (il server li rifiuta) */
   #view-vendi.prestito-mode #sellConsServRiga,#view-vendi.prestito-mode #sellServOpzioni,
-  #view-vendi.prestito-mode #sellIncassoField{display:none !important}
+  /* (24 dic 2026, #92) ne' lo sconto del negozio: la cauzione non si sconta */
+  #view-vendi.prestito-mode #sellIncassoField,
+  #view-vendi.prestito-mode #sellScontoHint{display:none !important}
   /* nel premio non servono: un pezzo solo, niente varianti, niente asta,
      e chi vince non paga (il !important batte lo stile in riga dei toggle) */
   #view-vendi.palio-mode #sellAstaField,#view-vendi.palio-mode #sellQtaField,
@@ -20644,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '41c9ab757b';
+const LINGUA_VER = '98278a5f15';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '3c56ab88db';
+const LINGUA_VER_ES = 'dc2bf183fb';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'c2f34cc1dd';
-const LINGUA_VER_FR = 'f88e6f2949';
+const LINGUA_VER_DE = 'f9c08309f6';
+const LINGUA_VER_FR = '47f1f52950';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -23180,7 +23182,7 @@ document.getElementById('cartello')?.remove();</script>
           <button type="button" data-p="0" class="on" aria-pressed="true" onclick="sceltaPrestito(false)">🏷️ Lo vendo</button>
           <button type="button" data-p="1" aria-pressed="false" onclick="sceltaPrestito(true)">📚 Lo presto</button>
         </div>
-        <div class="presta-scelta-sub" id="sellPrestitoSub">chi lo prende blocca il valore in garanzia e te lo restituisce</div>
+        <div class="presta-scelta-sub" id="sellPrestitoSub">chi lo prende blocca la cauzione in garanzia e te lo restituisce</div>
       </div>
       <!-- LA SOTTOCATEGORIA (18 nov 2026, cantiere sottocategorie):
            facoltativa, solo dove la categoria ne ha e a leva accesa; la
@@ -23245,6 +23247,10 @@ document.getElementById('cartello')?.remove();</script>
              essere pure superiore al costo del libro»): la cifra la sceglie
              chi presta, e il consiglio e' di tenerla alta -->
         <div id="sellPrestitoCauzioneHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.</div>
+        <!-- PRESTALO INVECE (24 dic 2026, #92): un consiglio facoltativo a
+             chi vende un libro. Lo accende aggiornaPrestaInvece. -->
+        <div id="sellPrestaInvece" style="display:none;margin-top:8px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"><span>Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione più alta del prezzo: se non torna, la cauzione va a te.</span>
+          <button type="button" class="btn ghost mini" style="margin-top:6px" onclick="prestaInvece()">📚 Lo presto</button></div>
         <div id="sellPalioPrezzoHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.</div>
         <!-- La promessa del carrello, DOVE il prezzo si scrive (ago
              2026, chiesto da Andrea): la cifra che il venditore sta
@@ -29944,7 +29950,7 @@ async function loadListings(anonimo){
   if (j.macro_sezioni !== undefined) aggiornaMacroSezioni(j.macro_sezioni === true, j.sezioni_nuove || []);
   /* ...e il prestito dei libri (13 dic 2026, Prestolo): chiave assente =
      server di ieri = «Prendi in prestito» resta «In arrivo» */
-  if (j.prestolo !== undefined) aggiornaPrestolo(j.prestolo === true, j.prestito_giorni);
+  if (j.prestolo !== undefined) aggiornaPrestolo(j.prestolo === true, j.prestito_giorni, j.prestito_max_euro);
   /* (16 dic 2026) l'ebook dell'autore: il campo del file nel form Vendi */
   if (j.ebook !== undefined) {
     ebookLeva = j.ebook === true;
@@ -31079,7 +31085,7 @@ function renderSezione(){
     + (k === 'gift' ? `<h2 class="sz-h2" id="sezShoppyTit" style="display:none">Compra subito, in sats</h2><div id="sezShoppy" class="sz-lista"></div>` : '')
     + (k === 'motori' ? `<div id="sezCruscotto"></div>` : '')
     + (k === 'libri' && prestolo && st.modo === 'prestito' ? `<div class="sz-presta"><div><b>Hai un libro già letto?</b>
-      <span>Prestalo: chi lo prende blocca il suo valore in garanzia e te lo ridà entro ${prestitoGiorniLeva} giorni.</span></div>
+      <span>Prestalo: chi lo prende blocca la cauzione in garanzia e te lo ridà entro ${prestitoGiorniLeva} giorni.</span></div>
       <button type="button" onclick="sezPrestaUnLibro()">📚 Presta un libro</button></div>` : '')
     + `<h2 class="sz-h2 sz-h2-riga"><span id="sezListaNome">${k === 'libri' && prestolo && st.modo === 'prestito' ? 'Da prendere in prestito' : P.lista}</span><button type="button" id="sezTutti" style="display:none" onclick="sezVediTutti()">${k === 'bnb' ? 'Vedi tutte' : 'Vedi tutti'} →</button></h2><div id="sezLista" class="sz-lista"></div>`
     + (k === 'lavoro' ? `<div id="sezGriglia"></div>` : '') + `<div id="sezAltri"></div>` + coda;
@@ -31409,8 +31415,8 @@ function sezVediTutti(){
 const SZ_CHIAVI = () => `<div class="sz-chiavi"><span>🔑</span><div><b>Le chiavi in mano, poi paghi</b>
     Vedi il mezzo di persona. Paghi in sats, o in euro con $${SZ_BM}aratto: i soldi restano nel deposito di garanzia finché non hai le chiavi.</div></div>`;
 const SZ_COME_PRESTITO = () => `<div class="sz-prestbox"><i>Come funziona il prestito</i>
-    <b>Blocchi il valore, leggi, lo restituisci.</b>
-    <p>Blocchi il valore del libro nel deposito di garanzia, lo leggi, lo restituisci entro ${prestitoGiorniLeva} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.</p></div>`;
+    <b>Blocchi la cauzione, leggi, lo restituisci.</b>
+    <p>Blocchi la cauzione nel deposito di garanzia, lo leggi, lo restituisci entro ${prestitoGiorniLeva} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.</p></div>`;
 /* IL CRUSCOTTO DI ₿ENZINA: tre lancette che si toccano e girano sul
    valore dopo. Filtrano gli annunci gia' caricati: prezzo dal giudice
    dei prezzi, km e anno letti dal testo (szSpecAuto); un mezzo che non
@@ -44029,7 +44035,7 @@ function conSconto(l){
   const rs = regoleSconto(l.scontoCriterio, l.scontoSoglia,
                           l.scontoValoreSats, l.scontoValoreEur,
                           l.scontoValuta, l.scontoPct);
-  if (!rs.length) return l;
+  if (!rs.length || l.prestito) return l;   /* (#92) la cauzione non si sconta */
   const s = Object.assign({}, l);
   s.price = scontaSats(l.price, rs[0].pct);
   if (l.priceEur > 0) s.priceEur = scontaEur(l.priceEur, rs[0].pct);
@@ -45128,7 +45134,7 @@ function spedGratisQui(l, qta){
    giorno abbassasse quel minimo a 1 se lo ritroverebbe acceso senza
    toccare niente qui, ed e' il verso giusto. */
 function scontoQui(l, qta){
-  if (inFerie(l) || esaurito(l) || astaE(l)) return false;
+  if (inFerie(l) || esaurito(l) || astaE(l) || l.prestito) return false;
   /* con due gambe basta che ne scatti UNA: sono due strade per lo
      stesso sconto, e a un pezzo puo' essere solo quella a valore */
   return regoleSconto(l.scontoCriterio, l.scontoSoglia,
@@ -47436,7 +47442,7 @@ async function sezioneAltriOggetti(l){
      sul bottone, e con badge e bottone ormai attaccati il giorno che
      si aggiunge una condizione si sfaserebbero. */
   const promoOk = !(DEMO || astaE(l) || tuttoDigitale || inFerie(l));
-  const scOk = promoOk
+  const scOk = promoOk && !l.prestito
     ? regoleSconto(l.scontoCriterio, l.scontoSoglia, l.scontoValoreSats,
                    l.scontoValoreEur, l.scontoValuta, l.scontoPct) : [];
   /* La seconda promessa, alle stesse condizioni: un carrello che non
@@ -54013,7 +54019,7 @@ async function payCreaFattura(l, offAcc){
   payAvvisoGrosso(d);
   avvisaEmailNonSalvata(d);
   /* «Non hai sats?» sotto il codice: solo l'oggetto singolo */
-  payViaEuroVista(d.prezzo_sats || 0);
+  payViaEuroVista(l && l.prestito ? 0 : (d.prezzo_sats || 0));
   /* La RIPRESA (ago 2026): avevi gia' un ordine 'creato' su questo
      annuncio e il server ti ha ridato la TUA fattura ancora viva —
      va detto, o i conti («convertito ora») sembrerebbero bugiardi */
@@ -67431,7 +67437,7 @@ function copiaDato(b){
    chi non ha niente di suo. */
 function prezzoCondiviso(l){
   if (astaE(l)) return `asta da ${fmt(l.astaBase)} sats`;
-  const sconto = !inFerie(l) && !esaurito(l)
+  const sconto = !inFerie(l) && !esaurito(l) && !l.prestito
     && regoleSconto(l.scontoCriterio, l.scontoSoglia,
                     l.scontoValoreSats, l.scontoValoreEur,
                     l.scontoValuta, l.scontoPct)
@@ -80551,11 +80557,13 @@ async function openDispute(){
    partono dal gesto di chi prende, mai dalla parola di chi presta
    (regola ferrea 5). */
 let prestolo = false, prestitoGiorniLeva = 40;
+let prestitoMaxEuro = 0;   // il tetto della cauzione (0 = nessuno)
 const PRESTITO_PROROGA_GG = 20, PRESTITO_GRAZIA_GG = 3;
-function aggiornaPrestolo(acceso, giorni){
+function aggiornaPrestolo(acceso, giorni, maxEuro){
   const prima = prestolo;
   prestolo = acceso === true;
   if (+giorni > 0) prestitoGiorniLeva = Math.floor(+giorni);
+  prestitoMaxEuro = Math.max(0, Math.floor(+maxEuro || 0));
   if (el('sellPrestitoField')) aggiornaPrestitoForm();
   if (prima !== prestolo && sezAperta === 'libri'
       && el('view-sezione')?.classList.contains('active')) renderSezione();
@@ -80596,7 +80604,7 @@ function aggiornaPrestitoForm(){
   f.style.display = on ? '' : 'none';
   el('view-vendi')?.classList.toggle('prestito-mode', on);
   el('sellPrestitoOpz').style.display = on ? '' : 'none';
-  el('sellPrestitoSub').textContent = 'chi lo prende blocca il valore in garanzia e '
+  el('sellPrestitoSub').textContent = 'chi lo prende blocca la cauzione in garanzia e '
     + 'te lo restituisce entro ' + prestitoGiorniLeva + ' giorni';
   /* «Lo vendo | Lo presto»: accesi come la casella; con «Prestare un
      libro» scelto in alto la domanda e' gia' risposta, e spariscono */
@@ -80628,6 +80636,23 @@ function aggiornaPrestitoForm(){
   }
   const dig = el('sellConsDig');
   if (on && dig && dig.checked) { dig.checked = false; aggiornaConsegnaForm(); }
+  aggiornaPrestaInvece();
+}
+/* PRESTALO INVECE (24 dic 2026, #92): a chi vende un libro di carta, sotto
+   il prezzo. Facoltativo: chi non lo tocca vende come prima. Con un tetto
+   della cauzione tace quando una cauzione piu' alta non ci starebbe. */
+function aggiornaPrestaInvece(){
+  const c = el('sellPrestaInvece'); if (!c) return;
+  const sf = el('sellPrestaSceltaField');
+  const inVendita = prestolo && !!sf && sf.style.display !== 'none'
+    && !el('sellPrestito').checked && !ebookVisibile();
+  const euro = prestitoMaxEuro > 0 ? prezzoFormSats() * eurPerSat : 0;
+  c.style.display = inVendita && !(prestitoMaxEuro > 0 && euro >= prestitoMaxEuro) ? '' : 'none';
+}
+/* la cifra resta quella scritta: quanto alzarla lo decide chi presta */
+function prestaInvece(){
+  sceltaPrestito(true);
+  el('sellPrice').focus();
 }
 /* «Lo vendo | Lo presto» (15 dic 2026): dove c'e' il banner «Cosa vuoi
    fare?» la scelta passa di li' (Prestare un libro / Vendere), cosi' il
@@ -80798,12 +80823,12 @@ function notaPrestitoScheda(l){
   const g = prestitoGiorniLeva;
   const costo = l.prestitoCosto > 0 ? ` e i ${fmt(l.prestitoCosto)} sats del prestito` : '';
   return `<div class="trust-note" id="notaPrestito">📚 <span><b>In prestito per ${g} giorni.</b> `
-    + `Blocchi il valore del libro nel deposito di garanzia. Se lo restituisci entro ${g} giorni `
+    + `Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro ${g} giorni `
     + `da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata${costo}). `
     + `Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.</span></div>`;
 }
 function notaPrestitoCassa(l){
-  return `<div class="acq-nota">📚 Paghi il valore del libro: resta nel deposito di garanzia e ti `
+  return `<div class="acq-nota">📚 Paghi la cauzione: resta nel deposito di garanzia e ti `
     + `torna quando lo restituisci, entro ${prestitoGiorniLeva} giorni da quando ti arriva. `
     + `Il prestito si paga solo in sats.</div>`;
 }
@@ -80847,8 +80872,8 @@ function passiPrestito(o, s){
   const tornato = ['refund', 'refunded'].includes(s);
   const pagato = s !== 'creato';
   const p1 = compro
-    ? {t: pagato ? 'Hai bloccato il valore del libro' : 'Blocchi il valore del libro', d: 'Nel deposito di garanzia'}
-    : {t: Altro + (pagato ? ' ha bloccato il valore del libro' : ' blocca il valore del libro'), d: 'Nel deposito di garanzia'};
+    ? {t: pagato ? 'Hai bloccato la cauzione' : 'Blocchi la cauzione', d: 'Nel deposito di garanzia'}
+    : {t: Altro + (pagato ? ' ha bloccato la cauzione' : ' blocca la cauzione'), d: 'Nel deposito di garanzia'};
   const p2 = o.prestitoRicevutoIl
     ? {t: compro ? 'Hai ricevuto il libro' : Altro + ' ha ricevuto il libro', d: giornoCorto(o.prestitoRicevutoIl)}
     : ritiro ? {t: 'Vi incontrate', d: 'Il libro passa di mano'}
@@ -80856,7 +80881,7 @@ function passiPrestito(o, s){
     : {t: 'Spedisci il libro', d: 'E lo segni qui col tracciamento'};
   const p3 = {t: compro ? 'Lo leggi' : Altro + ' lo legge', d: scade ? 'Entro ' + scade : g + ' giorni da quando arriva'};
   const p4 = tenuto ? {t: compro ? 'L\'hai tenuto' : Altro + ' l\'ha tenuto', d: compro ? 'I sats sono andati a ' + altro : 'I sats sono tuoi'}
-    : tornato ? {t: 'Il libro è tornato', d: compro ? 'I sats tornano a te' : 'Il valore torna a ' + altro}
+    : tornato ? {t: 'Il libro è tornato', d: compro ? 'I sats tornano a te' : 'La cauzione torna a ' + altro}
     : {t: compro ? 'Lo restituisci' : Altro + ' te lo restituisce',
        d: s === 'return_shipped' ? 'È in viaggio' : s === 'return_pending' ? 'Sta per ripartire' : compro ? 'E i sats tornano a te' : 'E i sats tornano a ' + altro};
   const progress = s === 'creato' ? 0
@@ -82681,7 +82706,7 @@ function vestiCosaVendi(){
   if (presto) {
     if (el('sellTitolo')) el('sellTitolo').textContent = 'Presta un libro';
     if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
-      'Chi lo prende blocca il valore del libro in garanzia e te lo ridà entro '
+      'Chi lo prende blocca la cauzione in garanzia e te lo ridà entro '
       + prestitoGiorniLeva + ' giorni. Prestare non costa nulla.';
     return;
   }
@@ -89170,6 +89195,7 @@ function rigaScontoForm(rs){
 }
 function aggiornaHintPolitiche(){
   clearTimeout(scontoHintTimer);
+  aggiornaPrestaInvece();
   const sc = el('sellScontoHint');
   if (sc) {
     const rs = DEMO ? [] : regoleSconto(
@@ -91081,6 +91107,8 @@ async function publish(){
   if (fotoMancante()) { mostraObbligoFoto(); return; }
   const t = el('sellTitle').value.trim();
   const p = sellValuta!=='sats' ? prezzoEurForm() : (parseInt(el('sellPrice').value)||0);
+  /* (24 dic 2026, #92) un prestito senza cauzione lo dice con le sue parole */
+  if (t && !p && prestitoInVendi()) { toast('Scrivi la cauzione: è quello che va a te se il libro non torna'); return; }
   if (!t || !p) { toast('Titolo e prezzo sono obbligatori'); return; }
   /* «il blocco consegna e' in pagina»: da qui in giu' e' la domanda
      che governa le validazioni, e sulla strada firmata la risposta la
@@ -111617,6 +111645,7 @@ function sbarattoVenditoriDa(m){
    sui miei annunci, e solo a chi vede «Non hai sats?») */
 function sbarattoPct(l){
   if (!l || !viaEuroPerMe() || !sbarattoVenditori) return 0;
+  if (l.prestito) return 0;   /* (#92) un prestito si paga solo in sats */
   if (myTgId && String(l.sellerId) === String(myTgId)) return 0;
   /* (18 dic 2026) quello appena detto dal server nella cassa, se c'e' */
   if (typeof sbarattoFresco === 'object' && sbarattoFresco && Object.prototype.hasOwnProperty.call(sbarattoFresco, String(l.id)))
@@ -111687,7 +111716,7 @@ function sbarattoTastoTesto(l){
     + (p > 0 ? ' fino al ' + p + '% · cambia' : ': offri la commissione') + '</span>';
 }
 function sbarattoTastoMio(l){
-  if (!l || !mySbarattoCassetto || DEMO || VETRINA || astaE(l)) return '';
+  if (!l || !mySbarattoCassetto || DEMO || VETRINA || astaE(l) || l.prestito) return '';
   return '<button class="btn ghost btn-sb-mio" onclick="apriSbarattoArticolo()">'
     + sbarattoTastoTesto(l) + '</button>';
 }

@@ -42208,7 +42208,8 @@ dell'annuncio, solo al proprietario (per la modifica).
 IL GIUDICE della pubblicazione e' `prestito_da_payload` (prima di ogni
 scrittura, come gli altri di `pubblica`): solo «Libri e media», solo
 spedizione/ritiro (niente digitale), niente asta/palio/varianti/
-abbonamento, valore entro `PRESTITO_MAX_EURO` (50), costo entro
+abbonamento, cauzione SEMPRE (zero = 400) ed entro `PRESTITO_MAX_EURO`
+(0 di serie dal 24 dic 2026, #92: nessun tetto; prima 50), costo entro
 `PRESTITO_COSTO_MAX_SATS` e meta' del valore, dove rimandarlo
 obbligatorio con la spedizione. In MODIFICA lo stesso giudice, e la
 spunta accende o spegne il prestito (13 dic 2026, scelta di Andrea):
@@ -42237,6 +42238,15 @@ Lightning: niente on-chain, $₿aratto, offerte, codici sconto; al massimo
 `PRESTITO_MAX_IN_CORSO` prestiti vivi per chi prende) e
 `_timbra_prestito`, che fotografa costo e giorni sull'ordine. Carrello,
 offerte, lampo, estrazioni: `guardia_non_prestito`.
+Dal 24 dic 2026 (#92) la stessa guardia sta anche dove il $₿aratto
+comincia: `/listings/{id}/sbaratto` (accendere la commissione) e
+`/via-euro/chiedi`; `_where_sbaratto` lascia fuori i prestiti. LA
+CAUZIONE NON SI SCONTA (`preventivo` e `compra` azzerano le regole del
+negozio) e la regola «sopra la soglia solo on-chain» non vale per un
+prestito, che on-chain non si paga. La cauzione e' il prezzo
+dell'annuncio: rimborso (deposito meno `quota_prestito`) e trattenuta
+(deposito intero a chi presta) partono dalla cifra bloccata
+nell'ordine, quindi non cambiano quando supera il prezzo di vendita.
 IL CICLO sugli stati di sempre: locked → shipped → delivered al «📚 L'ho
 ricevuto» di CHI PRENDE (`/prestito/ricevuto`, scrive `consegnato` e
 `prestito_scade_il = ora + giorni`: i giorni non partono MAI dalla

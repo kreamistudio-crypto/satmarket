@@ -560,10 +560,11 @@ PRESTOLO_ATTIVO = True
 # sezioni: chi non e' moderatore non vede la spunta ne' i libri in
 # prestito. False = per tutti.
 PRESTOLO_SOLO_ADMIN = True
-# i giorni del prestito (minimo 7), il valore massimo di un libro in euro
-# (0 = nessun tetto) e i prestiti in corso per chi prende
+# i giorni del prestito (minimo 7), la cauzione massima di un libro in euro
+# (0 = nessun tetto, com'e' di serie dal 24 dic 2026, #92; prima 50) e i
+# prestiti in corso per chi prende
 PRESTITO_GIORNI = 40
-PRESTITO_MAX_EURO = 50
+PRESTITO_MAX_EURO = 0
 PRESTITO_MAX_IN_CORSO = 3
 # L'avviso del lancio (13 dic 2026, chiesto da Andrea): UN messaggio, una
 # volta sola, a chi ha libri in vendita, per dirgli che adesso puo' anche
