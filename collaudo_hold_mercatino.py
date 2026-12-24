@@ -27,8 +27,9 @@ macaroon delle cauzioni: la LookupInvoice, il settle e il cancel).
   7. un ordine morto: il giro scioglie la sua hold;
   8. LNbits vecchio (conia una fattura normale): tutto come sempre;
   9. a leva spenta: nessuna hold;
-  10. il sospeso dura le sue ore (24 dic 2026): spedito l'ordine si salda
-      subito, il server che riparte salda prima che LND sciolga, un saldo
+  10. il sospeso dura le sue ore (24 dic 2026): chi preme «Spedito» lo
+      salda in quel momento e senza saldo non si segna; il giro salda
+      le consegne partite da sole, il server che riparte salda prima che LND sciolga, un saldo
       a meta' si finisce, e una hold caduta la sa anche chi vende.
 Nelle scene 3 e 5 anche il margine della cassaforte (24 dic 2026): un
 pagamento in sospeso non fa suonare la guardia, un margine basso si'.
@@ -50,7 +51,7 @@ prova = banco.prova
 LND = {}
 # LNbits di cartone per le hold: hash → stato della riga ('pending',
 # 'success', 'failed'); e come risponde il settle
-HOLD = {"settle_ok": True, "vecchio": False}
+HOLD = {"settle_ok": True, "vecchio": False, "intanto": None, "muto": False}
 CONIATE = []
 
 
@@ -74,11 +75,16 @@ def main():
         import base64
         import hashlib
         if percorso == "/v2/invoices/settle":
+            if HOLD["intanto"]:
+                await HOLD["intanto"]()
             if not HOLD["settle_ok"]:
                 return None, "LND ha risposto 500"
             h = hashlib.sha256(base64.b64decode(corpo["preimage"])).hexdigest()
+            if LND[h]["state"] == "CANCELED":
+                return None, "LND ha risposto 500"
             LND[h]["state"] = "SETTLED"
-            banco.PAGAMENTI[h] = "success"   # LNbits la vede alla domanda
+            if not HOLD["muto"]:
+                banco.PAGAMENTI[h] = "success"   # LNbits la vede alla domanda
             return {}, ""
         if percorso == "/v2/invoices/cancel":
             h = base64.b64decode(corpo["payment_hash"]).hex()
@@ -365,6 +371,10 @@ def main():
 
     def nuova(aid, stato="locked"):
         """Un ordine pagato con una hold ferma: (id, hash)."""
+        con = SRV.db()       # merce sempre in vetrina
+        con.execute("UPDATE annunci SET quantita=5, stato='attivo'")
+        con.commit()
+        con.close()
         o = dict(banco.riga(compra(aid)["ordine_id"]))
         paga_e_ferma(o["payment_hash"])
         pagata(o)
@@ -389,6 +399,75 @@ def main():
         prova(f"ordine '{stato}', ore ancora lunghe: il giro salda lo stesso",
               ("SETTLED", "saldata"), (LND[hs]["state"],
                                        riga_hold(hs)["stato"]))
+
+    # CHI VENDE PREME «SPEDITO» (24 dic 2026): si incassa li'
+    def preme(oid, digitale=False):
+        """(200 o il codice del no, stato dell'ordine, stato della hold)"""
+        if digitale:
+            con = SRV.db()
+            con.execute("UPDATE ordini SET consegna_scelta='digitale' "
+                        "WHERE id=?", (oid,))
+            con.commit()
+            con.close()
+        banco.come(222)
+        corpo = ({"contenuto": "CODICE-DI-PROVA"} if digitale
+                 else {"corriere": "Ritiro in zona"})
+        try:
+            banco.chiama(SRV.consegna_digitale if digitale
+                         else SRV.segna_spedito, oid, None, corpo=corpo)
+            esito = 200
+        except SRV.HTTPException as e:
+            esito = e.status_code
+        o = banco.riga(oid)
+        return esito, o["stato"], riga_hold(o["payment_hash"])["stato"]
+
+    for digitale in (False, True):
+        cosa = "consegna del codice" if digitale else "spedito"
+        i, _h = nuova(ids[0])
+        HOLD["settle_ok"] = False
+        prova(f"{cosa}: il saldo non riesce, la consegna non si segna",
+              (503, "locked", "tenuta"), preme(i, digitale))
+        HOLD["settle_ok"] = True
+        prova(f"{cosa}: il saldo riesce, segnata e sats gia' nostri",
+              (200, "shipped", "saldata"), preme(i, digitale))
+        i, hx = nuova(ids[0])
+        LND[hx]["state"] = "CANCELED"
+        prova(f"{cosa}: i sats erano gia' tornati a chi compra, si ferma",
+              (409, "locked", "persa"), preme(i, digitale))
+
+    i, _h = nuova(ids[0])
+    HOLD["muto"] = True
+    prova("LND ha saldato e LNbits tace: i sats sono nostri, si segna",
+          (200, "shipped", "saldata"), preme(i))
+    HOLD["muto"] = False
+
+    i, _h = nuova(ids[0])
+
+    async def annullano():
+        con = SRV.db()
+        con.execute("UPDATE ordini SET stato='refund' WHERE id=?", (i,))
+        con.commit()
+        con.close()
+
+    HOLD["intanto"] = annullano
+    prova("l'ordine si annulla mentre si salda: 'refund' non diventa 'shipped'",
+          (409, "refund"), preme(i)[:2])
+
+    i, hx = nuova(ids[0])
+
+    async def appeso():
+        await asyncio.sleep(3)
+
+    HOLD["intanto"] = appeso
+    SRV.MHOLD_ATTESA_CONSEGNA_S = 0.3
+    inizio = time.time()
+    prova("LND appeso: chi preme non resta ad aspettare",
+          ((503, "locked", "saldando"), True),
+          (preme(i), time.time() - inizio < 2))
+    HOLD["intanto"] = None
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("...e il saldo lasciato li' lo finisce il giro", "saldata",
+          riga_hold(hx)["stato"])
 
     # IL SERVER RIPARTE: resta solo il database. L'orologio, quello vero,
     # fa il primo giro appena parte.

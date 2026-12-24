@@ -172,7 +172,7 @@ Per pagare e per incassare serve un wallet Lightning tuo. Ne esistono tanti, gra
 <!-- pezzo libro-025 | libro -->
 ## Libro · Comprare nel mercatino (3/68)
 
-4. I sats entrano nel deposito di garanzia. Il venditore viene avvisato, sa di essere pagato, ma i sats non sono ancora suoi. Se paghi in Lightning, il tuo wallet può mostrare il pagamento «in attesa» (o in sospeso) per qualche ora, al massimo 6 (dal 24 dicembre 2026): è normale, non devi pagare di nuovo, e il bot ti scrive fino a che ora. Se l'ordine si annulla prima, i sats tornano da soli senza commissioni. Quando il venditore spedisce, o passata quell'ora, il pagamento si completa.
+4. I sats entrano nel deposito di garanzia. Il venditore viene avvisato, sa di essere pagato, ma i sats non sono ancora suoi. Se paghi in Lightning, il tuo wallet può mostrare il pagamento «in attesa» (o in sospeso) per qualche ora, al massimo 6 (dal 24 dicembre 2026): è normale, non devi pagare di nuovo, e il bot ti scrive fino a che ora. Se l'ordine si annulla prima, i sats tornano da soli senza commissioni. Quando il venditore segna la spedizione o la consegna, o passata quell'ora, il pagamento si completa. Chi vende può leggere «Aspetta a spedire: il pagamento non è ancora al sicuro nel deposito. Riprova fra qualche minuto.»: non si è riusciti a completarlo in quel momento, si riprova dopo qualche minuto e fino ad allora non si spedisce.
 5. Il venditore spedisce e segna il corriere col tracciamento, oppure vi accordate per il ritiro, oppure ti consegna il codice dentro l'ordine.
 6. Quando l'oggetto è arrivato ed è come promesso, lo confermi dall'ordine, nella scheda «Ordini». Solo in quel momento i sats passano al venditore.
 

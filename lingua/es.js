@@ -14865,6 +14865,8 @@
   "Troppe richieste da questo accesso: ricomincia il login": "Demasiadas solicitudes desde este acceso: empieza de nuevo el login",
   "Fermati: non spedire e non consegnare.": "Para: no envíes ni entregues nada.",
   "Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "El pago de este pedido ha vuelto a quien compró. El equipo lo sabe y te escribirá.",
+  "Fermati: non spedire e non consegnare. Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "Para: no envíes ni entregues nada. El pago de este pedido ha vuelto a quien compró. El equipo lo sabe y te escribirá.",
+  "Aspetta a spedire: il pagamento non è ancora al sicuro nel deposito. Riprova fra qualche minuto.": "Espera antes de enviar: el pago todavía no está a salvo en el depósito. Vuelve a intentarlo en unos minutos.",
   "Il wallet può mostrarlo «in attesa» fino al {} alle {}: se l'ordine si annulla prima, i sats tornano da soli, senza commissioni. Poi passano nel deposito di garanzia come sempre.": "El wallet puede mostrarlo «en espera» hasta el {} a las {}: si el pedido se anula antes, los sats vuelven solos, sin comisiones. Luego pasan al depósito de garantía como siempre.",
   "La disputa è stata decisa a tuo favore": "La disputa se ha decidido a tu favor",
   "Solo il venditore può scegliere lo sconto": "Solo el vendedor puede elegir el descuento",

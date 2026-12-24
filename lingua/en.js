@@ -14873,6 +14873,8 @@
   "Troppe richieste da questo accesso: ricomincia il login": "Too many requests from this login: start the login again",
   "Fermati: non spedire e non consegnare.": "Stop: don't ship or hand anything over.",
   "Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "The payment for this order has gone back to the buyer. The staff knows and will write to you.",
+  "Fermati: non spedire e non consegnare. Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "Stop: don't ship or hand anything over. The payment for this order has gone back to the buyer. The staff knows and will write to you.",
+  "Aspetta a spedire: il pagamento non è ancora al sicuro nel deposito. Riprova fra qualche minuto.": "Don't ship yet: the payment isn't safe in the deposit yet. Try again in a few minutes.",
   "Il wallet può mostrarlo «in attesa» fino al {} alle {}: se l'ordine si annulla prima, i sats tornano da soli, senza commissioni. Poi passano nel deposito di garanzia come sempre.": "The wallet may show it as “pending” until {} at {}: if the order is cancelled before then, the sats come back by themselves, without fees. Then they move into the escrow deposit as always.",
   "La disputa è stata decisa a tuo favore": "The dispute was decided in your favour",
   "Solo il venditore può scegliere lo sconto": "Only the seller can choose the discount",

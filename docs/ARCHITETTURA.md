@@ -41076,7 +41076,9 @@ il foglio `estrazioneSheet`).
   (LookupInvoice col macaroon delle cauzioni); `giro_hold_mercatino` nel
   battito dei dieci minuti (il primo appena parte il server) salda
   all'ora (`hold_salda_entro`) e, senza aspettarla, se l'ordine è già
-  spedito o consegnato; scioglie le hold degli ordini morti; scopre
+  spedito o consegnato; «Spedito» e la consegna del codice a mano
+  saldano nel momento del tocco (`_mhold_prima_di_consegnare`), e senza
+  saldo rispondono 503 e l'ordine resta 'locked'; scioglie le hold degli ordini morti; scopre
   quelle cadute da sole (`_mhold_caduta`) e lo dice a chi vende. La
   bolt11 di una hold vive `HOLD_BOLT11_S` (24 ore), ma si può pagare
   solo per 15 minuti (`scadenza_fattura_hold`); `_rimborsa_compratore` scioglie

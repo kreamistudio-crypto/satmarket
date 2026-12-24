@@ -19759,8 +19759,10 @@ async def invoice_pagata(payment_hash: str, cassaforte: str) -> bool:
 #     24 dic 2026): certi wallet danno all'HTLC blocchi in piu', e le 20
 #     ore decise il 3 dic aspettano il nodo.
 # CHI VENDE NON SPEDISCE PER UN PAGAMENTO CHE SPARISCE (24 dic 2026):
-# legge «Hai venduto» da subito, quindi appena l'ordine e' spedito o
-# consegnato il giro salda senza aspettare l'ora; e se la hold cade (il
+# legge «Hai venduto» da subito, quindi quando segna la consegna si salda
+# in quel momento, e senza saldo la consegna non si segna
+# (`_mhold_prima_di_consegnare`); le consegne che partono da sole
+# (scorta, ebook, abbonamento, ₿rum ₿rum) le salda il giro dopo; e se la hold cade (il
 # nodo spento per ore) lo dice al primo giro a lui, oltre che allo staff.
 # LA FATTURA DELL'ORDINE MUORE COME SEMPRE dopo 15 minuti, anche se la
 # bolt11 dice 24 ore: la colonna `fattura_hold` dell'ordine lo dice alla
@@ -20168,6 +20170,49 @@ async def _mhold_prima_di_pagare(o) -> None:
             return
     raise LnbitsMuto(f"pagamento in sospeso {riga['stato']}: i sats "
                      f"dell'ordine non sono ancora nella cassaforte")
+
+
+_MHOLD_TASK = set()               # il riferimento tiene vivi i saldi in corso
+MHOLD_ATTESA_CONSEGNA_S = 12      # quanto aspetta chi preme «Spedito»
+
+
+async def _mhold_prima_di_consegnare(o) -> None:
+    """Chi vende segna la consegna (spedito, a mano, il codice digitale):
+    se il pagamento e' ancora in sospeso lo si incassa ADESSO, e senza
+    incasso la consegna non si segna (24 dic 2026). Basta che LND abbia
+    saldato, da li' i sats non tornano piu' indietro: LNbits puo'
+    registrarli dopo. Il saldo va avanti anche se qui si smette di
+    aspettare. ALZA HTTPException; se torna, l'ordine e' ancora quello
+    letto da chi chiama, che scrive senza altri await in mezzo."""
+    riga = _mhold_riga(_campo(o, "payment_hash", "") or "")
+    if not riga:
+        return
+    h = riga["payment_hash"]
+    async with _lucchetti_ordine[int(o["id"])]:
+        if riga["stato"] == "aperta":
+            await _mhold_tenuta(h)
+        if (_mhold_riga(h) or riga)["stato"] in ("tenuta", "saldando"):
+            t = asyncio.create_task(_mhold_salda(h))
+            _MHOLD_TASK.add(t)
+            t.add_done_callback(_MHOLD_TASK.discard)
+            await asyncio.wait({t}, timeout=MHOLD_ATTESA_CONSEGNA_S)
+    con = db()
+    fresco = con.execute("SELECT stato, aggiornato FROM ordini WHERE id=?",
+                         (int(o["id"]),)).fetchone()
+    con.close()
+    if (not fresco or fresco["stato"] != o["stato"]
+            or fresco["aggiornato"] != o["aggiornato"]):
+        raise HTTPException(409, "L'ordine è cambiato mentre lo segnavi: "
+                                 "riaprilo e riprova")
+    stato = (_mhold_riga(h) or riga)["stato"]
+    if stato in ("persa", "annullata"):
+        raise HTTPException(409, "Fermati: non spedire e non consegnare. Il "
+                                 "pagamento di quest'ordine è tornato a chi "
+                                 "ha comprato. Lo staff lo sa e ti scrive.")
+    if stato != "saldata":
+        raise HTTPException(503, "Aspetta a spedire: il pagamento non è "
+                                 "ancora al sicuro nel deposito. Riprova fra "
+                                 "qualche minuto.")
 
 
 async def giro_hold_mercatino() -> None:
@@ -81444,6 +81489,14 @@ async def segna_spedito(ordine_id: int, req: Request,
                                  "per il corriere: il codice di ritiro "
                                  "arriverà a te. Togli la spunta, spedisci "
                                  "e poi incolla il codice nell'ordine")
+    # IL PAGAMENTO IN SOSPESO SI INCASSA QUI (24 dic 2026), a controlli
+    # finiti: senza incasso il pacco non si segna partito. Dai globali e
+    # con keys(), per i banchi che ritagliano questa funzione
+    _incassa_hold = globals().get("_mhold_prima_di_consegnare")
+    if _incassa_hold and "fattura_hold" in o.keys() and o["fattura_hold"]:
+        con.close()
+        await _incassa_hold(o)
+        con = db()
     adesso = int(time.time())
     diretta_ts = adesso if (busta_diretta and o["via_punto"]
                             and not altrove) else 0
@@ -84349,6 +84402,14 @@ async def consegna_digitale(ordine_id: int, req: Request,
         raise HTTPException(400, "Questo ebook l'ha già consegnato "
                                  "Barattolo: una nuova edizione si carica "
                                  "da «Modifica» dell'annuncio")
+    # il gemello di segna_spedito: un codice visto non torna indietro,
+    # quindi prima si incassa il pagamento in sospeso
+    _incassa_hold = globals().get("_mhold_prima_di_consegnare")
+    if (_incassa_hold and o["stato"] == "locked"
+            and "fattura_hold" in o.keys() and o["fattura_hold"]):
+        con.close()
+        await _incassa_hold(o)
+        con = db()
     # UN CODICE ALLA VOLTA (16 nov 2026): da due pezzi in su un riquadro
     # per pezzo, col suo ramo — la ricevuta qui sotto (`consegnato`)
     # guarda il campo unico, e sui riquadri il confine e' l'ultimo

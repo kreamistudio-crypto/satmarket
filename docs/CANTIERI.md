@@ -105492,3 +105492,17 @@ SCARTATO. Riprovare da soli all'infinito: il giro è del nodo, e chi compra deve
 PROVATO. `prove_wallet_non_risponde`, il motore 4-sexies, `prove_ritocchi_scambio` e `prove_p2p_eventi`, con le controprove; il foglio e la pagina visti in Chromium a 390 px, nelle altre quattro lingue nessuna frase resta in italiano. Mai provato dal vivo con un wallet che tace.
 
 DA SAPERE. Su un dispositivo che lo stato l'ha preso solo dall'archivio del server (senza il messaggio del coordinatore) il motivo si legge, ma «Riprova» non c'è: resta «Usa l'indirizzo dei tuoi incassi».
+
+## «Spedito» incassa subito il pagamento in sospeso (24 dic 2026, cantiere spedito-salda; manutenzione, senza issue)
+
+PERCHÉ. Col cantiere qui sopra il sospeso si saldava entro dieci minuti DOPO lo spedito: se in quel momento il pagamento era già caduto, il pacco era partito. Il coordinatore ha chiesto di incassare nello stesso tocco.
+
+COSA CAMBIA. Quando chi vende preme «Spedito», «consegnato a mano» o consegna il codice digitale, il server salda prima la hold e segna la consegna solo a saldo riuscito (`_mhold_prima_di_consegnare`). Se il saldo non riesce: «Aspetta a spedire: il pagamento non è ancora al sicuro nel deposito. Riprova fra qualche minuto.» Se i sats sono già tornati a chi compra: «Fermati: non spedire e non consegnare…», e lo staff lo sa.
+
+DECISO. (1) Basta che LND abbia saldato: da lì i sats non tornano più indietro, e LNbits può registrarli dopo. (2) Chi preme aspetta al più 12 secondi; il saldo va avanti da solo. (3) Il saldo viene dopo i controlli di «Spedito», così un corriere sbagliato non consuma l'annullo gratis. (4) Dopo il saldo l'ordine si rilegge: se intanto è cambiato (un annullo) la consegna non si segna.
+
+NON TOCCATO. Le consegne che partono da sole appena si paga (scorta di codici, ebook, abbonamento, WooCommerce) e il primo passaggio di ₿rum ₿rum, che lo firma chi guida: le salda il giro, entro dieci minuti. Le prime partono a pagamento appena arrivato, con ore davanti.
+
+QUEL CHE RESTA. Chi porta il pacco in posta PRIMA di premere «Spedito»: il server non lo può sapere, e il primo avviso dice ancora «Hai venduto».
+
+PROVATO. `collaudo_hold_mercatino`, scena 10, con le controprove. Mai visto dal vivo.
