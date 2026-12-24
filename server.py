@@ -191203,7 +191203,7 @@ def bitpost_quota_motivo(quota, totale: int) -> str:
     if q != quota and str(q) != str(quota):
         return "quota non valida"
     if q < 0 or q > totale:
-        return f"la tua quota va da 0 a {totale / 100:g}%"
+        return "quota non valida"
     return ""
 
 

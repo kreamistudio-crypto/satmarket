@@ -55,7 +55,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST https://collaudo.barattolo.stor
 | 17 | A | **Silenzio**: dopo il passo 12 di un ordine, A NON tocca niente per 36 ore | L'ordine diventa «Confermato» da solo e B può incassare | — | testnet (+ forse una carta) |
 | 18 | B poi A | **«Vendi gift card»**: B pubblica un annuncio (quota e massimo); A lo trova e tocca «🔒 Compra in sicurezza» | L'ordine nasce già preso da B; B riceve l'avviso; l'annuncio sparisce | Un secondo tocco sullo stesso annuncio dice che non c'è più | — (poi come il passo 10 se si va avanti) |
 | 19 | A | **Pagamento storto** (ordine nuovo, solo testnet): (a) paga MENO dei sats chiesti; (b) su un altro ordine, paga DUE volte | Scrivi cosa succede, parola per parola: che stato mostra l'app, che avvisi arrivano, che cosa dice Bitpost | Questo comportamento lo decide Bitpost, non noi: serve sapere cosa fa per scriverlo nell'app | testnet |
-| 20 | Andrea e Alan | **La prima prova vera in produzione**: solo dopo la promozione, con le chiavi di produzione di Gabriele messe dal pannello e la leva con «Solo gli admin». Un giro intero (passi 4, 7, 10, 11, 12, 13, 14) | Come sul collaudo | Il webhook arriva su barattolo.store | **Veri**: il taglio più piccolo sopra il minimo Bitcoin (il 20 nov era 42 €), più il 5% di commissione di Bitpost e le fee della rete |
+| 20 | Andrea e Alan | **La prima prova vera in produzione**: solo dopo la promozione, con le chiavi di produzione di Gabriele messe dal pannello e la leva con «Solo gli admin». Un giro intero (passi 4, 7, 10, 11, 12, 13, 14) | Come sul collaudo | Il webhook arriva su barattolo.store | **Veri**: il taglio più piccolo sopra il minimo Bitcoin (il 20 nov era 42 €), più la commissione di Bitpost e le fee della rete |
 
 ## Quanto costa
 

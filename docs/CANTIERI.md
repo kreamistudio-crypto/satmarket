@@ -105392,3 +105392,12 @@ SCARTATO. Togliere il codice delle tre mappe: senza, la leva spenta non avrebbe 
 PROVATO. `prove_mappa_unica` con controprove (ingressi e leva spenta). In Chrome headless col server vero in locale, senza rete: tredici pagine per tre misure (320, 390, PC), ogni ingresso toccato davvero, niente sotto e niente sopra, ritorno alla pagina di partenza; a leva spenta le tre mappe di prima e nessun ingresso nuovo.
 
 DA GUARDARE dal vivo: dentro Telegram su un telefono vero.
+
+## Gift card: la commissione senza percentuale (24 dic 2026, cantiere 93-commissione-giftcard, issue #93)
+
+Richiesta del proprietario del prodotto: la commissione di Bitpost non è fissa (dal 4 all'8%), si dice solo che c'è.
+
+COSA CAMBIA. In tutta la pagina delle gift card e nelle card P2P le percentuali sono diventate parole (`gcParte`: niente, meno di metà, metà, più di metà, tutta), in italiano e nelle quattro traduzioni. Lo slider resta. L'errore del server sulla quota non nomina più il totale. Il libro di Tappo ha il suo paragrafo.
+
+NON TOCCATO, DA DECIDERE. I conti assumono un totale fisso: `BITPOST_QUOTA_TOTALE = 500` (config e server) fa da estremo dello slider, va a Bitpost come `expected_published_fee` e `selected_fee`, e in pagina dà i sats di «La tua commissione», «Tu paghi» e «Ricevi». Se Bitpost cambia la sua, la creazione risponde `fee_changed` e la leva va corretta dal pannello (dove resta in centesimi di punto, solo per lo staff).
+
