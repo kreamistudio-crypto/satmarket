@@ -178,7 +178,7 @@ le buste sul server non ci sono piu': si riparte
 chiave ritrovata dalla copia sigillata, la chat continua qui
 💬 [p2p] chat: il ritiro non riesce (
 si dice connesso ma non risponde: lo richiudo
---da:{};--a:{};--tinta:{}
+--da:{};--a:{};--tinta:{};--qui:{};--f:{}
 # il nome della lingua nel cassetto «🌐 Lingua» resta nella sua lingua
 🇮🇹 Italiano
 # la modalità del codice QR (qrcode-generator): codice, non testo
