@@ -17054,6 +17054,8 @@ def prove_ssrf_redirect():
     stessa rete. E l'import da Nostr non aveva guardie affatto — e
     gira DENTRO il server ogni ora."""
     print("\n[il redirect ricontrollato]")
+    import http.client
+    import io
     import ipaddress
     import urllib.error
     import urllib.request
@@ -17072,6 +17074,7 @@ def prove_ssrf_redirect():
             return [(2, 1, 6, "", (ip, 0))]
 
     amb = {"urllib": urllib, "socket": _Dns, "ipaddress": ipaddress,
+           "io": io, "http": http, "time": time,
            "urlparse": urlparse, "print": lambda *a, **k: None}
     exec(pezzo("url_foto_ammesso"), amb)
     i = _SORGENTE.index("class _RedirectControllato")
@@ -17108,6 +17111,10 @@ def prove_ssrf_redirect():
           salto("file:///etc/passwd"))
     prova("un salto onesto si segue come sempre", "seguito",
           salto("http://pubblico.tld/altra.jpg"))
+    partenza.limite = "lo stesso"
+    prova("...e il limite di tempo e peso lo segue nel salto", "lo stesso",
+          guardia.redirect_request(partenza, None, 302, "Found", _Testa(),
+                                   "http://pubblico.tld/altra.jpg").limite)
 
     # --- SENTINELLE -------------------------------------------------
     # Uno scaricatore solo: se ne ricompare un altro con urlopen nudo,
@@ -17126,7 +17133,7 @@ def prove_ssrf_redirect():
     # (dal 14 nov 2026, secondo audit, in coda c'e' anche il giudice
     # della firma per OGNI evento: prove_audit_pagamenti_2)
     prova("sentinella: l'import orario riceve lo scaricatore del server",
-          True, "vaglio, scarica_foto_url, cambio_import,\n"
+          True, "vaglio, _GiroFoto(), cambio_import,\n"
           "                pulisci=spoglia_metadati, relays=relays,"
           in _SORGENTE)
     imp = open("importa_nostr.py", encoding="utf-8").read()
@@ -20074,7 +20081,8 @@ def prove_nome_da_nostr():
                "_scrivi_avatar": lambda tg_id, nome: None,
                # la foto che non si scarica (None) adesso si riprova
                # presto: vedi prove_foto_nostr_relay_muti
-               "_riprova_avatar_presto": lambda tg_id: None,
+               "_riprova_avatar_presto": lambda tg_id, fra_s=0: None,
+               "FOTO_LINK_RIPROVA_ORE": 24,
                "asyncio": __import__("asyncio"),
                "_salva_avatar": lambda negozio, raw: "",
                "print": lambda *a, **k: None}
@@ -20205,7 +20213,10 @@ def prove_foto_nostr_relay_muti():
     def foto_da(profilo, scaricata):
         amb = {"url_foto_ammesso": lambda u: u.startswith("https://"),
                "scarica_foto_import": lambda u: scaricata,
-               "asyncio": asyncio}
+               "FOTO_LINK_TEMPO_S": 25, "FOTO_LINK_INSIEME": 1,
+               "FOTO_LINK_CODA": 40, "_POOL_FOTO": None,
+               "_POOL_FOTO_DENTRO": {"n": 0}, "asyncio": asyncio}
+        exec("async " + pezzo("_nel_pool_foto"), amb)
         exec("async " + pezzo("_foto_profilo_nostr"), amb)
         return asyncio.new_event_loop().run_until_complete(
             amb["_foto_profilo_nostr"](profilo))
@@ -20255,7 +20266,9 @@ def prove_foto_nostr_relay_muti():
                "_foto_profilo_telegram": _foto_tg,
                "_foto_profilo_nostr": _foto_ns,
                "_scrivi_avatar": lambda t, nome: fatti.append(("avatar", nome)),
-               "_riprova_avatar_presto": lambda t: fatti.append(("riprova", t)),
+               "_riprova_avatar_presto": lambda t, fra_s=0: fatti.append(
+                   ("riprova", t, fra_s) if fra_s else ("riprova", t)),
+               "FOTO_LINK_RIPROVA_ORE": 24,
                "asyncio": __import__("asyncio"),
                "_salva_avatar": lambda negozio, raw:
                    ("av_ab12cd34_NUOVA.jpg" if raw else ""),
@@ -20272,7 +20285,8 @@ def prove_foto_nostr_relay_muti():
     prova("nativo, hanno risposto tutti e il profilo non c'e': la foto se "
           "ne va (e' un fatto)", [("avatar", "")], mondo(-5, "", {}))
     prova("nativo, profilo col nome e la foto che non si scarica: il nome "
-          "si scrive, la foto resta", [("nome", "Ada"), ("riprova", -5)],
+          "si scrive, la foto resta, e si riprova il giorno dopo",
+          [("nome", "Ada"), ("riprova", -5, 86400)],
           mondo(-5, "", PROF, foto_ns=None))
     prova("nativo, profilo senza foto: la foto se ne va",
           [("nome", "Ada"), ("avatar", "")],
@@ -61170,7 +61184,7 @@ def prove_racconti_bozza():
     _ddl = re.search(r"CREATE TABLE IF NOT EXISTS sponsor_entrate\(.*?\n    \);", src, re.S).group()
     _c0.execute(re.sub(r"--[^\n]*", "", _ddl)); _c0.commit(); _c0.close()
     _tav_en.pop("racconto_pubblicato:senza", None)
-    _amb_en.update({"db": _apri_en, "time": time, "re": re, "_SECCHI": {},
+    _amb_en.update({"db": _apri_en, "time": time, "re": re, "_SECCHI": {}, "SECCHI_MAX": 20000,
                     "print": lambda *a, **k: None})
     _amb_en["RACCONTI_NEGOZI"]["strano"] = {"negozio": "x", "blocchi": [
         dict(_foto_b, link="https://evil.example/x")]}
@@ -65637,6 +65651,10 @@ LEVE_INTERNE = frozenset("""
     AVVISO_PRESTOLO
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
     P2P_BLOCCO_AUTO_MAX_EURO SALVADANAIO_ALLARME_USCITE_EURO SALVADANAIO_RITIRI_CARI_SATS
+    FOTO_LINK_MAX_BYTE FOTO_LINK_MAX_PIXEL FOTO_LINK_TEMPO_S FOTO_LINK_INSIEME
+    FOTO_LINK_GIRO_S CORPO_NORMALE_MAX CORPO_NORMALE_TEMPO_S
+    CORPO_FOTO_TEMPO_S CORPO_PAUSA_MAX_S CORPI_FOTO_INSIEME_BYTE CORPI_PER_IP
+    IMPORT_DISCO_LIBERO_BYTE
     DB_BUSY_TIMEOUT DISCO_ALLARME_PERCENTO DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
     IMPARA_BITCOIN_LINK IMPARA_BITCOIN_NOME LINK_DESCRIZIONE_AMMESSI
     LINK_PAGAMENTO LINK_PAGAMENTO_ATTESA_ORE LINK_PAGAMENTO_VENDITE_FIDATE
@@ -116497,7 +116515,7 @@ def prove_letture_relay_collaudo():
                "cambio_per_import": lambda: {},
                "venditori_nostr_attivi": lambda: [("npub1banco", -5)],
                "_vaglio_nostr": lambda loop, npub, venditore_id: None,
-               "scarica_foto_url": None, "spoglia_metadati": None,
+               "_GiroFoto": lambda: None, "spoglia_metadati": None,
                # (14 nov 2026, secondo audit) il giudice della firma
                "verifica_firma_nostr": lambda e: True,
                "DB": "banco.db", "_apri_revisioni": _niente,
@@ -123043,6 +123061,8 @@ def prove_connettore_interrompibile():
         g["_fotografa_catalogo"] = _foto_finta
         mod.riconcilia_connettore = riconcilia
         g.update({"_APRITORE_API": Apritore(),
+                  "_LimiteScarico": lambda t, b: None,
+                  "_GiroFoto": lambda: None,
                   "url_api_ammesso": lambda u: True,
                   "TETTO_RISPOSTA_API": 10**6,
                   # il tetto della chiamata intera e il pool dei lettori
@@ -123267,6 +123287,7 @@ def prove_lettore_negozi_in_tempo():
                   "MSG_RIGA_NON_GIUDICATA": "x",
                   "MAX_NUOVI_CONNETTORE_GIRO": 30,
                   "venditore_puo_digitale": lambda tg_id: True,
+                  "_GiroFoto": lambda: None,
                   "_salva_foto_connettore": lambda *a: None})
         exec("async " + pezzo("_un_connettore"), g)
         c = {"id": 3, "fonte": "woo", "credenziali": "",
@@ -123332,6 +123353,7 @@ def prove_lettore_negozi_in_tempo():
     def tubo(apritore, tetto_s):
         g = {"time": _t, "urllib": _ul, "json": _json, "_SI_CHIUDE": _th.Event(),
              "url_api_ammesso": lambda u: True, "_APRITORE_API": apritore,
+             "_LimiteScarico": lambda t, b: None,
              "TETTO_RISPOSTA_API": 10**6, "CHIAMATA_NEGOZIO_MAX_S": tetto_s,
              "FETTA_RISPOSTA_API": 4,
              "SpegnimentoInCorso": type("SpegnimentoInCorso", (Exception,), {})}
@@ -123372,6 +123394,7 @@ def prove_lettore_negozi_in_tempo():
           (200, 400), (stato, len(corpo.get("x", ""))))
     g4 = {"time": _t, "urllib": _ul, "json": _json, "_SI_CHIUDE": _th.Event(),
           "url_api_ammesso": lambda u: True,
+          "_LimiteScarico": lambda t, b: None,
           "_APRITORE_API": apritore_goccia(b"a" * 50, 0),
           "TETTO_RISPOSTA_API": 20, "CHIAMATA_NEGOZIO_MAX_S": 30,
           "FETTA_RISPOSTA_API": 8,
@@ -133699,6 +133722,7 @@ def prove_x_risonanza():
         return b"\xff\xd8jpeg", "image/jpeg"
     amb["_x_chiama"] = x_finto
     amb["_x_scarica"] = scarica_finto
+    amb.update(asyncio=_aio, X_MEDIA_TEMPO_S=600)
     con = db()
     ev = nota(id="33" * 32, content="In prova " + foto[0], created_at=1700000001)
     amb["_x_accoda"](con, ev)
@@ -169593,6 +169617,8 @@ def prove_freni():
            # (18 dic 2026, inpost-punti-veri) cercare un punto InPost
            "inpost_cerca": (60, 3600),
            "inpost_controlla": (60, 3600),
+           # lo ZIP delle foto dell'import (24 dic 2026), per persona
+           "import_zip": (20, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),
@@ -169650,6 +169676,20 @@ def prove_freni():
     passa("fresco", 1, 10, 2000.0)
     prova("il dizionario non cresce per sempre: oltre ventimila si sfoltisce", True,
           len(amb["_SECCHI"]) < 20000)
+    # (24 dic 2026) il registro pieno: ognuno con la sua finestra
+    amb["_SECCHI"].clear()
+    passa("lungo:1", 1, 3600, 1000.0)
+    for k in range(20010):
+        passa(f"corto:{k}", 1, 10, 1000.0 + k / 10000)
+    prova("a registro pieno ogni freno tiene i suoi conti", False,
+          passa("lungo:1", 1, 3600, 1003.0))
+    prova("...ed escono le voci piu' vecchie di quel freno", (False, True),
+          ("corto:0" in amb["_SECCHI"], "corto:20009" in amb["_SECCHI"]))
+    passa("corto:nuovo", 1, 10, 1500.0)
+    for k in range(20010):
+        passa(f"altro:{k}", 1, 9999, 1500.0)
+    prova("...una voce scaduta si giudica con la SUA finestra", (True, False),
+          ("lungo:1" in amb["_SECCHI"], "corto:20009" in amb["_SECCHI"]))
     amb["_SECCHI"].clear()
 
     # --- il freno: 429 al tetto, niente freno senza «chi» ------------------
@@ -169697,6 +169737,10 @@ def prove_freni():
     prova("un IP «di documentazione» (198.51.100.x) per ipaddress e' privato: niente", "",
           ip_di(richiesta("barattolo.store", "198.51.100.7")))
     prova("spazzatura nell'header: niente", "", ip_di(richiesta("barattolo.store", "non-un-ip")))
+    prova("un IPv6 vale per la sua /64, un IPv4 vestito da IPv6 torna IPv4",
+          ["2a01:4f8:1:2::/64", "2a01:4f8:1:2::/64", "8.8.8.8"],
+          [ip_di(richiesta("barattolo.store", x)) for x in
+           ("2a01:4f8:1:2::1", "2a01:4f8:1:2:ffff::9", "::ffff:8.8.8.8")])
 
     # --- gli ordini aperti --------------------------------------------------
     con = sqlite3.connect(":memory:")
@@ -170321,6 +170365,7 @@ def prove_negozi_grandi():
              "_connettore_in_errore": in_errore,
              "_chiudi_giro_connettore": chiudi,
              "_salva_foto_connettore": lambda *a: None,
+             "_GiroFoto": lambda: None,
              "venditore_puo_digitale": lambda tg_id: True,
              # la categoria delle righe (16 nov 2026): qui si contano
              # nascite e giudizi, la categoria ha la sua sezione
@@ -225421,7 +225466,10 @@ def prove_relay_risolti():
             TLS.append((server_hostname, self.check_hostname, self.verify_mode))
             if server_hostname in CERT_ROTTI:
                 raise _CertRotto("certificate verify failed")
-            return ("tls", grezza, server_hostname)
+            return _PresaTls(("tls", grezza, server_hostname))
+
+    class _PresaTls(tuple):       # una tupla che accetta la sua scadenza
+        entro = None
 
     amb = {"urlparse": _urlparse, "ipaddress": _ipa, "re": re,
            "socket": _t.SimpleNamespace(AF_INET=2, AF_INET6=10, SOCK_STREAM=1,
@@ -225430,6 +225478,7 @@ def prove_relay_risolti():
            # certificato che `_presa_esterna` riconosce
            "ssl": _t.SimpleNamespace(create_default_context=_Contesto,
                                      SSLCertVerificationError=_CertRotto),
+           "_PresaAScadenza": object, "PRESA_ESTERNA_TOTALE_S": 15, "time": time,
            "_certificato_rifiutato": lambda relay, e: DETTI_CERT.append(relay),
            "_risolvi_relay": _risolvi}
     exec(re.search(r"\n(_FORMA_TLD = [^\n]*)\n", src).group(1), amb)
@@ -227287,7 +227336,7 @@ console.log(JSON.stringify(R));""")
     ag = {"FORMA_CHAT_CONTATTA": forma, "FORMA_CHAT_MERCATINO": _re.compile(r"^m[1-9][0-9]{0,11}$"),
           "FORMA_CHAT_ONCHAIN": _re.compile(r"^bar-onchain-[0-9a-f]{16}$"),
           "P2P_CHAT_PRESENTE_S": 20, "P2P_CHAT_AVVISI_MAX": 30, "CONTATTA_AVVISI_GIORNO": 2,
-          "_SECCHI": {}}
+          "_SECCHI": {}, "SECCHI_MAX": 20000}
     for nome in ("_secchio_passa", "_contatta_avviso_testo", "_chat_p2p_avviso"):
         exec(pezzo(nome), ag)
     cc = sqlite3.connect(":memory:")
@@ -237985,7 +238034,7 @@ def _banco_assistente(**leve):
            "bot_api": bot_api, "notifica_admin": notifica_admin,
            "e_admin": lambda t: t == 999,
            "_link_casa_telegram": lambda: "https://barattolo.store",
-           "_SECCHI": {},
+           "_SECCHI": {}, "SECCHI_MAX": 20000,
            # le leve vicine che i NUMERI DI OGGI leggono
            "COMMISSIONE_PERCENTO": 0, "PROTEZIONE_PERCENTO": 0,
            "INVOICE_EXPIRY": 900, "ORE_CONFERMA": 72,
@@ -252476,7 +252525,7 @@ def prove_salvadanaio_ammessi():
                "HTTPException": HTTPException,
                "_frena": lambda nome, chi: b.frenati.append((nome, chi)),
                "via_euro_ammesso": lambda t: b.vede[0],
-               "_SECCHI": {}, "FRENI": {"salvadanaio_fase2_avvisi": (3, 3600)},
+               "_SECCHI": {}, "SECCHI_MAX": 20000, "FRENI": {"salvadanaio_fase2_avvisi": (3, 3600)},
                "verifica_utente": lambda dati, sess="": {"id": int(dati)},
                "salvadanaio_oc_attivo": lambda: False,
                "salvadanaio_oc_per": lambda t: False,
@@ -259340,10 +259389,55 @@ def prove_audit_giro12():
            "not rimborso_vero:" in codice(pezzo("_onchain_psbt_giudica"))])
     prova("il DNS delle foto da un URL gira fuori dal giro, col suo freno",
           [True, True, True, True],
-          ["await asyncio.to_thread(url_foto_ammesso, v)" in srv,
-           "await asyncio.to_thread(url_foto_ammesso, url)" in srv,
+          ["await _url_import_ammesso(v, host_visti, entro_host)" in srv,
+           srv.count("await _nel_pool_foto(url_foto_ammesso, url, attesa_s=") == 2,
            '_frena("import_prepara", user["id"])' in srv,
            '_frena("avatar_scelta", user["id"])' in srv])
+
+
+def prove_limiti_richieste():
+    """I LIMITI DELLE RICHIESTE E DELLE FOTO DA UN LINK (24 dic 2026,
+    cantiere limiti-richieste). Il giro vero, a server acceso, sta in
+    collaudo_limiti_richieste.py; qui il tetto di ogni rotta, e le
+    sentinelle sui posti dove i limiti sono appesi."""
+    print("\n📏 I limiti delle richieste e delle foto da un link")
+    i = _SORGENTE.index("CORPO_MAX = 128")
+    amb = {"re": re, "CORPO_NORMALE_MAX": 1024 * 1024}
+    exec(_SORGENTE[i:_SORGENTE.index("class _CorpoRifiutato", i)], amb)
+    tetto = amb["_tetto_corpo"]
+    mega = 1024 * 1024
+    prova("il tetto e' piccolo di serie, largo solo dove passano foto o file",
+          [(mega, False), (128 * mega, True), (128 * mega, True), (64 * mega, True),
+           (8 * mega, True), (32 * mega, True), (32 * mega, True),
+           (mega // 4, False), (16 * 1024, False)],
+          [tetto(p) for p in (
+              "/api/me", "/api/listings", "/api/listings/7/modifica",
+              "/api/import/zip", "/api/import/prepara", "/api/foto/anteprima",
+              "/api/admin/live/distintivo-7/immagine",
+              "/api/login/nostr", "/api/woo/cassa")])
+    prova("un pezzo di nome non basta per il tetto largo", (mega, False),
+          tetto("/api/listings/7/modifica/altro"))
+    # ogni forma dell'elenco e' una rotta che c'e' (con un numero al posto
+    # del parametro): una rinominata perderebbe il suo tetto in silenzio
+    rotte = {re.sub(r"\{[^}]*\}", "7", r) for r in re.findall(
+        r'^@app\.(?:post|put)\("([^"]+)"', _SORGENTE, re.M)}
+    larghe = {r for r in rotte if tetto(r)[1]}
+    prova("le rotte larghe sono queste diciassette, e nessun'altra", 17, len(larghe))
+    prova("l'apritore delle foto e quello dei negozi portano il limite",
+          (True, True, True),
+          ("_RedirectControllato, _HttpALimite, _HttpsALimite" in _SORGENTE,
+           "_NienteRedirect, _HttpALimite, _HttpsALimite" in _SORGENTE,
+           "req.limite = limite" in pezzo("scarica_foto_url")))
+    fuori = [r.strip()[:70] for r in codice(_SORGENTE).split("\n")
+             if "to_thread(scarica_foto" in r]
+    prova("nessuno scaricamento di foto nel pool di tutti", [], fuori)
+    oro = codice(pezzo("orologio"))
+    prova("l'orologio non aspetta il giro dei profili", (True, False),
+          ("asyncio.create_task(profili_nostr_in_sfondo())" in oro,
+           "await rinfresca_profili_nostr()" in oro))
+    prova("il collaudo gira nella CI", (True, True),
+          ("collaudo_limiti_richieste" in _collaudi_della_ci(),
+           "collaudo_limiti_richieste.py" in _compilati_dalla_ci()))
 
 
 def prove_audit_tornata_tutto():
@@ -259551,7 +259645,7 @@ def prove_audit_tornata_tutto():
           "_foto_anomala(raw)" in df and "with _FRENO_DECODIFICA:" in df
           and 'img.draft("RGB"' in df)
     prova("...e decodificati fuori dal loop", 2,
-          sc.count("await asyncio.to_thread(\n            _salva_avatar,")
+          sc.count("await asyncio.to_thread(_salva_avatar, u[")
           + sc.count("await asyncio.to_thread(_salva_banner,"))
     prova("miniatura e foto vuota passano dal freno", (True, True),
           ("with _FRENO_DECODIFICA:" in codice(pezzo("miniatura_jpeg")),
@@ -259655,10 +259749,13 @@ def prove_audit_tornata_tutto():
     class _H(Exception):
         def __init__(self, status_code, detail=""):
             self.status_code = status_code
-    i_t = sc.index("CORPO_MAX = ")
-    amb = {}
+    import hashlib as _hashlib
+    import shutil
+    i_t = sc.index("try:\n    from config import CORPO_NORMALE_MAX")
+    amb = {"re": re, "asyncio": asyncio, "time": time, "json": json,
+           "hashlib": _hashlib, "Request": lambda s: s, "_ip_di": lambda r: ""}
     exec(sc[i_t:sc.index("app.add_middleware(TettoCorpo)", i_t)], amb)
-    amb["CORPO_MAX"] = 100
+    amb["CORPO_NORMALE_MAX"] = 100
 
     def corpo(pezzi, lung=None):
         """Un giro ASGI col tetto: la rotta di cartone legge tutto il corpo
@@ -259682,6 +259779,8 @@ def prove_audit_tornata_tutto():
             await snd({"type": "http.response.start", "status": 200, "headers": []})
             await snd({"type": "http.response.body", "body": str(n).encode()})
         intest = [(b"content-length", str(lung).encode())] if lung else []
+        # senza lunghezza dichiarata il corpo arriva «chunked»
+        intest = intest or [(b"transfer-encoding", b"chunked")]
         asyncio.run(amb["TettoCorpo"](rotta)({"type": "http", "headers": intest},
                                           receive, send))
         return uscite[0]["status"]
@@ -259691,7 +259790,10 @@ def prove_audit_tornata_tutto():
     prova("...e il tetto sta sotto OGNI rotta", True,
           "app.add_middleware(TettoCorpo)" in sc)
     amb = {"IMPORT_ZIP": {}, "IMPORT_LAVORI": {}, "IMPORT_ZIP_PER_PERSONA": 3,
-           "IMPORT_ZIP_TOTALE_MAX": 10 ** 9, "os": os, "HTTPException": _H}
+           "IMPORT_ZIP_TOTALE_MAX": 10 ** 9, "os": os, "HTTPException": _H,
+           "IMPORT_ZIP_IN_CORSO": {}, "TETTO_ZIP_BYTES": 5 * 10 ** 7,
+           "IMPORT_DISCO_LIBERO_BYTE": 0, "IMPORT_DIR": ".", "shutil": shutil,
+           "MSG_CORPI_TROPPI": "troppi"}
     tolti = []
     amb["_percorso_zip"] = lambda t: "/non/esiste/" + t
     amb["_cancella_zip"] = tolti.append
@@ -261129,8 +261231,11 @@ def prove_foto_doppia():
     # ---- 6) i fili nel server ----
     def corpo(nome):
         return pezzo(nome)
-    prova("l'orologio fa il giro ogni dieci minuti", True,
-          "await giro_foto_doppie()" in src[src.index("async def orologio("):][:60000])
+    # (24 dic 2026) in un task suo, dietro al rinfresco dei profili
+    prova("l'orologio fa il giro ogni dieci minuti, senza aspettarlo", (True, True),
+          ("asyncio.create_task(profili_nostr_in_sfondo())"
+           in src[src.index("async def orologio("):][:60000],
+           "await giro_foto_doppie()" in pezzo("profili_nostr_in_sfondo")))
     prova("il giro dice ai moderatori gli ordini nascosti, in Moderazione", True,
           "_nascosti_foto_doppia_sync" in src[src.index("async def giro_foto_doppie("):][:2500]
           and 'await notifica_admin(testo, argomento="moderazione")' in src)
@@ -272924,7 +273029,7 @@ CATEGORIE = {
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
     nostr_da_telefono badge_nostr reputazione_nostr nip89_handler
     csp_prova ssrf_ln_address lnurl_incassi foto_anomala quattro_piccole runner_fisso
-    runner_vm node_fisso freni avviso_dm_nostr stampa_e_salti
+    runner_vm node_fisso freni limiti_richieste avviso_dm_nostr stampa_e_salti
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
@@ -279424,6 +279529,7 @@ def main():
               prove_audit_pagamenti_2,
               prove_audit_pagamenti_3,
               prove_audit_tornata_tutto,
+              prove_limiti_richieste,
               prove_audit_giro6,
               prove_audit_giro12,
               prove_ripubblica_p2p,

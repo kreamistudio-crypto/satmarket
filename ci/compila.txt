@@ -282,3 +282,4 @@ collaudo_sbaratto_liquidita.py
 collaudo_cashback_sbaratto.py
 collaudo_esito_certo.py
 collaudo_sbaratto_attesa.py
+collaudo_limiti_richieste.py
