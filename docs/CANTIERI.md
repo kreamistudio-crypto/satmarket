@@ -105430,3 +105430,19 @@ DECISO. (1) I giri guardano `payout_verso`, non lo stato: un pagamento da riprov
 SCARTATO. Vietare 'return_pending' dentro le due uscite: da lì si paga davvero, quando il moderatore cambia idea o il prestito torna a mano.
 
 PROVATO. `collaudo_disputa_cambia_strada` (decisione e pagamento insieme, decisione normale, pagamento normale, nuovo tentativo dopo un errore), con la controprova rossa, e `prove_disputa_cambia_strada`. Mai visto dal vivo.
+
+## Libri in prestito: niente $₿aratto, cauzione anche sopra il valore (24 dic 2026, cantiere 92-prestito-libri, issue #92)
+
+COM'ERA. La cauzione è il prezzo dell'annuncio, e la cassa rifiutava già il $₿aratto su un prestito (dal 13 dic). Restavano aperti gli ingressi: la commissione $₿aratto si poteva offrire su un libro in prestito, il filtro del $₿aratto lo mostrava, la ricerca di chi vende sats partiva (il no arrivava dopo) e sotto il codice di pagamento usciva «Non hai sats?». La cauzione era al massimo 50 €.
+
+COSA CAMBIA. (1) Quegli ingressi sono chiusi, sul server e nell'app; spegnere una commissione già offerta si può. (2) Senza cauzione il server dice «Scrivi la cauzione: è quello che va a te se il libro non torna», e l'app lo dice prima di mandare. (3) `PRESTITO_MAX_EURO` di serie è 0, nessun tetto: la leva resta. (4) Lo sconto automatico del negozio non tocca la cauzione: prima nel deposito finiva meno della cifra scritta da chi presta. (5) Una cauzione sopra la soglia «solo on-chain» si paga in Lightning, perché un prestito on-chain non si paga. (6) Chi vende un libro di carta vede sotto il prezzo il consiglio, facoltativo, di prestarlo. (7) I testi del prestito dicono «la cauzione» e non più «il valore del libro», nelle quattro lingue.
+
+DECISO DAL COMMITTENTE (24 dic): «la cauzione può essere più alta di 50 euro, si togli la scontistica per i prestiti». Rovescia il tetto di 50 € del 13 e del 21 dic.
+
+SCARTATO. Un secondo campo «quanto vale il libro» accanto alla cauzione: due cifre da spiegare, e i soldi ne usano una sola. Una cauzione già compilata nel consiglio: quanto alzarla lo decide chi presta.
+
+NON TOCCATO. Gli ordini in corso. Il testo dell'avviso del lancio (`testo_avviso_prestolo`), approvato da Andrea: dice ancora «blocca il valore del libro» e «spunta».
+
+PROVATO. `collaudo_prestolo`, scena 14, con le controprove: cauzione di 800 € su un libro che era in vendita a 30 €, rimborso e trattenuta al sat; la stessa cifra in vendita resta solo on-chain; il −20% del negozio vale sulla vendita e non sul prestito. `prove_sbaratto_articolo` per filtro, rotta e tasto.
+
+DA GUARDARE dal vivo: una fattura Lightning di centinaia di euro può non passare dal wallet di chi prende. Se nel config del VPS c'è `PRESTITO_MAX_EURO = 50` il tetto resta finché quella riga non cambia (docs/DA-FARE-ANDREA.md).

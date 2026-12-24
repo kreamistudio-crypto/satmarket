@@ -23704,6 +23704,8 @@ def _where_sbaratto(adesso: int, escludi: int = 0):
     cambio = cambio_noto_ora()
     tetto = sbaratto_tetto_articolo(cambio)
     sql = (" AND a.asta_base_sats=0"
+           # (24 dic 2026, #92) un prestito non si paga con $₿aratto
+           " AND COALESCE(a.prestito,0)=0"
            " AND NOT EXISTS (SELECT 1 FROM estrazioni ep WHERE "
            "ep.annuncio_id=a.id AND ep.stato IN ('aperta','attesa_blocco'))"
            " AND NOT EXISTS (SELECT 1 FROM utenti uf WHERE "
@@ -24156,6 +24158,10 @@ async def imposta_sbaratto_annuncio(annuncio_id: int, req: Request,
         if (a["asta_base_sats"] or 0) > 0:
             raise HTTPException(400, "Questo annuncio è all'asta: il prezzo "
                                      "lo fanno le puntate")
+        # (24 dic 2026, #92) un libro in prestito non si paga in euro:
+        # niente commissione da offrire (spegnerla si puo' sempre)
+        if p:
+            guardia_non_prestito(a, "paga con $₿aratto")
         p = sbaratto_imposta_annuncio(con, a, p)
         con.commit()
         negozio = sbaratto_percento(con, user["id"])
@@ -29750,6 +29756,12 @@ async def chiedi_via_euro(req: Request, x_tg_init_data: str = Header(""),
     adesso = int(time.time())
     con = db()
     try:
+        # (24 dic 2026, #92) il no arriva prima di disturbare chi vende
+        # sats: la cassa un prestito in euro lo rifiuterebbe dopo
+        a = con.execute("SELECT * FROM annunci WHERE id=?",
+                        (annuncio,)).fetchone()
+        if a:
+            guardia_non_prestito(a, "paga con $₿aratto")
         _tabelle_via_euro(con)
         con.execute(
             "UPDATE via_euro_richieste SET stato='annullato', aggiornato=? "
@@ -48195,6 +48207,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # del form Vendi. `globals()`: la leva nasce piu' giu' nel file
         risposta["prestolo"] = prestolo_per(user["id"] if user else 0)
         risposta["prestito_giorni"] = int(globals().get("PRESTITO_GIORNI", 40))
+        # (24 dic 2026, #92) il tetto della cauzione (0 = nessuno): «prestalo
+        # invece» si propone solo se una cauzione piu' alta del prezzo ci sta
+        risposta["prestito_max_euro"] = int(
+            globals().get("PRESTITO_MAX_EURO", 0) or 0)
         # ...e L'EBOOK DELL'AUTORE (16 dic 2026): il campo del file nel
         # form Vendi, col suo peso massimo
         risposta["ebook"] = bool(globals().get("EBOOK_ATTIVO", True))
@@ -58949,7 +58965,7 @@ def _leve_stato():
                   spento="il prestito dei libri è di tutti (l'avviso parte "
                          "quando sono di tutti anche le sezioni)"),
             _leva("Giorni del prestito", "PRESTITO_GIORNI", PRESTITO_GIORNI),
-            _leva("Valore massimo di un libro in prestito (€)",
+            _leva("Cauzione massima di un libro in prestito (€, 0 = nessun tetto)",
                   "PRESTITO_MAX_EURO", PRESTITO_MAX_EURO),
             _leva("Prestiti in corso per persona", "PRESTITO_MAX_IN_CORSO",
                   PRESTITO_MAX_IN_CORSO),
@@ -70739,6 +70755,8 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
         sp["sconto_pacco_valore"] if sp else 0,
         sp["sconto_pacco_valore_eur"] if sp else 0,
         sp["sconto_pacco_percento"] if sp else 0)
+    if e_prestito(a):       # (#92) la cauzione non si sconta: come in compra
+        regole_sc = _regole_sconto("", "", 0, 0, 0, 0)
     # IL CODICE SCONTO, e qui la differenza col percorso che paga e'
     # tutta: SI RISPONDE SEMPRE 200. Un codice storto torna in una
     # chiave, accanto a un conto valido a prezzo pieno — e' il patto di
@@ -77246,6 +77264,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         ven["sconto_pacco_valore"] if ven else 0,
         ven["sconto_pacco_valore_eur"] if ven else 0,
         ven["sconto_pacco_percento"] if ven else 0)
+    # LA CAUZIONE NON SI SCONTA (24 dic 2026, #92): i codici sul prestito
+    # erano gia' chiusi, ma lo sconto automatico del negozio no, e nel
+    # deposito finiva meno della cauzione scritta da chi presta
+    if e_prestito(a):
+        regole_sc = _regole_sconto("", "", 0, 0, 0, 0)
     # IL CODICE SCONTO di QUESTO negozio. Il giudice sta qui — dopo la
     # ripresa, prima della invoice — ed e' una LETTURA: il vincolo
     # «niente DML su questa connessione prima del ricontrollo» resta
@@ -77505,7 +77528,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # (18 dic 2026, revisione della promozione) Nemmeno un POSTO a una
     # cena, una lezione o un tavolo: `turni_per_compra` rifiuta l'on-chain,
     # e una tavolata sopra soglia restava senza nessuna strada per pagare
-    if onchain_ammesso(user["id"]) and not pren and not turno:
+    # (24 dic 2026, #92) Nemmeno un PRESTITO, che on-chain non si paga:
+    # una cauzione sopra soglia resta in Lightning
+    if (onchain_ammesso(user["id"]) and not pren and not turno
+            and not e_prestito(a)):
         cambio_ora = cambio_noto_ora()
         if (onchain_solo(totale, cambio_ora)
                 and not _onchain_porta_chiusa(user["id"], a["venditore_id"])[0]
@@ -136344,13 +136370,14 @@ except (ImportError, TypeError, ValueError):
     PRESTITO_GIORNI = 40
 # «⏳ Chiedi altri giorni»: una volta sola, e decide chi presta
 PRESTITO_PROROGA_GIORNI = 20
-# i tetti (decisione di Andrea, 13 dic): il valore di un libro e quanti
-# prestiti in corso per chi prende
+# i tetti (decisione di Andrea, 13 dic): la cauzione di un libro e quanti
+# prestiti in corso per chi prende. Dal 24 dic 2026 (#92) la cauzione non
+# ha un tetto di serie (0): la leva resta per chi lo vuole rimettere
 try:
     from config import PRESTITO_MAX_EURO
     PRESTITO_MAX_EURO = max(0, int(PRESTITO_MAX_EURO))
 except (ImportError, TypeError, ValueError):
-    PRESTITO_MAX_EURO = 50
+    PRESTITO_MAX_EURO = 0
 try:
     from config import PRESTITO_MAX_IN_CORSO
     PRESTITO_MAX_IN_CORSO = max(1, int(PRESTITO_MAX_IN_CORSO))
@@ -136410,6 +136437,9 @@ MSG_PRESTITO_TROPPI = ("Hai già {n} libri in prestito: restituiscine uno "
 MSG_PRESTITO_COSA = "Un libro in prestito non si {cosa}"
 MSG_PRESTITO_RITORNO = ("Scrivi dove ti rimandano il libro: un locker o "
                         "un indirizzo")
+# (24 dic 2026, #92) senza cauzione non si presta e non si prende
+MSG_PRESTITO_SENZA_CAUZIONE = ("Scrivi la cauzione: è quello che va a te se "
+                               "il libro non torna")
 MSG_PRESTITO_NON_SI_CONFERMA = ("Un libro in prestito si restituisce: se "
                                 "vuoi tenerlo, chiedilo a chi te l'ha "
                                 "prestato")
@@ -136495,15 +136525,14 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
         raise HTTPException(400, "Un libro in prestito è un libro solo: "
                                  "niente varianti")
     if int(prezzo_sats or 0) <= 0:
-        raise HTTPException(400, "Scrivi quanto vale il libro: è la cifra "
-                                 "che paga chi non lo restituisce")
+        raise HTTPException(400, MSG_PRESTITO_SENZA_CAUZIONE)
     if PRESTITO_MAX_EURO:
         euro = (float(prezzo_eur or 0) if valuta == "eur" else 0.0)
         if not euro:
             cambio = cambio_noto_ora() or await cambio_btc_eur()
             euro = int(prezzo_sats) * cambio / 100_000_000 if cambio else 0
         if euro > PRESTITO_MAX_EURO:
-            raise HTTPException(400, f"Per ora si prestano libri fino a "
+            raise HTTPException(400, f"La cauzione può essere al massimo "
                                      f"{PRESTITO_MAX_EURO} €")
     return {"costo": prestito_costo_da_payload(d, prezzo_sats),
             "ritorno": prestito_ritorno_da_payload(d, consegna)}

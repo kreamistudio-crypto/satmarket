@@ -1928,3 +1928,20 @@ sudo systemctl restart barattolo
    $₿aratto (chi ne ha già uno, anche un moderatore, non è al suo primo).
 Per spegnere: la leva dal pannello. Chi ha già i sats da prendere li può
 ancora prendere: per fermare anche quelli, svuota il portafoglio.
+
+## 53. Il tetto della cauzione dei libri in prestito (24 dic 2026, cantiere 92-prestito-libri, issue #92; il committente: «la cauzione può essere più alta di 50 euro»)
+
+**Perché.** Nel codice il tetto di serie adesso è 0, cioè nessuno. Il
+config del VPS però vince: se lì c'è scritto 50, la cauzione resta al
+massimo 50 €. Dopo la promozione su main.
+
+**Sola lettura:**
+```
+grep -n "^PRESTITO_MAX_EURO" /srv/barattolo/config.py
+```
+Se non esce niente non c'è niente da fare. Se esce `= 50`, la riga si
+cambia in `PRESTITO_MAX_EURO = 0` (`sudo nano /srv/barattolo/config.py`)
+e poi:
+```
+sudo systemctl restart barattolo
+```
