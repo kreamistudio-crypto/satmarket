@@ -13463,7 +13463,6 @@
   "Conviene a te, ma è meno appetibile: potrebbe volerci di più perché qualcuno la prenda.": "Better for you, but less attractive: it may take longer for someone to take it.",
   "Più appetibile per {}: la prendono prima.": "More attractive for {}: they take it sooner.",
   "La tua parte della commissione": "Your share of the fee",
-  "tua parte": "your share",
   "niente": "nothing",
   "meno di metà": "less than half",
   "metà": "half",

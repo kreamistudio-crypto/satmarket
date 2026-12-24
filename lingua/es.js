@@ -13455,7 +13455,6 @@
   "Conviene a te, ma è meno appetibile: potrebbe volerci di più perché qualcuno la prenda.": "Te conviene a ti, pero es menos apetecible: puede tardar más en que alguien la tome.",
   "Più appetibile per {}: la prendono prima.": "Más apetecible para {}: la toman antes.",
   "La tua parte della commissione": "Tu parte de la comisión",
-  "tua parte": "tu parte",
   "niente": "nada",
   "meno di metà": "menos de la mitad",
   "metà": "la mitad",
