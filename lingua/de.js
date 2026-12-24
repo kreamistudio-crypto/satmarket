@@ -20214,5 +20214,6 @@
   "Sono gli annunci più recenti: per trovarne altri scrivi cosa cerchi.": "Das sind die neuesten Anzeigen: Um weitere zu finden, schreib, was du suchst.",
   "Non trovo questo comune: scrivi il nome, per esempio Milano": "Ich finde diese Gemeinde nicht: Schreib den Namen, zum Beispiel Milano",
   "La mappa non è attiva": "Die Karte ist nicht aktiv",
+  "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "Du hast dieses Angebot schon für eine andere Bestellung verwendet: Du findest sie unter „Bestellungen“",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');
