@@ -542,6 +542,8 @@ Finché i sats sono nel deposito puoi aprire una disputa dalla pagina del tuo or
 Se l'oggetto va restituito, il rimborso parte dopo che è tornato indietro.
 Il reso a spese del venditore (dal 18 novembre 2026): se l'oggetto è arrivato rotto, bloccato o diverso dall'annuncio, il moderatore può decidere che a pagare la spedizione di ritorno sia il venditore. Il venditore crea un'etichetta di reso prepagata e la manda nella chat dell'ordine entro 3 giorni; chi ha comprato non paga niente, usa quell'etichetta, rispedisce e scrive il tracciamento nell'ordine. Il rimborso parte quando il venditore riceve l'oggetto. Se in 3 giorni l'etichetta non arriva, chi ha comprato tocca «⏰ Il venditore non ha mandato l'etichetta» nella pagina dell'ordine: avvisa i moderatori, che guardano la chat e possono rimborsarlo subito. Barattolo non paga e non vende etichette.
 
+Un ordine in disputa ha una decisione sola alla volta (dal 24 dicembre 2026): quando il moderatore decide il reso, i sats restano nel deposito di garanzia e nessun pagamento parte, né a chi vende né a chi compra, finché il reso non arriva a chi vende o il moderatore non decide diversamente. Se invece un pagamento è già partito, il reso non si può più decidere finché non si sa com'è finito. Se tocchi qualcosa sull'ordine mentre il moderatore decide puoi leggere «L'ordine è cambiato nel frattempo: riaprilo e riprova»: non è partito niente, basta riaprire l'ordine e leggere cosa è stato deciso.
+
 Aprire una disputa non è un'accusa: spesso è un malinteso che si chiarisce in mezza giornata. Prima di aprirla conviene scrivere all'altra persona.
 
 Dove il deposito non può proteggerti, ed è meglio saperlo prima:
@@ -550,12 +552,13 @@ Dove il deposito non può proteggerti, ed è meglio saperlo prima:
 - un posto in un abbonamento condiviso può sparire dopo: il piano resta di chi te l'ha venduto;
 - nel ritiro a mano il controllo è tuo: guarda e prova l'oggetto prima di confermare, perché con la conferma i sats partono e non tornano indietro;
 - un punto di ritiro di Barattolo è una persona che si è offerta, non un'azienda: se segna di aver ricevuto il pacco, per noi chi ha spedito ha consegnato. Vai a ritirare presto;
-- un pacco perso o rovinato dal corriere è una cosa fra chi spedisce e il corriere: Barattolo garantisce la transazione, non il viaggio. Spedite sempre col tracciamento, e le cose di valore con la copertura del corriere. Chi vende può anche spedire con la posta senza tracciamento (la sceglie fra i corrieri quando segna la spedizione): costa meno, ma il pacco non si può seguire, e se si perde il rischio resta di chi l'ha spedito;
-- il deposito garantisce l'oggetto promesso, non i gusti: «non mi piace più» non è un difetto, un oggetto diverso dalla descrizione sì;
-- un indirizzo sbagliato lo paga chi l'ha scritto: se il pacco torna indietro, le spese di spedizione restano a te. Per questo prima di pagare ti chiediamo di ricontrollarlo.
 
 <!-- pezzo libro-092 | libro -->
 ## Libro · Se qualcosa va storto: la disputa (2/2)
+
+- un pacco perso o rovinato dal corriere è una cosa fra chi spedisce e il corriere: Barattolo garantisce la transazione, non il viaggio. Spedite sempre col tracciamento, e le cose di valore con la copertura del corriere. Chi vende può anche spedire con la posta senza tracciamento (la sceglie fra i corrieri quando segna la spedizione): costa meno, ma il pacco non si può seguire, e se si perde il rischio resta di chi l'ha spedito;
+- il deposito garantisce l'oggetto promesso, non i gusti: «non mi piace più» non è un difetto, un oggetto diverso dalla descrizione sì;
+- un indirizzo sbagliato lo paga chi l'ha scritto: se il pacco torna indietro, le spese di spedizione restano a te. Per questo prima di pagare ti chiediamo di ricontrollarlo.
 
 Pagare fuori da Barattolo (un bonifico, un pagamento diretto al venditore) vuol dire rinunciare al deposito di garanzia: nessuno può più aiutarti a recuperare i soldi.
 

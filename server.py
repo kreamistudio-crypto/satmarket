@@ -54212,6 +54212,8 @@ async def decidi_pagamento(req: Request, x_tg_init_data: str = Header(""),
     elif fatto.get("incerto"):
         messaggio = ("🧊 Non era uscito, ma il nuovo tentativo non ha avuto "
                      "risposta: è tornato qui, da verificare.")
+    elif fatto.get("cambiato"):
+        messaggio = MSG_USCITA_SUPERATA
     elif fatto.get("non_chiesto"):
         messaggio = ("↩︎ Non era uscito. LNbits adesso non risponde: si "
                      "riprova da soli al prossimo giro.")
@@ -54665,6 +54667,8 @@ async def paga_da_altra_cassaforte(req: Request,
     elif fatto.get("incerto"):
         messaggio = (f"🧊 Il pagamento da «{verso_dove}» non ha avuto "
                      f"risposta: è tornato qui, da verificare.")
+    elif fatto.get("cambiato"):
+        messaggio = MSG_USCITA_SUPERATA
     elif fatto.get("non_chiesto"):
         messaggio = (f"↩︎ Da adesso quest'ordine si paga da «{verso_dove}», "
                      f"ma LNbits ora non risponde: si riprova da soli.")
@@ -55081,6 +55085,8 @@ async def dichiara_morto(req: Request, x_tg_init_data: str = Header(""),
         messaggio = "↩︎ Il pagamento dal nodo è partito ed è in volo: lo segue la ronda."
     elif fatto.get("incerto"):
         messaggio = "🧊 Il pagamento dal nodo non ha avuto risposta: è tornato qui, da verificare."
+    elif fatto.get("cambiato"):
+        messaggio = MSG_USCITA_SUPERATA
     elif fatto.get("errore"):
         messaggio = "⚠️ Il pagamento appeso è chiuso ma la strada d'uscita è saltata: guarda il journal."
     else:
@@ -81917,7 +81923,8 @@ async def codice_funziona(ordine_id: int, req: Request,
         return {"ok": True, "confermato": k, "aperto": k + 1, "testo": testo,
                 "codici_aperti": k + 1, "codici_confermati": k,
                 "codice_aperto_il": adesso}
-    esito = await _poi_chat_mercatino(ordine_id, _sblocca_sats(ordine_id))
+    esito = await _poi_chat_mercatino(ordine_id, _sblocca_sats(
+        ordine_id, solo_se=lambda r: r["stato"] == "delivered"))
     esito = dict(esito or {})
     esito.update(confermato=k, codici_aperti=k, codici_confermati=k,
                  tutti=True)
@@ -82281,7 +82288,8 @@ async def _abbonamento_dopo_incasso(ordine_id: int, canale: int):
                                f"{_giorno_abbonamento(scade)}.")
                 con.close()
                 con = None
-                await _sblocca_sats(ordine_id)
+                await _sblocca_sats(
+                    ordine_id, solo_se=lambda r: r["stato"] == "delivered")
                 return
             # tolto dalla ronda mentre Telegram rispondeva (o con
             # l'uscita in volo): niente rinnovo, gli serve il link
@@ -82439,7 +82447,8 @@ async def abbonamento_richiesta_ingresso(rq: dict):
                    f"{'in ' + _nel(nome) if nome else 'nel canale'}:</b> "
                    f"i sats stanno arrivando.")
     if o["stato"] in ("shipped", "delivered", "confirmed"):
-        await _sblocca_sats(o["id"])
+        await _sblocca_sats(o["id"], solo_se=lambda r: r["stato"] in (
+            "shipped", "delivered", "confirmed"))
 
 
 def scadenze_abbonamenti(righe, adesso: int) -> list:
@@ -87795,11 +87804,14 @@ async def salva_ln_address(req: Request, x_tg_init_data: str = Header(""),
     con.close()
     sbloccati = 0
     for oid in incassi:
-        r = await _sblocca_sats(oid)
+        # la lista e' di prima dei pagamenti: lo stato si richiede sotto
+        # il lucchetto, o una decisione arrivata intanto non conterebbe
+        r = await _sblocca_sats(oid, solo_se=lambda x: x["stato"] == "confirmed")
         if r.get("ok"):
             sbloccati += 1
     for oid in rimborsi:
-        r = await _rimborsa_compratore(oid)
+        r = await _rimborsa_compratore(
+            oid, solo_se=lambda x: x["stato"] == "refund")
         if r.get("ok"):
             sbloccati += 1
     for rid in rimborsi_asta:
@@ -131048,7 +131060,8 @@ async def swap_registra_pagamento(venditore_id: int, ordine_id: int,
             if _swap_pag_aggiorna(con, stessa) != SWAP_PAG_REGISTRATO:
                 return {"ok": True, "stato": _swap_pag_aggiorna(con, stessa)}
             con.close()
-            await _sblocca_sats(ordine_id)
+            await _sblocca_sats(
+                ordine_id, solo_se=lambda r: r["stato"] == "confirmed")
             con = _swap_pag_db()
             stessa = con.execute("SELECT * FROM swap_pagamenti WHERE id=?",
                                  (stessa["id"],)).fetchone()
@@ -131195,7 +131208,7 @@ async def swap_registra_pagamento(venditore_id: int, ordine_id: int,
     print(f"🔄 Swap dell'ordine #{ordine_id}: registrato (pagamento "
           f"#{riga_id}), parte il pagamento della fattura", flush=True)
     # 7. IL PAGAMENTO, per la porta di sempre
-    await _sblocca_sats(ordine_id)
+    await _sblocca_sats(ordine_id, solo_se=lambda r: r["stato"] == "confirmed")
     return {"ok": True, "stato": _swap_pag_dell_ordine(ordine_id, riga_id)}
 
 
@@ -132961,7 +132974,8 @@ async def swap_auto_ordine_lightning(ordine_id: int,
         con.close()
     if not messa:
         raise HTTPException(409, "C'è già un incasso in corso su questo ordine")
-    return await _sblocca_sats(ordine_id)
+    return await _sblocca_sats(
+        ordine_id, solo_se=lambda r: r["stato"] == "confirmed")
 
 
 # --- IL CAMBIO LIBERO (27 ott 2026, cantiere cambio-libero) ---------------
@@ -133915,6 +133929,12 @@ async def avvia_cambi_p2p():
     _TASK_CAMBI_P2P = asyncio.create_task(orologio_cambi_p2p())
 
 
+MSG_USCITA_SUPERATA = ("↩︎ Non è partito niente: su questo ordine intanto è "
+                       "stata presa un'altra decisione, e vale quella.")
+MSG_ORDINE_CAMBIATO = ("L'ordine è cambiato nel frattempo: riaprilo e "
+                       "riprova")
+
+
 @app.post("/api/orders/{ordine_id}/invoice")
 async def deposita_invoice(ordine_id: int, req: Request,
                            x_tg_init_data: str = Header(""),
@@ -134040,13 +134060,26 @@ async def deposita_invoice(ordine_id: int, req: Request,
         except Exception as e:
             print(f"⚠️ Ordine #{ordine_id}: scadenza della fattura di "
                   f"prima non trascritta ({e})")
-    con.execute(f"UPDATE ordini SET {colonna}=?, aggiornato=? WHERE id=?",
-                (bolt11, int(time.time()), ordine_id))
+    # LA DECISIONE VINCE SULLA FATTURA (24 dic 2026): mentre LNbits la
+    # leggeva, un moderatore puo' aver deciso altro. Si scrive solo
+    # sull'ordine com'era quando l'abbiamo giudicato, e la stessa domanda
+    # torna sotto il lucchetto, un istante prima di pagare.
+    cur = con.execute(f"UPDATE ordini SET {colonna}=?, aggiornato=? "
+                      "WHERE id=? AND stato=?",
+                      (bolt11, int(time.time()), ordine_id, o["stato"]))
+    if cur.rowcount != 1:
+        con.rollback()
+        con.close()
+        raise HTTPException(409, MSG_ORDINE_CAMBIATO)
     con.commit()
     con.close()
 
     if ruolo == "compratore":                      # rimborso: parte subito
-        return await _rimborsa_compratore(ordine_id)
+        fatto = await _rimborsa_compratore(
+            ordine_id, solo_se=lambda r: r["stato"] == "refund")
+        if fatto.get("cambiato"):
+            raise HTTPException(409, MSG_ORDINE_CAMBIATO)
+        return fatto
     if congelato:
         # A PAGAMENTO CONGELATO DA QUI NON PARTE NIENTE, ed e' giusto: la
         # fattura resta in colonna e a farla pagare — da un'altra
@@ -134064,7 +134097,11 @@ async def deposita_invoice(ordine_id: int, req: Request,
                 print(f"⚠️ Avviso ai moderatori non partito: {e}")
         return {"ok": False, "stato": o["stato"], "incerto": True,
                 "attende_moderatore": True}
-    return await _sblocca_sats(ordine_id)          # incasso: parte subito
+    fatto = await _sblocca_sats(                   # incasso: parte subito
+        ordine_id, solo_se=lambda r: r["stato"] == "confirmed")
+    if fatto.get("cambiato"):
+        raise HTTPException(409, MSG_ORDINE_CAMBIATO)
+    return fatto
 
 
 # Un lucchetto per ordine: sblocco e rimborso MUOVONO FONDI e possono
@@ -134098,9 +134135,13 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False,
         # revisione di Prestolo): un timer che ha letto l'ordine qualche
         # istante fa rifa' qui la sua domanda, sotto il lucchetto — una
         # disputa aperta nel frattempo ferma il pagamento.
+        # `cambiato` (24 dic 2026) lo distingue dal fermo del ban: la riga
+        # non e' piu' quella di chi chiama, e il timbro che porta adesso
+        # e' di un'altra decisione.
         if solo_se is not None and not solo_se(o):
             con.close()
-            return {"ok": False, "stato": o["stato"], "fermo": True}
+            return {"ok": False, "stato": o["stato"], "cambiato": True,
+                    "fermo": True}
         # CHI E' BANNATO NON INCASSA DAI TIMER (19 dic 2026, audit 12, punto
         # 13): il ban spegne lo sblocco automatico della merce, ma i giri
         # nati dopo (posti, digitale, prestiti) passavano di qui. L'ordine
@@ -134945,8 +134986,12 @@ def _msg_meno_spese_venditore(spese: int, pagato: bool) -> str:
             + (" L'annuncio è tornato in vetrina." if pagato else ""))
 
 
-async def _rimborsa_meno_spese(ordine_id: int,
-                               pezzi_venditore: int = 0) -> dict:
+MSG_DISPUTA_CAMBIATA = ("Questa disputa è cambiata nel frattempo: riapri "
+                        "l'ordine e ricontrolla")
+
+
+async def _rimborsa_meno_spese(ordine_id: int, pezzi_venditore: int = 0,
+                               solo_se=None) -> dict:
     """IL QUARTO ESITO: rimborso meno le spese di spedizione.
 
     E LA DIVISIONE DEI CODICI (16 nov 2026, cantiere
@@ -134989,7 +135034,7 @@ async def _rimborsa_meno_spese(ordine_id: int,
     dei tre stati, o il suo pagamento e' in volo, e il cancello della
     transazione risponde 409."""
     async with _lucchetti_ordine[ordine_id]:
-        o, spese, rid = _scrivi_meno_spese(ordine_id, pezzi_venditore)
+        o, spese, rid = _scrivi_meno_spese(ordine_id, pezzi_venditore, solo_se)
     esiti = {}
     for chi, strada, arg in (("compratore", _rimborsa_compratore, ordine_id),
                              ("venditore", _paga_rimborso, rid)):
@@ -135014,7 +135059,8 @@ async def _rimborsa_meno_spese(ordine_id: int,
             "non_chiesto": bool(esiti["compratore"].get("non_chiesto"))}
 
 
-def _scrivi_meno_spese(ordine_id: int, pezzi_venditore: int = 0):
+def _scrivi_meno_spese(ordine_id: int, pezzi_venditore: int = 0,
+                       solo_se=None):
     """LA SCRITTURA del quarto esito: la cifra sull'ordine e la riga di
     chi vende, in UNA transazione. E' una `def` e non una `async def`
     APPOSTA: qui dentro non puo' entrarci un await, cioe' niente puo'
@@ -135026,6 +135072,9 @@ def _scrivi_meno_spese(ordine_id: int, pezzi_venditore: int = 0):
     if not o:
         con.close()
         raise HTTPException(400, "Questa disputa non esiste o è già chiusa")
+    if solo_se is not None and not solo_se(o):
+        con.close()
+        raise HTTPException(409, MSG_DISPUTA_CAMBIATA)
     if pezzi_venditore:
         # la divisione dei codici: la quota e' quella dei contatori, e
         # la cintura e' la stessa delle spese — mai zero, mai il totale
@@ -135080,12 +135129,14 @@ def _scrivi_meno_spese(ordine_id: int, pezzi_venditore: int = 0):
     return o, spese, rid
 
 
-async def _rimborsa_compratore(ordine_id: int) -> dict:
+async def _rimborsa_compratore(ordine_id: int, solo_se=None) -> dict:
     """Rimborsa integralmente l'acquirente (disputa decisa a suo
     favore), provando: 1. la sua invoice di rimborso, 2. il suo
     Lightning address. Se non c'e' un metodo, l'ordine va in 'refund'
     e l'acquirente viene invitato a fornirne uno nella Mini App.
-    L'annuncio torna in vetrina."""
+    L'annuncio torna in vetrina.
+    `solo_se`: la domanda di chi chiama, rifatta sulla riga fresca sotto
+    il lucchetto, come in `_sblocca_sats`."""
     async with _lucchetti_ordine[ordine_id]:
         con = db()
         o = con.execute("SELECT * FROM ordini WHERE id=?", (ordine_id,)).fetchone()
@@ -135095,6 +135146,10 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
         if o["stato"] in ("refunded", "released", "creato", "annullato"):
             con.close()          # gia' risolto (o mai pagato): niente doppioni
             return {"ok": o["stato"] == "refunded", "stato": o["stato"]}
+        if solo_se is not None and not solo_se(o):
+            con.close()          # gemello di _sblocca_sats: la riga e' cambiata
+            return {"ok": False, "stato": o["stato"], "cambiato": True,
+                    "fermo": True}
         if o["payout_stato"] in ("incerto", "in_volo"):
             con.close()          # gemello di _sblocca_sats: mai due uscite
             return {"ok": False, "stato": o["stato"], "incerto": True}
@@ -135611,6 +135666,20 @@ async def risolvi_disputa(ordine_id: int, req: Request,
             return await _onchain_decide(
                 ordine_id, "venditore" if esito == "venditore" else "compratore",
                 user["id"], "disputa")
+
+    # DUE DECISIONI INSIEME (24 dic 2026): se un altro moderatore ha
+    # deciso il reso mentre questa aspettava il lucchetto, vale il reso.
+    # Chi decide DA un reso gia' in corso lo sta cambiando apposta.
+    def decisa_su(r, in_reso=("return_pending", "return_shipped"),
+                  da_reso=stato in ("return_pending", "return_shipped")):
+        return da_reso or r["stato"] not in in_reso
+
+    async def o_409(uscita):
+        fatto = await uscita
+        if fatto.get("cambiato"):
+            raise HTTPException(409, MSG_DISPUTA_CAMBIATA)
+        return fatto
+
     # UN CODICE ALLA VOLTA (16 nov 2026): la disputa sul codice k si
     # decide su quel codice soltanto, e i sats li dividono i contatori
     # (`pezzi_al_venditore`). Zero codici a chi vende e' il rimborso di
@@ -135622,14 +135691,16 @@ async def risolvi_disputa(ordine_id: int, req: Request,
             raise HTTPException(400, "La divisione dei codici si decide "
                                      "sulla disputa aperta")
         return await _poi_chat_mercatino(
-            ordine_id, _rimborsa_meno_spese(ordine_id, pezzi_v))
+            ordine_id, _rimborsa_meno_spese(ordine_id, pezzi_v,
+                                            solo_se=decisa_su))
     # ...e si prende solo dalla disputa aperta o dal reso in corso
     # (decisione di Andrea): non da un caso gia' deciso e incagliato,
     # che il ramo qui sotto riaprirebbe.
     if esito == "meno_spese":
         if stato not in ("dispute", "return_pending", "return_shipped"):
             raise HTTPException(400, MSG_MENO_SPESE_DOVE)
-        return await _poi_chat_mercatino(ordine_id, _rimborsa_meno_spese(ordine_id))
+        return await _poi_chat_mercatino(ordine_id, _rimborsa_meno_spese(
+            ordine_id, solo_se=decisa_su))
     # IL RESO NON SCAVALCA UN PAGAMENTO (14 nov 2026, cantiere
     # audit-dispute, dal primo audit di sicurezza). «Reso» era l'unico
     # esito che non guardava il timbro del payout: «rimborso» e «al
@@ -135671,9 +135742,11 @@ async def risolvi_disputa(ordine_id: int, req: Request,
         con.close()
         stato = "dispute"
     if esito == "venditore":
-        return await _poi_chat_mercatino(ordine_id, _sblocca_sats(ordine_id))
+        return await _poi_chat_mercatino(ordine_id, o_409(
+            _sblocca_sats(ordine_id, solo_se=decisa_su)))
     if esito == "rimborso":
-        return await _poi_chat_mercatino(ordine_id, _rimborsa_compratore(ordine_id))
+        return await _poi_chat_mercatino(ordine_id, o_409(
+            _rimborsa_compratore(ordine_id, solo_se=decisa_su)))
     if esito in ("reso", "reso_venditore") and stato == "dispute":
         # IL TIMBRO DI PRIMA SE NE VA CON LA DECISIONE DI PRIMA. Un «al
         # venditore» che non era riuscito a pagare lascia sulla riga
@@ -135697,6 +135770,7 @@ async def risolvi_disputa(ordine_id: int, req: Request,
                 "UPDATE ordini SET stato='return_pending', payout_stato='', "
                 "payout_verso='', aggiornato=?, reso_venditore_il=?, "
                 "etichetta_mancante_il=0 WHERE id=? AND stato='dispute' "
+                "AND COALESCE(spese_rese_sats,0)=0 "
                 "AND COALESCE(payout_stato,'') "
                 "NOT IN ('incerto','in_volo','uscito')",
                 (adesso, reso_venditore_il, ordine_id))
@@ -140109,7 +140183,9 @@ async def conferma_ricezione(ordine_id: int, x_tg_init_data: str = Header(""),
     # un secondo tocco ripasserebbe dall'uscita scavalcando l'orologio.
     if _in_pagamento(o):
         raise HTTPException(409, _rifiuto_in_pagamento(o, "conferma"))
-    return await _poi_chat_mercatino(ordine_id, _sblocca_sats(ordine_id))
+    return await _poi_chat_mercatino(ordine_id, _sblocca_sats(
+        ordine_id,
+        solo_se=lambda r: r["stato"] in ("locked", "shipped", "delivered")))
 
 
 @app.post("/api/orders/{ordine_id}/disputa")
@@ -146781,20 +146857,36 @@ async def _riprendi_uscita(tabella: str, riga_id: int, verso: str) -> dict:
     E `automatico` NON SI PERDE: si rilegge da `sbloccato_auto_il`,
     che i rami miti scrivono apposta. Senza, un ordine chiuso da un
     timer e ripreso da un giro direbbe al venditore «l'acquirente ha
-    confermato la ricezione» — e non ha confermato nessuno."""
+    confermato la ricezione» — e non ha confermato nessuno.
+
+    LA DECISIONE NUOVA VINCE (24 dic 2026): chi chiama ha letto la riga
+    prima, a volte di parecchi pagamenti. Sotto il lucchetto si rilegge a
+    chi vanno i sats: se un moderatore ha deciso altro (il reso toglie il
+    verso, le altre decisioni lo cambiano) non parte niente e torna
+    `cambiato`. Un pagamento gia' `uscito` si chiude sempre."""
     if tabella == "rimborsi_asta":
         return await _paga_rimborso(riga_id)
     if tabella == "pagamenti":
         return await _rimborsa_sblocco(riga_id, 0)
     verso = await _verso_della_verita(riga_id, verso)
+
+    def ancora_sua(r):
+        if (r["payout_stato"] or "") == "uscito":
+            return True
+        adesso_a = r["payout_verso"] or ""
+        # una riga di ieri puo' non avere il verso: li' parla lo stato
+        return (adesso_a == (verso or "") if adesso_a else
+                r["stato"] not in ("return_pending", "return_shipped"))
+
     if verso == "compratore":
-        return await _rimborsa_compratore(riga_id)
+        return await _rimborsa_compratore(riga_id, solo_se=ancora_sua)
     con = db()
     o = con.execute("SELECT sbloccato_auto_il FROM ordini WHERE id=?",
                     (riga_id,)).fetchone()
     con.close()
     return await _sblocca_sats(
-        riga_id, automatico=bool(o and o["sbloccato_auto_il"]))
+        riga_id, automatico=bool(o and o["sbloccato_auto_il"]),
+        solo_se=ancora_sua)
 
 
 async def risolvi_pagamenti_in_volo(solo_in_volo: bool = False):
@@ -147055,6 +147147,11 @@ async def riprova_pagamenti_sospesi():
             continue
         if esito.get("non_chiesto"):
             break            # il nodo tace ancora: inutile insistere
+        if esito.get("cambiato"):
+            # l'ordine ha preso un'altra strada dopo la lettura: il timbro
+            # che c'e' adesso e' della decisione nuova, e non si spegne
+            rinviati += 1
+            continue
         if esito.get("ritenta"):
             # HA CHIESTO UN ALTRO GIRO, e il timbro se l'e' riscritto
             # da solo: cancellarlo qui spegnerebbe il ritentativo al

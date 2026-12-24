@@ -7364,7 +7364,9 @@ def prove_fatture_scadute():
     prova("...e non esiste piu' un ramo che salva e aspetta: da qui si "
           "paga, o si rimborsa", (False, True),
           ('"netto": atteso' in dep,
-           "    return await _sblocca_sats(ordine_id)" in dep))
+           # (24 dic 2026) con la domanda sullo stato, sotto il lucchetto
+           "    fatto = await _sblocca_sats(" in dep
+           and "    fatto = await _rimborsa_compratore(" in dep))
     sbl = codice(pezzo("_sblocca_sats"))
     prova("in `_sblocca_sats` le parole le sceglie il MOTIVO, nei due "
           "rami", (True, True),
@@ -10267,6 +10269,31 @@ def prove_disputa_cambia_strada():
     prova("...e il giro rimborsa chi compra, dal SUO address",
           (["compra@wallet.tld"], ("refunded", "uscito", "compratore")),
           (m.nodo.coniate, riga(m)))
+
+    # --- 6. IL GIRO HA LETTO LA RIGA PRIMA DELLA DECISIONE -------------
+    # (24 dic 2026) la lista del giro e' di qualche pagamento fa: a chi
+    # vanno i sats si richiede sotto il lucchetto, un istante prima di
+    # pagare. La storia intera: `collaudo_disputa_cambia_strada.py`.
+    for esito, verso in (("venditore", "venditore"),
+                         ("rimborso", "compratore")):
+        m = mondo(compra="compra@wallet.tld")
+        m.nodo.modi["lnbc-fattura-1"] = "fail"
+        gira(m.decide(esito))
+        gira(m.decide("reso"))
+        r = gira(tenta(m.amb["_riprendi_uscita"]("ordini", 1, verso)))
+        prova(f"«{esito}» letto dal giro, poi «reso»: non parte niente",
+              (True, 1, ("return_pending", "", "")),
+              (r.get("cambiato") if isinstance(r, dict) else r,
+               len(m.nodo.partiti), riga(m)))
+        # ...ma un pagamento gia' uscito si chiude sempre
+        m = mondo(compra="compra@wallet.tld")
+        m.vero.execute("UPDATE ordini SET payout_stato='uscito', "
+                       "payout_verso=?", (verso,))
+        m.vero.commit()
+        gira(tenta(m.amb["_riprendi_uscita"]("ordini", 1, verso)))
+        prova("...e un pagamento gia' uscito si chiude, senza ripagare",
+              ([], "released" if verso == "venditore" else "refunded"),
+              (m.nodo.partiti, riga(m)[0]))
 
     # --- SENTINELLE ---------------------------------------------------
     rd = codice(pezzo("risolvi_disputa"))
@@ -31091,7 +31118,8 @@ def prove_rimborso_meno_spese():
           'if stato not in ("dispute", "return_pending", "return_shipped"):\n'
           '            raise HTTPException(400, MSG_MENO_SPESE_DOVE)\n'
           # (16 ott 2026, chat-mercatino) e dopo la decisione la scopa della chat
-          '        return await _poi_chat_mercatino(ordine_id, _rimborsa_meno_spese(ordine_id))' in rd)
+          '        return await _poi_chat_mercatino(ordine_id, _rimborsa_meno_spese(\n'
+          '            ordine_id, solo_se=decisa_su))' in rd)
 
     # --- 3) LA TRANSAZIONE DELLE DUE META' ----------------------------
     # La scrittura sta in una funzione SINCRONA sua (`_scrivi_meno_spese`)
@@ -31109,7 +31137,7 @@ def prove_rimborso_meno_spese():
     prova("...con una sola commit", 1, ms.count("con.commit()"))
     prova("...in una funzione che NON e' async: un await li' dentro non "
           "puo' entrarci", (True, False, False),
-          ("\ndef _scrivi_meno_spese(ordine_id: int, pezzi_venditore: int = 0):"
+          ("\ndef _scrivi_meno_spese(ordine_id: int, pezzi_venditore: int = 0,"
            in src,
            "async def _scrivi_meno_spese(" in src, "await " in ms))
     # IL LUCCHETTO: chi paga l'ordine legge la cifra all'inizio del suo
@@ -31119,7 +31147,7 @@ def prove_rimborso_meno_spese():
           "pagamenti partono dopo averlo lasciato", True,
           "    async with _lucchetti_ordine[ordine_id]:\n"
           "        o, spese, rid = _scrivi_meno_spese(ordine_id, "
-          "pezzi_venditore)\n"
+          "pezzi_venditore, solo_se)\n"
           "    esiti = {}\n" in dec)
     sb = codice(pezzo("_sblocca_sats"))
     i_l = sb.find("async with _lucchetti_ordine[ordine_id]:")
@@ -233324,7 +233352,8 @@ def prove_swap_pagamento():
     # --- LE SENTINELLE SULLA FORMA
     i = src.index("async def swap_registra_pagamento(")
     reg = codice(src[i:src.index("\ndef _swap_pag_dell_ordine(", i)])
-    paga = reg.index("await _sblocca_sats(ordine_id)\n    return")
+    paga = reg.index("await _sblocca_sats(ordine_id, solo_se=lambda r: "
+                     'r["stato"] == "confirmed")\n    return')
     prova("la riga si registra PRIMA di pagare, e si paga per la porta di sempre",
           (True, True, False, False),
           (reg.index("INSERT INTO swap_pagamenti") < paga,
@@ -234114,7 +234143,10 @@ def prove_incasso_annuncio():
            'if o["stato"] != "confirmed":' in lnp,
            "AND COALESCE(invoice_venditore,'')='' " in lnp,
            "('in_volo','incerto','uscito')" in lnp,
-           lnp.rstrip().endswith("return await _sblocca_sats(ordine_id)")))
+           # (24 dic 2026) e lo sblocco richiede lo stato sotto il lucchetto
+           lnp.rstrip().endswith("return await _sblocca_sats(\n"
+                                 "        ordine_id, solo_se=lambda r: "
+                                 'r["stato"] == "confirmed")')))
     prova("server: nessuna chiamata a `onchain_modo_vivo` con un ordine in mano",
           [], [r for r in src.splitlines() if "onchain_modo_vivo(con, o" in r
                or "onchain_modo_vivo(con, x" in r or "onchain_modo_vivo(con, oc" in r])
@@ -259963,7 +259995,7 @@ def prove_audit_pagamenti_2():
     prova("...e chi decide resta scritto nel journal", True,
           "deciso dal \"\n          f\"moderatore #{user['id']}\"" in rd)
     prova("...prima di ogni esito che muove sats", True,
-          i_g < rd.index("_rimborsa_meno_spese(ordine_id)")
+          i_g < rd.index("_rimborsa_meno_spese(ordine_id")
           and i_g < rd.index("_onchain_decide("))
 
     # ---- 3. l'unione aspetta che l'asta chiuda ------------------------

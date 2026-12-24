@@ -26,7 +26,11 @@ Le domande a cui risponde:
   3. con un pagamento in volo il «reso» e' un 409 e nessuno sente
      parlare di restituzione;
   4. rimborso a meta', poi «al venditore» con la fattura scaduta: il
-     giro paga CHI VENDE, mai chi ha perso.
+     giro paga CHI VENDE, mai chi ha perso;
+  5. (24 dic 2026) decisione e pagamento nello STESSO istante, da ogni
+     strada: ne passa uno solo, e l'altro lo sa. Senza decisioni
+     in mezzo il pagamento, e il nuovo tentativo dopo un errore, vanno
+     come sempre.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server (lo fa `avvio()` del banco). Nessuna rete,
@@ -35,6 +39,7 @@ nessuna chiave.
 USO:  python collaudo_disputa_cambia_strada.py
 """
 
+import asyncio
 import time
 
 import collaudo_lnbits_muto as banco
@@ -143,6 +148,239 @@ def scena_verso_di_ieri(aid):
     prova("...ed e' UNA uscita sola", 1, len(casa.uscite()))
 
 
+def _in_mezzo(nome, gesto):
+    """Alla PRIMA chiamata di SRV.<nome>, prima che risponda, succede
+    `gesto`: e' il moderatore che decide mentre un pagamento cammina."""
+    vera = getattr(SRV, nome)
+    fatto = []
+
+    async def con_gesto(*a, **k):
+        if not fatto:
+            fatto.append(1)
+            await gesto()
+        return await vera(*a, **k)
+    setattr(SRV, nome, con_gesto)
+    return lambda: setattr(SRV, nome, vera)
+
+
+async def _decide(oid, esito):
+    """La rotta vera del moderatore, dentro un giro gia' in corso."""
+    chi, corpo = SRV.verifica_utente, SRV.leggi_json
+
+    async def leggi(_req):
+        return {"esito": esito}
+    banco.come(999, admin=True)
+    SRV.leggi_json = leggi
+    try:
+        return await SRV.risolvi_disputa(oid, None, "", "")
+    except SRV.HTTPException as e:
+        return e.status_code
+    finally:
+        SRV.verifica_utente, SRV.leggi_json = chi, corpo
+
+
+def _da_riprovare(aid, esito):
+    """Una disputa decisa, col pagamento non riuscito: aspetta il giro."""
+    oid = casa.disputa(aid)
+    chi = "venditore" if esito == "venditore" else "compratore"
+    casa.ESITO[chi] = "failed"
+    casa.decidi(oid, esito)
+    casa.ESITO.clear()
+    return oid
+
+
+def _pulisci():
+    casa.db_esegui("UPDATE ordini SET payout_stato='' WHERE "
+                   "payout_stato='da_riprovare'")
+    casa.CHIESTE.clear()
+    banco.DETTO.clear()
+
+
+def scena_giro_e_reso(aid):
+    print("\n── 5. IL GIRO PAGA UN ORDINE, IL MODERATORE DECIDE IL "
+          "SUCCESSIVO ──")
+    for esito, chi, chiuso in (("venditore", "venditore", "released"),
+                               ("rimborso", "compratore", "refunded")):
+        _pulisci()
+        a, b = _da_riprovare(aid, esito), _da_riprovare(aid, esito)
+        casa.CHIESTE.clear()
+        rimetti = _in_mezzo("paga_venditore", lambda: _decide(b, "reso"))
+        try:
+            casa.giro_sospesi()
+        finally:
+            rimetti()
+        prova(f"«{esito}» da riprovare: il primo si paga",
+              chiuso, tre(a)[0])
+        prova("...il secondo, deciso «reso» intanto, NON si paga",
+              ([(chi, casa.TOTALE if chi == "compratore" else
+                 SRV.netto_ordine(casa.ordine(a)))],
+               ("return_pending", "", "")), (casa.uscite(), tre(b)))
+        casa.giro_sospesi()
+        prova("...nemmeno al giro dopo", (1, "return_pending"),
+              (len(casa.uscite()), tre(b)[0]))
+
+
+def scena_timbro_nuovo(aid):
+    print("\n── 6. LA DECISIONE NUOVA HA IL SUO TIMBRO, E RESTA ──")
+    _pulisci()
+    a, b = _da_riprovare(aid, "rimborso"), _da_riprovare(aid, "rimborso")
+    casa.CHIESTE.clear()
+
+    async def ci_ripensa():
+        banco.NODO["codice"] = 520      # il nodo tace solo adesso
+        try:
+            await _decide(b, "venditore")
+        finally:
+            banco.NODO["codice"] = 200
+    rimetti = _in_mezzo("paga_venditore", ci_ripensa)
+    try:
+        casa.giro_sospesi()
+    finally:
+        rimetti()
+    prova("rimborso da riprovare, poi «al venditore» a nodo muto: il giro "
+          "non rimborsa chi ha perso, e il timbro nuovo resta",
+          (["compratore"], ("da_riprovare", "venditore")),
+          ([c for c, _ in casa.uscite()], tre(b)[1:]))
+    casa.giro_sospesi()
+    prova("...e il giro dopo paga chi vende", (["compratore", "venditore"],
+          "released"), ([c for c, _ in casa.uscite()], tre(b)[0]))
+
+
+def _senza_metodo(aid, esito):
+    """Decisa, ma chi deve ricevere non ha un modo: tocca a lui."""
+    chi = 222 if esito == "venditore" else 111
+    casa.db_esegui("UPDATE utenti SET ln_address='' WHERE tg_id=?", chi)
+    oid = casa.disputa(aid)
+    casa.decidi(oid, esito)
+    casa.CHIESTE.clear()
+    return oid
+
+
+def _coi_metodi():
+    casa.db_esegui("UPDATE utenti SET ln_address=? WHERE tg_id=222",
+                   casa.A_VENDE)
+    casa.db_esegui("UPDATE utenti SET ln_address=? WHERE tg_id=111",
+                   casa.A_COMPRA)
+
+
+def _incolla(oid, chi):
+    o = casa.ordine(oid)
+    sats = SRV.netto_ordine(o) if chi == 222 else SRV.importo_rimborso(o)
+    b = casa.fattura("venditore" if chi == 222 else "compratore", sats)
+    banco.come(chi)
+    try:
+        return banco.chiama(SRV.deposita_invoice, oid, None, "", "",
+                            corpo={"invoice": b}).get("stato")
+    except SRV.HTTPException as e:
+        return e.status_code
+
+
+def scena_fattura_e_reso(aid):
+    print("\n── 7. LA FATTURA INCOLLATA MENTRE IL MODERATORE DECIDE ──")
+    for esito, chi, chiuso in (("venditore", 222, "released"),
+                               ("rimborso", 111, "refunded")):
+        _pulisci()
+        oid = _senza_metodo(aid, esito)
+        rimetti = _in_mezzo("importo_invoice", lambda: _decide(oid, "reso"))
+        try:
+            r = _incolla(oid, chi)
+        finally:
+            rimetti()
+        prova(f"«{esito}», fattura incollata e «reso» insieme: 409, nessun "
+              "pagamento, vale il reso",
+              (409, [], ("return_pending", "", "")),
+              (r, casa.uscite(), tre(oid)))
+        oid = _senza_metodo(aid, esito)
+        prova("...senza decisioni in mezzo la fattura si paga come sempre",
+              (chiuso, 1), (_incolla(oid, chi), len(casa.uscite())))
+        _coi_metodi()
+
+
+def scena_indirizzo_e_reso(aid):
+    print("\n── 8. IL LIGHTNING ADDRESS SALVATO MENTRE IL MODERATORE "
+          "DECIDE ──")
+    for esito, chi, addr, chiuso in (
+            ("venditore", 222, casa.A_VENDE, "released"),
+            ("rimborso", 111, casa.A_COMPRA, "refunded")):
+        _pulisci()
+        a, b = _senza_metodo(aid, esito), _senza_metodo(aid, esito)
+        rimetti = _in_mezzo("paga_venditore", lambda: _decide(b, "reso"))
+        banco.come(chi)
+        try:
+            banco.chiama(SRV.salva_ln_address, None, "", "",
+                         corpo={"ln_address": addr})
+        finally:
+            rimetti()
+        prova(f"«{esito}»: il primo si paga, quello deciso «reso» no",
+              (chiuso, 1, "return_pending"),
+              (tre(a)[0], len(casa.uscite()), tre(b)[0]))
+        _coi_metodi()
+
+
+def scena_in_fila(aid):
+    print("\n── 9. IN FILA SULLO STESSO ORDINE ──")
+    # il pagamento e' gia' partito: il reso aspetta, e poi e' un 409
+    _pulisci()
+    oid = _da_riprovare(aid, "venditore")
+    casa.CHIESTE.clear()
+    esiti = []
+
+    async def bussa():
+        esiti.append(asyncio.ensure_future(_decide(oid, "reso")))
+        await asyncio.sleep(0.05)
+
+    async def giro():
+        await SRV.riprova_pagamenti_sospesi()
+        return await esiti[0]
+    banco._passa_un_minuto()
+    casa.db_esegui("UPDATE ordini SET payout_ultimo=0")
+    rimetti = _in_mezzo("paga_venditore", bussa)
+    try:
+        r = asyncio.run(giro())
+    finally:
+        rimetti()
+    prova("il pagamento e' partito prima: esce una volta, il reso e' un 409",
+          (409, "released", 1), (r, tre(oid)[0], len(casa.uscite())))
+
+    # due moderatori insieme: il primo in fila e' il reso
+    for esito in ("venditore", "rimborso", "meno_spese"):
+        _pulisci()
+        oid = casa.disputa(aid)
+
+        async def due():
+            async with SRV._lucchetti_ordine[oid]:
+                primo = asyncio.ensure_future(_decide(oid, "reso"))
+                await asyncio.sleep(0.02)
+                secondo = asyncio.ensure_future(_decide(oid, esito))
+                await asyncio.sleep(0.02)
+            return (await primo), (await secondo)
+        r = asyncio.run(due())
+        prova(f"«reso» e «{esito}» insieme: vale il primo, l'altro e' un 409",
+              ("return_pending", 409, [], "return_pending"),
+              (r[0].get("stato") if isinstance(r[0], dict) else r[0], r[1],
+               casa.uscite(), tre(oid)[0]))
+        prova("...e da un reso in corso si puo' ancora cambiare idea", True,
+              isinstance(asyncio.run(_decide(oid, esito)), dict)
+              and len(casa.uscite()) >= 1)
+
+
+def scena_errore_e_ritento(aid):
+    print("\n── 10. SENZA DECISIONI IN MEZZO: TUTTO COME SEMPRE ──")
+    for esito, chiuso in (("venditore", "released"),
+                          ("rimborso", "refunded")):
+        _pulisci()
+        oid = casa.disputa(aid)
+        casa.decidi(oid, esito)
+        prova(f"«{esito}» si paga subito, una volta", (chiuso, 1),
+              (tre(oid)[0], len(casa.uscite())))
+        oid = _da_riprovare(aid, esito)
+        casa.CHIESTE.clear()
+        casa.giro_sospesi()
+        casa.giro_sospesi()
+        prova("...e dopo un errore il giro lo riprende, una volta",
+              (chiuso, 1), (tre(oid)[0], len(casa.uscite())))
+
+
 def main():
     global SRV
     print("=" * 66)
@@ -155,6 +393,12 @@ def main():
     scena_reso_a_nodo_muto(aid)
     scena_reso_in_volo(aid)
     scena_verso_di_ieri(aid)
+    scena_giro_e_reso(aid)
+    scena_timbro_nuovo(aid)
+    scena_fattura_e_reso(aid)
+    scena_indirizzo_e_reso(aid)
+    scena_in_fila(aid)
+    scena_errore_e_ritento(aid)
     print("\n" + "=" * 66)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 66)
