@@ -6619,7 +6619,7 @@
   .gb-ven .gb-av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;
     background:var(--sats-soft);font-size:18px}
   .gb-ven small{display:block;color:var(--muted);font-size:13px;font-weight:600}
-  .gb-ven .gb-pct{font-weight:800;white-space:nowrap}
+  .gb-ven .gb-pct{font-weight:800;font-size:12px;max-width:112px;text-align:right}
   .gb-ven:first-child{border-color:var(--sats)}
   .gb-chiedi{margin-top:12px}
   .gb-chiedi>summary{cursor:pointer;font-weight:700;font-size:14px;color:var(--sats-deep)}
@@ -20624,20 +20624,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'bed3d5276c';
+const LINGUA_VER = '3e584184a0';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '8be393bf58';
+const LINGUA_VER_ES = '79eb2dcce6';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '70db7ac55b';
-const LINGUA_VER_FR = '57c3f50b07';
+const LINGUA_VER_DE = 'a8b6e0cbdf';
+const LINGUA_VER_FR = 'fbfb1eecad';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -166493,7 +166493,13 @@ function gcEuro(cent){
     {minimumFractionDigits: 0, maximumFractionDigits: 2}) + ' €';
 }
 
-function gcPct(x){ return (Number(x || 0) / 100).toLocaleString('it-IT') + '%'; }
+/* LA COMMISSIONE SI DICE A PAROLE (#93, 24 dic 2026): quanto sia lo decide
+   Bitpost e puo' cambiare, quindi nessuna percentuale a video; si dice solo
+   che parte ne paga chi legge (`q` su `tot`) */
+function gcParte(q, tot){
+  q = Number(q || 0);
+  return q <= 0 ? 'niente' : q >= tot ? 'tutta' : q * 2 === tot ? 'metà' : q * 2 < tot ? 'meno di metà' : 'più di metà';
+}
 
 /* il conto dell'ordine numero `n`: sempre mainnet (le versioni di serie
    di HDKey sono xpub/xprv) */
@@ -166663,7 +166669,7 @@ function rigaGiftP2P(r){
     + ' in gift card' + (richiesta ? '' : ', scegli tu');
   const fee = r.mio ? mia : perChiPrende;
   const badge = '<span class="p2p-badge">' + (r.mio ? 'la tua commissione ' : 'commissione per te ')
-    + '<b class="' + (fee * 2 <= tot ? 'p2p-affare' : 'p2p-avviso') + '">' + esc(gcPct(fee)) + '</b></span>';
+    + '<b class="' + (fee * 2 <= tot ? 'p2p-affare' : 'p2p-avviso') + '">' + esc(gcParte(fee, tot)) + '</b></span>';
   const paga = '<div class="p2p-box p2p-paga p2p-paga-gift">🎁 ' + (richiesta && x.carta && x.carta.titolo ? esc(x.carta.titolo) : 'Gift card Shoppy Code')
     + (richiesta ? ' · ' + Number(x.quantity) + ' × ' + esc(gcEuro(x.denomination)) : '') + '</div>';
   const barra = Number(x.scade) && Number(x.creato) && typeof barraScadenzaP2P === 'function'
@@ -166743,7 +166749,7 @@ function gbVenditoriHTML(carta){
       <span class="gb-av" aria-hidden="true">🎁</span>
       <span><b>${i ? 'Venditore' : 'Il più conveniente'}</b>
         <small>fino a ${esc(gcEuro(f.massimo))}${esc(gcScadeTesto({scade: f.scade, status: {id: 1}}))}</small></span>
-      <span class="gb-pct">+${esc(gcPct(tot - Number(f.quota)))}</span></button>`).join('') + '</div>';
+      <span class="gb-pct">commissione per te ${esc(gcParte(tot - Number(f.quota), tot))}</span></button>`).join('') + '</div>';
 }
 
 /* il tocco su un venditore: il modulo «compra» di quell'annuncio, con la
@@ -166887,7 +166893,7 @@ function gcGiudizioQuota(q, tot){
 }
 
 function gcQuotaNota(q, tot, altro){
-  const parti = `Della commissione di Bitpost (${gcPct(tot)}) paghi tu <b>${gcPct(q)}</b>, ${altro} <b>${gcPct(tot - q)}</b>. `;
+  const parti = `Della commissione di Bitpost paghi tu <b>${gcParte(q, tot)}</b>, ${altro} <b>${gcParte(tot - q, tot)}</b>. `;
   return parti + (q * 2 === tot ? 'Metà e metà, come nel P2P.'
     : q * 2 < tot ? 'Conviene a te, ma è meno appetibile: potrebbe volerci di più perché qualcuno la prenda.'
     : `Più appetibile per ${altro}: la prendono prima.`);
@@ -166897,14 +166903,14 @@ function gcSliderHTML(altro){
   const tot = Number(gcStato.quota_totale || 0), q = gcQuotaAttuale();
   return '<div class="p2p-premio">'
     + '<div class="p2p-premio-val"><span class="p2p-premio-cifra' + gcGiudizioQuota(q, tot) + '" id="gcQuotaPil">'
-    + esc(gcPct(q)) + '</span></div>'
+    + esc(gcParte(q, tot)) + '</span></div>'
     + '<input type="range" id="gcQuota" min="0" max="' + tot + '" step="25" value="' + q + '" '
     + 'style="' + gcStileQuota(q, tot) + '" data-altro="' + esc(altro) + '" '
     + 'oninput="gcQuotaCambia(this.value, this)" aria-label="La tua parte della commissione">'
     + '</div>'
     + '<div class="p2p-premio-pie"><span class="p2p-premio-mod gc-tua">tua parte</span>'
-    + '<span class="p2p-premio-capi"><span style="color:var(--trust)">0%</span>'
-    + '<span style="color:var(--rosso-p2p-testo)">' + esc(gcPct(tot)) + '</span></span></div>'
+    + '<span class="p2p-premio-capi"><span style="color:var(--trust)">niente</span>'
+    + '<span style="color:var(--rosso-p2p-testo)">tutta</span></span></div>'
     + '<div class="hint" id="gcQuotaNota">' + gcQuotaNota(q, tot, altro) + '</div>';
 }
 
@@ -166914,7 +166920,7 @@ function gcQuotaCambia(v, da){
   const tot = Number(gcStato?.quota_totale || 0);
   gcQuotaScelta = Math.max(0, Math.min(tot, Math.round(Number(v) || 0)));
   const q = gcQuotaScelta, pil = el('gcQuotaPil');
-  if (pil) { pil.textContent = gcPct(q); pil.className = 'p2p-premio-cifra' + gcGiudizioQuota(q, tot); }
+  if (pil) { pil.textContent = gcParte(q, tot); pil.className = 'p2p-premio-cifra' + gcGiudizioQuota(q, tot); }
   if (da) da.style.cssText = gcStileQuota(q, tot);
   if (el('gcQuotaNota')) el('gcQuotaNota').innerHTML = gcQuotaNota(q, tot, da?.dataset.altro || 'l\'altra parte');
   gcContoDetta();
@@ -166962,7 +166968,7 @@ function gcContoHTML(){
   return '<div class="ctrl-conto conto-p2p ' + (d.mandoSats ? 'lato-vendo' : 'lato-compro') + '" id="gcContoBox">'
     + r('Valore delle carte' + (carte ? ' <span class="ctrl-nota">' + esc(carte) + '</span>' : ''), esc(gcEuro(d.valore)))
     + r('Al cambio di adesso', esc(n(satsValore)))
-    + r('La tua commissione <span class="ctrl-costo">' + esc(gcPct(d.mia)) + '</span>',
+    + r('La tua commissione <span class="ctrl-costo">' + esc(gcParte(d.mia, d.tot)) + '</span>',
         satsFee ? (d.mandoSats ? '+' : '−') + esc(fmt(satsFee)) + ' sats' : '—')
     + '<div class="ctrl-chiusa">'
     + (d.mandoSats
@@ -167111,7 +167117,7 @@ function gcModuloHTML(){
        la vende nessuno si chiede, col proprio compenso, e l'ordine Bitpost
        parte quando qualcuno la prende */
     const annunci = gbAnnunciPer(gb);
-    const richiesta = sez('La tua parte della commissione (%)', gcSliderHTML('chi vende'))
+    const richiesta = sez('La tua parte della commissione', gcSliderHTML('chi vende'))
       + sez('Resta aperta', gcDurateHTML() + '<div class="hint">Se nessuno la prende entro questo tempo si annulla da sola.</div>')
       + '<div id="gcConto"></div>'
       + '<button type="button" class="btn orange" onclick="gcCrea(this)">🎁 Chiedila</button>';
@@ -167128,7 +167134,7 @@ function gcModuloHTML(){
     h = '<h4 class="gc-modo-tit">Vendi BTC, ricevi una gift card</h4>'
       + '<p class="hint">Chiedi carte <b>Shoppy Code</b> pagando in sats on-chain: chi prende la tua richiesta le compra per te coi suoi euro.</p>'
       + sez('Scegli la carta', '<div id="gcNegozio">' + gcCarteHTML() + '</div>')
-      + sez('La tua parte della commissione (%)', gcSliderHTML('chi vende'))
+      + sez('La tua parte della commissione', gcSliderHTML('chi vende'))
       + sez('Resta aperta', gcDurateHTML() + '<div class="hint">Se nessuno la prende entro questo tempo si annulla da sola.</div>')
       + '<div id="gcConto"></div>'
       + '<button type="button" class="btn orange" onclick="gcCrea(this)">🎁 Pubblica la richiesta</button>';
@@ -167138,7 +167144,7 @@ function gcModuloHTML(){
       + '<p class="hint">Pubblichi che vendi carte <b>Shoppy Code</b>: chi tocca il tuo annuncio paga il deposito on-chain, tu compri le carte coi tuoi euro e incassi i suoi sats.</p>'
       + sez('Fino a quanto vendi (€)', `<input id="gcMassimo" type="number" min="${Math.ceil(gcMinimo() / 100)}" max="${Math.floor(tetto / 100)}"
           value="${Math.floor(Math.min(tetto, 10000) / 100)}" inputmode="numeric" oninput="gcContoDetta()">`)
-      + sez('La tua parte della commissione (%)', gcSliderHTML('chi compra'))
+      + sez('La tua parte della commissione', gcSliderHTML('chi compra'))
       + sez('Resta aperto', gcDurateHTML())
       + '<div id="gcConto"></div>'
       + '<button type="button" class="btn orange" onclick="gcPubblicaOfferta(this)">🎁 Pubblica l\'annuncio</button>';
@@ -167184,7 +167190,7 @@ async function gcPubblicaOfferta(btn){
   if (!(massimo > 0)) { toast('Scrivi fino a quanto vendi'); return; }
   const ricevi = gcSatsDa(massimo, -quota);
   chiediConferma({titolo: 'Pubblichi l\'annuncio?', soldi: true,
-    corpo: `Tu paghi: carte Shoppy Code fino a ${gcEuro(massimo)}, comprate coi tuoi euro.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i sats'} per una vendita da ${gcEuro(massimo)}.\nCommissione: paghi tu ${gcPct(quota)}, chi compra ${gcPct(tot - quota)}.\nResta aperto ${gcDurataTesto(durata_ore)}.\n\nQuando qualcuno compra, dopo il suo deposito hai 5 giorni per comprare le carte.`,
+    corpo: `Tu paghi: carte Shoppy Code fino a ${gcEuro(massimo)}, comprate coi tuoi euro.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i sats'} per una vendita da ${gcEuro(massimo)}.\nCommissione: paghi tu ${gcParte(quota, tot)}, chi compra ${gcParte(tot - quota, tot)}.\nResta aperto ${gcDurataTesto(durata_ore)}.\n\nQuando qualcuno compra, dopo il suo deposito hai 5 giorni per comprare le carte.`,
     etichetta: 'Pubblica', poi: async () => {
       gcOccupato = true;
       try {
@@ -167216,7 +167222,7 @@ async function gcCompraOfferta(id, btn){
   const tot = Number(gcStato.quota_totale || 0), mia = tot - Number(f.quota);
   const invii = gcSatsDa(taglio * quanti, mia);
   chiediConferma({titolo: 'Compri queste gift card?', soldi: true,
-    corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nLa tua commissione: ${gcPct(mia)}.`,
+    corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nLa tua commissione: ${gcParte(mia, tot)}.`,
     etichetta: 'Compra', poi: async () => {
       gcOccupato = true;
       try {
@@ -167236,7 +167242,7 @@ function gcListaHTML(lista, bacheca){
   return lista.map(o => `<div class="gc-riga" onclick="gcApriDettaglio(${Number(o.id)})">
       <div><b>${Number(o.quantity)} × ${esc(gcEuro(o.denomination))}</b> ${esc(gcNomeCarta(o))}
         <small>#${Number(o.id)} · ${o.ruolo === 'compratore' ? 'compri tu'
-          : o.ruolo === 'bitworker' ? 'vendi tu' : `commissione per te ${esc(gcPct(o.bitworker_fee))}`}${gcScadeTesto(o)}</small></div>
+          : o.ruolo === 'bitworker' ? 'vendi tu' : `commissione per te ${esc(gcParte(o.bitworker_fee, Number(gcStato?.quota_totale || 0)))}`}${gcScadeTesto(o)}</small></div>
       <div class="gc-stato">${esc(o.stato_testo)}</div>
       ${bacheca ? `<button type="button" class="btn ghost" onclick="event.stopPropagation();gcPrendi(${Number(o.id)}, this)">Vendi</button>` : ''}
     </div>`).join('');
@@ -167249,7 +167255,7 @@ async function gcCrea(btn){
   const durata_ore = gcDurata;
   const invii = gcSatsDa(taglio * quanti, quota);
   chiediConferma({titolo: 'Pubblichi la richiesta?', soldi: true,
-    corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri, quando qualcuno la prende.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nCommissione: paghi tu ${gcPct(quota)}, chi vende ${gcPct((gcStato.quota_totale || 0) - quota)}.\nResta aperta ${gcDurataTesto(durata_ore)}.`,
+    corpo: `Tu paghi: ${invii ? '≈ ' + fmt(invii) + ' sats' : 'i sats'} nel deposito on-chain, in sats veri, quando qualcuno la prende.\nRicevi: ${quanti} ${quanti === 1 ? 'carta' : 'carte'} ${gcCartaAttuale()?.titolo || 'Shoppy Code'} da ${gcEuro(taglio)} (${gcEuro(taglio * quanti)}).\nCommissione: paghi tu ${gcParte(quota, Number(gcStato.quota_totale || 0))}, chi vende ${gcParte((gcStato.quota_totale || 0) - quota, Number(gcStato.quota_totale || 0))}.\nResta aperta ${gcDurataTesto(durata_ore)}.`,
     etichetta: 'Pubblica', poi: async () => {
       gcOccupato = true;
       try {
@@ -167269,7 +167275,7 @@ async function gcPrendi(id, btn){
   if (!o) return;
   const ricevi = gcSatsDa(Number(o.denomination) * Number(o.quantity), -Number(o.bitworker_fee || 0));
   chiediConferma({titolo: 'Vendi queste gift card?', soldi: true,
-    corpo: `Tu paghi: ${o.quantity} ${Number(o.quantity) === 1 ? 'carta' : 'carte'} Shoppy Code da ${gcEuro(o.denomination)}, comprate coi tuoi euro quando chi le chiede ha pagato il deposito. Hai 5 giorni dal pagamento.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i suoi sats'}.\n\nLa tua commissione: ${gcPct(o.bitworker_fee)}.`,
+    corpo: `Tu paghi: ${o.quantity} ${Number(o.quantity) === 1 ? 'carta' : 'carte'} Shoppy Code da ${gcEuro(o.denomination)}, comprate coi tuoi euro quando chi le chiede ha pagato il deposito. Hai 5 giorni dal pagamento.\nRicevi: ${ricevi ? '≈ ' + fmt(ricevi) + ' sats' : 'i suoi sats'}.\n\nLa tua commissione: ${gcParte(o.bitworker_fee, Number(gcStato.quota_totale || 0))}.`,
     etichetta: 'Vendi', poi: async () => {
       gcOccupato = true;
       try {
@@ -167303,7 +167309,7 @@ function gcDettaglioHTML(){
     <h4>#${id} · ${Number(o.quantity)} × ${esc(gcEuro(o.denomination))} ${esc(gcNomeCarta(a))}</h4>
     <p><b>${esc(o.stato_testo)}</b></p>
     <p class="hint">Sei ${io === 'compratore' ? 'chi compra' : 'chi vende'} ·
-      commissioni: chi compra ${esc(gcPct(o.buyer_fee))}, chi vende ${esc(gcPct(o.bitworker_fee))}${o.total_sats ? ` · deposito ${Number(o.total_sats).toLocaleString('it-IT')} sats` : ''}</p>`;
+      commissioni: chi compra ${esc(gcParte(o.buyer_fee, Number(gcStato?.quota_totale || 0)))}, chi vende ${esc(gcParte(o.bitworker_fee, Number(gcStato?.quota_totale || 0)))}${o.total_sats ? ` · deposito ${Number(o.total_sats).toLocaleString('it-IT')} sats` : ''}</p>`;
   if (io === 'compratore' && st === 2 && a.pagamento) {
     const p = a.pagamento;
     h += `<p>Paga <b>esattamente ${Number(p.amount_sats).toLocaleString('it-IT')} sats</b>, in una sola transazione:</p>
