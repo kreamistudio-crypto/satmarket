@@ -153876,6 +153876,13 @@ def prove_cambio_converte():
 
     _zone = mini[mini.index("const ZONA_NOME = {"):]
     _zone = _zone[:_zone.index("\n")] + "\nconst ZONE_INTL = Object.keys(ZONA_NOME);\n"
+    # (24 dic 2026, #92) il prestito: quanto vale il libro e la cauzione
+    _doppio = ("let PRESTA = false; const prestitoInVendi = () => PRESTA;\n"
+               "const aggiornaTettoCauzione = () => {};\n"
+               + mini[mini.index("const eurCampo = id =>"):
+                      mini.index("/* Le TRE caselle indipendenti")]
+               + mini[mini.index("const prestitoValoreForm = "):
+                      mini.index("const testoNelListino = ")])
     _asta = mini[mini.index("function astaAccesa(){"):]
     _asta = _asta[:_asta.index("\n") + 1]
     banco = r"""
@@ -153917,12 +153924,14 @@ function renderSpedizioniere(){
 }
 """ + _zone + fetta("let sellValuta = 'sats';", "function aggiornaSpedCampo(){") \
         + fetta("let spedStdPosato = null;", "function rigaCambio(") + _asta \
+        + _doppio \
         + fn("function aggiornaAstaForm(){") + "\n" \
         + fn("function spedStdDaSalvato(){") + "\n" \
         + fn("function spedStdDigitata(){") + "\n" \
         + fn("function toggleSpedStdCur(){") + "\n" \
         + fn("function setRicercaValuta(v){") + "\n" + r"""
-const CAMPI = ['sellPrice', 'sellCur', 'sellCurHint', 'sellSped', 'sellSpedCur',
+const CAMPI = ['sellPrice', 'sellCur', 'sellCurHint', 'sellPrestitoValore',
+  'sellPrestitoValoreCur', 'sellSped', 'sellSpedCur',
   'sellSpedPunto', 'sellSpedPuntoCur', 'sellSpedExtra', 'sellSpedExtraCur',
   'sellAsta', 'sellAstaOpzioni', 'ricPrezzo', 'ricValSats', 'ricValEur',
   ...ZONE_INTL.flatMap(z => ['sellZona_' + z, 'sellZonaCur_' + z])];
@@ -154001,6 +154010,20 @@ caso('vendi_listino', () => {
                   riga: riga('rigaCambioPrezzo'), bottone: NODI.sellCur.textContent};
   toggleSellCur();
   return {andata, ritorno: {caselle: valori(['sellPrice', ...SPED]), sellValuta, spedValuta}};
+});
+// un prestito: a 0,00092 €/sat 12 € sono 13043 sats e 24 € 26087, uno piu'
+// del doppio. Il doppio esatto resta il doppio; l'oltre non si tocca
+caso('vendi_prestito', () => {
+  PRESTA = true;
+  const giro = (v, c) => {
+    pulisci({sellPrestitoValore: v, sellPrice: c}); sellValuta = 'eur'; spedValuta = 'eur';
+    toggleSellCur();
+    return [NODI.sellPrestitoValore.value, NODI.sellPrice.value, cauzioneOltre(),
+            NODI.sellPrestitoValoreCur.textContent];
+  };
+  const out = {esatto: giro('12', '24'), oltre: giro('12', '30')};
+  PRESTA = false;
+  return out;
 });
 caso('vendi_listino_ancorato', () => {
   pulisci({sellPrice: '80000', sellSped: '4.50'}); spedValuta = 'eur';
@@ -154246,6 +154269,10 @@ console.log(JSON.stringify(OUT));
           (g("vendi_listino", "ritorno", "caselle"),
            g("vendi_listino", "ritorno", "sellValuta"),
            g("vendi_listino", "ritorno", "spedValuta")))
+    prova("un prestito che cambia valuta: il doppio esatto resta il doppio, "
+          "non «oltre» per un sat",
+          (["13043", "26086", False, "sats"], ["13043", "32609", True, "sats"]),
+          (g("vendi_prestito", "esatto"), g("vendi_prestito", "oltre")))
     prova("un costo gia' ancorato all'euro resta com'era: e' gia' in euro",
           ({"sellPrice": "73.60", "sellSped": "4.50"}, "eur", "eur"),
           (g("vendi_listino_ancorato", "caselle"),

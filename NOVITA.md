@@ -2331,9 +2331,10 @@ pubblico: sì
 frase: Nel P2P la richiesta di una gift card adesso dice «Compra BTC, paghi con una gift card», e nel filtro c'è la voce «Gift card». Quando qualcuno prende l'ordine lo trovi in «I miei scambi», con lo stato e a chi tocca. Toccandolo si apre lo stesso ordine.
 dove: P2P → «Compra BTC» e il Filtro; P2P → I miei scambi, schede «In corso» e «Conclusi».
 leva: BITPOST_ATTIVO spenta di serie
+pubblico: no
 
 ## 2026-12-24 · prestito-cauzione
-frase: Quando presti un libro la cauzione la scegli tu, anche più alta del prezzo: se il libro non torna, va a te. E se stai vendendo un libro, sotto il prezzo trovi il consiglio di prestarlo invece di venderlo.
+frase: Quando presti un libro la cauzione la scegli tu, fino al doppio di quanto vale il libro: se il libro non torna, va a te. E se stai vendendo un libro, sotto il prezzo trovi il consiglio di prestarlo invece di venderlo.
 dove: Vendi → «Libri e media» → sotto il prezzo «Vuoi rivederlo? Puoi prestarlo…» col tasto «📚 Lo presto».
 leva: PRESTOLO_SOLO_ADMIN accesa di serie
 pubblico: no

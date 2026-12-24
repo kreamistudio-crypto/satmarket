@@ -17653,7 +17653,7 @@
   "Hai chiesto di tenerlo: decide {}.": "Has pedido quedártelo: decide {}.",
   "I sats del deposito di garanzia vanno a te e il libro non torna più.": "Los sats del depósito de garantía van a ti y el libro ya no vuelve.",
   "{} vorrebbe tenerlo per {} sats. Decidi tu qui sotto.": "{} querría quedárselo por {} sats. Decide tú aquí abajo.",
-  "È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.": "Es lo que va a ti si el libro no vuelve. Ponla incluso más alta de lo que vale el libro: así compensa devolverlo.",
+  "È quello che va a te se il libro non torna. Mettila più alta di quanto vale il libro, fino al doppio: così conviene restituirlo.": "Es lo que va a ti si el libro no vuelve. Ponla más alta de lo que vale el libro, hasta el doble: así compensa devolverlo.",
   "↩️ Va bene: il libro deve tornare": "↩️ De acuerdo: el libro tiene que volver",
   "✅ Sì, te lo vendo": "✅ Sí, te lo vendo",
   "📚 Fatto: i sats sono in arrivo": "📚 Hecho: los sats están en camino",
@@ -20230,7 +20230,7 @@
   "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "Ya has usado esta oferta para otro pedido: lo encuentras en «Pedidos»",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce": "quien lo toma bloquea la fianza en garantía y te lo devuelve",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce entro {} giorni": "quien lo toma bloquea la fianza en garantía y te lo devuelve en {} días",
-  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione più alta del prezzo: se non torna, la cauzione va a te.": "¿Quieres recuperarlo? Puedes prestarlo en vez de venderlo, con una fianza más alta que el precio: si no vuelve, la fianza va a ti.",
+  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione fino al doppio del prezzo: se non torna, la cauzione va a te.": "¿Quieres recuperarlo? Puedes prestarlo en vez de venderlo, con una fianza de hasta el doble del precio: si no vuelve, la fianza va a ti.",
   "Prestalo: chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni.": "Préstalo: quien lo toma bloquea la fianza en garantía y te lo devuelve en {} días.",
   "Blocchi la cauzione, leggi, lo restituisci.": "Bloqueas la fianza, lees, lo devuelves.",
   "Blocchi la cauzione nel deposito di garanzia, lo leggi, lo restituisci entro {} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.": "Bloqueas la fianza en el depósito de garantía, lees el libro y lo devuelves en {} días. Cuando vuelve, los sats vuelven a ti (menos el envío de ida y el posible coste del préstamo; la vuelta la pagas tú, siempre con seguimiento). Si te gusta demasiado, puedes pedir quedártelo: decide quien te lo prestó.",
@@ -20243,5 +20243,10 @@
   "Chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni. Prestare non costa nulla.": "Quien lo coge bloquea la fianza en garantía y te lo devuelve en {} días. Prestar no cuesta nada.",
   "Scrivi la cauzione: è quello che va a te se il libro non torna": "Escribe la fianza: es lo que va a ti si el libro no vuelve",
   "La cauzione può essere al massimo {} €": "La fianza puede ser como máximo de {} €",
+  "Scrivi quanto vale il libro": "Escribe cuánto vale el libro",
+  "La cauzione può essere al massimo il doppio di quanto vale il libro": "La fianza puede ser como máximo el doble de lo que vale el libro",
+  "Al massimo {}, il doppio di quanto vale il libro.": "Como máximo {}, el doble de lo que vale el libro.",
+  "Chi lo presta dice che vale {}.": "Quien lo presta dice que vale {}.",
+  "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "Bloqueas la fianza en el depósito de garantía. Si devuelves el libro en {} días desde que te llega, los sats vuelven a ti (menos el posible envío de ida). Si no vuelve, van a quien te lo prestó. La vuelta la pagas tú, siempre con seguimiento.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

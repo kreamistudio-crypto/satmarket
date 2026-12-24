@@ -16898,6 +16898,14 @@ def init_db():
                         f"{colonna} INTEGER DEFAULT 0")
         except sqlite3.OperationalError:
             pass
+    # QUANTO VALE IL LIBRO (24 dic 2026, #92), detto da chi presta e nella
+    # valuta del listino: la cauzione non ne supera il doppio. 0 = prestito
+    # nato prima: resta com'e' finche' non si salva da Modifica.
+    try:
+        con.execute("ALTER TABLE annunci ADD COLUMN "
+                    "prestito_valore REAL DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     con.execute("CREATE TABLE IF NOT EXISTS prestito_ritorni("
                 "annuncio_id INTEGER PRIMARY KEY, venditore_id INTEGER, "
                 "testo TEXT DEFAULT '', aggiornato INTEGER DEFAULT 0)")
@@ -46044,7 +46052,7 @@ CAMPI_VETRINA = (
     # PRESTOLO (13 dic 2026): il libro che si presta e il costo del
     # prestito. Dove rimandarlo NO: quello non esce mai in vetrina
     # (tabella `prestito_ritorni`)
-    "a.prestito, a.prestito_costo_sats, "
+    "a.prestito, a.prestito_costo_sats, a.prestito_valore, "
     # LE SCELTE «QUALSIASI» (19 nov 2026): le tendine della scheda,
     # pubbliche come le opzioni (le dice il negozio a tutti)
     "a.scelte, "
@@ -52410,6 +52418,12 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         if (d.get("prestito") is True and e_prestito(a)
                 and not str(d.get("prestito_ritorno") or "").strip()):
             d = {**d, "prestito_ritorno": _ritorno_prestito(con, annuncio_id)}
+        # (24 dic 2026, #92) e quanto vale il libro, se la valuta e' la
+        # stessa: chi non lo rimanda tiene quello salvato
+        if (d.get("prestito") is True and e_prestito(a)
+                and "prestito_valore" not in d
+                and valuta == (a["valuta"] or "sats")):
+            d = {**d, "prestito_valore": a["prestito_valore"]}
         prestito_mod = await prestito_da_payload(
             d, categoria_valida(d.get("categoria")), consegna, anche_dig,
             False, None, 0, scelte_del_venditore(d.get("scelte")), valuta,
@@ -52998,9 +53012,10 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
             except sqlite3.OperationalError:
                 pass
     elif torna_vendita:
-        # torna una vendita: via il segno, il costo e dove rimandarlo
-        con.execute("UPDATE annunci SET prestito=0, prestito_costo_sats=0 "
-                    "WHERE id=?", (annuncio_id,))
+        # torna una vendita: via il segno, il costo, il valore e dove
+        # rimandarlo
+        con.execute("UPDATE annunci SET prestito=0, prestito_costo_sats=0, "
+                    "prestito_valore=0 WHERE id=?", (annuncio_id,))
         _tabella_prestito(con)
         con.execute("DELETE FROM prestito_ritorni WHERE annuncio_id=?",
                     (annuncio_id,))
@@ -136438,6 +136453,9 @@ MSG_PRESTITO_COSA = "Un libro in prestito non si {cosa}"
 MSG_PRESTITO_RITORNO = ("Scrivi dove ti rimandano il libro: un locker o "
                         "un indirizzo")
 # (24 dic 2026, #92) senza cauzione non si presta e non si prende
+MSG_PRESTITO_VALORE = "Scrivi quanto vale il libro"
+MSG_PRESTITO_DOPPIO = ("La cauzione può essere al massimo il doppio di "
+                       "quanto vale il libro")
 MSG_PRESTITO_SENZA_CAUZIONE = ("Scrivi la cauzione: è quello che va a te se "
                                "il libro non torna")
 MSG_PRESTITO_NON_SI_CONFERMA = ("Un libro in prestito si restituisce: se "
@@ -136478,6 +136496,22 @@ def prestito_costo_da_payload(d: dict, prezzo_sats: int) -> int:
     return costo
 
 
+def prestito_valore_da_payload(d: dict, cauzione: float) -> float:
+    """PURA (24 dic 2026, #92): quanto vale il libro, detto da chi presta
+    nella valuta del listino. Obbligatorio, e la cauzione (la cifra del
+    listino, stessa valuta) non ne supera il doppio: il doppio esatto
+    passa. Si confronta in centesimi interi, mai coi decimali."""
+    try:
+        cent = round(float(d.get("prestito_valore") or 0) * 100)
+    except (TypeError, ValueError, OverflowError):   # storto, nan, infinito
+        cent = 0
+    if cent <= 0:
+        raise HTTPException(400, MSG_PRESTITO_VALORE)
+    if round(float(cauzione or 0) * 100) > cent * 2:
+        raise HTTPException(400, MSG_PRESTITO_DOPPIO)
+    return cent / 100
+
+
 def prestito_ritorno_da_payload(d: dict, consegna: str,
                                 obbligatorio: bool = True) -> str:
     """PURA: dove chi presta vuole il libro indietro. Con la spedizione
@@ -136500,7 +136534,7 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
                               prezzo_eur: float, tg_id: int = 0):
     """Il prestito chiesto da «Vendi», giudicato PRIMA di ogni scrittura
     (il patto dei giudici di `pubblica`): None se il form non lo chiede,
-    altrimenti {costo, ritorno}. Ogni no e' un 400 che non lascia niente
+    altrimenti {costo, valore, ritorno}. Ogni no e' un 400 che non lascia niente
     a meta'."""
     if d.get("prestito") is not True:
         return None
@@ -136526,6 +136560,8 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
                                  "niente varianti")
     if int(prezzo_sats or 0) <= 0:
         raise HTTPException(400, MSG_PRESTITO_SENZA_CAUZIONE)
+    valore = prestito_valore_da_payload(
+        d, prezzo_sats if valuta == "sats" else prezzo_eur)
     if PRESTITO_MAX_EURO:
         euro = (float(prezzo_eur or 0) if valuta == "eur" else 0.0)
         if not euro:
@@ -136535,6 +136571,7 @@ async def prestito_da_payload(d: dict, categoria: str, consegna: str,
             raise HTTPException(400, f"La cauzione può essere al massimo "
                                      f"{PRESTITO_MAX_EURO} €")
     return {"costo": prestito_costo_da_payload(d, prezzo_sats),
+            "valore": valore,
             "ritorno": prestito_ritorno_da_payload(d, consegna)}
 
 
@@ -136596,8 +136633,10 @@ def _salva_prestito_annuncio(con, annuncio_id: int, venditore_id: int,
                              info: dict) -> None:
     """Il prestito sull'annuncio appena nato (o modificato). NON
     COMMITTA: vive nella transazione di chi pubblica."""
-    con.execute("UPDATE annunci SET prestito=1, prestito_costo_sats=? "
-                "WHERE id=?", (int(info.get("costo") or 0), annuncio_id))
+    con.execute("UPDATE annunci SET prestito=1, prestito_costo_sats=?, "
+                "prestito_valore=? WHERE id=?",
+                (int(info.get("costo") or 0),
+                 float(info.get("valore") or 0), annuncio_id))
     if "ritorno" in info:
         _tabella_prestito(con)
         con.execute("INSERT OR REPLACE INTO prestito_ritorni(annuncio_id, "

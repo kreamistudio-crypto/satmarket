@@ -17652,7 +17652,7 @@
   "Hai chiesto di tenerlo: decide {}.": "Du hast gefragt, ob du es behalten darfst: {} entscheidet.",
   "I sats del deposito di garanzia vanno a te e il libro non torna più.": "Die sats aus dem Treuhanddepot gehen an dich und das Buch kommt nicht mehr zurück.",
   "{} vorrebbe tenerlo per {} sats. Decidi tu qui sotto.": "{} möchte es für {} sats behalten. Du entscheidest hier unten.",
-  "È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.": "Das bekommst du, wenn das Buch nicht zurückkommt. Setz ruhig mehr an, als das Buch wert ist: So lohnt sich die Rückgabe.",
+  "È quello che va a te se il libro non torna. Mettila più alta di quanto vale il libro, fino al doppio: così conviene restituirlo.": "Das bekommst du, wenn das Buch nicht zurückkommt. Setz sie höher an, als das Buch wert ist, bis zum Doppelten: So lohnt sich die Rückgabe.",
   "↩️ Va bene: il libro deve tornare": "↩️ In Ordnung: Das Buch muss zurück",
   "✅ Sì, te lo vendo": "✅ Ja, ich verkaufe es dir",
   "📚 Fatto: i sats sono in arrivo": "📚 Erledigt: Die sats sind unterwegs",
@@ -20229,7 +20229,7 @@
   "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "Du hast dieses Angebot schon für eine andere Bestellung verwendet: Du findest sie unter „Bestellungen“",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce": "wer es ausleiht, hinterlegt die Kaution im Treuhanddepot und gibt es dir zurück",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce entro {} giorni": "wer es nimmt, hinterlegt die Kaution im Treuhanddepot und gibt es dir innerhalb von {} Tagen zurück",
-  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione più alta del prezzo: se non torna, la cauzione va a te.": "Willst du es wiederhaben? Du kannst es verleihen statt verkaufen, mit einer Kaution, die höher ist als der Preis: Kommt es nicht zurück, geht die Kaution an dich.",
+  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione fino al doppio del prezzo: se non torna, la cauzione va a te.": "Willst du es wiederhaben? Du kannst es verleihen statt verkaufen, mit einer Kaution bis zum Doppelten des Preises: Kommt es nicht zurück, geht die Kaution an dich.",
   "Prestalo: chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni.": "Verleih es: Wer es nimmt, hinterlegt die Kaution im Treuhanddepot und gibt es dir innerhalb von {} Tagen zurück.",
   "Blocchi la cauzione, leggi, lo restituisci.": "Du hinterlegst die Kaution, liest, gibst es zurück.",
   "Blocchi la cauzione nel deposito di garanzia, lo leggi, lo restituisci entro {} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.": "Du hinterlegst die Kaution im Treuhanddepot, liest das Buch und gibst es innerhalb von {} Tagen zurück. Wenn es zurück ist, bekommst du die sats wieder (abzüglich des Hinversands und einer eventuellen Leihgebühr; den Rückversand zahlst du, immer mit Sendungsverfolgung). Wenn es dir zu gut gefällt, kannst du fragen, ob du es behalten darfst: Entscheiden darf, wer es dir geliehen hat.",
@@ -20242,5 +20242,10 @@
   "Chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni. Prestare non costa nulla.": "Wer es nimmt, hinterlegt die Kaution im Treuhanddepot und gibt es dir innerhalb von {} Tagen zurück. Verleihen kostet nichts.",
   "Scrivi la cauzione: è quello che va a te se il libro non torna": "Gib die Kaution an: Das bekommst du, wenn das Buch nicht zurückkommt",
   "La cauzione può essere al massimo {} €": "Die Kaution darf höchstens {} € betragen",
+  "Scrivi quanto vale il libro": "Schreib, was das Buch wert ist",
+  "La cauzione può essere al massimo il doppio di quanto vale il libro": "Die Kaution darf höchstens das Doppelte des Buchwerts betragen",
+  "Al massimo {}, il doppio di quanto vale il libro.": "Höchstens {}, das Doppelte des Buchwerts.",
+  "Chi lo presta dice che vale {}.": "Wer es verleiht, gibt den Wert mit {} an.",
+  "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "Du hinterlegst die Kaution im Treuhanddepot. Wenn du das Buch innerhalb von {} Tagen nach Erhalt zurückgibst, bekommst du die sats wieder (abzüglich eines eventuellen Hinversands). Kommt es nicht zurück, gehen sie an die Person, die es dir geliehen hat. Den Rückversand zahlst du, immer mit Sendungsverfolgung.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

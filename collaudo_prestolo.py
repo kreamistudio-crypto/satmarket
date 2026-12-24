@@ -44,7 +44,9 @@ Le domande a cui risponde:
      carrello ne' pezzi rimessi a un libro fuori;
  14. (24 dic 2026, #92) la cauzione piu' alta del prezzo: rimborso e
      trattenuta al sat, anche sopra la soglia dell'on-chain, senza lo
-     sconto del negozio e senza $₿aratto.
+     sconto del negozio e senza $₿aratto; e mai oltre il doppio di quanto
+     vale il libro, in pubblicazione e in modifica, coi prestiti nati
+     prima lasciati com'erano.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server (lo fa `avvio()` del banco). Nessuna rete,
@@ -53,9 +55,13 @@ nessuna chiave.
 USO:  python collaudo_prestolo.py
 """
 
+import base64
+import io
 import json
 import os
 import asyncio
+import shutil
+import tempfile
 import time
 
 import collaudo_lnbits_muto as banco
@@ -152,10 +158,12 @@ def db_uno(sql, *args):
 
 
 def libro(titolo, consegna="spedizione", ritorno=RITORNO, costo=COSTO,
-          prestito=True, categoria="Libri e media", prezzo=PREZZO):
+          prestito=True, categoria="Libri e media", prezzo=PREZZO,
+          valore=0):
     """Un annuncio del prestito, scritto come lo scrive `pubblica`: la
     riga e poi `_salva_prestito_annuncio` (il giudice si prova a parte,
-    nella scena 1)."""
+    nella scena 1). `valore` a zero e' un prestito nato prima del 24 dic
+    2026 (#92), quando non si chiedeva."""
     con = SRV.db()
     cur = con.execute(
         "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
@@ -167,7 +175,8 @@ def libro(titolo, consegna="spedizione", ritorno=RITORNO, costo=COSTO,
     aid = cur.lastrowid
     if prestito:
         SRV._salva_prestito_annuncio(con, aid, 222,
-                                     {"costo": costo, "ritorno": ritorno})
+                                     {"costo": costo, "ritorno": ritorno,
+                                      "valore": valore})
     con.commit()
     con.close()
     return aid
@@ -255,10 +264,11 @@ def scena_giudice():
             varianti, "sats", prezzo, 0))
 
     ok = {"prestito": True, "prestito_ritorno": RITORNO,
-          "prestito_costo_sats": COSTO}
+          "prestito_costo_sats": COSTO, "prestito_valore": PREZZO}
     prova("senza la spunta non e' un prestito", None, giudica({}))
     prova("con la spunta: costo e dove rimandarlo",
-          {"costo": COSTO, "ritorno": RITORNO}, giudica(dict(ok)))
+          {"costo": COSTO, "valore": PREZZO, "ritorno": RITORNO},
+          giudica(dict(ok)))
     alza("fuori da «Libri e media» no", lambda: giudica(
         dict(ok), categoria="Elettronica"), 400, "Libri e media")
     alza("il codice online no", lambda: giudica(
@@ -287,20 +297,51 @@ def scena_giudice():
     alza("le varianti no", lambda: giudica(dict(ok), varianti=["a"]), 400,
          "libro solo")
     alza("con la spedizione dove rimandarlo e' obbligatorio", lambda: giudica(
-        {"prestito": True}), 400, "rimandano")
-    prova("...col solo ritiro a mano no", {"costo": 0, "ritorno": ""},
-          giudica({"prestito": True}, consegna="ritiro"))
+        {"prestito": True, "prestito_valore": PREZZO}), 400, "rimandano")
+    prova("...col solo ritiro a mano no",
+          {"costo": 0, "valore": PREZZO, "ritorno": ""},
+          giudica({"prestito": True, "prestito_valore": PREZZO},
+                  consegna="ritiro"))
     # il cambio del banco: 100.000 €/BTC, quindi 1.000 sats = 1 €
     # (24 dic 2026, #92) LA CAUZIONE: ci vuole sempre, e di serie non ha tetto
     alza("senza cauzione no", lambda: giudica(dict(ok), prezzo=0), 400,
          "cauzione")
-    prova("di serie nessun tetto: 60 € e 5.000 € passano", (0, True, True),
-          (SRV.PRESTITO_MAX_EURO, bool(giudica(dict(ok), prezzo=60_000)),
-           bool(giudica(dict(ok), prezzo=5_000_000))))
+    prova("di serie nessun tetto fisso: 60 € e 5.000 € passano, se il "
+          "libro li vale", (0, True, True),
+          (SRV.PRESTITO_MAX_EURO,
+           bool(giudica(dict(ok, prestito_valore=60_000), prezzo=60_000)),
+           bool(giudica(dict(ok, prestito_valore=5_000_000),
+                        prezzo=5_000_000))))
+    # (24 dic 2026, #92) IL DOPPIO DI QUANTO VALE: esatto passa, oltre no,
+    # nella valuta del listino
+    alza("senza dire quanto vale no", lambda: giudica(
+        dict(ok, prestito_valore=0)), 400, "quanto vale")
+    for storto in ("tre", None, -5, float("nan"), float("inf"), [1]):
+        alza(f"...ne' con un valore storto ({storto})", lambda: giudica(
+            dict(ok, prestito_valore=storto)), 400, "quanto vale")
+    prova("in sats il doppio esatto passa", PREZZO,
+          giudica(dict(ok), prezzo=PREZZO * 2)["valore"])
+    alza("...un sat oltre no", lambda: giudica(
+        dict(ok), prezzo=PREZZO * 2 + 1), 400, "doppio")
+
+    def giudica_euro(valore, cauzione, valuta="eur"):
+        return asyncio.run(SRV.prestito_da_payload(
+            dict(ok, prestito_valore=valore, prestito_costo_sats=0),
+            "Libri e media", "spedizione",
+            0, False, None, 0, None, valuta, int(cauzione * 1000), cauzione))
+    prova("in euro e in franchi il doppio esatto passa, coi centesimi",
+          [30.0, 0.35, 19.99, 30.0],
+          [giudica_euro(30, 60.0)["valore"], giudica_euro(0.35, 0.7)["valore"],
+           giudica_euro("19.99", 39.98)["valore"],
+           giudica_euro(30, 60.0, "chf")["valore"]])
+    alza("...un centesimo oltre no", lambda: giudica_euro(30, 60.01), 400,
+         "doppio")
+    alza("...nemmeno in franchi", lambda: giudica_euro(30, 60.01, "chf"), 400,
+         "doppio")
     SRV.PRESTITO_MAX_EURO = 50
     try:
         alza("con la leva a 50 il tetto torna", lambda: giudica(
-            dict(ok), prezzo=60_000), 400, "50")
+            dict(ok, prestito_valore=60_000), prezzo=60_000), 400, "50")
     finally:
         SRV.PRESTITO_MAX_EURO = 0
     alza("il costo del prestito mai sopra meta' del valore", lambda: giudica(
@@ -773,7 +814,9 @@ def scena_modifica():
                 "prezzo_sats": PREZZO, "categoria": "Libri e media",
                 "zona": "Bologna (BO)", "descrizione": "desc",
                 "consegna": "spedizione", "spedizione_sats": SPED,
-                "quantita": 1, "condizione": "buono", **extra}
+                "quantita": 1, "condizione": "buono",
+                **({"prestito_valore": PREZZO} if extra.get("prestito")
+                   else {}), **extra}
 
     def modifica(aid, **extra):
         banco.come(222)
@@ -916,12 +959,14 @@ def scena_solo_moderatori():
              lambda: prendi(p), 400, "pausa")
         alza("...ne' pubblica un prestito", lambda: asyncio.run(
             SRV.prestito_da_payload(
-                {"prestito": True, "prestito_ritorno": RITORNO},
+                {"prestito": True, "prestito_ritorno": RITORNO,
+                 "prestito_valore": PREZZO},
                 "Libri e media", "spedizione", False, False, None, 0, None,
                 "sats", PREZZO, 0, tg_id=111)), 400, "pausa")
         prova("...il moderatore si'", True, bool(asyncio.run(
             SRV.prestito_da_payload(
-                {"prestito": True, "prestito_ritorno": RITORNO},
+                {"prestito": True, "prestito_ritorno": RITORNO,
+                 "prestito_valore": PREZZO},
                 "Libri e media", "spedizione", False, False, None, 0, None,
                 "sats", PREZZO, 0, tg_id=999))))
     finally:
@@ -1095,7 +1140,7 @@ def scena_cauzione():
     SRV.onchain_sopra_il_tetto = lambda *_a, **_k: ""
     try:
         # il libro era in vendita a 30 €, e da Modifica diventa un prestito
-        # con una cauzione ben piu' alta
+        # con la cauzione al doppio di quel che vale
         semina()
         v = libro("Il Maestro e Margherita · Bulgakov", prestito=False)
         db_esegui("UPDATE annunci SET foto=? WHERE id=?",
@@ -1105,7 +1150,7 @@ def scena_cauzione():
                 "descrizione": "desc", "consegna": "spedizione",
                 "spedizione_sats": SPED, "quantita": 1, "condizione": "buono",
                 "prestito": True, "prestito_ritorno": RITORNO,
-                "prestito_costo_sats": COSTO}
+                "prestito_valore": 400_000, "prestito_costo_sats": COSTO}
         banco.come(222)
         alza("da Modifica, senza cauzione non diventa prestito",
              lambda: banco.chiama(SRV.modifica_annuncio, v, None,
@@ -1115,9 +1160,10 @@ def scena_cauzione():
         banco.come(222)
         banco.chiama(SRV.modifica_annuncio, v, None,
                      corpo=dict(base, prezzo_sats=alta))
-        prova("con la cauzione a 800 € (il prezzo era 30 €) si'", (1, alta),
-              tuple(db_uno("SELECT prestito, prezzo_sats FROM annunci "
-                           "WHERE id=?", v)))
+        prova("un libro da 400 € con la cauzione a 800 € si'",
+              (1, alta, 400_000),
+              tuple(db_uno("SELECT prestito, prezzo_sats, prestito_valore "
+                           "FROM annunci WHERE id=?", v)))
 
         # IL RIMBORSO: la cauzione torna, meno andata e costo
         oid = prendi(v)
@@ -1203,6 +1249,113 @@ def scena_cauzione():
             setattr(SRV, k, x)
 
 
+def _foto():
+    """Una foto vera e piccola: pubblicare ne vuole almeno una."""
+    from PIL import Image
+    f = io.BytesIO()
+    Image.effect_noise((320, 320), 60).convert("RGB").save(f, "JPEG")
+    return ("data:image/jpeg;base64,"
+            + base64.b64encode(f.getvalue()).decode())
+
+
+def scena_doppio():
+    print("\n── 14b. MAI OLTRE IL DOPPIO DI QUANTO VALE IL LIBRO (#92) ──")
+    semina()
+    cambio, SRV.cambio_noto_ora = SRV.cambio_noto_ora, lambda *_a, **_k: 100_000.0
+    # le foto pubblicate qui non finiscono in quelle del progetto
+    foto, SRV.FOTO_DIR = SRV.FOTO_DIR, tempfile.mkdtemp(prefix="prestolo-")
+    base = {"categoria": "Libri e media", "zona": "Bologna (BO)",
+            "descrizione": "desc", "consegna": "spedizione",
+            "spedizione_sats": SPED, "quantita": 1, "condizione": "buono",
+            "foto": [_foto()],
+            "prestito": True, "prestito_ritorno": RITORNO}
+
+    def quanti():
+        return db_uno("SELECT COUNT(*) FROM annunci")[0]
+
+    def pubblica(titolo, **k):
+        # pubblica scrive il first_name nell'avviso ai moderatori
+        SRV.verifica_utente = lambda *a, **q: {
+            "id": 222, "nome": "U222", "first_name": "U222",
+            "username": "u222", "admin": False}
+        return banco.chiama(SRV.pubblica, None,
+                            corpo=dict(base, titolo=titolo, **k))
+
+    def modifica(aid, **k):
+        banco.come(222)
+        return banco.chiama(SRV.modifica_annuncio, aid, None, corpo={
+            **{c: x for c, x in base.items() if c != "foto"},
+            "titolo": db_uno("SELECT titolo FROM annunci WHERE id=?", aid)[0],
+            **k})
+
+    def salvato(aid):
+        return tuple(db_uno("SELECT prestito, prezzo_sats, prestito_valore "
+                            "FROM annunci WHERE id=?", aid))
+    try:
+        prima = quanti()
+        alza("PUBBLICARE: 800 € su un libro da 30 € no", lambda: pubblica(
+            "Troppo", prezzo_sats=800_000, prestito_valore=30_000), 400,
+            "doppio")
+        alza("...un sat oltre il doppio no", lambda: pubblica(
+            "Troppo", prezzo_sats=60_001, prestito_valore=30_000), 400,
+            "doppio")
+        alza("...senza il valore no", lambda: pubblica(
+            "Troppo", prezzo_sats=60_000), 400, "quanto vale")
+        prova("...e non e' nato niente", prima, quanti())
+        pubblica("Il doppio esatto", prezzo_sats=60_000,
+                 prestito_valore=30_000)
+        aid = db_uno("SELECT MAX(id) FROM annunci")[0]
+        prova("il doppio esatto si pubblica, e il valore resta scritto",
+              (prima + 1, (1, 60_000, 30_000)), (quanti(), salvato(aid)))
+        pubblica("In euro", valuta="eur", prezzo_eur=60, prestito_valore=30)
+        eid = db_uno("SELECT MAX(id) FROM annunci")[0]
+        prova("...anche col listino in euro", (60.0, 30.0), tuple(db_uno(
+            "SELECT prezzo_eur, prestito_valore FROM annunci WHERE id=?",
+            eid)))
+
+        alza("MODIFICARE: oltre il doppio no", lambda: modifica(
+            aid, prezzo_sats=60_001, prestito_valore=30_000), 400, "doppio")
+        alza("...nemmeno senza rimandare il valore (vale quello salvato)",
+             lambda: modifica(aid, prezzo_sats=60_001), 400, "doppio")
+        alza("...ne' cambiando valuta senza ridirlo", lambda: modifica(
+            aid, valuta="eur", prezzo_eur=40), 400, "quanto vale")
+        prova("...e resta com'era", (1, 60_000, 30_000), salvato(aid))
+        modifica(aid, prezzo_sats=50_000)
+        prova("entro il doppio si', e il valore salvato resta",
+              (1, 50_000, 30_000), salvato(aid))
+        modifica(aid, prezzo_sats=80_000, prestito_valore=40_000)
+        prova("il doppio esatto di un valore nuovo si'", (1, 80_000, 40_000),
+              salvato(aid))
+        banco.come(111)
+        r = asyncio.run(SRV.lista_annunci(
+            cat="Libri e media", limit=30, prestito="1",
+            x_tg_init_data="collaudo", barattolo_sessione=""))
+        prova("il valore arriva a chi guarda", [40_000], [
+            a["prestito_valore"] for a in r["annunci"] if a["id"] == aid])
+        modifica(aid, prezzo_sats=40_000, prestito=False)
+        prova("torna una vendita: via anche il valore", (0, 40_000, 0),
+              salvato(aid))
+
+        # I PRESTITI NATI PRIMA: nessun valore scritto
+        vecchio = libro("Nato prima", prezzo=45_000)
+        prova("un prestito nato prima si prende come sempre",
+              ("locked", 45_000 + SPED),
+              (lambda o: (stato(o), banco.riga(o)["prezzo_sats"]))(
+                  prendi(vecchio)))
+        vecchio = libro("Nato prima anche lui", prezzo=45_000)
+        db_esegui("UPDATE annunci SET foto=? WHERE id=?",
+                  json.dumps(["prestolo-prova.jpg"]), vecchio)
+        alza("...ma salvandolo da Modifica il valore si scrive",
+             lambda: modifica(vecchio, prezzo_sats=45_000), 400,
+             "quanto vale")
+        prova("...e il no lo lascia com'era", (1, 45_000, 0),
+              salvato(vecchio))
+    finally:
+        SRV.cambio_noto_ora = cambio
+        shutil.rmtree(SRV.FOTO_DIR, ignore_errors=True)
+        SRV.FOTO_DIR = foto
+
+
 def _numeri(x):
     if isinstance(x, dict):
         return [n for v in x.values() for n in _numeri(v)]
@@ -1243,6 +1396,7 @@ def main():
     scena_solo_moderatori()
     scena_revisione()
     scena_cauzione()
+    scena_doppio()
     scena_regole()
     print("\n" + "=" * 66)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")

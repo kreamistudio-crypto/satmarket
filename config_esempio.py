@@ -561,7 +561,8 @@ PRESTOLO_ATTIVO = True
 # prestito. False = per tutti.
 PRESTOLO_SOLO_ADMIN = True
 # i giorni del prestito (minimo 7), la cauzione massima di un libro in euro
-# (0 = nessun tetto, com'e' di serie dal 24 dic 2026, #92; prima 50) e i
+# (0 = nessun tetto fisso, com'e' di serie dal 24 dic 2026, #92; prima 50:
+# la cauzione non supera comunque il doppio di quanto vale il libro) e i
 # prestiti in corso per chi prende
 PRESTITO_GIORNI = 40
 PRESTITO_MAX_EURO = 0

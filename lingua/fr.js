@@ -17653,7 +17653,7 @@
   "Hai chiesto di tenerlo: decide {}.": "Tu as demandé à le garder : {} décide.",
   "I sats del deposito di garanzia vanno a te e il libro non torna più.": "Les sats du dépôt de garantie te reviennent et le livre ne revient plus.",
   "{} vorrebbe tenerlo per {} sats. Decidi tu qui sotto.": "{} aimerait le garder pour {} sats. À toi de décider ci-dessous.",
-  "È quello che va a te se il libro non torna. Mettila anche più alta di quanto vale il libro: così conviene restituirlo.": "C'est ce qui te revient si le livre ne revient pas. Mets une valeur même supérieure à celle du livre : comme ça, il vaut mieux le rendre.",
+  "È quello che va a te se il libro non torna. Mettila più alta di quanto vale il libro, fino al doppio: così conviene restituirlo.": "C'est ce qui te revient si le livre ne revient pas. Mets une valeur supérieure à celle du livre, jusqu'au double : comme ça, il vaut mieux le rendre.",
   "↩️ Va bene: il libro deve tornare": "↩️ D'accord : le livre doit revenir",
   "✅ Sì, te lo vendo": "✅ Oui, je te le vends",
   "📚 Fatto: i sats sono in arrivo": "📚 C'est fait : les sats sont en route",
@@ -20230,7 +20230,7 @@
   "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "Tu as déjà utilisé cette offre pour une autre commande : tu la retrouves dans « Commandes »",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce": "la personne qui le prend bloque la caution en garantie et te le rend",
   "chi lo prende blocca la cauzione in garanzia e te lo restituisce entro {} giorni": "la personne qui le prend bloque la caution en garantie et te le rend sous {} jours",
-  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione più alta del prezzo: se non torna, la cauzione va a te.": "Tu veux le revoir ? Tu peux le prêter au lieu de le vendre, avec une caution plus élevée que le prix : s'il ne revient pas, la caution te revient.",
+  "Vuoi rivederlo? Puoi prestarlo invece di venderlo, con una cauzione fino al doppio del prezzo: se non torna, la cauzione va a te.": "Tu veux le revoir ? Tu peux le prêter au lieu de le vendre, avec une caution allant jusqu'au double du prix : s'il ne revient pas, la caution te revient.",
   "Prestalo: chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni.": "Prête-le : la personne qui le prend bloque la caution en garantie et te le rend sous {} jours.",
   "Blocchi la cauzione, leggi, lo restituisci.": "Tu bloques la caution, tu lis, tu le rends.",
   "Blocchi la cauzione nel deposito di garanzia, lo leggi, lo restituisci entro {} giorni. Quando torna, i sats tornano a te (meno la spedizione dell'andata e l'eventuale costo del prestito; il ritorno lo paghi tu, sempre tracciato). Se ti piace troppo, puoi chiedere di tenerlo: decide chi te l'ha prestato.": "Tu bloques la caution dans le dépôt de garantie, tu lis le livre, tu le rends d'ici {} jours. Quand il revient, les sats te reviennent (moins les frais de port de l'aller et l'éventuel coût du prêt ; le retour est à ta charge, toujours avec suivi). S'il te plaît trop, tu peux demander à le garder : c'est la personne qui te l'a prêté qui décide.",
@@ -20243,5 +20243,10 @@
   "Chi lo prende blocca la cauzione in garanzia e te lo ridà entro {} giorni. Prestare non costa nulla.": "La personne qui le prend bloque la caution en garantie et te le rend sous {} jours. Prêter ne coûte rien.",
   "Scrivi la cauzione: è quello che va a te se il libro non torna": "Écris la caution : c'est ce qui te revient si le livre ne revient pas",
   "La cauzione può essere al massimo {} €": "La caution peut être de {} € au maximum",
+  "Scrivi quanto vale il libro": "Écris combien vaut le livre",
+  "La cauzione può essere al massimo il doppio di quanto vale il libro": "La caution peut être au maximum le double de ce que vaut le livre",
+  "Al massimo {}, il doppio di quanto vale il libro.": "Au maximum {}, le double de ce que vaut le livre.",
+  "Chi lo presta dice che vale {}.": "La personne qui le prête dit qu'il vaut {}.",
+  "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "Tu bloques la caution dans le dépôt de garantie. Si tu rends le livre dans les {} jours après l'avoir reçu, les sats te reviennent (moins les éventuels frais de port de l'aller). S'il ne revient pas, ils vont à la personne qui te l'a prêté. Le retour est à ta charge, toujours avec suivi.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');
