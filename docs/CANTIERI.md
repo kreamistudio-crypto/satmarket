@@ -105401,3 +105401,20 @@ COSA CAMBIA. In tutta la pagina delle gift card e nelle card P2P le percentuali 
 
 NON TOCCATO, DA DECIDERE. I conti assumono un totale fisso: `BITPOST_QUOTA_TOTALE = 500` (config e server) fa da estremo dello slider, va a Bitpost come `expected_published_fee` e `selected_fee`, e in pagina dà i sats di «La tua commissione», «Tu paghi» e «Ricevi». Se Bitpost cambia la sua, la creazione risponde `fee_changed` e la leva va corretta dal pannello (dove resta in centesimi di punto, solo per lo staff).
 
+## L'ordine di gift card nel P2P (24 dic 2026, cantiere 94-giftcard-p2p, issue #94)
+
+Il proprietario: «l'ordine deve anche comparire nel P2P perché poi di fatto è un modo di comprare sats»; e poi: «se io cerco una gift card da 10 euro, quello è un ordine che deve comparire nel P2P come compra Bitcoin tramite gift card».
+
+COM'ERA. La richiesta aperta era già una card del libro in «Compra BTC» dal 22 nov (`rigaGiftP2P`), ma: non diceva a parole cosa si fa; qualunque filtro dei metodi la toglieva e nel Filtro non c'era una voce per chiederla; a relay giù spariva con l'errore del libro. Appena presa usciva dal P2P e restava solo nella pagina «🎁 Gift card».
+
+NEL LIBRO. Il titolo «Compra BTC, paghi con una gift card» (e «Vendi BTC, ricevi una gift card» sugli annunci), la voce «Gift card» in fondo ai metodi del Filtro, e le card sotto l'errore dei relay: non passano da Mostro.
+
+IN «I MIEI SCAMBI». Gli ordini di gift card entrano come le righe on-chain: `righeGiftMieiP2P` veste quelli di `/api/bitpost/stato`, `gruppoGiftP2P` dice a chi tocca, `rigaScambioGiftP2P` li disegna. Chi vende la gift card riceve sats, quindi è «compro». È la stessa riga, non una copia, e il tocco apre lo stesso ordine. Pagamenti, firme e deposito non cambiano. Il server aggiunge alla lista solo `evento_at` (la data della card) e `firmato` (ho già firmato il mio incasso): senza, «tocca a te» restava acceso su un rimborso già chiesto.
+
+PERCHÉ 10 € POSSONO NON COMPARIRE LO STESSO. (1) Il minimo on-chain lo decide Bitpost (42 € il 20 nov, 14,02 € il 27 nov): una carta sola da 10 € sotto quel minimo non diventa un ordine. (2) La leva: spenta di serie, e da accesa solo per i moderatori (`BITPOST_SOLO_ADMIN`). Nessuna delle due è cambiata qui.
+
+SCARTATO. Una richiesta sotto il minimo pubblicata solo da noi: nessuno potrebbe pagarla. La ✕ sulle card finite: vorrebbe una colonna nuova sul server.
+
+PROVATO. `prove_bitpost_gift_card` 6-bis (i gruppi stato per stato, fuori dal motore di Mostro, senza cancello niente) e `collaudo_bitpost_gift_card` (una carta da 10 €, sotto e sopra il minimo). A schermo in Chrome headless con ordini finti: il libro con 10 €, col filtro «Gift card», col filtro SEPA (non c'è), a relay giù; «I miei scambi» a 500 e 320 px.
+
+DA GUARDARE. Con un ordine vero di Bitpost. La commissione letta da Bitpost alla creazione, al posto della leva `BITPOST_QUOTA_TOTALE`: chiesta dal proprietario, va in una PR a parte.

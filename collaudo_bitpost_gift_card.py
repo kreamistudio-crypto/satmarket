@@ -44,6 +44,8 @@ class BitpostFinto:
         self.ordini = {}
         self.chiamate = []
         self.prossimo = 12345
+        self.minimo = 4200
+        self.tagli = [100, 500, 2500, 5000, 50000]
 
     def stato(self, o, sid, nome):
         o["status"] = {"id": sid, "name": nome}
@@ -52,10 +54,10 @@ class BitpostFinto:
                        fuori_base=False):
         self.chiamate.append((metodo, percorso, corpo, dati))
         if percorso == "/gift-cards/shoppycode":
-            return {"currency": "EUR", "denominations": [100, 500, 2500, 5000, 50000],
+            return {"currency": "EUR", "denominations": self.tagli,
                     "max_order_price": 90000,
                     "networks": [{"network": "Bitcoin", "available": True,
-                                  "min_order_price": 4200}]}
+                                  "min_order_price": self.minimo}]}
         if percorso == "/shoppycode/orders":
             oid = self.prossimo
             self.prossimo += 1
@@ -212,6 +214,14 @@ def main():
     r = c.post(f"/api/bitpost/ordini/{oid}/prendi", json={"xpub": XPUB_B, "indice": 0})
     prova("preso", 200, r.status_code)
     prova("...e chi compra lo sa", [111], [x[0] for x in banco.DETTO])
+    # «I miei scambi» del P2P (#94): lo stesso ordine da tutte e due le parti
+    d = c.get("/api/bitpost/stato").json()
+    prova("preso: fuori dalla bacheca, fra i miei di chi vende", ([], [(oid, "bitworker", 2)]),
+          (d["bacheca"], [(x["id"], x["ruolo"], x["status"]["id"]) for x in d["miei"]]))
+    banco.come(111, admin=True)
+    prova("...e fra quelli di chi compra", [(oid, "compratore", 2, False)],
+          [(x["id"], x["ruolo"], x["status"]["id"], x["firmato"])
+           for x in c.get("/api/bitpost/stato").json()["miei"]])
     banco.come(333, admin=True)
     prova("un terzo non vede l'ordine", 404, c.get(f"/api/bitpost/ordini/{oid}").status_code)
     banco.come(111, admin=True)
@@ -340,6 +350,10 @@ def main():
     prova("il Bitworker firma: parte", (200, "ab" * 32), (r.status_code, r.json()["txid"]))
     prova("...e la firma non aspetta piu'", [],
           c.get(f"/api/bitpost/ordini/{oid}").json()["firme"])
+    firmato = lambda: [x["firmato"] for x in c.get("/api/bitpost/stato").json()["miei"] if x["id"] == oid]
+    prova("...e la lista dice che ha gia' firmato (#94)", [True], firmato())
+    banco.come(111, admin=True)
+    prova("...ma non a chi compra: la firma non e' sua", [False], firmato())
 
     print("\n[la webhook di una firma chiesta, e un ordine non nostro]")
     corpo, t = busta("order.signature_requested",
@@ -393,6 +407,30 @@ def main():
            [x[0] for x in banco.DETTO]))
     prova("...e al giro dopo non c'e' piu' niente da chiudere", 0,
           asyncio.run(SRV._bitpost_ronda_scadute()))
+
+    print("\n[una sola carta da 10 €: nel libro P2P di chi la puo' prendere (#94)]")
+    finto.tagli = [100, 500, 1000, 2500, 5000, 50000]
+    SRV._BITPOST_CATALOGO.update(t=0, d=None)
+    banco.come(111, admin=True)
+    dieci = {"taglio": 1000, "quanti": 1, "xpub": XPUB_A,
+             "indice": c.get("/api/bitpost/stato").json()["prossimo_indice"]}
+    r = c.post("/api/bitpost/ordini", json=dieci)
+    prova("sotto il minimo on-chain di Bitpost l'ordine non nasce, e lo dice", (400, True),
+          (r.status_code, "il minimo per ordine è 42" in r.json()["detail"]))
+    finto.minimo = 0
+    SRV._BITPOST_CATALOGO.update(t=0, d=None)
+    r = c.post("/api/bitpost/ordini", json=dieci)
+    o10 = r.json()["ordine"]["id"]
+    banco.come(222, admin=True)
+    visti = lambda: [(x["denomination"], x["quantity"]) for x in
+                     c.get("/api/bitpost/stato").json()["bacheca"] if x["id"] == o10]
+    prova("...se Bitpost la ammette, chi vende la vede", (200, [(1000, 1)]), (r.status_code, visti()))
+    banco.come(111, admin=True)
+    c.post(f"/api/bitpost/ordini/{o10}/annulla")
+    banco.come(222, admin=True)
+    prova("...e annullata sparisce", [], visti())
+    finto.minimo, finto.tagli = 4200, [100, 500, 2500, 5000, 50000]
+    SRV._BITPOST_CATALOGO.update(t=0, d=None)
 
     print("\n[«Vendi gift card»: l'annuncio di chi vende (21 nov 2026)]")
     banco.come(222, admin=True)

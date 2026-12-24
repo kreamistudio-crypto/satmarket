@@ -2326,3 +2326,9 @@ frase: La mappa adesso è una sola e la trovi in ogni pagina: tocca «🗺️ Ma
 dove: il tondo 🗺️ in Esplora e nel P2P, il tasto «🗺️ Mappa» nelle altre pagine; sul computer anche in alto.
 leva: MAPPA_UNICA accesa di serie
 pubblico: sì
+
+## 2026-12-24 · giftcard-p2p
+frase: Nel P2P la richiesta di una gift card adesso dice «Compra BTC, paghi con una gift card», e nel filtro c'è la voce «Gift card». Quando qualcuno prende l'ordine lo trovi in «I miei scambi», con lo stato e a chi tocca. Toccandolo si apre lo stesso ordine.
+dove: P2P → «Compra BTC» e il Filtro; P2P → I miei scambi, schede «In corso» e «Conclusi».
+leva: BITPOST_ATTIVO spenta di serie
+pubblico: no

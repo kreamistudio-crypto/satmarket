@@ -19273,6 +19273,7 @@
   .p2p-ord.p2p-bigl.p2p-bigl-gift,html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-gift{
     filter:drop-shadow(0 0 1px rgba(255,200,120,.55)) drop-shadow(0 12px 18px rgba(80,10,90,.45))}
   .p2p-bigl-gift .p2p-bigl-eti{color:#e0b8ef}
+  .p2p-bigl-gift .p2p-bigl-tit{padding-right:112px;margin-bottom:8px;font-size:14px;font-weight:800;line-height:1.25;color:#ffd78c}
   .p2p-bigl-gift .p2p-euro,.p2p-bigl-gift .p2p-sats .p2p-verbo{color:#f3e9f5}
   .p2p-ord.p2p-bigl-gift .p2p-testa,.p2p-bigl-gift .p2p-sats{display:block;padding-right:104px}
   .p2p-bigl-gift.lato-compro .p2p-sats,.p2p-bigl-gift .p2p-badge .p2p-affare{color:#6ee0a0}
@@ -19281,6 +19282,21 @@
   .p2p-bigl-gift .p2p-bigl-giu::before{border-top-color:rgba(255,215,140,.35)}
   .p2p-bigl-gift .p2p-bigl-paga,.p2p-bigl-gift .p2p-bigl-paga .p2p-box{color:#f3d9a0;background:none}
   .p2p-bigl-gift .p2p-box.p2p-tuo{color:#f3e9f5}
+  /* ...e la stessa in «I miei scambi» (24 dic 2026, #94): il viola e' scuro in tutti e due i temi, quindi
+     le scritte sono chiare anche di giorno; la data si ferma prima della carta */
+  body .p2p-sb.p2p-bigl-gift .p2p-euro{color:#f3e9f5}
+  .p2p-sb.p2p-bigl-gift .p2p-sats{padding-right:0}
+  body .p2p-sb.p2p-bigl-gift .p2p-sb-invii,body .p2p-sb.p2p-bigl-gift .p2p-scambio-chiuso{color:#d9c4e0}
+  body .p2p-sb.p2p-bigl-gift .p2p-sb-cifra,body .p2p-sb.p2p-bigl-gift .p2p-bigl-eti{padding-right:112px}
+  body .p2p-ord.p2p-sb.p2p-bigl-gift .p2p-sb-cifra .p2p-sats,
+  body .p2p-sb.p2p-bigl-gift .p2p-scambio-stato.badge.released{color:#6ee0a0}
+  body .p2p-ord.p2p-sb.p2p-bigl-gift .p2p-sb-invii .p2p-sats{color:#FF8A6B}
+  body .p2p-sb.p2p-bigl-gift .p2p-scambio-stato:not(.badge),body .p2p-sb.p2p-bigl-gift .p2p-scambio-stato:not(.badge) .p2p-aspetta,
+  body .p2p-sb.p2p-bigl-gift .p2p-scambio-stato.badge.annullato{color:#f3e9f5;background:none;border-color:rgba(243,233,245,.4)}
+  @media (max-width:360px){
+    .p2p-sb.p2p-bigl-gift .p2p-gift-carta{width:76px}
+    body .p2p-sb.p2p-bigl-gift .p2p-sb-cifra,body .p2p-sb.p2p-bigl-gift .p2p-bigl-eti,body .p2p-sb.p2p-bigl-gift .p2p-sb-invii{padding-right:80px}
+    body .p2p-ord.p2p-sb.p2p-bigl-gift .p2p-sb-cifra .p2p-sats,body .p2p-sb.p2p-bigl-gift .p2p-sb-cifra .p2p-euro{font-size:18px}}
   .p2p-gift-carta{position:absolute;right:12px;top:16px;width:100px;transform:rotate(-8deg);
     filter:drop-shadow(0 8px 12px rgba(255,60,200,.55));pointer-events:none}
   .p2p-gift-carta img{width:100%;height:auto;display:block}
@@ -20628,20 +20644,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '5ba613d659';
+const LINGUA_VER = '41c9ab757b';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'bc6770f422';
+const LINGUA_VER_ES = '3c56ab88db';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '14b116d8a4';
-const LINGUA_VER_FR = 'cc9d395f47';
+const LINGUA_VER_DE = 'c2f34cc1dd';
+const LINGUA_VER_FR = 'f88e6f2949';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -35714,6 +35730,7 @@ function go(view){
   if (view==='giftcard') renderGiftcard();
   if (view==='brum') renderBrum();
   if (view==='p2pmiei' && myP2POnchain) rileggiOnchainMieiP2P();
+  if (view==='p2pmiei' && giftVistoP2P()) caricaGiftP2P();
   /* IL LIBRO IN ASCOLTO (24 set 2026): l'orecchio sui 38383 si apre
      entrando in una vista del P2P e si chiude uscendone — dalla VISTA,
      come nav-p2p, cosi' vale anche per indietro e cronologia */
@@ -120098,7 +120115,7 @@ function bigliettoP2P(b){
     ${b.prima || ''}
     <div class="p2p-bigl-su">
       ${testa}
-      <div class="p2p-bigl-eti">${eti}</div>
+      ${b.titolo ? '<div class="p2p-bigl-tit">' + b.titolo + '</div>' : ''}<div class="p2p-bigl-eti">${eti}</div>
       <div class="p2p-testa"><span class="p2p-grande p2p-euro">${b.euro}</span></div>
       ${sats}
       ${nota ? '<div class="p2p-badge-riga">' + nota + '</div>' : ''}
@@ -120166,7 +120183,7 @@ function bigliettoScambioP2P(b){
   const cifra = (x, verso) => x.sats
     ? '<span class="p2p-sats ' + verso + '">' + esc(x.t) + '</span>'
     : '<span class="p2p-euro">' + esc(x.t) + '</span>';
-  const testa = b.tab
+  const testa = b.testa ? b.testa : b.tab
     ? '<img class="p2p-bigl-logo" src="/assets/barattozon.webp" width="76" height="24" alt="Barattozon">'
     : typeof coppiaCardP2P === 'function' ? coppiaCardP2P(b.cod, b.metodi || [], b.rete, !!b.ricevoSats) : '';
   return '<div class="p2p-ord p2p-scambio p2p-bigl p2p-sb' + (b.cls || '') + (b.tab ? ' p2p-bigl-bz' : '')
@@ -120638,6 +120655,10 @@ function renderP2P(){
         + '<button class="btn ghost" onclick="ricaricaP2P()">↻ Riprova</button></div>'
       : '';
     box.innerHTML = attesa || (typeof scheletroLibroP2P === 'function' ? scheletroLibroP2P() : '');
+    /* ...e a relay giu' le gift card si vedono lo stesso: non passano da
+       Mostro (24 dic 2026, #94) */
+    if (attesa && typeof righeGiftLibroP2P === 'function')
+      box.insertAdjacentHTML('beforeend', righeGiftLibroP2P(P2P_LATO_K[p2pLato]).map(rigaGiftP2P).join(''));
     /* la porta del primo ordine vale anche qui (9 ott 2026): niente
        scheletro di un libro che non si vedra' */
     if (typeof portaPrimoOrdineP2P === 'function' && portaPrimoOrdineP2P()) box.innerHTML = rigaPortaP2P();
@@ -140617,8 +140638,12 @@ function metodiFiltroP2P(){
     && reteNuovaSpentaP2P((typeof reteUsdtDaMetodoP2P === 'function' && reteUsdtDaMetodoP2P(m))
       || (typeof reteCoinDaMetodoP2P === 'function' && reteCoinDaMetodoP2P(m)))));
   const base = typeof usdtVistoP2P === 'function' && usdtVistoP2P() ? P2P_METODI.concat(viste(P2P_METODI_USDT)) : P2P_METODI;
+  /* ...e la gift card in fondo, a chi la vede (24 dic 2026, #94): senza la
+     sua voce ogni filtro dei metodi la toglieva dal libro, e non c'era modo
+     di chiederla (`giftPassaFiltroP2P`) */
+  const gift = typeof giftVistoP2P === 'function' && giftVistoP2P() ? ['Gift card'] : [];
   /* ...e ETH e XMR a chi li vede (13 nov 2026, cantiere eth-xmr) */
-  return typeof coinVistoP2P === 'function' && coinVistoP2P() ? base.concat(viste(P2P_METODI_COIN)) : base;
+  return (typeof coinVistoP2P === 'function' && coinVistoP2P() ? base.concat(viste(P2P_METODI_COIN)) : base).concat(gift);
 }
 /* i metodi che il foglio OFFRE (set 2026: il tabacchino solo a chi vende
    sats, perche' l'ordine Amazon lo genera lui).
@@ -148623,6 +148648,8 @@ function gruppoScambioP2P(o){
   if (!o) return 'corso';
   /* lo scambio on-chain ha il giudice suo (`gruppoOnchainP2P`, 30 ott 2026) */
   if (o.oc) return gruppoOnchainP2P(o.oc);
+  /* ...e l'ordine di gift card il suo (#94) */
+  if (o.gc) return gruppoGiftP2P(o.gc);
   if (o.stato === 'concluso') return 'fatti';
   if (o.stato === 'annullato' || o.stato === 'rifiutato') return 'morti';
   if (azioniDisponibili(o)) return 'fare';
@@ -148925,7 +148952,7 @@ let p2pMieiMsg = false;
 function chatMieiP2P(righe){
   const out = [];
   (righe || []).forEach(o => {
-    if (!o || nascostoViaEuroP2P(o)) return;
+    if (!o || o.gc || nascostoViaEuroP2P(o)) return;
     const g = gruppoScambioP2P(o);
     if (g !== 'fare' && g !== 'corso') return;
     if (o.oc) {
@@ -149444,6 +149471,7 @@ function dataBreveP2P(ts){
 function rigaScambioP2P(o){
   /* la card on-chain ha la sua (`rigaScambioOnchainP2P`, 30 ott 2026) */
   if (o && o.oc) return rigaScambioOnchainP2P(o.oc);
+  if (o && o.gc) return rigaScambioGiftP2P(o.gc);
   const st = statoTestoP2P(o);
   const l = comeLibroP2P(o);
   /* IL METODO DECISO PRENDE IL POSTO DELL'ELENCO, come nella pagina
@@ -150829,7 +150857,9 @@ function mieiMostratiP2P(righe){
 function mieiRigheP2P(){
   const tutti = ordiniP2P();
   return Object.keys(tutti).map(k => tutti[k]).filter(o => o && o.id)
-    .concat(typeof righeOnchainMieiP2P === 'function' ? righeOnchainMieiP2P() : []);
+    .concat(typeof righeOnchainMieiP2P === 'function' ? righeOnchainMieiP2P() : [])
+    /* ...e gli ordini di gift card (24 dic 2026, #94) */
+    .concat(typeof righeGiftMieiP2P === 'function' ? righeGiftMieiP2P() : []);
 }
 /* GLI SCAMBI DI $₿ARATTO NON SI VEDONO IN «I MIEI SCAMBI» (6 dic 2026,
    prova dal vivo di Andrea): chi paga in euro non vede mai sats, e lo
@@ -150891,7 +150921,7 @@ function barattozonOrdiniP2P(){
    tabacchino (`tabacchino`), e senza nessuno dei due un elenco fatto SOLO
    di PayCode. */
 function bzDiScambioP2P(o){
-  if (!o) return false;
+  if (!o || o.gc) return false;
   if (!o.oc) return typeof tabScambioP2P === 'function' ? tabScambioP2P(o) : tabacchinoP2P(o.metodi || []);
   const m = o.oc.metodi || [];
   if (!tabacchinoP2P(m)) return false;
@@ -150919,7 +150949,7 @@ function paccoAmazonP2P(chiuso, html){
 function apertiMieiP2P(righe){
   /* gli scambi on-chain (`oc`) non sono di Mostro: niente riascolto, niente
      stato pubblico, e non fanno «ordini vivi» del Lightning (30 ott 2026) */
-  return righe.filter(o => !o.oc && P2P_FINALI.indexOf(o.stato) < 0);
+  return righe.filter(o => !o.oc && !o.gc && P2P_FINALI.indexOf(o.stato) < 0);
 }
 function haOrdiniViviP2P(){
   return apertiMieiP2P(mieiRigheP2P()).length > 0;
@@ -166605,7 +166635,7 @@ async function caricaGiftP2P(){
   try { gcStato = await gcApi('/stato'); }
   catch(e){ /* il libro resta quello di Mostro; si riprova al giro dopo */ }
   finally { gcCaricoP2P = false; gcStatoAt = Date.now(); }
-  if (el('view-p2p')?.classList.contains('active')) renderP2P();
+  if (['view-p2p', 'view-p2pmiei'].includes(vistaAttivaP2P())) renderP2P();
 }
 
 /* PURA sul filtro: le gift card sono in euro e solo on-chain, e passano
@@ -166655,6 +166685,88 @@ function gcSatsDa(cent, fee){
   return Math.round(cent / 100 / eurPerSat * (1 + (Number(fee) || 0) / 10000));
 }
 
+/* la carta vera in alto a destra, uguale nel libro e in «I miei scambi»;
+   `invii` = chi guarda manda la gift card e riceve i sats */
+function cartaGiftP2P(invii){
+  return '<span class="p2p-gift-carta" role="img" aria-label="' + (invii
+      ? 'Invia una gift card Shoppy Code, ricevi bitcoin on-chain' : 'Invia bitcoin on-chain, ricevi una gift card Shoppy Code') + '">'
+    + '<img src="/assets/gift-card-shoppy.webp" alt="" width="100" height="66" onerror="this.replaceWith(\'🎁\')">'
+    + (typeof tesseraReteP2P === 'function' ? tesseraReteP2P('btc') : '') + '</span>';
+}
+
+/* ---- GLI ORDINI DI GIFT CARD IN «I MIEI SCAMBI» (24 dic 2026, #94; il
+   proprietario: «l'ordine deve anche comparire nel P2P perché poi di fatto è
+   un modo di comprare sats») ----
+   Finche' nessuno lo prende l'ordine sta nel libro; preso, spariva dal P2P e
+   restava solo nella pagina «🎁 Gift card». Qui si veste da riga della lista,
+   come le on-chain (`righeOnchainMieiP2P`): `gc` porta l'ordine vero, lo
+   stato ha il prefisso `gc-`. Nessun doppione: e' la stessa riga di
+   `/bitpost/stato`, e il tocco apre lo stesso ordine.
+   NON CHIEDE NIENTE AL SERVER (la legge anche il pallino, da ogni pagina):
+   a leggere sono il libro e l'ingresso in «I miei scambi». */
+function righeGiftMieiP2P(){
+  if (!giftVistoP2P() || !gcStato) return [];
+  return (gcStato.miei || []).map(o => ({
+    id: 'gc-' + Number(o.id), gc: o, stato: 'gc-' + Number(o.status?.id),
+    /* chi vende la gift card riceve i sats: per lui e' un acquisto */
+    lato: o.ruolo === 'bitworker' ? 'compro' : 'vendo',
+    euro: Number(o.denomination) * Number(o.quantity) / 100,
+    /* l'ultimo evento di Bitpost, o la nascita */
+    quando: Math.floor(Date.parse(o.evento_at || '') / 1000) || Number(o.creato) || 0}));
+}
+
+/* PURA: il gruppo della riga, dal numero di stato di Bitpost
+   (`BITPOST_STATI`). `firmato` = ho gia' firmato il mio incasso: non tocca
+   piu' a me, ma i sats si dicono ricevuti solo a ordine concluso (10) */
+function gruppoGiftP2P(o, adesso){
+  const st = Number(o.status?.id), vendo = o.ruolo === 'bitworker';
+  if (st === 1) return Number(o.scade) && Number(o.scade) <= (adesso || Date.now() / 1000) ? 'morti' : 'libro';
+  if (st === 10) return 'fatti';
+  if (st === 11 || st === 15) return 'morti';
+  if (st === 2 || st === 1002) return vendo ? 'corso' : 'fare';
+  if (st === 1000 || st === 1001) return vendo ? 'fare' : 'corso';
+  if (st === 8) return !vendo ? 'fatti' : o.firmato ? 'corso' : 'fare';
+  if (st === 14 || st === 16) return vendo || o.firmato ? 'morti' : 'fare';
+  return 'corso';
+}
+
+/* i sats della riga: quelli del deposito quando Bitpost li ha fissati, se no
+   la stima di adesso; a chi vende tolte le due commissioni. '' = non si sa */
+function satsMieiGiftP2P(o, g){
+  const vendo = o.ruolo === 'bitworker', dep = Number(o.total_sats) || 0;
+  if (dep) return vendo
+    ? '≈ ' + fmt(Math.round(dep * (10000 - Number(o.bitworker_fee || 0)) / (10000 + Number(o.buyer_fee || 0)))) + ' sats'
+    : fmt(dep) + ' sats';
+  if (g === 'fatti' || g === 'morti') return '';
+  const n = gcSatsDa(Number(o.denomination) * Number(o.quantity), vendo ? -Number(o.bitworker_fee || 0) : Number(o.buyer_fee || 0));
+  return n ? '≈ ' + fmt(n) + ' sats' : '';
+}
+
+/* LA CARD: il biglietto di «I miei scambi» col viola e la carta del libro */
+function rigaScambioGiftP2P(o){
+  const vendo = o.ruolo === 'bitworker', g = gruppoGiftP2P(o), st = Number(o.status?.id);
+  const chiuso = g === 'fatti', annullato = g === 'morti', tocca = g === 'fare';
+  const agire = tocca
+    ? '<span class="p2p-tocca"><span class="p2p-manina" aria-hidden="true">👉</span> tocca a te</span>'
+    : g === 'corso' ? '<span class="p2p-aspetta">✋ Aspetta</span>' : '';
+  const tinta = st === 9 ? 'dispute' : chiuso ? 'released' : annullato ? 'annullato' : '';
+  const quando = Math.floor(Date.parse(o.evento_at || '') / 1000) || Number(o.creato) || 0;
+  const barra = g === 'libro' && Number(o.scade) && Number(o.creato) && typeof barraScadenzaP2P === 'function'
+    ? barraScadenzaP2P({scade: Number(o.scade), creato: Number(o.creato)}) : '';
+  return bigliettoScambioP2P({
+    parole: paroleBigliettoScambioP2P({ricevoSats: vendo, chiuso, annullato, rimborsato: st === 14 || st === 16,
+      euro: gcEuro(Number(o.denomination) * Number(o.quantity)) + ' in gift card', sats: satsMieiGiftP2P(o, g) || (annullato || chiuso ? '—' : '')}),
+    testa: cartaGiftP2P(vendo), ricevoSats: vendo, data: chiuso || annullato ? dataBreveP2P(quando) : '',
+    cls: ' p2p-gift p2p-bigl-gift' + (vendo ? ' lato-compro' : ' lato-vendo') + (annullato ? ' spenta' : ''),
+    attr: ' role="button" tabindex="0" data-id="gc-' + Number(o.id) + '" data-n="' + Number(o.id)
+      + '" onclick="haptic();gcApriDettaglio(Number(this.dataset.n))"',
+    stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tinta, tocca) + '"><span>'
+      + esc(o.stato_testo) + '</span>' + agire + '</div>',
+    paga: '<div class="p2p-box p2p-paga p2p-paga-gift">🎁 ' + esc(gcNomeCarta(o)) + ' · ' + Number(o.quantity) + ' × '
+      + esc(gcEuro(o.denomination)) + '</div>',
+    barra});
+}
+
 /* LA CARD: le stesse righe della card di Lightning, in seconda persona per
    chi la PRENDEREBBE (anche sulla mia, come le card on-chain) */
 function rigaGiftP2P(r){
@@ -166681,11 +166793,12 @@ function rigaGiftP2P(r){
   /* IL BIGLIETTO (17 dic 2026, scelta A di Andrea): gli stessi pezzi di
      prima nel biglietto delle card P2P; in alto a destra la carta vera,
      grande, con la ₿ dell'on-chain sull'angolo */
-  const carta = '<span class="p2p-gift-carta" role="img" aria-label="' + (invii
-      ? 'Invia una gift card Shoppy Code, ricevi bitcoin on-chain' : 'Invia bitcoin on-chain, ricevi una gift card Shoppy Code') + '">'
-    + '<img src="/assets/gift-card-shoppy.webp" alt="" width="100" height="66" onerror="this.replaceWith(\'🎁\')">'
-    + (typeof tesseraReteP2P === 'function' ? tesseraReteP2P('btc') : '') + '</span>';
-  return bigliettoP2P({paghiEuro: invii, metodi: [], euro: eurTxt, sats: esc(sats), coppia: carta,
+  const carta = cartaGiftP2P(invii);
+  /* cosa succede se la prendo, in parole (24 dic 2026, #94; il proprietario:
+     la richiesta di una carta «deve comparire nel P2P come compra Bitcoin
+     tramite gift card») */
+  const titolo = invii ? 'Compra BTC, paghi con una gift card' : 'Vendi BTC, ricevi una gift card';
+  return bigliettoP2P({titolo, paghiEuro: invii, metodi: [], euro: eurTxt, sats: esc(sats), coppia: carta,
     nota: [badge], paga, volto: '', rep: '', barra,
     cls: ' p2p-gift p2p-bigl-gift' + (invii ? ' lato-compro' : ' lato-vendo') + (barra ? ' con-barra' : '') + (r.mio ? ' p2p-mio' : ''),
     attr: ` data-id="gc-${r.gc}-${Number(x.id)}" data-gc="${r.gc}" data-n="${Number(x.id)}" data-mio="${r.mio ? 1 : 0}" role="button" tabindex="0"

@@ -182043,7 +182043,7 @@ console.log(JSON.stringify([box(sepa), /ICONA/.test(sepa), (sepa.match(/COPPIA-b
            "if (o && o.oc) return rigaScambioOnchainP2P(o.oc);" in pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n"),
            ".concat(typeof righeOnchainMieiP2P === 'function' ? righeOnchainMieiP2P() : [])"
            in pezzo_js(mini, "function mieiRigheP2P(){", "\n}\n"),
-           "return righe.filter(o => !o.oc && P2P_FINALI.indexOf(o.stato) < 0);"
+           "return righe.filter(o => !o.oc && !o.gc && P2P_FINALI.indexOf(o.stato) < 0);"
            in pezzo_js(mini, "function apertiMieiP2P(righe){", "\n}\n"),
            "mieiTuttiP2P" not in mini
            and "rete: 'ln'," in pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n"),
@@ -267175,6 +267175,57 @@ console.log(JSON.stringify(fuori));
           ["p2p-premio-scena compro gc-scena" in sl, "Guadagni 💰</span><span class=\"r\">🏃 Lo prendono prima" in sl,
            "r('Tu paghi', esc(n(totale)), 'tot sats') + r('Ricevi', esc(euro), 'tot euro')" in mini,
            "{taglio, quanti, xpub, indice, quota, durata_ore, carta: gcCartaDaMandare()}" in mini])
+    # --- 6-bis) GLI ORDINI IN «I MIEI SCAMBI» (24 dic 2026, #94) ---------
+    # QUEL CHE SI ROMPE IN SILENZIO: il pallino «tocca a te» acceso per
+    # sempre su un incasso gia' firmato, le card a chi non ha il cancello,
+    # un ordine di gift card dato in pasto al motore di Mostro.
+    if _sh.which("node"):
+        _js94 = "\n".join([
+            "let myBitpost = true, gcStato = null; const P2P_FINALI = [];",
+            "const ordiniP2P = () => ({}), nascostoViaEuroP2P = () => false;",
+            "const chatScCeP2P = () => { throw new Error('chat') }, tabScambioP2P = () => { throw new Error('tab') };"]
+            + [pezzo_js(mini, "function " + f, "\n}\n") + "\n}" for f in (
+                "righeGiftMieiP2P(){", "gruppoGiftP2P(o, adesso){", "gruppoScambioP2P(o){", "mieiRigheP2P(){",
+                "apertiMieiP2P(righe){", "bzDiScambioP2P(o){", "chatMieiP2P(righe){")]
+            + ["function giftVistoP2P(){ return !!myBitpost; }",
+               "const g = (ruolo, x) => [1, 2, 3, 1000, 1001, 1002, 8, 9, 10, 11, 12, 13, 14, 15, 16]"
+               ".map(id => gruppoGiftP2P(Object.assign({ruolo, status: {id}, scade: 200}, x), 100)).join(' ');",
+               "const out = {c: g('compratore'), v: g('bitworker'), vf: g('bitworker', {firmato: true}),"
+               " cf: g('compratore', {firmato: true}), scaduta: gruppoGiftP2P({status: {id: 1}, scade: 50}, 100)};",
+               "gcStato = {miei: [{id: 7, ruolo: 'bitworker', status: {id: 1000}, denomination: 5000, quantity: 2, creato: 9, evento_at: ''},"
+               " {id: 8, ruolo: 'compratore', status: {id: 1000}, denomination: 5000, quantity: 1, creato: 9,"
+               " evento_at: '1970-01-01T00:01:00Z'}]};",
+               "const r = mieiRigheP2P();",
+               "out.righe = r.map(o => [o.id, o.lato, o.euro, o.quando, gruppoScambioP2P(o)]);",
+               "out.motore = [apertiMieiP2P(r).length, chatMieiP2P(r).length, r.filter(bzDiScambioP2P).length];",
+               "myBitpost = false; out.senza = mieiRigheP2P().length;",
+               "console.log(JSON.stringify(out));"])
+        _r94 = _sp.run(["node", "-e", _js94], capture_output=True, text=True)
+        _o94 = _js.loads(_r94.stdout) if _r94.stdout.strip() else {"errore": _r94.stderr[-300:]}
+        prova("6-bis) in «I miei scambi», i gruppi stato per stato: chi compra, chi vende, "
+              "e dopo la firma dell'incasso non tocca piu' a chi ha firmato",
+              ["libro fare corso corso corso fare fatti corso fatti morti corso corso fare morti fare",
+               "libro corso corso fare fare corso fare corso fatti morti corso corso morti morti morti",
+               "corso", ["morti", "morti"], "morti"],
+              [_o94.get("c", _o94), _o94.get("v"), str(_o94.get("vf")).split(" ")[6:7][0] if _o94.get("vf") else None,
+               str(_o94.get("cf")).split(" ")[12:15:2], _o94.get("scaduta")])
+        prova("...chi vende la gift card compra sats; l'ora e' l'ultimo evento, o la nascita",
+              [["gc-7", "compro", 100, 9, "fare"], ["gc-8", "vendo", 50, 60, "corso"]], _o94.get("righe"))
+        prova("...fuori dal motore di Mostro, dalle chat e da Barattozon; senza cancello niente",
+              [[0, 0, 0], 0], [_o94.get("motore"), _o94.get("senza")])
+    else:
+        salta("gli ordini di gift card in «I miei scambi»", "node non c'e'")
+    rl = pezzo_js(mini, "function rigaGiftP2P(r){", "\n}\n")
+    prova("...nel libro la card dice cosa si fa, il filtro ha la voce «Gift card», e a "
+          "relay giu' le gift card restano",
+          [True, True, True],
+          ["invii ? 'Compra BTC, paghi con una gift card' : 'Vendi BTC, ricevi una gift card'" in rl,
+           "giftVistoP2P() ? ['Gift card'] : []" in pezzo_js(mini, "function metodiFiltroP2P(){", "\n}\n"),
+           "if (attesa && typeof righeGiftLibroP2P === 'function')\n      box.insertAdjacentHTML('beforeend', righeGiftLibroP2P(" in mini])
+    rs = pezzo_js(mini, "function rigaScambioGiftP2P(o){", "\n}\n")
+    prova("...il tocco apre lo stesso ordine, e l'ingresso nella pagina lo rilegge",
+          [True, True], ["gcApriDettaglio(Number(this.dataset.n))" in rs,
+                         "if (view==='p2pmiei' && giftVistoP2P()) caricaGiftP2P();" in mini])
     gb = mini[mini.index("let gcStato = null;"):]
     gb = gb[:gb.index("\n</script>")]
     testi = re.findall(r"`[^`]*`|'[^'\n]*'", re.sub(r"/\*.*?\*/", "", gb, flags=re.S))
