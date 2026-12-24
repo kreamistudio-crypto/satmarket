@@ -267,3 +267,4 @@ collaudo_sbaratto_liquidita
 collaudo_cashback_sbaratto
 collaudo_esito_certo
 collaudo_sbaratto_attesa
+collaudo_limiti_richieste

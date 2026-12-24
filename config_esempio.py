@@ -670,6 +670,41 @@ NASCONDI_ANNUNCIO = True
 # riga serve per SPEGNERLA, e solo False spegne.
 ORDINE_FOTOGRAFIA_ATTIVA = True
 
+# --- Foto da un link, peso delle richieste, import (24 dic 2026) ------
+# Non serve scriverli nel config: questi sono i valori di serie.
+# LE FOTO PRESE DA UN LINK (profilo Nostr, colonna «foto» di un CSV,
+# cataloghi dei negozi collegati, annunci da Nostr).
+# il peso massimo di una foto, in byte
+FOTO_LINK_MAX_BYTE = 8_000_000
+# quanti pixel al massimo (larghezza per altezza)
+FOTO_LINK_MAX_PIXEL = 64_000_000
+# quanti secondi in tutto per una foto, dal primo collegamento all'ultimo byte
+FOTO_LINK_TEMPO_S = 25
+# quante foto da link si scaricano insieme per profili e import CSV
+FOTO_LINK_INSIEME = 3
+# una foto del profilo che non si scarica si riprova dopo tante ore
+# (intanto resta quella di prima)
+FOTO_LINK_RIPROVA_ORE = 24
+# quanti secondi in tutto per le foto di UN import; le altre si segnalano
+# come «non scaricate»
+FOTO_LINK_GIRO_S = 1800
+# IL PESO E IL TEMPO DELLE RICHIESTE. Il tetto normale vale per ogni rotta;
+# quelle che portano foto o file hanno il loro, piu' largo, in server.py
+# (ROTTE_CORPO_GRANDE).
+CORPO_NORMALE_MAX = 1024 * 1024
+# quanti secondi per far arrivare una richiesta normale, e una con foto o
+# file (15 minuti: basta anche a una rete lenta)
+CORPO_NORMALE_TEMPO_S = 30
+CORPO_FOTO_TEMPO_S = 900
+# quanti secondi un caricamento puo' restare fermo senza mandare niente
+CORPO_PAUSA_MAX_S = 30
+# quanti byte di foto e file in memoria insieme, per tutto il sito
+CORPI_FOTO_INSIEME_BYTE = 256 * 1024 * 1024
+# quante richieste ancora in arrivo insieme dallo stesso indirizzo
+CORPI_PER_IP = 40
+# lo spazio sul disco che un import deve lasciare libero
+IMPORT_DISCO_LIBERO_BYTE = 1024 * 1024 * 1024
+
 # --- Consegna digitale (buoni regalo, codici, licenze) ---------------
 # Il codice passa DENTRO Barattolo: il venditore lo consegna in un
 # campo dedicato dell'ordine, il compratore lo rivela con un tocco
