@@ -68930,6 +68930,45 @@ def _accordo_carrello(con, user_id: int, off_id: int, scrivi: bool):
     return off, figlie
 
 
+MSG_OFFERTA_USATA = ("Hai già usato questa offerta per un altro ordine: lo "
+                     "trovi in «Ordini»")
+
+
+def _lega_offerte(con, offerte: list, ordine_id: int) -> None:
+    """UN'OFFERTA ACCETTATA VALE PER UN ORDINE SOLO: la chiamano `compra` e
+    `_compra_set` subito dopo l'INSERT dell'ordine, nella stessa transazione.
+    `offerte` sono le righe lette PRIMA della fattura: ognuna si lega
+    all'ordine solo se e' ancora accettata, col legame com'era allora e
+    senza un indirizzo on-chain aperto nel frattempo. Il controllo sta
+    dentro la UPDATE, quindi fra i due non passa nessuno. Se una non e'
+    piu' libera si annulla tutto (l'ordine non nasce) e si alza il motivo:
+    la fattura appena coniata non l'ha vista nessuno e muore da sola.
+    L'ordine ricorda da quali accordi e' nato anche dopo che il legame si
+    scioglie (14 nov 2026). Qui niente attese e niente commit."""
+    if not offerte:
+        return
+    for off in offerte:
+        onchain = _offerta_onchain_viva(con, off["id"])
+        if not onchain and con.execute(
+                "UPDATE offerte SET ordine_id=?, aggiornato=? WHERE id=? "
+                "AND stato='accettata' AND COALESCE(ordine_id,0)=?",
+                (ordine_id, int(time.time()), off["id"],
+                 int(off["ordine_id"] or 0))).rowcount == 1:
+            continue
+        con.rollback()
+        ora = con.execute("SELECT stato FROM offerte WHERE id=?",
+                          (off["id"],)).fetchone()
+        con.close()
+        if onchain:
+            raise HTTPException(409, MSG_OFFERTA_ONCHAIN_IN_CORSO)
+        if ora and ora["stato"] in ("accettata", "conclusa"):
+            raise HTTPException(409, MSG_OFFERTA_USATA)
+        # ritirata, scaduta o decaduta durante l'attesa della fattura
+        raise HTTPException(404, "Offerta non trovata o non più valida")
+    con.execute("UPDATE ordini SET da_offerte=? WHERE id=?",
+                (",".join(str(off["id"]) for off in offerte), ordine_id))
+
+
 async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     """Il ramo SET di compra() (lug 2026, «Riempi il barattolo»):
     piu' annunci DIVERSI dello stesso venditore in UN ordine solo —
@@ -69848,6 +69887,11 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
          # sconto_sats — l'unico numero che comanda resta prezzo_sats
          accordo_sats_v))
     ordine_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # le offerte del carrello, o l'accordo su tutto il carrello: ognuna
+    # vale per un ordine solo. Stessa transazione, niente await.
+    _lega_offerte(con, [*offerte.values(),
+                        *([accordo_carrello] if accordo_carrello else [])],
+                  ordine_id)
     # il pagamento in sospeso (3 dic 2026): stessa transazione, niente await
     globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     # LA CONFERMA DELL'INDIRIZZO (13 ott 2026): un UPDATE sulla riga
@@ -69892,24 +69936,6 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     # i giorni di spedizione promessi (10 dic 2026): dopo le righe, che
     # sono loro a dirli. Stessa transazione, niente await.
     _timbra_giorni_spedizione(con, ordine_id)
-    for off in offerte.values():
-        # Il legame ordine-offerta nella STESSA transazione (il patto
-        # del mono): nessuna finestra in cui l'uno esiste senza l'altro
-        con.execute("UPDATE offerte SET ordine_id=?, aggiornato=? "
-                    "WHERE id=?", (ordine_id, adesso, off["id"]))
-    if accordo_carrello:
-        # ...e il legame della TESTATA carrello, stessa regola
-        con.execute("UPDATE offerte SET ordine_id=?, aggiornato=? "
-                    "WHERE id=?",
-                    (ordine_id, adesso, accordo_carrello["id"]))
-    # ...e l'ordine ricorda da quali accordi e' nato, anche dopo che il
-    # legame si scioglie (14 nov 2026, audit-offerte): stessa transazione
-    nate_da = [off["id"] for off in offerte.values()]
-    if accordo_carrello:
-        nate_da.append(accordo_carrello["id"])
-    if nate_da:
-        con.execute("UPDATE ordini SET da_offerte=? WHERE id=?",
-                    (",".join(str(i) for i in nate_da), ordine_id))
     con.commit()
     con.close()
     if sd_prep:
@@ -77607,24 +77633,6 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         con.close()
         raise HTTPException(409, "Il codice sconto è appena finito: "
                                  "togli il codice e riprova")
-    # E L'OFFERTA, nello stesso blocco atomico (14 nov 2026, cantiere
-    # audit-pagamenti-2, dal secondo audit di sicurezza): la guardia
-    # «c'e' gia' una invoice per questa offerta» stava solo PRIMA
-    # dell'await, e due richieste mandate insieme la passavano tutt'e
-    # due — un accordo, piu' ordini al prezzo trattato. Qui si rilegge
-    # la riga: ancora accettata e col legame com'era quando l'abbiamo
-    # guardata, o 409. Una LETTURA, niente DML: il patto resta intatto.
-    if off:
-        off_ora = con.execute(
-            "SELECT stato, ordine_id FROM offerte WHERE id=?",
-            (off["id"],)).fetchone()
-        if (not off_ora or off_ora["stato"] != "accettata"
-                or int(off_ora["ordine_id"] or 0)
-                != int(off["ordine_id"] or 0)):
-            con.close()
-            raise HTTPException(409, "C'è già una invoice in corso per "
-                                     "questa offerta: pagala, oppure "
-                                     "annulla quell'ordine e riprova")
     # IL CAMBIO DEL GIORNO SI CONGELA QUI (ago 2026): quanto valeva in
     # euro questo affare e' un FATTO dell'affare, come il prezzo, e va
     # fissato adesso — domani il cambio sara' un altro e la ricevuta
@@ -77676,6 +77684,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
          cod_nome, cod_id if chi_sc else 0,
          risposte, int(time.time()) if risposte else 0))
     ordine_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # E L'OFFERTA (dal 14 nov 2026): riletta e
+    # legata qui, dopo l'attesa della fattura. Vale per un ordine solo.
+    _lega_offerte(con, [off] if off else [], ordine_id)
     # i giorni di spedizione promessi (10 dic 2026): quelli che chi
     # compra ha letto nella scheda. Stessa transazione, niente await.
     _timbra_giorni_spedizione(con, ordine_id)
@@ -77739,15 +77750,6 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             con.execute("INSERT OR REPLACE INTO sbaratto_ordini(ordine_id, "
                         "sconto_sats, percento, creato) VALUES(?,?,?,?)",
                         (ordine_id, sconto_sb, pct_sb, int(time.time())))
-    if off:
-        # Il legame ordine-offerta nella STESSA transazione: nessuna
-        # finestra in cui l'uno esiste senza l'altro.
-        con.execute("UPDATE offerte SET ordine_id=?, aggiornato=? "
-                    "WHERE id=?", (ordine_id, int(time.time()), off["id"]))
-        # ...e l'ordine ricorda da quale accordo e' nato, anche dopo
-        # che il legame si scioglie (14 nov 2026, audit-offerte)
-        con.execute("UPDATE ordini SET da_offerte=? WHERE id=?",
-                    (str(off["id"]), ordine_id))
     con.commit()
     con.close()
     for p_sd in (sd_prep, sd_prep2):

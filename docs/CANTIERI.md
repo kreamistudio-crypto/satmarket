@@ -105368,3 +105368,15 @@ DECISO. Il tempo di un corpo conta solo l'attesa dei byte, mai il lavoro del ser
 SCARTATO. Un tetto unico più basso per tutte le rotte: cinque foto da 15 MB in base64 sono circa 100 MB, e l'annuncio non partirebbe più.
 
 CHI USA L'APP vede quattro frasi nuove (foto o file troppo pesanti, richiesta troppo grande, caricamento fermo, un altro ZIP già in arrivo), tradotte nelle quattro lingue. Tappo sa i pesi massimi di foto, ZIP e CSV. Nessuna voce in NOVITA: non è una funzione nuova.
+
+## Un'offerta accettata vale per un ordine solo, da ogni cassa (24 dic 2026, cantiere offerta-carrello)
+
+LA REGOLA. Un'offerta accettata, su un articolo o su tutto il carrello, vale per un ordine solo. Se quell'ordine scade o si annulla prima del pagamento, l'offerta torna usabile fino alla sua scadenza, come sempre.
+
+COSA CAMBIA. `_lega_offerte` è una funzione sola per `compra` e `_compra_set`: subito dopo l'INSERT dell'ordine, nella stessa transazione, rilegge ogni offerta e la lega. Il controllo sta dentro la UPDATE (ancora accettata, col legame com'era prima della fattura) e guarda anche l'indirizzo on-chain. Se un'offerta non è più libera l'ordine non nasce, e chi compra legge «Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»» (quattro lingue). La fattura appena coniata non è stata data a nessuno e muore da sola, come già nell'acquisto singolo.
+
+GLI ALTRI PERCORSI. Il carrello pagato con $₿aratto passa da `_compra_set`, quindi vale la stessa regola. Il carrello con più negozi non accetta offerte. Il carrello on-chain non accetta offerte; l'articolo singolo on-chain fa lo stesso controllo quando nasce l'indirizzo.
+
+DECISO. Una funzione comune al posto di due copie. Se nel carrello ci sono più offerte e una non è libera, le altre restano libere: si annulla tutta la transazione.
+
+PROVATO. `collaudo_offerta_carrello` (sezione 8, una scena per caso) e `collaudo_onchain_ordine`, con le controprove rosse; più `collaudo_accordo_una_volta` e `collaudo_carrello_piu_negozi`. Mai visto dal vivo.

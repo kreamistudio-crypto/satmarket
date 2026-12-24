@@ -20215,5 +20215,6 @@
   "Sono gli annunci più recenti: per trovarne altri scrivi cosa cerchi.": "Son los anuncios más recientes: para encontrar otros escribe qué buscas.",
   "Non trovo questo comune: scrivi il nome, per esempio Milano": "No encuentro este municipio: escribe el nombre, por ejemplo Milano",
   "La mappa non è attiva": "El mapa no está activo",
+  "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "Ya has usado esta oferta para otro pedido: lo encuentras en «Pedidos»",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

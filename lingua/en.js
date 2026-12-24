@@ -20223,5 +20223,6 @@
   "Sono gli annunci più recenti: per trovarne altri scrivi cosa cerchi.": "These are the latest listings: to find more, write what you are looking for.",
   "Non trovo questo comune: scrivi il nome, per esempio Milano": "I can't find this town: write its name, for example Milano",
   "La mappa non è attiva": "The map is not active",
+  "Hai già usato questa offerta per un altro ordine: lo trovi in «Ordini»": "You've already used this offer for another order: you find it in “Orders”",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

@@ -213030,13 +213030,24 @@ def prove_accordo_una_volta():
                    lambda v: offerta(v, oid=6)))
 
     # IL RICORDO NASCE COL LEGAME, nella stessa transazione
+    # (24 dic 2026, offerta-carrello) controllo, legame e ricordo stanno in
+    # `_lega_offerte`, una per le due casse: subito dopo l'INSERT
+    lega = codice(pezzo("_lega_offerte"))
+    prova("_lega_offerte: il controllo sta dentro la UPDATE del legame, e il "
+          "ricordo la segue senza commit ne' await", [True] * 4,
+          ["AND stato='accettata' AND COALESCE(ordine_id,0)=?" in lega,
+           lega.index("UPDATE offerte SET ordine_id=?, aggiornato=?")
+           < lega.index("UPDATE ordini SET da_offerte=? WHERE id=?"),
+           "_offerta_onchain_viva(con, off[\"id\"])" in lega,
+           "con.commit()" not in lega and "await " not in lega])
     for nome in ("compra", "_compra_set"):
-        c = pezzo(nome)
-        i = c.rindex("UPDATE offerte SET ordine_id=?, aggiornato=?")
-        j = c.index("UPDATE ordini SET da_offerte=? WHERE id=?", i)
-        prova(f"{nome}: l'ordine ricorda le sue offerte nella stessa "
-              f"transazione del legame (nessun commit in mezzo)", True,
-              "con.commit()" not in c[i:j] and "await " not in c[i:j])
+        c = codice(pezzo(nome))
+        i = c.index("INSERT INTO ordini(")
+        j = c.index("_lega_offerte(con, ", i)
+        prova(f"{nome}: le offerte si legano nella stessa transazione "
+              f"dell'ordine, e da nessun'altra parte", True,
+              "con.commit()" not in c[i:j] and "await " not in c[i:j]
+              and "UPDATE offerte SET ordine_id=?" not in c)
     # ...e dal 9 dic 2026 (cantiere offerta-onchain) la terza: l'ordine
     # on-chain che nasce al pagamento, nella transazione del suo 'pagato',
     # insieme al legame vivo dell'offerta
@@ -213046,7 +213057,7 @@ def prove_accordo_una_volta():
           "il legame, senza commit ne' await in mezzo", (True, True),
           ("UPDATE offerte SET ordine_id=?, aggiornato=?" in nasce[i:],
            "con.commit()" not in nasce and "await " not in nasce))
-    prova("...e le scritture di quella colonna sono solo quelle tre", 3,
+    prova("...e le scritture di quella colonna sono solo quelle due", 2,
           _SORGENTE.count("UPDATE ordini SET da_offerte=?"))
     # (audit del 10 dic sera, M6) l'indirizzo on-chain aperto su un'offerta
     # ferma anche il SET e il suo preventivo, come il mono: senza, la cifra
@@ -260218,19 +260229,15 @@ def prove_audit_pagamenti_2():
           2, ins.count("Number(r.indice) === Number(s.indice)"))
 
     # ---- 5. l'offerta riletta dopo l'attesa della invoice --------------
-    cp = codice(pezzo("compra", "\n\n\n@app"))
-    i_inv = cp.index("inv = await crea_invoice_escrow(")
-    i_ri = cp.index("SELECT stato, ordine_id FROM offerte WHERE id=?")
-    i_ins = cp.index("INSERT INTO ordini(cassaforte,annuncio_id,")
-    prova("l'offerta si rilegge DOPO l'await e prima dell'INSERT: due "
-          "richieste insieme non fanno due ordini", True,
-          i_inv < i_ri < i_ins)
-    blocco = cp[i_ri:i_ins]
-    prova("...ancora accettata e col legame com'era, o 409; nessun await "
-          "e nessun DML in mezzo", [True, True, False, False],
-          ["off_ora[\"stato\"] != \"accettata\"" in blocco,
-           "!= int(off[\"ordine_id\"] or 0)" in blocco,
-           "await " in blocco, "UPDATE " in blocco])
+    for nome in ("compra", "_compra_set"):
+        cp = codice(pezzo(nome))
+        i_inv = cp.index("inv = await crea_invoice_escrow(")
+        i_ins = cp.index("INSERT INTO ordini(cassaforte,annuncio_id,")
+        i_lega = cp.index("_lega_offerte(con, ")
+        prova(f"{nome}: l'offerta si rilegge e si lega DOPO l'await della "
+              f"fattura, senza altri await fino al commit", [True, False],
+              [i_inv < i_ins < i_lega,
+               "await " in cp[i_ins:cp.index("con.commit()", i_lega)]])
 
 
 def prove_filtro_onchain_tutto():
