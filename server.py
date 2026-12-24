@@ -36,6 +36,7 @@ import difflib
 import hashlib
 import hmac
 import html
+import http.client
 import io
 import ipaddress
 import json
@@ -3141,27 +3142,132 @@ app = FastAPI(title="Barattolo API", openapi_url=None, docs_url=None,
               redoc_url=None)
 
 
-# (14 nov 2026, audit) IL TETTO DEL CORPO DI OGNI RICHIESTA. Prima
-# Starlette teneva in memoria TUTTO quel che arrivava, anche da un
-# anonimo e prima di ogni freno: un corpo da qualche GB bastava a
-# soffocare l'unico processo. Il tetto sta qui, sotto ogni rotta, e
-# conta i byte VERI mentre arrivano (anche senza Content-Length). E'
-# largo sopra il caso piu' grosso vero (cinque foto da 15 MB in base64
-# in un annuncio, circa 100 MB): nessun utente se ne accorge. Le rotte
-# a corpo grezzo (lo ZIP, gli allegati, i rapporti CSP) hanno gia' il
-# loro tetto, piu' basso.
+# I LIMITI DELLE FOTO PRESE DA UN LINK (24 dic 2026): la foto del
+# profilo Nostr, le colonne «foto» di un CSV, i cataloghi collegati.
+# Byte, tempo TOTALE (nome, salti e intestazioni compresi), pixel letti
+# prima di decodificare, e quanti scaricamenti insieme.
+try:
+    from config import FOTO_LINK_MAX_BYTE
+except ImportError:
+    FOTO_LINK_MAX_BYTE = 8_000_000
+try:
+    from config import FOTO_LINK_MAX_PIXEL
+except ImportError:
+    FOTO_LINK_MAX_PIXEL = 64_000_000
+try:
+    from config import FOTO_LINK_TEMPO_S
+except ImportError:
+    FOTO_LINK_TEMPO_S = 25
+try:
+    from config import FOTO_LINK_INSIEME
+except ImportError:
+    FOTO_LINK_INSIEME = 3
+try:
+    from config import FOTO_LINK_RIPROVA_ORE
+except ImportError:
+    FOTO_LINK_RIPROVA_ORE = 24
+try:
+    from config import FOTO_LINK_GIRO_S      # tutte le foto di UN import
+except ImportError:
+    FOTO_LINK_GIRO_S = 1800
+
+# I LIMITI DEL CORPO DELLE RICHIESTE (24 dic 2026). Il tetto piccolo
+# vale per ogni rotta; quelle che portano foto o file stanno, per nome,
+# in ROTTE_CORPO_GRANDE. Il tempo conta solo l'ATTESA dei byte, mai il
+# lavoro del server.
+try:
+    from config import CORPO_NORMALE_MAX
+except ImportError:
+    CORPO_NORMALE_MAX = 1024 * 1024
+try:
+    from config import CORPO_NORMALE_TEMPO_S
+except ImportError:
+    CORPO_NORMALE_TEMPO_S = 30
+try:
+    from config import CORPO_FOTO_TEMPO_S
+except ImportError:
+    CORPO_FOTO_TEMPO_S = 900
+try:
+    from config import CORPO_PAUSA_MAX_S
+except ImportError:
+    CORPO_PAUSA_MAX_S = 30
+try:
+    from config import CORPI_FOTO_INSIEME_BYTE
+except ImportError:
+    CORPI_FOTO_INSIEME_BYTE = 256 * 1024 * 1024
+try:
+    from config import CORPI_PER_IP
+except ImportError:
+    CORPI_PER_IP = 40
+# lo spazio sul disco che un import lascia sempre libero
+try:
+    from config import IMPORT_DISCO_LIBERO_BYTE
+except ImportError:
+    IMPORT_DISCO_LIBERO_BYTE = 1024 * 1024 * 1024
+
+# (14 nov 2026; rifatto il 24 dic 2026) IL TETTO DEL CORPO DI
+# OGNI RICHIESTA. Sta qui, sotto ogni rotta, e conta i byte VERI mentre
+# arrivano (anche senza Content-Length). Questo e' il piu' largo di
+# tutti, per il caso piu' grosso vero: cinque foto da 15 MB in base64 in
+# un annuncio, circa 100 MB. Lo usano solo pubblica e modifica.
 CORPO_MAX = 128 * 1024 * 1024
+CORPO_FILE_MAX = 32 * 1024 * 1024      # una foto o un documento (15 MB, in base64 20)
+CORPO_ZIP_MAX = 64 * 1024 * 1024       # sopra il tetto dello ZIP, che lo dice la rotta
+CORPO_CSV_MAX = 8 * 1024 * 1024        # 2 MB di CSV dentro un JSON
+CORPO_LOGIN_MAX = 256 * 1024
+# una rotta nuova che porta foto o file si aggiunge QUI, o prende il 413
+ROTTE_CORPO_GRANDE = (
+    (re.compile(r"/api/listings(/\d+/modifica)?"), CORPO_MAX),
+    (re.compile(r"/api/import/zip"), CORPO_ZIP_MAX),
+    (re.compile(r"/api/import/prepara|/api/gruppi/listino"), CORPO_CSV_MAX),
+    (re.compile(r"/api/foto/anteprima"
+                r"|/api/orders/\d+/(busta-ritiro|consegna-digitale|feedback|punto/preso)"
+                r"|/api/assistenza|/api/admin/assistenza/-?\d+"
+                r"|/api/me/(banner|profilo-mio)"
+                r"|/api/admin/live/[^/]+/immagine"
+                r"|/api/magazzino/\d+/ricevuta"
+                r"|/api/p2p/chat/allegato"), CORPO_FILE_MAX),
+)
+# le porte aperte a chi non ha ancora una sessione: ancora piu' strette
+ROTTE_CORPO_PICCOLO = (("/api/login/", CORPO_LOGIN_MAX),
+                       ("/api/bitpost/webhook", CORPO_LOGIN_MAX),
+                       ("/api/woo/cassa", 16 * 1024))
+CORPI_FOTO_PER_CHI = 4       # caricamenti grandi insieme della stessa sessione
+MSG_CORPO_FILE = "Foto o file troppo pesanti: riducili e riprova"
+MSG_CORPO = "Richiesta troppo grande"
+MSG_CORPO_LENTO = ("Il caricamento si è fermato o è troppo lento: controlla "
+                   "la connessione e riprova")
+MSG_CORPI_TROPPI = "Troppi caricamenti in corso: riprova fra qualche minuto"
+_CORPI_FOTO = {"byte": 0}         # byte di foto e file in memoria adesso
+_CORPI_DI: dict = {}              # chi -> richieste che stanno ancora arrivando
 
 
-class _CorpoTroppoGrande(Exception):
+def _tetto_corpo(percorso: str) -> tuple[int, bool]:
+    """PURA: quanto puo' pesare il corpo di questa rotta, e se e' una di
+    quelle che portano foto o file."""
+    for forma, tetto in ROTTE_CORPO_GRANDE:
+        if forma.fullmatch(percorso):
+            return tetto, True
+    for inizio, tetto in ROTTE_CORPO_PICCOLO:
+        if percorso.startswith(inizio):
+            return min(tetto, CORPO_NORMALE_MAX), False
+    return CORPO_NORMALE_MAX, False
+
+
+class _CorpoRifiutato(Exception):
     pass
 
 
 class TettoCorpo:
-    """Middleware ASGI puro: 413 se il Content-Length dichiarato supera
-    CORPO_MAX, e la lettura che si ferma appena i byte arrivati lo
-    superano. Se la rotta ha gia' risposto (la sua eccezione diventata
-    un 400) si lascia la sua risposta."""
+    """Middleware ASGI puro, sotto ogni rotta. Ferma un corpo che:
+    - pesa piu' del tetto della rotta (413), dichiarato o contato;
+    - si ferma o ci mette troppo (408): conta solo il tempo passato ad
+      aspettare byte, e sulle rotte delle foto il tempo totale e' largo;
+    - arriva quando la stessa sessione, lo stesso IP o tutti insieme ne
+      hanno gia' troppi in arrivo (429, 503).
+    La risposta e' sempre la sua, anche se la rotta ha tradotto il
+    rifiuto in un 400; se la rotta aveva gia' cominciato a rispondere si
+    lascia la sua."""
 
     def __init__(self, app):
         self.app = app
@@ -3169,42 +3275,115 @@ class TettoCorpo:
     async def __call__(self, scope, receive, send):
         if scope.get("type") != "http":
             return await self.app(scope, receive, send)
-        for k, v in scope.get("headers") or []:
-            if k == b"content-length":
-                try:
-                    if int(v) > CORPO_MAX:
-                        return await self._troppo(send)
-                except ValueError:
-                    pass
-        letti, partita = 0, False
+        testa = {k: v for k, v in scope.get("headers") or []}
+        percorso = scope.get("path") or ""
+        tetto, grande = _tetto_corpo(percorso)
+        troppo = (413, MSG_CORPO_FILE if grande else MSG_CORPO)
+        dichiarato = testa.get(b"content-length")
+        try:
+            if dichiarato is not None and int(dichiarato) > tetto:
+                return await self._rifiuta(send, *troppo)
+        except ValueError:
+            pass
+        if dichiarato in (None, b"0") and b"transfer-encoding" not in testa:
+            dichiarato = None             # niente corpo: niente da contare
+            chi = ""
+        else:
+            chi = self._chi(scope, testa, grande)
+        if chi:
+            if _CORPI_DI.get(chi, 0) >= (CORPI_FOTO_PER_CHI if grande
+                                         else CORPI_PER_IP):
+                return await self._rifiuta(send, 429, MSG_CORPI_TROPPI)
+            _CORPI_DI[chi] = _CORPI_DI.get(chi, 0) + 1
+        # lo ZIP va sul disco a pezzi: in memoria non resta
+        in_memoria = grande and percorso != "/api/import/zip"
+        tempo = CORPO_FOTO_TEMPO_S if grande else CORPO_NORMALE_TEMPO_S
+        letti, atteso, intero, partita, rifiuto = 0, 0.0, False, False, None
+
+        def arrivato():
+            nonlocal chi
+            if chi:
+                _CORPI_DI[chi] -= 1
+                if _CORPI_DI[chi] <= 0:
+                    _CORPI_DI.pop(chi, None)
+                chi = ""
+
+        def basta(stato, detto):
+            nonlocal rifiuto
+            rifiuto = (stato, detto)
+            arrivato()
+            raise _CorpoRifiutato(detto)
 
         async def ricevi():
-            nonlocal letti
-            msg = await receive()
-            if msg.get("type") == "http.request":
-                letti += len(msg.get("body") or b"")
-                if letti > CORPO_MAX:
-                    raise _CorpoTroppoGrande()
+            nonlocal letti, atteso, intero
+            if rifiuto:
+                raise _CorpoRifiutato(rifiuto[1])
+            if intero:
+                return await receive()    # il corpo c'e' tutto: qui si aspetta altro
+            prima = time.monotonic()
+            try:
+                msg = await asyncio.wait_for(
+                    receive(), max(0.01, min(CORPO_PAUSA_MAX_S, tempo - atteso)))
+            except asyncio.TimeoutError:
+                basta(408, MSG_CORPO_LENTO)
+            atteso += time.monotonic() - prima
+            if msg.get("type") != "http.request":
+                intero = True
+                arrivato()
+                return msg
+            peso = len(msg.get("body") or b"")
+            letti += peso
+            if in_memoria:
+                _CORPI_FOTO["byte"] += peso
+            if letti > tetto:
+                basta(*troppo)
+            if in_memoria and _CORPI_FOTO["byte"] > CORPI_FOTO_INSIEME_BYTE:
+                basta(503, MSG_CORPI_TROPPI)
+            if not msg.get("more_body"):
+                intero = True
+                arrivato()
             return msg
 
         async def manda(msg):
             nonlocal partita
+            if rifiuto and not partita:
+                return                    # al suo posto esce il rifiuto, sotto
             if msg.get("type") == "http.response.start":
                 partita = True
             await send(msg)
 
         try:
             await self.app(scope, ricevi, manda)
-        except _CorpoTroppoGrande:
-            if not partita:
-                await self._troppo(send)
+        except _CorpoRifiutato:
+            pass
+        finally:
+            arrivato()
+            if in_memoria:
+                _CORPI_FOTO["byte"] -= letti
+        if rifiuto and not partita:
+            await self._rifiuta(send, *rifiuto)
 
     @staticmethod
-    async def _troppo(send):
-        await send({"type": "http.response.start", "status": 413,
-                    "headers": [(b"content-type", b"application/json")]})
-        await send({"type": "http.response.body",
-                    "body": b'{"detail":"Richiesta troppo grande"}'})
+    def _chi(scope, testa: dict, grande: bool) -> str:
+        """Di chi e' questo corpo in arrivo: la sessione sulle rotte delle
+        foto (dove l'accesso si controlla prima di leggere), l'IP sulle
+        altre. '' = non si sa (l'onion), e allora non si conta."""
+        if grande:
+            segno = testa.get(b"x-tg-init-data") or testa.get(b"cookie") or b""
+            if segno:
+                return "s:" + hashlib.sha256(segno).hexdigest()
+        ip = _ip_di(Request(scope))
+        return ("f:" if grande else "ip:") + ip if ip else ""
+
+    @staticmethod
+    async def _rifiuta(send, stato: int, detto: str):
+        # «close»: il resto del corpo non si aspetta e non si legge
+        corpo = json.dumps({"detail": detto}).encode()
+        await send({"type": "http.response.start", "status": stato,
+                    "headers": [(b"content-type", b"application/json"),
+                                (b"content-length", str(len(corpo)).encode()),
+                                (b"connection", b"close")]})
+        await send({"type": "http.response.body", "body": corpo})
 
 
 app.add_middleware(TettoCorpo)
@@ -3555,6 +3734,7 @@ FRENI = {
     # profilo Nostr fanno risolvere al server indirizzi scritti da chi
     # chiama: pochi all'ora, per persona
     "import_prepara": (20, 3600), "avatar_scelta": (30, 3600),
+    "import_zip": (20, 3600),   # caricare lo ZIP delle foto, per persona
     # (13 dic 2026) ₿rum ₿rum: tratte, chiave, passaggi di mano, ritiro
     "brum": (60, 3600),         # un gesto di ₿rum ₿rum, per persona
     # (14 nov 2026, terzo giro dell'audit) annullare la fattura di una
@@ -3696,21 +3876,45 @@ MAX_ORDINI_CREATO = 5           # ordini «creato» vivi per compratore: ognuno 
 MSG_FRENO = "Troppe richieste in poco tempo: riprova fra qualche minuto"
 MSG_ORDINI_APERTI = (f"Hai già {MAX_ORDINI_CREATO} ordini in attesa di pagamento: "
                      "paga o annulla uno di quelli prima di aprirne un altro")
-_SECCHI: dict = {}              # "nome:chi" -> [inizio della finestra, gettoni spesi]
+_SECCHI: dict = {}   # "nome:chi" -> [inizio della finestra, gettoni spesi, finestra]
+SECCHI_MAX = 20000
+
+
+def _secchi_fai_posto(adesso: float, finestra_s: int) -> None:
+    """Il registro e' pieno. Prima escono le voci scadute, ognuna con la
+    SUA finestra (quella di chi chiama vale solo per chi non l'ha
+    scritta). Se non basta escono le piu' vecchie del freno che ne ha di
+    piu', cosi' un freno affollato non azzera i conteggi degli altri. Si
+    libera un decimo dei posti, per non rifare il giro a ogni chiamata."""
+    for k in [k for k, v in _SECCHI.items()
+              if adesso - v[0] >= (v[2] if len(v) > 2 else finestra_s)]:
+        _SECCHI.pop(k, None)
+    posti = SECCHI_MAX - SECCHI_MAX // 10
+    if len(_SECCHI) < SECCHI_MAX:
+        return
+    per_nome: dict = {}
+    for k in _SECCHI:
+        per_nome.setdefault(k.split(":", 1)[0], []).append(k)
+    while len(_SECCHI) > posti:
+        nome = max(per_nome, key=lambda n: len(per_nome[n]))
+        voci = sorted(per_nome[nome], key=lambda k: _SECCHI[k][0])
+        # fino al secondo piu' affollato, e almeno un decimo
+        altri = max((len(v) for n, v in per_nome.items() if n != nome), default=0)
+        via = min(len(_SECCHI) - posti, max(len(voci) - altri, len(voci) // 10, 1))
+        for k in voci[:via]:
+            _SECCHI.pop(k, None)
+        per_nome[nome] = voci[via:]
 
 
 def _secchio_passa(chiave: str, tetto: int, finestra_s: int, adesso: float) -> bool:
     """Un gettone dal secchio `chiave`: True se c'era. La finestra parte
     dal primo gettone e si rinnova quando scade. PURA sul dizionario,
     cosi' si prova senza l'orologio vero."""
-    if len(_SECCHI) > 20000:
-        for k in [k for k, v in _SECCHI.items() if adesso - v[0] >= finestra_s]:
-            _SECCHI.pop(k, None)
-        if len(_SECCHI) > 20000:
-            _SECCHI.clear()
     v = _SECCHI.get(chiave)
     if not v or adesso - v[0] >= finestra_s:
-        _SECCHI[chiave] = [adesso, 1]
+        if not v and len(_SECCHI) >= SECCHI_MAX:
+            _secchi_fai_posto(adesso, finestra_s)
+        _SECCHI[chiave] = [adesso, 1, finestra_s]
         return True
     if v[1] >= tetto:
         return False
@@ -3731,7 +3935,10 @@ def _frena(nome: str, chi) -> None:
 def _ip_di(request) -> str:
     """L'IP di chi chiama, SOLO sulla rete in chiaro: dietro Caddy e' il
     primo `X-Forwarded-For`. Sull'onion (host `.onion`), o se quel che
-    resta e' loopback/privato/non leggibile, torna '' — nessun freno."""
+    resta e' loopback/privato/non leggibile, torna '' — nessun freno.
+    (24 dic 2026) Un IPv6 vale per la sua /64, che e' quel che un
+    fornitore da' a UNA linea: gli indirizzi li' dentro li sceglie chi
+    chiama. Un IPv4 scritto dentro un IPv6 torna IPv4."""
     host = (request.headers.get("host") or "").split(":")[0].strip().lower()
     if host.endswith(".onion"):
         return ""
@@ -3742,9 +3949,12 @@ def _ip_di(request) -> str:
         a = ipaddress.ip_address(ip)
     except ValueError:
         return ""
+    a = getattr(a, "ipv4_mapped", None) or a
     if a.is_loopback or a.is_private or a.is_link_local or a.is_unspecified:
         return ""
-    return ip
+    if a.version == 6:
+        return str(ipaddress.ip_network((int(a) >> 64 << 64, 64)))
+    return str(a)
 
 
 def _troppi_ordini_aperti(con, tg_id: int) -> bool:
@@ -17789,8 +17999,8 @@ async def login_telegram(req: Request, response: Response,
     In collaudo accetta anche un'identita' finta ({"collaudo": true}),
     perche' il widget vero pretende il dominio registrato su BotFather
     e su localhost non si fa nemmeno vedere."""
-    d = await leggi_json(req)
     _frena("login", _ip_di(req))
+    d = await leggi_json(req)
     if MODALITA_COLLAUDO and d.get("collaudo"):
         user = {"id": int(d["id"]),
                 "first_name": str(d.get("first_name", "Tester")),
@@ -18563,8 +18773,8 @@ async def login_nostr(req: Request, response: Response,
     if ChiavePubblicaNostr is None:
         raise HTTPException(503, "Login Nostr non disponibile: sul "
                                  "server manca il pacchetto coincurve")
-    d = await leggi_json(req)
     _frena("login", _ip_di(req))
+    d = await leggi_json(req)
     pubkey = verifica_evento_login(
         d.get("evento"), host_di_casa(req.headers.get("host", "")))
     npub = hex_to_npub(pubkey)
@@ -41770,41 +41980,237 @@ class _RedirectControllato(urllib.request.HTTPRedirectHandler):
             raise urllib.error.HTTPError(
                 newurl, code, "redirect verso un indirizzo non ammesso",
                 headers, fp)
-        return super().redirect_request(req, fp, code, msg, headers, newurl)
+        nuova = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if nuova is not None:         # un salto non fa ripartire l'orologio
+            nuova.limite = getattr(req, "limite", None)
+        return nuova
 
 
-_APRITORE_FOTO = urllib.request.build_opener(_RedirectControllato)
+class _LimiteScarico:
+    """L'orologio e il contatore di UNO scaricamento: valgono per tutta la
+    strada (collegamento, intestazioni, salti, corpo), mentre il `timeout`
+    di urllib riparte a ogni lettura. Si appende alla richiesta
+    (`req.limite`) e lo guardano la connessione e ogni lettura."""
+
+    def __init__(self, tempo_s: float, byte_max: int):
+        self.entro = time.monotonic() + tempo_s
+        self.byte = byte_max + 262_144      # il corpo, piu' le intestazioni
+
+    def resta(self, tetto: float = 10) -> float:
+        t = self.entro - time.monotonic()
+        if t <= 0:
+            raise TimeoutError("tempo totale dello scaricamento finito")
+        return min(t, tetto)
+
+    def collega(self, indirizzo, _timeout=None, _da=None, **_k):
+        """Il `socket.create_connection` di questa connessione: prova gli
+        indirizzi del nome finche' c'e' tempo, non dieci secondi l'uno."""
+        guasto = None
+        for fam, tipo, proto, _nome, dove in socket.getaddrinfo(
+                *indirizzo, 0, socket.SOCK_STREAM):
+            presa = socket.socket(fam, tipo, proto)
+            try:
+                presa.settimeout(self.resta())
+                presa.connect(dove)
+                presa.settimeout(self.resta())
+                return presa
+            except OSError as e:
+                guasto = e
+                presa.close()
+        raise guasto or OSError("nessun indirizzo")
+
+
+class _LetturaALimite(io.RawIOBase):
+    """La lettura grezza della risposta, col limite guardato OGNI volta:
+    sotto ci passano anche le intestazioni e il corpo dei redirect."""
+
+    def __init__(self, grezza, presa, limite):
+        self._grezza, self._presa, self._limite = grezza, presa, limite
+
+    def readable(self):
+        return True
+
+    def readinto(self, b):
+        self._presa.settimeout(self._limite.resta())
+        n = self._grezza.readinto(b)
+        self._limite.byte -= n or 0
+        if self._limite.byte < 0:
+            raise OSError("risposta oltre il peso massimo")
+        return n
+
+    def close(self):
+        if not self.closed:
+            self._grezza.close()
+        super().close()
+
+
+def _connessione_a_limite(classe, limite):
+    """La connessione di `http.client` legata al limite della richiesta."""
+    class _Risposta(http.client.HTTPResponse):
+        def __init__(self, presa, *a, **k):
+            super().__init__(presa, *a, **k)
+            self.fp = io.BufferedReader(
+                _LetturaALimite(self.fp.detach(), presa, limite))
+
+    def nasce(host, **k):
+        c = classe(host, **k)
+        c.response_class = _Risposta
+        c._create_connection = limite.collega
+        return c
+    return nasce
+
+
+class _HttpALimite(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        limite = getattr(req, "limite", None)
+        if limite is None:
+            return super().http_open(req)
+        return self.do_open(
+            _connessione_a_limite(http.client.HTTPConnection, limite), req)
+
+
+class _HttpsALimite(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        limite = getattr(req, "limite", None)
+        if limite is None:
+            return super().https_open(req)
+        return self.do_open(
+            _connessione_a_limite(http.client.HTTPSConnection, limite), req,
+            context=self._context)
+
+
+_APRITORE_FOTO = urllib.request.build_opener(
+    _RedirectControllato, _HttpALimite, _HttpsALimite)
+# i tipi con cui un server d'immagini serve una foto; oltre a «image/…»
+# quelli generici, perche' a decidere sono i byte
+TIPI_FOTO_GENERICI = ("", "application/octet-stream", "binary/octet-stream")
+
+
+def _foto_link_non_va(raw: bytes) -> str:
+    """Il motivo per cui questi byte non sono una foto da tenere, o ''.
+    Legge la sola intestazione: niente si decodifica prima."""
+    if not ImmaginePillow:
+        return ""
+    if _foto_anomala(raw):
+        return "immagine anomala"
+    try:
+        with ImmaginePillow.open(io.BytesIO(raw)) as img:
+            w, h = img.size
+    except Exception:
+        return "non è un'immagine"
+    if w * h > FOTO_LINK_MAX_PIXEL:
+        return f"oltre {FOTO_LINK_MAX_PIXEL // 1_000_000} megapixel"
+    return ""
 
 
 def scarica_foto_url(url: str) -> tuple[bytes, str] | None:
     """L'UNICO scaricatore di foto da un URL scritto da un utente.
 
     Tutte le guardie in un posto solo: `url_foto_ammesso` sulla
-    partenza E su ogni salto del redirect, timeout 10s, tetto 8MB sul
-    file grezzo (tanto poi lo ridimensiona la filiera). Ritorna
+    partenza E su ogni salto del redirect, e dal 24 dic 2026 i limiti
+    FOTO_LINK_*: byte contati mentre arrivano, tempo TOTALE, tipo e pixel
+    guardati prima di decodificare. Ritorna
     (byte, content-type) o None, mai eccezioni: una foto morta e' un
     avviso nel report, non un annuncio perso.
 
     L'import da Nostr riceve QUESTA funzione invece di averne una sua
     — e' il patto del `vaglio`: quel che ha bisogno delle guardie del
     server vive nel server, e lo script lanciato a mano resta com'era.
-    Sincrona: va chiamata in asyncio.to_thread."""
+    Sincrona: si chiama nel pool delle foto (`_nel_pool_foto`), non in
+    quello di tutti."""
+    limite = _LimiteScarico(FOTO_LINK_TEMPO_S, FOTO_LINK_MAX_BYTE)
     if not url_foto_ammesso(url):
         print(f"⚠️ Foto non scaricata, indirizzo non ammesso: {url[:80]}")
         return None
     try:
         req = urllib.request.Request(
             url, headers={"User-Agent": "Barattolo/1.0"})
-        with _APRITORE_FOTO.open(req, timeout=10) as r:
-            raw = r.read(8_000_001)
-            ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip()
-        if len(raw) > 8_000_000:
-            print(f"⚠️ Foto import troppo pesante (> 8MB): {url[:80]}")
+        req.limite = limite
+        with _APRITORE_FOTO.open(req, timeout=limite.resta()) as r:
+            ctype = (r.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if not ctype.startswith("image/") and ctype not in TIPI_FOTO_GENERICI:
+                print(f"⚠️ Foto non scaricata, è «{ctype[:40]}»: {url[:80]}")
+                return None
+            if int(r.headers.get("Content-Length") or 0) > FOTO_LINK_MAX_BYTE:
+                raw = None
+            else:
+                raw = r.read(FOTO_LINK_MAX_BYTE + 1)
+        if raw is None or len(raw) > FOTO_LINK_MAX_BYTE:
+            print(f"⚠️ Foto import troppo pesante "
+                  f"(> {FOTO_LINK_MAX_BYTE // 1_000_000}MB): {url[:80]}")
+            return None
+        non_va = _foto_link_non_va(raw) if raw else ""
+        if non_va:
+            print(f"⚠️ Foto non tenuta, {non_va}: {url[:80]}")
             return None
         return (raw, ctype) if raw else None
     except Exception as e:
         print(f"⚠️ Foto import non scaricata ({url[:80]}): {e}")
         return None
+
+
+# IL POOL DELLE FOTO DA LINK (24 dic 2026): FOTO_LINK_INSIEME fili, solo
+# per loro. Un lavoro per volta a filo; oltre FOTO_LINK_CODA in attesa si
+# dice di no subito, e si riprova poi.
+_POOL_FOTO = None
+_POOL_FOTO_DENTRO = {"n": 0}
+FOTO_LINK_CODA = 40
+
+
+async def _nel_pool_foto(fai, *argomenti, attesa_s: float | None = None):
+    """`fai(*argomenti)` nel pool delle foto. None se la fila e' piena o
+    se passa `attesa_s` (fila compresa): chi chiama lo legge come «la
+    foto non e' arrivata». Chi aspetta si libera; il filo finisce da solo,
+    entro FOTO_LINK_TEMPO_S."""
+    global _POOL_FOTO
+    if _POOL_FOTO is None:
+        from concurrent.futures import ThreadPoolExecutor
+        _POOL_FOTO = ThreadPoolExecutor(
+            max_workers=max(1, int(FOTO_LINK_INSIEME)),
+            thread_name_prefix="foto-link")
+    if attesa_s is not None and _POOL_FOTO_DENTRO["n"] >= FOTO_LINK_CODA:
+        return None
+    _POOL_FOTO_DENTRO["n"] += 1
+    try:
+        return await asyncio.wait_for(
+            asyncio.get_running_loop().run_in_executor(
+                _POOL_FOTO, fai, *argomenti), attesa_s)
+    except asyncio.TimeoutError:
+        return None
+    finally:
+        _POOL_FOTO_DENTRO["n"] -= 1
+
+
+class _GiroFoto:
+    """Le foto di UN giro (un CSV, un catalogo, un venditore Nostr), col
+    loro tempo in tutto: FOTO_LINK_GIRO_S, e basta anche prima se
+    FOTO_LINK_LENTE_MAX foto hanno sprecato piu' di FOTO_LINK_LENTA_S.
+    Finito il tempo ogni altra foto e' «non scaricata», subito. Si chiama
+    come `scarica_foto_url`."""
+
+    def __init__(self):
+        self.entro = time.monotonic() + FOTO_LINK_GIRO_S
+        self.lente = 0
+
+    def finito(self) -> bool:
+        return (self.lente >= FOTO_LINK_LENTE_MAX
+                or time.monotonic() >= self.entro)
+
+    def prendi(self, scarica, url):
+        if self.finito():
+            return None
+        prima = time.monotonic()
+        esito = scarica(url)
+        if not esito and time.monotonic() - prima >= FOTO_LINK_LENTA_S:
+            self.lente += 1
+        return esito
+
+    def __call__(self, url):
+        return self.prendi(scarica_foto_url, url)
+
+
+FOTO_LINK_LENTA_S = 8
+FOTO_LINK_LENTE_MAX = 10
 
 
 def scarica_foto_import(url: str) -> bytes | None:
@@ -73818,7 +74224,7 @@ async def beb_camera(req: Request, x_tg_init_data: str = Header(""),
         return ("data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
                 if jpeg else "")
 
-    foto = await asyncio.gather(*[asyncio.to_thread(prendi, u)
+    foto = await asyncio.gather(*[_nel_pool_foto(prendi, u, attesa_s=60)
                                   for u in camera["foto"][:5]])
     servizi = list(dati["servizi"])
     if camera["bagno"] and "bagno" not in servizi:
@@ -84851,7 +85257,7 @@ def _scrivi_avatar(tg_id: int, nome_nuovo: str):
                 pass
 
 
-def _riprova_avatar_presto(tg_id: int):
+def _riprova_avatar_presto(tg_id: int, fra_s: int = 0):
     """IL GIRO NON HA SAPUTO (set 2026, ritocchi piccoli): i relay hanno
     taciuto, o la foto non si e' scaricata. Foto e nome restano come
     sono — non si tocca la colonna, e il file non si spazza — e il timbro
@@ -84864,11 +85270,14 @@ def _riprova_avatar_presto(tg_id: int):
     testa per sempre — basterebbero venti nativi senza profilo e un
     relay morto per fermare il giro di tutti gli altri. Cosi' chi
     riprova si rimette in coda dietro a chi aspetta da piu' tempo, e
-    /api/me non ribussa ai relay a ogni apertura."""
+    /api/me non ribussa ai relay a ogni apertura.
+    `fra_s` (24 dic 2026): una foto che non si scarica si riprova dopo
+    FOTO_LINK_RIPROVA_ORE, non al giro dopo come un relay muto."""
     con = db()
     con.execute("UPDATE utenti SET avatar_aggiornato=? WHERE tg_id=?",
                 (int(time.time()) - GIORNI_AVATAR * 86400
-                 + SECONDI_RIPROVA_AVATAR, tg_id))
+                 + min(fra_s or SECONDI_RIPROVA_AVATAR,
+                       GIORNI_AVATAR * 86400), tg_id))
     con.commit()
     con.close()
 
@@ -85966,9 +86375,16 @@ async def _foto_profilo_nostr(profilo: dict) -> bytes | None:
     url = (profilo.get("picture") or "").strip()
     # (19 dic 2026, audit 12, punto 14) anche il guardiano in un thread:
     # il suo DNS non ferma il server
-    if not url or not await asyncio.to_thread(url_foto_ammesso, url):
+    # (24 dic 2026) ...nel pool delle foto, con un'attesa massima
+    if not url:
         return b""
-    return await asyncio.to_thread(scarica_foto_import, url)
+    attesa = FOTO_LINK_TEMPO_S + 10
+    ammesso = await _nel_pool_foto(url_foto_ammesso, url, attesa_s=attesa)
+    if ammesso is None:
+        return None
+    if not ammesso:
+        return b""
+    return await _nel_pool_foto(scarica_foto_import, url, attesa_s=attesa)
 
 
 MAX_NOME_NOSTR = 40      # sta accanto agli annunci: una riga, corta
@@ -86115,12 +86531,15 @@ async def aggiorna_profilo_social(tg_id: int):
             else:
                 raw = b""
             if raw is None:
-                _riprova_avatar_presto(tg_id)
+                _riprova_avatar_presto(
+                    tg_id, int(FOTO_LINK_RIPROVA_ORE * 3600) if profilo else 0)
                 return
         # (14 nov 2026, audit) la decodifica fuori dal loop: una foto
         # grossa non deve fermare il server per tutti
-        _scrivi_avatar(tg_id, await asyncio.to_thread(
-            _salva_avatar, u["negozio"], raw))
+        nuovo = await asyncio.to_thread(_salva_avatar, u["negozio"], raw)
+        # (24 dic 2026) byte arrivati ma foto che non si apre: resta
+        # quella di prima, e il prossimo giro e' quello normale
+        _scrivi_avatar(tg_id, nuovo or (u["avatar"] or "" if raw else ""))
     except Exception as e:
         print(f"⚠️ Profilo social non aggiornato ({tg_id}): {e}")
     finally:
@@ -86130,6 +86549,30 @@ async def aggiorna_profilo_social(tg_id: int):
 SECONDI_RINFRESCO_NOSTR = 3600      # ogni ora si guarda chi e' scaduto
 MAX_RINFRESCHI_GIRO = 20            # ...e non piu' di venti per volta
 _prossimo_rinfresco_nostr = 0.0
+
+
+_PROFILI_NOSTR_VIVO = False
+
+
+async def profili_nostr_in_sfondo():
+    """Il rinfresco dei profili e, dopo, la foto doppia (che guarda le
+    foto appena arrivate) in un task loro (24 dic 2026), come l'import
+    Nostr: l'orologio li lancia e non li aspetta. Uno alla volta."""
+    global _PROFILI_NOSTR_VIVO
+    if _PROFILI_NOSTR_VIVO:
+        return
+    _PROFILI_NOSTR_VIVO = True
+    try:
+        try:
+            await rinfresca_profili_nostr()
+        except Exception as e:
+            print(f"⚠️ Rinfresco dei profili Nostr saltato: {e}")
+        try:
+            await giro_foto_doppie()
+        except Exception as e:
+            print(f"⚠️ Giro della foto doppia saltato: {e}")
+    finally:
+        _PROFILI_NOSTR_VIVO = False
 
 
 async def rinfresca_profili_nostr():
@@ -124422,6 +124865,26 @@ def indirizzi_esterni(relay) -> list:
     return fuori
 
 
+PRESA_ESTERNA_TOTALE_S = 15    # tutta la vita di una presa verso un relay di un utente
+
+
+class _PresaAScadenza(ssl.SSLSocket):
+    """(24 dic 2026) La presa verso un relay scritto da un utente, con una
+    scadenza per TUTTA la conversazione, oltre al timeout di ogni lettura.
+    A scadenza passata la lettura alza, nel filo che la usa."""
+    entro = None
+
+    def recv(self, *a, **k):
+        if self.entro is not None:
+            resta = self.entro - time.monotonic()
+            if resta <= 0:
+                raise socket.timeout("tempo della presa finito")
+            fermo = self.gettimeout()
+            if fermo is None or fermo > resta:
+                self.settimeout(resta)
+        return super().recv(*a, **k)
+
+
 def _presa_esterna(relay, tetto: float = 5):
     """La presa TLS verso un relay scritto da un utente, aperta su un
     indirizzo GIA' controllato (`indirizzi_esterni`) e col nome per lo
@@ -124433,12 +124896,18 @@ def _presa_esterna(relay, tetto: float = 5):
     host = urlparse(str(relay).strip()).hostname
     # il contesto di serie: certificato verificato, e sul NOME (SNI)
     contesto = ssl.create_default_context()
+    contesto.sslsocket_class = _PresaAScadenza
+    entro = time.monotonic() + PRESA_ESTERNA_TOTALE_S
     for famiglia, indirizzo in indirizzi:
+        if time.monotonic() >= entro:
+            break
         grezza = socket.socket(famiglia, socket.SOCK_STREAM)
         grezza.settimeout(tetto)
         try:
             grezza.connect(indirizzo)
-            return contesto.wrap_socket(grezza, server_hostname=host)
+            presa = contesto.wrap_socket(grezza, server_hostname=host)
+            presa.entro = entro
+            return presa
         except ssl.SSLCertVerificationError as e:
             grezza.close()
             _certificato_rifiutato(relay, e)
@@ -128477,6 +128946,7 @@ def _x_perche(status: int, corpo: dict) -> str:
     return "; ".join(v for v in voci if v)
 
 
+X_MEDIA_TEMPO_S = 600   # un media intero (un video puo' essere grosso)
 X_MEDIA_SALTI = 4       # i redirect che si seguono, ognuno giudicato
 
 
@@ -128777,7 +129247,13 @@ async def _x_elabora(riga) -> str:
         media_ids = []
         for url in post["video"] or post["immagini"]:
             tetto = X_VIDEO_MAX if post["video"] else X_GIF_MAX
-            raw, mime = await _x_scarica(url, tetto)
+            # (24 dic 2026) il tempo e' quello di tutto lo scaricamento: il
+            # timeout di httpx vale per ogni singola lettura
+            try:
+                raw, mime = await asyncio.wait_for(
+                    _x_scarica(url, tetto), X_MEDIA_TEMPO_S)
+            except asyncio.TimeoutError:
+                raw, mime = b"", ""
             if not raw:
                 print(f"🐦 X: media saltato per la nota {corto}… "
                       f"(non scaricabile o oltre il tetto)", flush=True)
@@ -143222,6 +143698,8 @@ def _purga_lavori():
 # piu' vecchio dei suoi. E un tetto totale che nessun uso onesto vede.
 IMPORT_ZIP_PER_PERSONA = 3
 IMPORT_ZIP_TOTALE_MAX = 1_000_000_000
+IMPORT_ZIP_IN_CORSO: dict[int, str] = {}   # tg_id -> token che sta arrivando
+MSG_ZIP_IN_CORSO = "Hai già un caricamento in corso: aspetta che finisca"
 
 
 def _cancella_zip_libero(percorso: str):
@@ -143240,15 +143718,21 @@ def _fai_posto_zip(tg_id: int):
         _, t = miei.pop(0)
         IMPORT_ZIP.pop(t, None)
         _cancella_zip_libero(_percorso_zip(t))
-    totale = 0
-    for t in list(IMPORT_ZIP):
+    # (24 dic 2026) si contano i file che ci sono, quelli dei lavori e,
+    # per intero, quelli che stanno ancora arrivando
+    percorsi = {_percorso_zip(t) for t in IMPORT_ZIP}
+    percorsi |= {l["zip_path"] for l in IMPORT_LAVORI.values()
+                 if l.get("zip_path")}
+    totale = (len(IMPORT_ZIP_IN_CORSO) + 1) * TETTO_ZIP_BYTES
+    libero_serve = totale + IMPORT_DISCO_LIBERO_BYTE
+    for p in percorsi:
         try:
-            totale += os.path.getsize(_percorso_zip(t))
+            totale += os.path.getsize(p)
         except OSError:
             pass
-    if totale >= IMPORT_ZIP_TOTALE_MAX:
-        raise HTTPException(503, "Troppi caricamenti in corso: riprova "
-                                 "fra qualche minuto")
+    if (totale > IMPORT_ZIP_TOTALE_MAX
+            or shutil.disk_usage(IMPORT_DIR).free < libero_serve):
+        raise HTTPException(503, MSG_CORPI_TROPPI)
 
 
 MODELLO_IMPORT = (
@@ -143347,10 +143831,31 @@ async def import_zip(req: Request, x_tg_init_data: str = Header(""),
     la lettura: un corpo oltre misura si ferma li', non dopo averlo
     tenuto tutto in pancia. Risponde un token da passare a prepara."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    # (24 dic 2026) uno alla volta per persona, segnato PRIMA di leggere:
+    # i tetti qui sotto contano anche i caricamenti non ancora finiti
+    if user["id"] in IMPORT_ZIP_IN_CORSO:
+        raise HTTPException(409, MSG_ZIP_IN_CORSO)
+    _frena("import_zip", user["id"])
     _purga_lavori()
     _fai_posto_zip(user["id"])
     token = secrets.token_urlsafe(16)
     percorso = _percorso_zip(token)
+    IMPORT_ZIP_IN_CORSO[user["id"]] = token
+    try:
+        await _ricevi_zip(req, percorso)
+        IMPORT_ZIP[token] = (user["id"], time.time() + 900)
+        return {"zip": token}
+    finally:
+        # comunque finisca, connessione caduta compresa: il posto si
+        # libera, e un file che non e' diventato un token se ne va
+        IMPORT_ZIP_IN_CORSO.pop(user["id"], None)
+        if token not in IMPORT_ZIP:
+            _cancella_zip(percorso)
+
+
+async def _ricevi_zip(req: Request, percorso: str):
+    """Il corpo sul disco, a pezzi, e il controllo dell'archivio. Alza
+    se qualcosa non va: il file lo toglie chi chiama."""
     letti = 0
     try:
         with open(percorso, "wb") as out:
@@ -143362,10 +143867,8 @@ async def import_zip(req: Request, x_tg_init_data: str = Header(""),
                              "l'import in piu' file")
                 out.write(pezzo)
     except HTTPException:
-        _cancella_zip(percorso)
         raise
     except Exception:
-        _cancella_zip(percorso)
         raise HTTPException(400, "Caricamento interrotto: riprova")
 
     def _controlla_zip():
@@ -143390,10 +143893,7 @@ async def import_zip(req: Request, x_tg_init_data: str = Header(""),
 
     errore = await asyncio.to_thread(_controlla_zip)
     if errore:
-        _cancella_zip(percorso)
         raise HTTPException(400, errore)
-    IMPORT_ZIP[token] = (user["id"], time.time() + 900)
-    return {"zip": token}
 
 
 def _indice_zip(percorso: str) -> dict:
@@ -143483,6 +143983,7 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
 
     righe, scarti, avvisi = [], list(scarti_store), []
     import importa_negozio       # lo stesso giudice del titolo dei negozi
+    host_visti, entro_host = {}, time.monotonic() + IMPORT_CONTROLLO_HOST_S
     for numero, r in dati:
         # PRIMA i tag e poi la formula: un «<b>=SUM()</b>» spogliato
         # dopo sarebbe una formula viva
@@ -143523,7 +144024,10 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
                 # (19 dic 2026, audit 12, punto 14) fuori dal giro
                 # principale: `getaddrinfo` aspetta il DNS dell'host, e un
                 # CSV di 2.500 foto su domini lenti fermava tutto il server
-                if await asyncio.to_thread(url_foto_ammesso, v):
+                # (24 dic 2026) ...un host una volta sola, e finito il tempo
+                # dei controlli si prende per buono: `scarica_foto_url`
+                # lo ricontrolla comunque prima di bussare
+                if await _url_import_ammesso(v, host_visti, entro_host):
                     foto.append(("url", v))
                 else:
                     avvisi.append({"riga": numero,
@@ -143727,12 +144231,36 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
             "scarti": scarti, "avvisi": avvisi}
 
 
-def _foto_riga_import(annuncio_id: int, foto: list, zip_path: str):
+IMPORT_CONTROLLO_HOST_S = 30      # i controlli dei nomi di UN CSV, in tutto
+
+
+async def _url_import_ammesso(url: str, visti: dict, entro: float) -> bool:
+    """`url_foto_ammesso` per le righe di un CSV: la risposta di un host
+    vale per tutto il file, e i controlli hanno un tempo in tutto."""
+    try:
+        p = urlparse(url)
+        chiave = (p.scheme.lower(), (p.hostname or "").lower())
+    except ValueError:
+        return False
+    if chiave not in visti:
+        resta = entro - time.monotonic()
+        if resta <= 0:
+            return True
+        esito = await _nel_pool_foto(url_foto_ammesso, url, attesa_s=resta)
+        if esito is None:
+            return True
+        visti[chiave] = esito
+    return visti[chiave]
+
+
+def _foto_riga_import(annuncio_id: int, foto: list, zip_path: str,
+                      giro: "_GiroFoto | None" = None):
     """Le foto di UNA riga: pesca dallo ZIP o scarica dall'URL, porta
     tutto nella filiera buona e scrive pieno + miniatura. Sincrona
     (gira in un thread). Ritorna (nomi, problemi): una foto morta e'
     un avviso, mai un annuncio perso."""
     nomi, problemi = [], []
+    giro = giro or _GiroFoto()
     zf = None
     try:
         for indice, (tipo, voce) in enumerate(foto[:5]):
@@ -143746,7 +144274,7 @@ def _foto_riga_import(annuncio_id: int, foto: list, zip_path: str):
                     problemi.append(f"foto «{os.path.basename(voce)[:40]}» "
                                     f"illeggibile nello ZIP")
             elif tipo == "url":
-                raw = scarica_foto_import(voce)
+                raw = giro.prendi(scarica_foto_import, voce)
                 if raw is None:
                     problemi.append(f"foto non scaricata: {voce[:60]}")
             if not raw:
@@ -143807,8 +144335,10 @@ async def _crea_riga_import(lavoro: dict, riga: dict):
     con.commit()
     con.close()
     if riga["foto"]:
-        nomi, problemi = await asyncio.to_thread(
-            _foto_riga_import, annuncio_id, riga["foto"], lavoro["zip_path"])
+        # nel pool delle foto (24 dic 2026), col tempo di tutto l'import
+        nomi, problemi = await _nel_pool_foto(
+            _foto_riga_import, annuncio_id, riga["foto"], lavoro["zip_path"],
+            lavoro.setdefault("giro_foto", _GiroFoto()))
         if nomi:
             con = db()
             con.execute("UPDATE annunci SET foto=? WHERE id=?",
@@ -148054,7 +148584,7 @@ async def importa_nostr_periodico():
             # quattro filiere che ancora scriveva raw() com'era arrivato.
             i, a, s = await asyncio.to_thread(
                 importa_nostr.importa_venditore, npub, venditore_id, DB,
-                vaglio, scarica_foto_url, cambio_import,
+                vaglio, _GiroFoto(), cambio_import,
                 pulisci=spoglia_metadati, relays=relays,
                 # la firma su OGNI evento, kind 5 e «sold» compresi
                 # (14 nov 2026, secondo audit di sicurezza)
@@ -148857,7 +149387,8 @@ class _NienteRedirect(urllib.request.HTTPRedirectHandler):
             newurl, code, "l'API ha risposto con un redirect", headers, fp)
 
 
-_APRITORE_API = urllib.request.build_opener(_NienteRedirect)
+_APRITORE_API = urllib.request.build_opener(
+    _NienteRedirect, _HttpALimite, _HttpsALimite)
 
 # Il tetto sulla risposta: una pagina di catalogo con 250 prodotti sta
 # largamente sotto, e oltre non e' piu' un catalogo.
@@ -148902,6 +149433,8 @@ def chiama_api_negozio(metodo: str, url: str, intestazioni: dict,
         "User-Agent": "Barattolo/1.0", "Accept": "application/json",
         **(intestazioni or {})})
     entro = time.monotonic() + CHIAMATA_NEGOZIO_MAX_S
+    # (24 dic 2026) lo stesso tetto vale anche per collegamento e intestazioni
+    req.limite = _LimiteScarico(CHIAMATA_NEGOZIO_MAX_S, TETTO_RISPOSTA_API)
     try:
         with _APRITORE_API.open(req, timeout=15) as r:
             # a fette, guardando l'orologio fra l'una e l'altra: il
@@ -149616,6 +150149,8 @@ async def _un_connettore(c: dict, cambio: dict, importa_negozio):
         # qui giravano NEL CICLO PRINCIPALE — finche' scaricava, il
         # server non rispondeva a nessuno. La connessione al database
         # nasce e muore nel thread, com'e' giusto per sqlite.
+        giro_foto = _GiroFoto()     # il tempo di tutte le foto del giro
+
         def _riconcilia():
             con = db()
             try:
@@ -149626,7 +150161,9 @@ async def _un_connettore(c: dict, cambio: dict, importa_negozio):
                 cd = dict(c, digitale_ok=venditore_puo_digitale(
                     int(c.get("tg_id") or 0)))
                 return importa_negozio.riconcilia_connettore(
-                    con, cd, righe, _salva_foto_connettore,
+                    con, cd, righe,
+                    lambda a, i, u: giro_foto.prendi(
+                        lambda v: _salva_foto_connettore(a, i, v), u),
                     {k: v[1] for k, v in marchi.items()},
                     completo=completo,
                     max_nuovi=tetto_nuovi)
@@ -155814,16 +156351,9 @@ async def orologio():
         except Exception as e:
             print(f"⚠️ Sync dei negozi collegati saltato (riprovo tra "
                   f"un'ora): {e}")
-        try:
-            await rinfresca_profili_nostr()
-        except Exception as e:
-            print(f"⚠️ Rinfresco dei profili Nostr saltato: {e}")
-        try:
-            # la foto doppia (9 dic 2026): dopo il rinfresco dei profili,
-            # che e' quello che porta le foto nuove
-            await giro_foto_doppie()
-        except Exception as e:
-            print(f"⚠️ Giro della foto doppia saltato: {e}")
+        # i profili Nostr e, dietro, la foto doppia (9 dic 2026): in un task
+        # loro (24 dic 2026), come l'import Nostr
+        asyncio.create_task(profili_nostr_in_sfondo())
         try:
             pulisci_import()
         except Exception as e:
@@ -191398,6 +191928,8 @@ async def bitpost_webhook(req: Request):
     e fresca. Si risponde in fretta (Bitpost aspetta 10 secondi): l'evento
     si segna, si applica, e gli avvisi partono dopo. Un evento gia' visto
     e' un 200 e basta; un ordine non nostro anche."""
+    if not req.headers.get("x-bitpost-signature"):
+        raise HTTPException(401, "Firma non valida")    # prima di leggere il corpo
     corpo = await req.body()
     if not bitpost_firma_valida(corpo, req.headers.get("x-bitpost-signature", ""),
                                 bitpost_segreto_webhook(), int(time.time())):
@@ -199256,6 +199788,9 @@ async def woo_cassa(req: Request):
     del moderatore). Azioni: preventivo, crea, stato, inviato, ricevuto,
     problema («ricevuto» non c'e' piu': revisione del 14 dic). Le cifre e i
     recapiti li decide sempre il server."""
+    if not (req.headers.get("x-barattolo-chiave")
+            and req.headers.get("x-barattolo-firma")):
+        raise HTTPException(403, "Chiave o firma non valida")   # prima di leggere
     corpo = await req.body()
     if len(corpo) > 4096:
         raise HTTPException(413, "Messaggio troppo grande")
