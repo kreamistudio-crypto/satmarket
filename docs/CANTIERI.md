@@ -105508,3 +105508,17 @@ QUEL CHE RESTA. Chi porta il pacco in posta PRIMA di premere «Spedito»: il ser
 PROVATO. `collaudo_hold_mercatino`, scena 10, con le controprove. Mai visto dal vivo.
 
 IL ROSSO A VOLTE SÌ E A VOLTE NO DI `collaudo_limiti_richieste` (trovato girando i collaudi della CI, non è di questo cantiere): «a richieste finite i conti tornano a zero» guardava il contatore appena arrivata la risposta, ma il server lo scala un attimo dopo averla mandata. Rosso 3 volte su 8. Ora il collaudo aspetta che il server abbia chiuso la richiesta, al più tre secondi; `server.py` non cambia. Controprova: tolto lo scalo dal server, resta rosso.
+
+## La ricerca dei segreti nella cronologia, a quarti (25 dic 2026, promozione 44; solo CI)
+
+COM'ERA. Il job «segreti» rilegge tutta la storia con due guardate insieme, ognuna su un processore solo. La storia cresce: da 7 a 12 minuti nelle ultime promozioni, e la notte di Natale ha passato i 15 del tetto. Il job è stato annullato, `pronto` non è avanzato e la produzione è rimasta alla 43ª. Non aveva trovato niente: non era arrivata in fondo.
+
+COSA CAMBIA. Ogni guardata è divisa in quattro quarti dello stesso elenco di commit (`-n` e `--skip`), così lavorano tutti e quattro i processori del runner; e git ha un giga di memoria a lettura (`core.deltaBaseCacheLimit`) per non ricostruire ogni volta i file grossi. Cosa si cerca, e le esclusioni, sono quelle di prima. Il tetto resta 15 minuti.
+
+UN BUCO CHIUSO. Se `git log` cadeva a metà, il passo diceva «cronologia pulita». Ora è rosso: «La cronologia non è stata letta fino in fondo».
+
+SCARTATO. Alzare il tetto o rilanciare il job: la volta dopo ricapita.
+
+PROVATO. Il passo vero, preso dal workflow, su repo di cartone in Linux: storie pulite da 1, 3 e 10 commit verdi; una chiave finta nel primo, in mezzo e nell'ultimo quarto sempre rossa, anche se poi tolta; una storia con un oggetto mancante rossa, e col passo di prima verde. Su tutta la storia vera (5144 commit, clone fresco, quattro processori): 4 minuti e 51 secondi, fino a 7,4 GB di memoria; il passo di prima, sulla stessa macchina, dopo 10 minuti non aveva ancora finito.
+
+QUEL CHE RESTA. La durata cresce ancora con la storia: quando si riavvicina al tetto, conviene fare un giro di diff solo per tutte e due le guardate.

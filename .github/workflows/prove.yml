@@ -398,8 +398,8 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-24.04
-    # dura ~3-4 minuti (la cronologia intera, due guardate insieme): il
-    # tetto e' largo
+    # la cronologia intera, due guardate a quarti: la notte di Natale 2026,
+    # senza i quarti, aveva passato il tetto e fermato la promozione
     timeout-minutes: 15
     env:
       # Le forme dei segreti, scritte UNA volta: le guardano sia i file
@@ -664,14 +664,30 @@ jobs:
         # erano diventate il job piu' lungo. Ognuna in una sottoshell in
         # sottofondo, sui quattro processori del runner; il passo aspetta
         # TUTTE E DUE e fa rosso se anche una sola ha trovato qualcosa.
-        # I comandi sono quelli di prima, parola per parola.
+        # OGNUNA IN QUATTRO QUARTI (25 dic 2026, promozione 44): la storia
+        # cresce e una guardata usa un processore solo; in due avevano
+        # superato i 15 minuti con due processori fermi. `-n` e `--skip`
+        # tagliano lo STESSO elenco nello stesso ordine: i quarti messi in
+        # fila sono la guardata intera, e l'ultimo non ha fondo. Cosa si
+        # cerca non cambia. E una lettura caduta a meta' e' ROSSA: prima
+        # «git log e' caduto» e «non c'e' niente» davano lo stesso verde.
+        # E git tiene in memoria le versioni gia' ricostruite dei file grossi
+        # (un giga a lettura invece di 96 mega): stesse righe, 40% di tempo in
+        # meno su un clone fresco.
         run: |
-          ( if git log --all -p --no-color | grep -a '^+' \
+          git config core.deltaBaseCacheLimit 1g
+          TUTTI=$(git rev-list --all --count)
+          Q=$((TUTTI / 4 + 1))
+          forme() {
+            if git log --all "$@" -p --no-color | grep -a '^+' \
                | grep -aE "$FORME" | grep -avE "$SEGNAPOSTI" ; then
-            echo "::error::Un segreto e' passato dalla repo in passato: va RUOTATO"
-            exit 1
-          fi ) &
-          UNA=$!
+              echo "::error::Un segreto e' passato dalla repo in passato: va RUOTATO"
+              return 1
+            elif [ "${PIPESTATUS[0]}" -ne 0 ] ; then
+              echo "::error::La cronologia non e' stata letta fino in fondo"
+              return 1
+            fi
+          }
           # E la stessa domanda per l'esadecimale nudo, che fino ad ago
           # 2026 la cronologia non la faceva: era il buco piu' largo dei
           # due, perche' l'albero di lavoro si ripulisce con un commit e
@@ -689,20 +705,30 @@ jobs:
           # che un commit dopo non ripulisce. Il perche' di ognuna sta
           # sul controllo di sopra, in un posto solo: due copie di quel
           # ragionamento divergono.
-          ( if git log --all --full-history -p --no-color -- . ':!vendor/' \
+          esadecimali() {
+            if git log --all --full-history "$@" -p --no-color -- . ':!vendor/' \
                ':!deploy/relay/Dockerfile' \
                ':!deploy/relay/strfry.conf' \
                ':!deploy/relay/policy/chi-scrive.py' \
                ':!deploy/relay/router.conf' \
                | grep -a '^+' | sed -E "$CARTONE_HEX" \
                | grep -aE "$FORMA_HEX" ; then
-            echo "::error::Una chiave esadecimale nuda e' passata dalla repo: va RUOTATA"
-            exit 1
-          fi ) &
-          DUE=$!
+              echo "::error::Una chiave esadecimale nuda e' passata dalla repo: va RUOTATA"
+              return 1
+            elif [ "${PIPESTATUS[0]}" -ne 0 ] ; then
+              echo "::error::La cronologia non e' stata letta fino in fondo"
+              return 1
+            fi
+          }
+          GIRI=""
+          for guardata in forme esadecimali ; do
+            "$guardata" -n "$Q" & GIRI="$GIRI $!"
+            "$guardata" --skip="$Q" -n "$Q" & GIRI="$GIRI $!"
+            "$guardata" --skip="$((Q * 2))" -n "$Q" & GIRI="$GIRI $!"
+            "$guardata" --skip="$((Q * 3))" & GIRI="$GIRI $!"
+          done
           ROSSO=0
-          wait "$UNA" || ROSSO=1
-          wait "$DUE" || ROSSO=1
+          for giro in $GIRI ; do wait "$giro" || ROSSO=1 ; done
           [ "$ROSSO" = 0 ] || exit 1
           echo "cronologia pulita"
   # ---------------- IL SEMAFORO DEL DEPLOY (ago 2026) ---------------
