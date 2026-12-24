@@ -3,7 +3,8 @@
 IL COLLAUDO DEL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026).
 
 Andrea: «nel mercatino su LN deve andare così, deve essere una hodl
-invoice finché sono passate poche ore», poi «20 ore». Chi compra paga
+invoice finché sono passate poche ore», poi «20 ore» (oggi 6, quelle
+che il nodo regge). Chi compra paga
 una fattura come sempre, ma e' una HOLD della cassaforte nodo: se
 l'ordine si annulla in quelle ore la hold si scioglie e i sats tornano
 da soli, senza fee; passate le ore si salda e l'ordine va come sempre.
@@ -25,7 +26,10 @@ macaroon delle cauzioni: la LookupInvoice, il settle e il cancel).
      LnbitsMuto e la riga torna 'tenuta';
   7. un ordine morto: il giro scioglie la sua hold;
   8. LNbits vecchio (conia una fattura normale): tutto come sempre;
-  9. a leva spenta: nessuna hold.
+  9. a leva spenta: nessuna hold;
+  10. il sospeso dura le sue ore (24 dic 2026): spedito l'ordine si salda
+      subito, il server che riparte salda prima che LND sciolga, un saldo
+      a meta' si finisce, e una hold caduta la sa anche chi vende.
 Nelle scene 3 e 5 anche il margine della cassaforte (24 dic 2026): un
 pagamento in sospeso non fa suonare la guardia, un margine basso si'.
 
@@ -33,7 +37,9 @@ USO:  python collaudo_hold_mercatino.py
 """
 
 import asyncio
+import datetime
 import time
+from zoneinfo import ZoneInfo
 
 import collaudo_lnbits_muto as banco
 from prove import bolt11_finta
@@ -99,7 +105,8 @@ def main():
                 h = corpo.get("payment_hash") or f"{len(CONIATE) + 1:064x}"
                 if HOLD["vecchio"] and corpo.get("payment_hash"):
                     h = f"{len(CONIATE) + 9000:064x}"   # ignora il campo
-                bolt = bolt11_finta(int(corpo["amount"]), 86400,
+                bolt = bolt11_finta(int(corpo["amount"]),
+                                    int(corpo["expiry"]),
                                     int(time.time()), phash=len(CONIATE) + 1)
                 CONIATE.append((h, corpo))
                 if corpo.get("payment_hash") and not HOLD["vecchio"]:
@@ -153,6 +160,14 @@ def main():
         return asyncio.run(SRV.invoice_pagata(o["payment_hash"],
                                               o["cassaforte"]))
 
+    def sospeso_fino(entro):
+        """Quanti avvisi «in sospeso» sono partiti, e se l'ultimo dice
+        l'ora giusta letta sull'orologio di Roma."""
+        detti = [t for _u, t in banco.DETTO if "sospeso.</b>" in t]
+        ora = datetime.datetime.fromtimestamp(
+            entro, ZoneInfo("Europe/Rome")).strftime("%H:%M")
+        return len(detti), bool(detti) and f"alle {ora}:" in detti[-1]
+
     def margine():
         """La voce della guardia per la cassaforte nodo: (esito, testo)."""
         return next((e, t) for k, e, t in asyncio.run(SRV._voci_margine())
@@ -174,15 +189,15 @@ def main():
           t + 50 * 7 * 60,
           SRV.hold_salda_entro(t, 20, 0, [{"accept_height": 10,
                                            "expiry_height": 90}]))
-    prova("576 blocchi: comandano le 20 ore", t + 20 * 3600,
+    prova("576 blocchi: comandano le 6 ore del tetto", t + 6 * 3600,
           SRV.hold_salda_entro(t, 20, 0, [{"accept_height": 10,
                                            "expiry_height": 586}]))
-    prova("48 ore chieste: il tetto resta 20", t + 20 * 3600,
-          SRV.hold_salda_entro(t, 48, 0, [{"accept_height": 10,
+    prova("una leva da 4 ore: comanda lei", t + 4 * 3600,
+          SRV.hold_salda_entro(t, 4, 0, [{"accept_height": 10,
                                            "expiry_height": 586}]))
     prova("la bolt11 che scade prima: 2 ore prima di lei",
-          t + 10 * 3600 - 2 * 3600,
-          SRV.hold_salda_entro(t, 20, t + 10 * 3600,
+          t + 5 * 3600 - 2 * 3600,
+          SRV.hold_salda_entro(t, 20, t + 5 * 3600,
                                [{"accept_height": 10, "expiry_height": 586}]))
     prova("HTLC senza blocchi: si conta da 80", t + 50 * 7 * 60,
           SRV.hold_salda_entro(t, 20, 0, []))
@@ -210,6 +225,9 @@ def main():
           (r["stato"], r["ordine_id"], r["sats"],
            __import__("hashlib").sha256(bytes.fromhex(r["preimage"]))
            .hexdigest() == h))
+    prova("...la fattura chiesta a LNbits vive 24 ore, non 15 minuti",
+          (86400, True), (CONIATE[-1][1]["expiry"],
+                          abs(r["scade_bolt11"] - time.time() - 86400) < 60))
     prova("...non pagata: per il server non e' pagata", False, pagata(o))
 
     # ============ 3. PAGATA E FERMA ====================================
@@ -217,12 +235,19 @@ def main():
     banco.DETTO.clear()
     paga_e_ferma(h)
     prova("LND la tiene: il server la vede pagata", True, pagata(o))
+    prova("a chi compra, una volta, l'ora vera del saldo, di Roma",
+          (1, True), sospeso_fino(riga_hold(h)["salda_entro"]))
     banco.chiama(SRV._incassa_ordine, o["id"])
     r = riga_hold(h)
+    prova("...il sospeso dura 5 ore e 50, non un giro", True,
+          abs(r["salda_entro"] - time.time() - 350 * 60) < 60)
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("...e il giro dopo il pagamento non lo salda", ("ACCEPTED", "tenuta"),
+          (LND[h]["state"], riga_hold(h)["stato"]))
     prova("...l'ordine e' 'locked', la riga 'tenuta' con l'ora del saldo",
           ("locked", "tenuta", True),
           (banco.riga(o["id"])["stato"], r["stato"],
-           0 < r["salda_entro"] - r["tenuta_il"] <= 20 * 3600))
+           0 < r["salda_entro"] - r["tenuta_il"] <= 6 * 3600))
     asyncio.run(asyncio.sleep(0))
     # il falso allarme del 24 dic 2026: ordine pagato, sats non ancora
     # nel saldo di LNbits. Il margine vero e' tutto il saldo.
@@ -323,10 +348,87 @@ def main():
     con.close()
     c5 = compra(ids[0])
     o5 = banco.riga(c5["ordine_id"])
+    prova("la fattura normale vive i minuti di sempre, senza hash nostro",
+          (SRV.INVOICE_EXPIRY, False),
+          (CONIATE[-1][1]["expiry"], "payment_hash" in CONIATE[-1][1]))
     prova("nessuna hold: ordine senza segno, nessuna riga",
           (False, 0, None), (c5.get("fattura_hold"), o5["fattura_hold"],
                              riga_hold(o5["payment_hash"])))
     HOLD["vecchio"] = False
+    con = SRV.db()       # da pagare: `compra` ridarebbe questo ordine
+    con.execute("UPDATE ordini SET stato='annullato' WHERE id=?", (o5["id"],))
+    con.commit()
+    con.close()
+
+    # ============ 10. LE SUE ORE, FINO IN FONDO ========================
+    print("\n[10. spedito, server riavviato, saldo a meta', hold caduta]")
+
+    def nuova(aid, stato="locked"):
+        """Un ordine pagato con una hold ferma: (id, hash)."""
+        o = dict(banco.riga(compra(aid)["ordine_id"]))
+        paga_e_ferma(o["payment_hash"])
+        pagata(o)
+        banco.chiama(SRV._incassa_ordine, o["id"])
+        con = SRV.db()
+        con.execute("UPDATE ordini SET stato=? WHERE id=?", (stato, o["id"]))
+        con.commit()
+        con.close()
+        return o["id"], o["payment_hash"]
+
+    def segna(h, **campi):
+        con = SRV.db()
+        con.execute("UPDATE mercatino_hold SET "
+                    + ", ".join(f"{k}=?" for k in campi)
+                    + " WHERE payment_hash=?", (*campi.values(), h))
+        con.commit()
+        con.close()
+
+    for stato in ("shipped", "delivered", "confirmed"):
+        _i, hs = nuova(ids[0], stato)
+        asyncio.run(SRV.giro_hold_mercatino())
+        prova(f"ordine '{stato}', ore ancora lunghe: il giro salda lo stesso",
+              ("SETTLED", "saldata"), (LND[hs]["state"],
+                                       riga_hold(hs)["stato"]))
+
+    # IL SERVER RIPARTE: resta solo il database. L'orologio, quello vero,
+    # fa il primo giro appena parte.
+    _i, hr = nuova(ids[1])
+    segna(hr, salda_entro=int(time.time()) - 3600)
+    SRV._mhold_lucchetti.clear()
+
+    async def riavvio():
+        giro = asyncio.create_task(SRV.orologio())
+        for _ in range(100):
+            await asyncio.sleep(0.1)
+            if riga_hold(hr)["stato"] == "saldata":
+                break
+        giro.cancel()
+
+    asyncio.run(riavvio())
+    prova("riavviato un'ora dopo l'ora del saldo: salda subito, l'HTLC c'e' "
+          "ancora", ("SETTLED", "saldata"),
+          (LND[hr]["state"], riga_hold(hr)["stato"]))
+
+    _i, hm = nuova(ids[1])
+    segna(hm, stato="saldando")
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("server morto a meta' di un saldo: il giro lo finisce",
+          ("SETTLED", "saldata"), (LND[hm]["state"], riga_hold(hm)["stato"]))
+
+    ip, hp = nuova(ids[1])
+    LND[hp]["state"] = "CANCELED"
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_hold_mercatino())
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("LND l'ha sciolta da solo: riga 'persa', e chi vende legge UNA volta "
+          "di non spedire", ("persa", [222]),
+          (riga_hold(hp)["stato"],
+           [u for u, t in banco.DETTO if "non spedire e non consegnare" in t]))
+
+    banco.DETTO.clear()
+    asyncio.run(SRV._mhold_avvisa_tenuta(ip, int(time.time()) - 60))
+    prova("un'ora gia' passata a chi compra non si scrive", 0,
+          len(banco.DETTO))
 
     # ============ 9. LEVA SPENTA =======================================
     print("\n[9. leva spenta]")

@@ -14835,6 +14835,8 @@
   "Biglietto non valido": "Ungültiges Ticket",
   "Cassetta chiusa o scaduta: riaprila": "Postfach geschlossen oder abgelaufen: Öffne es neu",
   "Troppe richieste da questo accesso: ricomincia il login": "Zu viele Anfragen von dieser Anmeldung: Fang die Anmeldung neu an",
+  "Fermati: non spedire e non consegnare.": "Stopp: nichts versenden und nichts übergeben.",
+  "Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "Die Zahlung dieser Bestellung ist an den Käufer zurückgegangen. Das Team weiß Bescheid und schreibt dir.",
   "Il wallet può mostrarlo «in attesa» fino al {} alle {}: se l'ordine si annulla prima, i sats tornano da soli, senza commissioni. Poi passano nel deposito di garanzia come sempre.": "Die Wallet zeigt es vielleicht bis {} um {} als „ausstehend“ an: Wird die Bestellung vorher storniert, kommen die sats von selbst zurück, ohne Gebühren. Danach gehen sie wie immer ins Treuhanddepot.",
   "La disputa è stata decisa a tuo favore": "Der Streitfall wurde zu deinen Gunsten entschieden",
   "Solo il venditore può scegliere lo sconto": "Nur der Verkäufer kann den Rabatt wählen",

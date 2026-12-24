@@ -41059,13 +41059,17 @@ il foglio `estrazioneSheet`).
 
 - IL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026, cantiere
   hold-mercatino): leva `MERCATINO_HOLD_ATTIVO` (+ `MERCATINO_HOLD_ORE`,
-  al più `HOLD_ORE_MAX` 20). `crea_invoice_escrow(..., hold=True)` dai tre
+  al più `HOLD_ORE_MAX`, 6 finché il nodo non sale). `crea_invoice_escrow(..., hold=True)` dai tre
   coni degli ordini (`_mhold_kw`, mai il giroconto) chiede a LNbits una
   hold con l'hash nostro; `mercatino_hold` tiene preimage e stato,
   `ordini.fattura_hold` il segno. `invoice_pagata` → `_mhold_tenuta`
   (LookupInvoice col macaroon delle cauzioni); `giro_hold_mercatino` nel
-  battito dei dieci minuti salda all'ora (`hold_salda_entro`) e scioglie
-  le hold degli ordini morti; `_rimborsa_compratore` scioglie
+  battito dei dieci minuti (il primo appena parte il server) salda
+  all'ora (`hold_salda_entro`) e, senza aspettarla, se l'ordine è già
+  spedito o consegnato; scioglie le hold degli ordini morti; scopre
+  quelle cadute da sole (`_mhold_caduta`) e lo dice a chi vende. La
+  bolt11 di una hold vive `HOLD_BOLT11_S` (24 ore), ma si può pagare
+  solo per 15 minuti (`scadenza_fattura_hold`); `_rimborsa_compratore` scioglie
   (`_mhold_rimborso`), le uscite verso chi vende saldano prima
   (`_mhold_prima_di_pagare`). Settle e cancel su LND, mai con la chiave
   admin di LNbits. Il perché: CANTIERI, «Il pagamento in sospeso del

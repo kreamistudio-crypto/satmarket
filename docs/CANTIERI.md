@@ -105460,3 +105460,19 @@ DECISO. Una hold 'persa' o 'annullata' su un ordine ancora aperto resta nel cont
 PROVATO. `collaudo_hold_mercatino`: in sospeso la guardia tace, un saldo davvero corto suona anche col sospeso, al saldo l'ordine entra nel conto e un sat sotto la soglia suona. `prove_margine_cassaforte`: uno per stato della hold. Controprova: tolta la condizione, rossi tutti e due. Mai visto dal vivo.
 
 TROVATO E NON TOCCATO. (1) IL SOSPESO NON DURA LE 20 ORE DECISE, dura al più un giro da dieci minuti. Sul #386 `salda_entro` è 15:01:38, prima della nascita della fattura (16:46:38): è la scadenza della bolt11 meno le due ore di margine, e la bolt11 vive 15 minuti (`expiry` di `crea_invoice_escrow`), non le 24 ore su cui era fatto il conto del 3 dic. Quindi `hold_salda_entro` cade nel passato e il primo giro la salda. Nessun sat a rischio, ma un annullo dopo quei minuti torna a costare la commissione, e a chi compra il bot scrive un'ora già passata. I collaudi non lo vedevano perché la loro fattura finta dura un giorno. (2) Un pagamento in uscita ancora in volo è già tolto dal saldo di LNbits mentre l'ordine è ancora contato: dura secondi, ma se resta incerto può dare lo stesso falso allarme. (3) Il polso 23 di `query_libro_mastro.sql` (a mano) conta anche lui i sospesi nel saldo atteso.
+
+## Il pagamento in sospeso dura le sue ore (24 dic 2026, cantiere sospeso-ore; manutenzione, senza issue)
+
+COM'ERA. È il punto (1) di «Trovato e non toccato» qui sopra: la fattura hold viveva 15 minuti, il conto toglieva due ore, e il primo giro saldava.
+
+LA CURA. (1) La fattura di una hold vive 24 ore (`HOLD_BOLT11_S`); si paga sempre e solo per 15 minuti, e il giro scioglie quella di un ordine morto. Se LNbits è vecchio e conia una fattura normale, quella di 24 ore si butta e se ne conia una da 15 minuti. (2) Il tetto è 6 ore (`HOLD_ORE_MAX`), 5 h 50 coi blocchi di oggi: alcuni wallet danno più blocchi, e senza tetto sarebbero salite verso le 20 ore, che aspettano il nodo (DA-FARE 38). (3) Spedito o consegnato un ordine, il giro dopo salda. (4) Se il pagamento cade da solo, il giro dopo lo dice a chi vende: «⛔ Fermati: non spedire e non consegnare. Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.» Prima lo sapeva solo lo staff, e solo all'ora del saldo. (5) L'avviso a chi compra non parte se l'ora è passata o manca meno di un quarto d'ora.
+
+DECISO DAL COORDINATORE: 6 ore, nodo e config fermi. Rimette in piedi la decisione di Andrea del 3 dic.
+
+QUANTO MARGINE. LND scioglie da solo l'HTLC a 12 blocchi dalla scadenza: con 80 blocchi, dopo 68 (circa 11 ore, 8 se i blocchi corrono). Noi saldiamo a 5 h 50. Perché un pagamento cada il server o il nodo devono restare spenti dall'ora del saldo fino a lì, cioè da due a cinque ore. Al riavvio il primo giro parte subito. QUEL CHE RESTA: chi spedisce proprio in quelle ore di fermo, prima che il giro possa avvisarlo.
+
+SCARTATO. Dire «Hai venduto» solo a hold saldata: chi vende aspetterebbe sei ore per ogni ordine. Saldare in ogni punto che segna 'shipped': sono una decina, e il prossimo se ne dimenticherebbe; la regola sta nel giro.
+
+LIQUIDITÀ. I sats in sospeso occupano per ore il canale da cui arrivano. Da Phoenix passano da ACINQ, che ne lascia in volo 450.000: con più di 150.000 sats sospesi da lì può suonare «Tetto di ACINQ» (soglia 300.000), e sarebbe vero, un pagamento grosso da Phoenix non entrerebbe. Il margine della cassaforte non ne risente. L'avviso «📥 Cassaforte: entrati» arriva al saldo.
+
+PROVATO. `collaudo_hold_mercatino`: la fattura finta ora vive quanto il server chiede (prima un giorno fisso, e nascondeva il difetto); durata, ora di Roma, spedito, server riavviato, saldo lasciato a metà, hold caduta, LNbits vecchio. Controprove rosse una per una. Mai visto dal vivo.

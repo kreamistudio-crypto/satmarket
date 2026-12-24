@@ -14844,6 +14844,8 @@
   "Biglietto non valido": "Invalid ticket",
   "Cassetta chiusa o scaduta: riaprila": "Mailbox closed or expired: reopen it",
   "Troppe richieste da questo accesso: ricomincia il login": "Too many requests from this login: start the login again",
+  "Fermati: non spedire e non consegnare.": "Stop: don't ship or hand anything over.",
+  "Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "The payment for this order has gone back to the buyer. The staff knows and will write to you.",
   "Il wallet può mostrarlo «in attesa» fino al {} alle {}: se l'ordine si annulla prima, i sats tornano da soli, senza commissioni. Poi passano nel deposito di garanzia come sempre.": "The wallet may show it as “pending” until {} at {}: if the order is cancelled before then, the sats come back by themselves, without fees. Then they move into the escrow deposit as always.",
   "La disputa è stata decisa a tuo favore": "The dispute was decided in your favour",
   "Solo il venditore può scegliere lo sconto": "Only the seller can choose the discount",

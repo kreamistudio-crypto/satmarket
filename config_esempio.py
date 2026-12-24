@@ -169,8 +169,8 @@ CASSAFORTE_NUOVA = False    # True = i nuovi ordini nascono sul nodo
 
 # IL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026): con True la fattura
 # Lightning di un ordine e' una hold della cassaforte nodo, ferma fino a
-# MERCATINO_HOLD_ORE (al piu' 20) e sciolta senza fee se l'ordine si
-# annulla prima. Vuole la cassaforte nodo e LND_PONTE_MACAROON_CAUZIONE.
+# MERCATINO_HOLD_ORE (oggi al piu' 6: HOLD_ORE_MAX) e sciolta senza fee
+# se l'ordine si annulla prima. Vuole la cassaforte nodo e LND_PONTE_MACAROON_CAUZIONE.
 # Vedi docs/CANTIERI.md, «Il pagamento in sospeso del mercatino».
 MERCATINO_HOLD_ATTIVO = False
 MERCATINO_HOLD_ORE = 20

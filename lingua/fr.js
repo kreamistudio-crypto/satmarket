@@ -14836,6 +14836,8 @@
   "Biglietto non valido": "Ticket non valide",
   "Cassetta chiusa o scaduta: riaprila": "Boîte fermée ou expirée : rouvre-la",
   "Troppe richieste da questo accesso: ricomincia il login": "Trop de demandes depuis cet accès : recommence la connexion",
+  "Fermati: non spedire e non consegnare.": "Arrête-toi : n'expédie rien et ne remets rien.",
+  "Il pagamento di quest'ordine è tornato a chi ha comprato. Lo staff lo sa e ti scrive.": "Le paiement de cette commande est revenu à l'acheteur. L'équipe le sait et t'écrira.",
   "Il wallet può mostrarlo «in attesa» fino al {} alle {}: se l'ordine si annulla prima, i sats tornano da soli, senza commissioni. Poi passano nel deposito di garanzia come sempre.": "Le wallet peut l'afficher « en attente » jusqu'au {} à {} : si la commande est annulée avant, les sats reviennent tout seuls, sans commission. Ensuite, ils passent dans le dépôt de garantie comme toujours.",
   "La disputa è stata decisa a tuo favore": "Le litige a été tranché en ta faveur",
   "Solo il venditore può scegliere lo sconto": "Seul le vendeur peut choisir la réduction",

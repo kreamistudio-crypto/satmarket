@@ -19679,14 +19679,24 @@ async def crea_invoice_escrow(sats: int, memo: str,
     if hold and mercatino_hold_attivo(cf.nome):
         preimage = secrets.token_bytes(32)
         corpo["payment_hash"] = hashlib.sha256(preimage).hexdigest()
+        corpo["expiry"] = HOLD_BOLT11_S
     async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.post(f"{cf.LNBITS_URL}/api/v1/payments",
-                         headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY},
-                         json=corpo)
-        r.raise_for_status()
-        inv = r.json()  # contiene payment_hash e payment_request (la invoice)
-        inv["cassaforte"] = cf.nome
-        inv["hold"] = bool(preimage) and _mhold_registra(inv, corpo, preimage, sats)
+        for _ in range(2):
+            r = await c.post(f"{cf.LNBITS_URL}/api/v1/payments",
+                             headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY},
+                             json=corpo)
+            r.raise_for_status()
+            inv = r.json()  # contiene payment_hash e payment_request (la invoice)
+            inv["cassaforte"] = cf.nome
+            inv["hold"] = bool(preimage) and _mhold_registra(inv, corpo, preimage, sats)
+            if not preimage or inv["hold"]:
+                break
+            # LNbits ha ignorato l'hash: quella e' una fattura normale che
+            # vivrebbe un giorno. Non la vede nessuno: se ne conia una coi
+            # minuti di sempre
+            preimage = b""
+            corpo.pop("payment_hash")
+            corpo["expiry"] = expiry
         return inv
 
 
@@ -19733,18 +19743,25 @@ async def invoice_pagata(payment_hash: str, cassaforte: str) -> bool:
 # da cui paghiamo chi vende — e un accredito a mano (il super utente)
 # e' gia' stato scartato il 23 nov 2026 («crea sats che non esistono»).
 # I DUE LIMITI, letti nel sorgente di LNbits il 3 dic 2026:
-#   • LNbits non passa a LND ne' la vita della fattura ne' il CLTV: la
-#     bolt11 vive le 24 ore di serie di LND e, scaduta, LNbits segna la
-#     riga FALLITA anche se l'HTLC e' ancora fermo. Si salda PRIMA, con
-#     due ore di margine (HOLD_MARGINE_LNBITS_S): da qui il tetto di 20
-#     ore deciso da Andrea (HOLD_ORE_MAX).
+#   • scaduta la bolt11, LNbits segna la riga FALLITA anche se l'HTLC e'
+#     ancora fermo. Si salda PRIMA, con due ore di margine
+#     (HOLD_MARGINE_LNBITS_S). LA VITA DELLA BOLT11 LNbits LA PASSA a LND
+#     (visto dal vivo il 24 dic 2026, ordine #386: 15 minuti, e il
+#     sospeso si saldava al primo giro): la si chiede di 24 ore
+#     (HOLD_BOLT11_S). Il CLTV invece non lo passa.
 #   • il CLTV e' quello di serie del nodo (`bitcoin.timelockdelta`, 80
 #     blocchi se nessuno l'ha toccato), e LND scioglie da solo un HTLC
 #     fermo 12 blocchi prima della sua scadenza (`holdexpirydelta`):
 #     con 80 blocchi le ore sicure sono circa 6. Il conto lo fa
 #     `hold_salda_entro` sui blocchi VERI dell'HTLC, letti da LND:
 #     finche' il nodo non sale (DA-FARE di Andrea) il sospeso si accorcia
-#     da solo, mai oltre quel che regge.
+#     da solo, mai oltre quel che regge. Il tetto e' 6 ore (HOLD_ORE_MAX,
+#     24 dic 2026): certi wallet danno all'HTLC blocchi in piu', e le 20
+#     ore decise il 3 dic aspettano il nodo.
+# CHI VENDE NON SPEDISCE PER UN PAGAMENTO CHE SPARISCE (24 dic 2026):
+# legge «Hai venduto» da subito, quindi appena l'ordine e' spedito o
+# consegnato il giro salda senza aspettare l'ora; e se la hold cade (il
+# nodo spento per ore) lo dice al primo giro a lui, oltre che allo staff.
 # LA FATTURA DELL'ORDINE MUORE COME SEMPRE dopo 15 minuti, anche se la
 # bolt11 dice 24 ore: la colonna `fattura_hold` dell'ordine lo dice alla
 # pagina e alla scopa, e il giro annulla la hold di un ordine morto (chi
@@ -19762,12 +19779,14 @@ try:
     from config import MERCATINO_HOLD_ATTIVO
 except ImportError:
     MERCATINO_HOLD_ATTIVO = False
-# le ore del sospeso dal pagamento (Andrea, 3 dic 2026: 20)
+# le ore del sospeso dal pagamento (Andrea, 3 dic 2026: 20; oggi le ferma
+# prima HOLD_ORE_MAX)
 try:
     from config import MERCATINO_HOLD_ORE
 except ImportError:
     MERCATINO_HOLD_ORE = 20
-HOLD_ORE_MAX = 20                 # sotto le 24 ore della bolt11 di LNbits
+HOLD_ORE_MAX = 6                  # 20 quando il nodo sale (DA-FARE 38)
+HOLD_BOLT11_S = 24 * 3600         # la vita della bolt11 di una hold
 HOLD_MARGINE_LNBITS_S = 2 * 3600  # si salda 2 ore prima della scadenza
 HOLD_LND_DELTA = 12               # `invoices.holdexpirydelta` di serie
 HOLD_MARGINE_BLOCCHI = 18         # piu' i nostri, per un giro saltato
@@ -19968,7 +19987,9 @@ async def _mhold_avvisa_tenuta(ordine_id: int, entro: int) -> None:
         o = con.execute("SELECT compratore_id FROM ordini WHERE id=?",
                         (int(ordine_id),)).fetchone()
         con.close()
-        if not o:
+        # un'ora gia' passata o quasi (il server era fermo): al prossimo
+        # giro si salda, e non c'e' niente da annunciare
+        if not o or entro < time.time() + 900:
             return
         giorno, ora = _quando_link(entro)
         # di quale ordine parla lo dice il titolo in testa
@@ -20022,6 +20043,27 @@ async def _mhold_persa(riga: dict, perche: str) -> None:
             f"I sats sono tornati a chi ha comprato: l'ordine NON e' coperto, "
             f"va guardato prima che chi vende spedisca.",
             argomento="errori")
+        con = db()
+        o = con.execute("SELECT venditore_id FROM ordini WHERE id=?",
+                        (int(riga["ordine_id"]),)).fetchone()
+        con.close()
+        if o:
+            await notifica_ordine(
+                o["venditore_id"], riga["ordine_id"],
+                "⛔ <b>Fermati: non spedire e non consegnare.</b> Il pagamento "
+                "di quest'ordine è tornato a chi ha comprato. Lo staff lo sa "
+                "e ti scrive.")
+
+
+async def _mhold_caduta(h: str) -> None:
+    """Una hold tenuta che LND ha gia' sciolto da solo si scopre adesso,
+    non all'ora del saldo. Sotto il lucchetto, e rileggendo la riga: un
+    annullo NOSTRO in corso non e' una caduta."""
+    async with _mhold_lucchetti.setdefault(h, asyncio.Lock()):
+        riga = _mhold_riga(h)
+        if (riga and riga["stato"] == "tenuta" and str(
+                (await _mhold_lnd(h)).get("state") or "").upper() == "CANCELED"):
+            await _mhold_persa(riga, "LND l'ha sciolta prima del saldo")
 
 
 async def _mhold_salda(h: str) -> bool:
@@ -20129,14 +20171,22 @@ async def _mhold_prima_di_pagare(o) -> None:
 
 
 async def giro_hold_mercatino() -> None:
-    """Il giro (ogni minuto, nel battito dei pagamenti): salda le hold
-    tenute arrivate all'ora, e scioglie quelle di un ordine morto."""
+    """Il giro (nell'orologio dei dieci minuti, il primo all'avvio del
+    server): salda le hold tenute arrivate all'ora o di un ordine gia'
+    spedito o consegnato, finisce i saldi lasciati a meta', e scioglie
+    quelle di un ordine morto."""
     adesso = int(time.time())
     con = db()
     try:
         da_saldare = [r["payment_hash"] for r in con.execute(
-            "SELECT payment_hash FROM mercatino_hold WHERE stato IN "
-            "('tenuta','saldando') AND salda_entro <= ? LIMIT 50", (adesso,))]
+            "SELECT h.payment_hash FROM mercatino_hold h LEFT JOIN ordini o "
+            "ON o.id = h.ordine_id WHERE h.stato='saldando' OR "
+            "(h.stato='tenuta' AND (h.salda_entro <= ? OR o.stato IN "
+            "('shipped','delivered','confirmed'))) "
+            "ORDER BY h.salda_entro LIMIT 50", (adesso,))]
+        ferme = [r["payment_hash"] for r in con.execute(
+            "SELECT payment_hash FROM mercatino_hold WHERE stato='tenuta' "
+            "ORDER BY salda_entro LIMIT 50")]
         aperte = [dict(r) for r in con.execute(
             "SELECT h.payment_hash, h.creata, o.stato AS ostato, "
             "o.payment_hash AS ohash FROM mercatino_hold h LEFT JOIN ordini o "
@@ -20149,6 +20199,14 @@ async def giro_hold_mercatino() -> None:
             await _mhold_salda(h)
         except Exception as e:
             print(f"⚠️ Saldo del pagamento in sospeso {h[:12]}…: {e}",
+                  flush=True)
+    for h in ferme:
+        if h in da_saldare:
+            continue
+        try:
+            await _mhold_caduta(h)
+        except Exception as e:
+            print(f"⚠️ Controllo del pagamento in sospeso {h[:12]}…: {e}",
                   flush=True)
     for r in aperte:
         morta = (r["ostato"] in (None, "annullato")
@@ -137542,7 +137600,7 @@ async def avviso_prestolo():
 #              giorno sarebbe una bugia).
 #
 # PERCHE' NON SI PAGA SUBITO, IN SOSPESO (la prima proposta): una fattura
-# in sospeso del mercatino regge al massimo 20 ore (HOLD_ORE_MAX), un
+# in sospeso del mercatino regge al massimo 6 ore (HOLD_ORE_MAX), un
 # pagamento in euro di $₿aratto non torna indietro da solo, e migliaia di
 # euro fermi due giorni nei canali del nodo sono un peso. Prima si decide
 # se si parte, poi si paga: nessun rimborso da fare, mai.
