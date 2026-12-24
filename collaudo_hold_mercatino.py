@@ -26,6 +26,8 @@ macaroon delle cauzioni: la LookupInvoice, il settle e il cancel).
   7. un ordine morto: il giro scioglie la sua hold;
   8. LNbits vecchio (conia una fattura normale): tutto come sempre;
   9. a leva spenta: nessuna hold.
+Nelle scene 3 e 5 anche il margine della cassaforte (24 dic 2026): un
+pagamento in sospeso non fa suonare la guardia, un margine basso si'.
 
 USO:  python collaudo_hold_mercatino.py
 """
@@ -151,6 +153,20 @@ def main():
         return asyncio.run(SRV.invoice_pagata(o["payment_hash"],
                                               o["cassaforte"]))
 
+    def margine():
+        """La voce della guardia per la cassaforte nodo: (esito, testo)."""
+        return next((e, t) for k, e, t in asyncio.run(SRV._voci_margine())
+                    if k == "margine_nodo")
+
+    def da_pagare():
+        """Gli ordini da pagare sul nodo: per la guardia e per il
+        riquadro «Di chi sono i sats»."""
+        con = SRV.db()
+        a = SRV._incassi_in_attesa(con).get("nodo", {}).get("sats", 0)
+        b = SRV._venditori_da_pagare(con).get("nodo", {}).get("sats", 0)
+        con.close()
+        return a, b
+
     # ============ 1. IL CONTO DELLE ORE ================================
     print("\n[1. il conto delle ore]")
     t = 1_000_000
@@ -208,6 +224,17 @@ def main():
           (banco.riga(o["id"])["stato"], r["stato"],
            0 < r["salda_entro"] - r["tenuta_il"] <= 20 * 3600))
     asyncio.run(asyncio.sleep(0))
+    # il falso allarme del 24 dic 2026: ordine pagato, sats non ancora
+    # nel saldo di LNbits. Il margine vero e' tutto il saldo.
+    banco.NODO["saldo"] = 20_000
+    prova("in sospeso: i suoi 50.000 non sono ancora da pagare, ne' per la "
+          "guardia ne' per il cruscotto", (0, 0), da_pagare())
+    prova("...e la guardia tace: 20.000 di margine su 20.000 di saldo",
+          (True, True), (margine()[0],
+                         "✅ Margine nodo: 20.000 sats" in margine()[1]))
+    banco.NODO["saldo"] = 9_999
+    prova("...ma un saldo davvero corto suona anche col sospeso", False,
+          margine()[0])
 
     # ============ 4. CHI VENDE ANNULLA =================================
     print("\n[4. chi vende annulla: la hold si scioglie]")
@@ -242,6 +269,15 @@ def main():
           ("SETTLED", "success", "saldata", "locked"),
           (LND[h2]["state"], banco.PAGAMENTI[h2], riga_hold(h2)["stato"],
            banco.riga(o2["id"])["stato"]))
+    prova("saldata: i 50.000 entrano fra quelli da pagare, coi loro sats",
+          (50_000, 50_000), da_pagare())
+    banco.NODO["saldo"] = 50_000 + 10_500
+    prova("...al limite della soglia la guardia tace", True, margine()[0])
+    banco.NODO["saldo"] = 50_000 + 10_499
+    prova("...un sat sotto suona, con le parole di sempre", (False, True),
+          (margine()[0], "⚠️ Margine nodo: solo 10.499 sats (saldo 60.499, "
+           "50.000 sats in attesa su 1 ordine" in margine()[1]))
+    banco.NODO["saldo"] = 10_000_000
 
     # ============ 6. PRIMA DI PAGARE CHI VENDE =========================
     print("\n[6. prima di pagare chi vende]")

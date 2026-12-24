@@ -237414,7 +237414,9 @@ def prove_margine_cassaforte():
     con.row_factory = _sq.Row
     con.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, stato TEXT, "
                 "payout_stato TEXT, prezzo_sats INTEGER, cassaforte TEXT, "
-                "cassaforte_payout TEXT DEFAULT '')")
+                "cassaforte_payout TEXT DEFAULT '', payment_hash TEXT)")
+    con.execute("CREATE TABLE mercatino_hold(payment_hash TEXT PRIMARY KEY, "
+                "stato TEXT)")
     righe = [("locked", "", 10_000, "nodo"), ("confirmed", "", 20_000, "nodo"),
              ("confirmed", "uscito", 99_000, "nodo"),   # gia' pagato
              ("released", "uscito", 99_000, "nodo"), ("creato", "", 99_000, "nodo"),
@@ -237434,12 +237436,31 @@ def prove_margine_cassaforte():
     amb = {"STATI_SATS_IN_CASSAFORTE": (
         "locked", "shipped", "delivered", "confirmed", "dispute",
         "return_pending", "return_shipped", "refund")}
+    i = src.index("\nSENZA_SOSPESI = (")
+    exec(src[i:src.index("\n\n\n", i)], amb)
     exec(pezzo("_incassi_in_attesa"), amb)
     prova("gli incassi in attesa: solo gli stati coi sats dentro e non "
           "ancora usciti, per cassaforte D'USCITA (lo spostato sul nodo "
           "conta sul nodo)",
           {"nodo": {"n": 3, "sats": 34_000}, "saas": {"n": 4, "sats": 19_000}},
           amb["_incassi_in_attesa"](con))
+    # (24 dic 2026, cantiere margine-hold) i pagamenti in sospeso: sei
+    # ordini 'locked' da 1.000, uno per stato della hold. Contano solo
+    # quelli coi sats gia' registrati ('saldata') o che mancano davvero
+    # ('persa', 'annullata'); gli altri entrano nel conto al saldo
+    con.execute("DELETE FROM ordini")
+    amb["sqlite3"] = _sq
+    exec(pezzo("_venditori_da_pagare"), amb)
+    for i, st in enumerate(("aperta", "tenuta", "saldando", "saldata",
+                            "annullata", "persa")):
+        con.execute("INSERT INTO mercatino_hold VALUES(?,?)", (f"h{i}", st))
+        con.execute("INSERT INTO ordini(stato, payout_stato, prezzo_sats, "
+                    "cassaforte, payment_hash) VALUES('locked','',1000,"
+                    "'nodo',?)", (f"h{i}",))
+    prova("un pagamento in sospeso non e' un incasso in attesa finche' la "
+          "hold non si salda; il riquadro «Di chi sono i sats» uguale",
+          ({"nodo": {"n": 3, "sats": 3_000}}, {"nodo": {"ordini": 3, "sats": 3_000}}),
+          (amb["_incassi_in_attesa"](con), amb["_venditori_da_pagare"](con)))
     vm = codice(pezzo("_voci_margine"))
     prova("la sesta domanda salta la cassaforte senza doveri che non riceve "
           "il denaro nuovo, e solo con le attese lette", True,

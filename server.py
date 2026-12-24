@@ -19774,6 +19774,16 @@ HOLD_MARGINE_BLOCCHI = 18         # piu' i nostri, per un giro saltato
 HOLD_MINUTI_BLOCCO = 7            # prudente: i blocchi a volte corrono
 HOLD_BLOCCHI_IGNOTI = 80          # se LND non dice i blocchi dell'HTLC
 _mhold_lucchetti: dict = {}
+# I SATS CHE LA CASSAFORTE NON HA ANCORA (24 dic 2026, cantiere
+# margine-hold): un ordine pagato con una hold e' 'locked' da subito, ma
+# finche' la hold non si salda i suoi sats non sono ne' nel saldo di
+# LNbits ne' nella nostra parte dei canali. Chi confronta gli ordini da
+# pagare con uno dei due aggiunge questa condizione alla sua domanda su
+# `ordini`, o conta il debito senza i sats che lo coprono. 'persa' resta
+# nel conto: li' i sats non sono in arrivo, mancano davvero.
+SENZA_SOSPESI = ("NOT EXISTS (SELECT 1 FROM mercatino_hold h WHERE "
+                 "h.payment_hash=ordini.payment_hash AND "
+                 "h.stato IN ('aperta','tenuta','saldando'))")
 
 
 def mercatino_hold_attivo(cassaforte: str) -> bool:
@@ -56726,7 +56736,9 @@ def conti_di_chi_sono(canali, onchain_nodo, quote, venditori,
 def _venditori_da_pagare(con) -> dict:
     """Gli ordini del mercatino coi sats ancora in cassaforte: pagati e
     non ancora usciti verso chi vende (o tornati a chi compra). Per
-    cassaforte, come la domanda letta sul VPS il 5 dic."""
+    cassaforte, come la domanda letta sul VPS il 5 dic. Senza i pagamenti
+    in sospeso (`SENZA_SOSPESI`): il totale del riquadro non li ha, e
+    contarli qui li toglierebbe alla parte di Andrea."""
     out = {}
     try:
         for r in con.execute(
@@ -56734,7 +56746,8 @@ def _venditori_da_pagare(con) -> dict:
                 " COUNT(*) AS n, COALESCE(SUM(prezzo_sats),0) AS s FROM ordini"
                 " WHERE stato IN ('locked','dispute','shipped','delivered','confirmed',"
                 "'return_pending','return_shipped','refund')"
-                " AND COALESCE(payout_stato,'')<>'uscito' GROUP BY 1"):
+                " AND COALESCE(payout_stato,'')<>'uscito'"
+                f" AND {SENZA_SOSPESI} GROUP BY 1"):
             out[r["cf"] or ""] = {"ordini": int(r["n"]), "sats": int(r["s"])}
     except sqlite3.OperationalError:
         pass
@@ -141322,14 +141335,18 @@ def _incassi_in_attesa(con) -> dict:
     paga e rimborsa dal nodo, quindi e' il nodo che deve averne il
     margine — il calco SQL di `_cassaforte_uscita`. Contato dove i sats
     sono ENTRATI, quei quattro ordini davano «⚠️ Margine saas» su un
-    wallet svuotato apposta, e sul nodo mancavano dal conto."""
+    wallet svuotato apposta, e sul nodo mancavano dal conto.
+    SENZA I PAGAMENTI IN SOSPESO (24 dic 2026, `SENZA_SOSPESI`): l'ordine
+    entra nel conto quando la sua hold si salda, insieme ai suoi sats.
+    Contato da prima dava un «⚠️ Margine» falso fino al saldo."""
     seg = ",".join("?" * len(STATI_SATS_IN_CASSAFORTE))
     out = {}
     for r in con.execute(
             f"SELECT COALESCE(NULLIF(cassaforte_payout,''), cassaforte) AS "
             f"uscita, COUNT(*) AS n, COALESCE(SUM(prezzo_sats),0) "
             f"AS sats FROM ordini WHERE stato IN ({seg}) AND "
-            "COALESCE(payout_stato,'')<>'uscito' GROUP BY uscita",
+            f"COALESCE(payout_stato,'')<>'uscito' AND {SENZA_SOSPESI} "
+            "GROUP BY uscita",
             STATI_SATS_IN_CASSAFORTE):
         out[r["uscita"] or ""] = {"n": int(r["n"]), "sats": int(r["sats"])}
     return out

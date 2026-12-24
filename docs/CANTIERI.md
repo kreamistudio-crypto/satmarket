@@ -105448,3 +105448,15 @@ NON TOCCATO. Gli ordini in corso. Il testo dell'avviso del lancio (`testo_avviso
 PROVATO. `collaudo_prestolo`, scena 14, con le controprove: cauzione di 800 € su un libro che ne vale 400, rimborso e trattenuta al sat; la stessa cifra in vendita resta solo on-chain; il −20% del negozio vale sulla vendita e non sul prestito. `prove_sbaratto_articolo` per filtro, rotta e tasto. Scena 14b: il doppio esatto passa, un sat o un centesimo oltre no, in pubblicazione e in modifica, in sats, euro e franchi; un prestito nato prima si prende.
 
 DA GUARDARE dal vivo: una fattura Lightning di centinaia di euro può non passare dal wallet di chi prende. Se nel config del VPS c'è `PRESTITO_MAX_EURO = 50` il tetto resta finché quella riga non cambia (docs/DA-FARE-ANDREA.md).
+
+## Il falso allarme sul margine della cassaforte (24 dic 2026, cantiere margine-hold; manutenzione, senza issue)
+
+IL FATTO. Il 24 dic alle 16:54:12 UTC la guardia ha scritto «⚠️ Margine nodo: solo 12.686 sats». Era falso: l'ordine #386 (53.831 sats) era pagato con una hold, tenuta dalle 16:47:51 e saldata alle 16:56:37. In quei nove minuti l'ordine era già 'locked', quindi un debito, ma i suoi sats non erano ancora nel saldo di LNbits. Il margine vero era 66.517.
+
+LA CURA. Un ordine pagato con una hold entra nel conto quando la hold si salda, insieme ai suoi sats. È una condizione sola, `SENZA_SOSPESI`, usata da `_incassi_in_attesa` (la guardia e `/canali`) e da `_venditori_da_pagare`: il riquadro «Di chi sono i sats» del cruscotto aveva lo stesso errore, e durante un sospeso toglieva quei sats alla parte di Andrea. Soglie e testi non cambiano.
+
+DECISO. Una hold 'persa' o 'annullata' su un ordine ancora aperto resta nel conto: lì i sats non sono in arrivo, mancano, e l'allarme è giusto. SCARTATO: aggiungere al saldo i sats in arrivo. Il margine sarebbe lo stesso, ma l'avviso scriverebbe un saldo che LNbits non mostra.
+
+PROVATO. `collaudo_hold_mercatino`: in sospeso la guardia tace, un saldo davvero corto suona anche col sospeso, al saldo l'ordine entra nel conto e un sat sotto la soglia suona. `prove_margine_cassaforte`: uno per stato della hold. Controprova: tolta la condizione, rossi tutti e due. Mai visto dal vivo.
+
+TROVATO E NON TOCCATO. (1) IL SOSPESO NON DURA LE 20 ORE DECISE, dura al più un giro da dieci minuti. Sul #386 `salda_entro` è 15:01:38, prima della nascita della fattura (16:46:38): è la scadenza della bolt11 meno le due ore di margine, e la bolt11 vive 15 minuti (`expiry` di `crea_invoice_escrow`), non le 24 ore su cui era fatto il conto del 3 dic. Quindi `hold_salda_entro` cade nel passato e il primo giro la salda. Nessun sat a rischio, ma un annullo dopo quei minuti torna a costare la commissione, e a chi compra il bot scrive un'ora già passata. I collaudi non lo vedevano perché la loro fattura finta dura un giorno. (2) Un pagamento in uscita ancora in volo è già tolto dal saldo di LNbits mentre l'ordine è ancora contato: dura secondi, ma se resta incerto può dare lo stesso falso allarme. (3) Il polso 23 di `query_libro_mastro.sql` (a mano) conta anche lui i sospesi nel saldo atteso.

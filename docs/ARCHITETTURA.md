@@ -41069,7 +41069,11 @@ il foglio `estrazioneSheet`).
   (`_mhold_rimborso`), le uscite verso chi vende saldano prima
   (`_mhold_prima_di_pagare`). Settle e cancel su LND, mai con la chiave
   admin di LNbits. Il perché: CANTIERI, «Il pagamento in sospeso del
-  mercatino».
+  mercatino». Finché la hold non si salda i suoi sats non stanno né nel
+  saldo di LNbits né nei canali: `SENZA_SOSPESI` è la condizione SQL che
+  la toglie da `_incassi_in_attesa` (il margine della guardia) e da
+  `_venditori_da_pagare` («Di chi sono i sats»). Un conto nuovo che
+  confronta gli ordini aperti con un saldo la usa (24 dic 2026).
 
 - LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): leva
   `SBARATTO_SCONTO_ATTIVO` (accesa). Chi vende sceglie un tetto
