@@ -388,6 +388,11 @@ def collaudo_corpi():
     prova(f"{len(corpo) // 1_000_000} MB, piu' lenti del tempo normale: "
           "l'annuncio nasce con le sue cinque foto", (200, True, 5),
           (stato, lento, len(json.loads(a["foto"])) if a else 0))
+    # la risposta arriva qui un attimo PRIMA che il server chiuda la
+    # richiesta (il suo `finally`): si aspetta che l'abbia chiusa
+    fine = time.monotonic() + 3
+    while SRV._CORPI_FOTO["byte"] and time.monotonic() < fine:
+        time.sleep(0.01)
     prova("a richieste finite i conti tornano a zero", (0, {}),
           (SRV._CORPI_FOTO["byte"], SRV._CORPI_DI))
     leva("CORPI_FOTO_INSIEME_BYTE", 1_000_000)

@@ -105506,3 +105506,5 @@ NON TOCCATO. Le consegne che partono da sole appena si paga (scorta di codici, e
 QUEL CHE RESTA. Chi porta il pacco in posta PRIMA di premere «Spedito»: il server non lo può sapere, e il primo avviso dice ancora «Hai venduto».
 
 PROVATO. `collaudo_hold_mercatino`, scena 10, con le controprove. Mai visto dal vivo.
+
+IL ROSSO A VOLTE SÌ E A VOLTE NO DI `collaudo_limiti_richieste` (trovato girando i collaudi della CI, non è di questo cantiere): «a richieste finite i conti tornano a zero» guardava il contatore appena arrivata la risposta, ma il server lo scala un attimo dopo averla mandata. Rosso 3 volte su 8. Ora il collaudo aspetta che il server abbia chiuso la richiesta, al più tre secondi; `server.py` non cambia. Controprova: tolto lo scalo dal server, resta rosso.
