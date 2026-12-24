@@ -191423,6 +191423,8 @@ def _bitpost_in_lista(riga, tg_id) -> dict:
     # la data di nascita, per la barra del tempo e il «Piu' recenti» della
     # card nel libro P2P (22 nov 2026)
     o["creato"] = int(riga["creato"] or 0)
+    # l'ultimo evento, per la data della card in «I miei scambi» (#94)
+    o["evento_at"] = str(riga["evento_at"] or "") if ruolo != "bacheca" else ""
     # la carta scelta nel negozio (23 nov 2026)
     try:
         o["carta"] = json.loads(riga["carta"] or "{}") if "carta" in riga.keys() else {}
@@ -191462,6 +191464,16 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
             "SELECT * FROM bitpost_offerte WHERE venditore_id=? AND "
             "stato='aperta' AND scade>? ORDER BY id DESC LIMIT 20",
             (user["id"], adesso_)).fetchall()
+        # gli incassi gia' firmati da me, ognuno per la sua parte: in «I miei
+        # scambi» non tocca piu' a me (24 dic 2026, #94)
+        firmati = {r["ordine_id"] for r in con.execute(
+            "SELECT f.ordine_id FROM bitpost_firme f JOIN bitpost_ordini o "
+            "ON o.id=f.ordine_id WHERE f.fatta=1 AND "
+            "((f.parte='buyer' AND o.compratore_id=?) OR "
+            "(f.parte='bitworker' AND o.bitworker_id=?)) AND NOT EXISTS("
+            "SELECT 1 FROM bitpost_firme n WHERE n.ordine_id=f.ordine_id "
+            "AND n.parte=f.parte AND n.fatta=0)",
+            (user["id"], user["id"])).fetchall()}
     finally:
         con.close()
     return {"catalogo": catalogo, "max_euro": BITPOST_MAX_EURO,
@@ -191473,7 +191485,8 @@ async def bitpost_stato(x_tg_init_data: str = Header(""),
             # il negozio delle carte (23 nov 2026)
             "carte": shoppy_carte_per_chi(shoppy_carte_lette(), catalogo)
             + giftbox_per_chi(giftbox_in_vendita(), catalogo),
-            "miei": [_bitpost_in_lista(r, user["id"]) for r in miei],
+            "miei": [{**_bitpost_in_lista(r, user["id"]),
+                      "firmato": r["id"] in firmati} for r in miei],
             "bacheca": [_bitpost_in_lista(r, user["id"]) for r in bacheca]}
 
 

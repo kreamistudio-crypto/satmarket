@@ -40354,6 +40354,10 @@ mai il kind 0 di nessuno: regola ferrea 2).
   ordine dal seme on-chain, `m/48'/0'/<100+n>'/2'`, e la firma
   dell'incasso sul telefono (`gcFirma`, `gcTrovaChiave`) solo su una PSBT
   che paga l'indirizzo scritto lì.
+  IN «I MIEI SCAMBI» (24 dic 2026, #94): gli ordini miei di
+  `/api/bitpost/stato` entrano in `mieiRigheP2P` col segno `gc`
+  (`righeGiftMieiP2P`, `gruppoGiftP2P`, `rigaScambioGiftP2P`), fuori dal
+  motore di Mostro come le righe `oc`.
   IL NEGOZIO DELLE CARTE (23 nov 2026; Cantieri, «Il negozio delle gift
   card»): `shoppy_carte` tiene il catalogo dei negozi Shopify di Shoppy
   Code (`SHOPPY_NEGOZI`, `/products.json` riletto al più ogni ora dalla

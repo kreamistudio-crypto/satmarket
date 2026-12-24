@@ -18991,6 +18991,7 @@
   "Preso: chi compra deve pagare": "Angenommen: Der Käufer muss bezahlen",
   "Pagamento visto, in conferma": "Zahlung gesehen, wird bestätigt",
   "Pagato: chi vende compra le carte": "Bezahlt: Der Verkäufer kauft die Karten",
+  "Arrivate alcune carte": "Einige Karten sind angekommen",
   "Carte arrivate: 36 ore per controllarle": "Karten angekommen: 36 Stunden zum Prüfen",
   "Confermato: chi vende può incassare": "Bestätigt: Der Verkäufer kann auszahlen",
   "In disputa: decide Bitpost": "Im Streitfall: Bitpost entscheidet",

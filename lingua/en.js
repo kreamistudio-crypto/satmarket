@@ -19000,6 +19000,7 @@
   "Preso: chi compra deve pagare": "Taken: the buyer has to pay",
   "Pagamento visto, in conferma": "Payment seen, being confirmed",
   "Pagato: chi vende compra le carte": "Paid: the seller buys the cards",
+  "Arrivate alcune carte": "Some cards arrived",
   "Carte arrivate: 36 ore per controllarle": "Cards arrived: 36 hours to check them",
   "Confermato: chi vende può incassare": "Confirmed: the seller can collect",
   "In disputa: decide Bitpost": "In dispute: Bitpost decides",
