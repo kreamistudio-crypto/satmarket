@@ -2350,3 +2350,9 @@ frase: Hai lasciato un feedback e ti sei dimenticato la foto? Adesso, quando lo 
 dove: Ordini → un ordine concluso → sotto il feedback che hai lasciato, «✏️ Modifica» → «📷 Aggiungi foto».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-25 · link-in-lingua
+frase: Il link a un negozio o a un annuncio si apre nella lingua di chi lo riceve, anche senza entrare. Inglese e spagnolo ora sono di tutti, e chi vende può copiare il link del suo negozio nella lingua che vuole.
+dove: Profilo → «Il tuo negozio» → «Copia il link in…»
+leva: nessuna
+pubblico: sì

@@ -1948,3 +1948,19 @@ e poi:
 ```
 sudo systemctl restart barattolo
 ```
+
+## 54. Inglese e spagnolo a tutti: guardare il config dopo la promozione (25 dic 2026, cantiere link-in-lingua, issue #100)
+
+**Perché.** Dal 25 dic `LINGUA_INGLESE_SOLO_ADMIN` e `LINGUA_SPAGNOLO_SOLO_ADMIN`
+nascono SPENTE: dopo la promozione inglese e spagnolo sono di tutti. Se nel
+config del VPS c'è scritto `True`, o una delle due è stata accesa dal
+pannello, VINCE quello e la lingua resta dei soli moderatori.
+
+**Sola lettura (VPS root):**
+```
+grep -n "SOLO_ADMIN" /srv/barattolo/config.py
+```
+Nessuna riga `LINGUA_…` e nel pannello le due leve spente: a posto. Se invece
+c'è `LINGUA_INGLESE_SOLO_ADMIN = True` (o `SPAGNOLO`): pannello admin → «⚙️ Stato delle leve» → gruppo «🌍 Lingua»
+→ spegni «Inglese solo ai moderatori» e «Spagnolo solo ai moderatori».
+E con questo il punto 48 è chiuso.

@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b566c46fdd';
+const LINGUA_VER = 'a27ad2d8fb';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '3553b64bd6';
+const LINGUA_VER_ES = 'a52696cf5a';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '3fd19cc3ef';
-const LINGUA_VER_FR = '62f5d14761';
+const LINGUA_VER_DE = '88e6999029';
+const LINGUA_VER_FR = '43afd4a40c';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -20693,7 +20693,11 @@ function ingleseConcesso(){
 /* le altre lingue hanno il loro ricordo (`barattolo_spagnolo`,
    `barattolo_tedesco`, `barattolo_francese`), scritto come quello
    dell'inglese dopo /api/me («spagnolo», «tedesco», «francese») */
+/* CHI NON E' ENTRATO (#100): niente /api/me, quindi le lingue aperte le
+   dice `/api/lingue` (in memoria, non si ricordano: le leve cambiano) */
+let lingueDiTutti = [];
 function linguaConcessa(l){
+  if (lingueDiTutti.includes(l)) return true;
   if (l === 'en') return ingleseConcesso();
   const ricordo = {es: 'barattolo_spagnolo', de: 'barattolo_tedesco', fr: 'barattolo_francese'}[l];
   if (!ricordo) return false;
@@ -24199,6 +24203,15 @@ document.getElementById('cartello')?.remove();</script>
       </div>
       <div class="acc voce-porta" id="vocMioNegozio" style="display:none">
         <button type="button" class="acc-h" onclick="apriMioNegozio()"><span class="em">👁</span>Guarda il tuo negozio<span class="fr">›</span></button>
+      </div>
+      <!-- IL LINK IN UNA LINGUA (25 dic 2026, #100): chi lo apre legge
+           il negozio in quella lingua, anche senza entrare -->
+      <div class="acc" id="accLinkLingua" style="display:none">
+        <button class="acc-h" onclick="apriLinkLingua()"><span class="em">🌍</span>Copia il link in…<span class="fr">▾</span></button>
+        <div class="acc-b">
+          <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-soft)">Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.</p>
+          <div id="linkLinguaBlocco" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        </div>
       </div>
 
       <!-- Il banner del negozio (ago 2026): l'insegna sopra il
@@ -41582,7 +41595,7 @@ async function apriNegozio(chi, aperto, anteprima, da, ridisegno, ancora){
   if (!ridisegno && !negozioInVolo) negozioTestataDi = {chi: '', src: ''};
   try {
     const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
-    const url = `${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=${LIMITE_PAGINA}`
+    const url = `${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=${LIMITE_PAGINA}${typeof paramLingua === 'function' ? paramLingua() : ''}`
       + (da ? `&da=${encodeURIComponent(da)}` : '')
       + (ridisegno || anteprima ? '' : '&vista=1');
     /* IL NEGOZIO GIA' PRONTO (24 nov 2026, vedi preparaNegoziScoprire): su
@@ -41763,7 +41776,7 @@ function preparaNegoziScoprire(codici){
     negoziDaPreparare.forEach(chi => {
       if (negozioPronto(chi) || negoziInCorsa.has(chi)) return;
       negoziInCorsa.add(chi);
-      fetch(`${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=${LIMITE_PAGINA}`, opz)
+      fetch(`${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=${LIMITE_PAGINA}${typeof paramLingua === 'function' ? paramLingua() : ''}`, opz)
         .then(r => r.ok ? r.json() : null)
         .then(d => {
           if (!d || !d.venditore) return;
@@ -41956,7 +41969,7 @@ async function caricaAltriNegozio(){
     const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
     const r = await fetch(
       `${API_BASE}/negozio/${encodeURIComponent(negozioPag.chi)}`
-      + `?limit=${LIMITE_PAGINA}&cursore=${encodeURIComponent(negozioPag.cursore)}`, opz);
+      + `?limit=${LIMITE_PAGINA}&cursore=${encodeURIComponent(negozioPag.cursore)}${typeof paramLingua === 'function' ? paramLingua() : ''}`, opz);
     const d = await r.json();
     const nuovi = (d.annunci||[]).map(mapListing);
     negozioPag.cursore = d.cursore || null;
@@ -47395,7 +47408,7 @@ async function sezioneAltriOggetti(l){
     try {
       const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
       const r = await fetch(
-        `${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=${ALTRI_PAGINA}`, opz);
+        `${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=${ALTRI_PAGINA}${typeof paramLingua === 'function' ? paramLingua() : ''}`, opz);
       if (!r.ok) return;
       const d = await r.json();
       /* il giro PRIMA di scrivere lo stato: a dettaglio gia' cambiato
@@ -47585,7 +47598,7 @@ async function caricaAltriOggetti(){
     const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
     const r = await fetch(
       `${API_BASE}/negozio/${encodeURIComponent(altriPag.chi)}`
-      + `?limit=${ALTRI_PAGINA}&cursore=${encodeURIComponent(altriPag.cursore)}`,
+      + `?limit=${ALTRI_PAGINA}&cursore=${encodeURIComponent(altriPag.cursore)}${typeof paramLingua === 'function' ? paramLingua() : ''}`,
       opz);
     const d = await r.json();
     if (giro !== altriGiro) return;   // il dettaglio e' un altro: si butta
@@ -52324,7 +52337,7 @@ async function rileggiVenditore(l){
     const chi = l.negozio || l.username;
     if (chi) {
       const r = await fetch(
-        `${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=100`,
+        `${API_BASE}/negozio/${encodeURIComponent(chi)}?limit=100${typeof paramLingua === 'function' ? paramLingua() : ''}`,
         {headers:{'X-Tg-Init-Data': authHdr()}});
       if (r.ok) {
         const mappati = (((await r.json()).annunci)||[]).map(mapListing);
@@ -65321,6 +65334,8 @@ function renderProfilo(){
      aggiornaGruppiProfilo che legge chi e' visibile. */
   if (el('vocMioNegozio')) el('vocMioNegozio').style.display =
     (myUsername||myNegozio)&&!DEMO&&!VETRINA ? '' : 'none';
+  if (el('accLinkLingua')) el('accLinkLingua').style.display =
+    (myUsername||myNegozio)&&!DEMO&&!VETRINA ? '' : 'none';
   /* (14 nov 2026) le recensioni ricevute: a tutti quelli che hanno il
      codice del negozio, cioe' a ogni utente vero (lo prende entrando) */
   if (el('accRecensioni')) el('accRecensioni').style.display =
@@ -67951,6 +67966,26 @@ function apriAnteprimaWidget(){
 function condividiMioNegozio(){
   const link = `${baseCondivisione()}/negozio/${encodeURIComponent(myUsername || myNegozio)}`;
   copiaLink(link, '📋 Link del tuo negozio copiato');
+}
+/* «COPIA IL LINK IN…» (#100): l'italiano e le lingue aperte a TUTTI
+   (chi riceve il link non e' entrato: quel che e' concesso al venditore
+   non conta). Si chiedono quando il cassetto si apre. */
+const LINGUA_DEL_LINK = {it: '🇮🇹 Italiano', en: '🇬🇧 English', es: '🇪🇸 Español',
+                         de: '🇩🇪 Deutsch', fr: '🇫🇷 Français'};
+async function apriLinkLingua(){
+  toggleAcc('accLinkLingua');
+  const aperte = await chiediLingueDiTutti();
+  el('linkLinguaBlocco').innerHTML = LINGUE_APP
+    .filter(l => l === 'it' || aperte.includes(l))
+    .map(l => `<button type="button" class="tema-pill" translate="no" `
+      + `onclick="copiaLinkInLingua('${l}')">${LINGUA_DEL_LINK[l]}</button>`)
+    .join('');
+}
+function copiaLinkInLingua(l){
+  haptic();
+  const chi = myNegozioSlug || myUsername || myNegozio;
+  copiaLink(`${baseCondivisione()}/negozio/${encodeURIComponent(chi)}?lingua=${l}`,
+            '📋 Link del tuo negozio copiato');
 }
 
 /* ---- "Le tue identità": la doppia cittadinanza a colpo d'occhio.
@@ -89019,6 +89054,21 @@ const tradotteNote = {};
 function linguaTradotta(){
   const l = linguaApp();
   return l !== 'it' && linguaConcessa(l) ? l : '';
+}
+/* la stessa, da accodare agli indirizzi: il server risponde coi titoli
+   GIA' tradotti (#100) */
+function paramLingua(){
+  const l = linguaTradotta();
+  return l ? '&lingua=' + l : '';
+}
+/* le lingue aperte a tutti; fail-open: senza risposta resta l'italiano */
+async function chiediLingueDiTutti(){
+  try {
+    const r = await fetch(`${API_BASE}/lingue`);
+    const j = r.ok ? await r.json() : null;
+    if (j && Array.isArray(j.lingue)) lingueDiTutti = j.lingue;
+  } catch(e){}
+  return lingueDiTutti;
 }
 async function traduciScheda(l){
   const lingua = linguaTradotta();
@@ -163218,7 +163268,8 @@ async function apriAnnuncioDaUrl(){
   if (!DEMO && !listings.find(x=>x.id===id)) {
     try {
       const opz = VETRINA ? {} : {headers:{'X-Tg-Init-Data': authHdr()}};
-      const r = await fetch(`${API_BASE}/listings/${id}`, opz);
+      const l = typeof linguaTradotta === 'function' ? linguaTradotta() : '';
+      const r = await fetch(`${API_BASE}/listings/${id}${l ? '?lingua=' + l : ''}`, opz);
       if (r.ok) inCatalogo([mapListing(await r.json())]);
     } catch(e) {}
   }
@@ -165516,6 +165567,10 @@ function apriBozzaDaUrl(){
    siamo anonimi e il backend non deve sapere nulla di noi. */
 async function avviaVetrina(){
   try {
+    /* (#100) la lingua del link o del browser, PRIMA delle card: i
+       titoli tradotti si chiedono gia' con la prima pagina */
+    await chiediLingueDiTutti();
+    if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());
     await loadListings(true);  // anonimo: nessun header, prima pagina
     VETRINA = true; DEMO = false; orders = [];
     /* «CERCO» ANCHE SENZA LOGIN (6 dic 2026, Andrea: «continua a non

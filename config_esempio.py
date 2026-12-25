@@ -1805,6 +1805,9 @@ NOSTRCONNECT_APRI_APP = True
 # browser in un'altra lingua. Sul collaudo sta accesa. Per provare
 # l'inglese con Telegram in italiano: ?lingua=en nell'indirizzo (si
 # ricorda; ?lingua=it per tornare).
+# (25 dic 2026, #100) le due leve «solo admin» nascono SPENTE: inglese e
+# spagnolo sono di tutti, anche di chi apre un link senza entrare. Il
+# valore scritto nel config del VPS VINCE su questo.
 # (16 dic 2026, cantiere inglese-in-pari) ACCESA di serie: l'app e'
 # rimessa in pari, tutta tradotta (gli avvisi del bot no), e Andrea ha
 # scelto «Solo moderatori, poi tutti»: finche' LINGUA_INGLESE_SOLO_ADMIN
@@ -1812,7 +1815,7 @@ NOSTRCONNECT_APRI_APP = True
 # inglese, o «🌐 Lingua» → English nel Profilo); a False lo vede chi ha
 # Telegram in un'altra lingua e chiunque lo sceglie dal Profilo.
 LINGUA_INGLESE = True
-LINGUA_INGLESE_SOLO_ADMIN = True
+LINGUA_INGLESE_SOLO_ADMIN = False
 # LO SPAGNOLO (16 dic 2026, cantiere spagnolo): il gemello dell'inglese,
 # dizionario `lingua/es.js` (app, bot, avvisi), con le stesse due leve.
 # ACCESO di serie, solo ai moderatori finche' LINGUA_SPAGNOLO_SOLO_ADMIN
@@ -1820,7 +1823,7 @@ LINGUA_INGLESE_SOLO_ADMIN = True
 # sceglie dal Profilo («🌐 Lingua» → Español). False alla prima chiude il
 # dizionario: chi l'aveva scelto legge in italiano.
 LINGUA_SPAGNOLO = True
-LINGUA_SPAGNOLO_SOLO_ADMIN = True
+LINGUA_SPAGNOLO_SOLO_ADMIN = False
 # IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese): i
 # gemelli `lingua/de.js` e `lingua/fr.js` (app, bot, avvisi, annunci). UNA
 # leva a testa, ACCESA di serie e aperta a tutti: li vede chi ha Telegram o

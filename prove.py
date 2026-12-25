@@ -57650,7 +57650,7 @@ def prove_scoprire():
     _ds = pezzo_js(mini, "function apriNegozioDaScoprire(chi, aperto, da){", "\n}")
     prova("la home prepara i negozi della fila senza contare visite ne' aperture",
           (True, False, False, True),
-          ("/negozio/${encodeURIComponent(chi)}?limit=${LIMITE_PAGINA}`, opz)" in _pr,
+          ("/negozio/${encodeURIComponent(chi)}?limit=${LIMITE_PAGINA}${typeof paramLingua === 'function' ? paramLingua() : ''}`, opz)" in _pr,
            "vista" in _pr, "da=" in _pr,
            "preparaNegoziScoprire(tutte.filter(v => v.negozio)" in mini))
     prova("...il pronto si usa solo aprendo, e la richiesta che conta parte lo stesso",
@@ -136793,7 +136793,7 @@ def prove_profilo_elegante():
         "grpCatalogo": ["accAnnunci", "accImport", "accDoppioni",
                         "accSpedizioniere", "accSpedGratis",
                         "accScontoPacco", "accCodici", "accPremiFedelta"],
-        "grpNegozio": ["accNumeriNegozio", "vocMioNegozio", "accBanner",
+        "grpNegozio": ["accNumeriNegozio", "vocMioNegozio", "accLinkLingua", "accBanner",
                        "accSlugNegozio", "accFerie", "vocCassa",
                        # (17 nov 2026) le raccolte fondi, subito dopo la cassa
                        "vocRaccolte", "vocWidgetNegozio",
@@ -231498,7 +231498,9 @@ def prove_annunci_tradotti():
            "app": types.SimpleNamespace(get=lambda *a, **k: (lambda f: f),
                                         on_event=lambda *a, **k: (lambda f: f)),
            "lingua_ammessa": lambda tg, l: tg == 7,
-           "verifica_utente": lambda i, s: {"id": int(i)}}
+           "verifica_utente": lambda i, s: {"id": int(i)},
+           # (#100) l'anonimo vero si prova in collaudo_lingua
+           "utente_se_autenticato": lambda i, s: {"id": int(i)} if i else None}
     try:
         i = src.index("\nTRADUZIONI_PACCO = ") + 1
         exec(src[i:src.index("\ndef _impronta_tradotto(", i)], amb)
@@ -231774,7 +231776,7 @@ def prove_annunci_tradotti():
           ("if lingua in NOMI_LINGUE_TRADUZIONE and \\\n"
            "            lingua_ammessa(user[\"id\"] if user else 0, lingua):\n"
            "        timbra_titoli_tradotti(con, righe, lingua, user[\"id\"] if user else 0)" in lista,
-           "if not a or a[\"venditore_id\"] == user[\"id\"]:\n        return no" in src,
+           "if not a or a[\"venditore_id\"] == chi:\n        return no" in src,
            '"ANNUNCI_TRADOTTI", bool(ANNUNCI_TRADOTTI),' in src))
     prova("tradotti: la pagina chiede i titoli nella sua lingua, apre la "
           "scheda in originale e poi la traduce, senza far passare il "
@@ -232193,7 +232195,7 @@ def prove_lingua_inglese():
           "«inglese», ricordato in barattolo_inglese)", (True, True, True),
           ("s.src = '/lingua/' + l + '.js?v='\n    + ({es: LINGUA_VER_ES, de: LINGUA_VER_DE, "
            "fr: LINGUA_VER_FR}[l] || LINGUA_VER);" in mini,
-           mini.count("if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());") == 2
+           mini.count("if (linguaApp() !== 'it' && linguaConcessa(linguaApp())) caricaLingua(linguaApp());") == 3
            and "return localStorage.getItem('barattolo_inglese') === '1';" in mini
            and "const ricordo = {es: 'barattolo_spagnolo', de: 'barattolo_tedesco', "
                "fr: 'barattolo_francese'}[l];" in mini
@@ -232310,6 +232312,7 @@ console.log(JSON.stringify({quante: Object.keys(d).length, guai}));
     trad = pezzo_js(mini, "let LINGUA = (typeof linguaApp === 'function')",
                     "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
     lingua = (pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
+              + "let lingueDiTutti = [];\n"
               + pezzo_js(mini, "function linguaConcessa(", "\n}") + "\n}\n")
     fmt_riga = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
     banco = r"""
@@ -232484,27 +232487,28 @@ console.log(JSON.stringify(out));
     # ma SOLO AI MODERATORI (Andrea: «Solo moderatori, poi tutti»)
     esempio = open("config_esempio.py", encoding="utf-8").read()
     prova("inglese: la leva LINGUA_INGLESE nasce ACCESA, solo True accende; "
-          "LINGUA_INGLESE_SOLO_ADMIN nasce accesa e solo False la apre a "
-          "tutti; tutte e due nel pannello e nel config d'esempio",
+          "LINGUA_INGLESE_SOLO_ADMIN nasce SPENTA (25 dic, #100) e solo False "
+          "apre a tutti; tutte e due nel pannello e nel config d'esempio",
           (True, True, True, True, True),
           ("    from config import LINGUA_INGLESE\nexcept ImportError:\n"
            "    LINGUA_INGLESE = True\nLINGUA_INGLESE = LINGUA_INGLESE is True" in src,
-           "    LINGUA_INGLESE_SOLO_ADMIN = True\n" in src
+           "    LINGUA_INGLESE_SOLO_ADMIN = False\n" in src
            and "LINGUA_INGLESE_SOLO_ADMIN = LINGUA_INGLESE_SOLO_ADMIN is not False" in src,
            '"LINGUA_INGLESE", LINGUA_INGLESE,' in src
            and '"LINGUA_INGLESE_SOLO_ADMIN", LINGUA_INGLESE_SOLO_ADMIN,' in src,
-           "\nLINGUA_INGLESE = True\nLINGUA_INGLESE_SOLO_ADMIN = True\n" in esempio,
+           "\nLINGUA_INGLESE = True\nLINGUA_INGLESE_SOLO_ADMIN = False\n" in esempio,
            'profilo["inglese"] = inglese_ammesso(user["id"])' in src
            and 'return g.get("LINGUA_INGLESE_SOLO_ADMIN") is False or e_admin(tg_id)' in src))
     prova("spagnolo: LINGUA_SPAGNOLO e LINGUA_SPAGNOLO_SOLO_ADMIN nascono "
-          "accese come le inglesi, nel pannello e nel config d'esempio; "
+          "come le inglesi, nel pannello e nel config d'esempio; "
           "/api/me dice «spagnolo»; i numeri e le date in es-ES",
           (True, True, True, True, True),
           ("    LINGUA_SPAGNOLO = True\nLINGUA_SPAGNOLO = LINGUA_SPAGNOLO is True" in src
-           and "LINGUA_SPAGNOLO_SOLO_ADMIN = LINGUA_SPAGNOLO_SOLO_ADMIN is not False" in src,
+           and "LINGUA_SPAGNOLO_SOLO_ADMIN = LINGUA_SPAGNOLO_SOLO_ADMIN is not False" in src
+           and "    LINGUA_SPAGNOLO_SOLO_ADMIN = False\n" in src,
            '"LINGUA_SPAGNOLO", LINGUA_SPAGNOLO,' in src
            and '"LINGUA_SPAGNOLO_SOLO_ADMIN", LINGUA_SPAGNOLO_SOLO_ADMIN,' in src,
-           "\nLINGUA_SPAGNOLO = True\nLINGUA_SPAGNOLO_SOLO_ADMIN = True\n" in esempio,
+           "\nLINGUA_SPAGNOLO = True\nLINGUA_SPAGNOLO_SOLO_ADMIN = False\n" in esempio,
            'profilo["spagnolo"] = spagnolo_ammesso(user["id"])' in src
            and 'return g.get("LINGUA_SPAGNOLO_SOLO_ADMIN") is False or e_admin(tg_id)' in src,
            "const dove = {es: 'es-ES', de: 'de-DE', fr: 'fr-FR'}[LINGUA] || 'en-GB';" in mini))

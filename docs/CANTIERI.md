@@ -105548,3 +105548,15 @@ SCARTATO. Togliere o cambiare una foto già messa (Blossom non dimentica); per f
 PROVATO. `collaudo_foto_recensioni` scena 9, `prove_feedback_modificabile`, con le controprove. Mai visto sul telefono vero.
 
 NOTATO, NON TOCCATO. Il primo feedback mandato due volte nello stesso istante con la stessa foto: la richiesta che perde toglie da Blossom le foto, che sono anche quelle della vincente.
+
+## Il link al negozio nella lingua di chi lo riceve (25 dic 2026, cantiere link-in-lingua, issue #100)
+
+DA DOVE. «Condividere il proprio negozio in giro per il mondo»: la tappa 1 dello studio sul multilingua. Le cinque lingue c'erano già; chi apriva un link senza entrare leggeva italiano, perché la pagina le concedeva solo dopo `/api/me`.
+
+DECISO. en ed es di tutti: le due leve «SOLO_ADMIN» nascono spente (un True nel config o nel pannello vince). L'anonimo chiede `/api/lingue` prima delle card. Per una lingua che non abbiamo: inglese, come per chi è entrato (scelta del 25/12, AC-1 aggiornata). Per l'anonimo SOLO traduzioni salvate: `/api/annunci/{id}/tradotto` si ferma prima di ogni chiamata a pagamento. «Copia il link in…» nel Profilo offre l'italiano e le lingue aperte a tutti, non quelle concesse al venditore, e usa il link scelto se c'è.
+
+SCARTATO. Scrivere le lingue aperte dentro l'HTML: la pagina è in cache a pezzi e le leve cambiano dal vivo. Tradurre per l'anonimo alla prima apertura: chiunque potrebbe far spendere senza entrare.
+
+PROVATO. `collaudo_lingua` (server vero: `/api/lingue` con le leve; titoli e descrizione salvati dall'anonimo con ZERO chiamate di traduzione, e la controprova da entrato che la fa), `prove.py` nelle quattro categorie verdi, e a mano in Chrome senza rete esterna: negozio e annuncio in de (dal link e dal browser), en col browser in portoghese, italiano, e il venditore che copia `?lingua=de`.
+
+QUEL CHE RESTA (tappe dopo): descrizioni mai aperte, anteprime del link, Google, nome/varianti/storia del negozio. `?lingua=` si ricorda sul dispositivo anche per chi è già entrato (comportamento di prima): un link in tedesco aperto dal browser da un italiano gli lascia l'app in tedesco finché non la cambia.

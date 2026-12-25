@@ -43,6 +43,12 @@ def main():
     # qui si riaccende comunque, per non dipendere dal config finto; la
     # sezione «la leva spenta» la rispegne
     banco.SRV.LINGUA_INGLESE = True
+    prova("di serie (25 dic, #100) le due leve «solo moderatori» sono spente",
+          (False, False), (banco.SRV.LINGUA_INGLESE_SOLO_ADMIN,
+                           banco.SRV.LINGUA_SPAGNOLO_SOLO_ADMIN))
+    # il resto del collaudo le prova accese, com'erano
+    banco.SRV.LINGUA_INGLESE_SOLO_ADMIN = True
+    banco.SRV.LINGUA_SPAGNOLO_SOLO_ADMIN = True
     print("\n[la rotta del dizionario]")
     r = c.get("/lingua/en.js")
     prova("il dizionario inglese risponde 200", 200, r.status_code)
@@ -81,7 +87,7 @@ def main():
     def inglese(tg, nome):
         return c.get("/api/me", headers={"X-Tg-Init-Data": f"collaudo:{tg}:{nome}"}).json().get("inglese")
 
-    prova("di serie l'inglese e' dei soli moderatori: si' all'admin, no a "
+    prova("a leva accesa l'inglese e' dei soli moderatori: si' all'admin, no a "
           "chi compra", (True, True, False),
           (banco.SRV.LINGUA_INGLESE_SOLO_ADMIN, inglese(999, "Admin"),
            inglese(111, "Compratore")))
@@ -188,7 +194,7 @@ def main():
     m = re.search(r"const LINGUA_VER_ES = '([0-9a-f]+)'", c.get("/").text)
     prova("...e la pagina porta la sua versione", True,
           bool(m) and hashlib.sha256(r.content).hexdigest().startswith(m.group(1)))
-    prova("di serie lo spagnolo e' dei soli moderatori", (True, True, False),
+    prova("a leva accesa lo spagnolo e' dei soli moderatori", (True, True, False),
           (srv.LINGUA_SPAGNOLO_SOLO_ADMIN, me(999, "Admin").get("spagnolo"),
            me(111, "Compratore").get("spagnolo")))
     prova("la pagina salva 'es'", (200, "es"),
@@ -257,6 +263,85 @@ def main():
         finally:
             setattr(srv, leva, True)
             lingua_salvata(111, "Compratore", "it")
+
+    print("\n[il link nella lingua di chi lo riceve, senza entrare (#100)]")
+    anonimo = TestClient(banco.SRV.app)
+    aperte = lambda: anonimo.get("/api/lingue").json()["lingue"]
+    prova("con le leve accese ai soli moderatori, a chi non e' entrato "
+          "restano tedesco e francese", ["de", "fr"], aperte())
+    srv.LINGUA_INGLESE_SOLO_ADMIN = False
+    srv.LINGUA_SPAGNOLO_SOLO_ADMIN = False
+    prova("di serie: tutte e quattro", ["en", "es", "de", "fr"], aperte())
+    srv.LINGUA_TEDESCO = False
+    try:
+        prova("una lingua spenta non c'e'", ["en", "es", "fr"], aperte())
+    finally:
+        srv.LINGUA_TEDESCO = True
+
+    # un venditore con tre annunci: uno tradotto tutto, uno solo nel
+    # titolo, uno mai
+    me(111, "Compratore")
+    con = srv.db()
+    try:
+        negozio = con.execute("SELECT negozio FROM utenti WHERE tg_id=111").fetchone()[0]
+        srv._tabella_tradotti(con)
+        ids = []
+        for tit in ("Bici", "Lampada", "Divano"):
+            ids.append(con.execute(
+                "INSERT INTO annunci(venditore_id, titolo, descrizione, categoria,"
+                " prezzo_sats, stato, creato) VALUES(111,?,?,'Casa',1000,'attivo',1)",
+                (tit, "Descrizione " + tit)).lastrowid)
+        con.execute(
+            "INSERT INTO annunci_tradotti(annuncio_id, lingua, h_titolo, titolo,"
+            " h_scheda, descrizione, uguale, aggiornato) VALUES(?,'de',?,?,?,?,0,1)",
+            (ids[0], srv._impronta_tradotto("Bici"), "Fahrrad",
+             srv._impronta_tradotto("Bici", "Descrizione Bici"), "Beschreibung"))
+        con.execute(
+            "INSERT INTO annunci_tradotti(annuncio_id, lingua, h_titolo, titolo,"
+            " uguale, aggiornato) VALUES(?,'de',?,'Lampe',0,1)",
+            (ids[1], srv._impronta_tradotto("Lampada")))
+        con.commit()
+    finally:
+        con.close()
+
+    chiamate = []
+    vera = srv._chiedi_traduzione
+    chiave, srv.ANTHROPIC_API_KEY = srv.ANTHROPIC_API_KEY, "chiave-finta"
+    srv._chiedi_traduzione = lambda *a, **k: chiamate.append(a)
+    try:
+        titoli = lambda j: {a["id"]: a.get("titolo_tr") for a in j["annunci"] if a["id"] in ids}
+        attesi = {ids[0]: "Fahrrad", ids[1]: "Lampe", ids[2]: None}
+        prova("il negozio dall'anonimo: i titoli gia' salvati, gli altri com'erano",
+              attesi, titoli(anonimo.get(f"/api/negozio/{negozio}?lingua=de").json()))
+        prova("...a pagine pure", attesi,
+              titoli(anonimo.get(f"/api/negozio/{negozio}?limit=10&lingua=de").json()))
+        prova("...e la vetrina", attesi,
+              titoli(anonimo.get("/api/listings?limit=40&lingua=de").json()))
+        prova("senza lingua, in italiano", {i: None for i in ids},
+              titoli(anonimo.get(f"/api/negozio/{negozio}").json()))
+        prova("il singolo annuncio del link porta il titolo salvato", "Fahrrad",
+              anonimo.get(f"/api/listings/{ids[0]}?lingua=de").json().get("titolo_tr"))
+        scheda = lambda i: anonimo.get(f"/api/annunci/{i}/tradotto?lingua=de").json()
+        prova("la descrizione salvata si legge senza entrare",
+              {"tradotto": True, "titolo": "Fahrrad", "descrizione": "Beschreibung"},
+              scheda(ids[0]))
+        prova("quella mai tradotta resta in originale", [{"tradotto": False}] * 2,
+              [scheda(ids[1]), scheda(ids[2])])
+        prova("...e per chi non e' entrato NESSUNA chiamata di traduzione", [], chiamate)
+        c.get(f"/api/annunci/{ids[2]}/tradotto?lingua=de",
+              headers={"X-Tg-Init-Data": "collaudo:999:Admin"})
+        prova("controprova: a chi e' entrato la chiamata parte", 1, len(chiamate))
+        srv.LINGUA_TEDESCO = False
+        try:
+            prova("a lingua spenta niente titoli ne' descrizione salvati",
+                  ({i: None for i in ids}, {"tradotto": False}),
+                  (titoli(anonimo.get(f"/api/negozio/{negozio}?lingua=de").json()),
+                   scheda(ids[0])))
+        finally:
+            srv.LINGUA_TEDESCO = True
+    finally:
+        srv._chiedi_traduzione = vera
+        srv.ANTHROPIC_API_KEY = chiave
 
     print("\n[la leva spenta]")
     banco.SRV.LINGUA_INGLESE = False

@@ -20287,5 +20287,7 @@
   "Al massimo {}, il doppio di quanto vale il libro.": "Höchstens {}, das Doppelte des Buchwerts.",
   "Chi lo presta dice che vale {}.": "Wer es verleiht, gibt den Wert mit {} an.",
   "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "Du hinterlegst die Kaution im Treuhanddepot. Wenn du das Buch innerhalb von {} Tagen nach Erhalt zurückgibst, bekommst du die sats wieder (abzüglich eines eventuellen Hinversands). Kommt es nicht zurück, gehen sie an die Person, die es dir geliehen hat. Den Rückversand zahlst du, immer mit Sendungsverfolgung.",
+  "Copia il link in…": "Link kopieren in…",
+  "Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.": "Wer ihn öffnet, sieht deinen Shop in dieser Sprache, auch ohne sich anzumelden.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

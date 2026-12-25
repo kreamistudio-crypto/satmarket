@@ -34,6 +34,8 @@ Barattolo in spagnolo (dal 16 dicembre 2026): tutta l'app, i messaggi del bot di
 
 Barattolo in tedesco e Barattolo in francese (dal 22 dicembre 2026): tutta l'app, i messaggi del bot di Telegram, gli avvisi e i messaggi di errore esistono anche in tedesco e in francese, con le stesse regole dell'inglese e dello spagnolo, e sono aperti a tutti. Valgono se nelle REGOLAZIONI del pannello «App in tedesco (dizionario lingua/de.js)» e «App in francese (dizionario lingua/fr.js)» sono accese. Chi ha il Telegram o il browser in tedesco o in francese li vede da solo; chiunque li sceglie dal menu della pillola 🌍 in home (sotto «Lingua») o dal Profilo, cassetto «🌐 Lingua»: 🇩🇪 Deutsch o 🇫🇷 Français. Nello stesso menu 🌍, sotto «Vedi annunci da», ci sono anche 🇩🇪 Germania e 🇫🇷 Francia, per vedere solo gli annunci che partono da lì. I nomi inventati da Barattolo restano uguali (il Salvadanaio è «Sparschwein» in tedesco e «tirelire» in francese; il deposito di garanzia è «Treuhanddepot» e «dépôt de garantie»). Anche chi scambia in franchi svizzeri, in USDT o in una moneta legge gli avvisi nella sua lingua. Se qualcuno scrive a Tappo in tedesco o in francese, Tappo risponde in quella lingua.
 
+Il link nella lingua di chi lo riceve (dal 25 dicembre 2026): chi apre il link a un negozio o a un annuncio dal browser, senza essere entrato, lo vede nella lingua scritta nel link (?lingua=it, en, es, de o fr) e, se il link non ne ha, in quella del suo browser; per una lingua che Barattolo non ha, in inglese. Vale per le lingue accese nelle REGOLAZIONI. Chi vende copia il link del suo negozio già con la lingua: Profilo → «Il tuo negozio» → «Copia il link in…», poi si tocca 🇮🇹, 🇬🇧, 🇪🇸, 🇩🇪 o 🇫🇷. Per comprare bisogna comunque entrare. Le anteprime del link nelle chat e nei motori di ricerca restano in italiano, come il nome del negozio, le opzioni delle varianti e la storia del negozio. Aprire un link con ?lingua= fa ricordare quella lingua su quel dispositivo: si cambia dal menu 🌍 o dal Profilo, cassetto «🌐 Lingua».
+
 Le chiavi degli scambi P2P (dal 19 novembre 2026, di nuovo come prima del 17): le ricava il tuo account, uguali ovunque entri con lui — Mini App, sito, app, Telegram Desktop. Uno scambio preso dal sito si porta avanti dalla Mini App e viceversa, senza incollare niente. Le 12 parole del wallet on-chain servono SOLO all'on-chain. Dal 17 al 19 novembre le chiavi nascevano dalle 12 parole: chi ha preso uno scambio in quei giorni lo finisce dal dispositivo dove l'ha preso (resta lì «in pensione» solo per finirlo). Chi entra con Nostr ritrova il profilo entrando con la stessa chiave Nostr. Se lo scambio dice «Le chiavi di questo scambio non sono in questo browser», è di un altro profilo: si finisce da dove è stato preso, o si scrive a @ilbarattolobot se quella memoria è persa.
 
 <!-- pezzo libro-004 | libro | sempre -->
@@ -184,7 +186,7 @@ La vetrina di tutti i paesi (dal 16 dicembre 2026, se nelle REGOLAZIONI del pann
 <!-- pezzo libro-027 | libro -->
 ## Libro · Comprare nel mercatino (5/68)
 
-Gli annunci tradotti in automatico (dal 17 dicembre 2026, se nelle REGOLAZIONI del pannello «Annunci tradotti in automatico» è accesa): chi legge Barattolo in inglese, in spagnolo, in tedesco o in francese vede gli annunci degli altri tradotti nella sua lingua. Li traduce Sonnet, l'intelligenza artificiale di Anthropic, da sola: nessuno deve fare niente. I titoli delle card arrivano già tradotti; la descrizione si traduce la prima volta che qualcuno apre la scheda (per un attimo si vede l'originale, poi cambia) e resta salvata per chi la apre dopo. Sotto la descrizione tradotta c'è «Tradotto in automatico · Vedi l'originale»: toccando «Vedi l'originale» si leggono titolo e descrizione come li ha scritti chi vende, e «Vedi la traduzione» torna indietro. Marche, modelli, taglie, prezzi, link e i nomi di Barattolo non si traducono. Se chi vende cambia titolo o descrizione, la traduzione si rifà. Chi vende vede sempre il proprio annuncio come l'ha scritto. Un annuncio già nella lingua di chi legge resta com'è, senza nota. Le chat non si traducono. Il tedesco e il francese sono aperti a tutti dal 22 dicembre 2026; se inglese o spagnolo sono ancora dei soli moderatori (lo dicono le REGOLAZIONI), quelle traduzioni le vedono solo loro.
+Gli annunci tradotti in automatico (dal 17 dicembre 2026, se nelle REGOLAZIONI del pannello «Annunci tradotti in automatico» è accesa): chi legge Barattolo in inglese, in spagnolo, in tedesco o in francese vede gli annunci degli altri tradotti nella sua lingua. Li traduce Sonnet, l'intelligenza artificiale di Anthropic, da sola: nessuno deve fare niente. I titoli delle card arrivano già tradotti; la descrizione si traduce la prima volta che qualcuno apre la scheda (per un attimo si vede l'originale, poi cambia) e resta salvata per chi la apre dopo. Sotto la descrizione tradotta c'è «Tradotto in automatico · Vedi l'originale»: toccando «Vedi l'originale» si leggono titolo e descrizione come li ha scritti chi vende, e «Vedi la traduzione» torna indietro. Marche, modelli, taglie, prezzi, link e i nomi di Barattolo non si traducono. Se chi vende cambia titolo o descrizione, la traduzione si rifà. Chi vende vede sempre il proprio annuncio come l'ha scritto. Un annuncio già nella lingua di chi legge resta com'è, senza nota. Le chat non si traducono. Il tedesco e il francese sono aperti a tutti dal 22 dicembre 2026; se inglese o spagnolo sono tenuti ai soli moderatori (lo dicono le REGOLAZIONI), quelle traduzioni le vedono solo loro. Chi apre un link senza essere entrato vede solo le traduzioni GIÀ salvate: i titoli quasi sempre, la descrizione solo se qualcuno entrato l'ha già aperta in quella lingua; altrimenti la legge in italiano.
 Nel Filtro della vetrina c'è la casella «🔒 Prezzo fisso in sats» (dal 16 dicembre 2026): tiene solo gli annunci con il prezzo scritto in sats, e toglie quelli con il listino in euro o in franchi. Chi compra paga sempre in sats in tutti e due i casi: cambia solo in che moneta chi vende ha fissato il prezzo.
 
 <!-- pezzo libro-028 | libro -->
@@ -2176,6 +2178,8 @@ La stringa di connessione (NWC)
 Il tuo negozio▾
 📊I numeri del negozio ▾
 👁Guarda il tuo negozio›
+🌍Copia il link in…▾
+Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.
 🖼Banner del negozio ▾
 🔗Link del negozio ▾
 🌴Negozio in ferie ▾
@@ -5767,5 +5771,13 @@ pubblico: sì
 
 frase: Hai lasciato un feedback e ti sei dimenticato la foto? Adesso, quando lo modifichi, puoi anche aggiungere foto, fino a 3 in tutto. Come prima, si modifica una volta sola ed entro 7 giorni.
 dove: Ordini → un ordine concluso → sotto il feedback che hai lasciato, «✏️ Modifica» → «📷 Aggiungi foto».
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-386 | novita -->
+## Novità · 2026-12-25 · link-in-lingua
+
+frase: Il link a un negozio o a un annuncio si apre nella lingua di chi lo riceve, anche senza entrare. Inglese e spagnolo ora sono di tutti, e chi vende può copiare il link del suo negozio nella lingua che vuole.
+dove: Profilo → «Il tuo negozio» → «Copia il link in…»
 leva: nessuna
 pubblico: sì

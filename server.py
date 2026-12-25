@@ -8334,6 +8334,9 @@ SERIE_GIORNI_ATTIVA = bool(SERIE_GIORNI_ATTIVA)
 # inglese o l'ha scelto dal Profilo («🌐 Lingua»). Un italiano con
 # Telegram in inglese resta in italiano finche' la seconda leva non si
 # spegne: e' il rischio per cui la scelta e' passata da Andrea.
+# (25 dic 2026, #100) SPENTE di serie, l'inglese e lo spagnolo: aperti
+# a tutti, anche a chi non e' entrato (il link nella sua lingua). Un
+# True nel config del VPS vince, e li richiude ai moderatori.
 try:
     from config import LINGUA_INGLESE
 except ImportError:
@@ -8342,7 +8345,7 @@ LINGUA_INGLESE = LINGUA_INGLESE is True
 try:
     from config import LINGUA_INGLESE_SOLO_ADMIN
 except ImportError:
-    LINGUA_INGLESE_SOLO_ADMIN = True
+    LINGUA_INGLESE_SOLO_ADMIN = False
 # l'errore di battitura chiude, non apre: solo False la apre a tutti
 LINGUA_INGLESE_SOLO_ADMIN = LINGUA_INGLESE_SOLO_ADMIN is not False
 
@@ -8369,7 +8372,7 @@ LINGUA_SPAGNOLO = LINGUA_SPAGNOLO is True
 try:
     from config import LINGUA_SPAGNOLO_SOLO_ADMIN
 except ImportError:
-    LINGUA_SPAGNOLO_SOLO_ADMIN = True
+    LINGUA_SPAGNOLO_SOLO_ADMIN = False
 LINGUA_SPAGNOLO_SOLO_ADMIN = LINGUA_SPAGNOLO_SOLO_ADMIN is not False
 
 
@@ -8416,6 +8419,16 @@ def lingua_ammessa(tg_id, lingua: str) -> bool:
 LINGUE_FILE = ("en", "es", "de", "fr")
 LEVA_DEL_DIZIONARIO = {"en": "LINGUA_INGLESE", "es": "LINGUA_SPAGNOLO",
                        "de": "LINGUA_TEDESCO", "fr": "LINGUA_FRANCESE"}
+
+
+@app.get("/api/lingue")
+def lingue_aperte():
+    """Le lingue (oltre l'italiano) di chi NON e' entrato: la pagina di un
+    visitatore anonimo non ha /api/me, e senza questa risposta resterebbe
+    in italiano (#100). Stesso giudice di chi e' entrato
+    (`lingua_ammessa`, tg_id 0 = nessuno): una leva «solo moderatori»
+    tiene fuori anche gli anonimi."""
+    return {"lingue": [l for l in LINGUE_FILE if lingua_ammessa(0, l)]}
 
 
 # ═══ IL BOT E GLI AVVISI NELLA LINGUA DI CHI LI RICEVE (16 dic 2026) ═══
@@ -49055,11 +49068,14 @@ async def annuncio_tradotto(aid: int, lingua: str = "",
     concessa, annuncio suo, freno tirato, guasto); {"tradotto": true,
     "titolo", "descrizione"} = la traduzione; {"uguale": true} = era
     gia' nella sua lingua. Mai un errore per un guasto della traduzione:
-    la scheda c'e' gia', in originale."""
-    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    la scheda c'e' gia', in originale.
+    CHI NON E' ENTRATO (#100) legge solo quel che e' GIA' SALVATO: per
+    lui non parte mai una chiamata a pagamento."""
+    user = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
+    chi = user["id"] if user else 0
     no = {"tradotto": False}
-    if (lingua not in NOMI_LINGUE_TRADUZIONE or not traduzioni_possibili()
-            or not lingua_ammessa(user["id"], lingua)):
+    if (lingua not in NOMI_LINGUE_TRADUZIONE or not ANNUNCI_TRADOTTI
+            or not lingua_ammessa(chi, lingua)):
         return no
     con = db()
     try:
@@ -49070,13 +49086,18 @@ async def annuncio_tradotto(aid: int, lingua: str = "",
                         "AND lingua=?", (int(aid), lingua)).fetchone()
     finally:
         con.close()
-    if not a or a["venditore_id"] == user["id"]:
+    if not a or a["venditore_id"] == chi:
+        return no
+    # l'anonimo non vede il salvato di un annuncio che per lui non c'e'
+    if not user and a["stato"] not in ("attivo", "venduto"):
         return no
     tit, desc = a["titolo"] or "", a["descrizione"] or ""
     if t and t["h_scheda"] == _impronta_tradotto(tit, desc):
         return ({"tradotto": False, "uguale": True} if t["uguale"] else
                 {"tradotto": True, "titolo": t["titolo"],
                  "descrizione": t["descrizione"]})
+    if not user or not traduzioni_possibili():
+        return no             # di qui in giu' si paga
     if a["stato"] != "attivo":
         return no             # si traduce solo quel che e' in vendita
     if len(tit) + len(desc) > TRADUZIONI_MAX_CARATTERI:
@@ -49894,7 +49915,7 @@ def miei_annunci(limit: int = 0, cursore: str = "",
 # con la vetrina a pagine l'annuncio puo' non essere tra i caricati.
 @app.get("/api/listings/{annuncio_id}")
 def un_annuncio(annuncio_id: int, x_tg_init_data: str = Header(""),
-                barattolo_sessione: str = Cookie("")):
+                barattolo_sessione: str = Cookie(""), lingua: str = ""):
     """Il singolo annuncio, per il link condiviso e per chi arriva dal
     barattolo. Serve anche gli ESAURITI (ago 2026): finche' rispondeva
     404 un link mandato a un amico moriva insieme alle scorte, e uno
@@ -49940,6 +49961,14 @@ def un_annuncio(annuncio_id: int, x_tg_init_data: str = Header(""),
     if not r:
         raise HTTPException(404, "Annuncio non trovato")
     riga = arricchisci_righe_vetrina([dict(r)])[0]
+    # il titolo gia' tradotto (#100), per chi apre il link: nessuna chiamata
+    chi_guarda = user["id"] if user else 0
+    if lingua in NOMI_LINGUE_TRADUZIONE and lingua_ammessa(chi_guarda, lingua):
+        con = db()
+        try:
+            timbra_titoli_tradotti(con, [riga], lingua, chi_guarda)
+        finally:
+            con.close()
     riga["domande"] = domande_lette(riga.get("domande"))
     # l'etichetta degli alimenti (17 nov 2026): un oggetto, o la chiave
     # non c'e' (leva spenta, non e' un alimento, nessuna etichetta)
@@ -51405,7 +51434,7 @@ VOTO_SEMPRE_VISIBILE = 2
 def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
             vista: int = 0,
             x_tg_init_data: str = Header(""),
-            barattolo_sessione: str = Cookie("")):
+            barattolo_sessione: str = Cookie(""), lingua: str = ""):
     """La pagina-negozio di un venditore: profilo pubblico + i suoi
     annunci attivi. Si arriva con lo username Telegram (se ce l'ha) o
     col codice pubblico del negozio: mai col tg_id, che agli anonimi
@@ -51667,6 +51696,10 @@ def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
         in_vetrina_premi = {int(r["id"]) for r in con.execute(
             "SELECT id FROM annunci WHERE stato='attivo' AND id IN "
             f"({','.join('?' * len(_aid_premi))})", _aid_premi)}
+    # i titoli GIA' tradotti, come in vetrina (#100): nessuna chiamata
+    chi_guarda = user["id"] if user else 0
+    if lingua in NOMI_LINGUE_TRADUZIONE and lingua_ammessa(chi_guarda, lingua):
+        timbra_titoli_tradotti(con, annunci + esauriti, lingua, chi_guarda)
     con.close()
     venditore = dict(v)
     venditore["seguito"] = seguito
