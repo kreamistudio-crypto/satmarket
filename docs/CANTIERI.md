@@ -105560,3 +105560,15 @@ SCARTATO. Scrivere le lingue aperte dentro l'HTML: la pagina è in cache a pezzi
 PROVATO. `collaudo_lingua` (server vero: `/api/lingue` con le leve; titoli e descrizione salvati dall'anonimo con ZERO chiamate di traduzione, e la controprova da entrato che la fa), `prove.py` nelle quattro categorie verdi, e a mano in Chrome senza rete esterna: negozio e annuncio in de (dal link e dal browser), en col browser in portoghese, italiano, e il venditore che copia `?lingua=de`.
 
 QUEL CHE RESTA (tappe dopo): descrizioni mai aperte, anteprime del link, Google, nome/varianti/storia del negozio. `?lingua=` si ricorda sul dispositivo anche per chi è già entrato (comportamento di prima): un link in tedesco aperto dal browser da un italiano gli lascia l'app in tedesco finché non la cambia.
+
+## L'anteprima del link nella sua lingua, e le descrizioni pronte (25 dic 2026, cantiere negozio-in-lingua, issue #103)
+
+DA DOVE. Andrea, il giorno di Natale: «linkare il proprio negozio su vari posti in tutto il mondo tipo shopify», e il sì alla proposta. Alan aveva già fatto il grosso (#100): questo è quel che la #100 lasciava fuori, costruito sopra il suo ramo.
+
+DECISO. (1) L'anteprima: con `?lingua=` cambiano titolo, testo, `og:locale` e `og:url`; canonical, corpo e dati strutturati restano italiani, perché Google nelle altre lingue è un'altra tappa e due canonical sarebbero un doppione. (2) Le descrizioni le fa tradurre CHI VENDE quando copia il link, mai chi lo apre: resta la regola della #100 (un estraneo non fa spendere) e il link tedesco non apre più titoli tedeschi con descrizioni italiane. Il negozio si ricorda la lingua, così anche gli annunci nuovi e cambiati si traducono. Due tetti al giorno (200 a negozio, 500 in tutto, circa 1,8 $ al massimo) in memoria, si azzerano col riavvio come quello dei lettori.
+
+SCARTATO. Le frasi dell'anteprima nei quattro dizionari: li scarica ogni telefono, e queste le legge solo un crawler. Tradurre per l'anonimo alla prima apertura. Una coda su tabella: il giro ricalcola da solo cosa manca.
+
+PROVATO. `collaudo_lingua` (server vero, traduttore finto che conta le chiamate): anteprima in tedesco, lingua inventata o spenta = quella di prima, traduzione scaduta che non esce, zero chiamate dalle anteprime; il giro che traduce solo quel che manca, i due tetti, la rete giù.
+
+QUEL CHE RESTA. Google (hreflang, sitemap), nome/varianti/storia del negozio. Mai provato con una traduzione vera né con l'anteprima dentro Telegram: si vede dopo la promozione.

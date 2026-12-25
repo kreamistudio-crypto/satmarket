@@ -39930,7 +39930,19 @@ mai il kind 0 di nessuno: regola ferrea 2).
   `/api/listings/{id}` col parametro `lingua`; la descrizione da
   `/api/annunci/{id}/tradotto`, che per l'anonimo legge SOLO il salvato:
   nessuna chiamata a pagamento (una descrizione mai aperta da un entrato
-  resta in italiano). Anteprime dei link e Google restano in italiano.
+  resta in italiano, salvo il giro qui sotto). Google resta in italiano.
+  (25 dic 2026, #103) L'ANTEPRIMA E LE DESCRIZIONI DEL LINK. `/negozio/{chi}`
+  e `/annuncio/{id}` leggono `lingua`: `_lingua_anteprima` (una delle nostre
+  e aperta a tg_id 0) e le poche frasi in `ANTEPRIMA_LINGUE`, nel server e
+  non in `lingua/*.js` perché le legge solo chi disegna la card. Cambia SOLO
+  il blocco dei meta: `og:url` porta `?lingua=` (chi disegna la card lo
+  rilegge), canonical, corpo e JSON-LD restano italiani. L'annuncio usa il
+  salvato valido (`_tradotto_salvato`). Le DESCRIZIONI: chi vende copia il
+  link → `POST /api/me/negozio/link-lingua` → `utenti.link_lingue`
+  («de,fr») → `_giro_schede_negozi`, subito e poi ogni 10 minuti dopo i
+  titoli, una alla volta nel recinto; tetti `TRADUZIONI_PER_NEGOZIO_GIORNO`
+  (200) e `TRADUZIONI_NEGOZI_MAX_GIORNO` (500), a parte dai 1.500 di chi
+  apre le schede. Al primo guasto di rete il giro si ferma.
   Numeri e date in spagnolo: `es-ES` al posto di `it-IT`.
   (22 dic 2026, cantiere tedesco-francese) IL TEDESCO E IL FRANCESE,
   `lingua/de.js` e `lingua/fr.js`, stesse chiavi e stesso ordine: UNA

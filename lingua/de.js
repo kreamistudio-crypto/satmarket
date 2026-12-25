@@ -20289,5 +20289,6 @@
   "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "Du hinterlegst die Kaution im Treuhanddepot. Wenn du das Buch innerhalb von {} Tagen nach Erhalt zurückgibst, bekommst du die sats wieder (abzüglich eines eventuellen Hinversands). Kommt es nicht zurück, gehen sie an die Person, die es dir geliehen hat. Den Rückversand zahlst du, immer mit Sendungsverfolgung.",
   "Copia il link in…": "Link kopieren in…",
   "Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.": "Wer ihn öffnet, sieht deinen Shop in dieser Sprache, auch ohne sich anzumelden.",
+  "Le descrizioni si traducono da sole in qualche minuto, un po' di più se hai tanti annunci.": "Die Beschreibungen werden in wenigen Minuten automatisch übersetzt, etwas länger, wenn du viele Anzeigen hast.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

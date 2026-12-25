@@ -2356,3 +2356,9 @@ frase: Il link a un negozio o a un annuncio si apre nella lingua di chi lo ricev
 dove: Profilo → «Il tuo negozio» → «Copia il link in…»
 leva: nessuna
 pubblico: sì
+
+## 2026-12-25 · negozio-in-lingua
+frase: Metti il link del tuo negozio in un gruppo tedesco o su un sito spagnolo: l'anteprima esce già in quella lingua, e le descrizioni dei tuoi annunci si traducono da sole.
+dove: Profilo → «Il tuo negozio» → «Copia il link in…»
+leva: nessuna
+pubblico: sì

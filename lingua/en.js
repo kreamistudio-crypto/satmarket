@@ -20298,5 +20298,6 @@
   "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "You lock the deposit in escrow. If you return the book within {} days of receiving it, the sats come back to you (minus any outbound shipping). If it doesn't come back, they go to whoever lent it to you. You pay for the return, always tracked.",
   "Copia il link in…": "Copy the link in…",
   "Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.": "Whoever opens it sees your shop in that language, even without signing in.",
+  "Le descrizioni si traducono da sole in qualche minuto, un po' di più se hai tanti annunci.": "Descriptions get translated on their own in a few minutes, a little longer if you have many listings.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

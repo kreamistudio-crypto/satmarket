@@ -34,12 +34,12 @@ Barattolo in spagnolo (dal 16 dicembre 2026): tutta l'app, i messaggi del bot di
 
 Barattolo in tedesco e Barattolo in francese (dal 22 dicembre 2026): tutta l'app, i messaggi del bot di Telegram, gli avvisi e i messaggi di errore esistono anche in tedesco e in francese, con le stesse regole dell'inglese e dello spagnolo, e sono aperti a tutti. Valgono se nelle REGOLAZIONI del pannello «App in tedesco (dizionario lingua/de.js)» e «App in francese (dizionario lingua/fr.js)» sono accese. Chi ha il Telegram o il browser in tedesco o in francese li vede da solo; chiunque li sceglie dal menu della pillola 🌍 in home (sotto «Lingua») o dal Profilo, cassetto «🌐 Lingua»: 🇩🇪 Deutsch o 🇫🇷 Français. Nello stesso menu 🌍, sotto «Vedi annunci da», ci sono anche 🇩🇪 Germania e 🇫🇷 Francia, per vedere solo gli annunci che partono da lì. I nomi inventati da Barattolo restano uguali (il Salvadanaio è «Sparschwein» in tedesco e «tirelire» in francese; il deposito di garanzia è «Treuhanddepot» e «dépôt de garantie»). Anche chi scambia in franchi svizzeri, in USDT o in una moneta legge gli avvisi nella sua lingua. Se qualcuno scrive a Tappo in tedesco o in francese, Tappo risponde in quella lingua.
 
-Il link nella lingua di chi lo riceve (dal 25 dicembre 2026): chi apre il link a un negozio o a un annuncio dal browser, senza essere entrato, lo vede nella lingua scritta nel link (?lingua=it, en, es, de o fr) e, se il link non ne ha, in quella del suo browser; per una lingua che Barattolo non ha, in inglese. Vale per le lingue accese nelle REGOLAZIONI. Chi vende copia il link del suo negozio già con la lingua: Profilo → «Il tuo negozio» → «Copia il link in…», poi si tocca 🇮🇹, 🇬🇧, 🇪🇸, 🇩🇪 o 🇫🇷. Per comprare bisogna comunque entrare. Le anteprime del link nelle chat e nei motori di ricerca restano in italiano, come il nome del negozio, le opzioni delle varianti e la storia del negozio. Aprire un link con ?lingua= fa ricordare quella lingua su quel dispositivo: si cambia dal menu 🌍 o dal Profilo, cassetto «🌐 Lingua».
-
-Le chiavi degli scambi P2P (dal 19 novembre 2026, di nuovo come prima del 17): le ricava il tuo account, uguali ovunque entri con lui — Mini App, sito, app, Telegram Desktop. Uno scambio preso dal sito si porta avanti dalla Mini App e viceversa, senza incollare niente. Le 12 parole del wallet on-chain servono SOLO all'on-chain. Dal 17 al 19 novembre le chiavi nascevano dalle 12 parole: chi ha preso uno scambio in quei giorni lo finisce dal dispositivo dove l'ha preso (resta lì «in pensione» solo per finirlo). Chi entra con Nostr ritrova il profilo entrando con la stessa chiave Nostr. Se lo scambio dice «Le chiavi di questo scambio non sono in questo browser», è di un altro profilo: si finisce da dove è stato preso, o si scrive a @ilbarattolobot se quella memoria è persa.
+Il link nella lingua di chi lo riceve (dal 25 dicembre 2026): chi apre il link a un negozio o a un annuncio dal browser, senza essere entrato, lo vede nella lingua scritta nel link (?lingua=it, en, es, de o fr) e, se il link non ne ha, in quella del suo browser; per una lingua che Barattolo non ha, in inglese. Vale per le lingue accese nelle REGOLAZIONI. Chi vende copia il link del suo negozio già con la lingua: Profilo → «Il tuo negozio» → «Copia il link in…», poi si tocca 🇮🇹, 🇬🇧, 🇪🇸, 🇩🇪 o 🇫🇷. Quando chi vende copia il link in una lingua, le descrizioni dei suoi annunci si traducono da sole in qualche minuto (un po' di più se gli annunci sono tanti), e da lì in poi anche quelle nuove o cambiate. Mandato in una chat o sui social, il link con la lingua mostra l'anteprima in quella lingua (quanti articoli ci sono, le stelle, come si paga). Per comprare bisogna comunque entrare. Restano in italiano il nome del negozio, le opzioni delle varianti, la storia del negozio e i risultati dei motori di ricerca. La traduzione non cambia dove si spedisce: chi vende solo in Italia, dall'estero si può leggere ma non farsi spedire niente. Aprire un link con ?lingua= fa ricordare quella lingua su quel dispositivo: si cambia dal menu 🌍 o dal Profilo, cassetto «🌐 Lingua».
 
 <!-- pezzo libro-004 | libro | sempre -->
 ## Libro · Cos'è Barattolo (4/4)
+
+Le chiavi degli scambi P2P (dal 19 novembre 2026, di nuovo come prima del 17): le ricava il tuo account, uguali ovunque entri con lui — Mini App, sito, app, Telegram Desktop. Uno scambio preso dal sito si porta avanti dalla Mini App e viceversa, senza incollare niente. Le 12 parole del wallet on-chain servono SOLO all'on-chain. Dal 17 al 19 novembre le chiavi nascevano dalle 12 parole: chi ha preso uno scambio in quei giorni lo finisce dal dispositivo dove l'ha preso (resta lì «in pensione» solo per finirlo). Chi entra con Nostr ritrova il profilo entrando con la stessa chiave Nostr. Se lo scambio dice «Le chiavi di questo scambio non sono in questo browser», è di un altro profilo: si finisce da dove è stato preso, o si scrive a @ilbarattolobot se quella memoria è persa.
 
 Il telefono girato in orizzontale (dal 4 dicembre 2026): nella Mini App e nel sito aperto dal telefono, girando il telefono la pagina usa tutta la larghezza dello schermo. Resta sempre il formato del telefono, anche sui telefoni più larghi: girato non compare mai la barra in alto del computer. La barra in basso è più bassa (icona accanto alla scritta), la riga in cima con la ricerca scorre via insieme alla pagina invece di restare ferma, gli annunci stanno su 3, 4 o 5 colonne a seconda del telefono, l'annuncio mostra la foto a sinistra e i dati a destra, e la pagina «Acquista» mette il conto accanto all'articolo. Le pillole delle categorie, girato, se ne vanno con la riga in cima: per cambiare reparto si torna su. Dentro Telegram, sul telefono, girandolo Barattolo va anche a schermo intero: sparisce la barra di Telegram in alto e restano solo i suoi due tasti («Chiudi» e il menù), sopra la pagina. Si esce dallo schermo intero rimettendo il telefono dritto, oppure dal menù di Telegram: in quel caso resta normale finché non giri di nuovo il telefono. Serve un Telegram aggiornato (dalla versione con lo schermo intero per le Mini App, Bot API 8.0); con uno vecchio resta la barra di Telegram. Rimettendo il telefono in verticale torna tutto com'era. Sui tablet e sul computer non cambia niente.
 
@@ -2180,6 +2180,7 @@ Il tuo negozio▾
 👁Guarda il tuo negozio›
 🌍Copia il link in…▾
 Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.
+Le descrizioni si traducono da sole in qualche minuto, un po' di più se hai tanti annunci.
 🖼Banner del negozio ▾
 🔗Link del negozio ▾
 🌴Negozio in ferie ▾
@@ -5778,6 +5779,14 @@ pubblico: sì
 ## Novità · 2026-12-25 · link-in-lingua
 
 frase: Il link a un negozio o a un annuncio si apre nella lingua di chi lo riceve, anche senza entrare. Inglese e spagnolo ora sono di tutti, e chi vende può copiare il link del suo negozio nella lingua che vuole.
+dove: Profilo → «Il tuo negozio» → «Copia il link in…»
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-387 | novita -->
+## Novità · 2026-12-25 · negozio-in-lingua
+
+frase: Metti il link del tuo negozio in un gruppo tedesco o su un sito spagnolo: l'anteprima esce già in quella lingua, e le descrizioni dei tuoi annunci si traducono da sole.
 dove: Profilo → «Il tuo negozio» → «Copia il link in…»
 leva: nessuna
 pubblico: sì
