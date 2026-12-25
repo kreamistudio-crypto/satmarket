@@ -351,6 +351,7 @@ let cassaAttiva = false;
         + js("function pannelloServizioCompratore(o){") + "".join(js(f) for f in GESTI) \
         + js("function pagatoInEuroOrdine(o){") \
         + js("function testoFinestraFeedback(giorni, genere){") \
+        + js("function fbFotoPubblicheTesto(n){") \
         + js("function pulisciFattura(t){") \
         + "const GESTI = {" + ", ".join(nomi) + "};\n" + r"""
 const copia = x => (x === undefined ? null : JSON.parse(JSON.stringify(x)));

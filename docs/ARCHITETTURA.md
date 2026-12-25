@@ -11305,8 +11305,9 @@
   CANCELLA, PER UN PO' (decisione di Andrea, cantiere
   feedback-modificabile), coi paletti contro quel ricatto: solo CHI L'HA
   SCRITTO, per `FEEDBACK_MODIFICA_GIORNI` (7) da `creato` — una modifica
-  non riapre l'orologio —, UNA modifica sola (stelle e commento; le foto
-  restano), la cancellazione PER SEMPRE (lapide in `feedback_ritirati`,
+  non riapre l'orologio —, UNA modifica sola (stelle, commento e, dal 25
+  dic 2026 nel mercatino, foto IN PIÙ fino a 3 in tutto: quelle già
+  messe restano), la cancellazione PER SEMPRE (lapide in `feedback_ritirati`,
   letta nel lock prima di ogni INSERT: su quell'affare o scambio non se
   ne lascia un altro). Il giudice unico è
   `_motivo_no_gesto_feedback(gesto, creato, modificato, adesso, leva,

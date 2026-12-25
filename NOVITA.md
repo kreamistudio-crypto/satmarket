@@ -2344,3 +2344,9 @@ frase: Nel P2P, se il tuo wallet non risponde quando ti mandiamo i sats, adesso 
 dove: P2P → I miei scambi → lo scambio, bottone «⚡ Riprova o dai una fattura».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-25 · foto-nella-modifica
+frase: Hai lasciato un feedback e ti sei dimenticato la foto? Adesso, quando lo modifichi, puoi anche aggiungere foto, fino a 3 in tutto. Come prima, si modifica una volta sola ed entro 7 giorni.
+dove: Ordini → un ordine concluso → sotto il feedback che hai lasciato, «✏️ Modifica» → «📷 Aggiungi foto».
+leva: nessuna
+pubblico: sì

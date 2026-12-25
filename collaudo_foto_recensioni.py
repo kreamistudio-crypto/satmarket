@@ -22,7 +22,10 @@ il verbo `t`, lo sha256 in `x` uguale ai byte arrivati, la scadenza.
   6. il moderatore rimuove la recensione: le foto si tolgono da Blossom;
   7. in collaudo, verso un Blossom che non e' di casa, non si esce:
      l'URL e' quello che sarebbe, e nessuno ha bussato;
-  8. `url_blob_ammesso`: la forma che entra in un <img> e basta.
+  8. `url_blob_ammesso`: la forma che entra in un <img> e basta;
+  9. LA MODIFICA (25 dic 2026) aggiunge foto a quelle che c'erano: il
+     tetto conta tutte, i rifiuti non bussano, Blossom giu' non consuma
+     la modifica, e una modifica persa non porta via foto vive.
 
 NON TOCCA NIENTE DI VERO: config finto prima dell'import di server, un
 database usa-e-getta, e la chiave della piattaforma e' una chiave di prova
@@ -123,7 +126,7 @@ class Porta(BaseHTTPRequestHandler):
         sha = hashlib.sha256(raw).hexdigest()
         if self.path != "/upload":
             return self._rispondi(404)
-        if Cartone.guasto and Cartone.blob:
+        if Cartone.guasto and Cartone.blob and sha not in Cartone.blob:
             # il guasto arriva DOPO la prima foto: cosi' si vede anche
             # la pulizia di quella gia' caricata
             Cartone.visti.append(("upload", sha, 500))
@@ -228,15 +231,18 @@ async def _chiama(fn, args, corpo):
         async def leggi(_req):
             return corpo
         SRV.leggi_json = leggi
-    r = fn(*args)
-    if asyncio.iscoroutine(r):
-        r = await r
-    # le pulizie in sottofondo (create_task) finiscono qui dentro
-    attesa = [t for t in asyncio.all_tasks()
-              if t is not asyncio.current_task()]
-    if attesa:
-        await asyncio.gather(*attesa, return_exceptions=True)
-    return r
+    try:
+        r = fn(*args)
+        if asyncio.iscoroutine(r):
+            r = await r
+        return r
+    finally:
+        # le pulizie in sottofondo (create_task) finiscono qui dentro,
+        # anche quelle di una rotta che ha detto di no
+        attesa = [t for t in asyncio.all_tasks()
+                  if t is not asyncio.current_task()]
+        if attesa:
+            await asyncio.gather(*attesa, return_exceptions=True)
 
 
 def chiama(fn, *args, corpo=None):
@@ -488,6 +494,104 @@ def main():
           SRV.foto_recensione(json.dumps(
               [f"https://altro.net/{h}.jpg",
                f"https://blossom.primal.net/{h}.jpg"])))
+
+    # ---- 9. la modifica aggiunge foto ------------------------------------
+    print("\n[9. la modifica aggiunge foto a quelle che c'erano]")
+    SRV.BLOSSOM_SERVER = blossom
+    DETTI = []
+
+    async def segna(chi, testo, *a, **k):
+        DETTI.append(testo)
+    SRV.notifica = segna
+    Cartone.torti.clear()
+    oid4 = ordine_concluso(ann[3])
+    come(111)
+    d4 = chiama(SRV.lascia_feedback, oid4, None,
+                corpo={"voto": 5, "commento": "Top!", "foto": [foto(10)]})
+    prima, visti = d4["foto"], len(Cartone.visti)
+    prova("tre foto sopra una che c'e' gia': 400, e Blossom non le vede",
+          ((400, "Al massimo 3 foto per recensione"), visti),
+          (errore(SRV.modifica_feedback, oid4, None,
+                  corpo={"voto": 5, "foto": [foto(11), foto(12), foto(13)]}),
+           len(Cartone.visti)))
+    prova("'foto' che non e' una lista: 400", 400,
+          errore(SRV.modifica_feedback, oid4, None,
+                 corpo={"voto": 5, "foto": "ciao"})[0])
+    come(333)
+    prova("il feedback di un altro: 404, e Blossom non vede niente",
+          (404, visti),
+          (errore(SRV.modifica_feedback, oid4, None,
+                  corpo={"voto": 1, "foto": [foto(11)]})[0],
+           len(Cartone.visti)))
+    come(111)
+    blob_prima = set(Cartone.blob)
+    Cartone.guasto = True
+    e = errore(SRV.modifica_feedback, oid4, None, corpo={
+        "voto": 5, "foto": [foto(10), foto(11)]})
+    Cartone.guasto = False
+    prova("Blossom giu' alla seconda: 502, la modifica NON e' consumata e la "
+          "foto di prima (uguale alla prima delle nuove) resta su Blossom",
+          (502, 0, blob_prima),
+          (e[0], feedback_di(oid4, 111)["modificato"], set(Cartone.blob)))
+    DETTI.clear()
+    d5 = chiama(SRV.modifica_feedback, oid4, None, corpo={
+        "voto": 5, "commento": "Top!", "foto": [foto(11, gps=True), foto(12)]})
+    prova("due foto in piu': in tutto tre, quella di prima per prima",
+          (3, prima), (len(d5["foto"]), d5["foto"][:1]))
+    r5 = feedback_di(oid4, 111)
+    prova("la riga le tiene, e la modifica e' timbrata", (d5["foto"], True),
+          (json.loads(r5["foto"]), r5["modificato"] > 0))
+    prova("firme a posto e niente GPS", ([], False),
+          (Cartone.torti, any(ha_gps(b) for b in Cartone.blob.values())))
+    prova("chi riceve lo sa: foto nuove", [True],
+          ["📷 Ci sono foto nuove." in t for t in DETTI])
+    n = chiama(SRV.negozio, "neg22222", 0, "", "", 0, "", "")
+    prova("e sul profilo escono tutte e tre", True,
+          d5["foto"] in [f["foto"] for f in n["feedback"]])
+    visti = len(Cartone.visti)
+    prova("una seconda modifica no, e Blossom non vede niente", (400, visti),
+          (errore(SRV.modifica_feedback, oid4, None,
+                  corpo={"voto": 5, "foto": [foto(12)]})[0],
+           len(Cartone.visti)))
+    # DUE TOCCHI INSIEME: il secondo passa il primo controllo quando la
+    # modifica e' ancora libera, e perde dentro il lock
+    con = SRV.db()
+    con.execute("UPDATE feedback SET modificato=0, foto=? WHERE ordine_id=?",
+                (json.dumps(prima), oid4))
+    con.commit()
+    con.close()
+
+    async def due():
+        async def leggi(_req):
+            return {"voto": 5, "foto": [foto(11)]}
+        SRV.leggi_json = leggi
+        esiti = await asyncio.gather(
+            SRV.modifica_feedback(oid4, None), SRV.modifica_feedback(oid4, None),
+            return_exceptions=True)
+        altri = [t for t in asyncio.all_tasks()
+                 if t is not asyncio.current_task()]
+        await asyncio.gather(*altri, return_exceptions=True)
+        return esiti
+    esiti = asyncio.run(due())
+    vive = json.loads(feedback_di(oid4, 111)["foto"])
+    prova("due tocchi insieme: uno passa e uno no", 1,
+          sum(isinstance(x, dict) for x in esiti))
+    prova("...e le foto della recensione sono ancora su Blossom",
+          (2, True),
+          (len(vive), all(u.rsplit("/", 1)[1].split(".")[0] in Cartone.blob
+                          for u in vive)))
+    d6 = ordine_concluso(ann[0])
+    come(111)
+    chiama(SRV.lascia_feedback, d6, None,
+           corpo={"voto": 4, "foto": [foto(14)]})
+    f6 = feedback_di(d6, 111)["foto"]
+    DETTI.clear()
+    d7 = chiama(SRV.modifica_feedback, d6, None,
+                corpo={"voto": 5, "commento": "meglio"})
+    prova("senza `foto` nel corpo (un client di ieri): le foto restano, e "
+          "l'avviso non ne parla", (f6, json.loads(f6), [False]),
+          (feedback_di(d6, 111)["foto"], d7["foto"],
+           ["foto nuove" in t for t in DETTI]))
 
     print(f"\n{'=' * 60}\n  {PASSATE} passate, {FALLITE} fallite\n{'=' * 60}")
     sys.exit(1 if FALLITE else 0)
