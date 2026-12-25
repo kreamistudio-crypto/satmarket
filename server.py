@@ -145143,7 +145143,8 @@ def _ricalcola_rating(con, tg_id: int):
 #   · solo CHI L'HA SCRITTO, mercatino e scambi P2P, una tabella sola;
 #   · per FEEDBACK_MODIFICA_GIORNI giorni da quando l'ha lasciato, poi
 #     torna definitivo e resta la valvola di sempre, il moderatore;
-#   · UNA modifica sola: chi vende non puo' insistere all'infinito, e
+#   · UNA modifica sola (dal 25 dic 2026 anche con foto in piu', mai in
+#     meno): chi vende non puo' insistere all'infinito, e
 #     chi ha gia' cambiato idea una volta ha detto la sua;
 #   · la cancellazione e' PER SEMPRE: su quell'affare non se ne lascia
 #     un altro (`feedback_ritirati`), o togli-e-rimetti diventerebbe una
@@ -145228,19 +145229,36 @@ def _voto_basso_toccato(prima, dopo) -> bool:
     return dopo is None or int(dopo) > int(prima)
 
 
-def _cambia_feedback(con, f, voto: int, commento: str, adesso: int):
-    """La modifica, dentro la transazione del chiamante (che ha gia'
-    preso il lock e riletto la riga). Il giudice decide; poi UNA riga
-    cambia e la media di chi riceve si rifa' i conti, come per ogni
-    altra strada (mai per incremento). Le foto restano com'erano: la
-    modifica e' delle stelle e delle parole."""
+def _vaglia_modifica_feedback(f, adesso: int, nuove: int = 0) -> None:
+    """Questa riga si puo' modificare adesso, e `nuove` foto ci stanno?
+    Solleva la risposta per l'utente se no. Lo chiedono la modifica
+    dentro il lock e, prima di caricare le foto, la rotta del
+    mercatino."""
     no = _motivo_no_gesto_feedback("modifica", f["creato"], f["modificato"],
                                    adesso, FEEDBACK_MODIFICABILE,
                                    FEEDBACK_MODIFICA_GIORNI)
     if no:
         raise HTTPException(409 if "spenta" in no else 400, no)
-    con.execute("UPDATE feedback SET voto=?, commento=?, modificato=? "
-                "WHERE id=?", (voto, commento, adesso, f["id"]))
+    if nuove and (len(foto_recensione(f["foto"])) + nuove
+                  > MAX_FOTO_RECENSIONE):
+        raise HTTPException(400, f"Al massimo {MAX_FOTO_RECENSIONE} foto "
+                                 "per recensione")
+
+
+def _cambia_feedback(con, f, voto: int, commento: str, adesso: int,
+                     nuove=()):
+    """La modifica, dentro la transazione del chiamante (che ha gia'
+    preso il lock e riletto la riga). Il giudice decide; poi UNA riga
+    cambia e la media di chi riceve si rifa' i conti, come per ogni
+    altra strada (mai per incremento). Le foto che c'erano restano; le
+    `nuove` (URL gia' su Blossom, 25 dic 2026) si aggiungono in coda."""
+    nuove = [u for u in nuove if u not in foto_recensione(f["foto"])]
+    _vaglia_modifica_feedback(f, adesso, len(nuove))
+    foto = (json.dumps(foto_recensione(f["foto"]) + nuove) if nuove
+            else f["foto"])
+    con.execute("UPDATE feedback SET voto=?, commento=?, modificato=?, "
+                "foto=? WHERE id=?",
+                (voto, commento, adesso, foto, f["id"]))
     _ricalcola_rating(con, f["per_tg_id"])
 
 
@@ -145303,7 +145321,8 @@ async def _voto_commento_gesto(d, user, dove: str):
     return voto, commento
 
 
-async def _avvisi_gesto_feedback(f, user, voto_dopo, commento_dopo):
+async def _avvisi_gesto_feedback(f, user, voto_dopo, commento_dopo,
+                                 foto_nuove=False):
     """Dopo il commit: chi riceveva il feedback lo sa, e se un voto
     basso e' salito o sparito lo sanno i moderatori. `voto_dopo` None =
     cancellato. Su uno scambio P2P il numero non si dice (la firma
@@ -145327,7 +145346,9 @@ async def _avvisi_gesto_feedback(f, user, voto_dopo, commento_dopo):
                        # il testo di un utente verso un altro: scappato,
                        # come nella sorella del primo feedback
                        + (f"\n«{html.escape(commento_dopo)}»"
-                          if commento_dopo else ""))
+                          if commento_dopo else "")
+                       + ("\n📷 Ci sono foto nuove." if foto_nuove
+                          else ""))
     if _voto_basso_toccato(f["voto"], voto_dopo):
         cosa = ("cancellato" if voto_dopo is None
                 else f"alzato a {'★' * int(voto_dopo)}")
@@ -145495,6 +145516,33 @@ async def carica_su_blossom(raw: bytes, tipo: str) -> str:
     raise RuntimeError("risposta senza un blob riconoscibile")
 
 
+async def _carica_foto_recensione(foto: list, ordine_id: int,
+                                  tenute=()) -> list:
+    """Le foto di una recensione, dal data URL al blob: prima si vagliano
+    TUTTE, poi si caricano. Se una non sale si tolgono quelle gia'
+    salite, tranne le `tenute` (una foto uguale a una che la recensione
+    ha gia' e' lo stesso blob), e l'utente lo sa."""
+    pronte, urls = [], []
+    for i, f in enumerate(foto):
+        raw, tipo, motivo = await asyncio.to_thread(
+            prepara_foto_recensione, f)
+        if raw is None:
+            raise HTTPException(400, f"La foto {i + 1} non è stata "
+                                     f"accettata: {motivo}")
+        pronte.append((raw, tipo))
+    for raw, tipo in pronte:
+        try:
+            urls.append(await carica_su_blossom(raw, tipo))
+        except RuntimeError as e:
+            print(f"🌸 Blossom: foto della recensione dell'ordine "
+                  f"#{ordine_id} non caricata ({e})", flush=True)
+            orfane = [u for u in urls if u not in tenute]
+            if orfane:
+                asyncio.create_task(togli_da_blossom(orfane))
+            raise HTTPException(502, MSG_BLOSSOM_GIU)
+    return urls
+
+
 async def togli_da_blossom(urls: list) -> None:
     """Il moderatore rimuove una recensione: le sue foto si chiedono
     via anche a Blossom (DELETE /<sha256>, BUD-02). Le abbiamo caricate
@@ -145595,23 +145643,7 @@ async def lascia_feedback(ordine_id: int, req: Request,
                                      "per questo ordine")
         if ritirato:
             raise HTTPException(400, MSG_FEEDBACK_RITIRATO)
-        pronte = []
-        for i, f in enumerate(foto):
-            raw, tipo, motivo = await asyncio.to_thread(
-                prepara_foto_recensione, f)
-            if raw is None:
-                raise HTTPException(400, f"La foto {i + 1} non è stata "
-                                         f"accettata: {motivo}")
-            pronte.append((raw, tipo))
-        for raw, tipo in pronte:
-            try:
-                urls.append(await carica_su_blossom(raw, tipo))
-            except RuntimeError as e:
-                print(f"🌸 Blossom: foto della recensione dell'ordine "
-                      f"#{ordine_id} non caricata ({e})", flush=True)
-                if urls:
-                    asyncio.create_task(togli_da_blossom(urls))
-                raise HTTPException(502, MSG_BLOSSOM_GIU)
+        urls = await _carica_foto_recensione(foto, ordine_id)
 
     con = db()
     try:
@@ -145702,12 +145734,34 @@ def _mio_feedback_ordine(con, ordine_id: int, chi: int):
 async def modifica_feedback(ordine_id: int, req: Request,
                             x_tg_init_data: str = Header(""),
                             barattolo_sessione: str = Cookie("")):
-    """Chi ha lasciato il feedback lo cambia: stelle e commento, una
-    volta, dentro la finestra. Le foto restano com'erano."""
+    """Chi ha lasciato il feedback lo cambia, una volta, dentro la
+    finestra: stelle, commento e (25 dic 2026) foto IN PIU', fino a
+    MAX_FOTO_RECENSIONE con quelle che c'erano gia'. Una foto messa non
+    si toglie: su Blossom e' pubblica. Senza `foto` nel corpo (un client
+    di ieri) le foto restano com'erano."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
     voto, commento = await _voto_commento_gesto(d, user,
                                                 f"Ordine #{ordine_id}")
+    foto = d.get("foto") or []
+    if not isinstance(foto, list):
+        raise HTTPException(400, "Richiesta malformata")
+    urls = []
+    if foto:
+        _frena("foto_recensione", user["id"])
+        # prima i controlli, poi Blossom (come in `lascia_feedback`): il
+        # giudice vero resta quello dentro il lock, qui sotto
+        con = db()
+        try:
+            f = _mio_feedback_ordine(con, ordine_id, user["id"])
+        finally:
+            con.close()
+        if not f:
+            raise HTTPException(404, "Su quest'affare non hai un feedback "
+                                     "da modificare")
+        _vaglia_modifica_feedback(f, int(time.time()), len(foto))
+        urls = await _carica_foto_recensione(foto, ordine_id,
+                                             foto_recensione(f["foto"]))
     con = db()
     try:
         con.execute("BEGIN IMMEDIATE")
@@ -145716,15 +145770,27 @@ async def modifica_feedback(ordine_id: int, req: Request,
             con.rollback()
             raise HTTPException(404, "Su quest'affare non hai un feedback "
                                      "da modificare")
-        _cambia_feedback(con, f, voto, commento, int(time.time()))
+        _cambia_feedback(con, f, voto, commento, int(time.time()), urls)
+        f_dopo = _mio_feedback_ordine(con, ordine_id, user["id"])
         con.commit()
     except Exception:
         con.rollback()
+        # le foto salite per una modifica che non c'e' stata; NON quelle
+        # che la riga ha (due tocchi insieme: il secondo perde, ma i suoi
+        # blob sono gli stessi che il primo ha appena scritto)
+        if urls:
+            r = _mio_feedback_ordine(con, ordine_id, user["id"])
+            tenute = foto_recensione(r["foto"]) if r else []
+            orfane = [u for u in urls if u not in tenute]
+            if orfane:
+                asyncio.create_task(togli_da_blossom(orfane))
         raise
     finally:
         con.close()
-    await _avvisi_gesto_feedback(f, user, voto, commento)
-    return {"ok": True, "voto": voto}
+    dopo = foto_recensione(f_dopo["foto"])
+    await _avvisi_gesto_feedback(f, user, voto, commento,
+                                 len(dopo) > len(foto_recensione(f["foto"])))
+    return {"ok": True, "voto": voto, "foto": dopo}
 
 
 @app.post("/api/orders/{ordine_id}/feedback/cancella")

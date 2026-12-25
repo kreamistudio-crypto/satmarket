@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '16cac992af';
+const LINGUA_VER = 'b566c46fdd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '242159daa7';
+const LINGUA_VER_ES = '3553b64bd6';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'c6cde8c982';
-const LINGUA_VER_FR = '4f13012593';
+const LINGUA_VER_DE = '3fd19cc3ef';
+const LINGUA_VER_FR = '62f5d14761';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -63928,9 +63928,13 @@ function feedbackPanel(o){
   if (o.mioVoto && fbModifica === o.id && g.modifica) return `
     <div class="payout">
       <h4>✏️ Modifica il feedback</h4>
-      <div class="hint">Puoi cambiare stelle e commento <b>una volta sola</b>: dopo resta così. Le foto restano come sono.</div>
+      <div class="hint">${fbPostiFoto(o)
+        ? `Puoi cambiare stelle e commento e aggiungere foto <b>una volta sola</b>${(o.mioFoto||[]).length ? ': dopo resta così. Le foto già messe restano.' : ': dopo resta così.'}`
+        : 'Puoi cambiare stelle e commento <b>una volta sola</b>: dopo resta così. Le foto restano come sono.'}</div>
       ${moduloStelleFeedback()}
       <textarea id="fbCommento" class="fb-commento" maxlength="200" placeholder="Commento (facoltativo, max 200 caratteri)">${esc(o.mioCommento||'')}</textarea>
+      ${fotoRecensioneHTML(o.mioFoto)}
+      ${fbPostiFoto(o) ? fbSceltaFotoHTML(o, chi) : ''}
       <button class="btn primary fb-invia" onclick="salvaModificaFeedback(this)">✏️ Salva la modifica</button>
       <button class="btn ghost fb-invia" onclick="chiudiModificaFeedback()">Lascia com'è</button>
       ${ricevuto}
@@ -63949,12 +63953,22 @@ function feedbackPanel(o){
       <div class="hint">Com'è andata con ${chi}? ${testoFinestraFeedback(o.fbGiorni, 'm')}</div>
       ${moduloStelleFeedback()}
       <textarea id="fbCommento" class="fb-commento" maxlength="200" placeholder="Commento (facoltativo, max 200 caratteri)"></textarea>
-      <input type="file" id="fbFotoFile" accept="image/*" multiple hidden onchange="fbFotoScelte(this)">
-      <div class="fb-scelte" id="fbScelte">${fbScelteHTML()}</div>
-      <div class="hint">Chi apre il profilo di ${chi} vedrà le foto accanto al voto: se mostrano l'oggetto, si saprà cosa ${o.role==='buyer'?'hai comprato':'hai venduto'}.</div>
+      ${fbSceltaFotoHTML(o, chi)}
       <button class="btn primary fb-invia" onclick="inviaFeedback(this)">⭐ Invia il feedback</button>
       ${ricevuto}
     </div>`;
+}
+/* la scelta delle foto, uguale nel modulo nuovo e nella modifica (25 dic
+   2026): il bottone con le miniature e chi le vedra' */
+function fbSceltaFotoHTML(o, chi){
+  return `<input type="file" id="fbFotoFile" accept="image/*" multiple hidden onchange="fbFotoScelte(this)">
+      <div class="fb-scelte" id="fbScelte">${fbScelteHTML(fbPostiFoto(o))}</div>
+      <div class="hint">Chi apre il profilo di ${chi} vedrà le foto accanto al voto: se mostrano l'oggetto, si saprà cosa ${o.role==='buyer'?'hai comprato':'hai venduto'}.</div>`;
+}
+/* PURA: quante foto ci stanno ancora in questa recensione. Quelle gia'
+   messe restano e contano nel tetto (che e' anche del server) */
+function fbPostiFoto(o){
+  return Math.max(0, MAX_FOTO_RECENSIONE - ((o && o.mioFoto) || []).length);
 }
 /* le cinque stelle da scegliere: col voto gia' scelto acceso (nella
    modifica si parte da quello di prima, vedi `feedbackPanel`) */
@@ -64005,11 +64019,13 @@ function apriModificaFeedback(){
   const o = currentOrder;
   if (!o || !o.mioVoto) return;
   fbModifica = o.id;
+  fbFoto = [];
   stellaScelta = o.mioVoto;
   ridisegnaOrdine(o);
 }
 function chiudiModificaFeedback(){
   fbModifica = 0;
+  fbFoto = [];
   stellaScelta = 0;
   if (currentOrder) ridisegnaOrdine(currentOrder);
 }
@@ -64018,34 +64034,39 @@ async function salvaModificaFeedback(btn){
   const o = currentOrder;
   if (!o) return;
   if (!stellaScelta) { toast('Scegli da 1 a 5 stelle'); return; }
-  const voto = stellaScelta;
+  if (fbFoto.some(f => f.startsWith('caricando:'))) {
+    toast('Un attimo: sto ancora preparando le foto'); return;
+  }
+  const voto = stellaScelta, foto = fbFoto.slice();
   const commento = ((el('fbCommento') || {}).value || '').trim();
   chiediConferma({
     titolo: 'Salvi la modifica?',
-    corpo: 'Il feedback si modifica una volta sola: dopo resta così.',
+    corpo: 'Il feedback si modifica una volta sola: dopo resta così.' + fbFotoPubblicheTesto(foto.length),
     etichetta: '✏️ Salva',
     poi: async () => {
       if (DEMO) {
         segnaOrdine(o, {mioVoto: voto, mioCommento: commento,
+          mioFoto: (o.mioFoto || []).concat(foto),
           mioModificato: Math.floor(Date.now()/1000),
           mioGesti: Object.assign({}, o.mioGesti || {}, {modifica: false})});
-        fbModifica = 0; stellaScelta = 0;
+        fbModifica = 0; stellaScelta = 0; fbFoto = [];
         toast('✏️ Feedback modificato'); ridisegnaOrdine(o); return;
       }
-      const ripristina = bottoneInAttesa(btn, '✏️ Salvo…');
+      const ripristina = bottoneInAttesa(btn, foto.length ? '✏️ Carico le foto…' : '✏️ Salvo…');
       let r, d = {};
       try {
         r = await fetch(`${API_BASE}/orders/${o.id}/feedback/modifica`, {
           method:'POST', headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
-          body: JSON.stringify({voto, commento})});
+          body: JSON.stringify({voto, commento, foto})});
         d = await r.json().catch(()=>({}));
       } catch(e) { r = null; }
       ripristina();
       if (!r || !r.ok) { toast((d && d.detail) || 'Operazione non riuscita, riprova', 7000); return; }
       segnaOrdine(o, {mioVoto: voto, mioCommento: commento,
+        mioFoto: Array.isArray(d.foto) ? d.foto : (o.mioFoto || []),
         mioModificato: Math.floor(Date.now()/1000),
         mioGesti: Object.assign({}, o.mioGesti || {}, {modifica: false})});
-      fbModifica = 0; stellaScelta = 0;
+      fbModifica = 0; stellaScelta = 0; fbFoto = [];
       toast('✏️ Feedback modificato');
       ridisegnaOrdine(o);
     }});
@@ -64103,17 +64124,21 @@ function apriFotoRecensione(img, j){
   if (lista.length) apriLightbox(j, lista);
 }
 
-function fbScelteHTML(){
+function fbScelteHTML(posti){
   const scelte = fbFoto.map((f, j)=> f.startsWith('caricando:')
     ? `<div class="fb-scelta" aria-label="Preparo la foto">⏳</div>`
     : `<div class="fb-scelta"><img src="${esc(f)}" alt="Foto ${j+1}"><button type="button" aria-label="Togli la foto ${j+1}" onclick="fbTogliFoto(${j})">✕</button></div>`).join('');
-  return scelte + (fbFoto.length < MAX_FOTO_RECENSIONE
-    ? `<button type="button" class="btn ghost mini" onclick="el('fbFotoFile').click()">📷 ${fbFoto.length?'Un\'altra foto':`Aggiungi foto (facoltative, max ${MAX_FOTO_RECENSIONE})`}</button>`
+  return scelte + (fbFoto.length < posti
+    ? `<button type="button" class="btn ghost mini" onclick="el('fbFotoFile').click()">📷 ${fbFoto.length?'Un\'altra foto':`Aggiungi foto (facoltative, max ${posti})`}</button>`
     : '');
+}
+/* PURA: la coda della conferma, quando si mandano foto */
+function fbFotoPubblicheTesto(n){
+  return n ? ` ${n===1?'La foto sarà pubblica':`Le ${n} foto saranno pubbliche`}.` : '';
 }
 function fbRidisegnaFoto(){
   const box = el('fbScelte');
-  if (box) box.innerHTML = fbScelteHTML();
+  if (box) box.innerHTML = fbScelteHTML(fbPostiFoto(currentOrder));
 }
 function fbTogliFoto(j){
   haptic();
@@ -64132,7 +64157,7 @@ async function fbFotoScelte(input){
     return;
   }
   for (const file of files){
-    if (fbFoto.length >= MAX_FOTO_RECENSIONE) { toast(`Massimo ${MAX_FOTO_RECENSIONE} foto`); break; }
+    if (fbFoto.length >= fbPostiFoto(currentOrder)) { toast(`Massimo ${MAX_FOTO_RECENSIONE} foto`); break; }
     const segn = 'caricando:' + Math.random();
     fbFoto.push(segn);
     fbRidisegnaFoto();
@@ -64166,9 +64191,7 @@ async function inviaFeedback(btn){
     titolo: 'Invii questo feedback?',
     /* (14 nov 2026) la frase dice la finestra vera, o il definitivo di
        prima se il server non ne manda una */
-    corpo: testoFinestraFeedback(o.fbGiorni, 'm') + (foto.length
-      ? ` ${foto.length===1?'La foto sarà pubblica':`Le ${foto.length} foto saranno pubbliche`}.`
-      : ''),
+    corpo: testoFinestraFeedback(o.fbGiorni, 'm') + fbFotoPubblicheTesto(foto.length),
     etichetta: '⭐ Invia',
     poi: async () => {
   if (DEMO) {

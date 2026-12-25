@@ -105534,3 +105534,17 @@ DA DOVE. Il giro di Natale (4 cacciatori, 3 verificatori, solo sorgente) ha tenu
 3. UN'OFFERTA ACCETTATA USATA DUE VOLTE FRA LIGHTNING E ON-CHAIN (basso; c'era dal 9 dic, cantiere offerta-onchain). Ordine Lightning con l'offerta, annullato (la fattura resta pagabile, scelta del 13 ott), indirizzo on-chain con la stessa offerta, poi la vecchia fattura pagata entro 15 minuti: `_accordo_gia_speso` guardava solo `offerte.ordine_id`, che l'indirizzo non scrive, e con lo stock per due nasceva una seconda vendita a quella cifra; poi i bitcoin davano la prima. COSA CAMBIA. Un'offerta accettata tenuta da un indirizzo on-chain vivo (`_offerta_onchain_viva`) è spesa: la lapide pagata va a rimborso, come quando la tiene una fattura. RESPINTO dal verificatore, e non toccato: l'indirizzo scaduto con le monete in mempool, perché offerta e indirizzo durano 24 ore tutti e due (tornerebbe vero solo con `ORE_PAGAMENTO_OFFERTA` sopra 24 sul VPS).
 
 PROVATO. `prove_limiti_richieste` (la sessione di un corpo, la velocità, chi esce), `prove_accordo_una_volta` (l'indirizzo vivo tiene l'offerta, annullato o scaduto no), `collaudo_limiti_richieste` (due corpi fermi a metà e uno vero: passa quello vero, i fermi 503, i conti a zero; una sessione oltre i suoi byte 429), `collaudo_hold_mercatino` scena 11 (due sotto il tetto sospese le loro ore, la terza saldata al giro dopo e senza avviso). Controprove rosse una per una: l'accordo senza l'indirizzo, il «chi» con l'intestazione intera, nessuno sfrattato, nessun tetto per chi, nessun tetto ai sospesi. Mai provato dal vivo.
+
+## Foto anche modificando il feedback (25 dic 2026, #99; Andrea: «modifica stelle e commento, si potrebbe anche allegare una foto?», «fallo e basta»)
+
+COM'ERA. La modifica (14 nov) era di stelle e parole: le foto restavano com'erano, perché su Blossom un caricamento non si ritira davvero. Chi si accorgeva dopo di voler mostrare l'oggetto non poteva più.
+
+COSA CAMBIA. Il perché del 14 nov vale per TOGLIERE una foto, non per metterne: nella modifica del feedback del mercatino ora se ne aggiungono, fino a 3 in tutto. Quelle già messe restano, si vedono nel modulo e contano nel tetto; a tre il bottone non c'è e la frase resta quella di prima. Restano la modifica unica, i 7 giorni e l'avviso a chi lo ha ricevuto, che in più dice «📷 Ci sono foto nuove.» (senza, con le stesse stelle e lo stesso commento non si capiva cosa fosse cambiato). Le recensioni P2P non hanno foto, come prima.
+
+COME. `modifica_feedback` prende `foto` (facoltativo: un client di ieri non la manda e niente si tocca). `_vaglia_modifica_feedback` è il controllo unico, chiesto prima di caricare e dentro il lock. Il caricamento è uscito da `lascia_feedback` in `_carica_foto_recensione`, che serve tutte e due. Una modifica che non passa toglie da Blossom solo le foto che la recensione non ha: con due tocchi insieme il secondo perde, ma i suoi file sono gli stessi che il primo ha appena scritto. Nel client `fbSceltaFotoHTML` e `fbPostiFoto`, comuni ai due moduli.
+
+SCARTATO. Togliere o cambiare una foto già messa (Blossom non dimentica); per farlo resta «Cancella», che le chiede via.
+
+PROVATO. `collaudo_foto_recensioni` scena 9, `prove_feedback_modificabile`, con le controprove. Mai visto sul telefono vero.
+
+NOTATO, NON TOCCATO. Il primo feedback mandato due volte nello stesso istante con la stessa foto: la richiesta che perde toglie da Blossom le foto, che sono anche quelle della vincente.

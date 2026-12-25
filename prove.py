@@ -120165,6 +120165,10 @@ def prove_feedback_confermato():
                   + "\n}\n"
                   + pezzo_js(mini, "function fbScelteHTML(", "\n}\n")
                   + "\n}\n"
+                  # la scelta delle foto, comune al modulo nuovo e alla
+                  # modifica (25 dic 2026)
+                  + _fn_js(mini, "function fbSceltaFotoHTML(o, chi){")
+                  + _fn_js(mini, "function fbPostiFoto(o){")
                   # la modifica dei feedback (14 nov 2026): lo stato del
                   # modulo di modifica, le stelle comuni e le tre pure
                   + "let fbModifica=0,stellaScelta=0;\n"
@@ -198915,15 +198919,17 @@ console.log(JSON.stringify(c));
 
 
 def gesti_feedback_js(mini):
-    """LE TRE PURE DELLA MODIFICA DEI FEEDBACK (14 nov 2026): la frase
-    della finestra, la data «fino al» e i due bottoni. Per i banchi che
+    """LE PURE DELLA MODIFICA DEI FEEDBACK (14 nov 2026): la frase
+    della finestra, la data «fino al», i due bottoni e (25 dic 2026) la
+    coda della conferma quando si mandano foto. Per i banchi che
     disegnano il riquadro del mercatino o della recensione P2P: da
     quel giorno li chiamano tutti e due. Vuole `esc` solo se il banco
     lo chiede per altro (queste non lo usano)."""
     return "".join(_fn_js(mini, f) for f in (
         "function testoFinestraFeedback(giorni, genere){",
         "function fineFinestraFeedback(fino){",
-        "function gestiFeedbackHTML(g, apri, cancella, genere){"))
+        "function gestiFeedbackHTML(g, apri, cancella, genere){",
+        "function fbFotoPubblicheTesto(n){"))
 
 
 def prove_recensioni_ricevute():
@@ -199330,8 +199336,11 @@ def prove_feedback_modificabile():
         c = codice(pezzo(nome))
         prova(f"{nome}: la riga si rilegge DENTRO il lock, e il gesto "
               "passa dal giudice", True,
+              # la modifica del mercatino la legge anche prima, per non
+              # caricare foto a vuoto (#99): conta quella dopo il lock
               c.index('con.execute("BEGIN IMMEDIATE")')
-              < c.index(cerca) and
+              < c.index(cerca, c.index("BEGIN IMMEDIATE"))
+              < c.index("con.commit()") and
               ("_cambia_feedback(con, f" in c or "_ritira_feedback(con, f" in c)
               and "_avvisi_gesto_feedback(f, user" in c
               and c.index("con.commit()") < c.index("_avvisi_gesto_feedback"))
@@ -199391,6 +199400,14 @@ def prove_feedback_modificabile():
           [True, True],
           ["${esc(o.mioCommento||'')}</textarea>" in pan,
            "esc(mia.commento || '') + '</textarea>'" in mrp])
+    # (25 dic 2026, #99) le foto anche nella modifica: in piu', mai in meno
+    mod = codice(pezzo("modifica_feedback"))
+    prova("la modifica vaglia PRIMA di caricare le foto, e carica prima "
+          "del lock", True,
+          mod.index("_vaglia_modifica_feedback(f") < mod.index(
+              "_carica_foto_recensione(") < mod.index('"BEGIN IMMEDIATE"'))
+    prova("...e il giudice dentro il lock e' lo stesso", True,
+          "_vaglia_modifica_feedback(f, adesso, len(nuove))" in cam)
     prova("i due riquadri usano le stesse pure", [True, True],
           ["gestiFeedbackHTML(g, 'apriModificaFeedback()', "
            "'cancellaFeedback(this)', 'm')" in pan,
@@ -199425,14 +199442,40 @@ out.gesto = [gestoRecensioneP2P(Object.assign({}, K, {recensione: 'ritirata'}), 
              gestoRecensioneP2P(K, {si: false, motivo: 'ritirata'}),
              gestoRecensioneP2P(K, {si: false, motivo: 'ignota'}),
              gestoRecensioneP2P(K, {si: true})];
+/* la modifica di un feedback con 0, 1 e 3 foto gia' messe */
+const esc = s => String(s);
+let fbModifica = 5, stellaScelta = 0, fbFoto = [], fbFotoOrdine = 5;
+const MAX_FOTO_RECENSIONE = 3;
+out.foto = [0, 1, 3].map(n => {
+  const h = feedbackPanel({id: 5, role: 'buyer', mioVoto: 5, mioCommento: 'Top!',
+    mioFoto: Array(n).fill('https://b/x.jpg'), mioGesti: {modifica: true, cancella: true, fino: F}});
+  return [h.indexOf('Modifica il feedback') >= 0, (h.match(/<img /g) || []).length,
+          (h.match(/facoltative, max (\d)/) || [])[1] || '', h.indexOf('id="fbFotoFile"') >= 0,
+          h.indexOf('e aggiungere foto <b>') >= 0, h.indexOf('già messe restano') >= 0,
+          h.indexOf('Le foto restano come sono') >= 0];
+});
+out.pubbliche = [fbFotoPubblicheTesto(0), fbFotoPubblicheTesto(1), fbFotoPubblicheTesto(2)];
 console.log(JSON.stringify(out));
 """
+    js = "".join(_fn_js(mini, f) for f in (
+        "function feedbackPanel(o){", "function moduloStelleFeedback(){",
+        "function fotoRecensioneHTML(lista){", "function fbScelteHTML(posti){",
+        "function fbSceltaFotoHTML(o, chi){", "function fbPostiFoto(o){")) + js
     r = _sp.run([node, "-e", js], capture_output=True, text=True,
                 encoding="utf-8")
     try:
         out = _js.loads((r.stdout or "").strip())
     except Exception:
         out = {"errore": r.stderr[-400:]}
+        print("     node:", out["errore"])
+    prova("la modifica fa aggiungere foto fino a 3 in tutto, mostra quelle "
+          "gia' messe, e a tre non ne chiede altre",
+          [[True, 0, "3", True, True, False, False],
+           [True, 1, "2", True, True, True, False],
+           [True, 3, "", False, False, False, True]], out.get("foto"))
+    prova("la conferma dice che le foto nuove saranno pubbliche",
+          ["", " La foto sarà pubblica.", " Le 2 foto saranno pubbliche."],
+          out.get("pubbliche"))
     prova("le frasi della finestra: giorni veri, il genere giusto, il "
           "definitivo di prima a zero",
           ["Potrai modificarlo una volta o cancellarlo entro 7 giorni, poi "
