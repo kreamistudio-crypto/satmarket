@@ -509,6 +509,34 @@ def main():
     prova("un'ora gia' passata a chi compra non si scrive", 0,
           len(banco.DETTO))
 
+    # ============ 11. IL TETTO DEI SOSPESI (25 dic 2026, giro 14) =======
+    print("\n[11. i sats in sospeso tutti insieme hanno un tetto]")
+    con = SRV.db()       # si parte senza sospesi
+    con.execute("UPDATE mercatino_hold SET stato='saldata' "
+                "WHERE stato IN ('tenuta','saldando')")
+    con.commit()
+    con.close()
+    SRV.HOLD_SOSPESI_TETTO_SATS = 120_000
+    banco.DETTO.clear()
+    _a, ha = nuova(ids[1])
+    _b, hb = nuova(ids[1])
+    lunghe = [riga_hold(x)["salda_entro"] - time.time() > 5 * 3600 for x in (ha, hb)]
+    prova("sotto il tetto (due da 50.000 su 120.000): sospese le sue ore, "
+          "e chi compra lo sa", ([True, True], 2),
+          (lunghe, len([t for _u, t in banco.DETTO if "sospeso.</b>" in t])))
+    banco.DETTO.clear()
+    _c, hc = nuova(ids[1])
+    r = riga_hold(hc)
+    prova("la terza passerebbe il tetto: si salda al giro dopo, niente "
+          "avviso di sospeso", ("tenuta", True, 0),
+          (r["stato"], r["salda_entro"] <= time.time(),
+           len([t for _u, t in banco.DETTO if "sospeso.</b>" in t])))
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("...e il giro la salda, le altre due restano in sospeso",
+          ("saldata", "tenuta", "tenuta"),
+          (riga_hold(hc)["stato"], riga_hold(ha)["stato"], riga_hold(hb)["stato"]))
+    SRV.HOLD_SOSPESI_TETTO_SATS = 150_000
+
     # ============ 9. LEVA SPENTA =======================================
     print("\n[9. leva spenta]")
     SRV.MERCATINO_HOLD_ATTIVO = False

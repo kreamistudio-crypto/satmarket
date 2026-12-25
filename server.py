@@ -56,7 +56,7 @@ import warnings
 import unicodedata
 import urllib.request
 import zipfile
-from collections import defaultdict
+from collections import defaultdict, deque
 from typing import NamedTuple
 from urllib.parse import parse_qsl, urlparse
 
@@ -3233,6 +3233,9 @@ ROTTE_CORPO_PICCOLO = (("/api/login/", CORPO_LOGIN_MAX),
                        ("/api/bitpost/webhook", CORPO_LOGIN_MAX),
                        ("/api/woo/cassa", 16 * 1024))
 CORPI_FOTO_PER_CHI = 4       # caricamenti grandi insieme della stessa sessione
+# (25 dic 2026, giro 14 dell'audit) e i loro byte insieme: due richieste
+# da 128 MB mandate a gocce bastavano a riempire il tetto di tutti
+CORPI_FOTO_BYTE_PER_CHI = CORPO_MAX
 MSG_CORPO_FILE = "Foto o file troppo pesanti: riducili e riprova"
 MSG_CORPO = "Richiesta troppo grande"
 MSG_CORPO_LENTO = ("Il caricamento si è fermato o è troppo lento: controlla "
@@ -3240,6 +3243,44 @@ MSG_CORPO_LENTO = ("Il caricamento si è fermato o è troppo lento: controlla "
 MSG_CORPI_TROPPI = "Troppi caricamenti in corso: riprova fra qualche minuto"
 _CORPI_FOTO = {"byte": 0}         # byte di foto e file in memoria adesso
 _CORPI_DI: dict = {}              # chi -> richieste che stanno ancora arrivando
+_CORPI_BYTE_DI: dict = {}         # chi -> byte di foto e file in memoria
+# i corpi di foto e file che stanno ancora arrivando: id -> il loro stato
+# (byte, chi, i pezzi degli ultimi secondi, il segnale dello sfratto)
+_CORPI_IN_ARRIVO: dict = {}
+CORPO_FINESTRA_S = 30             # la velocita' si misura su questi secondi
+
+
+def _velocita_corpo(pezzi, adesso: float, nato: float) -> float:
+    """PURA: i byte al secondo di un corpo negli ultimi CORPO_FINESTRA_S
+    secondi, o da quando e' nato se e' piu' giovane (`pezzi` =
+    [(quando, byte)], si accorcia qui). Chi manda a gocce va piano;
+    chi carica davvero, anche appena partito, va veloce."""
+    while pezzi and pezzi[0][0] < adesso - CORPO_FINESTRA_S:
+        pezzi.popleft()
+    durata = adesso - max(nato, adesso - CORPO_FINESTRA_S)
+    return sum(b for _t, b in pezzi) / max(durata, 0.1)
+
+
+def _chi_sfrattare(arrivo: dict, mio, mia: float, di_troppo: int,
+                   adesso: float) -> list:
+    """PURA: quali corpi in arrivo lasciano il posto, quando il tetto di
+    tutti e' pieno (25 dic 2026, giro 14 dell'audit). Prima usciva
+    l'ultimo arrivato, e chi mandava due corpi a gocce teneva fermi i
+    caricamenti di tutti: ora escono i piu' lenti (la velocita' di
+    adesso: chi e' fermo da un po' va a zero), e solo quelli piu' lenti
+    di chi sta arrivando. [] = non basta: esce lui."""
+    for v in arrivo.values():
+        v["velocita"] = _velocita_corpo(v["pezzi"], adesso, v["nato"])
+    lenti = sorted(((v["velocita"], k) for k, v in arrivo.items()
+                    if k != mio and not v["sfrattato"] and v["velocita"] < mia),
+                   key=lambda x: x[0])
+    fuori, liberi = [], 0
+    for _v, k in lenti:
+        if liberi >= di_troppo:
+            break
+        fuori.append(k)
+        liberi += arrivo[k]["byte"]
+    return fuori if liberi >= di_troppo else []
 
 
 def _tetto_corpo(percorso: str) -> tuple[int, bool]:
@@ -3252,6 +3293,31 @@ def _tetto_corpo(percorso: str) -> tuple[int, bool]:
         if percorso.startswith(inizio):
             return min(tetto, CORPO_NORMALE_MAX), False
     return CORPO_NORMALE_MAX, False
+
+
+def _segno_sessione(testa: dict) -> str:
+    """PURA: la sessione di una richiesta, per contarne i corpi (25 dic
+    2026, giro 14 dell'audit). Prima si contava l'intestazione intera, e
+    bastava un cookie in piu' o i campi dell'initData in un altro ordine
+    (la firma li riordina) per sembrare un altro: ora conta la persona
+    dell'initData, o il valore del cookie della sessione. '' = nessuna
+    sessione: si conta l'IP."""
+    init = testa.get(b"x-tg-init-data") or b""
+    if init:
+        try:
+            campi = dict(parse_qsl(init.decode("latin-1"),
+                                   keep_blank_values=True))
+            uid = json.loads(campi.get("user") or "{}").get("id")
+            if isinstance(uid, int) and not isinstance(uid, bool):
+                return f"tg:{uid}"
+        except (ValueError, AttributeError, TypeError):
+            pass
+        return "i:" + init.decode("latin-1")
+    for pezzo in (testa.get(b"cookie") or b"").decode("latin-1").split(";"):
+        nome, _, valore = pezzo.strip().partition("=")
+        if nome == "barattolo_sessione" and valore:
+            return "c:" + valore
+    return ""
 
 
 class _CorpoRifiutato(Exception):
@@ -3299,9 +3365,29 @@ class TettoCorpo:
         in_memoria = grande and percorso != "/api/import/zip"
         tempo = CORPO_FOTO_TEMPO_S if grande else CORPO_NORMALE_TEMPO_S
         letti, atteso, intero, partita, rifiuto = 0, 0.0, False, False, None
+        # i byte in memoria di chi (resta anche quando `chi` si chiude:
+        # la rotta li tiene finche' non ha risposto)
+        mio = object()
+        mio_st = {"nato": time.monotonic(), "byte": 0, "chi": chi, "pezzi": deque(),
+                 "velocita": 0.0, "sfrattato": False,
+                 "sfratto": asyncio.Event()}
+        if in_memoria:
+            _CORPI_IN_ARRIVO[mio] = mio_st
+
+        def scarica(st):
+            """Toglie dai conti i byte in memoria di un corpo, una volta."""
+            if st["byte"]:
+                _CORPI_FOTO["byte"] -= st["byte"]
+                if st["chi"]:
+                    _CORPI_BYTE_DI[st["chi"]] = (
+                        _CORPI_BYTE_DI.get(st["chi"], 0) - st["byte"])
+                    if _CORPI_BYTE_DI[st["chi"]] <= 0:
+                        _CORPI_BYTE_DI.pop(st["chi"], None)
+                st["byte"] = 0
 
         def arrivato():
             nonlocal chi
+            _CORPI_IN_ARRIVO.pop(mio, None)
             if chi:
                 _CORPI_DI[chi] -= 1
                 if _CORPI_DI[chi] <= 0:
@@ -3321,11 +3407,28 @@ class TettoCorpo:
             if intero:
                 return await receive()    # il corpo c'e' tutto: qui si aspetta altro
             prima = time.monotonic()
-            try:
-                msg = await asyncio.wait_for(
-                    receive(), max(0.01, min(CORPO_PAUSA_MAX_S, tempo - atteso)))
-            except asyncio.TimeoutError:
-                basta(408, MSG_CORPO_LENTO)
+            pausa = max(0.01, min(CORPO_PAUSA_MAX_S, tempo - atteso))
+            if not in_memoria:
+                try:
+                    msg = await asyncio.wait_for(receive(), pausa)
+                except asyncio.TimeoutError:
+                    basta(408, MSG_CORPO_LENTO)
+            else:
+                # chi arriva piu' veloce puo' sfrattarlo mentre aspetta
+                arriva = asyncio.ensure_future(receive())
+                sveglia = asyncio.ensure_future(mio_st["sfratto"].wait())
+                try:
+                    await asyncio.wait({arriva, sveglia}, timeout=pausa,
+                                       return_when=asyncio.FIRST_COMPLETED)
+                finally:
+                    sveglia.cancel()
+                    if not arriva.done():
+                        arriva.cancel()
+                if mio_st["sfrattato"]:
+                    basta(503, MSG_CORPI_TROPPI)
+                if not arriva.done() or arriva.cancelled():
+                    basta(408, MSG_CORPO_LENTO)
+                msg = arriva.result()
             atteso += time.monotonic() - prima
             if msg.get("type") != "http.request":
                 intero = True
@@ -3334,11 +3437,31 @@ class TettoCorpo:
             peso = len(msg.get("body") or b"")
             letti += peso
             if in_memoria:
+                adesso = time.monotonic()
+                mio_st["byte"] += peso
                 _CORPI_FOTO["byte"] += peso
+                if mio_st["chi"]:
+                    _CORPI_BYTE_DI[mio_st["chi"]] = (
+                        _CORPI_BYTE_DI.get(mio_st["chi"], 0) + peso)
+                mio_st["pezzi"].append((adesso, peso))
+                mio_st["velocita"] = _velocita_corpo(mio_st["pezzi"], adesso,
+                                                     mio_st["nato"])
             if letti > tetto:
                 basta(*troppo)
+            if (in_memoria and mio_st["chi"] and _CORPI_BYTE_DI.get(
+                    mio_st["chi"], 0) > CORPI_FOTO_BYTE_PER_CHI):
+                basta(429, MSG_CORPI_TROPPI)
             if in_memoria and _CORPI_FOTO["byte"] > CORPI_FOTO_INSIEME_BYTE:
-                basta(503, MSG_CORPI_TROPPI)
+                fuori = _chi_sfrattare(
+                    _CORPI_IN_ARRIVO, mio, mio_st["velocita"],
+                    _CORPI_FOTO["byte"] - CORPI_FOTO_INSIEME_BYTE, adesso)
+                if not fuori:
+                    basta(503, MSG_CORPI_TROPPI)
+                for k in fuori:
+                    altro = _CORPI_IN_ARRIVO[k]
+                    altro["sfrattato"] = True
+                    scarica(altro)        # la sua rotta li butta fra un attimo
+                    altro["sfratto"].set()
             if not msg.get("more_body"):
                 intero = True
                 arrivato()
@@ -3359,7 +3482,7 @@ class TettoCorpo:
         finally:
             arrivato()
             if in_memoria:
-                _CORPI_FOTO["byte"] -= letti
+                scarica(mio_st)
         if rifiuto and not partita:
             await self._rifiuta(send, *rifiuto)
 
@@ -3369,9 +3492,9 @@ class TettoCorpo:
         foto (dove l'accesso si controlla prima di leggere), l'IP sulle
         altre. '' = non si sa (l'onion), e allora non si conta."""
         if grande:
-            segno = testa.get(b"x-tg-init-data") or testa.get(b"cookie") or b""
+            segno = _segno_sessione(testa)
             if segno:
-                return "s:" + hashlib.sha256(segno).hexdigest()
+                return "s:" + hashlib.sha256(segno.encode()).hexdigest()
         ip = _ip_di(Request(scope))
         return ("f:" if grande else "ip:") + ip if ip else ""
 
@@ -19794,6 +19917,14 @@ HOLD_LND_DELTA = 12               # `invoices.holdexpirydelta` di serie
 HOLD_MARGINE_BLOCCHI = 18         # piu' i nostri, per un giro saltato
 HOLD_MINUTI_BLOCCO = 7            # prudente: i blocchi a volte corrono
 HOLD_BLOCCHI_IGNOTI = 80          # se LND non dice i blocchi dell'HTLC
+# (25 dic 2026, giro 14 dell'audit) I SATS IN SOSPESO TUTTI INSIEME: oltre
+# questa somma una hold appena tenuta si salda al giro dopo, come prima
+# del 24 dic. Senza tetto, due account d'accordo (uno compra un annuncio
+# grosso, l'altro annulla prima del saldo, e via di nuovo) tenevano
+# occupato per ore l'ingresso dei canali del nodo, gratis. 150.000 e' il
+# numero di CANTIERI («Il pagamento in sospeso dura le sue ore»,
+# LIQUIDITA'): oltre, da Phoenix un pagamento grosso non entra piu'.
+HOLD_SOSPESI_TETTO_SATS = 150_000
 _mhold_lucchetti: dict = {}
 # I SATS CHE LA CASSAFORTE NON HA ANCORA (24 dic 2026, cantiere
 # margine-hold): un ordine pagato con una hold e' 'locked' da subito, ma
@@ -19940,6 +20071,17 @@ async def _mhold_lnd(h: str) -> dict:
     return d or {}
 
 
+def _mhold_sospesi_sats() -> int:
+    """I sats delle hold gia' tenute (o che si stanno saldando) adesso."""
+    con = db()
+    try:
+        r = con.execute("SELECT COALESCE(SUM(sats),0) AS n FROM mercatino_hold "
+                        "WHERE stato IN ('tenuta','saldando')").fetchone()
+        return int(r["n"] or 0)
+    finally:
+        con.close()
+
+
 async def _mhold_tenuta(h: str) -> bool:
     """Il gancio di `invoice_pagata` per le hold del mercatino: vero se
     i sats sono fermi per noi (tenuta) o gia' nostri (saldata)."""
@@ -19966,6 +20108,8 @@ async def _mhold_tenuta(h: str) -> bool:
         base = min(presi) if presi else adesso
         entro = hold_salda_entro(base, MERCATINO_HOLD_ORE,
                                  riga["scade_bolt11"], d.get("htlcs"))
+        if _mhold_sospesi_sats() + int(riga["sats"] or 0) > HOLD_SOSPESI_TETTO_SATS:
+            entro = adesso                # niente sospeso: il giro dopo salda
         if _mhold_cambia(h, ("aperta",), "tenuta", tenuta_il=adesso,
                         salda_entro=entro):
             print(f"⏳ Pagamento in sospeso {h[:12]}… (ordine "
@@ -142171,6 +142315,12 @@ def _accordo_gia_speso(con, o) -> bool:
                         (off_id,)).fetchone()
         if (f and f["stato"] in ("accettata", "conclusa")
                 and f["ordine_id"] not in (0, o["id"])):
+            return True
+        # (25 dic 2026, giro 14 dell'audit) o in mano a un indirizzo
+        # on-chain che aspetta i bitcoin: quello l'offerta non la scrive
+        # in `offerte.ordine_id`, e la lapide pagata dopo diventava una
+        # seconda vendita a quella cifra
+        if f and f["stato"] == "accettata" and _offerta_onchain_viva(con, off_id):
             return True
     return False
 
