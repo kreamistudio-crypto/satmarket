@@ -82705,6 +82705,41 @@ async def _consegna_codici(con, o, d: dict) -> dict:
             "documento": False}
 
 
+MSG_CONTENUTO_RIMBORSATO = ("Il rimborso di questo ordine è deciso: il "
+                            "contenuto digitale non si legge più")
+
+
+def _rimborso_deciso(con, o) -> bool:
+    """I sats di quest'ordine tornano a chi compra: gia' usciti, in
+    attesa di un recapito, in pagamento, o (on-chain) con la prima firma
+    verso di lui gia' messa da Barattolo o da chi vende. LA REGOLA (25
+    dic 2026, cantiere codice-dopo-rimborso): da qui chi compra non
+    legge piu' il contenuto digitale — o i sats o il bene. Una disputa o
+    un reso ancora da decidere non sono un rimborso. Se un moderatore
+    riapre il caso e i sats vanno a chi vende, si torna a leggere."""
+    if o["stato"] in ("confirmed", "released"):
+        return False
+    if o["stato"] in ("refund", "refunded"):
+        return True
+    if (_campo(o, "payout_verso") == "compratore"
+            and _campo(o, "payout_stato") in ("da_riprovare", "in_volo",
+                                              "incerto", "uscito")):
+        return True
+    if (_campo(o, "cassaforte") or "") != CASSAFORTE_ONCHAIN:
+        return False
+    oc = _onchain_di_ordine(con, o["id"])
+    return bool(oc and (oc["stato"] == "rimborsato"
+                        or oc["proposta_verso"] == "compratore"))
+
+
+async def _aspetta_uscita(ordine_id: int):
+    """Se una decisione sui sats dell'ordine e' in corso, aspetta che sia
+    scritta. Chi chiama rilegge la riga SUBITO dopo, senza altri await in
+    mezzo: cosi' quel che legge e' lo stato vero."""
+    async with _lucchetti_ordine[ordine_id]:
+        pass
+
+
 async def _leggi_codici(con, o, user, admin_disputa: bool, req) -> dict:
     """La lettura di un ordine a riquadri: il ramo di
     `leggi_contenuto_digitale`. Chiude lei `con`.
@@ -82714,7 +82749,9 @@ async def _leggi_codici(con, o, user, admin_disputa: bool, req) -> dict:
     (shipped -> delivered, `consegnato`). Gli altri si aprono solo da
     «Funziona» (`codice_funziona`), mai da qui: una lettura non apre
     niente, nemmeno in disputa — un codice mai visto e' proprio quel
-    che torna a chi vende se la disputa divide i sats.
+    che torna a chi vende se la disputa divide i sats. A RIMBORSO
+    DECISO gli restano i soli codici pagati a chi vende
+    (`codici_venditore`): quelli rimborsati no, nemmeno se gia' aperti.
     CHI VENDE li rilegge tutti, senza effetti. IL MODERATORE, negli
     stati di disputa, vede solo quelli aperti: decide su quelli."""
     ordine_id = o["id"]
@@ -82722,6 +82759,11 @@ async def _leggi_codici(con, o, user, admin_disputa: bool, req) -> dict:
     compratore = user["id"] == o["compratore_id"]
     venditore = user["id"] == o["venditore_id"]
     concluso = o["stato"] in ("confirmed", "released")
+    rimborsato = compratore and _rimborso_deciso(con, o)
+    pagati = int(_campo(o, "codici_venditore", 0) or 0)
+    if rimborsato and not pagati:
+        con.close()
+        raise HTTPException(409, MSG_CONTENUTO_RIMBORSATO)
     prima_volta = (compratore and o["stato"] == "shipped"
                    and not int(o["codici_aperti"] or 0))
     lettura_tarda = (compratore and not prima_volta and concluso
@@ -82754,6 +82796,8 @@ async def _leggi_codici(con, o, user, admin_disputa: bool, req) -> dict:
     def si_vede(k):
         if venditore:
             return True
+        if rimborsato:
+            return k <= min(aperti, pagati)
         if compratore:
             return concluso or k <= aperti
         return admin_disputa and k <= aperti
@@ -82827,6 +82871,7 @@ async def codice_funziona(ordine_id: int, req: Request,
         k = int(d.get("n") or 0)
     except (TypeError, ValueError):
         k = 0
+    await _aspetta_uscita(ordine_id)
     con = db()
     o = con.execute("SELECT * FROM ordini WHERE id=? AND compratore_id=?",
                     (ordine_id, user["id"])).fetchone()
@@ -82841,6 +82886,11 @@ async def codice_funziona(ordine_id: int, req: Request,
         con.close()
         raise HTTPException(409, _rifiuto_in_pagamento(o, "conferma"))
     n = int(o["codici_n"])
+    if k < n and _rimborso_deciso(con, o):
+        # il successivo non si apre su sats che stanno tornando; l'ultimo
+        # «Funziona» non mostra niente, e resta com'era
+        con.close()
+        raise HTTPException(409, MSG_CONTENUTO_RIMBORSATO)
     aperti = int(o["codici_aperti"] or 0)
     if k != aperti or int(o["codici_confermati"] or 0) != k - 1 or k < 1:
         con.close()
@@ -85377,11 +85427,19 @@ async def leggi_contenuto_digitale(ordine_id: int,
     lettura timbra `consegnato` in qualunque stato (lo stato NON si
     tocca: gli orologi del digitale guardano 'delivered'), lo scrive
     nel journal e, se l'ordine e' in disputa o gia' rimborsato, lo dice
-    ai moderatori."""
+    ai moderatori.
+    A RIMBORSO DECISO chi compra non legge piu' (`_rimborso_deciso`),
+    nemmeno quel che aveva gia' rivelato; il no sta PRIMA della ricevuta."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     con = db()
     o = con.execute("SELECT * FROM ordini WHERE id=?",
                     (ordine_id,)).fetchone()
+    if o and user["id"] == o["compratore_id"]:
+        con.close()
+        await _aspetta_uscita(ordine_id)
+        con = db()
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
     if not o or not o["contenuto_digitale"]:
         con.close()
         raise HTTPException(404, "Nessun contenuto digitale su questo ordine")
@@ -85395,6 +85453,9 @@ async def leggi_contenuto_digitale(ordine_id: int,
     # lettura, che apre al piu' il primo codice e mostra solo gli aperti
     if int(_campo(o, "codici_n", 0) or 0) > 0:
         return await _leggi_codici(con, o, user, admin_disputa, req)
+    if user["id"] == o["compratore_id"] and _rimborso_deciso(con, o):
+        con.close()
+        raise HTTPException(409, MSG_CONTENUTO_RIMBORSATO)
     rivelato = o["consegnato"]
     prima_volta = (user["id"] == o["compratore_id"]
                    and o["stato"] == "shipped")
@@ -85496,6 +85557,14 @@ async def leggi_foto_contenuto(ordine_id: int,
     con = db()
     o = con.execute("SELECT * FROM ordini WHERE id=?",
                     (ordine_id,)).fetchone()
+    rimborsato = False
+    if o and user["id"] == o["compratore_id"]:
+        con.close()
+        await _aspetta_uscita(ordine_id)
+        con = db()
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        rimborsato = _rimborso_deciso(con, o)
     con.close()
     admin_disputa = (o and e_admin(user["id"]) and o["stato"] in
                      ("dispute", "return_pending", "return_shipped", "refund"))
@@ -85504,6 +85573,9 @@ async def leggi_foto_contenuto(ordine_id: int,
         raise HTTPException(400, "Operazione non permessa")
     if not o["contenuto_file"]:
         raise HTTPException(404, "Nessuna immagine su questo ordine")
+    if rimborsato:
+        # la regola del testo: a rimborso deciso il bene non esce piu'
+        raise HTTPException(409, MSG_CONTENUTO_RIMBORSATO)
     if user["id"] == o["compratore_id"] and not o["consegnato"]:
         raise HTTPException(400, "Rivela prima il contenuto: l'immagine "
                                  "fa parte di quello che stai per rivelare.")

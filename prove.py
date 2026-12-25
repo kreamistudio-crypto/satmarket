@@ -10574,6 +10574,10 @@ def prove_chiusure_audit():
           True, 0 < rotta.find("_arriva_da_un_link(req)")
           < rotta.find("UPDATE ordini SET consegnato=?")
           < rotta.find("UPDATE ordini SET stato='delivered'"))
+    prova("...e a rimborso deciso dice di no PRIMA di ogni ricevuta (25 "
+          "dic 2026; il giro vero: `collaudo_chiusure_audit`)", True,
+          0 < rotta.find("_rimborso_deciso(con, o)")
+          < rotta.find("UPDATE ordini SET consegnato=?"))
     prova("...la lettura tarda timbra una volta sola e non tocca lo "
           "stato", True,
           '"UPDATE ordini SET consegnato=? WHERE id=? "' in rotta
@@ -12504,7 +12508,8 @@ def prove_contenuto_digitale_forma():
     # li ridisegna la stessa ridisegnaContenuto
     # NOVE dal 16 dic 2026: il pannello dell'ebook dell'autore
     # (pannelloEbook) e' un ramo in piu', con la stessa ancora
-    prova("ogni ramo del pannello digitale porta la sua ancora", 9,
+    # (25 dic 2026) il decimo: il contenuto di un ordine rimborsato
+    prova("ogni ramo del pannello digitale porta la sua ancora", 10,
           mini.count('<div class="payout" id="digPannello">'))
 
     # --- 2) CHI RIDISEGNA IN PLACE --------------------------------
