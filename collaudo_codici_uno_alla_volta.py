@@ -409,8 +409,10 @@ def scena_disputa_rimborso(aid, oid):
     prova("chi vende legge i suoi codici e l'incasso dei codici",
           (True, True, False), ("Ti è pagato 1 codice su 3" in v,
                                 "Codici incassati" in v, "spedizione" in v))
-    prova("chi compra continua a non vedere il codice 3",
-          [CODICI[0], CODICI[1], None], testi(leggi(oid, 111)))
+    prova("a rimborso deciso chi compra legge solo il codice pagato: il 2 "
+          "rimborsato e il 3 mai aperto no",
+          [CODICI[0], None, None], testi(leggi(oid, 111)))
+    prova("...chi vende li rilegge tutti", CODICI, testi(leggi(oid, 222)))
     prova("il libro mastro e' sano", "", ronda())
     alza("la decisione e' definitiva", lambda: decidi(oid, "venditore"),
          400, "")
@@ -428,6 +430,8 @@ def scena_disputa_venditore(aid):
     prova("due codici a chi vende, il terzo torna a chi compra",
           (2, [("compratore", o["prezzo_sats"] - quota), ("venditore", quota)]),
           (r.get("codici_venditore"), uscite()))
+    prova("chi compra tiene i due codici pagati, il 3 no",
+          [CODICI[0], CODICI[1], None], testi(leggi(oid, 111)))
     prova("il libro mastro e' sano", "", ronda())
 
 
@@ -443,6 +447,14 @@ def scena_disputa_primo(aid):
           ("refunded", 0, 0, [("compratore", o["prezzo_sats"])]),
           (o["stato"], o["spese_rese_sats"], o["codici_venditore"], uscite()))
     prova("lo stock risale di tutti e tre", s0 + 3, stock(aid))
+    alza("tutto rimborsato: chi compra non legge piu' niente",
+         lambda: leggi(oid, 111), 409, "non si legge più")
+    # il codice dopo non si apre su sats che stanno tornando
+    oid = pronto(aid)
+    db_esegui("UPDATE ordini SET payout_verso='compratore', "
+              "payout_stato='da_riprovare' WHERE id=?", oid)
+    alza("a rimborso deciso «Funziona» non apre il codice 2",
+         lambda: funziona(oid, 1), 409, "non si legge più")
 
 
 def scena_tutti(aid):

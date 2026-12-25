@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '14768d8324';
+const LINGUA_VER = '8b2af70aa8';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'c88f093f44';
+const LINGUA_VER_ES = '5c27f17216';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '7f6ac3326c';
-const LINGUA_VER_FR = '2cd7397437';
+const LINGUA_VER_DE = '6677c105a1';
+const LINGUA_VER_FR = '9e07b59077';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -77565,6 +77565,11 @@ async function markConsegnaMano(){
    pagina per non richiedere il server a ogni re-render. ---- */
 let contenutoRivelato = {};   // ordineId -> testo gia' caricato
 
+/* PURA: chi compra guarda un ordine rimborsato (o da rimborsare)? */
+function contenutoRimborsato(o){
+  return o.role==='buyer' && ['refund','refunded'].includes(o.state);
+}
+
 /* ---- L'EBOOK DELL'AUTORE (16 dic 2026, cantiere ebook-autore) ----
    Il file l'ha consegnato Barattolo all'incasso (`_ebook_dopo_incasso`),
    e dietro c'e' il digitale di sempre: la prima lettura di chi compra e'
@@ -77614,6 +77619,14 @@ async function scaricaEbook(btn){
 }
 function pannelloContenutoDigitale(o){
   if (o.consegnaScelta!=='digitale' || !o.contenutoPresente) return '';
+  /* A RIMBORSO DECISO chi compra non legge piu' il contenuto (25 dic
+     2026): lo dice il server, e qui non resta nemmeno la copia di
+     pagina. Dei codici restano i soli pagati a chi vende. */
+  if (contenutoRimborsato(o) && !o.codiciVenditore) return `
+    <div class="payout" id="digPannello">
+      <h4>↩️ Contenuto non più disponibile</h4>
+      <div class="hint">Il rimborso di questo ordine è deciso: il contenuto digitale non si legge più.</div>
+    </div>`;
   /* UN CODICE ALLA VOLTA (16 nov 2026): i riquadri hanno il loro */
   if (o.codiciN) return pannelloCodici(o);
   const testo = contenutoRivelato[o.id];
@@ -77805,6 +77818,8 @@ function pannelloCodici(o){
   const k = o.codiciAperti, ore = oreCodiceDiTurno(o);
   const vivo = o.state==='delivered';
   const righe = c.codici.map(x => {
+    if (contenutoRimborsato(o) && x.n > o.codiciVenditore) return `
+      <div class="hint" style="margin-top:12px"><b>Codice ${x.n}</b> · ↩️ rimborsato</div>`;
     if (x.testo === null || x.testo === undefined) return `
       <div class="hint" style="margin-top:12px"><b>Codice ${x.n}</b> · 🔒 ${o.role==='buyer' ? (o.state==='delivered' || o.state==='shipped' ? `si apre quando confermi il codice ${x.n-1}` : 'mai aperto') : 'mai aperto'}</div>`;
     const stato = x.confermato_il ? '✅ funziona'

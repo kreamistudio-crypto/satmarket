@@ -2368,3 +2368,9 @@ frase: Gli avvisi di Barattolo adesso arrivano anche su SimpleX, l'app di messag
 dove: Profilo → 🔔 Avvisi → «💬 Avvisi anche su SimpleX» → «Collega».
 leva: SIMPLEX_ATTIVO accesa di serie
 pubblico: no
+
+## 2026-12-25 · codice-dopo-rimborso
+frase: Quando un acquisto digitale viene rimborsato, il codice (o il file) non si legge più dall'ordine. Se l'ordine aveva più codici, restano visibili quelli pagati al venditore.
+dove: Ordini, la pagina di un acquisto digitale rimborsato, riquadro «↩️ Contenuto non più disponibile».
+leva: nessuna
+pubblico: no
