@@ -212685,12 +212685,12 @@ def prove_annullata_pagata():
         """)
         return vero
 
-    amb = {"time": _t}
+    amb = {"time": _t, "sqlite3": sqlite3}
     # (14 nov 2026, audit-offerte) il giudice chiede anche se
     # l'accordo e' gia' speso: i due pezzi nuovi, veri
     for nome in ("_campo", "_righe_ordine", "_riservati",
                  "_offerte_dell_ordine", "_accordo_gia_speso",
-                 "_perche_niente_vendita"):
+                 "_offerta_onchain_viva", "_perche_niente_vendita"):
         exec(pezzo(nome), amb)
     ora = int(_t.time())
 
@@ -213276,7 +213276,7 @@ def prove_accordo_una_volta():
     amb3 = {"time": _t, "sqlite3": sqlite3}
     for nome in ("_campo", "_righe_ordine", "_riservati",
                  "_offerte_dell_ordine", "_accordo_gia_speso",
-                 "_sbaratto_senza_scambio",
+                 "_offerta_onchain_viva", "_sbaratto_senza_scambio",
                  "_perche_niente_vendita", "_perche_annullata_pagata"):
         exec(pezzo(nome), amb3)
     ora = int(_t.time())
@@ -213327,6 +213327,27 @@ def prove_accordo_una_volta():
                           .fetchone()))[3])(mondo()))
     prova("un'offerta legata a QUESTO ordine non e' spesa", ("", False),
           giudica(lapide, lambda v: offerta(v, ordine=1)))
+
+    # (25 dic 2026, giro 14 dell'audit) l'offerta sciolta dalla lapide ma
+    # presa da un indirizzo on-chain che aspetta i bitcoin: quello non la
+    # scrive in `offerte.ordine_id`, e la lapide pagata dopo era una
+    # seconda vendita a quella cifra
+    def indirizzo(stato="attesa", scade=None):
+        def fai(v):
+            v.execute("CREATE TABLE IF NOT EXISTS onchain_ordini(id INTEGER "
+                      "PRIMARY KEY, offerta_id INT, annuncio_id INT, "
+                      "quantita INT, stato TEXT, scade INT, righe TEXT "
+                      "DEFAULT '')")
+            v.execute("INSERT INTO onchain_ordini(offerta_id,annuncio_id,"
+                      "quantita,stato,scade) VALUES(5,7,1,?,?)",
+                      (stato, ora + 3600 if scade is None else scade))
+        return fai
+    prova("...l'offerta libera ma presa da un indirizzo on-chain in attesa: "
+          "niente seconda vendita", ("esaurito", True),
+          giudica(lapide, offerta, indirizzo()))
+    prova("...un indirizzo annullato o scaduto non la tiene", [("", False)] * 2,
+          [giudica(lapide, offerta, indirizzo("annullato")),
+           giudica(lapide, offerta, indirizzo(scade=ora - 60))])
     prova("un'offerta decaduta, scaduta o ritirata non cambia niente: "
           "decide lo stock, come ieri", [("", False)] * 3,
           [giudica(lapide, lambda v, s=s: offerta(v, stato=s))
@@ -259855,9 +259876,49 @@ def prove_limiti_richieste():
     sentinelle sui posti dove i limiti sono appesi."""
     print("\n📏 I limiti delle richieste e delle foto da un link")
     i = _SORGENTE.index("CORPO_MAX = 128")
-    amb = {"re": re, "CORPO_NORMALE_MAX": 1024 * 1024}
+    from collections import deque
+    from urllib.parse import parse_qsl
+    amb = {"re": re, "CORPO_NORMALE_MAX": 1024 * 1024, "json": json,
+           "parse_qsl": parse_qsl}
     exec(_SORGENTE[i:_SORGENTE.index("class _CorpoRifiutato", i)], amb)
     tetto = amb["_tetto_corpo"]
+    # (25 dic 2026, giro 14 dell'audit) di chi e' un corpo: la persona,
+    # non l'intestazione intera
+    segno = amb["_segno_sessione"]
+    utente = 'user=%7B%22id%22%3A111%2C%22first_name%22%3A%22A%22%7D'
+    prova("la sessione di un corpo e' la persona dell'initData o il cookie "
+          "della sessione, in qualunque ordine e con qualunque cookie in piu'",
+          ["tg:111", "tg:111", "c:abc", "c:abc", "", "i:hash=x"],
+          [segno({b"x-tg-init-data": (utente + "&auth_date=1&hash=x").encode()}),
+           segno({b"x-tg-init-data": ("hash=x&" + utente + "&auth_date=1").encode()}),
+           segno({b"cookie": b"barattolo_sessione=abc"}),
+           segno({b"cookie": b"z=9; barattolo_sessione=abc; y=1"}),
+           segno({b"cookie": b"z=9"}),
+           segno({b"x-tg-init-data": b"hash=x"})])
+    vel = amb["_velocita_corpo"]
+    pezzi = deque([(0.0, 3_000_000), (95.0, 30_000), (99.0, 30_000)])
+    prova("la velocita' conta solo gli ultimi secondi", (2000.0, 2),
+          (vel(pezzi, 100.0, 0.0), len(pezzi)))
+    prova("...e un corpo appena nato si misura sulla sua vita, non su "
+          "mezzo minuto", 600_000.0,
+          vel(deque([(99.0, 300_000), (100.0, 300_000)]), 100.0, 99.0))
+    sfr = amb["_chi_sfrattare"]
+
+    def corpo(byte, v, fuori=False):
+        # v byte al secondo per gli ultimi trenta secondi, nato da tanto
+        return {"byte": byte, "nato": 0.0, "sfrattato": fuori,
+                "pezzi": deque([(100.0, v * 30)]), "velocita": 0.0}
+    arrivo = {"a": corpo(128, 10), "b": corpo(128, 20), "c": corpo(50, 500),
+              "d": corpo(100, 5, True), "io": corpo(30, 900)}
+    prova("a tetto pieno escono i piu' lenti, quanto basta, mai chi va piu' "
+          "veloce di chi arriva, mai due volte lo stesso",
+          (["a"], ["a", "b"], [], []),
+          (sfr(arrivo, "io", 900, 100, 101.0), sfr(arrivo, "io", 900, 200, 101.0),
+           sfr(arrivo, "io", 15, 200, 101.0), sfr(arrivo, "io", 900, 10_000, 101.0)))
+    corsi = {"c": corpo(50, 500), "io": corpo(30, 100)}
+    prova("...e chi e' fermo da piu' di mezzo minuto va a zero, anche se "
+          "prima era corso", ([], ["c"]),
+          (sfr(corsi, "io", 100, 40, 101.0), sfr(corsi, "io", 100, 40, 140.0)))
     mega = 1024 * 1024
     prova("il tetto e' piccolo di serie, largo solo dove passano foto o file",
           [(mega, False), (128 * mega, True), (128 * mega, True), (64 * mega, True),
@@ -260205,8 +260266,11 @@ def prove_audit_tornata_tutto():
     import hashlib as _hashlib
     import shutil
     i_t = sc.index("try:\n    from config import CORPO_NORMALE_MAX")
+    from collections import deque as _deque
+    from urllib.parse import parse_qsl as _parse_qsl
     amb = {"re": re, "asyncio": asyncio, "time": time, "json": json,
-           "hashlib": _hashlib, "Request": lambda s: s, "_ip_di": lambda r: ""}
+           "hashlib": _hashlib, "Request": lambda s: s, "_ip_di": lambda r: "",
+           "deque": _deque, "parse_qsl": _parse_qsl}
     exec(sc[i_t:sc.index("app.add_middleware(TettoCorpo)", i_t)], amb)
     amb["CORPO_NORMALE_MAX"] = 100
 

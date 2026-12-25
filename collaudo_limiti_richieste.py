@@ -398,6 +398,40 @@ def collaudo_corpi():
     leva("CORPI_FOTO_INSIEME_BYTE", 1_000_000)
     prova("oltre il tetto delle foto in arrivo insieme: si riprova dopo", 503,
           chiedi("/api/listings", pezzi)[0])
+
+    # (25 dic 2026, giro 14 dell'audit) DUE CORPI A GOCCE NON TENGONO FERMI
+    # GLI ALTRI: a tetto pieno escono i piu' lenti, non l'ultimo arrivato
+    print("\n[due caricamenti fermi a meta' non bloccano quelli veri]")
+    leva("CORPI_FOTO_INSIEME_BYTE", len(corpo) + 1_000_000)
+    fermi = []
+
+    def fermo():
+        fermi.append(chiedi("/api/listings", [b"x" * (len(corpo) // 2)],
+                            lungo=len(corpo), attesa=40)[0])
+    gocce = [threading.Thread(target=fermo) for _ in range(2)]
+    for g in gocce:
+        g.start()
+    fine = time.monotonic() + 10
+    while (SRV._CORPI_FOTO["byte"] < len(corpo) // 2 * 2
+           and time.monotonic() < fine):
+        time.sleep(0.05)
+    time.sleep(3)
+    stato, r = chiedi("/api/listings", pezzi, attesa=40)
+    for g in gocce:
+        g.join(40)
+    prova("il tetto e' pieno di due corpi fermi: quello vero passa, e i due "
+          "fermi escono col 503", (200, [503, 503]), (stato, sorted(fermi)))
+    fine = time.monotonic() + 3
+    while SRV._CORPI_FOTO["byte"] and time.monotonic() < fine:
+        time.sleep(0.01)
+    prova("...e i conti tornano a zero", (0, {}, {}, {}),
+          (SRV._CORPI_FOTO["byte"], SRV._CORPI_DI, SRV._CORPI_BYTE_DI,
+           SRV._CORPI_IN_ARRIVO))
+    leva("CORPI_FOTO_BYTE_PER_CHI", len(corpo) // 2)
+    prova("una sessione sola oltre i suoi byte: 429", 429,
+          chiedi("/api/listings", pezzi,
+                 extra="Cookie: barattolo_sessione=collaudo\r\n")[0])
+    leva("CORPI_FOTO_BYTE_PER_CHI", 128 * 1024 * 1024)
     leva("CORPI_FOTO_INSIEME_BYTE", 256 * 1024 * 1024)
     leva("CORPO_NORMALE_TEMPO_S", 30)
 
