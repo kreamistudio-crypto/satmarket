@@ -105588,3 +105588,13 @@ SCARTATO. L'indirizzo fisso del bot con un codice da scrivere, come per Telegram
 PROVATO. `collaudo_avvisi_simplex.py`: server vero, filo vero, programma di cartone, dal link agli avvisi, il riavvio a metà, il database del bot rifatto, il bot giù. `prove_avvisi_simplex`: i comandi, il profilo, la unit, e lo script d'installazione girato con una chiave di prova (firma di un altro, programma ritoccato: si ferma prima di installare). La pagina guardata in Chromium a 390 px. MAI PROVATO CONTRO IL PROGRAMMA VERO: qui non si scarica; la prima volta è sul VPS (DA-FARE 55). La forma delle risposte viene dai suoi documenti e dal sorgente.
 
 DA GUARDARE. Quanta memoria prende (tetto 400M); se il link corto si apre bene dal QR; quanto ci mette il primo avviso.
+
+## Il contenuto digitale dopo il rimborso (25 dic 2026, cantiere codice-dopo-rimborso)
+
+LA REGOLA: o i sats o il bene. Quando il rimborso di un ordine digitale è deciso, chi compra non legge più il contenuto dall'ordine (codice, buono, ebook, immagine), nemmeno se l'aveva già rivelato.
+
+COSA CAMBIA. `_rimborso_deciso` è il giudice unico, per il testo, per l'immagine o il file e per i codici uno alla volta. «Deciso» vuol dire: ordine in 'refund' o 'refunded', pagamento verso chi compra sospeso, in volo, in verifica o uscito, oppure (on-chain) la prima firma verso chi compra già messa. La risposta è un 409 e arriva PRIMA della ricevuta. Se una decisione sui sats è in corso, la lettura di chi compra aspetta il lucchetto dell'ordine e poi rilegge la riga. Con più codici restano leggibili solo quelli pagati a chi vende (`codici_venditore`); a rimborso deciso «Funziona» non apre il codice dopo. Nella pagina: «↩️ Contenuto non più disponibile», e «↩️ rimborsato» accanto al singolo codice.
+
+NON CAMBIA. Ordine normale, concluso, in disputa o in reso ancora da rimborsare: si legge come prima, con la ricevuta e l'avviso ai moderatori. Chi vende rilegge sempre quel che ha consegnato, e il moderatore negli stati di disputa. Se un moderatore riapre il caso e i sats vanno a chi vende, chi compra torna a leggere.
+
+DA CONFERMARE CON ANDREA: nascondere anche i codici già rivelati. L'alternativa era fermare solo quelli mai aperti: scartata perché la regola diventerebbe due.

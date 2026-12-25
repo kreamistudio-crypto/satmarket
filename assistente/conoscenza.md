@@ -547,6 +547,8 @@ I tempi (le cifre esatte sono nei NUMERI DI OGGI):
 <!-- pezzo libro-093 | libro -->
 ## Libro · Il deposito di garanzia (2/2)
 
+- dal 25 dicembre 2026, quando il rimborso di un acquisto digitale è deciso (codice, buono, ebook, immagine allegata), chi compra non può più leggerlo dall'ordine, nemmeno se l'aveva già rivelato: al suo posto c'è «↩️ Contenuto non più disponibile». Con più codici nello stesso ordine restano leggibili solo quelli pagati al venditore; gli altri sono segnati «↩️ rimborsato». Finché l'ordine è in corso, in disputa ancora da decidere o concluso senza rimborso, il codice si legge come sempre.
+
 I sats restano in un conto Lightning della piattaforma solo per il tempo dell'affare: non sono un investimento e non vengono messi a rendere. Quando l'affare si chiude escono, al venditore o a te. Il Salvadanaio $₿aratto è un'altra cosa: lì i sats li versi tu, per venderli a chi paga in euro, e restano finché $₿aratto non li vende o tu non li ritiri (vedi «🐷 Salvadanaio di vendita»).
 
 <!-- pezzo libro-094 | libro -->
@@ -5803,4 +5805,12 @@ pubblico: sì
 frase: Gli avvisi di Barattolo adesso arrivano anche su SimpleX, l'app di messaggi cifrati senza numero di telefono. Funziona anche se usi Tor: inquadri un codice e sei collegato.
 dove: Profilo → 🔔 Avvisi → «💬 Avvisi anche su SimpleX» → «Collega».
 leva: SIMPLEX_ATTIVO accesa di serie
+pubblico: no
+
+<!-- pezzo novita-389 | novita -->
+## Novità · 2026-12-25 · codice-dopo-rimborso
+
+frase: Quando un acquisto digitale viene rimborsato, il codice (o il file) non si legge più dall'ordine. Se l'ordine aveva più codici, restano visibili quelli pagati al venditore.
+dove: Ordini, la pagina di un acquisto digitale rimborsato, riquadro «↩️ Contenuto non più disponibile».
+leva: nessuna
 pubblico: no

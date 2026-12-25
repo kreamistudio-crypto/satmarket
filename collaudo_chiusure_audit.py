@@ -18,6 +18,9 @@ usa l'app.
      la ricevuta si scrive e i moderatori lo sanno. La seconda lettura
      non scrive piu' niente. Chi vende e il moderatore rileggono senza
      lasciare tracce, come ieri.
+  2b. A RIMBORSO DECISO CHI COMPRA NON LEGGE PIU' il contenuto, gia'
+     rivelato o no (25 dic 2026); chi vende si'. Ordine concluso,
+     disputa aperta e reso da rimborsare: si legge come sempre.
   3. IL COMMENTO DI UN FEEDBACK ESCE SCAPPATO nell'avviso all'altra
      parte: un `<a href>` resta testo.
   4. LE TRE LEVE CHE RESTANO SUL VPS: la porta di scrittura risponde
@@ -30,6 +33,7 @@ nessuna chiave.
 USO:  python collaudo_chiusure_audit.py
 """
 
+import asyncio
 import types
 
 import collaudo_porta_timer as banco
@@ -142,6 +146,106 @@ def scena_lettura_tarda(aid):
           (banco.riga(oid)["consegnato"], list(AGLI_ADMIN)))
 
 
+def scrivi(oid, **campi):
+    con = SRV.db()
+    con.execute("UPDATE ordini SET " + ", ".join(f"{c}=?" for c in campi)
+                + " WHERE id=?", (*campi.values(), oid))
+    con.commit()
+    con.close()
+
+
+def letto(oid, chi=111, admin=False):
+    """Il contenuto, o il codice del rifiuto."""
+    banco.come(chi, admin=admin)
+    r = tenta(SRV.leggi_contenuto_digitale, oid, "", "", PAGINA)
+    return r["contenuto"] if isinstance(r, dict) else r[0]
+
+
+def scena_rimborso(aid):
+    print("\n── 2b. A RIMBORSO DECISO IL CONTENUTO NON SI LEGGE ──")
+    COD = "ABCD-1234-EFGH"
+    con = SRV.db()
+    con.execute("UPDATE annunci SET quantita=50, stato='attivo' WHERE id=?",
+                (aid,))
+    con.commit()
+    con.close()
+    for rivelato in (False, True):
+        come_era = "gia' rivelato" if rivelato else "mai rivelato"
+        oid = consegnato_non_rivelato(aid)
+        if rivelato:
+            letto(oid)
+        banco.come(111)
+        banco.chiama(SRV.apri_disputa, oid)
+        banco.come(999, admin=True)
+        r = banco.chiama(SRV.risolvi_disputa, oid, None, "", "",
+                         corpo={"esito": "rimborso"})
+        prova(f"{come_era}: il moderatore rimborsa", "refunded", r["stato"])
+        AGLI_ADMIN.clear()
+        prova("...chi compra non lo legge, e non si scrive nessuna ricevuta",
+              (409, ("refunded", rivelato), []),
+              (letto(oid), due(oid), list(AGLI_ADMIN)))
+        prova("...chi vende rilegge il suo codice", COD, letto(oid, 222))
+
+    oid = consegnato_non_rivelato(aid)
+    for stato in ("dispute", "return_pending", "return_shipped"):
+        for timbro in ("da_riprovare", "in_volo", "incerto", "uscito"):
+            scrivi(oid, stato=stato, consegnato=0, payout_stato=timbro,
+                   payout_verso="compratore")
+            prova(f"rimborso deciso, sats '{timbro}', ordine '{stato}': no",
+                  409, letto(oid))
+    scrivi(oid, stato="refund", payout_stato="", payout_verso="compratore")
+    prova("rimborso in attesa di un recapito: chi compra no, il "
+          "moderatore si'", (409, COD), (letto(oid), letto(oid, 999, True)))
+    scrivi(oid, contenuto_file="x.bin", consegnato=1)
+    banco.come(111)
+    prova("...e nemmeno il file", 409,
+          tenta(SRV.leggi_foto_contenuto, oid, "", "", "")[0])
+    scrivi(oid, contenuto_file="", stato="dispute", payout_verso="venditore",
+           payout_stato="da_riprovare")
+    prova("sats in uscita verso chi vende: si legge", COD, letto(oid))
+    for stato in ("delivered", "dispute", "return_pending", "return_shipped",
+                  "confirmed", "released"):
+        scrivi(oid, stato=stato, payout_verso="", payout_stato="")
+        prova(f"senza rimborso, '{stato}': chi compra legge", COD, letto(oid))
+
+    # la decisione in corso: il lucchetto e' preso, la lettura aspetta
+    scrivi(oid, stato="dispute", consegnato=0)
+
+    async def insieme():
+        async with SRV._lucchetti_ordine[oid]:
+            t = asyncio.create_task(SRV.leggi_contenuto_digitale(
+                oid, "", "", PAGINA))
+            await asyncio.sleep(0.05)
+            scrivi(oid, stato="refunded")
+        try:
+            return (await t)["contenuto"]
+        except SRV.HTTPException as e:
+            return e.status_code
+    banco.come(111)
+    prova("lettura a rimborso in corso: aspetta, e poi e' no", 409,
+          asyncio.run(insieme()))
+
+    # on-chain: lo stato resta 'dispute' finche' non firma chi compra
+    SRV._onchain_db_ordini().close()
+    con = SRV.db()
+    con.execute("INSERT INTO onchain_ordini(ordine_id, stato, indirizzo_id, "
+                "annuncio_id, compratore_id, venditore_id, prezzo_sats, "
+                "margine_sats, importo_sats, incasso, rimborso, scade, "
+                "creato, aggiornato) VALUES(?, 'pagato', 1, ?, 111, 222, "
+                "50000, 0, 50000, '', '', 0, 1, 1)", (oid, aid))
+    con.commit()
+    con.close()
+    scrivi(oid, stato="dispute", cassaforte="onchain")
+    prova("on-chain, disputa da decidere: si legge", COD, letto(oid))
+    for verso, atteso in (("venditore", COD), ("compratore", 409)):
+        con = SRV.db()
+        con.execute("UPDATE onchain_ordini SET proposta_verso=? "
+                    "WHERE ordine_id=?", (verso, oid))
+        con.commit()
+        con.close()
+        prova(f"on-chain, prima firma verso il {verso}", atteso, letto(oid))
+
+
 def scena_commento(aid):
     print("\n── 3. IL COMMENTO DI UN FEEDBACK NELL'AVVISO ──")
     oid = banco.ordine_digitale(aid)
@@ -211,6 +315,7 @@ def main():
     a1, a2 = banco.semina()
     scena_link(a1)
     scena_lettura_tarda(a2)
+    scena_rimborso(a2)
     scena_commento(a1)
     scena_leve()
     print("\n" + "=" * 66)
