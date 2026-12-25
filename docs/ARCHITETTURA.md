@@ -33490,6 +33490,8 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    giorno, `?v=` l'inizio del suo sha256; 404 a leva `LINGUA_INGLESE`
    spenta e per ogni nome fuori lista — vedi «L'INGLESE: IL
    TRADUTTORE NELLA PAGINA»),
+   `/api/lingue` (25 dic 2026, #100: le lingue oltre l'italiano di chi
+   NON è entrato, `lingua_ammessa` con tg_id 0; nessun dato di nessuno),
    `/vendor/font/{nome}` (i sei .woff2 del brand, whitelist `FILE_FONT`:
    da ago 2026 i font stanno in casa e non li chiede più nessuno a
    Google — vedi «I FONT VENGONO IN CASA»),
@@ -39917,7 +39919,18 @@ mai il kind 0 di nessuno: regola ferrea 2).
   `/lingua/{codice}.js` e' 404 a leva spenta), `_DIZ_SERVER` per lingua,
   `traduci_en(..., lingua=)` e fratelli, `lingua_di` → it/en/es con
   `lingua_ammessa`, Telegram «es…» → 'es'. Leve `LINGUA_SPAGNOLO` e
-  `LINGUA_SPAGNOLO_SOLO_ADMIN`, accese di serie (solo moderatori).
+  `LINGUA_SPAGNOLO_SOLO_ADMIN`; i due «SOLO_ADMIN» (inglese e spagnolo)
+  nascono SPENTI dal 25 dic 2026 (#100), prima erano accesi.
+  (25 dic 2026, #100) IL LINK IN UNA LINGUA, ANCHE SENZA ENTRARE. La
+  vetrina anonima chiede `/api/lingue` PRIMA delle card
+  (`chiediLingueDiTutti`, in memoria: le leve cambiano) e da lì vale
+  `linguaApp` di sempre: `?lingua=`, scelta ricordata, lingua del
+  browser; una lingua che non abbiamo → inglese. I titoli GIÀ tradotti
+  arrivano da `/api/listings`, `/api/negozio/{chi}` e
+  `/api/listings/{id}` col parametro `lingua`; la descrizione da
+  `/api/annunci/{id}/tradotto`, che per l'anonimo legge SOLO il salvato:
+  nessuna chiamata a pagamento (una descrizione mai aperta da un entrato
+  resta in italiano). Anteprime dei link e Google restano in italiano.
   Numeri e date in spagnolo: `es-ES` al posto di `it-IT`.
   (22 dic 2026, cantiere tedesco-francese) IL TEDESCO E IL FRANCESE,
   `lingua/de.js` e `lingua/fr.js`, stesse chiavi e stesso ordine: UNA
