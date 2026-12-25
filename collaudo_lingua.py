@@ -21,7 +21,9 @@ banco, PRIMA dell'import di server. Nessuna rete.
 USO:  python collaudo_lingua.py
 """
 
+import asyncio
 import hashlib
+import json
 import re
 import sys
 
@@ -331,6 +333,117 @@ def main():
         c.get(f"/api/annunci/{ids[2]}/tradotto?lingua=de",
               headers={"X-Tg-Init-Data": "collaudo:999:Admin"})
         prova("controprova: a chi e' entrato la chiamata parte", 1, len(chiamate))
+
+        print("\n[l'anteprima del link nella sua lingua (#103)]")
+        chiamate.clear()
+
+        def meta(url):
+            t = anonimo.get(url).text
+            return {k: (re.search(rf'<meta property="og:{k}" content="([^"]*)"', t) or [0, None])[1]
+                    for k in ("title", "description", "locale", "url")} | {
+                "canonical": (re.search(r'<link rel="canonical" href="([^"]*)"', t) or [0, None])[1]}
+        it, de = meta(f"/negozio/{negozio}"), meta(f"/negozio/{negozio}?lingua=de")
+        prova("il negozio in tedesco: titolo, testo e locale tedeschi",
+              ("Compratore auf Barattolo", True, True, "de_DE"),
+              (de["title"], de["description"].startswith("3 Artikel im Angebot"),
+               "Treuhanddepot" in de["description"], de["locale"]))
+        prova("...l'og:url porta la lingua, il canonical resta quello italiano",
+              (it["url"] + "?lingua=de", it["canonical"]), (de["url"], de["canonical"]))
+        prova("senza lingua, inventata o italiana: l'anteprima di sempre",
+              [("Compratore su Barattolo", "it_IT", it)] * 3,
+              [(m["title"], m["locale"], m) for m in (
+                  it, meta(f"/negozio/{negozio}?lingua=zz\"><b>"),
+                  meta(f"/negozio/{negozio}?lingua=it"))])
+        a_de = meta(f"/annuncio/{ids[0]}?lingua=de")
+        prova("l'annuncio tradotto: titolo e descrizione salvati",
+              ("Fahrrad", True, "de_DE"),
+              (a_de["title"], a_de["description"].endswith("— Beschreibung"), a_de["locale"]))
+        prova("...quello mai tradotto resta in originale", ("Divano", True),
+              (meta(f"/annuncio/{ids[2]}?lingua=de")["title"],
+               "Descrizione Divano" in meta(f"/annuncio/{ids[2]}?lingua=de")["description"]))
+        con = srv.db()
+        con.execute("UPDATE annunci SET stato='venduto', titolo='Bici rossa' WHERE id=?", (ids[0],))
+        con.commit()
+        con.close()
+        a_de = meta(f"/annuncio/{ids[0]}?lingua=de")
+        prova("cambiato il titolo la traduzione vecchia non esce, e «Venduto» "
+              "e' in tedesco", ("Bici rossa", True, False),
+              (a_de["title"], a_de["description"].startswith("✅ Verkauft · "),
+               "Beschreibung" in a_de["description"]))
+        con = srv.db()
+        con.execute("UPDATE annunci SET stato='attivo', titolo='Bici' WHERE id=?", (ids[0],))
+        con.commit()
+        con.close()
+        srv.LINGUA_TEDESCO = False
+        prova("a lingua spenta l'anteprima torna italiana", it,
+              meta(f"/negozio/{negozio}?lingua=de"))
+        srv.LINGUA_TEDESCO = True
+        prova("...e un'anteprima non chiama mai il traduttore", [], chiamate)
+
+        print("\n[le descrizioni pronte quando chi vende copia il link (#103)]")
+        copia = lambda cl, l, chi=None: cl.post(
+            "/api/me/negozio/link-lingua", json={"lingua": l},
+            headers={"X-Tg-Init-Data": f"collaudo:{chi}"} if chi else {}).status_code
+        # il giro si chiama a mano: il compito in sottofondo vive nel giro
+        # di eventi della richiesta
+        coda = srv._giro_schede_in_coda
+
+        async def niente():
+            srv._schede_negozi["coda"] = None
+        srv._giro_schede_in_coda = niente
+        giro = lambda: asyncio.run(srv._giro_schede_negozi())
+        prova("nessuno ha copiato niente: il giro non traduce", (0, []), (giro(), chiamate))
+        prova("senza entrare no, una lingua inventata no, l'italiano no",
+              (401, 400, 400), (copia(anonimo, "de"), copia(c, "zz", "111:Compratore"),
+                                copia(c, "it", "111:Compratore")))
+        prova("chi vende si'", (200, 200, 200),
+              (copia(c, "de", "111:Compratore"), copia(c, "de", "111:Compratore"),
+               copia(c, "fr", "111:Compratore")))
+        con = srv.db()
+        prova("le lingue si ricordano una volta sola, e solo sul suo conto",
+              [(111, "de,fr")], [tuple(r) for r in con.execute(
+                  "SELECT tg_id, link_lingue FROM utenti WHERE link_lingue != ''")])
+        con.execute("UPDATE utenti SET link_lingue='de' WHERE tg_id=111")
+        con.commit()
+        con.close()
+
+        def finto(sistema, contenuto, *a):
+            chiamate.append(json.loads(contenuto)["titolo"])
+            return {"titolo": "T-" + chiamate[-1], "descrizione": "D-" + chiamate[-1],
+                    "uguale": False}
+        srv._chiedi_traduzione = finto
+        # il tentativo qui sopra (la controprova) ha segnato il divano fallito
+        attesa, srv.TRADUZIONI_RIPROVA_DOPO_S = srv.TRADUZIONI_RIPROVA_DOPO_S, 0
+        prova("il giro traduce le due che mancano, non quella gia' fatta",
+              (2, ["Divano", "Lampada"]), (giro(), chiamate))
+        prova("...e l'anonimo adesso le legge",
+              {"tradotto": True, "titolo": "T-Divano", "descrizione": "D-Divano"},
+              scheda(ids[2]))
+        chiamate.clear()
+        prova("un secondo giro non ripaga niente", (0, []), (giro(), chiamate))
+        con = srv.db()
+        con.execute("UPDATE annunci SET descrizione='Nuova' WHERE venditore_id=111")
+        con.commit()
+        con.close()
+        srv.TRADUZIONI_PER_NEGOZIO_GIORNO = 3
+        prova("cambiati tutti e tre, il tetto del negozio (3, due gia' spesi) "
+              "ne lascia passare uno", (1, 1), (giro(), len(chiamate)))
+        srv.TRADUZIONI_PER_NEGOZIO_GIORNO = 200
+        srv.TRADUZIONI_NEGOZI_MAX_GIORNO = 3
+        prova("...e quello di tutti pure", (0, 1), (giro(), len(chiamate)))
+        srv.TRADUZIONI_NEGOZI_MAX_GIORNO = 500
+
+        def rotto(*a):
+            chiamate.append("rotto")
+            raise OSError("rete giu'")
+        srv._chiedi_traduzione = rotto
+        chiamate.clear()
+        srv.TRADUZIONI_RIPROVA_DOPO_S = attesa
+        prova("rete giu': un tentativo e il giro si ferma, senza restare "
+              "incastrato", (0, ["rotto"], False),
+              (giro(), chiamate, srv._schede_negozi["gira"]))
+        srv._giro_schede_in_coda = coda
+
         srv.LINGUA_TEDESCO = False
         try:
             prova("a lingua spenta niente titoli ne' descrizione salvati",

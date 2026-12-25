@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a27ad2d8fb';
+const LINGUA_VER = 'dc41380e7f';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'a52696cf5a';
+const LINGUA_VER_ES = '03ec06833b';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '88e6999029';
-const LINGUA_VER_FR = '43afd4a40c';
+const LINGUA_VER_DE = '3dc7c2b75d';
+const LINGUA_VER_FR = '2dc2ee837a';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -24210,6 +24210,7 @@ document.getElementById('cartello')?.remove();</script>
         <button class="acc-h" onclick="apriLinkLingua()"><span class="em">🌍</span>Copia il link in…<span class="fr">▾</span></button>
         <div class="acc-b">
           <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-soft)">Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.</p>
+          <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-soft)">Le descrizioni si traducono da sole in qualche minuto, un po' di più se hai tanti annunci.</p>
           <div id="linkLinguaBlocco" style="display:flex;gap:6px;flex-wrap:wrap"></div>
         </div>
       </div>
@@ -67986,6 +67987,13 @@ function copiaLinkInLingua(l){
   const chi = myNegozioSlug || myUsername || myNegozio;
   copiaLink(`${baseCondivisione()}/negozio/${encodeURIComponent(chi)}?lingua=${l}`,
             '📋 Link del tuo negozio copiato');
+  /* le descrizioni in quella lingua le prepara il server (#103): il link
+     funziona gia', quindi non si aspetta e un guasto non si mostra */
+  if (l !== 'it')
+    fetch(`${API_BASE}/me/negozio/link-lingua`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({lingua: l})}).catch(() => {});
 }
 
 /* ---- "Le tue identità": la doppia cittadinanza a colpo d'occhio.

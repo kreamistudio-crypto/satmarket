@@ -20290,5 +20290,6 @@
   "Blocchi la cauzione nel deposito di garanzia. Se lo restituisci entro {} giorni da quando ti arriva, i sats tornano a te (meno l'eventuale spedizione dell'andata). Se non torna, vanno a chi te l'ha prestato. Il ritorno lo paghi tu, sempre tracciato.": "Bloqueas la fianza en el depósito de garantía. Si devuelves el libro en {} días desde que te llega, los sats vuelven a ti (menos el posible envío de ida). Si no vuelve, van a quien te lo prestó. La vuelta la pagas tú, siempre con seguimiento.",
   "Copia il link in…": "Copiar el enlace en…",
   "Chi lo apre vede il tuo negozio in quella lingua, anche senza entrare.": "Quien lo abra ve tu tienda en ese idioma, aunque no haya entrado.",
+  "Le descrizioni si traducono da sole in qualche minuto, un po' di più se hai tanti annunci.": "Las descripciones se traducen solas en unos minutos, un poco más si tienes muchos anuncios.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

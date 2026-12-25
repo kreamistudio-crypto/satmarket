@@ -14666,7 +14666,12 @@ def init_db():
                     # La scrive la pagina (`/api/lingua`) e, finche' e'
                     # vuota, il Telegram di chi scrive al bot; la legge
                     # `lingua_di`
-                    "lingua TEXT DEFAULT ''"):
+                    "lingua TEXT DEFAULT ''",
+                    # LE LINGUE IN CUI CHI VENDE HA COPIATO IL LINK DEL
+                    # NEGOZIO (25 dic 2026, #103): «de,fr». Le legge
+                    # `_giro_schede_negozi`, che tiene tradotte le
+                    # descrizioni di quei negozi in quelle lingue
+                    "link_lingue TEXT DEFAULT ''"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -48684,6 +48689,11 @@ TRADUZIONI_RIPROVA_DOPO_S = 6 * 3600
 # il tetto alla lunghezza: una descrizione piu' lunga resta in originale
 # (le piu' lunghe dei 20 annunci veri stavano sotto i 2.000 caratteri)
 TRADUZIONI_MAX_CARATTERI = 8000
+# LE DESCRIZIONI DEI NEGOZI COL LINK IN UN'ALTRA LINGUA (#103): i tetti al
+# giorno di `_giro_schede_negozi`, a parte da quello di chi apre le schede
+TRADUZIONI_NEGOZI_MAX_GIORNO = 500      # per tutti i negozi (circa 1,8 $)
+TRADUZIONI_PER_NEGOZIO_GIORNO = 200     # per un negozio solo
+TRADUZIONI_NEGOZI_PER_GIRO = 60         # per giro: qualche minuto di lavoro
 _POOL_TRADUZIONI = None          # nasce al primo uso
 NOMI_LINGUE_TRADUZIONE = {"en": "inglese", "es": "spagnolo di Spagna",
                           "de": "tedesco", "fr": "francese"}
@@ -48730,6 +48740,8 @@ _SCHEMA_TITOLI = {
 _traduzioni_chieste: dict = {}       # tg_id -> istanti delle richieste
 _traduzioni_oggi = {"giorno": "", "n": 0}
 _traduzioni_in_corso: dict = {}      # (aid, lingua) -> Future condiviso
+_schede_negozi = {"giorno": "", "n": 0, "per_negozio": {}, "gira": False,
+                  "coda": None}
 
 
 def _impronta_tradotto(*pezzi) -> str:
@@ -48955,6 +48967,136 @@ async def _giro_titoli_tradotti(per_giro: int = 200) -> int:
     return fatti
 
 
+def schede_da_tradurre(con, tg_id: int, lingua: str, quanti: int) -> list:
+    """Gli annunci attivi di un negozio senza la scheda tradotta, o
+    cambiati dopo: i piu' nuovi prima. Fuori quelli troppo lunghi e
+    quelli falliti da poco, come alla porta `/tradotto`."""
+    _tabella_tradotti(con)
+    fuori = []
+    for r in con.execute(
+            "SELECT a.id, a.titolo, a.descrizione, t.h_scheda, t.h_scheda_ko, "
+            "t.scheda_ko_il FROM annunci a LEFT JOIN annunci_tradotti t "
+            "ON t.annuncio_id = a.id AND t.lingua = ? WHERE a.venditore_id = ? "
+            "AND a.stato = 'attivo' ORDER BY a.id DESC", (lingua, int(tg_id))):
+        tit, desc = r["titolo"] or "", r["descrizione"] or ""
+        imp = _impronta_tradotto(tit, desc)
+        if (r["h_scheda"] == imp or len(tit) + len(desc) > TRADUZIONI_MAX_CARATTERI
+                or _fallita_da_poco(r["h_scheda_ko"], r["scheda_ko_il"], imp)):
+            continue
+        fuori.append({"id": r["id"], "titolo": tit, "descrizione": desc})
+        if len(fuori) >= quanti:
+            break
+    return fuori
+
+
+async def _giro_schede_negozi() -> int:
+    """LE DESCRIZIONI DEI NEGOZI COL LINK IN UN'ALTRA LINGUA (25 dic 2026,
+    #103). Chi non e' entrato legge solo quel che e' gia' salvato (#100):
+    senza questo giro il link in tedesco aprirebbe titoli in tedesco e
+    descrizioni in italiano. A farle tradurre e' CHI VENDE, copiando il
+    link (`utenti.link_lingue`), mai chi lo apre: cosi' un estraneo non fa
+    spendere, e i tetti al giorno valgono comunque. Una alla volta: il
+    secondo traduttore del recinto resta a chi legge adesso."""
+    if not traduzioni_possibili() or _schede_negozi["gira"]:
+        return 0
+    _schede_negozi["gira"] = True
+    fatte = 0
+    try:
+        oggi = time.strftime("%Y-%m-%d")
+        if _schede_negozi["giorno"] != oggi:
+            _schede_negozi.update(giorno=oggi, n=0, per_negozio={})
+        per_negozio = _schede_negozi["per_negozio"]
+        con = db()
+        try:
+            negozi = [(r["tg_id"], r["link_lingue"]) for r in con.execute(
+                "SELECT tg_id, link_lingue FROM utenti WHERE link_lingue != ''")]
+        finally:
+            con.close()
+        # chi oggi ha avuto meno passa prima: un negozio grande non
+        # tiene fermi gli altri
+        negozi.sort(key=lambda n: per_negozio.get(n[0], 0))
+        chieste = 0
+        for tg_id, lingue in negozi:
+            for lingua in lingue.split(","):
+                # la porta e' quella di chi APRE il link (tg_id 0)
+                if (lingua not in NOMI_LINGUE_TRADUZIONE
+                        or not lingua_ammessa(0, lingua)):
+                    continue
+                quanti = min(TRADUZIONI_NEGOZI_PER_GIRO - chieste,
+                             TRADUZIONI_NEGOZI_MAX_GIORNO - _schede_negozi["n"],
+                             TRADUZIONI_PER_NEGOZIO_GIORNO - per_negozio.get(tg_id, 0))
+                if quanti <= 0:
+                    continue
+                con = db()
+                try:
+                    manca = schede_da_tradurre(con, tg_id, lingua, quanti)
+                finally:
+                    con.close()
+                for a in manca:
+                    chiave = (a["id"], lingua)
+                    if chiave in _traduzioni_in_corso:
+                        continue          # la sta gia' chiedendo un lettore
+                    chieste += 1
+                    _schede_negozi["n"] += 1
+                    per_negozio[tg_id] = per_negozio.get(tg_id, 0) + 1
+                    fut = asyncio.ensure_future(_nel_recinto(
+                        traduci_scheda, a["id"], lingua, a["titolo"],
+                        a["descrizione"]))
+                    _traduzioni_in_corso[chiave] = fut
+                    fut.add_done_callback(
+                        lambda _f, k=chiave: _traduzioni_in_corso.pop(k, None))
+                    try:
+                        if await fut:
+                            fatte += 1
+                    except Exception as e:
+                        # rete giu' o tempo scaduto: si riprova piu' tardi,
+                        # e le altre non si buttano contro lo stesso muro
+                        print(f"⚠️ [traduzioni] scheda {a['id']} in {lingua}: "
+                              f"{e!r}", flush=True)
+                        _segna_fallite(lingua, [(a["id"], _impronta_tradotto(
+                            a["titolo"], a["descrizione"]))], "scheda")
+                        return fatte
+    finally:
+        _schede_negozi["gira"] = False
+    return fatte
+
+
+async def _giro_schede_in_coda():
+    """Un giro subito, dopo quello in corso se ce n'e' uno: chi copia due
+    lingue di fila le vuole tutte e due adesso, non fra dieci minuti."""
+    while _schede_negozi["gira"]:
+        await asyncio.sleep(1)
+    _schede_negozi["coda"] = None
+    await _giro_schede_negozi()
+
+
+@app.post("/api/me/negozio/link-lingua")
+async def link_negozio_in_lingua(req: Request, x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """Chi vende ha copiato il link del SUO negozio in `{lingua}` (#103):
+    si ricorda, e le descrizioni si traducono in sottofondo. Il link
+    funziona comunque: la pagina non aspetta e non guarda la risposta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    lingua = str((await leggi_json(req)).get("lingua") or "")
+    if lingua not in NOMI_LINGUE_TRADUZIONE or not lingua_ammessa(0, lingua):
+        raise HTTPException(400, "Lingua non valida")
+    con = db()
+    try:
+        r = con.execute("SELECT link_lingue FROM utenti WHERE tg_id=?",
+                        (int(user["id"]),)).fetchone()
+        gia = [l for l in ((r["link_lingue"] or "") if r else "").split(",") if l]
+        if r and lingua not in gia:
+            con.execute("UPDATE utenti SET link_lingue=? WHERE tg_id=?",
+                        (",".join(gia + [lingua]), int(user["id"])))
+            con.commit()
+    finally:
+        con.close()
+    # uno solo in attesa: quando parte rilegge le lingue di tutti
+    if traduzioni_possibili() and not _schede_negozi["coda"]:
+        _schede_negozi["coda"] = asyncio.create_task(_giro_schede_in_coda())
+    return {"ok": True}
+
+
 @app.on_event("startup")
 async def avvia_titoli_tradotti():
     if not traduzioni_possibili():
@@ -48974,6 +49116,13 @@ async def avvia_titoli_tradotti():
                     print(f"🌐 [traduzioni] {n} titoli tradotti", flush=True)
             except Exception as e:
                 print(f"⚠️ [traduzioni] giro dei titoli: {e}", flush=True)
+            try:
+                n = await _giro_schede_negozi()
+                if n:
+                    print(f"🌐 [traduzioni] {n} descrizioni tradotte per i "
+                          f"link dei negozi", flush=True)
+            except Exception as e:
+                print(f"⚠️ [traduzioni] giro delle descrizioni: {e}", flush=True)
             await asyncio.sleep(TRADUZIONI_GIRO_SECONDI)
     asyncio.create_task(giro())
 
@@ -158929,7 +159078,7 @@ def _chi_da_percorso(chi: str) -> str:
 
 
 def _meta_anteprima(titolo: str, descrizione: str, url: str,
-                    immagine=IMMAGINE_BRAND) -> str:
+                    immagine=IMMAGINE_BRAND, locale: str = "it_IT") -> str:
     """Il blocchetto che i crawler leggono: og:* per tutti quelli che
     ci interessano, name="description" per chi Open Graph non lo
     conosce, twitter:card per dire quanto grande farla.
@@ -158948,7 +159097,7 @@ def _meta_anteprima(titolo: str, descrizione: str, url: str,
               else "summary_large_image")
     righe = [("property", "og:site_name", "Barattolo"),
              ("property", "og:type", "website"),
-             ("property", "og:locale", "it_IT"),
+             ("property", "og:locale", locale),
              ("property", "og:title", titolo),
              ("property", "og:description", descrizione),
              ("property", "og:url", url),
@@ -159517,9 +159666,69 @@ META_RATING_ADULTI = '<meta name="rating" content="adult">\n'
 ADULTI_FRASE_ANTEPRIMA = "🔞 Vietato ai minori di 18 anni"
 
 
+# LE ANTEPRIME NELLE ALTRE LINGUE (25 dic 2026, #103): le poche frasi della
+# card di un link con `?lingua=`. Stanno qui e non in `lingua/*.js`, che
+# scarica ogni telefono: queste le legge solo chi disegna l'anteprima.
+ANTEPRIMA_LINGUE = {
+    "en": {"locale": "en_US", "su": "{} on Barattolo",
+           "zero": "No items for sale yet", "uno": "1 item for sale",
+           "tanti": "{} items for sale", "virgola": ".", "venduto": "Sold",
+           "patto": "pay in sats, held in escrow until the item arrives.",
+           "adulti": "🔞 Adults only (18+)"},
+    "es": {"locale": "es_ES", "su": "{} en Barattolo",
+           "zero": "Todavía no hay artículos a la venta",
+           "uno": "1 artículo a la venta", "tanti": "{} artículos a la venta",
+           "virgola": ",", "venduto": "Vendido",
+           "patto": "pagas en sats, y se quedan en el depósito de garantía "
+                    "hasta que llega el artículo.",
+           "adulti": "🔞 Prohibido a menores de 18 años"},
+    "de": {"locale": "de_DE", "su": "{} auf Barattolo",
+           "zero": "Noch keine Artikel im Angebot",
+           "uno": "1 Artikel im Angebot", "tanti": "{} Artikel im Angebot",
+           "virgola": ",", "venduto": "Verkauft",
+           "patto": "du zahlst in sats, und sie bleiben im Treuhanddepot, "
+                    "bis die Ware angekommen ist.",
+           "adulti": "🔞 Ab 18 Jahren"},
+    "fr": {"locale": "fr_FR", "su": "{} sur Barattolo",
+           "zero": "Aucun article en vente pour l'instant",
+           "uno": "1 article en vente", "tanti": "{} articles en vente",
+           "virgola": ",", "venduto": "Vendu",
+           "patto": "tu paies en sats, et ils restent dans le dépôt de "
+                    "garantie jusqu'à l'arrivée de l'article.",
+           "adulti": "🔞 Interdit aux moins de 18 ans"},
+}
+
+
+def _lingua_anteprima(lingua: str) -> str:
+    """La lingua dell'anteprima, o '' per quella italiana di sempre: solo
+    una delle nostre, e solo se e' aperta a chi non e' entrato."""
+    return lingua if lingua in ANTEPRIMA_LINGUE and lingua_ammessa(0, lingua) else ""
+
+
+def _tradotto_salvato(aid: int, lingua: str, titolo: str, descrizione: str):
+    """(titolo, descrizione) GIA' tradotti e ancora validi, ognuno per
+    conto suo; se no gli originali. Nessuna chiamata a pagamento."""
+    if not ANNUNCI_TRADOTTI:
+        return titolo, descrizione
+    con = db()
+    try:
+        _tabella_tradotti(con)
+        t = con.execute("SELECT h_titolo, titolo, h_scheda, descrizione, uguale "
+                        "FROM annunci_tradotti WHERE annuncio_id=? AND lingua=?",
+                        (aid, lingua)).fetchone()
+    finally:
+        con.close()
+    if not t or t["uguale"]:
+        return titolo, descrizione
+    return (t["titolo"] if t["titolo"] and t["h_titolo"] == _impronta_tradotto(titolo)
+            else titolo,
+            t["descrizione"] if t["h_scheda"] == _impronta_tradotto(titolo, descrizione)
+            else descrizione)
+
+
 def _testa_seo(titolo: str, descrizione: str, url: str,
                immagine=IMMAGINE_BRAND, indicizza: bool = True,
-               ld=None) -> str:
+               ld=None, lingua: str = "") -> str:
     """Il blocco del <head>: i meta delle anteprime social piu' il
     canonical, il meta robots e i dati strutturati.
 
@@ -159529,8 +159738,16 @@ def _testa_seo(titolo: str, descrizione: str, url: str,
     indicizza — e allora il canonical c'e' ed e' auto-referenziale — o
     non si indicizza, e allora non c'e' nessun canonical e nessun dato
     strutturato (un Product su un annuncio rimosso sarebbe il bug della
-    resurrezione in smoking)."""
-    fuori = _meta_anteprima(titolo, descrizione, url, immagine)
+    resurrezione in smoking).
+
+    CON `lingua` (#103) l'og:url porta `?lingua=` e il canonical no: chi
+    disegna la card puo' rileggere l'og:url, e senza la lingua tornerebbe
+    all'italiano; per i motori invece la pagina resta una sola."""
+    if lingua:
+        fuori = _meta_anteprima(titolo, descrizione, f"{url}?lingua={lingua}",
+                                immagine, ANTEPRIMA_LINGUE[lingua]["locale"])
+    else:
+        fuori = _meta_anteprima(titolo, descrizione, url, immagine)
     if not indicizza:
         return fuori + META_NOINDEX
     fuori += f'<link rel="canonical" href="{_attr(url)}">\n'
@@ -159995,7 +160212,7 @@ def _listino_condiviso(a: dict, cambio: float, adesso: int) -> dict:
     return fuori
 
 
-def _seo_annuncio(aid):
+def _seo_annuncio(aid, lingua: str = ""):
     """(titolo, testa, corpo) di un annuncio, da UNA riga di database:
     la stessa che ieri serviva i soli meta. Sbagliarlo porterebbe la
     rotta piu' condivisa del mercatino da una query a due.
@@ -160055,6 +160272,14 @@ def _seo_annuncio(aid):
     # Vale doppio qui, dove la card la ripubblica chi inoltra: sta in
     # TESTA alla descrizione perche' e' l'unico pezzo che nessuna
     # piattaforma puo' troncare via.
+    # (25 dic 2026, #103) IN UN'ALTRA LINGUA cambia SOLO il blocco dei meta:
+    # corpo, canonical e dati strutturati restano quelli italiani
+    lingua = lingua and _lingua_anteprima(lingua)
+    frasi = ANTEPRIMA_LINGUE[lingua] if lingua else {}
+    titolo_card, desc_card = a["titolo"], a["descrizione"]
+    if lingua:
+        titolo_card, desc_card = _tradotto_salvato(
+            a["id"], lingua, a["titolo"] or "", a["descrizione"] or "")
     testa = "✅ Venduto · " if a["stato"] == "venduto" else ""
     # il prezzo del testo del «Condividi»: listino con lo sconto del
     # negozio, mai lampo ne' accordo (_listino_condiviso)
@@ -160064,6 +160289,8 @@ def _seo_annuncio(aid):
     comune = comune_da_zona(a["zona"] or "")
     if comune:
         testa += f" · {comune}"
+    testa_card = (testa.replace("✅ Venduto", f"✅ {frasi['venduto']}", 1)
+                  if lingua else testa)
     if annuncio_per_adulti(a):
         # IL VELO 18+ NELL'ANTEPRIMA (7 dic 2026; titolo vero dalla sera,
         # scelta di Andrea «Titolo ovunque»): chi riceve il link in una
@@ -160074,20 +160301,23 @@ def _seo_annuncio(aid):
         # e il meta «rating» che i motori leggono come contenuto per adulti.
         corto = _taglia_meta(a["titolo"], 90)
         url = f"{URL_PUBBLICO}/annuncio/{a['id']}"
-        testa_html = (_testa_seo(corto,
-                                 f"{testa} — {ADULTI_FRASE_ANTEPRIMA}", url)
-                      + META_RATING_ADULTI)
+        testa_html = (_testa_seo(
+            _taglia_meta(titolo_card, 90),
+            f"{testa_card} — {frasi.get('adulti', ADULTI_FRASE_ANTEPRIMA)}", url,
+            lingua=lingua) + META_RATING_ADULTI)
         corpo = [f"<h1>{_testo(corto)}</h1>",
                  f"<p>{_testo(testa)}</p>",
                  f"<p>{_testo(ADULTI_FRASE_ANTEPRIMA)}</p>"]
         return (f"{_testo(corto)} — Barattolo", testa_html,
                 "".join(corpo))
-    coda = _taglia_meta(a["descrizione"], 150)
+    coda = _taglia_meta(desc_card, 150)
     corto = _taglia_meta(a["titolo"], 90)
     img = _immagine_anteprima(a["foto"])
     url = _url_annuncio(a["id"], a["titolo"])
-    testa_html = _testa_seo(corto, f"{testa} — {coda}" if coda else testa,
-                            url, img, ld=_ld_annuncio(a, url, img[0]))
+    testa_html = _testa_seo(_taglia_meta(titolo_card, 90),
+                            f"{testa_card} — {coda}" if coda else testa_card,
+                            url, img, ld=_ld_annuncio(a, url, img[0]),
+                            lingua=lingua)
 
     corpo = [f"<h1>{_testo(a['titolo'])}</h1>", f"<p>{_testo(testa)}</p>"]
     if img[0]:
@@ -160115,7 +160345,7 @@ def _seo_annuncio(aid):
     return f"{_testo(corto)} — Barattolo", testa_html, "".join(corpo)
 
 
-def _seo_negozio(chi: str):
+def _seo_negozio(chi: str, lingua: str = ""):
     """(titolo, testa, corpo) di un negozio: nome, quanti oggetti, le
     stelle, e l'elenco della merce come collegamenti veri.
     L'avatar NON ci va — e' un francobollo da 128px, sotto la misura
@@ -160165,12 +160395,25 @@ def _seo_negozio(chi: str):
     # uno senza merce e' una pagina sottile: fuori dall'indice entrambi.
     indicizza = bool(v["negozio"]) and quanti > 0
     url = _url_negozio(v["negozio"], v["nome"] or "")
+    titolo_card = f"{nome} su Barattolo"
+    testo_card = (f"{conto} — paghi in sats, e restano nel deposito di garanzia "
+                  f"finché la merce non è arrivata.")
+    # (25 dic 2026, #103) IN UN'ALTRA LINGUA cambia SOLO il blocco dei meta,
+    # come per l'annuncio
+    lingua = lingua and _lingua_anteprima(lingua)
+    if lingua:
+        f = ANTEPRIMA_LINGUE[lingua]
+        titolo_card = f["su"].format(nome)
+        testo_card = (f["zero"] if not quanti else f["uno"] if quanti == 1
+                      else f["tanti"].format(quanti))
+        if v["rating"]:
+            stelle = f"{v['rating']:.1f}".replace(".", f["virgola"])
+            testo_card += f" · ⭐ {stelle} ({v['n_feedback']})"
+        testo_card += f" — {f['patto']}"
     testa = _testa_seo(
-        f"{nome} su Barattolo",
-        f"{conto} — paghi in sats, e restano nel deposito di garanzia "
-        f"finché la merce non è arrivata.", url,
+        titolo_card, testo_card, url,
         immagine=_copertina_negozio(v["negozio"], v["tg_id"]),
-        indicizza=indicizza)
+        indicizza=indicizza, lingua=lingua)
     corpo = f"<h1>{_testo(nome)}</h1><p>{_testo(conto)}</p>{schede}"
     return f"{_testo(nome)} — il negozio su Barattolo", testa, corpo
 
@@ -160741,7 +160984,7 @@ def pagina_evento_nostr(bech32: str):
 
 
 @app.get("/negozio/{chi}")
-def pagina_negozio(chi: str):
+def pagina_negozio(chi: str, lingua: str = ""):
     """Link condivisibile del negozio: e' sempre la stessa Mini App,
     il JS legge /negozio/... dall'URL e apre la vista giusta. In testa
     ci vanno i meta di QUEL negozio, per chi il link lo riceve e non
@@ -160750,12 +160993,12 @@ def pagina_negozio(chi: str):
     ATTENZIONE all'ordine delle rotte: questa e' parametrica, quindi un
     domani un «/negozio/nuovo» letterale registrato DOPO verrebbe
     mangiato — la lezione gia' pagata con /api/listings/miei."""
-    titolo, testa, corpo = _seo_o_generici(_seo_negozio, chi)
+    titolo, testa, corpo = _seo_o_generici(_seo_negozio, chi, lingua)
     return _pagina_con_meta(testa, titolo, corpo)
 
 
 @app.get("/annuncio/{aid}")
-def pagina_annuncio(aid: str):
+def pagina_annuncio(aid: str, lingua: str = ""):
     """Link condivisibile di un annuncio (bottone condividi del
     dettaglio): stessa Mini App, il JS legge /annuncio/{id} dall'URL
     e apre il dettaglio — in vetrina anonima per chi non e' entrato.
@@ -160771,7 +161014,7 @@ def pagina_annuncio(aid: str):
     trasformare una pagina che funziona in un «non trovato»).
     ATTENZIONE all'ordine delle rotte, come per il negozio."""
     titolo, testa, corpo = _seo_o_generici(_seo_annuncio,
-                                           _id_da_percorso(aid))
+                                           _id_da_percorso(aid), lingua)
     return _pagina_con_meta(testa, titolo, corpo)
 
 
