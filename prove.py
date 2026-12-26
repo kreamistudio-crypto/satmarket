@@ -279980,6 +279980,19 @@ def prove_woo_cassa():
           "nell'email", (2, 2, 0),
           (php.count("'cent' => true"), php.count("esc_html(barattolo_euro($d['euro']))"),
            php.count("intval($d['euro'])")))
+    # (26 dic 2026, #110) il nome non va a capo fra «$» e «₿» sul telefono:
+    # chi compra legge sempre BARATTOLO_NOME, col segno invisibile in mezzo
+    def _nome_spezzabile(testo):
+        return [r.strip() for r in testo.splitlines() if "$₿aratto" in r and re.search(
+            r"<h2|<p>|this->title|wc_add_notice|'titolo'|dati\\.titolo", r)]
+    blocchi = open(os.path.join(QUI, "plugin-woocommerce", "barattolo-woocommerce",
+                                "blocchi.js"), encoding="utf-8").read()
+    prova("PHP: nei testi per chi compra il nome $₿aratto resta unito",
+          (1, 6, [], []),
+          (php.count("""define('BARATTOLO_NOME', '$' . "\\u{2060}" . '₿aratto');"""),
+           php.count("BARATTOLO_NOME") - 1, _nome_spezzabile(php), _nome_spezzabile(blocchi)))
+    prova("controprova PHP: un titolo scritto a mano si vede", 1,
+          len(_nome_spezzabile(php.replace("' . BARATTOLO_NOME;", "$₿aratto';", 1))))
     i = php.index("function barattolo_euro($v)")
     detti = subprocess.run(
         ["php", "-r", php[i:php.index("\n}\n", i) + 3]

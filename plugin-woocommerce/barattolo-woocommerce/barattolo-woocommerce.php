@@ -33,6 +33,9 @@ define('BARATTOLO_WOO_META', '_barattolo_ordine');
 define('BARATTOLO_WOO_PAGAMENTO', '_barattolo_pagamento');
 define('BARATTOLO_WOO_METODO', 'barattolo_sbaratto');
 define('BARATTOLO_WOO_URL', 'https://barattolo.store');
+// il nome per chi compra: fra «$» e «₿» c'è un segno invisibile (U+2060)
+// che non lascia andare a capo in mezzo alla parola, sul telefono
+define('BARATTOLO_NOME', '$' . "\u{2060}" . '₿aratto');
 
 /**
  * PURA: la firma che Barattolo mette nel messaggio, rifatta qui.
@@ -380,7 +383,7 @@ add_action('plugins_loaded', function () {
             $this->init_form_fields();
             $this->init_settings();
             $this->enabled = $this->get_option('enabled', 'yes');
-            $this->title = 'Paga in euro con $₿aratto';
+            $this->title = 'Paga in euro con ' . BARATTOLO_NOME;
             $this->description = 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.';
         }
 
@@ -412,7 +415,7 @@ add_action('plugins_loaded', function () {
             ));
             if ($stato !== 200 || empty($d['ok'])) {
                 $perche = isset($d['detail']) && is_string($d['detail']) ? $d['detail'] : 'Barattolo non risponde';
-                wc_add_notice('$₿aratto: ' . esc_html($perche) . '. Riprova o scegli un altro metodo.', 'error');
+                wc_add_notice(BARATTOLO_NOME . ': ' . esc_html($perche) . '. Riprova o scegli un altro metodo.', 'error');
                 return array('result' => 'failure');
             }
             $ordine->update_meta_data(BARATTOLO_WOO_PAGAMENTO, (string) intval($d['pagamento']));
@@ -473,7 +476,7 @@ function barattolo_cassa_riquadro($ordine) {
              data-chiave="<?php echo esc_attr($ordine->get_order_key()); ?>"
              data-ajax="<?php echo esc_url($ajax); ?>"
              style="border:2px solid #f7931a;border-radius:12px;padding:16px;margin:16px 0">
-      <h2 style="margin-top:0">Paga in euro con $₿aratto</h2>
+      <h2 style="margin-top:0">Paga in euro con <?php echo esc_html(BARATTOLO_NOME); ?></h2>
       <?php if (!empty($d['metodi'])) : ?>
       <div data-vista="attesa">
         <p>Manda <strong><?php echo esc_html(barattolo_euro($d['euro'])); ?> €</strong> con uno di questi metodi,
@@ -493,8 +496,8 @@ function barattolo_cassa_riquadro($ordine) {
         <button type="button" class="button" data-azione="problema">C'è un problema</button>
       </div>
       <div data-vista="problema" hidden><p>🛟 Ci pensano i moderatori di Barattolo insieme al negozio.</p></div>
-      <div data-vista="fatto" hidden><p>✅ Pagato con $₿aratto. Grazie!</p></div>
-      <div data-vista="annullato" hidden><p>Il pagamento con $₿aratto è scaduto e l'ordine è annullato.</p>
+      <div data-vista="fatto" hidden><p>✅ Pagato con <?php echo esc_html(BARATTOLO_NOME); ?>. Grazie!</p></div>
+      <div data-vista="annullato" hidden><p>Il pagamento con <?php echo esc_html(BARATTOLO_NOME); ?> è scaduto e l'ordine è annullato.</p>
         <p>Se avevi già mandato gli euro, scrivi a @ilbarattolobot su Telegram col numero dell'ordine (<?php echo esc_html($ordine->get_order_number()); ?>): ci pensano i moderatori.</p></div>
       <div data-vista="disputa" hidden><p>🛟 Chi vende non vede ancora gli euro: ci pensano i moderatori di Barattolo.</p></div>
       <p data-errore hidden>Non riesco a parlare con Barattolo: riprova fra poco.</p>
@@ -617,7 +620,7 @@ add_action('woocommerce_blocks_loaded', function () {
 
         public function get_payment_method_data() {
             return array(
-                'titolo' => 'Paga in euro con $₿aratto',
+                'titolo' => 'Paga in euro con ' . BARATTOLO_NOME,
                 'descrizione' => 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.',
             );
         }

@@ -9,8 +9,8 @@
   var testo = function () { return elemento.createElement('p', null, dati.descrizione || ''); };
   registro.registerPaymentMethod({
     name: 'barattolo_sbaratto',
-    label: elemento.createElement('span', null, dati.titolo || 'Paga in euro con $₿aratto'),
-    ariaLabel: dati.titolo || 'Paga in euro con $₿aratto',
+    label: elemento.createElement('span', null, dati.titolo || 'Paga in euro con $\u2060₿aratto'),
+    ariaLabel: dati.titolo || 'Paga in euro con $\u2060₿aratto',
     content: elemento.createElement(testo),
     edit: elemento.createElement(testo),
     canMakePayment: function () { return true; },

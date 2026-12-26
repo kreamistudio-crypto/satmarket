@@ -1777,7 +1777,8 @@ Barattolo non si copiano sul suo sito. Lui scarica il plugin (1.1.3) dal
 Profilo, incolla la chiave e tocca «Prova il collegamento». ATTENZIONE: da
 quel momento i clienti veri del suo sito vedono il metodo. Serve un
 salvadanaio acceso, non suo, con sats LIGHTNING (circa 10.000 per 5 €):
-quelli on-chain non contano. Mai provato su un WordPress vero.
+quelli on-chain non contano. Provato su un WordPress vero con soldi
+finti, mai con soldi veri.
 
 **4) La prova dell'annullo:** un secondo ordine, senza toccare «Ho
 inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats

@@ -105619,6 +105619,8 @@ SCARTATO. La scelta dentro il plugin (due posti da tenere d'accordo, e una versi
 
 SCOPERTO. La cassa del sito vede solo i salvadanai LIGHTNING (`salvadanaio_offerte`): i sats on-chain non contano. Un ordine può essere grande al massimo quanto il salvadanaio Lightning più pieno.
 
-PROVATO. `prove_woo_plugin` e `prove_woo_cassa` con le controprove; server vero con database finto: `/woo cassa`, le scelte, preventivo, pagamento coi centesimi, il 409. Il riquadro guardato in Chromium a 390 px. MAI PROVATO su un WordPress vero né con soldi veri.
+PROVATO. `prove_woo_plugin` e `prove_woo_cassa` con le controprove; server vero con database finto: `/woo cassa`, le scelte, preventivo, pagamento coi centesimi, il 409. Il riquadro guardato in Chromium a 390 px. Poi, a cantiere spinto, il plugin su un WORDPRESS VERO (7.2, WooCommerce 11.4.1, tema Storefront, database SQLite, server di Barattolo in locale, soldi finti): cassa a blocchi e classica, nascosto e coperto, il prezzo che sale a metà ordine, «pagato» firmato e firma falsa. MAI PROVATO con soldi veri né sul sito di Luca.
+
+IL NOME UNITO. Sul telefono «$₿aratto» andava a capo fra «$» e «₿». Nei testi per chi compra ora c'è `BARATTOLO_NOME`, con un segno invisibile (U+2060) in mezzo. SCARTATO lo stile `white-space`: il titolo del metodo WooCommerce lo scrive anche nella tabella dell'ordine e nelle email, dove l'HTML non passa ovunque.
 
 DA GUARDARE. Con «Sempre» il cliente del sito vede la cifra esatta solo dopo aver fatto l'ordine (prima di mandare gli euro), come prima di questo cantiere.
