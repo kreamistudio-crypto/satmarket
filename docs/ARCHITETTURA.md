@@ -39833,7 +39833,11 @@ mai il kind 0 di nessuno: regola ferrea 2).
   nello script di testa: `?lingua=it|en` (ricordato in localStorage
   `barattolo_lingua`) > la scelta ricordata > `language_code` di
   Telegram (solo con `initData`) > `navigator.language`; italiano se
-  comincia per «it», sennò inglese. `linguaSwap()` lo delega. Il
+  comincia per «it», sennò inglese. (Dal 26 dic 2026, #112: la
+  scelta fatta col tasto sta anche sull'account, `utenti.lingua` con
+  `lingua_scelta`=1, e un browser senza la sua la riprende dopo
+  /api/me, `riprendiLingua`; quella indovinata non la sovrascrive. Dal
+  .onion l'«en» di Tor Browser non conta: si parte in italiano.) `linguaSwap()` lo delega. Il
   dizionario lo chiede solo chi legge in inglese
   (`/lingua/en.js?v=LINGUA_VER`, `LINGUA_VER` = i primi 10 esadecimali
   dello sha256 del file, tenuto uguale su ogni macchina da

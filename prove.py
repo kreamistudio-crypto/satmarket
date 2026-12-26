@@ -71677,7 +71677,21 @@ def prove_font():
     prova("font: nessun peso dichiarato a intervallo", 0,
           sum(1 for b in re.findall(r"@font-face\{[^}]*\}", mini)
               if re.search(r"font-weight:\d+ \d+", b)))
-    prova("font: otto pesi per due sottoinsiemi", 16, len(blocchi))
+    # ...piu' le dieci righe del solo Gecko (26 dic 2026, #112): la ₿ per
+    # i sei pesi di Baloo e Nunito, le freccine per i quattro di Nunito
+    i = mini.find("@supports (-moz-appearance:none){\n    @font-face")
+    gecko = mini[i:mini.find("\n  }\n", i)] if i >= 0 else ""
+    prova("font: otto pesi per due sottoinsiemi, fuori dal blocco di Gecko", 16,
+          len(blocchi) - gecko.count("@font-face{"))
+    prova("font (#112): su Tor Browser la ₿ la presta JetBrains Mono (in tutti i pesi "
+          "di Baloo e Nunito) e le freccine il nostro file — e solo quei segni",
+          (6, 4, 10), (gecko.count("jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}"),
+                       gecko.count("freccine.woff2) format('woff2');unicode-range:U+25B4,U+25B8,U+25BE,U+25C2}"),
+                       gecko.count("@font-face{")))
+    p = os.path.join("vendor", "font", "freccine.woff2")
+    prova("font (#112): freccine.woff2 c'e', e' un woff2 vero ed e' nella whitelist", (True, True),
+          (os.path.exists(p) and open(p, "rb").read(4) == b"wOF2",
+           '"freccine.woff2")' in _SORGENTE))
 
 
 def prove_bundle_nostr():
@@ -107837,6 +107851,9 @@ def prove_ricarica_resta():
            ("provaLoginWeb", "navDaCapo(); location.reload();"),
            ("entraConNostr", "navDaCapo(); location.reload();"),
            ("accettaCollega", "navDaCapo(); location.reload();"),
+           # (26 dic 2026, #112) la lingua scelta ripresa dall'account:
+           # la persona e' la stessa, come il cassetto «🌐 Lingua»
+           ("avvia", "if (riprendiLingua(me)) { location.reload(); return; }"),
            # (19 ott 2026, logout-apk) il «Riprova» dell'errore d'avvio:
            # come un F5, DOVE si era — l'identita' non cambia, quindi la
            # pagina ricordata vale ancora e niente navDaCapo
@@ -126162,7 +126179,7 @@ def prove_login_dal_bot():
     _bw = _fn_js(mini, "function barraWeb(nome){")
     prova("su onion chi ha premuto Avvia passa PRIMA del «non si possono attivare»", True,
           -1 < _bw.find("suOnion() && myBotAvviato")
-          < _bw.find("da qui gli avvisi in chat non si possono attivare"))
+          < _bw.find("Da qui gli avvisi in chat non si possono attivare"))
     import shutil as _shb
     if _shb.which("node"):
         _bancobw = _riga_js(mini, "const BOT_TG = ") + r"""
@@ -126193,7 +126210,7 @@ console.log(JSON.stringify(giri));
             prova("...e niente «non si possono attivare»", False,
                   "non si possono attivare" in _g["onionAvviato"])
             prova("su onion, chi non l'ha premuto: la riga di sempre", True,
-                  "da qui gli avvisi in chat non si possono attivare" in _g["onionNo"])
+                  "Da qui gli avvisi in chat non si possono attivare" in _g["onionNo"])
             prova("fuori da onion niente cambia (chi ha premuto Avvia ha la riga di sempre)",
                   True, "Per ricevere gli avvisi sugli ordini apri una volta @ilbarattolobot"
                   in _g["chiaroAvviato"])
@@ -127431,6 +127448,7 @@ const magazzino = {
   avviaVetrina: async () => eventi.push('vetrina'),
   mostraBanner: t => eventi.push('banner:' + t),
   BANNER_SCADUTO: 'scaduta',
+  riprendiLingua: () => false,   // (26 dic 2026, #112) nessuna lingua da riprendere
 };
 magazzino.fetch = null;   // montato sotto, col portinaio vero
 const scopo = new Proxy(magazzino, {
@@ -227799,6 +227817,39 @@ console.log(JSON.stringify(R));""")
         prova("IL NOME INTERO dell'altra persona (15 dic 2026): «To The Mooon», non «To»; "
               "32 segni al piu'; senza nome il ripiego di sempre",
               ["To The Mooon", 32, "chi vende", "l'altra persona"], r["nome"])
+    # LA CHAT DAVANTI, ANCORA MUTA, NON SI CHIUDE DA SOLA (26 dic 2026, #112)
+    js = (_riga_js(mini, "const CHATSC_CONT_RE = ")
+          + "let contattaVoci = [{ordine: 'c7', messaggi: 0}], contattaSpenta = false, contattaAperta = 'c7';\n"
+          + "let contattaUltimoElenco = 0, contattaElencoInVolo = null; const DEMO = false, VETRINA = false;\n"
+          + "const API_BASE = '', myTgId = 1, CONTATTA_ELENCO_OGNI_MS = 60000; const authHdr = () => '';\n"
+          + "const contattaSegna = () => {}, contattaRifaiPagine = () => {}, chatScNovitaP2P = () => {};\n"
+          + _fn_js(mini, "function contattaVoce(id){")
+          + _fn_js(mini, "function contattaCarica(forza){")
+          + r"""
+let chieste = [], libera;
+globalThis.fetch = (u, o) => { chieste.push(JSON.parse(o.body).aperta);
+  return new Promise(ok => { libera = voci => ok({ok: true, json: async () => ({conversazioni: voci})}); }); };
+const giro = async (voci, prima) => { const p = contattaCarica(true); if (prima) prima(); libera(voci); await p;
+  return contattaVoci.map(v => v.ordine); };
+(async () => {
+  const R = {};
+  R.nominata = await giro([{ordine: 'c7', messaggi: 0}]);
+  contattaAperta = '';
+  R.tardi = await giro([{ordine: 'c1', messaggi: 2}], () => { contattaVoci.unshift({ordine: 'c8', messaggi: 0}); contattaAperta = 'c8'; });
+  R.chiusa = await giro([{ordine: 'c1', messaggi: 2}]);
+  R.chieste = chieste; console.log(JSON.stringify(R));
+})();""")
+    r = _node_banco(js)
+    if r is None:
+        salta("la chat davanti nella lista di Contatta", "node assente")
+    else:
+        prova("la chat davanti (#112): la lista la nomina al server; una risposta partita prima che si "
+              "aprisse non la butta; se il server, interrogato su di lei, non la manda, è chiusa davvero",
+              (["c7", "", "c8"], ["c7"], ["c8", "c1"], ["c1"]),
+              (r["chieste"], r["nominata"], r["tardi"], r["chiusa"]))
+    _cel = pezzo("contatta_elenco")
+    prova("...e la rotta la passa come `anche`, solo se ha la forma di una chat di Contatta", True,
+          "int(aperta[1:]) if FORMA_CHAT_CONTATTA.fullmatch(aperta) else 0)" in _cel)
     prova("il numerino sta sulla voce «Ordini» della barra, prima del nome",
           True, '<span class="nav-conto" id="msgConto"></span>' in mini)
     # LA ✕ E LE MUTE NEL TELEFONO (4 dic 2026)
@@ -232509,7 +232560,8 @@ console.log(JSON.stringify({quante: Object.keys(d).length, guai}));
                     "if (globalThis.BARATTOLO_LINGUE && globalThis.BARATTOLO_LINGUE[LINGUA])")
     lingua = (pezzo_js(mini, "const LINGUE_APP = ", "\n}") + "\n}\n"
               + "let lingueDiTutti = [];\n"
-              + pezzo_js(mini, "function linguaConcessa(", "\n}") + "\n}\n")
+              + pezzo_js(mini, "function linguaConcessa(", "\n}") + "\n}\n"
+              + pezzo_js(mini, "function riprendiLingua(", "\n}") + "\n}\n")
     fmt_riga = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
     banco = r"""
 globalThis.self = globalThis;
@@ -232552,6 +232604,19 @@ navigator.language = 'pt-PT'; out.browserPt = linguaApp();
 location.search = '?lingua=fr'; out.paramFr = [linguaApp(), scatola.barattolo_lingua];
 location.search = '';
 out.concessaDe = [linguaConcessa('de'), linguaConcessa('fr'), linguaConcessa('pt')];
+/* Tor Browser (26 dic 2026, #112) */
+delete scatola.barattolo_lingua;
+location.hostname = 'xyz.onion'; navigator.language = 'en-US'; out.tor = [linguaApp()];
+navigator.language = 'de-DE'; out.tor.push(linguaApp());
+navigator.language = 'en-US'; scatola.barattolo_lingua = 'en'; out.tor.push(linguaApp());
+delete scatola.barattolo_lingua; location.hostname = 'barattolo.store'; out.tor.push(linguaApp());
+const riprova = (me, sua) => { delete scatola.barattolo_lingua; if (sua) scatola.barattolo_lingua = sua;
+  return [riprendiLingua(me), scatola.barattolo_lingua ?? null]; };
+out.riprende = [riprova({lingua: 'es', lingua_scelta: true}), [riprendiLingua({lingua: 'es', lingua_scelta: true}), scatola.barattolo_lingua],
+  riprova({lingua: 'es', lingua_scelta: true}, 'it'), riprova({lingua: 'es', lingua_scelta: false})];
+const scrive = localStorage.setItem; localStorage.setItem = () => { throw new Error('piena'); };
+out.riprende.push(riprova({lingua: 'es', lingua_scelta: true}));
+localStorage.setItem = scrive; delete scatola.barattolo_lingua;
 scatola.barattolo_tedesco = '1'; scatola.barattolo_francese = '1';
 out.concessaDopo = [linguaConcessa('de'), linguaConcessa('fr'), linguaConcessa('pt')];
 caricaDizionario({"Ciao": "Hello", "{} oggetti": "{} items", "da {} a {}": "from {2} to {1}",
@@ -232603,6 +232668,14 @@ console.log(JSON.stringify(out));
               ["de", "fr", "en", ["fr", "fr"], [False, False, False], [True, True, False]],
               [o.get("browserDe"), o.get("browserFr"), o.get("browserPt"), o.get("paramFr"),
                o.get("concessaDe"), o.get("concessaDopo")])
+        prova("lingua su Tor (#112): dal .onion l'«en-US» che Tor Browser finge per tutti non "
+              "conta e si parte in italiano; «de» vale, la scelta vince, e fuori dal .onion "
+              "l'inglese resta inglese", ["it", "de", "en", "en"], o.get("tor"))
+        prova("lingua sull'account (#112): un browser senza memoria riprende la SCELTA e "
+              "ricarica una volta sola; con una scelta sua, con una lingua solo indovinata, o "
+              "se la memoria non si scrive, no",
+              [[True, "es"], [False, "es"], [False, "it"], [False, None], [False, None]],
+              o.get("riprende"))
         prova("inglese: traduci — spento tace; la frase secca (spazi "
               "ripiegati), la forma, i pezzi riordinati, la forma con la "
               "punteggiatura, la frase che manca, la frase vuota",
@@ -232903,8 +232976,12 @@ console.log(JSON.stringify(casi.map(c => traduci(c) ?? null)));
     prova("bot inglese: la pagina dice al server la sua lingua — dopo "
           "/api/me se diverge, e nel cassetto «🌐 Lingua» prima di ricaricare",
           (True, True),
-          ("if ((me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());" in mini,
-           "  await salvaLinguaServer(l);\n  const u = new URL(location.href);" in mini))
+          ("if (me.lingua_scelta !== true && (me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());" in mini,
+           "  await salvaLinguaServer(l, true);\n  const u = new URL(location.href);" in mini))
+    prova("lingua sull'account (#112): dopo /api/me, salvate le lingue concesse, la scelta si "
+          "riprende e la pagina si ferma a ricaricare", True,
+          "    coloriVeriCollaudo(isAdmin);\n"
+          "    if (riprendiLingua(me)) { location.reload(); return; }\n" in mini)
 
     # --- 5. lo spagnolo (16 dic 2026, cantiere spagnolo): lo stesso
     # traduttore col dizionario lingua/es.js. Le chiavi sono quelle di

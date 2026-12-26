@@ -8994,7 +8994,9 @@ async def imposta_lingua(req: Request, x_tg_init_data: str = Header(""),
     """La lingua in cui il server scrive a questa persona (bot, avvisi):
     la manda la pagina, quella che l'app parla. `{lingua: 'it'|'en'|'es'|'de'|'fr'}`.
     Salvarla e' sempre permesso; chi la riceve in inglese lo decide
-    `lingua_di` (leva e solo-moderatori), al momento di scrivere."""
+    `lingua_di` (leva e solo-moderatori), al momento di scrivere.
+    `scelta: true` = l'ha toccata la persona (26 dic 2026, #112): vince
+    su quella che la pagina indovina dal browser, che Tor finge inglese."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
     l = lingua_valida(d.get("lingua"))
@@ -9002,8 +9004,13 @@ async def imposta_lingua(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(400, "Lingua non valida")
     con = db()
     try:
-        con.execute("UPDATE utenti SET lingua=? WHERE tg_id=?",
-                    (l, int(user["id"])))
+        if d.get("scelta") is True:
+            con.execute("UPDATE utenti SET lingua=?, lingua_scelta=1 WHERE tg_id=?",
+                        (l, int(user["id"])))
+        else:
+            con.execute("UPDATE utenti SET lingua=? WHERE tg_id=? "
+                        "AND COALESCE(lingua_scelta,0)=0",
+                        (l, int(user["id"])))
         con.commit()
     finally:
         con.close()
@@ -14670,6 +14677,11 @@ def init_db():
                     # vuota, il Telegram di chi scrive al bot; la legge
                     # `lingua_di`
                     "lingua TEXT DEFAULT ''",
+                    # ...e se l'ha SCELTA la persona (26 dic 2026, #112)
+                    # col tasto, o l'ha solo indovinata la pagina: una
+                    # scelta la cambia solo un'altra scelta, e un browser
+                    # senza memoria (Tor) la riprende da qui
+                    "lingua_scelta INTEGER DEFAULT 0",
                     # LE LINGUE IN CUI CHI VENDE HA COPIATO IL LINK DEL
                     # NEGOZIO (25 dic 2026, #103): «de,fr». Le legge
                     # `_giro_schede_negozi`, che tiene tradotte le
@@ -87867,6 +87879,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # la lingua in cui il server gli scrive: la pagina la riallinea alla
     # sua se diverge (`POST /api/me/lingua`)
     profilo["lingua"] = profilo.get("lingua") or ""
+    profilo["lingua_scelta"] = bool(profilo.get("lingua_scelta"))
     # LE PERSONE BLOCCATE (11 dic 2026, blocco-p2p): i tasti solo a leva accesa
     profilo["p2p_blocco"] = globals().get("P2P_BLOCCO_ATTIVO") is True
     # L'INDIRIZZO PER IL P2P (10 dic 2026): il campo c'e' solo a leva
@@ -111185,14 +111198,19 @@ async def contatta_apri(req: Request, x_tg_init_data: str = Header(""),
 async def contatta_elenco(req: Request, x_tg_init_data: str = Header(""),
                           barattolo_sessione: str = Cookie("")):
     """Le mie conversazioni di «💬 Contatta», vive: per «💬 Messaggi» in
-    Ordini, per il numerino sulla barra e per il conto sull'annuncio."""
+    Ordini, per il numerino sulla barra e per il conto sull'annuncio.
+    Nel corpo `{aperta: 'c<n>'}`: la chat che ho davanti, che arriva anche
+    se e' ancora muta (26 dic 2026, #112)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not CONTATTA_ATTIVO:
         return JSONResponse({"ok": True, "spenta": True, "conversazioni": []},
                             headers={"Cache-Control": "no-store"})
+    aperta = str((await _corpo_facoltativo(req)).get("aperta") or "")
     con = db()
     try:
-        voci = _contatta_elenco(con, user["id"], int(time.time()))
+        voci = _contatta_elenco(
+            con, user["id"], int(time.time()),
+            int(aperta[1:]) if FORMA_CHAT_CONTATTA.fullmatch(aperta) else 0)
     finally:
         con.close()
     return JSONResponse({"ok": True, "conversazioni": voci},
@@ -176597,7 +176615,9 @@ def vendor_tesseract_ita():
 FILE_FONT = ("baloo2-latin.woff2", "baloo2-latin-ext.woff2",
              "nunito-latin.woff2", "nunito-latin-ext.woff2",
              "jetbrains-mono-latin.woff2",
-             "jetbrains-mono-latin-ext.woff2")
+             "jetbrains-mono-latin-ext.woff2",
+             # ▾ ▴ ▸ ◂ per Tor Browser e Firefox (26 dic 2026, #112)
+             "freccine.woff2")
 
 
 @app.get("/vendor/font/{nome}")

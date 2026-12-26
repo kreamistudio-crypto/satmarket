@@ -136,6 +136,28 @@ def main():
            lingua_salvata(999, "Admin", "../config").status_code))
     prova("...e /api/me la dice", ("en", "it"),
           (me(999, "Admin").get("lingua"), me(111, "Compratore").get("lingua")))
+    # LA LINGUA SCELTA (26 dic 2026, #112): Tor Browser si finge inglese
+    # e al rientro la pagina scriveva «en» sopra l'italiano scelto
+    def tocca(l, **k):
+        return c.post("/api/me/lingua", json={"lingua": l, **k},
+                      headers={"X-Tg-Init-Data": "collaudo:333:Tor"}).status_code
+
+    def sua():
+        d = me(333, "Tor")
+        return d.get("lingua"), d.get("lingua_scelta")
+    me(333, "Tor")
+    tocca("en")
+    indovinata = sua()
+    tocca("it", scelta=True)
+    scelta = sua()
+    tocca("en")
+    tocca("en", scelta="true")
+    dopo_tor = sua()
+    tocca("es", scelta=True)
+    prova("la lingua indovinata dal browser si salva ma non e' una scelta; quella "
+          "toccata si', e solo un altro tocco la cambia",
+          (("en", False), ("it", True), ("it", True), ("es", True)),
+          (indovinata, scelta, dopo_tor, sua()))
     a = bot({"chat_id": 999, "text": "🫙 <b>Ciao, benvenuto nel Barattolo!</b>\n\nOrdine non trovato",
              "parse_mode": "HTML", "reply_markup": tasti})
     prova("il bot scrive all'admin (lingua 'en', inglese concesso) in "

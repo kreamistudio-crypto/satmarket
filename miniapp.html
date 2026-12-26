@@ -90,6 +90,38 @@
   @font-face{font-family:'JetBrains Mono';font-style:normal;font-weight:700;font-display:swap;
     src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');
     unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+  /* LA ₿ E LE FRECCINE SU TOR BROWSER (26 dic 2026, #112). Baloo e Nunito
+     la ₿ non ce l'hanno, e la prestava il sistema; Tor Browser i font
+     del sistema non li guarda, i suoi non ce l'hanno, e al suo posto
+     usciva un quadratino («▯rum ▯rum»). Qui la presta JetBrains Mono,
+     che e' gia' in casa. Le freccine dei cassetti (▾ ▴ ▸) li' vengono
+     da un font che le disegna grandi la meta': le porta `freccine.woff2`,
+     quattro triangoli fatti in casa (`local()` Tor non lo ascolta).
+     SOLO GECKO (Tor Browser e Firefox): Telegram, Chrome e Safari non
+     cambiano di un pixel. */
+  @supports (-moz-appearance:none){
+    @font-face{font-family:'Baloo 2';font-style:normal;font-weight:700;font-display:swap;
+      src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}
+    @font-face{font-family:'Baloo 2';font-style:normal;font-weight:800;font-display:swap;
+      src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:400;font-display:swap;
+      src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:600;font-display:swap;
+      src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:700;font-display:swap;
+      src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:800;font-display:swap;
+      src:url(/vendor/font/jetbrains-mono-latin-ext.woff2) format('woff2');unicode-range:U+20BF}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:400;font-display:swap;
+      src:url(/vendor/font/freccine.woff2) format('woff2');unicode-range:U+25B4,U+25B8,U+25BE,U+25C2}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:600;font-display:swap;
+      src:url(/vendor/font/freccine.woff2) format('woff2');unicode-range:U+25B4,U+25B8,U+25BE,U+25C2}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:700;font-display:swap;
+      src:url(/vendor/font/freccine.woff2) format('woff2');unicode-range:U+25B4,U+25B8,U+25BE,U+25C2}
+    @font-face{font-family:'Nunito';font-style:normal;font-weight:800;font-display:swap;
+      src:url(/vendor/font/freccine.woff2) format('woff2');unicode-range:U+25B4,U+25B8,U+25BE,U+25C2}
+    .acc-h .em{font-variant-emoji:emoji}
+  }
 
   :root{
     color-scheme:light;
@@ -20106,9 +20138,12 @@
     html.fuori-telegram #view-profilo{max-width:1180px;margin:0 auto}
     html.fuori-telegram #view-profilo .form{display:grid;
       grid-template-columns:380px minmax(0,1fr);column-gap:28px;
-      grid-template-rows:auto auto repeat(20,auto) 1fr;align-items:start}
+      grid-template-rows:auto auto auto repeat(20,auto) 1fr;align-items:start}
     html.fuori-telegram #view-profilo .form>*{grid-column:1 / -1}
-    html.fuori-telegram #view-profilo .form>#profiloTestata{grid-column:1;grid-row:3 / -1;
+    /* TRE righe sopra (titolo, «🗺️ Mappa», pastiglia dell'account), non
+       piu' due: con la Mappa arrivata dopo, la pastiglia finiva SOTTO la
+       testata e lasciava un buco alto quanto lei (26 dic 2026, #112) */
+    html.fuori-telegram #view-profilo .form>#profiloTestata{grid-column:1;grid-row:4 / -1;
       position:sticky;top:76px}
     html.fuori-telegram #view-profilo .form>.grp,
     html.fuori-telegram #view-profilo .form>.profilo-piede{grid-column:2}
@@ -20650,20 +20685,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'b5078be51d';
+const LINGUA_VER = '230fad62e2';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '9da2040018';
+const LINGUA_VER_ES = '2c1effd45f';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '9fce8210bb';
-const LINGUA_VER_FR = '073aedacf2';
+const LINGUA_VER_DE = '9433773ee7';
+const LINGUA_VER_FR = '714f268e80';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -20681,7 +20716,14 @@ function linguaApp(){
   const tw = window.Telegram && window.Telegram.WebApp;
   if (tw && tw.initData)
     return da(tw.initDataUnsafe && tw.initDataUnsafe.user && tw.initDataUnsafe.user.language_code);
-  return da(navigator.language);
+  const nav = da(navigator.language);
+  /* SU TOR L'INGLESE NON DICE NIENTE (26 dic 2026, #112, dal campo: «la
+     lingua di default e' in inglese»). Tor Browser dichiara «en-US» per
+     tutti, apposta: e' anonimato, non una scelta. Quindi dal .onion un
+     «en» non conta e si parte in italiano; de, es e fr invece li ha
+     detti davvero qualcuno, e valgono */
+  if (nav === 'en' && /\.onion$/.test(location.hostname || '')) return 'it';
+  return nav;
 }
 /* SOLO A CHI E' AMMESSO (16 dic 2026, cantiere inglese-in-pari, Andrea:
    «Solo moderatori, poi tutti»). Il dizionario si chiede solo se l'ultima
@@ -45330,19 +45372,37 @@ function vestiLingua(){
 }
 /* la lingua in cui il server scrive bot e avvisi a questa persona;
    fail-open: se non arriva, la ridice la pagina alla prossima apertura */
-function salvaLinguaServer(l){
+function salvaLinguaServer(l, scelta){
   if (DEMO) return Promise.resolve();
   return fetch(`${API_BASE}/me/lingua`, {
     method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-    body: JSON.stringify({lingua: l})}).catch(() => {});
+    body: JSON.stringify({lingua: l, scelta: scelta === true})}).catch(() => {});
+}
+/* LA LINGUA SCELTA STA SULL'ACCOUNT (26 dic 2026, #112, dal campo: «se
+   si fa il logout da Tor e poi ci si rilogga torna in inglese»). Stava
+   solo nella memoria del browser, e Tor Browser la butta a ogni
+   chiusura; peggio, al rientro la pagina scriveva sul server l'inglese
+   finto di Tor sopra l'italiano scelto. Adesso il tocco si salva come
+   SCELTA (`utenti.lingua_scelta`), e un browser che non ne ha una sua
+   riprende quella. Torna true se va ricaricata la pagina: il dizionario
+   si decide all'avvio. Se la memoria non si scrive resta com'e', o
+   ricaricherebbe per sempre. */
+function riprendiLingua(me){
+  if (!me || me.lingua_scelta !== true || !LINGUE_APP.includes(me.lingua)) return false;
+  try {
+    if (LINGUE_APP.includes(localStorage.getItem('barattolo_lingua'))) return false;
+    const prima = linguaApp();
+    localStorage.setItem('barattolo_lingua', me.lingua);
+    return prima !== me.lingua && linguaApp() === me.lingua;
+  } catch(e){ return false; }
 }
 async function scegliLingua(l){
   if (!LINGUE_APP.includes(l)) return;
   if (l === linguaApp()) return;
   haptic();
   try { localStorage.setItem('barattolo_lingua', l); } catch(e){}
-  await salvaLinguaServer(l);
+  await salvaLinguaServer(l, true);
   const u = new URL(location.href);
   u.searchParams.delete('lingua');
   if (u.href === location.href) location.reload(); else location.replace(u.href);
@@ -92604,7 +92664,7 @@ function barraWeb(nome){
   const avvisi = suOnion() && myBotAvviato
     ? `Gli avvisi sui tuoi ordini ti arrivano in chat da @${BOT_TG}.`
     : suOnion()
-    ? `da qui gli avvisi in chat non si possono attivare: ricontrolla`
+    ? `Da qui gli avvisi in chat non si possono attivare: ricontrolla`
       + ` i tuoi Ordini di tanto in tanto`
     : myTgId < 0
     ? `sei entrato con Nostr: per gli avvisi in chat collega Telegram`
@@ -160483,14 +160543,25 @@ function contattaCarica(forza){
     return Promise.resolve(null);
   if (!forza && Date.now() - contattaUltimoElenco < CONTATTA_ELENCO_OGNI_MS) return Promise.resolve(null);
   contattaUltimoElenco = Date.now();
+  /* LA CHAT DAVANTI SI NOMINA (26 dic 2026, #112, dal campo: mentre si
+     scrive spunta «Questa conversazione e' chiusa... 30 giorni»). Il
+     server non manda le conversazioni mute, e quella appena aperta lo e'
+     finche' non parte il primo messaggio: al giro del minuto usciva
+     dalla lista, e la pagina la diceva chiusa a chi ci stava scrivendo */
+  const chiesta = contattaAperta;
   contattaElencoInVolo = fetch(`${API_BASE}/contatta/elenco`, {method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: '{}'})
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({aperta: chiesta})})
     .then(r => r.ok ? r.json() : null).then(d => {
       if (!d) return null;
       const spenta = !!d.spenta;
       const prima = JSON.stringify(contattaVoci.map(v => v.ordine + ':' + v.messaggi));
       contattaSpenta = spenta;
+      /* ...e una lista partita PRIMA che la chat si aprisse (Tor e'
+         lento) di lei non sa niente: la voce resta, il giro dopo dira' */
+      const davanti = contattaAperta && contattaAperta !== chiesta ? contattaVoce(contattaAperta) : null;
       contattaVoci = Array.isArray(d.conversazioni) ? d.conversazioni.filter(v => v && CHATSC_CONT_RE.test(v.ordine)) : [];
+      if (davanti && !contattaVoce(davanti.ordine)) contattaVoci.unshift(davanti);
       const dopo = JSON.stringify(contattaVoci.map(v => v.ordine + ':' + v.messaggi));
       contattaSegna();
       /* qualcosa e' cambiato: il pallino si chiede adesso, e le pagine
@@ -166006,11 +166077,12 @@ async function avvia(){
     vestiPillola();  /* la sigla della pillola 🌍 segue le lingue concesse (vetrina-paesi) */
     /* IL BOT NELLA STESSA LINGUA (16 dic 2026, inglese-bot): il server
        scrive bot e avvisi nella lingua che gli ha detto la pagina */
-    if ((me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());
+    if (me.lingua_scelta !== true && (me.lingua || '') !== linguaApp()) salvaLinguaServer(linguaApp());
     p2pIndirizzoSeparato = me.p2p_indirizzo_separato === true;
     myLnAddressP2P = p2pIndirizzoSeparato ? String(me.ln_address_p2p || '') : '';
     myNodoPubblico = String(me.nodo_pubblico || '');
     coloriVeriCollaudo(isAdmin);
+    if (riprendiLingua(me)) { location.reload(); return; }
     /* il CANCELLO dell'on-chain, non `admin`: oggi coincidono, e il
        giorno che la beta si allarga questa riga e' gia' giusta */
     myOnchain = !!me.onchain;

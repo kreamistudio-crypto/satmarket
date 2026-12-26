@@ -35,6 +35,13 @@ sul font di sistema invece che sul nostro. Resta leggibile, e non riguarda
 nessun testo dell'app. Chi volesse chiuderla scarichi anche quei
 sottoinsiemi dalla stessa fonte e aggiunga i loro `@font-face`.
 
+## `freccine.woff2`, fatto in casa
+
+Dal 26 dicembre 2026 (#112) c'è un settimo file, che non viene da Google:
+quattro triangoli (▾ ▴ ▸ ◂) disegnati da noi con fontTools, senza prendere
+niente da altri font. Li usano solo Tor Browser e Firefox: il font che Tor
+Browser presta per quei segni li disegna grandi la metà. Non sta in dispensa.
+
 ## Come si aggiornano
 
 Non si aggiornano da soli, ed è voluto. Per rifarlo: si chiede a Google il CSS
