@@ -126801,6 +126801,7 @@ def prove_avvisi_simplex():
     tiene gli avvisi fuori dai log, e LO SCRIPT D'INSTALLAZIONE VERO: con
     una chiave di prova al posto di quella di SimpleX, installa quel che e'
     firmato e si ferma davanti a tutto il resto."""
+    import base64
     import hashlib
     import shutil
     import subprocess
@@ -126822,6 +126823,19 @@ def prove_avvisi_simplex():
     prova("...coi soli campi che il comando accetta, e una volta basta",
           (False, None), ("profileId" in n or "localAlias" in n,
                           sb.profilo_giusto({**nato, **n})))
+    # Andrea, 26 dic 2026: «nel bot SimpleX manca l'immagine di profilo»
+    foto = sb.foto_profilo()
+    prova("la foto e' nella forma che SimpleX accetta e sta nel suo tetto",
+          (True, b"\xff\xd8\xff", True),
+          (foto.startswith("data:image/jpg;base64,"),
+           base64.b64decode(foto.split(",")[1])[:3], len(foto) <= 12500))
+    con_foto = sb.profilo_giusto({**nato, **n}, foto)
+    prova("un bot gia' a posto ma senza foto la riceve, e una volta basta",
+          (foto, "no", None), (con_foto["image"], con_foto["preferences"]["calls"]["allow"],
+                               sb.profilo_giusto({**nato, **con_foto}, foto)))
+    prova("senza il file il bot resta com'e', non si ferma", (None, None),
+          (sb.foto_profilo("assets/non-c-e.jpg"),
+           sb.profilo_giusto({**nato, **con_foto}, None)))
     prova("un contatto senza il segno del collegamento non e' nessuno",
           (None, (3, "ab")), (sb.contatto_di({"contactId": 3}),
                               sb.contatto_di({"contactId": 3, "activeConn": {"agentConnId": "ab"}})))

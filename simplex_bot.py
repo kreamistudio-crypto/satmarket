@@ -30,7 +30,9 @@ il suo). Dal ciclo del server i comandi arrivano in una coda, e risposte ed
 eventi tornano con `call_soon_threadsafe`.
 """
 import asyncio
+import base64
 import json
+import os
 import queue
 import threading
 
@@ -79,20 +81,44 @@ def comando_via_invito(conn: int) -> str:
 RIFIUTATE = ("calls", "files", "voice")
 
 
-def profilo_giusto(profilo: dict):
+# L'immagine del profilo: un logo suo, col barattolo ufficiale (Andrea, 26 dic
+# 2026: «fammi un logo dedicato a questo bot»), 192 px.
+# La forma e' una sola, «data:image/jpg» (jpeg il programma lo scarta), e sopra
+# i 12.500 caratteri rifiuta il profilo INTERO, chiamate comprese.
+FOTO_MAX = 12500
+
+
+def foto_profilo(percorso: str = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)),
+        "assets", "simplex-profilo.jpg")):
+    """L'immagine come la vuole il comando, o None se il file manca o e'
+    troppo grande: senza foto il bot funziona, col profilo rifiutato no."""
+    try:
+        with open(percorso, "rb") as f:
+            foto = "data:image/jpg;base64," + base64.b64encode(f.read()).decode()
+    except OSError:
+        return None
+    return foto if len(foto) <= FOTO_MAX else None
+
+
+def profilo_giusto(profilo: dict, foto=None):
     """PURA: il profilo da scrivere perche' il bot rifiuti chiamate, file e
-    vocali e si presenti come bot; None se e' gia' a posto. Dal profilo che
-    il programma tiene (`LocalProfile`) si copiano solo i campi che il
-    comando accetta (`Profile`)."""
+    vocali, si presenti come bot e abbia la sua `foto`; None se e' gia' a
+    posto. A ogni cambio il programma lo manda anche a chi e' gia'
+    collegato. Dal profilo che il programma tiene (`LocalProfile`) si
+    copiano solo i campi che il comando accetta (`Profile`)."""
     pref = dict((profilo or {}).get("preferences") or {})
     if (all((pref.get(c) or {}).get("allow") == "no" for c in RIFIUTATE)
-            and profilo.get("peerType") == "bot"):
+            and profilo.get("peerType") == "bot"
+            and (not foto or profilo.get("image") == foto)):
         return None
     pref.update({c: {"allow": "no"} for c in RIFIUTATE})
     nuovo = {k: profilo[k] for k in ("displayName", "fullName", "shortDescr",
                                      "description", "image", "contactLink")
              if profilo.get(k) is not None}
     nuovo.setdefault("fullName", "")
+    if foto:
+        nuovo["image"] = foto
     nuovo.update(peerType="bot", preferences=pref)
     return nuovo
 

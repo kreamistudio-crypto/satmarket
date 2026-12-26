@@ -234,6 +234,9 @@ async def giro(S):
           ({"calls": "no", "files": "no", "voice": "no"}, "bot", "Barattolo"),
           ({k: v["allow"] for k, v in bot.profilo["preferences"].items()},
            bot.profilo["peerType"], bot.profilo["displayName"]))
+    prova("ha la sua foto, scritta una volta sola", (True, 1),
+          (bot.profilo.get("image") == S.simplex_bot.foto_profilo() != None,
+           sum(c.startswith("/_profile ") for c in bot.comandi)))
     prova("i messaggi si dimenticano dopo un giorno", True,
           "/_ttl 1 86400" in bot.comandi)
     prova("il tasto c'e', non collegato", {"attivo": True, "collegato": False},

@@ -41864,7 +41864,11 @@ il foglio `estrazioneSheet`).
   il bot giù non ritarda e non fa fallire niente, l'avviso lo aspetta 60 s.
   `_simplex_riordina` (a ogni collegamento e ogni mezz'ora) rimette
   d'accordo bot e database: chi ha aperto il link a server spento, inviti
-  scaduti, contatti senza riga. Un bot, UN server: gli eventi stanno in una
+  scaduti, contatti senza riga. IL PROFILO (`profilo_giusto`) si ricontrolla
+  a ogni collegamento: niente chiamate, file e vocali, e la foto
+  `assets/simplex-profilo.jpg` (logo solo suo). Per cambiarla basta il file,
+  al più 9 KB: al riavvio il bot la manda anche a chi e' gia' collegato.
+  Un bot, UN server: gli eventi stanno in una
   coda sola e due server se li rubano. Il collaudo che lo gira:
   `collaudo_avvisi_simplex.py` (il programma è di cartone).
 - GLI AVVISI D'ORDINE DEL MERCATINO (4 dic 2026, cantiere

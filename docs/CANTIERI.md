@@ -105624,3 +105624,11 @@ PROVATO. `prove_woo_plugin` e `prove_woo_cassa` con le controprove; server vero 
 IL NOME UNITO. Sul telefono «$₿aratto» andava a capo fra «$» e «₿». Nei testi per chi compra ora c'è `BARATTOLO_NOME`, con un segno invisibile (U+2060) in mezzo. SCARTATO lo stile `white-space`: il titolo del metodo WooCommerce lo scrive anche nella tabella dell'ordine e nelle email, dove l'HTML non passa ovunque.
 
 DA GUARDARE. Con «Sempre» il cliente del sito vede la cifra esatta solo dopo aver fatto l'ordine (prima di mandare gli euro), come prima di questo cantiere.
+
+## Il logo del bot di SimpleX (26 dic 2026, #104; dal vivo: «manca l'immagine di profilo»; Andrea: «fammi un logo dedicato a questo bot»)
+
+Il barattolo ufficiale, ritagliato dalla sorgente dell'icona, su fondo blu con la campanella degli avvisi (`assets/simplex-profilo.jpg`, 192 px). Disegnato a mano e non con Flow, che il barattolo lo ridisegna ogni volta un po' diverso.
+
+COME ARRIVA. `profilo_giusto` ora guarda anche la foto: al primo riavvio del server il bot si accorge che non ce l'ha, riscrive il profilo, e il programma lo manda anche a chi è già collegato. Nessun gesto sul VPS. DUE TRAPPOLE lette nel sorgente (7.1.5): il prefisso deve essere `data:image/jpg` (con `jpeg` l'immagine diventa vuota), e sopra i 12.500 caratteri il programma rifiuta il profilo intero, col divieto di chiamate dentro. Perciò una foto troppo grande o mancante si salta, e il bot parte lo stesso.
+
+DA GUARDARE dal vivo dopo la promozione: la foto nella chat di chi era già collegato.

@@ -37776,12 +37776,14 @@ async def _simplex_riordina() -> None:
 
 
 async def _simplex_prepara() -> None:
-    """A ogni collegamento del filo: chi e' il bot, che rifiuti chiamate,
-    file e vocali, che dimentichi i messaggi dopo un giorno, e il riordino."""
+    """A ogni collegamento del filo: chi e' il bot, che abbia la sua foto e
+    rifiuti chiamate, file e vocali, che dimentichi i messaggi dopo un
+    giorno, e il riordino."""
     filo = _SIMPLEX["filo"]
     u = (await filo.comando("/user"))["user"]
     _SIMPLEX["utente"] = int(u["userId"])
-    nuovo = simplex_bot.profilo_giusto(u.get("profile") or {})
+    nuovo = simplex_bot.profilo_giusto(u.get("profile") or {},
+                                       simplex_bot.foto_profilo())
     if nuovo:
         await filo.comando(f"/_profile {_SIMPLEX['utente']} "
                            + json.dumps(nuovo, ensure_ascii=False))
