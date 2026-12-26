@@ -113620,6 +113620,11 @@ async function viaEuroContinua(){
   /* on-chain prima la copia delle 12 parole (26 dic 2026): prima di chiudere
      una fattura o di far nascere un ordine */
   if (s.onchain) {
+    /* (#105) il premio visto si ferma al tocco: col foglio delle parole aperto
+       la riserva di un'offerta puo' finire, e il libro si aggiorna sotto */
+    const vista = typeof p2pOnchainLibro !== 'undefined' && p2pOnchainLibro
+      && (p2pOnchainLibro.eventi || []).find(e => Number(e.id) === viaEuroOcId(s.id));
+    s.premioVisto = vista ? vista.premio : null;
     chiudiFoglioP2P('viaEuroSheet');
     if (!(await viaEuroOcCopia())) return;
   }
@@ -117093,7 +117098,8 @@ async function viaEuroContinuaOc(s){
     ordine = x.o;
     const riga = (p2pOnchainLibro.eventi || []).find(e => Number(e.id) === ocId);
     const corpo = {metodo: s.metodo, via_euro: ordine.id};
-    if (riga && Number.isInteger(riga.premio)) corpo.premio_visto = riga.premio;   // (#105)
+    const visto = Number.isInteger(s.premioVisto) ? s.premioVisto : riga && riga.premio;   // (#105)
+    if (Number.isInteger(visto)) corpo.premio_visto = visto;
     /* (10 dic 2026, sbaratto-crypto) in moneta a intervallo la cifra nella
        moneta, col punto e i suoi decimali (`moneta_scelta`) */
     const vcS = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(s)) : null);

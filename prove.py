@@ -218889,6 +218889,44 @@ def prove_sconto_solo_scambio():
           [-1 < presa_src.find("p2p_onchain_fine_riserva(con, adesso, oid)")
            < presa_src.find('visto != int(o["premio"] or 0)')
            < presa_src.find("_p2p_onchain_porta_presa("), mini.count("premio_visto")])
+    # $₿ARATTO ON-CHAIN (#111 + #105): fra «Continua» e la presa ci sta il
+    # foglio delle 12 parole, e intanto la riserva puo' finire e il libro
+    # aggiornarsi. Al server va il premio del tocco, e risponde lui 409
+    vere = "\n".join(_fn_js(mini, f) for f in (
+        "function viaEuroOcId(id){", "async function viaEuroContinua(){",
+        "async function viaEuroContinuaOc(s){"))
+
+    def sbaratto(codice):
+        return _node_banco(codice + r"""
+let p2pOnchainLibro, viaEuroScelto, viaEuroSats = 100, viaEuroDove = 'cassa', currentOrderId = 0, spedito = null;
+const currentListing = {id: 5}, API_BASE = '', haptic = () => {}, authHdr = () => '', toast = () => {};
+const chiudiFoglioP2P = () => {}, attesaP2P = () => () => {}, viaEuroFiat = () => 'EUR';
+const onchainOrdineDallaCassa = async () => ({o: {id: 9}}), leggiMieiOnchainP2P = async () => {};
+const viaEuroSeguiSuOrdini = () => {}, viaEuroOcNonVa = () => {}, viaEuroOcInTelegram = () => false;
+const libro = premio => { p2pOnchainLibro = {eventi: premio === null ? [] : [{id: 7, premio: premio, euro: 100}]}; };
+let dopo;
+const viaEuroOcCopia = async () => { libro(dopo); return true; };
+const fetch = async (u, x) => { if (u.endsWith('/prendi')) spedito = JSON.parse(x.body); return {ok: true, json: async () => ({})}; };
+(async () => {
+  const r = [];
+  for (const [prima, poi] of [[3, 4], [3, 3], [0, 4], [3, null]]) {
+    libro(prima); dopo = poi; spedito = null;
+    viaEuroScelto = {id: 'oc7', euro: 100, metodo: 'Revolut', onchain: true};
+    await viaEuroContinua();
+    r.push(spedito && 'premio_visto' in spedito ? spedito.premio_visto : null);
+  }
+  console.log(JSON.stringify(r));
+})();
+""")
+    r = sbaratto(vere)
+    if r is None:
+        salta("il premio visto di $₿aratto on-chain", "node non c'e'")
+    else:
+        prova("$₿aratto on-chain: col foglio delle 12 parole in mezzo, al server va il premio "
+              "visto al tocco e non quello arrivato dopo", [3, 3, 0, 3], r)
+        senza = vere.replace("s.premioVisto = vista ? vista.premio : null;", "", 1)
+        prova("controprova: senza fermarlo al tocco partirebbe il premio nuovo, mai visto",
+              [True, [4, 3, 4, None]], [senza != vere, sbaratto(senza)])
     prova("tre strade la fanno scattare: la sveglia del «si'», la ronda, la presa", [True] * 2,
           ["_p2p_onchain_torna_dopo(" in pezzo("gesto_offerta_p2p"),
            "p2p_onchain_fine_riserva(con, adesso)" in pezzo("_p2p_onchain_ronda")])
