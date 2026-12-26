@@ -2392,3 +2392,9 @@ frase: Quando paghi con $₿aratto, la cassa ti dice quanto devi spendere per av
 dove: Cassa di un articolo o del carrello → «Non hai sats?»: la riga verde sotto il tasto $₿aratto, e l'etichetta «⭐ Commissione più bassa» nella tendina «Con che moneta paghi?».
 leva: SBARATTO_CONSIGLIO accesa di serie
 pubblico: no
+
+## 2026-12-26 · feedback-scaduto
+frase: Negli scambi P2P on-chain, se avevi bloccato i sats e il tempo per pagare è finito senza «Ho inviato», ora puoi lasciare la recensione anche sugli scambi già scaduti.
+dove: P2P → «I miei scambi» → lo scambio scaduto → «⭐ Lascia una recensione».
+leva: nessuna
+pubblico: sì

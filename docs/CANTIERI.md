@@ -86019,6 +86019,8 @@ prepara le tabelle aspetterebbe il suo stesso lucchetto. Il giudice e'
 `_recensibile_onchain_p2p`, le due strade di Lightning: i sats arrivati
 (`rilasciato`, anche dopo una disputa) o un rimborso deciso da un
 moderatore; un rimborso d'accordo o a tempo no, come l'annullo di la'.
+(26 dic 2026, #114: il tempo per pagare finito senza «Ho inviato» adesso
+apre la recensione a chi aveva depositato; l'accordo resta escluso.)
 La pagina dello scambio ha il riquadro di Lightning coi suoi pezzi
 (`riquadroRecensioneOcP2P`: `.payout`, `stelleSceltaP2P`, modifica e
 cancella con `gestiFeedbackHTML`), riempito dalla risposta del server e
@@ -89071,7 +89073,9 @@ UNA DECISIONE DI IERI ROVESCIATA SAPENDOLO. `_recensibile_onchain_p2p`
 NON apre la recensione, come l'annullo di la'», e il collaudo lo
 provava. Resta vero per i rimborsi non contati; la rinuncia contata e'
 l'eccezione, e sta in `_riga_recensione_p2p` (che ora sa chi chiede),
-non nel giudice puro, perche' vale per una parte sola.
+non nel giudice puro, perche' vale per una parte sola. (Dal 26 dic 2026,
+#114, c'e' una seconda eccezione: lo scambio chiuso col tempo per pagare
+finito senza «Ho inviato».)
 
 I LIMITI, DETTI. (a) Conta anche quando i due si sono messi d'accordo
 di annullare: il server non lo sa, il primo e' tollerato, e chi vende
@@ -105672,3 +105676,24 @@ SCARTATO. Contare in home le sole offerte in euro: Andrea ha detto no lo stesso 
 PROVATO. Il caso rifatto con la pagina vera in Chromium e il libro pubblico di quel momento (i salvadanai, che si leggono solo da dentro, finti: escono 15,2% e 10,9%, gli stessi numeri di Andrea), in chiaro e in scuro. `prove_sbaratto_consiglio` e `prove_sbaratto_crypto` con le controprove rosse; `prove.py --dai-file` in quattro pezzi nel contenitore cloud. Andrea ha rinunciato alle foto («fai pure tutto tu»).
 
 DA GUARDARE dopo la promozione: la riga e la tendina su un telefono vero.
+
+## P2P on-chain: la recensione anche allo scambio scaduto senza pagamento (26 dic 2026, cantiere 114-feedback-scaduto, #114)
+
+DA DOVE VIENE. Un utente: dopo un annullo poteva lasciare il feedback,
+dopo il tempo finito senza pagamento no.
+
+LA CAUSA. L'annullo era una rinuncia on-chain a deposito fatto, che apre
+la recensione a senso unico (17 nov, onchain-ritiro). La chiusura a tempo
+finito («Riprendi i sats» e ronda, 19-20 nov) e' nata dopo: conta il «non
+completato» ma la recensione non era stata estesa, e il testo del 17 nov
+diceva «a tempo no».
+
+DECISO (il proprietario, 26 dic): a garanzia bloccata, tempo finito e
+nessun «Ho inviato», recensisce solo chi aveva depositato. Si legge
+`chiuso_perche` = tempo-scaduto, quindi vale anche per gli scambi gia'
+scaduti. Restano senza: rimborso d'accordo, recapito mancante, sats mai
+depositati, e tutto il Lightning (la' nemmeno l'annullo apre la
+recensione, decisione del 10 ott; l'ordine scaduto torna nel libro).
+
+PROVATO. `prove_onchain_ritiro` (giudice del server e del telefono),
+`collaudo_p2p_onchain`. NON PROVATO: un telefono vero.

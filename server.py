@@ -107940,7 +107940,10 @@ def _recensibile_onchain_p2p(stato, decisione_da, disputa_il=0) -> bool:
     come l'annullo di la'. UN'ECCEZIONE, che non passa di qui perche'
     vale per una parte sola (17 nov 2026 sera, onchain-ritiro): la
     rinuncia contata come «non completato» apre la recensione a chi
-    aveva depositato — la decide `_riga_recensione_p2p`, che sa chi chiede."""
+    aveva depositato — la decide `_riga_recensione_p2p`, che sa chi chiede.
+    E DAL 26 DIC 2026 (#114) anche, sempre a una parte sola, lo scambio
+    chiuso col tempo per pagare finito a garanzia bloccata e senza «Ho
+    inviato» (bottone «Riprendi i sats» o ronda)."""
     if str(stato or "") == "rilasciato":
         return True
     return (str(stato or "") == "rimborsato" and int(decisione_da or 0) > 0
@@ -107965,7 +107968,11 @@ def _riga_recensione_p2p(con, ordine: str, chi: int = 0):
     A SENSO UNICO DOPO UNA RINUNCIA (17 nov 2026 sera, onchain-ritiro):
     lo scambio rimborsato perche' chi comprava si e' ritirato a deposito
     fatto (`mancato_perche` = 'onchain-rinuncia') lo recensisce solo
-    `chi` aveva depositato; per l'altro resta «non concluso»."""
+    `chi` aveva depositato; per l'altro resta «non concluso».
+    E A SENSO UNICO COL TEMPO SCADUTO (26 dic 2026, #114): chiuso per
+    'tempo-scaduto' con la garanzia bloccata e nessun «Ho inviato», prima
+    e dopo la seconda firma, recensisce solo chi aveva depositato. Vale
+    anche per gli scambi scaduti prima di quel giorno: si legge la riga."""
     if str(ordine).startswith(P2P_ONCHAIN_PREFISSO):
         try:
             o = con.execute("SELECT * FROM p2p_onchain_ordini WHERE ordine=?",
@@ -107977,6 +107984,12 @@ def _riga_recensione_p2p(con, ordine: str, chi: int = 0):
         concluso = _recensibile_onchain_p2p(o["stato"], o["decisione_da"], o["disputa_il"])
         if (not concluso and str(o["stato"] or "") == "rimborsato"
                 and str(_p2p_onchain_campo(o, "mancato_perche", "") or "") == "onchain-rinuncia"
+                and int(chi or 0) and int(chi) == int(o["depositante_id"] or 0)):
+            concluso = True
+        if (not concluso and str(o["stato"] or "") in ("annullato", "rimborsato")
+                and str(_p2p_onchain_campo(o, "chiuso_perche", "") or "") == "tempo-scaduto"
+                and int(_p2p_onchain_campo(o, "depositato_il", 0) or 0) > 0
+                and int(_p2p_onchain_campo(o, "euro_inviati_il", 0) or 0) <= 0
                 and int(chi or 0) and int(chi) == int(o["depositante_id"] or 0)):
             concluso = True
         return {"tg_id": int(o["depositante_id"] or 0),

@@ -107518,11 +107518,16 @@ function recensibileOcP2P(o){
      il rischio di un giudizio negativo, punto») dopo una RINUNCIA a
      deposito fatto la recensione e' a senso unico: la lascia chi aveva
      bloccato i sats (ruolo `compratore` nel 2-di-3), a chi si e'
-     ritirato. Lo decide il server (`non_completato`), come la rotta. */
+     ritirato. Lo decide il server (`non_completato`), come la rotta.
+     (26 dic 2026, #114) ...e a senso unico anche col tempo per pagare
+     finito senza «Ho inviato» (`chiuso_perche`), prima e dopo la seconda
+     firma. */
   return !!(o && o.ruolo !== 'moderatore' && o.ordine
     && (o.stato === 'rilasciato' || (o.stato === 'rimborsato' && o.decisione && o.disputa)
         || (o.stato === 'rimborsato' && o.ruolo === 'compratore'
-            && o.non_completato === 'altro' && o.non_completato_perche === 'onchain-rinuncia')));
+            && o.non_completato === 'altro' && o.non_completato_perche === 'onchain-rinuncia')
+        || (o.ruolo === 'compratore' && o.chiuso_perche === 'tempo-scaduto'
+            && (o.stato === 'annullato' || o.stato === 'rimborsato'))));
 }
 /* PURA: la riga che dice a chi rinuncia, PRIMA della firma, che gli
    conta (17 nov 2026 sera). Il server dice se conterebbe adesso
