@@ -1,5 +1,8 @@
 # Studio: gli avvisi su SimpleX (4 dicembre 2026)
 
+**FATTO il 26 dic 2026 (issue #104):** Architettura, «GLI AVVISI SU
+SIMPLEX»; il perché in Cantieri, «Gli avvisi su SimpleX».
+
 Solo lo studio: nessuna riga di codice, il VPS, il nodo e il relay non
 toccati. Letto su `origin/develop` (`d4f60da`): nessun cantiere ha mai
 trattato SimpleX. Fonte per il bot: la documentazione ufficiale

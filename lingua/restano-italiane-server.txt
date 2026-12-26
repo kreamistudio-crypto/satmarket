@@ -49,3 +49,6 @@ chi vende dice per la {}ª volta che {} non sono arrivati.
 Data annullata da chi organizza:
 # La lista di /salvadanaio, solo per i moderatori.
 …e altri {}, arrivati dopo.
+# Il motivo di un avviso SimpleX non partito: solo nel journal.
+contatto che il bot non conosce
+il bot non c'e'

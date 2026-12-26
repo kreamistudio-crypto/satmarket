@@ -2362,3 +2362,9 @@ frase: Metti il link del tuo negozio in un gruppo tedesco o su un sito spagnolo:
 dove: Profilo → «Il tuo negozio» → «Copia il link in…»
 leva: nessuna
 pubblico: sì
+
+## 2026-12-26 · avvisi-simplex
+frase: Gli avvisi di Barattolo adesso arrivano anche su SimpleX, l'app di messaggi cifrati senza numero di telefono. Funziona anche se usi Tor: inquadri un codice e sei collegato.
+dove: Profilo → 🔔 Avvisi → «💬 Avvisi anche su SimpleX» → «Collega».
+leva: SIMPLEX_ATTIVO accesa di serie
+pubblico: no

@@ -73,6 +73,8 @@ try:
 except ImportError:
     _connessione_websocket = None
 
+import simplex_bot              # il filo col bot di SimpleX (issue #104)
+
 # I CERTIFICATI DEI RELAY SI VERIFICANO (20 ott 2026, cantiere
 # certificati-relay, decisione di Andrea). Fino a oggi ogni websocket
 # verso un relay saliva con `cert_reqs: CERT_NONE`: un motivo scritto non
@@ -11747,7 +11749,8 @@ def init_db():
         -- entrato con Nostr (tg_id < 0) riceve gli avvisi ANCHE nella
         -- chat del bot di un Telegram, SENZA unire gli account. Una riga
         -- per account e per canale: `canale` 'telegram' oggi (indirizzo
-        -- = id della chat), domani 'simplex'. Lo stesso Telegram puo'
+        -- = id della chat); dal 26 dic 2026 anche 'simplex', per tutti
+        -- gli account (vedi «GLI AVVISI SU SIMPLEX»). Lo stesso Telegram puo'
         -- servire piu' profili Nostr. Nessun nome, nessuno @username:
         -- solo il numero della chat, che non esce mai verso nessuno.
         -- `senza_dettagli` = il bot scrive solo la frase fissa.
@@ -35185,6 +35188,15 @@ async def notifica(tg_id: int, testo: str, bottone: tuple = None):
             privato = ""
         if privato:
             esito.append(privato)
+    # SIMPLEX (26 dic 2026, issue #104): a chi l'ha collegato, qualunque
+    # canale abbia scelto sopra. In sottofondo e senza mai un errore; il
+    # `try` largo e' anche per le prove che montano questa funzione da sola.
+    try:
+        simplex = _simplex_avviso(tg_id, testo, bottone)
+    except Exception:
+        simplex = ""
+    if simplex:
+        esito.append(simplex)
     if not esito:
         npub_dice = "senza una npub provata" if not dest_npub else "con la npub"
         esito.append(f"NESSUN CANALE (canale «{canale}», {npub_dice})")
@@ -36795,7 +36807,11 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         con.execute("DELETE FROM push_voluti WHERE tg_id=?", (id_nostr,))
         # ...e GLI AVVISI IN PRIVATO (4 dic 2026): servivano a un account
         # senza Telegram; unito, gli avvisi arrivano nel suo bot e la chat
-        # collegata a parte non riceve piu' niente da questa meta'
+        # collegata a parte non riceve piu' niente da questa meta'.
+        # SimpleX invece passa di qua (26 dic 2026): l'ha collegato la
+        # stessa persona, e se di qua ce n'e' gia' uno vale quello
+        con.execute("UPDATE OR IGNORE avvisi_recapiti SET tg_id=? WHERE "
+                    "tg_id=? AND canale='simplex'", (id_telegram, id_nostr))
         con.execute("DELETE FROM avvisi_recapiti WHERE tg_id=?", (id_nostr,))
         # ...e IL POSTO NELLA LISTA DEL SALVADANAIO (22 dic 2026, la fase 2):
         # passa di qua, e se di qua ce n'e' gia' uno vale quello
@@ -37533,6 +37549,445 @@ async def avvia_fusione(id_telegram: int, codice: str):
             {"text": "✅ Si', collega", "callback_data": f"fondi:{token}"},
             {"text": "❌ No, annulla", "callback_data": f"annulla:{token}"},
         ]]}})
+
+
+# =====================================================================
+# GLI AVVISI SU SIMPLEX (26 dic 2026, issue #104; un utente: «le notifiche
+# su nostr ... se si usa Tor non arrivano, bisogna sempre andare a
+# controllare i messaggi manualmente»; Andrea: «possiamo fare un piccolo bot
+# simplex solo per le notifiche»; lo studio: docs/STUDIO-SIMPLEX-AVVISI).
+#
+# IL GIRO. «Collega» chiede al bot un invito MONOUSO e lo mostra come link e
+# come QR; chi lo apre con SimpleX e' collegato, senza codici da scrivere:
+# l'invito l'ha chiesto quell'account, quindi il contatto che ne nasce e'
+# suo. Da li' ogni avviso di `notifica()` arriva ANCHE li'. Vale per tutti,
+# Telegram compreso: chi lo collega l'ha chiesto lui.
+#
+# IL BOT NON PARLA: manda e basta. Rifiuta chiamate, file e vocali
+# (`simplex_bot.RIFIUTATE`), e quel che gli scrivono non lo legge nessuno.
+#
+# LA RIGA in `avvisi_recapiti` (canale 'simplex'): `indirizzo` e'
+# 'attesa:<conn>:<segno>' finche' l'invito non e' aperto, poi
+# '<contatto>:<segno>'. IL SEGNO E' LA PARTE CHE CONTA: e' casuale e nasce
+# con l'invito, mentre il numero del contatto riparte da 1 se il database
+# del bot si rifa' da zero — e allora il «contatto 3» di ieri sarebbe
+# un'altra persona. Si scrive solo a un contatto col SUO segno
+# (`_SIMPLEX["segni"]`, riletto dal bot a ogni collegamento).
+#
+# IL BOT GIU' NON E' UN GUASTO DI NESSUN ALTRO: l'avviso parte sulle strade
+# di sempre, e quello di SimpleX aspetta fino a SIMPLEX_ATTESA_S che il filo
+# torni (un riavvio del server ne mangia pochi secondi), poi si lascia.
+#
+# INERTE FINCHE' NON C'E' IL BOT: `SIMPLEX_PORTA` e' 0 di serie, e la scrive
+# deploy/simplex/installa.sh. Non si prova una porta «per vedere»: sulla
+# vm-2050 girano anche i server usa-e-getta della CI, e due server sullo
+# stesso bot si rubano gli eventi (vedi simplex_bot.py).
+try:
+    from config import SIMPLEX_ATTIVO
+except ImportError:
+    SIMPLEX_ATTIVO = True
+try:
+    from config import SIMPLEX_PORTA
+except ImportError:
+    SIMPLEX_PORTA = 0
+
+SIMPLEX_INVITO_S = 3600          # quanto vale il link
+SIMPLEX_INVITI_ORA = 5           # inviti nuovi per account in un'ora...
+SIMPLEX_IN_ATTESA_MAX = 300      # ...e inviti aperti in tutto
+SIMPLEX_ATTESA_S = 60            # l'avviso aspetta il filo al piu' cosi'
+SIMPLEX_RIORDINO_S = 1800
+SIMPLEX_GIU_AVVISO_S = 900       # bot muto da tanto: lo sa lo staff
+SIMPLEX_STORIA_S = 86400         # il bot dimentica i messaggi dopo un giorno
+
+# utente = il profilo del bot; segni = {segno: numero del contatto}
+_SIMPLEX = {"filo": None, "pronto": False, "utente": 0, "segni": {},
+            "giu_da": 0.0, "detto": False}
+_SIMPLEX_INVITI: dict[int, tuple[str, int]] = {}   # tg_id -> (link, scade)
+_SIMPLEX_CHIESTI: dict[int, list] = {}             # tg_id -> [quando...]
+_SIMPLEX_LUCCHETTO = asyncio.Lock()
+_SIMPLEX_LAVORI: set = set()
+
+
+def _simplex_vivo() -> bool:
+    return bool(SIMPLEX_ATTIVO) and int(SIMPLEX_PORTA or 0) > 0
+
+
+def _simplex_leggi(indirizzo) -> tuple:
+    """PURA: ('attesa', conn, segno) | ('contatto', numero, segno) |
+    ('', 0, '') per una riga che non si capisce."""
+    m = re.fullmatch(r"(attesa:)?(\d+):([\w=+/-]+)", str(indirizzo or ""))
+    if not m:
+        return "", 0, ""
+    return ("attesa" if m.group(1) else "contatto"), int(m.group(2)), m.group(3)
+
+
+def _simplex_riga(tg_id: int) -> tuple:
+    con = db()
+    try:
+        r = con.execute("SELECT indirizzo FROM avvisi_recapiti WHERE tg_id=? "
+                        "AND canale='simplex'", (int(tg_id),)).fetchone()
+    finally:
+        con.close()
+    return _simplex_leggi(r["indirizzo"]) if r else ("", 0, "")
+
+
+def _simplex_togli(tg_id: int, segno: str) -> bool:
+    """Via la riga, ma solo se e' ancora quella: nel frattempo la persona
+    puo' averne chiesta un'altra."""
+    con = db()
+    try:
+        n = con.execute(
+            "DELETE FROM avvisi_recapiti WHERE tg_id=? AND canale='simplex' "
+            "AND indirizzo LIKE '%:' || ?", (int(tg_id), segno)).rowcount
+        con.commit()
+        return bool(n)
+    finally:
+        con.close()
+
+
+def _simplex_sottofondo(coro):
+    """Un lavoro del bot che nessuno aspetta: un guasto e' una riga."""
+    async def giro():
+        try:
+            await coro
+        except Exception as e:
+            print(f"⚠️ SimpleX: {type(e).__name__}: {str(e)[:120]}", flush=True)
+    t = asyncio.create_task(giro())
+    _SIMPLEX_LAVORI.add(t)
+    t.add_done_callback(_SIMPLEX_LAVORI.discard)
+
+
+def avvisi_simplex_stato(tg_id: int) -> dict:
+    """Quel che il cassetto Avvisi deve sapere. Senza bot niente tasto; col
+    bot giu' lo vede solo chi e' gia' collegato, che deve poter scollegare.
+    Un contatto che il bot non conosce piu' (database rifatto) non e'
+    collegato, e la pagina glielo fa rifare."""
+    if not _simplex_vivo():
+        return {"attivo": False}
+    che, _n, segno = _simplex_riga(tg_id)
+    collegato = che == "contatto" and (
+        not _SIMPLEX["pronto"] or segno in _SIMPLEX["segni"])
+    return {"attivo": bool(_SIMPLEX["pronto"] or collegato),
+            "collegato": collegato}
+
+
+async def _simplex_scrivi(numero: int, segno: str, testo: str) -> None:
+    """Un messaggio a QUEL contatto. Aspetta il filo se sta tornando."""
+    fine = time.monotonic() + SIMPLEX_ATTESA_S
+    while not _SIMPLEX["pronto"]:
+        if time.monotonic() > fine:
+            raise simplex_bot.SimplexGiu("il bot non c'e'")
+        await asyncio.sleep(1)
+    if _SIMPLEX["segni"].get(segno) != numero:
+        raise simplex_bot.SimplexGiu("contatto che il bot non conosce")
+    await _SIMPLEX["filo"].comando(
+        simplex_bot.comando_manda(numero, testo[:4000]))
+
+
+def _simplex_avviso(tg_id: int, testo: str, bottone=None) -> str:
+    """Il ramo di notifica(): '' = non e' collegato. Il destinatario si
+    decide ADESSO, l'invio va in sottofondo. Il testo e' quello del DM
+    Nostr: senza HTML, i bottoni come righe in coda, e a chi non ha
+    Telegram i link del sito al posto di quelli del bot."""
+    if not _simplex_vivo():
+        return ""
+    che, numero, segno = _simplex_riga(tg_id)
+    if che != "contatto":
+        return ""
+    if int(tg_id) < 0:
+        testo, bottone = _avviso_senza_telegram(testo, bottone)
+    _simplex_sottofondo(_simplex_scrivi(numero, segno, spoglia_html(testo)
+        + "".join(f"\n\n{b[0]}: {b[1]}" for b in _bottoni_avviso(bottone))))
+    return "simplex in volo"
+
+
+async def _simplex_collega(tg_id: int, numero: int, segno: str) -> None:
+    """L'invito di questo account e' stato aperto. Prima l'avviso di
+    sicurezza sulle strade di sempre (la riga e' ancora 'attesa', quindi su
+    SimpleX non va), poi la riga, poi il benvenuto. Sotto il lucchetto:
+    lo chiamano l'evento e il riordino."""
+    che, _n, atteso = _simplex_riga(tg_id)
+    if che != "attesa" or atteso != segno or e_fantasma(int(tg_id)):
+        return
+    await notifica(tg_id, "💬 Un profilo SimpleX ora riceve i tuoi avvisi. "
+                          "Non sei stato tu? Profilo → Avvisi → Scollega.")
+    con = db()
+    try:
+        n = con.execute(
+            "UPDATE avvisi_recapiti SET indirizzo=?, creato=? WHERE tg_id=? "
+            "AND canale='simplex' AND indirizzo LIKE 'attesa:%:' || ?",
+            (f"{numero}:{segno}", int(time.time()), int(tg_id), segno)).rowcount
+        con.commit()
+    finally:
+        con.close()
+    if not n:
+        return
+    _SIMPLEX_INVITI.pop(int(tg_id), None)
+    benvenuto, _b = in_lingua(tg_id,
+        "✅ Fatto: qui arrivano i tuoi avvisi di Barattolo. Per smettere: "
+        "Profilo → Avvisi → Scollega, oppure elimina questa chat. Qui non "
+        "legge nessuno: per parlare con noi usa Barattolo.")
+    _simplex_sottofondo(_simplex_scrivi(numero, segno, benvenuto))
+
+
+async def _simplex_riordina() -> None:
+    """Il bot e il database si rimettono d'accordo: chi si e' collegato
+    mentre il server era spento si collega adesso, gli inviti scaduti si
+    ritirano, e un contatto senza la sua riga (account cancellato,
+    «Scollega» col bot giu', chat eliminata di la') se ne va dal bot."""
+    filo = _SIMPLEX["filo"]
+    async with _SIMPLEX_LUCCHETTO:
+        # PRIMA i contatti e POI le righe: un contatto nuovo che nasce in
+        # mezzo manca da entrambi, e lo prende il suo evento
+        r = await filo.comando(f"/_contacts {_SIMPLEX['utente']}")
+        segni, spariti = {}, set()
+        for c in r.get("contacts") or []:
+            chi = simplex_bot.contatto_di(c)
+            if chi:
+                segni[chi[1]] = chi[0]
+                if c.get("contactStatus", "active") != "active":
+                    spariti.add(chi[1])
+        _SIMPLEX["segni"] = {s: n for s, n in segni.items() if s not in spariti}
+        con = db()
+        try:
+            righe = con.execute("SELECT tg_id, indirizzo, creato FROM "
+                                "avvisi_recapiti WHERE canale='simplex'").fetchall()
+        finally:
+            con.close()
+        tenuti = set()
+        for riga in righe:
+            che, numero, segno = _simplex_leggi(riga["indirizzo"])
+            if segno in spariti:
+                _simplex_togli(riga["tg_id"], segno)
+            elif che == "contatto":
+                tenuti.add(segno)
+            elif che == "attesa" and segno in segni:
+                tenuti.add(segno)
+                await _simplex_collega(riga["tg_id"], segni[segno], segno)
+            elif che == "attesa" and riga["creato"] + SIMPLEX_INVITO_S < time.time():
+                if _simplex_togli(riga["tg_id"], segno):
+                    _simplex_sottofondo(filo.comando(
+                        simplex_bot.comando_via_invito(numero)))
+        for segno, numero in segni.items():
+            if segno not in tenuti:
+                _SIMPLEX["segni"].pop(segno, None)
+                _simplex_sottofondo(filo.comando(
+                    simplex_bot.comando_via_contatto(numero)))
+
+
+async def _simplex_prepara() -> None:
+    """A ogni collegamento del filo: chi e' il bot, che rifiuti chiamate,
+    file e vocali, che dimentichi i messaggi dopo un giorno, e il riordino."""
+    filo = _SIMPLEX["filo"]
+    u = (await filo.comando("/user"))["user"]
+    _SIMPLEX["utente"] = int(u["userId"])
+    nuovo = simplex_bot.profilo_giusto(u.get("profile") or {})
+    if nuovo:
+        await filo.comando(f"/_profile {_SIMPLEX['utente']} "
+                           + json.dumps(nuovo, ensure_ascii=False))
+    await filo.comando(f"/_ttl {_SIMPLEX['utente']} {SIMPLEX_STORIA_S}")
+    await _simplex_riordina()
+    _SIMPLEX["pronto"] = True
+    print(f"💬 SimpleX: bot pronto, {len(_SIMPLEX['segni'])} collegati",
+          flush=True)
+
+
+async def _simplex_nuovo_contatto(numero: int, segno: str) -> None:
+    async with _SIMPLEX_LUCCHETTO:
+        con = db()
+        try:
+            r = con.execute(
+                "SELECT tg_id FROM avvisi_recapiti WHERE canale='simplex' AND "
+                "indirizzo LIKE '%:' || ?", (segno,)).fetchone()
+        finally:
+            con.close()
+        if not r:       # l'invito era gia' ritirato: non e' di nessuno
+            await _SIMPLEX["filo"].comando(
+                simplex_bot.comando_via_contatto(numero))
+            return
+        _SIMPLEX["segni"][segno] = numero
+        await _simplex_collega(r["tg_id"], numero, segno)
+
+
+async def _simplex_chat_eliminata(numero: int, segno: str) -> None:
+    con = db()
+    try:
+        con.execute("DELETE FROM avvisi_recapiti WHERE canale='simplex' AND "
+                    "indirizzo=?", (f"{numero}:{segno}",))
+        con.commit()
+    finally:
+        con.close()
+    _SIMPLEX["segni"].pop(segno, None)
+    await _SIMPLEX["filo"].comando(simplex_bot.comando_via_contatto(numero))
+
+
+def _simplex_evento(ev: dict) -> None:
+    """Gli eventi del filo, nel ciclo. Quelli che non servono (i messaggi
+    che la gente scrive al bot, gli stati di consegna) si ignorano."""
+    che = ev.get("type")
+    if che == "_su":
+        _SIMPLEX.update(giu_da=0.0)
+        _simplex_sottofondo(_simplex_prepara())
+    elif che == "_giu":
+        if not _SIMPLEX["giu_da"]:      # una riga per caduta, non per tentativo
+            _SIMPLEX["giu_da"] = time.time()
+            print(f"⚠️ SimpleX: bot giu' ({ev.get('perche')}), riprovo da solo",
+                  flush=True)
+        _SIMPLEX["pronto"] = False
+    elif che in ("contactConnected", "contactDeletedByContact"):
+        chi = simplex_bot.contatto_di(ev.get("contact") or {})
+        if chi:
+            _simplex_sottofondo((_simplex_nuovo_contatto if che ==
+                "contactConnected" else _simplex_chat_eliminata)(*chi))
+
+
+async def orologio_simplex():
+    """Il riordino ogni mezz'ora, e una parola allo staff se il bot tace da
+    un quarto d'ora: i suoi avvisi mancherebbero in silenzio."""
+    prossimo = time.monotonic() + SIMPLEX_RIORDINO_S
+    while True:
+        await asyncio.sleep(30)
+        try:
+            if _SIMPLEX["filo"].su and not _SIMPLEX["pronto"] \
+                    and not _SIMPLEX_LAVORI:
+                await _simplex_prepara()     # il primo giro era caduto
+            elif _SIMPLEX["pronto"] and time.monotonic() > prossimo:
+                prossimo = time.monotonic() + SIMPLEX_RIORDINO_S
+                await _simplex_riordina()
+            muto = bool(_SIMPLEX["giu_da"]) and (
+                time.time() - _SIMPLEX["giu_da"] > SIMPLEX_GIU_AVVISO_S)
+            if muto and not _SIMPLEX["detto"]:
+                _SIMPLEX["detto"] = True
+                await notifica_admin(
+                    "⚠️ <b>Il bot SimpleX non risponde da un quarto d'ora</b>: "
+                    "gli avvisi su SimpleX non partono (gli altri sì). Sul "
+                    "server: <code>systemctl status simplex-bot</code>",
+                    argomento="errori")
+            elif _SIMPLEX["pronto"] and _SIMPLEX["detto"]:
+                _SIMPLEX["detto"] = False
+                await notifica_admin("✅ Il bot SimpleX è tornato.",
+                                     argomento="errori")
+        except Exception as e:
+            print(f"⚠️ SimpleX: giro saltato ({type(e).__name__})", flush=True)
+
+
+@app.on_event("startup")
+async def avvia_simplex():
+    if not _simplex_vivo():
+        return
+    if simplex_bot.create_connection is None:
+        print("⚠️ SimpleX: manca websocket-client, il bot resta spento", flush=True)
+        return
+    _SIMPLEX["filo"] = simplex_bot.FiloSimplex(int(SIMPLEX_PORTA), _simplex_evento)
+    _SIMPLEX["filo"].parti()
+    _SIMPLEX["giro"] = asyncio.create_task(orologio_simplex())
+
+
+@app.on_event("shutdown")
+async def ferma_simplex():
+    if _SIMPLEX["filo"]:
+        _SIMPLEX["filo"].ferma()
+
+
+@app.post("/api/me/avvisi-simplex/invito")
+async def avvisi_simplex_invito(x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """Il link monouso da aprire con SimpleX. Finche' vale si ridà lo
+    stesso: ogni invito e' una coda aperta su un server di SimpleX."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    tg_id, adesso = user["id"], int(time.time())
+    if not _simplex_vivo() or not _SIMPLEX["pronto"]:
+        raise HTTPException(503, "SimpleX adesso non risponde: riprova fra poco")
+    async with _SIMPLEX_LUCCHETTO:
+        che, numero, segno = _simplex_riga(tg_id)
+        if che == "contatto" and segno in _SIMPLEX["segni"]:
+            raise HTTPException(409, "SimpleX è già collegato: per cambiarlo "
+                                     "tocca prima «Scollega»")
+        link, scade = _SIMPLEX_INVITI.get(tg_id, ("", 0))
+        if che == "attesa" and link and scade - adesso > 300:
+            return {"link": link, "valida_secondi": scade - adesso}
+        chiesti = [q for q in _SIMPLEX_CHIESTI.get(tg_id, []) if q > adesso - 3600]
+        con = db()
+        try:
+            aperti = con.execute(
+                "SELECT COUNT(*) FROM avvisi_recapiti WHERE canale='simplex' "
+                "AND indirizzo LIKE 'attesa:%'").fetchone()[0]
+        finally:
+            con.close()
+        if len(chiesti) >= SIMPLEX_INVITI_ORA or aperti >= SIMPLEX_IN_ATTESA_MAX:
+            raise HTTPException(429, "Troppi link chiesti: riprova fra un'ora")
+        if len(_SIMPLEX_CHIESTI) > 5000:
+            _SIMPLEX_CHIESTI.clear()
+        _SIMPLEX_CHIESTI[tg_id] = chiesti + [adesso]
+        try:
+            r = await _SIMPLEX["filo"].comando(f"/_connect {_SIMPLEX['utente']}", 40)
+            nuovo = r["connLinkInvitation"]
+            link = str(nuovo.get("connShortLink") or nuovo["connFullLink"])
+            conn = int(r["connection"]["pccConnId"])
+            segno_nuovo = str(r["connection"]["pccAgentConnId"])
+            if not re.match(r"(https://[\w.-]+/|simplex:/)", link):
+                raise ValueError("link")
+        except Exception as e:
+            print(f"⚠️ SimpleX: invito non creato ({type(e).__name__}: "
+                  f"{str(e)[:120]})", flush=True)
+            raise HTTPException(503, "SimpleX adesso non risponde: riprova fra poco")
+        con = db()
+        try:
+            con.execute(
+                "INSERT INTO avvisi_recapiti(tg_id, canale, indirizzo, "
+                "senza_dettagli, creato) VALUES (?, 'simplex', ?, 0, ?) "
+                "ON CONFLICT(tg_id, canale) DO UPDATE SET "
+                "indirizzo=excluded.indirizzo, creato=excluded.creato",
+                (tg_id, f"attesa:{conn}:{segno_nuovo}", adesso))
+            con.commit()
+        finally:
+            con.close()
+        _SIMPLEX_INVITI[tg_id] = (link, adesso + SIMPLEX_INVITO_S)
+    if che == "attesa":                 # quello di prima non serve piu'
+        _simplex_sottofondo(_SIMPLEX["filo"].comando(
+            simplex_bot.comando_via_invito(numero)))
+    return {"link": link, "valida_secondi": SIMPLEX_INVITO_S}
+
+
+@app.get("/api/me/avvisi-simplex")
+def avvisi_simplex_leggi(x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """Lo stato, per la pagina che aspetta che il link venga aperto."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    return avvisi_simplex_stato(user["id"])
+
+
+@app.post("/api/me/avvisi-simplex")
+async def avvisi_simplex_scegli(req: Request, x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """`{"scollega": true}` o `{"prova": true}`. Scollegare funziona sempre,
+    anche a leva spenta e col bot giu' (il contatto lo toglie il riordino)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    che, numero, segno = _simplex_riga(user["id"])
+    if d.get("scollega"):
+        if che:
+            _simplex_togli(user["id"], segno)
+            _SIMPLEX_INVITI.pop(user["id"], None)
+            _SIMPLEX["segni"].pop(segno, None)
+            if _SIMPLEX["pronto"]:
+                _simplex_sottofondo(_SIMPLEX["filo"].comando(
+                    simplex_bot.comando_via_contatto(numero) if che == "contatto"
+                    else simplex_bot.comando_via_invito(numero)))
+    elif d.get("prova"):
+        if che != "contatto" or not _simplex_vivo() or not _SIMPLEX["pronto"]:
+            raise HTTPException(503, "SimpleX adesso non risponde: riprova fra poco")
+        try:
+            testo, _b = in_lingua(user["id"], "🔔 Prova riuscita: gli avvisi "
+                                              "di Barattolo arrivano qui.")
+            await _simplex_scrivi(numero, segno, testo)
+        except Exception:
+            raise HTTPException(503, "SimpleX adesso non risponde: riprova fra poco")
+    else:
+        raise HTTPException(400, "Niente da fare")
+    stato = avvisi_simplex_stato(user["id"])
+    stato["ok"] = True
+    return stato
 
 
 # =====================================================================
@@ -60841,6 +61296,18 @@ def _leve_stato():
                          "gli account e senza mostrare il suo Telegram",
                   spento="nessun tasto e nessun avviso alle chat collegate; "
                          "i collegamenti restano, e riaccesa si riparte"),
+        ]},
+        {"gruppo": "💬 Avvisi su SimpleX", "voci": [
+            # (26 dic 2026, issue #104) accesa di serie, inerte senza bot
+            _leva("Avvisi su SimpleX", "SIMPLEX_ATTIVO", _simplex_vivo(),
+                  allarme=_simplex_vivo() and not _SIMPLEX["pronto"],
+                  acceso=("chi vuole riceve gli avvisi anche nell'app SimpleX: "
+                          "Profilo → Avvisi" if _SIMPLEX["pronto"] else
+                          "MA il bot non risponde: gli avvisi su SimpleX non "
+                          "partono (gli altri sì)"),
+                  spento="nessun tasto e nessun avviso su SimpleX; se la leva "
+                         "è True nel config, il bot non è installato "
+                         "(SIMPLEX_PORTA = 0)"),
         ]},
         # LA MANCIA AL VENDITORE (14 nov 2026): accesa di serie
         {"gruppo": "🎁 Mancia al venditore", "voci": _mancia_leve()},
@@ -88019,6 +88486,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         # ...e GLI AVVISI IN PRIVATO (4 dic 2026): se c'e' una chat del bot
         # collegata solo per gli avvisi, e se senza dettagli
         profilo["avvisi_privati"] = avvisi_privati_stato(user["id"])
+    # GLI AVVISI SU SIMPLEX (26 dic 2026, issue #104): per tutti
+    profilo["avvisi_simplex"] = avvisi_simplex_stato(user["id"])
     # LO SCONTO FEDELTA' DEL P2P, per il conto di CHI LEGGE: lo stesso
     # giudice che risponde al coordinatore, dai fatti che qui sono gia'
     # in mano. E' una STIMA per lo schermo: la cifra vera la dice

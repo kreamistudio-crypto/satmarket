@@ -6873,3 +6873,22 @@ IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
   "https://api-it-points.easypack24.net/v1/points/ITLPV01859P"` deve
   dire 200. Interruttore d'emergenza: `INPOST_PUNTI_ATTIVO = False` nel
   config (o dal pannello, «Punti InPost controllati»).
+
+- IL BOT DI SIMPLEX (26 dic 2026, issue #104): il servizio `simplex-bot`
+  sulla macchina di Barattolo, col programma ufficiale di SimpleX.
+  INSTALLARE O AGGIORNARE: `cd /srv/barattolo && sudo bash
+  deploy/simplex/installa.sh [versione]` (di serie v7.1.10), poi `sudo
+  systemctl restart barattolo`. Lo script controlla la firma di chi pubblica
+  SimpleX prima di installare, e scrive `SIMPLEX_PORTA = 5225` nel config
+  dopo una copia di riserva. DOVE STA: programma in `/opt/simplex-bot`, dati
+  in `/var/lib/simplex-bot` (utente `simplexbot`). SALUTE: `systemctl
+  is-active simplex-bot`; nel journal di `barattolo` «💬 SimpleX: bot pronto,
+  N collegati»; muto da un quarto d'ora, il server lo scrive allo staff. IL
+  JOURNAL DEL BOT E' QUASI VUOTO APPOSTA: il programma stampa anche il testo
+  degli avvisi, e la unit butta via il suo stdout. LA PORTA NON HA PASSWORD:
+  ascolta solo su 127.0.0.1, e non va mai esposta. Un bot, un Barattolo:
+  collaudo e produzione hanno ognuno il suo. SPEGNERE: la leva «Avvisi su
+  SimpleX» dal pannello. I DATI DEL BOT NON SONO NEL BACKUP, per scelta: le
+  chiavi di SimpleX cambiano a ogni messaggio, e una copia vecchia rimessa
+  in funzione perde i messaggi in silenzio. A macchina rifatta il bot nasce
+  nuovo, e ognuno si ricollega (il server se ne accorge da solo).

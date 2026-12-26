@@ -111,6 +111,10 @@ cui questo foglio esiste.
 9. **Il battito** (`deploy/battito/`, PRODUZIONE «IL QUADRO DEI SERVIZI
    E I BATTITI»): senza, il quadro non vede i servizi di questa
    macchina.
+10. **Il bot di SimpleX**, se c'era (`SIMPLEX_PORTA` nel config): `bash
+   deploy/simplex/installa.sh`. Nasce nuovo, apposta: i suoi dati non sono
+   nell'archivio (PRODUZIONE, «IL BOT DI SIMPLEX»), e chi riceveva gli
+   avvisi lì si ricollega dal Profilo.
 
 ## Cosa NON si recupera
 

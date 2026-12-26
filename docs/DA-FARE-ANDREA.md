@@ -1840,7 +1840,6 @@ traducano anche in quelle due lingue:
 journalctl -u barattolo --since "1 hour ago" --no-pager | grep "🌐 \[traduzioni\]" | tail -5
 ```
 
-
 ## 49. Le gift card di Bitpost: il collaudo resta su beta, la produzione va su www (17 dic 2026, cantiere bitpost-prod; Andrea: «Okay, sì, va bene» al piano)
 
 Dal 17 dic il codice parla di serie con `www.bitpost.shop` (carte vere,
@@ -1964,3 +1963,25 @@ Nessuna riga `LINGUA_…` e nel pannello le due leve spente: a posto. Se invece
 c'è `LINGUA_INGLESE_SOLO_ADMIN = True` (o `SPAGNOLO`): pannello admin → «⚙️ Stato delle leve» → gruppo «🌍 Lingua»
 → spegni «Inglese solo ai moderatori» e «Spagnolo solo ai moderatori».
 E con questo il punto 48 è chiuso.
+
+## 55. Il bot degli avvisi su SimpleX (26 dic 2026, issue #104; Andrea: «possiamo fare un piccolo bot simplex solo per le notifiche»)
+
+**Perché.** Il codice è di serie acceso ma inerte: la riga «💬 Avvisi anche
+su SimpleX» compare solo quando sulla macchina c'è il bot. Dopo la
+promozione su main. Prima volta contro il programma vero: finora solo prove
+con un bot di cartone.
+
+**1. Installa il bot** (VPS root; scarica SimpleX, controlla la firma,
+scrive `SIMPLEX_PORTA` nel config dopo una copia di riserva):
+```
+cd /srv/barattolo && bash deploy/simplex/installa.sh
+```
+**2. Se dice «✅ Il bot e' acceso», riavvia Barattolo:**
+```
+systemctl restart barattolo
+```
+**3. La prova.** Profilo → 🔔 Avvisi → «💬 Avvisi anche su SimpleX» →
+«Collega» → inquadra il codice con SimpleX → arriva «✅ Fatto» → «Prova ora».
+Poi un avviso vero, e «Scollega».
+
+Per spegnere: la leva «Avvisi su SimpleX» dal pannello.

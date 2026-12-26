@@ -40249,6 +40249,9 @@ def _censimento(acceso, dopo=None):
     # il tetto del collaudo (20 ott 2026): una FUNZIONE, che `__missing__`
     # risolverebbe in un 7 da chiamare
     amb["tetto_sats_prova"] = lambda: 10_000 if acceso else 0
+    # il bot di SimpleX (26 dic 2026): una funzione e il suo stato
+    amb["_simplex_vivo"] = lambda: acceso
+    amb["_SIMPLEX"] = {"pronto": acceso}
     # il tetto dell'altra rete in euro (12 nov 2026): una FUNZIONE anche lui
     amb["p2p_altra_rete_tetto"] = lambda: 775_170 if acceso else 0
     amb["_fmt_sats"] = str
@@ -65395,6 +65398,7 @@ LEVE_NEL_LIBRO = {
     "SERIE_GIORNI_ATTIVA": "La serie dei giorni",
     "WEB_PUSH_ATTIVO": "Le notifiche sul telefono",
     "AVVISI_PRIVATI_ATTIVO": "Avvisi anche su Telegram (in privato)",
+    "SIMPLEX_ATTIVO": "Avvisi anche su SimpleX",
     "AVVISO_DM_NOSTR": "Gli avvisi possono arrivarti anche su Nostr",
     "ACCOUNT_CANCELLABILE": "Cancellare l'account",
     "LINGUA_INGLESE": "Barattolo in inglese",
@@ -65681,6 +65685,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # finche' WOO_CASSA_SOLO_ADMIN e' accesa: il giorno che si apre, le tre
 # vanno nel libro (e in LEVE_NEL_LIBRO / LEVE_DAL_PANNELLO)
 LEVE_INTERNE = frozenset("""
+    SIMPLEX_PORTA
     GIFTBOX_MARCHI
     TRADUZIONI_MAX_GIORNO TRADUZIONI_PER_PERSONA_ORA
     WOO_CASSA WOO_CASSA_SOLO_ADMIN WOO_CASSA_GARANZIA_GIORNI WOO_CASSA_MAX_EURO
@@ -126781,6 +126786,172 @@ def prove_avvisi_nostr_semplici():
     prova("CONTROPROVA: senza il 'fuori' un 10050 sul telefono darebbe 'no' "
           "(e la pagina lo sostituirebbe)", "no",
           gira3(amb3["relay_dm_riguarda"]("-5", ""))["relay_dm"])
+
+
+def prove_avvisi_simplex():
+    """GLI AVVISI SU SIMPLEX (26 dic 2026, issue #104). Il giro intero
+    (invito, collegamento, avvisi, bot giu', database rifatto) lo fa
+    `collaudo_avvisi_simplex.py` col server vero; qui le forme dei comandi,
+    il profilo che rifiuta le chiamate, i fili nella pagina, la unit che
+    tiene gli avvisi fuori dai log, e LO SCRIPT D'INSTALLAZIONE VERO: con
+    una chiave di prova al posto di quella di SimpleX, installa quel che e'
+    firmato e si ferma davanti a tutto il resto."""
+    import hashlib
+    import shutil
+    import subprocess
+    import tempfile
+    print("\n[gli avvisi su SimpleX]")
+    import simplex_bot as sb
+    prova("i comandi hanno la forma dei documenti del programma",
+          ['/_send @7 json [{"msgContent": {"type": "text", "text": "è \\"qui\\"\\ndue"}, "mentions": {}}]',
+           "/_delete @7 full", "/_delete :9 full"],
+          [sb.comando_manda(7, 'è "qui"\ndue'), sb.comando_via_contatto(7),
+           sb.comando_via_invito(9)])
+    nato = {"displayName": "Barattolo", "fullName": "", "localAlias": "",
+            "profileId": 1, "peerType": "bot",
+            "preferences": {"files": {"allow": "no"}, "timedMessages": {"allow": "yes"}}}
+    n = sb.profilo_giusto(nato)
+    prova("il bot rifiuta chiamate, file e vocali, e le altre preferenze restano",
+          {"calls": "no", "files": "no", "voice": "no", "timedMessages": "yes"},
+          {k: v["allow"] for k, v in n["preferences"].items()})
+    prova("...coi soli campi che il comando accetta, e una volta basta",
+          (False, None), ("profileId" in n or "localAlias" in n,
+                          sb.profilo_giusto({**nato, **n})))
+    prova("un contatto senza il segno del collegamento non e' nessuno",
+          (None, (3, "ab")), (sb.contatto_di({"contactId": 3}),
+                              sb.contatto_di({"contactId": 3, "activeConn": {"agentConnId": "ab"}})))
+    amb = {"re": re}
+    exec(pezzo("_simplex_leggi"), amb)
+    prova("la riga si legge nelle sue due forme, e una rotta non e' un contatto",
+          [("attesa", 5, "a_-="), ("contatto", 5, "ab"), ("", 0, ""), ("", 0, "")],
+          [amb["_simplex_leggi"](x) for x in ("attesa:5:a_-=", "5:ab", "5", None)])
+    prova("di serie nessun bot: la porta e' 0, nel server e nel config d'esempio",
+          (True, True), ("    SIMPLEX_PORTA = 0\n" in _SORGENTE,
+                         "\nSIMPLEX_PORTA = 0\n" in open(
+                             "config_esempio.py", encoding="utf-8").read()))
+    fus = pezzo("esegui_fusione")
+    prova("unendo gli account il collegamento SimpleX passa di qua, prima che "
+          "le righe di la' si cancellino", True,
+          0 < fus.find("canale='simplex'") < fus.find("DELETE FROM avvisi_recapiti"))
+    prova("...e chi cancella l'account cancella anche questo", True,
+          "avvisi_recapiti" in _SORGENTE[_SORGENTE.index("CANCELLA_TOGLI"):][:6000])
+    pag = open("miniapp.html", encoding="utf-8").read()
+    ren = pag[pag.index("function renderAvvisi(){"):]
+    ren = ren[:ren.index("\n}\n")]
+    prova("la riga e' nel cassetto Avvisi di TUTTI, fuori dai rami del canale",
+          True, "\n  dentro += rigaAvvisiSimplex();" in ren)
+
+    unita = open("deploy/simplex/simplex-bot.service", encoding="utf-8").read()
+    righe = [r for r in unita.splitlines() if not r.startswith(";")]
+    prova("la unit butta via lo stdout del programma (ci stampa il TESTO DEGLI "
+          "AVVISI) e gira da un utente suo", (True, True),
+          ("StandardOutput=null" in righe, "User=simplexbot" in righe))
+    scr = open("deploy/simplex/installa.sh", encoding="utf-8").read().replace("\r\n", "\n")
+    prova("la porta e' la stessa nello script e nella unit", (True, True),
+          ("\nPORTA=5225\n" in scr, " -p 5225 " in unita))
+    if sys.platform == "win32" or not all(
+            shutil.which(x) for x in ("bash", "gpg", "sha256sum", "awk")):
+        salta("lo script d'installazione", "servono bash e gpg")
+        return
+
+    base = tempfile.mkdtemp(prefix="prove-simplex-")
+    casa = os.path.join(base, "gpg")
+    os.makedirs(casa, mode=0o700)
+    def gpg(*a):
+        return subprocess.run(["gpg", "--homedir", casa, "--batch", *a],
+                              capture_output=True, text=True, check=True).stdout
+    try:
+        impronte = []
+        for chi in ("build@prova", "altro@prova"):
+            gpg("--passphrase", "", "--quick-generate-key", chi, "ed25519", "sign")
+            impronte.append(re.findall(r"^fpr:+([0-9A-F]{40}):", gpg(
+                "--with-colons", "--list-keys", chi), re.M)[0])
+        rete = os.path.join(base, "rete")
+        finti = os.path.join(base, "bin")
+        app = os.path.join(base, "app")
+        for d in (rete, finti, os.path.join(app, "deploy", "simplex")):
+            os.makedirs(d)
+        open(os.path.join(rete, "chiave"), "w").write(gpg("--armor", "--export"))
+        nome = "simplex-chat-ubuntu-22_04-x86_64"
+        programma = os.path.join(rete, nome)
+        def pubblica(firma, ritocco=""):
+            open(programma, "w").write("#!/bin/sh\necho finto\n")
+            somma = hashlib.sha256(open(programma, "rb").read()).hexdigest()
+            liste = os.path.join(rete, "_sha256sums")
+            open(liste, "w").write(f"{'0' * 64}  v7.1.10/{nome}.deb\n{somma}  v7.1.10/{nome}\n")
+            if os.path.exists(liste + ".asc"):
+                os.remove(liste + ".asc")
+            gpg("--armor", "-u", firma, "--detach-sign", liste)
+            if ritocco:
+                open(programma, "a").write(ritocco)
+        def finto(chi, corpo):
+            f = os.path.join(finti, chi)
+            open(f, "w").write("#!/bin/bash\n" + corpo + "\n")
+            os.chmod(f, 0o755)
+        # di cartone: root, la rete, systemd e la porta che si apre
+        finto("id", 'case "$*" in "-u") echo 0;; *) exit 0;; esac')
+        finto("uname", "echo x86_64")
+        finto("ldd", "echo statico")
+        finto("ldconfig", "echo libgmp.so.10")
+        finto("apt-get", f'echo "apt $*" >> {base}/detto')
+        finto("systemctl", f'echo "$*" >> {base}/detto; case "$1" in is-active) exit 3;; '
+                           f'restart) touch {base}/acceso;; esac')
+        finto("ss", f"[ -e {base}/acceso ] && echo LISTEN; exit 0")
+        finto("curl", 'for a in "$@"; do [ "$p" = -o ] && f="$a"; p="$a"\n'
+                      'case "$a" in https://keys*) u=chiave;; https://github*) u="${a##*/}";; esac; done\n'
+                      f'cat "{rete}/$u" > "${{f:-/dev/stdout}}"')
+        qui = os.path.join(app, "deploy", "simplex")
+        shutil.copy("deploy/simplex/simplex-bot.service", qui)
+        prova("lo script porta l'impronta della chiave di SimpleX", True,
+              'IMPRONTA="BBDF7BDAD1548B16836AF5B9D53BDFD153C366BA"' in scr)
+        def gira(testo=None):
+            t = (testo or scr).replace("BBDF7BDAD1548B16836AF5B9D53BDFD153C366BA", impronte[0])
+            t = t.replace("DOVE=/opt/simplex-bot", f"DOVE={base}/opt").replace(
+                "UNITA=/etc/systemd/system/", f"UNITA={base}/")
+            open(os.path.join(qui, "installa.sh"), "w").write(t)
+            for x in ("acceso", "detto"):
+                if os.path.exists(os.path.join(base, x)):
+                    os.remove(os.path.join(base, x))
+            shutil.rmtree(os.path.join(base, "opt"), ignore_errors=True)
+            r = subprocess.run(["bash", os.path.join(qui, "installa.sh")],
+                               capture_output=True, text=True, timeout=60,
+                               env={**os.environ, "PATH": finti + ":" + os.environ["PATH"]})
+            return (r.returncode, os.path.exists(os.path.join(base, "opt", "simplex-chat")),
+                    r.stdout + r.stderr)
+        conf = os.path.join(app, "config.py")
+        open(conf, "w").write("ALTRA = 1")          # senza l'a capo in fondo
+        os.chmod(conf, 0o640)
+        pubblica(impronte[1])
+        r = gira()
+        prova("la lista firmata da un'ALTRA chiave, anche conosciuta: si ferma "
+              "e non installa", (1, False, True),
+              (r[0], r[1], "la firma non e' quella" in r[2]))
+        pubblica(impronte[0], ritocco="echo cattivo\n")
+        r = gira()
+        prova("la firma giusta su un programma ritoccato: si ferma e non installa",
+              (1, False, True), (r[0], r[1], "non e' quello firmato" in r[2]))
+        prova("...e il config non l'ha toccato", "ALTRA = 1", open(conf).read())
+        pubblica(impronte[0])
+        r = gira()
+        prova("la firma giusta: installa, accende, e dice come riavviare",
+              (0, True, True), (r[0], r[1], "systemctl restart barattolo" in r[2]))
+        prova("...la porta va nel config, su una riga sua, coi permessi di prima",
+              ("ALTRA = 1\nSIMPLEX_PORTA = 5225\n", 0o640),
+              (open(conf).read(), os.stat(conf).st_mode & 0o777))
+        prova("...e Barattolo NON lo riavvia lui", False,
+              "restart barattolo" in open(os.path.join(base, "detto")).read())
+        gira()
+        prova("rilanciarlo non scrive la riga due volte, e la copia di riserva e' una",
+              (1, 1), (open(conf).read().count("SIMPLEX_PORTA"),
+                       len([f for f in os.listdir(app) if f.startswith("config.py.prima")])))
+        senza = scr.replace(' && $NF==i {buona=1}', ' {buona=1}')
+        pubblica(impronte[1])
+        prova("CONTROPROVA: senza il confronto con l'impronta passerebbe la firma "
+              "di chiunque", (True, 0), (senza != scr, gira(senza)[0]))
+    finally:
+        subprocess.run(["gpgconf", "--homedir", casa, "--kill", "all"],
+                       capture_output=True)
+        shutil.rmtree(base, ignore_errors=True)
 
 
 def prove_avvisi_privati():
@@ -205473,7 +205644,7 @@ def prove_canale_admin():
           # porte: subito, o a verifica fatta (`_avvisi_falliti_giro`)
           # (23 dic 2026, #88) uno negli errori: i ritiri dal salvadanaio
           # che costano di rete piu' del solito
-          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 62,
+          {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 64,
            "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -205596,7 +205767,8 @@ def prove_canale_admin():
           "soglia, e piu' persone senza un'offerta $₿aratto, e i bitcoin "
           "arrivati a uno scambio P2P on-chain gia' annullato; dal 23 dic il "
           "rimborso di uno sblocco non riuscito detto a verifica fatta, e i "
-          "ritiri dal salvadanaio che costano di rete piu' del solito)", 195,
+          "ritiri dal salvadanaio che costano di rete piu' del solito; dal 26 "
+          "dic il bot di SimpleX che tace e che torna)", 197,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -273623,7 +273795,7 @@ CATEGORIE = {
     categorie_delle_prove widget_prova widget_ordini quadro_servizi pannello_snello
     nome_nostr initdata portachiavi piu_account_ovunque
     pallino_altri_account account_doppio login_dal_bot
-    dizionari_nel_loop avvisi_privati avvisi_nostr_semplici logout_apk logout_apk_due nome_da_nostr
+    dizionari_nel_loop avvisi_privati avvisi_simplex avvisi_nostr_semplici logout_apk logout_apk_due nome_da_nostr
     foto_nostr_relay_muti idor_verifica contenuti_cifrati ssrf_redirect
     firme_nostr firme_nsec trasloco_nostr collega_npub_firma
     npub_una_casa accesso_di_casa parole_che_avvisano leve relay_leva relay_di_barattolo posta_relay
@@ -279584,7 +279756,7 @@ def main():
               prove_annullo, prove_annullo_venditore, prove_spunta_rimborso,
               prove_abbandonati, prove_pagamenti_non_arrivati,
               prove_ritiro, prove_disarmo, prove_importo_uscita,
-              prove_initdata, prove_portachiavi, prove_piu_account_ovunque, prove_pallino_altri_account, prove_account_doppio, prove_login_dal_bot, prove_dizionari_nel_loop, prove_avvisi_privati, prove_avvisi_nostr_semplici, prove_logout_apk, prove_logout_apk_due,
+              prove_initdata, prove_portachiavi, prove_piu_account_ovunque, prove_pallino_altri_account, prove_account_doppio, prove_login_dal_bot, prove_dizionari_nel_loop, prove_avvisi_privati, prove_avvisi_simplex, prove_avvisi_nostr_semplici, prove_logout_apk, prove_logout_apk_due,
               prove_foto, prove_foto_scarti, prove_fotocamera_pagina,
               prove_tela_bugiarda,
               prove_duplica_annuncio, prove_avatar,

@@ -41820,7 +41820,7 @@ il foglio `estrazioneSheet`).
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza
   `esegui_fusione`. Tabella `avvisi_recapiti(tg_id, canale, indirizzo,
   senza_dettagli, creato)`, chiave `(tg_id, canale)`: `canale` 'telegram'
-  (indirizzo = id della chat), pronta per 'simplex'; un Telegram puo'
+  (indirizzo = id della chat) o 'simplex' (sotto); un Telegram puo'
   servire piu' profili. Nessun nome, nessun @username salvato. Giro:
   `POST /api/me/avvisi-privati/codice` (async, solo tg_id < 0) da' un
   codice di 8 simboli da `ALFABETO_CODICE_AVVISI` (niente 0/O/1/I/L,
@@ -41846,8 +41846,27 @@ il foglio `estrazioneSheet`).
   la chat. Pagina: `rigaAvvisiPrivati` nel ramo Nostr di `renderAvvisi`;
   aspetta il bot chiedendo ogni 5 s finche' il codice vale. Il perche':
   CANTIERI, «Gli avvisi su Telegram in privato».
-
-
+- GLI AVVISI SU SIMPLEX (26 dic 2026, issue #104): leve `SIMPLEX_ATTIVO`
+  (accesa) e `SIMPLEX_PORTA` (0 = nessun bot, e niente si vede: la scrive
+  `deploy/simplex/installa.sh`). Per TUTTI gli account, Telegram compreso.
+  TRE PEZZI: il programma ufficiale `simplex-chat` come servizio
+  (`simplex-bot`, PRODUZIONE «IL BOT DI SIMPLEX»), che ascolta su
+  127.0.0.1:5225 senza password; `simplex_bot.py`, il trasporto (un filo suo
+  che possiede il socket, comandi con `corrId`, eventi senza); «GLI AVVISI
+  SU SIMPLEX» in server.py, quel che si decide. IL GIRO: `POST
+  /api/me/avvisi-simplex/invito` chiede al bot un invito monouso
+  (`/_connect`) e lo ridà come link; chi lo apre fa nascere un contatto
+  (`contactConnected`), e la riga di `avvisi_recapiti` (canale 'simplex')
+  passa da `attesa:<conn>:<segno>` a `<contatto>:<segno>`. IL SEGNO
+  (`agentConnId`, casuale, nato con l'invito) è quel che lega: il numero del
+  contatto riparte da 1 se il database del bot si rifà, e senza segno gli
+  avvisi di uno andrebbero a un altro. `notifica()` manda in sottofondo:
+  il bot giù non ritarda e non fa fallire niente, l'avviso lo aspetta 60 s.
+  `_simplex_riordina` (a ogni collegamento e ogni mezz'ora) rimette
+  d'accordo bot e database: chi ha aperto il link a server spento, inviti
+  scaduti, contatti senza riga. Un bot, UN server: gli eventi stanno in una
+  coda sola e due server se li rubano. Il collaudo che lo gira:
+  `collaudo_avvisi_simplex.py` (il programma è di cartone).
 - GLI AVVISI D'ORDINE DEL MERCATINO (4 dic 2026, cantiere
   avvisi-dicono-quale-ordine): ogni avviso a chi compra o vende che parla
   di UN ordine passa da `notifica_ordine(tg_id, ordine_id, testo,

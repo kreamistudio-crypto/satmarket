@@ -168,6 +168,10 @@ aggiunge, si toglie la vecchia da GitHub.
   solo (`_prova_nella_pagina`): nessuna riga nel config. Un'altra
   ragione per non svuotare mai la lista.
 - **I dati del mercatino**: finti (la semina), database nuovo.
+- **Gli avvisi su SimpleX** (26 dic 2026): non ci sono finché non si
+  installa un bot anche qui (`sudo bash
+  /srv/collaudo/barattolo/deploy/simplex/installa.sh`, poi il riavvio):
+  un bot suo, diverso da quello della produzione.
 - **I pagamenti del mercatino**: finti (LNbits FakeWallet: il «paga» si
   fa da un secondo wallet nel pannello, dal tunnel ssh).
 - **Nostr**: il server parla solo coi relay di casa della VM (il

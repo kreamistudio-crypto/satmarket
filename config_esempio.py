@@ -3178,6 +3178,16 @@ WEB_PUSH_ATTIVO = True
 # spegnerla: il tasto sparisce e il bot non manda piu' niente alle chat
 # collegate (i collegamenti restano).
 AVVISI_PRIVATI_ATTIVO = True
+
+# Gli avvisi su SimpleX (26 dic 2026, issue #104): chi vuole riceve gli
+# avvisi anche nell'app SimpleX, senza numero e senza nome utente (Profilo →
+# Avvisi → «💬 Avvisi anche su SimpleX»). Nasce ACCESA ma INERTE: serve il bot sulla
+# stessa macchina, e la sua porta la scrive deploy/simplex/installa.sh.
+# SIMPLEX_PORTA = 0 vuol dire «nessun bot», e il tasto non c'e'. MAI due
+# server sullo stesso bot: si rubano gli eventi.
+SIMPLEX_ATTIVO = True
+SIMPLEX_PORTA = 0
+
 # Il timbro delle notifiche (chiave VAPID) lo crea il server da solo e lo
 # tiene nel database: questa riga resta VUOTA. Serve solo per imporne uno
 # (base64url della chiave privata P-256). E' un segreto: mai in chat.

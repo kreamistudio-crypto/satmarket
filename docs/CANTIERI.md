@@ -105572,3 +105572,19 @@ SCARTATO. Le frasi dell'anteprima nei quattro dizionari: li scarica ogni telefon
 PROVATO. `collaudo_lingua` (server vero, traduttore finto che conta le chiamate): anteprima in tedesco, lingua inventata o spenta = quella di prima, traduzione scaduta che non esce, zero chiamate dalle anteprime; il giro che traduce solo quel che manca, i due tetti, la rete giù.
 
 QUEL CHE RESTA. Google (hreflang, sitemap), nome/varianti/storia del negozio. Mai provato con una traduzione vera né con l'anteprima dentro Telegram: si vede dopo la promozione.
+
+## Gli avvisi su SimpleX (26 dic 2026, #104; un utente: «le notifiche su nostr ma se si usa Tor non arrivano»; Andrea: «possiamo fare un piccolo bot simplex solo per le notifiche, così intanto lo provo»)
+
+PERCHÉ SU TOR NON ARRIVANO. Tor Browser non ha le notifiche push, e i DM Nostr si vedono solo se il client dell'utente guarda il relay dove li mandiamo (cantieri del 4 e 5 dic: «Avvisi su Telegram in privato», «Imposta per me»). SimpleX salta tutti e due i problemi: l'avviso arriva a un'app sul telefono, che non passa dal browser.
+
+COSA CAMBIA. Profilo → 🔔 Avvisi → «💬 Avvisi anche su SimpleX»: «Collega» mostra un QR e un link monouso del bot, chi lo apre è collegato, senza codici. Da lì ogni avviso arriva anche lì, per chiunque (non solo Nostr). «Prova ora», «Scollega», o si elimina la chat. Testi approvati da Andrea sulla scheda con la schermata. Senza bot installato non si vede niente.
+
+IL CONSIGLIO DELL'UTENTE SULLE CHIAMATE è giusto e verificato nel sorgente (7.1.10): di serie il profilo le accetta; con la preferenza `calls: no` il programma le rifiuta prima di aprirle. Il server lo ricontrolla a ogni collegamento, insieme a file e vocali.
+
+TRE COSE NON OVVIE. 1) Il programma STAMPA ogni comando, testo degli avvisi compreso: `StandardOutput=null` nella unit è la parte che tiene gli avvisi fuori dai log. 2) Il numero di un contatto riparte da 1 se il database del bot si rifà: si scrive solo se torna anche il segno casuale dell'invito, sennò gli avvisi di uno arriverebbero a un altro. 3) Gli eventi del bot stanno in una coda sola: due server sullo stesso bot se li rubano. Per questo la porta di serie è 0 e non si prova la 5225 «per vedere»: sulla vm-2050 girano anche i server della CI.
+
+SCARTATO. L'indirizzo fisso del bot con un codice da scrivere, come per Telegram (il link monouso lega da solo); la libreria Node ufficiale (un altro runtime per sette comandi); un server SimpleX nostro; il backup dei dati del bot (una copia vecchia rimessa in funzione perde i messaggi in silenzio: meglio ricollegarsi); «Senza dettagli» (su SimpleX nessuno in mezzo legge).
+
+PROVATO. `collaudo_avvisi_simplex.py`: server vero, filo vero, programma di cartone, dal link agli avvisi, il riavvio a metà, il database del bot rifatto, il bot giù. `prove_avvisi_simplex`: i comandi, il profilo, la unit, e lo script d'installazione girato con una chiave di prova (firma di un altro, programma ritoccato: si ferma prima di installare). La pagina guardata in Chromium a 390 px. MAI PROVATO CONTRO IL PROGRAMMA VERO: qui non si scarica; la prima volta è sul VPS (DA-FARE 55). La forma delle risposte viene dai suoi documenti e dal sorgente.
+
+DA GUARDARE. Quanta memoria prende (tetto 400M); se il link corto si apre bene dal QR; quanto ci mette il primo avviso.

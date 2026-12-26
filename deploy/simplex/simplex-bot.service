@@ -1,0 +1,42 @@
+; IL BOT DEGLI AVVISI SU SIMPLEX (26 dic 2026, issue #104; procedura:
+; docs/PRODUZIONE.md, «IL BOT DI SIMPLEX»). La posa installa.sh, sulla
+; macchina dove gira Barattolo. Il programma e' quello ufficiale,
+; `simplex-chat`, e parla con Barattolo solo su 127.0.0.1:5225.
+;
+; StandardOutput=null NON E' UNA RIFINITURA: il programma stampa ogni
+; comando che riceve, e nei comandi c'e' il TESTO DEGLI AVVISI. Con lo
+; stdout nel journal gli avvisi di tutti resterebbero scritti in chiaro
+; nei log della macchina.
+[Unit]
+Description=Barattolo, il bot degli avvisi su SimpleX
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=simplexbot
+Group=simplexbot
+StateDirectory=simplex-bot
+StateDirectoryMode=0700
+WorkingDirectory=/var/lib/simplex-bot
+Environment=HOME=/var/lib/simplex-bot LANG=C.UTF-8
+; il nome serve solo alla prima accensione, quando il profilo nasce
+ExecStart=/opt/simplex-bot/simplex-chat -p 5225 -d /var/lib/simplex-bot/barattolo --create-bot-display-name Barattolo -y
+StandardInput=null
+StandardOutput=null
+StandardError=journal
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+; il tetto: sulla macchina c'e' il mercatino, e conta di piu' lui
+MemoryMax=400M
+
+[Install]
+WantedBy=multi-user.target

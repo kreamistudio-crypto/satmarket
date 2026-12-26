@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'dc41380e7f';
+const LINGUA_VER = '14768d8324';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '03ec06833b';
+const LINGUA_VER_ES = 'c88f093f44';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '3dc7c2b75d';
-const LINGUA_VER_FR = '2dc2ee837a';
+const LINGUA_VER_DE = '7f6ac3326c';
+const LINGUA_VER_FR = '2cd7397437';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22608,6 +22608,7 @@ document.getElementById('cartello')?.remove();</script>
       <h3 id="priv-fuori">Cosa esce da qui</h3>
       <ul class="sicu-lista sicu-cose">
         <li><span class="em">✈️</span><b>Telegram.</b> Gli avvisi te li mandiamo col bot, quindi Telegram vede che ti abbiamo scritto e cosa c'è nel messaggio. Per questo gli avvisi su indirizzo, busta e codici sono scritti <b>vuoti apposta</b>: dicono «apri l'ordine», mai il contenuto. E i bottoni per scrivere alla controparte ti portano <b>fuori</b>, in una chat di Telegram: quella conversazione è vostra e di Telegram, non nostra — non la leggiamo, non ce l'abbiamo, e in una disputa non possiamo usarla.</li>
+        <li><span class="em">💬</span><b>SimpleX, se lo colleghi.</b> Gli avvisi arrivano anche lì, cifrati fino al tuo telefono: chi li trasporta non li legge. Noi vediamo solo il nome del tuo profilo SimpleX, e il nostro bot dimentica i messaggi dopo un giorno.</li>
         <li><span class="em">🟣</span><b>Nostr.</b> Gli annunci vanno sui <b>relay</b>, che in gran parte sono di altri — e <b>uno è nostro</b>, <span class="mono">relay.barattolo.store</span>: lì la copia degli annunci ce l'abbiamo anche noi, ma non è un privilegio, perché quella copia <b>ce l'ha chiunque</b> apra uno qualsiasi degli altri relay. Da noi <b>leggere è aperto a tutti</b>; scrivere no, e possono farlo solo Barattolo e chi ci ha dimostrato la propria chiave Nostr. Ritirare un annuncio manda anche la richiesta di cancellarlo, e i relay che la rispettano lo tolgono — ma nessuno può garantire che l'abbiano fatto tutti, <b>il nostro compreso</b>: nemmeno sul relay di casa possiamo promettere quello che sugli altri non possiamo. Se hai verificato la tua chiave, sui relay va anche la tua <b>reputazione</b> — livello, XP e affari conclusi — firmata da noi (è il kind 30382): con «Non mostrarmi in classifica» smettiamo di pubblicarla e chiediamo di ritirarla, con lo stesso limite degli annunci. <b>Quello che finisce su Nostr non torna indietro.</b> È il prezzo della piazza aperta, ed è la stessa proprietà che rende il tuo annuncio <i>tuo</i> anche il giorno che Barattolo non ci fosse più.</li>
         <li><span class="em">⚡</span><b>Il nodo dei pagamenti.</b> Quando paghi, la fattura porta il numero dell'annuncio e il suo titolo — mai chi sei.</li>
         <li><span class="em">🤖</span><b>L'intelligenza artificiale</b> che controlla gli annunci: le arriva il testo dell'annuncio — titolo e descrizione — e <b>mai chi l'ha scritto</b>. Quello che scrivi nella <b>barra di ricerca</b> non le arriva mai: la ricerca è un indice di casa, e la tua domanda non esce da qui.</li>
@@ -68473,6 +68474,7 @@ function renderAvvisi(){
       /* ...e «✈️ Avvisi anche su Telegram (in privato)» (4 dic 2026) */
       + rigaAvvisiPrivati();
   }
+  dentro += rigaAvvisiSimplex();   /* (26 dic 2026, issue #104) per tutti */
   /* Il titolo «🔔 Avvisi» sta nell'header del cassetto: qui dentro
      solo lo stato e le scelte */
   box.innerHTML = `
@@ -68483,6 +68485,7 @@ function renderAvvisi(){
      prima cosa che cerca aprendo «Avvisi» */
   box.insertAdjacentHTML('afterbegin', rigaPushTelefono());
   aggiornaStatoPush();
+  disegnaSimplex();
   /* ...e il blocco «Mercatino» (9 ott 2026), ACCODATO e non infilato
      nella riga delle sorelle qui sopra: quella riga ha la sua
      sentinella intera e non si tocca */
@@ -68672,6 +68675,119 @@ async function setAvvisiPrivati(corpo){
 async function scollegaAvvisiPrivati(){
   if (await setAvvisiPrivati({scollega: true})) toast('Telegram scollegato dagli avvisi');
 }
+
+/* 💬 GLI AVVISI SU SIMPLEX (26 dic 2026, issue #104): per chi vuole gli
+   avvisi fuori da Telegram e senza tenere aperta la pagina, Tor compreso.
+   «Collega» chiede al bot un link monouso: lo si inquadra o lo si incolla
+   in SimpleX, e il collegamento e' fatto — nessun codice. Intanto la pagina
+   chiede ogni pochi secondi se e' successo. Senza bot sul server la riga
+   non c'e' (`attivo`). */
+let mySimplex = {attivo: false};         // da /api/me: {attivo, collegato}
+let simplexInvito = null;                // {link, scade} mentre si aspetta
+let simplexGiro = null;
+function rigaAvvisiSimplex(){
+  const a = mySimplex || {};
+  if (!a.attivo || DEMO) return '';
+  const piccolo = t => `<div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">${t}</div>`;
+  const titolo = '<div style="font-size:13.5px;font-weight:800">💬 Avvisi anche su SimpleX</div>';
+  const nota = `<div style="font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.4;margin-top:8px">
+      Barattolo vede solo il nome del tuo profilo SimpleX. Se non vuoi, collegati in incognito.</div>`;
+  const inv = simplexInvito && simplexInvito.scade > Date.now() ? simplexInvito : null;
+  let corpo;
+  if (a.collegato) {
+    corpo = `${titolo}
+    ${piccolo('Attivi: arrivano nella chat di Barattolo su SimpleX.')}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn ghost" style="margin:0;flex:1" onclick="provaSimplex(this)">Prova ora</button>
+      <button class="btn ghost" style="margin:0;flex:1" onclick="scollegaSimplex()">Scollega</button>
+    </div>`;
+  } else if (inv) {
+    corpo = `${titolo}
+    ${piccolo('Inquadra questo codice con SimpleX, oppure copia il link e incollalo lì. Vale un\'ora e una volta sola.')}
+    <div class="qr" id="simplexQr"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="btn ghost" style="margin:0;flex:1" onclick="copiaSimplex()">Copia il link</button>
+      ${suOnion() ? '' : `<button class="btn ghost" style="margin:0;flex:1" onclick="apriSimplex()">Apri SimpleX</button>`}
+    </div>${nota}`;
+  } else {
+    corpo = `
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="min-width:0;flex:1">
+        ${titolo}
+        ${piccolo('Arrivano cifrati nell\'app SimpleX, anche se usi Tor. Non serve un numero di telefono.')}
+      </div>
+      <button onclick="collegaSimplex(this)"
+        style="flex:none;font:inherit;font-size:12.5px;font-weight:800;border:1px solid var(--line);background:transparent;color:var(--ink-soft);border-radius:99px;padding:6px 14px;cursor:pointer">Collega</button>
+    </div>`;
+  }
+  return `
+  <div id="rigaAvvisiSimplex" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${corpo}</div>`;
+}
+/* il QR si disegna dopo che la riga e' nel DOM (la libreria e' pigra) */
+function disegnaSimplex(){
+  if (simplexInvito && el('simplexQr')) disegnaQr(el('simplexQr'), simplexInvito.link, 'Byte');
+}
+function ridisegnaSimplex(){
+  const r = el('rigaAvvisiSimplex');
+  if (r) r.outerHTML = rigaAvvisiSimplex();
+  disegnaSimplex();
+}
+async function collegaSimplex(btn){
+  haptic();
+  const fine = bottoneInAttesa(btn, 'Preparo il link…');
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi-simplex/invito`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+    simplexInvito = {link: d.link, scade: Date.now() + (Number(d.valida_secondi) || 3600) * 1000};
+  } catch(e) { toast('Rete assente: riprova'); return; }
+  finally { fine(); }
+  ridisegnaSimplex();
+  aspettaSimplex();
+}
+function copiaSimplex(){
+  if (simplexInvito) copiaLink(simplexInvito.link, '📋 Link copiato: incollalo in SimpleX');
+}
+function apriSimplex(){
+  if (!simplexInvito) return;
+  haptic();
+  if (tg?.initData && tg.openLink) { try { tg.openLink(simplexInvito.link); return; } catch(e){} }
+  window.open(simplexInvito.link, '_blank', 'noopener');
+}
+function aspettaSimplex(){
+  if (simplexGiro) clearInterval(simplexGiro);
+  const basta = () => { clearInterval(simplexGiro); simplexGiro = null; simplexInvito = null; };
+  simplexGiro = setInterval(async () => {
+    if (!simplexInvito || simplexInvito.scade <= Date.now()) { basta(); ridisegnaSimplex(); return; }
+    try {
+      const r = await fetch(`${API_BASE}/me/avvisi-simplex`, {headers:{'X-Tg-Init-Data':authHdr()}});
+      const d = await r.json().catch(()=>({}));
+      if (r.ok && d.collegato) {
+        basta(); mySimplex = d; ridisegnaSimplex();
+        toast('💬 Collegato: gli avvisi arrivano anche su SimpleX', 5000);
+      }
+    } catch(e) { /* rete: si riprova al giro dopo */ }
+  }, 5000);
+}
+async function gestoSimplex(corpo, fatto){
+  haptic();
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi-simplex`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify(corpo)});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+    mySimplex = d;
+  } catch(e) { toast('Rete assente: riprova'); return; }
+  ridisegnaSimplex();
+  toast(fatto);
+}
+async function provaSimplex(btn){
+  const fine = bottoneInAttesa(btn, 'Mando la prova…');
+  try { await gestoSimplex({prova: true}, '🔔 Prova mandata su SimpleX'); } finally { fine(); }
+}
+const scollegaSimplex = () => gestoSimplex({scollega: true}, 'SimpleX scollegato dagli avvisi');
 
 /* «💡 Suggerimenti sui miei annunci»: l'interruttore dei consigli che
    il bot manda al venditore — cosa manca a un annuncio, e le leve del
@@ -165986,6 +166102,8 @@ async function avvia(){
        ieri, o un account Telegram) vale «niente» */
     myAvvisiPrivati = (me.avvisi_privati && me.avvisi_privati.attivo)
       ? me.avvisi_privati : {attivo: false};
+    mySimplex = (me.avvisi_simplex && me.avvisi_simplex.attivo)
+      ? me.avvisi_simplex : {attivo: false};
     myWebPush = (me.web_push && me.web_push.attivo && me.web_push.chiave)
       ? me.web_push : {attivo: false};
     riprendiPushTelefono();   // le aveva accese? al rientro tornano da sole
