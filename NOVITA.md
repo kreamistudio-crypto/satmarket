@@ -2494,3 +2494,9 @@ frase: Nel P2P, quando accetti un'offerta sul tuo ordine, lo sconto vale solo pe
 dove: P2P → la pagina di un tuo ordine con un'offerta → sotto «Accetta», «Rifiuta», «Un'altra cifra».
 leva: P2P_FAI_OFFERTA_SOLO_ADMIN accesa di serie
 pubblico: no
+
+## 2026-12-26 · causale-metodi
+frase: Negli scambi P2P chi vende può consigliare una causale non solo per il bonifico SEPA, ma anche per Bonifico CH, Revolut, Satispay, PayPal, Wise e TWINT. Chi compra la legge coi dati di pagamento e la copia con un tocco.
+dove: scambio P2P → «🤝 I vostri recapiti» → «Causale consigliata (facoltativa)».
+leva: nessuna
+pubblico: sì
