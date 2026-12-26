@@ -6877,8 +6877,11 @@ IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
 - IL BOT DI SIMPLEX (26 dic 2026, issue #104): il servizio `simplex-bot`
   sulla macchina di Barattolo, col programma ufficiale di SimpleX.
   INSTALLARE O AGGIORNARE: `cd /srv/barattolo && sudo bash
-  deploy/simplex/installa.sh [versione]` (di serie v7.1.10), poi `sudo
-  systemctl restart barattolo`. Lo script controlla la firma di chi pubblica
+  deploy/simplex/installa.sh [versione]` (di serie v7.1.5, quella
+  installata il 26 dic 2026), poi `sudo systemctl restart barattolo`. PER
+  AGGIORNARE serve una versione GIA' FIRMATA: SimpleX firma solo le stabili,
+  giorni dopo averle pubblicate (la 7.1.10 il 26 dic non lo era, e lo script
+  si e' fermato). Mai sotto la 7.1.4: mancano le cure del loro audit. Lo script controlla la firma di chi pubblica
   SimpleX prima di installare, e scrive `SIMPLEX_PORTA = 5225` nel config
   dopo una copia di riserva. DOVE STA: programma in `/opt/simplex-bot`, dati
   in `/var/lib/simplex-bot` (utente `simplexbot`). SALUTE: `systemctl

@@ -18,7 +18,10 @@
 # /var/lib/simplex-bot e non si toccano. Per aggiornare si passa la versione.
 set -euo pipefail
 
-VERSIONE="${1:-v7.1.10}"
+# SimpleX firma solo le versioni stabili, e giorni dopo averle pubblicate:
+# qui sta l'ultima che la firma ce l'ha gia' (la 7.1.10 no, il 26 dic 2026).
+# Mai sotto la v7.1.4: prima mancano le cure del loro audit di sicurezza.
+VERSIONE="${1:-v7.1.5}"
 # la chiave di build@simplex.chat (docs/REPRODUCE.md del loro progetto; la
 # stessa sta su keys.openpgp.org, keyserver.ubuntu.com e simplexchat.eth)
 IMPRONTA="BBDF7BDAD1548B16836AF5B9D53BDFD153C366BA"
@@ -34,7 +37,7 @@ UNITA=/etc/systemd/system/simplex-bot.service
 basta() { echo "❌ $*" >&2; exit 1; }
 
 [ "$(id -u)" = 0 ] || basta "serve sudo"
-[[ "$VERSIONE" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || basta "la versione si scrive come v7.1.10"
+[[ "$VERSIONE" =~ ^v[0-9]+(\.[0-9]+)+$ ]] || basta "la versione si scrive come v7.1.5"
 [ "$(uname -m)" = x86_64 ] || basta "questo programma e' per macchine x86_64, qui c'e' $(uname -m)"
 [ -f "$CONFIG" ] || basta "non trovo $CONFIG: lancia lo script dalla cartella di Barattolo"
 if ! systemctl is-active -q simplex-bot && ss -ltnH "sport = :$PORTA" | grep -q .; then
@@ -58,9 +61,11 @@ export GNUPGHOME="$TMP/gpg"
 mkdir -m 700 "$GNUPGHOME"
 
 echo "⬇️  Scarico SimpleX $VERSIONE"
-for f in "$NOME" _sha256sums _sha256sums.asc; do
-  curl -fsSL --retry 3 -o "$TMP/$f" "$RELEASE/$f" || basta "non riesco a scaricare $RELEASE/$f"
+for f in _sha256sums.asc _sha256sums; do
+  curl -fsSL --retry 3 -o "$TMP/$f" "$RELEASE/$f" \
+    || basta "non trovo la firma della $VERSIONE: SimpleX la mette online giorni dopo. Non installo niente; prova una versione prima, mai sotto la v7.1.4"
 done
+curl -fsSL --retry 3 -o "$TMP/$NOME" "$RELEASE/$NOME" || basta "non riesco a scaricare $RELEASE/$NOME"
 
 echo "🔏 Controllo la firma"
 for u in "https://keys.openpgp.org/vks/v1/by-fingerprint/$IMPRONTA" \

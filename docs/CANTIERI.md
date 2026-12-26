@@ -105598,3 +105598,9 @@ COSA CAMBIA. `_rimborso_deciso` è il giudice unico, per il testo, per l'immagin
 NON CAMBIA. Ordine normale, concluso, in disputa o in reso ancora da rimborsare: si legge come prima, con la ricevuta e l'avviso ai moderatori. Chi vende rilegge sempre quel che ha consegnato, e il moderatore negli stati di disputa. Se un moderatore riapre il caso e i sats vanno a chi vende, chi compra torna a leggere.
 
 DA CONFERMARE CON ANDREA: nascondere anche i codici già rivelati. L'alternativa era fermare solo quelli mai aperti: scartata perché la regola diventerebbe due.
+
+## Il bot di SimpleX, la versione firmata (26 dic 2026, #104)
+
+Sul VPS l'installazione si è fermata: `installa.sh` aveva di serie la 7.1.10, che SimpleX ha pubblicato il 18 dicembre senza ancora la lista firmata (`_sha256sums.asc`: arriva giorni dopo, e solo sulle stabili). Colpa mia: il nome del file era nella loro guida, che ci fosse per quella versione non l'avevo guardato. Il controllo ha fatto il suo: niente installato.
+
+Andrea ha installato la 7.1.5, la più recente firmata fra la 7.1.10 e la 7.1.4. Ora è lei quella di serie, la firma si cerca PRIMA del programma e se manca lo script lo dice in chiaro. SCARTATO: fidarsi delle impronte scritte nella pagina della release (chi cambia il file cambia anche quelle) e scendere alla 7.0.3, firmata ma senza le cure dell'audit di novembre (SimpleX chiede almeno la 7.1.4).

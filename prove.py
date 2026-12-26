@@ -126936,6 +126936,11 @@ def prove_avvisi_simplex():
         prova("la firma giusta su un programma ritoccato: si ferma e non installa",
               (1, False, True), (r[0], r[1], "non e' quello firmato" in r[2]))
         prova("...e il config non l'ha toccato", "ALTRA = 1", open(conf).read())
+        # il caso del 26 dic 2026 sul VPS: la 7.1.10 pubblicata senza firma
+        os.remove(os.path.join(rete, "_sha256sums.asc"))
+        r = gira()
+        prova("una versione non ancora firmata: si ferma, lo dice, e non installa",
+              (1, False, True), (r[0], r[1], "non trovo la firma" in r[2]))
         pubblica(impronte[0])
         r = gira()
         prova("la firma giusta: installa, accende, e dice come riavviare",

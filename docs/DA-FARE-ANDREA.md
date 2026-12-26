@@ -1971,6 +1971,9 @@ su SimpleX» compare solo quando sulla macchina c'è il bot. Dopo la
 promozione su main. Prima volta contro il programma vero: finora solo prove
 con un bot di cartone.
 
+**FATTI il 26 dic 2026 i punti 1 e 2**, con la v7.1.5: la 7.1.10 non era
+ancora firmata. Resta la prova.
+
 **1. Installa il bot** (VPS root; scarica SimpleX, controlla la firma,
 scrive `SIMPLEX_PORTA` nel config dopo una copia di riserva):
 ```
