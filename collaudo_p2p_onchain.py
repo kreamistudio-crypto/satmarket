@@ -1409,6 +1409,60 @@ def main():
            d["cambio_presa"], d["indirizzo_id"] > 0))
     prova("...e chi ha preso legge i sats veri", (88200, 88200),
           (uno(888, om["id"])["sats"], r.json().get("sats")))
+    # LO SCONTO DI UN'OFFERTA FINISCE CON LA RISERVA (26 dic 2026, #105): le
+    # rotte vere, dall'offerta alla presa
+    solo_admin, SRV.P2P_FAI_OFFERTA_SOLO_ADMIN = SRV.P2P_FAI_OFFERTA_SOLO_ADMIN, False
+
+    def scontato():
+        """Un ordine al 4% col 3% di 888 accettato: riservato a lui."""
+        o = pubblica(999, tipo="mercato", premio=4, sats=None).json()
+        come(888)
+        f = c.post("/api/p2p/offerta", json={"ordine": o["ordine"], "premio": 3}).json()
+        come(999)
+        c.post(f"/api/p2p/offerta/{f['offerta']['id']}", json={"gesto": "accetta"})
+        return o["id"]
+
+    def scaduta(oid):
+        """La riserva di `oid` e' finita adesso."""
+        con = SRV.db()
+        ora = int(time.time())
+        con.execute("UPDATE p2p_onchain_ordini SET premio_fino=? WHERE id=?", (ora, oid))
+        con.execute("UPDATE p2p_offerte SET riservato_fino=? WHERE nuovo="
+                    "(SELECT ordine FROM p2p_onchain_ordini WHERE id=?)", (ora, oid))
+        con.commit()
+        con.close()
+
+    def premi(oid):
+        return riga_db(oid)["premio"], riga_db(oid)["premio_partenza"]
+    s1, s2, s3 = scontato(), scontato(), scontato()
+    r = gesto(888, s1, "prendi", premio_visto=3)
+    d = riga_db(s1)
+    scaduta(s1)
+    asyncio.run(SRV._p2p_onchain_ronda())
+    prova("offerta accettata al 3% e presa dentro la riserva: i sats sono al 3%, e a riserva "
+          "finita la ronda non glieli tocca", (200, 87300, (3, 4), "preso"),
+          (r.status_code, d["prezzo_sats"], premi(s1), riga_db(s1)["stato"]))
+    asyncio.run(SRV._p2p_onchain_ronda())
+    prima = premi(s2)
+    scaduta(s2)
+    asyncio.run(SRV._p2p_onchain_ronda())
+    prova("non presa: la ronda lascia il 3% durante la riserva e a riserva finita rimette il 4%, "
+          "nel libro compreso", ((3, 4), (4, None), 4),
+          (prima, premi(s2), (nel_libro(s2) or {}).get("premio")))
+    scaduta(s3)
+    r = gesto(888, s3, "prendi", premio_visto=3)
+    r2 = gesto(888, s3, "prendi", premio_visto=4)
+    prova("la presa di chi vede ancora il 3% a riserva finita: 409 col premio di adesso, e "
+          "l'ordine resta nel libro; col 4% visto si prende al 4%",
+          (409, True, 200, 86400, (4, None)),
+          (r.status_code, "adesso è 4%" in r.json().get("detail", ""), r2.status_code,
+           riga_db(s3)["prezzo_sats"], premi(s3)))
+    SRV.P2P_FAI_OFFERTA_SOLO_ADMIN = solo_admin
+    # gli avvisi delle offerte hanno il loro tasto e la loro prova
+    # (`prove_fai_offerta`): qui senza username del bot il link non c'e', e
+    # il controllo dei bottoni a fine giro guarda solo gli scambi
+    BOTTONI[:] = [b for b in BOTTONI if not b[1].startswith(
+        ("💰 <b>Nuova offerta", "✅ <b>Offerta accettata"))]
     # chi puo' prendere
     of = pubblica(999, filtro=3).json()
     e = nel_libro(of["id"]) or {}
