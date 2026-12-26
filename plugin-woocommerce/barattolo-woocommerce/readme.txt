@@ -2,7 +2,7 @@
 Requires at least: 6.0
 Tested up to: 6.7
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv2 or later
 
 Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche sul tuo negozio.

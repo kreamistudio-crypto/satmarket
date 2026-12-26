@@ -2374,3 +2374,9 @@ frase: Quando un acquisto digitale viene rimborsato, il codice (o il file) non s
 dove: Ordini, la pagina di un acquisto digitale rimborsato, riquadro «↩️ Contenuto non più disponibile».
 leva: nessuna
 pubblico: no
+
+## 2026-12-26 · woo-solo-cassa
+frase: Hai un negozio WooCommerce? Puoi avere solo $₿aratto nella cassa del tuo sito, senza copiare gli ordini di Barattolo: i tuoi clienti pagano in euro e tu ricevi sats. Scegli tu se mostrarlo sempre o solo se conviene al cliente, e quanta commissione coprire.
+dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «🧩 $₿aratto sul tuo sito»: «Quando mostrarlo» e «Commissione coperta da te», dopo «🔌 Prova il collegamento».
+leva: WOO_CASSA (accesa di serie; al negozio la dà un moderatore con /woo @utente cassa)
+pubblico: no

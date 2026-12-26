@@ -43120,7 +43120,29 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   ricevuto, problema. Cifre e recapiti li decide SEMPRE il server.
 · CHI PUO': `woo_cassa_per` = leva WOO_CASSA, salvadanaio vero
   (`salvadanaio_attivo`), e finche' WOO_CASSA_SOLO_ADMIN i soli negozi dei
-  moderatori.
+  moderatori, piu' quelli «solo $₿aratto».
+· SOLO $₿ARATTO (26 dic 2026, #110): `/woo @utente cassa` mette
+  `woo_plugin.solo_cassa` = 1: la cassa si apre a quel negozio e le
+  vendite di Barattolo non si copiano. Il giudice e' `woo_copia_ordini`,
+  e lo guardano `woo_accoda` (solo il tipo 'ordine'), le domande
+  (`woo_domande_giro`, `woo_domande_al_negozio`) e `woo_plugin_scrive`
+  sulla vendita. `woo_ferma_ordini` svuota la coda al passaggio: un
+  ordine gia' provato diventa 'fallito', cosi' il suo rimborso parte
+  ancora. `/woo @utente` torna al plugin intero con la stessa chiave.
+· LE DUE SCELTE DEL NEGOZIO (#110): POST /api/woo/scelta/{id}/{cosa}/
+  {valore} (`mostra`: sempre|conviene; `sconto`: 0 o WOO_CASSA_SCONTI), nelle
+  colonne `solo_conviene` e `sconto_cassa`; il riquadro le legge da
+  `woo_cassa_scelte_vista`, e le mostra solo dopo che il plugin ha
+  risposto. Le applica il SERVER in preventivo E crea.
+  Prima lo sconto (`woo_cassa_coperta`: il negozio prende meno sats, solo
+  quanto serve perche' il cliente paghi il totale, mai oltre il tetto;
+  scritti in `woo_pagamenti.sconto_sats`), poi `woo_cassa_conviene` sulla
+  cifra che il cliente manda davvero. A parita' di euro vince l'offerta
+  che da' piu' sats al negozio. Niente tetto al premio come in
+  SBARATTO_SCONTO_PREMIO_MAX: qui l'offerta la sceglie il server.
+· I CENTESIMI (#110, plugin 1.1.3): il plugin manda `cent: true` e riceve
+  la cifra al centesimo; a quello di prima, che mostra solo la parte
+  intera, resta l'euro intero in su, senza sconto.
 · I SOLDI: SOLO il salvadanaio (non il P2P: Mostro vuole le chiavi di chi
   compra). `woo_cassa_crea` sceglie il conto che costa meno a chi compra
   (`woo_cassa_proposte` sui metodi in euro, mai il negozio stesso),

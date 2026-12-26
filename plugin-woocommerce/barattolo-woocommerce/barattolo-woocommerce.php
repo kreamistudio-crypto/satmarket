@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche qui (e FooEvents, se c'è, manda il biglietto).
- * Version: 1.1.2
+ * Version: 1.1.3
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.2');
+define('BARATTOLO_WOO_VERSIONE', '1.1.3');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -294,6 +294,14 @@ function barattolo_impronta($chiave) {
 }
 
 /**
+ * PURA (1.1.3): la cifra da mandare come si legge: «53», «5,65».
+ */
+function barattolo_euro($v) {
+    $v = round(floatval($v), 2);
+    return $v == floor($v) ? (string) intval($v) : number_format($v, 2, ',', '');
+}
+
+/**
  * Un messaggio firmato a Barattolo. Torna array(stato_http, dati).
  */
 function barattolo_chiama($dati, $attesa = 20) {
@@ -400,6 +408,7 @@ add_action('plugins_loaded', function () {
                 'azione' => 'crea',
                 'woo_ordine' => (string) $ordine->get_id(),
                 'totale' => (string) $ordine->get_total(),
+                'cent' => true,
             ));
             if ($stato !== 200 || empty($d['ok'])) {
                 $perche = isset($d['detail']) && is_string($d['detail']) ? $d['detail'] : 'Barattolo non risponde';
@@ -435,7 +444,7 @@ function barattolo_cassa_preventivo() {
     if ($d === false) {
         // (1.1.1) la cassa non aspetta Barattolo piu' di 4 secondi: se non
         // risponde, il metodo per un minuto non compare
-        list($stato, $d) = barattolo_chiama(array('azione' => 'preventivo', 'totale' => $totale), 4);
+        list($stato, $d) = barattolo_chiama(array('azione' => 'preventivo', 'totale' => $totale, 'cent' => true), 4);
         if ($stato !== 200) {
             $d = array();
         }
@@ -467,7 +476,7 @@ function barattolo_cassa_riquadro($ordine) {
       <h2 style="margin-top:0">Paga in euro con $₿aratto</h2>
       <?php if (!empty($d['metodi'])) : ?>
       <div data-vista="attesa">
-        <p>Manda <strong><?php echo esc_html(intval($d['euro'])); ?> €</strong> con uno di questi metodi,
+        <p>Manda <strong><?php echo esc_html(barattolo_euro($d['euro'])); ?> €</strong> con uno di questi metodi,
            con causale «<strong><?php echo esc_html($d['causale']); ?></strong>»:</p>
         <ul>
           <?php foreach ((array) $d['metodi'] as $m) : ?>
@@ -561,7 +570,7 @@ add_action('woocommerce_email_after_order_table', function ($ordine, $per_admin)
     }
     $d = json_decode((string) $ordine->get_meta('_barattolo_cassa'), true);
     if ($ordine->has_status('on-hold') && is_array($d) && !empty($d['metodi'])) {
-        echo '<p>Manda <strong>' . esc_html(intval($d['euro'])) . ' €</strong> con causale «'
+        echo '<p>Manda <strong>' . esc_html(barattolo_euro($d['euro'])) . ' €</strong> con causale «'
             . esc_html($d['causale']) . '»:</p><ul>';
         foreach ((array) $d['metodi'] as $m) {
             echo '<li>' . esc_html($m['metodo']) . ': ' . esc_html($m['dove']) . '</li>';

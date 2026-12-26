@@ -105604,3 +105604,21 @@ DA CONFERMARE CON ANDREA: nascondere anche i codici già rivelati. L'alternativa
 Sul VPS l'installazione si è fermata: `installa.sh` aveva di serie la 7.1.10, che SimpleX ha pubblicato il 18 dicembre senza ancora la lista firmata (`_sha256sums.asc`: arriva giorni dopo, e solo sulle stabili). Colpa mia: il nome del file era nella loro guida, che ci fosse per quella versione non l'avevo guardato. Il controllo ha fatto il suo: niente installato.
 
 Andrea ha installato la 7.1.5, la più recente firmata fra la 7.1.10 e la 7.1.4. Ora è lei quella di serie, la firma si cerca PRIMA del programma e se manca lo script lo dice in chiaro. SCARTATO: fidarsi delle impronte scritte nella pagina della release (chi cambia il file cambia anche quelle) e scendere alla 7.0.3, firmata ma senza le cure dell'audit di novembre (SimpleX chiede almeno la 7.1.4).
+
+## $₿aratto nella cassa WooCommerce, da solo (26 dic 2026, cantiere woo-solo-cassa, #110)
+
+PERCHÉ. Luca vuole $₿aratto nella cassa del suo sito ma non gli ordini di Barattolo copiati fra i suoi. Andrea: «preparala assolutamente», poi due aggiunte lo stesso giorno: il tasto solo quando al cliente non costa di più («facciamolo così») e lo sconto messo dal negozio («Sì, aggiungilo», idea di Luca).
+
+COSA CAMBIA. `/woo @utente cassa` dà la chiave e apre la cassa a quel negozio soltanto, senza copia degli ordini. Nel riquadro 🧩 il negozio sceglie «Sempre» o «Solo se conviene», e quanta commissione copre (0, 3, 5, 10, 15%). Il plugin passa alla 1.1.3 solo per i centesimi: le scelte le applica il server.
+
+LE DECISIONI. 1) Il segno per negozio e non `WOO_CASSA_SOLO_ADMIN = False`: quella la aprirebbe a tutti i negozi con la chiave, e vuole il config del VPS. 2) Passando a solo cassa la coda degli ordini si ferma, se no un ordine vecchio nascerebbe sul sito appena il plugin risponde. 3) I CENTESIMI: con l'euro intero in su, 5 € diventavano 6, e un prezzo pari sembrava più caro. È la regola che il resto di $₿aratto ha dal 17 dicembre. 4) Il confronto è sulla cifra che il cliente manda davvero, dopo lo sconto, e si rifà al pagamento: se l'offerta buona è sparita, 409 e niente bloccato. 5) Con lo sconto più offerte arrivano allo stesso totale: vince quella che dà più sats al negozio.
+
+IL RIQUADRO. La prima versione spiegava ogni scelta in due righe: Andrea, «troppo confusionario, troppo testo». Ora una frase, tre passi, e le scelte solo quando il plugin risponde. La garanzia non è più scritta lì: la dice il bot a ogni pagamento. Il 15% c'è perché quel giorno le offerte chiedevano circa il 13.
+
+SCARTATO. La scelta dentro il plugin (due posti da tenere d'accordo, e una versione nuova a ogni ritocco); la soglia «quasi pari» (il testo promette che si nasconde quando il cliente pagherebbe di più); il tetto al premio dello sconto del mercatino (là l'offerta la sceglie chi compra, qui il server).
+
+SCOPERTO. La cassa del sito vede solo i salvadanai LIGHTNING (`salvadanaio_offerte`): i sats on-chain non contano. Un ordine può essere grande al massimo quanto il salvadanaio Lightning più pieno.
+
+PROVATO. `prove_woo_plugin` e `prove_woo_cassa` con le controprove; server vero con database finto: `/woo cassa`, le scelte, preventivo, pagamento coi centesimi, il 409. Il riquadro guardato in Chromium a 390 px. MAI PROVATO su un WordPress vero né con soldi veri.
+
+DA GUARDARE. Con «Sempre» il cliente del sito vede la cifra esatta solo dopo aver fatto l'ordine (prima di mandare gli euro), come prima di questo cantiere.

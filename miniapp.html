@@ -17086,6 +17086,10 @@
   .scelta-incasso.scelta-tre .nw{white-space:nowrap}
   .scelta-incasso.scelta-tre .cambio-moneta.p2p-oc-moneta{width:18px;height:18px}
   .scelta-incasso.scelta-tre .cambio-moneta.p2p-oc-moneta .cambio-svg{width:11px;height:11px}
+  /* (#110) le scelte della cassa WooCommerce: quante sono, una riga sola */
+  .scelta-incasso.scelta-fila{grid-template-columns:none;grid-auto-flow:column;
+    grid-auto-columns:1fr;margin-bottom:0}
+  .scelta-incasso.scelta-fila button{font-size:13px;padding:8px 2px;white-space:nowrap}
   .swap-righe{border:1.5px solid var(--line);border-radius:12px;
     padding:2px 12px;margin:10px 0 8px}
   .swap-riga{display:flex;justify-content:space-between;align-items:baseline;
@@ -20646,20 +20650,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8b2af70aa8';
+const LINGUA_VER = 'b5078be51d';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5c27f17216';
+const LINGUA_VER_ES = '9da2040018';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '6677c105a1';
-const LINGUA_VER_FR = '9e07b59077';
+const LINGUA_VER_DE = '9fce8210bb';
+const LINGUA_VER_FR = '073aedacf2';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -72866,12 +72870,37 @@ async function pausaConnettore(id){
    sul negozio a cui un moderatore l'ha dato (`/woo`). La chiave la vede
    solo chi vende; «Scarica il plugin» apre lo zip (dal PC si carica in
    WordPress); «Prova il collegamento» manda un messaggio che non crea
-   niente e dice se il plugin risponde. I testi li ha approvati Andrea. */
+   niente e dice se il plugin risponde. I testi li ha approvati Andrea.
+   `solo_cassa` (#110): il negozio ha solo $₿aratto nella cassa del sito. */
 function pluginWooHTML(c){
   const p = c.plugin || {};
   const ok = p.ultimo_ok
     ? `<span style="color:var(--ok)">✅ Il plugin risponde (${esc(quandoGiro(p.ultimo_ok).replace('letto', 'sentito'))})</span>`
     : '<span style="color:var(--muted)">Il plugin non ha ancora risposto</span>';
+  const chiave = `<div style="display:flex;align-items:center;gap:6px;margin-top:8px">
+      <code class="mono" translate="no" style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--bg)">${esc(p.chiave || '')}</code>
+      ${bottoneCopiaPiccolo(p.chiave || '', 'Copia la chiave', 'icona')}
+    </div>`;
+  const stato = `<div style="font-size:12px;font-weight:700;margin-top:6px;line-height:1.4">${ok}</div>
+    ${p.ultimo_errore ? `<div style="font-size:12px;color:var(--danger);font-weight:700;margin-top:4px;line-height:1.4">${esc(p.ultimo_errore)}</div>` : ''}`;
+  const tasti = `<button class="btn ghost" style="margin-top:8px" onclick="apriLinkEsterno(location.origin + '/plugin/barattolo-woocommerce.zip')">⬇️ Scarica il plugin</button>
+    <button class="btn orange" style="margin-top:6px" onclick="provaPluginWoo(${c.id})">🔌 Prova il collegamento</button>`;
+  /* le scelte servono quando il plugin c'e': prima sono solo rumore */
+  const scelte = p.cassa && p.ultimo_ok ? scelteCassaWooHTML(c.id, p.cassa) : '';
+  if (p.solo_cassa) {
+    const passi = `<ol style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.7;margin:12px 0 0 18px;padding:0">
+      <li>Scarica il plugin e caricalo su WordPress</li>
+      <li>Incolla la chiave in WooCommerce → Barattolo</li>
+      <li>Prova il collegamento</li>
+    </ol>`;
+    return `<div style="margin-top:12px;padding:16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card)">
+    <div style="font-size:15px;font-weight:800;color:var(--ink)">🧩 $₿aratto sul tuo sito</div>
+    <div style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:4px">I tuoi clienti pagano in euro, tu ricevi sats.</div>
+    ${p.ultimo_ok ? `${stato}${scelte}
+    <details style="margin-top:18px"><summary style="font-size:13px;font-weight:800;color:var(--ink-soft);cursor:pointer">Installazione</summary>${passi}${chiave}${tasti}</details>`
+      : `${passi}${chiave}${stato}<div style="height:6px"></div>${tasti}`}
+  </div>`;
+  }
   return `<div style="margin-top:10px;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)">
     <div style="font-size:13px;font-weight:800;color:var(--ink)">🧩 Il plugin per il tuo sito</div>
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:4px">
@@ -72884,15 +72913,37 @@ function pluginWooHTML(c){
       <li>In WooCommerce → Barattolo incolla la chiave qui sotto e salva.</li>
       <li>Tocca «Prova il collegamento».</li>
     </ol>
-    <div style="display:flex;align-items:center;gap:6px;margin-top:8px">
-      <code class="mono" translate="no" style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:11.5px;padding:6px 8px;border-radius:8px;background:var(--bg)">${esc(p.chiave || '')}</code>
-      ${bottoneCopiaPiccolo(p.chiave || '', 'Copia la chiave', 'icona')}
-    </div>
-    <div style="font-size:12px;font-weight:700;margin-top:6px;line-height:1.4">${ok}</div>
-    ${p.ultimo_errore ? `<div style="font-size:12px;color:var(--danger);font-weight:700;margin-top:4px;line-height:1.4">${esc(p.ultimo_errore)}</div>` : ''}
-    <button class="btn ghost" style="margin-top:8px" onclick="apriLinkEsterno(location.origin + '/plugin/barattolo-woocommerce.zip')">⬇️ Scarica il plugin</button>
-    <button class="btn orange" style="margin-top:6px" onclick="provaPluginWoo(${c.id})">🔌 Prova il collegamento</button>
+    ${chiave}${stato}${scelte}${tasti}
   </div>`;
+}
+
+/* LE SCELTE DELLA CASSA DEL SITO (#110, 26 dic 2026, Andrea: «facciamolo
+   così», «Sì, aggiungilo», e poi «più semplice, più elegante»): quando
+   mostrare $₿aratto, e quanta commissione copre il negozio. Decide il
+   server a ogni preventivo. */
+function scelteCassaWooHTML(id, k){
+  const riga = (titolo, cosa, scelto, voci, sotto) => `<div style="font-size:13px;font-weight:800;color:var(--ink);margin:18px 0 8px">${titolo}</div>
+    <div class="scelta-incasso scelta-fila" role="radiogroup" aria-label="${titolo}">${voci.map(([v, testo]) =>
+      `<button type="button" role="radio" aria-checked="${scelto === v}" class="${scelto === v ? 'on' : ''}" onclick="scegliCassaWoo(${Number(id)}, '${cosa}', '${v}')">${testo}</button>`).join('')}</div>
+    ${sotto ? `<div style="font-size:12px;color:var(--ink-soft);font-weight:600;margin-top:6px;line-height:1.4">${sotto}</div>` : ''}`;
+  return riga('Quando mostrarlo', 'mostra', k.mostra,
+      [['sempre', 'Sempre'], ['conviene', 'Solo se conviene']],
+      k.mostra === 'conviene' ? 'Si nasconde quando il cliente pagherebbe di più.' : '')
+    + riga('Commissione coperta da te', 'sconto', String(k.sconto),
+      [0, ...k.sconti].map(p => [String(p), p + '%']),
+      k.sconto > 0 ? 'Usi solo quella che serve.' : '');
+}
+async function scegliCassaWoo(id, cosa, valore){
+  haptic();
+  try {
+    const r = await fetch(`${API_BASE}/woo/scelta/${id}/${cosa}/${valore}`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito', 6000); return; }
+    const c = (myConnettori || []).find(x => x.id === id);
+    if (c && c.plugin) c.plugin.cassa = d.cassa;
+    await renderConnettori();
+  } catch(e) { toast('Rete assente: riprova'); }
 }
 
 async function provaPluginWoo(id){

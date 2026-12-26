@@ -1765,6 +1765,20 @@ salvadanaio del negozio dopo 10 giorni (per la prova li può dare subito
 un moderatore col tasto «✅ Dai i sats al negozio» dopo «C'è un
 problema», o il negozio può essere `/woo @utente fidato`).
 
+**4) Un negozio che NON è di un moderatore (26 dic 2026, #110: Luca, «Un
+tempo per te»).** Dopo la promozione, al bot:
+
+```
+/woo 613784705 cassa
+```
+
+La cassa si apre solo a lui, senza toccare il config, e le vendite di
+Barattolo non si copiano sul suo sito. Lui scarica il plugin (1.1.3) dal
+Profilo, incolla la chiave e tocca «Prova il collegamento». ATTENZIONE: da
+quel momento i clienti veri del suo sito vedono il metodo. Serve un
+salvadanaio acceso, non suo, con sats LIGHTNING (circa 10.000 per 5 €):
+quelli on-chain non contano. Mai provato su un WordPress vero.
+
 **4) La prova dell'annullo:** un secondo ordine, senza toccare «Ho
 inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats
 tornano a chi li vendeva.

@@ -278523,6 +278523,92 @@ def prove_woo_plugin():
     prova("/woo @utente spento toglie la chiave", None,
           con.execute("SELECT 1 FROM woo_plugin").fetchone())
 
+    # SOLO $₿ARATTO (#110): la cassa si', la copia degli ordini no
+    def solo_cassa(sorgente=blocco):
+        con, amb, detto = banco(sorgente)
+        semina(con)
+        gira(amb["comando_woo"]({"id": 999}, "/woo @222 cassa"))
+        con.execute("UPDATE woo_plugin SET ultimo_ok=5")
+        return con, amb, detto
+    ann50 = lambda con: con.execute("SELECT * FROM annunci WHERE id=50").fetchone()
+    con, amb, detto = solo_cassa()
+    prova("/woo @utente cassa: la chiave c'e', col segno «solo $₿aratto»",
+          (1, True), (con.execute("SELECT solo_cassa FROM woo_plugin").fetchone()[0],
+                      amb["woo_plugin_vista"](con, con.execute(
+                          "SELECT * FROM connettori").fetchone())["solo_cassa"]))
+    prova("...chi vende legge il messaggio della cassa, non quello della copia",
+          [(222, amb["MSG_WOO_CASSA_PRONTO"])], detto["notifiche"])
+    prova("...e il moderatore legge che gli ordini non si copiano", (True, True),
+          ("non si copiano" in detto["bot"][-1], "solo $₿aratto" in detto["admin"][-1]))
+    prova("...una vendita di Barattolo non mette niente in coda", (0, 0),
+          (amb["woo_accoda"](con, 1, "ordine", ADESSO),
+           con.execute("SELECT COUNT(*) FROM woo_invii").fetchone()[0]))
+    prova("...niente domande Nome/Email sui digitali, nemmeno dal giro, e la "
+          "cassa non dice che vanno al sito", (0, "", False),
+          (amb["woo_domande_giro"](con), ann50(con)["domande"],
+           amb["woo_domande_al_negozio"](con, ann50(con))))
+    prova("...il magazzino resta a chi vende anche se il plugin risponde",
+          False, amb["woo_plugin_scrive"](con, 7, 1, "vendita"))
+    gira(amb["comando_woo"]({"id": 999}, "/woo"))
+    prova("/woo dice chi ha solo $₿aratto", True,
+          "· solo $₿aratto" in detto["bot"][-1])
+    segreto = con.execute("SELECT segreto FROM woo_plugin").fetchone()[0]
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222"))
+    prova("/woo @utente torna al plugin intero con la STESSA chiave: copia, "
+          "domande e magazzino", (segreto, 1, True, True, True),
+          (con.execute("SELECT segreto FROM woo_plugin").fetchone()[0],
+           amb["woo_accoda"](con, 1, "ordine", ADESSO),
+           amb["woo_domande_al_negozio"](con, ann50(con)),
+           amb["woo_plugin_scrive"](con, 7, 1, "vendita"),
+           "Nome e cognome" in ann50(con)["domande"]))
+    # DAL PLUGIN INTERO A SOLO CASSA, con la coda piena
+    semina(con, oid=2)
+    amb["woo_accoda"](con, 2, "ordine", ADESSO)
+    con.execute("UPDATE woo_invii SET tentativi=3 WHERE ordine_id=2")
+    con.execute("INSERT INTO woo_invii(ordine_id, connettore_id, tipo, creato) "
+                "VALUES(9, 7, 'pagato', 1)")
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222 cassa"))
+    prova("passando a solo cassa gli ordini in coda si fermano, «pagato» della "
+          "cassa resta", [(1, "annullato"), (2, "fallito"), (9, "coda")],
+          [tuple(r) for r in con.execute("SELECT ordine_id, stato FROM woo_invii "
+                                         "ORDER BY ordine_id")])
+    prova("...il moderatore sa quanti, e le domande se ne vanno", (True, ""),
+          ("fermati in coda: 2" in detto["bot"][-1], ann50(con)["domande"]))
+    prova("...il rimborso va solo dove l'ordine era stato provato", (0, 1),
+          (amb["woo_accoda"](con, 1, "rimborso", ADESSO),
+           amb["woo_accoda"](con, 2, "rimborso", ADESSO)))
+    gira(amb["comando_woo"]({"id": 999}, "/woo @222 spento"))
+    prova("spento: chi aveva solo la cassa legge che i clienti non la usano piu'",
+          (222, amb["MSG_WOO_CASSA_TOLTO"]), detto["notifiche"][-1])
+    # un database di ieri: la colonna nasce da sola, a zero
+    con.executescript("DROP TABLE woo_plugin; CREATE TABLE woo_plugin("
+                      "connettore_id INTEGER PRIMARY KEY, segreto TEXT, creato "
+                      "INTEGER, da_admin INTEGER, ultimo_ok INTEGER, ultimo_errore "
+                      "TEXT); INSERT INTO woo_plugin VALUES(7,'plain:brt_x',1,0,5,'');")
+    prova("un database senza la colonna: prima e dopo la nascita il negozio "
+          "copia gli ordini come ieri", (True, True, 0),
+          (amb["woo_copia_ordini"](con, 7), amb["_tabelle_woo"](con)
+           or amb["woo_copia_ordini"](con, 7),
+           con.execute("SELECT solo_cassa FROM woo_plugin").fetchone()[0]))
+    # (controprove)
+    rotto = blocco.replace("if not ok or not woo_copia_ordini(con, cid):", "if not ok:")
+    prova("controprova: il blocco rotto e' davvero diverso (copia)", True, rotto != blocco)
+    con, amb, detto = solo_cassa(rotto)
+    prova("controprova: senza guardare il segno l'ordine si copierebbe", 1,
+          amb["woo_accoda"](con, 1, "ordine", ADESSO))
+    rotto = blocco.replace("                                 togli=not woo_copia_ordini(\n"
+                           "                                     con, w[\"connettore_id\"]))",
+                           "                                 )")
+    prova("controprova: il blocco rotto e' davvero diverso (domande)", True, rotto != blocco)
+    con, amb, detto = solo_cassa(rotto)
+    prova("controprova: senza il segno il giro rimetterebbe le domande", 1,
+          amb["woo_domande_giro"](con))
+    rotto = blocco.replace(" \\\n            and woo_copia_ordini(con, connettore_id)", "")
+    prova("controprova: il blocco rotto e' davvero diverso (magazzino)", True, rotto != blocco)
+    con, amb, detto = solo_cassa(rotto)
+    prova("controprova: senza il segno nessuno direbbe di scalare il magazzino",
+          True, amb["woo_plugin_scrive"](con, 7, 1, "vendita"))
+
     # LO ZIP: i file della lista e nient'altro
     z = _zf.ZipFile(_io.BytesIO(amb["woo_zip_plugin"]()))
     prova("lo zip del plugin ha solo i file della lista",
@@ -278863,7 +278949,8 @@ def prove_woo_cassa():
                "__file__": os.path.join(QUI, "server.py")}
         for nome in ("salvadanaio_saldo", "_salvadanaio_movimento",
                      "salvadanaio_euro_in_sats", "salvadanaio_quota",
-                     "salvadanaio_commissione", "salvadanaio_euro", "_colonne_di"):
+                     "salvadanaio_commissione", "salvadanaio_euro", "_colonne_di",
+                     "salvadanaio_cifra", "salvadanaio_euro_detti"):
             exec(pezzo(nome), amb)
         amb["SALVADANAIO_NOMI"] = {"SEPA Instant": "bonifico istantaneo",
                                    "Satispay": "Satispay", "Revolut": "Revolut"}
@@ -279465,6 +279552,176 @@ def prove_woo_cassa():
           con.execute("SELECT COUNT(*) FROM woo_plugin WHERE connettore_id=7"
                       ).fetchone()[0])
 
+    # SOLO $₿ARATTO (#110): `/woo @utente cassa` apre la cassa a QUEL negozio
+    # anche con WOO_CASSA_SOLO_ADMIN; gli altri restano chiusi
+    def apri_cassa(cassa=b2):
+        con, amb, detto = banco(cassa)
+        amb.update({"e_admin_bot": lambda m: m["id"] == 999, "tastiera_bot": lambda: {},
+                    "woo_domande_negozio": lambda *a, **k: 0,
+                    "CHIAVE_CONTENUTI_DIGITALI": "x", "Fernet": object,
+                    "_trova_per_digitale": lambda con, a: (
+                        con.execute("SELECT tg_id FROM connettori WHERE tg_id=?",
+                                    (int(a.lstrip("@")),)).fetchone(), "")})
+        con.execute("INSERT INTO connettori VALUES(9, 556, 'woo', 'https://terzo.example')")
+        con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, impronta) "
+                    "VALUES(9, 'plain:brt_negozio9', 1, ?)",
+                    (amb["woo_impronta"]("brt_negozio9"),))
+        return con, amb, detto
+    attiva = lambda amb, n: bool(chiama(amb, {"azione": "preventivo", "totale": "50"},
+                                        chiave=f"brt_negozio{n}").get("attiva"))
+    con, amb, detto = apri_cassa()
+    prova("prima di /woo cassa il negozio di un utente non ha la cassa", False,
+          attiva(amb, 8))
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @555 cassa"))
+    prova("/woo @utente cassa: la cassa si apre a lui (con la sua chiave) e a "
+          "nessun altro", (True, False), (attiva(amb, 8), attiva(amb, 9)))
+    chiama(amb, {"azione": "crea", "woo_ordine": "1", "totale": "50"}, chiave="brt_negozio8")
+    chiama(amb, {"azione": "inviato", "woo_ordine": "1"}, chiave="brt_negozio8")
+    tocco(amb, 333, "ok:1")
+    prova("...il pagamento va fino alla garanzia, e «pagato» parte verso il sito",
+          ("garanzia", 1), (stato(con), con.execute(
+              "SELECT COUNT(*) FROM woo_invii WHERE tipo='pagato' AND "
+              "connettore_id=8 AND stato='coda'").fetchone()[0]))
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @555 cassa"))
+    prova("...ridare «cassa» non ferma «pagato»", 1, con.execute(
+        "SELECT COUNT(*) FROM woo_invii WHERE tipo='pagato' AND stato='coda'"
+        ).fetchone()[0])
+    amb["WOO_CASSA"] = False
+    prova("...a leva WOO_CASSA spenta si ferma anche lui", False, attiva(amb, 8))
+    amb["WOO_CASSA"] = True
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @555 spento"))
+    prova("...«spento» coi soldi in garanzia: chiave ferma li', niente nuovi", (1, False),
+          (con.execute("SELECT COUNT(*) FROM woo_plugin WHERE connettore_id=8"
+                       ).fetchone()[0], attiva(amb, 8)))
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @555 cassa"))
+    prova("...«cassa» di nuovo la riapre", True, attiva(amb, 8))
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @555"))
+    prova("/woo @utente (plugin intero): la cassa torna ai soli moderatori", False,
+          attiva(amb, 8))
+    rotto = b2.replace('int(c["solo_cassa"] or 0):', "False:")
+    prova("controprova: il blocco rotto e' davvero diverso (solo cassa)", True, rotto != b2)
+    con, amb, detto = apri_cassa(rotto)
+    asyncio.run(amb["comando_woo"]({"id": 999}, "/woo @555 cassa"))
+    prova("controprova: senza il segno la cassa resterebbe chiusa", False, attiva(amb, 8))
+
+    # LE DUE SCELTE DEL NEGOZIO (#110): quando mostrare $₿aratto, e quanta
+    # commissione copre lui. I centesimi li chiede il plugin dalla 1.1.3
+    conv = amb["woo_cassa_conviene"]
+    prova("«solo se conviene»: pari, meno e un centesimo si'; due "
+          "centesimi, l'euro intero in su e niente no",
+          [True, True, True, False, False, False],
+          [conv(50, 5000), conv(48.5, 5000), conv(50.01, 5000), conv(50.02, 5000),
+           conv(50, 4990), conv(0, 5000)])
+    cop = amb["woo_cassa_coperta"]
+    prova("la commissione coperta: niente se il cliente e' gia' dentro il "
+          "totale, solo quanto serve, mai oltre il tetto",
+          [100_000, 90_909, 97_000],
+          [cop(100_000, 5000, 10, lambda n: n / 2000),
+           cop(100_000, 5000, 10, lambda n: n * 1.1 / 2000),
+           cop(100_000, 5000, 3, lambda n: n * 1.1 / 2000)])
+
+    def scegli(amb, cosa, valore, chi=222, cid=7):
+        amb["verifica_utente"] = lambda *a, **k: {"id": chi}
+        try:
+            return amb["woo_cassa_scelta"](cid, cosa, valore)["cassa"]
+        except _Errore as e:
+            return e.status_code
+
+    def prev(amb, totale="50", cent=True):
+        d = {"azione": "preventivo", "totale": totale}
+        return chiama(amb, dict(d, cent=True) if cent else d)
+
+    def crea(amb, n, totale="50", cent=True):
+        d = {"azione": "crea", "woo_ordine": n, "totale": totale}
+        return chiama(amb, dict(d, cent=True) if cent else d)
+    con, amb, detto = banco()
+    pieno = prev(amb)["euro"]
+    prova("i centesimi: il plugin nuovo riceve la cifra vera, quello di prima "
+          "l'euro intero in su (se no ne mostrerebbe meno)",
+          (True, True, True), (50 < pieno < 53, pieno != int(pieno),
+                               prev(amb, cent=False)["euro"] == _ma.ceil(pieno)))
+    prova("di serie: sempre, e niente sconto", {"mostra": "sempre", "sconto": 0,
+          "sconti": [3, 5, 10, 15]}, amb["woo_cassa_scelte_vista"](con, con.execute(
+              "SELECT * FROM connettori WHERE id=7").fetchone()))
+    prova("...chi non ha la cassa non ha niente da scegliere", None,
+          amb["woo_cassa_scelte_vista"](con, con.execute(
+              "SELECT * FROM connettori WHERE id=8").fetchone()))
+    prova("la scelta passa solo dalla lista, e solo sul proprio negozio",
+          [400, 400, 400, 400], [scegli(amb, "sconto", "50"), scegli(amb, "solo_cassa", "1"),
+                                 scegli(amb, "mostra", "mai"), scegli(amb, "sconto", "10", chi=555)])
+    prova("«solo se conviene» si salva", "conviene",
+          scegli(amb, "mostra", "conviene")["mostra"])
+    prova("...con la migliore piu' cara del totale il metodo non compare", False,
+          prev(amb)["disponibile"])
+    prova("...e se l'offerta sparisce fra la cassa e il pagamento non si paga: "
+          "409, niente bloccato", (409, 0, 1_000_000),
+          (crea(amb, "1").get("errore"),
+           con.execute("SELECT COUNT(*) FROM woo_pagamenti").fetchone()[0],
+           amb["salvadanaio_saldo"](con, 333)))
+    detto["conti"][1]["premio"] = -4.0
+    prova("...con chi vende in sconto torna a vedersi", (True, True),
+          (prev(amb)["disponibile"], prev(amb)["euro"] <= 50))
+    detto["conti"][1]["premio"] = 2.0
+    prova("il negozio copre fino al 5%: il cliente paga il totale, e il metodo "
+          "si vede (il conto si fa DOPO lo sconto)", (5, True, True),
+          (scegli(amb, "sconto", "5")["sconto"], prev(amb)["disponibile"],
+           49.98 <= prev(amb)["euro"] <= 50))
+    prima = tutti(con, amb)
+    v = crea(amb, "2")
+    r = con.execute("SELECT * FROM woo_pagamenti").fetchone()
+    prova("...il negozio prende meno sats, solo quanto serve (meno del 5%), e "
+          "si sa quanti", (True, True, 100_000),
+          (v["euro"] <= 50, 95_000 < r["sats"] < 100_000, r["sats"] + r["sconto_sats"]))
+    prova("...a chi vende si bloccano i sats scontati e la loro commissione, "
+          "e i conti tornano", (1_000_000 - r["sats"] - r["commissione"], prima),
+          (amb["salvadanaio_saldo"](con, 333), tutti(con, amb)))
+    chiama(amb, {"azione": "inviato", "woo_ordine": "2"})
+    prova("...l'avviso a chi vende e il cassetto dicono la cifra coi centesimi",
+          (True, v["euro"]),
+          (amb["salvadanaio_euro_detti"](v["euro"]) + " €" in detto["notifiche"][-1][1],
+           amb["woo_cassa_attese_di"](con, 333)[0]["euro"]))
+    con, amb, detto = banco()
+    detto["conti"][1]["premio"] = detto["conti"][2]["premio"] = 13.0
+    scegli(amb, "sconto", "5")
+    prova("commissione piu' alta del tetto: il negozio ci mette il 5% e il "
+          "cliente paga il resto", (True, 95_000),
+          (50 < crea(amb, "3")["euro"] < prev(amb, cent=False)["euro"],
+           con.execute("SELECT sats FROM woo_pagamenti").fetchone()[0]))
+    scegli(amb, "mostra", "conviene")
+    prova("...e con «solo se conviene» non compare; coprendo fino al 15 si'",
+          (False, 15, True), (prev(amb)["disponibile"],
+                              scegli(amb, "sconto", "15")["sconto"], prev(amb)["disponibile"]))
+    con, amb, detto = banco()
+    detto["conti"][1]["premio"], detto["conti"][2]["premio"] = 4.0, 2.0
+    scegli(amb, "sconto", "10")
+    crea(amb, "4")
+    prova("con lo sconto piu' offerte arrivano allo stesso totale: vince quella "
+          "che da' piu' sats al negozio", 444,
+          con.execute("SELECT venditore_tg FROM woo_pagamenti").fetchone()[0])
+    prova("il plugin di prima (senza centesimi): niente sconto a meta'", 0,
+          (crea(amb, "5", cent=False), con.execute(
+              "SELECT sconto_sats FROM woo_pagamenti WHERE woo_ordine='5'"
+              ).fetchone()[0])[1])
+    for che, da, a_, esito in (
+            ("senza rifare il conto al pagamento si pagherebbe di piu' senza vederlo",
+             'if int(c["solo_conviene"] or 0) and not woo_cassa_conviene(scelta["euro"], cent):',
+             "if False:", lambda amb: "errore" not in crea(amb, "1")),
+            ("senza guardare la scelta il metodo comparirebbe",
+             'if m and int(c["solo_conviene"] or 0) and not', "if False and not",
+             lambda amb: prev(amb)["disponibile"])):
+        rotto = b2.replace(da, a_)
+        prova("controprova: il blocco rotto e' davvero diverso (scelta)", True, rotto != b2)
+        con, amb, detto = banco(rotto)
+        scegli(amb, "mostra", "conviene")
+        prova("controprova: " + che, True, esito(amb))
+    rotto = b2.replace("sats = max(minimo, sats * cent // manda)", "sats = minimo")
+    prova("controprova: il blocco rotto e' davvero diverso (coperta)", True, rotto != b2)
+    con, amb, detto = banco(rotto)
+    scegli(amb, "sconto", "10")
+    crea(amb, "1")
+    prova("controprova: senza «solo quanto serve» il negozio ci metterebbe "
+          "tutto il 10%", 90_000, con.execute("SELECT sats FROM woo_pagamenti").fetchone()[0])
+
     # SCOLLEGARE IL NEGOZIO: la stessa guardia (seconda revisione)
     def scollega(amb, con):
         sc = pezzo("scollega_connettore").replace("    import importa_negozio\n", "")
@@ -279719,10 +279976,20 @@ def prove_woo_cassa():
           (True, True),
           ("Hai tempo fino alle <strong>" in php,
            "Se avevi già mandato gli euro, scrivi a @ilbarattolobot" in php))
+    prova("PHP (1.1.3): chiede i centesimi e li mostra, nella pagina e "
+          "nell'email", (2, 2, 0),
+          (php.count("'cent' => true"), php.count("esc_html(barattolo_euro($d['euro']))"),
+           php.count("intval($d['euro'])")))
+    i = php.index("function barattolo_euro($v)")
+    detti = subprocess.run(
+        ["php", "-r", php[i:php.index("\n}\n", i) + 3]
+         + "foreach (array(53, 5.65, 49.9, 50.0) as $v) { echo barattolo_euro($v), '|'; }"],
+        capture_output=True, text=True, timeout=30).stdout
+    prova("...«53», «5,65», «49,90», «50»", "53|5,65|49,90|50|", detti)
     prova("PHP (1.1.2): una risposta buona spegne l'errore di prima", True,
           "mostra(d.stato); errore.hidden = true;" in php)
     prova("PHP (1.1.1): la cassa aspetta Barattolo al piu' 4 secondi", True,
-          "array('azione' => 'preventivo', 'totale' => $totale), 4)" in php
+          "array('azione' => 'preventivo', 'totale' => $totale, 'cent' => true), 4)" in php
           and "'timeout' => $attesa," in php)
     # IL README IN PARI (23 dic 2026, #86): diceva 1.0.1 col plugin a
     # 1.1.2. «Stable tag» e' la versione che WordPress crede buona: le tre
