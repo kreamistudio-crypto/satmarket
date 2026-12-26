@@ -41057,13 +41057,14 @@ il foglio `estrazioneSheet`).
   Dal 23 dic 2026 (#61) non è più la riserva di Lightning: la cassa trova
   la migliore su Lightning e la migliore on-chain e vince la meno cara, a
   parità Lightning (`viaEuroMenoCaro`, in `viaEuroOffertaIn` e, nelle
-  monete, in `viaEuroOffertaCoin`). Il confronto si fa solo dove l'acquisto
-  on-chain si chiude (`viaEuroOcQui`: Telegram, la chiave Nostr conservata,
-  o le 12 parole nel browser con la loro copia); senza Lightning l'on-chain
-  si propone comunque. `viaEuroOcNonVa`: dopo due «no» in una visita, o uno
-  se le parole stanno su un altro dispositivo, torna davanti Lightning.
-  LE CURE (#63, stesso giorno): la chiave Nostr dev'essere quella
-  dell'account aperto (`npubInHex`); chi vende e non ha depositato si salta
+  monete, in `viaEuroOffertaCoin`). Dal 26 dic 2026 (#111) il confronto si
+  fa dappertutto, anche senza wallet on-chain sul dispositivo: prima di un
+  acquisto on-chain `viaEuroContinua` passa da `viaEuroOcCopia`, cioè dal
+  foglio delle 12 parole (`backupOnchainObbligo`). `viaEuroOcNonVa`: dopo
+  due «no» in una visita (`viaEuroOcQui`), o uno se le parole stanno su un
+  altro dispositivo o il foglio si chiude senza finire, torna davanti
+  Lightning; senza Lightning l'on-chain si propone comunque.
+  LE CURE (#63, 23 dic): chi vende e non ha depositato si salta
   per `SBARATTO_OC_A_VUOTO_S` (sei ore), con `a_vuoto` sulla riga della
   busta `onchain` del libro: lo calcola `_p2p_onchain_a_vuoto`, lo leggono
   `viaEuroOrdiniOc`, `viaEuroRigheCoin` e `_righe_sbaratto_onchain`, il P2P

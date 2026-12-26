@@ -187986,7 +187986,7 @@ def prove_backup_obbligato():
         "function backupOnchainBasta(k){",
         "function postiProvaParole(n, quante, caso){",
         "function giudicaParoleProva(parole, posti, risposte){",
-        "async function backupOnchainObbligo(){",
+        "async function backupOnchainObbligo(primaDelFoglio){",
         "function backupOnchainPrima(rifai){"))
     banco = """
 let DEMO = false, VETRINA = false, backupOnchainVisto = false;
@@ -256794,14 +256794,9 @@ def prove_cassa_comune():
 def _banco_ln_oc(mini):
     """La cassa VERA in node, con un libro Lightning e uno on-chain finti (`banco`):
     la usano `_lightning_o_onchain` e `prove_metodi_in_cassa`."""
-    npub = {"CHARSET_BECH32": "qpzry9x8gf2tvdw0s3jn54khce6mua7l"}
-    exec(pezzo("_bech32_polymod"), npub)
-    exec(pezzo("hex_to_npub"), npub)
     return ("".join(_riga_js(mini, x) for x in (
               "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = ", "const VIA_EURO_MARGINE = ",
-              "const VIA_EURO_MINUTI_SERIE = ", "const ONCHAIN_POLVERE = ", "const VIA_EURO_PIENO_PCT = ",
-              "const ALFABETO_B32_P2P = "))
-          + "const NPUB = " + json.dumps(npub["hex_to_npub"]("ab" * 32)) + ";\n"
+              "const VIA_EURO_MINUTI_SERIE = ", "const ONCHAIN_POLVERE = ", "const VIA_EURO_PIENO_PCT = "))
           + "".join(_fn_js(mini, f) for f in (
               "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){",
               "function pausaOnchainP2P(o, adesso){", "function viaEuroOrdiniOc(){",
@@ -256811,7 +256806,7 @@ def _banco_ln_oc(mini):
               "function viaEuroRigheCoin(righe, vc, r, onchain){", "function viaEuroCoinDaScelta(s, capi, vc, r){",
               "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){",
               "function viaEuroMenoCaro(ln, oc){", "function viaEuroOcQui(){", "function viaEuroOcNonVa(e){",
-              "function bech32P2P(testo){", "function npubInHex(npub){", "function viaEuroRigaOnchain(o){",
+              "function viaEuroRigaOnchain(o){", "async function viaEuroOcCopia(){",
               "function viaEuroSdId(id){", "function viaEuroPienoQui(){",
               "function viaEuroAlPrezzoPieno(o, sats, pieno){",
               "function viaEuroOffertaCoin(sats, vc, carrello, ocOk, sd){",
@@ -256831,10 +256826,10 @@ const portaOnchainPossibile = () => true, offertaAccettataPer = () => null, pezz
 const P2P_RETI_COIN = [{coin: 'ETH', metodo: 'ETH'}];
 const viaEuroMonetaCoin = v => v === 'ETH' ? {cod: 'ETH', coin: 'ETH', decimali: 6} : null, eurPerValutaCoinP2P = () => 2000;
 const ordineCoinDaPmP2P = m => m && m[0] === 'ETH' ? {cod: 'ETH', quantoMin: 0.001, quanto: 5, metodi: ['ETH']} : null;
-// dove si e': il cloud di Telegram, le parole nel browser, la chiave Nostr conservata
-let nuvola = {}, parole = '', copie = null, chiavi = {}, myNpub = '', myNpubAccesso = '', myNpubVerified = false;
-const cloudTelegram = () => nuvola, onchainSemeLocale = () => parole, nsecSalvate = () => chiavi;
-const walletCopieChiave = () => 'copie', localStorage = {getItem: () => copie && JSON.stringify(copie)};
+// la copia delle 12 parole: basta o no, e il velo dell'attesa
+let copiaOk = true, velo = 0, foglioSottoVelo = null;
+const attesaP2P = () => { velo = 1; return () => { velo = 0; }; };
+const backupOnchainObbligo = async prima => { if (!copiaOk) { prima(); foglioSottoVelo = velo; } return copiaOk; };
 let giri = [];
 const viaEuroOcChiediPronto = () => { giri.push('pronto'); }, viaEuroDopoLibro = () => { giri.push('ridisegna'); };
 const caricaSdOfferte = () => { giri.push('salvadanai'); }, rinfrescaOnchainP2P = async s => { giri.push('libro ' + s); };
@@ -256895,24 +256890,8 @@ banco([LN(15)], [OC(10, {a_vuoto: true}), OC(12, {id: 2, ordine: 'bar-onchain-2'
 const riga = (ln, oc, v) => { banco(ln, oc); return viaEuroRigaOnchain(viaEuroOffertaIn(100000, v || 'EUR')).replace(/<[^>]+>/g, ''); };
 r.riga = [riga([LN(15)], [OC(10)]), riga([LN(15, E)], [OC(10, {metodi: ['ETH']})], 'ETH'),
           riga([], [OC(10)]), riga([LN(10)], [OC(15)])];
-// fuori da Telegram: senza parole, senza Lightning, con le parole, con la copia, con la chiave Nostr
-banco([LN(15)], [OC(10)]); nuvola = null;
 const chi = () => (vince() || [null])[0];
-r.fuori = [chi()]; p2pLibro.ordini = []; r.fuori.push(chi()); p2pLibro.ordini = [LN(15)];
-parole = 'dodici parole'; r.fuori.push(chi());
-copie = {impronta: 'x', nuvola: 1}; r.fuori.push(chi());
-copie = {impronta: 'x', relay: 1}; r.fuori.push(chi());
-copie = {impronta: 'x', provata: 1}; r.fuori.push(chi());
-parole = ''; copie = null; chiavi = {['ab'.repeat(32)]: 'cd'}; r.fuori.push(chi());
-myNpubAccesso = NPUB; r.fuori.push(chi());
-// (#63) la chiave dev'essere quella dell'account aperto: di un altro account, npub
-// storta, npub scritta e mai provata, poi provata, e l'account in esadecimale
-chiavi = {['cd'.repeat(32)]: 'ef'}; r.chiave = [chi()];
-chiavi = {['ab'.repeat(32)]: 'cd'}; myNpubAccesso = 'npub1x'; r.chiave.push(chi());
-myNpubAccesso = ''; myNpub = NPUB; r.chiave.push(chi());
-myNpubVerified = true; r.chiave.push(chi());
-myNpubVerified = false; myNpubAccesso = 'AB'.repeat(32); r.chiave.push(chi());
-myNpubAccesso = myNpub = ''; chiavi = {}; nuvola = {};
+banco([LN(15)], [OC(10)]);
 // /onchain/pronto scaduto: l'offerta resta, e intanto si richiede
 viaEuroOcPronto[222].quando = Date.now() - 11 * 60000; giri = [];
 r.scaduto = [chi(), giri.slice()];
@@ -256927,6 +256906,12 @@ viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
   p2pLibro.ordini = []; r.dopo.push(chi());
   viaEuroOcNo = 0; viaEuroOcNonVa(Object.assign(new Error('x'), {tipo: 'altrove'}));
   banco([LN(15)], [OC(10)]); r.dopo.push(chi());
+  // (26 dic 2026) la copia delle 12 parole: c'e' e si va avanti; il foglio
+  // chiuso senza finire ferma l'acquisto, e in cassa torna Lightning
+  viaEuroOcNo = 0; r.copia = [await viaEuroOcCopia(), velo, chi()];
+  copiaOk = false; r.copia.push(await viaEuroOcCopia(), foglioSottoVelo, velo);
+  banco([LN(15)], [OC(10)]); r.copia.push(chi());
+  p2pLibro.ordini = []; r.copia.push(chi());
   console.log(JSON.stringify(r));
 })();
 """
@@ -256958,13 +256943,13 @@ viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
     prova("un ordine on-chain di chi e' in pausa non si sceglie, in euro e in moneta: "
           "il server non lo farebbe prendere", ["ln", "oc1", "ln"],
           [x[0] for x in r.get("pausa") or []])
-    prova("fuori da Telegram l'on-chain passa davanti solo dove si chiude: con le parole "
-          "e la loro copia (relay o carta provata), o con la chiave Nostr conservata; "
-          "senza Lightning si propone lo stesso",
-          ["ln", "oc1", "ln", "ln", "oc1", "oc1", "ln", "oc1"], r.get("fuori"))
-    prova("...la chiave Nostr e' quella dell'account aperto (#63): di un altro account "
-          "dello stesso browser no, ne' con una npub storta o mai provata",
-          ["ln", "ln", "ln", "oc1", "oc1"], r.get("chiave"))
+    prova("la copia delle 12 parole prima dell'acquisto (#111): se c'e' si va avanti; il foglio "
+          "si apre senza il velo sopra, chiuso senza finire non parte niente e torna "
+          "Lightning (senza Lightning resta l'on-chain)",
+          [True, 0, "oc1", False, 0, 0, "ln", "oc1"], r.get("copia"))
+    prova("...la cassa non guarda piu' dove si e': ne' Telegram, ne' le parole, ne' la chiave "
+          "Nostr (#111)", "  return viaEuroOcNo < 2;\n",
+          _fn_js(mini, "function viaEuroOcQui(){").split("{\n", 1)[1].rsplit("}", 1)[0])
     prova("chi poche ore fa non ha depositato non si ripropone (#63), in euro e in "
           "moneta; l'on-chain dopo di lui si'", ["ln", "ln", "oc2"],
           [x[0] for x in r.get("vuoto") or []])
@@ -256996,23 +256981,21 @@ viaEuroOcPronto = {}; giri = []; r.mai = [chi(), giri.slice()];
     v = rotto("viaEuroMenoCaro(paga, oOc) === oOc", "viaEuroMenoCaro(oLn, oOc) === oOc")
     prova("controprova: con la cifra di prima dell'arrotondamento si pagherebbero 1075 € "
           "con l'on-chain a 1071", "sd7", ((v.get("pieno") or [[None]])[0] or [None])[0])
-    v = rotto("(!oLn || viaEuroOcQui())", "true")
-    prova("controprova: senza guardare dove si e', chi non ha le parole finirebbe "
-          "sull'on-chain", "oc1", (v.get("fuori") or [None])[0])
-    v = rotto("  if (viaEuroOcNo >= 2) return false;\n", "")
+    v = rotto("  return viaEuroOcNo < 2;\n", "  return true;\n")
     prova("controprova: senza contare i «no» la cassa riproporrebbe sempre l'offerta "
-          "che non si chiude", ["oc1", "oc1", "oc1", "oc1"], v.get("dopo"))
+          "che non si chiude", [["oc1", "oc1", "oc1", "oc1"], "oc1"], [v.get("dopo"), (v.get("copia") or [0] * 7)[6]])
+    v = rotto("  return viaEuroOcNo < 2;\n", "  return false;\n")
+    prova("controprova: com'era per chi non aveva qui il wallet, vincerebbe il 15% (#111)",
+          ["ln", 120, False], v.get("meno"))
+    v = rotto("backupOnchainObbligo(rip)", "backupOnchainObbligo(() => {})")
+    prova("controprova: senza togliere il velo il foglio delle 12 parole ci starebbe sotto",
+          1, (v.get("copia") or [0] * 5)[4])
     v = rotto("    if (pausaOnchainP2P(r) || r.a_vuoto === true) continue;", "    if (r.a_vuoto === true) continue;")
     prova("controprova: senza la pausa vincerebbe un ordine che non si prende",
           "oc1", ((v.get("pausa") or [[None]])[0] or [None])[0])
     v = rotto("    if (pausaOnchainP2P(r) || r.a_vuoto === true) continue;", "    if (pausaOnchainP2P(r)) continue;")
     prova("controprova: senza `a_vuoto` tornerebbe davanti chi non ha depositato",
           "oc1", ((v.get("vuoto") or [[None]])[0] or [None])[0])
-    v = rotto("  if (npub && nsecSalvate()[npub.startsWith('npub1') ? npubInHex(npub) : npub.toLowerCase()]) return true;\n",
-              "  if (npub && Object.keys(nsecSalvate()).length) return true;\n")
-    prova("controprova: con una chiave qualsiasi si andrebbe on-chain con quella di un "
-          "altro account", "oc1", (v.get("chiave") or [None])[0])
-
     # LA RETE CADE MENTRE SI RICHIEDE IL MARGINE (#63), con l'orologio finto:
     # a ogni passo si guarda la cassa, arriva (o no) la risposta, si riguarda
     rete = js[:js.index("const r = {};\n")].replace(
@@ -257172,6 +257155,10 @@ const r = {};
   viaEuroMetodo('SEPA Instant'); r.dalFoglio = [vede()[1], tasti(foglio())];
   await viaEuroContinua(); r.parte = presi.splice(0);
   nuova([SARA, MARCO]); await apriViaEuro('cassa'); await viaEuroContinua(); r.parteSerie = presi.splice(0);
+  // (#111) on-chain: con la copia delle 12 parole parte, col foglio chiuso no; Lightning non la guarda
+  const conCopia = async (ok, ln, oc) => { copiaOk = ok; nuova(ln, oc); await apriViaEuro('cassa'); await viaEuroContinua();
+    banco(ln, oc); renderAcquisto(); const x = [presi.splice(0).map(q => q[0]), vede()[0]]; copiaOk = true; viaEuroOcNo = 0; return x; };
+  r.copiaOc = [await conCopia(true, [LN(15)], [OC(10)]), await conCopia(false, [LN(15)], [OC(10)]), await conCopia(false, [LN(15)], [])];
   // un modo solo: la riga di sempre, in cassa e nel foglio
   r.uno = nuova([MARCO]); await apriViaEuro('cassa'); r.unoFoglio = [tasti(foglio()), righe(foglio()).pop()];
   // il metodo toccato non ha piu' offerte
@@ -257201,7 +257188,7 @@ const r = {};
   viaEuroMetodo('Satispay'); r.onchain.push(vede()[0], righe(foglio()).pop());
   await viaEuroContinua(); r.onchain.push(presi.splice(0));
   // ...e dove l'on-chain non si chiude: di serie Lightning, che resta il primo tasto
-  nuvola = null; r.fuori = [DUE(), tocca('Satispay')]; nuvola = {};
+  viaEuroOcNo = 2; r.fuori = [DUE(), tocca('Satispay')]; viaEuroOcNo = 0;
   // due salvadanai uniti, senza un metodo in comune e con
   const S = (id, metodi) => ({id: id, sats_max: 60000, metodi: metodi, premio: 10, fiat: 'EUR'});
   sdOfferte = [S('sd1', ['Satispay']), S('sd2', ['Revolut'])];
@@ -257265,6 +257252,9 @@ const r = {};
     prova("...e con «Continua» parte l'ordine di Sara col metodo toccato; senza toccare "
           "niente, quello di Marco con Revolut",
           [[["sara", 116, "SEPA Instant"]], [["marco", 113, "Revolut"]]], [r.get("parte"), r.get("parteSerie")])
+    prova("«Continua» on-chain parte solo con la copia delle 12 parole (#111): chiuso il foglio "
+          "non parte niente e la cassa ridà la cifra Lightning; un'offerta Lightning non la chiede",
+          [[["oc1"], "114 €"], [[], "120 €"], [["ln"], "120 €"]], r.get("copiaOc"))
     prova("con un modo solo di pagare niente tasti: la riga di sempre, e nel foglio il nome",
           [["113 €", [], "Revolut · chi vende riceve sats"], [[], "Revolut"]], [r.get("uno"), r.get("unoFoglio")])
     prova("il metodo toccato non ha piu' offerte: torna la meno cara, col suo tasto acceso",
@@ -257348,6 +257338,9 @@ const r = {};
     v = rotto("const v = viaEuroMonetaVoluta() || viaEuroValuta(), m", "const v = 'EUR', m")
     prova("controprova: guardando sempre l'euro, a chi paga in USDT parlerebbe di Satispay "
           "e non della sua rete", ["", manca("Satispay")], [(v.get("moneta") or [0])[0], (v.get("moneta") or [0])[-1]])
+    v = rotto("    if (!(await viaEuroOcCopia())) return;\n", "    await viaEuroOcCopia();\n")
+    prova("controprova: senza fermarsi, l'acquisto partirebbe a foglio chiuso", ["oc1"],
+          ((v.get("copiaOc") or [0, [0]])[1])[0])
     v = rotto("(b.m === primo) - (a.m === primo) || ", "")
     prova("controprova: ordinati solo per prezzo, dove l'on-chain non si chiude il metodo "
           "scelto non sarebbe il primo", ["Satispay", "✓Revolut"], ((v.get("fuori") or [[0, 0]])[0])[1])

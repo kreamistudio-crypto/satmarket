@@ -2363,6 +2363,12 @@ dove: Profilo → «Il tuo negozio» → «Copia il link in…»
 leva: nessuna
 pubblico: sì
 
+## 2026-12-26 · cassa-meno-cara
+frase: $₿aratto ti mostra sempre l'offerta che costa meno, anche dal sito e anche se non hai ancora il wallet on-chain: nasce da solo quando compri.
+dove: la cassa di un oggetto, «Non hai sats?».
+leva: nessuna
+pubblico: no
+
 ## 2026-12-26 · avvisi-simplex
 frase: Gli avvisi di Barattolo adesso arrivano anche su SimpleX, l'app di messaggi cifrati senza numero di telefono. Funziona anche se usi Tor: inquadri un codice e sei collegato.
 dove: Profilo → 🔔 Avvisi → «💬 Avvisi anche su SimpleX» → «Collega».

@@ -100595,8 +100595,9 @@ function giudicaParoleProva(parole, posti, risposte){
 /* IL CONTROLLO: true = si puo' andare avanti. Le parole nascono qui se
    non ci sono ancora (come farebbe il gesto); senza parole il gesto
    dira' da se' il suo no. Prima la ronda silenziosa (cloud, nsec nel
-   browser), poi, se manca ancora una copia, il foglio. */
-async function backupOnchainObbligo(){
+   browser), poi, se manca ancora una copia, il foglio; `primaDelFoglio`
+   toglie il velo di chi ne ha alzato uno (26 dic 2026). */
+async function backupOnchainObbligo(primaDelFoglio){
   if ((typeof DEMO !== 'undefined' && DEMO) || (typeof VETRINA !== 'undefined' && VETRINA)) return true;
   if (!onchainSemeLocale()) { try { await onchainAccendiDaSolo(); } catch(e){} }
   const parole = onchainSemeLocale();
@@ -100608,6 +100609,7 @@ async function backupOnchainObbligo(){
   if (backupOnchainBasta(walletCopieLette(imp))) return true;
   let nostr = false;
   try { nostr = !!(await pubAccount()); } catch(e){ nostr = false; }
+  if (primaDelFoglio) primaDelFoglio();
   return await new Promise(esito => apriBackupObbligo(parole, imp, !!cloudTelegram() || nostr, esito));
 }
 /* LA PORTA PER I GESTI SINCRONI (la presa e' un foglio di conferma, e
@@ -110690,19 +110692,6 @@ async function pubAccount(){
   try { await caricaNostrTools(); return String(window.NostrTools.nip19.decode(npub).data).toLowerCase(); }
   catch(e){ return ''; }
 }
-/* PURA: la chiave (hex) di una npub, subito e senza la libreria Nostr: per
-   chi disegna e non puo' aspettare `pubAccount`. '' se non e' una npub */
-function npubInHex(npub){
-  const x = bech32P2P(npub);
-  if (!x || x.hrp !== 'npub' || x.m || x.dati.length !== 52) return '';
-  let hex = '', acc = 0, bit = 0;
-  for (const v of x.dati) {
-    acc = ((acc << 5) | v) & 0xfff;
-    bit += 5;
-    if (bit >= 8) { bit -= 8; hex += ((acc >> bit) & 255).toString(16).padStart(2, '0'); }
-  }
-  return hex;
-}
 async function firmatarioNsecSalvata(){
   const pub = await pubAccount();
   const sk = pub ? nsecSalvate()[pub] : '';
@@ -112450,24 +112439,33 @@ function viaEuroMenoCaro(ln, oc){
   oc.menoCaro = true;
   return oc;
 }
-/* L'ACQUISTO ON-CHAIN QUI SI CHIUDE? I bitcoin vanno a un indirizzo a tre
-   chiavi, e una e' di chi compra. Le 12 parole arrivano (o nascono) da sole
-   dentro Telegram, e fuori con la chiave Nostr conservata, che le tiene sui
-   relay (quella dell'account aperto: la chiave di un altro account dello
-   stesso browser non le apre); sennò devono stare in questo browser, con la copia che
-   `onchainBackupObbligatorio` pretende, o si chiederebbero a chi paga in
-   euro. Dove non si chiude, o dopo due «no» in questa visita
-   (`viaEuroOcNonVa`), davanti resta Lightning; senza Lightning l'on-chain si
-   propone lo stesso, come prima. */
+/* L'ON-CHAIN SI CONFRONTA SEMPRE CON LIGHTNING (26 dic 2026, cantiere
+   cassa-meno-cara; #111: dal sito un account vedeva il bonifico al 19%, e
+   Andrea dentro Telegram al 13,7%). Dal 23 dic chi non aveva qui il wallet
+   on-chain restava sulla Lightning piu' cara, senza saperlo. Adesso vede la
+   meno cara anche lui: il wallet nasce al «Continua», e se serve una copia
+   delle 12 parole la chiede `viaEuroOcCopia`. Dopo due «no» in questa
+   visita, o uno solo se le parole stanno altrove o non le vuole scrivere
+   (`viaEuroOcNonVa`), davanti torna Lightning; senza Lightning l'on-chain si
+   propone lo stesso. */
 let viaEuroOcNo = 0;
 function viaEuroOcQui(){
-  if (viaEuroOcNo >= 2) return false;
-  if (cloudTelegram()) return true;
-  const npub = myNpubAccesso || (myNpubVerified ? myNpub : '');   // la stessa di `pubAccount`
-  if (npub && nsecSalvate()[npub.startsWith('npub1') ? npubInHex(npub) : npub.toLowerCase()]) return true;
-  let copie = null;
-  try { copie = JSON.parse(localStorage.getItem(walletCopieChiave())); } catch(e) {}
-  return !!(onchainSemeLocale() && copie && (copie.relay || copie.provata));
+  return viaEuroOcNo < 2;
+}
+/* LA COPIA DELLE 12 PAROLE PRIMA DI «CONTINUA» (26 dic 2026): il foglio del
+   P2P e della cassa on-chain (`backupOnchainObbligo`), che fa anche nascere
+   il wallet. Il velo sta su finche' si cerca una copia, contro il secondo
+   tocco, e si toglie quando si apre il foglio: lo coprirebbe. Con un wallet nato
+   su un altro dispositivo qui non c'e' niente da copiare, e il no lo dice
+   l'acquisto («Apri in Telegram»). true = avanti; chiuso senza finire torna
+   la cassa, con davanti Lightning. */
+async function viaEuroOcCopia(){
+  const rip = attesaP2P('Sto preparando il pagamento…');
+  let ok = false;
+  try { ok = await backupOnchainObbligo(rip); } finally { rip(); }
+  if (ok) return true;
+  viaEuroOcNonVa({tipo: 'altrove'});
+  return false;
 }
 function viaEuroOffertaIn(sats, valuta){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
@@ -113527,6 +113525,12 @@ async function viaEuroContinua(){
   const l = currentListing;
   if (!s || !l) return;
   haptic();
+  /* on-chain prima la copia delle 12 parole (26 dic 2026): prima di chiudere
+     una fattura o di far nascere un ordine */
+  if (s.onchain) {
+    chiudiFoglioP2P('viaEuroSheet');
+    if (!(await viaEuroOcCopia())) return;
+  }
   /* l'acquisto diviso fra due salvadanai (12 dic 2026) */
   if (s.parti) return s.onchain ? viaEuroContinuaSo(s) : viaEuroContinuaSd(s);
   if (viaEuroOcId(s.id)) return viaEuroContinuaOc(s);
@@ -117332,9 +117336,9 @@ function viaEuroSoDiOrdine(n){
    indirizzo a tre chiavi, e una e' di chi compra: fuori da Telegram, con
    il wallet nato nella Mini App, le 12 parole qui non ci sono e
    `onchainSemeAssicurato` diceva «incolla le sue 12 parole» a chi paga in
-   euro. Li' un'offerta Lightning passa comunque davanti (`viaEuroOcQui`):
-   qui resta solo l'on-chain, e al posto delle parole si manda a completare
-   l'acquisto nella Mini App, sullo stesso oggetto. Torna true se ha
+   euro. Al posto delle parole si manda a completare l'acquisto nella Mini
+   App, sullo stesso oggetto; chi non ci va ritrova in cassa l'offerta
+   Lightning, se c'e' (`viaEuroOcNonVa`). Torna true se ha
    aperto il foglio (chi chiama non mostra piu' l'errore). */
 function viaEuroOcInTelegram(e){
   if (!e || e.tipo !== 'altrove' || !tgMiniappLink) return false;
@@ -117355,7 +117359,8 @@ function viaEuroOcInTelegram(e){
    che non si chiude lascerebbe chi compra senza $₿aratto. Libri e margine
    della rete si rileggono (l'offerta presa da un altro sparisce, la cifra
    torna giusta) e la cassa si ridisegna; al secondo no torna davanti
-   Lightning, subito se le 12 parole stanno su un altro dispositivo. */
+   Lightning, subito se le 12 parole stanno su un altro dispositivo o chi
+   compra non le scrive (`viaEuroOcCopia`). */
 function viaEuroOcNonVa(e){
   viaEuroOcNo += e && e.tipo === 'altrove' ? 2 : 1;
   sdOfferteQuando = 0;
