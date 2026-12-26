@@ -211180,7 +211180,8 @@ def prove_ripubblica_p2p():
     oc.execute("CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, lato TEXT,"
                " maker_id INTEGER, euro_cent INTEGER, metodi TEXT, stato TEXT, scade INTEGER,"
                " aggiornato INTEGER, rip_minimo INTEGER DEFAULT 0, rip_massimo INTEGER DEFAULT 0,"
-               " rip_giri INTEGER DEFAULT 0, premio INTEGER DEFAULT 0, premio_partenza INTEGER)")
+               " rip_giri INTEGER DEFAULT 0, premio INTEGER DEFAULT 0, premio_partenza INTEGER,"
+               " premio_fino INTEGER DEFAULT 0)")
     for oid, metodi, rmin, rmax in ((1, '["SEPA"]', 90000, 100000), (2, '["SEPA"]', 96000, 99000),
                                     (3, '["SEPA"]', 0, 0), (4, '["USDT (Tron)"]', 100000, 102000)):
         oc.execute("INSERT INTO p2p_onchain_ordini(id, ordine, lato, maker_id, euro_cent, metodi,"
@@ -217863,7 +217864,8 @@ def prove_fai_offerta():
         " creato INTEGER DEFAULT 0);"
         "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
         " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
-        " lato TEXT, euro_cent INTEGER, aggiornato INTEGER, premio_partenza INTEGER);")
+        " lato TEXT, euro_cent INTEGER, aggiornato INTEGER, premio_partenza INTEGER,"
+        " premio_fino INTEGER DEFAULT 0);")
     ORA = 1_800_000_000
     C, V, ALTRO, MOD = 111, 222, 333, 999
     amb = {"re": _re2, "sqlite3": sqlite3, "html": _html, "json": json,
@@ -218085,8 +218087,21 @@ def prove_fai_offerta():
     prova("...un altro non ci offre sopra, chi ha offerto si'",
           ["Quest'ordine è riservato per qualche minuto a chi ha fatto un'offerta", True],
           [O(con, NUOVO, ALTRO, ORA + 200)[1], bool(O(con, NUOVO, C, ORA + 200)[0])])
-    prova("...e negli avvisi dei nuovi ordini aspetta fino alla fine della riserva",
-          [[NUOVO], []], [sorted(FE(con, [NUOVO], ORA + 200)), sorted(FE(con, [NUOVO], ORA + 701))])
+    def al_premio(p, fa):
+        """`fa()` coll'ordine rifatto nel libro a `p`: 2 e' la partenza."""
+        prima = con.execute("SELECT premio FROM p2p_ordini WHERE ordine=?", (NUOVO,)).fetchone()[0]
+        con.execute("UPDATE p2p_ordini SET premio=? WHERE ordine=?", (p, NUOVO))
+        esito = fa()
+        con.execute("UPDATE p2p_ordini SET premio=? WHERE ordine=?", (prima, NUOVO))
+        con.commit()
+        return esito
+    PARTENZA = amb["_premio_partenza_p2p"](con, NUOVO)
+    # (26 dic 2026, #105) finita la riserva l'ordine ancora scontato aspetta
+    # di tornare al premio di partenza: prima partiva l'avviso per tutti
+    prova("...e negli avvisi dei nuovi ordini aspetta la fine della riserva, e poi finche' ha "
+          "ancora lo sconto", [[NUOVO], [NUOVO], []],
+          [sorted(FE(con, [NUOVO], ORA + 200)), sorted(FE(con, [NUOVO], ORA + 701)),
+           al_premio(PARTENZA, lambda: sorted(FE(con, [NUOVO], ORA + 701)))])
     # la porta di «posso prendere?», con tutto il resto finto
     amb_pp = dict(amb)
     amb_pp.update({"_ordini_puliti_p2p": lambda x: list(x),
@@ -218110,8 +218125,16 @@ def prove_fai_offerta():
            {"ok": True, "motivo": "", "soglia": 0, "mia_fino": ORA + 700, "offerta": True},
            True],
           [altri["ordini"][NUOVO], lui["ordini"][NUOVO], altri["ordini"][LN].get("offerta")])
-    prova("...passata la riserva l'ordine si prende da tutti", True,
-          PP(con, ALTRO, [NUOVO], ORA + 701)["ordini"][NUOVO]["ok"])
+    def esito(chi):
+        v = PP(con, chi, [NUOVO], ORA + 701)["ordini"][NUOVO]
+        return v["ok"], v["motivo"]
+    prova("...passata la riserva l'ordine ancora scontato non lo prende piu' nessuno, nemmeno chi "
+          "aveva offerto; chi l'ha pubblicato lo apre; tornato al premio di partenza e' di tutti",
+          [(False, "torna"), (False, "torna"), (True, ""), (True, "")],
+          [esito(ALTRO), esito(C), esito(V), al_premio(PARTENZA, lambda: esito(ALTRO))])
+    prova("...e non ci si fa sopra un'altra offerta",
+          "Quest'ordine sta tornando al premio di partenza: riprova più tardi",
+          O(con, NUOVO, ALTRO, ORA + 701)[1])
     lunga = [LN] + [f"ordine-lungo-{k:03d}" for k in range(5)]
     prova("...e sulla lista lunga (il libro intero) il tasto non si chiede", None,
           PP(con, ALTRO, lunga, ORA + 200)["ordini"][LN].get("offerta"))
@@ -218212,9 +218235,9 @@ def prove_fai_offerta():
           errore(N, con, info, C, 5, ORA + 6001).startswith("Hai già fatto 10 offerte"))
     # --- on-chain: il server cambia il premio subito ---
     con.execute("INSERT INTO p2p_onchain_ordini VALUES(7, 'bar-onchain-oc1', 'pending', ?, ?, 2, "
-                "1, '[\"SEPA\"]', 'buy', 5000, 0, NULL)", (ORA + 86400, V))
+                "1, '[\"SEPA\"]', 'buy', 5000, 0, NULL, 0)", (ORA + 86400, V))
     con.execute("INSERT INTO p2p_onchain_ordini VALUES(8, 'bar-onchain-oc2', 'pending', ?, ?, 0, "
-                "0, '[\"SEPA\"]', 'buy', 5000, 0, NULL)", (ORA + 86400, V))
+                "0, '[\"SEPA\"]', 'buy', 5000, 0, NULL, 0)", (ORA + 86400, V))
     con.commit()
     oc = O(con, "bar-onchain-oc1", ALTRO, ORA + 7000)[0]
     prova("on-chain: a mercato si', a prezzo fisso no",
@@ -218223,7 +218246,7 @@ def prove_fai_offerta():
     # (7 dic 2026, premio-fasce) un ordine a due premi: il premio lo decidono
     # gia' le fasce, un'offerta ne cambierebbe uno solo
     con.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-oc3', 'pending', ?, ?, 10, "
-                "1, '[\"SEPA\"]', 'sell', 99900, 0, NULL)", (ORA + 86400, V))
+                "1, '[\"SEPA\"]', 'sell', 99900, 0, NULL, 0)", (ORA + 86400, V))
     con.commit()
     FASCE_OC["bar-onchain-oc3"] = (15000, 7)
     prova("...e sugli ordini a due premi (premio a fasce) no",
@@ -218269,7 +218292,8 @@ def prove_fai_offerta():
             " fiat TEXT, creato INTEGER DEFAULT 0);"
             "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
             " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
-            " lato TEXT, euro_cent INTEGER, aggiornato INTEGER, premio_partenza INTEGER);")
+            " lato TEXT, euro_cent INTEGER, aggiornato INTEGER, premio_partenza INTEGER,"
+        " premio_fino INTEGER DEFAULT 0);")
 
         def ln(oid, tg=V, **kw):
             d = {"ordine": oid, "tg_id": tg, "maker": 1, "stato": "pending", "sats": 0,
@@ -218336,7 +218360,7 @@ def prove_fai_offerta():
         filtro.append(Or(cx, A5, D, T0)[1])
         SPENTI.clear()
         cx.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-rev', 'pending', ?, ?, 2,"
-                   " 1, '[\"SEPA\"]', 'buy', 5000, 0, NULL)", (T0 + 86400, V))
+                   " 1, '[\"SEPA\"]', 'buy', 5000, 0, NULL, 0)", (T0 + 86400, V))
         cx.commit()
         # (7 dic 2026, revisione della promozione) i cancelli della valuta
         # vengono prima della porta, col loro perche' (la leva delle monete
@@ -218664,7 +218688,10 @@ def prove_sconto_solo_scambio():
     del prossimo scambio non parte, e il resto lo rimette nel libro il
     telefono, uno solo, al premio di partenza. Quel che si romperebbe in
     silenzio: il premio dello scambio in corso toccato; due resti; un
-    resto perso senza dirlo. Con le controprove."""
+    resto perso senza dirlo. E LA RISERVA FINITA: l'ordine scontato che
+    nessuno ha preso torna al premio di partenza, on-chain dal server (chi
+    lo sta prendendo tiene il suo), su Lightning dal telefono, col
+    lucchetto e mai due ordini. Con le controprove."""
     print("\n[lo sconto accettato vale solo per quello scambio]")
     import sqlite3, tempfile as _tf, html as _html, re as _re2
     src = _SORGENTE
@@ -218800,6 +218827,72 @@ def prove_sconto_solo_scambio():
     prova("...e sta nei due avvisi, la rinascita e la ripubblica", [True, True],
           ["+ p2p_onchain_riga_premio(o)," in src, '+ a.get("premio_riga", "")' in src])
 
+    # LA FINE DELLA RISERVA: nessuno l'ha preso, il premio torna su
+    FR = amb["p2p_onchain_fine_riserva"]
+
+    def due(n):
+        return leggi(n)["premio"], leggi(n)["premio_partenza"]
+
+    def fine_riserva(fine):
+        fuori = []
+        for partenza, offerte in ((4, (3,)), (4, (3, 2)), (0, (-2,))):
+            n = oc(partenza)
+            for p in offerte:
+                applica(n, p, ORA)
+            fuori.append([fine(con, ORA + 599, n), due(n), fine(con, ORA + 600, n) == [n], due(n),
+                          fine(con, ORA + 601, n)])
+        return fuori
+    prova("LA RISERVA FINITA, ON-CHAIN: fino al nono minuto e 59 il premio concordato resta, al "
+          "decimo torna quello di partenza (anche con due offerte in fila, anche a 0%), una volta",
+          [[[], (3, 4), True, (4, None), []], [[], (2, 4), True, (4, None), []],
+           [[], (-2, 0), True, (0, None), []]], fine_riserva(FR))
+    n, mai = oc(), oc(5)
+    applica(n, 3, ORA)
+    scambia(n, "preso")
+    prova("...chi l'ha gia' preso tiene il premio concordato, e un ordine senza offerte non si tocca",
+          [[], (3, 4), (5, None)], [[x for x in FR(con, ORA + 9999) if x in (n, mai)], due(n), due(mai)])
+    # LA CORSA: la presa ha letto l'ordine dentro la riserva, la fine della
+    # riserva scrive, e solo dopo la presa scrive. La sua UPDATE e' quella vera
+    presa_src = pezzo("p2p_onchain_prendi")
+
+    def corsa(testo):
+        a = testo.index('"UPDATE p2p_onchain_ordini SET stato=\'preso\', taker_id=?,"')
+        b = testo.index("stato='pending'\",", a) + len("stato='pending'\"")
+        sql = eval("(" + testo[a:b] + ")")
+        n = oc()
+        applica(n, 3, ORA)
+        o = leggi(n)
+        FR(con, ORA + 600, n)
+        campi = _re2.findall(r"(\w+)=\?", sql)
+        valori = {"id": n, "premio": o["premio"], "premio_partenza": o["premio_partenza"]}
+        fatte = con.execute(sql, [valori.get(c, 1) for c in campi]).rowcount
+        con.commit()
+        return fatte, leggi(n)["stato"], *due(n)
+    prova("...e chi lo sta prendendo proprio in quel momento tiene il premio che ha letto",
+          (1, "preso", 3, 4), corsa(presa_src))
+    senza = presa_src.replace('", premio=?, premio_partenza=?"', '""', 1)
+    prova("controprova: se la presa non riscrive il premio, la corsa glielo alza",
+          [True, (1, "preso", 4, None)], [senza != presa_src, corsa(senza)])
+    f_src = pezzo("p2p_onchain_fine_riserva")
+    f_rotto = f_src.replace("WHERE stato='pending' AND ", "WHERE ").replace(
+        "WHERE id=? AND stato='pending' AND ", "WHERE id=? AND ")
+    amb_r = dict(amb)
+    exec(f_rotto, amb_r)
+    n = oc()
+    applica(n, 3, ORA)
+    scambia(n, "preso")
+    amb_r["p2p_onchain_fine_riserva"](con, ORA + 600, n)
+    prova("controprova: senza «pending» toccherebbe lo scambio in corso", [True, (4, None)],
+          [f_rotto != f_src, due(n)])
+    prova("la presa: prima la fine della riserva, poi il premio che il telefono mostrava, poi la "
+          "porta; e i due telefoni lo mandano", [True, 2],
+          [-1 < presa_src.find("p2p_onchain_fine_riserva(con, adesso, oid)")
+           < presa_src.find('visto != int(o["premio"] or 0)')
+           < presa_src.find("_p2p_onchain_porta_presa("), mini.count("premio_visto")])
+    prova("tre strade la fanno scattare: la sveglia del «si'», la ronda, la presa", [True] * 2,
+          ["_p2p_onchain_torna_dopo(" in pezzo("gesto_offerta_p2p"),
+           "p2p_onchain_fine_riserva(con, adesso)" in pezzo("_p2p_onchain_ronda")])
+
     # --- 2) LIGHTNING, IL SERVER -------------------------------------------
     A0, A1, A2, A3 = ("0199b7c1-2d3e-4f50-a1b2-c3d4e5f6b00" + x for x in "0123")
 
@@ -218838,6 +218931,45 @@ def prove_sconto_solo_scambio():
     presa = amb["_gesto_ripubblica_p2p"](con, V, A2, "prendo", {}, 0, ORA)
     prova("la ripubblica: il «prendo» di un ordine scontato porta il premio di partenza",
           [True, 4], [presa.get("ok"), presa.get("premio")])
+
+    # la riserva finita: il lucchetto del ritorno
+    B1, B2, B3 = ("0199b7c1-2d3e-4f50-a1b2-c3d4e5f6c00" + x for x in "123")
+    TO, GT = amb["_tornano_p2p"], amb["_gesto_resto_p2p"]
+    con.execute("UPDATE p2p_offerte SET torna=-1")
+
+    def riserva(vecchio, nuovo):
+        ln(vecchio, 4, stato="canceled")
+        ln(nuovo, 3)
+        rifatto(vecchio, nuovo, 4, 3)
+        con.execute("UPDATE p2p_offerte SET riservato_fino=?, torna=0 WHERE nuovo=?", (ORA + 600, nuovo))
+        con.commit()
+    riserva(B1, B2)
+    pronto = [{"ordine": B2, "premio": 4}]
+    prova("LA RISERVA FINITA, LIGHTNING: il ritorno si offre solo a chi ha pubblicato, passati la "
+          "riserva e i due minuti di margine", [[], [], pronto, []],
+          [TO(con, V, ORA + 599), TO(con, V, ORA + 719), TO(con, V, ORA + 720), TO(con, C, ORA + 720)])
+    con.execute("UPDATE p2p_ordini SET stato='in-progress' WHERE ordine=?", (B2,))
+    preso = [TO(con, V, ORA + 720), GT(con, V, B2, "torna", {}, ORA + 720)]
+    con.execute("UPDATE p2p_ordini SET stato='pending' WHERE ordine=?", (B2,))
+    prova("...un ordine preso non si riporta: niente lucchetto, niente annullo",
+          [[], {"ok": False, "motivo": "presa"}], preso)
+    pr, sec = GT(con, V, B2, "torna", {}, ORA + 720), GT(con, V, B2, "torna", {}, ORA + 721)
+    con.execute("UPDATE p2p_ordini SET stato='canceled' WHERE ordine=?", (B2,))
+    prova("IL LUCCHETTO: un telefono solo; annullato e interrotto si riprende dopo dieci minuti",
+          [{"ok": True, "stato": "torna", "premio": 4}, {"ok": False, "motivo": "presa"}, [], pronto],
+          [pr, sec, TO(con, V, ORA + 1300), TO(con, V, ORA + 1321)])
+    ln(B3, 4, creato=ORA + 730)
+    prova("MAI DUE ORDINI: se quello nuovo e' gia' nel libro il giro ripreso si ferma e chiude",
+          [{"ok": False, "motivo": "nato"}, []],
+          [GT(con, V, B2, "torna", {}, ORA + 1321), TO(con, V, ORA + 9999)])
+    con.execute("DELETE FROM p2p_ordini WHERE ordine=?", (B3,))
+    con.execute("UPDATE p2p_ordini SET stato='pending' WHERE ordine=?", (B2,))
+    con.execute("UPDATE p2p_offerte SET torna=0 WHERE nuovo=?", (B2,))
+    GT(con, V, B2, "torna", {}, ORA + 2000)
+    prova("...«tornato» lo chiude; un ordine mai scontato non ha niente da riportare",
+          [True, [], False],
+          [GT(con, V, B2, "tornato", {}, ORA + 2001)["ok"], TO(con, V, ORA + 9999),
+           GT(con, V, B1, "torna", {}, ORA + 9999)["ok"]])
 
     # il resto: tieni, prendo, fatto
     GR, RP = amb["_gesto_resto_p2p"], amb["_resti_pronti_p2p"]
@@ -218921,8 +219053,12 @@ function toast(t){ TOAST.push(t); } function diarioP2P(){}
 function preseChiuseP2P(){ return false; } function vistaAttivaP2P(){ return ''; } function renderP2P(){}
 let chiesto = 0, DALSERVER = {};
 async function chiediOfferteP2P(){ chiesto++; p2pPartenze = DALSERVER; return false; }
+let CANCEL = [], CANCELNO = false, DURANTE = null;
+function chiamataOrdineP2P(o, a){ CANCEL.push([o.id, a, NATI.length]); return Promise.resolve(); }
+async function attendiGestoP2P(id, g, c){ await c; if (CANCELNO) throw new Error('no'); RIGHE[id].stato = 'annullato'; }
 async function pubblicaDaSoloP2P(o, c){ NATI.push([o, c]); return ESITO; }
 async function fetch(u, x){
+  if (DURANTE) DURANTE();
   const d = JSON.parse(x.body); POSTA.push(d.gesto + (d.min ? ' ' + d.min + '-' + d.max + ' ' + d.premio : ''));
   const r = RETE[d.gesto];
   if (r === 'giu') throw new Error('rete');
@@ -218977,7 +219113,25 @@ await pubblicaRestiP2P();
 f.interrotto = [NATI.length, POSTA.slice()];
 nuovo({}); p2pRestiPronti = [PRONTO]; ESITO = false; await pubblicaRestiP2P();
 f.fallito = [NATI.length, POSTA.slice(), TOAST.length && TOAST[0].indexOf('non è tornato nel libro') > 0];
-f.frase = [durataOffertaP2P({premio_partenza: 4, premio_ordine: 3}), durataOffertaP2P({premio_ordine: 2})];
+f.frase = [durataOffertaP2P({premio_partenza: 4, premio_ordine: 3}), durataOffertaP2P({premio_ordine: 2, onchain: true})];
+/* la riserva finita */
+const TORNA = {ordine: ID, premio: 4};
+const torna = async (riga, prep) => { nuovo(riga); CANCEL = []; CANCELNO = false; DURANTE = null;
+  if (prep) prep(); p2pTornano = [TORNA]; await Promise.all([riportaPremioP2P(), riportaPremioP2P()]);
+  return [CANCEL.length, NATI.map(x => x[1].premio), POSTA.slice(), TOAST.map(t => t.slice(0, 2)), (RIGHE[ID] || {}).stato]; };
+const PUB = {stato: 'pubblicato'};
+f.torna = await torna(PUB);
+f.tornaTesto = TOAST[0];
+f.tornaServerNo = await torna(PUB, () => { RETE.torna = {ok: false}; });
+f.tornaPreso = await torna({stato: 'attesa_hold_venditore'});
+f.tornaPresoOra = await torna(PUB, () => { DURANTE = () => { RIGHE[ID].stato = 'attesa_hold_venditore'; }; });
+f.tornaCancelNo = await torna(PUB, () => { CANCELNO = true; });
+f.tornaRipreso = await torna({stato: 'annullato', tornaAnnullo: true});
+f.tornaNato = await torna({stato: 'annullato', tornaAnnullo: true},
+  () => { RIGHE[ID2] = {id: ID2, mio: true, ripubblicatoDa: ID, stato: 'pubblicato'}; });
+f.tornaAMano = await torna({stato: 'annullato'});
+f.tornaNonParte = await torna(PUB, () => { ESITO = false; });
+f.tornaVista = await torna({stato: 'pubblicato', soloVista: true});
 console.log(JSON.stringify(f));
 })();
 """
@@ -219011,9 +219165,29 @@ console.log(JSON.stringify(f));
               [[0, ["prendo"]], [0, ["prendo", "fatto"]], [1, ["prendo", "fallito"], True]],
               [out["preso"], out["interrotto"], out["fallito"]])
         prova("CHI ACCETTA LO LEGGE: a quanto torna l'ordine, la partenza vera",
-              ["Il premio concordato vale solo per questo scambio: il resto e l'ordine ripubblicato "
-               "tornano al 4%.", "Il premio concordato vale solo per questo scambio: il resto e "
-               "l'ordine ripubblicato tornano al 2%."], out["frase"])
+              ["Il premio concordato vale solo per questo scambio: appena chi l'ha pubblicato apre "
+               "Barattolo, il resto, l'ordine ripubblicato e quello non preso entro 10 minuti "
+               "tornano al 4%.", "Il premio concordato vale solo per questo scambio: il resto, l'ordine "
+               "ripubblicato e quello non preso entro 10 minuti tornano al 2%."], out["frase"])
+        prova("LA RISERVA FINITA, IL TELEFONO: lucchetto, un `cancel`, e il nuovo al 4%; una volta "
+              "sola anche con due battiti insieme",
+              [[1, [4], ["torna", "tornato"], ["🔁"], "annullato"],
+               "🔁 Nessuno ha preso il tuo ordine in tempo: è tornato nel libro al 4%"],
+              [out["torna"], out["tornaTesto"]])
+        prova("...il server dice no, l'ordine e' gia' preso, o viene preso mentre si chiede: nessun "
+              "`cancel` e nessun ordine nuovo",
+              [[0, [], ["torna"], [], "pubblicato"], [0, [], [], [], "attesa_hold_venditore"],
+               [0, [], ["torna"], [], "attesa_hold_venditore"], [0, [], [], [], "pubblicato"]],
+              [out["tornaServerNo"], out["tornaPreso"], out["tornaPresoOra"], out["tornaVista"]])
+        prova("...MAI DUE ORDINI: l'annullo non confermato non pubblica niente",
+              [1, [], ["torna"], [], "pubblicato"], out["tornaCancelNo"])
+        prova("...un giro interrotto riprende senza un altro `cancel`; se il nuovo c'e' gia' non si "
+              "ripete; annullato a mano non torna da solo; non partito si dice",
+              [[0, [4], ["torna", "tornato"], ["🔁"], "annullato"],
+               [0, [], ["torna", "tornato"], ["🔁"], "annullato"],
+               [0, [], ["torna", "tornato"], ["⚠️"], "annullato"],
+               [1, [4], ["torna", "tornato"], ["⚠️"], "annullato"]],
+              [out["tornaRipreso"], out["tornaNato"], out["tornaAMano"], out["tornaNonParte"]])
         rotto = payload.replace("&& await tieniRestoScontatoP2P(o, r)) return null;", "&& false) return null;", 1)
         out2 = _node_banco(banco.replace(payload, rotto))
         prova("controprova: senza il freno la chiave parte e il resto lo fa mostrod al 3%",
@@ -242778,6 +242952,8 @@ def prove_onchain_cauzione():
            # (27 nov 2026, intervallo-onchain) ...e la cifra scelta di un intervallo
            # (7 dic 2026, range-monete) ...in centesimi o nella moneta
            "body: JSON.stringify(Object.assign(metodo ? {metodo} : {},\n"
+           # (26 dic 2026, #105) ...e il premio che la scheda mostrava
+           "                                         riga && Number.isInteger(riga.premio) ? {premio_visto: riga.premio} : {},\n"
            "                                         corpoSceltaOcP2P(riga, sceltaOc), extra || {}))});" in prendi))
     prova("il foglio della cauzione: il QR della richiesta, il battito che si ferma a foglio "
           "chiuso, e a cauzione tenuta chiude e prende da solo",

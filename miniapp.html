@@ -20694,20 +20694,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '25debed5bb';
+const LINGUA_VER = 'd31bb6cafd';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ab327e55fb';
+const LINGUA_VER_ES = 'a158239d89';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '3274a7d5be';
-const LINGUA_VER_FR = '0473353456';
+const LINGUA_VER_DE = 'ce5649a4ab';
+const LINGUA_VER_FR = '111a61e3eb';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -104648,6 +104648,7 @@ async function prendiOnchainP2P(id, extra){
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
       /* `extra`: il PayCode di Barattozon in «Compra BTC» (17 nov 2026 sera) */
       body: JSON.stringify(Object.assign(metodo ? {metodo} : {},
+                                         riga && Number.isInteger(riga.premio) ? {premio_visto: riga.premio} : {},
                                          corpoSceltaOcP2P(riga, sceltaOc), extra || {}))});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) {
@@ -117092,6 +117093,7 @@ async function viaEuroContinuaOc(s){
     ordine = x.o;
     const riga = (p2pOnchainLibro.eventi || []).find(e => Number(e.id) === ocId);
     const corpo = {metodo: s.metodo, via_euro: ordine.id};
+    if (riga && Number.isInteger(riga.premio)) corpo.premio_visto = riga.premio;   // (#105)
     /* (10 dic 2026, sbaratto-crypto) in moneta a intervallo la cifra nella
        moneta, col punto e i suoi decimali (`moneta_scelta`) */
     const vcS = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(s)) : null);
@@ -139012,6 +139014,9 @@ function fraseVetoP2P(v, rep){
     return 'Quest\'ordine è riservato per qualche minuto a chi ha fatto un\'offerta accettata'
       + (v.fino > 0 && typeof oraOffertaP2P === 'function' ? ': torna libero alle ' + oraOffertaP2P(v.fino) : '')
       + '.';
+  /* ...e a riserva finita (#105), finche' torna al premio di partenza */
+  if (v.motivo === 'torna')
+    return 'Quest\'ordine sta tornando al premio di partenza: riprova più tardi.';
   return 'Quest\'ordine non si può prendere adesso.';
 }
 function vetoPresaP2P(id){
@@ -157114,6 +157119,7 @@ async function chiediOfferteP2P(){
     /* (#105) i premi di partenza dei miei ordini scontati, e i resti da rimettere */
     p2pPartenze = (d && d.partenze && typeof d.partenze === 'object') ? d.partenze : {};
     p2pRestiPronti = (d && Array.isArray(d.resti)) ? d.resti : [];
+    p2pTornano = (d && Array.isArray(d.tornano)) ? d.tornano : [];
     return cambiato;
   } catch(e) { return false; }
 }
@@ -157149,7 +157155,7 @@ function battitoOfferteP2P(forza){
   chiediOfferteP2P().then(cambiato => {
     if (cambiato) ridisegnaOfferteP2P();
     rifaiAccettateP2P();
-    ridiciRestiP2P().then(pubblicaRestiP2P).catch(() => {});
+    ridiciRestiP2P().then(pubblicaRestiP2P).then(riportaPremioP2P).catch(() => {});
   }).catch(() => {});
   return true;
 }
@@ -157356,6 +157362,7 @@ async function inviaOffertaP2P(btn){
    sa la riga (`premioPartenza`) e, per gli altri telefoni, il server. */
 let p2pPartenze = {};          // ordine -> premio di partenza, dal server
 let p2pRestiPronti = [];       // i resti da rimettere nel libro, dal server
+let p2pTornano = [];           // gli ordini scontati a riserva finita, dal server
 let p2pRestoInCorso = false;
 function premioPartenzaP2P(o){
   if (!o) return null;
@@ -157365,7 +157372,11 @@ function premioPartenzaP2P(o){
 /* PURA: la riga sotto «Accetta» */
 function durataOffertaP2P(f){
   const p = Number.isInteger(f.premio_partenza) ? f.premio_partenza : f.premio_ordine;
-  return 'Il premio concordato vale solo per questo scambio: il resto e l\'ordine ripubblicato tornano al '
+  /* on-chain lo riporta il server; su Lightning l'ordine lo rifa' il telefono */
+  if (!f.onchain)
+    return 'Il premio concordato vale solo per questo scambio: appena chi l\'ha pubblicato apre Barattolo, il resto, l\'ordine ripubblicato e quello non preso entro 10 minuti tornano al '
+      + pctOffertaP2P(p) + '.';
+  return 'Il premio concordato vale solo per questo scambio: il resto, l\'ordine ripubblicato e quello non preso entro 10 minuti tornano al '
     + pctOffertaP2P(p) + '.';
 }
 /* {ok} | {ok: false, no: true} se il server ha detto di no | {ok: false} se non risponde */
@@ -157457,6 +157468,62 @@ async function pubblicaRestiP2P(){
         toast('🔁 Il resto del tuo ordine è tornato nel libro al ' + pctOffertaP2P(s.premio), 6000);
         if (vistaAttivaP2P() === 'view-p2p' || vistaAttivaP2P() === 'view-p2pmiei') renderP2P();
       } else avvisaRestoP2P(s.ordine);
+    }
+  } finally { p2pRestoInCorso = false; }
+}
+/* FINITA LA RISERVA (#105): l'ordine scontato che nessuno ha preso si rifa'
+   al premio di partenza, da questo telefono. MAI DUE ORDINI: il lucchetto
+   del server (`torna`), il `cancel`, e il nuovo SOLO dopo il si' di
+   mostrod all'annullo. Il server aspetta due minuti oltre la riserva e
+   intanto da Barattolo non lo fa prendere: il `cancel` non incrocia la
+   presa di chi aveva offerto. Un annullo non riuscito lascia tutto com'e'
+   (si riprova quando il lucchetto scade); un nuovo che non torna non si
+   ripete, si dice. */
+async function riportaPremioP2P(){
+  if (p2pRestoInCorso || !p2pTornano.length || !mazzoMostro()) return;
+  if (typeof preseChiuseP2P === 'function' && preseChiuseP2P()) return;
+  p2pRestoInCorso = true;
+  try {
+    const pronti = p2pTornano;
+    p2pTornano = [];
+    for (const s of pronti) {
+      const id = s && s.ordine;
+      const prima = idMostroVero(id) ? ordiniP2P()[id] : null;
+      if (!prima || !prima.mio || prima.soloVista || !Number.isInteger(s.premio)
+          || (prima.stato !== 'pubblicato' && prima.stato !== 'annullato')) continue;
+      const diario = t => { if (typeof diarioP2P === 'function') diarioP2P('riserva ' + String(id).slice(0, 8) + ': ' + t); };
+      if (typeof caricaNostrTools === 'function') await caricaNostrTools();
+      if (typeof mostroRiascolta === 'function') await mostroRiascolta();
+      const presa = await gestoRestoP2P(id, 'torna');
+      if (!presa.ok) continue;
+      /* lo stato di ADESSO: nelle attese qualcuno puo' averlo preso */
+      const ora = ordiniP2P()[id];
+      let annullato = !!ora && ora.stato === 'annullato' && !!ora.tornaAnnullo;
+      if (ora && ora.stato === 'pubblicato') {
+        try {
+          const chiamata = chiamataOrdineP2P(ora, 'cancel');
+          await (typeof attendiGestoP2P === 'function' ? attendiGestoP2P(id, 'ritira', chiamata) : chiamata);
+          annullato = true;
+        } catch(e) {
+          annullato = !!(typeof annulloGiaFattoP2P === 'function' && annulloGiaFattoP2P(e, id));
+        }
+        if (!annullato) { diario('annullo non riuscito'); continue; }
+        const agg = ordiniP2P()[id];
+        if (agg) { agg.tornaAnnullo = true; scriviOrdineP2P(agg); }
+      } else if (!ora || ora.stato !== 'annullato') { diario('ordine preso'); continue; }
+      /* un giro interrotto: il nuovo e' gia' partito. Annullato senza il mio
+         segno (a mano, o la risposta persa) non si rifa', si dice */
+      const nato = Object.values(ordiniP2P()).find(x => x && x.mio && x.ripubblicatoDa === id);
+      let fatto = !!nato && nato.stato !== 'rifiutato' && nato.stato !== 'senza_risposta';
+      if (!nato && annullato) {
+        try { fatto = await pubblicaDaSoloP2P(ordiniP2P()[id] || ora, {premio: s.premio}); } catch(e) { fatto = false; }
+      }
+      await gestoRestoP2P(id, 'tornato');
+      diario(fatto ? 'tornato al ' + pctOffertaP2P(s.premio) : 'annullato e non rimesso');
+      if (fatto) {
+        toast('🔁 Nessuno ha preso il tuo ordine in tempo: è tornato nel libro al ' + pctOffertaP2P(s.premio), 6000);
+        if (vistaAttivaP2P() === 'view-p2p' || vistaAttivaP2P() === 'view-p2pmiei') renderP2P();
+      } else toast('⚠️ Il tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c\'è rifallo dal +', 9000);
     }
   } finally { p2pRestoInCorso = false; }
 }

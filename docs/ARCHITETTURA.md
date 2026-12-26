@@ -35354,6 +35354,17 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   con lo stesso `ripubblicatoDa`, e una chiave già data a mostrod
   (`restoIndice`) che resta quella. Un invio che non torna NON si ripete:
   si chiude `fallito` e si avvisa. Prove: `prove_sconto_solo_scambio`.
+  A FINE RISERVA chi non è stato preso torna al premio di partenza.
+  ON-CHAIN: `premio_fino` (scritto insieme al premio) e
+  `p2p_onchain_fine_riserva`, solo sui `pending`, chiamata dalla sveglia
+  del «sì» (`_p2p_onchain_torna_dopo`), dalla ronda e dalla presa; la
+  UPDATE della presa riscrive `premio` e `premio_partenza` letti, e
+  `premio_visto` dal telefono dà 409 se il premio non è più quello.
+  LIGHTNING: `_da_tornare_p2p` (riserva finita, ancora `pending`, premio
+  diverso dalla partenza) dà il motivo `torna` in `_posso_prendere_p2p`,
+  ferma offerte e 🔔; `GET /api/p2p/offerte` lo dà in `tornano` dopo
+  `P2P_TORNA_MARGINE_S`, e `riportaPremioP2P` fa `torna` (il lucchetto,
+  colonna `p2p_offerte.torna`), `cancel`, `pubblicaDaSoloP2P`, `tornato`.
   LA QUIETE (4 dic 2026, cantiere `offerte-p2p-quiete`): L'ATTESA DOPO UN
   NO, `_attesa_offerta_p2p` dentro `_nuova_offerta_p2p` (il no piu'
   recente di chi ha pubblicato: riga `rifiutata` con `da='chi'`; leva

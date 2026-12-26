@@ -2394,7 +2394,7 @@ leva: SBARATTO_CONSIGLIO accesa di serie
 pubblico: no
 
 ## 2026-12-26 · sconto-solo-scambio
-frase: Nel P2P, quando accetti un'offerta sul tuo ordine, lo sconto vale solo per quello scambio. Il resto dell'ordine e l'ordine ripubblicato tornano al premio che avevi scelto tu. Lo leggi sotto «Accetta», prima di decidere.
+frase: Nel P2P, quando accetti un'offerta sul tuo ordine, lo sconto vale solo per quello scambio. Il resto dell'ordine, l'ordine ripubblicato e quello che nessuno prende entro 10 minuti tornano al premio che avevi scelto tu. Lo leggi sotto «Accetta», prima di decidere.
 dove: P2P → la pagina di un tuo ordine con un'offerta → sotto «Accetta», «Rifiuta», «Un'altra cifra».
 leva: P2P_FAI_OFFERTA_SOLO_ADMIN accesa di serie
 pubblico: no
