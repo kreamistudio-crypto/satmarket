@@ -13246,6 +13246,9 @@
   "Chi ha offerto": "Die Gegenseite",
   "Chi ha pubblicato": "Der Ersteller",
   "{} offre il {}": "{} bietet {}",
+  "Il premio concordato vale solo per questo scambio: il resto e l'ordine ripubblicato tornano al {}.": "Der vereinbarte Aufschlag gilt nur für diesen Trade: Der Rest und die neu veröffentlichte Order gehen zurück auf {}.",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 Der Rest deiner Order ist wieder im Orderbuch, zu {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Der Rest deiner Order ist nicht ins Orderbuch zurückgekehrt: Schau in „Meine Trades“ nach, und wenn er dort fehlt, erstelle ihn mit dem + neu",
   "(il tuo ordine è al {}).{}": "(deine Order liegt bei {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "Du hast {} vorgeschlagen: {} muss noch antworten.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Angenommen zu {}: Deine Order wird neu erstellt.{}",
@@ -20450,5 +20453,6 @@
   "Le regali all'email dell'ordine": "Du verschenkst sie an die E-Mail der Bestellung",
   "Le carte funzionano": "Die Karten funktionieren",
   "Chi compra sta depositando {} sats. Ti avvisiamo appena sono confermati: allora compri le carte.": "Wer kauft, zahlt gerade {} Sats ein. Wir melden uns, sobald sie bestätigt sind: dann kaufst du die Karten.",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "Der Aufschlag ist wieder bei {}: Der vereinbarte galt nur für jenen Trade.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');
