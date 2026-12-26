@@ -13247,6 +13247,9 @@
   "Chi ha offerto": "La personne qui a fait l'offre",
   "Chi ha pubblicato": "La personne qui a publié",
   "{} offre il {}": "{} propose {}",
+  "Il premio concordato vale solo per questo scambio: il resto e l'ordine ripubblicato tornano al {}.": "La prime convenue ne vaut que pour cet échange : le reste et l'ordre republié reviennent à {}.",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 Le reste de ton ordre est revenu dans le carnet à {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Le reste de ton ordre n'est pas revenu dans le carnet : regarde dans « Mes échanges », et s'il n'y est pas, recrée-le avec le +",
   "(il tuo ordine è al {}).{}": "(ton ordre est à {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "Tu as proposé {} à {} : tu attends la réponse.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Acceptée à {} : ton ordre est en train d'être refait.{}",
@@ -20451,5 +20454,6 @@
   "Le regali all'email dell'ordine": "Tu les offres à l'e-mail de la commande",
   "Le carte funzionano": "Les cartes fonctionnent",
   "Chi compra sta depositando {} sats. Ti avvisiamo appena sono confermati: allora compri le carte.": "La personne qui achète est en train de déposer {} sats. Nous te prévenons dès qu'ils sont confirmés : tu achètes alors les cartes.",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "La prime est revenue à {} : celle convenue ne valait que pour cet échange-là.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');

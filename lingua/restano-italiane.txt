@@ -222,3 +222,5 @@ degli euro
 le franc
 # Il pannello delle riserve, solo per i moderatori.
 Cassa WooCommerce
+# Il resto di un ordine scontato non rimesso nel libro (#105): solo nel diario.
+: non rimesso nel libro
