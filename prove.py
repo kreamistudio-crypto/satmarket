@@ -173403,7 +173403,10 @@ def prove_causale_sepa():
     sul filo — testo composto, busta cifrata — ma NON si ricorda: a ogni
     nuovo scambio nasce vuota, e per lo stesso scambio si rilegge dal
     testo partito. Chi compra la legge sotto l'IBAN, e i tre campi hanno
-    ognuno il suo «Copia». Gli altri metodi non cambiano.
+    ognuno il suo «Copia».
+    DAL 26 DIC 2026 (#106) il campo e' «consigliata» e sta su ogni metodo
+    «da conto» (`FORME_DA_CONTO_P2P`), in coda al modulo e al testo; negli
+    altri no. L'alfabeto SEPA vale per i soli bonifici.
     Il banco ESEGUE l'invio vero (`inviaCampoP2P`) e il form vero
     (`renderCampiP2P`) con le forme vere e i giudici veri su un DOM di
     cartone, poi il riquadro vero di chi compra sul testo che e' partito."""
@@ -173411,17 +173414,17 @@ def prove_causale_sepa():
     mini = open("miniapp.html", encoding="utf-8").read()
     m = mini.replace("\r\n", "\n")
     forme = pezzo_js(m, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
-    prova("il form SEPA ha il terzo campo: facoltativo, tetto 140, segnaposto, NON ricordato", True,
-          "{k: 'causale', et: 'Causale (facoltativa)', ph: 'es. regalo Mario', "
-          "facoltativo: true, max: 140,\n            nonRicordato: true}]" in forme)
-    prova("...e il testo composto porta la riga «Causale:» solo se c'e'", True,
-          "+ (c.causale ? '\\nCausale: ' + c.causale : '')}" in forme)
+    conto = re.search(r"const FORME_DA_CONTO_P2P = [^\n]+", m).group(0) + "\n"
+    giro_ca = pezzo_js(m, "P2P_FORME_RECAPITO.filter(", "\n});\n") + "\n});\n"
+    prova("il campo: facoltativo, tetto 140, NON ricordato, e l'esempio non nomina bitcoin", True,
+          "{k: 'causale', et: 'Causale consigliata (facoltativa)', ph: 'es. Pagamento',\n"
+          "                facoltativo: true, max: 140, nonRicordato: true}" in giro_ca)
     prova("il campo del form porta il SUO maxlength, gli altri quello di sempre", True,
           "maxlength=\"' + (c.max || CAMPO_MAX_TESTO) + '\"" in
           pezzo_js(m, "function campoRecapitoP2P(c){", "\n}\n"))
     invio = pezzo_js(m, "async function inviaCampoP2P(", "\n}\n")
     prova("l'invio traslittera, mostra il convertito nel campo, poi chiama il giudice col tetto", True,
-          "if (c.k === 'causale') {\n        v = traslitteraCausaleSepaP2P(v);\n"
+          "if (c.k === 'causale' && (fr.forma === 'sepa' || fr.forma === 'bonifico-ch' || via === 'iban')) {\n        v = traslitteraCausaleSepaP2P(v);\n"
           "        if (inp) inp.value = v;           // il campo mostra il testo convertito\n"
           "        const no = giudiceCausaleSepaP2P(v, c.max);\n"
           "        if (no) { toast(no, 6000); if (inp) inp.focus(); return; }" in invio)
@@ -173432,12 +173435,12 @@ def prove_causale_sepa():
     prova("chi compra: «Copia» su causale e intestatario, riconosciuti per etichetta", True,
           "copia: !!r.copia || daIncollareP2P(r)" in
           pezzo_js(m, "function riquadroRecapitoP2P(testo, titolo, o){", "\n}\n")
-          and bool(re.search(r"const ETICHETTE_DA_INCOLLARE_P2P = /\^\(intestatario\|causale\|", m)))
+          and bool(re.search(r"const ETICHETTE_DA_INCOLLARE_P2P = /\^\(intestatario\|causale\|causale consigliata\|", m)))
     rc = pezzo_js(m, "function renderCampiP2P(", "\n}\n")
     prova("il form toglie dal ricordo i campi nonRicordato e rilegge la causale dal testo partito",
           [True, True],
           ["fr.campi.forEach(c => { if (c.nonRicordato) delete salvato.campi[c.k]; });" in rc,
-           "if (fr.forma === 'sepa' && miei.euro) {\n      const ca = causaleDaTestoP2P(miei.euro.testo);" in rc])
+           "if (miei.euro && fr.campi.some(c => c.k === 'causale')) {\n      const ca = causaleDaTestoP2P(miei.euro.testo);" in rc])
     prova("la guida dei tutorial dice le tre cose nuove", [True, True, True],
           [x in open("docs/GUIDA-P2P-PASSI.md", encoding="utf-8").read() for x in
            ("«caffè» → «caffe», e il campo mostra il testo convertito",
@@ -173469,7 +173472,11 @@ def prove_causale_sepa():
         "const testoAppuntamentoP2P = () => '', quandoDaCampoP2P = () => 0, puntoDaCampoP2P = () => null;\n"
         "const appuntamentoDaTestoP2P = () => null, valoreQuandoP2P = () => '', dataTabacchinoP2P = () => '';\n"
         + pezzo_js(m, "const esc = s => String(s ?? '').replace(", ";\n") + ";\n"
-        + forme
+        + forme + conto + giro_ca
+        + pezzo_js(m, "function viaFormaP2P(fr, valore){", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function campoInViaP2P(c, via){", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function giudiceTwintP2P(", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function giudiceIbanSvizzeroP2P(", "\n}\n") + "\n}\n"
         + pezzo_js(m, "const FORMA_CAUSALE_SEPA = ", "\n}\n") + "\n}\n"
         + pezzo_js(m, "function causaleDaTestoP2P(testo){", "\n}\n") + "\n}\n"
         + pezzo_js(m, "function giudiceCausaleSepaP2P(v, max){", "\n}\n") + "\n}\n"
@@ -173510,8 +173517,36 @@ const IBAN = 'IT60X0542811101000000123456';
   out.punteggiatura = await giro('Mario Rossi', IBAN, "Rimborso cena 12/10, Mario's (bar) ok? si: +2 - fine.");
   out.troppo = await giro('M'.repeat(200), IBAN, 'c'.repeat(100));
   out.nomeVuoto = await giro('', IBAN, 'regalo Mario');
-  out.altriForm = P2P_FORME_RECAPITO.filter(f => f.forma !== 'sepa')
-    .map(f => f.campi.map(c => c.k)).flat();
+  out.conCampo = P2P_FORME_RECAPITO.filter(f => f.campi.some(c => c.k === 'causale')).map(f => f.forma);
+  /* ogni metodo «da conto», con l'invio vero: vuota e piena */
+  const VALORI = {nome: 'Mario Rossi', iban: IBAN, tag: '@mario', tel: '+41 79 123 45 67',
+                  conto: 'mario@esempio.it'};
+  out.metodi = {};
+  for (const [nome, metodo, via, causale] of [
+      ['ch', 'Bonifico CH', '', 'caffè'], ['chNo', 'Bonifico CH', '', '50 €'],
+      ['twint', 'TWINT', '', 'caffè €'], ['revtag', 'Revolut', 'tag', 'caffè €'],
+      ['revtel', 'Revolut', 'tel', 'caffè €'], ['reviban', 'Revolut', 'iban', '50 €'],
+      ['satispay', 'Satispay', '', 'caffè €'], ['paypal', 'PayPal', '', 'caffè €'],
+      ['wise', 'Wise', '', 'caffè €']]) {
+    VALORI.iban = nome.startsWith('ch') ? 'CH9300762011623852957' : IBAN;
+    const g = async ca => {
+      for (const k in INPUT) delete INPUT[k];
+      ORD = {id: 'x', lato: 'vendo', metodi: [metodo], peer: 'p', campiMiei: {}, campiLoro: {}};
+      for (const c of formaRecapito(metodo).campi) campo(c.k, VALORI[c.k] || '');
+      if (via) campo('via', via);
+      campo('causale', ca); TOAST = []; INVIATI = []; RICORDI = [];
+      await inviaCampoP2P('euro', {});
+      return {inviati: INVIATI, ricordi: RICORDI, toast: TOAST};
+    };
+    const vuota = await g(''), piena = await g(causale);
+    const t = piena.inviati[0] || '';
+    out.metodi[nome] = {vuota: vuota.inviati[0] || '', piena: t,
+      ricordo: JSON.stringify(piena.ricordi).indexOf('causale') < 0,
+      riletta: causaleDaTestoP2P(t),
+      copia: t ? riquadroRecapitoP2P(t).indexOf('data-v="' + causaleDaTestoP2P(t) + '"') >= 0 : false};
+  }
+  for (const k in INPUT) delete INPUT[k];
+  out.vecchia = causaleDaTestoP2P('Bonifico SEPA\nCausale: di prima');
   out.giudice = ['', null, 'x'.repeat(140), 'x'.repeat(141), 'è']
     .map(v => giudiceCausaleSepaP2P(v, 140));
   out.traslittera = ['caffè', 'È', 'ß', '€', ''].map(traslitteraCausaleSepaP2P);
@@ -173528,11 +173563,16 @@ const IBAN = 'IT60X0542811101000000123456';
   ORD = {id: 'x', lato: 'vendo', metodi: ['SEPA'], peer: 'p', campiLoro: {},
          campiMiei: {euro: {testo: 'Bonifico SEPA\nIntestatario: Mario Rossi\nIBAN: ' + IBAN}}};
   renderCampiP2P(); out.formStessoSenza = valori();
+  for (const k in INPUT) delete INPUT[k];
+  ['tel', 'causale'].forEach(k => campo(k, ''));
+  ORD = {id: 'x', lato: 'vendo', metodi: ['Satispay'], peer: 'p', campiLoro: {},
+         campiMiei: {euro: {testo: 'Satispay: 333 1234567\nCausale consigliata: inviata'}}};
+  renderCampiP2P(); out.formSatispay = INPUT['p2pCampoEuro_causale'].value;
   /* chi compra */
   const html = riquadroRecapitoP2P(out.piena.inviati[0]);
   out.righe = righeRecapitoP2P(out.piena.inviati[0]);
   out.copie = (html.match(/data-v="([^"]*)"/g) || []).map(x => x.slice(8, -1));
-  out.ordine = html.indexOf('>IBAN<') >= 0 && html.indexOf('>IBAN<') < html.indexOf('>Causale<');
+  out.ordine = html.indexOf('>IBAN<') >= 0 && html.indexOf('>IBAN<') < html.indexOf('>Causale consigliata<');
   const html0 = riquadroRecapitoP2P(out.vuota.inviati[0]);
   out.copie0 = (html0.match(/data-v="([^"]*)"/g) || []).map(x => x.slice(8, -1));
   out.senzaRiga = html0.indexOf('Causale') < 0;
@@ -173553,17 +173593,17 @@ const IBAN = 'IT60X0542811101000000123456';
     prova("vuota: parte il recapito di sempre, senza la riga; il ricordo NON porta la causale",
           [[TRE], OK, RIC], [out["vuota"]["inviati"], out["vuota"]["toast"], out["vuota"]["ricordi"]])
     prova("piena: la quarta riga «Causale:» in coda, l'IBAN pulito; il ricordo tiene nome e IBAN e basta",
-          [[TRE + "\nCausale: regalo Mario"], OK, RIC],
+          [[TRE + "\nCausale consigliata: regalo Mario"], OK, RIC],
           [out["piena"]["inviati"], out["piena"]["toast"], out["piena"]["ricordi"]])
-    prova("140 caratteri passano", [TRE + "\nCausale: " + "b" * 140], out["tetto"]["inviati"])
+    prova("140 caratteri passano", [TRE + "\nCausale consigliata: " + "b" * 140], out["tetto"]["inviati"])
     prova("141 no: niente parte, la frase dice il tetto e il conto, il fuoco va al campo",
           [[], ["La causale può avere al massimo 140 caratteri: ne hai scritti 141"], "causale"],
           [out["lunga"]["inviati"], out["lunga"]["toast"], out["lunga"]["focus"]])
     ALFA = "Nella causale vanno solo lettere senza accenti, numeri, spazi e . , - / ( ) ' + ? : — togli "
     prova("«caffè per Mario» parte come «caffe per Mario», e il campo lo mostra convertito",
-          [[TRE + "\nCausale: caffe per Mario"], OK, "caffe per Mario"],
+          [[TRE + "\nCausale consigliata: caffe per Mario"], OK, "caffe per Mario"],
           [out["accenti"]["inviati"], out["accenti"]["toast"], out["accenti"]["campo"]])
-    prova("maiuscole, ç e ñ compresi", [TRE + "\nCausale: E Aa Ii Oo Uu Ee Cc Nn Uu"],
+    prova("maiuscole, ç e ñ compresi", [TRE + "\nCausale consigliata: E Aa Ii Oo Uu Ee Cc Nn Uu"],
           out["maiuscole"]["inviati"])
     prova("«perché!»: l'accento si converte, il «!» si rifiuta da solo, e il campo mostra «perche!»",
           [[], [ALFA + "«!»"], "causale", "perche!"],
@@ -173572,7 +173612,7 @@ const IBAN = 'IT60X0542811101000000123456';
           [[ALFA + "«€»"], [ALFA + "««» «»»"]],
           [out["euro"]["toast"], out["virgolette"]["toast"]])
     prova("la punteggiatura del circuito passa tutta: / , ' ( ) ? : + - .",
-          [TRE + "\nCausale: Rimborso cena 12/10, Mario's (bar) ok? si: +2 - fine."],
+          [TRE + "\nCausale consigliata: Rimborso cena 12/10, Mario's (bar) ok? si: +2 - fine."],
           out["punteggiatura"]["inviati"])
     prova("nome lungo piu' causale: oltre i 300 non si taglia in silenzio, si dice",
           [[], ["Con questa causale il recapito supera i 300 caratteri: accorciala"], "causale"],
@@ -173580,7 +173620,21 @@ const IBAN = 'IT60X0542811101000000123456';
     prova("il nome resta obbligatorio: la causale non lo sostituisce",
           [[], ["Compila: Intestatario (nome e cognome)"], "nome"],
           [out["nomeVuoto"]["inviati"], out["nomeVuoto"]["toast"], out["nomeVuoto"]["focus"]])
-    prova("gli altri metodi non hanno il campo", False, "causale" in out["altriForm"])
+    prova("il campo sta sui metodi «da conto» e su nessun altro",
+          ["twint", "bonifico-ch", "sepa", "revolut", "satispay", "paypal", "wise"], out["conCampo"])
+    MT = out["metodi"]
+    for nome in ("ch", "twint", "revtag", "revtel", "satispay", "paypal", "wise"):
+        atteso = "caffe" if nome == "ch" else "caffè €"
+        r = MT[nome]
+        prova(f"{nome}: vuota il testo di prima, piena una riga in coda, con «Copia», non ricordata",
+              [True, r["vuota"] + "\nCausale consigliata: " + atteso, atteso, True, True],
+              [bool(r["vuota"]) and "Causale" not in r["vuota"], r["piena"], r["riletta"],
+               r["copia"], r["ricordo"]])
+    prova("l'alfabeto SEPA vale sui bonifici: CH e Revolut su IBAN rifiutano «€»", ["", ""],
+          [MT["chNo"]["piena"], MT["reviban"]["piena"]])
+    prova("la riga «Causale:» delle buste di prima si rilegge ancora", "di prima", out["vecchia"])
+    prova("il form dello stesso scambio la ripresenta anche fuori dal bonifico", "inviata",
+          out["formSatispay"])
     prova("il giudice puro: vuota e null passano, 140 passa, 141 e l'accento (non convertito) no",
           ["", "", "", "La causale può avere al massimo 140 caratteri: ne hai scritti 141",
            ALFA + "«è»"], out["giudice"])
@@ -173596,7 +173650,7 @@ const IBAN = 'IT60X0542811101000000123456';
     prova("chi compra: quattro righe, la causale e' l'ultima, etichetta e valore",
           [{"testa": "Bonifico SEPA"}, {"et": "Intestatario", "v": "Mario Rossi"},
            {"et": "IBAN", "v": "IT60X0542811101000000123456"},
-           {"et": "Causale", "v": "regalo Mario"}], out["righe"])
+           {"et": "Causale consigliata", "v": "regalo Mario"}], out["righe"])
     prova("...tre «Copia»: intestatario, IBAN e causale, nell'ordine",
           [["Mario Rossi", "IT60X0542811101000000123456", "regalo Mario"], True],
           [out["copie"], out["ordine"]])

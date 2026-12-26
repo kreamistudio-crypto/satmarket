@@ -1018,7 +1018,7 @@ Revolut: chi riceve gli euro su Revolut sceglie come, con tre bottoni nel modulo
 <!-- pezzo libro-164 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (27/55)
 
-L'avviso contro il falso annullo (dal 29 novembre 2026): quando gli euro arrivano da un conto (bonifico, bonifico istantaneo, Revolut, Satispay, Wise, PayPal, TWINT), prima di liberare i sats chi vende legge: «Controlla che sia un trasferimento da conto, non un pagamento con carta: quello si può annullare dopo.» Il consiglio per chi vende: libera solo quando vedi gli euro arrivati sul conto, e se qualcosa non torna apri una disputa prima di liberare; dopo, i sats non tornano indietro. La causale la sceglie chi vende (solo nel bonifico, facoltativa): nello scambio P2P l'app non ne aggiunge una sua (con $₿aratto sì, «Pagamento», se chi vende non l'ha scritta).
+L'avviso contro il falso annullo (dal 29 novembre 2026): quando gli euro arrivano da un conto (bonifico, bonifico istantaneo, Revolut, Satispay, Wise, PayPal, TWINT), prima di liberare i sats chi vende legge: «Controlla che sia un trasferimento da conto, non un pagamento con carta: quello si può annullare dopo.» Il consiglio per chi vende: libera solo quando vedi gli euro arrivati sul conto, e se qualcosa non torna apri una disputa prima di liberare; dopo, i sats non tornano indietro. La causale consigliata (dal 26 dicembre 2026 in tutti i metodi a conto) la può scrivere chi vende, nel campo «Causale consigliata (facoltativa)» dei dati di pagamento, al più 140 caratteri: c'è per SEPA, SEPA Instant, Bonifico CH, Revolut, Satispay, PayPal, Wise e TWINT, non per contanti, PayCode, contante per posta, USDT e monete, e non nel campo unico degli scambi on-chain. Chi compra la legge coi dati di pagamento, col suo «Copia»; è un consiglio, nessuno controlla che sia stata usata. Vale per quello scambio solo, non resta salvata. Nei bonifici (anche Revolut su IBAN) ammette solo lettere, numeri, spazi e . , - / ( ) ' + ? : (gli accenti si tolgono da soli). Lasciata vuota non parte niente: nello scambio P2P l'app non ne aggiunge una sua (con $₿aratto sì, «Pagamento», se chi vende non l'ha scritta).
 
 Se chi vende chiede di annullare uno scambio coi sats già in garanzia, chi compra non è obbligato ad accettare: se ha già mandato gli euro o li vuole mandare, ha ancora «Ho inviato gli euro», e può aprire una disputa.
 
@@ -5814,3 +5814,11 @@ frase: Quando un acquisto digitale viene rimborsato, il codice (o il file) non s
 dove: Ordini, la pagina di un acquisto digitale rimborsato, riquadro «↩️ Contenuto non più disponibile».
 leva: nessuna
 pubblico: no
+
+<!-- pezzo novita-390 | novita -->
+## Novità · 2026-12-26 · causale-metodi
+
+frase: Negli scambi P2P chi vende può consigliare una causale non solo per il bonifico SEPA, ma anche per Bonifico CH, Revolut, Satispay, PayPal, Wise e TWINT. Chi compra la legge coi dati di pagamento e la copia con un tocco.
+dove: scambio P2P → «🤝 I vostri recapiti» → «Causale consigliata (facoltativa)».
+leva: nessuna
+pubblico: sì
