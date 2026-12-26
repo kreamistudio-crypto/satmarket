@@ -2386,3 +2386,9 @@ frase: Hai un negozio WooCommerce? Puoi avere solo $₿aratto nella cassa del tu
 dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «🧩 $₿aratto sul tuo sito»: «Quando mostrarlo» e «Commissione coperta da te», dopo «🔌 Prova il collegamento».
 leva: WOO_CASSA (accesa di serie; al negozio la dà un moderatore con /woo @utente cassa)
 pubblico: no
+
+## 2026-12-26 · spesa-per-la-piu-bassa
+frase: Quando paghi con $₿aratto, la cassa ti dice quanto devi spendere per avere la commissione più bassa e con quale moneta, per esempio «Se spendi da 222 a 399 €: 5,6% in USDT».
+dove: Cassa di un articolo o del carrello → «Non hai sats?»: la riga verde sotto il tasto $₿aratto, e l'etichetta «⭐ Commissione più bassa» nella tendina «Con che moneta paghi?».
+leva: SBARATTO_CONSIGLIO accesa di serie
+pubblico: no

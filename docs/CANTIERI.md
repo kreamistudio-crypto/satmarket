@@ -105658,3 +105658,17 @@ IL PREZZO. Chi compra dal sito senza Nostr, la prima volta, deve scrivere 12 par
 SCARTATO. Lasciare l'eccezione e scrivere in cassa «in Telegram costa meno»: chi compra pagherebbe comunque di più.
 
 PROVATO sul PC (Windows). `prove_non_hai_sats_onchain`, `prove_metodi_in_cassa` e `prove_backup_obbligato` in node, con le controprove rosse, con e senza coincurve. La suite severa intera è girata a pezzi, quasi tutta sull'albero di prima del rebase (develop b3fe8458); dopo i rebase su 8d637e8b e 5deb12ad sono rigirate le sezioni toccate e quelle che leggono documenti, lingue e plugin. I 215 collaudi senza coincurve, metà prima e metà dopo il rebase. I rossi rimasti sono gli stessi di develop sulla stessa macchina: permessi 0600, WinError 206, `prove_bitpost_gift_card`, `collaudo_sentinella`, `collaudo_limiti_richieste`, `collaudo_onchain_ordine` (0600). `collaudo_campagna_p2p_tutti` andava fuori tempo in compagnia, da solo è verde. Una volta, col PC pieno, sono state rosse `prove_fatture_scadute` e `prove_moderazione_p2p`; rigirate sono verdi, la causa non l'ho trovata. MAI visto su un telefono, mai pagato con soldi veri.
+
+## $₿aratto: la cassa dice quanto spendere per la commissione della home (26 dic 2026, cantiere spesa-per-il-5, #113; Andrea: «come faccio ad ottenere quella scontistica lì? Non lo capisco io dalla schermata»)
+
+IL CASO. Articolo da 30 €. La home diceva «Da +5,2%», la cassa in USDT 15,2%, il filo di luce «10,9% · in euro». Il 5,2% era un ordine Lightning in USDT da 250 a 450 USDT: a 30 € non si può avere, ma nessuno lo diceva. Dall'11 dicembre il filo, se un'altra moneta costa meno GIÀ adesso, si ferma lì (chiesto da Andrea), e il gradino più basso spariva. Non era un errore di conto.
+
+LA CURA. Sotto il filo una riga verde: «Se spendi da 222 a 399 €: 5,6% in USDT». L'intervallo e non la sola cifra di partenza, perché Andrea ha visto «237 USDT» e ha detto che la gente l'avrebbe letta come obbligatoria; e non «a partire da», perché l'ordine ha anche un massimo e sopra si torna al 15%. In euro, per confrontarla col prezzo. I due capi si cercano col conto vero della cassa (`sbarattoFinDove`), dentro il tetto di $₿aratto. Il tocco apre il foglio «Riempi il carrello»; lo slide resta com'era. Nella tendina «Con che moneta paghi?» l'etichetta «⭐ Commissione più bassa: …» sulla moneta giusta (Andrea: «inventati un'etichetta… Fai tu»), anche se per quella cifra non la vende nessuno. La riga guarda tutti i metodi, anche con una rete già toccata in cassa.
+
+LE SOGLIE. Solo se si scende di almeno 3 punti sotto la moneta più economica di adesso, la stessa regola del filo. Il numero può stare qualche decimo sopra la home (5,6 contro 5,2): Mostro vuole la cifra intera.
+
+SCARTATO. Contare in home le sole offerte in euro: Andrea ha detto no lo stesso giorno. Togliere lo «subito» dal filo: lo aveva chiesto lui.
+
+PROVATO. Il caso rifatto con la pagina vera in Chromium e il libro pubblico di quel momento (i salvadanai, che si leggono solo da dentro, finti: escono 15,2% e 10,9%, gli stessi numeri di Andrea), in chiaro e in scuro. `prove_sbaratto_consiglio` e `prove_sbaratto_crypto` con le controprove rosse; `prove.py --dai-file` in quattro pezzi nel contenitore cloud. Andrea ha rinunciato alle foto («fai pure tutto tu»).
+
+DA GUARDARE dopo la promozione: la riga e la tendina su un telefono vero.

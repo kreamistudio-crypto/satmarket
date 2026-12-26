@@ -251127,7 +251127,7 @@ console.log(JSON.stringify(r));
            ": 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' · gratis')"
            in _fn_js(mini, "function renderViaEuro(){"),
            "viaEuroOffertePiene(viaEuroSats)" in _fn_js(mini, "function renderSbCrypto(){"),
-           "viaEuroOffertePiene(sats)" in _fn_js(mini, "function sbarattoConsiglio(sats, o, conSubito){")])
+           "viaEuroOffertePiene(sats)" in _fn_js(mini, "function sbarattoConsiglio(sats, o, conSubito, diTutte){")])
     # (18 dic 2026, revisione del ban) la cassa di $₿aratto non prende
     # l'ordine del libro di chi e' sospeso
     prend = _fn_js(mini, "function viaEuroOrdiniPrendibili(){")
@@ -271411,13 +271411,15 @@ const viaEuroMetodiDi = () => ['SEPA Instant', 'Satispay', 'Revolut'];
 """ + _riga_js(mini, "const P2P_CROCE_CH = ")
         + _riga_js(mini, "const VIA_EURO_NOMI = ")
         + _fn_js(mini, "function viaEuroIcoValuta(cod){")
-        + _fn_js(mini, "function sbCryptoRigaVuota(valuta){")
-        + _fn_js(mini, "function sbCryptoRigaFiat(o, on, destra){")
+        + _fn_js(mini, "function sbCryptoRigaVuota(valuta, top){")
+        + _fn_js(mini, "function sbCryptoRigaFiat(o, on, destra, top){")
         + _fn_js(mini, "function sbCryptoControvalore(o, valuta){")
         + _fn_js(mini, "function renderSbCrypto(){")
         + r"""
 const out = {};
 OFF = {fiat: null, crypto: {USDT: {fiat: 'USDT', euro: 96}}};
+let META = null;
+const viaEuroECrypto = c => c === 'USDT' || c === 'ETH', sbarattoMeta = () => META, sbarattoMetaTesto = c => 'META ' + c.valuta;
 renderSbCrypto(); out.senza = [ELS.sbCryptoTit.textContent, ELS.sbCryptoCorpo.innerHTML];
 // con l'euro (al 20%) la tendina e' la stessa, e l'euro sta al suo posto:
 // dopo l'USDT al 16%, prima dell'ETH al 25%, e si tocca
@@ -271431,6 +271433,17 @@ out.con = [ELS.sbCryptoTit.textContent, cc.indexOf('nessuna offerta') >= 0,
 // IL CONTROVALORE (11 dic 2026, Andrea): sotto ogni crypto «≈ N €», non sull'euro
 out.cv = [(cc.match(/96 USDT<\/b><small>([^<]*)</) || [])[1], (cc.match(/99 ETH<\/b><small>([^<]*)</) || [])[1],
           (cc.match(/92 EUR<\/b><small>([^<]*)</) || [])[1]];
+// L'ETICHETTA (26 dic 2026, #113): senza niente da raggiungere sulla prima;
+// sennò sulla moneta della commissione piu' bassa, anche se adesso non c'e'
+const righe = () => ELS.sbCryptoCorpo.innerHTML.split('class="sb-cry-riga').slice(1)
+  .filter(x => x.indexOf('sb-cry-top') > 0).map(x => [(x.match(/<b>([^<]*)</) || [])[1],
+    (x.match(/sb-cry-top">([^<]*)</) || [])[1], x.indexOf('onclick') > 0]);
+out.top = [righe()];
+META = {valuta: 'ETH', metodi: []}; renderSbCrypto(); out.top.push(righe());
+OFF = {fiat: OFF.fiat, crypto: {USDT: OFF.crypto.USDT}}; renderSbCrypto(); out.top.push(righe());
+META = {valuta: 'EUR', metodi: []}; OFF = {fiat: null, crypto: OFF.crypto}; renderSbCrypto(); out.top.push(righe());
+out.top.push(ELS.sbCryptoCorpo.innerHTML.indexOf('nessuna offerta'));
+META = null; renderSbCrypto(); out.top.push(righe());
 console.log(JSON.stringify(out));
 """)
     ot = _node_banco(banco_t)
@@ -271454,10 +271467,15 @@ console.log(JSON.stringify(out));
               "gli USDT, «≈ 336.600 €» sotto gli ETH, sull'euro solo la commissione",
               ["≈ 89 € · commissione +16%", "≈ 336.600 € · commissione +25%", "commissione +20%"],
               ot.get("cv"))
+        prova("L'ETICHETTA DELLA PIU' CONVENIENTE (26 dic 2026, #113, Andrea): sulla prima se "
+              "spendere di piu' non serve; sennò sulla moneta della commissione piu' bassa, anche "
+              "spenta in fondo se per questa cifra non c'e' (crypto o euro); con una riga sola niente",
+              [[["USDT", "⭐ Commissione più bassa", True]], [["ETH", "META ETH", True]],
+               [["ETH", "META ETH", False]], [["Euro", "META EUR", False]], -1, []], ot.get("top"))
         otc = _node_banco(banco_t.replace("    const cv = sbCryptoControvalore(o, viaEuroValuta());", "    const cv = '';"))
         prova("controprova: senza il controvalore la riga direbbe solo la commissione",
               "commissione +16%", ((otc or {}).get("cv") or [""])[0])
-        ot2 = _node_banco(banco_t.replace("    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta()));", ";"))
+        ot2 = _node_banco(banco_t.replace("    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta(), top(viaEuroValuta())));", ";"))
         prova("controprova: senza la riga spenta chi paga non saprebbe che in euro non c'e' niente",
               False, "nessuna offerta adesso" in ((ot2 or {}).get("senza") or ["", ""])[1])
     # --- 5) SENZA EURO LA PIU' CONVENIENTE (11 dic 2026, Andrea: «la prima
@@ -272337,7 +272355,7 @@ out.Fneg = ELS.sbCommCorpo.innerHTML.indexOf('<b>−1%</b> è quanto paghi in me
 // G) il filo: 14% a sinistra, 5% e la cifra a destra, lo scorrimento e il tocco
 const f = sbarattoFilo(57000, o57, 'cassa');
 out.G = [f.indexOf('<span class="sb-filo-ora">14%</span>') > 0,
-         f.indexOf('>5,8% <em>· 103 €</em></button>') > 0,
+         f.indexOf('>5,8% <em>· da 103 €</em></button>') > 0,
          f.indexOf('onpointerdown="sbFiloGiu(event)"') > 0,
          f.indexOf('onclick="apriSbarattoConsiglio()"') > 0,
          /--sb-filo-p:55%/.test(f)];
@@ -272428,7 +272446,42 @@ apriSbarattoConsiglio();
 myViaEuroCrypto = false; apriSbarattoConsiglio(); myViaEuroCrypto = true;
 out.Kgesti = [aperte.slice(), ELS.sbConsiglioTit.innerHTML];
 out.Kpacco = sbarattoFilo(77000, oK, 'pacco');
-offertaFinta = null; offerteSubito = null;
+// M) LA STRADA PER IL NUMERO DELLA HOME (26 dic 2026, #113, Andrea: 30 € in
+//    USDT al 15,2%, il filo dice «10,9% · in euro», la home «Da +5,2%»): nel
+//    libro un USDT al 3% da 250 a 450. Sotto il filo la riga con l'intervallo,
+//    e il suo tocco apre il foglio del carrello, non la tendina
+libroI = [{id: 'm', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'],
+           premium: 3, euro: 250, euroMax: 450}];
+let usdtSempre = true, euroPct = 1.109;
+offertaFinta = (sats, valuta) => {
+  if (valuta === 'EUR') return {euro: Math.ceil(sats * PER * euroPct * 100 - 1e-9) / 100, fiat: 'EUR'};
+  if (valuta !== 'USDT') return null;
+  const e = Math.ceil(sats * PER * 1.005 / (0.97 * 0.985) - 1e-9);
+  if (e >= 250 && e <= 450) return {euro: e, fiat: 'USDT', metodi: ['USDT (Ethereum)']};
+  return usdtSempre ? {euro: Math.ceil(sats * PER * 1.152 * 100 - 1e-9) / 100, fiat: 'USDT', metodi: ['USDT (Tron)']} : null;
+};
+const oM = viaEuroOffertaIn(30000, 'USDT');
+const testo = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+out.M = testo(sbarattoFilo(30000, oM, 'cassa'));
+const quanteAperte = aperte.length;
+apriSbarattoConsiglio(sbarattoMetaVista);
+out.Mfoglio = [testo(ELS.sbConsiglioTit.innerHTML), testo(ELS.sbConsiglioCorpo.innerHTML), aperte.length - quanteAperte];
+apriSbarattoConsiglio();
+out.Mslide = aperte.length - quanteAperte;
+out.Mtendina = sbarattoMetaVista && sbarattoMetaTesto(sbarattoMetaVista, 'tendina');
+// i capi sono veri: ai due capi il 5%, un passo fuori no
+const finoM = sbarattoMetaVista ? sbarattoMetaVista.finoU : 0;
+out.Mcapi = [221, 238, finoM, finoM + 2].map(e => {
+  viaEuroCarrello = true; const c = sbarattoCostoPct(e * 1000, 'USDT', true); viaEuroCarrello = false; return !!c && c.pct < 6; });
+// il tetto di $₿aratto accorcia l'intervallo
+myViaEuroMax = 300; out.Mtetto = (sbarattoMeta(30000, oM) || {}).finoU; myViaEuroMax = 0;
+// chi e' gia' dentro l'intervallo non ha niente da raggiungere
+out.Mdentro = sbarattoFilo(300000, viaEuroOffertaIn(300000, 'USDT'), 'cassa');
+// l'euro di adesso all'8%: due punti e mezzo in meno non bastano
+euroPct = 1.08; out.Mpoco = sbarattoMeta(30000, oM); euroPct = 1.109;
+// un'offerta senza massimo: «in su»
+out.Msu = sbarattoMetaTesto({poi: 5, cifraU: 222, finoU: 0, segnoU: '€', valuta: 'CHF'});
+libroI = []; offertaFinta = null; offerteSubito = null;
 console.log(JSON.stringify(out));
 """.replace("__BLOCCO__", blocco)
     r = _node_banco(js)
@@ -272467,7 +272520,7 @@ console.log(JSON.stringify(out));
               "<p>Cambia ogni momento con le offerte del P2P. Con importi più alti trovi spesso offerte migliori.</p>"
               "<p class=\"sb-comm-verde\">Se il bollino è verde, paghi meno che in sats.</p>"
               and r.get("Fapre") == ["open", "open"] and r.get("Fneg"))
-        prova("il filo: 14% a sinistra, «5,8% · 103 €» a destra, il pallino "
+        prova("il filo: 14% a sinistra, «5,8% · da 103 €» a destra, il pallino "
               "a meta' strada, lo scorrimento e il tocco", [True] * 5, r.get("G"))
         prova("...il foglio coi testi approvati, il negozio di chi vende",
               ["Paghi il <span class=\"sb-comm-g\">5,8%</span> invece del 14%",
@@ -272485,6 +272538,26 @@ console.log(JSON.stringify(out));
         rPiu = _node_banco(js.replace("    + (typeof myCarrelloPiuNegozi !== 'undefined' && myCarrelloPiuNegozi\n", "    + (false\n"))
         prova("controprova: senza la riga nuova il foglio direbbe solo il negozio di Luca", True,
               "o da altri negozi" not in ((rPiu or {}).get("Gpiu") or "") and bool((rPiu or {}).get("Gpiu")))
+        prova("LA STRADA PER IL NUMERO DELLA HOME (26 dic 2026, #113): sotto il filo che "
+              "dice «in euro» la riga con l'intervallo di spesa e la moneta",
+              "15,2% 10,9% · in euro Se spendi da 237 a 427 €: 5,6% in USDT", r.get("M"))
+        prova("...il tocco apre il foglio con quanto aggiungere, lo slide sempre la tendina",
+              [["Paghi il 5,6% invece del 15,2%", "L'offerta più conveniente vale se spendi da 237 a "
+                "427 €. Aggiungi altri 207&nbsp;€ di articoli dal negozio di Luca e la commissione scende al 5,6%.", 0], 1],
+              [r.get("Mfoglio"), r.get("Mslide")])
+        prova("...l'etichetta della tendina", "⭐ Commissione più bassa: 5,6% se spendi da 237 a 427 €",
+              r.get("Mtendina"))
+        prova("...i capi sono quelli veri dell'offerta, e il tetto di $₿aratto li accorcia",
+              [[False, True, True, False], 300], [r.get("Mcapi"), r.get("Mtetto")])
+        prova("...niente riga a chi e' gia' dentro, ne' per meno di tre punti sotto la moneta "
+              "piu' economica di adesso; senza massimo «in su»",
+              ["", None, "Se spendi da 222 € in su: 5% in CHF"], [r.get("Mdentro"), r.get("Mpoco"), r.get("Msu")])
+        rM = _node_banco(js.replace("    + '</div>' + meta;", "    + '</div>';")) or {}
+        prova("controprova: senza la riga in cassa del 5% non parlerebbe nessuno",
+              "15,2% 10,9% · in euro", rM.get("M"))
+        rM2 = _node_banco(js.replace("if (basta(s)) giu = s; else su = s;", "giu = s;")) or {}
+        prova("controprova: senza cercare il massimo la riga prometterebbe il 5% a qualunque spesa",
+              True, "in su" in (rM2.get("M") or ""))
         prova("...«Riempi il carrello»: dalla cassa di un articolo apre il "
               "carrello, da quella del carrello ci torna, nel carrello si resta",
               ["chiudi", "pacco", "chiudi", "indietro", "chiudi"], r.get("Ggesti"))
@@ -272534,7 +272607,7 @@ console.log(JSON.stringify(out));
                lc.endswith("<div class=\"sb-comm-tab-nota\">Le altre monete le scegli nella tendina "
                            "sopra il tasto.</div></div>"),
                "partono da" in lc])
-        rL = _node_banco(js.replace("    const meglio = migliore(punti.filter(q => q.v === valuta)) || migliore(punti);",
+        rL = _node_banco(js.replace("    const meglio = (!diTutte && migliore(punti.filter(q => q.v === valuta))) || migliore(punti);",
                                     "    const meglio = migliore(punti);"))
         prova("controprova: senza la tua moneta prima il filo salterebbe all'USDT", "USDT",
               ((rL or {}).get("L") or [0, ""])[1])

@@ -15156,6 +15156,15 @@
   .sb-cry-riga:first-of-type{border-top:0}
   .sb-cry-riga.on{background:var(--sats-soft);border-radius:12px}
   .sb-cry-riga.vuota{opacity:.55;cursor:default}
+  /* l'etichetta della moneta piu' conveniente (26 dic 2026): sotto, a tutta riga */
+  .sb-cry-riga{flex-wrap:wrap}
+  .sb-cry-riga.meta{opacity:1}
+  .sb-cry-top{flex:0 0 calc(100% - 38px);margin-left:38px;box-sizing:border-box;padding:4px 10px;border-radius:10px;font-size:12px;font-weight:800;line-height:1.25;
+    color:var(--sb-meta);background:rgba(34,197,94,.14)}
+  :root{--sb-meta:#15803D}
+  html[data-tema="scuro"]{--sb-meta:#4ADE80}
+  .sb-meta{display:block;width:100%;margin:2px 0 0;padding:6px 4px;border:0;background:none;cursor:pointer;
+    font:inherit;font-size:12.5px;font-weight:700;text-align:center;color:var(--sb-meta)}
   .sb-ling-moneta.spenta{opacity:.45}
   /* $₿aratto sotto la cifra minima (12 dic 2026, bozze A e B approvate) */
   .btn-sbaratto.spento{cursor:default;color:var(--muted);border-color:var(--line);box-shadow:none;opacity:.75}
@@ -20685,20 +20694,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '230fad62e2';
+const LINGUA_VER = 'faeb16cce4';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '2c1effd45f';
+const LINGUA_VER_ES = 'ffabec63ff';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '9433773ee7';
-const LINGUA_VER_FR = '714f268e80';
+const LINGUA_VER_DE = '145cb5f1d4';
+const LINGUA_VER_FR = '23f0dd6e76';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -111735,8 +111744,11 @@ function sbarattoConsiglioCifre(sats, valuta){
    SUBITO (11 dic 2026, Andrea: lo swipe al 6,5% apre la tendina quando il
    6,5% c'e' gia' adesso): con `conSubito`, se un'altra moneta costa meno
    GIA' a questa cifra, {subito: true, ora, poi, sats, valuta, altra: true}:
-   niente da aggiungere, basta cambiare moneta */
-function sbarattoConsiglio(sats, o, conSubito){
+   niente da aggiungere, basta cambiare moneta.
+   DI TUTTE (26 dic 2026): con `diTutte` la piu' bassa di ogni moneta e di
+   ogni metodo, non prima la tua, con fin dove vale (`finoU`): la usa
+   `sbarattoMeta` */
+function sbarattoConsiglio(sats, o, conSubito, diTutte){
   if (!mySbarattoConsiglio || !(sats > 0) || !o) return null;
   const valuta = viaEuroFiat(o);
   const per = viaEuroPerSat(valuta);
@@ -111771,7 +111783,7 @@ function sbarattoConsiglio(sats, o, conSubito){
     for (const p of tutte) {
       const giu = sotto[p.v] || sats;
       sotto[p.v] = p.s;
-      const c = sbarattoCostoPct(p.s, p.v);
+      const c = sbarattoCostoPct(p.s, p.v, !!diTutte);
       if (!c || c.pct > ora.pct - SBARATTO_CONSIGLIO_PUNTI) continue;
       punti.push({pct: c.pct, s: p.s, v: p.v, giu: giu});
     }
@@ -111782,7 +111794,7 @@ function sbarattoConsiglio(sats, o, conSubito){
     /* IL GRADINO NELLA TUA MONETA (11 dic 2026, Andrea: «ti deve essere
        indicato il prossimo step più economico di quella valuta»): prima la
        moneta di adesso; un'altra solo se nella tua non c'e' niente */
-    const meglio = migliore(punti.filter(q => q.v === valuta)) || migliore(punti);
+    const meglio = (!diTutte && migliore(punti.filter(q => q.v === valuta))) || migliore(punti);
     if (!meglio) return null;
     /* la spesa piu' piccola che ci arriva, fra la prova prima e questa */
     const fai = (m, fino) => {
@@ -111791,9 +111803,9 @@ function sbarattoConsiglio(sats, o, conSubito){
       const basta = c => c && c.pct <= fino;
       while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
         const mezzo = Math.floor((giu + su) / 2);
-        if (basta(sbarattoCostoPct(mezzo, v))) su = mezzo; else giu = mezzo;
+        if (basta(sbarattoCostoPct(mezzo, v, !!diTutte))) su = mezzo; else giu = mezzo;
       }
-      const poi = sbarattoCostoPct(su, v) || m;
+      const poi = sbarattoCostoPct(su, v, !!diTutte) || m;
       /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la spesa si dice
          in euro: «1 ETH in piu'» all'insu' non avrebbe senso */
       const perV = v === valuta ? per : viaEuroPerSat(v);
@@ -111815,6 +111827,7 @@ function sbarattoConsiglio(sats, o, conSubito){
     };
     const c = fai(meglio, meglio.pct + 0.5);
     if (!c) return null;
+    if (diTutte) return sbarattoFinDove(c, Math.max(c.poi, meglio.pct + 0.5));
     /* LE ALTRE MONETE PIU' CONVENIENTI PRIMA (11 dic 2026, Andrea: «deve
        mostrare tutte le offerte più convenienti prima di arrivare a quella
        cifra lì della stessa valuta. Per esempio in ETH c'è il 5% già da 200,
@@ -111834,6 +111847,64 @@ function sbarattoConsiglio(sats, o, conSubito){
     return c;
   } finally { viaEuroCarrello = prima; viaEuroSoloIntervallo = primaI; }
 }
+/* FIN DOVE VALE (26 dic 2026, Andrea: «la gente così pensa che deve spendere
+   per forza 237 USDT. Non capisce che è un intervallo»): la spesa piu' grande
+   a cui la commissione resta entro `soglia` (un ordine ha anche un massimo, e
+   oltre si torna a pagare di piu'), al 5% per volta e poi in mezzo, mai oltre
+   il tetto in euro. Aggiunge `finoU` in euro (franchi in Svizzera), 0 = non
+   finisce, e le reti (`metodi`); null = i due capi sono la stessa cifra. Si
+   chiama da dentro il consiglio, con le regole del carrello accese */
+function sbarattoFinDove(c, soglia){
+  const eur = viaEuroPerSat('EUR'), perU = viaEuroPerSat(c.segnoU === 'CHF' ? 'CHF' : 'EUR');
+  if (!(perU > 0)) return null;
+  const tetto = myViaEuroMax > 0 && eur > 0 ? Math.floor(myViaEuroMax / eur) : 0;
+  const basta = s => { const x = sbarattoCostoPct(s, c.valuta, true); return !!x && x.pct <= soglia; };
+  let giu = c.sats, su = 0;
+  for (let k = 0; k < 80 && !su; k++) {
+    const s = tetto ? Math.min(tetto, Math.ceil(giu * 1.05)) : Math.ceil(giu * 1.05);
+    if (s <= giu) { su = giu + 1; break; }
+    if (basta(s)) giu = s; else su = s;
+  }
+  while (su - giu > Math.max(1, Math.floor(c.sats / 2000))) {
+    const mezzo = Math.floor((giu + su) / 2);
+    if (basta(mezzo)) giu = mezzo; else su = mezzo;
+  }
+  const finoU = su ? Math.floor(giu * perU + 1e-9) : 0;
+  if (su && finoU <= c.cifraU) return null;
+  const o = viaEuroOffertaIn(c.sats, c.valuta);
+  return Object.assign(c, {altre: [], finoU: finoU, metodi: (o && o.metodi) || []});
+}
+/* LA STRADA PER IL NUMERO DELLA HOME (26 dic 2026, #113; Andrea, 30 € in
+   USDT: «mi dice commissione 15,2%. Poi c'è lo slide sotto che mi porta al
+   10,9... come faccio ad ottenere quella scontistica lì? Non lo capisco io
+   dalla schermata»). La home dice «Da +5,2%», l'offerta piu' bassa di tutte a
+   qualunque cifra; il filo, se un'altra moneta costa meno GIA' adesso, dice
+   solo quella, e del 5% in cassa non parlava nessuno. Qui: la commissione piu'
+   bassa di tutte le monete spendendo di piu' e l'intervallo di spesa in cui
+   vale, solo se scende di almeno tre punti sotto la piu' economica di adesso.
+   Il consiglio + {finoU, metodi}, o null */
+function sbarattoMeta(sats, o){
+  const c = sbarattoConsiglio(sats, o, false, true);
+  if (!c) return null;
+  const x = typeof viaEuroOffertePiene === 'function' ? viaEuroOffertePiene(sats) : viaEuroOfferte(sats);
+  for (const a of Object.values(x.crypto || {}).concat(x.fiat || [])) {
+    const p = sbarattoPctDi(a, sats);
+    if (p && c.poi > p.pct - SBARATTO_CONSIGLIO_PUNTI) return null;
+  }
+  return c;
+}
+/* PURA: la commissione piu' bassa e per quali spese, nei tre posti che la
+   dicono: la riga sotto il filo, l'etichetta della tendina, il foglio */
+function sbarattoMetaTesto(c, dove){
+  const pct = sbarattoPctTesto(c.poi), da = c.finoU ? String(c.cifraU) : c.cifraU + ' ' + esc(c.segnoU);
+  const a = c.finoU + ' ' + esc(c.segnoU);
+  const moneta = c.valuta === 'CHF' ? 'CHF' : esc(sbarattoNomeMoneta(c.valuta));
+  if (dove === 'tendina') return c.finoU ? `⭐ Commissione più bassa: ${pct} se spendi da ${da} a ${a}`
+    : `⭐ Commissione più bassa: ${pct} se spendi da ${da} in su`;
+  if (dove === 'foglio') return c.finoU ? `L'offerta più conveniente vale se spendi da ${da} a ${a}.`
+    : `L'offerta più conveniente vale se spendi da ${da} in su.`;
+  return c.finoU ? `Se spendi da ${da} a ${a}: ${pct} in ${moneta}` : `Se spendi da ${da} in su: ${pct} in ${moneta}`;
+}
 /* PURA: il nome corto di una moneta di $₿aratto («USDT», «ETH», «euro», «franchi») */
 function sbarattoNomeMoneta(v){
   if (v === 'CHF') return 'franchi';
@@ -111843,6 +111914,7 @@ function sbarattoNomeMoneta(v){
 /* L'ultimo bollino e l'ultimo filo disegnati: li leggono i due fogli */
 let sbarattoCommVista = null;     // {pct}
 let sbarattoConsiglioVisto = null; // il consiglio del filo, + {dove}
+let sbarattoMetaVista = null;      // la riga sotto il filo (26 dic 2026), + {dove}
 /* IL BOLLINO, sopra il tasto nero (a destra, come la bozza approvata) */
 function sbarattoCommBollino(o, sats){
   if (!mySbarattoConsiglio) return '';
@@ -111876,7 +111948,12 @@ function apriSbarattoCommissione(){
 function sbarattoFilo(sats, o, dove){
   /* in cassa la moneta si cambia sopra il tasto: lo «subito» solo li' */
   const c = sbarattoConsiglio(sats, o, dove !== 'pacco');
-  if (!c) return '';
+  /* (26 dic 2026) sotto, per quali spese vale la commissione piu' bassa */
+  const m = sbarattoMeta(sats, o);
+  sbarattoMetaVista = m && Object.assign({dove: dove}, m);
+  const meta = m ? '<button type="button" class="sb-meta" onclick="apriSbarattoConsiglio(sbarattoMetaVista)">'
+    + sbarattoMetaTesto(m) + '</button>' : '';
+  if (!c) { sbarattoConsiglioVisto = sbarattoMetaVista; return meta; }
   sbarattoConsiglioVisto = Object.assign({dove: dove}, c);
   const fatto = c.subito ? 50 : Math.max(6, Math.min(90, Math.round(100 * sats / c.sats)));
   return '<div class="sb-filo" style="--sb-filo-p:' + fatto + '%">'
@@ -111886,8 +111963,8 @@ function sbarattoFilo(sats, o, dove){
     +   '<span class="sb-filo-punta"><span class="sb-filo-scia"></span></span></div></div>'
     + '<button type="button" class="sb-filo-poi" onclick="apriSbarattoConsiglio()">'
     +   sbarattoPctTesto(c.poi) + ' <em>· ' + (c.subito ? 'in ' + esc(sbarattoNomeMoneta(c.valuta))
-          : c.cifra + ' ' + esc(c.segno)) + '</em></button>'
-    + '</div>';
+          : 'da ' + c.cifra + ' ' + esc(c.segno)) + '</em></button>'
+    + '</div>' + meta;
 }
 /* LO SCORRIMENTO: il pallino segue il dito; arrivato in fondo apre il
    foglio, lasciata prima torna al suo posto. Il tocco sul 5% fa lo stesso. */
@@ -111917,8 +111994,8 @@ function sbFiloGiu(ev){
   sposta(ev);
 }
 /* IL FOGLIO DEL FILO (testi approvati da Andrea il 9 dic 2026) */
-function apriSbarattoConsiglio(){
-  const c = sbarattoConsiglioVisto;
+function apriSbarattoConsiglio(meta){
+  const c = meta || sbarattoConsiglioVisto;   // la riga sotto il filo apre il suo
   if (!c) return;
   /* SUBITO: il 6,5% c'e' gia' in un'altra moneta, si apre la tendina (con
      la sola coppia euro|USDT, senza tendina, si passa a quella moneta) */
@@ -111942,7 +112019,8 @@ function apriSbarattoConsiglio(){
      2026, Andrea: «mettimelo in maniera ordinata») al posto di «partono da» */
   const tab = c.altre && c.altre.length;
   el('sbConsiglioCorpo').innerHTML =
-      (tab ? '' : '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.cifraU) + '.</p>')
+      (tab ? '' : meta ? '<p>' + sbarattoMetaTesto(c, 'foglio') + '</p>'
+        : '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.cifraU) + '.</p>')
     + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.mancaU)
     /* IL CARRELLO CON PIU' NEGOZI (11 dic 2026 sera, Andrea in produzione:
        «perché qui dice aggiungi gli articoli dal negozio di Bobby? Non
@@ -113215,10 +113293,10 @@ function sbCryptoComm(p){
 function renderSbCrypto(){
   const box = el('sbCryptoCorpo');
   if (!box) return false;
-  const riga = (cod, on, sotto, destra) => '<button type="button" class="sb-cry-riga' + (on ? ' on' : '')
+  const riga = (cod, on, sotto, destra, top) => '<button type="button" class="sb-cry-riga' + (on ? ' on' : '')
     + '" onclick="sbCryptoScegli(\'' + esc(cod) + '\')">' + viaEuroIcoCrypto(cod)
     + '<span class="sb-cry-nome"><b>' + esc(viaEuroNomeCrypto(cod)) + '</b><small>' + esc(sotto) + '</small></span>'
-    + destra + '</button>';
+    + destra + (top || '') + '</button>';
   if (sbCryptoDove === 'profilo') {
     if (el('sbCryptoTit')) el('sbCryptoTit').textContent = 'Con che crypto paghi?';
     const tutte = viaEuroMonete();
@@ -113249,13 +113327,26 @@ function renderSbCrypto(){
     const sotto = [cv, p ? sbCryptoComm(p.pct) : ''].filter(Boolean).join(' · ');
     return '<span class="sb-cry-cif"><b>' + esc(viaEuroCifra(o)) + ' ' + esc(viaEuroSegno(o)) + '</b>'
       + (sotto ? '<small>' + sotto + '</small>' : '') + '</span>'; };
+  /* L'ETICHETTA DELLA PIU' CONVENIENTE (26 dic 2026, #113; Andrea:
+     «inventati un'etichetta per dire quella più conveniente, così la gente sa
+     che... si raggiunge con quella valuta in quell'intervallo lì»): sulla
+     moneta della commissione piu' bassa spendendo di piu', con le spese in cui
+     vale, anche se per questa cifra non la vende nessuno (in fondo, senza
+     tocco); se spendere di piu' non serve, sulla prima della lista */
+  const meta = typeof sbarattoMeta === 'function' ? sbarattoMeta(viaEuroSats, ora) : null;
+  const top = (v, i) => (meta ? meta.valuta === v : i === 0 && ordine.length > 1)
+    ? '<span class="sb-cry-top">' + (meta ? sbarattoMetaTesto(meta, 'tendina') : '⭐ Commissione più bassa') + '</span>' : '';
   box.innerHTML = '<div class="sb-cry-sotto">Chi vende sats adesso per questa cifra. La più conveniente è in cima.</div>'
-    + ordine.map(c => {
-      const o = tutte[c];
-      if (c === FIAT) return sbCryptoRigaFiat(o, viaEuroFiat(o) === oraCod, destra(o));
-      return riga(c, c === oraCod, viaEuroRetiDette(o.metodi), destra(o));
+    + ordine.map((c, i) => {
+      const o = tutte[c], t = top(viaEuroFiat(o), i);
+      if (c === FIAT) return sbCryptoRigaFiat(o, viaEuroFiat(o) === oraCod, destra(o), t);
+      return riga(c, c === oraCod, viaEuroRetiDette(o.metodi), destra(o), t);
     }).join('')
-    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta()));
+    + (meta && !ordine.some(c => viaEuroFiat(tutte[c]) === meta.valuta) && viaEuroECrypto(meta.valuta)
+      ? '<div class="sb-cry-riga vuota meta" aria-disabled="true">' + viaEuroIcoCrypto(meta.valuta) + '<span class="sb-cry-nome"><b>'
+        + esc(viaEuroNomeCrypto(meta.valuta)) + '</b><small>' + esc(viaEuroRetiDette(meta.metodi)) + '</small></span>'
+        + top(meta.valuta) + '</div>' : '')
+    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta(), top(viaEuroValuta())));
   return true;
 }
 /* PURA: «≈ 98 €» di un'offerta in un'altra moneta (la sua cifra fatta sats
@@ -113269,24 +113360,24 @@ function sbCryptoControvalore(o, valuta){
   return '≈ ' + Math.round(x / pm * pv).toLocaleString('it-IT') + ' ' + (v === 'CHF' ? 'CHF' : '€');
 }
 /* la riga dell'euro (o dei franchi) CON un'offerta: si tocca come le crypto */
-function sbCryptoRigaFiat(o, on, destra){
+function sbCryptoRigaFiat(o, on, destra, top){
   const chf = viaEuroFiat(o) === 'CHF';
   const metodi = (o.metodi || []).map(m => (typeof VIA_EURO_NOMI === 'object' && VIA_EURO_NOMI[m]) || m);
   return '<button type="button" class="sb-cry-riga' + (on ? ' on' : '') + '" onclick="sbCryptoScegli(\'fiat\')">'
     + (typeof viaEuroIcoValuta === 'function' ? viaEuroIcoValuta(chf ? 'CHF' : 'EUR') : '')
     + '<span class="sb-cry-nome"><b>' + (chf ? 'Franchi' : 'Euro') + '</b><small>' + esc(metodi.join(', ')) + '</small></span>'
-    + destra + '</button>';
+    + destra + (top || '') + '</button>';
 }
 /* PURA: la riga spenta della valuta senza offerte (euro o franchi), coi
    suoi metodi veloci; non si tocca */
-function sbCryptoRigaVuota(valuta){
+function sbCryptoRigaVuota(valuta, top){
   const chf = valuta === 'CHF';
   const metodi = (typeof viaEuroMetodiDi === 'function' ? viaEuroMetodiDi(valuta) : [])
     .map(m => (typeof VIA_EURO_NOMI === 'object' && VIA_EURO_NOMI[m]) || m);
-  return '<div class="sb-cry-riga vuota" aria-disabled="true">'
+  return '<div class="sb-cry-riga vuota' + (top ? ' meta' : '') + '" aria-disabled="true">'
     + (typeof viaEuroIcoValuta === 'function' ? viaEuroIcoValuta(valuta) : '')
     + '<span class="sb-cry-nome"><b>' + (chf ? 'Franchi' : 'Euro') + '</b><small>' + esc(metodi.join(', ')) + '</small></span>'
-    + '<span class="sb-cry-cif"><small>nessuna offerta adesso</small></span></div>';
+    + (top || '<span class="sb-cry-cif"><small>nessuna offerta adesso</small></span>') + '</div>';
 }
 function sbCryptoScegli(cod){
   chiudiFoglioP2P('sbCryptoSheet');
