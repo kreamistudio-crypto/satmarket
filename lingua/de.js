@@ -13237,6 +13237,15 @@
   "Chi ha offerto": "Die Gegenseite",
   "Chi ha pubblicato": "Der Ersteller",
   "{} offre il {}": "{} bietet {}",
+  "Il premio concordato vale solo per questo scambio: il resto, l'ordine ripubblicato e quello non preso entro 10 minuti tornano al {}.": "Der vereinbarte Aufschlag gilt nur für diesen Trade: Der Rest, die neu veröffentlichte Order und eine, die in 10 Minuten niemand annimmt, gehen zurück auf {}.",
+  "Il premio concordato vale solo per questo scambio: appena chi l'ha pubblicato apre Barattolo, il resto, l'ordine ripubblicato e quello non preso entro 10 minuti tornano al {}.": "Der vereinbarte Aufschlag gilt nur für diesen Trade: Sobald die Person, die sie veröffentlicht hat, Barattolo öffnet, gehen der Rest, die neu veröffentlichte Order und eine, die in 10 Minuten niemand annimmt, zurück auf {}.",
+  "🔁 Nessuno ha preso il tuo ordine in tempo: è tornato nel libro al {}": "🔁 Niemand hat deine Order rechtzeitig angenommen: Sie ist wieder im Orderbuch, zu {}",
+  "⚠️ Il tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Deine Order ist nicht ins Orderbuch zurückgekehrt: Schau in „Meine Trades“ nach, und wenn sie dort fehlt, erstelle sie mit dem + neu",
+  "Quest'ordine sta tornando al premio di partenza: riprova più tardi": "Diese Order geht gerade auf ihren ursprünglichen Aufschlag zurück: Versuch es später noch einmal",
+  "Quest'ordine sta tornando al premio di partenza: riprova più tardi.": "Diese Order geht gerade auf ihren ursprünglichen Aufschlag zurück: Versuch es später noch einmal.",
+  "Il premio di quest'ordine adesso è {}: riguardalo prima di prenderlo": "Der Aufschlag dieser Order ist jetzt {}: Sieh ihn dir noch einmal an, bevor du sie annimmst",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 Der Rest deiner Order ist wieder im Orderbuch, zu {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Der Rest deiner Order ist nicht ins Orderbuch zurückgekehrt: Schau in „Meine Trades“ nach, und wenn er dort fehlt, erstelle ihn mit dem + neu",
   "(il tuo ordine è al {}).{}": "(deine Order liegt bei {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "Du hast {} vorgeschlagen: {} muss noch antworten.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Angenommen zu {}: Deine Order wird neu erstellt.{}",
@@ -20341,5 +20350,6 @@
   "SimpleX adesso non risponde: riprova fra poco": "SimpleX antwortet gerade nicht: Versuch es gleich noch einmal",
   "SimpleX è già collegato: per cambiarlo tocca prima «Scollega»": "SimpleX ist schon verbunden: Zum Ändern tippe zuerst auf „Trennen“",
   "Troppi link chiesti: riprova fra un'ora": "Zu viele Links angefordert: Versuch es in einer Stunde noch einmal",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "Der Aufschlag ist wieder bei {}: Der vereinbarte galt nur für jenen Trade.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('de');

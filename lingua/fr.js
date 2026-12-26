@@ -13238,6 +13238,15 @@
   "Chi ha offerto": "La personne qui a fait l'offre",
   "Chi ha pubblicato": "La personne qui a publié",
   "{} offre il {}": "{} propose {}",
+  "Il premio concordato vale solo per questo scambio: il resto, l'ordine ripubblicato e quello non preso entro 10 minuti tornano al {}.": "La prime convenue ne vaut que pour cet échange : le reste, l'ordre republié et celui que personne n'a pris en 10 minutes reviennent à {}.",
+  "Il premio concordato vale solo per questo scambio: appena chi l'ha pubblicato apre Barattolo, il resto, l'ordine ripubblicato e quello non preso entro 10 minuti tornano al {}.": "La prime convenue ne vaut que pour cet échange : dès que la personne qui l'a publié ouvre Barattolo, le reste, l'ordre republié et celui que personne n'a pris en 10 minutes reviennent à {}.",
+  "🔁 Nessuno ha preso il tuo ordine in tempo: è tornato nel libro al {}": "🔁 Personne n'a pris ton ordre à temps : il est revenu dans le carnet à {}",
+  "⚠️ Il tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Ton ordre n'est pas revenu dans le carnet : regarde dans « Mes échanges », et s'il n'y est pas, recrée-le avec le +",
+  "Quest'ordine sta tornando al premio di partenza: riprova più tardi": "Cet ordre revient à sa prime de départ : réessaie plus tard",
+  "Quest'ordine sta tornando al premio di partenza: riprova più tardi.": "Cet ordre revient à sa prime de départ : réessaie plus tard.",
+  "Il premio di quest'ordine adesso è {}: riguardalo prima di prenderlo": "La prime de cet ordre est maintenant de {} : revérifie-la avant de le prendre",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 Le reste de ton ordre est revenu dans le carnet à {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Le reste de ton ordre n'est pas revenu dans le carnet : regarde dans « Mes échanges », et s'il n'y est pas, recrée-le avec le +",
   "(il tuo ordine è al {}).{}": "(ton ordre est à {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "Tu as proposé {} à {} : tu attends la réponse.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Acceptée à {} : ton ordre est en train d'être refait.{}",
@@ -20342,5 +20351,6 @@
   "SimpleX adesso non risponde: riprova fra poco": "SimpleX ne répond pas pour le moment : réessaie dans un instant",
   "SimpleX è già collegato: per cambiarlo tocca prima «Scollega»": "SimpleX est déjà connecté : pour le changer, touche d'abord « Délier »",
   "Troppi link chiesti: riprova fra un'ora": "Trop de liens demandés : réessaie dans une heure",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "La prime est revenue à {} : celle convenue ne valait que pour cet échange-là.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('fr');

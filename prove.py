@@ -210930,7 +210930,7 @@ def prove_ripubblica_p2p():
               "_valuta_ordine_ripubblica_p2p", "_dichiara_ripubblica_p2p",
               "_segna_scadenza_ripubblica_p2p", "_cifra_ripubblica_p2p", "_frase_ripubblica_p2p",
               "_riga_ripubblica_scadenza_p2p", "_miei_ripubblica_p2p", "_pronti_ripubblica_p2p",
-              "_gesto_ripubblica_p2p", "p2p_chf_frase", "p2p_usdt_frase"):
+              "_gesto_ripubblica_p2p", "_premio_partenza_p2p", "p2p_chf_frase", "p2p_usdt_frase"):
         exec(_senza_prosa(pezzo(f)), amb)
     for pezzo_c in ("P2P_CHF_FRASI = (", "P2P_USDT_FRASI = ("):
         j = src.index("\n" + pezzo_c) + 1
@@ -211180,7 +211180,8 @@ def prove_ripubblica_p2p():
     oc.execute("CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, lato TEXT,"
                " maker_id INTEGER, euro_cent INTEGER, metodi TEXT, stato TEXT, scade INTEGER,"
                " aggiornato INTEGER, rip_minimo INTEGER DEFAULT 0, rip_massimo INTEGER DEFAULT 0,"
-               " rip_giri INTEGER DEFAULT 0)")
+               " rip_giri INTEGER DEFAULT 0, premio INTEGER DEFAULT 0, premio_partenza INTEGER,"
+               " premio_fino INTEGER DEFAULT 0)")
     for oid, metodi, rmin, rmax in ((1, '["SEPA"]', 90000, 100000), (2, '["SEPA"]', 96000, 99000),
                                     (3, '["SEPA"]', 0, 0), (4, '["USDT (Tron)"]', 100000, 102000)):
         oc.execute("INSERT INTO p2p_onchain_ordini(id, ordine, lato, maker_id, euro_cent, metodi,"
@@ -211194,6 +211195,7 @@ def prove_ripubblica_p2p():
     amb["P2P_COIN_METODI"] = {}
     for f in ("_p2p_onchain_campo", "_p2p_onchain_metodi", "p2p_onchain_metodi_usdt",
               "p2p_onchain_usdt", "_p2p_onchain_passata_ripubblica",
+              "p2p_onchain_premio_libro", "p2p_onchain_riga_premio",
               "_p2p_onchain_testo_ripubblica", "_fmt_eur", "_coin_pm_libro", "_coin_ordine_libro", "p2p_onchain_coin", "p2p_onchain_chf", "_p2p_onchain_metro", "p2p_onchain_cifra", "p2p_onchain_valuta"):
         exec(_senza_prosa(pezzo(f)), amb)
     scaduti = [1, 2, 3, 4]
@@ -211344,6 +211346,7 @@ function minEuroBzP2P(){ return 0; } function maxEuroContantiP2P(){ return 250; 
 function finestraGaranziaP2P(){ return 0; }
 let p2pInfo = {maxSats: 1000000, minSats: 1000};
 """ + _fn_js(m, "function campiRipubblicaP2P(o, p, cambioOra){") + motore + chiede + r"""
+function premioPartenzaP2P(){ return null; }
 let RIFATTI = [], RIFA_ESITO = true;
 pubblicaDaSoloP2P = async function(o){ RIFATTI.push(o.id); return RIFA_ESITO; };
 (async () => {
@@ -217293,6 +217296,8 @@ def prove_intervallo_onchain():
         exec(src[j:src.index("\n", j)].split("  #")[0], amb3)
     for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
               "p2p_onchain_intervallo", "_p2p_onchain_rinasci",
+              # (26 dic 2026, #105) ...al premio di partenza
+              "p2p_onchain_premio_libro",
               # (7 dic 2026, premio-fasce) la rinascita rimette le fasce
               "p2p_onchain_fasce"):
         exec(pezzo(f), amb3)
@@ -217598,6 +217603,8 @@ def prove_resto_intervallo():
     for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
               "p2p_onchain_intervallo", "p2p_resto_intervallo_capi", "p2p_onchain_capi_resto",
               "_p2p_onchain_rinasci",
+              # (26 dic 2026, #105) ...al premio di partenza
+              "p2p_onchain_premio_libro",
               # (7 dic 2026, premio-fasce) la rinascita rimette le fasce
               "p2p_onchain_fasce"):
         exec(pezzo(f), amb3)
@@ -217857,7 +217864,8 @@ def prove_fai_offerta():
         " creato INTEGER DEFAULT 0);"
         "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
         " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
-        " lato TEXT, euro_cent INTEGER, aggiornato INTEGER);")
+        " lato TEXT, euro_cent INTEGER, aggiornato INTEGER, premio_partenza INTEGER,"
+        " premio_fino INTEGER DEFAULT 0);")
     ORA = 1_800_000_000
     C, V, ALTRO, MOD = 111, 222, 333, 999
     amb = {"re": _re2, "sqlite3": sqlite3, "html": _html, "json": json,
@@ -218079,8 +218087,21 @@ def prove_fai_offerta():
     prova("...un altro non ci offre sopra, chi ha offerto si'",
           ["Quest'ordine è riservato per qualche minuto a chi ha fatto un'offerta", True],
           [O(con, NUOVO, ALTRO, ORA + 200)[1], bool(O(con, NUOVO, C, ORA + 200)[0])])
-    prova("...e negli avvisi dei nuovi ordini aspetta fino alla fine della riserva",
-          [[NUOVO], []], [sorted(FE(con, [NUOVO], ORA + 200)), sorted(FE(con, [NUOVO], ORA + 701))])
+    def al_premio(p, fa):
+        """`fa()` coll'ordine rifatto nel libro a `p`: 2 e' la partenza."""
+        prima = con.execute("SELECT premio FROM p2p_ordini WHERE ordine=?", (NUOVO,)).fetchone()[0]
+        con.execute("UPDATE p2p_ordini SET premio=? WHERE ordine=?", (p, NUOVO))
+        esito = fa()
+        con.execute("UPDATE p2p_ordini SET premio=? WHERE ordine=?", (prima, NUOVO))
+        con.commit()
+        return esito
+    PARTENZA = amb["_premio_partenza_p2p"](con, NUOVO)
+    # (26 dic 2026, #105) finita la riserva l'ordine ancora scontato aspetta
+    # di tornare al premio di partenza: prima partiva l'avviso per tutti
+    prova("...e negli avvisi dei nuovi ordini aspetta la fine della riserva, e poi finche' ha "
+          "ancora lo sconto", [[NUOVO], [NUOVO], []],
+          [sorted(FE(con, [NUOVO], ORA + 200)), sorted(FE(con, [NUOVO], ORA + 701)),
+           al_premio(PARTENZA, lambda: sorted(FE(con, [NUOVO], ORA + 701)))])
     # la porta di «posso prendere?», con tutto il resto finto
     amb_pp = dict(amb)
     amb_pp.update({"_ordini_puliti_p2p": lambda x: list(x),
@@ -218104,8 +218125,16 @@ def prove_fai_offerta():
            {"ok": True, "motivo": "", "soglia": 0, "mia_fino": ORA + 700, "offerta": True},
            True],
           [altri["ordini"][NUOVO], lui["ordini"][NUOVO], altri["ordini"][LN].get("offerta")])
-    prova("...passata la riserva l'ordine si prende da tutti", True,
-          PP(con, ALTRO, [NUOVO], ORA + 701)["ordini"][NUOVO]["ok"])
+    def esito(chi):
+        v = PP(con, chi, [NUOVO], ORA + 701)["ordini"][NUOVO]
+        return v["ok"], v["motivo"]
+    prova("...passata la riserva l'ordine ancora scontato non lo prende piu' nessuno, nemmeno chi "
+          "aveva offerto; chi l'ha pubblicato lo apre; tornato al premio di partenza e' di tutti",
+          [(False, "torna"), (False, "torna"), (True, ""), (True, "")],
+          [esito(ALTRO), esito(C), esito(V), al_premio(PARTENZA, lambda: esito(ALTRO))])
+    prova("...e non ci si fa sopra un'altra offerta",
+          "Quest'ordine sta tornando al premio di partenza: riprova più tardi",
+          O(con, NUOVO, ALTRO, ORA + 701)[1])
     lunga = [LN] + [f"ordine-lungo-{k:03d}" for k in range(5)]
     prova("...e sulla lista lunga (il libro intero) il tasto non si chiede", None,
           PP(con, ALTRO, lunga, ORA + 200)["ordini"][LN].get("offerta"))
@@ -218206,9 +218235,9 @@ def prove_fai_offerta():
           errore(N, con, info, C, 5, ORA + 6001).startswith("Hai già fatto 10 offerte"))
     # --- on-chain: il server cambia il premio subito ---
     con.execute("INSERT INTO p2p_onchain_ordini VALUES(7, 'bar-onchain-oc1', 'pending', ?, ?, 2, "
-                "1, '[\"SEPA\"]', 'buy', 5000, 0)", (ORA + 86400, V))
+                "1, '[\"SEPA\"]', 'buy', 5000, 0, NULL, 0)", (ORA + 86400, V))
     con.execute("INSERT INTO p2p_onchain_ordini VALUES(8, 'bar-onchain-oc2', 'pending', ?, ?, 0, "
-                "0, '[\"SEPA\"]', 'buy', 5000, 0)", (ORA + 86400, V))
+                "0, '[\"SEPA\"]', 'buy', 5000, 0, NULL, 0)", (ORA + 86400, V))
     con.commit()
     oc = O(con, "bar-onchain-oc1", ALTRO, ORA + 7000)[0]
     prova("on-chain: a mercato si', a prezzo fisso no",
@@ -218217,7 +218246,7 @@ def prove_fai_offerta():
     # (7 dic 2026, premio-fasce) un ordine a due premi: il premio lo decidono
     # gia' le fasce, un'offerta ne cambierebbe uno solo
     con.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-oc3', 'pending', ?, ?, 10, "
-                "1, '[\"SEPA\"]', 'sell', 99900, 0)", (ORA + 86400, V))
+                "1, '[\"SEPA\"]', 'sell', 99900, 0, NULL, 0)", (ORA + 86400, V))
     con.commit()
     FASCE_OC["bar-onchain-oc3"] = (15000, 7)
     prova("...e sugli ordini a due premi (premio a fasce) no",
@@ -218263,7 +218292,8 @@ def prove_fai_offerta():
             " fiat TEXT, creato INTEGER DEFAULT 0);"
             "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
             " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
-            " lato TEXT, euro_cent INTEGER, aggiornato INTEGER);")
+            " lato TEXT, euro_cent INTEGER, aggiornato INTEGER, premio_partenza INTEGER,"
+        " premio_fino INTEGER DEFAULT 0);")
 
         def ln(oid, tg=V, **kw):
             d = {"ordine": oid, "tg_id": tg, "maker": 1, "stato": "pending", "sats": 0,
@@ -218330,7 +218360,7 @@ def prove_fai_offerta():
         filtro.append(Or(cx, A5, D, T0)[1])
         SPENTI.clear()
         cx.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-rev', 'pending', ?, ?, 2,"
-                   " 1, '[\"SEPA\"]', 'buy', 5000, 0)", (T0 + 86400, V))
+                   " 1, '[\"SEPA\"]', 'buy', 5000, 0, NULL, 0)", (T0 + 86400, V))
         cx.commit()
         # (7 dic 2026, revisione della promozione) i cancelli della valuta
         # vengono prima della porta, col loro perche' (la leva delle monete
@@ -218582,6 +218612,7 @@ function provvisorioP2P(){ return false; }
 function preseChiuseP2P(){ return false; }
 function chiediOfferteP2P(){ return Promise.resolve(true); }
 function ridisegnaOfferteP2P(){}
+function premioPartenzaP2P(){ return null; }
 let PRESA = 'in_corso', RUBA = false;
 async function gestoOffertaP2P(id, g){ chiamate.push(g);
   /* (cure della promozione) qualcuno prende l'ordine mentre il telefono aspetta */
@@ -218646,6 +218677,572 @@ async function giro(stato, fstato, presa, ruba){
            "el('p2pOffertaSheet')?.classList.remove('open');" in pezzo_js(mini, "function closeSheet(", "\n}\n"),
            "if (v.offerta === true) p2pPrendibili[id].offerta = true;" in mini])
     _offerte_quiete(src, mini)
+
+
+def prove_sconto_solo_scambio():
+    """LO SCONTO ACCETTATO VALE PER UNO SCAMBIO SOLO (26 dic 2026, #105):
+    un'offerta accettata cambiava il premio dell'ordine per sempre — il
+    resto dell'intervallo, l'ordine rinato e quello ripubblicato lo
+    tenevano. Il server on-chain (resto, rinascita, ripubblica), e su
+    Lightning, dove il resto lo fa mostrod copiando il premio: la chiave
+    del prossimo scambio non parte, e il resto lo rimette nel libro il
+    telefono, uno solo, al premio di partenza. Quel che si romperebbe in
+    silenzio: il premio dello scambio in corso toccato; due resti; un
+    resto perso senza dirlo. E LA RISERVA FINITA: l'ordine scontato che
+    nessuno ha preso torna al premio di partenza, on-chain dal server (chi
+    lo sta prendendo tiene il suo), su Lightning dal telefono, col
+    lucchetto e mai due ordini. Con le controprove."""
+    print("\n[lo sconto accettato vale solo per quello scambio]")
+    import sqlite3, tempfile as _tf, html as _html, re as _re2
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    percorso = os.path.join(_tf.mkdtemp(), "sconto.db")
+
+    def apri():
+        c = sqlite3.connect(percorso)
+        c.row_factory = sqlite3.Row
+        return c
+    con = apri()
+    i = src.index("CREATE TABLE IF NOT EXISTS p2p_offerte(")
+    con.executescript(src[i:src.index("\n    CREATE TABLE IF NOT EXISTS p2p_semi(", i)])
+    for tab in ("p2p_paracadute", "p2p_ripubblica", "p2p_momenti"):
+        i = src.index(f"CREATE TABLE IF NOT EXISTS {tab}(")
+        con.executescript(src[i:src.index("\n    );", i) + 7])
+    con.executescript(
+        "CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, maker INTEGER, stato TEXT,"
+        " sats INTEGER, premio REAL, metodi TEXT, lato TEXT, euro TEXT, fiat TEXT, zona TEXT,"
+        " min_completati INTEGER, creato INTEGER DEFAULT 0);"
+        "CREATE TABLE onchain_xpub(tg_id INTEGER); INSERT INTO onchain_xpub VALUES(222);")
+    i = src.index("CREATE TABLE IF NOT EXISTS p2p_onchain_ordini(")
+    con.execute(src[i:src.index('aggiornato INTEGER NOT NULL)"""', i)] + "aggiornato INTEGER NOT NULL)")
+    k = src.index("PRAGMA table_info(p2p_onchain_ordini)")
+    a = src.index("for col, tipo in (", k) + len("for col, tipo in ")
+    for col, tipo in eval(src[a:src.index(":\n        if col not in gia:", a)]):
+        con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
+    con.commit()
+    ORA, C, V, ALTRO = 1_800_000_000, 111, 222, 333
+    amb = {"re": _re2, "sqlite3": sqlite3, "html": _html, "json": json, "time": time,
+           "secrets": __import__("secrets"), "print": lambda *a, **k: None,
+           "cambio_noto_ora": lambda *a: 60000.0, "_cambio_cache": {"quando": 777},
+           "P2P_FAI_OFFERTA": True, "P2P_FAI_OFFERTA_SOLO_ADMIN": False, "P2P_RIPUBBLICA": True,
+           "e_admin": lambda t: False, "URL_PUBBLICO": "https://esempio",
+           "_onchain_nome": lambda c, t: {C: "Carla", V: "Vito"}.get(t, "?"),
+           "_p2p_onchain_db": apri, "_p2p_onchain_metro": lambda o: "eur",
+           "_para_ripubblica_p2p": lambda c, o: None,
+           "_giudica_ripubblica_p2p": lambda *a: ("dentro", 95000.0, False)}
+    for nome in ("P2P_ONCHAIN_PREFISSO", "P2P_ONCHAIN_ORE_LIBRO", "P2P_ONCHAIN_ORE_DEPOSITO",
+                 "P2P_ONCHAIN_TAB_MARGINE_S", "FORMA_ORDINE_P2P", "P2P_RIPUBBLICA_GESTI",
+                 "P2P_RIPUBBLICA_PRESA_S"):
+        j = src.index(f"\n{nome} = ") + 1
+        exec(src[j:src.index("\n", j)].split("  #")[0], amb)
+    i = src.index("\nP2P_OFFERTA_VITA_S = ") + 1
+    exec(src[i:src.index("\nasync def _avvisa_offerta_p2p(", i)], amb)
+    for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
+              "p2p_onchain_intervallo", "p2p_resto_intervallo_capi", "p2p_onchain_capi_resto",
+              "p2p_onchain_fasce", "_p2p_onchain_rinasci", "p2p_onchain_premio_libro",
+              "p2p_onchain_riga_premio", "_p2p_onchain_passata_ripubblica", "_metodi_lista_p2p",
+              "_versi_riga_paracadute_p2p", "_soglia_paracadute_p2p", "_euri_numero_p2p",
+              "_euro_numero_p2p", "_gesto_ripubblica_p2p"):
+        try:
+            exec(_senza_prosa(pezzo(f)), amb)
+        except ValueError:
+            raise ValueError("manca " + f)
+    j = src.index("\nP2P_PARACADUTE_SOGLIE = (") + 1
+    exec(src[j:src.index(")\n", j) + 2], amb)
+
+    # --- 1) ON-CHAIN ------------------------------------------------------
+    applica, rinasci = amb["_applica_offerta_onchain_p2p"], amb["_p2p_onchain_rinasci"]
+    passata = amb["_p2p_onchain_passata_ripubblica"]
+
+    def oc(premio=4, **kw):
+        d = {"ordine": "bar-onchain-sconto" + str(next(_NOMI_FINTI)), "lato": "sell", "maker_id": V,
+             "prezzo_sats": 0, "euro_cent": 100000, "metodi": '["Revolut"]', "stato": "pending",
+             "scade": ORA + 86400, "creato": ORA, "aggiornato": ORA, "prezzo_tipo": "mercato",
+             "premio": premio, "fascia_min_cent": 10000, "fascia_max_cent": 100000,
+             "rip_minimo": 1, "rip_massimo": 100_000_000}
+        d.update(kw)
+        n = con.execute(f"INSERT INTO p2p_onchain_ordini({','.join(d)}) VALUES("
+                        f"{','.join('?' * len(d))})", list(d.values())).lastrowid
+        con.commit()
+        return n
+
+    def leggi(n):
+        return con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?", (n,)).fetchone()
+
+    def scambia(n, stato):
+        con.execute("UPDATE p2p_onchain_ordini SET stato=?, taker_id=?, euro_cent=30000, "
+                    "prezzo_sats=50000 WHERE id=?", (stato, C, n))
+        con.commit()
+        return leggi(n)
+
+    def tre_casi(rinasci_, passata_, offerte=(3,), partenza=4):
+        fuori = []
+        for caso in ("rilasciato", "annullato", "scaduto"):
+            n = oc(partenza)
+            for p in offerte:
+                applica(n, p, ORA)
+            if caso == "scaduto":
+                con.execute("UPDATE p2p_onchain_ordini SET scade=? WHERE id=?", (ORA + 700, n))
+                passata_(con, [n], {}, 0, ORA + 701)
+                con.commit()
+                fuori.append((leggi(n)["premio"], leggi(n)["premio_partenza"]))
+                continue
+            o = scambia(n, caso)
+            nid = rinasci_(con, o, ORA + 100,
+                           amb["p2p_onchain_capi_resto"](o) if caso == "rilasciato" else ())
+            fuori.append((leggi(nid)["premio"], leggi(nid)["premio_partenza"], leggi(n)["premio"]))
+        return fuori
+    prova("ON-CHAIN: 4% scontato al 3%. Il resto dello scambio concluso, l'ordine rinato dallo "
+          "scambio saltato e quello scaduto e ripubblicato tornano al 4%; la riga dello scambio "
+          "resta al 3%", [(4, None, 3), (4, None, 3), (4, None)], tre_casi(rinasci, passata))
+    prova("...due offerte in fila (4 -> 3 -> 2) tornano alla prima, e un premio di partenza a 0% "
+          "o negativo e' una partenza come le altre",
+          [[(4, None, 2), (4, None, 2), (4, None)], [(0, None, -2)] * 2 + [(0, None)],
+           [(-1, None, -3)] * 2 + [(-1, None)]],
+          [tre_casi(rinasci, passata, (3, 2)), tre_casi(rinasci, passata, (-2,), 0),
+           tre_casi(rinasci, passata, (-3,), -1)])
+    prova("...e senza offerte il premio resta quello dell'ordine",
+          [(4, None, 4), (4, None, 4), (4, None)], tre_casi(rinasci, passata, ()))
+    r_src, p_src = pezzo("_p2p_onchain_rinasci"), pezzo("_p2p_onchain_passata_ripubblica")
+    r_rotto = r_src.replace("p2p_onchain_premio_libro(o) if mercato else 0",
+                            'int(_p2p_onchain_campo(o, "premio", 0) or 0) if mercato else 0', 1)
+    p_rotto = p_src.replace("premio=COALESCE(premio_partenza, premio), premio_partenza=NULL",
+                            "premio=premio", 1)
+    amb_r = dict(amb)
+    exec(r_rotto, amb_r)
+    exec(p_rotto, amb_r)
+    prova("controprova: col codice di prima i tre casi restano al 3%", [True, True, [3, 3, 3]],
+          [r_rotto != r_src, p_rotto != p_src,
+           [x[0] for x in tre_casi(amb_r["_p2p_onchain_rinasci"],
+                                   amb_r["_p2p_onchain_passata_ripubblica"])]])
+    n = oc(scade=ORA + 60)
+    applica(n, 3, ORA)
+    prova("la riserva di dieci minuti vale intera: un ordine che scadeva fra un minuto vive fino "
+          "alla fine della riserva, e la ripubblica non gli alza il premio prima", ORA + 600,
+          leggi(n)["scade"])
+    riga_p = amb["p2p_onchain_riga_premio"]
+    prova("l'avviso lo dice solo se il premio cambia",
+          ["\n\nIl premio è tornato al 4%: quello concordato valeva solo per quello scambio.", ""],
+          [riga_p(leggi(n)), riga_p(leggi(oc()))])
+    prova("...e sta nei due avvisi, la rinascita e la ripubblica", [True, True],
+          ["+ p2p_onchain_riga_premio(o)," in src, '+ a.get("premio_riga", "")' in src])
+
+    # LA FINE DELLA RISERVA: nessuno l'ha preso, il premio torna su
+    FR = amb["p2p_onchain_fine_riserva"]
+
+    def due(n):
+        return leggi(n)["premio"], leggi(n)["premio_partenza"]
+
+    def fine_riserva(fine):
+        fuori = []
+        for partenza, offerte in ((4, (3,)), (4, (3, 2)), (0, (-2,))):
+            n = oc(partenza)
+            for p in offerte:
+                applica(n, p, ORA)
+            fuori.append([fine(con, ORA + 599, n), due(n), fine(con, ORA + 600, n) == [n], due(n),
+                          fine(con, ORA + 601, n)])
+        return fuori
+    prova("LA RISERVA FINITA, ON-CHAIN: fino al nono minuto e 59 il premio concordato resta, al "
+          "decimo torna quello di partenza (anche con due offerte in fila, anche a 0%), una volta",
+          [[[], (3, 4), True, (4, None), []], [[], (2, 4), True, (4, None), []],
+           [[], (-2, 0), True, (0, None), []]], fine_riserva(FR))
+    n, mai = oc(), oc(5)
+    applica(n, 3, ORA)
+    scambia(n, "preso")
+    prova("...chi l'ha gia' preso tiene il premio concordato, e un ordine senza offerte non si tocca",
+          [[], (3, 4), (5, None)], [[x for x in FR(con, ORA + 9999) if x in (n, mai)], due(n), due(mai)])
+    # LA CORSA: la presa ha letto l'ordine dentro la riserva, la fine della
+    # riserva scrive, e solo dopo la presa scrive. La sua UPDATE e' quella vera
+    presa_src = pezzo("p2p_onchain_prendi")
+
+    def corsa(testo):
+        a = testo.index('"UPDATE p2p_onchain_ordini SET stato=\'preso\', taker_id=?,"')
+        b = testo.index("stato='pending'\",", a) + len("stato='pending'\"")
+        sql = eval("(" + testo[a:b] + ")")
+        n = oc()
+        applica(n, 3, ORA)
+        o = leggi(n)
+        FR(con, ORA + 600, n)
+        campi = _re2.findall(r"(\w+)=\?", sql)
+        valori = {"id": n, "premio": o["premio"], "premio_partenza": o["premio_partenza"]}
+        fatte = con.execute(sql, [valori.get(c, 1) for c in campi]).rowcount
+        con.commit()
+        return fatte, leggi(n)["stato"], *due(n)
+    prova("...e chi lo sta prendendo proprio in quel momento tiene il premio che ha letto",
+          (1, "preso", 3, 4), corsa(presa_src))
+    senza = presa_src.replace('", premio=?, premio_partenza=?"', '""', 1)
+    prova("controprova: se la presa non riscrive il premio, la corsa glielo alza",
+          [True, (1, "preso", 4, None)], [senza != presa_src, corsa(senza)])
+    f_src = pezzo("p2p_onchain_fine_riserva")
+    f_rotto = f_src.replace("WHERE stato='pending' AND ", "WHERE ").replace(
+        "WHERE id=? AND stato='pending' AND ", "WHERE id=? AND ")
+    amb_r = dict(amb)
+    exec(f_rotto, amb_r)
+    n = oc()
+    applica(n, 3, ORA)
+    scambia(n, "preso")
+    amb_r["p2p_onchain_fine_riserva"](con, ORA + 600, n)
+    prova("controprova: senza «pending» toccherebbe lo scambio in corso", [True, (4, None)],
+          [f_rotto != f_src, due(n)])
+    prova("la presa: prima la fine della riserva, poi il premio che il telefono mostrava, poi la "
+          "porta; e i due telefoni lo mandano", [True, 2],
+          [-1 < presa_src.find("p2p_onchain_fine_riserva(con, adesso, oid)")
+           < presa_src.find('visto != int(o["premio"] or 0)')
+           < presa_src.find("_p2p_onchain_porta_presa("), mini.count("premio_visto")])
+    # $₿ARATTO ON-CHAIN (#111 + #105): fra «Continua» e la presa ci sta il
+    # foglio delle 12 parole, e intanto la riserva puo' finire e il libro
+    # aggiornarsi. Al server va il premio del tocco, e risponde lui 409
+    vere = "\n".join(_fn_js(mini, f) for f in (
+        "function viaEuroOcId(id){", "async function viaEuroContinua(){",
+        "async function viaEuroContinuaOc(s){"))
+
+    def sbaratto(codice):
+        return _node_banco(codice + r"""
+let p2pOnchainLibro, viaEuroScelto, viaEuroSats = 100, viaEuroDove = 'cassa', currentOrderId = 0, spedito = null;
+const currentListing = {id: 5}, API_BASE = '', haptic = () => {}, authHdr = () => '', toast = () => {};
+const chiudiFoglioP2P = () => {}, attesaP2P = () => () => {}, viaEuroFiat = () => 'EUR';
+const onchainOrdineDallaCassa = async () => ({o: {id: 9}}), leggiMieiOnchainP2P = async () => {};
+const viaEuroSeguiSuOrdini = () => {}, viaEuroOcNonVa = () => {}, viaEuroOcInTelegram = () => false;
+const libro = premio => { p2pOnchainLibro = {eventi: premio === null ? [] : [{id: 7, premio: premio, euro: 100}]}; };
+let dopo;
+const viaEuroOcCopia = async () => { libro(dopo); return true; };
+const fetch = async (u, x) => { if (u.endsWith('/prendi')) spedito = JSON.parse(x.body); return {ok: true, json: async () => ({})}; };
+(async () => {
+  const r = [];
+  for (const [prima, poi] of [[3, 4], [3, 3], [0, 4], [3, null]]) {
+    libro(prima); dopo = poi; spedito = null;
+    viaEuroScelto = {id: 'oc7', euro: 100, metodo: 'Revolut', onchain: true};
+    await viaEuroContinua();
+    r.push(spedito && 'premio_visto' in spedito ? spedito.premio_visto : null);
+  }
+  console.log(JSON.stringify(r));
+})();
+""")
+    r = sbaratto(vere)
+    if r is None:
+        salta("il premio visto di $₿aratto on-chain", "node non c'e'")
+    else:
+        prova("$₿aratto on-chain: col foglio delle 12 parole in mezzo, al server va il premio "
+              "visto al tocco e non quello arrivato dopo", [3, 3, 0, 3], r)
+        senza = vere.replace("s.premioVisto = vista ? vista.premio : null;", "", 1)
+        prova("controprova: senza fermarlo al tocco partirebbe il premio nuovo, mai visto",
+              [True, [4, 3, 4, None]], [senza != vere, sbaratto(senza)])
+    prova("tre strade la fanno scattare: la sveglia del «si'», la ronda, la presa", [True] * 2,
+          ["_p2p_onchain_torna_dopo(" in pezzo("gesto_offerta_p2p"),
+           "p2p_onchain_fine_riserva(con, adesso)" in pezzo("_p2p_onchain_ronda")])
+
+    # --- 2) LIGHTNING, IL SERVER -------------------------------------------
+    A0, A1, A2, A3 = ("0199b7c1-2d3e-4f50-a1b2-c3d4e5f6b00" + x for x in "0123")
+
+    def ln(oid, premio, tg=V, **kw):
+        d = {"ordine": oid, "tg_id": tg, "maker": 1, "stato": "pending", "sats": 0,
+             "premio": premio, "metodi": '["Revolut","SEPA"]', "lato": "sell",
+             "euro": "da 100,00 a 1.000,00 €", "fiat": "EUR", "zona": "Milano",
+             "min_completati": 3, "creato": ORA}
+        d.update(kw)
+        con.execute(f"INSERT OR REPLACE INTO p2p_ordini({','.join(d)}) VALUES("
+                    f"{','.join('?' * len(d))})", list(d.values()))
+        con.commit()
+
+    def rifatto(vecchio, nuovo, prima, dopo):
+        con.execute("INSERT INTO p2p_offerte(ordine, maker_id, chi_id, premio_ordine, premio, stato,"
+                    " nuovo, creato, aggiornato) VALUES(?,?,?,?,?,'rifatta',?,?,?)",
+                    (vecchio, V, C, prima, dopo, nuovo, ORA, ORA))
+        con.commit()
+    ln(A0, 4)
+    ln(A1, 3)
+    ln(A2, 2)
+    rifatto(A0, A1, 4, 3)
+    rifatto(A1, A2, 3, 2)
+    PP = amb["_premio_partenza_p2p"]
+    prova("LIGHTNING, la partenza: di ordine in ordine fino al primo; un ordine mai scontato non "
+          "ne ha", [None, 4, 4, None], [PP(con, x) for x in (A0, A1, A2, "altro")])
+    prova("...il server la dice a ogni telefono di chi ha pubblicato, e a nessun altro",
+          [{A1: 4, A2: 4}, {}],
+          [amb["_partenze_p2p"](con, V, ORA + 10), amb["_partenze_p2p"](con, C, ORA + 10)])
+    vista = amb["_mie_offerte_p2p"](con, V, ORA + 10)
+    prova("...e sta nell'offerta, per la frase sotto «Accetta»", [4, 4],
+          [x["premio_partenza"] for x in vista])
+    con.execute("INSERT INTO p2p_ripubblica(ordine, tg_id, minimo, massimo, stato) "
+                "VALUES(?,?,1,100000000,'pronto')", (A2, V))
+    con.commit()
+    presa = amb["_gesto_ripubblica_p2p"](con, V, A2, "prendo", {}, 0, ORA)
+    prova("la ripubblica: il «prendo» di un ordine scontato porta il premio di partenza",
+          [True, 4], [presa.get("ok"), presa.get("premio")])
+
+    # la riserva finita: il lucchetto del ritorno
+    B1, B2, B3 = ("0199b7c1-2d3e-4f50-a1b2-c3d4e5f6c00" + x for x in "123")
+    TO, GT = amb["_tornano_p2p"], amb["_gesto_resto_p2p"]
+    con.execute("UPDATE p2p_offerte SET torna=-1")
+
+    def riserva(vecchio, nuovo):
+        ln(vecchio, 4, stato="canceled")
+        ln(nuovo, 3)
+        rifatto(vecchio, nuovo, 4, 3)
+        con.execute("UPDATE p2p_offerte SET riservato_fino=?, torna=0 WHERE nuovo=?", (ORA + 600, nuovo))
+        con.commit()
+    riserva(B1, B2)
+    pronto = [{"ordine": B2, "premio": 4}]
+    prova("LA RISERVA FINITA, LIGHTNING: il ritorno si offre solo a chi ha pubblicato, passati la "
+          "riserva e i due minuti di margine", [[], [], pronto, []],
+          [TO(con, V, ORA + 599), TO(con, V, ORA + 719), TO(con, V, ORA + 720), TO(con, C, ORA + 720)])
+    con.execute("UPDATE p2p_ordini SET stato='in-progress' WHERE ordine=?", (B2,))
+    preso = [TO(con, V, ORA + 720), GT(con, V, B2, "torna", {}, ORA + 720)]
+    con.execute("UPDATE p2p_ordini SET stato='pending' WHERE ordine=?", (B2,))
+    prova("...un ordine preso non si riporta: niente lucchetto, niente annullo",
+          [[], {"ok": False, "motivo": "presa"}], preso)
+    pr, sec = GT(con, V, B2, "torna", {}, ORA + 720), GT(con, V, B2, "torna", {}, ORA + 721)
+    con.execute("UPDATE p2p_ordini SET stato='canceled' WHERE ordine=?", (B2,))
+    prova("IL LUCCHETTO: un telefono solo; annullato e interrotto si riprende dopo dieci minuti",
+          [{"ok": True, "stato": "torna", "premio": 4}, {"ok": False, "motivo": "presa"}, [], pronto],
+          [pr, sec, TO(con, V, ORA + 1300), TO(con, V, ORA + 1321)])
+    ln(B3, 4, creato=ORA + 730)
+    prova("MAI DUE ORDINI: se quello nuovo e' gia' nel libro il giro ripreso si ferma e chiude",
+          [{"ok": False, "motivo": "nato"}, []],
+          [GT(con, V, B2, "torna", {}, ORA + 1321), TO(con, V, ORA + 9999)])
+    con.execute("DELETE FROM p2p_ordini WHERE ordine=?", (B3,))
+    con.execute("UPDATE p2p_ordini SET stato='pending' WHERE ordine=?", (B2,))
+    con.execute("UPDATE p2p_offerte SET torna=0 WHERE nuovo=?", (B2,))
+    GT(con, V, B2, "torna", {}, ORA + 2000)
+    prova("...«tornato» lo chiude; un ordine mai scontato non ha niente da riportare",
+          [True, [], False],
+          [GT(con, V, B2, "tornato", {}, ORA + 2001)["ok"], TO(con, V, ORA + 9999),
+           GT(con, V, B1, "torna", {}, ORA + 9999)["ok"]])
+
+    # il resto: tieni, prendo, fatto
+    GR, RP = amb["_gesto_resto_p2p"], amb["_resti_pronti_p2p"]
+
+    def errore(*a):
+        try:
+            GR(*a)
+            return ""
+        except ValueError as e:
+            return str(e)
+    TIENI = {"min": 100, "max": 700, "premio": 9}
+    prova("«tieni»: solo chi ha pubblicato, solo capi buoni",
+          ["Ordine sconosciuto", "Richiesta illeggibile", "Richiesta illeggibile", "Gesto sconosciuto"],
+          [errore(con, ALTRO, A2, "tieni", TIENI, ORA),
+           errore(con, V, A2, "tieni", {"min": 700, "max": 100, "premio": 4}, ORA),
+           errore(con, V, A2, "tieni", {"min": True, "max": 100, "premio": 4}, ORA),
+           (GR(con, V, A2, "tieni", TIENI, ORA), errore(con, V, A2, "boh", {}, ORA))[1]])
+    prima = [RP(con, V, ORA + 5), GR(con, V, A2, "prendo", {}, ORA + 5)]
+    con.execute("INSERT INTO p2p_momenti(ordine, momento, quando) VALUES(?,'rilasciato',?)",
+                (A2, ORA + 50))
+    con.commit()
+    pronti = RP(con, V, ORA + 60)
+    prova("prima del rilascio il resto aspetta e nessun telefono lo prende; dopo e' pronto, al "
+          "premio che sa il server (4%, non il 9% detto dal telefono), coi patti dell'ordine",
+          [[[], {"ok": False, "motivo": "presa"}],
+           [{"ordine": A2, "premio": 4, "min": 100, "max": 700,
+             "patti": {"lato": "vendo", "fiat": "EUR", "metodi": ["Revolut", "SEPA"],
+                       "zona": "Milano", "filtro": 3,
+                       "ripubblica": {"minimo": 1, "massimo": 100000000}}}], []],
+          [prima, pronti, RP(con, C, ORA + 60)])
+    uno = GR(con, V, A2, "prendo", {}, ORA + 60)
+    due = GR(con, V, A2, "prendo", {}, ORA + 61)
+    GR(con, V, A2, "tieni", {"min": 100, "max": 900, "premio": 4}, ORA + 62)
+    prova("IL LUCCHETTO: il primo telefono lo prende, il secondo no; un «tieni» in ritardo non lo "
+          "riapre", [True, False, [], ("in_corso", 700)],
+          [uno["ok"], due["ok"], RP(con, V, ORA + 63),
+           tuple(con.execute("SELECT stato, massimo FROM p2p_resti WHERE ordine=?", (A2,)).fetchone())])
+    tardi = RP(con, V, ORA + 60 + 601)
+    tre = GR(con, V, A2, "prendo", {}, ORA + 60 + 601)
+    fine = GR(con, V, A2, "fatto", {}, ORA + 700)
+    prova("...un telefono sparito lo lascia dopo dieci minuti; fatto, non torna piu'",
+          [1, True, True, [], False],
+          [len(tardi), tre["ok"], fine["ok"], RP(con, V, ORA + 5000),
+           GR(con, V, A2, "prendo", {}, ORA + 5000)["ok"]])
+    # un ordine uguale gia' nato dopo il rilascio
+    ln(A1, 3)
+    con.execute("UPDATE p2p_ordini SET stato='success' WHERE ordine=?", (A1,))
+    GR(con, V, A1, "tieni", TIENI, ORA + 6000)
+    ln(A3, 4, euro="da 100,00 a 700,00 €", creato=ORA + 6010)
+    prova("MAI DUE RESTI: se l'ordine col resto e' gia' nel libro il «prendo» dice «nato» e chiude",
+          [{"ok": False, "motivo": "nato"}, []],
+          [GR(con, V, A1, "prendo", {}, ORA + 6100), RP(con, V, ORA + 9000)])
+    g_src = pezzo("_gesto_resto_p2p")
+    g_rotto = g_src.replace("nato = _resto_gia_nato_p2p(con, r, rilascio)", "nato = False", 1)
+    con.execute("UPDATE p2p_resti SET stato='atteso' WHERE ordine=?", (A1,))
+    con.commit()
+    amb_r = dict(amb)
+    exec(g_rotto, amb_r)
+    prova("controprova: senza quel controllo ne farebbe un secondo", [True, True],
+          [g_rotto != g_src, amb_r["_gesto_resto_p2p"](con, V, A1, "prendo", {}, ORA + 6100)["ok"]])
+    prova("le righe dei resti seguono il profilo: unite col conto e tolte con lui", [True, True],
+          ["UPDATE p2p_resti SET tg_id=? WHERE tg_id=?" in src, "DELETE FROM p2p_resti" in src])
+
+    # --- 3) IL TELEFONO ----------------------------------------------------
+    j0 = mini.index("let p2pPartenze = {};")
+    blocco = mini[j0:mini.index("/* L'ORDINE RIFATTO AL PREMIO NUOVO, da questo telefono", j0)]
+    payload = pezzo_js(mini, "async function payloadRestoP2P(o, azione, mz){", "\n}\n") + "\n}"
+    banco = r"""
+const API_BASE = '', document = {visibilityState: 'visible'}, window = {NostrTools: {schnorr: true}};
+function authHdr(){ return ''; }
+let myP2PResto = true, MAZZO = {sk: 'aa', indice: 7}, RIGHE = {}, TOAST = [], POSTA = [], RETE = {}, NATI = [], ESITO = true;
+const CLOUD_MAZZO = 'm';
+function mazzoMostro(){ return MAZZO; } function ricordaMazzo(m){ MAZZO = m; }
+function mazzoSerializza(m){ return JSON.stringify(m); } async function cloudScrivi(){}
+function chiaveScambio(sk, i){ return {sk: sk + i, pub: 'pub' + i}; }
+function ordiniP2P(){ return JSON.parse(JSON.stringify(RIGHE)); }
+function scriviOrdineP2P(o){ RIGHE[o.id] = JSON.parse(JSON.stringify(o)); }
+async function registraChiaviP2P(){} async function nasceRigaRestoP2P(){}
+function idMostroVero(id){ return /^[0-9a-f-]{36}$/.test(id); }
+function toast(t){ TOAST.push(t); } function diarioP2P(){}
+function preseChiuseP2P(){ return false; } function vistaAttivaP2P(){ return ''; } function renderP2P(){}
+let chiesto = 0, DALSERVER = {};
+async function chiediOfferteP2P(){ chiesto++; p2pPartenze = DALSERVER; return false; }
+let CANCEL = [], CANCELNO = false, DURANTE = null;
+function chiamataOrdineP2P(o, a){ CANCEL.push([o.id, a, NATI.length]); return Promise.resolve(); }
+async function attendiGestoP2P(id, g, c){ await c; if (CANCELNO) throw new Error('no'); RIGHE[id].stato = 'annullato'; }
+async function pubblicaDaSoloP2P(o, c){ NATI.push([o, c]); return ESITO; }
+async function fetch(u, x){
+  if (DURANTE) DURANTE();
+  const d = JSON.parse(x.body); POSTA.push(d.gesto + (d.min ? ' ' + d.min + '-' + d.max + ' ' + d.premio : ''));
+  const r = RETE[d.gesto];
+  if (r === 'giu') throw new Error('rete');
+  if (r === 'no') return {ok: false, status: 409};
+  return {ok: true, status: 200, json: async () => r || {ok: true}};
+}
+""" + pezzo_js(mini, "function pctOffertaP2P(n){", "\n}\n") + "\n}\n" \
+        + pezzo_js(mini, "function restoIntervalloP2P(o, azione){", "\n}\n") + "\n}\n" \
+        + payload + "\n" + blocco + r"""
+(async () => {
+const f = {}, ID = '0199b7c1-2d3e-4f50-a1b2-c3d4e5f6b001', ID2 = '0199b7c1-2d3e-4f50-a1b2-c3d4e5f6b002';
+const base = {id: ID, mio: true, lato: 'vendo', euro: 300, euroMax: 0, fasciaMin: 100, fasciaMax: 1000,
+  fiat: 'EUR', metodi: ['Revolut'], premium: 3, premioPartenza: 4, zona: 'Milano', stato: 'euro_inviati'};
+const nuovo = x => { RIGHE = {}; TOAST = []; POSTA = []; NATI = []; RETE = {}; ESITO = true; chiesto = 0;
+  p2pPartenze = {}; DALSERVER = {}; p2pRestiPronti = []; MAZZO = {sk: 'aa', indice: 7};
+  RIGHE[ID] = Object.assign({}, base, x); return ordiniP2P()[ID]; };
+/* scontato: niente chiave, resto tenuto e detto */
+let o = nuovo({});
+f.scontato = [await payloadRestoP2P(o, 'release', MAZZO), RIGHE[ID].restoTenuto, MAZZO.indice, POSTA.slice(), RIGHE[ID].premium];
+o = nuovo({lato: 'compro'});
+f.compro = [await payloadRestoP2P(o, 'fiat-sent', MAZZO), (RIGHE[ID].restoTenuto || {}).max];
+/* un altro telefono: la riga non lo sa, il server si' */
+o = nuovo({premioPartenza: undefined}); DALSERVER = {[ID]: 4};
+f.altro = [await payloadRestoP2P(o, 'release', MAZZO), chiesto, POSTA.slice()];
+/* mai scontato: la chiave come sempre */
+o = nuovo({premioPartenza: undefined});
+f.normale = [await payloadRestoP2P(o, 'release', MAZZO), RIGHE[ID].restoTenuto || null];
+/* una chiave gia' data resta quella */
+o = nuovo({restoIndice: 5});
+f.gia = [await payloadRestoP2P(o, 'release', MAZZO), RIGHE[ID].restoTenuto || null];
+/* rete giu': la chiave non parte, e il battito lo ridice */
+o = nuovo({}); RETE.tieni = 'giu';
+const p = await payloadRestoP2P(o, 'release', MAZZO);
+const prima = (RIGHE[ID].restoTenuto || {}).detto;
+RETE = {}; await ridiciRestiP2P(); await ridiciRestiP2P();
+f.giu = [p, prima, (RIGHE[ID].restoTenuto || {}).detto, POSTA.slice()];
+/* il server dice no: si avvisa */
+o = nuovo({}); RETE.tieni = 'no'; await payloadRestoP2P(o, 'release', MAZZO);
+f.no = TOAST.length;
+/* il resto nel libro */
+const PRONTO = {ordine: ID, premio: 4, min: 100, max: 700, patti: {lato: 'vendo', fiat: 'EUR', metodi: ['SEPA'], zona: 'Roma', filtro: 3}};
+const pub = () => NATI.map(x => [x[0].metodi, x[0].zona, x[0].filtro, x[1].premio, x[1].euro, x[1].euroMax, x[1].premioPartenza]);
+nuovo({}); p2pRestiPronti = [PRONTO];
+await Promise.all([pubblicaRestiP2P(), pubblicaRestiP2P()]);
+f.pubblica = [pub(), POSTA.slice(), TOAST.slice()];
+nuovo({}); RIGHE = {}; p2pRestiPronti = [Object.assign({}, PRONTO, {max: 100})]; await pubblicaRestiP2P();
+f.senzaRiga = pub();
+nuovo({}); p2pRestiPronti = [PRONTO]; RETE.prendo = {ok: false}; await pubblicaRestiP2P();
+f.preso = [NATI.length, POSTA.slice()];
+nuovo({}); p2pRestiPronti = [PRONTO]; RIGHE[ID2] = {id: ID2, mio: true, ripubblicatoDa: ID, stato: 'pubblicato'};
+await pubblicaRestiP2P();
+f.interrotto = [NATI.length, POSTA.slice()];
+nuovo({}); p2pRestiPronti = [PRONTO]; ESITO = false; await pubblicaRestiP2P();
+f.fallito = [NATI.length, POSTA.slice(), TOAST.length && TOAST[0].indexOf('non è tornato nel libro') > 0];
+f.frase = [durataOffertaP2P({premio_partenza: 4, premio_ordine: 3}), durataOffertaP2P({premio_ordine: 2, onchain: true})];
+/* la riserva finita */
+const TORNA = {ordine: ID, premio: 4};
+const torna = async (riga, prep) => { nuovo(riga); CANCEL = []; CANCELNO = false; DURANTE = null;
+  if (prep) prep(); p2pTornano = [TORNA]; await Promise.all([riportaPremioP2P(), riportaPremioP2P()]);
+  return [CANCEL.length, NATI.map(x => x[1].premio), POSTA.slice(), TOAST.map(t => t.slice(0, 2)), (RIGHE[ID] || {}).stato]; };
+const PUB = {stato: 'pubblicato'};
+f.torna = await torna(PUB);
+f.tornaTesto = TOAST[0];
+f.tornaServerNo = await torna(PUB, () => { RETE.torna = {ok: false}; });
+f.tornaPreso = await torna({stato: 'attesa_hold_venditore'});
+f.tornaPresoOra = await torna(PUB, () => { DURANTE = () => { RIGHE[ID].stato = 'attesa_hold_venditore'; }; });
+f.tornaCancelNo = await torna(PUB, () => { CANCELNO = true; });
+f.tornaRipreso = await torna({stato: 'annullato', tornaAnnullo: true});
+f.tornaNato = await torna({stato: 'annullato', tornaAnnullo: true},
+  () => { RIGHE[ID2] = {id: ID2, mio: true, ripubblicatoDa: ID, stato: 'pubblicato'}; });
+f.tornaAMano = await torna({stato: 'annullato'});
+f.tornaNonParte = await torna(PUB, () => { ESITO = false; });
+f.tornaVista = await torna({stato: 'pubblicato', soloVista: true});
+console.log(JSON.stringify(f));
+})();
+"""
+    out = _node_banco(banco)
+    if out is None:
+        salta("il telefono e il resto di un ordine scontato", "node non installato")
+    else:
+        tenuto = {"min": 100, "max": 700, "premio": 4, "detto": True}
+        prova("IL TELEFONO, ordine scontato: a mostrod la chiave del resto non va, nessun indice "
+              "bruciato, il resto si scrive sul server al 4%, e il premio dello scambio (3%) non si "
+              "tocca; lo stesso quando compro",
+              [[None, tenuto, 7, ["tieni 100-700 4"], 3], [None, 700]],
+              [out["scontato"], out["compro"]])
+        prova("...da un altro telefono la partenza la dice il server",
+              [None, 1, ["tieni 100-700 4"]], out["altro"])
+        prova("...un ordine mai scontato, o una chiave gia' data, fanno come sempre",
+              [[{"next_trade": ["pub8", 8]}, None], [{"next_trade": ["pub5", 5]}, None]],
+              [out["normale"], out["gia"]])
+        prova("...rete giu': il resto resta sulla riga e il battito lo ridice una volta; un no del "
+              "server si dice alla persona",
+              [[None, False, True, ["tieni 100-700 4", "tieni 100-700 4"]], 1],
+              [out["giu"], out["no"]])
+        prova("A SCAMBIO CHIUSO il resto torna nel libro al 4%, una volta sola anche con due "
+              "battiti insieme, coi patti della riga e quel che manca dal server",
+              [[[["Revolut"], "Milano", 3, 4, "100", "700", None]], ["prendo", "fatto"],
+               ["🔁 Il resto del tuo ordine è tornato nel libro al 4%"]], out["pubblica"])
+        prova("...senza la riga (un altro telefono) bastano i patti del server; un resto uguale al "
+              "«Da» e' una cifra sola", [[["SEPA"], "Roma", 3, 4, "100", "", None]], out["senzaRiga"])
+        prova("...preso da un altro telefono: niente; gia' partito in un giro interrotto: non si "
+              "ripete; non partito: si chiude e si dice",
+              [[0, ["prendo"]], [0, ["prendo", "fatto"]], [1, ["prendo", "fallito"], True]],
+              [out["preso"], out["interrotto"], out["fallito"]])
+        prova("CHI ACCETTA LO LEGGE: a quanto torna l'ordine, la partenza vera",
+              ["Il premio concordato vale solo per questo scambio: appena chi l'ha pubblicato apre "
+               "Barattolo, il resto, l'ordine ripubblicato e quello non preso entro 10 minuti "
+               "tornano al 4%.", "Il premio concordato vale solo per questo scambio: il resto, l'ordine "
+               "ripubblicato e quello non preso entro 10 minuti tornano al 2%."], out["frase"])
+        prova("LA RISERVA FINITA, IL TELEFONO: lucchetto, un `cancel`, e il nuovo al 4%; una volta "
+              "sola anche con due battiti insieme",
+              [[1, [4], ["torna", "tornato"], ["🔁"], "annullato"],
+               "🔁 Nessuno ha preso il tuo ordine in tempo: è tornato nel libro al 4%"],
+              [out["torna"], out["tornaTesto"]])
+        prova("...il server dice no, l'ordine e' gia' preso, o viene preso mentre si chiede: nessun "
+              "`cancel` e nessun ordine nuovo",
+              [[0, [], ["torna"], [], "pubblicato"], [0, [], [], [], "attesa_hold_venditore"],
+               [0, [], ["torna"], [], "attesa_hold_venditore"], [0, [], [], [], "pubblicato"]],
+              [out["tornaServerNo"], out["tornaPreso"], out["tornaPresoOra"], out["tornaVista"]])
+        prova("...MAI DUE ORDINI: l'annullo non confermato non pubblica niente",
+              [1, [], ["torna"], [], "pubblicato"], out["tornaCancelNo"])
+        prova("...un giro interrotto riprende senza un altro `cancel`; se il nuovo c'e' gia' non si "
+              "ripete; annullato a mano non torna da solo; non partito si dice",
+              [[0, [4], ["torna", "tornato"], ["🔁"], "annullato"],
+               [0, [], ["torna", "tornato"], ["🔁"], "annullato"],
+               [0, [], ["torna", "tornato"], ["⚠️"], "annullato"],
+               [1, [4], ["torna", "tornato"], ["⚠️"], "annullato"]],
+              [out["tornaRipreso"], out["tornaNato"], out["tornaAMano"], out["tornaNonParte"]])
+        rotto = payload.replace("&& await tieniRestoScontatoP2P(o, r)) return null;", "&& false) return null;", 1)
+        out2 = _node_banco(banco.replace(payload, rotto))
+        prova("controprova: senza il freno la chiave parte e il resto lo fa mostrod al 3%",
+              [True, {"next_trade": ["pub8", 8]}],
+              [rotto != payload, out2 and out2["scontato"][0]])
+    # la partenza sulla riga rifatta, e la frase nel riquadro
+    rifai = _fn_js(mini, "async function rifaiPerOffertaP2P(f, silenzio){")
+    ripub = _fn_js(mini, "async function ripubblicaProntiP2P(d){")
+    solo = _fn_js(mini, "async function pubblicaDaSoloP2P(o, cambia){")
+    prova("l'ordine rifatto ricorda la partenza (la prima, con due offerte in fila); la ripubblica "
+          "Lightning riparte da li'; la frase sta sotto «Accetta»", [True] * 4,
+          ["premioPartenza: partenza === null ? Math.round(Number(o.premium) || 0) : partenza})" in rifai,
+           "ord.premioPartenza = campi.premioPartenza;" in solo,
+           "Number.isInteger(presa.premio) ? presa.premio : premioPartenzaP2P(o)" in ripub
+           and "partenza === null ? null : {premio: partenza}" in ripub,
+           "esc(durataOffertaP2P(f))" in mini])
+    con.close()
 
 
 def _offerte_quiete(src, mini):
@@ -218983,7 +219580,8 @@ def prove_premio_fasce():
         j = src.index(f"\n{nome} = ") + 1
         exec(src[j:src.index("\n", j)].split("  #")[0], amb3)
     for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
-              "p2p_onchain_intervallo", "p2p_onchain_fasce", "_p2p_onchain_rinasci"):
+              "p2p_onchain_intervallo", "p2p_onchain_fasce", "_p2p_onchain_rinasci",
+              "p2p_onchain_premio_libro"):
         exec(pezzo(f), amb3)
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
@@ -242392,6 +242990,8 @@ def prove_onchain_cauzione():
            # (27 nov 2026, intervallo-onchain) ...e la cifra scelta di un intervallo
            # (7 dic 2026, range-monete) ...in centesimi o nella moneta
            "body: JSON.stringify(Object.assign(metodo ? {metodo} : {},\n"
+           # (26 dic 2026, #105) ...e il premio che la scheda mostrava
+           "                                         riga && Number.isInteger(riga.premio) ? {premio_visto: riga.premio} : {},\n"
            "                                         corpoSceltaOcP2P(riga, sceltaOc), extra || {}))});" in prendi))
     prova("il foglio della cauzione: il QR della richiesta, il battito che si ferma a foglio "
           "chiuso, e a cauzione tenuta chiude e prende da solo",
@@ -258222,7 +258822,9 @@ def prove_chiedi_al_venditore():
     al = _fn_js(mini, "async function allargaOrdineP2P(o, minimo){")
     prova("...il «Sì» ritira il fisso e lo rifa' «da… a…» dal SUO telefono", True,
           "chiamataOrdineP2P(o, 'cancel')" in al
-          and "pubblicaDaSoloP2P(o, {euro: String(minimo), euroMax: String(tot)})" in al
+          and "pubblicaDaSoloP2P(o, Object.assign({euro: String(minimo), euroMax: String(tot)}," in al
+          # (26 dic 2026, #105) un ordine scontato da un'offerta torna al premio di partenza
+          and "partenza === null ? {} : {premio: partenza}" in al
           and "Object.assign(campiRipubblicaUgualeP2P(o, adesso), cambia || {})" in mini)
 
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
@@ -266347,6 +266949,8 @@ def prove_ritorno_nel_libro_onchain():
               "_p2p_onchain_depositi_mancati", "_p2p_onchain_rinato_in",
               # (27 nov 2026, intervallo-onchain) la rinascita rimette l'intervallo
               "p2p_onchain_intervallo",
+              # (26 dic 2026, #105) ...al premio di partenza
+              "p2p_onchain_premio_libro",
               # (7 dic 2026, premio-fasce) ...e le fasce
               "p2p_onchain_fasce"):
         exec(pezzo(f), amb)
@@ -273866,7 +274470,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon estensione_porta estensione_zip barattozon_onchain intervallo_onchain resto_intervallo fai_offerta sconto_solo_scambio premio_fasce intervallo_monete gram_xrp_hype dash importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte chat_risposte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -280708,6 +281312,7 @@ def main():
               prove_intervallo_onchain,
               prove_resto_intervallo,
               prove_fai_offerta,
+              prove_sconto_solo_scambio,
               prove_premio_fasce,
               prove_intervallo_monete,
               prove_gram_xrp_hype,

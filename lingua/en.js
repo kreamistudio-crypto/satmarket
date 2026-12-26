@@ -13246,6 +13246,15 @@
   "Chi ha offerto": "Who offered",
   "Chi ha pubblicato": "Who published",
   "{} offre il {}": "{} offers {}",
+  "Il premio concordato vale solo per questo scambio: il resto, l'ordine ripubblicato e quello non preso entro 10 minuti tornano al {}.": "The agreed premium applies only to this trade: the remainder, the republished order and one not taken within 10 minutes go back to {}.",
+  "Il premio concordato vale solo per questo scambio: appena chi l'ha pubblicato apre Barattolo, il resto, l'ordine ripubblicato e quello non preso entro 10 minuti tornano al {}.": "The agreed premium applies only to this trade: as soon as whoever published it opens Barattolo, the remainder, the republished order and one not taken within 10 minutes go back to {}.",
+  "🔁 Nessuno ha preso il tuo ordine in tempo: è tornato nel libro al {}": "🔁 Nobody took your order in time: it is back in the book at {}",
+  "⚠️ Il tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ Your order did not go back to the book: check “My trades”, and if it isn't there create it again with the +",
+  "Quest'ordine sta tornando al premio di partenza: riprova più tardi": "This order is going back to its starting premium: try again later",
+  "Quest'ordine sta tornando al premio di partenza: riprova più tardi.": "This order is going back to its starting premium: try again later.",
+  "Il premio di quest'ordine adesso è {}: riguardalo prima di prenderlo": "The premium of this order is now {}: check it again before taking it",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 The rest of your order is back in the book at {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ The rest of your order did not go back to the book: check “My trades”, and if it isn't there create it again with the +",
   "(il tuo ordine è al {}).{}": "(your order is at {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "You proposed {} to {}: waiting for the answer.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Accepted at {}: your order is being remade.{}",
@@ -20350,5 +20359,6 @@
   "SimpleX adesso non risponde: riprova fra poco": "SimpleX isn't responding right now: try again in a bit",
   "SimpleX è già collegato: per cambiarlo tocca prima «Scollega»": "SimpleX is already connected: to change it tap “Unlink” first",
   "Troppi link chiesti: riprova fra un'ora": "Too many links requested: try again in an hour",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "The premium is back to {}: the agreed one applied only to that trade.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

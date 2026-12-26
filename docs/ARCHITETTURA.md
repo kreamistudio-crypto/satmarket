@@ -31832,6 +31832,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `rilasciato` (`_p2p_onchain_resto_nel_libro`, che riusa
   `_p2p_onchain_rinasci` col parametro `resto`). Il perché in CANTIERI,
   «Il resto dell'intervallo torna nel libro».
+  ECCEZIONE (26 dic 2026, #105): su un ordine scontato da un'offerta la
+  chiave a mostrod NON va, e il resto lo ripubblica il telefono: vedi «LO
+  SCONTO VALE PER UNO SCAMBIO SOLO», sotto «FAI UN'OFFERTA».
   Fail-closed: nel dubbio si omette, e chi aveva
   bisogno dell'id lo sente da una porta che si chiude A VOCE
   (`chiamataOrdineP2P` alza invece di spedire un messaggio che verrebbe
@@ -35331,6 +35334,37 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `chiediConferma`, il foglio `#p2pOffertaSheet` (le pillole e la riga
   «Su 100 € dai sats per…» di `rigaEffettoOffertaP2P`), `rifaiPerOffertaP2P`
   (righe «offerta …» nella diagnosi). Prove: `prove_fai_offerta`.
+  LO SCONTO VALE PER UNO SCAMBIO SOLO (26 dic 2026, #105). ON-CHAIN la
+  colonna `premio_partenza` (NULL = nessuna offerta): la scrive il «sì»
+  una volta sola (`COALESCE`), e resto, rinascita e ripubblica tornano a
+  lei (`p2p_onchain_premio_libro`); il `premio` dello scambio non si
+  tocca. Il «sì» allunga anche `scade` fino alla fine della riserva.
+  LIGHTNING: la partenza la dice `_premio_partenza_p2p`, che risale
+  `p2p_offerte` da `nuovo` a `ordine` fino al primo; sulla riga del
+  telefono è `premioPartenza`. LA RIPUBBLICA: il `prendo` porta `premio`.
+  IL RESTO: mostrod lo clona col premio scontato, quindi il telefono NON
+  manda `next_trade` (`tieniRestoScontatoP2P` dentro `payloadRestoP2P`):
+  scrive `restoTenuto` sulla riga e poi `tieni` sul server (tabella
+  `p2p_resti`: atteso → in_corso → fatto | fallito). Quando mostrod dice
+  rilasciato, `GET /api/p2p/offerte` lo dà in `resti` a ogni telefono di
+  chi ha pubblicato; `pubblicaRestiP2P` fa `prendo` (`POST
+  /api/p2p/resto`, il lucchetto, 10 minuti), `pubblicaDaSoloP2P` al
+  premio di partenza, `fatto`. MAI DUE RESTI: il lucchetto, un ordine
+  uguale nato dopo il rilascio (`_resto_gia_nato_p2p`), una riga locale
+  con lo stesso `ripubblicatoDa`, e una chiave già data a mostrod
+  (`restoIndice`) che resta quella. Un invio che non torna NON si ripete:
+  si chiude `fallito` e si avvisa. Prove: `prove_sconto_solo_scambio`.
+  A FINE RISERVA chi non è stato preso torna al premio di partenza.
+  ON-CHAIN: `premio_fino` (scritto insieme al premio) e
+  `p2p_onchain_fine_riserva`, solo sui `pending`, chiamata dalla sveglia
+  del «sì» (`_p2p_onchain_torna_dopo`), dalla ronda e dalla presa; la
+  UPDATE della presa riscrive `premio` e `premio_partenza` letti, e
+  `premio_visto` dal telefono dà 409 se il premio non è più quello.
+  LIGHTNING: `_da_tornare_p2p` (riserva finita, ancora `pending`, premio
+  diverso dalla partenza) dà il motivo `torna` in `_posso_prendere_p2p`,
+  ferma offerte e 🔔; `GET /api/p2p/offerte` lo dà in `tornano` dopo
+  `P2P_TORNA_MARGINE_S`, e `riportaPremioP2P` fa `torna` (il lucchetto,
+  colonna `p2p_offerte.torna`), `cancel`, `pubblicaDaSoloP2P`, `tornato`.
   LA QUIETE (4 dic 2026, cantiere `offerte-p2p-quiete`): L'ATTESA DOPO UN
   NO, `_attesa_offerta_p2p` dentro `_nuova_offerta_p2p` (il no piu'
   recente di chi ha pubblicato: riga `rifiutata` con `da='chi'`; leva
