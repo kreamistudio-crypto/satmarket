@@ -1769,7 +1769,7 @@ problema», o il negozio può essere `/woo @utente fidato`).
 tempo per te»).** Dopo la promozione, al bot:
 
 ```
-/woo 613784705 cassa
+/woo <numero account> cassa
 ```
 
 La cassa si apre solo a lui, senza toccare il config, e le vendite di
@@ -1780,7 +1780,7 @@ salvadanaio acceso, non suo, con sats LIGHTNING (circa 10.000 per 5 €):
 quelli on-chain non contano. Provato su un WordPress vero con soldi
 finti, mai con soldi veri.
 
-**4) La prova dell'annullo:** un secondo ordine, senza toccare «Ho
+**5) La prova dell'annullo:** un secondo ordine, senza toccare «Ho
 inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats
 tornano a chi li vendeva.
 

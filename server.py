@@ -201470,7 +201470,7 @@ async def _woo_cassa_non_arrivati(con, p) -> bool:
         return False
     con.commit()
     await _woo_cassa_ai_moderatori(
-        p["id"], f"chi vende i sats dice che i {int(p['euro'])} € non "
+        p["id"], f"chi vende i sats dice che i {salvadanaio_euro_detti(p['euro'])} € non "
         f"sono arrivati.", (("✅ Euro arrivati: paga", "paga"),
                             ("↩️ Non arrivati: annulla", "libera")))
     return True

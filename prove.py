@@ -279459,7 +279459,11 @@ def prove_woo_cassa():
     chiama(amb, {"azione": "crea", "woo_ordine": "1001", "totale": "50"})
     chiama(amb, {"azione": "inviato", "woo_ordine": "1001"})
     amb["verifica_utente"] = lambda *a, **k: {"id": 333}
+    con.execute("UPDATE woo_pagamenti SET euro=5.65 WHERE id=1")
+    con.commit()
     asyncio.run(amb["salvadanaio_cassa_non_arrivati"](1))
+    prova("...e ai moderatori la cifra coi centesimi (#110)", True,
+          any("i 5,65 € non" in a[0] for a in detto["admin"]))
     prova("«Non li vedo» dal cassetto: disputa e moderatori", ("disputa", True),
           (stato(con), any("sw:libera:1" in json.dumps(a[2]) for a in detto["admin"]
                            if a[2])))
