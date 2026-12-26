@@ -1167,6 +1167,13 @@ def main():
           "non passa piu'", (False, False, 409),
           (detto_a(999, "Barattolo ha firmato"), detto_a(888, "tempo per pagare"),
            gesto(888, o8b["id"], "euro-inviati").status_code))
+
+    def rece(chi, ordine):
+        come(chi)
+        return c.post("/api/p2p/recensibile", json={"ordine": ordine}).json().get("si")
+    prova("(#114) scaduto, prima della seconda firma: recensisce chi aveva bloccato i sats, "
+          "non chi non ha pagato", (True, False),
+          (rece(999, d8["ordine"]), rece(888, d8["ordine"])))
     r = gesto(999, o8b["id"], "firma", tx=cofirma(999, uno(999, o8b["id"])))
     con = SRV.db()
     figlio8 = con.execute("SELECT id FROM p2p_onchain_ordini WHERE rinato_da=?",
@@ -1177,6 +1184,8 @@ def main():
           (200, "rimborsato", "altro", True),
           (r.status_code, r.json()["stato"], uno(999, o8b["id"]).get("non_completato") or "",
            figlio8 is not None))
+    prova("(#114) ...e lo stesso dopo la seconda firma, a rimborso uscito", (True, False),
+          (rece(999, d8["ordine"]), rece(888, d8["ordine"])))
     if figlio8:
         gesto(999, figlio8["id"], "annulla")
     # dopo «Ho inviato» la ronda non tocca niente
@@ -1194,6 +1203,8 @@ def main():
     prova("con «Ho inviato gli euro» toccato la ronda non riprende niente: resta a chi "
           "vende liberare (o alla disputa)", ("euro_inviati", ""),
           (uno(999, o8c["id"])["stato"], uno(999, o8c["id"]).get("chiuso_perche") or ""))
+    prova("(#114) ...e con «Ho inviato» nessuna recensione a senso unico", (False, False),
+          (rece(999, o8c["ordine"]), rece(888, o8c["ordine"])))
     # non resti aperto: conta nel tetto degli scambi a testa, piu' avanti
     con = SRV.db()
     con.execute("UPDATE p2p_onchain_ordini SET stato='rilasciato', chiuso_il=? WHERE id=?",

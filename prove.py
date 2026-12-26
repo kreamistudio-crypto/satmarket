@@ -241557,6 +241557,24 @@ def prove_onchain_ritiro():
           "concluso restano di tutti e due, come prima",
           [False, False, True, True, True, True],
           [R("b", 222), R("b", 111), R("c", 222), R("c", 111), R("d", 222), R("d", 111)])
+    # (26 dic 2026, #114) il tempo per pagare finito senza «Ho inviato»
+    for col, tipo in (("chiuso_perche", "TEXT DEFAULT ''"), ("depositato_il", "INT DEFAULT 0"),
+                      ("euro_inviati_il", "INT DEFAULT 0")):
+        con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
+    con.executemany("INSERT INTO p2p_onchain_ordini(ordine, depositante_id, ricevente_id, stato, "
+                    "chiuso_perche, depositato_il, euro_inviati_il) VALUES(?,222,111,?,?,?,?)", [
+        (PRE + "t1", "annullato", "tempo-scaduto", 1000, 0),
+        (PRE + "t2", "rimborsato", "tempo-scaduto", 1000, 0),
+        (PRE + "t3", "annullato", "tempo-scaduto", 1000, 2000),
+        (PRE + "t4", "annullato", "tempo-scaduto", 0, 0),
+        (PRE + "t5", "annullato", "recapito-scaduto", 1000, 0),
+        (PRE + "t6", "euro_inviati", "", 1000, 2000)])
+    prova("IL TEMPO SCADUTO a garanzia bloccata (#114), prima e dopo la seconda firma: recensisce "
+          "chi aveva depositato, non l'altro, non un estraneo",
+          [True, False, False, True, False, False],
+          [R(o, chi) for o in ("t1", "t2") for chi in (222, 111, 333)])
+    prova("...MAI se era stato detto «Ho inviato», senza deposito, o col recapito mai scritto",
+          [False] * 8, [R(o, chi) for o in ("t3", "t4", "t5", "t6") for chi in (222, 111)])
     # --- le cuciture ---
     firma = src[src.index('async def p2p_onchain_firma('):src.index('@app.post("/api/p2p/onchain/{oid}/disputa")')]
     segna = pezzo("_p2p_onchain_segna_esiti")
@@ -241591,6 +241609,8 @@ console.log(JSON.stringify({
         recensibileOcP2P(A({}, b, {ruolo: 'moderatore'})),
         recensibileOcP2P({ordine: 'x', stato: 'rilasciato', ruolo: 'venditore'}),
         recensibileOcP2P({ordine: 'x', stato: 'rimborsato', ruolo: 'venditore', decisione: {}, disputa: {}})],
+  scaduto: ['annullato', 'rimborsato'].map(s => ['compratore', 'venditore', 'moderatore'].map(
+    r => recensibileOcP2P({ordine: 'x', stato: s, ruolo: r, chiuso_perche: 'tempo-scaduto'}))),
   avviso: [avvisoRinunciaContaOcP2P({rinuncia_conta: true, ruolo: 'venditore'}).indexOf('scambio non completato') > 0,
            avvisoRinunciaContaOcP2P({rinuncia_conta: true, ruolo: 'venditore'}).indexOf('recensione') > 0,
            avvisoRinunciaContaOcP2P({rinuncia_conta: false, ruolo: 'venditore'}),
@@ -241603,6 +241623,8 @@ console.log(JSON.stringify({
         prova("il telefono: dopo una rinuncia contata il riquadro della recensione compare solo "
               "a chi aveva depositato; scambio concluso e disputa decisa restano com'erano",
               [True, False, False, False, False, True, True], r.get("rec"))
+        prova("...e col tempo scaduto (#114) solo a chi aveva depositato",
+              [[True, False, False], [True, False, False]], r.get("scaduto"))
         prova("...e chi sta per rinunciare lo legge PRIMA di firmare, solo se conterebbe",
               [True, True, "", "", ""], r.get("avviso"))
     rin = pezzo_js(mini, "function rinunciaOnchainP2P(btn, id){", "\n}\n")

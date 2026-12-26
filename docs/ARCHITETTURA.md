@@ -39136,7 +39136,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `_p2p_onchain_per` porta `rinuncia_conta`, `non_completato`
   (io/altro) e `non_completato_perche` alle due parti.
   `_riga_recensione_p2p(con, ordine, chi)`: dopo `onchain-rinuncia` la
-  recensione e' a senso unico (solo `chi` == depositante). Nel telefono
+  recensione e' a senso unico (solo `chi` == depositante). Dal 26 dic 2026
+  (#114) lo stesso vale per `chiuso_perche` = tempo-scaduto a deposito
+  confermato e senza «Ho inviato». Nel telefono
   `recensibileOcP2P`, `avvisoRinunciaContaOcP2P` (nel foglio di
   «Rinuncio») e la frase dello stato «rimborsato». Prove:
   `prove_onchain_ritiro`, `collaudo_p2p_onchain` (sezione 6).
