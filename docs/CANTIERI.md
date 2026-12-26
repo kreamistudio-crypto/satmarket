@@ -105598,3 +105598,13 @@ COSA CAMBIA. `_rimborso_deciso` è il giudice unico, per il testo, per l'immagin
 NON CAMBIA. Ordine normale, concluso, in disputa o in reso ancora da rimborsare: si legge come prima, con la ricevuta e l'avviso ai moderatori. Chi vende rilegge sempre quel che ha consegnato, e il moderatore negli stati di disputa. Se un moderatore riapre il caso e i sats vanno a chi vende, chi compra torna a leggere.
 
 DA CONFERMARE CON ANDREA: nascondere anche i codici già rivelati. L'alternativa era fermare solo quelli mai aperti: scartata perché la regola diventerebbe due.
+
+## La causale consigliata su ogni metodo a conto (26 dic 2026, #106; suggerimento di un venditore P2P)
+
+COSA CAMBIA. Il campo «Causale consigliata (facoltativa)» non è più solo del bonifico SEPA: c'è su tutti i metodi «da conto» (`FORME_DA_CONTO_P2P`: SEPA, Bonifico CH, Revolut, Satispay, PayPal, Wise, TWINT). La riga che parte è «Causale consigliata: …», così chi paga legge che è un consiglio; le buste di prima («Causale: …») si rileggono ancora. L'alfabeto SEPA vale per i soli bonifici (anche Revolut su IBAN), altrove il solo tetto dei 140. L'esempio è «es. Pagamento» (prima «es. regalo Mario»). Vuota, il recapito è quello di prima byte per byte.
+
+PERCHÉ UN GIRO SOLO DOPO L'ARRAY DELLE FORME, e non sette campi copiati: i banchi di prove.py ritagliano `P2P_FORME_RECAPITO` da sola, e restano com'erano.
+
+FUORI. Contanti, PayCode, posta, USDT e monete; i metodi dal nome sconosciuto; il campo unico «Dove vuoi gli euro» degli scambi on-chain (aggiungerla lì romperebbe il «Copia» sull'IBAN in una riga sola: se serve, è un cantiere suo); la verifica che la causale sia stata usata.
+
+PROVATO. `prove_causale_sepa` (invio e riquadro veri, metodo per metodo) e due schermate locali a 390 px. DA GUARDARE. Se la causale lunga di un metodo (Wise ha limiti suoi) viene troncata dal servizio.

@@ -2374,3 +2374,9 @@ frase: Quando un acquisto digitale viene rimborsato, il codice (o il file) non s
 dove: Ordini, la pagina di un acquisto digitale rimborsato, riquadro «↩️ Contenuto non più disponibile».
 leva: nessuna
 pubblico: no
+
+## 2026-12-26 · causale-metodi
+frase: Negli scambi P2P chi vende può consigliare una causale non solo per il bonifico SEPA, ma anche per Bonifico CH, Revolut, Satispay, PayPal, Wise e TWINT. Chi compra la legge coi dati di pagamento e la copia con un tocco.
+dove: scambio P2P → «🤝 I vostri recapiti» → «Causale consigliata (facoltativa)».
+leva: nessuna
+pubblico: sì

@@ -20646,20 +20646,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8b2af70aa8';
+const LINGUA_VER = '1d78375803';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '5c27f17216';
+const LINGUA_VER_ES = '04a3a4e6d4';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '6677c105a1';
-const LINGUA_VER_FR = '9e07b59077';
+const LINGUA_VER_DE = '70f5a94735';
+const LINGUA_VER_FR = 'ea64fc405b';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -131920,7 +131920,7 @@ function notaReteUsdtP2P(r){
 /* IL CONTRATTO USDT SENZA «📋 Copia» (2 nov 2026, Andrea: «qualcuno si
    sbaglia e clicca su quello al posto dell'indirizzo»): si legge e si
    copia a mano, ma il tasto lo ha solo l'indirizzo dove mandare */
-const ETICHETTE_DA_INCOLLARE_P2P = /^(intestatario|causale|revolut|revtag|satispay|paypal|wise|indirizzo)$/i;
+const ETICHETTE_DA_INCOLLARE_P2P = /^(intestatario|causale|causale consigliata|revolut|revtag|satispay|paypal|wise|indirizzo)$/i;
 const FORME_DA_INCOLLARE_P2P = [
   /^@[\w.\-]{2,40}$/,
   /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/,
@@ -147674,17 +147674,9 @@ const P2P_FORME_RECAPITO = [
    componi: c => 'Bonifico CH\nIntestatario: ' + c.nome + '\nIBAN: ' + c.iban},
   {forma: 'sepa', riconosce: /sepa|bonific|iban/i,
    campi: [{k: 'nome', et: 'Intestatario (nome e cognome)', ph: 'Mario Rossi'},
-           {k: 'iban', et: 'IBAN', ph: 'IT60X0542811101000000123456'},
-           /* NON SI RICORDA (9 ott 2026, sera, ritocco di Andrea): e' di
-              QUESTO scambio, al prossimo nasce vuota; nome e IBAN restano
-              ricordati. Per lo STESSO scambio si rilegge dal testo partito
-              (`causaleDaTestoP2P`, in renderCampiP2P): «Aggiorna» non la
-              perde in silenzio */
-           {k: 'causale', et: 'Causale (facoltativa)', ph: 'es. regalo Mario', facoltativo: true, max: 140,
-            nonRicordato: true}],
+           {k: 'iban', et: 'IBAN', ph: 'IT60X0542811101000000123456'}],
    componi: (c, m) => (/instant/i.test(String(m || '')) ? 'Bonifico SEPA Instant' : 'Bonifico SEPA')
-     + '\nIntestatario: ' + c.nome + '\nIBAN: ' + c.iban
-     + (c.causale ? '\nCausale: ' + c.causale : '')},
+     + '\nIntestatario: ' + c.nome + '\nIBAN: ' + c.iban},
   /* REVOLUT IN TRE MODI (9 nov 2026, richiesta di Andrea: «aggiungi il
      revtag come metodo di pagamento selezionando revolut nel p2p,
      mettilo selezionabile», e la scelta sua fra le proposte: «RevTag /
@@ -147779,6 +147771,8 @@ const P2P_FORME_RECAPITO = [
    componi: c => testoAppuntamentoP2P(c.luogo, quandoDaCampoP2P(c.quando), puntoDaCampoP2P(c.punto))}
 ];
 /* ---- IL GIUDICE DELLA CAUSALE SEPA (9 ott 2026) ----
+   Vale per i soli bonifici (SEPA, Bonifico CH, Revolut su IBAN): gli
+   altri metodi hanno il solo tetto dei 140.
    Vuota passa: e' facoltativa. Piena, le due regole del circuito: al
    piu' `max` caratteri (140, la «remittance information» del bonifico)
    e il solo alfabeto che l'EPC ammette — lettere senza accenti, cifre,
@@ -147798,10 +147792,11 @@ const FORMA_CAUSALE_SEPA = /^[A-Za-z0-9 \/\-?:().,'+]*$/;
 function traslitteraCausaleSepaP2P(v){
   return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
-/* la riga «Causale:» del testo composto che e' PARTITO, per
+/* la riga «Causale consigliata:» (o «Causale:», le buste di prima del
+   26 dic 2026) del testo composto che e' PARTITO, per
    ripresentarla nel form dello stesso scambio; '' se non c'e' */
 function causaleDaTestoP2P(testo){
-  const m = /(?:^|\n)Causale:\s*([^\n]+)/.exec(String(testo || ''));
+  const m = /(?:^|\n)Causale(?: consigliata)?:\s*([^\n]+)/.exec(String(testo || ''));
   return m ? m[1].trim() : '';
 }
 function giudiceCausaleSepaP2P(v, max){
@@ -147905,6 +147900,19 @@ function campoInViaP2P(c, via){
    dell'ordine devono essere da conto: con un «Contanti» in mezzo non
    si sa quale si usa, e l'avviso tace. */
 const FORME_DA_CONTO_P2P = ['sepa', 'bonifico-ch', 'revolut', 'satispay', 'paypal', 'wise', 'twint'];
+/* LA CAUSALE CONSIGLIATA SU OGNI METODO CHE HA UN TESTO (26 dic 2026,
+   #106, suggerimento di un venditore). Sono gli stessi metodi «da conto»
+   qui sopra: chi paga puo' scrivere una riga. Contanti, tabacchino,
+   posta, monete e USDT no; un metodo dal nome sconosciuto nemmeno, che
+   non si sa se un testo lo accetti. Campo in coda al modulo e riga in
+   coda al testo composto: vuota, parte il recapito di prima byte per
+   byte. */
+P2P_FORME_RECAPITO.filter(f => FORME_DA_CONTO_P2P.indexOf(f.forma) >= 0).forEach(f => {
+  f.campi.push({k: 'causale', et: 'Causale consigliata (facoltativa)', ph: 'es. Pagamento',
+                facoltativo: true, max: 140, nonRicordato: true});
+  const base = f.componi;
+  f.componi = (c, m) => base(c, m) + (c.causale ? '\nCausale consigliata: ' + c.causale : '');
+});
 function pagatoDaContoP2P(o){
   if (!o) return false;
   const scelto = typeof metodoSceltoP2P === 'function' ? metodoSceltoP2P(o) : '';
@@ -148657,7 +148665,7 @@ function renderCampiP2P(){
     /* LA CAUSALE DELLO STESSO SCAMBIO si rilegge dal testo partito, come
        l'appuntamento qui sotto: «Aggiorna il recapito» la ripresenta,
        invece di mandarne uno senza in silenzio */
-    if (fr.forma === 'sepa' && miei.euro) {
+    if (miei.euro && fr.campi.some(c => c.k === 'causale')) {
       const ca = causaleDaTestoP2P(miei.euro.testo);
       if (ca) salvato = {campi: Object.assign({}, (salvato && salvato.campi) || {}, {causale: ca})};
     }
@@ -148828,9 +148836,10 @@ async function inviaCampoP2P(tipo, btn){
       let v = String((inp && inp.value) || '').trim();
       if (c.tipo === 'scelta') { campi[c.k] = via; continue; }
       if (c.k === 'iban') v = v.replace(/\s+/g, '').toUpperCase();
-      /* la causale SEPA ha il suo giudice (9 ott 2026): tetto e alfabeto
-         del circuito; vuota passa, perche' e' facoltativa */
-      if (c.k === 'causale') {
+      /* la causale di un bonifico ha il suo giudice (9 ott 2026): tetto e
+         alfabeto del circuito; vuota passa, perche' e' facoltativa. Negli
+         altri metodi (26 dic 2026, #106) resta com'e' scritta */
+      if (c.k === 'causale' && (fr.forma === 'sepa' || fr.forma === 'bonifico-ch' || via === 'iban')) {
         v = traslitteraCausaleSepaP2P(v);
         if (inp) inp.value = v;           // il campo mostra il testo convertito
         const no = giudiceCausaleSepaP2P(v, c.max);
