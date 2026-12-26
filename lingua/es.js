@@ -13238,6 +13238,9 @@
   "Chi ha offerto": "Quien ha ofrecido",
   "Chi ha pubblicato": "Quien ha publicado",
   "{} offre il {}": "{} ofrece el {}",
+  "Il premio concordato vale solo per questo scambio: il resto e l'ordine ripubblicato tornano al {}.": "La prima acordada vale solo para este intercambio: el resto y la orden republicada vuelven al {}.",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 El resto de tu orden ha vuelto al libro al {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ El resto de tu orden no ha vuelto al libro: mira en «Mis intercambios» y, si no está, créala de nuevo con el +",
   "(il tuo ordine è al {}).{}": "(tu orden está al {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "Has propuesto el {} a {}: esperas la respuesta.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Aceptada al {}: tu orden se está rehaciendo.{}",
@@ -20342,5 +20345,6 @@
   "SimpleX adesso non risponde: riprova fra poco": "SimpleX no responde ahora: inténtalo de nuevo en un rato",
   "SimpleX è già collegato: per cambiarlo tocca prima «Scollega»": "SimpleX ya está conectado: para cambiarlo toca antes «Desvincular»",
   "Troppi link chiesti: riprova fra un'ora": "Demasiados enlaces pedidos: inténtalo de nuevo en una hora",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "La prima ha vuelto al {}: la acordada valía solo para ese intercambio.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('es');

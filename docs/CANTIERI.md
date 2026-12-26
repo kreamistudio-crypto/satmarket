@@ -105672,3 +105672,17 @@ SCARTATO. Contare in home le sole offerte in euro: Andrea ha detto no lo stesso 
 PROVATO. Il caso rifatto con la pagina vera in Chromium e il libro pubblico di quel momento (i salvadanai, che si leggono solo da dentro, finti: escono 15,2% e 10,9%, gli stessi numeri di Andrea), in chiaro e in scuro. `prove_sbaratto_consiglio` e `prove_sbaratto_crypto` con le controprove rosse; `prove.py --dai-file` in quattro pezzi nel contenitore cloud. Andrea ha rinunciato alle foto («fai pure tutto tu»).
 
 DA GUARDARE dopo la promozione: la riga e la tendina su un telefono vero.
+
+## Lo sconto accettato vale solo per quello scambio (26 dic 2026, #105)
+
+DA DOVE. Un venditore: accetta un'offerta al 3% su un ordine al 4% da 100 a 1.000 €, e il resto torna nel libro al 3%. L'offerta cambiava il premio dell'ordine, e da lì lo ereditavano il resto, l'ordine rinato e la ripubblica.
+
+DECISO. (1) On-chain il server si scrive il premio di partenza al primo «sì» e ci torna in tutti e tre i casi. (2) Su Lightning il resto lo fa mostrod copiando il premio, e non c'è modo di dirgliene un altro: sugli ordini scontati il telefono non gli dà la chiave del prossimo scambio, e a scambio rilasciato ripubblica il resto lui, al premio di partenza. Gli ordini mai scontati fanno come prima. (3) Due offerte in fila tornano al premio del primo giorno. (4) Il «sì» on-chain allunga la vita dell'ordine fino alla fine dei dieci minuti di riserva: scadendo prima, la ripubblica l'avrebbe rimesso al 4% mentre chi aveva avuto il 3% lo stava prendendo.
+
+IL RISCHIO DEL PUNTO 2 è un resto doppio o perso. Doppio: lucchetto sul server, controllo che un ordine uguale non sia già nato, e una chiave già data non si ritira. Perso: il resto aspetta sul server fino a 30 giorni e lo compie qualunque telefono di chi ha pubblicato; un invio senza risposta non si ripete (potrebbe essere partito) ma si dice, con la strada per rifarlo.
+
+SCARTATO. Lasciar nascere il resto da mostrod e poi annullarlo e rifarlo al 4%: per qualche secondo starebbe nel libro al 3%, e qualcuno potrebbe prenderlo. Cambiare mostrod: il nodo è fuori perimetro. Riportare il premio su alla fine dei dieci minuti di riserva: non chiesto.
+
+PROVATO. Lo script dello studio sul server vero, a rete staccata: prima resto, rinato e ripubblicato al 3%, adesso al 4%. `prove_sconto_solo_scambio`: on-chain sul database vero, la macchina del resto, il telefono in node, con le controprove. Le rotte vere con due utenti.
+
+QUEL CHE RESTA. Mai provato contro un mostrod vero. Il resto Lightning di un ordine scontato torna nel libro solo quando chi ha pubblicato apre Barattolo dopo il rilascio (prima lo faceva mostrod subito): si sente sugli ordini d'acquisto, dove a rilasciare è l'altro. Se chi prende un ordine Lightning scontato sparisce prima della garanzia, mostrod rimette nel libro lo stesso ordine allo stesso premio: lì lo sconto resta finché qualcuno lo prende o scade.

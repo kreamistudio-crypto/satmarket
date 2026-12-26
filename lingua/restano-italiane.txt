@@ -220,3 +220,5 @@ $1ontrolla il conto
 Franco$1
 degli euro
 le franc
+# Il resto di un ordine scontato non rimesso nel libro (#105): solo nel diario.
+: non rimesso nel libro

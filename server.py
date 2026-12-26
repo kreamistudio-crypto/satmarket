@@ -12996,6 +12996,26 @@ def init_db():
     CREATE INDEX IF NOT EXISTS idx_p2p_offerte_nuovo ON p2p_offerte(nuovo, riservato_fino);
     CREATE INDEX IF NOT EXISTS idx_p2p_offerte_maker ON p2p_offerte(maker_id, aggiornato);
     CREATE INDEX IF NOT EXISTS idx_p2p_offerte_chi ON p2p_offerte(chi_id, aggiornato);
+    CREATE TABLE IF NOT EXISTS p2p_resti(
+        -- IL RESTO DI UN ORDINE SCONTATO, SU LIGHTNING (26 dic 2026, #105):
+        -- il resto di un intervallo lo fa mostrod copiando il premio, sconto
+        -- compreso. Su un ordine rifatto da un'offerta il telefono non gli
+        -- da' la chiave del prossimo scambio e scrive QUI cosa resta; a
+        -- scambio rilasciato un telefono di chi ha pubblicato lo rimette nel
+        -- libro a `premio`, quello di partenza. `stato`: atteso -> in_corso
+        -- (`preso_il`: il lucchetto, due telefoni non fanno due resti) ->
+        -- fatto | fallito. `minimo`/`massimo` interi, nella valuta
+        -- dell'ordine. Una riga per ordine: uno scambio, un resto.
+        ordine TEXT PRIMARY KEY,
+        tg_id INTEGER NOT NULL,
+        premio INTEGER NOT NULL,
+        minimo INTEGER NOT NULL,
+        massimo INTEGER NOT NULL,
+        stato TEXT NOT NULL DEFAULT 'atteso',
+        preso_il INTEGER DEFAULT 0,
+        creato INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_p2p_resti_tg ON p2p_resti(tg_id, stato);
     CREATE TABLE IF NOT EXISTS p2p_semi(
         -- IL SALE DEL PROFILO DI SCAMBIO (set 2026): la chiave
         -- d'identita' Mostro di chi entra da Telegram si ricava con
@@ -37063,6 +37083,9 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     (id_telegram, id_nostr))
         # ...e le ripubbliche (16 nov 2026), con la stessa PK sull'ordine
         con.execute("UPDATE p2p_ripubblica SET tg_id=? WHERE tg_id=?",
+                    (id_telegram, id_nostr))
+        # ...e i resti da rimettere nel libro (26 dic 2026, #105), idem
+        con.execute("UPDATE p2p_resti SET tg_id=? WHERE tg_id=?",
                     (id_telegram, id_nostr))
         # ...e il registro della modifica in blocco (16 ott 2026) segue
         # il venditore: niente da far collidere (la PK e' la modifica),
@@ -103720,8 +103743,15 @@ def _gesto_ripubblica_p2p(con, tg_id, ordine, gesto, prezzi, letto,
                           "prezzo=? WHERE ordine=? AND stato=?",
                           (int(adesso), prezzo, ordine, stato))
         con.commit()
-        return {"ok": True, "stato": "in_corso"} if cur.rowcount \
-            else {"ok": False, "motivo": "presa"}
+        if not cur.rowcount:
+            return {"ok": False, "motivo": "presa"}
+        fuori = {"ok": True, "stato": "in_corso"}
+        # (26 dic 2026, #105) l'ordine scontato da un'offerta si ripubblica
+        # al premio di partenza: lo dice il server, per ogni telefono
+        premio = _premio_partenza_p2p(con, ordine)
+        if premio is not None:
+            fuori["premio"] = premio
+        return fuori
     da, a = {"fatto": (("in_corso",), "fatto"),
              "fallito": (("in_corso",), "saltato"),
              "togli": (("armato", "pronto"), "tolto")}[gesto]
@@ -107240,7 +107270,10 @@ def _offerta_vista_p2p(con, r, io, adesso: int) -> dict:
     turno = "maker" if r["da"] == "chi" else "chi"
     return {"id": int(r["id"]), "ordine": r["ordine"], "onchain": bool(r["onchain"]),
             "nuovo": r["nuovo"] or "", "premio": int(r["premio"]),
-            "premio_ordine": int(r["premio_ordine"]), "da": r["da"],
+            "premio_ordine": int(r["premio_ordine"]),
+            # (26 dic 2026, #105) a che premio torna l'ordine dopo lo
+            # scambio: quello di partenza, anche dopo due offerte in fila
+            "premio_partenza": _partenza_offerta_p2p(con, r), "da": r["da"],
             "giri": int(r["giri"] or 1), "stato": stato, "sono": sono,
             "tocca_a_me": stato == "aperta" and turno == sono,
             "nome": _onchain_nome(con, altro) if altro else "",
@@ -107248,6 +107281,199 @@ def _offerta_vista_p2p(con, r, io, adesso: int) -> dict:
             "scade": int(r["scade"] or 0),
             "riservato_fino": int(r["riservato_fino"] or 0),
             "creato": int(r["creato"] or 0), "aggiornato": int(r["aggiornato"] or 0)}
+
+
+def _premio_partenza_p2p(con, ordine):
+    """IL PREMIO DI PARTENZA di un ordine Lightning nato da un'offerta
+    accettata (26 dic 2026, #105), o None se non viene da un'offerta. Si
+    risale di ordine in ordine: su uno gia' scontato si puo' accettare
+    un'altra offerta, e la partenza e' quella del primo. Pura sulla
+    connessione."""
+    premio, ordine, visti = None, str(ordine or ""), set()
+    while ordine and ordine not in visti:
+        visti.add(ordine)
+        try:
+            r = con.execute("SELECT ordine, premio_ordine FROM p2p_offerte WHERE nuovo=? "
+                            "AND stato='rifatta' AND onchain=0", (ordine,)).fetchone()
+        except sqlite3.OperationalError:
+            break
+        if not r:
+            break
+        premio, ordine = int(r["premio_ordine"]), str(r["ordine"])
+    return premio
+
+
+def _partenza_offerta_p2p(con, r) -> int:
+    """Il premio a cui torna l'ordine dell'offerta `r` dopo lo scambio: la
+    partenza se l'ordine era gia' scontato, senno' il suo premio di quando
+    l'offerta e' nata."""
+    p = None
+    if r["onchain"]:
+        try:
+            cx = _p2p_onchain_db()
+            try:
+                o = cx.execute("SELECT premio_partenza FROM p2p_onchain_ordini "
+                               "WHERE ordine=?", (r["ordine"],)).fetchone()
+                p = o[0] if o else None
+            finally:
+                cx.close()
+        except sqlite3.Error:
+            p = None
+    else:
+        p = _premio_partenza_p2p(con, r["ordine"])
+    return int(r["premio_ordine"] if p is None else p)
+
+
+def _partenze_p2p(con, io, adesso: int) -> dict:
+    """`{ordine: premio di partenza}` degli ordini Lightning di `io` rifatti
+    da un'offerta negli ultimi `P2P_RESTO_GIORNI`: li sa anche il telefono
+    che non li ha rifatti. Pura sulla connessione."""
+    try:
+        righe = con.execute(
+            "SELECT nuovo FROM p2p_offerte WHERE maker_id=? AND onchain=0 AND "
+            "stato='rifatta' AND nuovo<>'' AND aggiornato>? ORDER BY aggiornato DESC "
+            "LIMIT 100", (int(io), int(adesso) - P2P_RESTO_GIORNI * 86400)).fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    return {x["nuovo"]: _premio_partenza_p2p(con, x["nuovo"]) for x in righe}
+
+
+# ═══ IL RESTO DI UN ORDINE SCONTATO, SU LIGHTNING (26 dic 2026, #105) ═══
+# Lo sconto accettato vale per uno scambio solo, ma il resto lo fa mostrod
+# copiando il premio. Su quegli ordini il telefono NON gli da' la chiave
+# del prossimo scambio (`payloadRestoP2P`), scrive qui cosa resta (`tieni`,
+# prima del rilascio), e a scambio rilasciato lo ripubblica al premio di
+# partenza. MAI DUE RESTI: il lucchetto `prendo` (lo stesso della
+# ripubblica), e un ordine uguale gia' nato dopo il rilascio chiude la riga
+# (`_resto_gia_nato_p2p`). MAI PERSO IN SILENZIO: la riga aspetta sul
+# server finche' un telefono la compie; un invio che non torna si dice.
+P2P_RESTO_GIORNI = 30              # oltre, un resto mai rimesso si lascia perdere
+P2P_RESTO_PRESA_S = 600            # un telefono che ha preso e tace
+P2P_RESTO_MAX = 10_000_000
+
+
+def _rilasciato_p2p(con, ordine) -> int:
+    """Quando lo scambio e' stato rilasciato secondo mostrod, o 0. Senza la
+    cronaca vale il libro (`success`): 1, cioe' «si', non so quando»."""
+    try:
+        r = con.execute("SELECT MIN(quando) FROM p2p_momenti WHERE ordine=? AND momento "
+                        "IN ('rilasciato','concluso')", (str(ordine),)).fetchone()
+        if r and r[0]:
+            return int(r[0])
+    except sqlite3.OperationalError:
+        pass
+    r = con.execute("SELECT stato FROM p2p_ordini WHERE ordine=?", (str(ordine),)).fetchone()
+    return 1 if r and str(r[0] or "") == "success" else 0
+
+
+def _patti_resto_p2p(con, ordine) -> dict:
+    """I patti dell'ordine come li sa il server, per il telefono che la sua
+    riga non ce l'ha: lato, valuta, metodi, zona, filtro, paracadute,
+    ripubblica."""
+    o = con.execute("SELECT lato, fiat, metodi, zona, min_completati "
+                    "FROM p2p_ordini WHERE ordine=?", (str(ordine),)).fetchone()
+    if not o:
+        return {}
+    fuori = {"lato": "compro" if o["lato"] == "buy" else "vendo",
+             "fiat": str(o["fiat"] or "EUR").upper(),
+             "metodi": _metodi_lista_p2p(o["metodi"]), "zona": o["zona"] or "",
+             "filtro": int(o["min_completati"] or 0)}
+    p = con.execute("SELECT soglia, su, giu FROM p2p_paracadute WHERE ordine=?",
+                    (str(ordine),)).fetchone()
+    if p:
+        su, giu = _versi_riga_paracadute_p2p(p[0], p[1], p[2])
+        fuori["paracadute"] = {"su": su, "giu": giu}
+    p = con.execute("SELECT minimo, massimo FROM p2p_ripubblica WHERE ordine=? "
+                    "AND stato<>'tolto'", (str(ordine),)).fetchone()
+    if p:
+        fuori["ripubblica"] = {"minimo": int(p[0]), "massimo": int(p[1])}
+    return fuori
+
+
+def _resto_gia_nato_p2p(con, r, rilascio: int) -> bool:
+    """C'e' gia', nato dal rilascio in poi, un altro ordine di chi ha
+    pubblicato con lo stesso lato e gli stessi capi? Allora il resto e'
+    quello (un giro interrotto, o la chiave data a mostrod da un telefono
+    senza rete): non se ne fa un secondo."""
+    lato = con.execute("SELECT lato FROM p2p_ordini WHERE ordine=?", (r["ordine"],)).fetchone()
+    da = (int(rilascio) if int(rilascio) > 1 else int(r["creato"])) - 60
+    capi = (float(r["minimo"]), float(r["massimo"]) if r["massimo"] > r["minimo"] else 0.0)
+    return any(_euri_numero_p2p(x["euro"]) == capi for x in con.execute(
+        "SELECT euro FROM p2p_ordini WHERE tg_id=? AND maker=1 AND ordine<>? AND lato=? "
+        "AND creato>=?", (int(r["tg_id"]), r["ordine"], lato[0] if lato else "", da)))
+
+
+def _resti_pronti_p2p(con, io, adesso: int) -> list:
+    """I resti di `io` da rimettere nel libro adesso: scambio rilasciato, e
+    nessun telefono al lavoro. Pura sulla connessione."""
+    try:
+        righe = con.execute(
+            "SELECT * FROM p2p_resti WHERE tg_id=? AND creato>? AND (stato='atteso' OR "
+            "(stato='in_corso' AND preso_il<?)) ORDER BY creato LIMIT 50",
+            (int(io), int(adesso) - P2P_RESTO_GIORNI * 86400,
+             int(adesso) - P2P_RESTO_PRESA_S)).fetchall()
+        return [{"ordine": r["ordine"], "premio": int(r["premio"]),
+                 "min": int(r["minimo"]), "max": int(r["massimo"]),
+                 "patti": _patti_resto_p2p(con, r["ordine"])}
+                for r in righe if _rilasciato_p2p(con, r["ordine"])]
+    except sqlite3.OperationalError:
+        return []
+
+
+def _gesto_resto_p2p(con, io, ordine, gesto, d: dict, adesso: int) -> dict:
+    """Un gesto del telefono di chi ha pubblicato sul resto di un suo ordine
+    scontato: `tieni {min, max, premio}` (prima del rilascio; si puo'
+    ripetere), `prendo` (il lucchetto, solo a scambio rilasciato), `fatto`,
+    `fallito`. Il premio lo sa il server; quello del telefono vale solo se
+    il «rifatta» dell'offerta non e' mai arrivato. ValueError col perche';
+    COMMITTA."""
+    io, ordine = int(io or 0), str(ordine or "")
+    if not FORMA_ORDINE_P2P.fullmatch(ordine) or not con.execute(
+            "SELECT 1 FROM p2p_ordini WHERE ordine=? AND tg_id=? AND maker=1",
+            (ordine, io)).fetchone():
+        raise ValueError("Ordine sconosciuto")
+    if gesto == "tieni":
+        premio = _premio_partenza_p2p(con, ordine)
+        if premio is None:
+            premio = p2p_offerta_premio(d.get("premio"))
+        lo, hi = d.get("min"), d.get("max")
+        if premio is None or type(lo) is not int or type(hi) is not int \
+                or not 0 < lo <= hi <= P2P_RESTO_MAX:
+            raise ValueError("Richiesta illeggibile")
+        con.execute(
+            "INSERT INTO p2p_resti(ordine, tg_id, premio, minimo, massimo, creato) "
+            "VALUES(?,?,?,?,?,?) ON CONFLICT(ordine) DO UPDATE SET premio=excluded.premio, "
+            "minimo=excluded.minimo, massimo=excluded.massimo WHERE stato='atteso'",
+            (ordine, io, premio, lo, hi, int(adesso)))
+        con.commit()
+        return {"ok": True, "stato": "atteso"}
+    r = con.execute("SELECT * FROM p2p_resti WHERE ordine=? AND tg_id=?",
+                    (ordine, io)).fetchone()
+    if not r:
+        raise ValueError("Ordine sconosciuto")
+    if gesto == "prendo":
+        rilascio = _rilasciato_p2p(con, ordine)
+        libero = r["stato"] == "atteso" or (
+            r["stato"] == "in_corso"
+            and int(r["preso_il"] or 0) < int(adesso) - P2P_RESTO_PRESA_S)
+        if not rilascio or not libero:
+            return {"ok": False, "motivo": "presa"}
+        nato = _resto_gia_nato_p2p(con, r, rilascio)
+        cur = con.execute("UPDATE p2p_resti SET stato=?, preso_il=? WHERE ordine=? AND "
+                          "stato=? AND preso_il=?",
+                          ("fatto" if nato else "in_corso", int(adesso), ordine,
+                           r["stato"], int(r["preso_il"] or 0)))
+        con.commit()
+        if nato:
+            return {"ok": False, "motivo": "nato"}
+        return {"ok": True, "stato": "in_corso"} if cur.rowcount \
+            else {"ok": False, "motivo": "presa"}
+    if gesto in ("fatto", "fallito"):
+        cur = con.execute("UPDATE p2p_resti SET stato=? WHERE ordine=? AND stato='in_corso'",
+                          (gesto, ordine))
+        con.commit()
+        return {"ok": bool(cur.rowcount), "stato": gesto}
+    raise ValueError("Gesto sconosciuto")
 
 
 def _mie_offerte_p2p(con, io, adesso: int) -> list:
@@ -107451,9 +107677,16 @@ def _applica_offerta_onchain_p2p(oc_id: int, premio: int, adesso: int) -> bool:
     cx = _p2p_onchain_db()
     try:
         cur = cx.execute(
-            "UPDATE p2p_onchain_ordini SET premio=?, aggiornato=? WHERE id=? AND "
+            # (26 dic 2026, #105) il premio di partenza resta scritto: lo
+            # sconto vale per uno scambio solo. Alla seconda offerta non si
+            # tocca, e' ancora quello del primo giorno. E l'ordine vive almeno
+            # quanto la riserva: se scadesse prima, la ripubblica lo
+            # rimetterebbe al premio di partenza sotto il naso di chi l'ha avuto
+            "UPDATE p2p_onchain_ordini SET premio_partenza=COALESCE(premio_partenza, premio),"
+            " premio=?, scade=MAX(scade, ?), aggiornato=? WHERE id=? AND "
             "stato='pending' AND scade > ?",
-            (int(premio), int(adesso), int(oc_id), int(adesso)))
+            (int(premio), int(adesso) + P2P_OFFERTA_RISERVA_S, int(adesso), int(oc_id),
+             int(adesso)))
         cx.commit()
         return cur.rowcount == 1
     finally:
@@ -107697,16 +107930,45 @@ def mie_offerte_p2p(x_tg_init_data: str = Header(""),
     accesa per lui, per il riquadro nel dettaglio dell'ordine e per
     rifare l'ordine accettato. Nessun parametro: si chiede solo di se'."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    if not p2p_fai_offerta_per(user["id"]):
-        return JSONResponse({"attivo": False}, headers={"Cache-Control": "no-store"})
+    accese = p2p_fai_offerta_per(user["id"])
     con = db()
     try:
-        offerte = _mie_offerte_p2p(con, user["id"], int(time.time()))
+        adesso = int(time.time())
+        offerte = _mie_offerte_p2p(con, user["id"], adesso) if accese else []
+        # (26 dic 2026, #105) i premi di partenza dei miei ordini scontati e
+        # i resti da rimettere nel libro: anche a leva spenta dopo, perche'
+        # uno sconto gia' dato deve finire col suo scambio
+        partenze = _partenze_p2p(con, user["id"], adesso)
+        resti = _resti_pronti_p2p(con, user["id"], adesso)
     finally:
         con.close()
-    return JSONResponse({"attivo": True, "offerte": offerte,
+    return JSONResponse({"attivo": accese, "offerte": offerte,
+                         "partenze": partenze, "resti": resti,
                          "riserva_s": P2P_OFFERTA_RISERVA_S},
                         headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/p2p/resto")
+async def gesto_resto_p2p(req: Request, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """Il resto di un mio ordine scontato (26 dic 2026, #105): `{ordine,
+    gesto, min?, max?, premio?}`, la macchina e' `_gesto_resto_p2p`. Il
+    nuovo ordine lo firma il telefono: qui si scrive cosa resta e chi lo
+    sta rimettendo."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("p2p_offerta_gesto", user["id"])
+    d = await leggi_json(req)
+    con = db()
+    try:
+        esito = _gesto_resto_p2p(con, user["id"], d.get("ordine"),
+                                 str(d.get("gesto") or ""), d, int(time.time()))
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    finally:
+        con.close()
+    print(f"🔁 Resto P2P: {str(d.get('ordine'))[:8]} di {user['id']} "
+          f"«{d.get('gesto')}» -> {esito.get('stato') or esito.get('motivo')}", flush=True)
+    return JSONResponse(esito, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/p2p/offerta")
@@ -108376,6 +108638,8 @@ def dimentica_chiavi_p2p(x_tg_init_data: str = Header(""),
     con.execute("DELETE FROM p2p_paracadute WHERE tg_id=?", (user["id"],))
     # ...e le ripubbliche (16 nov 2026), per la stessa ragione
     con.execute("DELETE FROM p2p_ripubblica WHERE tg_id=?", (user["id"],))
+    # ...e i resti da rimettere nel libro (26 dic 2026, #105)
+    con.execute("DELETE FROM p2p_resti WHERE tg_id=?", (user["id"],))
     con.commit()
     con.close()
     return {"ok": True, "tolte": tolte, "volti": volti}
@@ -168693,7 +168957,13 @@ def _p2p_onchain_prepara(con):
                       # detto (o una moneta che non lo usa), '-' = «No, è il
                       # mio wallet», sennò il memo. Segue il recapito: nasce,
                       # cambia e si cancella con lui
-                      ("memo", "TEXT DEFAULT ''")):
+                      ("memo", "TEXT DEFAULT ''"),
+                      # 26 dic 2026, #105: il premio di PARTENZA di un ordine
+                      # col premio cambiato da un'offerta accettata. NULL =
+                      # nessuna offerta (0 e' un premio vero). Lo sconto vale
+                      # per uno scambio solo: rinascita, resto e ripubblica
+                      # tornano a questo
+                      ("premio_partenza", "INTEGER")):
         if col not in gia:
             con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
     # (19 nov 2026, recapito-nel-tempo) gli scambi gia' depositati senza
@@ -174001,6 +174271,24 @@ def p2p_onchain_rinasce_perche(o, stato_nuovo: str, chi_chiude: int = 0,
     return ""
 
 
+def p2p_onchain_premio_libro(o) -> int:
+    """PURA: il premio con cui l'ordine torna nel libro (26 dic 2026, #105).
+    Quello di un'offerta accettata valeva per un solo scambio: se c'e' un
+    premio di partenza vale lui, sennò quello della riga."""
+    p = _p2p_onchain_campo(o, "premio_partenza", None)
+    return int((_p2p_onchain_campo(o, "premio", 0) if p is None else p) or 0)
+
+
+def p2p_onchain_riga_premio(o) -> str:
+    """PURA: la riga dell'avviso quando l'ordine torna nel libro con un
+    premio diverso da quello concordato in un'offerta, o ''."""
+    p = p2p_onchain_premio_libro(o)
+    if p == int(_p2p_onchain_campo(o, "premio", 0) or 0):
+        return ""
+    return (f"\n\nIl premio è tornato al {p2p_offerta_percento(p)}: quello concordato "
+            "valeva solo per quello scambio.")
+
+
 def _p2p_onchain_rinasci(con, o, adesso: int, resto: tuple = ()) -> int:
     """Fa rinascere nel libro l'ordine dello scambio `o`: un ordine nuovo
     con un nome nuovo e gli stessi patti di quando era stato pubblicato
@@ -174102,7 +174390,7 @@ def _p2p_onchain_rinasci(con, o, adesso: int, resto: tuple = ()) -> int:
          capi[1] if capi else cifra, metodi_txt, recapito,
          p2p_onchain_scade_libro(adesso, tab_scade), adesso, adesso,
          "mercato" if mercato else "fisso",
-         int(_p2p_onchain_campo(o, "premio", 0) or 0) if mercato else 0,
+         p2p_onchain_premio_libro(o) if mercato else 0,
          int(_p2p_onchain_campo(o, "filtro", 0) or 0),
          para if para_da else 0, para_da, para_letto,
          int(_p2p_onchain_campo(o, "rip_minimo", 0) or 0),
@@ -174219,7 +174507,8 @@ async def _p2p_onchain_rinasci_e_di(o, perche: str) -> int:
     print(f"🔁 P2P on-chain: lo scambio {o['id']} è mancato ({perche}): "
           f"l'ordine di {o['maker_id']} è rinato nel libro come {nuovo}", flush=True)
     try:
-        await _notifica_p2p_onchain(riga, int(o["maker_id"]), p2p_onchain_testo_rinato(perche),
+        await _notifica_p2p_onchain(riga, int(o["maker_id"]), p2p_onchain_testo_rinato(perche)
+                                    + p2p_onchain_riga_premio(o),
                                     ("🚫 Non ripubblicarlo",
                                      f"{LINK_LIBRO_P2P}?scambio={riga['ordine']}"))
     except Exception as e:
@@ -175562,10 +175851,15 @@ def _p2p_onchain_passata_ripubblica(con, scaduti: list, prezzi, letto,
         if giudizio == "dentro":
             cur = con.execute(
                 "UPDATE p2p_onchain_ordini SET scade=?, aggiornato=?,"
-                " rip_giri=COALESCE(rip_giri,0)+1 WHERE id=? AND stato='pending'",
+                " rip_giri=COALESCE(rip_giri,0)+1,"
+                # (26 dic 2026, #105) lo sconto di un'offerta che nessuno ha
+                # usato non passa alla vita nuova
+                " premio=COALESCE(premio_partenza, premio), premio_partenza=NULL"
+                " WHERE id=? AND stato='pending'",
                 (int(adesso) + P2P_ONCHAIN_ORE_LIBRO * 3600, int(adesso), a["id"]))
             if cur.rowcount:
                 a["esito"] = "rifatto"
+                a["premio_riga"] = p2p_onchain_riga_premio(o)
                 scaduti.remove(oid)
         fuori.append(a)
     return fuori
@@ -176371,7 +176665,8 @@ async def _p2p_onchain_ronda() -> None:
         if a["esito"] == "rifatto":
             await _p2p_onchain_pubblica(a["id"])
         try:
-            await notifica(a["maker_id"], _p2p_onchain_testo_ripubblica(a),
+            await notifica(a["maker_id"], _p2p_onchain_testo_ripubblica(a)
+                           + a.get("premio_riga", ""),
                            _p2p_onchain_bottone(a))
         except Exception as e:
             print(f"⚠️ P2P on-chain: avviso della ripubblica {a['id']} saltato: {e}",
@@ -190350,6 +190645,7 @@ CANCELLA_TOGLI = (
     ("sbaratto_avvisi", "tg_id"),
     ("p2p_paracadute", "tg_id"), ("p2p_pause", "tg_id"),
     ("p2p_ripubblica", "tg_id"),
+    ("p2p_resti", "tg_id"),
     ("p2p_semi", "tg_id"), ("p2p_sveglie", "tg_id"),
     ("p2p_tentativi", "tg_id"), ("p2p_tolti", "tg_id"),
     ("p2p_presenze", "caricata_da"), ("p2p_sono_qui", "caricata_da"),

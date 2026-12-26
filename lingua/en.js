@@ -13246,6 +13246,9 @@
   "Chi ha offerto": "Who offered",
   "Chi ha pubblicato": "Who published",
   "{} offre il {}": "{} offers {}",
+  "Il premio concordato vale solo per questo scambio: il resto e l'ordine ripubblicato tornano al {}.": "The agreed premium applies only to this trade: the remainder and the republished order go back to {}.",
+  "🔁 Il resto del tuo ordine è tornato nel libro al {}": "🔁 The rest of your order is back in the book at {}",
+  "⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c'è rifallo dal +": "⚠️ The rest of your order did not go back to the book: check “My trades”, and if it isn't there create it again with the +",
   "(il tuo ordine è al {}).{}": "(your order is at {}).{}",
   "Hai proposto il {} a {}: aspetti la risposta.": "You proposed {} to {}: waiting for the answer.",
   "✅ Accettata al {}: il tuo ordine si sta rifacendo.{}": "✅ Accepted at {}: your order is being remade.{}",
@@ -20350,5 +20353,6 @@
   "SimpleX adesso non risponde: riprova fra poco": "SimpleX isn't responding right now: try again in a bit",
   "SimpleX è già collegato: per cambiarlo tocca prima «Scollega»": "SimpleX is already connected: to change it tap “Unlink” first",
   "Troppi link chiesti: riprova fra un'ora": "Too many links requested: try again in an hour",
+  "Il premio è tornato al {}: quello concordato valeva solo per quello scambio.": "The premium is back to {}: the agreed one applied only to that trade.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');

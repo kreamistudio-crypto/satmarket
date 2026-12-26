@@ -20694,20 +20694,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'faeb16cce4';
+const LINGUA_VER = '25debed5bb';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ffabec63ff';
+const LINGUA_VER_ES = 'ab327e55fb';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '145cb5f1d4';
-const LINGUA_VER_FR = '23f0dd6e76';
+const LINGUA_VER_DE = '3274a7d5be';
+const LINGUA_VER_FR = '0473353456';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -118058,7 +118058,10 @@ async function allargaOrdineP2P(o, minimo){
   } catch(e) {
     if (!(typeof annulloGiaFattoP2P === 'function' && annulloGiaFattoP2P(e, o.id))) return false;
   }
-  return await pubblicaDaSoloP2P(o, {euro: String(minimo), euroMax: String(tot)});
+  /* chi chiede non e' chi ha avuto lo sconto di un'offerta: premio di partenza (#105) */
+  const partenza = premioPartenzaP2P(o);
+  return await pubblicaDaSoloP2P(o, Object.assign({euro: String(minimo), euroMax: String(tot)},
+                                                  partenza === null ? {} : {premio: partenza}));
 }
 /* ============ fine del chiedere a chi vende a cifra fissa ============ */
 /* Il terzo passo, l'unica parte viva della guida.
@@ -128537,6 +128540,10 @@ function applicaMessaggioP2P(ord, dentro){
   } else scriviOrdineP2P(nuovo);
   /* IL RESTO DI UN MIO ORDINE D'ACQUISTO (27 nov 2026): la chiave e' partita
      con «Ho inviato», e il figlio nasce adesso che l'altro ha liberato */
+  /* ...e quello di un ordine scontato lo rimetto io, senza aspettare il minuto (#105) */
+  if (nuovo.restoTenuto && nuovo.stato !== prima && P2P_RESTO_DOPO.indexOf(nuovo.stato) >= 0
+      && typeof battitoOfferteP2P === 'function')
+    setTimeout(() => battitoOfferteP2P(true), 5000);
   if (nuovo.restoIndice > 0 && nuovo.stato !== prima
       && (nuovo.stato === 'rilasciato' || nuovo.stato === 'concluso')
       && typeof nasceRigaRestoP2P === 'function')
@@ -131521,6 +131528,13 @@ async function payloadRestoP2P(o, azione, mz){
   const vivo = mazzoMostro();
   if (!vivo || vivo.sk !== mz.sk) return null;
   let indice = o.restoIndice | 0;
+  /* L'ORDINE SCONTATO DA UN'OFFERTA (26 dic 2026, #105): mostrod farebbe il
+     resto col premio scontato, e lo sconto vale per questo scambio solo. La
+     chiave non gli si da': il resto lo rimette nel libro il telefono, al
+     premio di partenza (`pubblicaRestiP2P`). Una chiave gia' data (un
+     «Riprova» di prima) resta quella: mai due strade per un resto */
+  if (!(indice > 0) && typeof tieniRestoScontatoP2P === 'function'
+      && await tieniRestoScontatoP2P(o, r)) return null;
   if (!(indice > 0)) {
     indice = (Number(vivo.indice) || 0) + 1;
     ricordaMazzo(Object.assign({}, vivo, {indice: indice}));
@@ -139878,6 +139892,9 @@ function ripubblicaParacaduteP2P(){
   p2pNuovoMetodi = c.metodi;
   p2pNuovoEuro = c.euro; p2pNuovoEuroMax = c.euroMax; p2pNuovoDue = !!c.euroMax;
   p2pNuovoFisso = c.fisso; p2pNuovoSats = c.sats; p2pNuovoPremio = c.premio;
+  /* lo sconto di un'offerta non passa all'ordine nuovo (#105) */
+  const partenza = typeof premioPartenzaP2P === 'function' ? premioPartenzaP2P(o) : null;
+  if (partenza !== null && !c.fisso) p2pNuovoPremio = partenza;
   p2pNuovoZona = c.zona;
   if (typeof sogliaFiltroP2P === 'function') p2pNuovoFiltro = sogliaFiltroP2P(c.filtro);
   /* ...e il tempo per pagare dell'ordine vecchio (18 nov 2026) */
@@ -156821,6 +156838,8 @@ async function pubblicaDaSoloP2P(o, cambia){
     ord.metodi = String(ordine.payment_method || '').split(',').filter(Boolean);
     vestiCoinOrdineP2P(ord);
   }
+  /* rifatto da un'offerta: il premio a cui torna dopo lo scambio (#105) */
+  if (Number.isInteger(campi.premioPartenza)) ord.premioPartenza = campi.premioPartenza;
   if (campi.zona) ord.zona = campi.zona;
   if (campi.filtro) ord.filtro = campi.filtro;
   const para = paracaduteDaCampiP2P(campi);
@@ -156907,7 +156926,10 @@ async function ripubblicaProntiP2P(d){
         continue;
       }
       let fatto = false;
-      try { fatto = await pubblicaDaSoloP2P(o); } catch(e) { fatto = false; }
+      /* un ordine scontato da un'offerta torna al premio di partenza (#105) */
+      const partenza = Number.isInteger(presa.premio) ? presa.premio : premioPartenzaP2P(o);
+      try { fatto = await pubblicaDaSoloP2P(o, partenza === null ? null : {premio: partenza}); }
+      catch(e) { fatto = false; }
       await gestoRipubblicaP2P(id, fatto ? 'fatto' : 'fallito');
       chiudiRipubblicaRigaP2P(id);
       if (fatto) rifatti++;
@@ -157081,7 +157103,7 @@ function offribileOcP2P(o){
   return !offertaVivaMiaP2P(String(o.ordine || ''));
 }
 async function chiediOfferteP2P(){
-  if (DEMO || VETRINA || !myTgId || !myP2POfferta) return false;
+  if (DEMO || VETRINA || !myTgId || !(myP2POfferta || myP2PResto)) return false;
   try {
     const r = await fetch(`${API_BASE}/p2p/offerte`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
     if (!r.ok) return false;
@@ -157089,6 +157111,9 @@ async function chiediOfferteP2P(){
     const nuove = (d && d.attivo === true && Array.isArray(d.offerte)) ? d.offerte : [];
     const cambiato = JSON.stringify(nuove) !== JSON.stringify(p2pMieOfferte);
     p2pMieOfferte = nuove;
+    /* (#105) i premi di partenza dei miei ordini scontati, e i resti da rimettere */
+    p2pPartenze = (d && d.partenze && typeof d.partenze === 'object') ? d.partenze : {};
+    p2pRestiPronti = (d && Array.isArray(d.resti)) ? d.resti : [];
     return cambiato;
   } catch(e) { return false; }
 }
@@ -157118,12 +157143,13 @@ function ridisegnaOfferteP2P(){
 function battitoOfferteP2P(forza){
   const adesso = Date.now();
   if (!forza && adesso - p2pOfferteBattito < P2P_OFFERTE_OGNI_MS) return false;
-  if (DEMO || VETRINA || !myTgId || !myP2POfferta) return false;
+  if (DEMO || VETRINA || !myTgId || !(myP2POfferta || myP2PResto)) return false;
   if (document.visibilityState === 'hidden') return false;
   p2pOfferteBattito = adesso;
   chiediOfferteP2P().then(cambiato => {
     if (cambiato) ridisegnaOfferteP2P();
     rifaiAccettateP2P();
+    ridiciRestiP2P().then(pubblicaRestiP2P).catch(() => {});
   }).catch(() => {});
   return true;
 }
@@ -157147,7 +157173,9 @@ function riquadroOfferteP2P(id, tuo){
     + '<button type="button" class="btn orange mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'accetta\')">Accetta</button>'
     + '<button type="button" class="btn ghost mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'rifiuta\')">Rifiuta</button>'
     + '<button type="button" class="btn ghost mini" onclick="controOffertaP2P(' + Number(f.id) + ')">Un\'altra cifra</button>'
-    + '</div>';
+    + '</div>'
+    /* chi accetta sa quanto dura (26 dic 2026, #105) */
+    + '<div class="hint">' + esc(durataOffertaP2P(f)) + '</div>';
   for (const f of offerteSuOrdineP2P(id)) {
     const nome = esc(f.nome || (tuo ? 'Chi ha offerto' : 'Chi ha pubblicato'));
     const p = '<b>' + pctOffertaP2P(f.premio) + '</b>';
@@ -157322,6 +157350,116 @@ async function inviaOffertaP2P(btn){
   if (c.daDettaglio && !c.onchain) setTimeout(() => { if (rigaLibroP2P(c.ordine)) apriDettaglioP2P(c.ordine); }, 350);
   else ridisegnaOfferteP2P();
 }
+/* ---- LO SCONTO VALE PER UNO SCAMBIO SOLO (26 dic 2026, #105) ----
+   L'ordine rifatto da un'offerta tiene il premio concordato finche' vive;
+   il resto e ogni ripubblica tornano al premio di partenza. La partenza la
+   sa la riga (`premioPartenza`) e, per gli altri telefoni, il server. */
+let p2pPartenze = {};          // ordine -> premio di partenza, dal server
+let p2pRestiPronti = [];       // i resti da rimettere nel libro, dal server
+let p2pRestoInCorso = false;
+function premioPartenzaP2P(o){
+  if (!o) return null;
+  const s = p2pPartenze[o.id];
+  return Number.isInteger(s) ? s : Number.isInteger(o.premioPartenza) ? o.premioPartenza : null;
+}
+/* PURA: la riga sotto «Accetta» */
+function durataOffertaP2P(f){
+  const p = Number.isInteger(f.premio_partenza) ? f.premio_partenza : f.premio_ordine;
+  return 'Il premio concordato vale solo per questo scambio: il resto e l\'ordine ripubblicato tornano al '
+    + pctOffertaP2P(p) + '.';
+}
+/* {ok} | {ok: false, no: true} se il server ha detto di no | {ok: false} se non risponde */
+async function gestoRestoP2P(ordine, gesto, extra){
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const sveglia = setTimeout(() => { if (ctl) ctl.abort(); }, 6000);
+  try {
+    const r = await fetch(`${API_BASE}/p2p/resto`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(Object.assign({ordine: ordine, gesto: gesto}, extra || {})),
+      signal: ctl ? ctl.signal : undefined});
+    if (!r.ok) return {ok: false, no: r.status === 409};
+    return await r.json();
+  } catch(e) { return {ok: false}; }
+  finally { clearTimeout(sveglia); }
+}
+/* PRIMA DEL RILASCIO: se l'ordine e' scontato il resto si tiene da parte.
+   La scelta si scrive sulla riga PRIMA di dirla al server: da li' in poi a
+   mostrod la chiave non va piu', e se il server non risponde glielo ridice
+   il battito (`ridiciRestiP2P`). Vero = niente `next_trade`. */
+async function tieniRestoScontatoP2P(o, r){
+  let p = premioPartenzaP2P(o);
+  if (p === null && !o.restoTenuto) {
+    /* un telefono che l'ordine non l'ha rifatto lo chiede; muto, si fa come sempre */
+    await Promise.race([chiediOfferteP2P(), new Promise(ok => setTimeout(ok, 5000))]);
+    p = premioPartenzaP2P(o);
+  }
+  if (p === null && o.restoTenuto) p = o.restoTenuto.premio;
+  if (p === null || (!o.restoTenuto && p === Math.round(Number(o.premium) || 0))) return false;
+  const tenuto = {min: r.min, max: r.max, premio: p, detto: false};
+  const agg = ordiniP2P()[o.id] || o;
+  agg.restoTenuto = tenuto;
+  scriviOrdineP2P(agg);
+  o.restoTenuto = tenuto;
+  await diciRestoP2P(o.id, tenuto);
+  return true;
+}
+async function diciRestoP2P(id, t){
+  const e = await gestoRestoP2P(id, 'tieni', {min: t.min, max: t.max, premio: t.premio});
+  if (!e.ok && !e.no) return false;
+  const o = ordiniP2P()[id];
+  if (o && o.restoTenuto) { o.restoTenuto.detto = true; scriviOrdineP2P(o); }
+  if (e.no) avvisaRestoP2P(id);
+  return !!e.ok;
+}
+function avvisaRestoP2P(id){
+  if (typeof diarioP2P === 'function') diarioP2P('resto ' + String(id).slice(0, 8) + ': non rimesso nel libro');
+  toast('⚠️ Il resto del tuo ordine non è tornato nel libro: guarda in «I miei scambi», e se non c\'è rifallo dal +', 9000);
+}
+async function ridiciRestiP2P(){
+  const mie = ordiniP2P();
+  for (const id of Object.keys(mie)) {
+    const t = mie[id] && mie[id].restoTenuto;
+    if (t && !t.detto && mie[id].stato !== 'annullato') await diciRestoP2P(id, t);
+  }
+}
+/* A SCAMBIO RILASCIATO il resto torna nel libro al premio di partenza, da
+   un telefono qualunque di chi ha pubblicato: i patti dalla riga, e quel
+   che manca dal server. Il lucchetto e' il `prendo`; un invio che non torna
+   non si ripete da solo (sarebbe un secondo ordine): si dice. */
+async function pubblicaRestiP2P(){
+  if (p2pRestoInCorso || !p2pRestiPronti.length || !mazzoMostro()) return;
+  if (typeof preseChiuseP2P === 'function' && preseChiuseP2P()) return;
+  p2pRestoInCorso = true;
+  try {
+    const pronti = p2pRestiPronti;
+    p2pRestiPronti = [];
+    for (const s of pronti) {
+      if (!s || !idMostroVero(s.ordine)) continue;
+      const mia = ordiniP2P()[s.ordine];
+      if (mia && (mia.soloVista || !mia.mio)) continue;
+      const presa = await gestoRestoP2P(s.ordine, 'prendo');
+      if (!presa.ok) continue;
+      /* un giro interrotto di questo telefono: l'ordine e' gia' partito */
+      const nato = Object.values(ordiniP2P()).find(x => x && x.mio && x.ripubblicatoDa === s.ordine);
+      let fatto = !!nato && nato.stato !== 'rifiutato' && nato.stato !== 'senza_risposta';
+      if (!nato) {
+        const o = Object.assign({}, s.patti || {});
+        for (const k of Object.keys(mia || {}))
+          if (mia[k] !== undefined && mia[k] !== null && mia[k] !== '' && mia[k] !== 0) o[k] = mia[k];
+        Object.assign(o, {id: s.ordine, mio: true, sats: 0});
+        try {
+          fatto = await pubblicaDaSoloP2P(o, {premio: s.premio, fisso: false, sats: '',
+            euro: String(s.min), euroMax: s.max > s.min ? String(s.max) : ''});
+        } catch(e) { fatto = false; }
+      }
+      await gestoRestoP2P(s.ordine, fatto ? 'fatto' : 'fallito');
+      if (fatto) {
+        toast('🔁 Il resto del tuo ordine è tornato nel libro al ' + pctOffertaP2P(s.premio), 6000);
+        if (vistaAttivaP2P() === 'view-p2p' || vistaAttivaP2P() === 'view-p2pmiei') renderP2P();
+      } else avvisaRestoP2P(s.ordine);
+    }
+  } finally { p2pRestoInCorso = false; }
+}
 /* L'ORDINE RIFATTO AL PREMIO NUOVO, da questo telefono (Lightning): il
    lucchetto del server, il `cancel` dell'ordine vecchio (la strada del
    paracadute), il nuovo uguale con la ripubblica, e il suo nome al
@@ -157396,7 +157534,10 @@ async function rifaiPerOffertaP2P(f, silenzio){
         toast('⚠️ L\'ordine non si è potuto annullare: l\'offerta è chiusa', 6000);
         return false;
       }
-      const ok = await pubblicaDaSoloP2P(ordiniP2P()[o.id] || o, {premio: Number(f.premio)});
+      /* la partenza passa di riga in riga: due offerte in fila tornano alla prima (#105) */
+      const partenza = premioPartenzaP2P(o);
+      const ok = await pubblicaDaSoloP2P(ordiniP2P()[o.id] || o, {premio: Number(f.premio),
+        premioPartenza: partenza === null ? Math.round(Number(o.premium) || 0) : partenza});
       diario('nuovo al ' + pctOffertaP2P(f.premio) + (ok ? ' partito' : ' non partito'));
       if (!ok) {
         await gestoOffertaP2P(f.id, 'fallita');
