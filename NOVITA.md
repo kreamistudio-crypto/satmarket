@@ -2488,3 +2488,9 @@ frase: Ora nel mercatino si può scegliere anche un locker Amazon: chi vende ord
 dove: Chi vende: Profilo → «📦 Come spedisci» → «Amazon». Chi compra: alla cassa, «Punto di ritiro».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-26 · sconto-solo-scambio
+frase: Nel P2P, quando accetti un'offerta sul tuo ordine, lo sconto vale solo per quello scambio. Il resto dell'ordine e l'ordine ripubblicato tornano al premio che avevi scelto tu. Lo leggi sotto «Accetta», prima di decidere.
+dove: P2P → la pagina di un tuo ordine con un'offerta → sotto «Accetta», «Rifiuta», «Un'altra cifra».
+leva: P2P_FAI_OFFERTA_SOLO_ADMIN accesa di serie
+pubblico: no
