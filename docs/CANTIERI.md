@@ -105672,3 +105672,23 @@ SCARTATO. Contare in home le sole offerte in euro: Andrea ha detto no lo stesso 
 PROVATO. Il caso rifatto con la pagina vera in Chromium e il libro pubblico di quel momento (i salvadanai, che si leggono solo da dentro, finti: escono 15,2% e 10,9%, gli stessi numeri di Andrea), in chiaro e in scuro. `prove_sbaratto_consiglio` e `prove_sbaratto_crypto` con le controprove rosse; `prove.py --dai-file` in quattro pezzi nel contenitore cloud. Andrea ha rinunciato alle foto («fai pure tutto tu»).
 
 DA GUARDARE dopo la promozione: la riga e la tendina su un telefono vero.
+
+## La cassa dei siti anche coi sats on-chain (27 dic 2026, #110; Andrea: «Fai funzionare anche l'on-chain» e «cura anche tutto ciò che ha detto Luca»)
+
+LA CAUSA. Il primo sito vero, un corso da 79 €, «Sempre», e $₿aratto non compariva. La cassa guardava solo i salvadanai Lightning: il più pieno aveva 100.000 sats, circa 46 €, e quasi 900.000 stavano on-chain. Niente lo diceva al negozio.
+
+LA CURA. Da 50 € in su la cassa guarda anche i sats on-chain. Il motore è quello di $₿aratto on-chain, senza copiarlo: chi vende tocca «Ho ricevuto», il suo telefono firma, Barattolo firma per ultimo. I bitcoin vanno a un indirizzo nuovo del salvadanaio on-chain del negozio, e lì aspettano i dieci giorni: senza la firma di Barattolo non si muovono.
+
+DECISIONI MIE, da rovesciare se non piacciono. La rete la paga chi vende i bitcoin, come già oggi in $₿aratto on-chain (circa 500 sats con la rete di questi giorni). Il minimo è 50 € perché sotto quella spesa pesa troppo su chi vende. Al sito «pagato» parte quando la transazione è in rete, senza aspettare la conferma: per spenderla due volte servirebbe la firma di Barattolo. Niente XP né credito di riacquisto a chi vende, come nella cassa Lightning.
+
+IL NEGOZIO DEVE AVERE IL WALLET ON-CHAIN di Barattolo (Profilo → «₿ On-chain»). Senza, per lui restano i sats Lightning e il riquadro lo mostra.
+
+I PUNTI DI LUCA. Il riquadro del negozio dice fin dove $₿aratto è disponibile adesso. Se fra Lightning e i 50 € resta un buco, dice due fasce. La descrizione del plugin parlava solo degli ordini copiati: ora parla di $₿aratto. Nella riga del plugin c'è «Impostazioni». Plugin 1.1.4: per l'on-chain non serve, è tutto nel server.
+
+ANCHE. Con la commissione coperta dal negozio il saldo di chi vende si guardava sui sats pieni, non su quelli da dare davvero: un'offerta che bastava veniva scartata.
+
+SCARTATO. Dare al negozio i sats Lightning di Barattolo e tenersi gli on-chain di chi vende: sarebbero soldi nostri in mezzo. Mandare i bitcoin a un indirizzo solo del negozio: niente garanzia. Il deposito 2 di 3 degli ordini: chi compra su un sito non ha una chiave.
+
+PROVATO. `prove_salvadanaio_onchain` con la cassa intera sullo stesso banco (embit vero, firme controllate): giro completo, lite, riserva, scadenza, rete muta, negozio fidato, problema, quadratura, controprove. E su un WordPress vero in locale, cassa classica, 79 €, soldi e rete finti: compare, si paga, la transazione firmata parte, dopo la garanzia i sats sono del negozio. MAI PROVATO con soldi veri, con la rete bitcoin vera, né col telefono di chi vende su una vendita di un sito.
+
+DA GUARDARE. La prova vera di Luca coi 79 €: l'avviso a chi vende, la firma nell'app, il «pagato» sul sito, la moneta in garanzia. Se la rete diventa cara, la transazione può restare in attesa: per il sito non cambia niente, i sats del negozio arrivano dopo.

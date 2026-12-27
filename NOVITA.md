@@ -2392,3 +2392,9 @@ frase: Quando paghi con $₿aratto, la cassa ti dice quanto devi spendere per av
 dove: Cassa di un articolo o del carrello → «Non hai sats?»: la riga verde sotto il tasto $₿aratto, e l'etichetta «⭐ Commissione più bassa» nella tendina «Con che moneta paghi?».
 leva: SBARATTO_CONSIGLIO accesa di serie
 pubblico: no
+
+## 2026-12-27 · woo-cassa-onchain
+frase: Se hai $₿aratto sul tuo sito WooCommerce, ora funziona anche con gli ordini più grandi: da 50 € in su la cassa usa anche i sats on-chain. Nel riquadro del tuo negozio leggi fino a che cifra è disponibile in quel momento. Nella pagina dei plugin c'è il link alle impostazioni.
+dove: Profilo → «Carica prodotti» → WooCommerce, riquadro «🧩 $₿aratto sul tuo sito»; sul sito del negozio, la cassa e la pagina dei plugin (versione 1.1.4).
+leva: WOO_CASSA_ONCHAIN accesa di serie
+pubblico: no

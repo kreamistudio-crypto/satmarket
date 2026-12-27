@@ -784,6 +784,10 @@ WOO_CASSA = True
 WOO_CASSA_SOLO_ADMIN = True
 WOO_CASSA_GARANZIA_GIORNI = 10
 WOO_CASSA_MAX_EURO = 250     # il massimo per un pagamento (scelta di Andrea)
+# Dai 50 € la cassa guarda anche i sats ON-CHAIN dei salvadanai (#110): chi
+# vende conferma e firma nell'app, il negozio li riceve nel suo salvadanaio
+# on-chain. False = solo i sats Lightning; i pagamenti gia' nati finiscono.
+WOO_CASSA_ONCHAIN = True
 # L'ABBONAMENTO A UN CANALE TELEGRAM (20 nov 2026): un annuncio digitale
 # a prezzo fisso diventa un mese d'ingresso a un canale privato. Chi paga
 # riceve un link valido solo per lui; i sats arrivano a chi vende quando

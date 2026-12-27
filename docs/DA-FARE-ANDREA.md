@@ -1784,6 +1784,13 @@ finti, mai con soldi veri.
 inviato»: dopo un'ora l'ordine sul sito diventa «Annullato» e i sats
 tornano a chi li vendeva.
 
+**6) La prova coi sats on-chain (27 dic 2026, #110):** un ordine da 50 €
+in su, su un negozio con il wallet on-chain di Barattolo, quando nessuno
+ha abbastanza sats Lightning (Luca, 79 €). Chi vende i sats riceve
+«Ho ricevuto gli euro: apri e conferma»: apre l'app, tocca «Li ho
+ricevuti» e il telefono firma. Sul sito l'ordine diventa pagato subito; i
+sats arrivano nel salvadanaio on-chain del negozio dopo 10 giorni.
+
 Fatta la prova, questa voce si cancella. Per aprire la cassa a tutti i
 negozi: riga `WOO_CASSA_SOLO_ADMIN = False` nel config del VPS (e prima
 il libro di Tappo e il registro delle leve, vedi prove.py LEVE_INTERNE).

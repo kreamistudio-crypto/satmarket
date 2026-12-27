@@ -27356,6 +27356,9 @@ def _salvadanaio_movimento_detto(con, r, oc: bool):
                      euro=salvadanaio_cifra(imp["euro"]), fiat=imp["fiat"] or "EUR",
                      metodo=imp["metodo"] or "",
                      quanto=str(_campo_riga(imp, "quanto", "") or ""))
+            if ordine < 0:      # dalla cassa di un sito (#110), come «b:w»
+                m.update(negozio=True)
+                m.pop("metodo"), m.pop("quanto")
     elif tipo == "ritiro":
         m["cosa"] = "ritirati"
         try:
@@ -28523,8 +28526,8 @@ async def _ricorda_a_chi_compra(imp_id: int, minuti: int, oc: bool = False) -> N
                          (imp["oc_ordine"],)).fetchone() if imp and oc else None)
     finally:
         con.close()
-    if not imp or imp["stato"] != "attesa":
-        return
+    if not imp or imp["stato"] != "attesa" or not int(imp["compratore_tg"] or 0):
+        return      # (#110) a chi compra su un sito scrive il sito
     if (_salvadanaio_oc_altra_mandata if oc else _salvadanaio_altra_mandata)(imp):
         return
     testo = salvadanaio_testo_ricorda(_sd_cifra(imp), imp["fiat"], minuti)
@@ -29072,6 +29075,9 @@ async def _salvadanaio_non_visti(imp_id: int, chi: int, oc: bool = False) -> str
     con = db()
     try:
         _colonna_txid_usdt(con, tab)
+        sito = oc and con.execute("SELECT 1 FROM salvadanaio_oc_impegni WHERE id=? AND "
+                                  "venditore_tg=? AND oc_ordine<0",
+                                  (int(imp_id), int(chi))).fetchone()
         cur = con.execute(f"UPDATE {tab} SET non_visti=COALESCE(non_visti,0)+1 "
                           "WHERE id=? AND venditore_tg=? AND stato='inviato'",
                           (int(imp_id), int(chi)))
@@ -29079,6 +29085,12 @@ async def _salvadanaio_non_visti(imp_id: int, chi: int, oc: bool = False) -> str
         con.commit()
     finally:
         con.close()
+    if sito:
+        # (#110) a chi compra su un sito non possiamo chiedere di
+        # controllare: subito i moderatori, come nella cassa Lightning
+        return "disputa" if await _salvadanaio_oc_disputa(
+            int(imp_id), f"chi vende dice che {salvadanaio_parola(imp['fiat'])} "
+                         "non sono arrivati.") else ""
     if not cur.rowcount or not imp:
         return ""
     volte = int(_campo_riga(imp, "non_visti", 1) or 1)
@@ -29168,6 +29180,8 @@ def salvadanaio_parti_di(con, imp_id: int, oc: bool = False) -> set:
             parti.add(int(o["venditore_id"] or 0))
     except sqlite3.OperationalError:
         pass
+    if oc and int(r["ordine"] or 0) < 0:      # il negozio del sito (#110)
+        parti.add(max(0, _salvadanaio_oc_negozio_di(con, r["ordine"])))
     parti.discard(0)
     return parti
 
@@ -184880,7 +184894,10 @@ def salvadanaio_oc_in_arrivo(con, tg_id) -> int:
     r = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_monete WHERE "
                     "tg_id=? AND nostra=0 AND accreditata=0 AND stato='vista'",
                     (int(tg_id),)).fetchone()
-    return int(r[0] or 0)
+    # (27 dic 2026, #110) i sats di una vendita del suo sito non sono un
+    # versamento: entrano a garanzia finita, e prima si conterebbero due volte
+    _woo = globals().get("woo_oc_in_viaggio")
+    return max(0, int(r[0] or 0) - (_woo(con, tg_id) if _woo else 0))
 
 
 def _salvadanaio_oc_tutti(con) -> int:
@@ -184897,7 +184914,10 @@ def _salvadanaio_oc_tutti(con) -> int:
                     "+i.rete-u.sats-u.quota_sats-u.rete) END),0) FROM salvadanaio_oc_impegni i "
                     "LEFT JOIN salvadanaio_oc_uscite u ON u.id=i.uscita_id WHERE "
                     "i.stato IN (?,?,?,?)", SALVADANAIO_VIVI).fetchone()[0]
-    return int(s or 0) + int(b or 0)
+    # (27 dic 2026, #110) e la garanzia delle vendite dei siti: le monete
+    # sono gia' del negozio, la riga nel registro nasce quando finisce
+    _woo = globals().get("woo_oc_dovuti")
+    return int(s or 0) + int(b or 0) + (_woo(con) if _woo else 0)
 
 
 def _salvadanaio_oc_cassa(con) -> int:
@@ -185191,6 +185211,11 @@ def _salvadanaio_oc_registra(con, riga, utxo, adesso: int) -> list:
             cur = con.execute("UPDATE salvadanaio_oc_monete SET accreditata=1 WHERE "
                               "txid=? AND vout=? AND accreditata=0 AND nostra=0",
                               (txid, vout))
+            # (27 dic 2026, #110) il pagamento di un sito: in garanzia, non
+            # nel saldo (`_woo_oc_arrivata`)
+            _woo = globals().get("_woo_oc_arrivata")
+            if cur.rowcount and _woo and _woo(con, riga["indirizzo"], txid):
+                continue
             if cur.rowcount and _salvadanaio_oc_movimento(
                     con, riga["tg_id"], sats, "versamento", f"ov:{txid}:{vout}"):
                 accreditati.append((int(riga["tg_id"]), sats))
@@ -185321,7 +185346,7 @@ def _salvadanaio_oc_riga_ind(con, ind_id: int):
 
 def _salvadanaio_oc_prepara_uscita(con, tipo: str, rif: str, tg_id: int, verso: str,
                                    sats: int, rete_max: int, tariffa: float,
-                                   quota: int = 0) -> dict:
+                                   quota: int = 0, interno: bool = False) -> dict:
     """L'USCITA DA FIRMARE, dentro la mano unica: sceglie le monete di
     `tg_id` (solo sue), fa nascere il suo indirizzo di resto, e scrive il
     PSBT da firmare PRIMA di darlo a qualcuno, con le monete segnate e il
@@ -185329,7 +185354,9 @@ def _salvadanaio_oc_prepara_uscita(con, tipo: str, rif: str, tg_id: int, verso: 
     l'uscita non e' firmata). `quota` > 0: la commissione che esce verso
     Barattolo, su `/1/n` della sua chiave col numero di Barattolo del
     resto (una fila che non si ripete). Una seconda chiamata con lo stesso
-    `rif` torna la prima. ValueError col perche'. Non committa."""
+    `rif` torna la prima. `interno` (27 dic 2026, #110): `verso` e' il
+    salvadanaio di un negozio, che il server ha appena fatto nascere per il
+    pagamento del suo sito. ValueError col perche'. Non committa."""
     gia = con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE rif=?", (rif,)).fetchone()
     if gia:
         return dict(gia)
@@ -185338,8 +185365,8 @@ def _salvadanaio_oc_prepara_uscita(con, tipo: str, rif: str, tg_id: int, verso: 
         "ON i.indirizzo=m.indirizzo WHERE i.ind_id>0 AND m.tg_id=? AND m.uscita_id=0 "
         "AND (m.stato='buona' OR (m.stato='vista' AND m.nostra=1)) AND m.txid NOT IN "
         + SALVADANAIO_OC_RESTI_FERMI, (int(tg_id),))]
-    if con.execute("SELECT 1 FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
-                   (verso,)).fetchone():
+    if not interno and con.execute("SELECT 1 FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
+                                   (verso,)).fetchone():
         raise ValueError("non si manda a un indirizzo del salvadanaio")
     resto = _salvadanaio_oc_nuovo_indirizzo(con, 1, tg_id)
     riga_resto = con.execute("SELECT i.* FROM onchain_indirizzi i JOIN salvadanaio_oc_indirizzi "
@@ -185757,7 +185784,11 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
 
 def salvadanaio_oc_vivi_di_compratore(con, compratore, tranne: int = 0) -> int:
     """Gli acquisti vivi di chi compra: gli ORDINI, non le parti (12 dic
-    2026), e `tranne` non conta l'ordine che sta nascendo."""
+    2026), e `tranne` non conta l'ordine che sta nascendo. 0 = chi compra
+    su un sito (27 dic 2026, #110): non e' dei nostri, i suoi tetti li ha la
+    cassa del sito."""
+    if not int(compratore or 0):
+        return 0
     try:
         segni = ",".join("?" * len(SALVADANAIO_VIVI))
         r = con.execute("SELECT COUNT(DISTINCT oc_ordine) FROM salvadanaio_oc_impegni WHERE "
@@ -185934,6 +185965,9 @@ def _salvadanaio_oc_libera(con, imp, adesso=None, solo_attesa: bool = False) -> 
                               int(imp["sats"]) + int(imp["commissione"]) + int(imp["rete"]),
                               "sblocco", salvadanaio_rif("s", imp["oc_ordine"],
                                                          _campo_riga(imp, "parte", 1)))
+    # (27 dic 2026, #110) la vendita di un sito: cade anche il suo pagamento
+    if int(imp["oc_ordine"]) < 0:
+        globals()["_woo_oc_caduto"](con, imp, int(adesso or time.time()))
     return True
 
 
@@ -185964,10 +185998,12 @@ async def _avvisa_arrivo_salvadanaio_oc(imp_id: int, promemoria: bool = False) -
     con.close()
     if not imp:
         return
+    testo = salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
+                                     _campo_riga(imp, "txid_usdt", ""), promemoria)
+    if int(imp["oc_ordine"]) < 0:      # dal sito di un negozio (#110), con la causale
+        testo = ("⏰ " if promemoria else "") + msg_woo_cassa_arrivo(imp["euro"])
     # dal giro degli avvisi (15 dic 2026), come quello Lightning
-    await notifica(int(imp["venditore_tg"]),
-                   salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
-                                            _campo_riga(imp, "txid_usdt", ""), promemoria),
+    await notifica(int(imp["venditore_tg"]), testo,
                    _tastiera_salvadanaio_oc(imp_id, imp["fiat"]))
 
 
@@ -186022,10 +186058,14 @@ async def _salvadanaio_oc_ai_moderatori(imp_id: int, perche: str) -> None:
                       f"{p['venditore_tg']}, {p['stato']}."
                       for p in parti if int(p["id"]) != int(imp_id))
                   + " I bitcoin delle parti partono solo insieme.")
+    sito = int(imp["oc_ordine"]) < 0      # la cassa di un negozio (#110)
+    quale = (f"cassa WooCommerce, pagamento #{-int(imp['oc_ordine'])}" if sito
+             else f"ordine on-chain #{imp['oc_ordine']}")
+    chi_paga = "chi compra sul sito" if sito else f"tg {imp['compratore_tg']}"
     await notifica_admin(
-        f"🐷 <b>Salvadanaio on-chain, ordine on-chain #{imp['oc_ordine']}</b>: {perche}{diviso}\n"
+        f"🐷 <b>Salvadanaio on-chain, {quale}</b>: {perche}{diviso}\n"
         f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
-        f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
+        f"da {chi_paga} a tg {imp['venditore_tg']}. "
         + (f"Id della transazione: <code>{html.escape(txid)}</code>. " if txid else "") +
         f"I sats ({_fmt_sats(imp['sats'])} + {_fmt_sats(imp['commissione'])} di "
         f"commissione + {_fmt_sats(imp['rete'])} per la rete) restano bloccati "
@@ -186042,6 +186082,12 @@ async def _salvadanaio_oc_disputa(imp_id: int, perche: str,
     segni = ",".join("?" * len(stati))
     cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='disputa' WHERE id=? "
                       f"AND stato IN ({segni})", (imp_id,) + tuple(stati))
+    if cur.rowcount:
+        try:      # il pagamento del sito che ci sta dietro (#110), se c'e'
+            con.execute("UPDATE woo_pagamenti SET stato='disputa' WHERE oc_impegno=? "
+                        "AND stato IN ('attesa','inviato')", (imp_id,))
+        except sqlite3.OperationalError:
+            pass
     con.commit()
     con.close()
     if cur.rowcount:
@@ -186086,7 +186132,7 @@ async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True,
         con.commit()
     finally:
         con.close()
-    if avvisa_compratore and (cur.rowcount or not diviso):
+    if avvisa_compratore and int(imp["compratore_tg"]) and (cur.rowcount or not diviso):
         await notifica(int(imp["compratore_tg"]), _testo_via_euro("annullato", ""))
     return True
 
@@ -186110,6 +186156,11 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
             o = con.execute("SELECT o.*, i.indirizzo AS dove FROM onchain_ordini o "
                             "JOIN onchain_indirizzi i ON i.id=o.indirizzo_id WHERE o.id=?",
                             (imp["oc_ordine"],)).fetchone() if imp else None
+            # (27 dic 2026, #110) la cassa di un sito: niente ordine del
+            # mercatino, i bitcoin vanno nel salvadanaio del negozio
+            sito = bool(imp and int(imp["oc_ordine"]) < 0)
+            if sito:
+                o = globals()["_woo_oc_come_ordine"](con, imp)
         finally:
             con.close()
         if not imp or imp["stato"] not in ("confermato", "pagato"):
@@ -186152,9 +186203,11 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
             async with _salvadanaio_oc_mano:
                 con = db()
                 try:
+                    dove = (globals()["_woo_oc_indirizzo"](con, imp) if sito else o["dove"])
                     u = _salvadanaio_oc_prepara_uscita(
-                        con, "pagamento", f"p:{imp_id}", int(imp["venditore_tg"]), o["dove"],
-                        int(imp["sats"]), int(imp["rete"]), tariffa, quota=quota)
+                        con, "pagamento", f"p:{imp_id}", int(imp["venditore_tg"]), dove,
+                        int(imp["sats"]), int(imp["rete"]), tariffa, quota=quota,
+                        interno=sito)
                     cur = con.execute("UPDATE salvadanaio_oc_impegni SET uscita_id=? "
                                       "WHERE id=? AND stato='confermato' AND uscita_id=0",
                                       (u["id"], imp_id))
@@ -186219,15 +186272,30 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
             finite = not diviso or all(
                 p["stato"] == "pagato"
                 for p in salvadanaio_oc_parti_ordine(con, imp["oc_ordine"]))
+            avvisi_sito = (globals()["_woo_oc_pagato"](con, imp, int(time.time()))
+                           if sito and cur.rowcount else [])
             con.commit()
         finally:
             con.close()
+    if sito:
+        await globals()["_woo_cassa_dopo"](avvisi_sito)
+        return True
     # fuori dalla mano di questa parte: ognuna prende la sua
     for a in altre:
         await _salvadanaio_oc_paga(a)
     if cur.rowcount and finite:
         await notifica(int(imp["compratore_tg"]), _testo_via_euro("concluso", ""))
     return True
+
+
+def _salvadanaio_oc_negozio_di(con, oc_ordine) -> int:
+    """Il negozio che riceve i bitcoin quando l'impegno paga il suo sito
+    (`oc_ordine` negativo = il pagamento della cassa, #110); -1 se no."""
+    if int(oc_ordine or 0) >= 0:
+        return -1
+    r = con.execute("SELECT negozio_tg FROM woo_pagamenti WHERE id=?",
+                    (-int(oc_ordine),)).fetchone()
+    return int(r[0]) if r else -1
 
 
 async def salvadanaio_oc_firma_arrivata(uscita_id: int, psbt_b64: str, chi: str,
@@ -186250,7 +186318,7 @@ async def salvadanaio_oc_firma_arrivata(uscita_id: int, psbt_b64: str, chi: str,
                 # la riserva firma solo i pagamenti decisi dai moderatori,
                 # mai il ritiro di qualcuno
                 raise ValueError("la riserva firma solo i pagamenti decisi dai moderatori")
-            imp = con.execute("SELECT id, stato, deciso_da, compratore_tg FROM "
+            imp = con.execute("SELECT id, stato, deciso_da, compratore_tg, oc_ordine FROM "
                               "salvadanaio_oc_impegni WHERE uscita_id=?",
                               (int(u["id"]),)).fetchone()
             if chi == "riserva" and imp and int(imp["deciso_da"] or 0) in (
@@ -186260,8 +186328,10 @@ async def salvadanaio_oc_firma_arrivata(uscita_id: int, psbt_b64: str, chi: str,
             # pagamento non lo firma anche con la sua riserva, e chi compra
             # nemmeno. Senza, un moderatore con una riserva in mano decideva
             # e firmava da solo: 2 di 4 sulla carta, uno solo nei fatti.
+            # (27 dic 2026, #110) e il negozio, quando paga il suo sito
             if chi == "riserva" and imp and int(tg_id or 0) in (
-                    int(imp["deciso_da"] or 0), int(imp["compratore_tg"] or 0)):
+                    int(imp["deciso_da"] or 0), int(imp["compratore_tg"] or 0),
+                    _salvadanaio_oc_negozio_di(con, imp["oc_ordine"])):
                 raise ValueError("chi ha deciso il pagamento non lo firma: "
                                  "serve l'altra riserva")
             if u["tipo"] == "pagamento" and (not imp or imp["stato"] != "confermato"):
@@ -186872,6 +186942,11 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
             "SELECT i.*, o.stato AS ordine_stato, o.visti_sats AS ordine_visti FROM "
             "salvadanaio_oc_impegni i LEFT JOIN onchain_ordini o ON o.id=i.oc_ordine "
             "WHERE i.stato IN ('attesa','inviato','confermato')")]
+        for i in imp:
+            # (27 dic 2026, #110) la cassa di un sito non ha un ordine del
+            # mercatino da guardare
+            if int(i["oc_ordine"]) < 0:
+                i.update(ordine_stato="attesa", ordine_visti=0)
         # (10 dic 2026, 2 di 3) i ritiri preparati e mai firmati dal
         # telefono si sciolgono: Barattolo non ha firmato niente, le monete
         # tornano libere e il saldo torna com'era
@@ -187038,6 +187113,8 @@ async def salvadanaio_oc_riserva_vedi(x_tg_init_data: str = Header(""),
                 "u.stato='da_firmare' AND u.tipo='pagamento' AND i.stato='confermato' "
                 "AND i.deciso_da<>i.venditore_tg AND i.deciso_da<>? AND i.compratore_tg<>? "
                 "ORDER BY u.id LIMIT 20", (int(user["id"]), int(user["id"]))).fetchall():
+            if _salvadanaio_oc_negozio_di(con, u["oc_ordine"]) == int(user["id"]):
+                continue
             f = salvadanaio_oc_da_firmare(con, u, 0)
             f.update(oc_ordine=int(u["oc_ordine"]), euro=salvadanaio_cifra(u["euro"]), fiat=u["fiat"])
             fuori["da_firmare"].append(f)
@@ -188369,7 +188446,8 @@ def riacquisto_vendite(con, tg_id, da: int = 0) -> list:
         except sqlite3.OperationalError:
             continue
         for r in righe:
-            if riacquisto_collegati(con, tg_id, r["compratore_tg"]):
+            # (#110) 0 = la cassa di un sito: come quella Lightning, niente credito
+            if not r["compratore_tg"] or riacquisto_collegati(con, tg_id, r["compratore_tg"]):
                 continue
             fuori.append((int(r["chiuso_il"] or 0), int(r["sats"] or 0),
                           f"{segno}:{int(r['id'])}"))
@@ -188581,7 +188659,8 @@ async def giro_xp_salvadanaio(adesso=None) -> int:
             except sqlite3.OperationalError:
                 continue
             for r in righe:
-                if riacquisto_collegati(con, r["venditore_tg"], r["compratore_tg"]):
+                if (not r["compratore_tg"]      # la cassa di un sito (#110)
+                        or riacquisto_collegati(con, r["venditore_tg"], r["compratore_tg"])):
                     continue
                 if assegna_xp(con, int(r["venditore_tg"]), "ordine",
                               xp_ordine(int(r["sats"]), cambio, "venditore", XP_RUOLO),
@@ -189119,7 +189198,8 @@ def ricarica_vendite(con, tg_id, da: int = 0) -> list:
             except sqlite3.OperationalError:
                 continue
         for r in righe or ():
-            if riacquisto_collegati(con, tg_id, r["compratore_tg"]):
+            # (#110) 0 = la cassa di un sito: come quella Lightning, niente credito
+            if not r["compratore_tg"] or riacquisto_collegati(con, tg_id, r["compratore_tg"]):
                 continue
             fiat = str(r["fiat"] or "EUR").upper()
             # (17 dic 2026, cure gruppo 4) dal salvadanaio gli euro hanno i
@@ -200791,6 +200871,21 @@ async def avvia_coda_woo():
 # 'b:w<id>' blocca da chi vende, 's:w<id>' rende, 'w:<id>' accredita al
 # negozio. Quel che e' in volo lo conta `woo_cassa_dovuti`, dentro la
 # quadratura (`_salvadanaio_tutti`).
+# ANCHE I SATS ON-CHAIN (27 dic 2026, #110; Andrea: «fai funzionare anche
+# l'on-chain»). Il primo sito vero aveva un corso da 79 € e $₿aratto non
+# compariva: il salvadanaio Lightning piu' pieno arrivava a 46 €, e quasi un
+# milione di sats stava on-chain. Da WOO_CASSA_OC_MIN_EURO in su la cassa
+# guarda anche quelli. Il motore e' quello di $₿aratto on-chain, intero
+# (`salvadanaio_oc_impegni`): blocco, «Ho ricevuto» che e' la FIRMA di chi
+# vende, firma di Barattolo per ultima, moderatori e riserve. L'impegno ha
+# `oc_ordine` = MENO il numero del pagamento e `compratore_tg` 0 (chi compra
+# su un sito non e' dei nostri), e `woo_pagamenti.oc_impegno` lo nomina. I
+# bitcoin vanno a un indirizzo nuovo del salvadanaio on-chain del NEGOZIO
+# (2 di 4: senza Barattolo non li muove), quindi il negozio deve avere il
+# wallet on-chain; la garanzia sono quelle monete, contate da `woo_oc_dovuti`
+# e scritte nel suo saldo solo alla fine. Al sito «pagato» parte quando la
+# transazione e' in rete: nessuno la puo' piu' spendere altrove senza la firma
+# di Barattolo. La rete la paga chi vende, dalla riserva di sempre.
 try:
     from config import WOO_CASSA
 except ImportError:
@@ -200809,6 +200904,12 @@ try:
     from config import WOO_CASSA_MAX_EURO
 except ImportError:
     WOO_CASSA_MAX_EURO = 250    # scelta di Andrea (card del 14 dic 2026 sera)
+
+try:
+    from config import WOO_CASSA_ONCHAIN
+except ImportError:
+    WOO_CASSA_ONCHAIN = True    # anche i sats on-chain dei salvadanai (#110)
+WOO_CASSA_OC_MIN_EURO = 50      # sotto, la rete costa troppo a chi vende
 
 # i metodi in euro del salvadanaio (TWINT e' in franchi, le monete no)
 WOO_CASSA_METODI = ("SEPA Instant", "Satispay", "Revolut")
@@ -200900,11 +201001,19 @@ def _tabelle_woo_cassa(con) -> None:
             deciso_da INTEGER DEFAULT 0,
             sconto_sats INTEGER DEFAULT 0,    -- quanti sats in meno prende il
                                               -- negozio per coprire (#110)
+            oc_impegno INTEGER DEFAULT 0,     -- >0 = coi sats on-chain: la riga
+                                              -- di salvadanaio_oc_impegni
+            oc_indirizzo TEXT DEFAULT '',     -- dove li riceve il negozio
+            oc_arrivato INTEGER DEFAULT 0,    -- 1 = la rete li ha confermati
             UNIQUE(connettore_id, woo_ordine)
         )""")
-    if "sconto_sats" not in _colonne_di(con, "woo_pagamenti"):
-        con.execute("ALTER TABLE woo_pagamenti ADD COLUMN sconto_sats "
-                    "INTEGER DEFAULT 0")
+    gia = _colonne_di(con, "woo_pagamenti")
+    for col, tipo in (("sconto_sats", "INTEGER DEFAULT 0"),
+                      ("oc_impegno", "INTEGER DEFAULT 0"),
+                      ("oc_indirizzo", "TEXT DEFAULT ''"),
+                      ("oc_arrivato", "INTEGER DEFAULT 0")):
+        if col not in gia:
+            con.execute(f"ALTER TABLE woo_pagamenti ADD COLUMN {col} {tipo}")
 
 
 def woo_impronta(segreto: str) -> str:
@@ -200980,7 +201089,9 @@ def woo_cassa_scelte_vista(con, c) -> dict | None:
     if not w or not woo_cassa_per(con, {**dict(c), **dict(w)}):
         return None
     return {"mostra": "conviene" if int(w["solo_conviene"] or 0) else "sempre",
-            "sconto": int(w["sconto_cassa"] or 0), "sconti": list(WOO_CASSA_SCONTI)}
+            "sconto": int(w["sconto_cassa"] or 0), "sconti": list(WOO_CASSA_SCONTI),
+            "fasce": woo_cassa_fasce(con, {**dict(c), **dict(w)}, _fee_p2p_ora(),
+                                     cambio_noto_ora("eur"), int(time.time()))}
 
 
 def woo_cassa_scaduti_ora(con, connettore_id, adesso: int, finestra: int = 3600) -> int:
@@ -201062,13 +201173,15 @@ def woo_cassa_firma_buona(segreto: str, tempo, firma, corpo: bytes,
 def woo_cassa_dovuti(con) -> int:
     """Quanto della cassa e' ancora dovuto dal portafoglio del salvadanaio:
     i blocchi vivi (sats + commissione) e la garanzia (i sats del negozio).
-    Lo somma `_salvadanaio_tutti`, cosi' la quadratura li vede."""
+    Lo somma `_salvadanaio_tutti`, cosi' la quadratura li vede. I pagamenti
+    coi sats on-chain stanno nell'altro portafoglio (`woo_oc_dovuti`)."""
     try:
         v = con.execute("SELECT COALESCE(SUM(sats+commissione),0) FROM "
-                        "woo_pagamenti WHERE stato IN (?,?,?)",
+                        "woo_pagamenti WHERE oc_impegno=0 AND stato IN (?,?,?)",
                         WOO_CASSA_VIVI).fetchone()[0]
         g = con.execute("SELECT COALESCE(SUM(sats),0) FROM woo_pagamenti "
-                        "WHERE stato IN (?,?)", WOO_CASSA_IN_GARANZIA).fetchone()[0]
+                        "WHERE oc_impegno=0 AND stato IN (?,?)",
+                        WOO_CASSA_IN_GARANZIA).fetchone()[0]
     except sqlite3.OperationalError:
         return 0
     return int(v or 0) + int(g or 0)
@@ -201087,11 +201200,12 @@ def woo_cassa_aperti_di(con, tg_id) -> int:
 def woo_cassa_bloccati_di(con, tg_id) -> int:
     """I sats (con la commissione) che la cassa tiene fermi a `tg_id`:
     li conta `salvadanaio_bloccati`, cosi' il cassetto, il tetto e la
-    cancellazione li vedono (revisione del 14 dic)."""
+    cancellazione li vedono (revisione del 14 dic). Solo i Lightning: gli
+    on-chain li conta gia' `salvadanaio_oc_bloccati`."""
     try:
         return int(con.execute(
             "SELECT COALESCE(SUM(sats+commissione),0) FROM woo_pagamenti "
-            "WHERE venditore_tg=? AND stato IN (?,?,?)",
+            "WHERE venditore_tg=? AND oc_impegno=0 AND stato IN (?,?,?)",
             (int(tg_id),) + WOO_CASSA_VIVI).fetchone()[0] or 0)
     except sqlite3.OperationalError:
         return 0
@@ -201127,7 +201241,8 @@ def woo_cassa_impegni_di(con, tg_id, lato: str = "") -> int:
 
 
 def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
-                       negozio_tg: int, cent: int = 0, sconto: int = 0) -> list:
+                       negozio_tg: int, cent: int = 0, sconto: int = 0,
+                       tasche: tuple = ("ln", "oc")) -> list:
     """Le proposte del salvadanaio per `sats`: per ogni conto acceso che
     vende in euro e ha il saldo, gli euro che chi compra manda e i metodi
     coi recapiti. Mai il negozio stesso. `cent` (#110): il
@@ -201135,10 +201250,17 @@ def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
     prima mostrerebbe solo la parte intera, e allora 0): la cifra e' al
     centesimo, come nel resto di $₿aratto dal 17 dic, e il negozio puo'
     coprire la commissione fino a `sconto` percento (`sats` = quel che
-    prende lui)."""
+    prende lui). `tasche`: i sats Lightning e, dai 50 €, quelli on-chain
+    (`oc` vero nella proposta); a parita' vince Lightning, che viene prima."""
     fuori = []
-    for o in salvadanaio_offerte(con, negozio_tg, fee):
-        if o.get("fiat") != "EUR" or int(o.get("sats_max") or 0) < sats:
+    offerte = ([(False, o) for o in salvadanaio_offerte(con, negozio_tg, fee)]
+               if "ln" in tasche else [])
+    if ("oc" in tasche and sats * cambio / 1e8 > WOO_CASSA_OC_MIN_EURO - 0.01
+            and woo_oc_per(con, negozio_tg)):
+        offerte += [(True, o) for o in salvadanaio_oc_offerte(
+            con, negozio_tg, fee, _ONCHAIN_TARIFFA["sat_vb"] or 2)]
+    for oc, o in offerte:
+        if o.get("fiat") != "EUR":
             continue
         c = _conto_salvadanaio(con, conto_id=o["conto"])
         metodi = [m for m in (c or {}).get("pronti", []) if m in WOO_CASSA_METODI]
@@ -201154,8 +201276,170 @@ def woo_cassa_proposte(con, sats: int, fee: float, cambio: float,
             return salvadanaio_euro(n, fee, salvadanaio_premio_di(c, n, fee, cambio),
                                     cambio, bool(cent))
         suoi = woo_cassa_coperta(sats, cent, sconto, euro_di) if cent and sconto else sats
-        fuori.append({"conto": c, "metodi": metodi, "sats": suoi, "euro": euro_di(suoi)})
+        # il saldo si guarda sui sats da dare DAVVERO: con la commissione
+        # coperta dal negozio sono meno di quelli del totale
+        if int(o.get("sats_max") or 0) < suoi:
+            continue
+        fuori.append({"conto": c, "metodi": metodi, "sats": suoi, "euro": euro_di(suoi),
+                      "oc": oc})
     return fuori
+
+
+def woo_cassa_fasce(con, c, fee: float, cambio: float, adesso: int) -> list:
+    """Per il riquadro del negozio (27 dic 2026, #110: il primo sito aveva
+    «Sempre» e un corso da 79 €, e $₿aratto non compariva: nessuno vendeva
+    tanti sats). Gli ordini che la cassa del sito prende in questo momento,
+    in euro interi: [[da, a], …], [] = adesso non compare. Due fasce solo
+    quando fra i sats Lightning e gli on-chain (dai 50 €) resta un buco. Se
+    al cliente conviene non si guarda: lo dice gia' la scelta."""
+    if (fee <= 0 or cambio <= 0
+            or woo_cassa_scaduti_ora(con, c["id"], adesso) >= WOO_CASSA_SCADUTI_ORA
+            or woo_cassa_scaduti_ora(con, c["id"], adesso, 86400) >= WOO_CASSA_SCADUTI_GIORNO):
+        return []
+
+    def fino_a(tasca, da):
+        """L'ordine piu' grande da `da` in su per questa tasca; `da`-1 = niente."""
+        basso, alto = da - 1, int(WOO_CASSA_MAX_EURO)
+        while basso < alto:
+            meta = (basso + alto + 1) // 2
+            if woo_cassa_proposte(con, salvadanaio_euro_in_sats(meta, cambio), fee, cambio,
+                                  int(c["tg_id"]), meta * 100, int(c["sconto_cassa"] or 0),
+                                  (tasca,)):
+                basso = meta
+            else:
+                alto = meta - 1
+        return basso
+    ln = fino_a("ln", 1)
+    oc = fino_a("oc", WOO_CASSA_OC_MIN_EURO)
+    if oc < WOO_CASSA_OC_MIN_EURO or oc <= ln:
+        return [[1, ln]] if ln else []
+    if ln >= WOO_CASSA_OC_MIN_EURO - 1:
+        return [[1, oc]]
+    return ([[1, ln]] if ln else []) + [[WOO_CASSA_OC_MIN_EURO, oc]]
+
+
+# --- la cassa coi sats on-chain (#110): i ganci del motore di sopra
+def woo_oc_per(con, negozio_tg) -> bool:
+    """Questo negozio puo' essere pagato coi sats on-chain? La leva, il
+    salvadanaio on-chain acceso, e il SUO wallet (le monete saranno sue)."""
+    if not (WOO_CASSA_ONCHAIN and salvadanaio_oc_attivo()):
+        return False
+    try:
+        return bool(con.execute("SELECT 1 FROM onchain_xpub WHERE tg_id=?",
+                                (int(negozio_tg),)).fetchone())
+    except sqlite3.OperationalError:
+        return False
+
+
+def woo_oc_dovuti(con) -> int:
+    """La garanzia dei pagamenti on-chain gia' confermati dalla rete: le
+    monete sono nel salvadanaio del negozio, e il suo saldo non lo dice
+    ancora. Le somma `_salvadanaio_oc_tutti` (la quadratura)."""
+    try:
+        return int(con.execute(
+            "SELECT COALESCE(SUM(sats),0) FROM woo_pagamenti WHERE oc_impegno>0 AND "
+            "oc_arrivato=1 AND stato IN (?,?)", WOO_CASSA_IN_GARANZIA).fetchone()[0] or 0)
+    except sqlite3.OperationalError:
+        return 0
+
+
+def woo_oc_in_viaggio(con, tg_id) -> int:
+    """I sats dei pagamenti on-chain partiti verso il negozio e non ancora
+    confermati: nel cassetto non sono un versamento in arrivo."""
+    try:
+        return int(con.execute(
+            "SELECT COALESCE(SUM(m.sats),0) FROM woo_pagamenti p JOIN salvadanaio_oc_monete m "
+            "ON m.indirizzo=p.oc_indirizzo WHERE p.negozio_tg=? AND p.oc_indirizzo<>'' AND "
+            "m.accreditata=0 AND m.stato='vista'", (int(tg_id),)).fetchone()[0] or 0)
+    except sqlite3.OperationalError:
+        return 0
+
+
+def _woo_oc_blocca(con, pid: int, scelta: dict, euro, fee: float, cambio: float) -> int:
+    """I sats on-chain di chi vende si bloccano per il pagamento `pid`: la
+    stessa strada di $₿aratto on-chain. Torna l'impegno, 0 = non bastano
+    piu'. Non committa."""
+    conto, sats = scelta["conto"], int(scelta["sats"])
+    commissione = salvadanaio_commissione(sats, fee)
+    premio = salvadanaio_premio_di(conto, sats, fee, cambio)
+    p = {"venditore": int(conto["tg_id"]), "sats": sats, "commissione": commissione,
+         "rete": salvadanaio_oc_rete_riserva(_ONCHAIN_TARIFFA["sat_vb"] or 2),
+         "euro": salvadanaio_cifra(euro), "fiat": "EUR", "recapito": "",
+         "metodo": " o ".join(SALVADANAIO_NOMI.get(m, m) for m in scelta["metodi"]),
+         "guadagno": salvadanaio_guadagno_vendita(sats, commissione, euro, fee, premio, cambio)}
+    if not salvadanaio_oc_blocca(con, p, -int(pid), 0):
+        return 0
+    return int(con.execute("SELECT id FROM salvadanaio_oc_impegni WHERE oc_ordine=?",
+                           (-int(pid),)).fetchone()[0])
+
+
+def _woo_oc_riga(con, imp):
+    return con.execute("SELECT p.*, COALESCE(w.fidato,0) AS fidato FROM woo_pagamenti p "
+                       "LEFT JOIN woo_plugin w ON w.connettore_id = p.connettore_id "
+                       "WHERE p.id=?", (-int(imp["oc_ordine"]),)).fetchone()
+
+
+def _woo_oc_come_ordine(con, imp) -> dict:
+    """Il pagamento del sito come lo guarda `_salvadanaio_oc_paga`: aspetta
+    i bitcoin finche' e' vivo."""
+    p = _woo_oc_riga(con, imp)
+    vivo = p and p["stato"] in WOO_CASSA_VIVI
+    return {"stato": "attesa" if vivo else "chiuso", "visti_sats": 0}
+
+
+def _woo_oc_indirizzo(con, imp) -> str:
+    """Un indirizzo nuovo del salvadanaio on-chain del negozio, solo per
+    questo pagamento. ValueError se il negozio non ha piu' il wallet. Non
+    committa."""
+    p = _woo_oc_riga(con, imp)
+    if not p["oc_indirizzo"]:
+        con.execute("UPDATE woo_pagamenti SET oc_indirizzo=? WHERE id=?",
+                    (_salvadanaio_oc_nuovo_indirizzo(con, 0, int(p["negozio_tg"])), p["id"]))
+        p = _woo_oc_riga(con, imp)
+    return p["oc_indirizzo"]
+
+
+def _woo_oc_pagato(con, imp, adesso: int) -> list:
+    """I bitcoin sono in rete verso il negozio: comincia la garanzia e al
+    sito parte «pagato». Al negozio fidato finisce alla prima conferma.
+    Torna gli avvisi. Non committa."""
+    p = _woo_oc_riga(con, imp)
+    giorni = max(1, int(WOO_CASSA_GARANZIA_GIORNI or 10))
+    rilascio = adesso if p["fidato"] else adesso + giorni * 86400
+    cur = con.execute("UPDATE woo_pagamenti SET stato='garanzia', confermato_il=?, "
+                      "rilascio_il=?, deciso_da=? WHERE id=? AND stato IN (?,?,?)",
+                      (adesso, rilascio, int(imp["deciso_da"] or 0), p["id"]) + WOO_CASSA_VIVI)
+    if not cur.rowcount:
+        return []
+    woo_accoda(con, int(p["id"]), "pagato", adesso)
+    return [] if p["fidato"] else _woo_cassa_avvisi_conferma(p, "garanzia")
+
+
+def _woo_oc_caduto(con, imp, adesso: int) -> None:
+    """I sats on-chain sono tornati a chi li vendeva: il pagamento cade e il
+    sito annulla l'ordine. `deciso_da` 0 solo se l'ora e' passata da sola
+    (li conta `woo_cassa_scaduti_ora`). Non committa."""
+    pid = -int(imp["oc_ordine"])
+    cur = con.execute("UPDATE woo_pagamenti SET stato='annullato', chiuso_il=?, deciso_da=? "
+                      "WHERE id=? AND stato IN (?,?,?)",
+                      (adesso, 0 if imp["stato"] == "attesa" else -1, pid) + WOO_CASSA_VIVI)
+    if cur.rowcount:
+        woo_accoda(con, pid, "annullato", adesso)
+
+
+def _woo_oc_arrivata(con, indirizzo: str, txid: str) -> bool:
+    """La moneta confermata su un indirizzo di versamento e' il pagamento di
+    un sito? Allora e' in garanzia, e non entra nel saldo. Conta solo LA
+    transazione di quel pagamento: un'altra moneta li' e' un versamento."""
+    try:
+        cur = con.execute(
+            "UPDATE woo_pagamenti SET oc_arrivato=1 WHERE oc_indirizzo=? AND oc_impegno>0 "
+            "AND oc_arrivato=0 AND EXISTS(SELECT 1 FROM salvadanaio_oc_impegni i JOIN "
+            "salvadanaio_oc_uscite u ON u.id=i.uscita_id WHERE i.id=woo_pagamenti.oc_impegno "
+            "AND u.txid=?)", (str(indirizzo), str(txid)))
+    except sqlite3.OperationalError:
+        return False
+    return bool(cur.rowcount)
 
 
 def woo_cassa_vista(p) -> dict:
@@ -201179,14 +201463,21 @@ def woo_cassa_vista(p) -> dict:
 
 def _woo_cassa_accredita(con, p, adesso: int, chi: int = 0) -> bool:
     """La garanzia finisce: i sats entrano nel salvadanaio del negozio.
-    Una volta sola (CAS + `rif` UNIQUE). Non committa."""
+    Una volta sola (CAS + `rif` UNIQUE). Non committa. Coi sats on-chain
+    entrano in quello on-chain, e mai prima che la rete li confermi: chi
+    decide prima lascia l'ordine scritto, e lo finisce il giro."""
+    if int(p["oc_impegno"] or 0) and not int(p["oc_arrivato"] or 0):
+        con.execute("UPDATE woo_pagamenti SET stato='garanzia', rilascio_il=?, deciso_da=? "
+                    "WHERE id=? AND (stato='problema' OR (stato='garanzia' AND "
+                    "rilascio_il>?))", (adesso, int(chi), int(p["id"]), adesso))
+        return False
     cur = con.execute("UPDATE woo_pagamenti SET stato='rilasciato', chiuso_il=?, "
                       "deciso_da=? WHERE id=? AND stato IN (?,?)",
                       (adesso, int(chi), int(p["id"])) + WOO_CASSA_IN_GARANZIA)
     if not cur.rowcount:
         return False
-    return _salvadanaio_movimento(con, int(p["negozio_tg"]), int(p["sats"]),
-                                  "cassa_woo", f"w:{int(p['id'])}")
+    scrivi = _salvadanaio_oc_movimento if int(p["oc_impegno"] or 0) else _salvadanaio_movimento
+    return scrivi(con, int(p["negozio_tg"]), int(p["sats"]), "cassa_woo", f"w:{int(p['id'])}")
 
 
 def _woo_cassa_rendi(con, p, adesso: int, chi: int = 0,
@@ -201194,7 +201485,9 @@ def _woo_cassa_rendi(con, p, adesso: int, chi: int = 0,
     """Il pagamento cade: i sats tornano liberi a chi li vendeva, e il
     plugin annulla l'ordine sul sito. Dopo «Ho inviato» gli euro possono
     essere per strada: lo decide una persona (`solo_attesa` per il giro).
-    Non committa."""
+    Non committa. Coi sats on-chain no: li rende `_salvadanaio_oc_libera`."""
+    if int(p["oc_impegno"] or 0):
+        return False
     stati = ("attesa",) if solo_attesa else WOO_CASSA_VIVI
     segni = ",".join("?" * len(stati))
     cur = con.execute(f"UPDATE woo_pagamenti SET stato='annullato', chiuso_il=?, "
@@ -201212,7 +201505,10 @@ def _woo_cassa_rendi(con, p, adesso: int, chi: int = 0,
 def _woo_cassa_conferma(con, p, adesso: int, chi: int, fidato: bool) -> str:
     """Gli euro sono arrivati (chi vende i sats, o un moderatore): i sats
     vanno in garanzia per il negozio, e al plugin parte «pagato». Al
-    negozio fidato arrivano subito. '' se era gia' deciso. Non committa."""
+    negozio fidato arrivano subito. '' se era gia' deciso. Non committa.
+    Coi sats on-chain no: serve la firma di chi vende (`_woo_oc_pagato`)."""
+    if int(p["oc_impegno"] or 0):
+        return ""
     giorni = max(1, int(WOO_CASSA_GARANZIA_GIORNI or 10))
     cur = con.execute("UPDATE woo_pagamenti SET stato='garanzia', confermato_il=?, "
                       "rilascio_il=?, deciso_da=? WHERE id=? AND stato IN "
@@ -201270,7 +201566,7 @@ def woo_cassa_crea(con, c, woo_ordine: str, cent: int, fee: float,
     conto = scelta["conto"]
     pieni, sats = sats, int(scelta["sats"])      # la commissione coperta dal negozio
     commissione = salvadanaio_commissione(sats, fee)
-    if salvadanaio_saldo(con, conto["tg_id"]) < sats + commissione:
+    if not scelta["oc"] and salvadanaio_saldo(con, conto["tg_id"]) < sats + commissione:
         raise HTTPException(409, "Adesso nessuno vende sats per questa cifra: "
                                  "scegli un altro metodo")
     metodi = [[m, conto["recapiti"][m]] for m in scelta["metodi"]]
@@ -201282,8 +201578,16 @@ def woo_cassa_crea(con, c, woo_ordine: str, cent: int, fee: float,
          commissione, salvadanaio_cifra(scelta["euro"]), int(cent),
          json.dumps(metodi, ensure_ascii=False), adesso, pieni - sats))
     pid = cur.lastrowid
-    _salvadanaio_movimento(con, int(conto["tg_id"]), -(sats + commissione),
-                           "blocco", f"b:w{pid}")
+    if scelta["oc"]:
+        impegno = _woo_oc_blocca(con, pid, scelta, scelta["euro"], fee, cambio)
+        if not impegno:
+            con.rollback()
+            raise HTTPException(409, "Adesso nessuno vende sats per questa cifra: "
+                                     "scegli un altro metodo")
+        con.execute("UPDATE woo_pagamenti SET oc_impegno=? WHERE id=?", (impegno, pid))
+    else:
+        _salvadanaio_movimento(con, int(conto["tg_id"]), -(sats + commissione),
+                               "blocco", f"b:w{pid}")
     return woo_cassa_vista(con.execute("SELECT * FROM woo_pagamenti WHERE id=?",
                                        (pid,)).fetchone())
 
@@ -201431,11 +201735,17 @@ async def woo_cassa(req: Request):
                         "woo_ordine=?", (int(c["id"]), woo_ordine)).fetchone()
         if not p:
             raise HTTPException(404, "Pagamento non trovato")
-        avvisi = []
+        avvisi, impegno = [], 0
         if azione == "inviato":
             cur = con.execute("UPDATE woo_pagamenti SET stato='inviato', inviato_il=? "
                               "WHERE id=? AND stato='attesa'", (adesso, p["id"]))
-            if cur.rowcount:
+            if cur.rowcount and int(p["oc_impegno"] or 0):
+                # chi vende puo' averli gia' visti e confermati da solo
+                if con.execute("UPDATE salvadanaio_oc_impegni SET stato='inviato', "
+                               "inviato_il=? WHERE id=? AND stato='attesa'",
+                               (adesso, p["oc_impegno"])).rowcount:
+                    impegno = int(p["oc_impegno"])
+            elif cur.rowcount:
                 avvisi.append((p["venditore_tg"], msg_woo_cassa_arrivo(p["euro"]),
                                _tastiera_woo_cassa(p["id"])))
         # (revisione del 14 dic) NIENTE «ricevuto» dal sito: il tasto sta
@@ -201458,6 +201768,8 @@ async def woo_cassa(req: Request):
     finally:
         con.close()
     await _woo_cassa_dopo(avvisi)
+    if impegno:
+        await _avvisa_arrivo_salvadanaio_oc(impegno)
     return woo_cassa_vista(p)
 
 
@@ -201465,7 +201777,7 @@ async def _woo_cassa_non_arrivati(con, p) -> bool:
     """«Non li vedo» di chi vende i sats (dal bot o dal cassetto): decidono
     i moderatori. Committa prima di chiamarli. False se era gia' deciso."""
     cur = con.execute("UPDATE woo_pagamenti SET stato='disputa' WHERE id=? "
-                      "AND stato IN ('attesa','inviato')", (p["id"],))
+                      "AND oc_impegno=0 AND stato IN ('attesa','inviato')", (p["id"],))
     if not cur.rowcount:
         return False
     con.commit()
@@ -201480,11 +201792,12 @@ def woo_cassa_attese_di(con, tg_id) -> list:
     """Per il cassetto 🐷 (revisione del 14 dic): i pagamenti della cassa
     dove chi compra dice di aver mandato gli euro a `tg_id`, nella forma
     delle attese del salvadanaio, con `cassa` vero. Il metodo e' quello
-    che chi compra poteva usare (uno dei suoi)."""
+    che chi compra poteva usare (uno dei suoi). Coi sats on-chain le attese
+    stanno gia' nella tasca on-chain (`salvadanaio_oc_stato`)."""
     try:
         righe = con.execute(
             "SELECT id, euro, metodi, stato, inviato_il FROM woo_pagamenti "
-            "WHERE venditore_tg=? AND stato IN ('inviato','disputa') "
+            "WHERE venditore_tg=? AND oc_impegno=0 AND stato IN ('inviato','disputa') "
             "ORDER BY id DESC LIMIT 20", (int(tg_id),)).fetchall()
     except sqlite3.OperationalError:
         return []
@@ -201591,7 +201904,10 @@ async def callback_woo_cassa(cb: dict, dati: str):
                 avvisi.append((p["negozio_tg"], msg_woo_cassa_accreditati(
                     p["woo_ordine"], p["sats"]), None))
             risposta = (f"✅ Pagamento #{int(p['id'])}: "
-                        + ("sats al negozio." if ok else "già deciso."))
+                        + ("sats al negozio." if ok else
+                           "sats al negozio appena la rete li conferma."
+                           if int(p["oc_impegno"] or 0) and not int(p["oc_arrivato"] or 0)
+                           and p["stato"] in WOO_CASSA_IN_GARANZIA else "già deciso."))
         con.commit()
     finally:
         con.close()
@@ -201603,16 +201919,21 @@ async def callback_woo_cassa(cb: dict, dati: str):
 
 async def woo_cassa_giro(adesso: int = None) -> None:
     """Ogni minuto: l'ora di chi paga (poi si annulla), i promemoria a chi
-    vende i sats e i moderatori dopo un giorno, la garanzia finita."""
+    vende i sats e i moderatori dopo un giorno, la garanzia finita. Le
+    attese dei pagamenti on-chain le guarda `giro_salvadanaio_oc`; qui la
+    tariffa della rete resta fresca, che la cassa del sito non aspetta."""
     adesso = int(adesso or time.time())
+    if WOO_CASSA and WOO_CASSA_ONCHAIN and salvadanaio_oc_attivo():
+        await onchain_mempool_tariffa()
     avvisi, moderatori = [], []
     con = db()
     try:
         _tabelle_woo_cassa(con)
         for p in con.execute("SELECT * FROM woo_pagamenti WHERE stato='attesa' AND "
-                             "creato<=?", (adesso - SALVADANAIO_INVIO_S,)).fetchall():
+                             "oc_impegno=0 AND creato<=?", (adesso - SALVADANAIO_INVIO_S,)).fetchall():
             _woo_cassa_rendi(con, p, adesso, solo_attesa=True)
-        for p in con.execute("SELECT * FROM woo_pagamenti WHERE stato='inviato'").fetchall():
+        for p in con.execute("SELECT * FROM woo_pagamenti WHERE stato='inviato' "
+                             "AND oc_impegno=0").fetchall():
             passati = adesso - int(p["inviato_il"] or adesso)
             fatti = int(p["promemoria"] or 0)
             if passati >= SALVADANAIO_MODERATORI_S and fatti <= len(SALVADANAIO_PROMEMORIA_S):

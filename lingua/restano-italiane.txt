@@ -220,3 +220,5 @@ $1ontrolla il conto
 Franco$1
 degli euro
 le franc
+# Il pannello delle riserve, solo per i moderatori.
+Cassa WooCommerce

@@ -65694,6 +65694,7 @@ LEVE_INTERNE = frozenset("""
     GIFTBOX_MARCHI
     TRADUZIONI_MAX_GIORNO TRADUZIONI_PER_PERSONA_ORA
     WOO_CASSA WOO_CASSA_SOLO_ADMIN WOO_CASSA_GARANZIA_GIORNI WOO_CASSA_MAX_EURO
+    WOO_CASSA_ONCHAIN
     AVVISO_ESTERO_MIGRATO AVVISO_BNB_PRENOTAZIONI
     AVVISO_PRESTOLO
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
@@ -254905,10 +254906,342 @@ def prove_salvadanaio_onchain():
                                     "PAROLE_R2": PAROLE_R2, "IMPRONTA_R2": IMPRONTA_R2,
                                     "ADMIN2": ADMIN2, "echeck": _echeck,
                                     "EPSBT": EPSBT, "EPub": _EPubK})
+        _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
+                                 VEND, TERZO, ADMIN, ADMIN2)
     finally:
         loop.close()
         for c in cartelle:
             _shutil.rmtree(c, ignore_errors=True)
+
+
+def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
+                             VEND, NEGOZIO, ADMIN, ADMIN2):
+    """LA CASSA DEI SITI COI SATS ON-CHAIN (27 dic 2026, #110; Andrea: «fai
+    funzionare anche l'on-chain»). Il caso del primo sito vero: un corso da
+    79 €, nessun salvadanaio Lightning che ci arriva, i sats on-chain. Sullo
+    stesso banco dell'on-chain (embit vero, la mempool che controlla le
+    firme) coi blocchi VERI del plugin e della cassa."""
+    import hashlib as _hl
+    import hmac as _hm
+    import secrets as _se
+    b1 = _SORGENTE[_SORGENTE.index("# ============ IL PLUGIN WOOCOMMERCE"):
+                   _SORGENTE.index("# ============ FINE DEL PLUGIN WOOCOMMERCE")]
+    b2 = _SORGENTE[_SORGENTE.index("# ============ LA CASSA WOOCOMMERCE"):
+                   _SORGENTE.index("# ============ FINE DELLA CASSA WOOCOMMERCE")]
+    GIORNO = 86400
+
+    class _Req:
+        def __init__(self, corpo, intest):
+            self._b, self.headers = corpo, intest
+
+        async def body(self):
+            return self._b
+
+    def sito(cassa=b2, sorgente=blocco, pieno=900_000, wallet=True):
+        b = banco(sorgente)
+        amb, con = b.amb, b.con
+        amb.update(SALVADANAIO_DALL_ORDINE=False, SALVADANAIO_ACQUISTI_VIVI_MAX=1,
+                   hashlib=_hl, hmac=_hm, secrets=_se, Response=lambda *a, **k: None,
+                   __file__=os.path.join(QUI, "server.py"),
+                   _cifra_contenuto=lambda t: "plain:" + t,
+                   _decifra_contenuto=lambda t: t[6:] if t.startswith("plain:") else t,
+                   _ONCHAIN_TARIFFA={"sat_vb": 2.0, "quando": 0},
+                   salvadanaio_attivo=lambda: True)
+        exec(pezzo("_colonne_di"), amb)
+        con.execute("CREATE TABLE connettori(id INTEGER PRIMARY KEY, tg_id INTEGER, "
+                    "fonte TEXT, url_negozio TEXT)")
+        con.execute("INSERT INTO connettori VALUES(7, ?, 'woo', 'https://yoga.example')",
+                    (NEGOZIO,))
+        exec(b1.replace("    import importa_negozio\n", ""), amb)
+        exec(cassa, amb)
+
+        async def _giro_finto(*a):
+            return 0
+        amb["woo_giro"] = _giro_finto
+        amb["_tabelle_woo_cassa"](con)
+        con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, impronta, "
+                    "solo_cassa) VALUES(7,'plain:brt_yoga',1,?,1)",
+                    (amb["woo_impronta"]("brt_yoga"),))
+        con.commit()
+        b.chiave()
+        if wallet:
+            b.wallet(NEGOZIO)
+        b.conto(premio=2.0, recapiti={
+            "SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456",
+            "Satispay": "333 1234567"})
+        if pieno:
+            b.pieno(pieno)
+
+        def chiama(azione, n="1", totale="79.00"):
+            corpo = json.dumps({"azione": azione, "woo_ordine": n, "totale": totale,
+                                "cent": True}).encode()
+            t = b.ora[0]
+            try:
+                return gira(amb["woo_cassa"](_Req(corpo, {
+                    "x-barattolo-chiave": amb["woo_impronta"]("brt_yoga"),
+                    "x-barattolo-tempo": str(t),
+                    "x-barattolo-firma": amb["woo_firma"]("brt_yoga", t, corpo)})))
+            except _HTTPExc as e:
+                return {"errore": e.status_code, "detail": e.detail}
+        b.chiama = chiama
+        b.pag = lambda n=1: dict(con.execute("SELECT * FROM woo_pagamenti WHERE id=?",
+                                             (n,)).fetchone())
+        b.eventi = lambda: [r[0] for r in con.execute(
+            "SELECT tipo FROM woo_invii ORDER BY id").fetchall()]
+        b.giro_woo = lambda: gira(amb["woo_cassa_giro"](b.ora[0]))
+        b.tocco_woo = lambda tg, dati: gira(amb["callback_woo_cassa"](
+            {"from": {"id": tg}, "message": {"chat": {"id": tg}, "message_id": 1}}, dati))
+        b.fasce = lambda: amb["woo_cassa_scelte_vista"](con, con.execute(
+            "SELECT * FROM connettori WHERE id=7").fetchone())["fasce"]
+        b.detto_a = lambda tg: [t for a, t in b.avvisi if a == tg]
+        return b
+
+    # --- il caso: 79 €, solo sats on-chain
+    b = sito()
+    pv = b.chiama("preventivo")
+    prova("79 € e i sats solo on-chain: $₿aratto alla cassa del sito c'e'",
+          (True, ["bonifico istantaneo", "Satispay"]), (pv["disponibile"], pv["metodi"]))
+    prova("...il riquadro del negozio: da 50 € al tetto, e la cassa dice lo stesso",
+          ([[50, 250]], [False, True, True]),
+          (b.fasce(), [b.chiama("preventivo", totale=t)["disponibile"]
+                       for t in ("49.98", "50", "250")]))
+    prova("...in Lightning (dal cassetto di chi vende) niente: e' un altro portafoglio",
+          0, b.amb["woo_cassa_dovuti"](b.con))
+    b.amb["_salvadanaio_movimento"](b.con, VEND, 30_000, "versamento", "ln1")
+    b.con.commit()
+    f = b.fasce()
+    prova("con qualche sat Lightning le fasce sono due, e il buco e' vero",
+          (True, [50, 250], True, False),
+          (len(f) == 2 and f[0][0] == 1 and 20 < f[0][1] < 30, f[1],
+           b.chiama("preventivo", totale=str(f[0][1]))["disponibile"],
+           b.chiama("preventivo", totale=str(f[0][1] + 1))["disponibile"]))
+    b.amb["_salvadanaio_movimento"](b.con, VEND, 70_000, "versamento", "ln2")
+    b.con.commit()
+    prova("...e una sola quando i due si toccano", [[1, 250]], b.fasce())
+    prova("dove bastano i Lightning si usano quelli (stesso prezzo): niente rete",
+          0, (b.chiama("crea", "ln", "60"), b.pag(1)["oc_impegno"])[1])
+    senza = sito(wallet=False)
+    prova("il negozio senza il wallet on-chain: niente sats on-chain, e il riquadro lo dice",
+          (False, []), (senza.chiama("preventivo")["disponibile"], senza.fasce()))
+    spenta = sito()
+    spenta.amb["WOO_CASSA_ONCHAIN"] = False
+    prova("...e a leva spenta nemmeno", False, spenta.chiama("preventivo")["disponibile"])
+
+    # --- il giro intero, col telefono di chi vende che firma
+    b = sito()
+    amb, con = b.amb, b.con
+    dovuto0 = amb["_salvadanaio_oc_tutti"](con)
+    v = b.chiama("crea")
+    p, i = b.pag(), b.imp(1)
+    rete = amb["salvadanaio_oc_rete_riserva"](2.0)
+    prova("il pagamento nasce coi recapiti; sats, commissione e rete bloccati a chi vende",
+          ("attesa", 2, 79_000, -1, 0, 900_000 - 79_000 - p["commissione"] - rete, dovuto0),
+          (v["stato"], len(v["metodi"]), p["sats"], i["oc_ordine"], i["compratore_tg"],
+           b.saldo(), amb["_salvadanaio_oc_tutti"](con)))
+    prova("...il cliente non vede chi vende i sats", False, str(VEND) in json.dumps(v))
+    prova("...e il negozio non se lo trova fra i SUOI acquisti", [],
+          b.come(NEGOZIO, amb["salvadanaio_oc_acquisti"], "", "")["acquisti"])
+    prova("un secondo ordine dello stesso sito passa (chi compra non e' «uno alla volta»)",
+          2, b.chiama("crea", "2", "55").get("pagamento"))
+    b.chiama("inviato")
+    prova("«Ho inviato» dal sito: chi vende ha l'avviso con la causale e il tasto che apre l'app",
+          ("inviato", "inviato", True, True),
+          (b.pag()["stato"], b.imp(1)["stato"], "causale «Pagamento»" in b.detto_a(VEND)[-1],
+           any(tg == VEND and "apri e conferma" in str(t) for tg, _, t in b.tasti)))
+    b.chiama("inviato")
+    prova("...una volta sola", 1, sum("causale" in t for t in b.detto_a(VEND)))
+    prova("nel suo cassetto e' UNA attesa, nella tasca on-chain", (0, 1),
+          (len(amb["woo_cassa_attese_di"](con, VEND)),
+           sum(a["stato"] == "inviato"
+               for a in amb["salvadanaio_oc_stato"](con, VEND, True)["attese"])))
+    prova("le strade della cassa Lightning non lo toccano",
+          [(409, "Già deciso"), "inviato", "inviato"],
+          [b.come(VEND, amb["salvadanaio_cassa_ricevuto"], 1, "", ""),
+           (b.tocco_woo(ADMIN, "libera:1"), b.pag()["stato"])[1],
+           (b.tocco_woo(VEND, "ok:1"), b.pag()["stato"])[1]])
+    r = b.ricevuto(1)
+    p, u = b.pag(), b.uscita(1)
+    prova("«Ho ricevuto» = firma: i bitcoin partono e il sito sa «pagato» subito",
+          ("trasmessa", "garanzia", ["pagato"], b.ora[0] + 10 * GIORNO),
+          (r["firmato"]["stato"], p["stato"], b.eventi(), p["rilascio_il"]))
+    dove = con.execute("SELECT tg_id, ramo FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
+                       (p["oc_indirizzo"],)).fetchone()
+    prova("...la cifra esatta, a un indirizzo nuovo 2 di 4 del NEGOZIO",
+          (NEGOZIO, 0, (p["oc_indirizzo"], 79_000) in b.inviate[-1]["uscite"]),
+          (dove["tg_id"], dove["ramo"], True))
+    prova("...il negozio sa della garanzia, chi vende riprende l'avanzo della rete",
+          (True, 900_000 - 79_000 - p["commissione"] - int(u["rete"])
+           - (55_000 + b.pag(2)["commissione"] + rete)),
+          ("deposito di garanzia" in b.detto_a(NEGOZIO)[-1], b.saldo()))
+    b.giro()
+    prova("in viaggio: al negozio non risulta un versamento in arrivo", 0,
+          amb["salvadanaio_oc_in_arrivo"](con, NEGOZIO))
+    b.mina()
+    b.giro()
+    b.giro()
+    b.giro_woo()
+    prova("confermati: in garanzia, NON nel saldo del negozio, senza avviso; i conti tornano",
+          (1, 0, 0, False, True),
+          (b.pag()["oc_arrivato"], b.saldo(NEGOZIO), amb["salvadanaio_oc_in_arrivo"](con, NEGOZIO),
+           any("Sono arrivati" in t for t in b.detto_a(NEGOZIO)), b.cassa_meno_dovuto() >= 0))
+    prova("...e il negozio non li ritira prima", 409,
+          b.come(NEGOZIO, amb["salvadanaio_oc_ritira"],
+                 {"indirizzo": "tb1q" + "w508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "tutto": True},
+                 "", "")[0])
+    scarto = b.cassa_meno_dovuto()
+    b.ora[0] += 10 * GIORNO
+    b.giro_woo()
+    b.giro_woo()
+    prova("dopo dieci giorni entrano nel suo salvadanaio on-chain, una volta, e lo sa",
+          ("rilasciato", 79_000, 1, scarto),
+          (b.pag()["stato"], b.saldo(NEGOZIO),
+           sum("Sono arrivati 79.000 sats" in t for t in b.detto_a(NEGOZIO)),
+           b.cassa_meno_dovuto()))
+    amb["SALVADANAIO_SOLO_ADMIN"] = True
+    st = amb["salvadanaio_oc_stato"](con, NEGOZIO, amb["salvadanaio_oc_per"](NEGOZIO))
+    rr = b.ritira({"indirizzo": "tb1qw508d6qejxtdg4y5r3zarvary0c5xw7kxpjzsx", "tutto": True},
+                  tg=NEGOZIO)
+    prova("...e li ritira col SUO telefono, anche se non e' ammesso al salvadanaio",
+          (True, "trasmessa", 0), (st["solo_ritiro"], rr.get("stato"), b.saldo(NEGOZIO)))
+    prova("nei movimenti: a chi vende una vendita dal negozio, al negozio un incasso",
+          (True, "incasso_negozio"),
+          (any(m.get("negozio") and m["stato"] == "fatto"
+               for m in amb["salvadanaio_movimenti_di"](con, VEND)),
+           [m["cosa"] for m in amb["salvadanaio_movimenti_di"](con, NEGOZIO)][-1]))
+
+    # --- il secondo ordine: il cliente non ha mai pagato
+    prova("chi non manda gli euro: chi vende ha avuto la domanda, poi i sats tornano, "
+          "il sito annulla, e il freno degli scaduti lo conta",
+          ("liberato", "annullato", 0, ["pagato", "annullato"], 1),
+          (b.giro(), setattr(b, "x", b.ora.__setitem__(0, b.ora[0] + 700)), b.giro(),
+           b.imp(2)["stato"], b.pag(2)["stato"], b.pag(2)["deciso_da"], b.eventi(),
+           amb["woo_cassa_scaduti_ora"](con, 7, b.ora[0]))[3:])
+    prova("...a chi compra sul sito il bot non scrive (non e' dei nostri)", [],
+          [t for tg, t in b.avvisi if not tg])
+
+    # --- «Non li vedo», e i moderatori
+    b = sito()
+    amb, con = b.amb, b.con
+    b.chiama("crea")
+    b.chiama("inviato")
+    b.come(VEND, amb["salvadanaio_oc_non_arrivati"], 1, "", "")
+    prova("«Non li vedo»: subito i moderatori, col pagamento del sito nominato",
+          ("disputa", "disputa", True),
+          (b.imp(1)["stato"], b.pag()["stato"],
+           "cassa WooCommerce, pagamento #1" in b.admin[-1][0]
+           and "chi compra sul sito" in b.admin[-1][0]))
+    amb["e_admin"] = lambda t: int(t) in (ADMIN, ADMIN2, NEGOZIO)
+    b.tocco(NEGOZIO, "paga:1")
+    prova("il negozio che e' anche moderatore non decide sul suo sito", "disputa",
+          b.imp(1)["stato"])
+    b.tocco(ADMIN, "paga:1")
+    uid = b.uscita(1)["id"]
+    amb["salvadanaio_oc_stato_chiave"]
+    prova("...ne' vede la firma della riserva", [],
+          b.come(NEGOZIO, amb["salvadanaio_oc_riserva_vedi"], "", "")["da_firmare"])
+    r = b.riserva_firma(uid, CONTO_R2, "riserva2", tg=ADMIN2)
+    prova("«Euro arrivati: paga» + la firma dell'altra riserva: il sito sa «pagato»",
+          ("trasmessa", "garanzia", ["pagato"]), (r["stato"], b.pag()["stato"], b.eventi()))
+    b.tocco_woo(ADMIN, "rilascia:1")
+    b.giro_woo()
+    prova("un moderatore da' i sats al negozio PRIMA della conferma: niente saldo ancora",
+          ("garanzia", 0, True),
+          (b.pag()["stato"], b.saldo(NEGOZIO), "appena la rete" in b.bot[-1][1]["text"]))
+    b.mina()
+    b.giro()
+    b.giro_woo()
+    prova("...arrivano da soli alla conferma", ("rilasciato", 79_000, True),
+          (b.pag()["stato"], b.saldo(NEGOZIO), b.cassa_meno_dovuto() >= 0))
+    b = sito()
+    b.chiama("crea")
+    b.chiama("inviato")
+    b.ora[0] += GIORNO + 60
+    b.giro()
+    b.giro_woo()
+    b.tocco(ADMIN, "libera:1")
+    prova("chi vende tace un giorno: i moderatori, UNA volta; «Non arrivati» rende tutto",
+          (1, "annullato", 900_000, ["annullato"], 0),
+          (sum("non ha confermato" in t or "non conferma" in t for t, _ in b.admin),
+           b.pag()["stato"], b.saldo(), b.eventi(),
+           b.amb["woo_cassa_scaduti_ora"](b.con, 7, b.ora[0])))
+
+    # --- il problema del cliente, il negozio fidato, chi conferma da solo
+    b = sito()
+    b.con.execute("UPDATE woo_plugin SET fidato=1")
+    b.chiama("crea")
+    b.ricevuto(1)
+    prova("chi vende vede gli euro prima di «Ho inviato»: conferma lo stesso",
+          ("garanzia", ["pagato"]), (b.pag()["stato"], b.eventi()))
+    b.giro_woo()
+    prima = b.saldo(NEGOZIO)
+    b.mina()
+    b.giro()
+    b.giro_woo()
+    prova("al negozio fidato i sats arrivano alla prima conferma", (0, 79_000),
+          (prima, b.saldo(NEGOZIO)))
+    b = sito()
+    b.chiama("crea")
+    b.chiama("inviato")
+    b.ricevuto(1)
+    b.mina()
+    b.giro()
+    b.chiama("problema")
+    b.ora[0] += 30 * GIORNO
+    b.giro_woo()
+    prova("un problema del cliente ferma la garanzia finche' decide un moderatore",
+          ("problema", 0, 79_000),
+          (b.pag()["stato"], b.saldo(NEGOZIO),
+           (b.tocco_woo(ADMIN, "rilascia:1"), b.saldo(NEGOZIO))[1]))
+
+    # --- la commissione coperta, la rete muta, il credito
+    b = sito(pieno=82_000)
+    b.con.execute("UPDATE woo_plugin SET sconto_cassa=10")
+    v = b.chiama("crea")
+    prova("commissione coperta: il cliente paga 79 € e i sats bastano dove il totale "
+          "intero non bastava", (True, True),
+          (abs(float(v.get("euro") or 0) - 79) < 0.02, b.pag()["sats"] < 79_000))
+    b.chiama("inviato")
+    b.muta[0] = True
+    b.ricevuto(1)
+    a = b.pag()["stato"]
+    b.muta[0] = False
+    b.giro()
+    prova("rete muta alla firma: niente «pagato» finche' non parte davvero, poi si',"
+          " con la stessa transazione", ("inviato", "garanzia", 1),
+          (a, b.pag()["stato"], len(b.inviate)))
+    prova("...come nella cassa Lightning, niente credito di riacquisto", True,
+          'if not r["compratore_tg"] or riacquisto_collegati(' in _SORGENTE)
+
+    # --- CONTROPROVE
+    rotto = sito(sorgente=blocco.replace(
+        "if cur.rowcount and _woo and _woo(con, riga[\"indirizzo\"], txid):", "if False:"))
+    rotto.chiama("crea")
+    rotto.ricevuto(1)
+    rotto.mina()
+    rotto.giro()
+    prova("controprova: senza il gancio della garanzia i sats finirebbero subito nel saldo",
+          79_000, rotto.saldo(NEGOZIO))
+    rotto = sito(cassa=b2.replace("AND u.txid=?)\", (str(indirizzo), str(txid))",
+                                  "AND ?<>'')\", (str(indirizzo), str(txid))"))
+    rotto.chiama("crea")
+    rotto.ricevuto(1)
+    giusto = sito()
+    giusto.chiama("crea")
+    giusto.ricevuto(1)
+    for x in (rotto, giusto):
+        x.versa(x.pag()["oc_indirizzo"], 1_000, conf=True)
+        x.giro()
+    prova("una moneta estranea sull'indirizzo non fa finire l'attesa della conferma "
+          "(controprova: senza il controllo del txid si')", (1, 0),
+          (rotto.pag()["oc_arrivato"], giusto.pag()["oc_arrivato"]))
+    rotto = sito(cassa=b2.replace(
+        'if int(p["oc_impegno"] or 0) and not int(p["oc_arrivato"] or 0):', "if False:"))
+    rotto.con.execute("UPDATE woo_plugin SET fidato=1")
+    rotto.chiama("crea")
+    rotto.ricevuto(1)
+    rotto.giro_woo()
+    prova("controprova: senza l'attesa della conferma il saldo avrebbe sats senza monete",
+          True, rotto.cassa_meno_dovuto() < 0)
 
 
 def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_qui,
@@ -279096,6 +279429,8 @@ def prove_woo_cassa():
                "e_admin": lambda tg: int(tg) in (222, 999),
                "salvadanaio_attivo": lambda: attivo,
                "salvadanaio_offerte": offerte,
+               # i sats on-chain: il giro intero in `_prove_woo_cassa_onchain`
+               "salvadanaio_oc_attivo": lambda: False,
                "_conto_salvadanaio": lambda con, tg_id=None, conto_id=None:
                    dict(detto["conti"][conto_id]) if conto_id in detto["conti"] else None,
                "salvadanaio_premio_di": lambda c, s, f, cb: c["premio"],
@@ -279801,9 +280136,38 @@ def prove_woo_cassa():
           "l'euro intero in su (se no ne mostrerebbe meno)",
           (True, True, True), (50 < pieno < 53, pieno != int(pieno),
                                prev(amb, cent=False)["euro"] == _ma.ceil(pieno)))
+    def fino(amb, con):
+        return amb["woo_cassa_scelte_vista"](con, con.execute(
+            "SELECT * FROM connettori WHERE id=7").fetchone())
     prova("di serie: sempre, e niente sconto", {"mostra": "sempre", "sconto": 0,
-          "sconti": [3, 5, 10, 15]}, amb["woo_cassa_scelte_vista"](con, con.execute(
-              "SELECT * FROM connettori WHERE id=7").fetchone()))
+          "sconti": [3, 5, 10, 15]}, {k: v for k, v in fino(amb, con).items() if k != "fasce"})
+    # IL PRIMO SITO VERO (27 dic 2026): «Sempre», un corso da 79 €, e niente
+    # $₿aratto perche' nessuno vendeva tanti sats. Il riquadro dice fin dove
+    prova("coi salvadanai pieni si arriva al tetto per ordine", [[1, 250]], fino(amb, con)["fasce"])
+    con.execute("DELETE FROM salvadanaio_movimenti")
+    con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif, creato) "
+                "VALUES(333, 100000, 'versamento', 'v:fino', 1)")
+    con.commit()
+    # l'offerta vera guarda il saldo (`salvadanaio_sats_max`)
+    amb["salvadanaio_offerte"] = lambda con, tg, fee: [
+        {"conto": n, "fiat": "EUR", "sats_max": int(amb["salvadanaio_saldo"](con, t) / 1.01)}
+        for n, t in ((1, 333), (2, 444)) if amb["salvadanaio_saldo"](con, t) > 0]
+    f0 = fino(amb, con)["fasce"][0][1]
+    prova("con pochi sats il riquadro dice fin dove si arriva, e la cassa dice "
+          "lo stesso: quella cifra si', un euro in piu' no", (True, True, False),
+          (5 < f0 < 250, prev(amb, str(f0))["disponibile"], prev(amb, str(f0 + 1))["disponibile"]))
+    con.execute("UPDATE woo_plugin SET sconto_cassa=10 WHERE connettore_id=7")
+    con.commit()
+    f10 = fino(amb, con)["fasce"][0][1]
+    prova("...la commissione coperta dal negozio chiede meno sats: si arriva un "
+          "po' piu' in la', e il pagamento nasce", (True, True, False),
+          (f10 > f0, prev(amb, str(f10))["disponibile"], prev(amb, str(f10 + 1))["disponibile"]))
+    prova("......e il saldo di chi vende non va sotto zero", (True, True),
+          (bool(crea(amb, "fino", str(f10)).get("pagamento")), amb["salvadanaio_saldo"](con, 333) >= 0))
+    con.execute("DELETE FROM salvadanaio_movimenti")
+    con.commit()
+    prova("...senza nessuno che vende: niente", [], fino(amb, con)["fasce"])
+    con, amb, detto = banco()
     prova("...chi non ha la cassa non ha niente da scegliere", None,
           amb["woo_cassa_scelte_vista"](con, con.execute(
               "SELECT * FROM connettori WHERE id=8").fetchone()))
@@ -280048,8 +280412,8 @@ def prove_woo_cassa():
     con.execute("UPDATE woo_pagamenti SET stato='annullato'")
     prova("controprova: senza guardare la coda la chiave se ne andrebbe con "
           "un «annullato» ancora da mandare", 0, amb["woo_cassa_in_corso"](con, 7))
-    rotto = b2.replace("for o in salvadanaio_offerte(con, negozio_tg, fee):",
-                       "for o in salvadanaio_offerte(con, 0, fee):")
+    rotto = b2.replace("for o in salvadanaio_offerte(con, negozio_tg, fee)]",
+                       "for o in salvadanaio_offerte(con, 0, fee)]")
     con, amb, detto = banco(rotto)
     chiama(amb, {"azione": "preventivo", "totale": "50"})
     prova("controprova: senza escludere il negozio il suo salvadanaio "
@@ -280148,6 +280512,11 @@ def prove_woo_cassa():
             r"<h2|<p>|this->title|wc_add_notice|'titolo'|dati\\.titolo", r)]
     blocchi = open(os.path.join(QUI, "plugin-woocommerce", "barattolo-woocommerce",
                                 "blocchi.js"), encoding="utf-8").read()
+    prova("PHP (1.1.4): la riga del plugin parla di $₿aratto e ha il link "
+          "«Impostazioni» alla pagina della chiave", (True, True, True),
+          ("Description: I tuoi clienti pagano in euro con $₿aratto" in php,
+           "'plugin_action_links_' . plugin_basename(__FILE__)" in php,
+           "admin.php?page=barattolo-woo')) . '\">Impostazioni</a>'" in php))
     prova("PHP: nei testi per chi compra il nome $₿aratto resta unito",
           (1, 6, [], []),
           (php.count("""define('BARATTOLO_NOME', '$' . "\\u{2060}" . '₿aratto');"""),

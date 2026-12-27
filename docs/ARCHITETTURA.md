@@ -43189,6 +43189,29 @@ server.py; il perche' in CANTIERI, «La cassa WooCommerce». I pezzi:
   un negozio senza chiave; `/woo` ridato timbra l'impronta solo della
   chiave salvata davvero; i recapiti si vedono solo in 'attesa' e un
   ordine annullato e riaperto e' un 409.
+· I SATS ON-CHAIN (27 dic 2026, #110, leva WOO_CASSA_ONCHAIN): dai
+  WOO_CASSA_OC_MIN_EURO (50) `woo_cassa_proposte` aggiunge le offerte di
+  `salvadanaio_oc_offerte`; vince la meno cara, a parita' Lightning. Solo
+  se il negozio ha la riga in `onchain_xpub` (`woo_oc_per`). IL MOTORE E'
+  QUELLO DI $₿ARATTO ON-CHAIN: `woo_cassa_crea` fa nascere un impegno in
+  `salvadanaio_oc_impegni` con `oc_ordine` = MENO il numero del pagamento
+  e `compratore_tg` 0, nominato da `woo_pagamenti.oc_impegno`. Le attese,
+  la firma di chi vende, i promemoria, i moderatori (`sdo:…`) e le riserve
+  sono i suoi, nel giro `giro_salvadanaio_oc`; `woo_cassa_giro` e i tasti
+  `sw:ok|no|paga|libera` saltano quelle righe. I ganci sono `_woo_oc_*`:
+  `_woo_oc_indirizzo` (un indirizzo nuovo 2 di 4 del NEGOZIO, unico caso
+  in cui un'uscita va a un indirizzo del salvadanaio: `interno`),
+  `_woo_oc_pagato` (transazione in rete → garanzia, «pagato» al sito),
+  `_woo_oc_arrivata` (confermata: `oc_arrivato`, e NON entra nel saldo),
+  `_woo_oc_caduto` (sbloccati → «annullato»). La garanzia la somma
+  `woo_oc_dovuti` in `_salvadanaio_oc_tutti`; alla fine `_woo_cassa_accredita`
+  scrive `w:<id>` nel registro ON-CHAIN, mai prima della conferma. La rete
+  esce dalla riserva di chi vende. Il negozio moderatore non decide ne'
+  firma sul suo sito (`_salvadanaio_oc_negozio_di`). Niente XP ne' credito
+  di riacquisto a chi vende, come nella cassa Lightning.
+· FIN DOVE (#110): `woo_cassa_fasce` dice al riquadro del negozio gli
+  ordini che la cassa prende adesso, [[da, a], …], con lo stesso giudice
+  del preventivo.
 · SECONDA REVISIONE (14 dic sera): tetto per pagamento WOO_CASSA_MAX_EURO
   (250 di serie, la cifra di Andrea) e WOO_CASSA_SCADUTI_ORA (3 scaduti da
   soli in un'ora per negozio = cassa ferma un'ora), in preventivo e crea;

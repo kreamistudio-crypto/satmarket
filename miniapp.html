@@ -20694,20 +20694,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'faeb16cce4';
+const LINGUA_VER = '773cd4efc0';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'ffabec63ff';
+const LINGUA_VER_ES = '151e64a9de';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '145cb5f1d4';
-const LINGUA_VER_FR = '23f0dd6e76';
+const LINGUA_VER_DE = 'ddc60c2fcc';
+const LINGUA_VER_FR = '10254f8cd6';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -72995,7 +72995,15 @@ function scelteCassaWooHTML(id, k){
     <div class="scelta-incasso scelta-fila" role="radiogroup" aria-label="${titolo}">${voci.map(([v, testo]) =>
       `<button type="button" role="radio" aria-checked="${scelto === v}" class="${scelto === v ? 'on' : ''}" onclick="scegliCassaWoo(${Number(id)}, '${cosa}', '${v}')">${testo}</button>`).join('')}</div>
     ${sotto ? `<div style="font-size:12px;color:var(--ink-soft);font-weight:600;margin-top:6px;line-height:1.4">${sotto}</div>` : ''}`;
-  return riga('Quando mostrarlo', 'mostra', k.mostra,
+  /* 27 dic 2026: con «Sempre» un ordine troppo grande non lo vede lo
+     stesso, se nessuno vende tanti sats. Si dice fin dove arriva adesso */
+  const f = (k.fasce || []).map(x => [Number(x[0]), Number(x[1])]);
+  const detto = !f.length ? 'Ora non è disponibile: nessuno vende abbastanza sats.'
+    : f.length > 1 ? `Ora disponibile per ordini fino a ${f[0][1]} € e da ${f[1][0]} a ${f[1][1]} €.`
+    : f[0][0] > 1 ? `Ora disponibile per ordini da ${f[0][0]} a ${f[0][1]} €.`
+    : `Ora disponibile per ordini fino a ${f[0][1]} €.`;
+  const adesso = `<div style="font-size:13px;font-weight:700;color:var(--${f.length ? 'ink-soft' : 'danger'});margin-top:12px;line-height:1.4">${detto}</div>`;
+  return adesso + riga('Quando mostrarlo', 'mostra', k.mostra,
       [['sempre', 'Sempre'], ['conviene', 'Solo se conviene']],
       k.mostra === 'conviene' ? 'Si nasconde quando il cliente pagherebbe di più.' : '')
     + riga('Commissione coperta da te', 'sconto', String(k.sconto),
@@ -86165,7 +86173,7 @@ function boxChiaveSdOc(){
   }
   if (n && riserve.length >= servono) {
     dentro += `<div class="sub" style="margin-top:10px"><b>✍️ Firme della riserva</b>: pagamenti decisi dai moderatori che aspettano la firma.</div>`
-      + (k.da_firmare || []).map(f => `<div class="hint" style="margin-top:8px">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats</div>
+      + (k.da_firmare || []).map(f => `<div class="hint" style="margin-top:8px">${Number(f.oc_ordine) < 0 ? 'Cassa WooCommerce' : 'Ordine'} #${Math.abs(Number(f.oc_ordine))} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats</div>
           <div class="hint" style="word-break:break-all">Al deposito: <code>${esc((f.uscite || []).filter(u => u.cosa === 'deposito').map(u => u.indirizzo || '?').join(', '))}</code></div>
           <button class="btn ghost" style="margin-top:6px" onclick="copiaRichiestaSdOc(${Number(f.id)})">📋 Copia la richiesta di firma</button>
           <textarea id="admSdOcRichiesta${Number(f.id)}" rows="2" hidden readonly></textarea>
@@ -86226,7 +86234,7 @@ async function inviaFirmaRiservaSdOc(id, btn){
       body: JSON.stringify({psbt})});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'firma rifiutata');
-    toast('🐷 Firmato: i sats sono partiti verso l\'ordine #' + Number(f.oc_ordine), 6000);
+    toast('🐷 Firmato: i sats sono partiti verso l\'ordine #' + Math.abs(Number(f.oc_ordine)), 6000);
     loadAdminStats();
   } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
   finally { rip(); }

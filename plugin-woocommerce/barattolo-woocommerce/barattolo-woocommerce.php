@@ -2,8 +2,8 @@
 /**
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
- * Description: Quando un tuo articolo viene venduto su Barattolo, l'ordine nasce da solo anche qui (e FooEvents, se c'è, manda il biglietto).
- * Version: 1.1.3
+ * Description: I tuoi clienti pagano in euro con $₿aratto e tu ricevi sats. Se il tuo negozio vende anche su Barattolo, può copiare qui gli ordini.
+ * Version: 1.1.4
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.3');
+define('BARATTOLO_WOO_VERSIONE', '1.1.4');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -233,6 +233,14 @@ function barattolo_woo_crea($dati, $numero_barattolo) {
 add_action('admin_menu', function () {
     add_submenu_page('woocommerce', 'Barattolo', 'Barattolo', 'manage_woocommerce',
                      'barattolo-woo', 'barattolo_woo_pagina');
+});
+
+// (1.1.4) «Impostazioni» nella riga del plugin, per primo come fanno tutti
+add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($link) {
+    if (current_user_can('manage_woocommerce')) {
+        array_unshift($link, '<a href="' . esc_url(admin_url('admin.php?page=barattolo-woo')) . '">Impostazioni</a>');
+    }
+    return $link;
 });
 
 /**

@@ -10,6 +10,8 @@ $GLOBALS['azioni'] = array(); $GLOBALS['rotte'] = array();
 $GLOBALS['opzioni'] = array(); $GLOBALS['ordini'] = array();
 $GLOBALS['scorta'] = array(); $GLOBALS['ignora_filtro'] = false;
 function add_action($n, $f) { $GLOBALS['azioni'][$n][] = $f; }
+function add_filter($n, $f) { $GLOBALS['filtri'][$n][] = $f; }
+function plugin_basename($f) { return 'barattolo-woocommerce/' . basename($f); }
 function register_rest_route($ns, $r, $a) { $GLOBALS['rotte'][$ns . $r] = $a; }
 function get_option($k, $d = '') { return isset($GLOBALS['opzioni'][$k]) ? $GLOBALS['opzioni'][$k] : $d; }
 function get_bloginfo($k) { return 'BitCare finto'; }
