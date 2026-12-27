@@ -20077,6 +20077,49 @@ def prove_nome_da_nostr():
           "luigi_tg",
           c.execute("SELECT username FROM utenti WHERE tg_id=222").fetchone()[0])
 
+    # --- NIENTE DA SCRIVERE, NIENTE SCRITTURA (27 dic 2026, #118): la
+    #     Mini App ripassa di qui a ogni richiesta, quasi sempre con gli
+    #     stessi dati di un attimo prima. `total_changes` conta le righe
+    #     toccate, `in_transaction` dice se c'e' un commit da fare: zero
+    #     e False = il disco non si muove. E il codice negozio, che legge
+    #     tutta `utenti`, non si chiede nemmeno ------------------------
+    codici = []
+
+    def scritture(con, tg_id, nome, username):
+        amb = {"time": _time, "sqlite3": sqlite3,
+               "nuovo_codice_negozio":
+                   lambda con: codici.append(tg_id) or "yy11yy11"}
+        exec(pezzo("_upsert_da_telegram"), amb)
+        exec(pezzo("_riprendi_penalita"), amb)
+        con.commit()
+        prima = con.total_changes
+        amb["_upsert_da_telegram"](con, tg_id, nome, username)
+        return con.total_changes - prima, con.in_transaction
+
+    prova("stesso nome e stesso username: nessuna scrittura", (0, False),
+          scritture(c, 111, "Mario (da Telegram ORA)", "mario_tg"))
+    prova("scelta 'nostr', username uguale, nome di Telegram diverso: "
+          "nessuna scrittura (il nome e' protetto)", (0, False),
+          scritture(c, 222, "Luigi (un altro nome)", "luigi_tg"))
+    prova("...e il codice negozio non si e' chiesto", [], codici)
+    prova("nome cambiato: si scrive", (1, True),
+          scritture(c, 111, "Mario Rossi", "mario_tg"))
+    prova("...ed e' quello nuovo", "Mario Rossi",
+          c.execute("SELECT nome FROM utenti WHERE tg_id=111").fetchone()[0])
+    prova("username cambiato: si scrive", (1, True),
+          scritture(c, 111, "Mario Rossi", "mario_due"))
+    prova("...ed e' quello nuovo", "mario_due",
+          c.execute("SELECT username FROM utenti WHERE tg_id=111").fetchone()[0])
+    prova("scelta 'nostr', username cambiato: si scrive", (1, True),
+          scritture(c, 222, "Luigi (un altro nome)", "luigi_due"))
+    prova("...e il nome protetto resta il suo", "Luigi (Telegram)",
+          c.execute("SELECT nome FROM utenti WHERE tg_id=222").fetchone()[0])
+    scritture(c, 987654, "Nuova", "nuova_tg")
+    prova("primo ingresso: la riga nasce, col suo codice negozio",
+          ("Nuova", "nuova_tg", "yy11yy11"),
+          tuple(c.execute("SELECT nome, username, negozio FROM utenti "
+                          "WHERE tg_id=987654").fetchone()))
+
     # --- SENTINELLA: le tre porte passano tutte dalla stessa scrittura
     for porta in ("upsert_utente", "verifica_utente"):
         prova(f"sentinella: {porta} passa da _upsert_da_telegram", True,
@@ -274408,7 +274451,7 @@ CATEGORIE = {
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
     nostr_da_telefono badge_nostr reputazione_nostr nip89_handler
     csp_prova ssrf_ln_address lnurl_incassi foto_anomala quattro_piccole runner_fisso
-    runner_vm node_fisso freni limiti_richieste avviso_dm_nostr stampa_e_salti
+    runner_vm node_fisso freni limiti_richieste revisione_cure avviso_dm_nostr stampa_e_salti
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
@@ -274909,6 +274952,175 @@ def _scelta_da_riga_di_comando(argv, tutte):
     if extra - {f.__name__ for f in tutte if cat.get(f.__name__) in chieste}:
         titolo += " e le sezioni dei documenti"
     return sezioni, titolo
+
+
+def prove_revisione_cure():
+    """LE CURE DELLA REVISIONE DEL CODICE (27 dic 2026, #118): cose che
+    l'utente non vede. Qui gli indici di `ordini` e `utenti` (il ciclo
+    VERO di `init_db`, su un database di cartone) e la cache dei file
+    delle lingue; la scrittura risparmiata a ogni richiesta sta con la
+    sua porta, in `prove_nome_da_nostr`."""
+    print("\n[revisione del codice: indici parziali, cache delle lingue]")
+    import ast
+    import sqlite3
+    import textwrap
+
+    # --- GLI INDICI: parziali, e il perche' si prova ------------------
+    m = re.search(r"^INDICI_PARZIALI = (\(.*?^\))", _SORGENTE, re.S | re.M)
+    indici = ast.literal_eval(m.group(1)) if m else ()
+    prova("i sette indici delle domande di ogni giorno",
+          ["idx_ordini_carrello", "idx_ordini_compratore",
+           "idx_ordini_venditore", "idx_utenti_negozio", "idx_utenti_npub", "idx_utenti_slug",
+           "idx_utenti_username"], sorted(i[0] for i in indici))
+    init = pezzo("init_db")
+    testa = "    for nome, tabella, colonna, confronto in INDICI_PARZIALI:\n"
+    ciclo = init[init.index(testa):] if testa in init else ""
+    ciclo = textwrap.dedent("\n".join(ciclo.split("\n")[:3]))
+    prova("init_db li crea dopo le colonne che indicizzano", True,
+          -1 < init.find("ADD COLUMN carrello_gruppo") < init.find(testa))
+
+    def cartone():
+        con = sqlite3.connect(":memory:")
+        con.executescript(
+            "CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT,"
+            " username TEXT, negozio TEXT, negozio_slug TEXT, npub TEXT);"
+            "CREATE TABLE ordini(id INTEGER PRIMARY KEY, compratore_id"
+            " INTEGER, venditore_id INTEGER, payment_hash TEXT,"
+            " carrello_gruppo INTEGER, stato TEXT, creato INTEGER,"
+            " fattura_scade INTEGER, cassaforte TEXT);")
+        exec(ciclo, {"con": con, "INDICI_PARZIALI": indici})
+        return con
+
+    def piano(con, q, *par):
+        return [r[3] for r in con.execute("EXPLAIN QUERY PLAN " + q, par)]
+
+    con = cartone()
+    exec(ciclo, {"con": con, "INDICI_PARZIALI": indici})
+    prova("rifatti a ogni avvio non si doppiano", len(indici),
+          con.execute("SELECT COUNT(*) FROM sqlite_master WHERE "
+                      "type='index' AND name LIKE 'idx_%'").fetchone()[0])
+    prova("tutti parziali, sulla loro colonna", [],
+          [r[0] for r in con.execute(
+              "SELECT name, sql FROM sqlite_master WHERE type='index' "
+              "AND name LIKE 'idx_%'") if "IS NOT NULL" not in r[1]])
+    # CHI NON HA ORDER BY RESTA NELL'ORDINE DI NASCITA: un indice intero
+    # sarebbe la copia piu' piccola della tabella, e sqlite ci leggerebbe
+    # dentro TUTTE le righe, in ordine di negozio (o di npub)
+    for q, tabella in (("SELECT tg_id FROM utenti", "utenti"),
+                       ("SELECT tg_id, negozio FROM utenti", "utenti"),
+                       ("SELECT id FROM ordini", "ordini"),
+                       ("SELECT id, compratore_id FROM ordini", "ordini")):
+        prova(f"«{q}» legge ancora la tabella, non un indice",
+              [f"SCAN {tabella}"], piano(con, q))
+    for i, (tg, negozio) in enumerate(((5, "zz"), (7, "aa"), (9, "mm"))):
+        con.execute("INSERT INTO utenti(tg_id, negozio, npub) VALUES(?,?,?)",
+                    (tg, negozio, "npub%d" % (9 - i)))
+    prova("...e le righe escono come sono nate", [5, 7, 9],
+          [r[0] for r in con.execute("SELECT tg_id FROM utenti")])
+    # LA FATTURA NON HA IL SUO INDICE, APPOSTA: «payment_hash != ''» basta
+    # a sqlite per leggere da un indice parziale, e le due ronde che lo
+    # chiedono senza ORDER BY passerebbero gli ordini in ordine di impronta
+    prova("nessun indice sulla fattura", [],
+          [i[0] for i in indici if i[2] == "payment_hash"])
+    for ronda in ("controlla_annullati", "controlla_abbandonati"):
+        corpo = pezzo(ronda)
+        q = re.search(r'"(SELECT [^"]* FROM ordini WHERE stato=[^"]*)"((?:\s*"[^"]*")*)',
+                      corpo)
+        q = (q.group(1) + "".join(re.findall(r'"([^"]*)"', q.group(2)))) if q else ""
+        prova(f"{ronda}: la sua domanda e' quella delle fatture, senza ORDER BY",
+              (True, False), ("payment_hash != ''" in q, "ORDER BY" in q.upper()))
+        prova(f"...e passa ancora gli ordini come sono nati", ["SCAN ordini"],
+              piano(con, q, *([0] * q.count("?"))) if q else [])
+    # ...MA CHI CERCA PER UGUALE LI USA
+    for nome, tabella, colonna, confronto in indici:
+        prova(f"«{colonna} = ?» su {tabella} passa da {nome}", True,
+              any(nome in p for p in piano(
+                  con, f"SELECT * FROM {tabella} WHERE {colonna}=?"
+                       f"{confronto}", "x")))
+    prova("lo slug si trova senza guardare le maiuscole", [7],
+          [r[0] for r in con.execute(
+              "UPDATE utenti SET negozio_slug='Bottega' WHERE tg_id=7 "
+              "RETURNING tg_id")] and
+          [r[0] for r in con.execute(
+              "SELECT tg_id FROM utenti WHERE negozio_slug=? COLLATE "
+              "NOCASE AND negozio_slug!=''", ("bottega",))])
+    con.close()
+
+    # --- LA CACHE DELLE LINGUE (AC-3) ----------------------------------
+    # L'indirizzo col `?v=` giusto resta nel telefono un anno; tutto il
+    # resto (niente `?v=`, uno vecchio, uno troppo corto) il giorno di
+    # prima. E il `?v=` giusto e' quello del file com'e' ADESSO.
+    import hashlib as _hl
+    import tempfile as _tf
+
+    class _Nope(Exception):
+        def __init__(self, codice, *a):
+            self.codice = codice
+
+    amb = {"os": os, "hashlib": _hl, "HTTPException": _Nope,
+           "LINGUE_FILE": ("en", "es"),
+           "LEVA_DEL_DIZIONARIO": {"en": "LINGUA_INGLESE",
+                                   "es": "LINGUA_SPAGNOLO"},
+           "LINGUA_INGLESE": True, "LINGUA_SPAGNOLO": False,
+           "FileResponse": lambda percorso, media_type, headers:
+               (percorso, headers["Cache-Control"])}
+    i = _SORGENTE.index("_LINGUA_IMPRONTE = {}")
+    exec(_SORGENTE[i:_SORGENTE.index("\n\n\n", i)], amb)
+    exec(pezzo("_lingua_impronta"), amb)
+    exec(pezzo("lingua_file"), amb)
+    un_anno = "public, max-age=31536000, immutable"
+    un_giorno = "public, max-age=86400"
+    casa = os.getcwd()
+    with _tf.TemporaryDirectory() as banco:
+        os.mkdir(os.path.join(banco, "lingua"))
+        file_en = os.path.join(banco, "lingua", "en.js")
+
+        def scrivi(testo, quando):
+            with open(file_en, "wb") as f:
+                f.write(testo)
+            os.utime(file_en, ns=(quando, quando))
+            return _hl.sha256(testo).hexdigest()
+
+        try:
+            os.chdir(banco)
+            uno = scrivi(b"// uno\n", 10**18)
+            prova("lingue: col ?v= del file servito, un anno e immutable",
+                  ("lingua/en.js", un_anno), amb["lingua_file"]("en", uno[:10]))
+            prova("...senza ?v= resta un giorno", ("lingua/en.js", un_giorno),
+                  amb["lingua_file"]("en"))
+            prova("...con un ?v= che non e' il suo, un giorno",
+                  un_giorno, amb["lingua_file"]("en", "0" * 10)[1])
+            prova("...con un ?v= troppo corto (vuoto compreso), un giorno",
+                  [un_giorno] * 3,
+                  [amb["lingua_file"]("en", v)[1] for v in ("", uno[:1], uno[:9])])
+            due = scrivi(b"// due, cambiato\n", 10**18 + 1)
+            prova("...cambiato il file, il ?v= di prima vale un giorno e "
+                  "quello nuovo un anno", [un_giorno, un_anno],
+                  [amb["lingua_file"]("en", uno[:10])[1],
+                   amb["lingua_file"]("en", due[:10])[1]])
+            letture = []
+            vero_open = open
+            amb["open"] = lambda *a, **k: (letture.append(a[0]),
+                                           vero_open(*a, **k))[1]
+            amb["lingua_file"]("en", due[:10])
+            amb["lingua_file"]("en", due[:10])
+            prova("...e a file fermo l'impronta non si ricalcola", [], letture)
+            for codice, perche in (("es", "a leva spenta"),
+                                   ("zz", "fuori lista")):
+                try:
+                    avuto = amb["lingua_file"](codice, uno[:10])
+                except _Nope as e:
+                    avuto = e.codice
+                prova(f"...{perche} resta un 404, qualunque ?v=", 404, avuto)
+        finally:
+            os.chdir(casa)
+    prova("lingue: il ?v= della pagina e' lungo quanto basta alla rotta "
+          "(10 segni, come LINGUA_VER)", True,
+          "if len(v) >= 10 and _lingua_impronta(codice).startswith(v):"
+          in pezzo("lingua_file")
+          and all(len(m) == 10 for m in re.findall(
+              r"const LINGUA_VER(?:_[A-Z]+)? = '([0-9a-f]+)';",
+              open("miniapp.html", encoding="utf-8").read())))
 
 
 def prove_richiesta_punti():
@@ -281229,6 +281441,7 @@ def main():
               prove_audit_pagamenti_3,
               prove_audit_tornata_tutto,
               prove_limiti_richieste,
+              prove_revisione_cure,
               prove_audit_giro6,
               prove_audit_giro12,
               prove_ripubblica_p2p,

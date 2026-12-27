@@ -11066,6 +11066,37 @@ CASE_SCELTE_14_DIC = (
 )
 
 
+# GLI INDICI DELLE DOMANDE DI OGNI GIORNO (27 dic 2026, #118). `ordini` e
+# `utenti` vivevano quasi senza indici: «i miei ordini» e «chi e' questo
+# negozio» leggevano la tabella intera a ogni richiesta. Oggi non si
+# sente; con decine di migliaia di righe si'.
+# TUTTI PARZIALI («WHERE colonna IS NOT NULL»), e non e' un risparmio: un
+# indice intero su una colonna sola e' anche la copia piu' piccola della
+# tabella, e sqlite la userebbe per leggere TUTTE le righe di una
+# `SELECT tg_id FROM utenti` — che uscirebbero nell'ordine dell'indice e
+# non piu' in quello di nascita. Un indice parziale non puo' servire una
+# lettura intera, quindi chi non ha ORDER BY resta nell'ordine di sempre;
+# per «colonna = ?» lo si usa lo stesso, perche' l'uguaglianza esclude i
+# NULL. Nome, tabella, colonna, confronto (quello delle query: lo slug e
+# lo username si cercano `COLLATE NOCASE`).
+# LA FATTURA (`payment_hash`) RESTA SENZA, APPOSTA. Anche «colonna <> ''»
+# esclude i NULL, e a sqlite basta per leggere dall'indice parziale: le
+# ronde `controlla_annullati` e `controlla_abbandonati` chiedono proprio
+# «payment_hash != ''» senza ORDER BY, e con quell'indice due ordini
+# pagati sullo stesso oggetto si deciderebbero in ordine di impronta e non
+# piu' di nascita. Un indice nuovo qui dentro va prima guardato cosi':
+# quali domande SENZA ORDER BY cambiano piano (EXPLAIN QUERY PLAN).
+INDICI_PARZIALI = (
+    ("idx_ordini_compratore", "ordini", "compratore_id", ""),
+    ("idx_ordini_venditore", "ordini", "venditore_id", ""),
+    ("idx_ordini_carrello", "ordini", "carrello_gruppo", ""),
+    ("idx_utenti_negozio", "utenti", "negozio", ""),
+    ("idx_utenti_slug", "utenti", "negozio_slug", " COLLATE NOCASE"),
+    ("idx_utenti_username", "utenti", "username", " COLLATE NOCASE"),
+    ("idx_utenti_npub", "utenti", "npub", ""),
+)
+
+
 def init_db():
     con = db()
     con.executescript("""
@@ -17258,6 +17289,11 @@ def init_db():
     # una manciata di righe.
     con.execute("CREATE INDEX IF NOT EXISTS idx_ordini_codice "
                 "ON ordini(codice_sconto_id) WHERE codice_sconto_id<>0")
+    # ...e gli indici delle domande di ogni giorno (#118, il perche' e'
+    # sopra `INDICI_PARZIALI`)
+    for nome, tabella, colonna, confronto in INDICI_PARZIALI:
+        con.execute(f"CREATE INDEX IF NOT EXISTS {nome} ON {tabella}"
+                    f"({colonna}{confronto}) WHERE {colonna} IS NOT NULL")
     # Distintivi: passata silenziosa su TUTTI gli utenti, a ogni avvio.
     # E' idempotente (INSERT OR IGNORE) e auto-riparante: fusioni,
     # rimozioni e criteri nuovi si sistemano al riavvio successivo.
@@ -17412,9 +17448,22 @@ def _upsert_da_telegram(con, tg_id: int, nome: str, username: str):
     CHI RIENTRA DOPO ESSERSI CANCELLATO (1 nov 2026, cantiere
     cancella-account): la riga NUOVA si riprende le penalita' P2P del suo
     fantasma (`_riprendi_penalita`). La SELECT davanti e' l'unico modo di
-    sapere che la riga nasce adesso: l'UPSERT non lo dice."""
-    nuovo = con.execute("SELECT 1 FROM utenti WHERE tg_id=?",
-                        (tg_id,)).fetchone() is None
+    sapere che la riga nasce adesso: l'UPSERT non lo dice.
+
+    NIENTE DA SCRIVERE, NIENTE SCRITTURA (27 dic 2026, #118): la Mini
+    App passa di qui decine di volte per apertura, quasi sempre con lo
+    stesso nome e lo stesso username di un attimo prima. Scriverli
+    uguali costava ogni volta un commit sul disco e, dentro,
+    `nuovo_codice_negozio`, che legge tutta `utenti` per un codice che
+    l'UPSERT poi butta. La stessa SELECT ora dice anche cosa c'e'
+    scritto: se l'UPDATE lascerebbe la riga com'e' (username uguale, e
+    nome uguale o protetto da 'nostr'/'mia') si esce qui."""
+    r = con.execute("SELECT nome, username, avatar_scelta FROM utenti "
+                    "WHERE tg_id=?", (tg_id,)).fetchone()
+    nuovo = r is None
+    if (not nuovo and r[1] == username
+            and (r[2] in ("nostr", "mia") or r[0] == nome)):
+        return
     con.execute(
         "INSERT INTO utenti(tg_id, nome, username, registrato, negozio) "
         "VALUES(?,?,?,?,?) "
@@ -74125,7 +74174,6 @@ def bnb_calendario(annuncio_id: int, x_tg_init_data: str = Header(""),
     occupate = bnb_notti_senza_posto(prese, camere, 1)
     regola = bnb_annullo_letto(_campo_annuncio(a, "bnb_annullo", ""))
     oggi = _bnb_oggi(adesso)
-    from datetime import timedelta
     # «attivo» per CHI guarda (la leva dei moderatori): l'anonimo e chi
     # non puo' ancora prenotare vedono il calendario, non il tasto
     chi = utente_se_autenticato(x_tg_init_data, barattolo_sessione)
@@ -86649,16 +86697,6 @@ def _giro_foto_doppie_sync(adesso: int = 0) -> list:
                     nuovi.append((tg, vecchio))
         con.commit()
         return nuovi
-    finally:
-        con.close()
-
-
-def _foto_doppia_uno(tg_id) -> bool:
-    """Questa persona ha il bollino della foto doppia? (Con la sua
-    connessione: per chi non ne ha una in mano.)"""
-    con = db()
-    try:
-        return bool(foto_doppia_di(con, [tg_id]))
     finally:
         con.close()
 
@@ -105729,7 +105767,6 @@ def _registra_ordini_p2p(con, tg_id: int, ordini, adesso: int,
     if int(senza_stato or 0) >= MAX_ORDINI_MAI_VISTI_P2P:
         raise ValueError("Troppi ordini in attesa del libro per questo profilo")
     scritti = confermate = in_attesa = rifiutate = 0
-    finali = ("success", "canceled", "expired")
     for o in pulite:
         parti = _parti_mostro_p2p(con, o)
         if presi:
@@ -175657,7 +175694,6 @@ def _p2p_onchain_testi_tempo_scaduto(o) -> dict:
     se i soldi sono arrivati, disputa se no. Scritto per gli euro: le
     parole della valuta le mette `_notifica_p2p_onchain`."""
     S = P2P_ONCHAIN_SEGNO
-    ore = p2p_onchain_ore_pagamento(o)
     if globals().get("p2p_onchain_tab_scade", lambda x: 0)(o):
         # Barattozon on-chain (17 nov 2026): il tempo e' quello del PayCode
         return {
@@ -176516,23 +176552,56 @@ def swap_file_telefono(nome: str):
                         headers={"Cache-Control": "public, max-age=86400"})
 
 
+# L'IMPRONTA DI OGNI DIZIONARIO (27 dic 2026, #118): l'inizio dello
+# sha256 del file com'e' ADESSO sul disco, ricalcolato solo quando il
+# file cambia (data e peso). Serve a `lingua_file` per riconoscere il
+# `?v=` giusto.
+_LINGUA_IMPRONTE = {}
+
+
+def _lingua_impronta(codice):
+    percorso = f"lingua/{codice}.js"
+    st = os.stat(percorso)
+    chiave = (st.st_mtime_ns, st.st_size)
+    visto = _LINGUA_IMPRONTE.get(codice)
+    if visto is None or visto[0] != chiave:
+        with open(percorso, "rb") as f:
+            visto = (chiave, hashlib.sha256(f.read()).hexdigest())
+        _LINGUA_IMPRONTE[codice] = visto
+    return visto[1]
+
+
 @app.get("/lingua/{codice}.js")
-def lingua_file(codice: str):
+def lingua_file(codice: str, v: str = ""):
     """Il dizionario di una lingua (17 nov 2026, inglese-tappa-1): le
     frasi italiane della pagina con la loro traduzione, che il
     traduttore di miniapp.html applica ai testi mentre compaiono. Lo
     chiede solo chi legge in quella lingua, con `?v=` uguale all'inizio
     dello sha256 del file (`LINGUA_VER`, provato in
-    `prove_lingua_inglese`), quindi la cache di un giorno non trattiene
-    mai una versione vecchia. Lista chiusa `LINGUE_FILE` (regola ferrea
+    `prove_lingua_inglese`). Lista chiusa `LINGUE_FILE` (regola ferrea
     3). A leva spenta (`LEVA_DEL_DIZIONARIO`: LINGUA_INGLESE per
     en, LINGUA_SPAGNOLO per es, LINGUA_TEDESCO per de, LINGUA_FRANCESE per fr) e' un 404 come un nome che non c'e': la pagina
-    resta in italiano, senza sapere perche'."""
+    resta in italiano, senza sapere perche'.
+
+    LA CACHE (27 dic 2026, #118). Fino a oggi un giorno, per tutti:
+    chi legge in inglese riscaricava mezzo mega ogni mattina, anche
+    se il file non era cambiato di una virgola. Ma l'indirizzo col
+    `?v=` cambia DA SOLO quando cambia il file: quello puo' restare
+    nel telefono un anno, e `immutable` dice al browser di non
+    chiedere nemmeno «e' cambiato?». SOLO SE IL `?v=` E' QUELLO DEL
+    FILE CHE STO SERVENDO (`_lingua_impronta`): a meta' di un `git
+    pull` la pagina nuova puo' chiedere la versione nuova a un file
+    ancora vecchio, e un anno di cache su quella risposta sarebbe un
+    dizionario sbagliato che non se ne va piu'. Senza `?v=`, o con
+    uno che non torna, resta il giorno di prima."""
     if codice not in LINGUE_FILE or globals().get(LEVA_DEL_DIZIONARIO[codice]) is not True:
         raise HTTPException(404, "Non trovato")
+    cache = "public, max-age=86400"
+    if len(v) >= 10 and _lingua_impronta(codice).startswith(v):
+        cache = "public, max-age=31536000, immutable"
     return FileResponse(f"lingua/{codice}.js",
                         media_type="application/javascript",
-                        headers={"Cache-Control": "public, max-age=86400"})
+                        headers={"Cache-Control": cache})
 
 
 @app.get("/vendor/swap.js")
@@ -178877,7 +178946,6 @@ def pagina_prova_wallet(bolt11: str, errore: str = "", hold=None) -> str:
     # G e H: le due hold
     hold = hold or {}
     corpo.append("<h2>G e H · lo stesso link di A, su due hold invoice</h2>")
-    attive = [l for l in PROVA_HOLD_CLTV if (hold.get(l) or ("", ""))[0]]
     if not hold or all(not (hold.get(l) or ("", ""))[0] and (hold.get(l) or ("", "non attive"))[1] == "non attive"
                        for l in PROVA_HOLD_CLTV):
         corpo.append("<div class=\"box off\">G e H (hold invoice) non attive su questo server.</div>")

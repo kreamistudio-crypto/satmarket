@@ -4,8 +4,8 @@ IL COLLAUDO DEL DIZIONARIO INGLESE (17 nov 2026, cantiere inglese-tappa-1).
 
 `prove.py` tiene le sentinelle e fa girare il traduttore in node; qui
 risponde il SERVER VERO (fastapi c'e' solo nei collaudi): la rotta
-`/lingua/{codice}.js` serve il dizionario con la cache di un giorno e le
-cinture, rifiuta un nome fuori lista, e a leva LINGUA_INGLESE spenta
+`/lingua/{codice}.js` serve il dizionario con la cache di un giorno (un
+anno col `?v=` giusto, 27 dic 2026) e le cinture, rifiuta un nome fuori lista, e a leva LINGUA_INGLESE spenta
 risponde 404 anche per l'inglese; la pagina porta il caricatore con la
 versione del file servito, e per chi legge in italiano non cambia niente.
 (16 dic 2026, inglese-in-pari) `/api/me` dice «inglese» solo ai
@@ -58,6 +58,16 @@ def main():
           r.headers.get("content-type", "").startswith("application/javascript"))
     prova("...con la cache di un giorno", "public, max-age=86400",
           r.headers.get("cache-control"))
+    # (27 dic 2026, #118) col `?v=` del file servito la cache e' di un
+    # anno; con uno che non torna, o troppo corto, resta il giorno
+    impronta = hashlib.sha256(open("lingua/en.js", "rb").read()).hexdigest()
+    prova("...col ?v= giusto un anno, immutable; con uno vecchio o corto un giorno",
+          ["public, max-age=31536000, immutable", "public, max-age=86400",
+           "public, max-age=86400"],
+          [c.get("/lingua/en.js?v=" + v).headers.get("cache-control")
+           for v in (impronta[:10], "0" * 10, impronta[:9])])
+    prova("...e il file e' lo stesso, con o senza ?v=", r.content,
+          c.get("/lingua/en.js?v=" + impronta[:10]).content)
     prova("...e le cinture", "nosniff", r.headers.get("x-content-type-options"))
     prova("...ed e' il file del repo, byte per byte",
           hashlib.sha256(open("lingua/en.js", "rb").read()).hexdigest(),

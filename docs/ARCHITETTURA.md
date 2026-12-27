@@ -33486,8 +33486,10 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    l'OCR dello screenshot del PayCode, chiesti solo al primo screenshot;
    vedi «LO SCREENSHOT DEL PAYCODE»),
    `/lingua/{codice}.js` (17 nov 2026, inglese-tappa-1: il dizionario
-   inglese `lingua/en.js`, lista chiusa `LINGUE_FILE`, cache di un
-   giorno, `?v=` l'inizio del suo sha256; 404 a leva `LINGUA_INGLESE`
+   inglese `lingua/en.js`, lista chiusa `LINGUE_FILE`, `?v=` l'inizio
+   del suo sha256: dal 27 dic 2026 (#118) col `?v=` del file servito la
+   cache e' di un anno e `immutable`, senza o con uno che non torna
+   resta un giorno; 404 a leva `LINGUA_INGLESE`
    spenta e per ogni nome fuori lista — vedi «L'INGLESE: IL
    TRADUTTORE NELLA PAGINA»),
    `/api/lingue` (25 dic 2026, #100: le lingue oltre l'italiano di chi
