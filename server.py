@@ -7769,10 +7769,11 @@ def assegna_coorte(con, tg_id: int) -> str:
     if e_ospite(tg_id, con):
         return ""
     # La posizione d'iscrizione: registrato=0 (chi c'era prima della
-    # colonna) vale come i piu' vecchi di tutti
+    # colonna) vale come i piu' vecchi di tutti. Gli ospiti non si contano:
+    # sposterebbero la fila di chi si iscrive dopo di loro
     pos = con.execute(
-        "SELECT COUNT(*) FROM utenti WHERE registrato<? "
-        "OR (registrato=? AND tg_id<=?)",
+        "SELECT COUNT(*) FROM utenti WHERE ospite=0 AND (registrato<? "
+        "OR (registrato=? AND tg_id<=?))",
         (u["registrato"], u["registrato"], tg_id)).fetchone()[0]
     c = coorte_da_posizione(pos)
     if c:

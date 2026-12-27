@@ -39572,7 +39572,8 @@ def prove_coorti_titoli():
     con.executescript("""
     CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, registrato INTEGER DEFAULT 0,
       coorte TEXT DEFAULT '', xp INTEGER DEFAULT 0, titolo TEXT DEFAULT '',
-      vendite_ok INTEGER DEFAULT 0, acquisti_ok INTEGER DEFAULT 0);
+      vendite_ok INTEGER DEFAULT 0, acquisti_ok INTEGER DEFAULT 0,
+      ospite INTEGER DEFAULT 0);
     CREATE TABLE badge_utente(tg_id INTEGER, badge_id TEXT,
       ottenuto_il INTEGER, PRIMARY KEY(tg_id,badge_id));
     INSERT INTO utenti(tg_id,registrato) VALUES(1,1001),(5,1005);
@@ -39590,6 +39591,20 @@ def prove_coorti_titoli():
     prova("la coorte scritta non si ricalcola mai piu'", "primi_giorni",
           con.execute("SELECT coorte FROM utenti WHERE tg_id=5"
                       ).fetchone()["coorte"])
+    # GLI OSPITI NON SPOSTANO LA FILA (27 dic 2026, #117): diecimila
+    # davanti, e chi si iscrive dopo prende ancora il suo posto; diecimila
+    # iscritti veri davanti, invece, lo tolgono
+    fila = sqlite3.connect(":memory:")
+    fila.row_factory = sqlite3.Row
+    fila.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, registrato "
+                 "INTEGER, coorte TEXT DEFAULT '', ospite INTEGER DEFAULT 0)")
+    fila.executemany("INSERT INTO utenti(tg_id,registrato,ospite) VALUES(?,1,1)",
+                     [(-n,) for n in range(1, 10002)])
+    fila.execute("INSERT INTO utenti(tg_id,registrato) VALUES(7,2)")
+    dopo_gli_ospiti = amb["assegna_coorte"](fila, 7)
+    fila.execute("UPDATE utenti SET coorte='', ospite=0")
+    prova("diecimila ospiti davanti non spostano la fila, diecimila iscritti si'",
+          ("primi_giorni", ""), (dopo_gli_ospiti, amb["assegna_coorte"](fila, 7)))
     # Il PIONIERE della lista congelata: la coorte ce l'ha gia' scritta,
     # come sul VPS, e assegna_coorte non la tocca
     con.execute("UPDATE utenti SET coorte='pioniere' WHERE tg_id=1")
