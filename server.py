@@ -7578,6 +7578,29 @@ def _e_punto_barattolo(negozio: str) -> bool:
     return any(p["negozio"] == negozio for p in vivi())
 
 
+# (27 dic 2026, #120) STA QUI, e non piu' fra le cose dell'ospite piu' sotto:
+# `init_db()` gira all'import, a meta' del file, e fa la passata delle coorti
+# e dei distintivi su chi c'e' gia' — con la funzione definita dopo quella
+# chiamata, un database con anche un solo utente fermava l'avvio (NameError).
+# Chi ne aggiunge un uso all'avvio la trova gia' nata. Il giro che riparte
+# davvero: collaudo_riparte_con_utenti.py
+def e_ospite(tg_id, con=None) -> bool:
+    """Un account nato da «Compra senza account»? Un id Telegram mai."""
+    if int(tg_id or 0) >= 0:
+        return False
+    mia = con is None
+    con = con or db()
+    try:
+        r = con.execute("SELECT ospite FROM utenti WHERE tg_id=?",
+                        (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return False            # un database di ieri: ospiti non ce ne sono
+    finally:
+        if mia:
+            con.close()
+    return bool(r and r[0])
+
+
 def _dati_distintivi(con, tg_id: int) -> dict | None:
     """I numeri veri su cui si giudicano i criteri, ricalcolati sempre
     dalle tabelle (mai da contatori)."""
@@ -18251,23 +18274,6 @@ def ospite_scrive(metodo: str, percorso: str) -> bool:
     """PURA: un ospite puo' fare questa richiesta? Leggere sempre."""
     return (str(metodo).upper() in ("GET", "HEAD", "OPTIONS")
             or bool(_OSPITE_SCRIVE.fullmatch(str(percorso))))
-
-
-def e_ospite(tg_id, con=None) -> bool:
-    """Un account nato da «Compra senza account»? Un id Telegram mai."""
-    if int(tg_id or 0) >= 0:
-        return False
-    mia = con is None
-    con = con or db()
-    try:
-        r = con.execute("SELECT ospite FROM utenti WHERE tg_id=?",
-                        (int(tg_id),)).fetchone()
-    except sqlite3.OperationalError:
-        return False            # un database di ieri: ospiti non ce ne sono
-    finally:
-        if mia:
-            con.close()
-    return bool(r and r[0])
 
 
 def _ospite_ammesso(user: dict) -> dict:

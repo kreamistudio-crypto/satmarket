@@ -67,12 +67,14 @@ def prova(nome, atteso, avuto):
               f"\n      avuto:  {avuto!r}")
 
 
-def avvio():
+def avvio(db=None):
+    """`db`: un database usa-e-getta GIA' NATO, per chi deve ripartire su
+    quello di prima (collaudo_riparte_con_utenti.py, #120)."""
     if "server" in sys.modules:
         raise SystemExit("⚠️  server e' gia' importato: questo "
                          "script deve installare il suo config PRIMA.")
-    db = os.path.join(tempfile.mkdtemp(prefix="barattolo-accesso-"),
-                      "usa-e-getta.db")
+    db = db or os.path.join(tempfile.mkdtemp(prefix="barattolo-accesso-"),
+                            "usa-e-getta.db")
     cfg = types.ModuleType("config")
     # I segreti si posano col setattr e mai come `NOME = "valore"`:
     # quella e' la forma di un file di configurazione, e lo scanner

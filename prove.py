@@ -260640,7 +260640,7 @@ def prove_compra_ospite():
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     i = _SORGENTE.index("_OSPITE_SCRIVE = re.compile(")
     amb = {"re": re}
-    exec(_SORGENTE[i:_SORGENTE.index("def e_ospite(", i)], amb)
+    exec(_SORGENTE[i:_SORGENTE.index("def _ospite_ammesso(", i)], amb)
     scrive = amb["ospite_scrive"]
 
     # --- 1. le rotte: quelle dei soldi degli altri restano fuori ---
@@ -260686,6 +260686,60 @@ def prove_compra_ospite():
           (caro(100_000, 1e5) == "", caro(101_000, 1e5) == "", caro(1000, 0) == "", caro(1000, None) == ""))
     amb2["OSPITE_MAX_EURO"] = 0
     prova("...a zero nessun tetto", "", caro(10**8, 0))
+
+    # --- 2b. l'avvio (27 dic 2026, #120) ---
+    # `init_db()` gira all'import, a meta' di server.py: la passata delle
+    # coorti e quella dei distintivi chiamavano `e_ospite`, nata 900 righe
+    # DOPO quella chiamata, e il server non ripartiva su un database con
+    # anche un solo utente (NameError). I collaudi partono da un database
+    # vuoto e non lo vedevano. Il giudice segue per nome le funzioni che
+    # `init_db` raggiunge e guarda dove nasce ogni nome che leggono; il giro
+    # che riparte davvero sta in collaudo_riparte_con_utenti.py
+    def nati_dopo(sorgente):
+        albero = ast.parse(sorgente)
+        nasce, funzioni, chiamata = {}, {}, 0
+        for n in albero.body:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                funzioni.setdefault(n.name, n)
+            nomi = [n.name] if hasattr(n, "name") else [
+                x.id if isinstance(x, ast.Name) else (x.asname or x.name).split(".")[0]
+                for x in ast.walk(n)
+                if (isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store))
+                or isinstance(x, ast.alias)]
+            for k in nomi:
+                nasce.setdefault(k, n.lineno)
+            if (isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
+                    and getattr(n.value.func, "id", "") == "init_db"):
+                chiamata = n.lineno
+        visti, coda, tardi = set(), ["init_db"], set()
+        while coda:
+            f = coda.pop()
+            if f in visti or f not in funzioni:
+                continue
+            visti.add(f)
+            suoi = {a.arg for a in ast.walk(funzioni[f]) if isinstance(a, ast.arg)} | {
+                x.id for x in ast.walk(funzioni[f])
+                if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Store)}
+            for x in ast.walk(funzioni[f]):
+                if isinstance(x, ast.Name) and isinstance(x.ctx, ast.Load) and x.id not in suoi:
+                    coda.append(x.id)
+                    if nasce.get(x.id, 0) > chiamata:
+                        tardi.add((f, x.id))
+        return chiamata > 0, len(visti) > 1, sorted(tardi)
+    prova("all'avvio `init_db` non raggiunge nessun nome nato dopo la sua chiamata "
+          "(un database con utenti deve ripartire)", (True, True, []), nati_dopo(_SORGENTE))
+    prova("...e il giudice lo vedrebbe: una funzione della passata che legge un nome nato dopo",
+          (True, True, [("passata", "dopo")]), nati_dopo(
+              "def passata(con):\n    return dopo(con)\n"
+              "def init_db():\n    passata(1)\n"
+              "init_db()\n"
+              "def dopo(con):\n    return 0\n"))
+    prova("...e `e_ospite` sta sopra le due passate che la chiamano", True,
+          _SORGENTE.index("\ndef e_ospite(") < min(
+              _SORGENTE.index("\ndef assegna_coorte("), _SORGENTE.index("\ndef controlla_distintivi(")))
+    prova("il collaudo che riparte gira in CI", (True, True), (
+        "collaudo_riparte_con_utenti" in _collaudi_della_ci(),
+        "collaudo_riparte_con_utenti.py" in _compilati_dalla_ci()))
 
     # --- 3. la pagina ---
     testa = mini[:mini.index('<script src="https://telegram.org')]
