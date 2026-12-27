@@ -105814,3 +105814,15 @@ SCARTATO. Leggere il corpo con un `json.loads` severo (`parse_constant`, `parse_
 PROVATO. `prove_rilancio_offerta`, `prove_connettori_cassetto`, `prove_prezzi_chf`, `prove_freni`, `prove_nascondi_ordine`, `prove_slug_negozio` (verdi; sul `server.py` di prima rosse o ferme sul nome che manca). Giro mirato `--dai-file=origin/develop`: 38.057 passate, 0 fallite, 2 saltate (nostr-tools manca nel contenitore). Dieci collaudi vicini verdi: sblocco_banner, recapito_aggiornato, presa_ln_p2p, p2p_onchain, cassa_negozio, promozioni, profilo_mio, richieste, limiti_richieste, riparte_con_utenti. Dal vivo in locale, server vero su un database con utenti: tre corpi coi numeri storti → 400 «Richiesta malformata», un corpo vero passa; un ordine letto da chi compra, da chi vende, da un moderatore e da un estraneo esce coi campi giusti per ciascuno; la ventunesima «Prova il collegamento» in un'ora → 429.
 
 MAI PROVATO: sul telefono, sul collaudo.
+
+## Revisione del codice, lotto 5: la pagina senza «guarda indietro» (28 dic 2026, #123)
+
+COSA. Leggendo `miniapp.html` riga per riga (revisione chiesta da Andrea il 27 dic) è uscita una sola regex con un lookbehind: `RE_LINK_BOT`, il link a un bot che si tocca dai codici pronti (24 nov 2026). Safari fino alla 16.3 non lo conosce — gli iPhone fermi a iOS 15, le WebView di Telegram su quei telefoni, qualche Mac vecchio — e lì un letterale regex che non si legge non è un errore di quella riga: è un errore di SINTASSI di tutto lo script, cioè l'app bianca. La pagina altrove di quegli iPhone si cura (il SIMD dell'OCR, `@property`). Ora il carattere prima del link si CATTURA (`(^|[^…])`) e `linkBotToccabile` lo rimette davanti al link: stessa domanda, scritta come la leggono tutti. Nello stesso lotto, una riga di robustezza: l'indirizzo del tasto «Riprova in un altro modo» (wallet muto) passa da `esc()` come ogni altro attributo.
+
+DECISIONI. Riscrivere la regex e non spostarla in un `new RegExp(...)` dentro un try: la seconda strada avrebbe lasciato la funzione rotta in silenzio su quei telefoni (link non toccabili) e tenuto una forma che il prossimo copia. La sentinella guarda TUTTI i file che vanno al browser (le pagine, `sw.js`, `lingua/`, `swap/`, `vendor/`): un aggiornamento di una libreria può riportarne uno. Niente cambia per chi usa l'app: niente Tappo, niente NOVITA.
+
+SCARTATE. Un avviso «aggiorna il telefono» per i Safari vecchi: a script fermo non girerebbe nemmeno quello. Passare a `data-*` gli id prodotto del filtro dei negozi collegati (`filtroProdotto`): è il catalogo del proprio negozio, lasciato com'è.
+
+PROVATO. `prove_scorta_codici` e `prove_apri_nel_wallet` verdi (82 prove); rimesso il codice di prima, tre rosse (la sentinella, la cattura, l'attributo). Confronto a tappeto vecchia/nuova funzione su 300.000 testi generati (32.409 con un link dentro): 0 differenze. Giro mirato `--dai-file=origin/develop` (394 sezioni): 19.279 passate, 0 fallite.
+
+MAI PROVATO: su un iPhone con iOS 15 vero (non ce n'è uno; il fatto è nei documenti di WebKit: il lookbehind arriva con Safari 16.4), sul collaudo.

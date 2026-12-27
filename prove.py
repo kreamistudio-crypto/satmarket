@@ -194244,6 +194244,8 @@ const casi = ['https://t.me/CorsiLabsBot', 'Il tuo corso: https://t.me/corsi_bot
 console.log(JSON.stringify(casi.map(t => (linkBotToccabile(esc(t)).match(/href="([^"]*)"/g) || []).join(' '))));
 console.log(JSON.stringify(['https://t.me/corsibot?start=xy', 'https://t.me/canale', 'javascript:alert(1)']
   .map(apriLinkBot)));
+console.log(JSON.stringify(linkBotToccabile(esc('Vai (https://t.me/corsibot) poi\nhttps://t.me/altrobot fine, xhttps://t.me/nobot'))
+  .replace(/<a [^>]*>/g, '[').replace(/<\/a>/g, ']')));
 """)
     out = subprocess.run(["node", "-e", prog], capture_output=True,
                          text=True, timeout=30)
@@ -194254,6 +194256,27 @@ console.log(JSON.stringify(['https://t.me/corsibot?start=xy', 'https://t.me/cana
           '"","","","","","","","",""]', righe[0] if righe else "")
     prova("e il tocco riapre solo la stessa forma", "[true,false,false]",
           righe[1] if len(righe) > 1 else "")
+    # SENZA «GUARDA INDIETRO» (28 dic 2026, revisione, #123). Safari fino
+    # alla 16.3 (gli iPhone fermi a iOS 15) non conosce il lookbehind, e
+    # un letterale regex che non si legge e' un errore di SINTASSI: tutto
+    # lo script della pagina non parte. `RE_LINK_BOT` era l'unico: ora il
+    # carattere di prima si cattura e si rimette. Nessun file che va al
+    # browser ne porta uno (anche i vendor: un aggiornamento lo riporta).
+    prova("il carattere prima del link resta al suo posto, e un link attaccato a una lettera no",
+          '"Vai ([https://t.me/corsibot]) poi\\n[https://t.me/altrobot] fine, xhttps://t.me/nobot"',
+          righe[2] if len(righe) > 2 else "")
+    _indietro = re.compile(r"\(\?<[=!]")
+    _al_browser = (["miniapp.html", "admin.html", "firma-riserva.html", "offline.html", "sw.js"]
+                   + sorted(os.path.join(c, f) for c in ("lingua", "swap", "vendor")
+                            for f in os.listdir(os.path.join(QUI, c))
+                            if f.endswith((".js", ".mjs"))))
+    prova("nessun file che va al browser ha una regex col «guarda indietro»", [],
+          [f for f in _al_browser
+           if _indietro.search(open(os.path.join(QUI, f), encoding="utf-8",
+                                    errors="replace").read())])
+    prova("...e il link al bot cattura il carattere di prima", [True, True],
+          ["const RE_LINK_BOT = /(^|[^" in mini,
+           "(tutto, prima, u) =>\n    `${prima}<a href=" in fn("function linkBotToccabile(testoEsc){")])
     # (26 nov 2026) e l'invito a un gruppo, dopo il bot: le due porte in fila
     prova("dalla scorta si tocca anche l'invito t.me/+, e niente altro",
           True, "op.linkBot ? linkCanaleToccabile(linkBotToccabile(scappato))"
@@ -196560,7 +196583,7 @@ def prove_apri_nel_wallet():
            "package=" in blocco, "browser_fallback_url=" in blocco,
            "const intent = strada === 'android' ? intentWallet('lightning:' + bolt11) : '';"
            in fn("function avvisaWalletMuto(a, bolt11, tentativo, strada){"),
-           'id="walletRiprova" href="\' + intent + \'" onclick="riprovaWalletMuto(this)"' in blocco])
+           'id="walletRiprova" href="\' + esc(intent) + \'" onclick="riprovaWalletMuto(this)"' in blocco])
     # EMENDATA (20 nov 2026, cantiere apri-wallet-telegram): dentro
     # Telegram per Android il link nudo rompe la Mini App
     # (net::ERR_UNKNOWN_URL_SCHEME, Oppo Find X5 di Andrea): li' il tocco
@@ -196648,6 +196671,8 @@ def prove_apri_nel_wallet():
         "let copiato = [], haptics = 0;",
         "const copiaLink = (s, msg) => { copiato.push([s, msg]); };",
         "const haptic = () => haptics++;",
+        # l'indirizzo del «Riprova» passa da esc() come ogni attributo (#123)
+        r"""const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));""",
         mini[mini.index("const WALLET_ATTIMO_MS"):mini.index("/* PURA: la strada per aprire il wallet")],
         fn("function stradaWallet(dentroTelegram, ua){"), fn("function intentWallet(url){"),
         fn("function walletChiusoTelegram(dentroTelegram, ua, piattaformaTg){"),

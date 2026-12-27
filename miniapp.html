@@ -54868,7 +54868,7 @@ function avvisaWalletMuto(a, bolt11, tentativo, strada){
     '<div class="wallet-avviso" role="status">' +
       '<span>⚠️ Non si è aperto nessun wallet: copia la fattura e incollala nel tuo wallet.</span>' +
       '<button type="button" class="btn primary" onclick="copiaWalletMuto()">📋 Copia la fattura</button>' +
-      (intent ? '<a class="btn ghost" id="walletRiprova" href="' + intent + '" onclick="riprovaWalletMuto(this)">⚡ Riprova in un altro modo</a>' : '') +
+      (intent ? '<a class="btn ghost" id="walletRiprova" href="' + esc(intent) + '" onclick="riprovaWalletMuto(this)">⚡ Riprova in un altro modo</a>' : '') +
     '</div>');
   return true;
 }
@@ -79390,10 +79390,19 @@ function apriInvitoCanale(url){
    poi da `linkCanaleToccabile`, la stessa porta dell'abbonamento. Le
    due forme non si pestano: un nome di bot comincia per lettera, un
    invito per «+». Un sito resta testo da copiare. */
-const RE_LINK_BOT = /(?<![\w\/.:=?&+-])https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{1,28}bot(?:\?start=[A-Za-z0-9_-]{1,64})?(?![\w\/?&=+.%#-])/gi;
+/* SENZA «GUARDA INDIETRO» (28 dic 2026, revisione, #123): la regex di
+   prima chiedeva «prima del link non c'e' un carattere di link» con un
+   lookbehind, e Safari fino alla 16.3 (gli iPhone fermi a iOS 15, le
+   WebView di Telegram su quei telefoni, qualche Mac vecchio) non lo
+   conosce: un letterale che non si legge e' un errore di SINTASSI di
+   tutto lo script, cioe' l'app bianca. Stessa domanda, scritta come la
+   capiscono tutti: il carattere di prima si CATTURA (o e' l'inizio del
+   testo) e si rimette com'era davanti al link. Era l'unico di tutta la
+   pagina, e una sentinella di prove.py non ne lascia entrare altri. */
+const RE_LINK_BOT = /(^|[^\w\/.:=?&+-])(https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{1,28}bot(?:\?start=[A-Za-z0-9_-]{1,64})?)(?![\w\/?&=+.%#-])/gi;
 function linkBotToccabile(testoEsc){
-  return String(testoEsc || '').replace(RE_LINK_BOT, u =>
-    `<a href="${u}" target="_blank" rel="noopener noreferrer" onclick="return apriLinkBot(this.href)">${u}</a>`);
+  return String(testoEsc || '').replace(RE_LINK_BOT, (tutto, prima, u) =>
+    `${prima}<a href="${u}" target="_blank" rel="noopener noreferrer" onclick="return apriLinkBot(this.href)">${u}</a>`);
 }
 function apriLinkBot(url){
   if (!/^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{1,28}bot(\?start=[A-Za-z0-9_-]{1,64})?$/i.test(String(url || ''))) return false;
