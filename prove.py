@@ -14975,12 +14975,12 @@ def prove_nascondi_ordine():
     """)
     vero.commit()
 
-    def miei(chi):
+    def miei(chi, capo=False):
         amb = {"db": Con, "HTTPException": _H,
                "Header": lambda d="": d, "Cookie": lambda d="": d,
                "verifica_utente": lambda h, s: {"id": chi},
                "pulisci_ordini_fantasma": lambda con: None,
-               "e_admin": lambda tg: False,
+               "e_admin": lambda tg: capo,
                "stima_taglia_set": lambda t: "",
                # il volto dell'altra parte (24 set 2026) ha le sue prove
                # in `prove_card_parte_ordine`: qui nessuno ha una faccia
@@ -15068,6 +15068,36 @@ def prove_nascondi_ordine():
           0, miei(222)[12]["cancellabile_dal"])
     prova("...e a chi compra (la sua e' riscossa) il tasto resta",
           quattordici, miei(111)[12]["cancellabile_dal"])
+    # LE FATTURE D'INCASSO SONO DI CHI LE HA SCRITTE (28 dic 2026, #122):
+    # quella di chi vende non esce a chi compra, quella del rimborso non
+    # esce a chi vende, le note del payout restano ai moderatori
+    for colonna in ("invoice_venditore", "invoice_rimborso",
+                    "payout_nota", "payout_errore"):
+        try:
+            vero.execute(f"ALTER TABLE ordini ADD COLUMN {colonna} "
+                         f"TEXT DEFAULT ''")
+        except sqlite3.OperationalError:
+            pass
+    vero.execute("UPDATE ordini SET invoice_venditore='lnbc-di-chi-vende', "
+                 "invoice_rimborso='lnbc-di-chi-compra', "
+                 "payout_nota='deviato da un moderatore', "
+                 "payout_errore='wallet muto' WHERE id=12")
+    vero.commit()
+    _campi = ("invoice_venditore", "invoice_rimborso", "payout_nota",
+              "payout_errore")
+    prova("fatture d'incasso: a chi VENDE la sua, non quella del rimborso",
+          ("lnbc-di-chi-vende", None, None, None),
+          tuple(miei(222)[12].get(c) for c in _campi))
+    prova("fatture d'incasso: a chi COMPRA la sua, non quella di chi vende",
+          (None, "lnbc-di-chi-compra", None, None),
+          tuple(miei(111)[12].get(c) for c in _campi))
+    prova("fatture d'incasso: il moderatore le vede tutte, con le note",
+          ("lnbc-di-chi-vende", "lnbc-di-chi-compra",
+           "deviato da un moderatore", "wallet muto"),
+          tuple(miei(111, capo=True)[12].get(c) for c in _campi))
+    _mini = open("miniapp.html", encoding="utf-8").read()
+    prova("...e la pagina non legge nessuna delle altre tre", (0, 0, 0),
+          tuple(_mini.count(c) for c in _campi[1:]))
     vero.close()
 
 
@@ -51816,6 +51846,52 @@ def prove_rilancio_offerta():
         _c = codice(pezzo(_porta, "\n\n\n@app"))
         prova(f"{_porta}: la cifra passa dallo stesso giudice, in euro e in sats",
               (2, 0), (_c.count("_cifra_finita("), _c.count("float(grezzo")))
+
+    # --- 1 ter) I NUMERI DEL CORPO (28 dic 2026, #122) ---------------
+    # Le cifre SENZA virgolette le guarda prima `numeri_veri`: le tre
+    # parole che il JSON non ha, l'infinito scritto «1e400» e l'intero
+    # che non sta in una colonna sono un corpo rotto come gli altri.
+    _js = {"math": __import__("math"), "Request": object, "HTTPException": _H}
+    exec(_SORGENTE[_SORGENTE.index("INTERO_JSON_MAX = "):].split("\n", 1)[0], _js)
+    exec(pezzo("numeri_veri"), _js)
+    for _f in ("leggi_json", "_corpo_facoltativo"):
+        exec("async " + pezzo(_f), _js)
+
+    class _Corpo:
+        def __init__(self, grezzo):
+            self.grezzo = grezzo
+
+        async def json(self):
+            return __import__("json").loads(self.grezzo)
+
+    def _letto(grezzo, lettore="leggi_json"):
+        try:
+            return asyncio.run(_js[lettore](_Corpo(grezzo)))
+        except _H as e:
+            return (e.code, e.detail)
+    _vero = {"a": 1, "b": 1.5, "c": [1000.0, -2], "d": "nan", "e": None,
+             "v": True,
+             "f": {"g": 9223372036854775807, "h": -9223372036854775807}}
+    _vero_b = (b'{"a":1,"b":1.5,"c":[1e3,-2],"d":"nan","e":null,"v":true,'
+               b'"f":{"g":9223372036854775807,"h":-9223372036854775807}}')
+    prova("leggi_json: un corpo vero resta com'e', coi suoi tipi",
+          _vero, _letto(_vero_b))
+    _storti = (b'{"a":NaN}', b'{"a":Infinity}', b'{"a":-Infinity}',
+               b'{"a":1e400}', b'{"a":-1e400}',
+               b'{"a":9223372036854775808}', b'{"a":[{"b":-1e999}]}',
+               b'{"a":{"b":[' + b"9" * 60 + b']}}')
+    prova("leggi_json: NaN, Infinity, -Infinity, 1e400, -1e400 e l'intero "
+          "oltre i 64 bit sono un corpo rotto, anche annidati",
+          [(400, "Richiesta malformata")] * 8, [_letto(x) for x in _storti])
+    prova("leggi_json: vuoto, non UTF-8, non un oggetto e mille parentesi "
+          "restano il 400 di sempre",
+          [(400, "Richiesta malformata")] * 4,
+          [_letto(b""), _letto(b"\xff"), _letto(b"[1]"),
+           _letto(b"[" * 100000)])
+    prova("_corpo_facoltativo: il corpo vero passa, lo storto vale vuoto",
+          [_vero] + [{}] * 9,
+          [_letto(_vero_b, "_corpo_facoltativo")]
+          + [_letto(x, "_corpo_facoltativo") for x in _storti + (b"",)])
 
     # --- 2) il giro vero, con rispondi_offerta VERA -----------------
     def mondo():
@@ -124926,6 +125002,11 @@ def prove_connettori_cassetto():
           _errore(tar, {"spedizione_eur": 501}, "spedizione_eur", 0.0))
     prova("tariffa: la parola storta si rifiuta", 400,
           _errore(tar, {"spedizione_eur": "cinque"}, "spedizione_eur", 0.0))
+    # (28 dic 2026, #122) «nan» non e' ne' sotto zero ne' sopra il tetto:
+    # passava, e in colonna diventava un vuoto
+    prova("tariffa: «nan», «inf» e «-inf» si rifiutano", [400, 400, 400],
+          [_errore(tar, {"spedizione_eur": x}, "spedizione_eur", 0.0)
+           for x in ("nan", "inf", "-inf")])
 
     # la zona: le due regole del form Vendi, col MESSAGGIO di casa
     a5 = {"HTTPException": _Http, "COMUNI": {"pavia": (1.0, 2.0)},
@@ -130451,6 +130532,9 @@ def prove_slug_negozio():
     class _Req:
         def __init__(self, d): self._d = d
     amb3["leggi_json"] = _leggi
+    # il freno «pagamento» (28 dic 2026, #122) ha le sue prove in
+    # `prove_freni`: qui il secchio non si svuota mai
+    amb3["_frena"] = lambda nome, chi: None
 
     async def _pagata_sempre(h):
         return True
@@ -170237,7 +170321,28 @@ def prove_freni():
            "p2p_xrp_conto": (60, 3600),
            # (28 dic 2026, #121) scrivere una richiesta in «Cerco»: dieci
            # all'ora per persona, ognuna e' un post e degli avvisi
-           "richieste": (10, 3600)}, F)
+           "richieste": (10, 3600),
+           # (28 dic 2026, #122) quattro porte senza secchio: il recapito
+           # di uno scambio on-chain, il biglietto del cambio di una
+           # presa, la prova del plugin, le proposte da far guardare a un
+           # moderatore (banner e profilo)
+           "p2p_onchain_recapito": (30, 3600),
+           "swap_p2p_presa": (30, 3600),
+           "woo_prova": (20, 3600),
+           "revisione_staff": (10, 3600)}, F)
+    for _rotta, _secchio, _prima_di in (
+            ("p2p_onchain_recapito", "p2p_onchain_recapito", "leggi_json("),
+            ("p2p_presa_biglietto", "swap_p2p_presa", "leggi_json("),
+            ("woo_prova", "woo_prova", "_woo_manda,"),
+            ("salva_banner_negozio", "revisione_staff", "leggi_json("),
+            ("proponi_profilo_mio", "revisione_staff", "leggi_json("),
+            ("richiedi_slug_negozio", "pagamento", "leggi_json("),
+            ("compra_promo", "pagamento", "leggi_json(")):
+        _c = codice(pezzo(_rotta, "\n\n\n"))
+        prova(f"{_rotta}: il freno «{_secchio}» per persona, prima di leggere il corpo",
+              True,
+              0 < _c.find(f'_frena("{_secchio}", user["id"])')
+              < _c.find(_prima_di))
     _cr = codice(pezzo("crea_richiesta", "\n\n\n@app"))
     prova("crea_richiesta: il freno sta dopo i campi e prima dei filtri e degli avvisi",
           True, 0 < _cr.find("giorni = RICHIESTE_GIORNI")
@@ -181897,6 +182002,12 @@ def prove_prezzi_chf():
           [giudica({"titolo": "M", "valuta": "chf"}),
            giudica({"valuta": "chf", "prezzo_chf": 10}),
            giudica({"titolo": "M", "valuta": "chf", "prezzo_chf": "dieci"})])
+    # (28 dic 2026, #122) «nan» e «inf» non sono un prezzo, in nessuna
+    # delle due valute: prima cadevano al conto dei sats
+    prova("«nan» e «inf» come prezzo: 400, in franchi e in euro",
+          [400] * 4,
+          [giudica({"titolo": "M", "valuta": v, "prezzo_" + v: x})
+           for v in ("chf", "eur") for x in ("nan", "inf")])
     cambi["chf"] = 0.0
     prova("senza il cambio del franco: 503 onesto", 503,
           giudica({"titolo": "M", "valuta": "chf", "prezzo_chf": 10}))

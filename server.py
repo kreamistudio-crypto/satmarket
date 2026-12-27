@@ -3987,6 +3987,15 @@ FRENI = {
     # (9 dic 2026) le reazioni ai messaggi dell'assistenza: silenziose,
     # ma ognuna e' una scrittura — chi tocca e ritocca non ci arriva
     "assistenza_reazione": (120, 3600),  # reazioni, per persona
+    # (28 dic 2026, #122) quattro porte che non avevano un secchio: il
+    # recapito di uno scambio on-chain (ogni cambio e' un avviso
+    # all'altra parte), il biglietto del cambio prima di una presa (ogni
+    # chiamata e' una riga), la prova del plugin (una chiamata fuori) e
+    # le proposte che un moderatore deve guardare (banner, profilo)
+    "p2p_onchain_recapito": (30, 3600),  # scrivere o cambiare il recapito, per persona
+    "swap_p2p_presa": (30, 3600),     # il biglietto del cambio di una presa, per persona
+    "woo_prova": (20, 3600),          # «Prova il collegamento», per persona
+    "revisione_staff": (10, 3600),    # banner e profilo proposti ai moderatori, per persona
     # la mancia al venditore (14 nov 2026): ogni fattura e' una GET al
     # wallet di chi vende; il battito del foglio chiede a LUD-21 ogni 5 s
     "mancia": (20, 3600),             # fatture di mancia chieste, per persona
@@ -18377,27 +18386,57 @@ def utente_se_autenticato(init_data: str, sessione: str = "") -> dict | None:
         return None
 
 
+INTERO_JSON_MAX = 2 ** 63 - 1
+
+
+def numeri_veri(v) -> bool:
+    """PURA: nel corpo letto ci sono solo NUMERI VERI (28 dic 2026,
+    #122)? `json.loads` accetta tre parole che il JSON non ha — NaN,
+    Infinity, -Infinity —, legge «1e400» come infinito e un intero di
+    cento cifre com'e': nessun telefono li manda (`JSON.stringify(NaN)`
+    scrive null), e arrivati a un `int()`, a un `round()` o a una
+    colonna facevano cadere la rotta con un errore del server. Qui sono
+    un corpo rotto come gli altri. Un intero e' vero se sta nei 64 bit
+    di SQLite (un id di Telegram ne ha 52, tutti i bitcoin in sats 51).
+    Le cifre scritte come TESTO («nan» fra virgolette) non passano da
+    qui: le giudica chi le legge (`_cifra_finita`)."""
+    if isinstance(v, bool):
+        return True
+    if isinstance(v, int):
+        return -INTERO_JSON_MAX <= v <= INTERO_JSON_MAX
+    if isinstance(v, float):
+        return math.isfinite(v)
+    if isinstance(v, dict):
+        return all(numeri_veri(x) for x in v.values())
+    if isinstance(v, list):
+        return all(numeri_veri(x) for x in v)
+    return True
+
+
 async def leggi_json(req: Request) -> dict:
     """Legge il body JSON della richiesta. Body rotto (non-JSON, non
-    UTF-8, o non un oggetto) = colpa del mittente: 400, non 500."""
+    UTF-8, non un oggetto, o con un numero che non e' un numero: vedi
+    `numeri_veri`) = colpa del mittente: 400, non 500."""
     try:
         d = await req.json()
+        buono = isinstance(d, dict) and numeri_veri(d)
     except Exception:
         raise HTTPException(400, "Richiesta malformata")
-    if not isinstance(d, dict):
+    if not buono:
         raise HTTPException(400, "Richiesta malformata")
     return d
 
 
 async def _corpo_facoltativo(req: Request) -> dict:
     """Il corpo JSON di una rotta che di serie non ne ha (un client di ieri
-    manda niente): vuoto, rotto o non un oggetto vale {} (7 dic 2026,
-    sbaratto-usdt: «Ho inviato gli USDT» porta l'id della transazione)."""
+    manda niente): vuoto, rotto, non un oggetto o con un numero che non e'
+    un numero vale {} (7 dic 2026, sbaratto-usdt: «Ho inviato gli USDT»
+    porta l'id della transazione)."""
     try:
         d = await req.json()
+        return d if isinstance(d, dict) and numeri_veri(d) else {}
     except Exception:
         return {}
-    return d if isinstance(d, dict) else {}
 
 
 # ------------------- API: LOGIN WEB DAL BROWSER ---------------------
@@ -32937,7 +32976,7 @@ async def prezzo_da_payload(d: dict) -> tuple[str, int, float]:
                                      .replace(",", ".")), 2)
         except (TypeError, ValueError):
             prezzo_chf = 0.0
-        if not d.get("titolo") or not prezzo_chf > 0:
+        if not d.get("titolo") or not 0 < prezzo_chf < float("inf"):
             raise HTTPException(400, "Titolo e prezzo obbligatori")
         # il giro di rete lo fa l'euro (la stessa GET porta il franco)
         await cambio_btc_eur()
@@ -32958,7 +32997,9 @@ async def prezzo_da_payload(d: dict) -> tuple[str, int, float]:
             prezzo_eur = round(float(d.get("prezzo_eur", 0)), 2)
         except (TypeError, ValueError):
             prezzo_eur = 0.0
-        if not d.get("titolo") or prezzo_eur <= 0:
+        # (28 dic 2026, #122) «nan» e «inf» non sono un prezzo: lo stesso
+        # errore di chi non lo scrive, invece di cadere due righe sotto
+        if not d.get("titolo") or not 0 < prezzo_eur < float("inf"):
             raise HTTPException(400, "Titolo e prezzo obbligatori")
         cambio = await cambio_btc_eur()
         if cambio <= 0:
@@ -93322,6 +93363,7 @@ async def salva_banner_negozio(req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not BANNER_NEGOZIO_ATTIVO:
         raise HTTPException(400, MSG_BANNER_SPENTO)
+    _frena("revisione_staff", user["id"])
     d = await leggi_json(req)
     con = db()
     u = con.execute("SELECT negozio, banner_foto_att, banner_sbloccato_il "
@@ -94390,6 +94432,7 @@ async def proponi_profilo_mio(req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not PROFILO_MIO_ATTIVO:
         raise HTTPException(400, MSG_MIO_SPENTO)
+    _frena("revisione_staff", user["id"])
     d = await leggi_json(req)
     con = db()
     try:
@@ -94720,6 +94763,7 @@ async def richiedi_slug_negozio(req: Request,
     prezzo = int(SLUG_NEGOZIO_PREZZO_SATS or 0)
     if prezzo <= 0:
         raise HTTPException(400, MSG_SLUG_SPENTO)
+    _frena("pagamento", user["id"])
     d = await leggi_json(req)
     slug, motivo = _slug_negozio_forma(d.get("slug"))
     if not slug:
@@ -95695,6 +95739,7 @@ async def compra_promo(req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not PROMOZIONI_ATTIVE:
         raise HTTPException(400, MSG_PROMO_SPENTE)
+    _frena("pagamento", user["id"])
     d = await leggi_json(req)
     voce = _voce_promo(d.get("tipo"))
     if not voce:
@@ -144763,6 +144808,7 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
         "SELECT DISTINCT ordine_id FROM rimborsi_asta WHERE tg_id=? "
         "AND stato='da_riscuotere' AND ordine_id>0", (user["id"],))}
     con.close()
+    capo = e_admin(user["id"])
     for r in righe:
         if r["id"] in stadi:
             r["pagamento"] = stadi[r["id"]]
@@ -144788,6 +144834,19 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
             r["creato"], r.get("punto_obiettato_il"),
             r.get("giorni_spedizione", 0))
         r["contenuto_presente"] = bool(r.pop("contenuto_digitale", ""))
+        # LE FATTURE D'INCASSO SONO DI CHI LE HA SCRITTE (28 dic 2026,
+        # #122): quella di chi vende non esce a chi compra, quella del
+        # rimborso non esce a chi vende, e le due note del payout (la
+        # frase del moderatore, l'errore del wallet) restano ai
+        # moderatori. La pagina legge solo `invoice_venditore`, e solo
+        # nel pannello di chi vende.
+        if not capo:
+            if r["venditore_id"] != user["id"]:
+                r.pop("invoice_venditore", "")
+            if r["compratore_id"] != user["id"]:
+                r.pop("invoice_rimborso", "")
+            r.pop("payout_nota", "")
+            r.pop("payout_errore", "")
         # L'ABBONAMENTO (21 nov 2026, Andrea: il link d'invito «non e'
         # cliccabile»): il client lo sa da un SI' o NO, e solo su questi
         # ordini rende toccabile il link t.me che il server ha scritto
@@ -152425,7 +152484,9 @@ def _tariffa_negozio(d: dict, chiave: str, se_manca,
     except (TypeError, ValueError):
         raise HTTPException(400, "Le tariffe di spedizione vanno scritte "
                                  "in euro (es. 5 oppure 4,90)")
-    if v < 0 or v > MAX_TARIFFA_CONNETTORE:
+    # (28 dic 2026, #122) scritto come intervallo: «nan» non e' ne' sotto
+    # zero ne' sopra il tetto, e in colonna diventava un vuoto
+    if not 0 <= v <= MAX_TARIFFA_CONNETTORE:
         raise HTTPException(400, f"Una tariffa di spedizione va da 0 a "
                                  f"{_fmt_eur(MAX_TARIFFA_CONNETTORE)} €")
     return round(v, 2)
@@ -173955,6 +174016,7 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
     all'uscita. Si puo' cambiare finche' gli euro non sono partiti."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     _p2p_onchain_serve(user)
+    _frena("p2p_onchain_recapito", user["id"])
     d = await leggi_json(req)
     testo = str(d.get("recapito") or "").strip()
     if len(testo) > P2P_ONCHAIN_RECAPITO_MAX:
@@ -176069,6 +176131,7 @@ async def p2p_presa_biglietto(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not p2p_presa_cambio_per(user["id"]):
         raise HTTPException(403, "Lo swap non è disponibile")
+    _frena("swap_p2p_presa", user["id"])
     d = await leggi_json(req)
     ordine = str(d.get("ordine") or "").strip()
     if not FORMA_ORDINE_P2P.fullmatch(ordine):
@@ -183826,7 +183889,7 @@ async def cassa_nuova(req: Request, x_tg_init_data: str = Header(""),
         extra_euro = round(float(d.get("extra_euro") or 0), 2)
     except (TypeError, ValueError):
         raise HTTPException(400, "Importo non leggibile")
-    if extra_sats < 0 or extra_euro < 0:
+    if extra_sats < 0 or not 0 <= extra_euro < float("inf"):
         raise HTTPException(400, "Importo non leggibile")
     euro_tot = extra_euro
     if extra_euro:
@@ -201250,6 +201313,7 @@ async def woo_prova(connettore_id: int, x_tg_init_data: str = Header(""),
     """«🔌 Prova il collegamento»: un messaggio firmato che non crea
     niente. Dice a chi vende se il plugin c'e' e se la chiave e' giusta."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("woo_prova", user["id"])
     con = db()
     try:
         _tabelle_woo(con)
