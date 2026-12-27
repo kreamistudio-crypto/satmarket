@@ -1799,6 +1799,17 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   `systemctl restart barattolo` — il cookie torna Secure ovunque anche
   con le righe di Caddy ancora lì (un testimone solo non basta); le righe
   si tolgono con la copia di prima e `systemctl reload caddy`.
+- LA PAGINA SENZA I COMMENTI (27 dic 2026, #119): il server serve
+  `miniapp.html` senza i commenti del codice (circa metà dei byte da
+  scaricare a ogni apertura); il file sul disco non cambia. LA LEVA
+  `PAGINA_SENZA_COMMENTI` NASCE ACCESA NEL CODICE: non va aggiunta al
+  config. SE DOPO UN DEPLOY LA PAGINA NON PARTE (schermo vuoto, errore di
+  sintassi nella console del browser) e l'ultimo cantiere ha toccato la
+  pagina: nel config del VPS la riga `PAGINA_SENZA_COMMENTI = False`, poi
+  `sudo systemctl restart barattolo`, e la pagina torna a uscire com'è
+  sul disco. Nel journal, `grep "\[pagina\]"`: una riga «⚠️ [pagina] il
+  taglio dei commenti…» dice che il server si è già messo al sicuro da
+  solo e sta servendo la pagina intera.
 - LA CSP ACCESA (10 ott 2026, cantiere csp-accesa): le pagine rispondono
   con una `Content-Security-Policy` VERA — il browser blocca script da
   host estranei, `<base>`, plugin e form verso fuori — e riferiscono

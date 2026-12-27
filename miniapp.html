@@ -47984,22 +47984,6 @@ function setCirca(){
   }
   return '';
 }
-/* Il gemello client di stima_taglia_set: stessi punti, stesse soglie.
-   Il giudice resta il server (la stima vera arriva con l'ordine). */
-const PUNTI_TAGLIA = {busta:1, piccolo:3, medio:8, grande:18};
-function stimaTagliaSet(){
-  let punti = 0;
-  for (const [id, qta] of setScelte){
-    const x = listings.find(t=>t.id===id);
-    if (!x) continue;
-    if (x.taglia==='ingombrante') return 'ingombrante';
-    if (!PUNTI_TAGLIA[x.taglia]) return '';
-    punti += PUNTI_TAGLIA[x.taglia] * Math.max(1, qta);
-  }
-  if (!punti) return '';
-  return punti<=1 ? 'busta' : punti<=4 ? 'piccolo'
-       : punti<=12 ? 'medio' : punti<=26 ? 'grande' : 'ingombrante';
-}
 /* L'IMPRONTA DELLA COMPOSIZIONE (ago 2026). Nata come cache del
    preventivo del riepilogo (`ctrlPrev`), gli e' sopravvissuta: da
    quando il carrello si paga nella cassa serve a dire se il conto in
@@ -58919,7 +58903,6 @@ let ordiniRuolo = '';             // '' = Tutti | 'buyer' | 'seller' | 'cassa' (
 let ordiniMostraNascosti = false; // il velo dei nascosti, per sessione
 const CONCLUSI = ['released','refunded','annullato'];
 const NASCONDIBILI = ['released','refunded'];
-function setOrdiniAttivi(v){ ordiniSoloAttivi = !!v; renderOrders(); }
 /* «IN CORSO | CONCLUSI» (8 dic 2026): la scelta vive in `ordiniFase`
    ('' = la sceglie da sola: «In corso» se c'e' qualcosa in corso, se no
    «Conclusi» se c'e' qualcosa di chiuso). `ordiniSoloAttivi` resta il
@@ -59015,13 +58998,6 @@ function barraOrdini(fase, msg){
 function vaiFaseOrdini(f){
   if (ordiniScheda === 'messaggi') { ordiniScheda = 'ordini'; window.scrollTo(0, 0); }
   setOrdiniFase(f);
-}
-function setOrdiniRuolo(r){
-  haptic();
-  ordiniRuolo = r;
-  document.querySelectorAll('#ordiniRuoloPills .consegna-pill').forEach(b =>
-    b.classList.toggle('attiva', (b.dataset.ruolo||'') === r));
-  renderOrders();
 }
 function toggleNascosti(){ ordiniMostraNascosti = !ordiniMostraNascosti; renderOrders(); }
 /* Quanto incassa DAVVERO chi vende: il totale in cassaforte meno la
@@ -111656,11 +111632,6 @@ function viaEuroSegno(o){
   if (vc) return vc.segno;
   return f === 'EUR' ? '€' : f;
 }
-/* PURA: la rete USDT di un metodo, per i testi di chi paga («Tron»), o '' */
-function viaEuroReteUsdt(metodo){
-  const r = typeof reteUsdtDaMetodoP2P === 'function' ? reteUsdtDaMetodoP2P(metodo) : null;
-  return r ? r.nome : '';
-}
 /* i metodi che chi compra NON ha: solo in memoria. Il tasto «Non ho
    Revolut» e' tolto; lo riempie `viaEuroOffertaCol` per il suo conto */
 let viaEuroNonHo = [];
@@ -160956,10 +160927,6 @@ function contattaNonLette(){
 /* PURA: le persone che mi hanno scritto su QUESTA mia cosa */
 function contattaSuCosa(tipo, cosa){
   return contattaVoci.filter(v => v && v.mia && v.tipo === tipo && Number(v.cosa) === Number(cosa));
-}
-/* PURA: la mia conversazione (da chi chiede) su questa cosa, se c'e' */
-function contattaMiaSu(tipo, cosa){
-  return contattaVoci.find(v => v && !v.mia && v.tipo === tipo && Number(v.cosa) === Number(cosa)) || null;
 }
 /* PURA: il tasto sotto la cosa. Per chi l'ha messa «💬 Messaggi da N
    persone» (solo se qualcuno ha scritto); per gli altri «💬 Contatta»,

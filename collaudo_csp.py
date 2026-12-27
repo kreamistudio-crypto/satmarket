@@ -58,6 +58,21 @@ def main():
           csp.startswith("default-src 'self'"))
     prova("...e non c'e' piu' la riga di sola prova accanto", None,
           g.headers.get("content-security-policy-report-only"))
+    # (27 dic 2026, #119) la pagina esce SENZA i commenti del codice, con
+    # le stesse righe del file e gli header anti-cache di sempre
+    disco = open("miniapp.html", "rb").read().replace(b"\r\n", b"\n")
+    prova("la pagina servita pesa almeno un terzo meno del file, con le "
+          "stesse righe (i commenti del codice non viaggiano piu')",
+          (True, 0),
+          (len(g.content) * 3 <= len(disco) * 2,
+           abs(g.content.count(b"\n") - disco.count(b"\n")) // 50))
+    prova("...un commento del sorgente non c'e', il codice accanto si'",
+          (True, False, True),
+          (b"\n/* " in disco[disco.find(b"<script>"):],
+           b"\n/* " in g.content[g.content.find(b"<script>"):],
+           b"function go(" in g.content))
+    prova("...e gli header anti-cache non si sono mossi",
+          "no-cache, no-store, must-revalidate", g.headers.get("cache-control"))
     prova("...telegram.org anche su stili e font (il Login Widget)", True,
           "style-src 'self' 'unsafe-inline' https://telegram.org" in csp
           and "font-src 'self' https://telegram.org" in csp)

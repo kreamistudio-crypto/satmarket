@@ -46506,6 +46506,13 @@ def _amb_seo():
               "_spezza_pagina", "_monta_pagina",
               "_riga_sitemap", "_sitemap"):
         exec(pezzo(f), amb)
+    # la pagina senza i commenti (27 dic 2026, #119): il taglio e' quello
+    # VERO, ma qui a LEVA SPENTA — queste prove confrontano la pagina col
+    # file sul disco, byte per byte, e a leva spenta deve uscire uguale.
+    # Il taglio ha il suo giudice (`prove_pagina_leggera`)
+    i = _SORGENTE.index("_JS_FERMA = re.compile(")
+    exec(_SORGENTE[i:_SORGENTE.index("\ndef _prova_nella_pagina(", i)], amb)
+    amb["PAGINA_SENZA_COMMENTI"] = False
     amb["BOT_NOME"] = "ilbarattolobot"     # le leve non dichiarate
     amb["DOMINIO_PUBBLICO"] = "barattolo.store"
     amb["PROVA_SOLO_IDS"] = set()          # la produzione: nessuna copertina
@@ -65746,6 +65753,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # finche' WOO_CASSA_SOLO_ADMIN e' accesa: il giorno che si apre, le tre
 # vanno nel libro (e in LEVE_NEL_LIBRO / LEVE_DAL_PANNELLO)
 LEVE_INTERNE = frozenset("""
+    PAGINA_SENZA_COMMENTI
     SIMPLEX_PORTA
     GIFTBOX_MARCHI
     TRADUZIONI_MAX_GIORNO TRADUZIONI_PER_PERSONA_ORA
@@ -274651,7 +274659,7 @@ CATEGORIE = {
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
     nostr_da_telefono badge_nostr reputazione_nostr nip89_handler
     csp_prova ssrf_ln_address lnurl_incassi foto_anomala quattro_piccole runner_fisso
-    runner_vm node_fisso freni limiti_richieste revisione_cure avviso_dm_nostr stampa_e_salti
+    runner_vm node_fisso freni limiti_richieste revisione_cure pagina_leggera avviso_dm_nostr stampa_e_salti
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
@@ -275321,6 +275329,225 @@ def prove_revisione_cure():
           and all(len(m) == 10 for m in re.findall(
               r"const LINGUA_VER(?:_[A-Z]+)? = '([0-9a-f]+)';",
               open("miniapp.html", encoding="utf-8").read())))
+
+
+BANCO_PAGINA_LEGGERA = r"""
+// (27 dic 2026, #119) acorn legge ogni blocco <script> inline della
+// pagina PRIMA e DOPO il taglio dei commenti: la fila dei token deve
+// essere la stessa, e dopo non deve restare un commento.
+const fs = require('fs');
+const acorn = require(process.argv[2]);
+function blocchi(src){
+  const out = [], re = /<(script|style)\b([^>]*)>/gi, basso = src.toLowerCase();
+  let m;
+  while ((m = re.exec(src))) {
+    const tag = m[1].toLowerCase(), ini = m.index + m[0].length;
+    const fine = basso.indexOf('</' + tag, ini);
+    if (fine < 0) break;
+    const a = m[2].toLowerCase();
+    if (tag === 'script' && !a.includes('src=') && (!a.includes('type=')
+        || a.includes('javascript') || a.includes('module')))
+      out.push(src.slice(ini, fine));
+    re.lastIndex = fine;
+  }
+  return out;
+}
+function leggi(t){
+  const tok = [], comm = [];
+  const opz = {ecmaVersion: 'latest',
+    onToken: x => tok.push(x.type.label + '\u0001' + (x.value === undefined ? ''
+      : (x.value && x.value.pattern !== undefined
+         ? x.value.pattern + '/' + x.value.flags : String(x.value)))),
+    onComment: (b, testo, s, e) => comm.push(e - s)};
+  try { acorn.parse(t, Object.assign({sourceType: 'script'}, opz)); }
+  catch (e) {
+    tok.length = 0; comm.length = 0;
+    acorn.parse(t, Object.assign({sourceType: 'module'}, opz));
+  }
+  return {tok, comm};
+}
+const A = blocchi(fs.readFileSync(process.argv[3], 'utf8'));
+const B = blocchi(fs.readFileSync(process.argv[4], 'utf8'));
+const esito = {blocchi: [A.length, B.length], token: 0, commentiPrima: 0,
+               byteCommenti: 0, commentiDopo: 0, diversi: [], errori: []};
+for (let i = 0; i < A.length; i++) {
+  let a, b;
+  try { a = leggi(A[i]); b = leggi(B[i] || ''); }
+  catch (e) { esito.errori.push('blocco ' + i + ': ' + e.message); continue; }
+  esito.token += a.tok.length;
+  esito.commentiPrima += a.comm.length;
+  esito.byteCommenti += a.comm.reduce((x, y) => x + y, 0);
+  esito.commentiDopo += b.comm.length;
+  if (a.tok.length !== b.tok.length) esito.diversi.push('blocco ' + i
+    + ': ' + a.tok.length + ' token prima, ' + b.tok.length + ' dopo');
+  for (let k = 0; k < Math.min(a.tok.length, b.tok.length); k++)
+    if (a.tok[k] !== b.tok[k]) {
+      esito.diversi.push('blocco ' + i + ', token ' + k + ': '
+        + JSON.stringify(a.tok.slice(Math.max(0, k - 3), k + 2)) + ' ≠ '
+        + JSON.stringify(b.tok.slice(Math.max(0, k - 3), k + 2)));
+      break;
+    }
+}
+console.log(JSON.stringify(esito));
+"""
+
+
+def prove_pagina_leggera():
+    """LA PAGINA SERVITA SENZA I COMMENTI (27 dic 2026, #119, revisione
+    del codice). Il taglio lo fa un lettore scritto a mano in server.py;
+    IL GIUDICE E' acorn: per ogni blocco `<script>` inline la fila dei
+    token prima e dopo dev'essere identica, e dopo non deve restare un
+    commento. Rossa dopo aver toccato miniapp.html? Il lettore non
+    capisce una riga di JavaScript nuova: la prova dice il token, e si
+    cura il lettore (`_commenti_js`), non la prova."""
+    print("\n[la pagina servita senza i commenti]")
+    import shutil
+    import subprocess
+    import tempfile
+
+    amb = {"re": re}
+    i = _SORGENTE.index("_JS_FERMA = re.compile(")
+    exec(_SORGENTE[i:_SORGENTE.index("\ndef _prova_nella_pagina(", i)], amb)
+    taglia = amb["_pagina_senza_commenti"]
+
+    def js(codice):
+        return taglia(b"<script>" + codice.encode() + b"</script>")[8:-9].decode()
+
+    def css(codice):
+        return taglia(b"<style>" + codice.encode() + b"</style>")[7:-8].decode()
+
+    # --- 1. I CASI A MANO: cosa e' un commento e cosa no --------------
+    prova("un commento di riga se ne va, l'a-capo resta",
+          "a = 1; \nb = 2;", js("a = 1; // uno\nb = 2;"))
+    prova("un blocco di tre righe lascia i suoi a-capo: le righe sono le stesse",
+          "a();\n\n\n\nb();", js("a();\n/* uno\n   due\n   tre */\nb();"))
+    prova("un /* */ su una riga lascia uno spazio: a/**/b non diventa ab",
+          "a b", js("a/**/b"))
+    for nome, codice in (
+            ("le stringhe", "u = 'https://x.it/*'; v = \"a // b /* c */\";"),
+            ("la virgoletta scappata", "u = 'l\\'ora // tarda'; v = \"\\\"/*\";"),
+            ("il template", "h = `<a href=\"//x\">/* no */</a>`;"),
+            ("il template annidato",
+             "h = `a ${b ? `c // ${d /* x */ + '}'}` : \"`\"} // e`;"
+             .replace(" /* x */", "")),
+            ("la regex con lo slash scappato", "p = s.replace(/\\/*$/, '');"),
+            ("la regex con la classe", "p = /[/*]+|[^/]//.test(s);"
+             .replace("//.test", "/.test")),
+            ("la regex dopo return", "function f(s){ return /\\/\\//.test(s) }"),
+            ("la regex dopo una parentesi aperta", "x = y.split(/\\s*\\/\\*\\s*/);"),
+            ("le divisioni", "x = a / b / c; y = (a) / 2; z = v[0] / 2; w = i++ / 2;"),
+            ("la divisione dopo un numero", "x = 10 / 2 / 5;"),
+            ("accept=image/* nel markup scritto dal codice",
+             "h = '<input accept=\"image/*\">' + \"<!--scheda:a-->\";")):
+        prova(f"{nome}: non si tocca niente", codice, js(codice))
+    prova("dentro il ${...} di un template un commento e' un commento",
+          "h = `a ${b   + 1} c`;", js("h = `a ${b /* x */ + 1} c`;"))
+    prova("...e dopo la } che chiude il ${ si torna nel testo del template",
+          "h = `${ {a: 1}.a } // testo`; ", js("h = `${ {a: 1}.a } // testo`; // via"))
+    prova("un commento fra un nome e una divisione non confonde il lettore",
+          "x = a   / b; ", js("x = a /* n */ / b; // fine"))
+    prova("un blocco mai chiuso arriva in fondo, senza sollevare",
+          "a();\n ", js("a();\n/* aperto"))
+    prova("css: il commento se ne va, la regola resta",
+          ".a{color:red}  \n.b{}", css(".a{color:red} /* rosso */\n.b{}"))
+    for nome, codice in (
+            ("css: la stringa", ".a::before{content:\"/* no */\"}"),
+            ("css: l'url senza virgolette", ".a{background:url(//x.it/a/*b*/c.png)}"),
+            ("css: l'url con le virgolette", ".a{background:url( \"data:x,/*\" )}")):
+        prova(f"{nome}: non si tocca niente", codice, css(codice))
+    pagina = (b"<!-- uno --><html><head><script src=\"/v.js\"></script>"
+              b"<script type=\"application/ld+json\">{\"a\":\"// b\"}</script>"
+              b"<style>a{} /* x */</style></head><body><!--scheda:a-->"
+              b"<p>// testo /* del */ markup</p><script>a(); // via\n</script>"
+              b"</body></html>")
+    prova("fuori dai blocchi inline non si tocca niente: markup, commenti "
+          "HTML, script con src, JSON-LD",
+          pagina.replace(b"/* x */", b" ").replace(b"// via", b""),
+          taglia(pagina))
+
+    # --- 2. LA PORTA: leva, cinture, il posto nella fila -------------
+    leggera = amb["_pagina_leggera"]
+    prova("a leva spenta la pagina esce com'e' sul disco", pagina,
+          leggera(pagina, False))
+    prova("...e solo True l'accende", pagina, leggera(pagina, 1))
+    prova("a leva accesa esce tagliata", taglia(pagina), leggera(pagina, True))
+    rotto = dict(amb)
+    exec(pezzo("_pagina_leggera"), rotto)
+
+    def solleva(_):
+        raise ValueError("finto")
+    rotto["_pagina_senza_commenti"] = solleva
+    prova("se il taglio solleva, la pagina esce intera", pagina,
+          rotto["_pagina_leggera"](pagina, True))
+    rotto["_pagina_senza_commenti"] = lambda g: g.replace(b"\n", b"")
+    prova("se le righe non tornano, la pagina esce intera", pagina,
+          rotto["_pagina_leggera"](pagina, True))
+    con_meta = pezzo("_pagina_con_meta")
+    prova("il taglio e' l'ultimo gesto prima delle fessure", True,
+          -1 < con_meta.find("grezzo = _prova_nella_pagina(")
+          < con_meta.find("grezzo = _pagina_leggera(grezzo, PAGINA_SENZA_COMMENTI)")
+          < con_meta.find("_PAGINA_CACHE.update(_spezza_pagina(grezzo)"))
+    prova("la leva nasce ACCESA nel codice, e il config d'esempio la dice",
+          (True, True),
+          ("except ImportError:\n    PAGINA_SENZA_COMMENTI = True" in _SORGENTE,
+           "\nPAGINA_SENZA_COMMENTI = True\n"
+           in open("config_esempio.py", encoding="utf-8").read()))
+
+    # --- 3. LA PAGINA VERA --------------------------------------------
+    vera = open("miniapp.html", "rb").read().replace(b"\r\n", b"\n")
+    dopo = taglia(vera)
+    prova("la pagina vera: le righe restano le stesse",
+          vera.count(b"\n"), dopo.count(b"\n"))
+    prova("...e pesa almeno un terzo in meno (%d -> %d KB)"
+          % (len(vera) // 1024, len(dopo) // 1024), True,
+          len(dopo) * 3 <= len(vera) * 2)
+    stili = [dopo[a:z] for t, a, z in amb["_blocchi_pagina"](dopo) if t == "css"]
+    prova("...nel CSS non resta un «/*» ne' un «*/»", (True, 0, 0),
+          (bool(stili), sum(x.count(b"/*") for x in stili),
+           sum(x.count(b"*/") for x in stili)))
+    prova("...i segni che la pagina legge dai commenti HTML (scritti dentro "
+          "le stringhe del codice) ci sono ancora", (True, vera.count(b"'<!--scheda:")),
+          (vera.count(b"'<!--scheda:") >= 5, dopo.count(b"'<!--scheda:")))
+    prova("...e il markup fuori dai blocchi e' lo stesso, byte per byte",
+          True, b"".join(
+              vera[a:b] for a, b in zip(
+                  [0] + [z for _, _, z in amb["_blocchi_pagina"](vera)],
+                  [a for _, a, _ in amb["_blocchi_pagina"](vera)] + [len(vera)]))
+          == b"".join(
+              dopo[a:b] for a, b in zip(
+                  [0] + [z for _, _, z in amb["_blocchi_pagina"](dopo)],
+                  [a for _, a, _ in amb["_blocchi_pagina"](dopo)] + [len(dopo)])))
+    if not shutil.which("node"):
+        salta("acorn legge gli stessi token prima e dopo il taglio",
+              "node non c'e'")
+        return
+    with tempfile.TemporaryDirectory() as banco:
+        nomi = {}
+        for nome, testo in (("banco.js", BANCO_PAGINA_LEGGERA.encode()),
+                            ("prima.html", vera), ("dopo.html", dopo)):
+            nomi[nome] = os.path.join(banco, nome)
+            with open(nomi[nome], "wb") as f:
+                f.write(testo)
+        r = subprocess.run(
+            ["node", nomi["banco.js"],
+             os.path.abspath(os.path.join("lingua", "attrezzi", "acorn.js")),
+             nomi["prima.html"], nomi["dopo.html"]],
+            capture_output=True, text=True, encoding="utf-8", timeout=300)
+    try:
+        esito = json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        print(r.stderr[-800:])
+        esito = {}
+    prova("acorn legge tutti i blocchi, prima e dopo (nessun errore)",
+          (True, []), (esito.get("blocchi", [0, 1])[0]
+                       == esito.get("blocchi", [0, 1])[1] >= 1,
+                       esito.get("errori", ["niente esito"])))
+    prova("...la fila dei token e' IDENTICA (almeno mezzo milione)",
+          (True, []), (esito.get("token", 0) >= 500000,
+                       esito.get("diversi", ["niente esito"])))
+    prova("...i commenti c'erano (almeno 3 MB) e dopo non ne resta uno",
+          (True, 0), (esito.get("byteCommenti", 0) >= 3000000,
+                      esito.get("commentiDopo", "niente esito")))
 
 
 def prove_richiesta_punti():
@@ -281643,6 +281870,7 @@ def main():
               prove_audit_tornata_tutto,
               prove_limiti_richieste,
               prove_revisione_cure,
+              prove_pagina_leggera,
               prove_audit_giro6,
               prove_audit_giro12,
               prove_ripubblica_p2p,

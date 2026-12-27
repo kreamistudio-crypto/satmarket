@@ -3370,6 +3370,15 @@ PROTEGGI_IFRAME = False
 # cestino) senza deploy. Poi si legge il journal e si riaccende.
 CSP_ATTIVA = True
 
+# LA PAGINA SENZA I COMMENTI (27 dic 2026, #119): il server serve
+# miniapp.html senza i commenti del codice (JavaScript e CSS), che sono
+# piu' di un terzo dei 10 MB: chi apre Barattolo scarica circa il 40% in
+# meno. Il file sul disco non cambia, e le righe restano le stesse.
+# NASCE ACCESA. Se dopo un deploy la pagina non parte e il journal non
+# dice perche': `PAGINA_SENZA_COMMENTI = False` qui, riavvio, e la
+# pagina torna a uscire com'e' sul disco.
+PAGINA_SENZA_COMMENTI = True
+
 # --- L'altra porta: il servizio nascosto Tor (ago 2026) --------------
 # L'indirizzo `.onion` da cui Barattolo si raggiunge anche da Tor, SENZA
 # schema e senza porta: e' un HOST e si confronta con l'header Host.

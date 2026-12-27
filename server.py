@@ -327,6 +327,9 @@ LEVE_MAI_DAL_PANNELLO = frozenset({
     # 🚦 sicurezza
     "MODALITA_COLLAUDO", "URL_PUBBLICO", "LINK_BOT", "PROVA_SOLO_IDS",
     "PROVA_APERTA", "ORE_INITDATA", "PROTEGGI_IFRAME", "CSP_ATTIVA",
+    # la pagina senza i commenti (#119): si legge quando la pagina si
+    # rilegge, cioe' all'avvio; il freno e' una riga nel config
+    "PAGINA_SENZA_COMMENTI",
     "ONION_HOST", "ONION_SEGNALE", "CONNETTORI_NEGOZIO_APERTI",
     # l'indirizzo del nodo che l'app mostra (audit 12, 19 dic 2026): dal
     # pannello un moderatore lo cambierebbe con quello di un nodo suo
@@ -160358,6 +160361,255 @@ def _privata_nella_pagina(grezzo: bytes, privata: bool) -> bytes:
 _RIGA_PROVA_PAGINA = b'<html lang="it">'
 
 
+# ===== LA PAGINA SENZA I COMMENTI (27 dic 2026, #119, revisione del
+# codice) =====
+# miniapp.html pesa 10 MB e si riscarica a ogni apertura (gli header
+# anti-cache non si toccano). Piu' di un terzo sono COMMENTI: 3,3 MB nel
+# JavaScript e 0,65 nel CSS. Servono a chi legge il sorgente, non al
+# telefono che lo scarica: la pagina compressa passa da 3,2 a circa 1,6
+# MB togliendoli. IL FILE NON SI TOCCA: il taglio lo fa il server, una
+# volta per rilettura (`_pagina_con_meta`), in due decimi di secondo.
+# COSA SI TOGLIE: i commenti dentro i blocchi `<script>` e `<style>`
+# INLINE. Il markup resta com'e', commenti HTML compresi: la pagina ne
+# usa alcuni come segni (`<!--scheda:...-->`), e pesano poco.
+# LE RIGHE RESTANO LE STESSE: un commento di dieci righe lascia dieci
+# a-capo, cosi' «errore alla riga 84.012» detto da un telefono si
+# ritrova nel file. Un commento `/* */` su una riga lascia uno spazio,
+# perche' `a/**/b` non diventi `ab`.
+# PERCHE' NON UNA REGEX: `//` e `/*` stanno anche nelle stringhe
+# ('https://...', accept="image/*"), nei template e nelle regex
+# (`/\/*$/`). Qui sotto c'e' un lettore vero, che salta stringhe,
+# template annidati e regex; per distinguere una regex da una divisione
+# guarda cosa c'e' PRIMA della «/», come fanno i lettori di JavaScript.
+# IL GIUDICE E' acorn, NON QUESTO CODICE: `prove_pagina_leggera` rilegge
+# con acorn ogni blocco prima e dopo il taglio, e la fila dei token deve
+# essere IDENTICA, senza un commento rimasto. Chi scrive in pagina un
+# JavaScript che questo lettore non capisce vede la prova rossa, non un
+# utente con l'app rotta.
+# LA LEVA `PAGINA_SENZA_COMMENTI` nasce ACCESA: `= False` nel config del
+# VPS e un riavvio, e la pagina torna a uscire com'e' sul disco. Idem,
+# da sola, se il taglio solleva o cambia il numero delle righe.
+try:
+    from config import PAGINA_SENZA_COMMENTI
+except ImportError:
+    PAGINA_SENZA_COMMENTI = True
+
+_JS_FERMA = re.compile(rb"""['"`/]""")
+_JS_FERMA_GRAFFE = re.compile(rb"""['"`/{}]""")
+_JS_STRINGA = {
+    39: re.compile(rb"[^'\\\n]*(?:\\[\s\S][^'\\\n]*)*'"),
+    34: re.compile(rb'[^"\\\n]*(?:\\[\s\S][^"\\\n]*)*"'),
+}
+_JS_REGEX = re.compile(
+    rb"(?:[^/\\\[\n]|\\[^\n]|\[(?:[^\]\\\n]|\\[^\n])*\])+/")
+_JS_MODELLO = re.compile(rb"`|\\[\s\S]|\$\{")
+_JS_FINE_RIGA = re.compile(rb"[\r\n]")
+_JS_PRIMA_DI_REGEX = frozenset(b"(,=:[!&|?{};+-*%<>~^")
+_JS_PAROLE_PRIMA_DI_REGEX = frozenset((
+    b"return", b"typeof", b"instanceof", b"in", b"of", b"new", b"delete",
+    b"void", b"throw", b"case", b"do", b"else", b"yield", b"await"))
+_JS_BIANCHI = frozenset(b" \t\r\n")
+
+
+def _js_di_nome(c: int) -> bool:
+    """Il byte puo' stare in un nome o in un numero? (Sopra 127 e' un
+    pezzo di lettera accentata in UTF-8: si'.)"""
+    return (c >= 128 or c == 95 or c == 36 or 48 <= c <= 57
+            or 65 <= c <= 90 or 97 <= c <= 122)
+
+
+def _js_regex_qui(t: bytes, p: int, commenti: list) -> bool:
+    """La «/» in `p` apre una regex (True) o e' una divisione (False)?
+    Lo dice quel che c'e' PRIMA, saltando spazi e commenti gia' trovati:
+    dopo un nome, un numero, `)` o `]` si divide; dopo un operatore,
+    una parentesi aperta o `return` e simili comincia una regex. PURA."""
+    q = p - 1
+    k = len(commenti) - 1
+    while q >= 0:
+        if t[q] in _JS_BIANCHI:
+            q -= 1
+        elif k >= 0 and commenti[k][1] == q + 1:
+            q = commenti[k][0] - 1
+            k -= 1
+        else:
+            break
+    if q < 0:
+        return True
+    c = t[q]
+    if c in (43, 45) and q > 0 and t[q - 1] == c:      # «x++ / 2»
+        return False
+    if c in _JS_PRIMA_DI_REGEX:
+        return True
+    if c in (41, 93, 39, 34, 96, 46):                  # ) ] ' " ` .
+        return False
+    if _js_di_nome(c):
+        f = q + 1
+        while q >= 0 and _js_di_nome(t[q]):
+            q -= 1
+        return t[q + 1:f] in _JS_PAROLE_PRIMA_DI_REGEX
+    return True
+
+
+def _commenti_js(t: bytes) -> list:
+    """[(inizio, fine)] dei commenti di un blocco JavaScript, saltando
+    stringhe, template (anche annidati: `a ${b ? `c` : d} e`) e regex.
+    PURA. Non giudica se il codice e' valido: quello lo fa acorn nelle
+    prove."""
+    commenti = []
+    graffe = []          # una voce per ogni «${» aperto: le sue graffe
+    pos, n = 0, len(t)
+    nel_modello = False
+    while pos < n:
+        if nel_modello:
+            m = _JS_MODELLO.search(t, pos)
+            if not m:
+                break
+            pos = m.end()
+            c = t[m.start()]
+            if c == 96:                       # ` chiude il template
+                nel_modello = False
+            elif c == 36:                     # ${ apre un'espressione
+                graffe.append(0)
+                nel_modello = False
+            continue
+        m = (_JS_FERMA_GRAFFE if graffe else _JS_FERMA).search(t, pos)
+        if not m:
+            break
+        p = m.start()
+        c = t[p]
+        if c == 47:                           # /
+            d = t[p + 1] if p + 1 < n else 0
+            if d == 47:
+                f = _JS_FINE_RIGA.search(t, p + 2)
+                f = f.start() if f else n
+                commenti.append((p, f))
+                pos = f
+            elif d == 42:
+                f = t.find(b"*/", p + 2)
+                f = n if f < 0 else f + 2
+                commenti.append((p, f))
+                pos = f
+            elif _js_regex_qui(t, p, commenti):
+                r = _JS_REGEX.match(t, p + 1)
+                pos = r.end() if r else p + 1
+            else:
+                pos = p + 1
+        elif c == 96:
+            nel_modello = True
+            pos = p + 1
+        elif c == 123:
+            graffe[-1] += 1
+            pos = p + 1
+        elif c == 125:
+            if graffe[-1] == 0:               # la } che chiude il ${
+                graffe.pop()
+                nel_modello = True
+            else:
+                graffe[-1] -= 1
+            pos = p + 1
+        else:
+            s = _JS_STRINGA[c].match(t, p + 1)
+            pos = s.end() if s else p + 1
+    return commenti
+
+
+_CSS_FERMA = re.compile(rb"""["']|/\*|[uU][rR][lL]\(""")
+_CSS_URL = re.compile(rb"""\s*(?:["']|[^)]*\))""")
+
+
+def _commenti_css(t: bytes) -> list:
+    """[(inizio, fine)] dei commenti di un blocco CSS, saltando le
+    stringhe e gli `url(...)` senza virgolette. PURA."""
+    commenti = []
+    pos, n = 0, len(t)
+    while pos < n:
+        m = _CSS_FERMA.search(t, pos)
+        if not m:
+            break
+        p = m.start()
+        c = t[p]
+        if c == 47:
+            f = t.find(b"*/", p + 2)
+            f = n if f < 0 else f + 2
+            commenti.append((p, f))
+            pos = f
+        elif c in (34, 39):
+            s = _JS_STRINGA[c].match(t, p + 1)
+            pos = s.end() if s else p + 1
+        else:
+            u = _CSS_URL.match(t, m.end())
+            # url("...") e url('...'): la stringa la salta il giro dopo
+            pos = (u.end() - 1 if u and t[u.end() - 1] in (34, 39)
+                   else u.end() if u else m.end())
+    return commenti
+
+
+_BLOCCO_PAGINA = re.compile(rb"<(script|style)\b([^>]*)>", re.I)
+
+
+def _blocchi_pagina(pagina: bytes) -> list:
+    """[(tipo, inizio, fine)] dei blocchi INLINE da ripulire: 'css' per
+    `<style>`, 'js' per `<script>` senza `src=` e senza un `type` che
+    non sia JavaScript (un JSON-LD non e' codice). PURA."""
+    blocchi = []
+    basso = pagina.lower()
+    pos = 0
+    while True:
+        m = _BLOCCO_PAGINA.search(pagina, pos)
+        if not m:
+            return blocchi
+        tipo = m.group(1).lower()
+        fine = basso.find(b"</" + tipo, m.end())
+        if fine < 0:
+            return blocchi
+        attributi = m.group(2).lower()
+        if tipo == b"style":
+            blocchi.append(("css", m.end(), fine))
+        elif b"src=" not in attributi and (
+                b"type=" not in attributi or b"javascript" in attributi
+                or b"module" in attributi):
+            blocchi.append(("js", m.end(), fine))
+        pos = fine
+
+
+def _pagina_senza_commenti(pagina: bytes) -> bytes:
+    """La pagina coi commenti JS e CSS tolti dai blocchi inline, e le
+    STESSE righe: ogni commento lascia i suoi a-capo, e un `/* */` su
+    una riga lascia uno spazio. PURA."""
+    fette, pos = [], 0
+    for tipo, a, z in _blocchi_pagina(pagina):
+        t = pagina[a:z]
+        for i, f in (_commenti_js(t) if tipo == "js" else _commenti_css(t)):
+            fette.append(pagina[pos:a + i])
+            righe = t.count(b"\n", i, f)
+            if righe:
+                fette.append(b"\n" * righe)
+            elif t[i + 1] == 42:
+                fette.append(b" ")
+            pos = a + f
+    fette.append(pagina[pos:])
+    return b"".join(fette)
+
+
+def _pagina_leggera(grezzo: bytes, accesa: bool) -> bytes:
+    """La porta del taglio, con le due cinture: a leva spenta, se il
+    lettore solleva o se le righe non tornano, la pagina esce COM'E' SUL
+    DISCO e lo si dice nel journal. Mai una pagina a meta'."""
+    if accesa is not True:
+        return grezzo
+    try:
+        leggera = _pagina_senza_commenti(grezzo)
+    except Exception as e:
+        print(f"⚠️ [pagina] il taglio dei commenti e' caduto "
+              f"({type(e).__name__}: {e}): la pagina esce intera", flush=True)
+        return grezzo
+    if leggera.count(b"\n") != grezzo.count(b"\n"):
+        print("⚠️ [pagina] dopo il taglio dei commenti le righe non "
+              "tornano: la pagina esce intera", flush=True)
+        return grezzo
+    return leggera
+
+
 def _prova_nella_pagina(grezzo: bytes, prova: bool) -> bytes:
     """PURA, come le sue gemelle: a lista vuota (la produzione) la pagina
     esce IDENTICA, senza nemmeno cercare. Una riga che manca o c'e' due
@@ -160421,17 +160673,19 @@ def _monta_pagina(p: dict, meta: str, titolo: str, corpo: str,
 def _pagina_con_meta(meta: str, titolo: str = "",
                      corpo: str = "") -> HTMLResponse:
     """miniapp.html coi suoi pezzi infilati nelle tre fessure. Il file
-    si legge UNA volta e resta in memoria gia' spezzato: sono quasi
-    900 KB, e rileggerli a ogni richiesta su un VPS piccolo
-    mono-processo si sentirebbe. Il timbro e' (mtime, size), cosi' in
-    sviluppo basta salvare il file perche' la pagina cambi senza
-    riavviare nulla.
+    si legge UNA volta e resta in memoria gia' spezzato: sono 10 MB
+    (erano quasi 900 KB quando questa riga e' nata), e rileggerli a
+    ogni richiesta su un VPS piccolo mono-processo si sentirebbe. Il
+    timbro e' (mtime, size), cosi' in sviluppo basta salvare il file
+    perche' la pagina cambi senza riavviare nulla.
 
-    Si lavora sui BYTE e non sul testo: la pagina deve uscire IDENTICA
-    a com'e' sul disco, e la modalita' testo normalizzerebbe i
-    fine-riga — quindici KB di differenza su cio' che scarica ogni
-    utente, come effetto collaterale di un ornamento. Nemmeno per
-    sbaglio.
+    Si lavora sui BYTE e non sul testo: la modalita' testo
+    normalizzerebbe i fine-riga — quindici KB di differenza su cio' che
+    scarica ogni utente, come effetto collaterale di un ornamento.
+    Nemmeno per sbaglio. DAL 27 DIC 2026 (#119) LA PAGINA NON ESCE PIU'
+    IDENTICA AL DISCO, e stavolta apposta: esce senza i commenti del
+    codice, che erano piu' di un terzo dei byte (`_pagina_leggera`,
+    sopra). Le righe restano le stesse.
 
     IL NOME NON CAMBIA anche adesso che gli argomenti sono tre, ed e'
     voluto: la sentinella delle rotte pubbliche in prove.py cerca
@@ -160461,6 +160715,9 @@ def _pagina_con_meta(meta: str, titolo: str = "",
         grezzo = _privata_nella_pagina(grezzo, bool(PROVA_SOLO_IDS) and not PROVA_APERTA)
         # il vestito del collaudo: la lista piena basta, aperta o no
         grezzo = _prova_nella_pagina(grezzo, bool(PROVA_SOLO_IDS))
+        # ...e per ultimi via i commenti (#119): chi sta sopra ha lavorato
+        # sul file com'e' sul disco, e le fessure stanno nel markup
+        grezzo = _pagina_leggera(grezzo, PAGINA_SENZA_COMMENTI)
         # Le print di allarme vivono dentro _spezza_pagina, cioe'
         # dentro QUESTO ramo: fuori sarebbero una riga di log per
         # richiesta.
