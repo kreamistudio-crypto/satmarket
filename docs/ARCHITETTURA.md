@@ -36722,7 +36722,11 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   dall'app parte lo stesso. Il client la chiede ogni
   `CHATSC_NOVITA_OGNI` battiti del polso (30 s) ad app in vista
   (`chatScNovitaP2P`), tiene la risposta in `p2pChatScUltimi` e la
-  confronta con `vistoFino` del cassetto (`chatScNonLettoP2P`), che
+  confronta con `chatScVistoFinoP2P` (`chatScNonLettoP2P`): il più
+  avanti fra `vistoFino` del cassetto e il segno che il SERVER ha già
+  (`letture.visto_fino`, lo scrive `_chat_spunte`) e ridice, dal 27 dic
+  2026 (#116), in `visti` di questa domanda e in `visto_mio` del ritiro
+  (`_chat_visto_mio`): Tor Browser il cassetto lo butta. `vistoFino`
   `chatScVistoP2P` porta al segnalibro quando la chat è aperta davanti.
   Il segno: `chatScSegnoCardP2P` nella card di `rigaScambioP2P`, e lo
   stesso `.scambi-dot` di «tocca a te» (`aggiornaPallinoScambiP2P`: `n`
@@ -37422,6 +37426,11 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   vecchie) e risponde `nuovi`. (c) LA PORTA RESTA: /api/me porta anche
   `avvisi_app_tutti`, e la fascia, senza avvisi nuovi ma con la lista
   non vuota, resta come riga quieta «📬 I tuoi avvisi · Apri ›».
+  DAL 27 DIC 2026 (#116) letto vuol dire anche AVUTO DAVANTI: una riga
+  ferma nello schermo per `AVVISO_VISTO_MS` (`avvisiAppGuarda`,
+  `avvisoAppDavanti` pura) parte in `{ids: [...]}`; il conto scende
+  subito, la scritta «Nuovo» alla prossima apertura. Pagina nascosta o
+  un cartello sopra il foglio: si aspetta.
   (d) IL DM A CHI NON HA TELEGRAM (stesso giorno, secondo giro):
   `notifica`, per i soli `tg_id < 0`, passa al DM il testo e i bottoni
   di `_avviso_senza_telegram`: ogni `LINK_BOT[/app]?startapp=<parola>`

@@ -25358,7 +25358,7 @@ document.getElementById('cartello')?.remove();</script>
        a chi entra solo da Nostr ogni avviso resta anche qui, perche' il
        DM puo' non arrivargli. Lo aprono la fascia dell'apertura e la
        riga nel cassetto 🔔 Avvisi del Profilo (`apriAvvisiApp`). -->
-  <div class="sheet" id="avvisiAppSheet" role="dialog" aria-modal="true" aria-label="I tuoi avvisi">
+  <div class="sheet" id="avvisiAppSheet" role="dialog" aria-modal="true" aria-label="I tuoi avvisi" onscroll="avvisiAppGuarda()">
     <div class="grab"></div>
     <h3>📬 I tuoi avvisi</h3>
     <div id="avvisiAppTesta"></div>
@@ -47020,10 +47020,11 @@ function testoAvvisoApp(testo, casa, qui){
 }
 /* PURA: la lista del foglio. Il testo e' testo (si scappa tutto), e un
    bottone e' un link solo se e' un indirizzo web.
-   UN AVVISO RESTA «NUOVO» FINCHE' NON LO SI TOCCA (4 dic 2026): aprire
-   la lista non li segna piu' tutti letti — chi ne aveva tre e ne
-   guardava uno perdeva il segno sugli altri due. Il tocco (sulla riga,
-   su un suo bottone, su un suo link) lo segna: `avvisoAppLetto`. */
+   UN AVVISO RESTA «NUOVO» FINCHE' NON LO SI LEGGE. Aprire la lista non
+   li segna tutti letti (4 dic 2026): chi ne aveva tre e ne guardava uno
+   perdeva il segno sugli altri due. Li segna il tocco (sulla riga, su un
+   suo bottone, su un suo link: `avvisoAppLetto`) o l'averli avuti
+   davanti agli occhi (27 dic 2026: `avvisiAppGuarda`). */
 function listaAvvisiApp(avvisi, casa, qui){
   if (casa === undefined) casa = dominioPubblico;
   if (qui === undefined) qui = quiAvvisi();
@@ -47058,7 +47059,7 @@ function avvisoAppSpegni(riga){
 }
 function avvisoAppLetto(riga){
   const id = avvisoAppSpegni(riga);
-  if (!id) return;
+  if (!id || avvisiAppVisti.has(id)) return;   // gia' segnato e contato
   myAvvisiAppNuovi = Math.max(0, myAvvisiAppNuovi - 1);
   renderFasciaAvvisi();
   renderTastoAvvisiTutti();
@@ -47069,6 +47070,55 @@ function avvisoAppLetto(riga){
        headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
        body: JSON.stringify({id})}).catch(()=>{});
   } catch(e) {}
+}
+/* LETTO VUOL DIRE AVUTO DAVANTI (27 dic 2026, #116, dal campo: «quando si
+   leggono le notifiche rimangono sempre come da leggere»). Dal 4 dic
+   serviva TOCCARE ogni avviso, e nessuno tocca una cosa che ha gia'
+   letto. Adesso basta che la riga resti ferma nello schermo un secondo
+   (scorrere fa ripartire il conto); quelle piu' in basso, mai viste,
+   restano nuove. A foglio aperto la scritta «Nuovo» e il tasto in cima
+   non si muovono, per non far saltare la lista sotto il dito: il conto
+   della fascia scende subito, la scritta se ne va alla prossima apertura. */
+const AVVISO_VISTO_MS = 1000;
+let avvisiAppVisti = new Set();    // gli id gia' mandati, da quando la lista e' aperta
+let avvisiAppTimer = null;
+/* PURA: la riga sta nella finestra fra `su` e `giu`? Piu' di meta' sua, o
+   della finestra se la riga e' piu' alta */
+function avvisoAppDavanti(r, su, giu){
+  const finestra = giu - su;
+  if (!r || !(r.height > 0) || !(finestra > 0)) return false;
+  return Math.min(r.bottom, giu) - Math.max(r.top, su) >= Math.min(r.height, finestra) * 0.6;
+}
+function avvisiAppGuarda(){
+  clearTimeout(avvisiAppTimer);
+  avvisiAppTimer = setTimeout(avvisiAppSegnaVisti, AVVISO_VISTO_MS);
+}
+async function avvisiAppSegnaVisti(){
+  const foglio = el('avvisiAppSheet'), corpo = el('avvisiAppCorpo');
+  if (!foglio || !corpo || !foglio.classList.contains('open')) return;
+  if (document.visibilityState === 'hidden') { avvisiAppGuarda(); return; }
+  const f = foglio.getBoundingClientRect();
+  const su = Math.max(f.top, 0), giu = Math.min(f.bottom, window.innerHeight);
+  /* un cartello sopra il foglio (da Tor il benvenuto torna a ogni avvio): si aspetta che se ne vada */
+  const sopra = document.elementFromPoint((f.left + f.right) / 2, (su + giu) / 2);
+  if (sopra && !foglio.contains(sopra)) { avvisiAppGuarda(); return; }
+  const qui = avvisiAppVisti;
+  const ids = Array.prototype.slice.call(corpo.querySelectorAll('[data-avviso]'))
+    .filter(r => avvisoAppDavanti(r.getBoundingClientRect(), su, giu))
+    .map(r => Number(r.getAttribute('data-avviso'))).filter(id => id > 0 && !qui.has(id));
+  if (!ids.length) return;
+  ids.forEach(id => qui.add(id));
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi/letti`,
+      {method:'POST', keepalive:true,
+       headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({ids})});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    myAvvisiAppNuovi = Math.min(myAvvisiAppNuovi, Number(d.nuovi) || 0);
+  } catch(e) { ids.forEach(id => qui.delete(id)); return; }   // si ritenta al prossimo scorrere o aprire
+  renderFasciaAvvisi();
+  if (el('avvisiBlocco')) renderAvvisi();
 }
 /* «✓ SEGNA TUTTI COME LETTI» (4 dic 2026, cantiere prova-tor, terzo
    giro; testo scelto da Andrea fra due). Da quando un avviso resta
@@ -47124,8 +47174,11 @@ async function apriAvvisiApp(){
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { corpo.innerHTML = `<div class="hint">${esc(d.detail || 'Non ci sono riuscito, riprova')}</div>`; return; }
     corpo.innerHTML = listaAvvisiApp(d.avvisi);
-    /* (4 dic 2026) aprire la lista non segna piu' niente: i conti sono
-       quelli del server, e la porta resta finche' c'e' un avviso */
+    /* (4 dic 2026) aprire la lista non segna niente da solo: i conti sono
+       quelli del server, e la porta resta finche' c'e' un avviso. Segna
+       quel che resta davanti agli occhi (`avvisiAppGuarda`) */
+    avvisiAppVisti = new Set();
+    avvisiAppGuarda();
     myAvvisiAppNuovi = Number(d.nuovi) || 0;
     myAvvisiAppTutti = Array.isArray(d.avvisi) ? d.avvisi.length : 0;
   } catch(e) { corpo.innerHTML = '<div class="hint">Rete assente: riprova</div>'; return; }
@@ -159542,6 +159595,7 @@ let p2pChatScUltimoGiro = {};     // ordine -> quando si e' ritirato l'ultima vo
 let p2pChatScModTentato = {};     // ordine -> quando si e' provato a dare la chiave ai moderatori
 let p2pChatScSpenta = false;      // il server ha detto che la leva e' spenta
 let p2pChatScUltimi = {};         // ordine -> il numero dell'ultimo messaggio dell'altra persona (dal server)
+let p2pChatScVisti = {};          // ordine -> fin dove ho gia' visto, per il SERVER (27 dic 2026, #116)
 let p2pChatScNovitaInVolo = null;
 let p2pChatScBattiti = 0;
 const CHATSC_NOVITA_OGNI = 6;     // un giro del pallino ogni sei battiti del polso: 30 secondi
@@ -160570,12 +160624,19 @@ function contattaNome(v){
   if (!v) return 'l\'altra persona';
   return v.tipo === 'richiesta' ? (v.mia ? 'chi offre' : 'chi cerca') : (v.mia ? 'chi chiede' : 'chi vende');
 }
-/* PURA: la conversazione ha un messaggio dell'altra persona che su questo
-   dispositivo non e' ancora stato aperto? (il numero dal server, il
-   segno di «visto» dal cassetto) */
-function contattaNonLetta(id){
+/* FIN DOVE HO VISTO QUESTA CHAT (27 dic 2026, #116, dal campo: «ogni volta
+   che si entra da Tor i messaggi sono tutti da leggere»). Il segno stava
+   solo nel cassetto di questo browser, e Tor Browser il cassetto lo butta
+   a ogni chiusura. Il server lo sa gia' (glielo dice il ritiro, per le
+   spunte) e ora lo rimanda: vale il piu' avanti dei due, cosi' una chat
+   letta sul telefono e' letta anche sul computer */
+function chatScVistoFinoP2P(id){
   const c = chatScDiP2P(id);
-  return (p2pChatScUltimi[id] | 0) > ((c && c.vistoFino) | 0);
+  return Math.max((c && c.vistoFino) | 0, p2pChatScVisti[id] | 0);
+}
+/* la conversazione ha un messaggio dell'altra persona non ancora aperto? */
+function contattaNonLetta(id){
+  return (p2pChatScUltimi[id] | 0) > chatScVistoFinoP2P(id);
 }
 /* PURA: quante PERSONE mi hanno scritto e non ho letto */
 function contattaNonLette(){
@@ -160927,6 +160988,7 @@ function chatScButtaP2P(id){
   delete p2pChatScUltimoGiro[id];
   delete p2pChatScModTentato[id];
   delete p2pChatScUltimi[id];
+  delete p2pChatScVisti[id];
 }
 /* PURA: la chat ha senso per questa riga? Dalla presa — la controparte
    si conosce — a quando chi vende ha liberato i sats o lo scambio e'
@@ -161076,8 +161138,8 @@ function chatScCercaControparteP2P(id){
    Sulla card dello scambio e sul pallino di «I miei scambi» (lo stesso
    di «tocca a te»: `aggiornaPallinoScambiP2P`). Si accende quando
    l'ultimo messaggio dell'altra persona che il SERVER conosce e' oltre
-   l'ultimo che su questo dispositivo si e' APERTO (`vistoFino`, nel
-   cassetto), e si spegne aprendo la chat. A dirlo e' una domanda
+   l'ultimo che si e' APERTO (`chatScVistoFinoP2P`: il cassetto o il
+   server, il piu' avanti), e si spegne aprendo la chat. A dirlo e' una domanda
    leggera (`/api/p2p/chat/novita`) ogni mezzo minuto ad app in vista:
    una per tutti gli scambi, che NON ritira niente e non dice al server
    «sto guardando» — chi ha l'app aperta su un'altra pagina l'avviso
@@ -161089,8 +161151,7 @@ function chatScNonLettoP2P(o){
      stanno altrove — la chat non si apre, quindi il pallino non si
      spegnerebbe mai. La' non si accende. */
   if (!chatScTradeP2P(o)) return false;
-  const c = chatScDiP2P(o.id);
-  return (p2pChatScUltimi[o.id] | 0) > ((c && c.vistoFino) | 0);
+  return (p2pChatScUltimi[o.id] | 0) > chatScVistoFinoP2P(o.id);
 }
 function chatScNonLettiP2P(){
   const righe = ordiniP2P();
@@ -161164,14 +161225,20 @@ function chatScNovitaP2P(){
     if (d.spenta_contatta) contattaSpegni();
     else if (cont.length) {
       const primaC = contattaNonLette();
-      for (const id of cont) if (ids.indexOf(id) >= 0) p2pChatScUltimi[id] = ((d.ultimi || {})[id]) | 0;
+      for (const id of cont) if (ids.indexOf(id) >= 0) {
+        p2pChatScUltimi[id] = ((d.ultimi || {})[id]) | 0;
+        p2pChatScVisti[id] = ((d.visti || {})[id]) | 0;
+      }
       if (contattaNonLette() !== primaC) contattaSegna();
     }
     if (d.spenta) { chatScSpegniP2P(); return; }
     const prima = ids.filter(id => chatScNonLettoP2P(chatScRigaP2P(id))).join(',');
     /* la parola del server e' quella che vale: uno scambio che non
        nomina (la chat non e' aperta per me) torna a zero */
-    for (const id of ids) p2pChatScUltimi[id] = ((d.ultimi || {})[id]) | 0;
+    for (const id of ids) {
+      p2pChatScUltimi[id] = ((d.ultimi || {})[id]) | 0;
+      p2pChatScVisti[id] = ((d.visti || {})[id]) | 0;
+    }
     if (ids.filter(id => chatScNonLettoP2P(chatScRigaP2P(id))).join(',') !== prima) chatScSegnaP2P();
   }).catch(() => {}).finally(() => { p2pChatScNovitaInVolo = null; });
   return p2pChatScNovitaInVolo;
@@ -161635,6 +161702,10 @@ function chatScRitiraP2P(id){
     esito.c.spunte = spunteDalServerChatScP2P(d.spunte);
     /* RISPOSTE E REAZIONI (7 dic 2026): la leva la dice il server */
     esito.c.risposte = d.risposte === true;
+    /* (27 dic 2026, #116) un browser che riparte da zero ritrova dal
+       server fin dove avevo visto: il conto del richiamo parte da li' */
+    p2pChatScVisti[id] = d.visto_mio | 0;
+    esito.c.vistoFino = Math.max(esito.c.vistoFino | 0, p2pChatScVisti[id]);
     chatScScriviP2P(id, esito.c);
     if (esito.adottata) scrivi('chiave ritrovata dalla copia sigillata, la chat continua qui');
     rileggi = !!esito.rileggi;

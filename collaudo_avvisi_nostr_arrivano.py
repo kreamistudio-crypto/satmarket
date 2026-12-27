@@ -469,6 +469,34 @@ def main():
     con.execute("UPDATE avvisi_app SET letto=0 WHERE id=?", (ora[0],))
     con.commit()
     con.close()
+    # LETTI PERCHE' VISTI (27 dic 2026, #116): la pagina manda `ids`
+    SRV._avviso_in_app(CON_LISTA, "di un altro, e basta")
+    SRV._avviso_in_app(SENZA, "visto senza toccarlo")
+    SRV._avviso_in_app(SENZA, "piu' in basso, mai visto")
+    con = SRV.db()
+    ora = [r[0] for r in con.execute(
+        "SELECT id FROM avvisi_app WHERE tg_id=? ORDER BY id", (SENZA,))]
+    altrui = con.execute("SELECT id FROM avvisi_app WHERE tg_id=?",
+                         (CON_LISTA,)).fetchone()[0]
+    con.close()
+    prova("«letti» con `ids`: i miei che ho avuto davanti, non gli altri miei e "
+          "non quello di un altro", [1, [1, 1, 0], 0],
+          [letti({"ids": [ora[0], ora[1], altrui]}),
+           [r[0] for r in SRV.db().execute(
+               "SELECT letto FROM avvisi_app WHERE tg_id=? ORDER BY id", (SENZA,))],
+           SRV.db().execute("SELECT letto FROM avvisi_app WHERE id=?",
+                            (altrui,)).fetchone()[0]])
+    prova("...una lista storta e' un 400, e non vuol MAI dire «tutti»",
+          [400] * 6 + [1],
+          [letti({"ids": x}) for x in ([], "tutti", [True], ["3"], [0],
+                                       list(range(1, SRV.AVVISI_APP_MAX + 2)))]
+          + [asyncio.run(SRV.miei_avvisi_app())["nuovi"]])
+    con = SRV.db()
+    con.execute("DELETE FROM avvisi_app WHERE id IN (?,?) OR tg_id=?",
+                (ora[1], ora[2], CON_LISTA))
+    con.execute("UPDATE avvisi_app SET letto=0 WHERE id=?", (ora[0],))
+    con.commit()
+    con.close()
     prova("«letti» senza corpo (una pagina di prima): tutti, come sempre. "
           "Zero nuovi, e l'avviso resta nella lista", [0, 0, 1],
           [letti(None), asyncio.run(SRV.miei_avvisi_app())["nuovi"],

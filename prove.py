@@ -109383,6 +109383,7 @@ function archivioModP2P(){ return ARCH; }
 /* ---- IL POSTINO DI CARTONE: le stesse rotte, in memoria. Il postino
    VERO gira in `collaudo_chat_scambio`; qui serve a vedere cosa il
    telefono gli manda, e a fargli fare il furbo ---- */
+const VISTI = {};     // ordine+persona -> il suo segno di «visto», come `letture.visto_fino`
 const srv = {buste: [], n: 0, parti: {}, vivo: true, giro: 1, moderatori: [], chiamate: [], perso: false,
              spenta: false};
 async function fetch(url, opz){
@@ -109392,7 +109393,7 @@ async function fetch(url, opz){
   const rispondi = (codice, d) => ({ok: codice === 200, status: codice, json: async () => d});
   /* il pallino: l'ultimo messaggio dell'ALTRA parte, senza segnare niente */
   if (url.endsWith('/novita')) {
-    const ultimi = {}, finite = [];
+    const ultimi = {}, visti = {}, finite = [];
     for (const o of corpo.ordini) {
       /* FINITA: lo scambio non e' piu' in corso per una sua parte, o il postino non lo conosce */
       if (!srv.parti[o] || (srv.parti[o].indexOf(io) >= 0 && !srv.vivo)) { finite.push(o); continue; }
@@ -109400,8 +109401,10 @@ async function fetch(url, opz){
       /* (8 dic 2026) una busta silenziosa — una reazione — non e' un messaggio */
       ultimi[o] = Math.max(0, ...srv.buste.filter(b => b.ordine === o && b.tipo === 'msg' && b.da !== io
                                                  && !b.muta).map(b => b.n));
+      visti[o] = VISTI[o + io] || 0;
     }
-    return rispondi(200, {ok: true, spenta: srv.spenta, ultimi: srv.spenta ? {} : ultimi, finite: finite});
+    return rispondi(200, {ok: true, spenta: srv.spenta, ultimi: srv.spenta ? {} : ultimi,
+                          visti: srv.spenta ? {} : visti, finite: finite});
   }
   const parti = srv.parti[corpo.ordine] || [];
   if (url.endsWith('/p2p/moderazione/chat'))
@@ -109417,7 +109420,10 @@ async function fetch(url, opz){
                                  {ok: true, aperta: false, finita: true, giro: srv.giro});
   if (url.endsWith('/leggi')) {
     const perso = srv.perso && corpo.dopo > 0;
-    return rispondi(200, {ok: true, aperta: true, giro: srv.giro, perso: perso,
+    /* (27 dic 2026, #116) il segno di «visto» di chi chiede: se ne va col cassetto */
+    const mio = corpo.ordine + io;
+    VISTI[mio] = perso ? 0 : Math.max(VISTI[mio] || 0, corpo.visto | 0);
+    return rispondi(200, {ok: true, aperta: true, giro: srv.giro, perso: perso, visto_mio: VISTI[mio],
       buste: srv.buste.filter(b => b.ordine === corpo.ordine && b.giro === srv.giro
                                    && b.tipo !== 'mod' && (b.tipo !== 'chiave' || b.da === io)
                                    && b.n > (perso ? 0 : corpo.dopo))
@@ -109523,7 +109529,25 @@ su('b'); p2pChatScUltimi = {}; await chatScNovitaP2P();
 out.accendeLAltro = chatScNonLettoP2P(disp.b.ordini[ORD]);
 p2pOrdineAperto = ORD; await chatScRitiraP2P(ORD); p2pOrdineAperto = '';
 out.poiSiSpegne = chatScNonLettoP2P(disp.b.ordini[ORD]);
-p2pChatScUltimi = {};
+/* IL BROWSER SENZA MEMORIA (27 dic 2026, #116, dal campo: «ogni volta che si
+   entra da Tor i messaggi sono tutti da leggere»): stesso profilo, cassetto
+   vuoto. La domanda del pallino, da sola, non accende niente; un messaggio
+   NUOVO accende ancora; e il ritiro rimette il segno nel cassetto */
+await chatScRitiraP2P(ORD);                     // il «visto» arriva al server
+const memoriaB = disp.b.magazzino[chiaveP2P(CHATSC_CHIAVE)];
+delete disp.b.magazzino[chiaveP2P(CHATSC_CHIAVE)]; p2pChatScUltimi = {}; p2pChatScVisti = {};
+await chatScNovitaP2P();
+const vuoto = chatScDiP2P(ORD);
+out.senzaMemoria = [vuoto === null, p2pChatScUltimi[ORD] > 0, chatScNonLettoP2P(disp.b.ordini[ORD])];
+await giro('b');
+out.senzaMemoriaRitira = [chatScDiP2P(ORD).msgs.filter(m => !m.mio).length > 0, chatScDaLeggereP2P(chatScDiP2P(ORD)),
+                          chatScNonLettoP2P(disp.b.ordini[ORD])];
+srv.buste.push({n: srv.n + 1, ordine: ORD, giro: srv.giro, da: 222, tipo: 'msg', per: '', busta: 'x'});
+await chatScNovitaP2P();
+out.senzaMemoriaNuovo = chatScNonLettoP2P(disp.b.ordini[ORD]);
+srv.buste.pop();
+disp.b.magazzino[chiaveP2P(CHATSC_CHIAVE)] = memoriaB;
+p2pChatScUltimi = {}; p2pChatScVisti = {};
 /* le frasi del profilo: la chiusa dei recapiti diventa quella della chat */
 out.frasi = ['esterno', 'anonimo_prima', ''].map(m =>
   chatScParlarviP2P(testoContropartePerMotivoP2P(m), true).endsWith(" Per parlarvi c'è la chat qui sotto."));
@@ -110061,7 +110085,7 @@ def prove_chat_scambio():
               "_parti_ordine_mercatino", "_parti_chat"):
         exec(_senza_prosa(pezzo(f)), amb)
     for f in ("_chat_p2p_stato", "_chat_p2p_ritira", "_chat_p2p_posa", "_chat_p2p_avviso",
-              "_chat_p2p_novita"):
+              "_chat_visto_mio", "_chat_p2p_novita"):
         exec(_senza_prosa(pezzo(f)), amb)
     stato, ritira = amb["_chat_p2p_stato"], amb["_chat_p2p_ritira"]
     posa, avviso = amb["_chat_p2p_posa"], amb["_chat_p2p_avviso"]
@@ -110156,6 +110180,15 @@ def prove_chat_scambio():
     prova("IL PALLINO: a chi compra il numero dell'ultimo messaggio di chi vende; a chi vende, "
           "che non ne ha ricevuti, zero", ({o: 7}, {o: 0}),
           (nov(con, cc, A, [o])["ultimi"], nov(con, cc, B, [o])["ultimi"]))
+    # FIN DOVE HA GIA' VISTO (27 dic 2026, #116): per il telefono che ha
+    # perso la memoria. E' il segno di chi chiede, mai quello dell'altro
+    prova("...e gli ridice fin dove aveva gia' visto LUI: niente ancora per nessuno dei due",
+          ({o: 0}, {o: 0}), (nov(con, cc, A, [o])["visti"], nov(con, cc, B, [o])["visti"]))
+    cc.execute("UPDATE letture SET visto_fino=7 WHERE ordine=? AND tg_id=?", (o, A))
+    prova("...visto da chi compra: torna a chi compra e non a chi vende; un estraneo non sa niente",
+          ({o: 7}, {o: 0}, {}), (nov(con, cc, A, [o])["visti"], nov(con, cc, B, [o])["visti"],
+                                 nov(con, cc, X, [o])["visti"]))
+    cc.execute("UPDATE letture SET visto_fino=0 WHERE ordine=? AND tg_id=?", (o, A))
     prova("...senza spostare nessun segnalibro: non e' un ritiro, e non dice «sta guardando»",
           letture_prima, [tuple(x) for x in cc.execute("SELECT * FROM letture ORDER BY ordine, tg_id")])
     prova("...uno scambio di cui non si e' parte, o dove la chat non e' aperta, non compare",
@@ -110204,7 +110237,8 @@ def prove_chat_scambio():
     prova("...la rotta le manda sempre, anche a leva spenta", True,
           # (16 ott 2026, chat-mercatino) due giri, scambi e ordini, ognuno con la sua leva
           'pezzo = _chat_p2p_novita(con, cc, user["id"], quali, accesa)' in blocco_srv
-          and '"ultimi": corpo["ultimi"], "finite": corpo["finite"]},' in blocco_srv)
+          and '"ultimi": corpo["ultimi"], "visti": corpo["visti"],\n' in blocco_srv
+          and '"finite": corpo["finite"]},' in blocco_srv)
     o3 = "c4a70000-0000-4000-8000-0000000000c3"
     nasce(o3)
     arriva(o3, "taken", "buyer", "invoice-next", ORA)
@@ -110521,6 +110555,10 @@ def prove_chat_scambio():
     prova("...un messaggio mio non accende il mio, accende quello dell'altra persona — che aprendo lo spegne",
           (False, False, True, False),
           (o["ilMioDalRitiro"], o["ilMioNonAccende"], o["accendeLAltro"], o["poiSiSpegne"]))
+    prova("UN BROWSER SENZA MEMORIA (Tor a ogni avvio; 27 dic 2026, #116): la chat gia' letta non "
+          "torna da leggere, ne' col pallino ne' col conto del richiamo; un messaggio nuovo accende",
+          ([True, True, False], [True, 0, False], True),
+          (o["senzaMemoria"], o["senzaMemoriaRitira"], o["senzaMemoriaNuovo"]))
     prova("LE FRASI DEL PROFILO: dove la chat c'e', la chiusa dei recapiti diventa «c'è la chat qui sotto»",
           [True, True, True], o["frasi"])
     prova("...e dove non c'e' restano com'erano, coi recapiti", True, o["frasiSenzaChat"])
@@ -227777,10 +227815,11 @@ def prove_contatta():
     js = (_riga_js(mini, "const CHATSC_CONT_RE = ")
           + _riga_js(mini, "function chatScContP2P(id){")
           + "let contattaVoci = [], contattaSpenta = false; const DEMO = false, VETRINA = false;\n"
-          + "let p2pChatScUltimi = {}, viste = {};\n"
+          + "let p2pChatScUltimi = {}, p2pChatScVisti = {}, viste = {};\n"
           + "function chatScDiP2P(id){ return viste[id] ? {vistoFino: viste[id]} : null; }\n"
           + "const conti = {}; const el = id => conti[id] || null;\n"
           + "function esc(s){ return String(s); }\n"
+          + _fn_js(mini, "function chatScVistoFinoP2P(id){")
           + _fn_js(mini, "function contattaNonLetta(id){")
           + _fn_js(mini, "function contattaNonLette(){")
           + _fn_js(mini, "function contattaSuCosa(tipo, cosa){")
@@ -227800,6 +227839,9 @@ contattaVoci = [{ordine: 'c1', tipo: 'annuncio', cosa: 5, mia: true},
 p2pChatScUltimi = {c1: 100, c2: 100, c3: 50}; viste = {c1: 100, c3: 10};
 R.mia = contattaTastoHTML('annuncio', 5, true);
 R.nonlette = contattaNonLette();
+/* IL BROWSER SENZA MEMORIA (27 dic 2026, #116): il segno lo ridice il server */
+viste = {}; p2pChatScVisti = {c1: 100, c2: 100, c3: 50}; R.daTor = [contattaNonLette()];
+p2pChatScUltimi.c2 = 130; R.daTor.push(contattaNonLette(), contattaNonLetta('c2'));
 contattaSpenta = true; R.spenta = contattaTastoHTML('annuncio', 5, false);
 console.log(JSON.stringify(R));""")
     r = _node_banco(js)
@@ -227814,6 +227856,8 @@ console.log(JSON.stringify(R));""")
                '<span class="contatta-conto">1</span>' in r["mia"]))
         prova("il numerino della barra conta le conversazioni con messaggi non letti", 2,
               r["nonlette"])
+        prova("...un browser senza memoria (Tor a ogni avvio) non ricomincia da capo: il segno di "
+              "visto lo ridice il server, e un messaggio nuovo accende ancora", [0, 1, True], r["daTor"])
         prova("...e a leva spenta il tasto sparisce", "", r["spenta"])
         prova("IL NOME INTERO dell'altra persona (15 dic 2026): «To The Mooon», non «To»; "
               "32 segni al piu'; senza nome il ripiego di sempre",
@@ -259057,6 +259101,13 @@ def prove_chat_spunte():
     prova("un «visto» storto o assente non scrive e non esplode", [n1, n1, n1],
           [(spunte(cc, O, 1, B, A, v), spunte(cc, O, 1, A, B, 0)["visto"])[1]
            for v in ("x", None, -9)])
+    exec(_senza_prosa(pezzo("_chat_visto_mio")), amb)
+    mio = amb["_chat_visto_mio"]
+    prova("IL MIO SEGNO TORNA A ME (27 dic 2026, #116): a B il suo, a chi non ha ancora visto zero, "
+          "un altro giro zero", [n1, 0, 0], [mio(cc, O, 1, B), mio(cc, O, 1, A), mio(cc, O, 2, B)])
+    prova("...e la rotta del ritiro lo dice DOPO aver scritto quello nuovo", True,
+          leggi.index("_chat_spunte(cc") < leggi.index(
+              'corpo["visto_mio"] = _chat_visto_mio(cc, ordine, st["giro"], user["id"])'))
     prova("le cifre sono dell'ALTRA parte: a B tornano quelle di A, non le sue", (True, 0),
           (spunte(cc, O, 1, B, A, 0)["arrivato"] >= n1, spunte(cc, O, 1, B, A, 0)["visto"]))
     prova("un altro giro non vede le letture di questo", {"arrivato": 0, "visto": 0},
@@ -259441,7 +259492,7 @@ def prove_chat_risposte():
     amb = {"sqlite3": _sq, "re": re}
     for riga in re.findall(r"\n((?:P2P_CHAT_[A-Z_]+|FORMA_CHAT_[A-Z]+) = [^\n]+)", src):
         exec(riga.split("  #")[0], amb)
-    for f in ("_chat_questo", "_chat_p2p_posa", "_chat_p2p_ritira", "_chat_p2p_novita"):
+    for f in ("_chat_questo", "_chat_p2p_posa", "_chat_p2p_ritira", "_chat_visto_mio", "_chat_p2p_novita"):
         exec(_senza_prosa(pezzo(f)), amb)
     amb["_chat_p2p_stato"] = lambda con, o, io: {"aperta": True, "giro": 0, "perche": "", "noto": True}
     schema = pezzo("db_chat")
@@ -269951,7 +270002,12 @@ def prove_prova_tor():
           '    <div id="avvisiAppCorpo"></div>' in mini
           and "renderTastoAvvisiTutti();" in fn("async function apriAvvisiApp(){")
           and "renderTastoAvvisiTutti();" in fn("function avvisoAppLetto(riga){"))
-    prova("aprire la lista NON segna piu' tutti letti", [False, True],
+    prova("aprire la lista NON segna tutti letti: fa partire il conto di quel che resta "
+          "davanti agli occhi, e scorrere lo fa ripartire", [True, True],
+          ["avvisiAppVisti = new Set();\n    avvisiAppGuarda();" in apri,
+           'id="avvisiAppSheet" role="dialog" aria-modal="true" aria-label="I tuoi avvisi" '
+           'onscroll="avvisiAppGuarda()"' in mini])
+    prova("...la chiamata non sta nell'apertura", [False, True],
           ["/me/avvisi/letti" in apri,
            "myAvvisiAppNuovi = Number(d.nuovi) || 0;" in apri])
     prova("la riga rossa sta nel riquadro della chat, sotto l'avviso di sempre",
@@ -269981,7 +270037,10 @@ let FETCH_OK = true;
 const TOAST = [];
 const toast = t => { TOAST.push(t); };
 const fetch = (url, o) => { CHIAMATE.push([url, o && o.body ? JSON.parse(o.body) : null]);
-  return Promise.resolve({ok: FETCH_OK, json: async () => ({})}); };
+  return Promise.resolve({ok: FETCH_OK, json: async () => (RESTANO === null ? {} : {nuovi: RESTANO})}); };
+let RESTANO = null;
+let COPERTO = false;
+const document = {visibilityState: 'visible', elementFromPoint: () => (COPERTO ? 'cartello' : null)}, window = {innerHeight: 800};
 const CONCLUSI = ['released','refunded','annullato'];
 const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];
 const CHATSC_DOPO = ['rilasciato', 'fattura_nuova', 'pagamento_ritentato'];
@@ -270059,6 +270118,32 @@ const tutto = async () => {
   await avvisiAppTuttiLetti(btn);
   fuori.tuttiVuoto = CHIAMATE.length;
 };
+/* LETTO VUOL DIRE AVUTO DAVANTI (27 dic 2026, #116). Un foglio alto 600 con
+   tre avvisi: due davanti, il terzo sotto il bordo */
+const visti = async () => {
+  const R = (top, h) => ({top, bottom: top + h, height: h});
+  fuori.davanti = [avvisoAppDavanti(R(100, 80), 0, 600), avvisoAppDavanti(R(560, 80), 0, 600),
+    avvisoAppDavanti(R(540, 80), 0, 600), avvisoAppDavanti(R(-60, 80), 0, 600), avvisoAppDavanti(R(-100, 900), 0, 600),
+    avvisoAppDavanti(R(0, 0), 0, 600), avvisoAppDavanti(null, 0, 600), avvisoAppDavanti(R(0, 80), 600, 600)];
+  const con = (id, top) => Object.assign(finta(id), {getBoundingClientRect: () => R(top, 80)});
+  let righe = [con(9, 100), con(7, 200), con(5, 700)], aperto = true;
+  el('avvisiAppCorpo').querySelectorAll = () => righe.filter(r => r.a['data-avviso']);
+  Object.assign(el('avvisiAppSheet'), {classList: {contains: () => aperto}, contains: x => x !== 'cartello', getBoundingClientRect: () => R(0, 600)});
+  avvisiAppVisti = new Set(); myAvvisiAppNuovi = 3; RESTANO = 1; CHIAMATE.length = 0;
+  document.visibilityState = 'hidden'; await avvisiAppSegnaVisti(); clearTimeout(avvisiAppTimer);
+  aperto = false; document.visibilityState = 'visible'; await avvisiAppSegnaVisti(); aperto = true;
+  COPERTO = true; await avvisiAppSegnaVisti(); clearTimeout(avvisiAppTimer); COPERTO = false;
+  fuori.nonGuarda = CHIAMATE.length;
+  await avvisiAppSegnaVisti();
+  fuori.visti = [CHIAMATE.slice(), myAvvisiAppNuovi, righe.map(r => Object.keys(r.a).length)];
+  // fermo dov'era: niente da ridire; e il tocco su uno gia' visto non conta due volte
+  await avvisiAppSegnaVisti(); avvisoAppLetto(righe[0]);
+  fuori.vistiPoi = [CHIAMATE.length, myAvvisiAppNuovi, Object.keys(righe[0].a).length];
+  // si scorre: arriva il terzo, ma il server dice di no. Resta nuovo, e si ritenta
+  righe[2] = con(5, 300); CHIAMATE.length = 0; FETCH_OK = false; await avvisiAppSegnaVisti();
+  const no = myAvvisiAppNuovi; FETCH_OK = true; RESTANO = 0; await avvisiAppSegnaVisti();
+  fuori.vistiRiprova = [no, CHIAMATE.map(c => c[1].ids), myAvvisiAppNuovi];
+};
 // la fascia: accesa coi nuovi, quieta senza, niente a chi non ne ha
 myRelayDm = 'si';
 myAvvisiAppNuovi = 1; renderFasciaAvvisi();
@@ -270101,7 +270186,7 @@ fuori.rossaOc = [R('preso', 'compro', OC), R('preso', 'vendo', OC), R('depositat
   R('euro_inviati', 'compro', OC), R('disputa', 'compro', OC), R('pending', 'compro', OC),
   R('rilasciato', 'compro', OC), R('annullato', 'compro', OC)];
 fuori.frase = CHATSC_NON_BLOCCATI;
-tutto().then(() => console.log(JSON.stringify(fuori)), e => console.log(JSON.stringify({errore: String(e)})));
+tutto().then(visti).then(() => console.log(JSON.stringify(fuori)), e => console.log(JSON.stringify({errore: String(e)})));
 """)
     # la costante della riga rossa sta fuori dalle funzioni estratte
     js = js.replace("const fuori = {};",
@@ -270152,6 +270237,17 @@ tutto().then(() => console.log(JSON.stringify(fuori)), e => console.log(JSON.str
           out.get("tuttiNo"))
     prova("...e senza righe nuove in pagina non parte nessuna chiamata", 0,
           out.get("tuttiVuoto"))
+    prova("DAVANTI AGLI OCCHI: intera si', un pezzetto in basso no, piu' di meta' si', "
+          "quasi tutta sopra no, piu' alta dello schermo si', senza altezza o senza finestra no",
+          [True, False, True, False, True, False, False, False], out.get("davanti"))
+    prova("LETTO SENZA TOCCARE: le due righe davanti partono insieme, quella sotto il bordo no; il "
+          "conto scende e a foglio aperto le righe non si muovono",
+          [[["/api/me/avvisi/letti", {"ids": [9, 7]}]], 1, [2, 2, 2]], out.get("visti"))
+    prova("...con la pagina nascosta, il foglio chiuso o un cartello sopra non parte niente", 0, out.get("nonGuarda"))
+    prova("...una volta sola, e toccare un avviso gia' visto lo spegne senza contarlo due volte",
+          [1, 1, 0], out.get("vistiPoi"))
+    prova("...se il server dice di no resta nuovo, e si ritenta", [1, [[5], [5]], 0],
+          out.get("vistiRiprova"))
     prova("LA PORTA RESTA: coi nuovi la fascia accesa (e non la quieta), senza "
           "nuovi la quieta «📬 I tuoi avvisi», senza avvisi niente; a chi ha "
           "Telegram niente",

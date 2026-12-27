@@ -89032,7 +89032,8 @@ async def salva_npub(req: Request, x_tg_init_data: str = Header(""),
 # lista dei relay dei messaggi (kind 10050) non li vede — non sa di un
 # ordine, ne' di un messaggio. Due pezzi qui:
 # 1) LA LISTA DEGLI AVVISI dentro Barattolo (`avvisi_app`, la scrive
-#    `notifica`): la si legge da qui, e aprirla li segna letti. Un
+#    `notifica`): la si legge da qui, e si segna letto quel che e' stato
+#    davanti agli occhi, o toccato (`/api/me/avvisi/letti`). Un
 #    numero solo, `avvisi_app_nuovi` in /api/me, accende la fascia
 #    «🔔 Hai N avvisi nuovi» all'apertura.
 # 2) IL 10050 SI GUARDA ALL'INGRESSO, in sottofondo (`_guarda_relay_dm`
@@ -89145,7 +89146,10 @@ async def avvisi_app_letti(req: Request, x_tg_init_data: str = Header(""),
     «✓ SEGNA TUTTI COME LETTI» (4 dic 2026, testo scelto da Andrea): il
     tasto in cima alla lista manda `fino`, l'id piu' alto che la pagina
     MOSTRA, e si segnano i miei fino a quello: un avviso arrivato dopo
-    che la lista e' stata caricata non l'ha visto nessuno, e resta nuovo."""
+    che la lista e' stata caricata non l'ha visto nessuno, e resta nuovo.
+    LETTI PERCHE' VISTI (27 dic 2026, #116): la pagina manda `ids`, gli
+    avvisi rimasti fermi davanti agli occhi. Una lista storta e' un 400,
+    mai «tutti letti»."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     try:
         d = await req.json()
@@ -89159,9 +89163,18 @@ async def avvisi_app_letti(req: Request, x_tg_init_data: str = Header(""),
     if fino is not None and (isinstance(fino, bool) or not isinstance(fino, int)
                              or not 0 < fino < 2 ** 63):
         raise HTTPException(400, "Avviso sconosciuto")
+    ids = d.get("ids") if isinstance(d, dict) else None
+    if ids is not None and (not isinstance(ids, list)
+                            or not 0 < len(ids) <= AVVISI_APP_MAX
+                            or not all(isinstance(i, int) and not isinstance(i, bool)
+                                       and 0 < i < 2 ** 63 for i in ids)):
+        raise HTTPException(400, "Avviso sconosciuto")
     con = db()
     try:
-        if uno is None and fino is not None:
+        if ids is not None:
+            con.executemany("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "
+                            "id=? AND letto=0", [(user["id"], i) for i in ids])
+        elif uno is None and fino is not None:
             con.execute("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "
                         "id<=? AND letto=0", (user["id"], fino))
         elif uno is None:
@@ -110049,6 +110062,17 @@ def _chat_spunte(cc, ordine: str, giro: int, io: int, altro: int,
             "visto": int(r["visto_fino"]) if r else 0}
 
 
+def _chat_visto_mio(cc, ordine: str, giro: int, io: int) -> int:
+    """FIN DOVE CHI CHIEDE HA GIA' VISTO (27 dic 2026, #116). Pura sulla
+    connessione del cassetto. Il telefono lo teneva solo nella sua
+    memoria, che Tor Browser butta a ogni chiusura: rientrando ogni chat
+    tornava da leggere. Qui c'e' gia', lo scrive `_chat_spunte`: glielo si
+    ridice. E' un numero di busta, ed e' solo il SUO."""
+    r = cc.execute("SELECT visto_fino FROM letture WHERE ordine=? AND giro=? "
+                   "AND tg_id=?", (ordine, giro, int(io))).fetchone()
+    return int(r["visto_fino"]) if r else 0
+
+
 def _chat_p2p_posa(cc, ordine: str, giro: int, io: int, tipo: str,
                    busta: str, per: str, adesso: int, muta: bool = False) -> tuple:
     """UNA BUSTA ENTRA NEL CASSETTO. Pura sulla connessione del
@@ -110485,6 +110509,7 @@ async def chat_leggi_p2p(req: Request, x_tg_init_data: str = Header(""),
         if CHAT_SPUNTE:
             corpo["spunte"] = _chat_spunte(cc, ordine, st["giro"], user["id"],
                                            st["altro"], d.get("visto"))
+        corpo["visto_mio"] = _chat_visto_mio(cc, ordine, st["giro"], user["id"])
         # RISPOSTE E REAZIONI (7 dic 2026): la leva, per il menu e il 😊
         corpo["risposte"] = CHAT_RISPOSTE
         # il segno di nascita del cassetto (19 ott 2026): il telefono vede
@@ -110931,7 +110956,9 @@ async def chat_moderatori_p2p(req: Request, x_tg_init_data: str = Header(""),
 
 def _chat_p2p_novita(con, cc, io: int, ordini, accesa: bool = True) -> dict:
     """IL PALLINO DELL'APP, E LE CHAT FINITE. Pura sulle due connessioni.
-    Torna `{ultimi, finite}`.
+    Torna `{ultimi, visti, finite}`.
+    `visti` (27 dic 2026, #116): per gli stessi scambi, fin dove chi
+    chiede ha gia' visto, per il telefono che ha perso la memoria.
     `ultimi`: per ognuno degli scambi nominati di cui chi chiede e' una
     parte, a chat aperta, il numero dell'ultimo MESSAGGIO dell'altra
     parte (0 = nessuno). NON SPOSTA NESSUN SEGNALIBRO e non dice «sta
@@ -110946,7 +110973,7 @@ def _chat_p2p_novita(con, cc, io: int, ordini, accesa: bool = True) -> dict:
     riga sul telefono non conta, perche' una riga che manca per un
     attimo costerebbe una chat. Non guarda la leva: uno scambio finito
     e' finito anche a chat spenta."""
-    ultimi, finite = {}, []
+    ultimi, visti, finite = {}, {}, []
     for o in ordini:
         st = _chat_p2p_stato(con, o, io)
         if st["aperta"]:
@@ -110956,9 +110983,10 @@ def _chat_p2p_novita(con, cc, io: int, ordini, accesa: bool = True) -> dict:
                                "AND tipo='msg' AND muta=0 AND da<>?",
                                (o, st["giro"], int(io))).fetchone()
                 ultimi[o] = int((r and r[0]) or 0)
+                visti[o] = _chat_visto_mio(cc, o, st["giro"], io)
         elif st["perche"] == "finito" or not st["noto"]:
             finite.append(o)
-    return {"ultimi": ultimi, "finite": finite}
+    return {"ultimi": ultimi, "visti": visti, "finite": finite}
 
 
 @app.post("/api/p2p/chat/novita")
@@ -110967,8 +110995,9 @@ async def chat_novita_p2p(req: Request, x_tg_init_data: str = Header(""),
     """Il pallino dei messaggi non letti, e le chat finite. Nel corpo
     `{ordini: [...]}`, gli scambi che il telefono ha (quelli vivi e
     quelli di cui tiene ancora una chiave); risponde `{ultimi: {ordine:
-    n}, finite: [ordine]}`. Il telefono confronta `ultimi` con l'ultimo
-    messaggio che ha APERTO, e butta chiave e messaggi dei `finite`.
+    n}, visti: {ordine: n}, finite: [ordine]}`. Il telefono confronta
+    `ultimi` con l'ultimo messaggio che ha APERTO (il suo segno, o
+    `visti` se la memoria l'ha persa), e butta chiave e messaggi dei `finite`.
     Non segna niente."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     attivo = _p2p_per(user["id"])["attivo"]
@@ -110991,7 +111020,7 @@ async def chat_novita_p2p(req: Request, x_tg_init_data: str = Header(""),
                        for o in ordini):
         raise HTTPException(400, "Richiesta non valida")
     scambi = [o for o in ordini if o not in merc and o not in cont] if attivo else []
-    corpo = {"ultimi": {}, "finite": []}
+    corpo = {"ultimi": {}, "visti": {}, "finite": []}
     if scambi or merc or cont:
         con, cc = db(), db_chat()
         try:
@@ -111001,6 +111030,7 @@ async def chat_novita_p2p(req: Request, x_tg_init_data: str = Header(""),
                 if quali:
                     pezzo = _chat_p2p_novita(con, cc, user["id"], quali, accesa)
                     corpo["ultimi"].update(pezzo["ultimi"])
+                    corpo["visti"].update(pezzo["visti"])
                     corpo["finite"] += pezzo["finite"]
         finally:
             con.close()
@@ -111008,7 +111038,8 @@ async def chat_novita_p2p(req: Request, x_tg_init_data: str = Header(""),
     return JSONResponse({"ok": True, "spenta": not P2P_CHAT_SCAMBIO,
                          "spenta_mercatino": not MERCATINO_CHAT_ORDINI,
                          "spenta_contatta": not CONTATTA_ATTIVO,
-                         "ultimi": corpo["ultimi"], "finite": corpo["finite"]},
+                         "ultimi": corpo["ultimi"], "visti": corpo["visti"],
+                         "finite": corpo["finite"]},
                         headers={"Cache-Control": "no-store"})
 
 

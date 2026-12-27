@@ -1068,6 +1068,13 @@ async def giro():
         await cs.chiama(leggi, V, {"ordine": o, "dopo": n1, "visto": n1})
         a = await cs.chiama(leggi, C, {"ordine": o, "dopo": n1})
         prova("✓✓ arancioni: chi vende ha visto, e chi compra lo legge", n1, (a.get("spunte") or {}).get("visto"))
+        # IL TELEFONO SENZA MEMORIA (27 dic 2026, #116): Tor a ogni avvio
+        r = await cs.chiama(leggi, V, {"ordine": o, "dopo": 0, "visto": 0})
+        nv = await cs.chiama(SRV.chat_novita_p2p, V, {"ordini": [o]})
+        nc = await cs.chiama(SRV.chat_novita_p2p, C, {"ordini": [o]})
+        prova("chi vende riparte da zero e il server gli ridice fin dove aveva visto, nel ritiro e nella "
+              "domanda del pallino; a chi compra il SUO segno, non quello di chi vende", (n1, n1, n1, True),
+              (r.get("visto_mio"), nv["visti"].get(o), nv["ultimi"].get(o), nc["visti"].get(o) != n1))
         await cs.chiama(leggi, V, {"ordine": o, "dopo": n1, "visto": n1 + 999})
         a = await cs.chiama(leggi, C, {"ordine": o, "dopo": n1})
         prova("...un «visto» oltre quel che ha ritirato non passa", True,
