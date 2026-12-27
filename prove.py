@@ -18913,6 +18913,44 @@ def prove_foto_metadati():
         nudo = jpeg()
         prova("un JPEG gia' nudo torna IDENTICO", nudo, spoglia(nudo))
 
+        # --- LA CODA DOPO LA FINE (28 dic 2026, #121, revisione) -------
+        # Il disegno di un JPEG finisce all'EOI. Certi telefoni ci
+        # accodano un altro file intero (il filmato di una «foto
+        # animata», una seconda immagine): nessun lettore lo disegna, e
+        # i suoi metadati li ha. Il bisturi copiava tutto dall'inizio dei
+        # pixel in poi, coda compresa. La coda finta porta apposta un
+        # EOI e un JPEG intero dentro: conta il PRIMO EOI vero, quello
+        # trovato camminando le scansioni, non l'ultimo del file.
+        coda = b"ftypmp4 un filmato \xff\xd9 con dentro " + jpeg() + b" e altro"
+        prova("un JPEG nudo con la coda: torna il JPEG, senza la coda",
+              nudo, spoglia(nudo + coda))
+        con_coda = spoglia(sporco + coda)
+        prova("...anche quello coi metadati: via il GPS E la coda, uguale a "
+              "quello pulito", pulito, con_coda)
+        prova("...e i pixel restano quelli", pixel(sporco), pixel(con_coda))
+        # le forme di JPEG che la camminata deve attraversare senza
+        # cambiare un byte: piu' scansioni (progressivo) e i marcatori
+        # di ripartenza dentro i pixel
+        for nome_f, extra_f in (("progressivo", {"progressive": True}),
+                                ("coi marcatori di ripartenza",
+                                 {"restart_marker_blocks": 4}),
+                                ("ottimizzato", {"optimize": True})):
+            f = jpeg(**extra_f)
+            prova(f"un JPEG {nome_f} gia' nudo torna IDENTICO", f, spoglia(f))
+            prova(f"...e con la coda torna lui", f, spoglia(f + coda))
+        prova("il progressivo ha davvero piu' scansioni, e quello con le "
+              "ripartenze i suoi RSTn (sennò le due prove sopra non provano niente)",
+              (True, True),
+              (jpeg(progressive=True).count(b"\xff\xda") > 1,
+               b"\xff\xd0" in jpeg(restart_marker_blocks=4)))
+        # la catena che non torna: si tiene TUTTO, com'era prima
+        tronco = nudo[:-2]                       # senza l'EOI
+        prova("un JPEG troncato (senza EOI) resta com'e': niente tagli a caso",
+              tronco, amb["_spoglia_jpeg"](tronco))
+        strano = nudo[:-2] + b"\xff\xc4\xff\xff"   # un segmento piu' lungo del file
+        prova("...e pure quello con un marcatore che non si capisce dopo i pixel",
+              strano, amb["_spoglia_jpeg"](strano))
+
         # --- PNG -------------------------------------------------------
         testo = PngInfo()
         testo.add_text("Comment", "scattata a casa mia")
@@ -51730,9 +51768,10 @@ def prove_rilancio_offerta():
         def __init__(self, code, detail=""):
             self.code, self.detail = code, detail
 
-    puro = {}
+    puro = {"math": __import__("math")}
     for f in ("_fmt_sats", "_fmt_eur", "_cifra_offerta", "_cifra_accordo",
-              "_importo_accordo", "_spazio_rilancio", "_cifra_da_payload"):
+              "_importo_accordo", "_spazio_rilancio", "_cifra_finita",
+              "_cifra_da_payload"):
         exec(pezzo(f), puro)
 
     # --- 1) il giudice della forbice, girato sui suoi casi ----------
@@ -51756,6 +51795,27 @@ def prove_rilancio_offerta():
     prova("...e nemmeno 1,10 e 1,11 (dove il float direbbe di si')",
           False, sp("eur", 0, 1.10, 0, 1.11))
     prova("...ma 10,00 e 10,02 si", True, sp("eur", 0, 10.00, 0, 10.02))
+
+    # --- 1 bis) LA CIFRA CHE NON E' UNA CIFRA (28 dic 2026, #121) ----
+    # `float` legge «nan», «inf» e «1e999» senza battere ciglio. Un NaN
+    # non e' ne' sotto zero ne' sopra il listino, passava i due paletti
+    # e in tabella diventava NULL; un infinito in sats faceva cadere
+    # `int()`. Per tutte le porte delle offerte valgono ZERO, che cade
+    # sul pavimento di chi chiama («Importo non valido», che c'e' gia').
+    cifra = puro["_cifra_da_payload"]
+    prova("una cifra vera resta quella: 12,50 € e 70000 sats",
+          [(0, 12.5, 12.5), (70000, 0.0, 70000)],
+          [cifra("eur", "12,50"), cifra("sats", "70000")])
+    prova("«nan», «inf», «-inf», «1e999» e «Infinity» valgono zero, in euro e in sats",
+          [(0, 0.0, 0.0)] * 5 + [(0, 0.0, 0)] * 5,
+          [cifra("eur", x) for x in ("nan", "inf", "-inf", "1e999", "Infinity")]
+          + [cifra("sats", x) for x in ("nan", "inf", "-inf", "1e999", "Infinity")])
+    prova("...e None, il vuoto e una parola pure (com'era)",
+          [(0, 0.0, 0.0)] * 3, [cifra("eur", x) for x in (None, "", "tanto")])
+    for _porta in ("fai_offerta", "fai_offerta_carrello"):
+        _c = codice(pezzo(_porta, "\n\n\n@app"))
+        prova(f"{_porta}: la cifra passa dallo stesso giudice, in euro e in sats",
+              (2, 0), (_c.count("_cifra_finita("), _c.count("float(grezzo")))
 
     # --- 2) il giro vero, con rispondi_offerta VERA -----------------
     def mondo():
@@ -170174,7 +170234,16 @@ def prove_freni():
            # la rete XRP per l'indirizzo on-chain (7 dic 2026 sera,
            # ton-xrp-hype): una domanda a un nodo pubblico per indirizzo
            # scritto, con la cache di dieci minuti
-           "p2p_xrp_conto": (60, 3600)}, F)
+           "p2p_xrp_conto": (60, 3600),
+           # (28 dic 2026, #121) scrivere una richiesta in «Cerco»: dieci
+           # all'ora per persona, ognuna e' un post e degli avvisi
+           "richieste": (10, 3600)}, F)
+    _cr = codice(pezzo("crea_richiesta", "\n\n\n@app"))
+    prova("crea_richiesta: il freno sta dopo i campi e prima dei filtri e degli avvisi",
+          True, 0 < _cr.find("giorni = RICHIESTE_GIORNI")
+          < _cr.find('_frena("richieste", user["id"])')
+          < _cr.find("termine_vietato(") < _cr.find("moderazione_ai(")
+          < _cr.find("INSERT INTO richieste("))
     prova("...e cinque ordini «creato» vivi per compratore", 5, amb["MAX_ORDINI_CREATO"])
 
     # --- il secchio, con l'orologio di cartone ----------------------------
@@ -170358,6 +170427,60 @@ def prove_freni():
     amb3["_chi_guarda_p2p"]("", "cookie-nuovo")
     prova("...cinquemila cookie inventati non svuotano la memoria degli altri", True,
           2000 <= len(amb3["_P2P_SESSIONI_VOLTI"]) <= 5000)
+
+    # --- I PALETTI DELLE CIFRE (28 dic 2026, #121, revisione) -------------
+    # Un numero che arriva dall'URL o dal modulo e' un numero anche quando
+    # e' negativo, infinito o «non un numero»: i tetti lo devono reggere.
+    amb4 = {"LIMITE_PAGINA_MAX": 100}
+    exec(pezzo("_limite_pagina"), amb4)
+    exec(pezzo("_prezzo_filtro"), amb4)
+    lp, pf = amb4["_limite_pagina"], amb4["_prezzo_filtro"]
+    prova("la pagina: 24 resta 24, 5000 scende a 100, e -1 non scavalca il tetto",
+          [24, 100, 1, 1], [lp(24), lp(5000), lp(-1), lp(-10 ** 9)])
+    # PERCHE' il pavimento: per sqlite LIMIT -1 e' «senza limite»
+    _c = sqlite3.connect(":memory:")
+    _c.execute("CREATE TABLE t(x)")
+    _c.executemany("INSERT INTO t VALUES(?)", [(k,) for k in range(300)])
+    prova("...che per sqlite vorrebbe dire TUTTO: LIMIT -1 da' 300 righe, il paletto 1",
+          (300, 1), (len(_c.execute("SELECT x FROM t LIMIT ?", (-1,)).fetchall()),
+                     len(_c.execute("SELECT x FROM t LIMIT ?", (lp(-1),)).fetchall())))
+    prova("...e le tre vetrine a pagine passano tutte dal paletto", (3, 0),
+          (sum(codice(pezzo(f)).count("_limite_pagina(limit)")
+               for f in ("lista_annunci", "miei_annunci", "negozio")),
+           sum(codice(pezzo(f)).count("min(limit, LIMITE_PAGINA_MAX)")
+               for f in ("lista_annunci", "miei_annunci", "negozio"))))
+    _tutti = 21_000_000 * 100_000_000
+    prova("il prezzo del filtro: 500 resta 500; zero, negativo e NaN sono «nessun filtro»",
+          [500, 0, 0, 0], [pf(500), pf(0), pf(-3), pf(float("nan"))])
+    prova("...e infinito e 1e300 si fermano a tutti i bitcoin del mondo",
+          [_tutti, _tutti], [pf(float("inf")), pf(1e300)])
+    try:
+        _lega = _c.execute("SELECT x FROM t WHERE x >= ?", (int(pf(1e300)),)).fetchall()
+    except OverflowError as e:
+        _lega = repr(e)
+    prova("...una cifra che sqlite sa legare (1e300 nudo sarebbe un OverflowError)",
+          [], _lega)
+    _c.close()
+    la4 = codice(pezzo("lista_annunci"))
+    prova("lista_annunci: il paletto prima del cambio, dopo il cambio, e niente int() nudo prima",
+          True, 0 < la4.find("prezzo_min, prezzo_max = _prezzo_filtro(prezzo_min), "
+                             "_prezzo_filtro(prezzo_max)")
+          < la4.find("prezzo_min = _prezzo_filtro(round(prezzo_min / cambio")
+          < la4.find("prezzo_max = _prezzo_filtro(round(prezzo_max / cambio")
+          < la4.find("par.append(int(prezzo_min))"))
+    # i due prezzi massimi degli avvisi: un intervallo solo, dove un NaN
+    # non entra (non sta in nessun intervallo) e l'infinito nemmeno
+    _dentro = lambda x: 0 <= x <= _tutti
+    prova("l'intervallo dei prezzi massimi: dentro 0 e 99,90; fuori -1, NaN, inf e 1e300",
+          [True, True, False, False, False, False],
+          [_dentro(x) for x in (0.0, 99.9, -1.0, float("nan"), float("inf"), 1e300)])
+    prova("...ed e' quello delle due rotte degli avvisi, prima di int() e di round()", True,
+          0 < pezzo("salva_avviso_ricerca").find(
+              "if not 0 <= prezzo_max <= 21_000_000 * 100_000_000:")
+          < pezzo("salva_avviso_ricerca").find("prezzo_max_sats = int(prezzo_max)")
+          and 0 < pezzo("scegli_avvisi_mercatino").find(
+              "if not 0 <= prezzo <= 21_000_000 * 100_000_000:")
+          < pezzo("scegli_avvisi_mercatino").find("prezzo = int(prezzo) if valuta"))
 
 
 def prove_db_contesa_negozi():
@@ -216239,6 +216362,19 @@ def prove_allegati_chat():
     cc.executescript(schema[:schema.index('""")')])
     posa, prendi = amb["_chat_p2p_allegato_posa"], amb["_chat_p2p_allegato_prendi"]
     O1, O2 = "a11e0000-0000-4000-8000-000000000001", "a11e0000-0000-4000-8000-000000000002"
+    # (28 dic 2026, #121, revisione) LE SOMME DEI TETTI NON ATTRAVERSANO I
+    # FILE: nella tabella il peso sta dopo il blob, e senza un indice che
+    # lo porti sqlite cammina tutte le pagine di ogni allegato per
+    # sommarlo — a ogni invio, sul cassetto intero. Si chiede a sqlite
+    # il piano delle due somme VERE della rotta, cosi' come sono scritte.
+    _posa_src = pezzo("_chat_p2p_allegato_posa")
+    _somme = [q for q in re.findall(r'"(SELECT COALESCE\(SUM\(peso\), 0\) FROM allegati[^"]*)"',
+                                    _posa_src) if "ordine=?" not in q]
+    _piani = [" | ".join(str(r[3]) for r in cc.execute(
+        "EXPLAIN QUERY PLAN " + q, (222,) * q.count("?"))) for q in _somme]
+    prova("le somme del cassetto intero e della persona sono due, e leggono SOLO l'indice del peso",
+          (2, [True, True]),
+          (len(_somme), ["COVERING INDEX idx_allegati_peso" in p for p in _piani]))
     r1 = posa(cc, O1, 1, 222, b"z" * 100, 1000)
     # (16 ott 2026, pdf-allegati) i tetti di Andrea: 20 MB, dieci e 40 MB a persona, 2 GB in tutto
     prova("i tetti del server: 20 MB col sigillo, 29 byte al minimo, dieci e 40 MB per parte, 2 GB il cassetto",

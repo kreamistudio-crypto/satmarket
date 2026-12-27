@@ -105783,3 +105783,19 @@ DA GUARDARE dopo la promozione: l'app su un telefono vero, e nel journal `grep "
   - $₿aratto on-chain: tre account di prima bloccano i sats sul loro ordine. Fermo al blocco: firma e invio no.
   - Cashback: chi aveva comprato prima lo riceve una volta, chi l'aveva già non lo raddoppia, un ospite no.
 - **Mai provato**: un database vero, soldi veri.
+
+## Revisione del codice, lotto 3: cifre e limiti fuori misura, un freno, la coda delle foto, un indice (28 dic 2026, #121)
+
+Cure piccole uscite dalla lettura di `server.py` riga per riga. Niente che un utente veda: nessun testo nuovo, gli errori sono quelli che c'erano.
+
+- **Le cifre che non sono cifre.** `float` legge «nan», «inf» e «1e999» come numeri. Un NaN non è né sotto zero né sopra il listino; un infinito fa cadere `int()`. `_cifra_finita` è il giudice unico delle offerte (annuncio, carrello, controproposta, rilancio): quel che non è finito vale zero e cade su «Importo non valido». Stessa cosa per i prezzi massimi degli avvisi (un intervallo solo, da zero a tutti i bitcoin: «Prezzo massimo non valido») e per il filtro prezzo della vetrina (`_prezzo_filtro`: fuori misura = nessun filtro, o il tetto).
+- **La pagina.** `_limite_pagina`: per sqlite `LIMIT -1` vuol dire senza limite, e col solo `min` un numero negativo scavalcava `LIMITE_PAGINA_MAX`. Le tre vetrine a pagine passano dal paletto.
+- **Un freno.** `richieste`, 10 all'ora per persona, su «scrivi una richiesta» in Cerco: il tetto delle tre aperte non conta quelle chiuse subito dopo, e ogni richiesta è un post e degli avvisi. Sta dopo i campi (una svista nel modulo non lo consuma) e prima dei filtri. Numero scelto sul precedente di `bnb_richiesta` e `chiedi_punti`.
+- **La coda delle foto.** `_spoglia_jpeg` copiava tutto dall'inizio dei pixel in poi, anche quel che certi telefoni accodano dopo la fine dell'immagine. Ora cammina le scansioni fino all'EOI e si ferma lì, senza cambiare un byte prima; se la catena non torna tiene tutto, com'era.
+- **Un indice.** In `allegati` (database della chat) il peso sta dopo il file: per sommarlo sqlite attraversava ogni allegato, a ogni invio. `idx_allegati_peso (da, peso)`: su 240 MB di allegati la somma passa da 40 ms a 0,1 ms; la prima apertura dopo il deploy costruisce l'indice (una volta, 45 ms su quei 240 MB).
+
+SCARTATO. Un freno sulle visite degli annunci: il contatore è fail-open per scelta scritta, e il doppione per identità c'è già. Riusare `_cifra_da_payload` dentro `fai_offerta` al posto delle due copie: sarebbe un refactoring, è bastato il giudice comune.
+
+PROVATO. `prove_rilancio_offerta`, `prove_freni`, `prove_foto_metadati`, `prove_allegati_chat` (verdi; sul `server.py` di prima rosse o ferme sul nome che manca). Il bisturi del JPEG contro quello di prima su 397 file generati (progressivi, ripartenze, grigi, CMYK): senza coda identici, con la coda uguali al pulito. Dal vivo in locale, server vero su un database con utenti: offerte con cifre non finite 400 e nessuna riga, `limit=-1` una riga, prezzi infiniti 200, undicesima richiesta 429.
+
+MAI PROVATO: sul telefono, sul collaudo, col database della chat di produzione.

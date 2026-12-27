@@ -3930,6 +3930,10 @@ FRENI = {
     # ogni colpo e' un avviso in chat a un'altra persona; il giudice ha
     # gia' il suo tetto per coppia e per venditore, questo ferma il dito
     "chiedi_punti": (10, 3600),       # le richieste di un locker, per persona
+    # (28 dic 2026, #121) una richiesta nuova in «Cerco»: ognuna e' un
+    # post nei canali, un avviso allo staff e a chi vende; il tetto delle
+    # tre aperte non conta quelle chiuse subito dopo
+    "richieste": (10, 3600),          # scrivere una richiesta, per persona
     # (16 nov 2026) la porta del PayJoin: la bussa il wallet, senza
     # sessione, quindi il secchio e' il gettone dell'ordine
     "payjoin": (10, 3600),            # originali mandati al PayJoin, per ordine
@@ -42236,7 +42240,47 @@ def _spoglia_jpeg(raw: bytes) -> bytes | None:
             continue
         if mark == 0xDA:
             # inizio della scansione: da qui in poi sono i PIXEL, e
-            # non si guardano nemmeno — dentro non ci sono segmenti
+            # non si toccano — dentro non ci sono segmenti da togliere.
+            # MA IL DISEGNO FINISCE ALL'EOI (28 dic 2026, #121): dopo,
+            # certi telefoni accodano un altro file intero (il filmato
+            # di una «foto animata», una seconda immagine), che nessun
+            # lettore disegna e che i suoi metadati li ha. Si cammina
+            # fino all'EOI senza cambiare un byte: nei pixel un 0xFF
+            # vero e' sempre seguito da 00 o da un RSTn, fra una
+            # scansione e l'altra i segmenti hanno la loro lunghezza.
+            # Se la catena non torna (file troncato, marcatore che non
+            # capisco) si tiene TUTTO, com'era prima.
+            j = i
+            while j + 1 < n and raw[j] == 0xFF:
+                m = raw[j + 1]
+                if m == 0xD9:                       # EOI: il disegno e' finito
+                    return bytes(out + raw[i:j + 2])
+                if m == 0xFF:                       # riempitivo
+                    j += 1
+                    continue
+                if m == 0x01 or 0xD0 <= m <= 0xD7:  # senza corpo
+                    j += 2
+                    continue
+                if j + 4 > n:
+                    break
+                lung = int.from_bytes(raw[j + 2:j + 4], "big")
+                if lung < 2 or j + 2 + lung > n:
+                    break
+                j += 2 + lung
+                if m != 0xDA:
+                    continue
+                # dentro la scansione: fino al primo marcatore VERO
+                while True:
+                    j = raw.find(b"\xff", j)
+                    if j < 0 or j + 1 >= n:
+                        j = n
+                        break
+                    if raw[j + 1] == 0x00 or 0xD0 <= raw[j + 1] <= 0xD7:
+                        j += 2
+                    elif raw[j + 1] == 0xFF:
+                        j += 1
+                    else:
+                        break
             out += raw[i:]
             return bytes(out)
         if i + 4 > n:
@@ -47481,6 +47525,25 @@ def arricchisci_righe_vetrina(righe):
 # idx_annunci_* lo serve dritto senza contare righe da saltare.
 LIMITE_PAGINA_MAX = 100   # nessun client onesto chiede di piu'
 TETTO_LEGACY = 500        # rete di sicurezza per chi chiama senza limit
+
+
+def _limite_pagina(limit: int) -> int:
+    """La pagina chiesta, dentro i suoi DUE paletti: mai piu' di
+    LIMITE_PAGINA_MAX e mai meno di una riga. Il pavimento c'e' perche'
+    per sqlite `LIMIT -1` vuol dire SENZA limite: col solo `min` un
+    numero negativo scavalcava il tetto. (28 dic 2026, #121)"""
+    return max(1, min(limit, LIMITE_PAGINA_MAX))
+
+
+def _prezzo_filtro(prezzo: float) -> float:
+    """Il prezzo di un filtro della vetrina, dentro i numeri che
+    esistono: da zero (= nessun filtro) a tutti i bitcoin del mondo.
+    `inf`, `1e300` e `nan` arrivano dall'URL come numeri veri, e fuori
+    da qui cadevano su `int()` o su sqlite, che oltre i 64 bit non
+    lega. (28 dic 2026, #121)"""
+    if not prezzo > 0:              # anche NaN: non e' maggiore di niente
+        return 0
+    return min(prezzo, 21_000_000 * 100_000_000)
 # Lo scaffale vuoto in fondo al negozio (ago 2026): pochi e recenti,
 # perche' non e' merce ma il racconto di cosa quel negozio vende.
 # Niente paginazione apposta: se non ci stanno in dodici, il messaggio
@@ -48859,16 +48922,18 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     # conversione la fa il server col cambio corrente (la stessa
     # fonte del pagamento). Il confronto e' sempre su prezzo_sats:
     # per i listini EUR e' l'equivalente al cambio di pubblicazione.
+    prezzo_min, prezzo_max = _prezzo_filtro(prezzo_min), _prezzo_filtro(prezzo_max)
     if (prezzo_min > 0 or prezzo_max > 0) and valuta_filtro == "eur":
         cambio = await cambio_btc_eur()
         if cambio <= 0:
             raise HTTPException(503, "Il cambio euro non è disponibile in "
                                      "questo momento: riprova tra qualche "
                                      "minuto")
+        # ...e di nuovo dopo il cambio, che moltiplica per cento milioni
         if prezzo_min > 0:
-            prezzo_min = round(prezzo_min / cambio * 100_000_000)
+            prezzo_min = _prezzo_filtro(round(prezzo_min / cambio * 100_000_000))
         if prezzo_max > 0:
-            prezzo_max = round(prezzo_max / cambio * 100_000_000)
+            prezzo_max = _prezzo_filtro(round(prezzo_max / cambio * 100_000_000))
     if prezzo_min > 0:
         dove += " AND a.prezzo_sats >= ?"
         par.append(int(prezzo_min))
@@ -48990,7 +49055,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         timbra_prestito_torna(con, righe)
         con.close()
         return righe
-    limit = min(limit, LIMITE_PAGINA_MAX)
+    limit = _limite_pagina(limit)
     totale_ricerca = None
     if ordinati is not None:
         # CON UNA RICERCA ATTIVA L'ORDINE E' LA PERTINENZA, e il
@@ -50809,7 +50874,7 @@ def miei_annunci(limit: int = 0, cursore: str = "",
     if limit:
         righe, prossimo = pagina_annunci(
             con, CAMPI_MIEI, dove, [user["id"]],
-            min(limit, LIMITE_PAGINA_MAX), cursore)
+            _limite_pagina(limit), cursore)
         con.close()
         return {"annunci": con_il_dove_del_magazzino(
                     arricchisci_righe_vetrina(righe)),
@@ -52467,7 +52532,7 @@ def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
     if limit:
         righe, prossimo = pagina_annunci(
             con, campi, dove, [v["tg_id"]],
-            min(limit, LIMITE_PAGINA_MAX), cursore)
+            _limite_pagina(limit), cursore)
         if not cursore:
             totale = con.execute(
                 f"SELECT COUNT(*) AS n FROM annunci a WHERE {dove}",
@@ -64193,6 +64258,21 @@ def _importo_accordo(off) -> tuple[int, float]:
     return off["importo_sats"], off["importo_eur"]
 
 
+def _cifra_finita(testo: str) -> float:
+    """Il numero scritto in `testo`, o ZERO se non e' una cifra FINITA.
+
+    `float("nan")` e `float("inf")` non sollevano niente: il primo
+    risponde False a ogni confronto (cosi' non e' ne' «sotto zero» ne'
+    «sopra il listino») e in tabella diventa NULL, il secondo fa
+    cadere `int()`. Zero cade da solo sul pavimento di chi chiama,
+    con l'errore che c'e' gia'. (28 dic 2026, #121)"""
+    try:
+        n = float(testo)
+    except ValueError:
+        return 0.0
+    return n if math.isfinite(n) else 0.0
+
+
 def _cifra_da_payload(valuta: str, grezzo) -> tuple[int, float, float]:
     """La cifra che arriva dal client, nella valuta del LISTINO.
 
@@ -64204,18 +64284,16 @@ def _cifra_da_payload(valuta: str, grezzo) -> tuple[int, float, float]:
 
     Estratta dalla controproposta quando e' nato il rilancio: leggono
     lo stesso genere di numero, e tenerne due copie sarebbe il posto
-    da cui un domani divergono."""
+    da cui un domani divergono.
+
+    (28 dic 2026, #121) «nan», «inf» e «1e999» per `float` sono numeri,
+    e un NaN passa OGNI confronto col pavimento e col listino: valgono
+    zero anche loro, col giudice di `_cifra_finita`."""
     grezzo = str(grezzo if grezzo is not None else "").strip()
     if valuta == "eur":
-        try:
-            eur = round(float(grezzo.replace(",", ".")), 2)
-        except ValueError:
-            eur = 0.0
+        eur = round(_cifra_finita(grezzo.replace(",", ".")), 2)
         return 0, eur, eur
-    try:
-        sats = int(float(grezzo))
-    except ValueError:
-        sats = 0
+    sats = int(_cifra_finita(grezzo))
     return sats, 0.0, sats
 
 
@@ -68513,16 +68591,10 @@ async def fai_offerta(annuncio_id: int, req: Request,
     grezzo = str(d.get("importo", "")).strip()
     imp_sats, imp_eur = 0, 0.0
     if a["valuta"] == "eur":
-        try:
-            imp_eur = round(float(grezzo.replace(",", ".")), 2)
-        except ValueError:
-            imp_eur = 0.0
+        imp_eur = round(_cifra_finita(grezzo.replace(",", ".")), 2)
         importo, listino = imp_eur, a["prezzo_eur"]
     else:
-        try:
-            imp_sats = int(float(grezzo))
-        except ValueError:
-            imp_sats = 0
+        imp_sats = int(_cifra_finita(grezzo))
         importo, listino = imp_sats, a["prezzo_sats"]
     if importo <= 0:
         con.close()
@@ -68820,16 +68892,10 @@ async def fai_offerta_carrello(req: Request,
     grezzo = str(d.get("importo", "")).strip()
     imp_sats, imp_eur = 0, 0.0
     if valuta == "eur":
-        try:
-            imp_eur = round(float(grezzo.replace(",", ".")), 2)
-        except ValueError:
-            imp_eur = 0.0
+        imp_eur = round(_cifra_finita(grezzo.replace(",", ".")), 2)
         importo, listino = imp_eur, lst_eur
     else:
-        try:
-            imp_sats = int(float(grezzo))
-        except ValueError:
-            imp_sats = 0
+        imp_sats = int(_cifra_finita(grezzo))
         importo, listino = imp_sats, lst_sats
     if importo <= 0:
         con.close()
@@ -97197,7 +97263,9 @@ async def salva_avviso_ricerca(req: Request,
         prezzo_max = float(str(d.get("prezzo_max") or 0).replace(",", "."))
     except ValueError:
         raise HTTPException(400, "Prezzo massimo non valido")
-    if prezzo_max < 0:
+    # (28 dic 2026, #121) «nan», «inf» e «1e300» per `float` sono numeri:
+    # il paletto li tiene fuori tutti (un NaN non sta in nessun intervallo)
+    if not 0 <= prezzo_max <= 21_000_000 * 100_000_000:
         raise HTTPException(400, "Prezzo massimo non valido")
     if prezzo_max:
         if (d.get("valuta") or "sats") == "eur":
@@ -98012,6 +98080,9 @@ async def crea_richiesta(req: Request, x_tg_init_data: str = Header(""),
         giorni = 0
     if giorni not in RICHIESTE_DURATE:
         giorni = RICHIESTE_GIORNI
+    # il freno PRIMA dei due filtri e degli avvisi, che sono quel che
+    # costa; DOPO i campi, cosi' una svista nel modulo non lo consuma
+    _frena("richieste", user["id"])
     # strato 1, lo stesso degli annunci
     trovato = termine_vietato(testo, "")
     if trovato:
@@ -98190,7 +98261,7 @@ async def scegli_avvisi_mercatino(req: Request, x_tg_init_data: str = Header("")
         prezzo = float(str(d.get("prezzo_max") or 0).replace(",", "."))
     except ValueError:
         raise HTTPException(400, "Prezzo massimo non valido")
-    if prezzo < 0 or prezzo != prezzo or prezzo == float("inf"):
+    if not 0 <= prezzo <= 21_000_000 * 100_000_000:
         raise HTTPException(400, "Prezzo massimo non valido")
     prezzo = int(prezzo) if valuta == "sats" else round(prezzo, 2)
     colonne = {"avvisi_mercatino": attivo,
@@ -110130,7 +110201,13 @@ def db_chat():
     telefoni), `da` e' l'account che l'ha spedita, `per` la chiave
     pubblica del moderatore a cui e' destinata (solo `tipo` 'mod').
     `letture`: fin dove ogni parte ha ritirato e fin dove e' stata
-    avvisata. Tutte e due si svuotano a scambio finito."""
+    avvisata. Tutte e due si svuotano a scambio finito.
+
+    `idx_allegati_peso` (28 dic 2026, #121): in `allegati` il peso sta
+    DOPO il file, e per leggerlo sqlite deve attraversare tutte le
+    pagine del file — le somme dei tetti (per persona, e del cassetto
+    intero a ogni invio) rileggevano cosi' fino a 2 GB. Con (da, peso)
+    in un indice le somme leggono l'indice e basta."""
     con = sqlite3.connect(DB_CHAT, timeout=DB_BUSY_TIMEOUT)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA secure_delete = ON")
@@ -110159,6 +110236,7 @@ def db_chat():
                 quando INTEGER NOT NULL
             );
             CREATE INDEX IF NOT EXISTS idx_allegati_ordine ON allegati(ordine, giro);
+            CREATE INDEX IF NOT EXISTS idx_allegati_peso ON allegati(da, peso);
             CREATE TABLE IF NOT EXISTS letture(
                 ordine TEXT NOT NULL,
                 giro INTEGER NOT NULL,
