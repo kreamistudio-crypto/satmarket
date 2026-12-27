@@ -3892,6 +3892,12 @@ FRENI = {
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
     "login": (30, 60),          # le porte del login, per IP e solo in chiaro
+    # COMPRARE SENZA ACCOUNT (27 dic 2026, #117): gli ospiti che nascono, per
+    # IP e per tutti insieme (il secondo copre chi un IP leggibile non ce
+    # l'ha), e gli acquisti in euro, per IP: ognuno tiene fermi per un'ora i
+    # sats di un salvadanaio e fa leggere l'IBAN di chi li vende
+    "ospite_nuovo": (5, 3600), "ospite_tutti": (120, 3600),
+    "ospite_euro": (4, 21600),
     "cassetta_spedisci": (60, 60),  # i 24133 che la cassetta spedisce per la pagina, per IP
     "canale": (1, 600),         # il post nel canale P2P, per persona (non un 429: si salta il post)
     "foto_recensione": (20, 3600),  # un feedback con foto (caricate su Blossom), per persona
@@ -4228,7 +4234,11 @@ async def segna_host(request, call_next):
         "conto": request.headers.get("x-barattolo-conto", ""),
         "cookie": dict(request.cookies),
         # il nome del dispositivo delle «Sessioni attive» (20 nov 2026)
-        "ua": request.headers.get("user-agent", "")[:400]}
+        "ua": request.headers.get("user-agent", "")[:400],
+        # cosa si chiede e da dove (27 dic 2026, #117): li legge il
+        # cancello degli ospiti, `_ospite_ammesso`
+        "metodo": request.method, "percorso": request.url.path,
+        "ip": _ip_di(request)}
     _CONTO_RICHIESTA.set(conto)
     risposta = await call_next(request)
     if conto.get("rinnovate"):
@@ -7638,7 +7648,8 @@ def controlla_distintivi(con, tg_id: int) -> list[str]:
     commit, e' del chiamante. Ritorna gli id appena guadagnati,
     per le notifiche 🏅 dei ganci dal vivo."""
     d = _dati_distintivi(con, tg_id)
-    if not d:
+    # (27 dic 2026, #117) un ospite non ne prende: comincia collegandosi
+    if not d or e_ospite(tg_id, con):
         return []
     nuovi = []
     for dd in DISTINTIVI:
@@ -7728,6 +7739,9 @@ def assegna_coorte(con, tg_id: int) -> str:
                     (tg_id,)).fetchone()
     if not u or u["coorte"]:
         return u["coorte"] if u else ""
+    # (27 dic 2026, #117) gli ospiti non occupano un posto fra i primi iscritti
+    if e_ospite(tg_id, con):
+        return ""
     # La posizione d'iscrizione: registrato=0 (chi c'era prima della
     # colonna) vale come i piu' vecchi di tutti
     pos = con.execute(
@@ -14717,7 +14731,12 @@ def init_db():
                     # NEGOZIO (25 dic 2026, #103): «de,fr». Le legge
                     # `_giro_schede_negozi`, che tiene tradotte le
                     # descrizioni di quei negozi in quelle lingue
-                    "link_lingue TEXT DEFAULT ''"):
+                    "link_lingue TEXT DEFAULT ''",
+                    # CHI COMPRA SENZA ACCOUNT (27 dic 2026, #117): 1 = la
+                    # chiave gliel'ha fatta la pagina al primo acquisto. Il
+                    # cancello e' `_ospite_ammesso`; con «Collega Telegram» la
+                    # riga si unisce all'account vero e sparisce
+                    "ospite INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -18162,7 +18181,173 @@ def _non_bandito(user: dict, *altri) -> dict:
                     raise HTTPException(403, MSG_BANDITO)
             except (TypeError, ValueError):
                 continue
+    return _ospite_ammesso(user)      # (27 dic 2026, #117) qui sotto
+
+
+# ═══ COMPRARE SENZA ACCOUNT (27 dic 2026, #117; Andrea: «mandando il link del
+# negozio a qualcuno che non sa niente di nostr e non ha telegram può essere
+# limitante per le vendite»). L'OSPITE e' un account Nostr come gli altri, con
+# una differenza: la chiave gliela fa la pagina al primo acquisto, e gliela
+# rida' il link personale (la chiave sta dopo il #, che il browser non manda
+# MAI al server). Serve quindi un cancello piu' stretto: qui non c'e' un
+# Telegram ne' un'identita' costruita nel tempo, e un ospite nuovo costa un
+# tocco. Un ospite GUARDA tutto, ma SCRIVE solo sulle rotte dell'elenco qui
+# sotto, quelle che servono a comprare e a seguire il proprio ordine: una rotta
+# nuova nasce chiusa. Senza l'account vero non si vende, non si scambia nel
+# P2P, non si offre, non si punta, non si partecipa alle estrazioni.
+try:
+    from config import COMPRA_DA_OSPITE
+    COMPRA_DA_OSPITE = bool(COMPRA_DA_OSPITE)
+except ImportError:
+    COMPRA_DA_OSPITE = True   # leva nuova, accesa di serie (regola del 14 nov)
+# il tetto di un acquisto da ospite, spedizione compresa; 0 = nessun tetto
+try:
+    from config import OSPITE_MAX_EURO
+except ImportError:
+    OSPITE_MAX_EURO = 100
+# quanti acquisti in euro di ospiti possono tenere fermi i salvadanai nello
+# stesso momento, IN TUTTO: il freno per IP non ferma chi di IP ne ha tanti
+OSPITE_EURO_INSIEME = 3
+MSG_OSPITE_NO = "Per questo serve un account: collega Telegram dalla scheda Ordini"
+MSG_OSPITE_SPENTO = ("Adesso per comprare serve un account: entra con Telegram "
+                     "o con Nostr")
+MSG_OSPITE_SOLO_MERCE = ("Senza account si comprano solo oggetti spediti o "
+                         "ritirati a mano, uno alla volta: per questo entra "
+                         "con Telegram o con Nostr")
+MSG_OSPITE_UNO = ("Hai già un acquisto da pagare: lo trovi in Ordini. Pagalo o "
+                  "annullalo, poi ne fai un altro")
+MSG_OSPITE_EURO = ("In questo momento ci sono troppi acquisti in euro senza "
+                   "account: riprova fra un'ora, oppure entra con Telegram")
+MSG_OSPITE_LINK_MORTO = ("Questo link non apre più niente: gli ordini sono "
+                         "passati al tuo account Telegram, oppure sono stati "
+                         "cancellati")
+_OSPITE_SCRIVE = re.compile(r"/api/(?:" + "|".join((
+    # entrare, uscire, la propria pagina
+    r"login/.+", r"logout(?:/tutti)?", r"sessioni/attiva",
+    r"me/sessioni-attive/chiudi", r"me/collega-telegram", r"me/cancella-account",
+    r"me/(?:lingua|font-scala|visti|punti-ritiro|ln-address)", r"battito",
+    # gli avvisi: il telefono e «I tuoi avvisi»
+    r"push/(?:iscrivi|stato|togli|prova)", r"me/avvisi/letti",
+    r"me/relay-dm/avvisato", r"contatta/elenco",
+    # la cassa e l'ordine, solo i gesti di chi compra
+    r"orders", r"orders/preventivo", r"punti-inpost/cerca", r"sbaratto/cassa",
+    r"orders/\d+/(?:verifica-pagamento|nuova-fattura|annulla|invoice|"
+    r"punto-ritiro|nota|indirizzo|indirizzo/cambio|email-corriere|"
+    r"appuntamento/conferma|sollecita-venditore|nascondi|conferma|disputa|"
+    r"busta-ritiro/biglietto|reso-spedito|reso-etichetta-mancante|"
+    r"feedback(?:/modifica|/cancella)?|mancia|mancia/\d+/esito)",
+    # la chat dell'ordine e l'assistenza
+    r"p2p/chat/(?:leggi|invia|scorta|chiama|allegato|allegato/leggi|moderatori|"
+    r"novita)", r"assistenza", r"assistenza/reazione",
+    # $₿aratto dai salvadanai, e l'acquisto on-chain
+    r"salvadanaio/inviato/\d+", r"salvadanaio/onchain/(?:compra|inviato/\d+)",
+    r"onchain/(?:xpub|incasso|incasso/controlla)",
+    r"onchain/ordini/\d+/(?:controlla|annulla|rilascio-chiesto|proposta|firma)",
+    r"wallet/(?:unico|unico/casa|unico/numero|cassetta/.+)",
+)) + r")")
+
+
+def ospite_scrive(metodo: str, percorso: str) -> bool:
+    """PURA: un ospite puo' fare questa richiesta? Leggere sempre."""
+    return (str(metodo).upper() in ("GET", "HEAD", "OPTIONS")
+            or bool(_OSPITE_SCRIVE.fullmatch(str(percorso))))
+
+
+def e_ospite(tg_id, con=None) -> bool:
+    """Un account nato da «Compra senza account»? Un id Telegram mai."""
+    if int(tg_id or 0) >= 0:
+        return False
+    mia = con is None
+    con = con or db()
+    try:
+        r = con.execute("SELECT ospite FROM utenti WHERE tg_id=?",
+                        (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return False            # un database di ieri: ospiti non ce ne sono
+    finally:
+        if mia:
+            con.close()
+    return bool(r and r[0])
+
+
+def _ospite_ammesso(user: dict) -> dict:
+    """L'ultimo passo di `verifica_utente`, dentro `_non_bandito`: un ospite
+    fuori dal suo elenco si ferma qui, qualunque rotta sia. Senza una richiesta
+    HTTP attorno (un giro, una prova che chiama la funzione) non c'e' niente da
+    guardare."""
+    c = _CONTO_RICHIESTA.get() or {}
+    if (c.get("percorso") and not ospite_scrive(c.get("metodo"), c["percorso"])
+            and e_ospite(user["id"])):
+        raise HTTPException(403, MSG_OSPITE_NO)
     return user
+
+
+def _ospite_porta(req) -> None:
+    """La nascita di un ospite: la leva, mai dal servizio nascosto (li' un IP
+    da frenare non c'e'), e i due freni."""
+    if not COMPRA_DA_OSPITE or su_onion() or (
+            req.headers.get("host") or "").split(":")[0].lower().endswith(".onion"):
+        raise HTTPException(403, MSG_OSPITE_SPENTO)
+    _frena("ospite_nuovo", _ip_di(req))
+    _frena("ospite_tutti", "tutti")
+
+
+def ospite_annuncio_no(a, scelta: str, altro=None) -> str:
+    """PURA: perche' un ospite non compra questo annuncio per questa strada
+    ('' = lo compra). Solo merce: un codice o un ebook consegnato non torna
+    indietro, un prestito e una prenotazione legano una persona nel tempo, i
+    18+ vogliono la dichiarazione dell'account. `altro` = una prenotazione, un
+    turno, una corsa in citta'."""
+    if (altro or scelta not in ("spedizione", "ritiro") or a["stato"] != "attivo"
+            or e_prestito(a) or e_abbonamento(a) or _campo(a, "adulti", 0)):
+        return MSG_OSPITE_SOLO_MERCE
+    return ""
+
+
+def ospite_troppo_caro(totale: int, cambio: float) -> str:
+    """PURA: il no oltre il tetto ('' = passa). Senza cambio non si sa: no."""
+    tetto = float(OSPITE_MAX_EURO or 0)
+    if tetto <= 0:
+        return ""
+    if not cambio or cambio <= 0:
+        return "Il cambio non è disponibile in questo momento: riprova fra poco"
+    if int(totale) / 1e8 * float(cambio) > tetto + 0.5:
+        return (f"Senza account si compra fino a {int(tetto)} €: per questo entra "
+                "con Telegram o con Nostr")
+    return ""
+
+
+def _ospite_ha_da_pagare(con, tg_id: int, annuncio_id: int) -> bool:
+    """Un acquisto alla volta: una fattura, un indirizzo on-chain o un invio di
+    euro che aspettano ancora, su un ALTRO annuncio (sullo stesso si cambia
+    solo modo di pagare). Un ordine pagato non conta."""
+    chi = (int(tg_id), int(annuncio_id))
+    if con.execute("SELECT 1 FROM ordini WHERE compratore_id=? AND stato='creato' "
+                   "AND annuncio_id<>? LIMIT 1", chi).fetchone():
+        return True
+    try:
+        return bool(con.execute(
+            "SELECT 1 FROM onchain_ordini WHERE compratore_id=? AND stato='attesa' "
+            "AND annuncio_id<>? LIMIT 1", chi).fetchone())
+    except sqlite3.OperationalError:
+        return False
+
+
+def _ospite_euro_porta(con) -> None:
+    """Prima di bloccare i sats di un salvadanaio per un ospite: quanti ne
+    tengono gia' fermi tutti gli ospiti insieme, e il freno per IP. Un 429."""
+    n = 0
+    for tabella in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+        try:
+            n += int(con.execute(
+                f"SELECT COUNT(*) FROM {tabella} i JOIN utenti u "
+                "ON u.tg_id=i.compratore_tg WHERE u.ospite=1 AND i.stato IN "
+                "('attesa','inviato','disputa')").fetchone()[0] or 0)
+        except sqlite3.OperationalError:
+            continue
+    if n >= OSPITE_EURO_INSIEME:
+        raise HTTPException(429, MSG_OSPITE_EURO)
+    _frena("ospite_euro", (_CONTO_RICHIESTA.get() or {}).get("ip"))
 
 
 def utente_se_autenticato(init_data: str, sessione: str = "") -> dict | None:
@@ -18913,7 +19098,7 @@ def tg_id_da_pubkey(pubkey: str, con) -> int:
     raise HTTPException(500, "Riprova tra un attimo")
 
 
-def crea_utente_nostr(pubkey: str, npub: str) -> int:
+def crea_utente_nostr(pubkey: str, npub: str, ospite: bool = False) -> int:
     """Nuova riga nativa Nostr: stesso benvenuto di upsert_utente
     (registrato, codice negozio), nome = npub abbreviata. Il badge
     nasce gia' verificato: la firma Schnorr dimostra il possesso
@@ -18922,7 +19107,9 @@ def crea_utente_nostr(pubkey: str, npub: str) -> int:
     npub-una-casa): il secondo INSERT urta l'indice unico su
     npub_accesso. Era un 500 con la connessione lasciata aperta; ora la
     connessione si chiude comunque e si risponde «riprova» — al secondo
-    giro la riga c'e' e il login ci entra."""
+    giro la riga c'e' e il login ci entra.
+    `ospite` (27 dic 2026, #117): chi compra senza account. Un nome che si
+    legge, fuori dalla classifica, e il segno che guarda `_ospite_ammesso`."""
     con = db()
     try:
         tg_id = tg_id_da_pubkey(pubkey, con)
@@ -18931,6 +19118,10 @@ def crea_utente_nostr(pubkey: str, npub: str) -> int:
             "npub, npub_verificata, npub_accesso) VALUES(?,?,?,?,?,?,1,?)",
             (tg_id, npub[:10] + "…" + npub[-4:], "", int(time.time()),
              nuovo_codice_negozio(con), npub, npub))
+        if ospite:
+            con.execute("UPDATE utenti SET ospite=1, classifica_nascosta=1, "
+                        "nome=?, avatar_aggiornato=? WHERE tg_id=?",
+                        ("Ospite " + npub[-4:], int(time.time()), tg_id))
         # chi rientra dopo essersi cancellato (1 nov 2026): la stessa
         # chiave da' lo stesso numero, e le penalita' tornano con lui
         _riprendi_penalita(con, tg_id)
@@ -19019,6 +19210,19 @@ async def login_nostr(req: Request, response: Response,
             "Questa chiave Nostr e' verificata su piu' account Telegram: "
             "apri il Barattolo da Telegram con quello giusto e usa "
             "«Entra anche con Nostr» dal Profilo, poi rientra da qui")
+    # ...e chi arriva dal suo link personale (27 dic 2026, #117) entra in un
+    # account che c'e': se non c'e' piu' (cancellato, o unito a Telegram) si
+    # dice, e non ne nasce uno vuoto al suo posto
+    if d.get("solo_aperto") is True:
+        raise HTTPException(404, MSG_OSPITE_LINK_MORTO)
+    # CHI COMPRA SENZA ACCOUNT (27 dic 2026, #117): la chiave l'ha appena
+    # fatta la pagina. Niente distintivi e niente invito: quelli sono di una
+    # persona, e un ospite nuovo costa un tocco
+    if d.get("ospite") is True:
+        _ospite_porta(req)
+        tg_id = crea_utente_nostr(pubkey, npub, ospite=True)
+        apri_sessione(response, tg_id, barattolo_portachiavi, barattolo_sessione)
+        return {"ok": True, "nuovo": True, "ospite": True}
     tg_id = crea_utente_nostr(pubkey, npub)
     apri_sessione(response, tg_id, barattolo_portachiavi, barattolo_sessione)
     # Il nativo nasce gia' verificato (la firma dimostra il possesso):
@@ -31154,7 +31358,10 @@ def _cashback_impronta(tg_id: int) -> str:
 
 def _cashback_gia_avuto(con, tg_id: int) -> bool:
     """Lui, un suo account collegato, o lo stesso account prima di
-    cancellarsi: una persona, un cashback solo."""
+    cancellarsi: una persona, un cashback solo. Un ospite mai (27 dic 2026,
+    #117): uno nuovo costa un tocco. Lo avra' se collega Telegram."""
+    if e_ospite(tg_id, con):
+        return True
     if con.execute("SELECT 1 FROM cashback_sbaratto WHERE tg_id=?",
                    (tg_id,)).fetchone():
         return True
@@ -36406,10 +36613,14 @@ def _guardie_fusione(con, n, p) -> str | None:
     if not p:
         return ("🤔 Non ti trovo nell'anagrafe: apri prima la Mini App "
                 "del Barattolo, poi riprova col link.")
-    if p["npub_accesso"]:
+    # (27 dic 2026, #117) la chiave di un ospite non passa all'account vero
+    # (`esegui_fusione`): un Telegram che ne ha gia' una sua va bene
+    ospite = "ospite" in n.keys() and bool(n["ospite"])
+    if p["npub_accesso"] and not ospite:
         return ("🔗 Questo Telegram e' gia' collegato a una chiave "
                 "Nostr: un account, una chiave.")
-    if p["npub"] and p["npub_verificata"] and p["npub"] != n["npub"]:
+    if (p["npub"] and p["npub_verificata"] and p["npub"] != n["npub"]
+            and not ospite):
         # Fondere qui creerebbe un profilo col badge di una chiave e
         # la porta d'ingresso di un'altra: confusione d'identita'.
         # (Un badge NON verificato invece non blocca: e' solo una
@@ -37522,16 +37733,23 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
             pass
         # ...e gli altri badge verificati della stessa chiave si spengono
         # (una chiave, una casa: vedi `_spegni_badge_altrove`)
-        _spegni_badge_altrove(con, n["npub_accesso"], id_telegram)
+        # LA CHIAVE DI UN OSPITE MUORE QUI (27 dic 2026, #117): sta dentro un
+        # link mandato in giro, e non deve aprire l'account Telegram
+        ospite = bool(_campo(n, "ospite", 0))
+        if not ospite:
+            _spegni_badge_altrove(con, n["npub_accesso"], id_telegram)
+            con.execute(
+                "UPDATE utenti SET npub=?, npub_verificata=1, npub_accesso=?, "
+                "verifica_codice='', verifica_scade=0 WHERE tg_id=?",
+                (n["npub"], n["npub_accesso"], id_telegram))
         con.execute(
-            "UPDATE utenti SET npub=?, npub_verificata=1, npub_accesso=?, "
-            "verifica_codice='', verifica_scade=0, "
+            "UPDATE utenti SET "
             "ln_address=CASE WHEN ln_address!='' THEN ln_address ELSE ? END, "
             "ln_address_p2p=CASE WHEN COALESCE(ln_address_p2p,'')!='' "
             "THEN ln_address_p2p ELSE ? END, "
             "vendite_ok=vendite_ok+?, acquisti_ok=acquisti_ok+? "
             "WHERE tg_id=?",
-            (n["npub"], n["npub_accesso"], n["ln_address"],
+            (n["ln_address"],
              _campo(n, "ln_address_p2p") or "",
              n["vendite_ok"], n["acquisti_ok"], id_telegram))
         # IL PIONIERE RESTA PIONIERE (26 set 2026): se la meta' che muore
@@ -37562,7 +37780,7 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                      adesso_unione))
         con.commit()
         return {"annunci": annunci, "ordini": acquisti + vendite,
-                "npub": n["npub"], "negozio": p["negozio"],
+                "npub": "" if ospite else n["npub"], "negozio": p["negozio"],
                 "conflitti": len(conflitti)}
     except Exception:
         con.rollback()
@@ -49125,6 +49343,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # solo col link `nostrconnect://` (18 nov 2026, cantiere
         # amber-da-solo): la leva NOSTRCONNECT_APRI_APP, accesa di serie
         risposta["nostrconnect_apri"] = NOSTRCONNECT_APRI_APP
+        # COMPRARE SENZA ACCOUNT (27 dic 2026, #117): lo legge il foglio
+        # dell'accesso, che apre chi non e' entrato. 0 = nessun tetto
+        risposta["compra_ospite"] = {
+            "attivo": bool(COMPRA_DA_OSPITE) and not su_onion(),
+            "max_euro": float(OSPITE_MAX_EURO or 0)}
         # I RELAY DELLA COPIA CIFRATA DEL PROFILO DI SCAMBIO (11 ott 2026,
         # cantiere «tor-chiavi-scambio»): quelli di casa (RELAY_NOSTR, o i
         # relay di serie) piu' lo specchio nostro, senza doppioni. Il
@@ -60148,6 +60371,16 @@ def _leve_stato():
                             "il widget"),
                   spento="sul web resta il bottone di Telegram (il widget), "
                          "che entra con l'account ricordato dal browser"),
+            # COMPRARE SENZA ACCOUNT (27 dic 2026, #117)
+            _leva("Compra senza account", "COMPRA_DA_OSPITE", COMPRA_DA_OSPITE,
+                  acceso="chi apre un annuncio sul sito senza essere entrato può "
+                         "comprarlo: gli resta un link personale per "
+                         "seguire l'ordine (solo oggetti spediti o a mano)",
+                  spento="per comprare serve Telegram o Nostr; chi ha già "
+                         "comprato così segue il suo ordine come prima"),
+            _leva("Compra senza account: tetto per acquisto (€)",
+                  "OSPITE_MAX_EURO", OSPITE_MAX_EURO,
+                  spento="nessun tetto"),
             # LA CANCELLAZIONE DELL'ACCOUNT (1 nov 2026, cantiere
             # cancella-account): la riga sta QUI e non in una `_x_leve()`
             # in fondo al file — ogni funzione-pannello in piu' e' un nome
@@ -77400,6 +77633,15 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     """L'acquirente avvia l'acquisto: creiamo la invoice escrow."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
+    # CHI COMPRA SENZA ACCOUNT (27 dic 2026, #117): un oggetto alla volta, e
+    # gli euro solo dai salvadanai — lo scambio del libro P2P vive sul
+    # telefono, e un ospite che lo perde lascerebbe fermi i sats di chi vende
+    ospite = e_ospite(user["id"])
+    if ospite and not COMPRA_DA_OSPITE:
+        raise HTTPException(403, MSG_OSPITE_SPENTO)
+    if ospite and (not d.get("annuncio_id") or (
+            d.get("metodo") == "giroconto" and d.get("salvadanaio") is None)):
+        raise HTTPException(400, MSG_OSPITE_SOLO_MERCE)
     # L'ON-CHAIN (23 ott 2026, tappa 3): stessa cassa, stessi controlli,
     # e solo in fondo, al posto della fattura, nasce l'indirizzo 2-di-3
     # (`_onchain_compra`). Un oggetto alla volta: il set ha una testata
@@ -77616,6 +77858,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     turno = turni_per_compra(con, d, user, a)
     if turno:
         scelta = "servizio"
+    if ospite:
+        perche = ospite_annuncio_no(a, scelta, pren or turno or brum_c)
+        if perche:
+            con.close()
+            raise HTTPException(400, perche)
 
     # LA PORTA DELLA ZONA (set 2026): una zona lasciata vuota dal
     # venditore vuol dire «li' non spedisco», e chi ha la destinazione
@@ -78473,6 +78720,12 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     if _troppi_ordini_aperti(con, user["id"]):
         con.close()
         raise HTTPException(429, MSG_ORDINI_APERTI)
+    if ospite:
+        perche = (MSG_OSPITE_UNO if _ospite_ha_da_pagare(con, user["id"], a["id"])
+                  else ospite_troppo_caro(totale, await cambio_btc_eur()))
+        if perche:
+            con.close()
+            raise HTTPException(429 if perche == MSG_OSPITE_UNO else 400, perche)
     if onchain:
         rinviati_oc = premi_rinviati_da_payload(con, d, a["venditore_id"])
         con.close()
@@ -78607,6 +78860,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                         or salvadanaio_uno_basta(con, [sd_prep, sd_prep2], totale,
                                                  _fee_p2p_ora())):
                     raise HTTPException(409, "Questa offerta non c'è più: riprova")
+            if ospite:
+                _ospite_euro_porta(con)
         except HTTPException:
             con.close()
             raise
@@ -87932,6 +88187,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # sua se diverge (`POST /api/me/lingua`)
     profilo["lingua"] = profilo.get("lingua") or ""
     profilo["lingua_scelta"] = bool(profilo.get("lingua_scelta"))
+    profilo["ospite"] = bool(profilo.get("ospite"))   # (27 dic 2026, #117)
     # LE PERSONE BLOCCATE (11 dic 2026, blocco-p2p): i tasti solo a leva accesa
     profilo["p2p_blocco"] = globals().get("P2P_BLOCCO_ATTIVO") is True
     # L'INDIRIZZO PER IL P2P (10 dic 2026): il campo c'e' solo a leva
@@ -186782,6 +187038,8 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
             if (salvadanaio_parti_giuste([p, p2])
                     or salvadanaio_oc_uno_basta(con, [p, p2], totale, fee, rete)):
                 raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        if e_ospite(uid, con):     # (27 dic 2026, #117)
+            _ospite_euro_porta(con)
         if not salvadanaio_oc_blocca_tutte(con, [p, p2], oc_id, uid):
             con.rollback()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")

@@ -285,3 +285,4 @@ collaudo_sbaratto_attesa.py
 collaudo_limiti_richieste.py
 collaudo_avvisi_simplex.py
 simplex_bot.py
+collaudo_compra_ospite.py

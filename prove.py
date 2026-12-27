@@ -17309,6 +17309,7 @@ def prove_initdata():
         # VERA; qui nessuno e' bandito (la porta la prova streak_moderatori)
         amb["ids_banditi"] = lambda: frozenset()
         amb["MSG_BANDITO"] = "sospeso"
+        amb["_ospite_ammesso"] = lambda u: u     # (prove_compra_ospite)
         exec(pezzo("_non_bandito"), amb)
         exec(pezzo("verifica_utente"), amb)
         return amb["verifica_utente"]
@@ -30294,7 +30295,7 @@ def prove_interesse():
     # In vetrina non si vota: serve un'identita', o la stessa persona
     # vale due voti. La porta e' quella di sempre.
     prova("in vetrina il tocco apre l'invito", True,
-          "if (VETRINA)" in tg and "invitoTelegram(" in tg)
+          "if (VETRINA || globalThis.myOspite)" in tg and "invitoTelegram(" in tg)
     prova("...e in demo non si scrive niente", True, "if (DEMO)" in tg)
 
     # --- 7) IL RENDER SI CHIAMA DA go(), non dai due tab ---------
@@ -39533,6 +39534,7 @@ def prove_coorti_titoli():
     for f in ("coorte_da_posizione", "assegna_coorte", "livello_utente",
               "titoli_disponibili"):
         exec(pezzo(f), amb)
+    amb["e_ospite"] = lambda *a: False        # (prove_compra_ospite)
     coorte = amb["coorte_da_posizione"]
     livello = amb["livello_utente"]
 
@@ -46791,7 +46793,8 @@ def prove_onion():
           "const base = baseCondivisione();" in mini)
 
     # --- 3) IL ROVESCIO: i tre che non si toccano ------------------
-    prova("il tag relay del login Nostr resta location.origin", 2,
+    # TRE dal 27 dic 2026 (#117): l'ospite firma la stessa sfida
+    prova("il tag relay del login Nostr resta location.origin", 3,
           mini.count("['relay', location.origin]"))
     # (set 2026) IL SECONDO E' "entra anche con Nostr": stessa sfida del
     # login vero, sull'account Telegram gia' aperto — vedi
@@ -46864,7 +46867,12 @@ def prove_onion():
     prova("...il nono e' lo zip del plugin WooCommerce", True,
           "apriLinkEsterno(location.origin + '/plugin/barattolo-woocommerce.zip')"
           in pezzo_js(mini, "function pluginWooHTML(c){", "\n}\n"))
-    prova("...e nel codice non ne restano altri in giro", 9, len(_vive))
+    # DIECI dal 27 dic 2026 (#117): il decimo e' il relay della sfida
+    # firmata da chi compra senza account (`ospiteEntra`)
+    prova("...il decimo e' la sfida di chi compra senza account", True,
+          "['relay', location.origin]"
+          in pezzo_js(mini, "async function ospiteEntra(", "\n}\n"))
+    prova("...e nel codice non ne restano altri in giro", 10, len(_vive))
 
     # --- 4) il login Telegram non si offre su onion ----------------
     # Il Login Widget funziona SOLO sul dominio registrato con
@@ -53062,8 +53070,10 @@ def prove_fogli_di_casa():
           "di dove portare la merce al magazzino; e «Hai ritirato il pacco?» "
           "della doppia conferma al punto Barattolo; e «🔒 Hai … per bloccare i "
           "sats» di chi prende un ordine «Compra BTC»; e del prestito «Chiedi "
-          "di tenerlo?» di chi ha il libro e «Glielo vendi?» di chi presta)",
-          192, solo_codice(mini).count("chiediConferma({"))
+          "di tenerlo?» di chi ha il libro e «Glielo vendi?» di chi presta; "
+          "dal 27 dic «🔗 Questo link è tuo?» del link personale e «Esci?» di "
+          "chi compra senza account)",
+          194, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -65410,6 +65420,8 @@ def prove_conoscenza_tappo():
 # spiegare, la si mette fra le tarature o le interne. Una leva tolta dal
 # codice si toglie anche da qui.
 LEVE_NEL_LIBRO = {
+    # comprare senza Telegram, Nostr ne' email (27 dic 2026, #117)
+    "COMPRA_DA_OSPITE": "Comprare senza account (dal 27 dicembre 2026",
     # i primi sats a chi compra con $₿aratto (22 dic 2026, cashback-sbaratto)
     "CASHBACK_SBARATTO_ATTIVO": "I primi sats di $₿aratto (dal 22 dicembre 2026",
     # il video tutorial su YouTube nel riquadro delle notizie (14 dic 2026,
@@ -65631,6 +65643,7 @@ LEVE_NEL_LIBRO = {
 # tarature e funzioni spente che il libro non racconta: il valore arriva a
 # Tappo dal pannello (devono stare nel censimento, fuori dai gruppi dello staff)
 LEVE_DAL_PANNELLO = frozenset("""
+    OSPITE_MAX_EURO
     CARRELLO_MAX_NEGOZI CANCELLA_CONCLUSI_GIORNI
     PRESTITO_GIORNI PRESTITO_MAX_EURO PRESTITO_MAX_IN_CORSO
     EBOOK_MAX_MB
@@ -79654,7 +79667,7 @@ def prove_p2p_dettaglio():
     # (28 set 2026, dalla prova di Alan) la guardia del mio ordine e' il
     # giudice unico, e invece di «si guarda soltanto» apre la sua pagina
     prova("...e le guardie della porta restano tutte", True,
-          "if (DEMO)" in po and "if (VETRINA || !myTgId)" in po
+          "if (DEMO)" in po and "if (VETRINA || globalThis.myOspite || !myTgId)" in po
           and "const gia = ordiniP2P()[id];" in po
           and "if (ordineTuoP2P(id)) { toast('È il tuo ordine'); apriDettaglioP2P(id); return; }" in po
           and "const prov = provvisorioDelLibroP2P(rigaLibroP2P(id));" in po)
@@ -107894,6 +107907,8 @@ def prove_ricarica_resta():
            ("bussaIngressoBot", "navDaCapo(); location.reload();"),
            ("provaLoginWeb", "navDaCapo(); location.reload();"),
            ("entraConNostr", "navDaCapo(); location.reload();"),
+           # (27 dic 2026, #117) chi compra senza account, e chi torna dal link
+           ("ospiteRicarica", "navDaCapo(); location.reload();"),
            ("accettaCollega", "navDaCapo(); location.reload();"),
            # (26 dic 2026, #112) la lingua scelta ripresa dall'account:
            # la persona e' la stessa, come il cassetto «🌐 Lingua»
@@ -125729,7 +125744,8 @@ def prove_portachiavi():
     # (chi rientra con una chiave collegata e il nativo nuovo), e con
     # la sola parola quella che la dimentica resta invisibile, perche'
     # la parola la porta comunque l'altra (l'ha detto la tortura).
-    for porta, quante in (("login_telegram", 1), ("login_nostr", 2),
+    # TRE rami dal 27 dic 2026 (#117): l'ospite che compra senza account
+    for porta, quante in (("login_telegram", 1), ("login_nostr", 3),
                           ("login_nostr_collega", 1)):
         corpo = codice(pezzo(porta))
         prova(f"{porta}: {quante} apri_sessione, tutte con la sessione",
@@ -170092,6 +170108,10 @@ def prove_freni():
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),
+           # chi compra senza account (27 dic 2026, #117): 5 ospiti nuovi
+           # l'ora per connessione, 120 in tutto, 4 bonifici ogni 6 ore
+           "ospite_nuovo": (5, 3600), "ospite_tutti": (120, 3600),
+           "ospite_euro": (4, 21600),
            # ₿rum ₿rum (13 dic 2026): 60 gesti all'ora per persona fra
            # chiave, tratte, strada, passaggi e ritiri
            "brum": (60, 3600),
@@ -228684,7 +228704,7 @@ def prove_richieste():
     _cv = pezzo_js(mini, "async function inviaRichiesta(){", "\n}\n")
     prova("in vetrina si guarda: «Chiedilo a tutti» e «Offri» invitano, "
           "niente «🔕», niente categoria proposta dal server", [True, True, True, True],
-          ["if (VETRINA) { invitoTelegram(INVITO_ONION_GENERICO_BOT, 'cerco'); return; }" in _cv,
+          ["if (VETRINA || globalThis.myOspite) { invitoTelegram(INVITO_ONION_GENERICO_BOT, 'cerco'); return; }" in _cv,
            "if (VETRINA) { go('vendi'); return; }" in pezzo_js(mini, "function offriPerRichiesta(id){", "\n}\n"),
            "${VETRINA ? '' : `<div class=\"cerco-muto\">" in pezzo_js(mini, "function renderCerco(){", "\n}\n"),
            "if (cercoCatAMano || VETRINA) return;" in mini])
@@ -254782,6 +254802,7 @@ def prove_salvadanaio_onchain():
             "leggi_json": leggi_json, "cambio_noto_ora": lambda v="eur": CAMBIO,
             "_fee_p2p_ora": lambda: FEE, "via_euro_ammesso": lambda t: True,
             "via_euro_onchain_ammesso": lambda t: True, "_frena": lambda *a: None,
+            "e_ospite": lambda *a: False,
             "notifica": notifica, "notifica_admin": notifica_admin, "bot_api": bot_api,
             "_testo_via_euro": lambda momento, dettaglio, **k: "via-euro:" + momento,
             "_bottone_via_euro": lambda oid: ("apri", oid),
@@ -260607,6 +260628,131 @@ def prove_audit_giro12():
            srv.count("await _nel_pool_foto(url_foto_ammesso, url, attesa_s=") == 2,
            '_frena("import_prepara", user["id"])' in srv,
            '_frena("avatar_scelta", user["id"])' in srv])
+
+
+def prove_compra_ospite():
+    """COMPRARE SENZA ACCOUNT (27 dic 2026, #117). Il giro vero, col server
+    acceso e le firme vere, sta in collaudo_compra_ospite.py; qui l'elenco
+    chiuso di quel che un ospite scrive guardato contro TUTTE le rotte, i
+    giudici puri, e la pagina: la chiave che non esce, il link tolto dalla
+    barra prima di ogni altro script, il link salvato prima di pagare."""
+    print("\n🛒 Comprare senza account")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    i = _SORGENTE.index("_OSPITE_SCRIVE = re.compile(")
+    amb = {"re": re}
+    exec(_SORGENTE[i:_SORGENTE.index("def e_ospite(", i)], amb)
+    scrive = amb["ospite_scrive"]
+
+    # --- 1. le rotte: quelle dei soldi degli altri restano fuori ---
+    rotte = {re.sub(r"\{[^}]*\}", "7", r) for r in re.findall(
+        r'@app\.(?:post|put|delete|patch)\(\s*"(/api/[^"]+)"', _SORGENTE)}
+    aperte = {r for r in rotte if scrive("POST", r)}
+    prova("fra tutte le rotte che scrivono l'ospite ne ha meno di una su cinque, e "
+          "nessuna di chi vende, dei moderatori, del P2P o dei prelievi", (True, []),
+          (len(rotte) > 300 and 20 < len(aperte) < len(rotte) / 5, sorted(r for r in aperte if re.search(
+              r"/admin/|/listings|/p2p/(?!chat/)|/ritira$|/versa$|/impostazioni|spedito$(?<!reso-spedito)"
+              r"|venditore$(?<!sollecita-venditore)|/offerte|/aste|npub|nip", r))))
+    prova("...quel che serve a chi compra c'e' tutto", [], [r for r in (
+        "orders", "orders/preventivo", "orders/7/annulla", "orders/7/conferma", "orders/7/disputa",
+        "orders/7/indirizzo", "orders/7/invoice", "orders/7/feedback", "orders/7/nuova-fattura",
+        "orders/7/busta-ritiro/biglietto", "salvadanaio/inviato/7", "salvadanaio/onchain/compra",
+        "onchain/ordini/7/firma", "p2p/chat/invia", "me/collega-telegram", "me/cancella-account",
+        "push/iscrivi", "assistenza", "logout") if "/api/" + r not in aperte])
+    prova("...leggere sempre; un pezzo attaccato in coda o davanti non apre niente",
+          (True, False, False, False),
+          (scrive("GET", "/api/admin/leve"), scrive("POST", "/api/orders/7/conferma/x"),
+           scrive("POST", "/x/api/orders"), scrive("POST", "/api/orders\n")))
+    vu = pezzo_js(_SORGENTE, "def verifica_utente(", "\n\n\n")
+    ritorni = re.findall(r"\n +return (.+)", vu)
+    nb = pezzo_js(_SORGENTE, "def _non_bandito(", "\n\n\n")
+    prova("ogni uscita di verifica_utente passa dal giudice dell'ospite", (3, [], 1, True),
+          (len(ritorni), [r for r in ritorni if not r.startswith("_non_bandito(")],
+           len(re.findall(r"\n +return ", nb)), "return _ospite_ammesso(user)" in nb))
+
+    # --- 2. i giudici della cassa ---
+    j = _SORGENTE.index("def ospite_annuncio_no(")
+    amb2 = {"e_prestito": lambda a: a.get("prestito"), "e_abbonamento": lambda a: a.get("abbonamento"),
+            "_campo": lambda a, k, d=None: a.get(k, d), "OSPITE_MAX_EURO": 100, "MSG_OSPITE_SOLO_MERCE": "no"}
+    exec(_SORGENTE[j:_SORGENTE.index("def _ospite_ha_da_pagare(", j)], amb2)
+    no, caro = amb2["ospite_annuncio_no"], amb2["ospite_troppo_caro"]
+    prova("solo merce a prezzo fisso: spedita o a mano si', il resto no",
+          ["", ""] + ["no"] * 8,
+          [no({"stato": "attivo"}, "spedizione"), no({"stato": "attivo"}, "ritiro"),
+           no({"stato": "attivo"}, "digitale"), no({"stato": "attivo"}, "servizio"),
+           no({"stato": "asta"}, "ritiro"), no({"stato": "attivo", "adulti": 1}, "ritiro"),
+           no({"stato": "attivo", "prestito": 1}, "ritiro"), no({"stato": "attivo", "abbonamento": 1}, "ritiro"),
+           no({"stato": "attivo"}, "ritiro", {"id": 1}), no({"stato": "attivo"}, "")])
+    prova("il tetto in euro: al filo passa, sopra no, senza cambio no", (True, False, False, False),
+          (caro(100_000, 1e5) == "", caro(101_000, 1e5) == "", caro(1000, 0) == "", caro(1000, None) == ""))
+    amb2["OSPITE_MAX_EURO"] = 0
+    prova("...a zero nessun tetto", "", caro(10**8, 0))
+
+    # --- 3. la pagina ---
+    testa = mini[:mini.index('<script src="https://telegram.org')]
+    prova("il link si legge e si toglie dalla barra prima dello script di Telegram", (True, True),
+          ("ospiteLeggiHash();\n</script>" in testa, "history.replaceState(null, ''" in testa))
+    blocco = pezzo_js(mini, "/* ══ COMPRARE SENZA ACCOUNT", "/* ══ fine: comprare senza account")
+    prova("la chiave non sta in nessuna richiesta: al server va l'evento firmato e basta", (3, True, []), (
+        blocco.count("fetch("), "body: JSON.stringify({evento, ...extra})" in blocco,
+        [r for r in re.findall(r"ospiteEntra\([^,]+, (\{[^}]*\})", blocco)
+         if r not in ("{solo_aperto: true}", "{ospite: true}")]))
+    porte = {"async function startBuy(rete, pronto){": "ospiteSalvaPrima(() => startBuy(rete, pronto))",
+             "function compraSubito(){": "ospiteSalvaPrima(compraSubito)",
+             "async function viaEuroContinua(){": "ospiteSalvaPrima(viaEuroContinua)"}
+    prova("le tre strade per pagare si fermano finche' il link non e' salvato, prima di ogni richiesta", [], [
+        f for f, g in porte.items() for c in [_fn_js(mini, f)]
+        if g not in c or "fetch(" in c[:c.index(g)]])
+    prova("il libro P2P non paga gli acquisti di un ospite, ne' Lightning ne' on-chain", (True, True), (
+        "myOspite) return [];" in _fn_js(mini, "function viaEuroOrdiniPrendibili(){"),
+        "myOspite ? [] : rc" in _fn_js(mini, "function viaEuroOffertaOc(")))
+    dalink = _fn_js(mini, "function ospiteDaLink(){")
+    prova("un link si apre solo dopo una domanda", True,
+          -1 < dalink.index("chiediConferma({") < dalink.index("ospiteEntra("))
+    banco = """
+const nodi = {}, casa = {};
+globalThis.localStorage = {getItem: k => k in casa ? casa[k] : null, setItem: (k, v) => { casa[k] = String(v); }, removeItem: k => { delete casa[k]; }};
+globalThis.window = {addEventListener(){}}; globalThis.navigator = {};
+let VETRINA = true, DEMO = false, onion = false; const tg = null, API_BASE = '';
+const suOnion = () => onion, szEuro = l => l.euro, haptic = () => {}, toast = () => {}, baseCondivisione = () => 'https://casa';
+const NSEC = {}; const nsecSalvate = () => NSEC;
+const el = id => nodi[id] || (nodi[id] = {style: {}, classList: {add(){}, remove(){}}, textContent: '', innerHTML: '', disabled: false});
+const chiudiFoglioP2P = () => {}, copiaLink = async () => copia, aggiornaStatoPush = () => {};
+let copia = true;
+""" + blocco + """
+(async () => {
+  const f = []; compraOspite = {attivo: true, max_euro: 100};
+  const l = x => Object.assign({stato: 'attivo', consegna: 'entrambe', euro: 20}, x);
+  f.push([l({}), l({consegna: ''}), l({consegna: 'digitale'}), l({consegna: 'servizio'}), l({euro: 101}), l({astaFine: 5}),
+          l({adulti: true}), l({prestito: true}), l({abbonamento: true}), l({bnbNottiMin: 1}), l({inPalio: true}), l({stato: 'esaurito'})].map(ospitePuo));
+  onion = true; const o = ospitePuo(l({})); onion = false; VETRINA = false; const d = ospitePuo(l({})); VETRINA = true;
+  compraOspite.attivo = false; f.push([o, d, ospitePuo(l({}))]);
+  let giri = 0; const paga = () => { giri++; };
+  f.push(ospiteSalvaPrima(paga));                       /* non e' un ospite */
+  myOspite = true; const k = 'a'.repeat(64); NSEC.p1 = k; casa.barattolo_ospite = 'p1';
+  f.push([ospiteSalvaPrima(paga), nodi.linkOspiteAvanti.disabled, ospiteLink() === 'https://casa/#mio=' + k]);
+  copia = false; await ospiteManda(false); f.push([nodi.linkOspiteAvanti.disabled, ospiteSalvaPrima(paga)]);
+  copia = true; await ospiteManda(false); f.push([nodi.linkOspiteAvanti.disabled, giri]);
+  ospiteContinua(); f.push([giri, ospiteSalvaPrima(paga)]);
+  NSEC.p2 = k; casa.barattolo_ospite = 'p2'; f.push(ospiteSalvaPrima(paga));   /* un ospite nuovo salva il suo */
+  console.log(JSON.stringify(f));
+})();
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("la pagina di chi compra senza account", "node non c'e'")
+        return
+    r = r or [None] * 8
+    prova("la porta c'e' solo per un oggetto a prezzo fisso, fino al tetto",
+          [True, True] + [False] * 10, r[0])
+    prova("...mai da Tor, mai a chi e' gia' entrato, mai a leva spenta", [False, False, False], r[1])
+    prova("chi ha un account paga come sempre", False, r[2])
+    prova("l'ospite trova il foglio col suo link, e «Continua» spento", [True, True, True], r[3])
+    prova("...una copia non riuscita non lo accende", [True, True], r[4])
+    prova("...riuscita si', e «Continua» riprende il pagamento, una volta sola per ospite",
+          ([False, 0], [1, False], True), (r[5], r[6], r[7]))
+    prova("il collaudo gira in CI", (True, True), (
+        "collaudo_compra_ospite" in _collaudi_della_ci(),
+        "collaudo_compra_ospite.py" in _compilati_dalla_ci()))
 
 
 def prove_limiti_richieste():
@@ -274357,7 +274503,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
+    compra_ospite invito_sull_annuncio vetrina_paesi bandiera_card bz_estero annunci_tradotti
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sconto_carrello sbaratto_articolo pagina_sbaratto cashback_sbaratto tutorial_sbaratto tutorial_sezioni sezioni_solo_moderatori quaderno_e_targa sezioni_pc sezioni_responsive sezioni_sats_toggle sezione_link nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo sbaratto_prezzo_mostro carrello_piu_negozi carrello_chiaro ordine_carrello id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi sbaratto_ammessi avviso_commissione incentivi_salvadanaio ricarica_salvadanaio barra_ferma incasso_premio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto cure_sbaratto_17dic cure_sbaratto_gruppo2 cure_sbaratto_gruppo3 cure_sbaratto_gruppo4 salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain metodi_in_cassa chiedi_al_venditore mappa_ritiro mappa_ritocchi brum_mappa_utile mappa_sezioni feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio ramo_aste premio_da_vendi turni_caratteristiche turni_ora_fine cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio woo_plugin woo_cassa mappa_unica
     filtro_italiano import_spagna testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
@@ -278551,6 +278697,7 @@ def prove_streak_moderatori():
         def execute(self, q): letture.append(q); return [(42,)]
         def close(self): pass
     amb3["db"] = lambda: _Con()
+    amb3["_ospite_ammesso"] = lambda u: u        # (prove_compra_ospite)
     for nome in ("ids_banditi", "_non_bandito"):
         exec(pezzo(nome), amb3)
     def passa(*u):
@@ -281507,6 +281654,7 @@ def main():
               prove_cure_sbaratto_gruppo4,
               prove_nodo_pubblico,
               prove_chat_dalle_parole,
+              prove_compra_ospite,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

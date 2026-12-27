@@ -269,3 +269,4 @@ collaudo_esito_certo
 collaudo_sbaratto_attesa
 collaudo_limiti_richieste
 collaudo_avvisi_simplex
+collaudo_compra_ospite

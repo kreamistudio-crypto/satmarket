@@ -3328,6 +3328,14 @@ GIOCO_TAPPO_ATTIVO = False
 # del bot acceso (TELEGRAM_WEBHOOK_SEGRETO): senza, resta il widget.
 # SPENTA di serie: si accende dopo la prova.
 LOGIN_DAL_BOT = False
+# COMPRARE SENZA ACCOUNT (27 dic 2026): chi apre un annuncio sul sito senza
+# essere entrato lo compra lo stesso, senza email: riceve un link personale
+# per seguire l'ordine. Solo oggetti spediti o a mano, uno alla volta, mai
+# dal sito Tor. False = per comprare serve Telegram o Nostr
+COMPRA_DA_OSPITE = True
+# ...e quanto puo' costare al massimo un acquisto cosi', spedizione
+# compresa, in euro; 0 = nessun tetto
+OSPITE_MAX_EURO = 100
 
 # LA RICERCA NON HA PIU' UNA QUOTA (ago 2026): `TETTO_RICERCHE_AI_ORA`
 # frenava le chiamate ad Anthropic della ricerca, e la ricerca non

@@ -4,12 +4,37 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Barattolo — il mercatino in sats</title>
+<script>
+/* IL LINK DI CHI COMPRA SENZA ACCOUNT (27 dic 2026, #117): dopo `#mio=` c'e'
+   la chiave dell'ordine. Un frammento non arriva mai al server; si legge e si
+   toglie dalla barra PRIMA di ogni altro script, che non resti nella
+   cronologia ne' in mano a chi legge l'indirizzo (vedi ospiteDaLink). */
+window.LINK_OSPITE = '';
+function ospiteLeggiHash(){
+  var m = /^#mio=([0-9a-f]{64})$/.exec(location.hash);
+  if (!m) return;
+  window.LINK_OSPITE = m[1];
+  history.replaceState(null, '', location.pathname + location.search);
+}
+ospiteLeggiHash();
+</script>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="icon" type="image/jpeg" href="/assets/barattolo.jpeg">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta name="theme-color" id="metaTema" content="#FAF4E4">
 <style>
+/* CHI COMPRA SENZA ACCOUNT (27 dic 2026, #117): il riquadro del link, e il
+   Profilo ridotto a quel che gli serve (il link, l'aiuto, l'uscita) */
+.ospite-box{margin:14px var(--pad) 0;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+#view-profilo .ospite-box{margin:0 0 12px}
+.ospite-box[hidden]{display:none}
+.ospite-box b.t{display:block;font-size:14.5px;margin-bottom:4px}
+.ospite-box p,#linkOspiteCorpo p{margin:0 0 10px;font-size:13px;line-height:1.45;color:var(--muted);font-weight:600}
+.ospite-box .btn,#linkOspiteCorpo .btn{margin-top:8px}
+.ospite-box #rigaPush{margin:14px 0 0!important;padding:12px 0 0!important;border-top:1px solid var(--line);border-bottom:0!important}
+#linkOspiteAvanti:disabled{opacity:.45}
+body.ospite #view-profilo .grp:not(#grpSupporto),body.ospite #profiloTestata,body.ospite #contoPastiglia,body.ospite #profiloTutorial{display:none!important}
   /* ---------- I FONT, DA CASA NOSTRA (ago 2026) ----------
      Fino a ieri li chiedeva un <link> ai font di Google, e quel <link>
      era l'ultima terza parte del foglio: l'IP e lo user-agent di OGNI
@@ -20694,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '773cd4efc0';
+const LINGUA_VER = '7c652e61c2';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = '151e64a9de';
+const LINGUA_VER_ES = 'b86acf1021';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'ddc60c2fcc';
-const LINGUA_VER_FR = '10254f8cd6';
+const LINGUA_VER_DE = '81cf6887bc';
+const LINGUA_VER_FR = '7daab239a0';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -22604,6 +22629,7 @@ document.getElementById('cartello')?.remove();</script>
              e per questo la riga sta ACCANTO invece che in fondo. -->
         <li><b>L'email per il corriere</b>: la stessa cosa, e con la stessa scopa — sparisce insieme all'indirizzo, alle stesse condizioni.</li>
         <li><b>La sessione del browser</b>, se entri dal web: <b><span data-durata="sessione"></span> giorni</b>, poi si rientra. Nel database non c'è il tuo accesso ma solo la sua impronta.</li>
+        <li>Se compri senza account, la chiave del tuo link personale la crea il tuo browser e a noi non arriva mai: se perdi il link non possiamo ridartelo. L'ordine resta da noi come tutti gli altri.</li>
         <li><b>L'accesso da dentro Telegram</b> vale <b><span data-durata="initdata"></span> ore</b>: dopo, riaprendo l'app, se ne fa uno nuovo.</li>
         <li><b>La memoria di quali avvisi ti abbiamo già mandato</b>: <b><span data-durata="avvisi"></span> giorni</b>, così lo stesso annuncio non ti risuona addosso.</li>
         <li><b>Il carrello</b>: <b><span data-durata="carrello"></span> giorni</b> dall'ultima volta che lo tocchi, poi se ne va da solo. Prima, se lo svuoti tu o se paghi un ordine dello stesso venditore.</li>
@@ -23817,6 +23843,9 @@ document.getElementById('cartello')?.remove();</script>
          aggiornamento riscrive solo #ordersList, quindi spunta e
          pillole sopravvivono da sole. -->
     <div id="ordersList" style="margin-top:12px"></div>
+    <!-- sotto gli ordini, a chi compra senza account (27 dic 2026, #117): il suo link, gli avvisi
+         sul telefono e la porta di Telegram (ospiteDisegna) -->
+    <div id="ospiteBox" class="ospite-box" hidden></div>
   </div>
 
   <!-- ============ VISTA: ESCROW / ORDINE ============ -->
@@ -23857,6 +23886,7 @@ document.getElementById('cartello')?.remove();</script>
            «I tuoi account», la scrive renderPastigliaAccount() -->
       <div id="contoPastiglia" style="display:flex;justify-content:center"></div>
       <div id="profiloTestata"></div>
+      <div id="ospiteProfilo" class="ospite-box" hidden></div>
       <!-- ============ $₿ARATTO, UN CASSETTO SOLO (8 dic 2026) ============
            Andrea, sulla foto di «Wallet e incassi»: «questi due tasti
            sbaratto sono nello stesso menu... sono due tasti simili,
@@ -26601,6 +26631,9 @@ document.getElementById('cartello')?.remove();</script>
     <div class="grab"></div>
     <h3 id="invitoTit">🫙 Ti aspettiamo su Telegram</h3>
     <div style="font-size:13px;color:var(--muted);font-weight:600" id="invitoTesto"></div>
+    <!-- (27 dic 2026, #117) la prima porta di chi vuole comprare: la accende
+         e la veste invitoOspiteVesti() -->
+    <button type="button" class="btn orange" id="invitoOspite" style="display:none;margin-top:14px"></button>
     <a class="btn orange" id="invitoTg" style="display:block;text-align:center;text-decoration:none;margin-top:14px"
        href="#" target="_blank" rel="noopener">Apri il bot</a>
     <!-- La seconda porta: chi arriva da un DM Nostr entra con la sua
@@ -26611,6 +26644,17 @@ document.getElementById('cartello')?.remove();</script>
          lo monta invitoTelegram() (20 ott 2026, cantiere onion-nostr-prima). -->
     <div id="invitoTgOnion"></div>
     <button class="btn ghost" onclick="navIndietro()">Continua a guardare</button>
+  </div>
+
+  <!-- ============ SHEET IL LINK PERSONALE (27 dic 2026, #117) ============
+       Prima di pagare, a chi compra senza account: «Continua» si accende
+       quando il link e' stato condiviso o copiato. -->
+  <div class="sheet" id="linkOspiteSheet">
+    <div class="grab"></div>
+    <h3 id="linkOspiteTit">🔗 Salva il tuo link</h3>
+    <div id="linkOspiteCorpo"></div>
+    <button type="button" class="btn orange" id="linkOspiteAvanti" onclick="ospiteContinua()" disabled>Continua</button>
+    <button type="button" class="btn ghost" onclick="navIndietro()">Annulla</button>
   </div>
 
   <!-- ============ SHEET ISTRUZIONI INSTALLA (iOS / Firefox Android) ============ -->
@@ -29934,6 +29978,9 @@ async function loadListings(anonimo){
      altre porte restano quelle di sempre */
   if (Array.isArray(j.relay_nip46)) relayNip46 = j.relay_nip46;
   if (j.nostrconnect_apri !== undefined) nostrconnectApri = j.nostrconnect_apri === true;
+  /* comprare senza account (27 dic 2026, #117) */
+  if (j.compra_ospite && typeof j.compra_ospite === 'object')
+    compraOspite = {attivo: j.compra_ospite.attivo === true, max_euro: Number(j.compra_ospite.max_euro) || 0};
   if (Array.isArray(j.relay_copia_p2p)) relayCopiaP2P = j.relay_copia_p2p.map(String);
   if (typeof j.pub_casa === 'string' && /^[0-9a-f]{64}$/.test(j.pub_casa)) pubCasa = j.pub_casa;
   /* la leva dello scambio P2P per chi /api/me non ce l'ha (la vetrina
@@ -34129,7 +34176,7 @@ function toccaSwap(){
   /* la cella dice «Swap» ma l'account non c'e' (la vetrina): si entra,
      e dopo il login si arriva alla pagina (apriSwapDopoEntra) */
   if (cellaSwap()) {
-    if (VETRINA) {
+    if (VETRINA || globalThis.myOspite) {
       ricordaSwapDopoEntra();
       invitoTelegram('Lo swap si fa col tuo account: apri Barattolo dentro '
         + 'Telegram, o entra con Nostr.', 'swap');
@@ -35651,7 +35698,8 @@ function libroDaPiuP2P(){
 function go(view){
   haptic();
   /* In vetrina Vendi, Ordini e Profilo non esistono: si fanno su Telegram */
-  if (VETRINA && (view==='vendi' || view==='affari' || view==='profilo')) {
+  if ((VETRINA && (view==='vendi' || view==='affari' || view==='profilo'))
+      || (globalThis.myOspite && view==='vendi')) {
     invitoTelegram(view==='vendi'
       ? 'Qui in vetrina si guarda soltanto: per mettere in vendita i tuoi oggetti apri Barattolo dentro Telegram.'
       : view==='affari'
@@ -40694,7 +40742,7 @@ async function toggleInteresse(f){
   haptic();
   /* In vetrina il like non si puo' contare — serve un'identita', o la
      stessa persona vale due voti — e la porta e' quella di sempre. */
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram("Per dire che aspetti questa novità serve l'app vera "
       + "dentro Telegram: così ti avvisiamo appena arriva.", 'interesse');
     return;
@@ -51355,7 +51403,7 @@ async function apriPacco(senzaQuesto){
   haptic();
   const l = currentListing;
   if (!l) return;
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram('Per riempire il carrello serve l\'app vera dentro Telegram: '
       + 'è lì che i tuoi sats restano al sicuro fino alla consegna.', 'carrello', l.id);
     return;
@@ -53773,7 +53821,7 @@ function dipingiAsta(){
 function apriPunta(modo){
   haptic();
   const l = currentListing; if (!l) return;
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram('Per puntare serve l\'app vera dentro Telegram: è lì '
       + 'che i tuoi sats restano al sicuro fino alla fine dell\'asta.', 'punta');
     return;
@@ -54071,6 +54119,7 @@ async function startBuy(rete, pronto){
       'compra', currentListing && currentListing.id);
     return;
   }
+  if (typeof ospiteSalvaPrima === 'function' && ospiteSalvaPrima(() => startBuy(rete, pronto))) return;
   /* Le cifre del foglio vengono dal PREVENTIVO della pagina
      d'acquisto (stessi numeri per costruzione); la vecchia stima
      client resta solo come ripiego difensivo. Per i listini EUR i
@@ -54923,6 +54972,7 @@ function compraSubito(){
     return;
   }
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
+  if (typeof ospiteSalvaPrima === 'function' && ospiteSalvaPrima(compraSubito)) return;
   if (!walletNwcPaga()) { startBuy(); return; }
   /* Il ⚡ vive nella pagina d'acquisto (ago 2026): le cifre sono
      quelle del preventivo — per i listini EUR restano una stima, i
@@ -55455,6 +55505,7 @@ function invitoTelegram(testo, chiave, annuncioId){
        apertura riparte dal titolo della chiave, qui sopra. */
     el('invitoTit').textContent = '🧅 Entra nel Barattolo';
   });
+  if (typeof invitoOspiteVesti === 'function') invitoOspiteVesti(chiave, annuncioId);
   el('sheetBg').classList.add('open');
   el('invitoSheet').classList.add('open');
 }
@@ -55464,6 +55515,7 @@ function closeSheet(){
   el('paySceltaSheet').classList.remove('open');
   payMetodoSpegni();   /* le due porte e il controllo on-chain non restano */
   el('invitoSheet').classList.remove('open');
+  el('linkOspiteSheet')?.classList.remove('open');   /* il link di chi compra senza account (27 dic 2026) */
   el('nostrSheet').classList.remove('open');
   chiudiAppuntamentoNip46('foglio chiuso');   // la cassetta non aspetta i suoi dieci minuti
   salaNip46Chiudi();                          // e la sala d'attesa non resta appesa al foglio
@@ -56072,7 +56124,7 @@ function offCifraTesto(v, valuta, convertita){
    dei suoi fratelli. Le guardie dentro, come startBuy. */
 function apriOfferta(){
   haptic();
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram('Per fare un\'offerta serve l\'app vera dentro Telegram: '
       + 'è lì che il venditore ti risponde.', 'offerta', currentListing && currentListing.id);
     return;
@@ -56423,7 +56475,7 @@ let offCarr = null;   /* {valuta, listinoSats, listinoEur, n, pezzi,
                           offCampoValuta del singolo */
 function apriOffertaCarrello(){
   haptic();
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram('Per fare un\'offerta serve l\'app vera dentro Telegram: '
       + 'è lì che il venditore ti risponde.', 'offerta', currentListing && currentListing.id);
     return;
@@ -57338,7 +57390,7 @@ async function apriCalendarioBnb(id){
     : (listings.find(x => x.id === id) || myListings.find(x => x.id === id));
   if (!l) { toast('Annuncio non trovato'); return; }
   const host = !!myTgId && l.sellerId === myTgId;
-  if (!host && VETRINA) {
+  if (!host && (VETRINA || globalThis.myOspite)) {
     invitoTelegram('Per prenotare in sicurezza serve l\'app vera dentro '
       + 'Telegram: è lì che i tuoi soldi restano al sicuro fino alla partenza.',
       'compra', id);
@@ -58946,8 +58998,8 @@ function barraOrdini(fase, msg){
   sch.innerHTML = '<div class="contatta-coppia" role="tablist">'
     + tasto('corso', 'In corso', nCorso ? '<span class="contatta-conto' + (daPagare ? '' : ' calmo') + '">'
       + (nCorso > 99 ? '99+' : nCorso) + '</span>' : '', "vaiFaseOrdini('corso')")
-    + tasto('annunci', 'I tuoi annunci', nAnn ? '<span class="contatta-conto calmo">' + (nAnn > 99 ? '99+' : nAnn) + '</span>' : '',
-        "vaiFaseOrdini('annunci')")
+    + (globalThis.myOspite ? '' : tasto('annunci', 'I tuoi annunci', nAnn ? '<span class="contatta-conto calmo">' + (nAnn > 99 ? '99+' : nAnn) + '</span>' : '',
+        "vaiFaseOrdini('annunci')"))
     + tasto('conclusi', 'Conclusi', '', "vaiFaseOrdini('conclusi')")
     + '</div>';
   /* ...e «💬 Messaggi» nella vetrina (Andrea: «i messaggi mettemeli [...]
@@ -62142,7 +62194,7 @@ function cercoPortaAllaMira(){
 
 async function inviaRichiesta(){
   haptic();
-  if (VETRINA) { invitoTelegram(INVITO_ONION_GENERICO_BOT, 'cerco'); return; }
+  if (VETRINA || globalThis.myOspite) { invitoTelegram(INVITO_ONION_GENERICO_BOT, 'cerco'); return; }
   const testo = (el('cercoTesto').value || '').trim();
   const categoria = el('cercoCat').value || '';
   const inEuro = cercoBudgetValuta === 'eur';
@@ -67377,7 +67429,7 @@ async function condividiLink(link, testo, titolo){
   if (navigator.share) {
     const dati = {title: titolo, text: testoColLink(testo, link)};
     if (!/Android/i.test(navigator.userAgent || '')) dati.url = link;
-    try { await navigator.share(dati); return; }
+    try { await navigator.share(dati); return true; }
     catch(e) { if (e.name === 'AbortError') return; }  // ripensamento: fine
   }
   return copiaLink(link, 'Link copiato 🔗');
@@ -82620,7 +82672,7 @@ async function partecipaEstrazione(btn, id){
   haptic();
   /* chi guarda senza essere entrato: prima si entra (il codice resta
      ricordato sul dispositivo, e al ritorno il bottone c'e' ancora) */
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram('Per partecipare all\'estrazione entra con Telegram: '
       + 'al ritorno trovi il bottone «Partecipo» qui.', 'estrazione');
     /* senza un invito in attesa, la porta apre la Mini App DRITTA su
@@ -82650,7 +82702,7 @@ async function partecipaEstrazione(btn, id){
    viaggia con la porta, e al ritorno il biglietto e' gia' li'. */
 async function entraConInvito(btn, id){
   haptic();
-  if (VETRINA) {
+  if (VETRINA || globalThis.myOspite) {
     invitoTelegram('Per partecipare entra con Telegram: col link di chi regala '
       + 'il biglietto arriva da solo, sennò al ritorno trovi il tasto qui.', 'estrazione');
     if (!invitoInAttesa()
@@ -92691,6 +92743,8 @@ function mostraBanner(testo){
 }
 const BANNER_DEMO = '🫙 Questa è solo la demo — il mercatino vero vive su Telegram';
 const BANNER_VETRINA = '🛍️ Stai guardando la vetrina — entra con Telegram per comprare e vendere anche da qui';
+/* ...e a leva COMPRA_DA_OSPITE accesa per comprare non serve entrare (27 dic 2026, #117) */
+const BANNER_VETRINA_OSPITE = '🛍️ Compra anche senza account. Per vendere, entra con Telegram o con Nostr';
 /* La stessa riga per chi arriva da Tor: cambia la PORTA, non l'invito
    — di la' Telegram non e' una strada, e nominarla sarebbe mandare
    qualcuno contro un muro. */
@@ -92736,6 +92790,8 @@ function barraWeb(nome){
     : suOnion()
     ? `Da qui gli avvisi in chat non si possono attivare: ricontrolla`
       + ` i tuoi Ordini di tanto in tanto`
+    : globalThis.myOspite
+    ? `Stai comprando senza account: il tuo ordine e il tuo link personale sono in Ordini`
     : myTgId < 0
     ? `sei entrato con Nostr: per gli avvisi in chat collega Telegram`
       + ` dalla scheda Profilo (sezione «🆔 Nostr e identità»), oppure ricontrolla`
@@ -92946,6 +93002,7 @@ function chiudiDopoCancella(){
 }
 
 async function esciWeb(){
+  if (globalThis.myOspite && !ospiteEsce) { ospiteUscita(); return; }
   /* chi esce lascia il dispositivo: la sua nsec non resta qui */
   try { await scordaNsecAccount(); } catch(e){}
   /* ...ne' la chiave delle chat ricevuta col collegamento (18 dic 2026) */
@@ -110896,6 +110953,253 @@ async function giaApertoNostr(firmatario){
   return true;
 }
 
+/* ══ COMPRARE SENZA ACCOUNT (27 dic 2026, #117) ═══════════════════════
+   Andrea: chi apre il link di un negozio e non ha ne' Telegram ne' Nostr
+   deve poter comprare. La chiave Nostr nasce QUI nella pagina, l'ospite entra
+   con lei come entra chiunque con una nsec, e per tornare ha un link
+   personale: la stessa chiave, dopo il `#`. Il server vede solo la firma, mai
+   la chiave, e un frammento non gli arriva.
+   CHI HA IL LINK HA GLI ORDINI: lo si dice prima di pagare, e si paga solo
+   dopo averlo salvato. Quel che un ospite non puo' fare lo decide il server
+   (`ospite_scrive`); qui si offre la porta giusta, Telegram. */
+let compraOspite = {attivo: false, max_euro: 0};
+/* `var`, che la leggano come `globalThis.myOspite` anche i pezzi che stanno su
+   questa pagina molto prima (e i banchi di prova, dove non c'e') */
+var myOspite = false;
+let ospiteAnnuncio = null, ospiteInCorso = false, ospiteDopo = null;
+const OSPITE_MARCA = 'barattolo_ospite', OSPITE_SALVATO = 'barattolo_link_ospite',
+      OSPITE_RIPRENDI = 'barattolo_ospite_riprendi';
+
+/* Il giudice della porta: gli stessi no del server (`ospite_annuncio_no`,
+   `ospite_troppo_caro`), detti prima. La spedizione la sa solo la cassa. */
+function ospitePuo(l){
+  if (!l || !compraOspite.attivo || !VETRINA || DEMO || suOnion() || tg?.initData) return false;
+  if (l.stato !== 'attivo' || l.astaFine || l.adulti || l.prestito || l.abbonamento
+      || l.bnbNottiMin > 0 || l.inPalio || !['', 'spedizione', 'ritiro', 'entrambe'].includes(l.consegna || ''))
+    return false;
+  return !(compraOspite.max_euro > 0) || szEuro(l) <= compraOspite.max_euro;
+}
+
+/* L'ultima mano su `invitoTelegram`: a chi compra la porta senza account per
+   prima, a chi e' gia' ospite Telegram, che tiene i suoi ordini. */
+function invitoOspiteVesti(chiave, annuncioId){
+  const b = el('invitoOspite');
+  if (!b) return;
+  b.style.display = 'none';
+  b.disabled = false;
+  if (myOspite) {
+    el('invitoTit').textContent = '✈️ Qui serve Telegram';
+    el('invitoTesto').textContent = 'Hai comprato senza account. Collega Telegram: '
+      + 'i tuoi ordini restano con te, e puoi fare anche questo.';
+    b.textContent = 'Collega Telegram';
+    b.onclick = () => { closeSheet(); collegaTelegram(); };
+    b.style.display = 'block';
+    el('invitoTg').style.display = 'none';
+    el('invitoNostr').style.display = 'none';
+    return;
+  }
+  el('invitoNostr').style.display = '';
+  el('invitoTg').className = 'btn orange';
+  const id = Number(annuncioId) || 0;
+  const l = chiave !== 'compra' || !id ? null
+    : (currentListing && currentListing.id === id) ? currentListing : listings.find(x => x.id === id);
+  if (!ospitePuo(l)) return;
+  ospiteAnnuncio = l;
+  el('invitoTit').textContent = '🛒 Compra senza account';
+  el('invitoTesto').textContent = 'Paghi e ricevi un link personale per seguire il tuo ordine. '
+    + 'Niente email e niente password.';
+  b.textContent = 'Compra senza account';
+  b.onclick = compraDaOspite;
+  b.style.display = 'block';
+  el('invitoTg').className = 'btn ghost';
+}
+
+/* la chiave dell'ospite aperto, se sta in questo browser */
+function ospiteChiave(){
+  let pub = '';
+  try { pub = localStorage.getItem(OSPITE_MARCA) || ''; } catch(e){}
+  const sk = nsecSalvate()[pub];
+  return pub && /^[0-9a-f]{64}$/.test(String(sk)) ? {pub, sk} : null;
+}
+function ospiteLink(){
+  const c = ospiteChiave();
+  return c ? `${baseCondivisione()}/#mio=${c.sk}` : '';
+}
+/* Il login con una chiave in mano. Prima la si scrive e la si rilegge: una
+   chiave persa e' un ordine perso. `extra` = {ospite} fa nascere l'account,
+   {solo_aperto} no. Falso = il server non la conosce. */
+async function ospiteEntra(sk, extra){
+  await caricaNostrTools();
+  const NT = window.NostrTools;
+  const chiave = NT.utils.hexToBytes(sk), pub = NT.getPublicKey(chiave);
+  const cera = !!nsecSalvate()[pub];
+  ricordaNsec(pub, sk);
+  if (nsecSalvate()[pub] !== sk)
+    throw new Error('questo browser non salva niente (è una finestra privata?): aprilo in una normale, o entra con Telegram');
+  const via = () => { if (!cera) scordaNsec(pub); };
+  try {
+    const rs = await fetch(`${API_BASE}/login/nostr/sfida`);
+    const ds = await rs.json().catch(() => ({}));
+    if (!rs.ok) throw new Error(ds.detail || 'riprova fra poco');
+    const evento = NT.finalizeEvent({kind: 22242, created_at: Math.floor(Date.now()/1000), content: '',
+      tags: [['relay', location.origin], ['challenge', ds.sfida]]}, chiave);
+    const r = await fetch(`${API_BASE}/login/nostr`, {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify({evento, ...extra})});
+    if (r.status === 404 && extra.solo_aperto) { via(); return false; }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'riprova fra poco');
+    localStorage.setItem(OSPITE_MARCA, pub);
+    return true;
+  } catch(e) { via(); throw e; }
+  finally { chiave.fill(0); }
+}
+function ospiteRicarica(riprendi){
+  try { sessionStorage.setItem(OSPITE_RIPRENDI, riprendi); } catch(e){}
+  segnaEntrando();
+  navDaCapo(); location.reload();
+}
+/* «Compra senza account»: chi e' gia' stato ospite qui riprende la sua chiave */
+async function compraDaOspite(){
+  haptic();
+  const l = ospiteAnnuncio, b = el('invitoOspite');
+  if (!l || ospiteInCorso) return;
+  ospiteInCorso = true;
+  b.disabled = true; b.textContent = 'Un attimo…';
+  try {
+    await caricaNostrTools();
+    const gia = ospiteChiave();
+    if (!gia || !(await ospiteEntra(gia.sk, {solo_aperto: true}))) {
+      const nuova = window.NostrTools.generateSecretKey();
+      await ospiteEntra(window.NostrTools.utils.bytesToHex(nuova), {ospite: true});
+    }
+    ospiteRicarica(String(l.id));
+  } catch(e) {
+    b.disabled = false; b.textContent = 'Compra senza account';
+    toast(`Non è riuscito: ${e.message || 'riprova'}`, 7000);
+  } finally { ospiteInCorso = false; }
+}
+
+/* Dopo il ricarico: l'annuncio di prima con la cassa aperta, o gli ordini */
+async function ospiteRiprendi(){
+  let dove = '';
+  try { dove = sessionStorage.getItem(OSPITE_RIPRENDI) || ''; sessionStorage.removeItem(OSPITE_RIPRENDI); } catch(e){}
+  if (!dove || !myOspite) return;
+  if (dove === 'ordini') { go('affari'); return; }
+  const id = Number(dove);
+  if (!Number.isInteger(id) || id <= 0) return;
+  if (!listings.find(x => x.id === id)) {
+    try {
+      const r = await fetch(`${API_BASE}/listings/${id}`, {headers: {'X-Tg-Init-Data': authHdr()}});
+      if (r.ok) inCatalogo([mapListing(await r.json())]);
+    } catch(e){}
+  }
+  const l = listings.find(x => x.id === id);
+  if (!l) return;
+  await openDetail(id);
+  apriAcquisto(l, true);
+}
+
+/* CHI ARRIVA DAL SUO LINK. Si chiede sempre: il link di un altro farebbe
+   entrare nel suo conto chi lo tocca, e li' lascerebbe il suo indirizzo. */
+function ospiteDaLink(){
+  const sk = window.LINK_OSPITE;
+  if (!sk || DEMO) return;
+  window.LINK_OSPITE = '';
+  if (myOspite && ospiteChiave()?.sk === sk) { go('affari'); return; }
+  chiediConferma({
+    titolo: '🔗 Questo link è tuo?',
+    corpo: 'Apre gli ordini di un acquisto fatto senza account. Se te lo ha mandato qualcun altro, non aprirlo.',
+    etichetta: 'Sì, apri i miei ordini',
+    indietro: 'Non è mio',
+    poi: async () => {
+      try {
+        if (!(await ospiteEntra(sk, {solo_aperto: true}))) {
+          toast('Questo link non apre più niente: gli ordini sono passati al tuo account Telegram, oppure sono stati cancellati', 8000);
+          return;
+        }
+        localStorage.setItem(OSPITE_SALVATO, ospiteChiave().pub);
+        ospiteRicarica('ordini');
+      } catch(e) { toast(`Non è riuscito: ${e.message || 'riprova'}`, 7000); }
+    }});
+}
+/* il link incollato in una scheda che ha gia' Barattolo aperto */
+window.addEventListener('hashchange', () => { ospiteLeggiHash(); ospiteDaLink(); });
+
+/* PRIMA DI PAGARE IL LINK SI SALVA: vero = il foglio e' aperto, e `poi`
+   riparte da «Continua». Una volta sola per ospite. */
+function ospiteSalvaPrima(poi){
+  if (!myOspite) return false;
+  const c = ospiteChiave();
+  let fatto = '';
+  try { fatto = localStorage.getItem(OSPITE_SALVATO) || ''; } catch(e){}
+  if (c && fatto === c.pub) return false;
+  ospiteDopo = poi;
+  el('linkOspiteTit').textContent = c ? '🔗 Salva il tuo link' : '🔗 Il tuo link non è qui';
+  el('linkOspiteCorpo').innerHTML = c
+    ? '<p>È l\'unico modo per ritrovare il tuo ordine, anche da un altro telefono. Mandalo a te stesso o copialo in un posto sicuro.</p>'
+      + '<p>Non darlo a nessuno: chi ha il link può confermare la consegna al posto tuo. Se lo perdi, non possiamo ridartelo.</p>'
+      + ospiteTastiLink()
+    : '<p>Questo browser non ha più la chiave del tuo ordine. Apri il link che hai salvato, oppure collega Telegram.</p>'
+      + '<button type="button" class="btn orange" onclick="closeSheet();collegaTelegram()">Collega Telegram</button>';
+  el('linkOspiteAvanti').disabled = true;
+  el('linkOspiteAvanti').style.display = c ? '' : 'none';
+  el('sheetBg').classList.add('open');
+  el('linkOspiteSheet').classList.add('open');
+  return true;
+}
+/* sotto «ti arriva tutto in sats»: chi compra senza account di solito un
+   wallet non ce l'ha */
+function ospiteRigaRimborso(){
+  return myOspite ? '<div class="via-euro-sotto">In quel caso ti servirà un wallet: '
+    + '<button type="button" style="font:inherit;font-weight:800;border:0;background:none;color:var(--sats);padding:0;cursor:pointer" onclick="apriGuidaWallet(\'incassa\')">come si crea</button></div>' : '';
+}
+function ospiteTastiLink(){
+  return (navigator.share
+      ? '<button type="button" class="btn ghost" onclick="ospiteManda(true)">📤 Mandalo a te stesso</button>' : '')
+    + '<button type="button" class="btn ghost" onclick="ospiteManda(false)">📋 Copia il link</button>';
+}
+async function ospiteManda(condividi){
+  haptic();
+  const link = ospiteLink();
+  if (!link) return;
+  const ok = condividi
+    ? await condividiLink(link, 'Il mio ordine su Barattolo (link personale, non inoltrarlo)', 'Il mio ordine su Barattolo')
+    : await copiaLink(link, 'Link copiato: incollalo dove lo ritrovi 🔗');
+  if (!ok) return;
+  try { localStorage.setItem(OSPITE_SALVATO, ospiteChiave().pub); } catch(e){}
+  el('linkOspiteAvanti').disabled = false;
+}
+function ospiteContinua(){
+  const poi = ospiteDopo;
+  ospiteDopo = null;
+  chiudiFoglioP2P('linkOspiteSheet');
+  if (poi) poi();
+}
+
+/* «Esci» di un ospite: rientra solo dal suo link, quindi prima si chiede */
+let ospiteEsce = false;
+function ospiteUscita(){
+  chiediConferma({titolo: 'Esci?', etichetta: 'Sì, esci', vestito: 'allarme',
+    corpo: 'Per ritrovare i tuoi ordini ti servirà il tuo link personale. Se non lo hai salvato, li perdi.',
+    poi: () => { ospiteEsce = true; return esciWeb(); }});
+}
+
+/* Il riquadro sotto gli ordini e nel Profilo */
+function ospiteDisegna(){
+  document.body.classList.toggle('ospite', myOspite);
+  const o = el('ospiteBox'), p = el('ospiteProfilo');
+  o.hidden = p.hidden = !myOspite;
+  if (!myOspite) { o.innerHTML = p.innerHTML = ''; return; }
+  const corpo = (ospiteLink()
+      ? '<b class="t">🔗 Il tuo link personale</b><p>Ti riporta qui da qualunque telefono. Non darlo a nessuno.</p>' + ospiteTastiLink()
+      : '<b class="t">🔗 Il tuo link non è qui</b><p>Questo browser non ha più la chiave del tuo ordine. Collega Telegram per non perderlo.</p>')
+    + '<button type="button" class="btn ghost" onclick="collegaTelegram()">✈️ Collega Telegram</button>';
+  o.innerHTML = corpo + rigaPushTelefono();
+  p.innerHTML = corpo;
+  aggiornaStatoPush();
+}
+/* ══ fine: comprare senza account ═════════════════════════════════════ */
+
 /* Il foglio del firmatario serve a DUE cose: entrare (login, il
    default) e FIRMARE un evento (la modifica degli annunci importati).
    Lo "scopo" e' la funzione che riceve il firmatario appena evocato:
@@ -112322,6 +112626,10 @@ async function setSbarattoArticolo(v){
    rifiutata) se il server non ha detto che posso prenderli, e quelli su
    cui il server ha gia' detto di no. */
 function viaEuroOrdiniPrendibili(){
+  /* chi compra senza account (27 dic 2026, #117) paga in euro solo dai
+     salvadanai: uno scambio del libro vive nel telefono, e perso quello
+     resterebbero fermi i sats di chi vende */
+  if (globalThis.myOspite) return [];
   const tutti = (p2pLibro && Array.isArray(p2pLibro.ordini)) ? p2pLibro.ordini : [];
   return tutti.filter(o => {
     const v = (o && typeof p2pPrendibili === 'object' && p2pPrendibili[o.id]) || null;
@@ -113583,6 +113891,7 @@ function renderViaEuro(){
        pagamento in euro» */
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : vcO ? esc(segno) : 'euro') + '.</div>'
+    + (typeof ospiteRigaRimborso === 'function' ? ospiteRigaRimborso() : '')
     + viaEuroMetodoSparito(viaEuroSats) + metodi
     + cashbackRigaCassa(viaEuroSats)
     + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
@@ -113615,6 +113924,7 @@ function renderViaEuroDiviso(box, o){
     + viaEuroDivisoBox(o)
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
     + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
+    + (typeof ospiteRigaRimborso === 'function' ? ospiteRigaRimborso() : '')
     + viaEuroMetodoSparito(viaEuroSats) + metodi
     + cashbackRigaCassa(viaEuroSats)
     + viaEuroRigaTempo(o) + viaEuroRigaOnchain(o)
@@ -113676,6 +113986,7 @@ async function viaEuroContinua(){
   const s = viaEuroScelto;
   const l = currentListing;
   if (!s || !l) return;
+  if (typeof ospiteSalvaPrima === 'function' && ospiteSalvaPrima(viaEuroContinua)) return;
   haptic();
   /* on-chain prima la copia delle 12 parole (26 dic 2026): prima di chiudere
      una fattura o di far nascere un ordine */
@@ -117063,7 +117374,7 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   /* (10 dic 2026, sbaratto-crypto) in una moneta le sue righe vestite in
      euro, e niente salvadanaio on-chain */
   const rc = vc ? viaEuroRigheCoin(p2pOnchainLibro && p2pOnchainLibro.eventi, vc, eurPerValutaCoinP2P(vc.cod), true) : null;
-  const righe = rc ? rc.righe : viaEuroOrdiniOc();
+  const righe = globalThis.myOspite ? [] : rc ? rc.righe : viaEuroOrdiniOc();
   /* (10 dic 2026) in moneta anche i salvadanai on-chain che la ricevono */
   const conSo = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) && sdOcOfferte.length > 0;
   if (!righe.length && !conSo) return null;
@@ -124328,7 +124639,7 @@ function esportaMazzo(){
 async function apriProfiloP2P(){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto: il profilo di scambio nasce nell\'app vera 🔁'); return; }
-  if (VETRINA || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
+  if (VETRINA || globalThis.myOspite || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
   p2pCodiceVisibile = false;
   p2pCodiceMostrato = '';
   renderProfiloP2P();
@@ -131163,7 +131474,7 @@ function prendiOrdineP2P(id){
   if (typeof rifiutaPerPausaP2P === 'function' && rifiutaPerPausaP2P(id)) return;
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto: gli scambi veri vivono nell\'app 🔁'); return; }
-  if (VETRINA || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
+  if (VETRINA || globalThis.myOspite || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
   const gia = ordiniP2P()[id];
   /* la riga di una presa caduta si mette da parte e si prende da capo
      (25 set 2026): l'ordine nel libro e' di nuovo di nessuno */
@@ -141997,7 +142308,7 @@ function apriVietato(){
 function apriNuovoOrdineP2P(metodo){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto: gli scambi veri vivono nell\'app 🔁'); return; }
-  if (VETRINA || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
+  if (VETRINA || globalThis.myOspite || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
   p2pNuovoEuro = ''; p2pNuovoEuroMax = ''; p2pNuovoSats = '';
   p2pNuovoMetodi = [];
   p2pNuovoZona = '';
@@ -156597,7 +156908,7 @@ function rinfrescaMiaPausaP2P(){
 async function apriPausaP2P(){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto: la pausa si imposta nell\'app vera ⏸'); return; }
-  if (VETRINA || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
+  if (VETRINA || globalThis.myOspite || !myTgId) { invitoTelegram(INVITO_ONION.p2p, 'p2p'); return; }
   p2pPausaErrore = '';
   p2pPausaBozza = bozzaPausaP2P(p2pMiaPausa);
   /* il foglio si apre CORTO: nessun selettore aperto, «Come funziona» chiuso */
@@ -160755,7 +161066,7 @@ function contattaRifaiPagine(){
 async function contattaApri(tipo, cosa){
   haptic();
   if (contattaApreInVolo) return;
-  if ((typeof VETRINA !== 'undefined' && VETRINA) || !myTgId) {
+  if ((typeof VETRINA !== 'undefined' && (VETRINA || globalThis.myOspite)) || !myTgId) {
     if (typeof invitoTelegram === 'function')
       invitoTelegram('Per scrivere a chi vende entra in Barattolo: la chat è cifrata fra voi due.', 'contatta');
     return;
@@ -166019,6 +166330,7 @@ async function avviaVetrina(){
     occasioniFirma = ''; renderOccasioni();
     renderAvatar();            // in vetrina anonima il tappo non compare
     mostraBanner(suOnion() ? BANNER_VETRINA_ONION : BANNER_VETRINA);
+    if (compraOspite.attivo && !suOnion()) el('demoBanner').firstElementChild.textContent = BANNER_VETRINA_OSPITE;
     /* SU ONION IL WIDGET TELEGRAM NON SI OFFRE, e non e' prudenza:
        il Login Widget funziona SOLO sul dominio registrato con
        /setdomain, che e' uno per bot — quindi di la' porterebbe a un
@@ -166077,6 +166389,7 @@ async function avviaVetrina(){
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
+    ospiteDaLink();
     apriBarattoloDaUrl();
     apriBozzaDaUrl();
     apriInvitoDaUrl();
@@ -166401,6 +166714,7 @@ async function avvia(){
     myNip85Collaudo = !!me.nip85_collaudo;
     myNome = me.nome || ''; myUsername = me.username || '';
     myNpubAccesso = me.npub_accesso || '';
+    myOspite = me.ospite === true;
     myBotAvviato = !!me.bot_avviato;
     /* «📬 I tuoi avvisi» e il 10050 (20 ott 2026): solo per chi entra
        senza Telegram; un server di ieri non manda le chiavi, e vale
@@ -166830,10 +167144,15 @@ async function avvia(){
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
+    ospiteDaLink();
     apriBarattoloDaUrl();
     apriBozzaDaUrl();
     /* chi ha toccato «Swap» da fuori ed e' appena entrato (16 nov 2026) */
     apriSwapDopoEntra();
+    /* chi compra senza account (27 dic 2026, #117): il riquadro, e la cassa
+       dell'annuncio da cui e' partito — senza i giri di benvenuto davanti */
+    ospiteDisegna();
+    if (myOspite) { ospiteRiprendi().catch(() => {}); return; }
     /* la porta diretta di Barattolo Negozio (16 nov 2026): solo da
        entrati, che la cassa e' di chi vende */
     apriAppNegozioDaUrl();

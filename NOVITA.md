@@ -2398,3 +2398,9 @@ frase: Se hai $₿aratto sul tuo sito WooCommerce, ora funziona anche con gli or
 dove: Profilo → «Carica prodotti» → WooCommerce, riquadro «🧩 $₿aratto sul tuo sito»; sul sito del negozio, la cassa e la pagina dei plugin (versione 1.1.4).
 leva: WOO_CASSA_ONCHAIN accesa di serie
 pubblico: no
+
+## 2026-12-27 · compra-senza-account
+frase: Ora chi apre il link di un annuncio può comprare senza account: niente Telegram, niente Nostr, niente email. Paga e riceve un link personale per seguire l'ordine. Vale per gli oggetti spediti o ritirati a mano, fino a 100 €.
+dove: Dal browser, senza essere entrati: un annuncio → «Acquista» → «Compra senza account» → «Salva il tuo link»; poi la scheda «Ordini».
+leva: COMPRA_DA_OSPITE accesa di serie
+pubblico: no
