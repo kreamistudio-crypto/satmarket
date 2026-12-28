@@ -330,6 +330,8 @@ LEVE_MAI_DAL_PANNELLO = frozenset({
     # la pagina senza i commenti (#119): si legge quando la pagina si
     # rilegge, cioe' all'avvio; il freno e' una riga nel config
     "PAGINA_SENZA_COMMENTI",
+    # il fuso del processo (#127): si mette una volta, all'avvio
+    "ORA_ITALIANA",
     "ONION_HOST", "ONION_SEGNALE", "CONNETTORI_NEGOZIO_APERTI",
     # l'indirizzo del nodo che l'app mostra (audit 12, 19 dic 2026): dal
     # pannello un moderatore lo cambierebbe con quello di un nodo suo
@@ -474,6 +476,47 @@ def _leve_pannello_sopra_il_config():
 
 
 _leve_pannello_sopra_il_config()
+
+# L'ORA ITALIANA (28 dic 2026, issue #127; card di Andrea: «Sì, ora
+# italiana ovunque»). Il VPS sta in UTC, e quasi ogni ora detta in un
+# messaggio (appuntamenti, chiusure, scadenze, date dei riepiloghi) esce
+# da `time.localtime`: d'inverno un'ora indietro, d'estate due. Qui il
+# processo si mette sul fuso di Roma, e con lui `time.localtime`,
+# `time.strftime`, `time.mktime` e il `'localtime'` di SQLite: anche i
+# «giorni» (timbri, contatori, il lunedi' dei riepiloghi) girano a
+# mezzanotte italiana. La regola e' scritta per esteso (CET, ora legale
+# dall'ultima domenica di marzo all'ultima di ottobre) e non col nome
+# «Europe/Rome»: cosi' non chiede alla macchina la tabella dei fusi, che
+# puo' mancare, e un nome non trovato vale UTC in silenzio. Dove `tzset`
+# non c'e' (Windows) resta l'ora del PC. Chi fa i conti in UTC apposta
+# (`time.gmtime`, `timezone.utc`) non se ne accorge.
+# LA LEVA `ORA_ITALIANA` NASCE ACCESA: `= False` nel config del VPS e un
+# riavvio, e il server torna all'ora della macchina.
+try:
+    from config import ORA_ITALIANA
+except ImportError:
+    ORA_ITALIANA = True
+FUSO_ITALIANO = "CET-1CEST,M3.5.0,M10.5.0/3"
+
+
+def _metti_ora_italiana(accesa=True) -> bool:
+    """Mette il processo sull'ora di Roma. True se l'ha fatto."""
+    if not accesa or not hasattr(time, "tzset"):
+        return False
+    os.environ["TZ"] = FUSO_ITALIANO
+    time.tzset()
+    return True
+
+
+def _mezzanotte_di_oggi(adesso=None) -> int:
+    """L'inizio del giorno di oggi nell'ora del server, che e' quella
+    italiana: non `adesso - adesso % 86400`, che e' la mezzanotte di
+    Londra d'inverno (l'una di notte qui, le due d'estate)."""
+    t = time.localtime(time.time() if adesso is None else adesso)
+    return int(time.mktime((t.tm_year, t.tm_mon, t.tm_mday, 0, 0, 0, 0, 0, -1)))
+
+
+_metti_ora_italiana(ORA_ITALIANA)
 
 try:
     from config import (BOT_TOKEN, ANTHROPIC_API_KEY,
@@ -139562,14 +139605,14 @@ def _nome_negozio_gruppo(con, venditore_id: int) -> str:
 
 
 def _giorno_gruppo(ts: int) -> str:
-    """«6 marzo»: il giorno di chiusura, nell'ora di Roma (UTC+1, come
-    gli altri giorni detti agli utenti)."""
-    from datetime import datetime, timezone, timedelta
+    """«6 marzo»: il giorno di chiusura, nell'ora di Roma. (28 dic 2026,
+    #127) con l'ora legale: prima era UTC+1 tutto l'anno, e d'estate una
+    chiusura fra le 23 e mezzanotte usciva col giorno prima."""
     mesi = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
             "luglio", "agosto", "settembre", "ottobre", "novembre",
             "dicembre")
-    t = datetime.fromtimestamp(int(ts), timezone.utc) + timedelta(hours=1)
-    return f"{t.day} {mesi[t.month - 1]}"
+    g = _giorno_roma(ts)
+    return f"{int(g[8:10])} {mesi[int(g[5:7]) - 1]}"
 
 
 def _gruppo_vista(con, g, user_id: int = 0) -> dict:
@@ -183839,7 +183882,7 @@ async def cassa_apri(x_tg_init_data: str = Header(""),
     _cassa_accesa()
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     cambio = await cambio_btc_eur()
-    inizio = int(time.time()) - int(time.time()) % 86400
+    inizio = _mezzanotte_di_oggi()
     con = _cassa_db()
     try:
         ln = bool(_cassa_ln_di(con, user["id"]))
@@ -184048,7 +184091,7 @@ async def cassa_storico(x_tg_init_data: str = Header(""),
     prima, col totale di oggi."""
     _cassa_accesa()
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    inizio = int(time.time()) - int(time.time()) % 86400
+    inizio = _mezzanotte_di_oggi()
     con = _cassa_db()
     try:
         righe = con.execute(

@@ -3379,6 +3379,14 @@ CSP_ATTIVA = True
 # pagina torna a uscire com'e' sul disco.
 PAGINA_SENZA_COMMENTI = True
 
+# L'ORA ITALIANA (28 dic 2026, #127): il server ragiona nell'ora di Roma
+# anche se la macchina e' in UTC. Le ore e i giorni scritti nei messaggi
+# del bot (appuntamenti, chiusure, scadenze) sono quelli italiani, con
+# l'ora legale, e i conti «di oggi» girano a mezzanotte italiana.
+# NASCE ACCESA. Per tornare all'ora della macchina: `ORA_ITALIANA = False`
+# qui e un riavvio.
+ORA_ITALIANA = True
+
 # --- L'altra porta: il servizio nascosto Tor (ago 2026) --------------
 # L'indirizzo `.onion` da cui Barattolo si raggiunge anche da Tor, SENZA
 # schema e senza porta: e' un HOST e si confronta con l'header Host.

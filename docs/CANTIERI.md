@@ -105920,3 +105920,17 @@ SCARTATE. Lanciare Amber anche a tocco scaduto (la prima ipotesi: relay lenti su
 PROVATO. `prove_login_qr`: Tor, Chrome, iPhone, Firefox del PC, Telegram.
 
 MAI PROVATO: su un telefono Android vero con Tor Browser e Amber. La pressione lunga è letta nel codice di Tor, non vista: l'utente deve dire se gli funziona. I link `lightning:` dei wallet da Tor hanno lo stesso blocco: notato, non toccato.
+
+## L'ora italiana: il server ragiona nell'ora di Roma (28 dic 2026, #127)
+
+COSA. Punto A della revisione del codice; card di Andrea del 28 dic: «Sì, ora italiana ovunque». Il VPS è in UTC e quasi ogni ora detta in un messaggio del bot esce da `time.localtime` (gli appuntamenti di `_quando_appuntamento`, la chiusura delle estrazioni, le date delle scadenze e dei riepiloghi): d'inverno un'ora indietro, d'estate due. Ora il processo si mette sul fuso di Roma all'avvio (`_metti_ora_italiana`, subito dopo le leve del pannello e prima del resto del config): `time.localtime`, `time.strftime`, `time.mktime` e il `'localtime'` di SQLite dicono l'ora italiana. In più: l'«oggi» della cassa in negozio (`cassa_apri`, `cassa_storico`) parte da `_mezzanotte_di_oggi()` e non da `adesso % 86400`; `_giorno_gruppo` passa da `_giorno_roma` (era UTC+1 tutto l'anno).
+
+DECISIONI. Il fuso è scritto come regola (`CET-1CEST,M3.5.0,M10.5.0/3`) e non col nome «Europe/Rome»: non chiede alla macchina la tabella dei fusi, e un nome non trovato varrebbe UTC in silenzio (è la stessa prudenza di `_giorno_roma` e `_epoch_roma`, che fanno il conto a mano). Si cambia il fuso del PROCESSO e non le cinquanta chiamate una per una: una riga sola da tenere, e chi scriverà la prossima `time.localtime` avrà già l'ora giusta. La leva `ORA_ITALIANA` nasce accesa ed è solo del config (`LEVE_MAI_DAL_PANNELLO`): il fuso si mette una volta, all'avvio. Chi fa i conti in UTC apposta resta com'è: le chiavi di giorno interne con `time.gmtime`, i dati strutturati e Nostr, la ronda della fee dinamica, il freno «uno al giorno» per coppia del P2P, i periodi del cruscotto di $₿aratto. I punti che avevano già il loro conto italiano (`_quando_link`, ₿rum ₿rum, il B&B, le ore dei riepiloghi) non si toccano: ora dicono la stessa ora del resto.
+
+SCARTATE. Cambiare il fuso del VPS (`timedatectl`): è fuori dal perimetro, tocca journal, backup e cron, e a macchina rifatta si perderebbe. `ZoneInfo("Europe/Rome")` in ogni funzione: cinquanta ritocchi e la tabella dei fusi da avere. Dire «UTC» accanto alle ore: la domanda di Andrea era l'ora giusta, non l'etichetta.
+
+DA SAPERE. I lavori «del lunedì» e i timbri giornalieri scattano ora a mezzanotte italiana (prima all'una, o alle due d'estate): il riepilogo della settimana esce un'ora prima. Su Windows `tzset` non c'è: il server resta sull'ora del PC. I processi figli ereditano il fuso.
+
+PROVATO. Sezione nuova `prove_ora_italiana`: il pezzo vero dell'avvio in un processo partito in UTC (inverno, estate, i due cambi dell'ora, l'anno dopo, SQLite, il lunedì, la mezzanotte, la leva spenta dal config, `tzset` assente), la cassa, il giorno di gruppo; rotta togliendo `tzset`, rimettendo `% 86400` e il `+1` fisso. I sette collaudi che fanno conti con l'ora verdi.
+
+MAI PROVATO: sul VPS, sul collaudo, con un messaggio vero del bot.

@@ -147,6 +147,7 @@ Avvisi anche su SimpleX (dal 26 dicembre 2026, se nelle REGOLAZIONI del pannello
 ## Libro · Entrare e il profilo (15/15)
 
 Gli avvisi nella tua app Nostr, senza configurare niente (dal 5 dicembre 2026): chi entra su Barattolo con Nostr riceve gli avvisi come messaggi privati cifrati (NIP-17) nella sua app Nostr (0xchat, Amethyst e le altre che li leggono). Arrivano sicuri solo se il profilo Nostr dice dove riceverli (la lista dei «relay dei messaggi», kind 10050). Se manca, Barattolo lo dice una volta con il cartello «📭 I nostri avvisi non arrivano nella tua app Nostr. Per riceverli:» e tre passi: 1) tocca «🟣 Imposta per me»; 2) approva la firma (una volta sola); 3) fatto, arrivano in 0xchat, Amethyst o nella tua app. Lo stesso tasto resta nel Profilo → «🔔 Avvisi», con «Oppure ricevili su Telegram in privato, qui sotto». La firma si fa sul tuo dispositivo, con la tua chiave (estensione, bunker come Amber, o la chiave salvata in questo browser): Barattolo non vede mai la chiave. I relay messi nella lista sono nos.lol e relay.primal.net. Se il profilo ha già una sua lista, Barattolo non la tocca («🟣 Era già a posto»). Se la sua lista c'è ma usa solo relay che Barattolo non raggiunge (un relay sul telefono, un .onion), Barattolo non la tocca lo stesso e lo dice: basta aggiungere un relay wss:// nella propria app Nostr. Nel Profilo → «🔔 Avvisi», per chi è entrato con Nostr, c'è anche «🟣 Mandami un DM di prova»: arriva il messaggio «🫙 Prova di Barattolo: gli avvisi ti arrivano qui.» (uno al minuto). Se non arriva: controlla di guardare i messaggi privati della stessa chiave con cui sei entrato, e che la tua app legga i messaggi NIP-17. In ogni caso tutti gli avvisi restano anche nell'app, in «📬 I tuoi avvisi».
+Le ore scritte negli avvisi (dal 28 dicembre 2026): le ore e i giorni che il bot scrive nei messaggi (un appuntamento per il ritiro, una scadenza, la chiusura di un'estrazione) sono in ora italiana, con l'ora legale d'estate. Dentro l'app le ore seguono l'orologio del telefono di chi guarda.
 
 <!-- pezzo libro-020 | libro -->
 ## Libro · Il wallet Lightning (1/5)
@@ -5902,4 +5903,12 @@ pubblico: no
 frase: Da Tor Browser per Android, che non lascia più aprire le altre app dai link, Barattolo ora dice come arrivare ad Amber per entrare con Nostr.
 dove: Entra con Nostr, «📱 Entra con nostrconnect», l'avviso «Non si è aperto nessun firmatario», aperto da Tor Browser per Android.
 leva: nessuna
+pubblico: no
+
+<!-- pezzo novita-397 | novita -->
+## Novità · 2026-12-28 · ora-italiana
+
+frase: Le ore e i giorni che il bot scrive nei messaggi (appuntamenti per il ritiro, scadenze, chiusura delle estrazioni) ora sono in ora italiana, con l'ora legale d'estate. Prima uscivano un'ora indietro d'inverno e due d'estate.
+dove: Negli avvisi del bot: per esempio fissando un ritiro alle 18:30, il messaggio dice «alle 18:30».
+leva: ORA_ITALIANA accesa di serie
 pubblico: no

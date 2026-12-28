@@ -1799,6 +1799,17 @@ il percorso si scrive per esteso: `/home/debian/nodo/mostro/mostro.db`.
   `systemctl restart barattolo` — il cookie torna Secure ovunque anche
   con le righe di Caddy ancora lì (un testimone solo non basta); le righe
   si tolgono con la copia di prima e `systemctl reload caddy`.
+- L'ORA ITALIANA (28 dic 2026, #127): il processo di Barattolo si mette da
+  solo sull'ora di Roma all'avvio (con l'ora legale), anche se il VPS resta
+  in UTC: le ore e i giorni nei messaggi del bot sono quelli italiani, e i
+  conti «di oggi» (timbri, contatori, il lunedì dei riepiloghi, la cassa in
+  negozio) girano a mezzanotte italiana. L'orologio del VPS NON si tocca:
+  `date` sul VPS continua a dire UTC, e così il journal. LA LEVA
+  `ORA_ITALIANA` NASCE ACCESA NEL CODICE: non va aggiunta al config. PER
+  TORNARE ALL'ORA DELLA MACCHINA: nel config del VPS la riga
+  `ORA_ITALIANA = False`, poi `sudo systemctl restart barattolo`. Nel
+  giorno della prima promozione, fra le 23 e mezzanotte UTC, un contatore
+  per giorno può contare su due giorni: una volta sola.
 - LA PAGINA SENZA I COMMENTI (27 dic 2026, #119): il server serve
   `miniapp.html` senza i commenti del codice (circa metà dei byte da
   scaricare a ogni apertura); il file sul disco non cambia. LA LEVA

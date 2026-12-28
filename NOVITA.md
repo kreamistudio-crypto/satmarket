@@ -2416,3 +2416,9 @@ frase: Da Tor Browser per Android, che non lascia più aprire le altre app dai l
 dove: Entra con Nostr, «📱 Entra con nostrconnect», l'avviso «Non si è aperto nessun firmatario», aperto da Tor Browser per Android.
 leva: nessuna
 pubblico: no
+
+## 2026-12-28 · ora-italiana
+frase: Le ore e i giorni che il bot scrive nei messaggi (appuntamenti per il ritiro, scadenze, chiusura delle estrazioni) ora sono in ora italiana, con l'ora legale d'estate. Prima uscivano un'ora indietro d'inverno e due d'estate.
+dove: Negli avvisi del bot: per esempio fissando un ritiro alle 18:30, il messaggio dice «alle 18:30».
+leva: ORA_ITALIANA accesa di serie
+pubblico: no

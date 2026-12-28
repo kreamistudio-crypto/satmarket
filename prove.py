@@ -65963,6 +65963,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # vanno nel libro (e in LEVE_NEL_LIBRO / LEVE_DAL_PANNELLO)
 LEVE_INTERNE = frozenset("""
     PAGINA_SENZA_COMMENTI
+    ORA_ITALIANA
     SIMPLEX_PORTA
     GIFTBOX_MARCHI
     TRADUZIONI_MAX_GIORNO TRADUZIONI_PER_PERSONA_ORA
@@ -271496,6 +271497,116 @@ console.log(JSON.stringify(out));
           rs.count("event?.target"))
 
 
+def prove_ora_italiana():
+    """L'ORA ITALIANA (28 dic 2026, issue #127; card di Andrea: «Sì, ora
+    italiana ovunque»). Il processo del server si mette sul fuso di Roma
+    all'avvio: qui il pezzo vero dell'avvio gira in un processo a parte,
+    che parte in UTC come il VPS, e si guarda che ora dicono
+    `time.localtime` e SQLite. Poi la mezzanotte della cassa e il giorno
+    degli ordini di gruppo."""
+    print("\n[l'ora italiana: il fuso del processo, la mezzanotte, il giorno]")
+    import subprocess as _sp, tempfile as _tf, shutil as _sh
+    src = _SORGENTE
+    i = src.index("try:\n    from config import ORA_ITALIANA\n")
+    f = src.index("_metti_ora_italiana(ORA_ITALIANA)\n", i)
+    avvio = src[i:f] + "_metti_ora_italiana(ORA_ITALIANA)\n"
+    prova("il fuso si mette all'avvio, prima di leggere il resto del config; la leva "
+          "nasce accesa nel codice e nel config d'esempio, ed e' solo del config",
+          [True, True, True, True],
+          [f < src.index("    from config import (BOT_TOKEN, ANTHROPIC_API_KEY,"),
+           "except ImportError:\n    ORA_ITALIANA = True\n" in avvio,
+           "\nORA_ITALIANA = True\n" in open("config_esempio.py", encoding="utf-8").read(),
+           '"ORA_ITALIANA",' in src[src.index("LEVE_MAI_DAL_PANNELLO = frozenset({"):
+                                    src.index("})", src.index("LEVE_MAI_DAL_PANNELLO = frozenset({"))]])
+    banco = ("import os, sys, time, json, sqlite3, calendar\n" + avvio + r"""
+U = lambda *a: calendar.timegm(a + (0,) * (9 - len(a)))
+dice = lambda ts: time.strftime('%Y-%m-%d %H:%M', time.localtime(ts))
+con = sqlite3.connect(':memory:')
+sql = lambda ts: con.execute("SELECT strftime('%Y-%m-%d %H:%M', ?, 'unixepoch', 'localtime')", (ts,)).fetchone()[0]
+out = {'leva': ORA_ITALIANA}
+out['ore'] = [dice(U(2026, 12, 28, 17, 30)), dice(U(2026, 7, 15, 16, 30)),
+              dice(U(2026, 3, 29, 0, 59)), dice(U(2026, 3, 29, 1, 0)),
+              dice(U(2026, 10, 25, 0, 59)), dice(U(2026, 10, 25, 1, 0)),
+              dice(U(2027, 3, 28, 1, 0)), dice(U(2026, 12, 31, 23, 30))]
+out['sql'] = [sql(U(2026, 12, 28, 17, 30)), sql(U(2026, 7, 15, 16, 30))]
+out['lunedi'] = [time.localtime(U(2026, 12, 27, 23, 30)).tm_wday, time.localtime(U(2026, 12, 27, 22, 30)).tm_wday]
+out['mezzanotte'] = [_mezzanotte_di_oggi(U(2026, 12, 28, 17, 30)) - U(2026, 12, 27, 23, 0),
+                     _mezzanotte_di_oggi(U(2026, 12, 28, 23, 30)) - U(2026, 12, 28, 23, 0),
+                     _mezzanotte_di_oggi(U(2026, 7, 15, 21, 59)) - U(2026, 7, 14, 22, 0),
+                     _mezzanotte_di_oggi(U(2026, 7, 15, 22, 0)) - U(2026, 7, 15, 22, 0),
+                     _mezzanotte_di_oggi(U(2026, 3, 29, 12, 0)) - U(2026, 3, 28, 23, 0),
+                     isinstance(_mezzanotte_di_oggi(), int)]
+out['spenta'] = _metti_ora_italiana(False)
+tz = time.tzset
+del time.tzset
+out['senza_tzset'] = _metti_ora_italiana(True)
+time.tzset = tz
+print(json.dumps(out))
+""")
+
+    def gira(config=None):
+        cart = _tf.mkdtemp()
+        try:
+            open(os.path.join(cart, "banco.py"), "w", encoding="utf-8").write(banco)
+            if config is not None:
+                open(os.path.join(cart, "config.py"), "w", encoding="utf-8").write(config)
+            amb = dict(os.environ, TZ="UTC", PYTHONIOENCODING="utf-8")
+            amb.pop("PYTHONPATH", None)
+            r = _sp.run([sys.executable, "banco.py"], cwd=cart, env=amb,
+                        capture_output=True, text=True, encoding="utf-8",
+                        errors="replace", timeout=60)
+        finally:
+            _sh.rmtree(cart, ignore_errors=True)
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception:
+            print(r.stderr[-800:])
+            return {}
+    if not hasattr(time, "tzset"):
+        salta("l'ora italiana del processo", "qui `tzset` non c'e' (Windows): "
+              "il server resta sull'ora del PC")
+    else:
+        o = gira()
+        prova("PARTITO IN UTC, IL PROCESSO DICE L'ORA DI ROMA: d'inverno un'ora avanti, "
+              "d'estate due; il cambio dell'ultima domenica di marzo (dall'1:59 alle "
+              "3:00) e di ottobre (dalle 2:59 alle 2:00), anche l'anno dopo; e la sera "
+              "del 31 e' gia' capodanno",
+              [True, ["2026-12-28 18:30", "2026-07-15 18:30", "2026-03-29 01:59",
+                      "2026-03-29 03:00", "2026-10-25 02:59", "2026-10-25 02:00",
+                      "2027-03-28 03:00", "2027-01-01 00:30"]],
+              [o.get("leva"), o.get("ore")])
+        prova("...e lo stesso dice SQLite col suo 'localtime' (i contatori per giorno); "
+              "il lunedi' comincia a mezzanotte italiana",
+              [["2026-12-28 18:30", "2026-07-15 18:30"], [0, 6]],
+              [o.get("sql"), o.get("lunedi")])
+        prova("LA MEZZANOTTE DI OGGI e' quella italiana (le 23 UTC d'inverno, le 22 "
+              "d'estate), anche nel giorno del cambio dell'ora, ed e' un intero",
+              [0, 0, 0, 0, 0, True], o.get("mezzanotte"))
+        prova("a leva spenta non tocca niente, e dove `tzset` non c'e' non cade",
+              [False, False], [o.get("spenta"), o.get("senza_tzset")])
+        o2 = gira("ORA_ITALIANA = False\n")
+        prova("`ORA_ITALIANA = False` nel config: il processo resta sull'ora della "
+              "macchina (qui UTC)",
+              [False, "2026-12-28 17:30", "2026-07-15 16:30"],
+              [o2.get("leva")] + (o2.get("ore") or [None, None])[:2])
+    # la cassa in negozio: l'«oggi» parte da quella mezzanotte
+    cassa = pezzo("cassa_apri") + pezzo("cassa_storico")
+    prova("la cassa in negozio conta «oggi» dalla mezzanotte italiana, nelle due rotte",
+          [2, 0], [cassa.count("inizio = _mezzanotte_di_oggi()"), cassa.count("% 86400")])
+    # il giorno degli ordini di gruppo: col suo conto, senza il fuso del processo
+    import calendar as _cal
+    amb = {}
+    exec(pezzo("_giorno_roma"), amb)
+    exec(pezzo("_giorno_gruppo"), amb)
+    U = lambda *a: _cal.timegm(a + (0,) * (9 - len(a)))
+    prova("IL GIORNO DEGLI ORDINI DI GRUPPO e' quello italiano anche d'estate (prima "
+          "era UTC+1 tutto l'anno: le 23:30 del 15 luglio uscivano «15 luglio»)",
+          ["16 luglio", "15 luglio", "29 dicembre", "28 dicembre", "1 gennaio"],
+          [amb["_giorno_gruppo"](U(2026, 7, 15, 22, 30)), amb["_giorno_gruppo"](U(2026, 7, 15, 21, 30)),
+           amb["_giorno_gruppo"](U(2026, 12, 28, 23, 30)), amb["_giorno_gruppo"](U(2026, 12, 28, 22, 30)),
+           amb["_giorno_gruppo"](U(2026, 12, 31, 23, 0))])
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -275255,7 +275366,7 @@ CATEGORIE = {
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
     nostr_da_telefono badge_nostr reputazione_nostr nip89_handler
     csp_prova ssrf_ln_address lnurl_incassi foto_anomala quattro_piccole runner_fisso
-    runner_vm node_fisso freni limiti_richieste revisione_cure pagina_leggera avviso_dm_nostr stampa_e_salti
+    runner_vm node_fisso freni limiti_richieste revisione_cure pagina_leggera ora_italiana avviso_dm_nostr stampa_e_salti
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
@@ -282512,6 +282623,7 @@ def main():
               prove_limiti_richieste,
               prove_revisione_cure,
               prove_pagina_leggera,
+              prove_ora_italiana,
               prove_audit_giro6,
               prove_audit_giro12,
               prove_ripubblica_p2p,
