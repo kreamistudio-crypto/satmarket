@@ -105934,3 +105934,21 @@ DA SAPERE. I lavori «del lunedì» e i timbri giornalieri scattano ora a mezzan
 PROVATO. Sezione nuova `prove_ora_italiana`: il pezzo vero dell'avvio in un processo partito in UTC (inverno, estate, i due cambi dell'ora, l'anno dopo, SQLite, il lunedì, la mezzanotte, la leva spenta dal config, `tzset` assente), la cassa, il giorno di gruppo; rotta togliendo `tzset`, rimettendo `% 86400` e il `+1` fisso. I sette collaudi che fanno conti con l'ora verdi.
 
 MAI PROVATO: sul VPS, sul collaudo, con un messaggio vero del bot.
+
+## Revisione del codice: le tre scelte di Andrea, velo nei widget, prova on-chain, post del negozio (28 dic 2026, #128)
+
+COSA. I punti B, C, D della seconda tappa della revisione, che cambiano quel che si vede: card di Andrea del 28 dic, «Sì, tutti e tre come proponi».
+
+**B. Il velo 18+ nei widget.** `_widget_card` (le due forme: la card sola e la cella del negozio) per un articolo col velo non mette più la foto: al suo posto un riquadro col segno 🔞 (`.velo` in `WIDGET_CSS`, `aria-label` con la frase approvata il 7 dic). Titolo e prezzo restano («Titolo ovunque»), e il link è quello senza il titolo nell'indirizzo, come nell'anteprima. Il verdetto è `adulti`, che `arricchisci_righe_vetrina` scrive col giudice unico: lo stesso della card nell'app (comprese le sezioni per soli maggiorenni).
+
+**C. L'indirizzo di prova dell'on-chain ai moderatori.** `GET /api/onchain/prova` dà l'elenco delle controparti (numero e nome di chi ha l'on-chain acceso) solo a un moderatore; agli altri una lista vuota, e non si chiede più `onchain_ammesso` riga per riga. Il resto della risposta (la terza chiave, la rete, la propria chiave, l'incasso) non cambia per nessuno: è la porta da cui il telefono legge l'on-chain. `POST /api/onchain/prova/indirizzo` per chi non è moderatore non esiste (404, come a leva spenta). Nella pagina niente da toccare: con la lista vuota il foglio «🧪 Un indirizzo di prova» dice la riga che ha già.
+
+**D. Il post del negozio.** `_posta_negozio` manda la figura nel canale degli annunci (`canale_id()`), lo stesso del testo di ripiego e del post di un annuncio solo; prima la figura andava nel canale dei riepiloghi. Dove i due canali sono lo stesso (nessun canale dei riepiloghi a parte) non cambia niente.
+
+DECISIONI. Il velo nei widget è un segno fisso e non la foto sfocata: il widget sta in un sito altrui, senza la domanda «Ho almeno 18 anni», e una foto sfocata resta la foto. Nessun testo nuovo in tutte e tre. Per C il cancello è `e_admin` in più a `onchain_ammesso`, non una leva nuova: è un foglio di prova, non una funzione.
+
+SCARTATE. Togliere dal widget gli articoli col velo: un negozio di soli articoli per adulti avrebbe un widget vuoto, e nell'app la card c'è. Togliere `controparti` dalla risposta: la pagina la legge.
+
+PROVATO. Sezione nuova `prove_revisione_scelte` (le card senza velo uguali a prima byte per byte, quelle col velo senza foto; i due cancelli; i due canali), rossa col codice di prima (4 su 6). `collaudo_onchain_prova_lucchetto` allungato col giro di chi non è moderatore: verde, rosso col codice di prima.
+
+MAI PROVATO: un widget vero in un sito, il post di un negozio nel canale, sul collaudo.

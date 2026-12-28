@@ -130119,8 +130119,13 @@ async def _posta_negozio(gruppo: list, giorni: int):
     con.close()
     r = None
     if nome:
+        # (28 dic 2026, #128) nel canale degli annunci, lo stesso del
+        # ripiego qui sotto e del post di un annuncio solo: fino a ieri
+        # la figura andava nel canale dei riepiloghi (quello del racconto
+        # del lunedi') e il solo testo, se la figura non partiva, in
+        # quello degli annunci
         r = await bot_api("sendPhoto", {
-            "chat_id": canale_riepilogo(), "parse_mode": "HTML",
+            "chat_id": canale_id(), "parse_mode": "HTML",
             "photo": f"{URL_PUBBLICO}/foto/{nome}", "caption": testo})
     if not (r and r.get("ok")):
         await bot_api("sendMessage", {
@@ -162064,6 +162069,8 @@ a{text-decoration:none;color:inherit;display:block}
 .griglia{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));
  gap:9px;padding:11px}
 .cella .ph{width:100%;height:auto;aspect-ratio:1/1;flex:none}
+.velo{display:flex;align-items:center;justify-content:center;
+ font-size:34px;line-height:1}
 .cella .tit{font-size:13px;margin:6px 0 2px}
 .cella .prezzo{font-size:14px}
 .piede{padding:9px 12px;border-top:1px solid var(--bordo);
@@ -162147,19 +162154,33 @@ def _widget_card(a: dict, cambio: float, cella: bool = False) -> str:
     url = _url_annuncio(a["id"], a["titolo"])
     venduto = a.get("stato") == "venduto"
     riga_stato = ('<div class="meta">✅ Venduto</div>' if venduto else "")
+    # IL VELO 18+ ANCHE NEI WIDGET (28 dic 2026, #128; card di Andrea: «Sì,
+    # tutti e tre come proponi»): un widget sta nella pagina di un altro
+    # sito, davanti a chiunque passi. Come nell'anteprima del link (7 dic):
+    # la foto MAI, al suo posto il segno; titolo e prezzo restano («Titolo
+    # ovunque»), e l'indirizzo e' quello senza il titolo dentro. Il
+    # verdetto e' `adulti`, scritto da `arricchisci_righe_vetrina` col
+    # giudice unico: lo stesso che vela la card nell'app.
+    velato = bool(a.get("adulti"))
+    if velato:
+        url = f"{URL_PUBBLICO}/annuncio/{a['id']}"
+    figura_velo = (f'<div class="ph velo" role="img" '
+                   f'aria-label="{_attr(ADULTI_FRASE_ANTEPRIMA)}">🔞</div>')
     if cella:
         return (f'<a class="cella" target="_blank" rel="noopener" '
                 f'href="{_attr(url)}">'
-                f'<img class="ph" loading="lazy" alt="" '
-                f'src="{_attr(foto)}">'
-                f'<div class="tit">{_testo(a["titolo"])}</div>'
+                + (figura_velo if velato else
+                   f'<img class="ph" loading="lazy" alt="" '
+                   f'src="{_attr(foto)}">')
+                + f'<div class="tit">{_testo(a["titolo"])}</div>'
                 f'<div class="prezzo">{_testo(_widget_prezzo(a, cambio))}'
                 f"</div>{riga_stato}</a>")
     luogo = a.get("zona_comune") or ""
     return (f'<div class="w"><a class="w-uno" target="_blank" '
             f'rel="noopener" href="{_attr(url)}">'
-            f'<img class="ph" alt="" src="{_attr(foto)}">'
-            f'<div class="dati"><div class="tit">{_testo(a["titolo"])}</div>'
+            + (figura_velo if velato else
+               f'<img class="ph" alt="" src="{_attr(foto)}">')
+            + f'<div class="dati"><div class="tit">{_testo(a["titolo"])}</div>'
             f'<div class="prezzo">{_testo(_widget_prezzo(a, cambio))}</div>'
             + (f'<div class="meta">📍 {_testo(luogo)}</div>' if luogo else "")
             + riga_stato
@@ -163226,9 +163247,17 @@ async def onchain_prova(x_tg_init_data: str = Header(""),
         # aspetta lo scrittore fino a DB_BUSY_TIMEOUT — 15 s per riga,
         # 120 righe, il ciclo principale fermo. Con fetchall il lucchetto
         # si lascia prima della prima domanda.
+        # SOLO AI MODERATORI (28 dic 2026, #128; card di Andrea: «Sì, tutti
+        # e tre come proponi»): l'elenco di chi ha l'on-chain acceso (numero
+        # e nome) serviva al foglio «indirizzo di prova», nato quando
+        # l'on-chain era di Andrea e Alan. Ora che l'on-chain e' di tutti,
+        # l'elenco resta a chi fa le prove: agli altri una lista vuota, e
+        # il foglio dice la riga che ha gia' («Non c'è ancora nessun
+        # altro…»). Il resto della risposta non cambia per nessuno.
         altri = con.execute("SELECT tg_id FROM onchain_xpub "
                             "WHERE tg_id != ? ORDER BY aggiornato DESC",
-                            (user["id"],)).fetchall()
+                            (user["id"],)).fetchall() \
+            if e_admin(user["id"]) else []
         controparti = [
             {"id": x["tg_id"], "nome": _onchain_nome(con, x["tg_id"])}
             for x in altri if onchain_ammesso(x["tg_id"])]
@@ -163504,6 +163533,10 @@ async def onchain_prova_indirizzo(req: Request,
     indirizzo che lui non sa di avere."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not onchain_ammesso(user["id"]):
+        raise HTTPException(404, "Non esiste")
+    # (28 dic 2026, #128) la prova e' dei moderatori, come l'elenco di
+    # `onchain_prova`: per gli altri questa rotta non esiste
+    if not e_admin(user["id"]):
         raise HTTPException(404, "Non esiste")
     _frena("onchain_indirizzo", user["id"])
     _onchain_serve_embit()

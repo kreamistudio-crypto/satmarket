@@ -271607,6 +271607,83 @@ print(json.dumps(out))
            amb["_giorno_gruppo"](U(2026, 12, 31, 23, 0))])
 
 
+def prove_revisione_scelte():
+    """LE TRE SCELTE DI ANDREA DOPO LA REVISIONE (28 dic 2026, issue #128;
+    card: «Sì, tutti e tre come proponi»): il velo 18+ anche nei widget
+    da incollare, l'indirizzo di prova dell'on-chain ai soli moderatori,
+    il post del negozio in un canale solo. Il giro vero dell'indirizzo di
+    prova lo fa `collaudo_onchain_prova_lucchetto`."""
+    print("\n[revisione: velo nei widget, prova on-chain ai moderatori, post del negozio]")
+    import html as _html
+    amb = {"html": _html, "URL_PUBBLICO": "https://b.test",
+           "ADULTI_FRASE_ANTEPRIMA": "🔞 Vietato ai minori di 18 anni",
+           "_immagine_anteprima": lambda f: (f"https://b.test/foto/{f}", 1, 1),
+           "_url_annuncio": lambda i, t: f"https://b.test/annuncio/{i}-slug",
+           "_widget_prezzo": lambda a, c: "10 € ≈ 1.000 sats"}
+    exec(pezzo("_attr"), amb)
+    exec(pezzo("_testo"), amb)
+    exec(pezzo("_widget_card"), amb)
+    card = amb["_widget_card"]
+    a = {"id": 7, "titolo": 'Vaso "blu" <b>', "foto": "f7.jpg", "zona_comune": "Lugano"}
+    venduto = dict(a, stato="venduto")
+    # un articolo senza velo: le due card di ieri, byte per byte
+    prova("WIDGET, articolo senza velo: le due card escono com'erano, byte per byte "
+          "(foto, titolo, prezzo, luogo, «Venduto»)",
+          ['<a class="cella" target="_blank" rel="noopener" href="https://b.test/annuncio/7-slug">'
+           '<img class="ph" loading="lazy" alt="" src="https://b.test/foto/f7.jpg">'
+           '<div class="tit">Vaso "blu" &lt;b&gt;</div>'
+           '<div class="prezzo">10 € ≈ 1.000 sats</div></a>',
+           '<div class="w"><a class="w-uno" target="_blank" rel="noopener" '
+           'href="https://b.test/annuncio/7-slug">'
+           '<img class="ph" alt="" src="https://b.test/foto/f7.jpg">'
+           '<div class="dati"><div class="tit">Vaso "blu" &lt;b&gt;</div>'
+           '<div class="prezzo">10 € ≈ 1.000 sats</div>'
+           '<div class="meta">📍 Lugano</div>'
+           '<div class="meta">✅ Venduto</div>'
+           '<span class="cta">Vedi su Barattolo</span></div></a></div>'],
+          [card(a, 1.0, cella=True), card(dict(venduto, adulti=False), 1.0)])
+    v_cella, v_uno = card(dict(a, adulti=True), 1.0, cella=True), card(dict(a, adulti=True), 1.0)
+    prova("WIDGET, articolo col velo 18+: la foto non c'e' (ne' il suo indirizzo), al "
+          "suo posto il segno 🔞 con la frase approvata per chi non vede; titolo e "
+          "prezzo restano; il link e' quello senza il titolo dentro",
+          [[False, False, True, True, True, True, True]] * 2,
+          [["<img" in x, "f7.jpg" in x,
+            '<div class="ph velo" role="img" aria-label="🔞 Vietato ai minori di 18 anni">🔞</div>' in x,
+            'Vaso "blu" &lt;b&gt;' in x, "10 € ≈ 1.000 sats" in x,
+            'href="https://b.test/annuncio/7"' in x, "7-slug" not in x]
+           for x in (v_cella, v_uno)])
+    wa, wn = pezzo("widget_annuncio"), pezzo("widget_negozio")
+    arr = pezzo("arricchisci_righe_vetrina")
+    prova("...il verdetto e' quello del giudice unico: le due rotte passano le righe da "
+          "`arricchisci_righe_vetrina` (che scrive `adulti`) prima della card, e il "
+          "foglio di stile ha il suo velo",
+          [True, True, True, True],
+          ["a = arricchisci_righe_vetrina([dict(r)])[0]" in wa,
+           "righe = arricchisci_righe_vetrina(righe)" in wn
+           and wn.index("righe = arricchisci_righe_vetrina(righe)") < wn.index("_widget_card(a, cambio, cella=True)"),
+           'r["adulti"] = bool(r["adulti_perche"])' in arr,
+           ".velo{display:flex;" in _SORGENTE[_SORGENTE.index('WIDGET_CSS = """'):
+                                              _SORGENTE.index("WIDGET_JS = ")]])
+    # l'indirizzo di prova dell'on-chain: l'elenco e la prova ai moderatori
+    op, oi = codice(pezzo("onchain_prova")), codice(pezzo("onchain_prova_indirizzo"))
+    prova("ON-CHAIN, INDIRIZZO DI PROVA: l'elenco delle controparti si legge solo per "
+          "un moderatore (agli altri lista vuota, senza chiedere riga per riga), e la "
+          "rotta della prova per gli altri non esiste",
+          [True, True, True],
+          ['.fetchall() \\\n            if e_admin(user["id"]) else []' in op,
+           "for x in altri if onchain_ammesso(x[\"tg_id\"])]" in op,
+           'if not e_admin(user["id"]):\n'
+           '        raise HTTPException(404, "Non esiste")\n'
+           '    _frena("onchain_indirizzo", user["id"])' in oi])
+    prova("...e il suo giro vero sta nei collaudi della CI", True,
+          "collaudo_onchain_prova_lucchetto\n" in open("ci/collaudi.txt", encoding="utf-8").read())
+    # il post del negozio: figura e ripiego nello stesso canale
+    pn = codice(pezzo("_posta_negozio"))
+    prova("POST DEL NEGOZIO: la figura e il testo di ripiego vanno nello stesso canale, "
+          "quello degli annunci; il canale dei riepiloghi qui non c'entra",
+          [2, 0], [pn.count('"chat_id": canale_id()'), pn.count("canale_riepilogo()")])
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -275366,7 +275443,7 @@ CATEGORIE = {
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
     nostr_da_telefono badge_nostr reputazione_nostr nip89_handler
     csp_prova ssrf_ln_address lnurl_incassi foto_anomala quattro_piccole runner_fisso
-    runner_vm node_fisso freni limiti_richieste revisione_cure pagina_leggera ora_italiana avviso_dm_nostr stampa_e_salti
+    runner_vm node_fisso freni limiti_richieste revisione_cure revisione_scelte pagina_leggera ora_italiana avviso_dm_nostr stampa_e_salti
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
@@ -282624,6 +282701,7 @@ def main():
               prove_revisione_cure,
               prove_pagina_leggera,
               prove_ora_italiana,
+              prove_revisione_scelte,
               prove_audit_giro6,
               prove_audit_giro12,
               prove_ripubblica_p2p,

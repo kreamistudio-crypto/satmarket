@@ -2422,3 +2422,9 @@ frase: Le ore e i giorni che il bot scrive nei messaggi (appuntamenti per il rit
 dove: Negli avvisi del bot: per esempio fissando un ritiro alle 18:30, il messaggio dice «alle 18:30».
 leva: ORA_ITALIANA accesa di serie
 pubblico: no
+
+## 2026-12-28 · velo-nei-widget
+frase: Gli articoli per adulti ora hanno il velo anche nei widget da incollare nei siti: al posto della foto c'è il segno 🔞, titolo e prezzo restano.
+dove: Il widget di un annuncio o di un negozio incollato in un sito (dalla scheda del proprio annuncio, icona </>).
+leva: nessuna
+pubblico: no

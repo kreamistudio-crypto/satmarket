@@ -104,6 +104,34 @@ def main():
           (12, {"id": 5012, "nome": "U5012"}),
           (len(d["controparti"]), d["controparti"][0]))
 
+    # (28 dic 2026, #128) L'ELENCO E LA PROVA SONO DEI MODERATORI anche
+    # quando l'on-chain e' di tutti: a chi non lo e' la lista vuota (e
+    # nessuna domanda riga per riga), il resto della risposta com'era
+    print("\n[aperta a tutti: l'elenco e la prova restano ai moderatori]")
+    chiesti = []
+
+    def ammesso_che_conta(tg_id):
+        chiesti.append(tg_id)
+        return vero(tg_id)
+
+    SRV.onchain_ammesso = ammesso_che_conta
+    try:
+        banco.come(5001)
+        r = c.get("/api/onchain/prova")
+        p = c.post("/api/onchain/prova/indirizzo", json={"venditore_id": 5002})
+    finally:
+        SRV.onchain_ammesso = vero
+    d = r.json()
+    prova("chi non e' moderatore legge la sua prova (la sua chiave, la rete) "
+          "ma nessun elenco, e il server non chiede di nessun altro",
+          (200, [], "tpub5001", True, [5001, 5001]),
+          (r.status_code, d["controparti"], d["mia_xpub"], bool(d["rete"]), chiesti))
+    prova("...e l'indirizzo di prova per lui non esiste", 404, p.status_code)
+    banco.come(999, admin=True)
+    p = c.post("/api/onchain/prova/indirizzo", json={"venditore_id": 5002})
+    prova("...per il moderatore la rotta c'e' ancora (qui risponde che le "
+          "chiavi di cartone non vanno: non un 404)", True, p.status_code != 404)
+
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
