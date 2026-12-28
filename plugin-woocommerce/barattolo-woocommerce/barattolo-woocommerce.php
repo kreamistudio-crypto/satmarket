@@ -3,7 +3,7 @@
  * Plugin Name: Barattolo per WooCommerce
  * Plugin URI: https://barattolo.store
  * Description: I tuoi clienti pagano in euro con $₿aratto e tu ricevi sats. Se il tuo negozio vende anche su Barattolo, può copiare qui gli ordini.
- * Version: 1.1.4
+ * Version: 1.1.5
  * Author: Barattolo
  * Requires at least: 6.0
  * Requires PHP: 7.4
@@ -22,7 +22,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('BARATTOLO_WOO_VERSIONE', '1.1.4');
+define('BARATTOLO_WOO_VERSIONE', '1.1.5');
 define('BARATTOLO_WOO_OPZIONE', 'barattolo_woo_chiave');
 // quanto può essere vecchio un messaggio (in secondi): uno copiato e
 // rimandato dopo non passa
@@ -235,7 +235,7 @@ add_action('admin_menu', function () {
                      'barattolo-woo', 'barattolo_woo_pagina');
 });
 
-// (1.1.4) «Impostazioni» nella riga del plugin, per primo come fanno tutti
+// (1.1.5) «Impostazioni» nella riga del plugin, per primo come fanno tutti
 add_filter('plugin_action_links_' . plugin_basename(__FILE__), function ($link) {
     if (current_user_can('manage_woocommerce')) {
         array_unshift($link, '<a href="' . esc_url(admin_url('admin.php?page=barattolo-woo')) . '">Impostazioni</a>');
@@ -310,6 +310,26 @@ function barattolo_impronta($chiave) {
 function barattolo_euro($v) {
     $v = round(floatval($v), 2);
     return $v == floor($v) ? (string) intval($v) : number_format($v, 2, ',', '');
+}
+
+/**
+ * PURA (1.1.5): la cifra accanto al metodo, scritta come il totale del
+ * sito: «13,00 €». '' se non si sa.
+ */
+function barattolo_prezzo($v) {
+    $v = round(floatval($v), 2);
+    return $v > 0 ? number_format($v, 2, ',', '.') . "\u{00A0}€" : '';
+}
+
+/**
+ * PURA (1.1.5): la riga sotto il metodo. Il cambio si muove, e la cifra
+ * si fissa con l'ordine: per questo «confermata».
+ */
+function barattolo_cassa_testo($prezzo) {
+    if ($prezzo === '') {
+        return 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.';
+    }
+    return 'Paghi ' . $prezzo . ' in tutto, con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi la cifra confermata e a chi mandarla.';
 }
 
 /**
@@ -392,7 +412,20 @@ add_action('plugins_loaded', function () {
             $this->init_settings();
             $this->enabled = $this->get_option('enabled', 'yes');
             $this->title = 'Paga in euro con ' . BARATTOLO_NOME;
-            $this->description = 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.';
+            $this->description = barattolo_cassa_testo('');
+        }
+
+        // (1.1.5) QUANTO SI PAGA, PRIMA DI SCEGLIERE: la cifra sta dove gli
+        // altri metodi hanno il logo, accanto al titolo. Non nel titolo:
+        // quello WooCommerce lo scrive sull'ordine e nelle email
+        public function get_icon() {
+            $prezzo = barattolo_cassa_prezzo();
+            return parent::get_icon() . ($prezzo === '' ? ''
+                : '<strong class="barattolo-prezzo" style="white-space:nowrap">' . esc_html($prezzo) . '</strong>');
+        }
+
+        public function get_description() {
+            return barattolo_cassa_testo(barattolo_cassa_prezzo());
         }
 
         public function init_form_fields() {
@@ -462,6 +495,14 @@ function barattolo_cassa_preventivo() {
         set_transient($chiave, $d, 60);
     }
     return !empty($d['disponibile']) ? $d : null;
+}
+
+/**
+ * La cifra di adesso per il carrello, scritta; '' se non c'e'.
+ */
+function barattolo_cassa_prezzo() {
+    $d = barattolo_cassa_preventivo();
+    return $d && isset($d['euro']) ? barattolo_prezzo($d['euro']) : '';
 }
 
 /**
@@ -622,16 +663,38 @@ add_action('woocommerce_blocks_loaded', function () {
 
         public function get_payment_method_script_handles() {
             wp_register_script('barattolo-cassa-blocchi', plugins_url('blocchi.js', __FILE__),
-                array('wc-blocks-registry', 'wp-element'), BARATTOLO_WOO_VERSIONE, true);
+                array('wc-blocks-registry', 'wp-element', 'wp-data'), BARATTOLO_WOO_VERSIONE, true);
             return array('barattolo-cassa-blocchi');
         }
 
         public function get_payment_method_data() {
             return array(
                 'titolo' => 'Paga in euro con ' . BARATTOLO_NOME,
-                'descrizione' => 'Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo l\'ordine vedi qui la cifra esatta e a chi mandarla.',
+                'descrizione' => barattolo_cassa_testo(''),
             );
         }
+    }
+
+    // (1.1.5) la cifra viaggia col carrello: cambia il totale (un codice
+    // sconto, la spedizione) e la cassa riceve quella nuova. Il preventivo
+    // a ogni carrello lo chiede gia' WooCommerce, per l'elenco dei metodi
+    if (function_exists('woocommerce_store_api_register_endpoint_data')) {
+        woocommerce_store_api_register_endpoint_data(array(
+            'endpoint' => 'cart',
+            'namespace' => 'barattolo',
+            'data_callback' => function () {
+                $metodi = WC()->payment_gateways() ? WC()->payment_gateways()->payment_gateways() : array();
+                $si = isset($metodi[BARATTOLO_WOO_METODO]) && $metodi[BARATTOLO_WOO_METODO]->is_available();
+                $prezzo = $si ? barattolo_cassa_prezzo() : '';
+                return array('prezzo' => $prezzo, 'descrizione' => barattolo_cassa_testo($prezzo));
+            },
+            'schema_callback' => function () {
+                $testo = array('type' => 'string', 'context' => array('view', 'edit'), 'readonly' => true);
+                return array('prezzo' => $testo + array('description' => 'Quanto si paga con $₿aratto'),
+                             'descrizione' => $testo + array('description' => 'La riga sotto il metodo'));
+            },
+            'schema_type' => ARRAY_A,
+        ));
     }
 
     add_action('woocommerce_blocks_payment_method_type_registration', function ($registro) {

@@ -281839,6 +281839,51 @@ def prove_woo_cassa():
          + "foreach (array(53, 5.65, 49.9, 50.0) as $v) { echo barattolo_euro($v), '|'; }"],
         capture_output=True, text=True, timeout=30).stdout
     prova("...«53», «5,65», «49,90», «50»", "53|5,65|49,90|50|", detti)
+    # (1.1.5, 28 dic 2026, il primo negozio: «non mi dice quanto andrei a
+    # pagare») LA CIFRA PRIMA DI SCEGLIERE: accanto al titolo e nella riga
+    # sotto; senza preventivo la riga di prima, e nessuna cifra. Il blocco
+    # del metodo gira davvero, su un WC_Payment_Gateway di cartone
+    def cassa_php(sorgente, preventivo):
+        pezzi = []
+        for nome in ("barattolo_prezzo", "barattolo_cassa_testo", "barattolo_cassa_prezzo"):
+            k = sorgente.index("function " + nome + "(")
+            pezzi.append(sorgente[k:sorgente.index("\n}\n", k) + 3])
+        k = sorgente.index("    class Barattolo_Cassa extends")
+        classe = sorgente[k:sorgente.index("\n    }\n", k) + 7]
+        r = subprocess.run(["php", "-r", """
+            define('BARATTOLO_WOO_METODO', 'barattolo_sbaratto'); define('BARATTOLO_NOME', '$B');
+            function esc_html($t) { return htmlspecialchars($t); }
+            class WC_Payment_Gateway { public $id, $title, $description;
+              function init_settings() {} function get_option($k, $d = '') { return $d; }
+              function get_icon() { return ''; } function get_description() { return $this->description; } }
+            function barattolo_cassa_preventivo() { return json_decode('%s', true); }
+            %s %s
+            $c = new Barattolo_Cassa();
+            echo json_encode(array($c->title, strip_tags($c->get_icon()), $c->get_description()));"""
+            % (json.dumps(preventivo), "\n".join(pezzi), classe)],
+            capture_output=True, text=True, timeout=30)
+        return json.loads(r.stdout) if r.returncode == 0 else [r.stdout + r.stderr]
+    dopo = " in tutto, con bonifico istantaneo, Satispay o Revolut. Dopo l'ordine vedi " \
+           "la cifra confermata e a chi mandarla."
+    prova("PHP (1.1.5): la cifra sta accanto al metodo e nella riga sotto, "
+          "scritta come il totale del sito; il titolo (quello dell'ordine e "
+          "delle email) resta senza",
+          [["Paga in euro con $B", x, "Paghi " + x + dopo]
+           for x in ("13,00\u00a0€", "13,54\u00a0€", "1.234,50\u00a0€")],
+          [cassa_php(php, {"disponibile": True, "euro": e}) for e in (13, 13.54, 1234.5)])
+    prova("...senza preventivo nessuna cifra, e la riga di prima",
+          ["", "Paghi in euro con bonifico istantaneo, Satispay o Revolut. Dopo "
+               "l'ordine vedi qui la cifra esatta e a chi mandarla."],
+          cassa_php(php, None)[1:])
+    muto = php.replace("        public function get_icon() {", "        public function get_logo() {")
+    prova("controprova: senza `get_icon` la cifra accanto non c'e'", ["", True],
+          [cassa_php(muto, {"disponibile": True, "euro": 13})[1], muto != php])
+    prova("PHP (1.1.5): nella cassa a blocchi la cifra viaggia col carrello, "
+          "e blocchi.js legge quella", (True, True, True, True),
+          ("'namespace' => 'barattolo'" in php and "'endpoint' => 'cart'" in php,
+           "array('prezzo' => $prezzo, 'descrizione' => barattolo_cassa_testo($prezzo))" in php,
+           "d.extensions.barattolo" in blocchi and "usaCassa().prezzo" in blocchi,
+           "'wp-element', 'wp-data')" in php))
     prova("PHP (1.1.2): una risposta buona spegne l'errore di prima", True,
           "mostra(d.stato); errore.hidden = true;" in php)
     prova("PHP (1.1.1): la cassa aspetta Barattolo al piu' 4 secondi", True,

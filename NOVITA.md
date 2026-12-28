@@ -2404,3 +2404,9 @@ frase: Ora chi apre il link di un annuncio può comprare senza account: niente T
 dove: Dal browser, senza essere entrati: un annuncio → «Acquista» → «Compra senza account» → «Salva il tuo link»; poi la scheda «Ordini».
 leva: COMPRA_DA_OSPITE accesa di serie
 pubblico: no
+
+## 2026-12-28 · woo-cassa-prezzo
+frase: Se hai $₿aratto sul tuo sito WooCommerce, ora i tuoi clienti vedono quanto pagano prima di sceglierlo: la cifra sta accanto a «Paga in euro con $₿aratto», da confrontare col totale dell'ordine.
+dove: Sul sito del negozio, nella cassa. Serve il plugin 1.1.5: Profilo → «Carica prodotti» → WooCommerce → «⬇️ Scarica il plugin», poi in WordPress Plugin → Aggiungi nuovo → Carica plugin → «Sostituisci l'attuale con quello caricato». La chiave resta.
+leva: nessuna
+pubblico: no

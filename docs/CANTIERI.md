@@ -105890,3 +105890,15 @@ DECISIONI. Una regola sola per tutte le reti, e non un giudice per catena: quell
 PROVATO. `prove_ritocchi_revisione`: gli indirizzi veri danno il link di ieri, lettera per lettera; quelli di altra forma non danno QR; rossa col codice di prima. Le 10 sezioni che usano i due QR: 612 passate, 0 fallite.
 
 MAI PROVATO: sul telefono, con un wallet vero.
+
+## La cassa dei siti dice quanto si paga prima di scegliere $₿aratto (28 dic 2026, #110)
+
+COSA. Il primo negozio, alla prima cassa vera (13,00 €): «l'opzione c'è, ma non mi dice quanto andrei a pagare in euro al posto di scegliere con carta o con bonifico». Plugin 1.1.5: la cifra del preventivo sta accanto a «Paga in euro con $₿aratto», anche quando è scelto un altro metodo, e nella riga sotto («Paghi 13,00 € in tutto, …»). Nella cassa a blocchi viaggia col carrello, quindi segue i codici sconto e la spedizione. Il server non cambia: il preventivo la cifra la dava già.
+
+DECISIONI. Accanto al titolo, nel posto del logo (`get_icon`), e non nel titolo: il titolo WooCommerce lo scrive sull'ordine e nelle email. Scritta come il totale del sito, sempre coi centesimi. «Cifra confermata» dopo l'ordine: il preventivo vive un minuto e il cambio si muove; chi compra manda gli euro solo dopo aver letto quella dell'ordine.
+
+SCARTATE. «Stesso prezzo della carta»: un sito può avere supplementi suoi sugli altri metodi, e il plugin non li conosce. Una richiesta in più dalla cassa a blocchi: WooCommerce chiede già i metodi disponibili a ogni carrello, e la cifra parte da lì.
+
+PROVATO. `prove_woo_cassa` (il metodo vero in php su un gateway di cartone, con controprova) e `prove_woo_plugin`: 0 fallite. WordPress vero in locale, soldi finti: classica e a blocchi, coperta (13,00 €) e no (13,54 €), con un codice sconto da 3 € la cifra a blocchi scende a 10,42 €, l'ordine chiede la stessa cifra e il nome del metodo sull'ordine resta senza cifra.
+
+DA GUARDARE. La riga nomina sempre bonifico istantaneo, Satispay e Revolut; chi vende i sats in quel momento può accettarne solo alcuni, e si vede dopo l'ordine (era così anche prima). MAI PROVATO: sul sito del negozio.

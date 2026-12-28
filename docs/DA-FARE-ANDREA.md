@@ -1791,6 +1791,11 @@ ha abbastanza sats Lightning (Luca, 79 €). Chi vende i sats riceve
 ricevuti» e il telefono firma. Sul sito l'ordine diventa pagato subito; i
 sats arrivano nel salvadanaio on-chain del negozio dopo 10 giorni.
 
+**7) Il plugin 1.1.5 (28 dic 2026, #110):** dopo la promozione il negozio
+riscarica lo zip dal Profilo e lo carica sul sito («Sostituisci l'attuale
+con quello caricato»; la chiave resta). Alla cassa, accanto a «Paga in
+euro con $₿aratto», si legge quanto si paga.
+
 Fatta la prova, questa voce si cancella. Per aprire la cassa a tutti i
 negozi: riga `WOO_CASSA_SOLO_ADMIN = False` nel config del VPS (e prima
 il libro di Tappo e il registro delle leve, vedi prove.py LEVE_INTERNE).
