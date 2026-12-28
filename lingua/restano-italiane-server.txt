@@ -62,3 +62,11 @@ la chiave è nel suo Profilo
 # Il motivo di un avviso SimpleX non partito: solo nel journal.
 contatto che il bot non conosce
 il bot non c'e'
+
+# La coda dell'avviso 🧊 (`_coda_avviso_incerto`), solo per i moderatori.
+, nel Profilo, in «🧊 Pagamenti da verificare»: tocca «🔎 Verifica e riprova», che paga solo se i sats non sono già usciti. Tocca «✅ L'ho visto io: è uscito» solo se l'hai trovato pagato su LNbits{}.
+Barattolo lo ricontrolla da solo ogni 10 minuti circa. Se i sats sono usciti lo chiude come pagato; se non sono usciti li rimanda, o chiede a chi li aspetta come riceverli.
+Per ora non devi fare niente:
+Qui serve un gesto:
+Serve un gesto solo se fra un'ora è ancora lì
+manca il numero del pagamento (payment_hash), quindi Barattolo non può ricontrollarlo e non riparte niente da solo. Cercalo su LNbits{} per importo e orario, poi vai nel Profilo, in «🧊 Pagamenti da verificare»: se è uscito tocca «✅ L'ho visto io: è uscito», se non c'è tocca «🔎 Verifica e riprova».

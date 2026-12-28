@@ -23223,13 +23223,44 @@ async def _payment_hash(bolt11: str) -> str:
         return ""
 
 
+def _coda_avviso_incerto(phash: str, dove: str = "") -> str:
+    """COSA SUCCEDE ADESSO, in fondo ai due avvisi 🧊 (28 dic 2026,
+    ordine #398). Fino a ieri dicevano tutti e due «Nessun ritentativo
+    partirà da solo», ed era vero solo a meta': i congelati che hanno un
+    hash li riguarda `risolvi_pagamenti_in_volo` ogni dieci minuti, e
+    quando la risposta arriva chiude o ripaga. Senza hash invece non c'e'
+    niente da chiedere e la ronda li salta: li' decide una persona. Il
+    testo segue la STESSA condizione della ronda, cioe' l'hash.
+    `dove` e' gia' composto da chi chiama."""
+    if phash:
+        return (
+            f"<b>Per ora non devi fare niente:</b> Barattolo lo ricontrolla "
+            f"da solo ogni 10 minuti circa. Se i sats sono usciti lo chiude "
+            f"come pagato; se non sono usciti li rimanda, o chiede a chi li "
+            f"aspetta come riceverli.\n\n"
+            f"<b>Serve un gesto solo se fra un'ora è ancora lì</b>, nel "
+            f"Profilo, in «🧊 Pagamenti da verificare»: tocca «🔎 Verifica e "
+            f"riprova», che paga solo se i sats non sono già usciti. Tocca "
+            f"«✅ L'ho visto io: è uscito» solo se l'hai trovato pagato su "
+            f"LNbits{dove}.\n"
+            f"<code>{phash}</code>")
+    return (
+        f"<b>Qui serve un gesto:</b> manca il numero del pagamento "
+        f"(payment_hash), quindi Barattolo non può ricontrollarlo e non "
+        f"riparte niente da solo. Cercalo su LNbits{dove} per importo e "
+        f"orario, poi vai nel Profilo, in «🧊 Pagamenti da verificare»: se "
+        f"è uscito tocca «✅ L'ho visto io: è uscito», se non c'è tocca "
+        f"«🔎 Verifica e riprova».")
+
+
 async def _congela_pagamento(con, tabella: str, riga_id: int, bolt11: str,
                              verso: str, avviso: str, cassaforte: str = ""):
-    """L'esito e' IGNOTO: la riga si congela e la palla passa a un
-    umano. Da qui in poi nessuna strada — scandaglio, invoice
-    depositata, conferma, orologio — puo' far partire un secondo
-    pagamento: le tre funzioni d'uscita escono a mani vuote finche'
-    un moderatore non dice com'e' andata. `tabella` e' un letterale
+    """L'esito e' IGNOTO: la riga si congela. Da qui in poi nessuna
+    strada — scandaglio, invoice depositata, conferma — puo' far partire
+    un secondo pagamento: le funzioni d'uscita escono a mani vuote
+    finche' non si sa com'e' andata. A dirlo e' la ronda, se il
+    pagamento ha un hash (`risolvi_pagamenti_in_volo`), o un moderatore:
+    l'avviso lo spiega (`_coda_avviso_incerto`). `tabella` e' un letterale
     del nostro codice, mai roba che arriva da fuori.
     Chiude la connessione che riceve: il chiamante l'ha aperta e da
     qui non ci torna.
@@ -23254,13 +23285,10 @@ async def _congela_pagamento(con, tabella: str, riga_id: int, bolt11: str,
     dove = f" (cassaforte <b>{cassaforte}</b>)" if cassaforte else ""
     try:
         await notifica_admin(
-            f"🧊 <b>Pagamento da verificare a mano.</b> {avviso}\n\n"
-            f"Il nodo non ha risposto: <b>non sappiamo</b> se i sats "
-            f"sono usciti. Nessun ritentativo partirà da solo. Cerca "
-            f"questo pagamento su LNbits{dove} e poi rispondi dal Profilo, "
-            f"nella sezione «🧊 Pagamenti da verificare».\n"
-            + (f"<code>{phash}</code>" if phash else
-               "(il payment_hash non si è potuto leggere)"),
+            f"🧊 <b>Pagamento {'in verifica' if phash else 'da verificare a mano'}"
+            f".</b> {avviso}\n\n"
+            f"Il nodo non ha risposto: <b>non sappiamo</b> ancora se i sats "
+            f"sono usciti. " + _coda_avviso_incerto(phash, dove),
             argomento="errori")
     except Exception as e:
         print(f"⚠️ Avviso ai moderatori non partito: {e}")
@@ -148825,8 +148853,8 @@ async def risolvi_pagamenti_in_volo(solo_in_volo: bool = False):
 
 async def _arrenditi_in_volo(tabella: str, riga_id: int, phash: str,
                              quando: int, voci: str = ""):
-    """Mezz'ora in volo senza un verdetto: da qui in poi decide una
-    persona. Si timbra 'incerto' — cioe' le quattro uscite restano
+    """Mezz'ora in volo senza un verdetto: da qui in poi lo sa anche una
+    persona (e senza hash decide lei). Si timbra 'incerto' — cioe' le quattro uscite restano
     chiuse, che e' la parte che conta — e ai moderatori si consegna
     l'HASH, che e' la domanda da fare a LNbits. L'UPDATE e'
     condizionato a 'in_volo' come tutti i suoi fratelli: se nel
@@ -148846,18 +148874,14 @@ async def _arrenditi_in_volo(tabella: str, riga_id: int, phash: str,
     minuti = max(1, (int(time.time()) - (quando or 0)) // 60)
     try:
         await notifica_admin(
-            f"🧊 <b>Pagamento da verificare a mano.</b> {tabella} "
+            f"🧊 <b>Pagamento {'in verifica' if phash else 'da verificare a mano'}"
+            f".</b> {tabella} "
             f"#{riga_id} è in volo da <b>{minuti} minuti</b> e nessuna "
             f"fonte dice ancora com'è finito"
             + (f" ({voci})" if voci else "")
-            + f".\n\nNessun ritentativo partirà da solo, e la ronda "
-            f"continua a chiederlo: se si chiarisce, si chiude da sé. Dal "
-            f"Profilo, in «🧊 Pagamenti da verificare», c'è «Verifica e "
-            f"riprova», che chiede a LNbits e a LND prima di muovere un "
-            f"sat.\n"
-            + (f"<code>{phash}</code>" if phash else
-               "(questa riga non ha un payment_hash: è un difetto "
-               "nostro, e va guardata con calma)"), argomento="errori")
+            + ".\n\n" + _coda_avviso_incerto(phash)
+            + ("" if phash else " (È un difetto nostro: va guardato con "
+               "calma.)"), argomento="errori")
     except Exception as e:
         print(f"⚠️ Avviso ai moderatori non partito: {e}")
 

@@ -105994,3 +105994,15 @@ DECISIONI. 10 € è di Andrea (card del 28 dic). Il 3% e il tetto a 50 € sono
 DA SAPERE. Sotto i 546 sats (la polvere) la commissione di Barattolo non può uscire in rete e torna a chi vende: con la commissione all'1,5% succede sotto i 36.400 sats, circa 17 €. È la regola di $₿aratto on-chain di sempre, qui si incontra più spesso. SCARTATO: sommarla alla commissione di un ordine dopo, che è un debito da tenere a mente per spiccioli.
 
 PROVATO. `prove_salvadanaio_onchain`: un ordine da 10 € intero con le firme vere (parte, garanzia, dieci giorni, conti in pari), il minimo che sale con la tariffa, le fasce del riquadro uguali alla cassa. MAI PROVATO: con soldi veri.
+
+## L'avviso 🧊 dice quando riparte da solo e quando serve un gesto (28 dic 2026, #132)
+
+COSA. Sull'incasso dell'ordine #398 lo staff ha ricevuto «🧊 Pagamento da verificare a mano … Nessun ritentativo partirà da solo», e intanto la ronda ripagava da sola: l'ordine si è chiuso senza che nessuno toccasse niente. La frase era del tempo in cui i congelati aspettavano una persona; dal 19 set `risolvi_pagamenti_in_volo` li riguarda ogni dieci minuti. Ora l'avviso distingue. **Con l'hash**: «Pagamento in verifica», per ora non si fa niente, Barattolo lo ricontrolla da solo; il gesto («🔎 Verifica e riprova») serve solo se dopo un'ora è ancora nel pannello. **Senza hash**: «Pagamento da verificare a mano», la ronda non lo guarda e decide una persona. Vale per i due avvisi (`_congela_pagamento` e `_arrenditi_in_volo`) e per tutti i pagamenti che ci passano: incassi, rimborsi, righe da riscuotere, sblocchi.
+
+DECISIONI. Una coda sola, `_coda_avviso_incerto`, che sceglie con la stessa condizione della ronda (l'hash): due testi scritti a mano tornerebbero a dire cose diverse. Un'ora e non mezza: «mai partito» vuole 15 minuti e il giro ne aggiunge fino a dieci. La logica dei pagamenti, i tempi e la frequenza degli avvisi non cambiano.
+
+DA SAPERE. Un congelato con l'hash può restare fermo a lungo: LND lo tiene in volo (si aspetta), le fonti tacciono, o LNbits dice pagato e LND fallito (non si chiarisce da solo). In tutti e tre «Verifica e riprova» dice quale. L'avviso arriva a ogni tentativo rimasto senza risposta. Il pannello del Profilo dice ancora «finché non lo fai, nessun pagamento riparte da solo»: stessa frase vecchia, vera solo senza hash, da correggere con un sì di Andrea.
+
+PROVATO. `prove_in_pagamento`, 10-bis: la frase e il fatto insieme (con l'hash la ronda ripaga o chiude da sola, senza hash non la guarda e non parte niente); rossa in cinque punti rimettendo la frase di prima. `collaudo_in_pagamento` cerca il titolo nuovo. Le frasi restano italiane (sono per lo staff): stanno in `lingua/restano-italiane-server.txt`.
+
+MAI PROVATO: dal vivo, su Telegram.

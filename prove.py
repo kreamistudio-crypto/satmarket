@@ -5099,7 +5099,8 @@ def prove_doppio_wallet():
           "Cassaforte del denaro nuovo: {cassaforte_nuova()}" in src)
     # 7) il congelamento dice in quale LNbits cercare
     prova("il congelamento nomina la cassaforte", True,
-          "su LNbits{dove}" in pezzo("_congela_pagamento"))
+          "_coda_avviso_incerto(phash, dove)" in pezzo("_congela_pagamento")
+          and pezzo("_coda_avviso_incerto").count("LNbits{dove}") == 2)
     prova("...e tutte e quattro le strade gliela passano", 4,
           len(re.findall(r"await _congela_pagamento\((?:[^()]|\([^()]*\))*"
                          r"cassaforte=", cod)))
@@ -5713,6 +5714,7 @@ def prove_esito_pagamento():
                "print": lambda *a, **k: None}
         exec(pezzo("_verdetto_pagamento"), amb)
         exec(pezzo_async("_verita_pagamento"), amb)
+        exec(pezzo("_coda_avviso_incerto"), amb)
         exec(pezzo_async("_arrenditi_in_volo"), amb)
         exec(pezzo_async("risolvi_pagamenti_in_volo"), amb)
         gira(amb["risolvi_pagamenti_in_volo"]())
@@ -6351,7 +6353,8 @@ def prove_pagamenti_in_volo(attrezzi=False):
                 ("_verita_riga", 1), ("_prendi_la_mano", 0),
                 ("paga_venditore", 1), ("_timbra_pagamento", 0),
                 ("_in_volo", 0), ("_sospendi_pagamento", 0),
-                ("_payment_hash", 1), ("_congela_pagamento", 1),
+                ("_payment_hash", 1), ("_coda_avviso_incerto", 0),
+                ("_congela_pagamento", 1),
                 ("_msg_ritentiamo", 0), ("_sblocca_sats", 1),
                 ("_verso_della_verita", 1),
                 ("_riprendi_uscita", 1), ("_arrenditi_in_volo", 1),
@@ -8237,7 +8240,7 @@ def prove_in_pagamento():
     prova("la ronda si arrende: 'incerto', e il passo «in verifica»",
           ("incerto", "in_verifica"), (riga(m)[1], passi(m)[-1][0]))
     prova("...a chi modera parte il 🧊 di sempre, UNO", 1,
-          sum(1 for x in m.avvisi if "Pagamento da verificare a mano" in x))
+          sum(1 for x in m.avvisi if "Pagamento in verifica" in x))
     prova("...e alle due parti nessuna parola in piu'", 2, len(m.sentite))
     # il battito corto lascia stare i congelati
     chieste = []
@@ -8246,6 +8249,70 @@ def prove_in_pagamento():
     prova("il battito da un minuto NON richiede i congelati", [], chieste)
     gira(m.amb["risolvi_pagamenti_in_volo"]())
     prova("...quello da dieci si'", True, len(chieste) > 0)
+
+    # --- 10-bis. L'AVVISO 🧊 DICE QUEL CHE SUCCEDE (28 dic 2026) --------
+    # Diceva «Nessun ritentativo partirà da solo» e la ronda ripagava da
+    # sola (ordine #398). Qui si legge la frase E si guarda il fatto: con
+    # un hash riparte, senza hash non riparte niente.
+    def dice(testo):
+        return ("da solo ogni 10 minuti" in testo, "Qui serve un gesto" in testo,
+                "Pagamento in verifica" in testo, "da verificare a mano" in testo)
+
+    def congelato():
+        """Il sesto tentativo senza risposta: oltre il tetto non vola
+        piu', si congela dalla strada di `_congela_pagamento`."""
+        m = mondo(stato="delivered")
+        m.nodo.modi["lnbc-fattura-1"] = "hold"
+        m.vero.execute("UPDATE ordini SET payout_tentativi=5")
+        m.vero.commit()
+        gira(m.sblocca())
+        return m
+    m = congelato()
+    prova("congelato con un hash: UN avviso, «si ricontrolla da solo»",
+          ("incerto", 1, (True, False, True, False)),
+          (riga(m)[1], len(m.avvisi), dice(m.avvisi[0])))
+    prova("...con l'hash, e senza la frase di prima", (True, False),
+          ("<code>hash-di-lnbc-fattura-1</code>" in m.avvisi[0],
+           "Nessun ritentativo" in m.avvisi[0]))
+    m.nodo.lnbits["hash-di-lnbc-fattura-1"] = "failed"
+    m.nodo.lnd["hash-di-lnbc-fattura-1"] = "FAILED"
+    gira(m.ronda())
+    prova("...ed e' vero: non era uscito, la ronda ripaga senza un gesto",
+          (2, "released"), (len(m.nodo.partiti), riga(m)[0]))
+    m = congelato()
+    m.nodo.lnbits["hash-di-lnbc-fattura-1"] = "success"
+    m.nodo.lnd["hash-di-lnbc-fattura-1"] = "SUCCEEDED"
+    gira(m.ronda())
+    prova("...era uscito: si chiude da solo, senza un secondo pagamento",
+          (1, "released"), (len(m.nodo.partiti), riga(m)[0]))
+    prova("...e la ronda dei congelati batte davvero ogni dieci minuti", True,
+          "await risolvi_pagamenti_in_volo()" in pezzo("orologio")
+          and "asyncio.sleep(600)" in pezzo("orologio"))
+    # senza hash: l'altra frase, e la ronda non lo tocca
+
+    async def _illeggibile(*x, **k):
+        raise OSError("decode muto")
+    m = mondo(stato="delivered")
+    m.amb["decodifica_invoice"] = _illeggibile
+    gira(m.amb["_congela_pagamento"](m.amb["db"](), "ordini", 1, "lnbc-x",
+                                     "venditore", "Incasso di prova.",
+                                     cassaforte="nodo"))
+    prova("congelato senza hash: «serve un gesto», e in quale cassaforte",
+          ((False, True, False, True), True),
+          (dice(m.avvisi[0]), "(cassaforte <b>nodo</b>)" in m.avvisi[0]))
+    gira(m.ronda())
+    prova("...ed e' vero: la ronda non lo guarda e non parte niente",
+          ("incerto", [], 1), (riga(m)[1], m.nodo.partiti, len(m.avvisi)))
+    # la resa della ronda dice le stesse due cose
+    for h, atteso in (("h-volo", (True, False, True, False)),
+                      ("", (False, True, False, True))):
+        m = mondo(stato="delivered")
+        m.vero.execute("UPDATE ordini SET payout_stato='in_volo', "
+                       "payout_hash=?", (h,))
+        m.vero.commit()
+        gira(m.amb["_arrenditi_in_volo"]("ordini", 1, h, adesso - 1900))
+        prova(f"la resa della ronda, {'con' if h else 'senza'} hash: la "
+              "stessa coda", [atteso], [dice(x) for x in m.avvisi])
 
     # --- 11. LE SENTINELLE DEL SERVER -----------------------------------
     corto = pezzo("orologio_pagamenti")
@@ -9673,6 +9740,7 @@ def prove_pagamento_incerto():
                # di fallire — la trappola delle funzioni estratte
                "MAX_TENTATIVI_PAYOUT": 3, "IN_VOLO_LIMITE_S": 1800,
                "print": lambda *a, **k: None, **ESITI}
+        exec(pezzo("_coda_avviso_incerto"), amb)
         exec(pezzo_async("_congela_pagamento"), amb)
         # il diario VERO, come i due timbri qui sotto: quel che si
         # guarda e' proprio quali colonne muove — e quali no

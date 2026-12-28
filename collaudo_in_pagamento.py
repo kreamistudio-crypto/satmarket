@@ -268,7 +268,7 @@ def main():
     prova("mezz'ora in volo: 'incerto', e il 🧊 di sempre — UNO",
           ("incerto", 1),
           (banco.riga(oid4)["payout_stato"],
-           sum(1 for x in banco.AVVISI if "verificare a mano" in x)))
+           sum(1 for x in banco.AVVISI if "Pagamento in verifica" in x)))
     banco.come(999, admin=True)
     coda = [r for r in SRV.coda_pagamenti("", "") if r["id"] == oid4]
     s = (coda[0].get("pagamento") if coda else None) or {}
