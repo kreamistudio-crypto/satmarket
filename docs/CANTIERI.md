@@ -105878,3 +105878,13 @@ PROVATO. `prove_salvadanaio_onchain`: il telefono vero (il bundle in node) firma
 DA FARE DOPO LA PROMOZIONE: Andrea e Alan riscaricano la pagina di firma (`docs/DA-FARE-ANDREA.md`, voce 56).
 
 MAI PROVATO: con una firma vera sulla rete, sul collaudo.
+
+## Revisione del codice, lotto 7 (seguito): il QR delle monete nel P2P (28 dic 2026, #125, AC-2)
+
+COSA. `qrUsdtP2P` e `qrCoinP2P` disegnano il QR solo da un indirizzo fatto di lettere, cifre e pochi segni (`+ / _ : -`). Con un indirizzo di altra forma non c'è QR: resta l'indirizzo scritto, col suo «Copia», com'è già quando una rete non ha un formato di link.
+
+DECISIONI. Una regola sola per tutte le reti, e non un giudice per catena: quelli ci sono già dove l'indirizzo si scrive (`giudiceIndirizzoUsdtP2P` e fratelli) e qui basta la forma. I due punti restano dentro per gli indirizzi che li portano (TON grezzo, cashaddr).
+
+PROVATO. `prove_ritocchi_revisione`: gli indirizzi veri danno il link di ieri, lettera per lettera; quelli di altra forma non danno QR; rossa col codice di prima. Le 10 sezioni che usano i due QR: 612 passate, 0 fallite.
+
+MAI PROVATO: sul telefono, con un wallet vero.
