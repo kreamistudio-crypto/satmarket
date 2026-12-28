@@ -106006,3 +106006,13 @@ DA SAPERE. Un congelato con l'hash può restare fermo a lungo: LND lo tiene in v
 PROVATO. `prove_in_pagamento`, 10-bis: la frase e il fatto insieme (con l'hash la ronda ripaga o chiude da sola, senza hash non la guarda e non parte niente); rossa in cinque punti rimettendo la frase di prima. `collaudo_in_pagamento` cerca il titolo nuovo. Le frasi restano italiane (sono per lo staff): stanno in `lingua/restano-italiane-server.txt`.
 
 MAI PROVATO: dal vivo, su Telegram.
+
+## La CI rossa per fastapi 0.170 (28 dic 2026 sera, promozione 3692e393)
+
+COSA. La CI 52396875472 della promozione è rossa in un collaudo solo, `collaudo_rotte_metodi`: «/manifest.json risponde ancora 405 alla HEAD», avuto 200. FastAPI 0.170.0, uscita il 28 dicembre alle 17:04 UTC, aggiunge da sola la HEAD a ogni rotta GET, e la CI installava la versione più nuova. Il codice dell'app non c'entra: la stessa riga era verde nella CI di mezzogiorno. Quel controllo era scritto apposta per diventare rosso quel giorno.
+
+COME. In `.github/workflows/prove.yml` i collaudi installano `fastapi<0.170`. In produzione c'è la 0.139.0 e il deploy non fa pip: lì una HEAD su una rotta che non la dichiara dà ancora 405, e i collaudi devono provare quel che gira lì.
+
+SCARTATO. Accettare 405 o 200: il controllo non direbbe più niente. Togliere `@app.head` dall'assetlinks: in produzione serve ancora.
+
+DA SAPERE. Il tetto si toglie il giorno che si aggiorna fastapi sul VPS, insieme al controllo, e prima si guarda che cosa cambia con la HEAD accesa su tutte le rotte GET.

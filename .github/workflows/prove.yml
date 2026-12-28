@@ -343,8 +343,14 @@ jobs:
       # TestClient (collaudo_sponsor, collaudo_negozi_su_nostr). Il VPS
       # non e' toccato (deploy.sh non fa pip). Da togliere quando
       # fastapi si rimette in pari.
+      # fastapi < 0.170 (28 dic 2026, la promozione rossa della sera): la
+      # 0.170.0, uscita alle 17:04 UTC, risponde da sola alla HEAD su
+      # ogni rotta GET, e `collaudo_rotte_metodi` tiene apposta una riga
+      # che diventa rossa quel giorno. In produzione c'e' una fastapi di
+      # prima e il deploy non fa pip: qui si prova quel che gira li'. Da
+      # togliere quando si aggiorna fastapi sul VPS, insieme al controllo.
       - name: Le dipendenze del server, per i collaudi
-        run: pip install --quiet fastapi uvicorn httpx anthropic "opentelemetry-api<1.46" "$(grep -E '^embit==' requirements.txt)"
+        run: pip install --quiet "fastapi<0.170" uvicorn httpx anthropic "opentelemetry-api<1.46" "$(grep -E '^embit==' requirements.txt)"
 
       # LE OPZIONI DELLA CI LEGGERA (16 ott 2026) E DEI PEZZI (27 nov),
       # che cambiano QUANDO e COME girano i collaudi e mai QUALI (il
