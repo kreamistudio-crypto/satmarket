@@ -105842,3 +105842,25 @@ SCARTATE. Un `try` per evento intorno a `estrai_annuncio`: nasconderebbe gli err
 PROVATO. `prove_tag_commercio`, `prove_connettori_sync`, `prove_titoli_importati` verdi, con controprova sul codice di prima. Confronto a tappeto fra tagliatori vecchi e nuovi: 420.000 testi a caso, nessuno diverso; 6.000 restano nella suite, con le regex di prima scritte lì come testimone. Giro mirato: 24.325 passate, 0 fallite.
 
 MAI PROVATO: con eventi veri sui relay, con un catalogo vero, sul collaudo, in produzione.
+
+## Revisione del codice, lotto 7: quattro ritocchi della pagina (28 dic 2026, #125)
+
+COSA. La lettura riga per riga di `miniapp.html` (168.700 righe) è finita senza niente di grave. Restavano dei ritocchi piccoli, tutti nel codice del telefono; qui ce ne sono quattro, più una riga morta.
+
+**Il foglio «Rinunci allo scambio?» (on-chain, con la cauzione).** Il corpo dei fogli di conferma è testo (`textContent`): la riga della cauzione portava `<br>` e `<b>`, che si leggevano scritti. Ora è testo con un a capo vero (`#confCorpo` è `pre-line`), e si dice una volta sola: quando l'avviso di `avvisoRinunciaContaOcP2P` l'ha già detta, non si ripete. Le parole sono quelle approvate il 18 e il 19 nov; nei quattro dizionari la frase è diventata una chiave sola, col suo segno.
+
+**Il tipo di un allegato in chat.** `allegatoDaTagChatScP2P` guardava la tabella dei tipi con le quadre: ora chiede una voce propria della tabella (`hasOwnProperty`) e una stringa.
+
+**Un link di negozio scritto male.** `apriNegozioDaUrl` gira dentro l'avvio: un «%» storto nell'indirizzo faceva cadere `decodeURIComponent` e l'app si fermava alla schermata d'errore. Ora quel link non apre niente e si resta in vetrina.
+
+**I tasti delle gift card.** «Copia» e «Apri» prendono il valore da un attributo `data-` (`this.dataset`), come nel resto della pagina, e non più da una stringa dentro il gesto.
+
+**Una riga morta** in `rimborsaSblocco` (`const b = event?.target`, mai letta).
+
+DECISIONI. La cauzione detta una volta: fra le due frasi resta quella dell'avviso, che sta già dentro il discorso («E perdi…»); l'altra entra solo quando l'avviso tace. Il link storto non mostra un toast: chi arriva da un indirizzo rotto vede la vetrina, come per un negozio che non esiste. Il quinto ritocco della issue (AC-2) non è in questo cantiere: va con un cantiere suo.
+
+SCARTATE. Tenere il grassetto della cauzione passando da `testata` (che è HTML): sposterebbe la riga sopra il discorso. Un `try` largo intorno a tutto `apriNegozioDaUrl`: nasconderebbe un errore vero di `apriNegozio`.
+
+PROVATO. Sezione nuova `prove_ritocchi_revisione` (banchi node sulle funzioni ritagliate), verde (5 prove); rimessa la pagina di prima, cinque rosse su cinque. La prova che inchioda l'unica chiamata con `DAL_LINK` segue la riga nuova. L'attrezzo delle frasi (`lingua/attrezzi/frasi_senza_inglese.js`): 209 senza inglese prima, 209 dopo, nessuna nuova.
+
+MAI PROVATO: sul telefono, sul collaudo; il foglio della rinuncia con una cauzione vera.

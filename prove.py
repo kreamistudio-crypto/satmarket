@@ -155097,7 +155097,7 @@ def prove_storia_dal_link():
     _chiamate = [r for r in mini.split("\n")
                  if "apriNegozio(" in r and "DAL_LINK" in r]
     prova("a passare DAL_LINK ad apriNegozio e' il solo link diretto",
-          ["  apriNegozio(decodeURIComponent(NEGOZIO_URL[1]), DAL_LINK);"],
+          ["  apriNegozio(slug, DAL_LINK);"],
           [r.rstrip("\r") for r in _chiamate])
     # ...e la costante sta PRIMA di chi la legge, o un apriNegozio con
     # l'anteprima chiamato presto cadrebbe nella zona morta del `const`
@@ -271356,6 +271356,81 @@ def prove_natale():
            "html.fx-ridotti .neve{display:none}" in mini])
 
 
+def prove_ritocchi_revisione():
+    """I RITOCCHI DELLA PAGINA (28 dic 2026, revisione, #125). Cose
+    piccole trovate leggendo `miniapp.html` da cima a fondo: un avviso
+    che mostrava i tag scritti, il tipo di un allegato, un link di
+    negozio scritto male, i tasti «Copia» delle gift card. Ognuna col
+    suo banco: la funzione vera, ritagliata."""
+    print("\n[revisione: i ritocchi della pagina]")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    js = ("const fmt = n => String(n), fmtEur = n => String(n), haptic = () => {};\n"
+          "let chiesto = null, aperti = [], negozioAperto = false, NEGOZIO_URL = null;\n"
+          "const chiediConferma = c => { chiesto = c; }, firmaOnchainP2P = () => {};\n"
+          "const DAL_LINK = 'dal-link', apriNegozio = (chi, come) => { aperti.push([chi, come]); };\n"
+          "let p2pOnchainMiei = [];\n"
+          + _riga_js(mini, "const CHATSC_FOTO_MAX = ") + _riga_js(mini, "const CHATSC_PDF_MAX = ")
+          + mini[mini.index("const CHATSC_TIPI_FILE = {"):mini.index("/* PURA: il tipo VERO dai primi byte")]
+          + _fn_js(mini, "function avvisoRinunciaContaOcP2P(o){")
+          + _fn_js(mini, "function rinunciaOnchainP2P(btn, id){")
+          + _fn_js(mini, "function allegatoDaTagChatScP2P(tags){")
+          + _fn_js(mini, "function apriNegozioDaUrl(){")
+          + r"""
+const out = {};
+/* 1) il foglio della rinuncia: testo nudo, e la cauzione detta UNA volta */
+const corpo = o => { p2pOnchainMiei = [o]; chiesto = null; rinunciaOnchainP2P(null, o.id); return chiesto.corpo; };
+const conta = t => (t.match(/erdi la cauzione/g) || []).length;
+const A = corpo({id: 1, euro: 50, cauzione_rinuncia: 1500});
+const B = corpo({id: 2, euro: 50, cauzione_rinuncia: 1500, rinuncia_conta: true, ruolo: 'venditore',
+                 rinuncia_cauzione: true, cauzione: {mia: true, stato: 'tenuta', sats: 1500}});
+const C = corpo({id: 3, euro: 50, cauzione_rinuncia: 1500, rinuncia_conta: true, ruolo: 'venditore'});
+const D = corpo({id: 4, euro: 50});
+out.rinuncia = [[A, B, C, D].some(t => /[<>]/.test(t)), [A, B, C, D].map(conta),
+                A.endsWith('\n\n🔐 Perdi la cauzione che hai bloccato (1500 sats): metà va a chi vende.'),
+                B.includes(' E perdi la cauzione che hai bloccato (1500 sats): metà va a chi vende.'),
+                C.includes('scambio non completato') && C.includes('\n\n🔐 Perdi la cauzione')];
+/* 2) il tipo di un allegato: solo una voce VERA della tabella */
+const ID = '0'.repeat(31) + '1', K = 'a'.repeat(64), T = t => [['f', ID, K, t, '5000']];
+out.tipo = [T('constructor'), T('__proto__'), T('toString'), T('hasOwnProperty'), T(['image/png']), T(null), T('image/gif')]
+  .map(allegatoDaTagChatScP2P);
+out.tipoSi = [T('image/png'), T('image/jpeg'), T('application/pdf')].map(allegatoDaTagChatScP2P).map(a => a && a.tipo);
+/* 3) il link del negozio scritto male: l'avvio non cade, e non apre niente */
+const apri = pezzo => { NEGOZIO_URL = ['/negozio/' + pezzo, pezzo]; negozioAperto = false; aperti = [];
+  try { apriNegozioDaUrl(); return aperti; } catch(e) { return 'CADE'; } };
+out.negozio = [apri('%E0'), apri('%'), apri('ab12cd34'), apri('la%20bottega')];
+console.log(JSON.stringify(out));
+""")
+    r = _node_banco(js)
+    if r is None:
+        salta("i ritocchi della revisione", "node assente")
+        return
+    prova("RINUNCIA ON-CHAIN CON CAUZIONE: il corpo del foglio e' testo nudo (nessun tag "
+          "scritto), la cauzione persa e' detta UNA volta sola (col numero del server, a "
+          "capo col suo segno) e mai se non c'e'; quando l'avviso di chi vende l'ha gia' "
+          "detta, non si ripete",
+          [False, [1, 1, 1, 0], True, True, True], r.get("rinuncia"))
+    prova("ALLEGATO IN CHAT: il tipo dev'essere una voce VERA della tabella (non un nome "
+          "che ogni oggetto ha gia', non una lista): il resto e' null",
+          [[None] * 7, ["image/png", "image/jpeg", "application/pdf"]],
+          [r.get("tipo"), r.get("tipoSi")])
+    prova("LINK DI NEGOZIO SCRITTO MALE: l'avvio non cade e non apre niente; quello buono "
+          "apre il negozio col suo nome pulito",
+          [[], [], [["ab12cd34", "dal-link"]], [["la bottega", "dal-link"]]], r.get("negozio"))
+    # 4) le gift card: i valori del partner stanno in un attributo, mai
+    # dentro il gesto (li' l'apostrofo scappato torna apostrofo)
+    gc = mini[mini.index("function gcDettaglioHTML(){"):mini.index("function gcCopia(testo){")]
+    prova("GIFT CARD: indirizzo, importo, email e link passano da `data-` + dataset; "
+          "nessun valore dentro il gesto",
+          [0, 0, 3, 2],
+          [gc.count("gcCopia('"), gc.count("apriLinkEsterno('"),
+           gc.count('onclick="gcCopia(this.dataset.v)"'),
+           gc.count('onclick="apriLinkEsterno(this.dataset.u)"')])
+    # ...e la riga morta tolta
+    rs = pezzo_js(mini, "async function rimborsaSblocco(id){", "\n}\n")
+    prova("`rimborsaSblocco` non legge piu' un `event` che non usa", 0,
+          rs.count("event?.target"))
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -275015,7 +275090,7 @@ CATEGORIE = {
     ritorno_nel_libro_onchain
     onchain_tempo_deposito
     recapito_nel_tempo
-    riprendi_scaduto_onchain
+    riprendi_scaduto_onchain ritocchi_revisione
     ritorno_da_solo_onchain garanzia_prima_di_prendere
     conto_alla_rovescia_p2p conto_chi_aspetta
     meta_cauzione_auto intervallo_obbligatorio
@@ -282341,6 +282416,7 @@ def main():
               prove_onchain_tempo_deposito,
               prove_recapito_nel_tempo,
               prove_riprendi_scaduto_onchain,
+              prove_ritocchi_revisione,
               prove_ritorno_da_solo_onchain,
               prove_garanzia_prima_di_prendere,
               prove_conto_alla_rovescia_p2p,

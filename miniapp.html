@@ -20719,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '7c652e61c2';
+const LINGUA_VER = '8ef5df7a47';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b86acf1021';
+const LINGUA_VER_ES = 'c462f3aa22';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = '81cf6887bc';
-const LINGUA_VER_FR = '7daab239a0';
+const LINGUA_VER_DE = 'caa9a1e098';
+const LINGUA_VER_FR = 'c704013b7d';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -84991,7 +84991,6 @@ function chiediRimborsoSblocco(){
 }
 
 async function rimborsaSblocco(id){
-  const b = event?.target;
   try {
     const r = await fetch(`${API_BASE}/admin/pagamenti/${id}/rimborsa`,
       {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),
@@ -108743,10 +108742,16 @@ function rinunciaOnchainP2P(btn, id){
     corpo: (o => o ? paroleOc(o, 'I sats tornano a chi li ha depositati, meno la commissione di rete. Se hai già mandato gli euro, apri una disputa invece.'
         + (typeof avvisoRinunciaContaOcP2P === 'function' ? avvisoRinunciaContaOcP2P(o) : '')
         /* (19 nov 2026, Andrea alla prova) la cauzione che si perde, detta
-           PRIMA: il numero lo da' il server, col giudice della perdita */
+           PRIMA: il numero lo da' il server, col giudice della perdita.
+           (28 dic 2026, revisione) il corpo del foglio e' TESTO: i tag
+           qui si leggevano scritti («<br><br>🔐 <b>Perdi…</b>»). A capo
+           col suo segno, e una volta sola: se l'avviso qui sopra l'ha
+           gia' detta, non si ripete */
         + (Number(o.cauzione_rinuncia) > 0
-           ? '<br><br>🔐 <b>Perdi la cauzione che hai bloccato (' + fmt(Number(o.cauzione_rinuncia))
-             + ' sats):</b> metà va a chi vende.' : ''))
+           && !(typeof avvisoRinunciaContaOcP2P === 'function'
+                && /perdi la cauzione/.test(avvisoRinunciaContaOcP2P(o)))
+           ? '\n\n🔐 Perdi la cauzione che hai bloccato (' + fmt(Number(o.cauzione_rinuncia))
+             + ' sats): metà va a chi vende.' : ''))
       : 'I sats tornano a chi li ha depositati, meno la commissione di rete. Se hai già mandato gli euro, apri una disputa invece.')(p2pOnchainMiei.find(x => x.id === id)),
     poi: () => firmaOnchainP2P(id, 'compratore')});
 }
@@ -162364,7 +162369,8 @@ function allegatoDaTagChatScP2P(tags){
   if (!t) return null;
   const peso = Number(t[4]);
   if (!/^[0-9a-f]{32}$/.test(String(t[1] || '')) || !/^[0-9a-f]{64}$/.test(String(t[2] || ''))
-      || !CHATSC_TIPI_FILE[t[3]] || !(Number.isInteger(peso) && peso > 0
+      || typeof t[3] !== 'string' || !Object.prototype.hasOwnProperty.call(CHATSC_TIPI_FILE, t[3])
+      || !(Number.isInteger(peso) && peso > 0
         && peso <= (t[3] === 'application/pdf' ? CHATSC_PDF_MAX : CHATSC_FOTO_MAX))) return null;
   return {id: t[1], k: t[2], tipo: t[3], peso: peso};
 }
@@ -163970,7 +163976,13 @@ let negozioAperto = false;
 function apriNegozioDaUrl(){
   if (!NEGOZIO_URL || negozioAperto) return;
   negozioAperto = true;
-  apriNegozio(decodeURIComponent(NEGOZIO_URL[1]), DAL_LINK);
+  /* (28 dic 2026, revisione) un link scritto male («/negozio/%E0») fa
+     cadere `decodeURIComponent`, e qui siamo dentro l'avvio: senza
+     questo try l'app si fermava sulla schermata d'errore. Un link che
+     non si legge non e' un negozio: si resta in vetrina */
+  let slug;
+  try { slug = decodeURIComponent(NEGOZIO_URL[1]); } catch(e) { return; }
+  apriNegozio(slug, DAL_LINK);
 }
 /* Stesso patto per il link condiviso di un annuncio: /annuncio/{id}
    apre il dettaglio appena la vetrina e' carica. Con la vetrina a
@@ -168506,23 +168518,23 @@ function gcDettaglioHTML(){
     h += `<p>Paga <b>esattamente ${Number(p.amount_sats).toLocaleString('it-IT')} sats</b>, in una sola transazione:</p>
       <div class="qr" id="gcQr"></div>
       <p class="gc-mono">${esc(p.address)}</p>
-      <button type="button" class="btn ghost" onclick="gcCopia('${esc(p.address)}')">Copia l'indirizzo</button>
-      <button type="button" class="btn ghost" onclick="gcCopia('${esc(String(p.amount_sats))}')">Copia l'importo</button>`;
+      <button type="button" class="btn ghost" data-v="${esc(p.address)}" onclick="gcCopia(this.dataset.v)">Copia l'indirizzo</button>
+      <button type="button" class="btn ghost" data-v="${esc(String(p.amount_sats))}" onclick="gcCopia(this.dataset.v)">Copia l'importo</button>`;
   }
   if (io === 'bitworker' && [1000, 1001].includes(st) && o.purchase) {
     const c = o.purchase;
     h += `<p>Compra <b>${Number(c.quantity)} carta/e da ${esc(gcEuro(c.denomination))}</b> su Shoppy Code e
       <b>regala ognuna</b> a questo indirizzo email (vale solo per questo ordine):</p>
       <p class="gc-mono">${esc(c.recipient_email)}</p>
-      <button type="button" class="btn ghost" onclick="gcCopia('${esc(c.recipient_email)}')">Copia l'email</button>
-      <button type="button" class="btn orange" onclick="apriLinkEsterno('${esc(c.url)}')">Apri Shoppy Code</button>
+      <button type="button" class="btn ghost" data-v="${esc(c.recipient_email)}" onclick="gcCopia(this.dataset.v)">Copia l'email</button>
+      <button type="button" class="btn orange" data-u="${esc(c.url)}" onclick="apriLinkEsterno(this.dataset.u)">Apri Shoppy Code</button>
       <p class="hint">Hai 5 giorni dal pagamento, poi chi compra viene rimborsato.</p>`;
   }
   if (io === 'compratore' && gcCarte) {
     h += gcCarte.carte.length ? `<p>Le tue carte (il link <b>è</b> la carta: non darlo a nessuno):</p>` +
       gcCarte.carte.map(c => `<div class="gc-riga"><div><b>Carta ${Number(c.number)}</b>
         <small>${esc(gcEuro(c.amount))} · scade ${esc(c.expires_on || '?')}</small></div>
-        <button type="button" class="btn ghost" onclick="apriLinkEsterno('${esc(c.card_url)}')">Apri</button></div>`).join('')
+        <button type="button" class="btn ghost" data-u="${esc(c.card_url)}" onclick="apriLinkEsterno(this.dataset.u)">Apri</button></div>`).join('')
       : '<p class="hint">Nessuna carta arrivata finora.</p>';
     if (gcCarte.rimborsate) h += `<p class="hint">${Number(gcCarte.rimborsate)} carta/e non arrivate: rimborsate.</p>`;
   }
