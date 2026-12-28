@@ -20719,20 +20719,20 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '03ea1fb933';
+const LINGUA_VER = '9d656d806e';
 /* LO SPAGNOLO (16 dic 2026, cantiere spagnolo): `lingua/es.js`, il
    gemello di en.js, con la sua versione. La lingua di Telegram o del
    browser che comincia per «es» sceglie lo spagnolo; la scelta e la
    lista chiusa valgono per tre (`LINGUE_APP`). La stessa scelta
    (`barattolo_lingua` + `scegliLingua`) la usa chiunque cambi lingua:
    il cassetto «🌐 Lingua» del Profilo e il menu della home. */
-const LINGUA_VER_ES = 'b430e04615';
+const LINGUA_VER_ES = '0f9423310d';
 /* IL TEDESCO E IL FRANCESE (22 dic 2026, cantiere tedesco-francese):
    `lingua/de.js` e `lingua/fr.js`, gemelli degli altri due, ognuno con
    la sua versione. «de…» e «fr…» di Telegram o del browser li scelgono
    da soli; le altre lingue restano all'inglese */
-const LINGUA_VER_DE = 'aa5ad441f3';
-const LINGUA_VER_FR = '93641983f1';
+const LINGUA_VER_DE = 'bbcce47170';
+const LINGUA_VER_FR = '2922e6b17c';
 const LINGUE_APP = ['it', 'en', 'es', 'de', 'fr'];
 function linguaApp(){
   const da = l => {
@@ -55846,6 +55846,8 @@ function sheetPaid(){
      -modalita' che il flusso ha valorizzato */
   if (pagamentoCorrente && promoInCorso && promoInCorso.pid === pagamentoCorrente)
     verificaPromo(pagamentoCorrente);
+  else if (pagamentoCorrente && pagamentoCorrente === wooPagaPid)
+    verificaCanoneWoo(pagamentoCorrente);
   else if (pagamentoCorrente) verificaSblocco(pagamentoCorrente);
   else if (rilancioCorrente) verificaPuntata(rilancioCorrente);
   else verificaOrdine(currentOrderId);
@@ -73038,6 +73040,14 @@ function pluginWooHTML(c){
     <button class="btn orange" style="margin-top:6px" onclick="provaPluginWoo(${c.id})">🔌 Prova il collegamento</button>`;
   /* le scelte servono quando il plugin c'e': prima sono solo rumore */
   const scelte = p.cassa && p.ultimo_ok ? scelteCassaWooHTML(c.id, p.cassa) : '';
+  const canone = canoneWooHTML(c.id, p.canone);
+  if (p.canone && !p.canone.vale) return `<div style="margin-top:12px;padding:16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card)">
+    <div style="font-size:15px;font-weight:800;color:var(--ink)">${p.solo_cassa ? '🧩 $₿aratto sul tuo sito' : '🧩 Il plugin per il tuo sito'}</div>
+    <div style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:4px">${p.solo_cassa
+      ? 'I tuoi clienti pagano in euro, tu ricevi sats.'
+      : 'Quando vendi qui, l\'ordine nasce da solo anche sul tuo WooCommerce.'}</div>
+    ${canone}
+  </div>`;
   if (p.solo_cassa) {
     const passi = `<ol style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.7;margin:12px 0 0 18px;padding:0">
       <li>Scarica il plugin e caricalo su WordPress</li>
@@ -73047,9 +73057,9 @@ function pluginWooHTML(c){
     return `<div style="margin-top:12px;padding:16px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card)">
     <div style="font-size:15px;font-weight:800;color:var(--ink)">🧩 $₿aratto sul tuo sito</div>
     <div style="font-size:13px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:4px">I tuoi clienti pagano in euro, tu ricevi sats.</div>
-    ${p.ultimo_ok ? `${stato}${scelte}
+    ${p.ultimo_ok ? `${stato}${canone}${scelte}
     <details style="margin-top:18px"><summary style="font-size:13px;font-weight:800;color:var(--ink-soft);cursor:pointer">Installazione</summary>${passi}${chiave}${tasti}</details>`
-      : `${passi}${chiave}${stato}<div style="height:6px"></div>${tasti}`}
+      : `${canone}${passi}${chiave}${stato}<div style="height:6px"></div>${tasti}`}
   </div>`;
   }
   return `<div style="margin-top:10px;padding:10px;border-radius:12px;border:1.5px solid var(--line);background:var(--card)">
@@ -73064,8 +73074,79 @@ function pluginWooHTML(c){
       <li>In WooCommerce → Barattolo incolla la chiave qui sotto e salva.</li>
       <li>Tocca «Prova il collegamento».</li>
     </ol>
-    ${chiave}${stato}${scelte}${tasti}
+    ${chiave}${stato}${canone}${scelte}${tasti}
   </div>`;
+}
+
+/* IL CANONE DEL PLUGIN (28 dic 2026, #130, Andrea: 49 € l'anno, gratis a
+   chi sceglie lui): `k` e' null per chi non paga. Prezzo, sats e date li
+   dice il server. Da pagare o scaduto: la cifra e il tasto, e la chiave
+   compare dopo; pagato: fino a quando, e il rinnovo nell'ultimo mese. */
+function canoneWooHTML(id, k){
+  if (!k) return '';
+  const euro = String(k.euro).replace('.', ',');
+  const giorno = ts => new Date(ts * 1000).toLocaleDateString('it-IT',
+    {day: 'numeric', month: 'long', year: 'numeric'});
+  const tasto = scritta => `<button class="btn orange" style="margin-top:10px" onclick="pagaCanoneWoo(${Number(id)})">${scritta}</button>`;
+  if (k.vale) return `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:700;margin-top:8px;line-height:1.4">Attivo fino al ${giorno(k.fino)}</div>
+    ${k.rinnova ? tasto(`Rinnova per ${euro} €`) : ''}`;
+  return `${k.fino ? `<div style="font-size:13px;color:var(--danger);font-weight:700;margin-top:10px">Scaduto il ${giorno(k.fino)}</div>` : ''}
+    <div style="font-size:22px;font-weight:800;color:var(--ink);margin-top:12px">${euro} € l'anno</div>
+    ${k.sats ? `<div class="mono" style="font-size:13px;color:var(--sats);font-weight:700;margin-top:2px">≈ ${fmt(k.sats)} sats</div>` : ''}
+    <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.4;margin-top:6px">Si paga in sats. Subito dopo trovi qui la chiave e il plugin.</div>
+    ${tasto(k.fino ? `Rinnova per ${euro} €` : `Attiva per ${euro} €`)}`;
+}
+/* la fattura dell'anno: il calco di pagaSlugNegozio */
+let wooPagaPid = 0;
+async function pagaCanoneWoo(id){
+  haptic();
+  rilancioCorrente = null;
+  currentOrderId = null;
+  pagamentoCorrente = null;
+  promoInCorso = null;
+  let d = {};
+  try {
+    const r = await fetch(`${API_BASE}/woo/canone/${id}`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+  } catch(e) { toast('Rete assente: riprova'); return; }
+  pagamentoCorrente = wooPagaPid = d.pagamento_id;
+  sbloccoPieno = 0; sbloccoPct = 0;
+  el('payAmount').textContent = fmt(d.importo_sats);
+  el('payScomposto').innerHTML = '';
+  const nota = el('payEurNota');
+  nota.style.display = '';
+  nota.textContent = d.ripresa
+    ? 'È la fattura che avevi già chiesto: vale ancora.'
+    : 'La fattura vale 15 minuti.';
+  el('payInvoice').textContent = d.invoice;
+  mostraQr(d.invoice);
+  el('sheetBg').classList.add('open');
+  el('paySheet').classList.add('open');
+  aggiornaPayHint();
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => verificaCanoneWoo(pagamentoCorrente), 4000);
+}
+async function verificaCanoneWoo(pid){
+  if (!pid) return;
+  try {
+    const r = await fetch(`${API_BASE}/pagamenti/${pid}/verifica`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json();
+    if (d.stato === 'in_attesa' || d.stato === 'creato') return;
+    if (pagamentoCorrente !== pid) return;      /* un altro giro l'ha gia' detto */
+    pagamentoCorrente = null;
+    wooPagaPid = 0;
+    closeSheet();
+    if (d.stato === 'pagato'){
+      myConnettori = null;
+      await renderConnettori();
+      toast('🧩 Fatto! Il plugin è attivo: la chiave è qui sotto', 6000);
+      return;
+    }
+    toast('Questo pagamento non è più in attesa', 5000);
+  } catch(e) {}
 }
 
 /* LE SCELTE DELLA CASSA DEL SITO (#110, 26 dic 2026, Andrea: «facciamolo

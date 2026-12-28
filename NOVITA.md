@@ -2428,3 +2428,9 @@ frase: Gli articoli per adulti ora hanno il velo anche nei widget da incollare n
 dove: Il widget di un annuncio o di un negozio incollato in un sito (dalla scheda del proprio annuncio, icona </>).
 leva: nessuna
 pubblico: no
+
+## 2026-12-28 · plugin-woocommerce-canone
+frase: Il plugin per il tuo sito WooCommerce ora costa 49 € l'anno, pagati in sats: lo chiedi all'assistenza, lo attivi dal Profilo e la chiave compare subito dopo il pagamento. Chi aveva già la chiave non paga. Vale lo stesso prezzo per il plugin intero e per il solo $₿aratto nella cassa del sito.
+dove: Profilo → «📥 Carica prodotti» → WooCommerce → il tuo negozio → «Attiva per 49 €».
+leva: WOO_PREZZO_EURO (49 di serie; 0 = gratis per tutti)
+pubblico: no

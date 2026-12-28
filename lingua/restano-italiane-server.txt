@@ -49,6 +49,14 @@ chi vende dice per la {}ª volta che {} non sono arrivati.
 chi vende dice che {} non sono arrivati.
 chi compra sul sito
 Data annullata da chi organizza:
+# Il comando /woo, solo per i moderatori.
+/woo @username paga
+per tornare alla garanzia · senza pagare il plugin:
+per farlo pagare come gli altri (vanno bene anche la npub, il numero dell'account o il codice del negozio)
+la chiave compare nel suo Profilo quando ha pagato ({} € l'anno)
+la chiave è nel suo Profilo
+· scaduto il
+✅ Solo $₿aratto a {}: {}, e le vendite di Barattolo non si copiano sul suo sito.
 # La lista di /salvadanaio, solo per i moderatori.
 …e altri {}, arrivati dopo.
 # Il motivo di un avviso SimpleX non partito: solo nel journal.

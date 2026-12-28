@@ -43060,6 +43060,22 @@ CANTIERI, «Il plugin WooCommerce». I pezzi:
   con l'account cancellato (`woo_togli`, la coda si annulla). Sul NOSTRO
   server nessuna chiave di scrittura di Woo: scrive il plugin, sul sito
   di chi vende.
+· IL CANONE (28 dic 2026, #130): `WOO_PREZZO_EURO` l'anno (49; 0 =
+  nessuno paga). Si paga LA CHIAVE, non lo zip, che e' pubblico. Tabella
+  `woo_canone`, PER SITO (`_host_negozio`) e non per connettore: `gratis`,
+  `fino`, e i due segni degli avvisi. Alla nascita della tabella chi ha
+  gia' una chiave diventa gratis. Un giudice solo, `woo_canone(con, cid)`
+  → {vale, gratis, fino}: lo chiedono `woo_copia_ordini`, `woo_cassa_per`,
+  la prova del collegamento e la vista del Profilo (chiave vuota se non
+  vale). Scaduto: niente ordini ne' pagamenti NUOVI; la chiave resta nel
+  database, quindi rimborsi, coda e pagamenti in corso finiscono.
+  La fattura e' `POST /api/woo/canone/{id}`, una riga di `pagamenti` col
+  motivo `woo_plugin` e il sito nel `riferimento`: verifica, orologio e
+  rimborso sono quelli delle promozioni (`_incassa_woo_plugin`,
+  `_disfa_woo_plugin`). Rinnovo dagli ultimi 30 giorni, i giorni si
+  sommano. `woo_canone_giro` (in `_orologio_woo`) avvisa 7 giorni prima e
+  alla scadenza, una volta l'uno. `/woo @utente gratis`, `/woo @utente
+  cassa gratis`, `/woo @utente paga`.
 · IL MESSAGGIO: POST https al sito `/wp-json/barattolo/v1/evento`, dal
   tubo unico `chiama_api_negozio` (ora con un corpo), firmato HMAC-SHA256
   su "<tempo>.<corpo>" (`woo_firma`), intestazioni X-Barattolo-Tempo e

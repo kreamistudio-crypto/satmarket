@@ -105952,3 +105952,17 @@ SCARTATE. Togliere dal widget gli articoli col velo: un negozio di soli articoli
 PROVATO. Sezione nuova `prove_revisione_scelte` (le card senza velo uguali a prima byte per byte, quelle col velo senza foto; i due cancelli; i due canali), rossa col codice di prima (4 su 6). `collaudo_onchain_prova_lucchetto` allungato col giro di chi non è moderatore: verde, rosso col codice di prima.
 
 MAI PROVATO: un widget vero in un sito, il post di un negozio nel canale, sul collaudo.
+
+## Il plugin WooCommerce si paga: 49 € l'anno (28 dic 2026, #130)
+
+COSA. Andrea: «Mettiamo il plugin di WooCommerce a pagamento, per alcuni lo diamo gratis». Prezzo scelto da lui su una card fra 49 € l'anno, 5 € al mese e 99 € una volta. Il moderatore ammette il negozio con `/woo` come prima; chi vende paga in sats dal Profilo e la chiave compare. `/woo @utente gratis` non fa pagare quel sito.
+
+DECISIONI. Si paga la chiave e non lo zip: lo zip è pubblico e GPL, e senza chiave non fa niente. Chi aveva già la chiave resta gratis, segnato alla nascita della tabella. L'anno sta sul SITO e non sulla riga del connettore: scollegare e ricollegare crea una riga nuova, e avrebbe fatto ripagare. Scaduto non toglie la chiave: si fermano gli ordini e i pagamenti nuovi, quelli in corso finiscono (il plugin deve ancora ricevere «pagato» e i rimborsi). Stesso prezzo per il plugin intero e per «solo $₿aratto». La fattura è una riga di `pagamenti` col motivo `woo_plugin`, la strada delle promozioni: niente cassa nuova.
+
+SCARTATE. Un abbonamento che si rinnova da solo: in Lightning vuol dire tenere un permesso di spesa sul wallet di chi vende. Far pagare lo scarico dello zip: chiunque lo passerebbe a un altro. Una quota in più su ogni pagamento della cassa: Barattolo prende già la sua commissione da chi vende i sats.
+
+DA SAPERE. Il prezzo è in euro e la fattura in sats al cambio di quel momento; senza cambio il tasto risponde di riprovare. Il canone di un sito che cambia indirizzo non segue il sito nuovo. I giorni si sommano solo negli ultimi 30.
+
+PROVATO. Sezione nuova `prove_woo_canone` (chi aveva la chiave, chi deve pagare, la fattura e la sua ripresa, l'incasso una volta sola, il rinnovo, la scadenza, gli avvisi, il rimborso, i comandi, il riquadro del Profilo), con le controprove; le sezioni del plugin e della cassa come prima. Un giro intero col server vero e soldi finti: `/woo`, il tasto nel Profilo, la fattura, la chiave che compare, la scadenza. L'aggiornamento vero: un database fatto dal server di prima con un negozio «solo $₿aratto» (il caso di «Un tempo per te»), aperto da questo: gratis, cassa mai ferma, nessun avviso nemmeno fra due anni.
+
+MAI PROVATO: una fattura vera pagata, il Profilo su un telefono, sul collaudo. Si vende dopo il primo ordine vero riuscito sul sito di Luca.

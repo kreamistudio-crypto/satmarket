@@ -4947,7 +4947,9 @@ def prove_doppio_wallet():
     # DODICI dal 13 dic 2026 (cantiere brum-brum): la cauzione di un driver
     # ₿rum ₿rum (`brum_accetta`), sulla cassaforte del denaro nuovo; la
     # cassaforte si scrive nella riga del salto (`cauz_cassaforte`).
-    prova("...e le strade che coniano sono dodici", 12, len(chiamate))
+    # TREDICI dal 28 dic 2026 (#130): l'anno del plugin WooCommerce
+    # (`woo_canone_paga`), sulla cassaforte del denaro nuovo.
+    prova("...e le strade che coniano sono tredici", 13, len(chiamate))
 
     # 3) chi legge passa la colonna della riga, mai un letterale
     prova("nessun invoice_pagata a un argomento solo", [],
@@ -33758,7 +33760,9 @@ def prove_pagina_acquisto():
     # cauzione del driver che prende un salto. Scrive la sua riga in
     # `brum_salti` (cauz_hash, cauz_cassaforte) subito dopo il conio, col
     # CAS sullo stato 'proposto'; la incassa la ronda del ₿rum ₿rum.
-    prova("chi conia una fattura in entrata e' dodici", 12,
+    # TREDICI dal 28 dic 2026 (#130): `woo_canone_paga`, l'anno del plugin
+    # WooCommerce. Una riga di `pagamenti`, scritta senza await dopo il conio.
+    prova("chi conia una fattura in entrata e' tredici", 13,
           codice(src).count("await crea_invoice_escrow("))
     i = src.index("crea_invoice_escrow(",
                  src.index("def fattura_premio_estrazione("))
@@ -65771,6 +65775,7 @@ LEVE_NEL_LIBRO = {
     "EBOOK_ATTIVO": "Vendere un ebook che hai scritto (dal 16 dicembre 2026",
     # il plugin WooCommerce che crea l'ordine sul sito (14 dic 2026)
     "WOO_PLUGIN": "Il plugin per WooCommerce (dal 14 dicembre 2026)",
+    "WOO_PREZZO_EURO": "Quanto costa il plugin per WooCommerce? (dal 28 dicembre 2026) 49 €",
     "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
     "SATISPAY_ABBONAMENTO": "«Paga con Satispay»",
     "ABBONAMENTO_GIORNI": "Abbonamento di 30 giorni",
@@ -206262,8 +206267,10 @@ def prove_canale_admin():
           # porte: subito, o a verifica fatta (`_avvisi_falliti_giro`)
           # (23 dic 2026, #88) uno negli errori: i ritiri dal salvadanaio
           # che costano di rete piu' del solito
+          # (28 dic 2026, #130) uno nei riepiloghi: l'anno del plugin
+          # WooCommerce pagato
           {"assistenza": 1, "dispute": 20, "dm": 1, "errori": 64,
-           "liquidita": 12, "moderazione": 46, "riepiloghi": 42}, per_stanza)
+           "liquidita": 12, "moderazione": 46, "riepiloghi": 43}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -206386,7 +206393,8 @@ def prove_canale_admin():
           "arrivati a uno scambio P2P on-chain gia' annullato; dal 23 dic il "
           "rimborso di uno sblocco non riuscito detto a verifica fatta, e i "
           "ritiri dal salvadanaio che costano di rete piu' del solito; dal 26 "
-          "dic il bot di SimpleX che tace e che torna)", 197,
+          "dic il bot di SimpleX che tace e che torna; dal 28 dic l'anno del "
+          "plugin WooCommerce pagato)", 198,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -255553,6 +255561,7 @@ def _prove_woo_cassa_onchain(banco, gira, CONTI, CONTO_R2, _HTTPExc, blocco,
         async def _giro_finto(*a):
             return 0
         amb["woo_giro"] = _giro_finto
+        amb["WOO_PREZZO_EURO"] = 0     # il canone lo prova prove_woo_canone
         amb["_tabelle_woo_cassa"](con)
         con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, impronta, "
                     "solo_cassa) VALUES(7,'plain:brt_yoga',1,?,1)",
@@ -280090,6 +280099,7 @@ def prove_woo_plugin():
             exec(pezzo(nome), amb)
         exec(sorgente.replace("    import importa_negozio\n", ""), amb)
         amb["WOO_PLUGIN"] = leva
+        amb["WOO_PREZZO_EURO"] = 0     # il canone lo prova prove_woo_canone
         amb["_tabelle_woo"](con)
         return con, amb, detto
 
@@ -280859,6 +280869,355 @@ def prove_woo_plugin():
           ([e["stato"] for e in out.get("esiti", [])], out.get("ordini")))
 
 
+def prove_woo_canone():
+    """L'ANNO DEL PLUGIN WOOCOMMERCE (28 dic 2026, #130, Andrea: 49 € l'anno,
+    gratis per chi sceglie lui). Il blocco VERO del server su un database in
+    memoria, coi pagamenti veri delle promozioni e un nodo di cartone; il
+    riquadro del Profilo in node. Le regole coi soldi hanno la controprova."""
+    print("\n[il plugin WooCommerce: 49 € l'anno, gratis a chi si sceglie]")
+    import asyncio
+    import secrets as _se
+    import sqlite3 as _sq
+    from urllib.parse import urlparse
+    G, ORA = 86400, 2_000_000_000
+    blocco = _SORGENTE[_SORGENTE.index("# ============ IL PLUGIN WOOCOMMERCE"):
+                       _SORGENTE.index("# ============ FINE DEL PLUGIN WOOCOMMERCE ============")]
+
+    class _App:
+        def __getattr__(self, _n):
+            return lambda *a, **k: (lambda f: f)
+
+    class _Errore(Exception):
+        def __init__(self, stato, detail=""):
+            super().__init__(detail)
+            self.status_code, self.detail = stato, detail
+
+    def banco(sorgente=blocco, prezzo=49, cambio=50_000.0):
+        con = _sq.connect(":memory:")
+        con.row_factory = _sq.Row
+        con.executescript(
+            "CREATE TABLE connettori(id INTEGER PRIMARY KEY, tg_id INTEGER, fonte TEXT, "
+            "url_negozio TEXT);"
+            "CREATE TABLE utenti(tg_id INTEGER, nome TEXT, username TEXT);"
+            "CREATE TABLE annunci(id INTEGER PRIMARY KEY, connettore_id INTEGER, fonte TEXT, "
+            "consegna TEXT, domande TEXT DEFAULT '', stato TEXT, contatto_nostr TEXT);"
+            "CREATE TABLE pagamenti(id INTEGER PRIMARY KEY, tg_id INTEGER, motivo TEXT, "
+            "riferimento TEXT, importo_sats INTEGER, payment_hash TEXT, invoice TEXT, "
+            "stato TEXT, creato INTEGER, aggiornato INTEGER, pagato_il INTEGER, "
+            "cassaforte TEXT);"
+            "CREATE TABLE woo_plugin(connettore_id INTEGER PRIMARY KEY, segreto TEXT, "
+            "creato INTEGER, da_admin INTEGER, ultimo_ok INTEGER DEFAULT 0, "
+            "ultimo_errore TEXT DEFAULT '');"
+            # 7 ha la chiave da prima del canone, 8 e 9 no
+            "INSERT INTO connettori VALUES(7,222,'woo','https://www.Vecchio.example/'),"
+            "(8,333,'woo','https://nuovo.example'),(9,444,'woo','https://altro.example');"
+            "INSERT INTO woo_plugin(connettore_id, segreto, creato, da_admin) "
+            "VALUES(7,'plain:brt_vecchio',1,999);")
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+
+        ora = [ORA]
+        d = {"ora": ora, "chi": 333, "notifiche": [], "admin": [], "bot": [], "fatture": []}
+
+        async def notifica(tg, testo, bottone=None):
+            d["notifiche"].append((tg, testo))
+
+        async def notifica_admin(testo, bottone=None, argomento=""):
+            d["admin"].append(testo)
+
+        async def bot_api(metodo, dati):
+            d["bot"].append(dati["text"])
+
+        async def crea_invoice_escrow(sats, memo, cassaforte=""):
+            d["fatture"].append((sats, memo))
+            n = len(d["fatture"])
+            return {"payment_hash": f"h{n}", "payment_request": f"lnbc{n}"}
+
+        amb = {"app": _App(), "Header": lambda *a, **k: "", "Cookie": lambda *a, **k: "",
+               "HTTPException": _Errore, "Response": lambda *a, **k: None,
+               "html": __import__("html"), "json": json, "re": re, "os": os,
+               "time": type("T", (), {"time": staticmethod(lambda: ora[0])}),
+               "hmac": __import__("hmac"), "hashlib": __import__("hashlib"), "secrets": _se,
+               "asyncio": asyncio, "sqlite3": _sq, "urlparse": urlparse,
+               "db": lambda: _Con(), "notifica": notifica, "notifica_admin": notifica_admin,
+               "bot_api": bot_api, "tastiera_bot": lambda: {},
+               "crea_invoice_escrow": crea_invoice_escrow, "cassaforte_nuova": lambda: "nodo",
+               "INVOICE_EXPIRY": 900, "_frena": lambda *a: None,
+               "cambio_noto_ora": lambda v="eur": cambio,
+               "_fmt_sats": lambda n: f"{n:,}".replace(",", "."), "_fmt_eur": lambda x: f"{x:.2f}",
+               "_data_sponsor": lambda ts: f"g{(int(ts) - ORA) // G}",
+               "_trova_per_digitale": lambda con, a: (
+                   con.execute("SELECT tg_id FROM connettori WHERE tg_id=?",
+                               (int(a.lstrip("@")),)).fetchone(), ""),
+               "e_admin_bot": lambda m: m["id"] == 999,
+               "verifica_utente": lambda *a: {"id": d["chi"]},
+               "_cifra_contenuto": lambda t: "plain:" + t,
+               "_decifra_contenuto": lambda t: t[6:],
+               "CHIAVE_CONTENUTI_DIGITALI": "x", "Fernet": object, "MODALITA_COLLAUDO": True,
+               "__file__": os.path.join(QUI, "server.py")}
+        for nome in ("_campo", "_colonne_di", "_host_negozio", "_chi_ha_pagato",
+                     "avviso_incasso_staff", "origine_annuncio"):
+            exec(pezzo(nome), amb)
+        exec(sorgente.replace("    import importa_negozio\n", ""), amb)
+        amb["WOO_PLUGIN"], amb["WOO_PREZZO_EURO"] = True, prezzo
+        return con, amb, d
+
+    gira = asyncio.run
+
+    def woo(amb, resto):
+        gira(amb["comando_woo"]({"id": 999}, "/woo " + resto))
+
+    def paga(amb, d, chi=333, cid=8):
+        """La fattura e il suo incasso, come li fa il giro dei pagamenti."""
+        d["chi"] = chi
+        f = gira(amb["woo_canone_paga"](cid))
+        gira(amb["_incassa_woo_plugin"](f["pagamento_id"]))
+        return f
+
+    def rifiuto(coro):
+        try:
+            gira(coro)
+            return None
+        except _Errore as e:
+            return e.status_code
+
+    def vista(con, amb, cid):
+        return amb["woo_plugin_vista"](con, con.execute(
+            "SELECT * FROM connettori WHERE id=?", (cid,)).fetchone())
+
+    # --- chi aveva la chiave resta gratis, anche prima del primo giro ---
+    con, amb, d = banco()
+    prima = amb["woo_canone"](con, 7)["vale"]
+    amb["_tabelle_woo"](con)
+    prova("canone: chi aveva gia' la chiave resta gratis, prima e dopo la nascita della "
+          "tabella", (True, True, "brt_vecchio", None),
+          (prima, amb["woo_canone"](con, 7)["gratis"], vista(con, amb, 7)["chiave"],
+           vista(con, amb, 7)["canone"]))
+    amb["_tabelle_woo"](con)
+    prova("canone: la migrazione passa una volta sola", 1,
+          con.execute("SELECT COUNT(*) FROM woo_canone").fetchone()[0])
+    rotto = blocco.replace("            _woo_segna_gratis(con, v[\"url_negozio\"], 1)",
+                           "            pass")
+    c2, a2, _ = banco(rotto)
+    a2["_tabelle_woo"](c2)
+    prova("controprova: senza la migrazione chi aveva la chiave si fermerebbe", (True, False),
+          (rotto != blocco, a2["woo_canone"](c2, 7)["vale"]))
+
+    # --- «Un tempo per te» (28 dic 2026): la chiave «solo $₿aratto» di prima
+    # del canone. Mai un conto, mai un avviso, e la cassa non si ferma ---
+    def luca(sorgente=blocco):
+        c, a, dd = banco(sorgente)
+        c.execute("ALTER TABLE woo_plugin ADD COLUMN solo_cassa INTEGER DEFAULT 0")
+        c.execute("UPDATE woo_plugin SET solo_cassa=1, ultimo_ok=5")
+        a.update({"WOO_CASSA": True, "WOO_CASSA_SOLO_ADMIN": True,
+                  "salvadanaio_attivo": lambda: True, "e_admin": lambda t: False})
+        exec(pezzo("woo_cassa_per"), a)
+        dd["chi"] = 222
+        cassa = lambda: a["woo_cassa_per"](c, c.execute(
+            "SELECT c.*, w.solo_cassa FROM connettori c JOIN woo_plugin w ON "
+            "w.connettore_id=c.id WHERE c.id=7").fetchone())
+        aperta = [cassa()]                      # il minuto prima del primo giro
+        for g in (0, 1, 358, 365, 366, 4000):
+            dd["ora"][0] = ORA + g * G
+            gira(a["woo_canone_giro"]())
+            aperta.append(cassa())
+        return (aperta, vista(c, a, 7)["canone"], vista(c, a, 7)["chiave"], dd["notifiche"],
+                rifiuto(a["woo_canone_paga"](7)), dd["fatture"])
+
+    prova("canone: chi aveva gia' «solo $₿aratto» resta gratis per anni: cassa sempre aperta, "
+          "nessun conto, nessun avviso, nessuna fattura",
+          ([True] * 7, None, "brt_vecchio", [], 400, []), luca())
+    prova("controprova: senza la migrazione la sua cassa si fermerebbe", [True] + [False] * 6,
+          luca(rotto)[0])
+
+    # --- il moderatore ammette: da pagare, e la chiave non si vede ---
+    woo(amb, "@333")
+    v = vista(con, amb, 8)
+    prova("canone: ammesso dal moderatore, la chiave non si vede e il conto e' 49 € in sats",
+          ("", {"vale": False, "fino": 0, "euro": 49.0, "sats": 98_000, "rinnova": False}),
+          (v["chiave"], v["canone"]))
+    prova("canone: a chi vende si dice il prezzo e dove si attiva, al moderatore che manca "
+          "il pagamento", ([(333, amb["msg_woo_da_pagare"](49))], True, True),
+          (d["notifiche"], "49 € l'anno" in d["notifiche"][0][1],
+           "quando ha pagato (49 € l'anno)" in d["bot"][-1]))
+    prova("canone: da pagare non si copiano ordini, non si apre la cassa, non si prova il "
+          "collegamento", (False, 400), (amb["woo_copia_ordini"](con, 8),
+                                         rifiuto(amb["woo_prova"](8))))
+
+    # --- la fattura ---
+    d["chi"] = 444
+    prova("canone: il sito di un altro non si paga e non si guarda", 400,
+          rifiuto(amb["woo_canone_paga"](8)))
+    d["chi"] = 222
+    prova("canone: chi e' gratis non ha niente da pagare", (400, []),
+          (rifiuto(amb["woo_canone_paga"](7)), d["fatture"]))
+    d["chi"] = 333
+    f1 = gira(amb["woo_canone_paga"](8))
+    d["ora"][0] += 60
+    f2 = gira(amb["woo_canone_paga"](8))
+    riga = con.execute("SELECT motivo, riferimento, importo_sats, stato, cassaforte FROM "
+                       "pagamenti").fetchall()
+    prova("canone: una fattura, una riga di `pagamenti` col sito; il secondo tocco riprende "
+          "la stessa", ([("woo_plugin", "nuovo.example", 98_000, "creato", "nodo")],
+                        True, f1["invoice"], 1),
+          ([tuple(r) for r in riga], f2.get("ripresa"), f2["invoice"], len(d["fatture"])))
+    prova("canone: non pagata, non vale niente", False, amb["woo_canone"](con, 8)["vale"])
+    cs, as_, ds = banco(cambio=0.0)
+    as_["_tabelle_woo"](cs)
+    woo(as_, "@333")
+    prova("canone: senza il cambio si dice di riprovare, e nessuna fattura", (503, []),
+          (rifiuto(as_["woo_canone_paga"](8)), ds["fatture"]))
+
+    # --- l'incasso ---
+    d["ora"][0], d["notifiche"][:] = ORA, []
+    gira(amb["_incassa_woo_plugin"](f1["pagamento_id"]))
+    gira(amb["_incassa_woo_plugin"](f1["pagamento_id"]))
+    k = amb["woo_canone"](con, 8)
+    prova("canone: pagato, un anno solo anche se l'incasso arriva due volte, e la chiave "
+          "compare", (True, ORA + 365 * G, True, True),
+          (k["vale"], k["fino"], vista(con, amb, 8)["chiave"].startswith("brt_"),
+           amb["woo_copia_ordini"](con, 8)))
+    prova("canone: lo sanno chi ha pagato e lo staff, una volta",
+          ([(333, amb["msg_woo_pagato"](ORA + 365 * G))], 1),
+          (d["notifiche"], sum("Plugin WooCommerce pagato" in t for t in d["admin"])))
+    prova("canone: pagato da poco non si ripaga", (400, False),
+          (rifiuto(amb["woo_canone_paga"](8)), vista(con, amb, 8)["canone"]["rinnova"]))
+
+    # --- ricollegare lo stesso sito ---
+    con.execute("UPDATE connettori SET id=18, url_negozio='https://www.nuovo.example/' "
+                "WHERE id=8")
+    prova("canone: scollegato e ricollegato (riga nuova, col www), l'anno resta al sito", True,
+          amb["woo_canone"](con, 18)["vale"])
+    con.execute("UPDATE connettori SET id=8 WHERE id=18")
+
+    # --- il rinnovo e gli avvisi ---
+    d["ora"][0] = ORA + 340 * G
+    prova("canone: nell'ultimo mese si rinnova", True, vista(con, amb, 8)["canone"]["rinnova"])
+    d["notifiche"][:] = []
+    giri = []
+    for g in (340, 358, 359, 364, 365, 366, 400):
+        gira(amb["woo_canone_giro"](ORA + g * G))
+        giri.append(len(d["notifiche"]))
+    prova("canone: un avviso a 7 giorni e uno alla scadenza, una volta l'uno; mai a chi e' "
+          "gratis", ([0, 1, 1, 1, 2, 2, 2],
+                     [(333, amb["msg_woo_scade"](ORA + 365 * G, 49)),
+                      (333, amb["MSG_WOO_SCADUTO"])]), (giri, d["notifiche"]))
+    d["ora"][0] = ORA + 366 * G
+    v = vista(con, amb, 8)
+    prova("canone: scaduto si ferma il nuovo, ma la chiave resta nel database (la coda e i "
+          "pagamenti in corso finiscono)", (False, "", True, True),
+          (amb["woo_copia_ordini"](con, 8), v["chiave"], v["canone"]["fino"] > 0,
+           con.execute("SELECT segreto FROM woo_plugin WHERE connettore_id=8").fetchone()[0]
+           .startswith("plain:brt_")))
+    paga(amb, d)
+    prova("canone: rinnovato da scaduto, l'anno parte da oggi", ORA + (366 + 365) * G,
+          amb["woo_canone"](con, 8)["fino"])
+    d["ora"][0] = ORA + (366 + 345) * G
+    paga(amb, d)
+    prova("canone: rinnovato prima, i giorni si sommano", ORA + (366 + 730) * G,
+          amb["woo_canone"](con, 8)["fino"])
+    rotto = blocco.replace("fino = max(adesso, int(r[\"fino\"] or 0) if r else 0)",
+                           "fino = adesso")
+    c2, a2, d2 = banco(rotto)
+    a2["_tabelle_woo"](c2)
+    woo(a2, "@333")
+    paga(a2, d2)
+    d2["ora"][0] = ORA + 345 * G
+    paga(a2, d2)
+    prova("controprova: senza il massimo i giorni rimasti andrebbero persi",
+          (True, ORA + (345 + 365) * G), (rotto != blocco, a2["woo_canone"](c2, 8)["fino"]))
+
+    # --- il rimborso ---
+    p = con.execute("SELECT * FROM pagamenti ORDER BY id DESC").fetchone()
+    amb["_disfa_woo_plugin"](con, p)
+    prova("canone: il rimborso toglie l'anno di quel pagamento e non gli altri",
+          ORA + (366 + 365) * G, amb["woo_canone"](con, 8)["fino"])
+
+    # --- i comandi ---
+    d["notifiche"][:] = []
+    woo(amb, "@444 gratis")
+    prova("canone: `/woo … gratis` da' la chiave senza pagare",
+          (True, True, None, [(444, amb["MSG_WOO_PRONTO"])]),
+          (amb["woo_canone"](con, 9)["gratis"], vista(con, amb, 9)["chiave"] != "",
+           vista(con, amb, 9)["canone"], d["notifiche"]))
+    woo(amb, "@444 cassa gratis")
+    woo(amb, "@444 gratis")
+    prova("canone: «cassa gratis» e' solo $₿aratto, e un «gratis» dopo non lo cambia", 1,
+          con.execute("SELECT solo_cassa FROM woo_plugin WHERE connettore_id=9").fetchone()[0])
+    woo(amb, "@444 paga")
+    prova("canone: `/woo … paga` lo rimette a pagamento, sempre solo $₿aratto",
+          (False, 1), (amb["woo_canone"](con, 9)["vale"], con.execute(
+              "SELECT solo_cassa FROM woo_plugin WHERE connettore_id=9").fetchone()[0]))
+    gira(amb["comando_woo"]({"id": 999}, "/woo"))
+    e = d["bot"][-1].split("\n\n")
+    prova("canone: l'elenco dice chi e' gratis, chi ha pagato e chi deve", [1, 1, 1],
+          [sum(q in r for r in "\n".join(e).split("\n") if r.startswith("•"))
+           for q in (" · gratis", " · pagato fino al g731", " · da pagare")])
+    n = con.execute("SELECT COUNT(*) FROM woo_plugin").fetchone()[0]
+    woo(amb, "@444 spento gratis")
+    prova("canone: «spento gratis» non vuol dire niente: l'aiuto, e nessuna chiave tolta",
+          (n, True), (con.execute("SELECT COUNT(*) FROM woo_plugin").fetchone()[0],
+                      "/woo @username gratis" in d["bot"][-1]))
+    c0, a0, d0 = banco(prezzo=0)
+    a0["_tabelle_woo"](c0)
+    woo(a0, "@333")
+    prova("canone: col prezzo a 0 tutto come prima (chiave subita, nessun conto)",
+          (True, None, [(333, a0["MSG_WOO_PRONTO"])]),
+          (vista(c0, a0, 8)["chiave"] != "", vista(c0, a0, 8)["canone"], d0["notifiche"]))
+
+    # --- i ganci: incasso, rimborso, libro mastro, orologio, cassa ---
+    incasso, rimborso = pezzo("_incasso_del_motivo"), pezzo("_rimborso_del_motivo")
+    prova("canone: il motivo e' nei tre registri dei pagamenti, il giro nell'orologio e il "
+          "giudice nella cassa del sito", [True] * 5,
+          ['"woo_plugin": _incassa_woo_plugin' in incasso,
+           '"woo_plugin": ("del plugin WooCommerce", _disfa_woo_plugin)' in rimborso,
+           "'promo_scoprire','woo_plugin')\"" in _SORGENTE,
+           "await woo_canone_giro()" in pezzo("_orologio_woo"),
+           'if not woo_canone(con, c["id"])["vale"]:' in pezzo("woo_cassa_per")])
+
+    # --- il riquadro del Profilo ---
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    banco_js = """
+const fmt = n => String(n);
+const esc = s => String(s), escAttr = esc, bottoneCopiaPiccolo = () => '';
+%s
+const K = o => canoneWooHTML(8, Object.assign({vale:false, fino:0, euro:49, sats:98000,
+                                              rinnova:false}, o));
+console.log(JSON.stringify([canoneWooHTML(8, null), K({}), K({fino:1861920000}),
+  K({vale:true, fino:1861920000}), K({vale:true, fino:1861920000, rinnova:true}), K({sats:0}),
+  pluginWooHTML({id:8, plugin:{chiave:'', attivo:true, solo_cassa:true, cassa:null,
+    ultimo_ok:0, ultimo_errore:'', canone:{vale:false,fino:0,euro:49,sats:98000}}})]));
+""" % (pezzo_js(mini, "function pluginWooHTML(c){", "\n}\n") + "\n}\n"
+       + pezzo_js(mini, "function canoneWooHTML(id, k){", "\n}\n") + "\n}\n")
+    esito = _node_banco(banco_js)
+    if esito is None:
+        salta("canone: il riquadro del Profilo", "node non c'e'")
+        return
+    niente, nuovo, scaduto, attivo, rinnova, senza, riquadro = esito
+    prova("canone: il riquadro, caso per caso (gratis, da pagare, scaduto, attivo, ultimo mese, "
+          "senza cambio)", ["", True, True, True, True, True],
+          [niente,
+           all(q in nuovo for q in ("49 € l'anno", "≈ 98000 sats", "Attiva per 49 €",
+                                    "pagaCanoneWoo(8)")) and "Scaduto" not in nuovo,
+           "Scaduto il 1 gennaio 2029" in scaduto and "Rinnova per 49 €" in scaduto,
+           "Attivo fino al 1 gennaio 2029" in attivo and "<button" not in attivo,
+           "Rinnova per 49 €" in rinnova,
+           "sats</div>" not in senza and "Attiva per 49 €" in senza])
+    prova("canone: da pagare, niente chiave ne' zip ne' prova: solo il conto",
+          (True, False, False, False),
+          ("Attiva per 49 €" in riquadro, "barattolo-woocommerce.zip" in riquadro,
+           "Prova il collegamento" in riquadro, "WordPress" in riquadro))
+    paid = pezzo_js(mini, "function sheetPaid(){", "\n}\n")
+    prova("canone: «Ho pagato» controlla il plugin, e non apre la porta del banner",
+          True, 0 < paid.find("verificaCanoneWoo(pagamentoCorrente)")
+          < paid.find("verificaSblocco"))
+
+
 def prove_woo_cassa():
     """LA CASSA WOOCOMMERCE (14 dic 2026, cantiere woo-cassa, tappa 2 del
     plugin): $₿aratto dentro la cassa del sito. I blocchi VERI del server
@@ -280977,6 +281336,7 @@ def prove_woo_cassa():
         async def _giro_finto(*a):
             return 0
         amb["woo_giro"] = _giro_finto      # la coda al sito la prova woo_plugin
+        amb["WOO_PREZZO_EURO"] = 0     # il canone lo prova prove_woo_canone
         amb["_tabelle_woo_cassa"](con)
         for cid, chiave in ((7, "brt_negozio7"), (8, "brt_negozio8")):
             con.execute("INSERT INTO woo_plugin(connettore_id, segreto, creato, "
@@ -282761,6 +283121,7 @@ def main():
               prove_segnalati,
               prove_streak_moderatori,
               prove_woo_plugin,
+              prove_woo_canone,
               prove_woo_cassa,
               prove_cure_sbaratto_17dic,
               prove_cure_sbaratto_gruppo2,

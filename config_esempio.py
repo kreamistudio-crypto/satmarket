@@ -774,6 +774,11 @@ EBOOK_MAX_MB = 20   # il peso massimo del file dell'ebook (1-60)
 # Acceso di serie; False = interruttore d'emergenza: le vendite nuove non
 # vanno piu' ai siti (i rimborsi di ordini gia' nati la' arrivano lo stesso).
 WOO_PLUGIN = True
+# IL CANONE DEL PLUGIN (28 dic 2026, #130): quanto costa un anno, in euro,
+# pagato in sats dal Profilo; la chiave compare dopo. Vale per il plugin
+# intero e per «solo $₿aratto». `/woo @utente gratis` = quel sito non paga;
+# chi aveva gia' la chiave quel giorno non paga. 0 = gratis per tutti.
+WOO_PREZZO_EURO = 49
 # LA CASSA WOOCOMMERCE (14 dic 2026, tappa 2 del plugin): chi compra sul sito
 # del negozio paga in euro con $₿aratto senza uscire dal sito; i sats escono
 # dal salvadanaio di chi vende sats e restano nel deposito di garanzia per

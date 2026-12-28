@@ -93809,7 +93809,8 @@ def _rimborso_del_motivo(motivo: str):
             "negozio_slug": ("del link negozio", _disfa_slug_negozio),
             "promo_cima": ("della promozione In cima", _disfa_promo),
             "promo_evidenza": ("della promozione In evidenza", _disfa_promo),
-            "promo_scoprire": ("del negozio in Da scoprire", _disfa_promo)
+            "promo_scoprire": ("del negozio in Da scoprire", _disfa_promo),
+            "woo_plugin": ("del plugin WooCommerce", _disfa_woo_plugin)
             }.get(motivo)
 
 
@@ -142296,7 +142297,8 @@ def _incasso_del_motivo(motivo: str):
             # le tre, che legge il motivo dalla riga.
             "promo_cima": _incassa_promo,
             "promo_evidenza": _incassa_promo,
-            "promo_scoprire": _incassa_promo}.get(motivo)
+            "promo_scoprire": _incassa_promo,
+            "woo_plugin": _incassa_woo_plugin}.get(motivo)
 
 
 # ---------- LA GUARDIA DELLA LIQUIDITA' (11 ott 2026) ------------------
@@ -159603,7 +159605,7 @@ CONTROLLI_LIBRO_MASTRO = (
      "payment_hash, e si da' al motivo la sua cassa",
      "SELECT id FROM pagamenti "
      "WHERE motivo NOT IN ('banner','negozio_slug',"
-     "'promo_cima','promo_evidenza','promo_scoprire')"),
+     "'promo_cima','promo_evidenza','promo_scoprire','woo_plugin')"),
     # E QUALI NON NASCONO QUI, con la stessa domanda:
     # - «una lapide senza payment_hash»: NO, e' innocua e non dice
     #   niente a nessuno — una riga 'annullato' non tiene occupato
@@ -200663,6 +200665,19 @@ try:
     from config import WOO_PLUGIN
 except ImportError:
     WOO_PLUGIN = True              # di serie ACCESA: si spegne con una riga
+# IL CANONE (28 dic 2026, #130, Andrea: «mettiamo il plugin a pagamento,
+# per alcuni lo diamo gratis»; prezzo scelto da lui). Si paga LA CHIAVE e
+# non lo zip, che e' pubblico: il moderatore ammette il negozio con `/woo`
+# come prima, e la chiave compare nel Profilo quando l'anno e' pagato.
+# `/woo @utente gratis` = niente da pagare, senza scadenza. In euro, e si
+# paga in sats al cambio di quel momento. 0 = gratis per tutti.
+try:
+    from config import WOO_PREZZO_EURO
+except ImportError:
+    WOO_PREZZO_EURO = 49
+WOO_CANONE_GIORNI = 365
+WOO_CANONE_AVVISO_GIORNI = 7       # quanto prima della scadenza lo si dice
+WOO_CANONE_RINNOVO_GIORNI = 30     # da quando si puo' rinnovare (i giorni si sommano)
 
 # i passi della coda: subito, poi sempre piu' larghi; dopo un giorno si
 # smette e lo si dice
@@ -200699,6 +200714,35 @@ MSG_WOO_CASSA_PRONTO = ("🧩 <b>$₿aratto per il tuo sito WooCommerce è "
 MSG_WOO_CASSA_TOLTO = ("🧩 $₿aratto per il tuo sito WooCommerce è stato "
                        "spento: i tuoi clienti non possono più usarlo per "
                        "pagare.")
+
+MSG_WOO_SCADUTO = ("🧩 Il plugin WooCommerce è scaduto: sul tuo sito non "
+                   "arrivano più ordini e pagamenti nuovi, quelli in corso "
+                   "finiscono. Lo riaccendi dal Profilo, in «Carica "
+                   "prodotti» → WooCommerce.")
+
+
+def woo_euro(euro) -> str:
+    """PURA: 49 -> «49», 49.5 -> «49,5» (un prezzo tondo senza decimali)."""
+    return f"{float(euro):g}".replace(".", ",")
+
+
+def msg_woo_da_pagare(euro) -> str:
+    """Il moderatore ha ammesso il negozio: manca il canone."""
+    return ("🧩 <b>Il plugin per il tuo negozio WooCommerce è pronto.</b> "
+            f"Costa {woo_euro(euro)} € l'anno, in sats: lo attivi dal "
+            "Profilo, in «Carica prodotti» → WooCommerce.")
+
+
+def msg_woo_pagato(fino: int) -> str:
+    return ("🧩 <b>Fatto!</b> Il plugin WooCommerce è attivo fino al "
+            f"{_data_sponsor(fino)}. La chiave è nel Profilo, in «Carica "
+            "prodotti» → WooCommerce.")
+
+
+def msg_woo_scade(fino: int, euro) -> str:
+    return (f"🧩 Il plugin WooCommerce scade il {_data_sponsor(fino)}. Per "
+            "tenerlo acceso rinnovalo dal Profilo, in «Carica prodotti» → "
+            f"WooCommerce: {woo_euro(euro)} € l'anno, in sats.")
 
 
 def msg_woo_creato(numero: str, consegnato: bool,
@@ -200812,19 +200856,72 @@ def _tabelle_woo(con) -> None:
             "PRAGMA table_info(woo_plugin)")}:
         con.execute("ALTER TABLE woo_plugin ADD COLUMN solo_cassa "
                     "INTEGER DEFAULT 0")
+    if not _colonne_di(con, "woo_canone"):
+        con.execute(
+            """CREATE TABLE woo_canone(
+                -- L'ANNO DEL PLUGIN (#130), PER SITO e non per riga di
+                -- `connettori`: chi scollega e ricollega il suo sito non
+                -- perde quel che ha pagato, e chi cambia l'indirizzo con
+                -- un altro sito non se lo porta dietro.
+                sito TEXT PRIMARY KEY,          -- `_host_negozio`
+                gratis INTEGER DEFAULT 0,       -- 1 = /woo … gratis
+                fino INTEGER DEFAULT 0,         -- pagato fino a
+                avvisato INTEGER DEFAULT 0,     -- il `fino` del preavviso detto
+                scaduto_detto INTEGER DEFAULT 0 -- il `fino` di «è scaduto» detto
+            )""")
+        # CHI AVEVA GIA' LA CHIAVE RESTA GRATIS (Andrea, 28 dic 2026): la
+        # tabella nasce una volta sola, e questa e' quella volta
+        for v in con.execute(
+                "SELECT c.url_negozio FROM woo_plugin w JOIN connettori c "
+                "ON c.id=w.connettore_id").fetchall():
+            _woo_segna_gratis(con, v["url_negozio"], 1)
+
+
+def _woo_segna_gratis(con, url_negozio: str, gratis: int) -> None:
+    """Il sito non paga (1) o paga come tutti (0). I giorni gia' pagati
+    restano scritti."""
+    con.execute("INSERT INTO woo_canone(sito, gratis) VALUES(?,?) ON "
+                "CONFLICT(sito) DO UPDATE SET gratis=excluded.gratis",
+                (_host_negozio(url_negozio), int(gratis)))
+
+
+def woo_canone(con, connettore_id, adesso: int = None) -> dict:
+    """L'anno del plugin per questo negozio (#130): `vale` = la chiave
+    lavora (niente prezzo, gratis, o pagato e non scaduto). Solo lettura:
+    la leggono anche il preventivo e la cassa del sito."""
+    adesso = int(adesso or time.time())
+    # la tabella non ancora nata = nessuno ha mai dovuto pagare: chi ha la
+    # chiave oggi non si ferma nel minuto fra l'avvio e il primo giro
+    if float(WOO_PREZZO_EURO or 0) <= 0 or not _colonne_di(con, "woo_canone"):
+        return {"vale": True, "gratis": True, "fino": 0}
+    c = con.execute("SELECT url_negozio FROM connettori WHERE id=?",
+                    (int(connettore_id or 0),)).fetchone()
+    r = con.execute("SELECT gratis, fino FROM woo_canone WHERE sito=?",
+                    (_host_negozio(c["url_negozio"]),)).fetchone() \
+        if c else None
+    gratis, fino = (bool(r["gratis"]), int(r["fino"] or 0)) if r else (False, 0)
+    return {"vale": gratis or fino > adesso, "gratis": gratis, "fino": fino}
+
+
+def woo_prezzo_sats(cambio: float) -> int:
+    """PURA: il canone in sats al cambio dato, 0 se il cambio non c'e'."""
+    if not cambio or cambio <= 0:
+        return 0
+    return int(round(float(WOO_PREZZO_EURO or 0) * 100_000_000 / float(cambio)))
 
 
 def woo_copia_ordini(con, connettore_id) -> bool:
     """Le vendite di Barattolo si copiano sul sito di questo negozio? Si'
-    se ha la chiave e non e' «solo $₿aratto» (#110). Solo lettura: tabella
-    o colonna mai nate = niente negozi solo cassa."""
+    se ha la chiave, non e' «solo $₿aratto» (#110) e l'anno vale (#130).
+    Solo lettura: tabella o colonna mai nate = niente negozi solo cassa."""
     colonne = _colonne_di(con, "woo_plugin")
     if not colonne:
         return False
     w = con.execute("SELECT * FROM woo_plugin WHERE connettore_id=?",
                     (int(connettore_id or 0),)).fetchone()
     return w is not None and not ("solo_cassa" in colonne
-                                  and int(w["solo_cassa"] or 0))
+                                  and int(w["solo_cassa"] or 0)) \
+        and woo_canone(con, connettore_id)["vale"]
 
 
 def woo_ferma_ordini(con, connettore_id, adesso: int) -> int:
@@ -201375,7 +201472,15 @@ def woo_plugin_vista(con, c) -> dict | None:
         return None
     # LE SCELTE DELLA CASSA (#110), solo se la cassa vale per lui
     _scelte = globals().get("woo_cassa_scelte_vista")
-    return {"chiave": _decifra_contenuto(w["segreto"]),
+    k = woo_canone(con, c["id"])
+    # LA CHIAVE SI VEDE SOLO AD ANNO PAGATO (#130)
+    return {"chiave": _decifra_contenuto(w["segreto"]) if k["vale"] else "",
+            "canone": None if k["gratis"] else {
+                "vale": k["vale"], "fino": k["fino"],
+                "euro": float(WOO_PREZZO_EURO),
+                "sats": woo_prezzo_sats(cambio_noto_ora("eur")),
+                "rinnova": k["vale"] and k["fino"] - int(time.time())
+                <= WOO_CANONE_RINNOVO_GIORNI * 86400},
             "attivo": bool(WOO_PLUGIN),
             "solo_cassa": bool(w["solo_cassa"]),
             "cassa": _scelte(con, c) if _scelte else None,
@@ -201398,9 +201503,10 @@ async def woo_prova(connettore_id: int, x_tg_init_data: str = Header(""),
             "connettori c ON c.id = w.connettore_id WHERE c.id=? AND "
             "c.tg_id=? AND c.fonte='woo'",
             (connettore_id, user["id"])).fetchone()
+        vale = woo_canone(con, connettore_id)["vale"]
     finally:
         con.close()
-    if not r:
+    if not r or not vale:
         raise HTTPException(400, "Operazione non permessa")
     try:
         stato, letto = await asyncio.to_thread(
@@ -201422,6 +201528,164 @@ async def woo_prova(connettore_id: int, x_tg_init_data: str = Header(""),
     finally:
         con.close()
     return {"ok": riuscito, "errore": errore}
+
+
+@app.post("/api/woo/canone/{connettore_id}")
+async def woo_canone_paga(connettore_id: int, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """La fattura dell'anno del plugin (#130). I patti sono quelli di
+    `compra_promo`: le guardie tutte PRIMA della fattura, un await solo, la
+    ripresa di quella ancora viva. Il `riferimento` e' il SITO: e' lui che
+    ha pagato, comunque si chiami domani la sua riga."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("pagamento", user["id"])
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabelle_woo(con)
+        r = con.execute(
+            "SELECT c.url_negozio FROM woo_plugin w JOIN connettori c ON "
+            "c.id=w.connettore_id WHERE c.id=? AND c.tg_id=? AND "
+            "c.fonte='woo'", (int(connettore_id), user["id"])).fetchone()
+        k = woo_canone(con, connettore_id, adesso)
+        if not r or not WOO_PLUGIN or k["gratis"]:
+            raise HTTPException(400, "Operazione non permessa")
+        if k["fino"] - adesso > WOO_CANONE_RINNOVO_GIORNI * 86400:
+            raise HTTPException(400, f"Il plugin è già pagato fino al "
+                                     f"{_data_sponsor(k['fino'])}.")
+        sito = _host_negozio(r["url_negozio"])
+        prezzo = woo_prezzo_sats(cambio_noto_ora("eur"))
+        if prezzo <= 0:
+            raise HTTPException(503, "Il cambio non è disponibile in questo "
+                                     "momento: riprova fra poco")
+        vive = con.execute(
+            "SELECT * FROM pagamenti WHERE tg_id=? AND motivo='woo_plugin' "
+            "AND riferimento=? AND stato='creato' AND creato>=? ORDER BY id "
+            "DESC", (user["id"], sito, adesso - INVOICE_EXPIRY + 60)).fetchall()
+        if vive and vive[0]["invoice"]:
+            v = vive[0]
+            return {"pagamento_id": v["id"], "invoice": v["invoice"],
+                    "payment_hash": v["payment_hash"],
+                    "importo_sats": v["importo_sats"],
+                    "scadenza_invoice": INVOICE_EXPIRY, "ripresa": True}
+    finally:
+        con.commit()
+        con.close()
+    cf = cassaforte_nuova()
+    inv = await crea_invoice_escrow(
+        prezzo, f"Barattolo plugin WooCommerce #{user['id']}: {sito}, un anno",
+        cassaforte=cf)
+    # Da qui al commit NESSUN await: il patto mono-processo
+    con = db()
+    try:
+        pid = con.execute(
+            "INSERT INTO pagamenti(tg_id,motivo,riferimento,importo_sats,"
+            "payment_hash,invoice,stato,creato,aggiornato,cassaforte) "
+            "VALUES(?,'woo_plugin',?,?,?,?,'creato',?,?,?)",
+            (user["id"], sito, prezzo, inv["payment_hash"],
+             inv["payment_request"], adesso, adesso, cf)).lastrowid
+        con.commit()
+    finally:
+        con.close()
+    return {"pagamento_id": pid, "invoice": inv["payment_request"],
+            "payment_hash": inv["payment_hash"], "importo_sats": prezzo,
+            "scadenza_invoice": INVOICE_EXPIRY}
+
+
+async def _incassa_woo_plugin(pagamento_id: int) -> dict:
+    """L'anno del plugin e' pagato: nella STESSA transazione i giorni si
+    sommano a quelli rimasti al sito (il patto di `_incassa_promo`). La
+    chiamano il poll del telefono e i due giri dell'orologio."""
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabelle_woo(con)
+        p = con.execute("SELECT * FROM pagamenti WHERE id=?",
+                        (pagamento_id,)).fetchone()
+        if not p or p["stato"] != "creato":
+            return {"stato": p["stato"] if p else "annullato"}
+        if not con.execute("UPDATE pagamenti SET stato='pagato', pagato_il=?, "
+                           "aggiornato=? WHERE id=? AND stato='creato'",
+                           (adesso, adesso, pagamento_id)).rowcount:
+            return {"stato": "pagato"}
+        sito = str(p["riferimento"] or "")
+        r = con.execute("SELECT gratis, fino FROM woo_canone WHERE sito=?",
+                        (sito,)).fetchone()
+        fino = max(adesso, int(r["fino"] or 0) if r else 0) \
+            + WOO_CANONE_GIORNI * 86400
+        con.execute("INSERT INTO woo_canone(sito, fino) VALUES(?,?) ON "
+                    "CONFLICT(sito) DO UPDATE SET fino=excluded.fino",
+                    (sito, fino))
+        gratis = bool(r and r["gratis"])
+        chi = _chi_ha_pagato(con, p["tg_id"])
+    finally:
+        con.commit()
+        con.close()
+    print(f"🧩 Plugin WooCommerce pagato: {sito}, "
+          f"{_fmt_sats(p['importo_sats'])} sats da #{p['tg_id']} (pagamento "
+          f"#{pagamento_id})", flush=True)
+    try:
+        await notifica_admin(avviso_incasso_staff(
+            "🧩 <b>Plugin WooCommerce pagato:</b> un anno"
+            + (" (ma questo sito è gratis: valuta il rimborso)" if gratis
+               else ""), chi, p["tg_id"], p["importo_sats"], pagamento_id,
+            cosa=sito, link="https://" + sito, fino=fino,
+            cambio=cambio_noto_ora()), argomento="riepiloghi")
+    except Exception as e:
+        print(f"⚠️ Polso del plugin WooCommerce non partito: {e}")
+    try:
+        await notifica(p["tg_id"], msg_woo_pagato(fino))
+    except Exception as e:
+        print(f"⚠️ Avviso del plugin WooCommerce non partito: {e}")
+    return {"stato": "pagato", "fino": fino}
+
+
+def _disfa_woo_plugin(con, p) -> str:
+    """Il rimborso dell'anno: si tolgono i giorni di QUESTO pagamento."""
+    cur = con.execute("UPDATE woo_canone SET fino=MAX(0, fino-?) WHERE sito=?",
+                      (WOO_CANONE_GIORNI * 86400, p["riferimento"] or ""))
+    return ("L'anno del plugin WooCommerce viene tolto."
+            if cur.rowcount else "")
+
+
+async def woo_canone_giro(adesso: int = None) -> int:
+    """Il preavviso (una volta per scadenza) e «è scaduto» (idem). Il segno
+    si scrive PRIMA dell'avviso: un riavvio non lo ripete."""
+    adesso = int(adesso or time.time())
+    if float(WOO_PREZZO_EURO or 0) <= 0 or not WOO_PLUGIN:
+        return 0
+    da_dire = []
+    con = db()
+    try:
+        _tabelle_woo(con)
+        siti = {r["sito"]: r for r in con.execute(
+            "SELECT * FROM woo_canone WHERE gratis=0 AND fino>0 AND fino<=?",
+            (adesso + WOO_CANONE_AVVISO_GIORNI * 86400,)).fetchall()}
+        for c in (con.execute(
+                "SELECT c.tg_id, c.url_negozio FROM woo_plugin w JOIN "
+                "connettori c ON c.id=w.connettore_id").fetchall()
+                if siti else []):
+            k = siti.pop(_host_negozio(c["url_negozio"]), None)
+            if not k:
+                continue
+            fino = int(k["fino"])
+            scaduto = fino <= adesso
+            colonna = "scaduto_detto" if scaduto else "avvisato"
+            if int(k[colonna] or 0) == fino:
+                continue
+            con.execute(f"UPDATE woo_canone SET {colonna}=? WHERE sito=?",
+                        (fino, k["sito"]))
+            da_dire.append((c["tg_id"], MSG_WOO_SCADUTO if scaduto
+                            else msg_woo_scade(fino, WOO_PREZZO_EURO)))
+        con.commit()
+    finally:
+        con.close()
+    for chi, testo in da_dire:
+        try:
+            await notifica(chi, testo)
+        except Exception as e:
+            print(f"⚠️ Canone WooCommerce: avviso non partito: {e}", flush=True)
+    return len(da_dire)
 
 
 def woo_zip_plugin() -> bytes:
@@ -201486,6 +201750,18 @@ def scarica_estensione():
 
 
 # ── /woo: I NEGOZI COL PLUGIN (il calco di /gruppo) ────────────────────
+def _woo_canone_riga(k: dict) -> str:
+    """PURA: il canone nell'elenco di `/woo` (niente, se non c'e' prezzo)."""
+    if float(WOO_PREZZO_EURO or 0) <= 0:
+        return ""
+    if k["gratis"]:
+        return " · gratis"
+    if not k["fino"]:
+        return " · da pagare"
+    return (" · pagato fino al " if k["vale"] else " · scaduto il ") \
+        + _data_sponsor(k["fino"])
+
+
 async def comando_woo(mittente: dict, testo: str):
     """`/woo` — i negozi WooCommerce col plugin (14 dic 2026). Solo
     admin. `/woo` elenca, `/woo @utente` da' la chiave al suo negozio
@@ -201495,7 +201771,10 @@ async def comando_woo(mittente: dict, testo: str):
     cassa subito, senza garanzia, e `/woo @utente normale` torna indietro.
     `/woo @utente cassa` (#110) da' solo $₿aratto nella cassa del sito: le
     vendite di Barattolo non si copiano, e la cassa si apre a quel negozio
-    anche con WOO_CASSA_SOLO_ADMIN. `/woo @utente` torna al plugin intero."""
+    anche con WOO_CASSA_SOLO_ADMIN. `/woo @utente` torna al plugin intero.
+    IL CANONE (#130): `gratis` in fondo (`/woo @utente gratis`, `/woo @utente
+    cassa gratis`) non fa pagare quel sito, e a chi la chiave l'ha gia' non
+    cambia altro; `/woo @utente paga` lo riporta a pagamento."""
     chat = mittente["id"]
     if not e_admin_bot(mittente):
         return await _comando_sconosciuto(chat)
@@ -201506,6 +201785,9 @@ async def comando_woo(mittente: dict, testo: str):
              "@username cassa</code> · negozio fidato "
              "(i sats della cassa arrivano subito): <code>/woo @username "
              "fidato</code>, e <code>normale</code> per tornare alla garanzia "
+             "· senza pagare il plugin: <code>/woo @username gratis</code> (o "
+             "<code>/woo @username cassa gratis</code>), e <code>/woo "
+             "@username paga</code> per farlo pagare come gli altri "
              "(vanno bene anche la npub, il numero dell'account o il codice "
              "del negozio)")
     con = db()
@@ -201518,8 +201800,9 @@ async def comando_woo(mittente: dict, testo: str):
             righe = [f"• {html.escape(r['url_negozio'])} (tg "
                      f"{int(r['tg_id'])}) — dal {_data_sponsor(r['creato'])}"
                      f"{' · solo $₿aratto' if r['solo_cassa'] else ''}"
+                     f"{_woo_canone_riga(woo_canone(con, r['id']))}"
                      for r in con.execute(
-                         "SELECT c.url_negozio, c.tg_id, w.creato, "
+                         "SELECT c.id, c.url_negozio, c.tg_id, w.creato, "
                          "w.solo_cassa FROM "
                          "woo_plugin w JOIN connettori c ON c.id = "
                          "w.connettore_id ORDER BY w.creato").fetchall()]
@@ -201529,12 +201812,17 @@ async def comando_woo(mittente: dict, testo: str):
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": testo_r + "\n\n" + aiuto,
                 "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        canone = pezzi[-1].lower() if len(pezzi) > 1 \
+            and pezzi[-1].lower() in ("gratis", "paga") else ""
+        if canone:
+            pezzi = pezzi[:-1]
         spegni = len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-")
         fiducia = pezzi[1].lower() if len(pezzi) == 2 and pezzi[1].lower() in (
             "fidato", "normale") else ""
         solo_cassa = len(pezzi) == 2 and pezzi[1].lower() == "cassa"
         if len(pezzi) > 2 or (len(pezzi) == 2 and not spegni and not fiducia
-                              and not solo_cassa):
+                              and not solo_cassa) \
+                or (canone and (spegni or fiducia)):
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": aiuto, "parse_mode": "HTML"})
         r, perche = _trova_per_digitale(con, pezzi[0])
@@ -201608,7 +201896,16 @@ async def comando_woo(mittente: dict, testo: str):
                     "text": "❌ Manca la chiave dei contenuti sul server: la "
                             "chiave del plugin non si può salvare cifrata.",
                     "parse_mode": "HTML"})
+            # «gratis» o «paga» da soli non cambiano COSA ha chi la chiave
+            # ce l'ha gia' (#130): solo $₿aratto resta solo $₿aratto
+            if canone and not solo_cassa:
+                solo_cassa = any(con.execute(
+                    "SELECT 1 FROM woo_plugin WHERE connettore_id=? AND "
+                    "solo_cassa=1", (n["id"],)).fetchone() for n in negozi)
             for n in negozi:
+                if canone:
+                    _woo_segna_gratis(con, n["url_negozio"],
+                                      1 if canone == "gratis" else 0)
                 nuova = woo_nuova_chiave()
                 salvata = con.execute(
                     "INSERT OR IGNORE INTO woo_plugin(connettore_id, segreto, "
@@ -201631,20 +201928,28 @@ async def comando_woo(mittente: dict, testo: str):
                     con.execute("UPDATE woo_plugin SET impronta=? WHERE "
                                 "connettore_id=? AND COALESCE(impronta,'')=''",
                                 (globals()["woo_impronta"](nuova), n["id"]))
+        da_pagare = not spegni and not all(
+            woo_canone(con, n["id"], adesso)["vale"] for n in negozi)
         con.commit()
         siti = ", ".join(html.escape(n["url_negozio"]) for n in negozi)
     finally:
         con.close()
-    if solo_cassa:
+    if da_pagare:
+        await notifica(r["tg_id"], msg_woo_da_pagare(WOO_PREZZO_EURO))
+    elif solo_cassa:
         await notifica(r["tg_id"], MSG_WOO_CASSA_TOLTO if spegni
                        else MSG_WOO_CASSA_PRONTO)
     else:
         await notifica(r["tg_id"], MSG_WOO_TOLTO if spegni else MSG_WOO_PRONTO)
     await notifica_admin(f"🧩 Plugin WooCommerce {'tolto a' if spegni else 'dato a'} "
-                         f"{siti}{' (solo $₿aratto)' if solo_cassa else ''} "
+                         f"{siti}{' (solo $₿aratto)' if solo_cassa else ''}"
+                         f"{', gratis' if canone == 'gratis' else ', da pagare' if da_pagare else ''} "
                          f"(da tg {chat})", argomento="riepiloghi")
+    dove = (f"la chiave compare nel suo Profilo quando ha pagato "
+            f"({woo_euro(WOO_PREZZO_EURO)} € l'anno)" if da_pagare
+            else "la chiave è nel suo Profilo")
     if solo_cassa and not spegni:
-        testo_r = (f"✅ Solo $₿aratto a {siti}: la chiave è nel suo Profilo, "
+        testo_r = (f"✅ Solo $₿aratto a {siti}: {dove}, "
                    f"e le vendite di Barattolo non si copiano sul suo sito.")
         if fermati:
             testo_r += (f"\nOrdini fermati in coda: {fermati} (il magazzino di "
@@ -201653,7 +201958,7 @@ async def comando_woo(mittente: dict, testo: str):
             "parse_mode": "HTML", "reply_markup": tastiera_bot()})
     return await bot_api("sendMessage", {"chat_id": chat,
         "text": (f"✅ Plugin tolto: {siti} non riceve più gli ordini." if spegni
-                 else f"✅ Plugin dato a {siti}: la chiave è nel suo Profilo."),
+                 else f"✅ Plugin dato a {siti}: {dove}."),
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
 
 
@@ -201664,6 +201969,7 @@ async def _orologio_woo():
             # la coda gira anche a leva spenta: i rimborsi di ordini gia'
             # nati sul negozio devono arrivare
             await woo_giro()
+            await woo_canone_giro()
             # le domande del plugin sugli annunci nati dal sync
             con = db()
             try:
@@ -201913,6 +202219,8 @@ def woo_cassa_per(con, c) -> bool:
     if not (WOO_CASSA and c and salvadanaio_attivo()):
         return False
     if "chiusura" in c.keys() and int(c["chiusura"] or 0):
+        return False
+    if not woo_canone(con, c["id"])["vale"]:      # l'anno del plugin (#130)
         return False
     if "solo_cassa" in c.keys() and int(c["solo_cassa"] or 0):
         return True
