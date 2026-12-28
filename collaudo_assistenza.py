@@ -241,11 +241,19 @@ def risposte_e_reazioni(c, S, avvisi, aspetta_sottofondo):
     adm = c.get("/api/admin/assistenza/111", headers=ADMIN).json()["messaggi"][-1]
     prova("...e allo staff dice anche chi di loro l'aveva scritto", "Admin", adm["r"].get("chi"))
     storti = []
-    for x in (suo["id"], "abc", True, -1, 0, 2 ** 70, None, [dello_staff["id"]]):
+    for x in (suo["id"], "abc", True, -1, 0, str(2 ** 70), None, [dello_staff["id"]]):
         r = c.post("/api/assistenza", json={"testo": "storto", "risposta": x}, headers=COMPRA)
         storti.append((r.status_code, "r" in r.json()["messaggi"][-1]))
     prova("un id di UN'ALTRA conversazione, o storto, non cita niente e non ferma il messaggio",
           [(200, False)] * 8, storti)
+    # (28 dic 2026, #122) un NUMERO oltre i 64 bit non e' un id storto: e' un
+    # corpo rotto (`numeri_veri`), e si ferma prima di scrivere qualunque cosa
+    quanti = len(c.get("/api/assistenza", headers=COMPRA).json()["messaggi"])
+    r = c.post("/api/assistenza", json={"testo": "storto", "risposta": 2 ** 70}, headers=COMPRA)
+    prova("...un numero oltre i 64 bit invece e' una richiesta malformata, e non scrive niente",
+          (400, "Richiesta malformata", quanti),
+          (r.status_code, r.json().get("detail"),
+           len(c.get("/api/assistenza", headers=COMPRA).json()["messaggi"])))
     r = c.post("/api/admin/assistenza/111", json={"testo": "Il 12", "risposta": str(ultimo["id"])},
                headers=ADMIN)
     prova("lo staff risponde citando l'utente (l'id anche come testo)",

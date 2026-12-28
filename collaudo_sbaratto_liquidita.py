@@ -88,10 +88,15 @@ def main():
     cassa(111, fascia=0, esito="altra")                 # oltre 500 euro
     cassa(999), cassa(888), cassa(555)                  # moderatori, e chi non ha $₿aratto
     for storta in ({"esito": "forse"}, {"moneta": "<b>"}, {"fascia": 30}, {"fascia": -5},
-                   {"fascia": float("inf")}, {"fascia": float("nan")}, {"fascia": [1]},
-                   {"fascia": "50"}, {"fascia": None}, {"fascia": False}):
+                   {"fascia": [1]}, {"fascia": "50"}, {"fascia": None}, {"fascia": False}):
         prova(f"una cassa storta ({storta}) risponde uguale", (200, {"ok": True}),
               cassa(333, **storta))
+    # (28 dic 2026, #122) «Infinity» e «NaN» non sono JSON: nessun telefono li
+    # manda (`JSON.stringify` scrive null), e sono un corpo rotto per tutte le
+    # rotte (`numeri_veri`). Nemmeno loro si contano: lo dice «contate quattro»
+    for n in (float("inf"), float("nan")):
+        prova(f"...e un numero che non e' un numero ({n}) e' una richiesta malformata",
+              (400, {"detail": "Richiesta malformata"}), cassa(333, fascia=n))
     SRV.SBARATTO_CONTA_CASSE = False
     cassa(111)
     SRV.SBARATTO_CONTA_CASSE = True

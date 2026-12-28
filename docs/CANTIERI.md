@@ -105813,6 +105813,8 @@ SCARTATO. Leggere il corpo con un `json.loads` severo (`parse_constant`, `parse_
 
 PROVATO. `prove_rilancio_offerta`, `prove_connettori_cassetto`, `prove_prezzi_chf`, `prove_freni`, `prove_nascondi_ordine`, `prove_slug_negozio` (verdi; sul `server.py` di prima rosse o ferme sul nome che manca). Giro mirato `--dai-file=origin/develop`: 38.057 passate, 0 fallite, 2 saltate (nostr-tools manca nel contenitore). Dieci collaudi vicini verdi: sblocco_banner, recapito_aggiornato, presa_ln_p2p, p2p_onchain, cassa_negozio, promozioni, profilo_mio, richieste, limiti_richieste, riparte_con_utenti. Dal vivo in locale, server vero su un database con utenti: tre corpi coi numeri storti → 400 «Richiesta malformata», un corpo vero passa; un ordine letto da chi compra, da chi vende, da un moderatore e da un estraneo esce coi campi giusti per ciascuno; la ventunesima «Prova il collegamento» in un'ora → 429.
 
+ALLA PROMOZIONE (28 dic 2026): il giro intero dei collaudi ha trovato rossi `collaudo_assistenza` e `collaudo_sbaratto_liquidita`. Il primo mandava come id citato il numero 2^70 e si aspettava che il messaggio partisse lo stesso; col giudice nuovo quel corpo è malformato. Il secondo mandava una fascia «Infinity» e «NaN» alla statistica della cassa e si aspettava un 200. Curate le prove, non il server: l'id storto ora viaggia come testo (200, nessuna citazione), e i numeri che un telefono non manda hanno la loro riga (400, niente di scritto né di contato).
+
 MAI PROVATO: sul telefono, sul collaudo.
 
 ## Revisione del codice, lotto 5: la pagina senza «guarda indietro» (28 dic 2026, #123)
