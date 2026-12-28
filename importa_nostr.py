@@ -359,14 +359,43 @@ def importo_evento(grezzo):
     return n if math.isfinite(n) else None
 
 
+# IL TETTO DI UNA CIFRA LETTA DAI RELAY (28 dic 2026, revisione del
+# codice): tutti i bitcoin che esisteranno, in sats. E' lo stesso
+# paletto che il server mette ai prezzi di chi pubblica dal form; qui
+# serve due volte, perche' questa strada scrive DRITTA nel database e
+# un intero piu' largo di cosi' sqlite non lo tiene nemmeno.
+TETTO_SATS_IMPORT = 21_000_000 * 100_000_000
+
+
+def costo_evento(grezzo):
+    """Il costo di spedizione scritto in un tag, come numero; None se
+    non e' un costo.
+
+    E' `importo_evento` un passo piu' in la' (28 dic 2026): il prezzo
+    aveva gia' il suo giudice, il costo faceva ancora `float()` nudo —
+    e `float` legge volentieri «inf», «nan» e «-5», che non sono un
+    costo. Non finito, negativo o fuori scala vale come «non
+    dichiarato»: il costo si concorda, che NON e' gratis.
+    """
+    n = importo_evento(grezzo)
+    if n is None or n < 0 or n > TETTO_SATS_IMPORT:
+        return None
+    return n
+
+
 def in_sats(importo: float, valuta: str, cambio: dict):
     valuta = (valuta or "").upper()
-    if valuta in ("SAT", "SATS"):
-        return int(importo)
-    if valuta == "BTC":
-        return int(importo * 100_000_000)
-    if valuta in cambio:                       # EUR / USD
-        return int(importo / cambio[valuta] * 100_000_000)
+    try:
+        if valuta in ("SAT", "SATS"):
+            return int(importo)
+        if valuta == "BTC":
+            return int(importo * 100_000_000)
+        if valuta in cambio:                       # EUR / USD
+            return int(importo / cambio[valuta] * 100_000_000)
+    except OverflowError:
+        # un importo finito che moltiplicato non lo e' piu' («1e305»
+        # BTC): non e' un prezzo, e l'annuncio si salta come gli altri
+        return None
     return None
 
 
@@ -540,10 +569,9 @@ def estrai_commercio(e):
                 # 4 elementi = costo dichiarato; 2 = «spedisco, il
                 # prezzo lo concordiamo», che NON e' gratis
                 if len(t) >= 4:
-                    try:
-                        costo, valuta_costo = float(t[2]), (t[3] or "").upper()
-                    except ValueError:
-                        pass
+                    letto = costo_evento(t[2])
+                    if letto is not None:
+                        costo, valuta_costo = letto, (t[3] or "").upper()
             elif modo == "pickup":
                 ritira = True
             elif modo == "digital":
@@ -553,10 +581,9 @@ def estrai_commercio(e):
             if modo in SHOPSTR_SPEDISCE:
                 spedisce = True
                 if modo != "free":
-                    try:
-                        costo, valuta_costo = float(t[2]), (t[3] or "").upper()
-                    except ValueError:
-                        pass
+                    letto = costo_evento(t[2])
+                    if letto is not None:
+                        costo, valuta_costo = letto, (t[3] or "").upper()
             if modo in SHOPSTR_RITIRA:
                 ritira = True
         elif nome == "pickup_location":
@@ -570,7 +597,7 @@ def estrai_commercio(e):
                 continue                  # non lo sappiamo rappresentare
             try:
                 n = int(float(val))
-            except ValueError:
+            except (ValueError, OverflowError):   # «nan», «inf», «1e400»
                 continue
             if n > 0:
                 # Il tetto vale anche qui. Le guardie di Barattolo
@@ -722,7 +749,7 @@ def estrai_annuncio(e, valute_stall, cambio):
         origine_d, origine_foto = "", ""       # la modifica firmata (v1)
                                                # parla solo NIP-99
 
-    if not titolo or not sats or sats <= 0:
+    if not titolo or not sats or sats <= 0 or sats > TETTO_SATS_IMPORT:
         return None
     return {"titolo": titolo,
             "descrizione": descrizione,

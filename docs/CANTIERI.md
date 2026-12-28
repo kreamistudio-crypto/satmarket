@@ -105826,3 +105826,28 @@ SCARTATE. Un avviso «aggiorna il telefono» per i Safari vecchi: a script fermo
 PROVATO. `prove_scorta_codici` e `prove_apri_nel_wallet` verdi (82 prove); rimesso il codice di prima, tre rosse (la sentinella, la cattura, l'attributo). Confronto a tappeto vecchia/nuova funzione su 300.000 testi generati (32.409 con un link dentro): 0 differenze. Giro mirato `--dai-file=origin/develop` (394 sezioni): 19.279 passate, 0 fallite.
 
 MAI PROVATO: su un iPhone con iOS 15 vero (non ce n'è uno; il fatto è nei documenti di WebKit: il lookbehind arriva con Safari 16.4), sul collaudo.
+
+## Revisione del codice, lotto 6: gli importatori, numeri finiti e tag in tempo lineare (28 dic 2026, #124)
+
+COSA. La lettura riga per riga è arrivata agli importatori (`importa_nostr.py`, `importa_negozio.py`). Due cure, tutte e due su quel che arriva da fuori (un evento, un catalogo, un file). Niente che un utente veda: nessun testo, nessuna leva.
+
+**I numeri.** Il prezzo di un evento passa da `importo_evento` dal 18 dic; il costo di spedizione, la quantità dei tag e i prezzi dei cataloghi collegati facevano ancora `float()` nudo, che legge anche «inf», «nan» e i negativi. Il form è protetto dal lotto 4 (`numeri_veri`), ma l'import scrive dritto nel database e quella guardia non la incontra mai.
+
+- **Il costo di spedizione dei tag** (`costo_evento`, nuovo, accanto a `importo_evento`): finito, non negativo, non oltre `TETTO_SATS_IMPORT` (tutti i bitcoin che esisteranno, lo stesso paletto dei prezzi del form). Fuori di lì vale come «non dichiarato», cioè come già valeva un costo scritto a lettere: la consegna resta, le due colonne del costo non si toccano.
+- **La quantità**: «inf» e «1e400» sollevavano un `OverflowError` che nessuno prendeva; ora si ignorano come «abc».
+- **Il prezzo fuori scala**: un importo finito che in sats supera il tetto (o che moltiplicato non è più finito) salta solo quell'annuncio, come uno senza prezzo. Prima era un'eccezione nel giro di quel venditore.
+- **I cataloghi collegati**: `_numero` restituisce solo numeri finiti; il resto vale come campo vuoto e la riga esce «senza prezzo» invece di fermare il catalogo intero.
+
+**I tag.** `_spoglia_html` e `spoglia_titolo` toglievano i tag con regex che cercano una chiusura («>», «</script>»). Su un testo che apre mille tag e non ne chiude nessuno ogni regex ripartiva da ogni «<» fino in fondo: il tempo cresceva col quadrato della lunghezza (40.000 caratteri di «<b » = secondi di processore). Ora due funzioni piccole fanno lo stesso lavoro leggendo il testo una volta:
+
+- `_senza_blocchi`: i blocchi script/style. Le chiusure si cercano una volta per tutte, poi ogni apertura prende la prima chiusura SUA dopo di sé (stessa regola del rimando `\1`, lettera per lettera).
+- `_sub_chiuso`: le tre regex che finiscono con «>» lavorano fino all'ultimo «>» del testo e lasciano stare la coda, dove nessun tag può chiudersi.
+- `MAX_TITOLO_GREZZO = 2000`: il titolo grezzo si taglia prima di spogliarlo (se ne tengono 120 caratteri). Serve al punto fisso di `spoglia_titolo`, che ripassa il testo una volta per ogni strato di entità.
+
+DECISIONI. Negativo = «non dichiarato» e non zero: zero vuol dire «spedizione gratis», e non si regala una promessa che il venditore non ha fatto. Un tetto solo per euro e sats. La cura dei numeri sta alla fonte (dove il numero si legge) e non in chi serve le righe. Per i tag: stesso risultato di prima, carattere per carattere, e non un parser nuovo; nessun tetto alla descrizione grezza, perché un negozio vero può aprire con un blocco di stile lungo e tagliarlo a metà lo farebbe finire nel testo.
+
+SCARTATE. Un `try` per evento intorno a `estrai_annuncio`: nasconderebbe gli errori veri del giro. Limare il costo al tetto invece di scartarlo. Un tetto di lunghezza al posto delle funzioni lineari: a 100.000 caratteri il quadrato pesa ancora, e sotto taglierebbe descrizioni vere. Il modulo `html.parser`: cambierebbe il testo che la moderazione ha già giudicato (l'impronta), cioè ogni annuncio importato tornerebbe «cambiato».
+
+PROVATO. `prove_tag_commercio`, `prove_connettori_sync`, `prove_titoli_importati` verdi (168 prove). Controprove: sugli importatori di prima la sezione dei tag di commercio è rossa alla prima riga nuova e poi cade su `OverflowError`; col vecchio `importa_negozio.py` quattro prove di tempo rosse e la sezione cade sul tetto che manca. Confronto a tappeto fra tagliatori vecchi e nuovi: 420.000 testi a caso (corti, lunghi, con le lettere che il «(?i)» scambia per s e i), nessuno diverso; 6.000 di questi restano nella suite, con le regex di prima scritte lì come testimone.
+
+MAI PROVATO: con eventi veri sui relay, con un catalogo vero, sul collaudo, in produzione.

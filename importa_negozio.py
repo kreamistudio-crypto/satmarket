@@ -26,6 +26,7 @@ import base64
 import hashlib
 import html
 import json
+import math
 import re
 import sqlite3
 import time
@@ -177,6 +178,71 @@ def _msg_varianti_al_prossimo(lette: int, tutte: int) -> str:
 
 # --- IL TESTO CANONICO ------------------------------------------------
 
+# I TAGLIATORI VANNO IN TEMPO LINEARE (28 dic 2026, revisione del
+# codice). Le regex che tolgono i tag cercano tutte una chiusura («>»,
+# «</script>»): su un testo che apre mille volte e non chiude mai
+# ognuna ripartiva da ogni «<» fino in fondo, e il tempo cresceva col
+# QUADRATO della lunghezza. Titoli e descrizioni li scrive chi sta
+# fuori (un catalogo, un evento, un file), quindi il conto lo decideva
+# lui. Le due funzioni qui sotto danno lo STESSO risultato delle regex
+# di prima, leggendo il testo una volta sola.
+_APRE_BLOCCO = re.compile(r"(?i)<(script|style)")
+_CHIUDE_BLOCCO = re.compile(r"(?i)</(script|style)>")
+
+
+def _senza_blocchi(t: str) -> str:
+    """`re.sub(r"(?is)<(script|style).*?</\\1>", " ", t)`: ogni
+    blocco <script>/<style> con la SUA chiusura diventa uno spazio.
+    Le chiusure si cercano una volta per tutte; un'apertura che non ne
+    ha una dopo di se' non e' un blocco e resta dov'e', come prima."""
+    def nome(m) -> str:
+        # il confronto del rimando «\\1»: lettera per lettera, minuscola
+        return "".join(c.lower()[:1] for c in m.group(1))
+
+    chiusure = {}
+    for m in _CHIUDE_BLOCCO.finditer(t):
+        chiusure.setdefault(nome(m), []).append(m)
+    if not chiusure:
+        return t
+    prossima = dict.fromkeys(chiusure, 0)
+    pezzi, da = [], 0
+    for m in _APRE_BLOCCO.finditer(t):
+        if m.start() < da:
+            continue                 # sta dentro un blocco gia' tolto
+        tipo = nome(m)
+        sue = chiusure.get(tipo)
+        if not sue:
+            continue                 # mai chiuso: non e' un blocco
+        i = prossima[tipo]
+        while i < len(sue) and sue[i].start() < m.end():
+            i += 1
+        prossima[tipo] = i
+        if i == len(sue):
+            continue                 # non piu' chiuso da qui in poi
+        pezzi += (t[da:m.start()], " ")
+        da = sue[i].end()
+    pezzi.append(t[da:])
+    return "".join(pezzi)
+
+
+def _sub_chiuso(modello: str, con: str, t: str) -> str:
+    """`re.sub(modello, con, t)` per un modello che finisce con «>»:
+    lavora fino all'ULTIMO «>» del testo e lascia la coda com'e'. Dopo
+    l'ultimo «>» nessun tag si puo' chiudere, quindi il risultato non
+    cambia; prima di li' ogni «<» trova il suo «>» al primo colpo."""
+    ultimo = t.rfind(">")
+    if ultimo < 0:
+        return t
+    return re.sub(modello, con, t[:ultimo + 1]) + t[ultimo + 1:]
+
+
+# IL TITOLO GREZZO HA UN TETTO (28 dic 2026, stessa revisione): se ne
+# tengono 120 caratteri, e nessun titolo vero ne porta duemila di tag
+# intorno. Serve al punto fisso di `spoglia_titolo`, che ripassa il
+# testo una volta per ogni strato di entita' («&amp;amp;amp;…»).
+MAX_TITOLO_GREZZO = 2000
+
+
 def _spoglia_html(testo: str) -> str:
     """La descrizione di un prodotto arriva in HTML (`body_html` su
     Shopify, `description` su Woo). Qui diventa testo piano UNA volta
@@ -191,18 +257,18 @@ def _spoglia_html(testo: str) -> str:
     guadagnare le virgolette tipografiche non vale la dipendenza."""
     if not testo:
         return ""
-    t = re.sub(r"(?is)<(script|style).*?</\1>", " ", testo)
+    t = _senza_blocchi(testo)
     # i tag che vanno a capo davvero: il resto sparisce senza lasciare
     # traccia, o le parole si incollerebbero fra loro
     t = re.sub(r"(?i)<br\s*/?>", "\n", t)
     t = re.sub(r"(?i)</(p|div|li|tr|h[1-6])>", "\n", t)
-    t = re.sub(r"(?i)<li[^>]*>", "· ", t)
+    t = _sub_chiuso(r"(?i)<li[^>]*>", "· ", t)
     # i tag INLINE spariscono senza lasciare spazio, o un
     # «<b>a mano</b>.» diventerebbe «a mano .» — il grassetto sta in
     # mezzo a una frase, non fra due frasi
-    t = re.sub(r"(?i)</?(b|strong|i|em|u|s|span|a|small|code|sup|sub)"
-               r"(\s[^>]*)?>", "", t)
-    t = re.sub(r"<[^>]+>", " ", t)
+    t = _sub_chiuso(r"(?i)</?(b|strong|i|em|u|s|span|a|small|code|sup|sub)"
+                    r"(\s[^>]*)?>", "", t)
+    t = _sub_chiuso(r"<[^>]+>", " ", t)
     for entita, segno in (("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"),
                           ("&gt;", ">"), ("&quot;", '"'), ("&#39;", "'"),
                           ("&apos;", "'"), ("&euro;", "€")):
@@ -239,13 +305,13 @@ def spoglia_titolo(titolo) -> str:
     moderazione per niente. Termina sempre: ogni giro accorcia o lascia
     uguale, mai allunga.
     Un «<» da solo (taglia < 40, un «<3») non e' un tag e resta."""
-    t = str(titolo or "")
+    t = str(titolo or "")[:MAX_TITOLO_GREZZO]
     while True:
         prima = t
-        t = re.sub(r"(?is)<(script|style).*?</\1>", " ", t)
-        t = re.sub(r"(?i)</?(b|strong|i|em|u|s|span|a|small|code|sup|sub)"
-                   r"(\s[^>]*)?>", "", t)
-        t = re.sub(r"<[^>]+>", " ", t)
+        t = _senza_blocchi(t)
+        t = _sub_chiuso(r"(?i)</?(b|strong|i|em|u|s|span|a|small|code|sup|sub)"
+                        r"(\s[^>]*)?>", "", t)
+        t = _sub_chiuso(r"<[^>]+>", " ", t)
         t = html.unescape(t)
         t = re.sub(r"\s+", " ", t).strip()
         if t == prima:
@@ -336,9 +402,13 @@ def _numero(v) -> float:
     if v is None:
         return 0.0
     try:
-        return float(str(v).strip().replace(",", "."))
+        n = float(str(v).strip().replace(",", "."))
     except ValueError:
         return 0.0
+    # «inf» e «nan» `float` li legge, ma non sono un prezzo (28 dic
+    # 2026, revisione del codice): valgono come il campo vuoto, e la
+    # riga esce «senza prezzo» invece di fermare il catalogo intero.
+    return n if math.isfinite(n) else 0.0
 
 
 def traduci_shopify(p: dict, cambio: dict) -> dict:

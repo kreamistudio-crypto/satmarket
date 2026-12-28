@@ -896,6 +896,64 @@ def prove_tag_commercio():
           leggi(ev([["delivery", "shipping", "0", "EUR"],
                     ["delivery", "digital"]])).get("anche_digitale"))
 
+    # I NUMERI CHE NON SONO NUMERI (28 dic 2026, revisione del codice).
+    # Il prezzo aveva gia' il suo giudice (`importo_evento`), il costo
+    # e la quantita' facevano `float()` nudo, che legge anche «inf» e
+    # «nan». Valgono come «non dichiarato».
+    import json as _json_num
+    nudo = {"consegna": "spedizione", "anche_digitale": 0}
+    for grezzo in ("inf", "-inf", "nan", "Infinity", "1e400", "-5",
+                   "1e30", "abc", ""):
+        for valuta in ("EUR", "SATS"):
+            prova(f"costo «{grezzo}» {valuta}: non dichiarato", nudo,
+                  leggi(ev([["delivery", "shipping", grezzo, valuta]])))
+        prova(f"...anche nel dialetto Shopstr («{grezzo}»)", nudo,
+              leggi(ev([["shipping", "added cost", grezzo, "EUR"]])))
+    for grezzo in ("inf", "-inf", "nan", "1e400", "abc"):
+        prova(f"quantita' «{grezzo}»: ignorata, senza eccezioni", {},
+              leggi(ev([["stock", grezzo]])))
+    prova("il tetto dei sats e' tutti i bitcoin che esisteranno",
+          21_000_000 * 100_000_000, imp.TETTO_SATS_IMPORT)
+    prova("...e un costo AL tetto passa ancora", imp.TETTO_SATS_IMPORT,
+          leggi(ev([["delivery", "shipping", str(imp.TETTO_SATS_IMPORT),
+                     "SATS"]])).get("spedizione_sats"))
+    prova("un costo sano resta com'era (EUR)", (5.0, 0),
+          (lambda c: (c.get("spedizione_eur"), c.get("spedizione_sats")))(
+              leggi(ev([["delivery", "shipping", "5.00", "EUR"]]))))
+    prova("un costo sano resta com'era (SATS)", (0, 1500),
+          (lambda c: (c.get("spedizione_eur"), c.get("spedizione_sats")))(
+              leggi(ev([["shipping", "added cost", "1500", "SATS"]]))))
+    # QUALUNQUE cosa esca di qui deve essere un numero che il JSON sa
+    # scrivere (severo: allow_nan=False)
+    def _servibile(tags):
+        try:
+            _json_num.dumps(leggi(ev(tags)), allow_nan=False)
+            return True
+        except ValueError:
+            return False
+    prova("quel che esce si puo' sempre servire in JSON", True,
+          all(_servibile([[nome, modo, grezzo, valuta]])
+              for nome, modo in (("delivery", "shipping"),
+                                 ("shipping", "added cost"))
+              for grezzo in ("inf", "-inf", "nan", "1e400", "1e308")
+              for valuta in ("EUR", "SATS", "USD")))
+    # il prezzo: un importo finito che in sats non lo e' piu' salta
+    # SOLO quell'annuncio (prima era un'eccezione nel giro del venditore)
+    def _annuncio(prezzo, valuta):
+        return imp.estrai_annuncio(
+            {"kind": 30402, "id": "e1", "created_at": 1, "content": "D",
+             "tags": [["d", "d1"], ["title", "Un titolo vero"],
+                      ["price", prezzo, valuta]]},
+            {}, {"EUR": 90_000.0})
+    prova("prezzo «1e305» BTC: annuncio saltato", None,
+          _annuncio("1e305", "BTC"))
+    prova("prezzo oltre tutti i bitcoin: annuncio saltato", None,
+          _annuncio(str(imp.TETTO_SATS_IMPORT + 1), "SATS"))
+    prova("prezzo «1e300» EUR: annuncio saltato", None,
+          _annuncio("1e300", "EUR"))
+    prova("un prezzo sano entra come prima", 1000,
+          (_annuncio("1000", "SATS") or {}).get("prezzo_sats"))
+
     # il giro si chiude
     for nome, ann in [
             ("EUR + condizione + quantita",
@@ -121863,6 +121921,20 @@ def prove_connettori_sync():
           (r["prezzo_eur"], r["prezzo_sats"]))
     prova("...la chiave e' l'id del prodotto", "7", r["origine_chiave"])
     prova("...e la giacenza arriva dal negozio", 12, r["quantita"])
+    # I PREZZI CHE NON SONO NUMERI (28 dic 2026, revisione del codice):
+    # `float` legge «inf» e «nan», e il traduttore ci inciampava con
+    # un'eccezione che fermava il catalogo INTERO. Valgono come il
+    # campo vuoto: quella riga esce «senza prezzo», le altre passano.
+    numero = amb["_numero"]
+    prova("_numero: solo numeri finiti",
+          [0.0, 0.0, 0.0, 0.0, 0.0, 7.5, 7.5, 0.0, 0.0],
+          [numero(v) for v in ("inf", "-inf", "nan", "Infinity", "1e400",
+                               "7,50", "7.50", None, "abc")])
+    for grezzo in ("inf", "nan", "1e400"):
+        prova(f"Shopify: prezzo «{grezzo}» = senza prezzo, niente eccezioni",
+              "senza prezzo",
+              traduci(prodotto(variants=[{"price": grezzo}]),
+                      CAMBIO)["saltato_perche"])
     # LA TRAPPOLA DI SHOPIFY: un prodotto ha SEMPRE almeno una
     # variante (quella «di default», che nel pannello non si vede).
     # Un salto scritto su `len(variants) >= 1` non farebbe passare
@@ -191726,6 +191798,103 @@ def prove_titoli_importati():
     prova("script e stili non entrano", "Cookies",
           sp("<script>x()</script>Cookies<style>a{}</style>"))
     prova("un «<» da solo non e' un tag", "Ti amo <3", sp("Ti amo <3"))
+
+    # --- I TAGLIATORI IN TEMPO LINEARE (28 dic 2026, revisione) ------
+    # Le regex di prima davano il risultato giusto, ma su un testo che
+    # apre mille tag e non ne chiude nessuno il tempo cresceva col
+    # quadrato della lunghezza. Qui tre cose: (1) il risultato e' lo
+    # STESSO delle regex di prima, che restano scritte qui sotto come
+    # testimone; (2) il tempo non e' piu' quadratico; (3) il titolo
+    # grezzo ha un tetto.
+    import random as _caso
+    import re as _re
+    import time as _tempo
+
+    def _html_di_prima(testo):
+        if not testo:
+            return ""
+        t = _re.sub(r"(?is)<(script|style).*?</\1>", " ", testo)
+        t = _re.sub(r"(?i)<br\s*/?>", "\n", t)
+        t = _re.sub(r"(?i)</(p|div|li|tr|h[1-6])>", "\n", t)
+        t = _re.sub(r"(?i)<li[^>]*>", "· ", t)
+        t = _re.sub(r"(?i)</?(b|strong|i|em|u|s|span|a|small|code|sup|sub)"
+                    r"(\s[^>]*)?>", "", t)
+        t = _re.sub(r"<[^>]+>", " ", t)
+        for entita, segno in (("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"),
+                              ("&gt;", ">"), ("&quot;", '"'), ("&#39;", "'"),
+                              ("&apos;", "'"), ("&euro;", "€")):
+            t = t.replace(entita, segno)
+        t = _re.sub(r"[ \t\r\f\v]+", " ", t)
+        t = _re.sub(r" +([.,;:!?])", r"\1", t)
+        t = _re.sub(r" *\n *", "\n", t)
+        t = _re.sub(r"\n{2,}", "\n", t)
+        return t.strip()
+
+    def _titolo_di_prima(titolo):
+        import html as _html
+        t = str(titolo or "")
+        while True:
+            prima = t
+            t = _re.sub(r"(?is)<(script|style).*?</\1>", " ", t)
+            t = _re.sub(r"(?i)</?(b|strong|i|em|u|s|span|a|small|code|sup"
+                        r"|sub)(\s[^>]*)?>", "", t)
+            t = _re.sub(r"<[^>]+>", " ", t)
+            t = _html.unescape(t)
+            t = _re.sub(r"\s+", " ", t).strip()
+            if t == prima:
+                return t
+
+    pezzi = ["<script", "<SCRIPT>", "</script>", "</Script>", "<style",
+             "<style>", "</style>", "</STYLE>", ">", "<", "a", " ", "\n",
+             "</", "<b ", "<b>", "</b>", "<li", "<li>", "</li>", "<br",
+             "<br/>", "<br >", "/>", "&lt;", "&gt;", "&amp;", "&nbsp;", "x",
+             ".", "<p>", "</p>", "<div class='x'>", "</div>",
+             '<a href="u">', "</a>", "<h6>", "</h6>", "&#39;", "é", "<3",
+             "  ", "\t", "<span", "<i>", "</em>", "&amp;lt;b&amp;gt;",
+             "<!--", "-->", "<script></script>",
+             # le lettere che col «(?i)» valgono una s o una i
+             "<ſcript>", "</ſcript>", "<scrİpt>", "</SCRİPT>", "<ſtyle>"]
+    dado = _caso.Random(20261228)
+    diversi = []
+    for _ in range(6000):
+        t = "".join(dado.choice(pezzi)
+                    for _ in range(dado.randint(0, 40)))
+        if (neg._spoglia_html(t) != _html_di_prima(t)
+                or sp(t) != _titolo_di_prima(t)):
+            diversi.append(t)
+    prova("i tagliatori nuovi danno lo STESSO testo delle regex di prima "
+          "(6.000 testi a caso)", [], diversi[:3])
+
+    # il tempo: 40.000 caratteri di tag mai chiusi. Con le regex di
+    # prima ognuno di questi costava SECONDI di processore (cresce col
+    # quadrato); ora millesimi. Si misura il tempo di PROCESSORE, non
+    # l'orologio: una macchina carica non cambia il conto.
+    cattivi = {"<b mai chiuso": "<b " * 13000,
+               "<li mai chiuso": "<li " * 10000,
+               "<script mai chiuso": "<script " * 5000,
+               "script chiuso da style": "<script></style>" * 2500,
+               "solo minori": "<" * 40000}
+    for nome, testo_cattivo in cattivi.items():
+        t0 = _tempo.process_time()
+        neg._spoglia_html(testo_cattivo)
+        sp(testo_cattivo)
+        speso = _tempo.process_time() - t0
+        prova(f"tempo lineare: {nome}", True, speso < 1.0)
+    # gli strati di entita': il punto fisso ripassa il testo una volta
+    # per strato, e il tetto del grezzo tiene corti gli strati
+    strati = "&" + "amp;" * 15000 + "lt;b&gt;"
+    t0 = _tempo.process_time()
+    sp(strati)
+    prova("tempo lineare: mille strati di &amp;", True,
+          _tempo.process_time() - t0 < 1.0)
+    prova("il titolo grezzo ha il suo tetto", 2000, neg.MAX_TITOLO_GREZZO)
+    lungo = ("Miele <b>di</b> acacia " * 400)[:5000]
+    prova("oltre il tetto il grezzo si taglia PRIMA di spogliarlo",
+          sp(lungo[:neg.MAX_TITOLO_GREZZO]), sp(lungo))
+    prova("...e il punto fisso tiene anche li'", sp(lungo), sp(sp(lungo)))
+    prova("un titolo vero non se ne accorge",
+          "Pinuts Cookies al cacao e arachidi",
+          sp("Pinuts <h6>Cookies al cacao e arachidi</h6>"))
     prova("None e vuoto danno vuoto", ("", ""), (sp(None), sp("")))
     # A PUNTO FISSO: la passata all'avvio riscrive solo cio' che
     # cambia, e il giro di sync confronta il testo di oggi con quello
